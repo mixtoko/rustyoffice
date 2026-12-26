@@ -1350,3 +1350,6 @@ una guía fonética solo va sobre texto	un guide phonétique ne va que sur du te
 Las guías fonéticas que van debajo del texto se ponen encima.	Les guides phonétiques placés sous le texte sont mis au-dessus.
 se ha cancelado	cela a été annulé
 quien no conozca las imágenes vinculadas a celdas verá algunas como estaban antes	les programmes qui ne connaissent pas les images liées à des cellules en montreront certaines dans leur état précédent
+faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	il manque des données du CSV qui ne tiennent pas dans une feuille : le fichier reste comme il était
+Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Des données viennent d'autres fichiers d'une façon qui ne peut pas être actualisée ici : leurs valeurs restent.
+El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	Le classeur a déjà mille sources de données : cessez d'en actualiser une, ou apportez les données sans garder leur provenance

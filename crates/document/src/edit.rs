@@ -26,6 +26,7 @@ mod diagram;
 mod groups;
 mod named_sections;
 pub use sections::{ColumnLayout, NoteNumbering, MAX_SECTION_COLUMNS};
+mod cell_numbers;
 mod table_grid;
 pub use table_grid::{CellLine, LineKind, Sides};
 mod contents;
@@ -208,6 +209,8 @@ pub enum CharFormat {
     Shadow(bool),
     /// Raised (1), sunken (-1) or neither.
     Relief(i8),
+    /// The mark over or under each letter.
+    Emphasis(crate::Emphasis),
     /// What the font is asked for in one of the groups of `ooxml::font_features`, as it writes it.
     Features(ooxml::font_features::Group, String),
     /// How little is seen through the letters, in per cent, and their colour if they have none of their own.
@@ -330,6 +333,8 @@ pub struct Editor {
     groups: HashMap<u32, u32>,
     /// Author of the tracked changes.
     pub author: String,
+    /// The last paragraph written in, until its cell is left: see `cell_numbers`.
+    typed_in: Option<u32>,
     /// Find and replace options.
     pub search: Search,
     /// Replaces only where the text has this format.
@@ -719,7 +724,7 @@ fn ignorable(root: &mut Elem, prefix: &str, uri: &str) {
 const PPR_ORDER: &[&str] = &[
     "pStyle", "keepNext", "keepLines", "pageBreakBefore", "framePr", "widowControl", "numPr", "suppressLineNumbers", "pBdr", "shd", "tabs", "suppressAutoHyphens", "kinsoku",
     "wordWrap", "overflowPunct", "topLinePunct", "autoSpaceDE", "autoSpaceDN", "bidi", "adjustRightInd", "snapToGrid", "spacing", "ind", "contextualSpacing", "mirrorIndents",
-    "suppressOverlap", "jc", "textDirection", "textAlignment", "textboxTightWrap", "outlineLvl", "divId", "cnfStyle", "rPr", "sectPr", "pPrChange",
+    "suppressOverlap", "jc", "textDirection", "textAlignment", "textboxTightWrap", "outlineLvl", "divId", "cnfStyle", "spaces", "rPr", "sectPr", "pPrChange",
 ];
 /// Internal name, display name, and properties if it has to be created.
 const STYLES: [(&str, &str, &str, &str); 11] = [
@@ -1376,6 +1381,7 @@ impl Editor {
             within: None,
             next_rev: 0,
             unrecorded: false,
+            typed_in: None,
             first_words: 0,
             pre,
             images: Default::default(),
@@ -2634,6 +2640,7 @@ impl Editor {
     }
     pub fn undo(&mut self, redo: bool) -> Option<Selection> {
         let p = if redo { self.undone.pop() } else { self.done.pop() }?;
+        self.typed_in = None;
         let mut other_ones = vec![];
         for s in p.changes.into_iter().rev() {
             other_ones.extend(self.apply(s));
@@ -3237,6 +3244,7 @@ impl Editor {
             }
             Ok((d, d))
         })?;
+        self.typed_in = Some(r.1.p);
         // The letter that takes the place of what was selected is undone with those after it.
         if sel.0 != sel.1 && format.is_empty() && s.chars().count() <= 2 && !s.contains(['\n', '\u{c}', '\u{b}']) {
             if let Some(u) = self.done.last_mut().filter(|u| u.id >= mark) {
@@ -3755,6 +3763,7 @@ impl Editor {
                     set(&["emboss"], &[("val", on(*n > 0))]);
                     set(&["imprint"], &[("val", on(*n < 0))]);
                 }
+                CharFormat::Emphasis(k) => set(&["em"], &[("val", k.name())]),
                 CharFormat::Size(t) => set(&["sz", "szCs"], &[("val", &((t * 2.).round().clamp(2., 3276.) as i32).to_string())]),
                 CharFormat::Font(f) => {
                     let f = self.font_with_features(r, f);
@@ -4547,6 +4556,7 @@ impl Editor {
             page_labels: _,
             last: _,
             wide: _,
+            typed_in: _,
         } = self;
         Some(Held { q: q.fork()?, part: part.clone(), charts: charts.clone(), arts_made: arts_made.clone(), embedded: embedded.clone(), comments: doc.comments.clone(), texts })
     }

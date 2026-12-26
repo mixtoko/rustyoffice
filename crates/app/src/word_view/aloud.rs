@@ -114,7 +114,7 @@ impl WordView {
         let Some(w) = self.aloud.word else { return };
         for t in &g.texts {
             if let Some((a, b)) = said(t, w) {
-                o.push(layout::turned_box(t.part(edit::x_of(t, a), edit::x_of(t, b)), t.angle, 0xFFB000, 0.45));
+                o.push(layout::turned_box(t.part(edit::x_of(t, a), edit::x_of(t, b)), t.angle.degrees(), 0xFFB000, 0.45));
             }
         }
     }

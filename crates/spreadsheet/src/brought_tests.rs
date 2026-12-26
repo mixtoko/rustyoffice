@@ -275,3 +275,86 @@ fn files_by_hand() {
         println!("{which:?}: {:?}, {:?}", t.elapsed(), r.map(|r| (r.size(), r.bytes(), r.cut)));
     }
 }
+#[test]
+fn another_place_and_none() {
+    let (mut l, mut e) = new();
+    let which = Which::Id("prices".into());
+    let b = extract(PAGE.as_bytes(), &which).unwrap();
+    e.put_brought(&mut l, 0, (0, 0), &b, Some(("file:///a/x.html", &which))).unwrap();
+    e.put_brought(&mut l, 0, (9, 0), &b, Some(("https://a.example/y", &which))).unwrap();
+    let v = e.brought(&l).0;
+    e.change_brought(&mut l, &v[0], "file:///b/%26%20z.html").unwrap();
+    let targets = |e: &mut Editor, l: &Workbook| e.brought(l).0.into_iter().map(|k| k.target).collect::<Vec<_>>();
+    assert_eq!(targets(&mut e, &l), ["file:///b/%26%20z.html", "https://a.example/y"]);
+    // The one of before is not there any more, and nonsense is not taken.
+    assert!(e.change_brought(&mut l, &v[0], "file:///c").is_err());
+    for bad in ["", "a\u{1}b", &"x".repeat(5000)] {
+        assert!(e.change_brought(&mut l, &v[1], bad).is_err());
+    }
+    let (l2, mut e2, _) = again(&l, &mut e);
+    assert_eq!(targets(&mut e2, &l2), ["file:///b/%26%20z.html", "https://a.example/y"]);
+    e.undo(&mut l, false);
+    assert_eq!(targets(&mut e, &l), ["file:///a/x.html", "https://a.example/y"]);
+    // Forgotten: the cells stay, and nothing of the path.
+    let cells = see(&l, 0, "A1:D12");
+    let v = e.brought(&l).0;
+    e.forget_brought(&mut l, &v[..1]).unwrap();
+    assert_eq!((targets(&mut e, &l).len(), see(&l, 0, "A1:D12")), (1, cells.clone()));
+    let v = e.brought(&l).0;
+    e.forget_brought(&mut l, &v).unwrap();
+    let (l2, mut e2, saved) = again(&l, &mut e);
+    assert_eq!((e2.brought(&l2), see(&l2, 0, "A1:D12")), ((vec![], 0), cells));
+    let q = ooxml::Package::from_bytes(saved).unwrap();
+    assert!(!q.names().any(|n| n.contains("connections") || n.contains("querytable")) && l2.names.is_empty());
+    e.undo(&mut l, false);
+    e.undo(&mut l, false);
+    assert_eq!(targets(&mut e, &l).len(), 2);
+}
+/// As many as are looked at: all of them are there, one more says so, and none of it takes long.
+#[test]
+fn a_thousand_places() {
+    let (mut l, mut e) = new();
+    let one = "<table><tr><td>1</td></tr></table>";
+    let b = extract(one.as_bytes(), &Which::Table(1)).unwrap();
+    e.put_brought(&mut l, 0, (0, 0), &b, Some(("file:///a/1.html", &Which::Table(1)))).unwrap();
+    let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    // The first of each thing, a thousand times.
+    let mut many = |part: &str, begin: &str, end: &str, change: &dyn Fn(&str, usize) -> String| {
+        let t = String::from_utf8(q.part(part).unwrap()).unwrap();
+        let end_of = |a: usize| a + t[a..].find(end).unwrap() + end.len();
+        let k = t.match_indices(begin).map(|x| x.0).find(|a| part.contains("connections") || t[*a..end_of(*a)].contains("ueryTable") || t[*a..end_of(*a)].contains("ExternalData")).unwrap();
+        let x: String = (1..=1000).map(|n| change(&t[k..end_of(k)], n)).collect();
+        q.set(part, format!("{}{x}{}", &t[..k], &t[end_of(k)..]).into_bytes());
+    };
+    many("xl/connections.xml", "<connection ", "</connection>", &|t, n| t.replace("id=\"1\"", &format!("id=\"{n}\"")).replace("/1.html", &format!("/{n}.html")));
+    many("xl/worksheets/_rels/sheet1.xml.rels", "<Relationship ", "/>", &|t, n| t.replace("queryTable1.xml", &format!("queryTable{n}.xml")).replace("Id=\"", &format!("Id=\"q{n}")));
+    many("[Content_Types].xml", "<Override ", "/>", &|t, n| t.replace("queryTable1.xml", &format!("queryTable{n}.xml")));
+    many("xl/workbook.xml", "<definedName ", "</definedName>", &|t, n| t.replace("ExternalData_1", &format!("ExternalData_{n}")).replace("$1", &format!("${n}")));
+    let t = String::from_utf8(q.part("xl/queryTables/queryTable1.xml").unwrap()).unwrap();
+    for n in 1..=1000 {
+        q.set(&format!("xl/queryTables/queryTable{n}.xml"), t.replace("ExternalData_1", &format!("ExternalData_{n}")).replace("connectionId=\"1\"", &format!("connectionId=\"{n}\"")).into_bytes());
+    }
+    let q = q.write().unwrap();
+    let mut q = ooxml::Package::from_bytes(q).unwrap();
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    let time = testdir::CpuTimer::start();
+    let v = e.brought(&l).0;
+    assert_eq!((v.len(), v[999].target.as_str(), v[999].range.a1()), (1000, "file:///a/1000.html", "A1000".into()));
+    // One more: neither its place nor its cells.
+    let more = e.put_brought(&mut l, 0, (2000, 0), &b, Some(("file:///a/1.html", &Which::Table(1))));
+    assert!(more.unwrap_err().contains("mil") && l.visible(&l.sheets[0], 2000, 0).is_empty());
+    e.put_brought(&mut l, 0, (2000, 0), &b, None).unwrap();
+    e.change_brought(&mut l, &v[999], "file:///b.html").unwrap();
+    let v = e.brought(&l).0;
+    let two = extract("<table><tr><td>2</td></tr></table>".as_bytes(), &Which::Table(1)).unwrap();
+    e.refresh_brought(&mut l, &v.iter().map(|k| (k.clone(), two.clone())).collect::<Vec<_>>()).unwrap();
+    assert_eq!(l.visible(&l.sheets[0], 999, 0), "2");
+    e.forget_brought(&mut l, &v[1..]).unwrap();
+    assert_eq!(e.brought(&l).0.len(), 1);
+    e.undo(&mut l, false);
+    assert_eq!(e.brought(&l).0.len(), 1000);
+    let took = time.elapsed();
+    eprintln!("a thousand: {took:?}");
+    assert!(took.as_secs() < 30, "{took:?}");
+}

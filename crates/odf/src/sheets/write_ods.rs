@@ -231,6 +231,7 @@ struct Xlsx {
     current: String,
     /// Formulas that name tables, and how many columns of them may still be written.
     structured: super::tables_kept::Formulas,
+    sources: super::sources::Out,
     changes: super::changes::Written,
     table_columns: u32,
     arrays: HashMap<String, super::arrays::Ranges>,
@@ -594,7 +595,7 @@ impl Run {
     /// Takes the row just written from `begin` on. True if it was equal to the ones before it.
     fn add(&mut self, t: &mut String, begin: usize) -> bool {
         // What has one place, or refers to one, is not repeated.
-        let alone = ["table:formula=", "-spanned=", "<office:annotation", "<draw:", "table-header-rows>"];
+        let alone = ["table:formula=", "-spanned=", "<office:annotation", "<draw:", "cell-range-source ", "table-header-rows>"];
         let (old, new) = t.split_at(begin);
         if self.n > 0 && self.wide <= self.left && self.begin + self.len == begin && old[self.begin..] == *new && new.starts_with(Self::START) && !new.starts_with(Self::GROUP) && !alone.iter().any(|x| new.contains(x)) {
             t.truncate(begin);
@@ -719,6 +720,10 @@ impl Xlsx {
         self.active = self.sheets.get(active).cloned().unwrap_or_else(|| self.sheets[0].clone());
         self.books = super::books::Targets::read(q, &w, &rels);
         self.structured = super::tables_kept::Formulas::read(q);
+        self.sources = super::sources::Out::read(q, &w, &rels, &sheets.iter().map(|s| s.2.clone()).collect::<Vec<_>>());
+        if self.sources.lost {
+            self.warning("Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.");
+        }
         self.changes = super::changes::Written::read(q);
         self.custom_views.workbook(&w);
         self.table_columns = super::tables_kept::MAX_COLUMNS;
@@ -818,9 +823,6 @@ impl Xlsx {
             self.current = name.clone();
             self.structured.sheet(name);
             let rels_h = q.relationships(path);
-            if rels_h.values().any(|r| r.kind == "queryTable") {
-                self.warning("Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.");
-            }
             self.sheet(q, i, name, *hidden, path, &rels_h, areas.get(&i), titles.get(&i), locals.get(&i).map(|s| s.as_str()).unwrap_or(""))?;
         }
         Ok(())
@@ -1634,6 +1636,10 @@ impl Xlsx {
                 self.warning("Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.");
             }
         }
+        // Before anything else of the cell.
+        for (p, x) in self.sources.of(index) {
+            d.frames.entry(p).or_default().insert_str(0, &x);
+        }
         if !shapes.is_empty() {
             t.push_str(&format!("<table:shapes>{shapes}</table:shapes>"));
         }
@@ -2411,6 +2417,8 @@ impl Xlsx {
             return;
         }
         t.push('>');
+        let (source, frames) = frames.map_or(("", ""), |x| super::sources::split(x));
+        t.push_str(source);
         if let Some((author, x)) = comment {
             t.push_str(if d.seen_comments.contains(&(f, col)) { "<office:annotation office:display=\"true\"" } else { "<office:annotation" });
             t.push_str(d.comment_boxes.get(&(f, col)).map_or("", String::as_str));
@@ -2423,9 +2431,7 @@ impl Xlsx {
             paragraphs(t, x, None);
             t.push_str("</office:annotation>");
         }
-        if let Some(x) = frames {
-            t.push_str(x);
-        }
+        t.push_str(frames);
         match (rich, text) {
             (Some(r), _) => {
                 // Rich text runs: one paragraph per line.

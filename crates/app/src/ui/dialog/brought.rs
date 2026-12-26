@@ -99,7 +99,7 @@ fn refused(e: Refusal) -> String {
 }
 /// What a target of a workbook leads to, whole and as it is going to be read, to be seen before that;
 /// or why it is not read.
-fn seen(target: &str) -> Result<String, String> {
+pub(super) fn seen(target: &str) -> Result<String, String> {
     let s = if is_web(target) {
         address(target).ok().filter(|u| u == target).ok_or_else(|| said("La dirección no es válida"))?
     } else {
@@ -107,13 +107,31 @@ fn seen(target: &str) -> Result<String, String> {
     };
     if lines_of(&s) > MAX_LINES { Err(said("La ruta es demasiado larga para enseñarla entera")) } else { Ok(s) }
 }
+/// A target that says only the way from the workbook, as LibreOffice writes those of an ODS, whole: from the
+/// folder of the workbook, which counts as one more. Nothing is touched. `None`: it is already whole, or leads nowhere.
+fn from_folder(target: &str, folder: &Path) -> Option<String> {
+    let rest = target.strip_prefix("../")?;
+    if !folder.is_absolute() || target.contains(['\\', '?', '#']) {
+        return None;
+    }
+    let (mut folder, mut rest) = (folder, rest);
+    while let Some(r) = rest.strip_prefix("../") {
+        (folder, rest) = (folder.parent().unwrap_or(folder), r);
+    }
+    if rest.is_empty() || rest.split('/').any(|s| matches!(s, "" | "." | "..")) {
+        return None;
+    }
+    // The folder has its own way of being written; the rest is already so.
+    let one = target_of(&folder.join("x"))?;
+    Some(format!("{}{rest}", one.strip_suffix('x')?))
+}
 /// The end of a target, for a message.
-fn end_of(target: &str) -> String {
+pub(super) fn end_of(target: &str) -> String {
     let s = seen(target).unwrap_or_else(|_| target.to_string());
     let v: Vec<char> = s.rsplit(['/', '\\']).next().unwrap_or_default().chars().map(|c| if file_link::is_hidden_mark(c) { '?' } else { c }).collect();
     v[v.len().saturating_sub(60)..].iter().collect()
 }
-fn is_web(target: &str) -> bool {
+pub(super) fn is_web(target: &str) -> bool {
     target.get(..6).is_some_and(|t| t.eq_ignore_ascii_case("https:"))
 }
 fn host(url: &str) -> &str {
@@ -122,7 +140,7 @@ fn host(url: &str) -> &str {
 }
 /// An address that can be asked for, whole: only `https`, with nothing in it that makes another
 /// server be read where the one that is asked is not.
-fn address(typed: &str) -> Result<String, String> {
+pub(super) fn address(typed: &str) -> Result<String, String> {
     let t = typed.trim();
     let t = t.split('#').next().unwrap_or_default();
     let rest = match t.split_once("://") {
@@ -384,6 +402,8 @@ impl Content for Address {
 struct Reading;
 /// It has been read.
 struct Done;
+/// It is in the sheet, with what is said of it.
+pub(super) struct Refreshed(pub String);
 impl Content for Reading {
     fn title(&self) -> String {
         "Leyendo…".into()
@@ -414,6 +434,8 @@ struct Accept {
     /// Targets, and how they are seen.
     list: Vec<(String, String)>,
     more: usize,
+    /// The cells they are for. `None`: all of those of the workbook.
+    only: Option<Vec<Link>>,
 }
 impl Content for Accept {
     fn title(&self) -> String {
@@ -444,17 +466,17 @@ impl Content for Accept {
         for (t, _) in &self.list {
             app.brought.accepted.insert((d.tab, t.clone()), None);
         }
-        let (links, _) = app.brought_links();
+        let links = self.only.clone().unwrap_or_else(|| app.brought_links().0);
         let next = app.not_accepted(&links);
         if !next.is_empty() {
-            *self = Accept::of(next);
+            *self = Accept::of(next, self.only.take());
             return Err(String::new());
         }
         app.read_again(links)
     }
 }
 impl Accept {
-    fn of(v: Vec<(String, String)>) -> Accept {
+    fn of(v: Vec<(String, String)>, only: Option<Vec<Link>>) -> Accept {
         let all = v.len();
         let mut left = MAX_LINES;
         let list = v.into_iter().map_while(|(t, s)| {
@@ -462,7 +484,7 @@ impl Accept {
             Some((t, s))
         });
         let list: Vec<_> = list.collect();
-        Accept { more: all - list.len(), list }
+        Accept { more: all - list.len(), list, only }
     }
 }
 
@@ -562,9 +584,17 @@ impl App {
         self.open_dialog(Box::new(Choose { from, bytes, c, at, cell: (i, f, col), names, apart, keep: true, csv, working: false, cells: None }), vec![], LIST);
     }
 
-    fn brought_links(&mut self) -> (Vec<Link>, usize) {
-        let Some(Tab { view: View::Sheet(v), editor: Some(e), .. }) = self.tabs.get_mut(self.current) else { return (vec![], 0) };
-        e.brought(&v.workbook)
+    pub(super) fn brought_links(&mut self) -> (Vec<Link>, usize) {
+        let Some(Tab { view: View::Sheet(v), editor: Some(e), path, .. }) = self.tabs.get_mut(self.current) else { return (vec![], 0) };
+        let (mut v, others) = e.brought(&v.workbook);
+        if let Some(folder) = path.parent().filter(|_| v.iter().any(|k| k.target.starts_with("../"))) {
+            for k in &mut v {
+                if let Some(t) = from_folder(&k.target, folder) {
+                    k.target = t;
+                }
+            }
+        }
+        (v, others)
     }
     /// The targets of those that nobody has accepted in this tab, and how they are seen. What cannot be
     /// read, or seen whole, is not even asked about; and addresses are asked about each time.
@@ -572,6 +602,21 @@ impl App {
         let tab = self.current_tab();
         let mut once = HashSet::new();
         links.iter().map(|k| k.target.clone()).filter(|t| !self.brought.accepted.contains_key(&(tab, t.clone())) && once.insert(t.clone())).filter_map(|t| seen(&t).ok().map(|s| (t, s))).collect()
+    }
+    /// A path that has just been chosen in the file dialog: it is read without asking again.
+    pub(super) fn brought_accepted(&mut self, tab: u64, target: String, path: PathBuf) {
+        self.brought.accepted.insert((tab, target), Some(path));
+    }
+    /// Reads some of them again, or gives what has to be accepted before.
+    pub(super) fn refresh_some(&mut self, links: Vec<Link>) -> Result<Option<Dialog>, String> {
+        if !self.can_edit() {
+            return Err(conditional::note(self));
+        }
+        let ask = self.not_accepted(&links);
+        if ask.is_empty() {
+            return self.read_again(links).map(|()| None);
+        }
+        Ok(Some(Dialog::new(self.current_tab(), Box::new(Accept::of(ask, Some(links))), vec![], CANCEL)))
     }
     /// Data > Refresh All. With `over`, the answer to whether it goes over other cells.
     pub(in super::super) fn refresh_data(&mut self, over: bool) {
@@ -591,7 +636,7 @@ impl App {
         }
         let ask = self.not_accepted(&links);
         if !ask.is_empty() {
-            return self.open_dialog(Box::new(Accept::of(ask)), vec![], CANCEL);
+            return self.open_dialog(Box::new(Accept::of(ask, None)), vec![], CANCEL);
         }
         if let Err(e) = self.read_again(links) {
             self.notify(e);
@@ -735,7 +780,8 @@ impl App {
             None if n == 1 => said("1 tabla actualizada"),
             None => trf!("{} tablas actualizadas", n),
         };
-        self.tabs[i].note = Some(t);
+        self.tabs[i].note = Some(t.clone());
+        self.give_dialog(tab, Box::new(Refreshed(t)));
         self.current = here;
     }
 
@@ -763,5 +809,21 @@ impl App {
         }
         o.push(Command::EndClip);
         o.extend(render::frame(x, y, w, h, 1., t.line));
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    #[test]
+    fn targets_from_the_folder_of_the_workbook() {
+        let f = |t: &str| from_folder(t, Path::new("/home/a b/docs"));
+        assert_eq!(f("../x%20y.html").as_deref(), Some("file:///home/a%20b/docs/x%20y.html"));
+        assert_eq!(f("../../sub/x.html").as_deref(), Some("file:///home/a%20b/sub/x.html"));
+        assert_eq!(f("../../../../../../x.html").as_deref(), Some("file:///x.html"));
+        for bad in ["x.html", "file:///x", "../", "../a/../b", "../a//b", "..\\x", "../x?y", "https://a"] {
+            assert_eq!(f(bad), None, "{bad}");
+        }
+        assert_eq!(from_folder("../x", Path::new("")), None);
     }
 }

@@ -434,6 +434,8 @@ pub struct Tab {
     told: Told,
     /// How the CSV it comes from was read, until its band is closed.
     csv: Option<Box<csv_band::Band>>,
+    /// The file it has only a part of, or in another way: it is never written over it.
+    part_of: Option<PathBuf>,
     /// Its file is being written in another thread.
     saving: Option<Box<save_behind::Saving>>,
 }
@@ -1170,6 +1172,7 @@ impl App {
             modify: Default::default(),
             told: Told::default(),
             csv: None,
+            part_of: None,
             saving: None,
         });
         self.choose(self.tabs.len() - 1);
@@ -2812,6 +2815,11 @@ impl App {
         }
     }
     pub fn press(&mut self, x: f32, y: f32, m: Mods, times: u32) -> Option<WindowCommand> {
+        let r = self.pressed_at(x, y, m, times);
+        self.number_left(false);
+        r
+    }
+    fn pressed_at(&mut self, x: f32, y: f32, m: Mods, times: u32) -> Option<WindowCommand> {
         self.calc.press_ctrl = m.ctrl;
         self.ring = None;
         self.alt_forgotten();
@@ -3333,6 +3341,11 @@ impl App {
     }
 
     pub fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
+        let r = self.key_down(k, m, text);
+        self.number_left(false);
+        r
+    }
+    fn key_down(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
         if self.show.is_some() {
             return self.show_key(k, m);
         }
@@ -3948,7 +3961,7 @@ mod tests {
         for (d, allowed) in [("https://example.com/a", true), ("mailto:a@b.c", true), ("file:///etc/passwd", false), ("javascript:alert(1)", false), ("../otro.docx", false), ("HTTP://x", true)] {
             let mut b = Bench::new();
             b.open("a.csv", b"x");
-            let text = layout::PageText { turn: 0, angle: 0., x: 0., y: 0., w: 300., h: 300., size: 10., shape: f.shape_text(&face, "x"), following: layout::After::Paragraph, source: Default::default() };
+            let text = layout::PageText { turn: 0, angle: layout::Angle::NONE, x: 0., y: 0., w: 300., h: 300., size: 10., shape: f.shape_text(&face, "x"), following: layout::After::Paragraph, source: Default::default() };
             let p = Page { width: 300., height: 300., texts: vec![text], links: vec![layout::PageLink { turn: 0., bbox: [0., 0., 300., 300.], target: d.into() }], ..Default::default() };
             b.app.tabs[0].view = View::Word(Box::new(WordView::fresh(vec![p])));
             b.paint();

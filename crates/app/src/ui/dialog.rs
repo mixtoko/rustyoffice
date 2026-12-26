@@ -13,6 +13,7 @@ mod cell;
 mod cells;
 mod conditional;
 mod cuts;
+mod sources;
 pub(super) use cuts::CutOp;
 pub(super) use conditional::note;
 pub(super) mod data;
@@ -34,7 +35,7 @@ mod lists;
 #[cfg(test)]
 pub(super) use lists::{BEFORE as LIST_BEFORE, BOLD as LIST_BOLD, COLOR as LIST_COLOR, FONT as LIST_FONT, FOLLOW as LIST_FOLLOW, ON as LIST_ON, START as LIST_START};
 #[cfg(test)]
-pub(super) use letters::{FIGURES as LETTERS_FIGURES, LIGATURES as LETTERS_LIGATURES, OWN_CAPS as LETTERS_OWN_CAPS, SEEN_THROUGH as LETTERS_SEEN_THROUGH, SETS as LETTERS_SETS, TURN as LETTERS_TURN, SIZE as LETTERS_SIZE, LANGUAGE as LETTERS_LANGUAGE, OUTLINE as LETTERS_OUTLINE, OVERLINE as LETTERS_OVERLINE, RELIEF as LETTERS_RELIEF, SHADOW as LETTERS_SHADOW, STRETCH as LETTERS_STRETCH, SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERLINE};
+pub(super) use letters::{FIGURES as LETTERS_FIGURES, LIGATURES as LETTERS_LIGATURES, OWN_CAPS as LETTERS_OWN_CAPS, SEEN_THROUGH as LETTERS_SEEN_THROUGH, SETS as LETTERS_SETS, TURN as LETTERS_TURN, SIZE as LETTERS_SIZE, LANGUAGE as LETTERS_LANGUAGE, OUTLINE as LETTERS_OUTLINE, OVERLINE as LETTERS_OVERLINE, RELIEF as LETTERS_RELIEF, EMPHASIS as LETTERS_EMPHASIS, SHADOW as LETTERS_SHADOW, STRETCH as LETTERS_STRETCH, SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERLINE};
 pub(super) mod mailings;
 pub(super) mod names;
 mod new_table;
@@ -132,6 +133,8 @@ pub(super) enum Open {
     Names,
     /// Links to other workbooks.
     Books,
+    /// Where the data brought from other files came from.
+    Sources,
     /// Standard filter on a column; `u32::MAX` is the cursor's.
     Standard(u32),
     /// Scale, fit to pages and print titles of the sheet.
@@ -816,6 +819,7 @@ impl App {
                 Open::Unprotect(i) => self.open_protect(i, false),
                 Open::Names => self.open_names(),
                 Open::Books => self.open_books(),
+                Open::Sources => self.open_sources(),
                 Open::Standard(c) => self.open_standard_filter(c),
                 Open::SheetPrint => self.open_sheet_print(false),
                 Open::SheetPaper => self.open_sheet_print(true),

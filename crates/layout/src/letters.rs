@@ -4,8 +4,8 @@ use crate::pages::Engine;
 use crate::paragraph::{kerned, Atom, Kind};
 use crate::{DrawList, SourcePos};
 use document::ruby::Ruby;
-use document::{Paragraph, PropC, RevisionKind};
-use render::{Command, Dash, Face, Fonts, Shape};
+use document::{Emphasis, Paragraph, PropC, RevisionKind};
+use render::{Command, Dash, Face, Figure, Fonts, LineJoin, Paint, Shape, Stroke};
 use std::sync::Arc;
 
 /// The letters of a run, with the features of its font that it asks for.
@@ -14,6 +14,39 @@ pub(crate) fn shaped(f: &mut Fonts, face: &Arc<Face>, prop: &PropC, t: &str, rtl
     match &prop.features {
         None => f.shape_dir(face, t, kerned(prop), rtl),
         Some(x) => f.shape_with(face, t, kerned(prop), rtl, x),
+    }
+}
+
+/// How much higher a line is with marks of emphasis: a quarter of its letters, as LibreOffice.
+#[cold]
+#[inline(never)]
+pub(crate) fn room_for_marks(a: &Atom, over: f32, under: f32) -> (f32, f32) {
+    let more = (a.face.ascent + a.face.descent) * a.size / 4.;
+    if a.prop.fx.emphasis == Emphasis::Under { (over, under + more) } else { (over + more, under) }
+}
+/// The mark over or under each letter of a text that starts at `x`; `y` is its baseline.
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+pub fn marks(o: &mut Vec<Command>, f: &Shape, face: &Face, x: f32, y: f32, size: f32, kind: Emphasis, color: u32, alpha: f32) {
+    let h = (face.ascent + face.descent) * size / 4.;
+    let y = if kind == Emphasis::Under { y + face.descent * size + h / 2. } else { y - face.ascent * size - h / 2. };
+    let mut at = x;
+    for g in &f.glyphs {
+        let middle = at + g.advance * size / 2.;
+        at += g.advance * size;
+        let seen = f.text.get(g.byte as usize..).and_then(|t| t.chars().next()).is_some_and(|c| !c.is_whitespace() && !c.is_control());
+        if !seen || g.advance <= 0. {
+            continue;
+        }
+        let ring = |r: f32| (0..16).map(|k| (k as f32 * std::f32::consts::PI / 8.).sin_cos()).map(|(s, c)| (middle + r * c, y + r * s)).collect::<Vec<_>>();
+        let (points, open) = match kind {
+            Emphasis::Circle => (ring(h * 0.35), true),
+            // Thin where it starts, and round where it ends.
+            Emphasis::Comma => ([(-0.3, -0.35), (0.05, -0.15), (0.28, 0.12), (0.3, 0.28), (0.2, 0.36), (0.06, 0.3), (-0.08, 0.05)].map(|(a, b)| (middle + a * h, y + b * h)).to_vec(), false),
+            _ => (ring(h * 0.25), false),
+        };
+        let stroke = Stroke { thickness: h * 0.12, color, alpha, dash: Dash::Solid, cap: Default::default(), join: LineJoin::Round };
+        o.push(Command::Figure(Box::new(Figure { contours: vec![(points, true)], fill: (!open).then_some(Paint::Solid(color, alpha)), stroke: open.then_some(stroke) })));
     }
 }
 
@@ -53,7 +86,7 @@ impl Engine<'_> {
         let mut own = v.split_off(from);
         let face = self.face_of(&r.prop);
         let size = r.prop.size;
-        let mut shape = crate::paragraph::spaced(&shaped(self.f, &face, &r.prop, &r.text, false), &r.prop, size);
+        let mut shape = crate::paragraph::spaced(shaped(self.f, &face, &r.prop, &r.text, false), &r.prop, size);
         let wide = shape.width * size;
         let mut x = 0.;
         if wide <= width {

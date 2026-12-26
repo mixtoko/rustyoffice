@@ -15,8 +15,8 @@ struct Advised {
 }
 fn name(a: &Advice) -> String {
     match a.adds.as_ref().map(|x| (&x.1, &x.2[..])) {
-        Some((v, [f])) => trf!("{} por {}", v, f),
-        Some((v, [f, g, ..])) => trf!("{} por {} y {}", v, f, g),
+        Some((v, [f])) => crate::lang::own(&trf!("{} por {}", v, f)),
+        Some((v, [f, g, ..])) => crate::lang::own(&trf!("{} por {} y {}", v, f, g)),
         _ => crate::lang::tr(a.name).to_string(),
     }
 }

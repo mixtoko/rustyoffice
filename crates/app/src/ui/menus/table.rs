@@ -544,7 +544,7 @@ const TABLE_WRITER: &[Row] = &[
     Do("Combinar celdas", wl(Am::Merge)), Do("Dividir celda", wl(Am::Divide)), Do("Dividir tabla", wl(Am::SplitTable)), Do("Unir con la tabla siguiente", wl(Am::JoinTables)), Line,
     Sub("Tamaño", &[Do("Ancho de columna y alto de fila…", wl(Am::TableSize)), Do("Ancho óptimo de las columnas", wt(Wt::FitColumns)), Do("Distribuir columnas", wl(Am::Distribute(true))), Do("Distribuir filas", wl(Am::Distribute(false)))], TABLES), Line,
     Do("Convertir texto en tabla…", wl(Am::TextToTable)), Do("Convertir tabla en texto…", wl(Am::TableToText)), Line,
-    Do("Fórmula…", wl(Am::TableFormula)), Do("Actualizar fórmulas", wl(Am::UpdateFormulas)), Do("Ordenar filas…", wl(Am::Sort)), Line,
+    Do("Fórmula…", wl(Am::TableFormula)), Do("Actualizar fórmulas", wl(Am::UpdateFormulas)), Do("Ordenar filas…", wl(Am::Sort)), Always("Reconocer números al escribir", "", wl(Am::TableNumbers)), Line,
     Do("Estilo de tabla…", wl(Am::TableAutoFormat)), Do("Bordes…", wl(Am::TableBorders)), Do("Márgenes de las celdas…", wl(Am::CellMargins)), Do("Propiedades de celda", wl(Am::CellsMenu)), Do("Propiedades de la tabla…", wl(Am::TableProps)),
 ];
 const TABLES: &[Source] = &[Source::Table];
@@ -569,7 +569,7 @@ const DATA_CALC: &[Row] = &[
         Do("Ocultar detalle", data(Da::Detail(false))), Do("Mostrar detalle", data(Da::Detail(true))), Line, Do("Esquema automático", data(Da::AutoOutline)), Do("Quitar el esquema", data(Da::RemoveOutline)),
     ], &[Menu(Action::Dialog(Act::DataMenu))]),
     Always("Hoja de previsión…", "", dt(Dt::Forecast)),
-    Always("Traer datos de HTML o XML…", "", data(Da::FromFile)), Always("Traer datos de una dirección web…", "", data(Da::FromWeb)), Always("Actualizar todo", "", data(Da::RefreshAll(false))),
+    Always("Traer datos de HTML o XML…", "", data(Da::FromFile)), Always("Traer datos de una dirección web…", "", data(Da::FromWeb)), Always("Actualizar todo", "", data(Da::RefreshAll(false))), Always("Orígenes de los datos…", "", opens(Open::Sources)),
     // What the pivot table at the cursor can do.
     Sub("Tabla dinámica", &[
         Own("Tabla dinámica…", data(Da::Pivot)), Do("Actualizar", data(Da::Refresh)), Do("Quitar la tabla dinámica", data(Da::RemovePivot)), Line,

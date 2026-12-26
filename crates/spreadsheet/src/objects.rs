@@ -18,12 +18,16 @@ pub const CHARTS: [&str; ooxml::chart::preset::COUNT] = ["Columnas", "Barras", "
 pub const MODERN: [&str; ooxml::chart::modern::COUNT] = ["En cascada", "Embudo", "Histograma", "Pareto", "Cajas y bigotes", "Rectángulos", "Proyección solar"];
 /// The part of a chart, what it is, and how the drawing says that it is there.
 pub(crate) fn add_chart_part(q: &mut ooxml::Package, drawing: &str, xml: Vec<u8>, modern: bool) -> Result<String, ooxml::Error> {
-    let n = if modern { "chartEx" } else { "chart" };
-    let part = (1..).map(|k| format!("xl/charts/{n}{k}.xml")).find(|p| !q.exists(p)).unwrap_or_default();
-    match modern {
-        true => add_part(q, drawing, &part, xml, ooxml::chart::modern::RELATIONSHIP, ooxml::chart::modern::CONTENT_TYPE),
-        false => add_part(q, drawing, &part, xml, "chart", ooxml::chart::write::CONTENT_TYPE),
-    }
+    let (part, xml, kind, content) = chart_part(q, xml, modern, &mut Default::default());
+    add_part(q, drawing, &part, xml, kind, content)
+}
+/// The same as `add_parts` takes it. `seen` is what `free_name_after` keeps for many of them.
+pub(crate) fn chart_part(q: &ooxml::Package, xml: Vec<u8>, modern: bool, seen: &mut std::collections::HashMap<String, usize>) -> (String, Vec<u8>, &'static str, &'static str) {
+    let (first, kind, content) = match modern {
+        true => ("xl/charts/chartEx1.xml", ooxml::chart::modern::RELATIONSHIP, ooxml::chart::modern::CONTENT_TYPE),
+        false => ("xl/charts/chart1.xml", "chart", ooxml::chart::write::CONTENT_TYPE),
+    };
+    (crate::sheet_copy::free_name_after(q, first, seen), xml, kind, content)
 }
 /// A chart to be put in a sheet, with its place and its size there.
 pub(crate) struct NewChart<'a> {
@@ -181,10 +185,7 @@ impl Editor {
             let mut taken = Default::default();
             let (mut parts, mut places) = (vec![], vec![]);
             for (x, g) in v.into_iter().zip(&all) {
-                let modern = g.modern.is_some();
-                let part = crate::sheet_copy::free_name_after(q, if modern { "xl/charts/chartEx1.xml" } else { "xl/charts/chart1.xml" }, &mut taken);
-                let (kind, content) = if modern { (ooxml::chart::modern::RELATIONSHIP, ooxml::chart::modern::CONTENT_TYPE) } else { ("chart", ooxml::chart::write::CONTENT_TYPE) };
-                parts.push((part, x.xml, kind, content));
+                parts.push(chart_part(q, x.xml, g.modern.is_some(), &mut taken));
                 places.push((x.at, x.size, x.description));
             }
             let rels = add_parts(q, &drawing, parts).map_err(err)?;

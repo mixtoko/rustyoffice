@@ -58,7 +58,7 @@ fn letters_turn_with_their_shape() {
         let p = one(&format!("rot='{}'", turn * 60_000.), "", &para("Uno"));
         let (t, d) = (text(&p, "Uno"), drawn(&p, "Uno"));
         near((d.0, d.1), turned(d0.0, d0.1, turn));
-        assert!((d.2 - turn).abs() < 0.01 && t.angle == turn && (t.w, t.h) == (t0.w, t0.h));
+        assert!((d.2 - turn).abs() < 0.01 && t.angle.degrees() == turn && (t.w, t.h) == (t0.w, t0.h));
         // Each byte of the text is found where it is seen, and its boxes are over it.
         for b in 0..3 {
             let x = t0.shape.x_of(b) * t0.size;
@@ -95,7 +95,7 @@ fn letters_that_stay_level_and_those_upside_down() {
     let quarter = seen("", "vert='vert270'").0;
     let (d, t) = seen("rot='1800000'", "vert='vert270'");
     near((d.0, d.1), turned(quarter.0, quarter.1, 30.));
-    assert!((d.2 - 300.).abs() < 0.01 && (t.turn, t.angle) == (-1, 30.));
+    assert!((d.2 - 300.).abs() < 0.01 && (t.turn, t.angle.degrees()) == (-1, 30.));
 }
 
 #[test]
@@ -161,7 +161,17 @@ fn odd_numbers_do_not_matter() {
     for how in ["rot='NaN'", "rot='99999999999999999999999999999999999999999'", "rot='-1e38'", "rot='x' flipV='1'"] {
         for body in ["rot='1e39'", "rot='-1e38' upright='1'"] {
             let p = one(how, body, &para("Uno"));
-            assert!(p.texts.iter().all(|t| [t.x, t.y, t.w, t.h, t.angle].iter().all(|v| v.is_finite())));
+            assert!(p.texts.iter().all(|t| [t.x, t.y, t.w, t.h, t.angle.degrees()].iter().all(|v| v.is_finite())));
         }
     }
+}
+
+/// Whole turns are none, and a long document pays for each byte of its texts.
+#[test]
+fn angles_are_small() {
+    use crate::Angle;
+    for (given, kept) in [(0., 0.), (30., 30.), (-90., 270.), (360., 0.), (725.5, 5.5), (359.999, 0.), (-0.001, 0.), (12.34, 12.34), (f32::NAN, 0.), (f32::INFINITY, 0.)] {
+        assert_eq!(Angle::new(given).degrees(), kept, "{given}");
+    }
+    assert!(Angle::new(0.) == Angle::NONE && std::mem::size_of::<PageText>() <= 48);
 }

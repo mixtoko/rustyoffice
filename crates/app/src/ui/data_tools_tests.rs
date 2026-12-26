@@ -304,14 +304,18 @@ fn custom_views_from_their_dialog() {
     dialog(&mut b, Act::Choose(1, 0));
     assert_eq!(b.app.dialog.as_ref().unwrap().fields[&4].text, "Todo");
     dialog(&mut b, Act::Button(2));
+    // What it shows is under the dialog, which goes away.
+    assert!(b.app.dialog.is_none());
     assert_eq!(hidden(&mut b), []);
     assert_ne!(b.app.sheet_view().unwrap().zoom(), 1.5);
     choose(&mut b, "A1");
+    tool(&mut b, Tool::CustomViews);
     dialog(&mut b, Act::Choose(1, 1));
     dialog(&mut b, Act::Button(2));
     assert_eq!(hidden(&mut b), [2, 3]);
     let v = b.app.sheet_view().unwrap();
     assert_eq!((v.zoom(), v.looks()[0].selected), (1.5, ::spreadsheet::Range { f0: 1, c0: 1, f1: 4, c1: 2 }));
+    tool(&mut b, Tool::CustomViews);
     dialog(&mut b, Act::Button(3));
     dialog(&mut b, Act::Button(3));
     dialog(&mut b, Act::Button(3));
@@ -351,10 +355,11 @@ fn enter_and_double_click_in_the_custom_views() {
     tool(&mut b, Tool::CustomViews);
     typed(&mut b, "Breve");
     enter(&mut b);
-    // On the list, Enter shows it and the dialog stays.
+    // On the list, Enter shows it and the dialog closes: the sheet is under it.
     dialog(&mut b, Act::Choose(1, 0));
     enter(&mut b);
-    assert!(!hidden(&mut b) && b.app.dialog.as_ref().is_some_and(|d| d.focus == 1));
+    assert!(!hidden(&mut b) && b.app.dialog.is_none());
+    tool(&mut b, Tool::CustomViews);
     // A double click, too.
     let at = b.app.areas.iter().find(|z| z.1 == Action::Dialog(Act::Choose(1, 1))).unwrap().0;
     for times in [1, 2] {

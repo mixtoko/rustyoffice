@@ -66,11 +66,15 @@ fn rows_of(t: &Elem) -> Vec<usize> {
 impl Editor {
     /// The table that holds a paragraph: its parent, its place there and a copy.
     pub(super) fn table_at(&self, p: u32) -> R<(u32, usize, Elem)> {
+        self.table_ref(p).map(|(parent, i, t)| (parent, i, t.clone()))
+    }
+    /// The same without copying it, to look only.
+    pub(super) fn table_ref(&self, p: u32) -> R<(u32, usize, &Elem)> {
         let r = self.root(p);
         let c = r.path(p).ok_or("el cursor no está en el documento")?;
         let k = (1..c.len()).rev().find(|n| r.at_path(&c[..*n]).is_some_and(|x| x.is("tbl"))).ok_or("el cursor no está en una tabla")?;
         let parent = r.at_path(&c[..k - 1]).ok_or("tabla sin padre")?;
-        Ok((parent.id, c[k - 1], r.at_path(&c[..k]).ok_or("tabla sin padre")?.clone()))
+        Ok((parent.id, c[k - 1], r.at_path(&c[..k]).ok_or("tabla sin padre")?))
     }
 
     pub fn table_props(&self, p: u32) -> Option<TableProps> {

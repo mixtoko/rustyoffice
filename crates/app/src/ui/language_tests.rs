@@ -158,3 +158,81 @@ fn names_of_the_document_are_not_translated() {
     set_global(Lang::Es);
     assert_eq!(crate::lang::own("Fecha"), "Fecha");
 }
+
+/// Those of a pivot table, of its slicers and of its charts, also in German, where «Cantidad» is a text of
+/// the interface.
+#[test]
+fn fields_of_a_pivot_table_are_not_translated() {
+    use super::data::{DataAction, Panel};
+    use super::dialog::{Act, Control};
+    let _back = InEnglish::set();
+    set_global(Lang::De);
+    let mut b = Bench::new();
+    b.action(Action::New);
+    let cells = [["Fecha", "Cantidad"], ["Guardar", "2"], ["Cancelar", "3"]];
+    let cells = (0..).zip(cells).flat_map(|(r, l)| (0..).zip(l).map(move |(c, t)| (r, c, t.to_string()))).collect();
+    b.app.edit(|e, v| e.write(&mut v.workbook, 0, cells)).unwrap();
+    let foreign = ["Datum", "Anzahl", "Menge", "Speichern", "Abbrechen"].map(|s| [s.to_string(), format!("✓ {s}"), format!("    {s}"), format!("{s} ▾")]).concat();
+    // How many of them the window has on its own.
+    b.paint();
+    take_drawn();
+    b.paint();
+    let own = take_drawn();
+    let count = |d: &[String], s: &str| d.iter().filter(|x| *x == s).count();
+    let look = |b: &mut Bench, here: &[&str], buttons: &[&str]| {
+        b.paint();
+        take_drawn();
+        b.paint();
+        let d = take_drawn();
+        for s in here {
+            assert!(d.iter().any(|x| x.trim_start_matches(['✓', ' ']) == *s), "{s} is not there: {d:?}");
+        }
+        for s in &foreign {
+            assert!(count(&d, s) <= count(&own, s) + buttons.contains(&&**s) as usize, "{s}: {d:?}");
+        }
+    };
+    b.action(Action::Data(DataAction::Pivot));
+    look(&mut b, &["Fecha", "Cantidad"], &["Abbrechen"]);
+    b.app.make(Action::Data(DataAction::DToggle(0)));
+    b.app.make(Action::Data(DataAction::DToggle(1)));
+    look(&mut b, &["Fecha", "Cantidad"], &["Abbrechen"]);
+    b.app.make(Action::Data(DataAction::DItem(Some(0))));
+    look(&mut b, &["Fecha", "Guardar", "Cancelar"], &["Abbrechen"]);
+    b.app.make(Action::Data(DataAction::DItem(Some(0))));
+    b.app.make(Action::Data(DataAction::DBack));
+    look(&mut b, &["Fecha (gefiltert)"], &["Abbrechen"]);
+    assert!(matches!(&b.app.data.panel, Some(Panel::Pivot(_))));
+    b.action(Action::Data(DataAction::Accept));
+    assert!(b.app.data.panel.is_none());
+    b.paint();
+    let options = |b: &Bench| -> Vec<String> {
+        let d = b.app.dialog.as_ref().expect("a dialog");
+        fn all(v: Vec<Vec<Control>>, o: &mut Vec<String>) {
+            for c in v.into_iter().flatten() {
+                match c {
+                    Control::List { options, .. } | Control::Dropdown { options, .. } => o.extend(options),
+                    Control::Column(_, v) => all(v, o),
+                    _ => {}
+                }
+            }
+        }
+        let mut o = vec![];
+        all(d.content().rows(d), &mut o);
+        o.iter().map(|s| crate::lang::tr(s).trim_start_matches(['✓', ' ']).to_string()).collect()
+    };
+    b.app.open_slicers(false);
+    let o = options(&b);
+    assert!(o.iter().any(|s| s == "Fecha") && o.iter().any(|s| s == "Cantidad"), "{o:?}");
+    look(&mut b, &["Fecha", "Cantidad"], &["Abbrechen"]);
+    b.app.dialog_action(Act::Cancel);
+    b.app.open_pivot_design();
+    let o = options(&b);
+    assert!(o.iter().any(|s| s == "Fecha") && !o.iter().any(|s| s == "Datum"), "{o:?}");
+    b.app.dialog_action(Act::Cancel);
+    // The buttons of its chart, and the filter of a column.
+    b.app.make(Action::Data(DataAction::Advised));
+    if b.app.dialog.is_some() {
+        b.app.dialog_action(Act::Accept);
+    }
+    look(&mut b, &[], &[]);
+}

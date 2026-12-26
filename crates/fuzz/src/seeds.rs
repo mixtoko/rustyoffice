@@ -887,7 +887,7 @@ pub fn lists() -> Vec<Vec<u8>> {
     let ods = odf::sheets::from_xlsx(&xlsx).ok().map(|c| c.bytes);
     ods.into_iter().chain([xlsx]).collect()
 }
-/// Formulas that read other workbooks, with what is kept of them, and pictures in the headers:
+/// Formulas that read other workbooks, with what is kept of them, brought cells, and pictures in the headers:
 /// XLSX and ODS.
 pub fn links() -> Vec<Vec<u8>> {
     use spreadsheet::{edit::Editor, Workbook};
@@ -906,6 +906,13 @@ pub fn links() -> Vec<Vec<u8>> {
     if let Some(b) = render::image_write::png(&[90; 4 * 2 * 3], 4, 2, image::ExtendedColorType::Rgb8) {
         let logo = |w| spreadsheet::logos::Logo { data: b.clone().into(), size: (w, w / 2.) };
         let _ = e.headers_with_logos(&mut l, 0, ("&L&G Casa".into(), "&P&R&G".into()), None, None, vec![(0, logo(40.)), (5, logo(20.))]);
+    }
+    // And cells brought from a page and from an XML, that can be read again.
+    use spreadsheet::brought::{extract, Which};
+    if let Ok(t) = extract(b"<table id=t><tr><td>1</td><td>b</td></tr></table>", &Which::Table(1)) {
+        for (i, (from, which)) in [("file:///d/a%20b.html", Which::Id("t".into())), ("https://x.invalid/?a=1&b", Which::Table(2)), ("../c.xml", Which::Rows("/a/b".into()))].iter().enumerate() {
+            let _ = e.put_brought(&mut l, 0, (10 + 3 * i as u32, 1), &t, Some((*from, which)));
+        }
     }
     let Ok(xlsx) = e.bytes(&l) else { return vec![] };
     let ods = odf::sheets::from_xlsx(&xlsx).ok().map(|c| c.bytes);

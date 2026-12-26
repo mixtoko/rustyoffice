@@ -5,7 +5,7 @@ use super::data::{DataAction, Panel, ROW_H};
 use super::csv_band::Band;
 use super::*;
 use ::spreadsheet::csv_reading::Reading;
-use ::spreadsheet::csv::{self, Options, Output, ColumnKind, ENCODINGS};
+use ::spreadsheet::csv::{self, Fit, Options, Output, ColumnKind, ENCODINGS};
 
 pub(super) struct PanelCsv {
     pub tab: u64,
@@ -272,20 +272,32 @@ impl App {
             self.data.output = Output { sep: p.o.sep, code: p.o.code, always_quote: p.o.point };
             return self.notify("Las hojas se guardarán así como CSV");
         }
-        let name = p.path.file_stem().map_or("Datos".into(), |n| n.to_string_lossy().into_owned());
-        let title = p.path.file_name().map_or(name.clone(), |n| n.to_string_lossy().into_owned());
         let large = p.size > LARGE;
+        let first = (p.size <= START).then_some(p.bytes);
+        self.bring_csv(p.path, first, large, p.o, p.again, Fit::Seen);
+    }
+    /// Reads the file again as it was read, with the rows that do not fit in other sheets or without them.
+    pub(super) fn fit_csv(&mut self, sheets: bool) {
+        let Some((t, b)) = self.tabs.get(self.current).and_then(|t| Some((t, t.csv.as_ref()?))) else { return };
+        let (id, path, o) = (t.id, b.path.clone(), b.reading.options.clone());
+        self.bring_csv(path, None, true, o, Some(id), if sheets { Fit::Sheets } else { Fit::Keep });
+    }
+    /// Reads a CSV into a new tab, that takes the place of `again`. `first`: all of it, if it is short.
+    fn bring_csv(&mut self, path: PathBuf, first: Option<Vec<u8>>, large: bool, o: Options, again: Option<u64>, fit: Fit) {
+        let name = path.file_stem().map_or("Datos".into(), |n| n.to_string_lossy().into_owned());
+        let title = path.file_name().map_or(name.clone(), |n| n.to_string_lossy().into_owned());
         self.add_tab(title, View::Loading);
-        let again = p.again.and_then(|id| Some((id, self.tabs.iter().find(|t| t.id == id)?.is_modified())));
+        let again = again.and_then(|id| Some((id, self.tabs.iter().find(|t| t.id == id)?.is_modified())));
         let Some(t) = self.tabs.last_mut() else { return };
-        t.csv = Some(Box::new(Band { reading: Reading::chosen(&p.o), path: p.path.clone(), sheet: String::new(), again }));
+        t.csv = Some(Box::new(Band { reading: Reading::chosen(&o), path: path.clone(), sheet: String::new(), again }));
+        t.part_of = (fit != Fit::Seen).then(|| path.clone());
         t.is_loading = true;
         let (id, closed, em) = (t.id, t.closed.clone(), self.sender.clone());
         let read = move || {
             // A strange file must never bring the application down.
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                let b = if p.size <= START { p.bytes } else { std::fs::read(&p.path).map_err(|e| e.to_string())? };
-                csv::import_until(b, &p.o, &name, &closed).map(Box::new)
+                let b = first.map_or_else(|| std::fs::read(&path).map_err(|e| e.to_string()), Ok)?;
+                csv::import_fitting(b, &o, &name, fit, &closed).map(Box::new)
             }));
             r.unwrap_or_else(|_| Err("El archivo tiene algo que RustyOffice no sabe leer.".into()))
         };

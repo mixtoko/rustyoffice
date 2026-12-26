@@ -147,6 +147,7 @@ impl App {
             modify: Default::default(),
             told: Told::default(),
             csv: None,
+            part_of: None,
             saving: None,
         });
         self.choose(self.tabs.len() - 1);
@@ -193,6 +194,7 @@ impl App {
         self.make(a)
     }
     pub(super) fn save(&mut self, following: After) -> Option<WindowCommand> {
+        self.number_left(true);
         self.finish_saving();
         if !self.confirm_cell(0, 0) {
             return None;
@@ -552,6 +554,11 @@ impl App {
     }
     pub(super) fn write_to(&mut self, path: PathBuf) -> Option<WindowCommand> {
         self.finish_saving();
+        if self.tabs.get(self.current).and_then(|p| p.part_of.as_ref()).is_some_and(|whole| super::paper::same_file(whole, &path)) {
+            self.following = After::Nothing;
+            self.notify("No se ha guardado: ese archivo tiene más filas de las que caben en una hoja, y se perderían. Elige otro nombre");
+            return None;
+        }
         let ready = self.shared.files.rtf.take();
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         if self.signing_holds(&path) {

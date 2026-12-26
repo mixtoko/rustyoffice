@@ -80,7 +80,7 @@ struct SlicerDialog {
 impl SlicerDialog {
     /// The names of the list, and what each one is in the file.
     fn styles(&self) -> Vec<(String, String)> {
-        let own = self.own.iter().map(|n| (n.clone(), n.clone()));
+        let own = self.own.iter().map(|n| (crate::lang::own(n), n.clone()));
         let built: Vec<_> = if self.time { ::spreadsheet::timelines::styles().collect() } else { styles().collect() };
         own.chain(built.into_iter().map(|(n, k, i)| (format!("{} {i}", crate::lang::tr(KINDS[k])), n))).collect()
     }

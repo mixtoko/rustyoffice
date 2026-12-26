@@ -37,6 +37,102 @@ fn write(b: &mut Bench, f: u32, c: u32, t: &str) {
     b.key(Key::Enter, false);
 }
 
+/// The list of where the data came from: another file, one updated alone, and none.
+#[test]
+fn origins_of_the_data() {
+    let dir = testdir::TempDir::new("brought-origins");
+    let (one, two) = (dir.join("one.html"), dir.join("two.html"));
+    std::fs::write(&one, PAGE).unwrap();
+    std::fs::write(&two, PAGE.replace("007", "2002")).unwrap();
+    let mut b = Bench::new();
+    b.action(Action::New);
+    let open = Action::Dialog(Act::Open(dialog::Open::Sources));
+    // With nothing to show, it says so.
+    act(&mut b, open.clone());
+    assert!(b.app.dialog.is_some());
+    b.key(Key::Esc, false);
+    choose(&mut b, one.clone());
+    b.key(Key::Enter, false);
+    done(&mut b);
+    let id = b.app.tabs[b.app.current].id;
+    b.app.save_to(id, dir.join("x.xlsx"));
+    let mut b = Bench::new();
+    b.app.open(dir.join("x.xlsx"));
+    b.wait();
+    act(&mut b, open.clone());
+    let texts = |b: &Bench| format!("{:?}", b.app.dialog.as_ref().unwrap().content().rows(b.app.dialog.as_ref().unwrap()).iter().flatten().filter_map(|c| match c {
+        super::dialog::Control::Text(t) => Some(t.clone()),
+        super::dialog::Control::List { options, .. } => Some(options.join("|")),
+        _ => None,
+    }).collect::<Vec<_>>());
+    assert!(texts(&b).contains("A1:B2") && texts(&b).contains(&*one.to_string_lossy()), "{}", texts(&b));
+    // Not read yet: its path is seen and accepted, and the list is there again.
+    act(&mut b, Action::Dialog(Act::Button(3)));
+    assert!(b.app.brought.busy.is_none());
+    act(&mut b, Action::Dialog(Act::Accept));
+    done(&mut b);
+    assert!(b.app.dialog.as_ref().unwrap().note.as_ref().unwrap().contains("1 tabla"));
+    // From another file, that has just been chosen: without asking.
+    let Some(WindowCommand::Files(id, what @ FilesFor::Link)) = act(&mut b, Action::Dialog(Act::Button(4))) else { panic!("asks for a file") };
+    b.app.handle_event(Event::Files(id, what, vec![two.clone()]));
+    b.paint();
+    assert_eq!(see(&mut b, 0, 1, 0), "007");
+    assert!(texts(&b).contains("two.html"));
+    act(&mut b, Action::Dialog(Act::Button(3)));
+    done(&mut b);
+    assert_eq!(see(&mut b, 0, 1, 0), "2002");
+    // What is not a page or an XML, and a bad address, are not taken.
+    std::fs::write(dir.join("no.txt"), "x").unwrap();
+    act(&mut b, Action::Dialog(Act::Button(4)));
+    b.app.handle_event(Event::Files(id, FilesFor::Link, vec![dir.join("no.txt")]));
+    assert!(texts(&b).contains("two.html") && b.app.dialog.as_ref().unwrap().note.is_some());
+    for (typed, taken) in [("http://a.example/", false), ("a.example/x y", true)] {
+        b.app.dialog.as_mut().unwrap().set(2, typed);
+        act(&mut b, Action::Dialog(Act::Button(5)));
+        assert_eq!(texts(&b).contains("https://a.example/x%20y"), taken);
+    }
+    // An address is asked about each time, and left here.
+    act(&mut b, Action::Dialog(Act::Button(3)));
+    assert!(b.app.brought.busy.is_none());
+    b.key(Key::Esc, false);
+    act(&mut b, Action::Dialog(Act::Button(6)));
+    assert!(texts(&b) == "[]" && see(&mut b, 0, 1, 0) == "2002");
+    b.key(Key::Esc, false);
+    b.key(Key::Char('z'), true);
+    b.key(Key::Char('z'), true);
+    act(&mut b, open);
+    assert!(texts(&b).contains("two.html"), "{}", texts(&b));
+}
+/// LibreOffice says the way from the workbook: it is seen whole before it is read.
+#[test]
+fn a_page_beside_the_workbook() {
+    let dir = testdir::TempDir::new("brought-beside");
+    std::fs::write(dir.join("one.html"), PAGE).unwrap();
+    let mut b = Bench::new();
+    b.action(Action::New);
+    choose(&mut b, dir.join("one.html"));
+    b.key(Key::Enter, false);
+    done(&mut b);
+    b.app.edit(|e, v| {
+        let k = e.brought(&v.workbook).0.remove(0);
+        e.change_brought(&mut v.workbook, &k, "../one.html")
+    }).unwrap();
+    let id = b.app.tabs[b.app.current].id;
+    b.app.save_to(id, dir.join("x.ods"));
+    std::fs::write(dir.join("one.html"), PAGE.replace("007", "2002")).unwrap();
+    let mut b = Bench::new();
+    b.app.open(dir.join("x.ods"));
+    b.wait();
+    refresh(&mut b);
+    let said = format!("{:?}", b.app.dialog.as_ref().unwrap().content().rows(b.app.dialog.as_ref().unwrap()).iter().flatten().filter_map(|c| match c {
+        super::dialog::Control::Text(t) => Some(t.clone()),
+        _ => None,
+    }).collect::<Vec<_>>());
+    assert!(said.contains(&*dir.join("one.html").to_string_lossy()), "{said}");
+    act(&mut b, Action::Dialog(Act::Accept));
+    done(&mut b);
+    assert_eq!(see(&mut b, 0, 1, 0), "2002", "{}", note(&b));
+}
 #[test]
 fn brought_and_read_again() {
     let dir = testdir::TempDir::new("brought-ui");

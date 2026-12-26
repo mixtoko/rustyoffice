@@ -173,6 +173,7 @@ pub(in crate::ui) fn without_people(b: Vec<u8>, always: bool, who: &mut Option<L
             (w.by_file && new.is_some(), "los nombres de sus autores: el propio archivo pide quitarlos al guardar"),
             (w.people.failed, crate::formats::STILL_THERE),
             (w.people.unseen, crate::formats::UNSEEN),
+            (w.people.paths, crate::formats::PATHS),
         ];
         for (_, t) in told.into_iter().filter(|t| t.0) {
             if !warnings.iter().any(|w| w == t) {

@@ -2,7 +2,8 @@
 //! while a small dialog says so and lets them be cancelled. What takes little is made here and now, as
 //! any other, and what turns out to take little there never opens the dialog.
 //!
-//! The tab keeps meanwhile a workbook that can be seen and copied in case of a crash, but not changed.
+//! The tab keeps meanwhile a workbook that can be seen, but neither changed nor saved; what had begun to be
+//! saved before goes on, and is told when the other one is back. If the thread breaks, that workbook stays.
 use super::dialog::{Content, Control, Dialog, CANCEL};
 use super::*;
 use ::spreadsheet::edit::Editor;
@@ -283,7 +284,8 @@ impl App {
                     None => Err("Cancelado: la hoja se queda como estaba".into()),
                 }
             }
-            _ => Err("No se ha podido hacer".into()),
+            // The one that stayed is good, but it did not have the steps.
+            _ => Err("No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer".into()),
         };
         let r = self.changed(r);
         // What was being saved is known by the one that is back.

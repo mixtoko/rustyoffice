@@ -592,9 +592,11 @@ pub fn to_ooxml(name: &str) -> String {
 pub const STILL_THERE: &str = "parte de los datos personales no se ha podido quitar: el archivo los lleva";
 /// The same, of what could not be opened.
 pub const UNSEEN: &str = "lleva dentro objetos en los que no se ha podido mirar si hay datos personales";
+/// And of the paths of other files, which are not taken out: without them they could not be found.
+pub const PATHS: &str = "las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo";
 /// Those of them that there are.
 pub fn of_people(warnings: &[String]) -> Vec<String> {
-    warnings.iter().filter(|w| *w == STILL_THERE || *w == UNSEEN).cloned().collect()
+    warnings.iter().filter(|w| *w == STILL_THERE || *w == UNSEEN || *w == PATHS).cloned().collect()
 }
 /// Losses from saving in a format are reported once per file and session.
 pub fn warn_once(target: &Path, warnings: &[String]) -> Option<String> {

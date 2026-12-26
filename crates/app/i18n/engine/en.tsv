@@ -1351,3 +1351,6 @@ una guía fonética solo va sobre texto	a phonetic guide only goes over text
 Las guías fonéticas que van debajo del texto se ponen encima.	The phonetic guides that go below the text are put above it.
 se ha cancelado	it has been cancelled
 quien no conozca las imágenes vinculadas a celdas verá algunas como estaban antes	programs that do not know pictures linked to cells will show some as they were before
+faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	some data of the CSV that does not fit in a sheet is missing: the file is as it was
+Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	There is data brought from other files in a way that cannot be updated here: its values stay.
+El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	The workbook already has a thousand data sources: stop updating some, or bring the data without keeping where it comes from
