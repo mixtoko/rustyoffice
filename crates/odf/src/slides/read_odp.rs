@@ -94,6 +94,8 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     Ok(p)
 }
 
+/// Different themes of a file that are looked at to know if a colour is of one.
+const MAX_THEMES: usize = 100;
 /// The colours of each master, without repeating them.
 pub(super) fn themes(styles: &El) -> Vec<[u32; 12]> {
     let masters = styles.path(&["office:master-styles"]).into_iter().flat_map(|m| m.all_items("style:master-page"));
@@ -103,6 +105,8 @@ pub(super) fn themes(styles: &El) -> Vec<[u32; 12]> {
     }).collect();
     themes.sort_unstable();
     themes.dedup();
+    // Every colour is looked for in all of them.
+    themes.truncate(MAX_THEMES);
     if themes.is_empty() {
         themes.push(ooxml::theme::Theme::default().colors);
     }
