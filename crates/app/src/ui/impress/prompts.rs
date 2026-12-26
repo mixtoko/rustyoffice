@@ -60,7 +60,7 @@ pub(super) fn stretches<'a>(cmds: &'a [Command], a: usize, moved: &[(usize, usiz
 impl App {
     /// A slide just read with an empty placeholder: the editor says what goes there, without waiting for a click.
     pub(in crate::ui) fn say_prompts(&mut self) {
-        let Some(p) = self.tabs.get(self.current).filter(|p| !p.is_loading) else { return };
+        let Some(p) = self.tabs.get(self.current).filter(|p| !p.is_loading && !p.modify.locked) else { return };
         let View::Slides(v) = &p.view else { return };
         if v.editor.is_none() && v.read_only.is_none() && v.unfilled.contains(&v.current) {
             // If it cannot be edited there is nothing to say, and trying it does not repeat.
