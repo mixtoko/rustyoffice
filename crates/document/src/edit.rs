@@ -2988,7 +2988,7 @@ impl Editor {
     }
     /// Another format for a paragraph that is being made, keeping its mark. If rejecting what is new
     /// leaves something in it, that it was another is told.
-    fn new_format(&mut self, x: &mut Elem, q: Option<Elem>) {
+    pub(super) fn new_format(&mut self, x: &mut Elem, q: Option<Elem>) {
         let old = x.child("pPr").cloned();
         let mark = old.as_ref().and_then(|q| q.child("rPr")).cloned();
         let told = self.doc.track_changes && !resolve::emptied(x, false);

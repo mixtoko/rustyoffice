@@ -178,6 +178,13 @@ fn a_search_leaves_a_cursor() {
     b.key(Key::Esc, false);
     b.typed("Y");
     assert!(b.text().starts_with("four Y four\n"), "{:?}", b.text());
+    // Also without going on to the next one: it was already in sight.
+    b.key_with(Key::Home, true, false);
+    b.key_with(Key::Char('f'), true, false);
+    b.typed("last");
+    b.key(Key::Esc, false);
+    b.typed("Z");
+    assert!(b.text().contains("Z four"), "{:?}", b.text());
 }
 
 /// The arrows and the page keys go from page to page, not through the footers and the notes.
@@ -622,4 +629,22 @@ fn a_document_only_to_read_scrolls_with_the_keys() {
     assert!(!b.vw().waits());
     b.key(Key::Down, false);
     assert!(b.vw().bar(true).0 > 0. && !b.vw().is_editing());
+}
+
+/// A document that records its changes says so from the first moment, before anything is typed.
+#[test]
+fn recording_is_known_on_opening() {
+    let d = Folder::fresh("recorded");
+    for on in [true, false] {
+        let mut e = document::edit::Editor::blank();
+        e.doc.track_changes = on;
+        let s = (e.start(), e.start());
+        e.write(s, "x", &[]).unwrap();
+        let r = d.file_with("r.docx", &e.bytes().unwrap());
+        let mut b = Bench::new();
+        b.app.open(r);
+        b.wait();
+        let Some(View::Word(v)) = b.app.view() else { panic!() };
+        assert!(!v.is_editing() && v.tracks() == on);
+    }
 }

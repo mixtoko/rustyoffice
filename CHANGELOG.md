@@ -18,6 +18,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The menu of a tab opens the folder of the document, copies its path and closes the other ones.
 
 ### Fixed
+- RustyWriter: Format Page Numbers, next to Page Number: how they are written and where they start, as for a paper that counts from its third page. It was only in Page Format.
+- RustyWriter: closing the search with Esc leaves the cursor at the match in sight, and not where it was before.
+- RustyWriter: the title of a bibliography is a heading, so the table of contents has it.
+- RustyWriter: Tab with a picture of a cell chosen goes to the next cell.
+- RustyWriter: a section break put before a heading or an item of a list leaves no empty heading or item behind, that took a number and a line of the table of contents.
+- RustyWriter: F3 after the name of an AutoText puts it, as in Word and LibreOffice. It did nothing.
+- RustyWriter: a document that records its changes shows the button pressed as soon as it is opened, not after the first key.
+- RustyWriter and RustyImpress: a table pasted in the data of a new chart takes the place of the sample, names included, wherever the cursor is. Rows and series of the sample stayed below it.
 - RustyWriter and RustyImpress paste what another program copied only as a web page, without its text beside it.
 - In a protected document, a mark that is out of place in the format of a paragraph no longer opens another part of it once it is saved.
 - **RustyImpress: with several slides picked, the layout, the background, the transition and its options are for all of them.** They changed only the one in view.

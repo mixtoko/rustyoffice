@@ -118,6 +118,7 @@ Writer(Compare(Combine))	berrikuspenak konbinatu; dokumentuak bateratu
 WriterLayout(Protect)	mugatu edizioa; irakurtzeko soilik
 MailMerge(Open)	gutun-konbinazioa; gutunak
 WriterLayout(PageFormat)	orriaren konfigurazioa; orri-estiloa
+WriterLayout(PageNumbers)	zenbakitzea beste orri batean hasi; zenbaki erromatarrak
 Ribbon(Part(Turned))	horizontala; bertikala; orriaren orientazioa
 WriterLayout(TurnPage)	orri horizontal bakarra
 Writer(DifferentFirst)	lehen orri desberdina

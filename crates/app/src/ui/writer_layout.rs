@@ -161,6 +161,7 @@ pub(super) enum Am {
     ColumnLine,
     EvenOdd,
     PageXOfY,
+    PageNumbers,
     PageFormat,
     PageBorders,
     Watermark,
@@ -449,7 +450,7 @@ impl App {
             Am::GoTo(_) | Am::Collapse(_) | Am::Chapter(_) | Am::ChapterLevel(_) => self.nav_cmd(a),
             Am::Focus(_) | Am::Change(..) | Am::Row(..) | Am::Pick(_) | Am::Color(..) | Am::Accept | Am::Cancel => self.dialog_cmd(a),
             Am::TableBefore(_) | Am::Merge | Am::Divide | Am::CellsMenu | Am::Cells(..) | Am::ShadeMenu | Am::Shade(_) | Am::Sort | Am::TableToText | Am::TextToTable => self.layout_table_cmd(a),
-            Am::Columns(_) | Am::PageColorMenu | Am::PageColor(_) | Am::ColumnLine | Am::EvenOdd | Am::PageXOfY | Am::PageFormat | Am::PageBorders | Am::Watermark => self.layout_page_cmd(a),
+            Am::Columns(_) | Am::PageColorMenu | Am::PageColor(_) | Am::ColumnLine | Am::EvenOdd | Am::PageXOfY | Am::PageNumbers | Am::PageFormat | Am::PageBorders | Am::Watermark => self.layout_page_cmd(a),
             Am::TabStops => self.open_para_form(2),
             Am::RestartList | Am::ContinueList | Am::StartList => self.list_cmd(a),
             Am::Legend | Am::FiguresIndex => self.caption_dialog(a == Am::FiguresIndex),
@@ -499,6 +500,8 @@ impl App {
             Key::Left | Key::Right | Key::Up | Key::Down if !m.ctrl && self.nudge_chosen(k, m) => {}
             Key::Left | Key::Right | Key::Up | Key::Down if !m.ctrl && self.nudge_table(k, m) => {}
             Key::Esc if self.leave_table() => {}
+            // In a cell, as from its text: to the next cell.
+            Key::Tab if !m.ctrl && !m.alt && self.leave_for_cell() => return None,
             Key::Tab if !m.ctrl && !m.alt && self.object_selected() => self.next_object(m.shift),
             Key::Enter | Key::F2 if m == Mods::default() && self.object_selected() && self.write_in_chosen(None) => {}
             _ if self.object_selected() && self.key_document(k, m) == Some(keys::DOUBLE) => self.object_cmd(Am::Duplicate),
