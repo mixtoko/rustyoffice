@@ -407,6 +407,8 @@ impl Checkpoints {
         };
         pages.truncate(n - 1);
         pages.extend(new);
+        let mut h = h;
+        h.points.iter_mut().for_each(|h| h.follows(&self.points[i]));
         self.points.truncate(i);
         self.points.extend(h.points);
         pages::heads::add_rooms(&mut self.rooms, h.rooms);

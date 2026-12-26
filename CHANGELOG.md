@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- **RustyWriter: typing in a table of thousands of rows is as quick as in a short one**: only the page of the cell is laid out again, and what follows if the row is taller.
 - RustyWriter: opening a long document and typing in it take a fifth fewer processor instructions, and exporting it to PDF a tenth.
 - RustyCalc: a group with many copies of the same chart is copied, duplicated and pasted in a third of the time, and its data goes once to the workbook where it is pasted.
 - The sounds of a slide show are heard in the Flatpak: they were given to a player that it does not let out.
