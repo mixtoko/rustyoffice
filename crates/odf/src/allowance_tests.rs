@@ -81,3 +81,37 @@ fn a_style_without_what_does_not_fit() {
         Ok(crate::Converted { bytes: vec![], warnings: vec![] })
     });
 }
+
+#[test]
+fn a_lot_in_one_style_comes_back_whole() {
+    // More than what an attribute of a style can have, that has its own limit.
+    let there = to_docx(&odt(2, &effects())).unwrap();
+    let back = crate::text::from_docx(&there.bytes).unwrap();
+    let again = part(&to_docx(&back.bytes).unwrap().bytes, "word/document.xml");
+    assert_eq!(again.matches("<w14:bevelT ").count(), part(&there.bytes, "word/document.xml").matches("<w14:bevelT ").count());
+}
+
+#[test]
+fn groups_with_groups_and_letters_with_a_lot() {
+    use crate::slides::{from_pptx, to_pptx};
+    let mut q = ooxml::Package::from_bytes(presentation::edit::Editor::blank().bytes().unwrap()).unwrap();
+    let n = "ppt/slides/slide1.xml";
+    let at = "<a:off x=\"0\" y=\"0\"/><a:ext cx=\"900\" cy=\"900\"/>";
+    let fonts = format!("<a:ea typeface=\"{}\"/>", "x".repeat(300));
+    let runs: String = (0..2000).map(|i| format!("<a:r><a:rPr lang=\"es-ES\" kumimoji=\"{}\">{fonts}</a:rPr><a:t>a</a:t></a:r>", i % 2)).collect();
+    let mut x = format!("<p:sp><p:nvSpPr><p:cNvPr id=\"90\" name=\"F\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr bwMode=\"gray\"><a:xfrm>{at}</a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr><p:txBody><a:bodyPr/><a:p>{runs}</a:p></p:txBody></p:sp>");
+    for i in 0..5 {
+        x = format!("<p:grpSp><p:nvGrpSpPr><p:cNvPr id=\"{i}7\" name=\"G\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr bwMode=\"ltGray\"><a:xfrm>{at}<a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"900\" cy=\"900\"/></a:xfrm></p:grpSpPr>{x}</p:grpSp>");
+    }
+    let s = String::from_utf8(q.part(n).unwrap()).unwrap().replacen("</p:spTree>", &format!("{x}</p:spTree>"), 1);
+    q.set(n, s.into_bytes());
+    let o = from_pptx(&q.write().unwrap()).unwrap();
+    assert!(part(&o.bytes, "content.xml").len() < 400_000, "{}", part(&o.bytes, "content.xml").len());
+    let b = to_pptx(&o.bytes).unwrap();
+    assert!(!b.warnings.iter().any(|w| w == FULL));
+    let s = part(&b.bytes, n);
+    // Each with its own, once, and the letters with theirs.
+    assert_eq!((s.matches("<p:grpSpPr bwMode=\"ltGray\"").count(), s.matches("<p:spPr bwMode=\"gray\"").count()), (5, 1), "{}", &s[..3000]);
+    assert_eq!(s.matches(" kumimoji=\"1\"").count(), 1000);
+    assert!(s.matches(&fonts).count() == 2000);
+}
