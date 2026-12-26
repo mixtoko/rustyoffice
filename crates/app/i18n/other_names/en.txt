@@ -1,0 +1,76 @@
+# What other programs call our orders, to find them in Find a Command: each order by its name in
+# crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
+# nor accents matter. What is under =all is for the four programs.
+=all
+Letters(Brush)	format painter; paintbrush; clone formatting
+PasteValues	paste values; paste without formatting; transpose; paste options; paste unformatted text
+Print	print preview; printer
+ExportPdf	save as pdf; create pdf; convert to pdf
+Password(SaveAs)	encrypt with password; password protect
+Common(Preferences)	options; settings; interface language
+MyBars(Open(Quick))	customize ribbon; quick access toolbar; toolbars
+Herr(SpecialChars)	insert symbol; symbols
+Shared(Diagram)	smartart; organization chart
+Shared(Fontwork)	wordart; text effects
+Shared(File(Versions))	version history; autorecover; previous versions
+Herr(Properties)	document info; author; metadata
+=calc
+Freeze	freeze panes; lock rows
+Dialog(Calc(Cells(FreezeFirst(true))))	freeze top row; keep headers in view
+Merge	merge and center; merge cells; unmerge cells; split cells; join cells
+WrapText	wrap text automatically; line break; several lines in a cell
+Dialog(Calc(Cells(Optimal(false))))	autofit; autofit column width; fit columns to contents
+Dialog(Calc(Cells(Optimal(true))))	autofit row height; fit rows to contents
+Hide(true, false)	unhide rows
+Hide(false, false)	unhide columns
+Dialog(Open(ShowSheets))	unhide sheet
+Dialog(Open(SheetPrint))	print titles; rows to repeat at top; repeat rows; print scaling
+Dialog(DoSheet(Area(true)))	set print area; print selection
+Ribbon(Part(Fit))	fit all columns on one page; scale to fit; fit sheet on one page
+Ribbon(Part(Turned))	landscape; portrait; page orientation
+Data(Tool(BreakView))	page break preview
+Dialog(Open(Format))	indent; increase indent; text orientation; rotate text; custom number format; comma style; thousands separator; shrink to fit
+FormatMenu	currency format; date format; text format; accounting format
+Dialog(Open(Conditional))	manage rules; conditional formatting rules manager
+Ribbon(Part(Rules))	highlight cells rules; data bars; color scales; icon sets; duplicate values
+Data(Tool(Table(0)))	create table; format as table; insert table; database range; banded rows
+Filter	auto filter; add filter; filter buttons; remove filter
+Data(Tool(Menu(Filter)))	clear filter; reapply filter; advanced filter; reset filter
+Dialog(Open(Sort))	custom sort; sort by several columns; sort by color
+Sort(false)	sort a to z; sort smallest to largest; alphabetical order
+Sort(true)	sort z to a; sort largest to smallest
+Dialog(Open(Validation))	data validation; drop-down list; dropdown; restrict values
+Dialog(Open(Duplicates))	delete duplicates; repeated values; unique values
+Data(ImportCsv)	get data; from text or csv; external data; import text file
+Data(FromFile)	from web page; html table; get data from xml; link to external data
+Data(GoalSeek)	what-if analysis; target value
+Data(Tool(Menu(Compute)))	solver; data table; scenario manager; multiple operations; consolidate; analysis toolpak
+Data(Tool(Menu(Trace)))	formula auditing; error checking; watch window; evaluate formula; detective
+Dialog(Open(Names))	name manager; define name; named ranges
+Dialog(Calc(More(Titles)))	create from selection
+Dialog(Open(FunctionWizard))	insert function; formulas; list of functions
+Data(Advised)	insert chart; chart wizard; pie chart; bar chart; line chart; histogram
+Ribbon(Chart(Elements))	trendline; data labels; chart title; legend; error bars; chart data table
+Ribbon(Chart(Page(3)))	secondary axis; axis scale; axis options
+Data(Pivot)	pivottable; insert pivot table; cross table; data pilot
+Data(Refresh)	refresh pivot table; refresh
+Sum	sum automatically; total
+Dialog(Calc(Cells(Formulas)))	view formulas; show the formulas
+Dialog(Calc(Cells(Recalculate)))	calculate now; calculate sheet
+Dialog(Calc(Cells(Calculation)))	manual calculation; iterative calculation; circular reference; iterations
+Dialog(Calc(More(Special)))	go to special; select blank cells; blanks; visible cells only
+Dialog(Calc(More(Clear)))	clear all; clear formats; clear comments; delete contents
+Dialog(Calc(Cells(Series)))	autofill; fill handle; number the rows
+Dialog(Open(Protect(Some(0))))	lock cells; protect cells; lock sheet
+OpenHeaderFooter(false)	header and footer; page number
+NewSheet	new sheet; add sheet; insert worksheet
+Data(Tool(Slicers))	slicers; visual filter
+Data(Tool(Menu(Sparklines)))	sparkline; in-cell chart
+Dialog(Open(Columns))	split text; split column; convert text to columns
+Dialog(Calc(Changes(Record)))	track changes; highlight changes
+Data(Group(true))	collapse rows; outline; group data
+BordersMenu	cell borders; lines around cells
+Dialog(Calc(More(Show(Gridlines))))	remove gridlines; hide gridlines; gridlines
+=writer
+=impress
+=draw

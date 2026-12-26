@@ -17,6 +17,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - **RustyImpress: with several slides picked, the layout, the background, the transition and its options are for all of them.** They changed only the one in view.
 - **RustyImpress and RustyDraw: a new column no longer takes a table out of the slide.** The columns get narrower when there is no more room.
+- **Find a Command (Shift+Esc) understands what other programs call our orders**: "Freeze Panes", "Merge and Center", "AutoFit", "Print Titles", "Data Validation"… In the language of the
+  interface and in English; the list says our name and the menu it is in.
 
 ## [0.11.0-alpha] - 2026-12-26
 

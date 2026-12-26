@@ -15,6 +15,8 @@ pub(super) struct Item {
     /// Without accents nor capitals: name, and menu with name.
     name: String,
     all: String,
+    /// What other programs call it (`my_bars::other_names`), written the same way.
+    others: Vec<String>,
     order: Action,
 }
 /// Shared between the dialog and the keys that reach it.
@@ -31,13 +33,16 @@ pub(in crate::ui) fn folded(s: &str) -> String {
     s.chars()
         .flat_map(char::to_lowercase)
         .map(|c| match c {
-            'á' | 'à' | 'â' | 'ä' | 'ã' => 'a',
-            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'á' | 'à' | 'â' | 'ä' | 'ã' | 'ą' => 'a',
+            'é' | 'è' | 'ê' | 'ë' | 'ę' => 'e',
             'í' | 'ì' | 'î' | 'ï' => 'i',
             'ó' | 'ò' | 'ô' | 'ö' | 'õ' => 'o',
             'ú' | 'ù' | 'û' | 'ü' => 'u',
-            'ç' => 'c',
-            'ñ' => 'n',
+            'ç' | 'ć' => 'c',
+            'ñ' | 'ń' => 'n',
+            'ł' => 'l',
+            'ś' => 's',
+            'ź' | 'ż' => 'z',
             c => c,
         })
         .collect()
@@ -51,24 +56,34 @@ pub(in crate::ui) fn stem(w: &str) -> &str {
     let n = w.chars().count();
     if n < 7 { w } else { w.char_indices().nth((n - 4).max(5)).map_or(w, |(i, _)| &w[..i]) }
 }
-/// How well a name fits; less is better.
+/// How well an order fits, by its name or by another one it has; less is better.
 fn rank(i: &Item, words: &[String]) -> Option<usize> {
+    let whole = words.join(" ");
+    let other = i.others.iter().filter_map(|n| match n {
+        n if *n == whole => Some(1),
+        n if n.starts_with(&whole) => Some(3),
+        n if words.iter().all(|w| n.split(' ').any(|p| p.starts_with(w.as_str()))) => Some(5),
+        _ => None,
+    });
+    other.chain(own_rank(i, words)).min()
+}
+fn own_rank(i: &Item, words: &[String]) -> Option<usize> {
     if !words.iter().all(|w| i.all.contains(w.as_str())) {
         // Another word of the same family: «numbering» for «number the headings».
-        return words.iter().all(|w| i.all.split(' ').any(|p| p.starts_with(stem(w)))).then_some(5);
+        return words.iter().all(|w| i.all.split(' ').any(|p| p.starts_with(stem(w)))).then_some(8);
     }
     let first = words.first()?;
     let whole = words.join(" ");
     Some(if i.name == whole {
         0
     } else if i.name.starts_with(&whole) {
-        1
-    } else if i.name.split(' ').any(|p| p.starts_with(first.as_str())) && words.iter().all(|w| i.name.contains(w.as_str())) {
         2
-    } else if words.iter().all(|w| i.name.contains(w.as_str())) {
-        3
-    } else {
+    } else if i.name.split(' ').any(|p| p.starts_with(first.as_str())) && words.iter().all(|w| i.name.contains(w.as_str())) {
         4
+    } else if words.iter().all(|w| i.name.contains(w.as_str())) {
+        6
+    } else {
+        7
     })
 }
 impl Palette {
@@ -160,7 +175,18 @@ impl App {
             seen.push(order);
             let keys = crate::lang::shortcut(self.keys_of(order)).into_owned();
             let shown = if from.is_empty() { name.clone() } else { format!("{name}   ({from})") };
-            out.push(Item { text: format!("{shown}\t{keys}"), all: folded(&format!("{from} {name}")), name: folded(&name), order });
+            out.push(Item { text: format!("{shown}\t{keys}"), all: folded(&format!("{from} {name}")), name: folded(&name), others: vec![], order });
+        }
+        for (known, others) in crate::ui::my_bars::other_names::others(self.menus_kind()) {
+            match out.iter_mut().find(|i| crate::ui::menus::whole(i.order) == known.order) {
+                Some(i) => i.others = others,
+                // One that only the ribbon has.
+                None => {
+                    let (name, from) = (plain(known.title()), crate::ui::menus::named(known.menu));
+                    let keys = crate::lang::shortcut(self.keys_of(known.order)).into_owned();
+                    out.push(Item { text: format!("{name}   ({from})\t{keys}"), all: folded(&format!("{from} {name}")), name: folded(&name), others, order: known.order });
+                }
+            }
         }
         out
     }
@@ -281,10 +307,10 @@ mod tests {
     }
     #[test]
     fn a_word_of_the_same_family_finds_it() {
-        let item = |s: &str| Item { text: s.into(), all: folded(s), name: folded(s), order: Action::Save };
+        let item = |s: &str| Item { text: s.into(), all: folded(s), name: folded(s), others: vec![], order: Action::Save };
         let words = |s: &str| s.split(' ').map(folded).collect::<Vec<_>>();
-        assert_eq!(rank(&item("Numerar los títulos"), &words("numeración títulos")), Some(5));
-        assert_eq!(rank(&item("Numerar los títulos"), &words("numerar")), Some(1));
+        assert_eq!(rank(&item("Numerar los títulos"), &words("numeración títulos")), Some(8));
+        assert_eq!(rank(&item("Numerar los títulos"), &words("numerar")), Some(2));
         assert_eq!(rank(&item("Nueva hoja"), &words("numeración")), None);
     }
     /// The size of the letters of a drawing, whose button does not fit in the bar.
@@ -327,6 +353,38 @@ mod tests {
         write(&mut b, "guardar como");
         assert!(matches!(b.action(Action::Dialog(Act::Choose(2, 0))), Some(WindowCommand::SaveAs { .. })));
         assert!(b.app.dialog.is_none());
+    }
+    /// By what Excel, Word or LibreOffice call it, with our name and its menu in the list.
+    #[test]
+    fn finds_by_the_name_of_other_programs() {
+        for l in [crate::lang::Lang::Es, crate::lang::Lang::Pl] {
+            crate::lang::set_global(l);
+            for new in [Action::New, Action::NewDocument, Action::Impress(crate::ui::impress::Op::NewPresentation)] {
+                let mut b = Bench::new();
+                b.app.make(new);
+                b.paint();
+                let p = Palette { items: b.app.every_order(), ..Default::default() };
+                let mut bad = vec![];
+                for i in &p.items {
+                    for n in &i.others {
+                        p.find(n);
+                        let first: Vec<&Item> = p.found.borrow().iter().take(5).map(|i| &p.items[*i]).collect();
+                        if !first.iter().any(|x| x.order == i.order) {
+                            bad.push(format!("{n}: {} not among {:?}", i.name, first.iter().map(|x| &x.name).collect::<Vec<_>>()));
+                        }
+                    }
+                }
+                assert!(bad.is_empty(), "{l:?} {new:?}\n{}", bad.join("\n"));
+            }
+        }
+        crate::lang::set_global(crate::lang::Lang::Es);
+        let mut b = Bench::new();
+        b.app.make(Action::New);
+        b.app.key(Key::Esc, SHIFT, None);
+        b.paint();
+        write(&mut b, "Autoajustar");
+        let p = b.app.shared.palette.clone().unwrap();
+        assert!(p.items[p.found.borrow()[0]].text.starts_with("Ancho óptimo   (Columnas)"), "{}", p.items[p.found.borrow()[0]].text);
     }
     #[test]
     fn every_application_has_its_own() {

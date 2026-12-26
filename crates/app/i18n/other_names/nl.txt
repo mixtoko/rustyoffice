@@ -1,0 +1,76 @@
+# What other programs call our orders, to find them in Find a Command: each order by its name in
+# crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
+# nor accents matter. What is under =all is for the four programs.
+=all
+Letters(Brush)	opmaak kopiëren; kwast; opmaak klonen
+PasteValues	waarden plakken; transponeren; plakopties
+Print	afdrukvoorbeeld; printer
+ExportPdf	opslaan als pdf; pdf maken; converteren naar pdf
+Password(SaveAs)	versleutelen met wachtwoord; beveiligen met wachtwoord
+Common(Preferences)	opties; instellingen; taal van de interface
+MyBars(Open(Quick))	lint aanpassen; werkbalk snelle toegang; werkbalken
+Herr(SpecialChars)	symbool invoegen; symbolen
+Shared(Diagram)	smartart; organigram
+Shared(Fontwork)	wordart; teksteffecten
+Shared(File(Versions))	versiegeschiedenis; vorige versies
+Herr(Properties)	documentgegevens; auteur; metagegevens
+=calc
+Freeze	titels blokkeren; deelvensters blokkeren; rijen vastzetten
+Dialog(Calc(Cells(FreezeFirst(true))))	bovenste rij blokkeren; koppen vastzetten
+Merge	samenvoegen en centreren; cellen samenvoegen; celsamenvoeging opheffen; cellen splitsen
+WrapText	terugloop; tekstterugloop; meerdere regels in een cel
+Dialog(Calc(Cells(Optimal(false))))	kolombreedte autoaanpassen; optimale kolombreedte
+Dialog(Calc(Cells(Optimal(true))))	rijhoogte autoaanpassen; optimale rijhoogte
+Hide(true, false)	verborgen rijen zichtbaar maken; rijen zichtbaar maken
+Hide(false, false)	verborgen kolommen zichtbaar maken; kolommen zichtbaar maken
+Dialog(Open(ShowSheets))	blad zichtbaar maken; werkblad weergeven
+Dialog(Open(SheetPrint))	titels afdrukken; rijen bovenaan op elke pagina; rijen herhalen; schaal
+Dialog(DoSheet(Area(true)))	afdrukbereik bepalen; afdrukbereik instellen; selectie afdrukken
+Ribbon(Part(Fit))	aanpassen aan pagina; alle kolommen op één pagina
+Ribbon(Part(Turned))	liggend; staand; afdrukstand
+Data(Tool(BreakView))	pagina-eindevoorbeeld
+Dialog(Open(Format))	inspringing; inspringing vergroten; afdrukstand van tekst; tekst draaien; aangepaste getalnotatie; duizendtalnotatie
+FormatMenu	valutanotatie; datumnotatie; tekstnotatie; financiële notatie
+Dialog(Open(Conditional))	regels beheren; regels voor voorwaardelijke opmaak beheren
+Ribbon(Part(Rules))	markeringsregels voor cellen; gegevensbalken; kleurenschalen; pictogramseries; dubbele waarden
+Data(Tool(Table(0)))	tabel maken; opmaken als tabel; tabel invoegen; databasebereik
+Filter	automatisch filter; filter toevoegen; filter wissen
+Data(Tool(Menu(Filter)))	filter wissen; filter opnieuw toepassen; geavanceerd filter; speciaal filter; filter herstellen
+Dialog(Open(Sort))	aangepast sorteren; sorteren op meerdere kolommen; sorteren op kleur
+Sort(false)	sorteren van a naar z; oplopend sorteren; alfabetisch sorteren
+Sort(true)	sorteren van z naar a; aflopend sorteren
+Dialog(Open(Validation))	gegevensvalidatie; vervolgkeuzelijst; keuzelijst; geldigheid
+Dialog(Open(Duplicates))	duplicaten verwijderen; dubbele waarden verwijderen
+Data(ImportCsv)	gegevens ophalen; uit tekst of csv; externe gegevens
+Data(FromFile)	van internet; html-tabel; koppeling naar externe gegevens
+Data(GoalSeek)	doelzoeken; wat-als-analyse
+Data(Tool(Menu(Compute)))	oplosser; gegevenstabel; scenariobeheer; meerdere bewerkingen; samenvoegen van gegevens
+Data(Tool(Menu(Trace)))	formules controleren; foutcontrole; controlevenster; formule evalueren; detective
+Dialog(Open(Names))	namen beheren; naam definiëren; benoemde bereiken
+Dialog(Calc(More(Titles)))	maken o.b.v. selectie; maken van selectie
+Dialog(Open(FunctionWizard))	functie invoegen; formules; lijst met functies
+Data(Advised)	grafiek invoegen; aanbevolen grafieken; cirkeldiagram; staafdiagram; lijndiagram; histogram
+Ribbon(Chart(Elements))	trendlijn; gegevenslabels; grafiektitel; legenda; foutbalken
+Ribbon(Chart(Page(3)))	secundaire as; asschaal; opties voor as
+Data(Pivot)	draaitabel; draaitabel invoegen; kruistabel
+Data(Refresh)	draaitabel vernieuwen; vernieuwen
+Sum	autosom; automatische som; totaal
+Dialog(Calc(Cells(Formulas)))	formules weergeven; formules tonen
+Dialog(Calc(Cells(Recalculate)))	nu berekenen; opnieuw berekenen
+Dialog(Calc(Cells(Calculation)))	handmatig berekenen; iteratieve berekening; kringverwijzing; iteraties
+Dialog(Calc(More(Special)))	speciaal selecteren; lege cellen; zichtbare cellen
+Dialog(Calc(More(Clear)))	alles wissen; opmaak wissen; opmerkingen wissen; inhoud verwijderen
+Dialog(Calc(Cells(Series)))	reeks doorvoeren; automatisch doorvoeren; rijen nummeren
+Dialog(Open(Protect(Some(0))))	blad beveiligen; cellen vergrendelen
+OpenHeaderFooter(false)	koptekst en voettekst; paginanummer
+NewSheet	nieuw blad; werkblad invoegen
+Data(Tool(Slicers))	slicer; slicer invoegen
+Data(Tool(Menu(Sparklines)))	sparkline; grafiek in een cel
+Dialog(Open(Columns))	tekst naar kolommen; tekst splitsen; kolom splitsen
+Dialog(Calc(Changes(Record)))	wijzigingen bijhouden; wijzigingen markeren
+Data(Group(true))	rijen groeperen; overzicht; groeperen
+BordersMenu	celranden; lijnen rond cellen
+Dialog(Calc(More(Show(Gridlines))))	rasterlijnen verbergen; rasterlijnen
+=writer
+=impress
+=draw

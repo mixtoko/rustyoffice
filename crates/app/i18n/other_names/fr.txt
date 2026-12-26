@@ -1,0 +1,76 @@
+# What other programs call our orders, to find them in Find a Command: each order by its name in
+# crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
+# nor accents matter. What is under =all is for the four programs.
+=all
+Letters(Brush)	reproduire la mise en forme; pinceau; cloner le formatage
+PasteValues	collage spécial; coller les valeurs; transposer; options de collage
+Print	aperçu avant impression; imprimante
+ExportPdf	enregistrer au format pdf; créer un pdf; convertir en pdf
+Password(SaveAs)	chiffrer avec mot de passe; protéger par mot de passe
+Common(Preferences)	options; paramètres; langue de l'interface
+MyBars(Open(Quick))	personnaliser le ruban; barre d'outils accès rapide; barres d'outils
+Herr(SpecialChars)	insérer un symbole; symboles
+Shared(Diagram)	smartart; organigramme
+Shared(Fontwork)	wordart; effets de texte
+Shared(File(Versions))	historique des versions; versions précédentes
+Herr(Properties)	informations du document; auteur; métadonnées
+=calc
+Freeze	figer les volets; fixer lignes et colonnes
+Dialog(Calc(Cells(FreezeFirst(true))))	figer la ligne supérieure; figer les en-têtes
+Merge	fusionner et centrer; fusionner les cellules; annuler la fusion; scinder les cellules
+WrapText	renvoyer à la ligne automatiquement; retour à la ligne
+Dialog(Calc(Cells(Optimal(false))))	ajuster la largeur de colonne; largeur optimale
+Dialog(Calc(Cells(Optimal(true))))	ajuster la hauteur de ligne; hauteur optimale
+Hide(true, false)	afficher les lignes masquées
+Hide(false, false)	afficher les colonnes masquées
+Dialog(Open(ShowSheets))	afficher la feuille masquée
+Dialog(Open(SheetPrint))	imprimer les titres; lignes à répéter en haut; répéter les lignes; échelle
+Dialog(DoSheet(Area(true)))	définir la zone d'impression; imprimer la sélection
+Ribbon(Part(Fit))	mettre à l'échelle; ajuster à une page; toutes les colonnes sur une page
+Ribbon(Part(Turned))	paysage; portrait; orientation de la page
+Data(Tool(BreakView))	aperçu des sauts de page
+Dialog(Open(Format))	retrait; augmenter le retrait; orientation du texte; format personnalisé; séparateur de milliers
+FormatMenu	format monétaire; format date; format texte; format comptabilité
+Dialog(Open(Conditional))	gérer les règles; gestionnaire des règles de mise en forme conditionnelle; mise en forme conditionnelle
+Ribbon(Part(Rules))	règles de mise en surbrillance; barres de données; nuances de couleurs; jeux d'icônes; valeurs en double
+Data(Tool(Table(0)))	créer un tableau; mettre sous forme de tableau; insérer un tableau; plage de base de données
+Filter	filtre automatique; autofiltre; filtrer
+Data(Tool(Menu(Filter)))	effacer le filtre; réappliquer le filtre; filtre avancé; filtre spécial; réinitialiser le filtre
+Dialog(Open(Sort))	tri personnalisé; trier; trier par couleur
+Sort(false)	trier de a à z; tri croissant; ordre alphabétique
+Sort(true)	trier de z à a; tri décroissant
+Dialog(Open(Validation))	validation des données; liste déroulante; validité
+Dialog(Open(Duplicates))	supprimer les doublons; doublons
+Data(ImportCsv)	obtenir des données; à partir d'un fichier texte ou csv; données externes
+Data(FromFile)	à partir du web; tableau html; lien vers des données externes
+Data(GoalSeek)	valeur cible; analyse de scénarios; recherche de valeur cible
+Data(Tool(Menu(Compute)))	solveur; table de données; gestionnaire de scénarios; opérations multiples; consolider
+Data(Tool(Menu(Trace)))	audit de formules; vérification des erreurs; fenêtre espion; évaluer la formule; audit
+Dialog(Open(Names))	gestionnaire de noms; définir un nom; plages nommées
+Dialog(Calc(More(Titles)))	créer à partir de la sélection
+Dialog(Open(FunctionWizard))	insérer une fonction; formules; liste des fonctions
+Data(Advised)	insérer un graphique; graphiques recommandés; secteurs; graphique en courbes; histogramme
+Ribbon(Chart(Elements))	courbe de tendance; étiquettes de données; titre du graphique; légende; barres d'erreur
+Ribbon(Chart(Page(3)))	axe secondaire; échelle de l'axe; options d'axe
+Data(Pivot)	tableau croisé dynamique; tcd; table de pilote
+Data(Refresh)	actualiser le tableau croisé dynamique; actualiser
+Sum	somme automatique; total
+Dialog(Calc(Cells(Formulas)))	afficher les formules
+Dialog(Calc(Cells(Recalculate)))	calculer maintenant; recalculer
+Dialog(Calc(Cells(Calculation)))	calcul manuel; calcul itératif; référence circulaire; itérations
+Dialog(Calc(More(Special)))	sélectionner les cellules; atteindre; cellules vides; cellules visibles
+Dialog(Calc(More(Clear)))	effacer tout; effacer les formats; effacer les commentaires; supprimer du contenu
+Dialog(Calc(Cells(Series)))	remplissage; série; recopie incrémentée; incrémenter
+Dialog(Open(Protect(Some(0))))	protéger la feuille; verrouiller les cellules
+OpenHeaderFooter(false)	en-tête et pied de page; numéro de page
+NewSheet	nouvelle feuille; insérer une feuille
+Data(Tool(Slicers))	segment; segments; insérer un segment
+Data(Tool(Menu(Sparklines)))	sparkline; graphique dans une cellule
+Dialog(Open(Columns))	convertir; fractionner le texte; données en colonnes
+Dialog(Calc(Changes(Record)))	suivi des modifications; afficher les modifications
+Data(Group(true))	grouper les lignes; plan; grouper
+BordersMenu	bordures de cellule; quadrillage des cellules
+Dialog(Calc(More(Show(Gridlines))))	supprimer le quadrillage; masquer le quadrillage
+=writer
+=impress
+=draw
