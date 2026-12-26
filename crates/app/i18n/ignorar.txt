@@ -329,6 +329,7 @@ NSDictionary
 numberWithUnsignedInteger:
 a list of other files
 broken while it played
+no frame after a jump
 NSThread
 a name that is no text
 a picture without a size
