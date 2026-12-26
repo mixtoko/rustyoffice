@@ -6,15 +6,29 @@ use super::side::{rels_of, Hash, Rel, Side};
 use super::{Engine, NewRel, NEW_ID};
 use ooxml::tree::{Child, Elem, Tree};
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 const MAX_PARTS: usize = 2000;
 const MAX_BYTES: usize = 256 << 20;
+/// More styles than any document uses, and elements of all the lists that are brought: each list brings a
+/// copy of what it is based on.
+const MAX_STYLES: usize = 20_000;
+const MAX_IN_LISTS: usize = 200_000;
 
 #[derive(Default)]
 pub(super) struct Import {
     names: HashSet<String>,
     bytes: usize,
     count: usize,
+    /// Where the styles and the lists of the other one are.
+    b_styles: HashMap<String, usize>,
+    lists: Lists,
+    in_lists: usize,
+    /// What the relationships of each part of the open document lead to, and the first one of each.
+    known: Vec<HashMap<(bool, u64, String, String), String>>,
+    /// The prefixes that a piece of each part may have to declare, by whether they are all its own.
+    declared: HashMap<(usize, bool), Rc<HashMap<String, String>>>,
+    declared_own: HashMap<&'static str, Rc<HashMap<String, String>>>,
     /// Prefixes declared the same in every part of the open document.
     common: HashMap<String, String>,
     runs: HashMap<(u32, usize), u32>,
@@ -24,6 +38,7 @@ pub(super) struct Import {
     nums: HashMap<String, Option<String>>,
     /// Lists of the open document by what they look like, and the next free numbers.
     num_keys: HashMap<String, u64>,
+    num_of_key: HashMap<u64, String>,
     next_num: [i64; 2],
     rels: HashMap<(usize, usize, String), Option<String>>,
     parts: HashMap<String, Option<String>>,
@@ -41,32 +56,95 @@ fn declared(root: &Elem) -> HashMap<String, String> {
 fn number(e: &Elem, k: &str) -> i64 {
     e.attr(k).and_then(|v| v.parse().ok()).unwrap_or(0)
 }
-/// Look of a list, without its identifiers.
-fn list_key(numbering: &Elem, num: &Elem) -> Option<u64> {
-    let abs = num.child("abstractNumId")?.attr("val")?;
-    let a = numbering.elems().find(|x| x.is("abstractNum") && x.attr("abstractNumId").as_deref() == Some(&abs))?;
-    let mut h = Hash::new();
-    let mut feed = |x: &Elem| {
-        x.walk(&mut |y| {
-            if matches!(y.local(), "nsid" | "tmpl" | "abstractNum" | "num" | "abstractNumId" | "name") {
-                return;
+/// The lists of a document, by their identifiers.
+#[derive(Default)]
+struct Lists {
+    nums: HashMap<String, usize>,
+    bases: HashMap<String, usize>,
+    /// What each base says, that many lists can have.
+    looks: HashMap<String, Hash>,
+}
+impl Lists {
+    fn of(root: Option<&Elem>) -> Lists {
+        let mut l = Lists::default();
+        for (i, x) in elems_at(root) {
+            let (m, id) = match x.local() {
+                "num" => (&mut l.nums, "numId"),
+                "abstractNum" => (&mut l.bases, "abstractNumId"),
+                _ => continue,
+            };
+            if let Some(id) = x.attr(id) {
+                m.entry(id).or_insert(i);
             }
-            h.tag(y.local());
-            for (k, v) in y.list() {
-                if !k.contains("rsid") && !k.ends_with("tplc") && !k.ends_with("Id") {
-                    h.tag(k);
-                    h.tag(v);
+        }
+        l
+    }
+    /// Look of a list, without its identifiers.
+    fn key(&mut self, root: &Elem, num: &Elem) -> Option<u64> {
+        let feed = |x: &Elem, h: &mut Hash| {
+            x.walk(&mut |y| {
+                if matches!(y.local(), "nsid" | "tmpl" | "abstractNum" | "num" | "abstractNumId" | "name") {
+                    return;
                 }
+                h.tag(y.local());
+                for (k, v) in y.list() {
+                    if !k.contains("rsid") && !k.ends_with("tplc") && !k.ends_with("Id") {
+                        h.tag(k);
+                        h.tag(v);
+                    }
+                }
+            })
+        };
+        let base = num.child("abstractNumId")?.attr("val")?;
+        let a = super::child(root, *self.bases.get(&base)?)?;
+        let mut h = *self.looks.entry(base).or_insert_with(|| {
+            let mut h = Hash::new();
+            feed(a, &mut h);
+            h
+        });
+        feed(num, &mut h);
+        Some(h.0)
+    }
+}
+/// The elements in another one, with their place in it.
+fn elems_at(root: Option<&Elem>) -> impl Iterator<Item = (usize, &Elem)> {
+    root.into_iter().flat_map(|r| r.children.iter().enumerate()).filter_map(|(i, h)| if let Child::E(x) = h { Some((i, x)) } else { None })
+}
+fn last(s: &str) -> String {
+    s.rsplit('/').next().unwrap_or("").to_string()
+}
+/// What it leads to: two that say the same are the same one.
+fn leads_to(r: &Rel) -> (bool, u64, String, String) {
+    (r.external, r.print, last(&r.kind), if r.external { r.target.clone() } else { String::new() })
+}
+
+fn declare_in(x: &mut Elem, extra: &HashMap<String, String>) {
+    if extra.is_empty() {
+        return;
+    }
+    let mut used = std::collections::BTreeSet::new();
+    x.walk(&mut |y| {
+        used.insert(y.prefix().to_string());
+        for (k, v) in y.list() {
+            if let Some((p, _)) = k.split_once(':') {
+                used.insert(p.to_string());
             }
-        })
-    };
-    feed(a);
-    feed(num);
-    Some(h.0)
+            if matches!(k, "Requires" | "mc:Ignorable") {
+                used.extend(v.split_whitespace().map(String::from));
+            }
+        }
+    });
+    for k in used {
+        let Some(v) = extra.get(&k) else { continue };
+        let name = format!("xmlns:{k}");
+        if !x.list().iter().any(|a| a.0 == name) {
+            x.set_attr(&name, v);
+        }
+    }
 }
 
 impl Import {
-    pub fn new(a: &Side, _b: &Side, names: HashSet<String>) -> Import {
+    pub fn new(a: &Side, b: &Side, names: HashSet<String>) -> Import {
         let mut m = Import { names: names.into_iter().map(|n| n.to_lowercase()).collect(), next_num: [0, 1], next_note: [1, 1], ..Default::default() };
         let mut decls = a.parts.iter().map(|p| declared(&p.root));
         m.common = decls.next().unwrap_or_default();
@@ -77,13 +155,34 @@ impl Import {
             m.style_by_name.insert(n.clone(), id.clone());
         }
         m.style_ids = a.style_names.keys().map(|k| k.to_lowercase()).collect();
+        for (i, x) in elems_at(b.styles.as_ref()).filter(|x| x.1.is("style")) {
+            if let Some(id) = x.attr("styleId") {
+                m.b_styles.entry(id).or_insert(i);
+            }
+        }
+        m.lists = Lists::of(b.numbering.as_ref());
+        for p in &a.parts {
+            let mut v = HashMap::new();
+            for (id, r) in &p.rels {
+                let first = v.entry(leads_to(r)).or_insert_with(|| id.clone());
+                if id < first {
+                    first.clone_from(id);
+                }
+            }
+            m.known.push(v);
+        }
         if let Some(r) = &a.numbering {
+            let mut lists = Lists::of(Some(r));
             for x in r.elems() {
                 match x.local() {
                     "abstractNum" => m.next_num[0] = m.next_num[0].max(number(x, "abstractNumId").min(i32::MAX as i64) + 1),
                     "num" => {
                         m.next_num[1] = m.next_num[1].max(number(x, "numId").min(i32::MAX as i64) + 1);
-                        if let (Some(id), Some(k)) = (x.attr("numId"), list_key(r, x)) {
+                        if let (Some(id), Some(k)) = (x.attr("numId"), lists.key(r, x)) {
+                            let first = m.num_of_key.entry(k).or_insert_with(|| id.clone());
+                            if id < *first {
+                                first.clone_from(&id);
+                            }
                             m.num_keys.insert(id, k);
                         }
                     }
@@ -226,31 +325,23 @@ impl Engine<'_> {
     /// Declares the prefixes that this document does not have, or has for something else.
     fn declare(&mut self, x: &mut Elem, from: usize, only_own: bool) {
         let root = &self.b.parts[from].root;
-        self.declare_from(x, root, only_own);
-    }
-    fn declare_from(&self, x: &mut Elem, root: &Elem, only_own: bool) {
-        let extra: Vec<(String, String)> = declared(root).into_iter().filter(|(k, v)| *k != self.pre && (only_own || self.imp.common.get(k) != Some(v))).collect();
-        if extra.is_empty() {
-            return;
-        }
-        let mut used = HashSet::new();
-        x.walk(&mut |y| {
-            used.insert(y.prefix().to_string());
-            for (k, v) in y.list() {
-                if let Some((p, _)) = k.split_once(':') {
-                    used.insert(p.to_string());
-                }
-                if matches!(k, "Requires" | "mc:Ignorable") {
-                    used.extend(v.split_whitespace().map(String::from));
-                }
-            }
+        let extra = self.imp.declared.get(&(from, only_own)).cloned().unwrap_or_else(|| {
+            let v = Rc::new(self.to_declare(root, only_own));
+            self.imp.declared.insert((from, only_own), v.clone());
+            v
         });
-        for (k, v) in extra {
-            let name = format!("xmlns:{k}");
-            if used.contains(&k) && !x.list().iter().any(|a| a.0 == name) {
-                x.set_attr(&name, &v);
-            }
-        }
+        declare_in(x, &extra);
+    }
+    fn declare_own(&mut self, x: &mut Elem, what: &'static str, root: &Elem) {
+        let extra = self.imp.declared_own.get(what).cloned().unwrap_or_else(|| {
+            let v = Rc::new(self.to_declare(root, true));
+            self.imp.declared_own.insert(what, v.clone());
+            v
+        });
+        declare_in(x, &extra);
+    }
+    fn to_declare(&self, root: &Elem, only_own: bool) -> HashMap<String, String> {
+        declared(root).into_iter().filter(|(k, v)| *k != self.pre && (only_own || self.imp.common.get(k) != Some(v))).collect()
     }
 
     // ---------- What it needs ----------
@@ -272,7 +363,7 @@ impl Engine<'_> {
     fn bring_style(&mut self, id: &str, name: &str, depth: usize) -> Option<String> {
         let b = self.b;
         let root = b.styles.as_ref()?;
-        let s = root.elems().find(|x| x.is("style") && x.attr("styleId").as_deref() == Some(id))?;
+        let s = super::child(root, *self.imp.b_styles.get(id)?).filter(|_| self.out.styles.len() < MAX_STYLES)?;
         let mut free = id.to_string();
         let mut n = 1;
         while self.imp.style_ids.contains(&free.to_lowercase()) {
@@ -294,7 +385,7 @@ impl Engine<'_> {
                 x.remove("basedOn");
             }
         }
-        self.declare_from(&mut x, root, true);
+        self.declare_own(&mut x, "styles", root);
         self.out.styles.push(x);
         Some(free)
     }
@@ -314,16 +405,20 @@ impl Engine<'_> {
     fn bring_list(&mut self, id: &str) -> Option<String> {
         let b = self.b;
         let root = b.numbering.as_ref()?;
-        let num = root.elems().find(|x| x.is("num") && x.attr("numId").as_deref() == Some(id))?;
-        let k = list_key(root, num)?;
+        let num = super::child(root, *self.imp.lists.nums.get(id)?)?;
+        let k = self.imp.lists.key(root, num)?;
         if self.imp.num_keys.get(id) == Some(&k) {
             return Some(id.to_string());
         }
-        if let Some(x) = self.imp.num_keys.iter().filter(|x| *x.1 == k).map(|x| x.0).min() {
+        if let Some(x) = self.imp.num_of_key.get(&k) {
             return Some(x.clone());
         }
         let abs = num.child("abstractNumId")?.attr("val")?;
-        let a = root.elems().find(|x| x.is("abstractNum") && x.attr("abstractNumId").as_deref() == Some(&abs))?;
+        let a = super::child(root, *self.imp.lists.bases.get(&abs)?)?;
+        [a, num].into_iter().for_each(|x| x.walk(&mut |_| self.imp.in_lists += 1));
+        if self.imp.in_lists > MAX_IN_LISTS {
+            return None;
+        }
         let [na, nn] = self.imp.next_num;
         self.imp.next_num = [na + 1, nn + 1];
         let mut x = self.clean(a, None, 0)?;
@@ -333,7 +428,7 @@ impl Engine<'_> {
             l.remove("lvlPicBulletId");
             l.remove("pStyle");
         });
-        self.declare_from(&mut x, root, true);
+        self.declare_own(&mut x, "numbering", root);
         let mut y = self.clean(num, None, 0)?;
         y.set_attr(&format!("{}:numId", self.pre), &nn.to_string());
         if let Some(r) = y.child_mut("abstractNumId") {
@@ -343,8 +438,9 @@ impl Engine<'_> {
             l.remove("lvlPicBulletId");
             l.remove("pStyle");
         });
-        self.declare_from(&mut y, root, true);
+        self.declare_own(&mut y, "numbering", root);
         self.imp.num_keys.insert(nn.to_string(), k);
+        self.imp.num_of_key.insert(k, nn.to_string());
         self.out.nums.extend([x, y]);
         Some(nn.to_string())
     }
@@ -383,10 +479,8 @@ impl Engine<'_> {
         let (a, b) = (self.a, self.b);
         let r: &Rel = b.parts[from].rels.get(id)?;
         // The same picture or address is probably here already.
-        let last = |s: &str| s.rsplit('/').next().unwrap_or("").to_string();
-        let same = |x: &Rel| x.external == r.external && x.print == r.print && last(&x.kind) == last(&r.kind) && (!r.external || x.target == r.target);
         let simple = r.external || r.kind.ends_with("/image");
-        if let Some((i, _)) = a.parts[to].rels.iter().filter(|x| simple && same(x.1)).min_by(|x, y| x.0.cmp(y.0)) {
+        if let Some(i) = self.imp.known[to].get(&leads_to(r)).filter(|_| simple) {
             return Some(i.clone());
         }
         let target = if r.external { r.target.clone() } else { self.part(&r.target, 0)? };

@@ -180,6 +180,8 @@ struct DocReader<'a> {
     /// Of the documents inside this one.
     left: crate::alt_chunk::Left,
     alt_chunks: bool,
+    /// Those of the usual text, for the web pages inside of it.
+    usual_styles: Option<Vec<Node>>,
     in_note: bool,
     /// Inside deleted text: only field boundaries count.
     deleted: bool,
@@ -356,7 +358,7 @@ impl DocReader<'_> {
                 (r.bytes, r.plain, left)
             }
         };
-        let mut q = crate::alt_chunk::package(bytes).ok()?;
+        let mut q = left.package(bytes).ok()?;
         let of = q.primary().ok()?;
         // Read from the package, its elements have no number: there is nothing to change by them.
         let n = q.xml(&of).ok()?;
@@ -364,17 +366,26 @@ impl DocReader<'_> {
         if plain {
             let named = |r: &ooxml::Relationships| r.values().find(|r| r.kind == "styles").map(|r| r.target.clone());
             if let (Some(own), Some(host)) = (named(&q.relationships(&of)), named(&self.rels)) {
-                let host = self.extra.get(&host).cloned().or_else(|| self.q.xml(&host).ok());
-                if let (Some(host), Ok(x)) = (host, q.xml(&own)) {
-                    extra.insert(own, crate::alt_chunk::styles_with(x, &host));
+                if self.usual_styles.is_none() {
+                    let of = |x: &Node| crate::alt_chunk::usual_styles(x);
+                    self.usual_styles = Some(self.extra.get(&host).map(of).or_else(|| self.q.xml(&host).ok().map(|x| of(&x))).unwrap_or_default());
+                }
+                let host = self.usual_styles.as_ref()?;
+                // Each one has its own.
+                if !left.take(host) {
+                    return None;
+                }
+                if let Ok(x) = q.xml(&own) {
+                    extra.insert(own, crate::alt_chunk::styles_with(x, host));
                 }
             }
         }
         // Its notes go on after those that there are.
-        let mut within = Within { left, notes: std::mem::take(&mut self.notes), count: self.note_count };
+        let mut within = Within { left: left.clone(), notes: std::mem::take(&mut self.notes), count: self.note_count };
         let d = Document::read_inside(&mut q, &of, &n, &mut HashMap::new(), &extra, Among::Within(&mut within));
         (self.notes, self.note_count) = (within.notes, within.count);
-        let d = d.ok()?;
+        // Without all of it, it is not known what is missing.
+        let d = d.ok().filter(|_| !left.is_spent())?;
         d.warnings.iter().for_each(|w| self.warn(w));
         self.has_changes |= d.has_changes;
         Some(crate::alt_chunk::blocks(d))
@@ -1956,6 +1967,7 @@ impl Document {
             Some("sectEnd" | "docEnd") => NotePlace::End,
             _ => NotePlace::Foot,
         };
+        let left = within.as_ref().map_or_else(|| crate::alt_chunk::Left::of(q), |w| w.left.clone());
         let mut l = DocReader {
             q,
             e,
@@ -2001,7 +2013,8 @@ impl Document {
             section_ends: vec![],
             indent_of_text: false,
             alt_chunks: false,
-            left: within.as_ref().map(|w| w.left.clone()).unwrap_or_default(),
+            usual_styles: None,
+            left,
             gutter_top: aj.as_deref().and_then(|a| a.child("gutterAtTop")).is_some_and(|x| x.active()),
         };
         if let Some(w) = &mut within {

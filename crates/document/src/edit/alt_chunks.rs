@@ -1,7 +1,7 @@
 //! The documents inside this one (`w:altChunk`) whose text becomes its own.
 use super::*;
 use crate::alt_chunk::{read, Left};
-use crate::compare::{run, Task};
+use crate::compare::{rels_of, run, Patch, Snapshot, Task};
 
 impl Editor {
     /// Those of the text of the document, in order, by their element and their relationship.
@@ -33,41 +33,71 @@ impl Editor {
     /// The text of all of them, with its styles, lists, pictures and notes, takes their place. Those
     /// that are not understood stay as they are. It gives how many it was.
     pub fn dissolve_chunks(&mut self, sel: Selection) -> R<(Selection, usize)> {
-        self.dissolve_within(sel, &Left::default())
+        self.dissolve_within(sel, &Left::to_dissolve())
     }
     fn dissolve_within(&mut self, sel: Selection, left: &Left) -> R<(Selection, usize)> {
         let rels = self.q.relationships(&self.part);
-        let mut ready = vec![];
-        for (id, r) in self.chunk_places() {
-            let Some(part) = rels.get(&r).filter(|r| !r.external).map(|r| r.target.clone()) else { continue };
-            let Some((c, left)) = read(&mut self.q, &part, left) else { continue };
-            let Ok(mut inside) = crate::alt_chunk::package(c.bytes).map_err(|e| e.to_string()).and_then(Editor::from_package) else { continue };
-            if inside.doc.alt_chunks {
-                let at = inside.start();
-                let _ = inside.dissolve_within((at, at), &left);
+        let places = self.chunk_places();
+        let mut n = 0;
+        // All in a step, that reads the document only once.
+        let s = self.step(sel, false, |e| {
+            let mut last = None;
+            for (id, r) in places {
+                let Some(part) = rels.get(&r).filter(|r| !r.external).map(|r| r.target.clone()) else { continue };
+                let Some(p) = e.brought(&part, left) else { continue };
+                let new = e.put_pieces(p)?;
+                let (parent, i, _) = e.place(id)?;
+                last = new.iter().find_map(|h| if let Child::E(y) = h { y.is("p").then_some(y.id) } else { None }).or(last);
+                e.subst(parent, i, 1, new);
+                n += 1;
             }
-            if let Ok(b) = inside.bytes() {
-                ready.push((id, b));
+            if n == 0 {
+                return Err("no hay contenido incrustado que se entienda".into());
             }
-        }
-        let n = ready.len();
-        if n == 0 {
-            return Err("no hay contenido incrustado que se entienda".into());
-        }
-        let s = self.as_one(|e| {
-            let mut at = sel;
-            for (id, b) in ready {
-                let other = crate::alt_chunk::package(b.into()).map_err(|e| e.to_string())?;
-                let p = run(e.snapshot(), other, Task::Insert)?;
-                at = e.put_patch(at, p, |e, new| {
-                    let (parent, i, _) = e.place(id)?;
-                    let target = new.iter().find_map(|h| if let Child::E(y) = h { y.is("p").then_some(y.id) } else { None });
-                    e.subst(parent, i, 1, new);
-                    Ok(target)
-                })?;
-            }
-            Ok(at)
+            e.pending.all = true;
+            e.reread()?;
+            let s = last.filter(|p| e.exists(TextPos { p: *p, i: 0 })).map_or(sel.1, |p| TextPos { p, i: e.len(p) });
+            Ok((s, s))
         })?;
         Ok((s, n))
+    }
+    /// The text of one, ready to be put here. `None` if it is not understood or there is no room for all of it.
+    fn brought(&mut self, part: &str, left: &Left) -> Option<Patch> {
+        let (c, inner) = read(&mut self.q, part, left)?;
+        let mut inside = Editor::from_package(left.package(c.bytes).ok()?).ok()?;
+        if inside.doc.alt_chunks {
+            let at = inside.start();
+            let _ = inside.dissolve_within((at, at), &inner);
+        }
+        let b = inside.bytes().ok()?;
+        drop(inside);
+        let here = self.shell(left)?;
+        run(here, left.package(b.into()).ok()?, Task::Insert).ok().filter(|_| !left.is_spent())
+    }
+    /// What there is to know of the document to put something in it, without its text: asked for with each
+    /// one, it is taken from what is left.
+    fn shell(&mut self, left: &Left) -> Option<Snapshot> {
+        self.q.refresh();
+        self.write_parts();
+        let mut root = self.tree.root.childless();
+        root.children = vec![Child::E(self.tree.root.child("body")?.childless())];
+        let mut parts = vec![(self.part.clone(), root)];
+        let mut rels = vec![rels_of(&mut self.q, &self.part)];
+        let mut all = rels[0].len() + self.q.names().count();
+        for p in self.others.iter().filter(|p| matches!(p.tree.root.local(), "footnotes" | "endnotes" | "hdr" | "ftr")) {
+            let mut root = p.tree.root.childless();
+            if !matches!(p.tree.root.local(), "hdr" | "ftr") {
+                root.children = p.tree.root.elems().map(|x| Child::E(x.childless())).collect();
+            }
+            all += 1 + root.children.len();
+            parts.push((p.name.clone(), root));
+            rels.push(Default::default());
+        }
+        for k in ["styles", "numbering"] {
+            if let Some(b) = self.part_of(k).and_then(|n| self.q.part(&n).ok()) {
+                left.take_text(&b).then_some(())?;
+            }
+        }
+        left.take_elements(all).then(|| self.snapshot_of(parts, rels))
     }
 }

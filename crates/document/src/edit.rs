@@ -2159,15 +2159,15 @@ impl Editor {
     }
     /// The other parts, with their identifiers, to read them.
     fn parsed_parts(&mut self) -> crate::reader::Parts {
-        let mut m = crate::reader::Parts::new();
-        for p in &mut self.others {
-            if std::mem::take(&mut p.dirty) {
-                say_ours(&mut p.tree.root);
-                self.q.set(&p.name, p.tree.write());
-            }
-            m.insert(p.name.clone(), p.tree.root.to_node());
+        self.write_parts();
+        self.others.iter().map(|p| (p.name.clone(), p.tree.root.to_node())).collect()
+    }
+    fn write_parts(&mut self) {
+        for p in self.others.iter_mut().filter(|p| p.dirty) {
+            p.dirty = false;
+            say_ours(&mut p.tree.root);
+            self.q.set(&p.name, p.tree.write());
         }
-        m
     }
     /// In the tests, the shortcuts must give the same as reading everything.
     #[cfg(debug_assertions)]

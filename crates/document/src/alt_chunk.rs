@@ -4,7 +4,7 @@
 use crate::plain::{self, Format};
 use crate::{edit::Editor, Block, Document, Error};
 use ooxml::xml::Node;
-use ooxml::Package;
+use ooxml::{Allowance, Package};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
@@ -16,27 +16,66 @@ pub static RTF: OnceLock<fn(&[u8]) -> Option<Vec<u8>>> = OnceLock::new();
 const MAX_DEPTH: u32 = 3;
 /// In a whole document, with those inside of others.
 const MAX_CHUNKS: u32 = 200;
-const MAX_BYTES: usize = 64 << 20;
+/// What all of them may take, however many times each one is there: what is read, once decompressed, and its
+/// elements. An ordinary document can have more; what they add to it is no more than another one.
+const MAX_BYTES: u64 = if cfg!(test) { 8 << 20 } else { 128 << 20 };
+const MAX_ELEMENTS: u64 = if cfg!(test) { 100_000 } else { 1_000_000 };
+/// To become the text of the document each one is read three times: to edit it, to see it and to bring it.
+const TO_DISSOLVE: u64 = 3;
 /// Files of a message, and the depth of its parts.
 const MAX_PARTS: usize = 1000;
 
 /// What is left to read of the documents inside of one, for all of them.
 #[derive(Clone)]
-pub(crate) struct Left(Rc<(Cell<u32>, Cell<usize>)>, u32);
-impl Default for Left {
-    fn default() -> Left {
-        Left(Rc::new((Cell::new(MAX_CHUNKS), Cell::new(MAX_BYTES))), MAX_DEPTH)
-    }
-}
+pub(crate) struct Left(Rc<Cell<u32>>, u32, Arc<Allowance>);
 impl Left {
+    fn new(times: u64) -> Left {
+        Left(Rc::new(Cell::new(MAX_CHUNKS)), MAX_DEPTH, Arc::new(Allowance::new(MAX_BYTES * times, MAX_ELEMENTS * times)))
+    }
+    pub(crate) fn to_dissolve() -> Left {
+        Left::new(TO_DISSOLVE)
+    }
+    /// That of a document: one that is inside of another takes from what it was given.
+    pub(crate) fn of(q: &Package) -> Left {
+        let mut l = Left::new(1);
+        if let Some(a) = q.allowance() {
+            l.2 = a;
+        }
+        l
+    }
     /// What is left for one more, inside of this.
     pub(crate) fn one_more(&self, bytes: usize) -> Option<Left> {
-        let (count, most) = &*self.0;
-        let (n, b) = (count.get().checked_sub(1)?, most.get().checked_sub(bytes)?);
-        let depth = self.1.checked_sub(1)?;
-        count.set(n);
-        most.set(b);
-        Some(Left(self.0.clone(), depth))
+        let (n, depth) = (self.0.get().checked_sub(1)?, self.1.checked_sub(1)?);
+        if !self.2.take(bytes as u64, 0) {
+            return None;
+        }
+        self.0.set(n);
+        Some(Left(self.0.clone(), depth, self.2.clone()))
+    }
+    /// Something did not fit: what has been read last may not be whole.
+    pub(crate) fn is_spent(&self) -> bool {
+        self.2.is_spent()
+    }
+    /// Whether there is room for these elements once more.
+    pub(crate) fn take(&self, v: &[Node]) -> bool {
+        let (mut bytes, mut n) = (0, 0);
+        v.iter().for_each(|x| x.walk(&mut |y| {
+            bytes += y.text.len() + y.attributes().map(|(k, v)| k.len() + v.len()).sum::<usize>();
+            n += 1 + y.attributes().count() as u64 / 4;
+        }));
+        self.2.take(bytes as u64, n)
+    }
+    pub(crate) fn take_text(&self, b: &[u8]) -> bool {
+        self.2.take_text(b)
+    }
+    pub(crate) fn take_elements(&self, n: usize) -> bool {
+        self.2.take(0, n as u64)
+    }
+    /// A package that takes from this all that is read from it.
+    pub(crate) fn package(&self, b: Arc<Vec<u8>>) -> Result<Package, Error> {
+        let mut q = Package::from_shared(b)?;
+        q.share(self.2.clone());
+        Ok(q)
     }
 }
 
@@ -112,19 +151,33 @@ fn of_message(s: &str, depth: usize) -> Option<Vec<u8>> {
     uncoded(body, &field("content-transfer-encoding").unwrap_or("").to_ascii_lowercase())
 }
 
-/// A part of the package, as a DOCX. `None` if it is of a kind that is not known.
-fn as_docx(b: Vec<u8>, kind: &str) -> Option<Read> {
-    let head = String::from_utf8_lossy(&b[..b.len().min(1024)]).trim_start_matches('\u{feff}').trim_start().to_ascii_lowercase();
-    let of_page = |b: &[u8]| page(&plain::web_text(b));
-    let (bytes, plain) = if b.starts_with(b"PK") {
+/// The lines that a text says it has, by the words that end them: what comes of them is not made if there is
+/// no room for it.
+fn lines(b: &[u8], ends: &[&[u8]]) -> u64 {
+    b.iter().enumerate().filter(|(i, c)| ends.iter().any(|e| **c == e[0] && b[*i..].starts_with(e))).count() as u64
+}
+
+/// A part of the package, as a DOCX. `None` if it is of a kind that is not known, or there is no room for it.
+fn as_docx(q: &mut Package, part: &str, b: Vec<u8>, left: &Allowance) -> Option<Read> {
+    if b.starts_with(b"PK") {
         return Some(Read { bytes: b.into(), plain: false });
-    } else if head.starts_with("{\\rtf") {
-        (RTF.get().and_then(|f| f(&b))?, false)
-    } else if kind == "message/rfc822" || head.starts_with("mime-version:") {
+    }
+    let head = String::from_utf8_lossy(&b[..b.len().min(1024)]).trim_start_matches('\u{feff}').trim_start().to_ascii_lowercase();
+    let of_page = |b: &[u8]| {
+        let s = plain::web_text(b);
+        left.take_text(s.as_bytes()).then(|| page(&s))?
+    };
+    if head.starts_with("{\\rtf") {
+        let room = left.fits(0, lines(&b, &[b"\\par", b"\\cell", b"\\line"]));
+        let bytes = RTF.get().filter(|_| room).and_then(|f| f(&b))?;
+        return Some(Read { bytes: bytes.into(), plain: false });
+    }
+    let kind = type_of(q, part);
+    let (bytes, plain) = if kind == "message/rfc822" || head.starts_with("mime-version:") {
         (of_page(&of_message(&String::from_utf8_lossy(&b), 0)?)?, true)
     } else if kind.contains("html") || head.starts_with("<!doctype html") || head.starts_with("<html") {
         (of_page(&b)?, true)
-    } else if kind.starts_with("text/plain") {
+    } else if kind.starts_with("text/plain") && left.fits(0, lines(&b, &[b"\n", b"\r"])) {
         (plain::to_docx(&b, Format::Text).ok()?.0, false)
     } else {
         return None;
@@ -134,24 +187,25 @@ fn as_docx(b: Vec<u8>, kind: &str) -> Option<Read> {
 
 /// The one of this part, and what is left for those inside it.
 pub(crate) fn read(q: &mut Package, part: &str, left: &Left) -> Option<(Read, Left)> {
+    if left.is_spent() {
+        return None;
+    }
     let b = q.part(part).ok()?;
     let left = left.one_more(b.len())?;
-    let kind = type_of(q, part);
-    Some((as_docx(b, &kind)?, left))
+    Some((as_docx(q, part, b, &left.2)?, left))
 }
 
-/// A package with limits for what it takes once open.
-pub(crate) fn package(b: Arc<Vec<u8>>) -> Result<Package, Error> {
-    let mut q = Package::from_shared(b)?;
-    q.limit(MAX_BYTES as u64 * 2);
-    Ok(q)
+/// What says how the usual text of a document is.
+pub(crate) fn usual_styles(host: &Node) -> Vec<Node> {
+    host.children.iter().filter(|x| is_usual(x)).take(2).cloned().collect()
 }
-
+fn is_usual(x: &Node) -> bool {
+    x.is("docDefaults") || x.is("style") && x.attr("type") == Some("paragraph") && x.attr("default").is_some_and(|d| matches!(d, "1" | "true"))
+}
 /// The styles of a page, with the usual letters of the document it is in.
-pub(crate) fn styles_with(mut own: Node, host: &Node) -> Node {
-    let usual = |x: &Node| x.is("docDefaults") || x.is("style") && x.attr("type") == Some("paragraph") && x.attr("default").is_some_and(|d| matches!(d, "1" | "true"));
-    for of_host in host.children.iter().filter(|x| usual(x)).take(2) {
-        if let Some(x) = own.children.iter_mut().find(|x| usual(x) && x.name == of_host.name) {
+pub(crate) fn styles_with(mut own: Node, host: &[Node]) -> Node {
+    for of_host in host {
+        if let Some(x) = own.children.iter_mut().find(|x| is_usual(x) && x.name == of_host.name) {
             x.children = of_host.children.clone();
         }
     }
