@@ -1345,7 +1345,7 @@ impl DocReader<'_> {
                 a.inside = Some(Box::new(written(None, None, false)));
                 Drawing::Art(a)
             }
-            Drawing::Figure { geometry, background, border, .. } => Drawing::Figure { geometry, background, border, inside: Some(Box::new(written(None, None, false))) },
+            Drawing::Figure { geometry, background, border, dash, .. } => Drawing::Figure { geometry, background, border, dash, inside: Some(Box::new(written(None, None, false))) },
             d => d,
         };
         if grows { Drawing::Grows(Box::new(d)) } else { d }
