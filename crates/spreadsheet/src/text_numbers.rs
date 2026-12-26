@@ -23,7 +23,15 @@ pub(crate) fn read(n: &Node) -> Arc<[Range]> {
 /// Whether a text is a number and nothing else. Codes with leading zeros and long card or account numbers are not:
 /// as numbers they would lose figures. Nor are dates, nor `12E5`.
 fn says_number(t: &str) -> bool {
+    // A sheet asks it of each text it shows in each frame, and nearly all of them begin with a letter.
+    if t.as_bytes().first().is_none_or(|b| b.is_ascii_alphabetic() && !b"EeUu".contains(b)) {
+        return false;
+    }
     let t = t.trim();
+    // Nearly all the others are only figures.
+    if t.bytes().all(|b| b.is_ascii_digit()) {
+        return matches!(t.len(), 1..=15) && (t.len() == 1 || !t.starts_with('0'));
+    }
     let first = |b: &u8| b.is_ascii_digit() || matches!(b, b'-' | b'+' | b'(' | b'$' | b'.' | b',' | b'E' | b'e' | b'U' | b'u' | 0x80..);
     if t.len() > 40 || !t.as_bytes().first().is_some_and(first) {
         return false;

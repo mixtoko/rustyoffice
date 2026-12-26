@@ -243,6 +243,7 @@ pub(super) fn tooltip(a: Action) -> &'static str {
         Action::Fit => "Ajustar a la ventana",
         Action::ScrollSheetTabs(d) if d < 0 => "Hojas anteriores",
         Action::ScrollSheetTabs(_) => "Hojas siguientes",
+        a if a == super::calc_more::order(super::calc_more::More::Quick(super::calc_quick::Quick::AsText)) => "Número guardado como texto",
         a => super::bar::help(a),
     }
 }
