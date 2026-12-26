@@ -766,3 +766,6 @@ los sonidos de las acciones al hacer clic no se guardan en ODP	os sons das açõ
 lo copiado es demasiado grande para conservar su formato	o que foi copiado é grande demais para manter sua formatação
 el documento está protegido: solo se puede cambiar lo que está marcado	o documento está protegido: só é possível alterar o que está marcado
 Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	As áreas editáveis de um documento protegido não são salvas em ODT: ele fica totalmente protegido.
+elige en cuántas columnas o filas se divide	escolha em quantas colunas ou linhas dividir
+esa celda no se puede dividir en más filas de las que tiene combinadas	essa célula não pode ser dividida em mais linhas do que as que foram mescladas
+esa celda es demasiado estrecha para tantas columnas	essa célula é estreita demais para tantas colunas

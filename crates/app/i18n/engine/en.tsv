@@ -1428,3 +1428,6 @@ los márgenes no dejan sitio en la página	the margins leave no room on the page
 lo copiado es demasiado grande para conservar su formato	what was copied is too large to keep its formatting
 el documento está protegido: solo se puede cambiar lo que está marcado	the document is protected: only what is marked can be changed
 Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	The parts of a protected document that can be changed are not saved in ODT: all of it stays protected.
+elige en cuántas columnas o filas se divide	choose how many columns or rows to split it into
+esa celda no se puede dividir en más filas de las que tiene combinadas	that cell cannot be split into more rows than were merged in it
+esa celda es demasiado estrecha para tantas columnas	that cell is too narrow for so many columns

@@ -1427,3 +1427,6 @@ los márgenes no dejan sitio en la página	i margini non lasciano spazio nella p
 lo copiado es demasiado grande para conservar su formato	ciò che è stato copiato è troppo grande per mantenerne la formattazione
 el documento está protegido: solo se puede cambiar lo que está marcado	il documento è protetto: si può modificare solo ciò che è evidenziato
 Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	Le aree modificabili di un documento protetto non vengono salvate in ODT: resta protetto per intero.
+elige en cuántas columnas o filas se divide	scegli in quante colonne o righe dividerla
+esa celda no se puede dividir en más filas de las que tiene combinadas	quella cella non può essere divisa in più righe di quelle che ha unite
+esa celda es demasiado estrecha para tantas columnas	quella cella è troppo stretta per così tante colonne

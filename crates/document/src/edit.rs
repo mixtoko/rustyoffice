@@ -85,6 +85,7 @@ mod page_setup;
 mod legends;
 pub use legends::{sequence_name, CaptionLook};
 pub use page_setup::{PageSetup, Watermark, NUMBER_FORMATS};
+mod split_cell;
 mod table_layout;
 mod typography_edit;
 mod ruby;

@@ -1427,3 +1427,6 @@ los márgenes no dejan sitio en la página	els marges no deixen lloc a la pàgin
 lo copiado es demasiado grande para conservar su formato	el que s'ha copiat és massa gran per conservar-ne el format
 el documento está protegido: solo se puede cambiar lo que está marcado	el document està protegit: només es pot canviar el que està marcat
 Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	Les zones que es poden canviar d'un document protegit no es guarden en ODT: queda protegit sencer.
+elige en cuántas columnas o filas se divide	tria en quantes columnes o files es divideix
+esa celda no se puede dividir en más filas de las que tiene combinadas	aquesta cel·la no es pot dividir en més files de les que té combinades
+esa celda es demasiado estrecha para tantas columnas	aquesta cel·la és massa estreta per a tantes columnes

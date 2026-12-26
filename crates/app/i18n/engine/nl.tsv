@@ -1407,3 +1407,6 @@ los márgenes no dejan sitio en la página	de marges laten geen ruimte over op d
 lo copiado es demasiado grande para conservar su formato	het gekopieerde is te groot om de opmaak te behouden
 el documento está protegido: solo se puede cambiar lo que está marcado	het document is beveiligd: alleen wat gemarkeerd is kan worden gewijzigd
 Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	De bewerkbare gebieden van een beveiligd document worden niet in ODT opgeslagen: het blijft helemaal beveiligd.
+elige en cuántas columnas o filas se divide	kies in hoeveel kolommen of rijen de cel wordt gesplitst
+esa celda no se puede dividir en más filas de las que tiene combinadas	die cel kan niet in meer rijen worden gesplitst dan er zijn samengevoegd
+esa celda es demasiado estrecha para tantas columnas	die cel is te smal voor zoveel kolommen

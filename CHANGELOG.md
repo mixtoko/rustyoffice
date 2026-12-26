@@ -12,6 +12,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   label of the header says its section, and whether it is that of the first page or of the even ones. Continuous, even page and odd page section breaks besides the usual one.
 - RustyWriter, mail merge: Address Block and Greeting Line, made with the columns that look like it by their name, and Finish > Print.
 - RustyWriter: the right button on a style of the ribbon modifies it or updates it from the selection. "Moderate" margins, and "Line spacing options" at the end of that list.
+- RustyWriter: Split Cell asks for the columns and rows, and also splits a cell that was not merged.
 - RustyWriter: Find a Command knows what Word and LibreOffice Writer call our orders.
 
 ### Changed
