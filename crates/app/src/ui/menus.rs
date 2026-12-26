@@ -294,6 +294,8 @@ pub(super) fn opens_menu(a: Action) -> bool {
         // The charts of a pivot table.
         Action::Data(super::data::DataAction::Tool(super::data_tools::Tool::Table(3 | 4))) => true,
         Action::RecentMenu(_) | Action::FontsMenu | Action::MenuColor(_) | Action::MenuSize => false,
+        // They choose a colour, as the ones above.
+        Action::WriterLayout(super::writer_layout::Am::PageColorMenu) | Action::Impress(super::impress::Op::OutlineMenu) => false,
         _ => {
             let s = format!("{a:?}");
             s.split('(').any(|w| w == "Menu") || matches!(s.trim_end_matches(')').rsplit('(').next(), Some(l) if l.ends_with("Menu") || l == "MenuShow" || l == "Tools")

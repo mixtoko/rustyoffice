@@ -92,7 +92,7 @@ impl App {
             rule(),
             op("     Bordes de página…", "", Action::WriterLayout(Am::PageBorders)),
             op("     Línea de las notas al pie…", "", Action::WriterLayout(Am::NoteLineDialog)),
-            op("     Color de página ▸", "", Action::WriterLayout(Am::PageColorMenu)),
+            op("     Color de página…", "", Action::WriterLayout(Am::PageColorMenu)),
             op("     Marca de agua…", "", Action::WriterLayout(Am::Watermark)),
             op("     Marca de agua con imagen…", "", Action::WriterLayout(Am::PictureWatermark)),
         ]);
