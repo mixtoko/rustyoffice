@@ -483,3 +483,68 @@ fn erasing_what_was_moved_does_not_go_through_what_others_deleted() {
     assert_eq!(done("", false), done(gone, true));
     assert_eq!(done(gone, false), ["P x", "P abc", ""]);
 }
+
+/// What is typed or pasted in place of a text with a bookmark and a comment is under them, and what
+/// is cut takes them where it is pasted: the first time, if it is more than one.
+#[test]
+fn comments_and_bookmarks_stay_on_what_replaces_their_text() {
+    const TEXT: &str = "<w:p><w:r><w:t>one </w:t></w:r><w:bookmarkStart w:id=\"5\" w:name=\"Sitio\"/><w:commentRangeStart w:id=\"0\"/><w:r><w:t>two</w:t></w:r><w:commentRangeEnd w:id=\"0\"/><w:r><w:commentReference w:id=\"0\"/></w:r><w:bookmarkEnd w:id=\"5\"/><w:r><w:t> three</w:t></w:r></w:p><w:p><w:r><w:t>last</w:t></w:r></w:p>";
+    fn on(e: &Editor, a: u32, b: u32) -> Selection {
+        let p = e.start().p;
+        (TextPos { p, i: a }, TextPos { p, i: b })
+    }
+    fn cut(e: &mut Editor, times: u32) -> R<Selection> {
+        let s = on(e, 3, 8);
+        let c = e.copy(s).unwrap();
+        let mut s = e.delete(s)?;
+        for _ in 0..times {
+            let end = e.final_();
+            s = e.paste((end, end), &c)?;
+        }
+        Ok(s)
+    }
+    type Make = fn(&mut Editor) -> R<Selection>;
+    // What is in the bookmark at the end, and how many comments.
+    let edits: [(Make, &str, usize); 7] = [
+        (|e| e.write(on(e, 4, 7), "new", &[]), "new", 1),
+        (|e| e.paste_text(on(e, 4, 7), "new"), "new", 1),
+        (|e| {
+            let p = e.final_().p;
+            let c = e.copy((TextPos { p, i: 0 }, TextPos { p, i: 3 })).unwrap();
+            e.paste(on(e, 4, 7), &c)
+        }, "las", 1),
+        // With itself.
+        (|e| {
+            let c = e.copy(on(e, 0, 10)).unwrap();
+            e.paste(on(e, 2, 9), &c)
+        }, "two", 1),
+        (|e| cut(e, 1), "two", 1),
+        (|e| cut(e, 2), "two", 2),
+        // A copy is only text.
+        (|e| {
+            let c = e.copy(on(e, 3, 8)).unwrap();
+            let end = e.final_();
+            e.paste((end, end), &c)
+        }, "two", 2),
+    ];
+    for (k, (make, inside, comments)) in edits.iter().enumerate() {
+        let mut e = open(&bytes_of(TEXT));
+        e.doc.track_changes = true;
+        make(&mut e).unwrap();
+        let saved = e.bytes().unwrap();
+        for mut e in [e, open(&saved)] {
+            for accept in [true, false] {
+                let s = (e.start(), e.start());
+                e.resolve_all_changes(s, accept).unwrap();
+                let all = seen_as(&e, Level::Marks, false).concat();
+                let (inside, comments) = if accept { (*inside, *comments) } else { ("two", 1) };
+                assert_eq!(all.matches("<bookmarkStart").count(), 1, "{k} {accept} {all}");
+                let within = all.split("<bookmarkStart Sitio>").nth(1).and_then(|s| s.split("<bookmarkEnd Sitio>").next()).unwrap_or_else(|| panic!("{k} {accept} {all}"));
+                let bare: String = within.split('<').map(|s| s.split_once('>').map_or(s, |x| x.1)).collect();
+                assert_eq!(bare, inside, "{k} {accept} {all}");
+                assert_eq!(all.matches("<sign").count(), comments, "{k} {accept} {all}");
+                e.undo(false);
+            }
+        }
+    }
+}

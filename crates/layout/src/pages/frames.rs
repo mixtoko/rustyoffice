@@ -62,6 +62,7 @@ impl Engine<'_> {
             margin: [self.margins()[3], s.margin[0], s.width - s.margin[1] - s.margin[3], s.height - s.margin[0] - s.margin[2]],
             column: (self.x_col(), self.col_width()),
             paragraph: self.y,
+            odd: true,
         };
         let (x, y) = locate_axis(f.h, f.v, (w, h), &at);
         // Never off the paper.
@@ -70,7 +71,7 @@ impl Engine<'_> {
         let g = self.page_idx();
         g.body.put(d, x, y);
         g.bottom = g.bottom.max(y + h);
-        g.exclusions.push(Excluded { bbox: [x - k[0], y - k[1], w + 2. * k[0], h + 2. * k[1]], whole: f.fitting == Wrap::TopAndBottom, side: WrapSide::Both });
+        g.exclusions.push(Excluded { bbox: [x - k[0], y - k[1], w + 2. * k[0], h + 2. * k[1]], whole: f.fitting == Wrap::TopAndBottom, side: WrapSide::Both, contour: None });
     }
 
     /// Takes the frames out of a header or a footer: they are drawn where they say, from the
@@ -92,6 +93,6 @@ impl Engine<'_> {
 }
 /// The place of a frame of a header or a footer, whose text starts at `y`.
 pub(super) fn in_margin(f: &Frame, size: (f32, f32), s: &Section, left: f32, w: f32, y: f32) -> (f32, f32) {
-    let at = Boxes { page: [0., 0., s.width, s.height], margin: [left, s.margin[0], w, s.height - s.margin[0] - s.margin[2]], column: (left, w), paragraph: y };
+    let at = Boxes { page: [0., 0., s.width, s.height], margin: [left, s.margin[0], w, s.height - s.margin[0] - s.margin[2]], column: (left, w), paragraph: y, odd: true };
     locate_axis(f.h, f.v, size, &at)
 }

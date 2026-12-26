@@ -254,6 +254,8 @@ impl Desk {
                     TextFormat::Baseline(30),
                     TextFormat::Font("Liberation Serif".into()),
                     TextFormat::Clear,
+                    TextFormat::Language("en-US".into()),
+                    TextFormat::Language("zxx".into()),
                     TextFormat::Caps(2),
                     TextFormat::Bold(false),
                 ]);
@@ -540,7 +542,7 @@ impl Desk {
                 format!("table {id}: split {a:?} in {r} and {c}")
             }
             7 => {
-                let b: Border = Some((2., 0xAA00AA));
+                let b: Border = Some((2., 0xAA00AA, 2));
                 e.set_cells(i, id, CellRange::new(a, a), CellChange { fill: Some(Some(0xDDFFDD)), outside: [Some(b); 4], anchor: Some(1), ..Default::default() })?;
                 format!("table {id}: look of {a:?}")
             }

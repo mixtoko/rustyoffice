@@ -16,6 +16,8 @@ pub struct Level {
     pub rpr: Option<Node>,
     pub style: Option<String>,
     pub(crate) legal: bool,
+    /// Its bullet is one of `Numbering::pictures`.
+    pub(crate) picture: Option<i64>,
 }
 /// The lists of a document: their levels and the count so far.
 #[derive(Clone, Debug, Default)]
@@ -25,11 +27,34 @@ pub struct Numbering {
     nums: HashMap<i64, (i64, HashMap<usize, (Option<i64>, Option<Level>)>)>,
     counts: HashMap<i64, [Option<i64>; 9]>,
     started: HashSet<(i64, usize)>,
+    /// Those of the bullets: their relationship, and how wide they are for each point of height.
+    pub(crate) pictures: HashMap<i64, (String, f32)>,
 }
 
 /// Longest level text kept, in characters: Word's are a few placeholders and punctuation. A
 /// marker is laid out as one unbreakable word, which a huge one turns into a hang.
 const MAX_LEVEL_TEXT: usize = 255;
+
+/// Pictures of bullets that are looked at.
+const MAX_PICTURES: usize = 1000;
+
+/// The picture of a `w:numPicBullet`, in VML or in DrawingML.
+fn bullet(b: &Node) -> Option<(String, f32)> {
+    fn find<'n>(n: &'n Node, is: &dyn Fn(&Node) -> bool, deep: u8) -> Option<&'n Node> {
+        n.children.iter().find_map(|x| if is(x) { Some(x) } else { find(x, is, deep.checked_sub(1)?) })
+    }
+    let id = find(b, &|x| x.is("imagedata"), 8).and_then(|i| i.rel("id")).or_else(|| find(b, &|x| x.is("blip"), 8)?.rel("embed"))?;
+    let size = match find(b, &|x| x.is("extent"), 8) {
+        Some(e) => e.num::<f32>("cx").zip(e.num::<f32>("cy")),
+        None => find(b, &|x| x.attr("style").is_some_and(|s| s.contains("height")), 8).and_then(|s| {
+            let s = crate::reader::VmlStyle::from_node(s);
+            s.length("width").zip(s.length("height"))
+        }),
+    };
+    // One that says it is a hair or a banner is as wide as tall.
+    let shape = size.map(|(w, h)| w / h).filter(|s| (0.1..=10.).contains(s)).unwrap_or(1.);
+    Some((id.into(), shape))
+}
 
 fn level(n: &Node) -> Level {
     let v = |k: &str| n.child(k).and_then(|x| x.attr("val"));
@@ -52,6 +77,7 @@ fn level(n: &Node) -> Level {
         rpr: n.child("rPr").cloned(),
         style: v("pStyle").map(Into::into),
         legal: n.child("isLgl").is_some_and(|x| x.active()),
+        picture: n.child("lvlPicBulletId").and_then(|x| x.num("val")),
     }
 }
 
@@ -124,6 +150,7 @@ pub fn symbol(c: char) -> char {
 impl Numbering {
     pub fn read(n: &Node) -> Numbering {
         let mut s = Numbering::default();
+        s.pictures = n.all_items("numPicBullet").take(MAX_PICTURES).filter_map(|b| Some((b.num("numPicBulletId")?, bullet(b)?))).collect();
         for a in n.all_items("abstractNum") {
             let Some(id) = a.num("abstractNumId") else { continue };
             let v = a.all_items("lvl").filter_map(|l| Some((l.num::<usize>("ilvl").filter(|i| *i < 9)?, level(l)))).collect();

@@ -1,5 +1,6 @@
 //! Character: everything about the letters in one place.
 use super::super::letters::Letters;
+use super::docked::{named, ROOM};
 use super::*;
 use document::{BorderStyle, Side, Underline};
 use ooxml::font_features::{self as ff, Group};
@@ -74,6 +75,20 @@ pub(super) struct Character {
     pub advanced: bool,
     /// What the font can be asked for.
     has: Vec<String>,
+    /// The fields left blank: the letters chosen do not agree.
+    blank: Vec<u8>,
+}
+/// What some letters do not have all alike.
+#[derive(Default)]
+pub(in super::super) struct Unlike {
+    pub font: bool,
+    pub size: bool,
+    pub bold: bool,
+    pub italic: bool,
+    pub underline: bool,
+    pub strike: bool,
+    pub color: bool,
+    pub spacing: bool,
 }
 /// The place in a list of what is said of a group; one more, for what is not in the list.
 fn place(list: &[(&str, &str)], said: &str) -> usize {
@@ -131,9 +146,17 @@ fn points(v: f32) -> String {
 
 impl App {
     pub(super) fn open_letters(&mut self) {
-        let Some(l) = self.letters_now() else { return self.notify("Pon el cursor en el texto del documento") };
-        let (mut f, fields) = Character::of(l, matches!(self.view(), Some(View::Sheet(_))));
+        let Some(mut l) = self.letters_now() else { return self.notify("Pon el cursor en el texto del documento") };
+        let x = if let Some(View::Slides(v)) = self.view() { v.unlike_letters() } else { Unlike::default() };
+        // What is not touched changes in none of them.
+        (l.bold, l.italic) = (l.bold && !x.bold, l.italic && !x.italic);
+        l.underline = l.underline.filter(|_| !x.underline);
+        l.strike = if x.strike { 0 } else { l.strike };
+        l.color = l.color.filter(|_| !x.color);
+        let (mut f, mut fields) = Character::of(l, matches!(self.view(), Some(View::Sheet(_))));
         f.look_at_font(self, None);
+        f.blank = [(FONT, x.font), (SIZE, x.size), (SPACING, x.spacing)].into_iter().filter(|b| b.1).map(|b| b.0).collect();
+        fields.iter_mut().filter(|c| f.blank.contains(&c.0)).for_each(|c| c.1.clear());
         self.open_dialog(Box::new(f), fields, FONT);
     }
 }
@@ -149,7 +172,7 @@ impl Character {
         if let Some(x) = l.fx.filter(|_| l.features.is_some() || l.few_fx) {
             fields.push((SEEN_THROUGH, (100 - x.opacity.min(100)).to_string()));
         }
-        (Character { now: l.clone(), before: l, cell, advanced: false, has: vec![] }, fields)
+        (Character { now: l.clone(), before: l, cell, advanced: false, has: vec![], blank: vec![] }, fields)
     }
     /// One page or the other.
     pub fn show(&mut self, app: &mut App, d: &mut Dialog, advanced: bool) {
@@ -168,10 +191,11 @@ impl Character {
     /// What has to change, or what is wrong.
     pub fn changes(&self, d: &Dialog) -> Result<Vec<super::super::letters::Change>, String> {
         // What was there does, also out of what can be typed.
-        let same = |id: u8, was: String| d.text(id).trim() == was;
+        let same = |id: u8, was: String| d.text(id).trim() == was || self.blank(d, id);
         let raise = self.before.raise.unwrap_or(0.);
         picker::read_size(d.text(SIZE)).or(same(SIZE, picker::size_text(self.before.size)).then_some(self.before.size)).ok_or("El tamaño va de 1 a 1638 puntos")?;
-        number(d.text(SPACING).trim_end_matches("pt")).filter(|v| v.abs() <= 200. || same(SPACING, points(self.before.spacing))).ok_or("El espacio entre letras va de -200 a 200 puntos")?;
+        let spacing = number(d.text(SPACING).trim_end_matches("pt")).filter(|v| v.abs() <= 200. || same(SPACING, points(self.before.spacing)));
+        spacing.or(self.blank(d, SPACING).then_some(0.)).ok_or("El espacio entre letras va de -200 a 200 puntos")?;
         number(d.text(RAISE).trim_end_matches("pt")).filter(|v| v.abs() <= 200. || same(RAISE, points(raise))).ok_or("La altura va de -200 a 200 puntos")?;
         let wide = self.before.fx.unwrap_or_default().stretch;
         stretch(d.text(STRETCH)).or(same(STRETCH, wide.to_string()).then_some(wide)).ok_or("La anchura de las letras va del 1 al 600 %")?;
@@ -183,6 +207,10 @@ impl Character {
             seen_through(d.text(SEEN_THROUGH)).ok_or("La transparencia va del 0 al 100 %")?;
         }
         Ok(self.before.changes(&self.result(d)))
+    }
+    /// Left blank as it was, because they do not agree.
+    fn blank(&self, d: &Dialog, id: u8) -> bool {
+        self.blank.contains(&id) && d.text(id).trim().is_empty()
     }
     /// Whether how much is seen through them can be chosen.
     fn sees_through(&self) -> bool {
@@ -246,6 +274,21 @@ impl Content for Character {
     }
     fn width(&self) -> f32 {
         540.
+    }
+    fn brief(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let l = &self.now;
+        let check = |id: u8, s: &str, on: bool| Control::Column(ROOM / 2., vec![vec![Control::Checkbox { id, text: s.into(), on }]]);
+        let position = POSITIONS.iter().position(|x| x.1 == l.position).unwrap_or(0);
+        vec![
+            named("Fuente", Control::Combo { id: FONT, width: 250., kind: picker::Kind::Font }),
+            named("Tamaño", Control::Combo { id: SIZE, width: 76., kind: picker::Kind::Size }),
+            vec![check(70, "Negrita", l.bold), check(71, "Cursiva", l.italic)],
+            vec![check(80, "Subrayado", l.underline.is_some()), check(81, "Tachado", l.strike > 0)],
+            named("Color", Control::Color { id: 78, color: l.color }),
+            named("Fondo", Control::Color { id: 79, color: l.fill }),
+            named("Posición", Control::Dropdown { id: 75, width: 0., options: POSITIONS.iter().map(|x| x.0.to_string()).collect(), selected: position }),
+            named("Espacio entre letras (pt)", Control::TextField { id: SPACING, width: 60. }),
+        ]
     }
     fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
         let l = &self.now;

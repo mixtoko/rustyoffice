@@ -148,7 +148,9 @@ mod tests {
             press(&mut b, out);
             assert_eq!(selected(&b).as_deref(), Some("Idioma"));
         }
-        // Two have the P: it goes from one to the other.
+        // Three have the P: it goes from one to the next.
+        press(&mut b, Key::Char('p'));
+        assert_eq!(selected(&b).as_deref(), Some("Proteger el documento…"));
         press(&mut b, Key::Char('p'));
         assert_eq!(selected(&b).as_deref(), Some("Personalizar las barras…"));
         press(&mut b, Key::Char('p'));

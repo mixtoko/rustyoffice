@@ -95,7 +95,7 @@ fn what_is_typed_goes_in_the_pane_that_was_clicked() {
 }
 
 #[test]
-fn wheel_bars_and_zoom_are_of_the_pane_in_use() {
+fn the_bars_are_of_the_pane_in_use_and_the_wheel_of_the_one_under_it() {
     let mut b = split(false);
     let was = firsts(&mut b);
     let p = point(&mut b, 80., 30.);
@@ -105,6 +105,14 @@ fn wheel_bars_and_zoom_are_of_the_pane_in_use() {
     let now = firsts(&mut b);
     assert!(now.0 .0 > 0 && now.1 == was.1, "{now:?}");
     assert_eq!(b.app.bar(true).unwrap().0, view(&mut b).sheet().unwrap().height.pos(now.0 .0));
+    // Over another one the wheel moves that one, and one goes on writing in the same.
+    let q = point(&mut b, 400., 300.);
+    b.app.move_to(q.0, q.1);
+    b.app.wheel(0., 200., Mods::default());
+    b.paint();
+    let then = firsts(&mut b);
+    assert!(then.0 == now.0 && then.1 .0 > now.1 .0, "{then:?}");
+    assert_eq!(view(&mut b).active_pane(), (true, true));
     // The zoom keeps the cell under the pointer, in whichever pane it is.
     for q in [p, point(&mut b, 400., 300.)] {
         let cell = view(&mut b).place(q.0, q.1);

@@ -22,6 +22,7 @@ pub mod charts;
 pub mod canvas;
 pub mod clear;
 pub mod image_read;
+pub mod ink;
 pub mod image_write;
 mod jpeg_turn;
 pub mod letter_look;
@@ -32,6 +33,7 @@ pub mod pattern;
 pub mod presets;
 pub mod filters;
 pub mod recolor;
+pub mod silhouette;
 pub mod sprite;
 
 pub use letter_look::LetterLook;

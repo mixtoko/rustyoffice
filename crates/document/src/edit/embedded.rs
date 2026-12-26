@@ -39,11 +39,7 @@ pub(super) fn as_drawing(e: &Elem) -> Option<Elem> {
         None => format!("<wp:inline xmlns:wp=\"{WP}\">{extent}{inside}</wp:inline>"),
         Some(a) => {
             let axis = |n: &str, (rel, at): (RelativeTo, Place), text: &str| {
-                let rel = match rel {
-                    RelativeTo::Page => "page",
-                    RelativeTo::Margin => "margin",
-                    RelativeTo::Text => text,
-                };
+                let rel = if rel == RelativeTo::Text { text } else { rel.word(n == "positionV") };
                 let names = if n == "positionH" { ["left", "center", "right"] } else { ["top", "center", "bottom"] };
                 let at = match at {
                     Place::Offset(v) => format!("<wp:posOffset>{}</wp:posOffset>", emu(v)),
@@ -121,11 +117,7 @@ pub(super) fn put_back(a: &mut Tree, e: &mut Elem, was: &Elem, now: &Elem) -> R<
             let p = m.child(n).filter(|_| floats);
             let align = p.and_then(|p| p.child("align")).map(|a| a.text().trim().to_string());
             let offset = p.and_then(|p| p.child("posOffset")).and_then(|o| o.text().trim().parse::<f32>().ok()).filter(|v| v.is_finite()).unwrap_or(0.) / 12700.;
-            let rel = p.and_then(|p| p.attr("relativeFrom")).map(|r| match r.as_str() {
-                "page" => "page",
-                "margin" => "margin",
-                _ => "text",
-            });
+            let rel = p.and_then(|p| p.attr("relativeFrom")).map(|r| RelativeTo::of_word(&r).vml(n == "positionV"));
             set(margin, p.map(|_| pt(offset)));
             set(key, align);
             set(&format!("{key}-relative"), rel.map(String::from));

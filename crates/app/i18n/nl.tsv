@@ -1566,6 +1566,8 @@ Margen inferior (cm)	Ondermarge (cm)
 Margen izquierdo	Linkermarge
 Margen izquierdo (cm)	Linkermarge (cm)
 Margen superior	Bovenmarge
+Margen exterior	Buitenmarge
+Margen interior	Binnenmarge
 Margen superior (cm)	Bovenmarge (cm)
 No se pudo cambiar la página	De pagina kon niet worden gewijzigd
 Números de página	Paginanummers
@@ -1717,6 +1719,25 @@ No hay memoria para comprobar la contraseña	Er is onvoldoende geheugen om het w
 la contraseña para modificar	het wachtwoord om te wijzigen
 Contraseña para modificar	Wachtwoord om te wijzigen
 Guardado sin protección contra cambios	Opgeslagen zonder beveiliging tegen wijzigingen
+Todos los cambios quedan registrados, y no se pueden aceptar ni rechazar.	Alle wijzigingen worden bijgehouden en kunnen niet worden geaccepteerd of geweigerd.
+Solo se pueden rellenar los campos de formulario.	Alleen de formuliervelden kunnen worden ingevuld.
+Solo se pueden poner comentarios.	Alleen opmerkingen zijn toegestaan.
+Solo rellenar formularios	Alleen formulieren invullen
+Solo cambios registrados	Alleen bijgehouden wijzigingen
+Sin contraseña, cualquiera puede quitar la protección. No cifra el texto.	Zonder wachtwoord kan iedereen de beveiliging opheffen. De tekst wordt niet versleuteld.
+Se permite	Toegestaan
+Quitar la protección del documento	Documentbeveiliging opheffen
+Quitar la protección	Beveiliging opheffen
+Protección quitada. Falta guardar el documento	Beveiliging opgeheven. Het document moet nog worden opgeslagen
+No tiene contraseña.	Het heeft geen wachtwoord.
+Es de solo lectura.	Het is alleen-lezen.
+Documento protegido. Falta guardarlo	Document beveiligd. Het moet nog worden opgeslagen
+El documento está protegido: todos los cambios quedan registrados	Het document is beveiligd: alle wijzigingen worden bijgehouden
+Documento protegido: todos los cambios quedan registrados. Se quita en Herramientas > Proteger el documento	Beveiligd document: alle wijzigingen worden bijgehouden. Opheffen via Extra > Document beveiligen
+Documento protegido: solo se pueden poner comentarios. Se quita en Herramientas > Proteger el documento	Beveiligd document: alleen opmerkingen zijn toegestaan. Opheffen via Extra > Document beveiligen
+Documento protegido, solo de lectura. Se quita en Herramientas > Proteger el documento	Beveiligd document, alleen-lezen. Opheffen via Extra > Document beveiligen
+Proteger el documento	Document beveiligen
+Proteger el documento…	Document beveiligen…
 Lo que dejes en blanco se queda como estaba.	Wat u leeg laat, blijft zoals het was.
 Permitir editar…	Bewerken toestaan…
 Quitar la protección contra cambios	Beveiliging tegen wijzigingen verwijderen
@@ -5100,6 +5121,7 @@ Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	Dat 
 Cambiar la forma…	Vorm wijzigen…
 Cambiar la forma	Vorm wijzigen
 Convertir en imagen	Omzetten in afbeelding
+Panel de propiedades	Eigenschappenvenster
 Panel de objetos	Selectievenster
 Unir los textos en un cuadro	Teksten samenvoegen in één vak
 Copiar la animación	Animatie kopiëren
@@ -5889,6 +5911,57 @@ Fondo 2	Achtergrond 2
 Aún no se ha cambiado nada en este documento	Er is nog niets gewijzigd in dit document
 Escribir encima de lo que hay	Over bestaande tekst heen typen
 Ir al último cambio	Naar de laatste wijziging
+Exportar diapositiva como imagen…	Dia exporteren als afbeelding…
+Exportar todas como imágenes…	Alles exporteren als afbeeldingen…
+Grupo {}	Groep {}
+Entre columnas	Tussen kolommen
+Entre filas	Tussen rijen
+Lados sueltos	Losse zijden
+Los lados sin marcar se quedan como están	Niet aangevinkte zijden blijven zoals ze zijn
+Tipo de línea	Lijntype
+Audio o vídeo	Audio of video
+Marcadores…	Tijdelijke aanduidingen…
+Esta diapositiva	Deze dia
+Exportadas {} diapositivas junto a {}	{} dia's geëxporteerd naast {}
+Diapositivas con el diseño de aquí	Dia's met het ontwerp van hier
+Diapositivas con su diseño	Dia's met hun eigen ontwerp
+Elige algo de la lista	Kies iets uit de lijst
+Formas que se pueden cambiar	Bewerkbare vormen
+Hoja de cálculo dentro de la diapositiva	Werkblad in de dia
+Lo copiado ha cambiado: elige otra vez cómo pegarlo	Wat gekopieerd was, is veranderd: kies opnieuw hoe u het plakt
+No hay nada copiado que se pueda pegar aquí	Er is niets gekopieerd dat hier geplakt kan worden
+No se ha podido pegar así: prueba con otra forma de la lista	Zo kon het niet geplakt worden: probeer een andere manier uit de lijst
+Texto con su formato	Tekst met opmaak
+En esta presentación	In deze voorstelling
+Sacar	Eruit halen
+Todavía no hay ninguna. Escribe un nombre, elige sus diapositivas y pulsa «Nueva».	Er zijn er nog geen. Typ een naam, kies de dia's en druk op ‘Nieuw’.
+Diseño nuevo	Nieuwe lay-out
+Diseños	Lay-outs
+Para poner un enlace, elige un sitio de la diapositiva	Kies een plek op de dia om een koppeling te plaatsen
+Forma predeterminada	Standaardvorm
+Usar como forma predeterminada	Instellen als standaardvorm
+Las próximas formas de este documento serán como esta	De volgende vormen van dit document zien eruit als deze
+Las próximas líneas de este documento serán como esta	De volgende lijnen van dit document zien eruit als deze
+Los próximos cuadros de texto de este documento serán como este	De volgende tekstvakken van dit document zien eruit als dit tekstvak
+Márgenes de todas las páginas	Marges van alle pagina's
+los márgenes son números, como 1,5	marges zijn getallen, zoals 1,5
+Posición de las guías…	Positie van de hulplijnen…
+Posición (cm)	Positie (cm)
+Se mide desde la izquierda o desde arriba de la página	Gemeten vanaf de linker- of bovenkant van de pagina
+Todavía no hay ninguna: escribe dónde va y pulsa «Añadir».	Er zijn er nog geen: typ waar deze komt en klik op ‘Toevoegen’.
+Repetirlo hasta el siguiente sonido	Herhalen tot het volgende geluid
+Copia guardada en {0}: el archivo pasa de {1} a {2}	Kopie opgeslagen in {0}: het bestand gaat van {1} naar {2}
+El archivo entero	Het hele bestand
+No hay nada que quitar con estas opciones	Met deze opties valt er niets te verwijderen
+Quitar las diapositivas ocultas	Verborgen dia's verwijderen
+Quitar las notas del orador	Sprekersnotities verwijderen
+Quitar los patrones y diseños sin usar	Ongebruikte modellen en lay-outs verwijderen
+Se quitan	Verwijderd worden
+pasa de {0} a {1}	gaat van {0} naar {1}
+{0} patrones y diseños, {1} diapositivas ocultas y las notas de {2}	{0} modellen en lay-outs, {1} verborgen dia's en de notities van {2}
+Ese nombre ya es el de «{}»	Die naam is al van ‘{}’
+Nombre corto (opcional)	Korte naam (optioneel)
+Del borde al texto (cm; vacío: como está)	Van rand tot tekst (cm; leeg: zoals het is)
 Un título del documento	Een kop in het document
 Un marcador	Een bladwijzer
 El documento no tiene títulos	Het document heeft geen koppen
@@ -5903,6 +5976,7 @@ Guardado, pero ahora no se corrige al escribir: está desactivado en las opcione
 Desde ahora, «{}» se corrige a «{}» al escribir	Vanaf nu wordt ‘{}’ tijdens het typen gecorrigeerd naar ‘{}’
 Revisar también las palabras en MAYÚSCULAS	Ook woorden in HOOFDLETTERS controleren
 Revisar también las palabras con números	Ook woorden met cijfers controleren
+Dos tonos	Twee tinten
 preferencias::General	Algemeen
 preferencias::Aspecto	Weergave
 preferencias::Escritura	Schrijven

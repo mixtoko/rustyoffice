@@ -116,6 +116,8 @@ struct DocxWriter<'a> {
     docpr: u32,
     /// Those of the shapes that some line is glued to, by their number, and that of the drawing to come.
     glued_numbers: HashMap<u32, u32>,
+    /// How much of the shapes is still read to find the outline that the text follows, in bytes.
+    outlined: usize,
     own_number: Option<u32>,
     /// The areas of the picture that goes next in a drawing.
     map: Option<Box<ooxml::image_map::ImageMap>>,
@@ -180,6 +182,7 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
         n_endnotes: 0,
         docpr: 1,
         glued_numbers: HashMap::new(),
+        outlined: 20_000_000,
         own_number: None,
         map: None,
         kept: String::new(),
@@ -266,11 +269,12 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
         parts.push(("word/numbering.xml".into(), e.numbering().into_bytes()));
         overlay("numbering.xml", &format!("{T}.numbering+xml"), &mut kinds);
     }
-    if let Some(c) = &d.theme {
+    let theme = d.theme.or_else(|| d.new_shapes.map(|_| ooxml::theme::Theme::default().colors));
+    if let Some(c) = &theme {
         rels.set("theme", "theme/theme1.xml", false);
         overlay("theme/theme1.xml", "application/vnd.openxmlformats-officedocument.theme+xml", &mut kinds);
         let t = ooxml::theme::Theme::default();
-        parts.push(("word/theme/theme1.xml".into(), ooxml::theme::xml("Office", c, &t.major, &t.minor).into_bytes()));
+        parts.push(("word/theme/theme1.xml".into(), crate::slides::NewShapes::in_theme(d.new_shapes, ooxml::theme::xml("Office", c, &t.major, &t.minor)).into_bytes()));
     }
     let fonts = super::fonts::to_docx(&d.fonts, NAMESPACES);
     if !fonts.is_empty() {
@@ -499,8 +503,12 @@ impl DocxWriter<'_> {
             let (kind, query) = if m.sheet.is_empty() { ("textFile", format!("SELECT * FROM {}", m.url)) } else { ("native", format!("SELECT * FROM `{}$`", m.sheet)) };
             let _ = write!(o, "<w:mailMerge><w:mainDocumentType w:val=\"formLetters\"/><w:linkToQuery/><w:dataType w:val=\"{kind}\"/><w:query w:val=\"{}\"/><w:dataSource r:id=\"rId1\"/></w:mailMerge>", xml_escape(&query));
         }
-        if self.d.forms_only {
-            o.push_str("<w:documentProtection w:edit=\"forms\" w:enforcement=\"1\"/>");
+        if let Some(p) = &self.d.protection {
+            o.push_str("<w:documentProtection");
+            for (k, v) in p.attributes() {
+                let _ = write!(o, " w:{k}=\"{}\"", xml_escape(&v));
+            }
+            o.push_str("/>");
         }
         let _ = write!(o, "<w:defaultTabStop w:val=\"{}\"/>", tw(self.d.default_tab.unwrap_or(35.45)));
         if self.d.hyphenation {
@@ -1413,16 +1421,8 @@ impl DocxWriter<'_> {
                     VAlign::Center => "center",
                     VAlign::Bottom => "bottom",
                 });
-                let rh = match a.rel_h {
-                    RelH::Page => "page",
-                    RelH::Margin => "margin",
-                    _ => "text",
-                };
-                let rv = match a.rel_v {
-                    RelV::Page => "page",
-                    RelV::Margin => "margin",
-                    _ => "text",
-                };
+                let rh = a.rel_h.vml();
+                let rv = a.rel_v.vml();
                 style = style.replace("margin-left:0;margin-top:0;", "");
                 style.push_str(&pos(ah, rh, "horizontal", a.x));
                 style.push_str(&pos(av, rv, "vertical", a.y));
@@ -1456,18 +1456,8 @@ impl DocxWriter<'_> {
         };
         let [above, below, left, right] = a.margin.map(emu);
         let behind = a.fitting == Wrap::Behind;
-        let rh = match a.rel_h {
-            RelH::Page => "page",
-            RelH::Margin => "margin",
-            RelH::Column => "column",
-            RelH::Character => "character",
-        };
-        let rv = match a.rel_v {
-            RelV::Page => "page",
-            RelV::Margin => "margin",
-            RelV::Paragraph => "paragraph",
-            RelV::Line => "line",
-        };
+        let rh = a.rel_h.word();
+        let rv = a.rel_v.word();
         let ph = match a.h_align {
             Some(HAlign::Left) => "<wp:align>left</wp:align>".to_string(),
             Some(HAlign::Center) => "<wp:align>center</wp:align>".to_string(),
@@ -1482,6 +1472,15 @@ impl DocxWriter<'_> {
         };
         let fitting = match a.fitting {
             Wrap::Behind | Wrap::InFront => "<wp:wrapNone/>",
+            Wrap::Square if a.contour.is_some() => {
+                let side = match a.side {
+                    WrapSide::Both => "bothSides",
+                    WrapSide::Left => "left",
+                    WrapSide::Right => "right",
+                    WrapSide::Largest => "largest",
+                };
+                &a.contour.as_ref().map(|c| c.word("wp", side)).unwrap_or_default()
+            }
             Wrap::Square => match a.side {
                 WrapSide::Both => "<wp:wrapSquare wrapText=\"bothSides\"/>",
                 WrapSide::Left => "<wp:wrapSquare wrapText=\"left\"/>",

@@ -447,6 +447,8 @@ pub struct Run {
 #[derive(Clone, Debug)]
 pub struct Mark {
     pub text: String,
+    /// The picture that is seen instead of the text.
+    pub picture: Option<Arc<Object>>,
     /// Where the number itself is in it, in bytes: «1» in «Chapter 1.». Empty for a bullet.
     pub number: (u16, u16),
     pub prop: Arc<PropC>,
@@ -698,6 +700,68 @@ pub enum RelativeTo {
     Margin,
     /// Column horizontally, paragraph vertically.
     Text,
+    /// The room of the left margin, or that of the top one.
+    StartMargin,
+    /// The room of the right margin, or that of the bottom one.
+    EndMargin,
+    /// The left margin of the odd pages and the right one of the even ones. Up and down, the top one.
+    Inside,
+    /// The right margin of the odd pages and the left one of the even ones. Up and down, the bottom one.
+    Outside,
+}
+impl RelativeTo {
+    /// What a drawing of Word says it is measured from.
+    pub(crate) fn of_word(v: &str) -> Self {
+        match v {
+            "page" => Self::Page,
+            "margin" => Self::Margin,
+            "leftMargin" | "topMargin" => Self::StartMargin,
+            "rightMargin" | "bottomMargin" => Self::EndMargin,
+            "insideMargin" => Self::Inside,
+            "outsideMargin" => Self::Outside,
+            _ => Self::Text,
+        }
+    }
+    /// The same, to write it.
+    pub(crate) fn word(self, vertical: bool) -> &'static str {
+        match self {
+            Self::Page => "page",
+            Self::Margin => "margin",
+            Self::Text if vertical => "paragraph",
+            Self::Text => "column",
+            Self::StartMargin if vertical => "topMargin",
+            Self::StartMargin => "leftMargin",
+            Self::EndMargin if vertical => "bottomMargin",
+            Self::EndMargin => "rightMargin",
+            Self::Inside => "insideMargin",
+            Self::Outside => "outsideMargin",
+        }
+    }
+    /// In the old drawings.
+    pub(crate) fn of_vml(v: Option<&str>) -> Self {
+        match v {
+            Some("page") => Self::Page,
+            Some("margin") => Self::Margin,
+            Some("left-margin-area" | "top-margin-area") => Self::StartMargin,
+            Some("right-margin-area" | "bottom-margin-area") => Self::EndMargin,
+            Some("inner-margin-area") => Self::Inside,
+            Some("outer-margin-area") => Self::Outside,
+            _ => Self::Text,
+        }
+    }
+    pub(crate) fn vml(self, vertical: bool) -> &'static str {
+        match self {
+            Self::Page => "page",
+            Self::Margin => "margin",
+            Self::Text => "text",
+            Self::StartMargin if vertical => "top-margin-area",
+            Self::StartMargin => "left-margin-area",
+            Self::EndMargin if vertical => "bottom-margin-area",
+            Self::EndMargin => "right-margin-area",
+            Self::Inside => "inner-margin-area",
+            Self::Outside => "outer-margin-area",
+        }
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Place {
@@ -737,6 +801,8 @@ pub struct Anchor {
     pub depth: u32,
     /// Top, right, bottom, left.
     pub distance: [f32; 4],
+    /// For `Square`: what the text goes round, if it is not the box.
+    pub contour: Option<Arc<ooxml::contour::Contour>>,
 }
 #[derive(Clone, Debug)]
 pub struct Object {
@@ -852,7 +918,8 @@ pub enum Drawing {
     /// Shape with everything DrawingML can say.
     Art(Box<art::Art>),
     /// Shape with its outline (the DrawingML `prst`) and, on top, what it carries: text or image.
-    Figure { geometry: Arc<str>, background: Option<Color>, border: Option<(f32, Color)>, inside: Option<Box<Drawing>> },
+    /// `dash` is that of its border, by its DrawingML name, if it is not a whole line.
+    Figure { geometry: Arc<str>, background: Option<Color>, border: Option<(f32, Color)>, dash: Option<Arc<str>>, inside: Option<Box<Drawing>> },
     /// Text stretched to the box and turned `rotation` degrees anticlockwise: watermarks and WordArt.
     Label(Arc<Label>),
     Stub(String),
@@ -886,7 +953,7 @@ impl std::fmt::Debug for Drawing {
             Drawing::Line { thickness, color, rise } => write!(f, "Line({thickness:?}, {color:?}, {rise})"),
             Drawing::Group(v) => write!(f, "Group({v:?})"),
             Drawing::Art(a) => write!(f, "Art({a:?})"),
-            Drawing::Figure { geometry, background, border, inside } => write!(f, "Figure({geometry:?}, {background:?}, {border:?}, {inside:?})"),
+            Drawing::Figure { geometry, background, border, dash, inside } => write!(f, "Figure({geometry:?}, {background:?}, {border:?}, {dash:?}, {inside:?})"),
             Drawing::Label(l) => write!(f, "Label({l:?})"),
             Drawing::Stub(t) => write!(f, "Stub({t:?})"),
             Drawing::Washout(d) => write!(f, "Washout({d:?})"),
@@ -953,6 +1020,8 @@ pub struct Section {
     pub borders: Borders,
     /// The borders' distance (`Side::space`) counts from the text and not from the edge.
     pub text_borders: bool,
+    /// Only its first page has them (`Some(true)`), or all but that one.
+    pub borders_on_first: Option<bool>,
     /// A line between the columns.
     pub column_line: bool,
     /// Its columns go from right to left (`w:bidi`).
@@ -998,6 +1067,7 @@ impl Default for Section {
             vertical: Vertical::Top,
             borders: [None; 4],
             text_borders: false,
+            borders_on_first: None,
             column_line: false,
             rtl: false,
             column_widths: vec![],

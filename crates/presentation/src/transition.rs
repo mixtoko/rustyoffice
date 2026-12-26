@@ -198,6 +198,21 @@ pub fn sound(sld: &Node) -> Option<(String, String)> {
     let s = of(sld)?.child("sndAc")?.child("stSnd")?.child("snd")?;
     Some((s.attr("embed")?.to_string(), s.attr("name").unwrap_or_default().to_string()))
 }
+/// Whether that sound starts again until another one comes.
+pub fn sound_loops(sld: &Node) -> bool {
+    of(sld).and_then(|t| t.child("sndAc")?.child("stSnd")?.attr("loop")).is_some_and(|v| matches!(v, "1" | "true"))
+}
+/// Whether the slide silences the one that was playing.
+pub fn stops_sound(sld: &Node) -> bool {
+    of(sld).and_then(|t| t.child("sndAc")?.child("endSnd")).is_some()
+}
+pub fn set_sound_loops(a: &mut Tree, on: bool) {
+    with_all(a, &mut |_, e| {
+        if let Some(s) = e.child_mut("sndAc").and_then(|s| s.child_mut("stSnd")) {
+            if on { s.set_attr("loop", "1") } else { s.remove_attr("loop") }
+        }
+    });
+}
 
 /// Sets the transition in a slide's tree, replacing whatever was there.
 pub fn set(a: &mut Tree, t: Transition) {
@@ -516,6 +531,13 @@ mod tests {
             assert_eq!(sound(&a.root.to_node()).unwrap().0, "rId7");
             assert!(String::from_utf8(a.write()).unwrap().contains("advClick"));
         }
+        // Until the next one, whatever the transition.
+        assert!(!sound_loops(&a.root.to_node()));
+        set_sound_loops(&mut a, true);
+        set(&mut a, Transition { kind: Kind::Fade, dir: Direction::Left, ms: 900 });
+        assert!(sound_loops(&a.root.to_node()) && String::from_utf8(a.write()).unwrap().contains("stSnd loop=\"1\""));
+        set_sound_loops(&mut a, false);
+        assert!(!String::from_utf8(a.write()).unwrap().contains("loop"));
         set_sound(&mut a, None);
         assert_eq!(sound(&a.root.to_node()), None);
     }

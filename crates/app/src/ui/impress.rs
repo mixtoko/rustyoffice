@@ -18,12 +18,13 @@ mod sorter;
 pub(super) mod deck;
 pub(super) mod previews;
 pub(super) mod object_pane;
+pub(super) mod side_panel;
 pub(super) mod pdf_form;
 mod shape_search;
 pub(super) mod redact;
 mod slide_page;
 pub(super) mod rich;
-mod notes_text;
+pub(super) mod notes_text;
 mod notes_master;
 pub(super) mod names;
 pub(super) use stroke::draw_shapes::preview as preview_shape;
@@ -54,6 +55,7 @@ mod mouse;
 mod svg;
 mod stroke;
 mod clip;
+pub(super) mod paste_special;
 pub(super) mod objects;
 mod object_format;
 mod crop;
@@ -306,6 +308,7 @@ pub struct SlidesView {
     hidden_items: Vec<bool>,
     read_sections: Vec<(usize, String)>,
     read_scale: ooxml::drawing_scale::Scale,
+    read_margins: [f32; 4],
     notes: Vec<presentation::Notes>,
     read_notes_page: presentation::NotesPage,
     read_comments: Vec<Arc<Vec<presentation::edit::Comment>>>,
@@ -349,6 +352,7 @@ impl SlidesView {
             hidden_items: p.hidden_items,
             read_sections: p.sections,
             read_scale: p.scale,
+            read_margins: p.margins,
             notes: p.notes,
             read_notes_page: p.notes_page,
             read_comments: p.comments,
@@ -379,7 +383,7 @@ impl SlidesView {
         }
     }
     pub fn fresh(e: Editor) -> SlidesView {
-        let mut v = Self::from_read(presentation::Presentation { scale: Default::default(), pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] });
+        let mut v = Self::from_read(presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] });
         v.editor = Some(e);
         v
     }
@@ -908,7 +912,7 @@ impl App {
         self.text_formats(vec![x]);
     }
     /// Several formats of the same letters, as one step to undo.
-    fn text_formats(&mut self, xs: Vec<TextFormat>) {
+    pub(super) fn text_formats(&mut self, xs: Vec<TextFormat>) {
         if xs.is_empty() {
             return;
         }
@@ -1069,7 +1073,8 @@ impl App {
             return self.op_extra(x);
         }
         if o == Op::ExportPng {
-            return self.request_image(false);
+            self.open_image_dialog(false);
+            return None;
         }
         if self.extra_op(o) {
             return None;
@@ -1106,6 +1111,7 @@ impl App {
                     op("Delante de un objeto…", "", obj(OpO::Beside(true))),
                     op("Detrás de un objeto…", "", obj(OpO::Beside(false))),
                     op("Invertir el orden", "", Action::Impress(Op::Drawing(OpD::Tool(stroke::draw_cmds::DrawCmd::Reverse)))),
+                    op("Panel de propiedades", "Ctrl+F5", object_pane::object(object_pane::ObjectCmd::Properties)),
                     op("Panel de objetos", "Alt+F10", object_pane::object(object_pane::ObjectCmd::Pane)),
                     rule(),
                     op("Posición, tamaño y efectos…", "F4", obj(OpO::Format(objects::PLACE))),
@@ -1130,6 +1136,7 @@ impl App {
                     op("Unir los textos en un cuadro", "", object_pane::object(object_pane::ObjectCmd::JoinTexts)),
                     op("Convertir en imagen", "", object_pane::object(object_pane::ObjectCmd::ToPicture)),
                     op("Convertir en diagrama…", "", Action::Shared(super::shared::Cmd::ToDiagram)),
+                    super::shared::usual::entry(),
                     rule(),
                     op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes)),
                 ];
@@ -1137,7 +1144,7 @@ impl App {
                 let can = |a: Option<Action>| match a {
                     Some(Action::Impress(Op::Group)) => n > 1,
                     Some(Action::Impress(Op::Ungroup)) => groups,
-                    Some(Action::Shared(super::shared::Cmd::ToDiagram)) => n == 1 && !groups,
+                    Some(Action::Shared(super::shared::Cmd::ToDiagram | super::shared::Cmd::UsualShape)) => n == 1 && !groups,
                     Some(a) if a == obj(OpO::EnterGroup) => groups,
                     Some(a) if a == obj(OpO::LeaveGroup) => within,
                     Some(a) if a == curve_edit::curve(curve_edit::CurveCmd::Menu) => true,
@@ -1586,6 +1593,9 @@ impl App {
                         o.push(rule());
                     }
                     o.extend(App::shape_entries(writing));
+                    if writing {
+                        o.push(op("Sinónimos…", "Ctrl+F7", Action::WriterLayout(super::writer_layout::Am::Thesaurus)));
+                    }
                     o.extend(self.shape_options(id));
                     if multiline {
                         o.push(op("Agrupar", "", Action::Impress(Op::Group)));
@@ -1599,7 +1609,7 @@ impl App {
                     v.sel.clear();
                     o.extend(group_edit::menu(v));
                     let [background, grid] = App::background_entries();
-                    o.extend([op("Pegar", "Ctrl+V", Action::Paste), op("Seleccionar todo", "Ctrl+A", Action::All), rule(), op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Diseño…", "", Action::Impress(Op::LayoutMenu)), background, op("Propiedades de la diapositiva…", "", deck::deck(deck::DeckCmd::Properties)), grid, op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Exportar como imagen PNG…", "", Action::Impress(Op::ExportPng)), rule(), op("Presentar desde el principio", "F5", Action::Present), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
+                    o.extend([op("Pegar", "Ctrl+V", Action::Paste), op("Seleccionar todo", "Ctrl+A", Action::All), rule(), op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Diseño…", "", Action::Impress(Op::LayoutMenu)), background, op("Propiedades de la diapositiva…", "", deck::deck(deck::DeckCmd::Properties)), grid, op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Exportar diapositiva como imagen…", "", Action::Impress(Op::ExportPng)), rule(), op("Presentar desde el principio", "F5", Action::Present), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
                 }
             }
         }

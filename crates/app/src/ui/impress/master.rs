@@ -3,6 +3,7 @@
 //! and the built-in designs (theme colours and fonts).
 use super::more::Mode;
 use super::*;
+use ooxml::light_sort::LightSort as _;
 use presentation::animation::{Start, EMPHASIS};
 use presentation::edit::{MasterKind, Background, MASTER};
 
@@ -144,7 +145,11 @@ impl SlidesView {
         let (mw, mh) = s.mini;
         let mut v = vec![];
         let mut ty = y + 10. - self.extra.master_scroll;
-        for (k, p) in e.masters().iter().enumerate() {
+        // Each layout under its master: a new one is the last of the list.
+        let all = e.masters();
+        let mut order: Vec<usize> = (0..all.len()).collect();
+        order.light_sort_by_key(|k| (all[*k].master, *k));
+        for (k, p) in order.into_iter().map(|k| (k, &all[k])) {
             let layout = match p.class {
                 MasterKind::Master => false,
                 MasterKind::Layout => true,
@@ -256,46 +261,7 @@ impl SlidesView {
     }
 }
 
-/// The name proposed for every slide ends in the number of one: that goes.
-pub(super) fn unnumbered(path: &Path) -> PathBuf {
-    let base = path.file_stem().unwrap_or_default().to_string_lossy();
-    let base = base.rsplit_once('-').filter(|x| x.1.parse::<usize>().is_ok()).map_or(&*base, |x| x.0);
-    path.with_file_name(format!("{base}.png"))
-}
-
 impl App {
-    /// Writes every slide as `name-1.png`, `name-2.png`… next to the name chosen. True if it
-    /// was asked for (instead of only the slide in view).
-    pub(super) fn export_all(&mut self, path: &Path) -> bool {
-        let Some(v) = self.slides() else { return false };
-        if !std::mem::take(&mut v.extra.png_all) {
-            return false;
-        }
-        let path = unnumbered(path);
-        let base = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-        let fonts = &mut self.fonts;
-        let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return true };
-        let n = v.num();
-        let mut finished = 0;
-        let mut failure = None;
-        for i in 0..n {
-            let Some(p) = v.page(i, fonts) else { continue };
-            let h = ((super::more::PNG_WIDTH as f32 * p.height / p.width.max(1.)).round() as usize).clamp(1, 8000);
-            let target = crate::ui::numbered::name(&path, i, 0, "png");
-            match super::more::save_png(&Map::from_page(&p, super::more::PNG_WIDTH, h, 0xFFFFFF, &mut self.painter), &target) {
-                Ok(()) => finished += 1,
-                Err(e) => {
-                    failure = Some(e);
-                    break;
-                }
-            }
-        }
-        match failure {
-            Some(e) => self.notify(trf!("No se ha exportado: {}", e)),
-            None => self.notify(trf!("Exportadas {} diapositivas como {}-N.png", finished, base)),
-        }
-        true
-    }
     /// The Transition menu's timings: on click, or by itself after some seconds.
     pub(super) fn advance_options(&mut self) -> Vec<bar::Choice> {
         let (current, click) = self.slides().and_then(|v| {
@@ -406,13 +372,7 @@ impl App {
             }
             OpP::Film => self.open_film_dialog(false),
             OpP::Video => self.open_film_dialog(true),
-            OpP::PngAll => {
-                let o = self.request_image(false);
-                if let Some(v) = self.slides() {
-                    v.extra.png_all = o.is_some();
-                }
-                return o;
-            }
+            OpP::PngAll => self.open_image_dialog(true),
             OpP::Emphasis(k) => {
                 let ids = self.affected();
                 let e = EMPHASIS[k as usize % EMPHASIS.len()].1;
@@ -514,7 +474,10 @@ impl App {
         let Some(v) = self.slides() else { return };
         let mut n = v.position.notes;
         let text = v.master_status().unwrap_or_default();
-        let items = [("Fondo…", Action::Impress(Op::Master(OpP::BackgroundMenu))), ("Colores y fuentes…", Action::Impress(Op::Master(OpP::Colors))), ("Patrones…", super::deck::deck(super::deck::DeckCmd::MasterMenu))];
+        let mut items = vec![("Fondo…", Action::Impress(Op::Master(OpP::BackgroundMenu))), ("Colores y fuentes…", Action::Impress(Op::Master(OpP::Colors))), ("Patrones…", super::deck::deck(super::deck::DeckCmd::MasterMenu))];
+        if !v.is_drawing() {
+            items.push(("Marcadores…", super::deck::deck(super::deck::DeckCmd::HolderMenu)));
+        }
         let w = self.width("Cerrar vista de patrón", SIZE, false) + 28.;
         let all: f32 = items.iter().map(|b| self.width(b.0, SIZE, false) + 36.).sum::<f32>() + w + 20.;
         // In two rows when they do not fit in one, over some of the canvas if the bar is low.

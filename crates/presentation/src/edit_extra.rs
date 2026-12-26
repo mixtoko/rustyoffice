@@ -152,6 +152,10 @@ impl Editor {
     /// taken the place of its text.
     pub(super) fn put_layout(&mut self, i: usize, k: usize, complete: bool) -> R<()> {
         let lang = crate::text_language();
+        // Edited layouts may have other placeholders now.
+        if self.state.generation > 0 {
+            self.designs_changed();
+        }
         let d = self.layouts.get(k).cloned().ok_or("no existe ese diseño")?;
         let part = self.state.slides.get(i).ok_or("no existe esa diapositiva")?.part.clone();
         let before = self.layout_of(i).and_then(|k| self.layouts.get(k)).map_or(vec![], |l| l.bookmarks.clone());

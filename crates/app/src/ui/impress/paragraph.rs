@@ -1,5 +1,7 @@
 //! Paragraphs of the texts of shapes: line spacing, space before and after, indents, bullets and
 //! numbers to choose, superscript and subscript.
+use super::super::dialog::docked::named;
+use super::super::dialog::letters::Unlike;
 use super::super::dialog::{number, Act, Content, Control, Dialog};
 use super::super::measures;
 use super::objects::{cm, obj, trim, OpO};
@@ -38,6 +40,9 @@ const OF_FILE: usize = OTHER + 1;
 /// Line spacings with a name; then a multiple and an exact height.
 const LINES: [(&str, f32); 4] = [("Sencillo", 1.), ("1,15 líneas", 1.15), ("1,5 líneas", 1.5), ("Doble", 2.)];
 
+/// The place in a list of what several paragraphs do not agree on: none of its options.
+const BLANK: usize = usize::MAX;
+
 struct Paragraph {
     line: usize,
     /// First line: none, further in or out of the rest.
@@ -53,7 +58,8 @@ struct Paragraph {
     /// The kind of number of the file, or nothing if its bullet is a picture.
     file: Option<Option<&'static str>>,
     was: Vec<(u8, String)>,
-    before: (usize, usize, usize),
+    /// The line, the first line, the list and the alignment as they were.
+    before: (usize, usize, usize, usize),
     para: ParaInfo,
 }
 
@@ -66,6 +72,31 @@ impl SlidesView {
         }
         let f = self.shape(*self.sel.first()?)?;
         f.text.as_ref().or(f.cells.first().map(|c| &c.text))?.paragraphs.first().cloned()
+    }
+}
+impl SlidesView {
+    /// Those that the orders apply to with whole shapes chosen; none when writing.
+    fn whole_paragraphs(&self) -> impl Iterator<Item = &ParaInfo> {
+        let some = self.text.is_none();
+        let shapes = self.sel.iter().filter(move |_| some).filter_map(|id| self.shape(*id));
+        shapes.flat_map(|f| f.text.iter().chain(f.cells.iter().map(|c| &c.text))).flat_map(|t| &t.paragraphs)
+    }
+    /// What the letters of the chosen shapes do not have alike.
+    pub(in crate::ui) fn unlike_letters(&self) -> Unlike {
+        let mut u = Unlike::default();
+        let mut v = self.whole_paragraphs().map(|p| &p.letter);
+        let Some(a) = v.next() else { return u };
+        for b in v {
+            u.font |= a.font != b.font;
+            u.size |= a.size != b.size;
+            u.bold |= a.bold != b.bold;
+            u.italic |= a.italic != b.italic;
+            u.underline |= (a.underline, a.line) != (b.underline, b.line);
+            u.strike |= (a.strike, a.double_strike) != (b.strike, b.double_strike);
+            u.color |= a.color != b.color;
+            u.spacing |= a.spacing != b.spacing;
+        }
+        u
     }
 }
 /// Place in the list of lists: none, the bullets and the numbers.
@@ -146,10 +177,35 @@ impl App {
         };
         let first = if p.indent.abs() < 0.05 { 0 } else if p.indent > 0. { 1 } else { 2 };
         let list = list_of(&p);
-        let was = vec![(LINE_VALUE, value), (BEFORE, trim(points(p.before, p.letter.size))), (AFTER, trim(points(p.after, p.letter.size))), (LEFT, cm(p.left)), (FIRST_VALUE, cm(p.indent.abs())), (START, p.start.to_string()), (RIGHT, cm(p.right)), (OWN, if list == OTHER { p.sign.clone() } else { String::new() }), (SIZE, trim((p.sign_size * 100.).round())), (STOP, p.tabs.first().map_or(String::new(), |t| cm(t.0)))];
+        let mut was = vec![(LINE_VALUE, value), (BEFORE, trim(points(p.before, p.letter.size))), (AFTER, trim(points(p.after, p.letter.size))), (LEFT, cm(p.left)), (FIRST_VALUE, cm(p.indent.abs())), (START, p.start.to_string()), (RIGHT, cm(p.right)), (OWN, if list == OTHER { p.sign.clone() } else { String::new() }), (SIZE, trim((p.sign_size * 100.).round())), (STOP, p.tabs.first().map_or(String::new(), |t| cm(t.0)))];
         let file = (list == OF_FILE).then(|| number_kind(&p.sign));
         let kind = p.tabs.first().map_or(0, |t| t.1 as usize);
-        self.open_dialog(Box::new(Paragraph { line, first, list, page: 0, align: p.align as usize, color: p.sign_color, stops: p.tabs.clone(), stop: 0, kind, file, was: was.clone(), before: (line, first, list), para: p }), was, ALIGN);
+        // What they do not agree on is left blank, and only what is touched changes.
+        let (mut line, mut first, mut list, mut align) = (line, first, list, p.align as usize);
+        if let Some(View::Slides(v)) = self.view() {
+            let mut blank = |id: u8| was.iter_mut().filter(|w| w.0 == id).for_each(|w| w.1.clear());
+            let differ = |f: &dyn Fn(&ParaInfo) -> bool| v.whole_paragraphs().any(f);
+            if differ(&|o| o.align != p.align) {
+                align = BLANK;
+            }
+            if differ(&|o| o.line != p.line) {
+                line = BLANK;
+            }
+            if differ(&|o| (o.indent - p.indent).abs() > 0.05) {
+                first = BLANK;
+            }
+            if differ(&|o| (o.bullet, &o.sign) != (p.bullet, &p.sign)) {
+                list = BLANK;
+            }
+            let fields: [(u8, &dyn Fn(&ParaInfo) -> bool); 4] = [
+                (BEFORE, &|o| points(o.before, o.letter.size) != points(p.before, p.letter.size)),
+                (AFTER, &|o| points(o.after, o.letter.size) != points(p.after, p.letter.size)),
+                (LEFT, &|o| (o.left - p.left).abs() > 0.05),
+                (RIGHT, &|o| (o.right - p.right).abs() > 0.05),
+            ];
+            fields.into_iter().filter(|f| differ(f.1)).for_each(|f| blank(f.0));
+        }
+        self.open_dialog(Box::new(Paragraph { line, first, list, page: 0, align, color: p.sign_color, stops: p.tabs.clone(), stop: 0, kind, file, was: was.clone(), before: (line, first, list, align), para: p }), was, ALIGN);
     }
     pub(super) fn list_menu(&mut self) {
         let current = self.paragraph_now().map_or(0, |p| list_of(&p));
@@ -172,6 +228,9 @@ impl App {
 fn tag(s: &str) -> Control {
     Control::Column(150., vec![vec![Control::Label(units::label(s))]])
 }
+fn beside(s: &str, c: Control) -> Vec<Control> {
+    vec![tag(s), c]
+}
 impl Paragraph {
     /// Puts the tab stop that is typed, in place of the one that was there.
     fn add_stop(&mut self, s: &str) -> Result<(), String> {
@@ -193,7 +252,7 @@ impl Paragraph {
         d.set(STOP, &t.map_or(String::new(), |t| cm(t.0)));
         self.kind = t.map_or(self.kind, |t| t.1 as usize);
     }
-    fn bullets(&self) -> Vec<Vec<Control>> {
+    fn bullets(&self, with: fn(&str, Control) -> Vec<Control>) -> Vec<Vec<Control>> {
         let tr = |s: &str| crate::lang::tr(s).to_string();
         let mut lists = vec![tr("Sin viñetas")];
         lists.extend(SIGNS.iter().map(|s| s.to_string()));
@@ -202,19 +261,37 @@ impl Paragraph {
         if let Some(f) = self.file {
             lists.push(f.map_or_else(|| tr("La del archivo"), number_sample));
         }
-        let mut l = vec![tag("Viñeta o número"), Control::Dropdown { id: LIST, width: 200., options: lists, selected: self.list }];
+        let mut l = with("Viñeta o número", Control::Dropdown { id: LIST, width: 200., options: lists, selected: self.list });
         if self.list == OTHER {
             l.push(Control::TextField { id: OWN, width: 60. });
         }
         let mut v = vec![l];
         if self.numbered() {
-            v.push(vec![tag("Empieza en"), Control::TextField { id: START, width: 70. }]);
+            v.push(with("Empieza en", Control::TextField { id: START, width: 70. }));
         }
-        if self.list > 0 {
-            v.push(vec![tag("Color"), Control::Color { id: COLOR, color: self.color }, Control::Checkbox { id: AS_TEXT, text: "Como el texto".into(), on: self.color.is_none() }]);
-            v.push(vec![tag("Tamaño (%)"), Control::TextField { id: SIZE, width: 70. }]);
+        if (1..BLANK).contains(&self.list) {
+            let mut color = with("Color", Control::Color { id: COLOR, color: self.color });
+            color.push(Control::Checkbox { id: AS_TEXT, text: "Como el texto".into(), on: self.color.is_none() });
+            v.push(color);
+            v.push(with("Tamaño (%)", Control::TextField { id: SIZE, width: 70. }));
         }
         v
+    }
+    /// The alignment, the first line and the line spacing, each with its name.
+    fn places(&self, with: fn(&str, Control) -> Vec<Control>) -> [Vec<Control>; 3] {
+        let tr = |s: &str| crate::lang::tr(s).to_string();
+        let mut lines: Vec<String> = LINES.iter().map(|l| tr(l.0)).collect();
+        lines.extend([tr("Múltiple"), tr("Exacto (pt)")]);
+        let mut a = with("Interlineado", Control::Dropdown { id: LINE, width: 200., options: lines, selected: self.line });
+        if (LINES.len()..BLANK).contains(&self.line) {
+            a.push(Control::TextField { id: LINE_VALUE, width: 70. });
+        }
+        let mut c = with("Primera línea", Control::Dropdown { id: FIRST, width: 200., options: vec![tr("Como las demás"), tr(&units::label("Hacia dentro (cm)")), tr(&units::label("Hacia fuera (cm)"))], selected: self.first });
+        if (1..BLANK).contains(&self.first) {
+            c.push(Control::TextField { id: FIRST_VALUE, width: 70. });
+        }
+        let align = with("Alineación", Control::Dropdown { id: ALIGN, width: 200., options: ALIGNMENTS.map(tr).to_vec(), selected: self.align });
+        [align, c, a]
     }
     fn numbered(&self) -> bool {
         (1 + SIGNS.len()..OTHER).contains(&self.list) || self.list == OF_FILE && matches!(self.file, Some(Some(_)))
@@ -238,24 +315,20 @@ impl Content for Paragraph {
     fn width(&self) -> f32 {
         540.
     }
+    fn brief(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let field = |id| Control::TextField { id, width: 70. };
+        let mut v = Vec::from(self.places(named));
+        v.extend([named("Espacio antes (pt)", field(BEFORE)), named("Espacio después (pt)", field(AFTER)), named("Sangría izquierda (cm)", field(LEFT)), named("Sangría derecha (cm)", field(RIGHT))]);
+        v.extend(self.bullets(named));
+        v
+    }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        let tr = |s: &str| crate::lang::tr(s).to_string();
         let mut v = vec![vec![Control::Tabs { id: PAGE, options: PAGES.to_vec(), selected: self.page }]];
         if self.page > 0 {
-            v.extend(if self.page == 1 { self.bullets() } else { self.tab_stops() });
+            v.extend(if self.page == 1 { self.bullets(beside) } else { self.tab_stops() });
             return v;
         }
-        let mut lines: Vec<String> = LINES.iter().map(|l| tr(l.0)).collect();
-        lines.extend([tr("Múltiple"), tr("Exacto (pt)")]);
-        let mut a = vec![tag("Interlineado"), Control::Dropdown { id: LINE, width: 200., options: lines, selected: self.line }];
-        if self.line >= LINES.len() {
-            a.push(Control::TextField { id: LINE_VALUE, width: 70. });
-        }
-        let mut c = vec![tag("Primera línea"), Control::Dropdown { id: FIRST, width: 200., options: vec![tr("Como las demás"), tr(&units::label("Hacia dentro (cm)")), tr(&units::label("Hacia fuera (cm)"))], selected: self.first }];
-        if self.first > 0 {
-            c.push(Control::TextField { id: FIRST_VALUE, width: 70. });
-        }
-        let align = vec![tag("Alineación"), Control::Dropdown { id: ALIGN, width: 200., options: ALIGNMENTS.map(tr).to_vec(), selected: self.align }];
+        let [align, c, a] = self.places(beside);
         let field = |id| Control::TextField { id, width: 70. };
         v.extend([align, vec![tag("Sangría izquierda (cm)"), field(LEFT), tag("Sangría derecha (cm)"), field(RIGHT)], c, a, vec![tag("Espacio antes (pt)"), field(BEFORE), tag("Espacio después (pt)"), field(AFTER)]]);
         v
@@ -264,15 +337,15 @@ impl Content for Paragraph {
         match a {
             Act::Choose(LINE, k) => {
                 let k = k as usize;
-                if k == LINES.len() + 1 && self.line <= LINES.len() {
+                if k == LINES.len() + 1 && (self.line <= LINES.len() || self.line == BLANK) {
                     d.set(LINE_VALUE, "18");
-                } else if k < LINES.len() || self.line > LINES.len() {
+                } else if k < LINES.len() || self.line > LINES.len() || d.text(LINE_VALUE).is_empty() {
                     d.set(LINE_VALUE, &trim(LINES.get(k).map_or(1.2, |l| l.1)));
                 }
                 self.line = k;
             }
             Act::Choose(FIRST, k) => {
-                if self.first == 0 && k > 0 {
+                if matches!(self.first, 0 | BLANK) && k > 0 {
                     d.set(FIRST_VALUE, &cm(0.63 * measures::CM));
                 }
                 self.first = k as usize;
@@ -340,7 +413,7 @@ impl Content for Paragraph {
                 _ => of_file.map(number).transpose()?,
             });
         }
-        if self.list > 0 {
+        if (1..BLANK).contains(&self.list) {
             let color = (self.color != self.para.sign_color).then_some(self.color);
             let size = if changed(SIZE) {
                 let x = number(d.text(SIZE)).filter(|v| (25. ..=400.).contains(v));
@@ -352,7 +425,7 @@ impl Content for Paragraph {
                 v.push(ParaFormat::SignLook { color, size });
             }
         }
-        if self.align != self.para.align as usize {
+        if self.align != self.before.3 {
             v.push(ParaFormat::Align(self.align as u8));
         }
         if changed(RIGHT) {
@@ -361,7 +434,7 @@ impl Content for Paragraph {
         if self.stops != self.para.tabs {
             v.push(ParaFormat::Tabs(self.stops.clone().into()));
         }
-        let line = if self.line != self.before.0 || self.line >= LINES.len() && changed(LINE_VALUE) {
+        let line = if self.line != self.before.0 || (LINES.len()..BLANK).contains(&self.line) && changed(LINE_VALUE) {
             Some(match self.line {
                 k if k < LINES.len() => Spacing::Lines(LINES[k].1),
                 k if k == LINES.len() => Spacing::Lines(value(LINE_VALUE, 20.)?.max(0.1) as f32),
@@ -376,7 +449,7 @@ impl Content for Paragraph {
             v.push(ParaFormat::Spacing { line, before, after });
         }
         let left = if changed(LEFT) { Some(length(LEFT)?) } else { None };
-        let first = if self.first != self.before.1 || self.first > 0 && changed(FIRST_VALUE) {
+        let first = if self.first != self.before.1 || (1..BLANK).contains(&self.first) && changed(FIRST_VALUE) {
             let x = length(FIRST_VALUE)?;
             Some([0., x, -x][self.first % 3])
         } else {

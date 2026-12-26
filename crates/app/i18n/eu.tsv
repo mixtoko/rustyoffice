@@ -1566,6 +1566,8 @@ Margen inferior (cm)	Beheko marjina (cm)
 Margen izquierdo	Ezkerreko marjina
 Margen izquierdo (cm)	Ezkerreko marjina (cm)
 Margen superior	Goiko marjina
+Margen exterior	Kanpoko marjina
+Margen interior	Barneko marjina
 Margen superior (cm)	Goiko marjina (cm)
 No se pudo cambiar la página	Ezin izan da orria aldatu
 Números de página	Orrialde-zenbakiak
@@ -1717,6 +1719,25 @@ No hay memoria para comprobar la contraseña	Ez dago nahikoa memoriarik pasahitz
 la contraseña para modificar	aldatzeko pasahitza
 Contraseña para modificar	Aldatzeko pasahitza
 Guardado sin protección contra cambios	Aldaketen aurkako babesik gabe gorde da
+Todos los cambios quedan registrados, y no se pueden aceptar ni rechazar.	Aldaketa guztiak erregistratzen dira, eta ezin dira onartu ez baztertu.
+Solo se pueden rellenar los campos de formulario.	Inprimaki-eremuak bakarrik bete daitezke.
+Solo se pueden poner comentarios.	Iruzkinak bakarrik jar daitezke.
+Solo rellenar formularios	Inprimakiak betetzea soilik
+Solo cambios registrados	Erregistratutako aldaketak soilik
+Sin contraseña, cualquiera puede quitar la protección. No cifra el texto.	Pasahitzik gabe, edonork ken dezake babesa. Ez du testua zifratzen.
+Se permite	Baimentzen da
+Quitar la protección del documento	Kendu dokumentuaren babesa
+Quitar la protección	Kendu babesa
+Protección quitada. Falta guardar el documento	Babesa kenduta. Dokumentua gordetzea falta da
+No tiene contraseña.	Ez du pasahitzik.
+Es de solo lectura.	Irakurtzeko soilik da.
+Documento protegido. Falta guardarlo	Dokumentua babestuta. Gordetzea falta da
+El documento está protegido: todos los cambios quedan registrados	Dokumentua babestuta dago: aldaketa guztiak erregistratzen dira
+Documento protegido: todos los cambios quedan registrados. Se quita en Herramientas > Proteger el documento	Dokumentu babestua: aldaketa guztiak erregistratzen dira. Tresnak > Babestu dokumentua aukeran kentzen da
+Documento protegido: solo se pueden poner comentarios. Se quita en Herramientas > Proteger el documento	Dokumentu babestua: iruzkinak bakarrik jar daitezke. Tresnak > Babestu dokumentua aukeran kentzen da
+Documento protegido, solo de lectura. Se quita en Herramientas > Proteger el documento	Dokumentu babestua, irakurtzeko soilik. Tresnak > Babestu dokumentua aukeran kentzen da
+Proteger el documento	Babestu dokumentua
+Proteger el documento…	Babestu dokumentua…
 Lo que dejes en blanco se queda como estaba.	Hutsik uzten duzuna zegoen bezala geratuko da.
 Permitir editar…	Baimendu editatzea…
 Quitar la protección contra cambios	Kendu aldaketen aurkako babesa
@@ -5100,6 +5121,7 @@ Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	Hori
 Cambiar la forma…	Aldatu forma…
 Cambiar la forma	Aldatu forma
 Convertir en imagen	Bihurtu irudi
+Panel de propiedades	Propietateen panela
 Panel de objetos	Objektuen panela
 Unir los textos en un cuadro	Batu testuak koadro batean
 Copiar la animación	Kopiatu animazioa
@@ -5889,6 +5911,57 @@ Fondo 2	2. atzeko planoa
 Aún no se ha cambiado nada en este documento	Oraindik ez da ezer aldatu dokumentu honetan
 Escribir encima de lo que hay	Idatzi dagoenaren gainean
 Ir al último cambio	Joan azken aldaketara
+Exportar diapositiva como imagen…	Esportatu diapositiba irudi gisa…
+Exportar todas como imágenes…	Esportatu guztiak irudi gisa…
+Grupo {}	{}. taldea
+Entre columnas	Zutabeen artean
+Entre filas	Errenkaden artean
+Lados sueltos	Alde solteak
+Los lados sin marcar se quedan como están	Markatu gabeko aldeak dauden bezala geratzen dira
+Tipo de línea	Lerro mota
+Audio o vídeo	Audioa edo bideoa
+Marcadores…	Leku-markak…
+Esta diapositiva	Diapositiba hau
+Exportadas {} diapositivas junto a {}	{} diapositiba esportatu dira honen ondoan: {}
+Diapositivas con el diseño de aquí	Diapositibak hemengo diseinuarekin
+Diapositivas con su diseño	Diapositibak beren diseinuarekin
+Elige algo de la lista	Aukeratu zerbait zerrendatik
+Formas que se pueden cambiar	Alda daitezkeen formak
+Hoja de cálculo dentro de la diapositiva	Kalkulu-orria diapositiba barruan
+Lo copiado ha cambiado: elige otra vez cómo pegarlo	Kopiatutakoa aldatu da: aukeratu berriro nola itsatsi
+No hay nada copiado que se pueda pegar aquí	Ez dago hemen itsats daitekeen ezer kopiatuta
+No se ha podido pegar así: prueba con otra forma de la lista	Ezin izan da horrela itsatsi: probatu zerrendako beste modu batekin
+Texto con su formato	Testua bere formatuarekin
+En esta presentación	Aurkezpen honetan
+Sacar	Atera
+Todavía no hay ninguna. Escribe un nombre, elige sus diapositivas y pulsa «Nueva».	Oraindik ez dago bat ere. Idatzi izen bat, aukeratu diapositibak eta sakatu «Berria».
+Diseño nuevo	Diseinu berria
+Diseños	Diseinuak
+Para poner un enlace, elige un sitio de la diapositiva	Esteka bat jartzeko, aukeratu diapositibako leku bat
+Forma predeterminada	Forma lehenetsia
+Usar como forma predeterminada	Erabili forma lehenetsi gisa
+Las próximas formas de este documento serán como esta	Dokumentu honetako hurrengo formak honelakoak izango dira
+Las próximas líneas de este documento serán como esta	Dokumentu honetako hurrengo lerroak honelakoak izango dira
+Los próximos cuadros de texto de este documento serán como este	Dokumentu honetako hurrengo testu-koadroak honelakoak izango dira
+Márgenes de todas las páginas	Orri guztien marjinak
+los márgenes son números, como 1,5	marjinak zenbakiak dira, 1,5 bezala
+Posición de las guías…	Giden kokalekua…
+Posición (cm)	Kokalekua (cm)
+Se mide desde la izquierda o desde arriba de la página	Orriaren ezkerretik edo goitik neurtzen da
+Todavía no hay ninguna: escribe dónde va y pulsa «Añadir».	Oraindik ez dago bat ere: idatzi non doan eta sakatu «Gehitu».
+Repetirlo hasta el siguiente sonido	Errepikatu hurrengo soinura arte
+Copia guardada en {0}: el archivo pasa de {1} a {2}	Kopia {0} fitxategian gordeta: fitxategia {1}-tik {2}-ra pasatzen da
+El archivo entero	Fitxategi osoa
+No hay nada que quitar con estas opciones	Ez dago ezer kentzekorik aukera hauekin
+Quitar las diapositivas ocultas	Kendu ezkutuko diapositibak
+Quitar las notas del orador	Kendu hizlariaren oharrak
+Quitar los patrones y diseños sin usar	Kendu erabili gabeko maisuak eta diseinuak
+Se quitan	Kentzen dira
+pasa de {0} a {1}	{0}-tik {1}-ra pasatzen da
+{0} patrones y diseños, {1} diapositivas ocultas y las notas de {2}	{0} maisu eta diseinu, {1} ezkutuko diapositiba eta {2} diapositibaren oharrak
+Ese nombre ya es el de «{}»	Izen hori «{}»-rena da jada
+Nombre corto (opcional)	Izen laburra (aukerakoa)
+Del borde al texto (cm; vacío: como está)	Ertzetik testura (cm; hutsik: dagoen bezala)
 Un título del documento	Dokumentuko izenburu bat
 Un marcador	Laster-marka bat
 El documento no tiene títulos	Dokumentuak ez du izenbururik
@@ -5903,6 +5976,7 @@ Guardado, pero ahora no se corrige al escribir: está desactivado en las opcione
 Desde ahora, «{}» se corrige a «{}» al escribir	Hemendik aurrera, «{}» → «{}» zuzentzen da idaztean
 Revisar también las palabras en MAYÚSCULAS	Egiaztatu MAIUSKULAZKO hitzak ere
 Revisar también las palabras con números	Egiaztatu zenbakiak dituzten hitzak ere
+Dos tonos	Bi tonu
 preferencias::General	Orokorra
 preferencias::Aspecto	Itxura
 preferencias::Escritura	Idazketa

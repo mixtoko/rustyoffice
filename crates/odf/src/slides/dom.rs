@@ -304,6 +304,9 @@ pub struct Xml(pub String, pub Option<super::language::Lang>, pub Option<String>
 impl Xml {
     /// The attribute of a run in that language, or in its own.
     pub fn lang(&self, own: Option<super::language::Lang>) -> String {
+        if own == Some(super::language::Lang::NONE) {
+            return self.lang(None) + " noProof=\"1\"";
+        }
         match own.or(self.1) {
             Some(l) => format!(" lang=\"{}\"", l.as_str()),
             None => format!(" lang=\"{}\"", ooxml::text_language()),

@@ -197,8 +197,8 @@ impl App {
         };
         let (y, hangs) = match f.v.0 {
             RelativeTo::Page => (to.2, false),
-            RelativeTo::Margin => (to.2 - g.margin[0], false),
             RelativeTo::Text => (near.map_or(0., |n| to.2 - n.1), true),
+            _ => (to.2 - g.margin[0], false),
         };
         f.v.1 = Place::Offset(y);
         let same = to.0 == t.page_idx && was.is_some();

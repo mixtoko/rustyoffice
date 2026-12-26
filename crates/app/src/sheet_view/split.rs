@@ -155,6 +155,17 @@ impl SheetView {
             self.use_pane(self.pane_at(x, y));
         }
     }
+    /// The wheel scrolls the pane under the mouse, whichever is in use.
+    pub fn scroll_at(&mut self, (x, y): (f32, f32), dx: f64, dy: f64) {
+        if !self.is_split() {
+            return self.shift(dx, dy);
+        }
+        let x = if self.sheet().is_some_and(|h| h.rtl) { self.mirror_x(x) } else { x };
+        let was = self.active_pane();
+        self.use_pane(self.pane_at(x, y));
+        self.shift(dx, dy);
+        self.use_pane(was);
+    }
     /// The next pane, or the one before, from left to right and from top to bottom. `false` after the last one.
     pub fn next_pane(&mut self, back: bool) -> bool {
         let now = self.active_pane();

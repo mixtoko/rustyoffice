@@ -16,7 +16,7 @@ use crate::ui::impress::{CurveCmd, DeckCmd, DrawCmd, Op as Im, OpD, OpO, OpP, Op
 use crate::ui::keys::Do;
 use crate::ui::letters::Op as Le;
 use crate::ui::lists::Op as Li;
-use crate::ui::shared::{aloud::AloudOp, files::Op as Fi, forms::Op as Fo, reading::ReadOp, zoom::Op as Zo, Cmd};
+use crate::ui::shared::{aloud::AloudOp, files::Op as Fi, forms::Op as Fo, reading::ReadOp, usual, zoom::Op as Zo, Cmd};
 use crate::ui::spelling::Oo;
 use crate::ui::tools::Hr;
 use crate::ui::windows::Win;
@@ -252,7 +252,7 @@ const FILE_CALC: &[Row] = &[
 const FILE_IMPRESS: &[Row] = &[
     NEW, NEW_BOOK, NEW_TEXT, NEW_SLIDES, NEW_DRAWING, TEMPLATES, Own("", opens(Open::Labels)), Own("", opens(Open::Cards)), OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
     SAVE, SAVE_AS, SAVE_COPY, LIGHTER, SAVE_ALL, SAVE_TEMPLATE, PASSWORD, VERSIONS, RELOAD, Line,
-    PDF, SIGNED_PDF, Do("Exportar diapositiva como PNG…", im(Im::ExportPng)), Do("Exportar diapositiva como SVG…", od(OpD::Export(true))), Do("Exportar todas como PNG…", master(OpP::PngAll)), Do("Exportar como vídeo…", master(OpP::Video)), Do("Exportar como GIF o imágenes…", master(OpP::Film)), MAIL, Do("Enviar el esquema a RustyWriter", file(Fi::OutlineToText)), Line,
+    PDF, SIGNED_PDF, Do("Exportar diapositiva como imagen…", im(Im::ExportPng)), Do("Exportar diapositiva como SVG…", od(OpD::Export(true))), Do("Exportar todas como imágenes…", master(OpP::PngAll)), Do("Exportar como vídeo…", master(OpP::Video)), Do("Exportar como GIF o imágenes…", master(OpP::Film)), MAIL, Do("Enviar el esquema a RustyWriter", file(Fi::OutlineToText)), Line,
     Always("Comparar con otra presentación…", "", deck(DeckCmd::Versus)), Line,
     PRINT, PROPERTIES, Rest, Line,
     LIBREOFFICE, Line, QUIT,
@@ -321,7 +321,7 @@ const EDIT_CALC: &[Row] = &[
 ];
 const EDIT_IMPRESS: &[Row] = &[
     UNDO, REDO, REPEAT, Line,
-    CUT, COPY, PASTE, Always("Pegar con el diseño de aquí", "Ctrl+Mayús+V", Action::PasteValues), PASTE_SHEET, Do("Duplicar…", obj(OpO::DuplicateDialog)), Line,
+    CUT, COPY, PASTE, Always("Pegar con el diseño de aquí", "Ctrl+Mayús+V", Action::PasteValues), Always("Pegado especial…", "", deck(DeckCmd::PasteSpecial)), PASTE_SHEET, Do("Duplicar…", obj(OpO::DuplicateDialog)), Line,
     ALL, Line,
     FIND, REPLACE, Line,
     Do("Eliminar", im(Im::DeleteShapes)),
@@ -350,12 +350,12 @@ const VIEW_CALC: &[Row] = &[
 const VIEW_IMPRESS: &[Row] = &[
     Do("Normal", im(Im::Mode(0))), Do("Esquema", im(Im::Mode(3))), Do("Clasificador de diapositivas", im(Im::Mode(1))), Do("Página de notas", im(Im::Mode(4))), Line,
     Do("Patrón de diapositivas", im(Im::Mode(2))), Do("Patrón de notas…", deck(DeckCmd::NotesMaster)), Line,
-    Always("Notas", "", Action::Notes), Do("Panel de objetos", thing(ObjectCmd::Pane)), Do("Reglas", dr(DrawCmd::Rulers)), GRID, Rest, Line,
+    Always("Notas", "", Action::Notes), Do("Panel de propiedades", thing(ObjectCmd::Properties)), Do("Panel de objetos", thing(ObjectCmd::Pane)), Do("Reglas", dr(DrawCmd::Rulers)), GRID, Rest, Line,
     DARK, INTERFACE, Line, BUTTONS, FULL, ZOOM, ZOOM_IN, ZOOM_OUT, ZOOM_FIT, ZOOM_CHOSEN,
 ];
 const VIEW_DRAW: &[Row] = &[
     Do("Normal", im(Im::Mode(0))), Do("Patrón", im(Im::Mode(2))), Line,
-    Do("Panel de objetos", thing(ObjectCmd::Pane)), Do("Reglas", dr(DrawCmd::Rulers)), GRID, Line,
+    Do("Panel de propiedades", thing(ObjectCmd::Properties)), Do("Panel de objetos", thing(ObjectCmd::Pane)), Do("Reglas", dr(DrawCmd::Rulers)), GRID, Line,
     DARK, INTERFACE, Line, BUTTONS, FULL, ZOOM, ZOOM_IN, ZOOM_OUT, ZOOM_FIT, ZOOM_CHOSEN,
 ];
 const GRID: Row = Always("Rejilla y guías…", "", obj(OpO::Snap(SnapCmd::Menu)));
@@ -504,7 +504,7 @@ const PROTECT: Row = Always("Proteger posición y tamaño", "", obj(OpO::Protect
 const ORDER: Row = Sub("Organizar", &[
     Do("Traer al frente", im(Im::ToFront(true))), Do("Adelante un puesto", obj(OpO::Step(true))), Do("Atrás un puesto", obj(OpO::Step(false))), Do("Enviar al fondo", im(Im::ToFront(false))), Line,
     Do("Delante de un objeto…", obj(OpO::Beside(true))), Do("Detrás de un objeto…", obj(OpO::Beside(false))), Do("Invertir el orden", dr(DrawCmd::Reverse)), Line,
-    Do("Cambiar la forma…", thing(ObjectCmd::ChangeShape)), Do("Unir los textos en un cuadro", thing(ObjectCmd::JoinTexts)), Do("Convertir en imagen", thing(ObjectCmd::ToPicture)), Do("Convertir en diagrama…", Action::Shared(Cmd::ToDiagram)),
+    Do("Cambiar la forma…", thing(ObjectCmd::ChangeShape)), Do("Unir los textos en un cuadro", thing(ObjectCmd::JoinTexts)), Do("Convertir en imagen", thing(ObjectCmd::ToPicture)), Do("Convertir en diagrama…", Action::Shared(Cmd::ToDiagram)), Do(usual::NAME, usual::ORDER),
 ], ARRANGE);
 const ALIGN_SHAPES: Row = Do("Alinear y distribuir…", od(OpD::AlignMenu));
 const TURN: Row = Sub("Girar y voltear", &[Do("Girar 90° a la derecha", im(Im::Rotate(90))), Do("Girar 90° a la izquierda", im(Im::Rotate(-90))), Line, Do("Voltear horizontalmente", od(OpD::Flip(true))), Do("Voltear verticalmente", od(OpD::Flip(false))), Line, Do("Inclinar…", curve(CurveCmd::Slant))], ARRANGE);
@@ -620,6 +620,8 @@ const WHILE_TYPING: Row = Do("Revisar al escribir", spell(Oo::Activate));
 const AUTOCORRECT: Row = Do("Autocorrección al escribir", spell(Oo::Autocorrect));
 const AUTOCORRECT_OPTIONS: Row = Do("Opciones de autocorrección…", spell(Oo::AutocorrectOptions));
 const DOCUMENT_LANGUAGE: Row = Do("Idioma del documento…", spell(Oo::LangMenu));
+const TEXT_LANGUAGE: Row = Do("Idioma del texto elegido…", wt(Wt::LanguageMenu));
+const SYNONYMS: Row = Do("Sinónimos…", wl(Am::Thesaurus));
 const DICTIONARIES: Row = Do("Idiomas y diccionarios…", spell(Oo::Dictionaries));
 const OWN_WORDS: Row = Do("Palabras añadidas…", spell(Oo::OwnWords));
 const BARS: Row = Always("Personalizar las barras…", "", super::super::my_bars::bars(super::super::my_bars::Op::Open(super::super::my_bars::Which::Quick)));
@@ -627,12 +629,12 @@ const KEYS: Row = Always("Cambiar los atajos de teclado…", "", Action::Keys(Do
 const PREFERENCES: Row = Always("Preferencias…", "", Action::Common(Common::Preferences));
 
 const TOOLS_WRITER: &[Row] = &[
-    SPELLING, WHILE_TYPING, Do("Sinónimos…", wl(Am::Thesaurus)),
-    Sub("Idioma", &[DOCUMENT_LANGUAGE, Do("Idioma del texto elegido…", wt(Wt::LanguageMenu)), DICTIONARIES, OWN_WORDS, Line, Do("Separación silábica automática", wl(Am::Hyphenation)), Do("Opciones de separación silábica…", wl(Am::HyphenOptions))], &[Menu(spell(Oo::Tools))]),
+    SPELLING, WHILE_TYPING, SYNONYMS,
+    Sub("Idioma", &[DOCUMENT_LANGUAGE, TEXT_LANGUAGE, DICTIONARIES, OWN_WORDS, Line, Do("Separación silábica automática", wl(Am::Hyphenation)), Do("Opciones de separación silábica…", wl(Am::HyphenOptions))], &[Menu(spell(Oo::Tools))]),
     Do("Contar palabras…", wt(Wt::WordCount)), Always("Comprobar la accesibilidad", "", wl(Am::Check(CheckOp::Toggle))), Line,
     AUTOCORRECT, AUTOCORRECT_OPTIONS, Always("Texto automático…", "Ctrl+F3", wl(Am::AutoText)), Line,
     Always("Numerar los títulos…", "", Action::Lists(Li::Chapters)), Do("Numeración de líneas…", wl(Am::LineNumbering)), Always("Numeración de las notas…", "", wl(Am::NotesDialog)), Always("Actualizar índices y referencias", "F9", wl(Am::UpdateAll)), Do("Ordenar párrafos…", wt(Wt::SortText)), Line,
-    Do("Combinar correspondencia…", Action::MailMerge(mail_merge::Oc::Open)), Always("Censurar…", "", wl(Am::Redact(RedactOp::Menu))), Rest, Line,
+    Do("Combinar correspondencia…", Action::MailMerge(mail_merge::Oc::Open)), Always("Proteger el documento…", "", wl(Am::Protect)), Always("Censurar…", "", wl(Am::Redact(RedactOp::Menu))), Rest, Line,
     BARS, KEYS, PREFERENCES,
 ];
 const TOOLS_CALC: &[Row] = &[
@@ -643,12 +645,12 @@ const TOOLS_CALC: &[Row] = &[
     BARS, KEYS, PREFERENCES,
 ];
 const TOOLS_SLIDES: &[Row] = &[
-    SPELLING, WHILE_TYPING, Sub("Idioma", &[DOCUMENT_LANGUAGE, DICTIONARIES, OWN_WORDS], &[Menu(spell(Oo::Tools))]), Always("Comprobar la accesibilidad", "", wl(Am::Check(CheckOp::Toggle))), Line,
+    SPELLING, WHILE_TYPING, SYNONYMS, Sub("Idioma", &[DOCUMENT_LANGUAGE, TEXT_LANGUAGE, DICTIONARIES, OWN_WORDS], &[Menu(spell(Oo::Tools))]), Always("Comprobar la accesibilidad", "", wl(Am::Check(CheckOp::Toggle))), Line,
     AUTOCORRECT, AUTOCORRECT_OPTIONS, Rest, Line,
     BARS, KEYS, PREFERENCES,
 ];
 const TOOLS_DRAW: &[Row] = &[
-    SPELLING, WHILE_TYPING, Sub("Idioma", &[DOCUMENT_LANGUAGE, DICTIONARIES, OWN_WORDS], &[Menu(spell(Oo::Tools))]), Always("Comprobar la accesibilidad", "", wl(Am::Check(CheckOp::Toggle))), Line,
+    SPELLING, WHILE_TYPING, SYNONYMS, Sub("Idioma", &[DOCUMENT_LANGUAGE, TEXT_LANGUAGE, DICTIONARIES, OWN_WORDS], &[Menu(spell(Oo::Tools))]), Always("Comprobar la accesibilidad", "", wl(Am::Check(CheckOp::Toggle))), Line,
     AUTOCORRECT, AUTOCORRECT_OPTIONS, Line,
     Sub("Censurar", &[
         Always("Marcar zonas arrastrando", "", wl(Am::Redact(RedactOp::Drag))), Always("Marcar o desmarcar la selección", "", wl(Am::Redact(RedactOp::Toggle))), Always("Marcar un texto en todo el documento…", "", wl(Am::Redact(RedactOp::All))), Always("Ir a la marca siguiente", "", wl(Am::Redact(RedactOp::Next))), Always("Quitar todas las marcas", "", wl(Am::Redact(RedactOp::Clear))), Line,

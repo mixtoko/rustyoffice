@@ -447,15 +447,16 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     // Each file is told once.
     let fonts = super::fonts::to_odt(&e.fonts, &d.fonts, None);
     let (common_styles, pages) = (as_elements(common_styles), as_elements(pages));
+    let new_shapes = d.new_shapes.map(|n| n.default_style()).unwrap_or_default();
     let theme = d.theme.as_ref().map(crate::theme_color::theme).unwrap_or_default();
     let styles = format!(
-        "{X}<office:document-styles {NAMESPACES}><office:font-face-decls>{fonts}</office:font-face-decls><office:styles>{common_styles}{theme}</office:styles><office:automatic-styles>{pages}{}</office:automatic-styles><office:master-styles>{master_pages}</office:master-styles></office:document-styles>",
+        "{X}<office:document-styles {NAMESPACES}><office:font-face-decls>{fonts}</office:font-face-decls><office:styles>{common_styles}{new_shapes}{theme}</office:styles><office:automatic-styles>{pages}{}</office:automatic-styles><office:master-styles>{master_pages}</office:master-styles></office:document-styles>",
         e.autos_s.xml
     );
     let mut meta = format!("{X}<office:document-meta {NAMESPACES}><office:meta><meta:generator>RustyOffice</meta:generator>");
     meta.push_str(&super::properties::meta(d));
     meta.push_str("</office:meta></office:document-meta>");
-    let protect = if d.forms_only { "<config:config-item config:name=\"ProtectForm\" config:type=\"boolean\">true</config:config-item>" } else { "" };
+    let protect = super::protection::to_odt(d);
     // LibreOffice passes over it; opened here again, the citations are still left as they are.
     use ooxml::bibliography::Style;
     let own = || (!matches!(d.citation_style, Style::Apa | Style::Ieee)).then(|| (d.citation_style.word().0.to_string(), d.citation_style.word().2.to_string()));
@@ -464,7 +465,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     });
     let settings = format!(
         "{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:configuration-settings\">{}</config:config-item-set></office:settings></office:document-settings>",
-        settings(d, e.marks) + protect + &cited
+        settings(d, e.marks) + &protect + &cited
     );
     let mut manifest = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"application/vnd.oasis.opendocument.text\"/>");
     let mut parts: Vec<(String, Vec<u8>)> = vec![("mimetype".into(), b"application/vnd.oasis.opendocument.text".to_vec())];
@@ -1863,6 +1864,9 @@ impl OdtWriter<'_> {
                 let _ = write!(o, "<svg:{k}>{v}</svg:{k}>");
             }
         }
+        if let Some(c) = im.anchor.as_ref().and_then(|a| a.contour.as_ref()) {
+            o.push_str(&c.odf(im.width, im.height));
+        }
         if let Some(l) = &im.signature {
             o.push_str(&l.odf());
         }
@@ -2157,10 +2161,20 @@ pub(super) fn placement(anchor: Option<&Anchor>) -> (String, String) {
                 Wrap::Behind => "style:wrap=\"run-through\" style:run-through=\"background\"",
                 Wrap::InFront => "style:wrap=\"run-through\" style:run-through=\"foreground\"",
             };
+            let followed = match a.contour.as_ref().filter(|_| a.fitting == Wrap::Square) {
+                Some(c) if c.through => " style:wrap-contour=\"true\" style:wrap-contour-mode=\"full\"",
+                Some(_) => " style:wrap-contour=\"true\" style:wrap-contour-mode=\"outside\"",
+                None => "",
+            };
+            // What is inside goes to the other side in the even pages.
+            let turns = matches!(a.rel_h, RelH::Inside | RelH::Outside);
             let hpos = match a.h_align {
+                Some(HAlign::Left) if turns => "inside",
                 Some(HAlign::Left) => "left",
                 Some(HAlign::Center) => "center",
+                Some(HAlign::Right) if turns => "outside",
                 Some(HAlign::Right) => "right",
+                None if turns => "from-inside",
                 None => "from-left",
             };
             let hrel = match a.rel_h {
@@ -2168,6 +2182,8 @@ pub(super) fn placement(anchor: Option<&Anchor>) -> (String, String) {
                 RelH::Margin => "page-content",
                 RelH::Column => "paragraph",
                 RelH::Character => "char",
+                RelH::StartMargin | RelH::Inside => "page-start-margin",
+                RelH::EndMargin | RelH::Outside => "page-end-margin",
             };
             let vpos = match a.v_align {
                 Some(VAlign::Top) => "top",
@@ -2180,12 +2196,16 @@ pub(super) fn placement(anchor: Option<&Anchor>) -> (String, String) {
                 RelV::Margin => "page-content",
                 RelV::Paragraph => "paragraph",
                 RelV::Line => "line",
+                RelV::TopMargin => "page-content-top",
+                RelV::BottomMargin => "page-content-bottom",
             };
+            // As LibreOffice says those that OpenDocument does not have.
+            let own = if matches!(a.rel_v, RelV::TopMargin | RelV::BottomMargin) { "loext" } else { "style" };
             let m = a.margin.map(pt);
             let m = format!(" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\"", m[0], m[1], m[2], m[3]);
             let anchor_type = if a.rel_h == RelH::Character || a.rel_v == RelV::Line { "char" } else { "paragraph" };
             (
-                format!("{wrap} style:vertical-pos=\"{vpos}\" style:vertical-rel=\"{vrel}\" style:horizontal-pos=\"{hpos}\" style:horizontal-rel=\"{hrel}\"{m}"),
+                format!("{wrap}{followed} style:vertical-pos=\"{vpos}\" {own}:vertical-rel=\"{vrel}\" style:horizontal-pos=\"{hpos}\" style:horizontal-rel=\"{hrel}\"{m}"),
                 format!(" text:anchor-type=\"{anchor_type}\" svg:x=\"{}\" svg:y=\"{}\"", pt(a.x), pt(a.y)),
             )
         }

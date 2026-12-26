@@ -1280,9 +1280,7 @@ impl<'a> RtfWriter<'a> {
         if !d.add_spacing {
             o.push_str("\\htmautsp");
         }
-        if d.forms_only {
-            o.push_str("\\formprot");
-        }
+        o.push_str(super::protection::to_rtf(d));
         if d.hyphenation {
             let _ = write!(o, "\\hyphauto1\\hyphhotz{}\\hyphconsec{}\\hyphcaps{}", d.hyphen.zone.map_or(360, tw), d.hyphen.limit, !d.hyphen.no_caps as u8);
         }

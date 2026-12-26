@@ -1197,7 +1197,7 @@ fn export_what_is_not_plain_letters() {
     let item = |t: &str, level: usize, mark: &str| {
         let mut q = Paragraph::default();
         q.prop.num = Some((1, level));
-        q.mark = Some(Mark { text: mark.into(), number: (0, mark.len() as u16 - 1), prop: Default::default(), align: Align::Left, tab: true, space: false });
+        q.mark = Some(Mark { picture: None, text: mark.into(), number: (0, mark.len() as u16 - 1), prop: Default::default(), align: Align::Left, tab: true, space: false });
         q.chunks.push(Run { prop: Default::default(), content: RunContent::Text(t.into()) });
         Block::Paragraph(q)
     };

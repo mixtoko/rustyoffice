@@ -1,5 +1,6 @@
 //! The area dialog: what fills the chosen shapes. A colour, a gradient of up to ten, lines, points
 //! or a picture.
+use super::super::dialog::docked::{named, narrow_rows};
 use super::super::dialog::{Act, Content, Control, Dialog};
 use super::super::measures;
 use super::super::writer_layout::restyle::Home;
@@ -44,6 +45,8 @@ const PATTERN: usize = 4;
 const IMAGE: usize = 5;
 /// Something that is not made here: only offered to leave it as it is.
 const AS_IS: usize = KINDS.len();
+/// Several shapes with different kinds.
+const BLANK: usize = usize::MAX;
 const SPREADS: [Spread; 4] = [Spread::Linear, Spread::Mirrored, Spread::Radial, Spread::Rectangular];
 /// The sample.
 const SAMPLE: (f32, f32) = (190., 56.);
@@ -77,6 +80,10 @@ struct AreaDialog {
     picture: Option<Chosen>,
     first: FillLook,
     first_place: PicturePlace,
+    /// The shapes are not filled alike and none has been chosen for all; and nor are they seen
+    /// through alike.
+    vague: bool,
+    several: bool,
     /// The background of the page instead of shapes, and whether it is that of a drawing.
     page: Option<bool>,
 }
@@ -86,24 +93,26 @@ const OF_PAGE: [usize; 4] = [0, 1, GRADIENT, PATTERN];
 const OF_TEXT: [usize; 5] = [0, 1, GRADIENT, PATTERN, IMAGE];
 
 impl App {
-    pub(super) fn open_area_dialog(&mut self) {
+    pub(in crate::ui::impress) fn open_area_dialog(&mut self) {
         let Some(s) = self.shapes_to_style() else { return };
-        let Some((id, look)) = s.iter().find(|f| !f.line).map(|f| (f.id, f.look)) else { return self.notify("Elige antes una forma con relleno") };
+        let Some(id) = s.iter().find(|f| !f.line).map(|f| f.id) else { return self.notify("Elige antes una forma con relleno") };
         let Some(v) = self.slides() else { return };
         (v.extra.fill_ask, v.extra.fill_picture) = (None, vec![]);
         let i = v.current;
         let first_place = v.editor.as_mut().and_then(|e| e.picture_place(i, id)).unwrap_or_default();
-        let shapes = s.iter().filter(|f| !f.line).map(|f| f.id).collect();
-        self.open_area_of(Home::Slides, shapes, look.fill, look.transparency.unwrap_or(0.), first_place, None);
+        let shapes: Vec<u32> = s.iter().filter(|f| !f.line).map(|f| f.id).collect();
+        self.open_area_of(Home::Slides, shapes, &fills(&s), first_place, None);
     }
     /// The same for the shapes of a text. False if they are not of those that can be changed so.
     pub(in crate::ui) fn open_area_of_text(&mut self) -> bool {
         let Some((s, mut a)) = self.text_shapes() else { return false };
         // A line has nothing to fill.
-        let Some(look) = s.iter().find(|f| !f.line).map(|f| f.look) else { return false };
+        if s.iter().all(|f| f.line) {
+            return false;
+        }
         let place = if s[0].line { None } else { a.editor.picture_place(0, a.id) };
         let shapes = s.iter().filter(|f| !f.line).map(|f| f.id).collect();
-        self.open_area_of(Home::Text, shapes, look.fill, look.transparency.unwrap_or(0.), place.unwrap_or_default(), None);
+        self.open_area_of(Home::Text, shapes, &fills(&s), place.unwrap_or_default(), None);
         true
     }
     /// The same for the background of the page in view.
@@ -114,11 +123,13 @@ impl App {
         let Some(v) = self.slides() else { return };
         let (i, drawing) = (v.current, v.is_drawing());
         let Some(look) = v.editor.as_mut().map(|e| e.background_look(i)) else { return };
-        self.open_area_of(Home::Slides, vec![], look, 0., PicturePlace::default(), Some(drawing));
+        self.open_area_of(Home::Slides, vec![], &[(look, 0.)], PicturePlace::default(), Some(drawing));
     }
-    fn open_area_of(&mut self, home: Home, shapes: Vec<u32>, first: FillLook, transparency: f32, first_place: PicturePlace, page: Option<bool>) {
+    fn open_area_of(&mut self, home: Home, shapes: Vec<u32>, looks: &[(FillLook, f32)], first_place: PicturePlace, page: Option<bool>) {
+        let Some(&(first, transparency)) = looks.first() else { return };
+        let (vague, several) = (looks.iter().any(|l| l.0 != first), looks.iter().any(|l| l.1 != transparency));
         let color = 0x4472C4;
-        let mut d = AreaDialog { home, shapes, kind: 1, color, gradient: Gradient { angle: 90., ..Gradient::two(color, 0xFFFFFF) }, front: color, back: None, crossed: false, preset: 0, distance: 8.5, angle: 45., transparency, place: 0, corner: 0, picture: None, first, first_place, page };
+        let mut d = AreaDialog { home, shapes, kind: 1, color, gradient: Gradient { angle: 90., ..Gradient::two(color, 0xFFFFFF) }, front: color, back: None, crossed: false, preset: 0, distance: 8.5, angle: 45., transparency, place: 0, corner: 0, picture: None, first, first_place, vague, several, page };
         let (mut size, mut moved) = ([100.; 2], [0.; 2]);
         match first_place {
             PicturePlace::Stretched => {}
@@ -135,13 +146,20 @@ impl App {
             FillLook::Picture => d.kind = IMAGE,
             FillLook::Other => d.kind = AS_IS,
         }
-        let mut was = vec![(TRANSPARENCY, trim(d.transparency * 100.)), (DISTANCE, cm(d.distance)), (SIZE, trim(size[0])), (TILE[0], trim(size[1])), (TILE[1], cm(moved[0])), (TILE[2], cm(moved[1]))];
+        if vague && !looks.iter().all(|l| matches!(l.0, FillLook::Solid(_))) {
+            d.kind = BLANK;
+        }
+        let mut was = vec![(TRANSPARENCY, if several { String::new() } else { trim(d.transparency * 100.) }), (DISTANCE, cm(d.distance)), (SIZE, trim(size[0])), (TILE[0], trim(size[1])), (TILE[1], cm(moved[0])), (TILE[2], cm(moved[1]))];
         was.extend(d.stop_fields());
         was.push((ANGLE, trim(if d.kind == HATCH { d.angle } else { d.gradient.angle })));
         self.open_dialog(Box::new(d), was, KIND);
     }
 }
 
+/// How each one is filled, but for the lines.
+fn fills(s: &[ShapeView]) -> Vec<(FillLook, f32)> {
+    s.iter().filter(|f| !f.line).map(|f| (f.look.fill, f.look.transparency.unwrap_or(0.))).collect()
+}
 /// The number of a field; the one it had, exactly, if the field says the same.
 fn value(d: &Dialog, id: u8, now: f32, lo: f64, hi: f64) -> Result<f32, String> {
     if d.text(id).trim() == trim(now) {
@@ -301,6 +319,20 @@ impl Content for AreaDialog {
     fn width(&self) -> f32 {
         420.
     }
+    fn brief(&self, d: &Dialog) -> Vec<Vec<Control>> {
+        let mut v = narrow_rows(self.rows(d).into_iter().take(if self.kind == GRADIENT { 2 } else { usize::MAX }).collect());
+        if self.kind == GRADIENT {
+            let colors: Vec<Control> = self.gradient.stops.iter().enumerate().map(|(k, s)| Control::Color { id: STOP + k as u8, color: Some(s.1) }).collect();
+            let mut colors = colors.into_iter().peekable();
+            while colors.peek().is_some() {
+                v.push(colors.by_ref().take(3).collect());
+            }
+            if matches!(self.gradient.spread, Spread::Linear | Spread::Mirrored) {
+                v.push(named("Ángulo (°)", Control::TextField { id: ANGLE, width: 70. }));
+            }
+        }
+        v
+    }
     fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
         let list = |s: &[&str]| s.iter().map(|s| crate::lang::tr(s).to_string()).collect::<Vec<_>>();
         let color = |s: &str, id: u8, c: Option<u32>| vec![tag(s), Control::Color { id, color: c }];
@@ -316,14 +348,14 @@ impl Content for AreaDialog {
             kinds[0] = crate::lang::tr("Sin fondo propio").into();
         }
         if let Some(of) = self.offered() {
-            selected = of.iter().position(|k| *k == self.kind).unwrap_or(of.len());
+            selected = if self.kind == BLANK { BLANK } else { of.iter().position(|k| *k == self.kind).unwrap_or(of.len()) };
             kinds = of.iter().copied().chain(AS_IS..kinds.len()).map(|k| std::mem::take(&mut kinds[k])).collect();
         }
         let mut v = vec![vec![tag("Relleno"), Control::Dropdown { id: KIND, width: 190., options: kinds, selected }]];
         match self.kind {
             0 if self.page.is_some() => v.push(vec![Control::Text(crate::lang::tr("Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.").into())]),
             1 => {
-                v.push(color("Color", COLOR, Some(self.color)));
+                v.push(color("Color", COLOR, Some(self.color).filter(|_| !self.vague)));
                 if self.page.is_none() {
                     v.push(field("Transparencia (%)", TRANSPARENCY));
                 }
@@ -375,14 +407,14 @@ impl Content for AreaDialog {
                 if k != self.kind && matches!(k, GRADIENT | HATCH) {
                     d.set(ANGLE, &trim(if k == GRADIENT { self.gradient.angle } else { self.angle }));
                 }
-                self.kind = k;
+                (self.kind, self.vague) = (k, false);
             }
             Act::Choose(SPREAD, k) => self.gradient.spread = SPREADS[k as usize % SPREADS.len()],
             Act::Choose(LINES, k) => self.crossed = k == 1,
             Act::Choose(PRESET, k) => self.preset = k as usize % PATTERNS.len(),
             Act::Choose(PLACE, k) => self.place = k as usize % 4,
             Act::Choose(CORNER, k) => self.corner = k as u8 % CORNERS.len() as u8,
-            Act::Color(COLOR, c) => self.color = c.unwrap_or(self.color),
+            Act::Color(COLOR, c) => (self.color, self.vague) = (c.unwrap_or(self.color), self.vague && c.is_none()),
             Act::Color(SECOND, c) => self.front = c.unwrap_or(self.front),
             Act::Color(BACK, c) => self.back = c,
             Act::Color(id, Some(c)) if (STOP..AT).contains(&id) => {
@@ -436,7 +468,16 @@ impl Content for AreaDialog {
             }
             return Ok(());
         }
+        // Nothing for all of them: at most, how much is seen through them.
+        if self.vague {
+            let Some(t) = changed(d, &[], TRANSPARENCY, 0., 100.)?.filter(|t| self.kind == 1 && (self.several || trim(*t) != trim(self.transparency * 100.))) else { return Ok(()) };
+            return app.restyle(self.home, &self.shapes, &|e, i, s| e.set_transparency(i, &ids(s), t.round() as u8));
+        }
         if let Some((fill, transparency)) = self.look(d)? {
+            // Left blank, each one keeps its own.
+            if self.several && self.kind == 1 && d.text(TRANSPARENCY).trim().is_empty() {
+                return app.restyle(self.home, &self.shapes, &|e, i, s| s.iter().try_for_each(|f| e.set_fill(i, &[f.id], &fill, f.look.transparency.unwrap_or(0.))));
+            }
             if self.shapes.len() == 1 && fill == self.first && (self.kind != 1 || transparency == self.transparency) {
                 return Ok(());
             }

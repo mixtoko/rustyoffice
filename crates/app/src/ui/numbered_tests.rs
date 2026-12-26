@@ -35,6 +35,16 @@ fn only_the_names_that_can_be_written() {
     assert_eq!(Numbered { path: d.join("none/a.png"), ext: "png".into(), pages: vec![0], clicks: true }.there().len(), 0);
 }
 
+impl Bench {
+    /// Exports the slide in view as a PNG, or `all` of them, with what the dialog proposes.
+    pub(in crate::ui) fn export_png(&mut self, all: bool) -> Option<WindowCommand> {
+        assert!(self.app.make(Action::Impress(if all { Op::Master(OpP::PngAll) } else { Op::ExportPng })).is_none());
+        self.app.dialog_action(Act::Accept);
+        assert!(self.app.dialog.is_none());
+        self.app.show_command()
+    }
+}
+
 /// Two slides, and an export of all of them asked for in one of the three ways.
 fn asked(way: usize) -> (Bench, SavePurpose) {
     let mut b = Bench::new();
@@ -48,7 +58,7 @@ fn asked(way: usize) -> (Bench, SavePurpose) {
 }
 fn ask(b: &mut Bench, way: usize) -> SavePurpose {
     let o = match way {
-        0 => b.app.make(Action::Impress(Op::Master(OpP::PngAll))),
+        0 => b.export_png(true),
         1 => {
             b.app.make(Action::Impress(Op::Drawing(OpD::Tool(DrawCmd::ImageDialog))));
             b.app.dialog_action(Act::Choose(10, 1));
@@ -84,7 +94,7 @@ fn those_that_are_there_are_not_written_over_without_asking() {
         b.wait();
         assert!(["p-1.png", "p-2.png"].iter().all(|n| mine(&d, n)), "{way}");
         // The slide in view alone, after having given up all of them.
-        let Some(WindowCommand::SaveAs { purpose, .. }) = b.app.make(Action::Impress(Op::ExportPng)) else { panic!("asks where") };
+        let Some(WindowCommand::SaveAs { purpose, .. }) = b.export_png(false) else { panic!("asks where") };
         b.app.handle_event(purpose.answer(id, Some(d.join("one.png"))));
         b.wait();
         assert!(d.join("one.png").exists() && !d.join("one-1.png").exists() && b.app.prompt.is_none(), "{way}");
@@ -127,11 +137,11 @@ fn a_name_without_an_extension() {
     b.wait();
     assert!(!mine(&d, "photos-1.png") && d.join("photos-2.png").exists());
     // The one in view, over one that the chooser has not asked about: its name was another.
-    let Some(WindowCommand::SaveAs { purpose, .. }) = b.app.make(Action::Impress(Op::ExportPng)) else { panic!("asks where") };
+    let Some(WindowCommand::SaveAs { purpose, .. }) = b.export_png(false) else { panic!("asks where") };
     b.app.handle_event(purpose.answer(id, Some(d.join("one"))));
     answer(&mut b, 0);
     assert!(mine(&d, "one.png"));
-    let Some(WindowCommand::SaveAs { purpose, .. }) = b.app.make(Action::Impress(Op::ExportPng)) else { panic!("asks where") };
+    let Some(WindowCommand::SaveAs { purpose, .. }) = b.export_png(false) else { panic!("asks where") };
     b.app.handle_event(purpose.answer(id, Some(d.join("version 2.5"))));
     b.wait();
     assert!(d.join("version 2.5.png").exists() && b.app.prompt.is_none());

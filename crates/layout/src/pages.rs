@@ -32,11 +32,61 @@ pub(crate) struct Piece {
     /// The row of a table inside a cell, still to be drawn (`table::drawn`).
     pub row: Option<Box<crate::table::LaidTable>>,
 }
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, PartialEq)]
 struct Excluded {
     bbox: [f32; 4],
     whole: bool,
     side: WrapSide,
+    /// The text goes round this in that box, and not round all of it.
+    contour: Option<Arc<crate::contour::Strips>>,
+}
+impl Excluded {
+    /// What the text leaves free for an object in `x`, `y`.
+    fn of(o: &Object, a: &Anchor, x: f32, y: f32) -> Excluded {
+        Excluded::within(o, a, x, y, &mut 0)
+    }
+    /// The same when the outlines of its page have already cost so much.
+    fn within(o: &Object, a: &Anchor, x: f32, y: f32, spent: &mut usize) -> Excluded {
+        let whole = a.fitting == Wrap::TopAndBottom;
+        let strips = if whole || *spent >= crate::contour::PER_PAGE { None } else { crate::contour::Strips::of(o, a) };
+        match strips.inspect(|(c, _)| *spent += c.cost) {
+            Some((c, b)) => Excluded { bbox: [x + b[0], y + b[1], b[2], b[3]], whole, side: a.side, contour: Some(Arc::new(c)) },
+            None => Excluded { bbox: kept_free(o, a, x, y), whole, side: a.side, contour: None },
+        }
+    }
+    /// From where to where it goes in the lines from `y` down to `y + height`.
+    fn parts(&self, y: f32, height: f32) -> Parts {
+        match &self.contour {
+            None => Parts::One([self.bbox[0], self.bbox[0] + self.bbox[2]]),
+            Some(c) => {
+                let mut v = c.within(y - self.bbox[1], height);
+                v.iter_mut().flatten().for_each(|x| *x += self.bbox[0]);
+                Parts::Several(v)
+            }
+        }
+    }
+    /// Where a line that does not fit beside it may go: under it or, if it is not a box, where all
+    /// of its parts leave room.
+    fn under(&self, y: f32, height: f32, leaves: &dyn Fn([f32; 2]) -> bool) -> f32 {
+        let [x, top, _, h] = self.bbox;
+        match &self.contour {
+            None => top + h,
+            Some(c) => top + c.next(y - top, height, &|p| leaves(p.map(|v| v + x))),
+        }
+    }
+}
+enum Parts {
+    One([f32; 2]),
+    Several(Vec<[f32; 2]>),
+}
+impl std::ops::Deref for Parts {
+    type Target = [[f32; 2]];
+    fn deref(&self) -> &[[f32; 2]] {
+        match self {
+            Parts::One(p) => std::slice::from_ref(p),
+            Parts::Several(v) => v,
+        }
+    }
 }
 #[derive(Clone, Default)]
 struct PageState {
@@ -51,6 +101,8 @@ struct PageState {
     notes: Vec<Piece>,
     notes_height: f32,
     exclusions: Vec<Excluded>,
+    /// What the outlines of the objects of the text have cost.
+    outlined: usize,
     /// How many of them, the first ones, are of the header and the footer: every page has them.
     of_story: usize,
     /// Body lines to number, and the number of the first one.
@@ -343,22 +395,28 @@ fn goes_beside(a: &Anchor) -> bool {
 }
 /// First gap from `y` beside the objects of a stack of width `w`: where it is and its two ends.
 fn free_beside(boxes: &[Excluded], mut y: f32, height: f32, w: f32) -> (f32, f32, f32) {
-    for _ in 0..=boxes.len() {
+    // Beside an outline there may be room before its end.
+    let most = if boxes.iter().any(|e| e.contour.is_some()) { 200 } else { boxes.len() };
+    for _ in 0..=most {
         let (mut a, mut b) = (0f32, w);
         let mut down = None;
         for c in boxes.iter().filter(|e| e.bbox[1] < y + height && e.bbox[1] + e.bbox[3] > y + 0.01) {
-            let (left, right) = (c.bbox[0] - a, b - c.bbox[0] - c.bbox[2]);
-            let on_left = match c.side {
-                WrapSide::Left => true,
-                WrapSide::Right => false,
-                _ => left > right,
-            };
-            if (if on_left { left } else { right }) < 40f32.min(w * 0.5) {
-                down = Some(down.map_or(c.bbox[1] + c.bbox[3], |v: f32| v.max(c.bbox[1] + c.bbox[3])));
-            } else if on_left {
-                b = b.min(c.bbox[0]);
-            } else {
-                a = a.max(c.bbox[0] + c.bbox[2]);
+            for &[x0, x1] in c.parts(y, height).iter() {
+                let on_left = |left: f32, right: f32| match c.side {
+                    WrapSide::Left => true,
+                    WrapSide::Right => false,
+                    _ => left > right,
+                };
+                let least = 40f32.min(w * 0.5);
+                let room = |[x0, x1]: [f32; 2]| if on_left(x0 - a, b - x1) { x0 - a } else { b - x1 };
+                if room([x0, x1]) < least {
+                    let end = c.under(y, height, &|p| room(p) >= least);
+                    down = Some(down.map_or(end, |v: f32| v.max(end)));
+                } else if on_left(x0 - a, b - x1) {
+                    b = b.min(x0);
+                } else {
+                    a = a.max(x1);
+                }
             }
         }
         match down {
@@ -378,6 +436,8 @@ struct Frame {
     margin: [f32; 4],
     column: (f32, f32),
     paragraph: f32,
+    /// Whether the number of the page is odd, for the inside and outside margins.
+    odd: bool,
 }
 
 /// The place that the text leaves free for an object in `x`, `y`, with its distances: that of its
@@ -390,11 +450,16 @@ fn locate(o: &Object, a: &Anchor, m: &Frame) -> (f32, f32) {
     locate_axis(a.h, a.v, (o.width, o.height), m)
 }
 fn locate_axis(h: (RelativeTo, Place), v: (RelativeTo, Place), size: (f32, f32), m: &Frame) -> (f32, f32) {
-    let axis = |r: RelativeTo, d: Place, page_idx: (f32, f32), mar: (f32, f32), tex: (f32, f32), t: f32| {
+    let axis = |r: RelativeTo, d: Place, page_idx: (f32, f32), mar: (f32, f32), tex: (f32, f32), t: f32, odd: bool| {
+        let (start, end) = ((page_idx.0, mar.0 - page_idx.0), (mar.0 + mar.1, page_idx.0 + page_idx.1 - mar.0 - mar.1));
         let (begin, size) = match r {
             RelativeTo::Page => page_idx,
             RelativeTo::Margin => mar,
             RelativeTo::Text => tex,
+            RelativeTo::StartMargin => start,
+            RelativeTo::EndMargin => end,
+            RelativeTo::Inside => if odd { start } else { end },
+            RelativeTo::Outside => if odd { end } else { start },
         };
         match d {
             Place::Offset(x) => begin + x,
@@ -403,8 +468,8 @@ fn locate_axis(h: (RelativeTo, Place), v: (RelativeTo, Place), size: (f32, f32),
     };
     let (p, g) = (m.page, m.margin);
     (
-        axis(h.0, h.1, (p[0], p[2]), (g[0], g[2]), m.column, size.0),
-        axis(v.0, v.1, (p[1], p[3]), (g[1], g[3]), (m.paragraph, 0.), size.1),
+        axis(h.0, h.1, (p[0], p[2]), (g[0], g[2]), m.column, size.0, m.odd),
+        axis(v.0, v.1, (p[1], p[3]), (g[1], g[3]), (m.paragraph, 0.), size.1, true),
     )
 }
 
@@ -556,7 +621,7 @@ impl<'a> Engine<'a> {
         let base = if footer { s.height - s.footer_dist - *h } else { s.header_dist };
         for (from, o) in &boxes {
             if let Some(a) = o.anchor.as_ref().filter(|a| a.fitting == Wrap::TopAndBottom && a.v.0 == RelativeTo::Text) {
-                let m = Frame { page: [0., 0., s.width, s.height], margin: [0., 0., w, s.height], column: (0., w), paragraph: *from };
+                let m = Frame { page: [0., 0., s.width, s.height], margin: [0., 0., w, s.height], column: (0., w), paragraph: *from, odd: true };
                 *h = h.max(locate(o, a, &m).1 + o.height + o.overhang().1 + a.distance[2]);
             }
         }
@@ -571,9 +636,10 @@ impl<'a> Engine<'a> {
                 margin: [s.margin[3], s.margin[0], w, s.height - s.margin[0] - s.margin[2]],
                 column: (s.margin[3], w),
                 paragraph: base + from,
+                odd: true,
             };
             let (x, y) = locate(o, a, &m);
-            v.push(Excluded { bbox: kept_free(o, a, x, y), whole: false, side: a.side });
+            v.push(Excluded::of(o, a, x, y));
         }
         if !v.is_empty() {
             self.story_boxes.entry(k).or_default().append(&mut v);
@@ -856,10 +922,10 @@ impl<'a> Engine<'a> {
                 break;
             }
             let o = &self.grown(o);
-            let m = Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: start + before };
+            let m = Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: start + before, odd: true };
             let (x, top) = locate(o, a, &m);
             let (x, top) = (x.clamp(0., (w - o.width).max(0.)), top.max(0.));
-            boxes.push(Excluded { bbox: kept_free(o, a, x, top), whole: false, side: a.side });
+            boxes.push(Excluded::of(o, a, x, top));
             let mut d = linked(self.object(&o.drawing, o.width, o.height), o, &t.prop.link);
             self.cross_out(&mut d, o, &t.prop);
             d.objects.push(floating_object(o, self.turn_of(&o.drawing), std::mem::take(&mut self.spills), source));
@@ -885,7 +951,7 @@ impl<'a> Engine<'a> {
             self.cross_out(&mut drawing, o, prop);
             drawing.objects.push(floating_object(o, self.turn_of(&o.drawing), std::mem::take(&mut self.spills), *source));
             if an.fitting == Wrap::Nothing {
-                let m = Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: a };
+                let m = Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: a, odd: true };
                 let (x, y) = locate(o, an, &m);
                 if an.behind {
                     let rest = std::mem::take(&mut z.d);
@@ -974,10 +1040,11 @@ impl<'a> Engine<'a> {
         self.over = match d {
             Drawing::Rect { background: None, border: Some(_), ellipse: true, .. } => Some(0xFFFFFF),
             Drawing::Rect { background: Some(c), .. } | Drawing::Figure { background: Some(c), .. } => Some(*c),
-            // With several colours it is the one of always.
             Drawing::Art(a) => match a.fill {
                 Some(art::Fill::Solid(c, seen)) if seen >= 0.5 => Some(c),
                 None | Some(art::Fill::Solid(..)) => outside,
+                // Dark only if it is all along: white letters would not be seen over a light end.
+                Some(art::Fill::Gradient { ref stops, .. }) => stops.iter().all(|s| ooxml::shade::is_dark(s.1, s.2)).then(|| stops.first().map(|s| s.1)).flatten(),
                 _ => None,
             },
             _ => outside,
@@ -1013,7 +1080,7 @@ impl<'a> Engine<'a> {
             Drawing::Art(a) => {
                 let (under, over) = crate::art::draw(a, if straight && !a.letters.level { 0. } else { a.rotation }, w, h, &mut self.shining);
                 r.cmds = under;
-                if let Some(d) = &a.inside {
+                if let Some(d) = a.inside.as_ref().filter(|d| !matches!(***d, Drawing::Image { .. })) {
                     let (bw, bh) = if a.letters.across { (h, w) } else { (w, h) };
                     let q = self.object(d, bw, bh);
                     let q = if a.letters.turn == 0. || straight { q } else { q.placed(a.letters.turn, (false, false), bw, bh) };
@@ -1021,13 +1088,14 @@ impl<'a> Engine<'a> {
                 }
                 r.cmds.extend(over);
             }
-            Drawing::Figure { geometry, background, border, inside } => {
+            Drawing::Figure { geometry, background, border, dash, inside } => {
+                let dash = dash.as_deref().map_or(Dash::Solid, Dash::preset);
                 let v = render::geometry::preset(geometry, &|_| None, w, h).or_else(|| render::geometry::preset("rect", &|_| None, w, h)).unwrap_or_default();
                 let shapes: Vec<render::Figure> = v
                     .into_iter()
                     .map(|t| render::Figure {
                         fill: background.filter(|_| t.fill).map(|c| render::Paint::Solid(t.tint(c), 1.)),
-                        stroke: border.filter(|_| t.line).map(|(g, c)| render::Stroke { thickness: g, color: c, alpha: 1., dash: Dash::Solid, cap: Default::default(), join: render::LineJoin::SHARP }),
+                        stroke: border.filter(|_| t.line).map(|(g, c)| render::Stroke { thickness: g, color: c, alpha: 1., dash, cap: Default::default(), join: render::LineJoin::SHARP }),
                         contours: t.contours,
                     })
                     .collect();
@@ -1119,26 +1187,31 @@ impl<'a> Engine<'a> {
                 if c[1] >= y + height || c[1] + c[3] <= y + 0.01 || c[0] >= cx + b || c[0] + c[2] <= cx + a {
                     continue;
                 }
-                let end = c[1] + c[3];
-                let (left, right) = (c[0] - cx - a, cx + b - c[0] - c[2]);
-                // The side the text may take, if it has room.
-                let room = match e.side {
-                    WrapSide::Left => left,
-                    WrapSide::Right => right,
-                    _ => left.max(right),
-                };
-                if e.whole || room < 40. {
-                    down = Some(down.map_or(end, |v| v.max(end)));
-                } else if e.side == WrapSide::Both && left.min(right) >= BOTH_SIDES && rtl {
-                    other = Some((a, c[0] - cx));
-                    a = c[0] + c[2] - cx;
-                } else if e.side == WrapSide::Both && left.min(right) >= BOTH_SIDES {
-                    other = Some((c[0] + c[2] - cx, b));
-                    b = c[0] - cx;
-                } else if e.side == WrapSide::Left || e.side != WrapSide::Right && left + 0.1 >= right {
-                    b = c[0] - cx;
-                } else {
-                    a = c[0] + c[2] - cx;
+                for &[x0, x1] in e.parts(y, height).iter() {
+                    if x0 >= cx + b || x1 <= cx + a {
+                        continue;
+                    }
+                    let (left, right) = (x0 - cx - a, cx + b - x1);
+                    // The side the text may take, if it has room.
+                    let room = |[x0, x1]: [f32; 2]| match e.side {
+                        WrapSide::Left => x0 - cx - a,
+                        WrapSide::Right => cx + b - x1,
+                        _ => (x0 - cx - a).max(cx + b - x1),
+                    };
+                    if e.whole || room([x0, x1]) < 40. {
+                        let end = e.under(y, height, &|p| room(p) >= 40.);
+                        down = Some(down.map_or(end, |v| v.max(end)));
+                    } else if e.side == WrapSide::Both && left.min(right) >= BOTH_SIDES && rtl {
+                        other = Some((a, x0 - cx));
+                        a = x1 - cx;
+                    } else if e.side == WrapSide::Both && left.min(right) >= BOTH_SIDES {
+                        other = Some((x1 - cx, b));
+                        b = x0 - cx;
+                    } else if e.side == WrapSide::Left || e.side != WrapSide::Right && left + 0.1 >= right {
+                        b = x0 - cx;
+                    } else {
+                        a = x1 - cx;
+                    }
                 }
             }
             match down {
@@ -1154,6 +1227,7 @@ impl<'a> Engine<'a> {
         for a in at {
             let Kind::Object(o) = &a.kind else { continue };
             let Some(an) = &o.anchor else { continue };
+            let odd = self.page_idx().num % 2 != 0;
             let s = self.s();
             let (x_col, w_col) = (self.x_col(), self.col_width());
             let m = Frame {
@@ -1161,6 +1235,7 @@ impl<'a> Engine<'a> {
                 margin: [self.margins()[3], s.margin[0], s.width - s.margin[1] - s.margin[3], s.height - s.margin[0] - s.margin[2]],
                 column: (x_col, w_col),
                 paragraph: y,
+                odd,
             };
             let (x, mut y) = locate(o, an, &m);
             // It is not allowed off the bottom of the page. If it is in line with the text and pushes it
@@ -1182,11 +1257,8 @@ impl<'a> Engine<'a> {
             if an.behind { &mut g.behind } else { &mut g.in_front }.put(d, x, y);
             g.in_front.objects.push(crate::PageObject { bbox: [x, y, o.width, o.height], source: a.source, floating: true, turn, of_story: false, spills });
             if an.fitting != Wrap::Nothing {
-                g.exclusions.push(Excluded {
-                    bbox: kept_free(o, an, x, y),
-                    whole: an.fitting == Wrap::TopAndBottom,
-                    side: an.side,
-                });
+                let e = Excluded::within(o, an, x, y, &mut g.outlined);
+                g.exclusions.push(e);
             }
         }
     }
@@ -1204,7 +1276,7 @@ impl<'a> Engine<'a> {
     /// leave no room beside them and would fit in a page of their own with it.
     fn under_objects(&self, at: &[Atom]) -> f32 {
         let s = self.s();
-        let m = Frame { page: [0., 0., s.width, s.height], margin: [0., 0., s.width, s.height], column: (0., self.col_width()), paragraph: 0. };
+        let m = Frame { page: [0., 0., s.width, s.height], margin: [0., 0., s.width, s.height], column: (0., self.col_width()), paragraph: 0., odd: true };
         let mut h = 0f32;
         for a in at {
             let Kind::Object(o) = &a.kind else { continue };
@@ -2360,11 +2432,13 @@ impl<'a> Engine<'a> {
         let base = if footer { s.height - s.footer_dist - yy } else { s.header_dist };
         for (i, o, link, source) in floating {
             let Some(a) = &o.anchor else { continue };
+            self.varies |= matches!(a.h.0, RelativeTo::Inside | RelativeTo::Outside);
             let m = Frame {
                 page: [0., 0., s.width, s.height],
                 margin: [left, s.margin[0], w, s.height - s.margin[0] - s.margin[2]],
                 column: (left, w),
                 paragraph: base + starts[i],
+                odd: self.page_value.0 % 2 != 0,
             };
             let (x, y) = locate(&o, a, &m);
             let mut q = linked(self.object(&o.drawing, o.width, o.height), &o, &link);

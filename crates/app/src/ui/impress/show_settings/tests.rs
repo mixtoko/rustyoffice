@@ -49,6 +49,41 @@ fn custom_shows_from_the_dialog_and_presented() {
     assert_eq!(b.app.show.as_ref().unwrap().order, vec![3, 1]);
 }
 
+/// The two lists: what is put, taken out and moved is what is typed.
+#[test]
+fn a_custom_show_from_the_lists() {
+    let mut b = four();
+    b.app.make(Action::Impress(Op::Extra(OpX::CustomShows)));
+    b.paint();
+    b.app.dialog.as_mut().unwrap().set(NAME, "Corta");
+    let typed = |b: &Bench| b.app.dialog.as_ref().unwrap().text(SLIDES).to_string();
+    b.app.dialog_action(Act::Choose(EVERY, 2));
+    for _ in 0..3 {
+        b.app.dialog_action(Act::Button(PUT));
+        b.paint();
+    }
+    // The last one again: the same slide may be twice.
+    assert_eq!(typed(&b), "3, 4, 4");
+    b.app.dialog_action(Act::Choose(CHOSEN, 0));
+    b.app.dialog_action(Act::Button(DOWN));
+    b.app.dialog_action(Act::Button(DOWN));
+    b.app.dialog_action(Act::Button(DOWN));
+    assert_eq!(typed(&b), "4, 4, 3");
+    b.app.dialog_action(Act::Button(UP));
+    b.app.dialog_action(Act::Choose(CHOSEN, 0));
+    b.app.dialog_action(Act::Button(DROP));
+    b.app.dialog_action(Act::Choose(EVERY, 0));
+    b.app.dialog_action(Act::Button(PUT));
+    assert_eq!(typed(&b), "3, 1, 4");
+    // What cannot be read is said, and is not lost.
+    b.app.dialog.as_mut().unwrap().set(SLIDES, "3, x");
+    b.app.dialog_action(Act::Button(PUT));
+    assert!(b.app.dialog.as_ref().unwrap().note.is_some() && typed(&b) == "3, x");
+    b.app.dialog.as_mut().unwrap().set(SLIDES, "3, 1");
+    b.app.dialog_action(Act::Button(NEW));
+    assert_eq!(settings(&mut b).custom, vec![CustomShow { name: "Corta".into(), slides: vec![2, 0] }]);
+}
+
 #[test]
 fn enter_keeps_the_custom_show_that_is_written() {
     let mut b = four();

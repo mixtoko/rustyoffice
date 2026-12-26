@@ -1605,6 +1605,8 @@ Margen inferior (cm)	Marge inférieure (cm)
 Margen izquierdo	Marge gauche
 Margen izquierdo (cm)	Marge gauche (cm)
 Margen superior	Marge supérieure
+Margen exterior	Marge extérieure
+Margen interior	Marge intérieure
 Margen superior (cm)	Marge supérieure (cm)
 No se pudo cambiar la página	La page n'a pas pu être modifiée
 Números de página	Numéros de page
@@ -1757,6 +1759,25 @@ No hay memoria para comprobar la contraseña	Mémoire insuffisante pour vérifie
 la contraseña para modificar	le mot de passe de modification
 Contraseña para modificar	Mot de passe de modification
 Guardado sin protección contra cambios	Enregistré sans protection contre les modifications
+Todos los cambios quedan registrados, y no se pueden aceptar ni rechazar.	Toutes les modifications sont suivies et ne peuvent être ni acceptées ni refusées.
+Solo se pueden rellenar los campos de formulario.	Seuls les champs de formulaire peuvent être remplis.
+Solo se pueden poner comentarios.	Seuls les commentaires sont permis.
+Solo rellenar formularios	Remplir les formulaires seulement
+Solo cambios registrados	Modifications suivies seulement
+Sin contraseña, cualquiera puede quitar la protección. No cifra el texto.	Sans mot de passe, n'importe qui peut enlever la protection. Le texte n'est pas chiffré.
+Se permite	Autorisé
+Quitar la protección del documento	Enlever la protection du document
+Quitar la protección	Enlever la protection
+Protección quitada. Falta guardar el documento	Protection enlevée. Il reste à enregistrer le document
+No tiene contraseña.	Il n'a pas de mot de passe.
+Es de solo lectura.	Il est en lecture seule.
+Documento protegido. Falta guardarlo	Document protégé. Il reste à l'enregistrer
+El documento está protegido: todos los cambios quedan registrados	Le document est protégé : toutes les modifications sont suivies
+Documento protegido: todos los cambios quedan registrados. Se quita en Herramientas > Proteger el documento	Document protégé : toutes les modifications sont suivies. Pour l'enlever : Outils > Protéger le document
+Documento protegido: solo se pueden poner comentarios. Se quita en Herramientas > Proteger el documento	Document protégé : seuls les commentaires sont permis. Pour l'enlever : Outils > Protéger le document
+Documento protegido, solo de lectura. Se quita en Herramientas > Proteger el documento	Document protégé, en lecture seule. Pour l'enlever : Outils > Protéger le document
+Proteger el documento	Protéger le document
+Proteger el documento…	Protéger le document…
 Lo que dejes en blanco se queda como estaba.	Ce que vous laissez vide reste tel quel.
 Permitir editar…	Autoriser la modification…
 Quitar la protección contra cambios	Supprimer la protection contre les modifications
@@ -5164,6 +5185,7 @@ Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	Cela
 Cambiar la forma…	Modifier la forme…
 Cambiar la forma	Modifier la forme
 Convertir en imagen	Convertir en image
+Panel de propiedades	Volet des propriétés
 Panel de objetos	Volet de sélection
 Unir los textos en un cuadro	Réunir les textes dans une zone
 Copiar la animación	Copier l’animation
@@ -5953,6 +5975,57 @@ Fondo 2	Arrière-plan 2
 Aún no se ha cambiado nada en este documento	Rien n'a encore été modifié dans ce document
 Escribir encima de lo que hay	Écrire par-dessus le texte existant
 Ir al último cambio	Aller à la dernière modification
+Exportar diapositiva como imagen…	Exporter la diapo comme image…
+Exportar todas como imágenes…	Tout exporter en images…
+Grupo {}	Groupe {}
+Entre columnas	Entre colonnes
+Entre filas	Entre lignes
+Lados sueltos	Côtés au choix
+Los lados sin marcar se quedan como están	Les côtés non cochés restent inchangés
+Tipo de línea	Type de trait
+Audio o vídeo	Audio ou vidéo
+Marcadores…	Espaces réservés…
+Esta diapositiva	Cette diapo
+Exportadas {} diapositivas junto a {}	{} diapos exportées à côté de {}
+Diapositivas con el diseño de aquí	Diapos avec le thème d'ici
+Diapositivas con su diseño	Diapos avec leur thème
+Elige algo de la lista	Choisissez un élément de la liste
+Formas que se pueden cambiar	Formes modifiables
+Hoja de cálculo dentro de la diapositiva	Feuille de calcul dans la diapo
+Lo copiado ha cambiado: elige otra vez cómo pegarlo	Le contenu copié a changé : choisissez à nouveau comment le coller
+No hay nada copiado que se pueda pegar aquí	Rien de ce qui est copié ne peut être collé ici
+No se ha podido pegar así: prueba con otra forma de la lista	Collage impossible sous cette forme : essayez-en une autre de la liste
+Texto con su formato	Texte avec sa mise en forme
+En esta presentación	Dans ce diaporama
+Sacar	Retirer
+Todavía no hay ninguna. Escribe un nombre, elige sus diapositivas y pulsa «Nueva».	Il n'y en a pas encore. Saisissez un nom, choisissez ses diapos et cliquez sur « Nouveau ».
+Diseño nuevo	Nouvelle disposition
+Diseños	Dispositions
+Para poner un enlace, elige un sitio de la diapositiva	Pour mettre un lien, choisissez un endroit de la diapo
+Forma predeterminada	Forme par défaut
+Usar como forma predeterminada	Définir comme forme par défaut
+Las próximas formas de este documento serán como esta	Les prochaines formes de ce document seront comme celle-ci
+Las próximas líneas de este documento serán como esta	Les prochaines lignes de ce document seront comme celle-ci
+Los próximos cuadros de texto de este documento serán como este	Les prochaines zones de texte de ce document seront comme celle-ci
+Márgenes de todas las páginas	Marges de toutes les pages
+los márgenes son números, como 1,5	les marges sont des nombres, comme 1,5
+Posición de las guías…	Position des repères…
+Posición (cm)	Position (cm)
+Se mide desde la izquierda o desde arriba de la página	Mesurée depuis la gauche ou le haut de la page
+Todavía no hay ninguna: escribe dónde va y pulsa «Añadir».	Il n'y en a pas encore : saisissez sa position et cliquez sur « Ajouter ».
+Repetirlo hasta el siguiente sonido	Répéter jusqu'au prochain son
+Copia guardada en {0}: el archivo pasa de {1} a {2}	Copie enregistrée dans {0} : le fichier passe de {1} à {2}
+El archivo entero	Le fichier entier
+No hay nada que quitar con estas opciones	Il n'y a rien à retirer avec ces options
+Quitar las diapositivas ocultas	Retirer les diapos masquées
+Quitar las notas del orador	Retirer les notes de l'orateur
+Quitar los patrones y diseños sin usar	Retirer les masques et dispositions inutilisés
+Se quitan	Retirés
+pasa de {0} a {1}	passe de {0} à {1}
+{0} patrones y diseños, {1} diapositivas ocultas y las notas de {2}	{0} masques et dispositions, {1} diapos masquées et les notes de {2}
+Ese nombre ya es el de «{}»	Ce nom est déjà celui de « {} »
+Nombre corto (opcional)	Nom court (facultatif)
+Del borde al texto (cm; vacío: como está)	De la bordure au texte (cm ; vide : tel quel)
 Un título del documento	Un titre du document
 Un marcador	Un signet
 El documento no tiene títulos	Le document n'a pas de titres
@@ -5967,6 +6040,7 @@ Guardado, pero ahora no se corrige al escribir: está desactivado en las opcione
 Desde ahora, «{}» se corrige a «{}» al escribir	Désormais, « {} » est corrigé en « {} » pendant la frappe
 Revisar también las palabras en MAYÚSCULAS	Vérifier aussi les mots en MAJUSCULES
 Revisar también las palabras con números	Vérifier aussi les mots contenant des chiffres
+Dos tonos	Deux tons
 preferencias::General	Général
 preferencias::Aspecto	Apparence
 preferencias::Escritura	Saisie

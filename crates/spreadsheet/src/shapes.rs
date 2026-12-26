@@ -4,10 +4,11 @@ use crate::objects::{anchor, point};
 use crate::{Anchor, Content, Object, Range, Workbook};
 use ooxml::parts::{add_part, edit};
 use ooxml::shapes::LineJoin;
+use ooxml::theme::next::{Kind, Next};
 use ooxml::theme::picked::{dml, plain};
 use ooxml::theme::{Color, Theme};
 pub use ooxml::word_art::{Shadow, Warp};
-use ooxml::tree::{escape, insert, Child, Elem};
+use ooxml::tree::{escape, insert, Child, Elem, Tree};
 use ooxml::xml::Node;
 use std::fmt::Write;
 use std::sync::Arc;
@@ -53,6 +54,8 @@ pub struct Shape {
     pub upright: bool,
     /// A line, not something with an inside.
     pub line: bool,
+    /// Made to be written in, not to be seen.
+    pub text_box: bool,
     /// Arrow heads at the start and at the end.
     pub heads: (bool, bool),
     pub warp: Option<Warp>,
@@ -131,6 +134,7 @@ impl Shape {
             turn: 0.,
             upright: false,
             line,
+            text_box: false,
             heads: (false, false),
             warp: None,
             joins: [None; 2],
@@ -222,6 +226,7 @@ impl Shape {
             turn: vertical + box_.and_then(|p| p.num::<f32>("rot")).map_or(0., |r| r / 60_000. % 360.),
             upright: box_.is_some_and(|p| matches!(p.attr("upright"), Some("1" | "true"))),
             line,
+            text_box: x.path(&["nvSpPr", "cNvSpPr"]).is_some_and(|c| matches!(c.attr("txBox"), Some("1" | "true"))),
             heads: (head("headEnd"), head("tailEnd")),
             warp,
             joins: ["stCxn", "endCxn"].map(|k| x.path(&["nvCxnSpPr", "cNvCxnSpPr", k]).and_then(|c| Some((c.num("id")?, c.num("idx").unwrap_or(0))))),
@@ -342,7 +347,7 @@ impl Shape {
         if self.line {
             return format!("<xdr:cxnSp xmlns:xdr=\"{name}/spreadsheetDrawing\" xmlns:a=\"{name}/main\" macro=\"\"><xdr:nvCxnSpPr>{who}<xdr:cNvCxnSpPr/></xdr:nvCxnSpPr><xdr:spPr>{frame}{geometry}{}</xdr:spPr></xdr:cxnSp>", self.stroke());
         }
-        format!("<xdr:sp xmlns:xdr=\"{name}/spreadsheetDrawing\" xmlns:a=\"{name}/main\" macro=\"\" textlink=\"\"><xdr:nvSpPr>{who}<xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr>{frame}{geometry}{}{}</xdr:spPr>{}</xdr:sp>", self.inside(), self.stroke(), self.body())
+        format!("<xdr:sp xmlns:xdr=\"{name}/spreadsheetDrawing\" xmlns:a=\"{name}/main\" macro=\"\" textlink=\"\"><xdr:nvSpPr>{who}<xdr:cNvSpPr{}/></xdr:nvSpPr><xdr:spPr>{frame}{geometry}{}{}</xdr:spPr>{}</xdr:sp>", if self.text_box { " txBox=\"1\"" } else { "" }, self.inside(), self.stroke(), self.body())
     }
 }
 
@@ -370,6 +375,9 @@ impl Editor {
         // What the file says of a shape on its side.
         let (from_said, to_said) = if ooxml::on_its_side(shape.rotation as f64) { ends(crate::objects_many::on_its_side([x, y, w, h])) } else { (from, to) };
         self.theme_for(shape.every_color())?;
+        // Bent letters bring their own look.
+        let next = if shape.warp.is_none() { self.usual_shape(shape) } else { None };
+        let theme = l.styles.theme.clone();
         self.whole(l, (i, Range::single(from.row, from.col)), |s, l| {
             s.package.refresh();
             let q = &mut s.package;
@@ -383,16 +391,22 @@ impl Editor {
                     d
                 }
             };
+            let mut painted = None;
             let n = edit(q, &drawing, |a| {
                 let mut id = 1;
                 a.root.walk(&mut |e| if e.is("cNvPr") { id = id.max(e.attr("id").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).saturating_add(1)) });
                 let cell = |k: &str, p: &crate::Point| format!("<xdr:{k}><xdr:col>{}</xdr:col><xdr:colOff>{}</xdr:colOff><xdr:row>{}</xdr:row><xdr:rowOff>{}</xdr:rowOff></xdr:{k}>", p.col, (p.dx * EMU) as i64, p.row, (p.dy * EMU) as i64);
-                let e = a.from_text(&format!(
+                let mut e = a.from_text(&format!(
                     "<xdr:twoCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\">{}{}{}<xdr:clientData/></xdr:twoCellAnchor>",
                     cell("from", &from_said),
                     cell("to", &to_said),
                     shape.xml(id, &ooxml::numbered("Forma", id), (w, h))
                 ));
+                if let (Some(next), Some(x)) = (&next, crate::equations::held_mut(&mut e, |e| e.is("sp") || e.is("cxnSp"))) {
+                    next.put(a, x);
+                    next.put_letters(a, x);
+                    painted = Some(Shape::read(&x.to_node(), &theme));
+                }
                 a.root.children.push(Child::E(e));
                 Ok(a.root.elems().count() - 1)
             })
@@ -400,8 +414,29 @@ impl Editor {
             // As it will be read from the file.
             let written = shape.text_written().filter(|_| !shape.line);
             let h = Arc::make_mut(&mut l.sheets[i]);
-            h.objects.push(Object { anchor: Anchor::TwoCell(from, to), content: Content::Shape(Shape { written, fill: shape.fill.map(plain), border: shape.border.map(plain), color: plain(shape.color), ..shape.clone() }.into()), n, art: false });
+            h.objects.push(Object { anchor: Anchor::TwoCell(from, to), content: Content::Shape(painted.unwrap_or_else(|| Shape { written, fill: shape.fill.map(plain), border: shape.border.map(plain), color: plain(shape.color), ..shape.clone() }).into()), n, art: false });
             Ok(h.objects.len() - 1)
+        })
+    }
+    /// How the theme says that new ones like this are.
+    fn usual_shape(&mut self, s: &Shape) -> Option<Next> {
+        let b = self.theme_part()?;
+        Next::of_part(&b, if s.line { Kind::Line } else if s.text_box { Kind::Text } else { Kind::Shape })
+    }
+    /// The next shapes, lines or text boxes will look like this one. Tells which of them.
+    pub fn make_usual(&mut self, l: &mut Workbook, i: usize, k: usize) -> R<Kind> {
+        const BAD: &str = "Eso no es una forma";
+        let n = l.sheets.get(i).and_then(|h| h.objects.get(k)).filter(|o| matches!(o.content, Content::Shape(_))).ok_or(BAD)?.n;
+        let d = self.drawing(i).ok_or(BAD)?;
+        self.package.refresh();
+        let mut t = Tree::read(&self.package.part(&d).map_err(err)?).map_err(err)?;
+        let shape = anchor(&mut t, n).and_then(|e| crate::equations::held(e, |e| e.is("sp") || e.is("cxnSp")).cloned()).ok_or(BAD)?;
+        self.with_theme()?;
+        self.whole(l, (i, Range::single(0, 0)), |s, _| {
+            let from = s.workbook_part.clone();
+            let part = s.package.relationships(&from).into_values().find(|r| r.kind == "theme" && !r.external).ok_or("el tema está dañado")?.target;
+            edit(&mut s.package, &part, |t| Ok(ooxml::theme::next::remember(t, &shape, None))).map_err(err)?.ok_or("el tema está dañado")?;
+            Ok(Kind::of(&shape))
         })
     }
     /// Changes the text and the look of a shape. What stays the same is left as it was in the file.
@@ -531,6 +566,33 @@ mod tests {
             Content::Shape(s) => (**s).clone(),
             x => panic!("{x:?}"),
         }
+    }
+    #[test]
+    fn one_can_be_the_usual() {
+        let (mut l, mut e) = workbook(&["1"]);
+        let at = [10., 10., 80., 40.];
+        let one = e.insert_shape(&mut l, 0, at, &Shape { fill: Some(101 << 24 | 0xED7D31), size: 20., bold: true, text: "a".into(), ..Shape::new("rect") }).unwrap();
+        assert_eq!(e.make_usual(&mut l, 0, one).unwrap(), Kind::Shape);
+        let two = e.insert_shape(&mut l, 0, at, &Shape::new("ellipse")).unwrap();
+        let of = |l: &Workbook, k: usize| match &l.sheets[0].objects[k].content {
+            Content::Shape(s) => (**s).clone(),
+            _ => panic!(),
+        };
+        let s = of(&l, two);
+        assert_eq!((s.fill, s.size, s.bold), (Some(0xED7D31), 20., true));
+        let frame = e.insert_shape(&mut l, 0, at, &Shape { text_box: true, ..Shape::new("rect") }).unwrap();
+        assert_ne!(of(&l, frame).fill, s.fill);
+        let b = e.bytes(&l).unwrap();
+        testdir::package::check("usual shape", &b);
+        let mut q = ooxml::Package::from_bytes(b).unwrap();
+        let x = String::from_utf8(q.part("xl/drawings/drawing1.xml").unwrap().to_vec()).unwrap();
+        assert!(x.matches("schemeClr val=\"accent2\"").count() == 2 && x.contains("txBox=\"1\""), "{x}");
+        // Undone, the next ones are as they were.
+        for _ in 0..3 {
+            e.undo(&mut l, false);
+        }
+        let last = e.insert_shape(&mut l, 0, at, &Shape::new("ellipse")).unwrap();
+        assert_ne!(of(&l, last).fill, s.fill);
     }
     #[test]
     fn a_line_of_the_width_of_the_theme() {

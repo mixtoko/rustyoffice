@@ -38,6 +38,7 @@ pub(in super::super) fn new_shape(k: usize) -> Shape {
     let preset = SHAPES[k % SHAPES.len()].1;
     let mut s = Shape::new(if preset == "text" { "rect" } else { preset });
     if preset == "text" {
+        s.text_box = true;
         (s.fill, s.border, s.across, s.down) = (Some(0xFFFFFF), Some(0xA0A0A0), Place::Start, Place::Start);
     }
     s.heads.1 = s.line && preset != "line";

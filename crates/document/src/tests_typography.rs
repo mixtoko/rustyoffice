@@ -293,3 +293,35 @@ fn tables_with_a_place_of_their_own() {
     assert_eq!(read(all), of((RelativeTo::Margin, Place::Aligned(0.5)), (RelativeTo::Page, Place::Aligned(1.)), [3., 2., 0., 1.], false));
     assert_eq!(read("<w:tblpPr w:vertAnchor=\"text\" w:tblpX=\"NaN\" w:tblpY=\"99999999\" w:tblpYSpec=\"center\"/>").unwrap().v, (RelativeTo::Text, Place::Offset(0.)));
 }
+
+/// The picture that a list has as its sign, in VML or in DrawingML, as tall as its letters.
+#[test]
+fn picture_bullets() {
+    const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    let read = |bullet: &str, png: &[u8]| {
+        let mut q = crate::blank::template();
+        let item = "<w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr></w:pPr><w:r><w:rPr><w:sz w:val=\"24\"/></w:rPr><w:t>uno</w:t></w:r></w:p>";
+        q.set("word/document.xml", format!("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>{item}<w:sectPr/></w:body></w:document>").into_bytes());
+        q.set("word/numbering.xml", format!("<w:numbering xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:r=\"{R}\"><w:numPicBullet w:numPicBulletId=\"4\">{bullet}</w:numPicBullet><w:abstractNum w:abstractNumId=\"0\"><w:lvl w:ilvl=\"0\"><w:numFmt w:val=\"bullet\"/><w:lvlText w:val=\"\u{f0b7}\"/><w:lvlPicBulletId w:val=\"4\"/></w:lvl></w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num></w:numbering>").into_bytes());
+        q.set("word/_rels/numbering.xml.rels", format!("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"p\" Type=\"{R}/image\" Target=\"media/b.png\"/></Relationships>").into_bytes());
+        q.set("word/media/b.png", png.to_vec());
+        let rels = String::from_utf8(q.part("word/_rels/document.xml.rels").unwrap().to_vec()).unwrap();
+        if !rels.contains("numbering.xml") {
+            q.set("word/_rels/document.xml.rels", rels.replace("</Relationships>", &format!("<Relationship Id=\"rIdN\" Type=\"{R}/numbering\" Target=\"numbering.xml\"/></Relationships>")).into_bytes());
+        }
+        let e = Editor::new(q.write().unwrap()).unwrap();
+        let m = e.paragraph(e.start().p).unwrap().mark.clone().unwrap();
+        assert_eq!(m.text, "•");
+        m.picture.map(|o| o.width / o.height)
+    };
+    let vml = |style: &str| format!("<w:pict><v:shape style=\"{style}\"><v:imagedata r:id=\"p\"/></v:shape></w:pict>");
+    assert_eq!(read(&vml("width:18pt;height:9pt"), PNG), Some(2.));
+    assert_eq!(read("<w:drawing><wp:inline><wp:extent cx=\"5000\" cy=\"10000\"/><a:graphic><a:blip r:embed=\"p\"/></a:graphic></wp:inline></w:drawing>", PNG), Some(0.5));
+    // Without a size, or with one that makes no sense, it is a square.
+    for s in ["", "width:9000000pt;height:1pt", "width:0;height:0"] {
+        assert_eq!(read(&vml(s), PNG), Some(1.), "{s}");
+    }
+    // What is not there or is no picture leaves the sign of the text.
+    assert_eq!(read(&vml("").replace("\"p\"", "\"x\""), PNG), None);
+    assert_eq!(read(&vml(""), b"nothing"), None);
+}

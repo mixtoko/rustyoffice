@@ -206,7 +206,7 @@ fn huge_and_floating_object() {
     push_run(&mut a, o(None));
     assert!(build(&doc(vec![Block::Paragraph(a), Block::Paragraph(para("b"))])).len() == 2);
     for fitting in [Wrap::Square, Wrap::TopAndBottom, Wrap::Nothing] {
-        let an = Anchor { h: (RelativeTo::Text, Place::Aligned(1.)), v: (RelativeTo::Text, Place::Offset(0.)), fitting, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+        let an = Anchor { h: (RelativeTo::Text, Place::Aligned(1.)), v: (RelativeTo::Text, Place::Offset(0.)), fitting, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4], contour: None };
         let mut a = para(&"texto alrededor ".repeat(30));
         push_run(&mut a, o(Some(an)));
         let p = build(&doc(vec![Block::Paragraph(a), Block::Paragraph(para("fin"))]));
@@ -236,7 +236,7 @@ fn vertical_merge_across_pages() {
 #[test]
 fn floating_does_not_cover_footer() {
     let bbox = |fitting| {
-        let an = Anchor { h: (RelativeTo::Text, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(100.)), fitting, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+        let an = Anchor { h: (RelativeTo::Text, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(100.)), fitting, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4], contour: None };
         let mut a = para("a");
         push_run(&mut a, RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), width: 50., height: 100., anchor: Some(an), drawing: Drawing::Stub("IMG".into()) })));
         let d = doc(vec![Block::Paragraph(a)]);
@@ -257,7 +257,7 @@ fn floating_does_not_cover_footer() {
 /// The two lines of its paragraph do not fit at the end of the page: the picture goes with them.
 #[test]
 fn a_picture_goes_with_its_paragraph_to_the_next_page() {
-    let an = Anchor { h: (RelativeTo::Margin, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(5.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+    let an = Anchor { h: (RelativeTo::Margin, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(5.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4], contour: None };
     let picture = |lines: usize, above: usize, keep_lines: bool| {
         let mut a = para(&"ancla ".repeat(7 * lines));
         push_run(&mut a, RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), width: 20., height: 20., anchor: Some(an.clone()), drawing: Drawing::Stub("IMG".into()) })));

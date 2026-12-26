@@ -1,6 +1,6 @@
 //! Embedded objects between ODT and Word. In the model each one goes just before its picture.
 use super::dom::E;
-use super::model::{Anchor, Figure, HAlign, Image, Ins, RelH, RelV, VAlign, Wrap};
+use super::model::{Anchor, Figure, HAlign, Image, Ins, VAlign, Wrap};
 use crate::objects::Object;
 use crate::slides::model::{Color, Kind, Line, Rect, Shape};
 use std::fmt::Write;
@@ -39,16 +39,8 @@ fn place(a: &Anchor) -> (String, String) {
         VAlign::Center => "center",
         VAlign::Bottom => "bottom",
     });
-    let rh = match a.rel_h {
-        RelH::Page => "page",
-        RelH::Margin => "margin",
-        _ => "text",
-    };
-    let rv = match a.rel_v {
-        RelV::Page => "page",
-        RelV::Margin => "margin",
-        _ => "text",
-    };
+    let rh = a.rel_h.vml();
+    let rv = a.rel_v.vml();
     axis(&mut s, h, rh, "horizontal", "left", a.x);
     axis(&mut s, v, rv, "vertical", "top", a.y);
     let z = a.depth.unwrap_or(1).clamp(1, 0x7FFF_FFFF) as i64;

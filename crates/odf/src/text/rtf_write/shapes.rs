@@ -104,8 +104,8 @@ impl RtfWriter<'_> {
         self.shapes += 1;
         // A tall one leaves nothing at its sides, as in a line of its own.
         let fitting = if h > 40. { Wrap::TopAndBottom } else { Wrap::Square };
-        let inline = Anchor { x: 0., y: 0., rel_h: RelH::Character, rel_v: RelV::Line, h_align: None, v_align: None, fitting, side: WrapSide::Both, margin: [0.; 4], depth: None };
-        let a = a.unwrap_or(&inline);
+        let inline = Anchor { x: 0., y: 0., rel_h: RelH::Character, rel_v: RelV::Line, h_align: None, v_align: None, fitting, side: WrapSide::Both, margin: [0.; 4], depth: None, contour: None };
+        let a = &a.unwrap_or(&inline).clone().on_paper(&self.page, (w, h));
         // One on its side says the place it takes, around the same centre.
         let (x, y) = if turned { (a.x + (w - h) / 2., a.y + (h - w) / 2.) } else { (a.x, a.y) };
         let (w, h) = if turned { (h, w) } else { (w, h) };
@@ -132,13 +132,13 @@ impl RtfWriter<'_> {
             RelH::Page => ("page", 1),
             RelH::Margin => ("margin", 0),
             RelH::Column => ("column", 2),
-            RelH::Character => ("column", 3),
+            _ => ("column", 3),
         };
         let (bv, pv) = match a.rel_v {
             RelV::Page => ("page", 1),
             RelV::Margin => ("margin", 0),
             RelV::Paragraph => ("para", 2),
-            RelV::Line => ("para", 3),
+            _ => ("para", 3),
         };
         let wrap = match a.fitting {
             Wrap::Square => 2,

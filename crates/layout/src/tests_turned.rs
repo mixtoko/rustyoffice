@@ -175,3 +175,39 @@ fn angles_are_small() {
     }
     assert!(Angle::new(0.) == Angle::NONE && std::mem::size_of::<PageText>() <= 48);
 }
+
+/// The margins are the room between the edge of the paper and the text; that of inside is on the left
+/// in the odd pages, and on the right in the even ones.
+#[test]
+fn an_object_in_a_margin_of_the_page() {
+    let place = |k: &str, from: &str, at: &str| format!("<wp:position{k} relativeFrom='{from}'>{at}</wp:position{k}>");
+    let off = |v: f32| format!("<wp:posOffset>{}</wp:posOffset>", (v * PT) as i64);
+    let boxed = |h: String, v: String| {
+        let d = drawing(&shape([0., 0., 200., 80.], "", "", &para("In")));
+        let i = d.find("<wp:positionH").unwrap();
+        let j = d.find("<wp:extent").unwrap();
+        format!("{}{h}{v}{}", &d[..i], &d[j..])
+    };
+    // 600 × 800 points, with margins of 50.
+    let at = |body: &str, page: usize| {
+        let p = layout(&doc(body), &mut Fonts::default());
+        let b = p[page].objects.iter().find(|o| o.floating).unwrap().bbox;
+        (b[0], b[1])
+    };
+    for (h, v, x, y) in [
+        ("leftMargin", "topMargin", 10., 20.),
+        ("rightMargin", "bottomMargin", 560., 720.),
+        ("insideMargin", "insideMargin", 10., 20.),
+        ("outsideMargin", "outsideMargin", 560., 720.),
+    ] {
+        // One at the foot is brought back to the paper.
+        let up = if y > 700. { -50. } else { 20. };
+        let y = if y > 700. { 700. } else { y };
+        near(at(&boxed(place("H", h, &off(10.)), place("V", v, &off(up))), 0), (x, y));
+    }
+    let centred = boxed(place("H", "rightMargin", "<wp:align>center</wp:align>"), place("V", "topMargin", "<wp:align>bottom</wp:align>"));
+    near(at(&centred, 0), (475., -30.));
+    let second = |from: &str| format!("<w:p><w:r><w:br w:type='page'/></w:r></w:p>{}", boxed(place("H", from, &off(10.)), place("V", "page", &off(100.))));
+    near(at(&second("insideMargin"), 1), (560., 100.));
+    near(at(&second("outsideMargin"), 1), (10., 100.));
+}

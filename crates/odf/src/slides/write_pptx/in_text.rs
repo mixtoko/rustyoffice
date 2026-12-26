@@ -103,7 +103,7 @@ fn write_shape(x: &mut Xml, f: &Shape, h: &mut dyn Host, numbers: &HashMap<u32, 
             }
             x.raw("<a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr>");
             xfrm(x, &f.bbox, "a:xfrm");
-            x.raw("<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>");
+            x.raw(&super::super::look::pptx_outline(&f.look));
             looks(x, f, h);
             x.raw("</pic:spPr></pic:pic>");
         }

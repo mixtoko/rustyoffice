@@ -1,11 +1,12 @@
 //! Tables on slides: choosing several cells by dragging over them, merging and splitting, and the
 //! dialog of style, borders, fill and margins.
+use super::super::dialog::docked::{named, narrow_rows};
 use super::super::dialog::{number, Act, Content, Control, Dialog};
 use super::super::measures;
 use super::objects::{cm, obj, trim, OpO};
 use super::*;
 use ooxml::table_styles::{self, ACCENTS, FAMILIES};
-use presentation::edit::{Border, CellChange, CellRange, TableLook};
+use presentation::edit::{Border, CellChange, CellRange, TableLook, DASHES};
 
 const TABS: u8 = 1;
 const FAMILY: u8 = 10;
@@ -21,6 +22,11 @@ const ANCHOR: u8 = 25;
 const MARGIN: u8 = 26;
 const ROWS: u8 = 30;
 const COLS: u8 = 31;
+/// One check box for each side: left, right, top, bottom, between rows and between columns.
+const SIDES: u8 = 32;
+const KIND: u8 = 38;
+/// The entry of `LINES` with a check box for each side.
+const LOOSE: usize = 5;
 const WIDTHS: [f32; 8] = [0.25, 0.5, 0.75, 1., 1.5, 2.25, 3., 4.5];
 
 /// Cells chosen by dragging, while writing in a table: from one to another.
@@ -33,7 +39,7 @@ pub(in crate::ui) struct ChosenCells {
 
 impl SlidesView {
     /// Cells chosen in the table being written in, grown to hold the merged ones whole.
-    pub(super) fn chosen_cells(&self) -> Option<(u32, CellRange)> {
+    pub(in crate::ui) fn chosen_cells(&self) -> Option<(u32, CellRange)> {
         let t = self.text.as_ref()?;
         let c = self.extra.cells.filter(|c| c.shape == t.shape)?;
         let mut g = CellRange::new(c.from, c.to);
@@ -76,7 +82,7 @@ impl SlidesView {
         Some((id, CellRange { row: c.row, col: c.col, last_row: c.row + c.rows.max(1) - 1, last_col: c.col + c.cols.max(1) - 1 }))
     }
     /// The table that is chosen or written in.
-    fn a_table(&self) -> Option<u32> {
+    pub(super) fn a_table(&self) -> Option<u32> {
         self.text.as_ref().map(|t| t.shape).or(self.sel.first().copied()).filter(|id| self.shape(*id).is_some_and(|f| !f.cells.is_empty()))
     }
     /// Texts a format order changes in a table: the chosen cells, or all if it is chosen whole.
@@ -133,8 +139,14 @@ struct TableFormat {
     clean: bool,
     fill_on: bool,
     fill: Option<u32>,
+    /// That of the cells, if they have the same.
+    filled: Option<u32>,
     lines: usize,
+    /// Those that change, with `LOOSE`.
+    sides: [bool; 6],
     width: usize,
+    /// Of `DASHES`, and after them, no line.
+    kind: usize,
     ink: u32,
     /// Where the text goes, and where it went if it is the same in all of them; 0 says nothing.
     anchor: usize,
@@ -264,7 +276,7 @@ impl App {
         let other = others.iter().position(|o| o.0.eq_ignore_ascii_case(&look.style)).map(|k| FAMILIES.len() + k);
         let (family, accent) = style.map_or((other.unwrap_or(0), 0), |s| (FAMILIES.iter().position(|f| f.1 == s.0).unwrap_or(0), s.1));
         let margins = first.map_or([7.2, 3.6, 7.2, 3.6], |c| c.text.frame.insets);
-        let what = TableFormat { page: page as usize % 2, id, range, some, known: style.is_some() || other.is_some(), others, family, accent, flags: look.flags, before: look, clean: true, fill_on: false, fill: fill.or(Some(0xDDEBF7)), lines: 0, width: 3, ink: 0, anchor, anchor0: anchor };
+        let what = TableFormat { page: page as usize % 2, id, range, some, known: style.is_some() || other.is_some(), others, family, accent, flags: look.flags, before: look, clean: true, fill_on: false, fill: fill.or(Some(0xDDEBF7)), filled: fill, lines: 0, width: 3, ink: 0, anchor, anchor0: anchor, sides: [false; 6], kind: 0 };
         self.open_dialog(Box::new(what), (0..4).map(|k| (MARGIN + k as u8, cm(margins[k]))).collect(), if page % 2 == 0 { FAMILY } else { FILL_ON });
     }
     /// Entries of a table in the right-click menu, after rows and columns.
@@ -286,17 +298,11 @@ impl App {
 fn tag(s: &str) -> Control {
     Control::Column(150., vec![vec![Control::Label(units::label(s))]])
 }
-impl Content for TableFormat {
-    fn title(&self) -> String {
-        "Formato de tabla".into()
-    }
-    fn width(&self) -> f32 {
-        540.
-    }
-    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+impl TableFormat {
+    fn rows_of(&self, page: usize, _: &Dialog) -> Vec<Vec<Control>> {
         let list = |s: &[&str]| s.iter().map(|s| crate::lang::tr(s).to_string()).collect::<Vec<_>>();
-        let mut v = vec![vec![Control::Tabs { id: TABS, options: vec!["Estilo", "Celdas"], selected: self.page }]];
-        if self.page == 0 {
+        let mut v = vec![vec![Control::Tabs { id: TABS, options: vec!["Estilo", "Celdas"], selected: page }]];
+        if page == 0 {
             v.push(vec![tag("Estilo"), Control::Dropdown { id: FAMILY, width: 200., options: list(&FAMILIES.map(|f| f.0)).into_iter().chain(self.others.iter().map(|o| o.1.clone())).collect(), selected: self.family }]);
             if self.family < 4 {
                 let names = (1..ACCENTS.len()).map(|k| trf!("Énfasis {}", k)).chain([crate::lang::tr("Texto").to_string()]).collect();
@@ -322,8 +328,21 @@ impl Content for TableFormat {
             fill.push(Control::Color { id: FILL, color: self.fill });
         }
         v.push(fill);
-        v.push(vec![tag("Bordes"), Control::Dropdown { id: LINES, width: 200., options: list(&["Sin cambios", "Todos", "Exterior", "Interior", "Ninguno"]), selected: self.lines }]);
-        if (1..4).contains(&self.lines) {
+        v.push(vec![tag("Bordes"), Control::Dropdown { id: LINES, width: 200., options: list(&["Sin cambios", "Todos", "Exterior", "Interior", "Ninguno", "Lados sueltos"]), selected: self.lines }]);
+        if self.lines == LOOSE {
+            let side = |k: usize, s: &str| Control::Column(150., vec![vec![Control::Checkbox { id: SIDES + k as u8, text: s.into(), on: self.sides[k] }]]);
+            v.push(vec![side(0, "Izquierda"), side(1, "Derecha"), side(4, "Entre filas")]);
+            v.push(vec![side(2, "Arriba"), side(3, "Abajo"), side(5, "Entre columnas")]);
+            v.push(vec![Control::Muted("Los lados sin marcar se quedan como están".into())]);
+        }
+        if matches!(self.lines, 1..=3 | LOOSE) {
+            let mut kinds = list(&DASHES.map(|d| d.0));
+            if self.lines == LOOSE {
+                kinds.push(crate::lang::tr("Ninguna").to_string());
+            }
+            v.push(vec![tag("Tipo de línea"), Control::Dropdown { id: KIND, width: 200., selected: self.kind.min(kinds.len() - 1), options: kinds }]);
+        }
+        if matches!(self.lines, 1..=3) || self.lines == LOOSE && self.kind < DASHES.len() {
             v.push(vec![tag("Grosor"), Control::Dropdown { id: WIDTH, width: 100., options: WIDTHS.iter().map(|w| format!("{} pt", trim(*w))).collect(), selected: self.width }, Control::Color { id: INK, color: Some(self.ink) }]);
         }
         v.push(vec![tag("Texto en vertical"), Control::Dropdown { id: ANCHOR, width: 200., options: list(&["Sin cambios", "Arriba", "En el centro", "Abajo"]), selected: self.anchor }]);
@@ -331,6 +350,26 @@ impl Content for TableFormat {
         v.push(pair("Margen izquierdo (cm)", MARGIN, "Margen derecho (cm)", MARGIN + 2));
         v.push(pair("Margen superior (cm)", MARGIN + 1, "Margen inferior (cm)", MARGIN + 3));
         v
+    }
+}
+impl Content for TableFormat {
+    fn title(&self) -> String {
+        "Formato de tabla".into()
+    }
+    fn width(&self) -> f32 {
+        540.
+    }
+    /// The style, and of the cells what goes without its own dialog. Another style is seen whole, as from the gallery
+    /// of the ribbon.
+    fn brief(&self, d: &Dialog) -> Vec<Vec<Control>> {
+        let mut v = narrow_rows(self.rows_of(0, d));
+        v.retain(|r| !r.iter().any(|c| matches!(c, Control::Checkbox { id: CLEAN, .. })));
+        v.push(named("Relleno", Control::Color { id: FILL, color: if self.fill_on { self.fill } else { self.filled } }));
+        v.extend(narrow_rows(self.rows_of(1, d)).into_iter().filter(|r| r.iter().any(|c| matches!(c, Control::Dropdown { id: ANCHOR, .. }))));
+        v
+    }
+    fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
+        self.rows_of(self.page, d)
     }
     fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
         match a {
@@ -340,9 +379,16 @@ impl Content for TableFormat {
             Act::Toggle(CLEAN) => self.clean = !self.clean,
             Act::Toggle(FILL_ON) => self.fill_on = !self.fill_on,
             Act::Toggle(k) if (FLAGS..FLAGS + 6).contains(&k) => self.flags[(k - FLAGS) as usize] ^= true,
-            Act::Color(FILL, c) => self.fill = c,
+            Act::Color(FILL, c) => (self.fill, self.fill_on) = (c, true),
             Act::Color(INK, c) => self.ink = c.unwrap_or(0),
-            Act::Choose(LINES, k) => self.lines = k as usize,
+            Act::Choose(LINES, k) => {
+                self.lines = k as usize;
+                if self.lines != LOOSE {
+                    self.kind = self.kind.min(DASHES.len() - 1);
+                }
+            }
+            Act::Choose(KIND, k) => self.kind = k as usize,
+            Act::Toggle(k) if (SIDES..SIDES + 6).contains(&k) => self.sides[(k - SIDES) as usize] ^= true,
             Act::Choose(WIDTH, k) => self.width = k as usize % WIDTHS.len(),
             Act::Choose(ANCHOR, k) => self.anchor = k as usize,
             _ => {}
@@ -358,12 +404,16 @@ impl Content for TableFormat {
         let style = if style.eq_ignore_ascii_case(&self.before.style) { self.before.style.clone() } else { style };
         let look = TableLook { style, flags: self.flags };
         let mut c = CellChange { fill: self.fill_on.then_some(self.fill), ..Default::default() };
-        let line: Border = (self.lines < 4).then_some((WIDTHS[self.width], self.ink));
+        let line: Border = (self.lines != 4 && self.kind < DASHES.len()).then_some((WIDTHS[self.width], self.ink, self.kind as u8));
         if matches!(self.lines, 1 | 2 | 4) {
             c.outside = [Some(line); 4];
         }
         if matches!(self.lines, 1 | 3 | 4) {
             c.inside = [Some(line); 2];
+        }
+        if self.lines == LOOSE {
+            let side = |k: usize| self.sides[k].then_some(line);
+            (c.outside, c.inside) = ([0, 1, 2, 3].map(side), [4, 5].map(side));
         }
         c.anchor = self.anchor.checked_sub(1).filter(|_| self.anchor != self.anchor0).map(|k| k as u8);
         let first = app.slides().and_then(|v| v.shape(self.id)?.cells.iter().find(|c| self.range.holds(c.row, c.col)).map(|c| c.text.frame.insets)).unwrap_or_default();
@@ -524,6 +574,32 @@ mod tests {
         b.app.key(Key::Delete, Mods::default(), None);
         assert_eq!(count(&mut b, id), 9);
         assert!(b.app.slides().unwrap().chosen_cells().is_some());
+    }
+    /// One side of the table and the lines between its rows, each of its own kind, and one taken away.
+    #[test]
+    fn loose_sides() {
+        let (mut b, _) = bench();
+        let change = |b: &mut Bench, sides: &[u8], kind: u16| {
+            b.app.make(obj(OpO::TableDialog(1)));
+            b.app.dialog_action(Act::Choose(LINES, LOOSE as u16));
+            for s in sides {
+                b.app.dialog_action(Act::Toggle(SIDES + s));
+            }
+            b.app.dialog_action(Act::Choose(KIND, kind));
+            b.paint();
+            b.app.dialog_action(Act::Accept);
+            assert!(b.app.dialog.is_none());
+            let mut q = ooxml::Package::from_bytes(b.app.tabs[0].bytes().unwrap()).unwrap();
+            let s = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
+            ["lnL", "lnR", "lnT", "lnB"].map(|k| {
+                let of = |v: &str| s.split(&format!("<a:{k} ")).skip(1).filter(|x| x.split("</a:ln").next().unwrap().contains(v)).count();
+                [of("dash\""), of("sysDot"), of("noFill")]
+            })
+        };
+        assert_eq!(change(&mut b, &[3], 2), [[0; 3], [0; 3], [0; 3], [3, 0, 0]]);
+        // Between rows: below the first two and above the last two.
+        assert_eq!(change(&mut b, &[4], 1), [[0; 3], [0; 3], [0, 6, 0], [3, 6, 0]]);
+        assert_eq!(change(&mut b, &[3, 0], DASHES.len() as u16), [[0, 0, 3], [0; 3], [0, 6, 0], [0, 6, 3]]);
     }
     #[test]
     fn dialog() {

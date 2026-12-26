@@ -1,4 +1,5 @@
 //! ODT (and OTT, and the flat ODT `.fodt`) to the neutral model.
+use ooxml::contour::Contour;
 use ooxml::light_sort::LightSort as _;
 use super::dom::{self, E, H};
 use super::indents::{Indents, To};
@@ -100,7 +101,7 @@ pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, Str
         Some(Err(f)) => l.doc.foreign_citations = Some(f),
         None => {}
     }
-    l.doc.forms_only = setting(&settings, "ProtectForm") == Some(true);
+    l.doc.protection = super::protection::from_odt(&|n| item(&settings, n));
     l.read_all(&styles)?;
     if cut {
         l.doc.warn(crate::CUT);
@@ -166,6 +167,8 @@ struct Ctx {
 }
 
 struct Reader<'a> {
+    /// The `draw:stroke-dash` by name, once a picture asks for one.
+    dashes: std::cell::OnceCell<HashMap<&'a str, &'a E>>,
     /// Some line is glued to a shape.
     joined: bool,
     /// The boxes whose text goes on in others, once there is a box.
@@ -210,6 +213,8 @@ struct Reader<'a> {
     last: HashMap<usize, u32>,
     next_inst: u32,
     media: HashMap<String, usize>,
+    /// Pixels that may still be looked at to find the outline of pictures that do not bring theirs.
+    outlined: u64,
     /// Pictures that stand for an object: the one they were, if any, and what they are of.
     stand_ins: HashMap<ooxml::stand_in::Key, usize>,
     signatures: ooxml::signature_line::Pictures<usize>,
@@ -319,6 +324,7 @@ fn right_to_left(x: &E) -> bool {
 impl<'a> Reader<'a> {
     fn new(content: &'a E, styles: &'a E, meta: &'a E, q: Option<ooxml::Package>) -> Reader<'a> {
         let mut l = Reader {
+            outlined: 100_000_000,
             chains: None,
             styles,
             absolute_tabs: false,
@@ -332,6 +338,7 @@ impl<'a> Reader<'a> {
             bytes: None,
             shapes: None,
             joined: false,
+            dashes: Default::default(),
             content,
             meta,
             fonts: HashMap::new(),
@@ -406,6 +413,11 @@ impl<'a> Reader<'a> {
         }
         if let Some(s) = styles.child("office:styles") {
             l.doc.theme = s.path(&["loext:theme", "loext:theme-colors"]).map(|c| crate::theme_color::colors(c.elems().filter_map(|x| Some((x.attr("loext:name")?, x.attr("loext:color")?)))));
+            let shapes = s.elems().find(|x| x.n == "style:default-style" && x.attr("style:family") == Some("graphic")).and_then(|x| x.child("style:graphic-properties"));
+            l.doc.new_shapes = shapes.and_then(|p| {
+                let of = |w: &str| p.elems().filter_map(|x| crate::theme_color::of(&x.n, &|k| x.attr(k), x.elems().filter_map(|t| Some((t.attr("loext:type")?, t.attr("loext:value")?))))).find(|m| m.0 == w).map(|m| m.1);
+                crate::slides::NewShapes::from_default(&|k| p.attr(&format!("{}:{k}", if k.starts_with("stroke-") { "svg" } else { "draw" })), &of)
+            });
             for x in s.elems() {
                 match x.n.as_str() {
                     "style:style" => {
@@ -2208,8 +2220,10 @@ impl<'a> Reader<'a> {
         if t.attr("ro:float").is_some() || !["fo:border", "fo:background-color", "fo:padding"].iter().all(|k| bare(k)) {
             return None;
         }
+        let size = ["svg:width", "svg:height"].map(|k| f.attr(k).and_then(length).unwrap_or(0.));
+        let size = (size[0], size[1]);
         let never_over = self.graphic(f).iter().find_map(|s| s.child("style:graphic-properties")?.attr("loext:allow-overlap")) == Some("false");
-        let mut r = super::floating_tables::Float::from_anchor(&self.anchor_of(f)?)?;
+        let mut r = super::floating_tables::Float::from_anchor(&self.anchor_of(f)?.on_paper(&self.page, size))?;
         r.never_over = never_over;
         Some(r)
     }
@@ -2228,8 +2242,13 @@ impl<'a> Reader<'a> {
         }
         {
             let page = anchor_type == "page";
+            let turns = matches!(ga("style:horizontal-pos"), Some("inside" | "outside" | "from-inside"));
             let rel_h = match ga("style:horizontal-rel") {
-                Some("page" | "page-start-margin" | "page-end-margin") => RelH::Page,
+                Some("page") => RelH::Page,
+                Some("page-start-margin") if turns => RelH::Inside,
+                Some("page-end-margin") if turns => RelH::Outside,
+                Some("page-start-margin") => RelH::StartMargin,
+                Some("page-end-margin") => RelH::EndMargin,
                 Some("page-content") => RelH::Margin,
                 Some("char") => RelH::Character,
                 // For LibreOffice the "paragraph" of a frame of the page is the page.
@@ -2238,9 +2257,11 @@ impl<'a> Reader<'a> {
                 None if page => RelH::Page,
                 None => RelH::Column,
             };
-            let rel_v = match ga("style:vertical-rel") {
+            let rel_v = match chain.iter().find_map(|p| p.attr("style:vertical-rel").or(p.attr("loext:vertical-rel"))) {
                 Some("page") => RelV::Page,
                 Some("page-content") => RelV::Margin,
+                Some("page-content-top") => RelV::TopMargin,
+                Some("page-content-bottom") => RelV::BottomMargin,
                 Some("line" | "char" | "baseline" | "text") => RelV::Line,
                 Some(_) => RelV::Paragraph,
                 None if page => RelV::Page,
@@ -2270,26 +2291,14 @@ impl<'a> Reader<'a> {
                 Some("dynamic" | "biggest") => WrapSide::Largest,
                 _ => WrapSide::Both,
             };
+            let contour = (fitting == Wrap::Square && ga("style:wrap-contour") == Some("true")).then(|| {
+                let through = ga("style:wrap-contour-mode") == Some("full");
+                let own = f.child("draw:contour-polygon").and_then(|c| Contour::of_odf(c.attr("svg:viewBox")?, c.attr("draw:points")?, through, c.attr("draw:recreate-on-edit") == Some("false")));
+                Arc::new(own.unwrap_or(Contour { through, ..Contour::whole() }))
+            });
             let margin = ["fo:margin-top", "fo:margin-bottom", "fo:margin-left", "fo:margin-right"].map(|k| ga(k).or(ga("fo:margin")).and_then(length).unwrap_or(0.).max(0.));
-            let mut x = f.attr("svg:x").and_then(length).unwrap_or(0.);
-            let mut h_align = h_align;
-            // Inside a margin of the page, that Word measures from the edge of the paper.
-            let margin_h = match ga("style:horizontal-rel") {
-                Some("page-start-margin") => Some((0., self.page.margin[3] + self.page.gutter)),
-                Some("page-end-margin") => Some((self.page.width - self.page.margin[1], self.page.margin[1])),
-                _ => None,
-            };
-            if let Some((from, room)) = margin_h {
-                let free = room - f.attr("svg:width").and_then(length).unwrap_or(0.);
-                x = from
-                    + match h_align.take() {
-                        Some(HAlign::Left) => 0.,
-                        Some(HAlign::Center) => free / 2.,
-                        Some(HAlign::Right) => free,
-                        None => x,
-                    };
-            }
-            Some(Anchor { x, y: f.attr("svg:y").and_then(length).unwrap_or(0.), rel_h, rel_v, h_align, v_align, fitting, side, margin, depth: f.attr("draw:z-index").and_then(|v| v.parse().ok()) })
+            let x = f.attr("svg:x").and_then(length).unwrap_or(0.);
+            Some(Anchor { x, y: f.attr("svg:y").and_then(length).unwrap_or(0.), rel_h, rel_v, h_align, v_align, fitting, side, margin, depth: f.attr("draw:z-index").and_then(|v| v.parse().ok()), contour })
         }
     }
 
@@ -2449,9 +2458,28 @@ impl<'a> Reader<'a> {
         // Turned, flipped or with a line around, it is more than a picture.
         let turned = f.attr("draw:transform").and_then(|t| turn_of(t, width, height));
         let flipped = ["horizontal", "vertical"].map(|k| !washout && ga("style:mirror").is_some_and(|v| v.split(' ').any(|v| v == k)));
-        let drawn = ga("fo:border").and_then(border).map(|b| (b.width, b.color)).or_else(|| {
+        use crate::slides::model::DashStyle;
+        let of_border = |b: Border| {
+            let dash = match b.style {
+                BorderStyle::Points => DashStyle::Point,
+                BorderStyle::Dashed => DashStyle::Dash,
+                BorderStyle::Simple | BorderStyle::Double => DashStyle::Solid,
+            };
+            (b.whole(), b.color, dash, 1.)
+        };
+        let drawn = ga("fo:border").and_then(border).map(of_border).or_else(|| {
             let color = ga("svg:stroke-color").and_then(hex)?;
-            (ga("draw:stroke") == Some("solid")).then(|| (ga("svg:stroke-width").and_then(length).unwrap_or(0.75), color))
+            let width = ga("svg:stroke-width").and_then(length).unwrap_or(0.75).clamp(0., 100.);
+            let dash = match ga("draw:stroke")? {
+                "solid" => DashStyle::Solid,
+                "dash" => {
+                    let d = ga("draw:stroke-dash").and_then(|n| self.dash_named(n));
+                    d.map_or(DashStyle::Dash, |d| crate::slides::read_odp::dash_of(&|k| d.attr(k), (width as f64 * 12_700.) as i64))
+                }
+                _ => return None,
+            };
+            let alpha = ga("svg:stroke-opacity").and_then(|v| v.strip_suffix('%').map_or_else(|| v.parse::<f32>().ok(), |p| p.parse::<f32>().ok().map(|p| p / 100.)));
+            Some((width, color, dash, alpha.filter(|a| a.is_finite()).unwrap_or(1.).clamp(0., 1.)))
         });
         let mut anchor = anchor;
         // That of a drawing says its place in the turn; a picture of a text turns where it is.
@@ -2461,12 +2489,29 @@ impl<'a> Reader<'a> {
         }
         let natural = |m: &(String, Vec<u8>)| crate::slides::dimensions(&m.1).map(|(w, h, x, y)| (w as f64 / x * 72., h as f64 / y * 72.));
         let clip = ga("fo:clip").filter(|_| !washout).and_then(|c| clip_of(c, self.doc.media.get(middle).and_then(natural)?));
+        // That of the file is of the whole picture; if it has none, it goes round what is seen of it.
+        if let Some(c) = anchor.as_mut().and_then(|a| a.contour.as_mut()) {
+            let clip = clip.map_or([0.; 4], |c| c.map(|v| v as f32));
+            let found = if f.child("draw:contour-polygon").is_some() {
+                c.cropped(clip)
+            } else {
+                let left = &mut self.outlined;
+                self.doc.media.get(middle).and_then(|m| {
+                    let (w, h) = render::image_read::dimensions(&m.1)?;
+                    *left = left.checked_sub((w as u64 * h as u64).max(10_000))?;
+                    Contour::new(render::silhouette::of_picture(&m.1, clip)?, c.through, false)
+                })
+            };
+            if let Some(found) = found {
+                *c = Arc::new(found);
+            }
+        }
         if clip.is_some() || !washout && (turned.is_some() || flipped != [false; 2] || drawn.is_some()) {
             use crate::slides::model::{Color, Kind, Line, Rect, Shape};
             let clip = clip.unwrap_or_default();
             let emu = |v: f32| (v as f64 * 12_700.) as i64;
             let bbox = Rect { w: emu(width), h: emu(height), rot: turned.map_or(0., |t| t.0), fh: flipped[0], fv: flipped[1], ..Default::default() };
-            let line = drawn.and_then(|(w, c)| Some(Line { color: Some(Color { rgb: u32::from_str_radix(&c, 16).ok()?, alpha: 1., auto: false }), width: emu(w), ..Default::default() }));
+            let line = drawn.and_then(|(w, c, dash, alpha)| Some(Line { color: Some(Color { rgb: u32::from_str_radix(&c, 16).ok()?, alpha, auto: false }), width: emu(w), dash, ..Default::default() }));
             let seen = crate::slides::look::Look { seen: look, ..Default::default() };
             let shape = Shape { name: super::model::picture_name(f.attr("draw:name").unwrap_or("")), bbox, line, look: seen, map, description: Some(description).filter(|d| !d.is_empty()), ..Shape::fresh(Kind::Image { middle, clip }) };
             return Some(Ins::Figure(Box::new(Figure { shape, charts: vec![], texts: vec![], anchor, room: [0.; 4], kept: Default::default() })));
@@ -2474,6 +2519,11 @@ impl<'a> Reader<'a> {
         let name = if washout { String::new() } else { super::model::picture_name(f.attr("draw:name").unwrap_or("")) };
         let im = Image { middle, width, height, anchor, rise: 0., name, description, washout, look, signature: None, map, kept: Default::default() };
         Some(Ins::Image(im))
+    }
+
+    fn dash_named(&self, n: &str) -> Option<&'a E> {
+        let all = || self.styles.child("office:styles").into_iter().flat_map(|s| s.children("draw:stroke-dash")).filter_map(|d| Some((d.attr("draw:name")?, d))).collect();
+        self.dashes.get_or_init(all).get(n).copied()
     }
 
     /// A line to sign on. The picture LibreOffice gives it is an SVG, which Word does not show

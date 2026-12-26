@@ -631,6 +631,10 @@ pub(super) fn still(a: &Anim, click: usize, films: &Films, w: usize, h: usize, p
     Map { w, h, px }
 }
 
+fn e_size(app: &mut App, k: usize) -> Option<(f32, f32)> {
+    Some(app.show_view()?.editor.as_ref()?.size_of(k))
+}
+
 impl App {
     /// The target of the topmost link at a point of the show, if it is in sight.
     pub(super) fn show_link(&mut self, x: f32, y: f32) -> Option<Arc<str>> {
@@ -663,9 +667,39 @@ impl App {
         }
         Some(l.target.clone())
     }
+    /// The slide and the sound of the topmost shape at a point of the show that makes one, if it is in sight.
+    pub(in crate::ui) fn show_spot(&mut self, x: f32, y: f32) -> Option<(usize, String)> {
+        let p = self.show.as_ref()?;
+        let (k, click, (tw, th)) = (*p.order.get(p.i)?, p.click, p.size);
+        if p.busy() || p.screen.is_some() {
+            return None;
+        }
+        // The places are looked for once in each slide: this is asked with every move of the pointer.
+        if p.extra.spots.as_ref().is_none_or(|s| s.0 != k) {
+            let e = self.show_view()?.editor.as_mut()?;
+            let sounds = e.click_sounds(k);
+            let shapes = if sounds.is_empty() { vec![] } else { e.draw(k, &mut Fonts::default()).map(|d| d.1).unwrap_or_default() };
+            let spots = shapes.iter().filter_map(|f| Some((f.id, f.bbox, sounds.iter().find(|s| s.0 == f.id)?.1 .0.clone()))).collect();
+            self.show.as_mut()?.extra.spots = Some((k, e_size(self, k)?, spots));
+        }
+        let p = self.show.as_ref()?;
+        let (_, (w, h), spots) = p.extra.spots.as_ref()?;
+        let s = (tw / w.max(1.)).min(th / h.max(1.));
+        if s <= 0. || spots.is_empty() {
+            return None;
+        }
+        let (x, y) = ((x - (tw - w * s) / 2.) / s, (y - (th - h * s) / 2.) / s);
+        let hidden = |id: u32| p.anim.as_ref().is_some_and(|a| a.k == k && !presentation::animation::visible(&a.steps, id, click));
+        let (.., rel) = spots.iter().rev().find(|(id, b, _)| x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3] && !hidden(*id))?;
+        Some((k, rel.clone()))
+    }
     /// A click on the show over a link: another slide, a move or a web page.
     pub(super) fn link_click(&mut self, x: f32, y: f32) -> Option<Option<WindowCommand>> {
-        let target = self.show_link(x, y)?;
+        let sound = self.show_spot(x, y);
+        if let Some((k, rel)) = &sound {
+            self.effect_sound(*k, rel);
+        }
+        let Some(target) = self.show_link(x, y) else { return sound.map(|_| None) };
         if ooxml::is_safe_link(&target) {
             return Some(Some(WindowCommand::OpenExternal(target.to_string())));
         }

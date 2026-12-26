@@ -68,6 +68,8 @@ pub(super) const SPACINGS: [&str; 4] = ["draw:start-line-spacing-horizontal", "d
 /// written there, to know if it is still the same.
 pub(super) const RUNS: &str = "gradient";
 /// The layers every ODF drawing has; shapes on `layout` say nothing.
+/// A shape of a text that is a picture cut to it (`ro:picture`).
+pub const PICTURE: &str = "picture";
 pub const STANDARD_LAYERS: [&str; 5] = ["layout", "background", "backgroundobjects", "controls", "measurelines"];
 /// Most layers kept (a drawing with more is hostile).
 const MAX_LAYERS: usize = 256;

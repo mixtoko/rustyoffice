@@ -1607,6 +1607,8 @@ Margen inferior (cm)	Bottom margin (cm)
 Margen izquierdo	Left margin
 Margen izquierdo (cm)	Left margin (cm)
 Margen superior	Top margin
+Margen exterior	Outside margin
+Margen interior	Inside margin
 Margen superior (cm)	Top margin (cm)
 No se pudo cambiar la página	The page could not be changed
 Números de página	Page numbers
@@ -1759,6 +1761,25 @@ No hay memoria para comprobar la contraseña	There is not enough memory to check
 la contraseña para modificar	the password to modify
 Contraseña para modificar	Password to modify
 Guardado sin protección contra cambios	Saved without protection against changes
+Todos los cambios quedan registrados, y no se pueden aceptar ni rechazar.	Every change is tracked, and they can be neither accepted nor rejected.
+Solo se pueden rellenar los campos de formulario.	Only the form fields can be filled in.
+Solo se pueden poner comentarios.	Only comments can be added.
+Solo rellenar formularios	Filling in forms only
+Solo cambios registrados	Tracked changes only
+Sin contraseña, cualquiera puede quitar la protección. No cifra el texto.	Without a password, anyone can lift the protection. It does not encrypt the text.
+Se permite	Allowed
+Quitar la protección del documento	Lift Document Protection
+Quitar la protección	Lift Protection
+Protección quitada. Falta guardar el documento	Protection lifted. The document still has to be saved
+No tiene contraseña.	It has no password.
+Es de solo lectura.	It is read-only.
+Documento protegido. Falta guardarlo	Document protected. It still has to be saved
+El documento está protegido: todos los cambios quedan registrados	The document is protected: every change is tracked
+Documento protegido: todos los cambios quedan registrados. Se quita en Herramientas > Proteger el documento	Protected document: every change is tracked. Lift it in Tools > Protect Document
+Documento protegido: solo se pueden poner comentarios. Se quita en Herramientas > Proteger el documento	Protected document: only comments can be added. Lift it in Tools > Protect Document
+Documento protegido, solo de lectura. Se quita en Herramientas > Proteger el documento	Protected document, read-only. Lift it in Tools > Protect Document
+Proteger el documento	Protect Document
+Proteger el documento…	Protect Document…
 Lo que dejes en blanco se queda como estaba.	Whatever you leave blank stays as it was.
 Permitir editar…	Enable Editing…
 Quitar la protección contra cambios	Remove Protection Against Changes
@@ -5165,6 +5186,7 @@ Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	That
 Cambiar la forma…	Change Shape…
 Cambiar la forma	Change Shape
 Convertir en imagen	Convert to Picture
+Panel de propiedades	Properties Pane
 Panel de objetos	Selection Pane
 Unir los textos en un cuadro	Join Texts into One Box
 Copiar la animación	Copy Animation
@@ -5955,6 +5977,57 @@ Fondo 2	Background 2
 Aún no se ha cambiado nada en este documento	Nothing has been changed in this document yet
 Escribir encima de lo que hay	Type over what is there
 Ir al último cambio	Go to Last Change
+Exportar diapositiva como imagen…	Export Slide as Image…
+Exportar todas como imágenes…	Export All as Images…
+Grupo {}	Group {}
+Entre columnas	Between columns
+Entre filas	Between rows
+Lados sueltos	Single sides
+Los lados sin marcar se quedan como están	Sides left unticked stay as they are
+Tipo de línea	Line type
+Audio o vídeo	Audio or video
+Marcadores…	Placeholders…
+Esta diapositiva	This slide
+Exportadas {} diapositivas junto a {}	{} slides exported next to {}
+Diapositivas con el diseño de aquí	Slides with the design used here
+Diapositivas con su diseño	Slides with their own design
+Elige algo de la lista	Choose something from the list
+Formas que se pueden cambiar	Shapes that can be edited
+Hoja de cálculo dentro de la diapositiva	Spreadsheet inside the slide
+Lo copiado ha cambiado: elige otra vez cómo pegarlo	What was copied has changed: choose again how to paste it
+No hay nada copiado que se pueda pegar aquí	Nothing copied can be pasted here
+No se ha podido pegar así: prueba con otra forma de la lista	It could not be pasted that way: try another one from the list
+Texto con su formato	Text with its formatting
+En esta presentación	In this show
+Sacar	Take Out
+Todavía no hay ninguna. Escribe un nombre, elige sus diapositivas y pulsa «Nueva».	There are none yet. Type a name, choose its slides and press “New”.
+Diseño nuevo	New Layout
+Diseños	Layouts
+Para poner un enlace, elige un sitio de la diapositiva	To add a link, choose a place on the slide
+Forma predeterminada	Default Shape
+Usar como forma predeterminada	Set as Default Shape
+Las próximas formas de este documento serán como esta	The next shapes of this document will look like this one
+Las próximas líneas de este documento serán como esta	The next lines of this document will look like this one
+Los próximos cuadros de texto de este documento serán como este	The next text boxes of this document will look like this one
+Márgenes de todas las páginas	Margins of all pages
+los márgenes son números, como 1,5	margins are numbers, like 1.5
+Posición de las guías…	Guide positions…
+Posición (cm)	Position (cm)
+Se mide desde la izquierda o desde arriba de la página	Measured from the left or the top of the page
+Todavía no hay ninguna: escribe dónde va y pulsa «Añadir».	There are none yet: type where it goes and press “Add”.
+Repetirlo hasta el siguiente sonido	Repeat it until the next sound
+Copia guardada en {0}: el archivo pasa de {1} a {2}	Copy saved to {0}: the file goes from {1} to {2}
+El archivo entero	The whole file
+No hay nada que quitar con estas opciones	There is nothing to remove with these options
+Quitar las diapositivas ocultas	Remove hidden slides
+Quitar las notas del orador	Remove speaker notes
+Quitar los patrones y diseños sin usar	Remove unused masters and layouts
+Se quitan	Removed
+pasa de {0} a {1}	goes from {0} to {1}
+{0} patrones y diseños, {1} diapositivas ocultas y las notas de {2}	{0} masters and layouts, {1} hidden slides and the notes of {2}
+Ese nombre ya es el de «{}»	That name is already used by “{}”
+Nombre corto (opcional)	Short name (optional)
+Del borde al texto (cm; vacío: como está)	From border to text (cm; empty: as it is)
 Un título del documento	A heading of the document
 Un marcador	A bookmark
 El documento no tiene títulos	The document has no headings
@@ -5969,6 +6042,7 @@ Guardado, pero ahora no se corrige al escribir: está desactivado en las opcione
 Desde ahora, «{}» se corrige a «{}» al escribir	From now on, “{}” is corrected to “{}” while typing
 Revisar también las palabras en MAYÚSCULAS	Also check words in UPPERCASE
 Revisar también las palabras con números	Also check words with numbers
+Dos tonos	Two tones
 preferencias::General	General
 preferencias::Aspecto	Appearance
 preferencias::Escritura	Writing

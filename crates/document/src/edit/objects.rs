@@ -178,6 +178,10 @@ fn color_of(x: Option<&Elem>) -> Option<u32> {
     s.child("srgbClr").and_then(|c| u32::from_str_radix(&c.attr("val")?, 16).ok())
 }
 pub(super) const ANCHOR_ORDER: &[&str] = &["simplePos", "positionH", "positionV", "extent", "effectExtent", "wrapNone", "wrapSquare", "wrapTight", "wrapThrough", "wrapTopAndBottom", "docPr", "cNvGraphicFramePr", "graphic"];
+/// Puts how the text goes round an object where it has to be in its `wp:anchor`.
+pub(super) fn insert_wrap(m: &mut Elem, x: Elem) {
+    insert(m, x, ANCHOR_ORDER);
+}
 const FILLS: [&str; 6] = ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"];
 const LINE_ORDER: &[&str] = &["noFill", "solidFill", "gradFill", "pattFill", "prstDash", "custDash", "round", "bevel", "miter", "headEnd", "tailEnd", "extLst"];
 const SPPR_ORDER: &[&str] = &["xfrm", "custGeom", "prstGeom", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "ln", "effectLst", "effectDag", "scene3d", "sp3d", "extLst"];
@@ -451,6 +455,10 @@ impl Editor {
         let n = self.max_docpr() + 1;
         self.with_drawing(sel, id, |e, d| {
             let m = frame(d).ok_or("dibujo no válido")?.clone();
+            // One that already follows an outline keeps it.
+            if how == Wrapper::Narrow && wrapper_of(&m) == how {
+                return Ok(());
+            }
             let mut new = if how == Wrapper::Inline {
                 if m.is("inline") {
                     return Ok(());
@@ -681,6 +689,14 @@ impl Editor {
         let (w, h) = (before.width * kx, before.height * ky);
         self.with_drawing(sel, id, |e, d| {
             let m = frame_mut(d).ok_or("dibujo no válido")?;
+            // What the text goes round stays on the same part of the picture.
+            let followed = ooxml::contour::Contour::of_anchor(&m.to_node()).filter(|c| !c.is_whole());
+            if let (Some(c), Some(w)) = (followed.and_then(|c| c.uncropped(a).cropped(r)), ["wrapTight", "wrapThrough"].into_iter().find(|k| m.child(k).is_some())) {
+                let side = m.child(w).and_then(|w| w.attr("wrapText")).unwrap_or_else(|| "bothSides".into());
+                let x = e.tree.from_text(&c.word(&m.prefix().to_string(), &ooxml::tree::escape(&side)));
+                m.remove(w);
+                insert(m, x, ANCHOR_ORDER);
+            }
             for x in [m.child_mut("extent")].into_iter().flatten() {
                 x.set_attr("cx", &emu(w));
                 x.set_attr("cy", &emu(h));
@@ -785,13 +801,18 @@ impl Editor {
         let xml = format!(
             "<w:drawing xmlns:wp=\"{WP}\" xmlns:a=\"{A}\" xmlns:wps=\"{WPS}\"><wp:anchor distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\" simplePos=\"0\" relativeHeight=\"{}\" behindDoc=\"{behind}\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"{rel_x}\"><wp:posOffset>{pos_x}</wp:posOffset></wp:positionH><wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>{pos_y}</wp:posOffset></wp:positionV><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{fitting}<wp:docPr id=\"{n}\" name=\"{name} {n}\"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri=\"{WPS}\"><wps:wsp>{}<wps:spPr><a:xfrm{flip}><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"{geo}\"><a:avLst/></a:prstGeom>{fill}{ln}</wps:spPr>{paragraphs}{body}</wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing>",
             251_658_240 + n,
-            if f.kind == ShapeKind::Line { "<wps:cNvCnPr/>" } else { "<wps:cNvSpPr/>" },
+            match f.kind {
+                ShapeKind::Line => "<wps:cNvCnPr/>",
+                ShapeKind::TextBox => "<wps:cNvSpPr txBox=\"1\"/>",
+                _ => "<wps:cNvSpPr/>",
+            },
             cx = emu(w),
             cy = emu(h),
             rel_x = if f.x.is_some() { self.placed_from(sel.1.p) } else { "column" },
             pos_x = emu(f.x.unwrap_or(0.).clamp(-2000., 4000.)),
             pos_y = emu(f.y.clamp(-4000., 4000.)),
         );
+        let xml = self.as_usual(xml);
         self.insert_drawing(sel, &xml)
     }
     /// Room for something put in the line, in points: that of the text of the first section.

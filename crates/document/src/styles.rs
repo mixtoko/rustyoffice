@@ -38,13 +38,9 @@ pub fn shadow(n: &Node, t: &Theme) -> Option<Color> {
             .or_else(|| n.attr(dir).and_then(hex))
     };
     let background = con("themeFill", "fill", "themeFillTint", "themeFillShade");
-    match n.attr("val") {
-        Some("solid") => con("themeColor", "color", "themeTint", "themeShade").or(Some(0)),
-        Some(p) if p.starts_with("pct") => {
-            let k = p[3..].parse::<f64>().unwrap_or(0.) / 100.;
-            Some(mix(background.unwrap_or(0xFFFFFF), n.attr("color").and_then(hex).unwrap_or(0), k))
-        }
-        _ => background,
+    match n.attr("val").and_then(ooxml::shade::ink) {
+        Some(k) => Some(ooxml::shade::blend(k, con("themeColor", "color", "themeTint", "themeShade"), background)),
+        None => background,
     }
 }
 

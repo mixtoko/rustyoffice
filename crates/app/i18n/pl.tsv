@@ -1566,6 +1566,8 @@ Margen inferior (cm)	Dolny margines (cm)
 Margen izquierdo	Lewy margines
 Margen izquierdo (cm)	Lewy margines (cm)
 Margen superior	Górny margines
+Margen exterior	Margines zewnętrzny
+Margen interior	Margines wewnętrzny
 Margen superior (cm)	Górny margines (cm)
 No se pudo cambiar la página	Nie udało się zmienić strony
 Números de página	Numery stron
@@ -1717,6 +1719,25 @@ No hay memoria para comprobar la contraseña	Za mało pamięci, aby sprawdzić h
 la contraseña para modificar	hasło do modyfikacji
 Contraseña para modificar	Hasło do modyfikacji
 Guardado sin protección contra cambios	Zapisano bez ochrony przed zmianami
+Todos los cambios quedan registrados, y no se pueden aceptar ni rechazar.	Wszystkie zmiany są śledzone i nie można ich przyjąć ani odrzucić.
+Solo se pueden rellenar los campos de formulario.	Można wypełniać tylko pola formularza.
+Solo se pueden poner comentarios.	Można tylko dodawać komentarze.
+Solo rellenar formularios	Tylko wypełnianie formularzy
+Solo cambios registrados	Tylko śledzone zmiany
+Sin contraseña, cualquiera puede quitar la protección. No cifra el texto.	Bez hasła każdy może usunąć ochronę. Tekst nie jest szyfrowany.
+Se permite	Dozwolone
+Quitar la protección del documento	Usuń ochronę dokumentu
+Quitar la protección	Usuń ochronę
+Protección quitada. Falta guardar el documento	Ochrona usunięta. Dokument trzeba jeszcze zapisać
+No tiene contraseña.	Nie ma hasła.
+Es de solo lectura.	Jest tylko do odczytu.
+Documento protegido. Falta guardarlo	Dokument chroniony. Trzeba go jeszcze zapisać
+El documento está protegido: todos los cambios quedan registrados	Dokument jest chroniony: wszystkie zmiany są śledzone
+Documento protegido: todos los cambios quedan registrados. Se quita en Herramientas > Proteger el documento	Dokument chroniony: wszystkie zmiany są śledzone. Ochronę usuwa się w Narzędzia > Chroń dokument
+Documento protegido: solo se pueden poner comentarios. Se quita en Herramientas > Proteger el documento	Dokument chroniony: można tylko dodawać komentarze. Ochronę usuwa się w Narzędzia > Chroń dokument
+Documento protegido, solo de lectura. Se quita en Herramientas > Proteger el documento	Dokument chroniony, tylko do odczytu. Ochronę usuwa się w Narzędzia > Chroń dokument
+Proteger el documento	Chroń dokument
+Proteger el documento…	Chroń dokument…
 Lo que dejes en blanco se queda como estaba.	Pola pozostawione puste zachowają poprzednie ustawienie.
 Permitir editar…	Zezwól na edycję…
 Quitar la protección contra cambios	Usuń ochronę przed zmianami
@@ -5100,6 +5121,7 @@ Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	To s
 Cambiar la forma…	Zmień kształt…
 Cambiar la forma	Zmień kształt
 Convertir en imagen	Zamień na obraz
+Panel de propiedades	Okienko właściwości
 Panel de objetos	Okienko zaznaczenia
 Unir los textos en un cuadro	Połącz teksty w jedno pole
 Copiar la animación	Kopiuj animację
@@ -5889,6 +5911,57 @@ Fondo 2	Tło 2
 Aún no se ha cambiado nada en este documento	W tym dokumencie nic jeszcze nie zmieniono
 Escribir encima de lo que hay	Pisanie w miejscu istniejącego tekstu
 Ir al último cambio	Przejdź do ostatniej zmiany
+Exportar diapositiva como imagen…	Eksportuj slajd jako obraz…
+Exportar todas como imágenes…	Eksportuj wszystkie jako obrazy…
+Grupo {}	Grupa {}
+Entre columnas	Między kolumnami
+Entre filas	Między wierszami
+Lados sueltos	Wybrane krawędzie
+Los lados sin marcar se quedan como están	Niezaznaczone krawędzie pozostają bez zmian
+Tipo de línea	Rodzaj linii
+Audio o vídeo	Dźwięk lub wideo
+Marcadores…	Symbole zastępcze…
+Esta diapositiva	Ten slajd
+Exportadas {} diapositivas junto a {}	Wyeksportowane slajdy: {}, obok {}
+Diapositivas con el diseño de aquí	Slajdy z tutejszym projektem
+Diapositivas con su diseño	Slajdy z własnym projektem
+Elige algo de la lista	Wybierz coś z listy
+Formas que se pueden cambiar	Kształty, które można edytować
+Hoja de cálculo dentro de la diapositiva	Arkusz wewnątrz slajdu
+Lo copiado ha cambiado: elige otra vez cómo pegarlo	Skopiowana zawartość się zmieniła: wybierz ponownie, jak ją wkleić
+No hay nada copiado que se pueda pegar aquí	Nie skopiowano niczego, co można tu wkleić
+No se ha podido pegar así: prueba con otra forma de la lista	Nie udało się tak wkleić: spróbuj innej pozycji z listy
+Texto con su formato	Tekst z formatowaniem
+En esta presentación	W tym pokazie
+Sacar	Wyjmij
+Todavía no hay ninguna. Escribe un nombre, elige sus diapositivas y pulsa «Nueva».	Nie ma jeszcze żadnego. Wpisz nazwę, wybierz slajdy i naciśnij „Nowy”.
+Diseño nuevo	Nowy układ
+Diseños	Układy
+Para poner un enlace, elige un sitio de la diapositiva	Aby wstawić łącze, wybierz miejsce na slajdzie
+Forma predeterminada	Kształt domyślny
+Usar como forma predeterminada	Ustaw jako kształt domyślny
+Las próximas formas de este documento serán como esta	Następne kształty w tym dokumencie będą wyglądać jak ten
+Las próximas líneas de este documento serán como esta	Następne linie w tym dokumencie będą wyglądać jak ta
+Los próximos cuadros de texto de este documento serán como este	Następne pola tekstowe w tym dokumencie będą wyglądać jak to
+Márgenes de todas las páginas	Marginesy wszystkich stron
+los márgenes son números, como 1,5	marginesy to liczby, na przykład 1,5
+Posición de las guías…	Położenie prowadnic…
+Posición (cm)	Położenie (cm)
+Se mide desde la izquierda o desde arriba de la página	Mierzone od lewej lub od góry strony
+Todavía no hay ninguna: escribe dónde va y pulsa «Añadir».	Nie ma jeszcze żadnej: wpisz położenie i naciśnij „Dodaj”.
+Repetirlo hasta el siguiente sonido	Powtarzaj do następnego dźwięku
+Copia guardada en {0}: el archivo pasa de {1} a {2}	Kopię zapisano w {0}: plik zmienia się z {1} na {2}
+El archivo entero	Cały plik
+No hay nada que quitar con estas opciones	Przy tych opcjach nie ma czego usunąć
+Quitar las diapositivas ocultas	Usuń ukryte slajdy
+Quitar las notas del orador	Usuń notatki prelegenta
+Quitar los patrones y diseños sin usar	Usuń nieużywane wzorce i układy
+Se quitan	Zostaną usunięte
+pasa de {0} a {1}	zmienia się z {0} na {1}
+{0} patrones y diseños, {1} diapositivas ocultas y las notas de {2}	{0} wzorców i układów, {1} ukrytych slajdów i notatki z {2}
+Ese nombre ya es el de «{}»	Ta nazwa należy już do „{}”
+Nombre corto (opcional)	Krótka nazwa (opcjonalnie)
+Del borde al texto (cm; vacío: como está)	Od krawędzi do tekstu (cm; puste: bez zmian)
 Un título del documento	Nagłówek w dokumencie
 Un marcador	Zakładka
 El documento no tiene títulos	Dokument nie ma nagłówków
@@ -5903,6 +5976,7 @@ Guardado, pero ahora no se corrige al escribir: está desactivado en las opcione
 Desde ahora, «{}» se corrige a «{}» al escribir	Od teraz „{}” jest podczas pisania poprawiane na „{}”
 Revisar también las palabras en MAYÚSCULAS	Sprawdzaj też słowa pisane WIELKIMI LITERAMI
 Revisar también las palabras con números	Sprawdzaj też słowa z cyframi
+Dos tonos	Dwa odcienie
 preferencias::General	Ogólne
 preferencias::Aspecto	Wygląd
 preferencias::Escritura	Pisanie

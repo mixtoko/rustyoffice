@@ -371,13 +371,16 @@ pub fn pointed_notes(d: &Doc) -> HashMap<String, bool> {
     let mut wanted = HashSet::new();
     let mut m = HashMap::new();
     for s in &d.sections {
-        each_paragraph(&s.blocks, &mut |p| {
-            for i in &p.ins {
-                if let Ins::Field { field: Field::NoteRef(n), .. } = i {
-                    wanted.insert(n.clone());
+        let stories = [&s.page.header, &s.page.footer].into_iter().flat_map(|h| [&h.normal, &h.first_line, &h.even_pages]).flatten();
+        for b in std::iter::once(&s.blocks).chain(stories) {
+            each_paragraph(b, &mut |p| {
+                for i in &p.ins {
+                    if let Ins::Field { field: Field::NoteRef(n), .. } = i {
+                        wanted.insert(n.clone());
+                    }
                 }
-            }
-        });
+            });
+        }
     }
     if wanted.is_empty() {
         return m;
@@ -414,8 +417,11 @@ pub fn each_paragraph(b: &[Block], f: &mut dyn FnMut(&Paragraph)) {
             Block::P(p) => {
                 f(p);
                 for i in &p.ins {
-                    if let Ins::Note { body, .. } = i {
-                        each_paragraph(body, f);
+                    match i {
+                        Ins::Note { body, .. } => each_paragraph(body, f),
+                        Ins::TextBox(b) => each_paragraph(&b.blocks, f),
+                        Ins::Figure(b) => b.texts.iter().for_each(|t| each_paragraph(&t.1, f)),
+                        _ => {}
                     }
                 }
             }

@@ -446,6 +446,37 @@ pub enum RelH {
     Margin,
     Column,
     Character,
+    /// The room of the left margin and that of the right one.
+    StartMargin,
+    EndMargin,
+    /// The left margin of the odd pages and the right one of the even ones, and the other way round.
+    Inside,
+    Outside,
+}
+impl RelH {
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Page => "page",
+            Self::Margin => "margin",
+            Self::Column => "column",
+            Self::Character => "character",
+            Self::StartMargin => "leftMargin",
+            Self::EndMargin => "rightMargin",
+            Self::Inside => "insideMargin",
+            Self::Outside => "outsideMargin",
+        }
+    }
+    pub fn vml(self) -> &'static str {
+        match self {
+            Self::Page => "page",
+            Self::Margin => "margin",
+            Self::Column | Self::Character => "text",
+            Self::StartMargin => "left-margin-area",
+            Self::EndMargin => "right-margin-area",
+            Self::Inside => "inner-margin-area",
+            Self::Outside => "outer-margin-area",
+        }
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum RelV {
@@ -453,6 +484,29 @@ pub enum RelV {
     Margin,
     Paragraph,
     Line,
+    TopMargin,
+    BottomMargin,
+}
+impl RelV {
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Page => "page",
+            Self::Margin => "margin",
+            Self::Paragraph => "paragraph",
+            Self::Line => "line",
+            Self::TopMargin => "topMargin",
+            Self::BottomMargin => "bottomMargin",
+        }
+    }
+    pub fn vml(self) -> &'static str {
+        match self {
+            Self::Page => "page",
+            Self::Margin => "margin",
+            Self::Paragraph | Self::Line => "text",
+            Self::TopMargin => "top-margin-area",
+            Self::BottomMargin => "bottom-margin-area",
+        }
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum HAlign {
@@ -488,6 +542,48 @@ pub struct Anchor {
     pub margin: [f32; 4],
     /// The higher, the closer: Word's `relativeHeight`, LibreOffice's `draw:z-index`.
     pub depth: Option<u32>,
+    /// For `Square`: the text goes round this and not round the box. That of a whole box, for a shape
+    /// or a picture that is not one, is still to be found.
+    pub contour: Option<Arc<ooxml::contour::Contour>>,
+}
+impl Anchor {
+    /// The same place from the edge of the paper, if it is in one of its margins, for the formats that
+    /// do not have them: that of an odd page.
+    pub(super) fn on_paper(mut self, p: &Page, (w, h): (f32, f32)) -> Anchor {
+        let left = (0., p.margin[3] + p.gutter);
+        let right = (p.width - p.margin[1], p.margin[1]);
+        let across = match self.rel_h {
+            RelH::StartMargin | RelH::Inside => Some(left),
+            RelH::EndMargin | RelH::Outside => Some(right),
+            _ => None,
+        };
+        if let Some((from, room)) = across {
+            self.x = from
+                + match self.h_align.take() {
+                    None => self.x,
+                    Some(HAlign::Left) => 0.,
+                    Some(HAlign::Center) => (room - w) / 2.,
+                    Some(HAlign::Right) => room - w,
+                };
+            self.rel_h = RelH::Page;
+        }
+        let down = match self.rel_v {
+            RelV::TopMargin => Some((0., p.margin[0])),
+            RelV::BottomMargin => Some((p.height - p.margin[2], p.margin[2])),
+            _ => None,
+        };
+        if let Some((from, room)) = down {
+            self.y = from
+                + match self.v_align.take() {
+                    None => self.y,
+                    Some(VAlign::Top) => 0.,
+                    Some(VAlign::Center) => (room - h) / 2.,
+                    Some(VAlign::Bottom) => room - h,
+                };
+            self.rel_v = RelV::Page;
+        }
+        self
+    }
 }
 /// Word's `wrapText`, LibreOffice's `style:wrap` `parallel`, `left`, `right` and `dynamic`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -1043,6 +1139,8 @@ pub struct Doc {
     pub sections: Vec<Section>,
     /// The colours of the theme, in the order of `ooxml::theme::COLOR_NAMES`.
     pub theme: Option<[u32; 12]>,
+    /// What the shapes drawn from now on look like.
+    pub new_shapes: Option<crate::slides::NewShapes>,
     pub comments: Vec<Comment>,
     /// Name (with extension) and contents.
     pub media: Vec<(String, Vec<u8>)>,
@@ -1088,8 +1186,8 @@ pub struct Doc {
     /// The user fields, and the properties the document makes up.
     pub variables: Vec<ooxml::custom::Variable>,
     pub properties: Vec<ooxml::custom::Property>,
-    /// Only its form fields can be changed.
-    pub forms_only: bool,
+    /// What may be done to it, and its password.
+    pub protection: Option<ooxml::protection::Protection>,
     /// Of the footnotes and of the endnotes.
     pub note_numbers: [NoteNumbers; 2],
     /// Bibliographic sources, and whether they are cited by number.
@@ -1195,6 +1293,9 @@ impl Doc {
                 _ => {}
             }, &alone);
         };
+        // A reference to a note that is not there has nothing to point at.
+        let notes = super::references::pointed_notes(self);
+        let mut stray = false;
         // The number of a chapter is only in the caption it goes with.
         let mut declared = Default::default();
         for s in &mut self.sections {
@@ -1203,6 +1304,14 @@ impl Doc {
                 each_block(b, true, &mut |b, _| {
                     if let Block::P(p) = b {
                         super::references::settle_chapters(&mut p.ins, &mut declared);
+                        for i in &mut p.ins {
+                            if let Ins::Field { field: Field::NoteRef(n), text, pc } = i {
+                                if !notes.contains_key(n) {
+                                    *i = Ins::Text { t: std::mem::take(text), style: None, pc: pc.clone() };
+                                    stray = true;
+                                }
+                            }
+                        }
                     }
                 }, &alone);
             }
@@ -1214,6 +1323,15 @@ impl Doc {
                     all(b, &mut settle);
                 }
             }
+        }
+        use ooxml::protection::Allows;
+        match self.protection.as_ref().map(|p| (p.allows, p.has_password())) {
+            Some((Allows::Comments | Allows::Tracked, _)) => self.warn("En ODT el documento no queda protegido: con otros programas cualquiera puede cambiarlo."),
+            Some((_, true)) => self.warn("En ODT la protección del documento va sin su contraseña: con otros programas cualquiera puede quitarla."),
+            _ => {}
+        }
+        if stray {
+            self.warn("Las referencias a notas que no existen se guardan en ODT como texto.");
         }
         if unknown {
             self.warn("Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.");

@@ -177,6 +177,7 @@ pub(in crate::ui) const PREVIOUS: Icon = "a 14.5 8 2 8 a 6.5 3.5 2 8 6.5 12.5";
 pub(in crate::ui) const NEXT: Icon = "a 1.5 8 14 8 a 9.5 3.5 14 8 9.5 12.5";
 pub(in crate::ui) const COMPARE: Icon = "r 1 1.5 6 13 y 9 1.5 6 13 m 2.7 5 5.3 5 m 2.7 8 5.3 8 a 10.7 5 13.3 5 a 10.7 10 13.3 10";
 pub(in crate::ui) const REDACT: Icon = "f 1 2 9 3 m 11.5 3.5 15 3.5 m 1 8 5 8 f 6.5 6.5 8.5 3 f 1 11 6 3 m 8.5 12.5 13 12.5";
+pub(in crate::ui) const PROTECT: Icon = "m 7 14.5 2.5 14.5 2.5 1.5 9 1.5 12 4.5 12 6.5 g 8.5 10 5.5 4.5 m 9.5 10 9.5 8.8 10.3 8 12.2 8 13 8.8 13 10";
 pub(in crate::ui) const LOCK: Icon = "g 2.5 7 11 7.5 m 5 7 5 4 6.3 2 8 1.5 9.7 2 11 4 11 7";
 
 // View.
@@ -202,6 +203,7 @@ pub(in crate::ui) const OUTLINE: Icon = "m 1 3 9 3 m 4 6.5 13 6.5 m 4 10 11 10 m
 pub(in crate::ui) const SORTER: Icon = "r 1 2 6 5 y 9 2 6 5 r 1 9 6 5 r 9 9 6 5";
 pub(in crate::ui) const NOTES_PAGE: Icon = "r 3 1 10 14 g 4.7 3 6.6 4.5 m 5 10 11 10 m 5 12.3 9 12.3";
 pub(in crate::ui) const MASTER: Icon = "z 1 1.5 14 9.5 g 3 3.5 10 2 m 5 8 11 8 a 4 14 12 14";
+pub(in crate::ui) const PROPERTIES: Icon = "r 1.5 2 13 12 a 9 2 9 14 w 10.5 5 13 5 w 10.5 8 13 8 w 10.5 11 13 11";
 pub(in crate::ui) const OBJECTS: Icon = "r 1.5 1.5 13 13 g 3.5 4 3 3 o 5 11 1.5 m 8.5 5.5 12.5 5.5 m 8.5 11 12.5 11";
 pub(in crate::ui) const ZERO: Icon = "r 1.5 3 13 10 u 8 8 10 0";
 pub(in crate::ui) const HIGHLIGHT: Icon = "r 1.5 1.5 13 13 g 1.5 1.5 6.5 6.5 k 8 8 6.5 6.5";

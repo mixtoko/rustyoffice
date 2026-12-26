@@ -408,6 +408,30 @@ fn group_collapse_and_subtotals() {
     assert_eq!(b.cell("A3"), "Sur");
 }
 
+/// A second group inside of the first, chosen in the panel.
+#[test]
+fn subtotals_of_two_groups() {
+    let mut b = Bench::new();
+    b.open("two.csv", b"Zona;Tipo;Ventas\nSur;a;1\nNorte;b;2\nNorte;a;4\n");
+    b.a("A1");
+    b.action(Action::Data(DataAction::Subtotals));
+    b.paint();
+    b.action(Action::Data(DataAction::SLevel(1)));
+    b.action(Action::Data(DataAction::SBy));
+    let Some(super::bar::List::Options(v)) = b.app.menu.take().map(|m| m.what) else { panic!("a menu") };
+    assert_eq!(v.len(), 4, "none, and the three columns");
+    // Again what the first one is of: it is said, and nothing changes.
+    b.app.make(Action::Data(DataAction::SByIs(0)));
+    b.key(Key::Enter, false);
+    assert!(b.app.data.panel.is_some() && b.cell("A5").is_empty());
+    b.app.make(Action::Data(DataAction::SByIs(1)));
+    b.paint();
+    b.key(Key::Enter, false);
+    assert!(b.app.data.panel.is_none(), "{:?}", b.app.tabs[0].note);
+    // They already come together, so the order stays: Sur, and Norte with its two.
+    assert_eq!(["B3", "A4", "B6", "B8", "A9", "C9", "A10", "C10"].map(|c| b.cell(c)), ["Total a", "Total Sur", "Total b", "Total a", "Total Norte", "6", "Total general", "7"]);
+}
+
 #[test]
 fn import_ambiguous_csv() {
     let mut b = Bench::new();

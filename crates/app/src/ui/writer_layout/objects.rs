@@ -658,6 +658,11 @@ impl App {
         }
         None
     }
+    /// The object that is chosen in the text in view.
+    pub(in crate::ui) fn chosen_drawing(&mut self) -> Option<u32> {
+        let tab = self.layout_tab();
+        self.writer_layout.object.as_ref().filter(|s| s.tab == tab).map(|s| s.ov.id)
+    }
     /// The shape waiting to be drawn in this document.
     fn pen_now(&mut self) -> Option<&mut Pen> {
         let tab = self.layout_tab();
@@ -833,7 +838,7 @@ impl App {
             m.push(op(if i.shape { "Contorno…" } else { "Borde…" }, "", Action::WriterLayout(Am::Border)));
         }
         if i.shape {
-            m.extend([op("Relleno…", "", Action::WriterLayout(Am::Fill)), op("Efectos…", "", Action::WriterLayout(Am::Effects)), op("Texto de la forma…", "", Action::WriterLayout(Am::ShapeText))]);
+            m.extend([op("Relleno…", "", Action::WriterLayout(Am::Fill)), op("Efectos…", "", Action::WriterLayout(Am::Effects)), op("Texto de la forma…", "", Action::WriterLayout(Am::ShapeText)), crate::ui::shared::usual::entry()]);
         }
         m.extend(self.link_options(ov.id));
         if !groups.is_empty() {
@@ -886,13 +891,13 @@ impl App {
             Am::Wrap(k) => {
                 let Some(e) = WRAPS.get(k as usize) else { return };
                 let how = e.1;
-                self.each_chosen(id, &|ed, s, id| ed.wrap(s, id, how));
+                self.each_chosen(id, &|ed, s, id| if how == Wrapper::Narrow { super::outline_wrap::close(ed, s, id) } else { ed.wrap(s, id, how) });
             }
             Am::Rotate(right_side) => {
                 let data = self.vw_layout().and_then(|v| v.with_editor_mut(|e| e.image_data(id))).flatten();
                 let Some((b, _)) = data else { return self.notify("Esta imagen no se puede girar".to_string()) };
                 let Some((g, ext)) = render::canvas::rotate_image(&b, right_side) else { return self.notify("Esta imagen no se puede girar".to_string()) };
-                self.edit_word(|ed, s| ed.change_image(s, id, g, ext, true));
+                self.edit_word(|ed, s| super::outline_wrap::repainted(ed, s, id, |ed, s| ed.change_image(s, id, g, ext, true)));
             }
             Am::DeleteObject => {
                 let ids: Vec<u32> = std::iter::once(id).chain(self.more_chosen().iter().map(|o| o.id)).collect();

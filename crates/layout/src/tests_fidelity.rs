@@ -58,7 +58,7 @@ fn justified_line_with_a_line_break_reaches_the_margin() {
 fn text_goes_round_both_sides_of_a_centred_object() {
     let text = "palabra ".repeat(120);
     let mut a = para(&text);
-    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(0.5)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(0.5)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4], contour: None };
     a.chunks.insert(0, Run { prop: a.end.clone(), content: RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), drawing: Drawing::Stub("x".into()), width: 100., height: 60., anchor: Some(anchor) })) });
     let p = build(&doc(vec![Block::Paragraph(a)]));
     let first: Vec<_> = p[0].texts.iter().filter(|t| &*t.shape.text == "palabra" && (t.y - 20.).abs() < 0.1).collect();
@@ -123,7 +123,7 @@ fn a_heading_does_not_count_the_height_of_floating_objects() {
     let mut h = para("título");
     h.prop.keep_next = true;
     v.push(Block::Paragraph(h));
-    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(1.)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(1.)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4], contour: None };
     let mut a = para("texto");
     a.chunks.insert(0, Run { prop: a.end.clone(), content: RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), drawing: Drawing::Stub("x".into()), width: 100., height: 100., anchor: Some(anchor) })) });
     v.push(Block::Paragraph(a));
@@ -322,7 +322,7 @@ fn text_for_the_screen_keeps_its_gap_on_paper() {
 #[test]
 fn an_object_on_its_own_goes_with_the_text_under_it() {
     let mut v: Vec<Block> = (0..18).map(|i| Block::Paragraph(para(&format!("l{i}")))).collect();
-    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(0.5)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::TopAndBottom, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(0.5)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::TopAndBottom, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4], contour: None };
     let mut a = para("texto");
     a.chunks.insert(0, Run { prop: a.end.clone(), content: RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), drawing: Drawing::Stub("x".into()), width: 100., height: 150., anchor: Some(anchor) })) });
     v.push(Block::Paragraph(a));
@@ -538,7 +538,7 @@ fn a_long_inner_row_takes_time_by_its_length() {
 }
 
 fn floating(w: f32, h: f32, k: f32, fitting: Wrap) -> RunContent {
-    let anchor = Anchor { h: (RelativeTo::Text, Place::Aligned(k)), v: (RelativeTo::Text, Place::Offset(0.)), fitting, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+    let anchor = Anchor { h: (RelativeTo::Text, Place::Aligned(k)), v: (RelativeTo::Text, Place::Offset(0.)), fitting, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4], contour: None };
     RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), drawing: Drawing::Stub("x".into()), width: w, height: h, anchor: Some(anchor) }))
 }
 
@@ -599,7 +599,7 @@ fn the_text_of_a_cell_goes_round_its_objects() {
 
 fn story(w: f32, h: f32, at: (f32, f32), side: WrapSide) -> Option<Arc<Vec<Block>>> {
     let mut p = para("cabecera");
-    let anchor = Anchor { h: (RelativeTo::Page, Place::Offset(at.0)), v: (RelativeTo::Page, Place::Offset(at.1)), fitting: Wrap::Square, side, behind: false, depth: 0, distance: [0.; 4] };
+    let anchor = Anchor { h: (RelativeTo::Page, Place::Offset(at.0)), v: (RelativeTo::Page, Place::Offset(at.1)), fitting: Wrap::Square, side, behind: false, depth: 0, distance: [0.; 4], contour: None };
     push_run(&mut p, RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), drawing: Drawing::Stub("x".into()), width: w, height: h, anchor: Some(anchor) })));
     Some(Arc::new(vec![Block::Paragraph(p)]))
 }
@@ -733,7 +733,7 @@ fn a_heading_needs_one_line_where_loose_lines_are_allowed() {
 fn a_heading_does_not_stay_over_an_object_without_its_text() {
     let page = |tall: f32| {
         let mut a = para("ancla");
-        let anchor = Anchor { h: (RelativeTo::Page, Place::Offset(0.)), v: (RelativeTo::Page, Place::Offset(300.)), fitting: Wrap::TopAndBottom, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+        let anchor = Anchor { h: (RelativeTo::Page, Place::Offset(0.)), v: (RelativeTo::Page, Place::Offset(300.)), fitting: Wrap::TopAndBottom, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4], contour: None };
         push_run(&mut a, RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), drawing: Drawing::Stub("x".into()), width: 400., height: tall, anchor: Some(anchor) })));
         let mut b = vec![Block::Paragraph(a)];
         b.extend((0..17).map(|i| Block::Paragraph(para(&format!("l{i}")))));
@@ -765,7 +765,7 @@ fn the_border_of_a_page_is_over_its_background() {
     let line = Side { thickness: 2., color: 0xE6E6FF, style: BorderStyle::Simple, space: 0. };
     (d.sections[0].borders, d.sections[0].text_borders) = ([Some(line); 4], true);
     let mut head = para("cabecera");
-    let anchor = Anchor { h: (RelativeTo::Page, Place::Offset(0.)), v: (RelativeTo::Page, Place::Offset(0.)), fitting: Wrap::Nothing, side: WrapSide::Both, behind: true, depth: 0, distance: [0.; 4] };
+    let anchor = Anchor { h: (RelativeTo::Page, Place::Offset(0.)), v: (RelativeTo::Page, Place::Offset(0.)), fitting: Wrap::Nothing, side: WrapSide::Both, behind: true, depth: 0, distance: [0.; 4], contour: None };
     let drawing = Drawing::Rect { blocks: vec![], background: Some(0x123456), border: None, margin: [0.; 4], vertical: Vertical::Top, ellipse: false, linked: None };
     push_run(&mut head, RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), drawing, width: 400., height: 400., anchor: Some(anchor) })));
     d.sections[0].headers[0] = Some(Arc::new(vec![Block::Paragraph(head)]));
@@ -808,7 +808,7 @@ fn what_is_higher_in_its_line_makes_it_as_tall_as_it_needs() {
 /// The two parts of a line that goes on past an object are one line, not two.
 #[test]
 fn a_line_cut_by_an_object_is_not_left_alone() {
-    let anchor = |h| Anchor { h, v: (RelativeTo::Page, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+    let anchor = |h| Anchor { h, v: (RelativeTo::Page, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4], contour: None };
     let post = |h, height| Object { around: [0.; 4], map: None, alt: String::new(), drawing: Drawing::Stub("x".into()), width: 100., height, anchor: Some(anchor(h)) };
     let page = |fill: usize, words: usize, loose: bool| {
         let mut b: Vec<Block> = (0..fill).map(|i| Block::Paragraph(para(&format!("l{i}")))).collect();
@@ -840,7 +840,7 @@ fn a_line_cut_by_an_object_is_not_left_alone() {
 /// In a cell too, when what is between two lines is the room of an object.
 #[test]
 fn in_a_cell_the_first_line_goes_with_the_one_under_an_object() {
-    let anchor = Anchor { h: (RelativeTo::Text, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(18.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+    let anchor = Anchor { h: (RelativeTo::Text, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(18.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4], contour: None };
     let mut split = false;
     for before in 5..26 {
         let mut b: Vec<Block> = (0..before).map(|_| Block::Paragraph(para("a"))).collect();
@@ -879,13 +879,16 @@ fn automatic_letters_are_seen_over_what_is_behind() {
     }
     // Shapes, on a page that is dark and on one that is not.
     let boxed = |background| Drawing::Rect { blocks: vec![p("boxed")], background, border: None, margin: [0.; 4], vertical: Vertical::Top, ellipse: false, linked: None };
-    let figure = |c| Drawing::Figure { geometry: "ellipse".into(), background: c, border: None, inside: Some(Box::new(boxed(None))) };
+    let figure = |c| Drawing::Figure { geometry: "ellipse".into(), dash: None, background: c, border: None, inside: Some(Box::new(boxed(None))) };
     let art = |fill| Drawing::Art(Box::new(document::art::Art { geometry: Arc::new(ooxml::xml::Node::read(b"<a:prstGeom xmlns:a='a' prst='rect'/>").unwrap()), rotation: 0., flip: (false, false), fill, line: None, inside: Some(Box::new(boxed(None))), warp: None, letters: Default::default(), effects: None }));
     use document::art::Fill;
     let cases = [
         (boxed(None), [0, 0xFFFFFF]), (boxed(Some(DARK)), [0xFFFFFF; 2]), (boxed(Some(0xFFFFFF)), [0; 2]), (figure(Some(DARK)), [0xFFFFFF; 2]), (figure(None), [0, 0xFFFFFF]),
         (art(Some(Fill::Solid(DARK, 1.))), [0xFFFFFF; 2]), (art(Some(Fill::Solid(DARK, 0.2))), [0, 0xFFFFFF]), (art(None), [0, 0xFFFFFF]),
         (art(Some(Fill::Gradient { stops: vec![(0., 0xFFFFFF, 1.), (1., DARK, 1.)], angle: 0., radial: false })), [0; 2]),
+        (art(Some(Fill::Gradient { stops: vec![(0., 0x4472C4, 1.), (1., DARK, 1.)], angle: 0., radial: false })), [0xFFFFFF; 2]),
+        // By the light it gives, as LibreOffice: the first two are not dark by their levels.
+        (boxed(Some(0x4472C4)), [0xFFFFFF; 2]), (boxed(Some(0x808080)), [0xFFFFFF; 2]), (boxed(Some(0xA0A0A0)), [0; 2]),
     ];
     for (i, (drawing, want)) in cases.into_iter().enumerate() {
         let mut a = para("");
@@ -1032,4 +1035,34 @@ fn marks_of_emphasis() {
         assert!(marks.iter().all(|m| *m > 19. && *m < y), "{k:?} {marks:?}");
     }
     assert!(look(Emphasis::Under).0[0] > look(Emphasis::Dot).0[0] + 10.);
+}
+
+/// `w:display`: the borders only on the first page of the section, or on the others.
+#[test]
+fn borders_of_the_first_page_alone() {
+    let mut d = doc((0..200).map(|i| Block::Paragraph(para(&format!("l{i}")))).collect());
+    d.sections[0].borders = [Some(Side { thickness: 2., color: 0xE6E6FF, style: BorderStyle::Simple, space: 0. }); 4];
+    for (on, seen) in [(None, [true, true]), (Some(true), [true, false]), (Some(false), [false, true])] {
+        d.sections[0].borders_on_first = on;
+        let p = build(&d);
+        assert!(p.len() > 2);
+        let drawn = |i: usize| p[i].commands.iter().any(|o| matches!(o, Command::Rect { color, .. } | Command::Line { color, .. } if *color == 0xE6E6FF));
+        assert_eq!([drawn(0), drawn(1)], seen, "{on:?}");
+        assert_eq!(drawn(2), seen[1]);
+    }
+}
+
+/// A picture as the sign of a list: it takes the place of the text, and it is not an object of it.
+#[test]
+fn the_picture_of_a_bullet() {
+    let mut a = para("uno");
+    let prop = a.end.clone();
+    let drawing = Drawing::Line { thickness: 1., color: 0x123456, rise: false };
+    let o = Object { around: [0.; 4], map: None, alt: String::new(), width: 12., height: 12., anchor: None, drawing };
+    a.mark = Some(Mark { text: "•".into(), picture: Some(Arc::new(o)), number: (0, 0), prop, align: Align::Left, tab: false, space: false });
+    let p = build(&doc(vec![Block::Paragraph(a)])).remove(0);
+    assert!(!p.commands.is_empty());
+    assert!(p.objects.is_empty() && !p.texts.iter().any(|t| t.shape.text.contains('•')));
+    let t = p.texts.iter().find(|t| &*t.shape.text == "uno").unwrap();
+    assert!((t.x - 20. - 12.).abs() < 0.1, "{}", t.x);
 }

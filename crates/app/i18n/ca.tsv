@@ -1605,6 +1605,8 @@ Margen inferior (cm)	Marge inferior (cm)
 Margen izquierdo	Marge esquerre
 Margen izquierdo (cm)	Marge esquerre (cm)
 Margen superior	Marge superior
+Margen exterior	Marge exterior
+Margen interior	Marge interior
 Margen superior (cm)	Marge superior (cm)
 No se pudo cambiar la página	No s'ha pogut canviar la pàgina
 Números de página	Números de pàgina
@@ -1757,6 +1759,25 @@ No hay memoria para comprobar la contraseña	No hi ha memòria per comprovar la 
 la contraseña para modificar	la contrasenya per modificar
 Contraseña para modificar	Contrasenya per modificar
 Guardado sin protección contra cambios	Desat sense protecció contra canvis
+Todos los cambios quedan registrados, y no se pueden aceptar ni rechazar.	Tots els canvis queden enregistrats, i no es poden acceptar ni rebutjar.
+Solo se pueden rellenar los campos de formulario.	Només es poden emplenar els camps de formulari.
+Solo se pueden poner comentarios.	Només s'hi poden posar comentaris.
+Solo rellenar formularios	Només emplenar formularis
+Solo cambios registrados	Només canvis enregistrats
+Sin contraseña, cualquiera puede quitar la protección. No cifra el texto.	Sense contrasenya, qualsevol pot treure la protecció. No xifra el text.
+Se permite	Es permet
+Quitar la protección del documento	Treu la protecció del document
+Quitar la protección	Treu la protecció
+Protección quitada. Falta guardar el documento	Protecció treta. Encara s'ha de desar el document
+No tiene contraseña.	No té contrasenya.
+Es de solo lectura.	És només de lectura.
+Documento protegido. Falta guardarlo	Document protegit. Encara s'ha de desar
+El documento está protegido: todos los cambios quedan registrados	El document està protegit: tots els canvis queden enregistrats
+Documento protegido: todos los cambios quedan registrados. Se quita en Herramientas > Proteger el documento	Document protegit: tots els canvis queden enregistrats. Es treu a Eines > Protegeix el document
+Documento protegido: solo se pueden poner comentarios. Se quita en Herramientas > Proteger el documento	Document protegit: només s'hi poden posar comentaris. Es treu a Eines > Protegeix el document
+Documento protegido, solo de lectura. Se quita en Herramientas > Proteger el documento	Document protegit, només de lectura. Es treu a Eines > Protegeix el document
+Proteger el documento	Protegeix el document
+Proteger el documento…	Protegeix el document…
 Lo que dejes en blanco se queda como estaba.	El que deixis en blanc es queda com estava.
 Permitir editar…	Permet l’edició…
 Quitar la protección contra cambios	Suprimeix la protecció contra canvis
@@ -5164,6 +5185,7 @@ Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	Aix�
 Cambiar la forma…	Canvia la forma…
 Cambiar la forma	Canvia la forma
 Convertir en imagen	Converteix en imatge
+Panel de propiedades	Tauler de propietats
 Panel de objetos	Tauler d’objectes
 Unir los textos en un cuadro	Uneix els textos en un quadre
 Copiar la animación	Copia l’animació
@@ -5953,6 +5975,57 @@ Fondo 2	Fons 2
 Aún no se ha cambiado nada en este documento	Encara no s'ha canviat res en aquest document
 Escribir encima de lo que hay	Escriure damunt del que hi ha
 Ir al último cambio	Ves a l'últim canvi
+Exportar diapositiva como imagen…	Exporta la diapositiva com a imatge…
+Exportar todas como imágenes…	Exporta-les totes com a imatges…
+Grupo {}	Grup {}
+Entre columnas	Entre columnes
+Entre filas	Entre files
+Lados sueltos	Costats solts
+Los lados sin marcar se quedan como están	Els costats sense marcar es queden com estan
+Tipo de línea	Tipus de línia
+Audio o vídeo	Àudio o vídeo
+Marcadores…	Marcadors de posició…
+Esta diapositiva	Aquesta diapositiva
+Exportadas {} diapositivas junto a {}	S'han exportat {} diapositives al costat de {}
+Diapositivas con el diseño de aquí	Diapositives amb el disseny d'aquí
+Diapositivas con su diseño	Diapositives amb el seu disseny
+Elige algo de la lista	Tria alguna cosa de la llista
+Formas que se pueden cambiar	Formes que es poden canviar
+Hoja de cálculo dentro de la diapositiva	Full de càlcul dins de la diapositiva
+Lo copiado ha cambiado: elige otra vez cómo pegarlo	El que s'havia copiat ha canviat: torna a triar com enganxar-ho
+No hay nada copiado que se pueda pegar aquí	No hi ha res copiat que es pugui enganxar aquí
+No se ha podido pegar así: prueba con otra forma de la lista	No s'ha pogut enganxar així: prova una altra manera de la llista
+Texto con su formato	Text amb el seu format
+En esta presentación	En aquesta presentació
+Sacar	Treu
+Todavía no hay ninguna. Escribe un nombre, elige sus diapositivas y pulsa «Nueva».	Encara no n'hi ha cap. Escriu un nom, tria les diapositives i prem «Nova».
+Diseño nuevo	Disseny nou
+Diseños	Dissenys
+Para poner un enlace, elige un sitio de la diapositiva	Per posar un enllaç, tria un lloc de la diapositiva
+Forma predeterminada	Forma predeterminada
+Usar como forma predeterminada	Fes servir com a forma predeterminada
+Las próximas formas de este documento serán como esta	Les pròximes formes d'aquest document seran com aquesta
+Las próximas líneas de este documento serán como esta	Les pròximes línies d'aquest document seran com aquesta
+Los próximos cuadros de texto de este documento serán como este	Els pròxims quadres de text d'aquest document seran com aquest
+Márgenes de todas las páginas	Marges de totes les pàgines
+los márgenes son números, como 1,5	els marges són nombres, com 1,5
+Posición de las guías…	Posició de les guies…
+Posición (cm)	Posició (cm)
+Se mide desde la izquierda o desde arriba de la página	Es mesura des de l'esquerra o des de dalt de la pàgina
+Todavía no hay ninguna: escribe dónde va y pulsa «Añadir».	Encara no n'hi ha cap: escriu on va i prem «Afegeix».
+Repetirlo hasta el siguiente sonido	Repeteix-lo fins al so següent
+Copia guardada en {0}: el archivo pasa de {1} a {2}	Còpia desada a {0}: el fitxer passa de {1} a {2}
+El archivo entero	El fitxer sencer
+No hay nada que quitar con estas opciones	No hi ha res per treure amb aquestes opcions
+Quitar las diapositivas ocultas	Treu les diapositives amagades
+Quitar las notas del orador	Treu les notes de l'orador
+Quitar los patrones y diseños sin usar	Treu els patrons i dissenys sense usar
+Se quitan	Es treuen
+pasa de {0} a {1}	passa de {0} a {1}
+{0} patrones y diseños, {1} diapositivas ocultas y las notas de {2}	{0} patrons i dissenys, {1} diapositives amagades i les notes de {2}
+Ese nombre ya es el de «{}»	Aquest nom ja és el de «{}»
+Nombre corto (opcional)	Nom curt (opcional)
+Del borde al texto (cm; vacío: como está)	De la vora al text (cm; buit: com està)
 Un título del documento	Un títol del document
 Un marcador	Un marcador
 El documento no tiene títulos	El document no té títols
@@ -5967,6 +6040,7 @@ Guardado, pero ahora no se corrige al escribir: está desactivado en las opcione
 Desde ahora, «{}» se corrige a «{}» al escribir	Des d'ara, «{}» es corregeix a «{}» en escriure
 Revisar también las palabras en MAYÚSCULAS	Revisa també les paraules en MAJÚSCULES
 Revisar también las palabras con números	Revisa també les paraules amb números
+Dos tonos	Dos tons
 preferencias::General	General
 preferencias::Aspecto	Aspecte
 preferencias::Escritura	Escriptura

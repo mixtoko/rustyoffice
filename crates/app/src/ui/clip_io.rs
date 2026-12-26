@@ -163,6 +163,9 @@ impl App {
         if std::mem::take(&mut self.shared.as_sheet) {
             return self.paste_as_sheet(c);
         }
+        if let Some(s) = self.shared.special.take() {
+            return self.paste_special(s, c);
+        }
         let text = c.text();
         if self.pastes_on_document() {
             // The slide behind the outline is not seen: what is copied goes to the lines.
@@ -297,7 +300,7 @@ impl App {
     }
     /// Shapes copied in another RustyImpress or RustyDraw window keep being shapes; an image
     /// becomes a picture on the slide.
-    fn paste_shapes_from(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
+    pub(super) fn paste_shapes_from(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
         let Some(v) = self.slides() else { return false };
         if v.notes_field.is_some() || v.text.is_some() {
             return false;
@@ -325,7 +328,7 @@ impl App {
     }
     /// Cells copied from a spreadsheet are a table on the slide, not lines with tabs. When there
     /// is more than the table (a piece of a web page) nothing is left out: it goes as text.
-    fn paste_table_on_slide(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
+    pub(super) fn paste_table_on_slide(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
         use presentation::edit::{NewCell, MAX_TABLE, ROW_HEIGHT};
         let Some(text) = text.filter(|t| t.contains('\t')) else { return false };
         if !c.has(clip::HTML) || !self.can_edit() {

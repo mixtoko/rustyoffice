@@ -346,3 +346,20 @@ fn the_guide_is_read() {
     }
     crate::a11y::set_on(false);
 }
+
+/// What covers the window under a dialog is not told as one more control of it.
+#[test]
+fn a_backdrop_is_not_a_control() {
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.paint();
+    b.app.make(Action::Common(super::super::common::Op::Preferences));
+    let t = tree(&mut b);
+    let mut all = vec![];
+    every(t.state().root(), &mut all);
+    let tabs = all.iter().filter(|n| n.role() == Role::RadioButton && label(n) == "General").count();
+    assert_eq!(tabs, 1);
+    // Nothing that can be pressed is called as all the texts together.
+    let long: Vec<String> = all.iter().filter(|n| matches!(n.role(), Role::RadioButton | Role::CheckBox | Role::Button)).map(label).filter(|l| l.contains("Escritura") && l.contains("Aceptar")).collect();
+    assert!(long.is_empty(), "{long:?}");
+}

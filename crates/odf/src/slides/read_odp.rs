@@ -244,7 +244,10 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             if let Some(h) = dp.and_then(|d| d.child("presentation:sound")).and_then(|s| s.attr("xlink:href")) {
                 let name = super::media::file_name(h);
                 match internal_part(&super::media::unhref(h), &o.zip.borrow().names) {
-                    Some(x) => l.transition.get_or_insert_with(Default::default).sound = Some((p.sound(&x, &name), name)),
+                    Some(x) => {
+                        let t = l.transition.get_or_insert_with(Default::default);
+                        (t.sound, t.sound_loops) = (Some((p.sound(&x, &name), name)), a("ro:sound-loops") == Some("true"));
+                    }
                     None => _ = p.warnings.insert("los sonidos que están fuera del archivo no se convierten".into()),
                 }
             }
@@ -371,7 +374,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     super::sections::read(pres_el, &names, &mut p.slides);
     p.show = super::show::from_odp(pres_el, &names, o.ours);
     // What the placeholders do not say is in the styles of their master, which take it from here.
-    p.lang = ["graphic", "presentation"].iter().filter_map(|k| o.default.get(k)?.child("style:text-properties")).find_map(|t| Lang::from_odf(t.attr("fo:language"), t.attr("fo:country")));
+    p.lang = ["graphic", "presentation"].iter().filter_map(|k| o.default.get(k)?.child("style:text-properties")).find_map(|t| Lang::from_odf(t.attr("fo:language"), t.attr("fo:country"), t.attr("style:rfc-language-tag")));
     super::language::settle(&mut p);
     super::auto_color::settle(&mut p, &mut |h| o.zip.borrow_mut().read(h));
     p.scale.unit = o.unit.get().unwrap_or_default();
@@ -574,6 +577,24 @@ fn text_paragraphs<'e>(e: &'e El, o: &mut Vec<Option<&'e str>>, depth: usize) {
     }
 }
 
+/// What a `draw:stroke-dash` is, for a line of this width.
+pub(crate) fn dash_of<'a>(attr: &dyn Fn(&str) -> Option<&'a str>, width: Emu) -> DashStyle {
+    let n1 = attr("draw:dots1").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
+    let n2 = attr("draw:dots2").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
+    let len = |k: &str| attr(k).map(|v| pct(v).map(|p| p as f64 / 100. * width as f64).or(length(v).map(|m| m as f64)).unwrap_or(0.)).unwrap_or(0.);
+    // Those without a length are dots; how many go first does not matter.
+    let w = width.max(1) as f64;
+    let one = |n: u32, k: &str| (n > 0).then(|| (n, if attr(k).is_some() { len(k) / w } else { 1. }));
+    let v: Vec<(u32, f64)> = [one(n1, "draw:dots1-length"), one(n2, "draw:dots2-length")].into_iter().flatten().collect();
+    let long = v.iter().map(|x| x.1).fold(0., f64::max);
+    let dots = v.iter().find(|x| x.1 < long * 0.6).map_or(0, |x| x.0);
+    let gap = len("draw:distance") / w;
+    match ooxml::dash::own_of(long, gap).filter(|_| dots == 0) {
+        Some((a, b)) => DashStyle::Own(a, b),
+        None => nearest_dash(dots, long, gap),
+    }
+}
+
 impl<'a, 'b> Odp<'a, 'b> {
     /// Remembers the named paragraphs of a shape; such a shape gets a number if it had none.
     fn paragraph_ids(&self, e: &El, f: &mut Shape) {
@@ -730,22 +751,7 @@ impl<'a, 'b> Odp<'a, 'b> {
         let width = said.width.and_then(length).filter(|w| *w > 0).unwrap_or(9525).min(20 * 12_700 * 100);
         let dash = if stroke == "dash" {
             match said.dash.and_then(|n| self.objects.get(&("draw:stroke-dash", n))) {
-                Some(d) => {
-                    let n1 = d.attr("draw:dots1").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
-                    let n2 = d.attr("draw:dots2").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
-                    let len = |k: &str| d.attr(k).map(|v| pct(v).map(|p| p as f64 / 100. * width as f64).or(length(v).map(|m| m as f64)).unwrap_or(0.)).unwrap_or(0.);
-                    // Those without a length are dots; how many go first does not matter.
-                    let w = width.max(1) as f64;
-                    let one = |n: u32, k: &str| (n > 0).then(|| (n, if d.attr(k).is_some() { len(k) / w } else { 1. }));
-                    let v: Vec<(u32, f64)> = [one(n1, "draw:dots1-length"), one(n2, "draw:dots2-length")].into_iter().flatten().collect();
-                    let long = v.iter().map(|x| x.1).fold(0., f64::max);
-                    let dots = v.iter().find(|x| x.1 < long * 0.6).map_or(0, |x| x.0);
-                    let gap = len("draw:distance") / w;
-                    match ooxml::dash::own_of(long, gap).filter(|_| dots == 0) {
-                        Some((a, b)) => DashStyle::Own(a, b),
-                        None => nearest_dash(dots, long, gap),
-                    }
-                }
+                Some(d) => dash_of(&|k| d.attr(k), width),
                 None => DashStyle::Dash,
             }
         } else {
@@ -921,7 +927,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             color: col,
             base: a("style:text-position").map(rise),
             link: None,
-            lang: Lang::from_odf(a("fo:language"), a("fo:country")),
+            lang: Lang::from_odf(a("fo:language"), a("fo:country"), a("style:rfc-language-tag")),
             outline: a("style:text-outline").map(|v| v == "true").filter(|v| *v),
             shadow: a("fo:text-shadow").map(|v| v != "none").filter(|v| *v),
             asian: None,
@@ -1238,6 +1244,14 @@ impl<'a, 'b> Odp<'a, 'b> {
                     f.bbox.fh ^= h;
                     f.bbox.fv ^= v;
                     f.bbox.rot = super::groups::mirrored_turn(f.bbox.rot, h != v);
+                }
+                if e.attr("ro:picture") == Some("true") {
+                    if let (Kind::Geom { prst, aj }, Some(Fill::Image { middle, tile: None, alpha })) = (&f.kind, &f.fill) {
+                        f.look.outline = (prst != "rect").then(|| (prst.clone(), aj.clone()));
+                        f.look.seen.alpha = *alpha;
+                        f.kind = Kind::Image { middle: *middle, clip: [0.; 4] };
+                        f.fill = None;
+                    }
                 }
             }
             "draw:rect" | "draw:caption" => {
