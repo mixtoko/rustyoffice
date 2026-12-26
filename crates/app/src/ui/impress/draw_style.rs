@@ -1,5 +1,6 @@
 //! The line dialog: every value of the outline of the chosen shapes, and what it shares with the
 //! one of the area (`draw_area`). Only what is touched is changed, so shapes that differ keep what they had.
+use super::super::writer_layout::restyle::Home;
 use super::super::dialog::{number, Act, Content, Control, Dialog};
 use super::draw_cmds::DrawCmd;
 use super::objects::trim;
@@ -38,9 +39,10 @@ pub(super) fn changed(d: &Dialog, was: &[(u8, String)], id: u8, lo: f64, hi: f64
 }
 
 struct LineDialog {
+    home: Home,
     ids: Vec<u32>,
-    /// What each one shows.
-    looks: Vec<(u32, f32)>,
+    /// What one without a line would show.
+    look: (u32, f32),
     was: Vec<(u8, String)>,
     /// Now and at first: with a line, its colour, its dashes and its ends.
     now: (bool, Option<u32>, usize, [usize; 2]),
@@ -50,6 +52,21 @@ struct LineDialog {
     finish0: (usize, usize, [usize; 2]),
     /// All of them have ends to put heads on.
     open: bool,
+}
+
+impl LineDialog {
+    /// For those shapes, that show what the first of them has: `id` in its editor.
+    fn of(e: &mut Editor, i: usize, id: u32, home: Home, s: &[ShapeView]) -> Option<LineDialog> {
+        let (dash, ends) = e.line_marks(i, id)?;
+        let finish = e.line_finish(i, id);
+        let look = s[0].look.line.unwrap_or(LineLook { width: 0.75, ..Default::default() });
+        // Several widths or transparencies: the field starts empty.
+        let one = |f: &dyn Fn(&LineLook) -> f32| s.iter().filter_map(|x| x.look.line.as_ref()).all(|l| (f(l) - f(&look)).abs() < 0.01);
+        let text = |same: bool, x: f32| if same { trim(x) } else { String::new() };
+        let was = vec![(WIDTH, text(one(&|l| l.width), look.width)), (TRANSPARENCY, text(one(&|l| l.transparency), look.transparency * 100.))];
+        let now = (s[0].look.line.is_some(), Some(look.color), index(&DASHES, dash), ends.map(|e| index(&ARROWHEADS, e)));
+        Some(LineDialog { home, ids: s.iter().map(|f| f.id).collect(), look: (look.color, look.transparency), was, now, first: now, finish, finish0: finish, open: s.iter().any(|f| f.line || f.look.fill == FillLook::Nothing) })
+    }
 }
 
 impl App {
@@ -74,16 +91,18 @@ impl App {
         let Some(s) = self.shapes_to_style() else { return };
         let Some(v) = self.slides() else { return };
         let i = v.current;
-        let Some((dash, ends)) = v.editor.as_mut().and_then(|e| e.line_marks(i, s[0].id)) else { return self.notify("Esta forma no tiene una línea propia") };
-        let finish = v.editor.as_mut().map_or((0, 0, [2, 2]), |e| e.line_finish(i, s[0].id));
-        let look = s[0].look.line.unwrap_or(LineLook { width: 0.75, ..Default::default() });
-        // Several widths or transparencies: the field starts empty.
-        let one = |f: &dyn Fn(&LineLook) -> f32| s.iter().filter_map(|x| x.look.line.as_ref()).all(|l| (f(l) - f(&look)).abs() < 0.01);
-        let text = |same: bool, x: f32| if same { trim(x) } else { String::new() };
-        let was = vec![(WIDTH, text(one(&|l| l.width), look.width)), (TRANSPARENCY, text(one(&|l| l.transparency), look.transparency * 100.))];
-        let now = (s[0].look.line.is_some(), Some(look.color), index(&DASHES, dash), ends.map(|e| index(&ARROWHEADS, e)));
-        let looks = s.iter().map(|x| x.look.line.map_or((look.color, look.transparency), |l| (l.color, l.transparency))).collect();
-        let d = LineDialog { ids: s.iter().map(|f| f.id).collect(), looks, was: was.clone(), now, first: now, finish, finish0: finish, open: s.iter().any(|f| f.line || f.look.fill == FillLook::Nothing) };
+        let Some(e) = v.editor.as_mut() else { return };
+        let Some(d) = LineDialog::of(e, i, s[0].id, Home::Slides, &s) else { return self.notify("Esta forma no tiene una línea propia") };
+        self.open_line_of(d);
+    }
+    /// The same for the shapes of a text. False if they are not of those that can be changed so.
+    pub(in crate::ui) fn open_line_of_text(&mut self) -> bool {
+        let Some((s, mut a)) = self.text_shapes() else { return false };
+        let id = a.id;
+        LineDialog::of(&mut a.editor, 0, id, Home::Text, &s).map(|d| self.open_line_of(d)).is_some()
+    }
+    fn open_line_of(&mut self, d: LineDialog) {
+        let was = d.was.clone();
         self.open_dialog(Box::new(d), was, WIDTH);
     }
     /// Asks for the picture that will fill what is chosen.
@@ -96,6 +115,15 @@ impl App {
         self.slides()?.extra.fill_picture = ids;
         Some(WindowCommand::Image(self.tabs[self.current].id))
     }
+    /// The picture that the dialog of the area asked for.
+    pub(in crate::ui) fn give_area_picture(&mut self, path: &Path) {
+        let read = crate::ui::pictures::from_file(path, &mut self.fonts).map(|p| (p.bytes, p.ext));
+        self.give_area(path, read);
+    }
+    fn give_area(&mut self, path: &Path, read: Result<(Vec<u8>, &'static str), String>) {
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        self.give_dialog(self.tabs[self.current].id, Box::new(read.map(|(bytes, ext)| super::stroke::draw_area::Chosen { bytes, ext, name })));
+    }
     /// A picture chosen to fill shapes (instead of inserting it). True if it was that.
     pub(in crate::ui) fn picture_fill_from(&mut self, path: &Path) -> bool {
         let ids = self.slides().map(|v| std::mem::take(&mut v.extra.fill_picture)).unwrap_or_default();
@@ -105,8 +133,7 @@ impl App {
         let read = crate::ui::pictures::from_file(path, &mut self.fonts).map(|p| (p.bytes, p.ext));
         // The dialog of the area asked for it.
         if self.slides().is_some_and(|v| std::mem::take(&mut v.extra.fill_ask) == Some(false)) && self.dialog.is_some() {
-            let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            self.give_dialog(self.tabs[self.current].id, Box::new(read.map(|(bytes, ext)| super::stroke::draw_area::Chosen { bytes, ext, name })));
+            self.give_area(path, read);
             return true;
         }
         match read {
@@ -184,7 +211,11 @@ impl Content for LineDialog {
             c.join = (f.1 != f0.1).then(|| LINE_JOINS[f.1].1);
         }
         if c != LineChange::default() {
-            app.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.change_line(v.current, &self.ids, &self.looks, &c));
+            app.restyle(self.home, &self.ids, &|e, i, s| {
+                let ids: Vec<u32> = s.iter().map(|f| f.id).collect();
+                let looks: Vec<(u32, f32)> = s.iter().map(|x| x.look.line.map_or(self.look, |l| (l.color, l.transparency))).collect();
+                e.change_line(i, &ids, &looks, &c)
+            })?;
         }
         Ok(())
     }

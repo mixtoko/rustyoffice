@@ -290,6 +290,9 @@ impl App {
     pub(super) fn set_image(&mut self, id: u64, path: PathBuf) {
         let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
         self.choose(i);
+        if self.area_picture_for(id) {
+            return self.give_area_picture(&path);
+        }
         let replaces = self.picture_to_replace(id);
         match super::pictures::from_file(&path, &mut self.fonts) {
             Ok(p) => {

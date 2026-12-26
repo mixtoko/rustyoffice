@@ -655,7 +655,7 @@ const PICTURE_WRITER: &[Set] = &[
 ];
 const SHAPE_WRITER: &[Set] = &[
     set("Insertar formas", ic::SHAPES, 4, &[Big(ic::SHAPES, "Formas", wl(Am::ShapesMenu)), Big(ic::TEXT_BOX, "", wl(Am::Draw(0)))]),
-    set("Estilos de forma", ic::AREA, 6, &[Big(ic::AREA, "Relleno", wl(Am::Fill)), Big(ic::PENCIL, "Contorno", wl(Am::Border)), Big(ic::TEXT_IN, "Texto de la forma…", wl(Am::ShapeText))]),
+    set("Estilos de forma", ic::AREA, 6, &[Big(ic::AREA, "Relleno", wl(Am::Fill)), Big(ic::PENCIL, "Contorno", wl(Am::Border)), Big(ic::EFFECTS, "Efectos…", wl(Am::Effects)), Big(ic::TEXT_IN, "Texto de la forma…", wl(Am::ShapeText))]),
     SAID_WRITER,
     PLACED_WRITER,
     set("Tamaño", ic::SIZE, 3, &[Big(ic::SIZE, "Tamaño…", wl(Am::Size))]),

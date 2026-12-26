@@ -616,3 +616,5 @@ mod tests_rtl;
 mod tests_linked;
 #[cfg(test)]
 mod tests_turned;
+#[cfg(test)]
+mod tests_effects;

@@ -913,7 +913,7 @@ impl DocReader<'_> {
         if let (Some(sp), false) = (sp, is_line) {
             if let Some((w, fill, line)) = crate::art::warp(body, &blocks, n.path(&["txbx", "txbxContent"]), &t) {
                 let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false, linked };
-                let mut a = crate::art::art(sp, fill, line, Some(Box::new(bbox)), letters);
+                let mut a = crate::art::art(sp, &t, fill, line, Some(Box::new(bbox)), letters);
                 a.warp = Some(Arc::new(w));
                 return Drawing::Art(Box::new(a));
             }
@@ -930,7 +930,7 @@ impl DocReader<'_> {
             let inside = matches!(&bbox, Drawing::Rect { blocks, .. } if !blocks.is_empty() || linked.is_some()).then(|| Box::new(turned(bbox)));
             let level = rotation == 0. && flip == (false, false) && letters.turn == 0. && !letters.across;
             let grows = level && turn == 0 && geo == "rect" && inside.is_some() && fits_text(body);
-            let art = Drawing::Art(Box::new(crate::art::art(sp, fill, line, inside, letters)));
+            let art = Drawing::Art(Box::new(crate::art::art(sp, &t, fill, line, inside, letters)));
             return if grows { Drawing::Grows(Box::new(art)) } else { art };
         }
         // Shapes that are neither a rectangle nor an ellipse carry their outline separately.

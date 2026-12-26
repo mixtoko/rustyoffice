@@ -3,6 +3,7 @@
 //! several different objects can be set at once. One step to undo.
 use super::super::dialog::{number, Act, Content, Control, Dialog};
 use super::super::measures;
+use super::super::writer_layout::restyle::Home;
 use super::objects::{cm, trim, EFFECTS, FRAME, PICTURE, PLACE};
 use super::*;
 use ooxml::drawing_scale::Scale;
@@ -70,6 +71,8 @@ fn turned_around(b: [f32; 4], was: f32, now: f32, point: u8) -> [f32; 4] {
 }
 
 struct ObjectFormat {
+    /// Of those of a text there are only the effects.
+    home: Home,
     page: u8,
     /// Pages that apply to what is chosen.
     pages: Vec<u8>,
@@ -112,7 +115,36 @@ fn common(mut v: impl Iterator<Item = f32>) -> Option<f32> {
     v.all(|x| (x - a).abs() < 0.02).then_some(a)
 }
 
+/// The fields of the effects.
+fn effects_of(shapes: &[ShapeView], field: &mut dyn FnMut(u8, Option<String>)) -> (Option<Shadow>, (bool, u32, bool, bool)) {
+    let shadow = shapes.iter().find_map(|f| f.look.shadow);
+    let d = shadow.unwrap_or_default();
+    field(SEE, Some(trim((1. - d.opacity) * 100.)));
+    field(BLUR, Some(trim(d.blur)));
+    field(DISTANCE, Some(trim(d.distance)));
+    field(ANGLE, Some(trim(d.angle)));
+    field(TRANSPARENCY, common(shapes.iter().filter_map(|f| f.look.transparency)).map(|t| trim(t * 100.)));
+    field(CORNER, common(shapes.iter().filter_map(|f| f.look.corner)).map(cm));
+    let shine = shapes.iter().map(|f| f.look.shine).find(|s| *s != Shine::default()).unwrap_or_default();
+    let glow = shine.glow.unwrap_or((0xFFC000, 0.6, 8.));
+    field(GLOW_SIZE, Some(trim(glow.2)));
+    field(GLOW_SEE, Some(trim((1. - glow.1) * 100.)));
+    field(SOFT_SIZE, Some(trim(shine.soft.unwrap_or(5.))));
+    let shine = (shine.glow.is_some(), glow.0, shine.soft.is_some(), shine.mirror);
+    (shadow, shine)
+}
+
 impl App {
+    /// The effects of the chosen shapes of a text. False if they are not of those that can have them.
+    pub(in crate::ui) fn open_effects_of_text(&mut self) -> bool {
+        let Some((shapes, _)) = self.text_shapes() else { return false };
+        let mut was = vec![];
+        let (shadow, shine) = effects_of(&shapes, &mut |id, x| was.push((id, x.unwrap_or_default())));
+        let shade = shadow.unwrap_or_default().color;
+        let what = ObjectFormat { home: Home::Text, page: EFFECTS, pages: vec![EFFECTS], ids: shapes.iter().map(|f| f.id).collect(), was: was.clone(), keep: false, keep0: false, hold: Lock::default(), hold0: Lock::default(), frame: None, frame0: None, shadow: shadow.is_some(), shadow0: shadow.is_some(), shade, shade0: shade, shine, shine0: shine, scale: None, base: 0, pivot: CENTER, boxes: vec![], leg: None, own: None, seen: Default::default(), follows: None };
+        self.open_dialog(Box::new(what), was, WITH_SHADOW);
+        true
+    }
     pub(super) fn open_object_format(&mut self, page: u8) {
         if let Err(e) = self.prepare_slides() {
             return self.notify(e);
@@ -156,20 +188,8 @@ impl App {
                 field(CROP + k as u8, Some(cm(c[k] * if k % 2 == 0 { full.0 } else { full.1 })));
             }
         }
-        let shadow = shapes.iter().find_map(|f| f.look.shadow);
+        let (shadow, shine) = effects_of(&shapes, &mut field);
         let d = shadow.unwrap_or_default();
-        field(SEE, Some(trim((1. - d.opacity) * 100.)));
-        field(BLUR, Some(trim(d.blur)));
-        field(DISTANCE, Some(trim(d.distance)));
-        field(ANGLE, Some(trim(d.angle)));
-        field(TRANSPARENCY, common(shapes.iter().filter_map(|f| f.look.transparency)).map(|t| trim(t * 100.)));
-        field(CORNER, common(shapes.iter().filter_map(|f| f.look.corner)).map(cm));
-        let shine = shapes.iter().map(|f| f.look.shine).find(|s| *s != Shine::default()).unwrap_or_default();
-        let glow = shine.glow.unwrap_or((0xFFC000, 0.6, 8.));
-        field(GLOW_SIZE, Some(trim(glow.2)));
-        field(GLOW_SEE, Some(trim((1. - glow.1) * 100.)));
-        field(SOFT_SIZE, Some(trim(shine.soft.unwrap_or(5.))));
-        let shine = (shine.glow.is_some(), glow.0, shine.soft.is_some(), shine.mirror);
         let keep = shapes.iter().all(|f| f.look.keep_ratio);
         let hold = Lock { place: shapes.iter().all(|f| f.lock.place), size: shapes.iter().all(|f| f.lock.size) };
         let leg = v.editor.as_mut().filter(|_| shapes.len() == 1).and_then(|e| e.connector_leg(v.current, shapes[0].id));
@@ -181,7 +201,7 @@ impl App {
         pages.extend(picture.map(|_| PICTURE));
         pages.extend(shapes.iter().any(|f| f.cells.is_empty()).then_some(EFFECTS));
         let page = if pages.contains(&page) { page } else { PLACE };
-        let what = ObjectFormat { page, pages, ids: shapes.iter().map(|f| f.id).collect(), was: was.clone(), keep, keep0: keep, hold, hold0: hold, frame, frame0: frame, shadow: shadow.is_some(), shadow0: shadow.is_some(), shade: d.color, shade0: d.color, shine, shine0: shine, scale, base: 0, pivot: CENTER, boxes: shapes.iter().map(|f| f.bbox).collect(), leg, own, seen: [WIDTH, HEIGHT].map(|id| was.iter().find(|w| w.0 == id).map_or(String::new(), |w| w.1.clone())), follows: None };
+        let what = ObjectFormat { home: Home::Slides, page, pages, ids: shapes.iter().map(|f| f.id).collect(), was: was.clone(), keep, keep0: keep, hold, hold0: hold, frame, frame0: frame, shadow: shadow.is_some(), shadow0: shadow.is_some(), shade: d.color, shade0: d.color, shine, shine0: shine, scale, base: 0, pivot: CENTER, boxes: shapes.iter().map(|f| f.bbox).collect(), leg, own, seen: [WIDTH, HEIGHT].map(|id| was.iter().find(|w| w.0 == id).map_or(String::new(), |w| w.1.clone())), follows: None };
         let focus = [X, INSET, CROP, WITH_SHADOW][page as usize % 4];
         self.open_dialog(Box::new(what), was, focus);
     }
@@ -266,7 +286,7 @@ fn field(id: u8) -> Control {
 
 impl Content for ObjectFormat {
     fn title(&self) -> String {
-        "Formato de objeto".into()
+        if self.home == Home::Text { "Efectos" } else { "Formato de objeto" }.into()
     }
     fn width(&self) -> f32 {
         540.
@@ -282,7 +302,10 @@ impl Content for ObjectFormat {
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let names = ["Posición y tamaño", "Cuadro de texto", "Recorte", "Efectos"];
-        let mut v = vec![vec![Control::Tabs { id: TABS, options: self.pages.iter().map(|p| names[*p as usize]).collect(), selected: self.pages.iter().position(|p| *p == self.page).unwrap_or(0) }]];
+        let mut v = vec![];
+        if self.pages.len() > 1 {
+            v.push(vec![Control::Tabs { id: TABS, options: self.pages.iter().map(|p| names[*p as usize]).collect(), selected: self.pages.iter().position(|p| *p == self.page).unwrap_or(0) }]);
+        }
         let pair = |a: &str, x: u8, b: &str, y: u8| vec![tag(a), field(x), tag(b), field(y)];
         // In the unit of the scale, if there is one.
         let to_scale = |s: &str| match self.scale {
@@ -436,6 +459,25 @@ impl Content for ObjectFormat {
         let shine = Shine { glow: now.0.then(|| (now.1, 1. - of(GLOW_SEE) / 100., of(GLOW_SIZE))), soft: now.2.then(|| of(SOFT_SIZE)), mirror: now.3 };
         let transparency = self.changed(d, TRANSPARENCY, 0.0..=100.)?.map(|v| v.round() as u8);
         let corner = self.changed_length(d, CORNER, 0.0..=far)?;
+        let effects = |e: &mut Editor, i: usize, shapes: &[ShapeView]| {
+            let ids: Vec<u32> = shapes.iter().map(|f| f.id).collect();
+            if shadow_changed {
+                e.set_shadow(i, &ids, shadow)?;
+            }
+            if shine_changed != [false; 3] {
+                e.set_shine(i, &shapes.iter().map(|f| (f.id, if shadow_changed { None } else { f.look.shadow })).collect::<Vec<_>>(), shine, shine_changed)?;
+            }
+            if let Some(t) = transparency {
+                e.set_transparency(i, &ids, t)?;
+            }
+            if let Some(r) = corner {
+                e.set_corner(i, &shapes.iter().map(|f| (f.id, f.bbox)).collect::<Vec<_>>(), r)?;
+            }
+            Ok(())
+        };
+        if self.home == Home::Text {
+            return app.restyle(self.home, &self.ids, &effects);
+        }
         let (base, pivot) = (part_of(self.base), self.pivot);
         let (ids, keep, keep_changed) = (self.ids.clone(), self.keep, self.keep != self.keep0);
         let changed = |a: bool, b: bool| (a != b).then_some(b);
@@ -511,18 +553,7 @@ impl Content for ObjectFormat {
                     }
                     e.set_boxes(i, &[(f.id, f.bbox)])?;
                 }
-                if shadow_changed {
-                    e.set_shadow(i, &ids, shadow)?;
-                }
-                if shine_changed != [false; 3] {
-                    e.set_shine(i, &shapes.iter().map(|f| (f.id, if shadow_changed { None } else { f.look.shadow })).collect::<Vec<_>>(), shine, shine_changed)?;
-                }
-                if let Some(t) = transparency {
-                    e.set_transparency(i, &ids, t)?;
-                }
-                if let Some(r) = corner {
-                    e.set_corner(i, &shapes.iter().map(|f| (f.id, f.bbox)).collect::<Vec<_>>(), r)?;
-                }
+                effects(e, i, &shapes)?;
                 let held = hold.map(|h| h.filter(|on| *on));
                 if held != [None; 2] {
                     e.set_lock(i, &ids, held[0], held[1])?;
