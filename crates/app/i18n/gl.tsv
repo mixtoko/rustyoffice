@@ -5902,6 +5902,11 @@ Esta forma no admite efectos	Esta forma non admite efectos
 Esa parte del gráfico no se puede quitar	Esa parte do gráfico non se pode quitar
 Las series de un gráfico dinámico se quitan en su tabla	As series dun gráfico dinámico quítanse na súa táboa
 Este tipo de gráfico necesita todas sus series	Este tipo de gráfico necesita todas as súas series
+Desde la esquina inferior izquierda	Desde a esquina inferior esquerda
+Las imágenes que son el contenido de una celda no pasan a otro libro	As imaxes que son o contido dunha cela non pasan a outro libro
+Aún no se ha cambiado nada en este documento	Aínda non se cambiou nada neste documento
+Escribir encima de lo que hay	Escribir enriba do que hai
+Ir al último cambio	Ir ao último cambio
 Un título del documento	Un título do documento
 Un marcador	Un marcador
 El documento no tiene títulos	O documento non ten títulos
@@ -5916,3 +5921,11 @@ Guardado, pero ahora no se corrige al escribir: está desactivado en las opcione
 Desde ahora, «{}» se corrige a «{}» al escribir	Desde agora, «{}» corríxese a «{}» ao escribir
 Revisar también las palabras en MAYÚSCULAS	Revisar tamén as palabras en MAIÚSCULAS
 Revisar también las palabras con números	Revisar tamén as palabras con números
+preferencias::General	Xeral
+preferencias::Aspecto	Aparencia
+preferencias::Escritura	Escritura
+preferencias::Documentos nuevos	Documentos novos
+preferencias::Hojas de cálculo	Follas de cálculo
+Aspecto	Aparencia
+Escritura	Escritura
+Documentos nuevos	Documentos novos

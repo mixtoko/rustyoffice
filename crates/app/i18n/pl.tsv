@@ -5902,6 +5902,11 @@ Esta forma no admite efectos	Ten kształt nie może mieć efektów
 Esa parte del gráfico no se puede quitar	Tej części wykresu nie można usunąć
 Las series de un gráfico dinámico se quitan en su tabla	Serie wykresu przestawnego usuwa się w jego tabeli
 Este tipo de gráfico necesita todas sus series	Ten typ wykresu potrzebuje wszystkich swoich serii
+Desde la esquina inferior izquierda	Od lewego dolnego rogu
+Las imágenes que son el contenido de una celda no pasan a otro libro	Obrazy będące zawartością komórki nie przechodzą do innego skoroszytu
+Aún no se ha cambiado nada en este documento	W tym dokumencie nic jeszcze nie zmieniono
+Escribir encima de lo que hay	Pisanie w miejscu istniejącego tekstu
+Ir al último cambio	Przejdź do ostatniej zmiany
 Un título del documento	Nagłówek w dokumencie
 Un marcador	Zakładka
 El documento no tiene títulos	Dokument nie ma nagłówków
@@ -5916,3 +5921,11 @@ Guardado, pero ahora no se corrige al escribir: está desactivado en las opcione
 Desde ahora, «{}» se corrige a «{}» al escribir	Od teraz „{}” jest podczas pisania poprawiane na „{}”
 Revisar también las palabras en MAYÚSCULAS	Sprawdzaj też słowa pisane WIELKIMI LITERAMI
 Revisar también las palabras con números	Sprawdzaj też słowa z cyframi
+preferencias::General	Ogólne
+preferencias::Aspecto	Wygląd
+preferencias::Escritura	Pisanie
+preferencias::Documentos nuevos	Nowe dokumenty
+preferencias::Hojas de cálculo	Arkusze
+Aspecto	Wygląd
+Escritura	Pisanie
+Documentos nuevos	Nowe dokumenty

@@ -5902,6 +5902,11 @@ Esta forma no admite efectos	Forma honek ezin du efekturik izan
 Esa parte del gráfico no se puede quitar	Grafikoaren zati hori ezin da kendu
 Las series de un gráfico dinámico se quitan en su tabla	Grafiko dinamiko baten serieak bere taulan kentzen dira
 Este tipo de gráfico necesita todas sus series	Grafiko mota honek bere serie guztiak behar ditu
+Desde la esquina inferior izquierda	Beheko ezkerreko izkinatik
+Las imágenes que son el contenido de una celda no pasan a otro libro	Gelaxka baten edukia diren irudiak ez dira beste liburu batera pasatzen
+Aún no se ha cambiado nada en este documento	Oraindik ez da ezer aldatu dokumentu honetan
+Escribir encima de lo que hay	Idatzi dagoenaren gainean
+Ir al último cambio	Joan azken aldaketara
 Un título del documento	Dokumentuko izenburu bat
 Un marcador	Laster-marka bat
 El documento no tiene títulos	Dokumentuak ez du izenbururik
@@ -5916,3 +5921,11 @@ Guardado, pero ahora no se corrige al escribir: está desactivado en las opcione
 Desde ahora, «{}» se corrige a «{}» al escribir	Hemendik aurrera, «{}» → «{}» zuzentzen da idaztean
 Revisar también las palabras en MAYÚSCULAS	Egiaztatu MAIUSKULAZKO hitzak ere
 Revisar también las palabras con números	Egiaztatu zenbakiak dituzten hitzak ere
+preferencias::General	Orokorra
+preferencias::Aspecto	Itxura
+preferencias::Escritura	Idazketa
+preferencias::Documentos nuevos	Dokumentu berriak
+preferencias::Hojas de cálculo	Kalkulu-orriak
+Aspecto	Itxura
+Escritura	Idazketa
+Documentos nuevos	Dokumentu berriak
