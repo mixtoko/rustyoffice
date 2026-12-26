@@ -278,15 +278,17 @@ impl App {
         let first = if t.fits(a) { None } else { c.html().and_then(|h| clip::guarded(|| ::spreadsheet::clip_table::read_html(&h))) };
         let cut = t.cut || first.as_ref().is_some_and(|f| f.rows.len() < t.rows.len());
         let t = first.unwrap_or(t);
-        let done = self.edit_group(|e, l, i| e.paste_table(l, i, a, &t, !values));
-        if let (Some(r), Some(v)) = (done, self.sheet_view()) {
-            v.choose_pasted(r);
-            self.grow_columns(&[r]);
-            if cut {
-                self.notify("Lo copiado no cabe en la hoja: se ha pegado solo una parte");
-            }
-        }
+        let cells = t.rows.iter().map(|r| r.len() as u64).sum::<u64>().saturating_mul(5);
         self.internal = None;
+        self.edit_group_apart(cells, move |e, l, i| e.paste_table(l, i, a, &t, !values), move |app, r| {
+            if let Some(v) = app.sheet_view() {
+                v.choose_pasted(r);
+            }
+            app.grow_columns(&[r]);
+            if cut {
+                app.notify("Lo copiado no cabe en la hoja: se ha pegado solo una parte");
+            }
+        });
         self.mark();
         true
     }
@@ -645,6 +647,7 @@ mod tests {
             let mut b = sheet();
             let html = format!("<table><tr><td>a</td></tr></table>{more}<table><tr>{}</tr></table>", "<td>y</td>".repeat(1_500));
             b.app.paste_from(&mut Memory(Some(Offer::new("a".into(), Some(Arc::new(Ready(clip::HTML, Arc::new(html.into_bytes()))))))));
+            b.wait();
             assert_eq!(cell(&mut b, 0, 0), "a");
             b.app.tabs[b.app.current].note.clone().unwrap_or_default()
         };

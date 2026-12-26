@@ -32,18 +32,30 @@ impl App {
         if !self.confirm_cell(0, 0) {
             return true;
         }
-        self.edit_group(|e, l, i| e.repeat(l, i, at, &ranges));
-        if let Some(b) = before {
-            if let Some(e) = self.tabs.get_mut(self.current).and_then(|p| p.editor.as_mut()) {
-                e.join_since(b);
+        // Empty ones are written too.
+        let cells = ranges.iter().map(super::apart::size).sum();
+        let filled = ranges.clone();
+        let went = self.edit_group_apart(cells, move |e, l, i| e.repeat(l, i, at, &ranges), {
+            let filled = filled.clone();
+            move |app, ()| {
+                // What was typed and the rest are one step.
+                if let Some((b, e)) = before.zip(app.tabs.get_mut(app.current).and_then(|p| p.editor.as_mut())) {
+                    e.join_since(b);
+                }
+                app.grow_columns(&filled);
+                app.choose_filled(&filled);
             }
+        });
+        if went != super::apart::Went::Done {
+            self.choose_filled(&filled);
         }
-        self.grow_columns(&ranges);
-        if let Some(v) = self.sheet_view() {
-            v.choose_many(&ranges);
+        true
+    }
+    fn choose_filled(&mut self, v: &[Range]) {
+        if let Some(s) = self.sheet_view() {
+            s.choose_many(v);
         }
         self.mark();
-        true
     }
     /// Tab in the last cell of a table goes on in a new row of it. Returns whether it was there.
     pub(super) fn tab_in_cells(&mut self) -> bool {

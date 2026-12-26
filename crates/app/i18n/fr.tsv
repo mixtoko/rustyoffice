@@ -3569,7 +3569,6 @@ PNG, sin pérdidas	PNG, sans perte
 Por el alto (píxeles)	Par la hauteur (pixels)
 Por el ancho (píxeles)	Par la largeur (pixels)
 Por la resolución (ppp)	Par la résolution (ppp)
-Qué	Quoi
 SVG, vectorial	SVG, vectoriel
 no se puede exportar	l'export est impossible
 {} × {} píxeles	{} × {} pixels
@@ -5807,3 +5806,10 @@ Modificar patrón	Modifier le masque
 cinta::Fondo	Arrière-plan
 Duplicar diapositiva	Dupliquer la diapositive
 Opciones de la línea de cota…	Options de la ligne de cote…
+Dura {}	Durée : {}
+Quitar del final	Retirer de la fin
+Aparece en	Apparition en
+Desaparece en	Disparition en
+En segundos, o en minutos y segundos: 1:30	En secondes, ou en minutes et secondes : 1:30
+LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice ne lit ni le découpage ni les fondus : tout y est lu en entier.
+Se ha insertado «{}» en la diapositiva {}	« {} » a été inséré dans la diapositive {}
