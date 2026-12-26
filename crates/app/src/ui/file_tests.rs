@@ -33,10 +33,11 @@ fn samples(d: &testdir::TempDir) -> Vec<PathBuf> {
 #[test]
 fn a_file_that_is_cut_is_read_and_not_written_over() {
     let d = testdir::TempDir::new("file-cut");
-    for p in samples(&d).into_iter().filter(|p| !p.extension().unwrap().to_string_lossy().starts_with("od")) {
+    for p in samples(&d) {
         let whole = std::fs::read(&p).unwrap();
         // Without the list of its parts, which is at the end.
         let cut = whole[..whole.windows(4).position(|w| w == b"PK\x01\x02").unwrap()].to_vec();
+        assert!(cut.len() < whole.len());
         std::fs::write(&p, &cut).unwrap();
         let mut b = Bench::new();
         b.app.open(p.clone());

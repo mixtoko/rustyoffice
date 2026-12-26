@@ -17,7 +17,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The start window looks for a recent document while you type, and pins those that have to stay at the top.
 - The menu of a tab opens the folder of the document, copies its path and closes the other ones.
 - **The keyboard shortcuts of Microsoft Office, in every language** (Tools > Preferences > General): F12 saves with another name, Ctrl+F12 opens, Shift+F12 saves, Ctrl+F2 prints, F4 repeats, F5 goes to a page, Ctrl+9 and Ctrl+0 hide rows and columns… In Spanish, also its letters: Ctrl+G, A, U, B, L, E, N, K, S, T, Q. Whoever chooses the ribbon is offered them, once.
-- **A DOCX, XLSX or PPTX that did not come whole is opened** with what can be read of it: the text up to where it is cut and the pictures and sheets that came. It says so, and the file is not written over: it is saved with another name.
+- **A DOCX, XLSX, PPTX, ODT, ODS, ODP or ODG that did not come whole is opened** with what can be read of it: the text up to where it is cut and the pictures and sheets that came. It says so, and the file is not written over: it is saved with another name.
 - File > Recent Documents can be emptied; the pinned ones stay.
 
 ### Fixed

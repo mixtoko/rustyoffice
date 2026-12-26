@@ -207,7 +207,7 @@ fn read_unpainted(p: &Path, once: bool) -> Result<(Vec<u8>, Vec<String>), String
 }
 /// The warning of a file that is not whole. It is not written over, in case somebody can get more from it.
 pub const CUT: &str = "el archivo está cortado: falta el final, y aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre";
-/// What can be read of a DOCX, XLSX or PPTX without its end; `None` if it is whole or there is nothing.
+/// What can be read of a DOCX, XLSX, PPTX, ODT, ODS or ODP without its end; `None` if it is whole or there is nothing.
 fn cut(b: &[u8]) -> Option<Vec<u8>> {
     let broken = b.starts_with(b"PK\x03\x04") && ooxml::archive(b).is_err();
     broken.then(|| ooxml::salvage::salvage(b)).flatten()
@@ -215,15 +215,12 @@ fn cut(b: &[u8]) -> Option<Vec<u8>> {
 /// What the file `p` has, as OOXML. It may not be there any more: only its name and its folder count.
 /// A presentation without slides comes with a blank one.
 fn interpret(p: &Path, b: Vec<u8>, once: bool) -> Result<(Vec<u8>, Vec<String>), String> {
-    let (b, warnings) = as_it_is(p, b, once)?;
-    let mut warnings = warnings;
-    let b = match cut(&b) {
-        Some(x) => {
-            warnings.push(CUT.into());
-            x
-        }
-        None => b,
-    };
+    let left = cut(&b);
+    let is_cut = left.is_some();
+    let (b, mut warnings) = as_it_is(p, left.unwrap_or(b), once)?;
+    if is_cut {
+        warnings.push(CUT.into());
+    }
     let b = std::sync::Arc::new(b);
     let filled = Package::from_shared(b.clone()).ok().and_then(|mut q| presentation::edit::empty::with_a_slide(&mut q));
     Ok((filled.unwrap_or_else(|| std::sync::Arc::unwrap_or_clone(b)), warnings))

@@ -659,6 +659,9 @@ fn cut_short(b: &[u8]) {
     if open().exists("xl/workbook.xml") {
         let _ = spreadsheet::Workbook::from_package(&mut open(), &mut |_| {});
     }
+    if open().exists("content.xml") {
+        let _ = (odf::text::to_docx(&x), odf::sheets::to_xlsx(&x), odf::slides::to_pptx(&x));
+    }
 }
 /// The same page pasted in a sheet: its tables, and the text around them.
 fn pasted_in_cells(html: &str) {

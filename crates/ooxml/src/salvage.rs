@@ -1,72 +1,241 @@
-//! What can still be read of a DOCX, XLSX or PPTX that is cut short: a download that stopped, a
-//! memory stick that was taken out. The list of what a ZIP has is at its end, so without the end
-//! nobody opens it, but each part says its own name before its content.
-use crate::{resolve, Package, MAX_PART, MAX_TOTAL};
-use std::collections::BTreeMap;
-use std::io::Read;
+//! What can still be read of a DOCX, XLSX, PPTX, ODT, ODS or ODP that is cut short: a download that
+//! stopped, a memory stick that was taken out. The list of what a ZIP has is at its end, so without
+//! the end nobody opens it, but each part says its own name before its content.
+//!
+//! The parts that came whole are never kept uncompressed: they are looked at and copied as they
+//! are, so that this takes no more memory than the file.
+use crate::{pack, resolve, MAX_PART, MAX_TOTAL};
+use flate2::{Crc, Decompress, FlushDecompress, Status};
+use std::collections::{BTreeMap, HashSet};
 
-const MAIN: [&str; 3] = ["word/document.xml", "xl/workbook.xml", "ppt/presentation.xml"];
-/// Parts and levels of an XML that are followed.
+const MAIN: [&str; 4] = ["word/document.xml", "xl/workbook.xml", "ppt/presentation.xml", ODF];
+const ODF: &str = "content.xml";
+const TYPES: &str = "[content_types].xml";
+const MANIFEST: &str = "meta-inf/manifest.xml";
+/// Parts that are looked at, whether they are of use or not, and levels of an XML that are followed.
 const MOST: usize = 20_000;
 const DEEP: usize = 2_000;
+/// Letters of the name of a part.
+const LONG: usize = 512;
+/// Bytes of all the relationships and types that are changed; beyond that they stay as they are.
+const CHANGED: usize = 16 << 20;
+/// Bytes of the parts that are cut, already uncompressed.
+const CUT: usize = 256 << 20;
+
+/// A part, as it goes in the new package.
+struct Part<'a> {
+    name: String,
+    data: Data<'a>,
+}
+enum Data<'a> {
+    /// As it came: its method, its checksum and its size.
+    Whole(&'a [u8], u16, u32, u32),
+    Made(Vec<u8>),
+}
+/// By their name in lower case, which is how they are told apart.
+type Parts<'a> = BTreeMap<String, Part<'a>>;
+
+fn made(parts: &mut Parts, name: &str, b: Vec<u8>) {
+    parts.insert(name.to_ascii_lowercase(), Part { name: name.into(), data: Data::Made(b) });
+}
 
 /// The package with the whole parts, and with what there is of the last one. `None` if the main
 /// one is not there: there is nothing to show without it.
 pub fn salvage(b: &[u8]) -> Option<Vec<u8>> {
     let mut parts = read(b);
     let main = *MAIN.iter().find(|m| parts.contains_key(**m))?;
-    fill(&mut parts, main);
-    let mut q = Package::new(&[]);
-    for (n, b) in parts {
-        q.set(&n, b);
+    if main == ODF {
+        parts.contains_key("mimetype").then_some(())?;
+        // Without the end nothing says whether it has a password, but then this is not an XML.
+        let Data::Whole(raw, method, ..) = parts[ODF].data else { return written(with_manifest(parts)) };
+        let first = Inflater::new().run(raw, method, &mut { MAX_PART }, 64).kept;
+        let first = first.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&first).trim_ascii_start();
+        first.starts_with(b"<").then_some(())?;
+        return written(with_manifest(parts));
     }
-    q.write().ok()
+    fill(&mut parts, main);
+    written(parts)
+}
+/// The manifest is the last one that is written.
+fn with_manifest(mut parts: Parts) -> Parts {
+    if !parts.contains_key(MANIFEST) {
+        let mime = match &parts["mimetype"].data {
+            Data::Whole(raw, method, ..) => Inflater::new().run(raw, *method, &mut { MAX_PART }, 128).kept,
+            Data::Made(b) => b.clone(),
+        };
+        let mime = String::from_utf8_lossy(&mime);
+        let m = format!("<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:media-type=\"{}\"/></manifest:manifest>", crate::tree::escape(mime.trim()));
+        made(&mut parts, "META-INF/manifest.xml", m.into_bytes());
+    }
+    parts
+}
+
+/// What comes out of a compressed part. One for all of them: it is big.
+struct Inflater {
+    z: Decompress,
+    piece: Vec<u8>,
+}
+struct Inflated {
+    /// Bytes of the file that it takes.
+    used: usize,
+    size: usize,
+    crc: u32,
+    whole: bool,
+    /// The first bytes of what comes out.
+    kept: Vec<u8>,
+}
+impl Inflater {
+    fn new() -> Self {
+        Inflater { z: Decompress::new(false), piece: vec![0; 64 << 10] }
+    }
+    /// Takes what comes out from `left`, and stops when there is no more; `keep` bytes are kept.
+    fn run(&mut self, b: &[u8], method: u16, left: &mut u64, keep: usize) -> Inflated {
+        let most = MAX_PART.min(*left) as usize;
+        let mut crc = Crc::new();
+        if method == 0 {
+            let whole = b.len() <= most;
+            let x = &b[..b.len().min(most)];
+            crc.update(x);
+            *left -= x.len() as u64;
+            return Inflated { used: x.len(), size: x.len(), crc: crc.sum(), whole, kept: x[..x.len().min(keep)].to_vec() };
+        }
+        self.z.reset(false);
+        let (mut size, mut kept, mut whole) = (0, vec![], false);
+        while size <= most {
+            let (from, before) = (self.z.total_in() as usize, self.z.total_out());
+            let r = self.z.decompress(&b[from..], &mut self.piece, FlushDecompress::None);
+            let n = (self.z.total_out() - before) as usize;
+            crc.update(&self.piece[..n]);
+            kept.extend(&self.piece[..n.min(keep - kept.len())]);
+            size += n;
+            match r {
+                Ok(Status::StreamEnd) => {
+                    whole = size <= most;
+                    break;
+                }
+                Ok(_) if n > 0 || self.z.total_in() as usize > from => {}
+                _ => break,
+            }
+        }
+        *left = left.saturating_sub(size as u64);
+        Inflated { used: self.z.total_in() as usize, size, crc: crc.sum(), whole, kept }
+    }
 }
 
 /// The parts, one after another, as their own headers say.
-fn read(b: &[u8]) -> BTreeMap<String, Vec<u8>> {
-    let mut parts = BTreeMap::new();
-    let (mut at, mut left) = (0, MAX_TOTAL / 2);
-    let two = |i: usize| Some(u16::from_le_bytes(b.get(i..i + 2)?.try_into().ok()?) as usize);
+fn read(b: &[u8]) -> Parts<'_> {
+    let mut parts = Parts::new();
+    let (mut at, mut left, mut changed, mut cut) = (0, MAX_TOTAL / 2, CHANGED, CUT);
+    let mut z = Inflater::new();
+    let two = |i: usize| Some(u16::from_le_bytes(b.get(i..i + 2)?.try_into().ok()?));
     let four = |i: usize| Some(u32::from_le_bytes(b.get(i..i + 4)?.try_into().ok()?) as usize);
-    while let Some(i) = b.get(at..).and_then(|x| memchr::memmem::find(x, b"PK\x03\x04")) {
+    for _ in 0..MOST {
+        let Some(i) = b.get(at..).and_then(|x| memchr::memmem::find(x, b"PK\x03\x04")) else { break };
         let i = at + i;
         at = i + 4;
-        let Some((flags, method, packed, name, extra)) = (|| Some((two(i + 6)?, two(i + 8)?, four(i + 18)?, two(i + 26)?, two(i + 28)?)))() else { break };
+        let Some((flags, method, packed, name, extra)) = (|| Some((two(i + 6)?, two(i + 8)?, four(i + 18)?, two(i + 26)? as usize, two(i + 28)? as usize)))() else { break };
         let start = i + 30 + name + extra;
         let (Some(name), Some(content)) = (b.get(i + 30..i + 30 + name), b.get(start..)) else { break };
-        let Ok(name) = std::str::from_utf8(name) else { continue };
-        let encrypted = flags & 1 == 1;
+        let Some(name) = Some(name).filter(|n| n.len() <= LONG).and_then(|n| std::str::from_utf8(n).ok()) else { continue };
         // The size may go after it, and then only what is compressed says where it ends.
-        let told = (flags & 8 == 0).then_some(packed);
-        let (out, used, whole) = match (method, told) {
-            (0, Some(n)) if !encrypted && n as u64 <= MAX_PART.min(left) => (content[..n.min(content.len())].to_vec(), n.min(content.len()), n <= content.len()),
-            (8, _) if !encrypted => {
-                let mut z = flate2::read::DeflateDecoder::new(content);
-                let mut out = vec![];
-                let most = MAX_PART.min(left);
-                let whole = (&mut z).take(most + 1).read_to_end(&mut out).is_ok() && out.len() as u64 <= most;
-                (out, (z.total_in() as usize).min(content.len()), whole)
-            }
+        let told = flags & 8 == 0;
+        let (content, all) = match method {
+            _ if flags & 1 == 1 => continue,
+            0 if told => (&content[..packed.min(content.len())], packed <= content.len()),
+            8 => (content, true),
             _ => continue,
         };
-        left = left.saturating_sub(out.len() as u64);
-        at = start + used;
-        let xml = [".xml", ".rels", ".vml"].iter().any(|e| name.to_ascii_lowercase().ends_with(e));
-        let out = if whole { Some(out) } else { xml.then(|| mended(&out)).flatten() };
-        if let Some(out) = out.filter(|_| !name.ends_with('/') && !name.contains("..")) {
-            parts.entry(name.trim_start_matches('/').to_string()).or_insert(out);
+        let name = name.replace('\\', "/");
+        let name = name.trim_start_matches('/');
+        let key = name.to_ascii_lowercase();
+        let is_xml = [".xml", ".rels", ".vml"].iter().any(|e| key.ends_with(e));
+        let is_changed = key.ends_with(".rels") || key == TYPES;
+        let x = z.run(content, method, &mut left, if is_changed { changed } else { 0 });
+        at = start + x.used;
+        let wanted = !name.is_empty() && !name.ends_with('/') && !name.contains("..") && !parts.contains_key(&key);
+        let data = if !wanted {
+            None
+        } else if x.whole && all {
+            if is_changed && x.size <= changed {
+                changed -= x.size;
+                Some(Data::Made(x.kept))
+            } else {
+                Some(Data::Whole(&content[..x.used], method, x.crc, x.size as u32))
+            }
+        } else if is_xml {
+            let again = z.run(content, method, &mut { MAX_PART }, cut).kept;
+            cut -= again.len();
+            mended(again).map(Data::Made)
+        } else {
+            None
+        };
+        if let Some(data) = data {
+            parts.insert(key, Part { name: name.into(), data });
         }
-        if left == 0 || parts.len() >= MOST {
+        if left == 0 {
             break;
         }
     }
     parts
 }
 
+/// A ZIP with those parts.
+fn written(parts: Parts) -> Option<Vec<u8>> {
+    let (mut o, mut list, mut count) = (vec![], vec![], 0u16);
+    // An ODF says what it is in the first one.
+    let first = |k: &str| k == "mimetype";
+    let (begin, rest): (Vec<_>, Vec<_>) = parts.into_iter().partition(|p| first(&p.0));
+    for (_, p) in begin.into_iter().chain(rest) {
+        let made;
+        let (raw, method, crc, size): (Vec<&[u8]>, u16, u32, u32) = match p.data {
+            Data::Whole(raw, method, crc, size) => (vec![raw], method, crc, size),
+            Data::Made(b) => {
+                let size = b.len() as u32;
+                if b.is_empty() {
+                    (vec![], 0, 0, 0)
+                } else {
+                    made = pack::pieces(&b)?;
+                    (made.0.iter().map(|x| &x[..]).collect(), 8, made.1, size)
+                }
+            }
+        };
+        let packed: usize = raw.iter().map(|x| x.len()).sum();
+        let at = u32::try_from(o.len()).ok()?;
+        let mut head = vec![];
+        // The names are in UTF-8.
+        for x in [20, 0x800, method, 0, 0x21] {
+            head.extend(u16::to_le_bytes(x));
+        }
+        for x in [crc, u32::try_from(packed).ok()?, size] {
+            head.extend(x.to_le_bytes());
+        }
+        head.extend(u16::try_from(p.name.len()).ok()?.to_le_bytes());
+        head.extend([0, 0]);
+        o.extend(b"PK\x03\x04");
+        o.extend(&head);
+        o.extend(p.name.as_bytes());
+        raw.iter().for_each(|x| o.extend(*x));
+        list.extend(b"PK\x01\x02\x14\0");
+        list.extend(&head);
+        list.extend([0; 10]);
+        list.extend(at.to_le_bytes());
+        list.extend(p.name.as_bytes());
+        count = count.checked_add(1)?;
+    }
+    let at = u32::try_from(o.len()).ok()?;
+    o.extend(&list);
+    o.extend(b"PK\x05\x06\0\0\0\0");
+    o.extend(count.to_le_bytes());
+    o.extend(count.to_le_bytes());
+    o.extend(u32::try_from(list.len()).ok()?.to_le_bytes());
+    o.extend(at.to_le_bytes());
+    o.extend([0, 0]);
+    Some(o)
+}
+
 /// An XML that is cut, up to its last whole tag and with everything closed.
-fn mended(b: &[u8]) -> Option<Vec<u8>> {
-    let mut open: Vec<&[u8]> = vec![];
+fn mended(mut b: Vec<u8>) -> Option<Vec<u8>> {
+    let mut open: Vec<std::ops::Range<usize>> = vec![];
     let (mut at, mut end, mut any) = (0, 0, false);
     while let Some(i) = memchr::memchr(b'<', b.get(at..)?) {
         let i = at + i;
@@ -93,7 +262,7 @@ fn mended(b: &[u8]) -> Option<Vec<u8>> {
                 if !tag.ends_with(b"/>") {
                     let name = &tag[1..];
                     let n = name.iter().position(|c| c.is_ascii_whitespace() || *c == b'>').unwrap_or(name.len());
-                    open.push(&name[..n]);
+                    open.push(i + 1..i + 1 + n);
                     if open.len() > DEEP {
                         return None;
                     }
@@ -110,13 +279,15 @@ fn mended(b: &[u8]) -> Option<Vec<u8>> {
     if !any {
         return None;
     }
-    let mut out = b[..end].to_vec();
-    for n in open.iter().rev() {
-        out.extend(b"</");
-        out.extend(*n);
-        out.push(b'>');
+    let mut ends = vec![];
+    for n in open.into_iter().rev() {
+        ends.extend(b"</");
+        ends.extend(&b[n]);
+        ends.push(b'>');
     }
-    Some(out)
+    b.truncate(end);
+    b.extend(ends);
+    Some(b)
 }
 /// Where a tag ends, whatever its attributes say.
 fn tag_end(b: &[u8]) -> Option<usize> {
@@ -134,49 +305,68 @@ fn tag_end(b: &[u8]) -> Option<usize> {
 
 /// What other programs need too: the types and where the main part is, no relationship to parts
 /// that did not come, and an empty sheet for each one of those.
-fn fill(parts: &mut BTreeMap<String, Vec<u8>>, main: &str) {
+fn fill(parts: &mut Parts, main: &str) {
     const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     const MAIN_NS: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-    parts.entry("_rels/.rels".into()).or_insert_with(|| format!("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{REL}/officeDocument\" Target=\"{main}\"/></Relationships>").into_bytes());
-    let has = |parts: &BTreeMap<String, Vec<u8>>, n: &str| parts.keys().any(|k| k.eq_ignore_ascii_case(n.trim_start_matches('/')));
+    if !parts.contains_key("_rels/.rels") {
+        made(parts, "_rels/.rels", format!("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{REL}/officeDocument\" Target=\"{main}\"/></Relationships>").into_bytes());
+    }
+    let mut names: HashSet<String> = parts.keys().cloned().collect();
     let mut sheets = vec![];
-    let rels: Vec<String> = parts.keys().filter(|n| n.ends_with(".rels")).cloned().collect();
-    for n in rels {
+    for (n, p) in parts.iter_mut().filter(|p| p.0.ends_with(".rels")) {
         // `a/_rels/b.xml.rels` is of `a/b.xml`.
-        let dir = n.split("_rels/").next().unwrap_or("").trim_end_matches('/').to_string();
-        let Some(x) = parts.get(&n).and_then(|b| String::from_utf8(b.clone()).ok()) else { continue };
-        let kept = without(&x, "Relationship", |tag| {
-            let target = attribute(tag, "Target").unwrap_or("");
-            if attribute(tag, "TargetMode").is_some_and(|m| m.eq_ignore_ascii_case("External")) || target.starts_with('#') {
+        let dir = n.split("_rels/").next().unwrap_or("").trim_end_matches('/');
+        let Data::Made(b) = &mut p.data else { continue };
+        let Ok(x) = std::str::from_utf8(b) else { continue };
+        *b = without(x, "Relationship", |tag| {
+            let target = attribute(tag, " Target=").unwrap_or("");
+            if attribute(tag, " TargetMode=").is_some_and(|m| m.eq_ignore_ascii_case("External")) || target.starts_with('#') {
                 return true;
             }
-            let to = resolve(&dir, target);
-            if !has(parts, &to) && attribute(tag, "Type").is_some_and(|t| t.ends_with("/worksheet")) && sheets.len() < 1000 {
+            let to = resolve(dir, target);
+            if names.contains(&to.to_ascii_lowercase()) {
+                return true;
+            }
+            let sheet = attribute(tag, " Type=").is_some_and(|t| t.ends_with("/worksheet")) && sheets.len() < 1000 && to.len() <= LONG;
+            if sheet {
+                names.insert(to.to_ascii_lowercase());
                 sheets.push(to);
-                return true;
             }
-            has(parts, &to)
-        });
-        parts.insert(n, kept.into_bytes());
+            sheet
+        })
+        .into_bytes();
     }
     for n in sheets {
-        parts.entry(n).or_insert_with(|| format!("<worksheet xmlns=\"{MAIN_NS}\"><sheetData/></worksheet>").into_bytes());
+        made(parts, &n, format!("<worksheet xmlns=\"{MAIN_NS}\"><sheetData/></worksheet>").into_bytes());
     }
-    let types = parts.get("[Content_Types].xml").and_then(|b| String::from_utf8(b.clone()).ok());
-    let mut types = types.unwrap_or_else(|| "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Default Extension=\"png\" ContentType=\"image/png\"/><Default Extension=\"jpeg\" ContentType=\"image/jpeg\"/><Default Extension=\"jpg\" ContentType=\"image/jpeg\"/><Default Extension=\"gif\" ContentType=\"image/gif\"/><Default Extension=\"emf\" ContentType=\"image/x-emf\"/><Default Extension=\"wmf\" ContentType=\"image/x-wmf\"/></Types>".into());
-    types = without(&types, "Override", |tag| attribute(tag, "PartName").is_some_and(|n| has(parts, n)));
+    let types = match parts.get(TYPES).map(|p| &p.data) {
+        // Too long to be true: it stays as it is.
+        Some(Data::Whole(..)) => return,
+        Some(Data::Made(b)) => std::str::from_utf8(b).ok(),
+        None => None,
+    };
+    let types = types.unwrap_or("<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Default Extension=\"png\" ContentType=\"image/png\"/><Default Extension=\"jpeg\" ContentType=\"image/jpeg\"/><Default Extension=\"jpg\" ContentType=\"image/jpeg\"/><Default Extension=\"gif\" ContentType=\"image/gif\"/><Default Extension=\"emf\" ContentType=\"image/x-emf\"/><Default Extension=\"wmf\" ContentType=\"image/x-wmf\"/></Types>");
+    let mut said = HashSet::new();
+    let mut types = without(types, "Override", |tag| {
+        let n = attribute(tag, " PartName=").unwrap_or("").trim_start_matches('/').to_ascii_lowercase();
+        let there = names.contains(&n);
+        if there {
+            said.insert(n);
+        }
+        there
+    });
     let mut more = String::new();
-    for n in parts.keys() {
-        if let Some(t) = type_of(n).filter(|_| !types.contains(&format!("\"/{n}\""))) {
-            more += &format!("<Override PartName=\"/{n}\" ContentType=\"application/vnd.openxmlformats-officedocument.{t}+xml\"/>");
+    for (k, p) in parts.iter().filter(|p| !said.contains(p.0)) {
+        if let Some(t) = type_of(k) {
+            more += &format!("<Override PartName=\"/{}\" ContentType=\"application/vnd.openxmlformats-officedocument.{t}+xml\"/>", p.name);
         }
     }
     if let Some(i) = types.rfind("</") {
         types.insert_str(i, &more);
     }
-    parts.insert("[Content_Types].xml".into(), types.into_bytes());
+    made(parts, "[Content_Types].xml", types.into_bytes());
 }
-/// The type of the parts that no document can do without.
+/// The type of the parts that no document can do without, by their name in lower case.
 fn type_of(n: &str) -> Option<&'static str> {
     let safe = n.bytes().all(|c| c.is_ascii_alphanumeric() || b"/._-".contains(&c));
     Some(match n {
@@ -189,15 +379,15 @@ fn type_of(n: &str) -> Option<&'static str> {
         "word/comments.xml" => "wordprocessingml.comments",
         "xl/workbook.xml" => "spreadsheetml.sheet.main",
         "xl/styles.xml" => "spreadsheetml.styles",
-        "xl/sharedStrings.xml" => "spreadsheetml.sharedStrings",
+        "xl/sharedstrings.xml" => "spreadsheetml.sharedStrings",
         "ppt/presentation.xml" => "presentationml.presentation.main",
         _ if n.contains("_rels/") => return None,
         _ if n.starts_with("word/header") => "wordprocessingml.header",
         _ if n.starts_with("word/footer") => "wordprocessingml.footer",
         _ if n.starts_with("xl/worksheets/") => "spreadsheetml.worksheet",
         _ if n.starts_with("ppt/slides/") => "presentationml.slide",
-        _ if n.starts_with("ppt/slideLayouts/") => "presentationml.slideLayout",
-        _ if n.starts_with("ppt/slideMasters/") => "presentationml.slideMaster",
+        _ if n.starts_with("ppt/slidelayouts/") => "presentationml.slideLayout",
+        _ if n.starts_with("ppt/slidemasters/") => "presentationml.slideMaster",
         _ if n.contains("/theme/") => "theme",
         _ => return None,
     })
@@ -218,16 +408,17 @@ fn without(x: &str, name: &str, mut keep: impl FnMut(&str) -> bool) -> String {
     }
     out + &x[at..]
 }
+/// `name` comes with the space before it and the `=`.
 fn attribute<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
-    let i = tag.find(&format!(" {name}="))? + name.len() + 2;
-    let quote = tag[i..].chars().next().filter(|c| matches!(c, '"' | '\''))?;
-    let v = &tag[i + 1..];
-    v.find(quote).map(|n| &v[..n])
+    let v = &tag[tag.find(name)? + name.len()..];
+    let quote = v.chars().next().filter(|c| matches!(c, '"' | '\''))?;
+    v[1..].split_once(quote).map(|x| x.0)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Package;
 
     fn text(q: &mut Package, n: &str) -> String {
         String::from_utf8(q.part(n).unwrap().to_vec()).unwrap()
@@ -236,16 +427,16 @@ mod tests {
 
     #[test]
     fn a_cut_xml_is_closed() {
-        assert_eq!(mended(b"<a><b c='>'>x</b><d"), Some(b"<a><b c='>'>x</b></a>".to_vec()));
-        assert_eq!(mended(b"<?xml version=\"1.0\"?><a><b/><c>tex"), Some(b"<?xml version=\"1.0\"?><a><b/><c></c></a>".to_vec()));
-        assert_eq!(mended(b"<a/>more<b>"), Some(b"<a/>".to_vec()));
+        assert_eq!(mended(b"<a><b c='>'>x</b><d".to_vec()), Some(b"<a><b c='>'>x</b></a>".to_vec()));
+        assert_eq!(mended(b"<?xml version=\"1.0\"?><a><b/><c>tex".to_vec()), Some(b"<?xml version=\"1.0\"?><a><b/><c></c></a>".to_vec()));
+        assert_eq!(mended(b"<a/>more<b>".to_vec()), Some(b"<a/>".to_vec()));
         for bad in [&b""[..], b"text", b"<?xml", b"</a>", b"<"] {
-            assert_eq!(mended(bad), None);
+            assert_eq!(mended(bad.to_vec()), None);
         }
-        assert_eq!(mended("<a>".repeat(DEEP + 1).as_bytes()), None);
+        assert_eq!(mended("<a>".repeat(DEEP + 1).into_bytes()), None);
         // At any place, what comes out is an XML.
         for i in 0..DOC.len() {
-            if let Some(b) = mended(&DOC.as_bytes()[..i]) {
+            if let Some(b) = mended(DOC.as_bytes()[..i].to_vec()) {
                 crate::xml::Node::read(&b).unwrap_or_else(|e| panic!("{i}: {e}"));
             }
         }
@@ -286,5 +477,50 @@ mod tests {
         let end = memchr::memmem::find(&b, b"PK\x01\x02").unwrap();
         let mut p = Package::from_bytes(salvage(&b[..end]).unwrap()).unwrap();
         assert!(text(&mut p, "xl/worksheets/sheet1.xml").contains("<sheetData/>"));
+    }
+    #[test]
+    fn a_cut_odf_is_read() {
+        let mut q = Package::new(&[("content.xml", "<office:document-content><office:body>one</office:body></office:document-content>"), ("mimetype", "application/vnd.oasis.opendocument.text")]);
+        let b = q.write().unwrap();
+        let end = memchr::memmem::find(&b, b"PK\x01\x02").unwrap();
+        let x = salvage(&b[..end]).unwrap();
+        assert!(x[30..].starts_with(b"mimetype"));
+        let mut p = Package::from_bytes(x).unwrap();
+        assert!(text(&mut p, "content.xml").contains("one") && text(&mut p, "META-INF/manifest.xml").contains("opendocument.text\""));
+        // With a password it is not an XML, and it is not known which one it had.
+        q.set("content.xml", vec![7; 90]);
+        let b = q.write().unwrap();
+        assert_eq!(salvage(&b[..b.len() - 30]), None);
+    }
+    /// One header after another with nothing behind, thousands of parts and of relationships to others: the
+    /// time goes with the size of the file. Each one of these took from seconds to minutes.
+    #[test]
+    fn a_hostile_one_is_soon_read() {
+        let part = |o: &mut Vec<u8>, n: &str, method: u8, b: &[u8]| {
+            o.extend(b"PK\x03\x04\x14\0\0\0");
+            o.extend([method, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+            o.extend((b.len() as u32).to_le_bytes());
+            o.extend((b.len() as u32).to_le_bytes());
+            o.extend([n.len() as u8, 0, 0, 0]);
+            o.extend(n.as_bytes());
+            o.extend(b);
+        };
+        let start = std::time::Instant::now();
+        let mut o = vec![];
+        let rels: String = (0..30_000).map(|i| format!("<Relationship Type=\"x/image\" Target=\"no{i}.png\"/>")).collect();
+        let types: String = (0..30_000).map(|i| format!("<Override PartName=\"/no{i}.xml\" ContentType=\"a\"/>")).collect();
+        part(&mut o, "word/_rels/document.xml.rels", 0, format!("<Relationships>{rels}</Relationships>").as_bytes());
+        part(&mut o, "[Content_Types].xml", 0, format!("<Types>{types}</Types>").as_bytes());
+        part(&mut o, "word/document.xml", 0, DOC.as_bytes());
+        (0..MOST).for_each(|i| part(&mut o, &format!("word/header{i}.xml"), 0, b"<a/>"));
+        let mut p = Package::from_bytes(salvage(&o).unwrap()).unwrap();
+        assert!(p.exists("word/header1000.xml") && !p.exists(&format!("word/header{MOST}.xml")));
+        assert!(!text(&mut p, "word/_rels/document.xml.rels").contains("no1.png") && text(&mut p, "[Content_Types].xml").contains("header1000.xml"));
+        let mut o = vec![];
+        part(&mut o, "word/document.xml", 0, DOC.as_bytes());
+        (0..500_000).for_each(|_| part(&mut o, "abc", 8, b"\xff"));
+        assert!(salvage(&o).is_some());
+        // It takes a tenth of it, but the machine may be busy.
+        assert!(start.elapsed().as_secs() < 20);
     }
 }
