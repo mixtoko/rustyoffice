@@ -84,6 +84,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in a table, Formula proposes to add up what is on its left when there is nothing above, as Word does.
 
 ### Fixed
+- Preferences: choosing the language of the interface shows at once the units that come with it, if nobody chose others.
 - RustyWriter: a text box drawn higher than its text keeps its height when the DOCX is opened in LibreOffice, which shrank it.
 - RustyWriter: More Borders, in the list of the borders, opens the dialog in its page.
 - **RustyImpress and RustyDraw: the texts of an SVG come in with its shapes**, as text boxes that can be written in, with their font, size, colors, bold, italics, alignment and turn. They were left out. An SVG larger than the page is shrunk with its lines and its letters.

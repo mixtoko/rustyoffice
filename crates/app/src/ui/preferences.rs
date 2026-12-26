@@ -34,6 +34,14 @@ const CHECKS: [&str; 9] = ["Nombres de función en inglés", R1C1, "Quitar los d
 const NOT_ALL: &str = "Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos";
 
 impl Pref {
+    /// The units while nobody chooses others: those of the regional settings, or of the language if they follow it.
+    fn usual_units(&self) -> settings::Units {
+        let own = || match self.ui_lang == self.ui_lang_before || std::env::var_os("RUSTYOFFICE_LANG").is_some() {
+            true => crate::regional::default_value(),
+            false => crate::regional::default_for(self.ui_lang.unwrap_or_else(crate::lang::system_default)),
+        };
+        settings::Units::of(self.regional.unwrap_or_else(own))
+    }
     /// The language the shortcuts would be in.
     fn keys_lang(&self) -> crate::lang::Lang {
         self.ui_lang.unwrap_or_else(crate::lang::system_default)
@@ -286,14 +294,20 @@ impl App {
             Op::Minutes(i) => p.minutes = MINUTES.get(i as usize).copied().unwrap_or(p.minutes),
             Op::Lang(i) => p.lang = p.langs.get(i as usize).cloned().unwrap_or_default(),
             Op::Regional(i) => {
-                let of = |r: Option<Regional>| settings::Units::of(r.unwrap_or_else(crate::regional::default_value));
-                let followed = p.units == of(p.regional);
+                let followed = p.units == p.usual_units();
                 p.regional = (i as usize).checked_sub(1).and_then(|i| Regional::ALL.get(i).copied());
                 if followed {
-                    p.units = of(p.regional);
+                    p.units = p.usual_units();
                 }
             }
-            Op::UiLang(i) => p.ui_lang = (i as usize).checked_sub(1).and_then(|i| crate::lang::Lang::ALL.get(i).copied()),
+            Op::UiLang(i) => {
+                // The regional settings that nobody chose are those of the language, and the units theirs.
+                let followed = p.units == p.usual_units();
+                p.ui_lang = (i as usize).checked_sub(1).and_then(|i| crate::lang::Lang::ALL.get(i).copied());
+                if followed {
+                    p.units = p.usual_units();
+                }
+            }
             _ => {}
         }
     }
@@ -351,8 +365,7 @@ impl App {
             }
             a.set("idioma", &p.lang);
             // Those of the regional settings are not written down, to go on following them.
-            let own = settings::Units::of(p.regional.unwrap_or_else(crate::regional::default_value));
-            if p.units == own {
+            if p.units == p.usual_units() {
                 a.remove("unidades");
             } else {
                 a.set("unidades", p.units.key());
