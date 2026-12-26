@@ -178,12 +178,12 @@ PasteValues	paste special
 Writer(Decide(true))	accept change; accept changes
 Writer(Decide(false))	reject change; reject changes
 =impress
-Ribbon(Part(Slides(Show(0))))	presenter view; use presenter view; two screens
-Print	handouts; print handouts; print notes; slides per page
+Ribbon(Part(Slides(Show(0))))	presenter view; use presenter view; two screens; presenter mode
+Print	handouts; print handouts; print notes; slides per page; several slides on a sheet
 Shared(ToDiagram)	convert to smartart
-Impress(Master(BackgroundMenu))	format background; background styles; background color; background picture
-Ribbon(Part(SlideSizes))	widescreen; 16:9; 4:3; slide format; page setup
-Impress(Master(Designs))	themes; theme; design templates; master slides; design ideas
+Impress(Master(BackgroundMenu))	format background; background styles; background color; background picture; change background; slide background
+Ribbon(Part(SlideSizes))	widescreen; 16:9; 4:3; slide format; page setup; change slide size
+Impress(Master(Designs))	themes; theme; design templates; master slides; design ideas; change template; change theme
 Impress(Master(Colors))	variants; theme colors; theme fonts
 Impress(Extra(Obj(Object(Pane))))	selection pane; navigator; hide object; navigation pane
 Impress(Extra(Obj(Object(Properties))))	format shape; shape effects; shadow; reflection; glow; alt text; height and width
@@ -192,15 +192,15 @@ Shared(Recolor)	remove background; set transparent color; transparent background
 Shared(File(Lighter))	compress pictures; reduce file size; minimize presentation
 Impress(Extra(Obj(Deck(Import))))	reuse slides; insert slides from file; merge presentations
 Impress(Extra(Obj(ClickAction)))	action buttons; interaction; link to a slide; run a program
-Impress(Extra(InsertMedia))	insert video; insert music; sound; movie; video; audio; insert audio
-Impress(Extra(Rehearse))	rehearse timings; rehearse with coach; timer
+Impress(Extra(InsertMedia))	insert video; insert music; sound; movie; video; audio; insert audio; add music; background music
+Impress(Extra(Rehearse))	rehearse timings; rehearse with coach; timer; stopwatch; time the presentation
 Impress(Master(Video))	create a video; save as video; mp4
 Impress(ExportPng)	save as picture; save as jpg; slide to image
-Impress(Master(Footer))	slide number; header and footer; date and time
+Impress(Master(Footer))	slide number; header and footer; date and time; page number; page numbers; footer
 Ribbon(Part(Slides(Anchors)))	align text; text anchor; middle of the box
 Impress(Extra(Obj(Crop)))	crop to shape; aspect ratio
-Impress(Extra(AnimationPane))	animation pane; custom animation; remove animation; reorder animation
-Impress(TransitionMenu)	slide transition; effect between slides; transitions
+Impress(Extra(AnimationPane))	animation pane; custom animation; remove animation; reorder animation; remove animations; delete animation
+Impress(TransitionMenu)	slide transition; effect between slides; transitions; advance slides
 Impress(Extra(ShowSettings))	set up slide show; loop until esc; kiosk
 Present	from beginning; start slide show; play presentation; laser pointer; present; !slide show
 Impress(Mode(3))	outline view
@@ -210,22 +210,52 @@ Ribbon(Part(Slides(Pen(0))))	pen; ink; scribble; draw; annotate
 Ribbon(Part(Slides(Looks(false))))	quick styles; style gallery; text box styles
 Ribbon(Part(Slides(Looks(true))))	picture frame; picture effects
 Ribbon(Part(Slides(SwapFont)))	replace fonts; substitute font; change all fonts
-Impress(DeleteSlide)	delete slide
+Impress(DeleteSlide)	delete slide; remove page; delete pages; delete page
 Notes	speaker notes; notes pane
 Impress(Extra(Obj(Step(true))))	bring forward
 Impress(Extra(Obj(Step(false))))	send backward
-Impress(Drawing(Tool(AreaDialog)))	shape fill; fill; fill color; transparency; gradient
-Impress(OutlineMenu)	shape outline; outline color; line color
+Impress(Drawing(Tool(AreaDialog)))	shape fill; fill; fill color; transparency; gradient; opacity
+Impress(OutlineMenu)	shape outline; outline color; line color; outline
 >Formato/Combinar formas	merge shapes
 >Insertar/Forma	shapes; insert shapes
 Herr(Link)	insert link; link
 Impress(Extra(Obj(Deck(FieldMenu))))	fields; insert field
-Impress(Mode(2))	master slide
-Impress(AnimationMenu)	animations
+Impress(Mode(2))	master slide; master; slide master view
+Impress(AnimationMenu)	animations; animate; entrance effect; animation effects
 Impress(Extra(Obj(NewComment)))	comment
+Impress(Duplicate)	copy slide; duplicate slides; duplicate page
+Impress(Mode(1))	slide sorter; see all slides
+Ribbon(Part(Slides(Show(3))))	play in a loop; repeat the slide show
+Impress(LayoutMenu)	change layout
+~Transformación	morph
+Impress(Extra(Obj(Deck(Shapes))))	star; heart; callout; speech bubble
+Impress(Extra(Place(1)))	rounded corners; round corners
+Impress(Extra(Place(2)))	!circle
+Impress(Extra(Obj(Curve(Combine(1)))))	subtract shapes; subtract
+Signing(ExportSigned)	sign a pdf
+ExportPdf	to pdf; split pdf; extract pages
+Impress(Extra(Obj(Curve(Menu))))	convert to curve
+Ribbon(Part(Slides(LineSize(false))))	column width
+Ribbon(Part(Slides(LineSize(true))))	row height
+Impress(Extra(Obj(FitColumns)))	autofit columns; autofit
+Impress(Table(1))	insert row; add row; new row; insert rows
+Impress(Table(4))	insert column; add column; new column; insert columns
+Impress(Table(2))	remove row; delete rows
+Impress(Table(5))	remove column; delete columns
+Impress(DeleteShapes)	delete table; remove table; delete object; delete picture
+Impress(Extra(Obj(Merge)))	join cells
+Impress(Extra(Obj(SplitDialog)))	!split cells
+Impress(Extra(Obj(TableDialog(1))))	cell color; shading; cell background
+Impress(Drawing(AlignMenu))	align objects; align shapes; distribute objects
+Impress(Extra(Obj(Deck(Gallery))))	icons; insert icons; clip art
+Password(SaveAs)	set a password; password
+Herr(SpecialChars)	emoji; emojis
+Impress(Drawing(Flip(true)))	mirror; mirror image
+Impress(Rotate(90))	rotate 90 degrees
+Impress(Extra(Obj(Protect)))	lock; lock position
 =draw
 Shared(ToDiagram)	convert to smartart
-Impress(Master(BackgroundMenu))	format background; background styles; background color; background picture
+Impress(Master(BackgroundMenu))	format background; background styles; background color; background picture; change background; slide background
 Impress(Master(Colors))	variants; theme colors; theme fonts
 Impress(Extra(Obj(Object(Pane))))	selection pane; navigator; hide object; navigation pane
 Impress(Extra(Obj(Object(Properties))))	format shape; shape effects; shadow; reflection; glow; alt text; height and width
@@ -233,22 +263,60 @@ Impress(Extra(Obj(Object(Style))))	shape styles; quick styles; style gallery
 Shared(Recolor)	remove background; set transparent color; transparent background
 Shared(File(Lighter))	compress pictures; reduce file size; minimize presentation
 Impress(Extra(Obj(ClickAction)))	action buttons; interaction; link to a slide; run a program
-Impress(Extra(InsertMedia))	insert video; insert music; sound; movie
+Impress(Extra(InsertMedia))	insert video; insert music; sound; movie; add music; background music
 Ribbon(Part(Slides(Anchors)))	align text; text anchor; middle of the box
 Impress(Extra(Obj(Crop)))	crop to shape; aspect ratio
 LineSpacingMenu	line spacing; space between paragraphs
 >Insertar/Conector	connectors; line between shapes; flowchart
-Impress(Drawing(Tool(PageDialog)))	page size; paper size; orientation; margins; poster; a3
+Impress(Drawing(Tool(PageDialog)))	page size; paper size; orientation; margins; poster; a3; rotate page; scale; a4; landscape; drawing scale
 WriterLayout(Redact(Drag))	black out; hide data; redact; auto-redact
 Ribbon(Part(Slides(Pen(1))))	highlighter; highlight pdf; annotate; felt pen
 Ribbon(Part(Slides(Pen(0))))	pen; ink; scribble; draw; annotate
 Ribbon(Part(Slides(Looks(false))))	quick styles; style gallery; text box styles
 Ribbon(Part(Slides(Looks(true))))	picture frame; picture effects
 Ribbon(Part(Slides(SwapFont)))	replace fonts; substitute font; change all fonts
-Impress(Drawing(Tool(LayersDialog)))	new layer; insert layer
->Archivo/Exportar como imagen	export as svg; export as png; save as image
+Impress(Drawing(Tool(LayersDialog)))	new layer; insert layer; hide layer; lock layer; move to another layer
+>Archivo/Exportar como imagen	export as svg; export as png; save as image; export jpg; export as jpg
 Herr(Link)	insert link; link
 Impress(Extra(Obj(Deck(FieldMenu))))	fields; insert field; page number
 >Insertar/Forma	shapes; insert shapes
 Impress(Extra(Obj(Step(true))))	bring forward
 Impress(Extra(Obj(Step(false))))	send backward
+Impress(Extra(Obj(Deck(Pages))))	merge pdf; combine pdf; join pdf; insert pdf
+ExportPdf	to pdf; split pdf; extract pages
+Signing(ExportSigned)	sign a pdf
+Impress(Extra(Obj(Curve(Combine(0)))))	merge shapes; union; join shapes; weld
+Impress(Extra(Obj(Curve(Combine(1)))))	subtract shapes; subtract
+Impress(Drawing(Tool(MeasureTool)))	!measure; measure distance
+Impress(Drawing(ShapesMenu))	rounded corners; triangle; !star; heart; callout; speech bubble
+Impress(DeleteSlide)	remove page; delete pages; delete slide
+Impress(Extra(Obj(NewComment)))	comment; sticky note; note; add a note
+Impress(Drawing(Tool(AreaDialog)))	opacity
+Impress(Drawing(DashMenu))	dashed line; dotted line
+Impress(Drawing(Herr(4)))	freehand; freehand drawing
+Impress(Drawing(Herr(6)))	!circle
+Impress(Mode(2))	master; slide master view; slide master; master slide
+Impress(Duplicate)	copy slide; duplicate slides; duplicate slide
+Print	several slides on a sheet; print handouts
+Impress(Master(Footer))	date and time; header and footer
+Impress(Drawing(Tool(FillMenu)))	shape fill
+Impress(OutlineMenu)	shape outline; line color
+~Diseños de diapositiva	change template; change theme; themes; theme
+Ribbon(Part(Slides(LineSize(false))))	column width
+Ribbon(Part(Slides(LineSize(true))))	row height
+Impress(Extra(Obj(FitColumns)))	autofit columns; autofit
+Impress(Table(1))	insert row; add row; new row; insert rows
+Impress(Table(4))	insert column; add column; new column; insert columns
+Impress(Table(2))	remove row; delete rows
+Impress(Table(5))	remove column; delete columns
+Impress(DeleteShapes)	delete table; remove table; delete object; delete picture
+Impress(Extra(Obj(Merge)))	join cells
+Impress(Extra(Obj(SplitDialog)))	!split cells
+Impress(Extra(Obj(TableDialog(1))))	cell color; shading; cell background
+Impress(Drawing(AlignMenu))	align objects; align shapes; distribute objects
+Impress(Extra(Obj(Deck(Gallery))))	icons; insert icons; clip art
+Password(SaveAs)	set a password; password
+Herr(SpecialChars)	emoji; emojis
+Impress(Drawing(Flip(true)))	mirror; mirror image
+Impress(Rotate(90))	rotate 90 degrees
+Impress(Extra(Obj(Protect)))	lock; lock position

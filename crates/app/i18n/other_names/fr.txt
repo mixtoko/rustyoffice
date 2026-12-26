@@ -160,11 +160,11 @@ WriterLayout(Tool(WordCount))	statistiques; nombre de mots; compter les mots
 Lists(Menu)	liste à plusieurs niveaux
 =impress
 Ribbon(Part(Slides(Show(0))))	mode présentateur; deux écrans
-Print	documents; prospectus; imprimer les commentaires; diapositives par page
+Print	documents; prospectus; imprimer les commentaires; diapositives par page; imprimer les documents; plusieurs diapositives par page
 Shared(ToDiagram)	convertir en smartart
-Impress(Master(BackgroundMenu))	mise en forme de l'arrière-plan; styles d'arrière-plan; couleur de fond; image de fond
-Ribbon(Part(SlideSizes))	grand écran; 16:9; 4:3; format de diapositive; mise en page
-Impress(Master(Designs))	thèmes; thème; modèles de conception; masques
+Impress(Master(BackgroundMenu))	mise en forme de l'arrière-plan; styles d'arrière-plan; couleur de fond; image de fond; changer l'arrière-plan; changer le fond
+Ribbon(Part(SlideSizes))	grand écran; 16:9; 4:3; format de diapositive; mise en page; format 16:9; changer la taille des diapositives
+Impress(Master(Designs))	thèmes; thème; modèles de conception; masques; changer de modèle; changer de thème
 Impress(Master(Colors))	variantes; couleurs du thème; polices du thème
 Impress(Extra(Obj(Object(Pane))))	volet sélection; navigateur; masquer un objet
 Impress(Extra(Obj(Object(Properties))))	format de la forme; effets sur la forme; ombre; réflexion; lumière; texte de remplacement; hauteur et largeur
@@ -173,15 +173,15 @@ Shared(Recolor)	supprimer l'arrière-plan; définir une couleur transparente
 Shared(File(Lighter))	compresser les images; réduire la taille du fichier; minimiser la présentation
 Impress(Extra(Obj(Deck(Import))))	réutiliser les diapositives; insérer un fichier; fusionner des présentations
 Impress(Extra(Obj(ClickAction)))	boutons d'action; interaction; lien vers une diapositive
-Impress(Extra(InsertMedia))	insérer une vidéo; insérer de la musique; son; film
-Impress(Extra(Rehearse))	vérification du minutage; présentation minutée
+Impress(Extra(InsertMedia))	insérer une vidéo; insérer de la musique; son; film; ajouter de la musique; musique de fond
+Impress(Extra(Rehearse))	vérification du minutage; présentation minutée; chronomètre; chronométrer
 Impress(Master(Video))	créer une vidéo; enregistrer en vidéo; mp4
 Impress(ExportPng)	enregistrer en image; enregistrer en jpg
-Impress(Master(Footer))	numéro de diapositive; en-tête et pied de page; date et heure
+Impress(Master(Footer))	numéro de diapositive; en-tête et pied de page; date et heure; numéro de page; pied de page
 Ribbon(Part(Slides(Anchors)))	aligner le texte; ancrage du texte
 Impress(Extra(Obj(Crop)))	rogner à la forme; rapport hauteur-largeur
-Impress(Extra(AnimationPane))	volet animation; animation personnalisée; supprimer une animation
-Impress(TransitionMenu)	transition de diapositive; effet entre les diapositives
+Impress(Extra(AnimationPane))	volet animation; animation personnalisée; supprimer une animation; supprimer l'animation; enlever les animations
+Impress(TransitionMenu)	transition de diapositive; effet entre les diapositives; passage des diapositives
 Impress(Extra(ShowSettings))	configurer le diaporama; exécuter en continu; kiosque
 Present	à partir du début; lancer le diaporama; pointeur laser
 Impress(Mode(3))	mode plan
@@ -192,15 +192,47 @@ Ribbon(Part(Slides(Looks(false))))	styles rapides; galerie de styles
 Ribbon(Part(Slides(Looks(true))))	cadre d'image; effets d'image
 Ribbon(Part(Slides(SwapFont)))	remplacer des polices; changer toutes les polices
 Notes	commentaires du présentateur; notes
-Impress(DeleteSlide)	supprimer la diapositive
-Impress(Drawing(Tool(AreaDialog)))	remplissage; remplissage de forme; transparence
+Impress(DeleteSlide)	supprimer la diapositive; supprimer la page; effacer la page
+Impress(Drawing(Tool(AreaDialog)))	remplissage; remplissage de forme; transparence; opacité
 Impress(OutlineMenu)	contour de forme; contour; couleur de ligne
 Impress(Extra(Obj(Step(true))))	avancer; avancer d'un plan
 Impress(Extra(Obj(Step(false))))	reculer; reculer d'un plan
 Impress(Extra(Obj(Snap(Menu))))	quadrillage; aligner sur la grille; grille
+Impress(Duplicate)	copier la diapositive
+Impress(Mode(2))	masque; diapositive maîtresse
+Impress(Mode(1))	trier les diapositives
+Ribbon(Part(Slides(Show(3))))	lire en boucle; boucle
+Impress(LayoutMenu)	changer la disposition
+Impress(AnimationMenu)	animer; effet d'entrée
+~Desvanecer	fondu
+~Transformación	morphose
+Impress(Extra(Obj(Deck(Shapes))))	étoile; cœur; bulle
+Impress(Extra(Place(1)))	coins arrondis; arrondir les coins
+Impress(Extra(Place(2)))	!cercle; rond
+Impress(Extra(Obj(Curve(Combine(1)))))	soustraire des formes; soustraire
+Signing(ExportSigned)	signer un pdf
+ExportPdf	passer en pdf; diviser un pdf; extraire des pages
+Ribbon(Part(Slides(LineSize(false))))	largeur de colonne; largeur de la colonne
+Ribbon(Part(Slides(LineSize(true))))	hauteur de ligne; hauteur de la ligne
+Impress(Extra(Obj(FitColumns)))	ajuster automatiquement les colonnes; ajustement automatique
+Impress(Table(1))	insérer une ligne; ajouter une ligne
+Impress(Table(4))	insérer une colonne; ajouter une colonne
+Impress(Table(2))	supprimer la ligne; effacer la ligne
+Impress(Table(5))	supprimer la colonne; effacer la colonne
+Impress(DeleteShapes)	supprimer le tableau; supprimer un objet
+Impress(Extra(Obj(Merge)))	fusionner les cellules; réunir des cellules
+Impress(Extra(Obj(SplitDialog)))	fractionner les cellules; diviser une cellule
+Impress(Extra(Obj(TableDialog(1))))	couleur de cellule; trame de fond
+Impress(Drawing(AlignMenu))	aligner les objets; aligner les formes
+Impress(Extra(Obj(Deck(Gallery))))	icônes; pictogrammes
+Password(SaveAs)	mettre un mot de passe; mot de passe
+Herr(SpecialChars)	emoji; émojis
+Impress(Drawing(Flip(true)))	miroir; effet miroir
+Impress(Rotate(90))	pivoter de 90 degrés
+Impress(Extra(Obj(Protect)))	verrouiller; bloquer la position
 =draw
 Shared(ToDiagram)	convertir en smartart
-Impress(Master(BackgroundMenu))	mise en forme de l'arrière-plan; styles d'arrière-plan; couleur de fond; image de fond
+Impress(Master(BackgroundMenu))	mise en forme de l'arrière-plan; styles d'arrière-plan; couleur de fond; image de fond; changer l'arrière-plan; changer le fond
 Impress(Master(Colors))	variantes; couleurs du thème; polices du thème
 Impress(Extra(Obj(Object(Pane))))	volet sélection; navigateur; masquer un objet
 Impress(Extra(Obj(Object(Properties))))	format de la forme; effets sur la forme; ombre; réflexion; lumière; texte de remplacement; hauteur et largeur
@@ -208,12 +240,12 @@ Impress(Extra(Obj(Object(Style))))	styles de formes; styles rapides
 Shared(Recolor)	supprimer l'arrière-plan; définir une couleur transparente
 Shared(File(Lighter))	compresser les images; réduire la taille du fichier; minimiser la présentation
 Impress(Extra(Obj(ClickAction)))	boutons d'action; interaction; lien vers une diapositive
-Impress(Extra(InsertMedia))	insérer une vidéo; insérer de la musique; son; film
+Impress(Extra(InsertMedia))	insérer une vidéo; insérer de la musique; son; film; ajouter de la musique; musique de fond
 Ribbon(Part(Slides(Anchors)))	aligner le texte; ancrage du texte
 Impress(Extra(Obj(Crop)))	rogner à la forme; rapport hauteur-largeur
 LineSpacingMenu	interligne; espace entre paragraphes
 >Insertar/Conector	connecteurs; ligne entre formes; organigramme de programmation
-Impress(Drawing(Tool(PageDialog)))	taille de page; format de papier; orientation; marges; affiche; a3
+Impress(Drawing(Tool(PageDialog)))	taille de page; format de papier; orientation; marges; affiche; a3; faire pivoter la page; échelle; format a3; a4; paysage
 WriterLayout(Redact(Drag))	caviarder; masquer des données; biffer
 Ribbon(Part(Slides(Pen(1))))	surligneur; surligner un pdf; annoter
 Ribbon(Part(Slides(Pen(0))))	stylo; encre; griffonner; dessiner; annoter
@@ -223,3 +255,40 @@ Ribbon(Part(Slides(SwapFont)))	remplacer des polices; changer toutes les polices
 Impress(Extra(Obj(Snap(Menu))))	grille; aligner sur la grille
 Impress(Extra(Obj(Step(true))))	avancer d'un plan
 Impress(Extra(Obj(Step(false))))	reculer d'un plan
+Impress(Extra(Obj(Deck(Pages))))	fusionner des pdf; combiner des pdf; insérer un pdf
+ExportPdf	passer en pdf; diviser un pdf; extraire des pages
+Signing(ExportSigned)	signer un pdf
+Impress(Extra(Obj(Curve(Combine(0)))))	fusionner les formes; réunir des formes
+Impress(Extra(Obj(Curve(Combine(1)))))	soustraire des formes; soustraire
+Impress(Drawing(Tool(MeasureTool)))	mesurer; mesure; cote
+Impress(Drawing(ShapesMenu))	coins arrondis; arrondir les coins; étoile; cœur; bulle
+Impress(DeleteSlide)	supprimer la page; effacer la page
+Impress(Extra(Obj(NewComment)))	note; ajouter une note
+Impress(Drawing(Tool(AreaDialog)))	opacité
+Impress(Drawing(DashMenu))	ligne en pointillés; tirets
+Impress(Drawing(Herr(4)))	main levée; dessin à main levée
+Impress(Drawing(Herr(6)))	!cercle; rond
+Impress(Drawing(Tool(LayersDialog)))	masquer le calque; verrouiller le calque
+>Archivo/Exportar como imagen	exporter en jpg
+Impress(Mode(2))	masque; diapositive maîtresse
+Impress(Duplicate)	copier la diapositive
+Print	imprimer les documents; plusieurs diapositives par page
+~Diseños de diapositiva	changer de modèle; changer de thème
+Ribbon(Part(Slides(LineSize(false))))	largeur de colonne; largeur de la colonne
+Ribbon(Part(Slides(LineSize(true))))	hauteur de ligne; hauteur de la ligne
+Impress(Extra(Obj(FitColumns)))	ajuster automatiquement les colonnes; ajustement automatique
+Impress(Table(1))	insérer une ligne; ajouter une ligne
+Impress(Table(4))	insérer une colonne; ajouter une colonne
+Impress(Table(2))	supprimer la ligne; effacer la ligne
+Impress(Table(5))	supprimer la colonne; effacer la colonne
+Impress(DeleteShapes)	supprimer le tableau; supprimer un objet
+Impress(Extra(Obj(Merge)))	fusionner les cellules; réunir des cellules
+Impress(Extra(Obj(SplitDialog)))	fractionner les cellules; diviser une cellule
+Impress(Extra(Obj(TableDialog(1))))	couleur de cellule; trame de fond
+Impress(Drawing(AlignMenu))	aligner les objets; aligner les formes
+Impress(Extra(Obj(Deck(Gallery))))	icônes; pictogrammes
+Password(SaveAs)	mettre un mot de passe; mot de passe
+Herr(SpecialChars)	emoji; émojis
+Impress(Drawing(Flip(true)))	miroir; effet miroir
+Impress(Rotate(90))	pivoter de 90 degrés
+Impress(Extra(Obj(Protect)))	verrouiller; bloquer la position
