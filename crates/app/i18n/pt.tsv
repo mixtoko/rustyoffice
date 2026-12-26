@@ -1700,7 +1700,6 @@ no termina en	não termina com
 o bien	ou
 y además	e
 Filtro estándar…	Filtro padrão…
-Impresión de la hoja…	Impressão da folha…
 Ajustar a páginas	Ajustar a páginas
 Columnas que se repiten	Colunas a repetir
 Escala	Escala
@@ -4696,7 +4695,6 @@ Cifras enteras como mínimo	Mínimo de algarismos inteiros
 Contable	Contabilístico
 Contable doble	Contabilístico duplo
 Ft	Ft
-Los que ya usa el libro	Já usados no livro
 Muy fino	Muito fino
 Raya y dos puntos	Traço e dois pontos
 Rayas gruesas	Traços grossos
@@ -6218,3 +6216,11 @@ Número de columnas	Número de colunas
 Número de filas	Número de linhas
 Formato de los números de página	Formatar números de página
 Formato de los números de página…	Formatar números de página…
+Convertir textos en números	Converter texto em números
+No hay textos que digan un número en la selección	Nenhum texto da seleção é um número
+1 texto convertido en número	1 texto convertido em número
+{} textos convertidos en números	{} textos convertidos em números
+El libro no tiene comentarios	O livro não tem comentários
+Todos los comentarios	Todos os comentários
+Imprimir títulos y cuadrícula…	Imprimir títulos e grelha…
+Los que usa el libro y los más usados	Os do livro e os mais usados

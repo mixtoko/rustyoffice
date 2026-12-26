@@ -114,3 +114,39 @@ fn what_is_an_address() {
         assert_eq!(address(t), None, "{t}");
     }
 }
+
+#[test]
+fn many_rows_are_merged_quickly() {
+    let lines: Vec<String> = (0..100_000).map(|i| format!("{};b{i};{i}", if i % 2 == 0 { "a" } else { "" })).collect();
+    let v: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let (mut l, mut e) = workbook(&v);
+    let r = range("A1:C10000");
+    for keep in [Keep::First, Keep::Joined] {
+        let t = testdir::CpuTimer::start();
+        e.merge_plain(&mut l, 0, r, true, keep).unwrap();
+        let did = t.elapsed().as_secs_f64();
+        assert_eq!(merged(&l).len(), 10_000);
+        assert_eq!(see(&l, "A2"), if keep == Keep::First { "b1" } else { "b1 1" });
+        let t = testdir::CpuTimer::start();
+        e.undo(&mut l, false).unwrap();
+        let undid = t.elapsed().as_secs_f64();
+        eprintln!("{keep:?}: {did:.3} s, undone in {undid:.3} s");
+        assert_eq!((merged(&l).len(), see(&l, "A2"), see(&l, "B2")), (0, "".into(), "b1".into()));
+        assert!(did < 5. && undid < 5., "{did} {undid}");
+    }
+}
+
+#[test]
+fn texts_that_say_a_number() {
+    let (mut l, mut e) = workbook(&["1;'12,5;hola;'1.234,50", "'25%;'001;'=1+1;'5/3/2026"]);
+    e.style(&mut l, 0, range("B1:B2"), &|_, _| vec![Restyle::Format("@".into())]).unwrap();
+    assert_eq!(e.texts_to_numbers(&mut l, 0, &[range("A1:D2"), range("B1")]).unwrap(), 5);
+    let of = |l: &Workbook, a: &str| crate::cell_ref(a).map(|p| l.sheets[0].cell(p.0, p.1).unwrap().kind).unwrap();
+    for a in ["B1", "D1", "A2", "B2", "D2"] {
+        assert_eq!(of(&l, a), crate::Kind::Num, "{a}");
+    }
+    assert_eq!((see(&l, "B1"), see(&l, "D1"), see(&l, "A2"), see(&l, "B2"), see(&l, "C2"), see(&l, "D2")), ("12,5".into(), "1.234,50".into(), "25%".into(), "1".into(), "=1+1".into(), "05/03/2026".into()));
+    e.undo(&mut l, false).unwrap();
+    assert_eq!(see(&l, "B2"), "001");
+    assert_eq!(e.texts_to_numbers(&mut l, 0, &[range("C1")]).unwrap(), 0);
+}

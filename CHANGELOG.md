@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyCalc: Convert Text to Numbers** (Edit menu, and More Tools on the Data tab), for the amounts, dates and percentages that came as texts and that nothing adds up.
+- **RustyCalc: Next Comment and Previous Comment**, through all the sheets, beside the order that shows, hides or deletes them all.
+- **RustyCalc: the custom number format has the usual codes to start from**, not only those of the workbook.
 - **RustyImpress, in the ribbon: what the tabs of PowerPoint have at hand.** Transitions has the effect options, the duration, going on after some seconds and by a click; Animations has the
   effect options (direction, by paragraphs), when the effect starts, how long it lasts and waits, and moving it before or after the others, and marks the effect that the shape has; the slide
   show has its times, its narration, the loop and the presenter console as boxes to tick; Home has the line spacing, the vertical alignment, the columns and the highlight of the text, and turning
@@ -34,6 +37,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **A document that somebody has open in Word, Excel or PowerPoint says so** on opening it and before saving over it, as it already did with LibreOffice.
 
 ### Changed
+- RustyCalc: what was called Sheet Printing is now Print Titles and Gridlines, which is what is looked for in it.
 - RustyImpress: an entrance or an exit given to a list of a slide comes paragraph by paragraph, as in PowerPoint. «As one object» is in its options.
   interface and in English; the list says our name and the menu it is in.
 - **RustyCalc: the cells that a formula names have colors while it is edited**, the same on the sheet and in the text, each with its own.

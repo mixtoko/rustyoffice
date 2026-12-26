@@ -1661,7 +1661,6 @@ no termina en	ez da honela amaitzen
 o bien	edo
 y además	eta
 Filtro estándar…	Iragazki estandarra…
-Impresión de la hoja…	Orriaren inprimatzea…
 Ajustar a páginas	Doitu orrietara
 Columnas que se repiten	Errepikatzen diren zutabeak
 Escala	Eskala
@@ -4632,7 +4631,6 @@ Cifras enteras como mínimo	Zifra osoak gutxienez
 Contable	Kontabilitatea
 Contable doble	Kontabilitate bikoitza
 Ft	Ft
-Los que ya usa el libro	Liburuak jada erabiltzen dituenak
 Muy fino	Oso mehea
 Raya y dos puntos	Marra eta bi puntu
 Rayas gruesas	Marra lodiak
@@ -6154,3 +6152,11 @@ Número de columnas	Zutabe kopurua
 Número de filas	Errenkada kopurua
 Formato de los números de página	Orri-zenbakien formatua
 Formato de los números de página…	Orri-zenbakien formatua…
+Convertir textos en números	Bihurtu testuak zenbaki
+No hay textos que digan un número en la selección	Hautapeneko testurik ez da zenbakia
+1 texto convertido en número	Testu 1 zenbaki bihurtuta
+{} textos convertidos en números	{} testu zenbaki bihurtuta
+El libro no tiene comentarios	Liburuak ez du iruzkinik
+Todos los comentarios	Iruzkin guztiak
+Imprimir títulos y cuadrícula…	Inprimatu tituluak eta sareta…
+Los que usa el libro y los más usados	Liburukoak eta ohikoenak

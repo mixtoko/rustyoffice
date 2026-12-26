@@ -323,7 +323,11 @@ const EDIT_CALC: &[Row] = &[
     Always("Pegado especial…", "Ctrl+Mayús+V", Action::PasteValues), Line,
     ALL, Line,
     FIND, REPLACE, Always("Ir a celdas especiales…", "", more(More::Special)), Line,
-    Always("Borrar contenido", "Supr", Action::Backspace), Always("Borrar todo", "", quick(Quick::ClearAll)), Always("Borrar comentarios y notas", "", quick(Quick::ClearNotes)), Always("Quitar hipervínculos", "", quick(Quick::ClearLinks)), Always("Borrar parte del contenido…", "", more(More::Clear)), Always("Convertir fórmulas en valores", "", more(More::ToValues)), Line,
+    Always("Borrar contenido", "Supr", Action::Backspace), Always("Borrar todo", "", quick(Quick::ClearAll)), Always("Borrar comentarios y notas", "", quick(Quick::ClearNotes)), Always("Quitar hipervínculos", "", quick(Quick::ClearLinks)), Always("Borrar parte del contenido…", "", more(More::Clear)), Always("Convertir fórmulas en valores", "", more(More::ToValues)), Always("Convertir textos en números", "", quick(Quick::ToNumbers)), Line,
+    Sub("Comentarios", &[
+        Always("Comentario siguiente", "", quick(Quick::Comment(true))), Always("Comentario anterior", "", quick(Quick::Comment(false))), Line,
+        Always("Mostrar todos los comentarios", "", more(More::Notes(Some(true)))), Always("Ocultar todos los comentarios", "", more(More::Notes(Some(false)))), Always("Eliminar todos los comentarios", "", more(More::Notes(None))),
+    ], &[]),
     Sub("Control de cambios", &[
         Do("Registrar cambios", tr(Tr::Record)), Do("Ver los cambios", tr(Tr::Show)), Do("Lista de cambios", tr(Tr::List)), Line,
         Do("Aceptar este cambio", tr(Tr::Here(true))), Do("Rechazar este cambio", tr(Tr::Here(false))), Line,
@@ -514,7 +518,7 @@ const FORMAT_CALC: &[Row] = &[
     Sub("Filas", &[Always("Alto de fila…", "", cells(CellsOp::Size(true))), Always("Alto óptimo", "", cells(CellsOp::Optimal(true))), Line, Always("Ocultar filas", "", Action::Hide(true, true)), Always("Mostrar filas", "", Action::Hide(true, false))], &[]),
     Sub("menú::Columnas", &[Always("Ancho de columna…", "", cells(CellsOp::Size(false))), Always("Ancho óptimo", "", cells(CellsOp::Optimal(false))), Line, Always("Ocultar columnas", "", Action::Hide(false, true)), Always("Mostrar columnas", "", Action::Hide(false, false))], &[]), Line,
     Do("Formato condicional…", opens(Open::Conditional)), Do("Nueva regla condicional…", opens(Open::NewConditional)), Do("Formato de tabla…", dt(Dt::Autoformat)), Always("Estilo de la celda", "", Action::StylesMenu), Always("Colores y fuentes…", "", more(More::Theme)), PICTURE, RECOLOR, FILTER, OBJECTS, Line,
-    Always("Configurar página…", "", Action::PageMenu), Do("Formato de página…", opens(Open::SheetPaper)), Do("Impresión de la hoja…", opens(Open::SheetPrint)), Do("Definir área de impresión", Action::Dialog(Act::DoSheet(SheetOp::Area(true)))), Own("Quitar área de impresión", Action::Dialog(Act::DoSheet(SheetOp::Area(false)))),
+    Always("Configurar página…", "", Action::PageMenu), Do("Formato de página…", opens(Open::SheetPaper)), Do("Imprimir títulos y cuadrícula…", opens(Open::SheetPrint)), Do("Definir área de impresión", Action::Dialog(Act::DoSheet(SheetOp::Area(true)))), Own("Quitar área de impresión", Action::Dialog(Act::DoSheet(SheetOp::Area(false)))),
 ];
 const OBJECTS: Row = Sub("Organizar", &[
     Do("Traer al frente", ob(Ask::Order(Order::Front))), Do("Adelante un puesto", ob(Ask::Order(Order::Forward))), Do("Atrás un puesto", ob(Ask::Order(Order::Backward))), Do("Enviar al fondo", ob(Ask::Order(Order::Back))), Line,

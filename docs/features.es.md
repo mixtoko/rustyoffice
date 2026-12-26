@@ -108,6 +108,7 @@ La lista completa, programa por programa. El [README](../README.es.md) tiene la 
 - Rastrear precedentes, dependientes y errores con flechas, y una lista de los errores de la hoja.
 - Evaluar una fórmula paso a paso, y una lista de celdas vigiladas que se ve desde cualquier hoja.
 - Relleno rápido a partir de ejemplos: el nombre, las iniciales, el dominio de un correo… Si los ejemplos se pueden entender de más de una forma, pide otro en vez de adivinar.
+- Convertir en números los textos que dicen una cantidad, una fecha o un porcentaje (menú Editar), e ir de un comentario a otro por todo el libro.
 - Ir a celdas especiales: vacías, con fórmulas, con errores, visibles, sin proteger, con comentario, con validación…
 
 ## RustyImpress

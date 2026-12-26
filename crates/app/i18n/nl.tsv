@@ -1661,7 +1661,6 @@ no termina en	eindigt niet op
 o bien	of
 y además	en
 Filtro estándar…	Standaardfilter…
-Impresión de la hoja…	Werkblad afdrukken…
 Ajustar a páginas	Aan pagina's aanpassen
 Columnas que se repiten	Te herhalen kolommen
 Escala	Schaal
@@ -4632,7 +4631,6 @@ Cifras enteras como mínimo	Minimaal aantal gehele cijfers
 Contable	Boekhouding
 Contable doble	Boekhouding dubbel
 Ft	Ft
-Los que ya usa el libro	Al gebruikt in de werkmap
 Muy fino	Haarlijn
 Raya y dos puntos	Streep-punt-punt
 Rayas gruesas	Dikke strepen
@@ -6154,3 +6152,11 @@ Número de columnas	Aantal kolommen
 Número de filas	Aantal rijen
 Formato de los números de página	Paginanummers opmaken
 Formato de los números de página…	Paginanummers opmaken…
+Convertir textos en números	Tekst naar getallen converteren
+No hay textos que digan un número en la selección	Geen tekst in de selectie is een getal
+1 texto convertido en número	1 tekst naar een getal geconverteerd
+{} textos convertidos en números	{} teksten naar getallen geconverteerd
+El libro no tiene comentarios	De werkmap heeft geen opmerkingen
+Todos los comentarios	Alle opmerkingen
+Imprimir títulos y cuadrícula…	Titels en rasterlijnen afdrukken…
+Los que usa el libro y los más usados	Die van de werkmap en de gangbare

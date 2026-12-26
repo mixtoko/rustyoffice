@@ -54,7 +54,7 @@ Dialog(Calc(Cells(Optimal(true))))	autoajustar alto de fila; ajustar filas al co
 Hide(true, false)	mostrar filas ocultas; volver a mostrar filas
 Hide(false, false)	mostrar columnas ocultas; volver a mostrar columnas
 Dialog(Open(ShowSheets))	mostrar hoja; volver a mostrar hojas
-Dialog(Open(SheetPrint))	imprimir títulos; repetir filas en la parte superior; repetir filas; repetir encabezados; escala de impresión
+Dialog(Open(SheetPrint))	imprimir títulos; repetir filas en la parte superior; repetir filas; repetir encabezados; escala de impresión; impresión de la hoja
 Dialog(DoSheet(Area(true)))	establecer área de impresión; imprimir selección; rango de impresión
 Ribbon(Part(Fit))	ajustar área de impresión; ajustar todas las columnas en una página; ajustar a una página; escala
 Ribbon(Part(Turned))	horizontal; apaisado; vertical; orientación de la página
