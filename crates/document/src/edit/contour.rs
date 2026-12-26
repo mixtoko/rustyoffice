@@ -38,7 +38,9 @@ impl Editor {
             return Ok(sel);
         }
         let new = corners.and_then(|c| Contour::new(c, had.as_ref().is_some_and(|c| c.through), false)).unwrap_or_else(Contour::whole);
-        if had.as_ref() == Some(&new) {
+        // As they are written, they are rounded.
+        let same = |h: &Contour| h.points.len() == new.points.len() && h.points.iter().flatten().zip(new.points.iter().flatten()).all(|(a, b)| (a - b).abs() < 1e-4);
+        if had.as_ref().is_some_and(same) {
             return Ok(sel);
         }
         let side = self.frame_position(id).map(|f| f.side).unwrap_or_default();
