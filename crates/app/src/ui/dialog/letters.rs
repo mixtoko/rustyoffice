@@ -285,7 +285,7 @@ impl Content for Character {
             vec![check(70, "Negrita", l.bold), check(71, "Cursiva", l.italic)],
             vec![check(80, "Subrayado", l.underline.is_some()), check(81, "Tachado", l.strike > 0)],
             named("Color", Control::Color { id: 78, color: l.color }),
-            named("Fondo", Control::Color { id: 79, color: l.fill }),
+            named("Resaltado", Control::Color { id: 79, color: l.fill }),
             named("Posición", Control::Dropdown { id: 75, width: 0., options: POSITIONS.iter().map(|x| x.0.to_string()).collect(), selected: position }),
             named("Espacio entre letras (pt)", Control::TextField { id: SPACING, width: 60. }),
         ]
@@ -353,7 +353,7 @@ impl Content for Character {
         let mut v = vec![
             vec![tag("Fuente"), Control::Combo { id: FONT, width: 250., kind: picker::Kind::Font }, tag("Tamaño"), Control::Combo { id: SIZE, width: 76., kind: picker::Kind::Size }],
             style,
-            vec![tag("Color"), Control::Color { id: 78, color: l.color }, tag("Fondo"), Control::Color { id: 79, color: l.fill }],
+            vec![tag("Color"), Control::Color { id: 78, color: l.color }, tag("Resaltado"), Control::Color { id: 79, color: l.fill }],
             vec![tag("Subrayado"), list(UNDERLINE, 130., UNDERLINES.iter().map(|x| x.0).collect(), UNDERLINES.iter().position(|x| x.1 == l.underline).unwrap_or(0)), tag("Color"), Control::Color { id: 73, color: l.underline_color }],
             vec![tag("Tachado"), list(74, 110., STRIKES.to_vec(), l.strike.min(2) as usize), tag("Mayúsculas"), list(76, 180., CAPS.to_vec(), l.caps.min(2) as usize)],
             position,

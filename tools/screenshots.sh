@@ -40,8 +40,8 @@ for theme in "" --dark; do
   # A click in the text, so the toolbar shows the paragraph's style and font.
   cap "$DOC/report.docx" "$OUT/writer$s.png" --component rustywriter "${SIZE[@]}" --script 'c:610,379' $theme
   cap "$DOC/budget.xlsx" "$OUT/calc$s.png" --component rustycalc "${SIZE[@]}" --script 'c:160,330' $theme
-  cap "$DOC/pitch.pptx" "$OUT/impress$s.png" --component rustyimpress "${SIZE[@]}" $theme
-  cap "$DOC/flowchart.odg" "$OUT/draw$s.png" --component rustydraw "${SIZE[@]}" $theme
+  cap "$DOC/pitch.pptx" "$OUT/impress$s.png" --component rustyimpress "${SIZE[@]}" --script 'c:1000,380' $theme
+  cap "$DOC/flowchart.odg" "$OUT/draw$s.png" --component rustydraw "${SIZE[@]}" --script 'c:780,340' $theme
 done
 # The same with the ribbon in place of the menus.
 mkdir -p "$T/ribbon/rustyoffice"
