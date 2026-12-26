@@ -296,6 +296,7 @@ impl Editor {
         if l.sheets.get(i).ok_or("No existe esa hoja")?.forbids(crate::protection::Permission::Objects) {
             return Err("La hoja está protegida".into());
         }
+        self.settle_cameras(l);
         let d = self.drawing(i).ok_or("no se encuentra el dibujo")?;
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             s.package.refresh();

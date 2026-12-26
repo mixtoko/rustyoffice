@@ -75,6 +75,7 @@ impl Trip<'_> {
     }
     /// The texts of cells and the macros of the shapes of a drawing.
     pub fn drawing(&self, e: &mut Elem) {
+        crate::cameras::rewrite(e, &|f| self.formula(f));
         e.walk_mut(&mut |e| {
             if e.attr("macro").is_some_and(|m| !m.is_empty()) {
                 e.set_attr("macro", "");

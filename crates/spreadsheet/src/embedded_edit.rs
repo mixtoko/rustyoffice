@@ -218,18 +218,16 @@ impl Editor {
         // Those that have relationships, by the names of their lists.
         let lists: Vec<String> = q.names().filter_map(|n| Some(n.strip_suffix(".rels")?.replacen("_rels/", "", 1))).collect();
         let used: HashSet<String> = lists.iter().flat_map(|n| q.relationships(n).into_values()).filter(|r| !r.external).map(|r| r.target.to_ascii_lowercase()).collect();
-        for p in parts {
-            if !p.starts_with("xl/") || !q.exists(p) || used.contains(&p.to_ascii_lowercase()) {
-                continue;
-            }
-            q.delete(p);
-            edit(q, "[Content_Types].xml", |a| {
-                a.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("PartName").is_some_and(|t| t.trim_start_matches('/').eq_ignore_ascii_case(p))));
-                Ok(())
-            })
-            .map_err(err)?;
+        let gone: HashSet<String> = parts.iter().filter(|p| p.starts_with("xl/") && q.exists(p) && !used.contains(&p.to_ascii_lowercase())).map(|p| p.to_ascii_lowercase()).collect();
+        if gone.is_empty() {
+            return Ok(());
         }
-        Ok(())
+        parts.iter().filter(|p| gone.contains(&p.to_ascii_lowercase())).for_each(|p| q.delete(p));
+        edit(q, "[Content_Types].xml", |a| {
+            a.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("PartName").is_some_and(|t| gone.contains(&t.trim_start_matches('/').to_ascii_lowercase()))));
+            Ok(())
+        })
+        .map_err(err)
     }
 }
 
