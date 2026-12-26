@@ -880,7 +880,7 @@ fn automatic_letters_are_seen_over_what_is_behind() {
     // Shapes, on a page that is dark and on one that is not.
     let boxed = |background| Drawing::Rect { blocks: vec![p("boxed")], background, border: None, margin: [0.; 4], vertical: Vertical::Top, ellipse: false, linked: None };
     let figure = |c| Drawing::Figure { geometry: "ellipse".into(), background: c, border: None, inside: Some(Box::new(boxed(None))) };
-    let art = |fill| Drawing::Art(Box::new(document::art::Art { geometry: Arc::new(ooxml::xml::Node::read(b"<a:prstGeom xmlns:a='a' prst='rect'/>").unwrap()), rotation: 0., flip: (false, false), fill, line: None, inside: Some(Box::new(boxed(None))), warp: None, letters: Default::default() }));
+    let art = |fill| Drawing::Art(Box::new(document::art::Art { geometry: Arc::new(ooxml::xml::Node::read(b"<a:prstGeom xmlns:a='a' prst='rect'/>").unwrap()), rotation: 0., flip: (false, false), fill, line: None, inside: Some(Box::new(boxed(None))), warp: None, letters: Default::default(), effects: None }));
     use document::art::Fill;
     let cases = [
         (boxed(None), [0, 0xFFFFFF]), (boxed(Some(DARK)), [0xFFFFFF; 2]), (boxed(Some(0xFFFFFF)), [0; 2]), (figure(Some(DARK)), [0xFFFFFF; 2]), (figure(None), [0, 0xFFFFFF]),

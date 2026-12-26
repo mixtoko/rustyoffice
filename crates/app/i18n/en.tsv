@@ -5845,6 +5845,11 @@ Desaparece en	Fade out
 En segundos, o en minutos y segundos: 1:30	In seconds, or in minutes and seconds: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice does not read the trimming or the fades: it plays all of it.
 Se ha insertado «{}» en la diapositiva {}	“{}” has been inserted on slide {}
+Efectos…	Effects…
+Esta forma no admite efectos	This shape cannot have effects
+Esa parte del gráfico no se puede quitar	That part of the chart cannot be removed
+Las series de un gráfico dinámico se quitan en su tabla	The series of a pivot chart are removed in its table
+Este tipo de gráfico necesita todas sus series	This type of chart needs all its series
 Aún no se ha cambiado nada en este documento	Nothing has been changed in this document yet
 Escribir encima de lo que hay	Type over what is there
 Ir al último cambio	Go to Last Change

@@ -821,7 +821,7 @@ impl App {
             m.push(op(if i.shape { "Contorno…" } else { "Borde…" }, "", Action::WriterLayout(Am::Border)));
         }
         if i.shape {
-            m.extend([op("Relleno…", "", Action::WriterLayout(Am::Fill)), op("Texto de la forma…", "", Action::WriterLayout(Am::ShapeText))]);
+            m.extend([op("Relleno…", "", Action::WriterLayout(Am::Fill)), op("Efectos…", "", Action::WriterLayout(Am::Effects)), op("Texto de la forma…", "", Action::WriterLayout(Am::ShapeText))]);
         }
         m.extend(self.link_options(ov.id));
         if !groups.is_empty() {
@@ -832,7 +832,7 @@ impl App {
         m.splice(0..0, inside);
         if !self.more_chosen().is_empty() {
             // These are for one alone.
-            let all = [Am::WrapMenu, Am::Border, Am::Fill, Am::Group, Am::Duplicate, Am::DeleteObject].map(Action::WriterLayout);
+            let all = [Am::WrapMenu, Am::Border, Am::Fill, Am::Effects, Am::Group, Am::Duplicate, Am::DeleteObject].map(Action::WriterLayout);
             let any = |a: &Action| all.contains(a) || matches!(a, Action::Cut | Action::Copy | Action::Paste);
             m.iter_mut().filter(|c| c.order.is_some_and(|a| !any(&a))).for_each(|c| c.off = true);
         }
@@ -919,6 +919,13 @@ impl App {
                 let d = Dialog::new("Recortar (en % de la imagen)", Target::Clip(id, i.clip), vec![("Izquierda", Value::Text(TextField::new(&p(i.clip[0])))), ("Arriba", Value::Text(TextField::new(&p(i.clip[1])))), ("Derecha", Value::Text(TextField::new(&p(i.clip[2])))), ("Abajo", Value::Text(TextField::new(&p(i.clip[3]))))], tab);
                 self.open_layout_dialog(d);
             }
+            Am::Border if i.shape && self.open_line_of_text() => {}
+            Am::Fill if self.open_area_of_text() => {}
+            Am::Effects => {
+                if !self.open_effects_of_text() {
+                    self.notify("Esta forma no admite efectos");
+                }
+            }
             Am::Border => {
                 let p = self.vw_layout().and_then(|v| v.with_editor_mut(|e| e.object_paint(id))).flatten();
                 let (g, c) = p.as_ref().and_then(|p| p.line).map_or((0.75, None), |b| ((b.0 * 100.).round() / 100., Some(b.1)));
@@ -954,7 +961,7 @@ impl App {
         }
     }
     /// After a change that moves the object somewhere else.
-    fn relocate_selected(&mut self) {
+    pub(super) fn relocate_selected(&mut self) {
         if let Some(o) = &mut self.writer_layout.object {
             o.ov.position.i = u32::MAX;
             o.more.iter_mut().for_each(|o| o.position.i = u32::MAX);

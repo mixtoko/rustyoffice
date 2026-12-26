@@ -110,6 +110,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyWriter: a shape is filled with a gradient, a pattern or a picture, its line has everything, and it has shadow, glow, soft edges, a reflection and transparency**, with
+  the same dialogs as in RustyImpress. All of it is drawn, also in PDF, and kept in DOCX and ODT; a pattern was seen as a plain colour and the effects were not seen.
 - **RustyCalc: comments with replies, as in Excel.** Ctrl+Alt+C starts one or opens the conversation of the cell: replying, changing or deleting each thing that was said, and resolving
   it or opening it again. They go with their cells when these are copied, moved, sorted or taken to another workbook, and Excel opens them as its own. Programs without them see a note that
   says the same, always up to date. Before, they were only read. Notes are still there, with Shift+F2. In ODS a comment with replies is saved as one note with everything that was said, by
@@ -132,7 +134,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   line, two the paragraph and three everything, and dragging along it goes on; beside a table, its row. Shift+F5 goes back to the last changes, and Insert types over what is
   there, with a sign in the status bar.
 - **One part of a chart can be chosen in the four programs**: a click chooses the chart and another one what is under the mouse, first a series and then one of its points, or an
-  axis, the legend, a title, the data labels, a trendline or the background. It is outlined; the arrows go from one to another, Delete takes it away, the right button says
+  axis, the legend, a title, the data labels, a trendline or the background. It is outlined; the arrows go from one to another, Delete takes it away (a series too, with its
+  cells as they were, and what cannot go says why), the right button says
   what can be done with it, and a double click opens the chart at the page where it is changed. The list of its parts is in the ribbon.
 - **RustyWriter: find and replace goes from one paragraph to the next**: `^p`, `^l` and `^t` as in Word, and with regular expressions `\n`, `$` and `^$` as in LibreOffice. It
   takes out the empty paragraphs and joins the lines pasted from a PDF. The first paragraph gives its format, and with the changes tracked each end is one of them.

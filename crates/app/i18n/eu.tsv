@@ -5779,6 +5779,11 @@ Desaparece en	Desagertzeko
 En segundos, o en minutos y segundos: 1:30	Segundotan, edo minutu eta segundotan: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOfficek ez ditu mozketa eta iraungitzeak irakurtzen: han osorik erreproduzitzen da.
 Se ha insertado «{}» en la diapositiva {}	«{}» {}. diapositiban txertatu da
+Efectos…	Efektuak…
+Esta forma no admite efectos	Forma honek ezin du efekturik izan
+Esa parte del gráfico no se puede quitar	Grafikoaren zati hori ezin da kendu
+Las series de un gráfico dinámico se quitan en su tabla	Grafiko dinamiko baten serieak bere taulan kentzen dira
+Este tipo de gráfico necesita todas sus series	Grafiko mota honek bere serie guztiak behar ditu
 Aún no se ha cambiado nada en este documento	Oraindik ez da ezer aldatu dokumentu honetan
 Escribir encima de lo que hay	Idatzi dagoenaren gainean
 Ir al último cambio	Joan azken aldaketara
