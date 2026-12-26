@@ -61,6 +61,7 @@ mod sheet_group_tests;
 pub use rich::Run;
 pub mod joints;
 pub mod notes;
+pub mod threads;
 pub mod links;
 pub mod paste;
 pub mod tabs;
@@ -601,6 +602,8 @@ pub struct Sheet {
     pub links: Vec<Link>,
     /// Comments by cell, in order.
     pub comments: std::collections::BTreeMap<(u32, u32), String>,
+    /// Those with answers; what they say is in `comments` too.
+    pub threads: std::collections::BTreeMap<(u32, u32), Arc<threads::Thread>>,
     /// Notes that are always visible, not only on hover.
     pub visible_notes: std::collections::BTreeSet<(u32, u32)>,
     pub objects: Vec<Object>,
@@ -692,6 +695,7 @@ impl Default for Sheet {
             validations: vec![],
             links: vec![],
             comments: Default::default(),
+            threads: Default::default(),
             visible_notes: Default::default(),
             objects: vec![],
             old_cameras: false,

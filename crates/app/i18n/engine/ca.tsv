@@ -250,7 +250,7 @@ Una contraseña de protección de Excel no se puede guardar en ODS: la estructur
 Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Una contrasenya de protecció d'Excel no es pot guardar en ODS: el full queda protegit sense contrasenya.
 Algún nombre definido no se pudo traducir.	Algun nom definit no s'ha pogut convertir.
 Las hojas de gráfico y de macros no se guardan en ODS.	Els fulls de diagrama i de macros no es guarden en ODS.
-Los hilos de comentarios se guardan como notas simples.	Els fils de comentaris es guarden com a notes simples.
+Los comentarios con respuestas se guardan como una nota con todo lo que se dijo.	Els comentaris amb respostes es guarden com una sola nota amb tot el que s'hi va dir.
 Las tablas de Excel se guardan como rangos normales.	Les taules d'Excel es guarden com a intervals normals.
 Las tablas de datos de Excel se guardan como valores.	Les taules de dades d'Excel es guarden com a valors.
 Algún formato condicional no se pudo guardar en ODS.	Alguna formatació condicional no s'ha pogut guardar en ODS.
@@ -637,7 +637,6 @@ esta tabla no tiene celdas	aquesta taula no té cel·les
 la tabla sería demasiado grande	la taula seria massa gran
 no existe esa celda	aquesta cel·la no existeix
 la diapositiva ya tiene demasiados comentarios	la diapositiva ja té massa comentaris
-los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	els comentaris d'aquesta diapositiva són converses del PowerPoint: aquí només es poden llegir
 ese recorte no vale	aquest escapçament no és vàlid
 esto no se puede cambiar en lo elegido	això no es pot canviar en la selecció
 elige antes una forma con texto	trieu abans una forma amb text
@@ -1353,3 +1352,10 @@ quien no conozca las imágenes vinculadas a celdas verá algunas como estaban an
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	falten dades del CSV que no caben en un full: el fitxer continua com estava
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Hi ha dades portades d'altres fitxers d'una manera que aquí no se sap actualitzar: es queden els seus valors.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	El llibre ja té mil orígens de dades: deixeu d'actualitzar-ne algun, o porteu les dades sense desar d'on vénen
+Esa celda ya tiene un comentario	Aquesta cel·la ja té un comentari
+Escribe algo en el comentario	Escriviu alguna cosa al comentari
+Ese comentario ya tiene demasiadas respuestas	Aquest comentari ja té massa respostes
+las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	les respostes als comentaris es guarden com a comentaris separats, l'un darrere l'altre
+los comentarios de esta diapositiva no admiten respuestas	els comentaris d'aquesta diapositiva no admeten respostes
+ese comentario no se puede resolver	aquest comentari no es pot resoldre
+ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	aquest comentari va amb un objecte o un text de la diapositiva: no es pot moure

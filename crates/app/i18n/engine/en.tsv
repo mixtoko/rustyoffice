@@ -251,7 +251,7 @@ Una contraseña de protección de Excel no se puede guardar en ODS: la estructur
 Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	An Excel protection password cannot be saved in ODS: the sheet stays protected without a password.
 Algún nombre definido no se pudo traducir.	Some defined name could not be converted.
 Las hojas de gráfico y de macros no se guardan en ODS.	Chart and macro sheets are not saved in ODS.
-Los hilos de comentarios se guardan como notas simples.	Comment threads are saved as plain notes.
+Los comentarios con respuestas se guardan como una nota con todo lo que se dijo.	Comments with replies are saved as one note with everything that was said.
 Las tablas de Excel se guardan como rangos normales.	Excel tables are saved as plain ranges.
 Las tablas de datos de Excel se guardan como valores.	Excel data tables are saved as values.
 Algún formato condicional no se pudo guardar en ODS.	Some conditional formatting could not be saved in ODS.
@@ -638,7 +638,6 @@ esta tabla no tiene celdas	this table has no cells
 la tabla sería demasiado grande	the table would be too big
 no existe esa celda	that cell does not exist
 la diapositiva ya tiene demasiados comentarios	the slide already has too many comments
-los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	the comments on this slide are PowerPoint threads: here they can only be read
 ese recorte no vale	that crop is not valid
 esto no se puede cambiar en lo elegido	this cannot be changed in the selection
 elige antes una forma con texto	select a shape with text first
@@ -1354,3 +1353,10 @@ quien no conozca las imágenes vinculadas a celdas verá algunas como estaban an
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	some data of the CSV that does not fit in a sheet is missing: the file is as it was
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	There is data brought from other files in a way that cannot be updated here: its values stay.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	The workbook already has a thousand data sources: stop updating some, or bring the data without keeping where it comes from
+Esa celda ya tiene un comentario	That cell already has a comment
+Escribe algo en el comentario	Write something in the comment
+Ese comentario ya tiene demasiadas respuestas	That comment already has too many replies
+las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	replies to comments are saved as separate comments, one after another
+los comentarios de esta diapositiva no admiten respuestas	the comments on this slide do not take replies
+ese comentario no se puede resolver	that comment cannot be resolved
+ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	that comment goes with an object or a text of the slide: it cannot be moved
