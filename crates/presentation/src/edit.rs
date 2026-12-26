@@ -55,6 +55,8 @@ mod footer;
 mod stroke;
 mod curves;
 mod designs;
+mod holders;
+pub use holders::Holder;
 mod glue;
 mod redact;
 mod insert;

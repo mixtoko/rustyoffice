@@ -5,10 +5,10 @@ use super::objects::{obj, OpO};
 use super::previews::{Grid, Previews};
 use super::*;
 use std::rc::Rc;
-use presentation::edit::{AlbumPicture, MasterKind, TextField as Field, MASTER};
+use presentation::edit::{AlbumPicture, Holder, MasterKind, TextField as Field, MASTER};
 
 /// Copied slides travel with the clipboard format of the shapes: this tells them apart.
-const MAGIC: &[u8] = b"RUSTYOFFICE-SLIDES\x01";
+pub(super) const MAGIC: &[u8] = b"RUSTYOFFICE-SLIDES\x01";
 /// Most slides copied at once with their design.
 const MAX_COPIED: usize = 500;
 /// Limits of a photo album.
@@ -51,6 +51,14 @@ pub(in crate::ui) enum DeckCmd {
     RenameMaster,
     DeleteMaster,
     MasterMenu,
+    /// A layout with a title and the footer only.
+    NewLayout,
+    /// What is copied, choosing as what; and as that.
+    PasteSpecial,
+    PasteAs(super::paste_special::Kind),
+    /// The placeholders of the master or layout in view: those to put and those it has.
+    HolderMenu,
+    Holder(Holder),
     /// Name, size and numbers of the slides.
     Properties,
     GoTo,
@@ -66,6 +74,20 @@ pub(in crate::ui) fn deck(c: DeckCmd) -> Action {
 /// The end of the New Slide menu.
 pub(super) fn slide_menu() -> [bar::Choice; 6] {
     [rule(), op("Duplicar diapositiva", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Importar diapositivas…", "", deck(DeckCmd::Import)), op("Álbum de fotos…", "", deck(DeckCmd::Album)), op("Diapositiva resumen", "", deck(DeckCmd::Summary)), op("Expandir la diapositiva", "", deck(DeckCmd::Expand))]
+}
+fn holder_name(h: Holder) -> &'static str {
+    match h {
+        Holder::Content => "Contenido",
+        Holder::Text | Holder::Body => "Texto",
+        Holder::Picture => "Imagen",
+        Holder::Chart => "Gráfico",
+        Holder::Table => "Tabla",
+        Holder::Media => "Audio o vídeo",
+        Holder::Title => "Título",
+        Holder::Date => "Fecha",
+        Holder::Footer => "Pie de página",
+        Holder::Number => "Número de diapositiva",
+    }
 }
 /// What a file that was asked for is for.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -199,6 +221,11 @@ impl App {
                     Ok(())
                 });
             }
+            DeckCmd::PasteSpecial => return self.ask_special(),
+            DeckCmd::PasteAs(k) => {
+                self.shared.special = Some(super::paste_special::Special::As(k));
+                return Some(WindowCommand::Paste);
+            }
             DeckCmd::NotesMaster => self.open_notes_master(),
             DeckCmd::FieldMenu => {
                 let v = Field::ALL.iter().enumerate().map(|(k, f)| op(f.0, "", deck(DeckCmd::Field(k as u8)))).collect();
@@ -240,7 +267,15 @@ impl App {
                 let v = self.master_choices();
                 self.menu_op(Op::Extra(OpX::Obj(OpO::Deck(c))), v);
             }
-            DeckCmd::NewMaster | DeckCmd::CopyMaster | DeckCmd::DeleteMaster | DeckCmd::RenameMaster => self.master_cmd(c),
+            DeckCmd::HolderMenu => {
+                if !self.slides().is_some_and(|v| v.in_master()) {
+                    self.impress_op(Op::Mode(2));
+                }
+                let v = self.holder_choices();
+                self.menu_op(Op::Extra(OpX::Obj(OpO::Deck(c))), v);
+            }
+            DeckCmd::Holder(h) => self.put_holder(h),
+            DeckCmd::NewMaster | DeckCmd::NewLayout | DeckCmd::CopyMaster | DeckCmd::DeleteMaster | DeckCmd::RenameMaster => self.master_cmd(c),
         }
         None
     }
@@ -248,12 +283,50 @@ impl App {
     pub(super) fn master_choices(&mut self) -> Vec<bar::Choice> {
         let class = self.slides().and_then(|v| Some(v.editor.as_ref()?.masters().get(v.current.checked_sub(MASTER)?)?.class));
         let is_master = class == Some(MasterKind::Master);
-        vec![
-            op("Patrón nuevo", "", deck(DeckCmd::NewMaster)),
+        let mut v = vec![op("Patrón nuevo", "", deck(DeckCmd::NewMaster))];
+        if !self.is_current_drawing() {
+            v.extend([op("Diseño nuevo", "", deck(DeckCmd::NewLayout)), op("Marcadores…", "", deck(DeckCmd::HolderMenu))]);
+        }
+        v.extend([
             op(if is_master { "Duplicar este patrón" } else { "Duplicar este diseño" }, "", deck(DeckCmd::CopyMaster)),
             op("Cambiar el nombre…", "", deck(DeckCmd::RenameMaster)),
             op(if is_master { "Eliminar este patrón" } else { "Eliminar este diseño" }, "", deck(DeckCmd::DeleteMaster)),
-        ]
+        ]);
+        v
+    }
+    /// The placeholders that a layout can be given, and those that it or a master has or lacks.
+    fn holder_choices(&mut self) -> Vec<bar::Choice> {
+        let Some(v) = self.slides() else { return vec![] };
+        let i = v.current;
+        let Some(e) = v.editor.as_mut() else { return vec![] };
+        let layout = i.checked_sub(MASTER).and_then(|k| e.masters().get(k)).is_some_and(|m| m.class == MasterKind::Layout);
+        let mut o = vec![];
+        if layout {
+            o.extend(Holder::FREE.map(|h| op(trf!("Insertar: {}", crate::lang::tr(holder_name(h))), "", deck(DeckCmd::Holder(h)))));
+            o.push(rule());
+        }
+        for h in if layout { &Holder::OF_LAYOUT[..] } else { &Holder::OF_MASTER[..] } {
+            o.push(op(format!("{}{}", if e.has_holder(i, *h) { "✓ " } else { "     " }, crate::lang::tr(holder_name(*h))), "", deck(DeckCmd::Holder(*h))));
+        }
+        o
+    }
+    /// Puts a placeholder; one that there can only be one of, and is there, goes away.
+    fn put_holder(&mut self, h: Holder) {
+        if !self.slides().is_some_and(|v| v.in_master()) {
+            self.impress_op(Op::Mode(2));
+        }
+        self.with_slides(|v, _| {
+            v.leave_text();
+            let i = v.current;
+            let e = v.editor.as_mut().ok_or("no se puede editar")?;
+            if !Holder::FREE.contains(&h) && e.has_holder(i, h) {
+                e.remove_holder(i, h)?;
+                v.sel.clear();
+            } else {
+                v.sel = vec![e.insert_holder(i, h)?];
+            }
+            Ok(())
+        });
     }
     fn master_cmd(&mut self, c: DeckCmd) {
         if !self.slides().is_some_and(|v| v.in_master()) {
@@ -271,6 +344,7 @@ impl App {
             let e = v.editor.as_mut().ok_or("no se puede editar")?;
             let next = match c {
                 DeckCmd::NewMaster => e.new_master(drawing)?,
+                DeckCmd::NewLayout => e.new_layout(i)?,
                 DeckCmd::CopyMaster => e.copy_master(i)?,
                 _ => {
                     e.delete_master(i)?;

@@ -507,26 +507,33 @@ impl Editor {
             Class::Layout => self.make(None, |e| {
                 let new = e.copy_part(&info.part)?;
                 e.name_part(&new, &format!("{} ({})", info.name, tr("copia")))?;
-                let id = e.last_design_id() + 1;
-                let master = info.master + MASTER;
-                let dir = dir_of(&e.state.infos[info.master].part).to_string();
-                let x = e.touch(master)?;
-                let rid = add_rel(&mut x.1, &dir, "slideLayout", &new, false);
-                let pp = x.0.root.prefix().to_string();
-                let rp = prefix(&mut x.0.root, RNS, "r");
-                let l = x.0.from_text(&format!("<{pp}:sldLayoutId id=\"{id}\" {rp}:id=\"{rid}\"/>"));
-                x.0.root.child_mut("sldLayoutIdLst").ok_or("el patrón está dañado")?.children.push(Child::E(l));
-                e.design_parts.insert(new.clone());
                 let name = format!("{} ({})", info.name, tr("copia"));
-                Arc::make_mut(&mut e.state.infos).push(MasterInfo { part: new.clone(), name, ..info });
-                let (k, show) = (e.next_master, e.next_version);
-                (e.next_master, e.next_version) = (k + 1, show + 1);
-                e.state.masters.push(Arc::new(Slide { part: new, sid: u32::MAX - k, rid: String::new(), x: None, notes: None, comments: None, equations: None, section: None, size: None, fresh: false, changed: false, show }));
-                Ok(())
+                e.add_layout(MasterInfo { part: new, name, ..info })
             }),
         };
         self.designs_changed();
         r.map(|_| MASTER + n)
+    }
+    /// Puts a layout that is in the package already in the list of its master.
+    pub(super) fn add_layout(&mut self, info: MasterInfo) -> R<()> {
+        let id = self.last_design_id() + 1;
+        let dir = dir_of(&self.state.infos[info.master].part).to_string();
+        let x = self.touch(info.master + MASTER)?;
+        let rid = add_rel(&mut x.1, &dir, "slideLayout", &info.part, false);
+        let pp = x.0.root.prefix().to_string();
+        let rp = prefix(&mut x.0.root, RNS, "r");
+        let l = x.0.from_text(&format!("<{pp}:sldLayoutId id=\"{id}\" {rp}:id=\"{rid}\"/>"));
+        if x.0.root.child("sldLayoutIdLst").is_none() {
+            let list = x.0.new(&if pp.is_empty() { "sldLayoutIdLst".to_string() } else { format!("{pp}:sldLayoutIdLst") });
+            insert(&mut x.0.root, list, &["cSld", "clrMap", "sldLayoutIdLst", "transition", "timing", "hf", "txStyles", "extLst"]);
+        }
+        x.0.root.child_mut("sldLayoutIdLst").ok_or("el patrón está dañado")?.children.push(Child::E(l));
+        self.design_parts.insert(info.part.clone());
+        let (k, show, part) = (self.next_master, self.next_version, info.part.clone());
+        Arc::make_mut(&mut self.state.infos).push(info);
+        (self.next_master, self.next_version) = (k + 1, show + 1);
+        self.state.masters.push(Arc::new(Slide { part, sid: u32::MAX - k, rid: String::new(), x: None, notes: None, comments: None, equations: None, section: None, size: None, fresh: false, changed: false, show }));
+        Ok(())
     }
     /// A new master with nothing of its own but the usual layouts. Returns it.
     pub fn new_master(&mut self, drawing: bool) -> R<usize> {

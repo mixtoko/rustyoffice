@@ -1329,3 +1329,13 @@ se ha cancelado	bertan behera utzi da
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	orri batean sartzen ez diren CSVko datuak falta dira: fitxategia zegoen bezala dago
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Beste fitxategi batzuetatik hemen eguneratzen ez dakigun modu batean ekarritako datuak daude: balioak geratzen dira.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	Liburuak mila datu-jatorri ditu jada: utzi baten bat eguneratzeari, edo ekarri datuak nondik datozen gorde gabe
+Diseño personalizado	Diseinu pertsonalizatua
+ese patrón ya tiene demasiados diseños	maisu horrek diseinu gehiegi ditu dagoeneko
+eso va en los diseños, no en el patrón	hori diseinuetan doa, ez maisuan
+no existe ese marcador	leku-marka hori ez da existitzen
+ya lo tiene	badauka dagoeneko
+ya tiene demasiados marcadores	leku-marka gehiegi ditu dagoeneko
+Cada grupo tiene que ser de una columna distinta	Talde bakoitzak zutabe desberdina izan behar du
+Para contar, elige una columna que no agrupe a otro nivel	Zenbatzeko, aukeratu beste maila bat taldekatzen ez duen zutabe bat
+Son demasiados grupos, unos dentro de otros	Talde gehiegi, batzuk besteen barruan
+los diseños propios que no usa ninguna diapositiva no se guardan en ODP	inongo diapositibak erabiltzen ez dituen diseinu propioak ez dira ODPn gordetzen

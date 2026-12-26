@@ -228,7 +228,7 @@ const FEATURES: &[Feature] = &[
     }),
     ("outline", &[("<table:table-row-group", 2), ("table:formula=", 2)], &["Norte"], |e, l, i| {
         put(e, l, i, &[("A1", "Zona"), ("B1", "Uds"), ("A2", "Norte"), ("B2", "1"), ("A3", "Norte"), ("B3", "2"), ("A4", "Sur"), ("B4", "3")])?;
-        e.subtotals(l, i, &outline::Subtotals { range: r("A1:B4"), by: 0, function: 9, columns: vec![1], sort: false, breaks: false })?;
+        e.subtotals(l, i, &outline::Subtotals { range: r("A1:B4"), by: 0, function: 9, columns: vec![1], sort: false, breaks: false, more: vec![] })?;
         e.group(l, i, false, 3, 4, true)?;
         e.detail(l, i, false, 5, false)
     }),

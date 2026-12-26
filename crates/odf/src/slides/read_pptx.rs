@@ -146,6 +146,9 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
         layouts.push(layout);
         masters.push(m);
     }
+    if l.unused_own(&layouts, &masters) {
+        l.p.warnings.insert("los diseños propios que no usa ninguna diapositiva no se guardan en ODP".into());
+    }
     join_equal(&mut l.p, &mut layouts, &mut masters);
     l.name_masters(&layouts, &masters);
     if l.p.masters.is_empty() {
@@ -347,6 +350,17 @@ impl<'z, 'b> Reader<'z, 'b> {
         });
         self.parts.insert(n.into(), r.clone());
         r
+    }
+
+    /// Whether some layout that somebody made is of no slide: an ODP has no place for it.
+    fn unused_own(&mut self, layouts: &[String], masters: &[String]) -> bool {
+        let used: std::collections::HashSet<&String> = layouts.iter().collect();
+        let mut all = std::collections::BTreeSet::new();
+        for m in masters.iter().collect::<std::collections::BTreeSet<_>>() {
+            let Some(p) = self.part(m) else { continue };
+            all.extend(p.rels.values().filter(|r| r.kind == "slideLayout" && !r.external && !used.contains(&r.target)).map(|r| r.target.clone()));
+        }
+        all.into_iter().take(200).any(|d| self.part(&d).is_some_and(|p| matches!(p.node.attr("userDrawn"), Some("1" | "true"))))
     }
 
     fn of_kind(&mut self, p: &Part, kind: &str) -> Option<Rc<Part>> {

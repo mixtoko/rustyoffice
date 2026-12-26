@@ -1350,3 +1350,13 @@ se ha cancelado	it has been cancelled
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	some data of the CSV that does not fit in a sheet is missing: the file is as it was
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	There is data brought from other files in a way that cannot be updated here: its values stay.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	The workbook already has a thousand data sources: stop updating some, or bring the data without keeping where it comes from
+Diseño personalizado	Custom Layout
+ese patrón ya tiene demasiados diseños	that master already has too many layouts
+eso va en los diseños, no en el patrón	that goes in the layouts, not in the master
+no existe ese marcador	that placeholder does not exist
+ya lo tiene	it already has it
+ya tiene demasiados marcadores	it already has too many placeholders
+Cada grupo tiene que ser de una columna distinta	Each group must use a different column
+Para contar, elige una columna que no agrupe a otro nivel	To count, choose a column that no other level groups by
+Son demasiados grupos, unos dentro de otros	Too many groups inside one another
+los diseños propios que no usa ninguna diapositiva no se guardan en ODP	your own layouts that no slide uses are not saved in ODP

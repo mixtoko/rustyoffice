@@ -350,7 +350,7 @@ fn export_as_a_picture() {
     b.app.with_slides(|v, _| v.editor.as_mut().unwrap().duplicate_slides(&[0]).map(|_| ())).unwrap();
     open(&mut b);
     b.app.dialog_action(Act::Choose(10, 1));
-    assert_eq!(ask(&mut b), "Dibujo 1.png");
+    assert_eq!(ask(&mut b), "Dibujo 1-1.png");
     b.app.save_to(id, d.join("d.png"));
     assert!(d.join("d-1.png").exists() && d.join("d-2.png").exists() && !d.join("d.png").exists());
 }

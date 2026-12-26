@@ -52,6 +52,8 @@ pub(super) enum DataAction {
     SBy,
     SByIs(u16),
     SOption(u8),
+    /// Which of the groups, one inside of another, is being chosen.
+    SLevel(u8),
     // Tables of pages and XML files.
     FromFile,
     /// The same, from an address.
@@ -141,7 +143,7 @@ impl App {
             DataAction::Level(f, n) => self.outline_level(f, n),
             DataAction::GroupButton(f, i) => self.group_button(f, i),
             DataAction::Subtotals => self.open_subtotals(),
-            DataAction::SFunction | DataAction::SFunctionIs(_) | DataAction::SColumn(_) | DataAction::SBy | DataAction::SByIs(_) | DataAction::SOption(_) => self.subtotals_action(a),
+            DataAction::SFunction | DataAction::SFunctionIs(_) | DataAction::SColumn(_) | DataAction::SBy | DataAction::SByIs(_) | DataAction::SOption(_) | DataAction::SLevel(_) => self.subtotals_action(a),
             DataAction::FromFile => return self.request_data(),
             DataAction::FromWeb => self.request_address(),
             DataAction::RefreshAll(over) => self.refresh_data(over),

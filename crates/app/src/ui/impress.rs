@@ -54,6 +54,7 @@ mod mouse;
 mod svg;
 mod stroke;
 mod clip;
+pub(super) mod paste_special;
 pub(super) mod objects;
 mod object_format;
 mod crop;
@@ -1072,7 +1073,8 @@ impl App {
             return self.op_extra(x);
         }
         if o == Op::ExportPng {
-            return self.request_image(false);
+            self.open_image_dialog(false);
+            return None;
         }
         if self.extra_op(o) {
             return None;
@@ -1601,7 +1603,7 @@ impl App {
                     v.sel.clear();
                     o.extend(group_edit::menu(v));
                     let [background, grid] = App::background_entries();
-                    o.extend([op("Pegar", "Ctrl+V", Action::Paste), op("Seleccionar todo", "Ctrl+A", Action::All), rule(), op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Diseño…", "", Action::Impress(Op::LayoutMenu)), background, op("Propiedades de la diapositiva…", "", deck::deck(deck::DeckCmd::Properties)), grid, op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Exportar como imagen PNG…", "", Action::Impress(Op::ExportPng)), rule(), op("Presentar desde el principio", "F5", Action::Present), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
+                    o.extend([op("Pegar", "Ctrl+V", Action::Paste), op("Seleccionar todo", "Ctrl+A", Action::All), rule(), op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Diseño…", "", Action::Impress(Op::LayoutMenu)), background, op("Propiedades de la diapositiva…", "", deck::deck(deck::DeckCmd::Properties)), grid, op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Exportar diapositiva como imagen…", "", Action::Impress(Op::ExportPng)), rule(), op("Presentar desde el principio", "F5", Action::Present), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
                 }
             }
         }

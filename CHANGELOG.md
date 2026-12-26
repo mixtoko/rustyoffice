@@ -110,6 +110,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyImpress: masters get new empty layouts and placeholders**: in the master view, a layout takes one for text, pictures, tables or charts, and those that were deleted from a
+  master or a layout come back to their place.
+- **RustyImpress and RustyDraw: Paste Special** says what there is in the clipboard and pastes it as one of them: shapes, slides with their look or without it, a table, an embedded sheet,
+  a picture, text with its format or plain.
+- **RustyImpress: slides are exported as pictures with a dialog**, as the pages of a drawing were: PNG, JPG or SVG, with their size and resolution. One, or all of them.
+- RustyImpress and RustyDraw: a link with nothing chosen asks for its text and its address and makes a box with it. It said that something had to be chosen.
+- RustyImpress and RustyDraw: the borders of the cells of a table are chosen side by side, and with their kind of line: dots, dashes and the rest.
+- RustyImpress: custom shows are made from two lists, that of the slides and that of the chosen ones, in any order. The numbers can still be typed.
+- **RustyCalc: subtotals with up to three groups, one inside of another**, each with its function and its columns.
 - **RustyWriter: what the hands expect while writing.** A list starts with the sign that is typed: `1)`, `a)`, `a.`, `i.` or `(1)`. A click in the left margin selects the
   line, two the paragraph and three everything, and dragging along it goes on; beside a table, its row. Shift+F5 goes back to the last changes, and Insert types over what is
   there, with a sign in the status bar.

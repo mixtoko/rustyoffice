@@ -6,7 +6,7 @@ fn column(l: &Workbook, c: u32) -> Vec<String> {
     (0..l.sheets[0].used.0).map(|f| l.visible(&l.sheets[0], f, c)).collect()
 }
 fn sums(range: &str, by: u32) -> Subtotals {
-    Subtotals { range: Range::read(range).unwrap(), by, function: 9, columns: vec![2], sort: true, breaks: false }
+    Subtotals { range: Range::read(range).unwrap(), by, function: 9, columns: vec![2], sort: true, breaks: false, more: vec![] }
 }
 
 #[test]
@@ -129,4 +129,37 @@ fn a_spill_that_the_totals_block() {
     assert_eq!(column(&l, 3), ["", "#¡DESBORDAMIENTO!", "0", "", "0", "0", "", ""]);
     e.undo(&mut l, false).unwrap();
     assert_eq!(column(&l, 3)[1..], ["1", "1", "1", "1"]);
+}
+
+/// Groups inside of groups: three columns, each with its own totals.
+#[test]
+fn groups_inside_of_groups() {
+    let (mut l, mut e) = workbook(&["Zona;Tipo;Ventas;Mes", "Sur;a;1;m", "Norte;b;2;n", "Norte;a;4;n", "Norte;a;8;m", "Sur;a;16;n", "Este;c;32;m"]);
+    let inner = |by, function| Inner { by, function, columns: vec![2] };
+    let s = Subtotals { breaks: true, more: vec![inner(1, 9), inner(3, 3)], ..sums("A1:D7", 0) };
+    let r = e.subtotals(&mut l, 0, &s).unwrap();
+    let rows: Vec<String> = (0..l.sheets[0].used.0).map(|f| (0..4).map(|c| l.visible(&l.sheets[0], f, c)).collect::<Vec<_>>().join("|")).collect();
+    assert_eq!(rows, [
+        "Zona|Tipo|Ventas|Mes",
+        "Este|c|32|m", "||1|Cuenta m", "|Total c|32|", "Total Este||32|",
+        "Norte|a|8|m", "||1|Cuenta m", "Norte|a|4|n", "||1|Cuenta n", "|Total a|12|", "Norte|b|2|n", "||1|Cuenta n", "|Total b|2|", "Total Norte||14|",
+        "Sur|a|1|m", "||1|Cuenta m", "Sur|a|16|n", "||1|Cuenta n", "|Total a|17|", "Total Sur||17|",
+        "Total general||63|",
+    ]);
+    let h = &l.sheets[0];
+    let levels: Vec<u8> = (0..rows.len() as u32).map(|f| h.outline.rows.level(f)).collect();
+    assert_eq!(levels, [0, 4, 3, 2, 1, 4, 3, 4, 3, 2, 4, 3, 2, 1, 4, 3, 4, 3, 2, 1, 0]);
+    // Only the first level breaks the pages.
+    assert_eq!((h.print.breaks.0.clone(), paged(h, r)), (vec![5, 14], true));
+    // Others in their place, and out: nothing is left of the ones there were.
+    let r = e.subtotals(&mut l, 0, &Subtotals { range: r, more: vec![inner(3, 9)], ..sums("A1:A1", 1) }).unwrap();
+    assert_eq!((l.sheets[0].outline.rows.maximum(), l.sheets[0].print.breaks.0.len()), (3, 0));
+    let left = e.remove_subtotals(&mut l, 0, r).unwrap();
+    assert_eq!(left.a1(), "A1:D7");
+    assert!(l.sheets[0].outline.rows.empty() && column(&l, 2).len() == 7);
+    // What cannot be: the same column twice, or counting the titles of the totals inside.
+    let mut bad = |s: Subtotals| e.subtotals(&mut l, 0, &s).is_err();
+    assert!(bad(Subtotals { more: vec![inner(0, 9)], ..sums("A1:D7", 0) }));
+    assert!(bad(Subtotals { function: 3, columns: vec![1], more: vec![inner(1, 9)], ..sums("A1:D7", 0) }));
+    assert!(bad(Subtotals { more: vec![inner(1, 9), inner(3, 9), inner(2, 9)], ..sums("A1:D7", 0) }));
 }

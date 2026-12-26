@@ -675,7 +675,7 @@ fn rotate_group_animate_and_export() {
     b.app.make(Action::Impress(Op::Effect(more::REMOVE, false)));
     assert_eq!(b.vl().visible_effects().len(), 1);
     // The slide as a PNG.
-    let Some(WindowCommand::SaveAs { name, .. }) = b.app.make(Action::Impress(Op::ExportPng)) else { panic!("asks where") };
+    let Some(WindowCommand::SaveAs { name, .. }) = b.export_png(false) else { panic!("asks where") };
     assert!(name.ends_with("-1.png"), "{name}");
     let tmp = testdir::TempDir::new("impress-png");
     let path = tmp.join("slide.png");

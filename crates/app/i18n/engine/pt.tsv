@@ -1349,3 +1349,13 @@ se ha cancelado	foi cancelado
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	faltam dados do CSV que não cabem numa folha: o ficheiro continua como estava
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Há dados trazidos de outros ficheiros de um modo que aqui não se sabe atualizar: ficam os seus valores.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	O livro já tem mil origens de dados: deixe de atualizar alguma, ou traga os dados sem guardar de onde vêm
+Diseño personalizado	Esquema personalizado
+ese patrón ya tiene demasiados diseños	esse modelo global já tem demasiados esquemas
+eso va en los diseños, no en el patrón	isso vai nos esquemas, não no modelo global
+no existe ese marcador	esse marcador não existe
+ya lo tiene	já o tem
+ya tiene demasiados marcadores	já tem demasiados marcadores
+Cada grupo tiene que ser de una columna distinta	Cada grupo tem de ser de uma coluna diferente
+Para contar, elige una columna que no agrupe a otro nivel	Para contar, escolha uma coluna que não agrupe outro nível
+Son demasiados grupos, unos dentro de otros	São demasiados grupos, uns dentro dos outros
+los diseños propios que no usa ninguna diapositiva no se guardan en ODP	os esquemas próprios que nenhum diapositivo usa não são guardados em ODP

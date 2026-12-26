@@ -136,6 +136,8 @@ impl App {
             "propiedades" => OpO::Deck(DeckCmd::Properties),
             "ir-a" => OpO::Deck(DeckCmd::GoTo),
             "patron-nuevo" => OpO::Deck(DeckCmd::NewMaster),
+            "diseno-nuevo" => OpO::Deck(DeckCmd::NewLayout),
+            "menu-marcadores" => OpO::Deck(DeckCmd::HolderMenu),
             "menu-patrones" => OpO::Deck(DeckCmd::MasterMenu),
             "rejilla" => OpO::Snap(SnapCmd::Grid),
             "guia" => OpO::Snap(SnapCmd::Add(a == "v")),

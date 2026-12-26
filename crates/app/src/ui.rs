@@ -2553,6 +2553,7 @@ impl App {
             Action::Replace(all) => self.replace(all),
             Action::Paste | Action::PasteValues => {
                 self.values_only = a == Action::PasteValues;
+                self.shared.special = None;
                 return Some(WindowCommand::Paste);
             }
             Action::Undo | Action::Redo if matches!(self.view(), Some(View::Sheet(_))) => {

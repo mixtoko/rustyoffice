@@ -316,7 +316,7 @@ const HOME_CALC: &[Set] = &[
     },
 ];
 
-const PASTE_SLIDES: Item = Both(ic::PASTE, "", Action::Paste, &[on(Action::Paste), on(Action::PasteValues), on(PASTE_SHEET_AS), Bar, on(obj(OpO::DuplicateDialog)), on(im(Im::DeleteShapes))]);
+const PASTE_SLIDES: Item = Both(ic::PASTE, "", Action::Paste, &[on(Action::Paste), on(Action::PasteValues), on(deck(DeckCmd::PasteSpecial)), on(PASTE_SHEET_AS), Bar, on(obj(OpO::DuplicateDialog)), on(im(Im::DeleteShapes))]);
 const CLIPBOARD_SLIDES: Set = Set {
     name: "Portapapeles",
     icon: ic::PASTE,
@@ -863,6 +863,7 @@ const EDIT_MASTER: Set = set("Modificar patrón", ic::MASTER, 6, &[Big(ic::NEW_S
 const LEAVE_MASTER: Set = set("Cerrar", ic::NORMAL, 7, &[Big(ic::NORMAL, "Cerrar vista de patrón", im(Im::Mode(0)))]);
 const MASTER_IMPRESS: &[Set] = &[
     EDIT_MASTER,
+    set("Diseños", ic::LAYOUT, 6, &[Big(ic::LAYOUT, "Diseño nuevo", deck(DeckCmd::NewLayout)), Big(ic::HEADER, "Marcadores", deck(DeckCmd::HolderMenu))]),
     set("Temas", ic::DESIGN, 5, &[Big(ic::DESIGN, "Temas", DESIGNS), Big(ic::COLORS, "", master(OpP::Colors))]),
     set("cinta::Fondo", ic::BACKGROUND, 4, &[Big(ic::BACKGROUND, "", master(OpP::BackgroundMenu)), Big(ic::PAPER, "Tamaño de diapositiva", part(Part::SlideSizes))]),
     LEAVE_MASTER,

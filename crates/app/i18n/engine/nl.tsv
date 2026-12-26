@@ -1329,3 +1329,13 @@ se ha cancelado	het is geannuleerd
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	er ontbreken gegevens van het CSV-bestand die niet in een blad passen: het bestand blijft zoals het was
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Er zijn gegevens uit andere bestanden die hier zo niet kunnen worden bijgewerkt: hun waarden blijven.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	De werkmap heeft al duizend gegevensbronnen: werk er enkele niet meer bij, of haal de gegevens op zonder te bewaren waar ze vandaan komen
+Diseño personalizado	Aangepaste lay-out
+ese patrón ya tiene demasiados diseños	dat model heeft al te veel lay-outs
+eso va en los diseños, no en el patrón	dat hoort in de lay-outs, niet in het model
+no existe ese marcador	die tijdelijke aanduiding bestaat niet
+ya lo tiene	dat heeft het al
+ya tiene demasiados marcadores	het heeft al te veel tijdelijke aanduidingen
+Cada grupo tiene que ser de una columna distinta	Elke groep moet een andere kolom hebben
+Para contar, elige una columna que no agrupe a otro nivel	Kies om te tellen een kolom waarop geen ander niveau groepeert
+Son demasiados grupos, unos dentro de otros	Te veel groepen in elkaar
+los diseños propios que no usa ninguna diapositiva no se guardan en ODP	eigen lay-outs die geen enkele dia gebruikt, worden niet in ODP opgeslagen
