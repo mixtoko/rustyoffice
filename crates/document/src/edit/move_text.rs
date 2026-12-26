@@ -13,7 +13,7 @@ impl Editor {
             // Onto itself.
             return Ok(sel);
         }
-        let clip = self.copy((a, b)).filter(|_| self.cell_block(a.p, b.p).is_none()).ok_or("esa selección no se puede arrastrar: córtala y pégala")?;
+        let mut clip = self.copy((a, b)).filter(|_| self.cell_block(a.p, b.p).is_none()).ok_or("esa selección no se puede arrastrar: córtala y pégala")?;
         self.as_one(|e| {
             let mut to = target;
             if !copies {
@@ -34,6 +34,9 @@ impl Editor {
                 if !e.exists(to) || to.i > e.len(to.p) {
                     return Err("ahí no se puede soltar".into());
                 }
+            }
+            if !copies {
+                e.names_to_move(&mut clip.0, true);
             }
             let k = e.order.get(&to.p).copied();
             let end = e.paste((to, to), &clip)?.1;

@@ -100,7 +100,139 @@ pub(super) fn half_anchors(gone: &[Child]) -> Vec<Child> {
     v.into_iter().flat_map(|(k, x)| [sign(&k, &x, &mut signs).map(Child::E), Some(Child::E(x))].into_iter().rev().flatten().collect::<Vec<_>>()).collect()
 }
 
+/// The numbers of the bookmarks with something in them that is not struck out.
+fn with_text(root: &Elem) -> HashSet<String> {
+    fn go(e: &Elem, seen: &mut u32, begun: &mut HashMap<String, u32>, v: &mut HashSet<String>) {
+        for x in e.elems().filter(|x| !matches!(x.local(), "del" | "moveFrom")) {
+            match end_of_anchor(x) {
+                Some((true, true, id)) => begun.extend([(id, *seen)]),
+                Some((true, false, id)) if begun.get(&id).is_some_and(|k| k < seen) => v.extend([id]),
+                _ => {
+                    *seen += is_seen(x) as u32;
+                    go(x, seen, begun, v);
+                }
+            }
+        }
+    }
+    let mut v = HashSet::new();
+    go(root, &mut 0, &mut HashMap::new(), &mut v);
+    v
+}
+
+/// The name of a bookmark in what has been moved with the changes tracked, while the one of the text
+/// that is struck out has its own: the number tells apart those moved more than once. Hidden, as all
+/// that begin so.
+const MOVED: &str = "_Mv";
+/// The longest name that Word takes.
+const LONGEST: usize = 40;
+
+/// Of a name like that, its number and the name it is to have.
+fn moved_name(n: &str) -> Option<(u32, &str)> {
+    let (k, name) = n.strip_prefix(MOVED)?.split_once('_')?;
+    Some((k.parse().ok()?, name)).filter(|x| !x.1.is_empty())
+}
+
 impl Editor {
+    fn walk_names(&self, f: &mut dyn FnMut(&Elem, String)) {
+        for r in std::iter::once(&self.tree.root).chain(self.others.iter().map(|p| &p.tree.root)) {
+            r.walk(&mut |x| if x.is("bookmarkStart") {
+                if let Some(n) = x.attr("name") {
+                    f(x, n);
+                }
+            });
+        }
+    }
+    /// With the changes tracked, what is moved is in two places until that is decided, and a name can
+    /// only be in one: that of what is new is another, until it is the only one. `struck` if what was
+    /// moved is struck out already: a bookmark that still has something else stays with it.
+    pub(super) fn names_to_move(&mut self, new: &mut [Elem], struck: bool) {
+        let mut any = false;
+        new.iter().for_each(|y| y.walk(&mut |x| any |= x.is("bookmarkStart")));
+        if !any || !self.doc.track_changes {
+            return;
+        }
+        let (mut taken, mut were) = (HashSet::new(), HashSet::new());
+        self.walk_names(&mut |x, n| {
+            were.extend(x.attr("id").filter(|_| moved_name(&n).is_some()));
+            taken.insert(n.to_lowercase());
+        });
+        let mut stay = if struck { empty_in(new.iter()) } else { HashSet::new() };
+        if struck {
+            stay.extend(with_text(&self.tree.root).into_iter().map(|id| (true, id)));
+        }
+        for y in new {
+            y.walk_mut(&mut |x| {
+                let Some(n) = x.attr("name").filter(|n| x.is("bookmarkStart") && taken.contains(&n.to_lowercase())) else { return };
+                if x.attr("id").is_some_and(|id| stay.contains(&(true, id))) {
+                    return;
+                }
+                let name = moved_name(&n).map_or(n.as_str(), |m| m.1);
+                let free = (1u32..).map(|k| format!("{MOVED}{k}_{name}")).find(|n| !taken.contains(&n.to_lowercase()));
+                if let Some(n) = free.filter(|n| n.chars().count() <= LONGEST) {
+                    taken.insert(n.to_lowercase());
+                    x.set_attr("name", &n);
+                }
+            });
+        }
+        self.names_moved = Some(were);
+    }
+    /// The bookmarks with a name of what was moved: each with whether there is nothing in it.
+    pub(super) fn moved_names(&self) -> Option<HashMap<String, bool>> {
+        let mut v = HashMap::new();
+        self.walk_names(&mut |x, n| if moved_name(&n).is_some() { v.extend([(x.attr("id").unwrap_or_default(), false)]) });
+        if v.is_empty() {
+            return None;
+        }
+        for (bookmark, id) in empty_in([&self.tree.root].into_iter().chain(self.others.iter().map(|p| &p.tree.root))) {
+            if let Some(e) = v.get_mut(&id).filter(|_| bookmark) {
+                *e = true;
+            }
+        }
+        Some(v)
+    }
+    /// Once some changes are decided: those that have been left with nothing in them go, as what they
+    /// were on is again where it was.
+    pub(super) fn drop_moved(&mut self, before: Option<HashMap<String, bool>>) {
+        let (before, now) = (before.unwrap_or_default(), self.moved_names().unwrap_or_default());
+        self.names_moved = Some(before.keys().cloned().collect());
+        let gone: HashSet<String> = now.into_iter().filter(|(id, empty)| *empty && before.get(id) == Some(&false)).map(|x| x.0).collect();
+        if gone.is_empty() {
+            return;
+        }
+        self.drop_bookmarks(&gone);
+    }
+    fn drop_bookmarks(&mut self, gone: &HashSet<String>) {
+        let mut these = vec![];
+        for r in [&self.tree.root].into_iter().chain(self.others.iter().map(|p| &p.tree.root)) {
+            r.walk(&mut |x| if matches!(end_of_anchor(x), Some((true, _, id)) if gone.contains(&id)) { these.push(x.id) });
+        }
+        these.into_iter().for_each(|id| self.change_elem(id, None));
+    }
+    /// The bookmarks of what was moved have their name again, once nothing else has it. `were` are
+    /// those there were: if only the end of one is left, it goes too.
+    pub(super) fn names_back(&mut self, mut were: HashSet<String>) {
+        if !were.is_empty() {
+            self.walk_names(&mut |x, _| if let Some(id) = x.attr("id") { drop(were.take(&id)) });
+            if !were.is_empty() {
+                self.drop_bookmarks(&were);
+            }
+        }
+        let mut moved: Vec<(u32, String, Elem)> = vec![];
+        self.walk_names(&mut |x, n| if let Some((k, n)) = moved_name(&n) { moved.push((k, n.to_string(), x.clone())) });
+        if moved.is_empty() {
+            return;
+        }
+        let mut taken: HashSet<String> = HashSet::new();
+        self.walk_names(&mut |_, n| taken.extend([n.to_lowercase()]));
+        // The last place it was moved to, if there are several.
+        moved.sort_by_key(|m| std::cmp::Reverse(m.0));
+        for (_, name, mut x) in moved {
+            if taken.insert(name.to_lowercase()) {
+                x.set_attr("name", &name);
+                self.change_elem(x.id, Some(x));
+            }
+        }
+    }
     /// Copied text leaves behind what may only be once in a document, but what was cut takes it
     /// along: a bookmark whose name is free, and a comment that is not in the text any more.
     pub(super) fn own_anchors(&mut self, v: &mut [Elem], in_body: bool) {

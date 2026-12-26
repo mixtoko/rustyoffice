@@ -195,6 +195,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- **RustyWriter, with the changes tracked:** the bookmarks of a text that is turned into a table, moved, sorted or dragged elsewhere go with it when that is accepted; they were lost, and the
+  references to them with them. And a form field put in the middle of struck out text is no longer struck out too.
 - **RustyWriter, with the changes tracked:** an index, a bibliography or a table of contents put in place of what is selected goes after what is struck out, and not before text
   that is joined to it or inside a field, a comment or a bookmark that ended there; and typing over goes on to the next letter instead of stopping at those already struck out.
 - RustyImpress: a sound that is cut, fades or is not at its loudest plays so in the show, as videos did; and the narration of an exported video is as loud as it says. It was played whole and loud.

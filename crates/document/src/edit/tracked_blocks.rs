@@ -45,11 +45,12 @@ impl Editor {
             _ => whole_text::struck_table(e),
         }
     }
-    /// Copies of some blocks to be put at `at`, with their own notes, comments and names; and which
+    /// Copies of some blocks that go to another place, to be put at `at`, with their own notes, comments and names; and which
     /// paragraph of the copy is each one of theirs.
     pub(super) fn copies(&mut self, v: &[Elem], at: u32) -> R<(Vec<Elem>, HashMap<u32, u32>)> {
         let mut new: Vec<Elem> = v.iter().map(|x| self.tree.copy(x)).collect();
         let ids = paragraphs(v).into_iter().zip(paragraphs(&new)).collect();
+        self.names_to_move(&mut new, false);
         self.make_own(&mut new, at)?;
         Ok((new, ids))
     }
@@ -210,6 +211,7 @@ impl Editor {
             return Ok(());
         }
         let mut new = elems(new);
+        self.names_to_move(&mut new, false);
         self.make_own(&mut new, at)?;
         self.put_struck(parent, i, n, new);
         Ok(())

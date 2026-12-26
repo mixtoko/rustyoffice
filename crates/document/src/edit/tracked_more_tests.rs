@@ -365,3 +365,90 @@ fn what_is_deleted_without_being_text_is_drawn() {
         assert_eq!(q.whole_letters(2), 2);
     }
 }
+
+/// A bookmark and a comment on a text that goes into a table, or elsewhere, go with it: with the
+/// changes tracked too, also if it is saved before deciding, and moved more than once.
+#[test]
+fn bookmarks_go_with_what_is_moved() {
+    const TEXT: &str = "<w:p><w:r><w:t>one</w:t></w:r></w:p><w:p><w:bookmarkStart w:id=\"5\" w:name=\"Sitio\"/><w:commentRangeStart w:id=\"0\"/><w:r><w:t>two</w:t></w:r><w:commentRangeEnd w:id=\"0\"/><w:r><w:commentReference w:id=\"0\"/></w:r><w:bookmarkEnd w:id=\"5\"/></w:p><w:p><w:r><w:t>three</w:t></w:r></w:p><w:p/>";
+    type Make = fn(&mut Editor) -> R<Selection>;
+    fn on(e: &Editor) -> Selection {
+        let live = |p: &&u32| e.shown_text(**p) == "two";
+        let p = *e.ids.iter().find(live).unwrap();
+        (TextPos { p, i: 0 }, TextPos { p, i: e.len(p) })
+    }
+    let edits: [Make; 5] = [
+        |e| e.text_to_table(on(e), "\t", false),
+        |e| e.move_paragraphs(on(e), true),
+        |e| {
+            e.move_paragraphs(on(e), true)?;
+            e.move_paragraphs(on(e), false)?;
+            e.move_paragraphs(on(e), false)
+        },
+        |e| e.move_text(on(e), e.final_(), false),
+        |e| {
+            e.move_paragraphs(on(e), true)?;
+            // Somebody else moves it again.
+            e.author = "Luis".into();
+            e.move_paragraphs(on(e), false)
+        },
+    ];
+    let names = |e: &Editor| {
+        let mut v = vec![];
+        e.tree.root.walk(&mut |x| if x.is("bookmarkStart") { v.extend(x.attr("name")) });
+        v
+    };
+    let signs = |e: &Editor| marks_in(&seen_as(e, Level::Marks, false)).iter().filter(|s| s.starts_with("sign")).count();
+    for (k, make) in edits.iter().enumerate() {
+        for tracks in [false, true] {
+            let mut e = open(&bytes_of(TEXT));
+            e.doc.track_changes = tracks;
+            make(&mut e).unwrap();
+            // A name is only once.
+            let mut now = names(&e);
+            now.sort();
+            now.dedup();
+            assert_eq!(now.len(), names(&e).len(), "{k} {now:?}");
+            assert_eq!(e.bookmarks().iter().map(|b| b.0.as_str()).collect::<Vec<_>>(), ["Sitio"], "{k}");
+            let saved = e.bytes().unwrap();
+            for mut e in [e, open(&saved)] {
+                for accept in [true, false] {
+                    let steps = e.undo_step_count();
+                    let s = (e.start(), e.start());
+                    e.resolve_all_changes(s, accept).unwrap();
+                    assert_eq!(names(&e), ["Sitio"], "{k} {tracks} {accept}");
+                    assert_eq!(signs(&e), 1, "{k} {tracks} {accept}");
+                    let at = e.go_to_bookmark("Sitio").unwrap();
+                    assert_eq!(e.logical(at.p), "two");
+                    if e.undo_step_count() > steps {
+                        e.undo(false);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// What another person had struck out is not in what is moved. Without tracking it is, and erasing
+/// goes through it letter by letter: after moving, the same keys do not erase the same. The good one
+/// is that of the document where it was accepted before.
+#[test]
+fn erasing_what_was_moved_does_not_go_through_what_others_deleted() {
+    let gone = "<w:del w:id=\"9\" w:author=\"Ana\"><w:r><w:delText>de</w:delText></w:r></w:del>";
+    let body = |gone: &str| format!("<w:p><w:r><w:t>abc</w:t></w:r>{gone}<w:r><w:t>f</w:t></w:r></w:p><w:p><w:r><w:t>x</w:t></w:r></w:p>");
+    let done = |gone: &str, tracks: bool| {
+        let mut e = open(&bytes_of(&body(gone)));
+        e.doc.track_changes = tracks;
+        let s = e.start();
+        let s = e.move_paragraphs((s, s), false).unwrap().1;
+        let end = TextPos { i: e.len(s.p), ..s };
+        let mut s = (end, end);
+        for _ in 0..3 {
+            s = e.delete_forward(s.1, -1, false).unwrap();
+        }
+        all(&mut e, true)
+    };
+    assert_eq!(done(gone, true), ["P x", "P a", ""]);
+    assert_eq!(done("", false), done(gone, true));
+    assert_eq!(done(gone, false), ["P x", "P abc", ""]);
+}
