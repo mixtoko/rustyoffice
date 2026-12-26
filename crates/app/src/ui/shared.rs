@@ -5,7 +5,7 @@ use super::*;
 
 pub(super) mod aloud;
 mod file_links;
-pub(super) use file_links::lines as file_link_lines;
+pub(super) use file_links::{brief as file_link_brief, lines as file_link_lines, to_ask as file_to_ask};
 mod diagram;
 mod fontwork;
 mod find_format;
@@ -22,6 +22,7 @@ mod filter;
 mod points;
 mod recolor;
 mod signature_line;
+pub(super) mod threads;
 mod versions;
 pub(super) mod files;
 pub(super) mod forms;

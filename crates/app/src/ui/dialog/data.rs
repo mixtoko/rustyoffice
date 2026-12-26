@@ -3,7 +3,7 @@
 use super::super::apart::size;
 use super::*;
 use ::spreadsheet::cells::Side;
-use ::spreadsheet::data::{Split, Series, Unit};
+use ::spreadsheet::data::{ColumnKind, Columns, Split, Series, Unit};
 use ::spreadsheet::{letters, Sheet, Range, Workbook, Kind as CellKind, MAX_COLS, MAX_ROWS};
 
 const KINDS: [&str; 4] = ["Lineal", "Geométrica", "Fecha", "Autorrelleno"];
@@ -213,8 +213,8 @@ impl App {
                 let seps = likely_separator(l, &h, r);
                 // Texts lined up with spaces: several of them are one gap.
                 let join = seps[3] && first.iter().any(|t| t.trim().contains("  "));
-                let d = TextToColumns { sheet, range: r, fixed: false, cuts, seps, join, first: first.into_iter().take(3).collect() };
-                (Box::new(d), vec![(1, String::new()), (PLACES, places)], 11)
+                let d = TextToColumns { sheet, range: r, fixed: false, cuts, seps, join, first, column: 0, kinds: vec![] };
+                (Box::new(d), vec![(1, String::new()), (PLACES, places), (TO, Range::single(r.f0, r.c0).a1())], 11)
             }
             Open::MoveSheet(i) => {
                 let names = l.sheets.iter().map(|h| h.name.clone()).collect();
@@ -410,9 +410,16 @@ struct TextToColumns {
     /// Tab, semicolon, comma, space.
     seps: [bool; 4],
     join: bool,
-    /// The first texts, to show how they will be.
+    /// The first texts, to show how they will be and count their columns.
     first: Vec<String>,
+    /// The column whose kind is seen, and the kinds that have been chosen, by their place in `COLUMN_KINDS`.
+    column: usize,
+    kinds: Vec<usize>,
 }
+/// What a column can be.
+const COLUMN_KINDS: [(&str, ColumnKind); 6] = [
+    ("General", ColumnKind::General), ("Texto", ColumnKind::Text), ("Fecha (día, mes, año)", ColumnKind::Date("DMY")), ("Fecha (mes, día, año)", ColumnKind::Date("MDY")), ("Fecha (año, mes, día)", ColumnKind::Date("YMD")), ("No importar", ColumnKind::Skip),
+];
 impl Content for TextToColumns {
     fn title(&self) -> String {
         "Texto en columnas".into()
@@ -423,21 +430,36 @@ impl Content for TextToColumns {
     fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
         let bbox = |id: u8, t: &str, on: bool| Control::Checkbox { id, text: t.into(), on };
         let tabs = vec![Control::Tabs { id: WAY, options: vec!["Con separadores", "De ancho fijo"], selected: self.fixed as usize }];
+        let n = self.columns(d);
+        let column = self.column.min(n - 1);
+        let kinds = [
+            vec![
+                Control::Label("Columna".into()),
+                Control::Dropdown { id: COLUMN, width: 70., options: (1..=n).map(|k| k.to_string()).collect(), selected: column },
+                Control::Dropdown { id: KIND, width: 220., options: COLUMN_KINDS.iter().map(|k| k.0.to_string()).collect(), selected: self.kinds.get(column).copied().unwrap_or(0) },
+            ],
+            vec![Control::Label("Poner el resultado en".into()), Control::TextField { id: TO, width: 110. }],
+        ];
         if self.fixed {
-            return vec![
+            let mut v = vec![
                 tabs,
                 vec![Control::Cuts(Box::new(self.cuts.clone()))],
                 vec![Control::Muted("Pulsa entre dos letras para cortar, arrastra un corte para moverlo y haz doble clic en él para quitarlo.".into())],
                 vec![Control::Muted("Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas para mover.".into())],
                 vec![Control::Label("Cortar tras las letras:".into()), Control::TextField { id: PLACES, width: 320. }],
             ];
+            v.extend(kinds);
+            return v;
         }
+        let [kind, to] = kinds;
         vec![
             tabs,
             vec![Control::Muted("Separar por:".into())],
             vec![bbox(10, "Tabulación", self.seps[0]), bbox(11, "Punto y coma", self.seps[1]), bbox(12, "Coma", self.seps[2]), bbox(13, "Espacio", self.seps[3])],
             vec![Control::Label("Otro ".into()), Control::TextField { id: 1, width: 60. }],
             vec![bbox(14, "Juntar los separadores seguidos", self.join)],
+            kind,
+            to,
             vec![Control::Muted("Vista previa".into())],
             vec![Control::Text(self.shown(&self.separators(d)))],
         ]
@@ -456,6 +478,14 @@ impl Content for TextToColumns {
             }
             Act::Toggle(k @ 10..=13) => self.seps[(k - 10) as usize] = !self.seps[(k - 10) as usize],
             Act::Toggle(14) => self.join = !self.join,
+            Act::Choose(COLUMN, k) => self.column = k as usize,
+            Act::Choose(KIND, k) => {
+                let column = self.column.min(self.columns(d) - 1);
+                if self.kinds.len() <= column {
+                    self.kinds.resize(column + 1, 0);
+                }
+                self.kinds[column] = k as usize % COLUMN_KINDS.len();
+            }
             _ => {}
         }
     }
@@ -472,7 +502,34 @@ const OVERWRITE: u8 = 20;
 const WAY: u8 = 0;
 const PLACES: u8 = 2;
 const CUTS: u8 = 30;
+const COLUMN: u8 = 40;
+const KIND: u8 = 41;
+const TO: u8 = 42;
 impl TextToColumns {
+    /// How many there are in the first texts, at least one.
+    fn columns(&self, d: &Dialog) -> usize {
+        const MOST: usize = 200;
+        let by = self.way(d);
+        self.first.iter().map(|t| by.pieces(t).len()).max().unwrap_or(1).clamp(1, MOST)
+    }
+    /// Without separators, or cuts, all of it is one column.
+    fn way(&self, d: &Dialog) -> Split {
+        let seps = self.separators(d);
+        match self.fixed {
+            true => Split::At(self.cuts.places()),
+            false if seps.is_empty() => Split::At(vec![]),
+            false => Split::By(seps, self.join),
+        }
+    }
+    /// All that has been chosen.
+    fn chosen(&self, d: &Dialog) -> Result<Columns, String> {
+        let t = d.text(TO).replace('$', "").trim().to_uppercase();
+        let to = if t.is_empty() { None } else { Some(Range::read(&t).ok_or("Escribe la celda donde empieza el resultado, como C1")?) };
+        let to = to.map(|r| (r.f0, r.c0)).filter(|p| *p != (self.range.f0, self.range.c0));
+        let mut kinds: Vec<ColumnKind> = self.kinds.iter().map(|k| COLUMN_KINDS[*k].1).collect();
+        kinds.truncate(self.columns(d));
+        Ok(Columns { by: self.way(d), kinds, to })
+    }
     fn separators(&self, d: &Dialog) -> Vec<char> {
         let mut v: Vec<char> = ['\t', ';', ',', ' '].iter().zip(self.seps).filter(|x| x.1).map(|x| *x.0).collect();
         v.extend(d.text(1).chars().filter(|c| !c.is_control()).take(4));
@@ -482,25 +539,25 @@ impl TextToColumns {
     fn shown(&self, seps: &[char]) -> String {
         let line = |t: &String| {
             let v = if seps.is_empty() { vec![t.trim().into()] } else { ::spreadsheet::data::in_fields(t, seps, self.join) };
-            let s = v.iter().map(|x| x.trim()).collect::<Vec<_>>().join("  |  ").replace(['\n', '\t'], " ");
+            let left_out = |k: usize| self.kinds.get(k).is_some_and(|k| COLUMN_KINDS[*k].1 == ColumnKind::Skip);
+            let s = v.iter().enumerate().filter(|x| !left_out(x.0)).map(|x| x.1.trim()).collect::<Vec<_>>().join("  |  ").replace(['\n', '\t'], " ");
             if s.chars().count() > 50 { s.chars().take(49).chain(['…']).collect() } else { s }
         };
-        self.first.iter().map(line).collect::<Vec<_>>().join("\n")
+        self.first.iter().take(3).map(line).collect::<Vec<_>>().join("\n")
     }
     /// Splits it; if something would be written over, it asks before (`sure`: it already did). `true` if it
     /// is done, and not being done.
     fn split(&mut self, app: &mut App, d: &mut Dialog, sure: bool) -> Result<bool, String> {
-        let by = if self.fixed { Split::At(self.cuts.places()) } else { Split::By(self.separators(d), self.join) };
-        match &by {
-            Split::At(v) if v.is_empty() => return Err("Pon algún corte entre las letras".into()),
-            Split::By(v, _) if v.is_empty() => return Err("Elige un separador".into()),
-            _ => {}
+        let by = self.chosen(d)?;
+        // A column that is not split can still be made dates, or taken somewhere else.
+        if by.by == Split::At(vec![]) && by.to.is_none() && by.kinds.iter().all(|k| *k == ColumnKind::General) {
+            return Err(if self.fixed { "Pon algún corte entre las letras" } else { "Elige un separador" }.into());
         }
         let (sheet, r) = (self.sheet, self.range);
         if !sure && app.sheet_view().is_some_and(|v| ::spreadsheet::edit::Editor::columns_taken(&v.workbook, sheet, r, &by)) {
             app.prompt = Some(super::super::file::Prompt {
                 de: Some(d.tab),
-                text: "¿Sobrescribir lo que hay a la derecha?".into(),
+                text: (if by.to.is_some() { "¿Sobrescribir lo que hay ahí?" } else { "¿Sobrescribir lo que hay a la derecha?" }).into(),
                 detail: "Al separar el texto se pierde lo que ya está escrito en esas columnas.".into(),
                 buttons: vec![("Sobrescribir", Action::Dialog(Act::Button(OVERWRITE))), ("Cancelar", Action::Cancelled)],
             });
@@ -790,11 +847,13 @@ mod tests {
     #[test]
     fn text_to_columns_shows_how_it_will_be() {
         let first = vec!["Ana;Ruiz,x".to_string(), "Eva;;Gil".into(), "word ".repeat(20)];
-        let mut d = TextToColumns { sheet: 0, range: Range { f0: 0, c0: 0, f1: 2, c1: 0 }, fixed: false, cuts: Default::default(), seps: [false, true, false, false], join: false, first };
+        let mut d = TextToColumns { sheet: 0, range: Range { f0: 0, c0: 0, f1: 2, c1: 0 }, fixed: false, cuts: Default::default(), seps: [false, true, false, false], join: false, first, column: 0, kinds: vec![] };
         let s = d.shown(&[';']);
         assert!(s.starts_with("Ana  |  Ruiz,x\nEva  |    |  Gil\nword") && s.ends_with('…'), "{s}");
         d.join = true;
         assert_eq!(d.shown(&[';', ',']).lines().take(2).collect::<Vec<_>>(), ["Ana  |  Ruiz  |  x", "Eva  |  Gil"]);
         assert!(d.shown(&[]).starts_with("Ana;Ruiz,x\n"));
+        d.kinds = vec![0, 5];
+        assert!(d.shown(&[';', ',']).starts_with("Ana  |  x\n"));
     }
 }

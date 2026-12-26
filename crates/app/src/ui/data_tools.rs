@@ -13,6 +13,8 @@ pub(super) enum Tool {
     FilterColor(u32, bool, Option<u32>),
     AdvancedFilter,
     AllRows,
+    /// The filters of the sheet again, by what there is now in it and by today.
+    Reapply,
     /// Arrows: to what the formula reads, or to who reads the cell.
     Trace(bool),
     TraceError,
@@ -132,7 +134,7 @@ impl App {
                 }
                 v
             }
-            Group::Filter => vec![op("Filtro avanzado…", "", cmd(Tool::AdvancedFilter)), op("Mostrar todas las filas", "", cmd(Tool::AllRows))],
+            Group::Filter => vec![op("Filtro avanzado…", "", cmd(Tool::AdvancedFilter)), op("Volver a aplicar el filtro", "", cmd(Tool::Reapply)), op("Mostrar todas las filas", "", cmd(Tool::AllRows))],
             Group::Trace => vec![
                 op("Rastrear precedentes", "Mayús+F9", cmd(Tool::Trace(true))),
                 op("Rastrear dependientes", "Mayús+F5", cmd(Tool::Trace(false))),
@@ -219,6 +221,14 @@ impl App {
             Tool::AdvancedFilter => self.open_advanced_filter(),
             Tool::AllRows => {
                 self.edit(|e, v| e.show_all_rows(&mut v.workbook, i));
+            }
+            Tool::Reapply => {
+                let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
+                if h.rows_filtered((0, 0)).is_none() {
+                    return self.notify("No hay ningún filtro");
+                }
+                let cells = h.used.0 as u64;
+                self.edit_apart(cells, move |e, l| e.reapply_filters(l, i), |_, _| ());
             }
             Tool::Trace(back) => self.trace(back),
             Tool::TraceError => self.trace_error(),

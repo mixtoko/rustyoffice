@@ -273,7 +273,7 @@ fn write(l: &mut Workbook, s: &Stretch, f: u32, v: impl IntoIterator<Item = Valu
             (Value::Empty, Kind::Num) => f64::from_bits(x.datum) == 0.,
             (Value::Txt(t), Kind::Inline) => h.texts.get((x.datum >> 24) as usize..(x.datum >> 24) as usize + (x.datum & 0xFF_FFFF) as usize) == Some(&**t),
             (Value::Log(b), Kind::Bool) => x.datum == *b as u64,
-            (Value::Error(e), Kind::Error) => x.datum == *e as u64,
+            (Value::Error(e), Kind::Error) => x.fault() == *e as usize,
             _ => false,
         };
         let p = (s.h, f, s.c);

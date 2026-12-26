@@ -202,6 +202,7 @@ pub(in crate::ui) const OUTLINE: Icon = "m 1 3 9 3 m 4 6.5 13 6.5 m 4 10 11 10 m
 pub(in crate::ui) const SORTER: Icon = "r 1 2 6 5 y 9 2 6 5 r 1 9 6 5 r 9 9 6 5";
 pub(in crate::ui) const NOTES_PAGE: Icon = "r 3 1 10 14 g 4.7 3 6.6 4.5 m 5 10 11 10 m 5 12.3 9 12.3";
 pub(in crate::ui) const MASTER: Icon = "z 1 1.5 14 9.5 g 3 3.5 10 2 m 5 8 11 8 a 4 14 12 14";
+pub(in crate::ui) const PROPERTIES: Icon = "r 1.5 2 13 12 a 9 2 9 14 w 10.5 5 13 5 w 10.5 8 13 8 w 10.5 11 13 11";
 pub(in crate::ui) const OBJECTS: Icon = "r 1.5 1.5 13 13 g 3.5 4 3 3 o 5 11 1.5 m 8.5 5.5 12.5 5.5 m 8.5 11 12.5 11";
 pub(in crate::ui) const ZERO: Icon = "r 1.5 3 13 10 u 8 8 10 0";
 pub(in crate::ui) const HIGHLIGHT: Icon = "r 1.5 1.5 13 13 g 1.5 1.5 6.5 6.5 k 8 8 6.5 6.5";

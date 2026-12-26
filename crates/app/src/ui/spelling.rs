@@ -3,7 +3,7 @@
 use super::*;
 use crate::sheet_view::spelling::SheetMisspellings;
 use ::spreadsheet::shape_words::InShape;
-use crate::word_view::spelling::{SharedStr, Misspelling, SpellService};
+use crate::word_view::spelling::{twice, SharedStr, Misspelling, SpellService};
 use std::time::Duration;
 
 mod dictionaries;
@@ -21,6 +21,13 @@ const WIDTH: f32 = 300.;
 pub(super) enum Oo {
     /// Replace with the suggestion at that index.
     Change(u8),
+    /// The one chosen in the panel, in the whole text.
+    ChangeAll,
+    /// Which one a word is always corrected with, from now on.
+    AlwaysMenu,
+    Always(u8),
+    /// The second of two words that are the same.
+    RemoveRepeated,
     IgnoreAll,
     Add,
     Tools,
@@ -57,6 +64,13 @@ pub(super) enum Place {
     Notes { i: usize, a: usize, b: usize },
     /// Text of a shape of a sheet.
     Shape(InShape),
+}
+
+impl Place {
+    /// It is well written, but twice.
+    fn repeated(&self) -> bool {
+        matches!(self, Place::Word { misspelling, .. } if misspelling.repeated)
+    }
 }
 
 /// Word of the menu or the panel.
@@ -100,7 +114,7 @@ impl Spelling {
         let (check, auto, rules) = read_settings();
         let rev = SpellService::shared(Some(sender));
         if let Ok(mut r) = rev.lock() {
-            r.active = check;
+            (r.active, r.extra) = (check, read_extra());
         }
         let mut fields = SheetMisspellings::default();
         fields.rev = Some(rev.clone());
@@ -134,6 +148,13 @@ fn read_settings() -> (bool, bool, ::spellcheck::autocorrect::Options) {
     let mut rules = ::spellcheck::autocorrect::Options::default();
     rules.read(&t);
     (!t.lines().any(|l| l.trim() == "revisar=no"), !cfg!(test) && !t.lines().any(|l| l.trim() == "autocorreccion=no"), rules)
+}
+
+/// What is checked besides the usual: nothing unless it was asked for.
+fn read_extra() -> ::spellcheck::Extra {
+    let t = settings().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
+    let on = |k: &str| t.lines().any(|l| l.trim().strip_prefix(k).is_some_and(|v| v == "=si"));
+    ::spellcheck::Extra { capitals: on("mayusculas"), numbers: on("con_numeros") }
 }
 
 /// `es_ES` → «Español (España)».
@@ -218,7 +239,8 @@ impl App {
         if let Some(p) = settings() {
             let _ = p.parent().map(std::fs::create_dir_all);
             let on = |b: bool| if b { "si" } else { "no" };
-            let t = format!("revisar={}\nautocorreccion={}\n{}", on(self.rev().active), on(self.spell.autocorrect), self.spell.auto.rules.write());
+            let (active, extra) = { let r = self.rev(); (r.active, r.extra) };
+            let t = format!("revisar={}\nmayusculas={}\ncon_numeros={}\nautocorreccion={}\n{}", on(active), on(extra.capitals), on(extra.numbers), on(self.spell.autocorrect), self.spell.auto.rules.write());
             let _ = std::fs::write(p, t);
         }
     }
@@ -238,6 +260,7 @@ impl App {
         let r = self.spell.rev.clone();
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Word(v)) if v.slides.is_none() => {
+                v.misspellings.repeats = true;
                 v.misspellings.rev.get_or_insert(r);
             }
             Some(View::Sheet(v)) => {
@@ -278,7 +301,11 @@ impl App {
     }
     /// Suggestions right away if they come quickly; otherwise they arrive later through `spelling_ready`.
     fn suggest(&mut self) {
-        let Some(p) = &self.spell.word else { return };
+        let Some(p) = &mut self.spell.word else { return };
+        if p.place.repeated() {
+            p.sugg = Some(vec![]);
+            return;
+        }
         let (lang, w) = (p.lang.clone(), p.word.clone());
         let already = self.rev().cached_suggestions(&lang, &w);
         let s = already.or_else(|| {
@@ -317,11 +344,18 @@ impl App {
     }
     fn word_options(&self) -> Vec<bar::Choice> {
         let Some(p) = &self.spell.word else { return vec![] };
+        if p.place.repeated() {
+            let v = [op("Quitar la repetida", "", Action::Spell(Oo::RemoveRepeated)), op("Ignorar todo", "", Action::Spell(Oo::IgnoreAll)), rule(), op("Ortografía…", "F7", Action::Spell(Oo::Check))];
+            return v.into_iter().chain(self.misspelled_link()).collect();
+        }
         let mut v = match &p.sugg {
             None => vec![op("Buscando sugerencias…", "", Action::Spell(Oo::Nothing))],
             Some(s) if s.is_empty() => vec![op("(Sin sugerencias)", "", Action::Spell(Oo::Nothing))],
             Some(s) => s.iter().enumerate().map(|(i, s)| op(s.clone(), "", Action::Spell(Oo::Change(i as u8)))).collect(),
         };
+        if p.sugg.as_ref().is_some_and(|s| !s.is_empty()) {
+            v.extend([rule(), op("Corregir siempre ▸", "", Action::Spell(Oo::AlwaysMenu))]);
+        }
         v.extend([rule(), op("Ignorar todo", "", Action::Spell(Oo::IgnoreAll)), op("Añadir al diccionario", "", Action::Spell(Oo::Add)), rule(), op("Ortografía…", "F7", Action::Spell(Oo::Check))]);
         v.extend(self.misspelled_link());
         v
@@ -364,11 +398,14 @@ impl App {
     pub(super) fn spelling_active(&self) -> (bool, bool) {
         (self.rev().active, self.spell.autocorrect)
     }
-    pub(super) fn set_spelling(&mut self, check: bool, auto: bool) {
+    pub(super) fn spelling_extra(&self) -> ::spellcheck::Extra {
+        self.rev().extra
+    }
+    pub(super) fn set_spelling(&mut self, check: bool, extra: ::spellcheck::Extra, auto: bool) {
         {
             let mut r = self.rev();
-            if r.active != check {
-                r.active = check;
+            if (r.active, r.extra) != (check, extra) {
+                (r.active, r.extra) = (check, extra);
                 r.version += 1;
             }
         }
@@ -460,9 +497,50 @@ impl App {
                     }
                 }
             }
+            Oo::ChangeAll => self.change_all(),
+            Oo::AlwaysMenu => {
+                let Some(p) = self.word_here() else { return None };
+                let v: Vec<_> = p.sugg.iter().flatten().enumerate().map(|(i, s)| op(s.clone(), "", Action::Spell(Oo::Always(i as u8)))).collect();
+                let (x, y) = self.spell.in_menu.unwrap_or(self.menu_pos);
+                self.open_menu(x, y, v);
+            }
+            Oo::Always(i) => {
+                let Some(p) = self.word_here() else { return None };
+                let Some(fresh) = p.sugg.as_ref().and_then(|s| s.get(i as usize)).cloned() else { return None };
+                let (w, lang) = (p.word.clone(), p.lang.clone());
+                // As a sentence begins: it is the same word in lower case.
+                let small = lowercase(&w).zip(lowercase(&fresh)).filter(|x| self.rev().inspect(&lang, &x.1) == crate::word_view::spelling::Verdict::Bien);
+                let (from, to) = small.unwrap_or_else(|| (w.clone(), fresh.clone()));
+                self.spell_cmd(Oo::Change(i));
+                match self.always_correct(&lang, &from, &to) {
+                    Err(e) => self.notify(e),
+                    Ok(()) if !self.spell.autocorrect || !self.spell.auto.rules.replace => self.notify("Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección"),
+                    Ok(()) => self.notify(trf!("Desde ahora, «{}» se corrige a «{}» al escribir", from, to)),
+                }
+            }
+            Oo::RemoveRepeated => {
+                let Some(p) = self.word_here() else { return None };
+                let place = p.place.clone();
+                self.spell.word = None;
+                let Place::Word { page_idx, misspelling } = &place else { return None };
+                let r = self.prepare_word();
+                let f = &mut self.fonts;
+                let r = r.and_then(|_| match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+                    Some(View::Word(v)) => v.remove_repeated(f, *page_idx, misspelling),
+                    _ => Ok(()),
+                });
+                if let Err(e) = r {
+                    self.notify(e);
+                }
+                if self.spell.panel.is_some() {
+                    if let Some(c) = self.position_after(&place, 0) {
+                        self.move_panel(c);
+                    }
+                }
+            }
             Oo::IgnoreAll | Oo::Add | Oo::Ignore => {
                 let Some(p) = self.word_here() else { return None };
-                let (w, place) = (p.word.clone(), p.place.clone());
+                let (w, place) = (if p.place.repeated() { twice(&p.word) } else { p.word.clone() }, p.place.clone());
                 match o {
                     Oo::IgnoreAll => self.rev().ignore(&w),
                     Oo::Add => {
@@ -511,6 +589,28 @@ impl App {
                 }
             }
             _ => self.change_other(place, w, fresh),
+        }
+    }
+    /// The word of the panel, with what is chosen there, wherever it is in the text.
+    fn change_all(&mut self) {
+        let k = self.spell.panel.as_ref().map_or(0, |p| p.selected);
+        let Some(p) = self.word_here() else { return };
+        let Some(fresh) = p.sugg.as_ref().and_then(|s| s.get(k)).cloned() else { return };
+        let place = p.place.clone();
+        let Place::Word { page_idx, misspelling } = &place else { return };
+        self.spell.word = None;
+        let r = self.prepare_word();
+        let f = &mut self.fonts;
+        let r = r.and_then(|_| match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+            Some(View::Word(v)) => v.change_everywhere(f, *page_idx, misspelling, &fresh),
+            _ => Ok(0),
+        });
+        match r {
+            Ok(n) => self.notify(trf!("{} palabras cambiadas", n)),
+            Err(e) => self.notify(e),
+        }
+        if let Some(c) = self.position_after(&place, 0) {
+            self.move_panel(c);
         }
     }
     /// Where the panel goes on from, after a word (and `d` more bytes if it changed).
@@ -683,7 +783,9 @@ impl App {
             Key::Up if n > 0 => p.selected = (p.selected + n - 1) % n,
             Key::Enter => {
                 let i = p.selected as u8;
-                if n > 0 {
+                if self.spell.word.as_ref().is_some_and(|w| w.place.repeated()) {
+                    self.spell_cmd(Oo::RemoveRepeated);
+                } else if n > 0 {
                     self.spell_cmd(Oo::Change(i));
                 } else {
                     self.spell_cmd(Oo::Ignore);
@@ -717,12 +819,15 @@ impl App {
         }
         let Some(p) = &self.spell.panel else { return };
         let (selected, message, unchecked) = (p.selected, p.message, p.unchecked.clone());
+        let repeated = self.spell.word.as_ref().is_some_and(|p| p.place.repeated());
         let word = self.spell.word.as_ref().map(|p| (p.word.clone(), p.lang.clone(), p.sugg.clone()));
+        let text = matches!(self.view(), Some(View::Word(_)));
         let c = self.content;
         // Under the find box.
         let find = if self.query.is_none() { 0. } else if self.replacement.is_some() { 80. } else { 46. };
         let n = word.as_ref().and_then(|p| p.2.as_ref()).map_or(1, |s| s.len().max(1));
-        let height = if word.is_some() { 176. + n as f32 * 24. } else { 96. };
+        let change_all = text && word.as_ref().and_then(|p| p.2.as_ref()).is_some_and(|s| !s.is_empty());
+        let height = if repeated { 152. } else if word.is_some() { 176. + n as f32 * 24. + if change_all { 34. } else { 0. } } else { 96. };
         let (right, top) = ((c[0] + c[2] - WIDTH - 12.).max(c[0] + 2.), c[1] + 10. + find);
         let (left, low) = (c[0] + 12., c[1] + c[3] - height - 10.);
         // In the corner that leaves the word in sight.
@@ -753,6 +858,16 @@ impl App {
             self.framed_button(o, "Cerrar", x + WIDTH - 80., y + 62., 28., Action::Spell(Oo::Close), t);
             return;
         };
+        if repeated {
+            self.label(o, "Palabra repetida:", x + 12., y + 44., 13., t.muted, false);
+            self.clipped(o, &format!("«{}»", twice(&w)), x + 12., y + 64., WIDTH - 24., SIZE + 1., self.wrong_color());
+            let bx = x + 8. + self.framed_button(o, "Quitar la repetida", x + 8., y + 82., 28., Action::Spell(Oo::RemoveRepeated), t) + 6.;
+            self.framed_button(o, "Ignorar", bx, y + 82., 28., Action::Spell(Oo::Ignore), t);
+            self.framed_button(o, "Ignorar todo", x + 8., y + 116., 28., Action::Spell(Oo::IgnoreAll), t);
+            let w = self.width("Cerrar", SIZE, false) + 20.;
+            self.framed_button(o, "Cerrar", x + WIDTH - w - 8., y + 116., 28., Action::Spell(Oo::Close), t);
+            return;
+        }
         self.label(o, "No está en el diccionario:", x + 12., y + 44., 13., t.muted, false);
         self.clipped(o, &format!("«{w}»"), x + 12., y + 64., WIDTH - 24., SIZE + 1., self.wrong_color());
         self.label(o, "Sugerencias:", x + 12., y + 88., 13., t.muted, false);
@@ -780,13 +895,18 @@ impl App {
                 }
             }
         }
-        let yb = yy + 6.;
+        let mut yb = yy + 6.;
         let any = sugg.as_ref().is_some_and(|s| !s.is_empty());
         let mut bx = x + 8.;
         if any {
             bx += self.framed_button(o, "Cambiar", bx, yb, 28., Action::Spell(Oo::Change(selected as u8)), t) + 6.;
         }
         bx += self.framed_button(o, "Ignorar", bx, yb, 28., Action::Spell(Oo::Ignore), t) + 6.;
+        if change_all {
+            self.framed_button(o, "Cambiar todo", bx, yb, 28., Action::Spell(Oo::ChangeAll), t);
+            yb += 34.;
+            bx = x + 8.;
+        }
         self.framed_button(o, "Ignorar todo", bx, yb, 28., Action::Spell(Oo::IgnoreAll), t);
         self.framed_button(o, "Añadir al diccionario", x + 8., yb + 34., 28., Action::Spell(Oo::Add), t);
         let w = self.width("Cerrar", SIZE, false) + 20.;
@@ -808,6 +928,12 @@ impl App {
         }
         (!v.is_empty()).then(|| v.join(", "))
     }
+}
+
+/// `Hola` → `hola`, if only its first letter is a capital.
+fn lowercase(w: &str) -> Option<String> {
+    let mut c = w.chars();
+    (c.next()?.is_uppercase() && c.all(|x| !x.is_uppercase())).then(|| w.to_lowercase())
 }
 
 /// Order of a place in the document, for the F7 panel: page, text and byte in Writer;
@@ -910,6 +1036,95 @@ mod tests {
         b.app.right_click(c[0] + 5., c[1] + c[3] - 5.);
         let Some(bar::Menu { what: bar::List::Options(v), .. }) = &b.app.menu else { panic!("sin menú") };
         assert_eq!(v[0].text, "Cortar");
+    }
+
+    fn options(b: &Bench) -> Vec<String> {
+        match &b.app.menu {
+            Some(bar::Menu { what: bar::List::Options(v), .. }) => v.iter().map(|o| o.text.clone()).collect(),
+            _ => vec![],
+        }
+    }
+    #[test]
+    fn a_word_written_twice() {
+        let mut b = bench();
+        typed(&mut b, "la la casa  casa de con casaa casaa ");
+        assert_eq!(vw(&mut b).marked(), ["la", "casa", "casaa", "casaa"]);
+        let (x, y) = vw(&mut b).misspelling_point(1).unwrap();
+        right_click(&mut b, x, y);
+        assert_eq!(options(&b)[..2], ["Quitar la repetida", "Ignorar todo"]);
+        b.action(Action::Spell(Oo::RemoveRepeated));
+        assert_eq!(text(&mut b), "la la casa de con casaa casaa ");
+        b.key(Key::Char('z'), true);
+        assert_eq!(text(&mut b), "la la casa  casa de con casaa casaa ");
+        // From the panel: Enter takes it away, and ignoring it is only for twice.
+        b.paint();
+        b.key(Key::F7, false);
+        b.paint();
+        assert_eq!(b.app.spell.word.as_ref().map(|w| w.word.as_str()), Some("la"));
+        assert!(b.app.areas.iter().any(|z| z.1 == Action::Spell(Oo::RemoveRepeated)));
+        b.key(Key::Enter, false);
+        assert_eq!(b.app.spell.word.as_ref().map(|w| w.word.as_str()), Some("casa"));
+        b.app.spell_cmd(Oo::IgnoreAll);
+        assert_eq!(b.app.spell.word.as_ref().map(|w| w.word.as_str()), Some("casaa"));
+        assert_eq!(text(&mut b), "la casa  casa de con casaa casaa ");
+        assert_eq!(vw(&mut b).marked(), ["casaa", "casaa"]);
+        // With the changes tracked, it is struck out.
+        let mut b = bench();
+        typed(&mut b, "la la casa ");
+        b.app.make(Action::Writer(super::super::writer::Extra::Track));
+        b.paint();
+        let (x, y) = vw(&mut b).misspelling_point(0).unwrap();
+        right_click(&mut b, x, y);
+        b.action(Action::Spell(Oo::RemoveRepeated));
+        b.paint();
+        assert_eq!(vw(&mut b).marked(), [""; 0]);
+        let e = vw(&mut b).editor().unwrap();
+        assert_eq!(e.logical(e.start().p), "la la casa ");
+        assert!(e.doc.has_changes);
+    }
+    #[test]
+    fn a_word_changed_in_the_whole_text() {
+        let mut b = bench();
+        typed(&mut b, "camion Camion hola camion camiones camion de camion ");
+        vw(&mut b).to_start();
+        b.key(Key::F7, false);
+        b.paint();
+        assert!(b.app.areas.iter().any(|z| z.1 == Action::Spell(Oo::ChangeAll)));
+        // The second one, so there is one before.
+        b.app.spell_cmd(Oo::Ignore);
+        b.app.spell_cmd(Oo::Ignore);
+        wait_sugg(&mut b);
+        assert_eq!(b.app.spell.word.as_ref().map(|w| w.word.as_str()), Some("camion"));
+        b.app.spell_cmd(Oo::ChangeAll);
+        assert_eq!(b.app.spell.word.as_ref().map(|w| w.word.as_str()), Some("camiones"));
+        assert_eq!(text(&mut b), "camión Camion hola camión camiones camión de camión ");
+        b.key(Key::Char('z'), true);
+        assert_eq!(text(&mut b), "camion Camion hola camion camiones camion de camion ");
+    }
+    #[test]
+    fn a_word_corrected_always() {
+        let mut b = bench();
+        typed(&mut b, "Camion ");
+        b.app.spell.autocorrect = true;
+        let (x, y) = vw(&mut b).misspelling_point(0).unwrap();
+        right_click(&mut b, x, y);
+        assert!(options(&b).iter().any(|o| o == "Corregir siempre ▸"));
+        b.action(Action::Spell(Oo::AlwaysMenu));
+        assert_eq!(options(&b)[0], "Camión");
+        b.action(Action::Spell(Oo::Always(0)));
+        vw(&mut b).at_end();
+        typed(&mut b, "camion Camion ");
+        assert_eq!(text(&mut b), "Camión camión Camión ");
+    }
+    #[test]
+    fn capitals_and_numbers_if_they_are_asked_for() {
+        let mut b = bench();
+        typed(&mut b, "CAMION h0la 25 CAMI0N hola ");
+        assert_eq!(vw(&mut b).marked(), [""; 0]);
+        for (capitals, numbers, marked) in [(true, false, &["CAMION"][..]), (false, true, &["h0la"]), (true, true, &["CAMION", "h0la", "CAMI0N"]), (false, false, &[])] {
+            b.app.set_spelling(true, ::spellcheck::Extra { capitals, numbers }, false);
+            assert_eq!(vw(&mut b).marked(), marked);
+        }
     }
 
     #[test]

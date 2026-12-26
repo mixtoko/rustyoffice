@@ -915,9 +915,10 @@ impl Editor {
         self.set_table_filter(l, i, k, g)
     }
     /// Gives a table that filter, and shows the rows it lets through.
-    pub(crate) fn set_table_filter(&mut self, l: &mut Workbook, i: usize, k: usize, g: Filter) -> R<()> {
+    pub(crate) fn set_table_filter(&mut self, l: &mut Workbook, i: usize, k: usize, mut g: Filter) -> R<()> {
         crate::protection::allowed(&l.sheets[i], crate::protection::Permission::Filter)?;
         let r = l.sheets[i].tables.get(k).ok_or("Esa tabla ya no existe")?.range;
+        l.date_quick_filters(&l.sheets[i], &mut g, r.f1);
         self.whole(l, (i, Range { f1: r.f0, ..r }), |s, l| {
             let mut v = l.sheets[i].tables.clone();
             v[k].filter = Some(g.clone());

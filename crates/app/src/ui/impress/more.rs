@@ -360,7 +360,8 @@ impl App {
                 if mode == Mode::Normal || mode == Mode::Master {
                     let mark = |on: bool, s: &str| format!("{}{}", if on { "✓ " } else { "     " }, crate::lang::tr(s));
                     let (rulers, pane) = (self.slides().is_some_and(|v| v.shows_rulers()), self.object_pane);
-                    v.splice(7..7, [op(mark(rulers, "Reglas"), "Ctrl+Mayús+R", Action::Impress(Op::Drawing(super::OpD::Tool(super::stroke::draw_cmds::DrawCmd::Rulers)))), op(mark(pane, "Panel de objetos"), "Alt+F10", object(ObjectCmd::Pane))]);
+                    let side = self.has_side_panel();
+                    v.splice(7..7, [op(mark(rulers, "Reglas"), "Ctrl+Mayús+R", Action::Impress(Op::Drawing(super::OpD::Tool(super::stroke::draw_cmds::DrawCmd::Rulers)))), op(mark(side, "Panel de propiedades"), "Ctrl+F5", object(ObjectCmd::Properties)), op(mark(pane, "Panel de objetos"), "Alt+F10", object(ObjectCmd::Pane))]);
                 }
                 v.extend(self.view_options());
                 self.menu_op(o, v);

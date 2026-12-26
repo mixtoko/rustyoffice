@@ -315,7 +315,8 @@ impl Desk {
                 }
             }
             "k" => {
-                if let Some((k, m)) = key(v) {
+                // In slides it begins the show, where there is nothing to type nor to read.
+                if let Some((k, m)) = key(v).filter(|k| k.0 != Key::F5 || self.app.slides().is_none()) {
                     let o = self.app.key(k, m, None);
                     self.answer(o);
                 }

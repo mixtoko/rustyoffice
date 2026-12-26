@@ -3990,7 +3990,7 @@ impl Ods {
                     *nrel += 1;
                     rels.push_str(&format!(
                         "<Relationship Id=\"rId{nrel}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink\" Target=\"{}\" TargetMode=\"External\"/>",
-                        escaped(e)
+                        escaped(crate::slides::links::file_from_odf(e))
                     ));
                     o.push_str(&format!(" r:id=\"rId{nrel}\"/>"));
                 }

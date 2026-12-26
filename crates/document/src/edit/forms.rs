@@ -815,23 +815,26 @@ impl Editor {
         self.step((at, at), false, |e| {
             let (pp, k, mut x) = e.place(at.p)?;
             let mut f = e.fonts(at.p);
-            let last = !runs(&f).any(|(i, y)| i + y.len > at.i && !(y.deleted && e.doc.track_changes));
+            let last = !runs(&f).any(|(i, y)| i + y.len > at.i && !y.deleted);
             let mut v = vec![sdt];
             if last && !check {
                 // Somewhere to go on writing after the field.
                 v.push(e.run(" ", None));
             }
-            if e.doc.track_changes {
+            // In the middle of what is struck out it would go with it.
+            let tracks = e.doc.track_changes;
+            let struck = || point(&x, &f, at.i).is_some_and(|(c, _)| (1..c.len()).any(|k| x.at_path(&c[..k]).is_some_and(|y| changes::is_rev(y) && resolve::deletes(y))));
+            if tracks || struck() {
                 open_at(&mut x, &f, at.i);
                 let mut sdt = v.swap_remove(0);
                 let id = sdt.id;
-                if let Some(c) = sdt.child_mut("sdtContent") {
+                if let Some(c) = sdt.child_mut("sdtContent").filter(|_| tracks) {
                     e.wrap_inserted(c);
                 }
                 let i = e.put_outside(&mut x, &f, at.i, sdt, false);
                 // The room after it.
                 for r in v {
-                    let r = e.as_inserted(vec![r]);
+                    let r = if tracks { e.as_inserted(vec![r]) } else { r };
                     if let Some((k, c)) = x.path(id).and_then(|mut c| Some((c.pop()?, c))) {
                         if let Some(c) = x.at_path_mut(&c) {
                             c.children.insert(k + 1, Child::E(r));

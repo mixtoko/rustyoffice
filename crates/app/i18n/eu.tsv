@@ -205,14 +205,15 @@ Editar comentario…	Editatu iruzkina…
 En la hoja se abre con Ctrl+clic.	Orrian Ctrl+klik eginda irekitzen da.
 Hipervínculo de {}	Hiperesteka: {}
 Insertar comentario…	Txertatu iruzkina…
+Insertar nota…	Txertatu oharra…
 Insertar hipervínculo…	Txertatu hiperesteka…
 La hoja está protegida	Orria babestuta dago
 Mostrar comentario	Erakutsi iruzkina
 Ocultar comentario	Ezkutatu iruzkina
 Quitar el hipervínculo	Kendu hiperesteka
 Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Sartu teklak beste lerro bat hasten du eta Ktrl+Sartu teklak onartzen du. Testurik gabe, ezabatu egiten da.
+Intro empieza otra línea y Ctrl+Intro acepta.	Sartu teklak beste lerro bat hasten du eta Ktrl+Sartu teklak onartzen du.
 Texto       	Testua         
-Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Webgune bat (https://…), helbide elektroniko bat (ana@…) edo kalkulu-orriko leku bat (#Orria2!A1).
 2 colores	2 kolore
 3 banderas	3 bandera
 3 colores	3 kolore
@@ -2418,7 +2419,6 @@ Comentario nuevo	Iruzkin berria
 Comentario nuevo…	Iruzkin berria…
 Comentarios…	Iruzkinak…
 Ir al comentario	Joan iruzkinera
-Los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	Diapositiba honetako iruzkinak PowerPoint-eko elkarrizketak dira: hemen irakurri soilik egin daitezke
 No hay comentarios	Ez dago iruzkinik
 ese comentario ya no está	iruzkin hori jada ez dago
 Elige antes una imagen para recortarla	Hautatu lehenik irudi bat mozteko
@@ -5099,6 +5099,7 @@ Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	Hori
 Cambiar la forma…	Aldatu forma…
 Cambiar la forma	Aldatu forma
 Convertir en imagen	Bihurtu irudi
+Panel de propiedades	Propietateen panela
 Panel de objetos	Objektuen panela
 Unir los textos en un cuadro	Batu testuak koadro batean
 Copiar la animación	Kopiatu animazioa
@@ -5771,6 +5772,85 @@ PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en Li
 Raya (veces el grosor)	Marra (lodieraren aldiak)
 Hueco	Tartea
 Propio	Norberarena
+{} de {} filas	{} errenkada {}(e)tik
+Volver a aplicar el filtro	Aplikatu berriro iragazkia
+Filtros de fecha	Data-iragazkiak
+Filtros de número	Zenbaki-iragazkiak
+Ordenar de más antiguo a más reciente	Ordenatu zaharrenetik berrienera
+Ordenar de más reciente a más antiguo	Ordenatu berrienetik zaharrenera
+Volver a los valores	Itzuli balioetara
+Ayer	Atzo
+Mañana	Bihar
+Desde principio de año	Urte hasieratik
+El año pasado	Iaz
+El año que viene	Datorren urtea
+El mes pasado	Joan den hilabetea
+El mes que viene	Datorren hilabetea
+El trimestre pasado	Joan den hiruhilekoa
+El trimestre que viene	Datorren hiruhilekoa
+Esta semana	Aste hau
+Este año	Aurten
+Este mes	Hilabete hau
+Este trimestre	Hiruhileko hau
+La semana pasada	Joan den astea
+La semana que viene	Datorren astea
+Por debajo de la media	Batezbestekoaren azpitik
+Por encima de la media	Batezbestekoaren gainetik
+Trimestre {} de cualquier año	Edozein urtetako {}. hiruhilekoa
+{} de cualquier año	Edozein urtetako {}
+Color de la trama	Ereduaren kolorea
+Cruces finas	Gurutze meheak
+Cruces gruesas	Gurutze lodiak
+Cuadros	Laukiak
+De abajo arriba	Behetik gora
+De arriba abajo	Goitik behera
+Desde el centro	Erditik
+Desde la esquina inferior derecha	Beheko eskuineko izkinatik
+Desde la esquina superior derecha	Goiko eskuineko izkinatik
+Desde la esquina superior izquierda	Goiko ezkerreko izkinatik
+Diagonal hacia abajo	Diagonala beherantz
+Diagonal hacia arriba	Diagonala gorantz
+El que tiene	Daukana
+Franjas hacia abajo	Beheranzko zerrendak
+Franjas hacia arriba	Goranzko zerrendak
+Franjas horizontales	Zerrenda horizontalak
+Franjas verticales	Zerrenda bertikalak
+Gris al 12,5 %	% 12,5eko grisa
+Gris al 25 %	% 25eko grisa
+Gris al 50 %	% 50eko grisa
+Gris al 6,25 %	% 6,25eko grisa
+Gris al 75 %	% 75eko grisa
+Líneas hacia abajo	Beheranzko lerroak
+Líneas hacia arriba	Goranzko lerroak
+Sentido	Noranzkoa
+Un solo color	Kolore bakarra
+Último color	Azken kolorea
+Casillas en las celdas	Kontrol-laukiak gelaxketan
+Quitar las casillas	Kendu kontrol-laukiak
+Casillas	Kontrol-laukiak
+Este enlace no se abre por seguridad: la ruta es demasiado larga para enseñarla entera	Esteka hau ez da irekitzen segurtasunagatik: bidea luzeegia da osorik erakusteko
+Archivo…	Fitxategia…
+Una web (https://…), un correo (ana@…), un archivo o un sitio del libro (#Hoja2!A1).	Webgune bat (https://…), posta bat (ana@…), fitxategi bat edo liburuko toki bat (#Orria2!A1).
+Escribe la celda donde empieza el resultado, como C1	Idatzi emaitza hasten den gelaxka, adibidez C1
+Fecha (año, mes, día)	Data (urtea, hilabetea, eguna)
+Fecha (día, mes, año)	Data (eguna, hilabetea, urtea)
+Fecha (mes, día, año)	Data (hilabetea, eguna, urtea)
+No importar	Ez inportatu
+Poner el resultado en	Jarri emaitza hemen
+¿Sobrescribir lo que hay ahí?	Hor dagoena gainidatzi?
+Cambiar rango	Aldatu barrutia
+Con la hoja protegida, aquí se podrá seguir escribiendo.	Orria babestuta ere, hemen idazten jarraitu ahal izango da.
+Contraseña (opcional)	Pasahitza (aukerakoa)
+Desprotege antes la hoja: sus rangos editables no se cambian mientras está protegida	Kendu lehenik orriaren babesa: barruti editagarriak ez dira aldatzen babestuta dagoen bitartean
+Escribe un rango, como A1:C10	Idatzi barruti bat, adibidez A1:C10
+Este rango pide una contraseña	Barruti honek pasahitza eskatzen du
+Rangos editables de la hoja	Orriaren barruti editagarriak
+Rango{}	Barrutia{}
+Ya hay un rango con ese nombre	Badago izen hori duen barruti bat
+Ya se puede escribir en este rango	Barruti honetan idatz daiteke orain
+con contraseña	pasahitzarekin
+solo para algunos usuarios	erabiltzaile batzuentzat soilik
+Rangos editables…	Barruti editagarriak…
 Dura {}	Iraupena: {}
 Quitar del final	Kendu amaieratik
 Aparece en	Agertzeko
@@ -5815,3 +5895,24 @@ Todavía no hay ninguna. Escribe un nombre, elige sus diapositivas y pulsa «Nue
 Diseño nuevo	Diseinu berria
 Diseños	Diseinuak
 Para poner un enlace, elige un sitio de la diapositiva	Esteka bat jartzeko, aukeratu diapositibako leku bat
+Desde la esquina inferior izquierda	Beheko ezkerreko izkinatik
+Las imágenes que son el contenido de una celda no pasan a otro libro	Gelaxka baten edukia diren irudiak ez dira beste liburu batera pasatzen
+Efectos…	Efektuak…
+Esta forma no admite efectos	Forma honek ezin du efekturik izan
+Esa parte del gráfico no se puede quitar	Grafikoaren zati hori ezin da kendu
+Las series de un gráfico dinámico se quitan en su tabla	Grafiko dinamiko baten serieak bere taulan kentzen dira
+Este tipo de gráfico necesita todas sus series	Grafiko mota honek bere serie guztiak behar ditu
+Un título del documento	Dokumentuko izenburu bat
+Un marcador	Laster-marka bat
+El documento no tiene títulos	Dokumentuak ez du izenbururik
+El documento no tiene marcadores	Dokumentuak ez du laster-markarik
+ese no es el nombre de un archivo	hori ez da fitxategi baten izena
+Quitar la repetida	Kendu errepikatua
+Corregir siempre ▸	Zuzendu beti ▸
+Cambiar todo	Aldatu denak
+{} palabras cambiadas	Aldatutako hitzak: {}
+Palabra repetida:	Hitz errepikatua:
+Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Gordeta, baina orain ez da idaztean zuzentzen: desaktibatuta dago autozuzenketaren aukeretan
+Desde ahora, «{}» se corrige a «{}» al escribir	Hemendik aurrera, «{}» → «{}» zuzentzen da idaztean
+Revisar también las palabras en MAYÚSCULAS	Egiaztatu MAIUSKULAZKO hitzak ere
+Revisar también las palabras con números	Egiaztatu zenbakiak dituzten hitzak ere

@@ -160,7 +160,7 @@ impl SheetMisspellings {
         }
         let mut v = vec![];
         let mut full = true;
-        for (a, b) in ::spellcheck::words(s) {
+        for (a, b) in ::spellcheck::words_of(s, r.extra) {
             let w = &s[a..b];
             let h = fingerprint(w);
             let bad = match views.get(&h) {

@@ -79,7 +79,7 @@ impl Workbook {
     }
     /// The error of a cell.
     pub fn fault(&self, i: usize, f: u32, c: u32) -> Option<u8> {
-        self.sheets.get(i)?.cell(f, c).filter(|x| x.kind == Kind::Error).map(|x| x.datum.min(255) as u8)
+        self.sheets.get(i)?.cell(f, c).filter(|x| x.kind == Kind::Error).map(|x| x.fault() as u8)
     }
     /// First cell with an error among those that a formula reads.
     pub fn faulty_precedent(&self, i: usize, f: u32, c: u32) -> Option<Pos> {

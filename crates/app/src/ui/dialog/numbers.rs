@@ -74,7 +74,9 @@ fn stepped(s: &str, m: Measure, n: i64, limits: Option<(f64, f64)>) -> Option<St
 impl Dialog {
     /// A field was drawn after the name `self.named`.
     pub(super) fn number_drawn(&mut self, id: u8, width: f32) {
-        let m = if self.what.limits(id).is_some() || width < NARROW {
+        let m = if self.what.length(id) {
+            Some(Measure::Length)
+        } else if self.what.limits(id).is_some() || width < NARROW {
             Some(self.named.unwrap_or(Measure::Plain))
         } else {
             self.named.filter(|_| width < WIDE)

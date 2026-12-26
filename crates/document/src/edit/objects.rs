@@ -7,6 +7,7 @@ use std::borrow::Cow;
 const EMU: f32 = 12700.;
 pub(super) const WP: &str = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
 const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
+const RNS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const WPS: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
 
 /// How an object is placed relative to the text.
@@ -593,6 +594,54 @@ impl Editor {
                 insert(&mut ln, x, LINE_ORDER);
             }
             insert(s, ln, SPPR_ORDER);
+            Ok(())
+        })
+    }
+    /// Changes how a shape looks: each group of its properties for what it has now, in XML with the
+    /// prefixes `a` and `r`. `pictures`, the new ones: the number they have in it, their extension,
+    /// their type and their bytes.
+    pub fn set_shape_look(&mut self, sel: Selection, id: u32, parts: &[(&[&str], &str)], pictures: Vec<(String, &str, &str, Vec<u8>)>) -> R<Selection> {
+        if !self.object_info(id).is_some_and(|i| i.shape) {
+            return Err("solo las formas tienen relleno".into());
+        }
+        let ns = {
+            let root = self.root(id);
+            let f = root.find(id).and_then(frame).and_then(figure).ok_or("forma no válida")?;
+            super::groups::namespaces(root, f.id)
+        };
+        let part = self.part_at(id);
+        let dir = part.rsplit_once('/').map_or("word", |d| d.0).to_string();
+        self.q.refresh();
+        let mut numbers = vec![];
+        for (name, ext, kind, data) in pictures {
+            let n = (1..).find(|n| !self.q.exists(&format!("{dir}/media/imagen{n}.{ext}"))).unwrap_or(1);
+            numbers.push((name, ooxml::parts::add_part(&mut self.q, &part, &format!("{dir}/media/imagen{n}.{ext}"), data, "image", kind).map_err(err)?));
+        }
+        self.with_drawing(sel, id, |e, d| {
+            let s = frame_mut(d).and_then(figure_mut).and_then(sppr_mut).ok_or("forma no válida")?;
+            for (instead_of, xml) in parts {
+                for k in *instead_of {
+                    s.remove(k);
+                }
+                let read = e.tree.from_text(&format!("<x xmlns:a=\"{A}\" xmlns:r=\"{RNS}\">{xml}</x>"));
+                for c in read.children {
+                    let Child::E(mut c) = c else { continue };
+                    let mut uses_r = false;
+                    c.walk_mut(&mut |e| {
+                        if let Some(n) = e.attr("r:embed").and_then(|v| numbers.iter().find(|n| n.0 == v)) {
+                            e.set_attr("r:embed", &n.1);
+                        }
+                        uses_r |= e.list().iter().any(|a| a.0.starts_with("r:"));
+                    });
+                    // Where those prefixes are not the ones of the document.
+                    for (k, uri) in [("xmlns:a", A), ("xmlns:r", RNS)] {
+                        if (k == "xmlns:a" || uses_r) && !ns.iter().any(|n| n.0 == k && n.1 == uri) {
+                            c.set_attr(k, uri);
+                        }
+                    }
+                    insert(s, c, SPPR_ORDER);
+                }
+            }
             Ok(())
         })
     }

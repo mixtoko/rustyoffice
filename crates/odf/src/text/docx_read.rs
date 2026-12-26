@@ -1498,11 +1498,14 @@ impl L<'_, '_> {
             return Some(*i);
         }
         let b = self.q.part(&d).ok()?;
+        Some(self.add_medium(d, b))
+    }
+    fn add_medium(&mut self, d: String, b: Vec<u8>) -> usize {
         let ext = extension(&b).map(String::from).or_else(|| d.rsplit_once('.').map(|x| x.1.to_ascii_lowercase())).unwrap_or_else(|| "png".into());
         let n = self.doc.media.len() + 1;
         self.doc.media.push((format!("imagen{n}.{ext}"), b));
         self.media.insert(d, n - 1);
-        Some(n - 1)
+        n - 1
     }
 
     fn drawing(&mut self, d: &E) -> Option<Ins> {

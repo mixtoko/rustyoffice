@@ -20,6 +20,14 @@ pub struct Art {
     /// The text is bent (WordArt): then `fill` and `line` are those of its letters.
     pub warp: Option<Arc<Warp>>,
     pub letters: Letters,
+    pub effects: Option<Arc<Effects>>,
+}
+/// Its shadow, its glow and the others, as the file says them, and the colours they name.
+#[derive(Clone, Debug)]
+pub struct Effects {
+    /// `a:effectLst`.
+    pub list: Node,
+    pub theme: Theme,
 }
 /// How the text of a shape is turned.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -76,6 +84,10 @@ pub enum Fill {
     Solid(Color, f32),
     /// Position, colour and opacity; degrees as in DrawingML (0 to the right, 90 downwards).
     Gradient { stops: Vec<(f32, Color, f32)>, angle: f32, radial: bool },
+    /// Out from a rectangle in the shape (left, top, right and bottom, as parts of it) or from the middle of it, in a circle.
+    Rayed { stops: Vec<(f32, Color, f32)>, from: [f32; 4], square: bool },
+    /// The name of a `pattFill` and its colours, in front and behind.
+    Pattern(Arc<str>, Color, Color),
     /// And the fill it comes from, if it says more than to stretch it over the shape.
     Picture(Arc<Vec<u8>>, Option<Arc<Node>>),
 }
@@ -84,6 +96,8 @@ impl std::fmt::Debug for Fill {
         match self {
             Fill::Solid(c, a) => write!(f, "Solid({c:?}, {a:?})"),
             Fill::Gradient { stops, angle, radial } => write!(f, "Gradient({stops:?}, {angle:?}, {radial})"),
+            Fill::Rayed { stops, from, square } => write!(f, "Rayed({stops:?}, {from:?}, {square})"),
+            Fill::Pattern(p, a, b) => write!(f, "Pattern({p}, {a:?}, {b:?})"),
             Fill::Picture(b, _) => write!(f, "Picture({:?})", crate::Bytes(b)),
         }
     }
@@ -93,11 +107,22 @@ pub struct Line {
     pub thickness: f32,
     pub color: Color,
     pub alpha: f32,
-    /// By its DrawingML name.
+    /// By its DrawingML name, or the nearest one.
     pub dash: String,
+    /// The dash and the gap that are of its own, in hundredths of its thickness.
+    pub own_dash: Option<(u16, u16)>,
     pub join: LineJoin,
+    pub cap: Cap,
     /// At the start and at the end.
     pub heads: [Option<Head>; 2],
+}
+/// How its ends, and those of its dashes, are.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Cap {
+    #[default]
+    Flat,
+    Round,
+    Square,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum HeadShape {
@@ -136,7 +161,14 @@ pub(crate) fn needed(sp: &Node, theme: &Theme, styled: bool) -> bool {
     // Corners that are not pointed, where that can be seen; but text boxes are not only a drawing.
     let blunt = !line && ln.is_some_and(|l| l.num::<f32>("w").is_some_and(|w| w >= 19_050.) && !matches!(LineJoin::of_shape(ln, styled), LineJoin::Miter(_)));
     let blunt = blunt && sp.child("prstGeom").and_then(|g| g.attr("prst")).is_some_and(|p| !matches!(p, "rect" | "ellipse"));
-    blunt || has(sp, "custGeom") || turned || flipped || adjusted || clear(Some(sp)) || clear(ln) || dashed || routed || has(sp, "gradFill") || has(sp, "blipFill")
+    let shines = effects(sp).is_some();
+    let capped = line && matches!(ln.and_then(|l| l.attr("cap")), Some("rnd" | "sq"));
+    shines || capped || has(sp, "pattFill") || blunt || has(sp, "custGeom") || turned || flipped || adjusted || clear(Some(sp)) || clear(ln) || dashed || routed || has(sp, "gradFill") || has(sp, "blipFill")
+}
+
+/// Its list of effects, if it says any.
+fn effects(sp: &Node) -> Option<&Node> {
+    sp.child("effectLst").filter(|l| l.children.iter().any(|e| matches!(&*e.name, "outerShdw" | "innerShdw" | "glow" | "softEdge" | "reflection")))
 }
 
 pub(crate) fn fill(sp: &Node, theme: &Theme, style: Option<Color>, picture: impl FnOnce(&str) -> Option<Arc<Vec<u8>>>) -> Option<Fill> {
@@ -153,16 +185,29 @@ pub(crate) fn fill(sp: &Node, theme: &Theme, style: Option<Color>, picture: impl
             return None;
         }
         let angle = g.child("lin").and_then(|l| l.num::<f32>("ang")).filter(|a| a.is_finite()).unwrap_or(0.) / 60_000.;
+        if let Some((p, r)) = g.child("path").and_then(|p| Some((p, p.child("fillToRect")?))) {
+            let n = |k: &str| r.num::<f32>(k).filter(|v| v.is_finite()).unwrap_or(0.).clamp(0., 100_000.) / 100_000.;
+            let (l, t) = (n("l"), n("t"));
+            let from = [l, t, (1. - n("r")).max(l), (1. - n("b")).max(t)];
+            let square = matches!(p.attr("path"), Some("rect" | "shape"));
+            if square || ((from[0] + from[2]) / 2. - 0.5).abs() > 0.001 || ((from[1] + from[3]) / 2. - 0.5).abs() > 0.001 {
+                return Some(Fill::Rayed { stops, from, square });
+            }
+        }
         return Some(Fill::Gradient { stops, angle, radial: has(g, "path") });
     }
     if let Some(d) = sp.path(&["blipFill", "blip"]).and_then(|b| b.rel("embed")).and_then(picture) {
         let f = sp.child("blipFill").filter(|f| {
-            f.child("tile").is_some() || f.path(&["stretch", "fillRect"]).is_some_and(|r| ["l", "t", "r", "b"].iter().any(|k| r.num::<f32>(k).is_some_and(|v| v != 0.))) || f.child("blip").is_some_and(|b| b.child("alphaModFix").is_some())
+            f.child("tile").is_some() || f.child("srcRect").is_some_and(|r| ["l", "t", "r", "b"].iter().any(|k| r.attr(k).is_some())) || f.path(&["stretch", "fillRect"]).is_some_and(|r| ["l", "t", "r", "b"].iter().any(|k| r.num::<f32>(k).is_some_and(|v| v != 0.))) || f.child("blip").is_some_and(|b| b.child("alphaModFix").is_some())
         });
         return Some(Fill::Picture(d, f.map(|f| Arc::new(f.clone()))));
     }
-    // A pattern is seen as its background.
+    // One that is not known is seen as its background.
     if let Some(c) = sp.path(&["pattFill", "bgClr"]).and_then(|c| theme.color_alpha(c, None)) {
+        let p = sp.child("pattFill");
+        if let (Some(name), Some(front)) = (p.and_then(|p| p.attr("prst")), p.and_then(|p| p.child("fgClr")).and_then(|c| theme.color_alpha(c, None))) {
+            return Some(Fill::Pattern(name.into(), front.0, c.0));
+        }
         return Some(Fill::Solid(c.0, c.1 as f32));
     }
     sp.child("solidFill").and_then(|f| theme.color_alpha(f, None)).map(|(c, a)| Fill::Solid(c, a as f32)).or(style.map(|c| Fill::Solid(c, 1.)))
@@ -187,7 +232,12 @@ pub(crate) fn line(ln: Option<&Node>, theme: &Theme, thickness: f32, color: Opti
         };
         Some(Head { shape, length: size("len"), width: size("w") })
     };
-    Some(Line { thickness, color, alpha: alpha as f32, dash, join: LineJoin::of_shape(ln, styled), heads: [head("headEnd"), head("tailEnd")] })
+    let cap = match ln.and_then(|l| l.attr("cap")) {
+        Some("rnd") => Cap::Round,
+        Some("sq") => Cap::Square,
+        _ => Cap::Flat,
+    };
+    Some(Line { thickness, color, alpha: alpha as f32, dash, own_dash: ln.and_then(ooxml::dash::own), cap, join: LineJoin::of_shape(ln, styled), heads: [head("headEnd"), head("tailEnd")] })
 }
 
 /// The degrees an `spPr` is turned, clockwise, and how it is mirrored.
@@ -209,10 +259,10 @@ pub fn turned_size(turn: f32, w: f32, h: f32) -> (f32, f32) {
 }
 
 /// `inside` is what the shape carries.
-pub(crate) fn art(sp: &Node, fill: Option<Fill>, line: Option<Line>, inside: Option<Box<Drawing>>, letters: Letters) -> Art {
+pub(crate) fn art(sp: &Node, theme: &Theme, fill: Option<Fill>, line: Option<Line>, inside: Option<Box<Drawing>>, letters: Letters) -> Art {
     let geometry = sp.child("custGeom").or_else(|| sp.child("prstGeom")).cloned().unwrap_or_default();
     let (rotation, flip) = placed(Some(sp));
-    Art { geometry: Arc::new(geometry), rotation, flip, fill, line, inside, warp: None, letters }
+    Art { geometry: Arc::new(geometry), rotation, flip, fill, line, inside, warp: None, letters, effects: effects(sp).map(|l| Arc::new(Effects { list: l.clone(), theme: theme.clone() })) }
 }
 
 /// Most characters of a WordArt.

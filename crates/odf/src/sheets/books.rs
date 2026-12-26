@@ -285,6 +285,12 @@ impl Targets {
         t
     }
 }
+/// Ends the sheet being written, if there is one.
+fn close(at: &mut Option<(u32, u32)>, o: &mut String) {
+    if let Some((_, c)) = at.take() {
+        o.push_str(if c > 0 { "</table:table-row></table:table>" } else { "</table:table>" });
+    }
+}
 /// The cells of a link as the hidden sheets of LibreOffice. The addresses come before the cells.
 fn read_link(l: &mut Reader, rels: &ooxml::Relationships, url: &mut String, o: &mut String, cells: &mut usize, text: &mut usize) -> Result<(), Error> {
     let mut names: Vec<String> = vec![];
@@ -292,12 +298,12 @@ fn read_link(l: &mut Reader, rels: &ooxml::Relationships, url: &mut String, o: &
     let mut at: Option<(u32, u32)> = None;
     loop {
         match l.next()? {
-            Ev::End => return Ok(()),
-            Ev::Close if l.name() == b"sheetData" => {
-                if let Some((_, c)) = at.take() {
-                    o.push_str(if c > 0 { "</table:table-row></table:table>" } else { "</table:table>" });
-                }
+            // In a broken part the sheet may not end.
+            Ev::End => {
+                close(&mut at, o);
+                return Ok(());
             }
+            Ev::Close if l.name() == b"sheetData" => close(&mut at, o),
             Ev::Open => match l.name() {
                 b"externalBook" => {
                     let id = l.attributes().find(|(k, _)| k.contains(&b':') && local(k) == b"id").map(|(_, v)| String::from_utf8_lossy(v).into_owned());
@@ -310,6 +316,7 @@ fn read_link(l: &mut Reader, rels: &ooxml::Relationships, url: &mut String, o: &
                     let fails = matches!(l.attr_bool(b"refreshError"), Some(b"1" | b"true"));
                     let name = l.attr_num::<usize>("sheetId").and_then(|i| names.get_mut(i)).map(std::mem::take).filter(|n| !n.is_empty() && !fails);
                     if let Some(n) = name {
+                        close(&mut at, o);
                         let _ = write!(o, "<table:table table:name=\"{}\" table:print=\"false\" table:style-name=\"ta_extref\"><table:table-source xlink:type=\"simple\" xlink:href=\"{}\" table:table-name=\"{}\" table:mode=\"copy-results-only\"/><table:table-column/>", escaped(&format!("'{}'#{n}", url.replace('\'', "''"))), escaped(url), escaped(&n));
                         at = Some((0, 0));
                     }

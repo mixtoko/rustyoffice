@@ -115,9 +115,13 @@ pub struct Table {
     pub widths: Vec<f32>,
     /// One cell (or one merge): its text goes without quotes or a line end.
     pub single: bool,
+    /// Some cell is a picture: here it is only the error that it says.
+    pub pictures: bool,
 }
 
 const MAX_TEXT: usize = 64 << 20;
+/// What the page says when some of its cells are pictures, that do not go in it.
+const PICTURES: &str = "<!--cell-pictures-->";
 
 impl Table {
     /// What is shown in range `r` of sheet `h`, as `copy` puts it on the clipboard.
@@ -168,6 +172,7 @@ impl Table {
             let mut row = vec![];
             if let Some(x) = h.cell(r.f0, r.c0) {
                 let s = l.text(h, x);
+                t.pictures = x.vm().is_some();
                 let look = look_of(x.style, s.formatted.color, s.number.is_some(), &mut t);
                 row.push(CopiedCell { col: 0, text: s.formatted.text.replace('\u{2007}', " "), number: s.number, look, span: None, rich: rich(x) });
             }
@@ -197,6 +202,7 @@ impl Table {
                 }
                 size += text.len() + 1;
                 let look = look_of(x.style, s.formatted.color, s.number.is_some(), &mut t);
+                t.pictures |= x.vm().is_some();
                 let c = x.col as u32;
                 let span = merges.iter().find(|m| m.f0 == f && m.c0 == c).map(|m| (m.f1.min(f1) - m.f0 + 1, m.c1.min(c1) - m.c0 + 1));
                 row.push(CopiedCell { col: c - r.c0, text, number: s.number, look, span, rich: rich(x) });
@@ -220,6 +226,7 @@ impl Table {
             let t = Table::copy(l, h, *r);
             let base = o.looks.len() as u16;
             o.looks.extend(t.looks);
+            o.pictures |= t.pictures;
             let dc = if down { 0 } else { o.cols };
             let from = if down { o.rows.len() } else { 0 };
             for (k, row) in t.rows.into_iter().enumerate() {
@@ -257,6 +264,7 @@ impl Table {
     pub fn html(&self) -> String {
         let mut o = String::with_capacity(256 + self.rows.iter().map(|r| r.len() * 48).sum::<usize>());
         o += &crate::rich::page_head();
+        o += if self.pictures { PICTURES } else { "" };
         o += "<table cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse\"><colgroup>";
         for w in &self.widths {
             o += &format!("<col width=\"{}\">", w.round().max(1.));
@@ -382,6 +390,8 @@ pub struct Pasted {
     pub rows: Vec<Vec<Option<PastedCell>>>,
     /// It was too much, and some of it is not here.
     pub cut: bool,
+    /// Some of its cells were pictures in RustyCalc, and here they are not.
+    pub pictures: bool,
 }
 
 const MAX_HTML: usize = 16 << 20;
@@ -781,7 +791,7 @@ fn read(html: &str, page: bool) -> Option<Pasted> {
     let mut rules = HashMap::new();
     let start = first_table(html, &lower, &mut rules)?;
     let p = read_from(html, &lower, &rules, start, page).map(|x| x.0).filter(|p| !p.rows.is_empty())?;
-    Some(Pasted { cut: p.cut || cut, ..p })
+    Some(Pasted { cut: p.cut || cut, pictures: html[..start].contains(PICTURES), ..p })
 }
 /// As much of it as is read.
 pub(crate) fn within(html: &str) -> &str {
@@ -1155,7 +1165,7 @@ fn read_from(html: &str, lower: &str, rules: &HashMap<String, String>, start: us
     while grid.last().is_some_and(|r| r.iter().all(Option::is_none)) {
         grid.pop();
     }
-    Some((Pasted { rows: grid, cut: cut.get() }, i.min(b.len())))
+    Some((Pasted { rows: grid, cut: cut.get(), pictures: false }, i.min(b.len())))
 }
 
 impl Pasted {

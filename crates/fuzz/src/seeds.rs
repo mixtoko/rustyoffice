@@ -337,10 +337,43 @@ pub fn slides() -> Vec<Vec<u8>> {
     }
     v.extend(pdf_import::hostile::drawings(16).into_iter().map(|d| d.1));
     v.extend(fontwork_slides());
+    v.extend(conversations());
     v.push(include_bytes!("../../odf/tests/fixtures/slides.odp").to_vec());
     v.push(include_bytes!("../../odf/tests/fixtures/slides.pptx").to_vec());
     v.extend(morph());
     v
+}
+
+/// Comments with answers in a slide and in its copy: as they are written here, in ODP, and with
+/// identifiers that are repeated or of nobody.
+fn conversations() -> Vec<Vec<u8>> {
+    let more = |b: Vec<u8>, changes: &[(&str, &dyn Fn(String) -> String)]| {
+        let mut q = ooxml::Package::from_bytes(b).ok()?;
+        for (part, f) in changes {
+            let s = q.part(part).ok().and_then(|b| String::from_utf8(b).ok()).unwrap_or_default();
+            q.set(part, f(s).into_bytes());
+        }
+        q.write().ok()
+    };
+    let authors = "<p188:authorLst xmlns:p188=\"http://schemas.microsoft.com/office/powerpoint/2018/8/main\"/>";
+    let b = presentation::edit::Editor::blank().bytes().ok().and_then(|b| {
+        more(b, &[
+            ("ppt/authors.xml", &|_| authors.into()),
+            ("ppt/_rels/presentation.xml.rels", &|s| s.replace("</Relationships>", "<Relationship Id=\"rId90\" Type=\"http://schemas.microsoft.com/office/2018/10/relationships/authors\" Target=\"authors.xml\"/></Relationships>")),
+            ("[Content_Types].xml", &|s| s.replace("</Types>", "<Override PartName=\"/ppt/authors.xml\" ContentType=\"application/vnd.ms-powerpoint.authors+xml\"/></Types>")),
+        ])
+    });
+    let Some(mut e) = b.and_then(|b| presentation::edit::Editor::new(b).ok()) else { return vec![] };
+    let _ = e.add_comment(0, "Eva <&>", "One\nand two", (20., 30.));
+    let _ = (e.reply_comment(0, 0, "Ana", "Yes"), e.reply_comment(0, 0, "", "No"), e.resolve_comment(0, 0, true));
+    let _ = (e.add_comment(0, "Ana", "Another", (0., 0.)), e.duplicate(0));
+    let Ok(pptx) = e.bytes() else { return vec![] };
+    let Some(part) = ooxml::Package::from_bytes(pptx.clone()).ok().and_then(|q| q.names().find(|n| n.starts_with("ppt/comments/")).map(String::from)) else { return vec![] };
+    let id = |s: &str, k: usize| s.split(" id=\"").nth(k).and_then(|x| x.split('"').next()).unwrap_or("").to_string();
+    let same = more(pptx.clone(), &[(&part, &|s| s.replace(&id(&s, 2), &id(&s, 1)))]);
+    let nobody = more(pptx.clone(), &[(&part, &|s| s.replace("authorId=\"{", "authorId=\"{0"))]);
+    let odp = odf::slides::from_pptx(&pptx).ok().map(|c| c.bytes);
+    odp.into_iter().chain([pptx]).chain(same).chain(nobody).collect()
 }
 
 /// Named cell styles, cell formats based on them, a split window, frozen panes; as XLSX and
@@ -399,6 +432,7 @@ pub fn sheets() -> Vec<Vec<u8>> {
     v.extend(slicers());
     v.extend(cameras());
     v.extend(tracked());
+    v.extend(threads());
     v.extend(grouped());
     v.extend(timeline());
     v.extend(links());
@@ -782,6 +816,39 @@ fn timeline() -> Vec<Vec<u8>> {
     e.bytes(&l).into_iter().collect()
 }
 
+/// Comments with answers: as they are written here, in ODS, and with identifiers that are repeated, in a
+/// circle or of nobody.
+fn threads() -> Vec<Vec<u8>> {
+    use spreadsheet::edit::Editor;
+    use spreadsheet::threads::Talk;
+    let mut q = spreadsheet::blank::template("Uno");
+    let Ok(mut l) = spreadsheet::Workbook::from_package(&mut q, &mut |_| {}) else { return vec![] };
+    let Ok(mut e) = Editor::from_package(q) else { return vec![] };
+    for (cell, author, what) in [
+        ((1, 1), "Eva <&>", Talk::New("One\nand two".into())),
+        ((1, 1), "Ana", Talk::Reply("Yes".into())),
+        ((1, 1), "", Talk::Reply("No".into())),
+        ((1, 1), "Ana", Talk::Done(true)),
+        ((4, 0), "Ana", Talk::New("Another".into())),
+        ((4, 0), "Eva <&>", Talk::Reply("Its answer".into())),
+    ] {
+        let _ = e.talk(&mut l, 0, cell, author, what);
+    }
+    let Ok(xlsx) = e.bytes(&l) else { return vec![] };
+    let ods = odf::sheets::from_xlsx(&xlsx).ok().map(|c| c.bytes);
+    let wrong = |f: &dyn Fn(String) -> String| {
+        let mut q = ooxml::Package::from_bytes(xlsx.clone()).ok()?;
+        let part = q.names().find(|n| n.starts_with("xl/threadedComments/"))?.to_string();
+        let s = f(String::from_utf8(q.part(&part).ok()?).ok()?);
+        q.set(&part, s.into_bytes());
+        q.write().ok()
+    };
+    let id = |s: &str, k: usize| s.split(" id=\"").nth(k).and_then(|x| x.split('"').next()).unwrap_or("").to_string();
+    let same = wrong(&|s| s.replace(&id(&s, 2), &id(&s, 1)));
+    let circle = wrong(&|s| s.replacen(&format!(" id=\"{}\"", id(&s, 1)), &format!(" id=\"{}\" parentId=\"{}\"", id(&s, 1), id(&s, 2)), 1));
+    let nobody = wrong(&|s| s.replace("parentId=\"{", "parentId=\"{0").replace("personId=\"{", "personId=\"{0"));
+    ods.into_iter().chain([xlsx.clone()]).chain(same).chain(circle).chain(nobody).collect()
+}
 /// Tracked changes of each kind: in XLSX, in ODS, and in ODS as another program writes them.
 fn tracked() -> Vec<Vec<u8>> {
     use spreadsheet::edit::{Axis2, Editor};

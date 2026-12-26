@@ -35,7 +35,7 @@ pub(super) fn is_text_box(w: &E) -> bool {
     let dashed = sp.child("a:ln").is_some_and(|l| l.child("a:prstDash").is_some_and(|d| d.attr("val") != Some("solid")) || l.child("a:custDash").is_some());
     let theme = w.child("wps:style").is_some() || sp.elems().filter(|x| !is_rich(&x.n)).any(|x| x.find("a:schemeClr").is_some() || x.find("a:alpha").is_some());
     let vertical = w.child("wps:bodyPr").is_some_and(|b| b.attr("vert").is_some_and(|v| v != "horz") || b.attr("anchor").is_some_and(|a| a != "t"));
-    let shadow = sp.child("a:effectLst").is_some_and(|e| e.child("a:outerShdw").is_some());
+    let shadow = sp.child("a:effectLst").is_some_and(|e| e.elems().next().is_some());
     let tables = || w.path(&["wps:txbx", "w:txbxContent"]).is_some_and(|t| t.child("w:tbl").is_some());
     let linked = w.child("wps:linkedTxbx").is_some() || w.child("wps:txbx").is_some_and(|t| t.attr("id").is_some());
     rect && !turned && (linked || (plain_fill && !dashed && !theme && !vertical && !shadow && !empty) || tables())
@@ -194,6 +194,9 @@ impl L<'_, '_> {
         let mut own = HashMap::new();
         for i in used {
             let Some(path) = self.shapes.as_ref().and_then(|s| s.medium(i)).map(String::from) else { continue };
+            if let Some(b) = self.shapes.as_mut().filter(|_| !self.media.contains_key(&path)).and_then(|s| s.made(&path)) {
+                self.add_medium(path.clone(), b);
+            }
             if let Some(m) = self.medium_at(path) {
                 own.insert(i, m);
             }

@@ -59,6 +59,8 @@ mod holders;
 pub use holders::Holder;
 mod glue;
 mod redact;
+mod alone;
+pub use alone::{content, Alone, Changed, NewLook};
 mod insert;
 mod new_table;
 pub use new_table::{NewCell, MAX_TABLE, ROW_HEIGHT};
@@ -105,6 +107,7 @@ mod links;
 mod text_clip;
 pub use text_clip::TextClip;
 pub(crate) mod comments;
+mod conversations;
 pub use comments::{now, Comment, MAX_COMMENTS, MAX_COMMENT_TEXT};
 mod cells;
 pub use cells::{Border, CellChange, CellRange, TableLook};
@@ -1016,6 +1019,12 @@ impl Editor {
         }
         r
     }
+    /// What was done after `step` is undone with it: a number that goes on changing is one change.
+    pub fn join_to(&mut self, step: u64) {
+        let Some(k) = self.done.iter().position(|p| p.id == step).filter(|_| self.gathering == 0) else { return };
+        let Some(last) = self.done.drain(k + 1..).next_back() else { return };
+        (self.done[k].id, self.done[k].to, self.done[k].opened) = (last.id, last.to, None);
+    }
     pub fn close_group(&mut self) {
         if let Some(p) = self.done.last_mut() {
             p.opened = None;
@@ -1239,8 +1248,7 @@ impl Editor {
     fn duplicate_with(&mut self, i: usize, c: &mut designs::Copied) -> R<usize> {
         self.load(i)?;
         let notes = self.notes_copy(i);
-        // Those of newer programs are copied with their part.
-        let comments: Vec<Comment> = self.comments(i).iter().filter(|c| !c.locked).map(|c| Comment { from: None, ..c.clone() }).collect();
+        let comments = self.comments_copy(i);
         self.make(None, |e| {
             let d = e.state.slides[i].clone();
             let (mut xml, rels) = d.x.as_deref().cloned().ok_or("sin leer")?;
@@ -1249,7 +1257,7 @@ impl Editor {
             fresh.size = d.size;
             fresh.equations = d.equations.clone();
             fresh.section = d.section.clone();
-            fresh.comments = Some(comments).filter(|c| !c.is_empty()).map(Arc::new);
+            fresh.comments = comments;
             let r = e.rels_for_copy(&rels, dir_of(&d.part), c)?;
             if let Some(x) = fresh.x.as_deref_mut() {
                 x.1 = r;
@@ -1925,7 +1933,7 @@ impl Editor {
         let mut new_ct: Vec<(String, String)> = self.added.clone();
         let mut deleted: Vec<String> = vec![];
         self.load_dead_links()?;
-        let mut authors = None;
+        let (mut authors, mut people) = (None, None);
         // Slides that are no longer there, with their notes and comments.
         for p in self.originals.clone() {
             if current.contains(&key(&p)) {
@@ -1998,6 +2006,7 @@ impl Editor {
             let gone = list_rels(&rels, dir_of(&d.part)).values().any(|r| r.kind == "slide" && !r.external && !current.contains(&key(&r.target))) && links::drop_dead_links(xml.to_mut(), &mut rels, dir_of(&d.part), &current);
             if let Some(c) = &d.comments {
                 self.write_comments(&d.part, c, &mut rels, &mut authors, &mut pres_rels, &mut new_ct, &mut written, &mut deleted)?;
+                self.write_conversations(&d, c, &mut xml, &mut rels, &mut people, &mut pres_rels, &mut new_ct, &mut written, &mut deleted)?;
             }
             if let Some(tree) = &d.notes {
                 let dir = dir_of(&d.part).to_string();
@@ -2021,7 +2030,7 @@ impl Editor {
                 put(&mut self.q, &mut written, &rels_path(&d.part), rels.write());
             }
         }
-        if let Some((p, a)) = authors {
+        for (p, a) in authors.into_iter().chain(people) {
             put(&mut self.q, &mut written, &p, a.write());
         }
         pres.root.remove("sldIdLst");

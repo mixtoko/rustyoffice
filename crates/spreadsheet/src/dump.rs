@@ -138,7 +138,7 @@ fn this_cell(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, (f, c): (u32, u
         Kind::Bool => ("b", v(if x.datum != 0 { "1" } else { "0" })),
         // Excel gives these two another name in the file and computes them when it opens it.
         Kind::Error if x.datum == crate::eval::SPILL as u64 || x.datum == crate::eval::CALC as u64 && array.is_some() => ("e", v("#VALUE!")),
-        Kind::Error => ("e", v(crate::error_name(x.datum as usize).unwrap_or("#VALUE!"))),
+        Kind::Error => ("e", v(crate::error_name(x.fault()).unwrap_or("#VALUE!"))),
         _ if x.formula => ("str", v(&cell_text(l.raw(h, x)))),
         Kind::SharedStr if l.texts.is_new(x.datum) => {
             let mut s = format!("<{pre}is>");
@@ -162,6 +162,9 @@ fn this_cell(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, (f, c): (u32, u
         let _ = write!(o, " t=\"{kind}\"");
     }
     o.push_str(&rest);
+    if let Some(n) = x.vm() {
+        let _ = write!(o, " vm=\"{n}\"");
+    }
     if dynamic > 0 && what & CONTENT != 0 && array.is_some_and(|a| a.is_dynamic()) {
         let _ = write!(o, " cm=\"{dynamic}\"");
     }

@@ -268,7 +268,7 @@ impl Sheet {
     /// Whether a cell has that already.
     fn same_value(&self, x: Cell, kind: Kind, datum: u64) -> bool {
         let text = |d: u64| self.texts.get((d >> 24) as usize..(d >> 24) as usize + (d & 0xFF_FFFF) as usize);
-        x.kind == kind && (x.datum == datum || kind == Kind::Inline && text(x.datum) == text(datum))
+        x.kind == kind && (x.datum == datum || kind == Kind::Error && x.fault() as u64 == datum || kind == Kind::Inline && text(x.datum) == text(datum))
     }
     pub(crate) fn set_value(&mut self, f: u32, c: u32, v: Value) {
         let (kind, datum) = self.stored(v);

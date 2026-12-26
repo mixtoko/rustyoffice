@@ -148,6 +148,7 @@ fn link_paragraph_and_characters() {
     let mut b = doc("Ver la web");
     select_back(&mut b, 3);
     b.app.make(Action::Writer(Extra::Link));
+    b.paint();
     b.app.paste("ejemplo.org");
     key(&mut b, Key::Enter, false, false);
     let s = ed(&b).start();

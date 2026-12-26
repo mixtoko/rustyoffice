@@ -74,7 +74,8 @@ const TABLES: &[Entry] = &[
     Entry(Sheet, "Ctrl+L", TABLE, "Tabla"),
     Entry(Sheet, "Ctrl+Alt+T", TABLE, "Tabla"),
     Entry(Sheet, "Ctrl+Alt+E", FLASH, "Relleno rápido"),
-    Entry(Sheet, "Mayús+F2", Action::Dialog(Act::Open(Open::Note)), "Comentario"),
+    Entry(Sheet, "Mayús+F2", Action::Dialog(Act::Open(Open::Note)), "Nota"),
+    Entry(Sheet, "Ctrl+Mayús+F2", Action::Dialog(Act::Open(Open::Thread)), "Comentario"),
     Entry(Sheet, "Mayús+F3", Action::Dialog(Act::Open(Open::FunctionWizard)), "Asistente de funciones"),
     Entry(Sheet, "Ctrl+Mayús+F3", calc_more::order(calc_more::More::Titles), "Crear nombres con los títulos"),
     Entry(Sheet, "Ctrl+Alt+F5", Action::Data(data::DataAction::RefreshAll(false)), "Actualizar todo"),
@@ -310,7 +311,7 @@ const COMMON: &[Entry] = &[
     Entry(Sheet, "Ctrl+F2", ELSEWHERE, "Asistente de funciones"),
     Entry(Sheet, "Ctrl+F3", ELSEWHERE, "Nombres"),
     Entry(Sheet, "Ctrl+Alt+K", Action::Dialog(Act::Open(Open::Link)), "Hipervínculo"),
-    Entry(Sheet, "Ctrl+Alt+C", Action::Dialog(Act::Open(Open::Note)), "Comentario"),
+    Entry(Sheet, "Ctrl+Alt+C", Action::Dialog(Act::Open(Open::Thread)), "Comentario"),
     Entry(Sheet, "Mayús+F11", Action::NewSheet, "Insertar hoja"),
     // As in Excel.
     Entry(Sheet, "Alt+F1", Action::Chart(0), "Insertar gráfico"),
@@ -340,6 +341,7 @@ const COMMON: &[Entry] = &[
     Entry(Slides, "Mayús+Alt+Inicio", object(OpO::Deck(DeckCmd::MoveTo(true))), "Mover la diapositiva al principio"),
     Entry(Slides, "Mayús+Alt+Fin", object(OpO::Deck(DeckCmd::MoveTo(false))), "Mover la diapositiva al final"),
     Entry(Slides, "Ctrl+Mayús+R", Action::Impress(Im::Drawing(OpD::Tool(DrawCmd::Rulers))), "Reglas"),
+    Entry(Slides, "Ctrl+F5", object(OpO::Object(ObjectCmd::Properties)), "Panel de propiedades"),
     Entry(Slides, "Alt+F10", object(OpO::Object(ObjectCmd::Pane)), "Panel de objetos"),
     Entry(Slides, "Alt+=", ELSEWHERE, "Ecuación"),
     Entry(Slides, "Ctrl+M", ELSEWHERE, "Diapositiva nueva"),
@@ -819,8 +821,8 @@ mod tests {
         press(&mut b, 'l', CTRL);
         assert!(b.app.replacement.is_none() && look(&mut b).align == 0);
         press(&mut b, 'k', CTRL);
-        assert!(b.app.writer.dialog.is_some() && !look(&mut b).italic);
-        b.app.writer.dialog = None;
+        assert!(b.app.dialog.is_some() && !look(&mut b).italic);
+        b.app.dialog = None;
         let n = b.app.tabs.len();
         press(&mut b, 'n', CTRL);
         assert_eq!(b.app.tabs.len(), n + 1);

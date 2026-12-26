@@ -18,6 +18,7 @@ mod sorter;
 pub(super) mod deck;
 pub(super) mod previews;
 pub(super) mod object_pane;
+pub(super) mod side_panel;
 pub(super) mod pdf_form;
 mod shape_search;
 pub(super) mod redact;
@@ -1100,6 +1101,7 @@ impl App {
                     op("Delante de un objeto…", "", obj(OpO::Beside(true))),
                     op("Detrás de un objeto…", "", obj(OpO::Beside(false))),
                     op("Invertir el orden", "", Action::Impress(Op::Drawing(OpD::Tool(stroke::draw_cmds::DrawCmd::Reverse)))),
+                    op("Panel de propiedades", "Ctrl+F5", object_pane::object(object_pane::ObjectCmd::Properties)),
                     op("Panel de objetos", "Alt+F10", object_pane::object(object_pane::ObjectCmd::Pane)),
                     rule(),
                     op("Posición, tamaño y efectos…", "F4", obj(OpO::Format(objects::PLACE))),
