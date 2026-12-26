@@ -480,7 +480,7 @@ impl Editor {
     pub fn even_lines(&mut self, i: usize, id: u32, rows: bool, n: (usize, usize)) -> R<()> {
         self.with_grid(i, id, |_, g, _| {
             let (v, k) = if rows { (&mut g.rows, "h") } else { (&mut g.cols, "w") };
-            let (from, until) = (n.0.min(n.1), n.0.max(n.1).min(v.len() - 1));
+            let (from, until) = (n.0.min(n.1), n.0.max(n.1).min(v.len().saturating_sub(1)));
             let v = v.get_mut(from..=until).ok_or("no existe esa celda")?;
             let size = v.iter().map(|e| num(Some(e), k)).sum::<f32>() / v.len() as f32;
             v.iter_mut().for_each(|e| e.set_attr(k, &emu(size)));
@@ -494,7 +494,7 @@ impl Editor {
         self.with_grid(i, id, |_, g, _| {
             let ratio = if rows { 1. } else { frame_ratio(g.cols.iter().map(|c| num(Some(c), "w")).sum(), frame) };
             let (v, k) = if rows { (&mut g.rows, "h") } else { (&mut g.cols, "w") };
-            let (from, until) = (n.0.min(n.1), n.0.max(n.1).min(v.len() - 1));
+            let (from, until) = (n.0.min(n.1), n.0.max(n.1).min(v.len().saturating_sub(1)));
             let v = v.get_mut(from..=until).ok_or("no existe esa celda")?;
             v.iter_mut().for_each(|e| e.set_attr(k, &emu(size.clamp(LEAST_LINE, MOST_LINE) / ratio)));
             Ok(())

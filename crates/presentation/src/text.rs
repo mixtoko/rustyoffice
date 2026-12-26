@@ -934,7 +934,11 @@ fn column_height(rows: &[(usize, usize, f32, f32)], cols: usize, total: f32) -> 
     if !enough.is_finite() {
         return total;
     }
-    while enough - short > 0.25 {
+    // Of something huge, the halves may stop getting closer.
+    for _ in 0..40 {
+        if enough - short <= 0.25 {
+            break;
+        }
         let k = (short + enough) / 2.;
         if fits(k) { enough = k } else { short = k }
     }
@@ -1390,5 +1394,18 @@ mod tests {
         let n = |k| [0, 1, 10, 11, 20, 21, 35, 36, 50, 51].map(|n| numeral(n, k)).concat();
         assert_eq!(n("circleNumDbPlain"), "0①⑩⑪⑳㉑㉟㊱㊿51");
         assert_eq!(n("circleNumWdBlackPlain"), "0❶❿⓫⓴㉑㉟㊱㊿51");
+    }
+}
+
+#[cfg(test)]
+mod column_tests {
+    use super::column_height;
+
+    #[test]
+    fn huge_lines_end_too() {
+        let rows: Vec<(usize, usize, f32, f32)> = (0..90).map(|k| (k, 0, 0., 3e7)).collect();
+        let high = column_height(&rows, 3, 90. * 3e7);
+        assert!((high / (30. * 3e7) - 1.).abs() < 0.05, "{high}");
+        assert!(column_height(&rows, 3, f32::INFINITY).is_infinite());
     }
 }
