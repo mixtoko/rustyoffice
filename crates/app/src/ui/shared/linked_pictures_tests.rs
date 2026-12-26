@@ -134,6 +134,27 @@ fn what_is_not_a_picture_of_this_computer_is_not_read() {
         assert!(b.app.dialog.is_some() && red(&mut b) == 0);
     }
 }
+/// Every path is seen whole before any of them is read, in as many questions as it takes.
+#[test]
+fn many_are_asked_about_little_by_little() {
+    let dir = testdir::TempDir::new("linked-many");
+    let mut bytes = Package::from_bytes(word("p0.png")).unwrap();
+    let more: String = (1..30).map(|i| format!("<Relationship Id=\"m{i}\" Type=\"{REL}/image\" Target=\"p{i}.png\" TargetMode=\"External\"/>")).collect();
+    change(&mut bytes, "word/_rels/document.xml.rels", "</Relationships>", &(more + "</Relationships>"));
+    (0..30).for_each(|i| std::fs::write(dir.join(format!("p{i}.png")), png()).unwrap());
+    let mut b = open(&dir, "t.docx", &bytes.write().unwrap());
+    ask(&mut b);
+    let mut asked = 1;
+    b.app.dialog_action(Act::Accept);
+    while b.app.brought.busy.is_none() {
+        assert_eq!(red(&mut b), 0);
+        b.app.dialog_action(Act::Accept);
+        asked += 1;
+    }
+    b.wait_for(|e| matches!(e, Event::Brought(m) if matches!(*m.2, Read::Pictures(_))));
+    assert!(asked >= 5 && red(&mut b) > 200, "{asked}");
+    assert_eq!(note(&b), "30 imágenes cargadas");
+}
 #[test]
 fn without_any_it_says_so() {
     let mut b = Bench::new();

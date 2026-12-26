@@ -426,7 +426,7 @@ pub(super) struct Dialog {
 
 /// The buttons at the bottom, among the controls that take the keyboard.
 pub(super) const ACCEPT: u8 = u8::MAX;
-pub(super) const CANCEL: u8 = u8::MAX - 1;
+pub(in crate::ui) const CANCEL: u8 = u8::MAX - 1;
 /// What pressing a button does.
 pub(super) fn button_act(id: u8) -> Act {
     match id {

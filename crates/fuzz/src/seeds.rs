@@ -1399,7 +1399,42 @@ pub fn docx() -> Vec<Vec<u8>> {
     q.set("word/fonts/font1.odttf", font);
     let docx = q.write().expect("the seed of the fields");
     let sections = sections().expect("the seed of the named sections");
-    vec![sections, linked_boxes().expect("the seed of the linked boxes"), frames().expect("the seed of the frames"), docx, fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
+    let foreign = foreign().expect("the seed of what other programs leave");
+    vec![foreign, sections, linked_boxes().expect("the seed of the linked boxes"), frames().expect("the seed of the frames"), docx, fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
+}
+
+/// The old drawings, the border of letters and embedded content of each kind, one with more inside.
+fn foreign() -> Option<Vec<u8>> {
+    let pict = |x: &str| format!("<w:p><w:r><w:pict>{x}</w:pict></w:r></w:p>");
+    let mut body = pict("<v:shapetype id=\"t\" coordsize=\"21600,21600\" adj=\"5400\" path=\"m@0,l@1,21600,21600,0xe\"><v:formulas><v:f eqn=\"val #0\"/><v:f eqn=\"sum width 0 #0\"/></v:formulas></v:shapetype><v:shape type=\"#t\" style=\"width:80pt;height:40pt;rotation:30;flip:x\" fillcolor=\"red\"/>");
+    body += &pict("<v:line from=\"0,0\" to=\"50pt,20pt\" strokeweight=\"2pt\"><v:stroke dashstyle=\"dash\" endarrow=\"block\"/></v:line>");
+    body += &pict("<v:polyline points=\"0,40pt,40pt,0,80pt,40pt\" filled=\"t\"/>");
+    body += &pict("<v:group style=\"width:100pt;height:50pt\" coordsize=\"200,100\"><v:oval style=\"left:100;top:50;width:100;height:50\"/><v:roundrect style=\"width:50;height:50\" arcsize=\"0.3\"><v:textbox><w:txbxContent><w:p/></w:txbxContent></v:textbox></v:roundrect></v:group>");
+    body += "<w:p><w:r><w:rPr><w:bdr w:val=\"double\" w:sz=\"8\" w:space=\"1\" w:color=\"FF0000\"/><w:u w:val=\"words\"/></w:rPr><w:t>a b</w:t></w:r></w:p>";
+    let parts = ["a.html", "a.rtf", "a.txt", "a.docx"];
+    for i in 0..parts.len() {
+        body += &format!("<w:altChunk r:id=\"c{i}\"/>");
+    }
+    let mut q = ooxml::Package::from_bytes(document::edit::Editor::blank().bytes().ok()?).ok()?;
+    let mut change = |part: &str, before: &str, what: String| {
+        let x = String::from_utf8(q.part(part).ok()?).ok()?;
+        x.contains(before).then(|| q.set(part, x.replacen(before, &(what + before), 1).into_bytes()))
+    };
+    change("[Content_Types].xml", "</Types>", "<Default Extension=\"html\" ContentType=\"text/html\"/><Default Extension=\"rtf\" ContentType=\"application/rtf\"/><Default Extension=\"txt\" ContentType=\"text/plain\"/><Default Extension=\"docx\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document\"/>".into())?;
+    let rel = |(i, n): (usize, &&str)| format!("<Relationship Id=\"c{i}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/aFChunk\" Target=\"{n}\"/>");
+    change("word/_rels/document.xml.rels", "</Relationships>", parts.iter().enumerate().map(rel).collect())?;
+    let x = String::from_utf8(q.part("word/document.xml").ok()?).ok()?;
+    let at = x.find("<w:sectPr").or_else(|| x.find("</w:body>"))?;
+    let x = format!("{}{body}{}", &x[..at], &x[at..]).replacen("<w:document ", "<w:document xmlns:v=\"urn:schemas-microsoft-com:vml\" ", 1);
+    q.set("word/document.xml", x.into_bytes());
+    q.set("word/a.html", b"<p>a <b>b</b></p><table><tr><td>c</td></tr></table>".to_vec());
+    q.set("word/a.rtf", b"{\\rtf1 a\\par {\\i b}}".to_vec());
+    q.set("word/a.txt", b"a\nb".to_vec());
+    // It has itself inside.
+    let inner = q.write().ok()?;
+    let mut q = ooxml::Package::from_bytes(inner.clone()).ok()?;
+    q.set("word/a.docx", inner);
+    q.write().ok()
 }
 
 /// The legacy test files of `binary` (made with LibreOffice from hand-written documents), and

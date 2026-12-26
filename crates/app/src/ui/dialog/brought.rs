@@ -17,9 +17,9 @@ const KEEP: u8 = 3;
 const OVERWRITE: u8 = 4;
 const ADDRESS: u8 = 5;
 /// Lines of paths asked about at once: all of them have to be seen, and whole.
-const MAX_LINES: usize = 12;
+pub(in super::super) const MAX_LINES: usize = 12;
 /// The lines that a path may take, with wide letters and folders that do not fill them.
-fn lines_of(shown: &str) -> usize {
+pub(in super::super) fn lines_of(shown: &str) -> usize {
     shown.chars().count() / 26 + 1
 }
 /// For reading again all that a workbook has: it may have the same large file a thousand times.
