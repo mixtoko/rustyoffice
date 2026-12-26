@@ -341,8 +341,14 @@ impl Editor {
         self.table_lines(i, id, rows, (n, n), action)
     }
     /// The same with several: adds as many as there are from `n.0` to `n.1`, or removes those.
+    /// New columns do not take a table out of the slide: all of them get narrower.
     pub fn table_lines(&mut self, i: usize, id: u32, rows: bool, n: (usize, usize), action: Table) -> R<()> {
+        let slide = self.size_of(i).0;
+        let left = self.xml(i)?.0.root.find(id).and_then(|s| s.child("xfrm")?.child("off")).map_or(0., |o| num(Some(o), "x")).max(0.);
+        let room = slide - left - left.min(slide * 0.07);
         self.with_grid(i, id, |a, g, _| {
+            let width = |g: &Grid| g.cols.iter().map(|c| num(Some(c), "w")).sum::<f32>();
+            let was = width(g);
             let total = g.count(rows);
             let (from, until) = (n.0.min(n.1), n.0.max(n.1));
             if until >= total {
@@ -362,6 +368,10 @@ impl Editor {
                     }
                     for _ in 0..count {
                         if action == Table::Before { g.add(a, rows, from, from) } else { g.add(a, rows, until + 1, until) }
+                    }
+                    let (now, most) = (width(g), room.max(was));
+                    if !rows && now > most + 0.1 {
+                        g.cols.iter_mut().for_each(|c| c.set_attr("w", &emu(num(Some(c), "w") * most / now)));
                     }
                 }
             }
@@ -628,6 +638,23 @@ mod tests {
         let b = cells(e, id).iter().find(|x| (x.row, x.col) == (r, c)).unwrap().text.body;
         let end = e.text_end(0, b);
         e.text_between(0, b, BodyPos::default(), end)
+    }
+
+    #[test]
+    fn a_new_column_does_not_leave_the_slide() {
+        let mut e = Editor::blank();
+        let id = e.insert_table(0, 2, 2).unwrap();
+        let bbox = |e: &mut Editor| e.draw(0, &mut Fonts::default()).unwrap().1.into_iter().find(|s| s.id == id).unwrap().bbox;
+        let (was, slide) = (bbox(&mut e), e.size_of(0).0);
+        for _ in 0..4 {
+            e.table(0, id, false, 1, Table::Behind).unwrap();
+        }
+        let now = bbox(&mut e);
+        assert!(now[2] >= was[2] - 0.5 && now[0] + now[2] < slide, "{was:?} {now:?}");
+        // A narrow one grows while there is room.
+        e.set_boxes(0, &[(id, [was[0], was[1], 200., was[3]])]).unwrap();
+        e.table(0, id, false, 1, Table::Behind).unwrap();
+        assert!(bbox(&mut e)[2] > 220.);
     }
 
     #[test]

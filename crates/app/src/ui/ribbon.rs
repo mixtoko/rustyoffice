@@ -115,6 +115,8 @@ pub(super) enum Mini {
     Combo(f32, Action),
     /// The same for a measure, with its icon.
     Measure(Icon, parts::Side),
+    /// The same for something that says what it is: how wide, its name and what it changes.
+    Value(f32, &'static str, Action),
     List(Icon, &'static str, &'static [Entry]),
     Gap,
 }
@@ -867,6 +869,7 @@ impl App {
                 return x + 6.;
             }
             Mini::Measure(icon, s) => Button { look: Look::Combo, icon, ..plain(parts::part(parts::Part::Measure(s)), s.name()) },
+            Mini::Value(_, name, a) => Button { look: Look::Combo, ..plain(a, menus::named(name)) },
             Mini::List(icon, name, _) => Button { look: Look::Icon, icon, ..plain(list, menus::named(name)) },
             Mini::Icon(_, a) | Mini::Named(_, _, a) | Mini::Letter(a) | Mini::Combo(_, a) => {
                 let (name, row) = self.ribbon_order(k, if let Mini::Named(_, s, _) = m { s } else { "" }, a);
@@ -881,6 +884,10 @@ impl App {
         let w = match (*m, b.look) {
             (Mini::Measure(..), _) => {
                 let w = [94., 88., 82.][level as usize];
+                b.arrow = Some((x + w - 9., y + H / 2.));
+                w
+            }
+            (Mini::Value(w, ..), _) => {
                 b.arrow = Some((x + w - 9., y + H / 2.));
                 w
             }
@@ -996,6 +1003,7 @@ impl App {
         let e = now.as_ref();
         let has = |f: fn(&Appearance) -> bool| (Some(e.is_some_and(f)), true);
         match a {
+            Action::Ribbon(Op::Part(parts::Part::Slides(a))) => return self.at_hand_state(a),
             Action::Ribbon(Op::Part(p)) => return (self.part_on(p), true),
             Action::Ribbon(_) => return (None, true),
             Action::Strike => return has(|e| e.strike),
@@ -1250,7 +1258,7 @@ impl App {
             on = Some(now);
         }
         // These say what they are with a box, as in a dialog.
-        let ticked = matches!(b.a, Action::Ribbon(Op::Part(parts::Part::TablePart(_)))).then_some(on == Some(true));
+        let ticked = matches!(b.a, Action::Ribbon(Op::Part(p)) if parts::ticks(p)).then_some(on == Some(true));
         let over = inside(c, self.mouse.0, self.mouse.1);
         let lit = if matches!(b.look, Look::Table(_)) {
             None
@@ -1294,6 +1302,7 @@ impl App {
                     (Action::FontsMenu, Some(e)) => e.font.clone(),
                     (Action::MenuSize, Some(e)) if e.size > 0. => crate::regional::decimal(format!("{}", (e.size * 10.).round() / 10.)),
                     (Action::Ribbon(Op::Part(parts::Part::Measure(s))), _) => self.measure_text(s),
+                    (Action::Ribbon(Op::Part(parts::Part::Slides(a))), _) => self.at_hand_text(a),
                     (Action::FormatMenu, Some(e)) => crate::lang::tr(&e.format).to_string(),
                     _ => String::new(),
                 };
@@ -1633,7 +1642,7 @@ fn without_place(k: Kind) -> Vec<(u8, u8)> {
                         match *m {
                             Mini::Icon(_, a) | Mini::Named(_, _, a) | Mini::Letter(a) | Mini::Combo(_, a) => orders.push(a),
                             Mini::List(_, _, v) => list(v, &mut orders),
-                            Mini::Gap | Mini::Measure(..) => {}
+                            Mini::Gap | Mini::Measure(..) | Mini::Value(..) => {}
                         }
                     }
                 }

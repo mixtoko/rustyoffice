@@ -59,6 +59,8 @@ pub(in crate::ui) enum DeckCmd {
     /// The placeholders of the master or layout in view: those to put and those it has.
     HolderMenu,
     Holder(Holder),
+    /// The placeholders of the picked slides as their layout says.
+    Reset,
     /// Name, size and numbers of the slides.
     Properties,
     GoTo,
@@ -247,6 +249,17 @@ impl App {
             DeckCmd::Shapes => self.open_shape_search(),
             DeckCmd::Gallery => self.open_art_gallery(),
             DeckCmd::Properties => self.open_slide_properties(),
+            DeckCmd::Reset => {
+                self.with_slides(|v, _| {
+                    if v.in_master() {
+                        return Err("Esto se hace en las diapositivas: cierra antes la vista de patrón".into());
+                    }
+                    v.leave_text();
+                    v.sel.clear();
+                    let slides = v.picked();
+                    v.editor.as_mut().ok_or("no se puede editar")?.reset_slides(&slides)
+                });
+            }
             DeckCmd::GoTo => self.open_go_to_slide(),
             DeckCmd::Section(c) => self.section_cmd(c),
             DeckCmd::MoveTo(back) | DeckCmd::MoveOne(back) => {

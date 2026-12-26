@@ -112,7 +112,7 @@ fn in_ribbon(k: Kind) -> Vec<(&'static str, &'static str, Action)> {
                 Item::Two(a, b) => {
                     for m in a.iter().chain(b) {
                         match *m {
-                            Mini::Named(_, s, a) => v.push((s, a)),
+                            Mini::Named(_, s, a) | Mini::Value(_, s, a) => v.push((s, a)),
                             Mini::Icon(_, a) | Mini::Letter(a) | Mini::Combo(_, a) => v.push(("", a)),
                             Mini::List(_, _, l) => list(l, &mut v),
                             Mini::Gap | Mini::Measure(..) => {}

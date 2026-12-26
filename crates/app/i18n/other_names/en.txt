@@ -97,4 +97,47 @@ BordersMenu	cell borders; lines around cells
 Dialog(Calc(More(Show(Gridlines))))	remove gridlines; hide gridlines; gridlines
 =writer
 =impress
+Ribbon(Part(Slides(Show(0))))	presenter view; use presenter view; two screens
+Print	handouts; print handouts; print notes; slides per page
+Shared(ToDiagram)	convert to smartart
+Impress(Master(BackgroundMenu))	format background; background styles; background color; background picture
+Ribbon(Part(SlideSizes))	widescreen; 16:9; 4:3; slide format; page setup
+Impress(Master(Designs))	themes; theme; design templates; master slides; design ideas
+Impress(Master(Colors))	variants; theme colors; theme fonts
+Impress(Extra(Obj(Object(Pane))))	selection pane; navigator; hide object
+Impress(Extra(Obj(Object(Properties))))	format shape; shape effects; shadow; reflection; glow; alt text; height and width
+Impress(Extra(Obj(Object(Style))))	shape styles; quick styles; style gallery
+Shared(Recolor)	remove background; set transparent color; transparent background
+Shared(File(Lighter))	compress pictures; reduce file size; minimize presentation
+Impress(Extra(Obj(Deck(Import))))	reuse slides; insert slides from file; merge presentations
+Impress(Extra(Obj(ClickAction)))	action buttons; interaction; link to a slide; run a program
+Impress(Extra(InsertMedia))	insert video; insert music; sound; movie
+Impress(Extra(Rehearse))	rehearse timings; rehearse with coach; timer
+Impress(Master(Video))	create a video; save as video; mp4
+Impress(ExportPng)	save as picture; save as jpg; slide to image
+Impress(Master(Footer))	slide number; header and footer; date and time
+Ribbon(Part(Slides(Anchors)))	align text; text anchor; middle of the box
+Impress(Extra(Obj(Crop)))	crop to shape; aspect ratio
+Impress(Extra(AnimationPane))	animation pane; custom animation; remove animation; reorder animation
+Impress(TransitionMenu)	slide transition; effect between slides
+Impress(Extra(ShowSettings))	set up slide show; loop until esc; kiosk
+Present	from beginning; start slide show; play presentation
+Impress(Mode(3))	outline view
+LineSpacingMenu	line spacing; space between paragraphs
 =draw
+Shared(ToDiagram)	convert to smartart
+Impress(Master(BackgroundMenu))	format background; background styles; background color; background picture
+Impress(Master(Colors))	variants; theme colors; theme fonts
+Impress(Extra(Obj(Object(Pane))))	selection pane; navigator; hide object
+Impress(Extra(Obj(Object(Properties))))	format shape; shape effects; shadow; reflection; glow; alt text; height and width
+Impress(Extra(Obj(Object(Style))))	shape styles; quick styles; style gallery
+Shared(Recolor)	remove background; set transparent color; transparent background
+Shared(File(Lighter))	compress pictures; reduce file size; minimize presentation
+Impress(Extra(Obj(ClickAction)))	action buttons; interaction; link to a slide; run a program
+Impress(Extra(InsertMedia))	insert video; insert music; sound; movie
+Ribbon(Part(Slides(Anchors)))	align text; text anchor; middle of the box
+Impress(Extra(Obj(Crop)))	crop to shape; aspect ratio
+LineSpacingMenu	line spacing; space between paragraphs
+>Insertar/Conector	connectors; line between shapes; flowchart
+Impress(Drawing(Tool(PageDialog)))	page size; paper size; orientation; margins; poster; a3
+WriterLayout(Redact(Drag))	black out; hide data; redact; auto-redact

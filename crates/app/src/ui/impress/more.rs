@@ -24,6 +24,8 @@ pub(in crate::ui) enum Mode {
 /// State of the features in this module, kept together so the view stays small.
 #[derive(Default)]
 pub(in crate::ui) struct Extra {
+    /// The effect that the tab of the animations says things of.
+    pub one_effect: super::at_hand::Effects,
     /// Another view was painted last, without the panel of the normal one.
     pub panel_away: bool,
     /// Zoom over "fit to window"; `None` is fit.
@@ -268,7 +270,7 @@ impl App {
                     return true;
                 }
                 let e = (k != REMOVE).then(|| (EFFECTS[k as usize % EFFECTS.len()].1, output));
-                self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_effect(v.current, &ids, e));
+                self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.animate(v.current, &ids, e));
             }
             Op::Group => {
                 self.with_slides(|v, _| {
@@ -337,7 +339,8 @@ impl App {
                 self.with_slides(|v, _| {
                     v.leave_text();
                     v.sel.clear();
-                    v.editor.as_mut().ok_or("no se puede editar")?.change_layout(v.current, k as usize)
+                    let slides = v.picked();
+                    v.editor.as_mut().ok_or("no se puede editar")?.change_layouts(&slides, k as usize)
                 });
             }
             Op::ViewMenu => {
@@ -429,6 +432,17 @@ impl App {
             v.pop();
         }
         v.extend([rule(), op("Copiar la animación", "", object(ObjectCmd::CopyAnimation)), op("Pegar la animación", "", object(ObjectCmd::PasteAnimation)), see, panel]);
+        // The one it has is marked, here and in the gallery.
+        let now = self.effect_at_hand().and_then(|(_, e, _)| Some((e.effect?, e.output)));
+        for c in &mut v {
+            let of = match c.order {
+                Some(Action::Impress(Op::Effect(k, output))) if k != REMOVE => EFFECTS.get(k as usize).map(|e| (e.1, output)),
+                Some(Action::Impress(Op::Master(super::OpP::Emphasis(k)))) => presentation::animation::EMPHASIS.get(k as usize).map(|e| (e.1, false)),
+                _ => continue,
+            };
+            let on = now.zip(of).is_some_and(|(a, b)| a.1 == b.1 && super::animation_pane::same(a.0, b.0));
+            c.text = format!("{}{}", if on { "✓ " } else { bar::NO_MARK }, c.text);
+        }
         self.menu_op(Op::AnimationMenu, v);
     }
     /// Adds or removes a row or column of the table being edited.

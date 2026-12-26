@@ -97,4 +97,47 @@ BordersMenu	zellrahmen; rahmenlinien
 Dialog(Calc(More(Show(Gridlines))))	gitternetzlinien ausblenden; gitternetzlinien
 =writer
 =impress
+Ribbon(Part(Slides(Show(0))))	referentenansicht; zwei bildschirme
+Print	handzettel; notizen drucken; folien pro seite
+Shared(ToDiagram)	in smartart konvertieren
+Impress(Master(BackgroundMenu))	hintergrund formatieren; hintergrundformate; hintergrundfarbe; hintergrundbild
+Ribbon(Part(SlideSizes))	breitbild; 16:9; 4:3; folienformat; seite einrichten
+Impress(Master(Designs))	designs; design; entwurfsvorlagen; folienmaster
+Impress(Master(Colors))	varianten; designfarben; designschriftarten
+Impress(Extra(Obj(Object(Pane))))	auswahlbereich; navigator; objekt ausblenden
+Impress(Extra(Obj(Object(Properties))))	form formatieren; formeffekte; schatten; spiegelung; leuchten; alternativtext; höhe und breite
+Impress(Extra(Obj(Object(Style))))	formenarten; schnellformatvorlagen
+Shared(Recolor)	freistellen; hintergrund entfernen; transparente farbe bestimmen
+Shared(File(Lighter))	bilder komprimieren; dateigröße verringern; präsentation verkleinern
+Impress(Extra(Obj(Deck(Import))))	folien wiederverwenden; folien aus datei einfügen; präsentationen zusammenführen
+Impress(Extra(Obj(ClickAction)))	interaktive schaltflächen; interaktion; link zu einer folie
+Impress(Extra(InsertMedia))	video einfügen; musik einfügen; sound; film
+Impress(Extra(Rehearse))	neue einblendezeiten testen; anzeigedauer testen
+Impress(Master(Video))	video erstellen; als video speichern; mp4
+Impress(ExportPng)	als bild speichern; als jpg speichern
+Impress(Master(Footer))	foliennummer; kopf- und fußzeile; datum und uhrzeit
+Ribbon(Part(Slides(Anchors)))	text ausrichten; textverankerung
+Impress(Extra(Obj(Crop)))	auf form zuschneiden; seitenverhältnis
+Impress(Extra(AnimationPane))	animationsbereich; benutzerdefinierte animation; animation entfernen
+Impress(TransitionMenu)	folienübergang; effekt zwischen folien
+Impress(Extra(ShowSettings))	bildschirmpräsentation einrichten; endlosschleife; kiosk
+Present	von beginn an; bildschirmpräsentation starten; vorführen
+Impress(Mode(3))	gliederungsansicht
+LineSpacingMenu	zeilenabstand; abstand zwischen absätzen
 =draw
+Shared(ToDiagram)	in smartart konvertieren
+Impress(Master(BackgroundMenu))	hintergrund formatieren; hintergrundformate; hintergrundfarbe; hintergrundbild
+Impress(Master(Colors))	varianten; designfarben; designschriftarten
+Impress(Extra(Obj(Object(Pane))))	auswahlbereich; navigator; objekt ausblenden
+Impress(Extra(Obj(Object(Properties))))	form formatieren; formeffekte; schatten; spiegelung; leuchten; alternativtext; höhe und breite
+Impress(Extra(Obj(Object(Style))))	formenarten; schnellformatvorlagen
+Shared(Recolor)	freistellen; hintergrund entfernen; transparente farbe bestimmen
+Shared(File(Lighter))	bilder komprimieren; dateigröße verringern; präsentation verkleinern
+Impress(Extra(Obj(ClickAction)))	interaktive schaltflächen; interaktion; link zu einer folie
+Impress(Extra(InsertMedia))	video einfügen; musik einfügen; sound; film
+Ribbon(Part(Slides(Anchors)))	text ausrichten; textverankerung
+Impress(Extra(Obj(Crop)))	auf form zuschneiden; seitenverhältnis
+LineSpacingMenu	zeilenabstand; abstand zwischen absätzen
+>Insertar/Conector	verbinder; verbindungslinie; flussdiagramm
+Impress(Drawing(Tool(PageDialog)))	seitengröße; papierformat; ausrichtung; seitenränder; plakat; a3
+WriterLayout(Redact(Drag))	schwärzen; daten unkenntlich machen
