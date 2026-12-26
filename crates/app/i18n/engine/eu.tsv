@@ -69,11 +69,6 @@ Los bordes que solo están en la primera página de una sección, o en todas men
 los sonidos al hacer clic se pierden	klik egitean entzuten diren soinuak galtzen dira
 los párrafos distribuidos de lado a lado quedan justificados	aldez alde banatutako paragrafoak justifikatuta geratzen dira
 los degradados que no salen del centro cambian un poco	erditik ateratzen ez diren gradienteak apur bat aldatzen dira
-las líneas y las letras en degradado quedan de un solo color	gradientedun marrak eta letrak kolore bakarrekoak geratzen dira
-las líneas dobles o triples quedan sencillas	marra bikoitzak edo hirukoitzak bakun geratzen dira
-la opción de no poner fecha, pie y número en las diapositivas de título nuevas se pierde	izenburu-diapositiba berrietan data, oina eta zenbakia ez jartzeko aukera galtzen da
-el color del subrayado se pierde	azpimarraren kolorea galtzen da
-el color del lápiz de la presentación se pierde	aurkezpeneko arkatzaren kolorea galtzen da
 el documento ya está protegido	dokumentua babestuta dago jada
 el documento no está protegido	dokumentua ez dago babestuta
 el documento está protegido: solo se pueden poner comentarios	dokumentua babestuta dago: iruzkinak bakarrik jar daitezke
@@ -1053,7 +1048,6 @@ Las referencias a notas que no existen se guardan en ODT como texto.	Existitzen 
 El espacio entre las celdas de una tabla no se guarda en RTF.	Taula bateko gelaxken arteko tartea ez da RTFn gordetzen.
 algunas transiciones se cambian por un fundido	trantsizio batzuen ordez iraungitzea erabiltzen da
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	efektu batzuk galtzen dira (islak, erliebeak, barruko itzalak edo bi tonuko irudiak)
-las líneas diagonales de las celdas se pierden	gelaxken lerro diagonalak galtzen dira
 hay imágenes que no se muestran: entre todas ocupan demasiado	irudi batzuk ez dira erakusten: denen artean gehiegi hartzen dute
 El mínimo es mayor que el máximo	Minimoa maximoa baino handiagoa da
 Los controles de esta hoja no se pueden cambiar aquí	Orri honetako kontrolak ezin dira hemen aldatu
@@ -1382,7 +1376,6 @@ ese nombre no vale para un estilo	izen horrek ez du balio estilo baterako
 los estilos de objeto solo los ve RustyOffice: en otros programas las formas conservan su aspecto, pero no el estilo	objektu-estiloak RustyOfficek bakarrik ikusten ditu: beste programetan formek itxura gordetzen dute, baina ez estiloa
 no caben más estilos	ez da estilo gehiagorik sartzen
 un estilo no puede llevar una imagen de relleno	estilo batek ezin du irudirik izan betegarri gisa
-los sonidos de las acciones al hacer clic no se guardan en ODP	klik egiteko ekintzen soinuak ez dira ODPn gordetzen
 los márgenes no dejan sitio en la página	marjinek ez dute lekurik uzten orrian
 lo copiado es demasiado grande para conservar su formato	kopiatutakoa handiegia da bere formatua gordetzeko
 el documento está protegido: solo se puede cambiar lo que está marcado	dokumentua babestuta dago: markatutakoa bakarrik alda daiteke
@@ -1400,3 +1393,11 @@ Los bordes triples y ondulados se guardan en ODT, pero otros programas los ense�
 Los bordes y las tabulaciones de barra se guardan en ODT, pero otros programas no los enseñan.	Barra-ertzak eta barra-tabuladoreak ODTn gordetzen dira, baina beste programek ez dituzte erakusten.
 Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) se guardan en ODT, pero otros programas no los enseñan.	Letren efektuak (distira, koloretako itzala, isla, ingerada eta gradientea) ODTn gordetzen dira, baina beste programek ez dituzte erakusten.
 Los estilos de tabla se guardan en ODT como el formato de cada celda.	Taula-estiloak gelaxka bakoitzaren formatu gisa gordetzen dira ODTn.
+algunos efectos se guardan, pero otros programas no los enseñan (reflejos, relieves, sombras interiores o imágenes en dos tonos)	efektu batzuk gordetzen dira, baina beste programek ez dituzte erakusten (islak, erliebeak, barruko itzalak edo bi tonuko irudiak)
+algunos enlaces que no se entienden se pierden	ulertzen ez diren esteka batzuk galtzen dira
+las acciones al pasar el ratón y las de macros, programas o pases personalizados se guardan, pero otros programas no las hacen	sagua gainetik pasatzeko ekintzak eta makro, programa edo aurkezpen pertsonalizatuenak gordetzen dira, baina beste programek ez dituzte egiten
+las líneas diagonales de las celdas se guardan, pero otros programas no las enseñan	gelaxken lerro diagonalak gordetzen dira, baina beste programek ez dituzte erakusten
+las letras rellenas con una imagen quedan de un solo color	irudi batez betetako letrak kolore bakarrekoak geratzen dira
+las líneas dobles o triples se guardan, pero otros programas las enseñan sencillas	lerro bikoitzak edo hirukoitzak gordetzen dira, baina beste programek bakun gisa erakusten dituzte
+las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	gradientea edo eredua duten lerroak eta letrak gordetzen dira, baina beste programek kolore bakarrean erakusten dituzte
+los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	alde batetik bestera banatutako paragrafoak gordetzen dira, baina beste programek justifikatuta erakusten dituzte

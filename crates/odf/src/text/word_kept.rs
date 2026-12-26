@@ -259,7 +259,7 @@ struct Bit {
 pub struct WordKept(Option<Arc<Vec<Bit>>>);
 
 /// The elements one after another, without what they have inside.
-fn pieces(s: &str) -> Vec<&str> {
+pub(crate) fn pieces(s: &str) -> Vec<&str> {
     let mut v = vec![];
     let (mut from, mut at, mut deep) = (0, 0, 0usize);
     while let Some(i) = s[at..].find('<').map(|i| at + i) {
@@ -287,11 +287,11 @@ fn pieces(s: &str) -> Vec<&str> {
     }
     v
 }
-fn name(piece: &str) -> &str {
+pub(crate) fn name(piece: &str) -> &str {
     piece.trim_start_matches('<').split([' ', '/', '>']).next().unwrap_or("")
 }
 /// Where the opening tag of a piece ends, before its `/>` or its `>`.
-fn tag_end(piece: &str) -> usize {
+pub(crate) fn tag_end(piece: &str) -> usize {
     let mut quoted = false;
     let end = piece.bytes().position(|b| {
         quoted ^= b == b'"';
@@ -318,7 +318,7 @@ fn overlay(piece: &str, more: &str) -> String {
     }
     o
 }
-fn content(piece: &str) -> &str {
+pub(crate) fn content(piece: &str) -> &str {
     let from = (tag_end(piece) + 1).min(piece.len());
     piece[from..].rfind("</").map_or("", |to| &piece[from..from + to])
 }

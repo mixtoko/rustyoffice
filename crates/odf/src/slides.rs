@@ -28,6 +28,7 @@ pub(crate) mod links;
 mod curved;
 mod frame;
 mod letters;
+pub(crate) mod ppt_kept;
 mod caption;
 mod measured;
 mod tips;
@@ -108,6 +109,8 @@ pub fn is_shaped_picture(w: &str) -> bool {
 
 /// Said of a picture cut with a path of its own.
 const FREE_PICTURE: &str = "las imágenes recortadas con una forma libre quedan rectangulares";
+/// The same of a slide, that goes with them for this program.
+const KEPT_EFFECTS: &str = "algunos efectos se guardan, pero otros programas no los enseñan (reflejos, relieves, sombras interiores o imágenes en dos tonos)";
 const EFFECTS: &str = "algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)";
 pub(crate) fn effects_lost() -> String {
     capitalize(EFFECTS.into())

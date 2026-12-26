@@ -73,11 +73,6 @@ Los bordes que solo están en la primera página de una sección, o en todas men
 los sonidos al hacer clic se pierden	die Klänge beim Klicken gehen verloren
 los párrafos distribuidos de lado a lado quedan justificados	verteilt ausgerichtete Absätze werden zu Blocksatz
 los degradados que no salen del centro cambian un poco	Farbverläufe, die nicht von der Mitte ausgehen, ändern sich etwas
-las líneas y las letras en degradado quedan de un solo color	Linien und Buchstaben mit Farbverlauf werden einfarbig
-las líneas dobles o triples quedan sencillas	doppelte oder dreifache Linien werden einfach
-la opción de no poner fecha, pie y número en las diapositivas de título nuevas se pierde	die Option, Datum, Fußzeile und Nummer auf neuen Titelfolien wegzulassen, geht verloren
-el color del subrayado se pierde	die Farbe der Unterstreichung geht verloren
-el color del lápiz de la presentación se pierde	die Stiftfarbe der Präsentation geht verloren
 el documento ya está protegido	das Dokument ist bereits geschützt
 el documento no está protegido	das Dokument ist nicht geschützt
 el documento está protegido: solo se pueden poner comentarios	das Dokument ist geschützt: Nur Kommentare sind möglich
@@ -1073,7 +1068,6 @@ Las referencias a notas que no existen se guardan en ODT como texto.	Verweise au
 El espacio entre las celdas de una tabla no se guarda en RTF.	Der Abstand zwischen den Zellen einer Tabelle wird in RTF nicht gespeichert.
 algunas transiciones se cambian por un fundido	einige Übergänge werden durch eine Überblendung ersetzt
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	einige Effekte gehen verloren (Spiegelungen, Abschrägungen, innere Schatten oder zweifarbige Bilder)
-las líneas diagonales de las celdas se pierden	die diagonalen Linien der Zellen gehen verloren
 hay imágenes que no se muestran: entre todas ocupan demasiado	einige Bilder werden nicht gezeigt: zusammen sind sie zu groß
 El mínimo es mayor que el máximo	Das Minimum ist größer als das Maximum
 Los controles de esta hoja no se pueden cambiar aquí	Die Steuerelemente dieses Blatts können hier nicht geändert werden
@@ -1402,7 +1396,6 @@ ese nombre no vale para un estilo	dieser Name ist für eine Vorlage nicht zuläs
 los estilos de objeto solo los ve RustyOffice: en otros programas las formas conservan su aspecto, pero no el estilo	nur RustyOffice kennt die Objektvorlagen: in anderen Programmen behalten die Formen ihr Aussehen, aber nicht die Vorlage
 no caben más estilos	es passen keine weiteren Vorlagen hinein
 un estilo no puede llevar una imagen de relleno	eine Vorlage kann kein Bild als Füllung haben
-los sonidos de las acciones al hacer clic no se guardan en ODP	die Klänge der Klickaktionen werden in ODP nicht gespeichert
 los márgenes no dejan sitio en la página	die Ränder lassen keinen Platz auf der Seite
 lo copiado es demasiado grande para conservar su formato	das Kopierte ist zu groß, um seine Formatierung beizubehalten
 el documento está protegido: solo se puede cambiar lo que está marcado	das Dokument ist geschützt: Nur das Markierte kann geändert werden
@@ -1420,3 +1413,11 @@ Los bordes triples y ondulados se guardan en ODT, pero otros programas los ense�
 Los bordes y las tabulaciones de barra se guardan en ODT, pero otros programas no los enseñan.	Balkenrahmen und Balkentabulatoren werden in ODT gespeichert, aber andere Programme zeigen sie nicht.
 Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) se guardan en ODT, pero otros programas no los enseñan.	Effekte der Buchstaben (Leuchten, farbiger Schatten, Spiegelung, Kontur und Verlauf) werden in ODT gespeichert, aber andere Programme zeigen sie nicht.
 Los estilos de tabla se guardan en ODT como el formato de cada celda.	Tabellenformatvorlagen werden in ODT als Formatierung jeder Zelle gespeichert.
+algunos efectos se guardan, pero otros programas no los enseñan (reflejos, relieves, sombras interiores o imágenes en dos tonos)	einige Effekte werden gespeichert, aber andere Programme zeigen sie nicht (Spiegelungen, Abschrägungen, innere Schatten oder zweifarbige Bilder)
+algunos enlaces que no se entienden se pierden	einige nicht verstandene Links gehen verloren
+las acciones al pasar el ratón y las de macros, programas o pases personalizados se guardan, pero otros programas no las hacen	Aktionen beim Überfahren mit der Maus sowie die von Makros, Programmen oder benutzerdefinierten Präsentationen werden gespeichert, aber andere Programme führen sie nicht aus
+las líneas diagonales de las celdas se guardan, pero otros programas no las enseñan	die diagonalen Linien der Zellen werden gespeichert, aber andere Programme zeigen sie nicht
+las letras rellenas con una imagen quedan de un solo color	mit einem Bild gefüllte Buchstaben werden einfarbig
+las líneas dobles o triples se guardan, pero otros programas las enseñan sencillas	doppelte oder dreifache Linien werden gespeichert, aber andere Programme zeigen sie einfach
+las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	Linien und Buchstaben mit Verlauf oder Muster werden gespeichert, aber andere Programme zeigen sie einfarbig
+los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	verteilt ausgerichtete Absätze werden gespeichert, aber andere Programme zeigen sie im Blocksatz

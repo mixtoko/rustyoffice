@@ -13,6 +13,8 @@ pub const URI: &str = "urn:rustyoffice:odf";
 /// line (`draw:measure`); its own glue points and the ones a connector uses (`glue`); what a shape
 /// of LibreOffice was made of (`native`).
 pub const KEYS: [&str; 30] = [EVEN, STYLE, super::equations::KEY, FIGURES, ROUNDED, CURVED, WARPED, TEMPLATE, LEANS, MEASURED, CAPTION, TIPS, FRAME, TINT, TILE, RIM, "layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
+/// What only PowerPoint says of a shape (`ppt_kept`): not one of `KEYS`, in a PPTX it goes in its place.
+pub(super) const OWN: &str = "ppt";
 /// The name of its style (`object_styles`).
 pub(super) const STYLE: &str = "style";
 /// A curved connector that LibreOffice draws as PowerPoint does, and not in its own way.

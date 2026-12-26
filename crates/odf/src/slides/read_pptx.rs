@@ -1,6 +1,7 @@
 //! PPTX to the model.
 use ooxml::light_sort::LightSort as _;
 use super::language::Lang;
+use super::ppt_kept;
 use super::model::*;
 use super::Zip;
 use ooxml::theme::picked::{from_dml, plain};
@@ -50,6 +51,8 @@ struct Reader<'z, 'b> {
     group_box: Rect,
     /// The part of each slide, for the links to them.
     slide_parts: Vec<String>,
+    /// The `id` of each custom show, for the same.
+    shows: Vec<Option<String>>,
     /// Table styles of the file.
     /// Size of the shape whose fill is being read.
     area: Option<Rect>,
@@ -59,7 +62,7 @@ struct Reader<'z, 'b> {
 }
 
 pub fn read(z: &mut Zip) -> Result<Pres, String> {
-    let mut l = Reader { z, parts: HashMap::new(), p: Pres::default(), default: None, shapes: 0, charts: crate::chart::Budget::of_office(), known_charts: Default::default(), objects: Default::default(), diagrams: Default::default(), hatch_actual: None, group_fill: None, group_box: Rect::default(), slide_parts: vec![], table_styles: None, area: None, of_text: false };
+    let mut l = Reader { z, parts: HashMap::new(), p: Pres::default(), default: None, shapes: 0, charts: crate::chart::Budget::of_office(), known_charts: Default::default(), objects: Default::default(), diagrams: Default::default(), hatch_actual: None, group_fill: None, group_box: Rect::default(), slide_parts: vec![], shows: vec![], table_styles: None, area: None, of_text: false };
     let primary = l.rels_path("").into_iter().find(|(_, r)| r.kind == "officeDocument").map(|(_, r)| r.target).ok_or("El archivo no es una presentación de PowerPoint.")?;
     let pres = l.part(&primary).ok_or("El archivo no es una presentación de PowerPoint.")?;
     if !pres.node.is("presentation") {
@@ -81,6 +84,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     l.p.about = crate::text::properties::Data::of_parts(core.as_deref(), own.as_deref());
     let (ids, sizes): (Vec<String>, Vec<_>) = pres.node.child("sldIdLst").into_iter().flat_map(|x| x.all_items("sldId")).filter_map(|s| Some((pres.rels.get(s.rel("id")?)?.target.clone(), super::page_sizes::from_pptx(s)))).take(5000).unzip();
     l.slide_parts = ids.clone();
+    l.shows = pres.node.child("custShowLst").into_iter().flat_map(|l| l.all_items("custShow")).take(super::show::MAX_SHOWS).map(|c| c.attr("id").map(String::from)).collect();
     l.table_styles = l.of_kind(&pres, "tableStyles");
     // One ODP master for each layout in use, and one for each master without slides.
     let mut layouts: Vec<String> = vec![];
@@ -173,7 +177,8 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     // Slide show settings, with the slides by their relationship ids as read above.
     let rids: Vec<String> = pres.node.child("sldIdLst").into_iter().flat_map(|x| x.all_items("sldId")).filter_map(|s| s.rel("id")).filter(|i| pres.rels.contains_key(*i)).map(String::from).take(5000).collect();
     let props = pres.rels.values().find(|r| r.kind == "presProps").map(|r| r.target.clone()).and_then(|d| l.part(&d));
-    super::unsaid::presentation(&pres.node, props.as_ref().map(|p| &p.node), &mut l.p.warnings);
+    let view = l.of_kind(&pres, "viewProps");
+    l.p.own = [ppt_kept::of(&ppt_kept::PRESENTATION, Some(&pres.node)), ppt_kept::of(&ppt_kept::PROPERTIES, props.as_ref().map(|p| &p.node)), ppt_kept::of(&ppt_kept::VIEW, view.as_ref().map(|p| &p.node))];
     l.p.show = super::show::from_pptx(&pres.node, &rids, props.as_ref().map(|p| &p.node));
     if let Some(m) = l.of_kind(&pres, "notesMaster") {
         l.p.notes_master = Some(super::notes_master::from_pptx(&m.node, &pres.node));
@@ -246,8 +251,8 @@ fn unlike(a: &Level, b: &Level) -> Option<Level> {
     macro_rules! same {
         ($a:expr, $b:expr, $($k:ident),*) => {$( if $a.$k == $b.$k { $a.$k = None; } )*};
     }
-    same!(o, b, align, bullet, margin_left, indent, margin_right, line_spacing, before, after, rtl, tabs);
-    same!(o.end, b.end, font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link, lang, outline, shadow, asian, complex, more);
+    same!(o, b, align, bullet, margin_left, indent, margin_right, line_spacing, before, after, rtl, tabs, own);
+    same!(o.end, b.end, font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link, lang, outline, shadow, asian, complex, more, own);
     o.runs.clear();
     (o != Level { level: o.level, ..Level::default() }).then_some(o)
 }
@@ -573,7 +578,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             self.p.new_shapes = d.and_then(|d| super::new_shapes::NewShapes::from_pptx(self.fill(&d, c, &Default::default(), None), d.child("ln").and_then(|l| self.line(l, c, None))));
         }
         let name = c.layout.as_ref().and_then(|d| d.node.child("cSld")?.attr("name")).filter(|s| !s.is_empty()).map(String::from).unwrap_or_else(|| ooxml::numbered("Patrón", n));
-        let mut master_def = Master { name: format!("{name} {n}"), colors: c.format.as_ref().map(|_| c.theme.colors), ..Default::default() };
+        let mut master_def = Master { name: format!("{name} {n}"), colors: c.format.as_ref().map(|_| c.theme.colors), own: ppt_kept::of(&ppt_kept::MASTER, c.master.as_ref().map(|m| &m.node)), ..Default::default() };
         let layers: Vec<Rc<Part>> = [c.layout.clone(), c.master.clone()].into_iter().flatten().collect();
         master_def.background = layers.iter().find_map(|p| p.node.path(&["cSld", "bg"]).map(|_| p.clone())).and_then(|p| self.background(&p, c));
         let ve = |n: &Node| !matches!(n.attr("showMasterSp"), Some("0" | "false"));
@@ -670,7 +675,7 @@ impl<'z, 'b> Reader<'z, 'b> {
 
     fn slide(&mut self, c: &Layers, master: usize) -> Slide {
         let Some(s) = c.slide.clone() else { return Slide::default() };
-        let mut l = Slide { master, show_master_shapes: !matches!(s.node.attr("showMasterSp"), Some("0" | "false")), hidden: matches!(s.node.attr("show"), Some("0" | "false")), ..Default::default() };
+        let mut l = Slide { master, show_master_shapes: !matches!(s.node.attr("showMasterSp"), Some("0" | "false")), hidden: matches!(s.node.attr("show"), Some("0" | "false")), own: ppt_kept::of(&ppt_kept::SLIDE, Some(&s.node)), ..Default::default() };
         l.name = s.node.child("cSld").and_then(|c| c.attr("name")).filter(|n| !n.is_empty()).map(String::from);
         if s.node.path(&["cSld", "bg"]).is_some() {
             l.background = self.background(&s, c);
@@ -703,6 +708,9 @@ impl<'z, 'b> Reader<'z, 'b> {
                 let to = l.transition.get_or_insert_with(Default::default);
                 to.sound = Some((k, snd.attr("name").unwrap_or_default().to_string()));
                 to.sound_loops = t.path(&["sndAc", "stSnd"]).and_then(|s| s.attr("loop")).is_some_and(|v| matches!(v, "1" | "true"));
+            }
+            if [Some(t), two.and_then(|v| v[0])].into_iter().flatten().any(|t| t.path(&["sndAc", "endSnd"]).is_some()) {
+                l.transition.get_or_insert_with(Default::default).sound_ends = true;
             }
             if let (Some(t), Some(d)) = (&mut l.transition, dur) {
                 t.dur_ms = Some(d);
@@ -792,6 +800,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                     f.look.ratio = s.child("nvGrpSpPr").is_some_and(super::look::ratio_of).then_some(true);
                     f.hidden = is_hidden(s.path(&["nvGrpSpPr", "cNvPr"]));
                     f.click = s.path(&["nvGrpSpPr", "cNvPr", "hlinkClick"]).and_then(|h| self.link(&part.rels, h));
+                    self.keep(s, part, &mut f);
                     f.bbox = super::read_odp::box_of(&children);
                     f.kind = Kind::Group(children);
                     o.push(f);
@@ -825,16 +834,15 @@ impl<'z, 'b> Reader<'z, 'b> {
         f.extras = super::extras::read_shape(nv);
         labels(cnv, &mut f);
         f.look = super::look::from_pptx(s, nv, &c.theme);
+        self.keep(s, part, &mut f);
         if super::look::loses(s) || s.path(&["blipFill", "blip"]).is_some_and(|b| b.child("duotone").is_some()) {
-            self.p.warnings.insert(super::EFFECTS.into());
+            self.p.warnings.insert(if self.of_text { super::EFFECTS } else { super::KEPT_EFFECTS }.into());
         }
         if f.look.outline.is_some() {
             self.p.warnings.insert(super::SHAPED_PICTURE.into());
         } else if s.is("pic") && s.path(&["spPr", "custGeom"]).is_some() {
-            self.p.warnings.insert(super::FREE_PICTURE.into());
-        }
-        if cnv.is_some_and(|n| n.child("hlinkHover").is_some()) {
-            self.lost_action();
+            let kept = super::extras::get(&f.extras, super::extras::OWN).is_some_and(|o| o.contains("<a:custGeom"));
+            self.p.warnings.insert(if kept { super::SHAPED_PICTURE } else { super::FREE_PICTURE }.into());
         }
         f.click = cnv.and_then(|n| n.child("hlinkClick")).and_then(|h| self.link(&part.rels, h));
         self.hatch_actual = super::extras::get(&f.extras, "hatch").map(String::from);
@@ -1034,7 +1042,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             }
             if cu.warp.is_some() {
                 // Its shadow and its outline are those of the shape.
-                super::table_style::each_letter(&mut cu, |l| (l.shadow, l.outline) = (None, None));
+                super::table_style::each_letter(&mut cu, |l| (l.shadow, l.outline, l.own) = (None, None, ppt_kept::bare(&l.own)));
                 // The paint of a fontwork is that of its letters (of the first one that has it).
                 let rpr = tx.all_items("p").flat_map(|p| p.children.iter()).filter(|r| r.is("r")).filter_map(|r| r.child("rPr"));
                 let color = cu.paragraphs.iter().flat_map(|p| &p.runs).find_map(|r| if let Run::Text(_, l) = r { l.color } else { None });
@@ -1080,6 +1088,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         f.look.held = s.child("nvGraphicFramePr").map(super::look::locks_of).unwrap_or_default();
         f.look.ratio = s.child("nvGraphicFramePr").is_some_and(super::look::ratio_of).then_some(true);
         f.extras = s.child("nvGraphicFramePr").map(super::extras::read_shape).unwrap_or_default();
+        self.keep(s, part, &mut f);
         let d = s.path(&["graphic", "graphicData"])?;
         if let Some(t) = d.child("tbl") {
             let tb = self.table(t, c, &part.rels);
@@ -1177,13 +1186,14 @@ impl<'z, 'b> Reader<'z, 'b> {
                 }
                 if let Some(p) = tc.child("tcPr") {
                     self.hatch_actual = super::extras::cell_hatch(p);
+                    ce.own = ppt_kept::of(&ppt_kept::CELL, Some(p));
                     ce.fill = self.fill(p, c, rels, None);
                     let m = |k: &str, d: i64| p.num::<i64>(k).unwrap_or(d);
                     ce.body.margins = Some([m("marL", 91_440), m("marT", 45_720), m("marR", 91_440), m("marB", 45_720)]);
                     ce.body.anchor = p.attr("anchor").map(anchor);
                     turned(p, &mut ce.body);
                     if ["lnTlToBr", "lnBlToTr"].iter().any(|k| p.child(k).and_then(|l| self.line(l, c, None)).is_some_and(|l| l.color.is_some())) {
-                        self.p.warnings.insert("las líneas diagonales de las celdas se pierden".into());
+                        self.p.warnings.insert("las líneas diagonales de las celdas se guardan, pero otros programas no las enseñan".into());
                     }
                     for (i, k) in ["lnL", "lnR", "lnT", "lnB"].iter().enumerate() {
                         ce.borders[i] = p.child(k).and_then(|l| self.line(l, c, None));
@@ -1218,6 +1228,8 @@ impl<'z, 'b> Reader<'z, 'b> {
         }
         let _ = class;
         let mut lists: Vec<Node> = tx.child("lstStyle").cloned().into_iter().collect();
+        // What these say of their own is of the layout and the master.
+        let of_shape = lists.len();
         lists.extend(inherited.iter().cloned());
         let mut general: Vec<Node> = vec![];
         if loose {
@@ -1238,24 +1250,37 @@ impl<'z, 'b> Reader<'z, 'b> {
                     base.color = shape_color;
                 }
                 if let Some(x) = l.child(&k) {
-                    let q = self.ppr(x, c);
+                    let mut q = self.ppr(x, c);
+                    let mut l = self.letter(x.child("defRPr"), c, None);
+                    if i < of_shape {
+                        ppt_kept::join(&ppt_kept::PARAGRAPH, &mut para.own, &q.own);
+                    } else {
+                        (q.own, l.own) = (None, None);
+                    }
                     para.overlay(&q);
-                    base.overlay(&self.letter(x.child("defRPr"), c, None));
+                    base.overlay(&l);
                 }
             }
             if base.color.is_none() {
                 base.color = shape_color;
             }
             para.end = self.letter(p.child("endParaRPr"), c, None);
+            ppt_kept::join(&ppt_kept::LETTERS, &mut para.end.own, &base.own);
             para.end.overlay(&base);
             for r in &p.children {
                 match &*r.name {
                     "r" => {
                         let click = r.child("rPr").and_then(|x| x.child("hlinkClick")).and_then(|h| self.link(&c.slide.as_ref()?.rels, h));
                         let mut l = self.letter(r.child("rPr"), c, click);
-                        if r.child("rPr").is_some_and(|x| x.child("hlinkMouseOver").is_some()) {
-                            self.lost_action();
+                        let rels = c.slide.as_ref().map(|s| s.clone());
+                        l.own = match (r.child("rPr"), rels) {
+                            (Some(x), Some(s)) => ppt_kept::from_pptx(&ppt_kept::LETTERS, x, &mut |h| self.link(&s.rels, h)),
+                            _ => None,
+                        };
+                        if l.own.as_ref().is_some_and(|o| o.contains("<a:hlinkMouseOver")) {
+                            self.odd_action();
                         }
+                        ppt_kept::join(&ppt_kept::LETTERS, &mut l.own, &base.own);
                         if l.link.is_some() {
                             // That of the theme, unless the link says that the one of the text goes.
                             let own = r.child("rPr").is_some_and(ooxml::link::own_colour);
@@ -1274,11 +1299,13 @@ impl<'z, 'b> Reader<'z, 'b> {
                     }
                     "br" => {
                         let mut l = self.letter(r.child("rPr"), c, None);
+                        ppt_kept::join(&ppt_kept::LETTERS, &mut l.own, &base.own);
                         l.overlay(&base);
                         para.runs.push(Run::Break(l));
                     }
                     "fld" => {
                         let mut l = self.letter(r.child("rPr"), c, None);
+                        ppt_kept::join(&ppt_kept::LETTERS, &mut l.own, &base.own);
                         l.overlay(&base);
                         let t = r.child("t").map(|t| t.text.clone()).unwrap_or_default();
                         let field = match r.attr("type") {
@@ -1290,9 +1317,13 @@ impl<'z, 'b> Reader<'z, 'b> {
                             Some(k) => FILE_PARTS.iter().position(|p| p.0 == k).map(Field::File),
                             _ => None,
                         };
+                        // Any other that follows the clock is today's date for the rest of the programs.
+                        if let (Some(Field::Date(n) | Field::Hour(n)), Some(x)) = (&field, r.attr("type")) {
+                            l.own = ppt_kept::with_field(&l.own, Some(x).filter(|x| *x != format!("datetime{n}")));
+                        }
                         para.runs.push(match field {
                             Some(k) => Run::Field(k, t, l),
-                            None => Run::Text(t, l),
+                            None => Run::Text(t, Char { own: ppt_kept::with_field(&l.own, r.attr("type")), ..l }),
                         });
                     }
                     _ => {
@@ -1314,18 +1345,40 @@ impl<'z, 'b> Reader<'z, 'b> {
     }
 
     fn link(&mut self, rels: &HashMap<String, Rel>, h: &Node) -> Option<String> {
-        let link = super::links::from_pptx(h, |id| rels.get(id).map(|r| (r.target.clone(), r.external)), |part| self.slide_parts.iter().position(|p| p == part));
-        if h.child("snd").is_some() {
-            self.p.warnings.insert("los sonidos de las acciones al hacer clic no se guardan en ODP".into());
+        let link = super::links::from_pptx(h, |id| rels.get(id).map(|r| (r.target.clone(), r.external)), |part| self.slide_parts.iter().position(|p| p == part)).or_else(|| super::links::custom_show(h, &self.shows));
+        if link.as_deref().is_some_and(super::links::odd) {
+            self.odd_action();
+        }
+        let sound = h.child("snd").map(|e| self.sound(rels, e.rel("embed")?, e.attr("name").unwrap_or_default()));
+        if sound == Some(None) {
+            self.p.warnings.insert("los sonidos que están fuera del archivo no se convierten".into());
         }
         // That of a video plays it.
         if link.is_none() && !matches!(h.attr("action"), Some("ppaction://media" | "ppaction://noaction")) {
-            self.lost_action();
+            self.p.warnings.insert("algunos enlaces que no se entienden se pierden".into());
         }
-        link
+        if h.attr("action") == Some("ppaction://media") {
+            return link;
+        }
+        super::links::ways_from_pptx(link, h, sound.flatten())
     }
-    fn lost_action(&mut self) {
-        self.p.warnings.insert("algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)".into());
+    fn odd_action(&mut self) {
+        self.p.warnings.insert("las acciones al pasar el ratón y las de macros, programas o pases personalizados se guardan, pero otros programas no las hacen".into());
+    }
+    /// What only PowerPoint says of an object.
+    fn keep(&mut self, s: &Node, part: &Part, f: &mut Shape) {
+        if self.of_text {
+            return;
+        }
+        let Some(mut own) = ppt_kept::of_object(s, &mut |h| self.link(&part.rels, h)) else { return };
+        if own.contains("<a:hlinkHover") {
+            self.odd_action();
+        }
+        // The one of its group does not go with it.
+        if own.contains("<a:grpFill/>") && !matches!(self.group_fill, Some(Fill::Solid(_) | Fill::Gradient(_) | Fill::Trama(_))) {
+            own = own.replace("<a:grpFill/>", "").into();
+        }
+        f.extras.push((super::extras::OWN.into(), own.to_string()));
     }
 
     fn ppr(&mut self, p: &Node, c: &Layers) -> Paragraph {
@@ -1383,6 +1436,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                 };
                 l.all_items("tab").take(MAX_TABS).filter_map(|t| Some((t.num::<Emu>("pos")?, kind(t)))).collect()
             }),
+            own: ppt_kept::of(&ppt_kept::PARAGRAPH, Some(p)),
             ..Default::default()
         }
     }
@@ -1433,6 +1487,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             asian: other("ea"),
             complex: other("cs"),
             more: super::letters::from_pptx(r),
+            own: ppt_kept::of(&ppt_kept::LETTERS, Some(r)),
         }
     }
 }
@@ -1677,7 +1732,7 @@ fn transition(t: &Node) -> Option<Transition> {
     if name.is_empty() && auto_ms.is_none() && !no_click {
         return None;
     }
-    Some(Transition { name, attrs, smil: None, dur_ms, auto_ms, no_click, clicks: vec![], sound: None, sound_loops: false })
+    Some(Transition { name, attrs, smil: None, dur_ms, auto_ms, no_click, clicks: vec![], sound: None, sound_loops: false, sound_ends: false })
 }
 
 /// Node that contains another one, to read a loose fill as if it were `spPr`.

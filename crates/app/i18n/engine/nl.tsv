@@ -69,11 +69,6 @@ Los bordes que solo están en la primera página de una sección, o en todas men
 los sonidos al hacer clic se pierden	de geluiden bij klikken gaan verloren
 los párrafos distribuidos de lado a lado quedan justificados	van kant tot kant verdeelde alinea's worden uitgevuld
 los degradados que no salen del centro cambian un poco	kleurverlopen die niet vanuit het midden beginnen veranderen iets
-las líneas y las letras en degradado quedan de un solo color	lijnen en letters met kleurverloop krijgen één kleur
-las líneas dobles o triples quedan sencillas	dubbele of driedubbele lijnen worden enkel
-la opción de no poner fecha, pie y número en las diapositivas de título nuevas se pierde	de optie om datum, voettekst en nummer weg te laten op nieuwe titeldia's gaat verloren
-el color del subrayado se pierde	de kleur van de onderstreping gaat verloren
-el color del lápiz de la presentación se pierde	de penkleur van de presentatie gaat verloren
 el documento ya está protegido	het document is al beveiligd
 el documento no está protegido	het document is niet beveiligd
 el documento está protegido: solo se pueden poner comentarios	het document is beveiligd: alleen opmerkingen zijn toegestaan
@@ -1053,7 +1048,6 @@ Las referencias a notas que no existen se guardan en ODT como texto.	Verwijzinge
 El espacio entre las celdas de una tabla no se guarda en RTF.	De ruimte tussen de cellen van een tabel wordt niet opgeslagen in RTF.
 algunas transiciones se cambian por un fundido	sommige overgangen worden vervangen door vervagen
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	sommige effecten gaan verloren (weerspiegelingen, schuine randen, binnenschaduwen of tweekleurige afbeeldingen)
-las líneas diagonales de las celdas se pierden	de diagonale lijnen van cellen gaan verloren
 hay imágenes que no se muestran: entre todas ocupan demasiado	sommige afbeeldingen worden niet getoond: samen zijn ze te groot
 El mínimo es mayor que el máximo	Het minimum is groter dan het maximum
 Los controles de esta hoja no se pueden cambiar aquí	De besturingselementen van dit blad kunnen hier niet worden gewijzigd
@@ -1382,7 +1376,6 @@ ese nombre no vale para un estilo	die naam is niet geschikt voor een stijl
 los estilos de objeto solo los ve RustyOffice: en otros programas las formas conservan su aspecto, pero no el estilo	alleen RustyOffice ziet de objectstijlen: in andere programma’s behouden de vormen hun uiterlijk, maar niet de stijl
 no caben más estilos	er is geen plaats voor meer stijlen
 un estilo no puede llevar una imagen de relleno	een stijl kan geen afbeelding als opvulling hebben
-los sonidos de las acciones al hacer clic no se guardan en ODP	de geluiden van klikacties worden niet in ODP opgeslagen
 los márgenes no dejan sitio en la página	de marges laten geen ruimte over op de pagina
 lo copiado es demasiado grande para conservar su formato	het gekopieerde is te groot om de opmaak te behouden
 el documento está protegido: solo se puede cambiar lo que está marcado	het document is beveiligd: alleen wat gemarkeerd is kan worden gewijzigd
@@ -1400,3 +1393,11 @@ Los bordes triples y ondulados se guardan en ODT, pero otros programas los ense�
 Los bordes y las tabulaciones de barra se guardan en ODT, pero otros programas no los enseñan.	Balkranden en balktabs worden in ODT opgeslagen, maar andere programma's tonen ze niet.
 Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) se guardan en ODT, pero otros programas no los enseñan.	Effecten van letters (gloed, gekleurde schaduw, weerspiegeling, omtrek en kleurverloop) worden in ODT opgeslagen, maar andere programma's tonen ze niet.
 Los estilos de tabla se guardan en ODT como el formato de cada celda.	Tabelstijlen worden in ODT opgeslagen als de opmaak van elke cel.
+algunos efectos se guardan, pero otros programas no los enseñan (reflejos, relieves, sombras interiores o imágenes en dos tonos)	sommige effecten worden opgeslagen, maar andere programma's tonen ze niet (weerspiegelingen, schuine randen, binnenschaduwen of tweekleurige afbeeldingen)
+algunos enlaces que no se entienden se pierden	sommige koppelingen die niet worden begrepen gaan verloren
+las acciones al pasar el ratón y las de macros, programas o pases personalizados se guardan, pero otros programas no las hacen	acties bij het aanwijzen met de muis en die van macro's, programma's of aangepaste voorstellingen worden opgeslagen, maar andere programma's voeren ze niet uit
+las líneas diagonales de las celdas se guardan, pero otros programas no las enseñan	de diagonale lijnen van cellen worden opgeslagen, maar andere programma's tonen ze niet
+las letras rellenas con una imagen quedan de un solo color	letters die met een afbeelding zijn gevuld krijgen één kleur
+las líneas dobles o triples se guardan, pero otros programas las enseñan sencillas	dubbele of driedubbele lijnen worden opgeslagen, maar andere programma's tonen ze enkel
+las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	lijnen en letters met een kleurverloop of patroon worden opgeslagen, maar andere programma's tonen ze in één kleur
+los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	verdeelde alinea's worden opgeslagen, maar andere programma's tonen ze uitgevuld

@@ -2,6 +2,7 @@
 use super::dom::{self, El, Node};
 use super::geometry::{self, Calc};
 use super::language::Lang;
+use super::ppt_kept::{self, Own, Rule};
 use super::tips::LineSaid;
 use super::model::*;
 use ooxml::light_sort::LightSort as _;
@@ -44,6 +45,10 @@ struct Odp<'a, 'b> {
     paras: RefCell<HashMap<String, (u32, u32)>>,
     /// Media of the pictures used as bullets, by the address the file gives them.
     bullets: HashMap<&'a str, usize>,
+    /// Those of the sounds of the links, the same way.
+    sounds: HashMap<&'a str, usize>,
+    /// What only PowerPoint says, already read.
+    owns: RefCell<HashMap<&'a str, Own>>,
     /// The name of each page, for the links to them.
     pages: Vec<String>,
     /// Unit of the first dimension line that says one.
@@ -122,7 +127,7 @@ pub(super) fn settle_theme(root: &mut El, themes: &[[u32; 12]]) {
 
 /// The styles and definitions that the shapes use.
 fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 'b> {
-    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), data: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), author: None, zip: RefCell::new(z), charts: Default::default(), objects_inside: Default::default(), formulas: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), bullets: HashMap::new(), pages: vec![], unit: Default::default(), exact_borders: false, ours: false };
+    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), data: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), author: None, zip: RefCell::new(z), charts: Default::default(), objects_inside: Default::default(), formulas: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), bullets: HashMap::new(), sounds: HashMap::new(), owns: Default::default(), pages: vec![], unit: Default::default(), exact_borders: false, ours: false };
     for (root, style_scope) in [(styles, 1u8), (content, 0u8)] {
         for f in root.all_items("office:font-face-decls").flat_map(|d| d.all_items("style:font-face")) {
             if let (Some(n), Some(family)) = (f.attr("style:name"), f.attr("svg:font-family")) {
@@ -202,6 +207,20 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             root.all_items(part).for_each(|s| o.bullet_pictures(s, 0, &mut p));
         }
     }
+    if o.zip.borrow().names.iter().any(|n| super::media::is_sound_path(n)) {
+        let mut found = vec![];
+        for root in [content, styles] {
+            super::links::sounds(root, 0, &mut |h| found.push(h));
+        }
+        for h in found {
+            match internal_part(&super::media::unhref(h), &o.zip.borrow().names) {
+                Some(x) => _ = o.sounds.insert(h, p.sound(&x, &super::media::file_name(h))),
+                None => _ = p.warnings.insert("los sonidos que están fuera del archivo no se convierten".into()),
+            }
+        }
+    }
+    let own = |rule: &Rule, k: &str| ppt_kept::from_odf(rule, pres_el.attr(k));
+    p.own = [own(&ppt_kept::PRESENTATION, "ro:ppt"), own(&ppt_kept::PROPERTIES, "ro:ppt-show"), own(&ppt_kept::VIEW, "ro:ppt-view")];
     let all: Vec<&El> = styles.all_items("office:styles").flat_map(|s| s.elems()).collect();
     p.object_styles = super::object_styles::from_odf(all.into_iter(), &|n| o.common.get(&("graphic", n)).copied(), |e| o.shape(e, Scope::Styles, &mut p));
     // Masters.
@@ -249,7 +268,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             break;
         }
         let (master, size) = page_places.pages.get(i).copied().unwrap_or_default();
-        let mut l = Slide { master, size, name: pg.attr("draw:name").filter(|n| !is_auto_name(n) && pg.attr("ro:title") != Some(n)).map(String::from), section: pg.attr("ro:section").map(|s| s.chars().take(200).collect()), show_master_shapes: true, ..Default::default() };
+        let mut l = Slide { master, size, name: pg.attr("draw:name").filter(|n| !is_auto_name(n) && pg.attr("ro:title") != Some(n)).map(String::from), section: pg.attr("ro:section").map(|s| s.chars().take(200).collect()), show_master_shapes: true, own: ppt_kept::from_odf(&ppt_kept::SLIDE, pg.attr("ro:ppt")), ..Default::default() };
         let mut morph = None;
         if let Some(e) = pg.attr("draw:style-name").and_then(|n| o.auto_c.get(&("drawing-page", n))) {
             let dp = e.child("style:drawing-page-properties");
@@ -285,6 +304,9 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             if a("presentation:transition-type") == Some("automatic") {
                 let auto = a("presentation:duration").and_then(duration_ms).unwrap_or(0);
                 l.transition.get_or_insert_with(|| Transition::default()).auto_ms = Some(auto);
+            }
+            if a("ro:sound-ends") == Some("true") {
+                l.transition.get_or_insert_with(Transition::default).sound_ends = true;
             }
             if a("ro:click") == Some("false") {
                 l.transition.get_or_insert_with(Transition::default).no_click = true;
@@ -350,7 +372,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
                 t.dur_ms = f.attr("smil:dur").and_then(duration_ms).or(l.transition.as_ref().and_then(|x| x.dur_ms));
                 t.auto_ms = l.transition.as_ref().and_then(|x| x.auto_ms);
                 t.no_click = l.transition.as_ref().is_some_and(|x| x.no_click);
-                (t.sound, t.clicks) = l.transition.take().map(|x| (x.sound, x.clicks)).unwrap_or_default();
+                (t.sound, t.clicks, t.sound_loops, t.sound_ends) = l.transition.take().map(|x| (x.sound, x.clicks, x.sound_loops, x.sound_ends)).unwrap_or_default();
                 l.transition = Some(t);
             }
         }
@@ -699,6 +721,17 @@ impl<'a, 'b> Odp<'a, 'b> {
         }
     }
 
+    /// What only PowerPoint says, in the nearest of the styles that says something. Not in those of a master.
+    fn own(&self, rule: &Rule, c: &[&'a El], kind: &str, common: bool) -> Own {
+        let masters = |e: &El| e.attr("style:family").and_then(|f| Some((f, e.attr("style:name")?))).is_some_and(|(f, n)| (f == "presentation" || n == "standard") && self.named(f, e));
+        let s = c.iter().filter(|e| common || !masters(e)).find_map(|e| e.child(kind)?.attr("ro:ppt"))?;
+        self.owns.borrow_mut().entry(s).or_insert_with(|| ppt_kept::from_odf(rule, Some(s))).clone()
+    }
+    /// What a click on something with this link does, with how it is.
+    fn click(&self, link: Option<String>, e: &El) -> Option<String> {
+        super::links::ways_from_odf(link, e, &mut |h| self.sounds.get(h).copied())
+    }
+
     fn fill(&self, c: &[&El], kind: &str, p: &mut Pres) -> Option<Fill> {
         self.fill_or(c, kind, p, None)
     }
@@ -849,7 +882,7 @@ impl<'a, 'b> Odp<'a, 'b> {
     fn master(&self, m: &El, p: &mut Pres) -> Master {
         let name = m.attr("style:name").unwrap_or(ooxml::word("Predeterminado"));
         let visible = m.attr("style:display-name").map(String::from).unwrap_or_else(|| decode(name));
-        let mut master_def = Master { name: visible, ..Default::default() };
+        let mut master_def = Master { name: visible, own: ppt_kept::from_odf(&ppt_kept::MASTER, m.attr("ro:ppt")), ..Default::default() };
         if let Some(e) = m.attr("draw:style-name").and_then(|n| self.style("drawing-page", n, Scope::Styles)) {
             master_def.background = self.fill(&[e], "style:drawing-page-properties", p);
         }
@@ -866,6 +899,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             let c = self.string("presentation", Some(&format!("{name}-{suffix}")), Scope::Styles, true);
             let mut n = para_props(&c);
             n.end = self.letter(&c);
+            (n.own, n.end.own) = (self.own(&ppt_kept::PARAGRAPH, &c, "style:paragraph-properties", true), self.own(&ppt_kept::LETTERS, &c, "style:text-properties", true));
             n
         };
         master_def.title = level("title");
@@ -886,6 +920,8 @@ impl<'a, 'b> Odp<'a, 'b> {
         let c = self.string("graphic", Some("standard"), Scope::Styles, true);
         master_def.other = para_props(&c);
         master_def.other.end = self.letter(&c);
+        master_def.other.own = self.own(&ppt_kept::PARAGRAPH, &c, "style:paragraph-properties", true);
+        master_def.other.end.own = self.own(&ppt_kept::LETTERS, &c, "style:text-properties", true);
         // A drawing has no styles for a title or an outline: its letters, those of the theme too, are the ordinary ones,
         // and not those of the style LibreOffice writes for when there is no other.
         if !self.common.contains_key(&("presentation", &*format!("{name}-outline1"))) {
@@ -915,7 +951,8 @@ impl<'a, 'b> Odp<'a, 'b> {
         master_def
     }
 
-    fn letter(&self, c: &[&El]) -> Char {
+    fn letter(&self, c: &[&'a El]) -> Char {
+        let own = self.own(&ppt_kept::LETTERS, c, "style:text-properties", false);
         let t = "style:text-properties";
         let a = |k: &str| prop(c, t, k);
         // The nearest style that says one: LibreOffice names the family in those with a name, and only the font in the rest.
@@ -963,6 +1000,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             asian: None,
             complex: None,
             more: None,
+            own,
         };
         c.more = super::letters::from_odf(a, &c);
         c
@@ -987,7 +1025,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                     let mut f = Shape::fresh(Kind::Group(vec![]));
                     f.name = e.attr("draw:name").unwrap_or("").into();
                     f.id = id_odf(e).map(|i| self.id(i));
-                    f.click = super::links::from_listeners(e, &self.pages);
+                    f.click = self.click(super::links::from_listeners(e, &self.pages), e);
+                    f.extras.extend(ppt_kept::object_from_odf(e.attr("ro:ppt")).map(|v| (super::extras::OWN.into(), v.to_string())));
                     labels(e, &mut f);
                     let style = self.string("graphic", e.attr("draw:style-name"), style_scope, true);
                     f.look.held = super::look::held_from_odf(prop(&style, "style:graphic-properties", "style:protect"));
@@ -1005,7 +1044,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                 "draw:a" => {
                     let n = o.len();
                     self.shapes(e, style_scope, p, o, depth + 1);
-                    let link = super::links::from_a(e, &self.pages);
+                    let link = self.click(super::links::from_a(e, &self.pages), e);
                     o[n..].iter_mut().filter(|f| f.click.is_none()).for_each(|f| f.click = link.clone());
                 }
                 "dr3d:scene" => {
@@ -1125,7 +1164,8 @@ impl<'a, 'b> Odp<'a, 'b> {
         if let Some(t) = super::look::tint(|k| prop(&custom, "style:graphic-properties", k)).filter(|_| e.child("draw:image").is_some()) {
             f.extras.push((super::extras::TINT.into(), t));
         }
-        f.click = super::links::from_listeners(e, &self.pages);
+        f.click = self.click(super::links::from_listeners(e, &self.pages), e);
+        f.extras.extend(ppt_kept::object_from_odf(e.attr("ro:ppt")).map(|v| (super::extras::OWN.into(), v.to_string())));
         let shape_list = e
             .attr("draw:style-name")
             .and_then(|n| self.style("graphic", n, style_scope))
@@ -1536,6 +1576,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     }
                     let mut ce = Cell { cols: 1, rows: 1, ..Default::default() };
                     ce.covered = c.is("table:covered-table-cell");
+                    ce.own = ppt_kept::from_odf(&ppt_kept::CELL, c.attr("ro:ppt"));
                     ce.cols = c.attr("table:number-columns-spanned").and_then(|v| v.parse().ok()).unwrap_or(1u32).clamp(1, 200);
                     ce.rows = c.attr("table:number-rows-spanned").and_then(|v| v.parse().ok()).unwrap_or(1u32).clamp(1, 1000);
                     ce.fill = self.fill_or(&style_chain, "style:graphic-properties", p, unsaid);
@@ -1631,6 +1672,7 @@ impl<'a, 'b> Odp<'a, 'b> {
         let style_chain = self.string("paragraph", e.attr("text:style-name"), b.scope, true);
         let style_chain: Vec<&El> = style_chain.into_iter().filter(|x| !x.is("style:default-style")).collect();
         let mut p = para_props(&style_chain);
+        p.own = self.own(&ppt_kept::PARAGRAPH, &style_chain, "style:paragraph-properties", false);
         let mut all: Vec<&El> = style_chain.clone();
         all.extend(b.string.iter().copied());
         p.overlay(&para_props(&b.string));
@@ -1708,7 +1750,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                         self.runs(x, &l, link, o, space, depth + 1, style_scope);
                     }
                     "text:a" => {
-                        let h = super::links::from_a(x, &self.pages);
+                        let h = self.click(super::links::from_a(x, &self.pages), x);
                         self.runs(x, letter, h.as_deref().or(link), o, space, depth + 1, style_scope);
                     }
                     "text:s" => {
@@ -2310,6 +2352,31 @@ fn para_props(c: &[&El]) -> Paragraph {
     }
 }
 
+/// The kind of number of PPTX for a format of ODF, with what goes before and after.
+fn numbered(f: &str, pre: &str, suf: &str) -> String {
+    let base = match f {
+        "a" => "alphaLc",
+        "A" => "alphaUc",
+        "i" => "romanLc",
+        "I" => "romanUc",
+        f if f.starts_with('\u{2460}') => "circleNumDb",
+        _ => "arabic",
+    };
+    let end = match (pre, suf) {
+        _ if base == "circleNumDb" => "Plain",
+        ("(", ")") => "ParenBoth",
+        (_, ")") => "ParenR",
+        (_, "") if base == "arabic" => "Plain",
+        _ => "Period",
+    };
+    format!("{base}{end}")
+}
+/// Whether ODF says that kind of number, and not only one like it.
+pub(super) fn says_number(kind: &str) -> bool {
+    let (f, pre, suf) = super::write_odp::numbering(kind);
+    numbered(f, pre, suf) == kind
+}
+
 /// Bullet, left margin and indent of one level (0-based) of a list style.
 fn bullet(l: &El, level: usize, o: &Odp<'_, '_>) -> (Option<Bullet>, Option<Emu>, Option<Emu>) {
     let n = (level + 1).to_string();
@@ -2343,22 +2410,7 @@ fn bullet(l: &El, level: usize, o: &Odp<'_, '_>) -> (Option<Bullet>, Option<Emu>
             } else {
                 let suf = x.attr("style:num-suffix").unwrap_or("");
                 let pre = x.attr("style:num-prefix").unwrap_or("");
-                let base = match f {
-                    "a" => "alphaLc",
-                    "A" => "alphaUc",
-                    "i" => "romanLc",
-                    "I" => "romanUc",
-                    f if f.starts_with('\u{2460}') => "circleNumDb",
-                    _ => "arabic",
-                };
-                let end = match (pre, suf) {
-                    _ if base == "circleNumDb" => "Plain",
-                    ("(", ")") => "ParenBoth",
-                    (_, ")") => "ParenR",
-                    (_, "") if base == "arabic" => "Plain",
-                    _ => "Period",
-                };
-                Bullet::Num { kind: format!("{base}{end}"), start: x.attr("text:start-value").and_then(|v| v.parse().ok()).unwrap_or(1), color: col, size: size.filter(|s| *s != BulletSize::Part(1.)) }
+                Bullet::Num { kind: numbered(f, pre, suf), start: x.attr("text:start-value").and_then(|v| v.parse().ok()).unwrap_or(1), color: col, size: size.filter(|s| *s != BulletSize::Part(1.)) }
             }
         }
         "text:list-level-style-image" => match x.attr("xlink:href").and_then(|h| o.bullets.get(h)) {

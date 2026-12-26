@@ -69,11 +69,6 @@ Los bordes que solo están en la primera página de una sección, o en todas men
 los sonidos al hacer clic se pierden	os sons ao facer clic pérdense
 los párrafos distribuidos de lado a lado quedan justificados	os parágrafos distribuídos de lado a lado quedan xustificados
 los degradados que no salen del centro cambian un poco	os degradados que non saen do centro cambian un pouco
-las líneas y las letras en degradado quedan de un solo color	as liñas e as letras en degradado quedan dunha soa cor
-las líneas dobles o triples quedan sencillas	as liñas dobres ou triplas quedan simples
-la opción de no poner fecha, pie y número en las diapositivas de título nuevas se pierde	a opción de non poñer data, pé e número nas diapositivas de título novas pérdese
-el color del subrayado se pierde	a cor do subliñado pérdese
-el color del lápiz de la presentación se pierde	a cor do lapis da presentación pérdese
 el documento ya está protegido	o documento xa está protexido
 el documento no está protegido	o documento non está protexido
 el documento está protegido: solo se pueden poner comentarios	o documento está protexido: só se poden poñer comentarios
@@ -1053,7 +1048,6 @@ Las referencias a notas que no existen se guardan en ODT como texto.	As referenc
 El espacio entre las celdas de una tabla no se guarda en RTF.	O espazo entre as celas dunha táboa non se garda en RTF.
 algunas transiciones se cambian por un fundido	algunhas transicións cámbianse por un esvaecemento
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	algúns efectos pérdense (reflexos, relevos, sombras interiores ou imaxes en dous tons)
-las líneas diagonales de las celdas se pierden	as liñas diagonais das celas pérdense
 hay imágenes que no se muestran: entre todas ocupan demasiado	hai imaxes que non se mostran: entre todas ocupan demasiado
 El mínimo es mayor que el máximo	O mínimo é maior ca o máximo
 Los controles de esta hoja no se pueden cambiar aquí	Os controis desta folla non se poden cambiar aquí
@@ -1382,7 +1376,6 @@ ese nombre no vale para un estilo	ese nome non vale para un estilo
 los estilos de objeto solo los ve RustyOffice: en otros programas las formas conservan su aspecto, pero no el estilo	os estilos de obxecto só os ve RustyOffice: noutros programas as formas conservan o seu aspecto, pero non o estilo
 no caben más estilos	non caben máis estilos
 un estilo no puede llevar una imagen de relleno	un estilo non pode levar unha imaxe de recheo
-los sonidos de las acciones al hacer clic no se guardan en ODP	os sons das accións ao facer clic non se gardan en ODP
 los márgenes no dejan sitio en la página	as marxes non deixan sitio na páxina
 lo copiado es demasiado grande para conservar su formato	o copiado é demasiado grande para conservar o seu formato
 el documento está protegido: solo se puede cambiar lo que está marcado	o documento está protexido: só se pode cambiar o que está marcado
@@ -1400,3 +1393,11 @@ Los bordes triples y ondulados se guardan en ODT, pero otros programas los ense�
 Los bordes y las tabulaciones de barra se guardan en ODT, pero otros programas no los enseñan.	Os bordos e as tabulacións de barra gárdanse en ODT, pero outros programas non os amosan.
 Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) se guardan en ODT, pero otros programas no los enseñan.	Os efectos das letras (brillo, sombra de cor, reflexo, contorno e degradado) gárdanse en ODT, pero outros programas non os amosan.
 Los estilos de tabla se guardan en ODT como el formato de cada celda.	Os estilos de táboa gárdanse en ODT como o formato de cada cela.
+algunos efectos se guardan, pero otros programas no los enseñan (reflejos, relieves, sombras interiores o imágenes en dos tonos)	algúns efectos gárdanse, pero outros programas non os amosan (reflexos, relevos, sombras interiores ou imaxes en dous tons)
+algunos enlaces que no se entienden se pierden	algunhas ligazóns que non se entenden pérdense
+las acciones al pasar el ratón y las de macros, programas o pases personalizados se guardan, pero otros programas no las hacen	as accións ao pasar o rato e as de macros, programas ou presentacións personalizadas gárdanse, pero outros programas non as fan
+las líneas diagonales de las celdas se guardan, pero otros programas no las enseñan	as liñas diagonais das celas gárdanse, pero outros programas non as amosan
+las letras rellenas con una imagen quedan de un solo color	as letras enchidas cunha imaxe quedan dunha soa cor
+las líneas dobles o triples se guardan, pero otros programas las enseñan sencillas	as liñas dobres ou triplas gárdanse, pero outros programas amósanas sinxelas
+las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	as liñas e as letras en degradado ou con trama gárdanse, pero outros programas amósanas dunha soa cor
+los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	os parágrafos distribuídos de lado a lado gárdanse, pero outros programas amósanos xustificados

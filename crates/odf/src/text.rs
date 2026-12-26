@@ -41,7 +41,7 @@ mod ruby;
 mod odt_read;
 mod typography;
 mod user_fields;
-mod word_kept;
+pub(crate) mod word_kept;
 #[cfg(test)]
 pub(crate) mod tests;
 #[cfg(test)]

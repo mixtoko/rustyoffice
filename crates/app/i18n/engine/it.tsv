@@ -73,11 +73,6 @@ Los bordes que solo están en la primera página de una sección, o en todas men
 los sonidos al hacer clic se pierden	i suoni al clic si perdono
 los párrafos distribuidos de lado a lado quedan justificados	i paragrafi distribuiti da lato a lato diventano giustificati
 los degradados que no salen del centro cambian un poco	le sfumature che non partono dal centro cambiano un po'
-las líneas y las letras en degradado quedan de un solo color	le linee e le lettere sfumate diventano di un solo colore
-las líneas dobles o triples quedan sencillas	le linee doppie o triple diventano semplici
-la opción de no poner fecha, pie y número en las diapositivas de título nuevas se pierde	l'opzione di non mettere data, piè di pagina e numero nelle nuove diapositive titolo si perde
-el color del subrayado se pierde	il colore della sottolineatura si perde
-el color del lápiz de la presentación se pierde	il colore della penna della presentazione si perde
 el documento ya está protegido	il documento è già protetto
 el documento no está protegido	il documento non è protetto
 el documento está protegido: solo se pueden poner comentarios	il documento è protetto: si possono solo aggiungere commenti
@@ -1073,7 +1068,6 @@ Las referencias a notas que no existen se guardan en ODT como texto.	I riferimen
 El espacio entre las celdas de una tabla no se guarda en RTF.	Lo spazio tra le celle di una tabella non viene salvato in RTF.
 algunas transiciones se cambian por un fundido	alcune transizioni vengono sostituite con una dissolvenza
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	alcuni effetti vanno persi (riflessi, smussi, ombre interne o immagini a due tonalità)
-las líneas diagonales de las celdas se pierden	le linee diagonali delle celle vanno perse
 hay imágenes que no se muestran: entre todas ocupan demasiado	alcune immagini non vengono mostrate: insieme occupano troppo
 El mínimo es mayor que el máximo	Il minimo è maggiore del massimo
 Los controles de esta hoja no se pueden cambiar aquí	I controlli di questo foglio non si possono modificare qui
@@ -1402,7 +1396,6 @@ ese nombre no vale para un estilo	quel nome non va bene per uno stile
 los estilos de objeto solo los ve RustyOffice: en otros programas las formas conservan su aspecto, pero no el estilo	solo RustyOffice vede gli stili oggetto: in altri programmi le forme mantengono l’aspetto, ma non lo stile
 no caben más estilos	non c’è posto per altri stili
 un estilo no puede llevar una imagen de relleno	uno stile non può avere un’immagine di riempimento
-los sonidos de las acciones al hacer clic no se guardan en ODP	i suoni delle azioni al clic non vengono salvati in ODP
 los márgenes no dejan sitio en la página	i margini non lasciano spazio nella pagina
 lo copiado es demasiado grande para conservar su formato	ciò che è stato copiato è troppo grande per mantenerne la formattazione
 el documento está protegido: solo se puede cambiar lo que está marcado	il documento è protetto: si può modificare solo ciò che è evidenziato
@@ -1420,3 +1413,11 @@ Los bordes triples y ondulados se guardan en ODT, pero otros programas los ense�
 Los bordes y las tabulaciones de barra se guardan en ODT, pero otros programas no los enseñan.	I bordi e le tabulazioni a barra vengono salvati in ODT, ma altri programmi non li mostrano.
 Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) se guardan en ODT, pero otros programas no los enseñan.	Gli effetti delle lettere (bagliore, ombra colorata, riflesso, contorno e sfumatura) vengono salvati in ODT, ma altri programmi non li mostrano.
 Los estilos de tabla se guardan en ODT como el formato de cada celda.	Gli stili di tabella vengono salvati in ODT come formato di ogni cella.
+algunos efectos se guardan, pero otros programas no los enseñan (reflejos, relieves, sombras interiores o imágenes en dos tonos)	alcuni effetti vengono salvati, ma altri programmi non li mostrano (riflessi, smussi, ombre interne o immagini a due tonalità)
+algunos enlaces que no se entienden se pierden	alcuni collegamenti non riconosciuti vanno persi
+las acciones al pasar el ratón y las de macros, programas o pases personalizados se guardan, pero otros programas no las hacen	le azioni al passaggio del mouse e quelle di macro, programmi o presentazioni personalizzate vengono salvate, ma altri programmi non le eseguono
+las líneas diagonales de las celdas se guardan, pero otros programas no las enseñan	le linee diagonali delle celle vengono salvate, ma altri programmi non le mostrano
+las letras rellenas con una imagen quedan de un solo color	le lettere riempite con un’immagine restano di un solo colore
+las líneas dobles o triples se guardan, pero otros programas las enseñan sencillas	le linee doppie o triple vengono salvate, ma altri programmi le mostrano singole
+las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	le linee e le lettere con sfumatura o motivo vengono salvate, ma altri programmi le mostrano di un solo colore
+los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	i paragrafi distribuiti da un lato all’altro vengono salvati, ma altri programmi li mostrano giustificati

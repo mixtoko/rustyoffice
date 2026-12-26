@@ -6,7 +6,7 @@ use ooxml::xml::Node;
 use std::fmt::Write;
 
 /// Custom shows and slides per show kept, at most.
-const MAX_SHOWS: usize = 200;
+pub(super) const MAX_SHOWS: usize = 200;
 const MAX_SLIDES: usize = 5000;
 /// The longest pause between repetitions, in seconds.
 const MAX_PAUSE: u32 = 3600;

@@ -73,11 +73,6 @@ Los bordes que solo están en la primera página de una sección, o en todas men
 los sonidos al hacer clic se pierden	els sons en fer clic es perden
 los párrafos distribuidos de lado a lado quedan justificados	els paràgrafs distribuïts de banda a banda queden justificats
 los degradados que no salen del centro cambian un poco	els degradats que no surten del centre canvien una mica
-las líneas y las letras en degradado quedan de un solo color	les línies i les lletres en degradat queden d'un sol color
-las líneas dobles o triples quedan sencillas	les línies dobles o triples queden senzilles
-la opción de no poner fecha, pie y número en las diapositivas de título nuevas se pierde	l'opció de no posar data, peu i número a les diapositives de títol noves es perd
-el color del subrayado se pierde	el color del subratllat es perd
-el color del lápiz de la presentación se pierde	el color del llapis de la presentació es perd
 el documento ya está protegido	el document ja està protegit
 el documento no está protegido	el document no està protegit
 el documento está protegido: solo se pueden poner comentarios	el document està protegit: només s'hi poden posar comentaris
@@ -1073,7 +1068,6 @@ Las referencias a notas que no existen se guardan en ODT como texto.	Les referè
 El espacio entre las celdas de una tabla no se guarda en RTF.	L'espai entre les cel·les d'una taula no es desa en RTF.
 algunas transiciones se cambian por un fundido	algunes transicions es canvien per un esvaïment
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	alguns efectes es perden (reflexos, relleus, ombres interiors o imatges en dos tons)
-las líneas diagonales de las celdas se pierden	les línies diagonals de les cel·les es perden
 hay imágenes que no se muestran: entre todas ocupan demasiado	hi ha imatges que no es mostren: entre totes ocupen massa
 El mínimo es mayor que el máximo	El mínim és més gran que el màxim
 Los controles de esta hoja no se pueden cambiar aquí	Els controls d'aquest full no es poden canviar aquí
@@ -1402,7 +1396,6 @@ ese nombre no vale para un estilo	aquest nom no val per a un estil
 los estilos de objeto solo los ve RustyOffice: en otros programas las formas conservan su aspecto, pero no el estilo	els estils d’objecte només els veu RustyOffice: en altres programes les formes conserven l’aspecte, però no l’estil
 no caben más estilos	no hi caben més estils
 un estilo no puede llevar una imagen de relleno	un estil no pot dur una imatge d’emplenament
-los sonidos de las acciones al hacer clic no se guardan en ODP	els sons de les accions en fer clic no es desen en ODP
 los márgenes no dejan sitio en la página	els marges no deixen lloc a la pàgina
 lo copiado es demasiado grande para conservar su formato	el que s'ha copiat és massa gran per conservar-ne el format
 el documento está protegido: solo se puede cambiar lo que está marcado	el document està protegit: només es pot canviar el que està marcat
@@ -1420,3 +1413,11 @@ Los bordes triples y ondulados se guardan en ODT, pero otros programas los ense�
 Los bordes y las tabulaciones de barra se guardan en ODT, pero otros programas no los enseñan.	Les vores i les tabulacions de barra es desen en ODT, però altres programes no les mostren.
 Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) se guardan en ODT, pero otros programas no los enseñan.	Els efectes de les lletres (brillantor, ombra de color, reflex, contorn i degradat) es desen en ODT, però altres programes no els mostren.
 Los estilos de tabla se guardan en ODT como el formato de cada celda.	Els estils de taula es desen en ODT com el format de cada cel·la.
+algunos efectos se guardan, pero otros programas no los enseñan (reflejos, relieves, sombras interiores o imágenes en dos tonos)	alguns efectes es desen, però altres programes no els mostren (reflexos, relleus, ombres interiors o imatges en dos tons)
+algunos enlaces que no se entienden se pierden	alguns enllaços que no s’entenen es perden
+las acciones al pasar el ratón y las de macros, programas o pases personalizados se guardan, pero otros programas no las hacen	les accions en passar el ratolí i les de macros, programes o presentacions personalitzades es desen, però altres programes no les fan
+las líneas diagonales de las celdas se guardan, pero otros programas no las enseñan	les línies diagonals de les cel·les es desen, però altres programes no les mostren
+las letras rellenas con una imagen quedan de un solo color	les lletres emplenades amb una imatge queden d’un sol color
+las líneas dobles o triples se guardan, pero otros programas las enseñan sencillas	les línies dobles o triples es desen, però altres programes les mostren senzilles
+las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	les línies i les lletres amb degradat o trama es desen, però altres programes les mostren d’un sol color
+los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	els paràgrafs distribuïts de costat a costat es desen, però altres programes els mostren justificats

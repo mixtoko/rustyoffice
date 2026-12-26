@@ -90,6 +90,24 @@ fn shapes_survive_both_formats() {
     assert_eq!(place(&x), place(&y));
 }
 
+/// A shape in the text of another one says its gradient where all the document finds it.
+#[test]
+fn shapes_inside_shapes_keep_their_gradients() {
+    let rect = |style: &str, inside: &str| format!(r#"<draw:rect text:anchor-type="paragraph" draw:style-name="{style}" svg:x="1cm" svg:y="1cm" svg:width="3cm" svg:height="3cm"><text:p>{inside}</text:p></draw:rect>"#);
+    let styles = STYLES.to_string() + &STYLES[..STYLES.find("<draw:marker").unwrap()].replace("G1", "G2").replace("ff0000", "0000ff");
+    let autos = AUTOS.to_string() + r#"<style:style style:name="g4" style:family="graphic"><style:graphic-properties draw:fill="gradient" draw:fill-gradient-name="G2"/></style:style>"#;
+    let b = odt(&styles, &autos, &format!("<text:p>{}</text:p>", rect("g4", &(rect("g2", "") + &rect("g4", "")))), "");
+    let mut d = odt_read::read(&b).unwrap();
+    // It is written with what it has inside.
+    let all = figures(&d);
+    assert_eq!(all.len(), 3);
+    let colours = |d: &model::Doc| figures(d).iter().map(|f| format!("{:?}", f.shape.fill)).collect::<Vec<_>>();
+    let before = colours(&d);
+    d = odt_read::read(&odt_write::write(&d).unwrap()).unwrap();
+    assert_eq!(colours(&d), before);
+    assert!(before[0] != before[1] && before[0] == before[2]);
+}
+
 #[test]
 fn the_view_draws_them() {
     let d = to_docx(&odt(STYLES, AUTOS, BODY, "")).unwrap();
