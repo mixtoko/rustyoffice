@@ -2059,6 +2059,26 @@ fn typing_and_erasing_are_undone_apart() {
     assert_eq!(texts(&e)[0], "one y");
 }
 
+/// What is struck out is not typed over again: it is the next letter that goes.
+#[test]
+fn typing_over_what_is_struck_out() {
+    let gone = "<w:del w:id=\"9\" w:author=\"Ana\"><w:r><w:delText>xy</w:delText></w:r></w:del>";
+    for tracks in [true, false] {
+        let mut e = tracking(&format!("<w:p>{gone}<w:r><w:t>casa</w:t></w:r></w:p>"));
+        e.doc.track_changes = tracks;
+        let mut s = (pos_at(&e, 0, 0), pos_at(&e, 0, 0));
+        for c in ["p", "e", "r", "o", "s"] {
+            s = e.write_over(s, c, &[]).unwrap();
+        }
+        // From the start again, over what was just written.
+        s = (pos_at(&e, 0, 0), pos_at(&e, 0, 0));
+        s = e.write_over(s, "z", &[]).unwrap();
+        assert_eq!(s.0, s.1);
+        let all = (e.start(), e.start());
+        e.resolve_all_changes(all, true).unwrap();
+        assert_eq!(e.logical(e.start().p), "zeros", "{tracks}");
+    }
+}
 /// Typing over what is selected is a single step, also when it takes several paragraphs.
 #[test]
 fn typing_over_a_selection_is_undone_at_once() {

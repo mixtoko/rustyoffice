@@ -3209,15 +3209,22 @@ impl Editor {
     pub fn write_over(&mut self, sel: Selection, s: &str, format: &[CharFormat]) -> R<Selection> {
         self.write_upto(sel, s, format, sel.0 == sel.1)
     }
-    fn covered(&self, a: TextPos, s: &str) -> u32 {
-        let t = self.logical(a.p);
-        let mut i = a.i as usize;
+    /// What typing so many letters over goes over. What is struck out is already gone: the next letter
+    /// that is not is the one that is typed over.
+    fn covered(&self, a: TextPos, s: &str) -> (u32, u32) {
+        let (t, f) = (self.logical(a.p), self.fonts(a.p));
+        let live = |i: usize| -> Option<usize> {
+            let i = runs(&f).filter(|(_, x)| !x.deleted).map(|(d, x)| (d as usize, (d + x.len) as usize)).find(|r| i < r.1).map(|r| i.max(r.0))?;
+            t.get(i..)?.chars().next().filter(|c| !c.is_control()).map(|_| i)
+        };
+        let Some(from) = live(a.i as usize) else { return (a.i, a.i) };
+        let mut i = from;
         let mut k = 0;
-        while k < s.len() && t.get(i..).and_then(|t| t.chars().next()).is_some_and(|c| !c.is_control()) {
+        while let Some(j) = live(i).filter(|j| k < s.len() && (*j == i || self.doc.track_changes)) {
             k = skip(s, k, 1, false);
-            i = skip(&t, i, 1, false);
+            i = skip(&t, j, 1, false);
         }
-        i as u32
+        (from as u32, i as u32)
     }
     fn write_upto(&mut self, sel: Selection, s: &str, format: &[CharFormat], over: bool) -> R<Selection> {
         if s.contains(['\u{c}', '\u{b}']) && !self.in_body(sel.1.p) {
@@ -3238,7 +3245,7 @@ impl Editor {
         let r = self.step(sel, typed, |e| {
             let (mut a, mut b) = e.reach(sel);
             if over {
-                b.i = e.covered(a, s);
+                (a.i, b.i) = e.covered(a, s);
             }
             if a.p == b.p {
                 let f = e.fonts(a.p);
