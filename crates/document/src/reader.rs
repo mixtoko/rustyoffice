@@ -13,6 +13,19 @@ const EMU: f32 = 12700.;
 pub type Images = HashMap<String, Option<Arc<Vec<u8>>>>;
 /// Parts already parsed, with the identifiers of their elements so they can be edited.
 pub type Parts = HashMap<String, Node>;
+/// What is read when it is not a whole document.
+pub(crate) enum Among<'a> {
+    None,
+    /// Some paragraphs alone, with the comments that they are inside of.
+    Alone(Spans, ooxml::vml::Types),
+    /// A document inside of another one.
+    Within(&'a mut Within),
+}
+pub(crate) struct Within {
+    left: crate::alt_chunk::Left,
+    notes: Vec<Note>,
+    count: [i64; 2],
+}
 const MAX_NESTING: usize = 40;
 
 #[derive(PartialEq)]
@@ -67,20 +80,22 @@ impl<'a> VmlStyle<'a> {
 }
 /// Where a VML shape goes, if it is not in the line of the text.
 fn vml_anchor(s: &Node, style: &VmlStyle) -> Option<Anchor> {
+    // Lines say where they are by their ends.
+    let own = ooxml::vml::own_box(s, false).map_or((0., 0.), |b| (b[0] as f32, b[1] as f32));
     style.has("position", "absolute").then(|| {
-        let axis = |p: &str, rel: &str, d: &str| {
+        let axis = |p: &str, rel: &str, d: &str, own: f32| {
             let r = RelativeTo::of_vml(style.0.get(rel).copied());
             let x = match style.0.get(p).copied() {
                 Some("center") => Place::Aligned(0.5),
                 Some("right" | "bottom") => Place::Aligned(1.),
                 Some("left" | "top") => Place::Aligned(0.),
-                _ => Place::Offset(style.length(d).unwrap_or(0.)),
+                _ => Place::Offset(style.length(d).unwrap_or(0.) + own),
             };
             (r, x)
         };
         Anchor {
-            h: axis("mso-position-horizontal", "mso-position-horizontal-relative", "margin-left"),
-            v: axis("mso-position-vertical", "mso-position-vertical-relative", "margin-top"),
+            h: axis("mso-position-horizontal", "mso-position-horizontal-relative", "margin-left", own.0),
+            v: axis("mso-position-vertical", "mso-position-vertical-relative", "margin-top", own.1),
             fitting: match s.child("wrap").and_then(|w| w.attr("type")) {
                 Some("square" | "tight" | "through") => Wrap::Square,
                 Some("topAndBottom") => Wrap::TopAndBottom,
@@ -93,11 +108,20 @@ fn vml_anchor(s: &Node, style: &VmlStyle) -> Option<Anchor> {
         }
     })
 }
+fn vml_size(s: &Node, style: &VmlStyle) -> (f32, f32) {
+    match ooxml::vml::own_box(s, false) {
+        Some(b) => (b[2] as f32, b[3] as f32),
+        None => (style.length("width").unwrap_or(0.).max(0.), style.length("height").unwrap_or(0.).max(0.)),
+    }
+}
 /// Size, place and alternative text of an old drawing that is a single shape.
 pub(crate) fn vml_place(s: &Node) -> (f32, f32, Option<Anchor>, String) {
     let style = VmlStyle::from_node(s);
-    let side = |k: &str| style.length(k).unwrap_or(0.).max(0.);
-    (side("width"), side("height"), vml_anchor(s, &style), s.attr("alt").unwrap_or("").to_string())
+    let (w, h) = vml_size(s, &style);
+    (w, h, vml_anchor(s, &style), s.attr("alt").unwrap_or("").to_string())
+}
+fn is_vml_shape(x: &Node) -> bool {
+    matches!(&*x.name, "shape" | "rect" | "roundrect" | "oval" | "line" | "polyline" | "curve" | "arc" | "image")
 }
 /// Pair of numbers `a,b`.
 fn pair(n: &Node, k: &str) -> Option<(f32, f32)> {
@@ -150,6 +174,12 @@ struct DocReader<'a> {
     diagrams: ooxml::smartart::Budget,
     known_charts: ooxml::chart::modern::Known,
     signatures: ooxml::signature_line::Pictures<Arc<Vec<u8>>>,
+    vml_types: ooxml::vml::Types,
+    /// Of the documents inside this one.
+    left: crate::alt_chunk::Left,
+    alt_chunks: bool,
+    /// Those of the usual text, for the web pages inside of it.
+    usual_styles: Option<Vec<Node>>,
     in_note: bool,
     /// Inside deleted text: only field boundaries count.
     deleted: bool,
@@ -292,7 +322,7 @@ impl DocReader<'_> {
                 }
             }
             "ins" | "moveTo" | "customXml" | "smartTag" => self.blocks_in(x, est, v),
-            "altChunk" => self.warn("contenido incrustado no visible"),
+            "altChunk" => self.alt_chunk(x, v),
             "oMathPara" => {
                 let mut p = Paragraph::default();
                 let prop = Arc::new(self.e.paragraph(None, est).1);
@@ -303,6 +333,65 @@ impl DocReader<'_> {
             }
             _ => {}
         }
+    }
+
+    /// The text of another document, which is not written in.
+    fn alt_chunk(&mut self, x: &Node, v: &mut Vec<Block>) {
+        self.alt_chunks = true;
+        let part = x.rel("id").and_then(|i| self.rels.get(i)).filter(|r| !r.external).map(|r| r.target.clone());
+        match part.and_then(|p| self.chunk_blocks(&p)) {
+            Some(b) => v.extend(b),
+            None => self.warn("contenido incrustado no visible"),
+        }
+    }
+    fn chunk_blocks(&mut self, part: &str) -> Option<Vec<Block>> {
+        // Turned into a DOCX only once, while the document is open.
+        let key = |plain: bool| format!("\0alt{plain} {part}");
+        let known = [true, false].into_iter().find_map(|plain| Some((self.images.get(&key(plain))?.clone()?, plain)));
+        let (bytes, plain, left) = match known {
+            Some((b, plain)) => (b.clone(), plain, self.left.one_more(b.len())?),
+            None => {
+                let (r, left) = crate::alt_chunk::read(self.q, part, &self.left)?;
+                self.images.insert(key(r.plain), Some(r.bytes.clone()));
+                (r.bytes, r.plain, left)
+            }
+        };
+        let mut q = left.package(bytes).ok()?;
+        let of = q.primary().ok()?;
+        // Read from the package, its elements have no number: there is nothing to change by them.
+        let n = q.xml(&of).ok()?;
+        let mut extra = Parts::new();
+        if plain {
+            let named = |r: &ooxml::Relationships| r.values().find(|r| r.kind == "styles").map(|r| r.target.clone());
+            if let (Some(own), Some(host)) = (named(&q.relationships(&of)), named(&self.rels)) {
+                if self.usual_styles.is_none() {
+                    let of = |x: &Node| crate::alt_chunk::usual_styles(x);
+                    self.usual_styles = Some(self.extra.get(&host).map(of).or_else(|| self.q.xml(&host).ok().map(|x| of(&x))).unwrap_or_default());
+                }
+                let host = self.usual_styles.as_ref()?;
+                // Each one has its own.
+                if !left.take(host) {
+                    return None;
+                }
+                if let Ok(x) = q.xml(&own) {
+                    extra.insert(own, crate::alt_chunk::styles_with(x, host));
+                }
+            }
+        }
+        // Its notes go on after those that there are.
+        let before = (self.notes.len(), self.note_count);
+        let mut within = Within { left: left.clone(), notes: std::mem::take(&mut self.notes), count: self.note_count };
+        let d = Document::read_inside(&mut q, &of, &n, &mut HashMap::new(), &extra, Among::Within(&mut within));
+        (self.notes, self.note_count) = (within.notes, within.count);
+        // Without all of it, it is not known what is missing.
+        let Some(d) = d.ok().filter(|_| !left.is_spent()) else {
+            self.notes.truncate(before.0);
+            self.note_count = before.1;
+            return None;
+        };
+        d.warnings.iter().for_each(|w| self.warn(w));
+        self.has_changes |= d.has_changes;
+        Some(crate::alt_chunk::blocks(d))
     }
 
     fn equation(&mut self, n: &Node, prop: &Arc<PropC>, v: &mut Vec<Run>) {
@@ -799,6 +888,9 @@ impl DocReader<'_> {
     fn image(&mut self, id: &str) -> Drawing {
         let Some(r) = self.rels.get(id).cloned() else { return Drawing::Stub(ooxml::word("Imagen no encontrada").into()) };
         if r.external {
+            if let Some(data) = self.q.linked(&r.target).filter(|b| compatible(b)) {
+                return Drawing::Image { data, clip: [0.; 4], look: Default::default() };
+            }
             self.warn("imagen externa no descargada");
             return Drawing::Stub(ooxml::word("Imagen externa").into());
         }
@@ -840,6 +932,7 @@ impl DocReader<'_> {
             for (i, k) in ["l", "t", "r", "b"].iter().enumerate() {
                 clip[i] = (s.num::<f32>(k).filter(|x| x.is_finite()).unwrap_or(0.) / 100_000.).clamp(0., 0.95);
             }
+            *clip = ooxml::picture::some_seen(*clip);
         }
         if let (Drawing::Image { look, .. }, Some(b), false) = (&mut d, blip, washout) {
             *look = ooxml::picture::Look::of(b);
@@ -925,7 +1018,7 @@ impl DocReader<'_> {
         if let (Some(sp), false) = (sp, is_line) {
             if let Some((w, fill, line)) = crate::art::warp(body, &blocks, n.path(&["txbx", "txbxContent"]), &t) {
                 let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false, linked };
-                let mut a = crate::art::art(sp, fill, line, Some(Box::new(bbox)), letters);
+                let mut a = crate::art::art(sp, &t, fill, line, Some(Box::new(bbox)), letters);
                 a.warp = Some(Arc::new(w));
                 return Drawing::Art(Box::new(a));
             }
@@ -942,7 +1035,7 @@ impl DocReader<'_> {
             let inside = matches!(&bbox, Drawing::Rect { blocks, .. } if !blocks.is_empty() || linked.is_some()).then(|| Box::new(turned(bbox)));
             let level = rotation == 0. && flip == (false, false) && letters.turn == 0. && !letters.across;
             let grows = level && turn == 0 && geo == "rect" && inside.is_some() && fits_text(body);
-            let art = Drawing::Art(Box::new(crate::art::art(sp, fill, line, inside, letters)));
+            let art = Drawing::Art(Box::new(crate::art::art(sp, &t, fill, line, inside, letters)));
             return if grows { Drawing::Grows(Box::new(art)) } else { art };
         }
         // Shapes that are neither a rectangle nor an ellipse carry their outline separately.
@@ -963,8 +1056,12 @@ impl DocReader<'_> {
         if grows { Drawing::Grows(Box::new(bbox)) } else { bbox }
     }
 
-    /// Whether the chart that is there, if any, can be drawn: of one that is not known there is a picture.
+    /// Whether what is there can be drawn: of a chart that is not known, and of ink, there is a picture.
     fn shows_charts(&mut self, o: &Node) -> bool {
+        // Ink comes with a picture of it.
+        if o.child("contentPart").is_some() || o.find("graphicData").is_some_and(|g| g.child("contentPart").is_some()) {
+            return false;
+        }
         let Some(c) = o.find("graphicData").and_then(|g| g.child("chart")) else { return true };
         let r = c.rel("id").and_then(|i| self.rels.get(i)).filter(|r| !r.external).map(|r| r.target.clone());
         r.is_some_and(|r| self.known_charts.shows(&r, || self.q.part(&r).ok()))
@@ -1087,7 +1184,7 @@ impl DocReader<'_> {
             self.pic(p)
         } else if let Some(s) = g.child("wsp") {
             self.shape(s)
-        } else if let Some(s) = g.child("wgp") {
+        } else if let Some(s) = g.child("wgp").or(g.child("wpc")) {
             self.group(s, w, h)
         } else {
             self.chart(g, (w, h))
@@ -1138,7 +1235,8 @@ impl DocReader<'_> {
 
     /// Old drawings (VML).
     fn vml(&mut self, n: &Node) -> Option<Object> {
-        let es = |x: &Node| matches!(&*x.name, "shape" | "rect" | "roundrect" | "oval" | "line" | "group");
+        let es = |x: &Node| x.is("group") || is_vml_shape(x);
+        self.vml_types.learn(n);
         let s = n.children.iter().find(|x| es(x)).or_else(|| {
             let mut r = None;
             n.walk(&mut |x| {
@@ -1155,19 +1253,20 @@ impl DocReader<'_> {
         if s.attr("hr").is_some() {
             return Some(Object { width: 450., height: 2., anchor: None, drawing: Drawing::Line { thickness: 1., color: 0xA0A0A0, rise: false }, alt: String::new(), around: [0.; 4], map: None });
         }
-        let (w, h) = (style.length("width").unwrap_or(0.).max(0.), style.length("height").unwrap_or(0.).max(0.));
-        let drawing = if s.is("group") { self.vml_group(s, w, h) } else { self.vml_shape(s, n.is("object"))? };
-        if w <= 0. || h <= 0. {
+        let (w, h) = vml_size(s, &style);
+        // A line may be flat.
+        let flat = ooxml::vml::is_open(s, &self.vml_types) || s.is("polyline");
+        if if flat { w.max(h) <= 0. } else { w <= 0. || h <= 0. } {
             return None;
         }
+        let drawing = if s.is("group") { self.vml_group(s, w, h) } else { self.vml_shape(s, n.is("object"), (w, h))? };
         let anchor = vml_anchor(s, &style);
         let alt = s.attr("alt").map(alt_text).unwrap_or_default();
         Some(Object { width: w, height: h, anchor, drawing, alt, around: [0.; 4], map: None })
     }
 
     /// Content of a VML shape, without its size.
-    fn vml_shape(&mut self, s: &Node, embedded: bool) -> Option<Drawing> {
-        let no = |k: &str| matches!(s.attr(k), Some("f" | "false"));
+    fn vml_shape(&mut self, s: &Node, embedded: bool, size: (f32, f32)) -> Option<Drawing> {
         let col = |k: &str, d| s.attr(k).and_then(|c| ooxml::theme::hex(c.split(' ').next()?)).unwrap_or(d);
         let line = s.child("signatureline").and_then(|l| ooxml::signature_line::SignatureLine::from_vml(|k| l.attr(k).map(String::from)));
         if let Some(i) = s.child("imagedata").filter(|i| line.is_none() || i.rel("id").and_then(|i| self.rels.get(i)).is_some()) {
@@ -1191,33 +1290,71 @@ impl DocReader<'_> {
         if let Some(l) = line {
             return Some(Drawing::Image { data: self.signatures.of(&l, Arc::new), clip: [0.; 4], look: Default::default() });
         }
-        if let Some(t) = s.find("txbxContent") {
-            let fields = std::mem::take(&mut self.fields);
-            let blocks = self.blocks(t, &[]);
-            self.fields = fields;
-            return Some(Drawing::Rect {
-                blocks,
-                background: (!no("filled")).then(|| col("fillcolor", 0xFFFFFF)),
-                border: (!no("stroked")).then(|| (0.75, col("strokecolor", 0))),
-                margin: [3.6, 7.2, 3.6, 7.2],
-                vertical: Vertical::Top,
-                ellipse: s.is("oval"),
-                linked: None,
-            });
-        }
         if let Some(t) = s.child("textpath").filter(|t| t.attr("string").is_some()) {
             return Some(Drawing::Label(Arc::new(vml_label(s, t))));
         }
-        if embedded {
+        if embedded && s.find("txbxContent").is_none() {
             return Some(Drawing::Stub(ooxml::word("Objeto incrustado").into()));
         }
-        self.warn("forma antigua no visible");
-        None
+        Some(self.vml_figure(s, size))
+    }
+    /// A VML shape as the DrawingML one that stands for it, with its text.
+    fn vml_figure(&mut self, s: &Node, (w, h): (f32, f32)) -> Drawing {
+        let properties = ooxml::vml::properties(s, &mut self.vml_types, (w as f64, h as f64));
+        let Ok(shape) = Node::read(format!("<wsp><spPr>{properties}</spPr></wsp>").as_bytes()) else { return Drawing::Group(vec![]) };
+        let mut d = self.shape(&shape);
+        let Some(t) = s.find("txbxContent") else { return d };
+        let fields = std::mem::take(&mut self.fields);
+        let text = self.blocks(t, &[]);
+        self.fields = fields;
+        let empty = Node::default();
+        let place = s.find("textbox").unwrap_or(&empty);
+        let how = VmlStyle::from_node(place);
+        // Left, top, right and bottom; those that are not said, as always.
+        let mut inset = place.attr("inset").unwrap_or("").split(',').map(|v| VmlStyle(HashMap::from([("i", v.trim())])).length("i").map(|v| v.clamp(0., 1000.)));
+        let mut side = |d: f32| inset.next().flatten().unwrap_or(d);
+        let [l, t, r, b] = [7.2, 3.6, 7.2, 3.6].map(&mut side);
+        let geometry = shape.path(&["spPr", "prstGeom"]).and_then(|g| g.attr("prst")).unwrap_or("rect");
+        // An ellipse, as it is kept here, already leaves its sides out.
+        let level = shape.child("spPr").filter(|_| !matches!(d, Drawing::Rect { .. }));
+        let own = level.map_or([t, r, b, l], |p| crate::art::text_margin(geometry, [t, r, b, l], p, crate::art::Letters::default()));
+        let at = match VmlStyle::from_node(s).0.get("v-text-anchor").copied() {
+            Some(a) if a.starts_with("middle") => Vertical::Center,
+            Some(a) if a.starts_with("bottom") => Vertical::Bottom,
+            _ => Vertical::Top,
+        };
+        let turn = match (how.has("layout-flow", "vertical") || how.has("layout-flow", "vertical-ideographic"), how.has("mso-layout-flow-alt", "bottom-to-top")) {
+            (true, true) => -1,
+            (true, false) => 1,
+            _ => 0,
+        };
+        let [mt, mr, mb, ml] = own;
+        let own = match turn {
+            1 => [mr, mb, ml, mt],
+            -1 => [ml, mt, mr, mb],
+            _ => own,
+        };
+        let grows = turn == 0 && geometry == "rect" && !text.is_empty() && how.has("mso-fit-shape-to-text", "t");
+        let written = |background, border, ellipse| {
+            let text = Drawing::Rect { blocks: text, background, border, margin: own, vertical: at, ellipse, linked: None };
+            if turn == 0 { text } else { Drawing::Turned(Box::new(text), turn) }
+        };
+        d = match d {
+            Drawing::Rect { background, border, ellipse, .. } => written(background, border, ellipse),
+            Drawing::Art(mut a) => {
+                a.inside = Some(Box::new(written(None, None, false)));
+                Drawing::Art(a)
+            }
+            Drawing::Figure { geometry, background, border, .. } => Drawing::Figure { geometry, background, border, inside: Some(Box::new(written(None, None, false))) },
+            d => d,
+        };
+        if grows { Drawing::Grows(Box::new(d)) } else { d }
     }
 
     /// The shapes of a group are in `coordsize` units, not in points.
     fn vml_group(&mut self, g: &Node, w: f32, h: f32) -> Drawing {
         let mut v = vec![];
+        self.vml_types.learn(g);
         self.depth += 1;
         if self.depth > MAX_NESTING {
             self.warn("contenido demasiado anidado, no visible");
@@ -1229,17 +1366,17 @@ impl DocReader<'_> {
                 let e = VmlStyle::from_node(s);
                 let m = |k: &str| e.parts(k).map_or(0., |p| p.0);
                 let l = |x: f32| if x.is_finite() { x.clamp(-4000., 4000.) } else { 0. };
-                let c = [l((m("left") - ox) * ex), l((m("top") - oy) * ey), l(m("width") * ex), l(m("height") * ey)];
+                let own = ooxml::vml::own_box(s, true).map(|b| b.map(|v| v as f32)).unwrap_or_else(|| [m("left"), m("top"), m("width"), m("height")]);
+                let c = [l((own[0] - ox) * ex), l((own[1] - oy) * ey), l(own[2] * ex), l(own[3] * ey)];
+                let flat = ooxml::vml::is_open(s, &self.vml_types) || s.is("polyline");
+                let seen = if flat { c[2] >= 0. && c[3] >= 0. && c[2].max(c[3]) > 0. } else { c[2] > 0. && c[3] > 0. };
                 let d = match &*s.name {
+                    _ if !seen || e.has("visibility", "hidden") => None,
                     "group" => Some(self.vml_group(s, c[2], c[3])),
-                    "shape" | "rect" | "roundrect" | "oval" => self.vml_shape(s, false),
-                    "line" => {
-                        self.warn("forma antigua no visible");
-                        None
-                    }
+                    _ if is_vml_shape(s) => self.vml_shape(s, false, (c[2], c[3])),
                     _ => None,
                 };
-                if let Some(d) = d.filter(|_| c[2] > 0. && c[3] > 0.) {
+                if let Some(d) = d {
                     v.push((c, d));
                 }
             }
@@ -1593,48 +1730,12 @@ fn vml_label(s: &Node, t: &Node) -> Label {
     let style = VmlStyle::from_node(s);
     let text: String = t.attr("string").unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect();
     let font = VmlStyle::from_node(t).0.get("font-family").map(|f| f.trim_matches(['"', '\'', ' '])).filter(|f| !f.is_empty()).unwrap_or("Calibri").to_string();
-    let color = s.attr("fillcolor").and_then(color_vml).unwrap_or(0xC0C0C0);
-    let opacity = s.child("fill").and_then(|f| f.attr("opacity")).and_then(vml_fraction).unwrap_or(1.).clamp(0., 1.);
+    let color = s.attr("fillcolor").and_then(ooxml::vml::color).unwrap_or(0xC0C0C0);
+    let opacity = s.child("fill").and_then(|f| f.attr("opacity")).and_then(ooxml::vml::fraction).map_or(1., |v| v.clamp(0., 1.) as f32);
     let rotation = style.0.get("rotation").and_then(|r| r.trim_end_matches("fd").parse::<f32>().ok()).filter(|g| g.is_finite()).unwrap_or(0.);
     let watermark = s.attr("id").is_some_and(|i| i.starts_with("PowerPlusWaterMarkObject")) || style.has("mso-position-horizontal", "center") && style.has("mso-position-vertical", "center");
     Label { text, font: font.into(), color, opacity, rotation: { let g = (-rotation).rem_euclid(360.); if g > 180. { g - 360. } else { g } }, watermark }
 }
-/// VML colour: `#RGB`, `#RRGGBB` or one of the names Word writes.
-fn color_vml(c: &str) -> Option<Color> {
-    let c = c.split_whitespace().next()?;
-    if let Some(h) = c.strip_prefix('#') {
-        return match h.len() {
-            3 => u32::from_str_radix(&h.chars().flat_map(|c| [c, c]).collect::<String>(), 16).ok(),
-            _ => ooxml::theme::hex(h),
-        };
-    }
-    Some(match c.to_ascii_lowercase().as_str() {
-        "silver" => 0xC0C0C0,
-        "gray" | "grey" => 0x808080,
-        "black" => 0,
-        "white" => 0xFFFFFF,
-        "red" => 0xFF0000,
-        "blue" => 0x0000FF,
-        "green" => 0x008000,
-        "yellow" => 0xFFFF00,
-        "maroon" => 0x800000,
-        "navy" => 0x000080,
-        _ => return None,
-    })
-}
-/// VML fraction: `.5`, `50%` or `32768f` (in 65536ths).
-fn vml_fraction(v: &str) -> Option<f32> {
-    let v = v.trim();
-    let x = if let Some(p) = v.strip_suffix('%') {
-        p.parse::<f32>().ok()? / 100.
-    } else if let Some(f) = v.strip_suffix('f') {
-        f.parse::<f32>().ok()? / 65536.
-    } else {
-        v.parse::<f32>().ok()?
-    };
-    x.is_finite().then_some(x)
-}
-
 fn colorize(b: &mut [Block], c: Color) {
     for x in b {
         if let Block::Paragraph(p) = x {
@@ -1812,10 +1913,15 @@ impl Document {
     }
     /// Like `read`, with other already parsed parts (notes, comments, headers) that take precedence over those of the package.
     pub fn read_with(q: &mut Package, part: &str, n: &Node, images: &mut Images, extra: &Parts) -> Result<Document, Error> {
-        Self::read_inside(q, part, n, images, extra, None)
+        Self::read_inside(q, part, n, images, extra, Among::None)
     }
-    /// The same of some paragraphs alone, with the comments that they are inside of.
-    pub(crate) fn read_inside(q: &mut Package, part: &str, n: &Node, images: &mut Images, extra: &Parts, spans: Option<Spans>) -> Result<Document, Error> {
+    pub(crate) fn read_inside(q: &mut Package, part: &str, n: &Node, images: &mut Images, extra: &Parts, among: Among) -> Result<Document, Error> {
+        let (mut spans, mut vml_types, mut within) = (None, Default::default(), None);
+        match among {
+            Among::None => {}
+            Among::Alone(s, t) => (spans, vml_types) = (Some(s), t),
+            Among::Within(w) => within = Some(w),
+        }
         let body = n.child("body").filter(|_| n.is("document")).ok_or_else(|| Error::Corrupt("no es un documento de Word".into()))?;
         let rels = q.relationships(part);
         let de = |t: &str| rels.values().find(|r| r.kind == t).map(|r| r.target.clone());
@@ -1855,7 +1961,7 @@ impl Document {
             }
         }
         let xml_of = |q: &mut Package, t: &str| de(t).and_then(|p| extra.get(&p).cloned().or_else(|| q.xml(&p).ok()));
-        let (comments, list) = read_comments(xml_of(q, "comments"), xml_of(q, "commentsExtended"));
+        let (comments, list) = if within.is_some() { Default::default() } else { read_comments(xml_of(q, "comments"), xml_of(q, "commentsExtended")) };
         if q.names().any(|n| n.ends_with("vbaproject.bin")) {
             warnings.insert("las macros no se ejecutan; se conservan al guardar en este formato".into());
         }
@@ -1880,6 +1986,7 @@ impl Document {
             Some("sectEnd" | "docEnd") => NotePlace::End,
             _ => NotePlace::Foot,
         };
+        let left = within.as_ref().map_or_else(|| crate::alt_chunk::Left::of(q), |w| w.left.clone());
         let mut l = DocReader {
             q,
             e,
@@ -1914,6 +2021,7 @@ impl Document {
             diagrams: Default::default(),
             known_charts: Default::default(),
             signatures: Default::default(),
+            vml_types,
             in_note: false,
             deleted: false,
             fonts: vec![],
@@ -1924,8 +2032,15 @@ impl Document {
             sections: vec![],
             section_ends: vec![],
             indent_of_text: false,
+            alt_chunks: false,
+            usual_styles: None,
+            left,
             gutter_top: aj.as_deref().and_then(|a| a.child("gutterAtTop")).is_some_and(|x| x.active()),
         };
+        if let Some(w) = &mut within {
+            l.notes = std::mem::take(&mut w.notes);
+            l.note_count = w.count;
+        }
         let compat = |k: &str| aj.as_deref().and_then(|a| a.child("compat")).and_then(|c| c.child(k)).is_some_and(|x| x.active());
         // The mode of Word 2013 on, unless a document that came from ODF says otherwise.
         let setting = |k: &str| {
@@ -1997,9 +2112,14 @@ impl Document {
             d.sections.push(s);
         }
         *images = l.images;
-        d.notes = l.notes;
+        match within {
+            Some(w) => (w.notes, w.count) = (l.notes, l.note_count),
+            None => d.notes = l.notes,
+        }
         d.has_changes = l.has_changes;
+        d.alt_chunks = l.alt_chunks;
         d.spans = std::mem::take(&mut l.spans);
+        d.vml_types = std::mem::take(&mut l.vml_types);
         d.forms = l.forms;
         d.named_sections = std::mem::take(&mut l.sections);
         // Title, subject and author only matter to the fields that show them.

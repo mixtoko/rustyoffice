@@ -824,6 +824,7 @@ impl Engine<'_> {
         });
         // The links of the areas of the pictures.
         let mut areas = vec![];
+        let mut around = vec![];
         for (k, a) in at.iter().enumerate() {
             let (x, w) = visual.as_ref().map_or_else(|| place(k), |v| (v.0[k], v.1[k]));
             let first = l.d.cmds.len();
@@ -908,7 +909,14 @@ impl Engine<'_> {
                     o.push(Command::Line { x0: x, y0: y, x1: x + w, y1: y, thickness, color, dash });
                 }
             };
-            if let Some(s) = a.prop.underline {
+            if let Some(side) = a.prop.fx.border.filter(|_| w > 0.) {
+                let (over, under) = match &a.kind {
+                    Kind::Text(_) | Kind::Space(_) | Kind::Tab => (a.face.ascent * a.size + a.rise, a.face.descent * a.size - a.rise),
+                    _ => Self::metrics(a),
+                };
+                crate::letters::Around::add(&mut around, side, [x, base - over, x + w, base + under]);
+            }
+            if let Some(s) = a.prop.underline.filter(|u| *u != Underline::Words || !matches!(a.kind, Kind::Space(_))) {
                 let y = base + a.prop.size * 0.12;
                 let pt = match s {
                     Underline::Points => Dash::Points,
@@ -926,7 +934,7 @@ impl Engine<'_> {
                     line(&mut l.d.cmds, y + g * 2., g, color, pt);
                 }
             }
-            if let Some((k, c)) = a.prop.overline {
+            if let Some((k, c)) = a.prop.overline.filter(|u| u.0 != Underline::Words || !matches!(a.kind, Kind::Space(_))) {
                 let y = base - a.rise - a.size * 0.9;
                 let color = rev.or(c).unwrap_or(color);
                 match k {
@@ -978,6 +986,7 @@ impl Engine<'_> {
                 l.d.cmds.push(Command::ScreenOnly(false));
             }
         }
+        around.into_iter().for_each(|b| b.draw(&mut l.d.cmds));
         // Over the link of the whole picture.
         l.d.links.append(&mut areas);
         for (a, b, c, k) in leaders {

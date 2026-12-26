@@ -54,7 +54,6 @@ enum What {
     Comment,
     Reply(usize),
     EditComment(usize),
-    Link,
     Bookmarks,
 }
 
@@ -218,7 +217,7 @@ impl App {
                 let on = matches!(self.view(), Some(View::Word(v)) if v.section().is_some_and(|s| s.title_page));
                 self.edit_word(|e, s| e.title_page(s, !on));
             }
-            Extra::Link => self.open_writer_dialog(What::Link),
+            Extra::Link => self.open_text_link(),
             Extra::OpenLink => return self.link_at_cursor().and_then(|d| self.follow_link(d)),
             Extra::CopyLink => {
                 let d = self.link_at_cursor()?;
@@ -485,14 +484,6 @@ impl App {
                 c.all();
                 d.fields.push(("", c));
             }
-            What::Link => {
-                let target = s.and_then(|s| e.link_at(s.1)).unwrap_or_default();
-                let text: String = v.copy().chars().filter(|c| !c.is_control()).take(1000).collect();
-                let mut c = TextField::new(&target);
-                c.all();
-                d.fields = vec![("Texto", TextField::new(&text)), ("Dirección", c)];
-                d.focus = 1;
-            }
             What::Bookmarks => {
                 d.bookmarks = e.bookmarks().into_iter().map(|m| m.0).take(200).collect();
                 d.fields.push(("Nombre", TextField::default()));
@@ -545,14 +536,6 @@ impl App {
             What::EditComment(i) => {
                 let t = text(0);
                 self.edit_word(|e, s| e.edit_comment(s, i, t.trim()));
-            }
-            What::Link => {
-                let (t, a) = (text(0), text(1));
-                if a.trim().is_empty() {
-                    self.edit_word(|e, s| e.remove_link(s));
-                } else {
-                    self.edit_word(|e, s| e.set_link(s, a.trim(), &t));
-                }
             }
             What::Bookmarks => {
                 let n = text(0);
@@ -634,7 +617,6 @@ impl App {
             What::Comment => ("Nuevo comentario", "Aceptar"),
             What::Reply(_) => ("Responder al comentario", "Responder"),
             What::EditComment(_) => ("Editar el comentario", "Aceptar"),
-            What::Link => ("Hipervínculo", "Aceptar"),
             What::Bookmarks => ("Marcadores y referencias", "Añadir marcador"),
         };
         let mut rows = vec![];
@@ -647,7 +629,6 @@ impl App {
             });
         }
         match d.what {
-            What::Link => rows.push(vec![Control::Muted("Sin dirección se quita el enlace".into())]),
             What::Bookmarks if d.bookmarks.is_empty() => {}
             What::Bookmarks => {
                 rows.push(vec![Control::Heading("Marcadores del documento")]);

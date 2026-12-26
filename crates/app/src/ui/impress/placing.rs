@@ -256,7 +256,7 @@ mod tests {
         let Some(View::Slides(w)) = b.app.tabs.get_mut(b.app.current).map(|p| &mut p.view) else { panic!() };
         let page = w.edited_page(f).unwrap();
         let q = page.texts.iter().position(|t| t.shape.text.contains("Total")).unwrap();
-        let word = crate::word_view::spelling::Misspelling { a: (q, 0), b: (q, 5), word: "Total".into(), lang: "es-ES".into() };
+        let word = crate::word_view::spelling::Misspelling { a: (q, 0), b: (q, 5), word: "Total".into(), lang: "es-ES".into(), repeated: false };
         let (id, body, from, to) = w.locate(&word, f).expect("in the cell");
         let cell = &w.shape(id).unwrap().cells[1];
         assert_eq!((cell.text.body, from.i, to.i), (body, 0, 5));

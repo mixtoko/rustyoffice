@@ -6,6 +6,7 @@ use ooxml::tree::{insert, Tree, Elem, Child};
 use ooxml::Package;
 use std::collections::{HashMap, HashSet};
 mod merge;
+mod alt_chunks;
 mod mailings;
 
 mod changes;
@@ -214,6 +215,8 @@ pub enum CharFormat {
     Shadow(bool),
     /// Raised (1), sunken (-1) or neither.
     Relief(i8),
+    /// Thickness and colour of the line around the letters; one with other things keeps them.
+    Border(Option<Side>),
     /// The mark over or under each letter.
     Emphasis(crate::Emphasis),
     /// What the font is asked for in one of the groups of `ooxml::font_features`, as it writes it.
@@ -391,6 +394,9 @@ pub struct Editor {
     in_progress: Vec<Subst>,
     /// The file had notes or comments marked where they cannot be.
     moved_marks: bool,
+    /// Some bookmark may have to go back to its name ([`Editor::names_back`]): the numbers of those
+    /// of what had been moved before.
+    names_moved: Option<HashSet<String>>,
     /// It put or took away some linked text box.
     links_touched: bool,
     done: Vec<Step>,
@@ -697,6 +703,7 @@ fn line_name(k: Underline) -> &'static str {
         Underline::Dashed => "dash",
         Underline::Thick => "thick",
         Underline::Wave => "wave",
+        Underline::Words => "words",
     }
 }
 /// Whether an element, or something it says, is only of this program.
@@ -1347,6 +1354,7 @@ impl Editor {
     pub fn from_package(q: Package) -> R<Editor> {
         let mut e = Self::unread(q)?;
         e.tree.root.walk(&mut |x| e.linked |= x.is("sdtPr") && loose(x));
+        e.room_after_chunks();
         e.load_parts();
         e.marks_to_their_place();
         e.reread()?;
@@ -1405,6 +1413,7 @@ impl Editor {
             in_progress: vec![],
             links_touched: false,
             moved_marks: false,
+            names_moved: None,
             done: vec![],
             gathering: 0,
             undone: vec![],
@@ -1437,6 +1446,18 @@ impl Editor {
     /// Next time everything has to be laid out: how it is shown has changed.
     pub fn force_full(&mut self) {
         self.change = Change::All;
+    }
+    /// The pictures outside of the document that it names.
+    pub fn linked_names(&mut self) -> Vec<String> {
+        self.q.linked_names()
+    }
+    /// Shows those that have been read. The document is the same as it was.
+    pub fn show_linked(&mut self, l: ooxml::outside::Linked) -> R<()> {
+        self.q.set_linked(l);
+        self.pending.all = true;
+        self.reread()?;
+        self.force_full();
+        Ok(())
     }
     pub fn take_change(&mut self) -> Change {
         std::mem::replace(&mut self.change, Change::Nothing)
@@ -1489,7 +1510,7 @@ impl Editor {
                 parts.insert(r.target, ooxml::xml::Node::read(format!("<v>{empty}</v>").as_bytes()).ok()?);
             }
         }
-        let d = Document::read_inside(&mut self.q, &self.part, &root.to_node(), &mut self.images, &parts, Some(spans));
+        let d = Document::read_inside(&mut self.q, &self.part, &root.to_node(), &mut self.images, &parts, crate::reader::Among::Alone(spans, self.doc.vml_types.clone()));
         for (k, x) in &mut self.apart {
             x.1 = parts.remove(k).unwrap_or_default();
         }
@@ -2149,15 +2170,15 @@ impl Editor {
     }
     /// The other parts, with their identifiers, to read them.
     fn parsed_parts(&mut self) -> crate::reader::Parts {
-        let mut m = crate::reader::Parts::new();
-        for p in &mut self.others {
-            if std::mem::take(&mut p.dirty) {
-                say_ours(&mut p.tree.root);
-                self.q.set(&p.name, p.tree.write());
-            }
-            m.insert(p.name.clone(), p.tree.root.to_node());
+        self.write_parts();
+        self.others.iter().map(|p| (p.name.clone(), p.tree.root.to_node())).collect()
+    }
+    fn write_parts(&mut self) {
+        for p in self.others.iter_mut().filter(|p| p.dirty) {
+            p.dirty = false;
+            say_ours(&mut p.tree.root);
+            self.q.set(&p.name, p.tree.write());
         }
-        m
     }
     /// In the tests, the shortcuts must give the same as reading everything.
     #[cfg(debug_assertions)]
@@ -2581,6 +2602,9 @@ impl Editor {
         let revived = self.struck_rows_at(sel);
         let r = f(self);
         let r = if revived.is_empty() { r } else { r.and_then(|d| self.revive_rows(revived).map(|_| d)) };
+        if let Some(were) = self.names_moved.take().filter(|_| r.is_ok()) {
+            self.names_back(were);
+        }
         let r = self.refused.take().map_or(r, |e| Err(e.into())).and_then(|d| self.all_recorded().map(|_| d)).and_then(|d| self.reread().map(|_| d));
         self.unrecorded |= told;
         let r = r.and_then(|d| {
@@ -3805,6 +3829,18 @@ impl Editor {
                     set(&["emboss"], &[("val", on(*n > 0))]);
                     set(&["imprint"], &[("val", on(*n < 0))]);
                 }
+                CharFormat::Border(None) => set(&["bdr"], &[("val", "none")]),
+                CharFormat::Border(Some(l)) => {
+                    let (kind, thickness) = match l.style {
+                        BorderStyle::Simple => ("single", l.thickness),
+                        // Word says how thick each of its lines is.
+                        BorderStyle::Double => ("double", l.thickness),
+                        BorderStyle::Points => ("dotted", l.thickness),
+                        BorderStyle::Dashed => ("dashed", l.thickness),
+                    };
+                    let (thickness, space) = (((thickness * 8.).round().clamp(2., 96.) as u32).to_string(), (l.space.round().clamp(0., 31.) as u32).to_string());
+                    set(&["bdr"], &[("val", kind), ("sz", &thickness), ("space", &space), ("color", &format!("{:06X}", l.color))]);
+                }
                 CharFormat::Emphasis(k) => set(&["em"], &[("val", k.name())]),
                 CharFormat::Size(t) => set(&["sz", "szCs"], &[("val", &((t * 2.).round().clamp(2., 3276.) as i32).to_string())]),
                 CharFormat::Font(f) => {
@@ -4585,6 +4621,7 @@ impl Editor {
             refused: _,
             in_progress: _,
             moved_marks: _,
+            names_moved: _,
             links_touched: _,
             done: _,
             gathering: _,

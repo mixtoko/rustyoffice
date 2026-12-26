@@ -212,14 +212,15 @@ Editar comentario…	Kommentar bearbeiten…
 En la hoja se abre con Ctrl+clic.	In der Tabelle wird er mit Strg+Klick geöffnet.
 Hipervínculo de {}	Hyperlink in {}
 Insertar comentario…	Kommentar einfügen…
+Insertar nota…	Notiz einfügen…
 Insertar hipervínculo…	Hyperlink einfügen…
 La hoja está protegida	Die Tabelle ist geschützt
 Mostrar comentario	Kommentar anzeigen
 Ocultar comentario	Kommentar ausblenden
 Quitar el hipervínculo	Hyperlink entfernen
 Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Eingabe beginnt eine neue Zeile, Strg+Eingabe übernimmt. Ohne Text wird er gelöscht.
+Intro empieza otra línea y Ctrl+Intro acepta.	Eingabe beginnt eine neue Zeile, Strg+Eingabe übernimmt.
 Texto       	Text          
-Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Eine Website (https://…), eine E-Mail (ana@…) oder eine Stelle im Tabellendokument (#Tabelle2!A1).
 # Conditional formatting
 2 colores	2 Farben
 3 banderas	3 Flaggen
@@ -2493,7 +2494,6 @@ Comentario nuevo	Neuer Kommentar
 Comentario nuevo…	Neuer Kommentar…
 Comentarios…	Kommentare…
 Ir al comentario	Zum Kommentar gehen
-Los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	Die Kommentare dieser Folie sind PowerPoint-Unterhaltungen: hier können sie nur gelesen werden
 No hay comentarios	Keine Kommentare vorhanden
 ese comentario ya no está	dieser Kommentar ist nicht mehr vorhanden
 Elige antes una imagen para recortarla	Wählen Sie zuerst ein Bild zum Zuschneiden aus
@@ -2560,6 +2560,7 @@ La altura va de -200 a 200 puntos	Die Höhe reicht von -200 bis 200 Punkt
 Mayúsculas	Großbuchstaben
 Oculto	Ausgeblendet
 Ondulado	Gewellt
+Solo las palabras	Nur Wörter
 Simple	Einfach
 Antes	Davor
 Capítulo	Kapitel
@@ -5831,6 +5832,18 @@ Los datos se quedan en la hoja y ya no se actualizan	Die Daten bleiben im Blatt 
 Está en otro equipo de la red: no se puede leer desde el libro	Sie liegt auf einem anderen Rechner im Netz: Die Mappe kann sie nicht lesen
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	die Pfade der verknüpften Dateien oder der Datenquellen bleiben: Sie können Ordnernamen dieses Rechners enthalten
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Es war nicht möglich: Das Blatt ist, wie es war, aber Früheres lässt sich nicht mehr rückgängig machen
+Convertir en texto lo incrustado de otros programas	Eingebettete Inhalte anderer Programme in Text umwandeln
+no hay contenido incrustado que se entienda	es gibt keinen eingebetteten Inhalt, der gelesen werden kann
+Cargar las imágenes enlazadas…	Verknüpfte Bilder laden …
+Cargar las imágenes enlazadas	Verknüpfte Bilder laden
+Este documento enseña imágenes que no lleva dentro, sino en estos archivos de tu equipo:	Dieses Dokument zeigt Bilder, die nicht in ihm, sondern in diesen Dateien auf deinem Computer liegen:
+Cárgalas solo si te fías de quien te ha dado el documento.	Lade sie nur, wenn du der Person vertraust, von der das Dokument stammt.
+Se ven hasta que lo cierres: no se guardan en él, y la próxima vez se vuelve a preguntar.	Sie sind bis zum Schließen zu sehen: Sie werden nicht darin gespeichert, und beim nächsten Mal wird wieder gefragt.
+Este documento no tiene imágenes enlazadas	Dieses Dokument hat keine verknüpften Bilder
+Ninguno de esos archivos es una imagen que se pueda enseñar	Keine dieser Dateien ist ein Bild, das angezeigt werden kann
+1 imagen cargada	1 Bild geladen
+{} imágenes cargadas	{} Bilder geladen
+No se han podido cargar: {}	Nicht geladen werden konnten: {}
 Elementos del gráfico	Diagrammelemente
 Fondo del gráfico	Diagrammhintergrund
 Formato de «{}»…	„{}“ formatieren…
@@ -5856,6 +5869,85 @@ PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en Li
 Raya (veces el grosor)	Strich (mal Breite)
 Hueco	Lücke
 Propio	Eigener
+{} de {} filas	{} von {} Zeilen
+Volver a aplicar el filtro	Filter erneut anwenden
+Filtros de fecha	Datumsfilter
+Filtros de número	Zahlenfilter
+Ordenar de más antiguo a más reciente	Vom ältesten zum neuesten sortieren
+Ordenar de más reciente a más antiguo	Vom neuesten zum ältesten sortieren
+Volver a los valores	Zurück zu den Werten
+Ayer	Gestern
+Mañana	Morgen
+Desde principio de año	Seit Jahresbeginn
+El año pasado	Letztes Jahr
+El año que viene	Nächstes Jahr
+El mes pasado	Letzter Monat
+El mes que viene	Nächster Monat
+El trimestre pasado	Letztes Quartal
+El trimestre que viene	Nächstes Quartal
+Esta semana	Diese Woche
+Este año	Dieses Jahr
+Este mes	Dieser Monat
+Este trimestre	Dieses Quartal
+La semana pasada	Letzte Woche
+La semana que viene	Nächste Woche
+Por debajo de la media	Unter dem Durchschnitt
+Por encima de la media	Über dem Durchschnitt
+Trimestre {} de cualquier año	{}. Quartal eines beliebigen Jahres
+{} de cualquier año	{} eines beliebigen Jahres
+Color de la trama	Musterfarbe
+Cruces finas	Dünnes Diagonalkreuz
+Cruces gruesas	Dickes Diagonalkreuz
+Cuadros	Karos
+De abajo arriba	Von unten nach oben
+De arriba abajo	Von oben nach unten
+Desde el centro	Aus der Mitte
+Desde la esquina inferior derecha	Aus der rechten unteren Ecke
+Desde la esquina superior derecha	Aus der rechten oberen Ecke
+Desde la esquina superior izquierda	Aus der linken oberen Ecke
+Diagonal hacia abajo	Diagonal nach unten
+Diagonal hacia arriba	Diagonal nach oben
+El que tiene	Wie vorhanden
+Franjas hacia abajo	Streifen nach unten
+Franjas hacia arriba	Streifen nach oben
+Franjas horizontales	Waagerechte Streifen
+Franjas verticales	Senkrechte Streifen
+Gris al 12,5 %	12,5 % Grau
+Gris al 25 %	25 % Grau
+Gris al 50 %	50 % Grau
+Gris al 6,25 %	6,25 % Grau
+Gris al 75 %	75 % Grau
+Líneas hacia abajo	Linien nach unten
+Líneas hacia arriba	Linien nach oben
+Sentido	Verlauf
+Un solo color	Einfarbig
+Último color	Letzte Farbe
+Casillas en las celdas	Kontrollkästchen in Zellen
+Quitar las casillas	Kontrollkästchen entfernen
+Casillas	Kontrollkästchen
+Este enlace no se abre por seguridad: la ruta es demasiado larga para enseñarla entera	Dieser Link wird aus Sicherheitsgründen nicht geöffnet: Der Pfad ist zu lang, um ganz angezeigt zu werden
+Archivo…	Datei…
+Una web (https://…), un correo (ana@…), un archivo o un sitio del libro (#Hoja2!A1).	Eine Website (https://…), eine E-Mail (ana@…), eine Datei oder eine Stelle der Tabelle (#Tabelle2!A1).
+Escribe la celda donde empieza el resultado, como C1	Geben Sie die Zelle ein, in der das Ergebnis beginnt, z. B. C1
+Fecha (año, mes, día)	Datum (Jahr, Monat, Tag)
+Fecha (día, mes, año)	Datum (Tag, Monat, Jahr)
+Fecha (mes, día, año)	Datum (Monat, Tag, Jahr)
+No importar	Nicht importieren
+Poner el resultado en	Ergebnis einfügen in
+¿Sobrescribir lo que hay ahí?	Überschreiben, was dort steht?
+Cambiar rango	Bereich ändern
+Con la hoja protegida, aquí se podrá seguir escribiendo.	Bei geschütztem Blatt kann hier weiterhin geschrieben werden.
+Contraseña (opcional)	Passwort (optional)
+Desprotege antes la hoja: sus rangos editables no se cambian mientras está protegida	Heben Sie zuerst den Blattschutz auf: Bearbeitbare Bereiche lassen sich bei geschütztem Blatt nicht ändern
+Escribe un rango, como A1:C10	Geben Sie einen Bereich ein, z. B. A1:C10
+Este rango pide una contraseña	Dieser Bereich verlangt ein Passwort
+Rangos editables de la hoja	Bearbeitbare Bereiche des Blatts
+Rango{}	Bereich{}
+Ya hay un rango con ese nombre	Es gibt bereits einen Bereich mit diesem Namen
+Ya se puede escribir en este rango	In diesen Bereich kann jetzt geschrieben werden
+con contraseña	mit Passwort
+solo para algunos usuarios	nur für einige Benutzer
+Rangos editables…	Bearbeitbare Bereiche…
 Dura {}	Dauert {}
 Quitar del final	Am Ende entfernen
 Aparece en	Einblenden
@@ -5863,6 +5955,28 @@ Desaparece en	Ausblenden
 En segundos, o en minutos y segundos: 1:30	In Sekunden oder in Minuten und Sekunden: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice liest weder den Zuschnitt noch die Blenden: Dort wird alles abgespielt.
 Se ha insertado «{}» en la diapositiva {}	„{}“ wurde auf Folie {} eingefügt
+No se cargan, por seguridad o porque no están: {}	Nicht geladen, aus Sicherheitsgründen oder weil sie fehlen: {}
+Desde la esquina inferior izquierda	Aus der linken unteren Ecke
+Las imágenes que son el contenido de una celda no pasan a otro libro	Bilder, die der Inhalt einer Zelle sind, gelangen nicht in eine andere Arbeitsmappe
+Efectos…	Effekte…
+Esta forma no admite efectos	Diese Form kann keine Effekte haben
+Esa parte del gráfico no se puede quitar	Dieser Teil des Diagramms kann nicht entfernt werden
+Las series de un gráfico dinámico se quitan en su tabla	Die Reihen eines Pivot-Diagramms werden in seiner Tabelle entfernt
+Este tipo de gráfico necesita todas sus series	Dieser Diagrammtyp braucht alle seine Reihen
 Aún no se ha cambiado nada en este documento	In diesem Dokument wurde noch nichts geändert
 Escribir encima de lo que hay	Vorhandenen Text überschreiben
 Ir al último cambio	Zur letzten Änderung
+Un título del documento	Eine Überschrift im Dokument
+Un marcador	Eine Textmarke
+El documento no tiene títulos	Das Dokument hat keine Überschriften
+El documento no tiene marcadores	Das Dokument hat keine Textmarken
+ese no es el nombre de un archivo	das ist kein Dateiname
+Quitar la repetida	Wiederholung entfernen
+Corregir siempre ▸	Immer korrigieren zu ▸
+Cambiar todo	Alle ändern
+{} palabras cambiadas	Geänderte Wörter: {}
+Palabra repetida:	Wiederholtes Wort:
+Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Gespeichert, aber beim Tippen wird derzeit nichts korrigiert: In den AutoKorrektur-Optionen ist es ausgeschaltet
+Desde ahora, «{}» se corrige a «{}» al escribir	Ab jetzt wird „{}“ beim Tippen zu „{}“ korrigiert
+Revisar también las palabras en MAYÚSCULAS	Auch Wörter in GROSSBUCHSTABEN prüfen
+Revisar también las palabras con números	Auch Wörter mit Zahlen prüfen

@@ -379,23 +379,29 @@ const SIGNATURE: Row = Always("Espacio de firma…", "", Action::Shared(Cmd::Sig
 const CHARACTERS: Row = Always("Caracteres especiales…", "", Action::Herr(Hr::SpecialChars));
 
 /// A document inside another.
-const OBJECT: Row = Sub("Objeto", &[
-    Always("Hoja de cálculo", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Sheet))), Always("Texto", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Text))), Always("objeto::Presentación", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Slides))), Always("Dibujo", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Drawing))), Line,
-    Always("Desde un archivo…", "", object(crate::ui::embedded::Op::File)),
-], &[]);
+macro_rules! objects {
+    ($($more:expr),*) => {
+        &[
+        Always("Hoja de cálculo", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Sheet))), Always("Texto", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Text))), Always("objeto::Presentación", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Slides))), Always("Dibujo", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Drawing))), Line,
+        Always("Desde un archivo…", "", object(crate::ui::embedded::Op::File)), Always("Cargar las imágenes enlazadas…", "", Action::Shared(Cmd::LinkedPictures)), $($more),*
+        ]
+    };
+}
+const OBJECT: Row = Sub("Objeto", objects!(), &[]);
+const OBJECT_WRITER: Row = Sub("Objeto", objects!(Always("Convertir en texto lo incrustado de otros programas", "", wl(Am::Dissolve))), &[]);
 const INSERT_WRITER: &[Row] = &[
     Do("Salto de página", Action::PageBreak), Do("Salto de columna", wr(Wr::ColumnBreak)), Do("Salto de sección", wr(Wr::SectionBreak)), Do("Página en blanco", wt(Wt::BlankPage)), Do("Portada…", wt(Wt::Cover)), Do("Quitar la portada", wt(Wt::RemoveCover)), Line,
-    Do("Imagen…", Action::Image), Do("Gráfico…", opens(Open::NewChart)), Do("Ecuación…", Action::Equation), Do("Forma…", wl(Am::ShapesMenu)), Do("Cuadro de texto", wl(Am::Draw(0))), DIAGRAM, FONTWORK, QR, Do("Línea horizontal", wt(Wt::Line)), Do("Documento…", wl(Am::InsertDocument)), OBJECT, SIGNATURE, Line,
+    Do("Imagen…", Action::Image), Do("Gráfico…", opens(Open::NewChart)), Do("Ecuación…", Action::Equation), Do("Forma…", wl(Am::ShapesMenu)), Do("Cuadro de texto", wl(Am::Draw(0))), DIAGRAM, FONTWORK, QR, Do("Línea horizontal", wt(Wt::Line)), Do("Documento…", wl(Am::InsertDocument)), OBJECT_WRITER, SIGNATURE, Line,
     Do("Hipervínculo…", wr(Wr::Link)), Do("Marcador y referencia…", wr(Wr::Bookmarks)), Do("Comentario…", wr(Wr::Comment)), Do("Nota al pie", wr(Wr::Note(false))), Do("Nota al final", wr(Wr::Note(true))), Do("Leyenda…", wl(Am::Legend)), Do("Índices, referencias y citas…", wl(Am::ReferencesMenu)), Line,
     Do("Caracteres especiales…", wr(Wr::SpecialChars)), Do("Campos y primera página…", wr(Wr::FieldsMenu)), Do("Campos de formulario…", Action::Shared(Cmd::Form(Fo::Menu))), Always("Encabezado…", "", Action::OpenHeaderFooter(false)), Always("Pie y número de página…", "", Action::OpenHeaderFooter(true)), Do("Secciones con nombre…", wl(Am::NamedSections)), Do("Sobre…", opens(Open::Envelope)), Rest,
 ];
 const INSERT_CALC: &[Row] = &[
-    IMAGE, CAMERA, Always("Gráfico", "", Action::ChartMenu), Always("Gráficos recomendados…", "", data(Da::Advised)), Do("Minigráficos", dt(Dt::Menu(Group::Sparklines))), Do("Insertar forma", dt(Dt::Menu(Group::Shapes))), Do("Insertar control", dt(Dt::Menu(Group::Controls))), Always("Ecuación…", "", Action::Equation), DIAGRAM, FONTWORK, QR, OBJECT, SIGNATURE, Line,
+    IMAGE, CAMERA, Always("Gráfico", "", Action::ChartMenu), Always("Gráficos recomendados…", "", data(Da::Advised)), Do("Minigráficos", dt(Dt::Menu(Group::Sparklines))), Do("Insertar forma", dt(Dt::Menu(Group::Shapes))), Do("Insertar control", dt(Dt::Menu(Group::Controls))), Always("Casillas en las celdas", "", more(More::Checkboxes(true))), Always("Quitar las casillas", "", more(More::Checkboxes(false))), Always("Ecuación…", "", Action::Equation), DIAGRAM, FONTWORK, QR, OBJECT, SIGNATURE, Line,
     Own("Tabla dinámica…", data(Da::Pivot)), Do("Segmentación de datos…", dt(Dt::Slicers)), Own("Escala de tiempo…", dt(Dt::Timelines)), Own("", dt(Dt::SlicerSettings)), Own("Tabla…", dt(Dt::Table(0))), Own("Diseño de tabla…", dt(Dt::Table(1))), Own("Convertir en rango", dt(Dt::Table(2))), Line,
     Always("Asistente de funciones…", "Ctrl+F2", opens(Open::FunctionWizard)), Always("Autosuma", "Alt+=", Action::Sum), Sub("Nombres", &[
         Do("Gestionar nombres…", opens(Open::Names)), Always("Insertar un nombre…", "", more(More::Names)), Always("Crear nombres con los títulos…", "", more(More::Titles)),
     ], &[Menu(Action::Dialog(Act::DataMenu))]), CHARACTERS, Line,
-    Own("Insertar comentario…", opens(Open::Note)), Own("Insertar hipervínculo…", opens(Open::Link)), Rest, Line,
+    Own("Insertar comentario…", opens(Open::Thread)), Own("Insertar nota…", opens(Open::Note)), Own("Insertar hipervínculo…", opens(Open::Link)), Rest, Line,
     Always("Encabezado…", "", Action::OpenHeaderFooter(false)), Always("Pie y número de página…", "", Action::OpenHeaderFooter(true)),
 ];
 const PENS: [Row; 3] = [Always("Curva", "", curve(CurveCmd::Pen(0))), Always("Polígono", "", curve(CurveCmd::Pen(1))), Always("Polilínea", "", curve(CurveCmd::Pen(2)))];
@@ -633,7 +639,7 @@ const TOOLS_CALC: &[Row] = &[
     SPELLING, WHILE_TYPING, Sub("Idioma", &[DOCUMENT_LANGUAGE, DICTIONARIES, OWN_WORDS], &[Menu(spell(Oo::Tools))]), Always("Comprobar la accesibilidad", "", wl(Am::Check(CheckOp::Toggle))), Line,
     AUTOCORRECT, AUTOCORRECT_OPTIONS, Do("Entrada automática", Action::Dialog(Act::Calc(calc_tools::CalcAct::ToggleAutoInput))), Line,
     Do("Rastrear fórmulas", dt(Dt::Menu(Group::Trace))), Do("Buscar objetivo…", data(Da::GoalSeek)), Do("Calcular y analizar", dt(Dt::Menu(Group::Compute))), Do("Estadísticas descriptivas", data(Da::Statistics)), Line,
-    Own("Proteger hoja…", opens(Open::Protect(Some(0)))), Own("Desproteger hoja…", opens(Open::Unprotect(Some(0)))), Own("Proteger la estructura del libro…", opens(Open::Protect(None))), Own("Desproteger la estructura del libro…", opens(Open::Unprotect(None))), Rest, Line,
+    Own("Proteger hoja…", opens(Open::Protect(Some(0)))), Own("Desproteger hoja…", opens(Open::Unprotect(Some(0)))), Always("Rangos editables…", "", opens(Open::AllowedRanges)), Own("Proteger la estructura del libro…", opens(Open::Protect(None))), Own("Desproteger la estructura del libro…", opens(Open::Unprotect(None))), Rest, Line,
     BARS, KEYS, PREFERENCES,
 ];
 const TOOLS_SLIDES: &[Row] = &[

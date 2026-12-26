@@ -5,7 +5,7 @@ use super::*;
 
 pub(super) mod aloud;
 mod file_links;
-pub(super) use file_links::lines as file_link_lines;
+pub(super) use file_links::{brief as file_link_brief, lines as file_link_lines, to_ask as file_to_ask};
 mod diagram;
 mod fontwork;
 mod find_format;
@@ -13,6 +13,8 @@ pub(crate) use find_format::looks_of;
 pub(super) mod lighter;
 pub(super) mod buttons;
 pub(super) mod image_map;
+mod linked_pictures;
+pub(crate) use linked_pictures::LinkedRead;
 mod mail;
 mod page_image;
 pub(super) mod panes;
@@ -22,6 +24,7 @@ mod filter;
 mod points;
 mod recolor;
 mod signature_line;
+pub(super) mod threads;
 mod versions;
 pub(super) mod files;
 pub(super) mod forms;
@@ -49,6 +52,8 @@ pub(super) enum Cmd {
     /// The look that replaced text gets.
     NewFormat,
     Qr,
+    /// Shows the pictures that are in other files, once asked.
+    LinkedPictures,
     Fontwork,
     /// A new diagram, or the chosen one.
     Diagram,
@@ -164,6 +169,7 @@ impl App {
             Cmd::FindFormat => self.ask_find_format(),
             Cmd::NewFormat => self.ask_new_format(),
             Cmd::Qr => self.ask_qr(),
+            Cmd::LinkedPictures => self.ask_linked_pictures(),
             Cmd::Fontwork => self.ask_fontwork(),
             Cmd::Diagram => self.open_diagram(),
             Cmd::ToDiagram => self.open_to_diagram(),

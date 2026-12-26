@@ -7,6 +7,10 @@ pub trait Host {
     fn text(&mut self, id: u32) -> Option<String>;
     /// The relationship of a picture.
     fn image(&mut self, m: usize) -> Option<String>;
+    /// The name of the pattern (`Zip::pattern`) that a picture is.
+    fn pattern(&self, _m: usize) -> Option<String> {
+        None
+    }
     /// The relationship of the chart with that number.
     fn chart(&mut self, _i: usize) -> Option<String> {
         None
@@ -160,7 +164,9 @@ pub fn fill_xml(f: &Shape, h: &mut dyn Host) -> String {
 fn paint(x: &mut Xml, f: &Shape, h: &mut dyn Host) {
     match &f.fill {
         Some(Fill::Image { middle, tile, alpha }) => {
-            if let Some(r) = h.image(*middle) {
+            if let Some(name) = h.pattern(*middle).filter(|_| tile.as_ref().is_some_and(super::super::pictures::of_pattern)) {
+                fill(x, &Fill::Image { middle: 0, tile: None, alpha: *alpha }, &mut Ctx::new(Rels::default(), &[name]));
+            } else if let Some(r) = h.image(*middle) {
                 x.raw(&super::blip_fill(&r, tile.as_ref(), *alpha, Some(super::super::pictures::around(&f.bbox))));
             }
         }

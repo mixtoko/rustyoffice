@@ -30,7 +30,7 @@ fn round(b: &[u8]) -> (String, Vec<u8>, Vec<String>) {
     super::tests::well_formed(&back.bytes);
     (part(&odt.bytes, "content.xml"), back.bytes, odt.warnings)
 }
-fn body(b: &str) -> (String, String, Vec<String>) {
+pub(super) fn body(b: &str) -> (String, String, Vec<String>) {
     let (c, d, w) = round(&docx(b, "", "", "", ""));
     (c, part(&d, "word/document.xml"), w)
 }
@@ -143,6 +143,20 @@ fn properties_and_the_fields_that_show_them() {
     assert_eq!(w.len(), 1, "{w:?}");
     // A chain of names of the same field is not followed.
     body(&f(&"INFO ".repeat(20_000)));
+}
+
+/// In an ODF the document counts as a folder: a file beside it is one step up.
+#[test]
+fn links_to_files() {
+    for (to, href) in [("sub/mis%20cuentas.ods", "../sub/mis%20cuentas.ods"), ("../up.odt#here", "../../up.odt#here"), ("file:///a/b.ods", "file:///a/b.ods"), ("https://a.org/x", "https://a.org/x")] {
+        let b = format!(r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> HYPERLINK "{to}" </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>b</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#);
+        let (odt, back, _) = round(&docx(&b, "", "", "", ""));
+        assert!(odt.contains(&format!("xlink:href=\"{href}\"")), "{to}: {odt}");
+        let d = super::tests::open_docx(&back);
+        let mut links = vec![];
+        document::paragraphs(&d.sections[0].blocks, &mut |p| links.extend(p.chunks.iter().filter_map(|c| c.prop.link.as_deref().map(String::from))));
+        assert_eq!(links, [to]);
+    }
 }
 
 #[test]

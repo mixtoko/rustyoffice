@@ -72,6 +72,13 @@ impl Editor {
     /// These drawings, each with its box on the page, as shapes of a slide. `None` if something of
     /// theirs would be lost, as a table in a text box: then they go as they look.
     pub fn for_slides(&mut self, v: &[(u32, [f32; 4])]) -> Option<SlideShapes> {
+        self.shapes_for_slides(v, true)
+    }
+    /// One of them without its text, whatever it has.
+    pub fn look_for_slides(&mut self, id: u32, size: (f32, f32)) -> Option<SlideShapes> {
+        self.shapes_for_slides(&[(id, [0., 0., size.0, size.1])], false)
+    }
+    fn shapes_for_slides(&mut self, v: &[(u32, [f32; 4])], text: bool) -> Option<SlideShapes> {
         self.q.refresh();
         let part = self.part_at(v.first()?.0);
         let rels = self.q.relationships(&part);
@@ -87,7 +94,12 @@ impl Editor {
             let f = figure(holder)?;
             m.ns = namespaces(root, f.id);
             m.numbers.clear();
-            let mut o = self.figure_for_slides(f, holder.child("docPr"), &mut m, 0)?;
+            let bare = (!text).then(|| {
+                let mut f = f.clone();
+                f.children.retain(|c| !matches!(c, Child::E(e) if matches!(e.local(), "txbx" | "linkedTxbx" | "bodyPr")));
+                f
+            });
+            let mut o = self.figure_for_slides(bare.as_ref().unwrap_or(f), holder.child("docPr"), &mut m, 0)?;
             // The lines go on ending in the shapes that come with them.
             let numbers: std::collections::HashMap<String, String> = m.numbers.drain(..).collect();
             o.walk_mut(&mut |e| if e.is("cNvCxnSpPr") {

@@ -35,7 +35,7 @@ mod lists;
 #[cfg(test)]
 pub(super) use lists::{BEFORE as LIST_BEFORE, BOLD as LIST_BOLD, COLOR as LIST_COLOR, FONT as LIST_FONT, FOLLOW as LIST_FOLLOW, ON as LIST_ON, START as LIST_START};
 #[cfg(test)]
-pub(super) use letters::{FIGURES as LETTERS_FIGURES, LIGATURES as LETTERS_LIGATURES, OWN_CAPS as LETTERS_OWN_CAPS, SEEN_THROUGH as LETTERS_SEEN_THROUGH, SETS as LETTERS_SETS, TURN as LETTERS_TURN, SIZE as LETTERS_SIZE, LANGUAGE as LETTERS_LANGUAGE, OUTLINE as LETTERS_OUTLINE, OVERLINE as LETTERS_OVERLINE, RELIEF as LETTERS_RELIEF, EMPHASIS as LETTERS_EMPHASIS, SHADOW as LETTERS_SHADOW, STRETCH as LETTERS_STRETCH, SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERLINE};
+pub(super) use letters::{BORDER as LETTERS_BORDER, BORDER_COLOR as LETTERS_BORDER_COLOR, BORDER_WIDTH as LETTERS_BORDER_WIDTH, FIGURES as LETTERS_FIGURES, LIGATURES as LETTERS_LIGATURES, OWN_CAPS as LETTERS_OWN_CAPS, SEEN_THROUGH as LETTERS_SEEN_THROUGH, SETS as LETTERS_SETS, TURN as LETTERS_TURN, SIZE as LETTERS_SIZE, LANGUAGE as LETTERS_LANGUAGE, OUTLINE as LETTERS_OUTLINE, OVERLINE as LETTERS_OVERLINE, RELIEF as LETTERS_RELIEF, EMPHASIS as LETTERS_EMPHASIS, SHADOW as LETTERS_SHADOW, STRETCH as LETTERS_STRETCH, SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERLINE};
 pub(super) mod mailings;
 pub(super) mod names;
 mod new_table;
@@ -117,6 +117,9 @@ pub(super) enum Open {
     /// A table of the size that is typed.
     NewTable,
     Note,
+    /// The comment of the cell with its answers, or a new one; or only an answer to it.
+    Thread,
+    Reply,
     Link,
     Series,
     Sort,
@@ -130,6 +133,8 @@ pub(super) enum Open {
     /// Protect or unprotect a sheet; `None` is the workbook structure.
     Protect(Option<u16>),
     Unprotect(Option<u16>),
+    /// The ranges of the sheet that can be written while it is protected.
+    AllowedRanges,
     /// Manage Names.
     Names,
     /// Links to other workbooks.
@@ -273,6 +278,8 @@ pub(super) struct Preview {
     pub color: Option<u32>,
     pub fill: Option<u32>,
     pub gradient: Option<std::sync::Arc<ooxml::shade::Gradient>>,
+    /// The pattern or the gradient of a cell.
+    pub fancy: Option<::spreadsheet::styles::Fancy>,
     /// 0 left, 1 centre, 2 right.
     pub align: u8,
     /// Degrees the text is turned, and its indent in pixels.
@@ -439,7 +446,7 @@ pub(super) struct Dialog {
 
 /// The buttons at the bottom, among the controls that take the keyboard.
 pub(super) const ACCEPT: u8 = u8::MAX;
-pub(super) const CANCEL: u8 = u8::MAX - 1;
+pub(in crate::ui) const CANCEL: u8 = u8::MAX - 1;
 /// What pressing a button does.
 pub(super) fn button_act(id: u8) -> Act {
     match id {
@@ -828,8 +835,11 @@ impl App {
                 Open::NewChart => self.open_new_chart(),
                 Open::NewTable => self.open_table_size(),
                 Open::Note => self.open_note(),
+                Open::Thread => self.open_thread(false),
+                Open::Reply => self.open_thread(true),
                 Open::Link => self.open_link(),
                 Open::Protect(i) => self.open_protect(i, true),
+                Open::AllowedRanges => self.open_allowed_ranges(),
                 Open::Unprotect(i) => self.open_protect(i, false),
                 Open::Names => self.open_names(),
                 Open::Books => self.open_books(),
@@ -2000,6 +2010,9 @@ impl App {
     }
     pub(super) fn paint_preview(&mut self, o: &mut Vec<Command>, c: Rect, m: &Preview, t: &Theme) {
         o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: m.fill.unwrap_or(0xFFFFFF) });
+        if let Some(f) = &m.fancy {
+            crate::sheet_view::paint_fancy(o, f, c, 1., (c[0], c[1]));
+        }
         o.extend(m.gradient.as_ref().map(|g| layout::shade(g, c, 0., c[3])));
         o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.line));
         let (x0, y0, x1, y1) = (c[0] + 10., c[1] + 8., c[0] + c[2] - 10., c[1] + c[3] - 8.);

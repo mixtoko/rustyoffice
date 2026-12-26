@@ -33,6 +33,7 @@ mod sections_ui;
 mod frame_ui;
 mod groups_ui;
 mod linked_ui;
+pub(super) mod restyle;
 #[cfg(test)]
 mod linked_tests;
 pub(super) mod changes_ui;
@@ -122,6 +123,8 @@ pub(super) enum Am {
     Crop,
     Border,
     Fill,
+    /// Shadow, glow and the rest of a shape.
+    Effects,
     AltText,
     ObjectLink,
     ShapeText,
@@ -191,6 +194,8 @@ pub(super) enum Am {
     TableProps,
     /// Whole documents, pages turned for a selection, columns, note numbers and every shape.
     InsertDocument,
+    /// The documents inside this one (`w:altChunk`) become its text.
+    Dissolve,
     TurnPage,
     ColumnsDialog,
     NotesDialog,
@@ -272,6 +277,8 @@ pub(super) struct WriterLayout {
     /// Tab and picture that a file being asked for will replace, or be written to.
     replacing: Option<(u64, u32)>,
     saving: Option<(u64, u32)>,
+    /// The tab of the shape a dialog wants a picture for, and whether it has been asked for.
+    area_picture: Option<(u64, bool)>,
     pub(super) ruler: ruler::Ruler,
 }
 const MARKS_KEY: &str = "marcas_de_formato";
@@ -446,7 +453,7 @@ impl App {
             Am::Redact(r) => return self.redact_cmd(r),
             Am::Protect => self.protect_dialog(),
             Am::FramePosition => self.frame_position_dialog(),
-            Am::InsertDocument | Am::TurnPage | Am::ColumnsDialog | Am::NotesDialog | Am::NoteLineDialog | Am::NamedSections | Am::MoreShapes => return self.sections_cmd(a),
+            Am::InsertDocument | Am::Dissolve | Am::TurnPage | Am::ColumnsDialog | Am::NotesDialog | Am::NoteLineDialog | Am::NamedSections | Am::MoreShapes => return self.sections_cmd(a),
             Am::Group | Am::Ungroup => self.group_cmd(a == Am::Group),
             Am::LinkBox | Am::UnlinkBox => self.link_cmd(a == Am::LinkBox),
             Am::AutoText => self.autotext_cmd(),

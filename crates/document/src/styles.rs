@@ -260,6 +260,7 @@ impl Styles {
                 "emboss" if c.fx.relief > 0 => c.fx.relief = 0,
                 "imprint" if c.fx.relief < 0 => c.fx.relief = 0,
                 "w" => c.fx.stretch = x.attr("val").and_then(|v| v.trim_end_matches('%').parse::<f32>().ok()).filter(|v| *v > 0.).map_or(100, |v| (v.round() as u16).clamp(*STRETCHES.start(), *STRETCHES.end())),
+                "bdr" => c.fx.border = side(Some(x), &self.theme).flatten(),
                 "em" => c.fx.emphasis = v.and_then(|v| crate::Emphasis::ALL.iter().find(|e| e.0 == v)).map_or_else(Default::default, |e| e.1),
                 "vanish" => c.hidden = x.active(),
                 // After `noProof` in the same rPr comes `lang`, which does not cancel it.
@@ -450,6 +451,7 @@ fn line_kind(v: Option<&str>) -> Option<Underline> {
     match v {
         None | Some("none") => None,
         Some("double") => Some(Underline::Double),
+        Some("words") => Some(Underline::Words),
         Some("thick") => Some(Underline::Thick),
         Some(s) if s.starts_with("dotted") => Some(Underline::Points),
         Some(s) if s.to_ascii_lowercase().contains("dash") || s.starts_with("dot") => Some(Underline::Dashed),

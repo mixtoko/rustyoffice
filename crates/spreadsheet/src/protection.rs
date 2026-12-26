@@ -7,7 +7,6 @@ use crate::edit::{err, Editor, R};
 use crate::dump::{around, insert, ORDER};
 use crate::{Workbook, Range};
 use ooxml::tree::{Tree, Elem};
-use ooxml::xml::Node;
 use std::sync::Arc;
 
 /// Namespace of RustyOffice's own attributes. Its declaration on the workbook marks a document
@@ -137,7 +136,7 @@ impl Editor {
             String::from_utf8_lossy(&b[..n]).contains(NS)
         })
     }
-    fn edit_sheet(&mut self, l: &Workbook, i: usize, f: impl FnOnce(&mut Tree, &str)) -> R<()> {
+    pub(crate) fn edit_sheet(&mut self, l: &Workbook, i: usize, f: impl FnOnce(&mut Tree, &str)) -> R<()> {
         self.dump(l)?;
         let part = self.parts[i].clone();
         let x = crate::chunks::text(&self.package.part(&part).map_err(err)?).map_err(err)?;
@@ -184,6 +183,7 @@ impl Editor {
             })?;
             let h = Arc::make_mut(&mut l.sheets[i]);
             (h.protected, h.permissions, h.keys) = (true, permissions, keys);
+            h.close_ranges();
             Ok(())
         })
     }
@@ -257,17 +257,6 @@ impl Editor {
     }
 }
 
-/// The ranges of `protectedRanges` that ask for nothing: not those with a password, nor those for
-/// some users of a network.
-pub(crate) fn open_ranges(n: &Node) -> Vec<Range> {
-    /// More than these are not looked at: every cell written is looked for in them.
-    const MOST: usize = 1000;
-    let free = |r: &&Node| {
-        let given = |k: &str| r.attr(k).is_some_and(|v| !v.is_empty());
-        !["password", "hashValue", "algorithmName", "securityDescriptor"].iter().any(|k| given(k)) && r.child("securityDescriptor").is_none()
-    };
-    n.all_items("protectedRange").filter(free).filter_map(|r| r.attr("sqref")).flat_map(|s| s.split_whitespace()).take(MOST).filter_map(Range::read).collect()
-}
 impl Workbook {
     /// Whether the protection of `h` leaves that cell to be written, by its style or where it is.
     pub fn is_open(&self, h: &crate::Sheet, f: u32, c: u32) -> bool {

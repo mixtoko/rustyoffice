@@ -4,6 +4,7 @@
 //! and on it only new words reach the dictionary (words already seen come from memory).
 use super::*;
 use crate::ui::{EventSender, Event};
+use document::edit::TextPos;
 use document::lang;
 use render::Fonts;
 use ::spellcheck::{SpellChecker, Dictionary, Personal};
@@ -43,6 +44,8 @@ pub struct Misspelling {
     pub word: String,
     /// Code of the dictionary it was checked with, as `es-ES`.
     pub lang: String,
+    /// It is well written, but it is the same as the one before.
+    pub repeated: bool,
 }
 
 #[derive(Default)]
@@ -55,6 +58,8 @@ pub struct Misspellings {
     paragraphs: Paragraphs,
     /// Language chosen for the whole document, instead of each text's own.
     pub lang: Option<String>,
+    /// Says also the words written twice in a row.
+    pub repeats: bool,
     /// The application's checker; without it nothing is checked.
     pub rev: Option<SharedStr>,
 }
@@ -92,6 +97,10 @@ pub static SPENT: [std::sync::atomic::AtomicU64; 2] = [std::sync::atomic::Atomic
 /// Loaded dictionaries, personal dictionary and ignored words: one for the whole application.
 pub struct SpellService {
     pub active: bool,
+    /// What is checked besides the usual words.
+    pub extra: ::spellcheck::Extra,
+    /// The page being looked at says the words written twice.
+    repeats: bool,
     dicts: HashMap<String, State>,
     /// Requested code → the dictionary that applies (`es-MX` → `es_ES`), or none.
     alias: HashMap<String, Option<String>>,
@@ -140,6 +149,8 @@ impl SpellService {
         }
         SpellService {
             active: true,
+            extra: Default::default(),
+            repeats: false,
             dicts: HashMap::new(),
             alias: HashMap::new(),
             personal: None,
@@ -383,8 +394,8 @@ fn fingerprint(g: &Page) -> u64 {
     })
 }
 
-/// Unknown words of a paragraph (or of its piece on a page): start, end and language.
-type ParaResult = Arc<[(usize, usize, Arc<str>)]>;
+/// Unknown words of a paragraph (or of its piece on a page): start, end, language and whether it is one written twice.
+type ParaResult = Arc<[(usize, usize, Arc<str>, bool)]>;
 /// What was found in each paragraph according to its content: a paragraph that has only moved
 /// (because the one above grew) is not split into words again.
 pub type Paragraphs = HashMap<u64, ParaResult, ::spellcheck::FastBuildHasher>;
@@ -393,6 +404,11 @@ pub type Paragraphs = HashMap<u64, ParaResult, ::spellcheck::FastBuildHasher>;
 pub(super) fn is_drop_cap(t: &layout::PageText, next: &layout::PageText) -> bool {
     let beside = t.is_level() && next.x >= t.x + t.w * 0.9 && next.y < t.y + t.h && next.y + next.h > t.y;
     t.following == After::Paragraph && beside && t.h > next.h * 1.3 && t.shape.text.chars().last().is_some_and(char::is_alphabetic)
+}
+
+/// How it is kept that a word can be written twice.
+pub fn twice(w: &str) -> String {
+    format!("{w} {w}")
 }
 
 /// Finds the unknown words of a page. Also returns whether it is complete
@@ -425,19 +441,32 @@ pub fn check_page(g: &Page, r: &mut SpellService, selected: Option<&str>, memo: 
         let found = match memo.get(&key) {
             Some(x) => x.clone(),
             None => {
-                let mut w: Vec<(usize, usize, Arc<str>)> = vec![];
+                let mut w: Vec<(usize, usize, Arc<str>, bool)> = vec![];
                 let mut whole = true;
-                for (a, b) in ::spellcheck::words(strip) {
+                let mut code_of = |n: u16| names.entry(n).or_insert_with(|| selected.map(Arc::from).or(lang::name(n)).unwrap_or_else(default_lang)).clone();
+                for (a, b) in ::spellcheck::words_of(strip, r.extra) {
                     let n = lang_of(place(a));
                     if n == lang::NO_PROOFING || cut && a == 0 {
                         continue;
                     }
-                    let code = names.entry(n).or_insert_with(|| selected.map(Arc::from).or(lang::name(n)).unwrap_or_else(default_lang));
+                    let code = &code_of(n);
                     match r.inspect(code, &strip[a..b]) {
                         Verdict::Wrong if ::spellcheck::abbreviated(strip, (a, b), code) => {}
-                        Verdict::Wrong => w.push((a, b, code.clone())),
+                        Verdict::Wrong => w.push((a, b, code.clone(), false)),
                         Verdict::Pending => whole = false,
                         _ => {}
+                    }
+                }
+                if r.repeats {
+                    let from = w.len();
+                    for (a, b) in ::spellcheck::repeated(strip) {
+                        let (word, code) = (&strip[a..b], code_of(lang_of(place(a))));
+                        if !::spellcheck::often_twice(word, &code) && !r.ignored.contains(&twice(word)) && !w[..from].iter().any(|x| x.0 == a) {
+                            w.push((a, b, code, true));
+                        }
+                    }
+                    if w.len() > from {
+                        w.sort_by_key(|x| x.0);
                     }
                 }
                 let w: ParaResult = w.into();
@@ -449,9 +478,9 @@ pub fn check_page(g: &Page, r: &mut SpellService, selected: Option<&str>, memo: 
                 w
             }
         };
-        for (a, b, code) in found.iter() {
+        for (a, b, code, repeated) in found.iter() {
             let (qa, qb) = (place(*a), place(b - 1));
-            v.push(Misspelling { a: (chunks[qa].1, a - chunks[qa].0), b: (chunks[qb].1, b - chunks[qb].0), word: strip[*a..*b].to_string(), lang: code.to_string() });
+            v.push(Misspelling { a: (chunks[qa].1, a - chunks[qa].0), b: (chunks[qb].1, b - chunks[qb].0), word: strip[*a..*b].to_string(), lang: code.to_string(), repeated: *repeated });
         }
         strip.clear();
         chunks.clear();
@@ -501,6 +530,7 @@ impl Misspellings {
         if self.pages.len() <= i {
             self.pages.resize(i + 1, None);
         }
+        r.repeats = self.repeats;
         let h = fingerprint(g);
         if self.pages[i].as_ref().is_none_or(|x| x.0 != h) {
             let (v, full) = check_page(g, &mut r, self.lang.as_deref(), &mut self.paragraphs);
@@ -783,6 +813,52 @@ impl WordView {
         }
         self.sel = Some((a, b));
         self.edit(f, |ed, s| ed.write(s, fresh, &[]))
+    }
+    /// Takes away a word that is the same as the one before, with the spaces between them.
+    pub fn remove_repeated(&mut self, f: &mut Fonts, page_idx: usize, e: &Misspelling) -> Result<(), String> {
+        let (a, b) = self.misspelling_in_text(page_idx, e)?;
+        self.edit(f, |ed, _| {
+            let t = ed.logical(a.p);
+            let before = t.get(..a.i as usize).ok_or("el texto ha cambiado")?;
+            let a = TextPos { i: before.trim_end_matches([' ', '\u{a0}']).len() as u32, ..a };
+            ed.write((a, b), "", &[])
+        })
+    }
+    /// Changes a word in the whole document, as one step. Returns in how many places.
+    pub fn change_everywhere(&mut self, f: &mut Fonts, page_idx: usize, e: &Misspelling, fresh: &str) -> Result<usize, String> {
+        let (a, b) = self.misspelling_in_text(page_idx, e)?;
+        let (old, mut n) = (e.word.clone(), 0);
+        self.edit(f, |ed, _| {
+            let before = ed.logical(a.p).get(..a.i as usize).unwrap_or("").to_string();
+            let search = std::mem::replace(&mut ed.search, search::Options { caps: true, word: true, accents: false, ..Default::default() });
+            let (format, new_format) = (std::mem::take(&mut ed.format), std::mem::take(&mut ed.new_format));
+            let ranges = ed.take_within();
+            let earlier = search::Pattern::lines(&old, ed.search).map_or(0, |p| p.find_matches(&before).len());
+            let r = ed.replace(&old, fresh, None, (a, b));
+            (ed.search, ed.format, ed.new_format) = (search, format, new_format);
+            ed.put_within(ranges);
+            let r = r?;
+            n = r.0;
+            // After the one it was asked for, whatever has changed before it.
+            let gone = if ed.doc.track_changes { 0 } else { old.len() };
+            let t = ed.logical(a.p);
+            let mut i = (a.i as usize + earlier * fresh.len() + fresh.len()).saturating_sub(earlier * gone).min(t.len());
+            while !t.is_char_boundary(i) {
+                i -= 1;
+            }
+            let c = TextPos { i: i as u32, ..a };
+            Ok((c, c))
+        })?;
+        Ok(n)
+    }
+    /// Where a word of a page is in the document, if it can be changed.
+    fn misspelling_in_text(&self, page_idx: usize, e: &Misspelling) -> Result<(TextPos, TextPos), String> {
+        if !self.continues(page_idx, e) {
+            return Err("El texto ha cambiado: vuelve a pulsar sobre la palabra".into());
+        }
+        let at = |x: (usize, usize)| self.position(Pos { page_idx, txt: x.0, byte: x.1 });
+        let (a, b) = at(e.a).zip(at(e.b)).ok_or("Aquí no se puede cambiar el texto")?;
+        Ok((a, b))
     }
     /// Cursor, or start of the selection.
     pub fn cursor_spot(&self) -> Option<(usize, usize, usize)> {

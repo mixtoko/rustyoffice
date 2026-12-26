@@ -2678,7 +2678,7 @@ pub(super) fn border(x: &Border) -> String {
 }
 
 fn link_attrs(l: &Link) -> String {
-    let mut o = format!("xlink:href=\"{}\"", xml_escape(&l.to));
+    let mut o = format!("xlink:href=\"{}\"", xml_escape(&crate::slides::links::text_href(&l.to)));
     if let Some(w) = &l.window {
         let _ = write!(o, " office:target-frame-name=\"{}\" xlink:show=\"{}\"", xml_escape(w), if w == "_blank" { "new" } else { "replace" });
     }

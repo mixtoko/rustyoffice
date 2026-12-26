@@ -81,6 +81,7 @@ pub(super) enum Change {
     Outline(bool),
     Shadow(bool),
     Relief(i8),
+    Border(Option<document::Side>),
     Emphasis(document::Emphasis),
     Features(Group, String),
     /// How little is seen through them, and their colour.
@@ -117,6 +118,7 @@ impl Letters {
             add(a.outline != b.outline, Change::Outline(b.outline));
             add(a.shadow != b.shadow, Change::Shadow(b.shadow));
             add(a.relief != b.relief, Change::Relief(b.relief));
+            add(a.border != b.border, Change::Border(b.border));
             add(a.emphasis != b.emphasis, Change::Emphasis(b.emphasis));
             add(a.opacity != b.opacity, Change::Opacity(b.opacity, to.color));
             add((a.turn, a.fit) != (b.turn, b.fit), Change::Turn(b.turn, b.fit));
@@ -179,6 +181,7 @@ pub(super) fn for_document(c: &Change) -> CharFormat {
         Change::Outline(b) => CharFormat::Outline(b),
         Change::Shadow(b) => CharFormat::Shadow(b),
         Change::Relief(n) => CharFormat::Relief(n),
+        Change::Border(l) => CharFormat::Border(l),
         Change::Emphasis(k) => CharFormat::Emphasis(k),
         Change::Features(g, f) => CharFormat::Features(g, f),
         Change::Opacity(v, c) => CharFormat::Opacity(v, c),
@@ -345,6 +348,9 @@ impl App {
         for a in [x0, x + w + full * 0.25] {
             o.push(Command::Text { x: a, y: base, size: full, color: 0xA0A0A0, shape: side.clone(), rotation: 0. });
         }
+        let ends = (base - rise - face.ascent * full * small, base - rise + face.descent * full * small);
+        let words = v.iter().flat_map(|(dx, size, f)| layout::words(&f.text).map(move |(a, t)| (x + dx + f.x_of(a) * size, x + dx + f.x_of(a + t.len()) * size)));
+        let words: Vec<(f32, f32)> = words.collect();
         let emphasis = l.fx.map(|f| f.emphasis).unwrap_or_default();
         for (dx, size, shape) in v {
             if emphasis != Default::default() {
@@ -352,31 +358,37 @@ impl App {
             }
             o.push(Command::Text { x: x + dx, y: base - rise, size, color, shape, rotation: 0. });
         }
+        if let Some(b) = l.fx.and_then(|x| x.border) {
+            let away = b.space * full / l.size.max(1.);
+            layout::around(o, b, [x - away, ends.0 - away, x + w + away, ends.1 + away], 96. / 72.);
+        }
         let g = (full / 16.).max(1.);
-        let mut line = |y: f32, thickness: f32, color: u32, dash: render::Dash| o.push(Command::Line { x0: x, y0: y, x1: x + w, y1: y, thickness, color, dash });
+        let whole = (x, x + w);
+        let mut part = |(x0, x1): (f32, f32), y: f32, thickness: f32, color: u32, dash: render::Dash| o.push(Command::Line { x0, y0: y, x1, y1: y, thickness, color, dash });
         // Each one, away from the letters.
         let over = l.overline.flatten();
         for (kind, c, y, away) in [(l.underline, l.underline_color, base + full * 0.12, g), (over.map(|x| x.0), over.and_then(|x| x.1), base - rise - full * small * 0.9, -g)] {
             let k = c.unwrap_or(color);
             match kind {
                 None => {}
+                Some(Underline::Words) => words.iter().for_each(|w| part(*w, y, g, k, render::Dash::Solid)),
                 Some(Underline::Double) => {
-                    line(y, g, k, render::Dash::Solid);
-                    line(y + 2. * away, g, k, render::Dash::Solid);
+                    part(whole, y, g, k, render::Dash::Solid);
+                    part(whole, y + 2. * away, g, k, render::Dash::Solid);
                 }
-                Some(Underline::Thick) => line(y + away / 2., g * 2., k, render::Dash::Solid),
-                Some(Underline::Points) => line(y, g, k, render::Dash::Points),
-                Some(Underline::Dashed) => line(y, g, k, render::Dash::Dashed),
-                Some(_) => line(y, g, k, render::Dash::Solid),
+                Some(Underline::Thick) => part(whole, y + away / 2., g * 2., k, render::Dash::Solid),
+                Some(Underline::Points) => part(whole, y, g, k, render::Dash::Points),
+                Some(Underline::Dashed) => part(whole, y, g, k, render::Dash::Dashed),
+                Some(_) => part(whole, y, g, k, render::Dash::Solid),
             }
         }
         let y = base - rise - full * small * 0.26;
         match l.strike {
             0 => {}
-            1 => line(y, g, color, render::Dash::Solid),
+            1 => part(whole, y, g, color, render::Dash::Solid),
             _ => {
-                line(y - g, g, color, render::Dash::Solid);
-                line(y + g, g, color, render::Dash::Solid);
+                part(whole, y - g, g, color, render::Dash::Solid);
+                part(whole, y + g, g, color, render::Dash::Solid);
             }
         }
         o.push(Command::EndClip);
@@ -437,6 +449,28 @@ mod tests {
         }
         b.paint();
         assert_eq!(chunks(&b)[0].1.fx, document::LetterFx { stretch: 150, outline: true, shadow: true, relief: -1, emphasis: document::Emphasis::Circle, ..Default::default() });
+        b.app.make(Action::Undo);
+        assert_eq!(chunks(&b)[0].1.fx, Default::default());
+    }
+    #[test]
+    fn a_border_and_the_words_only_from_the_dialog() {
+        use dialog::Act;
+        use document::{BorderStyle, Side};
+        let mut b = writer("agua fresca");
+        b.key(Key::Char('a'), true);
+        b.app.make(Action::Letters(Op::Dialog));
+        for (id, i) in [(dialog::LETTERS_UNDERLINE, 7), (89, 1), (dialog::LETTERS_BORDER, 2), (dialog::LETTERS_BORDER_WIDTH, 5)] {
+            b.app.make(Action::Dialog(Act::Choose(id, i as u16)));
+        }
+        b.app.make(Action::Dialog(Act::Color(dialog::LETTERS_BORDER_COLOR, Some(0xC00000))));
+        b.paint();
+        b.app.make(Action::Dialog(Act::Accept));
+        b.paint();
+        let p = &chunks(&b)[0].1;
+        assert_eq!((p.underline, p.fx.border), (Some(Underline::Words), Some(Side { thickness: 2.25, color: 0xC00000, style: BorderStyle::Double, space: 0. })));
+        // Opened again and accepted, nothing changes.
+        b.app.make(Action::Letters(Op::Dialog));
+        b.app.make(Action::Dialog(Act::Accept));
         b.app.make(Action::Undo);
         assert_eq!(chunks(&b)[0].1.fx, Default::default());
     }

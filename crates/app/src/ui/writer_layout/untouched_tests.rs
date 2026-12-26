@@ -85,11 +85,11 @@ fn pick(b: &mut Bench, i: u8, k: u16) {
 fn accepting_as_it_is_changes_nothing() {
     let page = [Am::PageFormat, Am::PageBorders, Am::ColumnsDialog, Am::NotesDialog, Am::NoteLineDialog, Am::LineNumbering, Am::HyphenOptions];
     let table = [Am::TableProps, Am::TableSize];
-    let object = [Am::FramePosition, Am::Size, Am::Border, Am::Fill, Am::AltText, Am::ObjectLink];
+    let object = [Am::FramePosition, Am::Size, Am::Border, Am::Fill, Am::Effects, Am::AltText, Am::ObjectLink];
     let all = page.iter().map(|a| (PARAGRAPH, *a)).chain(table.iter().map(|a| (TABLE, *a))).chain(object.iter().map(|a| ("", *a)));
     for (body, am) in all {
         let mut b = if body.is_empty() { with_object() } else { opened(body) };
-        let r = changed(&mut b, am, |b| assert!(b.app.writer_layout.dialog.is_some(), "{am:?}: {:?}", b.app.tabs[0].note));
+        let r = changed(&mut b, am, |b| assert!(b.app.writer_layout.dialog.is_some() || b.app.dialog.is_some(), "{am:?}: {:?}", b.app.tabs[0].note));
         assert_eq!(r, Default::default(), "{am:?}");
     }
     for page in 0..4 {
@@ -146,24 +146,110 @@ fn page_borders_side_by_side() {
     assert!(lost.contains("pgBorders") && !xml(&mut b).contains("pgBorders"));
 }
 
+/// In a dialog of the slides: a choice of a list, by its place in the dialog, or what is written.
+fn act(b: &mut Bench, a: Act) {
+    b.app.dialog_action(a);
+    b.paint();
+}
+fn write(b: &mut Bench, id: u8, s: &str) {
+    b.app.dialog.as_mut().unwrap().set(id, s);
+}
+
 #[test]
 fn line_and_fill_of_a_shape() {
     let mut b = with_object();
-    let (lost, new) = changed(&mut b, Am::Border, |b| {
-        assert!(matches!(b.app.writer_layout.dialog.as_ref().unwrap().fields[2].1, Value::Choose(4, _)));
-        set(b, 1, "2");
-    });
+    let (lost, new) = changed(&mut b, Am::Border, |b| write(b, 12, "2"));
     // The same dashes and the same double line.
     assert!(lost.contains("w=\"38100") && new.contains("w=\"25400") && new.contains("cmpd=\"dbl") && !lost.contains("Dash") && !lost.contains("00AA00"), "{lost} {new}");
-    let (lost, new) = changed(&mut b, Am::Border, |b| pick(b, 2, 3));
+    let k = presentation::edit::DASHES.iter().position(|d| d.1 == "dashDot").unwrap() as u16;
+    let (lost, new) = changed(&mut b, Am::Border, |b| act(b, Act::Choose(14, k)));
     assert!(lost.contains("lgDash") && new.contains("\"dashDot") && !lost.contains("a:ln"), "{lost} {new}");
-    // The gradient is there until a colour is chosen.
+    // The gradient is there, and one of its colours is changed.
     let (lost, new) = changed(&mut b, Am::Fill, |b| {
-        assert!(b.app.writer_layout.dialog.as_ref().unwrap().is_checked(1));
-        b.app.writer_layout_cmd(Am::Color(0, Some(0x123456)));
-        assert!(!b.app.writer_layout.dialog.as_ref().unwrap().is_checked(1));
+        assert_eq!(b.app.dialog.as_ref().unwrap().text(23), "0");
+        act(b, Act::Color(40, Some(0x123456)));
     });
-    assert!(lost.contains("gradFill") && new.contains("123456"), "{lost} {new}");
+    assert!(lost.contains("FF0000") && new.contains("123456") && !lost.contains("0000FF") && !lost.contains("00AA00"), "{lost} {new}");
+    let (lost, new) = changed(&mut b, Am::Fill, |b| {
+        act(b, Act::Choose(20, 1));
+        act(b, Act::Color(11, Some(0x654321)));
+        write(b, 13, "25");
+    });
+    assert!(lost.contains("gradFill") && new.contains("654321") && new.contains("alpha val=\"75000"), "{lost} {new}");
+    // One step each.
+    b.app.make(Action::Undo);
+    assert!(xml(&mut b).contains("123456"));
+}
+
+/// A dash with lengths of its own, asked for, drawn, saved and there again.
+#[test]
+fn a_dash_of_its_own() {
+    let mut b = with_object();
+    let own = presentation::edit::DASHES.len() as u16;
+    let (_, new) = changed(&mut b, Am::Border, |b| {
+        act(b, Act::Choose(14, own));
+        write(b, 21, "6");
+        write(b, 22, "2,5");
+    });
+    assert!(new.contains("a:custDash") && new.contains("d=\"600000") && new.contains("sp=\"250000"), "{new}");
+    b.paint();
+    let drawn = vw(&mut b).pages[0].commands.iter().any(|c| matches!(c, render::Command::Figure(g) if g.stroke.is_some_and(|s| s.dash == render::Dash::Own(600, 250))));
+    assert!(drawn);
+    let (lost, new) = changed(&mut b, Am::Border, |b| {
+        let d = b.app.dialog.as_ref().unwrap();
+        assert_eq!((d.text(21), d.text(22)), ("6", "2,5"));
+    });
+    assert_eq!((lost, new), Default::default());
+    let (lost, new) = changed(&mut b, Am::Border, |b| act(b, Act::Choose(14, 0)));
+    assert!(lost.contains("custDash") && !new.contains("custDash"), "{lost} {new}");
+}
+#[test]
+fn a_pattern_a_picture_and_the_effects_of_a_shape() {
+    let mut b = with_object();
+    // Its kinds are those of its files: without hatches, the fourth is a pattern.
+    let (_, new) = changed(&mut b, Am::Fill, |b| act(b, Act::Choose(20, 3)));
+    assert!(new.contains("a:pattFill prst="), "{new}");
+    // The dialog asks for the picture, and goes on when it comes.
+    let d = testdir::TempDir::new("shape-picture");
+    let file = d.path().join("fill.png");
+    std::fs::write(&file, render::image_write::fast_png(&[90; 64], 4, 4).unwrap()).unwrap();
+    let (lost, new) = changed(&mut b, Am::Fill, |b| {
+        act(b, Act::Choose(20, 4));
+        act(b, Act::Button(34));
+        let Some(WindowCommand::Image(id)) = b.app.ask_sound() else { panic!("asks for a picture") };
+        assert!(b.app.ask_sound().is_none());
+        b.app.handle_event(crate::ui::Event::Image(id, file));
+        assert!(b.app.dialog.is_some());
+        act(b, Act::Choose(31, 2));
+    });
+    assert!(lost.contains("pattFill") && new.contains("a:blip r:embed=") && new.contains("a:tile"), "{lost} {new}");
+    let (lost, new) = changed(&mut b, Am::Effects, |b| {
+        act(b, Act::Toggle(40));
+        act(b, Act::Toggle(48));
+        write(b, 50, "12");
+    });
+    assert!(lost.is_empty() && new.contains("a:outerShdw") && new.contains("a:glow rad=\"152400"), "{lost} {new}");
+    // They are drawn, and what is drawn does not lose them.
+    let art = vw(&mut b).pages[0].commands.iter().filter(|c| matches!(c, render::Command::Figure(g) if matches!(g.fill, Some(render::Paint::Image { .. } | render::Paint::Tiled(_))))).count();
+    assert!(art >= 2, "{art}");
+    let (lost, new) = changed(&mut b, Am::Effects, |b| act(b, Act::Toggle(40)));
+    assert!(lost.contains("outerShdw") && !lost.contains("a:glow") && new.is_empty(), "{lost} {new}");
+    // Written, opened and as it was.
+    let bytes = vw(&mut b).with_editor_mut(|e| e.bytes().unwrap()).unwrap();
+    let mut b = Bench::new();
+    b.open("again.docx", &bytes);
+    b.app.prepare_word().unwrap();
+    b.paint();
+    choose_object(&mut b);
+    b.app.writer_layout_cmd(Am::Fill);
+    b.paint();
+    assert_eq!(changed_nothing(&mut b), "");
+}
+fn changed_nothing(b: &mut Bench) -> String {
+    let was = xml(b);
+    accept(b);
+    let now = xml(b);
+    only(&was, &now).concat() + &only(&now, &was).concat()
 }
 
 #[test]

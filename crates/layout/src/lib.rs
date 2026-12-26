@@ -9,7 +9,7 @@ mod hyphenation;
 mod letters;
 mod pages;
 mod paragraph;
-pub use letters::{faded, marks};
+pub use letters::{around, faded, marks, words};
 pub use paragraph::{letter_space, look_of, wave};
 mod table;
 mod turned;
@@ -630,3 +630,5 @@ mod tests_rtl;
 mod tests_linked;
 #[cfg(test)]
 mod tests_turned;
+#[cfg(test)]
+mod tests_effects;

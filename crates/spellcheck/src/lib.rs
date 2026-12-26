@@ -8,10 +8,12 @@ pub mod hyphen;
 pub mod install;
 pub mod system;
 pub mod thesaurus;
+mod repeated;
 mod words;
 mod personal;
 
-pub use words::{words, revisable};
+pub use repeated::{often_twice, repeated};
+pub use words::{words, words_of, revisable, Extra};
 pub use autocorrect::abbreviated;
 pub use personal::Personal;
 use ooxml::light_sort::LightSort as _;

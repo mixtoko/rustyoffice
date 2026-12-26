@@ -99,7 +99,6 @@ Insertar hipervínculo…	Inserir hiperlink…
 La hoja está protegida	A planilha está protegida
 Quitar el hipervínculo	Remover hiperlink
 Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Enter começa outra linha e Ctrl+Enter aceita. Sem texto, é excluído.
-Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Um site (https://…), um e-mail (ana@…) ou um local da planilha (#Planilha2!A1).
 3 flechas grises	3 setas cinza
 4 flechas grises	4 setas cinza
 5 flechas grises	5 setas cinza
@@ -735,7 +734,6 @@ El estilo que tiene es de otro programa: se conserva si no eliges uno	O estilo a
 Quitar los colores y bordes propios de las celdas	Remover as cores e as bordas próprias das células
 Se aplica a la celda en la que escribes	Aplica-se à célula em que você está digitando
 Separar las celdas combinadas	Separar as células mescladas
-Los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	Os comentários deste slide são conversas do PowerPoint: aqui só podem ser lidos
 ese comentario ya no está	esse comentário não existe mais
 la imagen ya no está	a imagem não existe mais
 Abajo (cm)	Embaixo (cm)
@@ -2101,9 +2099,46 @@ Los datos se quedan en la hoja y ya no se actualizan	Os dados ficam na planilha 
 Está en otro equipo de la red: no se puede leer desde el libro	Está em outro computador da rede: não pode ser lido pela pasta de trabalho
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	os caminhos dos arquivos vinculados ou de onde vêm os dados ficam: podem dizer nomes de pastas deste computador
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Não foi possível fazer: a planilha continua como estava, mas o que foi feito antes não pode mais ser desfeito
+Solo las palabras	Somente palavras
+Convertir en texto lo incrustado de otros programas	Converter em texto o conteúdo incorporado de outros programas
+no hay contenido incrustado que se entienda	não há conteúdo incorporado que se consiga ler
+Cargar las imágenes enlazadas…	Carregar as imagens vinculadas…
+Cargar las imágenes enlazadas	Carregar as imagens vinculadas
+Este documento enseña imágenes que no lleva dentro, sino en estos archivos de tu equipo:	Este documento mostra imagens que não estão nele, mas nestes arquivos do seu computador:
+Cárgalas solo si te fías de quien te ha dado el documento.	Carregue-as somente se confiar em quem lhe deu o documento.
+Se ven hasta que lo cierres: no se guardan en él, y la próxima vez se vuelve a preguntar.	São mostradas até você fechá-lo: não são salvas nele e, na próxima vez, a pergunta é feita de novo.
+Este documento no tiene imágenes enlazadas	Este documento não tem imagens vinculadas
+Ninguno de esos archivos es una imagen que se pueda enseñar	Nenhum desses arquivos é uma imagem que possa ser mostrada
+1 imagen cargada	1 imagem carregada
+{} imágenes cargadas	{} imagens carregadas
+No se han podido cargar: {}	Não foi possível carregar: {}
+Cargar	Carregar
+Quitar del final	Remover do final
+LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	O LibreOffice não lê o recorte nem os esmaecimentos: lá ele é reproduzido por inteiro.
+Se ha insertado «{}» en la diapositiva {}	“{}” foi inserido no slide {}
+No se cargan, por seguridad o porque no están: {}	Não são carregadas, por segurança ou porque não existem: {}
 Esa carpeta no se puede usar: tiene un nombre que no se puede guardar	Esta pasta não pode ser usada: tem um nome que não pode ser salvo
 Hojas de un libro nuevo	Planilhas de uma pasta nova
 PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en LibreOffice.	O PowerPoint não tem linha por cima e não a mostrará. Em ODP, ela também aparece no LibreOffice.
+Gris al 12,5 %	Cinza a 12,5%
+Gris al 25 %	Cinza a 25%
+Gris al 50 %	Cinza a 50%
+Gris al 6,25 %	Cinza a 6,25%
+Gris al 75 %	Cinza a 75%
+Casillas en las celdas	Caixas de seleção nas células
+Quitar las casillas	Remover as caixas de seleção
+Casillas	Caixas de seleção
+Este enlace no se abre por seguridad: la ruta es demasiado larga para enseñarla entera	Este link não é aberto por segurança: o caminho é longo demais para ser mostrado inteiro
+Archivo…	Arquivo…
+Una web (https://…), un correo (ana@…), un archivo o un sitio del libro (#Hoja2!A1).	Um site (https://…), um e-mail (ana@…), um arquivo ou um local da planilha (#Planilha2!A1).
+¿Sobrescribir lo que hay ahí?	Substituir o que está lá?
+Con la hoja protegida, aquí se podrá seguir escribiendo.	Com a planilha protegida, aqui ainda será possível escrever.
+Contraseña (opcional)	Senha (opcional)
+Desprotege antes la hoja: sus rangos editables no se cambian mientras está protegida	Desproteja antes a planilha: os intervalos editáveis não mudam enquanto ela está protegida
+Este rango pide una contraseña	Este intervalo pede uma senha
+Rangos editables de la hoja	Intervalos editáveis da planilha
+con contraseña	com senha
+solo para algunos usuarios	só para alguns usuários
 Elementos del gráfico	Elementos do gráfico
 Fondo del gráfico	Fundo do gráfico
 Formato de «{}»…	Formatar “{}”…
@@ -2113,11 +2148,28 @@ Quitar «{}»	Remover “{}”
 Selección actual	Seleção atual
 Tabla de datos	Tabela de dados
 Título del gráfico	Título do gráfico
-Quitar del final	Remover do final
-LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	O LibreOffice não lê o recorte nem os esmaecimentos: lá ele é reproduzido por inteiro.
-Se ha insertado «{}» en la diapositiva {}	“{}” foi inserido no slide {}
 Margen interior	Margem interna
 Margen exterior	Margem externa
+Las imágenes que son el contenido de una celda no pasan a otro libro	As imagens que são o conteúdo de uma célula não passam para outra pasta de trabalho
+Efectos…	Efeitos…
+Esta forma no admite efectos	Esta forma não pode ter efeitos
+Esa parte del gráfico no se puede quitar	Essa parte do gráfico não pode ser removida
+Las series de un gráfico dinámico se quitan en su tabla	As séries de um gráfico dinâmico são removidas na tabela dele
+Este tipo de gráfico necesita todas sus series	Este tipo de gráfico precisa de todas as suas séries
 Aún no se ha cambiado nada en este documento	Nada foi alterado neste documento ainda
 Escribir encima de lo que hay	Digitar sobre o que já existe
 Ir al último cambio	Ir para a última alteração
+Un título del documento	Um título do documento
+Un marcador	Um marcador
+El documento no tiene títulos	O documento não tem títulos
+El documento no tiene marcadores	O documento não tem marcadores
+ese no es el nombre de un archivo	isso não é o nome de um arquivo
+Quitar la repetida	Remover a repetida
+Corregir siempre ▸	Corrigir sempre ▸
+Cambiar todo	Alterar tudo
+{} palabras cambiadas	Palavras alteradas: {}
+Palabra repetida:	Palavra repetida:
+Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Salvo, mas agora nada é corrigido ao digitar: está desativado nas opções de autocorreção
+Desde ahora, «{}» se corrige a «{}» al escribir	A partir de agora, “{}” é corrigido para “{}” ao digitar
+Revisar también las palabras en MAYÚSCULAS	Verificar também as palavras em MAIÚSCULAS
+Revisar también las palabras con números	Verificar também as palavras com números

@@ -337,10 +337,43 @@ pub fn slides() -> Vec<Vec<u8>> {
     }
     v.extend(pdf_import::hostile::drawings(16).into_iter().map(|d| d.1));
     v.extend(fontwork_slides());
+    v.extend(conversations());
     v.push(include_bytes!("../../odf/tests/fixtures/slides.odp").to_vec());
     v.push(include_bytes!("../../odf/tests/fixtures/slides.pptx").to_vec());
     v.extend(morph());
     v
+}
+
+/// Comments with answers in a slide and in its copy: as they are written here, in ODP, and with
+/// identifiers that are repeated or of nobody.
+fn conversations() -> Vec<Vec<u8>> {
+    let more = |b: Vec<u8>, changes: &[(&str, &dyn Fn(String) -> String)]| {
+        let mut q = ooxml::Package::from_bytes(b).ok()?;
+        for (part, f) in changes {
+            let s = q.part(part).ok().and_then(|b| String::from_utf8(b).ok()).unwrap_or_default();
+            q.set(part, f(s).into_bytes());
+        }
+        q.write().ok()
+    };
+    let authors = "<p188:authorLst xmlns:p188=\"http://schemas.microsoft.com/office/powerpoint/2018/8/main\"/>";
+    let b = presentation::edit::Editor::blank().bytes().ok().and_then(|b| {
+        more(b, &[
+            ("ppt/authors.xml", &|_| authors.into()),
+            ("ppt/_rels/presentation.xml.rels", &|s| s.replace("</Relationships>", "<Relationship Id=\"rId90\" Type=\"http://schemas.microsoft.com/office/2018/10/relationships/authors\" Target=\"authors.xml\"/></Relationships>")),
+            ("[Content_Types].xml", &|s| s.replace("</Types>", "<Override PartName=\"/ppt/authors.xml\" ContentType=\"application/vnd.ms-powerpoint.authors+xml\"/></Types>")),
+        ])
+    });
+    let Some(mut e) = b.and_then(|b| presentation::edit::Editor::new(b).ok()) else { return vec![] };
+    let _ = e.add_comment(0, "Eva <&>", "One\nand two", (20., 30.));
+    let _ = (e.reply_comment(0, 0, "Ana", "Yes"), e.reply_comment(0, 0, "", "No"), e.resolve_comment(0, 0, true));
+    let _ = (e.add_comment(0, "Ana", "Another", (0., 0.)), e.duplicate(0));
+    let Ok(pptx) = e.bytes() else { return vec![] };
+    let Some(part) = ooxml::Package::from_bytes(pptx.clone()).ok().and_then(|q| q.names().find(|n| n.starts_with("ppt/comments/")).map(String::from)) else { return vec![] };
+    let id = |s: &str, k: usize| s.split(" id=\"").nth(k).and_then(|x| x.split('"').next()).unwrap_or("").to_string();
+    let same = more(pptx.clone(), &[(&part, &|s| s.replace(&id(&s, 2), &id(&s, 1)))]);
+    let nobody = more(pptx.clone(), &[(&part, &|s| s.replace("authorId=\"{", "authorId=\"{0"))]);
+    let odp = odf::slides::from_pptx(&pptx).ok().map(|c| c.bytes);
+    odp.into_iter().chain([pptx]).chain(same).chain(nobody).collect()
 }
 
 /// Named cell styles, cell formats based on them, a split window, frozen panes; as XLSX and
@@ -399,6 +432,7 @@ pub fn sheets() -> Vec<Vec<u8>> {
     v.extend(slicers());
     v.extend(cameras());
     v.extend(tracked());
+    v.extend(threads());
     v.extend(grouped());
     v.extend(timeline());
     v.extend(links());
@@ -782,6 +816,39 @@ fn timeline() -> Vec<Vec<u8>> {
     e.bytes(&l).into_iter().collect()
 }
 
+/// Comments with answers: as they are written here, in ODS, and with identifiers that are repeated, in a
+/// circle or of nobody.
+fn threads() -> Vec<Vec<u8>> {
+    use spreadsheet::edit::Editor;
+    use spreadsheet::threads::Talk;
+    let mut q = spreadsheet::blank::template("Uno");
+    let Ok(mut l) = spreadsheet::Workbook::from_package(&mut q, &mut |_| {}) else { return vec![] };
+    let Ok(mut e) = Editor::from_package(q) else { return vec![] };
+    for (cell, author, what) in [
+        ((1, 1), "Eva <&>", Talk::New("One\nand two".into())),
+        ((1, 1), "Ana", Talk::Reply("Yes".into())),
+        ((1, 1), "", Talk::Reply("No".into())),
+        ((1, 1), "Ana", Talk::Done(true)),
+        ((4, 0), "Ana", Talk::New("Another".into())),
+        ((4, 0), "Eva <&>", Talk::Reply("Its answer".into())),
+    ] {
+        let _ = e.talk(&mut l, 0, cell, author, what);
+    }
+    let Ok(xlsx) = e.bytes(&l) else { return vec![] };
+    let ods = odf::sheets::from_xlsx(&xlsx).ok().map(|c| c.bytes);
+    let wrong = |f: &dyn Fn(String) -> String| {
+        let mut q = ooxml::Package::from_bytes(xlsx.clone()).ok()?;
+        let part = q.names().find(|n| n.starts_with("xl/threadedComments/"))?.to_string();
+        let s = f(String::from_utf8(q.part(&part).ok()?).ok()?);
+        q.set(&part, s.into_bytes());
+        q.write().ok()
+    };
+    let id = |s: &str, k: usize| s.split(" id=\"").nth(k).and_then(|x| x.split('"').next()).unwrap_or("").to_string();
+    let same = wrong(&|s| s.replace(&id(&s, 2), &id(&s, 1)));
+    let circle = wrong(&|s| s.replacen(&format!(" id=\"{}\"", id(&s, 1)), &format!(" id=\"{}\" parentId=\"{}\"", id(&s, 1), id(&s, 2)), 1));
+    let nobody = wrong(&|s| s.replace("parentId=\"{", "parentId=\"{0").replace("personId=\"{", "personId=\"{0"));
+    ods.into_iter().chain([xlsx.clone()]).chain(same).chain(circle).chain(nobody).collect()
+}
 /// Tracked changes of each kind: in XLSX, in ODS, and in ODS as another program writes them.
 fn tracked() -> Vec<Vec<u8>> {
     use spreadsheet::edit::{Axis2, Editor};
@@ -1435,7 +1502,53 @@ pub fn docx() -> Vec<Vec<u8>> {
     q.set("word/fonts/font1.odttf", font);
     let docx = q.write().expect("the seed of the fields");
     let sections = sections().expect("the seed of the named sections");
-    vec![sections, linked_boxes().expect("the seed of the linked boxes"), frames().expect("the seed of the frames"), docx, fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
+    let foreign = foreign().expect("the seed of what other programs leave");
+    vec![foreign, sections, linked_boxes().expect("the seed of the linked boxes"), frames().expect("the seed of the frames"), docx, fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
+}
+
+/// The old drawings, the border of letters and embedded content of each kind, one with more inside.
+fn foreign() -> Option<Vec<u8>> {
+    let pict = |x: &str| format!("<w:p><w:r><w:pict>{x}</w:pict></w:r></w:p>");
+    let mut body = pict("<v:shapetype id=\"t\" coordsize=\"21600,21600\" adj=\"5400\" path=\"m@0,l@1,21600,21600,0xe\"><v:formulas><v:f eqn=\"val #0\"/><v:f eqn=\"sum width 0 #0\"/></v:formulas></v:shapetype><v:shape type=\"#t\" style=\"width:80pt;height:40pt;rotation:30;flip:x\" fillcolor=\"red\"/>");
+    body += &pict("<v:line from=\"0,0\" to=\"50pt,20pt\" strokeweight=\"2pt\"><v:stroke dashstyle=\"dash\" endarrow=\"block\"/></v:line>");
+    body += &pict("<v:polyline points=\"0,40pt,40pt,0,80pt,40pt\" filled=\"t\"/>");
+    body += &pict("<v:group style=\"width:100pt;height:50pt\" coordsize=\"200,100\"><v:oval style=\"left:100;top:50;width:100;height:50\"/><v:roundrect style=\"width:50;height:50\" arcsize=\"0.3\"><v:textbox><w:txbxContent><w:p/></w:txbxContent></v:textbox></v:roundrect></v:group>");
+    body += "<w:p><w:r><w:rPr><w:bdr w:val=\"double\" w:sz=\"8\" w:space=\"1\" w:color=\"FF0000\"/><w:u w:val=\"words\"/></w:rPr><w:t>a b</w:t></w:r></w:p>";
+    let parts = ["a.html", "a.rtf", "a.txt", "a.docx"];
+    for i in 0..parts.len() {
+        body += &format!("<w:altChunk r:id=\"c{i}\"/>");
+    }
+    let mut q = ooxml::Package::from_bytes(document::edit::Editor::blank().bytes().ok()?).ok()?;
+    let mut change = |part: &str, before: &str, what: String| {
+        let x = String::from_utf8(q.part(part).ok()?).ok()?;
+        x.contains(before).then(|| q.set(part, x.replacen(before, &(what + before), 1).into_bytes()))
+    };
+    change("[Content_Types].xml", "</Types>", "<Default Extension=\"html\" ContentType=\"text/html\"/><Default Extension=\"rtf\" ContentType=\"application/rtf\"/><Default Extension=\"txt\" ContentType=\"text/plain\"/><Default Extension=\"docx\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document\"/>".into())?;
+    let rel = |(i, n): (usize, &&str)| format!("<Relationship Id=\"c{i}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/aFChunk\" Target=\"{n}\"/>");
+    change("word/_rels/document.xml.rels", "</Relationships>", parts.iter().enumerate().map(rel).collect())?;
+    let x = String::from_utf8(q.part("word/document.xml").ok()?).ok()?;
+    let at = x.find("<w:sectPr").or_else(|| x.find("</w:body>"))?;
+    let x = format!("{}{body}{}", &x[..at], &x[at..]).replacen("<w:document ", "<w:document xmlns:v=\"urn:schemas-microsoft-com:vml\" ", 1);
+    q.set("word/document.xml", x.into_bytes());
+    q.set("word/a.html", b"<p>a <b>b</b></p><table><tr><td>c</td></tr></table>".to_vec());
+    q.set("word/a.rtf", b"{\\rtf1 a\\par {\\i b}}".to_vec());
+    q.set("word/a.txt", b"a\nb".to_vec());
+    // Each of them is there many times, and they say much in few bytes.
+    q.set("word/b.txt", b"a\n".repeat(500));
+    q.set("word/b.html", [b"<html>".to_vec(), b"<p>a".repeat(200)].concat());
+    let again: String = ["d0", "d1", "c3"].iter().map(|c| format!("<w:altChunk r:id=\"{c}\"/>")).collect::<String>().repeat(5);
+    for (part, before, what) in [
+        ("word/_rels/document.xml.rels", "</Relationships>", ["b.txt", "b.html"].iter().enumerate().map(|(i, n)| rel((i, n)).replace("\"c", "\"d")).collect::<String>()),
+        ("word/document.xml", "<w:sectPr", again),
+    ] {
+        let x = String::from_utf8(q.part(part).ok()?).ok()?;
+        q.set(part, x.contains(before).then(|| x.replacen(before, &(what + before), 1))?.into_bytes());
+    }
+    // It has itself inside.
+    let inner = q.write().ok()?;
+    let mut q = ooxml::Package::from_bytes(inner.clone()).ok()?;
+    q.set("word/a.docx", inner);
+    q.write().ok()
 }
 
 /// The legacy test files of `binary` (made with LibreOffice from hand-written documents), and

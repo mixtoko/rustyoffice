@@ -10,6 +10,8 @@ pub fn from_docx(docx: &[u8]) -> odf::ConvResult {
     };
     let mut unseen = vec![];
     let docx = &crate::embedded::painted(docx.to_vec(), &mut unseen);
+    let own = document::alt_chunk::dissolved(docx);
+    let docx = own.as_ref().unwrap_or(docx);
     let mut c = odf::text::to_rtf_checked(docx, &mut paint, Some(|b| binary::rtf::to_docx(b).ok().map(|x| x.bytes)))?;
     c.warnings.extend(unseen);
     Ok(c)

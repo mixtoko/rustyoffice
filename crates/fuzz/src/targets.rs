@@ -731,6 +731,8 @@ impl Runner {
     /// Feeds one input to the target. True if it was taken as a valid file (the fuzzer keeps
     /// those to mutate them further).
     pub fn run(&mut self, t: Target, b: &[u8]) -> bool {
+        // As the program does.
+        let _ = document::alt_chunk::RTF.set(|b| binary::rtf::to_docx(b).ok().map(|c| c.bytes));
         if matches!(t, Target::Slides | Target::Sheets | Target::Docx | Target::Odf) {
             nobody(b);
         }
@@ -842,6 +844,14 @@ impl Runner {
             morph(&mut e, &mut self.fonts, b.len());
             for i in 0..e.num().min(MAX_EACH) {
                 let _ = e.effects(i);
+                // Its comments answered, changed and resolved.
+                let n = e.comments(i).len();
+                for k in (0..n).rev().take(3) {
+                    let _ = (e.reply_comment(i, k, "Eva", "more"), e.edit_comment(i, k, "changed"), e.resolve_comment(i, k, true));
+                }
+                if n > 3 {
+                    let _ = e.delete_comment(i, n / 2);
+                }
                 let list = e.animation_list(i);
                 let _ = e.advance(i);
                 if e.animations_editable(i) && !list.is_empty() {
@@ -1439,6 +1449,31 @@ fn taken_elsewhere(e: &mut spreadsheet::edit::Editor, l: &spreadsheet::Workbook,
     }
 }
 
+/// Answers, changes, resolves and deletes in the comments of the first sheet, and undoes it.
+fn talked(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good: bool) {
+    use spreadsheet::threads::Talk;
+    let before = e.can().0;
+    let cells: Vec<_> = l.sheets.first().map_or(vec![], |h| h.threads.keys().copied().chain([(3, 3)]).take(4).collect());
+    for p in cells {
+        let there = |l: &spreadsheet::Workbook| l.sheets[0].threads.get(&p).map_or(0, |t| t.said.len());
+        let n = there(&l);
+        let what = if n > 0 { Talk::Reply("more".into()) } else { Talk::New("new".into()) };
+        if e.talk(&mut l, 0, p, "Eva", what).is_ok() {
+            assert_eq!(there(&l), n + 1, "what was said is not there");
+            let _ = e.talk(&mut l, 0, p, "Eva", Talk::Edit(0, "changed".into()));
+            let _ = e.talk(&mut l, 0, p, "Eva", Talk::Done(true));
+            if n > 0 {
+                let _ = e.talk(&mut l, 0, p, "Eva", Talk::Delete(n));
+            }
+        }
+    }
+    if e.can().0 != before {
+        whole_book(e, &l, good);
+        while e.can().0 != before && e.undo(&mut l, false).is_some() {}
+        whole_book(e, &l, good);
+    }
+}
+
 /// Rows, columns and sheets come and go: the workbook in memory follows its package without reading the
 /// cells again, and saving compares them.
 fn rows_and_columns(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good: bool) {
@@ -1733,6 +1768,7 @@ fn sheets(b: &[u8]) -> bool {
     // Each change is written and checked: a few bytes may be a million rows.
     let small = |mut q: Package| q.part("xl/worksheets/sheet1.xml").is_ok_and(|b| b.len() < 1 << 20).then_some(q);
     if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(small).and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
+        talked(&mut e, l.clone(), good);
         rows_and_columns(&mut e, l.clone(), good);
         taken_elsewhere(&mut e, &l, good);
     }
