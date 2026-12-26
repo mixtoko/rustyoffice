@@ -1886,7 +1886,7 @@ Exportar la selección como PNG…	Exportar a selección como PNG…
 Exportar la selección como SVG…	Exportar a selección como SVG…
 Ajustar a las formas	Axustar ás formas
 Reglas	Regras
-Insertado; {} elementos del SVG (textos, imágenes…) no se han podido importar	Inserido; {} elementos do SVG (textos, imaxes…) non se puideron importar
+Insertado; {} elementos del SVG (imágenes…) no se han podido importar	Inserido; {} elementos do SVG (imaxes…) non se puideron importar
 el SVG es demasiado grande	o SVG é grande de máis
 Al hacer clic	Ao premer
 Con la anterior	Coa anterior
@@ -5992,7 +5992,7 @@ Grabación borrada de 1 diapositiva	Gravación borrada de 1 diapositiva
 Tiempos guardados en 1 diapositiva	Tempos gardados en 1 diapositiva
 1 celda con datos en esta	1 cela con datos nesta
 Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Inserido; aquí non se ve 1 elemento do SVG (textos, imaxes…), que se conserva no ficheiro
-Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar	Inserido; 1 elemento do SVG (textos, imaxes…) non se puido importar
+Insertado; 1 elemento del SVG (imágenes…) no se ha podido importar	Inserido; 1 elemento do SVG (imaxes…) non se puido importar
 1 fila cumple las condiciones	1 fila cumpre as condicións
 1 fila cumple los criterios	1 fila cumpre os criterios
 PDF de 1 página guardado en {}	PDF de 1 páxina gardado en {}

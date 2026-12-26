@@ -642,6 +642,7 @@ impl crate::window::Screen for Launcher {
                 Button::Pin(i) if self.rows.get(*i).is_some_and(|k| *k < self.pinned) => crate::lang::tr("Quitar de los fijados").to_string(),
                 Button::Pin(_) => crate::lang::tr("Fijar en la lista").to_string(),
                 Button::Templates => crate::lang::tr("Plantillas").to_string(),
+                Button::Warning(support::Piece::Close) => crate::lang::tr("Cerrar").to_string(),
                 _ => String::new(),
             }))
             .collect();

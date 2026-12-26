@@ -79,6 +79,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in a table, Formula proposes to add up what is on its left when there is nothing above, as Word does.
 
 ### Fixed
+- **RustyImpress and RustyDraw: the texts of an SVG come in with its shapes**, as text boxes that can be written in, with their font, size, colors, bold, italics, alignment and turn. They were left out. An SVG larger than the page is shrunk with its lines and its letters.
+- SVG pictures: a text of several lines, or with words of another color or font, is drawn as it is and not as a single line.
+- Screen readers are told of the strip that offers the ribbon the first time, and of the one of the donations. The buttons that only show a sign, a color or a picture have a name: special characters, pieces of an equation, the colors of the dialogs, the areas of a pivot table and the crosses of the panels.
+- The save dialog offers PDF in the four programs, not only in RustyDraw.
+- RustyCalc: the strip over a CSV in UTF-16 no longer says that it is in UTF-8.
+- RustyWriter: File > Properties says the words and characters of a document that was just opened too.
 - A file whose main font has a `&` in its name is no longer saved with a broken theme when it goes from one format to another.
 - **Find a Command knows some hundreds more names of Office and LibreOffice**, in the twelve languages: "Paste Special", "Increase Decimal", "Envelopes", "Update Field", "Clear Formatting", "Speaker Notes",
   "Shape Fill"… and what each one means comes first: "table" inserts one. It also finds the orders that only the ribbon has.

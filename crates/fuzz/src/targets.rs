@@ -838,7 +838,7 @@ impl Runner {
     fn svg(&mut self, b: &[u8]) -> bool {
         // As a picture of a document.
         self.metafile(b);
-        let Ok(im) = odf::slides::svg_import::import(b) else { return false };
+        let Ok(im) = odf::slides::svg_import::import(b, &mut self.fonts, Some((900., 700.))) else { return false };
         // What Insert > Image does with it: the ODG as a presentation, its first page drawn.
         let Ok(pptx) = odf::slides::to_pptx(&im.odg) else { return false };
         whole("SVG to PPTX", None, &pptx.bytes);

@@ -19,8 +19,13 @@ const MAX_SHAPES: usize = 5000;
 const MAX_POINTS: usize = 500_000;
 /// Most elements looked at, counting each `use`.
 const MAX_ELEMENTS: usize = 200_000;
+/// Most elements and attributes in the tree of a file.
+const MAX_TREE: usize = 6_000_000;
 /// Times the whole picture may be painted over: more only wastes time.
 const MAX_COVER: f64 = 300.;
+/// Most letters read of one text, and of all of them.
+const MAX_TEXT: usize = 20_000;
+const MAX_LETTERS: usize = 1_000_000;
 /// Rules kept of the `style` elements.
 const MAX_RULES: usize = 2000;
 
@@ -74,20 +79,29 @@ pub struct Style {
     /// The limit of the pointed ones.
     miter: f64,
     visible: bool,
-    font: Font,
+    pub font: Font,
 }
-#[derive(Clone, Debug)]
-struct Font {
-    family: Arc<str>,
-    size: f64,
-    bold: bool,
-    italic: bool,
+#[derive(Clone, Debug, PartialEq)]
+pub struct Font {
+    pub family: Arc<str>,
+    pub size: f64,
+    pub bold: bool,
+    pub italic: bool,
+    pub underline: bool,
+    pub strike: bool,
     /// Where its position is: 0 at the start, 0.5 in the middle and 1 at the end.
-    anchor: f32,
+    pub anchor: f32,
+}
+/// A line of a text: where it is, in the units of its element, and its stretches with their look.
+#[derive(Clone, Debug)]
+pub struct Line {
+    pub at: (f64, f64),
+    pub anchor: f32,
+    pub runs: Vec<(String, Style)>,
 }
 impl Default for Style {
     fn default() -> Style {
-        let font = Font { family: "Liberation Sans".into(), size: 16., bold: false, italic: false, anchor: 0. };
+        let font = Font { family: "Liberation Sans".into(), size: 16., bold: false, italic: false, underline: false, strike: false, anchor: 0. };
         Style { fill: Some(Fill::Solid(0)), stroke: None, width: 1., opacity: 1., fill_opacity: 1., stroke_opacity: 1., dashed: false, cap: LineCap::Flat, join: LineJoin::miter(4.), miter: 4., visible: true, font }
     }
 }
@@ -99,7 +113,7 @@ pub struct Shape {
 }
 pub enum Item {
     Shape(Shape),
-    Text { text: String, m: M, style: Style },
+    Text { lines: Vec<Line>, m: M },
     Image { data: Arc<Vec<u8>>, m: M, alpha: f32 },
     /// Left, top, right and bottom.
     Clip([f64; 4]),
@@ -118,9 +132,54 @@ impl Drawing {
     pub fn shapes(&self) -> impl Iterator<Item = &Shape> {
         self.items.iter().filter_map(|i| if let Item::Shape(s) = i { Some(s) } else { None })
     }
+    /// The colour of some letters: that of their line if they have nothing inside.
+    pub fn letters_of(&self, s: &Style) -> Option<Color> {
+        match s.fill.as_ref() {
+            Some(Fill::Solid(c)) => Some(*c),
+            Some(Fill::Gradient(k, _)) => self.gradients.get(*k).map(middle),
+            None => s.stroke,
+        }
+    }
 }
 
 pub use ooxml::parts::is_svg;
+
+/// What a stretch of the text of a `text` is called in the tree, to keep its place among the `tspan`.
+const LETTERS: &str = "#text";
+/// The elements of a file. Like `Node::read`, but the text of a `text` is among its children.
+fn tree(s: &str) -> Result<Node, ooxml::Error> {
+    use ooxml::xml::{unescape, Ev, Reader};
+    fn node(l: &mut Reader, inside: bool, nodes: &mut usize) -> Result<Node, ooxml::Error> {
+        let attributes: Vec<(Box<str>, Box<str>)> = l.attributes().map(|(k, v)| (String::from_utf8_lossy(k).into(), unescape(v).into())).collect();
+        *nodes += 1 + attributes.len();
+        if *nodes > MAX_TREE {
+            return Err(ooxml::Error::Large);
+        }
+        let name = l.name().to_vec();
+        let inside = inside || name == b"text";
+        let (mut children, mut text) = (vec![], String::new());
+        loop {
+            match l.next()? {
+                Ev::Open => children.push(node(l, inside, nodes)?),
+                Ev::Text if inside => {
+                    *nodes += 1;
+                    children.push(Node::from_parts(LETTERS.as_bytes(), vec![], vec![], l.text().into_owned(), 0));
+                }
+                Ev::Text => text.push_str(&l.text()),
+                Ev::Close => return Ok(Node::from_parts(&name, attributes, children, text, 0)),
+                Ev::End => return Err(ooxml::Error::Corrupt("XML incompleto".into())),
+            }
+        }
+    }
+    let mut l = Reader::of(s.as_bytes())?;
+    loop {
+        match l.next()? {
+            Ev::Open => return node(&mut l, false, &mut 0),
+            Ev::End => return Err(ooxml::Error::Corrupt("XML vacío".into())),
+            _ => {}
+        }
+    }
+}
 
 /// Reads an SVG file.
 pub fn read(svg: &[u8]) -> Result<Drawing, String> {
@@ -140,11 +199,11 @@ pub fn read(svg: &[u8]) -> Result<Drawing, String> {
         }
         None => s.into_owned(),
     };
-    let root = Node::read(s.as_bytes()).map_err(|e| e.to_string())?;
+    let root = tree(&s).map_err(|e| e.to_string())?;
     if !root.is("svg") {
         return Err("no es un archivo SVG".into());
     }
-    let mut r = Reader { d: Drawing { items: vec![], gradients: vec![], skipped: 0, view: None }, ids: HashMap::new(), rules: vec![], known: HashMap::new(), shapes: 0, points: 0, elements: 0 };
+    let mut r = Reader { d: Drawing { items: vec![], gradients: vec![], skipped: 0, view: None }, ids: HashMap::new(), rules: vec![], known: HashMap::new(), shapes: 0, points: 0, elements: 0, letters: 0 };
     root.walk(&mut |n| {
         if let Some(i) = n.attr("id") {
             r.ids.entry(i).or_insert(n);
@@ -191,6 +250,13 @@ fn length(v: &str) -> Option<f64> {
         _ => return None,
     };
     Some(x * k)
+}
+
+/// The same where it may be in letters of this size: `em`, `ex` and `%`.
+fn in_letters(v: &str, size: f64) -> Option<f64> {
+    let v = v.trim();
+    let of = |unit: &str, k: f64| v.strip_suffix(unit).filter(|n| !n.ends_with(['r', 'R'])).and_then(|n| n.trim().parse::<f64>().ok()).map(|n| n * k * size).filter(|x| x.is_finite());
+    of("em", 1.).or_else(|| of("ex", 0.5)).or_else(|| of("%", 0.01)).or_else(|| length(v))
 }
 
 fn color(v: &str) -> Option<Option<u32>> {
@@ -243,8 +309,8 @@ fn rules(css: &str, v: &mut Vec<(String, String)>) {
     }
 }
 
-const PROPERTIES: [&str; 17] = [
-    "fill", "stroke", "stroke-width", "stroke-dasharray", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "opacity", "fill-opacity", "stroke-opacity", "display", "visibility", "font-family", "font-size", "font-weight", "font-style", "text-anchor",
+const PROPERTIES: [&str; 18] = [
+    "fill", "stroke", "stroke-width", "stroke-dasharray", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "opacity", "fill-opacity", "stroke-opacity", "display", "visibility", "font-family", "font-size", "font-weight", "font-style", "text-anchor", "text-decoration",
 ];
 
 fn fraction(v: &str) -> Option<f64> {
@@ -338,14 +404,19 @@ impl<'a> Reader<'a> {
                         "" | "sans-serif" => "Liberation Sans",
                         "serif" => "Liberation Serif",
                         "monospace" => "Liberation Mono",
-                        n => n,
+                        // It is copied to each stretch of letters.
+                        n => ooxml::theme::font_name(n),
                     }
                     .into();
                 }
                 "font-size" => {
-                    if let Some(w) = length(v) {
+                    if let Some(w) = in_letters(v, parent.font.size) {
                         s.font.size = w.clamp(0., 10_000.);
                     }
+                }
+                "text-decoration" | "text-decoration-line" => {
+                    s.font.underline = v.contains("underline");
+                    s.font.strike = v.contains("line-through");
                 }
                 "font-weight" => s.font.bold = matches!(v.trim(), "bold" | "bolder" | "600" | "700" | "800" | "900"),
                 "font-style" => s.font.italic = matches!(v.trim(), "italic" | "oblique"),
@@ -478,6 +549,7 @@ struct Reader<'a> {
     shapes: usize,
     points: usize,
     elements: usize,
+    letters: usize,
 }
 
 impl<'a> Reader<'a> {
@@ -538,21 +610,23 @@ impl<'a> Reader<'a> {
                 self.element(t, &mul(m, &[1., 0., 0., 1., n("x"), n("y")]), &st, depth + 1);
             }
             "text" => {
-                let mut text = String::new();
-                let mut at = (n("x"), n("y"));
-                e.walk(&mut |t| {
-                    if text.is_empty() && t.is("tspan") {
-                        let n = |k: &str| t.attr(k).and_then(|v| length(v.split([' ', ',']).next()?));
-                        at = (n("x").unwrap_or(at.0), n("y").unwrap_or(at.1));
+                let mut lines = vec![Line { at: (0., 0.), anchor: st.font.anchor, runs: vec![] }];
+                let before = self.letters;
+                self.line(e, &st, m, before, false, &mut lines);
+                lines.retain_mut(|l| {
+                    // Without the spaces around it, unless they were asked for.
+                    while let Some((t, _)) = l.runs.last_mut() {
+                        t.truncate(t.trim_end().len());
+                        if !t.is_empty() {
+                            break;
+                        }
+                        l.runs.pop();
                     }
-                    if text.len() < 2000 && matches!(&*t.name, "text" | "tspan" | "a") {
-                        text.push_str(&t.text);
-                    }
+                    !l.runs.is_empty()
                 });
-                let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
-                if !text.is_empty() {
-                    self.shapes += 1;
-                    self.d.items.push(Item::Text { text, m: mul(m, &[1., 0., 0., 1., at.0, at.1]), style: st });
+                if !lines.is_empty() {
+                    self.shapes += lines.len();
+                    self.d.items.push(Item::Text { lines, m: *m });
                 }
             }
             "image" => {
@@ -572,6 +646,52 @@ impl<'a> Reader<'a> {
                 Some(segs) => self.shape(segs, m, st),
                 None => self.d.skipped += 1,
             },
+        }
+    }
+    /// Adds to `lines` what there is in a `text` or a `tspan`, of the look `st`. Its parts with a position of their
+    /// own begin another line.
+    fn line(&mut self, e: &'a Node, st: &Style, m: &M, before: usize, kept: bool, lines: &mut Vec<Line>) {
+        let kept = e.attr("space").map_or(kept, |v| v == "preserve");
+        let n = |k: &str| e.attr(k).and_then(|v| in_letters(v.trim().split([' ', ',']).next()?, st.font.size));
+        let (x, y, dx, dy) = (n("x"), n("y"), n("dx").unwrap_or(0.), n("dy").unwrap_or(0.));
+        if let Some(l) = lines.last_mut() {
+            let (at, free) = (l.at, l.runs.is_empty());
+            let to = (x.unwrap_or(at.0) + if free || x.is_some() { dx } else { 0. }, y.unwrap_or(at.1) + dy);
+            if free {
+                (l.at, l.anchor) = (to, st.font.anchor);
+            } else if x.is_some() || y.is_some_and(|y| y != at.1) {
+                lines.push(Line { at: to, anchor: st.font.anchor, runs: vec![] });
+            }
+        }
+        for c in &e.children {
+            self.elements += 1;
+            if self.elements > MAX_ELEMENTS || self.shapes + lines.len() > MAX_SHAPES || self.letters - before > MAX_TEXT || self.letters > MAX_LETTERS {
+                return;
+            }
+            if c.is("tspan") || c.is("a") {
+                let s = self.style_of(c, st, m);
+                if s.visible {
+                    self.line(c, &s, m, before, kept, lines);
+                }
+            } else if c.is(LETTERS) {
+                let Some(l) = lines.last_mut() else { return };
+                let mut t = String::new();
+                let mut spaced = !kept && l.runs.last().is_none_or(|r| r.0.ends_with(' '));
+                for c in c.text.chars().take(MAX_TEXT) {
+                    let c = if c.is_whitespace() && c != '\u{A0}' { ' ' } else { c };
+                    if c == ' ' && spaced || c.is_control() {
+                        continue;
+                    }
+                    spaced = c == ' ' && !kept;
+                    t.push(c);
+                }
+                self.letters += t.len();
+                match l.runs.last_mut() {
+                    _ if t.is_empty() => {}
+                    Some((o, s)) if s.font == st.font && s.fill == st.fill && s.opacity == st.opacity && s.fill_opacity == st.fill_opacity => o.push_str(&t),
+                    _ => l.runs.push((t, st.clone())),
+                }
+            }
         }
     }
     fn shape(&mut self, segs: Vec<Sec>, m: &M, st: Style) {
@@ -963,22 +1083,26 @@ pub(crate) fn play(b: &[u8], f: &mut Fonts, w: f64, h: f64) -> Option<Vec<Comman
                     o.push(Command::Figure(Box::new(Figure { contours: vec![(c.to_vec(), true)], fill: Some(Paint::Image { data: data.clone(), clip: [0.; 4], m: m.map(|x| x as f32), alpha: *alpha, look: Default::default() }), stroke: None })));
                 }
             }
-            Item::Text { text, m, style } => {
+            Item::Text { lines, m } => {
                 let m = mul(&base, m);
-                let color = match &style.fill {
-                    Some(Fill::Solid(c)) => *c,
-                    Some(Fill::Gradient(k, _)) => middle(&d.gradients[*k]),
-                    None => continue,
-                };
-                let size = (style.font.size * (m[0] * m[3] - m[1] * m[2]).abs().sqrt()) as f32;
-                if !(size.is_finite() && size > 0.) || style.opacity * style.fill_opacity < 0.1 {
-                    continue;
-                }
-                let face = f.find(&style.font.family, style.font.bold, style.font.italic);
-                let shape = f.shape_text(&face, text);
-                let back = shape.width * size * style.font.anchor;
+                let k = (m[0] * m[3] - m[1] * m[2]).abs().sqrt();
                 let turn = m[1].atan2(m[0]) as f32;
-                o.push(Command::Text { x: m[4] as f32 - back * turn.cos(), y: m[5] as f32 - back * turn.sin(), size, color, shape, rotation: -turn.to_degrees() });
+                for l in lines {
+                    let shapes: Vec<_> = l.runs.iter().map(|(t, s)| {
+                        let face = f.find(&s.font.family, s.font.bold, s.font.italic);
+                        ((s.font.size * k) as f32, f.shape_text(&face, t), s)
+                    }).collect();
+                    let at = ap(&m, l.at);
+                    let mut go = -shapes.iter().map(|(size, shape, _)| shape.width * size).sum::<f32>() * l.anchor;
+                    for (size, shape, s) in shapes {
+                        let x = go;
+                        go += shape.width * size;
+                        let Some(color) = d.letters_of(s).filter(|_| s.opacity * s.fill_opacity >= 0.1) else { continue };
+                        if size.is_finite() && size > 0. && go.is_finite() {
+                            o.push(Command::Text { x: at.0 as f32 + x * turn.cos(), y: at.1 as f32 + x * turn.sin(), size, color, shape, rotation: -turn.to_degrees() });
+                        }
+                    }
+                }
             }
             Item::Shape(s) => {
                 let Some(b) = bbox(points(&s.segs).map(|p| ap(&base, p))) else { continue };
@@ -1175,6 +1299,27 @@ mod tests {
         let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
         let c = commands(&format!("<svg viewBox='0 0 100 100'><clipPath id='c'><rect width='50' height='50'/></clipPath><g clip-path='url(#c)'><image width='9' height='9' href='data:image/png;base64,{png}'/></g><text x='50' y='50' text-anchor='middle' font-size='10'>a <tspan>b</tspan></text><image width='9' height='9' href='http://x/a.png'/></svg>"));
         assert!(matches!(&c[..], [Command::Clip { w: 50., .. }, Command::Figure(_), Command::EndClip, Command::Text { x, size: 10., .. }] if *x < 50.), "{c:?}");
+    }
+    #[test]
+    fn what_a_text_says_of_its_letters_does_not_grow() {
+        let deep = 50_000;
+        let _ = read(("<svg><text>".to_string() + &"<tspan>a".repeat(deep) + &"</tspan>".repeat(deep) + "</text></svg>").as_bytes());
+        let d = read(format!("<svg viewBox='0 0 9 9'><text font-family='{}'>a<tspan fill='red'>b</tspan></text></svg>", "x".repeat(1 << 20)).as_bytes()).unwrap();
+        let Some(Item::Text { lines, .. }) = d.items.first() else { panic!() };
+        assert!(lines[0].runs.iter().all(|r| r.1.font.family.len() <= 256));
+    }
+    #[test]
+    fn texts_by_lines_and_looks() {
+        let d = read("<svg viewBox='0 0 100 100' font-family='Liberation Serif'><text x='10' y='20' font-size='10'>One <tspan font-weight='bold' fill='red'>two</tspan> three\n  <tspan x='10' dy='1.2em'>four</tspan></text><text xml:space='preserve' x='1'> a  b</text><text> </text></svg>".as_bytes()).unwrap();
+        let texts: Vec<&Vec<Line>> = d.items.iter().filter_map(|i| if let Item::Text { lines, .. } = i { Some(lines) } else { None }).collect();
+        assert_eq!(texts.len(), 2);
+        let said = |l: &Line| l.runs.iter().map(|r| r.0.as_str()).collect::<Vec<_>>().join("|");
+        assert_eq!(texts[0].iter().map(|l| (said(l), l.at)).collect::<Vec<_>>(), [("One |two| three".into(), (10., 20.)), ("four".to_string(), (10., 32.))]);
+        assert!(texts[0][0].runs[1].1.font.bold && !texts[0][0].runs[2].1.font.bold && &*texts[0][1].runs[0].1.font.family == "Liberation Serif");
+        assert_eq!(said(&texts[1][0]), " a  b");
+        // One after another.
+        let c = commands("<svg viewBox='0 0 100 100'><text x='10' y='20' font-size='10'>One <tspan fill='red'>two</tspan></text></svg>");
+        assert!(matches!(&c[..], [Command::Text { x: 10., .. }, Command::Text { x, color: 0xFF0000, .. }] if *x > 25.), "{c:?}");
     }
     #[test]
     fn hostile_files_end() {

@@ -304,6 +304,10 @@ pub(in crate::ui) fn for_saving(target: &Path, own: &Path, pending_items: Option
 
 impl App {
     pub(in crate::ui) fn open_properties(&mut self) {
+        // The words of a text are known once it can be written in. One that cannot has only its pages.
+        if matches!(self.view(), Some(View::Word(v)) if !v.is_editing()) {
+            let _ = self.load_word();
+        }
         let Some(p) = self.tabs.get(self.current) else { return };
         if !matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_)) || p.is_loading {
             return;
@@ -491,6 +495,25 @@ mod tests {
         std::fs::remove_dir_all(&d).unwrap();
     }
 
+    /// Those of a text say its words, also before writing anything in it.
+    #[test]
+    fn a_text_just_opened_says_its_words() {
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        for c in "uno dos tres".chars() {
+            b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+        }
+        let d = testdir::TempDir::new("words");
+        std::fs::create_dir_all(&d).unwrap();
+        b.app.save_to(b.app.tabs[b.app.current].id, d.join("a.docx"));
+        let mut b = Bench::new();
+        b.open("a.docx", &std::fs::read(d.join("a.docx")).unwrap());
+        crate::lang::take_drawn();
+        b.app.open_properties();
+        b.paint();
+        let v = crate::lang::take_drawn();
+        assert!(v.iter().any(|s| s.contains("3 palabras")), "{v:?}");
+    }
     /// They go in the PDF, chosen in its dialog or straight away, and the author only if personal data is not taken out.
     #[test]
     fn they_go_in_the_pdf() {

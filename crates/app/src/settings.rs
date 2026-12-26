@@ -235,22 +235,34 @@ pub fn write_atomic(path: &Path, b: &[u8]) -> std::io::Result<()> {
 
 fn path() -> Option<PathBuf> {
     // Tests never read or write the user's settings.
-    if cfg!(test) {
-        return None;
-    }
+    #[cfg(test)]
+    return HERE.with_borrow(|d| d.as_ref().map(|d| d.join("ajustes")));
+    #[cfg(not(test))]
     config_dir().map(|d| d.join("ajustes"))
 }
+#[cfg(test)]
+thread_local!(
+    /// The folder of the settings of a test that saves them.
+    pub static HERE: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) }
+);
 fn global() -> &'static RwLock<Settings> {
     static A: OnceLock<RwLock<Settings>> = OnceLock::new();
     A.get_or_init(|| RwLock::new(path().map(|r| Settings::read(&r)).unwrap_or_default()))
 }
 /// This process's copy of the settings.
 pub fn current() -> Settings {
+    #[cfg(test)]
+    if let Some(r) = path() {
+        return Settings::read(&r);
+    }
     global().read().unwrap_or_else(|e| e.into_inner()).clone()
 }
 /// Reads the file again: another window of the suite may have changed it.
 pub fn reread() -> Settings {
     let a = path().map(|r| Settings::read(&r)).unwrap_or_default();
+    if cfg!(test) {
+        return a;
+    }
     *global().write().unwrap_or_else(|e| e.into_inner()) = a.clone();
     a
 }
@@ -272,12 +284,15 @@ pub fn change(f: impl FnOnce(&mut Settings)) -> Result<(), String> {
     }
     let mut a = reread();
     f(&mut a);
-    if cfg!(test) {
+    if cfg!(test) && path().is_none() {
         // Parallel tests share this process: they must not see each other's settings.
         return Ok(());
     }
     let r = path().ok_or("no se sabe dónde guardar las preferencias")?;
     a.save(&r).map_err(|e| format!("no se han guardado las preferencias: {e}"))?;
+    if cfg!(test) {
+        return Ok(());
+    }
     *global().write().unwrap_or_else(|e| e.into_inner()) = a;
     Ok(())
 }
@@ -419,9 +434,6 @@ pub fn size() -> f32 {
 /// Saved theme: `Some(true)` dark, `Some(false)` light, `None` the desktop's. Read here without
 /// touching what the startup read decided (the donate banner); never the user's file in tests.
 pub fn theme() -> Option<bool> {
-    if cfg!(test) {
-        return None;
-    }
     let t = crate::theme_setting_path().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
     t.lines().find_map(|l| match l.trim() {
         "oscuro" => Some(true),
@@ -430,9 +442,6 @@ pub fn theme() -> Option<bool> {
     })
 }
 pub fn set_theme(t: Option<bool>) {
-    if cfg!(test) {
-        return;
-    }
     match t {
         Some(o) => crate::save_theme(o),
         None => {

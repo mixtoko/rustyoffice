@@ -1886,7 +1886,7 @@ Exportar la selección como PNG…	Selectie exporteren als PNG…
 Exportar la selección como SVG…	Selectie exporteren als SVG…
 Ajustar a las formas	Vangen aan vormen
 Reglas	Linialen
-Insertado; {} elementos del SVG (textos, imágenes…) no se han podido importar	Ingevoegd; {} elementen van de SVG (teksten, afbeeldingen…) konden niet worden geïmporteerd
+Insertado; {} elementos del SVG (imágenes…) no se han podido importar	Ingevoegd; {} elementen van de SVG (afbeeldingen…) konden niet worden geïmporteerd
 el SVG es demasiado grande	de SVG is te groot
 Al hacer clic	Bij klikken
 Con la anterior	Met vorige
@@ -5992,7 +5992,7 @@ Grabación borrada de 1 diapositiva	Opname gewist van 1 dia
 Tiempos guardados en 1 diapositiva	Tijden opgeslagen op 1 dia
 1 celda con datos en esta	1 cel met gegevens op dit werkblad
 Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Ingevoegd; 1 element van de SVG (teksten, afbeeldingen…) wordt hier niet weergegeven, maar blijft in het bestand behouden
-Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar	Ingevoegd; 1 element van de SVG (teksten, afbeeldingen…) kon niet worden geïmporteerd
+Insertado; 1 elemento del SVG (imágenes…) no se ha podido importar	Ingevoegd; 1 element van de SVG (afbeeldingen…) kon niet worden geïmporteerd
 1 fila cumple las condiciones	1 rij voldoet aan de voorwaarden
 1 fila cumple los criterios	1 rij voldoet aan de criteria
 PDF de 1 página guardado en {}	PDF van 1 pagina opgeslagen in {}

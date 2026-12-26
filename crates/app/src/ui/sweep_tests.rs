@@ -28,6 +28,8 @@ struct Notes {
     colors: Vec<(f32, f32, u32, usize, Rect)>,
     /// Boxes of dialogs and menus: the ones with a shadow.
     panels: Vec<Rect>,
+    /// The letters drawn, and where.
+    letters: Vec<(f32, f32, String)>,
 }
 thread_local! {
     static ON: Cell<bool> = const { Cell::new(false) };
@@ -76,7 +78,10 @@ pub(crate) fn painted(o: &[Command]) {
                     }
                     n.rects.push((common([*x, *y, *w, *h], clips[clips.len() - 1]), *color));
                 }
-                Command::Text { x, y, color, size, .. } => n.colors.push((*x, *y - size * 0.3, *color, n.rects.len(), clips[clips.len() - 1])),
+                Command::Text { x, y, color, size, shape, .. } => {
+                    n.colors.push((*x, *y - size * 0.3, *color, n.rects.len(), clips[clips.len() - 1]));
+                    n.letters.push((*x, *y, shape.text.to_string()));
+                }
                 Command::Clip { x, y, w, h } => clips.push(common(clips[clips.len() - 1], [*x, *y, *w, *h])),
                 Command::EndClip if clips.len() > 1 => drop(clips.pop()),
                 _ => {}
@@ -289,6 +294,18 @@ impl Walk {
         let panel = n.panels.iter().copied().max_by(|a, b| (a[2] * a[3]).total_cmp(&(b[2] * b[3])));
         (faults(&self.app.areas, self.app.content, bar::half(self.app.theme().line, self.app.theme().muted), &n, self.app.menu_levels.len(), w, h), n.texts.into_iter().filter(|t| t.seq >= from).map(|t| t.s).collect(), panel)
     }
+    /// What a screen reader would not know of what is on screen.
+    fn untold(&mut self) -> Vec<(&'static str, String)> {
+        NOTES.with(|n| *n.borrow_mut() = Notes::default());
+        crate::a11y::set_on(true);
+        ON.set(true);
+        self.paint(1.);
+        ON.set(false);
+        let n = NOTES.with(|n| std::mem::take(&mut *n.borrow_mut()));
+        let v = access::untold(&mut self.app, &n.letters);
+        crate::a11y::set_on(false);
+        v
+    }
     /// Saves what is in front, in `d`.
     fn shot(&self, d: &std::path::Path, name: &str, e: f32, panel: Option<Rect>) {
         let (w, h) = (self.size.0 as f32, self.size.1 as f32);
@@ -453,7 +470,7 @@ fn sweep(name: &str, make: fn(&mut Walk), size: (usize, usize), depth: usize, fo
             w.shot(d, &format!("{name}-{:04}", found.screens), 1., panel);
             eprintln!("{name}-{:04} {short}", found.screens);
         }
-        let mut views = vec![];
+        let mut views: Vec<_> = w.untold().into_iter().map(|f| (Lang::Es, f)).collect();
         for l in Lang::ALL.into_iter().filter(|_| read.is_none()) {
             lang::set_global(l);
             views.extend(w.look(1.).0.into_iter().map(|f| (l, f)));
