@@ -80,6 +80,13 @@ fn hostile() {
         let o = from_xlsx(&q.write().unwrap()).unwrap();
         assert_eq!(see(&workbook(&to_xlsx(&o.bytes).unwrap().bytes))[0], "1", "{bad}");
     }
+    // A sheet that does not end, or with another one inside.
+    let inside = "</row><sheetData sheetId=\"0\"><row r=\"9\"><cell r=\"A9\"><v>5</v></cell></row></sheetData>";
+    for x in [s.replace("</sheetData>", ""), s.replace("</sheetData>", "</sheetDat>"), s.replacen("</row>", inside, 1), s.replacen("</row>", &inside.replace("</sheetData>", ""), 1)] {
+        q.set(p, x.into_bytes());
+        let o = from_xlsx(&q.write().unwrap()).unwrap();
+        assert_eq!(see(&workbook(&to_xlsx(&o.bytes).unwrap().bytes))[0], "1");
+    }
 }
 /// Many references to many sheets of the same one.
 #[test]
