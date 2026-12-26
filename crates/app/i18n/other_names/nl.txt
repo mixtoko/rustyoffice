@@ -179,12 +179,12 @@ WriterLayout(Tool(FitColumns))	automatisch aanpassen
 WriterLayout(TableFormula)	som; optellen
 WriterLayout(ShadeMenu)	celkleur
 =impress
-Ribbon(Part(Slides(Show(0))))	presentatorweergave; twee schermen
-Print	hand-outs; notities afdrukken; dia's per pagina
+Ribbon(Part(Slides(Show(0))))	presentatorweergave; twee schermen; presentatormodus
+Print	hand-outs; notities afdrukken; dia's per pagina; hand-outs afdrukken; meerdere dia's per pagina
 Shared(ToDiagram)	converteren naar smartart
-Impress(Master(BackgroundMenu))	achtergrond opmaken; achtergrondstijlen; achtergrondkleur; achtergrondafbeelding
-Ribbon(Part(SlideSizes))	breedbeeld; 16:9; 4:3; dia-indeling; pagina-instelling
-Impress(Master(Designs))	thema's; thema; ontwerpsjablonen; modellen
+Impress(Master(BackgroundMenu))	achtergrond opmaken; achtergrondstijlen; achtergrondkleur; achtergrondafbeelding; achtergrond wijzigen
+Ribbon(Part(SlideSizes))	breedbeeld; 16:9; 4:3; dia-indeling; pagina-instelling; formaat 16:9; diaformaat wijzigen
+Impress(Master(Designs))	thema's; thema; ontwerpsjablonen; modellen; sjabloon wijzigen; thema wijzigen
 Impress(Master(Colors))	varianten; themakleuren; themalettertypen
 Impress(Extra(Obj(Object(Pane))))	selectiedeelvenster; navigator; object verbergen
 Impress(Extra(Obj(Object(Properties))))	vorm opmaken; vormeffecten; schaduw; weerspiegeling; gloed; alternatieve tekst; hoogte en breedte
@@ -193,14 +193,14 @@ Shared(Recolor)	achtergrond verwijderen; doorzichtige kleur instellen
 Shared(File(Lighter))	afbeeldingen comprimeren; bestandsgrootte verkleinen
 Impress(Extra(Obj(Deck(Import))))	dia's opnieuw gebruiken; dia's uit bestand invoegen; presentaties samenvoegen
 Impress(Extra(Obj(ClickAction)))	actieknoppen; interactie; koppeling naar een dia
-Impress(Extra(InsertMedia))	video invoegen; muziek invoegen; geluid; film
-Impress(Extra(Rehearse))	tijdsinstellingen voor try-out; proefpresentatie
+Impress(Extra(InsertMedia))	video invoegen; muziek invoegen; geluid; film; muziek toevoegen; achtergrondmuziek
+Impress(Extra(Rehearse))	tijdsinstellingen voor try-out; proefpresentatie; stopwatch; tijd meten
 Impress(Master(Video))	een video maken; opslaan als video; mp4
 Impress(ExportPng)	opslaan als afbeelding; opslaan als jpg
-Impress(Master(Footer))	dianummer; koptekst en voettekst; datum en tijd
+Impress(Master(Footer))	dianummer; koptekst en voettekst; datum en tijd; paginanummer; voettekst
 Ribbon(Part(Slides(Anchors)))	tekst uitlijnen; tekstverankering
 Impress(Extra(Obj(Crop)))	bijsnijden naar vorm; hoogte-breedteverhouding
-Impress(Extra(AnimationPane))	animatiedeelvenster; aangepaste animatie; animatie verwijderen
+Impress(Extra(AnimationPane))	animatiedeelvenster; aangepaste animatie; animatie verwijderen; animaties verwijderen
 Impress(TransitionMenu)	diaovergang; effect tussen dia's
 Impress(Extra(ShowSettings))	diavoorstelling instellen; doorlopende lus; kiosk
 Present	vanaf begin; diavoorstelling starten; laserpointer; laseraanwijzer
@@ -212,15 +212,47 @@ Ribbon(Part(Slides(Looks(false))))	snelle stijlen; stijlengalerie
 Ribbon(Part(Slides(Looks(true))))	afbeeldingskader; afbeeldingseffecten
 Ribbon(Part(Slides(SwapFont)))	lettertypen vervangen; alle lettertypen wijzigen
 Notes	notities; notities voor de spreker
-Impress(DeleteSlide)	dia verwijderen
-Impress(Drawing(Tool(AreaDialog)))	opvulling; opvullen van vorm; transparantie
+Impress(DeleteSlide)	dia verwijderen; pagina verwijderen; pagina wissen
+Impress(Drawing(Tool(AreaDialog)))	opvulling; opvullen van vorm; transparantie; dekking
 Impress(OutlineMenu)	omtrek van vorm; omtrek; lijnkleur
 Impress(Extra(Obj(Step(true))))	naar voren halen
 Impress(Extra(Obj(Step(false))))	naar achteren sturen
 Impress(Extra(Obj(Snap(Menu))))	raster; rasterlijnen; aan raster uitlijnen
+Impress(Duplicate)	dia kopiëren
+Impress(Mode(2))	model; diamodel
+Impress(Mode(1))	dia's sorteren
+Ribbon(Part(Slides(Show(3))))	herhalen; doorlopend afspelen
+Impress(LayoutMenu)	indeling wijzigen
+Impress(AnimationMenu)	animeren; ingangseffect
+~Desvanecer	vervagen
+~Transformación	morph
+Impress(Extra(Obj(Deck(Shapes))))	ster; hart; tekstballon
+Impress(Extra(Place(1)))	afgeronde hoeken; hoeken afronden
+Impress(Extra(Place(2)))	!cirkel
+Impress(Extra(Obj(Curve(Combine(1)))))	vormen aftrekken; aftrekken
+Signing(ExportSigned)	pdf ondertekenen
+ExportPdf	naar pdf; pdf splitsen; pagina's extraheren
+Ribbon(Part(Slides(LineSize(false))))	kolombreedte
+Ribbon(Part(Slides(LineSize(true))))	rijhoogte
+Impress(Extra(Obj(FitColumns)))	kolommen automatisch aanpassen; autoaanpassen
+Impress(Table(1))	rij invoegen; rij toevoegen
+Impress(Table(4))	kolom invoegen; kolom toevoegen
+Impress(Table(2))	rij verwijderen; rij wissen
+Impress(Table(5))	kolom verwijderen; kolom wissen
+Impress(DeleteShapes)	tabel verwijderen; object verwijderen
+Impress(Extra(Obj(Merge)))	cellen samenvoegen
+Impress(Extra(Obj(SplitDialog)))	cellen splitsen; cel verdelen
+Impress(Extra(Obj(TableDialog(1))))	celkleur; arcering
+Impress(Drawing(AlignMenu))	objecten uitlijnen; vormen uitlijnen
+Impress(Extra(Obj(Deck(Gallery))))	pictogrammen; iconen
+Password(SaveAs)	wachtwoord instellen; wachtwoord
+Herr(SpecialChars)	emoji; emoji's
+Impress(Drawing(Flip(true)))	spiegelen; spiegelbeeld
+Impress(Rotate(90))	90 graden draaien
+Impress(Extra(Obj(Protect)))	vergrendelen; positie vastzetten
 =draw
 Shared(ToDiagram)	converteren naar smartart
-Impress(Master(BackgroundMenu))	achtergrond opmaken; achtergrondstijlen; achtergrondkleur; achtergrondafbeelding
+Impress(Master(BackgroundMenu))	achtergrond opmaken; achtergrondstijlen; achtergrondkleur; achtergrondafbeelding; achtergrond wijzigen
 Impress(Master(Colors))	varianten; themakleuren; themalettertypen
 Impress(Extra(Obj(Object(Pane))))	selectiedeelvenster; navigator; object verbergen
 Impress(Extra(Obj(Object(Properties))))	vorm opmaken; vormeffecten; schaduw; weerspiegeling; gloed; alternatieve tekst; hoogte en breedte
@@ -228,12 +260,12 @@ Impress(Extra(Obj(Object(Style))))	vormstijlen; snelle stijlen
 Shared(Recolor)	achtergrond verwijderen; doorzichtige kleur instellen
 Shared(File(Lighter))	afbeeldingen comprimeren; bestandsgrootte verkleinen
 Impress(Extra(Obj(ClickAction)))	actieknoppen; interactie; koppeling naar een dia
-Impress(Extra(InsertMedia))	video invoegen; muziek invoegen; geluid; film
+Impress(Extra(InsertMedia))	video invoegen; muziek invoegen; geluid; film; muziek toevoegen; achtergrondmuziek
 Ribbon(Part(Slides(Anchors)))	tekst uitlijnen; tekstverankering
 Impress(Extra(Obj(Crop)))	bijsnijden naar vorm; hoogte-breedteverhouding
 LineSpacingMenu	regelafstand; ruimte tussen alinea's
 >Insertar/Conector	verbindingslijnen; stroomdiagram
-Impress(Drawing(Tool(PageDialog)))	paginaformaat; papierformaat; afdrukstand; marges; poster; a3
+Impress(Drawing(Tool(PageDialog)))	paginaformaat; papierformaat; afdrukstand; marges; poster; a3; pagina draaien; schaal; formaat a3; a4; liggend
 WriterLayout(Redact(Drag))	zwart maken; gegevens onleesbaar maken
 Ribbon(Part(Slides(Pen(1))))	markeerstift; pdf markeren; annoteren
 Ribbon(Part(Slides(Pen(0))))	pen; inkt; krabbel; tekenen; annoteren
@@ -243,3 +275,40 @@ Ribbon(Part(Slides(SwapFont)))	lettertypen vervangen; alle lettertypen wijzigen
 Impress(Extra(Obj(Snap(Menu))))	raster; aan raster uitlijnen
 Impress(Extra(Obj(Step(true))))	naar voren halen
 Impress(Extra(Obj(Step(false))))	naar achteren sturen
+Impress(Extra(Obj(Deck(Pages))))	pdf samenvoegen; pdf combineren; pdf invoegen
+ExportPdf	naar pdf; pdf splitsen; pagina's extraheren
+Signing(ExportSigned)	pdf ondertekenen
+Impress(Extra(Obj(Curve(Combine(0)))))	vormen samenvoegen; vormen verenigen
+Impress(Extra(Obj(Curve(Combine(1)))))	vormen aftrekken; aftrekken
+Impress(Drawing(Tool(MeasureTool)))	meten; maatlijn; afstand meten
+Impress(Drawing(ShapesMenu))	afgeronde hoeken; hoeken afronden; ster; hart; tekstballon
+Impress(DeleteSlide)	pagina verwijderen; pagina wissen
+Impress(Extra(Obj(NewComment)))	notitie; notitie toevoegen
+Impress(Drawing(Tool(AreaDialog)))	dekking
+Impress(Drawing(DashMenu))	stippellijn; streepjeslijn
+Impress(Drawing(Herr(4)))	vrije hand; uit de vrije hand tekenen
+Impress(Drawing(Herr(6)))	!cirkel
+Impress(Drawing(Tool(LayersDialog)))	laag verbergen; laag vergrendelen
+>Archivo/Exportar como imagen	exporteren als jpg
+Impress(Mode(2))	model; diamodel
+Impress(Duplicate)	dia kopiëren
+Print	hand-outs afdrukken; meerdere dia's per pagina
+~Diseños de diapositiva	sjabloon wijzigen; thema wijzigen
+Ribbon(Part(Slides(LineSize(false))))	kolombreedte
+Ribbon(Part(Slides(LineSize(true))))	rijhoogte
+Impress(Extra(Obj(FitColumns)))	kolommen automatisch aanpassen; autoaanpassen
+Impress(Table(1))	rij invoegen; rij toevoegen
+Impress(Table(4))	kolom invoegen; kolom toevoegen
+Impress(Table(2))	rij verwijderen; rij wissen
+Impress(Table(5))	kolom verwijderen; kolom wissen
+Impress(DeleteShapes)	tabel verwijderen; object verwijderen
+Impress(Extra(Obj(Merge)))	cellen samenvoegen
+Impress(Extra(Obj(SplitDialog)))	cellen splitsen; cel verdelen
+Impress(Extra(Obj(TableDialog(1))))	celkleur; arcering
+Impress(Drawing(AlignMenu))	objecten uitlijnen; vormen uitlijnen
+Impress(Extra(Obj(Deck(Gallery))))	pictogrammen; iconen
+Password(SaveAs)	wachtwoord instellen; wachtwoord
+Herr(SpecialChars)	emoji; emoji's
+Impress(Drawing(Flip(true)))	spiegelen; spiegelbeeld
+Impress(Rotate(90))	90 graden draaien
+Impress(Extra(Obj(Protect)))	vergrendelen; positie vastzetten

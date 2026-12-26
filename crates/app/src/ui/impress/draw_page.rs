@@ -27,7 +27,7 @@ const FILLS: [Option<(&str, FillStyle)>; 16] = [
 ];
 
 /// Page sizes offered, in millimetres, portrait.
-pub(super) const SIZES: [(&str, f32, f32); 10] = [("A0", 841., 1189.), ("A1", 594., 841.), ("A2", 420., 594.), ("A3", 297., 420.), ("A4", 210., 297.), ("A5", 148., 210.), ("A6", 105., 148.), ("Carta", 215.9, 279.4), ("Legal", 215.9, 355.6), ("Pantalla 16:9", 190.5, 338.67)];
+pub(in crate::ui::impress) const SIZES: [(&str, f32, f32); 10] = [("A0", 841., 1189.), ("A1", 594., 841.), ("A2", 420., 594.), ("A3", 297., 420.), ("A4", 210., 297.), ("A5", 148., 210.), ("A6", 105., 148.), ("Carta", 215.9, 279.4), ("Legal", 215.9, 355.6), ("Pantalla 16:9", 190.5, 338.67)];
 const PT_MM: f32 = 72. / 25.4;
 
 fn cmd(c: DrawCmd) -> Action {

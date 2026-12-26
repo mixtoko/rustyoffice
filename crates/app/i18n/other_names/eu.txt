@@ -179,12 +179,12 @@ WriterLayout(Tool(FitColumns))	doitze automatikoa
 WriterLayout(TableFormula)	batura; batu
 WriterLayout(ShadeMenu)	gelaxkaren kolorea
 =impress
-Ribbon(Part(Slides(Show(0))))	aurkezlearen ikuspegia; bi pantaila
-Print	esku-orriak; inprimatu oharrak; diapositibak orriko
+Ribbon(Part(Slides(Show(0))))	aurkezlearen ikuspegia; bi pantaila; aurkezle modua
+Print	esku-orriak; inprimatu oharrak; diapositibak orriko; inprimatu esku-orriak
 Shared(ToDiagram)	bihurtu smartart
-Impress(Master(BackgroundMenu))	atzeko planoaren formatua; atzeko planoaren kolorea; atzeko planoko irudia
-Ribbon(Part(SlideSizes))	panoramikoa; 16:9; 4:3; diapositibaren formatua
-Impress(Master(Designs))	gaiak; gaia; diseinu-txantiloiak
+Impress(Master(BackgroundMenu))	atzeko planoaren formatua; atzeko planoaren kolorea; atzeko planoko irudia; aldatu atzeko planoa
+Ribbon(Part(SlideSizes))	panoramikoa; 16:9; 4:3; diapositibaren formatua; 16:9 formatua
+Impress(Master(Designs))	gaiak; gaia; diseinu-txantiloiak; aldatu txantiloia; aldatu gaia
 Impress(Master(Colors))	aldaerak; gaiaren koloreak; gaiaren letra-tipoak
 Impress(Extra(Obj(Object(Pane))))	hautapen-panela; nabigatzailea; ezkutatu objektua
 Impress(Extra(Obj(Object(Properties))))	formaren formatua; formaren efektuak; itzala; isla; distira; ordezko testua; altuera eta zabalera
@@ -193,15 +193,15 @@ Shared(Recolor)	kendu atzeko planoa; ezarri kolore gardena
 Shared(File(Lighter))	konprimatu irudiak; txikitu fitxategia
 Impress(Extra(Obj(Deck(Import))))	berrerabili diapositibak; txertatu diapositibak fitxategitik; batu aurkezpenak
 Impress(Extra(Obj(ClickAction)))	ekintza-botoiak; interakzioa; diapositiba baterako esteka
-Impress(Extra(InsertMedia))	txertatu bideoa; txertatu musika; soinua; filma
-Impress(Extra(Rehearse))	entseatu denborak; kronometratu
+Impress(Extra(InsertMedia))	txertatu bideoa; txertatu musika; soinua; filma; jarri musika; atzeko musika
+Impress(Extra(Rehearse))	entseatu denborak; kronometratu; kronometroa
 Impress(Master(Video))	sortu bideoa; gorde bideo gisa; mp4
 Impress(ExportPng)	gorde irudi gisa; gorde jpg gisa
-Impress(Master(Footer))	diapositibaren zenbakia; goiburukoa eta orri-oina; data eta ordua
+Impress(Master(Footer))	diapositibaren zenbakia; goiburukoa eta orri-oina; data eta ordua; orrialde zenbakia; orri oina
 Ribbon(Part(Slides(Anchors)))	lerrokatu testua; testuaren aingura
 Impress(Extra(Obj(Crop)))	moztu formara; aspektu-erlazioa
-Impress(Extra(AnimationPane))	animazio-panela; animazio pertsonalizatua; kendu animazioa
-Impress(TransitionMenu)	diapositiba-trantsizioa; diapositiben arteko efektua
+Impress(Extra(AnimationPane))	animazio-panela; animazio pertsonalizatua; kendu animazioa; kendu animazioak
+Impress(TransitionMenu)	diapositiba-trantsizioa; diapositiben arteko efektua; diapositiben trantsizioa
 Impress(Extra(ShowSettings))	konfiguratu aurkezpena; begiztan errepikatu; kioskoa
 Present	hasieratik; hasi aurkezpena; laser erakuslea
 Impress(Mode(3))	eskema-ikuspegia
@@ -212,15 +212,47 @@ Ribbon(Part(Slides(Looks(false))))	estilo azkarrak; estiloen galeria
 Ribbon(Part(Slides(Looks(true))))	irudiaren markoa; irudi-efektuak
 Ribbon(Part(Slides(SwapFont)))	ordeztu letra-tipoak; aldatu letra-tipo guztiak
 Notes	hizlariaren oharrak; oharrak
-Impress(DeleteSlide)	ezabatu diapositiba
-Impress(Drawing(Tool(AreaDialog)))	betegarria; gardentasuna
+Impress(DeleteSlide)	ezabatu diapositiba; ezabatu orrialdea; kendu orrialdea
+Impress(Drawing(Tool(AreaDialog)))	betegarria; gardentasuna; opakutasuna
 Impress(OutlineMenu)	eskema; lerroaren kolorea
 Impress(Extra(Obj(Step(true))))	ekarri aurrera
 Impress(Extra(Obj(Step(false))))	eraman atzera
 Impress(Extra(Obj(Snap(Menu))))	sareta; atxiki saretari
+Impress(Duplicate)	kopiatu diapositiba
+Impress(Mode(2))	maisua; diapositiba maisua
+Impress(Mode(1))	ordenatu diapositibak
+Ribbon(Part(Slides(Show(3))))	begizta; errepikatu aurkezpena
+Impress(LayoutMenu)	aldatu diseinua
+Impress(AnimationMenu)	animatu; sarrera efektua
+~Desvanecer	lausotu
+~Transformación	metamorfosia
+Impress(Extra(Obj(Deck(Shapes))))	izarra; bihotza; bunbuiloa
+Impress(Extra(Place(1)))	izkina biribilduak
+Impress(Extra(Place(2)))	!zirkulua
+Impress(Extra(Obj(Curve(Combine(1)))))	kendu formak
+Signing(ExportSigned)	sinatu pdf
+ExportPdf	pdf bihurtu; zatitu pdf; atera orrialdeak
+Ribbon(Part(Slides(LineSize(false))))	zutabe zabalera; zutabearen zabalera
+Ribbon(Part(Slides(LineSize(true))))	errenkada altuera; errenkadaren altuera
+Impress(Extra(Obj(FitColumns)))	doitu zutabeak; doitze automatikoa
+Impress(Table(1))	txertatu errenkada; gehitu errenkada
+Impress(Table(4))	txertatu zutabea; gehitu zutabea
+Impress(Table(2))	ezabatu errenkada; kendu errenkada
+Impress(Table(5))	ezabatu zutabea; kendu zutabea
+Impress(DeleteShapes)	ezabatu taula; ezabatu objektua
+Impress(Extra(Obj(Merge)))	elkartu gelaxkak; batu gelaxkak
+Impress(Extra(Obj(SplitDialog)))	zatitu gelaxkak
+Impress(Extra(Obj(TableDialog(1))))	gelaxkaren kolorea; itzaldura
+Impress(Drawing(AlignMenu))	lerrokatu objektuak; lerrokatu formak
+Impress(Extra(Obj(Deck(Gallery))))	ikonoak; piktogramak
+Password(SaveAs)	jarri pasahitza; pasahitza
+Herr(SpecialChars)	emoji; emojiak
+Impress(Drawing(Flip(true)))	ispilua; ispilu efektua
+Impress(Rotate(90))	biratu 90 gradu
+Impress(Extra(Obj(Protect)))	blokeatu; finkatu kokalekua
 =draw
 Shared(ToDiagram)	bihurtu smartart
-Impress(Master(BackgroundMenu))	atzeko planoaren formatua; atzeko planoaren kolorea; atzeko planoko irudia
+Impress(Master(BackgroundMenu))	atzeko planoaren formatua; atzeko planoaren kolorea; atzeko planoko irudia; aldatu atzeko planoa
 Impress(Master(Colors))	aldaerak; gaiaren koloreak; gaiaren letra-tipoak
 Impress(Extra(Obj(Object(Pane))))	hautapen-panela; nabigatzailea; ezkutatu objektua
 Impress(Extra(Obj(Object(Properties))))	formaren formatua; formaren efektuak; itzala; isla; distira; ordezko testua; altuera eta zabalera
@@ -228,12 +260,12 @@ Impress(Extra(Obj(Object(Style))))	forma-estiloak; estilo bizkorrak
 Shared(Recolor)	kendu atzeko planoa; ezarri kolore gardena
 Shared(File(Lighter))	konprimatu irudiak; txikitu fitxategia
 Impress(Extra(Obj(ClickAction)))	ekintza-botoiak; interakzioa; diapositiba baterako esteka
-Impress(Extra(InsertMedia))	txertatu bideoa; txertatu musika; soinua; filma
+Impress(Extra(InsertMedia))	txertatu bideoa; txertatu musika; soinua; filma; jarri musika; atzeko musika
 Ribbon(Part(Slides(Anchors)))	lerrokatu testua; testuaren aingura
 Impress(Extra(Obj(Crop)))	moztu formara; aspektu-erlazioa
 LineSpacingMenu	lerroartea; paragrafoen arteko tartea
 >Insertar/Conector	konektoreak; formen arteko lerroa; fluxu-diagrama
-Impress(Drawing(Tool(PageDialog)))	orriaren tamaina; paper-tamaina; orientazioa; marjinak; kartela; a3
+Impress(Drawing(Tool(PageDialog)))	orriaren tamaina; paper-tamaina; orientazioa; marjinak; kartela; a3; biratu orrialdea; eskala; a3 tamaina; a4; horizontala
 WriterLayout(Redact(Drag))	estali datuak; ezkutatu datuak
 Ribbon(Part(Slides(Pen(1))))	nabarmentzailea; azpimarratzailea; idatzoharrak
 Ribbon(Part(Slides(Pen(0))))	boligrafoa; tinta; marraztu; idatzoharrak
@@ -243,3 +275,40 @@ Ribbon(Part(Slides(SwapFont)))	ordeztu letra-tipoak; aldatu letra-tipo guztiak
 Impress(Extra(Obj(Snap(Menu))))	sareta; atxiki saretari
 Impress(Extra(Obj(Step(true))))	ekarri aurrera
 Impress(Extra(Obj(Step(false))))	eraman atzera
+Impress(Extra(Obj(Deck(Pages))))	elkartu pdf; batu pdf; txertatu pdf
+ExportPdf	pdf bihurtu; zatitu pdf; atera orrialdeak
+Signing(ExportSigned)	sinatu pdf
+Impress(Extra(Obj(Curve(Combine(0)))))	elkartu formak; batu formak
+Impress(Extra(Obj(Curve(Combine(1)))))	kendu formak
+Impress(Drawing(Tool(MeasureTool)))	neurtu; neurria
+Impress(Drawing(ShapesMenu))	izkina biribilduak; izarra; bihotza; bunbuiloa
+Impress(DeleteSlide)	ezabatu orrialdea; kendu orrialdea
+Impress(Extra(Obj(NewComment)))	oharra; gehitu oharra
+Impress(Drawing(Tool(AreaDialog)))	opakutasuna
+Impress(Drawing(DashMenu))	marra etena; puntu marra
+Impress(Drawing(Herr(4)))	esku hutsez; esku hutsezko marrazkia
+Impress(Drawing(Herr(6)))	!zirkulua
+Impress(Drawing(Tool(LayersDialog)))	ezkutatu geruza; blokeatu geruza
+>Archivo/Exportar como imagen	esportatu jpg gisa
+Impress(Mode(2))	maisua; diapositiba maisua
+Impress(Duplicate)	kopiatu diapositiba
+Print	inprimatu esku-orriak
+~Diseños de diapositiva	aldatu txantiloia; aldatu gaia
+Ribbon(Part(Slides(LineSize(false))))	zutabe zabalera; zutabearen zabalera
+Ribbon(Part(Slides(LineSize(true))))	errenkada altuera; errenkadaren altuera
+Impress(Extra(Obj(FitColumns)))	doitu zutabeak; doitze automatikoa
+Impress(Table(1))	txertatu errenkada; gehitu errenkada
+Impress(Table(4))	txertatu zutabea; gehitu zutabea
+Impress(Table(2))	ezabatu errenkada; kendu errenkada
+Impress(Table(5))	ezabatu zutabea; kendu zutabea
+Impress(DeleteShapes)	ezabatu taula; ezabatu objektua
+Impress(Extra(Obj(Merge)))	elkartu gelaxkak; batu gelaxkak
+Impress(Extra(Obj(SplitDialog)))	zatitu gelaxkak
+Impress(Extra(Obj(TableDialog(1))))	gelaxkaren kolorea; itzaldura
+Impress(Drawing(AlignMenu))	lerrokatu objektuak; lerrokatu formak
+Impress(Extra(Obj(Deck(Gallery))))	ikonoak; piktogramak
+Password(SaveAs)	jarri pasahitza; pasahitza
+Herr(SpecialChars)	emoji; emojiak
+Impress(Drawing(Flip(true)))	ispilua; ispilu efektua
+Impress(Rotate(90))	biratu 90 gradu
+Impress(Extra(Obj(Protect)))	blokeatu; finkatu kokalekua

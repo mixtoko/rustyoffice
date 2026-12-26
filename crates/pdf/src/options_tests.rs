@@ -190,7 +190,7 @@ fn internal_external_links_and_notes() {
     let mut p = pages(2);
     let e = |d: &str, x: f32| PageLink { turn: 0., bbox: [x, 100., 50., 12.], target: d.into() };
     p[0].links = vec![e("https://ejemplo.org/a b", 10.), e("#_Toc1", 70.), e("#sin_sitio", 130.), e("file:///etc/passwd", 190.)];
-    let mut op = Options { notes: vec![Note { page: 1, bbox: [10., 100., 50., 12.], text: "Ana: revisar esto".into() }], ..Default::default() };
+    let mut op = Options { notes: vec![Note { page: 1, bbox: [10., 100., 50., 12.], author: "Ana".into(), text: "revisar esto".into() }], ..Default::default() };
     op.targets.insert("#_Toc1".into(), (1, 200.));
     let l = create_now(&p, &op);
     let t = l.all_items().join("\n");
@@ -200,7 +200,7 @@ fn internal_external_links_and_notes() {
     let id2 = (1..=l.positions.len()).find(|i| l.obj(*i) == pages[1]).unwrap();
     assert!(t.contains(&format!("/Dest[{id2} 0 R/XYZ null 200 null]")), "{t}");
     let note = pages[1].split("/Subtype/Text").nth(1).unwrap();
-    assert_eq!(text(note, "/Contents"), "Ana: revisar esto");
+    assert_eq!((text(note, "/T").as_str(), text(note, "/Contents").as_str()), ("Ana", "revisar esto"));
     // No links or notes.
     let l = create_now(&p, &Options { links: false, notes: vec![], ..op.clone() });
     let t = l.all_items().join("\n");

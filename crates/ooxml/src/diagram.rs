@@ -200,13 +200,13 @@ impl Diagram {
     /// Why it cannot be drawn.
     pub fn check(&self) -> Result<(), &'static str> {
         if self.items.is_empty() {
-            return Err("escribe al menos un texto");
+            return Err("Escribe al menos un texto");
         }
         if self.items.len() > MAX_ITEMS {
-            return Err("un diagrama tiene como mucho 60 textos");
+            return Err("Un diagrama tiene como mucho 60 textos");
         }
         if self.items.iter().any(|i| i.text.chars().count() > MAX_TEXT) {
-            return Err("cada texto tiene como mucho 500 letras");
+            return Err("Cada texto tiene como mucho 500 letras");
         }
         Ok(())
     }

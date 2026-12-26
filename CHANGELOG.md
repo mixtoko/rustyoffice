@@ -86,6 +86,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in a table, Formula proposes to add up what is on its left when there is nothing above, as Word does.
 
 ### Fixed
+- RustyImpress and RustyDraw: Find a Command knows more everyday names, as "page number", "column width", "presenter mode", "16:9" or "join shapes", in the 12 languages.
+- RustyImpress and RustyDraw: fitting a column to its text no longer breaks words in a table with a split cell.
+- RustyDraw: a comment in a PDF keeps its author apart from its text, and the list of comments has no colon before those without one.
+- RustyDraw: the properties panel has all the paper sizes of the Page dialog; an A1 was called Custom there. A size chosen in it is for the page in view, whose shapes stay as they are.
+- RustyDraw: Move Here, in Layers, no longer closes the dialog and drops the selection: the shapes move when it is accepted, with the rest of the changes.
+- RustyImpress: the copy of a title or of a text placeholder on the same slide keeps its letters, its bullets and its margins, which it lost with Duplicate and with paste.
+- Charts: a click on the cell that is already chosen in the data, and a number typed, replaces what it says; it was added to it. A double click is for writing in the middle.
+- RustyImpress and RustyDraw: the hyperlink dialog starts at the address, as in RustyWriter, and says so when there is a text and no address; it closed without a link.
+- RustyImpress and RustyDraw: a hyperlink taken away from the text of an ODP or an ODG leaves it neither blue nor underlined.
 - A web page made by Excel shows no code above its tables when it is opened, and the widths of its columns are still in the file when it is saved.
 - **RustyWriter: a text saved as a web page keeps the color, the size and the font of its letters**, and one that has more than a page can say (indents, spacing, borders, effects…) is told so before saving, and when a DOCX is exported. They were lost without a word.
 - **RustyWriter: the dates of a table pasted from Excel or RustyCalc are no longer split in two lines.** The columns have the margins of the cells besides their width, without going past that of the page.

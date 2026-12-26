@@ -334,6 +334,34 @@ mod tests {
     fn order(e: &mut Editor) -> Vec<u32> {
         e.draw(0, &mut Fonts::default()).unwrap().1.iter().map(|s| s.id).collect()
     }
+    /// The copy of a placeholder is a box of its own, with the letters, the bullets and the margins that
+    /// it had from the layout and the master.
+    #[test]
+    fn the_copy_of_a_placeholder_looks_like_it() {
+        let mut e = Editor::blank();
+        e.new_slide(Some(0), 1).unwrap();
+        let mut f = Fonts::default();
+        let look = |e: &mut Editor, f: &mut Fonts, id: u32| {
+            let (_, s) = e.draw_shape(1, id, f).unwrap();
+            let t = s.text.unwrap();
+            let signs = t.paragraphs.iter().map(|p| (p.level, p.align, p.bullet, p.left, p.indent, p.line, p.before)).collect::<Vec<_>>();
+            let letters = t.checkpoints.iter().map(|h| (h.log.clone(), h.size, h.letter.clone(), (h.x - s.bbox[0]).round(), (h.y - s.bbox[1]).round())).collect::<Vec<_>>();
+            (signs, letters, t.frame.insets, t.frame.anchor)
+        };
+        let ids: Vec<u32> = tree_of(&e.xml(1).unwrap().0.root).unwrap().elems().filter(|s| placeholder_of(s).is_some()).map(|s| s.id).collect();
+        assert_eq!(ids.len(), 2);
+        for id in ids {
+            let (_, s) = e.draw_shape(1, id, &mut f).unwrap();
+            let bbox = s.bbox;
+            e.write(1, id, s.text.as_ref().unwrap().body, BodyPos::default(), BodyPos::default(), "Some words\nand more", &[]).unwrap();
+            let was = look(&mut e, &mut f, id);
+            let new = e.duplicate_shapes(1, &[(id, bbox, 0.)], 1, (0., 0.), 0.).unwrap();
+            assert_eq!(look(&mut e, &mut f, new[0]), was);
+        }
+        // As it is saved: only one of each in the slide.
+        let s = String::from_utf8(e.xml(1).unwrap().0.write()).unwrap();
+        assert_eq!(s.matches("<p:ph").count(), 2);
+    }
     #[test]
     fn a_stack_in_another_order() {
         let mut e = Editor::blank();

@@ -1104,7 +1104,7 @@ pub(super) use draw_export::extent;
 #[path = "draw_layers.rs"]
 mod draw_layers;
 #[path = "draw_page.rs"]
-mod draw_page;
+pub(super) mod draw_page;
 #[path = "draw_image.rs"]
 pub(in crate::ui) mod draw_image;
 #[path = "draw_names.rs"]

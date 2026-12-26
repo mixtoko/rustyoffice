@@ -57,6 +57,24 @@ pub(super) fn key(d: &Dialog, k: Key, m: Mods) -> Option<GridOp> {
     }
 }
 
+impl Dialog {
+    pub(in crate::ui) fn has_cells(&self, id: u8) -> bool {
+        self.order.iter().any(|x| x.0 == id && x.1 == Kind::Grid)
+    }
+    /// A click on the cell that is already chosen, and not being written in, leaves it chosen: what is
+    /// typed next takes the place of what it says.
+    pub(in crate::ui) fn keeps_cell(&mut self, id: u8) -> bool {
+        let other = self.focus != id;
+        let Some(f) = self.fields.get_mut(&id).filter(|f| other || f.range() == (0, f.text.len())) else { return false };
+        if !self.order.iter().any(|x| x.0 == id && x.1 == Kind::Grid) {
+            return false;
+        }
+        f.all();
+        self.focus = id;
+        true
+    }
+}
+
 impl App {
     pub(super) fn paint_grid(&mut self, o: &mut Vec<Command>, d: &mut Dialog, g: Grid, x: f32, y: f32, t: &Theme) {
         let c = [x, y, g.width(), g.height()];

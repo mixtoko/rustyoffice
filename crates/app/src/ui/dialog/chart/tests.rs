@@ -932,6 +932,42 @@ fn changed_from_the_ribbon() {
     }
 }
 
+/// The cell that is chosen when the data are shown is clicked, and a number typed: it is that number, not
+/// it after the one there was. A double click is for writing in the middle.
+#[test]
+fn a_click_on_the_chosen_cell_does_not_open_it() {
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.app.dialog_action(Act::Open(Open::NewChart));
+    act(&mut b, Act::Choose(TAB, 1));
+    b.app.dialog_action(Act::Grid(CELLS, GridOp::At(1, 1)));
+    b.paint();
+    let f = Action::TextField(FieldId::Dialog(CELLS));
+    let q = b.app.areas.iter().find(|a| a.1 == f).unwrap().0;
+    let (x, y) = (q[0] + q[2] - 4., q[1] + q[3] / 2.);
+    let typed = |b: &mut Bench, t: &str| {
+        for c in t.chars() {
+            b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+        }
+        b.paint();
+        b.app.dialog.as_ref().unwrap().text(CELLS).to_string()
+    };
+    b.app.press(x, y, Mods::default(), 1);
+    b.app.release(x, y);
+    assert_eq!(typed(&mut b, "33"), "33");
+    // Now it is being written in, and the cursor goes where it is clicked.
+    b.app.press(q[0] + 1., y, Mods::default(), 1);
+    b.app.release(q[0] + 1., y);
+    assert_eq!(typed(&mut b, "1"), "133");
+    b.app.dialog_action(Act::Grid(CELLS, GridOp::At(1, 1)));
+    b.paint();
+    for n in 1..=2 {
+        b.app.press(x, y, Mods::default(), n);
+        b.app.release(x, y);
+    }
+    assert_eq!(typed(&mut b, "7"), "1337");
+}
+
 /// A table copied from a sheet, pasted where the cursor is on opening, is the data of a new chart: nothing
 /// of the sample stays, neither rows nor series. Numbers alone go where they are pasted.
 #[test]

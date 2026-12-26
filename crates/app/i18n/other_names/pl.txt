@@ -179,12 +179,12 @@ WriterLayout(Tool(FitColumns))	autodopasowanie
 WriterLayout(TableFormula)	suma; sumowanie
 WriterLayout(ShadeMenu)	kolor komórki
 =impress
-Ribbon(Part(Slides(Show(0))))	widok prezentera; dwa ekrany
-Print	materiały informacyjne; drukuj notatki; slajdy na stronie
+Ribbon(Part(Slides(Show(0))))	widok prezentera; dwa ekrany; tryb prezentera
+Print	materiały informacyjne; drukuj notatki; slajdy na stronie; drukuj materiały informacyjne; kilka slajdów na stronie
 Shared(ToDiagram)	konwertuj na smartart
-Impress(Master(BackgroundMenu))	formatuj tło; style tła; kolor tła; obraz tła
-Ribbon(Part(SlideSizes))	panoramiczny; 16:9; 4:3; format slajdu; ustawienia strony
-Impress(Master(Designs))	motywy; motyw; szablony projektów; wzorce
+Impress(Master(BackgroundMenu))	formatuj tło; style tła; kolor tła; obraz tła; zmień tło
+Ribbon(Part(SlideSizes))	panoramiczny; 16:9; 4:3; format slajdu; ustawienia strony; format 16:9; zmień rozmiar slajdu
+Impress(Master(Designs))	motywy; motyw; szablony projektów; wzorce; zmień szablon; zmień motyw
 Impress(Master(Colors))	warianty; kolory motywu; czcionki motywu
 Impress(Extra(Obj(Object(Pane))))	okienko zaznaczenia; nawigator; ukryj obiekt
 Impress(Extra(Obj(Object(Properties))))	formatuj kształt; efekty kształtów; cień; odbicie; poświata; tekst alternatywny; wysokość i szerokość
@@ -193,15 +193,15 @@ Shared(Recolor)	usuń tło; ustaw kolor przezroczysty
 Shared(File(Lighter))	kompresuj obrazy; zmniejsz rozmiar pliku
 Impress(Extra(Obj(Deck(Import))))	użyj ponownie slajdów; wstaw slajdy z pliku; scal prezentacje
 Impress(Extra(Obj(ClickAction)))	przyciski akcji; interakcja; łącze do slajdu
-Impress(Extra(InsertMedia))	wstaw wideo; wstaw muzykę; dźwięk; film
-Impress(Extra(Rehearse))	próba tempa; pomiar czasu
+Impress(Extra(InsertMedia))	wstaw wideo; wstaw muzykę; dźwięk; film; dodaj muzykę; muzyka w tle
+Impress(Extra(Rehearse))	próba tempa; pomiar czasu; stoper; mierzenie czasu
 Impress(Master(Video))	utwórz klip wideo; zapisz jako wideo; mp4
 Impress(ExportPng)	zapisz jako obraz; zapisz jako jpg
-Impress(Master(Footer))	numer slajdu; nagłówek i stopka; data i godzina
+Impress(Master(Footer))	numer slajdu; nagłówek i stopka; data i godzina; numer strony; stopka
 Ribbon(Part(Slides(Anchors)))	wyrównaj tekst; zakotwiczenie tekstu
 Impress(Extra(Obj(Crop)))	przytnij do kształtu; współczynnik proporcji
-Impress(Extra(AnimationPane))	okienko animacji; animacja niestandardowa; usuń animację
-Impress(TransitionMenu)	przejście slajdu; efekt między slajdami
+Impress(Extra(AnimationPane))	okienko animacji; animacja niestandardowa; usuń animację; skasuj animację
+Impress(TransitionMenu)	przejście slajdu; efekt między slajdami; przechodzenie slajdów
 Impress(Extra(ShowSettings))	przygotuj pokaz slajdów; pokaz w pętli; kiosk
 Present	od początku; rozpocznij pokaz slajdów; wskaźnik laserowy
 Impress(Mode(3))	widok konspektu
@@ -212,15 +212,47 @@ Ribbon(Part(Slides(Looks(false))))	szybkie style; galeria stylów
 Ribbon(Part(Slides(Looks(true))))	ramka obrazu; efekty obrazu
 Ribbon(Part(Slides(SwapFont)))	zamień czcionki; zmień wszystkie czcionki
 Notes	notatki prelegenta; notatki
-Impress(DeleteSlide)	usuń slajd
-Impress(Drawing(Tool(AreaDialog)))	wypełnienie; wypełnienie kształtu; przezroczystość
+Impress(DeleteSlide)	usuń slajd; usuń stronę; skasuj stronę
+Impress(Drawing(Tool(AreaDialog)))	wypełnienie; wypełnienie kształtu; przezroczystość; krycie
 Impress(OutlineMenu)	kontury kształtu; kontur; kolor linii
 Impress(Extra(Obj(Step(true))))	przesuń do przodu; przenieś do przodu
 Impress(Extra(Obj(Step(false))))	przesuń do tyłu; przenieś do tyłu
 Impress(Extra(Obj(Snap(Menu))))	siatka; przyciągaj do siatki
+Impress(Duplicate)	kopiuj slajd
+Impress(Mode(2))	wzorzec; slajd wzorcowy
+Impress(Mode(1))	sortowanie slajdów
+Ribbon(Part(Slides(Show(3))))	odtwarzaj w pętli; pętla
+Impress(LayoutMenu)	zmień układ
+Impress(AnimationMenu)	animuj; efekt wejścia
+~Desvanecer	zanikanie
+~Transformación	przekształcenie
+Impress(Extra(Obj(Deck(Shapes))))	gwiazda; serce; dymek
+Impress(Extra(Place(1)))	zaokrąglone rogi; zaokrąglij rogi
+Impress(Extra(Place(2)))	!okrąg; koło
+Impress(Extra(Obj(Curve(Combine(1)))))	odejmij kształty; odejmowanie
+Signing(ExportSigned)	podpisz pdf
+ExportPdf	do pdf; podziel pdf; wyodrębnij strony
+Ribbon(Part(Slides(LineSize(false))))	szerokość kolumny
+Ribbon(Part(Slides(LineSize(true))))	wysokość wiersza
+Impress(Extra(Obj(FitColumns)))	autodopasowanie kolumn; autodopasowanie
+Impress(Table(1))	wstaw wiersz; dodaj wiersz
+Impress(Table(4))	wstaw kolumnę; dodaj kolumnę
+Impress(Table(2))	usuń wiersz; skasuj wiersz
+Impress(Table(5))	usuń kolumnę; skasuj kolumnę
+Impress(DeleteShapes)	usuń tabelę; usuń obiekt
+Impress(Extra(Obj(Merge)))	scal komórki; połącz komórki
+Impress(Extra(Obj(SplitDialog)))	podziel komórki; podziel komórkę
+Impress(Extra(Obj(TableDialog(1))))	kolor komórki; cieniowanie
+Impress(Drawing(AlignMenu))	wyrównaj obiekty; wyrównaj kształty
+Impress(Extra(Obj(Deck(Gallery))))	ikony; piktogramy
+Password(SaveAs)	ustaw hasło; hasło
+Herr(SpecialChars)	emoji; emotikony
+Impress(Drawing(Flip(true)))	odbicie lustrzane; lustro
+Impress(Rotate(90))	obróć o 90 stopni
+Impress(Extra(Obj(Protect)))	zablokuj; zablokuj położenie
 =draw
 Shared(ToDiagram)	konwertuj na smartart
-Impress(Master(BackgroundMenu))	formatuj tło; style tła; kolor tła; obraz tła
+Impress(Master(BackgroundMenu))	formatuj tło; style tła; kolor tła; obraz tła; zmień tło
 Impress(Master(Colors))	warianty; kolory motywu; czcionki motywu
 Impress(Extra(Obj(Object(Pane))))	okienko zaznaczenia; nawigator; ukryj obiekt
 Impress(Extra(Obj(Object(Properties))))	formatuj kształt; efekty kształtów; cień; odbicie; poświata; tekst alternatywny; wysokość i szerokość
@@ -228,12 +260,12 @@ Impress(Extra(Obj(Object(Style))))	style kształtów; szybkie style
 Shared(Recolor)	usuń tło; ustaw kolor przezroczysty
 Shared(File(Lighter))	kompresuj obrazy; zmniejsz rozmiar pliku
 Impress(Extra(Obj(ClickAction)))	przyciski akcji; interakcja; łącze do slajdu
-Impress(Extra(InsertMedia))	wstaw wideo; wstaw muzykę; dźwięk; film
+Impress(Extra(InsertMedia))	wstaw wideo; wstaw muzykę; dźwięk; film; dodaj muzykę; muzyka w tle
 Ribbon(Part(Slides(Anchors)))	wyrównaj tekst; zakotwiczenie tekstu
 Impress(Extra(Obj(Crop)))	przytnij do kształtu; współczynnik proporcji
 LineSpacingMenu	interlinia; odstęp między akapitami
 >Insertar/Conector	łączniki; linia między kształtami; schemat blokowy
-Impress(Drawing(Tool(PageDialog)))	rozmiar strony; rozmiar papieru; orientacja; marginesy; plakat; a3
+Impress(Drawing(Tool(PageDialog)))	rozmiar strony; rozmiar papieru; orientacja; marginesy; plakat; a3; obróć stronę; skala; rozmiar a3; a4; strona pozioma
 WriterLayout(Redact(Drag))	zaczernij; ukryj dane
 Ribbon(Part(Slides(Pen(1))))	zakreślacz; zaznaczanie pdf; adnotacje
 Ribbon(Part(Slides(Pen(0))))	pióro; atrament; bazgroły; rysuj; adnotacje
@@ -243,3 +275,40 @@ Ribbon(Part(Slides(SwapFont)))	zamień czcionki; zmień wszystkie czcionki
 Impress(Extra(Obj(Snap(Menu))))	siatka; przyciągaj do siatki
 Impress(Extra(Obj(Step(true))))	przenieś do przodu; przesuń do przodu
 Impress(Extra(Obj(Step(false))))	przenieś do tyłu; przesuń do tyłu
+Impress(Extra(Obj(Deck(Pages))))	połącz pdf; scal pdf; wstaw pdf
+ExportPdf	do pdf; podziel pdf; wyodrębnij strony
+Signing(ExportSigned)	podpisz pdf
+Impress(Extra(Obj(Curve(Combine(0)))))	scal kształty; połącz kształty
+Impress(Extra(Obj(Curve(Combine(1)))))	odejmij kształty; odejmowanie
+Impress(Drawing(Tool(MeasureTool)))	zmierz; pomiar; wymiar
+Impress(Drawing(ShapesMenu))	zaokrąglone rogi; zaokrąglij rogi; gwiazda; serce; dymek
+Impress(DeleteSlide)	usuń stronę; skasuj stronę
+Impress(Extra(Obj(NewComment)))	notatka; dodaj notatkę
+Impress(Drawing(Tool(AreaDialog)))	krycie
+Impress(Drawing(DashMenu))	linia przerywana; linia kropkowana
+Impress(Drawing(Herr(4)))	odręcznie; rysunek odręczny
+Impress(Drawing(Herr(6)))	!okrąg; koło
+Impress(Drawing(Tool(LayersDialog)))	ukryj warstwę; zablokuj warstwę
+>Archivo/Exportar como imagen	eksportuj jako jpg
+Impress(Mode(2))	wzorzec; slajd wzorcowy
+Impress(Duplicate)	kopiuj slajd
+Print	drukuj materiały informacyjne; kilka slajdów na stronie
+~Diseños de diapositiva	zmień szablon; zmień motyw
+Ribbon(Part(Slides(LineSize(false))))	szerokość kolumny
+Ribbon(Part(Slides(LineSize(true))))	wysokość wiersza
+Impress(Extra(Obj(FitColumns)))	autodopasowanie kolumn; autodopasowanie
+Impress(Table(1))	wstaw wiersz; dodaj wiersz
+Impress(Table(4))	wstaw kolumnę; dodaj kolumnę
+Impress(Table(2))	usuń wiersz; skasuj wiersz
+Impress(Table(5))	usuń kolumnę; skasuj kolumnę
+Impress(DeleteShapes)	usuń tabelę; usuń obiekt
+Impress(Extra(Obj(Merge)))	scal komórki; połącz komórki
+Impress(Extra(Obj(SplitDialog)))	podziel komórki; podziel komórkę
+Impress(Extra(Obj(TableDialog(1))))	kolor komórki; cieniowanie
+Impress(Drawing(AlignMenu))	wyrównaj obiekty; wyrównaj kształty
+Impress(Extra(Obj(Deck(Gallery))))	ikony; piktogramy
+Password(SaveAs)	ustaw hasło; hasło
+Herr(SpecialChars)	emoji; emotikony
+Impress(Drawing(Flip(true)))	odbicie lustrzane; lustro
+Impress(Rotate(90))	obróć o 90 stopni
+Impress(Extra(Obj(Protect)))	zablokuj; zablokuj położenie

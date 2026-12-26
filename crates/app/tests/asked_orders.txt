@@ -1,6 +1,7 @@
 # What people that come from Office or LibreOffice look for in Find a Command, and the order that has to be
 # the first one, by its name in order_names.txt (or as it is in the code, for those that are not there);
-# `-` for what there is not. Checked by ui/shared/palette.rs, which writes what comes out with ASKED=1.
+# `-` for what there is not. Those under `all` have to find something in the four programs, whatever it is. Checked by
+# ui/shared/palette.rs, which writes what comes out with ASKED=1.
 =es writer
 pegado especial	PasteValues
 pegar especial	PasteValues
@@ -396,6 +397,50 @@ presentación personalizada	Impress(Extra(CustomShows))
 zoom	Shared(Zoom(Menu))
 panel de selección	Impress(Extra(Obj(Object(Pane))))
 texto alternativo	Impress(Extra(Obj(Object(Properties))))
+modo presentador	Ribbon(Part(Slides(Show(0))))
+copiar diapositiva	Impress(Duplicate)
+cambiar fondo	Impress(Master(BackgroundMenu))
+pasar diapositivas	Impress(TransitionMenu)
+cronómetro	Impress(Extra(Rehearse))
+cronometrar	Impress(Extra(Rehearse))
+maestra	Impress(Mode(2))
+formato 16:9	Ribbon(Part(SlideSizes))
+slide sorter	Impress(Mode(1))
+número de página	Impress(Master(Footer))
+poner número a las diapositivas	Impress(Master(Footer))
+ancho de columna	Ribbon(Part(Slides(LineSize(false))))
+alto de fila	Ribbon(Part(Slides(LineSize(true))))
+autoajustar columnas	Impress(Extra(Obj(FitColumns)))
+insertar fila	Impress(Table(1))
+insertar columna	Impress(Table(4))
+eliminar fila	Impress(Table(2))
+borrar fila	Impress(Table(2))
+eliminar columna	Impress(Table(5))
+eliminar tabla	Impress(DeleteShapes)
+combinar celdas	Impress(Extra(Obj(Merge)))
+unir celdas	Impress(Extra(Obj(Merge)))
+dividir celdas	Impress(Extra(Obj(SplitDialog)))
+color de celda	Impress(Extra(Obj(TableDialog(1))))
+bordes	Ribbon(Part(Slides(Lines)))
+alinear objetos	Impress(Drawing(AlignMenu))
+cambiar plantilla	Impress(Master(Designs))
+poner música	Impress(Extra(InsertMedia))
+reproducir en bucle	Ribbon(Part(Slides(Show(3))))
+fundido	Impress(Transition(2))
+morph	Impress(Transition(1))
+quitar animaciones	Impress(Extra(AnimationPane))
+animar	Impress(AnimationMenu)
+iconos	Impress(Extra(Obj(Deck(Gallery))))
+imprimir folletos	Print
+pasar a pdf	ExportPdf
+poner contraseña	Password(SaveAs)
+estrella	Impress(Extra(Obj(Deck(Shapes))))
+círculo	Impress(Extra(Place(2)))
+redondear esquinas	Impress(Extra(Place(1)))
+espejo	Impress(Drawing(Flip(true)))
+emoji	Herr(SpecialChars)
+nota al pie	-
+zoom de diapositiva	-
 =es draw
 insertar imagen	Image
 imagen	Image
@@ -491,6 +536,50 @@ propiedades	Herr(Properties)
 buscar	Find
 reemplazar	Keys(Replace)
 ortografía	Spell(Check)
+girar página	Impress(Drawing(Tool(PageDialog)))
+escala	Impress(Drawing(Tool(PageDialog)))
+tamaño a3	Impress(Drawing(Tool(PageDialog)))
+apaisado	Impress(Drawing(Tool(PageDialog)))
+unir pdf	Impress(Extra(Obj(Deck(Pages))))
+dividir pdf	ExportPdf
+extraer páginas	ExportPdf
+pasar a pdf	ExportPdf
+firmar pdf	Signing(ExportSigned)
+unir formas	Impress(Extra(Obj(Curve(Combine(0)))))
+fusionar formas	Impress(Extra(Obj(Curve(Combine(0)))))
+restar formas	Impress(Extra(Obj(Curve(Combine(1)))))
+medir	Impress(Drawing(Tool(MeasureTool)))
+redondear esquinas	Impress(Drawing(ShapesMenu))
+estrella	Impress(Drawing(ShapesMenu))
+triángulo	Impress(Drawing(ShapesMenu))
+círculo	Impress(Drawing(Herr(6)))
+borrar página	Impress(DeleteSlide)
+alinear objetos	Impress(Drawing(AlignMenu))
+nota	Impress(Extra(Obj(NewComment)))
+opacidad	Impress(Drawing(Tool(AreaDialog)))
+línea discontinua	Impress(Drawing(DashMenu))
+dibujo a mano alzada	Impress(Drawing(Herr(4)))
+ocultar capa	Impress(Drawing(Tool(LayersDialog)))
+bloquear capa	Impress(Drawing(Tool(LayersDialog)))
+bloquear	Impress(Extra(Obj(Protect)))
+exportar jpg	>Archivo/Exportar como imagen
+espejo	Impress(Drawing(Flip(true)))
+girar 90 grados	Impress(Rotate(90))
+poner contraseña	Password(SaveAs)
+ancho de columna	Ribbon(Part(Slides(LineSize(false))))
+alto de fila	Ribbon(Part(Slides(LineSize(true))))
+autoajustar columnas	Impress(Extra(Obj(FitColumns)))
+insertar fila	Impress(Table(1))
+insertar columna	Impress(Table(4))
+eliminar fila	Impress(Table(2))
+borrar fila	Impress(Table(2))
+eliminar columna	Impress(Table(5))
+eliminar tabla	Impress(DeleteShapes)
+combinar celdas	Impress(Extra(Obj(Merge)))
+unir celdas	Impress(Extra(Obj(Merge)))
+dividir celdas	Impress(Extra(Obj(SplitDialog)))
+color de celda	Impress(Extra(Obj(TableDialog(1))))
+bordes	Ribbon(Part(Slides(Lines)))
 =en writer
 paste special	PasteValues
 clear formatting	ClearFormat
@@ -702,6 +791,27 @@ selection pane	Impress(Extra(Obj(Object(Pane))))
 alt text	Impress(Extra(Obj(Object(Properties))))
 macros	-
 screen recording	-
+presenter mode	Ribbon(Part(Slides(Show(0))))
+copy slide	Impress(Duplicate)
+change background	Impress(Master(BackgroundMenu))
+stopwatch	Impress(Extra(Rehearse))
+page number	Impress(Master(Footer))
+align objects	Impress(Drawing(AlignMenu))
+change template	Impress(Master(Designs))
+add music	Impress(Extra(InsertMedia))
+morph	Impress(Transition(1))
+icons	Impress(Extra(Obj(Deck(Gallery))))
+print handouts	Print
+circle	Impress(Extra(Place(2)))
+rounded corners	Impress(Extra(Place(1)))
+column width	Ribbon(Part(Slides(LineSize(false))))
+row height	Ribbon(Part(Slides(LineSize(true))))
+autofit columns	Impress(Extra(Obj(FitColumns)))
+insert row	Impress(Table(1))
+delete column	Impress(Table(5))
+delete table	Impress(DeleteShapes)
+merge cells	Impress(Extra(Obj(Merge)))
+split cells	Impress(Extra(Obj(SplitDialog)))
 =en draw
 rectangle	Impress(Drawing(Herr(5)))
 ellipse	Impress(Drawing(Herr(6)))
@@ -737,3 +847,47 @@ dimension line	Impress(Drawing(Tool(MeasureTool)))
 redact	>Herramientas/Censurar
 hyperlink	Herr(Link)
 paste special	Impress(Extra(Obj(Deck(PasteSpecial))))
+rotate page	Impress(Drawing(Tool(PageDialog)))
+scale	Impress(Drawing(Tool(PageDialog)))
+landscape	Impress(Drawing(Tool(PageDialog)))
+merge pdf	Impress(Extra(Obj(Deck(Pages))))
+split pdf	ExportPdf
+sign pdf	Signing(ExportSigned)
+merge shapes	Impress(Extra(Obj(Curve(Combine(0)))))
+subtract shapes	Impress(Extra(Obj(Curve(Combine(1)))))
+measure	Impress(Drawing(Tool(MeasureTool)))
+rounded corners	Impress(Drawing(ShapesMenu))
+star	Impress(Drawing(ShapesMenu))
+circle	Impress(Drawing(Herr(6)))
+delete pages	Impress(DeleteSlide)
+page number	Impress(Extra(Obj(Deck(FieldMenu))))
+align objects	Impress(Drawing(AlignMenu))
+dashed line	Impress(Drawing(DashMenu))
+freehand	Impress(Drawing(Herr(4)))
+column width	Ribbon(Part(Slides(LineSize(false))))
+row height	Ribbon(Part(Slides(LineSize(true))))
+autofit columns	Impress(Extra(Obj(FitColumns)))
+insert row	Impress(Table(1))
+delete column	Impress(Table(5))
+delete table	Impress(DeleteShapes)
+merge cells	Impress(Extra(Obj(Merge)))
+split cells	Impress(Extra(Obj(SplitDialog)))
+=es all
+número de página
+ancho de columna
+alto de fila
+insertar fila
+insertar columna
+eliminar fila
+eliminar columna
+combinar celdas
+dividir celdas
+bordes
+=en all
+page number
+column width
+row height
+insert row
+delete column
+merge cells
+borders

@@ -389,6 +389,29 @@ fn colours_of_links() {
     assert_eq!((ink(own.clone()), ink(there(&own))), (0xAA5500, 0xAA5500));
 }
 
+/// The link taken away from a text of an ODP leaves nothing of its look: neither blue nor underlined.
+#[test]
+fn a_link_taken_away_leaves_no_look() {
+    let mut e = Editor::blank();
+    let id = e.insert_text_box(0, [10., 10., 300., 50.]).unwrap();
+    let (body, end) = e.write(0, id, 0, BodyPos::default(), BodyPos::default(), "web", &[]).unwrap();
+    e.link(0, id, body, BodyPos::default(), end, Some(&ClickAction::Web("https://example.org".into()))).unwrap();
+    let odp = from_pptx(&e.bytes().unwrap()).unwrap().bytes;
+    let mut e = Editor::new(to_pptx(&odp).unwrap().bytes).unwrap();
+    let drawn = |e: &mut Editor| {
+        let (page, shapes) = e.draw(0, &mut Default::default()).unwrap();
+        let ink = page.commands.iter().find_map(|c| if let render::Command::Text { color, .. } = c { Some(*color) } else { None });
+        let s = shapes.into_iter().find(|s| s.text.as_ref().is_some_and(|t| t.checkpoints.iter().any(|h| h.end > h.begin))).unwrap();
+        (ink.unwrap(), s.id, s.text.unwrap().body)
+    };
+    let (ink, id, body) = drawn(&mut e);
+    assert_eq!(ink, 0x0563C1);
+    e.link(0, id, body, BodyPos::default(), end, None).unwrap();
+    assert_eq!(drawn(&mut e).0, 0);
+    let x = draw_tests::part(&e.bytes().unwrap(), "ppt/slides/slide1.xml");
+    assert!(!x.contains("u=\"sng\"") && !x.contains("0563C1"), "{x}");
+}
+
 /// The number of a slide with words of its own keeps them in ODF, which only says whether it is seen;
 /// an empty place for it shows none.
 #[test]

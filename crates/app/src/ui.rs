@@ -3010,11 +3010,21 @@ impl App {
             }
             if let FieldId::Dialog(i) = c {
                 match &mut self.dialog {
-                    Some(d) => d.focus = i,
+                    Some(d) => {
+                        if times < 2 && !m.shift && d.keeps_cell(i) {
+                            return None;
+                        }
+                        d.focus = i;
+                    }
                     None => self.focus_form(i),
                 }
             }
             self.record(c, x, y, m.shift);
+            // As in a sheet: it is for writing in the middle of the cell.
+            if times == 2 && matches!(c, FieldId::Dialog(i) if self.dialog.as_ref().is_some_and(|d| d.has_cells(i))) {
+                self.dnd = Drag::TextField(c);
+                return None;
+            }
             // The second click chooses the word in a text that is written; an address or a number, whole.
             let words = matches!(c, FieldId::Cell | FieldId::Formula | FieldId::Notes) || matches!(c, FieldId::Dialog(i) if self.dialog.as_ref().is_some_and(|d| d.has_lines(i)));
             if times >= 2 {

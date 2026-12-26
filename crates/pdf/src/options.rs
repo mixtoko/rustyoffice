@@ -31,6 +31,8 @@ pub struct Note {
     pub page: usize,
     /// x, y, width and height of what is commented; y from the top.
     pub bbox: [f32; 4],
+    /// Who wrote it, or nothing.
+    pub author: String,
     pub text: String,
 }
 
@@ -172,10 +174,14 @@ pub(crate) fn outline(w: &mut Writer, m: &[Bookmark], pages: &[(usize, f32)]) ->
 }
 
 /// Note with a comment, at the corner of what is commented.
-pub(crate) fn note(bbox: [f32; 4], text: &str, height: f32, drawn: Option<usize>) -> String {
-    let (x, y) = (bbox[0] + bbox[2], height - bbox[1]);
-    let t: String = text.chars().take(4000).collect();
+pub(crate) fn note(c: &Note, height: f32, drawn: Option<usize>) -> String {
+    let (x, y) = (c.bbox[0] + c.bbox[2], height - c.bbox[1]);
+    let t: String = c.text.chars().take(4000).collect();
+    let author = match c.author.trim() {
+        "" => String::new(),
+        a => format!("/T {}", string(&a.chars().take(200).collect::<String>())),
+    };
     // Not zoomed nor turned, and with its own drawing: what an archive asks for.
     let (flags, look) = drawn.map_or((4, String::new()), |i| (28, format!("/AP<</N {i} 0 R>>")));
-    format!("<</Type/Annot/Subtype/Text/F {flags}{look}/Name/Comment/C[1 .82 .2]/Rect[{} {} {} {}]/Contents {}>>", n(x), n(y - 16.), n(x + 16.), n(y), string(&t))
+    format!("<</Type/Annot/Subtype/Text/F {flags}{look}/Name/Comment/C[1 .82 .2]/Rect[{} {} {} {}]{author}/Contents {}>>", n(x), n(y - 16.), n(x + 16.), n(y), string(&t))
 }
