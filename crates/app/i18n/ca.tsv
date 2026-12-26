@@ -6051,6 +6051,13 @@ El vínculo es a una sección de ese archivo, no a todo: no se puede traer	El vi
 ¿Traer lo que tiene este archivo?	Voleu portar el que té aquest fitxer?
 Lo que hay ahora en la sección «{}» se cambia por lo de este archivo.	El que hi ha ara a la secció «{}» se substitueix pel d'aquest fitxer.
 Hazlo solo si te fías de quien te ha dado el documento.	Feu-ho només si us fieu de qui us ha donat el document.
+Estilo de objeto…	Estil d’objecte…
+Estilo de objeto	Estil d’objecte
+Guardar como estilo	Desa com a estil
+Guardar como estilo…	Desa com a estil…
+Al actualizarlo toma el aspecto de la forma elegida, y cambian todas las que lo tienen.	En actualitzar-lo pren l’aspecte de la forma triada, i canvien totes les que el tenen.
+Guarda el relleno, la línea, los efectos y la letra de la forma elegida.	Desa l’emplenament, la línia, els efectes i la lletra de la forma triada.
+elige antes un objeto	trieu abans un objecte
 preferencias::General	General
 preferencias::Aspecto	Aspecte
 preferencias::Escritura	Escriptura

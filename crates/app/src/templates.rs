@@ -137,6 +137,7 @@ pub fn blank_workbook(a: &Settings) -> Package {
         if let Ok(s) = q.part("xl/styles.xml").map(|s| String::from_utf8_lossy(&s).into_owned()) {
             let s = s.replace("<sz val=\"11\"/>", &format!("<sz val=\"{}\"/>", (t * 2.).round() / 2.)).replace("<name val=\"Calibri\"/>", &format!("<name val=\"{}\"/>", xml_escape(&f)));
             q.set("xl/styles.xml", s.into_bytes());
+            q.set("xl/theme/theme1.xml", spreadsheet::theme_edit::new_theme(&f).into_bytes());
         }
     }
     q
@@ -563,16 +564,20 @@ const RATE: u32 = 13;
 fn xlsx(h: &Sheet, font: &str, size: f32) -> Package {
     let f = xml_escape(font);
     let size = (size * 2.).round() / 2.;
-    let letter = |extra: &str, k: f32| format!("<font>{extra}<sz val=\"{}\"/><name val=\"{f}\"/><family val=\"2\"/></font>", (size * k).round().max(1.));
+    let letter = |extra: &str, k: f32| format!("<font>{extra}<sz val=\"{}\"/><name val=\"{f}\"/><family val=\"2\"/><scheme val=\"minor\"/></font>", (size * k).round().max(1.));
+    // By their name, so that they follow the colours of the workbook.
+    let theme = ooxml::theme::Theme::default();
+    let of_theme = |slot, tone| ooxml::theme::picked::sml_text(theme.picked(slot, tone));
+    let (dark, light, grey) = (of_theme(4, -50), of_theme(8, 80), of_theme(1, -25));
     let fonts = [
-        letter("<color rgb=\"FF000000\"/>", 1.),
-        letter("<b/><color rgb=\"FF000000\"/>", 1.),
-        letter("<b/><color rgb=\"FF1F3864\"/>", 1.6),
-        letter("<b/><color rgb=\"FFFFFFFF\"/>", 1.),
-        letter("<i/><color rgb=\"FF595959\"/>", 0.9),
+        letter("<color theme=\"1\"/>", 1.),
+        letter("<b/><color theme=\"1\"/>", 1.),
+        letter(&format!("<b/><color{dark}/>"), 1.6),
+        letter("<b/><color theme=\"0\"/>", 1.),
+        letter(&format!("<i/><color{}/>", of_theme(0, 35)), 0.9),
     ]
     .concat();
-    let thin = "<left style=\"thin\"><color rgb=\"FFBFBFBF\"/></left><right style=\"thin\"><color rgb=\"FFBFBFBF\"/></right><top style=\"thin\"><color rgb=\"FFBFBFBF\"/></top><bottom style=\"thin\"><color rgb=\"FFBFBFBF\"/></bottom><diagonal/>";
+    let thin = ["left", "right", "top", "bottom"].map(|k| format!("<{k} style=\"thin\"><color{grey}/></{k}>")).concat() + "<diagonal/>";
     let xf = |num: u32, font: u32, fill: u32, border: u32, align: &str| {
         let a = if align.is_empty() { String::new() } else { format!("<alignment {align}/>") };
         let ap = if a.is_empty() { "" } else { " applyAlignment=\"1\"" };
@@ -597,12 +602,13 @@ fn xlsx(h: &Sheet, font: &str, size: f32) -> Package {
     let code = |n: u32, c: &str| format!("<numFmt numFmtId=\"{n}\" formatCode=\"{}\"/>", xml_escape(c));
     let formats = [code(164, texts::currency()), code(165, ooxml::regional::current().short_date), code(166, texts::time())].concat();
     let styles = format!(
-        "{X}<styleSheet xmlns=\"{M}\"><numFmts count=\"3\">{formats}</numFmts><fonts count=\"5\">{fonts}</fonts><fills count=\"4\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF1F3864\"/><bgColor indexed=\"64\"/></patternFill></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFDDEBF7\"/><bgColor indexed=\"64\"/></patternFill></fill></fills><borders count=\"2\"><border><left/><right/><top/><bottom/><diagonal/></border><border>{thin}</border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs><cellXfs count=\"{}\">{}</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>",
+        "{X}<styleSheet xmlns=\"{M}\"><numFmts count=\"3\">{formats}</numFmts><fonts count=\"5\">{fonts}</fonts><fills count=\"4\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill><fill><patternFill patternType=\"solid\"><fgColor{dark}/><bgColor indexed=\"64\"/></patternFill></fill><fill><patternFill patternType=\"solid\"><fgColor{light}/><bgColor indexed=\"64\"/></patternFill></fill></fills><borders count=\"2\"><border><left/><right/><top/><bottom/><diagonal/></border><border>{thin}</border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs><cellXfs count=\"{}\">{}</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>",
         xfs.len(),
         xfs.concat()
     );
     let mut q = spreadsheet::blank::template(&h.name);
     q.set("xl/styles.xml", styles.into_bytes());
+    q.set("xl/theme/theme1.xml", spreadsheet::theme_edit::new_theme(font).into_bytes());
     q.set("xl/worksheets/sheet1.xml", h.xml().into_bytes());
     // Make Excel and LibreOffice recalculate on opening, just in case.
     if let Ok(w) = q.part("xl/workbook.xml").map(|w| String::from_utf8_lossy(&w).into_owned()) {

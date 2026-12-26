@@ -6051,6 +6051,13 @@ El vínculo es a una sección de ese archivo, no a todo: no se puede traer	Le li
 ¿Traer lo que tiene este archivo?	Importer le contenu de ce fichier ?
 Lo que hay ahora en la sección «{}» se cambia por lo de este archivo.	Le contenu actuel de la section « {} » est remplacé par celui de ce fichier.
 Hazlo solo si te fías de quien te ha dado el documento.	Faites-le seulement si vous faites confiance à la personne qui vous a donné le document.
+Estilo de objeto…	Style d’objet…
+Estilo de objeto	Style d’objet
+Guardar como estilo	Enregistrer comme style
+Guardar como estilo…	Enregistrer comme style…
+Al actualizarlo toma el aspecto de la forma elegida, y cambian todas las que lo tienen.	La mise à jour reprend l’aspect de la forme choisie et modifie toutes celles qui ont ce style.
+Guarda el relleno, la línea, los efectos y la letra de la forma elegida.	Enregistre le remplissage, le contour, les effets et la police de la forme choisie.
+elige antes un objeto	choisissez d’abord un objet
 preferencias::General	Général
 preferencias::Aspecto	Apparence
 preferencias::Escritura	Saisie

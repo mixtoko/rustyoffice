@@ -29,6 +29,8 @@ mod carry_fonts;
 mod stand_in;
 pub use stand_in::Swapped;
 mod page;
+mod object_styles;
+pub use object_styles::{ObjectStyle, LONGEST as LONGEST_STYLE, STYLES_UNSEEN};
 mod master;
 mod master_text;
 mod readable;

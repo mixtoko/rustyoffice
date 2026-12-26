@@ -6053,6 +6053,13 @@ El vínculo es a una sección de ese archivo, no a todo: no se puede traer	The l
 ¿Traer lo que tiene este archivo?	Bring in what this file has?
 Lo que hay ahora en la sección «{}» se cambia por lo de este archivo.	What the section “{}” has now is replaced by what is in this file.
 Hazlo solo si te fías de quien te ha dado el documento.	Do it only if you trust whoever gave you the document.
+Estilo de objeto…	Object Style…
+Estilo de objeto	Object Style
+Guardar como estilo	Save as Style
+Guardar como estilo…	Save as Style…
+Al actualizarlo toma el aspecto de la forma elegida, y cambian todas las que lo tienen.	Updating it takes the look of the chosen shape, and changes every shape that has the style.
+Guarda el relleno, la línea, los efectos y la letra de la forma elegida.	Saves the fill, line, effects and font of the chosen shape.
+elige antes un objeto	choose an object first
 preferencias::General	General
 preferencias::Aspecto	Appearance
 preferencias::Escritura	Writing

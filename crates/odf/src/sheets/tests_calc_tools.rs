@@ -85,7 +85,7 @@ fn warns_about_macros() {
 fn the_usual_letters_of_the_theme() {
     let mut q = spreadsheet::blank::template("a");
     let x = String::from_utf8(q.part("xl/styles.xml").unwrap()).unwrap();
-    q.set("xl/styles.xml", x.replacen("<color rgb=\"FF000000\"/>", "<color theme=\"4\"/>", 1).into_bytes());
+    q.set("xl/styles.xml", x.replacen("<color theme=\"1\"/>", "<color theme=\"4\"/>", 1).into_bytes());
     let o = from_xlsx(&q.write().unwrap()).unwrap().bytes;
     let styles = String::from_utf8(ooxml::Package::from_bytes(o.clone()).unwrap().part("styles.xml").unwrap()).unwrap();
     assert!(!styles.contains('\u{1}') && styles.contains("<loext:char-complex-color loext:theme-type=\"accent1\" loext:color-type=\"theme\"/>"), "{styles}");

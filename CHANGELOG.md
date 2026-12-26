@@ -119,6 +119,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Added
 - **RustyWriter: named sections can come from a file and be hidden by a condition** (Insert > Named Sections). The file is only read when it is asked for, after its whole path is shown, and never because the document names it. The condition, as `Kind EQ "draft"`, looks at the variables of the document each time they change or with F9. Both are kept in ODT and DOCX: the link was lost, and the condition could not be changed.
+- **RustyCalc: Format > Colors and Fonts changes those of the whole workbook at once**, as in the texts and the presentations, from the same sets or by hand: the cells, the
+  borders, the charts, the shapes, the styles, the conditional formats and the sparklines that are painted with a color of the theme follow it, and what has a color of its
+  own stays. It is also in the Page Layout tab. The letters of a new workbook are those of its theme, as in Excel.
+- **RustyImpress and RustyDraw: styles for shapes.** The fill, the line, the effects and the letters of a shape are saved with a name, and given to others from the properties pane or Format > Object
+  Style. Updating a style changes every shape that has it, and what a shape has of its own stays. In ODP and ODG they are the graphic styles of the file: those it brings are listed, and LibreOffice
+  has ours. A PPTX has no such thing: other programs see the look of the shapes and not the style, and saving says so.
 - **RustyImpress: masters get new empty layouts and placeholders**: in the master view, a layout takes one for text, pictures, tables or charts, and those that were deleted from a
   master or a layout come back to their place.
 - **RustyImpress and RustyDraw: Paste Special** says what there is in the clipboard and pastes it as one of them: shapes, slides with their look or without it, a table, an embedded sheet,
@@ -282,6 +288,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- RustyImpress and RustyDraw: words with the automatic color in a paragraph, or in a graphic style, that has another were read from ODP and ODG with that other one. And a fixed color that LibreOffice
+  saves as one of the theme, because the style of its shape has one, is fixed.
 - RustyCalc: a scrolled sheet that was not split opened at its first row in LibreOffice when it was saved as ODS from XLSX.
 - RustyWriter: with the changes tracked, text that is cut and pasted takes its bookmark along once the changes are accepted, also if it is pasted over itself. The bookmark was lost.
 - A cropped picture that fills a shape stays cropped in ODT and ODP. It was seen whole.

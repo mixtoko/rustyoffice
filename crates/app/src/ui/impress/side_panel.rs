@@ -21,12 +21,13 @@ pub(in crate::ui) enum Section {
     Fill,
     Line,
     Effects,
+    Style,
     Page,
     Layout,
     Background,
     Transition,
 }
-const ALL: [Section; 12] = [Section::Table, Section::Picture, Section::Letters, Section::Paragraph, Section::Place, Section::Fill, Section::Line, Section::Effects, Section::Page, Section::Layout, Section::Background, Section::Transition];
+const ALL: [Section; 13] = [Section::Table, Section::Picture, Section::Letters, Section::Paragraph, Section::Place, Section::Fill, Section::Line, Section::Effects, Section::Style, Section::Page, Section::Layout, Section::Background, Section::Transition];
 impl Section {
     pub(in crate::ui) fn title(self) -> &'static str {
         match self {
@@ -38,6 +39,7 @@ impl Section {
             Section::Fill => "Relleno",
             Section::Line => "Línea",
             Section::Effects => "Efectos",
+            Section::Style => "Estilo de objeto",
             Section::Page => "Página",
             Section::Layout => "Diseño",
             Section::Background => "Fondo",
@@ -46,7 +48,7 @@ impl Section {
     }
     /// What it shows does not change while a text is being typed.
     fn of_shape(self) -> bool {
-        matches!(self, Section::Place | Section::Fill | Section::Line | Section::Effects | Section::Picture)
+        matches!(self, Section::Place | Section::Fill | Section::Line | Section::Effects | Section::Style | Section::Picture)
     }
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -121,7 +123,7 @@ impl Side {
         self.folded.get_or_insert_with(|| {
             let a = crate::settings::current();
             // The first time, those used the least.
-            let Some(v) = a.value(FOLDED_KEY) else { return vec![Section::Effects, Section::Paragraph, Section::Transition] };
+            let Some(v) = a.value(FOLDED_KEY) else { return vec![Section::Effects, Section::Style, Section::Paragraph, Section::Transition] };
             ALL.into_iter().filter(|s| v.split(' ').any(|x| x == format!("{s:?}"))).collect()
         })
     }
@@ -201,6 +203,7 @@ impl App {
 
     fn side_sections(&mut self) -> Vec<Section> {
         let picture = self.look_chosen();
+        let styled = self.has_styled();
         let Some(v) = self.slides() else { return vec![] };
         let drawing = v.is_drawing();
         let writing = v.text.as_ref().map(|t| t.shape);
@@ -225,6 +228,7 @@ impl App {
         add(filled, &[Section::Fill]);
         add(plain, &[Section::Line, Section::Effects]);
         add(text && writing.is_none(), &[Section::Letters, Section::Paragraph]);
+        add(styled, &[Section::Style]);
         o
     }
     fn open_section(&mut self, s: Section) {
@@ -237,6 +241,7 @@ impl App {
             Section::Fill => self.open_area_dialog(),
             Section::Line => self.open_line_dialog(),
             Section::Effects => self.open_object_format(EFFECTS),
+            Section::Style => self.open_object_styles(false),
             Section::Page => self.open_slide_properties(),
             Section::Background => self.open_background_dialog(),
             Section::Transition => self.open_transition_options(),
@@ -472,6 +477,11 @@ impl App {
                     Section::Layout => return self.make(Action::Impress(Op::Master(OpP::Designs))),
                     s => self.open_section(s),
                 }
+            }
+            SideAct::In(Section::Style, Act::Button(super::object_styles::NEW)) => {
+                self.side_commit();
+                self.leave_side();
+                self.open_object_styles(true);
             }
             SideAct::In(s, a) => {
                 self.side_commit();

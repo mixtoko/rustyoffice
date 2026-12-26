@@ -5987,6 +5987,13 @@ El vínculo es a una sección de ese archivo, no a todo: no se puede traer	Estek
 ¿Traer lo que tiene este archivo?	Fitxategi honek duena ekarri?
 Lo que hay ahora en la sección «{}» se cambia por lo de este archivo.	«{}» atalean orain dagoena fitxategi honetakoarekin ordezkatuko da.
 Hazlo solo si te fías de quien te ha dado el documento.	Egin soilik dokumentua eman dizunaz fidatzen bazara.
+Estilo de objeto…	Objektu-estiloa…
+Estilo de objeto	Objektu-estiloa
+Guardar como estilo	Gorde estilo gisa
+Guardar como estilo…	Gorde estilo gisa…
+Al actualizarlo toma el aspecto de la forma elegida, y cambian todas las que lo tienen.	Eguneratzean aukeratutako formaren itxura hartzen du, eta estilo hori duten guztiak aldatzen dira.
+Guarda el relleno, la línea, los efectos y la letra de la forma elegida.	Aukeratutako formaren betegarria, lerroa, efektuak eta letra gordetzen ditu.
+elige antes un objeto	aukeratu lehenago objektu bat
 preferencias::General	Orokorra
 preferencias::Aspecto	Itxura
 preferencias::Escritura	Idazketa

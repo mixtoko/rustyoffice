@@ -6051,6 +6051,13 @@ El vínculo es a una sección de ese archivo, no a todo: no se puede traer	Die V
 ¿Traer lo que tiene este archivo?	Inhalt dieser Datei übernehmen?
 Lo que hay ahora en la sección «{}» se cambia por lo de este archivo.	Der jetzige Inhalt des Abschnitts „{}“ wird durch den dieser Datei ersetzt.
 Hazlo solo si te fías de quien te ha dado el documento.	Nur tun, wenn Sie der Person vertrauen, von der das Dokument stammt.
+Estilo de objeto…	Objektvorlage…
+Estilo de objeto	Objektvorlage
+Guardar como estilo	Als Formatvorlage speichern
+Guardar como estilo…	Als Formatvorlage speichern…
+Al actualizarlo toma el aspecto de la forma elegida, y cambian todas las que lo tienen.	Beim Aktualisieren übernimmt sie das Aussehen der gewählten Form, und alle Formen mit dieser Vorlage ändern sich.
+Guarda el relleno, la línea, los efectos y la letra de la forma elegida.	Speichert Füllung, Linie, Effekte und Schrift der gewählten Form.
+elige antes un objeto	wählen Sie zuerst ein Objekt
 preferencias::General	Allgemein
 preferencias::Aspecto	Aussehen
 preferencias::Escritura	Schreiben

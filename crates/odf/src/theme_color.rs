@@ -18,6 +18,11 @@ const SAID: &str = " \u{1}";
 pub fn said(what: &str, c: u32) -> String {
     if of_theme(c).is_some() { format!("{SAID}{what}=\"{}\"", c >> 24) } else { String::new() }
 }
+/// The attribute that has the colour of which one of those speaks.
+pub fn colour_of(said: &str) -> Option<&'static str> {
+    let what = said.strip_prefix('\u{1}')?;
+    OF.iter().find(|o| o.0 == what).map(|o| o.1)
+}
 /// The body of a style with those attributes as the elements they are.
 pub fn as_elements(body: String) -> String {
     if !body.contains(SAID) {
@@ -109,6 +114,11 @@ pub fn colors<'a>(said: impl Iterator<Item = (&'a str, &'a str)>) -> [u32; 12] {
         }
     }
     o
+}
+/// Whether a colour is, as it is seen, the one of a theme that it says to be. Each program rounds in its way.
+pub fn is_seen(c: u32, theme: &[u32; 12]) -> bool {
+    let is = ooxml::theme::Theme { colors: *theme, ..Default::default() }.again(c);
+    [16, 8, 0].iter().all(|k| (is >> k & 0xFF).abs_diff(c >> k & 0xFF) <= 8)
 }
 /// The `loext:theme` of a document with these colours.
 pub fn theme(colors: &[u32; 12]) -> String {

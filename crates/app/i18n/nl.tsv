@@ -5987,6 +5987,13 @@ El vínculo es a una sección de ese archivo, no a todo: no se puede traer	De ko
 ¿Traer lo que tiene este archivo?	De inhoud van dit bestand ophalen?
 Lo que hay ahora en la sección «{}» se cambia por lo de este archivo.	Wat nu in de sectie ‘{}’ staat, wordt vervangen door de inhoud van dit bestand.
 Hazlo solo si te fías de quien te ha dado el documento.	Doe dit alleen als u degene vertrouwt van wie u het document hebt.
+Estilo de objeto…	Objectstijl…
+Estilo de objeto	Objectstijl
+Guardar como estilo	Opslaan als stijl
+Guardar como estilo…	Opslaan als stijl…
+Al actualizarlo toma el aspecto de la forma elegida, y cambian todas las que lo tienen.	Bij het bijwerken neemt de stijl het uiterlijk van de gekozen vorm over en veranderen alle vormen met die stijl.
+Guarda el relleno, la línea, los efectos y la letra de la forma elegida.	Slaat de opvulling, de lijn, de effecten en het lettertype van de gekozen vorm op.
+elige antes un objeto	kies eerst een object
 preferencias::General	Algemeen
 preferencias::Aspecto	Weergave
 preferencias::Escritura	Schrijven
