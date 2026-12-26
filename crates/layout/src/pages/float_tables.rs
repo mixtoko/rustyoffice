@@ -92,10 +92,10 @@ impl<'a> Engine<'a> {
         let (wide, high) = (t.borders.last().copied().unwrap_or(0.), t.rows.iter().map(|r| r.height).sum::<f32>());
         let start = used + spaces(q, ant, None, self.doc.add_spacing).0;
         let at = match paper {
-            None => Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: start },
+            None => Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: start, odd: true },
             Some(p) => {
                 let (x, y) = (p.margin[0], p.top);
-                Frame { page: [-x, -y, p.page.0, p.page.1], margin: [0., p.margin[1] - y, p.margin[2], p.margin[3]], column: (0., w), paragraph: start }
+                Frame { page: [-x, -y, p.page.0, p.page.1], margin: [0., p.margin[1] - y, p.margin[2], p.margin[3]], column: (0., w), paragraph: start, odd: true }
             }
         };
         let (mut x, mut y) = locate_axis(f.h, f.v, (wide, high), &at);
@@ -269,6 +269,7 @@ impl<'a> Engine<'a> {
             margin: [self.margins()[3], s.margin[0], s.width - s.margin[1] - s.margin[3], s.height - s.margin[0] - s.margin[2]],
             column: (self.x_col(), self.col_width()),
             paragraph,
+            odd: true,
         };
         let (x, y) = locate_axis(f.h, f.v, size, &at);
         // Never off the paper.

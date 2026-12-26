@@ -379,13 +379,19 @@ const SIGNATURE: Row = Always("Espacio de firma…", "", Action::Shared(Cmd::Sig
 const CHARACTERS: Row = Always("Caracteres especiales…", "", Action::Herr(Hr::SpecialChars));
 
 /// A document inside another.
-const OBJECT: Row = Sub("Objeto", &[
-    Always("Hoja de cálculo", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Sheet))), Always("Texto", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Text))), Always("objeto::Presentación", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Slides))), Always("Dibujo", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Drawing))), Line,
-    Always("Desde un archivo…", "", object(crate::ui::embedded::Op::File)),
-], &[]);
+macro_rules! objects {
+    ($($more:expr),*) => {
+        &[
+        Always("Hoja de cálculo", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Sheet))), Always("Texto", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Text))), Always("objeto::Presentación", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Slides))), Always("Dibujo", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Drawing))), Line,
+        Always("Desde un archivo…", "", object(crate::ui::embedded::Op::File)), Always("Cargar las imágenes enlazadas…", "", Action::Shared(Cmd::LinkedPictures)), $($more),*
+        ]
+    };
+}
+const OBJECT: Row = Sub("Objeto", objects!(), &[]);
+const OBJECT_WRITER: Row = Sub("Objeto", objects!(Always("Convertir en texto lo incrustado de otros programas", "", wl(Am::Dissolve))), &[]);
 const INSERT_WRITER: &[Row] = &[
     Do("Salto de página", Action::PageBreak), Do("Salto de columna", wr(Wr::ColumnBreak)), Do("Salto de sección", wr(Wr::SectionBreak)), Do("Página en blanco", wt(Wt::BlankPage)), Do("Portada…", wt(Wt::Cover)), Do("Quitar la portada", wt(Wt::RemoveCover)), Line,
-    Do("Imagen…", Action::Image), Do("Gráfico…", opens(Open::NewChart)), Do("Ecuación…", Action::Equation), Do("Forma…", wl(Am::ShapesMenu)), Do("Cuadro de texto", wl(Am::Draw(0))), DIAGRAM, FONTWORK, QR, Do("Línea horizontal", wt(Wt::Line)), Do("Documento…", wl(Am::InsertDocument)), OBJECT, SIGNATURE, Line,
+    Do("Imagen…", Action::Image), Do("Gráfico…", opens(Open::NewChart)), Do("Ecuación…", Action::Equation), Do("Forma…", wl(Am::ShapesMenu)), Do("Cuadro de texto", wl(Am::Draw(0))), DIAGRAM, FONTWORK, QR, Do("Línea horizontal", wt(Wt::Line)), Do("Documento…", wl(Am::InsertDocument)), OBJECT_WRITER, SIGNATURE, Line,
     Do("Hipervínculo…", wr(Wr::Link)), Do("Marcador y referencia…", wr(Wr::Bookmarks)), Do("Comentario…", wr(Wr::Comment)), Do("Nota al pie", wr(Wr::Note(false))), Do("Nota al final", wr(Wr::Note(true))), Do("Leyenda…", wl(Am::Legend)), Do("Índices, referencias y citas…", wl(Am::ReferencesMenu)), Line,
     Do("Caracteres especiales…", wr(Wr::SpecialChars)), Do("Campos y primera página…", wr(Wr::FieldsMenu)), Do("Campos de formulario…", Action::Shared(Cmd::Form(Fo::Menu))), Always("Encabezado…", "", Action::OpenHeaderFooter(false)), Always("Pie y número de página…", "", Action::OpenHeaderFooter(true)), Do("Secciones con nombre…", wl(Am::NamedSections)), Do("Sobre…", opens(Open::Envelope)), Rest,
 ];
@@ -614,6 +620,8 @@ const WHILE_TYPING: Row = Do("Revisar al escribir", spell(Oo::Activate));
 const AUTOCORRECT: Row = Do("Autocorrección al escribir", spell(Oo::Autocorrect));
 const AUTOCORRECT_OPTIONS: Row = Do("Opciones de autocorrección…", spell(Oo::AutocorrectOptions));
 const DOCUMENT_LANGUAGE: Row = Do("Idioma del documento…", spell(Oo::LangMenu));
+const TEXT_LANGUAGE: Row = Do("Idioma del texto elegido…", wt(Wt::LanguageMenu));
+const SYNONYMS: Row = Do("Sinónimos…", wl(Am::Thesaurus));
 const DICTIONARIES: Row = Do("Idiomas y diccionarios…", spell(Oo::Dictionaries));
 const OWN_WORDS: Row = Do("Palabras añadidas…", spell(Oo::OwnWords));
 const BARS: Row = Always("Personalizar las barras…", "", super::super::my_bars::bars(super::super::my_bars::Op::Open(super::super::my_bars::Which::Quick)));
@@ -621,12 +629,12 @@ const KEYS: Row = Always("Cambiar los atajos de teclado…", "", Action::Keys(Do
 const PREFERENCES: Row = Always("Preferencias…", "", Action::Common(Common::Preferences));
 
 const TOOLS_WRITER: &[Row] = &[
-    SPELLING, WHILE_TYPING, Do("Sinónimos…", wl(Am::Thesaurus)),
-    Sub("Idioma", &[DOCUMENT_LANGUAGE, Do("Idioma del texto elegido…", wt(Wt::LanguageMenu)), DICTIONARIES, OWN_WORDS, Line, Do("Separación silábica automática", wl(Am::Hyphenation)), Do("Opciones de separación silábica…", wl(Am::HyphenOptions))], &[Menu(spell(Oo::Tools))]),
+    SPELLING, WHILE_TYPING, SYNONYMS,
+    Sub("Idioma", &[DOCUMENT_LANGUAGE, TEXT_LANGUAGE, DICTIONARIES, OWN_WORDS, Line, Do("Separación silábica automática", wl(Am::Hyphenation)), Do("Opciones de separación silábica…", wl(Am::HyphenOptions))], &[Menu(spell(Oo::Tools))]),
     Do("Contar palabras…", wt(Wt::WordCount)), Always("Comprobar la accesibilidad", "", wl(Am::Check(CheckOp::Toggle))), Line,
     AUTOCORRECT, AUTOCORRECT_OPTIONS, Always("Texto automático…", "Ctrl+F3", wl(Am::AutoText)), Line,
     Always("Numerar los títulos…", "", Action::Lists(Li::Chapters)), Do("Numeración de líneas…", wl(Am::LineNumbering)), Always("Numeración de las notas…", "", wl(Am::NotesDialog)), Always("Actualizar índices y referencias", "F9", wl(Am::UpdateAll)), Do("Ordenar párrafos…", wt(Wt::SortText)), Line,
-    Do("Combinar correspondencia…", Action::MailMerge(mail_merge::Oc::Open)), Always("Censurar…", "", wl(Am::Redact(RedactOp::Menu))), Rest, Line,
+    Do("Combinar correspondencia…", Action::MailMerge(mail_merge::Oc::Open)), Always("Proteger el documento…", "", wl(Am::Protect)), Always("Censurar…", "", wl(Am::Redact(RedactOp::Menu))), Rest, Line,
     BARS, KEYS, PREFERENCES,
 ];
 const TOOLS_CALC: &[Row] = &[
@@ -637,12 +645,12 @@ const TOOLS_CALC: &[Row] = &[
     BARS, KEYS, PREFERENCES,
 ];
 const TOOLS_SLIDES: &[Row] = &[
-    SPELLING, WHILE_TYPING, Sub("Idioma", &[DOCUMENT_LANGUAGE, DICTIONARIES, OWN_WORDS], &[Menu(spell(Oo::Tools))]), Always("Comprobar la accesibilidad", "", wl(Am::Check(CheckOp::Toggle))), Line,
+    SPELLING, WHILE_TYPING, SYNONYMS, Sub("Idioma", &[DOCUMENT_LANGUAGE, TEXT_LANGUAGE, DICTIONARIES, OWN_WORDS], &[Menu(spell(Oo::Tools))]), Always("Comprobar la accesibilidad", "", wl(Am::Check(CheckOp::Toggle))), Line,
     AUTOCORRECT, AUTOCORRECT_OPTIONS, Rest, Line,
     BARS, KEYS, PREFERENCES,
 ];
 const TOOLS_DRAW: &[Row] = &[
-    SPELLING, WHILE_TYPING, Sub("Idioma", &[DOCUMENT_LANGUAGE, DICTIONARIES, OWN_WORDS], &[Menu(spell(Oo::Tools))]), Always("Comprobar la accesibilidad", "", wl(Am::Check(CheckOp::Toggle))), Line,
+    SPELLING, WHILE_TYPING, SYNONYMS, Sub("Idioma", &[DOCUMENT_LANGUAGE, TEXT_LANGUAGE, DICTIONARIES, OWN_WORDS], &[Menu(spell(Oo::Tools))]), Always("Comprobar la accesibilidad", "", wl(Am::Check(CheckOp::Toggle))), Line,
     AUTOCORRECT, AUTOCORRECT_OPTIONS, Line,
     Sub("Censurar", &[
         Always("Marcar zonas arrastrando", "", wl(Am::Redact(RedactOp::Drag))), Always("Marcar o desmarcar la selección", "", wl(Am::Redact(RedactOp::Toggle))), Always("Marcar un texto en todo el documento…", "", wl(Am::Redact(RedactOp::All))), Always("Ir a la marca siguiente", "", wl(Am::Redact(RedactOp::Next))), Always("Quitar todas las marcas", "", wl(Am::Redact(RedactOp::Clear))), Line,

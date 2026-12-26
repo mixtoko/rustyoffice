@@ -1605,6 +1605,8 @@ Margen inferior (cm)	Marge inférieure (cm)
 Margen izquierdo	Marge gauche
 Margen izquierdo (cm)	Marge gauche (cm)
 Margen superior	Marge supérieure
+Margen exterior	Marge extérieure
+Margen interior	Marge intérieure
 Margen superior (cm)	Marge supérieure (cm)
 No se pudo cambiar la página	La page n'a pas pu être modifiée
 Números de página	Numéros de page
@@ -1757,6 +1759,25 @@ No hay memoria para comprobar la contraseña	Mémoire insuffisante pour vérifie
 la contraseña para modificar	le mot de passe de modification
 Contraseña para modificar	Mot de passe de modification
 Guardado sin protección contra cambios	Enregistré sans protection contre les modifications
+Todos los cambios quedan registrados, y no se pueden aceptar ni rechazar.	Toutes les modifications sont suivies et ne peuvent être ni acceptées ni refusées.
+Solo se pueden rellenar los campos de formulario.	Seuls les champs de formulaire peuvent être remplis.
+Solo se pueden poner comentarios.	Seuls les commentaires sont permis.
+Solo rellenar formularios	Remplir les formulaires seulement
+Solo cambios registrados	Modifications suivies seulement
+Sin contraseña, cualquiera puede quitar la protección. No cifra el texto.	Sans mot de passe, n'importe qui peut enlever la protection. Le texte n'est pas chiffré.
+Se permite	Autorisé
+Quitar la protección del documento	Enlever la protection du document
+Quitar la protección	Enlever la protection
+Protección quitada. Falta guardar el documento	Protection enlevée. Il reste à enregistrer le document
+No tiene contraseña.	Il n'a pas de mot de passe.
+Es de solo lectura.	Il est en lecture seule.
+Documento protegido. Falta guardarlo	Document protégé. Il reste à l'enregistrer
+El documento está protegido: todos los cambios quedan registrados	Le document est protégé : toutes les modifications sont suivies
+Documento protegido: todos los cambios quedan registrados. Se quita en Herramientas > Proteger el documento	Document protégé : toutes les modifications sont suivies. Pour l'enlever : Outils > Protéger le document
+Documento protegido: solo se pueden poner comentarios. Se quita en Herramientas > Proteger el documento	Document protégé : seuls les commentaires sont permis. Pour l'enlever : Outils > Protéger le document
+Documento protegido, solo de lectura. Se quita en Herramientas > Proteger el documento	Document protégé, en lecture seule. Pour l'enlever : Outils > Protéger le document
+Proteger el documento	Protéger le document
+Proteger el documento…	Protéger le document…
 Lo que dejes en blanco se queda como estaba.	Ce que vous laissez vide reste tel quel.
 Permitir editar…	Autoriser la modification…
 Quitar la protección contra cambios	Supprimer la protection contre les modifications
@@ -2539,6 +2560,7 @@ La altura va de -200 a 200 puntos	La hauteur va de -200 à 200 points
 Mayúsculas	Majuscules
 Oculto	Masqué
 Ondulado	Ondulé
+Solo las palabras	Mots uniquement
 Simple	Simple
 Antes	Avant
 Capítulo	Chapitre
@@ -5810,6 +5832,18 @@ Los datos se quedan en la hoja y ya no se actualizan	Les données restent dans l
 Está en otro equipo de la red: no se puede leer desde el libro	Il est sur un autre ordinateur du réseau : le classeur ne peut pas le lire
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	les chemins des fichiers liés ou d'où viennent des données restent : ils peuvent dire des noms de dossiers de cet ordinateur
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Impossible de le faire : la feuille reste comme elle était, mais ce qui précède ne peut plus être annulé
+Convertir en texto lo incrustado de otros programas	Convertir en texte le contenu incorporé d’autres programmes
+no hay contenido incrustado que se entienda	il n’y a pas de contenu incorporé lisible
+Cargar las imágenes enlazadas…	Charger les images liées…
+Cargar las imágenes enlazadas	Charger les images liées
+Este documento enseña imágenes que no lleva dentro, sino en estos archivos de tu equipo:	Ce document affiche des images qui ne sont pas dans le document, mais dans ces fichiers de votre ordinateur :
+Cárgalas solo si te fías de quien te ha dado el documento.	Ne les chargez que si vous faites confiance à la personne qui vous a donné le document.
+Se ven hasta que lo cierres: no se guardan en él, y la próxima vez se vuelve a preguntar.	Elles restent visibles jusqu’à sa fermeture : elles n’y sont pas enregistrées et la question sera posée à nouveau la prochaine fois.
+Este documento no tiene imágenes enlazadas	Ce document ne contient pas d’images liées
+Ninguno de esos archivos es una imagen que se pueda enseñar	Aucun de ces fichiers n’est une image affichable
+1 imagen cargada	1 image chargée
+{} imágenes cargadas	{} images chargées
+No se han podido cargar: {}	N’ont pas pu être chargées : {}
 Elementos del gráfico	Éléments du graphique
 Fondo del gráfico	Fond du graphique
 Formato de «{}»…	Format de « {} »…
@@ -5921,6 +5955,7 @@ Desaparece en	Disparition en
 En segundos, o en minutos y segundos: 1:30	En secondes, ou en minutes et secondes : 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice ne lit ni le découpage ni les fondus : tout y est lu en entier.
 Se ha insertado «{}» en la diapositiva {}	« {} » a été inséré dans la diapositive {}
+No se cargan, por seguridad o porque no están: {}	Non chargées, par sécurité ou parce qu’elles sont absentes : {}
 Desde la esquina inferior izquierda	Depuis l'angle inférieur gauche
 Las imágenes que son el contenido de una celda no pasan a otro libro	Les images qui sont le contenu d'une cellule ne passent pas dans un autre classeur
 Efectos…	Effets…

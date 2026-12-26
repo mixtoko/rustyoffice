@@ -99,6 +99,8 @@ struct Char {
     run: u32,
     /// What a field says: nobody wrote it here.
     computed: bool,
+    /// Language, as `document::lang` counts them.
+    lang: u16,
 }
 impl Char {
     /// The colour they are painted with, before what is seen through them.
@@ -107,11 +109,11 @@ impl Char {
     }
     /// Fields are not spell checked.
     fn source(&self) -> layout::SourcePos {
-        layout::SourcePos { lang: if self.computed { document::lang::NO_PROOFING } else { document::lang::UNSPECIFIED }, ..Default::default() }
+        layout::SourcePos { lang: if self.computed { document::lang::NO_PROOFING } else { self.lang }, ..Default::default() }
     }
     fn info(&self) -> GlyphInfo {
         let size = if self.rise != 0. { self.size / self.kept.raised } else { self.size } / if self.small { SMALL } else { 1. };
-        GlyphInfo { font: self.family.to_string(), size: (size / self.scale * 10.).round() / 10., bold: self.bold, italic: self.italic, underline: self.underline.is_some(), strike: self.strike > 0, color: self.ink(), rise: (self.base * 100.).round().clamp(-100., 100.) as i8, line: self.underline, line_color: self.underline_color, double_strike: self.strike == 2, caps: self.caps, spacing: (self.spacing / self.scale * 100.).round() / 100., fill: self.background, outline: self.kept.hollow, shadow: self.kept.shadow, overline: self.kept.over, opacity: self.kept.opacity }
+        GlyphInfo { font: self.family.to_string(), size: (size / self.scale * 10.).round() / 10., bold: self.bold, italic: self.italic, underline: self.underline.is_some(), strike: self.strike > 0, color: self.ink(), rise: (self.base * 100.).round().clamp(-100., 100.) as i8, line: self.underline, line_color: self.underline_color, double_strike: self.strike == 2, caps: self.caps, spacing: (self.spacing / self.scale * 100.).round() / 100., fill: self.background, outline: self.kept.hollow, shadow: self.kept.shadow, overline: self.kept.over, opacity: self.kept.opacity, lang: self.lang }
     }
 }
 enum Piece {
@@ -213,7 +215,23 @@ fn shown_sign(c: &str, font: Option<&str>) -> String {
 pub fn number_sample(kind: &str) -> String {
     [1, 2, 3].map(|n| numeral(n, kind)).join(" ")
 }
+/// The number in a circle, that is one letter; those without one go alone.
+fn circled(n: i64, black: bool) -> String {
+    let from = |first: u32, one: i64| char::from_u32(first + (n - one) as u32).map(String::from);
+    let c = match n {
+        1..=10 if black => from(0x2776, 1),
+        11..=20 if black => from(0x24EB, 11),
+        1..=20 => from(0x2460, 1),
+        21..=35 => from(0x3251, 21),
+        36..=50 => from(0x32B1, 36),
+        _ => None,
+    };
+    c.unwrap_or_else(|| n.to_string())
+}
 pub(crate) fn numeral(n: i64, kind: &str) -> String {
+    if kind.starts_with("circleNum") {
+        return circled(n, kind.contains("Black"));
+    }
     let f = if kind.starts_with("alphaLc") {
         "lowerLetter"
     } else if kind.starts_with("alphaUc") {
@@ -304,6 +322,10 @@ fn fit_scale(bodies: &[&Node]) -> ((f32, f32), bool) {
     }
 }
 
+/// The language some letters are in, from what `rPr` says.
+pub(crate) fn language(lang: Option<&str>, no_proof: Option<&str>) -> u16 {
+    if crate::is_true(no_proof) { document::lang::NO_PROOFING } else { lang.map_or(document::lang::UNSPECIFIED, document::lang::number) }
+}
 impl Slide<'_, '_> {
     /// `own_items` are the levels that come ahead of the style's colour.
     fn letter(&mut self, r: Option<&Node>, h: &Inheritance, lvl: &[&Node], own_items: usize, scale: f32) -> Char {
@@ -375,6 +397,7 @@ impl Slide<'_, '_> {
             link,
             run: 0,
             computed: false,
+            lang: language(attr("lang"), attr("noProof")),
         }
     }
 
@@ -1196,6 +1219,14 @@ impl Paragraph {
                     Underline::Points => line(o, y, g, c, Dash::Points),
                     Underline::Dashed => line(o, y, g, c, Dash::Dashed),
                     Underline::Thick => line(o, y + g / 2. * away, g * 2., c, Dash::Solid),
+                    // A piece out of its order has only one word.
+                    Underline::Words if self.bidi => line(o, y, g, c, Dash::Solid),
+                    Underline::Words => {
+                        for (from, word) in layout::words(&t) {
+                            let (a, b) = (shape.x_of(from) * e.size, shape.x_of(from + word.trim_end().len()) * e.size);
+                            o.cmds.push(Command::Line { x0: px + a, y0: y, x1: px + b, y1: y, thickness: g, color: c, dash: Dash::Solid });
+                        }
+                    }
                     Underline::Wave => wave(&mut o.cmds, ux, y + g * away, visible, g, c),
                 }
             }
@@ -1327,5 +1358,11 @@ mod tests {
         // The size of the layout's sample text says nothing about this one.
         assert_eq!(fit_scale(&[&none, &sized]), ((1., 0.), false));
         assert_eq!(fit_scale(&[&not, &fit]), ((1., 0.), false));
+    }
+    #[test]
+    fn numbers_in_circles() {
+        let n = |k| [0, 1, 10, 11, 20, 21, 35, 36, 50, 51].map(|n| numeral(n, k)).concat();
+        assert_eq!(n("circleNumDbPlain"), "0①⑩⑪⑳㉑㉟㊱㊿51");
+        assert_eq!(n("circleNumWdBlackPlain"), "0❶❿⓫⓴㉑㉟㊱㊿51");
     }
 }

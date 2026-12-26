@@ -337,10 +337,19 @@ impl Writer<'_> {
             if let Some(b) = c.background {
                 let _ = write!(style, "background-color: {};", css_color(b));
             }
+            if let Some(l) = c.fx.border {
+                let kind = match l.style {
+                    BorderStyle::Simple => "solid",
+                    BorderStyle::Double => "double",
+                    BorderStyle::Points => "dotted",
+                    BorderStyle::Dashed => "dashed",
+                };
+                let _ = write!(style, "border: {}pt {kind} {};", l.thickness, css_color(l.color));
+            }
             if let Some((k, color)) = c.overline {
                 style.push_str("text-decoration: overline;");
                 let kind = match k {
-                    Underline::Simple | Underline::Thick => "",
+                    Underline::Simple | Underline::Thick | Underline::Words => "",
                     Underline::Double => "double",
                     Underline::Points => "dotted",
                     Underline::Dashed => "dashed",

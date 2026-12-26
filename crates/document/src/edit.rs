@@ -6,6 +6,7 @@ use ooxml::tree::{insert, Tree, Elem, Child};
 use ooxml::Package;
 use std::collections::{HashMap, HashSet};
 mod merge;
+mod alt_chunks;
 mod mailings;
 
 mod changes;
@@ -14,6 +15,7 @@ pub use contour::Figured;
 mod change_list;
 mod letter_case;
 pub use letter_case::LetterCase;
+pub(crate) use guard::of_settings as protection_of;
 mod brush;
 mod lists;
 pub use lists::{bullet_library, chapter_library, number_library, ListLevel, ListLevels, MarkLook};
@@ -92,6 +94,9 @@ pub use cover::{CoverText, COVERS};
 mod theme_edit;
 pub use theme_edit::ColorsAndFonts;
 mod alpha_index;
+mod guard;
+#[cfg(test)]
+mod guard_tests;
 mod hyphen_options;
 mod cell_formulas;
 mod table_tools;
@@ -212,6 +217,8 @@ pub enum CharFormat {
     Shadow(bool),
     /// Raised (1), sunken (-1) or neither.
     Relief(i8),
+    /// Thickness and colour of the line around the letters; one with other things keeps them.
+    Border(Option<Side>),
     /// The mark over or under each letter.
     Emphasis(crate::Emphasis),
     /// What the font is asked for in one of the groups of `ooxml::font_features`, as it writes it.
@@ -372,6 +379,10 @@ pub struct Editor {
     linked: bool,
     /// The document is protected: only its form fields can be changed.
     forms_only: bool,
+    /// What it is protected with, forms included.
+    guard: Option<ooxml::protection::Protection>,
+    /// What is being done is what the protection allows.
+    let_through: bool,
     /// What an empty form field shows, in the language of the program.
     pub form_hint: String,
     /// The same in a list and in a date, where something is chosen.
@@ -694,6 +705,7 @@ fn line_name(k: Underline) -> &'static str {
         Underline::Dashed => "dash",
         Underline::Thick => "thick",
         Underline::Wave => "wave",
+        Underline::Words => "words",
     }
 }
 /// Whether an element, or something it says, is only of this program.
@@ -1344,9 +1356,11 @@ impl Editor {
     pub fn from_package(q: Package) -> R<Editor> {
         let mut e = Self::unread(q)?;
         e.tree.root.walk(&mut |x| e.linked |= x.is("sdtPr") && loose(x));
+        e.room_after_chunks();
         e.load_parts();
         e.marks_to_their_place();
         e.reread()?;
+        e.doc.track_changes |= e.tracking_is_fixed();
         e.tracking_saved = e.doc.track_changes;
         if e.ids.is_empty() {
             return Err("no hay texto que editar".into());
@@ -1362,19 +1376,13 @@ impl Editor {
             return Err("este documento usa una variante de formato que aquí solo se puede ver".into());
         }
         let rels = q.relationships(&part);
-        let mut forms_only = false;
+        let mut guard = None;
         if let Some(r) = rels.values().find(|r| r.kind == "settings") {
             let aj = q.xml(&r.target).unwrap_or_default();
-            let on = |v: Option<&str>| matches!(v, Some("1" | "true" | "on"));
-            if let Some(p) = aj.child("documentProtection").filter(|p| on(p.attr("enforcement"))) {
-                forms_only = p.attr("edit") == Some("forms");
-            }
-            if !forms_only && aj.child("documentProtection").is_some_and(|p| on(p.attr("enforcement"))) {
-                return Err("el documento está protegido contra cambios".into());
-            }
+            guard = guard::of_settings(&aj);
         }
         q.watch_media();
-        Ok(Editor {
+        let mut e = Editor {
             q,
             part,
             tree,
@@ -1396,7 +1404,9 @@ impl Editor {
             ids: vec![],
             order: HashMap::new(),
             linked: false,
-            forms_only,
+            forms_only: false,
+            guard: None,
+            let_through: false,
             form_hint: "Escribe aquí".into(),
             pick_hints: ["Elige una opción".into(), "Elige una fecha".into()],
             filling: false,
@@ -1430,12 +1440,26 @@ impl Editor {
             page_labels: vec![],
             last: Default::default(),
             wide: Default::default(),
-        })
+        };
+        e.set_guard(guard);
+        Ok(e)
     }
     /// What has changed since the last call.
     /// Next time everything has to be laid out: how it is shown has changed.
     pub fn force_full(&mut self) {
         self.change = Change::All;
+    }
+    /// The pictures outside of the document that it names.
+    pub fn linked_names(&mut self) -> Vec<String> {
+        self.q.linked_names()
+    }
+    /// Shows those that have been read. The document is the same as it was.
+    pub fn show_linked(&mut self, l: ooxml::outside::Linked) -> R<()> {
+        self.q.set_linked(l);
+        self.pending.all = true;
+        self.reread()?;
+        self.force_full();
+        Ok(())
     }
     pub fn take_change(&mut self) -> Change {
         std::mem::replace(&mut self.change, Change::Nothing)
@@ -1488,7 +1512,7 @@ impl Editor {
                 parts.insert(r.target, ooxml::xml::Node::read(format!("<v>{empty}</v>").as_bytes()).ok()?);
             }
         }
-        let d = Document::read_inside(&mut self.q, &self.part, &root.to_node(), &mut self.images, &parts, Some(spans));
+        let d = Document::read_inside(&mut self.q, &self.part, &root.to_node(), &mut self.images, &parts, crate::reader::Among::Alone(spans, self.doc.vml_types.clone()));
         for (k, x) in &mut self.apart {
             x.1 = parts.remove(k).unwrap_or_default();
         }
@@ -2148,15 +2172,15 @@ impl Editor {
     }
     /// The other parts, with their identifiers, to read them.
     fn parsed_parts(&mut self) -> crate::reader::Parts {
-        let mut m = crate::reader::Parts::new();
-        for p in &mut self.others {
-            if std::mem::take(&mut p.dirty) {
-                say_ours(&mut p.tree.root);
-                self.q.set(&p.name, p.tree.write());
-            }
-            m.insert(p.name.clone(), p.tree.root.to_node());
+        self.write_parts();
+        self.others.iter().map(|p| (p.name.clone(), p.tree.root.to_node())).collect()
+    }
+    fn write_parts(&mut self) {
+        for p in self.others.iter_mut().filter(|p| p.dirty) {
+            p.dirty = false;
+            say_ours(&mut p.tree.root);
+            self.q.set(&p.name, p.tree.write());
         }
-        m
     }
     /// In the tests, the shortcuts must give the same as reading everything.
     #[cfg(debug_assertions)]
@@ -2571,9 +2595,10 @@ impl Editor {
         if !self.exists(sel.0) || !self.exists(sel.1) {
             return Err("el cursor no está en un texto que se pueda editar".into());
         }
-        if self.forms_only && !self.filling {
-            return Err(forms::PROTECTED.into());
+        if let Some(why) = self.shut() {
+            return Err(why.into());
         }
+        let told = std::mem::take(&mut self.unrecorded);
         self.refused = None;
         self.links_touched = !self.doc.linked_boxes;
         let revived = self.struck_rows_at(sel);
@@ -2582,7 +2607,8 @@ impl Editor {
         if let Some(were) = self.names_moved.take().filter(|_| r.is_ok()) {
             self.names_back(were);
         }
-        let r = self.refused.take().map_or(r, |e| Err(e.into())).and_then(|d| self.reread().map(|_| d));
+        let r = self.refused.take().map_or(r, |e| Err(e.into())).and_then(|d| self.all_recorded().map(|_| d)).and_then(|d| self.reread().map(|_| d));
+        self.unrecorded |= told;
         let r = r.and_then(|d| {
             if self.links_touched && self.doc.linked_boxes && self.mend_links()? {
                 self.reread()?;
@@ -3806,6 +3832,18 @@ impl Editor {
                     set(&["emboss"], &[("val", on(*n > 0))]);
                     set(&["imprint"], &[("val", on(*n < 0))]);
                 }
+                CharFormat::Border(None) => set(&["bdr"], &[("val", "none")]),
+                CharFormat::Border(Some(l)) => {
+                    let (kind, thickness) = match l.style {
+                        BorderStyle::Simple => ("single", l.thickness),
+                        // Word says how thick each of its lines is.
+                        BorderStyle::Double => ("double", l.thickness),
+                        BorderStyle::Points => ("dotted", l.thickness),
+                        BorderStyle::Dashed => ("dashed", l.thickness),
+                    };
+                    let (thickness, space) = (((thickness * 8.).round().clamp(2., 96.) as u32).to_string(), (l.space.round().clamp(0., 31.) as u32).to_string());
+                    set(&["bdr"], &[("val", kind), ("sz", &thickness), ("space", &space), ("color", &format!("{:06X}", l.color))]);
+                }
                 CharFormat::Emphasis(k) => set(&["em"], &[("val", k.name())]),
                 CharFormat::Size(t) => set(&["sz", "szCs"], &[("val", &((t * 2.).round().clamp(2., 3276.) as i32).to_string())]),
                 CharFormat::Font(f) => {
@@ -4556,6 +4594,8 @@ impl Editor {
             old_copies: _,
             pre: _,
             forms_only: _,
+            guard: _,
+            let_through: _,
             // What the file has says it again.
             linked: _,
             images: _,

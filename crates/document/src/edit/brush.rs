@@ -41,6 +41,9 @@ fn look(c: &PropC) -> Vec<CharFormat> {
     if fx.relief != 0 {
         v.push(CharFormat::Relief(fx.relief));
     }
+    if fx.border.is_some() {
+        v.push(CharFormat::Border(fx.border));
+    }
     if fx.emphasis != none.emphasis {
         v.push(CharFormat::Emphasis(fx.emphasis));
     }

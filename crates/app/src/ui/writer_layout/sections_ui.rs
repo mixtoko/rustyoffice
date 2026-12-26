@@ -26,6 +26,19 @@ impl App {
         if a == Am::InsertDocument {
             return self.ask_compare(Task::Insert);
         }
+        if a == Am::Dissolve {
+            // The cursor may be nowhere: there may be no other text.
+            if self.prepare_word().is_ok() {
+                self.in_word(|v, _| {
+                    if v.current_selection().is_none() {
+                        v.to_start();
+                    }
+                    Ok(())
+                });
+            }
+            self.edit_word(|e, s| e.dissolve_chunks(s).map(|x| x.0));
+            return None;
+        }
         if a == Am::TurnPage {
             self.edit_word(|e, s| e.turned_page(s));
             return None;

@@ -73,7 +73,7 @@ fn sample() -> Document {
     let mut s = Section::default();
     let mut bullet = Paragraph { chunks: vec![run("uno", |_| {})], ..Default::default() };
     bullet.prop.num = Some((1, 0));
-    bullet.mark = Some(Mark { text: "•".into(), number: (0, 0), prop: Arc::default(), align: Align::Left, tab: true, space: false });
+    bullet.mark = Some(Mark { picture: None, text: "•".into(), number: (0, 0), prop: Arc::default(), align: Align::Left, tab: true, space: false });
     let mut nested = bullet.clone();
     nested.prop.num = Some((1, 1));
     nested.chunks = vec![run("dos", |_| {})];
@@ -217,7 +217,7 @@ fn numbered_headings_keep_their_number() {
     let heading = |t: &str, mark: &str| {
         let Block::Paragraph(mut p) = para("Heading1", Some(0), vec![run(t, |_| {})]) else { unreachable!() };
         p.prop.num = Some((1, 0));
-        p.mark = Some(Mark { text: mark.into(), number: (0, 0), prop: Arc::default(), align: Align::Left, tab: true, space: false });
+        p.mark = Some(Mark { picture: None, text: mark.into(), number: (0, 0), prop: Arc::default(), align: Align::Left, tab: true, space: false });
         Block::Paragraph(p)
     };
     d.sections.push(Section { blocks: vec![heading("One", "1."), heading("Two", "2."), heading("Three", " ")], ..Default::default() });

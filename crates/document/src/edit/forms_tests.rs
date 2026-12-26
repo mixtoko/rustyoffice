@@ -159,14 +159,6 @@ fn old_fields() {
     assert!(e.form_at(t.start).unwrap().hint);
 }
 #[test]
-fn other_protections_stay_closed() {
-    let mut q = crate::blank::template();
-    q.set("word/settings.xml", format!("<w:settings {NS}><w:documentProtection w:edit=\"readOnly\" w:enforcement=\"1\"/></w:settings>").into_bytes());
-    let r = String::from_utf8(q.part("word/_rels/document.xml.rels").unwrap()).unwrap();
-    q.set("word/_rels/document.xml.rels", r.replace("</Relationships>", "<Relationship Id=\"rId9\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings\" Target=\"settings.xml\"/></Relationships>").into_bytes());
-    assert!(Editor::from_package(q).is_err());
-}
-#[test]
 fn around_paragraphs_and_cells() {
     let block = "<w:sdt><w:sdtPr><w:text/></w:sdtPr><w:sdtContent><w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:r><w:t>uno</w:t></w:r><w:r><w:t>dos</w:t></w:r></w:p></w:sdtContent></w:sdt>";
     let cell = "<w:tbl><w:tr><w:sdt><w:sdtPr><w:text/></w:sdtPr><w:sdtContent><w:tc><w:p><w:r><w:t>celda</w:t></w:r></w:p></w:tc></w:sdtContent></w:sdt></w:tr></w:tbl><w:p/>";

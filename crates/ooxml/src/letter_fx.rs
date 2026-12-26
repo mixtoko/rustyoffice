@@ -129,6 +129,7 @@ pub fn overline(said: &str) -> Overline {
     let kind = match of("style")? {
         "none" => return None,
         _ if of("type") == Some("double") => Underline::Double,
+        "solid" if of("mode") == Some("skip-white-space") => Underline::Words,
         "wave" => Underline::Wave,
         "dotted" => Underline::Points,
         "dash" | "long-dash" | "dot-dash" | "dot-dot-dash" => Underline::Dashed,
@@ -146,6 +147,7 @@ fn overline_said((kind, color): (Underline, Option<u32>)) -> String {
         Underline::Points => ("dotted", ""),
         Underline::Dashed => ("dash", ""),
         Underline::Wave => ("wave", ""),
+        Underline::Words => ("solid", "mode=skip-white-space"),
     };
     let mut o = format!("{OVER}style={style}");
     if !more.is_empty() {
@@ -241,7 +243,7 @@ mod tests {
     }
     #[test]
     fn a_line_over_them() {
-        for k in [Underline::Simple, Underline::Double, Underline::Thick, Underline::Points, Underline::Dashed, Underline::Wave] {
+        for k in [Underline::Simple, Underline::Double, Underline::Thick, Underline::Points, Underline::Dashed, Underline::Wave, Underline::Words] {
             for c in [None, Some(0x00AAFF)] {
                 assert_eq!(overline(&overline_said((k, c))), Some((k, c)));
             }

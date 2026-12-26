@@ -1743,7 +1743,8 @@ impl SheetView {
                 None => (e.pos(i) - e.pos(frozen), e.pos(i) - e.pos(frozen) + e.size(i)),
             };
             if a < d {
-                if jump && b <= vis { 0. } else { a }
+                // One that is seen in part only has to be brought whole.
+                if jump && b <= vis && b <= d { 0. } else { a }
             } else if b > d + vis {
                 (b - vis).min(a)
             } else {

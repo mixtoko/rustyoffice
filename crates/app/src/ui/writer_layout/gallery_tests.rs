@@ -14,7 +14,7 @@ fn look(d: &Drawing) -> (String, String) {
     let edge = |b: &Option<(f32, u32)>| b.map(|b| ((b.0 * 10.).round(), b.1));
     match d {
         Drawing::Rect { blocks, background, border, ellipse, .. } => (format!("{ellipse} {background:?} {:?}", edge(border)), inside(blocks)),
-        Drawing::Figure { geometry, background, border, inside: i } => (format!("{geometry} {background:?} {:?}", edge(border)), i.as_ref().map_or(String::new(), |i| look(i).1)),
+        Drawing::Figure { geometry, background, border, inside: i, .. } => (format!("{geometry} {background:?} {:?}", edge(border)), i.as_ref().map_or(String::new(), |i| look(i).1)),
         Drawing::Line { thickness, color, rise } => (format!("{rise} {:?}", edge(&Some((*thickness, *color)))), String::new()),
         // It is as tall as its text.
         Drawing::Grows(d) => {

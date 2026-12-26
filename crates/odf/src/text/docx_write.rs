@@ -496,8 +496,12 @@ impl DocxWriter<'_> {
             let (kind, query) = if m.sheet.is_empty() { ("textFile", format!("SELECT * FROM {}", m.url)) } else { ("native", format!("SELECT * FROM `{}$`", m.sheet)) };
             let _ = write!(o, "<w:mailMerge><w:mainDocumentType w:val=\"formLetters\"/><w:linkToQuery/><w:dataType w:val=\"{kind}\"/><w:query w:val=\"{}\"/><w:dataSource r:id=\"rId1\"/></w:mailMerge>", xml_escape(&query));
         }
-        if self.d.forms_only {
-            o.push_str("<w:documentProtection w:edit=\"forms\" w:enforcement=\"1\"/>");
+        if let Some(p) = &self.d.protection {
+            o.push_str("<w:documentProtection");
+            for (k, v) in p.attributes() {
+                let _ = write!(o, " w:{k}=\"{}\"", xml_escape(&v));
+            }
+            o.push_str("/>");
         }
         let _ = write!(o, "<w:defaultTabStop w:val=\"{}\"/>", tw(self.d.default_tab.unwrap_or(35.45)));
         if self.d.hyphenation {
@@ -1410,16 +1414,8 @@ impl DocxWriter<'_> {
                     VAlign::Center => "center",
                     VAlign::Bottom => "bottom",
                 });
-                let rh = match a.rel_h {
-                    RelH::Page => "page",
-                    RelH::Margin => "margin",
-                    _ => "text",
-                };
-                let rv = match a.rel_v {
-                    RelV::Page => "page",
-                    RelV::Margin => "margin",
-                    _ => "text",
-                };
+                let rh = a.rel_h.vml();
+                let rv = a.rel_v.vml();
                 style = style.replace("margin-left:0;margin-top:0;", "");
                 style.push_str(&pos(ah, rh, "horizontal", a.x));
                 style.push_str(&pos(av, rv, "vertical", a.y));
@@ -1453,18 +1449,8 @@ impl DocxWriter<'_> {
         };
         let [above, below, left, right] = a.margin.map(emu);
         let behind = a.fitting == Wrap::Behind;
-        let rh = match a.rel_h {
-            RelH::Page => "page",
-            RelH::Margin => "margin",
-            RelH::Column => "column",
-            RelH::Character => "character",
-        };
-        let rv = match a.rel_v {
-            RelV::Page => "page",
-            RelV::Margin => "margin",
-            RelV::Paragraph => "paragraph",
-            RelV::Line => "line",
-        };
+        let rh = a.rel_h.word();
+        let rv = a.rel_v.word();
         let ph = match a.h_align {
             Some(HAlign::Left) => "<wp:align>left</wp:align>".to_string(),
             Some(HAlign::Center) => "<wp:align>center</wp:align>".to_string(),

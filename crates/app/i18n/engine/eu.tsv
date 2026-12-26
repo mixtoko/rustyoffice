@@ -61,7 +61,40 @@ la protección de la hoja no se conserva	orriaren babesa ez da mantentzen
 El libro de Excel no tiene hojas de cálculo que se puedan abrir.	Excel lan-liburuak ez du ireki daitekeen kalkulu-orririk.
 algunos nombres definidos no se pudieron traducir	definitutako izen batzuk ezin izan dira bihurtu
 este documento usa una variante de formato que aquí solo se puede ver	dokumentu honek hemen ikusi soilik egin daitekeen formatu-aldaera bat erabiltzen du
-el documento está protegido contra cambios	dokumentua aldaketen aurka babestuta dago
+Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en ODT.	Letren efektuak (distira, koloretako itzala, isla, ingerada eta gradientea) ez dira ODTn gordetzen.
+Los bordes y las tabulaciones de barra no se guardan en ODT.	Barra-ertzak eta barra-tabulazioak ez dira ODTn gordetzen.
+Los bordes de raya y punto, triples, ondulados y con relieve se guardan en ODT como continuos, dobles o de rayas.	Marra-puntu, hirukoitz, uhindun eta erliebedun ertzak jarraitu, bikoitz edo marradun gisa gordetzen dira ODTn.
+Las viñetas con imagen se guardan en ODT con un punto.	Irudidun buletak puntu batekin gordetzen dira ODTn.
+Las sangrías que cambian de lado en las páginas pares se guardan en ODT como las de las impares.	Orri bikoitietan aldez aldatzen diren koskak bakoitietakoen moduan gordetzen dira ODTn.
+Las filas ocultas de las tablas se ven en ODT.	Tauletako ezkutuko errenkadak ikusi egiten dira ODTn.
+Las diagonales de las celdas no se guardan en ODT.	Gelaxken diagonalak ez dira ODTn gordetzen.
+Las animaciones de las letras no se guardan en ODT.	Letren animazioak ez dira ODTn gordetzen.
+La numeración que pasa a cifras los niveles de encima se guarda en ODT con cada nivel a su manera.	Goiko mailak zifretara pasatzen dituen zenbakitzea maila bakoitza bere erara duela gordetzen da ODTn.
+La numeración con un formato que ODT no tiene se guarda con cifras.	ODTk ez duen formatu bateko zenbakitzea zifrekin gordetzen da.
+La dirección del texto de la sección no se guarda en ODT.	Ataleko testuaren norabidea ez da ODTn gordetzen.
+La bandeja del papel no se guarda en ODT.	Paper-erretilua ez da ODTn gordetzen.
+La alineación vertical de las letras en la línea no se guarda en ODT.	Lerroko letren lerrokatze bertikala ez da ODTn gordetzen.
+El texto ajustado a un ancho se guarda en ODT con su ancho normal.	Zabalera bati egokitutako testua bere zabalera normalarekin gordetzen da ODTn.
+El nombre del archivo con su ruta se guarda en ODT sin ella.	Fitxategiaren izena bere bidearekin biderik gabe gordetzen da ODTn.
+En ODT la numeración de líneas es la misma en todo el documento: la de cada sección se guarda como la de la primera.	ODTn lerro-zenbakitzea bera da dokumentu osoan: atal bakoitzekoa lehenengokoaren moduan gordetzen da.
+En RTF la protección del documento va sin su contraseña: cualquiera puede quitarla.	RTFn dokumentuaren babesa pasahitzik gabe doa: edonork ken dezake.
+En ODT la protección del documento va sin su contraseña: con otros programas cualquiera puede quitarla.	ODTn dokumentuaren babesa pasahitzik gabe doa: beste programa batzuekin edonork ken dezake.
+En ODT el documento no queda protegido: con otros programas cualquiera puede cambiarlo.	ODTn dokumentua ez da babestuta geratzen: beste programa batzuekin edonork alda dezake.
+Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT en todas.	Atal bateko lehen orrian bakarrik, edo hori ez beste guztietan, dauden ertzak orri guztietan gordetzen dira ODTn.
+los sonidos al hacer clic se pierden	klik egitean entzuten diren soinuak galtzen dira
+los párrafos distribuidos de lado a lado quedan justificados	aldez alde banatutako paragrafoak justifikatuta geratzen dira
+los degradados que no salen del centro cambian un poco	erditik ateratzen ez diren gradienteak apur bat aldatzen dira
+las líneas y las letras en degradado quedan de un solo color	gradientedun marrak eta letrak kolore bakarrekoak geratzen dira
+las líneas dobles o triples quedan sencillas	marra bikoitzak edo hirukoitzak bakun geratzen dira
+la opción de no poner fecha, pie y número en las diapositivas de título nuevas se pierde	izenburu-diapositiba berrietan data, oina eta zenbakia ez jartzeko aukera galtzen da
+el color del subrayado se pierde	azpimarraren kolorea galtzen da
+el color del lápiz de la presentación se pierde	aurkezpeneko arkatzaren kolorea galtzen da
+el documento ya está protegido	dokumentua babestuta dago jada
+el documento no está protegido	dokumentua ez dago babestuta
+el documento está protegido: solo se pueden poner comentarios	dokumentua babestuta dago: iruzkinak bakarrik jar daitezke
+el documento está protegido: solo admite cambios que queden registrados, y este no se registra	dokumentua babestuta dago: erregistratzen diren aldaketak bakarrik onartzen ditu, eta hau ez da erregistratzen
+el documento está protegido: los cambios no se pueden aceptar ni rechazar hasta quitar la protección	dokumentua babestuta dago: aldaketak ezin dira onartu ez baztertu babesa kendu arte
+el documento está protegido: es de solo lectura	dokumentua babestuta dago: irakurtzeko soilik da
 no hay texto que editar	ez dago editatzeko testurik
 el cursor no está en un texto que se pueda editar	kurtsorea ez dago edita daitekeen testu batean
 ese campo no se puede borrar aquí	eremu hori ezin da hemen ezabatu
@@ -1037,6 +1070,7 @@ Las tablas con texto alrededor se guardan en su sitio del texto, sin él alreded
 Los cambios de formato registrados se guardan ya aceptados.	Erregistratutako formatu-aldaketak onartuta gordetzen dira.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Formatuak ez dituen eremuak erakusten duten testu gisa gordetzen dira.
 Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	LibreOfficek ez dituen formulak emaitza gisa gordetzen dira ODTn.
+Las referencias a notas que no existen se guardan en ODT como texto.	Existitzen ez diren oharretarako erreferentziak testu gisa gordetzen dira ODTn.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Gelaxka batean bakarrik ez dauden formulak emaitza gisa gordetzen dira ODTn.
 El espacio entre las celdas de una tabla no se guarda en RTF.	Taula bateko gelaxken arteko tartea ez da RTFn gordetzen.
 algunas transiciones se cambian por un fundido	trantsizio batzuen ordez iraungitzea erabiltzen da

@@ -7,6 +7,9 @@ use document::{Place, RelativeTo, WrapSide};
 
 pub(super) const ACROSS: [(&str, RelativeTo); 3] = [("Página", RelativeTo::Page), ("Margen", RelativeTo::Margin), ("Columna", RelativeTo::Text)];
 pub(super) const DOWN: [(&str, RelativeTo); 3] = [("Página", RelativeTo::Page), ("Margen", RelativeTo::Margin), ("Párrafo", RelativeTo::Text)];
+/// Those of an object that floats, that may be in a margin too.
+const ACROSS_OBJECT: [(&str, RelativeTo); 7] = [ACROSS[0], ACROSS[1], ACROSS[2], ("Margen izquierdo", RelativeTo::StartMargin), ("Margen derecho", RelativeTo::EndMargin), ("Margen interior", RelativeTo::Inside), ("Margen exterior", RelativeTo::Outside)];
+const DOWN_OBJECT: [(&str, RelativeTo); 5] = [DOWN[0], DOWN[1], DOWN[2], ("Margen superior", RelativeTo::StartMargin), ("Margen inferior", RelativeTo::EndMargin)];
 const PLACES: [[&str; 4]; 2] = [["A una distancia", "A la izquierda", "Centrado", "A la derecha"], ["A una distancia", "Arriba", "Centrado", "Abajo"]];
 const SIDES: [(&str, WrapSide); 4] = [("A ambos lados", WrapSide::Both), ("Solo antes (a la izquierda)", WrapSide::Left), ("Solo después (a la derecha)", WrapSide::Right), ("En el lado más ancho", WrapSide::Largest)];
 
@@ -36,9 +39,13 @@ impl App {
         };
         let (h, v) = (place(f.h.1), place(f.v.1));
         let fields = vec![
-            ("Horizontal: desde", choose(&ACROSS, f.h.0)),
+            ("Horizontal: desde", choose(&ACROSS_OBJECT, f.h.0)),
             ("Distancia horizontal (cm)", length(h.1)),
-            ("Vertical: desde", choose(&DOWN, f.v.0)),
+            ("Vertical: desde", choose(&DOWN_OBJECT, match f.v.0 {
+                RelativeTo::Inside => RelativeTo::StartMargin,
+                RelativeTo::Outside => RelativeTo::EndMargin,
+                r => r,
+            })),
             ("Distancia vertical (cm)", length(v.1)),
             ("El texto va", choose(&SIDES, f.side)),
             ("Separación por arriba (cm)", length(f.distance[0])),
@@ -96,8 +103,8 @@ impl App {
             })
         };
         let f = FramePosition {
-            h: (ACROSS[d.selected(0).min(2)].1, place(9, 1)?),
-            v: (DOWN[d.selected(2).min(2)].1, place(10, 3)?),
+            h: (ACROSS_OBJECT[d.selected(0).min(6)].1, place(9, 1)?),
+            v: (DOWN_OBJECT[d.selected(2).min(4)].1, place(10, 3)?),
             side: SIDES[d.selected(4).min(3)].1,
             distance: [gap(5)?, gap(8)?, gap(6)?, gap(7)?],
         };

@@ -93,6 +93,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
             l.p.slides.push(Slide { show_master_shapes: true, ..Default::default() });
             continue;
         };
+        super::unsaid::slide(&s.node, &mut l.p.warnings);
         let layout = s.rels.values().find(|r| r.kind == "slideLayout").map(|r| r.target.clone()).unwrap_or_default();
         let master = match layouts.iter().position(|x| *x == layout) {
             Some(i) => i,
@@ -168,6 +169,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     // Slide show settings, with the slides by their relationship ids as read above.
     let rids: Vec<String> = pres.node.child("sldIdLst").into_iter().flat_map(|x| x.all_items("sldId")).filter_map(|s| s.rel("id")).filter(|i| pres.rels.contains_key(*i)).map(String::from).take(5000).collect();
     let props = pres.rels.values().find(|r| r.kind == "presProps").map(|r| r.target.clone()).and_then(|d| l.part(&d));
+    super::unsaid::presentation(&pres.node, props.as_ref().map(|p| &p.node), &mut l.p.warnings);
     l.p.show = super::show::from_pptx(&pres.node, &rids, props.as_ref().map(|p| &p.node));
     if let Some(m) = l.of_kind(&pres, "notesMaster") {
         l.p.notes_master = Some(super::notes_master::from_pptx(&m.node, &pres.node));
@@ -1396,7 +1398,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             }),
             base: r.num::<i32>("baseline").map(|b| b / 1000),
             link,
-            lang: r.attr("lang").and_then(Lang::new),
+            lang: Lang::from_pptx(r.attr("lang"), r.attr("noProof")),
             outline: outline.then_some(true),
             shadow: r.child("effectLst").map(|e| e.child("outerShdw").is_some()),
             asian: other("ea"),

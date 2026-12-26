@@ -61,7 +61,40 @@ la protección de la hoja no se conserva	werkbladbeveiliging wordt niet bewaard
 El libro de Excel no tiene hojas de cálculo que se puedan abrir.	De Excel-werkmap heeft geen werkbladen die kunnen worden geopend.
 algunos nombres definidos no se pudieron traducir	sommige gedefinieerde namen konden niet worden omgezet
 este documento usa una variante de formato que aquí solo se puede ver	dit document gebruikt een variant van de indeling die hier alleen kan worden bekeken
-el documento está protegido contra cambios	het document is beveiligd tegen wijzigingen
+Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en ODT.	De effecten van letters (gloed, gekleurde schaduw, weerspiegeling, omtrek en kleurverloop) worden niet in ODT opgeslagen.
+Los bordes y las tabulaciones de barra no se guardan en ODT.	Balkranden en balktabs worden niet in ODT opgeslagen.
+Los bordes de raya y punto, triples, ondulados y con relieve se guardan en ODT como continuos, dobles o de rayas.	Streep-punt-, driedubbele, golvende en reliëfranden worden in ODT als doorgetrokken, dubbel of gestreept opgeslagen.
+Las viñetas con imagen se guardan en ODT con un punto.	Opsommingstekens met afbeelding worden in ODT als punt opgeslagen.
+Las sangrías que cambian de lado en las páginas pares se guardan en ODT como las de las impares.	Inspringingen die op even pagina's van kant wisselen, worden in ODT opgeslagen als die van de oneven.
+Las filas ocultas de las tablas se ven en ODT.	De verborgen rijen van tabellen zijn zichtbaar in ODT.
+Las diagonales de las celdas no se guardan en ODT.	De diagonalen van cellen worden niet in ODT opgeslagen.
+Las animaciones de las letras no se guardan en ODT.	De animaties van letters worden niet in ODT opgeslagen.
+La numeración que pasa a cifras los niveles de encima se guarda en ODT con cada nivel a su manera.	Nummering die de hogere niveaus in cijfers zet, wordt in ODT opgeslagen met elk niveau op zijn eigen manier.
+La numeración con un formato que ODT no tiene se guarda con cifras.	Nummering met een indeling die ODT niet heeft, wordt met cijfers opgeslagen.
+La dirección del texto de la sección no se guarda en ODT.	De tekstrichting van de sectie wordt niet in ODT opgeslagen.
+La bandeja del papel no se guarda en ODT.	De papierlade wordt niet in ODT opgeslagen.
+La alineación vertical de las letras en la línea no se guarda en ODT.	De verticale uitlijning van letters in de regel wordt niet in ODT opgeslagen.
+El texto ajustado a un ancho se guarda en ODT con su ancho normal.	Tekst die aan een breedte is aangepast, wordt in ODT met de normale breedte opgeslagen.
+El nombre del archivo con su ruta se guarda en ODT sin ella.	De bestandsnaam met pad wordt in ODT zonder pad opgeslagen.
+En ODT la numeración de líneas es la misma en todo el documento: la de cada sección se guarda como la de la primera.	In ODT is de regelnummering in het hele document gelijk: die van elke sectie wordt opgeslagen als die van de eerste.
+En RTF la protección del documento va sin su contraseña: cualquiera puede quitarla.	In RTF gaat de beveiliging van het document zonder wachtwoord mee: iedereen kan die opheffen.
+En ODT la protección del documento va sin su contraseña: con otros programas cualquiera puede quitarla.	In ODT gaat de beveiliging van het document zonder wachtwoord mee: met andere programma's kan iedereen die opheffen.
+En ODT el documento no queda protegido: con otros programas cualquiera puede cambiarlo.	In ODT is het document niet beveiligd: met andere programma's kan iedereen het wijzigen.
+Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT en todas.	Randen die alleen op de eerste pagina van een sectie staan, of op alle behalve die, worden in ODT op alle pagina's opgeslagen.
+los sonidos al hacer clic se pierden	de geluiden bij klikken gaan verloren
+los párrafos distribuidos de lado a lado quedan justificados	van kant tot kant verdeelde alinea's worden uitgevuld
+los degradados que no salen del centro cambian un poco	kleurverlopen die niet vanuit het midden beginnen veranderen iets
+las líneas y las letras en degradado quedan de un solo color	lijnen en letters met kleurverloop krijgen één kleur
+las líneas dobles o triples quedan sencillas	dubbele of driedubbele lijnen worden enkel
+la opción de no poner fecha, pie y número en las diapositivas de título nuevas se pierde	de optie om datum, voettekst en nummer weg te laten op nieuwe titeldia's gaat verloren
+el color del subrayado se pierde	de kleur van de onderstreping gaat verloren
+el color del lápiz de la presentación se pierde	de penkleur van de presentatie gaat verloren
+el documento ya está protegido	het document is al beveiligd
+el documento no está protegido	het document is niet beveiligd
+el documento está protegido: solo se pueden poner comentarios	het document is beveiligd: alleen opmerkingen zijn toegestaan
+el documento está protegido: solo admite cambios que queden registrados, y este no se registra	het document is beveiligd: alleen bijgehouden wijzigingen zijn toegestaan, en deze wordt niet bijgehouden
+el documento está protegido: los cambios no se pueden aceptar ni rechazar hasta quitar la protección	het document is beveiligd: wijzigingen kunnen pas worden geaccepteerd of geweigerd als de beveiliging is opgeheven
+el documento está protegido: es de solo lectura	het document is beveiligd: het is alleen-lezen
 no hay texto que editar	er is geen tekst om te bewerken
 el cursor no está en un texto que se pueda editar	de cursor staat niet in bewerkbare tekst
 ese campo no se puede borrar aquí	dat veld kan hier niet worden verwijderd
@@ -1037,6 +1070,7 @@ Las tablas con texto alrededor se guardan en su sitio del texto, sin él alreded
 Los cambios de formato registrados se guardan ya aceptados.	Bijgehouden opmaakwijzigingen worden als al geaccepteerd opgeslagen.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Velden die de indeling niet kent, worden opgeslagen als de tekst die ze tonen.
 Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	Formules die LibreOffice niet heeft, worden in ODT opgeslagen als hun resultaat.
+Las referencias a notas que no existen se guardan en ODT como texto.	Verwijzingen naar noten die niet bestaan, worden in ODT als tekst opgeslagen.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Formules die niet alleen in een cel staan, worden in ODT opgeslagen als hun resultaat.
 El espacio entre las celdas de una tabla no se guarda en RTF.	De ruimte tussen de cellen van een tabel wordt niet opgeslagen in RTF.
 algunas transiciones se cambian por un fundido	sommige overgangen worden vervangen door vervagen

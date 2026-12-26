@@ -879,13 +879,16 @@ fn automatic_letters_are_seen_over_what_is_behind() {
     }
     // Shapes, on a page that is dark and on one that is not.
     let boxed = |background| Drawing::Rect { blocks: vec![p("boxed")], background, border: None, margin: [0.; 4], vertical: Vertical::Top, ellipse: false, linked: None };
-    let figure = |c| Drawing::Figure { geometry: "ellipse".into(), background: c, border: None, inside: Some(Box::new(boxed(None))) };
+    let figure = |c| Drawing::Figure { geometry: "ellipse".into(), dash: None, background: c, border: None, inside: Some(Box::new(boxed(None))) };
     let art = |fill| Drawing::Art(Box::new(document::art::Art { geometry: Arc::new(ooxml::xml::Node::read(b"<a:prstGeom xmlns:a='a' prst='rect'/>").unwrap()), rotation: 0., flip: (false, false), fill, line: None, inside: Some(Box::new(boxed(None))), warp: None, letters: Default::default(), effects: None }));
     use document::art::Fill;
     let cases = [
         (boxed(None), [0, 0xFFFFFF]), (boxed(Some(DARK)), [0xFFFFFF; 2]), (boxed(Some(0xFFFFFF)), [0; 2]), (figure(Some(DARK)), [0xFFFFFF; 2]), (figure(None), [0, 0xFFFFFF]),
         (art(Some(Fill::Solid(DARK, 1.))), [0xFFFFFF; 2]), (art(Some(Fill::Solid(DARK, 0.2))), [0, 0xFFFFFF]), (art(None), [0, 0xFFFFFF]),
         (art(Some(Fill::Gradient { stops: vec![(0., 0xFFFFFF, 1.), (1., DARK, 1.)], angle: 0., radial: false })), [0; 2]),
+        (art(Some(Fill::Gradient { stops: vec![(0., 0x4472C4, 1.), (1., DARK, 1.)], angle: 0., radial: false })), [0xFFFFFF; 2]),
+        // By the light it gives, as LibreOffice: the first two are not dark by their levels.
+        (boxed(Some(0x4472C4)), [0xFFFFFF; 2]), (boxed(Some(0x808080)), [0xFFFFFF; 2]), (boxed(Some(0xA0A0A0)), [0; 2]),
     ];
     for (i, (drawing, want)) in cases.into_iter().enumerate() {
         let mut a = para("");
@@ -1032,4 +1035,34 @@ fn marks_of_emphasis() {
         assert!(marks.iter().all(|m| *m > 19. && *m < y), "{k:?} {marks:?}");
     }
     assert!(look(Emphasis::Under).0[0] > look(Emphasis::Dot).0[0] + 10.);
+}
+
+/// `w:display`: the borders only on the first page of the section, or on the others.
+#[test]
+fn borders_of_the_first_page_alone() {
+    let mut d = doc((0..200).map(|i| Block::Paragraph(para(&format!("l{i}")))).collect());
+    d.sections[0].borders = [Some(Side { thickness: 2., color: 0xE6E6FF, style: BorderStyle::Simple, space: 0. }); 4];
+    for (on, seen) in [(None, [true, true]), (Some(true), [true, false]), (Some(false), [false, true])] {
+        d.sections[0].borders_on_first = on;
+        let p = build(&d);
+        assert!(p.len() > 2);
+        let drawn = |i: usize| p[i].commands.iter().any(|o| matches!(o, Command::Rect { color, .. } | Command::Line { color, .. } if *color == 0xE6E6FF));
+        assert_eq!([drawn(0), drawn(1)], seen, "{on:?}");
+        assert_eq!(drawn(2), seen[1]);
+    }
+}
+
+/// A picture as the sign of a list: it takes the place of the text, and it is not an object of it.
+#[test]
+fn the_picture_of_a_bullet() {
+    let mut a = para("uno");
+    let prop = a.end.clone();
+    let drawing = Drawing::Line { thickness: 1., color: 0x123456, rise: false };
+    let o = Object { around: [0.; 4], map: None, alt: String::new(), width: 12., height: 12., anchor: None, drawing };
+    a.mark = Some(Mark { text: "•".into(), picture: Some(Arc::new(o)), number: (0, 0), prop, align: Align::Left, tab: false, space: false });
+    let p = build(&doc(vec![Block::Paragraph(a)])).remove(0);
+    assert!(!p.commands.is_empty());
+    assert!(p.objects.is_empty() && !p.texts.iter().any(|t| t.shape.text.contains('•')));
+    let t = p.texts.iter().find(|t| &*t.shape.text == "uno").unwrap();
+    assert!((t.x - 20. - 12.).abs() < 0.1, "{}", t.x);
 }
