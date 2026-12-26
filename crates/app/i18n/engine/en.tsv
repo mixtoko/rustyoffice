@@ -1078,8 +1078,6 @@ ese control ya no está	that control is no longer there
 La hoja tiene controles que RustyOffice no sabe mover	The sheet has controls that RustyOffice cannot move
 las animaciones no se leen	animations are not read
 algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	some link actions are lost (on mouse over, macros, programs or custom shows)
-Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	The patterns and gradients of the cells are saved in ODS as a plain colour.
-Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	The icons chosen one by one in a conditional format are saved in ODS as those of their set.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	The ranges with permission of a protected sheet are not saved in ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	What can be done in a protected sheet is saved in ODS only in part: not sorting, formatting or the ranges with permission.
 algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	some letters of the PDF are shown, but the file does not say which they are: they cannot be searched or corrected
@@ -1422,3 +1420,12 @@ las letras rellenas con una imagen quedan de un solo color	letters filled with a
 las líneas dobles o triples se guardan, pero otros programas las enseñan sencillas	double or triple lines are saved, but other programs show them as single
 las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	lines and letters with a gradient or a pattern are saved, but other programs show them in a single color
 los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	distributed paragraphs are saved, but other programs show them justified
+Las guías fonéticas de las celdas no se guardan en ODS.	The phonetic guides of the cells are not saved in ODS.
+Las tramas y los degradados de las celdas se guardan, pero otros programas los enseñan como un color liso.	The patterns and gradients of the cells are saved, but other programs show them as a plain colour.
+Los estilos de tabla propios del libro se guardan, pero otros programas enseñan la tabla sin estilo.	The workbook's own table styles are saved, but other programs show the table without a style.
+Los iconos elegidos uno a uno en un formato condicional se guardan, pero otros programas enseñan los de su juego.	The icons chosen one by one in a conditional format are saved, but other programs show those of their set.
+Los rangos con permiso de una hoja protegida se guardan, pero otros programas no los enseñan.	The ranges with permission of a protected sheet are saved, but other programs do not show them.
+Los filtros por icono se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Filters by icon are saved, but other programs do not show them: the rows stay hidden.
+Los filtros por icono no se guardan en ODS: las filas siguen ocultas.	Filters by icon are not saved in ODS: the rows stay hidden.
+Los filtros por un mes o un trimestre de cualquier año se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Filters by a month or a quarter of any year are saved, but other programs do not show them: the rows stay hidden.
+Los filtros como «este mes» o «por encima de la media» se guardan, pero otros programas los enseñan con las fechas o la media de ahora.	Filters such as “this month” or “above average” are saved, but other programs show them with the dates or the average of now.

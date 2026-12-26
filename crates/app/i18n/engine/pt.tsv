@@ -1077,8 +1077,6 @@ ese control ya no está	esse controlo já não existe
 La hoja tiene controles que RustyOffice no sabe mover	A folha tem controlos que o RustyOffice não sabe mover
 las animaciones no se leen	as animações não são lidas
 algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	algumas ações das ligações perdem-se (ao passar o rato, macros, programas ou apresentações personalizadas)
-Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	As tramas e os gradientes das células são guardados em ODS como uma cor lisa.
-Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Os ícones escolhidos um a um num formato condicional são guardados em ODS como os do seu conjunto.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Os intervalos com permissão de uma folha protegida não são guardados em ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	O que se pode fazer numa folha protegida é guardado em ODS só em parte: ordenar, formatar e os intervalos com permissão não.
 algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	algumas letras do PDF veem-se, mas o ficheiro não diz quais são: não se podem procurar nem corrigir
@@ -1421,3 +1419,12 @@ las letras rellenas con una imagen quedan de un solo color	as letras preenchidas
 las líneas dobles o triples se guardan, pero otros programas las enseñan sencillas	as linhas duplas ou triplas são guardadas, mas outros programas mostram-nas simples
 las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	as linhas e as letras com gradiente ou padrão são guardadas, mas outros programas mostram-nas de uma só cor
 los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	os parágrafos distribuídos de um lado ao outro são guardados, mas outros programas mostram-nos justificados
+Las guías fonéticas de las celdas no se guardan en ODS.	Os guias fonéticos das células não são guardados em ODS.
+Las tramas y los degradados de las celdas se guardan, pero otros programas los enseñan como un color liso.	As tramas e os gradientes das células são guardados, mas outros programas mostram-nos como uma cor lisa.
+Los estilos de tabla propios del libro se guardan, pero otros programas enseñan la tabla sin estilo.	Os estilos de tabela próprios do livro são guardados, mas outros programas mostram a tabela sem estilo.
+Los iconos elegidos uno a uno en un formato condicional se guardan, pero otros programas enseñan los de su juego.	Os ícones escolhidos um a um num formato condicional são guardados, mas outros programas mostram os do seu conjunto.
+Los rangos con permiso de una hoja protegida se guardan, pero otros programas no los enseñan.	Os intervalos com permissão de uma folha protegida são guardados, mas outros programas não os mostram.
+Los filtros por icono se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Os filtros por ícone são guardados, mas outros programas não os mostram: as linhas continuam ocultas.
+Los filtros por icono no se guardan en ODS: las filas siguen ocultas.	Os filtros por ícone não são guardados em ODS: as linhas continuam ocultas.
+Los filtros por un mes o un trimestre de cualquier año se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Os filtros por um mês ou um trimestre de qualquer ano são guardados, mas outros programas não os mostram: as linhas continuam ocultas.
+Los filtros como «este mes» o «por encima de la media» se guardan, pero otros programas los enseñan con las fechas o la media de ahora.	Os filtros como «este mês» ou «acima da média» são guardados, mas outros programas mostram-nos com as datas ou a média de agora.

@@ -1057,8 +1057,6 @@ ese control ya no está	dat besturingselement is er niet meer
 La hoja tiene controles que RustyOffice no sabe mover	Het blad heeft besturingselementen die RustyOffice niet kan verplaatsen
 las animaciones no se leen	animaties worden niet gelezen
 algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	sommige acties van koppelingen gaan verloren (bij aanwijzen met de muis, macro's, programma's of aangepaste voorstellingen)
-Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	De patronen en kleurverlopen van de cellen worden in ODS als een effen kleur opgeslagen.
-Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Pictogrammen die een voor een zijn gekozen in een voorwaardelijke opmaak, worden in ODS opgeslagen als die van hun set.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	De bereiken met toestemming van een beveiligd blad worden niet in ODS opgeslagen.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Wat in een beveiligd blad mag, wordt in ODS maar deels opgeslagen: sorteren, opmaken en de bereiken met toestemming niet.
 algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	sommige letters van de PDF zijn zichtbaar, maar het bestand zegt niet welke het zijn: ze kunnen niet worden gezocht of gecorrigeerd
@@ -1401,3 +1399,12 @@ las letras rellenas con una imagen quedan de un solo color	letters die met een a
 las líneas dobles o triples se guardan, pero otros programas las enseñan sencillas	dubbele of driedubbele lijnen worden opgeslagen, maar andere programma's tonen ze enkel
 las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	lijnen en letters met een kleurverloop of patroon worden opgeslagen, maar andere programma's tonen ze in één kleur
 los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	verdeelde alinea's worden opgeslagen, maar andere programma's tonen ze uitgevuld
+Las guías fonéticas de las celdas no se guardan en ODS.	De fonetische hulp van de cellen wordt niet in ODS opgeslagen.
+Las tramas y los degradados de las celdas se guardan, pero otros programas los enseñan como un color liso.	De patronen en kleurverlopen van de cellen worden opgeslagen, maar andere programma's tonen ze als een effen kleur.
+Los estilos de tabla propios del libro se guardan, pero otros programas enseñan la tabla sin estilo.	De eigen tabelstijlen van de werkmap worden opgeslagen, maar andere programma's tonen de tabel zonder stijl.
+Los iconos elegidos uno a uno en un formato condicional se guardan, pero otros programas enseñan los de su juego.	Pictogrammen die een voor een zijn gekozen in een voorwaardelijke opmaak, worden opgeslagen, maar andere programma's tonen die van hun set.
+Los rangos con permiso de una hoja protegida se guardan, pero otros programas no los enseñan.	De bereiken met toestemming van een beveiligd blad worden opgeslagen, maar andere programma's tonen ze niet.
+Los filtros por icono se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Filters op pictogram worden opgeslagen, maar andere programma's tonen ze niet: de rijen blijven verborgen.
+Los filtros por icono no se guardan en ODS: las filas siguen ocultas.	Filters op pictogram worden niet in ODS opgeslagen: de rijen blijven verborgen.
+Los filtros por un mes o un trimestre de cualquier año se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Filters op een maand of kwartaal van een willekeurig jaar worden opgeslagen, maar andere programma's tonen ze niet: de rijen blijven verborgen.
+Los filtros como «este mes» o «por encima de la media» se guardan, pero otros programas los enseñan con las fechas o la media de ahora.	Filters als ‘deze maand’ of ‘boven het gemiddelde’ worden opgeslagen, maar andere programma's tonen ze met de datums of het gemiddelde van nu.

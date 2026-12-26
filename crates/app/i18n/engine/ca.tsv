@@ -1077,8 +1077,6 @@ ese control ya no está	aquest control ja no hi és
 La hoja tiene controles que RustyOffice no sabe mover	El full té controls que RustyOffice no sap moure
 las animaciones no se leen	les animacions no es llegeixen
 algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	algunes accions dels enllaços es perden (en passar-hi el ratolí, macros, programes o presentacions personalitzades)
-Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	Les trames i els degradats de les cel·les es desen en ODS com un color llis.
-Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Les icones triades una a una en un format condicional es desen en ODS com les del seu joc.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Els intervals amb permís d'un full protegit no es desen en ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	El que es pot fer en un full protegit es desa en ODS només en part: ordenar, donar format i els intervals amb permís no.
 algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	algunes lletres del PDF es veuen, però el fitxer no diu quines són: no es poden cercar ni corregir
@@ -1421,3 +1419,12 @@ las letras rellenas con una imagen quedan de un solo color	les lletres emplenade
 las líneas dobles o triples se guardan, pero otros programas las enseñan sencillas	les línies dobles o triples es desen, però altres programes les mostren senzilles
 las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	les línies i les lletres amb degradat o trama es desen, però altres programes les mostren d’un sol color
 los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	els paràgrafs distribuïts de costat a costat es desen, però altres programes els mostren justificats
+Las guías fonéticas de las celdas no se guardan en ODS.	Les guies fonètiques de les cel·les no es desen en ODS.
+Las tramas y los degradados de las celdas se guardan, pero otros programas los enseñan como un color liso.	Les trames i els degradats de les cel·les es desen, però altres programes els mostren com un color llis.
+Los estilos de tabla propios del libro se guardan, pero otros programas enseñan la tabla sin estilo.	Els estils de taula propis del llibre es desen, però altres programes mostren la taula sense estil.
+Los iconos elegidos uno a uno en un formato condicional se guardan, pero otros programas enseñan los de su juego.	Les icones triades una a una en un format condicional es desen, però altres programes mostren les del seu joc.
+Los rangos con permiso de una hoja protegida se guardan, pero otros programas no los enseñan.	Els intervals amb permís d'un full protegit es desen, però altres programes no els mostren.
+Los filtros por icono se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Els filtres per icona es desen, però altres programes no els mostren: les files continuen ocultes.
+Los filtros por icono no se guardan en ODS: las filas siguen ocultas.	Els filtres per icona no es desen en ODS: les files continuen ocultes.
+Los filtros por un mes o un trimestre de cualquier año se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Els filtres per un mes o un trimestre de qualsevol any es desen, però altres programes no els mostren: les files continuen ocultes.
+Los filtros como «este mes» o «por encima de la media» se guardan, pero otros programas los enseñan con las fechas o la media de ahora.	Els filtres com «aquest mes» o «per sobre de la mitjana» es desen, però altres programes els mostren amb les dates o la mitjana d’ara.

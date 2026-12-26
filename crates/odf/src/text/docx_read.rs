@@ -418,6 +418,10 @@ impl L<'_, '_> {
         if let Some(c) = core.and_then(|p| self.xml(&p)) {
             super::properties::read_core(&c, &mut self.doc);
         }
+        let app = self.q.relationships("").values().find(|r| r.kind == "extended-properties").map(|r| r.target.clone());
+        if let Some(c) = app.and_then(|p| self.xml(&p)) {
+            super::properties::read_app(&c, &mut self.doc);
+        }
     }
 
     // ---------- Styles ----------

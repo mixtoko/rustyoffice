@@ -125,38 +125,47 @@ pub(super) fn pivot_words(n: &Node) -> String {
     PIVOT_WORDS.iter().filter_map(kept).collect()
 }
 /// The attributes for the style of a pivot table, and for what is only of Excel.
-pub(super) fn pivot_look(t: &Node) -> String {
+pub(super) fn pivot_look(t: &Node, styles: &[String]) -> String {
     let mut o: String = PIVOT_WORDS.iter().filter_map(|(k, a)| t.attr(a).filter(|v| *a != "indent" || *v != "0").map(|v| format!(" ro:{k}=\"{}\"", escaped(v)))).collect();
     if t.child("extLst").and_then(|e| e.find("pivotTableDefinition")).is_some_and(|x| matches!(x.attr("hideValuesRow"), Some("1" | "true"))) {
         o.push_str(" ro:values-row=\"false\"");
     }
-    o + &pivot_style_name(t)
+    o + &pivot_style_name(t, styles)
 }
-fn pivot_style_name(t: &Node) -> String {
+fn pivot_style_name(t: &Node, styles: &[String]) -> String {
     let Some(i) = t.child("pivotTableStyleInfo") else { return String::new() };
-    let Some(s) = i.attr("name").filter(|s| built_in_pivot(s)) else { return String::new() };
+    let Some(s) = i.attr("name").filter(|s| built_in_pivot(s) || styles.iter().any(|n| n == s)) else { return String::new() };
     let on: Vec<&str> = PIVOT_LOOKS.iter().filter(|(_, k)| matches!(i.attr(k), Some("1" | "true"))).map(|x| x.0).collect();
-    format!(" ro:style=\"{s}\" ro:show=\"{}\"", on.join(" "))
+    format!(" ro:style=\"{}\" ro:show=\"{}\"", escaped(s), on.join(" "))
 }
 /// The element for it. In a file of another program the cells already have the look it gives them.
-pub(super) fn pivot_style(n: &Node) -> String {
-    let name = n.attr("style").filter(|s| built_in_pivot(s));
+pub(super) fn pivot_style(n: &Node, styles: &std::collections::HashSet<String>) -> String {
+    let name = n.attr("style").filter(|s| built_in_pivot(s) || styles.contains(*s));
     let on = |k: &str| match (name, n.attr("show")) {
         (Some(_), Some(v)) => v.split(' ').any(|x| x == k),
         _ => k.ends_with("headers"),
     };
-    let name = name.map(|s| format!(" name=\"{s}\"")).unwrap_or_default();
+    let name = name.map(|s| format!(" name=\"{}\"", escaped(s))).unwrap_or_default();
     let shown: String = PIVOT_LOOKS.iter().map(|(k, a)| format!(" {a}=\"{}\"", on(k) as u8)).collect();
     format!("<pivotTableStyleInfo{name}{shown} showLastColumn=\"1\"/>")
 }
 
+/// What is said of a table to who does not see it.
+const ALT: [(&str, &str); 2] = [("ro:alt", "altText"), ("ro:alt-summary", "altTextSummary")];
 /// The attributes and the elements for the range of a `table` part.
-pub(super) fn odf(t: &Node) -> (String, String) {
+pub(super) fn odf(t: &Node, styles: &[String]) -> (String, String) {
     let info = t.child("tableStyleInfo");
     let on: Vec<&str> = LOOKS.iter().filter(|(_, k)| info.is_some_and(|i| matches!(i.attr(k), Some("1" | "true")))).map(|x| x.0).collect();
     let mut a = format!(" ro:table=\"{}\"", on.join(" "));
-    if let Some(s) = info.and_then(|i| i.attr("name")).filter(|s| built_in(s)) {
-        a.push_str(&format!(" ro:style=\"{s}\""));
+    if let Some(s) = info.and_then(|i| i.attr("name")).filter(|s| built_in(s) || styles.iter().any(|n| n == s)) {
+        a.push_str(&format!(" ro:style=\"{}\"", escaped(s)));
+    }
+    if let Some(x) = t.child("extLst").and_then(|e| e.find("table")) {
+        for (k, n) in ALT {
+            if let Some(v) = x.attr(n).filter(|v| !v.is_empty()) {
+                a.push_str(&format!(" {k}=\"{}\"", escaped(v)));
+            }
+        }
     }
     if let Some(s) = t.attr("comment").filter(|s| !s.is_empty()) {
         a.push_str(&format!(" ro:comment=\"{}\"", escaped(s)));
@@ -181,20 +190,27 @@ pub(super) struct Kept<'a> {
     pub look: Option<String>,
     /// Attributes for the root of the part.
     pub root: String,
+    /// What goes in its extension.
+    pub alt: String,
+    pub filter: crate::slides::ppt_kept::Own,
     pub columns: Vec<&'a Node>,
 }
 impl<'a> Kept<'a> {
-    pub fn read(b: &'a Node) -> Kept<'a> {
-        let Some(t) = b.attr("ro:table") else { return Kept::default() };
+    /// `styles`: those of the workbook.
+    pub fn read(b: &'a Node, styles: &std::collections::HashSet<String>) -> Kept<'a> {
+        let filter = super::excel_kept::filter(b);
+        let Some(t) = b.attr("ro:table") else { return Kept { filter, ..Default::default() } };
         let mut look = String::from("<tableStyleInfo");
-        if let Some(s) = b.attr("ro:style").filter(|s| built_in(s)) {
-            look.push_str(&format!(" name=\"{s}\""));
+        if let Some(s) = b.attr("ro:style").filter(|s| built_in(s) || styles.contains(*s)) {
+            look.push_str(&format!(" name=\"{}\"", escaped(s)));
         }
         for (k, x) in LOOKS {
             look.push_str(&format!(" {x}=\"{}\"", t.split(' ').any(|w| w == k) as u8));
         }
         look.push_str("/>");
-        Kept { look: Some(look), root: b.attr("ro:comment").map(|c| format!(" comment=\"{}\"", escaped(c))).unwrap_or_default(), columns: b.children.iter().filter(|c| c.is("column")).collect() }
+        let alt: String = ALT.iter().filter_map(|(k, n)| b.attr(k).map(|v| format!(" {n}=\"{}\"", escaped(v)))).collect();
+        let alt = if alt.is_empty() { alt } else { format!("<ext uri=\"{{504A1905-F514-4f6f-8877-14C23A59335A}}\" xmlns:x14=\"{}\"><x14:table{alt}/></ext>", super::data_bars::X14) };
+        Kept { alt, filter, look: Some(look), root: b.attr("ro:comment").map(|c| format!(" comment=\"{}\"", escaped(c))).unwrap_or_default(), columns: b.children.iter().filter(|c| c.is("column")).collect() }
     }
     /// The name of a column, if the header still says the same.
     pub fn name(&self, k: usize, header: &str) -> Option<String> {

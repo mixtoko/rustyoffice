@@ -19,6 +19,7 @@ mod books;
 mod sources;
 mod changes;
 mod cell_kept;
+mod excel_kept;
 mod page_kept;
 mod logos;
 mod controls;

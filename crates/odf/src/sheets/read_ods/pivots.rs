@@ -663,7 +663,7 @@ impl Ods {
             }
             o.push_str("</dataFields>");
         }
-        o += &super::super::tables_kept::pivot_style(n);
+        o += &super::super::tables_kept::pivot_style(n, &self.own_tables.names);
         if !tops.is_empty() {
             let _ = write!(o, "<filters count=\"{}\">{}</filters>", tops.len(), tops.concat());
         }

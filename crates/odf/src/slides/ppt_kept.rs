@@ -11,17 +11,19 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 
 /// One element: which of its attributes are kept, which of its children go whole, and which are looked into.
-pub(super) struct Rule {
-    name: &'static str,
-    attrs: &'static [&'static str],
-    whole: &'static [&'static str],
-    inside: &'static [&'static Rule],
+pub(crate) struct Rule {
+    pub name: &'static str,
+    pub attrs: &'static [&'static str],
+    pub whole: &'static [&'static str],
+    pub inside: &'static [&'static Rule],
     /// It says how something is, and does not make it: without it there, there is nothing to say.
-    there: bool,
+    pub there: bool,
     /// The order of its children in the file. One that is not here goes where it was.
-    order: &'static [&'static str],
+    pub order: &'static [&'static str],
+    /// What some of its attributes say when nobody says it.
+    pub usual: &'static [(&'static str, &'static [&'static str])],
 }
-const NONE: Rule = Rule { name: "", attrs: &[], whole: &[], inside: &[], there: false, order: &[] };
+pub(crate) const NONE: Rule = Rule { name: "", attrs: &[], whole: &[], inside: &[], there: false, order: &[], usual: &[] };
 
 const FILLS: [&str; 6] = ["a:noFill", "a:solidFill", "a:gradFill", "a:blipFill", "a:pattFill", "a:grpFill"];
 /// Children of which there is only one.
@@ -78,7 +80,7 @@ static BOTTOM: Rule = Rule { name: "a:lnB", ..SIDE };
 
 static PATH: Rule = Rule { name: "a:path", attrs: &["path"], whole: &["a:fillToRect"], there: true, ..NONE };
 static LINEAR: Rule = Rule { name: "a:lin", attrs: &["scaled"], there: true, ..NONE };
-static GRADIENT: Rule = Rule { name: "a:gradFill", attrs: &["flip", "rotWithShape"], whole: &["a:tileRect"], inside: &[&PATH, &LINEAR], there: true, order: &["a:gsLst", "a:lin", "a:path", "a:tileRect"] };
+static GRADIENT: Rule = Rule { name: "a:gradFill", attrs: &["flip", "rotWithShape"], whole: &["a:tileRect"], inside: &[&PATH, &LINEAR], there: true, order: &["a:gsLst", "a:lin", "a:path", "a:tileRect"], ..NONE };
 const IN_BLIP: &[&str] = &[
     "a:alphaBiLevel", "a:alphaCeiling", "a:alphaFloor", "a:alphaInv", "a:alphaMod", "a:alphaModFix", "a:alphaRepl", "a:biLevel", "a:blur", "a:clrChange", "a:clrRepl", "a:duotone", "a:fillOverlay", "a:grayscl", "a:hsl", "a:lum",
     "a:tint", "a:extLst",
@@ -90,7 +92,7 @@ static BLIP: Rule = Rule {
     order: IN_BLIP,
     ..NONE
 };
-const PICTURE: Rule = Rule { name: "a:blipFill", attrs: &["dpi", "rotWithShape"], whole: &["a:tile", "a:stretch"], inside: &[&BLIP], there: true, order: &["a:blip", "a:srcRect", "a:tile", "a:stretch"] };
+const PICTURE: Rule = Rule { name: "a:blipFill", attrs: &["dpi", "rotWithShape"], whole: &["a:tile", "a:stretch"], inside: &[&BLIP], there: true, order: &["a:blip", "a:srcRect", "a:tile", "a:stretch"], ..NONE };
 static FILLED: Rule = PICTURE;
 /// That of a picture: what is seen of it is known.
 static OF_PICTURE: Rule = Rule { name: "p:blipFill", whole: &[], ..PICTURE };
@@ -117,7 +119,7 @@ static NV_FRAME: Rule = Rule { name: "p:nvGraphicFramePr", inside: &[&NAMED, &IS
 const IN_SHAPE: &[&str] = &[
     "a:xfrm", "a:custGeom", "a:prstGeom", "a:noFill", "a:solidFill", "a:gradFill", "a:blipFill", "a:pattFill", "a:grpFill", "a:ln", "a:effectLst", "a:effectDag", "a:scene3d", "a:sp3d", "a:extLst",
 ];
-static DRAWN: Rule = Rule { name: "p:spPr", attrs: &["bwMode"], whole: &["a:solidFill", "a:grpFill", "a:effectLst", "a:scene3d", "a:sp3d"], inside: &[&GRADIENT, &FILLED, &LINE], there: true, order: IN_SHAPE };
+static DRAWN: Rule = Rule { name: "p:spPr", attrs: &["bwMode"], whole: &["a:solidFill", "a:grpFill", "a:effectLst", "a:scene3d", "a:sp3d"], inside: &[&GRADIENT, &FILLED, &LINE], there: true, order: IN_SHAPE, ..NONE };
 static DRAWN_PICTURE: Rule = Rule { whole: &["a:custGeom", "a:solidFill", "a:grpFill", "a:effectLst", "a:scene3d", "a:sp3d"], inside: &[&GRADIENT, &FILLED, &LINE], name: "p:spPr", ..DRAWN_OF };
 static DRAWN_GROUP: Rule = Rule { name: "p:grpSpPr", whole: &["a:solidFill", "a:gradFill", "a:pattFill", "a:grpFill", "a:effectLst", "a:scene3d"], ..DRAWN_OF };
 const DRAWN_OF: Rule = Rule { attrs: &["bwMode"], there: true, order: IN_SHAPE, ..NONE };
@@ -146,11 +148,11 @@ pub(super) static CELL: Rule = Rule {
     attrs: &["anchorCtr", "horzOverflow"],
     whole: &["a:lnTlToBr", "a:lnBlToTr", "a:cell3D", "a:solidFill"],
     inside: &[&LEFT, &RIGHT, &TOP, &BOTTOM, &GRADIENT, &FILLED],
-    there: false,
     #[rustfmt::skip]
     order: &[
         "a:lnL", "a:lnR", "a:lnT", "a:lnB", "a:lnTlToBr", "a:lnBlToTr", "a:cell3D", "a:noFill", "a:solidFill", "a:gradFill", "a:blipFill", "a:pattFill", "a:grpFill", "a:headers", "a:extLst",
     ],
+    ..NONE
 };
 pub(super) static SLIDE: Rule = Rule { name: "p:sld", attrs: &["showMasterPhAnim"], ..NONE };
 pub(super) static MASTER: Rule = Rule {
@@ -210,7 +212,7 @@ fn attr_wanted(rule: &Rule, x: &Node, n: &str, v: &str) -> bool {
         ("a:lin", "scaled") => x.num::<i64>("ang").is_some_and(|a| a % 5_400_000 != 0),
         // A paragraph may say it because its level does not.
         ("a:pPr", _) if x.is("pPr") => true,
-        (r, _) => !USUAL.contains(&(r, n, v)),
+        (r, _) => !USUAL.contains(&(r, n, v)) && !rule.usual.iter().any(|u| u.0 == n && u.1.contains(&v)),
     }
 }
 /// Whether the model has not this already.
@@ -237,6 +239,10 @@ fn wanted(parent: &Node, x: &Node) -> bool {
         "tileRect" => x.attributes().next().is_some(),
         "prstDash" => x.attr("val") != Some("solid"),
         "sp3d" => !x.children.is_empty() || x.attributes().next().is_some(),
+        "tabColor" => x.attr("theme").is_some(),
+        // That of one cell is known.
+        "selection" => x.attr("sqref").is_some_and(|r| r.contains([' ', ':'])),
+        "functionGroups" => !x.children.is_empty(),
         "penClr" => !x.children.iter().all(|c| matches!((&*c.name, c.attr("val")), ("prstClr", Some("red")) | ("srgbClr", Some("FF0000" | "ff0000")))),
         _ => true,
     }
@@ -244,8 +250,11 @@ fn wanted(parent: &Node, x: &Node) -> bool {
 fn plain(n: &str) -> bool {
     !n.is_empty() && n.bytes().all(|b| b.is_ascii_alphanumeric())
 }
+fn fits(v: &str) -> bool {
+    v.len() <= MAX_VALUE && !v.contains(char::is_control)
+}
 fn write_attr(o: &mut String, n: &str, v: &str) {
-    if v.len() <= MAX_VALUE && !v.contains(char::is_control) {
+    if fits(v) {
         let _ = write!(o, " {n}=\"{}\"", xml_escape(v));
     }
 }
@@ -256,10 +265,11 @@ fn copy(tag: &str, x: &Node, deep: usize, o: &mut String) -> bool {
     }
     let _ = write!(o, "<{tag}");
     for (n, v) in x.attributes().take(40) {
-        if n.starts_with("xmlns") {
+        // The number that Excel gives to each thing it writes says nothing.
+        if n.starts_with("xmlns") || n.starts_with("xr") && n.ends_with(":uid") {
             continue;
         }
-        if !plain(n) {
+        if !plain(n) || !fits(v) {
             return false;
         }
         write_attr(o, n, v);
@@ -270,7 +280,8 @@ fn copy(tag: &str, x: &Node, deep: usize, o: &mut String) -> bool {
         return o.len() <= MAX_ONE;
     }
     o.push('>');
-    if !inside.clone().all(|c| copy(&format!("a:{}", c.name), c, deep + 1, o)) {
+    let of = if tag.contains(':') { "a:" } else { "" };
+    if !inside.clone().all(|c| copy(&format!("{of}{}", c.name), c, deep + 1, o)) {
         return false;
     }
     let _ = write!(o, "</{tag}>");
@@ -341,7 +352,7 @@ pub(super) fn from_pptx(rule: &Rule, x: &Node, leads: Leads) -> Own {
     (take(rule, rule.name, x, leads, &mut o) && o.len() <= MAX_ALL).then(|| o.into())
 }
 /// The same without links inside.
-pub(super) fn of(rule: &Rule, x: Option<&Node>) -> Own {
+pub(crate) fn of(rule: &Rule, x: Option<&Node>) -> Own {
     from_pptx(rule, x?, &mut |_| None)
 }
 /// Of any object of a slide. One that is the place of a text cannot be grouped, and that is not said.
@@ -360,7 +371,7 @@ fn read(s: &str) -> Option<Node> {
     Node::read(whole.as_bytes()).ok()?.children.into_iter().next()
 }
 /// Of the attribute of an ODP, which can say anything.
-pub(super) fn from_odf(rule: &Rule, s: Option<&str>) -> Own {
+pub(crate) fn from_odf(rule: &Rule, s: Option<&str>) -> Own {
     let x = read(s?)?;
     (&*x.name == local(rule.name)).then(|| from_pptx(rule, &x, &mut |h| h.attributes().find(|a| a.0 == TO).map(|a| a.1.to_string())))?
 }
@@ -412,7 +423,7 @@ fn written(tag: &str) -> impl Iterator<Item = (&str, &str)> {
 fn slot(n: &str) -> &str {
     ONE_OF.iter().find(|v| v.contains(&n)).map_or(n, |v| v[0])
 }
-type Link<'f> = &'f mut dyn FnMut(&str) -> Option<String>;
+pub(crate) type Link<'f> = &'f mut dyn FnMut(&str) -> Option<String>;
 /// `piece` with what `more` says. `link` writes the one that leads there; with `kept` nothing is written yet, and those of `more` go as they are.
 fn merge(piece: &str, more: &str, rule: &Rule, kept: bool, link: Link) -> String {
     let (end, of) = (tag_end(piece), tag_end(more));
@@ -460,7 +471,7 @@ fn merge(piece: &str, more: &str, rule: &Rule, kept: bool, link: Link) -> String
     o
 }
 /// Puts it over the element that is written from there on. `link` makes the element of a link, with its relationship.
-pub(super) fn put(rule: &Rule, own: &Own, start: usize, o: &mut String, link: Link) {
+pub(crate) fn put(rule: &Rule, own: &Own, start: usize, o: &mut String, link: Link) {
     let Some(own) = own else { return };
     let written = o.split_off(start);
     let mut s = merge(&written, own, rule, false, link);

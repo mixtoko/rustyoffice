@@ -1057,8 +1057,6 @@ ese control ya no está	ese control xa non está
 La hoja tiene controles que RustyOffice no sabe mover	A folla ten controis que RustyOffice non sabe mover
 las animaciones no se leen	as animacións non se len
 algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	algunhas accións das ligazóns pérdense (ao pasar o rato, macros, programas ou presentacións personalizadas)
-Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	As tramas e os degradados das celas gárdanse en ODS como unha cor lisa.
-Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	As iconas elixidas unha a unha nun formato condicional gárdanse en ODS como as do seu xogo.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Os intervalos con permiso dunha folla protexida non se gardan en ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	O que se pode facer nunha folla protexida gárdase en ODS só en parte: ordenar, dar formato e os intervalos con permiso non.
 algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	algunhas letras do PDF vense, pero o ficheiro non di cales son: non se poden buscar nin corrixir
@@ -1401,3 +1399,12 @@ las letras rellenas con una imagen quedan de un solo color	as letras enchidas cu
 las líneas dobles o triples se guardan, pero otros programas las enseñan sencillas	as liñas dobres ou triplas gárdanse, pero outros programas amósanas sinxelas
 las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	as liñas e as letras en degradado ou con trama gárdanse, pero outros programas amósanas dunha soa cor
 los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	os parágrafos distribuídos de lado a lado gárdanse, pero outros programas amósanos xustificados
+Las guías fonéticas de las celdas no se guardan en ODS.	As guías fonéticas das celas non se gardan en ODS.
+Las tramas y los degradados de las celdas se guardan, pero otros programas los enseñan como un color liso.	As tramas e os degradados das celas gárdanse, pero outros programas amósanos como unha cor lisa.
+Los estilos de tabla propios del libro se guardan, pero otros programas enseñan la tabla sin estilo.	Os estilos de táboa propios do libro gárdanse, pero outros programas amosan a táboa sen estilo.
+Los iconos elegidos uno a uno en un formato condicional se guardan, pero otros programas enseñan los de su juego.	As iconas elixidas unha a unha nun formato condicional gárdanse, pero outros programas amosan as do seu xogo.
+Los rangos con permiso de una hoja protegida se guardan, pero otros programas no los enseñan.	Os intervalos con permiso dunha folla protexida gárdanse, pero outros programas non os amosan.
+Los filtros por icono se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Os filtros por icona gárdanse, pero outros programas non os amosan: as filas seguen ocultas.
+Los filtros por icono no se guardan en ODS: las filas siguen ocultas.	Os filtros por icona non se gardan en ODS: as filas seguen ocultas.
+Los filtros por un mes o un trimestre de cualquier año se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Os filtros por un mes ou un trimestre de calquera ano gárdanse, pero outros programas non os amosan: as filas seguen ocultas.
+Los filtros como «este mes» o «por encima de la media» se guardan, pero otros programas los enseñan con las fechas o la media de ahora.	Os filtros como «este mes» ou «por riba da media» gárdanse, pero outros programas amósanos coas datas ou a media de agora.

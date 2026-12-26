@@ -35,9 +35,54 @@ pub fn to_odf(r: &Rect) -> String {
 /// say its least, each time that it opens it. `Note` is the style that it has for all of them. It is not
 /// in the file: Calc does not open one with a common style of shapes and no default one, and with a
 /// default one the next shape drawn there would be another.
-pub fn style(name: &str, height: f64) -> String {
-    let least = super::short((height / 72. * 2.54 - 0.2).max(0.));
-    format!("<style:style style:name=\"{name}\" style:family=\"graphic\" style:parent-style-name=\"Note\"><style:graphic-properties fo:min-height=\"{least}cm\"/></style:style>")
+pub fn style(name: &str, height: Option<f64>, paint: &str) -> String {
+    let least = height.map(|h| format!(" fo:min-height=\"{}cm\"", super::short((h / 72. * 2.54 - 0.2).max(0.)))).unwrap_or_default();
+    format!("<style:style style:name=\"{name}\" style:family=\"graphic\" style:parent-style-name=\"Note\"><style:graphic-properties{least}{paint}/></style:style>")
+}
+
+/// How a note looks, besides its letters.
+#[derive(Default)]
+pub struct Look {
+    /// Attributes of its style: what it is painted of.
+    pub paint: String,
+    /// Its own ones: how its text is aligned and whether it is locked, which ODF does not say.
+    pub said: String,
+}
+/// What is said of a note in its VML: the element, the attribute here and its values.
+const SAID: [(&str, &str, &[&str]); 4] = [
+    ("Locked", "ro:locked", &["False"]),
+    ("LockText", "ro:lock-text", &["False"]),
+    ("TextHAlign", "ro:text-align", &["Center", "Right", "Justify", "Distributed"]),
+    ("TextVAlign", "ro:vertical-align", &["Center", "Bottom", "Justify", "Distributed"]),
+];
+/// The colours of the notes of Excel and of LibreOffice.
+const USUAL: [&str; 2] = ["ffffe1", "ffffc0"];
+fn paint(v: &str) -> Option<String> {
+    super::color_hex(v.split(' ').next()?).map(|c| c.to_lowercase()).filter(|c| !USUAL.contains(&c.as_str()))
+}
+/// The notes of a VML drawing that do not look as the usual ones.
+pub fn looks_of_vml(n: &Node, into: &mut std::collections::BTreeMap<(u32, u32), Look>) {
+    n.walk(&mut |s| {
+        let Some(d) = s.child("ClientData").filter(|d| s.is("shape") && d.attr("ObjectType") == Some("Note")) else { return };
+        let number = |k: &str| d.child(k).and_then(|n| n.text.trim().parse::<u32>().ok());
+        let (Some(f), Some(c)) = (number("Row"), number("Column")) else { return };
+        let mut l = Look { paint: s.attr("fillcolor").and_then(paint).map(|c| format!(" draw:fill=\"solid\" draw:fill-color=\"#{c}\"")).unwrap_or_default(), ..Default::default() };
+        for (e, a, values) in SAID {
+            let v = d.child(e).map(|x| x.text.trim());
+            if let Some(v) = values.iter().find(|x| v == Some(x)) {
+                l.said.push_str(&format!(" {a}=\"{v}\""));
+            }
+        }
+        if !l.paint.is_empty() || !l.said.is_empty() {
+            into.insert((f, c), l);
+        }
+    });
+}
+/// The same from an `office:annotation` and the attributes of its style: the colour, and the elements of its VML.
+pub fn look_of_odf(n: &Node, style: Option<&Node>) -> (Option<String>, String) {
+    let fill = style.filter(|s| s.attr("fill") != Some("none")).and_then(|s| s.attr("fill-color")).and_then(paint);
+    let said = SAID.iter().filter_map(|(e, a, values)| n.attr(a).filter(|v| values.contains(v)).map(|v| format!("<x:{e}>{v}</x:{e}>"))).collect();
+    (fill, said)
 }
 
 /// The place in the `style` of a VML shape, and its anchor. `at` gives the column and the row of a

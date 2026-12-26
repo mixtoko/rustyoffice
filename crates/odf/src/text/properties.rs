@@ -4,18 +4,21 @@ use super::model::Doc;
 use std::fmt::Write;
 
 /// Name in `docProps/core.xml` and in `office:meta`. The title and the author go apart.
-const CORE: [(&str, &str); 8] = [
+const CORE: [(&str, &str); 9] = [
     ("dc:subject", "dc:subject"),
     ("cp:keywords", "meta:keyword"),
     ("dc:description", "dc:description"),
     ("cp:lastModifiedBy", "dc:creator"),
     ("dcterms:created", "meta:creation-date"),
     ("dcterms:modified", "dc:date"),
+    ("cp:lastPrinted", "meta:print-date"),
     ("cp:revision", "meta:editing-cycles"),
     ("dc:language", "dc:language"),
 ];
 /// Not in ODF: LibreOffice keeps the first one among those of the user, with that name.
-const OTHERS: [(&str, &str); 2] = [("cp:category", "Category"), ("cp:contentStatus", "ContentStatus")];
+/// Those of `app:` are in `docProps/app.xml`.
+const OTHERS: [(&str, &str); 6] =
+    [("cp:category", "Category"), ("cp:contentStatus", "ContentStatus"), ("cp:version", "DocumentVersion"), ("app:Company", "Company"), ("app:Manager", "Manager"), ("app:HyperlinkBase", "HyperlinkBase")];
 const MAX: usize = 32_000;
 
 fn put(d: &mut Doc, k: &'static str, v: &str) {
@@ -25,7 +28,7 @@ fn put(d: &mut Doc, k: &'static str, v: &str) {
     }
 }
 fn is_date(k: &str) -> bool {
-    k.starts_with("dcterms:")
+    k.starts_with("dcterms:") || k == "cp:lastPrinted"
 }
 /// `2024-01-02T03:04:05`, without fractions or time zone.
 fn date(v: &str) -> Option<&str> {
@@ -48,14 +51,37 @@ fn read_docx(core: &E, d: &mut Doc) {
 fn docx(d: &Doc) -> String {
     let mut o = String::new();
     for (k, v) in &d.core {
+        if k.starts_with("app:") {
+            continue;
+        }
         if !is_date(k) {
             let _ = write!(o, "<{k}>{}</{k}>", xml_escape(v));
         } else if let Some(v) = date(v) {
             let v = if v.len() == 10 { format!("{v}T00:00:00") } else { v.to_string() };
-            let _ = write!(o, "<{k} xsi:type=\"dcterms:W3CDTF\">{v}Z</{k}>");
+            let kind = if k.starts_with("dcterms:") { " xsi:type=\"dcterms:W3CDTF\"" } else { "" };
+            let _ = write!(o, "<{k}{kind}>{v}Z</{k}>");
         }
     }
     o
+}
+/// Of `docProps/app.xml`.
+pub fn read_app(c: &E, d: &mut Doc) {
+    for (k, _) in OTHERS {
+        if let Some(x) = k.strip_prefix("app:").and_then(|n| c.elems().find(|x| x.n.rsplit(':').next() == Some(n))) {
+            put(d, k, &x.text());
+        }
+    }
+}
+/// What goes in `docProps/app.xml`.
+pub fn app(d: &Doc) -> String {
+    d.core.iter().filter_map(|(k, v)| k.strip_prefix("app:").map(|k| format!("<{k}>{}</{k}>", xml_escape(v)))).collect()
+}
+pub const APP: &str = "docProps/app.xml";
+pub const APP_TYPE: &str = "application/vnd.openxmlformats-officedocument.extended-properties+xml";
+pub const APP_REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties";
+/// That part, with those elements.
+pub fn app_xml(inside: &str) -> String {
+    format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Properties xmlns=\"http://schemas.openxmlformats.org/officeDocument/2006/extended-properties\"><Application>RustyOffice</Application>{inside}</Properties>")
 }
 fn read_odt(meta: &E, d: &mut Doc) {
     for (k, odf) in CORE {
@@ -97,16 +123,19 @@ const CORE_REL: &str = "http://schemas.openxmlformats.org/package/2006/relations
 impl Data {
     pub fn of_package(q: &mut ooxml::Package) -> Data {
         let own = ooxml::custom::read(q);
-        Data::of_core(q.part("docProps/core.xml").ok().as_deref(), own)
+        Data::of_core(q.part("docProps/core.xml").ok().as_deref(), q.part(APP).ok().as_deref(), own)
     }
-    /// From `docProps/core.xml` and `docProps/custom.xml`.
-    pub fn of_parts(core: Option<&[u8]>, own: Option<&[u8]>) -> Data {
-        Data::of_core(core, own.and_then(|b| ooxml::xml::Node::read(b).ok()).map(|n| ooxml::custom::from_node(&n)).unwrap_or_default())
+    /// From `docProps/core.xml`, `docProps/app.xml` and `docProps/custom.xml`.
+    pub fn of_parts(core: Option<&[u8]>, app: Option<&[u8]>, own: Option<&[u8]>) -> Data {
+        Data::of_core(core, app, own.and_then(|b| ooxml::xml::Node::read(b).ok()).map(|n| ooxml::custom::from_node(&n)).unwrap_or_default())
     }
-    fn of_core(core: Option<&[u8]>, properties: Vec<ooxml::custom::Property>) -> Data {
+    fn of_core(core: Option<&[u8]>, app: Option<&[u8]>, properties: Vec<ooxml::custom::Property>) -> Data {
         let mut d = Doc { properties, ..Default::default() };
         if let Some(c) = core.and_then(|b| super::dom::read(b).ok()) {
             read_core(&c, &mut d);
+        }
+        if let Some(c) = app.and_then(|b| super::dom::read(b).ok()) {
+            read_app(&c, &mut d);
         }
         Data(d)
     }
@@ -131,12 +160,16 @@ impl Data {
     pub fn odf(&self) -> String {
         meta(&self.0)
     }
+    /// What goes in `docProps/app.xml`.
+    pub fn app(&self) -> String {
+        app(&self.0)
+    }
     /// Path, content type, relationship and content of each part of an OOXML.
     pub fn parts(&self) -> Vec<(&'static str, &'static str, &'static str, String)> {
         use ooxml::custom;
         let d = &self.0;
         let mut v = vec![];
-        if d.title.is_some() || d.author.is_some() || !d.core.is_empty() {
+        if d.title.is_some() || d.author.is_some() || d.core.iter().any(|k| !k.0.starts_with("app:")) {
             v.push(("docProps/core.xml", CORE_TYPE, CORE_REL, core(d)));
         }
         if !d.properties.is_empty() {

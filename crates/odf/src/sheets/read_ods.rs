@@ -4,6 +4,8 @@
 //! parts (styles, settings, validations, comments) are read as a tree.
 use ooxml::form_controls as fc;
 use ooxml::light_sort::LightSort as _;
+use super::excel_kept;
+use crate::slides::ppt_kept::Own;
 use super::{cell, col_letters, color_hex, color_said, short, days, xml_escape, escaped, formulas, numbers, push_num, points};
 use crate::{Converted, ConvResult};
 use ooxml::xml::{unescape, unescape_into, local, Ev, Reader, Node};
@@ -355,6 +357,11 @@ struct Ods {
     cut: bool,
     /// `workbookProtection`, when the structure is protected.
     structure: Option<String>,
+    /// What only Excel says of the workbook, its styles of table and the two fonts of its theme.
+    own_book: Own,
+    own_tables: excel_kept::TableStyles,
+    theme_fonts: [String; 2],
+    read_only: bool,
 
     sheets: Vec<Sheet>,
     sheet_names: crate::names::Names,
@@ -525,6 +532,12 @@ struct Col {
     folded: bool,
 }
 
+/// How a note looks: its text, if its letters are of several kinds, its colour and what goes in its VML.
+struct NoteLook {
+    letters: Option<String>,
+    paint: Option<String>,
+    said: String,
+}
 #[derive(Default)]
 struct Sheet {
     name: String,
@@ -555,6 +568,9 @@ struct Sheet {
     links: Vec<(u32, u32, (String, Option<String>))>,
     /// (row, column, author, text, visible, its box)
     comments: Vec<(u32, u32, String, String, bool, Option<super::notes::Rect>)>,
+    note_looks: HashMap<(u32, u32), NoteLook>,
+    /// What only Excel says of it: before the cells and after them.
+    own: (Own, Own),
     /// The ones with answers of those, with the name of who wrote the note.
     threads: std::collections::BTreeMap<(u32, u32), (super::threads::Thread, String)>,
     sources: Vec<((u32, u32), super::sources::Source)>,
@@ -1001,14 +1017,14 @@ const KEYS: &[(&str, &[&str])] = &[
         "table-cell-properties",
         &[
             "background-color", "border", "border-left", "border-right", "border-top", "border-bottom", "diagonal-tl-br", "diagonal-bl-tr",
-            "wrap-option", "vertical-align", "rotation-angle", "rotation-align", "direction", "shrink-to-fit", "cell-protect", "text-align-source", "repeat-content", "vertical-justify", "ro:slanted",
+            "wrap-option", "vertical-align", "rotation-angle", "rotation-align", "direction", "shrink-to-fit", "cell-protect", "text-align-source", "repeat-content", "vertical-justify", "ro:slanted", "ro:fill", "ro:quoted",
             "padding", "padding-left", "padding-right",
         ],
     ),
     ("paragraph-properties", &["text-align", "margin-left", "text-justify", "writing-mode", "ro:across", "ro:justify-last-line"]),
     (
         "text-properties",
-        &["font-name", "font-family", "font-size", "font-weight", "font-style", "color", "text-underline-style", "text-underline-type", "ro:underline", "text-line-through-style", "text-position", "text-outline", "text-shadow"],
+        &["font-name", "font-family", "font-size", "font-weight", "font-style", "color", "text-underline-style", "text-underline-type", "ro:underline", "text-line-through-style", "text-position", "text-outline", "text-shadow", "ro:font", "ro:color"],
     ),
 ];
 
@@ -1240,8 +1256,10 @@ impl Ods {
 
     fn settings(&mut self, t: &Node) {
         self.custom_views = super::custom_views::Kept::read(t);
-        let auto = t.all_items("config-item-set").find(|s| s.attr("name") == Some("ooo:configuration-settings")).and_then(|s| s.all_items("config-item").find(|i| i.attr("name") == Some("AutoCalculate")));
-        if auto.is_some_and(|i| i.text.trim() == "false") {
+        let whole = t.all_items("config-item-set").find(|s| s.attr("name") == Some("ooo:configuration-settings"));
+        let of_whole = |k: &str, v: &str| whole.and_then(|s| s.all_items("config-item").find(|i| i.attr("name") == Some(k))).is_some_and(|i| i.text.trim() == v);
+        self.read_only = of_whole("LoadReadonly", "true");
+        if of_whole("AutoCalculate", "false") {
             self.calculation.push_str(" calcMode=\"manual\"");
         }
         let Some(v) = t.all_items("config-item-set").find(|s| s.attr("name") == Some("ooo:view-settings")) else { return };
@@ -1306,6 +1324,13 @@ impl Ods {
             let k = |n: &str| l.attr(n).map(|x| x.into_owned());
             let c = super::protection::xlsx_keys(k("table:protection-key").as_deref(), k("table:protection-key-digest-algorithm").as_deref(), k("loext:protection-key-digest-algorithm-2").as_deref(), true);
             self.structure = Some(format!("<workbookProtection{c} lockStructure=\"1\"/>"));
+        }
+        self.own_book = l.attr("ro:excel").and_then(|s| excel_kept::read(&excel_kept::WORKBOOK, Some(&s)));
+        if let Some(s) = l.attr("ro:table-styles") {
+            self.own_tables = excel_kept::TableStyles::read(&s, &mut self.x.dxfs);
+        }
+        if let Some((a, b)) = l.attr("ro:theme-fonts").as_deref().and_then(|s| s.split_once(';')).filter(|f| !f.0.is_empty() && !f.1.is_empty() && f.0.len().max(f.1.len()) < 200) {
+            self.theme_fonts = [a.into(), b.into()];
         }
         // Excel's style 0 is Calc's "Default".
         if self.x.xfs.is_empty() {
@@ -1450,12 +1475,18 @@ impl Ods {
             o.push_str("<name val=\"");
             xml_escape(&mut o, &name);
             o.push_str("\"/>");
+            if let Some(f) = p.get("ro:font") {
+                o.push_str(&excel_kept::font_xlsx(f, &name, &self.theme_fonts));
+            }
         }
         o.push_str("</font>");
         o
     }
 
     fn fill_xml(p: &Props, dxf: bool) -> Option<String> {
+        if let Some(own) = p.get("ro:fill").and_then(excel_kept::painted) {
+            return Some(own.to_string());
+        }
         let c = p.get("background-color").and_then(color_said)?;
         Some(if dxf {
             format!("<fill><patternFill patternType=\"solid\"><bgColor{c}/></patternFill></fill>")
@@ -1640,6 +1671,9 @@ impl Ods {
             Some(s) if s.contains("formula-hidden") && s.contains("protected") => Some("<protection hidden=\"1\"/>"),
             _ => None,
         };
+        if p.get("ro:quoted") == Some("true") {
+            xf.push_str(" quotePrefix=\"1\"");
+        }
         if !al.is_empty() {
             xf.push_str(" applyAlignment=\"1\"");
         }
@@ -1735,6 +1769,59 @@ impl Ods {
         Some(font.replace("<font>", &format!("<font{kept}>")).replace("<font ", "<rPr ").replace("<font>", "<rPr>").replace("</font>", "</rPr>").replace("<name ", "<rFont "))
     }
 
+    /// The runs of a note, if its letters are of several kinds. They do not have anything of its cell.
+    fn note_letters(&self, n: &Node) -> Option<String> {
+        fn walk(n: &Node, style: Option<&str>, o: &mut Vec<(String, Option<String>)>) {
+            for h in &n.children {
+                if h.is("span") {
+                    walk(h, h.attr("style-name").or(style), o);
+                    continue;
+                }
+                let mut t = String::new();
+                match &*h.name {
+                    "#" => t.push_str(&h.text),
+                    "s" => t.extend(std::iter::repeat_n(' ', h.num::<usize>("c").unwrap_or(1).min(1000))),
+                    "tab" => t.push('\t'),
+                    "line-break" => t.push('\n'),
+                    "annotation" | "note" => {}
+                    _ => walk(h, style, o),
+                }
+                if t.is_empty() {
+                    continue;
+                }
+                match o.last_mut() {
+                    Some(l) if l.1.as_deref() == style => l.0.push_str(&t),
+                    _ => o.push((t, style.map(String::from))),
+                }
+            }
+        }
+        let mut runs = vec![];
+        for (i, p) in n.children.iter().filter(|h| h.is("p") || h.is("h")).enumerate() {
+            if i > 0 {
+                match runs.last_mut() {
+                    Some((t, _)) => String::push(t, '\n'),
+                    None => runs.push(("\n".to_string(), None)),
+                }
+            }
+            walk(p, None, &mut runs);
+        }
+        if runs.len() > 1000 || runs.iter().all(|r| r.1.is_none()) {
+            return None;
+        }
+        let (mut o, mut some) = (String::new(), false);
+        for (t, style) in runs {
+            let look = style.and_then(|s| self.style("text", &s)).map(|n| {
+                let mut p = Props::default();
+                p.apply(n);
+                p
+            });
+            let look = look.filter(|p| !p.p.is_empty()).map(|p| self.font_xml(&p, false).replace("<font>", "<rPr>").replace("</font>", "</rPr>").replace("<name ", "<rFont "));
+            some |= look.is_some();
+            o.push_str(&format!("<r>{}<t xml:space=\"preserve\">{}</t></r>", look.unwrap_or_default(), escaped(&self.escape_x(&t))));
+        }
+        some.then_some(o)
+    }
+
     // ---------- Sheets ----------
 
     fn table(&mut self, l: &mut Reader) -> Result<(), Error> {
@@ -1756,6 +1843,9 @@ impl Ods {
         let base: String = h.name.chars().take(28).collect();
         h.name = self.sheet_names.free(h.name, |k| format!("{base}_{k}"));
         h.buried = l.attr_bool(b"ro:very-hidden") == Some(b"true");
+        if let Some(s) = l.attr("ro:excel") {
+            h.own = (excel_kept::read(&excel_kept::HEAD, Some(&s)), excel_kept::read(&excel_kept::TAIL, Some(&s)));
+        }
         h.totals_before = (l.attr_bool(b"ro:totals-above") == Some(b"true"), l.attr_bool(b"ro:totals-left") == Some(b"true"));
         h.protected = l.attr("table:protected").as_deref() == Some("true");
         if h.protected {
@@ -2006,6 +2096,11 @@ impl Ods {
                         let visible = c.attr("display") == Some("true");
                         if let Some(t) = super::threads::of_odf(&c) {
                             h.threads.insert((st.row, col), (t, author.clone()));
+                        }
+                        let (paint, said) = super::notes::look_of_odf(&c, c.attr("style-name").and_then(|s| self.style("graphic", s)?.child("graphic-properties")));
+                        let letters = if h.threads.contains_key(&(st.row, col)) { None } else { self.note_letters(&c) };
+                        if paint.is_some() || !said.is_empty() || letters.is_some() {
+                            h.note_looks.insert((st.row, col), NoteLook { letters, paint, said });
                         }
                         h.comments.push((st.row, col, author, paragraphs(&c), visible, super::notes::of_odf(&c).filter(|_| !h.rtl)));
                     }
@@ -3194,6 +3289,7 @@ impl Ods {
                     if !uses.is_empty() {
                         more.push_str(&format!(" ro:usable=\"{uses}\""));
                     }
+                    more.push_str(&excel_kept::of_name(n));
                     self.names.push((name.into(), sheet, f, more))
                 }
                 _ => self.warning("Algún rango con nombre no se pudo traducir."),
@@ -3303,7 +3399,7 @@ impl Ods {
             let Some(r) = b.attr("target-range-address").and_then(|d| formulas::read_ref_odf(d).ok()) else { continue };
             let buttons = b.attr("display-filter-buttons") == Some("true");
             let footer = b.attr("contains-footer") == Some("true");
-            let kept = super::tables_kept::Kept::read(b);
+            let kept = super::tables_kept::Kept::read(b, &self.own_tables.names);
             let name = b.attr("name").filter(|n| super::tables::well_written(n) && !n.starts_with("__Anonymous") && !n.starts_with("Excel_BuiltIn"));
             if !buttons && !(name.is_some() && (footer || kept.look.is_some())) {
                 continue;
@@ -3329,6 +3425,7 @@ impl Ods {
                 columns_left -= c1 - c0 + 1;
                 let end = if footer && f1 > f0 { f1 - 1 } else { f1 };
                 let (criteria, any) = b.child("filter").map(|f| filter_xml(f, (f0, c0, end, c1), &mut |c| self.x.filter_dxf(c), &mut filters_left)).unwrap_or_else(|| Some(Default::default())).unwrap_or_else(|| { cut = true; Default::default() });
+                let criteria = own_filter(&kept.filter, (f0, c0, end, c1)).unwrap_or(criteria);
                 let header = b.attr("contains-header") != Some("false");
                 let names = if header {
                     let d = &self.sheets[h].data;
@@ -3358,6 +3455,7 @@ impl Ods {
                 let inside = list.strip_suffix("</extLst>").unwrap_or("<extLst>");
                 *list = format!("{inside}{any}</extLst>");
             }
+            let criteria = own_filter(&kept.filter, (f0, c0, f1, c1)).unwrap_or(criteria);
             self.sheets[h].filter = Some((f0, c0, f1, c1, criteria));
         }
         drop(shared);
@@ -3711,7 +3809,12 @@ impl Ods {
             set(&mut z, "xl/connections.xml", x.as_bytes(), true)?;
         }
         let mut root = String::new();
-        for (path, kind, rel, x) in self.properties.parts() {
+        let app = self.properties.app();
+        let app = (!app.is_empty()).then(|| {
+            use crate::text::properties::{app_xml, APP, APP_REL, APP_TYPE};
+            (APP, APP_TYPE, APP_REL, app_xml(&app))
+        });
+        for (path, kind, rel, x) in self.properties.parts().into_iter().chain(app) {
             kinds.push_str(&format!("<Override PartName=\"/{path}\" ContentType=\"{kind}\"/>"));
             root.push_str(&format!("<Relationship Id=\"rId{}\" Type=\"{rel}\" Target=\"{path}\"/>", root.matches('/').count() + 2));
             set(&mut z, path, x.as_bytes(), true)?;
@@ -3724,7 +3827,7 @@ impl Ods {
             }
         }
         kinds.push_str("</Types>");
-        let workbook = format!(
+        let mut workbook = format!(
             "{X}<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"{}><workbookPr{}/>{}<bookViews><workbookView xWindow=\"0\" yWindow=\"0\" windowWidth=\"24000\" windowHeight=\"12000\" activeTab=\"{active}\"/></bookViews><sheets>{sheets_xml}</sheets>{books_xml}{}<calcPr calcId=\"191029\"{}/>{}{}</workbook>",
             super::protection::NS_XLSX,
             if self.date1904 { " date1904=\"1\"" } else { "" },
@@ -3734,13 +3837,21 @@ impl Ods {
             self.custom_views.workbook(),
             if caches_xml.is_empty() { String::new() } else { format!("<pivotCaches>{caches_xml}</pivotCaches>") }
         );
+        let start = workbook.find("<workbookPr").unwrap_or(0);
+        if self.read_only && self.own_book.as_ref().is_none_or(|s| !s.contains("<fileSharing")) {
+            workbook.insert_str(start, "<fileSharing readOnlyRecommended=\"1\"/>");
+        }
+        workbook.truncate(workbook.len() - "</workbook>".len());
+        excel_kept::over(&excel_kept::WORKBOOK, &self.own_book, start, &mut workbook);
+        workbook.push_str("</workbook>");
         self.import_named_styles();
         let styles = self.styles_xml();
         // Without one of its own, that of LibreOffice, which is the usual one.
         let shapes = self.shape_default.as_ref().and_then(|h| h.child("graphic-properties")).and_then(|p| crate::slides::NewShapes::from_default(&|k| p.attr(k), &|w| themes(p).find(|m| m.0 == w).map(|m| m.1)));
         if let Some(c) = self.theme.or_else(|| (shapes.is_some() || styles.contains(" theme=\"")).then(|| ooxml::theme::Theme::default().colors)) {
             let t = ooxml::theme::Theme::default();
-            set(&mut z, "xl/theme/theme1.xml", crate::slides::NewShapes::in_theme(shapes, ooxml::theme::xml("Office", &c, &t.major, &t.minor)).as_bytes(), true)?;
+            let [major, minor] = &self.theme_fonts;
+            set(&mut z, "xl/theme/theme1.xml", crate::slides::NewShapes::in_theme(shapes, ooxml::theme::xml("Office", &c, if major.is_empty() { &t.major } else { major }, if minor.is_empty() { &t.minor } else { minor })).as_bytes(), true)?;
             kinds = kinds.replacen("<Override ", &format!("<Override PartName=\"/xl/theme/theme1.xml\" ContentType=\"{T}.theme+xml\"/><Override "), 1);
             workbook_rels = workbook_rels.replacen("<Relationship ", &format!("<Relationship Id=\"rIdTheme\" Type=\"{R}/theme\" Target=\"theme/theme1.xml\"/><Relationship "), 1);
         }
@@ -3770,6 +3881,13 @@ impl Ods {
     }
 
     fn sheet_head(&self, h: &Sheet, active: bool) -> String {
+        let mut o = self.usual_head(h, active);
+        // After the declaration and the tag of the sheet.
+        let start = o.find("<worksheet").and_then(|i| Some(i + o[i..].find('>')? + 1)).unwrap_or(o.len());
+        excel_kept::over(&excel_kept::HEAD, &h.own.0, start, &mut o);
+        o
+    }
+    fn usual_head(&self, h: &Sheet, active: bool) -> String {
         let mut o = String::with_capacity(1024);
         o.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"");
         o.push_str(super::protection::NS_XLSX);
@@ -4098,6 +4216,7 @@ impl Ods {
                 o.push_str(&format!("</{n}>"));
             }
         }
+        excel_kept::over(&excel_kept::TAIL, &h.own.1, 0, &mut o);
         o
     }
 
@@ -4217,7 +4336,7 @@ impl Ods {
                 let mut r = String::new();
                 // Of the conditions of a format only the first that is met counts; its scales, bars
                 // and icons are drawn all the same.
-                let stop = if k >= only && k + 1 < f.children.len() { " stopIfTrue=\"1\"" } else { "" };
+                let stop = if c.attr("ro:stop").map_or(k >= only && k + 1 < f.children.len(), |s| s == "true") { " stopIfTrue=\"1\"" } else { "" };
                 match &*c.name {
                     "condition" => {
                         let Some(v) = c.attr("value") else { continue };
@@ -4257,17 +4376,17 @@ impl Ods {
                         let (mut cfvo, mut colors) = (String::new(), String::new());
                         for e in c.all_items("color-scale-entry") {
                             cfvo.push_str(&threshold(e));
-                            colors.push_str(&format!("<color rgb=\"FF{}\"/>", e.attr("color").and_then(color_hex).unwrap_or_else(|| "000000".into())));
+                            colors.push_str(&format!("<color{}/>", excel_kept::theme(e.attr("ro:color")).unwrap_or_else(|| format!(" rgb=\"FF{}\"", e.attr("color").and_then(color_hex).unwrap_or_else(|| "000000".into())))));
                         }
                         r = format!("<cfRule type=\"colorScale\" priority=\"{priority}\"><colorScale>{cfvo}{colors}</colorScale></cfRule>");
                     }
                     "data-bar" => {
                         let cfvo: String = c.all_items("formatting-entry").map(threshold).collect();
-                        let col = c.attr("positive-color").and_then(color_hex).unwrap_or_else(|| "638EC6".into());
+                        let col = excel_kept::theme(c.attr("ro:color")).unwrap_or_else(|| format!(" rgb=\"FF{}\"", c.attr("positive-color").and_then(color_hex).unwrap_or_else(|| "638EC6".into())));
                         // The rest goes in the extension of the sheet, with the same identifier.
                         self.x.data_bars += 1;
                         let id = format!("{{00000000-0000-4000-8000-{:012X}}}", self.x.data_bars);
-                        r = format!("<cfRule type=\"dataBar\" priority=\"{priority}\"><dataBar{}>{cfvo}<color rgb=\"FF{col}\"/></dataBar><extLst><ext uri=\"{{B025F937-C7B1-47D3-B67F-A62EFF666E3E}}\" xmlns:x14=\"{}\"><x14:id>{id}</x14:id></ext></extLst></cfRule>", if hidden(c) { " showValue=\"0\"" } else { "" }, super::data_bars::X14);
+                        r = format!("<cfRule type=\"dataBar\" priority=\"{priority}\"><dataBar{}>{cfvo}<color{col}/></dataBar><extLst><ext uri=\"{{B025F937-C7B1-47D3-B67F-A62EFF666E3E}}\" xmlns:x14=\"{}\"><x14:id>{id}</x14:id></ext></extLst></cfRule>", if hidden(c) { " showValue=\"0\"" } else { "" }, super::data_bars::X14);
                         self.x.twins.push_str(&super::data_bars::x14(c, &id, &sqref.join(" ")));
                     }
                     "icon-set" => {
@@ -4279,11 +4398,12 @@ impl Ods {
                             "3ColorSmilies" => ("3Symbols", " ro:set=\"3ColorSmilies\""),
                             _ => (kind, ""),
                         };
-                        let more = format!("{faces}{}{}", if hidden(c) { " showValue=\"0\"" } else { "" }, if c.attr("reverse") == Some("true") { " reverse=\"1\"" } else { "" });
-                        if matches!(kind, "3Stars" | "3Triangles" | "5Boxes") {
+                        let chosen = c.all_items("formatting-entry").any(|e| super::data_bars::icon(e).is_some());
+                        let more = format!("{faces}{}{}{}", if chosen { " custom=\"1\"" } else { "" }, if hidden(c) { " showValue=\"0\"" } else { "" }, if c.attr("reverse") == Some("true") { " reverse=\"1\"" } else { "" });
+                        if chosen || matches!(kind, "3Stars" | "3Triangles" | "5Boxes") {
                             // Excel only takes these in the extension of the sheet.
                             self.x.data_bars += 1;
-                            self.x.twins.push_str(&super::data_bars::x14_icons(c, kind, &more, (self.x.data_bars, priority), &sqref.join(" ")));
+                            self.x.twins.push_str(&super::data_bars::x14_icons(c, &escaped(kind), &more, (self.x.data_bars, priority), &sqref.join(" ")));
                             priority += 1;
                             continue;
                         }
@@ -4326,6 +4446,7 @@ impl Ods {
         list(&mut o, "cellXfs", &x.xfs);
         o.push_str(&self.cell_styles_xml());
         list(&mut o, "dxfs", &x.dxfs);
+        o.push_str(&self.own_tables.xlsx());
         o.push_str("</styleSheet>");
         if o.contains(" ro:") {
             o = o.replacen("/main\">", &format!("/main\"{}>", super::protection::NS_XLSX), 1);
@@ -4789,6 +4910,20 @@ fn branches(n: &Node, depth: u32) -> Option<Vec<Vec<&Node>>> {
 }
 
 /// ODF validation to `dataValidation`.
+/// How the keyboard of Chinese, Japanese or Korean starts in a cell.
+pub(super) const IME: [&str; 10] = ["off", "on", "disabled", "hiragana", "fullKatakana", "halfKatakana", "fullAlpha", "halfAlpha", "fullHangul", "halfHangul"];
+
+/// The kept conditions of a filter, if it is still over that range.
+fn own_filter(own: &Own, r: (u32, u32, u32, u32)) -> Option<String> {
+    let mut at = String::new();
+    cell(&mut at, r.0, r.1);
+    if (r.0, r.1) != (r.2, r.3) {
+        at.push(':');
+        cell(&mut at, r.2, r.3);
+    }
+    excel_kept::filter_of(own, &at)
+}
+
 fn validation_xml(v: &Node, sqref: &str) -> Option<String> {
     // With no condition it only has a message.
     let cond = v.attr("condition").or_else(|| v.child("help-message").map(|_| ""))?;
@@ -4858,6 +4993,9 @@ fn validation_xml(v: &Node, sqref: &str) -> Option<String> {
     if !op.is_empty() && kind != "list" && kind != "custom" {
         o.push_str(&format!(" operator=\"{op}\""));
     }
+    if let Some(m) = v.attr("ro:ime").filter(|m| IME.contains(m)) {
+        o.push_str(&format!(" imeMode=\"{m}\""));
+    }
     if v.attr("allow-empty-cell") != Some("false") {
         o.push_str(" allowBlank=\"1\"");
     }
@@ -4923,9 +5061,15 @@ fn comments_xml(h: &Sheet, escape_x: impl Fn(&str) -> std::borrow::Cow<'_, str>)
         };
         let mut r = String::new();
         cell(&mut r, *f, *c);
-        list.push_str(&format!("<comment ref=\"{r}\" authorId=\"{a}\"><text><t xml:space=\"preserve\">{}</t></text></comment>", escaped(&escape_x(text))));
+        let look = h.note_looks.get(&(*f, *c));
+        list.push_str(&match look.and_then(|l| l.letters.as_ref()) {
+            Some(x) => format!("<comment ref=\"{r}\" authorId=\"{a}\"><text>{x}</text></comment>"),
+            None => format!("<comment ref=\"{r}\" authorId=\"{a}\"><text><t xml:space=\"preserve\">{}</t></text></comment>", escaped(&escape_x(text))),
+        });
+        let paint = look.and_then(|l| l.paint.as_deref()).unwrap_or("ffffe1");
+        let said = look.map_or("", |l| &l.said);
         vml.push_str(&format!(
-            "<v:shape id=\"_x0000_s{}\" type=\"#_x0000_t202\" style=\"position:absolute;{place};z-index:{};visibility:{}\" fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\"/><v:shadow on=\"t\" color=\"black\" obscured=\"t\"/><v:path o:connecttype=\"none\"/><v:textbox style=\"mso-direction-alt:auto\"><div style=\"text-align:left\"></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells/><x:SizeWithCells/>{anchor}<x:AutoFill>False</x:AutoFill><x:Row>{f}</x:Row><x:Column>{c}</x:Column>{}</x:ClientData></v:shape>",
+            "<v:shape id=\"_x0000_s{}\" type=\"#_x0000_t202\" style=\"position:absolute;{place};z-index:{};visibility:{}\" fillcolor=\"#{paint}\" o:insetmode=\"auto\"><v:fill color2=\"#{paint}\"/><v:shadow on=\"t\" color=\"black\" obscured=\"t\"/><v:path o:connecttype=\"none\"/><v:textbox style=\"mso-direction-alt:auto\"><div style=\"text-align:left\"></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells/><x:SizeWithCells/>{anchor}{said}<x:AutoFill>False</x:AutoFill><x:Row>{f}</x:Row><x:Column>{c}</x:Column>{}</x:ClientData></v:shape>",
             1025 + i,
             i + 1,
             if *visible { "visible" } else { "hidden" },

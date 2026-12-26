@@ -387,6 +387,12 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
     parts.push(("word/_rels/document.xml.rels".into(), rels.xml().into_bytes()));
     parts.push(("word/document.xml".into(), document.into_bytes()));
     parts.push(("docProps/core.xml".into(), super::properties::core(d).into_bytes()));
+    let app = super::properties::app(d);
+    if !app.is_empty() {
+        use super::properties::{app_xml, APP, APP_TYPE};
+        parts.push((APP.into(), app_xml(&app).into_bytes()));
+        let _ = write!(kinds, "<Override PartName=\"/{APP}\" ContentType=\"{APP_TYPE}\"/>");
+    }
     if !d.properties.is_empty() {
         use ooxml::custom;
         parts.push((custom::PART.into(), custom::to_xml(&d.properties).into_bytes()));
@@ -412,7 +418,8 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
     }
     ct.push_str(&kinds);
     ct.push_str("<Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/></Types>");
-    let own = if d.properties.is_empty() { String::new() } else { format!("<Relationship Id=\"rId3\" Type=\"{}\" Target=\"{}\"/>", ooxml::custom::REL, ooxml::custom::PART) };
+    let mut own = if app.is_empty() { String::new() } else { format!("<Relationship Id=\"rId4\" Type=\"{}\" Target=\"{}\"/>", super::properties::APP_REL, super::properties::APP) };
+    own += &if d.properties.is_empty() { String::new() } else { format!("<Relationship Id=\"rId3\" Type=\"{}\" Target=\"{}\"/>", ooxml::custom::REL, ooxml::custom::PART) };
     let root = format!("{X}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{R}/officeDocument\" Target=\"word/document.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/>{own}</Relationships>");
     parts.insert(0, ("_rels/.rels".into(), root.into_bytes()));
     parts.insert(0, ("[Content_Types].xml".into(), ct.into_bytes()));

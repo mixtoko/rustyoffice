@@ -1057,8 +1057,6 @@ ese control ya no está	kontrol hori ez dago jada
 La hoja tiene controles que RustyOffice no sabe mover	Orriak RustyOfficek mugitzen ez dakien kontrolak ditu
 las animaciones no se leen	animazioak ez dira irakurtzen
 algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	esteken ekintza batzuk galtzen dira (sagua gainetik pasatzean, makroak, programak edo aurkezpen pertsonalizatuak)
-Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	Gelaxken ereduak eta gradienteak kolore lau gisa gordetzen dira ODSn.
-Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Baldintzapeko formatu batean banan-banan aukeratutako ikonoak beren multzokoak bezala gordetzen dira ODSn.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Babestutako orri bateko baimendutako barrutiak ez dira ODSn gordetzen.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Babestutako orri batean egin daitekeena zati batean soilik gordetzen da ODSn: ordenatzea, formatua ematea eta baimendutako barrutiak ez.
 algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	PDFaren letra batzuk ikusten dira, baina fitxategiak ez du esaten zein diren: ezin dira bilatu, ezta zuzendu ere
@@ -1401,3 +1399,12 @@ las letras rellenas con una imagen quedan de un solo color	irudi batez betetako 
 las líneas dobles o triples se guardan, pero otros programas las enseñan sencillas	lerro bikoitzak edo hirukoitzak gordetzen dira, baina beste programek bakun gisa erakusten dituzte
 las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	gradientea edo eredua duten lerroak eta letrak gordetzen dira, baina beste programek kolore bakarrean erakusten dituzte
 los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	alde batetik bestera banatutako paragrafoak gordetzen dira, baina beste programek justifikatuta erakusten dituzte
+Las guías fonéticas de las celdas no se guardan en ODS.	Gelaxken gida fonetikoak ez dira ODSn gordetzen.
+Las tramas y los degradados de las celdas se guardan, pero otros programas los enseñan como un color liso.	Gelaxken ereduak eta gradienteak gordetzen dira, baina beste programek kolore lau gisa erakusten dituzte.
+Los estilos de tabla propios del libro se guardan, pero otros programas enseñan la tabla sin estilo.	Liburuaren taula-estilo propioak gordetzen dira, baina beste programek taula estilorik gabe erakusten dute.
+Los iconos elegidos uno a uno en un formato condicional se guardan, pero otros programas enseñan los de su juego.	Baldintzapeko formatu batean banan-banan aukeratutako ikonoak gordetzen dira, baina beste programek beren multzokoak erakusten dituzte.
+Los rangos con permiso de una hoja protegida se guardan, pero otros programas no los enseñan.	Babestutako orri bateko baimendutako barrutiak gordetzen dira, baina beste programek ez dituzte erakusten.
+Los filtros por icono se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Ikono bidezko iragazkiak gordetzen dira, baina beste programek ez dituzte erakusten: errenkadek ezkutuan jarraitzen dute.
+Los filtros por icono no se guardan en ODS: las filas siguen ocultas.	Ikono bidezko iragazkiak ez dira ODSn gordetzen: errenkadek ezkutuan jarraitzen dute.
+Los filtros por un mes o un trimestre de cualquier año se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Edozein urtetako hilabete edo hiruhileko baten araberako iragazkiak gordetzen dira, baina beste programek ez dituzte erakusten: errenkadek ezkutuan jarraitzen dute.
+Los filtros como «este mes» o «por encima de la media» se guardan, pero otros programas los enseñan con las fechas o la media de ahora.	«Hilabete hau» edo «batezbestekoaren gainetik» bezalako iragazkiak gordetzen dira, baina beste programek oraingo datekin edo batezbestekoarekin erakusten dituzte.

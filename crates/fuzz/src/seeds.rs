@@ -426,6 +426,7 @@ pub fn sheets() -> Vec<Vec<u8>> {
     if let Ok(ods) = odf::sheets::from_xlsx(&xlsx) {
         v.push(ods.bytes);
     }
+    v.extend(only_of_excel(&xlsx));
     v.push(xlsx);
     v.extend(arrays());
     v.extend(tables());
@@ -446,6 +447,43 @@ pub fn sheets() -> Vec<Vec<u8>> {
     v.push(include_bytes!("../../binary/tests/fixtures/mixed.xlsx").to_vec());
     v.extend(of_libreoffice());
     v
+}
+/// The same workbook with what only Excel says, that its ODS keeps, and that ODS.
+fn only_of_excel(b: &[u8]) -> Vec<Vec<u8>> {
+    let make = || {
+        let mut q = ooxml::Package::from_bytes(b.to_vec()).ok()?;
+        let changes: [(&str, &[(&str, &str)]); 3] = [
+            (
+                "xl/worksheets/sheet1.xml",
+                &[
+                    ("<dimension", "<sheetPr codeName=\"H\"><tabColor theme=\"4\" tint=\"0.4\"/></sheetPr><dimension"),
+                    ("<mergeCells", "<protectedRanges><protectedRange sqref=\"A1\" name=\"P\"/></protectedRanges><autoFilter ref=\"A1:C9\"><filterColumn colId=\"0\" hiddenButton=\"1\"><filters><dateGroupItem year=\"2024\" dateTimeGrouping=\"year\"/></filters></filterColumn><filterColumn colId=\"1\"><iconFilter iconSet=\"3Arrows\" iconId=\"0\"/></filterColumn><sortState ref=\"A2:C9\"><sortCondition ref=\"B2:B9\"/></sortState></autoFilter><mergeCells"),
+                    ("</worksheet>", "<conditionalFormatting sqref=\"A1:A9\"><cfRule type=\"colorScale\" priority=\"1\"><colorScale><cfvo type=\"min\"/><cfvo type=\"max\"/><color theme=\"5\"/><color rgb=\"FF00FF00\"/></colorScale></cfRule></conditionalFormatting><headerFooter scaleWithDoc=\"0\"><oddHeader>&amp;C&amp;O&amp;K04+040a</oddHeader></headerFooter><ignoredErrors><ignoredError sqref=\"A1\" evalError=\"1\"/></ignoredErrors></worksheet>"),
+                ],
+            ),
+            ("xl/workbook.xml", &[("<bookViews>", "<fileSharing readOnlyRecommended=\"1\"/><workbookPr codeName=\"L\"/><bookViews>"), ("</workbook>", "<definedNames><definedName name=\"M\" function=\"1\" description=\"d\">1</definedName></definedNames><calcPr refMode=\"R1C1\"/></workbook>")]),
+            (
+                "xl/styles.xml",
+                &[
+                    ("<name val=\"Calibri\"/></font><font>", "<name val=\"Calibri\"/><family val=\"2\"/><scheme val=\"minor\"/></font><font>"),
+                    ("patternType=\"solid\"><fgColor rgb=\"FFC6EFCE\"/>", "patternType=\"darkUp\"><fgColor theme=\"4\"/><bgColor rgb=\"FFC6EFCE\"/>"),
+                    ("</styleSheet>", "<tableStyles count=\"1\" defaultTableStyle=\"T\"><tableStyle name=\"T\" count=\"1\"><tableStyleElement type=\"wholeTable\" dxfId=\"0\"/></tableStyle></tableStyles></styleSheet>"),
+                ],
+            ),
+        ];
+        for (n, all) in changes {
+            let mut x = String::from_utf8(q.part(n).ok()?).ok()?;
+            for (from, to) in all {
+                debug_assert!(x.contains(from), "{from}");
+                x = x.replacen(from, to, 1);
+            }
+            q.set(n, x.into_bytes());
+        }
+        q.write().ok()
+    };
+    let Some(xlsx) = make() else { return vec![] };
+    let ods = odf::sheets::from_xlsx(&xlsx).ok().map(|o| o.bytes);
+    ods.into_iter().chain([xlsx]).collect()
 }
 /// Three sheets as LibreOffice writes them, with every attribute there is, also the false ones; and
 /// the same with all of them selected.

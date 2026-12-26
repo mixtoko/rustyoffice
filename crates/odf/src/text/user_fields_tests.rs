@@ -76,7 +76,7 @@ fn a_property_called_category_is_not_the_category() {
         let of = |n: &str| parts.iter().find(|p| p.0 == n).map(|p| p.3.as_bytes());
         let (core, custom) = (of("docProps/core.xml"), of("docProps/custom.xml"));
         assert_eq!(core.is_some_and(|c| String::from_utf8_lossy(c).contains("<cp:category>Actas<")), n == 2);
-        let back = Data::of_parts(core, custom).odf();
+        let back = Data::of_parts(core, None, custom).odf();
         assert!(back.contains(own) && back.matches("\"Category\"").count() == n, "{back}");
     }
 }

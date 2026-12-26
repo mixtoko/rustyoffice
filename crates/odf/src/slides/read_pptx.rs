@@ -80,8 +80,8 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     l.p.guides = super::guides::from_pptx(&pres.node);
     super::embedded::Fonts { list: l.p.fonts, told: l.p.fonts_told, .. } = super::embedded::from_pptx(&pres.node, l.z, |id| pres.rels.get(id).filter(|r| !r.external).map(|r| r.target.clone()));
     l.p.first = pres.node.num::<i64>("firstSlideNum").filter(|n| *n != 1 && (0..=9999).contains(n));
-    let (core, own) = (l.z.read("docProps/core.xml"), l.z.read(ooxml::custom::PART));
-    l.p.about = crate::text::properties::Data::of_parts(core.as_deref(), own.as_deref());
+    let (core, app, own) = (l.z.read("docProps/core.xml"), l.z.read(crate::text::properties::APP), l.z.read(ooxml::custom::PART));
+    l.p.about = crate::text::properties::Data::of_parts(core.as_deref(), app.as_deref(), own.as_deref());
     let (ids, sizes): (Vec<String>, Vec<_>) = pres.node.child("sldIdLst").into_iter().flat_map(|x| x.all_items("sldId")).filter_map(|s| Some((pres.rels.get(s.rel("id")?)?.target.clone(), super::page_sizes::from_pptx(s)))).take(5000).unzip();
     l.slide_parts = ids.clone();
     l.shows = pres.node.child("custShowLst").into_iter().flat_map(|l| l.all_items("custShow")).take(super::show::MAX_SHOWS).map(|c| c.attr("id").map(String::from)).collect();

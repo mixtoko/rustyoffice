@@ -1057,8 +1057,6 @@ ese control ya no está	tego formantu już nie ma
 La hoja tiene controles que RustyOffice no sabe mover	Arkusz ma formanty, których RustyOffice nie potrafi przesunąć
 las animaciones no se leen	animacje nie są odczytywane
 algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	niektóre działania łączy zostają utracone (po najechaniu myszą, makra, programy lub pokazy niestandardowe)
-Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	Desenie i gradienty komórek są zapisywane w ODS jako jednolity kolor.
-Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Ikony wybrane pojedynczo w formatowaniu warunkowym są zapisywane w ODS jako ikony z ich zestawu.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Zakresy z uprawnieniami chronionego arkusza nie są zapisywane w ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	To, co wolno robić w chronionym arkuszu, jest zapisywane w ODS tylko częściowo: bez sortowania, formatowania i zakresów z uprawnieniami.
 algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	niektóre litery z pliku PDF są widoczne, ale plik nie podaje, jakie to litery: nie można ich wyszukać ani poprawić
@@ -1401,3 +1399,12 @@ las letras rellenas con una imagen quedan de un solo color	litery wypełnione ob
 las líneas dobles o triples se guardan, pero otros programas las enseñan sencillas	linie podwójne lub potrójne są zapisywane, ale inne programy pokazują je jako pojedyncze
 las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	linie i litery z gradientem lub deseniem są zapisywane, ale inne programy pokazują je w jednym kolorze
 los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	akapity rozłożone są zapisywane, ale inne programy pokazują je wyjustowane
+Las guías fonéticas de las celdas no se guardan en ODS.	Oznaczenia fonetyczne komórek nie są zapisywane w ODS.
+Las tramas y los degradados de las celdas se guardan, pero otros programas los enseñan como un color liso.	Desenie i gradienty komórek są zapisywane, ale inne programy pokazują je jako jednolity kolor.
+Los estilos de tabla propios del libro se guardan, pero otros programas enseñan la tabla sin estilo.	Własne style tabel skoroszytu są zapisywane, ale inne programy pokazują tabelę bez stylu.
+Los iconos elegidos uno a uno en un formato condicional se guardan, pero otros programas enseñan los de su juego.	Ikony wybrane pojedynczo w formatowaniu warunkowym są zapisywane, ale inne programy pokazują ikony z ich zestawu.
+Los rangos con permiso de una hoja protegida se guardan, pero otros programas no los enseñan.	Zakresy z uprawnieniami chronionego arkusza są zapisywane, ale inne programy ich nie pokazują.
+Los filtros por icono se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Filtry według ikony są zapisywane, ale inne programy ich nie pokazują: wiersze pozostają ukryte.
+Los filtros por icono no se guardan en ODS: las filas siguen ocultas.	Filtry według ikony nie są zapisywane w ODS: wiersze pozostają ukryte.
+Los filtros por un mes o un trimestre de cualquier año se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Filtry według miesiąca lub kwartału dowolnego roku są zapisywane, ale inne programy ich nie pokazują: wiersze pozostają ukryte.
+Los filtros como «este mes» o «por encima de la media» se guardan, pero otros programas los enseñan con las fechas o la media de ahora.	Filtry takie jak „ten miesiąc” lub „powyżej średniej” są zapisywane, ale inne programy pokazują je z obecnymi datami lub średnią.
