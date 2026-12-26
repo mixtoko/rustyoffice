@@ -166,7 +166,11 @@ impl App {
         if let Some(s) = self.shared.special.take() {
             return self.paste_special(s, c);
         }
-        let text = c.text();
+        let mut text = c.text();
+        // Only a page, without its text beside it. A sheet takes it as it is, and with a picture that is what was copied.
+        if text.is_none() && !matches!(self.view(), Some(View::Sheet(_))) && ![clip::SHAPES].iter().chain(&clip::IMAGES).any(|m| c.has(m)) {
+            text = c.html_as_text();
+        }
         if self.pastes_on_document() {
             // The slide behind the outline is not seen: what is copied goes to the lines.
             if let Some(s) = text.as_deref().filter(|s| !s.trim().is_empty() && self.in_outline()) {
@@ -509,6 +513,29 @@ mod tests {
         b.app.paste_from(&mut t);
     }
 
+    /// Nothing was pasted, and nothing was said.
+    #[test]
+    fn a_page_without_its_text_beside_it() {
+        let page = || Memory(Some(Offer::new(String::new(), Some(Arc::new(Ready(clip::HTML, Arc::new(b"<p>and <b>bold</b></p>".to_vec())))))));
+        let mut b = Bench::new();
+        b.app.new_document();
+        b.paint();
+        b.app.paste_from(&mut page());
+        b.paint();
+        let k = b.app.current;
+        let Some(View::Word(v)) = b.app.tabs.get_mut(k).map(|p| &mut p.view) else { panic!() };
+        let saved = v.editor_mut().unwrap().bytes().unwrap();
+        let x = String::from_utf8(ooxml::Package::from_bytes(saved).unwrap().part("word/document.xml").unwrap()).unwrap();
+        assert!(x.contains("and ") && x.contains("<w:b "), "{x}");
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.app.prepare_slides().unwrap();
+        b.paint();
+        b.app.paste_from(&mut page());
+        b.paint();
+        let t = b.app.slides().unwrap().current_text_view().unwrap().clone();
+        assert_eq!(t.checkpoints.iter().filter(|h| h.letter.bold).map(|h| h.log.clone()).collect::<String>(), "bold");
+    }
     #[test]
     fn a_chart_is_copied_as_a_picture() {
         let mut b = sheet();

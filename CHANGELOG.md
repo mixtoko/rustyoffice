@@ -18,6 +18,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The menu of a tab opens the folder of the document, copies its path and closes the other ones.
 
 ### Fixed
+- RustyWriter and RustyImpress paste what another program copied only as a web page, without its text beside it.
+- In a protected document, a mark that is out of place in the format of a paragraph no longer opens another part of it once it is saved.
 - **RustyImpress: with several slides picked, the layout, the background, the transition and its options are for all of them.** They changed only the one in view.
 - **RustyImpress and RustyDraw: a new column no longer takes a table out of the slide.** The columns get narrower when there is no more room.
 - **Every option of the Print and PDF dialogs can be reached** in a low window or with a large interface: those that did not fit were left out. They scroll with the wheel and follow the keyboard.
