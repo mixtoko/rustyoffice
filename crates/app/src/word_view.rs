@@ -5,6 +5,7 @@ pub(crate) mod aloud;
 pub mod more;
 mod cells;
 mod drop;
+mod margin;
 mod marks;
 mod multi;
 mod panes;
@@ -109,6 +110,8 @@ pub struct WordView {
     reading: Option<Box<reading::Reading>>,
     seen: screen::Seen,
     aloud: aloud::Aloud,
+    /// A selection that was begun in the left margin.
+    margin: Option<margin::Chosen>,
 }
 
 impl WordView {
@@ -409,6 +412,7 @@ impl WordView {
     }
     pub fn press(&mut self, x: f32, y: f32, extend: bool, times: u32) {
         self.exit_preview();
+        self.margin = None;
         self.touch_story(x, y, times);
         let slipped = self.slipped(times);
         let Some(mut p) = slipped.or_else(|| self.page_pos_at(x, y)) else { return };
@@ -427,25 +431,32 @@ impl WordView {
     }
     /// Selects the word or the paragraph.
     fn expand_selection(&mut self, p: Pos, paragraph: bool) {
+        if paragraph {
+            self.sel = Some(self.whole_paragraph(p));
+            return;
+        }
         let v = &self.pages[p.page_idx].texts;
         let (mut a, mut b) = (p.txt, p.txt);
         let es = |t: &PageText| t.shape.text.chars().all(|c| c.is_whitespace());
-        if paragraph {
-            while a > 0 && v[a - 1].following != After::Paragraph {
-                a -= 1;
-            }
-            while b + 1 < v.len() && v[b].following != After::Paragraph {
-                b += 1;
-            }
-        } else {
-            while a > 0 && v[a - 1].following == After::Nothing && !es(&v[a - 1]) && !es(&v[a]) {
-                a -= 1;
-            }
-            while b + 1 < v.len() && v[b].following == After::Nothing && !es(&v[b + 1]) && !es(&v[b]) {
-                b += 1;
-            }
+        while a > 0 && v[a - 1].following == After::Nothing && !es(&v[a - 1]) && !es(&v[a]) {
+            a -= 1;
+        }
+        while b + 1 < v.len() && v[b].following == After::Nothing && !es(&v[b + 1]) && !es(&v[b]) {
+            b += 1;
         }
         self.sel = Some((Pos { txt: a, byte: 0, ..p }, Pos { txt: b, byte: v[b].shape.text.len(), ..p }));
+    }
+    /// The ends of the paragraph in its page.
+    fn whole_paragraph(&self, p: Pos) -> (Pos, Pos) {
+        let v = &self.pages[p.page_idx].texts;
+        let (mut a, mut b) = (p.txt, p.txt);
+        while a > 0 && v[a - 1].following != After::Paragraph {
+            a -= 1;
+        }
+        while b + 1 < v.len() && v[b].following != After::Paragraph {
+            b += 1;
+        }
+        (Pos { txt: a, byte: 0, ..p }, Pos { txt: b, byte: v[b].shape.text.len(), ..p })
     }
     pub fn drag(&mut self, x: f32, y: f32) {
         let a = self.area;
@@ -460,6 +471,9 @@ impl WordView {
         let mut to = self.pos_with(x, y, false, from);
         if to.is_some_and(|p| self.is_stale(p.page_idx)) && self.finish_layout() {
             to = self.pos_with(x, y, false, from);
+        }
+        if self.drag_margin(to) {
+            return;
         }
         if let (Some(p), Some(s)) = (to, &mut self.sel) {
             s.1 = p;
@@ -488,6 +502,10 @@ impl WordView {
         if let Some(n) = self.current_selection().zip(self.editor()).and_then(|(s, e)| e.select_wider(s)) {
             return self.go_to_pos(n);
         }
+        self.all_text();
+    }
+    fn all_text(&mut self) {
+        self.finish_layout();
         let ends = self.editing.as_ref().and_then(|e| {
             let p = self.sel.and_then(|s| self.position(s.1)).map_or_else(|| e.ed.start().p, |s| s.p);
             e.ed.whole_text(p)

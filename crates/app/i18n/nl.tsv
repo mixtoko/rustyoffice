@@ -5738,6 +5738,15 @@ Los datos se quedan en la hoja y ya no se actualizan	De gegevens blijven in het 
 Está en otro equipo de la red: no se puede leer desde el libro	Het staat op een andere computer in het netwerk: de werkmap kan het niet lezen
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	de paden van gekoppelde bestanden of gegevensbronnen blijven: ze kunnen mapnamen van deze computer bevatten
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Het is niet gelukt: het blad is zoals het was, maar wat ervoor is gedaan kan niet meer ongedaan worden gemaakt
+Elementos del gráfico	Grafiekelementen
+Fondo del gráfico	Grafiekachtergrond
+Formato de «{}»…	‘{}’ opmaken…
+Formato de la selección…	Selectie opmaken…
+Línea de tendencia	Trendlijn
+Quitar «{}»	‘{}’ verwijderen
+Selección actual	Huidige selectie
+Tabla de datos	Gegevenstabel
+Título del gráfico	Grafiektitel
 Modificar patrón	Model bewerken
 cinta::Fondo	Achtergrond
 Duplicar diapositiva	Dia dupliceren
@@ -5756,3 +5765,6 @@ Fondo 1	Achtergrond 1
 Fondo 2	Achtergrond 2
 {}, más claro {} %	{}, {}% lichter
 {}, más oscuro {} %	{}, {}% donkerder
+Aún no se ha cambiado nada en este documento	Er is nog niets gewijzigd in dit document
+Escribir encima de lo que hay	Over bestaande tekst heen typen
+Ir al último cambio	Naar de laatste wijziging

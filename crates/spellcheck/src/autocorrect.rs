@@ -586,7 +586,9 @@ pub fn on_type(s: &str, op: &Options, table: &Table, lang: &str, place: Place, s
             let starts = previous.is_empty() && start;
             // After an ellipsis the sentence may go on: «empezó a las 9… y acabó».
             let after_full_stop = previous.ends_with(['.', '!', '?']) && !previous.ends_with("..") && !is_abbreviation(previous, lang) && !table.ends_in_abbreviation(previous);
-            if starts || after_full_stop {
+            // «a)», «(a» and «i.» begin a list with that sign.
+            let sign = text && starts && op.lists && t0 == 0 && v.len() == 1 && (last_ch == ')' || token.ends_with([')', '.']));
+            if (starts || after_full_stop) && !sign {
                 let m: Vec<char> = v[0].to_uppercase().collect();
                 w.splice(0..1, m);
             }

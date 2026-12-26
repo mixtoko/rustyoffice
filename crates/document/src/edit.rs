@@ -3205,6 +3205,24 @@ impl Editor {
     }
     /// Types text in place of the selection. `\n` is a line break inside the paragraph.
     pub fn write(&mut self, sel: Selection, s: &str, format: &[CharFormat]) -> R<Selection> {
+        self.write_upto(sel, s, format, false)
+    }
+    /// The same in place of as many letters as are typed, if nothing is selected. It stops at the end
+    /// of the paragraph and at what is not text.
+    pub fn write_over(&mut self, sel: Selection, s: &str, format: &[CharFormat]) -> R<Selection> {
+        self.write_upto(sel, s, format, sel.0 == sel.1)
+    }
+    fn covered(&self, a: TextPos, s: &str) -> u32 {
+        let t = self.logical(a.p);
+        let mut i = a.i as usize;
+        let mut k = 0;
+        while k < s.len() && t.get(i..).and_then(|t| t.chars().next()).is_some_and(|c| !c.is_control()) {
+            k = skip(s, k, 1, false);
+            i = skip(&t, i, 1, false);
+        }
+        i as u32
+    }
+    fn write_upto(&mut self, sel: Selection, s: &str, format: &[CharFormat], over: bool) -> R<Selection> {
         if s.contains(['\u{c}', '\u{b}']) && !self.in_body(sel.1.p) {
             return Err("los saltos de página y de columna van en el texto del documento".into());
         }
@@ -3221,7 +3239,10 @@ impl Editor {
         }
         let mark = self.step_mark();
         let r = self.step(sel, typed, |e| {
-            let (mut a, b) = e.reach(sel);
+            let (mut a, mut b) = e.reach(sel);
+            if over {
+                b.i = e.covered(a, s);
+            }
             if a.p == b.p {
                 let f = e.fonts(a.p);
                 let (pp, i, mut x) = e.place(a.p)?;

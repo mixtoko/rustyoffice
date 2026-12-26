@@ -25,7 +25,7 @@ mod cell_styles;
 pub(in crate::ui) use cell_styles::style_label;
 mod chart;
 pub(in crate::ui) use chart::quick::OfChart;
-pub(super) use chart::{edit_chart, new_chart, Place as ChartPlace};
+pub(super) use chart::{edit_chart, has_trends, new_chart, Place as ChartPlace};
 mod grid;
 pub(super) use grid::GridOp;
 mod filter_values;
@@ -455,6 +455,11 @@ impl Kind {
 const NO_TAB: u64 = u64::MAX;
 
 impl Dialog {
+    /// The page of its tabs that is seen.
+    #[cfg(test)]
+    pub fn page(&self) -> Option<usize> {
+        self.what.rows(self).iter().flatten().find_map(|c| if let Control::Tabs { selected, .. } = c { Some(*selected) } else { None })
+    }
     /// The list of a dialog with one, and only one text to type.
     fn only_list(&self) -> Option<(u8, Kind, usize, usize)> {
         let mut v = self.order.iter().filter(|x| matches!(x.1, Kind::List | Kind::TextField | Kind::Lines | Kind::Grid));

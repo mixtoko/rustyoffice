@@ -5738,6 +5738,15 @@ Los datos se quedan en la hoja y ya no se actualizan	Os datos quedan na folla e 
 Está en otro equipo de la red: no se puede leer desde el libro	Está noutro equipo da rede: non se pode ler desde o libro
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	as rutas dos ficheiros que liga ou dos que trae datos quedan: poden dicir nomes de cartafoles deste equipo
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Non se puido facer: a folla segue como estaba, pero o anterior xa non se pode desfacer
+Elementos del gráfico	Elementos da gráfica
+Fondo del gráfico	Fondo da gráfica
+Formato de «{}»…	Formato de «{}»…
+Formato de la selección…	Formato da selección…
+Línea de tendencia	Liña de tendencia
+Quitar «{}»	Quitar «{}»
+Selección actual	Selección actual
+Tabla de datos	Táboa de datos
+Título del gráfico	Título da gráfica
 Modificar patrón	Modificar o patrón
 cinta::Fondo	Fondo
 Duplicar diapositiva	Duplicar diapositiva
@@ -5756,3 +5765,6 @@ Fondo 1	Fondo 1
 Fondo 2	Fondo 2
 {}, más claro {} %	{}, máis claro {} %
 {}, más oscuro {} %	{}, máis escuro {} %
+Aún no se ha cambiado nada en este documento	Aínda non se cambiou nada neste documento
+Escribir encima de lo que hay	Escribir enriba do que hai
+Ir al último cambio	Ir ao último cambio
