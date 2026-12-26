@@ -915,7 +915,7 @@ fn a_pasted_table_is_the_data_of_a_new_chart() {
         ("7\t8\n9\t10\n", vec![("Serie 1", 4, Some(7.)), ("Serie 2", 4, Some(8.)), ("Serie 3", 4, Some(2.))]),
     ] {
         let mut b = Bench::new();
-        b.app.make(Action::New(crate::app_id::Component::Writer));
+        b.app.make(Action::NewDocument);
         b.app.dialog_action(Act::Open(Open::NewChart));
         act(&mut b, Act::Choose(TAB, 1));
         b.app.dialog_action(Act::Grid(CELLS, GridOp::At(1, 1)));

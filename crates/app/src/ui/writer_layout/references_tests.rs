@@ -520,6 +520,10 @@ fn autotext_kept_and_written() {
         Ok(())
     });
     b.app.edit_word(|e, s| e.write(s, " y sal", &[]));
+    // F3 does the same with a name.
+    b.app.key(Key::F3, Mods::default(), None);
+    assert_eq!(texts(&mut b), ["Un saludo y Un saludo"]);
+    b.app.make(Action::Undo);
     ctrl_f3(&mut b);
     assert_eq!(texts(&mut b), ["Un saludo y Un saludo"]);
     // Nothing with that name: the list, to put one in or take it off.

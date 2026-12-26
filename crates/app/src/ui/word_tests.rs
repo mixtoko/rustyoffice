@@ -630,3 +630,21 @@ fn a_document_only_to_read_scrolls_with_the_keys() {
     b.key(Key::Down, false);
     assert!(b.vw().bar(true).0 > 0. && !b.vw().is_editing());
 }
+
+/// A document that records its changes says so from the first moment, before anything is typed.
+#[test]
+fn recording_is_known_on_opening() {
+    let d = Folder::fresh("recorded");
+    for on in [true, false] {
+        let mut e = document::edit::Editor::blank();
+        e.doc.track_changes = on;
+        let s = (e.start(), e.start());
+        e.write(s, "x", &[]).unwrap();
+        let r = d.file_with("r.docx", &e.bytes().unwrap());
+        let mut b = Bench::new();
+        b.app.open(r);
+        b.wait();
+        let Some(View::Word(v)) = b.app.view() else { panic!() };
+        assert!(!v.is_editing() && v.tracks() == on);
+    }
+}

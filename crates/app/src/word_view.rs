@@ -98,6 +98,7 @@ pub struct WordView {
     multi: multi::Multi,
     /// The cursor of a document just opened.
     opening: Option<Box<opening::Opening>>,
+    tracks: bool,
     /// Being read, or opened only to read.
     pub locked: bool,
     /// The other pane of a split window.

@@ -989,7 +989,10 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
             let mut f = Fonts::default();
             let look = opening::mark(&mut d);
             let send = |mut p: Vec<Page>| {
-                let at = opening::find(&mut p, &look);
+                let mut at = opening::find(&mut p, &look);
+                if let Some(o) = &mut at {
+                    o.tracks = d.track_changes;
+                }
                 sender(Event::Word(id, p, at))
             };
             let p = layout::layout_with(&d, &mut f, &mut |p| send(p));

@@ -10,6 +10,8 @@ pub struct Opening {
     page_idx: usize,
     txt: usize,
     look: Appearance,
+    /// Its changes are recorded.
+    pub tracks: bool,
 }
 /// Stands for the first paragraph while the pages are made: only an editor gives identifiers.
 const FIRST: u32 = 1;
@@ -45,13 +47,18 @@ pub fn find(pages: &mut [Page], look: &Option<Appearance>) -> Option<Box<Opening
             break;
         }
     }
-    at.map(|(page_idx, txt)| Box::new(Opening { page_idx, txt, look: look.clone() }))
+    at.map(|(page_idx, txt)| Box::new(Opening { page_idx, txt, look: look.clone(), tracks: false }))
 }
 
 impl WordView {
     /// What was read with the pages. `locked`: it is not going to be edited, at least for now.
     pub fn opened(&mut self, o: Option<Box<Opening>>) {
+        self.tracks = o.as_ref().is_some_and(|o| o.tracks);
         self.opening = o;
+    }
+    /// Whether what is done in it is recorded, also before there is an editor.
+    pub fn tracks(&self) -> bool {
+        self.editor().map_or(self.tracks, |e| e.doc.track_changes)
     }
     fn waiting(&self) -> Option<&Opening> {
         self.opening.as_deref().filter(|_| self.unread() && self.sel.is_none())
