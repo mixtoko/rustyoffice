@@ -531,7 +531,7 @@ impl App {
     }
     pub(super) fn picker_wheel(&mut self, dy: f64) -> bool {
         let Some(p) = &mut self.picker.open else { return false };
-        p.from = (p.from as i64 + dy.signum() as i64 * 3).clamp(0, p.rows.len().saturating_sub(MAX_ROWS) as i64) as usize;
+        p.from = (p.from as i64 + self.wheel.rows(("picker", 0), dy, 3)).clamp(0, p.rows.len().saturating_sub(MAX_ROWS) as i64) as usize;
         true
     }
 

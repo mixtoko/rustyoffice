@@ -205,6 +205,8 @@ pub enum DashStyle {
     ShortDash,
     ShortDashDot,
     ShortDashDotDot,
+    /// A dash and a gap of its own, in hundredths of the width of the line.
+    Own(u16, u16),
 }
 /// Each kind of dash: its name in PPTX, how many dots go after the dash, and how long the dash and
 /// the gaps are, in widths of the line.

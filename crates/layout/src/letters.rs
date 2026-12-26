@@ -51,7 +51,7 @@ pub fn marks(o: &mut Vec<Command>, f: &Shape, face: &Face, x: f32, y: f32, size:
 }
 
 /// The lines of some letters are seen through as much as they are.
-pub(crate) fn faded(v: &mut [Command], opacity: u8) {
+pub fn faded(v: &mut [Command], opacity: u8) {
     let alpha = opacity as f32 / 100.;
     for c in v {
         if let Command::Line { x0, y0, x1, y1, thickness, color, dash: Dash::Solid } = c {

@@ -67,6 +67,7 @@ mod rich_text;
 mod csv_band;
 mod object_clip;
 mod writer_clip;
+mod wheel;
 mod shape_clip;
 mod shape_letters;
 mod shape_links;
@@ -817,6 +818,7 @@ pub struct App {
     /// A PDF being written that counts as saving its tab (`pdf_save`).
     pdf_saves: Option<pdf_save::Saving>,
     first_sheet_tab: usize,
+    wheel: wheel::Wheel,
     summary: Option<((u64, usize, (::spreadsheet::Range, u64)), Option<String>)>,
     /// Scale the interface is prepared for.
     e: f32,
@@ -1094,6 +1096,7 @@ impl App {
             wants_pdf: false,
             pdf_saves: None,
             first_sheet_tab: 0,
+            wheel: Default::default(),
             summary: None,
             e: 1.,
             writer: writer::Writer::default(),
@@ -1789,6 +1792,7 @@ impl App {
     }
 
     fn formula(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
+        use ::spreadsheet::r1c1;
         let y = TAB_HEIGHT + BAR_HEIGHT + self.format_height();
         o.push(Command::Rect { x: 0., y, w: aw, h: FORMULA_HEIGHT, color: t.field });
         let Some(View::Sheet(v)) = self.view() else { return };
@@ -1796,15 +1800,11 @@ impl App {
         let one = r.f0 == r.f1 && r.c0 == r.c1 || h.merged_at(f, c) == Some(r);
         let (f, c) = h.merged_at(f, c).map_or((f, c), |m| (m.f0, m.c0));
         let name = if one {
-            format!("{}{}", ::spreadsheet::letters(c), f + 1)
+            r1c1::name(::spreadsheet::Range::single(f, c))
         } else if r.f1 - r.f0 == ::spreadsheet::MAX_ROWS - 1 && r.c1 - r.c0 == ::spreadsheet::MAX_COLS - 1 {
             crate::lang::tr("Toda la hoja").into()
-        } else if r.f1 - r.f0 == ::spreadsheet::MAX_ROWS - 1 {
-            format!("{}:{}", ::spreadsheet::letters(r.c0), ::spreadsheet::letters(r.c1))
-        } else if r.c1 - r.c0 == ::spreadsheet::MAX_COLS - 1 {
-            format!("{}:{}", r.f0 + 1, r.f1 + 1)
         } else {
-            format!("{}{}:{}{}", ::spreadsheet::letters(r.c0), r.f0 + 1, ::spreadsheet::letters(r.c1), r.f1 + 1)
+            r1c1::name(r)
         };
         let (s, elsewhere) = arrays::shown(&v.workbook, &h, f, c);
         self.paint_box(o, &name, y, t);
@@ -2000,7 +2000,13 @@ impl App {
             for (s, d) in [("‹", -1), ("›", 1)] {
                 x += self.button(o, s, x, y + 1., FOOTER_HEIGHT - 2., Action::ScrollSheetTabs(d), t);
             }
-            self.first_sheet_tab = self.first_sheet_tab.min(sheets.len().saturating_sub(1));
+            // No further than the last ones, in sight.
+            let mut room = right - x;
+            let last = widths.iter().rev().take_while(|w| {
+                room -= **w;
+                room >= 0.
+            }).count().max(1);
+            self.first_sheet_tab = self.first_sheet_tab.min(sheets.len().saturating_sub(last));
         }
         for (k, (i, n, c)) in sheets.iter().enumerate().skip(self.first_sheet_tab) {
             let w = widths[k];
@@ -2344,6 +2350,12 @@ impl App {
             d if d > 0 => ZOOM_STEPS.iter().copied().find(|p| *p > z + 0.01).unwrap_or(4.),
             _ => ZOOM_STEPS.iter().rev().copied().find(|p| *p < z - 0.01).unwrap_or(0.25),
         };
+        if self.sorter_zoom(d) {
+            return;
+        }
+        self.zoom_with(new);
+    }
+    fn zoom_with(&mut self, new: impl Fn(f32) -> f32) {
         let mouse = self.mouse;
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Sheet(v)) => v.set_zoom_at(new(v.zoom()), mouse),
@@ -3267,7 +3279,7 @@ impl App {
             return;
         }
         if let Some(p) = &mut self.filter {
-            p.scroll(dy);
+            p.scroll(self.wheel.rows(("filter", 0), dy, 3));
             return;
         }
         if self.dialog.is_some() {
@@ -3282,16 +3294,14 @@ impl App {
     }
     fn wheel_in_pane(&mut self, dx: f64, dy: f64, m: Mods) {
         if m.ctrl {
-            if dy != 0. {
-                self.zoom(if dy < 0. { 1 } else { -1 });
-            }
-            return;
+            return self.wheel_zooms(dy);
         }
         if self.slicer_wheel(dy) || self.reading_wheel(dy) {
             return;
         }
         let (dx, dy) = if m.shift && dx == 0. { (dy, 0.) } else { (if self.sheet_rtl() { -dx } else { dx }, dy) };
-        if self.tabs_wheel(if dy == 0. { dx } else { dy }) {
+        let along = if dy.abs() < dx.abs() { dx } else { dy };
+        if self.tabs_wheel(along) || self.sheet_tabs_wheel(along) {
             return;
         }
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {

@@ -95,7 +95,7 @@ impl App {
             return false;
         }
         // Painting keeps it within what there is.
-        self.tab_bar.first = if d < 0. { self.tab_bar.first.saturating_sub(1) } else { self.tab_bar.first + (d > 0.) as usize };
+        self.tab_bar.first = (self.tab_bar.first as i64 + self.wheel.rows(("tabs", 0), d, 1)).max(0) as usize;
         true
     }
 }

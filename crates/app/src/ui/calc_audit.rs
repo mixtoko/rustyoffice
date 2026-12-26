@@ -6,7 +6,7 @@ use super::writer_layout::PANEL_WIDTH;
 use super::*;
 use ::spreadsheet::flash_fill::Flash;
 use ::spreadsheet::special::Special;
-use ::spreadsheet::Range;
+use ::spreadsheet::{r1c1, Range};
 
 /// Ranges selected at once, and cells watched.
 const MAX_RANGES: usize = 2000;
@@ -67,7 +67,7 @@ impl App {
                 if let Some(v) = self.sheet_view() {
                     v.go_to_cell(f, c);
                 }
-                self.notify(trf!("Los ejemplos se pueden entender de más de una forma. Escribe también {} y vuelve a probar", Range::single(f, c).a1()));
+                self.notify(trf!("Los ejemplos se pueden entender de más de una forma. Escribe también {} y vuelve a probar", r1c1::name(Range::single(f, c))));
             }
             Some(Flash::Empty) => self.notify("Escribe primero uno o dos ejemplos en la columna, junto a los datos"),
             Some(Flash::NoRule) => self.notify("Los ejemplos no siguen una regla que se pueda aplicar a las demás filas"),
@@ -109,11 +109,12 @@ impl App {
             return self.notify("Elige una celda con una fórmula");
         }
         let Some((first, steps)) = v.workbook.formula_steps(i, at) else { return self.notify("Esta fórmula no se puede calcular paso a paso") };
+        let seen = |s: &str| if r1c1::on() { r1c1::from_a1(s, at) } else { s.to_string() };
         let said = |k: usize| match k.checked_sub(1).and_then(|k| steps.get(k)) {
-            Some(s) => format!("{} → {}", s.piece, s.gives),
-            None => trf!("Fórmula de {}", Range::single(at.0, at.1).a1()),
+            Some(s) => format!("{} → {}", seen(&s.piece), s.gives),
+            None => trf!("Fórmula de {}", r1c1::name(Range::single(at.0, at.1))),
         };
-        let rows: Vec<String> = std::iter::once(format!("={first}")).chain(steps.iter().map(|s| s.formula.clone())).collect();
+        let rows: Vec<String> = std::iter::once(seen(&format!("={first}"))).chain(steps.iter().map(|s| seen(&s.formula))).collect();
         let notes: Vec<String> = (0..rows.len()).map(said).collect();
         let lines = rows.len().clamp(4, 12);
         let items = vec![Item::List(1, lines, rows, 0), Item::Said(notes[0].clone()), Item::Note("Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.")];
@@ -188,7 +189,7 @@ impl App {
         let (View::Sheet(v), Some(e)) = (&p.view, &p.editor) else { return None };
         let (i, f, c) = e.watched(&v.workbook, k)?;
         let h = &v.workbook.sheets[i];
-        let formula = h.formula(f, c).map(|t| format!("={}", v.workbook.books.local(&t))).unwrap_or_default();
+        let formula = h.formula(f, c).map(|t| r1c1::shown(format!("={}", v.workbook.books.local(&t)), (f, c))).unwrap_or_default();
         Some(((i, f, c), v.workbook.visible(h, f, c), formula))
     }
     pub(super) fn reserve_watch(&mut self) {
@@ -203,7 +204,7 @@ impl App {
         if !self.has_watch_panel() || !inside(r, self.mouse.0, self.mouse.1) {
             return self.objects_wheel(dy);
         }
-        let n = (dy.signum() * (dy.abs() / 20.).ceil().max(1.)) as i64;
+        let n = self.wheel.rows(("watch", 0), dy, 3);
         let from = &mut self.calc.watching.from;
         *from = (*from as i64 + n).max(0) as usize;
         true
@@ -236,7 +237,7 @@ impl App {
             }
             let (place, value, formula) = match self.watched(k) {
                 Some(((i, f, col), value, formula)) => {
-                    let a = Range::single(f, col).a1();
+                    let a = r1c1::name(Range::single(f, col));
                     let name = match self.view() {
                         Some(View::Sheet(v)) if several => v.workbook.sheets.get(i).map(|h| format!("{} · {a}", h.name)),
                         _ => None,

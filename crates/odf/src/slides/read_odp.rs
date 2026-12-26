@@ -740,7 +740,11 @@ impl<'a, 'b> Odp<'a, 'b> {
                     let v: Vec<(u32, f64)> = [one(n1, "draw:dots1-length"), one(n2, "draw:dots2-length")].into_iter().flatten().collect();
                     let long = v.iter().map(|x| x.1).fold(0., f64::max);
                     let dots = v.iter().find(|x| x.1 < long * 0.6).map_or(0, |x| x.0);
-                    nearest_dash(dots, long, len("draw:distance") / w)
+                    let gap = len("draw:distance") / w;
+                    match ooxml::dash::own_of(long, gap).filter(|_| dots == 0) {
+                        Some((a, b)) => DashStyle::Own(a, b),
+                        None => nearest_dash(dots, long, gap),
+                    }
                 }
                 None => DashStyle::Dash,
             }

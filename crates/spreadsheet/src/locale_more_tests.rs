@@ -210,3 +210,30 @@ fn local_names_are_unambiguous() {
         });
     }
 }
+
+/// With the English names chosen, only the names change, and what is typed goes back to the same file.
+#[test]
+fn english_names_in_any_locale() {
+    use crate::catalog::set_english_for_thread;
+    use crate::functions::{from_local, to_local};
+    let file = "IF(SUM(A1:A3)>1.5,_xlfn.STDEV.S(B1:B2),TRUE)";
+    for r in Regional::ALL {
+        with_regional(r, || {
+            let own = to_local(file);
+            set_english_for_thread(Some(true));
+            let c = r.conventions();
+            let (d, s) = (c.decimal, c.separator);
+            assert_eq!(to_local(file), format!("IF(SUM(A1:A3)>1{d}5{s}STDEV.S(B1:B2){s}TRUE)"), "{r:?}");
+            for t in [to_local(file), own.clone()] {
+                assert_eq!(from_local(&t).as_deref(), Ok(file), "{r:?} {t}");
+            }
+            // Also those called as another function in that language.
+            for f in crate::catalog::every().iter().filter(|f| f.calculable()) {
+                assert_eq!(by_locale_name(f.name()).map(|g| g.english), Some(f.english), "{r:?}");
+            }
+            assert_eq!(crate::catalog::suggestions("vlook", 3).first().map(|f| f.name()), Some("VLOOKUP"));
+            set_english_for_thread(None);
+            assert_eq!(to_local(file), own);
+        });
+    }
+}

@@ -48,6 +48,7 @@ mod story;
 pub(super) mod style;
 pub(super) mod form;
 mod lines;
+pub(super) mod numbers;
 mod analysis;
 mod compute;
 mod views;
@@ -338,6 +339,10 @@ pub(super) trait Content {
     fn example(&self, _id: u8) -> Option<String> {
         None
     }
+    /// The least and the most the number in the field `id` can be, for the arrows. Without them, from zero on.
+    fn limits(&self, _id: u8) -> Option<(f64, f64)> {
+        None
+    }
     /// Before its rows are asked for to be seen: what depends on where the keyboard is.
     fn before(&mut self, _d: &mut Dialog) {}
     fn touch(&mut self, _app: &mut App, _d: &mut Dialog, _a: Act) {}
@@ -418,6 +423,10 @@ pub(super) struct Dialog {
     /// Controls that take focus, in order, with the current choice and how many options they have.
     order: Vec<(u8, Kind, usize, usize)>,
     bboxes: HashMap<u8, Rect>,
+    /// The fields with a number, and what helps to tell them while they are drawn.
+    numbers: HashMap<u8, numbers::Measure>,
+    named: Option<numbers::Measure>,
+    last_field: Option<u8>,
     /// Dialog that was left to open this one; it comes back when this one closes.
     previous: Option<Box<Dialog>>,
     /// Requested by a control: open another one on top.
@@ -485,7 +494,7 @@ impl Dialog {
     }
     pub fn new(tab: u64, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) -> Dialog {
         let fields = fields.into_iter().map(|(i, s)| (i, TextField::new(&s))).collect();
-        let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), followed: HashMap::new(), across: None, sights: HashMap::new(), scroll: 0., shown: None, note: None, order: vec![], bboxes: HashMap::new(), previous: None, next: None, close: false, returns: None, only_on_top: false, typed: Spelled::default(), by_key: false, written: vec![] };
+        let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), followed: HashMap::new(), across: None, sights: HashMap::new(), scroll: 0., shown: None, note: None, order: vec![], bboxes: HashMap::new(), numbers: HashMap::new(), named: None, last_field: None, previous: None, next: None, close: false, returns: None, only_on_top: false, typed: Spelled::default(), by_key: false, written: vec![] };
         if let Some(c) = d.fields.get_mut(&focus) {
             c.all();
         }
@@ -1057,6 +1066,7 @@ impl App {
                 }
                 return None;
             }
+            Key::Up | Key::Down if kind == Some(Kind::TextField) && numbers::way(k, m).is_some_and(|n| d.step_number(n)) => return None,
             _ if matches!(kind, Some(Kind::Options | Kind::List)) && step(k).is_some() => choose(step(k).unwrap_or(0)),
             // The options may be one beside another, as the colours of a row.
             Key::Left | Key::Right if matches!(kind, Some(Kind::Tabs | Kind::Options)) => choose(if k == Key::Left { -1 } else { 1 }),
@@ -1125,25 +1135,42 @@ impl App {
     pub(super) fn dialog_wheel(&mut self, dy: f64) {
         let mouse = self.mouse;
         let Some(d) = self.dialog.as_mut() else { return };
+        if self.wheel.moved_at != Some(mouse) {
+            if let Some(id) = d.number_under(mouse) {
+                let n = self.wheel.rows(("number", id as usize), dy, 1);
+                if n != 0 {
+                    self.noting_typed(|a| a.dialog.as_mut().is_some_and(|d| d.step_number(-n)));
+                }
+                return;
+            }
+        }
         let lists: Vec<u8> = d.order.iter().filter(|x| x.1 == Kind::List).map(|x| x.0).collect();
-        let mut taken = Self::lines_wheel(d, mouse, dy);
+        let w = &mut self.wheel;
+        let mut taken = Self::lines_wheel(d, w, mouse, dy);
         for id in lists {
             if d.bboxes.get(&id).is_some_and(|c| inside(*c, mouse.0, mouse.1)) {
-                let by = if d.across.is_some_and(|x| x.0 == id) { 1 } else { 3 };
+                let by = w.rows(("dialog", id as usize), dy, if d.across.is_some_and(|x| x.0 == id) { 1 } else { 3 });
                 let v = d.from.entry(id).or_default();
-                *v = (*v as i64 + dy.signum() as i64 * by).max(0) as usize;
+                *v = (*v as i64 + by).max(0) as usize;
                 taken = true;
             }
         }
         let over = d.order.iter().find(|x| x.1 == Kind::Grid && d.bboxes.get(&x.0).is_some_and(|c| inside(*c, mouse.0, mouse.1))).map(|x| x.0);
         let cut = d.order.iter().find(|x| x.1 == Kind::Cuts && d.bboxes.get(&x.0).is_some_and(|c| inside(*c, mouse.0, mouse.1))).map(|x| x.0);
         if let Some(id) = cut {
-            self.dialog_action(Act::Cuts(id, CutOp::Scroll(dy.signum() as i8)));
+            let n = w.rows(("cuts", id as usize), dy, 1).clamp(-100, 100) as i8;
+            if n != 0 {
+                self.dialog_action(Act::Cuts(id, CutOp::Scroll(n)));
+            }
         } else if let Some(id) = over {
-            self.dialog_action(Act::Grid(id, GridOp::Scroll(dy.signum() as i8 * 3)));
+            let n = w.rows(("grid", id as usize), dy, 3).clamp(-100, 100) as i8;
+            if n != 0 {
+                self.dialog_action(Act::Grid(id, GridOp::Scroll(n)));
+            }
         } else if !taken {
             // Painting keeps it within what there is.
-            d.scroll += dy.signum() as f32 * 60.;
+            d.scroll += w.pixels(dy);
+            w.moved_at = Some(mouse);
         }
     }
 
@@ -1203,6 +1230,8 @@ impl App {
         let at = d.bboxes.get(&d.focus).copied();
         d.order.clear();
         d.bboxes.clear();
+        d.numbers.clear();
+        (d.named, d.last_field) = (None, None);
         let room = h - around;
         if room < body - 0.5 {
             self.dialog_part(o, d, rows, [x, y + 46., w, room], body, at, t);
@@ -1667,7 +1696,10 @@ impl App {
     fn control(&mut self, o: &mut Vec<Command>, d: &mut Dialog, c: Control, xx: f32, yy: f32, [x, w]: [f32; 2], t: &Theme) -> f32 {
         let ch = Self::control_height(&c);
         match c {
-            Control::Label(s) => self.label(o, &measures::label(&s), xx, yy + ch / 2., SIZE, t.text, false) + 8.,
+            Control::Label(s) => {
+                d.name_drawn(&s);
+                self.label(o, &measures::label(&s), xx, yy + ch / 2., SIZE, t.text, false) + 8.
+            }
             Control::Heading(s) => {
                 let tw = self.label(o, s, xx, yy + 10., 13., t.muted, false);
                 o.push(Command::Rect { x: xx + tw + 8., y: yy + 10., w: (x + w - 16. - xx - tw - 8.).max(0.), h: 1. / self.e, color: t.line });
@@ -1709,10 +1741,13 @@ impl App {
                 self.areas.push((c, Action::TextField(FieldId::Dialog(id))));
                 d.order.push((id, Kind::TextField, 0, 0));
                 d.bboxes.insert(id, c);
+                d.number_drawn(id, width);
                 width + 8.
             }
             Control::Combo { id, width, kind } => {
                 self.control(o, d, Control::TextField { id, width }, xx, yy, [x, w], t);
+                // The arrows are for its list.
+                d.numbers.remove(&id);
                 let c = [xx + width - 22., yy + 1., 21., ch - 2.];
                 o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: if inside(c, self.mouse.0, self.mouse.1) { t.over } else { t.field } });
                 arrow(o, xx + width - 12., yy + ch / 2., t.muted);

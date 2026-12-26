@@ -4,7 +4,9 @@
 //! Names in other languages come from `names/<lang>.txt`, parsed only for the language in use.
 use ooxml::light_sort::LightSort as _;
 use ooxml::regional::Language;
+use std::cell::Cell;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::OnceLock;
 
 /// One line per function: english|spanish|prefix|min|max|kind|category|syntax|help.
@@ -563,8 +565,11 @@ impl Function {
     pub fn calculable(&self) -> bool {
         self.kind != 'x'
     }
-    /// Name as the locale writes it: `SUMA`, `SUM`, `SOMME`...
+    /// Name as the locale writes it: `SUMA`, `SUM`, `SOMME`... or the English one, if those were chosen.
     pub fn name(&self) -> &'static str {
+        if english_names() {
+            return self.english;
+        }
         self.name_in(ooxml::regional::current().language)
     }
     /// Name in that language; the English one where LibreOffice has none.
@@ -615,6 +620,24 @@ impl Function {
         }
         Some(p + (i - p) % (k - p))
     }
+}
+
+/// The functions are called in English in formulas whatever the locale is; separators and the rest
+/// are still its own. What was typed with the names of the locale is understood just the same.
+static ENGLISH: AtomicBool = AtomicBool::new(false);
+thread_local! {
+    static ENGLISH_HERE: Cell<Option<bool>> = const { Cell::new(None) };
+}
+pub fn english_names() -> bool {
+    ENGLISH_HERE.with(Cell::get).unwrap_or_else(|| ENGLISH.load(Relaxed))
+}
+/// For the whole process: what the app decides at start and on Preferences.
+pub fn set_english_names(on: bool) {
+    ENGLISH.store(on, Relaxed);
+}
+/// Only for this thread (tests run in parallel); `None` follows the process again.
+pub fn set_english_for_thread(on: Option<bool>) {
+    ENGLISH_HERE.with(|h| h.set(on));
 }
 
 struct Index {
@@ -759,6 +782,10 @@ pub fn by_name(n: &str, cv: &ooxml::regional::Conventions) -> Option<&'static Fu
     while let Some(r) = ["_XLFN.", "_XLWS.", "ORG.LIBREOFFICE.", "ORG.OPENOFFICE."].iter().find_map(|p| u.strip_prefix(p)) {
         u = r;
     }
+    // What is shown in English is read so first: a name may be that of another one in the locale.
+    if let Some(f) = by_en_name(u).filter(|_| english_names()) {
+        return Some(f);
+    }
     match cv.language {
         Language::En => by_en_name(u),
         Language::Es => by_es_name(u).or_else(|| by_en_name(u)),
@@ -794,7 +821,7 @@ pub fn suggestions(p: &str, max: usize) -> Vec<&'static Function> {
     let mut v: Vec<(usize, usize, &'static Function)> = every()
         .iter()
         .enumerate()
-        .filter(|(_, f)| f.calculable() && if l == Language::En { f.english.starts_with(&p) } else { strip_accents(f.name_in(l)).starts_with(&p) })
+        .filter(|(_, f)| f.calculable() && if l == Language::En || english_names() { f.english.starts_with(&p) } else { strip_accents(f.name_in(l)).starts_with(&p) })
         .map(|(i, f)| (POPULAR.iter().position(|x| *x == f.english).unwrap_or(usize::MAX), i, f))
         .collect();
     v.light_sort_by_key(|x| (x.0, x.1));

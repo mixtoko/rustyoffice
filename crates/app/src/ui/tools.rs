@@ -341,7 +341,7 @@ impl App {
         }
         let n = self.match_count().0;
         if let Some(l) = &mut self.herr.list {
-            l.from = (l.from as i64 + dy.signum() as i64 * 3).clamp(0, n.saturating_sub(LIST_ROWS) as i64) as usize;
+            l.from = (l.from as i64 + self.wheel.rows(("matches", 0), dy, 3)).clamp(0, n.saturating_sub(LIST_ROWS) as i64) as usize;
         }
         true
     }
@@ -444,7 +444,7 @@ impl App {
                     None => return outside,
                 };
                 let Some(h) = v.workbook.sheets.get(i) else { return outside };
-                let cell = format!("{}{}", ::spreadsheet::letters(c), f + 1);
+                let cell = ::spreadsheet::r1c1::name(::spreadsheet::Range::single(f, c));
                 (if v.everywhere { format!("{} {cell}", h.name) } else { cell }, v.workbook.visible(h, f, c))
             }
             Some(View::Word(v)) => {

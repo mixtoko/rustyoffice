@@ -73,7 +73,7 @@ fn long_ones_scroll_and_odf_says_what_it_loses() {
     let first = |b: &Bench| b.app.areas.iter().find_map(|z| if let Action::Data(data::DataAction::Tool(Tool::Slicer(0, n))) = z.1 { Some(n) } else { None }).unwrap();
     assert_eq!(first(&b), 0);
     b.app.move_to(c[0] + 30., c[1] + 60.);
-    b.app.wheel(0., 40., Mods::default());
+    b.app.wheel(0., 60., Mods::default());
     b.paint();
     assert_eq!(first(&b), 2);
     b.action(tool(Tool::ScrollSlicer(0, true)));

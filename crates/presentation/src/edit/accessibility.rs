@@ -241,7 +241,8 @@ impl Editor {
             let bbox = [k.x, k.y + k.h * 0.2, w, k.h * 0.6];
             let ground = k.letter.fill.map_or_else(|| behind(commands, bbox, looks), Behind::Colour);
             let Behind::Colour(ground) = ground else { continue };
-            let look = (k.para, k.letter.color, ground, k.size.to_bits(), k.letter.bold);
+            let seen = if k.letter.opacity < 100 { ooxml::theme::mix(ground, k.letter.color, k.letter.opacity as f64 / 100.) } else { k.letter.color };
+            let look = (k.para, seen, ground, k.size.to_bits(), k.letter.bold);
             match &mut last {
                 Some(x) if x.0 == look => {
                     x.2 = k.end;

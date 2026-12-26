@@ -21,8 +21,19 @@ pub(crate) enum Op {
     PrefsContrast,
     PrefsBackup,
     PrefsPrivate,
-    MenuFormat,
-    PrefFormat(u8),
+    /// The format of the new ones of a kind (`NewOf::ALL`), and whether it is OpenDocument.
+    MenuFormat(u8),
+    PrefFormat(u8, bool),
+    MenuScale,
+    PrefScale(u16),
+    /// The folder of the documents: any, or to choose one.
+    MenuDocuments,
+    PrefDocuments(bool),
+    /// How the formulas of the sheets are written.
+    PrefEnglish,
+    PrefR1c1,
+    MenuNewSheets,
+    PrefNewSheets(u8),
     PrefsKeys,
     /// The ribbon, or the menus with `false`.
     PrefsRibbon(bool),
@@ -95,8 +106,9 @@ impl App {
                 self.close_common();
             }
             Op::Preferences => self.open_preferences(),
-            Op::PrefsAccept | Op::PrefAuto | Op::PrefsCheck | Op::PrefsAutocorrect | Op::PrefsTheme(_) | Op::PrefsContrast | Op::PrefsRibbon(_) | Op::PrefsBackup | Op::PrefsPrivate | Op::PrefFormat(_) | Op::PrefsKeys | Op::PrefsLists | Op::PrefUnits(_) | Op::PrefEnter(_) | Op::Minutes(_) | Op::Lang(_) | Op::Regional(_) | Op::UiLang(_) => self.change_preference(o),
-            Op::MenuMinutes | Op::LangMenu | Op::FontMenu | Op::MenuSize | Op::MenuRegional | Op::MenuUiLang | Op::MenuUnits | Op::MenuEnter | Op::MenuFormat => self.drop_down_preference(o),
+            Op::PrefsAccept | Op::PrefAuto | Op::PrefsCheck | Op::PrefsAutocorrect | Op::PrefsTheme(_) | Op::PrefsContrast | Op::PrefsRibbon(_) | Op::PrefsBackup | Op::PrefsPrivate | Op::PrefFormat(..) | Op::PrefScale(_) | Op::PrefNewSheets(_) | Op::PrefEnglish | Op::PrefR1c1 | Op::PrefDocuments(false) | Op::PrefsKeys | Op::PrefsLists | Op::PrefUnits(_) | Op::PrefEnter(_) | Op::Minutes(_) | Op::Lang(_) | Op::Regional(_) | Op::UiLang(_) => self.change_preference(o),
+            Op::MenuMinutes | Op::LangMenu | Op::FontMenu | Op::MenuSize | Op::MenuRegional | Op::MenuUiLang | Op::MenuUnits | Op::MenuEnter | Op::MenuFormat(_) | Op::MenuScale | Op::MenuDocuments | Op::MenuNewSheets => self.drop_down_preference(o),
+            Op::PrefDocuments(true) => return Some(WindowCommand::Files(self.tabs.get(self.current).map_or(0, |p| p.id), FilesFor::Documents)),
             Op::Templates => self.open_templates(None),
             Op::Group(_) | Op::Builtin(_) | Op::Own(_) => return self.choose_template(o),
             Op::EditOwn(i) => self.edit_own_template(i),
@@ -158,14 +170,15 @@ impl App {
     }
     /// Mouse wheel over a common dialog.
     pub(super) fn common_wheel(&mut self, dy: f64) -> bool {
+        let dy = self.wheel.pixels(dy);
         match &mut self.common.dialog {
             Some(Dialog::Templates(g)) => {
-                g.shift(dy as f32);
+                g.shift(dy);
                 true
             }
             Some(Dialog::Preferences(p)) => {
                 // Painting keeps it within what there is.
-                p.scroll += dy.signum() as f32 * 60.;
+                p.scroll += dy;
                 true
             }
             Some(_) => true,

@@ -287,9 +287,9 @@ impl App {
     }
     pub(super) fn data_wheel(&mut self, dy: f64) {
         match &mut self.data.panel {
-            Some(Panel::Pivot(p)) => p.scroll(dy),
-            Some(Panel::Csv(p)) => p.scroll(dy),
-            Some(Panel::Subtotals(p)) => p.scroll(dy),
+            Some(Panel::Pivot(p)) => p.scroll(&mut self.wheel, dy),
+            Some(Panel::Csv(p)) => p.scroll(&mut self.wheel, dy),
+            Some(Panel::Subtotals(p)) => p.scroll(&mut self.wheel, dy),
             _ => {}
         }
     }

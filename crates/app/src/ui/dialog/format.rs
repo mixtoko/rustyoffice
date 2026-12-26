@@ -472,6 +472,13 @@ impl App {
 }
 
 impl Content for Format {
+    fn limits(&self, id: u8) -> Option<(f64, f64)> {
+        Some(match id {
+            DECIMALS | LEADING | INDENT => (0., 15.),
+            ROTATION => (-90., 90.),
+            _ => return None,
+        })
+    }
     fn title(&self) -> String {
         "Formato de celdas".into()
     }

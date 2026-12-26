@@ -578,15 +578,20 @@ impl App {
         }
         let (x, y) = self.mouse;
         let Some((v, _)) = self.slides_view() else { return };
+        if v.notes_wheel(x, y, dy as f32) {
+            return;
+        }
         if inside(v.position.canvas, x, y) && v.wheel_zoom(dx as f32, dy as f32) {
             return;
         }
         if inside(v.position.panel, x, y) {
             v.scroll_off = (v.scroll_off + dy as f32).max(0.);
-        } else if inside(v.position.canvas, x, y) && dy.abs() > 0. {
+        } else if inside(v.position.canvas, x, y) && dy.abs() >= dx.abs() {
             // The wheel moves between slides, as on the Impress canvas.
-            let i = v.current as i64 + dy.signum() as i64;
-            if i >= 0 {
+            let n = self.wheel.turn(("slides", 0), dy);
+            let Some((v, _)) = self.slides_view() else { return };
+            let i = v.current as i64 + n as i64;
+            if n != 0 && i >= 0 {
                 if let Err(e) = v.go_to(i as usize) {
                     self.notify(e);
                 }
