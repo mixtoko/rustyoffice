@@ -225,7 +225,7 @@ impl Editor {
         let title = self.title(i);
         let notes = hash(self.notes(i).trim());
         let c = self.comments(i);
-        let comments = hash(&c.iter().map(|c| (c.author.as_str(), c.text.as_str())).collect::<Vec<_>>());
+        let comments = hash(&c.iter().map(|c| (c.author.as_str(), c.text.as_str(), c.done)).collect::<Vec<_>>());
         let layout = self.layout_of(i).and_then(|k| self.layouts.get(k)).map(|l| (l.name.clone(), l.part.clone())).unwrap_or_default();
         let design = match seen.designs.get(&layout.1) {
             Some(d) => *d,

@@ -1,5 +1,6 @@
 //! Comments of the slides, in their classic form (a list of authors for the presentation and a
-//! list of notes for each slide). PowerPoint's newer conversations are read, but not changed.
+//! list of notes for each slide), and what they share with PowerPoint's newer conversations, which are
+//! written in `conversations`.
 use ooxml::light_sort::LightSort as _;
 use super::*;
 
@@ -15,13 +16,21 @@ pub const MAX_COMMENT_TEXT: usize = 20_000;
 pub struct Comment {
     pub author: String,
     pub initials: String,
-    /// As the file has it: `2026-12-21T10:30:00.000`.
+    /// As the file has it: `2026-12-21T10:30:00.000`. By the clock of the place, or in universal time if it
+    /// is `newer`.
     pub date: String,
     pub text: String,
     /// Place on the slide, in points.
     pub at: (f32, f32),
-    /// Part of a conversation of newer programs: only read.
-    pub locked: bool,
+    /// Of a conversation of newer programs: only these have answers and are resolved.
+    pub newer: bool,
+    /// It answers the last one before it that does not.
+    pub reply: bool,
+    pub done: bool,
+    /// It goes with an object or a text, and has no place of its own.
+    pub tied: bool,
+    /// The name of a new one in its conversation.
+    pub(super) id: String,
     /// Its position in the slide's list as the file has it.
     pub(super) from: Option<usize>,
 }
@@ -29,10 +38,10 @@ pub struct Comment {
 pub fn now() -> String {
     format!("{}.000", document::edit::now().trim_end_matches('Z'))
 }
-fn cut(s: &str, max: usize) -> String {
+pub(super) fn cut(s: &str, max: usize) -> String {
     s.replace("\r\n", "\n").chars().filter(|c| *c == '\n' || *c == '\t' || !c.is_control()).take(max).collect()
 }
-fn initials(name: &str) -> String {
+pub(super) fn initials(name: &str) -> String {
     name.split_whitespace().filter_map(|w| w.chars().next()).take(3).flat_map(|c| c.to_uppercase()).collect()
 }
 /// Part of the classic comments of a slide.
@@ -47,7 +56,7 @@ pub(crate) fn read(q: &mut Package, rels: &Relationships, pres_rels: &Relationsh
         let Some(n) = pres_rels.values().find(|r| r.kind == kind && !r.external).and_then(|r| q.xml(&r.target).ok()) else { return vec![] };
         n.children.iter().take(10_000).filter_map(|a| Some((a.attr("id")?.to_string(), a.attr("name").unwrap_or_default().to_string(), a.attr("initials").unwrap_or_default().to_string()))).collect()
     };
-    let mut v = vec![];
+    let (mut v, mut seen) = (vec![], 0);
     for p in parts {
         let Ok(l) = q.xml(p) else { continue };
         let newer = l.all_items("cm").next().is_some_and(|c| c.attr("id").is_some());
@@ -64,29 +73,38 @@ pub(crate) fn read(q: &mut Package, rels: &Relationships, pres_rels: &Relationsh
             continue;
         }
         for c in l.all_items("cm") {
-            v.push(Comment { text: newer_text(c), locked: true, ..of(c, "created") });
-            v.extend(c.child("replyLst").into_iter().flat_map(|l| l.all_items("reply")).map(|c| Comment { text: newer_text(c), locked: true, ..of(c, "created") }));
-            if v.len() >= MAX_COMMENTS {
-                break;
+            let tied = conversations::OBJECTS.iter().any(|n| c.child(n).is_some());
+            let pos = |k: &str| c.child("pos").filter(|_| !tied).and_then(|p| p.num::<f32>(k)).filter(|v| v.is_finite()).unwrap_or(0.) / EMU;
+            let done = matches!(c.attr("status"), Some("resolved" | "closed"));
+            let one = Comment { text: newer_text(c), at: (pos("x"), pos("y")), newer: true, done, tied, ..of(c, "created") };
+            let answers = c.child("replyLst").into_iter().flat_map(|l| l.all_items("reply"));
+            let all = std::iter::once(one).chain(answers.map(|r| Comment { text: newer_text(r), newer: true, reply: true, ..of(r, "created") }));
+            // Those that are not read keep their number: they are written again as they are.
+            for c in all {
+                if seen < MAX_COMMENTS {
+                    v.push(Comment { from: Some(seen), ..c });
+                }
+                seen += 1;
             }
         }
     }
-    v.truncate(MAX_COMMENTS);
     v
 }
 fn newer_text(c: &ooxml::xml::Node) -> String {
     let mut text = String::new();
-    for p in c.child("txBody").into_iter().flat_map(|t| t.all_items("p")) {
-        if !text.is_empty() {
+    for (k, p) in c.child("txBody").into_iter().flat_map(|t| t.all_items("p")).enumerate() {
+        if k > 0 {
             text.push('\n');
         }
         p.walk(&mut |n| {
             if n.is("t") && text.len() < MAX_COMMENT_TEXT * 4 {
                 text += &n.text;
+            } else if n.is("br") {
+                text.push('\n');
             }
         });
     }
-    cut(&text, MAX_COMMENT_TEXT)
+    cut(text.trim_end(), MAX_COMMENT_TEXT)
 }
 pub(super) fn is_classic(kind: &str) -> bool {
     kind.ends_with("/relationships/comments") && !kind.contains("microsoft")
@@ -120,7 +138,7 @@ impl Editor {
         let own = self.pres_links().all.clone();
         read(&mut self.q, &rels, &own)
     }
-    fn change_comments(&mut self, i: usize, f: impl FnOnce(&mut Vec<Comment>) -> R<()>) -> R<()> {
+    pub(super) fn change_comments(&mut self, i: usize, f: impl FnOnce(&mut Vec<Comment>) -> R<()>) -> R<()> {
         let mut v = (*self.comments(i)).clone();
         f(&mut v)?;
         self.load(i)?;
@@ -137,7 +155,10 @@ impl Editor {
     pub fn add_comment(&mut self, i: usize, author: &str, text: &str, at: (f32, f32)) -> R<usize> {
         let author = cut(author.trim(), MAX_AUTHOR);
         let author = if author.is_empty() { "?".into() } else { author };
-        let c = Comment { initials: initials(&author), author, date: now(), text: cut(text.trim_end(), MAX_COMMENT_TEXT), at, locked: false, from: None };
+        let mut c = Comment { initials: initials(&author), author, date: now(), text: cut(text.trim_end(), MAX_COMMENT_TEXT), at, ..Default::default() };
+        if self.has_conversations(i) {
+            conversations::renew(&mut c);
+        }
         self.put_comment(i, c)
     }
     /// The same with everything said, as other formats bring it.
@@ -147,19 +168,15 @@ impl Editor {
             if v.len() >= MAX_COMMENTS {
                 return Err("la diapositiva ya tiene demasiados comentarios".into());
             }
-            if v.iter().any(|c| c.locked) {
-                return Err("los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer".into());
-            }
             k = v.len();
             v.push(c);
             Ok(())
         })?;
         Ok(k)
     }
-    fn with_comment(&mut self, i: usize, k: usize, f: impl FnOnce(&mut Vec<Comment>)) -> R<()> {
+    pub(super) fn with_comment(&mut self, i: usize, k: usize, f: impl FnOnce(&mut Vec<Comment>)) -> R<()> {
         self.change_comments(i, |v| match v.get(k) {
             None => Err("ese comentario ya no está".into()),
-            Some(c) if c.locked => Err("los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer".into()),
             _ => {
                 f(v);
                 Ok(())
@@ -170,18 +187,23 @@ impl Editor {
         self.with_comment(i, k, |v| v[k].text = cut(text.trim_end(), MAX_COMMENT_TEXT))
     }
     pub fn move_comment(&mut self, i: usize, k: usize, at: (f32, f32)) -> R<()> {
+        if self.comments(i).get(k).is_some_and(|c| c.tied) {
+            return Err("ese comentario va con un objeto o un texto de la diapositiva: no se puede mover".into());
+        }
         self.with_comment(i, k, |v| v[k].at = at)
     }
+    /// One that starts a conversation goes with its answers.
     pub fn delete_comment(&mut self, i: usize, k: usize) -> R<()> {
         self.with_comment(i, k, |v| {
-            v.remove(k);
+            let end = conversations::end_of(v, k);
+            v.drain(k..if v[k].reply { k + 1 } else { end });
         })
     }
     /// On saving: the comments of a slide, if they changed. `authors` is read the first time.
     pub(super) fn write_comments(&mut self, part: &str, list: &[Comment], rels: &mut Tree, authors: &mut Option<(String, Tree)>, pres_rels: &mut Tree, new_ct: &mut Vec<(String, String)>, written: &mut Vec<String>, deleted: &mut Vec<String>) -> R<()> {
         let dir = dir_of(part).to_string();
         let was = classic_part(rels, &dir).filter(|p| self.q.exists(p));
-        let list: Vec<&Comment> = list.iter().filter(|c| !c.locked).collect();
+        let list: Vec<&Comment> = list.iter().filter(|c| !c.newer).collect();
         if list.is_empty() {
             rels.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("Type").is_some_and(|t| is_classic(&t))));
             if let Some(p) = was {
@@ -259,6 +281,8 @@ impl Editor {
             }
             out.push(e);
         }
+        // Those that were too many to be read.
+        out.extend(old.into_iter().skip(MAX_COMMENTS));
         a.root.children.splice(0..0, out.into_iter().map(Child::E));
         let p = was.unwrap_or_else(|| {
             let p = self.saved_part(part, "ppt/comments", "comment", "xml");
@@ -313,26 +337,5 @@ mod tests {
         s.delete_slide(0).unwrap();
         let s = Editor::new(s.bytes().unwrap()).unwrap();
         assert!(!s.q.exists("ppt/comments/comment1.xml"));
-    }
-    #[test]
-    fn newer_conversations_are_only_read() {
-        let mut e = Editor::blank();
-        let b = e.bytes().unwrap();
-        let mut q = Package::from_bytes(b).unwrap();
-        let add = |q: &mut Package, part: &str, rel: &str| {
-            let s = String::from_utf8(q.part(part).unwrap()).unwrap();
-            q.set(part, s.replace("</Relationships>", &format!("{rel}</Relationships>")).into_bytes());
-        };
-        add(&mut q, "ppt/slides/_rels/slide1.xml.rels", "<Relationship Id=\"rId90\" Type=\"http://schemas.microsoft.com/office/2018/10/relationships/comments\" Target=\"../comments/modernComment_1.xml\"/>");
-        add(&mut q, "ppt/_rels/presentation.xml.rels", "<Relationship Id=\"rId90\" Type=\"http://schemas.microsoft.com/office/2018/10/relationships/authors\" Target=\"authors.xml\"/>");
-        q.set("ppt/authors.xml", b"<p188:authorLst xmlns:p188=\"http://schemas.microsoft.com/office/powerpoint/2018/8/main\"><p188:author id=\"{A}\" name=\"Eva\" initials=\"E\"/></p188:authorLst>".to_vec());
-        q.set("ppt/comments/modernComment_1.xml", b"<p188:cmLst xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:p188=\"http://schemas.microsoft.com/office/powerpoint/2018/8/main\"><p188:cm id=\"{1}\" authorId=\"{A}\" created=\"2026-01-02T03:04:05.000\"><p188:replyLst><p188:reply id=\"{2}\" authorId=\"{A}\" created=\"2026-01-03T03:04:05.000\"><p188:txBody><a:p><a:r><a:t>Vale</a:t></a:r></a:p></p188:txBody></p188:reply></p188:replyLst><p188:txBody><a:p><a:r><a:t>Hola</a:t></a:r></a:p></p188:txBody></p188:cm></p188:cmLst>".to_vec());
-        let mut e = Editor::new(q.write().unwrap()).unwrap();
-        let c = e.comments(0);
-        assert_eq!(c.iter().map(|c| (c.author.as_str(), c.text.as_str(), c.locked)).collect::<Vec<_>>(), [("Eva", "Hola", true), ("Eva", "Vale", true)]);
-        assert!(e.add_comment(0, "Ana", "x", (0., 0.)).is_err() && e.delete_comment(0, 0).is_err());
-        e.hide(0, true).unwrap();
-        let mut e = Editor::new(e.bytes().unwrap()).unwrap();
-        assert_eq!(e.comments(0).len(), 2);
     }
 }
