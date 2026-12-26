@@ -209,9 +209,7 @@ impl App {
             }
             if r.pinned || over || i == p.at {
                 let color = if r.pinned { t.accent } else { t.muted };
-                let (cx, cy) = (q[0] + 12., q[1] + 11.);
-                o.push(Command::Polygon { points: vec![(cx - 4., cy - 7.), (cx + 4., cy - 7.), (cx + 3., cy), (cx + 6., cy + 2.5), (cx - 6., cy + 2.5), (cx - 3., cy)], color });
-                o.push(Command::Rect { x: cx - 0.7, y: cy + 2.5, w: 1.4, h: 6.5, color });
+                crate::launcher::pin(o, q[0] + 12., q[1] + 11., color);
             }
             self.areas.push((q, own(Op::Pin(i as u8))));
             if over || i == p.at {

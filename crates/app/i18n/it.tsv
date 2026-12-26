@@ -4733,6 +4733,15 @@ No se ha guardado: elige otra vez la contraseña	Non salvato: scegli di nuovo la
 Imprimir los comentarios al final	Stampa i commenti alla fine
 RustyOffice tiene abierto este archivo ({})	RustyOffice ha aperto questo file ({})
 RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	RustyOffice ha aperto questo file ({}): intanto non viene salvato automaticamente
+Microsoft Office tiene abierto este archivo ({})	Microsoft Office ha aperto questo file ({})
+Microsoft Office tiene abierto este archivo ({}): mientras tanto no se guarda solo	Microsoft Office ha aperto questo file ({}): intanto non viene salvato automaticamente
+Escribe para buscar	Scrivi per cercare
+Fijar en la lista	Fissa nell’elenco
+Ningún documento reciente se llama así	Nessun documento recente ha questo nome
+Varias a la vez	Più insieme
+Abrir la carpeta que lo contiene	Apri cartella contenitrice
+Cerrar las demás	Chiudi le altre
+Copiar la ruta	Copia percorso
 Guardar como imagen…	Salva come immagine…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Alcune formattazioni condizionali o convalide sono in troppi pezzi: non hanno seguito le celle.
 {} con fórmula	{} con formula

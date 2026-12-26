@@ -259,6 +259,10 @@ pub enum Event {
 pub type EventSender = Arc<dyn Fn(Event) + Send + Sync>;
 
 /// What the window must do after an input.
+/// Lower case and without accents, to look for names.
+pub(crate) fn fold(s: &str) -> String {
+    shared::palette::folded(s)
+}
 #[derive(Debug, PartialEq)]
 pub enum WindowCommand {
     Dialog,
@@ -3289,7 +3293,8 @@ impl App {
             Some(Action::Common(common::Op::Own(i))) => self.own_template_menu(i, x, y),
             Some(Action::Tab(i) | Action::Close(i)) => {
                 self.choose(i);
-                self.open_menu(x, y, vec![op("Guardar", "Ctrl+S", Action::Save), op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs), op("Cerrar", "Ctrl+W", Action::Close(i)), rule(), self.move_choice("Mover a otra ventana")]);
+                let v = self.tab_options();
+                self.open_menu(x, y, v);
             }
             Some(Action::Sheet(i)) => {
                 self.make(Action::Sheet(i));

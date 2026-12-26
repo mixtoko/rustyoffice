@@ -4734,6 +4734,15 @@ No se ha guardado: elige otra vez la contraseña	Not saved: choose the password 
 Imprimir los comentarios al final	Print the comments at the end
 RustyOffice tiene abierto este archivo ({})	RustyOffice has this file open ({})
 RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	RustyOffice has this file open ({}): meanwhile it is not saved automatically
+Microsoft Office tiene abierto este archivo ({})	Microsoft Office has this file open ({})
+Microsoft Office tiene abierto este archivo ({}): mientras tanto no se guarda solo	Microsoft Office has this file open ({}): meanwhile it is not saved automatically
+Escribe para buscar	Type to search
+Fijar en la lista	Pin to the list
+Ningún documento reciente se llama así	No recent document has that name
+Varias a la vez	Several at once
+Abrir la carpeta que lo contiene	Open containing folder
+Cerrar las demás	Close others
+Copiar la ruta	Copy path
 Guardar como imagen…	Save as Image…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Some conditional formats or validations are in too many pieces: they did not go with the cells.
 {} con fórmula	{} with a formula

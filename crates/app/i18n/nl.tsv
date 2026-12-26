@@ -4669,6 +4669,15 @@ No se ha guardado: elige otra vez la contraseña	Niet opgeslagen: kies het wacht
 Imprimir los comentarios al final	Opmerkingen aan het einde afdrukken
 RustyOffice tiene abierto este archivo ({})	RustyOffice heeft dit bestand geopend ({})
 RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	RustyOffice heeft dit bestand geopend ({}): zolang wordt het niet automatisch opgeslagen
+Microsoft Office tiene abierto este archivo ({})	Microsoft Office heeft dit bestand geopend ({})
+Microsoft Office tiene abierto este archivo ({}): mientras tanto no se guarda solo	Microsoft Office heeft dit bestand geopend ({}): zolang wordt het niet automatisch opgeslagen
+Escribe para buscar	Typ om te zoeken
+Fijar en la lista	Vastmaken in de lijst
+Ningún documento reciente se llama así	Geen recent document heeft die naam
+Varias a la vez	Meerdere tegelijk
+Abrir la carpeta que lo contiene	Bevattende map openen
+Cerrar las demás	Andere sluiten
+Copiar la ruta	Pad kopiëren
 Guardar como imagen…	Opslaan als afbeelding…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Sommige voorwaardelijke opmaak of validaties bestaan uit te veel stukken: ze zijn niet met de cellen meegegaan.
 {} con fórmula	{} met een formule

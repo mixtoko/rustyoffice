@@ -4733,6 +4733,15 @@ No se ha guardado: elige otra vez la contraseña	Nicht gespeichert: Wählen Sie 
 Imprimir los comentarios al final	Kommentare am Ende drucken
 RustyOffice tiene abierto este archivo ({})	RustyOffice hat diese Datei geöffnet ({})
 RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	RustyOffice hat diese Datei geöffnet ({}): Solange wird sie nicht automatisch gespeichert
+Microsoft Office tiene abierto este archivo ({})	Microsoft Office hat diese Datei geöffnet ({})
+Microsoft Office tiene abierto este archivo ({}): mientras tanto no se guarda solo	Microsoft Office hat diese Datei geöffnet ({}): Solange wird sie nicht automatisch gespeichert
+Escribe para buscar	Zum Suchen tippen
+Fijar en la lista	An die Liste anheften
+Ningún documento reciente se llama así	Kein zuletzt verwendetes Dokument heißt so
+Varias a la vez	Mehrere zugleich
+Abrir la carpeta que lo contiene	Enthaltenden Ordner öffnen
+Cerrar las demás	Andere schließen
+Copiar la ruta	Pfad kopieren
 Guardar como imagen…	Als Bild speichern…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Einige bedingte Formate oder Gültigkeitsregeln bestehen aus zu vielen Teilen: Sie wurden nicht mit den Zellen übernommen.
 {} con fórmula	{} mit Formel

@@ -4669,6 +4669,15 @@ No se ha guardado: elige otra vez la contraseña	Ez da gorde: aukeratu berriro p
 Imprimir los comentarios al final	Inprimatu iruzkinak amaieran
 RustyOffice tiene abierto este archivo ({})	RustyOfficek irekita dauka fitxategi hau ({})
 RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	RustyOfficek irekita dauka fitxategi hau ({}): bitartean ez da automatikoki gordetzen
+Microsoft Office tiene abierto este archivo ({})	Microsoft Officek irekita dauka fitxategi hau ({})
+Microsoft Office tiene abierto este archivo ({}): mientras tanto no se guarda solo	Microsoft Officek irekita dauka fitxategi hau ({}): bitartean ez da automatikoki gordetzen
+Escribe para buscar	Idatzi bilatzeko
+Fijar en la lista	Finkatu zerrendan
+Ningún documento reciente se llama así	Azken dokumentu batek ere ez du izen hori
+Varias a la vez	Hainbat batera
+Abrir la carpeta que lo contiene	Ireki daukan karpeta
+Cerrar las demás	Itxi besteak
+Copiar la ruta	Kopiatu bidea
 Guardar como imagen…	Gorde irudi gisa…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Baldintzapeko formatu edo balidazio batzuk zati gehiegitan daude: ez dira gelaxkekin joan.
 {} con fórmula	{} formularekin

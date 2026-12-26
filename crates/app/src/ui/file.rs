@@ -449,7 +449,7 @@ impl App {
             p.note = Some("Archivo de solo lectura: para guardar cambios usa Guardar como".into());
         }
     }
-    /// Before writing a file that LibreOffice, or RustyOffice in another computer, has open: says so, once. `true`: asked, nothing to do yet.
+    /// Before writing a file that another program, or RustyOffice in another computer, has open: says so, once. `true`: asked, nothing to do yet.
     fn ask_open_elsewhere(&mut self, path: &Path) -> bool {
         let Some(id) = self.tabs.get(self.current).map(|p| p.id).filter(|id| !self.shared.files.shared_told.contains(id)) else { return false };
         let Some(who) = crate::file_lock::holder(path) else { return false };
