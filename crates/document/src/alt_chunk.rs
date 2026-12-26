@@ -20,7 +20,7 @@ const MAX_CHUNKS: u32 = 200;
 /// elements. An ordinary document can have more; what they add to it is no more than another one.
 /// Less in debug builds and in the fuzzer, where it takes longer.
 const MAX_BYTES: u64 = if cfg!(debug_assertions) { 8 << 20 } else { 128 << 20 };
-const MAX_ELEMENTS: u64 = if cfg!(debug_assertions) { 100_000 } else { 1_000_000 };
+const MAX_ELEMENTS: u64 = if cfg!(debug_assertions) { 50_000 } else { 1_000_000 };
 /// To become the text of the document each one is read three times: to edit it, to see it and to bring it.
 const TO_DISSOLVE: u64 = 3;
 /// Files of a message, and the depth of its parts.
