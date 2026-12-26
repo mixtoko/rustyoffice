@@ -1243,6 +1243,14 @@ impl<'a, 'b> Odp<'a, 'b> {
                     f.bbox.fv ^= v;
                     f.bbox.rot = super::groups::mirrored_turn(f.bbox.rot, h != v);
                 }
+                if e.attr("ro:picture") == Some("true") {
+                    if let (Kind::Geom { prst, aj }, Some(Fill::Image { middle, tile: None, alpha })) = (&f.kind, &f.fill) {
+                        f.look.outline = (prst != "rect").then(|| (prst.clone(), aj.clone()));
+                        f.look.seen.alpha = *alpha;
+                        f.kind = Kind::Image { middle: *middle, clip: [0.; 4] };
+                        f.fill = None;
+                    }
+                }
             }
             "draw:rect" | "draw:caption" => {
                 with_text(&mut f, e);

@@ -458,3 +458,91 @@ fn the_outline_of_other_programs() {
     let c = read("", "outside");
     assert!(!c.through && c.points.iter().all(|p| p[0] <= 0.501), "{c:?}");
 }
+
+/// A picture cut to a shape, with a shadow, cropped and in two tones, as Word has it.
+#[test]
+fn a_picture_cut_to_a_shape() {
+    let whole = |geometry: &str, more: &str, blip: &str, clip: &str| {
+        let mut e = document::edit::Editor::blank();
+        let s = (e.start(), e.start());
+        e.insert_image(s, render::image_write::png_of(&image::RgbaImage::from_fn(40, 20, |x, _| image::Rgba([x as u8 * 6; 3].into_iter().chain([255]).collect::<Vec<_>>().try_into().unwrap())).into()).unwrap(), "png", 40, 20).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+        let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+        let cut = |s: &str, a: &str, b: &str| s.split_once(a).unwrap().1.split_once(b).unwrap().0.to_string();
+        let geo = format!("<a:prstGeom{}</a:prstGeom>", cut(&x, "<a:prstGeom", "</a:prstGeom>"));
+        let id = cut(&x, "r:embed=\"", "\"");
+        let fill = cut(&x, "<pic:blipFill>", "</pic:blipFill>");
+        let x = x.replace(&fill, &format!("<a:blip r:embed=\"{id}\">{blip}</a:blip>{clip}<a:stretch><a:fillRect/></a:stretch>")).replace(&geo, &format!("{geometry}{more}"));
+        q.set("word/document.xml", x.into_bytes());
+        q.write().unwrap()
+    };
+    let art = |b: &[u8]| {
+        let d = open_docx(b);
+        let mut v = vec![];
+        document::paragraphs(&d.sections[0].blocks, &mut |p| v.extend(p.chunks.iter().filter_map(|c| if let RunContent::Object(o) = &c.content { Some(o.drawing.clone()) } else { None })));
+        let document::Drawing::Art(a) = v.remove(0) else { panic!("{v:?}") };
+        a
+    };
+    let inside = |a: &document::art::Art| match a.inside.as_deref() {
+        Some(document::Drawing::Image { data, clip, look }) => (render::image_read::dimensions(data).unwrap(), *clip, *look),
+        x => panic!("{x:?}"),
+    };
+    let shadow = r#"<a:effectLst><a:outerShdw blurRad="50800" dist="38100" dir="2700000"><a:srgbClr val="000000"><a:alpha val="40000"/></a:srgbClr></a:outerShdw></a:effectLst>"#;
+    let two = r#"<a:duotone><a:srgbClr val="000060"/><a:srgbClr val="FFE0C0"/></a:duotone>"#;
+    let crop = r#"<a:srcRect l="25000" r="25000"/>"#;
+    let docx = whole(r#"<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 30000"/></a:avLst></a:prstGeom>"#, shadow, two, crop);
+    let a = art(&docx);
+    let (size, clip, look) = inside(&a);
+    assert_eq!((size, clip, a.geometry.attr("prst")), ((40, 20), [0.25, 0., 0.25, 0.], Some("roundRect")));
+    assert!(a.effects.is_some() && matches!(look.tone, ooxml::picture::Tone::Two([0, 0, 0x60], _)));
+
+    let odt = super::from_docx(&docx).unwrap();
+    assert!(odt.warnings.is_empty(), "{:?}", odt.warnings);
+    well_formed(&odt.bytes);
+    let x = String::from_utf8(ooxml::Package::from_bytes(odt.bytes.clone()).unwrap().part("content.xml").unwrap()).unwrap();
+    for k in ["<draw:custom-shape", "draw:fill=\"bitmap\"", "draw:shadow=\"visible\"", "ro:picture"] {
+        assert!(x.contains(k), "{k}: {x}");
+    }
+    // It is again a picture: of what is seen, with its colours in it.
+    let a = art(&super::to_docx(&odt.bytes).unwrap().bytes);
+    let (size, clip, look) = inside(&a);
+    assert_eq!((size, clip, a.geometry.attr("prst"), look.tone), ((20, 20), [0.; 4], Some("roundRect"), Default::default()));
+    assert!(a.effects.is_some());
+
+    // With a path of its own it is a shape, and what is not in ODF is told.
+    let own = r#"<a:custGeom><a:avLst/><a:pathLst><a:path w="10" h="10"><a:moveTo><a:pt x="5" y="0"/></a:moveTo><a:lnTo><a:pt x="10" y="10"/></a:lnTo><a:lnTo><a:pt x="0" y="10"/></a:lnTo><a:close/></a:path></a:pathLst></a:custGeom>"#;
+    let odt = super::from_docx(&whole(own, "", "", "")).unwrap();
+    assert!(odt.warnings.is_empty(), "{:?}", odt.warnings);
+    assert!(art(&super::to_docx(&odt.bytes).unwrap().bytes).geometry.is("custGeom"));
+    let inner = shadow.replace("outerShdw", "innerShdw");
+    let odt = super::from_docx(&whole(r#"<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>"#, &inner, two, "")).unwrap();
+    assert_eq!(odt.warnings.len(), 1, "{:?}", odt.warnings);
+}
+/// ODF does not crop what fills a shape: it takes what is seen of it.
+#[test]
+fn the_picture_of_a_shape_stays_cropped() {
+    use document::edit::{Editor, NewShape, ShapeKind};
+    let mut e = Editor::blank();
+    let s = (e.start(), e.start());
+    e.insert_shape(s, &NewShape { kind: ShapeKind::Ellipse, fill: Some(0xFF), shape_outline: None, text: String::new(), width: 80., height: 60., x: Some(50.), y: 0. }).unwrap();
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+    let fill = format!("<a:solidFill>{}</a:solidFill>", x.split_once("<a:solidFill>").unwrap().1.split_once("</a:solidFill>").unwrap().0);
+    let r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    let new = x.replacen(&fill, &format!("<a:blipFill><a:blip r:embed=\"rId77\"/><a:srcRect l=\"50000\"/><a:stretch><a:fillRect/></a:stretch></a:blipFill>"), 1);
+    q.set("word/document.xml", new.into_bytes());
+    let part = "word/_rels/document.xml.rels";
+    let rels = String::from_utf8(q.part(part).unwrap()).unwrap();
+    q.set(part, rels.replace("</Relationships>", &format!("<Relationship Id=\"rId77\" Type=\"{r}/image\" Target=\"media/half.png\"/></Relationships>")).into_bytes());
+    q.set("word/media/half.png", half());
+    let types = String::from_utf8(q.part("[Content_Types].xml").unwrap()).unwrap();
+    if !types.contains("Extension=\"png\"") {
+        q.set("[Content_Types].xml", types.replacen("<Default", "<Default Extension=\"png\" ContentType=\"image/png\"/><Default", 1).into_bytes());
+    }
+    let b = q.write().unwrap();
+    let odt = super::from_docx(&b).unwrap();
+    let mut q = ooxml::Package::from_bytes(odt.bytes).unwrap();
+    let names: Vec<String> = q.names().filter(|n| n.to_lowercase().starts_with("pictures/")).map(String::from).collect();
+    let sizes: Vec<_> = names.iter().filter_map(|n| render::image_read::dimensions(&q.part(n).unwrap())).collect();
+    assert_eq!(sizes, [(20, 20)], "{names:?}");
+}

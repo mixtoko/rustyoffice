@@ -818,7 +818,7 @@ impl DocReader<'_> {
     fn pic(&mut self, n: &Node) -> Drawing {
         let d = self.upright_pic(n);
         let (turn, flip) = crate::art::placed(n.child("spPr"));
-        if turn == 0. && flip == (false, false) || matches!(d, Drawing::Stub(_)) { d } else { Drawing::Placed(Box::new(d), turn, flip) }
+        if turn == 0. && flip == (false, false) || matches!(d, Drawing::Stub(_) | Drawing::Art(_)) { d } else { Drawing::Placed(Box::new(d), turn, flip) }
     }
     fn upright_pic(&mut self, n: &Node) -> Drawing {
         let f = n.child("blipFill");
@@ -840,7 +840,14 @@ impl DocReader<'_> {
             *clip = ooxml::picture::some_seen(*clip);
         }
         if let (Drawing::Image { look, .. }, Some(b), false) = (&mut d, blip, washout) {
-            *look = ooxml::picture::Look::of(b);
+            *look = ooxml::picture::Look::themed(b, &self.e.theme);
+        }
+        // Cut to a shape, or with a shadow and the like: it is what fills that shape.
+        if let (Some(sp), Drawing::Image { .. }, false) = (n.child("spPr").filter(|s| crate::art::dressed(s)), &d, washout) {
+            let ln = sp.child("ln");
+            let thickness = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| (w / EMU).clamp(0.25, 50.));
+            let line = crate::art::line(ln, &self.e.theme, thickness, None, false);
+            return Drawing::Art(Box::new(crate::art::art(sp, &self.e.theme, None, line, Some(Box::new(d)), Default::default())));
         }
         // With a border, it goes inside a frame.
         let ln = n.path(&["spPr", "ln"]);

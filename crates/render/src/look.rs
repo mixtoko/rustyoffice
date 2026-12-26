@@ -13,14 +13,14 @@ const LARGEST: u32 = 2400;
 
 /// A look to the thousandth, that can be compared and looked for.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
-pub struct Filter([u8; 16]);
+pub struct Filter([u8; 22]);
 impl Filter {
     /// That of a picture; the colours of a drawing (a metafile) stay as they are.
     pub fn of(data: &[u8], l: &Look) -> Filter {
         if l.is_plain() || crate::metafile::is_metafile(data) { Filter::default() } else { (*l).into() }
     }
     pub fn is_plain(&self) -> bool {
-        self.0 == [0; 16]
+        self.0 == [0; 22]
     }
     /// What is done to the pixels of the file, before they are scaled: only a transparent colour,
     /// that has to be exactly that one. And the rest, that is done to those that are seen.
@@ -34,7 +34,7 @@ impl Filter {
     /// which only LibreOffice has.
     pub fn toned(mut self, rgb: [i8; 3], gamma: u16) -> Filter {
         self.0[11..14].copy_from_slice(&rgb.map(|v| v.clamp(-100, 100) as u8));
-        self.0[14..].copy_from_slice(&(gamma.clamp(1, 1000) as i16 - 100).to_le_bytes());
+        self.0[14..16].copy_from_slice(&(gamma.clamp(1, 1000) as i16 - 100).to_le_bytes());
         self
     }
     /// What each level becomes, for red, green and blue.
@@ -89,7 +89,11 @@ impl Filter {
         let tone = match self.0[6] {
             0 => Tone::Color,
             1 => Tone::Grey,
-            _ => Tone::BlackWhite,
+            2 => Tone::BlackWhite,
+            _ => {
+                let c = |i: usize| [self.0[i], self.0[i + 1], self.0[i + 2]];
+                Tone::Two(c(16), c(19))
+            }
         };
         Look { bright: v(0), contrast: v(2), alpha: 1. - v(4), tone, clear: self.clear() }
     }
@@ -105,6 +109,11 @@ impl Filter {
             let [a, r, g, b] = p.to_be_bytes();
             let c = match l.tone {
                 Tone::Color => [r, g, b],
+                Tone::Two(from, to) => {
+                    let y = (r as i32 * 54 + g as i32 * 183 + b as i32 * 19) >> 8;
+                    let part = |a: u8, b: u8| (a as i32 + ((b as i32 - a as i32) * y + 127).div_euclid(255)) as u8;
+                    std::array::from_fn(|k| part(from[k], to[k]))
+                }
                 _ => {
                     let y = ((r as u32 * 76 + g as u32 * 151 + b as u32 * 29) >> 8) as u8;
                     [if l.tone == Tone::Grey { y } else if y >= 128 { 255 } else { 0 }; 3]
@@ -129,7 +138,14 @@ impl From<Look> for Filter {
         let v = |v: f32| ((v * 1000.).round() as i16).to_le_bytes();
         let (b, c, a) = (v(l.bright), v(l.contrast), v(1. - l.alpha));
         let [r, g, blue] = l.clear.unwrap_or_default();
-        Filter([b[0], b[1], c[0], c[1], a[0], a[1], l.tone as u8, l.clear.is_some() as u8, r, g, blue, 0, 0, 0, 0, 0])
+        let (tone, two) = match l.tone {
+            Tone::Color => (0, Default::default()),
+            Tone::Grey => (1, Default::default()),
+            Tone::BlackWhite => (2, Default::default()),
+            Tone::Two(a, b) => (3, (a, b)),
+        };
+        let ([r0, g0, b0], [r1, g1, b1]) = two;
+        Filter([b[0], b[1], c[0], c[1], a[0], a[1], tone, l.clear.is_some() as u8, r, g, blue, 0, 0, 0, 0, 0, r0, g0, b0, r1, g1, b1])
     }
 }
 
@@ -175,7 +191,7 @@ pub fn adjusted(data: &Arc<Vec<u8>>, f: Filter) -> Arc<Vec<u8>> {
     if f.is_plain() {
         return data.clone();
     }
-    change(data, f).map_or_else(|| data.clone(), Arc::new)
+    change(data, f, [0.; 4]).map_or_else(|| data.clone(), Arc::new)
 }
 
 /// Those written in a format that knows of no transparent colour: the pictures without theirs, as
@@ -191,16 +207,31 @@ impl Clearing {
     pub fn of(&mut self, data: &[u8], colour: [u8; 3]) -> Option<Vec<u8>> {
         let (w, h) = crate::image_read::dimensions(data)?;
         self.0 = self.0.checked_sub((w as u64 * h as u64).max(10_000))?;
-        change(data, Look { clear: Some(colour), ..Look::default() }.into())
+        change(data, Look { clear: Some(colour), ..Look::default() }.into(), [0.; 4])
+    }
+    /// The same of one whose crop or whose looks cannot be said either: only what is seen of it, as it is seen.
+    pub fn seen(&mut self, data: &[u8], clip: [f32; 4], f: Filter) -> Option<Vec<u8>> {
+        let (w, h) = crate::image_read::dimensions(data)?;
+        self.0 = self.0.checked_sub((w as u64 * h as u64).max(10_000))?;
+        change(data, f, clip)
     }
 }
 
-fn change(b: &[u8], f: Filter) -> Option<Vec<u8>> {
+fn change(b: &[u8], f: Filter, clip: [f32; 4]) -> Option<Vec<u8>> {
     let (w, h) = crate::image_read::dimensions(b)?;
     if w as u64 * h as u64 > MAX_PIXELS {
         return None;
     }
     let mut im = f.cleared(b, crate::image_read::decode(b)?);
+    let (mut w, mut h) = (im.width().max(1), im.height().max(1));
+    if clip != [0.; 4] {
+        let [l, t, r, d] = clip.map(|c| if c.is_finite() { c.clamp(0., 1.) } else { 0. });
+        let at = |k: f32, n: u32| ((k * n as f32).round() as u32).min(n - 1);
+        let end = |k: f32, n: u32, from: u32| (((1. - k) * n as f32).round() as u32).clamp(from + 1, n) - from;
+        let (x, y) = (at(l, w), at(t, h));
+        (w, h) = (end(r, w, x), end(d, h, y));
+        im = im.crop_imm(x, y, w, h);
+    }
     if w.max(h) > LARGEST {
         let k = LARGEST as f64 / w.max(h) as f64;
         let side = |n: u32| ((n as f64 * k).round() as u32).max(1);
@@ -250,6 +281,30 @@ mod tests {
         assert!(Filter::default().toned([5, 0, 0], 100).split().0.is_plain());
     }
     /// Two columns of the colour and two that nearly are, and what they are when seen.
+    #[test]
+    fn only_what_is_seen() {
+        let im = image::RgbaImage::from_fn(40, 20, |x, y| image::Rgba([x as u8, y as u8, 0, 255]));
+        let d = crate::image_write::png_of(&im.into()).unwrap();
+        let read = |b: Vec<u8>| crate::image_read::decode(&b).unwrap().into_rgba8();
+        let p = read(Clearing::default().seen(&d, [0.25, 0.1, 0.25, 0.], Filter::default()).unwrap());
+        assert_eq!((p.dimensions(), p[(0, 0)].0, p[(19, 17)].0), ((20, 18), [10, 2, 0, 255], [29, 19, 0, 255]));
+        for clip in [[0.99, 0.99, 0.99, 0.99], [1., 0., 0., 0.], [f32::NAN, -3., 9., 0.]] {
+            read(Clearing::default().seen(&d, clip, Filter::default()).unwrap());
+        }
+        assert!(Clearing(0).seen(&d, [0.; 4], Filter::default()).is_none());
+    }
+    #[test]
+    fn two_tones() {
+        let two = |a, b| Look { tone: Tone::Two(a, b), ..Look::default() };
+        let l = two([0, 0, 96], [255, 224, 192]);
+        assert_eq!(pixel(&png([0, 0, 0, 255]), l), [0, 0, 96, 255]);
+        assert_eq!(pixel(&png([255, 255, 255, 128]), l), [255, 224, 192, 128]);
+        let [r, g, b, _] = pixel(&png([128, 128, 128, 255]), two([200, 0, 0], [0, 0, 100]));
+        assert!(r.abs_diff(100) < 2 && g == 0 && b.abs_diff(50) < 2, "{r} {g} {b}");
+        let f: Filter = l.into();
+        assert_eq!(f.look(), l);
+        assert_ne!(f, two([0, 0, 96], [255, 224, 193]).into());
+    }
     #[test]
     fn a_transparent_colour() {
         let l = Look { clear: Some([255, 255, 255]), ..Look::default() };

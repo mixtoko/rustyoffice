@@ -16,6 +16,7 @@ pub struct Art {
     pub flip: (bool, bool),
     pub fill: Option<Fill>,
     pub line: Option<Line>,
+    /// A picture inside is what fills the shape.
     pub inside: Option<Box<Drawing>>,
     /// The text is bent (WordArt): then `fill` and `line` are those of its letters.
     pub warp: Option<Arc<Warp>>,
@@ -166,6 +167,10 @@ pub(crate) fn needed(sp: &Node, theme: &Theme, styled: bool) -> bool {
     shines || capped || has(sp, "pattFill") || blunt || has(sp, "custGeom") || turned || flipped || adjusted || clear(Some(sp)) || clear(ln) || dashed || routed || has(sp, "gradFill") || has(sp, "blipFill")
 }
 
+/// Is a picture seen in another way than in its box and nothing else?
+pub(crate) fn dressed(sp: &Node) -> bool {
+    has(sp, "custGeom") || sp.child("prstGeom").and_then(|g| g.attr("prst")).is_some_and(|p| p != "rect") || effects(sp).is_some()
+}
 /// Its list of effects, if it says any.
 fn effects(sp: &Node) -> Option<&Node> {
     sp.child("effectLst").filter(|l| l.children.iter().any(|e| matches!(&*e.name, "outerShdw" | "innerShdw" | "glow" | "softEdge" | "reflection")))

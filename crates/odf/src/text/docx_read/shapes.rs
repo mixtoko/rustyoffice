@@ -1,7 +1,7 @@
 //! Drawing shapes of a DOCX, read by the reader of presentations: `wps:wsp` and `wpg:wgp` are the
 //! shapes and groups of a slide with other names. Their text is read as the rest of the document.
 use super::*;
-use crate::slides::model::Link;
+use crate::slides::model::{Fill, Kind, Link, Shape};
 use crate::slides::read_pptx::in_text;
 
 /// Most shapes of a group, and most depth.
@@ -152,6 +152,52 @@ impl L<'_, '_> {
         }
     }
 
+    /// Writer has no pictures cut to a shape nor with other effects, but shapes filled with one: with what
+    /// is seen of it, since they do not crop it nor change its colours.
+    pub(super) fn cut_to_shape(&mut self, s: &mut Shape, props: Option<&E>) {
+        use ooxml::picture::{Look, Tone};
+        let Kind::Image { middle, clip } = s.kind else { return };
+        let shaped = s.look.outline.is_some() || s.look.shadow.is_some() || s.look.glow.is_some() || s.look.soft.is_some() || s.look.mirror.is_some() || props.is_some_and(|p| p.child("a:custGeom").is_some());
+        // Only pictures have areas, and these are worth more.
+        if shaped && s.map.is_some() {
+            self.doc.warn(&crate::slides::effects_lost());
+        }
+        let shaped = shaped && s.map.is_none();
+        let two = matches!(s.look.seen.tone, Tone::Two(..));
+        if !shaped && !two {
+            return;
+        }
+        // Of a picture that stays as such, the rest can be said.
+        let (clip, seen) = if shaped { (clip.map(|v| v as f32), Look { clear: None, ..s.look.seen }) } else { ([0.; 4], Look { tone: s.look.seen.tone, ..Look::default() }) };
+        let mut middle = middle;
+        if clip != [0.; 4] || !seen.is_plain() {
+            let Some(m) = self.doc.media.get(middle) else { return };
+            let Some(b) = self.clearing.seen(&m.1, clip, render::look::Filter::of(&m.1, &seen)) else { return };
+            self.doc.media.push((format!("imagen{}.png", self.doc.media.len() + 1), b));
+            middle = self.doc.media.len() - 1;
+        }
+        if !shaped {
+            s.look.seen.tone = Tone::Color;
+            if let Kind::Image { middle: m, .. } = &mut s.kind {
+                *m = middle;
+            }
+            return;
+        }
+        s.look.seen = Look::default();
+        let own = props.and_then(|p| p.child("a:custGeom")).and_then(super::super::formulas::node);
+        s.kind = match own {
+            Some(g) => {
+                let guides = render::geometry::sized_guides(&g, s.bbox.w as f32, s.bbox.h as f32);
+                Kind::Custom(crate::slides::read_pptx::paths(&g, &guides))
+            }
+            None => {
+                let (prst, aj) = s.look.outline.take().unwrap_or_else(|| ("rect".into(), vec![]));
+                Kind::Geom { prst, aj }
+            }
+        };
+        s.fill = Some(Fill::Image { middle, tile: None, alpha: 1. });
+        s.extras.push((crate::slides::extras::PICTURE.into(), "1".into()));
+    }
     /// A shape or group: `e` is `wps:wsp` or `wpg:wgp`.
     pub(super) fn figure(&mut self, e: &E, size: (f32, f32), anchor: Option<Anchor>, name: &str, description: String) -> Option<Ins> {
         let (mut texts, mut names, mut n, mut lost) = (vec![], vec![], 0, false);
@@ -166,6 +212,7 @@ impl L<'_, '_> {
             self.doc.warn("Alguna forma de un grupo no se guarda en ODT.");
         }
         let node = super::super::formulas::node(&E { n: "p:spTree".into(), a: vec![], h: vec![H::E(tree)] })?;
+        let (whole, loses) = (e.is("pic:pic"), node.children.iter().any(crate::slides::look::loses));
         if self.shapes.is_none() {
             let theme = self.theme_path.clone().and_then(|p| self.q.xml(&p).ok());
             self.shapes = in_text::Shapes::new(self.bytes, theme);
@@ -175,7 +222,7 @@ impl L<'_, '_> {
         let read = s.read(node, &|id| rels.get(id).filter(|r| !r.external).map(|r| r.target.clone()));
         let notes = s.warnings();
         let charts = s.charts().into_iter().map(Chart::from).collect();
-        for w in notes {
+        for w in notes.into_iter().filter(|w| !(whole && crate::slides::only_in_slides(w, loses))) {
             let mut c = w.chars();
             let w: String = c.next().into_iter().flat_map(|f| f.to_uppercase()).chain(c).chain(['.']).collect();
             self.doc.warn(&w);

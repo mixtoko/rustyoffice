@@ -415,7 +415,15 @@ impl<'z, 'b> Reader<'z, 'b> {
                 Fill::Gradient(Gradient { stops, angle, radial, square: f.child("path").and_then(|p| p.attr("path")).is_some_and(|p| p != "circle"), stays: false, center: if radial { (at("l", "r"), at("t", "b")) } else { (0.5, 0.5) } })
             }
             "blipFill" => {
-                let m = f.child("blip").and_then(|b| self.blip(rels, b, b.rel("embed")?))?;
+                let mut m = f.child("blip").and_then(|b| self.blip(rels, b, b.rel("embed")?))?;
+                let clip = ooxml::picture::crop_of(f);
+                if clip != [0.; 4] {
+                    let whole = self.p.media[m].origin.clone();
+                    match self.z.cut(&whole, clip) {
+                        Some(n) => m = self.p.middle(&n),
+                        None => _ = self.p.warnings.insert("alguna imagen recortada que rellena una forma se ve entera".into()),
+                    }
+                }
                 let tile = f.child("tile").map(|t| {
                     let own = self.z.natural_size(&self.p.media[m].origin.clone());
                     super::pictures::from_pptx(t, own)
@@ -789,13 +797,13 @@ impl<'z, 'b> Reader<'z, 'b> {
         f.extras = super::extras::read_shape(nv);
         labels(cnv, &mut f);
         f.look = super::look::from_pptx(s, nv, &c.theme);
-        if super::look::loses(s) {
-            self.p.warnings.insert("algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)".into());
+        if super::look::loses(s) || s.path(&["blipFill", "blip"]).is_some_and(|b| b.child("duotone").is_some()) {
+            self.p.warnings.insert(super::EFFECTS.into());
         }
         if f.look.outline.is_some() {
             self.p.warnings.insert(super::SHAPED_PICTURE.into());
         } else if s.is("pic") && s.path(&["spPr", "custGeom"]).is_some() {
-            self.p.warnings.insert("las imágenes recortadas con una forma libre quedan rectangulares".into());
+            self.p.warnings.insert(super::FREE_PICTURE.into());
         }
         if cnv.is_some_and(|n| n.child("hlinkHover").is_some()) {
             self.lost_action();
@@ -1512,7 +1520,7 @@ fn text_area(g: &Node, v: &HashMap<String, f64>, (w, h): (f64, f64)) -> Option<[
 }
 
 /// `custGeom` paths, with their guides already worked out.
-pub(super) fn paths(g: &Node, v: &HashMap<String, f64>) -> Vec<Path> {
+pub(crate) fn paths(g: &Node, v: &HashMap<String, f64>) -> Vec<Path> {
     let val = |n: &Node, k: &str| n.attr(k).map_or(0., |t| render::geometry::guide_value(v, t));
     let mut o = vec![];
     for p in g.child("pathLst").into_iter().flat_map(|l| l.all_items("path")).take(100) {

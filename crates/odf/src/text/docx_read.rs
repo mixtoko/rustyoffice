@@ -1580,8 +1580,8 @@ impl L<'_, '_> {
         let kept = super::kept::FrameKept::from_word(frame.child("wp:docPr"));
         if let Some(b) = gd.find("a:blip").filter(|_| gd.child("pic:pic").is_some()) {
             let svg = b.elems().find_map(|x| x.find("asvg:svgBlip")).and_then(|x| x.attr("r:embed")).and_then(|r| self.rels.get(r)).filter(|r| !r.external).map(|r| r.target.clone());
-            let look = super::typography::dml_look(b);
-            let middle = match svg.filter(|d| self.q.part(d).is_ok_and(|b| render::svg::readable(&b))) {
+            let mut look = super::typography::dml_look(b);
+            let mut middle = match svg.filter(|d| self.q.part(d).is_ok_and(|b| render::svg::readable(&b))) {
                 Some(d) => self.medium_at(d)?,
                 None => self.blip(b, look.clear)?,
             };
@@ -1593,14 +1593,30 @@ impl L<'_, '_> {
             let props = pic.child("pic:spPr");
             let turned = props.and_then(|p| p.child("a:xfrm")).is_some_and(|x| ["rot", "flipH", "flipV"].iter().any(|k| x.attr(k).is_some_and(|v| !matches!(v, "0" | "false"))));
             let bordered = props.and_then(|p| p.child("a:ln")).is_some_and(|l| l.child("a:solidFill").is_some());
-            if (cut || turned || bordered) && !washout {
+            // Cut to a shape, with a shadow or in two tones: a shape filled with what is seen of it.
+            let dressed = b.child("a:duotone").is_some()
+                || props.is_some_and(|p| {
+                    p.child("a:custGeom").is_some() || p.child("a:prstGeom").and_then(|g| g.attr("prst")).is_some_and(|g| g != "rect") || p.child("a:effectLst").is_some_and(|l| l.elems().next().is_some())
+                });
+            if (cut || turned || bordered || dressed) && !washout {
                 let name = frame.child("wp:docPr").and_then(|d| d.attr("name")).unwrap_or("").to_string();
                 if let Some(mut f) = self.figure(pic, (width, height), anchor.clone(), &name, description.clone()) {
                     if let Ins::Figure(f) = &mut f {
-                        f.shape.map = map;
-                        f.kept = kept;
+                        f.shape.map = map.clone();
+                        if dressed {
+                            self.cut_to_shape(&mut f.shape, props);
+                        }
+                        f.kept = kept.clone();
                     }
-                    return Some(f);
+                    // Nothing more than a picture, that may have its two tones in it now.
+                    let plain = match &f {
+                        Ins::Figure(f) if !(cut || turned || bordered) => if let crate::slides::model::Kind::Image { middle, .. } = f.shape.kind { Some((middle, f.shape.look.seen)) } else { None },
+                        _ => None,
+                    };
+                    match plain {
+                        Some(p) => (middle, look) = p,
+                        None => return Some(f),
+                    }
                 }
             }
             let name = if washout { String::new() } else { super::model::picture_name(&name) };

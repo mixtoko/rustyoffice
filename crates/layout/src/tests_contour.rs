@@ -6,7 +6,7 @@ use ooxml::contour::Contour;
 fn para(id: u32, words: usize) -> Paragraph {
     let prop = Arc::new(PropC { font: "Carlito".into(), size: 10., ..Default::default() });
     let mut p = Paragraph { end: prop.clone(), id, ..Default::default() };
-    p.chunks.push(Run { prop, content: RunContent::Text("a un la es ".repeat(words)) });
+    p.chunks.push(Run { prop, content: RunContent::Text("a be see it ".repeat(words)) });
     p
 }
 fn shape(size: (f32, f32), side: WrapSide, contour: Option<Contour>, drawing: Drawing) -> RunContent {
@@ -97,4 +97,34 @@ fn a_tangled_outline_takes_little() {
     let bad = Contour { points: vec![[f32::NAN, 0.], [1., f32::INFINITY], [0.5, 0.5]], through: true, edited: false };
     page(vec![shape((240., 100.), WrapSide::Both, Some(bad), stub())], false);
     page(vec![shape((0., 0.), WrapSide::Both, peak(true), stub())], true);
+}
+
+/// A picture cut to a shape is what fills it, and its shadow is that of the shape.
+#[test]
+fn a_picture_with_the_form_of_a_shape() {
+    use document::art::{Art, Effects};
+    let node = |x: &str| ooxml::xml::Node::read(x.as_bytes()).unwrap();
+    let picture = Drawing::Image { data: Arc::new(vec![1, 2, 3]), clip: [0.25, 0., 0., 0.], look: Default::default() };
+    let list = node("<e><outerShdw dist=\"76200\" dir=\"0\"><srgbClr val=\"112233\"/></outerShdw></e>");
+    let art = |rotation| Drawing::Art(Box::new(Art {
+        geometry: Arc::new(node("<prstGeom prst=\"ellipse\"/>")),
+        rotation,
+        flip: (false, false),
+        fill: None,
+        line: None,
+        inside: Some(Box::new(picture.clone())),
+        warp: None,
+        letters: Default::default(),
+        effects: Some(Arc::new(Effects { list: list.clone(), theme: Default::default() })),
+    }));
+    for turn in [0., 90.] {
+        let p = page(vec![shape((160., 80.), WrapSide::Both, None, art(turn))], false);
+        let fills: Vec<_> = p.commands.iter().filter_map(|c| if let render::Command::Figure(f) = c { Some((f.contours[0].0.len(), f.fill.clone()?)) } else { None }).collect();
+        let [(a, render::Paint::Solid(0x112233, _)), (b, render::Paint::Image { clip, m, .. })] = &fills[..] else { panic!("{} figures", fills.len()) };
+        assert!(*a > 8 && *b > 8, "round");
+        assert_eq!(clip[0], 0.25);
+        let wide = if turn == 0. { m[0] } else { m[1] };
+        assert!((wide - 160.).abs() < 0.1, "{m:?}");
+        assert!(!p.commands.iter().any(|c| matches!(c, render::Command::Image { .. })), "only once");
+    }
 }

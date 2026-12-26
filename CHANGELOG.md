@@ -111,6 +111,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyWriter: pictures of a DOCX cut to a shape, with a shadow, a glow, soft edges, a reflection or in two tones look as in Word**, on screen, on paper and in PDF. They were seen as plain rectangles. In ODT they are saved as shapes filled with the picture, as LibreOffice has them; the reflection, that ODT does not have, is kept for this suite and told on saving.
 - **RustyWriter: text goes close round the outline of a picture or a shape**, not round its box, with the tight and through wrapping of Word and the contour of LibreOffice.
   Choosing Tight takes the outline of the shape, or what is seen of a picture with something clear; the one that a file brings is kept. It was read as a square.
 - **RustyWriter: links to a heading, a bookmark or a file.** Insert > Hyperlink says where it leads: a page of the web or an address of mail, a heading or a bookmark of the document, chosen
@@ -254,6 +255,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- RustyWriter: with the changes tracked, text that is cut and pasted takes its bookmark along once the changes are accepted, also if it is pasted over itself. The bookmark was lost.
+- A cropped picture that fills a shape stays cropped in ODT and ODP. It was seen whole.
 - **ODT:** a link to a file beside the document is written as LibreOffice does; it did not find the file.
 - **RustyWriter, with the changes tracked:** the bookmarks of a text that is turned into a table, moved, sorted, dragged elsewhere or given a link go with it when that is accepted; they were lost, and the
   references to them with them. So do the comments of a text given a link, and those that ended in a paragraph that goes. And a form field put in the middle of struck out text is no longer struck out too.

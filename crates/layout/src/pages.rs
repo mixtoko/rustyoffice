@@ -1064,7 +1064,7 @@ impl<'a> Engine<'a> {
             Drawing::Art(a) => {
                 let (under, over) = crate::art::draw(a, if straight && !a.letters.level { 0. } else { a.rotation }, w, h, &mut self.shining);
                 r.cmds = under;
-                if let Some(d) = &a.inside {
+                if let Some(d) = a.inside.as_ref().filter(|d| !matches!(***d, Drawing::Image { .. })) {
                     let (bw, bh) = if a.letters.across { (h, w) } else { (w, h) };
                     let q = self.object(d, bw, bh);
                     let q = if a.letters.turn == 0. || straight { q } else { q.placed(a.letters.turn, (false, false), bw, bh) };

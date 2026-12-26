@@ -221,6 +221,7 @@ impl Writer<'_> {
                 Drawing::Image { data, .. } => Some(data),
                 Drawing::Washout(d) | Drawing::Turned(d, _) | Drawing::Grows(d) | Drawing::Placed(d, ..) => picture(d),
                 Drawing::Figure { inside: Some(d), .. } => picture(d),
+                Drawing::Art(a) => a.inside.as_deref().and_then(picture),
                 _ => None,
             }
         }

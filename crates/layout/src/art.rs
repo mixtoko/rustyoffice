@@ -1,9 +1,16 @@
 //! Drawing shapes with everything: outline, turn, flips, gradient, dashes and arrowheads.
+use document::Drawing;
 use document::art::{Art, Cap, Fill, Head, HeadShape, Line};
 use render::effects::{Effects, Made, Shadow};
 use render::{geometry, Command, Figure, LineCap, Paint, Stroke};
 
 type Point = (f32, f32);
+
+/// The picture that fills it, if it is one with the form of a shape.
+pub(crate) fn picture(a: &Art) -> Option<Paint> {
+    let Some(Drawing::Image { data, clip, look }) = a.inside.as_deref() else { return None };
+    Some(Paint::Image { data: data.clone(), clip: *clip, m: [1., 0., 0., 1., 0., 0.], alpha: 1., look: render::look::Filter::of(data, look) })
+}
 
 /// Where each point of a box of `w` × `h` goes, mirrored and then turned over its centre.
 pub(crate) fn placed(turn: f32, flip: (bool, bool), w: f32, h: f32) -> impl Fn(Point) -> Point {
@@ -25,9 +32,13 @@ pub(crate) fn draw(a: &Art, turn: f32, w: f32, h: f32, made: &mut Kept) -> (Vec<
         shadow = fallen(a, e, &paths, turn, &place, made.get());
     }
     let (mut under, mut over) = (vec![], vec![]);
+    let mut seen = picture(a);
+    if let Some(Paint::Image { m, .. }) = &mut seen {
+        *m = [w, 0., 0., h, 0., 0.];
+    }
     for t in paths {
-        if let Some(f) = a.fill.as_ref().filter(|_| t.fill) {
-            let mut q = Figure { contours: t.contours.clone(), fill: Some(t.shaded(repeated(f, w, h))), stroke: None };
+        if let Some(f) = seen.clone().or_else(|| a.fill.as_ref().map(|f| repeated(f, w, h))).filter(|_| t.fill) {
+            let mut q = Figure { contours: t.contours.clone(), fill: Some(t.shaded(f)), stroke: None };
             q.transform(&place);
             under.push(Command::Figure(q.into()));
         }
@@ -67,11 +78,12 @@ fn cap(l: &Line) -> LineCap {
 /// The shadow of a shape that will be turned afterwards.
 fn fallen(a: &Art, e: &document::art::Effects, paths: &[geometry::GeomPath], turn: f32, place: &dyn Fn(Point) -> Point, made: &mut Made) -> Vec<Command> {
     let mut o = vec![];
-    let Some(s) = Shadow::read(&e.list, None, &e.theme, turn).filter(|_| a.fill.is_some() || a.line.is_some()) else { return o };
+    let filled = a.fill.is_some() || picture(a).is_some();
+    let Some(s) = Shadow::read(&e.list, None, &e.theme, turn).filter(|_| filled || a.line.is_some()) else { return o };
     let mut paths = paths.to_vec();
     paths.iter_mut().flat_map(|p| &mut p.contours).flat_map(|c| &mut c.0).for_each(|p| *p = place(*p));
     let stroke = a.line.as_ref().map(|l| Stroke { thickness: l.thickness, color: l.color, alpha: l.alpha, dash: dash(l), cap: cap(l), join: l.join });
-    s.draw(&paths, a.fill.is_some() && paths.iter().any(|t| t.fill), stroke, turn, made, &mut o);
+    s.draw(&paths, filled && paths.iter().any(|t| t.fill), stroke, turn, made, &mut o);
     o
 }
 /// The other effects of a shape. Its text, which goes between its fill and its line, has none.

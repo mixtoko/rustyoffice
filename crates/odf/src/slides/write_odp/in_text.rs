@@ -159,6 +159,8 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
                 }
                 _ => f.clone(),
             };
+            let name = if super::super::extras::get(&f.extras, super::super::extras::PICTURE).is_some() { format!("{name} ro:picture=\"true\"") } else { name };
+            let name = name + &super::super::look::odf_own(&super::super::look::Look { ratio: None, outline: None, ..f.look.clone() });
             let _ = write!(o, "<draw:custom-shape{name} draw:style-name=\"{st}\"{attrs}{}>{description}{}{}{}</draw:custom-shape>", position(&Rect { rot: super::super::groups::mirrored_turn(f.bbox.rot, f.bbox.fh != f.bbox.fv), ..f.bbox }), super::super::glue::write(f), text.as_deref().unwrap_or("<text:p/>"), geometry_in_text(&as_shape, text.is_some()));
         }
     }
