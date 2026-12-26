@@ -1098,6 +1098,7 @@ pub fn charts() -> Vec<Vec<u8>> {
     v.extend(odf::text::from_docx(&boxes).map(|c| c.bytes));
     v.push(boxes);
     v.push(object_that_lacks_another());
+    v.extend(word_only().and_then(|b| odf::text::from_docx(&b).ok()).map(|c| c.bytes));
     v
 }
 /// A text and a slide with a surface and one of each kind of Office 2016, as they are inserted here, and both in ODF.
@@ -1503,7 +1504,26 @@ pub fn docx() -> Vec<Vec<u8>> {
     let docx = q.write().expect("the seed of the fields");
     let sections = sections().expect("the seed of the named sections");
     let foreign = foreign().expect("the seed of what other programs leave");
-    vec![foreign, zones().expect("the seed of the protected document"), sections, linked_boxes().expect("the seed of the linked boxes"), frames().expect("the seed of the frames"), docx, fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
+    vec![foreign, word_only().expect("the seed of what only a DOCX says"), zones().expect("the seed of the protected document"), sections, linked_boxes().expect("the seed of the linked boxes"), frames().expect("the seed of the frames"), docx, fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
+}
+
+/// What only a DOCX says and its ODT carries along: fields that ODF lacks, tabs to a side of the page, places in
+/// parts of it, controls around a paragraph, borders and lines of its own.
+fn word_only() -> Option<Vec<u8>> {
+    let mut q = ooxml::Package::from_bytes(document::edit::Editor::blank().bytes().ok()?).ok()?;
+    let field = |i: &str| format!("<w:p><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText>{i}</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p>");
+    let body = [
+        field("ADVANCE \\u 6"),
+        "<w:bookmarkStart w:id=\"7\" w:name=\"m\"/><w:p><w:pPr><w:mirrorIndents/><w:pBdr><w:top w:val=\"wave\" w:sz=\"6\" w:space=\"1\" w:color=\"FF0000\"/></w:pBdr></w:pPr><w:r><w:rPr><w:effect w:val=\"shimmer\"/><w:snapToGrid w:val=\"0\"/></w:rPr><w:t>a</w:t><w:sym w:font=\"Wingdings\" w:char=\"F04A\"/><w:ptab w:relativeTo=\"margin\" w:alignment=\"right\" w:leader=\"dot\"/><w:br w:clear=\"all\"/></w:r></w:p><w:bookmarkEnd w:id=\"7\"/>".into(),
+        "<w:p><w:r><w:drawing><wp:anchor xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:wp14=\"http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing\" distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" simplePos=\"0\" relativeHeight=\"1\" behindDoc=\"0\" locked=\"1\" layoutInCell=\"0\" allowOverlap=\"0\"><wp:simplePos x=\"0\" y=\"0\"/><mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice Requires=\"wp14\"><wp:positionH relativeFrom=\"page\"><wp14:pctPosHOffset>20000</wp14:pctPosHOffset></wp:positionH></mc:Choice><mc:Fallback><wp:positionH relativeFrom=\"page\"><wp:posOffset>1524000</wp:posOffset></wp:positionH></mc:Fallback></mc:AlternateContent><wp:positionV relativeFrom=\"page\"><wp:posOffset>9</wp:posOffset></wp:positionV><wp:extent cx=\"900000\" cy=\"900000\"/><wp:wrapNone/><wp:docPr id=\"5\" name=\"s\" title=\"t\"/><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"900000\" cy=\"900000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic><wp14:sizeRelH relativeFrom=\"margin\"><wp14:pctWidth>50000</wp14:pctWidth></wp14:sizeRelH></wp:anchor></w:drawing></w:r></w:p>".into(),
+        "<w:sdt><w:sdtPr><w:alias w:val=\"n\"/><w:temporary/><w:text w:multiLine=\"1\"/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>c</w:t></w:r></w:p></w:sdtContent></w:sdt>".into(),
+        "<w:tbl><w:tblPr><w:tblCaption w:val=\"T\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid><w:tr><w:trPr><w:hidden/><w:jc w:val=\"right\"/></w:trPr><w:tc><w:tcPr><w:tcBorders><w:tl2br w:val=\"single\" w:sz=\"4\"/></w:tcBorders><w:noWrap/></w:tcPr><w:p/></w:tc></w:tr></w:tbl>".into(),
+    ]
+    .concat();
+    let x = String::from_utf8(q.part("word/document.xml").ok()?).ok()?;
+    let at = x.find("<w:sectPr").or_else(|| x.find("</w:body>"))?;
+    q.set("word/document.xml", format!("{}{body}{}", &x[..at], &x[at..]).into_bytes());
+    q.write().ok()
 }
 
 /// Protected, with parts that everybody may change: in a line, of whole paragraphs, in a cell, one inside another.
@@ -2009,6 +2029,8 @@ mod tests {
         assert_eq!(f.len(), 2);
         assert!(has(&f[0], "fontwork-") && has(&f[1], "prstTxWarp") && has(&f[1], "<a:gd"));
         assert!(has(&fontwork_text().unwrap(), "prstTxWarp"));
+        let w = odf::text::from_docx(&word_only().unwrap()).unwrap().bytes;
+        assert!(["ro:word", "fieldmark-start", "content-control", "loext:clear", "posh="].iter().all(|x| has(&w, x)));
         let o = odd_workbooks();
         assert_eq!(o.len(), 2);
         assert!(has(&o[1], "409") && has(&o[1], "textRotation") && has(&o[1], "Dos"));
