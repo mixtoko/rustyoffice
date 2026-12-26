@@ -655,6 +655,26 @@ impl Editor {
         let (focus, weight) = (steps[0].focus, steps.iter().map(|p| p.weight).sum());
         self.done.push(Step { before, after: self.id, what: What::Several(steps), focus, weight, grown: None, moved: vec![] });
     }
+    /// The cells that the steps since a version wrote or gave a format to, one range for each column.
+    pub fn written_since(&self, version: u64) -> Vec<(usize, Range)> {
+        fn walk(w: &What, o: &mut HashMap<(usize, u32), (u32, u32)>) {
+            match w {
+                What::Cells(v) | What::Tables(v, ..) => v.iter().map(|x| x.pos).for_each(|(i, f, c)| {
+                    let r = o.entry((i, c)).or_insert((f, f));
+                    *r = (r.0.min(f), r.1.max(f));
+                }),
+                What::Several(v) => v.iter().for_each(|p| walk(&p.what, o)),
+                _ => {}
+            }
+        }
+        let mut o = HashMap::new();
+        if let Some(at) = self.done.iter().rposition(|p| p.before == version) {
+            self.done[at..].iter().for_each(|p| walk(&p.what, &mut o));
+        }
+        let mut v: Vec<(usize, Range)> = o.into_iter().map(|((i, c), (f0, f1))| (i, Range { f0, c0: c, f1, c1: c })).collect();
+        v.light_sort_by_key(|x| (x.0, x.1.c0));
+        v
+    }
     /// Undoes or redoes. Returns where to look.
     pub fn undo(&mut self, l: &mut Workbook, redo: bool) -> Option<(usize, Range)> {
         let mut p = if redo { self.undone.pop()? } else { self.done.pop()? };
@@ -1804,17 +1824,21 @@ impl Editor {
             Ok(())
         })
     }
-    /// Column width, in pixels. Zero hides them.
+    /// Column width, in pixels, that the program gives. Zero hides them.
     pub fn width(&mut self, l: &mut Workbook, i: usize, c0: u32, c1: u32, w: f32) -> R<()> {
         let r = Range { f0: 0, c0, f1: MAX_ROWS - 1, c1 };
         let w = w.clamp(0., 1790.);
         if self.csv.is_some() {
-            Arc::make_mut(&mut l.sheets[i]).width.set(c0, c1, w);
+            let h = Arc::make_mut(&mut l.sheets[i]);
+            h.width.set(c0, c1, w);
+            h.hold_widths(c0, c1, false);
             return Ok(());
         }
         crate::protection::allowed(&l.sheets[i], crate::protection::Permission::FormatColumns)?;
         self.whole(l, (i, r), |s, l| {
-            Arc::make_mut(&mut l.sheets[i]).width.set(c0, c1, w);
+            let h = Arc::make_mut(&mut l.sheets[i]);
+            h.width.set(c0, c1, w);
+            h.hold_widths(c0, c1, false);
             s.k[i].column((c0, c1, Some(w), None));
             Ok(())
         })

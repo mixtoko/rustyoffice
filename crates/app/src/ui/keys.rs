@@ -445,6 +445,8 @@ const SPANISH_MICROSOFT: &[Entry] = &[
     Entry(Sheet, "Ctrl+T", TABLE, "Tabla"),
     Entry(Sheet, "Ctrl+J", calc_cells::order(CellsOp::Fill(Side::Down)), "Rellenar hacia abajo"),
     Entry(Sheet, "Ctrl+D", calc_cells::order(CellsOp::Fill(Side::Right)), "Rellenar hacia la derecha"),
+    // The one of the other languages, that here has nothing else to do.
+    Entry(Sheet, "Ctrl+R", calc_cells::order(CellsOp::Fill(Side::Right)), "Rellenar hacia la derecha"),
 ];
 
 /// The tables of a language, first the one that wins.
@@ -944,9 +946,16 @@ mod tests {
         for (k, a) in [('t', TABLE), ('r', calc_cells::order(CellsOp::Fill(Side::Right))), ('9', Action::Hide(true, true)), ('0', Action::Hide(false, true))] {
             assert_eq!(b.app.key_document(Key::Char(k), CTRL), Some(a), "{k}");
         }
+        assert_eq!(b.app.key_document(Key::Char('k'), CTRL), Some(Action::Dialog(Act::Open(Open::Link))));
         set_global(Lang::Es);
         assert_eq!(b.app.key_document(Key::Char('j'), CTRL), Some(calc_cells::order(CellsOp::Fill(Side::Down))));
         assert_eq!(b.app.key_document(Key::Char('t'), CTRL), Some(TABLE));
+        for c in ['d', 'r'] {
+            assert_eq!(b.app.key_document(Key::Char(c), CTRL), Some(calc_cells::order(CellsOp::Fill(Side::Right))));
+        }
+        // In Spanish the one of links has Alt, as in Excel.
+        assert_eq!(b.app.key_document(Key::Char('k'), CTRL), Some(Action::Italic));
+        assert_eq!(b.app.key_document(Key::Char('k'), Mods { alt: true, ..CTRL }), Some(Action::Dialog(Act::Open(Open::Link))));
         for (s, set) in [("", Set::Usual), ("libreoffice", Set::LibreOffice), ("microsoft", Set::Microsoft), ("other", Set::Usual)] {
             let mut a = crate::settings::Settings::default();
             a.set(KEY, s);

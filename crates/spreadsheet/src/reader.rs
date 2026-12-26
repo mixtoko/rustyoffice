@@ -804,6 +804,15 @@ impl ReadState<'_> {
                                     if hidden && w > 0. {
                                         h.previous_widths.extend((a - 1..b).take(1000).map(|c| (c, w.clamp(8., 1790.))));
                                     }
+                                    // «Best fit» is what the program chose, though it is not the usual one.
+                                    let says = |k| c.attr(k).is_some_and(|x| x == "1" || x == "true");
+                                    if says("customWidth") && !says("bestFit") {
+                                        // They come in order.
+                                        match h.held_widths.last_mut() {
+                                            Some(u) if u.1 + 1 == a - 1 => u.1 = b - 1,
+                                            _ => h.held_widths.push((a - 1, b - 1)),
+                                        }
+                                    }
                                     v.push((a - 1, b, if hidden { 0. } else { w.clamp(0., 1790.) }));
                                     if let Some(s) = c.num::<u16>("style").filter(|s| *s > 0) {
                                         h.col_styles.push((a - 1, b - 1, s));

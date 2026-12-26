@@ -530,6 +530,8 @@ struct Col {
     begin: u32,
     end: u32,
     width: Option<f64>,
+    /// The width is not by hand.
+    fits: bool,
     hidden: bool,
     xf: u32,
     level: u32,
@@ -2019,15 +2021,17 @@ impl Ods {
             h.breaks.1.extend((begin.max(1)..end).take(2000));
         }
         let width = props.and_then(|p| p.attr("column-width")).and_then(points);
+        // Other programs say the usual width in every column.
+        let fits = width.is_none_or(|w| (w - DEFAULT_WIDTH).abs() < 0.5) || props.is_some_and(|p| p.attr("use-optimal-column-width") == Some("true"));
         let xf = default.map_or(0, |d| self.xf(&d));
         let level = h.outline.1.level();
         let mut begin = begin;
         if std::mem::take(&mut h.outline.1.folded) {
-            h.cols.push(Col { begin, end: begin + 1, width, hidden, xf, level, folded: true });
+            h.cols.push(Col { begin, end: begin + 1, width, fits, hidden, xf, level, folded: true });
             begin += 1;
         }
         if begin < end {
-            h.cols.push(Col { begin, end, width, hidden, xf, level, folded: false });
+            h.cols.push(Col { begin, end, width, fits, hidden, xf, level, folded: false });
         }
     }
 
@@ -4059,7 +4063,7 @@ impl Ods {
         while i < h.cols.len() {
             let a = &h.cols[i];
             let mut j = i;
-            while j + 1 < h.cols.len() && h.cols[j + 1].width == a.width && h.cols[j + 1].hidden == a.hidden && h.cols[j + 1].xf == a.xf && h.cols[j + 1].level == a.level && !a.folded && !h.cols[j + 1].folded {
+            while j + 1 < h.cols.len() && h.cols[j + 1].width == a.width && h.cols[j + 1].fits == a.fits && h.cols[j + 1].hidden == a.hidden && h.cols[j + 1].xf == a.xf && h.cols[j + 1].level == a.level && !a.folded && !h.cols[j + 1].folded {
                 j += 1;
             }
             let end = h.cols[j].end;
@@ -4067,6 +4071,9 @@ impl Ods {
                 cols.push_str(&format!("<col min=\"{}\" max=\"{}\"", a.begin + 1, end));
                 let w = a.width.unwrap_or(DEFAULT_WIDTH);
                 cols.push_str(&format!(" width=\"{}\" customWidth=\"1\"", short(excel_width(w))));
+                if a.fits {
+                    cols.push_str(" bestFit=\"1\"");
+                }
                 if a.xf != 0 {
                     cols.push_str(&format!(" style=\"{}\"", a.xf));
                 }

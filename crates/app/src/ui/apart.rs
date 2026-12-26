@@ -268,6 +268,7 @@ impl App {
         let p = &mut self.tabs[i];
         p.is_loading = false;
         let cancelled = job.stop.load(Relaxed);
+        let version = job.before.version;
         let r = match (r, &mut p.view) {
             (Some((mut e, mut l, r)), View::Sheet(v)) => {
                 // It ended just when it was cancelled.
@@ -290,6 +291,9 @@ impl App {
             _ => Err("No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer".into()),
         };
         let r = self.changed(r);
+        if r.is_some() {
+            self.grow_written(version);
+        }
         // What was being saved is known by the one that is back.
         self.receive_saved();
         let went = match r {

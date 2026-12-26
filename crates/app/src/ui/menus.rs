@@ -234,6 +234,7 @@ pub(super) fn whole(a: Action) -> Action {
         Action::Dialog(Act::Open(Unprotect(Some(_)))) => Action::Dialog(Act::Open(Unprotect(Some(0)))),
         Action::Dialog(Act::DoSheet(SheetOp::Hide(_))) => Action::Dialog(Act::DoSheet(SheetOp::Hide(0))),
         Action::Writer(writer::Extra::SpecialChars) => Action::Herr(tools::Hr::SpecialChars),
+        Action::Dialog(Act::Open(Series)) => super::calc_cells::order(super::calc_cells::CellsOp::Series),
         a => a,
     }
 }
@@ -252,7 +253,8 @@ fn placed(k: Kind, a: Action) -> bool {
         })
     }
     // Menus that are now in several pieces.
-    let split = matches!(a, Action::Writer(writer::Extra::ReviewMenu) | Action::Letters(letters::Op::Menu)) || a == super::calc_more::order(super::calc_more::More::CellsMenu);
+    let split = matches!(a, Action::Writer(writer::Extra::ReviewMenu) | Action::Letters(letters::Op::Menu)) || a == super::calc_more::order(super::calc_more::More::CellsMenu)
+        || k == Kind::Calc && a == Action::Data(super::data::DataAction::Tool(super::data_tools::Tool::Menu(super::data_tools::Group::Arrange)));
     let a = whole(a);
     split || table::bar(k).iter().any(|t| has(t.1, a))
 }

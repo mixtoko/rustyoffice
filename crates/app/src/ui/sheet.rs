@@ -102,7 +102,11 @@ impl App {
         // Whatever it takes, it is undone at once.
         e.join_since(version);
         before.shown(e, v, r.is_ok());
-        self.changed(r)
+        let r = self.changed(r);
+        if r.is_some() {
+            self.grow_written(version);
+        }
+        r
     }
     /// The changes that are recorded say whose they are.
     pub(super) fn sign_changes(e: &mut Editor, v: &SheetView) {
@@ -668,6 +672,14 @@ impl App {
         let v = self.ranges();
         let (cells, all) = (self.cells_in(&v), v.clone());
         self.edit_group_apart(cells, move |e, l, i| e.style_many(l, i, &v, &what), move |app, ()| app.grow_columns(&all));
+    }
+    /// The same for what the changes since a version wrote, wherever it is.
+    pub(super) fn grow_written(&mut self, version: u64) {
+        let Some(p) = self.tabs.get_mut(self.current) else { return };
+        let (View::Sheet(w), Some(e)) = (&mut p.view, &p.editor) else { return };
+        let written = e.written_since(version);
+        let v = written.chunk_by(|a, b| a.0 == b.0).map(|x| (x[0].0, w.grow_columns(x[0].0, &x.iter().map(|r| r.1).collect::<Vec<_>>(), &mut self.fonts))).collect();
+        self.widen(v);
     }
     /// Numbers that no longer fit widen their column, if nobody gave it a width, in the chosen sheets.
     pub(super) fn grow_columns(&mut self, r: &[Range]) {
