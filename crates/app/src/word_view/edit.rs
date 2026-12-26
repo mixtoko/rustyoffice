@@ -1245,7 +1245,7 @@ mod tests {
 }
 
 /// The object at a place of a paragraph.
-fn object_in(p: &document::Paragraph, at: u32) -> Option<&document::Object> {
+pub(super) fn object_in(p: &document::Paragraph, at: u32) -> Option<&document::Object> {
     let mut i = 0;
     for c in &p.chunks {
         match &c.content {

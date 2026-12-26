@@ -11,6 +11,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: Page Number, in the ribbon, has Top of Page, Bottom of Page and Current Position. Clicked from the text it goes to the footer; it was put in the middle of the text.
 - RustyWriter: "-->", "==>", "<--" and "<==" become arrows as they are typed. Undo gives them back, and it can be turned off in AutoCorrect.
 - RustyWriter: the spaces are put right around a word that is cut, pasted or dragged, with its option in AutoCorrect.
+- **RustyWriter: a picture is cropped with the mouse**, as in RustyImpress: its handles hide the sides and dragging inside moves the picture behind its frame. Crop by % asks for the numbers.
 - RustyWriter: a cross-reference can point at a bookmark, by its text or its page.
 - RustyWriter: Text Highlight Color, in Home, has its name and its sign, and Repeat Header Rows is in the layout tab of the tables.
 - RustyCalc: Lock Cell, beside Protect Sheet, says which cells can be written once the sheet is protected.

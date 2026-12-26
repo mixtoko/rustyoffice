@@ -707,7 +707,7 @@ impl Editor {
         let was = self.object_info(id).map_or([0.; 4], |i| i.clip);
         // A side may have more, or some room added: it stays if it is not changed.
         let r: [f32; 4] = std::array::from_fn(|k| if r[k] == was[k] { r[k] } else if r[k].is_finite() { r[k].clamp(0., 0.9) } else { 0. });
-        if r[0] + r[2] > 0.95 || r[1] + r[3] > 0.95 {
+        if r[0] + r[2] > 0.9501 || r[1] + r[3] > 0.9501 {
             return Err("no puede quedar sin nada que ver".into());
         }
         let before = self.object_info(id).ok_or("ese objeto no se puede cambiar aquí")?;
