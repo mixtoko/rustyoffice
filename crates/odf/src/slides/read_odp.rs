@@ -229,19 +229,24 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         let shown = pres_el.child("draw:page").and_then(|p| p.child("presentation:notes")?.attr("draw:style-name")).and_then(|n| o.auto_c.get(&("drawing-page", n))).and_then(|e| e.child("style:drawing-page-properties"));
         let text = m.attr("style:name").and_then(|n| o.common.get(&("presentation", format!("{n}-notes").as_str())).copied()).and_then(|e| e.child("style:text-properties"));
         let font = text.and_then(|t| t.attr("fo:font-family")).map(|f| f.trim_matches(['\'', '"']).to_string()).filter(|f| !f.is_empty());
-        let said = |k: &str| pres_el.child("draw:page").and_then(|p| p.child("presentation:notes")?.attr(k));
-        let decl = |k: &str, quote: &str| said(quote).and_then(|n| pres_el.all_items(k).find(|d| d.attr("presentation:name") == Some(n))).map(|d| d.text());
-        let declared = super::notes_master::Declared {
-            header: decl("presentation:header-decl", "presentation:use-header-name"),
-            footer: decl("presentation:footer-decl", "presentation:use-footer-name"),
-            date: match said("presentation:use-date-time-name").and_then(|n| Some((n, dates.get(n)?))) {
+        let decl = |of: Option<&El>, k: &str, quote: &str| of.and_then(|n| n.attr(quote)).and_then(|n| pres_el.all_items(k).find(|d| d.attr("presentation:name") == Some(n))).map(|d| d.text());
+        let declared = |of: Option<&El>, usual: bool| super::notes_master::Declared {
+            header: decl(of, "presentation:header-decl", "presentation:use-header-name"),
+            footer: decl(of, "presentation:footer-decl", "presentation:use-footer-name"),
+            date: match of.and_then(|n| n.attr("presentation:use-date-time-name")).and_then(|n| Some((n, dates.get(n)?))) {
                 Some((_, Some(s))) => Some(super::notes_master::Date::Fixed(s.clone())),
                 Some((n, None)) => Some(super::notes_master::Date::Auto(formats.get(n).copied().unwrap_or(super::dates::DATE))),
                 // Before it was declared, ours was today's.
-                None => o.ours.then_some(super::notes_master::Date::Auto(super::dates::DATE)),
+                None => usual.then_some(super::notes_master::Date::Auto(super::dates::DATE)),
             },
         };
-        p.notes_master = Some(super::notes_master::from_odf(n, (side("fo:page-width"), side("fo:page-height")), shown, text, font, declared));
+        let size = (side("fo:page-width"), side("fo:page-height"));
+        let handout = styles.path(&["office:master-styles"]).and_then(|m| m.child("style:handout-master")).map(|h| {
+            let shown = h.attr("draw:style-name").and_then(|n| o.auto_e.get(&("drawing-page", n))).and_then(|e| e.child("style:drawing-page-properties"));
+            super::notes_master::from_odf(h, size, shown, None, None, declared(Some(h), false))
+        });
+        let first = pres_el.child("draw:page").and_then(|p| p.child("presentation:notes"));
+        p.notes_master = Some(super::notes_master::from_odf(n, size, shown, text, font, declared(first, o.ours)).with_handout(handout));
     }
     for (i, pg) in pres_el.all_items("draw:page").enumerate() {
         if i >= 5000 {

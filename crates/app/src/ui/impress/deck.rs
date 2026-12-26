@@ -37,6 +37,7 @@ pub(in crate::ui) enum DeckCmd {
     Expand,
     /// The look of the pages with notes.
     NotesMaster,
+    HandoutMaster,
     /// The Field menu, and one from it.
     FieldMenu,
     Field(u8),
@@ -229,6 +230,7 @@ impl App {
                 return Some(WindowCommand::Paste);
             }
             DeckCmd::NotesMaster => self.open_notes_master(),
+            DeckCmd::HandoutMaster => self.open_handout_master(),
             DeckCmd::FieldMenu => {
                 let v = Field::ALL.iter().enumerate().map(|(k, f)| op(f.0, "", deck(DeckCmd::Field(k as u8)))).collect();
                 self.menu_op(Op::Extra(OpX::Obj(OpO::Deck(c))), v);

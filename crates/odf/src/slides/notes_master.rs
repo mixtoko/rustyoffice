@@ -17,6 +17,14 @@ pub struct NotesMaster {
     pub footer: String,
     pub date: Option<Date>,
     pub number: bool,
+    /// The page of the handouts, if its header, footer, date or number are others.
+    pub handout: Option<Box<NotesMaster>>,
+}
+impl NotesMaster {
+    pub fn with_handout(self, h: Option<NotesMaster>) -> NotesMaster {
+        let handout = h.filter(|h| (&h.header, &h.footer, &h.date, h.number) != (&self.header, &self.footer, &self.date, self.number)).map(Box::new);
+        NotesMaster { handout, ..self }
+    }
 }
 #[derive(Clone, Debug, PartialEq)]
 pub enum Date {
@@ -48,7 +56,7 @@ fn within(b: Rect, size: (Emu, Emu)) -> Option<Rect> {
 pub fn from_pptx(master: &Node, pres: &Node) -> NotesMaster {
     let s = pres.child("notesSz");
     let size = (s.and_then(|s| s.num("cx")).unwrap_or(0), s.and_then(|s| s.num("cy")).unwrap_or(0));
-    let mut o = NotesMaster { size: if sensible(size) { size } else { (6_858_000, 9_144_000) }, slide: None, body: None, letters: 1200, font: None, header: String::new(), footer: String::new(), date: None, number: false };
+    let mut o = NotesMaster { size: if sensible(size) { size } else { (6_858_000, 9_144_000) }, slide: None, body: None, letters: 1200, font: None, header: String::new(), footer: String::new(), date: None, number: false, handout: None };
     let hidden = |k: &str| master.child("hf").is_some_and(|h| matches!(h.attr(k), Some("0" | "false")));
     for sp in master.path(&["cSld", "spTree"]).into_iter().flat_map(|t| t.all_items("sp")) {
         let Some(kind) = sp.path(&["nvSpPr", "nvPr", "ph"]).and_then(|p| p.attr("type")) else { continue };
@@ -81,7 +89,7 @@ pub fn from_pptx(master: &Node, pres: &Node) -> NotesMaster {
 /// notes page of the first slide, `text` those of the letters of the notes, and `said` what that
 /// page declares.
 pub fn from_odf(n: &El, size: (Emu, Emu), shown: Option<&El>, text: Option<&El>, font: Option<String>, said: Declared) -> NotesMaster {
-    let mut o = NotesMaster { size: if sensible(size) { size } else { (7_560_000, 10_692_000) }, slide: None, body: None, letters: 1200, font, header: String::new(), footer: String::new(), date: None, number: false };
+    let mut o = NotesMaster { size: if sensible(size) { size } else { (7_560_000, 10_692_000) }, slide: None, body: None, letters: 1200, font, header: String::new(), footer: String::new(), date: None, number: false, handout: None };
     let place = |e: &El| {
         let l = |k| super::read_odp::length(e.attr(k)?);
         within(Rect { x: l("svg:x")?, y: l("svg:y")?, w: l("svg:width")?, h: l("svg:height")?, ..Default::default() }, o.size)
@@ -122,17 +130,32 @@ pub fn says_something(m: &NotesMaster) -> bool {
 }
 /// Names of what is declared for the notes and the handouts.
 const NAMES: [&str; 3] = ["notes-header", "notes-footer", "notes-date"];
+/// The same for handouts that say something else.
+const HANDOUT_NAMES: [&str; 3] = ["handout-header", "handout-footer", "handout-date"];
+/// The page of the handouts, with its declarations as `declared` gives them if they are its own.
+pub fn handouts(m: &NotesMaster) -> (&NotesMaster, String, String, Option<u8>) {
+    match &m.handout {
+        Some(h) => {
+            let (decl, quotes, format) = declared_as(h, HANDOUT_NAMES);
+            (h, decl, quotes, format)
+        }
+        None => (m, String::new(), declared(m).1, None),
+    }
+}
 /// The declarations, the attributes that quote them, and the format of the date to define.
 pub fn declared(m: &NotesMaster) -> (String, String, Option<u8>) {
+    declared_as(m, NAMES)
+}
+fn declared_as(m: &NotesMaster, names: [&str; 3]) -> (String, String, Option<u8>) {
     let (mut decl, mut quotes, mut format) = (String::new(), String::new(), None);
-    for (k, t, n) in [("header", &m.header, NAMES[0]), ("footer", &m.footer, NAMES[1])] {
+    for (k, t, n) in [("header", &m.header, names[0]), ("footer", &m.footer, names[1])] {
         if !t.is_empty() {
             let _ = write!(decl, "<presentation:{k}-decl presentation:name=\"{n}\">{}</presentation:{k}-decl>", xml_escape(t));
             let _ = write!(quotes, " presentation:use-{k}-name=\"{n}\"");
         }
     }
     if let Some(d) = &m.date {
-        let n = NAMES[2];
+        let n = names[2];
         let _ = match d {
             Date::Auto(k) => {
                 format = Some(*k);
@@ -246,5 +269,25 @@ mod tests {
         let y = Editor::new(crate::slides::to_pptx(&odp).unwrap().bytes).unwrap().notes_page();
         // Kept with no notes in any slide.
         assert_eq!((y.header, y.footer, y.date, y.number), (x.header, x.footer, x.date, false));
+    }
+
+    /// Handouts that say something else keep it both ways, with the notes as they were.
+    #[test]
+    fn handouts_with_their_own() {
+        let mut e = Editor::blank();
+        let mut x = e.notes_page();
+        (x.header, x.number) = ("Course".into(), true);
+        x.handout = Some(Box::new(presentation::Edges { header: "For you".into(), footer: "Foot".into(), date: Some(FooterDate::Fixed("May".into())), number: false }));
+        e.set_notes(0, "note").unwrap();
+        e.set_notes_page(&x).unwrap();
+        let odp = crate::slides::from_pptx(&e.bytes().unwrap()).unwrap().bytes;
+        let y = Editor::new(crate::slides::to_pptx(&odp).unwrap().bytes).unwrap().notes_page();
+        assert_eq!((&y.header, y.number, &y.handout), (&x.header, true, &x.handout));
+        // With nothing in them, they have nothing.
+        x.handout = Some(Box::default());
+        e.set_notes_page(&x).unwrap();
+        let odp = crate::slides::from_pptx(&e.bytes().unwrap()).unwrap().bytes;
+        let y = Editor::new(crate::slides::to_pptx(&odp).unwrap().bytes).unwrap().notes_page();
+        assert_eq!((&y.header, &y.handout), (&x.header, &x.handout));
     }
 }

@@ -37,7 +37,7 @@ mod text;
 mod names;
 mod notes;
 mod notes_page;
-pub use notes_page::NotesPage;
+pub use notes_page::{Edges, NotesPage};
 pub use notes::{NoteLine, NoteList, NoteLook, Notes};
 pub use names::TOKENS;
 pub mod transition;
