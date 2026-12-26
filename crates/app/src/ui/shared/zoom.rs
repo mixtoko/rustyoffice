@@ -244,6 +244,9 @@ impl App {
 
 struct Ask;
 impl Content for Ask {
+    fn limits(&self, _: u8) -> Option<(f64, f64)> {
+        Some((25., 400.))
+    }
     fn title(&self) -> String {
         "Zoom".into()
     }

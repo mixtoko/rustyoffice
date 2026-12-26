@@ -505,28 +505,32 @@ impl App {
     }
     /// The wheel over a side panel moves its list.
     pub(super) fn layout_wheel(&mut self, dy: f64) -> bool {
+        if self.form_wheel(dy) {
+            return true;
+        }
         if let Some(d) = &mut self.writer_layout.dialog {
-            d.scroll((dy / 20.).round() as i64);
+            self.wheel.moved_at = Some(self.mouse);
+            d.scroll(self.wheel.rows(("layout", 0), dy, 3));
             return true;
         }
         let (x, y) = self.mouse;
-        let n = (dy.signum() * (dy.abs() / 20.).ceil().max(1.)) as i32;
         let height = self.whole()[1] + self.whole()[3] + 200.;
         if !self.is_word_layout() {
             let over = self.can_be_checked() && inside(self.panel_box(true, height), x, y);
             let Some(p) = self.writer_layout.check.as_mut().filter(|_| over) else { return self.changes_wheel(dy) };
-            p.from = (p.from as i32 + n).max(0) as usize;
+            p.from = (p.from as i64 + self.wheel.rows(("check", 0), dy, 3)).max(0) as usize;
             return true;
         }
         if self.writer_layout.nav.is_some() && inside(self.panel_box(false, height), x, y) && self.content[0] >= PANEL_WIDTH {
             if let Some(p) = &mut self.writer_layout.nav {
-                p.from = (p.from as i32 + n).max(0) as usize;
+                p.from = (p.from as i64 + self.wheel.rows(("outline", 0), dy, 3)).max(0) as usize;
             }
             return true;
         }
         if self.writer_layout.right_panel() && inside(self.panel_box(true, height), x, y) {
+            let n = self.wheel.rows(("side", 0), dy, 3);
             if let Some(from) = self.writer_layout.right_from() {
-                *from = (*from as i32 + n).max(0) as usize;
+                *from = (*from as i64 + n).max(0) as usize;
             }
             return true;
         }

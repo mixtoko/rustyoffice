@@ -137,6 +137,8 @@ pub trait Screen {
         None
     }
     fn wheel_separate(&mut self, _dy: f64) {}
+    /// Each step of the wheel that comes now is a notch, whatever its size.
+    fn wheel_by_notches(&mut self, _: bool) {}
     fn release_separate(&mut self) {}
     fn finish_show(&mut self) -> Option<WindowCommand> {
         None
@@ -362,6 +364,9 @@ impl Screen for App {
     }
     fn wheel_separate(&mut self, dy: f64) {
         App::wheel_separate(self, dy)
+    }
+    fn wheel_by_notches(&mut self, on: bool) {
+        App::wheel_by_notches(self, on)
     }
     fn finish_show(&mut self) -> Option<WindowCommand> {
         App::finish_show(self)
@@ -796,10 +801,7 @@ impl<P: Screen> Frame<P> {
                 self.redraw();
             }
             WindowEvent::MouseWheel { delta, .. } => {
-                let dy = match delta {
-                    MouseScrollDelta::LineDelta(_, y) => -*y as f64 * 60.,
-                    MouseScrollDelta::PixelDelta(p) => -p.y / scale as f64,
-                };
+                let (_, dy) = self.scrolled(delta, scale);
                 self.app.wheel_separate(dy);
                 self.run_request(e, None);
             }
@@ -1019,10 +1021,7 @@ impl<P: Screen> Frame<P> {
                 }
             }
             WindowEvent::MouseWheel { delta, .. } => {
-                let (dx, dy) = match delta {
-                    MouseScrollDelta::LineDelta(x, y) => (-x as f64 * 60., -y as f64 * 60.),
-                    MouseScrollDelta::PixelDelta(p) => (-p.x / scale as f64, -p.y / scale as f64),
-                };
+                let (dx, dy) = self.scrolled(&delta, scale);
                 self.app.wheel(dx, dy, self.mods);
                 self.redraw();
             }

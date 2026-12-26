@@ -216,7 +216,7 @@ impl App {
         if !self.has_object_pane() || !inside(r, self.mouse.0, self.mouse.1) {
             return false;
         }
-        let n = (dy.signum() * (dy.abs() / 20.).ceil().max(1.)) as i64;
+        let n = self.wheel.rows(("objects", 0), dy, 3);
         if let Some(v) = self.slides() {
             let from = &mut v.extra.objects.from;
             *from = (*from as i64 + n).max(0) as usize;

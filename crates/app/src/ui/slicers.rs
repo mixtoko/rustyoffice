@@ -314,13 +314,15 @@ impl App {
     pub(super) fn slicer_wheel(&mut self, dy: f64) -> bool {
         let (x, y) = self.mouse;
         let x = self.sheet_x(x, y);
-        let Some(v) = self.sheet_view() else { return false };
-        if dy != 0. && v.control_at(x, y).is_some_and(|k| v.scroll_control(k, if dy > 0. { 3 } else { -3 })) {
+        let Some(View::Sheet(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return false };
+        if let Some(k) = v.control_at(x, y).filter(|k| dy != 0. && v.scroll_control(*k, 0)) {
+            v.scroll_control(k, self.wheel.rows(("control", k), dy, 3) as i32);
             return true;
         }
         let Some(i) = v.slicer_under(x, y) else { return false };
-        if dy != 0. {
-            v.scroll_slicer(i, if dy > 0. { 2 } else { -2 }, false);
+        let n = self.wheel.rows(("slicer", i), dy, 2);
+        if n != 0 {
+            v.scroll_slicer(i, n as isize, false);
         }
         true
     }

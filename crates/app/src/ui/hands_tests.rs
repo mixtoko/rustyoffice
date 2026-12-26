@@ -116,6 +116,38 @@ fn the_left_margin_chooses_lines_and_paragraphs() {
     write(&mut b, "x");
     assert_eq!(texts(&b)[2], "x");
 }
+/// A picture or a box that goes into the margin is still what a click takes.
+#[test]
+fn what_is_in_the_margin_is_taken() {
+    use document::edit::{NewShape, ShapeKind};
+    let lines = "palabra\n".repeat(12);
+    for (kind, text) in [(ShapeKind::TextBox, "caja"), (ShapeKind::Rectangle, "")] {
+        for (x, w) in [(20., 40.), (20., 120.)] {
+            let mut b = writer(&lines);
+            let f = NewShape { kind, fill: Some(0xFF00), shape_outline: Some((1., 0)), text: text.into(), width: w, height: 40., x: Some(x), y: 40. };
+            b.app.edit_word(|e, _| e.insert_shape((e.start(), e.start()), &f));
+            press(&mut b, Key::Esc, NONE);
+            press(&mut b, Key::Esc, NONE);
+            let at = beside(&b, "palabra");
+            click(&mut b, at, NONE, 1);
+            assert_eq!(chosen(&b), "palabra");
+            assert!(!b.app.object_selected());
+            let c = view(&b).object_places()[0];
+            assert!(c[0] < at.0, "it is in the margin: {c:?} {at:?}");
+            // In it, and at the very edge.
+            for x in [c[0] + 15., c[0] + 2.] {
+                click(&mut b, at, NONE, 1);
+                b.app.press(x, c[1] + c[3] / 2., NONE, 1);
+                b.app.release(x, c[1] + c[3] / 2.);
+                b.paint();
+                assert!(b.app.object_selected() && chosen(&b).is_empty(), "{kind:?} {w} {x}");
+            }
+            // And under it, the line.
+            click(&mut b, (c[0] + 15., c[1] + c[3] + 30.), NONE, 1);
+            assert_eq!(chosen(&b), "palabra");
+        }
+    }
+}
 #[test]
 fn beside_a_table_its_rows() {
     let mut b = writer("antes\n");

@@ -53,7 +53,23 @@ fn letters(s: &str) -> impl Iterator<Item = (Key, String)> + '_ {
     s.chars().filter(|c| !c.is_control()).map(|c| (Key::Char(c.to_lowercase().next().unwrap_or(c)), c.to_string()))
 }
 
+/// What the wheel or the touchpad moved, in pixels of the window (right and down are positive), and
+/// whether that was one notch. X11 and Windows send lines, also parts of them for a touchpad;
+/// Wayland and macOS, lines for a mouse and pixels for a touchpad. Only macOS speeds up its mice:
+/// a notch there goes from a tenth of a line to many.
+fn scrolled(delta: &MouseScrollDelta, scale: f32, mac: bool) -> ((f64, f64), bool) {
+    match delta {
+        MouseScrollDelta::LineDelta(x, y) => ((-*x as f64 * 60., -*y as f64 * 60.), mac),
+        MouseScrollDelta::PixelDelta(p) => ((-p.x / scale as f64, -p.y / scale as f64), false),
+    }
+}
+
 impl<P: Screen> Frame<P> {
+    pub(super) fn scrolled(&mut self, delta: &MouseScrollDelta, scale: f32) -> (f64, f64) {
+        let (d, notch) = scrolled(delta, scale, cfg!(target_os = "macos"));
+        self.app.wheel_by_notches(notch);
+        d
+    }
     /// After each frame: nothing, unless something changed.
     pub(super) fn native_frame(&mut self) {
         if !crate::platform::THROUGH_WINDOW {
@@ -132,6 +148,15 @@ mod tests {
     fn accepted_text_as_keys() {
         let v: Vec<_> = letters("É日\r ").collect();
         assert_eq!(v, [(Key::Char('é'), "É".into()), (Key::Char('日'), "日".into()), (Key::Char(' '), " ".into())]);
+    }
+    #[test]
+    fn a_wheel_is_the_same_everywhere() {
+        let lines = |y| MouseScrollDelta::LineDelta(0., y);
+        assert_eq!(scrolled(&lines(-1.), 2., false), ((0., 60.), false));
+        assert_eq!(scrolled(&lines(0.125), 2., false), ((0., -7.5), false));
+        assert_eq!(scrolled(&lines(-0.5), 1., true), ((0., 30.), true));
+        let p = MouseScrollDelta::PixelDelta(winit::dpi::PhysicalPosition::new(4., -6.));
+        assert_eq!([scrolled(&p, 2., false), scrolled(&p, 2., true)], [((-2., 3.), false); 2]);
     }
     #[test]
     fn pinching_by_steps() {

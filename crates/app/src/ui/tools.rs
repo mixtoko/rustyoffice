@@ -341,7 +341,7 @@ impl App {
         }
         let n = self.match_count().0;
         if let Some(l) = &mut self.herr.list {
-            l.from = (l.from as i64 + dy.signum() as i64 * 3).clamp(0, n.saturating_sub(LIST_ROWS) as i64) as usize;
+            l.from = (l.from as i64 + self.wheel.rows(("matches", 0), dy, 3)).clamp(0, n.saturating_sub(LIST_ROWS) as i64) as usize;
         }
         true
     }

@@ -579,7 +579,7 @@ impl App {
         if inside(p.list, x, y) {
             let rows = (p.list[3] / ROW_H).floor().max(1.) as usize;
             let max = p.passing.len().saturating_sub(rows);
-            p.from = (p.from as i64 + dy.signum() as i64 * 3).clamp(0, max as i64) as usize;
+            p.from = (p.from as i64 + self.wheel.rows(("merge", 0), dy, 3)).clamp(0, max as i64) as usize;
             return true;
         }
         x >= border && y >= self.whole()[1]
