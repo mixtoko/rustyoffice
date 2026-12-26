@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 mod shapes;
+mod vml;
 mod table_styles;
 
 fn tw(s: &str) -> Option<f32> {
@@ -67,6 +68,10 @@ struct L<'b, 'p> {
     endnote_rels: Relationships,
     comments: HashMap<String, usize>,
     open_comments: std::collections::HashSet<String>,
+    /// What it will go without.
+    unsaid: super::unsaid::Unsaid,
+    /// How each section numbers its lines, and whether it begins again in it.
+    line_numbers: Vec<Option<(super::typography::LineNumbering, bool)>>,
     marks: HashMap<String, String>,
     media: HashMap<String, usize>,
     clearing: render::look::Clearing,
@@ -74,6 +79,7 @@ struct L<'b, 'p> {
     known_charts: ooxml::chart::modern::Known,
     objects: crate::objects::Objects,
     signatures: ooxml::signature_line::Pictures<usize>,
+    vml_types: ooxml::vml::Types,
     diagrams: ooxml::smartart::Budget,
     /// Where the theme is, and its colours, read with the first chart.
     theme_path: Option<String>,
@@ -142,6 +148,8 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         endnote_rels: Default::default(),
         comments: HashMap::new(),
         open_comments: Default::default(),
+        line_numbers: vec![],
+        unsaid: Default::default(),
         marks: HashMap::new(),
         media: HashMap::new(),
         clearing: Default::default(),
@@ -149,6 +157,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         known_charts: Default::default(),
         objects: Default::default(),
         signatures: Default::default(),
+        vml_types: Default::default(),
         diagrams: Default::default(),
         theme_path: None,
         numbers: HashMap::new(),
@@ -172,6 +181,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         paint,
     };
     l.prepare();
+    l.unsaid.look(body);
     if let Some(s) = body.child("w:sectPr") {
         let p = l.basic_page(s);
         l.text_width = p.text_width().max(72.);
@@ -198,6 +208,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
     if !nothing {
         l.doc.sections.push(s);
     }
+    super::typography::one_numbering(&mut l.doc, &l.line_numbers);
     let color = root.child("w:background").and_then(|b| b.attr("w:color")).filter(|c| c.len() == 6 && c.bytes().all(|b| b.is_ascii_hexdigit()));
     super::index_source::titles_back(&mut l.doc.sections);
     super::references::warn_uncited(&mut l.doc);
@@ -215,6 +226,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
             super::frames::join(v, &l.doc.styles, l.doc.default_rp.size.unwrap_or(10.), width);
         }
     }
+    l.unsaid.say(&mut l.doc);
     if l.joined {
         let numbers = std::mem::take(&mut l.numbers);
         super::joints::settle(&mut l.doc, true, &|i| if i & shapes::RAW == 0 { Some(i) } else { numbers.get(&(i & !shapes::RAW)).copied() });
@@ -313,7 +325,7 @@ impl L<'_, '_> {
             if s.child("w:docVars").is_some() {
                 self.doc.variables = self.of_kind("settings").and_then(|p| self.q.xml(&p).ok()).map(|n| ooxml::custom::variables(&n)).unwrap_or_default();
             }
-            self.doc.forms_only = s.child("w:documentProtection").is_some_and(|p| p.attr("w:edit") == Some("forms") && matches!(p.attr("w:enforcement"), Some("1" | "true" | "on")));
+            self.doc.protection = s.child("w:documentProtection").and_then(|p| ooxml::protection::Protection::read(&|k| p.attr(&format!("w:{k}"))));
         }
         let mut custom: Vec<String> = self.rels.values().filter(|r| r.kind == "customXml" && !r.external).map(|r| r.target.clone()).collect();
         custom.light_sort();
@@ -331,9 +343,11 @@ impl L<'_, '_> {
             }
         }
         if let Some(n) = self.of_kind("numbering").and_then(|p| self.xml(&p)) {
+            self.unsaid.numbering(&n);
             self.numbering(&n);
         }
         if let Some(s) = self.of_kind("styles").and_then(|p| self.xml(&p)) {
+            self.unsaid.styles(&s);
             self.styles(&s);
         }
         self.settle_styles();
@@ -353,6 +367,7 @@ impl L<'_, '_> {
                     continue;
                 }
                 if let Some(id) = n.attr("w:id") {
+                    self.unsaid.look(&n);
                     m.insert(id.to_string(), n);
                 }
             }
@@ -543,7 +558,7 @@ impl L<'_, '_> {
                         None => None,
                     }
                 }
-                "w:shd" if c.highlight.is_none() => c.highlight = x.attr("w:fill").filter(|f| f.len() == 6 && *f != "auto").map(|f| f.to_ascii_uppercase()),
+                "w:shd" if c.highlight.is_none() => c.highlight = table_styles::shade(x),
                 "w:position" => c.raise = x.attr("w:val").and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).map(|v| v / 2.),
                 "w:u" => {
                     c.underline_color = x.attr("w:color").filter(|f| f.len() == 6 || *f == "auto").map(|f| if f == "auto" { f.to_string() } else { f.to_ascii_uppercase() });
@@ -690,7 +705,7 @@ impl L<'_, '_> {
 
     // ---------- Sections ----------
 
-    fn basic_page(&self, s: &E) -> Page {
+    fn basic_page(&mut self, s: &E) -> Page {
         let mut p = Page::default();
         if let Some(g) = s.child("w:pgSz") {
             p.width = g.attr("w:w").and_then(tw).unwrap_or(612.).clamp(36., 5000.);
@@ -729,6 +744,9 @@ impl L<'_, '_> {
         p.page_num_format = s.child("w:pgNumType").and_then(|n| n.attr("w:fmt")).filter(|f| super::looks::odf_number(f).is_some_and(|x| x != "1" && !x.is_empty())).map(String::from);
         if let Some(b) = s.child("w:pgBorders") {
             let v = table_borders(b);
+            if matches!(b.attr("w:display"), Some("firstPage" | "notFirstPage")) && v.iter().flatten().flatten().next().is_some() {
+                self.doc.warn("Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT en todas.");
+            }
             let from_page = b.attr("w:offsetFrom") == Some("page");
             // Top, bottom, left, right, and the margin on that side.
             for (k, m) in [(0, p.margin[0]), (1, p.margin[2]), (2, p.margin[3]), (3, p.margin[1])] {
@@ -749,6 +767,7 @@ impl L<'_, '_> {
             return Some(b.clone());
         }
         let x = self.xml(&r)?;
+        self.unsaid.look(&x);
         let new_items = self.q.relationships(&r);
         let saved_ones = std::mem::replace(&mut self.rels, new_items);
         let b = self.blocks(&x);
@@ -758,9 +777,13 @@ impl L<'_, '_> {
     }
 
     fn section(&mut self, s: Option<&E>, blocks: Vec<Block>, headers: &mut [Option<String>; 6]) -> Section {
-        let Some(s) = s else { return Section { page: Page::default(), continuous: false, blocks } };
+        let Some(s) = s else {
+            self.line_numbers.push(None);
+            return Section { page: Page::default(), continuous: false, blocks };
+        };
         let mut p = self.basic_page(s);
         super::typography::docx_section(s, &mut p, &mut self.doc);
+        self.line_numbers.push(super::typography::docx_numbering(s));
         if val(s, "w:vAlign").is_some_and(|v| v != "top") {
             self.doc.warn("La alineación vertical de la página no se guarda en ODT.");
         }
@@ -1029,6 +1052,12 @@ impl L<'_, '_> {
                     v = super::changes::flat(v, &[]);
                     if self.in_instr() {
                         self.nested(instr, &v);
+                        continue;
+                    }
+                    if let Some(to) = field_link(instr) {
+                        o.push(Ins::LinkStart(Link::new(to, None, None)));
+                        o.append(&mut v);
+                        end_link(o);
                         continue;
                     }
                     let known = self.kind(instr).is_some();
@@ -1533,13 +1562,19 @@ impl L<'_, '_> {
             let pos = |k: &str| frame.child(k);
             let (ph, pv) = (pos("wp:positionH"), pos("wp:positionV"));
             let rel_h = match ph.and_then(|p| p.attr("relativeFrom")) {
-                Some("page") | Some("leftMargin") | Some("rightMargin") | Some("insideMargin") | Some("outsideMargin") => RelH::Page,
+                Some("page") => RelH::Page,
+                Some("leftMargin") => RelH::StartMargin,
+                Some("rightMargin") => RelH::EndMargin,
+                Some("insideMargin") => RelH::Inside,
+                Some("outsideMargin") => RelH::Outside,
                 Some("margin") => RelH::Margin,
                 Some("character") => RelH::Character,
                 _ => RelH::Column,
             };
             let rel_v = match pv.and_then(|p| p.attr("relativeFrom")) {
-                Some("page") | Some("topMargin") | Some("bottomMargin") => RelV::Page,
+                Some("page") => RelV::Page,
+                Some("topMargin" | "insideMargin") => RelV::TopMargin,
+                Some("bottomMargin" | "outsideMargin") => RelV::BottomMargin,
                 Some("margin") => RelV::Margin,
                 Some("line") => RelV::Line,
                 _ => RelV::Paragraph,
@@ -1595,7 +1630,7 @@ impl L<'_, '_> {
             let cut = pic.path(&["pic:blipFill", "a:srcRect"]).is_some_and(|r| r.a.iter().any(|a| a.1.trim_end_matches('%').parse::<f64>().is_ok_and(|v| v != 0.)));
             let props = pic.child("pic:spPr");
             let turned = props.and_then(|p| p.child("a:xfrm")).is_some_and(|x| ["rot", "flipH", "flipV"].iter().any(|k| x.attr(k).is_some_and(|v| !matches!(v, "0" | "false"))));
-            let bordered = props.and_then(|p| p.child("a:ln")).is_some_and(|l| l.child("a:solidFill").is_some());
+            let bordered = props.and_then(|p| p.child("a:ln")).is_some_and(|l| l.child("a:solidFill").or(l.child("a:gradFill")).is_some());
             if (cut || turned || bordered) && !washout {
                 let name = frame.child("wp:docPr").and_then(|d| d.attr("name")).unwrap_or("").to_string();
                 if let Some(mut f) = self.figure(pic, (width, height), anchor.clone(), &name, description.clone()) {
@@ -1722,23 +1757,40 @@ impl L<'_, '_> {
         let shape = p.elems().find(|x| x.n.starts_with("v:") && x.n != "v:shapetype")?;
         let style = shape.attr("style").unwrap_or("");
         let datum = |k: &str| style.split(';').find_map(|p| p.split_once(':').filter(|x| x.0.trim() == k)).and_then(|x| length(x.1.trim()));
-        let width = datum("width").unwrap_or(72.).clamp(1., 5000.);
-        let height = datum("height").unwrap_or(72.).clamp(1., 5000.);
+        self.learn_vml(p);
+        let own = vml::own_box(shape);
+        let width = own.map(|b| b[2] as f32).or(datum("width")).unwrap_or(72.).clamp(1., 5000.);
+        let height = own.map(|b| b[3] as f32).or(datum("height")).unwrap_or(72.).clamp(1., 5000.);
+        let anchor = vml_anchor(shape, style).map(|a| {
+            // Lines say where they are by their ends.
+            let (x, y) = own.map_or((0., 0.), |b| (b[0] as f32, b[1] as f32));
+            Anchor { x: a.x + x, y: a.y + y, ..a }
+        });
+        if shape.is("v:group") {
+            return self.vml_drawing(shape, (width, height), anchor);
+        }
         if let Some(t) = shape.child("v:textpath").filter(|t| t.attr("string").is_some()) {
             return Some(Ins::Label(Box::new(vml_label(shape, t, style, width, height))));
         }
-        if let Some(t) = shape.find("w:txbxContent") {
+        let text = shape.find("w:txbxContent");
+        let object = p.n == "w:object";
+        if !object && shape.child("v:imagedata").is_none() && shape.child("o:signatureline").is_none() {
+            let e = self.vml_shape(shape, (0., 0.), (width as f64, height as f64))?;
+            if text.is_none() || !shapes::is_text_box(&e) {
+                return self.figure(&e, (width, height), anchor, "", shape.attr("alt").unwrap_or("").into());
+            }
+        }
+        if let Some(t) = text {
             let fields = std::mem::take(&mut self.fields);
             let blocks = self.blocks(t);
             self.fields = fields;
             let on = |k: &str| !matches!(shape.attr(k), Some("f" | "false"));
             let background = on("filled").then(|| shape.attr("fillcolor").map_or("FFFFFF".into(), |c| vml_color(c).unwrap_or_else(|| "FFFFFF".into())));
+            let fits = shape.find("v:textbox").and_then(|b| b.attr("style")).is_some_and(|b| ooxml::vml::styled_text(b, "mso-fit-shape-to-text") == Some("t"));
             let border = on("stroked").then(|| Border { width: shape.attr("strokeweight").and_then(length).unwrap_or(0.75).clamp(0., 100.), style: BorderStyle::Simple, color: shape.attr("strokecolor").and_then(vml_color).unwrap_or_else(|| "000000".into()), space: 0. });
-            // Left, top, right and bottom, where the empty ones are as always.
-            let inset: Vec<_> = shape.find("v:textbox").and_then(|b| b.attr("inset")).unwrap_or("").split(',').map(length).collect();
-            let side = |i: usize, d: f32| inset.get(i).copied().flatten().unwrap_or(d).clamp(0., 1000.);
-            let padding = [side(1, 3.6), side(2, 7.2), side(3, 3.6), side(0, 7.2)];
-            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: vml_anchor(shape, style), rise: 0., background, fill: None, border, padding, blocks, grows: false, link: None, name: String::new(), kept: Default::default() })));
+            let [left, top, right, bottom] = vml::padding(shape);
+            let padding = [top, right, bottom, left];
+            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, rise: 0., background, fill: None, border, padding, blocks, grows: fits, link: None, name: String::new(), kept: Default::default() })));
         }
         let signature = shape.child("o:signatureline").and_then(|e| ooxml::signature_line::SignatureLine::from_vml(|k| e.attr(k).or_else(|| e.attr(&format!("o:{k}"))).map(String::from))).map(Box::new);
         let rid = shape.find("v:imagedata").and_then(|i| i.attr("r:id")).unwrap_or_default();
@@ -1754,7 +1806,7 @@ impl L<'_, '_> {
             }
             _ => return None,
         };
-        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: if p.n == "w:object" || signature.is_some() { vml_anchor(shape, style) } else { None }, rise: 0., name: String::new(), description: shape.attr("alt").unwrap_or("").into(), washout: false, look: Default::default(), signature, map: None, kept: Default::default() })))
+        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: if object || signature.is_some() { anchor } else { None }, rise: 0., name: String::new(), description: shape.attr("alt").unwrap_or("").into(), washout: false, look: Default::default(), signature, map: None, kept: Default::default() })))
     }
 
     // ---------- Tables ----------
@@ -1833,7 +1885,7 @@ impl L<'_, '_> {
             });
             r.space = ["ro:above", "ro:below"].map(|k| pr.attr(k).and_then(tw).unwrap_or(0.).clamp(0., 1000.));
             r.indent = pr.child("w:tblInd").and_then(|i| i.attr("w:w")).and_then(tw).filter(|v| *v != 0.);
-            r.background = pr.child("w:shd").and_then(|s| s.attr("w:fill")).filter(|f| f.len() == 6).map(|f| f.to_ascii_uppercase());
+            r.background = pr.child("w:shd").and_then(table_styles::shade);
             r.rtl = pr.child("w:bidiVisual").is_some_and(active);
             let styled = pr.child("w:tblStyle").is_some() && chain.iter().any(|s| s.indented);
             if self.indent_of_text && self.tables == 1 && (pr.child("w:tblInd").is_some() || styled) {
@@ -1928,27 +1980,7 @@ impl L<'_, '_> {
 
 /// `#rrggbb`, `#rgb` or one of the usual names, as `RRGGBB`.
 pub(super) fn vml_color(c: &str) -> Option<String> {
-    // A theme colour says its number after it: `#4472c4 [3204]`.
-    let c = c.split_whitespace().next()?;
-    Some(match c.strip_prefix('#') {
-        Some(h) if h.bytes().all(|b| b.is_ascii_hexdigit()) && h.len() == 6 => h.to_ascii_uppercase(),
-        Some(h) if h.bytes().all(|b| b.is_ascii_hexdigit()) && h.len() == 3 => h.chars().flat_map(|x| [x, x]).collect::<String>().to_ascii_uppercase(),
-        Some(_) => return None,
-        None => match c {
-            "black" => "000000",
-            "white" => "FFFFFF",
-            "gray" | "grey" => "808080",
-            "silver" => "C0C0C0",
-            "red" => "FF0000",
-            "green" => "008000",
-            "lime" => "00FF00",
-            "blue" => "0000FF",
-            "navy" => "000080",
-            "yellow" => "FFFF00",
-            _ => return None,
-        }
-        .into(),
-    })
+    ooxml::vml::color(c).map(|c| format!("{c:06X}"))
 }
 /// Where a floating VML shape is; `None` if it goes in the line.
 fn vml_anchor(shape: &E, style: &str) -> Option<Anchor> {
@@ -1967,11 +1999,17 @@ fn vml_anchor(shape: &E, style: &str) -> Option<Anchor> {
             rel_h: match rel("mso-position-horizontal-relative") {
                 "page" => RelH::Page,
                 "margin" => RelH::Margin,
+                "left-margin-area" => RelH::StartMargin,
+                "right-margin-area" => RelH::EndMargin,
+                "inner-margin-area" => RelH::Inside,
+                "outer-margin-area" => RelH::Outside,
                 _ => RelH::Column,
             },
             rel_v: match rel("mso-position-vertical-relative") {
                 "page" => RelV::Page,
                 "margin" => RelV::Margin,
+                "top-margin-area" => RelV::TopMargin,
+                "bottom-margin-area" => RelV::BottomMargin,
                 _ => RelV::Paragraph,
             },
             h_align: al("mso-position-horizontal").map(|k| [HAlign::Left, HAlign::Center, HAlign::Right][k]),
@@ -2285,7 +2323,7 @@ pub fn para_props_of(p: &E) -> PropP {
             "w:pageBreakBefore" => r.page_break_before = Some(active(x)),
             "w:bidi" => r.rtl = Some(active(x)),
             "w:shd" => {
-                r.background = x.attr("w:fill").filter(|f| f.len() == 6).map(|f| f.to_ascii_uppercase());
+                r.background = table_styles::shade(x);
                 r.gradient = x.attr("ro:gradient").filter(|_| r.background.is_some()).and_then(ooxml::shade::Gradient::from_word).map(Arc::new);
             }
             "w:pBdr" => {

@@ -1,4 +1,6 @@
 //! Common base: OOXML ZIP package, relationships, XML, theme, number formats and charts.
+mod allowance;
+pub use allowance::Allowance;
 pub mod fast_hash;
 pub mod key;
 pub mod light_sort;
@@ -23,10 +25,13 @@ pub mod header_pictures;
 pub mod form_controls;
 pub mod sheet_objects;
 pub mod signature_line;
+pub mod outside;
+pub mod vml;
 pub mod widths;
 pub mod shared_parts;
 pub mod picture;
 pub mod properties;
+pub mod protection;
 pub mod regional;
 pub mod word_art;
 pub mod word_fields;
@@ -101,6 +106,8 @@ struct Limited<'a, R> {
     remaining: u64,
     /// What is left for the whole file.
     total: &'a mut u64,
+    /// And for other files too, with the last byte read.
+    shared: Option<(&'a Allowance, u8)>,
 }
 impl<R: Read> Read for Limited<'_, R> {
     fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
@@ -112,6 +119,11 @@ impl<R: Read> Read for Limited<'_, R> {
             .checked_sub(n as u64)
             .ok_or_else(|| std::io::Error::other(TOO_LARGE_MARK))?;
         *self.total = self.total.checked_sub(n as u64).ok_or_else(|| std::io::Error::other(TOO_LARGE_MARK))?;
+        if let Some((a, last)) = &mut self.shared {
+            if !a.take_marks(n as u64, allowance::marks(&b[..n], last)) {
+                return Err(std::io::Error::other(TOO_LARGE_MARK));
+            }
+        }
         Ok(n)
     }
 }
@@ -258,6 +270,9 @@ pub struct Package {
     last_rels: Option<(String, Option<Arc<Vec<u8>>>, Relationships)>,
     /// A part read with `xml` closes more than it opens: what follows has not been read.
     pub cut: bool,
+    /// See [`outside`].
+    linked: outside::Linked,
+    allowance: Option<Arc<Allowance>>,
 }
 
 impl Package {
@@ -300,12 +315,14 @@ impl Package {
         q.max_rows = self.max_rows;
         q.path.clone_from(&self.path);
         q.author.clone_from(&self.author);
+        q.linked.clone_from(&self.linked);
+        q.allowance.clone_from(&self.allowance);
         q.refresh();
         Some(q)
     }
     /// New document, made only of in-memory parts.
     pub fn new(parts: &[(&str, &str)]) -> Package {
-        let mut q = Package { zip: None, file: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false };
+        let mut q = Package { zip: None, file: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false, linked: Default::default(), allowance: None };
         parts.iter().for_each(|(n, b)| q.set(n, b.as_bytes().to_vec()));
         q
     }
@@ -342,7 +359,7 @@ impl Package {
         }
         total = total.saturating_add(rows).min(MAX_TOTAL);
         // Each part may be read once, or a few times more: many sheets pointing at the same part do not get through.
-        Ok(Package { zip: Some(zip), file: None, index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false })
+        Ok(Package { zip: Some(zip), file: None, index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false, linked: Default::default(), allowance: None })
     }
 
     pub fn exists(&self, n: &str) -> bool {
@@ -467,15 +484,16 @@ impl Package {
             .index
             .get(&normal(n))
             .ok_or_else(|| Error::Corrupt(format!("falta {n}")))?;
+        let shared = self.allowance.as_deref().map(|a| (a, 0));
         let zip = self.zip.as_mut().ok_or_else(|| Error::Corrupt(format!("falta {n}")))?;
         let e = zip.by_index(i).map_err(|e| Error::Corrupt(e.to_string()))?;
         if self.max_rows > self.max_part && has_rows(&normal(n)) {
-            return f(&mut Limited { r: e, remaining: self.max_rows, total: &mut self.max_rows.clone() });
+            return f(&mut Limited { r: e, remaining: self.max_rows, total: &mut self.max_rows.clone(), shared });
         }
         if believed(e.size(), e.compressed_size()) > self.max_part {
             return Err(Error::Large);
         }
-        f(&mut Limited { r: e, remaining: self.max_part, total: &mut self.remaining })
+        f(&mut Limited { r: e, remaining: self.max_part, total: &mut self.remaining, shared })
     }
     /// The same for a part with rows, which `f` goes over without keeping its text: how long it is has no
     /// limit of its own, but the one that all of them have for what is not cells.

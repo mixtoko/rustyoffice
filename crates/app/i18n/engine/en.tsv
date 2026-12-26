@@ -66,7 +66,40 @@ El libro de Excel no tiene hojas de cálculo que se puedan abrir.	The Excel work
 algunos nombres definidos no se pudieron traducir	some defined names could not be converted
 # Text documents
 este documento usa una variante de formato que aquí solo se puede ver	this document uses a format variant that can only be viewed here
-el documento está protegido contra cambios	the document is protected against changes
+Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en ODT.	The effects of the letters (glow, colored shadow, reflection, outline and gradient) are not saved in ODT.
+Los bordes y las tabulaciones de barra no se guardan en ODT.	Bar borders and bar tabs are not saved in ODT.
+Los bordes de raya y punto, triples, ondulados y con relieve se guardan en ODT como continuos, dobles o de rayas.	Dash-dot, triple, wavy and embossed borders are saved in ODT as solid, double or dashed.
+Las viñetas con imagen se guardan en ODT con un punto.	Picture bullets are saved in ODT as a dot.
+Las sangrías que cambian de lado en las páginas pares se guardan en ODT como las de las impares.	Indents that change sides on even pages are saved in ODT as those of the odd ones.
+Las filas ocultas de las tablas se ven en ODT.	The hidden rows of tables are seen in ODT.
+Las diagonales de las celdas no se guardan en ODT.	The diagonals of cells are not saved in ODT.
+Las animaciones de las letras no se guardan en ODT.	The animations of the letters are not saved in ODT.
+La numeración que pasa a cifras los niveles de encima se guarda en ODT con cada nivel a su manera.	Numbering that turns the levels above into figures is saved in ODT with each level in its own way.
+La numeración con un formato que ODT no tiene se guarda con cifras.	Numbering with a format that ODT does not have is saved with figures.
+La dirección del texto de la sección no se guarda en ODT.	The text direction of the section is not saved in ODT.
+La bandeja del papel no se guarda en ODT.	The paper tray is not saved in ODT.
+La alineación vertical de las letras en la línea no se guarda en ODT.	The vertical alignment of letters in the line is not saved in ODT.
+El texto ajustado a un ancho se guarda en ODT con su ancho normal.	Text fitted to a width is saved in ODT with its normal width.
+El nombre del archivo con su ruta se guarda en ODT sin ella.	The file name with its path is saved in ODT without the path.
+En ODT la numeración de líneas es la misma en todo el documento: la de cada sección se guarda como la de la primera.	In ODT the line numbering is the same in the whole document: that of each section is saved as that of the first one.
+En RTF la protección del documento va sin su contraseña: cualquiera puede quitarla.	In RTF the protection of the document goes without its password: anyone can lift it.
+En ODT la protección del documento va sin su contraseña: con otros programas cualquiera puede quitarla.	In ODT the protection of the document goes without its password: with other programs anyone can lift it.
+En ODT el documento no queda protegido: con otros programas cualquiera puede cambiarlo.	In ODT the document is not protected: with other programs anyone can change it.
+Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT en todas.	Borders that are only on the first page of a section, or on all but that one, are saved in ODT on every page.
+los sonidos al hacer clic se pierden	the sounds of clicks are lost
+los párrafos distribuidos de lado a lado quedan justificados	paragraphs distributed from side to side become justified
+los degradados que no salen del centro cambian un poco	gradients that do not start from the center change a little
+las líneas y las letras en degradado quedan de un solo color	lines and letters with a gradient become a single color
+las líneas dobles o triples quedan sencillas	double or triple lines become single
+la opción de no poner fecha, pie y número en las diapositivas de título nuevas se pierde	the option of leaving date, footer and number out of new title slides is lost
+el color del subrayado se pierde	the color of the underline is lost
+el color del lápiz de la presentación se pierde	the pen color of the slide show is lost
+el documento ya está protegido	the document is already protected
+el documento no está protegido	the document is not protected
+el documento está protegido: solo se pueden poner comentarios	the document is protected: only comments can be added
+el documento está protegido: solo admite cambios que queden registrados, y este no se registra	the document is protected: it only takes changes that are tracked, and this one is not
+el documento está protegido: los cambios no se pueden aceptar ni rechazar hasta quitar la protección	the document is protected: changes can be neither accepted nor rejected until the protection is lifted
+el documento está protegido: es de solo lectura	the document is protected: it is read-only
 no hay texto que editar	there is no text to edit
 el cursor no está en un texto que se pueda editar	the cursor is not in editable text
 ese campo no se puede borrar aquí	that field cannot be deleted here
@@ -1058,6 +1091,7 @@ Las tablas con texto alrededor se guardan en su sitio del texto, sin él alreded
 Los cambios de formato registrados se guardan ya aceptados.	Tracked formatting changes are saved as already accepted.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Fields that the format does not have are saved as the text they show.
 Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	Formulas that LibreOffice does not have are saved in ODT as their result.
+Las referencias a notas que no existen se guardan en ODT como texto.	References to notes that do not exist are saved in ODT as text.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Formulas that are not alone in a cell are saved in ODT as their result.
 El espacio entre las celdas de una tabla no se guarda en RTF.	The space between the cells of a table is not saved in RTF.
 algunas transiciones se cambian por un fundido	some transitions are replaced with a fade

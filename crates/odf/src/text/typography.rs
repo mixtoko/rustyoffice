@@ -155,15 +155,33 @@ pub fn docx_section(s: &E, p: &mut Page, d: &mut Doc) {
             p.col_widths = v;
         }
     }
-    if d.line_numbering.is_none() {
-        if let Some(l) = s.child("w:lnNumType").filter(|l| l.attr("w:countBy").is_some()) {
-            d.line_numbering = Some(LineNumbering {
-                count_by: l.attr("w:countBy").and_then(|v| v.parse().ok()).unwrap_or(1).clamp(1, 100),
-                start: l.attr("w:start").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).min(100_000) + 1,
-                distance: l.attr("w:distance").and_then(twips).unwrap_or(0.).clamp(0., 200.),
-                restart_on_page: matches!(l.attr("w:restart"), None | Some("newPage")),
-            });
-        }
+    d.line_numbering = d.line_numbering.or(docx_numbering(s).map(|n| n.0));
+}
+/// How a section numbers its lines, and whether it begins again in it.
+pub fn docx_numbering(s: &E) -> Option<(LineNumbering, bool)> {
+    let l = s.child("w:lnNumType").filter(|l| l.attr("w:countBy").is_some())?;
+    let how = LineNumbering {
+        count_by: l.attr("w:countBy").and_then(|v| v.parse().ok()).unwrap_or(1).clamp(1, 100),
+        start: l.attr("w:start").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).min(100_000) + 1,
+        distance: l.attr("w:distance").and_then(twips).unwrap_or(0.).clamp(0., 200.),
+        restart_on_page: matches!(l.attr("w:restart"), None | Some("newPage")),
+    };
+    Some((how, l.attr("w:restart") == Some("newSection")))
+}
+/// ODF has one way for the whole document: where a section has no numbers, its paragraphs say so.
+pub fn one_numbering(d: &mut Doc, sections: &[Option<(LineNumbering, bool)>]) {
+    let mut with = sections.iter().flatten();
+    let Some(first) = with.next() else { return };
+    // Beginning again in the only one there is, is going on.
+    if with.any(|n| n.1 || n.0 != first.0) {
+        d.warn("En ODT la numeración de líneas es la misma en todo el documento: la de cada sección se guarda como la de la primera.");
+    }
+    for (s, _) in d.sections.iter_mut().zip(sections).filter(|x| x.1.is_none()) {
+        super::model::each_block(&mut s.blocks, true, &mut |b, _| {
+            if let Block::P(p) = b {
+                p.pp.line_numbers = Some(false);
+            }
+        }, &|_| false);
     }
 }
 

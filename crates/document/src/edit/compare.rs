@@ -140,35 +140,47 @@ impl Editor {
             say_ours(&mut a.root);
             self.q.set(&part, a.write());
         }
+        let mut kinds = vec![];
         for (name, bytes, kind) in b.parts {
             self.q.set(&name, bytes);
             if !kind.is_empty() {
-                ooxml::parts::edit(&mut self.q, "[Content_Types].xml", |a| {
-                    let pre = a.root.prefix().to_string();
+                kinds.push((name, kind));
+            }
+        }
+        // Each list is read and written once, however many they are.
+        if !kinds.is_empty() {
+            ooxml::parts::edit(&mut self.q, "[Content_Types].xml", |a| {
+                let pre = a.root.prefix().to_string();
+                for (name, kind) in kinds {
                     let mut e = a.new(&if pre.is_empty() { "Override".into() } else { format!("{pre}:Override") });
                     e.set_attr("PartName", &format!("/{name}"));
                     e.set_attr("ContentType", &kind);
                     a.root.children.push(Child::E(e));
-                    Ok(())
-                })
-                .map_err(err)?;
-            }
+                }
+                Ok(())
+            })
+            .map_err(err)?;
         }
+        let mut rels = std::collections::BTreeMap::<String, Vec<_>>::new();
         for r in b.rels {
-            let path = ooxml::parts::rels_path(&r.from);
+            rels.entry(ooxml::parts::rels_path(&r.from)).or_default().push(r);
+        }
+        for (path, v) in rels {
             if !self.q.exists(&path) {
                 self.q.set(&path, b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>".to_vec());
             }
             ooxml::parts::edit(&mut self.q, &path, |a| {
                 let pre = a.root.prefix().to_string();
-                let mut e = a.new(&if pre.is_empty() { "Relationship".into() } else { format!("{pre}:Relationship") });
-                e.set_attr("Id", &r.id);
-                e.set_attr("Type", &r.kind);
-                e.set_attr("Target", &if r.external { r.target.clone() } else { format!("/{}", r.target) });
-                if r.external {
-                    e.set_attr("TargetMode", "External");
+                for r in v {
+                    let mut e = a.new(&if pre.is_empty() { "Relationship".into() } else { format!("{pre}:Relationship") });
+                    e.set_attr("Id", &r.id);
+                    e.set_attr("Type", &r.kind);
+                    e.set_attr("Target", &if r.external { r.target.clone() } else { format!("/{}", r.target) });
+                    if r.external {
+                        e.set_attr("TargetMode", "External");
+                    }
+                    a.root.children.push(Child::E(e));
                 }
-                a.root.children.push(Child::E(e));
                 Ok(())
             })
             .map_err(err)?;

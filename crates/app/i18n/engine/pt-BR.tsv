@@ -530,6 +530,7 @@ Las tablas con texto alrededor se guardan en su sitio del texto, sin él alreded
 Los cambios de formato registrados se guardan ya aceptados.	As alterações de formatação registradas são salvas já aceitas.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Os campos que o formato não tem são salvos como o texto que mostram.
 Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	As fórmulas que o LibreOffice não tem são salvas em ODT como o seu resultado.
+Las referencias a notas que no existen se guardan en ODT como texto.	As referências a notas que não existem são salvas em ODT como texto.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	As fórmulas que não estão sozinhas em uma célula são salvas em ODT como o seu resultado.
 El espacio entre las celdas de una tabla no se guarda en RTF.	O espaço entre as células de uma tabela não é salvo em RTF.
 algunas transiciones se cambian por un fundido	algumas transições são trocadas por um esmaecimento
@@ -705,6 +706,34 @@ quien no conozca las imágenes vinculadas a celdas verá algunas como estaban an
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	faltam dados do CSV que não cabem em uma planilha: o arquivo continua como estava
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Há dados trazidos de outros arquivos de um modo que não se sabe atualizar aqui: ficam os valores.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	A pasta de trabalho já tem mil origens de dados: pare de atualizar alguma, ou traga os dados sem guardar de onde vêm
+el documento está protegido: es de solo lectura	o documento está protegido: é somente leitura
+el documento está protegido: los cambios no se pueden aceptar ni rechazar hasta quitar la protección	o documento está protegido: as alterações não podem ser aceitas nem rejeitadas até remover a proteção
+el documento está protegido: solo admite cambios que queden registrados, y este no se registra	o documento está protegido: só admite alterações registradas, e esta não é registrada
+el documento está protegido: solo se pueden poner comentarios	o documento está protegido: só é possível inserir comentários
+el color del lápiz de la presentación se pierde	a cor da caneta da apresentação se perde
+el color del subrayado se pierde	a cor do sublinhado se perde
+la opción de no poner fecha, pie y número en las diapositivas de título nuevas se pierde	a opção de não colocar data, rodapé e número nos novos slides de título se perde
+los sonidos al hacer clic se pierden	os sons ao clicar se perdem
+Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT en todas.	As bordas que estão só na primeira página de uma seção, ou em todas menos ela, são salvas em ODT em todas.
+En ODT el documento no queda protegido: con otros programas cualquiera puede cambiarlo.	Em ODT o documento não fica protegido: com outros programas qualquer pessoa pode alterá-lo.
+En ODT la protección del documento va sin su contraseña: con otros programas cualquiera puede quitarla.	Em ODT a proteção do documento vai sem a senha: com outros programas qualquer pessoa pode removê-la.
+En RTF la protección del documento va sin su contraseña: cualquiera puede quitarla.	Em RTF a proteção do documento vai sem a senha: qualquer pessoa pode removê-la.
+En ODT la numeración de líneas es la misma en todo el documento: la de cada sección se guarda como la de la primera.	Em ODT a numeração de linhas é a mesma em todo o documento: a de cada seção é salva como a da primeira.
+El nombre del archivo con su ruta se guarda en ODT sin ella.	O nome do arquivo com seu caminho é salvo em ODT sem ele.
+El texto ajustado a un ancho se guarda en ODT con su ancho normal.	O texto ajustado a uma largura é salvo em ODT com a largura normal.
+La alineación vertical de las letras en la línea no se guarda en ODT.	O alinhamento vertical das letras na linha não é salvo em ODT.
+La bandeja del papel no se guarda en ODT.	A bandeja de papel não é salva em ODT.
+La dirección del texto de la sección no se guarda en ODT.	A direção do texto da seção não é salva em ODT.
+La numeración con un formato que ODT no tiene se guarda con cifras.	A numeração com um formato que o ODT não tem é salva com algarismos.
+La numeración que pasa a cifras los niveles de encima se guarda en ODT con cada nivel a su manera.	A numeração que passa a algarismos os níveis de cima é salva em ODT com cada nível à sua maneira.
+Las animaciones de las letras no se guardan en ODT.	As animações das letras não são salvas em ODT.
+Las diagonales de las celdas no se guardan en ODT.	As diagonais das células não são salvas em ODT.
+Las filas ocultas de las tablas se ven en ODT.	As linhas ocultas das tabelas aparecem em ODT.
+Las sangrías que cambian de lado en las páginas pares se guardan en ODT como las de las impares.	Os recuos que mudam de lado nas páginas pares são salvos em ODT como os das ímpares.
+Las viñetas con imagen se guardan en ODT con un punto.	Os marcadores com imagem são salvos em ODT com um ponto.
+Los bordes de raya y punto, triples, ondulados y con relieve se guardan en ODT como continuos, dobles o de rayas.	As bordas de traço e ponto, triplas, onduladas e em relevo são salvas em ODT como contínuas, duplas ou tracejadas.
+Los bordes y las tabulaciones de barra no se guardan en ODT.	As bordas e as tabulações de barra não são salvas em ODT.
+Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en ODT.	Os efeitos das letras (brilho, sombra colorida, reflexo, contorno e gradiente) não são salvos em ODT.
 Esa hoja ya no existe	Essa planilha não existe mais
 Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO.	As caixas de seleção das células são salvas em ODS como VERDADEIRO ou FALSO.
 Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.	As imagens que são o conteúdo de uma célula são salvas em ODS por cima dela.

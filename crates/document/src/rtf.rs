@@ -209,7 +209,7 @@ impl Rtf<'_> {
     fn chunk(&mut self, p: &PropC, text: &str) {
         let f = self.t.font(&p.font);
         let _ = write!(self.o, "{{\\f{f}\\fs{}", (p.size * 2.).round().clamp(2., 3276.) as i64);
-        for (on, k) in [(p.bold, "\\b"), (p.italic, "\\i"), (p.underline == Some(Underline::Simple), "\\ul"), (p.underline == Some(Underline::Double), "\\uldb"), (p.underline == Some(Underline::Points), "\\uld"), (p.underline == Some(Underline::Dashed), "\\uldash"), (p.underline == Some(Underline::Thick), "\\ulth"), (p.underline == Some(Underline::Wave), "\\ulwave"), (p.strike, "\\strike"), (p.double_strike, "\\striked1"), (p.caps, "\\caps"), (p.small_caps, "\\scaps"), (p.hidden, "\\v"), (p.position > 0, "\\super"), (p.position < 0, "\\sub")] {
+        for (on, k) in [(p.bold, "\\b"), (p.italic, "\\i"), (p.underline == Some(Underline::Simple), "\\ul"), (p.underline == Some(Underline::Double), "\\uldb"), (p.underline == Some(Underline::Points), "\\uld"), (p.underline == Some(Underline::Dashed), "\\uldash"), (p.underline == Some(Underline::Thick), "\\ulth"), (p.underline == Some(Underline::Wave), "\\ulwave"), (p.underline == Some(Underline::Words), "\\ulw"), (p.strike, "\\strike"), (p.double_strike, "\\striked1"), (p.caps, "\\caps"), (p.small_caps, "\\scaps"), (p.hidden, "\\v"), (p.position > 0, "\\super"), (p.position < 0, "\\sub")] {
             if on {
                 self.o.push_str(k);
             }
@@ -223,6 +223,7 @@ impl Rtf<'_> {
                 Underline::Dashed => "\\oldash",
                 Underline::Thick => "\\olth",
                 Underline::Wave => "\\olwave",
+                Underline::Words => "\\olw",
             });
             if let Some(c) = c {
                 let _ = write!(self.o, "\\olc{}", self.t.color(c));
@@ -421,10 +422,10 @@ fn placed(f: &crate::typography::TableFloat) -> String {
     for ((from, at), axis, text, sides) in [(f.h, 'x', "\\tphcol", ["l", "c", "r"]), (f.v, 'y', "\\tpvpara", ["t", "c", "b"])] {
         o.push_str(match (from, axis) {
             (RelativeTo::Text, _) => text,
-            (RelativeTo::Margin, 'x') => "\\tphmrg",
-            (RelativeTo::Margin, _) => "\\tpvmrg",
             (RelativeTo::Page, 'x') => "\\tphpg",
             (RelativeTo::Page, _) => "\\tpvpg",
+            (_, 'x') => "\\tphmrg",
+            (_, _) => "\\tpvmrg",
         });
         let _ = match at {
             Place::Aligned(k) => write!(o, "\\tpos{axis}{}", sides[(k * 2.).round().clamp(0., 2.) as usize]),

@@ -43,9 +43,15 @@ impl Look {
     }
 }
 
-/// Colour of a `w:shd`, if it says one.
+/// Colour of a `w:shd`, if it says one: with a pattern, the one that is seen.
 pub(super) fn shade(s: &E) -> Option<String> {
-    s.attr("w:fill").filter(|f| f.len() == 6).map(|f| f.to_ascii_uppercase())
+    let color = |k: &str| s.attr(k).filter(|f| f.len() == 6).and_then(|f| u32::from_str_radix(f, 16).ok());
+    let fill = color("w:fill");
+    let seen = match s.attr("w:val").and_then(ooxml::shade::ink) {
+        Some(k) => Some(ooxml::shade::blend(k, color("w:color"), fill)),
+        None => fill,
+    };
+    seen.map(|c| format!("{c:06X}"))
 }
 pub(super) fn vertical(v: &str) -> CellVAlign {
     match v {

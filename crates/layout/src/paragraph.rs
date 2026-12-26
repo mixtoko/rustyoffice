@@ -1,4 +1,5 @@
 //! From a paragraph to lines.
+use crate::bidi_line::MARKER;
 use crate::letters::shaped;
 use crate::pages::Engine;
 use crate::{author_color, caps, DrawList, PageLink, Balloon, SourcePos, PageText, After};
@@ -295,7 +296,14 @@ impl Engine<'_> {
         self.bidi = crate::bidi_line::paragraph_levels(p);
         if let Some(m) = &p.mark {
             let n = v.len();
-            self.mark_text(p, &m.text, &m.prop, &mut v);
+            match &m.picture {
+                Some(o) => {
+                    let mut a = loose(Kind::Object(o.clone()), &m.prop, self.face_of(&m.prop), false);
+                    (a.width, a.source) = (o.width, MARKER);
+                    v.push(a);
+                }
+                None => self.mark_text(p, &m.text, &m.prop, &mut v),
+            }
             let an: f32 = v[n..].iter().map(|a| a.width).sum();
             // Right to left, the marker stays at the start.
             let k = match m.align {
@@ -816,6 +824,7 @@ impl Engine<'_> {
         });
         // The links of the areas of the pictures.
         let mut areas = vec![];
+        let mut around = vec![];
         for (k, a) in at.iter().enumerate() {
             let (x, w) = visual.as_ref().map_or_else(|| place(k), |v| (v.0[k], v.1[k]));
             let first = l.d.cmds.len();
@@ -851,7 +860,9 @@ impl Engine<'_> {
                     let (left, top) = (x + before, base - o.height - a.prop.raise - below);
                     l.d.put(d, left, top);
                     areas.extend(o.areas().into_iter().rev().map(|([x, y, w, h], target)| PageLink { turn: 0., bbox: [left + x, top + y, w, h], target }));
-                    l.d.objects.push(crate::PageObject { bbox: [left, top, o.width, o.height], source: a.source, floating: false, turn: self.turn_of(&o.drawing), of_story: false, spills: std::mem::take(&mut self.spills) });
+                    if a.source != MARKER {
+                        l.d.objects.push(crate::PageObject { bbox: [left, top, o.width, o.height], source: a.source, floating: false, turn: self.turn_of(&o.drawing), of_story: false, spills: std::mem::take(&mut self.spills) });
+                    }
                     empty(&mut l, w, After::Nothing);
                 }
                 Kind::Equation(e) => {
@@ -898,7 +909,14 @@ impl Engine<'_> {
                     o.push(Command::Line { x0: x, y0: y, x1: x + w, y1: y, thickness, color, dash });
                 }
             };
-            if let Some(s) = a.prop.underline {
+            if let Some(side) = a.prop.fx.border.filter(|_| w > 0.) {
+                let (over, under) = match &a.kind {
+                    Kind::Text(_) | Kind::Space(_) | Kind::Tab => (a.face.ascent * a.size + a.rise, a.face.descent * a.size - a.rise),
+                    _ => Self::metrics(a),
+                };
+                crate::letters::Around::add(&mut around, side, [x, base - over, x + w, base + under]);
+            }
+            if let Some(s) = a.prop.underline.filter(|u| *u != Underline::Words || !matches!(a.kind, Kind::Space(_))) {
                 let y = base + a.prop.size * 0.12;
                 let pt = match s {
                     Underline::Points => Dash::Points,
@@ -916,7 +934,7 @@ impl Engine<'_> {
                     line(&mut l.d.cmds, y + g * 2., g, color, pt);
                 }
             }
-            if let Some((k, c)) = a.prop.overline {
+            if let Some((k, c)) = a.prop.overline.filter(|u| u.0 != Underline::Words || !matches!(a.kind, Kind::Space(_))) {
                 let y = base - a.rise - a.size * 0.9;
                 let color = rev.or(c).unwrap_or(color);
                 match k {
@@ -968,6 +986,7 @@ impl Engine<'_> {
                 l.d.cmds.push(Command::ScreenOnly(false));
             }
         }
+        around.into_iter().for_each(|b| b.draw(&mut l.d.cmds));
         // Over the link of the whole picture.
         l.d.links.append(&mut areas);
         for (a, b, c, k) in leaders {
@@ -1118,7 +1137,7 @@ pub(crate) fn kerned(c: &PropC) -> bool {
 /// cell, the shape or the page they are in.
 fn auto(background: Option<Color>) -> Color {
     match background {
-        Some(c) if (c >> 16 & 255) * 299 + (c >> 8 & 255) * 587 + (c & 255) * 114 < 96_000 => 0xFFFFFF,
+        Some(c) if ooxml::shade::is_dark(c, 1.) => 0xFFFFFF,
         _ => 0,
     }
 }

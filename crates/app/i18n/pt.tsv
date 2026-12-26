@@ -1605,6 +1605,8 @@ Margen inferior (cm)	Margem inferior (cm)
 Margen izquierdo	Margem esquerda
 Margen izquierdo (cm)	Margem esquerda (cm)
 Margen superior	Margem superior
+Margen exterior	Margem exterior
+Margen interior	Margem interior
 Margen superior (cm)	Margem superior (cm)
 No se pudo cambiar la página	Não foi possível alterar a página
 Números de página	Números de página
@@ -1757,6 +1759,25 @@ No hay memoria para comprobar la contraseña	Não há memória para verificar a 
 la contraseña para modificar	a palavra-passe para modificar
 Contraseña para modificar	Palavra-passe para modificar
 Guardado sin protección contra cambios	Guardado sem proteção contra alterações
+Todos los cambios quedan registrados, y no se pueden aceptar ni rechazar.	Todas as alterações ficam registadas e não se podem aceitar nem rejeitar.
+Solo se pueden rellenar los campos de formulario.	Só se podem preencher os campos de formulário.
+Solo se pueden poner comentarios.	Só se podem pôr comentários.
+Solo rellenar formularios	Só preencher formulários
+Solo cambios registrados	Só alterações registadas
+Sin contraseña, cualquiera puede quitar la protección. No cifra el texto.	Sem palavra-passe, qualquer pessoa pode remover a proteção. Não cifra o texto.
+Se permite	Permite-se
+Quitar la protección del documento	Remover a proteção do documento
+Quitar la protección	Remover a proteção
+Protección quitada. Falta guardar el documento	Proteção removida. Falta guardar o documento
+No tiene contraseña.	Não tem palavra-passe.
+Es de solo lectura.	É só de leitura.
+Documento protegido. Falta guardarlo	Documento protegido. Falta guardá-lo
+El documento está protegido: todos los cambios quedan registrados	O documento está protegido: todas as alterações ficam registadas
+Documento protegido: todos los cambios quedan registrados. Se quita en Herramientas > Proteger el documento	Documento protegido: todas as alterações ficam registadas. Remove-se em Ferramentas > Proteger o documento
+Documento protegido: solo se pueden poner comentarios. Se quita en Herramientas > Proteger el documento	Documento protegido: só se podem pôr comentários. Remove-se em Ferramentas > Proteger o documento
+Documento protegido, solo de lectura. Se quita en Herramientas > Proteger el documento	Documento protegido, só de leitura. Remove-se em Ferramentas > Proteger o documento
+Proteger el documento	Proteger o documento
+Proteger el documento…	Proteger o documento…
 Lo que dejes en blanco se queda como estaba.	O que deixar em branco fica como estava.
 Permitir editar…	Permitir edição…
 Quitar la protección contra cambios	Remover a proteção contra alterações
@@ -2539,6 +2560,7 @@ La altura va de -200 a 200 puntos	A altura vai de -200 a 200 pontos
 Mayúsculas	Maiúsculas
 Oculto	Oculto
 Ondulado	Ondulado
+Solo las palabras	Apenas palavras
 Simple	Simples
 Antes	Antes
 Capítulo	Capítulo
@@ -5810,6 +5832,18 @@ Los datos se quedan en la hoja y ya no se actualizan	Os dados ficam na folha e j
 Está en otro equipo de la red: no se puede leer desde el libro	Está noutro computador da rede: não se pode ler a partir do livro
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	os caminhos dos ficheiros que liga ou de que traz dados ficam: podem dizer nomes de pastas deste computador
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Não foi possível fazê-lo: a folha continua como estava, mas o anterior já não se pode anular
+Convertir en texto lo incrustado de otros programas	Converter em texto o conteúdo incorporado de outros programas
+no hay contenido incrustado que se entienda	não há conteúdo incorporado que se consiga ler
+Cargar las imágenes enlazadas…	Carregar as imagens ligadas…
+Cargar las imágenes enlazadas	Carregar as imagens ligadas
+Este documento enseña imágenes que no lleva dentro, sino en estos archivos de tu equipo:	Este documento mostra imagens que não estão nele, mas nestes ficheiros do seu computador:
+Cárgalas solo si te fías de quien te ha dado el documento.	Carregue-as apenas se confiar em quem lhe deu o documento.
+Se ven hasta que lo cierres: no se guardan en él, y la próxima vez se vuelve a preguntar.	São mostradas até o fechar: não são guardadas nele e, da próxima vez, volta a perguntar.
+Este documento no tiene imágenes enlazadas	Este documento não tem imagens ligadas
+Ninguno de esos archivos es una imagen que se pueda enseñar	Nenhum desses ficheiros é uma imagem que se possa mostrar
+1 imagen cargada	1 imagem carregada
+{} imágenes cargadas	{} imagens carregadas
+No se han podido cargar: {}	Não foi possível carregar: {}
 Elementos del gráfico	Elementos do gráfico
 Fondo del gráfico	Fundo do gráfico
 Formato de «{}»…	Formatar «{}»…
@@ -5936,6 +5970,9 @@ Usar como forma predeterminada	Definir como forma predefinida
 Las próximas formas de este documento serán como esta	As próximas formas deste documento serão como esta
 Las próximas líneas de este documento serán como esta	As próximas linhas deste documento serão como esta
 Los próximos cuadros de texto de este documento serán como este	As próximas caixas de texto deste documento serão como esta
+No se cargan, por seguridad o porque no están: {}	Não se carregam, por segurança ou porque não existem: {}
+Desde la esquina inferior izquierda	Do canto inferior esquerdo
+Las imágenes que son el contenido de una celda no pasan a otro libro	As imagens que são o conteúdo de uma célula não passam para outro livro
 Efectos…	Efeitos…
 Esta forma no admite efectos	Esta forma não pode ter efeitos
 Esa parte del gráfico no se puede quitar	Essa parte do gráfico não pode ser removida
@@ -5943,6 +5980,9 @@ Las series de un gráfico dinámico se quitan en su tabla	As séries de um gráf
 Este tipo de gráfico necesita todas sus series	Este tipo de gráfico precisa de todas as suas séries
 Desde la esquina inferior izquierda	Do canto inferior esquerdo
 Las imágenes que son el contenido de una celda no pasan a otro libro	As imagens que são o conteúdo de uma célula não passam para outro livro
+Aún no se ha cambiado nada en este documento	Ainda não se alterou nada neste documento
+Escribir encima de lo que hay	Escrever por cima do que existe
+Ir al último cambio	Ir para a última alteração
 Un título del documento	Um título do documento
 Un marcador	Um marcador
 El documento no tiene títulos	O documento não tem títulos

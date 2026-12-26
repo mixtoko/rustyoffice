@@ -65,13 +65,13 @@ impl Float {
             RelH::Page => "page",
             RelH::Margin => "margin",
             RelH::Column => "text",
-            RelH::Character => return None,
+            _ => return None,
         };
         let down = match a.rel_v {
             RelV::Page => "page",
             RelV::Margin => "margin",
             RelV::Paragraph => "text",
-            RelV::Line => return None,
+            _ => return None,
         };
         let twips = |v: f32| Some(((v * 20.).round() as i32).to_string());
         let [top, bottom, left, right] = a.margin.map(|v| twips(v.max(0.)).filter(|v| v != "0"));

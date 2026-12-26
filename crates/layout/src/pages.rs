@@ -378,6 +378,8 @@ struct Frame {
     margin: [f32; 4],
     column: (f32, f32),
     paragraph: f32,
+    /// Whether the number of the page is odd, for the inside and outside margins.
+    odd: bool,
 }
 
 /// The place that the text leaves free for an object in `x`, `y`, with its distances: that of its
@@ -390,11 +392,16 @@ fn locate(o: &Object, a: &Anchor, m: &Frame) -> (f32, f32) {
     locate_axis(a.h, a.v, (o.width, o.height), m)
 }
 fn locate_axis(h: (RelativeTo, Place), v: (RelativeTo, Place), size: (f32, f32), m: &Frame) -> (f32, f32) {
-    let axis = |r: RelativeTo, d: Place, page_idx: (f32, f32), mar: (f32, f32), tex: (f32, f32), t: f32| {
+    let axis = |r: RelativeTo, d: Place, page_idx: (f32, f32), mar: (f32, f32), tex: (f32, f32), t: f32, odd: bool| {
+        let (start, end) = ((page_idx.0, mar.0 - page_idx.0), (mar.0 + mar.1, page_idx.0 + page_idx.1 - mar.0 - mar.1));
         let (begin, size) = match r {
             RelativeTo::Page => page_idx,
             RelativeTo::Margin => mar,
             RelativeTo::Text => tex,
+            RelativeTo::StartMargin => start,
+            RelativeTo::EndMargin => end,
+            RelativeTo::Inside => if odd { start } else { end },
+            RelativeTo::Outside => if odd { end } else { start },
         };
         match d {
             Place::Offset(x) => begin + x,
@@ -403,8 +410,8 @@ fn locate_axis(h: (RelativeTo, Place), v: (RelativeTo, Place), size: (f32, f32),
     };
     let (p, g) = (m.page, m.margin);
     (
-        axis(h.0, h.1, (p[0], p[2]), (g[0], g[2]), m.column, size.0),
-        axis(v.0, v.1, (p[1], p[3]), (g[1], g[3]), (m.paragraph, 0.), size.1),
+        axis(h.0, h.1, (p[0], p[2]), (g[0], g[2]), m.column, size.0, m.odd),
+        axis(v.0, v.1, (p[1], p[3]), (g[1], g[3]), (m.paragraph, 0.), size.1, true),
     )
 }
 
@@ -556,7 +563,7 @@ impl<'a> Engine<'a> {
         let base = if footer { s.height - s.footer_dist - *h } else { s.header_dist };
         for (from, o) in &boxes {
             if let Some(a) = o.anchor.as_ref().filter(|a| a.fitting == Wrap::TopAndBottom && a.v.0 == RelativeTo::Text) {
-                let m = Frame { page: [0., 0., s.width, s.height], margin: [0., 0., w, s.height], column: (0., w), paragraph: *from };
+                let m = Frame { page: [0., 0., s.width, s.height], margin: [0., 0., w, s.height], column: (0., w), paragraph: *from, odd: true };
                 *h = h.max(locate(o, a, &m).1 + o.height + o.overhang().1 + a.distance[2]);
             }
         }
@@ -571,6 +578,7 @@ impl<'a> Engine<'a> {
                 margin: [s.margin[3], s.margin[0], w, s.height - s.margin[0] - s.margin[2]],
                 column: (s.margin[3], w),
                 paragraph: base + from,
+                odd: true,
             };
             let (x, y) = locate(o, a, &m);
             v.push(Excluded { bbox: kept_free(o, a, x, y), whole: false, side: a.side });
@@ -856,7 +864,7 @@ impl<'a> Engine<'a> {
                 break;
             }
             let o = &self.grown(o);
-            let m = Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: start + before };
+            let m = Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: start + before, odd: true };
             let (x, top) = locate(o, a, &m);
             let (x, top) = (x.clamp(0., (w - o.width).max(0.)), top.max(0.));
             boxes.push(Excluded { bbox: kept_free(o, a, x, top), whole: false, side: a.side });
@@ -885,7 +893,7 @@ impl<'a> Engine<'a> {
             self.cross_out(&mut drawing, o, prop);
             drawing.objects.push(floating_object(o, self.turn_of(&o.drawing), std::mem::take(&mut self.spills), *source));
             if an.fitting == Wrap::Nothing {
-                let m = Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: a };
+                let m = Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: a, odd: true };
                 let (x, y) = locate(o, an, &m);
                 if an.behind {
                     let rest = std::mem::take(&mut z.d);
@@ -974,10 +982,11 @@ impl<'a> Engine<'a> {
         self.over = match d {
             Drawing::Rect { background: None, border: Some(_), ellipse: true, .. } => Some(0xFFFFFF),
             Drawing::Rect { background: Some(c), .. } | Drawing::Figure { background: Some(c), .. } => Some(*c),
-            // With several colours it is the one of always.
             Drawing::Art(a) => match a.fill {
                 Some(art::Fill::Solid(c, seen)) if seen >= 0.5 => Some(c),
                 None | Some(art::Fill::Solid(..)) => outside,
+                // Dark only if it is all along: white letters would not be seen over a light end.
+                Some(art::Fill::Gradient { ref stops, .. }) => stops.iter().all(|s| ooxml::shade::is_dark(s.1, s.2)).then(|| stops.first().map(|s| s.1)).flatten(),
                 _ => None,
             },
             _ => outside,
@@ -1021,13 +1030,14 @@ impl<'a> Engine<'a> {
                 }
                 r.cmds.extend(over);
             }
-            Drawing::Figure { geometry, background, border, inside } => {
+            Drawing::Figure { geometry, background, border, dash, inside } => {
+                let dash = dash.as_deref().map_or(Dash::Solid, Dash::preset);
                 let v = render::geometry::preset(geometry, &|_| None, w, h).or_else(|| render::geometry::preset("rect", &|_| None, w, h)).unwrap_or_default();
                 let shapes: Vec<render::Figure> = v
                     .into_iter()
                     .map(|t| render::Figure {
                         fill: background.filter(|_| t.fill).map(|c| render::Paint::Solid(t.tint(c), 1.)),
-                        stroke: border.filter(|_| t.line).map(|(g, c)| render::Stroke { thickness: g, color: c, alpha: 1., dash: Dash::Solid, cap: Default::default(), join: render::LineJoin::SHARP }),
+                        stroke: border.filter(|_| t.line).map(|(g, c)| render::Stroke { thickness: g, color: c, alpha: 1., dash, cap: Default::default(), join: render::LineJoin::SHARP }),
                         contours: t.contours,
                     })
                     .collect();
@@ -1154,6 +1164,7 @@ impl<'a> Engine<'a> {
         for a in at {
             let Kind::Object(o) = &a.kind else { continue };
             let Some(an) = &o.anchor else { continue };
+            let odd = self.page_idx().num % 2 != 0;
             let s = self.s();
             let (x_col, w_col) = (self.x_col(), self.col_width());
             let m = Frame {
@@ -1161,6 +1172,7 @@ impl<'a> Engine<'a> {
                 margin: [self.margins()[3], s.margin[0], s.width - s.margin[1] - s.margin[3], s.height - s.margin[0] - s.margin[2]],
                 column: (x_col, w_col),
                 paragraph: y,
+                odd,
             };
             let (x, mut y) = locate(o, an, &m);
             // It is not allowed off the bottom of the page. If it is in line with the text and pushes it
@@ -1204,7 +1216,7 @@ impl<'a> Engine<'a> {
     /// leave no room beside them and would fit in a page of their own with it.
     fn under_objects(&self, at: &[Atom]) -> f32 {
         let s = self.s();
-        let m = Frame { page: [0., 0., s.width, s.height], margin: [0., 0., s.width, s.height], column: (0., self.col_width()), paragraph: 0. };
+        let m = Frame { page: [0., 0., s.width, s.height], margin: [0., 0., s.width, s.height], column: (0., self.col_width()), paragraph: 0., odd: true };
         let mut h = 0f32;
         for a in at {
             let Kind::Object(o) = &a.kind else { continue };
@@ -2360,11 +2372,13 @@ impl<'a> Engine<'a> {
         let base = if footer { s.height - s.footer_dist - yy } else { s.header_dist };
         for (i, o, link, source) in floating {
             let Some(a) = &o.anchor else { continue };
+            self.varies |= matches!(a.h.0, RelativeTo::Inside | RelativeTo::Outside);
             let m = Frame {
                 page: [0., 0., s.width, s.height],
                 margin: [left, s.margin[0], w, s.height - s.margin[0] - s.margin[2]],
                 column: (left, w),
                 paragraph: base + starts[i],
+                odd: self.page_value.0 % 2 != 0,
             };
             let (x, y) = locate(&o, a, &m);
             let mut q = linked(self.object(&o.drawing, o.width, o.height), &o, &link);

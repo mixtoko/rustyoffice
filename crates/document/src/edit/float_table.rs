@@ -79,6 +79,8 @@ impl Editor {
                 RelativeTo::Page => "page",
                 RelativeTo::Margin => "margin",
                 RelativeTo::Text => "text",
+                // Tables do not have them.
+                _ => "margin",
             };
             put(anchor, Some(rel.into()));
             match new.1 {

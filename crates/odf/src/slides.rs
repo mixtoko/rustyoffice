@@ -67,6 +67,9 @@ mod drawing_tests;
 #[cfg(test)]
 mod draw_tests;
 #[cfg(test)]
+mod unsaid_tests;
+mod unsaid;
+#[cfg(test)]
 mod embedded_tests;
 #[cfg(test)]
 mod lo_connectors_tests;

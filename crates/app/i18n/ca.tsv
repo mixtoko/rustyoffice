@@ -1605,6 +1605,8 @@ Margen inferior (cm)	Marge inferior (cm)
 Margen izquierdo	Marge esquerre
 Margen izquierdo (cm)	Marge esquerre (cm)
 Margen superior	Marge superior
+Margen exterior	Marge exterior
+Margen interior	Marge interior
 Margen superior (cm)	Marge superior (cm)
 No se pudo cambiar la página	No s'ha pogut canviar la pàgina
 Números de página	Números de pàgina
@@ -1757,6 +1759,25 @@ No hay memoria para comprobar la contraseña	No hi ha memòria per comprovar la 
 la contraseña para modificar	la contrasenya per modificar
 Contraseña para modificar	Contrasenya per modificar
 Guardado sin protección contra cambios	Desat sense protecció contra canvis
+Todos los cambios quedan registrados, y no se pueden aceptar ni rechazar.	Tots els canvis queden enregistrats, i no es poden acceptar ni rebutjar.
+Solo se pueden rellenar los campos de formulario.	Només es poden emplenar els camps de formulari.
+Solo se pueden poner comentarios.	Només s'hi poden posar comentaris.
+Solo rellenar formularios	Només emplenar formularis
+Solo cambios registrados	Només canvis enregistrats
+Sin contraseña, cualquiera puede quitar la protección. No cifra el texto.	Sense contrasenya, qualsevol pot treure la protecció. No xifra el text.
+Se permite	Es permet
+Quitar la protección del documento	Treu la protecció del document
+Quitar la protección	Treu la protecció
+Protección quitada. Falta guardar el documento	Protecció treta. Encara s'ha de desar el document
+No tiene contraseña.	No té contrasenya.
+Es de solo lectura.	És només de lectura.
+Documento protegido. Falta guardarlo	Document protegit. Encara s'ha de desar
+El documento está protegido: todos los cambios quedan registrados	El document està protegit: tots els canvis queden enregistrats
+Documento protegido: todos los cambios quedan registrados. Se quita en Herramientas > Proteger el documento	Document protegit: tots els canvis queden enregistrats. Es treu a Eines > Protegeix el document
+Documento protegido: solo se pueden poner comentarios. Se quita en Herramientas > Proteger el documento	Document protegit: només s'hi poden posar comentaris. Es treu a Eines > Protegeix el document
+Documento protegido, solo de lectura. Se quita en Herramientas > Proteger el documento	Document protegit, només de lectura. Es treu a Eines > Protegeix el document
+Proteger el documento	Protegeix el document
+Proteger el documento…	Protegeix el document…
 Lo que dejes en blanco se queda como estaba.	El que deixis en blanc es queda com estava.
 Permitir editar…	Permet l’edició…
 Quitar la protección contra cambios	Suprimeix la protecció contra canvis
@@ -2539,6 +2560,7 @@ La altura va de -200 a 200 puntos	L'alçada va de -200 a 200 punts
 Mayúsculas	Majúscules
 Oculto	Amagat
 Ondulado	Ondulat
+Solo las palabras	Només les paraules
 Simple	Senzill
 Antes	Abans
 Capítulo	Capítol
@@ -5810,6 +5832,18 @@ Los datos se quedan en la hoja y ya no se actualizan	Les dades es queden al full
 Está en otro equipo de la red: no se puede leer desde el libro	És en un altre equip de la xarxa: no es pot llegir des del llibre
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	les rutes dels fitxers que enllaça o dels quals porta dades es queden: poden dir noms de carpetes d'aquest equip
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	No s'ha pogut fer: el full continua com estava, però el que s'havia fet abans ja no es pot desfer
+Convertir en texto lo incrustado de otros programas	Convertir en text el que hi ha incrustat d'altres programes
+no hay contenido incrustado que se entienda	no hi ha contingut incrustat que s'entengui
+Cargar las imágenes enlazadas…	Carrega les imatges enllaçades…
+Cargar las imágenes enlazadas	Carrega les imatges enllaçades
+Este documento enseña imágenes que no lleva dentro, sino en estos archivos de tu equipo:	Aquest document mostra imatges que no porta a dins, sinó en aquests fitxers del teu equip:
+Cárgalas solo si te fías de quien te ha dado el documento.	Carrega-les només si et refies de qui t'ha donat el document.
+Se ven hasta que lo cierres: no se guardan en él, y la próxima vez se vuelve a preguntar.	Es veuen fins que el tanquis: no s'hi desen, i la propera vegada es torna a preguntar.
+Este documento no tiene imágenes enlazadas	Aquest document no té imatges enllaçades
+Ninguno de esos archivos es una imagen que se pueda enseñar	Cap d'aquests fitxers és una imatge que es pugui mostrar
+1 imagen cargada	1 imatge carregada
+{} imágenes cargadas	{} imatges carregades
+No se han podido cargar: {}	No s'han pogut carregar: {}
 Elementos del gráfico	Elements del gràfic
 Fondo del gráfico	Fons del gràfic
 Formato de «{}»…	Format de «{}»…
@@ -5936,6 +5970,9 @@ Usar como forma predeterminada	Fes servir com a forma predeterminada
 Las próximas formas de este documento serán como esta	Les pròximes formes d'aquest document seran com aquesta
 Las próximas líneas de este documento serán como esta	Les pròximes línies d'aquest document seran com aquesta
 Los próximos cuadros de texto de este documento serán como este	Els pròxims quadres de text d'aquest document seran com aquest
+No se cargan, por seguridad o porque no están: {}	No es carreguen, per seguretat o perquè no hi són: {}
+Desde la esquina inferior izquierda	Des de la cantonada inferior esquerra
+Las imágenes que son el contenido de una celda no pasan a otro libro	Les imatges que són el contingut d'una cel·la no passen a un altre llibre
 Efectos…	Efectes…
 Esta forma no admite efectos	Aquesta forma no admet efectes
 Esa parte del gráfico no se puede quitar	Aquesta part del gràfic no es pot treure
@@ -5943,6 +5980,9 @@ Las series de un gráfico dinámico se quitan en su tabla	Les sèries d’un gr�
 Este tipo de gráfico necesita todas sus series	Aquest tipus de gràfic necessita totes les seves sèries
 Desde la esquina inferior izquierda	Des de la cantonada inferior esquerra
 Las imágenes que son el contenido de una celda no pasan a otro libro	Les imatges que són el contingut d'una cel·la no passen a un altre llibre
+Aún no se ha cambiado nada en este documento	Encara no s'ha canviat res en aquest document
+Escribir encima de lo que hay	Escriure damunt del que hi ha
+Ir al último cambio	Ves a l'últim canvi
 Un título del documento	Un títol del document
 Un marcador	Un marcador
 El documento no tiene títulos	El document no té títols

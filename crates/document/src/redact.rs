@@ -657,7 +657,7 @@ mod tests {
         };
         assert_eq!(text(&blocks), "Zoraida y zoraida");
         let bbox = || Box::new(Drawing::Rect { blocks: blocks.clone(), background: None, border: None, margin: [0.; 4], vertical: Vertical::Top, ellipse: false, linked: None });
-        let figure = Drawing::Figure { geometry: "rect".into(), background: None, border: None, inside: Some(bbox()) };
+        let figure = Drawing::Figure { geometry: "rect".into(), dash: None, background: None, border: None, inside: Some(bbox()) };
         for d in [*bbox(), Drawing::Grows(bbox()), Drawing::Turned(bbox(), 1), Drawing::Washout(bbox()), figure, Drawing::Group(vec![([0.; 4], Drawing::Grows(bbox()))])] {
             let mut d = d;
             let mut w = Walk { secrets: Secrets::new(["zoraida"]), covered: 0, notes: HashSet::new(), chains: HashSet::new() };

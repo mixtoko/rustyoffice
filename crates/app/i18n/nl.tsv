@@ -1566,6 +1566,8 @@ Margen inferior (cm)	Ondermarge (cm)
 Margen izquierdo	Linkermarge
 Margen izquierdo (cm)	Linkermarge (cm)
 Margen superior	Bovenmarge
+Margen exterior	Buitenmarge
+Margen interior	Binnenmarge
 Margen superior (cm)	Bovenmarge (cm)
 No se pudo cambiar la página	De pagina kon niet worden gewijzigd
 Números de página	Paginanummers
@@ -1717,6 +1719,25 @@ No hay memoria para comprobar la contraseña	Er is onvoldoende geheugen om het w
 la contraseña para modificar	het wachtwoord om te wijzigen
 Contraseña para modificar	Wachtwoord om te wijzigen
 Guardado sin protección contra cambios	Opgeslagen zonder beveiliging tegen wijzigingen
+Todos los cambios quedan registrados, y no se pueden aceptar ni rechazar.	Alle wijzigingen worden bijgehouden en kunnen niet worden geaccepteerd of geweigerd.
+Solo se pueden rellenar los campos de formulario.	Alleen de formuliervelden kunnen worden ingevuld.
+Solo se pueden poner comentarios.	Alleen opmerkingen zijn toegestaan.
+Solo rellenar formularios	Alleen formulieren invullen
+Solo cambios registrados	Alleen bijgehouden wijzigingen
+Sin contraseña, cualquiera puede quitar la protección. No cifra el texto.	Zonder wachtwoord kan iedereen de beveiliging opheffen. De tekst wordt niet versleuteld.
+Se permite	Toegestaan
+Quitar la protección del documento	Documentbeveiliging opheffen
+Quitar la protección	Beveiliging opheffen
+Protección quitada. Falta guardar el documento	Beveiliging opgeheven. Het document moet nog worden opgeslagen
+No tiene contraseña.	Het heeft geen wachtwoord.
+Es de solo lectura.	Het is alleen-lezen.
+Documento protegido. Falta guardarlo	Document beveiligd. Het moet nog worden opgeslagen
+El documento está protegido: todos los cambios quedan registrados	Het document is beveiligd: alle wijzigingen worden bijgehouden
+Documento protegido: todos los cambios quedan registrados. Se quita en Herramientas > Proteger el documento	Beveiligd document: alle wijzigingen worden bijgehouden. Opheffen via Extra > Document beveiligen
+Documento protegido: solo se pueden poner comentarios. Se quita en Herramientas > Proteger el documento	Beveiligd document: alleen opmerkingen zijn toegestaan. Opheffen via Extra > Document beveiligen
+Documento protegido, solo de lectura. Se quita en Herramientas > Proteger el documento	Beveiligd document, alleen-lezen. Opheffen via Extra > Document beveiligen
+Proteger el documento	Document beveiligen
+Proteger el documento…	Document beveiligen…
 Lo que dejes en blanco se queda como estaba.	Wat u leeg laat, blijft zoals het was.
 Permitir editar…	Bewerken toestaan…
 Quitar la protección contra cambios	Beveiliging tegen wijzigingen verwijderen
@@ -2484,6 +2505,7 @@ La altura va de -200 a 200 puntos	De hoogte loopt van -200 tot 200 punten
 Mayúsculas	Hoofdletters
 Oculto	Verborgen
 Ondulado	Golvend
+Solo las palabras	Alleen woorden
 Simple	Enkel
 Antes	Voor
 Capítulo	Hoofdstuk
@@ -5746,6 +5768,18 @@ Los datos se quedan en la hoja y ya no se actualizan	De gegevens blijven in het 
 Está en otro equipo de la red: no se puede leer desde el libro	Het staat op een andere computer in het netwerk: de werkmap kan het niet lezen
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	de paden van gekoppelde bestanden of gegevensbronnen blijven: ze kunnen mapnamen van deze computer bevatten
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Het is niet gelukt: het blad is zoals het was, maar wat ervoor is gedaan kan niet meer ongedaan worden gemaakt
+Convertir en texto lo incrustado de otros programas	Ingesloten inhoud van andere programma's omzetten in tekst
+no hay contenido incrustado que se entienda	er is geen ingesloten inhoud die gelezen kan worden
+Cargar las imágenes enlazadas…	Gekoppelde afbeeldingen laden…
+Cargar las imágenes enlazadas	Gekoppelde afbeeldingen laden
+Este documento enseña imágenes que no lleva dentro, sino en estos archivos de tu equipo:	Dit document toont afbeeldingen die er niet in zitten, maar in deze bestanden op je computer:
+Cárgalas solo si te fías de quien te ha dado el documento.	Laad ze alleen als je degene vertrouwt van wie je het document hebt.
+Se ven hasta que lo cierres: no se guardan en él, y la próxima vez se vuelve a preguntar.	Ze zijn te zien tot je het sluit: ze worden er niet in opgeslagen en de volgende keer wordt het opnieuw gevraagd.
+Este documento no tiene imágenes enlazadas	Dit document heeft geen gekoppelde afbeeldingen
+Ninguno de esos archivos es una imagen que se pueda enseñar	Geen van die bestanden is een afbeelding die kan worden getoond
+1 imagen cargada	1 afbeelding geladen
+{} imágenes cargadas	{} afbeeldingen geladen
+No se han podido cargar: {}	Kon niet worden geladen: {}
 Elementos del gráfico	Grafiekelementen
 Fondo del gráfico	Grafiekachtergrond
 Formato de «{}»…	‘{}’ opmaken…
@@ -5872,6 +5906,9 @@ Usar como forma predeterminada	Instellen als standaardvorm
 Las próximas formas de este documento serán como esta	De volgende vormen van dit document zien eruit als deze
 Las próximas líneas de este documento serán como esta	De volgende lijnen van dit document zien eruit als deze
 Los próximos cuadros de texto de este documento serán como este	De volgende tekstvakken van dit document zien eruit als dit tekstvak
+No se cargan, por seguridad o porque no están: {}	Niet geladen, om veiligheidsredenen of omdat ze ontbreken: {}
+Desde la esquina inferior izquierda	Vanuit de hoek linksonder
+Las imágenes que son el contenido de una celda no pasan a otro libro	Afbeeldingen die de inhoud van een cel zijn, gaan niet mee naar een andere werkmap
 Efectos…	Effecten…
 Esta forma no admite efectos	Deze vorm kan geen effecten hebben
 Esa parte del gráfico no se puede quitar	Dat deel van de grafiek kan niet worden verwijderd
@@ -5879,6 +5916,9 @@ Las series de un gráfico dinámico se quitan en su tabla	De reeksen van een dra
 Este tipo de gráfico necesita todas sus series	Dit grafiektype heeft al zijn reeksen nodig
 Desde la esquina inferior izquierda	Vanuit de hoek linksonder
 Las imágenes que son el contenido de una celda no pasan a otro libro	Afbeeldingen die de inhoud van een cel zijn, gaan niet mee naar een andere werkmap
+Aún no se ha cambiado nada en este documento	Er is nog niets gewijzigd in dit document
+Escribir encima de lo que hay	Over bestaande tekst heen typen
+Ir al último cambio	Naar de laatste wijziging
 Un título del documento	Een kop in het document
 Un marcador	Een bladwijzer
 El documento no tiene títulos	Het document heeft geen koppen

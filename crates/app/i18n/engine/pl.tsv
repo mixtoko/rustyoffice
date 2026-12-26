@@ -61,7 +61,40 @@ la protección de la hoja no se conserva	ochrona arkusza nie jest zachowywana
 El libro de Excel no tiene hojas de cálculo que se puedan abrir.	Skoroszyt programu Excel nie ma arkuszy, które można otworzyć.
 algunos nombres definidos no se pudieron traducir	niektórych zdefiniowanych nazw nie udało się przekształcić
 este documento usa una variante de formato que aquí solo se puede ver	ten dokument używa wariantu formatu, który można tu tylko wyświetlać
-el documento está protegido contra cambios	dokument jest chroniony przed zmianami
+Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en ODT.	Efekty liter (poświata, kolorowy cień, odbicie, kontur i gradient) nie są zapisywane w ODT.
+Los bordes y las tabulaciones de barra no se guardan en ODT.	Obramowania i tabulatory paskowe nie są zapisywane w ODT.
+Los bordes de raya y punto, triples, ondulados y con relieve se guardan en ODT como continuos, dobles o de rayas.	Obramowania kreska-kropka, potrójne, faliste i wypukłe są zapisywane w ODT jako ciągłe, podwójne lub kreskowane.
+Las viñetas con imagen se guardan en ODT con un punto.	Punktory z obrazem są zapisywane w ODT jako kropka.
+Las sangrías que cambian de lado en las páginas pares se guardan en ODT como las de las impares.	Wcięcia zmieniające strony na stronach parzystych są zapisywane w ODT jak na nieparzystych.
+Las filas ocultas de las tablas se ven en ODT.	Ukryte wiersze tabel są widoczne w ODT.
+Las diagonales de las celdas no se guardan en ODT.	Przekątne komórek nie są zapisywane w ODT.
+Las animaciones de las letras no se guardan en ODT.	Animacje liter nie są zapisywane w ODT.
+La numeración que pasa a cifras los niveles de encima se guarda en ODT con cada nivel a su manera.	Numeracja zamieniająca wyższe poziomy na cyfry jest zapisywana w ODT z każdym poziomem w jego własnym formacie.
+La numeración con un formato que ODT no tiene se guarda con cifras.	Numeracja w formacie, którego ODT nie ma, jest zapisywana cyframi.
+La dirección del texto de la sección no se guarda en ODT.	Kierunek tekstu sekcji nie jest zapisywany w ODT.
+La bandeja del papel no se guarda en ODT.	Podajnik papieru nie jest zapisywany w ODT.
+La alineación vertical de las letras en la línea no se guarda en ODT.	Pionowe wyrównanie liter w wierszu nie jest zapisywane w ODT.
+El texto ajustado a un ancho se guarda en ODT con su ancho normal.	Tekst dopasowany do szerokości jest zapisywany w ODT z normalną szerokością.
+El nombre del archivo con su ruta se guarda en ODT sin ella.	Nazwa pliku ze ścieżką jest zapisywana w ODT bez niej.
+En ODT la numeración de líneas es la misma en todo el documento: la de cada sección se guarda como la de la primera.	W ODT numeracja wierszy jest taka sama w całym dokumencie: numeracja każdej sekcji jest zapisywana jak w pierwszej.
+En RTF la protección del documento va sin su contraseña: cualquiera puede quitarla.	W RTF ochrona dokumentu jest zapisywana bez hasła: każdy może ją usunąć.
+En ODT la protección del documento va sin su contraseña: con otros programas cualquiera puede quitarla.	W ODT ochrona dokumentu jest zapisywana bez hasła: w innych programach każdy może ją usunąć.
+En ODT el documento no queda protegido: con otros programas cualquiera puede cambiarlo.	W ODT dokument nie jest chroniony: w innych programach każdy może go zmienić.
+Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT en todas.	Obramowania tylko na pierwszej stronie sekcji albo na wszystkich poza nią są zapisywane w ODT na wszystkich stronach.
+los sonidos al hacer clic se pierden	dźwięki kliknięcia zostają utracone
+los párrafos distribuidos de lado a lado quedan justificados	akapity rozłożone od brzegu do brzegu stają się wyjustowane
+los degradados que no salen del centro cambian un poco	gradienty, które nie wychodzą ze środka, nieco się zmieniają
+las líneas y las letras en degradado quedan de un solo color	linie i litery z gradientem stają się jednokolorowe
+las líneas dobles o triples quedan sencillas	linie podwójne lub potrójne stają się pojedyncze
+la opción de no poner fecha, pie y número en las diapositivas de título nuevas se pierde	opcja pomijania daty, stopki i numeru na nowych slajdach tytułowych zostaje utracona
+el color del subrayado se pierde	kolor podkreślenia zostaje utracony
+el color del lápiz de la presentación se pierde	kolor pisaka pokazu zostaje utracony
+el documento ya está protegido	dokument jest już chroniony
+el documento no está protegido	dokument nie jest chroniony
+el documento está protegido: solo se pueden poner comentarios	dokument jest chroniony: można tylko dodawać komentarze
+el documento está protegido: solo admite cambios que queden registrados, y este no se registra	dokument jest chroniony: dopuszcza tylko śledzone zmiany, a ta nie jest śledzona
+el documento está protegido: los cambios no se pueden aceptar ni rechazar hasta quitar la protección	dokument jest chroniony: zmian nie można przyjąć ani odrzucić przed usunięciem ochrony
+el documento está protegido: es de solo lectura	dokument jest chroniony: jest tylko do odczytu
 no hay texto que editar	nie ma tekstu do edycji
 el cursor no está en un texto que se pueda editar	kursor nie znajduje się w tekście, który można edytować
 ese campo no se puede borrar aquí	tego pola nie można tutaj usunąć
@@ -1037,6 +1070,7 @@ Las tablas con texto alrededor se guardan en su sitio del texto, sin él alreded
 Los cambios de formato registrados se guardan ya aceptados.	Śledzone zmiany formatowania są zapisywane jako już zaakceptowane.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Pola, których format nie ma, są zapisywane jako tekst, który pokazują.
 Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	Formuły, których LibreOffice nie ma, są zapisywane w ODT jako ich wynik.
+Las referencias a notas que no existen se guardan en ODT como texto.	Odwołania do przypisów, które nie istnieją, są zapisywane w ODT jako tekst.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Formuły, które nie są same w komórce, są zapisywane w ODT jako ich wynik.
 El espacio entre las celdas de una tabla no se guarda en RTF.	Odstęp między komórkami tabeli nie jest zapisywany w RTF.
 algunas transiciones se cambian por un fundido	niektóre przejścia są zastępowane zanikaniem

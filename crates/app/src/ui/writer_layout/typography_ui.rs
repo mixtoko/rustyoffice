@@ -26,7 +26,12 @@ fn text(s: String) -> Value {
 impl App {
     /// Tools menu entries of a text document.
     pub(in crate::ui) fn typography_tools(&self, mark: &dyn Fn(bool, &str) -> String) -> Vec<bar::Choice> {
-        let Some(View::Word(v)) = self.view() else { return vec![] };
+        let synonyms = || bar::op(mark(false, "Sinónimos…"), "Ctrl+F7", Action::WriterLayout(Am::Thesaurus));
+        let v = match self.view() {
+            Some(View::Word(v)) => v,
+            Some(View::Slides(_)) => return vec![rule(), synonyms(), super::tools::text_language(mark)],
+            _ => return vec![],
+        };
         if v.slides.is_some() {
             return vec![];
         }
@@ -34,7 +39,7 @@ impl App {
         let here = v.with_editor(|e| e.paragraph(e.start().p).is_some()).unwrap_or(false);
         let mut o = vec![
             rule(),
-            bar::op(mark(false, "Sinónimos…"), "Ctrl+F7", Action::WriterLayout(Am::Thesaurus)),
+            synonyms(),
             bar::op(mark(on, "Separación silábica automática"), "", Action::WriterLayout(Am::Hyphenation)),
             bar::op(mark(false, "Opciones de separación silábica…"), "", Action::WriterLayout(Am::HyphenOptions)),
         ];
@@ -174,6 +179,9 @@ impl App {
     }
 
     fn thesaurus_dialog(&mut self) {
+        if matches!(self.view(), Some(View::Slides(_))) {
+            return self.slide_synonyms();
+        }
         if let Err(e) = self.prepare_word() {
             return self.notify(e);
         }
@@ -186,6 +194,10 @@ impl App {
         let Some(Some(((sel, word), lang))) = found else {
             return self.notify("Pon el cursor en una palabra");
         };
+        self.offer_synonyms(word, lang, |list| Target::Thesaurus(sel, list));
+    }
+    /// The dialog with the synonyms of a word, or why there are none.
+    pub(in crate::ui) fn offer_synonyms(&mut self, word: String, lang: Option<String>, target: impl FnOnce(Vec<String>) -> Target) {
         let lang = lang.unwrap_or_else(|| ::spellcheck::hyphen::default_language().to_string());
         let mut list = ::spellcheck::thesaurus::synonyms(&lang, &word, MAX_SYNONYMS);
         if list.is_empty() {
@@ -209,7 +221,7 @@ impl App {
             .collect();
         let fields = vec![("Palabra", text(word)), ("Sinónimos", Value::Choose(0, list.clone()))];
         let tab = self.layout_tab();
-        let mut d = Dialog::new("Sinónimos", Target::Thesaurus(sel, list), fields, tab);
+        let mut d = Dialog::new("Sinónimos", target(list), fields, tab);
         d.focus = 1;
         self.open_layout_dialog(d);
     }
@@ -282,6 +294,10 @@ impl App {
                     let note = self.tabs.get(self.current).and_then(|p| p.note.clone());
                     return Err(note.unwrap_or_else(|| "No se pudo poner la marca de agua".into()));
                 }
+            }
+            Target::SlideThesaurus(place, word, list) => {
+                let Some(w) = list.get(d.selected(1)) else { return Ok(()) };
+                self.change_slide_word(place, word, w)?;
             }
             Target::Thesaurus(sel, list) => {
                 let Some(w) = list.get(d.selected(1)).cloned() else { return Ok(()) };
