@@ -166,11 +166,58 @@ fn cells(e: &Editor) -> Vec<u32> {
     v
 }
 
+/// A cell that was not merged is split in columns and rows; the rest of the table stays as it was.
+#[test]
+fn split_a_cell_into_some() {
+    let mut e = editor_with(&format!("{}{}", table_xml(&[&["a", "b"], &["c", "d"], &["f", "g"]]), p("fin")));
+    let c = cells(&e);
+    // The one with «c»: three columns and two rows.
+    e.split_cell_into(at(c[2], 0).1, 3, 2).unwrap();
+    assert_eq!(cells(&e).len(), 12);
+    let x = part(&mut e, "word/document.xml");
+    // «a» and «f» go across the three, and «d» goes down the two.
+    assert_eq!((x.matches("w:gridSpan w:val=\"3\"").count(), x.matches("w:vMerge w:val=\"restart\"").count(), x.matches("<w:vMerge/>").count()), (2, 1, 1), "{x}");
+    assert_eq!((x.matches("<w:gridCol ").count(), x.matches("<w:tr>").count() + x.matches("<w:tr ").count()), (4, 4));
+    e.undo(false).unwrap();
+    assert_eq!(cells(&e).len(), 6);
+    // One that was merged comes apart as it was, or in other columns.
+    let c = cells(&e);
+    e.merge_cells((at(c[0], 0).0, at(c[1], 1).1)).unwrap();
+    let c = cells(&e);
+    assert_eq!(e.merged_shape(c[0]), Some((2, 1)));
+    e.split_cell_into(at(c[0], 0).1, 2, 1).unwrap();
+    assert!(!part(&mut e, "word/document.xml").contains("gridSpan"));
+    e.undo(false).unwrap();
+    let c = cells(&e);
+    e.split_cell_into(at(c[0], 0).1, 3, 1).unwrap();
+    let x = part(&mut e, "word/document.xml");
+    assert_eq!((x.matches("<w:gridCol ").count(), x.matches("w:gridSpan w:val=\"2\"").count()), (4, 5), "{x}");
+    // Merged down: no more rows than it had, and each group of them is one.
+    let mut e = editor_with(&format!("{}{}", table_xml(&[&["a", "b"], &["c", "d"], &["f", "g"]]), p("fin")));
+    let c = cells(&e);
+    e.merge_cells((at(c[0], 0).0, at(c[4], 1).1)).unwrap();
+    let c = cells(&e);
+    assert_eq!(e.merged_shape(c[0]), Some((1, 3)));
+    assert!(e.split_cell_into(at(c[0], 0).1, 1, 4).is_err());
+    e.split_cell_into(at(c[0], 0).1, 2, 2).unwrap();
+    let x = part(&mut e, "word/document.xml");
+    assert_eq!((x.matches("w:vMerge w:val=\"restart\"").count(), x.matches("<w:vMerge/>").count()), (2, 2), "{x}");
+    let c = cells(&e);
+    assert!(e.split_cell_into(at(c[0], 0).1, 1, 1).is_err() && e.split_cell_into(at(c[0], 0).1, 64, 1).is_err());
+}
+
 #[test]
 fn formulas_in_cells() {
     let mut e = editor_with(&format!("{}{}", table_xml(&[&["Concepto", "Importe"], &["Pan", "1,50"], &["Leche", "2,25"], &["Total", ""]]), p("fin")));
     let c = cells(&e);
     let total = c[7];
+    assert_eq!(e.usual_total(at(total, 0).1), "=SUM(ABOVE)");
+    // Nothing to add above, and something to the left.
+    let mut row = editor_with(&format!("{}{}", table_xml(&[&["2", "3", ""]]), p("fin")));
+    let last = cells(&row)[2];
+    assert_eq!(row.usual_total(at(last, 0).1), "=SUM(LEFT)");
+    row.insert_table_formula(at(last, 0), "=SUM(LEFT)", None).unwrap();
+    assert_eq!(row.paragraph(last).unwrap().text(), "5");
     let s = e.insert_table_formula(at(total, 0), "=SUM(ABOVE)", None).unwrap();
     assert_eq!(e.paragraph(total).unwrap().text(), "3,75");
     // A picture for the number; the cell's formula is replaced.

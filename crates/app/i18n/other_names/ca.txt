@@ -102,6 +102,42 @@ Data(Group(true))	agrupa les files; esquema; agrupa
 BordersMenu	vores de les cel·les; línies de les cel·les
 Dialog(Calc(More(Show(Gridlines))))	amaga les línies de graella; línies de la graella
 =writer
+MenuColor(true)	ressaltar; ressaltat; retolador fluorescent
+Writer(Paragraph)	sagnia; sagnia francesa; sagnia de primera línia; espaiat; conservar amb el següent
+LineSpacingMenu	doble espai; espai i mig; espaiat entre línies
+WriterLayout(Navigator)	tauleta de navegació; esquema del document; mapa del document
+WriterLayout(Tool(Colors))	tema; temes; conjunt d'estils; format del document
+WriterLayout(Contents)	índex; taula de contingut; índex de continguts; sumari
+WriterLayout(FiguresIndex)	taula d'il·lustracions; índex de figures
+WriterLayout(Reference)	referència encreuada
+WriterLayout(Citation)	bibliografia; apa; fonts bibliogràfiques
+WriterLayout(Legend)	llegenda; títol d'imatge; peu de foto
+Writer(Note(false))	nota a peu de pàgina
+Writer(Track)	control de canvis; revisió; seguiment de canvis
+Writer(Compare(Combine))	combinar revisions; fusionar documents
+WriterLayout(Protect)	restringir l'edició; només lectura
+MailMerge(Open)	combinació de correspondència; cartes; carta model
+WriterLayout(PageFormat)	configuració de pàgina; estil de pàgina
+Ribbon(Part(Turned))	horitzontal; apaïsat; vertical
+WriterLayout(TurnPage)	una pàgina horitzontal
+Writer(DifferentFirst)	primera pàgina diferent
+Ribbon(Part(PageNumber(true)))	numerar pàgines; numeració de pàgines
+Writer(SectionBreak)	secció nova; salt manual
+WriterLayout(AutoText)	text automàtic; elements ràpids
+WriterLayout(Thesaurus)	sinònims; tesaurus
+Shared(Aloud(Read))	llegir en veu alta
+WriterLayout(TabStops)	tabulador; tabuladors; punts de farciment
+Letters(Dialog)	tipus de lletra; format de caràcter; espaiat entre caràcters
+Shared(Form(Menu))	controls de contingut; casella de selecció; formulari
+WriterLayout(Marks)	caràcters no imprimibles; mostrar-ho tot; marques de paràgraf
+WriterLayout(PageColorMenu)	fons de pàgina
+WriterLayout(Fill)	ombrejat; farciment
+Ribbon(Part(Borders))	vores i ombrejat; requadre
+TableMenu	graella; taula nova
+WriterLayout(TextToTable)	convertir text en taula
+WriterLayout(WrapMenu)	ajustar text; davant del text; darrere del text; en línia amb el text
+StylesMenu	galeria d'estils; títol 1
+Letters(Caps)	canviar majúscules i minúscules
 =impress
 Ribbon(Part(Slides(Show(0))))	visualització del moderador; dues pantalles
 Print	documents; prospectes; imprimir les notes; diapositives per pàgina

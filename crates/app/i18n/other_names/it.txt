@@ -102,6 +102,42 @@ Data(Group(true))	raggruppa righe; struttura; raggruppa
 BordersMenu	bordi celle; linee delle celle
 Dialog(Calc(More(Show(Gridlines))))	togli griglia; nascondi griglia
 =writer
+MenuColor(true)	evidenziare; evidenziatore; colore evidenziatore testo
+Writer(Paragraph)	rientro; rientro sporgente; rientro prima riga; spaziatura; mantieni con il successivo
+LineSpacingMenu	interlinea doppia; spaziatura linee e paragrafi; interlinea singola
+WriterLayout(Navigator)	riquadro di spostamento; struttura del documento; mappa documento
+WriterLayout(Tool(Colors))	tema; temi; set di stili; formattazione documento; tipi di carattere del tema
+WriterLayout(Contents)	sommario; indice; indice generale
+WriterLayout(FiguresIndex)	indice delle figure; indice delle tabelle
+WriterLayout(Reference)	riferimento incrociato
+WriterLayout(Citation)	bibliografia; apa; fonti; inserisci citazione
+WriterLayout(Legend)	didascalia; inserisci didascalia
+Writer(Note(false))	nota a piè di pagina
+Writer(Track)	revisioni; rileva modifiche; registra modifiche
+Writer(Compare(Combine))	unisci documenti; combina revisioni
+WriterLayout(Protect)	limita modifica; sola lettura
+MailMerge(Open)	stampa unione; lettere tipo; lettere
+WriterLayout(PageFormat)	imposta pagina; stile di pagina; rilegatura; formato carta
+Ribbon(Part(Turned))	orizzontale; verticale; orientamento pagina
+WriterLayout(TurnPage)	una sola pagina orizzontale
+Writer(DifferentFirst)	diversi per la prima pagina
+Ribbon(Part(PageNumber(true)))	numeri di pagina; numerare le pagine
+Writer(SectionBreak)	nuova sezione; interruzione manuale
+WriterLayout(AutoText)	glossario; parti rapide; blocchi predefiniti
+WriterLayout(Thesaurus)	sinonimi; thesaurus
+Shared(Aloud(Read))	leggi ad alta voce
+WriterLayout(TabStops)	tabulazioni; punti di riempimento
+Letters(Dialog)	tipo di carattere; formato carattere; spaziatura caratteri
+Shared(Form(Menu))	controlli contenuto; sviluppo; casella di controllo; modulo
+WriterLayout(Marks)	caratteri non stampabili; mostra tutto; segni di paragrafo
+WriterLayout(PageColorMenu)	sfondo pagina
+WriterLayout(Fill)	sfondo; riempimento
+Ribbon(Part(Borders))	bordi e sfondo; riquadro
+TableMenu	griglia; nuova tabella
+WriterLayout(TextToTable)	converti testo in tabella
+WriterLayout(WrapMenu)	disponi testo; davanti al testo; dietro al testo; in linea con il testo
+StylesMenu	raccolta stili; titolo 1
+Letters(Caps)	maiuscole/minuscole; tutto maiuscolo
 =impress
 Ribbon(Part(Slides(Show(0))))	visualizzazione relatore; due schermi
 Print	stampati; stampare le note; diapositive per pagina

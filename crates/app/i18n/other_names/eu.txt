@@ -102,6 +102,42 @@ Data(Group(true))	taldekatu errenkadak; eskema; taldekatu
 BordersMenu	gelaxken ertzak; gelaxken marrak
 Dialog(Calc(More(Show(Gridlines))))	ezkutatu sareta; sareta-marrak
 =writer
+MenuColor(true)	nabarmendu; nabarmentzeko kolorea
+Writer(Paragraph)	koska; lehen lerroaren koska; tartea; lerroarteko aukerak
+LineSpacingMenu	lerroarte bikoitza; lerroen arteko tartea
+WriterLayout(Navigator)	nabigazio-panela; dokumentuaren eskema
+WriterLayout(Tool(Colors))	gaia; gaiak; estilo multzoa; gaiaren letra-tipoak
+WriterLayout(Contents)	aurkibidea; edukien taula
+WriterLayout(FiguresIndex)	irudien aurkibidea; ilustrazioen taula
+WriterLayout(Reference)	erreferentzia gurutzatua
+WriterLayout(Citation)	bibliografia; apa; iturriak
+WriterLayout(Legend)	epigrafea; irudi-oina
+Writer(Note(false))	oin-oharra
+Writer(Track)	aldaketen kontrola; berrikuspena
+Writer(Compare(Combine))	berrikuspenak konbinatu; dokumentuak bateratu
+WriterLayout(Protect)	mugatu edizioa; irakurtzeko soilik
+MailMerge(Open)	gutun-konbinazioa; gutunak
+WriterLayout(PageFormat)	orriaren konfigurazioa; orri-estiloa
+Ribbon(Part(Turned))	horizontala; bertikala; orriaren orientazioa
+WriterLayout(TurnPage)	orri horizontal bakarra
+Writer(DifferentFirst)	lehen orri desberdina
+Ribbon(Part(PageNumber(true)))	orri-zenbakiak; orriak zenbakitu
+Writer(SectionBreak)	atal berria; eskuzko jauzia
+WriterLayout(AutoText)	testu automatikoa; pieza azkarrak
+WriterLayout(Thesaurus)	sinonimoak; thesaurusa
+Shared(Aloud(Read))	irakurri ozen
+WriterLayout(TabStops)	tabulazioak; tabuladoreak
+Letters(Dialog)	letra-tipoa; karaktere-formatua
+Shared(Form(Menu))	eduki-kontrolak; kontrol-laukia; inprimakia
+WriterLayout(Marks)	inprimatzen ez diren karaktereak; paragrafo-markak
+WriterLayout(PageColorMenu)	orriaren atzeko planoa
+WriterLayout(Fill)	itzaldura; betegarria
+Ribbon(Part(Borders))	ertzak eta itzaldura; laukia
+TableMenu	sareta; taula berria
+WriterLayout(TextToTable)	bihurtu testua taula
+WriterLayout(WrapMenu)	doitu testua; testuaren aurrean; testuaren atzean
+StylesMenu	estiloen galeria; 1. izenburua
+Letters(Caps)	aldatu maiuskulak eta minuskulak
 =impress
 Ribbon(Part(Slides(Show(0))))	aurkezlearen ikuspegia; bi pantaila
 Print	esku-orriak; inprimatu oharrak; diapositibak orriko

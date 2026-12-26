@@ -1434,3 +1434,6 @@ el índice comparte párrafo con otro texto: sepáralo antes de cambiar lo que l
 ese índice ya no está	that table of contents is no longer there
 pon el cursor en un capítulo, debajo de un título de primer nivel	put the cursor in a chapter, below a heading of the first level
 El índice limitado a un marcador se guarda en ODT como índice de su capítulo.	The table of contents limited to a bookmark is saved in ODT as one of its chapter.
+elige en cuántas columnas o filas se divide	choose how many columns or rows to split it into
+esa celda no se puede dividir en más filas de las que tiene combinadas	that cell cannot be split into more rows than were merged in it
+esa celda es demasiado estrecha para tantas columnas	that cell is too narrow for so many columns

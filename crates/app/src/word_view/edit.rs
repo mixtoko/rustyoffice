@@ -107,7 +107,7 @@ pub(super) struct EditState {
     /// What all the selection is, of this version of the document.
     every: std::cell::Cell<Option<(u64, Selection, Every)>>,
     /// Page of the cursor, to start looking there for the text that has it now.
-    near: usize,
+    pub(super) near: usize,
     /// For which paragraph, object chosen and version it was last looked at whether a shape is seen straight.
     looked: (u32, u32, u64),
     /// The shape has turned under the mouse since it was pressed.

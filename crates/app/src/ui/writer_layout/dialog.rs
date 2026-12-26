@@ -113,6 +113,7 @@ pub(in crate::ui) enum Target {
     AutoText,
     FramePosition(u32),
     InsertMany,
+    SplitCell,
     GoToPage,
     /// What can be pointed at, and the kind listed.
     Reference(Vec<document::edit::RefTarget>, usize),
@@ -642,7 +643,7 @@ impl App {
             Target::Condition(..) => self.accept_condition(&d),
             Target::FieldCode(..) => self.accept_field_code(&d),
             Target::FramePosition(id) => self.accept_frame_position(&d, *id),
-            Target::InsertMany | Target::GoToPage => self.accept_tool(&d),
+            Target::InsertMany | Target::SplitCell | Target::GoToPage => self.accept_tool(&d),
             Target::IndexEntry(_) | Target::AlphabeticalIndex => self.accept_index(&d, matches!(d.para, Target::AlphabeticalIndex)),
             Target::Reference(..) => self.accept_reference(&d),
             Target::DocumentLanguage(_) | Target::LinkText(_) | Target::Answer(_) => self.accept_check(&d),

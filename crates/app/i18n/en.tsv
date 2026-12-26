@@ -6195,3 +6195,26 @@ Patrón de documentos…	Handout Master…
 Patrón de documentos	Handout master
 Lo mismo que en las páginas de notas	The same as on the notes pages
 Se ve al imprimir varias diapositivas en cada hoja.	It is seen when several slides are printed on each sheet.
+Salto de sección continuo	Continuous Section Break
+Salto de sección en página par	Even Page Section Break
+Salto de sección en página impar	Odd Page Section Break
+Encabezado de la primera página	First page header
+Pie de la primera página	First page footer
+Encabezado de las páginas pares	Even page header
+Pie de las páginas pares	Even page footer
+Entra primero en el encabezado o en el pie, con un doble clic	Go into the header or the footer first, with a double click
+Es la primera sección: no hay ninguna anterior	This is the first section: there is none before it
+igual que la anterior	same as previous
+sección {}	section {}
+Vincular a la sección anterior	Link to Previous Section
+Opciones de interlineado…	Line spacing options…
+Estimado/a {}:	Dear {},
+Las columnas de los datos no dicen cuál es cada una: pon los campos de uno en uno	The columns of the data do not say what each one is: put the fields in one by one
+Bloque de direcciones	Address Block
+Línea de saludo	Greeting Line
+Márgenes moderados (1,9 cm a los lados)	Moderate margins (1.9 cm at the sides)
+Modificar el estilo…	Modify Style…
+Todos los estilos	All Styles
+Salto de sección en página siguiente	Next Page Section Break
+Número de columnas	Number of Columns
+Número de filas	Number of Rows

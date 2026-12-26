@@ -1433,3 +1433,6 @@ el índice comparte párrafo con otro texto: sepáralo antes de cambiar lo que l
 ese índice ya no está	aquest índex ja no hi és
 pon el cursor en un capítulo, debajo de un título de primer nivel	poseu el cursor en un capítol, sota un títol de primer nivell
 El índice limitado a un marcador se guarda en ODT como índice de su capítulo.	L'índex limitat a una adreça d'interès es desa en ODT com a índex del seu capítol.
+elige en cuántas columnas o filas se divide	tria en quantes columnes o files es divideix
+esa celda no se puede dividir en más filas de las que tiene combinadas	aquesta cel·la no es pot dividir en més files de les que té combinades
+esa celda es demasiado estrecha para tantas columnas	aquesta cel·la és massa estreta per a tantes columnes
