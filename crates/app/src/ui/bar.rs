@@ -812,7 +812,7 @@ impl App {
                 }
                 self.label(o, "Más…", k[0] + 6., k[1] + 13., SIZE, t.text, false);
                 self.areas.push((k, NEW_TABLE));
-                let s = if size.0 > 0 { trf!("{} filas × {} columnas", size.0, size.1) } else { "Tamaño de la tabla".into() };
+                let s = if size.0 > 0 { crate::ui::rows_and_columns(size.0 as usize, size.1 as usize) } else { "Tamaño de la tabla".into() };
                 self.label(o, &s, c[0] + 10., c[1] + 16., SIZE, t.text, false);
             }
             List::Looks(p) => {

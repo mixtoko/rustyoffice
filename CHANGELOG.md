@@ -27,6 +27,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **Print preview that can be read**: a whole sheet, as large as the window lets, with buttons to go to the next one; a click brings it near, and "Several at once" shows them small as before.
 - The start window looks for a recent document while you type, and pins those that have to stay at the top.
 - The menu of a tab opens the folder of the document, copies its path and closes the other ones.
+- **The keyboard shortcuts of Microsoft Office, in every language** (Tools > Preferences > General): F12 saves with another name, Ctrl+F12 opens, Shift+F12 saves, Ctrl+F2 prints, F4 repeats, F5 goes to a page, Ctrl+9 and Ctrl+0 hide rows and columns… In Spanish, also its letters: Ctrl+G, A, U, B, L, E, N, K, S, T, Q. Whoever chooses the ribbon is offered them, once.
+- **A DOCX, XLSX, PPTX, ODT, ODS, ODP or ODG that did not come whole is opened** with what can be read of it: the text up to where it is cut and the pictures and sheets that came. It says so, and the file is not written over: it is saved with another name.
+- File > Recent Documents can be emptied; the pinned ones stay.
 
 ### Fixed
 - RustyImpress: a presentation just opened says what goes in its empty placeholders; the slide was blank until something was clicked.
@@ -45,6 +48,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyImpress and RustyDraw: a new column no longer takes a table out of the slide.** The columns get narrower when there is no more room.
 - **Every option of the Print and PDF dialogs can be reached** in a low window or with a large interface: those that did not fit were left out. They scroll with the wheel and follow the keyboard.
 - **A document that somebody has open in Word, Excel or PowerPoint says so** on opening it and before saving over it, as it already did with LibreOffice.
+- **A text that does not say its language is checked in the one it is in**: a TXT, a CSV, a workbook or an old DOC in English was all red with the program in Spanish. It is told from the text for eleven languages; if it is not clear, it is the one of the preferences, as before. The file is not changed for that.
+- One of something is said in the singular: "1 character", "1 slide", "1 row".
+- With Page Down held in the print preview, the sheets gone by are no longer painted before the one that is seen.
 
 ### Changed
 - RustyCalc: what was called Sheet Printing is now Print Titles and Gridlines, which is what is looked for in it.

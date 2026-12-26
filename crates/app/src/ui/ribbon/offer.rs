@@ -5,6 +5,7 @@ use crate::support::{Band, Piece};
 use std::sync::atomic::AtomicBool;
 
 const ASKED: &str = "cinta_ofrecida";
+const KEYS_ASKED: &str = "atajos_ofrecidos";
 pub const BAND: Band = Band {
     lines: ["Las órdenes pueden estar en menús o en una cinta con pestañas y botones.", "Se cambia cuando quieras en el menú Ver."],
     main: "Usar la cinta",
@@ -51,21 +52,25 @@ impl App {
             self.ribbon_op(Op::Use(true));
         }
     }
-    /// Who chooses the ribbon and has the shortcuts of LibreOffice in Spanish may want the others.
+    /// Who chooses the ribbon may come from Microsoft Office: its shortcuts are offered, once.
     pub(super) fn offer_keys(&mut self) {
-        if crate::lang::lang() == crate::lang::Lang::Es && self.libreoffice_keys() && self.prompt.is_none() {
+        let asked = !cfg!(test) && crate::settings::current().value(KEYS_ASKED).is_some();
+        if self.key_set() != keys::Set::Microsoft && self.prompt.is_none() && !asked {
+            if !cfg!(test) {
+                let _ = crate::settings::change(|a| a.set(KEYS_ASKED, "si"));
+            }
             self.prompt = Some(crate::ui::file::Prompt {
                 de: None,
-                text: "¿Cambiar también los atajos de teclado?".into(),
-                detail: "Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.".into(),
-                buttons: vec![("Cambiarlos", ribbon(Op::OtherKeys)), ("Dejar los que hay", Action::Cancelled)],
+                text: "¿Usar también los atajos de teclado de Microsoft Office?".into(),
+                detail: "Por ejemplo, F12 guarda con otro nombre y Ctrl+F12 abre un archivo. Se cambian cuando quieras en Preferencias.".into(),
+                buttons: vec![("Usarlos", ribbon(Op::OtherKeys)), ("Dejar los que hay", Action::Cancelled)],
             });
         }
     }
     pub(super) fn other_keys(&mut self) {
         self.prompt = None;
-        self.libre_keys.set(Some(false));
-        if let Err(e) = crate::settings::change(|a| a.remove(keys::KEY)) {
+        self.key_set.set(Some(keys::Set::Microsoft));
+        if let Err(e) = crate::settings::change(|a| keys::Set::Microsoft.write(a)) {
             self.notify(e);
         }
     }

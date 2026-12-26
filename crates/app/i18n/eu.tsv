@@ -37,6 +37,12 @@ Abre un Word, un Excel o un PowerPoint	Ireki Word, Excel edo PowerPoint fitxateg
 Abre {}	Ireki {}
 Abrir archivo	Ireki fitxategia
 No hay documentos recientes	Ez dago azken dokumenturik
+el archivo está cortado: falta el final, y aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	fitxategia moztuta dago: amaiera falta da, eta hemen dago irakurri ahal izan dena. Jatorrizkoa ez da aldatzen: gorde beste izen batekin
+No se ha guardado: el original está cortado y no se cambia, por si se le puede sacar algo más. Elige otro nombre	Ez da gorde: jatorrizkoa moztuta dago eta ez da aldatzen, gehiago berreskuratu badaiteke ere. Aukeratu beste izen bat
+Vaciar la lista	Hustu zerrenda
+El archivo está cortado y falta el final. Se guarda con otro nombre: el original no se cambia	Fitxategia moztuta dago eta amaiera falta da. Beste izen batekin gordetzen da: jatorrizkoa ez da aldatzen
+El archivo está cortado: le falta el final.	Fitxategia moztuta dago: amaiera falta zaio.
+¿Quitar todos menos los fijados?	Finkatuak izan ezik, denak kendu?
 Nuevo documento	Dokumentu berria
 Nuevo libro	Kalkulu-orri berria
 Pulsa Ctrl+O o arrastra aquí tus archivos	Sakatu Ctrl+O edo arrastatu fitxategiak hona
@@ -187,7 +193,6 @@ Tamaño real	Benetako tamaina
 Tipo de letra	Letra-tipoa
 Todos los bordes	Ertz guztiak
 Vertical	Bertikala
-{} filas × {} columnas	{} errenkada × {} zutabe
 las páginas empiezan en 1	orrialdeak 1etik hasten dira
 no hay páginas	ez dago orrialderik
 Aceptar	Ados
@@ -2524,8 +2529,10 @@ Viñeta	Buleta
 I, II, III…	I, II, III…
 i, ii, iii…	i, ii, iii…
 Atajos de teclado	Laster-teklak
+¿Usar también los atajos de teclado de Microsoft Office?	Microsoft Office-ren laster-teklak ere erabili?
+Por ejemplo, F12 guarda con otro nombre y Ctrl+F12 abre un archivo. Se cambian cuando quieras en Preferencias.	Adibidez, F12 teklak beste izen batekin gordetzen du eta Ctrl+F12 teklek fitxategi bat irekitzen dute. Hobespenetan nahi duzunean aldatzen dira.
+Usarlos	Erabili
 Atajos de teclado…	Laster-teklak…
-Los atajos de teclado de LibreOffice	LibreOffice-ren laster-teklak
 Abrir los menús	Ireki menuak
 Buscar siguiente	Bilatu hurrengoa
 Cambiar mayúsculas y minúsculas	Aldatu maiuskulak/minuskulak
@@ -4541,7 +4548,6 @@ parada	geldirik
 Raya ______	Marra ______
 {} copias	{} kopia
 {} combinado.pdf	{} konbinatua.pdf
-{} registros, {} elegidos	{} erregistro, {} aukeratuta
 ele	ele
 grado	gradua
 euro	euroa
@@ -5089,7 +5095,6 @@ Añadido a cada línea	Lerro bakoitzari gehitua
 En francés, espacios de no separación ante : ; ! ? y en « »	Frantsesez, zuriune zatiezinak : ; ! ? aurretik eta « » barruan
 1 celda rellena. Con Ctrl+Z se quita	Gelaxka 1 bete da. Ctrl+Z sakatuta kentzen da
 {} celdas rellenas. Con Ctrl+Z se quitan	{} gelaxka bete dira. Ctrl+Z sakatuta kentzen dira
-{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} gelaxka bete dira; {} hutsik geratu dira, adibideek eskatzen dutena falta zaielako
 Aquí se ve su valor desde cualquier hoja	Hemen ikusten da balioa edozein orritatik
 Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Lerro bakoitza formula bera da, beste zati bat kalkulatuta. Aukeratu bat zein den ikusteko.
 Celdas vigiladas	Zaindutako gelaxkak
@@ -5488,7 +5493,6 @@ Traer datos de {}	Ekarri datuak hemendik: {}
 Traer datos de HTML o XML	Ekarri datuak HTML edo XMLtik
 Traer datos de HTML o XML…	Ekarri datuak HTML edo XMLtik…
 Ya se está leyendo otro archivo	Beste fitxategi bat irakurtzen ari da jada
-{}: {} filas y {} columnas	{}: {} errenkada eta {} zutabe
 ¿Sobrescribir las celdas que hay al lado?	Ondoko gelaxkak gainidatzi?
 ¿Sobrescribir las celdas que ya están escritas?	Jada idatzita dauden gelaxkak gainidatzi?
 Se tarda demasiado en leer todos los archivos	Gehiegi behar da fitxategi guztiak irakurtzeko
@@ -5497,9 +5501,6 @@ Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Agin
 Se cambia cuando quieras en el menú Ver.	Ikusi menuan alda dezakezu nahi duzunean.
 Usar la cinta	Erabili zinta
 Seguir con los menús	Jarraitu menuekin
-¿Cambiar también los atajos de teclado?	Laster-teklak ere aldatu?
-Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Orain LibreOfficerenak dira. Zinta batekin erabili ohi direnak hauek dira: Ctrl+G edo Ctrl+S gordetzeko, Ctrl+N lodirako eta Ctrl+K etzanerako.
-Cambiarlos	Aldatu
 Dejar los que hay	Utzi daudenak
 Signos de énfasis	Enfasi-markak
 Punto debajo	Puntua azpian
@@ -5979,6 +5980,30 @@ Quitar la repetida	Kendu errepikatua
 Corregir siempre ▸	Zuzendu beti ▸
 Cambiar todo	Aldatu denak
 {} palabras cambiadas	Aldatutako hitzak: {}
+{}, 1 carácter	{}, karaktere 1
+[1 forma]	[forma 1]
+1 forma	Forma 1
+1 palabra cambiada	Aldatutako hitzak: 1
+1 cambio sigue sin rechazar: {}	Aldaketa 1 baztertu gabe dago oraindik: {}
+Celdas rellenas: {}. Se quedan vacías porque les falta lo que piden los ejemplos: {}	Betetako gelaxkak: {}. Hutsik geratu direnak, adibideek eskatzen dutena falta zaielako: {}
+Grabación guardada en 1 diapositiva	Grabazioa gordeta diapositiba batean
+Grabación guardada en 1 diapositiva, pero no en estas: {} ({})	Grabazioa gordeta diapositiba batean, baina ez hauetan: {} ({})
+Grabación borrada de 1 diapositiva	Grabazioa ezabatuta diapositiba batean
+Tiempos guardados en 1 diapositiva	Denborak diapositiba batean gorde dira
+1 celda con datos en esta	Gelaxka 1 datuekin honetan
+Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Txertatuta; SVGko elementu 1 (testuak, irudiak…) ez da hemen ikusten, baina fitxategian gordetzen da
+Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar	Txertatuta; SVGko elementu 1 (testuak, irudiak…) ezin izan da inportatu
+1 fila cumple las condiciones	Errenkada batek betetzen ditu baldintzak
+1 fila cumple los criterios	Errenkada batek betetzen ditu irizpideak
+PDF de 1 página guardado en {}	Orri bateko PDFa hemen gorde da: {}
+Registros: {}, elegidos: {}	Erregistroak: {}, aukeratuta: {}
+Exportado el vídeo {}, sin la voz de 1 diapositiva: no se ha podido leer	{} bideoa esportatu da, diapositiba baten ahotsik gabe: ezin izan da irakurri
+Y 1 firma más	Eta beste sinadura bat
+Y 1 firma más que no se comprueba	Eta egiaztatzen ez den beste sinadura bat
+Exportada 1 diapositiva junto a {}	Diapositiba 1 esportatu da honen ondoan: {}
+Exportada 1 página junto a {}	Orri 1 esportatu da honen ondoan: {}
+Marcado en 1 párrafo	Paragrafo batean markatuta
+1 archivo no se ha podido leer	Fitxategi 1 ezin izan da irakurri
 Palabra repetida:	Hitz errepikatua:
 Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Gordeta, baina orain ez da idaztean zuzentzen: desaktibatuta dago autozuzenketaren aukeretan
 Desde ahora, «{}» se corrige a «{}» al escribir	Hemendik aurrera, «{}» → «{}» zuzentzen da idaztean

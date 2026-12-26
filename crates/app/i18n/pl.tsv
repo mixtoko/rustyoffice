@@ -37,6 +37,12 @@ Abre un Word, un Excel o un PowerPoint	Otwórz plik programu Word, Excel lub Pow
 Abre {}	Otwórz {}
 Abrir archivo	Otwórz plik
 No hay documentos recientes	Brak ostatnich dokumentów
+el archivo está cortado: falta el final, y aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	plik jest obcięty: brakuje końca, a tutaj jest to, co udało się odczytać. Oryginał nie jest zmieniany: zapisz go pod inną nazwą
+No se ha guardado: el original está cortado y no se cambia, por si se le puede sacar algo más. Elige otro nombre	Nie zapisano: oryginał jest obcięty i nie jest zmieniany, na wypadek gdyby udało się odzyskać z niego więcej. Wybierz inną nazwę
+Vaciar la lista	Wyczyść listę
+El archivo está cortado y falta el final. Se guarda con otro nombre: el original no se cambia	Plik jest obcięty i brakuje końca. Zapisuje się go pod inną nazwą: oryginał nie jest zmieniany
+El archivo está cortado: le falta el final.	Plik jest obcięty: brakuje mu końca.
+¿Quitar todos menos los fijados?	Usunąć wszystkie oprócz przypiętych?
 Nuevo documento	Nowy dokument
 Nuevo libro	Nowy arkusz kalkulacyjny
 Pulsa Ctrl+O o arrastra aquí tus archivos	Naciśnij Ctrl+O lub przeciągnij tu pliki
@@ -187,7 +193,6 @@ Tamaño real	Rozmiar rzeczywisty
 Tipo de letra	Nazwa czcionki
 Todos los bordes	Wszystkie krawędzie
 Vertical	Pionowo
-{} filas × {} columnas	Wiersze: {} × kolumny: {}
 las páginas empiezan en 1	numeracja stron zaczyna się od 1
 no hay páginas	brak stron
 Aceptar	OK
@@ -2524,8 +2529,10 @@ Viñeta	Punktor
 I, II, III…	I, II, III…
 i, ii, iii…	i, ii, iii…
 Atajos de teclado	Skróty klawiaturowe
+¿Usar también los atajos de teclado de Microsoft Office?	Czy używać także skrótów klawiszowych Microsoft Office?
+Por ejemplo, F12 guarda con otro nombre y Ctrl+F12 abre un archivo. Se cambian cuando quieras en Preferencias.	Na przykład F12 zapisuje pod inną nazwą, a Ctrl+F12 otwiera plik. Można je zmienić w dowolnej chwili w Preferencjach.
+Usarlos	Użyj
 Atajos de teclado…	Skróty klawiaturowe…
-Los atajos de teclado de LibreOffice	Skróty klawiaturowe LibreOffice
 Abrir los menús	Otwórz menu
 Buscar siguiente	Znajdź następne
 Cambiar mayúsculas y minúsculas	Zmień wielkość liter
@@ -4541,7 +4548,6 @@ parada	zatrzymana
 Raya ______	Linia ______
 {} copias	kopie: {}
 {} combinado.pdf	{} korespondencja.pdf
-{} registros, {} elegidos	rekordy: {}, wybrane: {}
 ele	litera l
 grado	stopień
 euro	euro
@@ -5089,7 +5095,6 @@ Añadido a cada línea	Dodane do każdego wiersza
 En francés, espacios de no separación ante : ; ! ? y en « »	W języku francuskim twarde spacje przed : ; ! ? oraz wewnątrz « »
 1 celda rellena. Con Ctrl+Z se quita	Wypełniono 1 komórkę. Ctrl+Z to cofa
 {} celdas rellenas. Con Ctrl+Z se quitan	Wypełnione komórki: {}. Ctrl+Z to cofa
-{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	Wypełnione komórki: {}; puste pozostają: {}, bo brakuje w nich tego, czego wymagają przykłady
 Aquí se ve su valor desde cualquier hoja	Tu widać ich wartość z każdego arkusza
 Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Każdy wiersz to formuła z kolejną obliczoną częścią. Wybierz wiersz, aby zobaczyć którą.
 Celdas vigiladas	Obserwowane komórki
@@ -5488,7 +5493,6 @@ Traer datos de {}	Importuj dane z {}
 Traer datos de HTML o XML	Importuj dane z HTML lub XML
 Traer datos de HTML o XML…	Importuj dane z HTML lub XML…
 Ya se está leyendo otro archivo	Trwa już odczyt innego pliku
-{}: {} filas y {} columnas	{}: wiersze: {}, kolumny: {}
 ¿Sobrescribir las celdas que hay al lado?	Nadpisać sąsiednie komórki?
 ¿Sobrescribir las celdas que ya están escritas?	Nadpisać zapisane już komórki?
 Se tarda demasiado en leer todos los archivos	Odczyt wszystkich plików trwa zbyt długo
@@ -5497,9 +5501,6 @@ Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Pole
 Se cambia cuando quieras en el menú Ver.	Można to zmienić w każdej chwili w menu Widok.
 Usar la cinta	Użyj wstążki
 Seguir con los menús	Pozostań przy menu
-¿Cambiar también los atajos de teclado?	Zmienić też skróty klawiszowe?
-Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Teraz są to skróty LibreOffice. Ze wstążką zwykle używa się Ctrl+G lub Ctrl+S do zapisu, Ctrl+N dla pogrubienia i Ctrl+K dla kursywy.
-Cambiarlos	Zmień
 Dejar los que hay	Zostaw obecne
 Signos de énfasis	Znaki wyróżnienia
 Punto debajo	Kropka pod spodem
@@ -5979,6 +5980,30 @@ Quitar la repetida	Usuń powtórzenie
 Corregir siempre ▸	Zawsze poprawiaj na ▸
 Cambiar todo	Zmień wszystkie
 {} palabras cambiadas	Zmienione słowa: {}
+{}, 1 carácter	{}, znaki: 1
+[1 forma]	[kształty: 1]
+1 forma	Kształty: 1
+1 palabra cambiada	Zmienione słowa: 1
+1 cambio sigue sin rechazar: {}	Zmiany nadal nieodrzucone: 1. {}
+Celdas rellenas: {}. Se quedan vacías porque les falta lo que piden los ejemplos: {}	Wypełnione komórki: {}. Puste, bo brakuje w nich tego, czego wymagają przykłady: {}
+Grabación guardada en 1 diapositiva	Nagranie zapisane na slajdach: 1
+Grabación guardada en 1 diapositiva, pero no en estas: {} ({})	Nagranie zapisane na slajdach: 1, ale nie na tych: {} ({})
+Grabación borrada de 1 diapositiva	Nagranie usunięte ze slajdów: 1
+Tiempos guardados en 1 diapositiva	Slajdy z zapisanymi czasami: 1
+1 celda con datos en esta	komórki z danymi w tym arkuszu: 1
+Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Wstawiono; niewidoczne tutaj elementy SVG (teksty, obrazy…): 1, są one zachowane w pliku
+Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar	Wstawiono; elementy SVG (teksty, obrazy…), których nie udało się zaimportować: 1
+1 fila cumple las condiciones	Liczba wierszy spełniających warunki: 1
+1 fila cumple los criterios	Wiersze spełniające kryteria: 1
+PDF de 1 página guardado en {}	Plik PDF (strony: 1) zapisano w {}
+Registros: {}, elegidos: {}	Rekordy: {}, wybrane: {}
+Exportado el vídeo {}, sin la voz de 1 diapositiva: no se ha podido leer	Wyeksportowano film {}, bez głosu z 1 slajdu: nie udało się go odczytać
+Y 1 firma más	Pozostałe podpisy: 1
+Y 1 firma más que no se comprueba	Pozostałe podpisy, które nie są sprawdzane: 1
+Exportada 1 diapositiva junto a {}	Wyeksportowane slajdy: 1, obok {}
+Exportada 1 página junto a {}	Wyeksportowane strony: 1, obok {}
+Marcado en 1 párrafo	Oznaczono akapity: 1
+1 archivo no se ha podido leer	Pliki, których nie udało się odczytać: 1
 Palabra repetida:	Powtórzone słowo:
 Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Zapisano, ale teraz nic nie jest poprawiane podczas pisania: jest to wyłączone w opcjach autokorekty
 Desde ahora, «{}» se corrige a «{}» al escribir	Od teraz „{}” jest podczas pisania poprawiane na „{}”

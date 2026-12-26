@@ -156,6 +156,7 @@ impl App {
             modify: Default::default(),
             told: Told::default(),
             csv: None,
+            guess: None,
             part_of: None,
             saving: None,
         });
@@ -211,6 +212,10 @@ impl App {
         self.following = following;
         let p = self.tabs.get(self.current)?;
         if p.path.as_os_str().is_empty() {
+            return self.save_as();
+        }
+        // Part of a file that is cut: what it has stays there.
+        if p.is_cut() {
             return self.save_as();
         }
         // A legacy .doc or .xls is not overwritten: offer the modern format.
@@ -568,6 +573,11 @@ impl App {
             self.notify("No se ha guardado: ese archivo tiene más filas de las que caben en una hoja, y se perderían. Elige otro nombre");
             return None;
         }
+        if self.tabs.get(self.current).is_some_and(|p| p.is_cut() && super::paper::same_file(&p.path, &path)) {
+            self.following = After::Nothing;
+            self.notify("No se ha guardado: el original está cortado y no se cambia, por si se le puede sacar algo más. Elige otro nombre");
+            return None;
+        }
         let ready = self.shared.files.rtf.take();
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         if self.signing_holds(&path) {
@@ -803,7 +813,7 @@ impl App {
         }
         super::impress::names::tell(p);
         App::tell_word(p, &mut self.fonts);
-        p.warnings.retain(|a| a != document::edit::DAMAGED && a != ::presentation::edit::mend::DAMAGED);
+        p.warnings.retain(|a| a != crate::formats::CUT && a != document::edit::DAMAGED && a != ::presentation::edit::mend::DAMAGED);
         match at {
             Some(m) => m.mark_saved(p),
             None => p.mark_saved(),
@@ -1039,6 +1049,10 @@ impl Tab {
         let r = d.join(crate::formats::to_ooxml(&suggestion(self).0.replace('/', "-")));
         std::fs::write(&r, b).map_err(|e| e.to_string())?;
         Ok(r)
+    }
+    /// Its file is not whole, and what is seen is what could be read.
+    pub(super) fn is_cut(&self) -> bool {
+        self.warnings.iter().any(|a| a == crate::formats::CUT)
     }
     /// A cell or the text of a shape is being written: it goes to the workbook when it is left.
     pub(super) fn is_open(&self) -> bool {
