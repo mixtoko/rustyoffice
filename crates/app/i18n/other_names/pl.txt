@@ -1,0 +1,76 @@
+# What other programs call our orders, to find them in Find a Command: each order by its name in
+# crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
+# nor accents matter. What is under =all is for the four programs.
+=all
+Letters(Brush)	malarz formatów; pędzel; klonuj formatowanie
+PasteValues	wklej wartości; transpozycja; opcje wklejania
+Print	podgląd wydruku; drukarka
+ExportPdf	zapisz jako pdf; utwórz pdf; konwertuj na pdf
+Password(SaveAs)	szyfruj przy użyciu hasła; ochrona hasłem
+Common(Preferences)	opcje; ustawienia; język interfejsu
+MyBars(Open(Quick))	dostosowywanie wstążki; pasek szybki dostęp; paski narzędzi
+Herr(SpecialChars)	wstaw symbol; symbole
+Shared(Diagram)	smartart; schemat organizacyjny
+Shared(Fontwork)	wordart; efekty tekstowe
+Shared(File(Versions))	historia wersji; poprzednie wersje
+Herr(Properties)	informacje o dokumencie; autor; metadane
+=calc
+Freeze	zablokuj okienka; przymocuj wiersze i kolumny
+Dialog(Calc(Cells(FreezeFirst(true))))	zablokuj górny wiersz; zablokuj nagłówki
+Merge	scal i wyśrodkuj; scal komórki; rozdziel komórki; podziel komórki
+WrapText	zawijaj tekst; zawijanie tekstu
+Dialog(Calc(Cells(Optimal(false))))	autodopasowanie szerokości kolumn; optymalna szerokość
+Dialog(Calc(Cells(Optimal(true))))	autodopasowanie wysokości wierszy; optymalna wysokość
+Hide(true, false)	odkryj wiersze; pokaż ukryte wiersze
+Hide(false, false)	odkryj kolumny; pokaż ukryte kolumny
+Dialog(Open(ShowSheets))	odkryj arkusz; pokaż arkusz
+Dialog(Open(SheetPrint))	drukuj tytuły; wiersze powtarzane u góry; powtarzaj wiersze; skalowanie
+Dialog(DoSheet(Area(true)))	ustaw obszar wydruku; drukuj zaznaczenie
+Ribbon(Part(Fit))	skaluj, aby zmieścić; dopasuj do jednej strony; wszystkie kolumny na jednej stronie
+Ribbon(Part(Turned))	orientacja pozioma; orientacja pionowa; orientacja strony
+Data(Tool(BreakView))	podgląd podziału stron
+Dialog(Open(Format))	wcięcie; zwiększ wcięcie; orientacja tekstu; obróć tekst; format niestandardowy; zapis dziesiętny; separator tysięcy
+FormatMenu	format walutowy; format daty; format tekstowy; format księgowy
+Dialog(Open(Conditional))	zarządzaj regułami; menedżer reguł formatowania warunkowego
+Ribbon(Part(Rules))	reguły wyróżniania komórek; paski danych; skale kolorów; zestawy ikon; zduplikowane wartości
+Data(Tool(Table(0)))	utwórz tabelę; formatuj jako tabelę; wstaw tabelę; zakres bazy danych
+Filter	autofiltr; dodaj filtr; usuń filtr
+Data(Tool(Menu(Filter)))	wyczyść filtr; zastosuj ponownie filtr; filtr zaawansowany; filtr specjalny; resetuj filtr
+Dialog(Open(Sort))	sortowanie niestandardowe; sortuj według wielu kolumn; sortuj według koloru
+Sort(false)	sortuj od a do z; sortuj rosnąco; sortuj alfabetycznie
+Sort(true)	sortuj od z do a; sortuj malejąco
+Dialog(Open(Validation))	poprawność danych; sprawdzanie poprawności danych; lista rozwijana
+Dialog(Open(Duplicates))	usuń duplikaty; usuwanie powtórzeń
+Data(ImportCsv)	pobierz dane; z tekstu lub csv; dane zewnętrzne
+Data(FromFile)	z sieci web; tabela html; łącze do danych zewnętrznych
+Data(GoalSeek)	szukaj wyniku; szukanie wyniku; analiza warunkowa
+Data(Tool(Menu(Compute)))	solver; tabela danych; menedżer scenariuszy; operacje wielokrotne; konsoliduj
+Data(Tool(Menu(Trace)))	inspekcja formuł; sprawdzanie błędów; okno czujki; szacuj formułę; detektyw
+Dialog(Open(Names))	menedżer nazw; definiuj nazwę; zakresy nazwane
+Dialog(Calc(More(Titles)))	utwórz z zaznaczenia
+Dialog(Open(FunctionWizard))	wstaw funkcję; formuły; lista funkcji
+Data(Advised)	wstaw wykres; polecane wykresy; wykres kołowy; wykres słupkowy; wykres liniowy; histogram
+Ribbon(Chart(Elements))	linia trendu; etykiety danych; tytuł wykresu; legenda; słupki błędów
+Ribbon(Chart(Page(3)))	oś pomocnicza; skala osi; opcje osi
+Data(Pivot)	tabela przestawna; wstaw tabelę przestawną; tabela krzyżowa
+Data(Refresh)	odśwież tabelę przestawną; odśwież
+Sum	autosumowanie; suma automatyczna; suma razem
+Dialog(Calc(Cells(Formulas)))	pokaż formuły; wyświetl formuły
+Dialog(Calc(Cells(Recalculate)))	oblicz teraz; przelicz
+Dialog(Calc(Cells(Calculation)))	obliczanie ręczne; obliczanie iteracyjne; odwołanie cykliczne; iteracje
+Dialog(Calc(More(Special)))	przejdź do specjalnie; puste komórki; widoczne komórki
+Dialog(Calc(More(Clear)))	wyczyść wszystko; wyczyść formaty; wyczyść komentarze; usuń zawartość
+Dialog(Calc(Cells(Series)))	wypełnij serią danych; autowypełnianie; numeruj wiersze
+Dialog(Open(Protect(Some(0))))	chroń arkusz; zablokuj komórki
+OpenHeaderFooter(false)	nagłówek i stopka; numer strony
+NewSheet	nowy arkusz; wstaw arkusz
+Data(Tool(Slicers))	fragmentator; wstaw fragmentator
+Data(Tool(Menu(Sparklines)))	wykres przebiegu w czasie; wykres w komórce
+Dialog(Open(Columns))	tekst jako kolumny; rozdziel tekst; podziel kolumnę
+Dialog(Calc(Changes(Record)))	śledzenie zmian; wyróżnij zmiany
+Data(Group(true))	grupuj wiersze; konspekt; grupuj
+BordersMenu	obramowanie komórek; linie komórek
+Dialog(Calc(More(Show(Gridlines))))	ukryj linie siatki; linie siatki
+=writer
+=impress
+=draw

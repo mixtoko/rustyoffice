@@ -1,0 +1,76 @@
+# What other programs call our orders, to find them in Find a Command: each order by its name in
+# crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
+# nor accents matter. What is under =all is for the four programs.
+=all
+Letters(Brush)	pincel de formatação; clonar formatação
+PasteValues	colar valores; transpor; opções de colagem
+Print	visualizar impressão; visualização de impressão; impressora
+ExportPdf	salvar como pdf; criar pdf; converter em pdf
+Password(SaveAs)	criptografar com senha; proteger com senha
+Common(Preferences)	opções; configurações; idioma da interface
+MyBars(Open(Quick))	personalizar faixa de opções; barra de acesso rápido; barras de ferramentas
+Herr(SpecialChars)	inserir símbolo; símbolos
+Shared(Diagram)	smartart; organograma
+Shared(Fontwork)	wordart; efeitos de texto
+Shared(File(Versions))	histórico de versões; versões anteriores
+Herr(Properties)	informações do documento; autor; metadados
+=calc
+Freeze	congelar painéis; congelar linhas e colunas; fixar linhas
+Dialog(Calc(Cells(FreezeFirst(true))))	congelar linha superior; fixar cabeçalho
+Merge	mesclar e centralizar; mesclar células; desfazer mesclagem; dividir células
+WrapText	quebrar texto automaticamente; quebra de texto
+Dialog(Calc(Cells(Optimal(false))))	autoajuste da largura da coluna; largura ideal
+Dialog(Calc(Cells(Optimal(true))))	autoajuste da altura da linha; altura ideal
+Hide(true, false)	reexibir linhas; mostrar linhas ocultas
+Hide(false, false)	reexibir colunas; mostrar colunas ocultas
+Dialog(Open(ShowSheets))	reexibir planilha; mostrar planilha
+Dialog(Open(SheetPrint))	imprimir títulos; linhas a repetir na parte superior; repetir linhas; escala
+Dialog(DoSheet(Area(true)))	definir área de impressão; intervalo de impressão; imprimir seleção
+Ribbon(Part(Fit))	dimensionar para ajustar; ajustar todas as colunas em uma página
+Ribbon(Part(Turned))	paisagem; retrato; orientação da página
+Data(Tool(BreakView))	visualização da quebra de página
+Dialog(Open(Format))	recuo; aumentar recuo; orientação do texto; girar texto; formato personalizado; separador de milhares
+FormatMenu	formato moeda; formato data; formato texto; formato contábil
+Dialog(Open(Conditional))	gerenciar regras; gerenciador de regras de formatação condicional
+Ribbon(Part(Rules))	realçar regras das células; barras de dados; escalas de cor; conjuntos de ícones; valores duplicados
+Data(Tool(Table(0)))	criar tabela; formatar como tabela; inserir tabela; intervalo de banco de dados
+Filter	filtro automático; autofiltro; adicionar filtro; remover filtro
+Data(Tool(Menu(Filter)))	limpar filtro; reaplicar filtro; filtro avançado; redefinir filtro
+Dialog(Open(Sort))	classificação personalizada; classificar; classificar por cor
+Sort(false)	classificar de a a z; ordem crescente; ordem alfabética
+Sort(true)	classificar de z a a; ordem decrescente
+Dialog(Open(Validation))	validação de dados; lista suspensa; validade
+Dialog(Open(Duplicates))	remover duplicatas; excluir repetidos
+Data(ImportCsv)	obter dados; de text ou csv; dados externos; importar texto
+Data(FromFile)	da web; tabela html; vínculo a dados externos
+Data(GoalSeek)	atingir meta; teste de hipóteses
+Data(Tool(Menu(Compute)))	solver; tabela de dados; gerenciador de cenários; operações múltiplas; consolidar
+Data(Tool(Menu(Trace)))	auditoria de fórmulas; verificação de erros; janela de inspeção; avaliar fórmula; detetive
+Dialog(Open(Names))	gerenciador de nomes; definir nome; intervalos nomeados
+Dialog(Calc(More(Titles)))	criar a partir da seleção
+Dialog(Open(FunctionWizard))	inserir função; fórmulas; lista de funções
+Data(Advised)	inserir gráfico; gráfico de pizza; gráfico de barras; gráfico de linhas; histograma
+Ribbon(Chart(Elements))	linha de tendência; rótulos de dados; título do gráfico; legenda; barras de erro
+Ribbon(Chart(Page(3)))	eixo secundário; escala do eixo; opções de eixo
+Data(Pivot)	tabela dinâmica; inserir tabela dinâmica; tabela cruzada
+Data(Refresh)	atualizar tabela dinâmica
+Sum	autosoma; soma automática; total
+Dialog(Calc(Cells(Formulas)))	mostrar fórmulas; exibir fórmulas
+Dialog(Calc(Cells(Recalculate)))	calcular agora; recalcular
+Dialog(Calc(Cells(Calculation)))	cálculo manual; cálculo iterativo; referência circular; iterações
+Dialog(Calc(More(Special)))	ir para especial; células em branco; células visíveis
+Dialog(Calc(More(Clear)))	limpar tudo; limpar formatos; limpar comentários; excluir conteúdo
+Dialog(Calc(Cells(Series)))	preencher série; autopreenchimento; numerar linhas
+Dialog(Open(Protect(Some(0))))	proteger planilha; bloquear células
+OpenHeaderFooter(false)	cabeçalho e rodapé; número da página
+NewSheet	nova planilha; inserir planilha
+Data(Tool(Slicers))	segmentação de dados; inserir segmentação
+Data(Tool(Menu(Sparklines)))	minigráfico; gráfico em uma célula
+Dialog(Open(Columns))	texto para colunas; dividir texto; dividir coluna
+Dialog(Calc(Changes(Record)))	controlar alterações; realçar alterações
+Data(Group(true))	agrupar linhas; estrutura de tópicos; agrupar
+BordersMenu	bordas da célula; linhas das células
+Dialog(Calc(More(Show(Gridlines))))	ocultar linhas de grade; linhas de grade
+=writer
+=impress
+=draw
