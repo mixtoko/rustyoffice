@@ -131,6 +131,8 @@ pub struct SheetView {
     pub partial: bool,
     /// Ranges marked with a dashed outline: what was copied and the reference being typed.
     pub marks: Vec<(Range, u32)>,
+    /// The cells that the formula being typed names, each in its colour.
+    pub named: Vec<(Range, u32)>,
     /// How far the fill would reach while dragging.
     pub fill: Option<Range>,
     /// Charts keep their data separately: after an edit they are rebuilt from the cells' data.
@@ -285,7 +287,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { writing: None, workbook, idx, group: vec![], est, matches: vec![], in_shapes: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), turn: 0, letters: Default::default(), cameras: Default::default(), marking: false, slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), places: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], under_field: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { writing: None, workbook, idx, group: vec![], est, matches: vec![], in_shapes: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), turn: 0, letters: Default::default(), cameras: Default::default(), marking: false, slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], named: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), places: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], under_field: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -342,6 +344,7 @@ impl SheetView {
         self.edited = false;
         self.selected = None;
         self.marks.clear();
+        self.named.clear();
         self.forget_effects();
         for (i, a) in before.into_iter().enumerate() {
             if !a {
@@ -1123,6 +1126,11 @@ impl SheetView {
         if let Some(r) = h.array(s.cur.0, s.cur.1).map(|a| a.range).filter(|r| !r.is_single() && r.f0 <= vis.f1 && r.f1 >= vis.f0 && r.c0 <= vis.c1 && r.c1 >= vis.c0) {
             let b = bbox(&r);
             o.extend(frame(b[0] - px, b[1] - px, b[2] + px, b[3] + px, px.max(1.), t.accent));
+        }
+        for (r, color) in self.named.iter().copied().filter(|(r, _)| r.f0 <= vis.f1 && r.f1 >= vis.f0 && r.c0 <= vis.c1 && r.c1 >= vis.c0) {
+            let b = bbox(&r);
+            o.push(Command::Overlay { x: b[0], y: b[1], w: b[2], h: b[3], color, alpha: 0.08 });
+            o.extend(frame(b[0], b[1], b[2] - px, b[3] - px, 1.5, color));
         }
         for (r, color) in self.marks.iter().copied().chain(self.fill.map(|r| (r, t.accent))) {
             if r.f0 <= vis.f1 && r.f1 >= vis.f0 && r.c0 <= vis.c1 && r.c1 >= vis.c0 {

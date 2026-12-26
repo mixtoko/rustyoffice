@@ -39,6 +39,12 @@ Help(About)	versión; información do produto
 Dialog(Open(Picture))	inserir imaxe; imaxe desde ficheiro
 Signing(ExportSigned)	sinatura dixital; asinar o documento; certificado
 =calc
+Dialog(Calc(More(Quick(Merge { rows: true }))))	combinar horizontalmente; unir por filas
+Habit(PasteOnly(0))	pegar valores; pegar sen fórmulas
+Indent(1)	aumentar sangría; aumentar sangrado
+Indent(-1)	diminuír sangría; reducir sangrado
+Dialog(Calc(More(Quick(Turn(45)))))	ángulo ascendente; texto en diagonal
+Data(Tool(AllRows))	borrar filtro; amosar todo; quitar filtro
 Freeze	inmobilizar paneis; conxelar; fixar filas
 Dialog(Calc(Cells(FreezeFirst(true))))	inmobilizar a fila superior; fixar cabeceiras
 Merge	combinar e centrar; unir celas; separar celas; dividir celas
@@ -97,4 +103,47 @@ BordersMenu	bordos das celas; liñas das celas
 Dialog(Calc(More(Show(Gridlines))))	agochar liñas da grade; liñas da grade
 =writer
 =impress
+Ribbon(Part(Slides(Show(0))))	vista do moderador; dúas pantallas
+Print	folletos; imprimir notas; diapositivas por páxina
+Shared(ToDiagram)	converter en smartart
+Impress(Master(BackgroundMenu))	formato do fondo; estilos de fondo; cor de fondo; imaxe de fondo
+Ribbon(Part(SlideSizes))	panorámica; 16:9; 4:3; formato de diapositiva; configurar páxina
+Impress(Master(Designs))	temas; tema; modelos de deseño; patróns
+Impress(Master(Colors))	variantes; cores do tema; tipos de letra do tema
+Impress(Extra(Obj(Object(Pane))))	panel de selección; navegador; agochar obxecto
+Impress(Extra(Obj(Object(Properties))))	formato de forma; efectos de forma; sombra; reflexo; resplandor; texto alternativo; alto e ancho
+Impress(Extra(Obj(Object(Style))))	estilos de forma; estilos rápidos
+Shared(Recolor)	quitar o fondo; definir cor transparente
+Shared(File(Lighter))	comprimir imaxes; reducir o tamaño do ficheiro
+Impress(Extra(Obj(Deck(Import))))	reutilizar diapositivas; inserir diapositivas dun ficheiro; combinar presentacións
+Impress(Extra(Obj(ClickAction)))	botóns de acción; interacción; ligazón a unha diapositiva
+Impress(Extra(InsertMedia))	inserir vídeo; inserir música; son; película
+Impress(Extra(Rehearse))	ensaiar intervalos; cronometrar
+Impress(Master(Video))	crear un vídeo; gardar como vídeo; mp4
+Impress(ExportPng)	gardar como imaxe; gardar como jpg
+Impress(Master(Footer))	número de diapositiva; cabeceira e pé de páxina; data e hora
+Ribbon(Part(Slides(Anchors)))	aliñar texto; ancoraxe do texto
+Impress(Extra(Obj(Crop)))	recortar á forma; proporción da imaxe
+Impress(Extra(AnimationPane))	panel de animación; animación personalizada; quitar animación
+Impress(TransitionMenu)	transición de diapositivas; efecto entre diapositivas
+Impress(Extra(ShowSettings))	configurar a presentación; repetir en bucle; quiosco
+Present	desde o principio; iniciar a presentación
+Impress(Mode(3))	vista de esquema
+LineSpacingMenu	interliñado; espazo entre parágrafos
 =draw
+Shared(ToDiagram)	converter en smartart
+Impress(Master(BackgroundMenu))	formato do fondo; estilos de fondo; cor de fondo; imaxe de fondo
+Impress(Master(Colors))	variantes; cores do tema; tipos de letra do tema
+Impress(Extra(Obj(Object(Pane))))	panel de selección; navegador; agochar obxecto
+Impress(Extra(Obj(Object(Properties))))	formato de forma; efectos de forma; sombra; reflexo; resplandor; texto alternativo; alto e ancho
+Impress(Extra(Obj(Object(Style))))	estilos de forma; estilos rápidos
+Shared(Recolor)	quitar o fondo; definir cor transparente
+Shared(File(Lighter))	comprimir imaxes; reducir o tamaño do ficheiro
+Impress(Extra(Obj(ClickAction)))	botóns de acción; interacción; ligazón a unha diapositiva
+Impress(Extra(InsertMedia))	inserir vídeo; inserir música; son; película
+Ribbon(Part(Slides(Anchors)))	aliñar texto; ancoraxe do texto
+Impress(Extra(Obj(Crop)))	recortar á forma; proporción da imaxe
+LineSpacingMenu	interliñado; espazo entre parágrafos
+>Insertar/Conector	conectores; liña entre formas; diagrama de fluxo
+Impress(Drawing(Tool(PageDialog)))	tamaño da páxina; tamaño do papel; orientación; marxes; cartel; a3
+WriterLayout(Redact(Drag))	tapar datos; agochar datos

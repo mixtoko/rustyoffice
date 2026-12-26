@@ -1427,3 +1427,9 @@ los márgenes no dejan sitio en la página	die Ränder lassen keinen Platz auf d
 lo copiado es demasiado grande para conservar su formato	das Kopierte ist zu groß, um seine Formatierung beizubehalten
 el documento está protegido: solo se puede cambiar lo que está marcado	das Dokument ist geschützt: Nur das Markierte kann geändert werden
 Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	Die bearbeitbaren Bereiche eines geschützten Dokuments werden nicht in ODT gespeichert: Es bleibt ganz geschützt.
+la diapositiva no tiene diseño	die Folie hat kein Layout
+Selecciona varias columnas para combinar cada fila	Wählen Sie mehrere Spalten aus, um jede Zeile zu verbinden
+el índice comparte párrafo con otro texto: sepáralo antes de cambiar lo que lleva cada entrada	das Inhaltsverzeichnis teilt sich einen Absatz mit anderem Text: Trennen Sie es, bevor Sie den Aufbau der Einträge ändern
+ese índice ya no está	dieses Verzeichnis ist nicht mehr vorhanden
+pon el cursor en un capítulo, debajo de un título de primer nivel	setzen Sie den Cursor in ein Kapitel, unter eine Überschrift der ersten Ebene
+El índice limitado a un marcador se guarda en ODT como índice de su capítulo.	Das auf eine Textmarke begrenzte Inhaltsverzeichnis wird in ODT als Verzeichnis seines Kapitels gespeichert.

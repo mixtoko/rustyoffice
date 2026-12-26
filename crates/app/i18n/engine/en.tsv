@@ -1428,3 +1428,9 @@ los márgenes no dejan sitio en la página	the margins leave no room on the page
 lo copiado es demasiado grande para conservar su formato	what was copied is too large to keep its formatting
 el documento está protegido: solo se puede cambiar lo que está marcado	the document is protected: only what is marked can be changed
 Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	The parts of a protected document that can be changed are not saved in ODT: all of it stays protected.
+la diapositiva no tiene diseño	the slide has no layout
+Selecciona varias columnas para combinar cada fila	Select several columns to merge each row
+el índice comparte párrafo con otro texto: sepáralo antes de cambiar lo que lleva cada entrada	the table of contents shares a paragraph with other text: separate it before changing what each entry has
+ese índice ya no está	that table of contents is no longer there
+pon el cursor en un capítulo, debajo de un título de primer nivel	put the cursor in a chapter, below a heading of the first level
+El índice limitado a un marcador se guarda en ODT como índice de su capítulo.	The table of contents limited to a bookmark is saved in ODT as one of its chapter.

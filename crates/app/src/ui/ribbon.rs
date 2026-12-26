@@ -115,7 +115,13 @@ pub(super) enum Mini {
     Combo(f32, Action),
     /// The same for a measure, with its icon.
     Measure(Icon, parts::Side),
+    /// The same for something that says what it is: how wide, its name and what it changes.
+    Value(f32, &'static str, Action),
     List(Icon, &'static str, &'static [Entry]),
+    /// Does something, and its arrow has more of the same.
+    Both(Icon, Action, &'static [Entry]),
+    /// Left out when there is little room; without an icon, its sign.
+    Spare(Icon, Action),
     Gap,
 }
 /// What a list has.
@@ -638,7 +644,7 @@ impl App {
         let list = match item {
             Item::BigList(_, _, v) | Item::SmallList(_, _, v) | Item::Both(_, _, _, v) | Item::SmallBoth(_, _, _, v) => v,
             Item::Two(a, b) => match a.iter().chain(*b).nth(s as usize) {
-                Some(Mini::List(_, _, v)) => v,
+                Some(Mini::List(_, _, v) | Mini::Both(_, _, v)) => v,
                 _ => return vec![],
             },
             _ => return vec![],
@@ -866,12 +872,15 @@ impl App {
             Mini::Gap => {
                 return x + 6.;
             }
+            Mini::Spare(..) if level == 2 => return x,
             Mini::Measure(icon, s) => Button { look: Look::Combo, icon, ..plain(parts::part(parts::Part::Measure(s)), s.name()) },
+            Mini::Value(_, name, a) => Button { look: Look::Combo, ..plain(a, menus::named(name)) },
             Mini::List(icon, name, _) => Button { look: Look::Icon, icon, ..plain(list, menus::named(name)) },
-            Mini::Icon(_, a) | Mini::Named(_, _, a) | Mini::Letter(a) | Mini::Combo(_, a) => {
+            Mini::Icon(_, a) | Mini::Named(_, _, a) | Mini::Letter(a) | Mini::Combo(_, a) | Mini::Both(_, a, _) | Mini::Spare(_, a) => {
                 let (name, row) = self.ribbon_order(k, if let Mini::Named(_, s, _) = m { s } else { "" }, a);
                 let (look, icon) = match *m {
-                    Mini::Icon(icon, _) | Mini::Named(icon, ..) => (Look::Icon, icon),
+                    Mini::Icon(icon, _) | Mini::Named(icon, ..) | Mini::Both(icon, ..) => (Look::Icon, icon),
+                    Mini::Spare(icon, _) if !icon.is_empty() => (Look::Icon, icon),
                     Mini::Combo(..) => (Look::Combo, ""),
                     _ => (Look::Letter, ""),
                 };
@@ -881,6 +890,10 @@ impl App {
         let w = match (*m, b.look) {
             (Mini::Measure(..), _) => {
                 let w = [94., 88., 82.][level as usize];
+                b.arrow = Some((x + w - 9., y + H / 2.));
+                w
+            }
+            (Mini::Value(w, ..), _) => {
                 b.arrow = Some((x + w - 9., y + H / 2.));
                 w
             }
@@ -902,7 +915,12 @@ impl App {
             _ => 27.,
         };
         b.c = [x, y, w, H];
+        let name = b.name;
         v.push(b);
+        if let Mini::Both(..) = m {
+            v.push(Button { c: [x + w, y, 13., H], look: Look::Arrow, arrow: Some((x + w + 6., y + H / 2.)), ..plain(list, name) });
+            return x + w + 14.;
+        }
         x + w + 1.
     }
     /// The row of groups for a width: those that matter least get smaller first.
@@ -996,6 +1014,7 @@ impl App {
         let e = now.as_ref();
         let has = |f: fn(&Appearance) -> bool| (Some(e.is_some_and(f)), true);
         match a {
+            Action::Ribbon(Op::Part(parts::Part::Slides(a))) => return self.at_hand_state(a),
             Action::Ribbon(Op::Part(p)) => return (self.part_on(p), true),
             Action::Ribbon(_) => return (None, true),
             Action::Strike => return has(|e| e.strike),
@@ -1250,7 +1269,7 @@ impl App {
             on = Some(now);
         }
         // These say what they are with a box, as in a dialog.
-        let ticked = matches!(b.a, Action::Ribbon(Op::Part(parts::Part::TablePart(_)))).then_some(on == Some(true));
+        let ticked = matches!(b.a, Action::Ribbon(Op::Part(p)) if parts::ticks(p)).then_some(on == Some(true));
         let over = inside(c, self.mouse.0, self.mouse.1);
         let lit = if matches!(b.look, Look::Table(_)) {
             None
@@ -1294,6 +1313,7 @@ impl App {
                     (Action::FontsMenu, Some(e)) => e.font.clone(),
                     (Action::MenuSize, Some(e)) if e.size > 0. => crate::regional::decimal(format!("{}", (e.size * 10.).round() / 10.)),
                     (Action::Ribbon(Op::Part(parts::Part::Measure(s))), _) => self.measure_text(s),
+                    (Action::Ribbon(Op::Part(parts::Part::Slides(a))), _) => self.at_hand_text(a),
                     (Action::FormatMenu, Some(e)) => crate::lang::tr(&e.format).to_string(),
                     _ => String::new(),
                 };
@@ -1590,6 +1610,7 @@ pub(super) fn sign(a: Action) -> &'static str {
         Action::Italic => bar::format_letter("K", a),
         Action::Underline => bar::format_letter("S", a),
         Action::Format(3) => ::ooxml::regional::current().currency,
+        Action::Format(1) => "000",
         Action::Format(_) => "%",
         Action::Decimals(-1) => if comma { ",0−" } else { ".0−" },
         Action::Decimals(_) => if comma { ",0+" } else { ".0+" },
@@ -1631,9 +1652,13 @@ fn without_place(k: Kind) -> Vec<(u8, u8)> {
                 Item::Two(a, b) => {
                     for m in a.iter().chain(b) {
                         match *m {
-                            Mini::Icon(_, a) | Mini::Named(_, _, a) | Mini::Letter(a) | Mini::Combo(_, a) => orders.push(a),
+                            Mini::Icon(_, a) | Mini::Named(_, _, a) | Mini::Letter(a) | Mini::Combo(_, a) | Mini::Spare(_, a) => orders.push(a),
                             Mini::List(_, _, v) => list(v, &mut orders),
-                            Mini::Gap | Mini::Measure(..) => {}
+                            Mini::Both(_, a, v) => {
+                                orders.push(a);
+                                list(v, &mut orders);
+                            }
+                            Mini::Gap | Mini::Measure(..) | Mini::Value(..) => {}
                         }
                     }
                 }

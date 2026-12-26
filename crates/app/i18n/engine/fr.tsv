@@ -1427,3 +1427,9 @@ los márgenes no dejan sitio en la página	les marges ne laissent pas de place s
 lo copiado es demasiado grande para conservar su formato	ce qui a été copié est trop grand pour conserver sa mise en forme
 el documento está protegido: solo se puede cambiar lo que está marcado	le document est protégé : seul ce qui est marqué peut être modifié
 Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	Les zones modifiables d'un document protégé ne sont pas enregistrées en ODT : il reste entièrement protégé.
+la diapositiva no tiene diseño	la diapositive n’a pas de disposition
+Selecciona varias columnas para combinar cada fila	Sélectionnez plusieurs colonnes pour fusionner chaque ligne
+el índice comparte párrafo con otro texto: sepáralo antes de cambiar lo que lleva cada entrada	la table des matières partage un paragraphe avec un autre texte : séparez-la avant de changer ce que contient chaque entrée
+ese índice ya no está	cette table des matières n'est plus là
+pon el cursor en un capítulo, debajo de un título de primer nivel	placez le curseur dans un chapitre, sous un titre de premier niveau
+El índice limitado a un marcador se guarda en ODT como índice de su capítulo.	La table des matières limitée à un signet est enregistrée en ODT comme celle de son chapitre.

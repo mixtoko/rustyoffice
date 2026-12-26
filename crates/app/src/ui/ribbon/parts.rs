@@ -4,6 +4,7 @@
 use super::*;
 use crate::ui::dialog::{Act, Open};
 use crate::ui::mail_merge::{Oc, What};
+use crate::ui::impress::at_hand::{self, AtHand};
 use crate::ui::measures;
 use crate::ui::writer_layout::Am;
 use document::edit::ParaChange;
@@ -54,6 +55,8 @@ pub(in crate::ui) enum Part {
     /// The usual sizes of a slide, and one of them.
     SlideSizes,
     SlideSize(u8),
+    /// What a transition, an effect and the slide show have, with its value in view.
+    Slides(AtHand),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(in crate::ui) enum Side {
@@ -272,6 +275,7 @@ impl App {
             Part::NoRules(all) => self.remove_rules(all),
             Part::Total(k) => self.sheet_total(TOTALS.get(k as usize)?),
             Part::SlideSize(i) => self.put_slide_size(i as usize),
+            Part::Slides(a) => self.at_hand_op(a),
         }
         None
     }
@@ -318,5 +322,9 @@ impl App {
 }
 /// It opens a list under it.
 pub(super) fn drops(p: Part) -> bool {
-    matches!(p, Part::Margins | Part::Turned | Part::Paper | Part::Columns | Part::Fit | Part::Measure(_) | Part::Fields | Part::Finish | Part::SlideSizes | Part::Borders | Part::Rules)
+    matches!(p, Part::Margins | Part::Turned | Part::Paper | Part::Columns | Part::Fit | Part::Measure(_) | Part::Fields | Part::Finish | Part::SlideSizes | Part::Borders | Part::Rules) || matches!(p, Part::Slides(a) if at_hand::drops(a))
+}
+/// It says whether it is on with a box, as in a dialog.
+pub(super) fn ticks(p: Part) -> bool {
+    matches!(p, Part::TablePart(_)) || matches!(p, Part::Slides(a) if at_hand::ticks(a))
 }

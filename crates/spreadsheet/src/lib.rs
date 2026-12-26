@@ -171,6 +171,7 @@ pub mod timelines;
 pub use tables_edit::Settings as TableSettings;
 pub use tables_ods::{for_ods, for_ods_and};
 pub use slicers_edit::Of;
+pub mod quick;
 pub mod trace;
 pub mod views;
 mod rest;

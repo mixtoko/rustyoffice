@@ -39,6 +39,12 @@ Help(About)	versión; información del producto
 Dialog(Open(Picture))	insertar imagen; imagen desde archivo
 Signing(ExportSigned)	firma digital; firmar documento; certificado
 =calc
+Dialog(Calc(More(Quick(Merge { rows: true }))))	combinar horizontalmente; unir por filas
+Habit(PasteOnly(0))	pegar valores; pegar solo valores; pegar sin fórmulas
+Indent(1)	aumentar sangría; incrementar sangría
+Indent(-1)	disminuir sangría; reducir sangría
+Dialog(Calc(More(Quick(Turn(45)))))	ángulo ascendente; texto en diagonal
+Data(Tool(AllRows))	borrar filtro; mostrar todo; quitar filtros
 Freeze	inmovilizar paneles; inmovilizar filas y columnas; congelar; fijar filas
 Dialog(Calc(Cells(FreezeFirst(true))))	inmovilizar fila superior; fijar encabezados; congelar primera fila
 Merge	combinar y centrar; combinar celdas; unir celdas; separar celdas; dividir celdas
@@ -97,4 +103,47 @@ BordersMenu	líneas de las celdas; bordes de celda
 Dialog(Calc(More(Show(Gridlines))))	quitar líneas de cuadrícula; ocultar cuadrícula
 =writer
 =impress
+Ribbon(Part(Slides(Show(0))))	vista del moderador; vista moderador; dos pantallas
+Print	documentos; imprimir documentos; folletos; imprimir notas; varias diapositivas por página
+Shared(ToDiagram)	convertir a smartart; convertir en smartart
+Impress(Master(BackgroundMenu))	formato del fondo; estilos de fondo; color de fondo; imagen de fondo
+Ribbon(Part(SlideSizes))	panorámica; 16:9; 4:3; formato de diapositiva; configurar página
+Impress(Master(Designs))	temas; tema; plantillas de diseño; patrones; ideas de diseño
+Impress(Master(Colors))	variantes; colores del tema; fuentes del tema
+Impress(Extra(Obj(Object(Pane))))	panel de selección; navegador; ocultar objeto
+Impress(Extra(Obj(Object(Properties))))	formato de forma; efectos de forma; sombra; reflejo; resplandor; texto alternativo; alto y ancho
+Impress(Extra(Obj(Object(Style))))	estilos de forma; estilos rápidos; galería de estilos
+Shared(Recolor)	quitar fondo; quitar el fondo de la imagen; color transparente; definir color transparente
+Shared(File(Lighter))	comprimir imágenes; reducir tamaño; minimizar presentación
+Impress(Extra(Obj(Deck(Import))))	volver a utilizar diapositivas; reutilizar diapositivas; insertar diapositivas de un archivo; combinar presentaciones
+Impress(Extra(Obj(ClickAction)))	botones de acción; interacción; enlace a otra diapositiva; ir a diapositiva; abrir un programa
+Impress(Extra(InsertMedia))	insertar vídeo; insertar música; sonido; película
+Impress(Extra(Rehearse))	ensayar intervalos; cronometraje; ensayar con coach
+Impress(Master(Video))	crear un vídeo; guardar como vídeo; mp4
+Impress(ExportPng)	guardar como imagen; guardar como jpg; diapositiva a imagen
+Impress(Master(Footer))	número de diapositiva; encabezado y pie de página; fecha y hora; numerar diapositivas
+Ribbon(Part(Slides(Anchors)))	alinear texto; texto arriba, en medio o abajo; anclaje del texto
+Impress(Extra(Obj(Crop)))	recortar a la forma; relación de aspecto; proporción de la imagen
+Impress(Extra(AnimationPane))	panel de animación; animación personalizada; quitar animación; orden de las animaciones
+Impress(TransitionMenu)	transición de diapositiva; efecto entre diapositivas; pasar solas
+Impress(Extra(ShowSettings))	configurar presentación con diapositivas; repetir el ciclo; presentación en bucle; quiosco
+Present	desde el principio; pantalla completa; iniciar presentación; diaporama
+Impress(Mode(3))	vista esquema
+LineSpacingMenu	espaciado entre líneas; espacio entre párrafos
 =draw
+Shared(ToDiagram)	convertir a smartart; convertir en smartart
+Impress(Master(BackgroundMenu))	formato del fondo; estilos de fondo; color de fondo; imagen de fondo
+Impress(Master(Colors))	variantes; colores del tema; fuentes del tema
+Impress(Extra(Obj(Object(Pane))))	panel de selección; navegador; ocultar objeto
+Impress(Extra(Obj(Object(Properties))))	formato de forma; efectos de forma; sombra; reflejo; resplandor; texto alternativo; alto y ancho
+Impress(Extra(Obj(Object(Style))))	estilos de forma; estilos rápidos; galería de estilos
+Shared(Recolor)	quitar fondo; quitar el fondo de la imagen; color transparente; definir color transparente
+Shared(File(Lighter))	comprimir imágenes; reducir tamaño; minimizar presentación
+Impress(Extra(Obj(ClickAction)))	botones de acción; interacción; enlace a otra diapositiva; ir a diapositiva; abrir un programa
+Impress(Extra(InsertMedia))	insertar vídeo; insertar música; sonido; película
+Ribbon(Part(Slides(Anchors)))	alinear texto; texto arriba, en medio o abajo; anclaje del texto
+Impress(Extra(Obj(Crop)))	recortar a la forma; relación de aspecto; proporción de la imagen
+LineSpacingMenu	espaciado entre líneas; espacio entre párrafos
+>Insertar/Conector	conectores; línea que une formas; flecha de conexión; diagrama de flujo
+Impress(Drawing(Tool(PageDialog)))	tamaño de página; tamaño del papel; orientación; márgenes; cartel; póster; a3
+WriterLayout(Redact(Drag))	tachar datos; ocultar datos; tapar texto; censura automática

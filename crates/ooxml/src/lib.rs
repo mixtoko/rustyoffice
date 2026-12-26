@@ -34,6 +34,7 @@ pub mod properties;
 pub mod protection;
 pub mod regional;
 pub mod word_art;
+pub mod toc_entry;
 pub mod word_fields;
 pub mod bibliography;
 pub mod condition;

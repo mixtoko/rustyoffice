@@ -1407,3 +1407,9 @@ los márgenes no dejan sitio en la página	marjinek ez dute lekurik uzten orrian
 lo copiado es demasiado grande para conservar su formato	kopiatutakoa handiegia da bere formatua gordetzeko
 el documento está protegido: solo se puede cambiar lo que está marcado	dokumentua babestuta dago: markatutakoa bakarrik alda daiteke
 Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	Dokumentu babestu baten eremu aldagarriak ez dira ODTn gordetzen: osorik babestuta geratzen da.
+la diapositiva no tiene diseño	diapositibak ez du diseinurik
+Selecciona varias columnas para combinar cada fila	Hautatu hainbat zutabe errenkada bakoitza batzeko
+el índice comparte párrafo con otro texto: sepáralo antes de cambiar lo que lleva cada entrada	aurkibideak beste testu batekin partekatzen du paragrafoa: bereizi ezazu sarrera bakoitzak daramana aldatu aurretik
+ese índice ya no está	aurkibide hori ez dago jada
+pon el cursor en un capítulo, debajo de un título de primer nivel	jarri kurtsorea kapitulu batean, lehen mailako izenburu baten azpian
+El índice limitado a un marcador se guarda en ODT como índice de su capítulo.	Laster-marka batera mugatutako aurkibidea bere kapituluaren aurkibide gisa gordetzen da ODTn.

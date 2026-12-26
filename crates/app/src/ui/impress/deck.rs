@@ -37,6 +37,7 @@ pub(in crate::ui) enum DeckCmd {
     Expand,
     /// The look of the pages with notes.
     NotesMaster,
+    HandoutMaster,
     /// The Field menu, and one from it.
     FieldMenu,
     Field(u8),
@@ -59,6 +60,8 @@ pub(in crate::ui) enum DeckCmd {
     /// The placeholders of the master or layout in view: those to put and those it has.
     HolderMenu,
     Holder(Holder),
+    /// The placeholders of the picked slides as their layout says.
+    Reset,
     /// Name, size and numbers of the slides.
     Properties,
     GoTo,
@@ -229,6 +232,7 @@ impl App {
                 return Some(WindowCommand::Paste);
             }
             DeckCmd::NotesMaster => self.open_notes_master(),
+            DeckCmd::HandoutMaster => self.open_handout_master(),
             DeckCmd::FieldMenu => {
                 let v = Field::ALL.iter().enumerate().map(|(k, f)| op(f.0, "", deck(DeckCmd::Field(k as u8)))).collect();
                 self.menu_op(Op::Extra(OpX::Obj(OpO::Deck(c))), v);
@@ -247,6 +251,17 @@ impl App {
             DeckCmd::Shapes => self.open_shape_search(),
             DeckCmd::Gallery => self.open_art_gallery(),
             DeckCmd::Properties => self.open_slide_properties(),
+            DeckCmd::Reset => {
+                self.with_slides(|v, _| {
+                    if v.in_master() {
+                        return Err("Esto se hace en las diapositivas: cierra antes la vista de patrón".into());
+                    }
+                    v.leave_text();
+                    v.sel.clear();
+                    let slides = v.picked();
+                    v.editor.as_mut().ok_or("no se puede editar")?.reset_slides(&slides)
+                });
+            }
             DeckCmd::GoTo => self.open_go_to_slide(),
             DeckCmd::Section(c) => self.section_cmd(c),
             DeckCmd::MoveTo(back) | DeckCmd::MoveOne(back) => {
