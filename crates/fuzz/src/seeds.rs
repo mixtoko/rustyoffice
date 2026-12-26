@@ -158,6 +158,8 @@ pub fn plain() -> Vec<Vec<u8>> {
         format!("<r><d a='{}'><b/>{}</d><d/></r>", "x".repeat(3000), "<i/>".repeat(60)).into_bytes(),
         b"<?xml version='1.0' encoding='UTF-8'?><!DOCTYPE shop SYSTEM 'x.dtd'><shop xmlns:x='u' x:a='1'><day date='2026-03-05'><sale id='007'><item>T &amp; c</item><price cur='EUR'>1.5</price><paid>true</paid></sale><sale id='008'><item><![CDATA[<b>]]></item><tag>a</tag><tag>b</tag></sale></day><!-- c --><day date='2026-03-06'><sale id='009'><at>2026-03-06T10:30:00</at></sale></day></shop>".to_vec(),
         b"<html><table><tr><td>a</table><table id='t'><caption>c <b>d</b></caption><tr><th>e<th colspan=2>f<tr><td rowspan=2>01/02/2026<td>1,5<td sdval='2.5'>x<tr><td><table id='t'><tr><td>g</table></table></html>".to_vec(),
+        // Cells copied from a spreadsheet: their looks are in a style sheet, by class.
+        b"<html xmlns:x='urn:schemas-microsoft-com:office:excel'><head><style><!--table {mso-displayed-decimal-separator:'\\,';} .xl65 {border:.5pt solid windowtext; background:#D9E1F2; mso-pattern:black none; font-weight:700; text-align:center;} td {padding-top:1px; font-size:11.0pt; font-family:Calibri, sans-serif;} --></style></head><body><table border=0 width=192 style='border-collapse:collapse;width:144pt'><col width=64 span=2 style='width:48pt'><col width=1e9><!--StartFragment--><tr height=20><td class=xl65 height=20 width=64>a</td><td class=xl65 colspan=2>b</td></tr><tr><td rowspan=2 align=right x:num>1,5</td><td>c</td></tr><tr><td class='xl65 x'>d</td></tr><!--EndFragment--></table></body></html>".to_vec(),
         windows,
         b"\xFF\xFEh\0o\0\n\0".to_vec(),
         "Fecha;Importe;IVA;Hora\n01/02/2026;1.234,50 \u{20ac};21%;8:30\n2026-02-03;-5;\"a;\"\"b\"\"\n\";10:15:20\n".into(),
@@ -327,6 +329,9 @@ pub fn slides() -> Vec<Vec<u8>> {
         }
         v.push(pptx);
     }
+    let own = masters().expect("the seed of the masters of notes and handouts");
+    v.push(odf::slides::from_pptx(&own).expect("and as ODP").bytes);
+    v.push(own);
     // A drawing with a font inside, as ODG and as PPTX.
     use pdf_import::hostile::{embedded_font, squares, EMBEDDED};
     if let Ok(c) = pdf_import::to_odg(embedded_font(&squares(12), "FontFile2", "", EMBEDDED), None, &Default::default()) {
@@ -664,6 +669,31 @@ fn fontwork_slides() -> Vec<Vec<u8>> {
     let Ok(pptx) = e.bytes() else { return vec![] };
     let odp = odf::slides::from_pptx(&pptx).map(|o| o.bytes);
     odp.into_iter().chain([pptx]).collect()
+}
+
+/// Two tables of contents: one with entries made by hand, and that of a chapter.
+fn contents() -> Option<Vec<u8>> {
+    use document::edit::{TocOptions, TocScope};
+    use ooxml::toc_entry::{Entries, Part};
+    let mut e = document::edit::Editor::blank();
+    let at = e.start();
+    e.paste_html((at, at), "<h1>One</h1><p>a</p><h2>One ñ</h2><h1>Two</h1><h2>Two b</h2><p>c</p>").ok()?;
+    let entries = Entries::new(vec![vec![Part::Number, Part::Say(" - ".into()), Part::Text, Part::Tab, Part::Page], vec![Part::Stop(567), Part::Text]]);
+    for o in [TocOptions { entries, ..Default::default() }, TocOptions { scope: TocScope::Chapter, ..Default::default() }] {
+        let at = e.final_();
+        e.put_toc_of((at, at), None, &o, &|p| Some(p as usize)).ok()?;
+    }
+    e.bytes().ok()
+}
+
+/// A presentation whose notes and handouts have a header each.
+fn masters() -> Option<Vec<u8>> {
+    let mut e = presentation::edit::Editor::blank();
+    let mut x = e.notes_page();
+    (x.header, x.number) = ("Notes".into(), true);
+    x.handout = Some(Box::new(presentation::Edges { header: "Handouts".into(), footer: "ñ".into(), date: Some(presentation::edit::FooterDate::Auto(1)), number: false }));
+    e.set_notes_page(&x).ok()?;
+    e.bytes().ok()
 }
 
 /// A text with WordArt of several bends, as DOCX.
@@ -1546,7 +1576,7 @@ pub fn docx() -> Vec<Vec<u8>> {
     let docx = q.write().expect("the seed of the fields");
     let sections = sections().expect("the seed of the named sections");
     let foreign = foreign().expect("the seed of what other programs leave");
-    vec![foreign, word_only().expect("the seed of what only a DOCX says"), zones().expect("the seed of the protected document"), sections, linked_boxes().expect("the seed of the linked boxes"), frames().expect("the seed of the frames"), docx, fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
+    vec![foreign, word_only().expect("the seed of what only a DOCX says"), zones().expect("the seed of the protected document"), sections, linked_boxes().expect("the seed of the linked boxes"), frames().expect("the seed of the frames"), docx, contents().expect("the seed of the tables of contents"), fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
 }
 
 /// What only a PPTX says and its ODP carries along: letters, lines, effects, clicks, places and settings.

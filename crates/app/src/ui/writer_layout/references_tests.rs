@@ -520,6 +520,10 @@ fn autotext_kept_and_written() {
         Ok(())
     });
     b.app.edit_word(|e, s| e.write(s, " y sal", &[]));
+    // F3 does the same with a name.
+    b.app.key(Key::F3, Mods::default(), None);
+    assert_eq!(texts(&mut b), ["Un saludo y Un saludo"]);
+    b.app.make(Action::Undo);
     ctrl_f3(&mut b);
     assert_eq!(texts(&mut b), ["Un saludo y Un saludo"]);
     // Nothing with that name: the list, to put one in or take it off.
@@ -576,4 +580,84 @@ fn the_caption_of_a_table_goes_above_it() {
     set(&mut b, 1, "Ventas");
     accept(&mut b);
     assert_eq!(texts(&mut b)[..3], ["Tabla 1: Ventas", "", ""]);
+}
+/// What each entry is made of is typed or chosen, level by level, and the box of the page numbers follows it.
+#[test]
+fn contents_with_entries_made_by_hand() {
+    use super::contents_ui::{ADD_PART, ENTRY, LEVEL, PAGES};
+    let mut b = headings();
+    b.app.edit_word(|e, s| {
+        let at = document::edit::TextPos { p: e.titles()[1].0, i: 0 };
+        let h = e.styles().into_iter().find(|s| s.1 == "Título 2").unwrap().0;
+        e.paragraphs_with((at, at), &document::edit::ParaFormat::Style(h)).map(|_| s)
+    });
+    b.app.writer_layout_cmd(Am::Contents);
+    b.paint();
+    let said = |b: &Bench| b.app.writer_layout.dialog.as_ref().unwrap().text(ENTRY);
+    let pages = |b: &Bench| b.app.writer_layout.dialog.as_ref().unwrap().is_checked(PAGES);
+    assert_eq!((said(&b).as_str(), pages(&b)), ("{número}{texto}{tabulación}{página}", true));
+    set(&mut b, ENTRY, "{texto} (");
+    b.app.form_changed();
+    assert!(!pages(&b));
+    // The last of the list to choose from: the page.
+    b.app.writer_layout_cmd(Am::Change(ADD_PART as u8, -1));
+    assert_eq!((said(&b).as_str(), pages(&b)), ("{texto} ({página}", true));
+    set(&mut b, ENTRY, "{texto} ({página})");
+    // Another level has its own; one that is not understood stays there.
+    b.app.writer_layout_cmd(Am::Change(LEVEL as u8, 1));
+    b.app.writer_layout_cmd(Am::Change(LEVEL as u8, 1));
+    set(&mut b, ENTRY, "{nada}");
+    b.app.writer_layout_cmd(Am::Change(LEVEL as u8, -1));
+    let d = b.app.writer_layout.dialog.as_ref().unwrap();
+    assert!(d.selected(LEVEL) == 2 && d.error.as_ref().is_some_and(|e| e.contains("nada")));
+    set(&mut b, ENTRY, "– {tabulación 1,5}{texto}");
+    b.app.writer_layout_cmd(Am::Change(LEVEL as u8, -1));
+    assert_eq!(said(&b), "{texto} ({página})");
+    accept(&mut b);
+    let t = texts(&mut b);
+    assert!(t.iter().any(|t| t == "Uno (1)") && t.iter().any(|t| t == "– \tDos"), "{t:?}");
+    // It is all there the next time, and without page numbers it goes on being so.
+    b.app.writer_layout_cmd(Am::Contents);
+    assert_eq!(said(&b), "{texto} ({página})");
+    b.app.writer_layout_cmd(Am::Focus(PAGES as u8));
+    assert_eq!((said(&b).as_str(), pages(&b)), ("{texto} ()", false));
+    key(&mut b, Key::Esc);
+}
+/// A second one, of its chapter only, is put once, and each one is changed apart.
+#[test]
+fn another_table_of_contents_of_its_chapter() {
+    use super::contents_ui::{SCOPE, WHICH};
+    let mut b = headings();
+    b.app.writer_layout_cmd(Am::Contents);
+    b.paint();
+    accept(&mut b);
+    let count = |b: &mut Bench| vw(b).editor().unwrap().toc_count();
+    assert_eq!(count(&mut b), 1);
+    // In the text of the chapter.
+    b.app.edit_word(|e, _| {
+        let p = e.titles()[0].0;
+        let at = document::edit::TextPos { p, i: 3 };
+        e.split((at, at))
+    });
+    b.app.writer_layout_cmd(Am::Contents);
+    b.paint();
+    set(&mut b, 0, "Otro");
+    b.app.writer_layout_cmd(Am::Change(WHICH as u8, 1));
+    let d = b.app.writer_layout.dialog.as_ref().unwrap();
+    assert_eq!((d.selected(WHICH), d.text(0).as_str()), (1, "Índice"));
+    set(&mut b, 0, "En este capítulo");
+    b.app.writer_layout_cmd(Am::Change(SCOPE as u8, 1));
+    accept(&mut b);
+    assert_eq!(count(&mut b), 2);
+    assert_eq!(texts(&mut b).iter().filter(|t| *t == "En este capítulo").count(), 1);
+    b.app.writer_layout_cmd(Am::Contents);
+    let d = b.app.writer_layout.dialog.as_ref().unwrap();
+    assert_eq!((d.selected(WHICH), d.text(0).as_str(), d.selected(SCOPE)), (0, "En este capítulo", 1));
+    // They go in the order of the text.
+    b.app.writer_layout_cmd(Am::Change(WHICH as u8, 1));
+    let d = b.app.writer_layout.dialog.as_ref().unwrap();
+    assert_eq!((d.text(0).as_str(), d.selected(SCOPE)), ("Índice", 0));
+    key(&mut b, Key::Esc);
+    b.app.make(Action::Undo);
+    assert_eq!(count(&mut b), 1);
 }

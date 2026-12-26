@@ -221,7 +221,7 @@ fn background(tag: &str, st: &str) -> Option<u32> {
 }
 /// How a cell or a paragraph says it is aligned.
 fn side(tag: &str, st: &str) -> Option<crate::Align> {
-    match said(st, "text-align").map(String::from).or_else(|| attribute(tag, "align").map(|a| a.trim().to_lowercase()))?.as_str() {
+    match said(st, "text-align").filter(|a| *a != "general").map(String::from).or_else(|| attribute(tag, "align").map(|a| a.trim().to_lowercase()))?.as_str() {
         "left" | "start" => Some(crate::Align::Left),
         "center" => Some(crate::Align::Center),
         "right" | "end" => Some(crate::Align::Right),
@@ -365,12 +365,18 @@ pub fn read(html: &str) -> Vec<HtmlBlock> {
     let page = looks::Page::of(html);
     let html = &html[..html.len().min(MAX)];
     let html = &html[..(0..=html.len()).rev().find(|i| html.is_char_boundary(*i)).unwrap_or(0)];
+    let start = html.find("<!--StartFragment-->").unwrap_or(0);
+    let around = open_table(&html[..start]);
+    let classes = if page.origin == looks::Origin::Office { looks::classes(&html[..start]) } else { Default::default() };
     // What is between the fragment markers, if there are any.
     let html = match (html.find("<!--StartFragment-->"), html.find("<!--EndFragment-->")) {
         (Some(a), Some(b)) if a < b => &html[a + 20..b],
         _ => html,
     };
-    let mut l = Reader { v: vec![], current: vec![], stack: vec![Style::default()], title: None, lists: vec![], count: 0, table: None, float: None, wide: 1, cells: MAX_CELLS, down: vec![], span: (1, 1), look: (None, None), row_fill: None, cell: None, next_paragraph: false, pre: false, hidden: None, side: None, drawn: None, drawn_over: None, ruby: Default::default() };
+    let mut l = Reader { v: vec![], current: vec![], stack: vec![Style::default()], title: None, lists: vec![], count: 0, table: None, float: None, wide: 1, cells: MAX_CELLS, down: vec![], span: (1, 1), look: (None, None), row_fill: None, cell: None, next_paragraph: false, pre: false, hidden: None, side: None, drawn: None, drawn_over: None, ruby: Default::default(), classes };
+    if let Some(tag) = around {
+        l.on_tag("table", tag, false);
+    }
     let mut r = html;
     // How much was left after the end of a `math` that could not be read: those inside it cannot either.
     let mut tried = usize::MAX;
@@ -443,9 +449,23 @@ pub fn read(html: &str) -> Vec<HtmlBlock> {
         }
         l.on_tag(&name, tag, closes);
     }
+    // A table that does not end, or ends past what was copied.
+    if l.table.is_some() {
+        if l.cell.is_some() {
+            l.on_tag("td", "/td", true);
+        }
+        l.on_tag("table", "/table", true);
+    }
     l.close_paragraph();
     page.sift(&mut l.v);
     l.v
+}
+
+/// The tag of the table that is open at the end of a page: Excel says that what was copied starts inside it.
+fn open_table(before: &str) -> Option<&str> {
+    let low = before.to_ascii_lowercase();
+    let i = low.rfind("<table").filter(|i| low.rfind("</table").is_none_or(|k| k < *i))?;
+    before[i + 1..].split('>').next()
 }
 
 /// Without the spaces and the line breaks at the end.
@@ -495,10 +515,21 @@ struct Reader {
     drawn: Option<Mark>,
     drawn_over: Option<Mark>,
     ruby: crate::ruby::HtmlReader,
+    /// What the page of an office program says of each class: Excel says there all of its cells.
+    classes: std::collections::HashMap<String, String>,
 }
 /// A place in what is read: whether it is in a cell, its block, its run and how long that one was.
 type Mark = (bool, usize, usize, usize);
 impl Reader {
+    fn style_of(&self, tag: &str) -> String {
+        let own = style_of(tag);
+        let class = if self.classes.is_empty() { None } else { attribute(tag, "class") };
+        match class.and_then(|c| self.classes.get(&c.trim().to_lowercase())) {
+            // The last one said wins.
+            Some(c) => format!("{c};{own}"),
+            None => own,
+        }
+    }
     fn mark(&self) -> Mark {
         let v = self.cell.as_ref().unwrap_or(&self.current);
         (self.cell.is_some(), self.v.len(), v.len(), v.last().map_or(0, |u| u.text.len()))
@@ -658,11 +689,11 @@ impl Reader {
         }
         if block && self.cell.is_none() {
             self.close_paragraph();
-            self.side = if closes { None } else { side(tag, &style_of(tag)).or(self.side) };
+            self.side = if closes { None } else { side(tag, &self.style_of(tag)).or(self.side) };
         } else if block && self.cell.as_ref().is_some_and(|c| !c.is_empty()) {
             self.next_paragraph = true;
         } else if block && !closes && self.cell.is_some() && self.look.1.is_none() {
-            self.look.1 = side(tag, &style_of(tag));
+            self.look.1 = side(tag, &self.style_of(tag));
         }
         match n {
             "br" => {
@@ -714,7 +745,7 @@ impl Reader {
                 if !closes && self.table.as_ref().is_some_and(|t| !t.is_empty()) {
                     self.taken(true);
                 }
-                self.row_fill = if closes { None } else { background(tag, &style_of(tag)) };
+                self.row_fill = if closes { None } else { background(tag, &self.style_of(tag)) };
                 let fits = self.fits(1, true);
                 if let (true, false, Some(t)) = (fits, closes, self.table.as_mut()) {
                     if t.len() < 1000 {
@@ -755,7 +786,7 @@ impl Reader {
                     self.next_paragraph = false;
                     let n_of = |a: &str| attribute(tag, a).and_then(|v| v.trim().parse::<u16>().ok()).unwrap_or(1).clamp(1, 1000);
                     self.span = (n_of("colspan"), n_of("rowspan"));
-                    let st = style_of(tag);
+                    let st = self.style_of(tag);
                     // The numbers of a spreadsheet go to the right.
                     let align = side(tag, &st).or_else(|| attribute(tag, "sdval").map(|_| crate::Align::Right));
                     self.look = (background(tag, &st).or(self.row_fill), align);
@@ -799,7 +830,7 @@ impl Reader {
             e.color = attribute(tag, "color").and_then(|c| color(&c.trim().to_lowercase())).or(e.color);
             e.font = attribute(tag, "face").and_then(|f| looks::family(&f)).or(e.font);
         }
-        let st = style_of(tag);
+        let st = self.style_of(tag);
         e.dress(&st);
         e.dress_letters(tag, &st);
         // What is not closed (or closed badly) must not grow without limit.

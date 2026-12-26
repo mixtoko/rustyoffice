@@ -1645,6 +1645,8 @@ impl OdtWriter<'_> {
                     open.add(ruby.clone());
                 }
                 Ins::RubyEnd => open.close(o, &std::mem::take(&mut ruby)),
+                // That of a chapter with a table of contents of its own, which says so.
+                Ins::BookmarkStart(n) | Ins::BookmarkEnd(n) if n.starts_with(ooxml::toc_entry::CHAPTER) => {}
                 Ins::BookmarkStart(n) => {
                     let kind = self.d.mark_tag(n);
                     if matches!(ins.get(i), Some(Ins::BookmarkEnd(m)) if m == n) {

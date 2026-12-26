@@ -116,13 +116,14 @@ fn main() {
     write("i18n_tables.rs", (index + "];\n").as_bytes());
     write("guide.z", &whole("guide"));
     write("templates.z", &whole("templates"));
+    write("other_names.z", &whole("other_names"));
     write("guide_langs.rs", format!("&{ORDER:?}").as_bytes());
 }
 
 /// Each beside those it looks like, as what is in the last 32 KB is written again for next to
 /// nothing.
 const ORDER: [&str; 12] = ["es", "gl", "pt", "pt-BR", "ca", "it", "fr", "en", "nl", "de", "pl", "eu"];
-/// The guide (`i18n/guide/<lang>.txt`) or the templates, without comments: every language one
+/// The guide (`i18n/guide/<lang>.txt`), the templates or the other names, without comments: every language one
 /// after another in a single stream, a zero between them.
 fn whole(folder: &str) -> Vec<u8> {
     let texts = ORDER.map(|code| {

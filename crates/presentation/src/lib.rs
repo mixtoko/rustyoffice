@@ -37,7 +37,7 @@ mod text;
 mod names;
 mod notes;
 mod notes_page;
-pub use notes_page::NotesPage;
+pub use notes_page::{Edges, NotesPage};
 pub use notes::{NoteLine, NoteList, NoteLook, Notes};
 pub use names::TOKENS;
 pub mod transition;
@@ -81,6 +81,8 @@ pub struct Presentation {
     pub transitions: Vec<transition::Transition>,
     /// Milliseconds after which each one goes on by itself, if it does.
     pub advances: Vec<Option<u32>>,
+    /// The slides with placeholders that nobody has filled: what they say, and what may be over them.
+    pub unfilled: Vec<(usize, Vec<ShapeView>)>,
 }
 
 /// Top-level shape of a slide, as it was drawn. Only when editing.
@@ -527,6 +529,7 @@ pub(crate) struct Engine<'a> {
     /// Slides there are, and whether some text said it.
     pub total: usize,
     pub counted: bool,
+    /// A placeholder with nothing written has been met.
     named: bool,
     /// The slide being drawn, for the field with its title.
     slide: Option<Arc<Part>>,
@@ -944,6 +947,11 @@ impl Slide<'_, '_> {
                     f.paragraphs = o.para_marks.get(m0..).map(|m| m.to_vec()).unwrap_or_default();
                     f.within = (depth > 0 && self.m.every).then_some(n.id);
                 }
+            } else if !self.m.edit {
+                // The first one that says something, and those over it.
+                if own && depth == 0 && (!self.shapes.is_empty() || self.last.as_ref().is_some_and(|l| !l.2.is_empty())) {
+                    self.record(s, step, o, (o0, h0, p0));
+                }
             } else if self.last.as_ref().is_some_and(|l| l.1.is_some()) {
                 // Its group shows this text: without what the ones before it have.
                 o.checkpoints.drain(texts.0.min(h0)..h0);
@@ -1271,11 +1279,14 @@ impl Slide<'_, '_> {
         // When editing, every shape accepts text even if it has none.
         let editable = self.m.edit && (s.is("sp") || s.is("cxnSp") && !measure::is_measure(s));
         let fake = (editable && real.is_none()).then(|| Node::read(b"<txBody><bodyPr anchor='ctr'/><p><pPr algn='ctr'/></p></txBody>").unwrap_or_default());
+        // Only to be seen, an empty placeholder says what goes there, apart from the page.
+        let asks = !self.m.edit && !with_text && real.is_some() && ph.as_ref().is_some_and(|p| sample_text_es(p.0).is_some());
+        let kept = asks.then(|| (std::mem::take(&mut d), self.background));
         let mut recorded = None;
         let mut track = vec![];
         // Already, before its text, which stays level.
         let mut turned = false;
-        if let Some(tx) = real.filter(|_| with_text || editable).or(fake.as_ref()) {
+        if let Some(tx) = real.filter(|_| with_text || editable || asks).or(fake.as_ref()) {
             let mut lists: Vec<&Node> = layers.iter().filter_map(|c| c.path(&["txBody", "lstStyle"])).collect();
             let own = lists.len();
             let styles = master.as_ref().and_then(|p| p.node.child("txStyles"));
@@ -1320,7 +1331,7 @@ impl Slide<'_, '_> {
                 self.background = c;
             }
             // The label of a connector is read level, whichever way it goes.
-            let upright = g.rotation != 0. && (h.bodies.iter().find_map(|b| b.attr("upright")).is_some_and(|v| is_true(Some(v))) || geo.and_then(|g| g.attr("prst")).is_some_and(|p| p.contains("Connector") && ooxml::shapes::is_line(p)));
+            let upright = !asks && g.rotation != 0. && (h.bodies.iter().find_map(|b| b.attr("upright")).is_some_and(|v| is_true(Some(v))) || geo.and_then(|g| g.attr("prst")).is_some_and(|p| p.contains("Connector") && ooxml::shapes::is_line(p)));
             let bbox = if upright {
                 d.rotate(g.x + g.w / 2., g.y + g.h / 2., g.rotation);
                 level_box(bbox, g)
@@ -1369,7 +1380,7 @@ impl Slide<'_, '_> {
             if warp.is_none() && !self.m.layers.no_marks && d.cmds.len() > begin {
                 effects::glow(&self.letters(tx), begin, &mut self.m.effects, &mut d);
             }
-            if editable {
+            if editable || asks {
                 recorded = Some(TextView { body: real.map_or(0, |t| t.id), bbox, frame: text::frame(&h.bodies), height, scale: self.m.text_scale.0, reduction: self.m.text_scale.1, upright, ..Default::default() });
                 if let (false, Some(t)) = (with_text, ph.map(|p| p.0).and_then(sample_text)) {
                     // The sample text, with the font that typed text would have.
@@ -1397,6 +1408,9 @@ impl Slide<'_, '_> {
             self.rels = before;
             self.m.even_lines = false;
         }
+        if let Some(k) = kept {
+            (d, self.background) = k;
+        }
         if d.cmds.len() > body && !turned {
             effects.reflect(body, g.rotation, &mut self.m.effects, &mut d.cmds);
         }
@@ -1410,7 +1424,7 @@ impl Slide<'_, '_> {
         if let Some(m) = s.is("pic").then(|| s.child("nvPicPr")?.child("cNvPr")).flatten().and_then(ooxml::image_map::ImageMap::read) {
             d.links.extend(m.links(g.w, g.h, g.rotation, [g.fh, g.fv]).into_iter().rev().map(|([x, y, w, h], target)| PageLink { turn: 0., bbox: [g.x + x, g.y + y, w, h], target }));
         }
-        if self.m.edit {
+        if self.m.edit || asks || !self.shapes.is_empty() {
             self.last = Some((g, recorded, track));
         }
         o.put(d);
@@ -1672,7 +1686,7 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
     if macros {
         m.warnings.insert("las macros no se ejecutan; se conservan al guardar en este formato".into());
     }
-    let mut r = Presentation { scale: l.layers.scale, margins: l.layers.margins, pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
+    let mut r = Presentation { scale: l.layers.scale, margins: l.layers.margins, pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![], unfilled: vec![] };
     let ids: Vec<(String, (f32, f32))> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter_map(|s| Some((rels.get(s.rel("id")?)?.target.clone(), edit::page_size::of_sld_id(s).unwrap_or(document)))).take(5000).collect();
     let sids: Vec<Option<&str>> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter(|s| s.rel("id").is_some_and(|i| rels.contains_key(i))).take(5000).map(|s| s.attr("id")).collect();
     r.sections = edit::sections::starts(&x, &sids);
@@ -1699,7 +1713,13 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
         r.transitions.push(transition::read(&p.node));
         damaged |= edit::mend::out_of_order(&p.node);
         r.advances.push(transition::advance(&p.node));
-        single(&mut m, &p, l.first + i as i64, &mut page_idx);
+        let mut asking = single(&mut m, &p, l.first + i as i64, &mut page_idx);
+        let picture = |f: &ShapeView| page_idx.commands.get(f.commands.0..f.commands.1).is_some_and(|c| c.iter().any(|c| matches!(c, Command::Image { .. })));
+        asking.retain(|f| !f.track.is_empty() || f.framed || picture(f));
+        if !asking.is_empty() {
+            asking.iter_mut().enumerate().for_each(|(k, f)| f.id = k as u32);
+            r.unfilled.push((i, asking));
+        }
         r.pages.push(page_idx);
         // Something to see as soon as possible.
         if i == 0 && ids.len() > 1 {

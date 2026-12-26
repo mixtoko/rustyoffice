@@ -774,3 +774,14 @@ Los filtros como «este mes» o «por encima de la media» se guardan, pero otro
 Los enlaces de hojas enteras con otro archivo y los enlaces DDE no se guardan: quedan sus últimos valores.	Os vínculos de planilhas inteiras com outro arquivo e os vínculos DDE não são salvos: ficam os últimos valores.
 La consolidación, los subtotales automáticos y los rangos de etiquetas no se guardan: quedan sus resultados.	A consolidação, os subtotais automáticos e os intervalos de rótulos não são salvos: ficam os resultados.
 El documento repite demasiadas veces lo que solo conoce su formato original: una parte no se guarda.	O documento repete vezes demais o que só o seu formato original conhece: uma parte não é salva.
+la diapositiva no tiene diseño	o slide não tem layout
+ese estilo no existe	esse estilo não existe
+Esa fuente no está en la presentación	Essa fonte não está na apresentação
+Selecciona varias columnas para combinar cada fila	Selecione várias colunas para mesclar cada linha
+el índice comparte párrafo con otro texto: sepáralo antes de cambiar lo que lleva cada entrada	o sumário divide o parágrafo com outro texto: separe-o antes de alterar o que cada entrada tem
+ese índice ya no está	esse sumário não existe mais
+pon el cursor en un capítulo, debajo de un título de primer nivel	coloque o cursor em um capítulo, abaixo de um título de primeiro nível
+El índice limitado a un marcador se guarda en ODT como índice de su capítulo.	O sumário limitado a um indicador é salvo em ODT como sumário do seu capítulo.
+elige en cuántas columnas o filas se divide	escolha em quantas colunas ou linhas dividir
+esa celda no se puede dividir en más filas de las que tiene combinadas	essa célula não pode ser dividida em mais linhas do que as que foram mescladas
+esa celda es demasiado estrecha para tantas columnas	essa célula é estreita demais para tantas colunas

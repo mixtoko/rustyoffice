@@ -272,6 +272,17 @@ impl Editor {
         self.as_one(|e| {
             let s = e.step(sel, false, |e| {
                 let mut v = e.title_paragraphs(&title, vec![], 28);
+                // As Word does, a heading: so it is in the table of contents too.
+                if let Some(h) = v.first_mut().filter(|_| !title.trim().is_empty()) {
+                    if let Some(k) = e.heading_style(0) {
+                        let mut p = e.e("p", &[]);
+                        let pr = e.xml(&format!("<w:pPr><w:pStyle w:val=\"{}\"/></w:pPr>", ooxml::xml::escape(&k)));
+                        p.children.push(Child::E(pr));
+                        let r = e.run(&title, None);
+                        p.children.push(Child::E(r));
+                        *h = p;
+                    }
+                }
                 v.extend(e.bibliography_paragraphs(&sources, &order, style, &lang));
                 let x = e.index_control("Bibliographies", v);
                 Ok(e.put_index(sel, body, i, vec![Child::E(x)]))

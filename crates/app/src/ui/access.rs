@@ -679,6 +679,7 @@ impl App {
         };
         let name = match a {
             Action::Ribbon(ribbon::Op::Part(ribbon::parts::Part::TableStyle(i))) => self.table_style_name(i),
+            Action::Ribbon(ribbon::Op::Part(ribbon::parts::Part::Slides(impress::at_hand::AtHand::Look(k)))) => ribbon::quick_looks::name(k),
             Action::Style(i) if name.is_empty() => self.ribbon_style(i as usize),
             Action::Ribbon(ribbon::Op::Style(i)) if name.is_empty() => self.ribbon_style(i as usize),
             _ => name,

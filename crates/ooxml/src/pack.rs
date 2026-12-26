@@ -71,6 +71,11 @@ pub(crate) fn single(name: &str, b: &[u8]) -> Option<Vec<u8>> {
     if b.is_empty() {
         return None;
     }
+    let (parts, crc) = pieces(b)?;
+    alone(name, parts, crc, b.len() as u64)
+}
+/// Something that is not empty, compressed in pieces that go one after another, and its checksum.
+pub(crate) fn pieces(b: &[u8]) -> Option<(Vec<Vec<u8>>, u32)> {
     let pieces: Vec<&[u8]> = b.chunks(PIECE).collect();
     let mut crc = flate2::Crc::new();
     let parts = std::thread::scope(|s| {
@@ -78,7 +83,7 @@ pub(crate) fn single(name: &str, b: &[u8]) -> Option<Vec<u8>> {
         crc.update(b);
         h.join().ok().flatten()
     });
-    alone(name, parts?, crc.sum(), b.len() as u64)
+    Some((parts?, crc.sum()))
 }
 /// The ZIP with a part already compressed.
 fn alone(name: &str, parts: Vec<Vec<u8>>, crc: u32, size: u64) -> Option<Vec<u8>> {

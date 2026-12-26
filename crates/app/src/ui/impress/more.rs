@@ -24,6 +24,12 @@ pub(in crate::ui) enum Mode {
 /// State of the features in this module, kept together so the view stays small.
 #[derive(Default)]
 pub(in crate::ui) struct Extra {
+    /// The effect that the tab of the animations says things of.
+    pub one_effect: super::at_hand::Effects,
+    /// The transition of the slide in view, as last read.
+    pub coming: Option<super::at_hand::Read>,
+    /// The layouts, as the menu last opened shows them.
+    pub(super) layouts: Vec<super::layout_menu::Sample>,
     /// Another view was painted last, without the panel of the normal one.
     pub panel_away: bool,
     /// Zoom over "fit to window"; `None` is fit.
@@ -61,6 +67,9 @@ pub(in crate::ui) struct Extra {
     pub design_only: Option<Vec<usize>>,
     /// The motion path being drawn is for this shape, and for this effect if it already has one.
     pub path: Option<(u32, Option<usize>)>,
+    pub pens: super::pen_tool::Pens,
+    /// Several shapes are aligned with the page, and not one with another.
+    pub to_page: bool,
     pub outline: super::outline::OutlineView,
     pub media: super::media_view::MediaCache,
     /// Videos being read in another thread, to be inserted.
@@ -268,7 +277,7 @@ impl App {
                     return true;
                 }
                 let e = (k != REMOVE).then(|| (EFFECTS[k as usize % EFFECTS.len()].1, output));
-                self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_effect(v.current, &ids, e));
+                self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.animate(v.current, &ids, e));
             }
             Op::Group => {
                 self.with_slides(|v, _| {
@@ -318,6 +327,7 @@ impl App {
                     self.notify(e);
                     return true;
                 }
+                self.draw_layouts();
                 let Some(v) = self.slides() else { return true };
                 let i = v.current;
                 let Some(e) = v.editor.as_mut() else { return true };
@@ -337,7 +347,8 @@ impl App {
                 self.with_slides(|v, _| {
                     v.leave_text();
                     v.sel.clear();
-                    v.editor.as_mut().ok_or("no se puede editar")?.change_layout(v.current, k as usize)
+                    let slides = v.picked();
+                    v.editor.as_mut().ok_or("no se puede editar")?.change_layouts(&slides, k as usize)
                 });
             }
             Op::ViewMenu => {
@@ -350,6 +361,7 @@ impl App {
                     op(mark(Mode::Outline, "Esquema"), "", Action::Impress(Op::Mode(3))),
                     op(mark(Mode::NotesPage, "Página de notas"), "", Action::Impress(Op::Mode(4))),
                     op("Patrón de notas…", "", super::deck::deck(super::deck::DeckCmd::NotesMaster)),
+                    op("Patrón de documentos…", "", super::deck::deck(super::deck::DeckCmd::HandoutMaster)),
                     rule(),
                     op("Rejilla y guías…", "", super::objects::obj(super::objects::OpO::Snap(super::stroke::draw_snap::SnapCmd::Menu))),
                     op("Acercar", "Ctrl++", Action::Zoom(1)),
@@ -429,6 +441,17 @@ impl App {
             v.pop();
         }
         v.extend([rule(), op("Copiar la animación", "", object(ObjectCmd::CopyAnimation)), op("Pegar la animación", "", object(ObjectCmd::PasteAnimation)), see, panel]);
+        // The one it has is marked, here and in the gallery.
+        let now = self.effect_at_hand().and_then(|(_, e, _)| Some((e.effect?, e.output)));
+        for c in &mut v {
+            let of = match c.order {
+                Some(Action::Impress(Op::Effect(k, output))) if k != REMOVE => EFFECTS.get(k as usize).map(|e| (e.1, output)),
+                Some(Action::Impress(Op::Master(super::OpP::Emphasis(k)))) => presentation::animation::EMPHASIS.get(k as usize).map(|e| (e.1, false)),
+                _ => continue,
+            };
+            let on = now.zip(of).is_some_and(|(a, b)| a.1 == b.1 && super::animation_pane::same(a.0, b.0));
+            c.text = format!("{}{}", if on { "✓ " } else { bar::NO_MARK }, c.text);
+        }
         self.menu_op(Op::AnimationMenu, v);
     }
     /// Adds or removes a row or column of the table being edited.

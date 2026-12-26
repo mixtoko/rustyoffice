@@ -1,6 +1,7 @@
 //! The orders that can go in a bar: those of the menus of a program, the submenus, and those that
 //! only the ribbon has. Each has a name that does not depend on where it is nor on the language.
 use super::*;
+use crate::ui::impress::at_hand::{at_hand, AtHand};
 use ribbon::icons as ic;
 use ribbon::{Entry, Item, Mini, Op as Rib};
 
@@ -63,7 +64,8 @@ fn icons() -> Vec<(Result<Action, &'static str>, Icon)> {
                 Item::Two(a, b) => {
                     for m in a.iter().chain(b) {
                         match *m {
-                            Mini::Icon(ic, a) | Mini::Named(ic, _, a) => say(Ok(menus::whole(a)), ic),
+                            Mini::Icon(ic, a) | Mini::Named(ic, _, a) | Mini::Both(ic, a, _) => say(Ok(menus::whole(a)), ic),
+                            Mini::Spare(ic, a) if !ic.is_empty() => say(Ok(menus::whole(a)), ic),
                             Mini::List(ic, _, v) => {
                                 if let Some(p) = only_path(v) {
                                     say(Err(p), ic);
@@ -73,7 +75,7 @@ fn icons() -> Vec<(Result<Action, &'static str>, Icon)> {
                         }
                     }
                 }
-                Item::Styles | Item::Gallery(..) | Item::Tables(..) => {}
+                Item::Styles | Item::Gallery(..) | Item::Tables(..) | Item::Quick(_) => {}
             }
         }
     }
@@ -112,9 +114,13 @@ fn in_ribbon(k: Kind) -> Vec<(&'static str, &'static str, Action)> {
                 Item::Two(a, b) => {
                     for m in a.iter().chain(b) {
                         match *m {
-                            Mini::Named(_, s, a) => v.push((s, a)),
-                            Mini::Icon(_, a) | Mini::Letter(a) | Mini::Combo(_, a) => v.push(("", a)),
+                            Mini::Named(_, s, a) | Mini::Value(_, s, a) => v.push((s, a)),
+                            Mini::Icon(_, a) | Mini::Letter(a) | Mini::Combo(_, a) | Mini::Spare(_, a) => v.push(("", a)),
                             Mini::List(_, _, l) => list(l, &mut v),
+                            Mini::Both(_, a, l) => {
+                                v.push(("", a));
+                                list(l, &mut v);
+                            }
                             Mini::Gap | Mini::Measure(..) => {}
                         }
                     }
@@ -122,6 +128,7 @@ fn in_ribbon(k: Kind) -> Vec<(&'static str, &'static str, Action)> {
                 Item::Styles => v.push(("", Action::StylesMenu)),
                 Item::Gallery(a, _) => v.push(("", a)),
                 Item::Tables(a) => v.push(("Estilo de tabla…", a)),
+                Item::Quick(p) => v.push((if p { "Estilos de imagen" } else { "Estilos de forma" }, at_hand(AtHand::Looks(p)))),
             }
         }
         all.extend(v.into_iter().map(|(s, a)| (s, tab, a)));

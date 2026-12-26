@@ -180,8 +180,10 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     let view = l.of_kind(&pres, "viewProps");
     l.p.own = [ppt_kept::of(&ppt_kept::PRESENTATION, Some(&pres.node)), ppt_kept::of(&ppt_kept::PROPERTIES, props.as_ref().map(|p| &p.node)), ppt_kept::of(&ppt_kept::VIEW, view.as_ref().map(|p| &p.node))];
     l.p.show = super::show::from_pptx(&pres.node, &rids, props.as_ref().map(|p| &p.node));
-    if let Some(m) = l.of_kind(&pres, "notesMaster") {
-        l.p.notes_master = Some(super::notes_master::from_pptx(&m.node, &pres.node));
+    let [notes, handout] = ["notesMaster", "handoutMaster"].map(|kind| l.of_kind(&pres, kind).map(|m| super::notes_master::from_pptx(&m.node, &pres.node)));
+    if notes.is_some() || handout.is_some() {
+        let notes = notes.unwrap_or_else(|| super::notes_master::from_pptx(&Default::default(), &pres.node));
+        l.p.notes_master = Some(notes.with_handout(handout));
     }
     if super::object_styles::some_in(&pres.node) {
         let c = l.layers(None, layouts.first().map_or("", |x| x));

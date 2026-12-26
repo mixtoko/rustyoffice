@@ -12,7 +12,7 @@ const KIND: u8 = 1;
 const TEXTS: u8 = 2;
 const DOWN: u8 = 3;
 const UP: u8 = 4;
-const NAMES: [&str; 5] = ["Lista", "Proceso", "Ciclo", "Organigrama", "Pirámide"];
+const NAMES: [&str; Kind::ALL.len()] = ["Lista", "Proceso", "Ciclo", "Organigrama", "Pirámide", "Cronología", "Matriz", "diagrama::Venn", "diagrama::Embudo"];
 /// Room for the preview.
 const ROOM: (f32, f32) = (380., 300.);
 /// Letters smaller than this are said.

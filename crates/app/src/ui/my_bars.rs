@@ -14,6 +14,7 @@ mod dialog;
 mod file;
 mod format;
 mod orders;
+pub(super) mod other_names;
 mod own;
 mod quick;
 #[cfg(test)]

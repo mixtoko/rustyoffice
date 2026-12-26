@@ -501,7 +501,8 @@ mod tests {
         e.table(0, t, false, 2, Table::Behind).unwrap();
         e.table(0, t, false, 0, Table::Remove).unwrap();
         let c1 = bbox(&mut e, 0, t);
-        assert!(c1[3] > c0[3] && (c1[2] - c0[2]).abs() < 0.5, "{c0:?} {c1:?}");
+        // The one added made room for itself in the slide, and what is taken away does not come back.
+        assert!(c1[3] > c0[3] && c1[2] > c0[2] * 0.7 && c1[2] < c0[2], "{c0:?} {c1:?}");
         let x = String::from_utf8(e.bytes().unwrap()).unwrap_or_default();
         let _ = x;
         let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();

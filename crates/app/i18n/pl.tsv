@@ -37,6 +37,12 @@ Abre un Word, un Excel o un PowerPoint	Otwórz plik programu Word, Excel lub Pow
 Abre {}	Otwórz {}
 Abrir archivo	Otwórz plik
 No hay documentos recientes	Brak ostatnich dokumentów
+el archivo está cortado: falta el final, y aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	plik jest obcięty: brakuje końca, a tutaj jest to, co udało się odczytać. Oryginał nie jest zmieniany: zapisz go pod inną nazwą
+No se ha guardado: el original está cortado y no se cambia, por si se le puede sacar algo más. Elige otro nombre	Nie zapisano: oryginał jest obcięty i nie jest zmieniany, na wypadek gdyby udało się odzyskać z niego więcej. Wybierz inną nazwę
+Vaciar la lista	Wyczyść listę
+El archivo está cortado y falta el final. Se guarda con otro nombre: el original no se cambia	Plik jest obcięty i brakuje końca. Zapisuje się go pod inną nazwą: oryginał nie jest zmieniany
+El archivo está cortado: le falta el final.	Plik jest obcięty: brakuje mu końca.
+¿Quitar todos menos los fijados?	Usunąć wszystkie oprócz przypiętych?
 Nuevo documento	Nowy dokument
 Nuevo libro	Nowy arkusz kalkulacyjny
 Pulsa Ctrl+O o arrastra aquí tus archivos	Naciśnij Ctrl+O lub przeciągnij tu pliki
@@ -187,7 +193,6 @@ Tamaño real	Rozmiar rzeczywisty
 Tipo de letra	Nazwa czcionki
 Todos los bordes	Wszystkie krawędzie
 Vertical	Pionowo
-{} filas × {} columnas	Wiersze: {} × kolumny: {}
 las páginas empiezan en 1	numeracja stron zaczyna się od 1
 no hay páginas	brak stron
 Aceptar	OK
@@ -1661,7 +1666,6 @@ no termina en	nie kończy się na
 o bien	lub
 y además	oraz
 Filtro estándar…	Filtr standardowy…
-Impresión de la hoja…	Drukowanie arkusza…
 Ajustar a páginas	Dopasuj do stron
 Columnas que se repiten	Kolumny do powtórzenia
 Escala	Skala
@@ -2525,8 +2529,10 @@ Viñeta	Punktor
 I, II, III…	I, II, III…
 i, ii, iii…	i, ii, iii…
 Atajos de teclado	Skróty klawiaturowe
+¿Usar también los atajos de teclado de Microsoft Office?	Czy używać także skrótów klawiszowych Microsoft Office?
+Por ejemplo, F12 guarda con otro nombre y Ctrl+F12 abre un archivo. Se cambian cuando quieras en Preferencias.	Na przykład F12 zapisuje pod inną nazwą, a Ctrl+F12 otwiera plik. Można je zmienić w dowolnej chwili w Preferencjach.
+Usarlos	Użyj
 Atajos de teclado…	Skróty klawiaturowe…
-Los atajos de teclado de LibreOffice	Skróty klawiaturowe LibreOffice
 Abrir los menús	Otwórz menu
 Buscar siguiente	Znajdź następne
 Cambiar mayúsculas y minúsculas	Zmień wielkość liter
@@ -4542,7 +4548,6 @@ parada	zatrzymana
 Raya ______	Linia ______
 {} copias	kopie: {}
 {} combinado.pdf	{} korespondencja.pdf
-{} registros, {} elegidos	rekordy: {}, wybrane: {}
 ele	litera l
 grado	stopień
 euro	euro
@@ -4632,7 +4637,6 @@ Cifras enteras como mínimo	Minimalna liczba cyfr całkowitych
 Contable	Księgowe
 Contable doble	Księgowe podwójne
 Ft	Ft
-Los que ya usa el libro	Już używane w skoroszycie
 Muy fino	Bardzo cienka
 Raya y dos puntos	Kreska i dwie kropki
 Rayas gruesas	Grube kreski
@@ -4669,6 +4673,15 @@ No se ha guardado: elige otra vez la contraseña	Nie zapisano: wybierz hasło po
 Imprimir los comentarios al final	Drukuj komentarze na końcu
 RustyOffice tiene abierto este archivo ({})	RustyOffice ma otwarty ten plik ({})
 RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	RustyOffice ma otwarty ten plik ({}): w tym czasie nie jest on zapisywany automatycznie
+Microsoft Office tiene abierto este archivo ({})	Microsoft Office ma otwarty ten plik ({})
+Microsoft Office tiene abierto este archivo ({}): mientras tanto no se guarda solo	Microsoft Office ma otwarty ten plik ({}): w tym czasie nie jest on zapisywany automatycznie
+Escribe para buscar	Pisz, aby wyszukać
+Fijar en la lista	Przypnij do listy
+Ningún documento reciente se llama así	Żaden ostatni dokument nie ma takiej nazwy
+Varias a la vez	Kilka naraz
+Abrir la carpeta que lo contiene	Otwórz folder zawierający
+Cerrar las demás	Zamknij pozostałe
+Copiar la ruta	Kopiuj ścieżkę
 Guardar como imagen…	Zapisz jako obraz…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Niektóre formaty warunkowe lub reguły sprawdzania poprawności są w zbyt wielu częściach: nie przeszły razem z komórkami.
 {} con fórmula	z formułą: {}
@@ -5082,7 +5095,6 @@ Añadido a cada línea	Dodane do każdego wiersza
 En francés, espacios de no separación ante : ; ! ? y en « »	W języku francuskim twarde spacje przed : ; ! ? oraz wewnątrz « »
 1 celda rellena. Con Ctrl+Z se quita	Wypełniono 1 komórkę. Ctrl+Z to cofa
 {} celdas rellenas. Con Ctrl+Z se quitan	Wypełnione komórki: {}. Ctrl+Z to cofa
-{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	Wypełnione komórki: {}; puste pozostają: {}, bo brakuje w nich tego, czego wymagają przykłady
 Aquí se ve su valor desde cualquier hoja	Tu widać ich wartość z każdego arkusza
 Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Każdy wiersz to formuła z kolejną obliczoną częścią. Wybierz wiersz, aby zobaczyć którą.
 Celdas vigiladas	Obserwowane komórki
@@ -5481,7 +5493,6 @@ Traer datos de {}	Importuj dane z {}
 Traer datos de HTML o XML	Importuj dane z HTML lub XML
 Traer datos de HTML o XML…	Importuj dane z HTML lub XML…
 Ya se está leyendo otro archivo	Trwa już odczyt innego pliku
-{}: {} filas y {} columnas	{}: wiersze: {}, kolumny: {}
 ¿Sobrescribir las celdas que hay al lado?	Nadpisać sąsiednie komórki?
 ¿Sobrescribir las celdas que ya están escritas?	Nadpisać zapisane już komórki?
 Se tarda demasiado en leer todos los archivos	Odczyt wszystkich plików trwa zbyt długo
@@ -5490,9 +5501,6 @@ Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Pole
 Se cambia cuando quieras en el menú Ver.	Można to zmienić w każdej chwili w menu Widok.
 Usar la cinta	Użyj wstążki
 Seguir con los menús	Pozostań przy menu
-¿Cambiar también los atajos de teclado?	Zmienić też skróty klawiszowe?
-Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Teraz są to skróty LibreOffice. Ze wstążką zwykle używa się Ctrl+G lub Ctrl+S do zapisu, Ctrl+N dla pogrubienia i Ctrl+K dla kursywy.
-Cambiarlos	Zmień
 Dejar los que hay	Zostaw obecne
 Signos de énfasis	Znaki wyróżnienia
 Punto debajo	Kropka pod spodem
@@ -5972,6 +5980,30 @@ Quitar la repetida	Usuń powtórzenie
 Corregir siempre ▸	Zawsze poprawiaj na ▸
 Cambiar todo	Zmień wszystkie
 {} palabras cambiadas	Zmienione słowa: {}
+{}, 1 carácter	{}, znaki: 1
+[1 forma]	[kształty: 1]
+1 forma	Kształty: 1
+1 palabra cambiada	Zmienione słowa: 1
+1 cambio sigue sin rechazar: {}	Zmiany nadal nieodrzucone: 1. {}
+Celdas rellenas: {}. Se quedan vacías porque les falta lo que piden los ejemplos: {}	Wypełnione komórki: {}. Puste, bo brakuje w nich tego, czego wymagają przykłady: {}
+Grabación guardada en 1 diapositiva	Nagranie zapisane na slajdach: 1
+Grabación guardada en 1 diapositiva, pero no en estas: {} ({})	Nagranie zapisane na slajdach: 1, ale nie na tych: {} ({})
+Grabación borrada de 1 diapositiva	Nagranie usunięte ze slajdów: 1
+Tiempos guardados en 1 diapositiva	Slajdy z zapisanymi czasami: 1
+1 celda con datos en esta	komórki z danymi w tym arkuszu: 1
+Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Wstawiono; niewidoczne tutaj elementy SVG (teksty, obrazy…): 1, są one zachowane w pliku
+Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar	Wstawiono; elementy SVG (teksty, obrazy…), których nie udało się zaimportować: 1
+1 fila cumple las condiciones	Liczba wierszy spełniających warunki: 1
+1 fila cumple los criterios	Wiersze spełniające kryteria: 1
+PDF de 1 página guardado en {}	Plik PDF (strony: 1) zapisano w {}
+Registros: {}, elegidos: {}	Rekordy: {}, wybrane: {}
+Exportado el vídeo {}, sin la voz de 1 diapositiva: no se ha podido leer	Wyeksportowano film {}, bez głosu z 1 slajdu: nie udało się go odczytać
+Y 1 firma más	Pozostałe podpisy: 1
+Y 1 firma más que no se comprueba	Pozostałe podpisy, które nie są sprawdzane: 1
+Exportada 1 diapositiva junto a {}	Wyeksportowane slajdy: 1, obok {}
+Exportada 1 página junto a {}	Wyeksportowane strony: 1, obok {}
+Marcado en 1 párrafo	Oznaczono akapity: 1
+1 archivo no se ha podido leer	Pliki, których nie udało się odczytać: 1
 Palabra repetida:	Powtórzone słowo:
 Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Zapisano, ale teraz nic nie jest poprawiane podczas pisania: jest to wyłączone w opcjach autokorekty
 Desde ahora, «{}» se corrige a «{}» al escribir	Od teraz „{}” jest podczas pisania poprawiane na „{}”
@@ -6014,3 +6046,181 @@ Siguiente zona editable	Następny obszar edytowalny
 Documento protegido: solo se puede cambiar lo que está marcado	Dokument chroniony: można zmieniać tylko to, co zaznaczone
 No hay ninguna zona editable: las hay en documentos protegidos que las marcan	Nie ma obszaru edytowalnego: występują w chronionych dokumentach, które je oznaczają
 Ese archivo es este mismo documento	Ten plik to ten sam dokument
+Alinear el texto en vertical	Wyrównaj tekst w pionie
+Alinear en el centro	Wyrównaj do środka
+Bordes interiores	Krawędzie wewnętrzne
+Color de resaltado del texto	Kolor wyróżnienia tekstu
+Columnas de texto	Kolumny tekstu
+Consola del presentador	Konsola prezentera
+Duración	Czas trwania
+Elige una forma con animación	Wybierz kształt z animacją
+Esta transición no tiene opciones	To przejście nie ma opcji
+Monitores	Monitory
+Mover antes	Przenieś wcześniej
+Mover después	Przenieś później
+No pasa sola	Nie przechodzi sam
+Opciones de efectos	Opcje efektu
+Pasar sola	Przejdź po
+Reproducir la narración	Odtwarzaj narrację
+Restablecer	Resetuj
+Restablecer la diapositiva	Resetuj slajd
+Rosa	Różowy
+Seleccionar columna	Zaznacz kolumnę
+Seleccionar fila	Zaznacz wiersz
+Seleccionar tabla	Zaznacz tabelę
+Sin resaltado	Bez wyróżnienia
+Sonido…	Dźwięk…
+Turquesa	Turkusowy
+Usar los tiempos	Użyj chronometrażu
+Insertar una tabla	Wstaw tabelę
+Insertar un gráfico	Wstaw wykres
+Insertar un diagrama	Wstaw diagram
+Insertar una imagen	Wstaw obraz
+Estilos de imagen	Style obrazu
+Borde de la imagen	Obramowanie obrazu
+Sombra y efectos	Cień i efekty
+Relleno claro	Jasne wypełnienie
+Borde blanco	Biały kontur
+Degradado con sombra	Gradient z cieniem
+Marco blanco	Biała ramka
+Rectángulo con sombra	Prostokąt z cieniem
+Marco negro	Czarna ramka
+Marco negro grueso	Gruba czarna ramka
+Redondeado con sombra	Zaokrąglony z cieniem
+Redondeado con reflejo	Zaokrąglony z odbiciem
+Elipse con marco	Owal w ramce
+Elipse de bordes suaves	Owal o miękkich krawędziach
+Dibujar a mano	Rysuj odręcznie
+Color del lápiz	Kolor pióra
+Arrastra sobre el texto para resaltarlo, o en cualquier otro sitio. Esc lo deja	Przeciągnij po tekście, aby go zakreślić, lub w innym miejscu. Esc kończy
+Arrastra para dibujar. Esc lo deja	Przeciągnij, aby rysować. Esc kończy
+Reemplazar fuente…	Zamień czcionkę…
+Reemplazar fuente	Zamień czcionkę
+Cambia en todas las páginas, y también en sus patrones y en el tema.	Zmienia się na wszystkich stronach, a także w ich wzorcach i w motywie.
+No hay ninguna fuente que cambiar	Nie ma żadnej czcionki do zmiany
+Elige una fuente distinta	Wybierz inną czcionkę
+Sitios cambiados: {}	Zmienione miejsca: {}
+Alinear con la diapositiva	Wyrównaj do slajdu
+Alinear con la página	Wyrównaj do strony
+Alinear entre sí	Wyrównaj względem siebie
+Cronología	Oś czasu
+Matriz	Macierz
+diagrama::Venn	Venn
+diagrama::Embudo	Lejek
+Diagrama de cronología	Diagram osi czasu
+Diagrama de matriz	Diagram macierzowy
+Diagrama de Venn	Diagram Venna
+Diagrama de embudo	Diagram lejkowy
+Estilo millares	Zapis dziesiętny z separatorem
+Más formatos de número…	Więcej formatów liczb…
+Al combinarlas queda una sola celda en cada fila.	Po scaleniu w każdym wierszu zostaje jedna komórka.
+Borde exterior grueso	Grube krawędzie zewnętrzne
+Borde inferior doble	Podwójna krawędź dolna
+Borde superior e inferior	Krawędź górna i dolna
+No hay celdas combinadas en la selección	W zaznaczeniu nie ma scalonych komórek
+No hay hipervínculos en la selección	W zaznaczeniu nie ma hiperłączy
+Borrar el filtro de esta columna	Wyczyść filtr tej kolumny
+Borrar el filtro de «{}»	Wyczyść filtr z „{}”
+Filtros de texto	Filtry tekstu
+Antes de…	Przed…
+Contiene…	Zawiera…
+Después de…	Po…
+Empieza por…	Zaczyna się od…
+Es igual a…	Równa się…
+Los mayores…	Największe…
+Mayor o igual que…	Większe lub równe…
+Menor o igual que…	Mniejsze lub równe…
+No contiene…	Nie zawiera…
+No es igual a…	Nie równa się…
+Termina en…	Kończy się na…
+Copia antes unas celdas de este libro	Najpierw skopiuj komórki z tego skoroszytu
+Pegar vínculo	Wklej łącze
+Borrar comentarios y notas	Wyczyść komentarze i notatki
+Borrar todo	Wyczyść wszystko
+Combinar cada fila	Scal każdy wiersz
+Combinar sin centrar	Scal bez wyśrodkowania
+Girar el texto hacia abajo	Obróć tekst w dół
+Girar el texto hacia arriba	Obróć tekst w górę
+Inclinado hacia abajo	Pochylenie w dół
+Letras una debajo de otra	Tekst pionowy
+Orientación del texto	Orientacja tekstu
+Pegar solo	Wklej tylko
+Quitar hipervínculos	Usuń hiperłącza
+Texto horizontal	Tekst poziomy
+Avanzadas	Zaawansowane
+Borrar el filtro	Wyczyść filtr
+Volver a aplicar	Zastosuj ponownie
+Científico  1,23E+03	Naukowe  1,23E+03
+Fracción  1/2	Ułamek  1/2
+Añadir una parte	Dodaj element
+Partes de la entrada	Elementy wpisu
+Cada entrada	Każdy wpis
+Cada entrada necesita al menos el texto, el número o la página	Każdy wpis musi mieć przynajmniej tekst, numer lub stronę
+El marcador «{}»	Zakładka „{}”
+Nivel que se cambia	Zmieniany poziom
+No se entiende «{}». Entre llaves van solo: {}	Nie rozpoznano „{}”. W nawiasach klamrowych mogą być tylko: {}
+Otro nuevo, donde está el cursor	Nowy, w miejscu kursora
+Qué recorre	Zakres
+Solo el capítulo en que está	Tylko rozdział, w którym się znajduje
+entrada::número	numer
+entrada::texto	tekst
+tabulación	tabulator
+página	strona
+Giro básico	Prosty obrót
+Bumerán	Bumerang
+Molinete	Wiatraczek
+Caer	Upadek
+Latigazo	Bicz
+Giro alrededor del centro	Obieg wokół środka
+Curva hacia abajo	Łuk w dół
+Voltereta	Salto
+Color complementario 2	Kolor dopełniający 2
+Color de contraste	Kolor kontrastowy
+Pulso de color	Impuls koloru
+Crecer con color	Powiększenie z kolorem
+Óvalo	Owal
+Triángulo invertido	Odwrócony trójkąt
+Cuadrado invertido	Odwrócony kwadrat
+Luna creciente	Półksiężyc
+Rizo	Pętla
+Muelle	Sprężyna
+Onda que se apaga	Gasnąca fala
+Latido	Bicie serca
+Botes a la izquierda	Odbicia w lewo
+Patrón de documentos…	Wzorzec materiałów informacyjnych…
+Patrón de documentos	Wzorzec materiałów informacyjnych
+Lo mismo que en las páginas de notas	To samo co na stronach notatek
+Se ve al imprimir varias diapositivas en cada hoja.	Widoczne przy drukowaniu kilku slajdów na arkuszu.
+Salto de sección continuo	Ciągły podział sekcji
+Salto de sección en página par	Podział sekcji na stronie parzystej
+Salto de sección en página impar	Podział sekcji na stronie nieparzystej
+Encabezado de la primera página	Główka pierwszej strony
+Pie de la primera página	Stopka pierwszej strony
+Encabezado de las páginas pares	Główka stron parzystych
+Pie de las páginas pares	Stopka stron parzystych
+Entra primero en el encabezado o en el pie, con un doble clic	Najpierw przejdź do główki lub stopki, klikając dwukrotnie
+Es la primera sección: no hay ninguna anterior	To pierwsza sekcja: nie ma poprzedniej
+igual que la anterior	taka sama jak poprzednia
+sección {}	sekcja {}
+Vincular a la sección anterior	Połącz z poprzednią sekcją
+Opciones de interlineado…	Opcje interlinii…
+Estimado/a {}:	Szanowna/y {},
+Las columnas de los datos no dicen cuál es cada una: pon los campos de uno en uno	Kolumny danych nie mówią, co zawierają: wstaw pola po kolei
+Bloque de direcciones	Blok adresu
+Línea de saludo	Wiersz pozdrowienia
+Márgenes moderados (1,9 cm a los lados)	Umiarkowane marginesy (1,9 cm po bokach)
+Modificar el estilo…	Modyfikuj styl…
+Todos los estilos	Wszystkie style
+Salto de sección en página siguiente	Podział sekcji na następnej stronie
+Número de columnas	Liczba kolumn
+Número de filas	Liczba wierszy
+Formato de los números de página	Format numerów stron
+Formato de los números de página…	Format numerów stron…
+Convertir textos en números	Konwertuj tekst na liczby
+No hay textos que digan un número en la selección	Żaden tekst w zaznaczeniu nie jest liczbą
+1 texto convertido en número	1 tekst przekonwertowany na liczbę
+{} textos convertidos en números	Teksty przekonwertowane na liczby: {}
+El libro no tiene comentarios	Skoroszyt nie ma komentarzy
+Todos los comentarios	Wszystkie komentarze
+Imprimir títulos y cuadrícula…	Drukuj tytuły i linie siatki…
+Los que usa el libro y los más usados	Z tego skoroszytu i najczęstsze

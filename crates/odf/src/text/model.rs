@@ -1068,7 +1068,9 @@ pub enum IndexKind {
     #[default]
     Alphabetical,
     /// Headings down to `levels` (0: none), these other styles with their level and what is marked for it.
-    Contents { levels: u8, links: bool, pages: bool, styles: Vec<(String, u8)>, marks: Option<ooxml::word_fields::TocMarks> },
+    /// With what each entry is made of, and the bookmark it keeps to: that of a chapter if it begins with
+    /// `toc_entry::CHAPTER`.
+    Contents { levels: u8, links: bool, pages: bool, styles: Vec<(String, u8)>, marks: Option<ooxml::word_fields::TocMarks>, entries: ooxml::toc_entry::Entries, within: Option<String> },
     /// The captions of a sequence.
     Figures(String),
     Bibliography,

@@ -4,6 +4,7 @@
 use super::*;
 use crate::ui::dialog::{Act, Open};
 use crate::ui::mail_merge::{Oc, What};
+use crate::ui::impress::at_hand::{self, AtHand};
 use crate::ui::measures;
 use crate::ui::writer_layout::Am;
 use document::edit::ParaChange;
@@ -30,6 +31,10 @@ pub(in crate::ui) enum Part {
     Preview,
     Finish,
     Generate(What),
+    /// The address and the greeting of a letter, and all of them to the printer.
+    Address,
+    Greeting,
+    PrintMerge,
     /// One of the designs of a presentation, by its place.
     Design(u8),
     /// To the header of the page or, with `true`, to its footer: they are written in their place.
@@ -54,6 +59,8 @@ pub(in crate::ui) enum Part {
     /// The usual sizes of a slide, and one of them.
     SlideSizes,
     SlideSize(u8),
+    /// What a transition, an effect and the slide show have, with its value in view.
+    Slides(AtHand),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(in crate::ui) enum Side {
@@ -181,19 +188,22 @@ impl App {
                 let v = self.merge_names().into_iter().take(200).enumerate().map(|(i, s)| op(s, "", Action::MailMerge(Oc::Insert(i as u16)))).collect();
                 self.open_menu(x, y, v);
             }
-            Part::Preview | Part::Record(_) | Part::Generate(_) => {
+            Part::Preview | Part::Record(_) | Part::Generate(_) | Part::Address | Part::Greeting | Part::PrintMerge => {
                 if self.merge_origin().is_none() {
                     return self.merge_cmd(Oc::Open);
                 }
                 return self.merge_cmd(match p {
                     Part::Record(d) => Oc::Record(d),
                     Part::Generate(q) => Oc::Generate(q),
+                    Part::Address => Oc::Address,
+                    Part::Greeting => Oc::Greeting,
+                    Part::PrintMerge => Oc::Print,
                     _ => Oc::Preview,
                 });
             }
             Part::Finish => {
                 let v = [("Documento", What::Document), ("PDF…", What::Pdf), ("PDF por registro…", What::Folder), ("Borradores de correo…", What::Mail)];
-                self.open_menu(x, y, v.into_iter().map(|(s, q)| op(s, "", part(Part::Generate(q)))).collect());
+                self.open_menu(x, y, v.into_iter().map(|(s, q)| op(s, "", part(Part::Generate(q)))).chain([op("Imprimir…", "", part(Part::PrintMerge))]).collect());
             }
             Part::Design(i) => self.use_design(i as usize),
             Part::SlideSizes => {
@@ -272,6 +282,7 @@ impl App {
             Part::NoRules(all) => self.remove_rules(all),
             Part::Total(k) => self.sheet_total(TOTALS.get(k as usize)?),
             Part::SlideSize(i) => self.put_slide_size(i as usize),
+            Part::Slides(a) => self.at_hand_op(a),
         }
         None
     }
@@ -318,5 +329,9 @@ impl App {
 }
 /// It opens a list under it.
 pub(super) fn drops(p: Part) -> bool {
-    matches!(p, Part::Margins | Part::Turned | Part::Paper | Part::Columns | Part::Fit | Part::Measure(_) | Part::Fields | Part::Finish | Part::SlideSizes | Part::Borders | Part::Rules)
+    matches!(p, Part::Margins | Part::Turned | Part::Paper | Part::Columns | Part::Fit | Part::Measure(_) | Part::Fields | Part::Finish | Part::SlideSizes | Part::Borders | Part::Rules) || matches!(p, Part::Slides(a) if at_hand::drops(a))
+}
+/// It says whether it is on with a box, as in a dialog.
+pub(super) fn ticks(p: Part) -> bool {
+    matches!(p, Part::TablePart(_)) || matches!(p, Part::Slides(a) if at_hand::ticks(a))
 }

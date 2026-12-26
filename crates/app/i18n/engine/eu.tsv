@@ -1411,3 +1411,14 @@ Los filtros como «este mes» o «por encima de la media» se guardan, pero otro
 Los enlaces de hojas enteras con otro archivo y los enlaces DDE no se guardan: quedan sus últimos valores.	Orri osoen estekak beste fitxategi batekin eta DDE estekak ez dira gordetzen: azken balioak geratzen dira.
 La consolidación, los subtotales automáticos y los rangos de etiquetas no se guardan: quedan sus resultados.	Bateratzea, guztizko partzial automatikoak eta etiketa-barrutiak ez dira gordetzen: emaitzak geratzen dira.
 El documento repite demasiadas veces lo que solo conoce su formato original: una parte no se guarda.	Dokumentuak gehiegitan errepikatzen du jatorrizko formatuak bakarrik ezagutzen duena: zati bat ez da gordetzen.
+la diapositiva no tiene diseño	diapositibak ez du diseinurik
+ese estilo no existe	estilo hori ez dago
+Esa fuente no está en la presentación	Letra-tipo hori ez dago aurkezpenean
+Selecciona varias columnas para combinar cada fila	Hautatu hainbat zutabe errenkada bakoitza batzeko
+el índice comparte párrafo con otro texto: sepáralo antes de cambiar lo que lleva cada entrada	aurkibideak beste testu batekin partekatzen du paragrafoa: bereizi ezazu sarrera bakoitzak daramana aldatu aurretik
+ese índice ya no está	aurkibide hori ez dago jada
+pon el cursor en un capítulo, debajo de un título de primer nivel	jarri kurtsorea kapitulu batean, lehen mailako izenburu baten azpian
+El índice limitado a un marcador se guarda en ODT como índice de su capítulo.	Laster-marka batera mugatutako aurkibidea bere kapituluaren aurkibide gisa gordetzen da ODTn.
+elige en cuántas columnas o filas se divide	aukeratu zenbat zutabe edo errenkadatan zatituko den
+esa celda no se puede dividir en más filas de las que tiene combinadas	gelaxka hori ezin da zatitu konbinatuta dituen baino errenkada gehiagotan
+esa celda es demasiado estrecha para tantas columnas	gelaxka hori estuegia da hainbeste zutabetarako

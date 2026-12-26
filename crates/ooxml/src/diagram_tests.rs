@@ -46,7 +46,8 @@ fn nothing_leaves_its_box_nor_covers_another() {
                     if kind == Kind::Pyramid {
                         continue;
                     }
-                    for c in &boxes[..k] {
+                    let said = |k: usize| !l.plan.parts[k].items.is_empty();
+                    for c in boxes[..k].iter().enumerate().filter(|c| said(c.0) && said(k)).map(|c| c.1) {
                         let apart = b[0] >= c[0] + c[2] - 0.01 || c[0] >= b[0] + b[2] - 0.01 || b[1] >= c[1] + c[3] - 0.01 || c[1] >= b[1] + b[3] - 0.01;
                         assert!(apart, "{kind:?} {b:?} {c:?} {size:?} {} items", d.items.len());
                     }
@@ -126,6 +127,17 @@ fn how_they_are_laid_out() {
     assert_eq!((l.len(), l[4].1 .0), (5, 0));
     let (b, _) = plan(Kind::Pyramid, "One\nTwo\nThree");
     assert!(b[0][2] < b[1][2] && b[1][2] < b[2][2]);
+    // The arrow, then each mark with its text: above, below and above.
+    let (b, l) = plan(Kind::Timeline, "One\nTwo\nThree");
+    assert!(b[2][1] < b[0][1] && b[4][1] > b[0][1] && b[6][1] < b[0][1] && b[1][0] < b[3][0] && b[3][0] < b[5][0], "{b:?}");
+    assert!(l.contains(&((4, 0), (3, 2))), "{l:?}");
+    let (b, _) = plan(Kind::Matrix, "One\nTwo\nThree\nFour");
+    assert!(b[0][1] == b[1][1] && b[2][1] == b[3][1] && b[0][0] == b[2][0] && b[0][1] < b[2][1]);
+    // Two circles share a part, and no text is in it.
+    let (b, _) = plan(Kind::Venn, "One\nTwo");
+    assert!(b[1][0] < b[0][0] + b[0][2] && b[2][0] + b[2][2] <= b[1][0] && b[3][0] >= b[0][0] + b[0][2], "{b:?}");
+    let (b, _) = plan(Kind::Funnel, "One\nTwo\nThree");
+    assert!(b[0][2] > b[2][2] && b[2][2] > b[4][2]);
 }
 #[test]
 fn the_same_letters_everywhere() {

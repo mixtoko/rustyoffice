@@ -1,0 +1,196 @@
+# What other programs call our orders, to find them in Find a Command: each order by its name in
+# crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
+# nor accents matter. What is under =all is for the four programs.
+=all
+Letters(Brush)	copia formato; pennello; clona formattazione
+PasteValues	incolla valori; trasponi; opzioni incolla
+Print	anteprima di stampa; stampante; stampa selezione; stampa fronte retro
+ExportPdf	salva come pdf; crea pdf; converti in pdf
+Password(SaveAs)	crittografa con password; proteggi con password
+Common(Preferences)	opzioni; impostazioni; lingua dell'interfaccia; nome utente; salvataggio automatico; carattere predefinito; unità di misura
+MyBars(Open(Quick))	personalizza barra multifunzione; barra di accesso rapido; barre degli strumenti
+Herr(SpecialChars)	inserisci simbolo; simboli
+Shared(Diagram)	smartart; organigramma
+Shared(Fontwork)	wordart; effetti testo
+Shared(File(Versions))	cronologia versioni; versioni precedenti
+Herr(Properties)	informazioni sul documento; autore; metadati
+SaveAs	rinomina; cambia tipo di file; salva in un altro formato; esporta
+Shared(File(SaveCopy))	salva una copia; duplica file
+Shared(File(Lighter))	comprimi immagini; riduci dimensione file
+Shared(File(Reload))	ripristina; ignora modifiche
+Shared(Mail)	condividi; invia come allegato; posta elettronica
+RecentMenu(false)	file recenti; apri recenti
+Common(Templates)	nuovo da modello; gestione modelli
+Keys(Change)	personalizza tastiera; personalizza scorciatoie
+Keys(Help)	tasti di scelta rapida; scorciatoie da tastiera
+Spell(Check)	controllo ortografia e grammatica; correttore ortografico; revisione
+Spell(AutocorrectOptions)	correzione automatica; virgolette tipografiche; formattazione automatica
+Spell(LangMenu)	lingua di correzione; imposta lingua
+Spell(Dictionaries)	installa dizionario
+Find	ricerca; trova testo; riquadro di spostamento
+Keys(Replace)	trova e sostituisci
+Shared(Repeat)	ripeti ultima azione
+Windows(New)	affianca; due finestre
+Theme	modalità scura; modalità chiara; tema nero
+Shared(FullScreen)	nascondi barre; nascondi barra multifunzione
+Ribbon(Use(true))	interfaccia a schede; mostra barra multifunzione
+Help(Guide)	manuale; guida utente; esercitazione
+Help(About)	versione; informazioni sul prodotto
+Dialog(Open(Picture))	inserisci immagine; immagine da file
+Signing(ExportSigned)	firma digitale; firma documento; certificato
+=calc
+Dialog(Calc(More(Quick(Merge { rows: true }))))	unisci attraverso; unisci righe
+Habit(PasteOnly(0))	incolla valori; incolla senza formule
+Indent(1)	aumenta rientro; rientro
+Indent(-1)	riduci rientro; diminuisci rientro
+Dialog(Calc(More(Quick(Turn(45)))))	angolo antiorario; testo diagonale
+Data(Tool(AllRows))	cancella filtro; mostra tutto; rimuovi filtro
+Freeze	blocca riquadri; blocca righe e colonne
+Dialog(Calc(Cells(FreezeFirst(true))))	blocca riga superiore; blocca intestazioni
+Merge	unisci e centra; unisci celle; dividi celle; separa celle
+WrapText	testo a capo; manda a capo il testo
+Dialog(Calc(Cells(Optimal(false))))	adatta larghezza colonne; larghezza ottimale
+Dialog(Calc(Cells(Optimal(true))))	adatta altezza righe; altezza ottimale
+Hide(true, false)	scopri righe; mostra righe nascoste
+Hide(false, false)	scopri colonne; mostra colonne nascoste
+Dialog(Open(ShowSheets))	scopri foglio; mostra foglio
+Dialog(Open(SheetPrint))	stampa titoli; righe da ripetere in alto; ripeti righe
+Dialog(DoSheet(Area(true)))	imposta area di stampa; stampa selezione
+Ribbon(Part(Fit))	adatta alla pagina; adatta tutte le colonne in una pagina
+Ribbon(Part(Turned))	orizzontale; verticale; orientamento pagina
+Data(Tool(BreakView))	anteprima interruzioni di pagina
+Dialog(Open(Format))	rientro; aumenta rientro; orientamento testo; ruota testo; formato personalizzato; separatore migliaia
+FormatMenu	formato valuta; formato data; formato testo; formato contabilità
+Dialog(Open(Conditional))	gestisci regole; gestione regole formattazione condizionale
+Ribbon(Part(Rules))	regole evidenziazione celle; barre dei dati; scale di colori; set di icone; valori duplicati
+Data(Tool(Table(0)))	crea tabella; formatta come tabella; inserisci tabella; area di database
+Filter	filtro automatico; aggiungi filtro; togli filtro
+Data(Tool(Menu(Filter)))	cancella filtro; riapplica filtro; filtro avanzato; filtro speciale; ripristina filtro
+Dialog(Open(Sort))	ordinamento personalizzato; ordina per più colonne; ordina per colore
+Sort(false)	ordina dalla a alla z; ordinamento crescente; ordine alfabetico
+Sort(true)	ordina dalla z alla a; ordinamento decrescente
+Dialog(Open(Validation))	convalida dati; elenco a discesa; menu a tendina; validità
+Dialog(Open(Duplicates))	rimuovi duplicati; elimina doppioni
+Data(ImportCsv)	recupera dati; da testo o csv; dati esterni; importa testo
+Data(FromFile)	da web; tabella html; collegamento a dati esterni
+Data(GoalSeek)	ricerca obiettivo; analisi di simulazione
+Data(Tool(Menu(Compute)))	risolutore; tabella dati; gestione scenari; operazioni multiple; consolida
+Data(Tool(Menu(Trace)))	verifica formule; controllo errori; finestra controllo celle; valuta formula; detective
+Dialog(Open(Names))	gestione nomi; definisci nome; intervalli denominati
+Dialog(Calc(More(Titles)))	crea da selezione
+Dialog(Open(FunctionWizard))	inserisci funzione; formule; elenco funzioni
+Data(Advised)	inserisci grafico; grafico a torta; grafico a barre; grafico a linee; istogramma
+Ribbon(Chart(Elements))	linea di tendenza; etichette dati; titolo del grafico; legenda; barre di errore
+Ribbon(Chart(Page(3)))	asse secondario; scala dell'asse; opzioni asse
+Data(Pivot)	tabella pivot; inserisci tabella pivot; tabella incrociata
+Data(Refresh)	aggiorna tabella pivot
+Sum	somma automatica; totale
+Dialog(Calc(Cells(Formulas)))	mostra formule
+Dialog(Calc(Cells(Recalculate)))	calcola ora; ricalcola
+Dialog(Calc(Cells(Calculation)))	calcolo manuale; calcolo iterativo; riferimento circolare; iterazioni
+Dialog(Calc(More(Special)))	vai a formato speciale; celle vuote; celle visibili
+Dialog(Calc(More(Clear)))	cancella tutto; cancella formati; cancella commenti; elimina contenuti
+Dialog(Calc(Cells(Series)))	serie di riempimento; riempimento automatico; numera righe
+Dialog(Open(Protect(Some(0))))	proteggi foglio; blocca celle
+OpenHeaderFooter(false)	intestazione e piè di pagina; numero di pagina
+NewSheet	nuovo foglio; inserisci foglio
+Data(Tool(Slicers))	filtro dei dati; inserisci filtro dati
+Data(Tool(Menu(Sparklines)))	sparkline; grafico in una cella
+Dialog(Open(Columns))	testo in colonne; dividi testo; dividi colonna
+Dialog(Calc(Changes(Record)))	revisioni; evidenzia modifiche
+Data(Group(true))	raggruppa righe; struttura; raggruppa
+BordersMenu	bordi celle; linee delle celle
+Dialog(Calc(More(Show(Gridlines))))	togli griglia; nascondi griglia
+=writer
+MenuColor(true)	evidenziare; evidenziatore; colore evidenziatore testo
+Writer(Paragraph)	rientro; rientro sporgente; rientro prima riga; spaziatura; mantieni con il successivo
+LineSpacingMenu	interlinea doppia; spaziatura linee e paragrafi; interlinea singola
+WriterLayout(Navigator)	riquadro di spostamento; struttura del documento; mappa documento
+WriterLayout(Tool(Colors))	tema; temi; set di stili; formattazione documento; tipi di carattere del tema
+WriterLayout(Contents)	sommario; indice; indice generale
+WriterLayout(FiguresIndex)	indice delle figure; indice delle tabelle
+WriterLayout(Reference)	riferimento incrociato
+WriterLayout(Citation)	bibliografia; apa; fonti; inserisci citazione
+WriterLayout(Legend)	didascalia; inserisci didascalia
+Writer(Note(false))	nota a piè di pagina
+Writer(Track)	revisioni; rileva modifiche; registra modifiche
+Writer(Compare(Combine))	unisci documenti; combina revisioni
+WriterLayout(Protect)	limita modifica; sola lettura
+MailMerge(Open)	stampa unione; lettere tipo; lettere
+WriterLayout(PageFormat)	imposta pagina; stile di pagina; rilegatura; formato carta
+WriterLayout(PageNumbers)	inizia numerazione da; numeri romani
+Ribbon(Part(Turned))	orizzontale; verticale; orientamento pagina
+WriterLayout(TurnPage)	una sola pagina orizzontale
+Writer(DifferentFirst)	diversi per la prima pagina
+Ribbon(Part(PageNumber(true)))	numeri di pagina; numerare le pagine
+Writer(SectionBreak)	nuova sezione; interruzione manuale
+WriterLayout(AutoText)	glossario; parti rapide; blocchi predefiniti
+WriterLayout(Thesaurus)	sinonimi; thesaurus
+Shared(Aloud(Read))	leggi ad alta voce
+WriterLayout(TabStops)	tabulazioni; punti di riempimento
+Letters(Dialog)	tipo di carattere; formato carattere; spaziatura caratteri
+Shared(Form(Menu))	controlli contenuto; sviluppo; casella di controllo; modulo
+WriterLayout(Marks)	caratteri non stampabili; mostra tutto; segni di paragrafo
+WriterLayout(PageColorMenu)	sfondo pagina
+WriterLayout(Fill)	sfondo; riempimento
+Ribbon(Part(Borders))	bordi e sfondo; riquadro
+TableMenu	griglia; nuova tabella
+WriterLayout(TextToTable)	converti testo in tabella
+WriterLayout(WrapMenu)	disponi testo; davanti al testo; dietro al testo; in linea con il testo
+StylesMenu	raccolta stili; titolo 1
+Letters(Caps)	maiuscole/minuscole; tutto maiuscolo
+=impress
+Ribbon(Part(Slides(Show(0))))	visualizzazione relatore; due schermi
+Print	stampati; stampare le note; diapositive per pagina
+Shared(ToDiagram)	converti in smartart
+Impress(Master(BackgroundMenu))	formato sfondo; stili sfondo; colore di sfondo; immagine di sfondo
+Ribbon(Part(SlideSizes))	widescreen; 16:9; 4:3; formato diapositiva; imposta pagina
+Impress(Master(Designs))	temi; tema; modelli struttura; schemi
+Impress(Master(Colors))	varianti; colori tema; tipi di carattere tema
+Impress(Extra(Obj(Object(Pane))))	riquadro di selezione; navigatore; nascondere oggetto
+Impress(Extra(Obj(Object(Properties))))	formato forma; effetti forma; ombreggiatura; riflesso; alone; testo alternativo; altezza e larghezza
+Impress(Extra(Obj(Object(Style))))	stili forma; stili veloci
+Shared(Recolor)	rimuovi sfondo; imposta colore trasparente
+Shared(File(Lighter))	comprimi immagini; ridurre dimensioni file
+Impress(Extra(Obj(Deck(Import))))	riutilizza diapositive; inserire diapositive da file; unire presentazioni
+Impress(Extra(Obj(ClickAction)))	pulsanti di azione; interazione; collegamento a una diapositiva
+Impress(Extra(InsertMedia))	inserire video; inserire musica; suono; filmato
+Impress(Extra(Rehearse))	prova intervalli; presentazione cronometrata
+Impress(Master(Video))	crea un video; salva come video; mp4
+Impress(ExportPng)	salva come immagine; salva come jpg
+Impress(Master(Footer))	numero diapositiva; intestazione e piè di pagina; data e ora
+Ribbon(Part(Slides(Anchors)))	allinea testo; ancoraggio del testo
+Impress(Extra(Obj(Crop)))	ritaglia in base a forma; proporzioni
+Impress(Extra(AnimationPane))	riquadro animazione; animazione personalizzata; rimuovere animazione
+Impress(TransitionMenu)	cambio diapositiva; effetto tra diapositive
+Impress(Extra(ShowSettings))	imposta presentazione; ciclo continuo; chiosco
+Present	dall'inizio; avvia presentazione
+Impress(Mode(3))	visualizzazione struttura
+LineSpacingMenu	interlinea; spazio tra paragrafi
+Ribbon(Part(Slides(Pen(1))))	evidenziatore; evidenziare un pdf; annotare
+Ribbon(Part(Slides(Pen(0))))	penna; input penna; scarabocchio; disegnare; annotare
+Ribbon(Part(Slides(Looks(false))))	stili veloci; raccolta stili
+Ribbon(Part(Slides(Looks(true))))	cornice immagine; effetti immagine
+Ribbon(Part(Slides(SwapFont)))	sostituisci tipi di carattere; cambiare tutti i caratteri
+=draw
+Shared(ToDiagram)	converti in smartart
+Impress(Master(BackgroundMenu))	formato sfondo; stili sfondo; colore di sfondo; immagine di sfondo
+Impress(Master(Colors))	varianti; colori tema; tipi di carattere tema
+Impress(Extra(Obj(Object(Pane))))	riquadro di selezione; navigatore; nascondere oggetto
+Impress(Extra(Obj(Object(Properties))))	formato forma; effetti forma; ombreggiatura; riflesso; alone; testo alternativo; altezza e larghezza
+Impress(Extra(Obj(Object(Style))))	stili forma; stili veloci
+Shared(Recolor)	rimuovi sfondo; imposta colore trasparente
+Shared(File(Lighter))	comprimi immagini; ridurre dimensioni file
+Impress(Extra(Obj(ClickAction)))	pulsanti di azione; interazione; collegamento a una diapositiva
+Impress(Extra(InsertMedia))	inserire video; inserire musica; suono; filmato
+Ribbon(Part(Slides(Anchors)))	allinea testo; ancoraggio del testo
+Impress(Extra(Obj(Crop)))	ritaglia in base a forma; proporzioni
+LineSpacingMenu	interlinea; spazio tra paragrafi
+>Insertar/Conector	connettori; linea tra forme; diagramma di flusso
+Impress(Drawing(Tool(PageDialog)))	dimensioni pagina; formato carta; orientamento; margini; manifesto; a3
+WriterLayout(Redact(Drag))	oscurare dati; oscuramento
+Ribbon(Part(Slides(Pen(1))))	evidenziatore; evidenziare un pdf; annotare
+Ribbon(Part(Slides(Pen(0))))	penna; input penna; scarabocchio; disegnare; annotare
+Ribbon(Part(Slides(Looks(false))))	stili veloci; raccolta stili
+Ribbon(Part(Slides(Looks(true))))	cornice immagine; effetti immagine
+Ribbon(Part(Slides(SwapFont)))	sostituisci tipi di carattere; cambiare tutti i caratteri

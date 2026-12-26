@@ -21,6 +21,7 @@ enum Button {
     Open,
     Row(usize),
     Remove(usize),
+    Pin(usize),
     /// The donate link at the bottom of the panel.
     Donate,
     Warning(support::Piece),
@@ -30,7 +31,13 @@ pub struct Launcher {
     fonts: Fonts,
     painter: Painter,
     dark: bool,
+    /// The pinned ones first.
     list: Vec<Recent>,
+    /// How many of them are pinned.
+    pinned: usize,
+    /// What was typed to look for one, and the places in `list` of those that have it: the rows.
+    query: String,
+    rows: Vec<usize>,
     /// Whether each one is still in place; empty while it is being checked.
     exists: Vec<bool>,
     areas: Vec<(Rect, Button)>,
@@ -54,9 +61,13 @@ pub struct Launcher {
 
 impl Launcher {
     pub fn new(sender: EventSender, dark: bool) -> Launcher {
-        Launcher::with_list(sender, dark, recent::read())
+        Launcher::with_list(sender, dark, recent::read(), recent::pinned())
     }
-    fn with_list(sender: EventSender, dark: bool, list: Vec<Recent>) -> Launcher {
+    fn with_list(sender: EventSender, dark: bool, mut list: Vec<Recent>, pins: Vec<PathBuf>) -> Launcher {
+        // They stay however many others have been opened since.
+        let pinned = pins.len();
+        let first: Vec<Recent> = pins.into_iter().map(|path| list.iter().position(|r| r.path == path).map(|i| list.remove(i)).unwrap_or(Recent { path, when_text: 0 })).collect();
+        list.splice(0..0, first);
         // Checking whether they exist can take a while (network drives): in another thread.
         let paths: Vec<PathBuf> = list.iter().map(|r| r.path.clone()).collect();
         let em = sender;
@@ -65,7 +76,10 @@ impl Launcher {
             fonts: Fonts::default(),
             painter: Painter::default(),
             dark,
+            rows: (0..list.len()).collect(),
             list,
+            pinned,
+            query: String::new(),
             exists: vec![],
             areas: vec![],
             mouse: (-1., -1.),
@@ -124,6 +138,7 @@ impl Launcher {
             }
             Button::Row(i) => {
                 self.selected = Some(i);
+                let i = *self.rows.get(i)?;
                 let r = self.list.get(i)?.path.clone();
                 if !r.is_file() {
                     if let Some(e) = self.exists.get_mut(i) {
@@ -135,17 +150,65 @@ impl Launcher {
                 self.distribute(vec![r])
             }
             Button::Remove(i) => {
-                if i < self.list.len() {
-                    let r = self.list.remove(i);
-                    if i < self.exists.len() {
-                        self.exists.remove(i);
-                    }
-                    self.selected = self.selected.filter(|_| !self.list.is_empty()).map(|e| e.min(self.list.len() - 1));
-                    std::thread::spawn(move || recent::remove(&r.path));
+                let i = *self.rows.get(i)?;
+                let r = self.list.remove(i);
+                if i < self.exists.len() {
+                    self.exists.remove(i);
                 }
+                let pinned = i < self.pinned;
+                self.pinned -= pinned as usize;
+                self.look();
+                std::thread::spawn(move || {
+                    recent::remove(&r.path);
+                    if pinned {
+                        recent::pin(&r.path, false);
+                    }
+                });
+                None
+            }
+            Button::Pin(i) => {
+                let i = *self.rows.get(i)?;
+                let on = i >= self.pinned;
+                if on && self.pinned >= recent::MAX_PINNED {
+                    return None;
+                }
+                // Last of the pinned ones, or first of the others.
+                let to = if on { self.pinned } else { self.pinned - 1 };
+                let r = self.list.remove(i);
+                let path = r.path.clone();
+                self.list.insert(to, r);
+                if i < self.exists.len() {
+                    let e = self.exists.remove(i);
+                    self.exists.insert(to, e);
+                }
+                self.pinned = if on { self.pinned + 1 } else { self.pinned - 1 };
+                self.look();
+                self.selected = self.rows.iter().position(|k| *k == to);
+                std::thread::spawn(move || recent::pin(&path, on));
                 None
             }
         }
+    }
+    /// The rows: those with all the words that have been typed, in the name or in the folder.
+    fn look(&mut self) {
+        let words: Vec<String> = self.query.split_whitespace().map(crate::ui::fold).collect();
+        self.rows = (0..self.list.len())
+            .filter(|&i| {
+                let r = &self.list[i];
+                let s = crate::ui::fold(&format!("{} {}", r.path.file_name().unwrap_or_default().to_string_lossy(), recent::folder(&r.path)));
+                words.iter().all(|w| s.contains(w.as_str()))
+            })
+            .collect();
+        self.selected = self.selected.filter(|_| !self.rows.is_empty()).map(|e| e.min(self.rows.len() - 1));
+        self.clamp_scroll();
+    }
+    /// Looks for something else.
+    fn ask(&mut self, change: impl FnOnce(&mut String)) {
+        change(&mut self.query);
+        (self.note, self.focus, self.down) = (None, None, 0.);
+        self.look();
+        // Enter opens the first.
+        self.selected = (!self.query.trim().is_empty() && !self.rows.is_empty()).then_some(0);
     }
     fn area(&self, x: f32, y: f32) -> Option<Button> {
         self.areas.iter().rev().find(|z| inside(z.0, x, y)).map(|z| z.1)
@@ -159,7 +222,7 @@ impl Launcher {
         }
     }
     fn clamp_scroll(&mut self) {
-        let max = (self.list.len() as f32 * ROW_H - self.list_height).max(0.);
+        let max = (self.rows.len() as f32 * ROW_H - self.list_height).max(0.);
         self.down = self.down.clamp(0., max);
     }
 
@@ -283,6 +346,32 @@ impl Launcher {
         self.areas.push((c, Button::Donate));
     }
 
+    /// What is typed looks for a document: there is nowhere else to write here.
+    fn search_box(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
+        let title = self.width("Recientes", 17.) * 1.1;
+        let w = (aw - PANEL - 24. - title - 40.).min(230.);
+        if w < 80. {
+            return;
+        }
+        let (x, y) = (aw - 20. - w, 18.);
+        o.push(Command::Rect { x, y, w, h: 28., color: t.field });
+        o.extend(render::frame(x, y, w, 28., 1., if self.query.is_empty() { t.line } else { t.accent }));
+        if self.query.is_empty() {
+            self.label(o, "Escribe para buscar", x + 9., y + 14., 13., t.muted, false);
+            return;
+        }
+        // The end of what is written, where the next letter goes.
+        let face = self.fonts.find("Carlito", false, false);
+        let mut s = self.query.as_str();
+        while self.fonts.width(&face, s) * SIZE > w - 20. {
+            let mut c = s.chars();
+            c.next();
+            s = c.as_str();
+        }
+        let s = s.to_string();
+        let a = self.raw_label(o, &s, x + 9., y + 14., SIZE, t.text, false);
+        o.push(Command::Rect { x: x + 10. + a, y: y + 6., w: 1.2, h: 16., color: t.text });
+    }
     fn list(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let x0 = PANEL;
         let w = aw - x0;
@@ -291,8 +380,11 @@ impl Launcher {
         let footer = if self.note.is_some() { 34. } else { 0. };
         self.list_height = (ah - LIST_TOP - footer).max(0.);
         self.clamp_scroll();
-        if self.list.is_empty() {
-            let s = "Aquí saldrán los documentos que abras";
+        if !self.list.is_empty() {
+            self.search_box(o, aw, t);
+        }
+        if self.rows.is_empty() {
+            let s = if self.list.is_empty() { "Aquí saldrán los documentos que abras" } else { "Ningún documento reciente se llama así" };
             // In several lines if it does not fit, in the narrowest window.
             let mut lines = vec![String::new()];
             for word in crate::lang::tr(s).split_whitespace() {
@@ -314,7 +406,7 @@ impl Launcher {
         o.push(Command::Clip { x: x0, y: LIST_TOP, w, h: self.list_height });
         let first_line = (self.down / ROW_H) as usize;
         let how_many = (self.list_height / ROW_H).ceil() as usize + 1;
-        for i in first_line..(first_line + how_many).min(self.list.len()) {
+        for i in first_line..(first_line + how_many).min(self.rows.len()) {
             let y = LIST_TOP + i as f32 * ROW_H - self.down;
             let c = [x0 + 8., y, w - 16., ROW_H - 2.];
             let over = inside(c, self.mouse.0, self.mouse.1) && self.mouse.1 >= LIST_TOP && self.mouse.1 < LIST_TOP + self.list_height;
@@ -323,8 +415,9 @@ impl Launcher {
             } else if over {
                 o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
             }
-            let r = self.list[i].clone();
-            let present = self.exists(i);
+            let k = self.rows[i];
+            let r = self.list[k].clone();
+            let (present, pinned) = (self.exists(k), k < self.pinned);
             let k = Component::from_extension(&r.path);
             match k {
                 Some(k) => icon(o, k, x0 + 22., y + 12., 26.),
@@ -334,15 +427,16 @@ impl Launcher {
                 // Dimmed: the icon sits behind a veil of the background colour.
                 o.push(Command::Overlay { x: x0 + 20., y: y + 10., w: 30., h: 30., color: t.field, alpha: 0.6 });
             }
-            let date = recent::local_date(r.when_text);
+            let date = if r.when_text == 0 { String::new() } else { recent::local_date(r.when_text) };
             let face = self.fonts.find("Carlito", false, false);
             let wf = self.fonts.width(&face, &date) * 12.5;
-            let right_side = x0 + w - 24.;
+            let edge = x0 + w - 20.;
+            let right_side = edge - 28.;
             let name = r.path.file_name().map_or_else(|| r.path.display().to_string(), |n| n.to_string_lossy().into_owned());
             let stub = (right_side - wf - 16. - (x0 + 62.)).max(10.);
             self.clipped_name(o, &name, x0 + 62., y + 18., stub, 15., if present { t.text } else { t.muted });
             let place = if present { recent::folder(&r.path) } else { trf!("No está · {}", recent::folder(&r.path)) };
-            self.clipped(o, &place, x0 + 62., y + 36., stub, 12.5, t.muted, false);
+            self.clipped_name(o, &place, x0 + 62., y + 36., stub, 12.5, t.muted);
             if over || self.selected == Some(i) {
                 // To remove it from the list.
                 let q = [right_side - 24., y + (ROW_H - 2.) / 2. - 12., 24., 24.];
@@ -356,19 +450,27 @@ impl Launcher {
                 self.raw_label(o, &date, right_side - wf, y + 26., 12.5, t.muted, false);
                 self.areas.push((c, Button::Row(i)));
             }
+            if pinned || over || self.selected == Some(i) {
+                let q = [edge - 24., y + (ROW_H - 2.) / 2. - 12., 24., 24.];
+                if inside(q, self.mouse.0, self.mouse.1) {
+                    o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.line });
+                }
+                pin(o, q[0] + 12., q[1] + 11., if pinned { t.accent } else { t.muted });
+                self.areas.push((q, Button::Pin(i)));
+            }
         }
         o.push(Command::EndClip);
         // What sticks out of the list cannot be clicked.
         let end = LIST_TOP + self.list_height;
         self.areas.retain_mut(|(c, b)| {
-            if matches!(b, Button::Row(_) | Button::Remove(_)) {
+            if matches!(b, Button::Row(_) | Button::Remove(_) | Button::Pin(_)) {
                 let low = (c[1] + c[3]).min(end);
                 c[1] = c[1].max(LIST_TOP);
                 c[3] = low - c[1];
             }
             c[3] > 0.
         });
-        let total = self.list.len() as f32 * ROW_H;
+        let total = self.rows.len() as f32 * ROW_H;
         if total > self.list_height {
             let g = (self.list_height / total * self.list_height).max(24.);
             let p = self.down / (total - self.list_height) * (self.list_height - g);
@@ -445,6 +547,11 @@ fn gear(o: &mut Vec<Command>, x: f32, y: f32, k: f32) {
 fn folder(o: &mut Vec<Command>, x: f32, y: f32, s: f32, color: u32) {
     let k = s / 24.;
     o.push(Command::Polygon { points: vec![(x + 2. * k, y + 5. * k), (x + 9. * k, y + 5. * k), (x + 11. * k, y + 7. * k), (x + 22. * k, y + 7. * k), (x + 22. * k, y + 20. * k), (x + 2. * k, y + 20. * k)], color });
+}
+/// The pin of the lists of documents, around its middle.
+pub(crate) fn pin(o: &mut Vec<Command>, x: f32, y: f32, color: u32) {
+    o.push(Command::Polygon { points: vec![(x - 4., y - 7.), (x + 4., y - 7.), (x + 3., y), (x + 6., y + 2.5), (x - 6., y + 2.5), (x - 3., y)], color });
+    o.push(Command::Rect { x: x - 0.7, y: y + 2.5, w: 1.4, h: 6.5, color });
 }
 fn cross(o: &mut Vec<Command>, x: f32, y: f32, r: f32, color: u32) {
     for s in [1., -1.] {
@@ -532,6 +639,8 @@ impl crate::window::Screen for Launcher {
             .iter()
             .map(|(c, b)| (*c, match b {
                 Button::Remove(_) => crate::lang::tr("Quitar de la lista").to_string(),
+                Button::Pin(i) if self.rows.get(*i).is_some_and(|k| *k < self.pinned) => crate::lang::tr("Quitar de los fijados").to_string(),
+                Button::Pin(_) => crate::lang::tr("Fijar en la lista").to_string(),
                 Button::Templates => crate::lang::tr("Plantillas").to_string(),
                 _ => String::new(),
             }))
@@ -567,8 +676,8 @@ impl crate::window::Screen for Launcher {
         self.down += dy as f32;
         self.clamp_scroll();
     }
-    fn key(&mut self, k: Key, m: Mods, _: Option<&str>) -> Option<WindowCommand> {
-        let n = self.list.len();
+    fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
+        let n = self.rows.len();
         let page = ((self.list_height / ROW_H) as usize).max(1);
         let move_to = |e: Option<usize>, d: isize| -> Option<usize> {
             (n > 0).then(|| e.map_or(if d > 0 { 0 } else { n - 1 }, |e| (e as isize + d).clamp(0, n as isize - 1) as usize))
@@ -601,6 +710,12 @@ impl crate::window::Screen for Launcher {
         match k {
             Key::Char('o') if m.ctrl => return Some(WindowCommand::Dialog),
             Key::Char('q' | 'w') if m.ctrl => return Some(WindowCommand::Quit),
+            Key::Char('v') if m.ctrl && !self.list.is_empty() => return Some(WindowCommand::Paste),
+            Key::Esc | Key::Backspace if !self.query.is_empty() => {
+                let all = k == Key::Esc || m.ctrl;
+                self.ask(|s| s.truncate(s.char_indices().last().filter(|_| !all).map_or(0, |c| c.0)));
+                return None;
+            }
             Key::Esc => return Some(WindowCommand::Quit),
             Key::Down => self.selected = move_to(self.selected, 1),
             Key::Up => self.selected = move_to(self.selected, -1),
@@ -616,12 +731,27 @@ impl crate::window::Screen for Launcher {
                 let i = self.selected?;
                 return self.make(Button::Remove(i));
             }
+            // With AltGr some letters come with Ctrl and Alt.
+            _ if m.ctrl == m.alt && !self.list.is_empty() => {
+                if let Some(s) = text.filter(|s| !s.is_empty() && !s.chars().any(char::is_control)) {
+                    self.paste(s);
+                }
+                return None;
+            }
             _ => return None,
         }
         self.into_view();
         None
     }
-    fn paste(&mut self, _: &str) {}
+    fn paste(&mut self, s: &str) {
+        let s: String = s.chars().filter(|c| !c.is_control()).collect();
+        if !self.list.is_empty() {
+            self.ask(|q| {
+                q.push_str(&s);
+                *q = q.chars().take(100).collect();
+            });
+        }
+    }
     fn decimal_comma(&self) -> bool {
         false
     }
@@ -664,7 +794,7 @@ mod tests {
     fn launcher(list: Vec<Recent>) -> (Launcher, Receiver<Event>) {
         let (tx, rx) = channel();
         let tx = Mutex::new(tx);
-        (Launcher::with_list(Arc::new(move |e| drop(tx.lock().unwrap().send(e))), false, list), rx)
+        (Launcher::with_list(Arc::new(move |e| drop(tx.lock().unwrap().send(e))), false, list, vec![]), rx)
     }
     fn paint(l: &mut Launcher) {
         let mut px = vec![0; 760 * 480];
@@ -773,6 +903,56 @@ mod tests {
         l.key(Key::Delete, Mods::default(), None);
         assert_eq!(l.list.len(), 1);
         assert_eq!(l.selected, Some(0));
+    }
+    #[test]
+    fn typing_looks_for_a_document() {
+        let (mut l, _rx) = launcher(vec![]);
+        l.key(Key::Char('a'), Mods::default(), Some("a"));
+        assert!(l.query.is_empty(), "there is nothing to look for");
+        let of = |s: &str| Recent { path: std::env::temp_dir().join(s), when_text: 1 };
+        let (mut l, _rx) = launcher(vec![of("Presupuesto.xlsx"), of("Informe única.docx"), of("Informe anual.docx")]);
+        let write = |l: &mut Launcher, s: &str| s.chars().for_each(|c| assert_eq!(l.key(Key::Char(c), Mods::default(), Some(&c.to_string())), None));
+        write(&mut l, "inf UNI");
+        assert_eq!((l.rows.as_slice(), l.selected), ([1].as_slice(), Some(0)));
+        paint(&mut l);
+        // What is removed is the one that is seen.
+        l.key(Key::Delete, Mods::default(), None);
+        assert!(l.list.len() == 2 && l.rows.is_empty() && l.selected.is_none());
+        paint(&mut l);
+        assert_eq!(l.key(Key::Enter, Mods::default(), None), None);
+        l.key(Key::Backspace, Mods::default(), None);
+        assert_eq!(l.query, "inf UN");
+        // Esc leaves the search first, and then the window.
+        assert_eq!(l.key(Key::Esc, Mods::default(), None), None);
+        assert_eq!((l.rows.len(), l.selected), (2, None));
+        assert_eq!(l.key(Key::Char('v'), Mods { ctrl: true, ..Default::default() }, None), Some(WindowCommand::Paste));
+        l.paste("anu\n");
+        assert_eq!((l.query.as_str(), l.rows.len()), ("anu", 1));
+        assert_eq!(l.key(Key::Esc, Mods::default(), None), None);
+        assert_eq!(l.key(Key::Esc, Mods::default(), None), Some(WindowCommand::Quit));
+    }
+    #[test]
+    fn pinned_ones_go_first() {
+        let all = list(4);
+        let gone = std::env::temp_dir().join("opened-long-ago.docx");
+        let (tx, _rx) = channel();
+        let tx = Mutex::new(tx);
+        let mut l = Launcher::with_list(Arc::new(move |e| drop(tx.lock().unwrap().send(e))), false, all.clone(), vec![all[2].path.clone(), gone.clone()]);
+        let names = |l: &Launcher| l.list.iter().map(|r| r.path.clone()).collect::<Vec<_>>();
+        let of = |v: &[usize]| v.iter().map(|i| all[*i].path.clone()).collect::<Vec<_>>();
+        assert_eq!(names(&l), [of(&[2]), vec![gone.clone()], of(&[0, 1, 3])].concat());
+        paint(&mut l);
+        // Their pin is always there; that of the others, under the mouse.
+        assert_eq!(l.areas.iter().filter(|z| matches!(z.1, Button::Pin(_))).count(), 2);
+        let (x, y) = center(&l, Button::Row(4));
+        l.move_to(x, y);
+        paint(&mut l);
+        let (x, y) = center(&l, Button::Pin(4));
+        assert_eq!(l.press(x, y, Mods::default(), 1), None);
+        assert_eq!((names(&l), l.pinned, l.selected), ([of(&[2]), vec![gone], of(&[3, 0, 1])].concat(), 3, Some(2)));
+        l.make(Button::Pin(0));
+        l.make(Button::Remove(0));
+        assert_eq!((names(&l), l.pinned), (of(&[3, 2, 0, 1]), 1));
     }
     #[test]
     fn opens_existing_in_its_component() {

@@ -218,6 +218,19 @@ fn group_align_and_distribute() {
     let c: Vec<[f32; 4]> = ids.iter().map(|id| shape(&mut b, *id).bbox).collect();
     let (h1, h2) = (c[1][0] - (c[0][0] + c[0][2]), c[2][0] - (c[1][0] + c[1][2]));
     assert!((h1 - h2).abs() < 0.5 && (c[0][0] - 50.).abs() < 0.5 && (c[2][0] - 500.).abs() < 0.5, "{c:?}");
+    // With the page, there is as much at its sides as between them.
+    vd(&mut b).extra.to_page = true;
+    b.app.drawing_op(OpD::Distribute(true));
+    let wide = vd(&mut b).sizes().0;
+    let c: Vec<[f32; 4]> = ids.iter().map(|id| shape(&mut b, *id).bbox).collect();
+    let (h1, h2) = (c[1][0] - (c[0][0] + c[0][2]), wide - c[2][0] - c[2][2]);
+    assert!((h1 - c[0][0]).abs() < 0.5 && (h1 - h2).abs() < 0.5, "{c:?}");
+    b.app.drawing_op(OpD::Align(3));
+    assert!(ids.iter().all(|id| shape(&mut b, *id).bbox[1].abs() < 0.5));
+    b.app.make(Action::Undo);
+    b.app.make(Action::Undo);
+    vd(&mut b).extra.to_page = false;
+    vd(&mut b).sel = ids.to_vec();
     b.app.make(Action::Impress(Op::Group));
     assert_eq!(how_many(&mut b), 1);
     let g = vd(&mut b).sel[0];

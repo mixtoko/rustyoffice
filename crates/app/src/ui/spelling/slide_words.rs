@@ -45,9 +45,15 @@ impl App {
                 (t.anchor, t.cur) = (BodyPos { p: at.p, i: 0 }, BodyPos { p: at.p, i: end });
             }
         }
+        let last = v.editor.as_ref().and_then(|e| e.last_step());
         self.text_formats(vec![f]);
-        if let (Some((at, _)), Some(t)) = (cursor, self.slides().and_then(|v| v.text.as_mut())) {
-            (t.anchor, t.cur) = (at, at);
+        if let (Some((at, _)), Some(v)) = (cursor, self.slides()) {
+            if let Some(t) = &mut v.text {
+                (t.anchor, t.cur) = (at, at);
+            }
+            if let Some(e) = &mut v.editor {
+                e.cursor_was(last, at);
+            }
         }
     }
     /// Offers synonyms for the word at the cursor.

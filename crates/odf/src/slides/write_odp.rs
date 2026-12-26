@@ -341,6 +341,10 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
     // What the notes and the handouts say, the same in every slide.
     let (mut footers, notes_quotes, notes_date) = p.notes_master.as_ref().filter(|_| !drawing).map(super::notes_master::declared).unwrap_or_default();
     ctx.auto.dates.extend(notes_date);
+    if let Some((_, decl, _, date)) = p.notes_master.as_ref().filter(|_| !drawing).map(super::notes_master::handouts) {
+        footers.push_str(&decl);
+        ctx.auto.dates.extend(date);
+    }
     let used = super::page_sizes::used(p);
     for (i, l) in p.slides.iter().enumerate() {
         ctx.master = l.master.min(p.masters.len().saturating_sub(1));
@@ -650,8 +654,8 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
     }
     let standard = standard_letters(p, &mut ctx);
     let own = super::object_styles::to_odf(&p.object_styles, &ctx.named.all, &ctx.named.usual);
-    let handouts = match p.notes_master.as_ref().map(|m| (m, super::notes_master::declared(m).1)).filter(|x| !drawing && (!x.1.is_empty() || x.0.number)) {
-        Some((m, quotes)) => {
+    let handouts = match p.notes_master.as_ref().map(|m| (super::notes_master::handouts(m), m.handout.is_some())).filter(|(x, own)| !drawing && (*own || !x.2.is_empty() || x.0.number)) {
+        Some(((m, _, quotes, _), _)) => {
             let style = ctx.auto.set("drawing-page", "dp", super::notes_master::shown(Some(m)));
             let bare = ctx.auto.set("graphic", "gr", " style:parent-style-name=\"standard\">".into());
             format!("<style:handout-master style:page-layout-name=\"PM0\" draw:style-name=\"{style}\"{quotes}>{}</style:handout-master>", super::notes_master::to_odf(m, &format!("draw:style-name=\"{bare}\""), cm))

@@ -63,6 +63,7 @@ pub(in crate::ui) enum Target {
     Fill(u32),
     ShapeText(u32),
     Page(Box<document::edit::PageSetup>),
+    PageNumbers(Box<document::edit::PageSetup>),
     /// The tab stops the paragraph had.
     StartList,
     /// A caption, or (true) the table of figures.
@@ -113,10 +114,11 @@ pub(in crate::ui) enum Target {
     AutoText,
     FramePosition(u32),
     InsertMany,
+    SplitCell,
     GoToPage,
     /// What can be pointed at, and the kind listed.
     Reference(Vec<document::edit::RefTarget>, usize),
-    Contents(Box<document::edit::TocOptions>, Vec<(String, String)>),
+    Contents(Box<super::contents_ui::Contents>),
     /// The languages offered.
     DocumentLanguage(Vec<String>),
     /// Where the link is.
@@ -616,7 +618,7 @@ impl App {
     }
     /// Does what the dialog is for; if something is wrong it stays open with the reason.
     fn accept_layout_dialog(&mut self) {
-        let Some(d) = self.writer_layout.dialog.take() else { return };
+        let Some(mut d) = self.writer_layout.dialog.take() else { return };
         if d.tab != self.layout_tab() {
             return;
         }
@@ -625,7 +627,7 @@ impl App {
         }
         let r = match &d.para {
             Target::NewStyle => self.accept_style(&d),
-            Target::Page(_) | Target::PageBorders(_) | Target::Watermark => self.accept_page(&d),
+            Target::Page(_) | Target::PageNumbers(_) | Target::PageBorders(_) | Target::Watermark => self.accept_page(&d),
             Target::StartList => self.accept_start_list(&d),
             Target::Legend(index) => self.accept_caption(&d, *index),
             Target::HyphenOptions => self.accept_hyphen_options(&d),
@@ -642,12 +644,12 @@ impl App {
             Target::Condition(..) => self.accept_condition(&d),
             Target::FieldCode(..) => self.accept_field_code(&d),
             Target::FramePosition(id) => self.accept_frame_position(&d, *id),
-            Target::InsertMany | Target::GoToPage => self.accept_tool(&d),
+            Target::InsertMany | Target::SplitCell | Target::GoToPage => self.accept_tool(&d),
             Target::IndexEntry(_) | Target::AlphabeticalIndex => self.accept_index(&d, matches!(d.para, Target::AlphabeticalIndex)),
             Target::Reference(..) => self.accept_reference(&d),
             Target::DocumentLanguage(_) | Target::LinkText(_) | Target::Answer(_) => self.accept_check(&d),
             Target::Redact => self.accept_redact(&d),
-            Target::Contents(..) => self.accept_contents(&d),
+            Target::Contents(..) => self.accept_contents(&mut d),
             Target::Sources(..) => self.accept_sources(&d),
             Target::Source(..) => self.accept_source(&d),
             Target::DropCap | Target::Ruby(_) | Target::LineNumbering | Target::Thesaurus(..) | Target::SlideThesaurus(..) | Target::PictureWatermark => self.accept_typography(&d),
