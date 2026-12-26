@@ -80,7 +80,7 @@ impl Content for PivotDesign {
         if self.def.is_some() {
             let f = self.form();
             let line = |text: &str, id, options, selected| vec![Control::Column(90., vec![vec![Control::Label(text.into())]]), Control::Dropdown { id, width: 180., options, selected }];
-            let fields = std::iter::once(tr("Todos los campos").to_string()).chain(self.fields.iter().map(|x| x.1.clone())).collect();
+            let fields = std::iter::once(tr("Todos los campos").to_string()).chain(self.fields.iter().map(|x| crate::lang::own(&x.1))).collect();
             let places: &[&str] = if f.shape == Shape::Tabular { &["Sin subtotales", "Debajo del detalle"] } else { &["Sin subtotales", "Debajo del detalle", "Encima del detalle"] };
             let place = if !f.subtotal { 0 } else { 1 + (f.top && f.shape != Shape::Tabular) as usize };
             left.push(line("Campo", FIELD, fields, self.field.map_or(0, |i| i + 1)));
@@ -189,13 +189,13 @@ impl App {
         let names = def.as_ref().map(|d| din::shown_fields(&v.workbook, d)).unwrap_or_default();
         let fields = def.iter().flat_map(|d| d.rows.iter().chain(&d.columns)).filter_map(|f| Some((*f, names.get(*f)?.clone()))).collect();
         let mut styles: Vec<(String, Option<String>)> = vec![(tr("Ninguno").into(), None)];
-        styles.extend(v.workbook.own_pivot_styles().into_iter().map(|n| (n.clone(), Some(n))));
+        styles.extend(v.workbook.own_pivot_styles().into_iter().map(|n| (crate::lang::own(&n), Some(n))));
         for ((family, n), kind) in FAMILIES.iter().zip(KINDS) {
             styles.extend((1..=*n).map(|i| (format!("{} {i}", tr(kind)), Some(format!("PivotStyle{family}{i}")))));
         }
         // One that is not known can be kept.
         if let Some(n) = style.name.as_ref().filter(|n| !styles.iter().any(|x| x.1.as_ref() == Some(n))) {
-            styles.insert(1, (n.clone(), Some(n.clone())));
+            styles.insert(1, (crate::lang::own(n), Some(n.clone())));
         }
         let mut d = PivotDesign { table, def, style, fields, field: None, styles, sample: vec![] };
         d.draw(self);

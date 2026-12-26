@@ -564,3 +564,42 @@ fn what_is_added_between_lines_is_exact() {
     let x = change(&mut e, document::edit::ParaChange { line_spacing: Some(document::LineRule::Multiple(2.)), ..Default::default() });
     assert!(!x.contains("style:line-spacing") && x.contains("fo:line-height=\"200%\""), "{x}");
 }
+
+/// How much the spaces of a justified paragraph change, set or taken away here, is in the ODT once.
+#[test]
+fn the_spaces_between_words_that_are_chosen() {
+    use document::edit::{ParaChange, ParaFormat};
+    let auto = r#"<style:style style:name="P1" style:family="paragraph"><style:paragraph-properties fo:text-align="justify" loext:word-spacing="110%" loext:word-spacing-minimum="80%" loext:word-spacing-maximum="150%"/></style:style>"#;
+    let b = odt("", auto, r#"<text:p text:style-name="P1">uno dos</text:p>"#, "");
+    let set = |v| move |e: &mut Editor| {
+        let c = ParaChange { word_spaces: Some(v), ..Default::default() };
+        e.paragraphs_with((e.start(), e.start()), &ParaFormat::Change(Box::new(c))).unwrap();
+    };
+    let read = document::Document::from_package(&mut ooxml::Package::from_bytes(to_docx(&b).unwrap().bytes).unwrap()).unwrap();
+    let mut seen = vec![];
+    document::all_paragraphs(&read, &mut |p| seen.push(p.prop.word_spaces));
+    assert_eq!(seen[0], Some(document::WordSpaces { min: 80, wanted: 110, max: 150 }));
+    let x = edited(&b, set(Some(document::WordSpaces { min: 60, wanted: 90, max: 0 })));
+    assert!(x.contains(r#"word-spacing-minimum="60%""#) && x.contains(r#"word-spacing="90%""#) && x.matches("word-spacing=").count() == 1 && !x.contains("150%"), "{x}");
+    let x = edited(&b, set(None));
+    assert!(!x.contains("110%") && !x.contains("80%"), "{x}");
+}
+
+/// A table that recognizes numbers, and one recognized in it, with the format of its cell.
+#[test]
+fn numbers_recognized_in_a_table() {
+    let mut e = Editor::blank();
+    let s = e.insert_table((e.start(), e.start()), 1, 2).unwrap();
+    e.recognize_numbers(s, true).unwrap();
+    e.write(s, "1234.50 €", &[CharFormat::Language("en-US".into())]).unwrap();
+    e.recognize_number(s, s.1.p).unwrap();
+    let b = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+    well_formed(&b);
+    let x = part(&b, "content.xml");
+    assert!(x.contains(r#"ro:numbers="true""#) && x.contains(r#"office:value="1234.5""#) && x.contains("number:currency-style") && x.contains("1234.50 €"), "{x}");
+    let again = Editor::new(to_docx(&b).unwrap().bytes).unwrap();
+    let mut first = None;
+    document::all_paragraphs(&again.doc, &mut |p| if again.in_cell(p.id) && first.is_none() { first = Some((p.id, p.prop.align)) });
+    let (p, align) = first.unwrap();
+    assert_eq!((again.recognizes_numbers(p), align), (Some(true), document::Align::Right));
+}

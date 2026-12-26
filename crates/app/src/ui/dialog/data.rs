@@ -210,7 +210,10 @@ impl App {
                 let first: Vec<String> = (r.f0..=last).map(|f| l.visible(&h, f, r.c0).to_string()).filter(|t| !t.trim().is_empty()).collect();
                 let cuts = cuts::Cuts::new(CUTS, &first);
                 let places = cuts.text();
-                let d = TextToColumns { sheet, range: r, fixed: false, cuts, seps: likely_separator(l, &h, r), join: false, first: first.into_iter().take(3).collect() };
+                let seps = likely_separator(l, &h, r);
+                // Texts lined up with spaces: several of them are one gap.
+                let join = seps[3] && first.iter().any(|t| t.trim().contains("  "));
+                let d = TextToColumns { sheet, range: r, fixed: false, cuts, seps, join, first: first.into_iter().take(3).collect() };
                 (Box::new(d), vec![(1, String::new()), (PLACES, places)], 11)
             }
             Open::MoveSheet(i) => {

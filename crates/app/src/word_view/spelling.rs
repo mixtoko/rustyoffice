@@ -839,7 +839,7 @@ pub mod tests {
         for (s, following, lang) in chunks {
             let shape = f.shape_text(&c, s);
             let w = shape.width * 10.;
-            p.texts.push(PageText { turn: 0, angle: 0., x, y: 10., w, h: 12., size: 10., shape, following: *following, source: layout::SourcePos { lang: *lang, ..Default::default() } });
+            p.texts.push(PageText { turn: 0, angle: layout::Angle::NONE, x, y: 10., w, h: 12., size: 10., shape, following: *following, source: layout::SourcePos { lang: *lang, ..Default::default() } });
             x += w;
         }
         p

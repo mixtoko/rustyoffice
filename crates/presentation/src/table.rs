@@ -75,7 +75,7 @@ impl Needs {
             *h = h.max(*least);
         }
         let before: f32 = rows.iter().sum();
-        self.merged.sort_by_key(|c| c.1);
+        self.merged.light_sort_by_key(|c| c.1);
         for again in [false, true] {
             for &(from, to, uses) in &self.merged {
                 let others: f32 = if from == 0 { 0. } else { rows[from..to - 1].iter().sum() };

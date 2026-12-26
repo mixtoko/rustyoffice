@@ -75,7 +75,12 @@ impl App {
                     }
                     return Ok(());
                 }
-                SHOW => return app.show_custom_view(k),
+                SHOW => {
+                    // What it shows is under the dialog.
+                    app.show_custom_view(k)?;
+                    d.close = true;
+                    return Ok(());
+                }
                 REMOVE => app.dialog_edit(|e, v| e.remove_view(&mut v.workbook, k))?,
                 SAVE => {
                     let name = d.text(NAME).trim().to_string();

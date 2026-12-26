@@ -7,6 +7,7 @@ mod side;
 mod tests;
 mod words;
 pub use side::{Object, Side};
+use ooxml::light_sort::LightSort as _;
 use crate::transition::By;
 use between::{Frame, Pair};
 use render::sprite::{sprite, Placement, Sprite};
@@ -190,7 +191,7 @@ impl Morph {
                 None => items.push(((at, 1, i), Item::Goes(o))),
             }
         }
-        items.sort_by_key(|i| i.0);
+        items.light_sort_by_key(|i| i.0);
         let mut looks = between::ALL_LOOKS;
         let mut flights = words::flights(items.iter().map(|i| &i.1), by, &mut looks);
         let mut t = Builder { fit, painter, left: MAX_PIXELS, looks, layers: vec![] };

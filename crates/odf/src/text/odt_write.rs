@@ -2268,6 +2268,9 @@ pub(super) fn table_attrs(t: &Table) -> String {
     if let Some(f) = &t.background {
         let _ = write!(props, " fo:background-color=\"#{f}\"");
     }
+    if t.numbers {
+        props.push_str(" ro:numbers=\"true\"");
+    }
     if let Some(s) = t.cell_spacing {
         let _ = write!(props, " ro:cell-spacing=\"{}\"", pt(s));
     }
@@ -2405,9 +2408,12 @@ pub(super) fn paragraph_attrs(p: &PropP, page_num: Option<u32>, no_shrink: bool)
         };
         let _ = write!(o, " fo:text-align=\"{v}\"");
         // LibreOffice looks at the paragraph for how much the spaces may shrink.
-        if matches!(a, Align::Just | Align::JustThai | Align::JustAll | Align::JustCenter) && !no_shrink {
+        if matches!(a, Align::Just | Align::JustThai | Align::JustAll | Align::JustCenter) && !no_shrink && p.word_spaces.is_none() {
             o.push_str(" loext:word-spacing-minimum=\"75%\" loext:word-spacing-maximum=\"133%\"");
         }
+    }
+    for (k, v) in ["-minimum", "", "-maximum"].iter().zip(p.word_spaces.unwrap_or_default()).filter(|x| x.1 > 0) {
+        let _ = write!(o, " loext:word-spacing{k}=\"{v}%\"");
     }
     for (v, k) in [(p.left, "fo:margin-left"), (p.right, "fo:margin-right"), (p.first_line, "fo:text-indent"), (p.before, "fo:margin-top"), (p.after, "fo:margin-bottom")] {
         if let Some(v) = v {
