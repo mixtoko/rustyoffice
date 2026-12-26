@@ -585,6 +585,16 @@ fn what(root: Root, up: &[&str], name: &str, attrs: &[Attr], text: &str, held: b
             ("annotation" | "change-info", "creator") => return text_of(who),
             ("annotation" | "change-info", "date") if dates && !matches!(leaf(text).trim(), "" | NO_DATE) => return Do::Text(NO_DATE.into()),
             ("annotation", "creator-initials" | "sender-initials") if !leaf(text).trim().is_empty() => return Do::Drop,
+            // What each one said in a thread, that here is all in one note: `Thread::as_note`.
+            ("annotation", "p") => {
+                if let Some((name, date)) = leaf(text).strip_suffix("):").and_then(|t| t.rsplit_once(" (")).filter(|t| is_minute(t.1)) {
+                    let new = who.of(name);
+                    if new.is_some() || dates {
+                        let name = new.unwrap_or_else(|| name.into());
+                        return Do::Text(if dates { format!("{name}:") } else { format!("{name} ({date}):") });
+                    }
+                }
+            }
             // The note of a change in a text goes: it is not seen here, so nobody would know that it is still there.
             ("change-info", "p" | "list") if up.iter().any(|u| local(u) == "changed-region") => return Do::Drop,
             (_, "scenario") => {
@@ -676,6 +686,10 @@ fn holds(root: Root, depth: usize, n: &str) -> bool {
         Root::SlideAuthors => depth == 3 && n == "ext",
         _ => false,
     }
+}
+/// `2026-01-31 09:30`.
+fn is_minute(t: &str) -> bool {
+    t.len() == 16 && t.bytes().zip(*b"0000-00-00 00:00").all(|(b, k)| if k == b'0' { b.is_ascii_digit() } else { b == k })
 }
 /// The name of the file, if there is a folder before it.
 fn file_name(path: &str) -> Option<&str> {
@@ -825,6 +839,11 @@ mod tests {
         assert_eq!(one(rels, true), rels.replace("file:///C:\\Users\\ana\\", ""));
         let odt = "<office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\"><office:annotation><dc:creator>Ana</dc:creator><dc:date>2026-01-01T00:00:00</dc:date><meta:creator-initials>AP</meta:creator-initials><text:p>Ana</text:p></office:annotation><text:p><text:creator>Ana</text:creator></text:p></office:document-content>";
         assert_eq!(one(odt, true), odt.replacen(">Ana<", ">Author1<", 1).replace("2026-01-01T00:00:00", NO_DATE).replace("<meta:creator-initials>AP</meta:creator-initials>", ""));
+        // A thread kept in one note.
+        let thread = "<office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\"><office:annotation><dc:creator>Ana</dc:creator><text:p>Ana (2026-01-01 11:00):</text:p><text:p>Eva (hoy):</text:p><text:p>Eva &amp; co (2026-01-02 11:00):</text:p></office:annotation></office:document-content>";
+        let named = thread.replace("Ana<", "Author1<").replace("Ana (", "Author1 (").replace("Eva &amp; co", "Author2");
+        assert_eq!(one(thread, false), named);
+        assert_eq!(one(thread, true), named.replace(" (2026-01-01 11:00)", "").replace(" (2026-01-02 11:00)", ""));
         // One of somebody else is not touched, whatever it says.
         let own = "<mine author=\"Ana\"><creator>Ana</creator></mine>";
         assert_eq!(one(own, true), own);

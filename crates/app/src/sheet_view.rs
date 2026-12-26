@@ -1057,7 +1057,9 @@ impl SheetView {
         for (p, _) in h.comments.range((vis.f0, 0)..=(vis.f1, u32::MAX)).filter(|x| x.0.1 >= vis.c0 && x.0.1 <= vis.c1) {
             let b = bbox(&in_merge(p.0, p.1).unwrap_or(Range::single(p.0, p.1)));
             let (x, y, k) = (b[0] + b[2] - px, b[1], (7. * z).min(b[2]).min(b[3]));
-            o.push(Command::Polygon { points: vec![(x - k, y), (x, y), (x, y + k)], color: 0xE02B20 });
+            // The notes, in red; those with answers, in another colour, and grey once resolved.
+            let color = h.threads.get(p).map_or(0xE02B20, |t| if t.done { 0x909090 } else { 0x7A4FD0 });
+            o.push(Command::Polygon { points: vec![(x - k, y), (x, y), (x, y + k)], color });
         }
         self.paint_changes(h, &vis, &changes::Pane { rows: vf, cols: vc, bbox: &bbox, x: &xd, y: &yd, edges: [x0, y0, x1, y1], px, z }, o);
         for (tag, g) in filters(h).filter(|(_, g)| g.range.f0 >= vis.f0 && g.range.f0 <= vis.f1) {
@@ -1664,7 +1666,11 @@ impl SheetView {
         let h = self.sheet().filter(|h| !h.comments.is_empty() || self.workbook.changes.is_some())?;
         let (Some(f), Some(c)) = self.place(x, y)? else { return None };
         let p = h.merged_at(f, c).map_or((f, c), |r| (r.f0, r.c0));
-        self.with_changes(h.comments.get(&p).cloned(), p.0, p.1)
+        self.with_changes(self.comment_of(&h, p), p.0, p.1)
+    }
+    /// The note of a cell, or all that was said there.
+    pub fn comment_of(&self, h: &Sheet, p: (u32, u32)) -> Option<String> {
+        h.threads.get(&p).map(|t| crate::ui::told(t)).or_else(|| h.comments.get(&p).cloned())
     }
     pub fn link_at(&self, x: f32, y: f32) -> Option<String> {
         self.whole_link_at(x, y).map(|k| k.target)

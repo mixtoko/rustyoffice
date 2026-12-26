@@ -212,12 +212,14 @@ Editar comentario…	Kommentar bearbeiten…
 En la hoja se abre con Ctrl+clic.	In der Tabelle wird er mit Strg+Klick geöffnet.
 Hipervínculo de {}	Hyperlink in {}
 Insertar comentario…	Kommentar einfügen…
+Insertar nota…	Notiz einfügen…
 Insertar hipervínculo…	Hyperlink einfügen…
 La hoja está protegida	Die Tabelle ist geschützt
 Mostrar comentario	Kommentar anzeigen
 Ocultar comentario	Kommentar ausblenden
 Quitar el hipervínculo	Hyperlink entfernen
 Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Eingabe beginnt eine neue Zeile, Strg+Eingabe übernimmt. Ohne Text wird er gelöscht.
+Intro empieza otra línea y Ctrl+Intro acepta.	Eingabe beginnt eine neue Zeile, Strg+Eingabe übernimmt.
 Texto       	Text          
 Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Eine Website (https://…), eine E-Mail (ana@…) oder eine Stelle im Tabellendokument (#Tabelle2!A1).
 # Conditional formatting
@@ -2472,7 +2474,6 @@ Comentario nuevo	Neuer Kommentar
 Comentario nuevo…	Neuer Kommentar…
 Comentarios…	Kommentare…
 Ir al comentario	Zum Kommentar gehen
-Los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	Die Kommentare dieser Folie sind PowerPoint-Unterhaltungen: hier können sie nur gelesen werden
 No hay comentarios	Keine Kommentare vorhanden
 ese comentario ya no está	dieser Kommentar ist nicht mehr vorhanden
 Elige antes una imagen para recortarla	Wählen Sie zuerst ein Bild zum Zuschneiden aus

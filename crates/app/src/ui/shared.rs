@@ -22,6 +22,7 @@ mod filter;
 mod points;
 mod recolor;
 mod signature_line;
+pub(super) mod threads;
 mod versions;
 pub(super) mod usual;
 pub(super) mod files;

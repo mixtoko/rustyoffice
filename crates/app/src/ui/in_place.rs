@@ -202,7 +202,8 @@ impl App {
             return false;
         }
         let Some(h) = self.sheet_view().filter(|v| v.idx == sheet).and_then(|v| v.sheet()) else { return false };
-        let Some(before) = h.comments.get(&cell).filter(|_| h.visible_notes.contains(&cell)).cloned() else { return false };
+        // One with answers is not a single text.
+        let Some(before) = h.comments.get(&cell).filter(|_| h.visible_notes.contains(&cell) && !h.threads.contains_key(&cell)).cloned() else { return false };
         if h.forbids(::spreadsheet::protection::Permission::Objects) {
             self.warn("La hoja está protegida");
             return false;
@@ -411,8 +412,8 @@ impl App {
         let Some(v) = self.sheet_view() else { return false };
         let i = v.idx;
         v.choose(::spreadsheet::Range::single(cell.0, cell.1));
-        if times == 2 {
-            self.write_note(i, cell, Some((x, y)));
+        if times == 2 && !self.write_note(i, cell, Some((x, y))) {
+            self.make(Action::Dialog(dialog::Act::Open(dialog::Open::Thread)));
         }
         true
     }

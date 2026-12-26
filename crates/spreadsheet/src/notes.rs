@@ -64,16 +64,27 @@ impl Editor {
     }
     /// Sets, changes (`Some`) or removes (`None`) the note of a cell.
     pub fn set_comment(&mut self, l: &mut Workbook, i: usize, (f, c): (u32, u32), text: Option<String>) -> R<()> {
-        self.note(l, i, (f, c), Some(text), None)
+        // Its thread goes, and what is left is a note.
+        if l.sheets.get(i).is_some_and(|h| h.threads.contains_key(&(f, c))) && !self.is_csv() {
+            return self.whole(l, (i, Range::single(f, c)), |s, l| {
+                s.unrecorded(|s| {
+                    s.note(l, i, (f, c), Some(None), None, None)?;
+                    s.drop_thread(l, i, (f, c))?;
+                    s.note(l, i, (f, c), Some(text), None, None)
+                })
+            });
+        }
+        self.note(l, i, (f, c), Some(text), None, None)
     }
     /// Leaves it always visible or only on hover.
     pub fn show_comment(&mut self, l: &mut Workbook, i: usize, (f, c): (u32, u32), show: bool) -> R<()> {
         if !l.sheets.get(i).is_some_and(|h| h.comments.contains_key(&(f, c))) {
             return Err("Esa celda no tiene comentario".into());
         }
-        self.note(l, i, (f, c), None, Some(show))
+        self.note(l, i, (f, c), None, Some(show), None)
     }
-    fn note(&mut self, l: &mut Workbook, i: usize, (f, c): (u32, u32), text: Option<Option<String>>, show: Option<bool>) -> R<()> {
+    /// `thread` is the author that says which thread the note is of.
+    pub(crate) fn note(&mut self, l: &mut Workbook, i: usize, (f, c): (u32, u32), text: Option<Option<String>>, show: Option<bool>, thread: Option<&str>) -> R<()> {
         if self.is_csv() {
             return Err("Un CSV no guarda comentarios: guárdalo como Excel".into());
         }
@@ -82,17 +93,10 @@ impl Editor {
             return Err("La hoja está protegida".into());
         }
         let text = text.map(|t| t.map(|t| t.trim_end().chars().filter(|c| *c == '\n' || !c.is_control()).take(MAX_TEXT).collect::<String>()).filter(|t| !t.trim().is_empty()));
-        if text.as_ref().is_some_and(|t| t.as_deref() == h.comments.get(&(f, c)).map(String::as_str)) && show.is_none() {
+        if text.as_ref().is_some_and(|t| t.as_deref() == h.comments.get(&(f, c)).map(String::as_str)) && show.is_none() && thread.is_none() {
             return Ok(());
         }
         let cell = format!("{}{}", letters(c), f + 1);
-        // Comments with replies are stored in another part that RustyOffice does not write.
-        if let Some((_, p)) = self.part_of(i, "threadedComment") {
-            let n = self.package.xml(&p).map_err(err)?;
-            if n.all_items("threadedComment").any(|t| t.attr("ref").and_then(cell_ref) == Some((f, c))) {
-                return Err("Es un comentario con respuestas: cámbialo en Excel".into());
-            }
-        }
         let remove = matches!(text, Some(None));
         if remove && !h.comments.contains_key(&(f, c)) {
             return Ok(());
@@ -122,14 +126,18 @@ impl Editor {
                     a.root.children.push(Child::E(e));
                 }
                 // Empty author for new ones: RustyOffice does not know who is writing.
-                let no_author = a.new(&format!("{pre}author"));
+                let mut new_author = a.new(&format!("{pre}author"));
+                if let Some(t) = thread {
+                    new_author.set_text(t);
+                }
                 let mut ce = a.new(&format!("{pre}comment"));
+                let of_threads: Vec<usize> = a.root.child("authors").iter().flat_map(|au| au.elems().enumerate()).filter(|x| x.1.text().starts_with("tc=")).map(|x| x.0).collect();
                 let author = match a.root.child_mut("authors") {
-                    Some(au) => match { let k = au.elems().position(|e| e.text().is_empty()); k } {
+                    Some(au) => match { let k = au.elems().position(|e| e.text() == thread.unwrap_or_default()); k } {
                         Some(k) => k,
                         None => {
                             let n = au.elems().count();
-                            au.children.push(Child::E(no_author));
+                            au.children.push(Child::E(new_author));
                             n
                         }
                     },
@@ -144,6 +152,9 @@ impl Editor {
                         if let Some(Child::E(e)) = l2.children.get_mut(k) {
                             e.remove("text");
                             e.children.insert(0, Child::E(x));
+                            if thread.is_some() || e.attr("authorId").and_then(|k| k.parse::<usize>().ok()).is_some_and(|k| of_threads.contains(&k)) {
+                                e.set_attr("authorId", &author.to_string());
+                            }
                         }
                     }
                     (Some(k), None) => {

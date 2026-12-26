@@ -539,6 +539,8 @@ struct Deco {
     /// (range, validation name)
     validations: Vec<((u32, u32, u32, u32), String)>,
     comments: BTreeMap<(u32, u32), (String, String)>,
+    /// When those with answers were started.
+    dates: HashMap<(u32, u32), String>,
     /// Those that are always seen.
     seen_comments: std::collections::HashSet<(u32, u32)>,
     /// The attributes with the box of each one that has a place of its own.
@@ -1388,6 +1390,28 @@ impl Xlsx {
                 d.comments.insert(p, (author, t));
             }
         }
+        // Those with answers: all that was said, in one note.
+        let mut parts: Vec<&str> = rels.values().filter(|r| r.kind == "threadedComment" && !r.external).map(|r| r.target.as_str()).collect();
+        if !parts.is_empty() {
+            parts.light_sort();
+            parts.dedup();
+            let people = ooxml::remarks::people(q);
+            let mut threads = BTreeMap::new();
+            for p in parts {
+                match q.xml(p) {
+                    Ok(n) => ooxml::remarks::read(&n, &people, pos, &mut threads),
+                    Err(_) => self.warning("Algunas notas no se han podido leer: no están en el ODS."),
+                }
+            }
+            if !threads.is_empty() {
+                self.warning("Los comentarios con respuestas se guardan como una nota con todo lo que se dijo.");
+            }
+            for (p, t) in threads {
+                let Some(r) = t.said.first() else { continue };
+                d.dates.insert(p, ooxml::when::to_local(&r.date));
+                d.comments.insert(p, (r.author.clone(), t.as_note()));
+            }
+        }
         let mut boxes = vec![];
         if !d.comments.is_empty() {
             for r in rels.values().filter(|r| r.kind == "vmlDrawing" && !r.external) {
@@ -1404,9 +1428,6 @@ impl Xlsx {
                     }
                 });
             }
-        }
-        if rels.values().any(|r| r.kind == "threadedComment") {
-            self.warning("Los hilos de comentarios se guardan como notas simples.");
         }
         self.pivots(q, name, rels);
         // Validations (including those in `extLst`, which Excel uses for lists from another sheet).
@@ -2441,6 +2462,11 @@ impl Xlsx {
                 t.push_str("<dc:creator>");
                 xml_escape(t, author);
                 t.push_str("</dc:creator>");
+            }
+            if let Some(w) = d.dates.get(&(f, col)).filter(|w| w.len() == 19) {
+                t.push_str("<dc:date>");
+                xml_escape(t, w);
+                t.push_str("</dc:date>");
             }
             paragraphs(t, x, None);
             t.push_str("</office:annotation>");
