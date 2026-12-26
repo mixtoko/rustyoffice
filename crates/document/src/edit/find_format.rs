@@ -188,6 +188,15 @@ impl Editor {
         }
         moved.push((p, before, w.clone()));
     }
+    /// In a paragraph that a replacement has made, it is looked for in these stretches.
+    pub(super) fn set_within(&mut self, p: u32, v: Vec<(u32, u32)>) {
+        let Some(w) = &mut self.within else { return };
+        w.texts.entry(p).or_default();
+        let before = w.places.insert(p, v.clone()).unwrap_or_default();
+        if before != v || v.iter().any(|x| x.1 != u32::MAX) {
+            w.moved.push((p, before, v));
+        }
+    }
     /// From now on it is looked for only in these selections. Says if there is anything in them.
     pub fn look_within(&mut self, v: &[Selection]) -> bool {
         let places = self.stretches_of(v);

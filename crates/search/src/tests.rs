@@ -207,3 +207,36 @@ fn like_letter_by_letter() {
     }
     assert!(found > 5_000, "{found}");
 }
+
+/// Of a text of several paragraphs: what is found and what is left, their ends as `|`.
+fn lined(what: &str, by: &str, regex: bool, text: &str) -> (usize, String) {
+    let text = text.replace('|', "\u{2029}");
+    let p = Pattern::lines(what, Options { regex, ..Default::default() }).unwrap();
+    let (s, n) = p.replace(&text, &replacement(by, regex));
+    (n, s.replace('\u{2029}', "|"))
+}
+#[test]
+fn from_one_paragraph_to_another() {
+    let r = |n: usize, s: &str| (n, s.to_string());
+    assert_eq!(lined("\\n", " ", true, "a|b|c"), r(2, "a b c"));
+    assert_eq!(lined("$", " ", true, "a|b"), r(1, "a b"));
+    assert_eq!(lined("\\n\\n", "\\n", true, "a||b|c"), r(1, "a|b|c"));
+    assert_eq!(lined("(\\w)\\n(\\w)", "$2\\n$1", true, "ab|cd.|e"), r(1, "ac|bd.|e"));
+    assert_eq!(lined("^p^p", "^p", false, "a||b"), r(1, "a|b"));
+    assert_eq!(lined("a^pb", "^t^^p", false, "xa|by"), r(1, "x\t^py"));
+    assert_eq!(lined("^l", "^p", false, "a\nb"), r(1, "a|b"));
+    // Nothing that is not said goes over the end of a paragraph.
+    assert_eq!(lined("a.b", "x", true, "a|b a-b"), r(1, "a|b x"));
+    assert_eq!(lined("a[^x]b", "x", true, "a|b a-b"), r(1, "a|b x"));
+    assert_eq!(lined("^b$", "x", true, "a|b|c"), r(1, "a|x|c"));
+    // A `^` of its own is what it is.
+    assert_eq!(lined("2^3", "8", false, "2^3"), r(1, "8"));
+}
+#[test]
+fn whether_it_goes_over_the_end_of_a_paragraph() {
+    let p = |s: &str, regex: bool| Pattern::lines(s, Options { regex, ..Default::default() }).unwrap();
+    assert!(p("a\\nb", true).across() && p("$", true).across() && p("^p", false).across());
+    assert!(!p("a$", true).across() && !p("^$", true).across() && !p("a", false).across() && !p("^t", false).across() && !p("\\n", false).across());
+    assert!(p("^$", true).blank() && p("^\\s*$", true).blank() && !p("^a$", true).blank());
+    assert!(p("^\\s*$", true).fits("  ") && p("^\\s*$", true).fits("") && !p("^\\s*$", true).fits(" a"));
+}
