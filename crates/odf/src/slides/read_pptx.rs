@@ -1390,7 +1390,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             }),
             base: r.num::<i32>("baseline").map(|b| b / 1000),
             link,
-            lang: r.attr("lang").and_then(Lang::new),
+            lang: Lang::from_pptx(r.attr("lang"), r.attr("noProof")),
             outline: outline.then_some(true),
             shadow: r.child("effectLst").map(|e| e.child("outerShdw").is_some()),
             asian: other("ea"),

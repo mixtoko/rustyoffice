@@ -131,6 +131,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyImpress and RustyDraw: lines with a dash and a gap of their own**, in times the width of the line. Those that files bring are drawn as they are, not as the nearest usual one.
 - **RustyImpress and RustyDraw: letters with outline, shadow, overline and transparency**, in the Character dialog. Transparent letters let through what is really behind them; they
   were mixed with the background of the slide.
+- **RustyImpress and RustyDraw: Language of Selected Text and Thesaurus (Ctrl+F7)**, as in RustyWriter: in Tools, in the Review tab of the ribbon and, the language, in Character too. They are for the texts of the slides and for the speaker notes.
 - **The up and down arrows, and the wheel over the field being written, change the number in a field of a dialog**, in steps that go with its unit and within its limits. The wheel never changes a field it only passes over.
 - **RustyWriter: links to a heading, a bookmark or a file.** Insert > Hyperlink says where it leads: a page of the web or an address of mail, a heading or a bookmark of the document, chosen
   from a list, or a file. A file is never opened without asking.
@@ -283,6 +284,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   references to them with them. So do the comments of a text given a link, and those that ended in a paragraph that goes. And a form field put in the middle of struck out text is no longer struck out too.
 - **RustyWriter, with the changes tracked:** an index, a bibliography or a table of contents put in place of what is selected goes after what is struck out, and not before text
   that is joined to it or inside a field, a comment or a bookmark that ended there; and typing over goes on to the next letter instead of stopping at those already struck out.
+- RustyCalc: writing in a cell seen only in part, after scrolling to the right or down, shows the rest of it and no more. The sheet jumped back to its first column or row.
+- **RustyImpress and RustyDraw check the spelling of each text in its own language**, as RustyWriter does, in the slides and in their notes. All of it was checked in one, and a slide in English was underlined whole.
+- What is marked as not to be checked is still so after saving in ODP, ODG or PPTX, and so is a language with a variant, as Valencian.
 - **A touchpad moves things by as much as the fingers do**: a small gesture passes one slide and not several, the zoom with Ctrl goes little by little, and lists, sheets, panels and
   dialogs follow the fingers. Each tiny movement counted as a whole notch of a wheel. The wheel of a mouse does what it did, and turning one that is also pushed sideways no longer scrolls down.
 - RustyImpress: the wheel moves speaker notes that are longer than their box, and in the slide sorter Ctrl and the wheel change the size of the slides in it. They changed the slide, and the zoom of the view behind.

@@ -3579,6 +3579,10 @@ impl App {
         if k == Key::F5 {
             return self.shared_cmd(shared::Cmd::File(shared::files::Op::Reload));
         }
+        if k == Key::F7 && m.ctrl && !m.alt && !m.shift && self.is_presentation() {
+            self.slide_synonyms();
+            return None;
+        }
         if k == Key::F7 && self.spell_panel_closed() {
             return self.make(Action::Spell(spelling::Oo::Check));
         }

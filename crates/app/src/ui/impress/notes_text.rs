@@ -7,7 +7,7 @@ use presentation::edit::Place;
 use presentation::{NoteList, Notes};
 
 /// The word around byte `i`, or nothing.
-fn word(s: &str, i: usize) -> (usize, usize) {
+pub(in crate::ui) fn word(s: &str, i: usize) -> (usize, usize) {
     let part = |c: char| c.is_alphanumeric() || matches!(c, '\'' | '’');
     let a = s[..i].rfind(|c| !part(c)).map_or(0, |k| k + s[k..].chars().next().map_or(1, char::len_utf8));
     let b = s[i..].find(|c| !part(c)).map_or(s.len(), |k| i + k);
@@ -46,6 +46,11 @@ impl SlidesView {
             },
             _ => self.read_notes(i),
         }
+    }
+    /// The languages of the notes of a slide, by where each one ends; none, if all is in the usual one.
+    pub(in crate::ui) fn note_languages(&mut self, i: usize) -> Vec<(usize, u16)> {
+        let n = self.rich_notes_of(i);
+        if n.runs.iter().all(|r| r.1.lang == document::lang::UNSPECIFIED) { vec![] } else { n.runs.iter().map(|r| (r.0, r.1.lang)).collect() }
     }
     fn read_notes(&mut self, i: usize) -> Notes {
         match &mut self.editor {
@@ -166,6 +171,16 @@ impl SlidesView {
         let s = &mut self.extra.notes_sight;
         s.down = (s.down + dy).clamp(0., s.most);
         true
+    }
+    /// Gives a format to a stretch of the notes in view, as a step of its own.
+    pub(in crate::ui) fn format_notes_in(&mut self, from: usize, until: usize, f: &TextFormat) -> Result<(), String> {
+        let i = self.current;
+        let e = self.editor.as_mut().ok_or("no se puede editar")?;
+        e.close_group();
+        e.format_notes(i, from..until, f)?;
+        self.shown_notes = None;
+        self.rich_notes_of(i);
+        Ok(())
     }
     /// What the format bar shows while the notes are typed.
     pub(super) fn notes_appearance(&self, c: &TextField, mut a: bar::Appearance) -> bar::Appearance {

@@ -15,6 +15,8 @@ pub struct NoteLook {
     pub strike: bool,
     /// `None` is the colour of the text.
     pub color: Option<u32>,
+    /// As `document::lang` counts them, if it is not the usual one of who writes.
+    pub lang: u16,
 }
 /// The list a line belongs to.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -180,6 +182,7 @@ pub(crate) fn read(n: &Node, theme: &mut dyn FnMut() -> Theme) -> Notes {
 pub(crate) fn read_whole(n: &Node, theme: &mut dyn FnMut() -> Theme) -> Notes {
     let mut o = Notes { text: String::new(), runs: vec![], lines: vec![] };
     let mut colors: Option<Theme> = None;
+    let usual = crate::text_language();
     let bodies = n.path(&["cSld", "spTree"]).into_iter().flat_map(|t| t.all_items("sp")).filter(|s| crate::placeholder(s).is_some_and(|m| m.0 == "body"));
     for p in bodies.filter_map(|s| s.child("txBody")).flat_map(|t| t.all_items("p")) {
         if !o.lines.is_empty() {
@@ -206,6 +209,7 @@ pub(crate) fn read_whole(n: &Node, theme: &mut dyn FnMut() -> Theme) -> Notes {
                 look.italic = on("i");
                 look.underline = f.attr("u").is_some_and(|u| u != "none");
                 look.strike = f.attr("strike").is_some_and(|u| u != "noStrike");
+                look.lang = crate::text::language(f.attr("lang").filter(|l| !l.eq_ignore_ascii_case(&usual)), f.attr("noProof"));
                 if let Some(c) = f.child("solidFill").filter(|c| !c.children.iter().any(|c| matches!(c.attr("val"), Some("tx1" | "dk1")) && c.children.is_empty())) {
                     look.color = colors.get_or_insert_with(&mut *theme).color_dml(c);
                 }

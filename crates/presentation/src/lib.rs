@@ -240,6 +240,8 @@ pub struct GlyphInfo {
     /// Points added after each letter.
     pub spacing: f32,
     pub fill: Option<Color>,
+    /// As `document::lang` counts them.
+    pub lang: u16,
     /// Only their outline, and with a shadow.
     pub outline: bool,
     pub shadow: bool,

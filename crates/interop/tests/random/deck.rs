@@ -254,6 +254,8 @@ impl Desk {
                     TextFormat::Baseline(30),
                     TextFormat::Font("Liberation Serif".into()),
                     TextFormat::Clear,
+                    TextFormat::Language("en-US".into()),
+                    TextFormat::Language("zxx".into()),
                     TextFormat::Caps(2),
                     TextFormat::Bold(false),
                 ]);
