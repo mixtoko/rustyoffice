@@ -77,7 +77,8 @@ Dialog(Open(Duplicates))	supprimer les doublons; doublons
 Data(ImportCsv)	obtenir des données; à partir d'un fichier texte ou csv; données externes
 Data(FromFile)	à partir du web; tableau html; lien vers des données externes
 Data(GoalSeek)	valeur cible; analyse de scénarios; recherche de valeur cible
-Data(Tool(Menu(Compute)))	solveur; table de données; gestionnaire de scénarios; opérations multiples; consolider
+Data(Tool(Menu(Compute)))	solveur; gestionnaire de scénarios; consolider
+~Tabla de datos (operaciones múltiples)…	!table de données; !opérations multiples
 Data(Tool(Menu(Trace)))	audit de formules; vérification des erreurs; fenêtre espion; évaluer la formule; audit
 Dialog(Open(Names))	gestionnaire de noms; définir un nom; plages nommées
 Dialog(Calc(More(Titles)))	créer à partir de la sélection

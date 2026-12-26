@@ -77,7 +77,8 @@ Dialog(Open(Duplicates))	kendu bikoiztuak; ezabatu errepikatuak
 Data(ImportCsv)	lortu datuak; testutik edo csvtik; kanpoko datuak
 Data(FromFile)	webetik; html taula; kanpoko datuen esteka
 Data(GoalSeek)	helburu-bilaketa; hipotesi-analisia
-Data(Tool(Menu(Compute)))	solver; datu-taula; agertokien kudeatzailea; hainbat eragiketa; bateratu
+Data(Tool(Menu(Compute)))	solver; agertokien kudeatzailea; bateratu
+~Tabla de datos (operaciones múltiples)…	!datu-taula; !hainbat eragiketa
 Data(Tool(Menu(Trace)))	formulen ikuskaritza; erroreen egiaztapena; ebaluatu formula; detektibea
 Dialog(Open(Names))	izen-kudeatzailea; definitu izena; izendun areak
 Dialog(Calc(More(Titles)))	sortu hautapenetik

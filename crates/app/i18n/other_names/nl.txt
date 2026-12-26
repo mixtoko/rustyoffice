@@ -77,7 +77,8 @@ Dialog(Open(Duplicates))	duplicaten verwijderen; dubbele waarden verwijderen
 Data(ImportCsv)	gegevens ophalen; uit tekst of csv; externe gegevens
 Data(FromFile)	van internet; html-tabel; koppeling naar externe gegevens
 Data(GoalSeek)	doelzoeken; wat-als-analyse
-Data(Tool(Menu(Compute)))	oplosser; gegevenstabel; scenariobeheer; meerdere bewerkingen; samenvoegen van gegevens
+Data(Tool(Menu(Compute)))	oplosser; scenariobeheer; samenvoegen van gegevens
+~Tabla de datos (operaciones múltiples)…	!gegevenstabel; !meerdere bewerkingen
 Data(Tool(Menu(Trace)))	formules controleren; foutcontrole; controlevenster; formule evalueren; detective
 Dialog(Open(Names))	namen beheren; naam definiëren; benoemde bereiken
 Dialog(Calc(More(Titles)))	maken o.b.v. selectie; maken van selectie

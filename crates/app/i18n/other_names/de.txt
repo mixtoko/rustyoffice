@@ -77,7 +77,8 @@ Dialog(Open(Duplicates))	duplikate entfernen; doppelte werte löschen
 Data(ImportCsv)	daten abrufen; aus text oder csv; externe daten; text importieren
 Data(FromFile)	aus dem web; html-tabelle; verknüpfung zu externen daten
 Data(GoalSeek)	zielwertsuche; was-wäre-wenn-analyse
-Data(Tool(Menu(Compute)))	solver; datentabelle; szenario-manager; mehrfachoperationen; konsolidieren; analyse-funktionen
+Data(Tool(Menu(Compute)))	solver; szenario-manager; konsolidieren; analyse-funktionen
+~Tabla de datos (operaciones múltiples)…	!datentabelle; !mehrfachoperationen
 Data(Tool(Menu(Trace)))	formelüberwachung; fehlerüberprüfung; überwachungsfenster; formelauswertung; detektiv
 Dialog(Open(Names))	namensmanager; namen definieren; benannte bereiche
 Dialog(Calc(More(Titles)))	aus auswahl erstellen

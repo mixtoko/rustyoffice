@@ -77,7 +77,8 @@ Dialog(Open(Duplicates))	remover duplicados; eliminar repetidos
 Data(ImportCsv)	obter dados; de texto ou csv; dados externos
 Data(FromFile)	da web; tabela html; ligação a dados externos
 Data(GoalSeek)	atingir objetivo; análise de hipóteses
-Data(Tool(Menu(Compute)))	solver; tabela de dados; gestor de cenários; operações múltiplas; consolidar
+Data(Tool(Menu(Compute)))	solver; gestor de cenários; consolidar
+~Tabla de datos (operaciones múltiples)…	!tabela de dados; !operações múltiplas
 Data(Tool(Menu(Trace)))	auditoria de fórmulas; verificação de erros; janela de monitorização; avaliar fórmula
 Dialog(Open(Names))	gestor de nomes; definir nome; intervalos com nome
 Dialog(Calc(More(Titles)))	criar a partir da seleção

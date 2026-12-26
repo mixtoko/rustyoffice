@@ -66,9 +66,7 @@ fn rank(i: &Item, words: &[String]) -> Option<usize> {
         n if words.iter().all(|w| n.split(' ').any(|p| p.starts_with(w.as_str()))) => Some(5),
         _ => None,
     });
-    // What a menu is called elsewhere is often what is in it: the order that says so itself goes first.
-    let after = if opens_menu(i.order) { 5 } else { 0 };
-    other.map(|r| r.max(after)).chain(own_rank(i, words)).min()
+    other.chain(own_rank(i, words)).min()
 }
 fn own_rank(i: &Item, words: &[String]) -> Option<usize> {
     if !words.iter().all(|w| i.all.contains(w.as_str())) {
@@ -95,15 +93,15 @@ impl Palette {
             return;
         }
         let words: Vec<String> = folded(text).split_whitespace().map(String::from).collect();
-        let mut v: Vec<(usize, bool, usize)> = match words.is_empty() {
-            true => (0..self.items.len()).map(|i| (0, false, i)).collect(),
-            false => self.items.iter().enumerate().filter_map(|(i, x)| Some((rank(x, &words)? + 1, opens_menu(x.order), i))).collect(),
+        let mut v: Vec<(usize, usize)> = match words.is_empty() {
+            true => (0..self.items.len()).map(|i| (0, i)).collect(),
+            false => self.items.iter().enumerate().filter_map(|(i, x)| Some((rank(x, &words)? + 1, i))).collect(),
         };
         // The one that people mean with that name, though another order is called just so.
         let meant = format!("!{}", words.join(" "));
-        v.iter_mut().filter(|x| self.items[x.2].others.contains(&meant)).for_each(|x| x.0 = 0);
+        v.iter_mut().filter(|x| self.items[x.1].others.contains(&meant)).for_each(|x| x.0 = 0);
         v.light_sort();
-        *self.found.borrow_mut() = v.into_iter().map(|x| x.2).collect();
+        *self.found.borrow_mut() = v.into_iter().map(|x| x.1).collect();
         *self.text.borrow_mut() = Some(text.into());
         self.at.set(0);
     }

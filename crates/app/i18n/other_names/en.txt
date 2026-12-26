@@ -78,7 +78,8 @@ Dialog(Open(Duplicates))	delete duplicates; repeated values; unique values
 Data(ImportCsv)	get data; from text or csv; external data; import text file
 Data(FromFile)	from web page; html table; get data from xml; link to external data
 Data(GoalSeek)	what-if analysis; target value
-Data(Tool(Menu(Compute)))	solver; data table; scenario manager; multiple operations; consolidate; analysis toolpak
+Data(Tool(Menu(Compute)))	solver; scenario manager; consolidate; analysis toolpak
+~Tabla de datos (operaciones múltiples)…	!data table; !multiple operations
 Data(Tool(Menu(Trace)))	formula auditing; error checking; watch window; evaluate formula; detective
 Dialog(Open(Names))	name manager; define name; named ranges
 Dialog(Calc(More(Titles)))	create from selection
