@@ -13,6 +13,8 @@ pub(crate) enum Op {
     // Preferences.
     Preferences,
     PrefsAccept,
+    /// Another of its tabs.
+    PrefsTab(u8),
     PrefAuto,
     PrefsCheck,
     PrefsCapitals,
@@ -108,7 +110,7 @@ impl App {
                 self.close_common();
             }
             Op::Preferences => self.open_preferences(),
-            Op::PrefsAccept | Op::PrefAuto | Op::PrefsCheck | Op::PrefsCapitals | Op::PrefsNumbers | Op::PrefsAutocorrect | Op::PrefsTheme(_) | Op::PrefsContrast | Op::PrefsRibbon(_) | Op::PrefsBackup | Op::PrefsPrivate | Op::PrefFormat(..) | Op::PrefScale(_) | Op::PrefNewSheets(_) | Op::PrefEnglish | Op::PrefR1c1 | Op::PrefDocuments(false) | Op::PrefsKeys | Op::PrefsLists | Op::PrefUnits(_) | Op::PrefEnter(_) | Op::Minutes(_) | Op::Lang(_) | Op::Regional(_) | Op::UiLang(_) => self.change_preference(o),
+            Op::PrefsAccept | Op::PrefsTab(_) | Op::PrefAuto | Op::PrefsCheck | Op::PrefsCapitals | Op::PrefsNumbers | Op::PrefsAutocorrect | Op::PrefsTheme(_) | Op::PrefsContrast | Op::PrefsRibbon(_) | Op::PrefsBackup | Op::PrefsPrivate | Op::PrefFormat(..) | Op::PrefScale(_) | Op::PrefNewSheets(_) | Op::PrefEnglish | Op::PrefR1c1 | Op::PrefDocuments(false) | Op::PrefsKeys | Op::PrefsLists | Op::PrefUnits(_) | Op::PrefEnter(_) | Op::Minutes(_) | Op::Lang(_) | Op::Regional(_) | Op::UiLang(_) => self.change_preference(o),
             Op::MenuMinutes | Op::LangMenu | Op::FontMenu | Op::MenuSize | Op::MenuRegional | Op::MenuUiLang | Op::MenuUnits | Op::MenuEnter | Op::MenuFormat(_) | Op::MenuScale | Op::MenuDocuments | Op::MenuNewSheets => self.drop_down_preference(o),
             Op::PrefDocuments(true) => return Some(WindowCommand::Files(self.tabs.get(self.current).map_or(0, |p| p.id), FilesFor::Documents)),
             Op::Templates => self.open_templates(None),
@@ -132,7 +134,8 @@ impl App {
     }
     pub(super) fn common_field(&mut self) -> Option<&mut TextField> {
         match &mut self.common.dialog {
-            Some(Dialog::Preferences(p)) => Some(&mut p.name),
+            // Only where it is seen.
+            Some(Dialog::Preferences(p)) => (p.tab == 0).then_some(&mut p.name),
             Some(Dialog::TemplateName { field, .. }) => Some(field),
             Some(_) => None,
             None => self.in_place.as_mut().map(|p| &mut p.field),
@@ -149,10 +152,14 @@ impl App {
         };
         let r = match k {
             Key::Esc => self.common_op(Op::Close),
+            Key::PageUp | Key::PageDown | Key::Tab if m.ctrl && matches!(d, Dialog::Preferences(_)) => {
+                self.turn_preferences(k == Key::PageUp || k == Key::Tab && m.shift);
+                None
+            }
             Key::Enter => accept.and_then(|o| self.common_op(o)),
             Key::Char('v') if m.ctrl => self.common_field().map(|_| WindowCommand::Paste),
             Key::Char('c' | 'x') if m.ctrl => {
-                let c = self.common_field()?;
+                let Some(c) = self.common_field() else { return Some(None) };
                 let s = c.selected().to_string();
                 if k == Key::Char('x') {
                     c.put("");

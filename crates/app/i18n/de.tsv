@@ -5945,3 +5945,11 @@ Guardado, pero ahora no se corrige al escribir: está desactivado en las opcione
 Desde ahora, «{}» se corrige a «{}» al escribir	Ab jetzt wird „{}“ beim Tippen zu „{}“ korrigiert
 Revisar también las palabras en MAYÚSCULAS	Auch Wörter in GROSSBUCHSTABEN prüfen
 Revisar también las palabras con números	Auch Wörter mit Zahlen prüfen
+preferencias::General	Allgemein
+preferencias::Aspecto	Aussehen
+preferencias::Escritura	Schreiben
+preferencias::Documentos nuevos	Neue Dokumente
+preferencias::Hojas de cálculo	Tabellen
+Aspecto	Aussehen
+Escritura	Schreiben
+Documentos nuevos	Neue Dokumente

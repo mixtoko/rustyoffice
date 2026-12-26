@@ -5945,3 +5945,11 @@ Guardado, pero ahora no se corrige al escribir: está desactivado en las opcione
 Desde ahora, «{}» se corrige a «{}» al escribir	Désormais, « {} » est corrigé en « {} » pendant la frappe
 Revisar también las palabras en MAYÚSCULAS	Vérifier aussi les mots en MAJUSCULES
 Revisar también las palabras con números	Vérifier aussi les mots contenant des chiffres
+preferencias::General	Général
+preferencias::Aspecto	Apparence
+preferencias::Escritura	Saisie
+preferencias::Documentos nuevos	Nouveaux documents
+preferencias::Hojas de cálculo	Classeurs
+Aspecto	Apparence
+Escritura	Saisie
+Documentos nuevos	Nouveaux documents

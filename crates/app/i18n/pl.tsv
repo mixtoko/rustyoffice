@@ -5881,3 +5881,11 @@ Guardado, pero ahora no se corrige al escribir: está desactivado en las opcione
 Desde ahora, «{}» se corrige a «{}» al escribir	Od teraz „{}” jest podczas pisania poprawiane na „{}”
 Revisar también las palabras en MAYÚSCULAS	Sprawdzaj też słowa pisane WIELKIMI LITERAMI
 Revisar también las palabras con números	Sprawdzaj też słowa z cyframi
+preferencias::General	Ogólne
+preferencias::Aspecto	Wygląd
+preferencias::Escritura	Pisanie
+preferencias::Documentos nuevos	Nowe dokumenty
+preferencias::Hojas de cálculo	Arkusze
+Aspecto	Wygląd
+Escritura	Pisanie
+Documentos nuevos	Nowe dokumenty

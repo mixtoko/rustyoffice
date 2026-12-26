@@ -5947,3 +5947,11 @@ Guardado, pero ahora no se corrige al escribir: está desactivado en las opcione
 Desde ahora, «{}» se corrige a «{}» al escribir	From now on, “{}” is corrected to “{}” while typing
 Revisar también las palabras en MAYÚSCULAS	Also check words in UPPERCASE
 Revisar también las palabras con números	Also check words with numbers
+preferencias::General	General
+preferencias::Aspecto	Appearance
+preferencias::Escritura	Writing
+preferencias::Documentos nuevos	New Documents
+preferencias::Hojas de cálculo	Spreadsheets
+Aspecto	Appearance
+Escritura	Writing
+Documentos nuevos	New Documents
