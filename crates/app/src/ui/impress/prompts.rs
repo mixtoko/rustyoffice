@@ -57,27 +57,18 @@ pub(super) fn stretches<'a>(cmds: &'a [Command], a: usize, moved: &[(usize, usiz
     v
 }
 
-impl App {
-    /// A slide just read with an empty placeholder: the editor says what goes there, without waiting for a click.
-    pub(in crate::ui) fn say_prompts(&mut self) {
-        let Some(p) = self.tabs.get(self.current).filter(|p| !p.is_loading && !p.modify.locked) else { return };
-        let View::Slides(v) = &p.view else { return };
-        if v.editor.is_none() && v.read_only.is_none() && v.unfilled.contains(&v.current) {
-            // If it cannot be edited there is nothing to say, and trying it does not repeat.
-            if self.load_slides().is_err() {
-                if let Some(v) = self.slides() {
-                    v.unfilled.clear();
-                }
-            }
-        }
-    }
-}
-
 impl SlidesView {
+    /// The shapes of the slide or, while its file has only been read, its empty placeholders and what may be over them.
+    pub(super) fn asking(&self) -> &[ShapeView] {
+        if self.editor.is_some() || self.read_only.is_some() {
+            return self.shapes();
+        }
+        self.unfilled.binary_search_by_key(&self.current, |u| u.0).map_or(&[], |k| &self.unfilled[k].1)
+    }
     /// The prompts of the empty placeholders, but for the one that is written in.
     pub(super) fn prompts(&self, page: &Page, moves: bool) -> Prompts {
         let mut p = Prompts::default();
-        let shapes = self.shapes();
+        let shapes = self.asking();
         let written = self.text.as_ref().map(|t| t.shape);
         for (k, f) in shapes.iter().enumerate().filter(|(_, f)| !f.track.is_empty() && Some(f.id) != written) {
             if hidden(f, &shapes[k + 1..], &page.commands) {
@@ -106,7 +97,7 @@ fn hidden(f: &ShapeView, above: &[ShapeView], cmds: &[Command]) -> bool {
         && above.iter().any(|g| {
             let [x, y, w, h] = g.bbox;
             let over = x <= across.0 && x + w >= across.1 && y <= down.0 && y + h >= down.1;
-            over && (!g.cells.is_empty() || cmds.get(g.commands.0..g.commands.1).is_some_and(|c| c.iter().any(|c| matches!(c, Command::Image { .. }))))
+            over && (g.framed || cmds.get(g.commands.0..g.commands.1).is_some_and(|c| c.iter().any(|c| matches!(c, Command::Image { .. }))))
         })
 }
 
@@ -179,9 +170,9 @@ mod tests {
             b.paint();
             b.paint();
             let v = b.app.slides().unwrap();
-            assert_eq!(v.shapes().iter().any(|f| !f.track.is_empty()), empty, "{name}");
-            // Nothing is made for one that has none.
-            assert_eq!(v.editor.is_some(), empty, "{name}");
+            assert_eq!(v.asking().iter().any(|f| !f.track.is_empty()), empty, "{name}");
+            // Without making ready to change it.
+            assert!(v.editor.is_none(), "{name}");
             assert!(!b.app.tabs[b.app.current].is_modified());
         }
     }

@@ -319,7 +319,7 @@ pub struct SlidesView {
     read_comments: Vec<Arc<Vec<presentation::edit::Comment>>>,
     transitions: Vec<Transition>,
     /// Slides whose empty placeholders are not said yet: only the editor knows them.
-    unfilled: Vec<usize>,
+    unfilled: Vec<(usize, Vec<ShapeView>)>,
     advances: Vec<Option<u32>>,
     pub(super) editor: Option<Editor>,
     pub(super) read_only: Option<String>,

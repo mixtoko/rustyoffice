@@ -21,10 +21,10 @@ impl SlidesView {
     /// Each button on the screen, with its placeholder and which of `ALL` it is.
     fn holder_icons(&self) -> Vec<([f32; 4], u32, u8)> {
         let mut v = vec![];
-        if self.in_master() || self.in_group() || self.editor.is_none() || !matches!(self.gesture, Gesture::Nothing) {
+        if self.in_master() || self.in_group() || !matches!(self.gesture, Gesture::Nothing) {
             return v;
         }
-        let shapes = self.shapes();
+        let shapes = self.asking();
         let written = self.text.as_ref().map(|t| t.shape);
         for (n, f) in shapes.iter().enumerate().filter(|(_, f)| placing::takes(f) && Some(f.id) != written) {
             let kind = f.placeholder.as_deref().unwrap_or_default();
@@ -59,6 +59,9 @@ impl SlidesView {
 
 impl App {
     pub(super) fn paint_holder_icons(&mut self, o: &mut Vec<Command>, t: &Theme) {
+        if self.tabs.get(self.current).is_some_and(|p| p.modify.locked) {
+            return;
+        }
         let Some(v) = self.slides() else { return };
         let icons = v.holder_icons();
         if icons.is_empty() {
@@ -93,7 +96,21 @@ impl App {
         if let Some(c) = self.areas.iter().rev().find(|z| z.1 == a).map(|z| z.0) {
             self.menu_pos = (c[0], c[1] + c[3] + 1.);
         }
-        let v = self.slides()?;
+        let there = self.slides().filter(|v| v.editor.is_none()).and_then(|v| v.asking().iter().find(|f| f.id == id)).map(|f| (f.placeholder.clone(), f.bbox));
+        if let Err(e) = self.prepare_slides() {
+            self.notify(e);
+            return None;
+        }
+        let fonts = &mut self.fonts;
+        let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return None };
+        // Only read, it goes by its place.
+        let id = match there {
+            Some((kind, c)) => {
+                v.ensure(fonts);
+                v.shapes().iter().find(|f| f.placeholder == kind && (0..4).all(|k| (f.bbox[k] - c[k]).abs() < 0.5))?.id
+            }
+            None => id,
+        };
         v.leave_text();
         v.sel = vec![id];
         self.make(placing::asks_for(kind)?)
@@ -132,5 +149,35 @@ mod tests {
         let id = icons(&mut b)[0].1;
         b.app.slides().unwrap().write_to(id, None, BodyPos::default());
         assert!(icons(&mut b).is_empty());
+    }
+    /// They are there in a file that has only been read; the first one pressed makes it ready to change.
+    #[test]
+    fn in_a_file_just_opened() {
+        let tmp = testdir::TempDir::new("holders");
+        let p = tmp.join("a.pptx");
+        let mut e = ::presentation::edit::Editor::blank();
+        let k = e.layouts().iter().position(|n| n.contains("Dos")).unwrap();
+        e.new_slide(None, k).unwrap();
+        std::fs::write(&p, e.bytes().unwrap()).unwrap();
+        let mut b = Bench::new();
+        b.app.open(p);
+        b.wait();
+        let at = (0..2).find(|i| {
+            b.app.slides().unwrap().current = *i;
+            !icons(&mut b).is_empty()
+        });
+        assert!(at.is_some());
+        assert!(b.app.slides().unwrap().editor.is_none());
+        let v = icons(&mut b);
+        assert_eq!(v.len(), 10);
+        let c = v[5].0;
+        b.app.press(c[0] + 5., c[1] + 5., Mods::default(), 1);
+        assert!(b.app.menu.is_some());
+        b.app.menu = None;
+        b.app.make(Action::Table(2, 2));
+        assert_eq!(icons(&mut b).len(), 5);
+        let t = b.app.slides().unwrap().shapes().iter().find(|f| !f.cells.is_empty()).unwrap().bbox;
+        let near = b.app.slides().unwrap().to_screen(None, (t[0] + t[2] / 2., 0.)).0;
+        assert!((near - (v[5].0[0] + v[9].0[0] + SIDE) / 2.).abs() < STEP * 2., "in the second one");
     }
 }

@@ -1565,7 +1565,6 @@ impl App {
         let (area, other) = (self.content, self.other_pane());
         // A drawing failure only affects its own tab.
         self.tell_locked();
-        self.say_prompts();
         self.straighten();
         let elsewhere = self.focus.is_some() || self.covered();
         let chosen = self.object_selected();
