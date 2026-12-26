@@ -6,6 +6,7 @@ use crate::ui::ribbon::parts::{part, Part};
 use presentation::anim::presets;
 use presentation::animation::{Effect, Start};
 use presentation::animation_pane::PaneEffect;
+use presentation::edit::quick_looks::SHAPE_COLORS;
 use presentation::edit::{CellChange, CellRange, FrameChange};
 use presentation::transition::By;
 
@@ -14,6 +15,9 @@ pub(in crate::ui) enum AtHand {
     /// Where the transition comes from: the list, and one of them.
     Ways,
     Way(u8),
+    /// The looks of the shapes or, with `true`, of the pictures: the list, and one of them (`quick_looks`).
+    Looks(bool),
+    Look(u8),
     /// How long it lasts: the list, and one, in hundredths of a second.
     Lengths,
     Length(u16),
@@ -47,6 +51,15 @@ pub(in crate::ui) enum AtHand {
     /// The colour behind the letters, as a marker leaves it: the list, and one of `MARKS`.
     Marks,
     Mark(u8),
+    /// Draws by hand: with the pencil, or with the marker.
+    Pen(u8),
+    /// The colour of the one in the hand: the list, and one.
+    PenColors,
+    PenColor(u8),
+    /// Puts a font where another one is, in all of it.
+    SwapFont,
+    /// Whether shapes are aligned with the page, or one with another.
+    ToPage(bool),
     /// The borders of the cells: the list, and one of `LINES`.
     Lines,
     Line(u8),
@@ -91,7 +104,7 @@ pub(in crate::ui) const fn at_hand(a: AtHand) -> Action {
 }
 /// It opens a list under it.
 pub(in crate::ui) fn drops(a: AtHand) -> bool {
-    matches!(a, AtHand::Ways | AtHand::Lengths | AtHand::Stays | AtHand::Choices | AtHand::Starts | AtHand::EffectLengths | AtHand::Delays | AtHand::Anchors | AtHand::Columns | AtHand::Marks | AtHand::Lines)
+    matches!(a, AtHand::Looks(_) | AtHand::Ways | AtHand::Lengths | AtHand::Stays | AtHand::Choices | AtHand::Starts | AtHand::EffectLengths | AtHand::Delays | AtHand::Anchors | AtHand::Columns | AtHand::Marks | AtHand::PenColors | AtHand::Lines)
 }
 /// It says whether it is on with a box.
 pub(in crate::ui) fn ticks(a: AtHand) -> bool {
@@ -108,6 +121,11 @@ fn ways(t: Transition) -> (Vec<&'static str>, usize) {
         }
     }
 }
+
+/// The transition, the milliseconds that the slide stays and whether it goes on by a click.
+type Coming = (Transition, Option<u32>, bool);
+/// It, with the tab, the slide and the version of it that they were read from.
+pub(in crate::ui) type Read = ((u64, usize, u64), Coming);
 
 impl App {
     /// The last effect of the first shape picked.
@@ -150,7 +168,21 @@ impl App {
         });
     }
     fn transition_here(&mut self) -> Transition {
-        self.slides().map_or(Transition { kind: Kind::Nothing, dir: Direction::Left, ms: 0 }, |v| v.transition(v.current))
+        self.coming_here().map_or(Transition { kind: Kind::Nothing, dir: Direction::Left, ms: 0 }, |c| c.0)
+    }
+    /// How the slide comes, when it goes on by itself and whether a click does it: read once, as they are asked
+    /// for in every frame.
+    fn coming_here(&mut self) -> Option<Coming> {
+        let tab = self.tabs.get(self.current)?.id;
+        let v = self.slides()?;
+        let i = v.current;
+        let key = (tab, i, v.show(i));
+        if let Some((_, c)) = v.extra.coming.filter(|c| c.0 == key) {
+            return Some(c);
+        }
+        let c = (v.transition(i), v.advance(i), v.editor.as_mut().is_none_or(|e| e.by_click(i)));
+        v.extra.coming = Some((key, c));
+        Some(c)
     }
     pub(in crate::ui) fn at_hand_op(&mut self, a: AtHand) {
         if let Err(e) = self.prepare_slides() {
@@ -166,6 +198,19 @@ impl App {
                     return self.notify("Esta transición no tiene opciones");
                 }
                 self.open_menu(x, y, v);
+            }
+            AtHand::Looks(pictures) => {
+                self.menu = Some(bar::Menu::new(x, y, bar::List::Looks(pictures)));
+            }
+            AtHand::Look(k) => {
+                self.with_slides(|v, _| {
+                    let (i, ids) = (v.current, v.dressed());
+                    let e = v.editor.as_mut().ok_or("no se puede editar")?;
+                    match k.checked_sub(crate::ui::ribbon::quick_looks::PICTURES) {
+                        Some(k) => e.put_picture_look(i, &ids, k as usize),
+                        None => e.put_shape_look(i, &ids, k as usize / SHAPE_COLORS, k as usize % SHAPE_COLORS),
+                    }
+                });
             }
             AtHand::Way(k) => {
                 let kind = self.transition_here().kind.index();
@@ -188,7 +233,7 @@ impl App {
             }
             AtHand::Length(c) => self.with_transitions(|t| t.ms = c as u32 * 10),
             AtHand::Stays => {
-                let now = self.slides().and_then(|v| v.editor.as_mut()?.advance(v.current)).map_or(0, |ms| ms.max(1));
+                let now = self.coming_here().and_then(|c| c.1).map_or(0, |ms| ms.max(1));
                 let mut v: Vec<_> = STAYS.iter().map(|s| entry(now == *s as u32 * 1000, if *s == 0 { crate::lang::tr("No pasa sola").to_string() } else { format!("{s} s") }, AtHand::Stay(*s))).collect();
                 v.extend([rule(), mine(OpX::TransitionOptions)]);
                 self.open_menu(x, y, v);
@@ -317,6 +362,16 @@ impl App {
                 self.open_menu(x, y, v);
             }
             AtHand::Mark(k) => self.text_formats(vec![TextFormat::Highlight(MARKS.get(k as usize).map(|m| m.1))]),
+            AtHand::Pen(k) => self.hold_pen(k == 1),
+            AtHand::PenColors => self.pen_colors((x, y)),
+            AtHand::PenColor(k) => self.pen_color(k),
+            AtHand::SwapFont => self.open_swap_font(),
+            AtHand::ToPage(on) => {
+                if let Some(v) = self.slides() {
+                    v.extra.to_page = on;
+                }
+                self.drawing_op(super::stroke::OpD::AlignMenu);
+            }
             AtHand::Lines => {
                 let mut v: Vec<_> = LINES.iter().enumerate().map(|(k, l)| op(l.0, "", at_hand(AtHand::Line(k as u8)))).collect();
                 v.extend([rule(), op("Más bordes…", "", super::objects::obj(OpO::TableDialog(1)))]);
@@ -396,7 +451,7 @@ impl App {
                 value("Duración", if t.kind == Kind::Nothing { NONE.into() } else { lasts(t.ms) })
             }
             AtHand::Stays => {
-                let now = self.slides().and_then(|v| v.editor.as_mut()?.advance(v.current));
+                let now = self.coming_here().and_then(|c| c.1);
                 value("Pasar sola", now.map_or(crate::lang::tr("No").into(), lasts))
             }
             _ => {
@@ -416,15 +471,16 @@ impl App {
         match a {
             AtHand::Ways => (None, !ways(self.transition_here()).0.is_empty()),
             AtHand::Lengths => (None, self.transition_here().kind != Kind::Nothing),
-            AtHand::Click => (Some(self.slides().is_none_or(|v| v.editor.as_mut().is_none_or(|e| e.by_click(v.current)))), true),
+            AtHand::Click => (Some(self.coming_here().is_none_or(|c| c.2)), true),
             AtHand::Choices | AtHand::Starts | AtHand::Delays => (None, self.effect_at_hand().is_some()),
             AtHand::EffectLengths => (None, self.effect_at_hand().is_some_and(|e| e.1.dur_ms > 1 && !matches!(e.1.effect, Some(Effect::Media(_))))),
             AtHand::Sooner(up) => (None, self.effect_at_hand().is_some_and(|((a, b), _, n)| if up { a > 0 } else { b + 1 < n })),
             AtHand::Show(0) => (Some(Preference::current().console), true),
             AtHand::Show(k) => {
-                let s = self.slides().and_then(|v| Some(v.editor.as_mut()?.show_settings())).unwrap_or_default();
-                (Some([s.use_timings, s.narration, s.looping][(k as usize - 1).min(2)]), true)
+                let s = self.slides().and_then(|v| Some(v.editor.as_mut()?.show_ticks())).unwrap_or([true, true, false]);
+                (Some(s[(k as usize - 1).min(2)]), true)
             }
+            AtHand::Pen(k) => (Some(self.slides().is_some_and(|v| v.extra.pens.marker == Some(k == 1))), true),
             AtHand::Anchors | AtHand::Columns => (None, self.frame_at_hand().is_some()),
             AtHand::Anchor(k) => (self.frame_at_hand().map(|f| f.anchor == k), true),
             _ => (None, true),

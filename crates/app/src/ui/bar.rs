@@ -1,6 +1,7 @@
 //! Format bar, menus, questions and text fields.
 use super::shared::buttons::Bar;
 use super::my_bars::Slot;
+use super::impress::layout_menu;
 use super::*;
 use render::{Face, Dash};
 
@@ -29,6 +30,8 @@ pub(super) enum List {
     Grid,
     /// RustyDraw's shape gallery, on a group.
     Gallery(u8),
+    /// The looks of the shapes of a slide or, with `true`, of its pictures.
+    Looks(bool),
 }
 /// Under the squares of the grid of a new table: a table of any other size.
 const GRID_MORE: usize = 64;
@@ -83,7 +86,7 @@ impl MenuBox {
     }
 }
 fn row_height(x: &Choice) -> f32 {
-    if x.order.is_some() { ROW_H } else { 9. }
+    if layout_menu::of(x.order).is_some() { layout_menu::ROW } else if x.order.is_some() { ROW_H } else { 9. }
 }
 fn marked(x: &Choice) -> bool {
     x.text.starts_with(NO_MARK) || x.text.starts_with("✓ ")
@@ -674,6 +677,7 @@ impl App {
         let v = match &m.what {
             List::Options(v) => v,
             List::Grid => return MenuBox { c: [m.x.min(aw - 196.).max(2.), m.y.min(ah - 244.).max(2.), 192., 242.], ..Default::default() },
+            List::Looks(p) => return MenuBox { c: self.quick_frame(*p, (m.x, m.y), (aw, ah)), ..Default::default() },
             List::Gallery(k) => return MenuBox { c: super::impress::gallery_frame(m.x, m.y, *k, aw, ah), ..Default::default() },
         };
         let mut v = v.clone();
@@ -688,7 +692,7 @@ impl App {
             .map(|x| {
                 let a = if x.shortcut.is_empty() { 0. } else { self.width(&crate::lang::shortcut(x.shortcut), 13., false) + 24. };
                 let tw = if is_document_cmd(x.order) { self.raw_width(&x.text, SIZE, false) } else { self.width(&x.text, SIZE, false) };
-                tw + a + 32. + if marked(x) { 0. } else { indent }
+                tw + a + 32. + if marked(x) { 0. } else { indent } + if layout_menu::of(x.order).is_some() { layout_menu::ROOM } else { 0. }
             })
             .collect();
         let h: f32 = v.iter().map(row_height).sum::<f32>() + 8.;
@@ -752,19 +756,24 @@ impl App {
                     // Off, but still to be read.
                     let off = half(t.line, t.muted);
                     let color = if q.off { off } else { t.text };
-                    let tx = x + 14. + if marked(q) { 0. } else { b.indent };
+                    let mut tx = x + 14. + if marked(q) { 0. } else { b.indent };
+                    let middle = yy + c[3] / 2.;
+                    if let Some(k) = layout_menu::of(q.order) {
+                        self.paint_layout_entry(o, k, (tx, yy), t);
+                        tx += layout_menu::ROOM;
+                    }
                     if b.squeezed {
                         let s = if is_document_cmd(q.order) { q.text.as_ref() } else { crate::lang::tr(&q.text) }.to_string();
-                        self.raw_clipped(o, &s, tx, yy + ROW_H / 2., x + w - 8. - tx, SIZE, color);
+                        self.raw_clipped(o, &s, tx, middle, x + w - 8. - tx, SIZE, color);
                     } else if is_document_cmd(q.order) {
-                        self.raw_label(o, &q.text, tx, yy + ROW_H / 2., SIZE, color, false);
+                        self.raw_label(o, &q.text, tx, middle, SIZE, color, false);
                     } else {
-                        self.label(o, &q.text, tx, yy + ROW_H / 2., SIZE, color, false);
+                        self.label(o, &q.text, tx, middle, SIZE, color, false);
                     }
                     if !q.shortcut.is_empty() {
                         let k = crate::lang::shortcut(q.shortcut);
                         let a = self.width(&k, 13., false);
-                        self.label(o, &k, x + w - a - 12., yy + ROW_H / 2., 13., if q.off { off } else { t.muted }, false);
+                        self.label(o, &k, x + w - a - 12., middle, 13., if q.off { off } else { t.muted }, false);
                     }
                     self.areas.push((c, if q.off { Action::MenuOff } else { a }));
                 }
@@ -805,6 +814,10 @@ impl App {
                 self.areas.push((k, NEW_TABLE));
                 let s = if size.0 > 0 { trf!("{} filas × {} columnas", size.0, size.1) } else { "Tamaño de la tabla".into() };
                 self.label(o, &s, c[0] + 10., c[1] + 16., SIZE, t.text, false);
+            }
+            List::Looks(p) => {
+                frame(o, b.c);
+                self.paint_quick_list(o, *p, m.which, b.c, t);
             }
             List::Gallery(k) => self.paint_shape_gallery(o, b.c[0], b.c[1], (*k, m.which), aw, ah, t),
         }
@@ -849,6 +862,10 @@ impl App {
                     _ => {}
                 }
                 return None;
+            }
+            if let (List::Looks(p), false) = (&m.what, k == Key::Esc) {
+                let p = *p;
+                return self.quick_key(p, k);
             }
             if let (List::Gallery(cat), false) = (&m.what, k == Key::Esc) {
                 let cat = *cat;

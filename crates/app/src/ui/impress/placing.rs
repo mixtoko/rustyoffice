@@ -25,6 +25,7 @@ pub(super) fn asks_for(kind: &str) -> Option<Action> {
         "pic" | "clipArt" => Action::Image,
         "chart" => Action::Dialog(crate::ui::dialog::Act::Open(crate::ui::dialog::Open::NewChart)),
         "tbl" => Action::TableMenu,
+        "dgm" => Action::Shared(crate::ui::shared::Cmd::Diagram),
         "media" => Action::Impress(Op::Extra(OpX::InsertMedia)),
         _ => return None,
     })
@@ -39,7 +40,7 @@ fn is_text(f: &ShapeView) -> bool {
 }
 
 /// One that takes an object.
-fn takes(f: &ShapeView) -> bool {
+pub(super) fn takes(f: &ShapeView) -> bool {
     let kind = f.placeholder.as_deref().unwrap_or_default();
     // A `body` can be a line under a picture: only when it is large.
     is_empty(f) && f.rotation == 0. && (matches!(kind, "obj" | "pic" | "tbl" | "chart" | "media" | "clipArt" | "dgm") || kind == "body" && f.bbox[3] > 150.)

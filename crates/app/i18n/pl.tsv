@@ -6047,6 +6047,45 @@ Sin resaltado	Bez wyróżnienia
 Sonido…	Dźwięk…
 Turquesa	Turkusowy
 Usar los tiempos	Użyj chronometrażu
+Insertar una tabla	Wstaw tabelę
+Insertar un gráfico	Wstaw wykres
+Insertar un diagrama	Wstaw diagram
+Insertar una imagen	Wstaw obraz
+Estilos de imagen	Style obrazu
+Borde de la imagen	Obramowanie obrazu
+Sombra y efectos	Cień i efekty
+Relleno claro	Jasne wypełnienie
+Borde blanco	Biały kontur
+Degradado con sombra	Gradient z cieniem
+Marco blanco	Biała ramka
+Rectángulo con sombra	Prostokąt z cieniem
+Marco negro	Czarna ramka
+Marco negro grueso	Gruba czarna ramka
+Redondeado con sombra	Zaokrąglony z cieniem
+Redondeado con reflejo	Zaokrąglony z odbiciem
+Elipse con marco	Owal w ramce
+Elipse de bordes suaves	Owal o miękkich krawędziach
+Dibujar a mano	Rysuj odręcznie
+Color del lápiz	Kolor pióra
+Arrastra sobre el texto para resaltarlo, o en cualquier otro sitio. Esc lo deja	Przeciągnij po tekście, aby go zakreślić, lub w innym miejscu. Esc kończy
+Arrastra para dibujar. Esc lo deja	Przeciągnij, aby rysować. Esc kończy
+Reemplazar fuente…	Zamień czcionkę…
+Reemplazar fuente	Zamień czcionkę
+Cambia en todas las páginas, y también en sus patrones y en el tema.	Zmienia się na wszystkich stronach, a także w ich wzorcach i w motywie.
+No hay ninguna fuente que cambiar	Nie ma żadnej czcionki do zmiany
+Elige una fuente distinta	Wybierz inną czcionkę
+Sitios cambiados: {}	Zmienione miejsca: {}
+Alinear con la diapositiva	Wyrównaj do slajdu
+Alinear con la página	Wyrównaj do strony
+Alinear entre sí	Wyrównaj względem siebie
+Cronología	Oś czasu
+Matriz	Macierz
+diagrama::Venn	Venn
+diagrama::Embudo	Lejek
+Diagrama de cronología	Diagram osi czasu
+Diagrama de matriz	Diagram macierzowy
+Diagrama de Venn	Diagram Venna
+Diagrama de embudo	Diagram lejkowy
 Estilo millares	Zapis dziesiętny z separatorem
 Más formatos de número…	Więcej formatów liczb…
 Al combinarlas queda una sola celda en cada fila.	Po scaleniu w każdym wierszu zostaje jedna komórka.

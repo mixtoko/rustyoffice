@@ -6113,6 +6113,45 @@ Sin resaltado	No Highlight
 Sonido…	Sound…
 Turquesa	Turquoise
 Usar los tiempos	Use Timings
+Insertar una tabla	Insert a Table
+Insertar un gráfico	Insert a Chart
+Insertar un diagrama	Insert a Diagram
+Insertar una imagen	Insert a Picture
+Estilos de imagen	Picture Styles
+Borde de la imagen	Picture Border
+Sombra y efectos	Shadow and Effects
+Relleno claro	Light Fill
+Borde blanco	White Outline
+Degradado con sombra	Gradient with Shadow
+Marco blanco	White Frame
+Rectángulo con sombra	Drop Shadow Rectangle
+Marco negro	Black Frame
+Marco negro grueso	Thick Black Frame
+Redondeado con sombra	Rounded with Shadow
+Redondeado con reflejo	Reflected Rounded Rectangle
+Elipse con marco	Framed Oval
+Elipse de bordes suaves	Soft Edge Oval
+Dibujar a mano	Draw by Hand
+Color del lápiz	Pen Color
+Arrastra sobre el texto para resaltarlo, o en cualquier otro sitio. Esc lo deja	Drag over the text to highlight it, or anywhere else. Esc puts it down
+Arrastra para dibujar. Esc lo deja	Drag to draw. Esc puts it down
+Reemplazar fuente…	Replace Font…
+Reemplazar fuente	Replace Font
+Cambia en todas las páginas, y también en sus patrones y en el tema.	It changes on every page, and in their masters and the theme too.
+No hay ninguna fuente que cambiar	There is no font to change
+Elige una fuente distinta	Choose a different font
+Sitios cambiados: {}	Places changed: {}
+Alinear con la diapositiva	Align to Slide
+Alinear con la página	Align to Page
+Alinear entre sí	Align to Each Other
+Cronología	Timeline
+Matriz	Matrix
+diagrama::Venn	Venn
+diagrama::Embudo	Funnel
+Diagrama de cronología	Timeline diagram
+Diagrama de matriz	Matrix diagram
+Diagrama de Venn	Venn diagram
+Diagrama de embudo	Funnel diagram
 Estilo millares	Comma Style
 Más formatos de número…	More Number Formats…
 Al combinarlas queda una sola celda en cada fila.	Merging them leaves a single cell in each row.

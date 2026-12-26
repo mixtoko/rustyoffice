@@ -1429,6 +1429,8 @@ lo copiado es demasiado grande para conservar su formato	what was copied is too 
 el documento está protegido: solo se puede cambiar lo que está marcado	the document is protected: only what is marked can be changed
 Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	The parts of a protected document that can be changed are not saved in ODT: all of it stays protected.
 la diapositiva no tiene diseño	the slide has no layout
+ese estilo no existe	there is no such style
+Esa fuente no está en la presentación	That font is not in the presentation
 Selecciona varias columnas para combinar cada fila	Select several columns to merge each row
 el índice comparte párrafo con otro texto: sepáralo antes de cambiar lo que lleva cada entrada	the table of contents shares a paragraph with other text: separate it before changing what each entry has
 ese índice ya no está	that table of contents is no longer there

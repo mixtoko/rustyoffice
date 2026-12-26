@@ -165,7 +165,7 @@ const EDITING: Set = Set {
     icon: ic::FIND,
     keep: 1,
     corner: None,
-    items: &[SmallBoth(ic::FIND, "", Action::Find, &[on(Action::Find), on(Action::Keys(Do::Replace)), Bar, on(AGAIN)]), Small(ic::REPLACE, "", Action::Keys(Do::Replace)), Small(ic::POINTER, "", Action::All)],
+    items: &[SmallBoth(ic::FIND, "", Action::Find, &[on(Action::Find), on(Action::Keys(Do::Replace)), Bar, on(AGAIN)]), SmallBoth(ic::REPLACE, "", Action::Keys(Do::Replace), &[on(Action::Keys(Do::Replace)), on(at_hand(Hand::SwapFont))]), Small(ic::POINTER, "", Action::All)],
 };
 
 const HOME_WRITER: &[Set] = &[
@@ -418,7 +418,7 @@ const HOME_DRAW: &[Set] = &[
         corner: None,
         items: &[
             Two(
-                &[button(ic::POINTER, od(OpD::Herr(0))), button(ic::LINE, od(OpD::Herr(1))), button(ic::ARROW, od(OpD::Herr(2))), button(ic::CONNECTOR, od(OpD::Herr(3))), button(ic::FREEHAND, od(OpD::Herr(4)))],
+                &[button(ic::POINTER, od(OpD::Herr(0))), button(ic::LINE, od(OpD::Herr(1))), button(ic::ARROW, od(OpD::Herr(2))), button(ic::CONNECTOR, od(OpD::Herr(3))), button(ic::FREEHAND, od(OpD::Herr(4))), button(ic::MARKER, at_hand(Hand::Pen(1)))],
                 &[button(ic::BOX, od(OpD::Herr(5))), button(ic::CIRCLE, od(OpD::Herr(6))), button(ic::TEXT_BOX, od(OpD::Herr(TOOL_TEXT))), button(ic::MEASURE, dr(DrawCmd::MeasureTool)), button(ic::CURVE, curve(CurveCmd::Menu))],
             ),
             BigList(ic::SHAPES, "Formas", &[on(od(OpD::ShapesMenu)), Under("Insertar/Líneas"), Under("Insertar/Conector"), on(deck(DeckCmd::Shapes))]),
@@ -858,7 +858,7 @@ const INSERT_IN_IMPRESS: &[Set] = &[
     ),
     set("Tablas", ic::TABLE, 9, &[Big(ic::TABLE, "", Action::TableMenu)]),
     set("Imágenes", ic::PICTURE, 8, &[PICTURE_OR_GALLERY, Big(ic::ALBUM, "", deck(DeckCmd::Album))]),
-    set("Ilustraciones", ic::SHAPES, 7, &[BigList(ic::SHAPES, "Formas", &[Inside("Insertar/Forma")]), Small(ic::CHART, "", opens(Open::NewChart)), SMALL_DIAGRAM, SMALL_QR]),
+    set("Ilustraciones", ic::SHAPES, 7, &[BigList(ic::SHAPES, "Formas", &[Inside("Insertar/Forma")]), BigList(ic::CRAYON, "Dibujar a mano", &[Inside("Insertar/Dibujar a mano")]), Small(ic::CHART, "", opens(Open::NewChart)), SMALL_DIAGRAM, SMALL_QR]),
     LINKS_SLIDES,
     COMMENTS_SLIDES,
     set("Texto", ic::TEXT_BOX, 6, &[Big(ic::TEXT_BOX, "", show(OpX::Place(crate::ui::impress::TEXT_BOX))), TEXT_SLIDES_REST[0], TEXT_SLIDES_REST[1], TEXT_SLIDES_REST[2], TEXT_SLIDES_REST[3]]),
@@ -963,6 +963,7 @@ const PLACED_SLIDES: Set = cornered(
     ],
 );
 const PICTURE_SLIDES: &[Set] = &[
+    set("Estilos de imagen", ic::PICTURE, 7, &[Quick(true), Small(ic::DASHES, "Borde de la imagen", dr(DrawCmd::LineDialog)), Small(ic::EFFECTS, "Sombra y efectos", obj(OpO::Format(3)))]),
     set("Ajustar", ic::EFFECTS, 6, &[Big(ic::PICTURE_SETUP, "Formato de imagen", PICTURE_FORM), FILTERS, RECOLORS, Small(ic::REPLACE_PICTURE, "Cambiar imagen…", deck(DeckCmd::ChangePicture)), MAP]),
     set("Tamaño", ic::CROP, 5, &[Big(ic::CROP, "", obj(OpO::Crop)), Small(ic::CHANGE_SHAPE, "Recortar a una forma…", thing(ObjectCmd::ChangeShape)), Small(ic::MEDIA, "Reproducción", show(OpX::MediaOptions)), Small(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction))]),
     PLACED_SLIDES,
@@ -975,7 +976,7 @@ const SHAPE_SLIDES: &[Set] = &[
         ic::AREA,
         6,
         dr(DrawCmd::AreaDialog),
-        &[Big(ic::AREA, "Relleno", Action::MenuColor(true)), Big(ic::PENCIL, "Contorno", im(Im::OutlineMenu)), Small(ic::BACKGROUND, "Área…", dr(DrawCmd::AreaDialog)), Small(ic::DASHES, "Línea…", dr(DrawCmd::LineDialog)), Small(ic::STYLES, "Estilo de objeto…", thing(ObjectCmd::Style)), Small(ic::BRUSH, "Guardar como estilo…", thing(ObjectCmd::NewStyle)), Small(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction)), Small(ic::AREA, "Forma predeterminada", usual::ORDER)],
+        &[Quick(false), Big(ic::AREA, "Relleno", Action::MenuColor(true)), Big(ic::PENCIL, "Contorno", im(Im::OutlineMenu)), Small(ic::EFFECTS, "Sombra y efectos", obj(OpO::Format(3))), Small(ic::BACKGROUND, "Área…", dr(DrawCmd::AreaDialog)), Small(ic::DASHES, "Línea…", dr(DrawCmd::LineDialog)), Small(ic::STYLES, "Estilo de objeto…", thing(ObjectCmd::Style)), Small(ic::BRUSH, "Guardar como estilo…", thing(ObjectCmd::NewStyle)), Small(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction)), Small(ic::AREA, "Forma predeterminada", usual::ORDER)],
     ),
     PLACED_SLIDES,
     EVERYTHING,
@@ -1010,7 +1011,7 @@ const DESIGN_DRAW: &[Set] = &[
     set("Capas", ic::LAYERS, 5, &[Big(ic::LAYERS, "", dr(DrawCmd::LayersDialog)), Big(ic::MASTER, "", im(Im::Mode(2)))]),
     set("Herramientas", ic::MEASURE, 3, &[Both(ic::MEASURE, "", dr(DrawCmd::MeasureTool), &[on(dr(DrawCmd::MeasureTool)), Named("Opciones de la línea de cota…", dr(DrawCmd::MeasureDialog))]), Big(ic::PICTURE, "Rellenar con una imagen", dr(DrawCmd::PictureFill))]),
 ];
-const REVIEW_DRAW: &[Set] = &[SPELL_SLIDES, ACCESSIBLE, LANGUAGE, COMMENTS_SLIDES, set("Proteger", ic::LOCK, 1, &[Big(ic::LOCK, "Guardar con contraseña", Action::Password(password::Op::SaveAs)), BigList(ic::REDACT, "Censurar", &[Inside("Herramientas/Censurar")])])];
+const REVIEW_DRAW: &[Set] = &[SPELL_SLIDES, ACCESSIBLE, LANGUAGE, COMMENTS_SLIDES, set("Dibujar a mano", ic::MARKER, 4, &[Big(ic::MARKER, "Marcador", at_hand(Hand::Pen(1))), Big(ic::CRAYON, "Lápiz", at_hand(Hand::Pen(0))), Small(ic::BUCKET, "Color del lápiz", at_hand(Hand::PenColors))]), set("Proteger", ic::LOCK, 1, &[Big(ic::LOCK, "Guardar con contraseña", Action::Password(password::Op::SaveAs)), BigList(ic::REDACT, "Censurar", &[Inside("Herramientas/Censurar")])])];
 const LOOK_DRAW: &[Set] = &[
     set("Vistas", ic::NORMAL, 6, &[Big(ic::NORMAL, "", im(Im::Mode(0))), Big(ic::MASTER, "", im(Im::Mode(2)))]),
     set("cinta::Mostrar", ic::RULER, 5, &[Small(ic::RULER, "", dr(DrawCmd::Rulers)), Small(ic::GRID, "", obj(OpO::Snap(SnapCmd::Menu))), Small(ic::PROPERTIES, "", thing(ObjectCmd::Properties)), Small(ic::OBJECTS, "", thing(ObjectCmd::Pane))]),

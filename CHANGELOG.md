@@ -5,6 +5,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyImpress: the empty placeholders have their buttons**, as in PowerPoint: a table, a chart, a diagram, a picture or a video, which takes the place of the placeholder.
+- **RustyImpress and RustyDraw: a pencil and a marker** (Insert > Draw by Hand). The marker highlights the letters of a text, also those of a PDF opened in RustyDraw, and takes the highlight
+  off if it goes over them again; elsewhere it leaves a wide see-through stroke.
+- **RustyImpress and RustyDraw: styles for shapes and for pictures**, drawn in small with the colors of the theme, in the ribbon; next to them, the border of a picture, and shadow and effects.
+- **RustyImpress and RustyDraw: Format > Replace Font…** puts a font where another one is on every slide or page, and in their masters and the theme.
+- **Diagrams: a timeline, a matrix, a Venn diagram and a funnel**, besides the five kinds there were, in the four programs.
+- RustyImpress and RustyDraw: several shapes are aligned and distributed with the slide or the page, or with each other, as chosen in the Align menu.
+- RustyImpress: the layouts are seen in small in the menus of New Slide and Layout.
 - **RustyCalc: Convert Text to Numbers** (Edit menu, and More Tools on the Data tab), for the amounts, dates and percentages that came as texts and that nothing adds up.
 - **RustyCalc: Next Comment and Previous Comment**, through all the sheets, beside the order that shows, hides or deletes them all.
 - **RustyCalc: the custom number format has the usual codes to start from**, not only those of the workbook.
@@ -21,6 +29,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The menu of a tab opens the folder of the document, copies its path and closes the other ones.
 
 ### Fixed
+- RustyImpress: a presentation just opened says what goes in its empty placeholders; the slide was blank until something was clicked.
+- **RustyDraw: the words of a PDF with joined letters ("ti", "ff") are whole.** Some of those letters were lost, so that the word was not found and could not be corrected.
 - RustyWriter: Format Page Numbers, next to Page Number: how they are written and where they start, as for a paper that counts from its third page. It was only in Page Format.
 - RustyWriter: closing the search with Esc leaves the cursor at the match in sight, and not where it was before.
 - RustyWriter: the title of a bibliography is a heading, so the table of contents has it.

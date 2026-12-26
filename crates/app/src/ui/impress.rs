@@ -12,6 +12,7 @@ pub(super) mod access;
 mod animation_pane;
 mod effect_options;
 mod motion_path;
+pub(super) mod pen_tool;
 mod transition_options;
 pub(super) mod at_hand;
 mod sections;
@@ -53,10 +54,13 @@ mod master;
 mod footer;
 pub(super) mod paint;
 mod prompts;
+mod holder_icons;
+pub(super) mod layout_menu;
 mod hit;
 mod mouse;
 mod svg;
 mod stroke;
+mod swap_font;
 mod clip;
 pub(super) mod paste_special;
 pub(super) mod objects;
@@ -316,6 +320,8 @@ pub struct SlidesView {
     read_notes_page: presentation::NotesPage,
     read_comments: Vec<Arc<Vec<presentation::edit::Comment>>>,
     transitions: Vec<Transition>,
+    /// Slides whose empty placeholders are not said yet: only the editor knows them.
+    unfilled: Vec<(usize, Vec<ShapeView>)>,
     advances: Vec<Option<u32>>,
     pub(super) editor: Option<Editor>,
     pub(super) read_only: Option<String>,
@@ -360,6 +366,7 @@ impl SlidesView {
             read_notes_page: p.notes_page,
             read_comments: p.comments,
             transitions: p.transitions,
+            unfilled: p.unfilled,
             advances: p.advances,
             editor: None,
             read_only: None,
@@ -386,7 +393,7 @@ impl SlidesView {
         }
     }
     pub fn fresh(e: Editor) -> SlidesView {
-        let mut v = Self::from_read(presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] });
+        let mut v = Self::from_read(presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![], unfilled: vec![] });
         v.editor = Some(e);
         v
     }
@@ -1038,6 +1045,7 @@ impl App {
         self.open_menu(x, y, v);
     }
     fn new_slide_options(&mut self) -> Vec<bar::Choice> {
+        self.draw_layouts();
         let names = self.slides().and_then(|v| v.editor.as_ref()).map(|e| e.layouts()).unwrap_or_default();
         let mut v: Vec<bar::Choice> = names.into_iter().take(40).enumerate().map(|(k, n)| op(crate::lang::own(&layout_name(&n)), "", Action::Impress(Op::New(k as u8)))).collect();
         v.extend(deck::slide_menu());
