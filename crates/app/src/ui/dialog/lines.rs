@@ -117,13 +117,16 @@ impl App {
         (shown, c)
     }
     /// The wheel over one of these fields. Says whether it was.
-    pub(super) fn lines_wheel(d: &mut Dialog, at: (f32, f32), dy: f64) -> bool {
+    pub(super) fn lines_wheel(d: &mut Dialog, w: &mut wheel::Wheel, at: (f32, f32), dy: f64) -> bool {
         let Some(id) = d.order.iter().find(|x| x.1 == Kind::Lines && d.bboxes.get(&x.0).is_some_and(|c| inside(*c, at.0, at.1))).map(|x| x.0) else { return false };
         let s = d.sights.entry(id).or_default();
-        let before = s.from;
+        // At the top, what is above goes to the dialog.
+        if s.from == 0 && dy <= 0. {
+            return false;
+        }
         // Painting keeps it within what there is.
-        s.from = (s.from as i64 + dy.signum() as i64 * 2).max(0) as usize;
-        s.from != before
+        s.from = (s.from as i64 + w.rows(("lines", id as usize), dy, 2)).max(0) as usize;
+        true
     }
 }
 

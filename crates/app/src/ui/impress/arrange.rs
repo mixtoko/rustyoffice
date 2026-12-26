@@ -129,6 +129,13 @@ impl App {
 }
 
 impl Content for Duplicate {
+    fn limits(&self, id: u8) -> Option<(f64, f64)> {
+        Some(match id {
+            COPIES => (1., 100.),
+            _ if id != FIRST && id != LAST => (f64::MIN, f64::MAX),
+            _ => return None,
+        })
+    }
     fn title(&self) -> String {
         crate::lang::trc("forma", "Duplicar").into()
     }

@@ -203,7 +203,7 @@ impl App {
         if !self.has_watch_panel() || !inside(r, self.mouse.0, self.mouse.1) {
             return self.objects_wheel(dy);
         }
-        let n = (dy.signum() * (dy.abs() / 20.).ceil().max(1.)) as i64;
+        let n = self.wheel.rows(("watch", 0), dy, 3);
         let from = &mut self.calc.watching.from;
         *from = (*from as i64 + n).max(0) as usize;
         true
