@@ -104,6 +104,7 @@ const IMPRESS: &[Tab] = &[
     tab("Revisar", REVIEW_IMPRESS),
     tab("Vista", LOOK_IMPRESS),
     tab("Ayuda", HELPING),
+    only(When::Master, "Patrón", MASTER_IMPRESS),
     only(When::Table, "Diseño de tabla", TABLE_SLIDES),
     only(When::Table, "Disposición de tabla", TABLE_SLIDES_LAYOUT),
     only(When::Picture, "Imagen", PICTURE_SLIDES),
@@ -118,6 +119,7 @@ const DRAW: &[Tab] = &[
     tab("Revisar", REVIEW_DRAW),
     tab("Vista", LOOK_DRAW),
     tab("Ayuda", HELPING),
+    only(When::Master, "Patrón", MASTER_DRAW),
     only(When::Table, "Diseño de tabla", TABLE_SLIDES),
     only(When::Table, "Disposición de tabla", TABLE_SLIDES_LAYOUT),
     only(When::Picture, "Imagen", PICTURE_SLIDES),
@@ -855,6 +857,16 @@ const DESIGN_IMPRESS: &[Set] = &[
     set("Personalizar", ic::BACKGROUND, 5, &[Big(ic::PAPER, "Tamaño de diapositiva", part(Part::SlideSizes)), Big(ic::BACKGROUND, "", master(OpP::BackgroundMenu)), Small(ic::LAYOUT, "", im(Im::LayoutMenu)), Small(ic::PAGE_SETUP, "Propiedades", SLIDE_PROPERTIES)]),
     set("Patrones", ic::MASTER, 4, &[Big(ic::MASTER, "", im(Im::Mode(2)))]),
 ];
+/// While the masters are changed.
+const EDIT_MASTER: Set = set("Modificar patrón", ic::MASTER, 6, &[Big(ic::NEW_SLIDE, "Patrón nuevo", deck(DeckCmd::NewMaster)), Small(ic::COPY, "Duplicar", deck(DeckCmd::CopyMaster)), Small(ic::FIELD, "Cambiar el nombre…", deck(DeckCmd::RenameMaster)), Small(ic::REJECT, "Eliminar", deck(DeckCmd::DeleteMaster))]);
+const LEAVE_MASTER: Set = set("Cerrar", ic::NORMAL, 7, &[Big(ic::NORMAL, "Cerrar vista de patrón", im(Im::Mode(0)))]);
+const MASTER_IMPRESS: &[Set] = &[
+    EDIT_MASTER,
+    set("Temas", ic::DESIGN, 5, &[Big(ic::DESIGN, "Temas", DESIGNS), Big(ic::COLORS, "", master(OpP::Colors))]),
+    set("cinta::Fondo", ic::BACKGROUND, 4, &[Big(ic::BACKGROUND, "", master(OpP::BackgroundMenu)), Big(ic::PAPER, "Tamaño de diapositiva", part(Part::SlideSizes))]),
+    LEAVE_MASTER,
+];
+const MASTER_DRAW: &[Set] = &[EDIT_MASTER, set("cinta::Fondo", ic::BACKGROUND, 4, &[Big(ic::BACKGROUND, "", master(OpP::BackgroundMenu)), Big(ic::COLORS, "", master(OpP::Colors))]), LEAVE_MASTER];
 const TRANSITIONS: &[Set] = &[
     set("Vista previa", ic::PLAY_HERE, 3, &[Big(ic::PLAY_HERE, "", Action::PresentHere)]),
     set("Transición a esta diapositiva", ic::TRANSITION, 7, &[Gallery(im(Im::TransitionMenu), 12)]),
