@@ -686,7 +686,27 @@ impl Editor {
         let n = n.clone();
         self.swap_tables(l, i, v);
         let cells = (0..n.columns.len()).filter_map(|j| self.total_cell(l, i, &n, j)).collect();
-        self.put(l, i, cells)
+        self.put(l, i, cells)?;
+        (0..n.columns.len()).try_for_each(|j| self.total_format(l, i, &n, j))
+    }
+    /// A total that is as its column, and not how many there are, has the number format of its last cell, if it
+    /// has none of its own.
+    fn total_format(&mut self, l: &mut Workbook, i: usize, t: &Table, j: usize) -> R<()> {
+        use tables::Function::{Average, Max, Min, StdDev, Sum};
+        let (f, c) = (t.range.f1, t.range.c0 + j as u32);
+        let Total::Function(x) = t.totals_row[j] else { return Ok(()) };
+        let h = &l.sheets[i];
+        let (above, own) = (l.styles.format(h.style(f.saturating_sub(1), c)), l.styles.format(h.style(f, c)));
+        if above.is_general() || above.is_text() {
+            return Ok(());
+        }
+        // How many there are are not euros: what a sum left there goes.
+        let code = match matches!(x, Sum | Average | Max | Min | StdDev) {
+            true if own.is_general() => above.code().to_string(),
+            false if own.code() == above.code() => "General".into(),
+            _ => return Ok(()),
+        };
+        self.unrecorded(|s| s.style(l, i, Range::single(f, c), &|_, _| vec![crate::stylize::Restyle::Format(code.clone())]))
     }
     /// What goes into the totals row under column `j`.
     fn total_cell(&self, l: &Workbook, i: usize, t: &Table, j: usize) -> Option<(u32, u32, Content)> {
@@ -712,7 +732,8 @@ impl Editor {
             let n = v[k].clone();
             s.swap_tables(l, i, v);
             let cell = s.total_cell(l, i, &n, j).into_iter().collect();
-            s.put(l, i, cell)
+            s.put(l, i, cell)?;
+            s.total_format(l, i, &n, j)
         })
     }
 

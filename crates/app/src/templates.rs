@@ -522,7 +522,7 @@ impl Sheet {
             s.push_str("</row>");
         }
         s.push_str("</sheetData>");
-        let cols: String = self.widths.iter().map(|(c, w)| format!("<col min=\"{0}\" max=\"{0}\" width=\"{w}\" customWidth=\"1\"/>", c + 1)).collect();
+        let cols: String = self.widths.iter().map(|(c, w)| format!("<col min=\"{0}\" max=\"{0}\" width=\"{w}\" customWidth=\"1\" bestFit=\"1\"/>", c + 1)).collect();
         let cols = if cols.is_empty() { cols } else { format!("<cols>{cols}</cols>") };
         let comb = if self.merged.is_empty() {
             String::new()

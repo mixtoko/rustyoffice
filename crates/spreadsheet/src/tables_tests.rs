@@ -196,6 +196,27 @@ fn totals_row() {
     assert_eq!((l.sheets[0].tables[0].range, shown(&l, "A5")), (Range::read("A1:C4").unwrap(), String::new()));
 }
 
+/// The total of a column of euros is in euros; how many there are, not.
+#[test]
+fn a_total_has_the_format_of_its_column() {
+    let (mut l, mut e) = sales();
+    e.style(&mut l, 0, Range::read("C2:C4").unwrap(), &|_, _| vec![crate::stylize::Restyle::Format("0.00\\ \"€\"".into())]).unwrap();
+    let mut s = Settings::of(&l.sheets[0].tables[0]);
+    s.totals = true;
+    e.set_table(&mut l, 0, 0, &s).unwrap();
+    assert_eq!(shown(&l, "C5"), "5,00 €");
+    e.set_total(&mut l, 0, 0, 2, Total::Function(Function::Count)).unwrap();
+    assert_eq!(shown(&l, "C5"), "3");
+    e.set_total(&mut l, 0, 0, 2, Total::Function(Function::Max)).unwrap();
+    assert!(shown(&l, "C5").ends_with(" €"));
+    let (m, ..) = reread(&l, &mut e);
+    assert!(shown(&m, "C5").ends_with(" €"));
+    for _ in 0..3 {
+        e.undo(&mut l, false);
+    }
+    assert_eq!((shown(&l, "C5"), l.sheets[0].tables[0].totals), (String::new(), false));
+}
+
 #[test]
 fn back_to_a_range() {
     let (mut l, mut e) = sales();

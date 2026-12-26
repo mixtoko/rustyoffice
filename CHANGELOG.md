@@ -107,6 +107,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   A web page is opened with it too, and it is saved with it.
 - RustyWriter: a hanging indent on a paragraph without indent went out of the margin. As in Word, it is counted from where the first line starts.
 - RustyWriter: "Link to Previous Section" closed the footer if the section before had none, and what was put next went to the text. The button is now seen pressed while it is linked.
+- **RustyCalc: a column widens for what the program writes in it**: today's date, the totals of Subtotals, the computed column of a table… They were seen as `########`. A width given by hand stays as it is, as in Excel, and is known when
+  the file is opened again, in XLSX and ODS.
+- RustyCalc: the buttons of a pivot chart can be read with the dark theme.
+- RustyCalc: the total of a table has the number format of its column.
+- RustyCalc: Fill Series goes on with the months and the days of the week, and month by month with a date that shows no day. "Fill Series…" and "Arrange" are no longer inside the Comment and More Tools buttons.
+- RustyCalc: the colors of a number format are shown in the language of the rest of the code: `[Rojo]` in Spanish.
+- RustyCalc: with the shortcuts of Microsoft Office, Ctrl+R fills to the right in Spanish too.
+- **Find a Command: an order goes before the menu that it is in.** "Data table" opened a menu. The dialog is now called Data Table, and is found by Multiple Operations too.
 - **RustyCalc:** copying a whole sheet that has a cell lost in its far corner no longer takes gigabytes of memory.
 - Opening or pasting a web page of more than 4 MB could close the program, depending on the letter that was there.
 - **RustyWriter, DOCX to ODT:** signs put with *Insert symbol* keep their font; tabs to a side of the page, line breaks that go under a picture and text with a direction of its own stay; the bookmarks and comments that start between two

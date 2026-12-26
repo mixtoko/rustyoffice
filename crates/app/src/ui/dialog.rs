@@ -525,6 +525,10 @@ impl Dialog {
         }
         d
     }
+    #[cfg(test)]
+    pub fn title_text(&self) -> String {
+        self.what.title()
+    }
     /// The keyboard goes to that control; in a field, what is typed replaces what it says.
     pub fn focus_on(&mut self, id: u8) {
         self.focus = id;

@@ -169,6 +169,7 @@ pub(crate) struct Column {
     pub width: f64,
     pub xf: u16,
     pub hidden: bool,
+    pub fitted: bool,
     pub level: u8,
 }
 
@@ -915,6 +916,8 @@ fn read_sheet(l: &mut Workbook, w: &[u8], h: &mut Sheet, i: u16) {
                     width: u16_(d, 4) as f64 / 256.,
                     xf: u16_(d, 6),
                     hidden: g & 1 != 0,
+                    // Nobody gave it by hand, or it is what its cells need.
+                    fitted: g & 2 == 0 || g & 4 != 0,
                     level: ((g >> 8) & 7) as u8,
                 });
             }

@@ -193,7 +193,7 @@ impl App {
             .unwrap_or_default();
         self.fonts = f;
         if !w.is_empty() {
-            self.edit_group(|e, l, i| e.widths_of(l, i, &w));
+            self.edit_group(|e, l, i| e.fitted_widths(l, i, &w));
         }
     }
     /// Hides rows or columns, or shows the hidden ones in the selection.

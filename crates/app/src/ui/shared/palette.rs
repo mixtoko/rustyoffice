@@ -66,7 +66,9 @@ fn rank(i: &Item, words: &[String]) -> Option<usize> {
         n if words.iter().all(|w| n.split(' ').any(|p| p.starts_with(w.as_str()))) => Some(5),
         _ => None,
     });
-    other.chain(own_rank(i, words)).min()
+    // What a menu is called elsewhere is often what is in it: the order that says so itself goes first.
+    let after = if opens_menu(i.order) { 5 } else { 0 };
+    other.map(|r| r.max(after)).chain(own_rank(i, words)).min()
 }
 fn own_rank(i: &Item, words: &[String]) -> Option<usize> {
     if !words.iter().all(|w| i.all.contains(w.as_str())) {
@@ -79,7 +81,7 @@ fn own_rank(i: &Item, words: &[String]) -> Option<usize> {
         0
     } else if i.name.starts_with(&whole) {
         2
-    } else if i.name.split(' ').any(|p| p.starts_with(first.as_str())) && words.iter().all(|w| i.name.contains(w.as_str())) {
+    } else if i.name.split([' ', '(']).any(|p| p.starts_with(first.as_str())) && words.iter().all(|w| i.name.contains(w.as_str())) {
         4
     } else if words.iter().all(|w| i.name.contains(w.as_str())) {
         6
@@ -93,15 +95,15 @@ impl Palette {
             return;
         }
         let words: Vec<String> = folded(text).split_whitespace().map(String::from).collect();
-        let mut v: Vec<(usize, usize)> = match words.is_empty() {
-            true => (0..self.items.len()).map(|i| (0, i)).collect(),
-            false => self.items.iter().enumerate().filter_map(|(i, x)| Some((rank(x, &words)? + 1, i))).collect(),
+        let mut v: Vec<(usize, bool, usize)> = match words.is_empty() {
+            true => (0..self.items.len()).map(|i| (0, false, i)).collect(),
+            false => self.items.iter().enumerate().filter_map(|(i, x)| Some((rank(x, &words)? + 1, opens_menu(x.order), i))).collect(),
         };
         // The one that people mean with that name, though another order is called just so.
         let meant = format!("!{}", words.join(" "));
-        v.iter_mut().filter(|x| self.items[x.1].others.contains(&meant)).for_each(|x| x.0 = 0);
+        v.iter_mut().filter(|x| self.items[x.2].others.contains(&meant)).for_each(|x| x.0 = 0);
         v.light_sort();
-        *self.found.borrow_mut() = v.into_iter().map(|x| x.1).collect();
+        *self.found.borrow_mut() = v.into_iter().map(|x| x.2).collect();
         *self.text.borrow_mut() = Some(text.into());
         self.at.set(0);
     }
@@ -365,6 +367,21 @@ mod tests {
         write(&mut b, "guardar como");
         assert!(matches!(b.action(Action::Dialog(Act::Choose(2, 0))), Some(WindowCommand::SaveAs { .. })));
         assert!(b.app.dialog.is_none());
+    }
+    /// An order goes before the menu that it is in.
+    #[test]
+    fn an_order_goes_before_a_menu() {
+        for asked in ["tabla de datos", "operaciones múltiples"] {
+            let mut b = Bench::new();
+            b.app.make(Action::New);
+            b.app.key(Key::Esc, SHIFT, None);
+            b.paint();
+            write(&mut b, asked);
+            b.key(Key::Enter, false);
+            b.paint();
+            assert!(b.app.menu.is_none(), "{asked}");
+            assert_eq!(b.app.dialog.as_ref().expect(asked).title_text(), "Tabla de datos");
+        }
     }
     /// By what Excel, Word or LibreOffice call it, with our name and its menu in the list.
     #[test]

@@ -1658,7 +1658,7 @@ impl App {
         self.filter_buttons();
         self.outline_buttons();
         self.paint_over_sheet(&mut o, t);
-        self.paint_pivot_charts(&mut o, t);
+        self.paint_pivot_charts(&mut o);
         self.paint_chart_part(&mut o, t);
         self.slicer_areas();
         self.paint_over_slides(&mut o, t);

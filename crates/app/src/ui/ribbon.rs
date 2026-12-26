@@ -672,6 +672,13 @@ impl App {
         }
         self.ribbon_rows(k, &rows)
     }
+    /// What the ribbon shows of a menu because it has no other place.
+    #[cfg(test)]
+    pub(super) fn rest_of(&mut self, menu: &'static str) -> Vec<String> {
+        let k = self.menus_kind();
+        let rows: Vec<Line> = menus::rows_of(k, menu).filter(|f| matches!(f.row, Row::Rest)).map(Line::Row).collect();
+        self.ribbon_rows(k, &rows).into_iter().map(|c| c.text.to_string()).collect()
+    }
     /// The menu of the chosen object, as with the right button on its middle.
     fn whole_object_menu(&mut self) {
         let c = match self.view() {

@@ -120,7 +120,8 @@ impl SheetView {
     }
 }
 
-/// Cells looked at when widening columns, at most.
+/// Cells whose text is measured when widening columns, at most; beyond them, only the greatest and the least
+/// number of each column and format.
 const MAX_MEASURED: usize = 5000;
 /// A longer title does not widen its column any more.
 const MAX_TITLE: f32 = 240.;
@@ -132,9 +133,35 @@ impl SheetView {
         let Some(h) = self.workbook.sheets.get(i).cloned() else { return vec![] };
         let l = &self.workbook;
         let mut v: Vec<(u32, u32, f32)> = vec![];
-        for (fi, x) in ranges.iter().flat_map(|r| h.in_range(*r)).filter(|x| x.1.kind != Kind::Blank).take(MAX_MEASURED) {
+        let mut first = vec![];
+        let mut ends: HashMap<(u16, u16), [(f64, u32, spreadsheet::Cell); 2]> = HashMap::new();
+        for r in ranges {
+            for (fi, x) in h.in_range(*r) {
+                if x.kind != Kind::Num {
+                    continue;
+                }
+                if first.len() < MAX_MEASURED {
+                    first.push((fi, *x));
+                    continue;
+                }
+                let Some(n) = l.number(x) else { continue };
+                let e = ends.entry((x.col, x.style)).or_insert([(n, fi, *x); 2]);
+                if n < e[0].0 {
+                    e[0] = (n, fi, *x);
+                }
+                if n > e[1].0 {
+                    e[1] = (n, fi, *x);
+                }
+            }
+        }
+        first.extend(ends.into_values().flatten().map(|x| (x.1, x.2)));
+        for (fi, x) in &first {
+            let fi = *fi;
             let (c, e) = (x.col as u32, l.styles.style(x.style));
             let now = h.width.size(c) as f32;
+            if now == 0. || h.holds_width(c) {
+                continue;
+            }
             if e.shrink || e.rotation != 0 || l.styles.format(x.style).is_general() || h.merged_at(fi, c).is_some() {
                 continue;
             }

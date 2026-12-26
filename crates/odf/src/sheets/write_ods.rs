@@ -1354,13 +1354,15 @@ impl Xlsx {
         o
     }
 
-    fn col_style(&mut self, width_pt: f64, brk: bool) -> String {
+    /// `held`: the width was given by hand.
+    fn col_style(&mut self, width_pt: f64, brk: bool, held: bool) -> String {
         let k = cm(width_pt);
         let n = self.col_styles.len() + 1;
-        let e = self.col_styles.entry(format!("{k}{brk}")).or_insert_with(|| format!("co{n}")).clone();
+        let e = self.col_styles.entry(format!("{k}{brk}{held}")).or_insert_with(|| format!("co{n}")).clone();
         if self.col_styles.len() == n {
             let b = if brk { "page" } else { "auto" };
-            self.auto.push_str(&format!("<style:style style:name=\"{e}\" style:family=\"table-column\"><style:table-column-properties fo:break-before=\"{b}\" style:column-width=\"{k}\"/></style:style>"));
+            let fits = if held { "" } else { " style:use-optimal-column-width=\"true\"" };
+            self.auto.push_str(&format!("<style:style style:name=\"{e}\" style:family=\"table-column\"><style:table-column-properties fo:break-before=\"{b}\" style:column-width=\"{k}\"{fits}/></style:style>"));
         }
         e
     }
@@ -1676,15 +1678,22 @@ impl Xlsx {
             .unwrap_or(64.)
             * 0.75;
         let mut cols: Vec<(u32, u32, f64, bool, usize)> = vec![];
+        // Those with a width given by hand.
+        let mut held: Vec<(u32, u32)> = vec![];
         for c in w.child("cols").iter().flat_map(|c| c.all_items("col")) {
             let (Some(a), Some(z)) = (c.num::<u32>("min"), c.num::<u32>("max")) else { continue };
             if a == 0 || z < a || a > MAX_COLS {
                 continue;
             }
             let width = c.num::<f64>("width").filter(|w| w.is_finite() && *w >= 0.).map_or(default_width_pt, |w| w * 7. * 0.75);
+            let says = |k| c.attr(k).is_some_and(|x| x == "1" || x == "true");
+            if says("customWidth") && !says("bestFit") {
+                held.push((a - 1, z));
+            }
             cols.push((a - 1, z.min(MAX_COLS), width, c.attr("hidden").is_some_and(|h| h == "1" || h == "true"), c.num("style").unwrap_or(0)));
         }
         cols.light_sort_by_key(|c| c.0);
+        held.light_sort();
         if !boxes.is_empty() {
             let columns = super::notes::Columns::new(cols.iter().map(|c| (c.0, c.1, if c.3 { 0. } else { c.2 })), default_width_pt);
             let heights = row_heights(q, path, data, default_height, default_hidden);
@@ -1819,7 +1828,7 @@ impl Xlsx {
             pieces = v;
         }
         for (a, z, w, o, s) in pieces {
-            let e = self.col_style(w, d.breaks.1.contains(&a));
+            let e = self.col_style(w, d.breaks.1.contains(&a), held.get(held.partition_point(|x| x.1 <= a)).is_some_and(|x| x.0 <= a));
             let titles = title_cols.is_some_and(|tc| tc.0 < a && a <= tc.1);
             if groups.changes(a) {
                 // The header goes inside the groups.
