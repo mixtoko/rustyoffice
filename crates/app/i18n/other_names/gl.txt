@@ -4,16 +4,40 @@
 =all
 Letters(Brush)	copiar formato; pincel; clonar formato
 PasteValues	pegar valores; traspor; opcións de pegado
-Print	previsualización da impresión; impresora
+Print	previsualización da impresión; impresora; imprimir a selección; imprimir a dobre cara
 ExportPdf	gardar como pdf; crear pdf; converter en pdf
 Password(SaveAs)	cifrar con contrasinal; protexer con contrasinal
-Common(Preferences)	opcións; configuración; idioma da interface
+Common(Preferences)	opcións; configuración; idioma da interface; nome de usuario; gardado automático; tipo de letra predeterminado; unidades de medida
 MyBars(Open(Quick))	personalizar a cinta; barra de acceso rápido; barras de ferramentas
 Herr(SpecialChars)	inserir símbolo; símbolos
 Shared(Diagram)	smartart; organigrama
 Shared(Fontwork)	wordart; efectos de texto
 Shared(File(Versions))	historial de versións; versións anteriores
 Herr(Properties)	información do documento; autor; metadatos
+SaveAs	cambiar o nome; cambiar o tipo de ficheiro; gardar noutro formato; exportar
+Shared(File(SaveCopy))	gardar unha copia; duplicar o ficheiro
+Shared(File(Lighter))	comprimir imaxes; reducir o tamaño do ficheiro
+Shared(File(Reload))	reverter; descartar os cambios; restaurar
+Shared(Mail)	compartir; enviar como anexo; correo electrónico
+RecentMenu(false)	ficheiros recentes; abrir recente
+Common(Templates)	novo desde modelo; xestor de modelos
+Keys(Change)	personalizar o teclado; personalizar os atallos
+Keys(Help)	teclas de atallo; atallos de teclado
+Spell(Check)	ortografía e gramática; corrector ortográfico; revisión
+Spell(AutocorrectOptions)	corrección automática; comiñas tipográficas; formato automático
+Spell(LangMenu)	idioma de corrección; definir idioma
+Spell(Dictionaries)	instalar dicionario
+Find	buscar texto; panel de navegación
+Keys(Replace)	buscar e substituír
+Shared(Repeat)	repetir a última acción
+Windows(New)	ver en paralelo; dúas xanelas
+Theme	modo escuro; modo claro; tema negro
+Shared(FullScreen)	agochar as barras; agochar a cinta
+Ribbon(Use(true))	interface en lapelas; amosar a cinta
+Help(Guide)	manual; guía de usuario; titorial
+Help(About)	versión; información do produto
+Dialog(Open(Picture))	inserir imaxe; imaxe desde ficheiro
+Signing(ExportSigned)	sinatura dixital; asinar o documento; certificado
 =calc
 Freeze	inmobilizar paneis; conxelar; fixar filas
 Dialog(Calc(Cells(FreezeFirst(true))))	inmobilizar a fila superior; fixar cabeceiras

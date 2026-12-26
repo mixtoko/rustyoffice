@@ -4,16 +4,40 @@
 =all
 Letters(Brush)	pincel de formatação; clonar formatação
 PasteValues	colar valores; transpor; opções de colagem
-Print	visualizar impressão; visualização de impressão; impressora
+Print	visualizar impressão; visualização de impressão; impressora; imprimir seleção; imprimir frente e verso
 ExportPdf	salvar como pdf; criar pdf; converter em pdf
 Password(SaveAs)	criptografar com senha; proteger com senha
-Common(Preferences)	opções; configurações; idioma da interface
+Common(Preferences)	opções; configurações; idioma da interface; nome de usuário; salvamento automático; fonte padrão; unidades de medida
 MyBars(Open(Quick))	personalizar faixa de opções; barra de acesso rápido; barras de ferramentas
 Herr(SpecialChars)	inserir símbolo; símbolos
 Shared(Diagram)	smartart; organograma
 Shared(Fontwork)	wordart; efeitos de texto
 Shared(File(Versions))	histórico de versões; versões anteriores
 Herr(Properties)	informações do documento; autor; metadados
+SaveAs	renomear; alterar tipo de arquivo; salvar em outro formato; exportar
+Shared(File(SaveCopy))	salvar uma cópia; duplicar arquivo
+Shared(File(Lighter))	compactar imagens; reduzir o tamanho do arquivo
+Shared(File(Reload))	reverter; descartar alterações; restaurar
+Shared(Mail)	compartilhar; enviar como anexo; e-mail
+RecentMenu(false)	arquivos recentes; abrir recente
+Common(Templates)	novo a partir de modelo; gerenciador de modelos
+Keys(Change)	personalizar teclado; personalizar atalhos
+Keys(Help)	teclas de atalho; atalhos de teclado
+Spell(Check)	ortografia e gramática; verificador ortográfico; revisão
+Spell(AutocorrectOptions)	autocorreção; aspas tipográficas; formatação automática
+Spell(LangMenu)	idioma de verificação; definir idioma
+Spell(Dictionaries)	instalar dicionário
+Find	pesquisar; localizar; painel de navegação
+Keys(Replace)	localizar e substituir
+Shared(Repeat)	repetir a última ação
+Windows(New)	exibir lado a lado; duas janelas
+Theme	modo escuro; modo claro; tema preto
+Shared(FullScreen)	ocultar barras; ocultar a faixa de opções
+Ribbon(Use(true))	interface com abas; mostrar a faixa de opções
+Help(Guide)	manual; guia do usuário; tutorial
+Help(About)	versão; informações do produto
+Dialog(Open(Picture))	inserir imagem; imagem do arquivo
+Signing(ExportSigned)	assinatura digital; assinar documento; certificado
 =calc
 Freeze	congelar painéis; congelar linhas e colunas; fixar linhas
 Dialog(Calc(Cells(FreezeFirst(true))))	congelar linha superior; fixar cabeçalho

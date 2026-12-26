@@ -6,7 +6,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Added
 - **Find a Command (Shift+Esc) understands what other programs call our orders**: "Freeze Panes", "Merge and Center", "AutoFit", "Print Titles", "Data Validation"… In the language of the
-  interface and in English; the list says our name and the menu it is in.
+  interface and in English; the list says our name and the menu it is in. So it does with
+  what the four programs share: "Options", "Rename", "Print Preview", "Compress Pictures", "Dark Mode"…
+- **Print preview that can be read**: a whole sheet, as large as the window lets, with buttons to go to the next one; a click brings it near, and "Several at once" shows them small as before.
+- The start window looks for a recent document while you type, and pins those that have to stay at the top.
+- The menu of a tab opens the folder of the document, copies its path and closes the other ones.
+
+### Fixed
+- **Every option of the Print and PDF dialogs can be reached** in a low window or with a large interface: those that did not fit were left out. They scroll with the wheel and follow the keyboard.
+- **A document that somebody has open in Word, Excel or PowerPoint says so** on opening it and before saving over it, as it already did with LibreOffice.
 
 ## [0.11.0-alpha] - 2026-12-26
 

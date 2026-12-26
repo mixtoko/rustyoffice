@@ -4,16 +4,40 @@
 =all
 Letters(Brush)	malarz formatów; pędzel; klonuj formatowanie
 PasteValues	wklej wartości; transpozycja; opcje wklejania
-Print	podgląd wydruku; drukarka
+Print	podgląd wydruku; drukarka; drukuj zaznaczenie; drukuj dwustronnie
 ExportPdf	zapisz jako pdf; utwórz pdf; konwertuj na pdf
 Password(SaveAs)	szyfruj przy użyciu hasła; ochrona hasłem
-Common(Preferences)	opcje; ustawienia; język interfejsu
+Common(Preferences)	opcje; ustawienia; język interfejsu; nazwa użytkownika; autozapis; czcionka domyślna; jednostki miary
 MyBars(Open(Quick))	dostosowywanie wstążki; pasek szybki dostęp; paski narzędzi
 Herr(SpecialChars)	wstaw symbol; symbole
 Shared(Diagram)	smartart; schemat organizacyjny
 Shared(Fontwork)	wordart; efekty tekstowe
 Shared(File(Versions))	historia wersji; poprzednie wersje
 Herr(Properties)	informacje o dokumencie; autor; metadane
+SaveAs	zmień nazwę; zmień typ pliku; zapisz w innym formacie; eksportuj
+Shared(File(SaveCopy))	zapisz kopię; duplikuj plik
+Shared(File(Lighter))	kompresuj obrazy; zmniejsz rozmiar pliku
+Shared(File(Reload))	przywróć; odrzuć zmiany; cofnij do zapisanej
+Shared(Mail)	udostępnij; wyślij jako załącznik; e-mail
+RecentMenu(false)	ostatnie pliki; otwórz ostatnie
+Common(Templates)	nowy z szablonu; menedżer szablonów
+Keys(Change)	dostosuj klawiaturę; dostosuj skróty
+Keys(Help)	skróty klawiaturowe; klawisze skrótów
+Spell(Check)	pisownia i gramatyka; sprawdzanie pisowni; recenzja
+Spell(AutocorrectOptions)	autokorekta; cudzysłowy drukarskie; autoformatowanie podczas pisania
+Spell(LangMenu)	język sprawdzania; ustaw język
+Spell(Dictionaries)	zainstaluj słownik
+Find	wyszukaj; znajdź tekst; okienko nawigacji
+Keys(Replace)	znajdź i zamień
+Shared(Repeat)	powtórz ostatnią czynność
+Windows(New)	wyświetl obok siebie; dwa okna
+Theme	tryb ciemny; tryb jasny; czarny motyw
+Shared(FullScreen)	ukryj paski; ukryj wstążkę
+Ribbon(Use(true))	interfejs w kartach; pokaż wstążkę
+Help(Guide)	podręcznik; instrukcja; samouczek
+Help(About)	wersja; informacje o produkcie
+Dialog(Open(Picture))	wstaw obraz; obraz z pliku
+Signing(ExportSigned)	podpis cyfrowy; podpisz dokument; certyfikat
 =calc
 Freeze	zablokuj okienka; przymocuj wiersze i kolumny
 Dialog(Calc(Cells(FreezeFirst(true))))	zablokuj górny wiersz; zablokuj nagłówki

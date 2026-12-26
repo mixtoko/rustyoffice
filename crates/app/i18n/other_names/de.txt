@@ -4,16 +4,40 @@
 =all
 Letters(Brush)	format übertragen; pinsel; format kopieren
 PasteValues	inhalte einfügen; werte einfügen; transponieren; einfügeoptionen
-Print	seitenansicht; druckvorschau; drucker
+Print	seitenansicht; druckvorschau; drucker; auswahl drucken; beidseitig drucken
 ExportPdf	als pdf speichern; pdf erstellen; in pdf umwandeln
 Password(SaveAs)	mit kennwort verschlüsseln; kennwortschutz; passwort
-Common(Preferences)	optionen; einstellungen; sprache der oberfläche
+Common(Preferences)	optionen; einstellungen; sprache der oberfläche; benutzername; automatisch speichern; autowiederherstellen; standardschriftart; maßeinheiten
 MyBars(Open(Quick))	menüband anpassen; symbolleiste für den schnellzugriff; symbolleisten
 Herr(SpecialChars)	symbol einfügen; symbole; sonderzeichen
 Shared(Diagram)	smartart; organigramm
 Shared(Fontwork)	wordart; texteffekte
 Shared(File(Versions))	versionsverlauf; frühere versionen
 Herr(Properties)	dokumentinformationen; autor; metadaten
+SaveAs	umbenennen; dateityp ändern; in anderem format speichern; exportieren
+Shared(File(SaveCopy))	kopie speichern; datei duplizieren
+Shared(File(Lighter))	bilder komprimieren; dateigröße verringern
+Shared(File(Reload))	änderungen verwerfen; zurücksetzen; wiederherstellen
+Shared(Mail)	freigeben; teilen; als anlage senden; e-mail
+RecentMenu(false)	zuletzt verwendet; zuletzt verwendete dateien
+Common(Templates)	neu aus vorlage; vorlagenverwaltung
+Keys(Change)	tastatur anpassen; tastenkombinationen anpassen
+Keys(Help)	tastenkombinationen; tastenkürzel
+Spell(Check)	rechtschreibung und grammatik; rechtschreibprüfung; korrekturhilfen
+Spell(AutocorrectOptions)	autokorrektur; typografische anführungszeichen; während der eingabe ersetzen
+Spell(LangMenu)	korrektursprache; sprache festlegen
+Spell(Dictionaries)	wörterbuch installieren
+Find	suche; text suchen; navigationsbereich
+Keys(Replace)	suchen und ersetzen
+Shared(Repeat)	letzte aktion wiederholen
+Windows(New)	nebeneinander anzeigen; zwei fenster
+Theme	dunkler modus; heller modus; schwarzes design
+Shared(FullScreen)	symbolleisten ausblenden; menüband ausblenden
+Ribbon(Use(true))	oberfläche in registern; menüband anzeigen
+Help(Guide)	handbuch; bedienungsanleitung; tutorial
+Help(About)	version; produktinformationen
+Dialog(Open(Picture))	bild einfügen; bild aus datei
+Signing(ExportSigned)	digitale signatur; dokument signieren; zertifikat
 =calc
 Freeze	fenster fixieren; zeilen und spalten fixieren; einfrieren
 Dialog(Calc(Cells(FreezeFirst(true))))	oberste zeile fixieren; kopfzeile fixieren

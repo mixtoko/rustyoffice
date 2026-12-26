@@ -4,16 +4,40 @@
 =all
 Letters(Brush)	copia el format; pinzell; clona la formatació
 PasteValues	enganxa els valors; transposa; opcions d'enganxament
-Print	previsualització de la impressió; impressora
+Print	previsualització de la impressió; impressora; imprimeix la selecció; imprimeix a doble cara
 ExportPdf	desa com a pdf; crea un pdf; converteix a pdf
 Password(SaveAs)	xifra amb contrasenya; protegeix amb contrasenya
-Common(Preferences)	opcions; configuració; idioma de la interfície
+Common(Preferences)	opcions; configuració; idioma de la interfície; nom d'usuari; desament automàtic; tipus de lletra per defecte; unitats de mesura
 MyBars(Open(Quick))	personalitza la cinta; barra d'accés ràpid; barres d'eines
 Herr(SpecialChars)	insereix un símbol; símbols
 Shared(Diagram)	smartart; organigrama
 Shared(Fontwork)	wordart; efectes de text
 Shared(File(Versions))	historial de versions; versions anteriors
 Herr(Properties)	informació del document; autor; metadades
+SaveAs	canvia el nom; canvia el tipus de fitxer; desa en un altre format; exporta
+Shared(File(SaveCopy))	desa una còpia; duplica el fitxer
+Shared(File(Lighter))	comprimeix les imatges; redueix la mida del fitxer
+Shared(File(Reload))	reverteix; descarta els canvis; restaura
+Shared(Mail)	comparteix; envia com a adjunt; correu electrònic
+RecentMenu(false)	fitxers recents; obre recents
+Common(Templates)	nou des de plantilla; gestor de plantilles
+Keys(Change)	personalitza el teclat; personalitza les dreceres
+Keys(Help)	dreceres de teclat; tecles de drecera
+Spell(Check)	ortografia i gramàtica; corrector ortogràfic; revisió
+Spell(AutocorrectOptions)	correcció automàtica; cometes tipogràfiques; format automàtic
+Spell(LangMenu)	llengua de correcció; defineix la llengua
+Spell(Dictionaries)	instal·la un diccionari
+Find	cerca text; subfinestra de navegació
+Keys(Replace)	cerca i reemplaça
+Shared(Repeat)	repeteix l'última acció
+Windows(New)	mostra en paral·lel; dues finestres
+Theme	mode fosc; mode clar; tema negre
+Shared(FullScreen)	amaga les barres; amaga la cinta
+Ribbon(Use(true))	interfície en pestanyes; mostra la cinta
+Help(Guide)	manual; guia de l'usuari; tutorial
+Help(About)	versió; informació del producte
+Dialog(Open(Picture))	insereix una imatge; imatge des d'un fitxer
+Signing(ExportSigned)	signatura digital; signa el document; certificat
 =calc
 Freeze	immobilitza les subfinestres; congela; fixa les files
 Dialog(Calc(Cells(FreezeFirst(true))))	immobilitza la fila superior; fixa els encapçalaments

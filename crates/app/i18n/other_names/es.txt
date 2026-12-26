@@ -4,16 +4,40 @@
 =all
 Letters(Brush)	brocha de formato; pincel; clonar formato
 PasteValues	pegar valores; pegar solo valores; pegar sin formato; trasponer; transponer; opciones de pegado
-Print	vista previa de impresión; vista preliminar; impresora
+Print	vista previa de impresión; vista preliminar; impresora; vista previa de página; imprimir selección; imprimir a doble cara
 ExportPdf	guardar como pdf; crear documento pdf; convertir a pdf
 Password(SaveAs)	cifrar con contraseña; proteger con contraseña; proteger documento
-Common(Preferences)	opciones; configuración; ajustes; idioma de la interfaz
+Common(Preferences)	opciones; configuración; ajustes; idioma de la interfaz; nombre de usuario; guardado automático; autorrecuperación; fuente predeterminada; unidades de medida
 MyBars(Open(Quick))	personalizar cinta de opciones; barra de acceso rápido; barras de herramientas
 Herr(SpecialChars)	insertar símbolo; símbolos
 Shared(Diagram)	smartart; organigrama
 Shared(Fontwork)	wordart; texto artístico
 Shared(File(Versions))	historial de versiones; autorrecuperación; versiones anteriores
 Herr(Properties)	información del documento; autor; metadatos
+SaveAs	cambiar nombre; cambiar tipo de archivo; guardar en otro formato; exportar
+Shared(File(SaveCopy))	guardar copia; duplicar archivo
+Shared(File(Lighter))	comprimir imágenes; reducir tamaño del archivo; minimizar presentación
+Shared(File(Reload))	revertir; descartar cambios; restaurar
+Shared(Mail)	compartir; enviar como datos adjuntos; correo electrónico
+RecentMenu(false)	archivos recientes; abrir reciente; documentos recientes
+Common(Templates)	nuevo desde plantilla; gestor de plantillas
+Keys(Change)	personalizar teclado; personalizar métodos abreviados
+Keys(Help)	métodos abreviados de teclado; teclas rápidas; combinaciones de teclas
+Spell(Check)	ortografía y gramática; corrector ortográfico; revisión
+Spell(AutocorrectOptions)	autocorrección; comillas tipográficas; reemplazar mientras escribe; autoformato mientras escribe
+Spell(LangMenu)	idioma de corrección; establecer idioma
+Spell(Dictionaries)	instalar diccionario; añadir idioma de corrección
+Find	búsqueda; buscar texto; panel de navegación
+Keys(Replace)	buscar y reemplazar; sustituir
+Shared(Repeat)	repetir la última acción
+Windows(New)	ver en paralelo; dos ventanas
+Theme	modo oscuro; modo claro; tema negro
+Shared(FullScreen)	ocultar barras; ocultar la cinta; modo concentración
+Ribbon(Use(true))	interfaz en pestañas; mostrar la cinta
+Help(Guide)	manual; guía de usuario; tutorial
+Help(About)	versión; información del producto
+Dialog(Open(Picture))	insertar imagen; imagen desde archivo
+Signing(ExportSigned)	firma digital; firmar documento; certificado
 =calc
 Freeze	inmovilizar paneles; inmovilizar filas y columnas; congelar; fijar filas
 Dialog(Calc(Cells(FreezeFirst(true))))	inmovilizar fila superior; fijar encabezados; congelar primera fila

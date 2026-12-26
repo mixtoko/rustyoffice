@@ -4,16 +4,40 @@
 =all
 Letters(Brush)	reproduire la mise en forme; pinceau; cloner le formatage
 PasteValues	collage spécial; coller les valeurs; transposer; options de collage
-Print	aperçu avant impression; imprimante
+Print	aperçu avant impression; imprimante; imprimer la sélection; imprimer recto verso
 ExportPdf	enregistrer au format pdf; créer un pdf; convertir en pdf
 Password(SaveAs)	chiffrer avec mot de passe; protéger par mot de passe
-Common(Preferences)	options; paramètres; langue de l'interface
+Common(Preferences)	options; paramètres; langue de l'interface; nom d'utilisateur; enregistrement automatique; récupération automatique; police par défaut; unités de mesure
 MyBars(Open(Quick))	personnaliser le ruban; barre d'outils accès rapide; barres d'outils
 Herr(SpecialChars)	insérer un symbole; symboles
 Shared(Diagram)	smartart; organigramme
 Shared(Fontwork)	wordart; effets de texte
 Shared(File(Versions))	historique des versions; versions précédentes
 Herr(Properties)	informations du document; auteur; métadonnées
+SaveAs	renommer; changer le type de fichier; enregistrer dans un autre format; exporter
+Shared(File(SaveCopy))	enregistrer une copie; dupliquer le fichier
+Shared(File(Lighter))	compresser les images; réduire la taille du fichier
+Shared(File(Reload))	rétablir; abandonner les modifications; version enregistrée
+Shared(Mail)	partager; envoyer en pièce jointe; courriel
+RecentMenu(false)	fichiers récents; ouvrir un fichier récent
+Common(Templates)	nouveau à partir d'un modèle; gestionnaire de modèles
+Keys(Change)	personnaliser le clavier; personnaliser les raccourcis
+Keys(Help)	raccourcis clavier; touches de raccourci
+Spell(Check)	grammaire et orthographe; vérificateur d'orthographe; révision
+Spell(AutocorrectOptions)	correction automatique; guillemets typographiques; mise en forme lors de la frappe
+Spell(LangMenu)	langue de vérification; définir la langue
+Spell(Dictionaries)	installer un dictionnaire
+Find	recherche; volet de navigation
+Keys(Replace)	rechercher et remplacer
+Shared(Repeat)	répéter la dernière action
+Windows(New)	afficher côte à côte; deux fenêtres
+Theme	mode sombre; mode clair; thème noir
+Shared(FullScreen)	masquer les barres; masquer le ruban
+Ribbon(Use(true))	interface à onglets; afficher le ruban
+Help(Guide)	manuel; guide d'utilisation; tutoriel
+Help(About)	version; informations sur le produit
+Dialog(Open(Picture))	insérer une image; image à partir d'un fichier
+Signing(ExportSigned)	signature numérique; signer le document; certificat
 =calc
 Freeze	figer les volets; fixer lignes et colonnes
 Dialog(Calc(Cells(FreezeFirst(true))))	figer la ligne supérieure; figer les en-têtes

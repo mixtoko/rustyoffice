@@ -4,16 +4,40 @@
 =all
 Letters(Brush)	opmaak kopiëren; kwast; opmaak klonen
 PasteValues	waarden plakken; transponeren; plakopties
-Print	afdrukvoorbeeld; printer
+Print	afdrukvoorbeeld; printer; selectie afdrukken; dubbelzijdig afdrukken
 ExportPdf	opslaan als pdf; pdf maken; converteren naar pdf
 Password(SaveAs)	versleutelen met wachtwoord; beveiligen met wachtwoord
-Common(Preferences)	opties; instellingen; taal van de interface
+Common(Preferences)	opties; instellingen; taal van de interface; gebruikersnaam; automatisch opslaan; standaardlettertype; maateenheden
 MyBars(Open(Quick))	lint aanpassen; werkbalk snelle toegang; werkbalken
 Herr(SpecialChars)	symbool invoegen; symbolen
 Shared(Diagram)	smartart; organigram
 Shared(Fontwork)	wordart; teksteffecten
 Shared(File(Versions))	versiegeschiedenis; vorige versies
 Herr(Properties)	documentgegevens; auteur; metagegevens
+SaveAs	naam wijzigen; bestandstype wijzigen; opslaan in een andere indeling; exporteren
+Shared(File(SaveCopy))	kopie opslaan; bestand dupliceren
+Shared(File(Lighter))	afbeeldingen comprimeren; bestandsgrootte verkleinen
+Shared(File(Reload))	terugzetten; wijzigingen verwerpen; herstellen
+Shared(Mail)	delen; als bijlage verzenden; e-mail
+RecentMenu(false)	recente bestanden; recent openen
+Common(Templates)	nieuw van sjabloon; sjabloonbeheer
+Keys(Change)	toetsenbord aanpassen; sneltoetsen aanpassen
+Keys(Help)	sneltoetsen; toetscombinaties
+Spell(Check)	spelling en grammatica; spellingcontrole; controle
+Spell(AutocorrectOptions)	autocorrectie; typografische aanhalingstekens; automatische opmaak
+Spell(LangMenu)	controletaal; taal instellen
+Spell(Dictionaries)	woordenboek installeren
+Find	tekst zoeken; navigatiedeelvenster
+Keys(Replace)	zoeken en vervangen
+Shared(Repeat)	laatste actie herhalen
+Windows(New)	naast elkaar weergeven; twee vensters
+Theme	donkere modus; lichte modus; zwart thema
+Shared(FullScreen)	werkbalken verbergen; lint verbergen
+Ribbon(Use(true))	interface met tabbladen; lint weergeven
+Help(Guide)	handleiding; gebruikershandleiding; zelfstudie
+Help(About)	versie; productinformatie
+Dialog(Open(Picture))	afbeelding invoegen; afbeelding uit bestand
+Signing(ExportSigned)	digitale handtekening; document ondertekenen; certificaat
 =calc
 Freeze	titels blokkeren; deelvensters blokkeren; rijen vastzetten
 Dialog(Calc(Cells(FreezeFirst(true))))	bovenste rij blokkeren; koppen vastzetten

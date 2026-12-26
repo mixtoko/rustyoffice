@@ -4,16 +4,40 @@
 =all
 Letters(Brush)	format painter; paintbrush; clone formatting
 PasteValues	paste values; paste without formatting; transpose; paste options; paste unformatted text
-Print	print preview; printer
+Print	print preview; printer; print layout preview; page preview; print selection; print on both sides
 ExportPdf	save as pdf; create pdf; convert to pdf
 Password(SaveAs)	encrypt with password; password protect
-Common(Preferences)	options; settings; interface language
+Common(Preferences)	options; settings; interface language; user name; autosave; autorecover; default font; units of measurement
 MyBars(Open(Quick))	customize ribbon; quick access toolbar; toolbars
 Herr(SpecialChars)	insert symbol; symbols
 Shared(Diagram)	smartart; organization chart
 Shared(Fontwork)	wordart; text effects
 Shared(File(Versions))	version history; autorecover; previous versions
 Herr(Properties)	document info; author; metadata
+SaveAs	rename; change file type; save in another format; export
+Shared(File(SaveCopy))	save a copy; duplicate file
+Shared(File(Lighter))	compress pictures; reduce file size; minimize presentation
+Shared(File(Reload))	revert to saved; discard changes; revert
+Shared(Mail)	share; send as attachment; email
+RecentMenu(false)	recent files; open recent
+Common(Templates)	new from template; template manager
+Keys(Change)	customize keyboard; customize shortcuts
+Keys(Help)	shortcut keys; keyboard shortcuts
+Spell(Check)	spelling and grammar; spell checker; proofing
+Spell(AutocorrectOptions)	autocorrect; smart quotes; replace text as you type; autoformat as you type
+Spell(LangMenu)	proofing language; set language
+Spell(Dictionaries)	install dictionary; add proofing language
+Find	search; find text; navigation
+Keys(Replace)	find and replace; search and replace
+Shared(Repeat)	repeat last action; redo last command
+Windows(New)	view side by side; two windows
+Theme	dark mode; light mode; black theme
+Shared(FullScreen)	hide toolbars; hide ribbon; focus mode
+Ribbon(Use(true))	tabbed interface; notebookbar; show ribbon
+Help(Guide)	manual; user guide; tutorial
+Help(About)	version; product information
+Dialog(Open(Picture))	insert picture; picture from file
+Signing(ExportSigned)	digital signature; sign document; certificate
 =calc
 Freeze	freeze panes; lock rows
 Dialog(Calc(Cells(FreezeFirst(true))))	freeze top row; keep headers in view
