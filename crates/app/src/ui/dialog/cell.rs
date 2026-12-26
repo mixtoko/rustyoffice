@@ -48,7 +48,7 @@ impl App {
             if of_thread.is_some() {
                 v.extend([op("Responder al comentario…", "", opener(Open::Reply)), op(if of_thread == Some(true) { "Reabrir" } else { "Resolver" }, "", cmd(Cmd::Resolve))]);
             }
-            v.extend([op("Editar comentario…", "Ctrl+Alt+C", opener(Open::Thread)), op(if show { "Ocultar comentario" } else { "Mostrar comentario" }, "", cmd(Cmd::ShowNote(!show))), op("Borrar comentario", "", cmd(Cmd::DeleteNote))]);
+            v.extend([op("Editar comentario…", "Ctrl+Alt+C", opener(if of_thread.is_some() { Open::Thread } else { Open::Note })), op(if show { "Ocultar comentario" } else { "Mostrar comentario" }, "", cmd(Cmd::ShowNote(!show))), op("Borrar comentario", "", cmd(Cmd::DeleteNote))]);
         } else {
             v.extend([op("Insertar comentario…", "Ctrl+Alt+C", opener(Open::Thread)), op("Insertar nota…", "Mayús+F2", opener(Open::Note))]);
         }
