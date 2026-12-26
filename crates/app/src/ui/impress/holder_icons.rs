@@ -111,6 +111,10 @@ impl App {
             }
             None => id,
         };
+        // Made ready between being painted and pressed, it is another shape.
+        if !v.shape(id).is_some_and(placing::takes) {
+            return None;
+        }
         v.leave_text();
         v.sel = vec![id];
         self.make(placing::asks_for(kind)?)

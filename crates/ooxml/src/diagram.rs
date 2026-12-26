@@ -615,8 +615,12 @@ impl Drawn<'_> {
         // The lines, behind.
         let boxes = self.plan.parts.len() as u32;
         let lines = self.plan.links.iter().enumerate().map(|(k, l)| {
-            let [from, to] = [l.from, l.to].map(|(k, side)| (xf(self.plan.parts[k].bbox).position(side), side, first + k as u32));
-            let (f, preset) = route(l.kind, from.0, to.0, Some(from.1), Some(to.1));
+            let [from, to] = [l.from, l.to].map(|(k, side)| {
+                let part = &self.plan.parts[k];
+                // An ellipse has eight places, and the others four.
+                (xf(part.bbox).position(side), if part.preset == "ellipse" { side * 2 } else { side }, first + k as u32)
+            });
+            let (f, preset) = route(l.kind, from.0, to.0, Some(l.from.1), Some(l.to.1));
             let glue = [("stCxn", &from), ("endCxn", &to)].map(|(n, e)| format!("<{a}:{n} id=\"{}\" idx=\"{}\"/>", e.2, e.1)).concat();
             let end = if l.arrow { format!("<{a}:tailEnd type=\"triangle\" w=\"lg\" len=\"lg\"/>") } else { String::new() };
             let c = if word { "cNvCnPr" } else { "cNvCxnSpPr" };
