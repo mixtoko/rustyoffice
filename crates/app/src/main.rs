@@ -876,6 +876,7 @@ pub fn main() {
     let _ = presentation::TRANSLATE.set(lang::tr);
     sheet_view::equations::paint_for_others();
     let _ = document::alt_chunk::RTF.set(|b| binary::rtf::to_docx(b).ok().map(|c| c.bytes));
+    sheet_view::cameras::paint_for_others();
     regional::apply();
     let mut a = std::env::args_os();
     let program = a.next().map(|s| platform::program_name(&s)).unwrap_or_default();
