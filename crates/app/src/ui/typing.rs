@@ -369,6 +369,16 @@ impl Desk {
             "s" => self.save(path),
             _ => {}
         }
+        self.settle();
+    }
+    /// Waits for a change that another thread makes: in a slow machine even a short one is.
+    fn settle(&mut self) {
+        let since = Instant::now();
+        while self.app.tabs.iter().any(|t| t.is_loading) && since.elapsed() < Duration::from_secs(60) {
+            if let Ok(e) = self.rx.recv_timeout(Duration::from_secs(1)) {
+                self.app.handle_event(e);
+            }
+        }
     }
     /// What the window would do: of all of it, only the clipboard, that is one of its own here.
     fn answer(&mut self, o: Option<WindowCommand>) {
@@ -441,6 +451,7 @@ impl Desk {
         if self.app.is_editing() {
             self.app.cancel_cell();
         }
+        self.settle();
     }
     /// Undoes or redoes everything there is, or so many steps; how many.
     fn undo_all(&mut self, redo: bool, steps: usize) -> usize {
@@ -456,6 +467,7 @@ impl Desk {
                 return n;
             }
             self.app.make(if redo { Action::Redo } else { Action::Undo });
+            self.settle();
         }
         assert!(steps < MAX_UNDO);
         steps

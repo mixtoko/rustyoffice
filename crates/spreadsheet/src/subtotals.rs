@@ -31,9 +31,7 @@ pub fn subtotal_rows(h: &Sheet, r: Range) -> Vec<u32> {
 pub fn paged(h: &Sheet, r: Range) -> bool {
     paged_after(h, &subtotal_rows(h, r))
 }
-pub fn paged(h: &Sheet, r: Range) -> bool {
-    paged_after(h, &subtotal_rows(h, r))
-}
+
 /// How many levels of groups those rows of totals are of. The last ones are the totals of the last
 /// group of each level, one below the other, and the grand total.
 fn depth(rows: &[u32]) -> usize {
