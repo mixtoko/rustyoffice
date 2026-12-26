@@ -193,10 +193,8 @@ impl App {
         match text {
             Some(s) => {
                 let h = if self.wants_html() { c.html().or_else(|| c.rtf_as_html()) } else { None };
-                // As here, its letters alone; but a table goes on being one.
-                let h = h.filter(|h| !self.takes_look_here() || h.contains("<table"));
                 if h.is_some() {
-                    self.pasting.took = Some(Took::Fixed);
+                    self.pasting.took = Some(Took::Page);
                 }
                 self.paste_with(&s, h);
             }

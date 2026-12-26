@@ -173,3 +173,34 @@ fn a_table_at_a_side_of_a_page() {
     let h = html(&format!("<!DOCTYPE html><html><body>{page}</body></html>"));
     assert!(h.contains("<table style=\"float:right;margin:0pt 0pt 0pt 10pt;width:150pt\">") && h.contains("<table>\n"), "{h}");
 }
+#[test]
+fn the_look_that_the_rules_of_a_page_give() {
+    let s = "<html><head><style>p{font-size:12pt} .c{color:#c00000;text-align:center;font-weight:bold} td.y{background:yellow} h1{color:navy}</style></head><body>\n<h1>T</h1>\n<p class=\"c\">uno <span style=\"font-family:Georgia;background-color:#00ff00\">dos</span></p>\n<p>x <font color=\"#0000ff\" size=\"3\">y</font></p>\n<table>\n<tr><td class=\"y\">a</td><td>b</td></tr>\n</table>\n</body></html>";
+    let (docx, _) = to_docx(s.as_bytes(), Format::Html).unwrap();
+    let d = document(&docx);
+    let mut v = vec![];
+    crate::all_paragraphs(&d, &mut |p| p.chunks.iter().for_each(|r| v.push((p.prop.align, r.prop.color, r.prop.bold, r.prop.size, r.prop.font.to_string(), r.prop.background))));
+    let c = "Calibri".to_string();
+    assert_eq!(v[..5], [
+        (Align::Left, Some(0x80), true, 18., c.clone(), None),
+        (Align::Center, Some(0xC00000), true, 12., c.clone(), None),
+        (Align::Center, Some(0xC00000), true, 12., "Georgia".into(), Some(0xFF00)),
+        (Align::Left, None, false, 12., c.clone(), None),
+        (Align::Left, Some(0xFF), false, 12., c, None),
+    ]);
+    // It goes back with what its rules do not say by themselves, and the classes are not lost in silence.
+    let (b, w) = trip(s.as_bytes(), Format::Html);
+    let h = String::from_utf8(b).unwrap();
+    assert!(w.is_empty(), "{w:?}");
+    for x in ["<h1>T</h1>", "<p style=\"text-align:center\"><b><span style=\"color:#c00000\">uno </span></b><b><span style=\"color:#c00000;background-color:#00ff00;font-family:'Georgia'\">dos</span></b></p>", "<p>x <span style=\"color:#0000ff\">y</span></p>", "<td style=\"background-color:#ffff00\">a</td><td>b</td>"] {
+        assert!(h.contains(x), "{x}\n{h}");
+    }
+    assert_eq!(html(&h), h);
+    // What is taken away is said, or the rule would put it back.
+    let mut e = Editor::from_package(Package::from_bytes(docx).unwrap()).unwrap();
+    let a = e.start();
+    let all = (a, { let mut z = a; z.i = 1; z });
+    e.format_value(all, &[crate::edit::CharFormat::Color(None)]).unwrap();
+    let (b, _) = from_document(&document(&e.bytes().unwrap()), Format::Html, Some(s.as_bytes()), "");
+    assert!(String::from_utf8(b).unwrap().contains("<h1><span style=\"color:#000000\">T</span></h1>"));
+}

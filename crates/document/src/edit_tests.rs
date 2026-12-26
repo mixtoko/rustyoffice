@@ -1076,6 +1076,36 @@ fn merged_cells_and_breaks_from_a_web_page() {
     assert_eq!(t.rows.len(), 2);
 }
 #[test]
+fn a_pasted_table_has_its_lines_and_its_widths() {
+    let page = "<meta name=ProgId content=Excel.Sheet><style>.a{border:.5pt solid windowtext;font-size:14pt;font-family:Arial;background:yellow}.b{border-left:none}</style><table><col width=80><col width=160><tr><td class=a>1</td><td class=b>2</td></tr><tr><td rowspan=2 class=a>3</td><td>4</td></tr><tr><td>5</td></tr></table>";
+    let mut e = editor_with(&p("x"));
+    e.paste_html((e.start(), e.start()), page).unwrap();
+    let x = xml(&mut e);
+    let grid = |x: &str| x.split("<w:gridCol w:w=\"").skip(1).map(|t| t.split('"').next().unwrap().parse().unwrap()).collect::<Vec<i32>>();
+    assert_eq!(grid(&x), [1200, 2400], "{x}");
+    assert!(!x.contains("w:tblBorders") && x.contains("<w:sz w:val=\"28\"/>") && x.contains("w:ascii=\"Arial\""), "{x}");
+    let Some(Block::Table(t)) = e.doc.sections[0].blocks.iter().find(|b| matches!(b, Block::Table(_))) else { panic!() };
+    let has = |r: usize, c: usize| t.rows[r].cells[c].borders.each_ref().map(Option::is_some);
+    assert_eq!((has(0, 0), has(0, 1), has(1, 0), has(2, 0), has(2, 1)), ([true; 4], [false; 4], [true; 4], [true; 4], [false; 4]));
+    // Wider than the page, it is made to fit; and with one that says nothing, they are all alike.
+    let wide = |w: &str| {
+        let mut e = editor_with(&p("x"));
+        e.paste_html((e.start(), e.start()), &format!("<table><tr><td width=3000>1</td><td {w}>2</td></tr></table>")).unwrap();
+        let x = xml(&mut e);
+        assert!(x.contains("w:tblBorders"));
+        grid(&x)
+    };
+    let v = wide("width=1000");
+    assert!(v[0] > v[1] * 2 && v.iter().sum::<i32>() < 12_000, "{v:?}");
+    let v = wide("");
+    assert_eq!(v[0], v[1]);
+    // As it was seen there: without lines if it had none.
+    let mut e = editor_with(&p("x"));
+    e.paste_html_as((e.start(), e.start()), "<p style='text-align:center;font-size:18pt;font-family:Georgia'>a</p><table><tr><td>1</td></tr></table>", true).unwrap();
+    let x = xml(&mut e);
+    assert!(!x.contains("Borders") && x.contains("<w:jc w:val=\"center\"/>") && x.contains("Georgia") && x.contains("<w:sz w:val=\"36\"/>"), "{x}");
+}
+#[test]
 fn toc_with_headings() {
     let t = |n: u8, s: &str| format!("<w:p><w:pPr><w:outlineLvl w:val=\"{n}\"/></w:pPr><w:r><w:t>{s}</w:t></w:r></w:p>");
     let mut e = editor_with(&format!("{}{}{}{}", p("Portada"), t(0, "Uno"), p("texto"), t(1, "Uno y medio")));

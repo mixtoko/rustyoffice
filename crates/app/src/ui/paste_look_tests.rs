@@ -205,6 +205,23 @@ fn cells_and_pages() {
     let x = all_parts(&mut b);
     assert!(x.contains("hola tú") && !bold(&x), "{x}");
 }
+#[test]
+fn a_page_with_the_look_it_had() {
+    let html = "<style>.c{text-align:center;font-size:20pt;font-family:Georgia}</style><p class=c>uno <b>dos</b></p>";
+    let mut m = Memory(Some(Offer::new("uno dos".into(), Some(Arc::new(Ready(HTML, Arc::new(html.as_bytes().to_vec())))))));
+    let mut b = made(App::new_document);
+    b.app.paste_from(&mut m);
+    b.paint();
+    let p = b.app.pasting.last.as_ref().unwrap();
+    assert_eq!((p.now, p.choices.clone()), (Look::Here, vec![Look::Source, Look::Here, Look::Text]));
+    let x = all_parts(&mut b);
+    assert!(x.contains("<w:b w:val=\"1\"/>") && !x.contains("Georgia") && !x.contains("w:val=\"40\""), "{x}");
+    choose(&mut b, &mut m, Look::Source);
+    let x = all_parts(&mut b);
+    assert!(x.contains("<w:b w:val=\"1\"/>") && x.contains("Georgia") && x.contains("<w:sz w:val=\"40\"/>") && x.contains("<w:jc w:val=\"center\"/>"), "{x}");
+    choose(&mut b, &mut m, Look::Here);
+    assert!(!all_parts(&mut b).contains("Georgia"));
+}
 /// A chart of a sheet with other colours, in the three.
 #[test]
 fn a_chart_of_a_workbook() {

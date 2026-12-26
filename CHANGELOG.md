@@ -5,6 +5,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **A workbook named .xls that is a web page inside**, as many programs and banks give theirs, opens in RustyCalc with its numbers, colors, borders and widths; it is saved as another kind of file.
+- **RustyWriter: a web page is pasted with all of its look if "Keep source formatting" is chosen**: fonts, sizes, colors and alignment. Pasted as usual it keeps the emphasis and takes the letters of
+  the document, as in Word.
+- RustyWriter: Page Number, in the ribbon, has Top of Page, Bottom of Page and Current Position. Clicked from the text it goes to the footer; it was put in the middle of the text.
 - RustyCalc: Lock Cell, beside Protect Sheet, says which cells can be written once the sheet is protected.
 - **RustyImpress: the empty placeholders have their buttons**, as in PowerPoint: a table, a chart, a diagram, a picture or a video, which takes the place of the placeholder.
 - **RustyImpress and RustyDraw: a pencil and a marker** (Insert > Draw by Hand). The marker highlights the letters of a text, also those of a PDF opened in RustyDraw, and takes the highlight
@@ -72,6 +76,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in a table, Formula proposes to add up what is on its left when there is nothing above, as Word does.
 
 ### Fixed
+- **What is copied from Excel or from a web page whose look is in the rules of a style sheet comes with it** in the four programs: bold, colors, fills, borders, alignment, fonts and widths.
+  A web page is opened with it too, and it is saved with it.
+- RustyWriter: a hanging indent on a paragraph without indent went out of the margin. As in Word, it is counted from where the first line starts.
+- RustyWriter: "Link to Previous Section" closed the footer if the section before had none, and what was put next went to the text. The button is now seen pressed while it is linked.
 - **RustyCalc:** copying a whole sheet that has a cell lost in its far corner no longer takes gigabytes of memory.
 - **RustyWriter, DOCX to ODT:** signs put with *Insert symbol* keep their font; tabs to a side of the page, line breaks that go under a picture and text with a direction of its own stay; the bookmarks and comments that start between two
   paragraphs are not lost, nor is a content control around a whole paragraph; bullets with a picture have it, and not a dot; a displayed equation goes in the middle; frames keep their title, their size as a part of the page

@@ -1443,3 +1443,4 @@ El índice limitado a un marcador se guarda en ODT como índice de su capítulo.
 elige en cuántas columnas o filas se divide	choose how many columns or rows to split it into
 esa celda no se puede dividir en más filas de las que tiene combinadas	that cell cannot be split into more rows than were merged in it
 esa celda es demasiado estrecha para tantas columnas	that cell is too narrow for so many columns
+la página tiene más de lo que cabe en la hoja: falta una parte	the page has more than fits in the sheet: a part is missing

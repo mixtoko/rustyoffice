@@ -178,12 +178,20 @@ pub fn kind(p: &Path) -> Option<odf::Kind> {
     if pdf(p) {
         return Some(odf::Kind::Drawing);
     }
-    if extension(p) == "xlsb" {
+    if extension(p) == "xlsb" || page_workbook(p) {
         return Some(odf::Kind::Sheet);
     }
     odf(p).or_else(|| plain(p).map(|_| odf::Kind::Text))
 }
 
+/// Whether a file with the extension of a workbook is a page: many programs give their tables like that.
+fn page_workbook(p: &Path) -> bool {
+    let mut begin = vec![];
+    named_workbook(p) && std::fs::File::open(p).and_then(|f| f.take(1024).read_to_end(&mut begin)).is_ok() && spreadsheet::brought::is_page_inside(&begin)
+}
+fn named_workbook(p: &Path) -> bool {
+    matches!(extension(p).as_str(), "xls" | "xlt")
+}
 /// An .xlsb as XLSX; any other file, as it is.
 fn xlsb(p: &Path, b: Vec<u8>, mut warnings: Vec<String>) -> Result<(Vec<u8>, Vec<String>), String> {
     if extension(p) != "xlsb" || !binary::xlsb::is_xlsb(&b) {
@@ -262,6 +270,7 @@ fn as_it_is(p: &Path, b: Vec<u8>, once: bool) -> Result<(Vec<u8>, Vec<String>), 
     match odf_in(p, &b[..b.len().min(512)], || Package::from_bytes(b.clone()).ok()) {
         None => match plain_in(p, &b) {
             Some(f) => document::plain::to_docx(&b, f),
+            None if named_workbook(p) && spreadsheet::brought::is_page_inside(&b) => spreadsheet::brought::page_to_xlsx(&b, &p.file_stem().unwrap_or_default().to_string_lossy()),
             None => xlsb(p, b, vec![]),
         },
         Some(t) => {
@@ -374,7 +383,7 @@ fn noted(mut q: Package, p: &Path) -> Package {
 
 /// Whether what the tab holds is a translation and not the file itself.
 pub fn translated(p: &Path) -> bool {
-    extension(p) == "xlsb" || empty(p).is_some() || is_compound_file(p) || is_rtf(p) || odf(p).is_some() || plain(p).is_some() || pdf(p)
+    extension(p) == "xlsb" || empty(p).is_some() || is_compound_file(p) || is_rtf(p) || odf(p).is_some() || plain(p).is_some() || pdf(p) || page_workbook(p)
 }
 
 /// Whether writing to `target` means writing OpenDocument: by the extension or, if it is the tab's

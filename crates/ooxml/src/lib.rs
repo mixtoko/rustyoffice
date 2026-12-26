@@ -14,6 +14,7 @@ pub mod parts;
 pub mod format;
 pub mod format_local;
 pub mod cell_pictures;
+pub mod css;
 pub mod chart;
 pub mod shade;
 pub mod shapes;

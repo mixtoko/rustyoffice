@@ -470,10 +470,11 @@ impl App {
             self.pasting.took = Some(super::paste_look::Took::Own);
         }
         let html = self.writer.html.take().filter(|_| !values && custom.is_none());
+        let keep = self.keeps_look();
         self.edit_word(|e, sel| match (custom, html) {
             (Some(r), _) => e.paste(sel, &r),
             // With format if possible; otherwise, as text.
-            (None, Some(h)) => e.paste_html(sel, &h).or_else(|_| e.paste_text(sel, s)),
+            (None, Some(h)) => e.paste_html_as(sel, &h, keep).or_else(|_| e.paste_text(sel, s)),
             (None, None) => e.paste_text(sel, s),
         });
     }

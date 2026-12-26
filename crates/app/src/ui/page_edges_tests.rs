@@ -73,3 +73,40 @@ fn each_section_break_is_its_own() {
         assert_eq!(v.pages.len(), [1, 2, 3][k], "{name}");
     }
 }
+
+/// Joining the footer of a section to one that is not there leaves the cursor in it, and the number of the
+/// page goes there; from the text, it goes to the footer by itself.
+#[test]
+fn the_number_of_the_page_goes_to_the_footer() {
+    use crate::ui::ribbon::parts::{part, Part};
+    let foots = |b: &mut Bench| {
+        let e = vw(b).editor().unwrap();
+        (0..e.doc.sections.len()).map(|k| e.story_start(k, true, Pages::Usual).map_or("-".into(), |p| e.logical(p.p))).collect::<Vec<_>>()
+    };
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    write(&mut b, "uno");
+    b.app.make(Action::Writer(Extra::SectionBreak));
+    write(&mut b, "dos");
+    b.app.make(part(Part::Edge(true)));
+    let link = Action::Writer(Extra::LinkPrevious);
+    let on = |b: &mut Bench| b.app.order_state(link, None, None, &mut None);
+    assert_eq!((foots(&mut b), on(&mut b)), (vec!["-".to_string(), String::new()], (Some(false), true)));
+    b.app.make(link);
+    b.paint();
+    assert!(vw(&mut b).editing_story());
+    assert_eq!((foots(&mut b), on(&mut b)), (vec![String::new(); 2], (Some(true), true)));
+    b.app.make(part(Part::PageNumberHere));
+    b.paint();
+    let n = foots(&mut b);
+    assert!(!n[0].is_empty() && n[0] == n[1], "{n:?}");
+    // From the text.
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    write(&mut b, "uno");
+    assert_eq!(b.app.order_state(link, None, None, &mut None), (Some(false), false));
+    b.app.make(part(Part::PageNumberHere));
+    assert!(vw(&mut b).editing_story() && foots(&mut b) == n[..1]);
+    let e = vw(&mut b).editor().unwrap();
+    assert_eq!(e.logical(e.start().p), "uno");
+}
