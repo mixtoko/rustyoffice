@@ -191,6 +191,8 @@ pub(super) enum Am {
     TableProps,
     /// Whole documents, pages turned for a selection, columns, note numbers and every shape.
     InsertDocument,
+    /// The documents inside this one (`w:altChunk`) become its text.
+    Dissolve,
     TurnPage,
     ColumnsDialog,
     NotesDialog,
@@ -445,7 +447,7 @@ impl App {
             Am::Check(c) => return self.check_cmd(c),
             Am::Redact(r) => return self.redact_cmd(r),
             Am::FramePosition => self.frame_position_dialog(),
-            Am::InsertDocument | Am::TurnPage | Am::ColumnsDialog | Am::NotesDialog | Am::NoteLineDialog | Am::NamedSections | Am::MoreShapes => return self.sections_cmd(a),
+            Am::InsertDocument | Am::Dissolve | Am::TurnPage | Am::ColumnsDialog | Am::NotesDialog | Am::NoteLineDialog | Am::NamedSections | Am::MoreShapes => return self.sections_cmd(a),
             Am::Group | Am::Ungroup => self.group_cmd(a == Am::Group),
             Am::LinkBox | Am::UnlinkBox => self.link_cmd(a == Am::LinkBox),
             Am::AutoText => self.autotext_cmd(),

@@ -219,7 +219,7 @@ impl Editor {
         let old = self.root(id).find(id).filter(|e| is_object(e)).ok_or(gone)?;
         let mut used = HashSet::new();
         embedded::used_relationships(old, &mut used);
-        let old: Vec<String> = used.iter().filter_map(|i| rels.get(i)).filter(|r| !r.external && matches!(r.kind.as_str(), "image" | "package" | "oleObject")).map(|r| r.target.clone()).collect();
+        let old: Vec<String> = used.iter().filter_map(|i| rels.get(i)).filter(|r| !r.external && matches!(r.kind.as_str(), "image" | "package" | "oleObject" | "aFChunk")).map(|r| r.target.clone()).collect();
         let (image, data) = self.embedded_parts(&from, b, f, png)?;
         self.embedded.extend(old);
         let p = self.paragraph_of(id).ok_or(gone)?;

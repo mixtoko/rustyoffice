@@ -731,6 +731,8 @@ impl Runner {
     /// Feeds one input to the target. True if it was taken as a valid file (the fuzzer keeps
     /// those to mutate them further).
     pub fn run(&mut self, t: Target, b: &[u8]) -> bool {
+        // As the program does.
+        let _ = document::alt_chunk::RTF.set(|b| binary::rtf::to_docx(b).ok().map(|c| c.bytes));
         if matches!(t, Target::Slides | Target::Sheets | Target::Docx | Target::Odf) {
             nobody(b);
         }

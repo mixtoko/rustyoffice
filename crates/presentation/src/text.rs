@@ -1196,6 +1196,14 @@ impl Paragraph {
                     Underline::Points => line(o, y, g, c, Dash::Points),
                     Underline::Dashed => line(o, y, g, c, Dash::Dashed),
                     Underline::Thick => line(o, y + g / 2. * away, g * 2., c, Dash::Solid),
+                    // A piece out of its order has only one word.
+                    Underline::Words if self.bidi => line(o, y, g, c, Dash::Solid),
+                    Underline::Words => {
+                        for (from, word) in layout::words(&t) {
+                            let (a, b) = (shape.x_of(from) * e.size, shape.x_of(from + word.trim_end().len()) * e.size);
+                            o.cmds.push(Command::Line { x0: px + a, y0: y, x1: px + b, y1: y, thickness: g, color: c, dash: Dash::Solid });
+                        }
+                    }
                     Underline::Wave => wave(&mut o.cmds, ux, y + g * away, visible, g, c),
                 }
             }
