@@ -161,6 +161,10 @@ fn sheets_come_with_all_they_have() {
             let mut q = Package::from_bytes(interop::calc::samples().swap_remove(0).ooxml).unwrap();
             let mut add = |part: &str, end: &str, x: &str| {
                 let t = String::from_utf8(q.part(part).unwrap()).unwrap();
+                // A new workbook has a theme.
+                if t.contains("theme1.xml") {
+                    return;
+                }
                 q.set(part, t.replacen(end, &format!("{x}{end}"), 1).into_bytes());
             };
             add("[Content_Types].xml", "</Types>", "<Override PartName=\"/xl/theme/theme1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.theme+xml\"/>");
