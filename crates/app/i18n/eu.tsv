@@ -1718,6 +1718,25 @@ No hay memoria para comprobar la contraseña	Ez dago nahikoa memoriarik pasahitz
 la contraseña para modificar	aldatzeko pasahitza
 Contraseña para modificar	Aldatzeko pasahitza
 Guardado sin protección contra cambios	Aldaketen aurkako babesik gabe gorde da
+Todos los cambios quedan registrados, y no se pueden aceptar ni rechazar.	Aldaketa guztiak erregistratzen dira, eta ezin dira onartu ez baztertu.
+Solo se pueden rellenar los campos de formulario.	Inprimaki-eremuak bakarrik bete daitezke.
+Solo se pueden poner comentarios.	Iruzkinak bakarrik jar daitezke.
+Solo rellenar formularios	Inprimakiak betetzea soilik
+Solo cambios registrados	Erregistratutako aldaketak soilik
+Sin contraseña, cualquiera puede quitar la protección. No cifra el texto.	Pasahitzik gabe, edonork ken dezake babesa. Ez du testua zifratzen.
+Se permite	Baimentzen da
+Quitar la protección del documento	Kendu dokumentuaren babesa
+Quitar la protección	Kendu babesa
+Protección quitada. Falta guardar el documento	Babesa kenduta. Dokumentua gordetzea falta da
+No tiene contraseña.	Ez du pasahitzik.
+Es de solo lectura.	Irakurtzeko soilik da.
+Documento protegido. Falta guardarlo	Dokumentua babestuta. Gordetzea falta da
+El documento está protegido: todos los cambios quedan registrados	Dokumentua babestuta dago: aldaketa guztiak erregistratzen dira
+Documento protegido: todos los cambios quedan registrados. Se quita en Herramientas > Proteger el documento	Dokumentu babestua: aldaketa guztiak erregistratzen dira. Tresnak > Babestu dokumentua aukeran kentzen da
+Documento protegido: solo se pueden poner comentarios. Se quita en Herramientas > Proteger el documento	Dokumentu babestua: iruzkinak bakarrik jar daitezke. Tresnak > Babestu dokumentua aukeran kentzen da
+Documento protegido, solo de lectura. Se quita en Herramientas > Proteger el documento	Dokumentu babestua, irakurtzeko soilik. Tresnak > Babestu dokumentua aukeran kentzen da
+Proteger el documento	Babestu dokumentua
+Proteger el documento…	Babestu dokumentua…
 Lo que dejes en blanco se queda como estaba.	Hutsik uzten duzuna zegoen bezala geratuko da.
 Permitir editar…	Baimendu editatzea…
 Quitar la protección contra cambios	Kendu aldaketen aurkako babesa

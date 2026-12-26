@@ -1758,6 +1758,25 @@ No hay memoria para comprobar la contraseña	Memoria insufficiente per verificar
 la contraseña para modificar	la password di modifica
 Contraseña para modificar	Password di modifica
 Guardado sin protección contra cambios	Salvato senza protezione dalle modifiche
+Todos los cambios quedan registrados, y no se pueden aceptar ni rechazar.	Tutte le modifiche vengono registrate e non si possono né accettare né rifiutare.
+Solo se pueden rellenar los campos de formulario.	Si possono solo compilare i campi del modulo.
+Solo se pueden poner comentarios.	Si possono solo aggiungere commenti.
+Solo rellenar formularios	Solo compilare moduli
+Solo cambios registrados	Solo modifiche registrate
+Sin contraseña, cualquiera puede quitar la protección. No cifra el texto.	Senza password chiunque può togliere la protezione. Il testo non viene cifrato.
+Se permite	Consentito
+Quitar la protección del documento	Togli la protezione del documento
+Quitar la protección	Togli la protezione
+Protección quitada. Falta guardar el documento	Protezione tolta. Resta da salvare il documento
+No tiene contraseña.	Non ha password.
+Es de solo lectura.	È di sola lettura.
+Documento protegido. Falta guardarlo	Documento protetto. Resta da salvare
+El documento está protegido: todos los cambios quedan registrados	Il documento è protetto: tutte le modifiche vengono registrate
+Documento protegido: todos los cambios quedan registrados. Se quita en Herramientas > Proteger el documento	Documento protetto: tutte le modifiche vengono registrate. Si toglie in Strumenti > Proteggi documento
+Documento protegido: solo se pueden poner comentarios. Se quita en Herramientas > Proteger el documento	Documento protetto: si possono solo aggiungere commenti. Si toglie in Strumenti > Proteggi documento
+Documento protegido, solo de lectura. Se quita en Herramientas > Proteger el documento	Documento protetto, di sola lettura. Si toglie in Strumenti > Proteggi documento
+Proteger el documento	Proteggi documento
+Proteger el documento…	Proteggi documento…
 Lo que dejes en blanco se queda como estaba.	Ciò che lasci vuoto resta com’era.
 Permitir editar…	Consenti modifiche…
 Quitar la protección contra cambios	Rimuovi la protezione dalle modifiche

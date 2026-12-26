@@ -140,6 +140,9 @@ impl App {
             Extra::Track => {
                 self.in_word(|v, _| {
                     let e = v.editor_mut().ok_or("sin editor")?;
+                    if e.tracking_is_fixed() {
+                        return Err("El documento está protegido: todos los cambios quedan registrados".into());
+                    }
                     e.doc.track_changes = !e.doc.track_changes;
                     Ok(())
                 });

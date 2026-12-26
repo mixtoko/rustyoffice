@@ -1758,6 +1758,25 @@ No hay memoria para comprobar la contraseña	No hi ha memòria per comprovar la 
 la contraseña para modificar	la contrasenya per modificar
 Contraseña para modificar	Contrasenya per modificar
 Guardado sin protección contra cambios	Desat sense protecció contra canvis
+Todos los cambios quedan registrados, y no se pueden aceptar ni rechazar.	Tots els canvis queden enregistrats, i no es poden acceptar ni rebutjar.
+Solo se pueden rellenar los campos de formulario.	Només es poden emplenar els camps de formulari.
+Solo se pueden poner comentarios.	Només s'hi poden posar comentaris.
+Solo rellenar formularios	Només emplenar formularis
+Solo cambios registrados	Només canvis enregistrats
+Sin contraseña, cualquiera puede quitar la protección. No cifra el texto.	Sense contrasenya, qualsevol pot treure la protecció. No xifra el text.
+Se permite	Es permet
+Quitar la protección del documento	Treu la protecció del document
+Quitar la protección	Treu la protecció
+Protección quitada. Falta guardar el documento	Protecció treta. Encara s'ha de desar el document
+No tiene contraseña.	No té contrasenya.
+Es de solo lectura.	És només de lectura.
+Documento protegido. Falta guardarlo	Document protegit. Encara s'ha de desar
+El documento está protegido: todos los cambios quedan registrados	El document està protegit: tots els canvis queden enregistrats
+Documento protegido: todos los cambios quedan registrados. Se quita en Herramientas > Proteger el documento	Document protegit: tots els canvis queden enregistrats. Es treu a Eines > Protegeix el document
+Documento protegido: solo se pueden poner comentarios. Se quita en Herramientas > Proteger el documento	Document protegit: només s'hi poden posar comentaris. Es treu a Eines > Protegeix el document
+Documento protegido, solo de lectura. Se quita en Herramientas > Proteger el documento	Document protegit, només de lectura. Es treu a Eines > Protegeix el document
+Proteger el documento	Protegeix el document
+Proteger el documento…	Protegeix el document…
 Lo que dejes en blanco se queda como estaba.	El que deixis en blanc es queda com estava.
 Permitir editar…	Permet l’edició…
 Quitar la protección contra cambios	Suprimeix la protecció contra canvis

@@ -1,4 +1,5 @@
 //! From a paragraph to lines.
+use crate::bidi_line::MARKER;
 use crate::letters::shaped;
 use crate::pages::Engine;
 use crate::{author_color, caps, DrawList, PageLink, Balloon, SourcePos, PageText, After};
@@ -295,7 +296,14 @@ impl Engine<'_> {
         self.bidi = crate::bidi_line::paragraph_levels(p);
         if let Some(m) = &p.mark {
             let n = v.len();
-            self.mark_text(p, &m.text, &m.prop, &mut v);
+            match &m.picture {
+                Some(o) => {
+                    let mut a = loose(Kind::Object(o.clone()), &m.prop, self.face_of(&m.prop), false);
+                    (a.width, a.source) = (o.width, MARKER);
+                    v.push(a);
+                }
+                None => self.mark_text(p, &m.text, &m.prop, &mut v),
+            }
             let an: f32 = v[n..].iter().map(|a| a.width).sum();
             // Right to left, the marker stays at the start.
             let k = match m.align {
@@ -851,7 +859,9 @@ impl Engine<'_> {
                     let (left, top) = (x + before, base - o.height - a.prop.raise - below);
                     l.d.put(d, left, top);
                     areas.extend(o.areas().into_iter().rev().map(|([x, y, w, h], target)| PageLink { turn: 0., bbox: [left + x, top + y, w, h], target }));
-                    l.d.objects.push(crate::PageObject { bbox: [left, top, o.width, o.height], source: a.source, floating: false, turn: self.turn_of(&o.drawing), of_story: false, spills: std::mem::take(&mut self.spills) });
+                    if a.source != MARKER {
+                        l.d.objects.push(crate::PageObject { bbox: [left, top, o.width, o.height], source: a.source, floating: false, turn: self.turn_of(&o.drawing), of_story: false, spills: std::mem::take(&mut self.spills) });
+                    }
                     empty(&mut l, w, After::Nothing);
                 }
                 Kind::Equation(e) => {

@@ -1718,6 +1718,25 @@ No hay memoria para comprobar la contraseña	Non hai memoria para comprobar o co
 la contraseña para modificar	o contrasinal para modificar
 Contraseña para modificar	Contrasinal para modificar
 Guardado sin protección contra cambios	Gardado sen protección contra cambios
+Todos los cambios quedan registrados, y no se pueden aceptar ni rechazar.	Todos os cambios quedan rexistrados, e non se poden aceptar nin rexeitar.
+Solo se pueden rellenar los campos de formulario.	Só se poden encher os campos de formulario.
+Solo se pueden poner comentarios.	Só se poden poñer comentarios.
+Solo rellenar formularios	Só encher formularios
+Solo cambios registrados	Só cambios rexistrados
+Sin contraseña, cualquiera puede quitar la protección. No cifra el texto.	Sen contrasinal, calquera pode quitar a protección. Non cifra o texto.
+Se permite	Permítese
+Quitar la protección del documento	Quitar a protección do documento
+Quitar la protección	Quitar a protección
+Protección quitada. Falta guardar el documento	Protección quitada. Falta gardar o documento
+No tiene contraseña.	Non ten contrasinal.
+Es de solo lectura.	É só de lectura.
+Documento protegido. Falta guardarlo	Documento protexido. Falta gardalo
+El documento está protegido: todos los cambios quedan registrados	O documento está protexido: todos os cambios quedan rexistrados
+Documento protegido: todos los cambios quedan registrados. Se quita en Herramientas > Proteger el documento	Documento protexido: todos os cambios quedan rexistrados. Quítase en Ferramentas > Protexer o documento
+Documento protegido: solo se pueden poner comentarios. Se quita en Herramientas > Proteger el documento	Documento protexido: só se poden poñer comentarios. Quítase en Ferramentas > Protexer o documento
+Documento protegido, solo de lectura. Se quita en Herramientas > Proteger el documento	Documento protexido, só de lectura. Quítase en Ferramentas > Protexer o documento
+Proteger el documento	Protexer o documento
+Proteger el documento…	Protexer o documento…
 Lo que dejes en blanco se queda como estaba.	O que deixe en branco queda como estaba.
 Permitir editar…	Permitir editar…
 Quitar la protección contra cambios	Retirar a protección contra cambios

@@ -26,6 +26,7 @@ pub mod widths;
 pub mod shared_parts;
 pub mod picture;
 pub mod properties;
+pub mod protection;
 pub mod regional;
 pub mod word_art;
 pub mod word_fields;

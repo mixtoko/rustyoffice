@@ -1758,6 +1758,25 @@ No hay memoria para comprobar la contraseña	Mémoire insuffisante pour vérifie
 la contraseña para modificar	le mot de passe de modification
 Contraseña para modificar	Mot de passe de modification
 Guardado sin protección contra cambios	Enregistré sans protection contre les modifications
+Todos los cambios quedan registrados, y no se pueden aceptar ni rechazar.	Toutes les modifications sont suivies et ne peuvent être ni acceptées ni refusées.
+Solo se pueden rellenar los campos de formulario.	Seuls les champs de formulaire peuvent être remplis.
+Solo se pueden poner comentarios.	Seuls les commentaires sont permis.
+Solo rellenar formularios	Remplir les formulaires seulement
+Solo cambios registrados	Modifications suivies seulement
+Sin contraseña, cualquiera puede quitar la protección. No cifra el texto.	Sans mot de passe, n'importe qui peut enlever la protection. Le texte n'est pas chiffré.
+Se permite	Autorisé
+Quitar la protección del documento	Enlever la protection du document
+Quitar la protección	Enlever la protection
+Protección quitada. Falta guardar el documento	Protection enlevée. Il reste à enregistrer le document
+No tiene contraseña.	Il n'a pas de mot de passe.
+Es de solo lectura.	Il est en lecture seule.
+Documento protegido. Falta guardarlo	Document protégé. Il reste à l'enregistrer
+El documento está protegido: todos los cambios quedan registrados	Le document est protégé : toutes les modifications sont suivies
+Documento protegido: todos los cambios quedan registrados. Se quita en Herramientas > Proteger el documento	Document protégé : toutes les modifications sont suivies. Pour l'enlever : Outils > Protéger le document
+Documento protegido: solo se pueden poner comentarios. Se quita en Herramientas > Proteger el documento	Document protégé : seuls les commentaires sont permis. Pour l'enlever : Outils > Protéger le document
+Documento protegido, solo de lectura. Se quita en Herramientas > Proteger el documento	Document protégé, en lecture seule. Pour l'enlever : Outils > Protéger le document
+Proteger el documento	Protéger le document
+Proteger el documento…	Protéger le document…
 Lo que dejes en blanco se queda como estaba.	Ce que vous laissez vide reste tel quel.
 Permitir editar…	Autoriser la modification…
 Quitar la protección contra cambios	Supprimer la protection contre les modifications

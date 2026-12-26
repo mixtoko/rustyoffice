@@ -65,7 +65,40 @@ El libro de Excel no tiene hojas de cálculo que se puedan abrir.	Le classeur Ex
 algunos nombres definidos no se pudieron traducir	certains noms définis n'ont pas pu être convertis
 # Text documents
 este documento usa una variante de formato que aquí solo se puede ver	ce document utilise une variante de format qui ne peut être que consultée ici
-el documento está protegido contra cambios	le document est protégé contre les modifications
+Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en ODT.	Les effets des lettres (lueur, ombre colorée, reflet, contour et dégradé) ne sont pas enregistrés en ODT.
+Los bordes y las tabulaciones de barra no se guardan en ODT.	Les bordures et les tabulations de barre ne sont pas enregistrées en ODT.
+Los bordes de raya y punto, triples, ondulados y con relieve se guardan en ODT como continuos, dobles o de rayas.	Les bordures tiret-point, triples, ondulées et en relief sont enregistrées en ODT comme continues, doubles ou en tirets.
+Las viñetas con imagen se guardan en ODT con un punto.	Les puces images sont enregistrées en ODT avec un point.
+Las sangrías que cambian de lado en las páginas pares se guardan en ODT como las de las impares.	Les retraits qui changent de côté sur les pages paires sont enregistrés en ODT comme ceux des impaires.
+Las filas ocultas de las tablas se ven en ODT.	Les lignes masquées des tableaux se voient en ODT.
+Las diagonales de las celdas no se guardan en ODT.	Les diagonales des cellules ne sont pas enregistrées en ODT.
+Las animaciones de las letras no se guardan en ODT.	Les animations des lettres ne sont pas enregistrées en ODT.
+La numeración que pasa a cifras los niveles de encima se guarda en ODT con cada nivel a su manera.	La numérotation qui met en chiffres les niveaux supérieurs est enregistrée en ODT avec chaque niveau à sa façon.
+La numeración con un formato que ODT no tiene se guarda con cifras.	La numérotation dans un format qu'ODT n'a pas est enregistrée en chiffres.
+La dirección del texto de la sección no se guarda en ODT.	La direction du texte de la section n'est pas enregistrée en ODT.
+La bandeja del papel no se guarda en ODT.	Le bac à papier n'est pas enregistré en ODT.
+La alineación vertical de las letras en la línea no se guarda en ODT.	L'alignement vertical des lettres dans la ligne n'est pas enregistré en ODT.
+El texto ajustado a un ancho se guarda en ODT con su ancho normal.	Le texte ajusté à une largeur est enregistré en ODT avec sa largeur normale.
+El nombre del archivo con su ruta se guarda en ODT sin ella.	Le nom du fichier avec son chemin est enregistré en ODT sans celui-ci.
+En ODT la numeración de líneas es la misma en todo el documento: la de cada sección se guarda como la de la primera.	En ODT, la numérotation des lignes est la même dans tout le document : celle de chaque section est enregistrée comme celle de la première.
+En RTF la protección del documento va sin su contraseña: cualquiera puede quitarla.	En RTF, la protection du document va sans son mot de passe : n'importe qui peut l'enlever.
+En ODT la protección del documento va sin su contraseña: con otros programas cualquiera puede quitarla.	En ODT, la protection du document va sans son mot de passe : avec d'autres programmes, n'importe qui peut l'enlever.
+En ODT el documento no queda protegido: con otros programas cualquiera puede cambiarlo.	En ODT, le document n'est pas protégé : avec d'autres programmes, n'importe qui peut le modifier.
+Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT en todas.	Les bordures qui ne sont que sur la première page d'une section, ou sur toutes sauf elle, sont enregistrées en ODT sur toutes les pages.
+los sonidos al hacer clic se pierden	les sons au clic sont perdus
+los párrafos distribuidos de lado a lado quedan justificados	les paragraphes distribués d'un côté à l'autre deviennent justifiés
+los degradados que no salen del centro cambian un poco	les dégradés qui ne partent pas du centre changent un peu
+las líneas y las letras en degradado quedan de un solo color	les lignes et les lettres en dégradé deviennent d'une seule couleur
+las líneas dobles o triples quedan sencillas	les lignes doubles ou triples deviennent simples
+la opción de no poner fecha, pie y número en las diapositivas de título nuevas se pierde	l'option de ne pas mettre date, pied et numéro sur les nouvelles diapositives de titre est perdue
+el color del subrayado se pierde	la couleur du soulignement est perdue
+el color del lápiz de la presentación se pierde	la couleur du stylo du diaporama est perdue
+el documento ya está protegido	le document est déjà protégé
+el documento no está protegido	le document n'est pas protégé
+el documento está protegido: solo se pueden poner comentarios	le document est protégé : seuls les commentaires sont permis
+el documento está protegido: solo admite cambios que queden registrados, y este no se registra	le document est protégé : il n'admet que des modifications suivies, et celle-ci ne l'est pas
+el documento está protegido: los cambios no se pueden aceptar ni rechazar hasta quitar la protección	le document est protégé : les modifications ne peuvent être ni acceptées ni refusées tant que la protection n'est pas enlevée
+el documento está protegido: es de solo lectura	le document est protégé : il est en lecture seule
 no hay texto que editar	il n'y a pas de texte à modifier
 el cursor no está en un texto que se pueda editar	le curseur n'est pas dans un texte modifiable
 ese campo no se puede borrar aquí	ce champ ne peut pas être supprimé ici

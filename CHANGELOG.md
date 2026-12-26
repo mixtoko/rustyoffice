@@ -110,13 +110,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
-- **Preferences: a size for the interface**, from 75 to 250 %, besides that of the system; the folder where files are opened and saved; and Office or OpenDocument chosen apart for
-  new texts, workbooks and presentations.
-- **RustyCalc: function names in English and `R1C1` references**, each one if it is chosen in Preferences: they are shown and typed so, and files are the same. New workbooks can
-  have several sheets.
-- **RustyImpress and RustyDraw: lines with a dash and a gap of their own**, in times the width of the line. Those that files bring are drawn as they are, not as the nearest usual one.
-- **RustyImpress and RustyDraw: letters with outline, shadow, overline and transparency**, in the Character dialog. Transparent letters let through what is really behind them; they
-  were mixed with the background of the slide.
+- **RustyWriter: protected documents.** A DOCX that is read only, or that takes only comments or tracked changes, says so and lets
+  exactly that be done. Tools > Protect Document puts a protection, with a password if wanted, and lifts it, with its password if it
+  has one. It goes to ODT and RTF, that say what other programs will not respect.
 - **The up and down arrows, and the wheel over the field being written, change the number in a field of a dialog**, in steps that go with its unit and within its limits. The wheel never changes a field it only passes over.
 - **RustyCalc: live pictures of some cells**, the camera of Excel (Insert > Picture Linked to Cells, and Linked Picture in Paste Special). They show the cells as they are now, with their
   formats, charts and what lies over them, and follow them when rows, columns or sheets are added, moved, renamed or removed. A double click goes to the cells. Those of XLSX files
@@ -125,6 +121,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: what the hands expect while writing.** A list starts with the sign that is typed: `1)`, `a)`, `a.`, `i.` or `(1)`. A click in the left margin selects the
   line, two the paragraph and three everything, and dragging along it goes on; beside a table, its row. Shift+F5 goes back to the last changes, and Insert types over what is
   there, with a sign in the status bar.
+- **Preferences: a size for the interface**, from 75 to 250 %, besides that of the system; the folder where files are opened and saved; and Office or OpenDocument chosen apart for
+  new texts, workbooks and presentations.
+- **RustyCalc: function names in English and `R1C1` references**, each one if it is chosen in Preferences: they are shown and typed so, and files are the same. New workbooks can
+  have several sheets.
+- **RustyImpress and RustyDraw: lines with a dash and a gap of their own**, in times the width of the line. Those that files bring are drawn as they are, not as the nearest usual one.
+- **RustyImpress and RustyDraw: letters with outline, shadow, overline and transparency**, in the Character dialog. Transparent letters let through what is really behind them; they
+  were mixed with the background of the slide.
 - **One part of a chart can be chosen in the four programs**: a click chooses the chart and another one what is under the mouse, first a series and then one of its points, or an
   axis, the legend, a title, the data labels, a trendline or the background. It is outlined; the arrows go from one to another, Delete takes it away, the right button says
   what can be done with it, and a double click opens the chart at the page where it is changed. The list of its parts is in the ribbon.
@@ -211,6 +214,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- **What DOCX to ODT and PPTX to ODP leave out is said, each thing with its words:** effects and animations of letters, text fitted to a
+  width, bar tabs, mirrored indents, cell diagonals, hidden rows, paper tray, uncommon borders and numbers; click sounds, pen color,
+  double lines, gradients of lines and letters, underline color. Links in simple fields and the sections without line numbers are kept.
+- RustyWriter: page borders only on the first page of a section, or on the others; picture bullets; moved text struck out where it was; and the dashes of the border of a picture.
+- RustyImpress: numbers in a circle are seen in lists.
 - **RustyWriter: a DOCX keeps in ODT, and on screen, what it lost without a word.** What is placed from the right, bottom, inside or outside margin of the page stays there; the
   patterns behind letters, paragraphs and cells go as the color that is seen; and the border of a picture comes back from an ODT with its dashes and its transparency. The
   dialog of the position has those margins too.

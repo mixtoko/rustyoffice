@@ -89,7 +89,12 @@ pub(super) struct Extra {
     pub hyphen_zone: Option<i32>,
     pub hyphen_limit: i32,
     pub hyphen_no_caps: bool,
-    pub forms_only: bool,
+    /// What may be done to the document, by its name in DOCX.
+    pub allows: Option<&'static str>,
+    /// The protection has a password.
+    pub locked: bool,
+    /// It says that the protection is not in use.
+    pub loose: bool,
     /// The colour of the page is being read.
     pub in_background: bool,
     pub background: Option<u32>,
@@ -239,7 +244,11 @@ impl Reader<'_> {
             "hyphcaps" => self.extra_data.hyphen_no_caps = !on,
             "margmirror" => self.extra_data.mirrored = on,
             "revisions" => self.extra_data.recording = on,
-            "formprot" => self.extra_data.forms_only = on,
+            "formprot" => self.extra_data.allows = on.then_some("forms"),
+            "readprot" => self.extra_data.allows = on.then_some("readOnly"),
+            "annotprot" => self.extra_data.allows = on.then_some("comments"),
+            "revprot" => self.extra_data.allows = on.then_some("trackedChanges"),
+            "enforceprot" => self.extra_data.loose = !on,
             "ftnstart" | "sftnstart" => self.extra_data.notes[0].start = v,
             "aftnstart" | "saftnstart" => self.extra_data.notes[1].start = v,
             "ftnrestart" | "sftnrestart" => self.extra_data.notes[0].restart = "eachSect",
@@ -297,7 +306,11 @@ impl Reader<'_> {
             "posx" | "posy" | "posnegx" | "posnegy" | "posxc" | "posxr" | "posxi" | "posxo" | "posyc" | "posyt" | "posyb" | "absw" | "absh" => "los párrafos dentro de un marco quedan en su sitio del texto",
             "oldcprops" | "oldpprops" | "oldtprops" | "oldsprops" => "los cambios de formato registrados se dan por aceptados",
             "userprops" | "docvar" => "las propiedades propias y las variables del documento se pierden",
-            "passwordhash" | "protusertbl" | "readprot" | "annotprot" | "revprot" => "la protección del documento se pierde",
+            "passwordhash" => {
+                self.extra_data.locked = true;
+                return;
+            }
+            "protusertbl" => "la protección del documento se pierde",
             "shpgrp" => "las formas agrupadas quedan sueltas",
             "listpicture" => "las viñetas con imagen quedan con otro signo",
             _ if group && !FOR_THEMSELVES.contains(&w) => "hay partes del archivo que no se conocen y se pierden",
@@ -583,8 +596,10 @@ impl Reader<'_> {
         if x.recording {
             v[0].push_str("<w:trackRevisions/>");
         }
-        if x.forms_only {
-            v[0].push_str("<w:documentProtection w:edit=\"forms\" w:enforcement=\"1\"/>");
+        if let Some(a) = x.allows.filter(|_| !x.loose) {
+            // The hash of an RTF is not checked: it stays shut until who has the password lifts it.
+            let lock = if x.locked { " w:hash=\"AA==\" w:cryptAlgorithmSid=\"0\"" } else { "" };
+            let _ = write!(v[0], "<w:documentProtection w:edit=\"{a}\" w:enforcement=\"1\"{lock}/>");
         }
         if x.hyphenation {
             v[1].push_str("<w:autoHyphenation/>");

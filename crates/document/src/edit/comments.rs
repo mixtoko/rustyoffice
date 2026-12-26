@@ -221,7 +221,7 @@ impl Editor {
             return Err("los comentarios solo se ponen en el texto del documento".into());
         }
         let k = self.comment_parts()?;
-        self.step(sel, false, |e| {
+        self.on_comments(sel, |e| {
             let id = e.annotation_id();
             let begin = e.e("commentRangeStart", &[("id", &id)]);
             let end = e.e("commentRangeEnd", &[("id", &id)]);
@@ -437,7 +437,7 @@ impl Editor {
         let marks = |i: &usize| self.comment_marks(&self.doc.comments[*i].id);
         let replies = (0..self.doc.comments.len()).rev().filter(|i| self.doc.comments[*i].parent == Some(root));
         let marks = replies.chain([root]).map(|i| marks(&i)).find(|m| !m.is_empty()).unwrap_or_default();
-        self.step(sel, false, |e| {
+        self.on_comments(sel, |e| {
             let id = e.annotation_id();
             for (m, what) in marks {
                 let new = match what {
@@ -462,7 +462,7 @@ impl Editor {
     }
     pub fn edit_comment(&mut self, sel: Selection, idx: usize, text: &str) -> R<Selection> {
         let (_, elem, _) = self.comment_elem(idx)?;
-        self.step(sel, false, |e| {
+        self.on_comments(sel, |e| {
             let mut c = e.root(elem).find(elem).cloned().ok_or("ese comentario ya no está")?;
             let para = c.elems().filter(|x| x.is("p")).last().and_then(|p| p.attr("paraId")).unwrap_or_else(|| make_para_id(elem as u64));
             let t: String = text.replace("\r\n", "\n").chars().filter(|c| !c.is_control() || *c == '\n').take(20_000).collect();
@@ -473,7 +473,7 @@ impl Editor {
     }
     pub fn resolve_comment(&mut self, sel: Selection, idx: usize, done: bool) -> R<Selection> {
         let (_, elem, _) = self.comment_elem(idx)?;
-        self.step(sel, false, |e| {
+        self.on_comments(sel, |e| {
             let para = e.para_id_of(elem);
             e.set_extended(&para, None, Some(done))?;
             Ok(sel)
@@ -484,7 +484,7 @@ impl Editor {
         let mut all_items = vec![idx];
         all_items.extend((0..self.doc.comments.len()).filter(|i| self.doc.comments[*i].parent == Some(idx)));
         let v: Vec<(String, u32)> = all_items.iter().filter_map(|i| self.comment_elem(*i).ok()).map(|x| (x.0, x.1)).collect();
-        self.step(sel, false, |e| {
+        self.on_comments(sel, |e| {
             e.erase_comments(v);
             Ok(sel)
         })
@@ -495,7 +495,7 @@ impl Editor {
         if v.is_empty() {
             return Err("no hay comentarios".into());
         }
-        self.step(sel, false, |e| {
+        self.on_comments(sel, |e| {
             e.erase_comments(v);
             Ok(sel)
         })

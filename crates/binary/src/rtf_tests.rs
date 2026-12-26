@@ -384,3 +384,19 @@ fn a_phonetic_guide() {
     let r = p.chunks.iter().find_map(|c| c.prop.ruby.as_ref().map(|r| (r, c))).unwrap();
     assert_eq!((r.0.text.as_str(), r.0.prop.size, r.0.raise, r.1.prop.size, r.1.prop.bold), ("とう", 5., Some(9.), 12., true));
 }
+
+#[test]
+fn the_protection_of_the_document() {
+    let settings = |s: &str| {
+        let c = to_docx(format!("{{\\rtf1\\ansi {s}\\pard a\\par}}").as_bytes()).unwrap();
+        String::from_utf8(ooxml::Package::from_bytes(c.bytes).unwrap().part("word/settings.xml").unwrap().to_vec()).unwrap()
+    };
+    for (word, edit) in [("\\formprot", "forms"), ("\\readprot\\enforceprot1\\protlevel3", "readOnly"), ("\\annotprot\\enforceprot1", "comments"), ("\\revprot\\enforceprot1", "trackedChanges")] {
+        let s = settings(word);
+        assert!(s.contains(&format!("w:edit=\"{edit}\" w:enforcement=\"1\"/>")), "{word}: {s}");
+        // With a password that is not read, it is there and cannot be lifted.
+        let s = settings(&format!("{word}{{\\*\\passwordhash 010000004c0000}}"));
+        assert!(s.contains("w:hash="), "{word}: {s}");
+    }
+    assert!(!settings("\\readprot\\enforceprot0").contains("documentProtection"));
+}

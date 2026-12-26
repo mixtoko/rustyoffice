@@ -67,6 +67,10 @@ struct L<'b, 'p> {
     endnote_rels: Relationships,
     comments: HashMap<String, usize>,
     open_comments: std::collections::HashSet<String>,
+    /// What it will go without.
+    unsaid: super::unsaid::Unsaid,
+    /// How each section numbers its lines, and whether it begins again in it.
+    line_numbers: Vec<Option<(super::typography::LineNumbering, bool)>>,
     marks: HashMap<String, String>,
     media: HashMap<String, usize>,
     clearing: render::look::Clearing,
@@ -142,6 +146,8 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         endnote_rels: Default::default(),
         comments: HashMap::new(),
         open_comments: Default::default(),
+        line_numbers: vec![],
+        unsaid: Default::default(),
         marks: HashMap::new(),
         media: HashMap::new(),
         clearing: Default::default(),
@@ -172,6 +178,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         paint,
     };
     l.prepare();
+    l.unsaid.look(body);
     if let Some(s) = body.child("w:sectPr") {
         let p = l.basic_page(s);
         l.text_width = p.text_width().max(72.);
@@ -198,6 +205,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
     if !nothing {
         l.doc.sections.push(s);
     }
+    super::typography::one_numbering(&mut l.doc, &l.line_numbers);
     let color = root.child("w:background").and_then(|b| b.attr("w:color")).filter(|c| c.len() == 6 && c.bytes().all(|b| b.is_ascii_hexdigit()));
     super::index_source::titles_back(&mut l.doc.sections);
     super::references::warn_uncited(&mut l.doc);
@@ -215,6 +223,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
             super::frames::join(v, &l.doc.styles, l.doc.default_rp.size.unwrap_or(10.), width);
         }
     }
+    l.unsaid.say(&mut l.doc);
     if l.joined {
         let numbers = std::mem::take(&mut l.numbers);
         super::joints::settle(&mut l.doc, true, &|i| if i & shapes::RAW == 0 { Some(i) } else { numbers.get(&(i & !shapes::RAW)).copied() });
@@ -309,7 +318,7 @@ impl L<'_, '_> {
             if s.child("w:docVars").is_some() {
                 self.doc.variables = self.of_kind("settings").and_then(|p| self.q.xml(&p).ok()).map(|n| ooxml::custom::variables(&n)).unwrap_or_default();
             }
-            self.doc.forms_only = s.child("w:documentProtection").is_some_and(|p| p.attr("w:edit") == Some("forms") && matches!(p.attr("w:enforcement"), Some("1" | "true" | "on")));
+            self.doc.protection = s.child("w:documentProtection").and_then(|p| ooxml::protection::Protection::read(&|k| p.attr(&format!("w:{k}"))));
         }
         let mut custom: Vec<String> = self.rels.values().filter(|r| r.kind == "customXml" && !r.external).map(|r| r.target.clone()).collect();
         custom.light_sort();
@@ -327,9 +336,11 @@ impl L<'_, '_> {
             }
         }
         if let Some(n) = self.of_kind("numbering").and_then(|p| self.xml(&p)) {
+            self.unsaid.numbering(&n);
             self.numbering(&n);
         }
         if let Some(s) = self.of_kind("styles").and_then(|p| self.xml(&p)) {
+            self.unsaid.styles(&s);
             self.styles(&s);
         }
         self.settle_styles();
@@ -349,6 +360,7 @@ impl L<'_, '_> {
                     continue;
                 }
                 if let Some(id) = n.attr("w:id") {
+                    self.unsaid.look(&n);
                     m.insert(id.to_string(), n);
                 }
             }
@@ -681,7 +693,7 @@ impl L<'_, '_> {
 
     // ---------- Sections ----------
 
-    fn basic_page(&self, s: &E) -> Page {
+    fn basic_page(&mut self, s: &E) -> Page {
         let mut p = Page::default();
         if let Some(g) = s.child("w:pgSz") {
             p.width = g.attr("w:w").and_then(tw).unwrap_or(612.).clamp(36., 5000.);
@@ -720,6 +732,9 @@ impl L<'_, '_> {
         p.page_num_format = s.child("w:pgNumType").and_then(|n| n.attr("w:fmt")).filter(|f| super::looks::odf_number(f).is_some_and(|x| x != "1" && !x.is_empty())).map(String::from);
         if let Some(b) = s.child("w:pgBorders") {
             let v = table_borders(b);
+            if matches!(b.attr("w:display"), Some("firstPage" | "notFirstPage")) && v.iter().flatten().flatten().next().is_some() {
+                self.doc.warn("Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT en todas.");
+            }
             let from_page = b.attr("w:offsetFrom") == Some("page");
             // Top, bottom, left, right, and the margin on that side.
             for (k, m) in [(0, p.margin[0]), (1, p.margin[2]), (2, p.margin[3]), (3, p.margin[1])] {
@@ -740,6 +755,7 @@ impl L<'_, '_> {
             return Some(b.clone());
         }
         let x = self.xml(&r)?;
+        self.unsaid.look(&x);
         let new_items = self.q.relationships(&r);
         let saved_ones = std::mem::replace(&mut self.rels, new_items);
         let b = self.blocks(&x);
@@ -749,9 +765,13 @@ impl L<'_, '_> {
     }
 
     fn section(&mut self, s: Option<&E>, blocks: Vec<Block>, headers: &mut [Option<String>; 6]) -> Section {
-        let Some(s) = s else { return Section { page: Page::default(), continuous: false, blocks } };
+        let Some(s) = s else {
+            self.line_numbers.push(None);
+            return Section { page: Page::default(), continuous: false, blocks };
+        };
         let mut p = self.basic_page(s);
         super::typography::docx_section(s, &mut p, &mut self.doc);
+        self.line_numbers.push(super::typography::docx_numbering(s));
         if val(s, "w:vAlign").is_some_and(|v| v != "top") {
             self.doc.warn("La alineación vertical de la página no se guarda en ODT.");
         }
@@ -1020,6 +1040,12 @@ impl L<'_, '_> {
                     v = super::changes::flat(v, &[]);
                     if self.in_instr() {
                         self.nested(instr, &v);
+                        continue;
+                    }
+                    if let Some(to) = field_link(instr) {
+                        o.push(Ins::LinkStart(Link::new(to, None, None)));
+                        o.append(&mut v);
+                        end_link(o);
                         continue;
                     }
                     let known = self.kind(instr).is_some();

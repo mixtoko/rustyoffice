@@ -65,7 +65,40 @@ El libro de Excel no tiene hojas de cálculo que se puedan abrir.	Die Excel-Arbe
 algunos nombres definidos no se pudieron traducir	einige definierte Namen konnten nicht umgewandelt werden
 # Text documents
 este documento usa una variante de formato que aquí solo se puede ver	dieses Dokument verwendet eine Formatvariante, die hier nur angezeigt werden kann
-el documento está protegido contra cambios	das Dokument ist vor Änderungen geschützt
+Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en ODT.	Die Effekte der Buchstaben (Leuchten, farbiger Schatten, Spiegelung, Kontur und Farbverlauf) werden in ODT nicht gespeichert.
+Los bordes y las tabulaciones de barra no se guardan en ODT.	Balkenumrandungen und Balkentabulatoren werden in ODT nicht gespeichert.
+Los bordes de raya y punto, triples, ondulados y con relieve se guardan en ODT como continuos, dobles o de rayas.	Strichpunktierte, dreifache, gewellte und Reliefumrandungen werden in ODT als durchgezogen, doppelt oder gestrichelt gespeichert.
+Las viñetas con imagen se guardan en ODT con un punto.	Bildaufzählungszeichen werden in ODT als Punkt gespeichert.
+Las sangrías que cambian de lado en las páginas pares se guardan en ODT como las de las impares.	Einzüge, die auf geraden Seiten die Seite wechseln, werden in ODT wie die der ungeraden gespeichert.
+Las filas ocultas de las tablas se ven en ODT.	Die ausgeblendeten Zeilen der Tabellen sind in ODT sichtbar.
+Las diagonales de las celdas no se guardan en ODT.	Die Diagonalen der Zellen werden in ODT nicht gespeichert.
+Las animaciones de las letras no se guardan en ODT.	Die Animationen der Buchstaben werden in ODT nicht gespeichert.
+La numeración que pasa a cifras los niveles de encima se guarda en ODT con cada nivel a su manera.	Nummerierung, die übergeordnete Ebenen als Ziffern zeigt, wird in ODT mit jeder Ebene in ihrem eigenen Format gespeichert.
+La numeración con un formato que ODT no tiene se guarda con cifras.	Nummerierung in einem Format, das ODT nicht kennt, wird mit Ziffern gespeichert.
+La dirección del texto de la sección no se guarda en ODT.	Die Textrichtung des Abschnitts wird in ODT nicht gespeichert.
+La bandeja del papel no se guarda en ODT.	Das Papierfach wird in ODT nicht gespeichert.
+La alineación vertical de las letras en la línea no se guarda en ODT.	Die vertikale Ausrichtung der Buchstaben in der Zeile wird in ODT nicht gespeichert.
+El texto ajustado a un ancho se guarda en ODT con su ancho normal.	An eine Breite angepasster Text wird in ODT mit seiner normalen Breite gespeichert.
+El nombre del archivo con su ruta se guarda en ODT sin ella.	Der Dateiname mit Pfad wird in ODT ohne Pfad gespeichert.
+En ODT la numeración de líneas es la misma en todo el documento: la de cada sección se guarda como la de la primera.	In ODT ist die Zeilennummerierung im ganzen Dokument gleich: Die jedes Abschnitts wird wie die des ersten gespeichert.
+En RTF la protección del documento va sin su contraseña: cualquiera puede quitarla.	In RTF steht der Dokumentschutz ohne sein Kennwort: Jeder kann ihn aufheben.
+En ODT la protección del documento va sin su contraseña: con otros programas cualquiera puede quitarla.	In ODT steht der Dokumentschutz ohne sein Kennwort: Mit anderen Programmen kann jeder ihn aufheben.
+En ODT el documento no queda protegido: con otros programas cualquiera puede cambiarlo.	In ODT ist das Dokument nicht geschützt: Mit anderen Programmen kann jeder es ändern.
+Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT en todas.	Umrandungen nur auf der ersten Seite eines Abschnitts oder auf allen außer dieser werden in ODT auf allen Seiten gespeichert.
+los sonidos al hacer clic se pierden	die Klänge beim Klicken gehen verloren
+los párrafos distribuidos de lado a lado quedan justificados	verteilt ausgerichtete Absätze werden zu Blocksatz
+los degradados que no salen del centro cambian un poco	Farbverläufe, die nicht von der Mitte ausgehen, ändern sich etwas
+las líneas y las letras en degradado quedan de un solo color	Linien und Buchstaben mit Farbverlauf werden einfarbig
+las líneas dobles o triples quedan sencillas	doppelte oder dreifache Linien werden einfach
+la opción de no poner fecha, pie y número en las diapositivas de título nuevas se pierde	die Option, Datum, Fußzeile und Nummer auf neuen Titelfolien wegzulassen, geht verloren
+el color del subrayado se pierde	die Farbe der Unterstreichung geht verloren
+el color del lápiz de la presentación se pierde	die Stiftfarbe der Präsentation geht verloren
+el documento ya está protegido	das Dokument ist bereits geschützt
+el documento no está protegido	das Dokument ist nicht geschützt
+el documento está protegido: solo se pueden poner comentarios	das Dokument ist geschützt: Nur Kommentare sind möglich
+el documento está protegido: solo admite cambios que queden registrados, y este no se registra	das Dokument ist geschützt: Nur aufgezeichnete Änderungen sind erlaubt, und diese wird nicht aufgezeichnet
+el documento está protegido: los cambios no se pueden aceptar ni rechazar hasta quitar la protección	das Dokument ist geschützt: Änderungen können erst nach Aufheben des Schutzes angenommen oder abgelehnt werden
+el documento está protegido: es de solo lectura	das Dokument ist geschützt: Es ist schreibgeschützt
 no hay texto que editar	es gibt keinen Text zu bearbeiten
 el cursor no está en un texto que se pueda editar	der Cursor steht nicht in bearbeitbarem Text
 ese campo no se puede borrar aquí	dieses Feld kann hier nicht gelöscht werden

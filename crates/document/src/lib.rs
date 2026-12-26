@@ -440,6 +440,8 @@ pub struct Run {
 #[derive(Clone, Debug)]
 pub struct Mark {
     pub text: String,
+    /// The picture that is seen instead of the text.
+    pub picture: Option<Arc<Object>>,
     /// Where the number itself is in it, in bytes: «1» in «Chapter 1.». Empty for a bullet.
     pub number: (u16, u16),
     pub prop: Arc<PropC>,
@@ -907,7 +909,8 @@ pub enum Drawing {
     /// Shape with everything DrawingML can say.
     Art(Box<art::Art>),
     /// Shape with its outline (the DrawingML `prst`) and, on top, what it carries: text or image.
-    Figure { geometry: Arc<str>, background: Option<Color>, border: Option<(f32, Color)>, inside: Option<Box<Drawing>> },
+    /// `dash` is that of its border, by its DrawingML name, if it is not a whole line.
+    Figure { geometry: Arc<str>, background: Option<Color>, border: Option<(f32, Color)>, dash: Option<Arc<str>>, inside: Option<Box<Drawing>> },
     /// Text stretched to the box and turned `rotation` degrees anticlockwise: watermarks and WordArt.
     Label(Arc<Label>),
     Stub(String),
@@ -941,7 +944,7 @@ impl std::fmt::Debug for Drawing {
             Drawing::Line { thickness, color, rise } => write!(f, "Line({thickness:?}, {color:?}, {rise})"),
             Drawing::Group(v) => write!(f, "Group({v:?})"),
             Drawing::Art(a) => write!(f, "Art({a:?})"),
-            Drawing::Figure { geometry, background, border, inside } => write!(f, "Figure({geometry:?}, {background:?}, {border:?}, {inside:?})"),
+            Drawing::Figure { geometry, background, border, dash, inside } => write!(f, "Figure({geometry:?}, {background:?}, {border:?}, {dash:?}, {inside:?})"),
             Drawing::Label(l) => write!(f, "Label({l:?})"),
             Drawing::Stub(t) => write!(f, "Stub({t:?})"),
             Drawing::Washout(d) => write!(f, "Washout({d:?})"),
@@ -1008,6 +1011,8 @@ pub struct Section {
     pub borders: Borders,
     /// The borders' distance (`Side::space`) counts from the text and not from the edge.
     pub text_borders: bool,
+    /// Only its first page has them (`Some(true)`), or all but that one.
+    pub borders_on_first: Option<bool>,
     /// A line between the columns.
     pub column_line: bool,
     /// Its columns go from right to left (`w:bidi`).
@@ -1053,6 +1058,7 @@ impl Default for Section {
             vertical: Vertical::Top,
             borders: [None; 4],
             text_borders: false,
+            borders_on_first: None,
             column_line: false,
             rtl: false,
             column_widths: vec![],

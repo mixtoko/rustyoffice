@@ -38,6 +38,7 @@ mod linked_tests;
 pub(super) mod changes_ui;
 pub(super) mod check_ui;
 pub(super) mod redact_ui;
+mod protect_ui;
 pub(super) mod load_styles;
 #[cfg(test)]
 mod changes_tests;
@@ -56,6 +57,8 @@ mod float_table_tests;
 #[cfg(test)]
 mod redact_tests;
 pub(super) mod tools;
+#[cfg(test)]
+mod protect_tests;
 #[cfg(test)]
 mod everyday_tests;
 pub(super) mod direction;
@@ -227,6 +230,8 @@ pub(super) enum Am {
     Check(check_ui::CheckOp),
     /// Redaction.
     Redact(redact_ui::RedactOp),
+    /// Protects the document, or lifts its protection.
+    Protect,
     /// The selected paragraphs right to left (`true`) or left to right.
     Direction(bool),
     // Dialog.
@@ -439,6 +444,7 @@ impl App {
             Am::Changes(c) => self.changes_cmd(c),
             Am::Check(c) => return self.check_cmd(c),
             Am::Redact(r) => return self.redact_cmd(r),
+            Am::Protect => self.protect_dialog(),
             Am::FramePosition => self.frame_position_dialog(),
             Am::InsertDocument | Am::TurnPage | Am::ColumnsDialog | Am::NotesDialog | Am::NoteLineDialog | Am::NamedSections | Am::MoreShapes => return self.sections_cmd(a),
             Am::Group | Am::Ungroup => self.group_cmd(a == Am::Group),

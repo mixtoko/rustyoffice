@@ -213,7 +213,23 @@ fn shown_sign(c: &str, font: Option<&str>) -> String {
 pub fn number_sample(kind: &str) -> String {
     [1, 2, 3].map(|n| numeral(n, kind)).join(" ")
 }
+/// The number in a circle, that is one letter; those without one go alone.
+fn circled(n: i64, black: bool) -> String {
+    let from = |first: u32, one: i64| char::from_u32(first + (n - one) as u32).map(String::from);
+    let c = match n {
+        1..=10 if black => from(0x2776, 1),
+        11..=20 if black => from(0x24EB, 11),
+        1..=20 => from(0x2460, 1),
+        21..=35 => from(0x3251, 21),
+        36..=50 => from(0x32B1, 36),
+        _ => None,
+    };
+    c.unwrap_or_else(|| n.to_string())
+}
 pub(crate) fn numeral(n: i64, kind: &str) -> String {
+    if kind.starts_with("circleNum") {
+        return circled(n, kind.contains("Black"));
+    }
     let f = if kind.starts_with("alphaLc") {
         "lowerLetter"
     } else if kind.starts_with("alphaUc") {
@@ -1327,5 +1343,11 @@ mod tests {
         // The size of the layout's sample text says nothing about this one.
         assert_eq!(fit_scale(&[&none, &sized]), ((1., 0.), false));
         assert_eq!(fit_scale(&[&not, &fit]), ((1., 0.), false));
+    }
+    #[test]
+    fn numbers_in_circles() {
+        let n = |k| [0, 1, 10, 11, 20, 21, 35, 36, 50, 51].map(|n| numeral(n, k)).concat();
+        assert_eq!(n("circleNumDbPlain"), "0①⑩⑪⑳㉑㉟㊱㊿51");
+        assert_eq!(n("circleNumWdBlackPlain"), "0❶❿⓫⓴㉑㉟㊱㊿51");
     }
 }

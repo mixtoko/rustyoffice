@@ -493,8 +493,12 @@ impl DocxWriter<'_> {
             let (kind, query) = if m.sheet.is_empty() { ("textFile", format!("SELECT * FROM {}", m.url)) } else { ("native", format!("SELECT * FROM `{}$`", m.sheet)) };
             let _ = write!(o, "<w:mailMerge><w:mainDocumentType w:val=\"formLetters\"/><w:linkToQuery/><w:dataType w:val=\"{kind}\"/><w:query w:val=\"{}\"/><w:dataSource r:id=\"rId1\"/></w:mailMerge>", xml_escape(&query));
         }
-        if self.d.forms_only {
-            o.push_str("<w:documentProtection w:edit=\"forms\" w:enforcement=\"1\"/>");
+        if let Some(p) = &self.d.protection {
+            o.push_str("<w:documentProtection");
+            for (k, v) in p.attributes() {
+                let _ = write!(o, " w:{k}=\"{}\"", xml_escape(&v));
+            }
+            o.push_str("/>");
         }
         let _ = write!(o, "<w:defaultTabStop w:val=\"{}\"/>", tw(self.d.default_tab.unwrap_or(35.45)));
         if self.d.hyphenation {

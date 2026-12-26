@@ -19,7 +19,7 @@ fn objects_with_their_position() {
     object(&mut a, None, Drawing::Stub("x".into()));
     let mut b = para("flotante", 9);
     let an = Anchor { h: (RelativeTo::Page, Place::Offset(100.)), v: (RelativeTo::Text, Place::Offset(5.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
-    let fig = Drawing::Figure { geometry: "rightArrow".into(), background: Some(0xFF0000), border: Some((1., 0)), inside: None };
+    let fig = Drawing::Figure { geometry: "rightArrow".into(), dash: None, background: Some(0xFF0000), border: Some((1., 0)), inside: None };
     object(&mut b, Some(an), fig);
     let d = Document { sections: vec![Section { width: 300., height: 300., margin: [20.; 4], blocks: vec![Block::Paragraph(a), Block::Paragraph(b)], ..Default::default() }], default_tab: 36., ..Default::default() };
     let p = layout(&d, &mut render::Fonts::default());
@@ -176,9 +176,14 @@ fn a_picture_is_mirrored_and_turned_with_its_frame() {
     // A quarter: its left side is above, and it starts where the line does.
     near(matrix(&draw(Drawing::Placed(Box::new(picture()), 90., (false, false)))).0, [0., 40., -30., 0., x + 30., y]);
     // Its frame goes with it.
-    let frame = Drawing::Figure { geometry: "rect".into(), background: None, border: Some((1., 0xFF0000)), inside: Some(Box::new(picture())) };
+    let frame = Drawing::Figure { geometry: "rect".into(), dash: None, background: None, border: Some((1., 0xFF0000)), inside: Some(Box::new(picture())) };
     let v = draw(Drawing::Placed(Box::new(frame), 90., (false, false)));
     let line = v.iter().find_map(|c| if let Command::Figure(f) = c { f.stroke.map(|_| f.contours[0].0.clone()) } else { None }).unwrap();
     let (a, b) = line.iter().fold((f32::MAX, f32::MIN), |(a, b), p| (a.min(p.1), b.max(p.1)));
     assert!((b - a - 40.).abs() < 0.01, "{a} {b}");
+    // Its line has the dashes that it says.
+    for (dash, want) in [(None, render::Dash::Solid), (Some("dash".into()), render::Dash::Dashed), (Some("sysDot".into()), render::Dash::Points)] {
+        let frame = Drawing::Figure { geometry: "rect".into(), dash, background: None, border: Some((1., 0xFF0000)), inside: Some(Box::new(picture())) };
+        assert!(draw(frame).iter().any(|c| matches!(c, Command::Figure(f) if f.stroke.is_some_and(|s| s.dash == want))), "{want:?}");
+    }
 }

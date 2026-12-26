@@ -96,7 +96,6 @@ impl App {
         if p.warnings.iter().any(|a| a == odf::text::UNREAD || a == odf::CUT) {
             return Err("El archivo no se ha podido leer entero: no se edita para no estropearlo".into());
         }
-        let protected = "Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente";
         let Some(b) = crate::formats::read_unchanged(&p.path, p.stamp) else {
             self.reload();
             return Err("El archivo ha cambiado: se vuelve a leer".into());
@@ -115,8 +114,17 @@ impl App {
                 }
             }))).unwrap_or_else(|_| Err("tiene algo que RustyOffice no sabe cambiar".into()))
         });
-        if r.is_ok() && matches!(&p.view, View::Word(v) if v.editor().is_some_and(|e| e.forms_only())) {
-            p.note = Some(protected.into());
+        if let (Ok(()), View::Word(v)) = (&r, &p.view) {
+            use ooxml::protection::Allows;
+            let said = v.editor().and_then(|e| e.protection()).map(|p| match p.allows {
+                Allows::Forms => "Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente",
+                Allows::Nothing => "Documento protegido, solo de lectura. Se quita en Herramientas > Proteger el documento",
+                Allows::Comments => "Documento protegido: solo se pueden poner comentarios. Se quita en Herramientas > Proteger el documento",
+                Allows::Tracked => "Documento protegido: todos los cambios quedan registrados. Se quita en Herramientas > Proteger el documento",
+            });
+            if let Some(s) = said {
+                p.note = Some(s.into());
+            }
         }
         let View::Word(v) = &mut p.view else { return r };
         // One that is gone may come back.

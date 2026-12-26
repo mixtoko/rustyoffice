@@ -1718,6 +1718,25 @@ No hay memoria para comprobar la contraseña	Er is onvoldoende geheugen om het w
 la contraseña para modificar	het wachtwoord om te wijzigen
 Contraseña para modificar	Wachtwoord om te wijzigen
 Guardado sin protección contra cambios	Opgeslagen zonder beveiliging tegen wijzigingen
+Todos los cambios quedan registrados, y no se pueden aceptar ni rechazar.	Alle wijzigingen worden bijgehouden en kunnen niet worden geaccepteerd of geweigerd.
+Solo se pueden rellenar los campos de formulario.	Alleen de formuliervelden kunnen worden ingevuld.
+Solo se pueden poner comentarios.	Alleen opmerkingen zijn toegestaan.
+Solo rellenar formularios	Alleen formulieren invullen
+Solo cambios registrados	Alleen bijgehouden wijzigingen
+Sin contraseña, cualquiera puede quitar la protección. No cifra el texto.	Zonder wachtwoord kan iedereen de beveiliging opheffen. De tekst wordt niet versleuteld.
+Se permite	Toegestaan
+Quitar la protección del documento	Documentbeveiliging opheffen
+Quitar la protección	Beveiliging opheffen
+Protección quitada. Falta guardar el documento	Beveiliging opgeheven. Het document moet nog worden opgeslagen
+No tiene contraseña.	Het heeft geen wachtwoord.
+Es de solo lectura.	Het is alleen-lezen.
+Documento protegido. Falta guardarlo	Document beveiligd. Het moet nog worden opgeslagen
+El documento está protegido: todos los cambios quedan registrados	Het document is beveiligd: alle wijzigingen worden bijgehouden
+Documento protegido: todos los cambios quedan registrados. Se quita en Herramientas > Proteger el documento	Beveiligd document: alle wijzigingen worden bijgehouden. Opheffen via Extra > Document beveiligen
+Documento protegido: solo se pueden poner comentarios. Se quita en Herramientas > Proteger el documento	Beveiligd document: alleen opmerkingen zijn toegestaan. Opheffen via Extra > Document beveiligen
+Documento protegido, solo de lectura. Se quita en Herramientas > Proteger el documento	Beveiligd document, alleen-lezen. Opheffen via Extra > Document beveiligen
+Proteger el documento	Document beveiligen
+Proteger el documento…	Document beveiligen…
 Lo que dejes en blanco se queda como estaba.	Wat u leeg laat, blijft zoals het was.
 Permitir editar…	Bewerken toestaan…
 Quitar la protección contra cambios	Beveiliging tegen wijzigingen verwijderen

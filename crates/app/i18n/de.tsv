@@ -1758,6 +1758,25 @@ No hay memoria para comprobar la contraseña	Nicht genügend Speicher, um das Ke
 la contraseña para modificar	das Kennwort zum Ändern
 Contraseña para modificar	Kennwort zum Ändern
 Guardado sin protección contra cambios	Ohne Schutz gegen Änderungen gespeichert
+Todos los cambios quedan registrados, y no se pueden aceptar ni rechazar.	Alle Änderungen werden aufgezeichnet und können weder angenommen noch abgelehnt werden.
+Solo se pueden rellenar los campos de formulario.	Nur die Formularfelder können ausgefüllt werden.
+Solo se pueden poner comentarios.	Nur Kommentare sind möglich.
+Solo rellenar formularios	Nur Formulare ausfüllen
+Solo cambios registrados	Nur aufgezeichnete Änderungen
+Sin contraseña, cualquiera puede quitar la protección. No cifra el texto.	Ohne Kennwort kann jeder den Schutz aufheben. Der Text wird nicht verschlüsselt.
+Se permite	Erlaubt
+Quitar la protección del documento	Dokumentschutz aufheben
+Quitar la protección	Schutz aufheben
+Protección quitada. Falta guardar el documento	Schutz aufgehoben. Das Dokument muss noch gespeichert werden
+No tiene contraseña.	Es hat kein Kennwort.
+Es de solo lectura.	Es ist schreibgeschützt.
+Documento protegido. Falta guardarlo	Dokument geschützt. Es muss noch gespeichert werden
+El documento está protegido: todos los cambios quedan registrados	Das Dokument ist geschützt: Alle Änderungen werden aufgezeichnet
+Documento protegido: todos los cambios quedan registrados. Se quita en Herramientas > Proteger el documento	Geschütztes Dokument: Alle Änderungen werden aufgezeichnet. Aufheben unter Extras > Dokument schützen
+Documento protegido: solo se pueden poner comentarios. Se quita en Herramientas > Proteger el documento	Geschütztes Dokument: Nur Kommentare sind möglich. Aufheben unter Extras > Dokument schützen
+Documento protegido, solo de lectura. Se quita en Herramientas > Proteger el documento	Geschütztes Dokument, schreibgeschützt. Aufheben unter Extras > Dokument schützen
+Proteger el documento	Dokument schützen
+Proteger el documento…	Dokument schützen…
 Lo que dejes en blanco se queda como estaba.	Was Sie leer lassen, bleibt unverändert.
 Permitir editar…	Bearbeitung zulassen…
 Quitar la protección contra cambios	Schutz gegen Änderungen entfernen

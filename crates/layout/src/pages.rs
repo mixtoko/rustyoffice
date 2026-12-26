@@ -1027,13 +1027,14 @@ impl<'a> Engine<'a> {
                 }
                 r.cmds.extend(over);
             }
-            Drawing::Figure { geometry, background, border, inside } => {
+            Drawing::Figure { geometry, background, border, dash, inside } => {
+                let dash = dash.as_deref().map_or(Dash::Solid, Dash::preset);
                 let v = render::geometry::preset(geometry, &|_| None, w, h).or_else(|| render::geometry::preset("rect", &|_| None, w, h)).unwrap_or_default();
                 let shapes: Vec<render::Figure> = v
                     .into_iter()
                     .map(|t| render::Figure {
                         fill: background.filter(|_| t.fill).map(|c| render::Paint::Solid(t.tint(c), 1.)),
-                        stroke: border.filter(|_| t.line).map(|(g, c)| render::Stroke { thickness: g, color: c, alpha: 1., dash: Dash::Solid, cap: Default::default(), join: render::LineJoin::SHARP }),
+                        stroke: border.filter(|_| t.line).map(|(g, c)| render::Stroke { thickness: g, color: c, alpha: 1., dash, cap: Default::default(), join: render::LineJoin::SHARP }),
                         contours: t.contours,
                     })
                     .collect();

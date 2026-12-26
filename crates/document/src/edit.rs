@@ -12,6 +12,7 @@ mod changes;
 mod change_list;
 mod letter_case;
 pub use letter_case::LetterCase;
+pub(crate) use guard::of_settings as protection_of;
 mod brush;
 mod lists;
 pub use lists::{bullet_library, chapter_library, number_library, ListLevel, ListLevels, MarkLook};
@@ -90,6 +91,9 @@ pub use cover::{CoverText, COVERS};
 mod theme_edit;
 pub use theme_edit::ColorsAndFonts;
 mod alpha_index;
+mod guard;
+#[cfg(test)]
+mod guard_tests;
 mod hyphen_options;
 mod cell_formulas;
 mod table_tools;
@@ -370,6 +374,10 @@ pub struct Editor {
     linked: bool,
     /// The document is protected: only its form fields can be changed.
     forms_only: bool,
+    /// What it is protected with, forms included.
+    guard: Option<ooxml::protection::Protection>,
+    /// What is being done is what the protection allows.
+    let_through: bool,
     /// What an empty form field shows, in the language of the program.
     pub form_hint: String,
     /// The same in a list and in a date, where something is chosen.
@@ -1342,6 +1350,7 @@ impl Editor {
         e.load_parts();
         e.marks_to_their_place();
         e.reread()?;
+        e.doc.track_changes |= e.tracking_is_fixed();
         e.tracking_saved = e.doc.track_changes;
         if e.ids.is_empty() {
             return Err("no hay texto que editar".into());
@@ -1357,19 +1366,13 @@ impl Editor {
             return Err("este documento usa una variante de formato que aquí solo se puede ver".into());
         }
         let rels = q.relationships(&part);
-        let mut forms_only = false;
+        let mut guard = None;
         if let Some(r) = rels.values().find(|r| r.kind == "settings") {
             let aj = q.xml(&r.target).unwrap_or_default();
-            let on = |v: Option<&str>| matches!(v, Some("1" | "true" | "on"));
-            if let Some(p) = aj.child("documentProtection").filter(|p| on(p.attr("enforcement"))) {
-                forms_only = p.attr("edit") == Some("forms");
-            }
-            if !forms_only && aj.child("documentProtection").is_some_and(|p| on(p.attr("enforcement"))) {
-                return Err("el documento está protegido contra cambios".into());
-            }
+            guard = guard::of_settings(&aj);
         }
         q.watch_media();
-        Ok(Editor {
+        let mut e = Editor {
             q,
             part,
             tree,
@@ -1391,7 +1394,9 @@ impl Editor {
             ids: vec![],
             order: HashMap::new(),
             linked: false,
-            forms_only,
+            forms_only: false,
+            guard: None,
+            let_through: false,
             form_hint: "Escribe aquí".into(),
             pick_hints: ["Elige una opción".into(), "Elige una fecha".into()],
             filling: false,
@@ -1424,7 +1429,9 @@ impl Editor {
             page_labels: vec![],
             last: Default::default(),
             wide: Default::default(),
-        })
+        };
+        e.set_guard(guard);
+        Ok(e)
     }
     /// What has changed since the last call.
     /// Next time everything has to be laid out: how it is shown has changed.
@@ -2565,15 +2572,17 @@ impl Editor {
         if !self.exists(sel.0) || !self.exists(sel.1) {
             return Err("el cursor no está en un texto que se pueda editar".into());
         }
-        if self.forms_only && !self.filling {
-            return Err(forms::PROTECTED.into());
+        if let Some(why) = self.shut() {
+            return Err(why.into());
         }
+        let told = std::mem::take(&mut self.unrecorded);
         self.refused = None;
         self.links_touched = !self.doc.linked_boxes;
         let revived = self.struck_rows_at(sel);
         let r = f(self);
         let r = if revived.is_empty() { r } else { r.and_then(|d| self.revive_rows(revived).map(|_| d)) };
-        let r = self.refused.take().map_or(r, |e| Err(e.into())).and_then(|d| self.reread().map(|_| d));
+        let r = self.refused.take().map_or(r, |e| Err(e.into())).and_then(|d| self.all_recorded().map(|_| d)).and_then(|d| self.reread().map(|_| d));
+        self.unrecorded |= told;
         let r = r.and_then(|d| {
             if self.links_touched && self.doc.linked_boxes && self.mend_links()? {
                 self.reread()?;
@@ -4546,6 +4555,8 @@ impl Editor {
             old_copies: _,
             pre: _,
             forms_only: _,
+            guard: _,
+            let_through: _,
             // What the file has says it again.
             linked: _,
             images: _,

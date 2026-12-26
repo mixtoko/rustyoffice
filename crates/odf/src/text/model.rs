@@ -1171,8 +1171,8 @@ pub struct Doc {
     /// The user fields, and the properties the document makes up.
     pub variables: Vec<ooxml::custom::Variable>,
     pub properties: Vec<ooxml::custom::Property>,
-    /// Only its form fields can be changed.
-    pub forms_only: bool,
+    /// What may be done to it, and its password.
+    pub protection: Option<ooxml::protection::Protection>,
     /// Of the footnotes and of the endnotes.
     pub note_numbers: [NoteNumbers; 2],
     /// Bibliographic sources, and whether they are cited by number.
@@ -1308,6 +1308,12 @@ impl Doc {
                     all(b, &mut settle);
                 }
             }
+        }
+        use ooxml::protection::Allows;
+        match self.protection.as_ref().map(|p| (p.allows, p.has_password())) {
+            Some((Allows::Comments | Allows::Tracked, _)) => self.warn("En ODT el documento no queda protegido: con otros programas cualquiera puede cambiarlo."),
+            Some((_, true)) => self.warn("En ODT la protección del documento va sin su contraseña: con otros programas cualquiera puede quitarla."),
+            _ => {}
         }
         if stray {
             self.warn("Las referencias a notas que no existen se guardan en ODT como texto.");

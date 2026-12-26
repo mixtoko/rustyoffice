@@ -100,7 +100,7 @@ pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, Str
         Some(Err(f)) => l.doc.foreign_citations = Some(f),
         None => {}
     }
-    l.doc.forms_only = setting(&settings, "ProtectForm") == Some(true);
+    l.doc.protection = super::protection::from_odt(&|n| item(&settings, n));
     l.read_all(&styles)?;
     if cut {
         l.doc.warn(crate::CUT);
@@ -166,6 +166,8 @@ struct Ctx {
 }
 
 struct Reader<'a> {
+    /// The `draw:stroke-dash` by name, once a picture asks for one.
+    dashes: std::cell::OnceCell<HashMap<&'a str, &'a E>>,
     /// Some line is glued to a shape.
     joined: bool,
     /// The boxes whose text goes on in others, once there is a box.
@@ -332,6 +334,7 @@ impl<'a> Reader<'a> {
             bytes: None,
             shapes: None,
             joined: false,
+            dashes: Default::default(),
             content,
             meta,
             fonts: HashMap::new(),
@@ -2451,7 +2454,7 @@ impl<'a> Reader<'a> {
             let dash = match ga("draw:stroke")? {
                 "solid" => DashStyle::Solid,
                 "dash" => {
-                    let d = ga("draw:stroke-dash").and_then(|n| self.styles.child("office:styles")?.children("draw:stroke-dash").find(|d| d.attr("draw:name") == Some(n)));
+                    let d = ga("draw:stroke-dash").and_then(|n| self.dash_named(n));
                     d.map_or(DashStyle::Dash, |d| crate::slides::read_odp::dash_of(&|k| d.attr(k), (width as f64 * 12_700.) as i64))
                 }
                 _ => return None,
@@ -2480,6 +2483,11 @@ impl<'a> Reader<'a> {
         let name = if washout { String::new() } else { super::model::picture_name(f.attr("draw:name").unwrap_or("")) };
         let im = Image { middle, width, height, anchor, rise: 0., name, description, washout, look, signature: None, map, kept: Default::default() };
         Some(Ins::Image(im))
+    }
+
+    fn dash_named(&self, n: &str) -> Option<&'a E> {
+        let all = || self.styles.child("office:styles").into_iter().flat_map(|s| s.children("draw:stroke-dash")).filter_map(|d| Some((d.attr("draw:name")?, d))).collect();
+        self.dashes.get_or_init(all).get(n).copied()
     }
 
     /// A line to sign on. The picture LibreOffice gives it is an SVG, which Word does not show

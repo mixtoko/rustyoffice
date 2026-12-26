@@ -585,7 +585,7 @@ const REVIEW_WRITER: &[Set] = &[
         ],
     ),
     set("Comparar", ic::COMPARE, 2, &[BigList(ic::COMPARE, "Comparar", &[on(wr(Wr::Compare(Task::Compare))), on(wr(Wr::Compare(Task::Combine)))])]),
-    set("Proteger", ic::LOCK, 1, &[Big(ic::LOCK, "Guardar con contraseña", Action::Password(password::Op::SaveAs)), Big(ic::REDACT, "", wl(Am::Redact(RedactOp::Menu)))]),
+    set("Proteger", ic::LOCK, 1, &[Big(ic::LOCK, "Guardar con contraseña", Action::Password(password::Op::SaveAs)), Big(ic::PROTECT, "Proteger el documento", wl(Am::Protect)), Big(ic::REDACT, "", wl(Am::Redact(RedactOp::Menu)))]),
 ];
 const LOOK_WRITER: &[Set] = &[
     set("Vistas", ic::READING, 6, &[Big(ic::READING, "", Action::Shared(Cmd::Reading(ReadOp::Toggle))), Big(ic::PAGE, "Diseño de impresión", part(Part::PrintView)), Big(ic::GLOBE, "", wl(Am::WebView))]),

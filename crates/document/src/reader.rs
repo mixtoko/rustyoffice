@@ -38,9 +38,9 @@ struct Field {
 }
 
 /// Style of a VML shape: `width:10pt;height:5pt`.
-struct VmlStyle<'a>(HashMap<&'a str, &'a str>);
+pub(crate) struct VmlStyle<'a>(HashMap<&'a str, &'a str>);
 impl<'a> VmlStyle<'a> {
-    fn from_node(n: &'a Node) -> Self {
+    pub(crate) fn from_node(n: &'a Node) -> Self {
         VmlStyle(n.attr("style").unwrap_or("").split(';').filter_map(|p| p.split_once(':')).map(|(a, b)| (a.trim(), b.trim())).collect())
     }
     fn has(&self, k: &str, v: &str) -> bool {
@@ -53,7 +53,7 @@ impl<'a> VmlStyle<'a> {
         Some((v[..i].trim().parse().ok().filter(|x: &f32| x.is_finite())?, &v[i..]))
     }
     /// In points.
-    fn length(&self, k: &str) -> Option<f32> {
+    pub(crate) fn length(&self, k: &str) -> Option<f32> {
         let (x, u) = self.parts(k)?;
         let k = match u {
             "in" => 72.,
@@ -115,6 +115,8 @@ struct DocReader<'a> {
     e: Styles,
     n: Numbering,
     rels: Relationships,
+    /// Those of the pictures of its bullets.
+    bullet_rels: Relationships,
     fields: Vec<Field>,
     notes: Vec<Note>,
     /// Note content by (endnote, id), and their relationships.
@@ -387,7 +389,8 @@ impl DocReader<'_> {
             if matches!(&*c.font, "Symbol" | "Wingdings" | "Wingdings 2" | "Wingdings 3" | "Webdings") {
                 c.font = base.font.clone();
             }
-            Some(Mark { text, number, prop: c.into(), align: nv.align, tab: nv.tab, space: nv.space })
+            let picture = nv.picture.and_then(|i| self.bullet(i, c.size));
+            Some(Mark { text, picture, number, prop: c.into(), align: nv.align, tab: nv.tab, space: nv.space })
         });
         let mut chunks = vec![];
         self.content(n, &base, None, &mut chunks);
@@ -637,7 +640,8 @@ impl DocReader<'_> {
                 }
                 // Inside the instructions of a field, or the result of one that is recalculated.
                 _ if self.fields.iter().any(|k| !k.result || k.kind != FieldKind::Other) => {}
-                "delText" if self.deleted && !c.hidden => self.put(v, c, RunContent::Text(x.text.clone()), x.id, true),
+                // That of a text moved away is as any other.
+                "delText" | "t" if self.deleted && !c.hidden => self.put(v, c, RunContent::Text(x.text.clone()), x.id, true),
                 "tab" if self.deleted && !c.hidden => self.put(v, c, RunContent::Tab, x.id, false),
                 "drawing" | "pict" | "object" if self.deleted && !c.hidden => {
                     // It is seen until the change is accepted, and so is the text it holds.
@@ -783,6 +787,15 @@ impl DocReader<'_> {
         self.put(v, c, RunContent::Note(self.notes.len() - 1), node, false);
     }
 
+    /// The picture of a bullet, as tall as the letters: like in Word, what counts of its size is its shape.
+    fn bullet(&mut self, i: i64, height: f32) -> Option<Arc<Object>> {
+        let (id, shape) = self.n.pictures.get(&i)?.clone();
+        let rels = std::mem::take(&mut self.bullet_rels);
+        let rels = std::mem::replace(&mut self.rels, rels);
+        let drawing = self.image(&id);
+        self.bullet_rels = std::mem::replace(&mut self.rels, rels);
+        matches!(drawing, Drawing::Image { .. }).then(|| Arc::new(Object { width: height * shape, height, anchor: None, drawing, alt: String::new(), around: [0.; 4], map: None }))
+    }
     fn image(&mut self, id: &str) -> Drawing {
         let Some(r) = self.rels.get(id).cloned() else { return Drawing::Stub(ooxml::word("Imagen no encontrada").into()) };
         if r.external {
@@ -838,7 +851,8 @@ impl DocReader<'_> {
         let color = fill.and_then(|f| self.e.theme.color_dml(f));
         if let (Some(c), false) = (color, matches!(d, Drawing::Stub(_))) {
             let g = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| (w / EMU).clamp(0.25, 50.));
-            return Drawing::Figure { geometry: "rect".into(), background: None, border: Some((g, c)), inside: Some(Box::new(d)) };
+            let dash = ln.and_then(ooxml::dash::of).filter(|d| *d != "solid").map(|d| d.chars().take(20).collect::<String>().into());
+            return Drawing::Figure { geometry: "rect".into(), dash, background: None, border: Some((g, c)), inside: Some(Box::new(d)) };
         }
         if washout {
             return Drawing::Washout(Box::new(d));
@@ -934,7 +948,7 @@ impl DocReader<'_> {
         // Shapes that are neither a rectangle nor an ellipse carry their outline separately.
         if !matches!(geo, "rect" | "ellipse" | "") {
             let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false, linked };
-            return Drawing::Figure { geometry: geo.into(), background, border: color.map(|c| (thickness, c)), inside: Some(Box::new(turned(bbox))) };
+            return Drawing::Figure { geometry: geo.into(), dash: None, background, border: color.map(|c| (thickness, c)), inside: Some(Box::new(turned(bbox))) };
         }
         let grows = turn == 0 && geo != "ellipse" && !blocks.is_empty() && fits_text(body);
         let bbox = turned(Drawing::Rect {
@@ -1167,7 +1181,7 @@ impl DocReader<'_> {
                     // Around those of the objects, a line.
                     if embedded && matches!(s.attr("stroked"), Some("t" | "true")) {
                         let g = VmlStyle(HashMap::from([("w", s.attr("strokeweight").unwrap_or("0.75pt"))])).length("w").unwrap_or(0.75).clamp(0.25, 50.);
-                        return Some(Drawing::Figure { geometry: "rect".into(), background: None, border: Some((g, col("strokecolor", 0))), inside: Some(Box::new(d)) });
+                        return Some(Drawing::Figure { geometry: "rect".into(), dash: None, background: None, border: Some((g, col("strokecolor", 0))), inside: Some(Box::new(d)) });
                     }
                 }
                 return Some(crate::watermark::washed_vml(s, i, d));
@@ -1512,6 +1526,11 @@ impl DocReader<'_> {
                 s.borders[i] = crate::styles::side(b.child(k), &self.e.theme).flatten();
             }
             s.text_borders = b.attr("offsetFrom") != Some("page");
+            s.borders_on_first = match b.attr("display") {
+                Some("firstPage") => Some(true),
+                Some("notFirstPage") => Some(false),
+                _ => None,
+            };
         }
         s.title_page = n.child("titlePg").is_some_and(|t| t.active());
         s.line_numbers = n.child("lnNumType").and_then(crate::typography::line_numbers);
@@ -1843,6 +1862,7 @@ impl Document {
         let e = Styles::read(est.as_deref(), theme);
         let mut num = num.map(|n| Numbering::read(&n)).unwrap_or_default();
         num.link(&|s| e.num_of(s));
+        let bullet_rels = de("numbering").filter(|_| !num.pictures.is_empty()).map(|p| q.relationships(&p)).unwrap_or_default();
         // Some programs say it in every section instead of in the settings.
         let of_section = body.children.iter().find_map(|x| if x.is("sectPr") { Some(x) } else { x.path(&["pPr", "sectPr"]) });
         let numbering = |k: &str, what: &str| [of_section, aj.as_deref()].into_iter().flatten().find_map(|a| a.path(&[k, what])?.attr("val"));
@@ -1865,6 +1885,7 @@ impl Document {
             e,
             n: num,
             rels,
+            bullet_rels,
             fields: vec![],
             notes: vec![],
             origin,
@@ -1999,7 +2020,7 @@ impl Document {
         d.linked_boxes = l.linked_boxes;
         d.fonts = l.q.font_table(&l.rels);
         d.opening = crate::Opening {
-            editable: !aj.as_deref().and_then(|a| a.child("documentProtection")).is_some_and(|p| matches!(p.attr("enforcement"), Some("1" | "true" | "on"))),
+            editable: aj.as_deref().and_then(crate::edit::protection_of).is_none_or(|p| p.allows == ooxml::protection::Allows::Tracked),
             style: d.sections.iter_mut().find(|s| !s.blocks.is_empty()).and_then(|s| crate::first_paragraph(&mut s.blocks)).map(|p| crate::edit::shown_style(est.as_deref(), &p.prop.style)).unwrap_or_default(),
         };
         d.warnings = l.warnings.into_iter().collect();

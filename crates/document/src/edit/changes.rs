@@ -1010,6 +1010,7 @@ impl Editor {
     /// Accepts or rejects the changes in the selection, the one at the position or, if there is none, the next one.
     /// Returns where it ends up.
     pub fn decide(&mut self, sel: Selection, accept: bool) -> R<Selection> {
+        self.may_decide()?;
         let across = self.changes_across(sel);
         if across.len() > 1 {
             return self.resolve_changes(sel, &across, accept);
@@ -1194,6 +1195,7 @@ impl Editor {
     /// Accepts or rejects all changes in the document, in a single step. The cursor stays where it was,
     /// or where what it was in has been.
     pub fn resolve_all_changes(&mut self, sel: Selection, accept: bool) -> R<Selection> {
+        self.may_decide()?;
         let at = sel.1;
         let mut before: Vec<(u32, u32)> = runs(&self.fonts(at.p)).take_while(|(a, _)| *a < at.i).map(|(a, x)| (x.id, x.len.min(at.i - a))).collect();
         before.reverse();

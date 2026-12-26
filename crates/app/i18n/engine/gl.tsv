@@ -61,7 +61,40 @@ la protección de la hoja no se conserva	a protección da folla non se conserva
 El libro de Excel no tiene hojas de cálculo que se puedan abrir.	O libro de Excel non ten follas de cálculo que se poidan abrir.
 algunos nombres definidos no se pudieron traducir	algúns nomes definidos non se puideron traducir
 este documento usa una variante de formato que aquí solo se puede ver	este documento usa unha variante de formato que aquí só se pode ver
-el documento está protegido contra cambios	o documento está protexido contra cambios
+Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en ODT.	Os efectos das letras (brillo, sombra de cor, reflexo, contorno e degradado) non se gardan en ODT.
+Los bordes y las tabulaciones de barra no se guardan en ODT.	Os bordos e as tabulacións de barra non se gardan en ODT.
+Los bordes de raya y punto, triples, ondulados y con relieve se guardan en ODT como continuos, dobles o de rayas.	Os bordos de raia e punto, triplos, ondulados e con relevo gárdanse en ODT como continuos, dobres ou de raias.
+Las viñetas con imagen se guardan en ODT con un punto.	As viñetas con imaxe gárdanse en ODT cun punto.
+Las sangrías que cambian de lado en las páginas pares se guardan en ODT como las de las impares.	As sangrías que cambian de lado nas páxinas pares gárdanse en ODT como as das impares.
+Las filas ocultas de las tablas se ven en ODT.	As filas ocultas das táboas vense en ODT.
+Las diagonales de las celdas no se guardan en ODT.	As diagonais das celas non se gardan en ODT.
+Las animaciones de las letras no se guardan en ODT.	As animacións das letras non se gardan en ODT.
+La numeración que pasa a cifras los niveles de encima se guarda en ODT con cada nivel a su manera.	A numeración que pasa a cifras os niveis de enriba gárdase en ODT con cada nivel á súa maneira.
+La numeración con un formato que ODT no tiene se guarda con cifras.	A numeración cun formato que ODT non ten gárdase con cifras.
+La dirección del texto de la sección no se guarda en ODT.	A dirección do texto da sección non se garda en ODT.
+La bandeja del papel no se guarda en ODT.	A bandexa do papel non se garda en ODT.
+La alineación vertical de las letras en la línea no se guarda en ODT.	O aliñamento vertical das letras na liña non se garda en ODT.
+El texto ajustado a un ancho se guarda en ODT con su ancho normal.	O texto axustado a un ancho gárdase en ODT co seu ancho normal.
+El nombre del archivo con su ruta se guarda en ODT sin ella.	O nome do ficheiro coa súa ruta gárdase en ODT sen ela.
+En ODT la numeración de líneas es la misma en todo el documento: la de cada sección se guarda como la de la primera.	En ODT a numeración de liñas é a mesma en todo o documento: a de cada sección gárdase como a da primeira.
+En RTF la protección del documento va sin su contraseña: cualquiera puede quitarla.	En RTF a protección do documento vai sen o seu contrasinal: calquera pode quitala.
+En ODT la protección del documento va sin su contraseña: con otros programas cualquiera puede quitarla.	En ODT a protección do documento vai sen o seu contrasinal: con outros programas calquera pode quitala.
+En ODT el documento no queda protegido: con otros programas cualquiera puede cambiarlo.	En ODT o documento non queda protexido: con outros programas calquera pode cambialo.
+Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT en todas.	Os bordos que só están na primeira páxina dunha sección, ou en todas menos ela, gárdanse en ODT en todas.
+los sonidos al hacer clic se pierden	os sons ao facer clic pérdense
+los párrafos distribuidos de lado a lado quedan justificados	os parágrafos distribuídos de lado a lado quedan xustificados
+los degradados que no salen del centro cambian un poco	os degradados que non saen do centro cambian un pouco
+las líneas y las letras en degradado quedan de un solo color	as liñas e as letras en degradado quedan dunha soa cor
+las líneas dobles o triples quedan sencillas	as liñas dobres ou triplas quedan simples
+la opción de no poner fecha, pie y número en las diapositivas de título nuevas se pierde	a opción de non poñer data, pé e número nas diapositivas de título novas pérdese
+el color del subrayado se pierde	a cor do subliñado pérdese
+el color del lápiz de la presentación se pierde	a cor do lapis da presentación pérdese
+el documento ya está protegido	o documento xa está protexido
+el documento no está protegido	o documento non está protexido
+el documento está protegido: solo se pueden poner comentarios	o documento está protexido: só se poden poñer comentarios
+el documento está protegido: solo admite cambios que queden registrados, y este no se registra	o documento está protexido: só admite cambios que queden rexistrados, e este non se rexistra
+el documento está protegido: los cambios no se pueden aceptar ni rechazar hasta quitar la protección	o documento está protexido: os cambios non se poden aceptar nin rexeitar ata quitar a protección
+el documento está protegido: es de solo lectura	o documento está protexido: é só de lectura
 no hay texto que editar	non hai texto que editar
 el cursor no está en un texto que se pueda editar	o cursor non está nun texto que se poida editar
 ese campo no se puede borrar aquí	ese campo non se pode eliminar aquí

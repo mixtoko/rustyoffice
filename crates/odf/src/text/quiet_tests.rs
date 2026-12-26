@@ -109,3 +109,171 @@ fn the_border_of_a_picture_is_saved_and_read_again() {
         }
     }
 }
+
+/// Every protection goes to ODT and comes back; what an ODT cannot hold is told.
+#[test]
+fn a_protection_goes_and_comes_back() {
+    let hash = "w:cryptAlgorithmSid=\"4\" w:cryptSpinCount=\"10\" w:hash=\"AAAAAAAAAAAAAAAAAAAAAAAAAAA=\" w:salt=\"AAAAAAAAAAAAAAAAAAAAAA==\"";
+    for (edit, item, told) in [("forms", "ProtectForm", false), ("readOnly", "LoadReadonly", false), ("comments", "WordProtection", true), ("trackedChanges", "WordProtection", true)] {
+        for lock in ["", hash] {
+            let c = from_docx(&docx("<w:p><w:r><w:t>uno</w:t></w:r></w:p>", "", &format!("<w:documentProtection w:edit=\"{edit}\" w:enforcement=\"1\" {lock}/>"), "", "")).unwrap();
+            super::tests::well_formed(&c.bytes);
+            let x = part(&c.bytes, "settings.xml");
+            assert!(x.contains(&format!("config:name=\"{item}\"")), "{edit}: {x}");
+            assert_eq!(c.warnings.len(), usize::from(told || !lock.is_empty()), "{edit} {lock}: {:?}", c.warnings);
+            let back = part(&to_docx(&c.bytes).unwrap().bytes, "word/settings.xml");
+            assert!(back.contains(&format!("w:edit=\"{edit}\"")) && back.contains("w:enforcement=\"1\""), "{back}");
+            assert_eq!(back.contains("AAAAAAAAAAAAAAAAAAAAAAAAAAA="), !lock.is_empty(), "{back}");
+        }
+    }
+    // One that is not in force is none.
+    let c = from_docx(&docx("<w:p/>", "", "<w:documentProtection w:edit=\"readOnly\" w:enforcement=\"0\"/>", "", "")).unwrap();
+    assert!(!part(&c.bytes, "settings.xml").contains("LoadReadonly") && c.warnings.is_empty());
+}
+
+#[test]
+fn a_protection_goes_to_rtf() {
+    for (edit, said) in [("forms", "\\formprot"), ("readOnly", "\\readprot"), ("comments", "\\annotprot"), ("trackedChanges", "\\revprot")] {
+        let d = docx("<w:p><w:r><w:t>uno</w:t></w:r></w:p>", "", &format!("<w:documentProtection w:edit=\"{edit}\" w:enforcement=\"1\"/>"), "", "");
+        let rtf = String::from_utf8(to_rtf(&d, &mut |_, _| None).unwrap().bytes).unwrap();
+        assert!(rtf.contains(said), "{edit}: {rtf}");
+    }
+}
+
+/// Whatever the ODT says of its protection, it is that of a document or none.
+#[test]
+fn a_protection_of_an_odt_that_says_too_much() {
+    let c = from_docx(&docx("<w:p/>", "", "<w:documentProtection w:edit=\"comments\" w:enforcement=\"1\"/>", "", "")).unwrap();
+    let mut q = ooxml::Package::from_bytes(c.bytes).unwrap();
+    let x = String::from_utf8(q.part("settings.xml").unwrap()).unwrap();
+    let from = x.find("WordProtection").unwrap();
+    let (a, b) = (x[from..].find('>').unwrap() + from + 1, x[from..].find("</").unwrap() + from);
+    for (v, stays) in [("edit=comments|enforcement=1|".repeat(100_000), true), ("edit=other".into(), false), ("|=|".into(), false), (format!("edit=comments|enforcement=1|cryptAlgorithmSid=4|cryptSpinCount=4000000000|hash={}", "A".repeat(100_000)), true)] {
+        q.set("settings.xml", format!("{}{v}{}", &x[..a], &x[b..]).into_bytes());
+        let back = part(&to_docx(&q.write().unwrap()).unwrap().bytes, "word/settings.xml");
+        assert_eq!(back.contains("documentProtection"), stays, "{back}");
+        assert!(back.len() < 10_000);
+    }
+}
+
+#[test]
+fn a_simple_field_that_is_a_link_is_one() {
+    let (x, c) = saved("<w:p><w:fldSimple w:instr=\" HYPERLINK &quot;https://b.org/&quot; \"><w:r><w:t>aquí</w:t></w:r></w:fldSimple><w:fldSimple w:instr=\" HYPERLINK &quot;https://c.org/&quot; \"/></w:p>");
+    assert!(x.contains("xlink:href=\"https://b.org/\"") && x.contains("aquí") && !x.contains("c.org"), "{x}");
+    assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+}
+
+#[test]
+fn numbers_of_the_lines_of_some_sections() {
+    let s = |n: &str| format!("<w:sectPr>{n}</w:sectPr>");
+    let p = |t: &str, n: &str| format!("<w:p><w:pPr>{}</w:pPr><w:r><w:t>{t}</w:t></w:r></w:p>", s(n));
+    let of = |a: &str, b: &str| saved(&(p("uno", a) + "<w:p><w:r><w:t>dos</w:t></w:r></w:p>" + &s(b)));
+    let five = "<w:lnNumType w:countBy=\"5\" w:restart=\"continuous\"/>";
+    // Only in one of them: the other has none.
+    for (a, b) in [(five, ""), ("", five)] {
+        let (x, c) = of(a, b);
+        assert!(c.warnings.is_empty() && x.contains("text:number-lines=\"false\""), "{:?} {x}", c.warnings);
+        assert!(part(&c.bytes, "styles.xml").contains("text:increment=\"5\""));
+    }
+    let (x, c) = of(five, five);
+    assert!(c.warnings.is_empty() && !x.contains("text:number-lines=\"false\""), "{x}");
+    for other in ["<w:lnNumType w:countBy=\"2\" w:restart=\"continuous\"/>", "<w:lnNumType w:countBy=\"5\" w:restart=\"newSection\"/>"] {
+        assert!(of(five, other).1.warnings[0].contains("numeración de líneas"));
+    }
+}
+
+/// What an ODT has no place for is told, each thing with its words, and only if it is there.
+#[test]
+fn what_does_not_fit_is_told() {
+    let run = |p: &str| format!("<w:p xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\"><w:r><w:rPr>{p}</w:rPr><w:t>uno</w:t></w:r></w:p>");
+    let par = |p: &str| format!("<w:p><w:pPr>{p}</w:pPr><w:r><w:t>uno</w:t></w:r></w:p>");
+    let row = |r: &str, c: &str| format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid><w:tr><w:trPr>{r}</w:trPr><w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/>{c}</w:tcPr><w:p/></w:tc></w:tr></w:tbl><w:p/>");
+    let end = |x: &str| format!("<w:p><w:r><w:t>uno</w:t></w:r></w:p><w:sectPr>{x}</w:sectPr>");
+    for (body, told) in [
+        (run("<w14:glow w14:rad=\"1000\"/>"), "efectos de las letras"),
+        (run("<w14:textFill><w14:gradFill/></w14:textFill>"), "efectos de las letras"),
+        (run("<w:effect w:val=\"shimmer\"/>"), "animaciones"),
+        (run("<w:fitText w:val=\"900\"/>"), "ajustado a un ancho"),
+        (run("<w:bdr w:val=\"wave\" w:sz=\"4\" w:color=\"auto\"/>"), "raya y punto"),
+        (par("<w:tabs><w:tab w:val=\"bar\" w:pos=\"900\"/></w:tabs>"), "barra"),
+        (par("<w:pBdr><w:bar w:val=\"single\" w:sz=\"4\"/></w:pBdr>"), "barra"),
+        (par("<w:mirrorIndents/>"), "cambian de lado"),
+        (par("<w:textAlignment w:val=\"top\"/>"), "alineación vertical de las letras"),
+        (row("<w:hidden/>", ""), "filas ocultas"),
+        (row("", "<w:tcBorders><w:tl2br w:val=\"single\" w:sz=\"4\"/></w:tcBorders>"), "diagonales"),
+        (end("<w:paperSrc w:first=\"2\" w:other=\"1\"/>"), "bandeja"),
+        (end("<w:textDirection w:val=\"tbRl\"/>"), "dirección del texto"),
+        (end("<w:pgNumType w:fmt=\"numberInDash\"/>"), "formato que ODT no tiene"),
+        (end("<w:pgBorders w:display=\"firstPage\"><w:top w:val=\"single\" w:sz=\"4\"/></w:pgBorders>"), "primera página"),
+        ("<w:p><w:fldSimple w:instr=\"FILENAME \\p\"><w:r><w:t>/a/b.docx</w:t></w:r></w:fldSimple></w:p>".into(), "ruta"),
+    ] {
+        let w = saved(&body).1.warnings;
+        assert!(w.len() == 1 && w[0].contains(told), "{told}: {w:?}");
+    }
+    for body in [
+        run("<w14:textOutline><w14:noFill/></w14:textOutline><w:effect w:val=\"none\"/>"),
+        par("<w:tabs><w:tab w:val=\"left\" w:pos=\"900\"/></w:tabs><w:mirrorIndents w:val=\"0\"/><w:textAlignment w:val=\"auto\"/>"),
+        row("<w:hidden w:val=\"0\"/>", "<w:tcBorders><w:tl2br w:val=\"nil\"/></w:tcBorders>"),
+        end("<w:paperSrc w:first=\"7\" w:other=\"7\"/><w:pgBorders w:display=\"allPages\"><w:top w:val=\"single\" w:sz=\"4\"/></w:pgBorders>"),
+        "<w:p><w:fldSimple w:instr=\"FILENAME\"><w:r><w:t>b.docx</w:t></w:r></w:fldSimple></w:p>".into(),
+    ] {
+        assert!(saved(&body).1.warnings.is_empty(), "{body}");
+    }
+}
+
+#[test]
+fn what_a_style_or_a_list_loses_is_told_only_if_used() {
+    let lists = "<w:abstractNum w:abstractNumId=\"0\"><w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"upperRoman\"/><w:lvlText w:val=\"%1.\"/></w:lvl><w:lvl w:ilvl=\"1\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:isLgl/><w:lvlText w:val=\"%1.%2\"/></w:lvl></w:abstractNum><w:num w:numId=\"3\"><w:abstractNumId w:val=\"0\"/></w:num>";
+    let styles = "<w:style w:type=\"paragraph\" w:styleId=\"Raro\"><w:name w:val=\"Raro\"/><w:rPr><w:effect w:val=\"lights\"/></w:rPr></w:style>";
+    let of = |p: &str| from_docx(&docx(&format!("<w:p><w:pPr>{p}</w:pPr><w:r><w:t>uno</w:t></w:r></w:p>"), styles, "", lists, "")).unwrap().warnings;
+    assert!(of("").is_empty(), "{:?}", of(""));
+    let w = of("<w:pStyle w:val=\"Raro\"/>");
+    assert!(w.len() == 1 && w[0].contains("animaciones"), "{w:?}");
+    let w = of("<w:numPr><w:ilvl w:val=\"1\"/><w:numId w:val=\"3\"/></w:numPr>");
+    assert!(w.len() == 1 && w[0].contains("pasa a cifras"), "{w:?}");
+}
+
+/// Looked at once, however deep or many.
+#[test]
+fn looking_for_what_is_lost_takes_no_time() {
+    let t = testdir::CpuTimer::start();
+    let many = "<w:style w:type=\"character\" w:styleId=\"S\"><w:rPr><w:effect w:val=\"lights\"/></w:rPr></w:style>".repeat(20_000);
+    let used = "<w:p><w:r><w:rPr><w:rStyle w:val=\"S\"/><w:effect w:val=\"lights\"/></w:rPr><w:t>a</w:t></w:r></w:p>".repeat(5000);
+    let w = from_docx(&docx(&used, &many, "", "", "")).unwrap().warnings;
+    assert_eq!(w.len(), 1);
+    assert!(t.elapsed().as_secs() < 60, "{:?}", t.elapsed());
+}
+
+/// A dash with lengths that have no name is the same one after going to DOCX and back.
+#[test]
+fn the_border_of_a_picture_with_a_dash_of_its_own() {
+    let dash = "<draw:stroke-dash draw:name=\"D\" draw:style=\"rect\" draw:dots1=\"1\" draw:dots1-length=\"600%\" draw:distance=\"250%\"/>";
+    let auto = "<style:style style:name=\"f\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"dash\" draw:stroke-dash=\"D\" svg:stroke-width=\"3pt\" svg:stroke-color=\"#00aa00\"/></style:style>";
+    let body = "<text:p>a<draw:frame draw:name=\"i\" draw:style-name=\"f\" text:anchor-type=\"as-char\" svg:width=\"4cm\" svg:height=\"2cm\"><draw:image xlink:href=\"Pictures/a.png\"/></draw:frame></text:p>";
+    let mut b = super::tests::odt(dash, auto, body, "");
+    for _ in 0..2 {
+        let word = to_docx(&b).unwrap().bytes;
+        let x = part(&word, "word/document.xml");
+        assert!(x.contains("<a:ds d=\"600000\" sp=\"250000\"/>"), "{x}");
+        let c = from_docx(&word).unwrap();
+        assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+        let s = part(&c.bytes, "styles.xml");
+        assert!(s.contains("draw:dots1-length=\"600%\" draw:distance=\"250%\""), "{s}");
+        b = c.bytes;
+    }
+}
+
+/// The dashes are looked for by name: many pictures with many dashes are not their product.
+#[test]
+fn many_pictures_and_many_dashes() {
+    let n = 4000;
+    let dashes: String = (0..n * 5).map(|i| format!("<draw:stroke-dash draw:name=\"D{i}\" draw:dots1=\"1\" draw:dots1-length=\"600%\" draw:distance=\"250%\"/>")).collect();
+    let last = n * 5 - 1;
+    let auto = format!("<style:style style:name=\"f\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"dash\" draw:stroke-dash=\"D{last}\" svg:stroke-width=\"3pt\" svg:stroke-color=\"#00aa00\"/></style:style>");
+    let body = "<text:p><draw:frame draw:style-name=\"f\" text:anchor-type=\"as-char\" svg:width=\"4cm\" svg:height=\"2cm\"><draw:image xlink:href=\"Pictures/a.png\"/></draw:frame></text:p>".repeat(n);
+    let b = super::tests::odt(&dashes, &auto, &body, "");
+    let t = testdir::CpuTimer::start();
+    let d = super::odt_read::read(&b).unwrap();
+    assert_eq!(d.sections[0].blocks.len(), n);
+    assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
+}
