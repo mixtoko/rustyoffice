@@ -41,6 +41,9 @@ fn look(c: &PropC) -> Vec<CharFormat> {
     if fx.relief != 0 {
         v.push(CharFormat::Relief(fx.relief));
     }
+    if fx.border.is_some() {
+        v.push(CharFormat::Border(fx.border));
+    }
     if fx.opacity < 100 {
         v.push(CharFormat::Opacity(fx.opacity, c.color));
     }

@@ -57,6 +57,8 @@ pub enum Read {
     /// The cells of what was chosen in it.
     Cells(Result<Brought, String>),
     Again(Got),
+    /// The pictures that a document only names, for the dialog that asked about them.
+    Pictures(crate::ui::shared::LinkedRead),
     /// It is taking its time, and goes on.
     Slow,
 }
@@ -512,14 +514,14 @@ impl App {
         self.open_dialog(Box::new(Address { working: false }), vec![(ADDRESS, "https://".into())], ADDRESS);
     }
     /// Leaves what is being read: what comes of it is not for anybody.
-    fn stop_reading(&mut self) {
+    pub(in super::super) fn stop_reading(&mut self) {
         let b = &mut self.brought;
         b.stop.store(true, Relaxed);
         b.num += 1;
         (b.busy, b.reading) = (None, false);
     }
     /// Does a job in another thread, one at a time. What it is given stops it.
-    fn read_apart(&mut self, tab: u64, job: impl FnOnce(&Arc<AtomicBool>) -> Read + Send + 'static) -> Result<(), String> {
+    pub(in super::super) fn read_apart(&mut self, tab: u64, job: impl FnOnce(&Arc<AtomicBool>) -> Read + Send + 'static) -> Result<(), String> {
         if self.brought.busy.is_some() {
             return Err("Ya se está leyendo otro archivo".into());
         }
@@ -726,6 +728,11 @@ impl App {
                 self.tabs[i].note = Some(trf!("No se ha podido leer «{}»: {}", name, e));
             }
             Read::Cells(r) => {
+                let here = std::mem::replace(&mut self.current, i);
+                self.give_dialog(tab, Box::new(r));
+                self.current = here;
+            }
+            Read::Pictures(r) => {
                 let here = std::mem::replace(&mut self.current, i);
                 self.give_dialog(tab, Box::new(r));
                 self.current = here;

@@ -1,10 +1,10 @@
 //! Character: everything about the letters in one place.
 use super::super::letters::Letters;
 use super::*;
-use document::Underline;
+use document::{BorderStyle, Side, Underline};
 use ooxml::font_features::{self as ff, Group};
 
-const UNDERLINES: [(&str, Option<Underline>); 7] = [
+const UNDERLINES: [(&str, Option<Underline>); 8] = [
     ("Ninguno", None),
     ("Simple", Some(Underline::Simple)),
     ("Doble", Some(Underline::Double)),
@@ -12,6 +12,7 @@ const UNDERLINES: [(&str, Option<Underline>); 7] = [
     ("Puntos", Some(Underline::Points)),
     ("Rayas", Some(Underline::Dashed)),
     ("Ondulado", Some(Underline::Wave)),
+    ("Solo las palabras", Some(Underline::Words)),
 ];
 const STRIKES: [&str; 3] = ["Ninguno", "Simple", "Doble"];
 const CAPS: [&str; 3] = ["Como están escritas", "Todo en mayúsculas", "Versalitas"];
@@ -43,6 +44,17 @@ const OTHERS: u8 = 96;
 pub(in super::super) const SEEN_THROUGH: u8 = 97;
 pub(in super::super) const TURN: u8 = 98;
 const FIT: u8 = 99;
+pub(in super::super) const BORDER: u8 = 105;
+pub(in super::super) const BORDER_WIDTH: u8 = 106;
+pub(in super::super) const BORDER_COLOR: u8 = 107;
+const BORDERS: [(&str, Option<BorderStyle>); 5] = [("Ninguno", None), ("Simple", Some(BorderStyle::Simple)), ("Doble", Some(BorderStyle::Double)), ("Puntos", Some(BorderStyle::Points)), ("Rayas", Some(BorderStyle::Dashed))];
+/// Points: those that Word offers.
+const WIDTHS_OF_LINE: [f32; 9] = [0.25, 0.5, 0.75, 1., 1.5, 2.25, 3., 4.5, 6.];
+/// The place of the nearest thickness.
+fn nearest(v: f32) -> usize {
+    let far = |k: &usize| ((WIDTHS_OF_LINE[*k] - v).abs() * 1000.) as u32;
+    (0..WIDTHS_OF_LINE.len()).min_by_key(far).unwrap_or(1)
+}
 const PAGES: [&str; 2] = ["Letra", "Avanzado"];
 const LIGATURE_KINDS: [(&str, &str); 5] = [("Las habituales", ""), ("Ninguna", "liga=0&clig=0"), ("También las opcionales", "dlig"), ("También las históricas", "hlig"), ("Todas", "dlig&hlig")];
 const FIGURE_KINDS: [(&str, &str); 3] = [("Las de la fuente", ""), ("Alineadas", "lnum"), ("De estilo antiguo", "onum")];
@@ -247,6 +259,11 @@ impl Content for Character {
             if fx.turn != 0 {
                 turn.push(check(FIT, "Ajustar a la línea", fx.fit));
             }
+            let mut border = vec![tag("Borde"), list(BORDER, 110., BORDERS.iter().map(|x| x.0).collect(), BORDERS.iter().position(|x| x.1 == fx.border.map(|l| l.style)).unwrap_or(0))];
+            if let Some(l) = fx.border {
+                let widths: Vec<String> = WIDTHS_OF_LINE.iter().map(|v| format!("{} pt", points(*v))).collect();
+                border.extend([Control::Dropdown { id: BORDER_WIDTH, width: 90., options: widths, selected: nearest(l.thickness) }, tag("Color"), Control::Color { id: BORDER_COLOR, color: Some(l.color) }]);
+            }
             return vec![
                 tabs,
                 vec![Control::Heading("Funciones de la fuente")],
@@ -257,6 +274,7 @@ impl Content for Character {
                 vec![Control::Text(known)],
                 vec![Control::Heading("Efectos")],
                 turn,
+                border,
                 vec![Control::Sample(Box::new(self.result(d)))],
             ];
         }
@@ -326,6 +344,12 @@ impl Content for Character {
                 ask(l, Group::Other, &format!("{}{}", if on { "" } else { "smcp&" }, others_text(&f)));
             }
             Act::Choose(TURN, i) => l.fx.iter_mut().for_each(|x| x.turn = TURNS[i as usize % 3].1),
+            Act::Choose(BORDER, i) => l.fx.iter_mut().for_each(|x| {
+                let now = x.border.unwrap_or(Side { thickness: 0.5, color: 0, style: BorderStyle::Simple, space: 0. });
+                x.border = BORDERS[i as usize % BORDERS.len()].1.map(|style| Side { style, ..now });
+            }),
+            Act::Choose(BORDER_WIDTH, i) => l.fx.iter_mut().flat_map(|x| &mut x.border).for_each(|b| b.thickness = WIDTHS_OF_LINE[i as usize % WIDTHS_OF_LINE.len()]),
+            Act::Color(BORDER_COLOR, c) => l.fx.iter_mut().flat_map(|x| &mut x.border).for_each(|b| b.color = c.unwrap_or(0)),
             Act::Toggle(FIT) => l.fx.iter_mut().for_each(|x| x.fit = !x.fit),
             Act::Toggle(70) => l.bold = !l.bold,
             Act::Toggle(71) => l.italic = !l.italic,

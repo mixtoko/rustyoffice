@@ -6,6 +6,7 @@ use ooxml::tree::{insert, Tree, Elem, Child};
 use ooxml::Package;
 use std::collections::{HashMap, HashSet};
 mod merge;
+mod alt_chunks;
 mod mailings;
 
 mod changes;
@@ -208,6 +209,8 @@ pub enum CharFormat {
     Shadow(bool),
     /// Raised (1), sunken (-1) or neither.
     Relief(i8),
+    /// Thickness and colour of the line around the letters; one with other things keeps them.
+    Border(Option<Side>),
     /// What the font is asked for in one of the groups of `ooxml::font_features`, as it writes it.
     Features(ooxml::font_features::Group, String),
     /// How little is seen through the letters, in per cent, and their colour if they have none of their own.
@@ -683,6 +686,7 @@ fn line_name(k: Underline) -> &'static str {
         Underline::Dashed => "dash",
         Underline::Thick => "thick",
         Underline::Wave => "wave",
+        Underline::Words => "words",
     }
 }
 /// Whether an element, or something it says, is only of this program.
@@ -1333,6 +1337,7 @@ impl Editor {
     pub fn from_package(q: Package) -> R<Editor> {
         let mut e = Self::unread(q)?;
         e.tree.root.walk(&mut |x| e.linked |= x.is("sdtPr") && loose(x));
+        e.room_after_chunks();
         e.load_parts();
         e.marks_to_their_place();
         e.reread()?;
@@ -1475,7 +1480,7 @@ impl Editor {
                 parts.insert(r.target, ooxml::xml::Node::read(format!("<v>{empty}</v>").as_bytes()).ok()?);
             }
         }
-        let d = Document::read_inside(&mut self.q, &self.part, &root.to_node(), &mut self.images, &parts, Some(spans));
+        let d = Document::read_inside(&mut self.q, &self.part, &root.to_node(), &mut self.images, &parts, crate::reader::Among::Alone(spans, self.doc.vml_types.clone()));
         for (k, x) in &mut self.apart {
             x.1 = parts.remove(k).unwrap_or_default();
         }
@@ -3754,6 +3759,18 @@ impl Editor {
                 CharFormat::Relief(n) => {
                     set(&["emboss"], &[("val", on(*n > 0))]);
                     set(&["imprint"], &[("val", on(*n < 0))]);
+                }
+                CharFormat::Border(None) => set(&["bdr"], &[("val", "none")]),
+                CharFormat::Border(Some(l)) => {
+                    let (kind, thickness) = match l.style {
+                        BorderStyle::Simple => ("single", l.thickness),
+                        // Word says how thick each of its lines is.
+                        BorderStyle::Double => ("double", l.thickness),
+                        BorderStyle::Points => ("dotted", l.thickness),
+                        BorderStyle::Dashed => ("dashed", l.thickness),
+                    };
+                    let (thickness, space) = (((thickness * 8.).round().clamp(2., 96.) as u32).to_string(), (l.space.round().clamp(0., 31.) as u32).to_string());
+                    set(&["bdr"], &[("val", kind), ("sz", &thickness), ("space", &space), ("color", &format!("{:06X}", l.color))]);
                 }
                 CharFormat::Size(t) => set(&["sz", "szCs"], &[("val", &((t * 2.).round().clamp(2., 3276.) as i32).to_string())]),
                 CharFormat::Font(f) => {

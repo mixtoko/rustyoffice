@@ -81,7 +81,7 @@ fn restyle(c: &letters::Change) -> Option<Restyle> {
         Strike(n) => Restyle::Strike(n > 0),
         Color(c) => Restyle::Color(c),
         Position(p) => Restyle::Position(p),
-        Fill(_) | Caps(_) | Spacing(_) | Raise(_) | Hidden(_) | Overline(_) | Language(_) | Stretch(_) | Outline(_) | Shadow(_) | Relief(_) | Features(..) | Opacity(..) | Turn(..) => return None,
+        Fill(_) | Caps(_) | Spacing(_) | Raise(_) | Hidden(_) | Overline(_) | Language(_) | Stretch(_) | Outline(_) | Shadow(_) | Relief(_) | Border(_) | Features(..) | Opacity(..) | Turn(..) => return None,
     })
 }
 

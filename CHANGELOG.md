@@ -98,6 +98,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyWriter: what other programs leave embedded in a DOCX (web pages, RTF, text or another document) is seen** in its place, with its format. It was not there. It is saved as it
+  came, and Insert > Object > Convert Content Embedded from Other Programs to Text makes it part of the document, in one step to undo.
+- RustyWriter: a border around some letters (Format > Character > Advanced), with its style, thickness and color, and underline only for the words. They are seen, printed and saved in
+  DOCX, ODT and RTF.
 - **RustyImpress: a video that is inserted shows its first frame**, with its own proportions, where the system can play videos. It is asked of a separate process, with a limit of
   time and of size, and the window goes on meanwhile. Without it there is a card with a strip of film and its name.
 - **RustyWriter: Read Aloud** (View, the Review tab of the ribbon or Ctrl+Alt+Space) reads what is selected, or from the cursor on, with the voices of the system: speech-dispatcher on Linux, and those of
@@ -172,6 +176,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- RustyWriter: the old drawings of Word (VML) are seen as they are: lines, polygons, curves and the preset shapes, with their fill, their line and their arrows, also in a group, and a box
+  with text has the color and the thickness of its own border. Before there was nothing, or a rectangle with a black line. They go to ODT as shapes. Handwriting in ink shows the
+  picture that the document brings of it, and is kept as it was; and the canvases of Word are seen.
 - RustyImpress: a video hidden while it does not play leaves its poster in the animated GIF and in the pictures of a show. There was nothing in its place.
 - The color of the grid of a chart that already had one is saved when it changes. It kept the old one in the file.
 - The help of a button goes away when it is clicked or when something is typed; it stayed over the text.

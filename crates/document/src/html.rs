@@ -7,8 +7,8 @@ pub mod maths;
 use crate::ruby::HtmlRuby;
 pub use looks::from_office;
 
-const MAX: usize = 4 << 20;
-const MAX_BLOCKS: usize = 20_000;
+pub(crate) const MAX: usize = 4 << 20;
+pub(crate) const MAX_BLOCKS: usize = 20_000;
 /// Cells of all the tables together, with the empty ones that even up their rows.
 const MAX_CELLS: usize = 100_000;
 

@@ -30,7 +30,7 @@ fn round(b: &[u8]) -> (String, Vec<u8>, Vec<String>) {
     super::tests::well_formed(&back.bytes);
     (part(&odt.bytes, "content.xml"), back.bytes, odt.warnings)
 }
-fn body(b: &str) -> (String, String, Vec<String>) {
+pub(super) fn body(b: &str) -> (String, String, Vec<String>) {
     let (c, d, w) = round(&docx(b, "", "", "", ""));
     (c, part(&d, "word/document.xml"), w)
 }

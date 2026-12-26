@@ -15,7 +15,7 @@ const OTHERS: &[&str] = &[
 ];
 const MAX_LINKS: usize = 40;
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 pub enum Refusal {
     /// It is not something that points to a file.
     NotAFile,

@@ -4,7 +4,7 @@ use crate::pages::Engine;
 use crate::paragraph::{kerned, Atom, Kind};
 use crate::{DrawList, SourcePos};
 use document::ruby::Ruby;
-use document::{Paragraph, PropC, RevisionKind};
+use document::{Paragraph, PropC, RevisionKind, Side};
 use render::{Command, Dash, Face, Fonts, Shape};
 use std::sync::Arc;
 
@@ -26,6 +26,43 @@ pub(crate) fn faded(v: &mut [Command], opacity: u8) {
                 *c = Command::Overlay { x: *x0, y: *y0 - *thickness / 2., w: *x1 - *x0, h: *thickness, color: *color, alpha };
             }
         }
+    }
+}
+
+/// The words of a text, with the byte where each one is.
+pub fn words(t: &str) -> impl Iterator<Item = (usize, &str)> {
+    let mut at = 0;
+    t.split_inclusive(char::is_whitespace).filter_map(move |w| {
+        let from = at;
+        at += w.len();
+        Some((from, w.trim_end())).filter(|w| !w.1.is_empty())
+    })
+}
+
+/// A line around some letters, while more of them with the same one come.
+pub(crate) struct Around {
+    pub side: Side,
+    /// Left, top, right and bottom.
+    pub to: [f32; 4],
+}
+impl Around {
+    /// Adds a piece to the last one, if it goes on, or to one of its own.
+    pub fn add(v: &mut Vec<Around>, side: Side, to: [f32; 4]) {
+        match v.last_mut().filter(|l| l.side == side && ((l.to[2] - to[0]).abs() < 0.5 || (l.to[0] - to[2]).abs() < 0.5)) {
+            Some(l) => l.to = [l.to[0].min(to[0]), l.to[1].min(to[1]), l.to[2].max(to[2]), l.to[3].max(to[3])],
+            None => v.push(Around { side, to }),
+        }
+    }
+    pub fn draw(self, o: &mut Vec<Command>) {
+        let away = self.side.space + self.side.thickness / 2.;
+        around(o, self.side, [self.to[0] - away, self.to[1] - away, self.to[2] + away, self.to[3] + away], 1.);
+    }
+}
+/// A line on the four sides of a box (left, top, right and bottom), at a scale.
+pub fn around(o: &mut Vec<Command>, side: Side, [x0, y0, x1, y1]: [f32; 4], scale: f32) {
+    let l = Some(Side { thickness: side.thickness * scale, ..side });
+    for (a, b, c, d) in [(x0, y0, x1, y0), (x1, y0, x1, y1), (x0, y1, x1, y1), (x0, y0, x0, y1)] {
+        crate::table::side(o, &l, a, b, c, d);
     }
 }
 
