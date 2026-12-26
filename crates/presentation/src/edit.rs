@@ -124,7 +124,7 @@ pub(crate) mod comments;
 mod conversations;
 pub use comments::{now, Comment, MAX_COMMENTS, MAX_COMMENT_TEXT};
 mod cells;
-pub use cells::{Border, CellChange, CellRange, TableLook};
+pub use cells::{Border, CellChange, CellRange, TableLook, LEAST_LINE, MOST_LINE};
 pub use page::{Layer, MEASURE_AWAY};
 pub use master::{Class as MasterKind, Background, MasterInfo, MASTER, THEMES};
 pub(crate) use footer::civil;

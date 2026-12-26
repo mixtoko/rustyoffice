@@ -2,6 +2,7 @@
 //! in view: the direction, the length and when it goes on, without opening their dialogs.
 use super::*;
 use crate::screens::Preference;
+use crate::ui::measures;
 use crate::ui::ribbon::parts::{part, Part};
 use presentation::anim::presets;
 use presentation::animation::{Effect, Start};
@@ -63,6 +64,8 @@ pub(in crate::ui) enum AtHand {
     /// The borders of the cells: the list, and one of `LINES`.
     Lines,
     Line(u8),
+    /// The width of the column and, with `true`, the height of the row, to be changed with numbers.
+    LineSize(bool),
     /// Chooses the row, the column or the whole table.
     Pick(u8),
 }
@@ -386,6 +389,7 @@ impl App {
                     self.notify("Pulsa antes en una celda de la tabla");
                 }
             }
+            AtHand::LineSize(rows) => self.open_line_sizes(rows),
             AtHand::Pick(k) => {
                 let Some(v) = self.slides() else { return };
                 let Some(id) = v.a_table() else { return };
@@ -454,6 +458,10 @@ impl App {
                 let now = self.coming_here().and_then(|c| c.1);
                 value("Pasar sola", now.map_or(crate::lang::tr("No").into(), lasts))
             }
+            AtHand::LineSize(rows) => {
+                let size = self.slides().and_then(|v| v.line_sizes()).and_then(|s| s.2[rows as usize]);
+                value(if rows { "Alto" } else { "Ancho" }, size.map_or(NONE.into(), |s| format!("{} {}", measures::show(s), measures::name())))
+            }
             _ => {
                 let e = self.effect_at_hand().map(|e| e.1);
                 let said = |f: fn(&PaneEffect) -> String| e.as_ref().map_or(NONE.into(), f);
@@ -482,6 +490,7 @@ impl App {
             }
             AtHand::Pen(k) => (Some(self.slides().is_some_and(|v| v.extra.pens.marker == Some(k == 1))), true),
             AtHand::Anchors | AtHand::Columns => (None, self.frame_at_hand().is_some()),
+            AtHand::LineSize(_) => (None, self.slides().is_some_and(|v| v.a_table().is_some())),
             AtHand::Anchor(k) => (self.frame_at_hand().map(|f| f.anchor == k), true),
             _ => (None, true),
         }

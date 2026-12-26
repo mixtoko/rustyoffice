@@ -221,6 +221,8 @@ fn by_design(c: &Case, w: &Value, got: &str, ext: &str) -> bool {
         // The bullets and the numbers bring their own; «Multiple 1» is «Single».
         ("paragraph", 14) => n(&w.now) == Some(0.),
         ("paragraph", 15) => ext == "again" && w.now == crate::lang::tr("Como las demás"),
+        // A row is as high as its text and its margins need.
+        ("table", 61) => ext == "again" && n(got) > n(&w.now),
         ("table", 25) => w.now == crate::lang::tr("Sin cambios"),
         // That of the next one.
         ("paragraph", 28) => ext == "again",
