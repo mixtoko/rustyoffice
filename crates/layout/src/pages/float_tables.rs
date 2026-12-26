@@ -192,7 +192,10 @@ impl<'a> Engine<'a> {
         if let Some(from) = self.strayed(again, i) {
             return Some(from);
         }
-        let mut t = self.measure_table(source, self.col_width());
+        let (mut t, mut how) = self.table_plan(source, self.col_width());
+        let n = t.rows.len();
+        self.measure_rows(&mut t, &mut how, n);
+        let mut how = super::rows::Rows::whole(source, how);
         if t.rows.is_empty() {
             return None;
         }
@@ -239,7 +242,7 @@ impl<'a> Engine<'a> {
         } else {
             // At the top of the text, its first row is split if it has to.
             (self.y, self.is_blank) = (y, y <= self.ceiling + 0.5);
-            y = self.place_rows(t, Some((x, f, (wide, high))), false, &[]);
+            y = self.place_rows(t, &mut how, Some((x, f, (wide, high))), false, &[]);
         }
         let end = if under { y + high } else { self.y };
         let moved = (page, col) != (self.page_list.len(), self.col);

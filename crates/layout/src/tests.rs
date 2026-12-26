@@ -97,6 +97,21 @@ fn total_in_body() {
     push_run(&mut a, RunContent::Text("b".into()));
     assert!(build(&doc(vec![Block::Paragraph(a)]))[0].text().contains("total 2"));
 }
+/// It is also known in the cells of a table, and in those of a table inside another.
+#[test]
+fn total_in_cells() {
+    let mut a = para("total ");
+    push_run(&mut a, RunContent::PageCount);
+    let one = |b: Block| Block::Table(table(vec![Row { cells: vec![cell(vec![b])], ..Default::default() }]));
+    let mut last = para("");
+    push_run(&mut last, RunContent::PageBreak);
+    push_run(&mut last, RunContent::Text("b".into()));
+    let t = one(Block::Paragraph(a));
+    for t in [t.clone(), one(t)] {
+        let p = build(&doc(vec![t, Block::Paragraph(last.clone())]));
+        assert!(p.len() == 2 && p[0].text().contains("total 2"), "{}", p[0].text());
+    }
+}
 /// Found by the fuzzer: headers and footers were laid out whole on every page (twice), also
 /// what falls far beyond the paper; a small file with a header of many paragraphs or a
 /// huge word took minutes. Only what can reach the page is laid out now.
