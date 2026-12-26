@@ -62,7 +62,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in a table, Formula proposes to add up what is on its left when there is nothing above, as Word does.
 
 ### Fixed
-- RustyWriter: updating a document with a table of contents in each chapter reads it once and not once for each: with 200 of them and 5,000 paragraphs, 0.23 s and not 9.
+- RustyWriter: updating a document with a table of contents in each chapter reads it once and not once for each: with 200 of them and 5,000 paragraphs, a third of a second and not five.
 - RustyWriter: Format Page Numbers, next to Page Number: how they are written and where they start, as for a paper that counts from its third page. It was only in Page Format.
 - RustyImpress: a presentation just opened says what goes in its empty placeholders; the slide was blank until something was clicked.
 - **RustyDraw: the words of a PDF with joined letters ("ti", "ff") are whole.** Some of those letters were lost, so that the word was not found and could not be corrected.
@@ -95,7 +95,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: bringing up to date a table of contents of Word that keeps to a bookmark, has levels without page numbers or its own separator no longer undoes that, and all of them are brought up
   to date, not only the first.
 - RustyWriter: a shape filled with a pattern of lines (diagonal, horizontal, vertical or a grid) shows it, also in PDF. Only its background was seen.
-- RustyImpress: the sections of the properties panel are open as soon as a presentation is, without a click first (in files of up to 12 MB).
+- RustyImpress: the sections of the properties panel are open as soon as a presentation is, without a click first (in files of up to 8 MB).
 - RustyImpress: undoing a change of language with the cursor in a text leaves the cursor where it was, and not the whole paragraph chosen.
 - RustyImpress: a new sheet, text or drawing put in a slide and what is first written in it are undone in one step.
 - **RustyWriter: cells copied from a spreadsheet are pasted as a table**, with their widths, borders and colours. Their texts ended up together in one line.

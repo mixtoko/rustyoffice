@@ -3,9 +3,9 @@
 use super::*;
 use crate::kept::Stamp;
 
-/// A bigger file waits for the first change. Read to be edited it is held in memory: with this much, 28 % more
-/// than what is needed to see a presentation of a few slides (48 MB).
-const MOST: u64 = 12 << 20;
+/// A bigger file waits for the first change. Read to be edited it is held in memory: with this much, a quarter more
+/// than what is needed to see a presentation of a few slides (39 MB).
+const MOST: u64 = 8 << 20;
 
 /// What was asked for: the tab, and how its file was.
 pub(in crate::ui) type Asked = (u64, Option<Stamp>);
