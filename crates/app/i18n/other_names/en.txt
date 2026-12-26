@@ -72,5 +72,41 @@ Data(Group(true))	collapse rows; outline; group data
 BordersMenu	cell borders; lines around cells
 Dialog(Calc(More(Show(Gridlines))))	remove gridlines; hide gridlines; gridlines
 =writer
+MenuColor(true)	highlight; highlighter; text highlight color
+Writer(Paragraph)	indent; hanging indent; first line indent; spacing; line spacing options; keep with next; widow control
+LineSpacingMenu	double spacing; line and paragraph spacing; single spacing
+WriterLayout(Navigator)	navigation pane; document outline; document map; go to heading
+WriterLayout(Tool(Colors))	theme; themes; style set; document formatting; theme fonts
+WriterLayout(Contents)	index; table of contents; contents; toc
+WriterLayout(FiguresIndex)	table of figures; list of figures; list of tables
+WriterLayout(Reference)	cross-reference; insert reference
+WriterLayout(Citation)	bibliography; apa; sources; insert citation
+WriterLayout(Legend)	caption; insert caption; figure number
+Writer(Note(false))	footnote; insert footnote
+Writer(Track)	track changes; revisions; record changes
+Writer(Compare(Combine))	merge documents; combine revisions
+WriterLayout(Protect)	restrict editing; read only; lock document
+MailMerge(Open)	mail merge wizard; form letters; letters; mailings
+WriterLayout(PageFormat)	page setup; page style; gutter; paper size
+Ribbon(Part(Turned))	landscape; portrait; page orientation
+WriterLayout(TurnPage)	one landscape page; rotate one page
+Writer(DifferentFirst)	different first page; no number on the cover
+Ribbon(Part(PageNumber(true)))	page numbers; number pages; bottom of page
+Writer(SectionBreak)	new section; manual break; insert break
+WriterLayout(AutoText)	autotext; quick parts; building blocks
+WriterLayout(Thesaurus)	synonyms; thesaurus
+Shared(Aloud(Read))	read aloud; speak; text to speech
+WriterLayout(TabStops)	tabs; tab stops; dot leader
+Letters(Dialog)	font; character formatting; character spacing; hidden text
+Shared(Form(Menu))	content controls; developer; check box; fillable form
+WriterLayout(Marks)	nonprinting characters; show all; paragraph marks; pilcrow
+WriterLayout(PageColorMenu)	page background
+WriterLayout(Fill)	shading; fill
+Ribbon(Part(Borders))	borders and shading; box; line under paragraph
+TableMenu	grid; new table
+WriterLayout(TextToTable)	convert text to table
+WriterLayout(WrapMenu)	wrap text; in front of text; behind text; in line with text; square
+StylesMenu	style gallery; heading 1; apply style
+Letters(Caps)	change case; all caps
 =impress
 =draw

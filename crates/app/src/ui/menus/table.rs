@@ -394,8 +394,8 @@ const OBJECT: Row = Sub("Objeto", objects!(), &[]);
 const OBJECT_WRITER: Row = Sub("Objeto", objects!(Always("Convertir en texto lo incrustado de otros programas", "", wl(Am::Dissolve))), &[]);
 const SECTION_BREAKS: Row = Sub(
     "Salto de sección",
-    &[Do("Página siguiente", wr(Wr::SectionBreak)), Do("Continuo, en la misma página", wr(Wr::SectionBreakOf(0))), Do("Siguiente página par", wr(Wr::SectionBreakOf(1))), Do("Siguiente página impar", wr(Wr::SectionBreakOf(2)))],
-    &[],
+    &[Do("Salto de sección en página siguiente", wr(Wr::SectionBreak)), Do("Salto de sección continuo", wr(Wr::SectionBreakOf(0))), Do("Salto de sección en página par", wr(Wr::SectionBreakOf(1))), Do("Salto de sección en página impar", wr(Wr::SectionBreakOf(2)))],
+    &[Menu(Action::InsertMenu)],
 );
 const INSERT_WRITER: &[Row] = &[
     Do("Salto de página", Action::PageBreak), Do("Salto de columna", wr(Wr::ColumnBreak)), SECTION_BREAKS, Do("Página en blanco", wt(Wt::BlankPage)), Do("Portada…", wt(Wt::Cover)), Do("Quitar la portada", wt(Wt::RemoveCover)), Line,

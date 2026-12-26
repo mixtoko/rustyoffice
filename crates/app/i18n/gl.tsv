@@ -6014,10 +6014,6 @@ Siguiente zona editable	Seguinte zona editable
 Documento protegido: solo se puede cambiar lo que está marcado	Documento protexido: só se pode cambiar o que está marcado
 No hay ninguna zona editable: las hay en documentos protegidos que las marcan	Non hai ningunha zona editable: hainas en documentos protexidos que as marcan
 Ese archivo es este mismo documento	Ese ficheiro é este mesmo documento
-Continuo, en la misma página	Continuo, na mesma páxina
-Siguiente página par	Seguinte páxina par
-Siguiente página impar	Seguinte páxina impar
-Salto de sección: página siguiente	Salto de sección: páxina seguinte
 Salto de sección continuo	Salto de sección continuo
 Salto de sección en página par	Salto de sección en páxina par
 Salto de sección en página impar	Salto de sección en páxina impar
@@ -6030,3 +6026,12 @@ Es la primera sección: no hay ninguna anterior	É a primeira sección: non hai 
 igual que la anterior	igual que a anterior
 sección {}	sección {}
 Vincular a la sección anterior	Vincular á sección anterior
+Opciones de interlineado…	Opcións de interliñado…
+Estimado/a {}:	Estimado/a {}:
+Las columnas de los datos no dicen cuál es cada una: pon los campos de uno en uno	As columnas dos datos non din cal é cada unha: pon os campos dun en un
+Bloque de direcciones	Bloque de enderezos
+Línea de saludo	Liña de saúdo
+Márgenes moderados (1,9 cm a los lados)	Marxes moderadas (1,9 cm aos lados)
+Modificar el estilo…	Modificar o estilo…
+Todos los estilos	Todos os estilos
+Salto de sección en página siguiente	Salto de sección na páxina seguinte

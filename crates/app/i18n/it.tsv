@@ -6078,10 +6078,6 @@ Siguiente zona editable	Prossima area modificabile
 Documento protegido: solo se puede cambiar lo que está marcado	Documento protetto: si può modificare solo ciò che è evidenziato
 No hay ninguna zona editable: las hay en documentos protegidos que las marcan	Non c'è nessuna area modificabile: si trovano nei documenti protetti che le contrassegnano
 Ese archivo es este mismo documento	Quel file è questo stesso documento
-Continuo, en la misma página	Continua, nella stessa pagina
-Siguiente página par	Pagina pari successiva
-Siguiente página impar	Pagina dispari successiva
-Salto de sección: página siguiente	Interruzione di sezione: pagina successiva
 Salto de sección continuo	Interruzione di sezione continua
 Salto de sección en página par	Interruzione di sezione su pagina pari
 Salto de sección en página impar	Interruzione di sezione su pagina dispari
@@ -6094,3 +6090,12 @@ Es la primera sección: no hay ninguna anterior	È la prima sezione: non ce n'è
 igual que la anterior	uguale alla precedente
 sección {}	sezione {}
 Vincular a la sección anterior	Collega alla sezione precedente
+Opciones de interlineado…	Opzioni interlinea…
+Estimado/a {}:	Gentile {},
+Las columnas de los datos no dicen cuál es cada una: pon los campos de uno en uno	Le colonne dei dati non dicono che cosa contengono: inserisci i campi uno per uno
+Bloque de direcciones	Blocco indirizzo
+Línea de saludo	Riga di saluto
+Márgenes moderados (1,9 cm a los lados)	Margini medi (1,9 cm ai lati)
+Modificar el estilo…	Modifica stile…
+Todos los estilos	Tutti gli stili
+Salto de sección en página siguiente	Interruzione di sezione su pagina successiva

@@ -6014,10 +6014,6 @@ Siguiente zona editable	Volgend bewerkbaar gebied
 Documento protegido: solo se puede cambiar lo que está marcado	Beveiligd document: alleen wat gemarkeerd is kan worden gewijzigd
 No hay ninguna zona editable: las hay en documentos protegidos que las marcan	Er is geen bewerkbaar gebied: die staan in beveiligde documenten die ze markeren
 Ese archivo es este mismo documento	Dat bestand is dit document zelf
-Continuo, en la misma página	Doorlopend, op dezelfde pagina
-Siguiente página par	Volgende even pagina
-Siguiente página impar	Volgende oneven pagina
-Salto de sección: página siguiente	Sectie-einde: volgende pagina
 Salto de sección continuo	Doorlopend sectie-einde
 Salto de sección en página par	Sectie-einde op even pagina
 Salto de sección en página impar	Sectie-einde op oneven pagina
@@ -6030,3 +6026,12 @@ Es la primera sección: no hay ninguna anterior	Dit is de eerste sectie: er is g
 igual que la anterior	zelfde als vorige
 sección {}	sectie {}
 Vincular a la sección anterior	Koppelen aan vorige sectie
+Opciones de interlineado…	Opties voor regelafstand…
+Estimado/a {}:	Beste {},
+Las columnas de los datos no dicen cuál es cada una: pon los campos de uno en uno	De kolommen van de gegevens zeggen niet wat ze bevatten: voeg de velden één voor één in
+Bloque de direcciones	Adresblok
+Línea de saludo	Begroetingsregel
+Márgenes moderados (1,9 cm a los lados)	Gemiddelde marges (1,9 cm aan de zijkanten)
+Modificar el estilo…	Stijl wijzigen…
+Todos los estilos	Alle stijlen
+Salto de sección en página siguiente	Sectie-einde op volgende pagina

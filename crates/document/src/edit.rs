@@ -3425,10 +3425,17 @@ impl Editor {
             // Empty, or with nothing in it that is not struck out.
             let line = self.line_of(sel.0.p);
             if line.iter().all(|p| self.struck(*p, 0)) {
-                return self.paragraphs_with(self.whole_line(&line), &ParaFormat::List(None)).map(|_| sel);
+                // From the inside of a list it goes out one level at a time, as in Word and LibreOffice.
+                let inside = self.paragraph(sel.0.p).and_then(|p| p.prop.num).is_some_and(|n| n.1 > 0);
+                let f = if inside && self.has_own_list(sel.0.p) { ParaFormat::Level(-1) } else { ParaFormat::List(None) };
+                return self.paragraphs_with(self.whole_line(&line), &f).map(|_| sel);
             }
         }
         self.split_into(sel, false)
+    }
+    /// Its list is its own, not that of its style, so its level can be changed.
+    fn has_own_list(&self, p: u32) -> bool {
+        self.root(p).find(p).and_then(|x| x.child("pPr")?.child("numPr")).is_some_and(|n| n.child("ilvl").is_some())
     }
     fn all_struck_before(&self, f: &[Font], i: u32) -> bool {
         runs(f).all(|(a, x)| x.deleted || x.len == 0 || a >= i)

@@ -108,6 +108,9 @@ pub(super) enum Am {
     // Styles panel.
     Apply(u16),
     Modify(u16),
+    /// The same for a style of the list of the bar, by its place there; with `true`, it takes the
+    /// look of the selection.
+    ShownStyle(u16, bool),
     Backspace(u16),
     NewStyle,
     Others,
@@ -440,6 +443,7 @@ impl App {
             Am::Rulers => self.writer_layout.ruler.toggle(),
             Am::Ruler(vertical) => self.ruler_press(vertical),
             Am::RulerTab => self.writer_layout.ruler.next_kind(),
+            Am::ShownStyle(i, update) => self.shown_style(i as usize, update),
             Am::Apply(_) | Am::Modify(_) | Am::Backspace(_) | Am::NewStyle | Am::Others => self.styles_cmd(a),
             Am::GoTo(_) | Am::Collapse(_) | Am::Chapter(_) | Am::ChapterLevel(_) => self.nav_cmd(a),
             Am::Focus(_) | Am::Change(..) | Am::Row(..) | Am::Pick(_) | Am::Color(..) | Am::Accept | Am::Cancel => self.dialog_cmd(a),

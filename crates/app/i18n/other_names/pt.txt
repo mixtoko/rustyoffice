@@ -72,5 +72,41 @@ Data(Group(true))	agrupar linhas; destaques; agrupar
 BordersMenu	limites das células; contornos
 Dialog(Calc(More(Show(Gridlines))))	ocultar linhas de grelha; linhas de grelha
 =writer
+MenuColor(true)	realçar; marcador fluorescente; cor de realce
+Writer(Paragraph)	avanço; avanço pendente; avanço da primeira linha; espaçamento; manter com o seguinte
+LineSpacingMenu	espaçamento duplo; espaçamento entre linhas e parágrafos
+WriterLayout(Navigator)	painel de navegação; destaques do documento; mapa do documento
+WriterLayout(Tool(Colors))	tema; temas; conjunto de estilos; formatação do documento
+WriterLayout(Contents)	índice; índice remissivo; tabela de conteúdo
+WriterLayout(FiguresIndex)	índice de ilustrações; índice de figuras
+WriterLayout(Reference)	referência cruzada
+WriterLayout(Citation)	bibliografia; apa; origens; inserir citação
+WriterLayout(Legend)	legenda; inserir legenda
+Writer(Note(false))	nota de rodapé
+Writer(Track)	registar alterações; revisão; controlo de alterações
+Writer(Compare(Combine))	intercalar documentos; combinar revisões
+WriterLayout(Protect)	restringir edição; só de leitura
+MailMerge(Open)	impressão em série; cartas modelo
+WriterLayout(PageFormat)	configurar página; estilo de página; tamanho do papel
+Ribbon(Part(Turned))	horizontal; vertical; paisagem
+WriterLayout(TurnPage)	uma página horizontal
+Writer(DifferentFirst)	primeira página diferente
+Ribbon(Part(PageNumber(true)))	números de página; numerar páginas
+Writer(SectionBreak)	nova secção; quebra manual
+WriterLayout(AutoText)	texto automático; peças rápidas; blocos modulares
+WriterLayout(Thesaurus)	sinónimos; dicionário de sinónimos
+Shared(Aloud(Read))	ler em voz alta
+WriterLayout(TabStops)	tabuladores; tabulações; caráter de preenchimento
+Letters(Dialog)	tipo de letra; formato de caracteres; espaçamento entre caracteres
+Shared(Form(Menu))	controlos de conteúdo; programador; caixa de verificação; formulário
+WriterLayout(Marks)	caracteres não imprimíveis; mostrar tudo; marcas de parágrafo
+WriterLayout(PageColorMenu)	fundo da página
+WriterLayout(Fill)	sombreado; preenchimento
+Ribbon(Part(Borders))	limites e sombreado; caixa
+TableMenu	grelha; nova tabela
+WriterLayout(TextToTable)	converter texto em tabela
+WriterLayout(WrapMenu)	moldar texto; à frente do texto; atrás do texto; em linha com o texto
+StylesMenu	galeria de estilos; título 1; cabeçalho 1
+Letters(Caps)	maiúsculas e minúsculas; tudo em maiúsculas
 =impress
 =draw

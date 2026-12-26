@@ -124,7 +124,7 @@ impl App {
             _ => None,
         }
     }
-    fn is_writer(&self) -> bool {
+    pub(super) fn is_writer(&self) -> bool {
         matches!(self.view(), Some(View::Word(v)) if v.slides.is_none())
     }
     /// Comment at the cursor.

@@ -6078,10 +6078,6 @@ Siguiente zona editable	Nächster bearbeitbarer Bereich
 Documento protegido: solo se puede cambiar lo que está marcado	Geschütztes Dokument: Nur das Markierte kann geändert werden
 No hay ninguna zona editable: las hay en documentos protegidos que las marcan	Es gibt keinen bearbeitbaren Bereich: Es gibt sie in geschützten Dokumenten, die sie markieren
 Ese archivo es este mismo documento	Diese Datei ist dieses Dokument selbst
-Continuo, en la misma página	Fortlaufend, auf derselben Seite
-Siguiente página par	Nächste gerade Seite
-Siguiente página impar	Nächste ungerade Seite
-Salto de sección: página siguiente	Abschnittsumbruch: nächste Seite
 Salto de sección continuo	Fortlaufender Abschnittsumbruch
 Salto de sección en página par	Abschnittsumbruch auf gerader Seite
 Salto de sección en página impar	Abschnittsumbruch auf ungerader Seite
@@ -6094,3 +6090,12 @@ Es la primera sección: no hay ninguna anterior	Das ist der erste Abschnitt: Es 
 igual que la anterior	wie vorheriger
 sección {}	Abschnitt {}
 Vincular a la sección anterior	Mit vorherigem Abschnitt verknüpfen
+Opciones de interlineado…	Zeilenabstandsoptionen…
+Estimado/a {}:	Sehr geehrte/r {},
+Las columnas de los datos no dicen cuál es cada una: pon los campos de uno en uno	Die Spalten der Daten sagen nicht, was sie enthalten: Fügen Sie die Felder einzeln ein
+Bloque de direcciones	Adressblock
+Línea de saludo	Grußzeile
+Márgenes moderados (1,9 cm a los lados)	Mittlere Ränder (1,9 cm an den Seiten)
+Modificar el estilo…	Formatvorlage ändern…
+Todos los estilos	Alle Formatvorlagen
+Salto de sección en página siguiente	Abschnittsumbruch auf nächster Seite

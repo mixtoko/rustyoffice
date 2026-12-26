@@ -485,3 +485,5 @@ OpenDocument (ODT)
 OpenDocument (ODS)
 OpenDocument (ODP)
 Este programa muestra el comentario con sus respuestas, pero lo que se cambie aquí se perderá al abrir el archivo con uno que las admita.
+Insertar/Salto de sección
+no frame after a jump

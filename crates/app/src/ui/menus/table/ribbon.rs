@@ -491,7 +491,7 @@ const EVERYTHING: Set = set("cinta::Más", ic::DOTS, 1, &[Big(ic::DOTS, "Más op
 
 // ---------- Writer ----------
 
-const PAGE_BREAKS: &[Entry] = &[on(Action::PageBreak), on(wr(Wr::ColumnBreak)), Bar, Named("Salto de sección: página siguiente", wr(Wr::SectionBreak)), Named("Salto de sección continuo", wr(Wr::SectionBreakOf(0))), Named("Salto de sección en página par", wr(Wr::SectionBreakOf(1))), Named("Salto de sección en página impar", wr(Wr::SectionBreakOf(2)))];
+const PAGE_BREAKS: &[Entry] = &[on(Action::PageBreak), on(wr(Wr::ColumnBreak)), Bar, Inside("Insertar/Salto de sección")];
 const NEW_TABLE: Item = Both(ic::TABLE, "Tabla", Action::TableMenu, &[on(Action::TableMenu), on(opens(Open::NewTable)), Bar, on(wl(Am::TextToTable))]);
 const INSERT_IN_WRITER: &[Set] = &[
     set("Páginas", ic::PAGE, 2, &[SmallBoth(ic::COVER, "", wt(Wt::Cover), &[on(wt(Wt::Cover)), on(wt(Wt::RemoveCover))]), Small(ic::BLANK, "", wt(Wt::BlankPage)), Small(ic::BREAK, "", Action::PageBreak)]),
@@ -562,7 +562,7 @@ const REFERENCES: &[Set] = &[
 const MAILINGS: &[Set] = &[
     set("Crear", ic::ENVELOPE, 4, &[Big(ic::ENVELOPE, "Sobre", opens(Open::Envelope)), Big(ic::LABELS, "Etiquetas", opens(Open::Labels)), Big(ic::CARD, "Tarjetas de visita", opens(Open::Cards))]),
     set("Iniciar combinación", ic::MERGE_MAIL, 6, &[Big(ic::MERGE_MAIL, "Combinar correspondencia", Action::MailMerge(mail_merge::Oc::Open)), Big(ic::RECIPIENTS, "Seleccionar destinatarios", part(Part::Recipients))]),
-    set("Campos", ic::FIELD, 5, &[Big(ic::ENTRY, "Insertar campo combinado", part(Part::Fields)), Big(ic::FIELD, "Campos", wr(Wr::FieldsMenu))]),
+    set("Campos", ic::FIELD, 5, &[Big(ic::ENTRY, "Insertar campo combinado", part(Part::Fields)), Small(ic::ENVELOPE, "Bloque de direcciones", part(Part::Address)), Small(ic::COMMENT, "Línea de saludo", part(Part::Greeting)), Big(ic::FIELD, "Campos", wr(Wr::FieldsMenu))]),
     set("Vista previa", ic::PREVIEW, 3, &[Big(ic::PREVIEW, "Vista previa", part(Part::Preview)), Small(ic::PREVIOUS, "Registro anterior", part(Part::Record(-1))), Small(ic::NEXT, "Registro siguiente", part(Part::Record(1)))]),
     set("Finalizar", ic::FINISH, 5, &[Big(ic::FINISH, "Finalizar y combinar", part(Part::Finish))]),
 ];

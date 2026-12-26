@@ -72,5 +72,41 @@ Data(Group(true))	contraer filas; esquema; agrupar
 BordersMenu	líneas de las celdas; bordes de celda
 Dialog(Calc(More(Show(Gridlines))))	quitar líneas de cuadrícula; ocultar cuadrícula
 =writer
+MenuColor(true)	resaltar; resaltado; rotulador; marcador fluorescente; subrayador
+Writer(Paragraph)	sangría; sangría francesa; sangría de primera línea; espaciado; opciones de interlineado; conservar con el siguiente; control de líneas viudas
+LineSpacingMenu	doble espacio; espacio y medio; espaciado entre líneas y párrafos; espacio sencillo
+WriterLayout(Navigator)	panel de navegación; esquema del documento; mapa del documento; ir a un título
+WriterLayout(Tool(Colors))	tema; temas; conjunto de estilos; formato del documento; variantes; fuentes del tema
+WriterLayout(Contents)	índice; índice general; índice de contenidos; sumario; tabla de contenido
+WriterLayout(FiguresIndex)	tabla de ilustraciones; índice de figuras; índice de tablas
+WriterLayout(Reference)	referencia cruzada; insertar referencia
+WriterLayout(Citation)	bibliografía; apa; fuentes bibliográficas; insertar cita
+WriterLayout(Legend)	título de imagen; insertar título; pie de foto; numerar figuras
+Writer(Note(false))	nota a pie de página; insertar nota
+Writer(Track)	control de cambios; revisión; grabar cambios; seguimiento de cambios
+Writer(Compare(Combine))	combinar revisiones; fusionar documentos; combinar documentos
+WriterLayout(Protect)	restringir edición; solo lectura; bloquear documento
+MailMerge(Open)	cartas; carta modelo; correspondencia; enviar a varias personas; asistente para combinar correspondencia
+WriterLayout(PageFormat)	configurar página; estilo de página; margen de encuadernación; tamaño del papel
+Ribbon(Part(Turned))	horizontal; apaisado; vertical; orientación de la página
+WriterLayout(TurnPage)	una página horizontal; girar solo una página
+Writer(DifferentFirst)	primera página diferente; quitar el número de la portada
+Ribbon(Part(PageNumber(true)))	numerar páginas; numeración de páginas; paginar; número de página abajo
+Writer(SectionBreak)	sección nueva; salto manual; insertar salto
+WriterLayout(AutoText)	autotexto; elementos rápidos; bloques de creación
+WriterLayout(Thesaurus)	sinónimos; diccionario de sinónimos
+Shared(Aloud(Read))	leer en voz alta; voz
+WriterLayout(TabStops)	tabulador; tabuladores; puntos de relleno; línea de puntos
+Letters(Dialog)	fuente; formato de carácter; espaciado entre caracteres; versalitas; texto oculto
+Shared(Form(Menu))	controles de contenido; programador; casilla de verificación; formulario rellenable
+WriterLayout(Marks)	caracteres no imprimibles; mostrar todo; marcas de párrafo; ver espacios
+WriterLayout(PageColorMenu)	fondo de página; color de fondo de la página
+WriterLayout(Fill)	sombreado; relleno
+Ribbon(Part(Borders))	bordes y sombreado; línea debajo del párrafo; recuadro
+TableMenu	cuadrícula; nueva tabla; dibujar tabla
+WriterLayout(TextToTable)	convertir texto en tabla
+WriterLayout(WrapMenu)	ajustar texto; delante del texto; detrás del texto; en línea con el texto; estrecho; cuadrado
+StylesMenu	galería de estilos; título 1; aplicar estilo
+Letters(Caps)	cambiar mayúsculas y minúsculas; todo en mayúsculas
 =impress
 =draw

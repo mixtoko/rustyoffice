@@ -6078,10 +6078,6 @@ Siguiente zona editable	Zone modifiable suivante
 Documento protegido: solo se puede cambiar lo que está marcado	Document protégé : seul ce qui est marqué peut être modifié
 No hay ninguna zona editable: las hay en documentos protegidos que las marcan	Il n'y a aucune zone modifiable : il y en a dans les documents protégés qui les marquent
 Ese archivo es este mismo documento	Ce fichier est ce même document
-Continuo, en la misma página	Continu, sur la même page
-Siguiente página par	Page paire suivante
-Siguiente página impar	Page impaire suivante
-Salto de sección: página siguiente	Saut de section : page suivante
 Salto de sección continuo	Saut de section continu
 Salto de sección en página par	Saut de section page paire
 Salto de sección en página impar	Saut de section page impaire
@@ -6094,3 +6090,12 @@ Es la primera sección: no hay ninguna anterior	C'est la première section : il 
 igual que la anterior	identique à la précédente
 sección {}	section {}
 Vincular a la sección anterior	Lier à la section précédente
+Opciones de interlineado…	Options d'interligne…
+Estimado/a {}:	Cher/Chère {},
+Las columnas de los datos no dicen cuál es cada una: pon los campos de uno en uno	Les noms des colonnes n'indiquent pas leur contenu : insérez les champs un à un
+Bloque de direcciones	Bloc d'adresse
+Línea de saludo	Ligne de salutation
+Márgenes moderados (1,9 cm a los lados)	Marges moyennes (1,9 cm sur les côtés)
+Modificar el estilo…	Modifier le style…
+Todos los estilos	Tous les styles
+Salto de sección en página siguiente	Saut de section page suivante

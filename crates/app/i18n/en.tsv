@@ -6080,13 +6080,9 @@ Siguiente zona editable	Next editable region
 Documento protegido: solo se puede cambiar lo que está marcado	Protected document: only what is marked can be changed
 No hay ninguna zona editable: las hay en documentos protegidos que las marcan	There are no editable regions: they are in protected documents that mark them
 Ese archivo es este mismo documento	That file is this same document
-Continuo, en la misma página	Continuous, on the same page
-Siguiente página par	Next even page
-Siguiente página impar	Next odd page
-Salto de sección: página siguiente	Section break: next page
-Salto de sección continuo	Continuous section break
-Salto de sección en página par	Even page section break
-Salto de sección en página impar	Odd page section break
+Salto de sección continuo	Continuous Section Break
+Salto de sección en página par	Even Page Section Break
+Salto de sección en página impar	Odd Page Section Break
 Encabezado de la primera página	First page header
 Pie de la primera página	First page footer
 Encabezado de las páginas pares	Even page header
@@ -6095,4 +6091,13 @@ Entra primero en el encabezado o en el pie, con un doble clic	Go into the header
 Es la primera sección: no hay ninguna anterior	This is the first section: there is none before it
 igual que la anterior	same as previous
 sección {}	section {}
-Vincular a la sección anterior	Link to previous section
+Vincular a la sección anterior	Link to Previous Section
+Opciones de interlineado…	Line spacing options…
+Estimado/a {}:	Dear {},
+Las columnas de los datos no dicen cuál es cada una: pon los campos de uno en uno	The columns of the data do not say what each one is: put the fields in one by one
+Bloque de direcciones	Address Block
+Línea de saludo	Greeting Line
+Márgenes moderados (1,9 cm a los lados)	Moderate margins (1.9 cm at the sides)
+Modificar el estilo…	Modify Style…
+Todos los estilos	All Styles
+Salto de sección en página siguiente	Next Page Section Break

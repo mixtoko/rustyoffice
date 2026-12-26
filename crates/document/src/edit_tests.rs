@@ -144,6 +144,9 @@ fn lists_styles_and_new_tables() {
     let s = e.paragraphs_with(s, &ParaFormat::Level(1)).unwrap();
     assert_eq!(e.paragraph(s.1.p).unwrap().mark.as_ref().unwrap().text, "a.");
     let s = e.split(s).unwrap();
+    // Out of the inside of the list, and then out of it.
+    let s = e.split(s).unwrap();
+    assert_eq!(e.paragraph(s.1.p).unwrap().mark.as_ref().unwrap().text, "3.");
     let s = e.split(s).unwrap();
     assert!(e.paragraph(s.1.p).unwrap().mark.is_none());
     let s = e.paragraphs_with(s, &ParaFormat::Align(Align::Center)).unwrap();
