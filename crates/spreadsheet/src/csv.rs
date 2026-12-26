@@ -1071,10 +1071,15 @@ pub fn open_reading(p: &Path) -> Result<(Workbook, Reading), Error> {
         return Err(Error::Large);
     }
     let n = p.file_stem().map_or("Datos".into(), |n| n.to_string_lossy().into_owned());
-    let (s, code, mixed) = decoded(std::fs::read(p).map_err(io)?);
+    let b = std::fs::read(p).map_err(io)?;
+    let wide = b.starts_with(&[0xFF, 0xFE]) || b.starts_with(&[0xFE, 0xFF]);
+    let (s, code, mixed) = decoded(b);
     let named = s.starts_with("sep=");
     let (l, sep, mark, looks) = read_noting(s, n, prefers_tabs(p));
-    let r = Reading::of(&l, (sep, mark, named), &looks, code, mixed);
+    let mut r = Reading::of(&l, (sep, mark, named), &looks, code, mixed);
+    if wide {
+        r.encoding = "UTF-16";
+    }
     Ok((l, r))
 }
 

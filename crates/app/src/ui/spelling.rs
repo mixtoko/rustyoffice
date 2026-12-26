@@ -137,9 +137,9 @@ impl Spelling {
 
 /// `$XDG_CONFIG_HOME/rustyoffice/ortografia`, next to the theme. In tests, none.
 fn settings() -> Option<PathBuf> {
-    if cfg!(test) {
-        return None;
-    }
+    #[cfg(test)]
+    return crate::settings::HERE.with_borrow(|d| d.as_ref().map(|d| d.join("ortografia")));
+    #[cfg(not(test))]
     ::spellcheck::Personal::default_path().map(|p| p.with_file_name("ortografia"))
 }
 /// Check while typing, autocorrection and its rules; all on unless they were turned off.
@@ -148,7 +148,7 @@ fn read_settings() -> (bool, bool, ::spellcheck::autocorrect::Options) {
     let t = settings().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
     let mut rules = ::spellcheck::autocorrect::Options::default();
     rules.read(&t);
-    (!t.lines().any(|l| l.trim() == "revisar=no"), !cfg!(test) && !t.lines().any(|l| l.trim() == "autocorreccion=no"), rules)
+    (!t.lines().any(|l| l.trim() == "revisar=no"), (!cfg!(test) || settings().is_some()) && !t.lines().any(|l| l.trim() == "autocorreccion=no"), rules)
 }
 
 /// What is checked besides the usual: nothing unless it was asked for.

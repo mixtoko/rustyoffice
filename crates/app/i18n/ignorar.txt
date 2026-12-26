@@ -516,3 +516,6 @@ O comité reuniuse o martes para falar dos plans da nova escola, e os membros ac
 Batzordea asteartean bildu zen eskola berriaren planez hitz egiteko, eta kideek erabaki zuten hobe dela itxarotea, baina ez dute data bat jarri eta hori ere egin behar da.
 Het comité kwam dinsdag bijeen om over de plannen voor de nieuwe school te praten, en de leden vonden dat het beter is om te wachten tot het einde van de maand.
 Komitet spotkał się we wtorek, aby porozmawiać o planach nowej szkoły, i członkowie uznali, że nie jest to dobry moment i że lepiej poczekać do końca miesiąca na decyzję.
+Eye(
+Object(Pane)
+Object(Properties)

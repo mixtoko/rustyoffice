@@ -217,10 +217,40 @@ pub(crate) fn simple_target(r: &ActionRequest) -> Option<(f32, f32)> {
     SIMPLE.with(|s| s.borrow().get(&r.target_node).map(|c| centre(*c)))
 }
 
+/// What a screen reader is not told of what was painted last: buttons without a name, and texts at these places.
+#[cfg(test)]
+pub(super) fn untold(app: &mut App, painted: &[(f32, f32, String)]) -> Vec<(&'static str, String)> {
+    let (aw, ah, _) = NOTES.with(|n| n.borrow().size);
+    let said: Vec<(f32, String)> = NOTES.with(|n| n.borrow().texts.iter().map(|t| (t.rect[0], t.s.clone())).chain(n.borrow().fields.iter().map(|f| (f.0[0], f.1.clone()))).collect());
+    let menu = app.prompt.is_some() || app.menu.is_some();
+    app.access_tree();
+    let told: Vec<Rect> = app.access.targets.values().map(|t| match t {
+        Target::Area(r) | Target::Field(_, r) | Target::Doc(r) => *r,
+    }).collect();
+    // Of the drawings: the sign of a formula, the sample of the hyphens and the series of a chart being made.
+    let drawing = |s: &str| ["fx", "ab"].contains(&s) || s.starts_with("Serie ") || s.starts_with("Seria ");
+    // Those of the picture of a button are known by its name.
+    let texts = painted.iter().filter(|(x, y, _)| !told.iter().any(|r| crate::inside(*r, *x + 1., *y - 3.))).filter(|(x, _, s)| !symbolic(s) && !drawing(s) && !said.iter().any(|(a, t)| (a - x).abs() < 40. && (t == s || t.contains(s.trim_end_matches('…')))));
+    let mut v: Vec<(&'static str, String)> = texts.map(|(x, y, s)| ("text not told", format!("{s:?} at {x:.0},{y:.0}"))).collect();
+    // A question and a menu are told from what they are made of, not from their buttons.
+    if menu {
+        return v;
+    }
+    let mut seen: Vec<Action> = vec![];
+    for (r, a) in app.areas.iter().filter(|z| !ignored(z.1)) {
+        let backdrop = r[0] <= 0. && r[1] <= 0. && r[2] >= aw && r[3] >= ah;
+        if !backdrop && !seen.contains(a) && !told.contains(r) {
+            v.push(("button without a name", format!("{a:?} {r:?}")));
+        }
+        seen.push(*a);
+    }
+    v
+}
+
 /// Areas that are not controls: the backdrops of dialogs and menus, the scroll bars.
 fn ignored(a: Action) -> bool {
     // The arrows of a number are its own up and down.
-    matches!(a, Action::Bar(_) | Action::CloseMenu | Action::MenuOff | Action::Side(SideAct::Spin(..))) || format!("{a:?}").contains("Nothing")
+    matches!(a, Action::Bar(_) | Action::CloseMenu | Action::MenuOff | Action::Side(SideAct::Spin(..)) | Action::Shared(shared::Cmd::Divider)) || format!("{a:?}").contains("Nothing")
 }
 /// What a button is called: its tooltip, or what it does when it shows only a symbol.
 pub(super) fn tooltip(a: Action) -> &'static str {
@@ -236,6 +266,7 @@ pub(super) fn tooltip(a: Action) -> &'static str {
         Action::Shared(shared::Cmd::Aloud(o)) => shared::aloud::help(o),
         Action::Close(_) => "Cerrar",
         Action::CloseSearch => "Cerrar la búsqueda",
+        Action::Help(help::Ay::Warning(crate::support::Piece::Close)) => "Cerrar",
         Action::Next(1) => "Siguiente",
         Action::Next(_) => "Anterior",
         Action::Zoom(1) => "Ampliar",
@@ -262,6 +293,34 @@ fn label_for(notes: &Notes, texts: &[usize], r: Rect) -> Option<usize> {
         let d = notes.texts[t].rect;
         d[1] + d[3] <= r[1] + 2. && d[1] + d[3] > r[1] - 30. && d[0] < r[0] + r[2] && d[0] + d[2] > r[0]
     }).last())
+}
+/// What a button without any text is called: one that is a picture, a colour or a box to drop things in.
+fn shown_only(a: Action, r: Rect, notes: &Notes, texts: &[usize]) -> String {
+    let said = match a {
+        Action::Herr(tools::Hr::Character(c)) => return c.to_string(),
+        Action::EquationPiece(i) => return equation::piece(i).into(),
+        Action::Common(common::Op::Builtin(i)) => crate::templates::BUILTIN.get(i as usize).map_or("", |p| p.name),
+        Action::Dialog(dialog::Act::Open(dialog::Open::FunctionWizard)) => "Asistente de funciones",
+        Action::Dialog(dialog::Act::Board) => "Vista previa",
+        Action::Dialog(dialog::Act::Palette(_) | dialog::Act::Combo(..)) | Action::Data(_) => match label_for(notes, texts, r) {
+            Some(t) => return plain(&notes.texts[t].s),
+            None if matches!(a, Action::Dialog(dialog::Act::Combo(_, picker::Kind::Font))) => "Fuente",
+            None => "",
+        },
+        Action::Ribbon(ribbon::Op::Fold) => "Contraer la cinta",
+        Action::Shared(shared::Cmd::Palette) => "Buscar una orden",
+        Action::Shared(shared::Cmd::FullScreen) => "Salir de pantalla completa",
+        Action::PrintDialog(print::Press::Nearer) => "Ampliar",
+        Action::Picker(picker::Op::Spectrum) => "Color",
+        // The cross of a panel does what its order does.
+        Action::Spell(_) | Action::WriterLayout(_) => "Cerrar",
+        a => match format!("{a:?}") {
+            a if a.contains("Eye(") => "Mostrar u ocultar",
+            a if a.contains("Object(Properties)") || a.contains("Object(Pane)") => "Cerrar",
+            _ => "",
+        },
+    };
+    crate::lang::tr(said).into()
 }
 /// Buttons that stay pressed while what they do is on.
 fn toggles(a: Action) -> bool {
@@ -485,7 +544,7 @@ impl App {
                         n.set_has_popup(if c.kind == dialog::Ctl::Combo { HasPopup::Listbox } else { HasPopup::Dialog });
                         if let Some(t) = label_for(notes, &l.texts, r) {
                             let current = n.label().unwrap_or_default().to_string();
-                            n.set_label(if current.is_empty() { plain(&notes.texts[t].s) } else { format!("{}: {current}", plain(&notes.texts[t].s)) });
+                            n.set_label(if current.is_empty() || current == plain(&notes.texts[t].s) { plain(&notes.texts[t].s) } else { format!("{}: {current}", plain(&notes.texts[t].s)) });
                         }
                     }
                     (dialog::Ctl::List, Action::Dialog(dialog::Act::Choose(_, o))) => {
@@ -685,6 +744,7 @@ impl App {
             Action::Ribbon(ribbon::Op::Style(i)) if name.is_empty() => self.ribbon_style(i as usize),
             _ => name,
         };
+        let name = if name.is_empty() { shown_only(a, r, notes, texts) } else { name };
         if name.is_empty() {
             return None;
         }

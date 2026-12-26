@@ -1926,7 +1926,7 @@ Exportar la selección como PNG…	Exporta la selecció com a PNG…
 Exportar la selección como SVG…	Exporta la selecció com a SVG…
 Ajustar a las formas	Ajusta a les formes
 Reglas	Regles
-Insertado; {} elementos del SVG (textos, imágenes…) no se han podido importar	S'ha inserit; {} elements de l'SVG (textos, imatges…) no s'han pogut importar
+Insertado; {} elementos del SVG (imágenes…) no se han podido importar	S'ha inserit; {} elements de l'SVG (imatges…) no s'han pogut importar
 el SVG es demasiado grande	l'SVG és massa gran
 Al hacer clic	En fer clic
 Con la anterior	Amb l'anterior
@@ -6056,7 +6056,7 @@ Grabación borrada de 1 diapositiva	Gravació esborrada de 1 diapositiva
 Tiempos guardados en 1 diapositiva	S'han desat els cronometratges a 1 diapositiva
 1 celda con datos en esta	1 cel·la amb dades en aquest
 Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Inserit; ací no es veu 1 element de l'SVG (textos, imatges…), que es conserva al fitxer
-Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar	S'ha inserit; 1 element de l'SVG (textos, imatges…) no s'ha pogut importar
+Insertado; 1 elemento del SVG (imágenes…) no se ha podido importar	S'ha inserit; 1 element de l'SVG (imatges…) no s'ha pogut importar
 1 fila cumple las condiciones	1 fila compleix les condicions
 1 fila cumple los criterios	1 fila compleix els criteris
 PDF de 1 página guardado en {}	S'ha desat un PDF d'1 pàgina a {}

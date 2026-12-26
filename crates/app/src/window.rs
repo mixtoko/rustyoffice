@@ -633,7 +633,7 @@ impl<P: Screen> Frame<P> {
                 std::thread::spawn(move || {
                     let mut d = crate::outside::FileDialog::new().set_title(crate::lang::tr(if pdf { "Exportar a PDF" } else { "Guardar como" })).set_file_name(crate::platform::rules::file_name(&name, cfg!(windows)));
                     let ext = name.rsplit_once('.').map_or("", |x| x.1).to_string();
-                    let filters = crate::save_filters::of(&ext);
+                    let filters = if matches!(purpose, crate::ui::SavePurpose::Plain) && !pdf { crate::save_filters::with_pdf(&ext) } else { crate::save_filters::of(&ext) };
                     if !filters.iter().any(|f| f.1.contains(&ext.as_str())) {
                         d = d.add_filter(crate::lang::tr("Mismo formato"), &[ext]);
                     }

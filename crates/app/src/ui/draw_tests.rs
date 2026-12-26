@@ -337,7 +337,7 @@ fn svg_files_come_in_as_editable_shapes() {
     let mut b = drawing();
     let tmp = testdir::TempDir::new("draw-svg");
     let r = tmp.join("shapes.svg");
-    std::fs::write(&r, br##"<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="1000"><rect width="1000" height="1000" fill="#336699"/><circle cx="3500" cy="500" r="500" fill="none" stroke="red"/><text>t</text></svg>"##).unwrap();
+    std::fs::write(&r, br##"<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="1000"><rect width="1000" height="1000" fill="#336699"/><circle cx="3500" cy="500" r="500" fill="none" stroke="red"/><text x="1200" y="500" font-size="200">Solar</text><image width="9" height="9"/></svg>"##).unwrap();
     let id = b.app.tabs[0].id;
     let Some(WindowCommand::Image(t)) = b.app.make(Action::Image) else { panic!("asks for a file") };
     assert_eq!(t, id);
@@ -345,12 +345,14 @@ fn svg_files_come_in_as_editable_shapes() {
     std::fs::remove_file(&r).unwrap();
     b.paint();
     let sel = vd(&mut b).sel.clone();
-    assert_eq!(sel.len(), 2, "both shapes, chosen");
+    assert_eq!(sel.len(), 3, "the shapes and the text, chosen");
     let s = slide(&mut b);
     assert_eq!(s.matches("<a:custGeom>").count(), 2, "{s}");
     assert!(s.contains("336699") && s.contains("FF0000"));
-    // Shrunk to fit the page, and centred.
+    // Shrunk to fit the page, and centred; the letters too.
     let (sw, sh) = vd(&mut b).sizes();
+    let size: f32 = s.split("<a:t>Solar").next().unwrap().rsplit("sz=\"").next().unwrap().split('"').next().unwrap().parse().unwrap();
+    assert!((size / 100. - 200. * sw * 0.9 / 4000.).abs() < 0.1, "{size} {sw}");
     let bboxes: Vec<[f32; 4]> = sel.iter().map(|i| vd(&mut b).shape(*i).unwrap().bbox).collect();
     let (x0, x1) = (bboxes.iter().map(|c| c[0]).fold(f32::MAX, f32::min), bboxes.iter().map(|c| c[0] + c[2]).fold(f32::MIN, f32::max));
     assert!((x1 - x0 - sw * 0.9).abs() < 1. && ((x0 + x1) / 2. - sw / 2.).abs() < 1., "{bboxes:?} {sw}x{sh}");

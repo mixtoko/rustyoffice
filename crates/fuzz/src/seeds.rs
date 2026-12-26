@@ -145,6 +145,7 @@ pub fn svg() -> Vec<Vec<u8>> {
     vec![
         include_bytes!("../seeds/shapes.svg").to_vec(),
         include_bytes!("../seeds/paths.svg").to_vec(),
+        br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><style>.t{font-family:Liberation Serif;font-size:1.2em}</style><text class="t" x="100" y="20" text-anchor="middle" text-decoration="underline">Solar <tspan font-weight="bold" font-style="italic" fill="red" dy="-.3em">wind</tspan> and<tspan x="100" dy="1.5em" xml:space="preserve">  two  </tspan></text><text transform="rotate(-90 20 50) scale(2)" x="20 30" y="50" font-size="50%" fill="none" stroke="blue" opacity=".5">Up</text></svg>"##.to_vec(),
         br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5 -5 10 10"><g transform="rotate(45)"><g transform="scale(2 .5)"><rect x="-1" y="-1" width="2" height="2" style="fill:red;stroke:#000;stroke-width:.1"/></g></g><circle r="3" fill="none" stroke="blue"/></svg>"#.to_vec(),
         br#"<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd"><svg:svg xmlns:svg="http://www.w3.org/2000/svg" width="3in" height="2cm"><svg:path d="M0 0 A1 1 0 0 0 0 0 a0 0 0 1 1 5 5"/><svg:polygon points="1 2 3"/></svg:svg>"#.to_vec(),
     ]

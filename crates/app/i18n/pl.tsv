@@ -1886,7 +1886,7 @@ Exportar la selección como PNG…	Eksportuj zaznaczenie jako PNG…
 Exportar la selección como SVG…	Eksportuj zaznaczenie jako SVG…
 Ajustar a las formas	Przyciągaj do kształtów
 Reglas	Linijki
-Insertado; {} elementos del SVG (textos, imágenes…) no se han podido importar	Wstawiono; elementy SVG (teksty, obrazy…), których nie udało się zaimportować: {}
+Insertado; {} elementos del SVG (imágenes…) no se han podido importar	Wstawiono; elementy SVG (obrazy…), których nie udało się zaimportować: {}
 el SVG es demasiado grande	plik SVG jest za duży
 Al hacer clic	Po kliknięciu
 Con la anterior	Z poprzednią
@@ -5992,7 +5992,7 @@ Grabación borrada de 1 diapositiva	Nagranie usunięte ze slajdów: 1
 Tiempos guardados en 1 diapositiva	Slajdy z zapisanymi czasami: 1
 1 celda con datos en esta	komórki z danymi w tym arkuszu: 1
 Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Wstawiono; niewidoczne tutaj elementy SVG (teksty, obrazy…): 1, są one zachowane w pliku
-Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar	Wstawiono; elementy SVG (teksty, obrazy…), których nie udało się zaimportować: 1
+Insertado; 1 elemento del SVG (imágenes…) no se ha podido importar	Wstawiono; elementy SVG (obrazy…), których nie udało się zaimportować: 1
 1 fila cumple las condiciones	Liczba wierszy spełniających warunki: 1
 1 fila cumple los criterios	Wiersze spełniające kryteria: 1
 PDF de 1 página guardado en {}	Plik PDF (strony: 1) zapisano w {}

@@ -1926,7 +1926,7 @@ Exportar la selección como PNG…	Esporta la selezione come PNG…
 Exportar la selección como SVG…	Esporta la selezione come SVG…
 Ajustar a las formas	Cattura alle forme
 Reglas	Righelli
-Insertado; {} elementos del SVG (textos, imágenes…) no se han podido importar	Inserito; {} elementi dell'SVG (testi, immagini…) non sono stati importati
+Insertado; {} elementos del SVG (imágenes…) no se han podido importar	Inserito; {} elementi dell'SVG (immagini…) non sono stati importati
 el SVG es demasiado grande	l'SVG è troppo grande
 Al hacer clic	Al clic
 Con la anterior	Con precedente
@@ -6056,7 +6056,7 @@ Grabación borrada de 1 diapositiva	Registrazione cancellata da 1 diapositiva
 Tiempos guardados en 1 diapositiva	Tempi salvati in 1 diapositiva
 1 celda con datos en esta	1 cella con dati in questo
 Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Inserito; 1 elemento dell'SVG (testi, immagini…) non si vede qui, ma resta nel file
-Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar	Inserito; 1 elemento dell'SVG (testi, immagini…) non è stato importato
+Insertado; 1 elemento del SVG (imágenes…) no se ha podido importar	Inserito; 1 elemento dell'SVG (immagini…) non è stato importato
 1 fila cumple las condiciones	1 riga soddisfa le condizioni
 1 fila cumple los criterios	1 riga soddisfa i criteri
 PDF de 1 página guardado en {}	PDF di 1 pagina salvato in {}

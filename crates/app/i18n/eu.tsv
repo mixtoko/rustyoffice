@@ -1886,7 +1886,7 @@ Exportar la selección como PNG…	Esportatu hautapena PNG gisa…
 Exportar la selección como SVG…	Esportatu hautapena SVG gisa…
 Ajustar a las formas	Atxiki formei
 Reglas	Erregelak
-Insertado; {} elementos del SVG (textos, imágenes…) no se han podido importar	Txertatuta; SVGko {} elementu (testuak, irudiak…) ezin izan dira inportatu
+Insertado; {} elementos del SVG (imágenes…) no se han podido importar	Txertatuta; SVGko {} elementu (irudiak…) ezin izan dira inportatu
 el SVG es demasiado grande	SVGa handiegia da
 Al hacer clic	Klik egitean
 Con la anterior	Aurrekoarekin
@@ -5992,7 +5992,7 @@ Grabación borrada de 1 diapositiva	Grabazioa ezabatuta diapositiba batean
 Tiempos guardados en 1 diapositiva	Denborak diapositiba batean gorde dira
 1 celda con datos en esta	Gelaxka 1 datuekin honetan
 Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Txertatuta; SVGko elementu 1 (testuak, irudiak…) ez da hemen ikusten, baina fitxategian gordetzen da
-Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar	Txertatuta; SVGko elementu 1 (testuak, irudiak…) ezin izan da inportatu
+Insertado; 1 elemento del SVG (imágenes…) no se ha podido importar	Txertatuta; SVGko elementu 1 (irudiak…) ezin izan da inportatu
 1 fila cumple las condiciones	Errenkada batek betetzen ditu baldintzak
 1 fila cumple los criterios	Errenkada batek betetzen ditu irizpideak
 PDF de 1 página guardado en {}	Orri bateko PDFa hemen gorde da: {}

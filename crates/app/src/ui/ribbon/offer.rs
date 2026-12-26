@@ -21,7 +21,7 @@ pub fn read_settings(a: &crate::settings::Settings) {
     PENDING.store(ask, Relaxed);
 }
 /// Which interface there was, and whether it has to be asked.
-pub(super) fn at_start(a: &crate::settings::Settings) -> (u8, bool) {
+pub(in crate::ui) fn at_start(a: &crate::settings::Settings) -> (u8, bool) {
     (written(a), a.value(KEY).is_none() && a.value(ASKED).is_none())
 }
 /// For `--screenshot`, which reads no settings.

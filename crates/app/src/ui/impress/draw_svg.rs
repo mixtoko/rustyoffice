@@ -25,7 +25,10 @@ impl App {
     }
     /// The shapes of an SVG, as one with a name if `whole` gives it.
     pub(in crate::ui) fn put_svg(&mut self, read: Result<Vec<u8>, String>, at: Option<(f32, f32)>, whole: Option<String>) {
-        let r = read.and_then(|b| odf::slides::svg_import::import(&b)).and_then(|im| Ok((odf::slides::to_pptx(&im.odg).map_err(|e| e.to_string())?.bytes, im.skipped)));
+        // In pixels, no larger than 90 % of the page.
+        let most = self.slides().map(|v| v.sizes()).map(|(w, h)| (w as f64 * 0.9 / 0.75, h as f64 * 0.9 / 0.75));
+        let fonts = &mut self.fonts;
+        let r = read.and_then(|b| odf::slides::svg_import::import(&b, fonts, most)).and_then(|im| Ok((odf::slides::to_pptx(&im.odg).map_err(|e| e.to_string())?.bytes, im.skipped)));
         let (pptx, skipped) = match r {
             Ok(x) => x,
             Err(e) => {
@@ -59,8 +62,8 @@ impl App {
         });
         if done.is_some() && skipped > 0 {
             self.notify(match skipped {
-                1 => "Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar".into(),
-                n => trf!("Insertado; {} elementos del SVG (textos, imágenes…) no se han podido importar", n),
+                1 => "Insertado; 1 elemento del SVG (imágenes…) no se ha podido importar".into(),
+                n => trf!("Insertado; {} elementos del SVG (imágenes…) no se han podido importar", n),
             });
         }
     }

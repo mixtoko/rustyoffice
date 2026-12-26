@@ -1926,7 +1926,7 @@ Exportar la selección como PNG…	Auswahl als PNG exportieren…
 Exportar la selección como SVG…	Auswahl als SVG exportieren…
 Ajustar a las formas	An Formen fangen
 Reglas	Lineale
-Insertado; {} elementos del SVG (textos, imágenes…) no se han podido importar	Eingefügt; {} SVG-Elemente (Texte, Bilder…) konnten nicht importiert werden
+Insertado; {} elementos del SVG (imágenes…) no se han podido importar	Eingefügt; {} SVG-Elemente (Bilder…) konnten nicht importiert werden
 el SVG es demasiado grande	die SVG-Datei ist zu groß
 Al hacer clic	Beim Klicken
 Con la anterior	Mit Vorheriger
@@ -6056,7 +6056,7 @@ Grabación borrada de 1 diapositiva	Aufzeichnung auf 1 Folie gelöscht
 Tiempos guardados en 1 diapositiva	Zeiten auf 1 Folie gespeichert
 1 celda con datos en esta	1 Zelle mit Daten in dieser
 Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Eingefügt; 1 SVG-Element (Texte, Bilder…) wird hier nicht angezeigt, bleibt aber in der Datei erhalten
-Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar	Eingefügt; 1 SVG-Element (Texte, Bilder…) konnte nicht importiert werden
+Insertado; 1 elemento del SVG (imágenes…) no se ha podido importar	Eingefügt; 1 SVG-Element (Bilder…) konnte nicht importiert werden
 1 fila cumple las condiciones	1 Zeile erfüllt die Bedingungen
 1 fila cumple los criterios	1 Zeile erfüllt die Kriterien
 PDF de 1 página guardado en {}	PDF mit 1 Seite gespeichert in {}
