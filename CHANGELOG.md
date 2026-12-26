@@ -7,6 +7,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Added
 - RustyWriter: "-->", "==>", "<--" and "<==" become arrows as they are typed. Undo gives them back, and it can be turned off in AutoCorrect.
 - RustyWriter: the spaces are put right around a word that is cut, pasted or dragged, with its option in AutoCorrect.
+- RustyWriter: the layout tab of the tables aligns the text of the cells: left, center and right, and top, middle and bottom.
 - **RustyWriter: a picture is cropped with the mouse**, as in RustyImpress: its handles hide the sides and dragging inside moves the picture behind its frame. Crop by % asks for the numbers.
 - RustyWriter: a cross-reference can point at a bookmark, by its text or its page.
 - RustyWriter: Text Highlight Color, in Home, has its name and its sign, and Repeat Header Rows is in the layout tab of the tables.
@@ -86,6 +87,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in a table, Formula proposes to add up what is on its left when there is nothing above, as Word does.
 
 ### Fixed
+- RustyWriter: a word with a text box or a shape anchored in the middle is not marked as misspelled, neither when it is placed nor when the document is opened again, and writing over the word leaves the box.
+- A double click, and Ctrl+Shift with the arrows, choose the word alone, without the comma or the bracket next to it, in the texts, the slides, the shapes and the boxes to type in.
+- RustyWriter: deleting a whole word takes the space that is left over, as cutting it does.
+- RustyWriter: the first footer or header made in a later section is linked to the one before, as in Word. Unlinked, the number of the page goes from that section on and not to the cover.
+- RustyWriter: a page or section break shows the page that begins, and not only its edge.
+- RustyWriter: the line under a misspelled word is next to its letters with any line spacing.
+- RustyWriter: the gallery of styles shows how they look as soon as a document is opened, and not after the first change.
+- What the bar says begins with a capital, such as "The document is protected".
 - Preferences: choosing the language of the interface shows at once the units that come with it, if nobody chose others.
 - RustyWriter: a text box drawn higher than its text keeps its height when the DOCX is opened in LibreOffice, which shrank it.
 - RustyWriter: More Borders, in the list of the borders, opens the dialog in its page.
@@ -183,7 +192,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: a section break leaves the header in the section where it was**, and the new one goes on with it. It went to the last section, and the first one was left without any.
   Deleting a section break no longer loses the header of the text before it.
 - RustyWriter: a double click on the header of a page edits that of its section, not that of the section of the cursor; and "Different First Page" is about the section in sight.
-- RustyWriter: a text box or a shape anchored in the middle of a word no longer cuts it in two at the end of a line, nor marks it as misspelled.
+- RustyWriter: a text box or a shape anchored in the middle of a word no longer cuts it in two at the end of a line.
 - RustyWriter: in a protected form that has just been opened, Tab goes to the first field and what is typed is written in it. It asked for a click first.
 - RustyWriter: in a low window, the mail merge panel no longer goes over the status bar.
 

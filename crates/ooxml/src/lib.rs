@@ -56,6 +56,7 @@ pub mod text_edit;
 mod text_language;
 pub mod remarks;
 pub mod when;
+pub mod word_ends;
 mod words;
 pub mod diagram;
 pub mod dos;

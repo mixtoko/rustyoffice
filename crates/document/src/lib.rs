@@ -1222,6 +1222,8 @@ pub struct Opening {
     pub editable: bool,
     /// Name of the style of the first paragraph, as `edit::StyleName` has it, and whether it is the document's own.
     pub style: (String, bool),
+    /// The first styles that `edit::Editor::style_names` lists, with their letters.
+    pub styles: Vec<(&'static str, PropC)>,
 }
 /// The first paragraph of the text, also if it is in a table.
 pub fn first_paragraph(b: &mut [Block]) -> Option<&mut Paragraph> {

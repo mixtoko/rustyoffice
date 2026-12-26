@@ -1933,6 +1933,7 @@ impl Document {
     }
     pub(crate) fn read_inside(q: &mut Package, part: &str, n: &Node, images: &mut Images, extra: &Parts, among: Among) -> Result<Document, Error> {
         let (mut spans, mut vml_types, mut within) = (None, Default::default(), None);
+        let outer = matches!(among, Among::None);
         match among {
             Among::None => {}
             Among::Alone(s, t) => (spans, vml_types) = (Some(s), t),
@@ -2158,6 +2159,8 @@ impl Document {
         d.opening = crate::Opening {
             editable: aj.as_deref().and_then(crate::edit::protection_of).is_none_or(|p| matches!(p.allows, ooxml::protection::Allows::Tracked | ooxml::protection::Allows::Forms)),
             style: d.sections.iter_mut().find(|s| !s.blocks.is_empty()).and_then(|s| crate::first_paragraph(&mut s.blocks)).map(|p| crate::edit::shown_style(est.as_deref(), &p.prop.style)).unwrap_or_default(),
+            // Not again for what is read inside of an open document.
+            styles: if outer { crate::edit::first_styles(est.as_deref(), &mut l.e, 8) } else { vec![] },
         };
         d.warnings = l.warnings.into_iter().collect();
         if l.q.cut {

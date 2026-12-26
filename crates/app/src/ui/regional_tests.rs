@@ -80,7 +80,7 @@ fn typed_and_shown_in_english() {
     take_drawn();
     b.paint();
     let d = take_drawn();
-    assert!(d.iter().any(|x| x.contains("there is no function called SUMA")), "{d:?}");
+    assert!(d.iter().any(|x| x.contains("There is no function called SUMA")), "{d:?}");
     b.key(Key::Esc, false);
     // Ctrl+; writes today as the locale writes dates.
     go_to(&mut b, "D1");

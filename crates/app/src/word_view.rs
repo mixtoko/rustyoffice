@@ -98,6 +98,8 @@ pub struct WordView {
     multi: multi::Multi,
     /// The cursor of a document just opened.
     opening: Option<Box<opening::Opening>>,
+    /// The styles for the gallery until there is an editor, by their names in Spanish.
+    pub first_looks: Vec<(&'static str, document::PropC)>,
     tracks: bool,
     /// Being read, or opened only to read.
     pub locked: bool,
@@ -437,15 +439,28 @@ impl WordView {
             return;
         }
         let v = &self.pages[p.page_idx].texts;
+        let space = |t: &PageText| !t.floats() && t.shape.text.chars().all(char::is_whitespace);
+        let joined = |i: usize| v[i].following == After::Nothing && !space(&v[i]) && !space(&v[i + 1]);
         let (mut a, mut b) = (p.txt, p.txt);
-        let es = |t: &PageText| t.shape.text.chars().all(|c| c.is_whitespace());
-        while a > 0 && v[a - 1].following == After::Nothing && !es(&v[a - 1]) && !es(&v[a]) {
+        while a > 0 && joined(a - 1) {
             a -= 1;
         }
-        while b + 1 < v.len() && v[b].following == After::Nothing && !es(&v[b + 1]) && !es(&v[b]) {
+        while b + 1 < v.len() && joined(b) {
             b += 1;
         }
-        self.sel = Some((Pos { txt: a, byte: 0, ..p }, Pos { txt: b, byte: v[b].shape.text.len(), ..p }));
+        // Of what is between two spaces, the word that was clicked: without the signs around it.
+        let long = |t: &PageText| t.shape.text.len();
+        let all: String = v[a..=b].iter().map(|t| &*t.shape.text).collect();
+        let (from, until) = ooxml::word_ends::word_at(&all, v[a..p.txt].iter().map(long).sum::<usize>() + p.byte.min(long(&v[p.txt])));
+        let place = |at: usize, end: bool| {
+            let (mut txt, mut left) = (a, at);
+            while txt < b && (left > long(&v[txt]) || !end && left == long(&v[txt])) {
+                left -= long(&v[txt]);
+                txt += 1;
+            }
+            Pos { txt, byte: left.min(long(&v[txt])), ..p }
+        };
+        self.sel = Some((place(from, false), place(until, true)));
     }
     /// The ends of the paragraph in its page.
     fn whole_paragraph(&self, p: Pos) -> (Pos, Pos) {

@@ -356,6 +356,17 @@ pub fn message(s: &str) -> Cow<'_, str> {
         l => message_in(l, s, 0),
     }
 }
+/// The same where it stands alone: with its capital, which those that go inside others do not have.
+/// The name of a file at the beginning stays as it is.
+pub fn sentence(s: &str) -> String {
+    let s = message(s);
+    let word = s.split_whitespace().next().unwrap_or("").trim_end_matches([',', '.', ':', ';']);
+    if word.contains(|c: char| !c.is_alphabetic() && c != '-') {
+        return s.into_owned();
+    }
+    let mut c = s.chars();
+    c.next().map(|x| x.to_uppercase().chain(c).collect()).unwrap_or_default()
+}
 fn message_in(l: Lang, s: &str, depth: u8) -> Cow<'_, str> {
     // The Spanish messages with data inside, a zero after each one.
     static TEMPLATES: OnceLock<String> = OnceLock::new();

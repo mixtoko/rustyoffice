@@ -488,14 +488,14 @@ pub fn check_page(g: &Page, r: &mut SpellService, selected: Option<&str>, usual:
         chunks.clear();
     };
     for (q, t) in g.texts.iter().enumerate() {
-        // Fields, objects and marks split words.
-        if t.source.fixed {
+        // Fields, objects and marks split words, but what floats is not in the line.
+        if t.source.fixed && !t.floats() {
             release(&mut strip, &mut chunks, cut);
             cut = false;
             continue;
         }
         // The words around a deleted piece are read as they will be without it.
-        if t.source.lang != lang::NO_PROOFING {
+        if t.source.lang != lang::NO_PROOFING && !t.source.fixed {
             chunks.push((strip.len(), q));
             strip.push_str(&t.shape.text);
         }
@@ -605,10 +605,21 @@ pub fn paint_in(er: &mut Misspellings, i: usize, g: &Page, skip: &dyn Fn(&Misspe
         }
         for (q, x0, x1) in misspelling_spans(g, x) {
             let t = &g.texts[q];
-            // Below the baseline, which sits a quarter of the font size above the bottom edge.
-            put(q, t.over(wavy(x0, x1, t.y + t.h - t.size * 0.1, 1. / k)));
+            put(q, t.over(wavy(x0, x1, under_letters(g, t), 1. / k)));
         }
     }
+}
+/// Where the line under a word goes. Below the baseline, which sits a quarter of the font size above the bottom
+/// edge if the line is only as high as its letters; with more line spacing, or other letters in it, that of the letters.
+fn under_letters(g: &Page, t: &layout::PageText) -> f32 {
+    let own = t.shape.faces.first().map_or(f32::MAX, |f| f.height() * t.size);
+    let drawn = |c: &Command| match c {
+        Command::Text { x, y, shape, .. } if Arc::ptr_eq(shape, &t.shape) && (x - t.x).abs() < 0.1 && (t.y..=t.y + t.h).contains(y) => Some(y + t.size * 0.15),
+        _ => None,
+    };
+    let higher = (t.h - own).abs() > t.size * 0.05;
+    let base = if higher { g.commands.iter().find_map(drawn) } else { None };
+    base.unwrap_or(t.y + t.h - t.size * 0.1)
 }
 /// Pieces of a misspelled word on its page: text, and where it starts and ends.
 pub fn misspelling_spans(g: &Page, x: &Misspelling) -> Vec<(usize, f32, f32)> {
@@ -708,6 +719,9 @@ impl WordView {
             first &= !chunks.is_empty() || !x.source.fixed;
             if is_struck(x) {
                 chunks.push((s.len(), q));
+                continue;
+            }
+            if x.floats() {
                 continue;
             }
             if x.source.fixed {

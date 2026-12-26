@@ -55,7 +55,7 @@ pub use changes::now;
 pub use change_list::{ChangeKind, ChangeOf, ListedChange, MAX_LISTED};
 mod outline;
 mod doc_styles;
-pub(crate) use doc_styles::shown_style;
+pub(crate) use doc_styles::{first_styles, shown_style};
 mod ranges;
 mod redact_marks;
 pub use redact_marks::MAX_PLACES as MAX_REDACTIONS;
@@ -99,6 +99,8 @@ pub use theme_edit::ColorsAndFonts;
 mod alpha_index;
 mod guard;
 mod open_zones;
+#[cfg(test)]
+mod word_tests;
 #[cfg(test)]
 mod open_zones_tests;
 #[cfg(test)]
@@ -3197,12 +3199,21 @@ impl Editor {
         }
         self.step(s, false, |e| e.delete_tracked(s).map(|x| (x.1, x.1)))
     }
+    /// One of several of a paragraph, from the last one to the first.
+    fn delete_piece(&mut self, r: Selection) -> R<TextPos> {
+        let at = self.delete_sel(r)?;
+        self.reread()?;
+        Ok(at)
+    }
     pub fn delete(&mut self, s: Selection) -> R<Selection> {
         if let Some(r) = self.type_in_form(s, "") {
             return r;
         }
         if let Some(s) = self.emptied(s)? {
             return Ok(s);
+        }
+        if let Some(v) = self.around_floats(s) {
+            return self.step(s, false, |e| v.iter().rev().try_fold(s.0, |_, r| e.delete_piece(*r)).map(|x| (x, x)));
         }
         self.step(s, false, |e| e.delete_sel(s).map(|x| (x, x)))
     }
@@ -3310,6 +3321,14 @@ impl Editor {
         }
         if self.ranges_of(sel).is_some() {
             return self.as_one(|e| e.emptied(sel)?.map_or(Ok(sel), |d| e.write(d, s, format)));
+        }
+        if let Some((first, rest)) = self.around_floats(sel).as_deref().and_then(<[Selection]>::split_first) {
+            return self.as_one(|e| {
+                for r in rest.iter().rev() {
+                    e.delete(*r)?;
+                }
+                e.write(*first, s, format)
+            });
         }
         // A break is an order of the menus: undoing it does not take what was typed before.
         let typed = sel.0 == sel.1 && format.is_empty() && !s.contains(['\u{c}', '\u{b}']);
@@ -4089,11 +4108,8 @@ impl Editor {
         self.load_part(&format!("{dir}/{name}{n}.xml"));
         let first = self.doc.sections.get(self.section_of(sel.1.p)).is_some_and(|s| (if footer { &s.footers } else { &s.headers }).iter().all(Option::is_none));
         self.in_section(sel, |e, s| {
-            // LibreOffice writes a distance of zero if there is none: the new one would be at the
-            // very edge of the paper, where printers do not reach.
-            if let Some(m) = s.child_mut("pgMar").filter(|m| first && m.attr(kind).as_deref() == Some("0")) {
-                let margin = m.attr(if footer { "bottom" } else { "top" }).and_then(|v| v.parse::<i32>().ok()).unwrap_or(0).abs();
-                m.set_attr(&format!("{}:{kind}", e.pre), &(margin / 2).min(708).to_string());
+            if first {
+                e.off_the_edge(s, footer);
             }
             let which = format!("{kind}Reference");
             s.children.retain(|h| !matches!(h, Child::E(x) if x.is(&which) && pages.are(x.attr("type").as_deref())));
@@ -4101,6 +4117,15 @@ impl Editor {
             s.children.insert(0, Child::E(x));
             Ok(())
         })
+    }
+    /// LibreOffice writes a distance of zero if there is no header or footer: a new one would be at the very
+    /// edge of the paper, where printers do not reach.
+    fn off_the_edge(&self, s: &mut Elem, footer: bool) {
+        let kind = if footer { "footer" } else { "header" };
+        if let Some(m) = s.child_mut("pgMar").filter(|m| m.attr(kind).as_deref() == Some("0")) {
+            let margin = m.attr(if footer { "bottom" } else { "top" }).and_then(|v| v.parse::<i32>().ok()).unwrap_or(0).abs();
+            m.set_attr(&format!("{}:{kind}", self.pre), &(margin / 2).min(708).to_string());
+        }
     }
     /// The section at the cursor takes its header or footer for a kind of page from the one before.
     pub(super) fn inherit_header(&mut self, sel: Selection, footer: bool, pages: header_text::Pages) -> R<Selection> {
@@ -4819,50 +4844,32 @@ pub fn system_author() -> String {
 
 /// Position after moving forwards or backwards one character or one word.
 pub fn skip(t: &str, i: usize, d: i32, word: bool) -> usize {
-    let letter = |c: char| c.is_alphanumeric() || c == '_';
-    // A picture, a note or a field is a word on its own.
-    if word && (d < 0 && t[..i].ends_with('\u{1}') || d > 0 && t[i..].starts_with('\u{1}')) {
-        return if d < 0 { i - 1 } else { i + 1 };
+    if word {
+        return ooxml::word_ends::next_word(t, i, d);
     }
     // Stray accents and joiners go with their letter.
     let is_joiner = |c: char| matches!(c as u32, 0x300..=0x36F | 0x200D | 0xFE00..=0xFE0F | 0x1F3FB..=0x1F3FF | 0x20D0..=0x20FF);
     if d < 0 {
         let mut end = i;
-        let mut inside = false;
         for (k, c) in t[..i].char_indices().rev() {
-            if word {
-                if inside && !letter(c) || c == '\u{1}' {
-                    break;
-                }
-                inside |= letter(c);
-                end = k;
-            } else {
-                end = k;
-                let joins = t[..k].ends_with('\u{200d}');
-                if !is_joiner(c) && !joins {
-                    break;
-                }
+            end = k;
+            let joins = t[..k].ends_with('\u{200d}');
+            if !is_joiner(c) && !joins {
+                break;
             }
         }
         return end;
     }
-    let mut outside = false;
     let mut v = t[i..].char_indices();
     let mut joins = false;
-    let Some((_, c)) = v.next() else { return t.len() };
-    outside |= !letter(c);
+    if v.next().is_none() {
+        return t.len();
+    }
     for (k, c) in v {
-        if word {
-            if outside && letter(c) || c == '\u{1}' {
-                return i + k;
-            }
-            outside |= !letter(c);
-        } else {
-            if !is_joiner(c) && !joins {
-                return i + k;
-            }
-            joins = c == '\u{200d}';
+        if !is_joiner(c) && !joins {
+            return i + k;
         }
+        joins = c == '\u{200d}';
     }
     t.len()
 }

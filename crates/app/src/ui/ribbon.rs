@@ -1226,7 +1226,7 @@ impl App {
         x += 12.;
         let room = (end - x - 14.).max(0.);
         if !self.paint_busy(o, x, y + 4., end - 8., h - 8., t) {
-            if let Some(s) = self.tabs.get(self.current).and_then(|p| p.note.as_ref()).map(|s| crate::lang::message(s).into_owned()) {
+            if let Some(s) = self.tabs.get(self.current).and_then(|p| p.note.as_ref()).map(|s| crate::lang::sentence(s)) {
                 self.paint_note(o, &s, [x, y + 4., room, h - 8.], t);
             }
         }
@@ -1441,6 +1441,10 @@ impl App {
             self.raw_clipped(o, &s, c[0] + (c[2] - w) / 2., first + i as f32 * 14., c[2] - 4. + 0.1, SMALL, if p.off { off } else { t.text });
         }
     }
+    /// The styles have just been read.
+    pub(super) fn forget_looks(&mut self) {
+        self.ribbon.looks = None;
+    }
     /// How the styles of the row look, if it is not known.
     fn ask_looks(&mut self, names: &[String]) {
         let id = self.tabs.get(self.current).map_or(0, |p| p.id);
@@ -1448,11 +1452,12 @@ impl App {
             return;
         }
         let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
+        let known = if v.is_editing() { v.style_letters(names.len()) } else { v.first_looks.iter().map(|l| Some(l.1.clone())).collect() };
         // They are not known yet, and later their names may be the same.
-        if !v.is_editing() {
+        if known.is_empty() {
             return self.ribbon.looks = None;
         }
-        let looks = v.style_letters(names.len()).into_iter().map(|c| c.map(|c| Letters { font: c.font, size: c.size, bold: c.bold, italic: c.italic, color: c.color })).collect();
+        let looks = known.into_iter().map(|c| c.map(|c| Letters { font: c.font, size: c.size, bold: c.bold, italic: c.italic, color: c.color })).collect();
         self.ribbon.looks = Some((id, names.to_vec(), looks));
     }
     /// The same order for the sheet in view.
@@ -1472,6 +1477,9 @@ impl App {
     fn style_names_here(&self) -> Vec<String> {
         const USUAL: [&str; 8] = ["Normal", "Título 1", "Título 2", "Título 3", "Título 4", "Título 5", "Título 6", "Título"];
         let Some(View::Word(v)) = self.view() else { return vec![] };
+        if !v.is_editing() && !v.first_looks.is_empty() {
+            return v.first_looks.iter().map(|l| crate::lang::style_name(l.0, false)).collect();
+        }
         if !v.is_editing() {
             return USUAL.map(|s| crate::lang::style_name(s, false)).into();
         }

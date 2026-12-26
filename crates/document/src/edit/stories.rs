@@ -112,6 +112,33 @@ impl Editor {
         let (x, y) = (self.past_floats(a, 1), self.past_floats(b, -1));
         (if a.i > 0 && x.i == self.len(a.p) { x } else { a }, if y.i == 0 { y } else { b })
     }
+    /// The pieces of a selected word that has something that floats anchored inside: writing over the word,
+    /// or deleting it, leaves what floats. `None` for any other selection.
+    pub(super) fn around_floats(&self, sel: Selection) -> Option<Vec<Selection>> {
+        let (a, b) = self.normalized(sel);
+        if a.p != b.p || a == b {
+            return None;
+        }
+        let t = self.logical(a.p);
+        let word = t.get(a.i as usize..b.i as usize)?;
+        if !word.contains('\u{1}') || !word.contains(char::is_alphanumeric) || word.contains(char::is_whitespace) {
+            return None;
+        }
+        let (mut v, mut from, mut at) = (vec![], a.i, 0);
+        for c in &self.paragraph(a.p)?.chunks {
+            let n = c.content.len() as u32;
+            if at >= a.i && at + n <= b.i && matches!(&c.content, RunContent::Object(o) if o.anchor.is_some()) {
+                v.push((from, at));
+                from = at + n;
+            }
+            at += n;
+        }
+        if v.is_empty() {
+            return None;
+        }
+        v.push((from, b.i));
+        Some(v.into_iter().filter(|r| r.0 < r.1).map(|r| (TextPos { p: a.p, i: r.0 }, TextPos { p: a.p, i: r.1 })).collect())
+    }
     /// The place past the floating objects next to it: they are anchored there, but in the text
     /// there is nothing to stop at.
     pub fn past_floats(&self, s: TextPos, d: i32) -> TextPos {

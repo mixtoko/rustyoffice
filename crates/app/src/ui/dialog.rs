@@ -1258,7 +1258,7 @@ impl App {
     pub(super) fn dialog_box(&mut self, o: &mut Vec<Command>, d: &mut Dialog, mut rows: Vec<Vec<Control>>, aw: f32, ah: f32, t: &Theme) {
         let w = self.fit_rows(&mut rows, d.what.width(), aw - 8.);
         let body: f32 = rows.iter().map(Self::row_height).sum();
-        let note = d.note.as_ref().map(|n| crate::lang::message(n).into_owned()).map_or(vec![], |n| self.lines(&n, w - 32., SIZE, 3));
+        let note = d.note.as_ref().map(|n| crate::lang::sentence(n)).map_or(vec![], |n| self.lines(&n, w - 32., SIZE, 3));
         let around = 46. + if note.is_empty() { 0. } else { 6. + 18. * note.len() as f32 } + 50.;
         let h = (around + body).min((ah - 8.).max(around + 60.));
         // Fixed top: it does not jump when the page changes.

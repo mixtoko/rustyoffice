@@ -821,7 +821,7 @@ impl App {
     }
     /// A message, in as many lines as it takes.
     fn merge_foot(&mut self, note: Option<String>, w: f32) -> Vec<String> {
-        note.map_or(vec![], |n| self.lines(&crate::lang::message(&n), w, 13., 3))
+        note.map_or(vec![], |n| self.lines(&crate::lang::sentence(&n), w, 13., 3))
     }
     fn merge_footer(&mut self, o: &mut Vec<Command>, lines: &[String], xi: f32, wi: f32, bottom: f32, t: &Theme) {
         for (i, s) in lines.iter().rev().enumerate() {

@@ -397,7 +397,7 @@ impl App {
         let note = self.tabs.get(self.current).and_then(|p| p.note.clone());
         let mut end = aw - 6.;
         // What there is to say goes before the buttons, which are all in the menus as well.
-        let note = note.map(|s| crate::lang::message(&s).into_owned());
+        let note = note.map(|s| crate::lang::sentence(&s));
         let kept = note.as_ref().map_or(0., |s| self.raw_width(s, SIZE, false).min(260.) + 24.);
         let mut out: Vec<(f32, &'static str, Action)> = vec![];
         let left = end - x - 12. - kept;

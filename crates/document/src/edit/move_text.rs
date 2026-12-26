@@ -70,19 +70,39 @@ impl Editor {
         let ((before, first), (last, after)) = (self.beside(a), self.beside(b));
         in_word(first) && in_word(last) && !in_word(before) && !in_word(after)
     }
+    /// The words of a selection that is only whole words, without the spaces after them.
+    pub fn words_of(&self, sel: Selection) -> Option<Selection> {
+        let (a, mut b) = self.normalized(sel);
+        if a.p != b.p {
+            return None;
+        }
+        let t = self.logical(b.p);
+        b.i = t.get(..b.i as usize)?.trim_end_matches(' ').len() as u32;
+        (a.i < b.i && self.ranges_of(sel).is_none() && self.whole_words((a, b))).then_some((a, b))
+    }
+    /// Some words with the space that would be left over without them, if there is one: the one after them
+    /// or, at the end or before a sign, the one before.
+    fn with_gap(&self, sel: Selection) -> Selection {
+        let (mut a, mut b) = self.normalized(sel);
+        // In a field to fill in, only what is in it.
+        if self.typing_form(b, true).is_some() {
+            return (a, b);
+        }
+        let (before, after) = (self.beside(a).0, self.beside(b).1);
+        if after == Some(' ') && before.is_none_or(|c| " ([{¿¡«“‘".contains(c)) {
+            b.i += 1;
+        } else if before == Some(' ') && after.is_none_or(|c| ",.;:!?)]}»”’…".contains(c)) {
+            a.i -= 1;
+        }
+        (a, b)
+    }
     /// Takes away the space that is left over where some words were.
     fn close_gap(&mut self, at: TextPos) -> R<TextPos> {
-        let (before, after) = self.beside(at);
-        let closes = after.is_none_or(|c| c == ' ' || ",.;:!?)]}»”’…".contains(c));
-        if before == Some(' ') && closes {
-            let from = TextPos { i: at.i - 1, ..at };
-            self.delete((from, at))?;
-            return Ok(from);
+        let gap = self.with_gap((at, at));
+        if gap.0 != gap.1 {
+            self.delete(gap)?;
         }
-        if after == Some(' ') && before.is_none_or(|c| "([{¿¡«“‘".contains(c)) {
-            self.delete((at, TextPos { i: at.i + 1, ..at }))?;
-        }
-        Ok(at)
+        Ok(gap.0)
     }
     /// Puts the spaces that some words need where they are now. Where they end up.
     fn set_apart(&mut self, sel: Selection) -> R<Selection> {
@@ -101,22 +121,33 @@ impl Editor {
         }
         Ok((a, b))
     }
-    /// Cuts whole words, and the space that is left over. With the changes tracked they are still there.
+    /// Does `f` with some words and the space that is left over or, if that space cannot be touched, only with them.
+    fn without_gap(&mut self, sel: Selection, f: impl Fn(&mut Self, Selection) -> R<Selection>) -> R<Selection> {
+        let gap = self.with_gap(sel);
+        // What floats there stays: only the letters are of the word.
+        if gap == self.normalized(sel) || self.around_floats(sel).is_some() {
+            return f(self, sel);
+        }
+        f(self, gap).or_else(|_| f(self, sel))
+    }
+    /// Cuts whole words, and the space that is left over.
     pub fn cut_words(&mut self, sel: Selection) -> R<Selection> {
-        self.as_one(|e| {
-            let r = e.cut(sel)?;
-            if e.doc.track_changes {
-                return Ok(r);
-            }
-            e.close_gap(r.1).map(|s| (s, s))
-        })
+        self.without_gap(sel, |e, s| e.cut(s))
+    }
+    /// Deletes whole words, and the space that is left over. `back`, with Backspace.
+    pub fn delete_words(&mut self, sel: Selection, back: bool) -> R<Selection> {
+        self.without_gap(sel, |e, s| if back { e.delete(s) } else { e.delete_onwards(s) })
     }
     /// Pastes what was copied as whole words, apart from those beside.
     pub fn paste_words(&mut self, sel: Selection, clip: &Clip) -> R<Selection> {
+        self.put_words(sel, |e| e.paste(sel, clip))
+    }
+    /// The same however they are pasted: `f` does it, and ends after them.
+    pub fn put_words(&mut self, sel: Selection, f: impl FnOnce(&mut Self) -> R<Selection>) -> R<Selection> {
         let a = self.normalized(sel).0;
         self.as_one(|e| {
-            let end = e.paste(sel, clip)?.1;
-            if !e.exists(a) || end.p != a.p {
+            let end = f(e)?.1;
+            if !e.exists(a) || end.p != a.p || end.i <= a.i {
                 return Ok((end, end));
             }
             let b = e.set_apart((a, end))?.1;
@@ -126,6 +157,12 @@ impl Editor {
     /// `move_text` with whole words.
     pub fn move_words(&mut self, sel: Selection, target: TextPos, copies: bool) -> R<Selection> {
         let (a, b) = self.normalized(sel);
+        if target.p == a.p && a.i <= target.i && target.i <= b.i {
+            // Onto itself, or onto the space after it.
+            return Ok(sel);
+        }
+        let Some(sel) = self.words_of(sel) else { return self.move_text(sel, target, copies) };
+        let b = self.normalized(sel).1;
         let (closes, long) = (!copies && !self.doc.track_changes, self.len(a.p));
         self.as_one(|e| {
             let there = e.move_text(sel, target, copies)?;
