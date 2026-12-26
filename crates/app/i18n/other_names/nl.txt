@@ -4,17 +4,47 @@
 =all
 Letters(Brush)	opmaak kopiëren; kwast; opmaak klonen
 PasteValues	waarden plakken; transponeren; plakopties
-Print	afdrukvoorbeeld; printer
+Print	afdrukvoorbeeld; printer; selectie afdrukken; dubbelzijdig afdrukken
 ExportPdf	opslaan als pdf; pdf maken; converteren naar pdf
 Password(SaveAs)	versleutelen met wachtwoord; beveiligen met wachtwoord
-Common(Preferences)	opties; instellingen; taal van de interface
+Common(Preferences)	opties; instellingen; taal van de interface; gebruikersnaam; automatisch opslaan; standaardlettertype; maateenheden
 MyBars(Open(Quick))	lint aanpassen; werkbalk snelle toegang; werkbalken
 Herr(SpecialChars)	symbool invoegen; symbolen
 Shared(Diagram)	smartart; organigram
 Shared(Fontwork)	wordart; teksteffecten
 Shared(File(Versions))	versiegeschiedenis; vorige versies
 Herr(Properties)	documentgegevens; auteur; metagegevens
+SaveAs	naam wijzigen; bestandstype wijzigen; opslaan in een andere indeling; exporteren
+Shared(File(SaveCopy))	kopie opslaan; bestand dupliceren
+Shared(File(Lighter))	afbeeldingen comprimeren; bestandsgrootte verkleinen
+Shared(File(Reload))	terugzetten; wijzigingen verwerpen; herstellen
+Shared(Mail)	delen; als bijlage verzenden; e-mail
+RecentMenu(false)	recente bestanden; recent openen
+Common(Templates)	nieuw van sjabloon; sjabloonbeheer
+Keys(Change)	toetsenbord aanpassen; sneltoetsen aanpassen
+Keys(Help)	sneltoetsen; toetscombinaties
+Spell(Check)	spelling en grammatica; spellingcontrole; controle
+Spell(AutocorrectOptions)	autocorrectie; typografische aanhalingstekens; automatische opmaak
+Spell(LangMenu)	controletaal; taal instellen
+Spell(Dictionaries)	woordenboek installeren
+Find	tekst zoeken; navigatiedeelvenster
+Keys(Replace)	zoeken en vervangen
+Shared(Repeat)	laatste actie herhalen
+Windows(New)	naast elkaar weergeven; twee vensters
+Theme	donkere modus; lichte modus; zwart thema
+Shared(FullScreen)	werkbalken verbergen; lint verbergen
+Ribbon(Use(true))	interface met tabbladen; lint weergeven
+Help(Guide)	handleiding; gebruikershandleiding; zelfstudie
+Help(About)	versie; productinformatie
+Dialog(Open(Picture))	afbeelding invoegen; afbeelding uit bestand
+Signing(ExportSigned)	digitale handtekening; document ondertekenen; certificaat
 =calc
+Dialog(Calc(More(Quick(Merge { rows: true }))))	samenvoegen per rij; cellen horizontaal samenvoegen
+Habit(PasteOnly(0))	waarden plakken; plakken zonder formules
+Indent(1)	inspringing vergroten; inspringen
+Indent(-1)	inspringing verkleinen; minder inspringen
+Dialog(Calc(More(Quick(Turn(45)))))	linksom draaien; diagonale tekst
+Data(Tool(AllRows))	filter wissen; alles weergeven; filter verwijderen
 Freeze	titels blokkeren; deelvensters blokkeren; rijen vastzetten
 Dialog(Calc(Cells(FreezeFirst(true))))	bovenste rij blokkeren; koppen vastzetten
 Merge	samenvoegen en centreren; cellen samenvoegen; celsamenvoeging opheffen; cellen splitsen
@@ -72,6 +102,42 @@ Data(Group(true))	rijen groeperen; overzicht; groeperen
 BordersMenu	celranden; lijnen rond cellen
 Dialog(Calc(More(Show(Gridlines))))	rasterlijnen verbergen; rasterlijnen
 =writer
+MenuColor(true)	markeren; markeringsstift; tekstmarkeringskleur
+Writer(Paragraph)	inspringing; verkeerd-om inspringen; eerste regel inspringen; afstand; bij volgende alinea houden
+LineSpacingMenu	dubbele regelafstand; regel- en alinea-afstand; enkele regelafstand
+WriterLayout(Navigator)	navigatiedeelvenster; documentoverzicht; documentstructuur
+WriterLayout(Tool(Colors))	thema; thema's; stijlset; documentopmaak; themalettertypen
+WriterLayout(Contents)	inhoudsopgave; index
+WriterLayout(FiguresIndex)	lijst met afbeeldingen; lijst met tabellen
+WriterLayout(Reference)	kruisverwijzing
+WriterLayout(Citation)	bibliografie; apa; bronnen; citaat invoegen
+WriterLayout(Legend)	bijschrift; bijschrift invoegen
+Writer(Note(false))	voetnoot
+Writer(Track)	wijzigingen bijhouden; revisies
+Writer(Compare(Combine))	documenten samenvoegen; revisies combineren
+WriterLayout(Protect)	bewerken beperken; alleen-lezen
+MailMerge(Open)	afdruk samenvoegen; standaardbrieven; verzendlijsten
+WriterLayout(PageFormat)	pagina-instelling; pagina-opmaakprofiel; papierformaat
+Ribbon(Part(Turned))	liggend; staand; afdrukstand
+WriterLayout(TurnPage)	één liggende pagina
+Writer(DifferentFirst)	eerste pagina afwijkend
+Ribbon(Part(PageNumber(true)))	paginanummers; pagina's nummeren
+Writer(SectionBreak)	nieuwe sectie; handmatig einde
+WriterLayout(AutoText)	autotekst; snelonderdelen; bouwstenen
+WriterLayout(Thesaurus)	synoniemen; synoniemenlijst
+Shared(Aloud(Read))	hardop voorlezen
+WriterLayout(TabStops)	tabs; tabstops; opvulteken
+Letters(Dialog)	lettertype; tekenopmaak; tekenafstand; verborgen tekst
+Shared(Form(Menu))	inhoudsbesturingselementen; ontwikkelaars; selectievakje; formulier
+WriterLayout(Marks)	niet-afdrukbare tekens; alles weergeven; alineamarkeringen
+WriterLayout(PageColorMenu)	pagina-achtergrond
+WriterLayout(Fill)	arcering; opvulling
+Ribbon(Part(Borders))	randen en arcering; kader
+TableMenu	raster; nieuwe tabel
+WriterLayout(TextToTable)	tekst naar tabel converteren
+WriterLayout(WrapMenu)	tekstterugloop; voor tekst; achter tekst; in tekstregel
+StylesMenu	stijlengalerie; kop 1
+Letters(Caps)	hoofdlettergebruik; hoofdletters
 =impress
 Ribbon(Part(Slides(Show(0))))	presentatorweergave; twee schermen
 Print	hand-outs; notities afdrukken; dia's per pagina

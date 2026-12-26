@@ -239,6 +239,11 @@ impl Editor {
         let v = evaluate(formula, &g, (row, col))?;
         Ok(format_number(v, picture, g.comma))
     }
+    /// The total that a cell most likely wants: that of the numbers above it or, without any, that of those to its left.
+    pub fn usual_total(&self, at: TextPos) -> &'static str {
+        let none = |f: &str| self.formula_value(at, f, None).is_ok_and(|v| v == "0");
+        if none("COUNT(ABOVE)") && !none("COUNT(LEFT)") { "=SUM(LEFT)" } else { "=SUM(ABOVE)" }
+    }
 
     /// A formula field at the cursor, which must be in a table cell, with its result.
     pub fn insert_table_formula(&mut self, sel: Selection, formula: &str, picture: Option<&str>) -> R<Selection> {

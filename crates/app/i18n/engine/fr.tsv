@@ -1430,3 +1430,11 @@ Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: 
 la diapositiva no tiene diseño	la diapositive n’a pas de disposition
 ese estilo no existe	ce style n’existe pas
 Esa fuente no está en la presentación	Cette police n'est pas dans la présentation
+Selecciona varias columnas para combinar cada fila	Sélectionnez plusieurs colonnes pour fusionner chaque ligne
+el índice comparte párrafo con otro texto: sepáralo antes de cambiar lo que lleva cada entrada	la table des matières partage un paragraphe avec un autre texte : séparez-la avant de changer ce que contient chaque entrée
+ese índice ya no está	cette table des matières n'est plus là
+pon el cursor en un capítulo, debajo de un título de primer nivel	placez le curseur dans un chapitre, sous un titre de premier niveau
+El índice limitado a un marcador se guarda en ODT como índice de su capítulo.	La table des matières limitée à un signet est enregistrée en ODT comme celle de son chapitre.
+elige en cuántas columnas o filas se divide	choisissez en combien de colonnes ou de lignes la scinder
+esa celda no se puede dividir en más filas de las que tiene combinadas	cette cellule ne peut pas être scindée en plus de lignes qu'elle n'en a de fusionnées
+esa celda es demasiado estrecha para tantas columnas	cette cellule est trop étroite pour autant de colonnes

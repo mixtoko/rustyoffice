@@ -31,14 +31,20 @@ pub(super) enum Extra {
     Note(bool),
     TextField(u8),
     DifferentFirst,
+    /// The header or footer of a section is that of the one before, or its own.
+    LinkPrevious,
     Link,
     RemoveLink,
     OpenLink,
     CopyLink,
     Paragraph,
+    /// The same, from the list of line spacings: with another name, it is another order.
+    Spacing,
     SpecialChars,
     ColumnBreak,
     SectionBreak,
+    /// One of [`super::page_edges::BREAKS`].
+    SectionBreakOf(u8),
     Columns(u8),
     Bookmarks,
     GoToBookmark(u16),
@@ -120,7 +126,7 @@ impl App {
             _ => None,
         }
     }
-    fn is_writer(&self) -> bool {
+    pub(super) fn is_writer(&self) -> bool {
         matches!(self.view(), Some(View::Word(v)) if v.slides.is_none())
     }
     /// Comment at the cursor.
@@ -213,10 +219,8 @@ impl App {
                 let c = [NewField::Page, NewField::Pages, NewField::Date][c as usize % 3];
                 self.edit_word(|e, s| e.insert_field(s, c, page_idx, total));
             }
-            Extra::DifferentFirst => {
-                let on = matches!(self.view(), Some(View::Word(v)) if v.section().is_some_and(|s| s.title_page));
-                self.edit_word(|e, s| e.title_page(s, !on));
-            }
+            Extra::DifferentFirst => self.different_first(),
+            Extra::LinkPrevious => self.follow_previous(),
             Extra::Link => self.open_text_link(),
             Extra::OpenLink => return self.link_at_cursor().and_then(|d| self.follow_link(d)),
             Extra::CopyLink => {
@@ -225,11 +229,15 @@ impl App {
                 return Some(WindowCommand::Copy(d.strip_prefix("mailto:").map_or(d.clone(), String::from)));
             }
             Extra::RemoveLink => self.edit_word(|e, s| e.remove_link(s)),
-            Extra::Paragraph => self.open_para_form(0),
+            Extra::Paragraph | Extra::Spacing => self.open_para_form(0),
             // The same panel in every app.
             Extra::SpecialChars => self.open_special_chars(),
             Extra::ColumnBreak => self.edit_word(|e, s| e.column_break(s)),
             Extra::SectionBreak => self.edit_word(|e, s| e.section_break(s)),
+            Extra::SectionBreakOf(k) => {
+                let start = super::page_edges::BREAKS[k as usize % 3].1;
+                self.edit_word(|e, s| e.section_break_to(s, start));
+            }
             Extra::Columns(n) => self.edit_word(|e, s| e.columns(s, n)),
             Extra::Bookmarks => self.open_writer_dialog(What::Bookmarks),
             Extra::GoToBookmark(i) => {
@@ -346,6 +354,10 @@ impl App {
             }
             Extra::FieldsMenu => {
                 let first_line = matches!(self.view(), Some(View::Word(v)) if v.section().is_some_and(|s| s.title_page));
+                let linked = match self.view() {
+                    Some(View::Word(v)) => v.edge_here().and_then(|e| e.follows(v)),
+                    _ => None,
+                };
                 let even_pages = matches!(self.view(), Some(View::Word(v)) if v.document().is_some_and(|d| d.even_and_odd_headers));
                 let mut v = vec![
                     op("Número de página", "", f(Extra::TextField(0))),
@@ -363,6 +375,7 @@ impl App {
                     rule(),
                     op(format!("{}{}", if first_line { "✓ " } else { "     " }, crate::lang::tr("Primera página distinta")), "", f(Extra::DifferentFirst)),
                     op(format!("{}{}", if even_pages { "✓ " } else { "     " }, crate::lang::tr("Pares e impares distintos")), "", Action::WriterLayout(super::writer_layout::Am::EvenOdd)),
+                    op(format!("{}{}", if linked == Some(true) { "✓ " } else { "     " }, crate::lang::tr("Vincular a la sección anterior")), "", f(Extra::LinkPrevious)).only_if(linked.is_some()),
                 ]);
                 v
             }
@@ -380,6 +393,9 @@ impl App {
         vec![
             op("Salto de columna", "Ctrl+Mayús+Intro", f(Extra::ColumnBreak)),
             op("Salto de sección", "", f(Extra::SectionBreak)),
+            op(super::page_edges::BREAKS[0].0, "", f(Extra::SectionBreakOf(0))),
+            op(super::page_edges::BREAKS[1].0, "", f(Extra::SectionBreakOf(1))),
+            op(super::page_edges::BREAKS[2].0, "", f(Extra::SectionBreakOf(2))),
             op("Columnas…", "", f(Extra::ColumnsMenu)),
             op("Secciones con nombre…", "", Action::WriterLayout(super::writer_layout::Am::NamedSections)),
             op("Documento…", "", Action::WriterLayout(super::writer_layout::Am::InsertDocument)),
@@ -766,8 +782,8 @@ impl App {
         if v.editing_story() || v.slides.is_some() {
             return;
         }
-        let Some(footer) = v.story_gap(x, y) else { return };
-        self.enter_edge(footer, true);
+        let Some((page, footer)) = v.story_gap(x, y) else { return };
+        self.enter_edge_of(Some(page), footer, true);
     }
     /// Ctrl+PgUp and Ctrl+PgDn: to the header or the footer of the page, and back to the text.
     pub(super) fn edit_page_edge(&mut self, footer: bool) {
@@ -783,61 +799,25 @@ impl App {
     }
     /// Puts the cursor in the header or the footer, making it with `create`. Whether there is one.
     pub(super) fn enter_edge(&mut self, footer: bool, create: bool) -> bool {
-        self.in_word(|v, f| {
-            let s = v.current_selection().ok_or("Pon el cursor en el texto del documento")?;
-            let e = v.editor().ok_or("sin editor")?;
-            let sec = e.section_of(s.1.p);
-            let area = |e: &document::edit::Editor| {
-                let z = e.doc.sections.get(sec)?;
-                let v = if footer { &z.footers } else { &z.headers };
-                let b = v[0].as_ref().or(v[1].as_ref())?;
-                let mut id = None;
-                document::paragraphs(b, &mut |p| {
-                    if id.is_none() && p.id != 0 {
-                        id = Some(p.id);
-                    }
-                });
-                id
-            };
-            if area(e).is_none() && !create {
-                return Ok(false);
-            }
-            // It has none without pages.
-            if v.is_web() {
-                v.set_web(false);
-                v.as_on_screen(f, 0.);
-            }
-            let e = v.editor().ok_or("sin editor")?;
-            if area(e).is_none() {
-                v.edit(f, |e, s| e.set_header_text(s, footer, &Default::default()))?;
-            }
-            let id = v.editor().and_then(area).ok_or("no se ha podido crear")?;
-            v.enter_story();
-            let s = document::edit::TextPos { p: id, i: 0 };
-            v.go_to_pos((s, s));
-            Ok(true)
-        })
-        // What went wrong is already said.
-        .unwrap_or(true)
+        self.enter_edge_of(None, footer, create)
     }
     pub(super) fn paint_writer_header_footer(&mut self, o: &mut Vec<Command>, t: &Theme) {
         let Some(View::Word(v)) = self.view() else { return };
-        let bboxes = v.story_boxes();
+        let bboxes: Vec<(Rect, bool, String)> = v.story_boxes().into_iter().filter_map(|(c, footer, page)| Some((c, footer, v.edge_of(page, footer)?.name(v)))).collect();
         if bboxes.is_empty() {
             return;
         }
         let area = self.content;
         o.push(Command::Clip { x: area[0], y: area[1], w: area[2], h: area[3] });
-        for (c, footer) in bboxes {
+        for (c, footer, s) in bboxes {
             let [x, y, w, h] = c;
             for (a, b) in [((x, y), (x + w, y)), ((x, y + h), (x + w, y + h))] {
                 o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 1., color: t.accent, dash: render::Dash::Dashed });
             }
-            let s = if footer { "Pie de página" } else { "Encabezado" };
             let ly = if footer { y - 22. } else { y + h };
-            let lw = self.width(s, 12., false) + 16.;
+            let lw = self.width(&s, 12., false) + 16.;
             o.push(Command::Rect { x: x + 8., y: ly, w: lw, h: 22., color: t.accent });
-            self.label(o, s, x + 16., ly + 11., 12., 0xFFFFFF, false);
+            self.label(o, &s, x + 16., ly + 11., 12., 0xFFFFFF, false);
             let bw = self.width("Cerrar", 12., false) + 16.;
             o.push(Command::Rect { x: x + 12. + lw, y: ly, w: bw, h: 22., color: t.bar });
             o.extend(render::frame(x + 12. + lw, ly, bw, 22., 1., t.accent));

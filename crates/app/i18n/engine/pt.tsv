@@ -1430,3 +1430,11 @@ Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: 
 la diapositiva no tiene diseño	o diapositivo não tem esquema
 ese estilo no existe	esse estilo não existe
 Esa fuente no está en la presentación	Esse tipo de letra não está na apresentação
+Selecciona varias columnas para combinar cada fila	Selecione várias colunas para unir cada linha
+el índice comparte párrafo con otro texto: sepáralo antes de cambiar lo que lleva cada entrada	o índice partilha o parágrafo com outro texto: separe-o antes de alterar o que cada entrada tem
+ese índice ya no está	esse índice já não existe
+pon el cursor en un capítulo, debajo de un título de primer nivel	coloque o cursor num capítulo, por baixo de um título de primeiro nível
+El índice limitado a un marcador se guarda en ODT como índice de su capítulo.	O índice limitado a um marcador é guardado em ODT como índice do seu capítulo.
+elige en cuántas columnas o filas se divide	escolha em quantas colunas ou linhas se divide
+esa celda no se puede dividir en más filas de las que tiene combinadas	essa célula não pode ser dividida em mais linhas do que as que tem unidas
+esa celda es demasiado estrecha para tantas columnas	essa célula é demasiado estreita para tantas colunas

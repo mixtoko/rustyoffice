@@ -4,17 +4,47 @@
 =all
 Letters(Brush)	format painter; paintbrush; clone formatting
 PasteValues	paste values; paste without formatting; transpose; paste options; paste unformatted text
-Print	print preview; printer
+Print	print preview; printer; print layout preview; page preview; print selection; print on both sides
 ExportPdf	save as pdf; create pdf; convert to pdf
 Password(SaveAs)	encrypt with password; password protect
-Common(Preferences)	options; settings; interface language
+Common(Preferences)	options; settings; interface language; user name; autosave; autorecover; default font; units of measurement
 MyBars(Open(Quick))	customize ribbon; quick access toolbar; toolbars
 Herr(SpecialChars)	insert symbol; symbols
 Shared(Diagram)	smartart; organization chart
 Shared(Fontwork)	wordart; text effects
 Shared(File(Versions))	version history; autorecover; previous versions
 Herr(Properties)	document info; author; metadata
+SaveAs	rename; change file type; save in another format; export
+Shared(File(SaveCopy))	save a copy; duplicate file
+Shared(File(Lighter))	compress pictures; reduce file size; minimize presentation
+Shared(File(Reload))	revert to saved; discard changes; revert
+Shared(Mail)	share; send as attachment; email
+RecentMenu(false)	recent files; open recent
+Common(Templates)	new from template; template manager
+Keys(Change)	customize keyboard; customize shortcuts
+Keys(Help)	shortcut keys; keyboard shortcuts
+Spell(Check)	spelling and grammar; spell checker; proofing
+Spell(AutocorrectOptions)	autocorrect; smart quotes; replace text as you type; autoformat as you type
+Spell(LangMenu)	proofing language; set language
+Spell(Dictionaries)	install dictionary; add proofing language
+Find	search; find text; navigation
+Keys(Replace)	find and replace; search and replace
+Shared(Repeat)	repeat last action; redo last command
+Windows(New)	view side by side; two windows
+Theme	dark mode; light mode; black theme
+Shared(FullScreen)	hide toolbars; hide ribbon; focus mode
+Ribbon(Use(true))	tabbed interface; notebookbar; show ribbon
+Help(Guide)	manual; user guide; tutorial
+Help(About)	version; product information
+Dialog(Open(Picture))	insert picture; picture from file
+Signing(ExportSigned)	digital signature; sign document; certificate
 =calc
+Dialog(Calc(More(Quick(Merge { rows: true }))))	merge across; merge rows
+Habit(PasteOnly(0))	paste values; paste without formulas; values and number
+Indent(1)	increase indent; indent
+Indent(-1)	decrease indent; outdent
+Dialog(Calc(More(Quick(Turn(45)))))	angle counterclockwise; diagonal text
+Data(Tool(AllRows))	clear filter; show all; reset filter
 Freeze	freeze panes; lock rows
 Dialog(Calc(Cells(FreezeFirst(true))))	freeze top row; keep headers in view
 Merge	merge and center; merge cells; unmerge cells; split cells; join cells
@@ -72,6 +102,42 @@ Data(Group(true))	collapse rows; outline; group data
 BordersMenu	cell borders; lines around cells
 Dialog(Calc(More(Show(Gridlines))))	remove gridlines; hide gridlines; gridlines
 =writer
+MenuColor(true)	highlight; highlighter; text highlight color
+Writer(Paragraph)	indent; hanging indent; first line indent; spacing; line spacing options; keep with next; widow control
+LineSpacingMenu	double spacing; line and paragraph spacing; single spacing
+WriterLayout(Navigator)	navigation pane; document outline; document map; go to heading
+WriterLayout(Tool(Colors))	theme; themes; style set; document formatting; theme fonts
+WriterLayout(Contents)	index; table of contents; contents; toc
+WriterLayout(FiguresIndex)	table of figures; list of figures; list of tables
+WriterLayout(Reference)	cross-reference; insert reference
+WriterLayout(Citation)	bibliography; apa; sources; insert citation
+WriterLayout(Legend)	caption; insert caption; figure number
+Writer(Note(false))	footnote; insert footnote
+Writer(Track)	track changes; revisions; record changes
+Writer(Compare(Combine))	merge documents; combine revisions
+WriterLayout(Protect)	restrict editing; read only; lock document
+MailMerge(Open)	mail merge wizard; form letters; letters; mailings
+WriterLayout(PageFormat)	page setup; page style; gutter; paper size
+Ribbon(Part(Turned))	landscape; portrait; page orientation
+WriterLayout(TurnPage)	one landscape page; rotate one page
+Writer(DifferentFirst)	different first page; no number on the cover
+Ribbon(Part(PageNumber(true)))	page numbers; number pages; bottom of page
+Writer(SectionBreak)	new section; manual break; insert break
+WriterLayout(AutoText)	autotext; quick parts; building blocks
+WriterLayout(Thesaurus)	synonyms; thesaurus
+Shared(Aloud(Read))	read aloud; speak; text to speech
+WriterLayout(TabStops)	tabs; tab stops; dot leader
+Letters(Dialog)	font; character formatting; character spacing; hidden text
+Shared(Form(Menu))	content controls; developer; check box; fillable form
+WriterLayout(Marks)	nonprinting characters; show all; paragraph marks; pilcrow
+WriterLayout(PageColorMenu)	page background
+WriterLayout(Fill)	shading; fill
+Ribbon(Part(Borders))	borders and shading; box; line under paragraph
+TableMenu	grid; new table
+WriterLayout(TextToTable)	convert text to table
+WriterLayout(WrapMenu)	wrap text; in front of text; behind text; in line with text; square
+StylesMenu	style gallery; heading 1; apply style
+Letters(Caps)	change case; all caps
 =impress
 Ribbon(Part(Slides(Show(0))))	presenter view; use presenter view; two screens
 Print	handouts; print handouts; print notes; slides per page

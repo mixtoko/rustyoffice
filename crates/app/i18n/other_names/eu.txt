@@ -4,17 +4,47 @@
 =all
 Letters(Brush)	formatu-pintzela; klonatu formatua
 PasteValues	itsatsi balioak; irauli; itsatsi formaturik gabe
-Print	inprimatzeko aurrebista; inprimagailua
+Print	inprimatzeko aurrebista; inprimagailua; inprimatu hautapena; inprimatu bi aldeetan
 ExportPdf	gorde pdf gisa; sortu pdfa; bihurtu pdf
 Password(SaveAs)	enkriptatu pasahitzarekin; babestu pasahitzarekin
-Common(Preferences)	aukerak; ezarpenak; interfazearen hizkuntza
+Common(Preferences)	aukerak; ezarpenak; interfazearen hizkuntza; erabiltzaile-izena; gordetze automatikoa; letra-tipo lehenetsia; neurri-unitateak
 MyBars(Open(Quick))	pertsonalizatu zinta; sarbide bizkorreko barra; tresna-barrak
 Herr(SpecialChars)	txertatu ikurra; ikurrak
 Shared(Diagram)	smartart; organigrama
 Shared(Fontwork)	wordart; testu-efektuak
 Shared(File(Versions))	bertsioen historia; aurreko bertsioak
 Herr(Properties)	dokumentuaren informazioa; egilea; metadatuak
+SaveAs	aldatu izena; aldatu fitxategi mota; gorde beste formatu batean; esportatu
+Shared(File(SaveCopy))	gorde kopia bat; bikoiztu fitxategia
+Shared(File(Lighter))	konprimitu irudiak; txikitu fitxategiaren tamaina
+Shared(File(Reload))	leheneratu; baztertu aldaketak
+Shared(Mail)	partekatu; bidali eranskin gisa; posta elektronikoa
+RecentMenu(false)	azken fitxategiak; ireki azkenak
+Common(Templates)	berria txantiloitik; txantiloi-kudeatzailea
+Keys(Change)	pertsonalizatu teklatua; pertsonalizatu lasterbideak
+Keys(Help)	laster-teklak; teklatuko lasterbideak
+Spell(Check)	ortografia eta gramatika; zuzentzaile ortografikoa
+Spell(AutocorrectOptions)	autozuzenketa; komatxo tipografikoak; formatu automatikoa
+Spell(LangMenu)	zuzenketa-hizkuntza; ezarri hizkuntza
+Spell(Dictionaries)	instalatu hiztegia
+Find	bilatu testua; nabigazio-panela
+Keys(Replace)	bilatu eta ordeztu
+Shared(Repeat)	errepikatu azken ekintza
+Windows(New)	ikusi alboz albo; bi leiho
+Theme	modu iluna; modu argia; gai beltza
+Shared(FullScreen)	ezkutatu barrak; ezkutatu zinta
+Ribbon(Use(true))	fitxadun interfazea; erakutsi zinta
+Help(Guide)	eskuliburua; erabiltzailearen gida; tutoriala
+Help(About)	bertsioa; produktuaren informazioa
+Dialog(Open(Picture))	txertatu irudia; irudia fitxategitik
+Signing(ExportSigned)	sinadura digitala; sinatu dokumentua; ziurtagiria
 =calc
+Dialog(Calc(More(Quick(Merge { rows: true }))))	batu horizontalki; batu errenkadaka
+Habit(PasteOnly(0))	itsatsi balioak; itsatsi formularik gabe
+Indent(1)	handitu koska; koska
+Indent(-1)	txikitu koska; gutxitu koska
+Dialog(Calc(More(Quick(Turn(45)))))	goranzko angelua; testu diagonala
+Data(Tool(AllRows))	garbitu iragazkia; erakutsi dena; kendu iragazkia
 Freeze	izoztu panelak; finkatu errenkadak
 Dialog(Calc(Cells(FreezeFirst(true))))	izoztu goiko errenkada; finkatu goiburuak
 Merge	konbinatu eta zentratu; batu gelaxkak; zatitu gelaxkak
@@ -72,6 +102,42 @@ Data(Group(true))	taldekatu errenkadak; eskema; taldekatu
 BordersMenu	gelaxken ertzak; gelaxken marrak
 Dialog(Calc(More(Show(Gridlines))))	ezkutatu sareta; sareta-marrak
 =writer
+MenuColor(true)	nabarmendu; nabarmentzeko kolorea
+Writer(Paragraph)	koska; lehen lerroaren koska; tartea; lerroarteko aukerak
+LineSpacingMenu	lerroarte bikoitza; lerroen arteko tartea
+WriterLayout(Navigator)	nabigazio-panela; dokumentuaren eskema
+WriterLayout(Tool(Colors))	gaia; gaiak; estilo multzoa; gaiaren letra-tipoak
+WriterLayout(Contents)	aurkibidea; edukien taula
+WriterLayout(FiguresIndex)	irudien aurkibidea; ilustrazioen taula
+WriterLayout(Reference)	erreferentzia gurutzatua
+WriterLayout(Citation)	bibliografia; apa; iturriak
+WriterLayout(Legend)	epigrafea; irudi-oina
+Writer(Note(false))	oin-oharra
+Writer(Track)	aldaketen kontrola; berrikuspena
+Writer(Compare(Combine))	berrikuspenak konbinatu; dokumentuak bateratu
+WriterLayout(Protect)	mugatu edizioa; irakurtzeko soilik
+MailMerge(Open)	gutun-konbinazioa; gutunak
+WriterLayout(PageFormat)	orriaren konfigurazioa; orri-estiloa
+Ribbon(Part(Turned))	horizontala; bertikala; orriaren orientazioa
+WriterLayout(TurnPage)	orri horizontal bakarra
+Writer(DifferentFirst)	lehen orri desberdina
+Ribbon(Part(PageNumber(true)))	orri-zenbakiak; orriak zenbakitu
+Writer(SectionBreak)	atal berria; eskuzko jauzia
+WriterLayout(AutoText)	testu automatikoa; pieza azkarrak
+WriterLayout(Thesaurus)	sinonimoak; thesaurusa
+Shared(Aloud(Read))	irakurri ozen
+WriterLayout(TabStops)	tabulazioak; tabuladoreak
+Letters(Dialog)	letra-tipoa; karaktere-formatua
+Shared(Form(Menu))	eduki-kontrolak; kontrol-laukia; inprimakia
+WriterLayout(Marks)	inprimatzen ez diren karaktereak; paragrafo-markak
+WriterLayout(PageColorMenu)	orriaren atzeko planoa
+WriterLayout(Fill)	itzaldura; betegarria
+Ribbon(Part(Borders))	ertzak eta itzaldura; laukia
+TableMenu	sareta; taula berria
+WriterLayout(TextToTable)	bihurtu testua taula
+WriterLayout(WrapMenu)	doitu testua; testuaren aurrean; testuaren atzean
+StylesMenu	estiloen galeria; 1. izenburua
+Letters(Caps)	aldatu maiuskulak eta minuskulak
 =impress
 Ribbon(Part(Slides(Show(0))))	aurkezlearen ikuspegia; bi pantaila
 Print	esku-orriak; inprimatu oharrak; diapositibak orriko

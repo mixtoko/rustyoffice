@@ -42,6 +42,7 @@ pub(in super::super) enum More {
     Watch(super::calc_audit::Look),
     /// The colours and the letters of the workbook.
     Theme,
+    Quick(super::calc_quick::Quick),
 }
 pub(super) const fn order(a: More) -> Action {
     Action::Dialog(Act::Calc(CalcAct::More(a)))
@@ -94,6 +95,7 @@ impl App {
             More::Special => return self.open_special(),
             More::Steps => return self.open_steps(),
             More::Watch(l) => return self.watch_op(l),
+            More::Quick(q) => return self.quick(q),
             _ => {}
         }
         if a == More::CellsMenu {
@@ -106,7 +108,7 @@ impl App {
         }
         let Some((i, r, _)) = self.active() else { return };
         match a {
-            More::CellsMenu | More::Colors | More::FromFile | More::Names | More::Name(_) | More::FlashFill | More::Special | More::Steps | More::Watch(_) => {}
+            More::CellsMenu | More::Colors | More::FromFile | More::Names | More::Name(_) | More::FlashFill | More::Special | More::Steps | More::Watch(_) | More::Quick(_) => {}
             More::Invalid => self.select_invalid(),
             More::Show(w) => {
                 let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };

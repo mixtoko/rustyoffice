@@ -327,6 +327,9 @@ pub fn slides() -> Vec<Vec<u8>> {
         }
         v.push(pptx);
     }
+    let own = masters().expect("the seed of the masters of notes and handouts");
+    v.push(odf::slides::from_pptx(&own).expect("and as ODP").bytes);
+    v.push(own);
     // A drawing with a font inside, as ODG and as PPTX.
     use pdf_import::hostile::{embedded_font, squares, EMBEDDED};
     if let Ok(c) = pdf_import::to_odg(embedded_font(&squares(12), "FontFile2", "", EMBEDDED), None, &Default::default()) {
@@ -623,6 +626,31 @@ fn fontwork_slides() -> Vec<Vec<u8>> {
     let Ok(pptx) = e.bytes() else { return vec![] };
     let odp = odf::slides::from_pptx(&pptx).map(|o| o.bytes);
     odp.into_iter().chain([pptx]).collect()
+}
+
+/// Two tables of contents: one with entries made by hand, and that of a chapter.
+fn contents() -> Option<Vec<u8>> {
+    use document::edit::{TocOptions, TocScope};
+    use ooxml::toc_entry::{Entries, Part};
+    let mut e = document::edit::Editor::blank();
+    let at = e.start();
+    e.paste_html((at, at), "<h1>One</h1><p>a</p><h2>One ñ</h2><h1>Two</h1><h2>Two b</h2><p>c</p>").ok()?;
+    let entries = Entries::new(vec![vec![Part::Number, Part::Say(" - ".into()), Part::Text, Part::Tab, Part::Page], vec![Part::Stop(567), Part::Text]]);
+    for o in [TocOptions { entries, ..Default::default() }, TocOptions { scope: TocScope::Chapter, ..Default::default() }] {
+        let at = e.final_();
+        e.put_toc_of((at, at), None, &o, &|p| Some(p as usize)).ok()?;
+    }
+    e.bytes().ok()
+}
+
+/// A presentation whose notes and handouts have a header each.
+fn masters() -> Option<Vec<u8>> {
+    let mut e = presentation::edit::Editor::blank();
+    let mut x = e.notes_page();
+    (x.header, x.number) = ("Notes".into(), true);
+    x.handout = Some(Box::new(presentation::Edges { header: "Handouts".into(), footer: "ñ".into(), date: Some(presentation::edit::FooterDate::Auto(1)), number: false }));
+    e.set_notes_page(&x).ok()?;
+    e.bytes().ok()
 }
 
 /// A text with WordArt of several bends, as DOCX.
@@ -1503,7 +1531,7 @@ pub fn docx() -> Vec<Vec<u8>> {
     let docx = q.write().expect("the seed of the fields");
     let sections = sections().expect("the seed of the named sections");
     let foreign = foreign().expect("the seed of what other programs leave");
-    vec![foreign, zones().expect("the seed of the protected document"), sections, linked_boxes().expect("the seed of the linked boxes"), frames().expect("the seed of the frames"), docx, fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
+    vec![foreign, zones().expect("the seed of the protected document"), sections, linked_boxes().expect("the seed of the linked boxes"), frames().expect("the seed of the frames"), docx, contents().expect("the seed of the tables of contents"), fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
 }
 
 /// Protected, with parts that everybody may change: in a line, of whole paragraphs, in a cell, one inside another.

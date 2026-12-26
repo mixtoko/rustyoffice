@@ -85,7 +85,9 @@ fn prints_with_chosen_options() {
     };
     assert_eq!(total, 2);
     assert!(b.key(Key::Char('p'), true).is_none());
-    // Both preview sheets: on a busy machine the second one may come later.
+    // The first sheet is seen large. With both in sight, on a busy machine the second one may come later.
+    until(&mut b, |a| a.imp.dialog.as_ref().is_some_and(|d| d.finished.len() == 1));
+    press(&mut b, Action::PrintDialog(Press::Many));
     until(&mut b, |a| a.imp.dialog.as_ref().is_some_and(|d| d.printers.is_some() && d.finished.len() >= 2));
     // The default printer comes first, and the preview has one sheet per page.
     assert_eq!(dialog(&b).printers.as_ref().unwrap().list[0].name, "Laser");
@@ -530,6 +532,7 @@ fn the_paper_is_laid_out_here_and_the_preview_shows_it() {
     press(&mut b, Action::PrintDialog(Press::Choice(grey, 1)));
     let plan = dialog(&b).plan.clone().unwrap();
     assert_eq!(plan.sheets.papers(plan.sides.len()), 2);
+    press(&mut b, Action::PrintDialog(Press::Many));
     until(&mut b, |a| a.imp.dialog.as_ref().is_some_and(|d| d.finished.len() >= 2));
     key(&mut b, Key::Enter, false, None);
     until(&mut b, |a| a.tabs[0].conversion.is_none());
@@ -956,4 +959,61 @@ fn a_page_at_a_scale() {
         assert_eq!(d.per_sheet, if sheet { 2 } else { 1 });
         let _ = std::fs::remove_dir_all(cups);
     }
+}
+
+#[test]
+fn the_preview_can_be_read_and_every_option_reached() {
+    let d = dir("reading");
+    let r = d.join("t.docx");
+    std::fs::write(&r, super::super::outline::tests::docx()).unwrap();
+    let (cups, prog) = fake_programs("reading-lp", "Laser\\n", "Laser");
+    let mut b = Bench::new();
+    b.app.imp.programs = prog;
+    open(&mut b, &r);
+    b.app.make(Action::Print);
+    until(&mut b, |a| a.imp.dialog.as_ref().is_some_and(|d| d.printers.is_some() && d.finished.len() == 1));
+    // One sheet, larger than the small ones, and the others with the keyboard, the wheel or the buttons.
+    let [x, y, w, h] = dialog(&b).seen;
+    assert!(h > SIDE * 2., "{h}");
+    key(&mut b, Key::PageDown, false, None);
+    key(&mut b, Key::PageDown, false, None);
+    assert_eq!(dialog(&b).sheet, 1, "there are two");
+    b.app.move_to(x + w / 2., y + h / 2.);
+    b.app.wheel(0., -100., Mods::default());
+    assert_eq!(dialog(&b).sheet, 0);
+    b.paint();
+    // From near, around the point that was clicked, and whole again.
+    b.app.move_to(x + w * 0.25, y + h * 0.75);
+    press(&mut b, Action::PrintDialog(Press::Nearer));
+    b.paint();
+    let near = dialog(&b).near.unwrap();
+    assert!((near.0 - 0.25).abs() < 0.05 && (near.1 - 0.75).abs() < 0.05, "{near:?}");
+    assert!(dialog(&b).seen[3] > h * 1.4);
+    press(&mut b, Action::PrintDialog(Press::Nearer));
+    b.paint();
+    assert_eq!(dialog(&b).seen[3], h);
+    // From the small ones to one.
+    press(&mut b, Action::PrintDialog(Press::Many));
+    b.paint();
+    press(&mut b, Action::PrintDialog(Press::Sheet(1)));
+    assert_eq!((dialog(&b).many, dialog(&b).sheet), (false, 1));
+    // Not all the options fit in a low window: the wheel brings the last one, and the keyboard its own.
+    let low = |b: &mut Bench| b.app.paint(&mut vec![0; 900 * 420], 900, 420, 1.);
+    low(&mut b);
+    let there = |b: &Bench, f: Row| {
+        let i = dialog(b).rows.iter().position(|x| *x == f).unwrap() as u8;
+        b.app.areas.iter().any(|z| matches!(z.1, Action::PrintDialog(Press::Choice(k, _) | Press::Toggle(k) | Press::Step(k, _)) if k == i))
+    };
+    assert!(there(&b, Row::Copies) && !there(&b, Row::Grey));
+    b.app.move_to(80., 200.);
+    for _ in 0..20 {
+        b.app.wheel(0., 50., Mods::default());
+    }
+    low(&mut b);
+    assert!(!there(&b, Row::Copies) && there(&b, Row::Grey));
+    go_to(&mut b, Row::Copies);
+    low(&mut b);
+    assert!(there(&b, Row::Copies));
+    let _ = std::fs::remove_dir_all(cups);
+    let _ = std::fs::remove_dir_all(d);
 }

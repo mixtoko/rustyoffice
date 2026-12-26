@@ -1986,7 +1986,7 @@ impl<'a> Engine<'a> {
             }
             self.new_page();
             let n = self.page_idx().num;
-            if s.page_num_start.is_none() && self.page_list.len() > 1 && (s.start == Start::ParaProps && n % 2 != 0 || s.start == Start::OddPage && n % 2 == 0) {
+            if s.page_num_start.is_none() && self.page_list.len() > 1 && (s.start == Start::EvenPage && n % 2 != 0 || s.start == Start::OddPage && n % 2 == 0) {
                 self.new_page();
                 self.page_idx().first_line = true;
             }

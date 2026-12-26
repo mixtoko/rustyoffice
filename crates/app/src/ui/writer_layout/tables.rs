@@ -46,7 +46,7 @@ impl App {
         .chain(Self::select_options())
         .chain([
             op("Combinar celdas", "", Action::WriterLayout(Am::Merge)),
-            op("Dividir celda", "", Action::WriterLayout(Am::Divide)),
+            op("Dividir celda…", "", Action::WriterLayout(Am::Divide)),
             op("Propiedades de celda ▸", "", Action::WriterLayout(Am::CellsMenu)),
             op("Color de fondo de la celda…", "", Action::WriterLayout(Am::ShadeMenu)),
             op("Ordenar filas…", "", Action::WriterLayout(Am::Sort)),
@@ -104,7 +104,7 @@ impl App {
         match a {
             Am::TableBefore(column) => self.edit_word(|e, s| e.table_before(s.1, column)),
             Am::Merge => self.edit_word(|e, s| e.merge_cells(s)),
-            Am::Divide => self.edit_word(|e, s| e.split_cell(s.1)),
+            Am::Divide => self.split_dialog(),
             Am::TableToText | Am::TextToTable => self.convert_dialog(a == Am::TextToTable),
             Am::CellsMenu => {
                 let row = self.vw_layout().and_then(|v| v.with_editor(|e| v.cursor_pos().and_then(|s| e.table_row(s.p))).flatten());

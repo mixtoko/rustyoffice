@@ -4,17 +4,47 @@
 =all
 Letters(Brush)	pincel de formatação; clonar formatação
 PasteValues	colar valores; transpor; opções de colagem
-Print	visualizar impressão; visualização de impressão; impressora
+Print	visualizar impressão; visualização de impressão; impressora; imprimir seleção; imprimir frente e verso
 ExportPdf	salvar como pdf; criar pdf; converter em pdf
 Password(SaveAs)	criptografar com senha; proteger com senha
-Common(Preferences)	opções; configurações; idioma da interface
+Common(Preferences)	opções; configurações; idioma da interface; nome de usuário; salvamento automático; fonte padrão; unidades de medida
 MyBars(Open(Quick))	personalizar faixa de opções; barra de acesso rápido; barras de ferramentas
 Herr(SpecialChars)	inserir símbolo; símbolos
 Shared(Diagram)	smartart; organograma
 Shared(Fontwork)	wordart; efeitos de texto
 Shared(File(Versions))	histórico de versões; versões anteriores
 Herr(Properties)	informações do documento; autor; metadados
+SaveAs	renomear; alterar tipo de arquivo; salvar em outro formato; exportar
+Shared(File(SaveCopy))	salvar uma cópia; duplicar arquivo
+Shared(File(Lighter))	compactar imagens; reduzir o tamanho do arquivo
+Shared(File(Reload))	reverter; descartar alterações; restaurar
+Shared(Mail)	compartilhar; enviar como anexo; e-mail
+RecentMenu(false)	arquivos recentes; abrir recente
+Common(Templates)	novo a partir de modelo; gerenciador de modelos
+Keys(Change)	personalizar teclado; personalizar atalhos
+Keys(Help)	teclas de atalho; atalhos de teclado
+Spell(Check)	ortografia e gramática; verificador ortográfico; revisão
+Spell(AutocorrectOptions)	autocorreção; aspas tipográficas; formatação automática
+Spell(LangMenu)	idioma de verificação; definir idioma
+Spell(Dictionaries)	instalar dicionário
+Find	pesquisar; localizar; painel de navegação
+Keys(Replace)	localizar e substituir
+Shared(Repeat)	repetir a última ação
+Windows(New)	exibir lado a lado; duas janelas
+Theme	modo escuro; modo claro; tema preto
+Shared(FullScreen)	ocultar barras; ocultar a faixa de opções
+Ribbon(Use(true))	interface com abas; mostrar a faixa de opções
+Help(Guide)	manual; guia do usuário; tutorial
+Help(About)	versão; informações do produto
+Dialog(Open(Picture))	inserir imagem; imagem do arquivo
+Signing(ExportSigned)	assinatura digital; assinar documento; certificado
 =calc
+Dialog(Calc(More(Quick(Merge { rows: true }))))	mesclar através; mesclar por linhas
+Habit(PasteOnly(0))	colar valores; colar sem fórmulas
+Indent(1)	aumentar recuo; recuo
+Indent(-1)	diminuir recuo; reduzir recuo
+Dialog(Calc(More(Quick(Turn(45)))))	ângulo no sentido anti-horário; texto na diagonal
+Data(Tool(AllRows))	limpar filtro; mostrar tudo; remover filtro
 Freeze	congelar painéis; congelar linhas e colunas; fixar linhas
 Dialog(Calc(Cells(FreezeFirst(true))))	congelar linha superior; fixar cabeçalho
 Merge	mesclar e centralizar; mesclar células; desfazer mesclagem; dividir células
@@ -72,6 +102,42 @@ Data(Group(true))	agrupar linhas; estrutura de tópicos; agrupar
 BordersMenu	bordas da célula; linhas das células
 Dialog(Calc(More(Show(Gridlines))))	ocultar linhas de grade; linhas de grade
 =writer
+MenuColor(true)	realçar; marca-texto; cor do realce
+Writer(Paragraph)	recuo; recuo deslocado; recuo da primeira linha; espaçamento; manter com o próximo
+LineSpacingMenu	espaço duplo; espaçamento de linha e parágrafo
+WriterLayout(Navigator)	painel de navegação; estrutura do documento; mapa do documento
+WriterLayout(Tool(Colors))	tema; temas; conjunto de estilos; formatação do documento
+WriterLayout(Contents)	sumário; índice; tabela de conteúdo
+WriterLayout(FiguresIndex)	índice de ilustrações; lista de figuras; lista de tabelas
+WriterLayout(Reference)	referência cruzada
+WriterLayout(Citation)	bibliografia; apa; fontes; inserir citação
+WriterLayout(Legend)	legenda; inserir legenda
+Writer(Note(false))	nota de rodapé
+Writer(Track)	controlar alterações; revisão; registrar alterações
+Writer(Compare(Combine))	mesclar documentos; combinar revisões
+WriterLayout(Protect)	restringir edição; somente leitura
+MailMerge(Open)	mala direta; cartas modelo; correspondências
+WriterLayout(PageFormat)	configurar página; estilo de página; tamanho do papel
+Ribbon(Part(Turned))	paisagem; retrato; orientação da página
+WriterLayout(TurnPage)	uma página em paisagem
+Writer(DifferentFirst)	primeira página diferente
+Ribbon(Part(PageNumber(true)))	números de página; numerar páginas
+Writer(SectionBreak)	nova seção; quebra manual
+WriterLayout(AutoText)	autotexto; partes rápidas; blocos de construção
+WriterLayout(Thesaurus)	sinônimos; dicionário de sinônimos
+Shared(Aloud(Read))	ler em voz alta
+WriterLayout(TabStops)	tabulação; tabulações; preenchimento
+Letters(Dialog)	fonte; formato de caractere; espaçamento entre caracteres
+Shared(Form(Menu))	controles de conteúdo; desenvolvedor; caixa de seleção; formulário
+WriterLayout(Marks)	caracteres não imprimíveis; mostrar tudo; marcas de parágrafo
+WriterLayout(PageColorMenu)	plano de fundo da página
+WriterLayout(Fill)	sombreamento; preenchimento
+Ribbon(Part(Borders))	bordas e sombreamento; caixa
+TableMenu	grade; nova tabela
+WriterLayout(TextToTable)	converter texto em tabela
+WriterLayout(WrapMenu)	quebra de texto; na frente do texto; atrás do texto; alinhado com o texto
+StylesMenu	galeria de estilos; título 1
+Letters(Caps)	maiúsculas e minúsculas; tudo em maiúsculas
 =impress
 Ribbon(Part(Slides(Show(0))))	modo de exibição do apresentador; duas telas
 Print	folhetos; imprimir anotações; slides por página

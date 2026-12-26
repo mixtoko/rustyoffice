@@ -260,6 +260,14 @@ impl WordView {
         self.scroll_to(true, y);
     }
     /// Puts the cursor at a position in the document and shows it.
+    /// The same in one of the pages that show it, for what is in several: a header.
+    pub fn go_to_page_pos(&mut self, page_idx: usize, at: document::edit::TextPos) {
+        self.sel = None;
+        if let Some(e) = &mut self.editing {
+            e.near = page_idx;
+        }
+        self.go_to_pos((at, at));
+    }
     pub fn go_to_pos(&mut self, s: Selection) {
         self.cursor_moved();
         self.set_sel(s);
@@ -450,7 +458,7 @@ impl WordView {
         g.texts.iter().filter(|t| t.source.p != 0 && e.ed.in_story(t.source.p)).any(|t| if t.y > middle { py > t.y - 4. } else { py < t.y + t.h + 4. })
     }
     /// Double click in the gap above or below a page: header (`false`) or footer (`true`).
-    pub fn story_gap(&self, x: f32, y: f32) -> Option<bool> {
+    pub fn story_gap(&self, x: f32, y: f32) -> Option<(usize, bool)> {
         let e = self.editing.as_ref()?;
         let (page_idx, px, py) = self.in_page(x, y)?;
         let g = &self.pages[page_idx];
@@ -461,9 +469,9 @@ impl WordView {
         let p = g.texts.iter().find(|t| t.source.p != 0 && e.ed.in_body(t.source.p))?.source.p;
         let s = e.ed.doc.sections.get(e.ed.section_of(p))?;
         if py < s.margin[0] {
-            Some(false)
+            Some((page_idx, false))
         } else if py > s.height - s.margin[2] {
-            Some(true)
+            Some((page_idx, true))
         } else {
             None
         }
@@ -490,7 +498,7 @@ impl WordView {
         self.in_story = true;
     }
     /// On-screen box of the headers and footers of the visible pages, to outline them.
-    pub fn story_boxes(&self) -> Vec<(Rect, bool)> {
+    pub fn story_boxes(&self) -> Vec<(Rect, bool, usize)> {
         let mut v = vec![];
         let Some(e) = self.editing.as_ref().filter(|_| self.in_story) else { return v };
         let k = self.k();
@@ -510,7 +518,7 @@ impl WordView {
                 }
                 let y0 = ts.iter().map(|t| t.y).fold(f32::MAX, f32::min);
                 let y1 = ts.iter().map(|t| t.y + t.h).fold(0., f32::max);
-                v.push(([x, y + y0 * k - 3., g.width * k, (y1 - y0) * k + 6.], footer));
+                v.push(([x, y + y0 * k - 3., g.width * k, (y1 - y0) * k + 6.], footer, i));
             }
             i += 1;
         }

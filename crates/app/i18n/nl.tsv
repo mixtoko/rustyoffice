@@ -4669,6 +4669,15 @@ No se ha guardado: elige otra vez la contraseña	Niet opgeslagen: kies het wacht
 Imprimir los comentarios al final	Opmerkingen aan het einde afdrukken
 RustyOffice tiene abierto este archivo ({})	RustyOffice heeft dit bestand geopend ({})
 RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	RustyOffice heeft dit bestand geopend ({}): zolang wordt het niet automatisch opgeslagen
+Microsoft Office tiene abierto este archivo ({})	Microsoft Office heeft dit bestand geopend ({})
+Microsoft Office tiene abierto este archivo ({}): mientras tanto no se guarda solo	Microsoft Office heeft dit bestand geopend ({}): zolang wordt het niet automatisch opgeslagen
+Escribe para buscar	Typ om te zoeken
+Fijar en la lista	Vastmaken in de lijst
+Ningún documento reciente se llama así	Geen recent document heeft die naam
+Varias a la vez	Meerdere tegelijk
+Abrir la carpeta que lo contiene	Bevattende map openen
+Cerrar las demás	Andere sluiten
+Copiar la ruta	Pad kopiëren
 Guardar como imagen…	Opslaan als afbeelding…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Sommige voorwaardelijke opmaak of validaties bestaan uit te veel stukken: ze zijn niet met de cellen meegegaan.
 {} con fórmula	{} met een formule
@@ -6079,3 +6088,106 @@ Diagrama de cronología	Tijdlijndiagram
 Diagrama de matriz	Matrixdiagram
 Diagrama de Venn	Venndiagram
 Diagrama de embudo	Trechterdiagram
+Estilo millares	Duizendtalnotatie
+Más formatos de número…	Meer getalnotaties…
+Al combinarlas queda una sola celda en cada fila.	Na het samenvoegen blijft er één cel per rij over.
+Borde exterior grueso	Dikke buitenrand
+Borde inferior doble	Dubbele onderrand
+Borde superior e inferior	Boven- en onderrand
+No hay celdas combinadas en la selección	De selectie bevat geen samengevoegde cellen
+No hay hipervínculos en la selección	De selectie bevat geen hyperlinks
+Borrar el filtro de esta columna	Filter van deze kolom wissen
+Borrar el filtro de «{}»	Filter uit ‘{}’ wissen
+Filtros de texto	Tekstfilters
+Antes de…	Voor…
+Contiene…	Bevat…
+Después de…	Na…
+Empieza por…	Begint met…
+Es igual a…	Is gelijk aan…
+Los mayores…	Hoogste waarden…
+Mayor o igual que…	Groter dan of gelijk aan…
+Menor o igual que…	Kleiner dan of gelijk aan…
+No contiene…	Bevat niet…
+No es igual a…	Is niet gelijk aan…
+Termina en…	Eindigt op…
+Copia antes unas celdas de este libro	Kopieer eerst cellen van deze werkmap
+Pegar vínculo	Koppeling plakken
+Borrar comentarios y notas	Opmerkingen en notities wissen
+Borrar todo	Alles wissen
+Combinar cada fila	Elke rij samenvoegen
+Combinar sin centrar	Samenvoegen zonder centreren
+Girar el texto hacia abajo	Tekst omlaag draaien
+Girar el texto hacia arriba	Tekst omhoog draaien
+Inclinado hacia abajo	Schuin omlaag
+Letras una debajo de otra	Verticale tekst
+Orientación del texto	Tekstrichting
+Pegar solo	Alleen plakken
+Quitar hipervínculos	Hyperlinks verwijderen
+Texto horizontal	Horizontale tekst
+Avanzadas	Geavanceerd
+Borrar el filtro	Filter wissen
+Volver a aplicar	Opnieuw toepassen
+Científico  1,23E+03	Wetenschappelijk  1,23E+03
+Fracción  1/2	Breuk  1/2
+Añadir una parte	Onderdeel toevoegen
+Partes de la entrada	Onderdelen van de vermelding
+Cada entrada	Elke vermelding
+Cada entrada necesita al menos el texto, el número o la página	Elke vermelding heeft minstens de tekst, het nummer of de pagina nodig
+El marcador «{}»	De bladwijzer “{}”
+Nivel que se cambia	Te wijzigen niveau
+No se entiende «{}». Entre llaves van solo: {}	“{}” is niet bekend. Tussen accolades staan alleen: {}
+Otro nuevo, donde está el cursor	Een nieuwe, bij de cursor
+Qué recorre	Bereik
+Solo el capítulo en que está	Alleen het hoofdstuk waarin het staat
+entrada::número	nummer
+entrada::texto	tekst
+tabulación	tab
+página	pagina
+Giro básico	Eenvoudig draaien
+Bumerán	Boemerang
+Molinete	Windmolentje
+Caer	Vallen
+Latigazo	Zweep
+Giro alrededor del centro	Rond het midden draaien
+Curva hacia abajo	Boog omlaag
+Voltereta	Salto
+Color complementario 2	Complementaire kleur 2
+Color de contraste	Contrastkleur
+Pulso de color	Kleurpuls
+Crecer con color	Groeien met kleur
+Óvalo	Ovaal
+Triángulo invertido	Omgekeerde driehoek
+Cuadrado invertido	Omgekeerd vierkant
+Luna creciente	Maansikkel
+Rizo	Lus
+Muelle	Veer
+Onda que se apaga	Uitdovende golf
+Latido	Hartslag
+Botes a la izquierda	Stuiteren naar links
+Patrón de documentos…	Hand-outmodel…
+Patrón de documentos	Hand-outmodel
+Lo mismo que en las páginas de notas	Hetzelfde als op de notitiepagina's
+Se ve al imprimir varias diapositivas en cada hoja.	Zichtbaar als er meerdere dia's per vel worden afgedrukt.
+Salto de sección continuo	Doorlopend sectie-einde
+Salto de sección en página par	Sectie-einde op even pagina
+Salto de sección en página impar	Sectie-einde op oneven pagina
+Encabezado de la primera página	Koptekst eerste pagina
+Pie de la primera página	Voettekst eerste pagina
+Encabezado de las páginas pares	Koptekst even pagina's
+Pie de las páginas pares	Voettekst even pagina's
+Entra primero en el encabezado o en el pie, con un doble clic	Ga eerst naar de koptekst of voettekst, met een dubbelklik
+Es la primera sección: no hay ninguna anterior	Dit is de eerste sectie: er is geen vorige
+igual que la anterior	zelfde als vorige
+sección {}	sectie {}
+Vincular a la sección anterior	Koppelen aan vorige sectie
+Opciones de interlineado…	Opties voor regelafstand…
+Estimado/a {}:	Beste {},
+Las columnas de los datos no dicen cuál es cada una: pon los campos de uno en uno	De kolommen van de gegevens zeggen niet wat ze bevatten: voeg de velden één voor één in
+Bloque de direcciones	Adresblok
+Línea de saludo	Begroetingsregel
+Márgenes moderados (1,9 cm a los lados)	Gemiddelde marges (1,9 cm aan de zijkanten)
+Modificar el estilo…	Stijl wijzigen…
+Todos los estilos	Alle stijlen
+Salto de sección en página siguiente	Sectie-einde op volgende pagina
+Número de columnas	Aantal kolommen
+Número de filas	Aantal rijen

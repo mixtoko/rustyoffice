@@ -39,7 +39,7 @@ pub mod header_text;
 pub use header_text::HeaderText;
 mod citations;
 pub use references::{RefKind, RefShow, RefTarget, Updated};
-pub use contents::TocOptions;
+pub use contents::{Scope as TocScope, TocOptions};
 pub use citations::{CITATION_STYLES, Citation, CitationStyle, Source};
 mod formulas;
 mod notes;
@@ -85,6 +85,7 @@ mod page_setup;
 mod legends;
 pub use legends::{sequence_name, CaptionLook};
 pub use page_setup::{PageSetup, Watermark, NUMBER_FORMATS};
+mod split_cell;
 mod table_layout;
 mod typography_edit;
 mod ruby;
@@ -2616,6 +2617,7 @@ impl Editor {
         }
         self.checking = zones.as_ref().map(Self::zone_numbers);
         let told = std::mem::take(&mut self.unrecorded);
+        let sections = self.doc.sections.len();
         self.refused = None;
         self.links_touched = !self.doc.linked_boxes;
         let revived = self.struck_rows_at(sel);
@@ -2627,6 +2629,9 @@ impl Editor {
         let r = self.refused.take().map_or(r, |e| Err(e.into())).and_then(|d| self.all_recorded().map(|_| d)).and_then(|d| self.reread().map(|_| d));
         self.unrecorded |= told;
         let r = r.and_then(|d| {
+            if self.doc.sections.len() < sections && self.keep_joined_section() {
+                self.reread()?;
+            }
             if self.links_touched && self.doc.linked_boxes && self.mend_links()? {
                 self.reread()?;
             }
@@ -3421,10 +3426,17 @@ impl Editor {
             // Empty, or with nothing in it that is not struck out.
             let line = self.line_of(sel.0.p);
             if line.iter().all(|p| self.struck(*p, 0)) {
-                return self.paragraphs_with(self.whole_line(&line), &ParaFormat::List(None)).map(|_| sel);
+                // From the inside of a list it goes out one level at a time, as in Word and LibreOffice.
+                let inside = self.paragraph(sel.0.p).and_then(|p| p.prop.num).is_some_and(|n| n.1 > 0);
+                let f = if inside && self.has_own_list(sel.0.p) { ParaFormat::Level(-1) } else { ParaFormat::List(None) };
+                return self.paragraphs_with(self.whole_line(&line), &f).map(|_| sel);
             }
         }
         self.split_into(sel, false)
+    }
+    /// Its list is its own, not that of its style, so its level can be changed.
+    fn has_own_list(&self, p: u32) -> bool {
+        self.root(p).find(p).and_then(|x| x.child("pPr")?.child("numPr")).is_some_and(|n| n.child("ilvl").is_some())
     }
     fn all_struck_before(&self, f: &[Font], i: u32) -> bool {
         runs(f).all(|(a, x)| x.deleted || x.len == 0 || a >= i)

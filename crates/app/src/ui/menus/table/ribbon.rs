@@ -15,6 +15,10 @@ use crate::ui::ribbon::{Entry, Entry::{Bar, Inside, Named, Order, Under}, Group 
 const fn on(a: Action) -> Entry {
     Order(a)
 }
+use crate::ui::calc_quick::Quick;
+const fn quick(q: Quick) -> Action {
+    more(More::Quick(q))
+}
 const fn button(icon: ic::Icon, a: Action) -> Mini {
     Mini::Icon(icon, a)
 }
@@ -226,7 +230,7 @@ const HOME_CALC: &[Set] = &[
         keep: 5,
         corner: None,
         items: &[
-            Both(ic::PASTE, "", Action::Paste, &[on(Action::Paste), on(Action::PasteAs(Look::Source)), on(Action::PasteAs(Look::Here)), on(Action::PasteValues)]),
+            Both(ic::PASTE, "", Action::Paste, &[on(Action::Paste), on(Action::PasteAs(Look::Source)), on(Action::PasteAs(Look::Here)), Bar, Inside("Editar/Pegar solo"), Bar, on(Action::PasteValues)]),
             Small(ic::CUT, "", Action::Cut),
             Small(ic::COPY, "", Action::Copy),
             Small(ic::BRUSH, "", letter(Le::Brush)),
@@ -259,8 +263,8 @@ const HOME_CALC: &[Set] = &[
         corner: Some(opens(Open::Format)),
         items: &[
             Two(
-                &[button(ic::TOP, Action::VAlign(0)), button(ic::MIDDLE, Action::VAlign(1)), button(ic::BOTTOM, Action::VAlign(2)), Mini::Gap, button(ic::WRAP, Action::WrapText)],
-                &[button(ic::LEFT, Action::HAlign(0)), button(ic::CENTER, Action::HAlign(1)), button(ic::RIGHT, Action::HAlign(2)), button(ic::JUSTIFY, Action::HAlign(3)), button(ic::MERGE, Action::Merge)],
+                &[button(ic::TOP, Action::VAlign(0)), button(ic::MIDDLE, Action::VAlign(1)), button(ic::BOTTOM, Action::VAlign(2)), Mini::Gap, Mini::List(ic::SLANTED, "Orientación del texto", &[Inside("Formato/Orientación del texto")]), button(ic::WRAP, Action::WrapText)],
+                &[button(ic::LEFT, Action::HAlign(0)), button(ic::CENTER, Action::HAlign(1)), button(ic::RIGHT, Action::HAlign(2)), button(ic::JUSTIFY, Action::HAlign(3)), Mini::Gap, Mini::Spare(ic::LESS, Action::Indent(-1)), Mini::Spare(ic::MORE, Action::Indent(1)), Mini::Both(ic::MERGE, Action::Merge, &[Inside("Formato/Combinar celdas")])],
             ),
         ],
     },
@@ -269,7 +273,7 @@ const HOME_CALC: &[Set] = &[
         icon: ic::NUMBER,
         keep: 7,
         corner: Some(opens(Open::Format)),
-        items: &[Two(&[Mini::Combo(136., Action::FormatMenu)], &[Mini::Letter(Action::Format(3)), Mini::Letter(Action::Format(5)), Mini::Gap, Mini::Letter(Action::Decimals(-1)), Mini::Letter(Action::Decimals(1))])],
+        items: &[Two(&[Mini::Combo(136., Action::FormatMenu)], &[Mini::Letter(Action::Format(3)), Mini::Letter(Action::Format(5)), Mini::Spare("", Action::Format(1)), Mini::Gap, Mini::Letter(Action::Decimals(-1)), Mini::Letter(Action::Decimals(1))])],
     },
     Set {
         name: "Estilos",
@@ -310,8 +314,8 @@ const HOME_CALC: &[Set] = &[
         items: &[
             SmallBoth(ic::SUM, "Suma", Action::Sum, SUMS),
             SmallList(ic::FILL_DOWN, "cinta::Rellenar", &[Inside("Hoja/Rellenar celdas")]),
-            SmallList(ic::ERASER, "cinta::Borrar", &[on(Action::Backspace), on(more(More::Clear)), on(Action::ClearFormat)]),
-            BigList(ic::FUNNEL, "Ordenar y filtrar", &[on(Action::Sort(false)), on(Action::Sort(true)), on(opens(Open::Sort)), Bar, on(Action::Filter), on(opens(Open::Standard(u32::MAX))), on(dt(Dt::Menu(Group::Filter)))]),
+            SmallList(ic::ERASER, "cinta::Borrar", &[on(quick(Quick::ClearAll)), on(Action::ClearFormat), on(Action::Backspace), on(quick(Quick::ClearNotes)), on(quick(Quick::ClearLinks)), Bar, on(more(More::Clear))]),
+            BigList(ic::FUNNEL, "Ordenar y filtrar", &[on(Action::Sort(false)), on(Action::Sort(true)), on(opens(Open::Sort)), Bar, on(Action::Filter), Named("Borrar el filtro", dt(Dt::AllRows)), Named("Volver a aplicar el filtro", dt(Dt::Reapply)), on(opens(Open::Standard(u32::MAX))), on(dt(Dt::Menu(Group::Filter)))]),
             BigList(ic::FIND, "Buscar y seleccionar", &[on(Action::Find), on(Action::Keys(Do::Replace)), Bar, on(Action::All), on(more(More::Special)), on(more(More::Invalid)), on(ob(Ask::Arrow)), Bar, on(AGAIN)]),
         ],
     },
@@ -385,7 +389,7 @@ const HOME_IMPRESS: &[Set] = &[
         keep: 8,
         corner: Some(obj(OpO::Paragraph)),
         items: &[Two(
-            &[button(ic::BULLETS, Action::ListText(false)), button(ic::NUMBERS, Action::ListText(true)), button(ic::LEVELS, obj(OpO::ListMenu)), Mini::Gap, button(ic::LESS, Action::Indent(-1)), button(ic::MORE, Action::Indent(1)), Mini::Gap, Mini::Named(ic::DIAGRAM, "Convertir en diagrama…", Action::Shared(Cmd::ToDiagram))],
+            &[button(ic::BULLETS, Action::ListText(false)), button(ic::NUMBERS, Action::ListText(true)), button(ic::LEVELS, obj(OpO::ListMenu)), Mini::Gap, Mini::Spare(ic::LESS, Action::Indent(-1)), Mini::Spare(ic::MORE, Action::Indent(1)), Mini::Gap, Mini::Named(ic::DIAGRAM, "Convertir en diagrama…", Action::Shared(Cmd::ToDiagram))],
             PARAGRAPH_BELOW,
         )],
     },
@@ -496,7 +500,7 @@ const EVERYTHING: Set = set("cinta::Más", ic::DOTS, 1, &[Big(ic::DOTS, "Más op
 
 // ---------- Writer ----------
 
-const PAGE_BREAKS: &[Entry] = &[on(Action::PageBreak), on(wr(Wr::ColumnBreak)), on(wr(Wr::SectionBreak))];
+const PAGE_BREAKS: &[Entry] = &[on(Action::PageBreak), on(wr(Wr::ColumnBreak)), Bar, Inside("Insertar/Salto de sección")];
 const NEW_TABLE: Item = Both(ic::TABLE, "Tabla", Action::TableMenu, &[on(Action::TableMenu), on(opens(Open::NewTable)), Bar, on(wl(Am::TextToTable))]);
 const INSERT_IN_WRITER: &[Set] = &[
     set("Páginas", ic::PAGE, 2, &[SmallBoth(ic::COVER, "", wt(Wt::Cover), &[on(wt(Wt::Cover)), on(wt(Wt::RemoveCover))]), Small(ic::BLANK, "", wt(Wt::BlankPage)), Small(ic::BREAK, "", Action::PageBreak)]),
@@ -518,7 +522,7 @@ const PAGE_NUMBERS: &[Entry] = &[Named("Encabezado", part(Part::PageNumber(false
 const EDGE_WRITER: &[Set] = &[
     set("Encabezado y pie", ic::HEADER, 6, &[Small(ic::HEADER, "", Action::OpenHeaderFooter(false)), Small(ic::FOOTER, "", Action::OpenHeaderFooter(true)), SmallList(ic::PAGE_NUMBER, "Número de página", PAGE_NUMBERS)]),
     set("Insertar", ic::FIELD, 5, &[Big(ic::DAYS, "Fecha", wr(Wr::TextField(2))), Big(ic::FIELD, "Campos", wr(Wr::FieldsMenu)), Big(ic::PICTURE, "", Action::Image)]),
-    set("Navegación", ic::NAVIGATOR, 4, &[Big(ic::HEADER, "Ir al encabezado", part(Part::Edge(false))), Big(ic::FOOTER, "Ir al pie de página", part(Part::Edge(true)))]),
+    set("Navegación", ic::NAVIGATOR, 4, &[Big(ic::HEADER, "Ir al encabezado", part(Part::Edge(false))), Big(ic::FOOTER, "Ir al pie de página", part(Part::Edge(true))), Big(ic::LINK, "Vincular a la sección anterior", wr(Wr::LinkPrevious))]),
     set("Opciones", ic::GEAR, 3, &[Small(ic::COVER, "Primera página diferente", wr(Wr::DifferentFirst)), Small(ic::READING, "Pares e impares distintos", wl(Am::EvenOdd))]),
     set("Posición", ic::MARGINS, 2, &[Big(ic::MARGINS, "Formato de página", wl(Am::PageFormat))]),
     set("Cerrar", ic::REJECT, 7, &[Big(ic::REJECT, "Cerrar encabezado y pie", wr(Wr::ExitHeaderFooter))]),
@@ -567,7 +571,7 @@ const REFERENCES: &[Set] = &[
 const MAILINGS: &[Set] = &[
     set("Crear", ic::ENVELOPE, 4, &[Big(ic::ENVELOPE, "Sobre", opens(Open::Envelope)), Big(ic::LABELS, "Etiquetas", opens(Open::Labels)), Big(ic::CARD, "Tarjetas de visita", opens(Open::Cards))]),
     set("Iniciar combinación", ic::MERGE_MAIL, 6, &[Big(ic::MERGE_MAIL, "Combinar correspondencia", Action::MailMerge(mail_merge::Oc::Open)), Big(ic::RECIPIENTS, "Seleccionar destinatarios", part(Part::Recipients))]),
-    set("Campos", ic::FIELD, 5, &[Big(ic::ENTRY, "Insertar campo combinado", part(Part::Fields)), Big(ic::FIELD, "Campos", wr(Wr::FieldsMenu))]),
+    set("Campos", ic::FIELD, 5, &[Big(ic::ENTRY, "Insertar campo combinado", part(Part::Fields)), Small(ic::ENVELOPE, "Bloque de direcciones", part(Part::Address)), Small(ic::COMMENT, "Línea de saludo", part(Part::Greeting)), Big(ic::FIELD, "Campos", wr(Wr::FieldsMenu))]),
     set("Vista previa", ic::PREVIEW, 3, &[Big(ic::PREVIEW, "Vista previa", part(Part::Preview)), Small(ic::PREVIOUS, "Registro anterior", part(Part::Record(-1))), Small(ic::NEXT, "Registro siguiente", part(Part::Record(1)))]),
     set("Finalizar", ic::FINISH, 5, &[Big(ic::FINISH, "Finalizar y combinar", part(Part::Finish))]),
 ];
@@ -676,7 +680,7 @@ const CHART_STYLE: Set = set("Series y letra", ic::CHART_COLORS, 5, &[Big(ic::CH
 /// The styles and the palettes, drawn.
 const CHART_LOOKS: Set = set("Estilos de gráfico", ic::DESIGN, 7, &[Gallery(chart(OfChart::Styles), 8)]);
 const CHART_PALETTES: Set = set("Colores del gráfico", ic::CHART_COLORS, 5, &[Gallery(chart(OfChart::Palettes), 6)]);
-const CHART_DATA: Set = set("Datos y tipo", ic::DATA_EDIT, 7, &[Big(ic::SWAP, "Cambiar entre filas y columnas", chart(OfChart::Swap)), Big(ic::DATA_EDIT, "Seleccionar datos", chart(OfChart::Page(1))), Big(ic::CHART, "Cambiar tipo de gráfico", chart(OfChart::Kinds)), Big(ic::GEAR, "Editar gráfico…", opens(Open::Chart))]);
+const CHART_DATA: Set = set("Datos y tipo", ic::DATA_EDIT, 9, &[Big(ic::CHART, "Cambiar tipo de gráfico", chart(OfChart::Kinds)), Big(ic::DATA_EDIT, "Seleccionar datos", chart(OfChart::Page(1))), Big(ic::SWAP, "Cambiar entre filas y columnas", chart(OfChart::Swap)), Big(ic::GEAR, "Editar gráfico…", opens(Open::Chart))]);
 const EDIT_DIAGRAM: Set = set("Diagrama", ic::DIAGRAM, 6, &[Big(ic::DIAGRAM, "Editar diagrama…", Action::Shared(Cmd::Diagram))]);
 const DIAGRAM_WRITER: &[Set] = &[EDIT_DIAGRAM, SAID_WRITER, PLACED_WRITER, set("Tamaño", ic::SIZE, 3, &[Big(ic::SIZE, "Tamaño…", wl(Am::Size))]), EVERYTHING];
 
@@ -751,7 +755,7 @@ const DATA_TAB: &[Set] = &[
         "Ordenar y filtrar",
         ic::FUNNEL,
         8,
-        &[Small(ic::UP_AZ, "De menor a mayor", Action::Sort(false)), Small(ic::DOWN_ZA, "De mayor a menor", Action::Sort(true)), Big(ic::SORT, "", opens(Open::Sort)), Big(ic::FILTER, "", Action::Filter), Small(ic::FUNNEL, "", opens(Open::Standard(u32::MAX))), Small(ic::DOTS, "", dt(Dt::Menu(Group::Filter)))],
+        &[Small(ic::UP_AZ, "De menor a mayor", Action::Sort(false)), Small(ic::DOWN_ZA, "De mayor a menor", Action::Sort(true)), Big(ic::SORT, "", opens(Open::Sort)), Big(ic::FILTER, "", Action::Filter), Small(ic::ERASER, "Borrar el filtro", dt(Dt::AllRows)), Small(ic::UPDATE, "Volver a aplicar", dt(Dt::Reapply)), SmallList(ic::FUNNEL, "Avanzadas", &[on(opens(Open::Standard(u32::MAX))), on(dt(Dt::Menu(Group::Filter)))])],
     ),
     set(
         "Herramientas de datos",
@@ -911,7 +915,7 @@ const REVIEW_IMPRESS: &[Set] = &[SPELL_SLIDES, ACCESSIBLE, LANGUAGE, COMMENTS_SL
 const ZOOM_SLIDES: Set = set("Zoom", ic::ZOOM, 4, &[Big(ic::ZOOM, "", ZOOM_MENU), Small(ic::ZOOM, "", Action::Zoom(1)), Small(ic::ZOOM_OUT, "", Action::Zoom(-1)), Small(ic::FIT, "", Action::Zoom(0)), Small(ic::FULL, "Ver lo elegido", dr(DrawCmd::ZoomSelection))]);
 const LOOK_IMPRESS: &[Set] = &[
     set("Vistas de presentación", ic::NORMAL, 6, &[Big(ic::NORMAL, "", im(Im::Mode(0))), Small(ic::OUTLINE, "", im(Im::Mode(3))), Small(ic::SORTER, "Clasificador", im(Im::Mode(1))), Small(ic::NOTES_PAGE, "", im(Im::Mode(4)))]),
-    set("Vistas de patrón", ic::MASTER, 5, &[Big(ic::MASTER, "Patrón de diapositivas", im(Im::Mode(2))), Big(ic::NOTES_PAGE, "Patrón de notas", deck(DeckCmd::NotesMaster))]),
+    set("Vistas de patrón", ic::MASTER, 5, &[Big(ic::MASTER, "Patrón de diapositivas", im(Im::Mode(2))), Big(ic::NOTES_PAGE, "Patrón de notas", deck(DeckCmd::NotesMaster)), Big(ic::PRINTER, "Patrón de documentos", deck(DeckCmd::HandoutMaster))]),
     set("cinta::Mostrar", ic::RULER, 5, &[Small(ic::RULER, "", dr(DrawCmd::Rulers)), Small(ic::GRID, "", obj(OpO::Snap(SnapCmd::Menu))), Small(ic::NOTES_PAGE, "", Action::Notes), Small(ic::PROPERTIES, "", thing(ObjectCmd::Properties)), Small(ic::OBJECTS, "", thing(ObjectCmd::Pane))]),
     ZOOM_SLIDES,
     WINDOWS_SET,

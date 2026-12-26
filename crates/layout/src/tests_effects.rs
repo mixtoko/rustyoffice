@@ -21,8 +21,10 @@ const RED: &str = "<a:solidFill><a:srgbClr val='FF0000'/></a:solidFill>";
 
 #[test]
 fn fills_that_are_not_a_colour() {
-    let f = shape("<a:pattFill prst='horzBrick'><a:fgClr><a:srgbClr val='00FF00'/></a:fgClr><a:bgClr><a:srgbClr val='0000FF'/></a:bgClr></a:pattFill>", 0);
-    assert!(f.len() == 1 && matches!(f[0].fill, Some(Paint::Tiled(_))));
+    for p in ["horzBrick", "wdUpDiag", "smGrid"] {
+        let f = shape(&format!("<a:pattFill prst='{p}'><a:fgClr><a:srgbClr val='00FF00'/></a:fgClr><a:bgClr><a:srgbClr val='0000FF'/></a:bgClr></a:pattFill>"), 0);
+        assert!(f.len() == 1 && matches!(f[0].fill, Some(Paint::Tiled(_))), "{p}");
+    }
     let g = |path: &str, to: &str| shape(&format!("<a:gradFill><a:gsLst><a:gs pos='0'><a:srgbClr val='FF0000'/></a:gs><a:gs pos='100000'><a:srgbClr val='0000FF'/></a:gs></a:gsLst><a:path path='{path}'><a:fillToRect {to}/></a:path></a:gradFill>"), 0).remove(0).fill;
     assert!(matches!(g("circle", "l='0' t='0' r='100000' b='100000'"), Some(Paint::Radial { center: (x, y), .. }) if x == 0. && y == 0.));
     assert!(matches!(g("rect", "l='50000' t='50000' r='50000' b='50000'"), Some(Paint::Rectangular { .. })));

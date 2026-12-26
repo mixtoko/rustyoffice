@@ -4,17 +4,47 @@
 =all
 Letters(Brush)	format übertragen; pinsel; format kopieren
 PasteValues	inhalte einfügen; werte einfügen; transponieren; einfügeoptionen
-Print	seitenansicht; druckvorschau; drucker
+Print	seitenansicht; druckvorschau; drucker; auswahl drucken; beidseitig drucken
 ExportPdf	als pdf speichern; pdf erstellen; in pdf umwandeln
 Password(SaveAs)	mit kennwort verschlüsseln; kennwortschutz; passwort
-Common(Preferences)	optionen; einstellungen; sprache der oberfläche
+Common(Preferences)	optionen; einstellungen; sprache der oberfläche; benutzername; automatisch speichern; autowiederherstellen; standardschriftart; maßeinheiten
 MyBars(Open(Quick))	menüband anpassen; symbolleiste für den schnellzugriff; symbolleisten
 Herr(SpecialChars)	symbol einfügen; symbole; sonderzeichen
 Shared(Diagram)	smartart; organigramm
 Shared(Fontwork)	wordart; texteffekte
 Shared(File(Versions))	versionsverlauf; frühere versionen
 Herr(Properties)	dokumentinformationen; autor; metadaten
+SaveAs	umbenennen; dateityp ändern; in anderem format speichern; exportieren
+Shared(File(SaveCopy))	kopie speichern; datei duplizieren
+Shared(File(Lighter))	bilder komprimieren; dateigröße verringern
+Shared(File(Reload))	änderungen verwerfen; zurücksetzen; wiederherstellen
+Shared(Mail)	freigeben; teilen; als anlage senden; e-mail
+RecentMenu(false)	zuletzt verwendet; zuletzt verwendete dateien
+Common(Templates)	neu aus vorlage; vorlagenverwaltung
+Keys(Change)	tastatur anpassen; tastenkombinationen anpassen
+Keys(Help)	tastenkombinationen; tastenkürzel
+Spell(Check)	rechtschreibung und grammatik; rechtschreibprüfung; korrekturhilfen
+Spell(AutocorrectOptions)	autokorrektur; typografische anführungszeichen; während der eingabe ersetzen
+Spell(LangMenu)	korrektursprache; sprache festlegen
+Spell(Dictionaries)	wörterbuch installieren
+Find	suche; text suchen; navigationsbereich
+Keys(Replace)	suchen und ersetzen
+Shared(Repeat)	letzte aktion wiederholen
+Windows(New)	nebeneinander anzeigen; zwei fenster
+Theme	dunkler modus; heller modus; schwarzes design
+Shared(FullScreen)	symbolleisten ausblenden; menüband ausblenden
+Ribbon(Use(true))	oberfläche in registern; menüband anzeigen
+Help(Guide)	handbuch; bedienungsanleitung; tutorial
+Help(About)	version; produktinformationen
+Dialog(Open(Picture))	bild einfügen; bild aus datei
+Signing(ExportSigned)	digitale signatur; dokument signieren; zertifikat
 =calc
+Dialog(Calc(More(Quick(Merge { rows: true }))))	verbinden über; zeilenweise verbinden
+Habit(PasteOnly(0))	werte einfügen; ohne formeln einfügen
+Indent(1)	einzug vergrößern; einzug erhöhen
+Indent(-1)	einzug verkleinern; einzug verringern
+Dialog(Calc(More(Quick(Turn(45)))))	gegen den uhrzeigersinn drehen; diagonaler text
+Data(Tool(AllRows))	filter löschen; alle anzeigen; filter zurücksetzen
 Freeze	fenster fixieren; zeilen und spalten fixieren; einfrieren
 Dialog(Calc(Cells(FreezeFirst(true))))	oberste zeile fixieren; kopfzeile fixieren
 Merge	verbinden und zentrieren; zellen verbinden; zellverbund aufheben; zellen teilen
@@ -72,6 +102,42 @@ Data(Group(true))	gliederung; gruppieren; zeilen gruppieren
 BordersMenu	zellrahmen; rahmenlinien
 Dialog(Calc(More(Show(Gridlines))))	gitternetzlinien ausblenden; gitternetzlinien
 =writer
+MenuColor(true)	Texthervorhebungsfarbe; hervorheben; Textmarker
+Writer(Paragraph)	Einzug; hängender Einzug; Erstzeileneinzug; Abstand; Zeilenabstandsoptionen; nicht vom nächsten Absatz trennen
+LineSpacingMenu	doppelter Zeilenabstand; Zeilen- und Absatzabstand; einzeilig
+WriterLayout(Navigator)	Navigationsbereich; Gliederung; Dokumentstruktur
+WriterLayout(Tool(Colors))	Design; Designs; Formatvorlagensatz; Dokumentformatierung; Designschriftarten
+WriterLayout(Contents)	Inhaltsverzeichnis; Verzeichnis; Index
+WriterLayout(FiguresIndex)	Abbildungsverzeichnis; Tabellenverzeichnis
+WriterLayout(Reference)	Querverweis
+WriterLayout(Citation)	Literaturverzeichnis; apa; Quellen; Zitat einfügen
+WriterLayout(Legend)	Beschriftung; Beschriftung einfügen; Bildunterschrift
+Writer(Note(false))	Fußnote; Fußnote einfügen
+Writer(Track)	Änderungen nachverfolgen; Überarbeiten; Änderungen aufzeichnen
+Writer(Compare(Combine))	Dokumente zusammenführen; Überarbeitungen kombinieren
+WriterLayout(Protect)	Bearbeitung einschränken; schreibgeschützt
+MailMerge(Open)	Seriendruck; Serienbrief; Sendungen; Briefe
+WriterLayout(PageFormat)	Seite einrichten; Seitenvorlage; Bundsteg; Papierformat
+Ribbon(Part(Turned))	Querformat; Hochformat; Ausrichtung
+WriterLayout(TurnPage)	eine Seite im Querformat
+Writer(DifferentFirst)	erste Seite anders
+Ribbon(Part(PageNumber(true)))	Seitenzahlen; Seiten nummerieren
+Writer(SectionBreak)	neuer Abschnitt; manueller Umbruch
+WriterLayout(AutoText)	AutoText; Schnellbausteine; Bausteine
+WriterLayout(Thesaurus)	Synonyme; Thesaurus
+Shared(Aloud(Read))	laut vorlesen; Sprachausgabe
+WriterLayout(TabStops)	Tabstopps; Tabulatoren; Füllzeichen
+Letters(Dialog)	Schriftart; Zeichenformat; Zeichenabstand; ausgeblendeter Text
+Shared(Form(Menu))	Inhaltssteuerelemente; Entwicklertools; Kontrollkästchen; Formular
+WriterLayout(Marks)	nicht druckbare Zeichen; alle anzeigen; Absatzmarken; Formatierungszeichen
+WriterLayout(PageColorMenu)	Seitenhintergrund
+WriterLayout(Fill)	Schattierung; Füllung
+Ribbon(Part(Borders))	Rahmen und Schattierung; Linie unter dem Absatz
+TableMenu	Raster; neue Tabelle
+WriterLayout(TextToTable)	Text in Tabelle umwandeln
+WriterLayout(WrapMenu)	Zeilenumbruch; vor den Text; hinter den Text; mit Text in Zeile; Umlauf
+StylesMenu	Formatvorlagen; Überschrift 1
+Letters(Caps)	Groß-/Kleinschreibung; Großbuchstaben
 =impress
 Ribbon(Part(Slides(Show(0))))	referentenansicht; zwei bildschirme
 Print	handzettel; notizen drucken; folien pro seite

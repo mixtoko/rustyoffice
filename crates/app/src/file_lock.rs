@@ -12,32 +12,95 @@ const MOST: u64 = 4096;
 /// What ours have in the place of the profile: our folder, the process and when it began.
 const OURS: &str = "/rustyoffice/lock/";
 
+/// The program that has a document open.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Program {
+    /// Another RustyOffice.
+    Ours,
+    LibreOffice,
+    Microsoft,
+}
 /// Who has a document open.
 #[derive(Debug, PartialEq)]
 pub struct Holder {
     /// Name and computer.
     pub who: String,
-    /// It is another RustyOffice, and not LibreOffice.
-    pub ours: bool,
+    pub program: Program,
 }
 impl Holder {
     pub fn message(&self) -> String {
-        if self.ours { trf!("RustyOffice tiene abierto este archivo ({})", self.who) } else { trf!("LibreOffice tiene abierto este archivo ({})", self.who) }
+        match self.program {
+            Program::Ours => trf!("RustyOffice tiene abierto este archivo ({})", self.who),
+            Program::LibreOffice => trf!("LibreOffice tiene abierto este archivo ({})", self.who),
+            Program::Microsoft => trf!("Microsoft Office tiene abierto este archivo ({})", self.who),
+        }
     }
     /// The same when it is not going to be saved on its own.
     pub fn waiting(&self) -> String {
-        if self.ours { trf!("RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo", self.who) } else { trf!("LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo", self.who) }
+        match self.program {
+            Program::Ours => trf!("RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo", self.who),
+            Program::LibreOffice => trf!("LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo", self.who),
+            Program::Microsoft => trf!("Microsoft Office tiene abierto este archivo ({}): mientras tanto no se guarda solo", self.who),
+        }
     }
 }
 
 /// Who else has the document open.
 pub fn holder(path: &Path) -> Option<Holder> {
+    libre(path).or_else(|| microsoft(path))
+}
+fn libre(path: &Path) -> Option<Holder> {
     let lock = beside(path)?;
     let v = fields(&content(&lock)?);
     if mine(&v) || matches!(owner(&lock, &v, SHORT), Owner::Nobody(_)) {
         return None;
     }
-    said(&v).map(|who| Holder { who, ours: v.get(4).is_some_and(|p| p.contains(OURS)) })
+    let program = if v.get(4).is_some_and(|p| p.contains(OURS)) { Program::Ours } else { Program::LibreOffice };
+    said(&v).map(|who| Holder { who, program })
+}
+
+// ---------- Microsoft Office's ----------
+
+/// Where the second name of an owner file begins: in Word's, and in those of Excel and PowerPoint.
+const SECOND: [usize; 2] = [54, 55];
+/// They take 162 and 165 bytes. Anything far from that is something else.
+const SIZES: std::ops::RangeInclusive<u64> = 100..=512;
+/// Office deletes its own on closing. One this old was left behind by a crash.
+const FORGOTTEN: Duration = Duration::from_secs(7 * 24 * 3600);
+
+/// Office leaves `~$NAME` beside the document, with the name of who has it. It is only read.
+fn microsoft(path: &Path) -> Option<Holder> {
+    let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    let name = path.file_name()?.to_str()?;
+    [word_name(name), format!("~${name}")].into_iter().find_map(|n| {
+        let file = path.with_file_name(n);
+        let m = std::fs::symlink_metadata(&file).ok().filter(|m| m.is_file() && SIZES.contains(&m.len()))?;
+        if m.modified().ok().and_then(|t| t.elapsed().ok()).is_some_and(|t| t > FORGOTTEN) {
+            return None;
+        }
+        let mut b = vec![];
+        std::fs::File::open(&file).ok()?.take(MOST).read_to_end(&mut b).ok()?;
+        said(&[office_user(&b)?]).map(|who| Holder { who, program: Program::Microsoft })
+    })
+}
+/// Word writes over the first letters of the name: two of them from eight on, one if there are seven.
+fn word_name(name: &str) -> String {
+    let stem = name.rfind('.').map_or(name, |i| &name[..i]);
+    let less = stem.chars().count().saturating_sub(6).min(2);
+    format!("~${}", name.chars().skip(less).collect::<String>())
+}
+/// The user: its length and its letters in the code page of the computer, and later both again in UTF-16.
+fn office_user(b: &[u8]) -> Option<String> {
+    let long = |n: usize| (1..=52).contains(&n);
+    let wide = SECOND.into_iter().find_map(|at| {
+        let n = u16::from_le_bytes([*b.get(at)?, *b.get(at + 1)?]) as usize;
+        let letters = b.get(at + 2..at + 2 + n * 2).filter(|_| long(n))?;
+        Some(String::from_utf16_lossy(&letters.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>()))
+    });
+    wide.or_else(|| {
+        let n = *b.first()? as usize;
+        b.get(1..1 + n).filter(|_| long(n)).map(|v| v.iter().map(|&c| c as char).collect())
+    })
 }
 /// The place of the file that says it. LibreOffice puts it beside the document itself, not beside a link to it.
 pub(crate) fn beside(path: &Path) -> Option<PathBuf> {
@@ -394,6 +457,8 @@ pub fn finish() {
 
 #[cfg(test)]
 mod tests {
+    const WORD: usize = 162;
+    const OTHERS: usize = 165;
     use super::*;
     fn told(s: &str) -> Option<String> {
         said(&fields(s))
@@ -432,7 +497,7 @@ mod tests {
         let start = crate::platform::process_start(id).unwrap_or(0);
         let other = |pid: u32| s.replace(&token(id), &format!("{pid}-{start}-{:x}-77", computer()));
         std::fs::write(&lock, other(3)).unwrap();
-        assert!(holder(&p).is_some_and(|h| h.ours) && put(&p).is_none());
+        assert!(holder(&p).is_some_and(|h| h.program == Program::Ours) && put(&p).is_none());
         // Not what was put: it stays, until its process ends.
         take_away(&x);
         assert!(lock.exists());
@@ -531,7 +596,7 @@ mod tests {
         other.try_lock().unwrap();
         // Somebody that does not let go has it, and that is said soon: the window is waiting.
         let start = std::time::Instant::now();
-        assert!(holder(&p).is_some_and(|h| h.ours) && start.elapsed() >= Duration::from_millis(20));
+        assert!(holder(&p).is_some_and(|h| h.program == Program::Ours) && start.elapsed() >= Duration::from_millis(20));
         std::thread::scope(|s| {
             let h = s.spawn(|| owner(&lock, &fields(&of(3)), LONG));
             std::thread::sleep(Duration::from_millis(10));
@@ -543,7 +608,7 @@ mod tests {
         let other = std::fs::File::open(&lock).unwrap();
         // A program that another test starts has what is open here for an instant.
         patient(LONG, || other.try_lock()).unwrap();
-        assert!(holder(&p).is_some_and(|h| !h.ours));
+        assert!(holder(&p).is_some_and(|h| h.program == Program::LibreOffice));
     }
     /// Somebody looking at it holds it whole for an instant.
     #[test]
@@ -625,5 +690,47 @@ mod tests {
         wait(&v[0], true);
         v.iter().for_each(|p| let_go(p));
         v.iter().for_each(|p| wait(p, false));
+    }
+    /// As Office writes it: 162 bytes, or 165 with a space more before the second name.
+    fn of_office(name: &str, size: usize) -> Vec<u8> {
+        let at = if size == WORD { 54 } else { 55 };
+        let mut b = vec![b' '; at];
+        b[0] = name.len() as u8;
+        b[1..1 + name.len()].copy_from_slice(name.as_bytes());
+        b.extend((name.len() as u16).to_le_bytes());
+        b.extend(name.encode_utf16().chain(std::iter::repeat(32)).take(53).flat_map(u16::to_le_bytes));
+        b.resize(size, 0);
+        b
+    }
+    #[test]
+    fn what_office_has_open() {
+        let d = testdir::TempDir::new("lock-office");
+        for (doc, owner, size) in [("memo.docx", "~$memo.docx", WORD), ("reports.docx", "~$eports.docx", WORD), ("budgets1.docx", "~$dgets1.docx", WORD), ("budgets1.xlsx", "~$budgets1.xlsx", OTHERS), ("pitch.pptx", "~$pitch.pptx", OTHERS)] {
+            let (p, o) = (d.join(doc), d.join(owner));
+            std::fs::write(&p, "x").unwrap();
+            assert_eq!(holder(&p), None, "{doc}");
+            std::fs::write(&o, of_office("Ana", size)).unwrap();
+            assert_eq!(holder(&p), Some(Holder { who: "Ana".into(), program: Program::Microsoft }), "{doc}");
+            // It is not ours to delete, nor to write.
+            assert_eq!(std::fs::read(&o).unwrap(), of_office("Ana", size));
+            // What is left of a crash of long ago stops nobody.
+            let old = std::time::SystemTime::now() - 2 * FORGOTTEN;
+            std::fs::File::options().write(true).open(&o).unwrap().set_modified(old).unwrap();
+            assert_eq!(holder(&p), None, "{doc}");
+        }
+    }
+    #[test]
+    fn an_owner_file_with_anything_in_it() {
+        for size in [WORD, OTHERS] {
+            for x in 0..=255u8 {
+                let _ = office_user(&vec![x; size]);
+            }
+            // Only the first name can be read.
+            let mut b = of_office("Ana", size);
+            b[54..].fill(0);
+            assert_eq!(office_user(&b).as_deref(), Some("Ana"));
+            assert_eq!(office_user(&vec![0; size]), None);
+        }
+        assert_eq!((office_user(&[]), office_user(&[60; 40])), (None, None));
     }
 }

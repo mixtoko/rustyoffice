@@ -361,6 +361,7 @@ impl App {
                     op(mark(Mode::Outline, "Esquema"), "", Action::Impress(Op::Mode(3))),
                     op(mark(Mode::NotesPage, "Página de notas"), "", Action::Impress(Op::Mode(4))),
                     op("Patrón de notas…", "", super::deck::deck(super::deck::DeckCmd::NotesMaster)),
+                    op("Patrón de documentos…", "", super::deck::deck(super::deck::DeckCmd::HandoutMaster)),
                     rule(),
                     op("Rejilla y guías…", "", super::objects::obj(super::objects::OpO::Snap(super::stroke::draw_snap::SnapCmd::Menu))),
                     op("Acercar", "Ctrl++", Action::Zoom(1)),

@@ -4,17 +4,47 @@
 =all
 Letters(Brush)	brocha de formato; pincel; clonar formato
 PasteValues	pegar valores; pegar solo valores; pegar sin formato; trasponer; transponer; opciones de pegado
-Print	vista previa de impresión; vista preliminar; impresora
+Print	vista previa de impresión; vista preliminar; impresora; vista previa de página; imprimir selección; imprimir a doble cara
 ExportPdf	guardar como pdf; crear documento pdf; convertir a pdf
 Password(SaveAs)	cifrar con contraseña; proteger con contraseña; proteger documento
-Common(Preferences)	opciones; configuración; ajustes; idioma de la interfaz
+Common(Preferences)	opciones; configuración; ajustes; idioma de la interfaz; nombre de usuario; guardado automático; autorrecuperación; fuente predeterminada; unidades de medida
 MyBars(Open(Quick))	personalizar cinta de opciones; barra de acceso rápido; barras de herramientas
 Herr(SpecialChars)	insertar símbolo; símbolos
 Shared(Diagram)	smartart; organigrama
 Shared(Fontwork)	wordart; texto artístico
 Shared(File(Versions))	historial de versiones; autorrecuperación; versiones anteriores
 Herr(Properties)	información del documento; autor; metadatos
+SaveAs	cambiar nombre; cambiar tipo de archivo; guardar en otro formato; exportar
+Shared(File(SaveCopy))	guardar copia; duplicar archivo
+Shared(File(Lighter))	comprimir imágenes; reducir tamaño del archivo; minimizar presentación
+Shared(File(Reload))	revertir; descartar cambios; restaurar
+Shared(Mail)	compartir; enviar como datos adjuntos; correo electrónico
+RecentMenu(false)	archivos recientes; abrir reciente; documentos recientes
+Common(Templates)	nuevo desde plantilla; gestor de plantillas
+Keys(Change)	personalizar teclado; personalizar métodos abreviados
+Keys(Help)	métodos abreviados de teclado; teclas rápidas; combinaciones de teclas
+Spell(Check)	ortografía y gramática; corrector ortográfico; revisión
+Spell(AutocorrectOptions)	autocorrección; comillas tipográficas; reemplazar mientras escribe; autoformato mientras escribe
+Spell(LangMenu)	idioma de corrección; establecer idioma
+Spell(Dictionaries)	instalar diccionario; añadir idioma de corrección
+Find	búsqueda; buscar texto; panel de navegación
+Keys(Replace)	buscar y reemplazar; sustituir
+Shared(Repeat)	repetir la última acción
+Windows(New)	ver en paralelo; dos ventanas
+Theme	modo oscuro; modo claro; tema negro
+Shared(FullScreen)	ocultar barras; ocultar la cinta; modo concentración
+Ribbon(Use(true))	interfaz en pestañas; mostrar la cinta
+Help(Guide)	manual; guía de usuario; tutorial
+Help(About)	versión; información del producto
+Dialog(Open(Picture))	insertar imagen; imagen desde archivo
+Signing(ExportSigned)	firma digital; firmar documento; certificado
 =calc
+Dialog(Calc(More(Quick(Merge { rows: true }))))	combinar horizontalmente; unir por filas
+Habit(PasteOnly(0))	pegar valores; pegar solo valores; pegar sin fórmulas
+Indent(1)	aumentar sangría; incrementar sangría
+Indent(-1)	disminuir sangría; reducir sangría
+Dialog(Calc(More(Quick(Turn(45)))))	ángulo ascendente; texto en diagonal
+Data(Tool(AllRows))	borrar filtro; mostrar todo; quitar filtros
 Freeze	inmovilizar paneles; inmovilizar filas y columnas; congelar; fijar filas
 Dialog(Calc(Cells(FreezeFirst(true))))	inmovilizar fila superior; fijar encabezados; congelar primera fila
 Merge	combinar y centrar; combinar celdas; unir celdas; separar celdas; dividir celdas
@@ -72,6 +102,42 @@ Data(Group(true))	contraer filas; esquema; agrupar
 BordersMenu	líneas de las celdas; bordes de celda
 Dialog(Calc(More(Show(Gridlines))))	quitar líneas de cuadrícula; ocultar cuadrícula
 =writer
+MenuColor(true)	resaltar; resaltado; rotulador; marcador fluorescente; subrayador
+Writer(Paragraph)	sangría; sangría francesa; sangría de primera línea; espaciado; opciones de interlineado; conservar con el siguiente; control de líneas viudas
+LineSpacingMenu	doble espacio; espacio y medio; espaciado entre líneas y párrafos; espacio sencillo
+WriterLayout(Navigator)	panel de navegación; esquema del documento; mapa del documento; ir a un título
+WriterLayout(Tool(Colors))	tema; temas; conjunto de estilos; formato del documento; variantes; fuentes del tema
+WriterLayout(Contents)	índice; índice general; índice de contenidos; sumario; tabla de contenido
+WriterLayout(FiguresIndex)	tabla de ilustraciones; índice de figuras; índice de tablas
+WriterLayout(Reference)	referencia cruzada; insertar referencia
+WriterLayout(Citation)	bibliografía; apa; fuentes bibliográficas; insertar cita
+WriterLayout(Legend)	título de imagen; insertar título; pie de foto; numerar figuras
+Writer(Note(false))	nota a pie de página; insertar nota
+Writer(Track)	control de cambios; revisión; grabar cambios; seguimiento de cambios
+Writer(Compare(Combine))	combinar revisiones; fusionar documentos; combinar documentos
+WriterLayout(Protect)	restringir edición; solo lectura; bloquear documento
+MailMerge(Open)	cartas; carta modelo; correspondencia; enviar a varias personas; asistente para combinar correspondencia
+WriterLayout(PageFormat)	configurar página; estilo de página; margen de encuadernación; tamaño del papel
+Ribbon(Part(Turned))	horizontal; apaisado; vertical; orientación de la página
+WriterLayout(TurnPage)	una página horizontal; girar solo una página
+Writer(DifferentFirst)	primera página diferente; quitar el número de la portada
+Ribbon(Part(PageNumber(true)))	numerar páginas; numeración de páginas; paginar; número de página abajo
+Writer(SectionBreak)	sección nueva; salto manual; insertar salto
+WriterLayout(AutoText)	autotexto; elementos rápidos; bloques de creación
+WriterLayout(Thesaurus)	sinónimos; diccionario de sinónimos
+Shared(Aloud(Read))	leer en voz alta; voz
+WriterLayout(TabStops)	tabulador; tabuladores; puntos de relleno; línea de puntos
+Letters(Dialog)	fuente; formato de carácter; espaciado entre caracteres; versalitas; texto oculto
+Shared(Form(Menu))	controles de contenido; programador; casilla de verificación; formulario rellenable
+WriterLayout(Marks)	caracteres no imprimibles; mostrar todo; marcas de párrafo; ver espacios
+WriterLayout(PageColorMenu)	fondo de página; color de fondo de la página
+WriterLayout(Fill)	sombreado; relleno
+Ribbon(Part(Borders))	bordes y sombreado; línea debajo del párrafo; recuadro
+TableMenu	cuadrícula; nueva tabla; dibujar tabla
+WriterLayout(TextToTable)	convertir texto en tabla
+WriterLayout(WrapMenu)	ajustar texto; delante del texto; detrás del texto; en línea con el texto; estrecho; cuadrado
+StylesMenu	galería de estilos; título 1; aplicar estilo
+Letters(Caps)	cambiar mayúsculas y minúsculas; todo en mayúsculas
 =impress
 Ribbon(Part(Slides(Show(0))))	vista del moderador; vista moderador; dos pantallas
 Print	documentos; imprimir documentos; folletos; imprimir notas; varias diapositivas por página

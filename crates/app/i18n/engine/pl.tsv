@@ -1410,3 +1410,11 @@ Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: 
 la diapositiva no tiene diseño	slajd nie ma układu
 ese estilo no existe	nie ma takiego stylu
 Esa fuente no está en la presentación	Tej czcionki nie ma w prezentacji
+Selecciona varias columnas para combinar cada fila	Zaznacz kilka kolumn, aby scalić każdy wiersz
+el índice comparte párrafo con otro texto: sepáralo antes de cambiar lo que lleva cada entrada	spis treści jest w jednym akapicie z innym tekstem: rozdziel je, zanim zmienisz budowę wpisów
+ese índice ya no está	tego spisu już nie ma
+pon el cursor en un capítulo, debajo de un título de primer nivel	umieść kursor w rozdziale, pod nagłówkiem pierwszego poziomu
+El índice limitado a un marcador se guarda en ODT como índice de su capítulo.	Spis treści ograniczony do zakładki jest zapisywany w ODT jako spis swojego rozdziału.
+elige en cuántas columnas o filas se divide	wybierz, na ile kolumn lub wierszy podzielić komórkę
+esa celda no se puede dividir en más filas de las que tiene combinadas	tej komórki nie można podzielić na więcej wierszy, niż w niej scalono
+esa celda es demasiado estrecha para tantas columnas	ta komórka jest za wąska na tyle kolumn

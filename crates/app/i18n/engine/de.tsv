@@ -1430,3 +1430,11 @@ Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: 
 la diapositiva no tiene diseño	die Folie hat kein Layout
 ese estilo no existe	dieses Format gibt es nicht
 Esa fuente no está en la presentación	Diese Schriftart ist nicht in der Präsentation
+Selecciona varias columnas para combinar cada fila	Wählen Sie mehrere Spalten aus, um jede Zeile zu verbinden
+el índice comparte párrafo con otro texto: sepáralo antes de cambiar lo que lleva cada entrada	das Inhaltsverzeichnis teilt sich einen Absatz mit anderem Text: Trennen Sie es, bevor Sie den Aufbau der Einträge ändern
+ese índice ya no está	dieses Verzeichnis ist nicht mehr vorhanden
+pon el cursor en un capítulo, debajo de un título de primer nivel	setzen Sie den Cursor in ein Kapitel, unter eine Überschrift der ersten Ebene
+El índice limitado a un marcador se guarda en ODT como índice de su capítulo.	Das auf eine Textmarke begrenzte Inhaltsverzeichnis wird in ODT als Verzeichnis seines Kapitels gespeichert.
+elige en cuántas columnas o filas se divide	Wählen Sie, in wie viele Spalten oder Zeilen geteilt wird
+esa celda no se puede dividir en más filas de las que tiene combinadas	diese Zelle kann nicht in mehr Zeilen geteilt werden, als in ihr verbunden sind
+esa celda es demasiado estrecha para tantas columnas	diese Zelle ist zu schmal für so viele Spalten

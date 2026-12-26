@@ -1431,3 +1431,11 @@ Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: 
 la diapositiva no tiene diseño	the slide has no layout
 ese estilo no existe	there is no such style
 Esa fuente no está en la presentación	That font is not in the presentation
+Selecciona varias columnas para combinar cada fila	Select several columns to merge each row
+el índice comparte párrafo con otro texto: sepáralo antes de cambiar lo que lleva cada entrada	the table of contents shares a paragraph with other text: separate it before changing what each entry has
+ese índice ya no está	that table of contents is no longer there
+pon el cursor en un capítulo, debajo de un título de primer nivel	put the cursor in a chapter, below a heading of the first level
+El índice limitado a un marcador se guarda en ODT como índice de su capítulo.	The table of contents limited to a bookmark is saved in ODT as one of its chapter.
+elige en cuántas columnas o filas se divide	choose how many columns or rows to split it into
+esa celda no se puede dividir en más filas de las que tiene combinadas	that cell cannot be split into more rows than were merged in it
+esa celda es demasiado estrecha para tantas columnas	that cell is too narrow for so many columns

@@ -336,7 +336,7 @@ impl App {
         }
         // Without a cursor, keys move the page; what is typed needs one, and so do the ends of the text.
         // The one of a document just opened is at its start, and the editor is made now.
-        let waited = v.waits() || v.found_unread();
+        let (waited, unread) = (v.waits() || v.found_unread(), !v.is_editing());
         let mut show = false;
         if waited && !m.alt {
             let moves = matches!(k, Key::Left | Key::Right | Key::Up | Key::Down | Key::PageUp | Key::PageDown | Key::Home | Key::End);
@@ -372,6 +372,10 @@ impl App {
             }
             show = waited;
         }
+        let moves = matches!(k, Key::Left | Key::Right | Key::Up | Key::Down | Key::PageUp | Key::PageDown | Key::Home | Key::End);
+        if unread && !moves && !m.ctrl && !m.alt && self.begin_form(k, m) {
+            return true;
+        }
         if show {
             // Where the cursor was shown, and there goes the view: nothing changes out of sight.
             if let Some((v, s)) = self.text_view().and_then(|v| v.current_selection().map(|s| (v, s))) {
@@ -382,7 +386,6 @@ impl App {
         if !v.with_cursor() {
             return false;
         }
-        let moves = matches!(k, Key::Left | Key::Right | Key::Up | Key::Down | Key::PageUp | Key::PageDown | Key::Home | Key::End);
         if moves {
             if self.prepare_word().is_err() {
                 return false;

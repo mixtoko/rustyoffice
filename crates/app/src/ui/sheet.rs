@@ -25,6 +25,8 @@ pub(super) struct CellEdit {
     /// Where it will be written.
     pub sheets: Vec<usize>,
     pub past: super::cell_undo::Past,
+    /// Where the text of the formula names cells, each with the colour they have on the sheet.
+    pub named: Vec<super::formula_refs::Tint>,
 }
 impl CellEdit {
     /// What is typed, with its references as everything but the screen has them.
@@ -37,7 +39,10 @@ fn text_format(l: &Workbook, i: usize, (f, c): (u32, u32)) -> bool {
     l.csv || l.sheets.get(i).is_some_and(|h| l.styles.format(h.style(f, c)).is_text())
 }
 
-pub(super) const FORMATS: [(&str, &str); 10] = [
+/// The reference that is being pointed at.
+pub(super) const POINTED: u32 = 0xE8710A;
+
+pub(super) const FORMATS: [(&str, &str); 12] = [
     ("General", "General"),
     ("Número  1.234,50", "#,##0.00"),
     ("Entero  1.235", "#,##0"),
@@ -48,6 +53,8 @@ pub(super) const FORMATS: [(&str, &str); 10] = [
     ("Fecha larga", "d\" de \"mmmm\" de \"yyyy"),
     ("Hora  14:30", "h:mm"),
     ("Texto", "@"),
+    ("Científico  1,23E+03", "0.00E+00"),
+    ("Fracción  1/2", "# ?/?"),
 ];
 /// Code of the quick format `i`: currency and dates as the locale writes them.
 pub(super) fn quick_format(i: usize) -> &'static str {
@@ -144,7 +151,11 @@ impl App {
             v.marks.push((c.over, accent));
         }
         if let Some((_, a, b)) = p.cell.as_ref().and_then(|c| c.arrowhead) {
-            v.marks.push((Range { f0: a.0.min(b.0), c0: a.1.min(b.1), f1: a.0.max(b.0), c1: a.1.max(b.1) }, 0xE8710A));
+            v.marks.push((Range { f0: a.0.min(b.0), c0: a.1.min(b.1), f1: a.0.max(b.0), c1: a.1.max(b.1) }, POINTED));
+        }
+        v.named.clear();
+        if let Some(c) = &mut p.cell {
+            super::formula_refs::mark(c, v);
         }
     }
     pub(super) fn active(&mut self) -> Option<(usize, Range, (u32, u32))> {
@@ -190,7 +201,7 @@ impl App {
         }
         let p = &mut self.tabs[self.current];
         p.note = None;
-        p.cell = Some(CellEdit { field: TextField::new(&text), sheet, pos, over, direct, arrowhead: None, help: Default::default(), rich: None, sheets, past: Default::default() });
+        p.cell = Some(CellEdit { field: TextField::new(&text), sheet, pos, over, direct, arrowhead: None, help: Default::default(), rich: None, sheets, past: Default::default(), named: vec![] });
         if !direct {
             self.start_letters();
         }
@@ -245,7 +256,7 @@ impl App {
             self.note_cell(&text);
             if !same && (self.edit_group(|e, l, i| match &letters {
                 Some(r) => e.write_rich(l, i, vec![(f, col, r.clone())]),
-                None => e.write(l, i, vec![(f, col, text.clone())]),
+                None => e.write_typed(l, i, (f, col), text.clone()),
             }).is_none() || !self.validate_typed(c.sheet, f, col)) {
                 // Stays open so it can be fixed.
                 if let Some(p) = self.tabs.get_mut(self.current) {
@@ -262,6 +273,9 @@ impl App {
                 self.grow_columns(&[Range::single(f, col)]);
                 if text.starts_with('=') && self.sheet_view().is_some_and(|v| v.workbook.is_circular(c.sheet, f, col)) {
                     self.notify("La fórmula depende de su propia celda (referencia circular) y no se puede calcular");
+                }
+                if letters.is_none() {
+                    self.link_typed(c.sheet, (f, col), &text);
                 }
             }
         }
@@ -430,9 +444,10 @@ impl App {
                     self.autocorrect_cell(text.unwrap_or(""));
                     self.autoinput_after_key(k, text);
                 }
-                self.mark();
             }
         }
+        // The text changed, or what it names.
+        self.mark();
         None
     }
     /// A click on the cells while typing. Returns whether it was for the formula.
@@ -719,6 +734,12 @@ impl App {
             return None;
         }
         match a {
+            Action::Indent(d) => {
+                let v = self.ranges();
+                let cells = self.cells_in(&v);
+                self.edit_group_apart(cells, move |e, l, i| e.indent_by(l, i, &v, d.signum() as i32), |_, _| ());
+            }
+            Action::Borders(k) if k >= calc_quick::FIRST_BORDER => self.more_borders(k),
             Action::Borders(k) => {
                 let v = self.ranges();
                 self.stylize(move |n, f, c| {
@@ -952,6 +973,7 @@ impl App {
         }
         let fu = v.workbook.styles.font(v.workbook.styles.style(h.style(f, col))).clone();
         let (size, field) = ((fu.size * 96. / 72. * v.zoom()).clamp(6., 200.), c.field.clone());
+        let named = c.named.clone();
         let face = self.fonts.find(&fu.name, fu.bold, fu.italic);
         let width = field.text.split('\n').map(|l| self.fonts.width(&face, l) * size).fold(0f32, f32::max) + 12.;
         let n = field.text.matches('\n').count() + 1;
@@ -960,7 +982,9 @@ impl App {
         o.push(Command::Clip { x: z[0] - 2., y: z[1] - 2., w: z[2] + 2., h: z[3] + 2. });
         o.push(Command::Rect { x: b[0], y: b[1], w, h, color: t.field });
         let bbox = [b[0] + 4., b[1], w - 8., h];
+        self.tints = named;
         let e = self.paint_field(o, &field, bbox, &face, size, t.text, t);
+        self.tints.clear();
         self.underline_field(o, &field.text, &e, Some(field.cur), None);
         o.extend(render::frame(b[0] - 1., b[1] - 1., w + 1., h + 1., 2., t.accent));
         o.push(Command::EndClip);
@@ -991,6 +1015,10 @@ impl App {
             if k.code().contains(['d', 'y']) { "Fecha" } else { "Hora" }
         } else if k.is_percent() {
             "Porcentaje"
+        } else if k.code().contains("E+") {
+            "Científico"
+        } else if k.code().contains("?/") {
+            "Fracción"
         } else if k.code().contains(['€', '$', '£']) {
             "Moneda"
         } else {
