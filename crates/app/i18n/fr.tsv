@@ -212,12 +212,14 @@ Editar comentario…	Modifier le commentaire…
 En la hoja se abre con Ctrl+clic.	Dans la feuille, il s'ouvre avec Ctrl+clic.
 Hipervínculo de {}	Hyperlien dans {}
 Insertar comentario…	Insérer un commentaire…
+Insertar nota…	Insérer une note…
 Insertar hipervínculo…	Insérer un hyperlien…
 La hoja está protegida	La feuille est protégée
 Mostrar comentario	Afficher le commentaire
 Ocultar comentario	Masquer le commentaire
 Quitar el hipervínculo	Supprimer l'hyperlien
 Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Entrée commence une autre ligne et Ctrl+Entrée valide. Sans texte, il est supprimé.
+Intro empieza otra línea y Ctrl+Intro acepta.	Entrée commence une autre ligne et Ctrl+Entrée valide.
 Texto       	Texte        
 # Conditional formatting
 2 colores	2 couleurs
@@ -2471,7 +2473,6 @@ Comentario nuevo	Nouveau commentaire
 Comentario nuevo…	Nouveau commentaire…
 Comentarios…	Commentaires…
 Ir al comentario	Aller au commentaire
-Los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	Les commentaires de cette diapo sont des conversations PowerPoint : ici, ils ne peuvent qu'être lus
 No hay comentarios	Il n'y a pas de commentaires
 ese comentario ya no está	ce commentaire n'existe plus
 Elige antes una imagen para recortarla	Sélectionnez d'abord une image à rogner

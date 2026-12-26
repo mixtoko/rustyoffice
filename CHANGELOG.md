@@ -129,6 +129,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: what the hands expect while writing.** A list starts with the sign that is typed: `1)`, `a)`, `a.`, `i.` or `(1)`. A click in the left margin selects the
   line, two the paragraph and three everything, and dragging along it goes on; beside a table, its row. Shift+F5 goes back to the last changes, and Insert types over what is
   there, with a sign in the status bar.
+- **RustyCalc: comments with replies, as in Excel.** Ctrl+Alt+C starts one or opens the conversation of the cell: replying, changing or deleting each thing that was said, and resolving
+  it or opening it again. They go with their cells when these are copied, moved, sorted or taken to another workbook, and Excel opens them as its own. Programs without them see a note that
+  says the same, always up to date. Before, they were only read. Notes are still there, with Shift+F2. In ODS a comment with replies is saved as one note with everything that was said, by
+  whom and when; only what an outdated note said was saved.
+- **RustyImpress: the conversations of the newer versions of PowerPoint can be answered**, changed, deleted, resolved and opened again, and slides that have them take new ones. They go with
+  the slides that are duplicated or taken to another presentation. Before, they were only read. In ODP each answer is a comment of its own, with its author and its date, and it is said.
 - **One part of a chart can be chosen in the four programs**: a click chooses the chart and another one what is under the mouse, first a series and then one of its points, or an
   axis, the legend, a title, the data labels, a trendline or the background. It is outlined; the arrows go from one to another, Delete takes it away, the right button says
   what can be done with it, and a double click opens the chart at the page where it is changed. The list of its parts is in the ribbon.

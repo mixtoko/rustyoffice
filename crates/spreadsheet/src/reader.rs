@@ -607,7 +607,6 @@ impl ReadState<'_> {
     }
 
     fn comments(&self, p: &mut Package, h: &mut Sheet) {
-        let mut threads: std::collections::BTreeMap<(u32, u32), String> = Default::default();
         let crop = |s: &str| s.trim().chars().take(4000).collect::<String>();
         for r in self.rels.values().filter(|r| r.kind == "comments") {
             let Ok(n) = p.xml(&r.target) else { continue };
@@ -633,24 +632,19 @@ impl ReadState<'_> {
                 }
             }
         }
-        // Modern comments also bring an old copy with a placeholder text.
-        let people: std::collections::HashMap<String, String> = match self.rels.values().any(|r| r.kind == "threadedComment") {
-            true => p.xml("xl/persons/person.xml").ok().iter().flat_map(|n| n.all_items("person")).filter_map(|x| Some((x.attr("id")?.to_string(), x.attr("displayName")?.to_string()))).collect(),
-            false => Default::default(),
-        };
-        for r in self.rels.values().filter(|r| r.kind == "threadedComment") {
-            let Ok(n) = p.xml(&r.target) else { continue };
-            for c in n.all_items("threadedComment").take(100_000) {
-                let (Some(q), Some(t)) = (c.attr("ref").and_then(cell_ref), c.child("text")) else { continue };
-                let who = c.attr("personId").and_then(|i| people.get(i)).map(|n| format!("{n}:\n")).unwrap_or_default();
-                let e = threads.entry(q).or_default();
-                if !e.is_empty() {
-                    e.push_str("\n\n");
+        // Those with answers also bring an old copy with a placeholder text.
+        let mut parts: Vec<&str> = self.rels.values().filter(|r| r.kind == "threadedComment" && !r.external).map(|r| r.target.as_str()).collect();
+        if !parts.is_empty() {
+            parts.light_sort();
+            parts.dedup();
+            let people = crate::threads::people(p);
+            for t in parts {
+                if let Ok(n) = p.xml(t) {
+                    crate::threads::read(&n, &people, &mut h.threads);
                 }
-                e.push_str(&format!("{who}{}", crop(&t.text)));
             }
+            h.comments.extend(h.threads.iter().map(|(q, t)| (*q, t.shown())));
         }
-        h.comments.extend(threads);
     }
     /// With `kept`, its cells are those and only what is around them is read.
     fn sheet(&self, p: &mut Package, part: &str, h: &mut Sheet, kept: Option<Arc<Sheet>>) -> Result<(), Error> {

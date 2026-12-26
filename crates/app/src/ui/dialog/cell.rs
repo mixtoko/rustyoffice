@@ -1,5 +1,6 @@
 //! Comments and hyperlinks of a cell: menu, dialogs and always-visible notes.
 use super::*;
+use super::super::shared::threads::Place;
 use ::spreadsheet::{letters, Range};
 
 /// Rows of the field for a comment.
@@ -11,6 +12,8 @@ const MAX_NOTES: usize = 40;
 pub(in super::super) enum Cmd {
     DeleteNote,
     ShowNote(bool),
+    /// Resolves the comment of the cell, or opens it again.
+    Resolve,
     RemoveLink,
 }
 
@@ -41,9 +44,13 @@ impl App {
         let cmd = |a: Cmd| Action::Dialog(Act::Do(a));
         if h.comments.contains_key(&p) {
             let show = h.visible_notes.contains(&p);
-            v.extend([op("Editar comentario…", "Ctrl+Alt+C", opener(Open::Note)), op(if show { "Ocultar comentario" } else { "Mostrar comentario" }, "", cmd(Cmd::ShowNote(!show))), op("Borrar comentario", "", cmd(Cmd::DeleteNote))]);
+            let of_thread = h.threads.get(&p).map(|t| t.done);
+            if of_thread.is_some() {
+                v.extend([op("Responder al comentario…", "", opener(Open::Reply)), op(if of_thread == Some(true) { "Reabrir" } else { "Resolver" }, "", cmd(Cmd::Resolve))]);
+            }
+            v.extend([op("Editar comentario…", "Ctrl+Alt+C", opener(if of_thread.is_some() { Open::Thread } else { Open::Note })), op(if show { "Ocultar comentario" } else { "Mostrar comentario" }, "", cmd(Cmd::ShowNote(!show))), op("Borrar comentario", "", cmd(Cmd::DeleteNote))]);
         } else {
-            v.push(op("Insertar comentario…", "Ctrl+Alt+C", opener(Open::Note)));
+            v.extend([op("Insertar comentario…", "Ctrl+Alt+C", opener(Open::Thread)), op("Insertar nota…", "Mayús+F2", opener(Open::Note))]);
         }
         if h.link(p.0, p.1).is_some() {
             v.extend([op("Editar hipervínculo…", "Ctrl+Alt+K", opener(Open::Link)), op("Copiar la dirección del enlace", "", Action::Herr(tools::Hr::CopyLink)), op("Quitar hipervínculo", "", cmd(Cmd::RemoveLink))]);
@@ -63,7 +70,7 @@ impl App {
             Key::Char('1') if m.ctrl && !m.alt => self.open_format(0),
             // Ctrl+K is italic, as in Calc and Excel in Spanish.
             Key::Char('k') if m.ctrl && m.alt => self.open_link(),
-            Key::Char('c') if m.ctrl && m.alt => self.open_note(),
+            Key::Char('c') if m.ctrl && m.alt => self.open_thread(false),
             _ => return false,
         }
         true
@@ -76,8 +83,27 @@ impl App {
         match a {
             Cmd::DeleteNote => self.edit(|e, v| e.set_comment(&mut v.workbook, sheet, p, None)),
             Cmd::ShowNote(on) => self.edit(|e, v| e.show_comment(&mut v.workbook, sheet, p, on)),
+            Cmd::Resolve => return self.resolve_talk(Place::Cell(sheet, p)),
             Cmd::RemoveLink => self.edit(|e, v| e.link(&mut v.workbook, sheet, p, None, None)),
         };
+    }
+    /// The comment of the cell with its answers. A note is a note, and where there is nothing it is a new one.
+    pub(super) fn open_thread(&mut self, reply: bool) {
+        if !self.can_edit() || !self.confirm_cell(0, 0) {
+            return;
+        }
+        let Some((sheet, _, p)) = self.active() else { return };
+        let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
+        if h.forbids(::spreadsheet::protection::Permission::Objects) {
+            return self.warn("La hoja está protegida");
+        }
+        if !h.threads.contains_key(&p) && h.comments.contains_key(&p) {
+            return self.open_note();
+        }
+        match reply {
+            true => self.open_reply(Place::Cell(sheet, p)),
+            false => self.open_talk(Place::Cell(sheet, p)),
+        }
     }
     pub(super) fn open_note(&mut self) {
         if !self.can_edit() || !self.confirm_cell(0, 0) {
@@ -87,6 +113,9 @@ impl App {
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
         if h.forbids(::spreadsheet::protection::Permission::Objects) {
             return self.warn("La hoja está protegida");
+        }
+        if h.threads.contains_key(&p) {
+            return self.open_talk(Place::Cell(sheet, p));
         }
         let before = h.comments.get(&p).cloned().unwrap_or_default();
         // One that is seen is written there.
@@ -132,8 +161,8 @@ impl App {
             if b[0] + b[2] < body[0] || b[1] + b[3] < body[1] || b[0] > body[0] + body[2] || b[1] > body[1] + body[3] {
                 continue;
             }
-            if let Some(s) = h.comments.get(p) {
-                notes.push((v.note_corner(*p), *p, s.clone()));
+            if let Some(s) = v.comment_of(&h, *p) {
+                notes.push((v.note_corner(*p), *p, s));
             }
             if notes.len() >= MAX_NOTES {
                 break;

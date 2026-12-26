@@ -117,6 +117,9 @@ pub(super) enum Open {
     /// A table of the size that is typed.
     NewTable,
     Note,
+    /// The comment of the cell with its answers, or a new one; or only an answer to it.
+    Thread,
+    Reply,
     Link,
     Series,
     Sort,
@@ -832,6 +835,8 @@ impl App {
                 Open::NewChart => self.open_new_chart(),
                 Open::NewTable => self.open_table_size(),
                 Open::Note => self.open_note(),
+                Open::Thread => self.open_thread(false),
+                Open::Reply => self.open_thread(true),
                 Open::Link => self.open_link(),
                 Open::Protect(i) => self.open_protect(i, true),
                 Open::AllowedRanges => self.open_allowed_ranges(),

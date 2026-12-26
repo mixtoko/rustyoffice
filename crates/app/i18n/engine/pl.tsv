@@ -245,7 +245,7 @@ Una contraseña de protección de Excel no se puede guardar en ODS: la estructur
 Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Hasła ochrony programu Excel nie można zapisać w ODS: arkusz pozostaje chroniony bez hasła.
 Algún nombre definido no se pudo traducir.	Nie udało się przekształcić jednej ze zdefiniowanych nazw.
 Las hojas de gráfico y de macros no se guardan en ODS.	Arkusze wykresów i makr nie są zapisywane w ODS.
-Los hilos de comentarios se guardan como notas simples.	Wątki komentarzy są zapisywane jako zwykłe notatki.
+Los comentarios con respuestas se guardan como una nota con todo lo que se dijo.	Komentarze z odpowiedziami są zapisywane jako jedna notatka ze wszystkim, co powiedziano.
 Las tablas de Excel se guardan como rangos normales.	Tabele programu Excel są zapisywane jako zwykłe zakresy.
 Las tablas de datos de Excel se guardan como valores.	Tabele danych programu Excel są zapisywane jako wartości.
 Algún formato condicional no se pudo guardar en ODS.	Nie udało się zapisać w ODS części formatowania warunkowego.
@@ -624,7 +624,6 @@ esta tabla no tiene celdas	ta tabela nie ma komórek
 la tabla sería demasiado grande	tabela byłaby za duża
 no existe esa celda	taka komórka nie istnieje
 la diapositiva ya tiene demasiados comentarios	slajd ma już za dużo komentarzy
-los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	komentarze tego slajdu to wątki programu PowerPoint: tutaj można je tylko czytać
 ese recorte no vale	to przycięcie jest nieprawidłowe
 esto no se puede cambiar en lo elegido	nie można tego zmienić w zaznaczeniu
 elige antes una forma con texto	najpierw zaznacz kształt z tekstem
@@ -1346,3 +1345,10 @@ Son demasiados rangos	Za dużo zakresów
 Ya hay un rango con ese nombre	Zakres o tej nazwie już istnieje
 Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Dozwolone są tylko linki do stron (http, https), e-mail (mailto), pliku lub miejsca w skoroszycie (#Arkusz!A1)
 Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Zbyt wiele zakresów tej komórki ma hasło: nie wypróbowano wszystkich
+Esa celda ya tiene un comentario	Ta komórka ma już komentarz
+Escribe algo en el comentario	Napisz coś w komentarzu
+Ese comentario ya tiene demasiadas respuestas	Ten komentarz ma już za dużo odpowiedzi
+las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	odpowiedzi na komentarze są zapisywane jako osobne komentarze, jeden po drugim
+los comentarios de esta diapositiva no admiten respuestas	komentarze tego slajdu nie przyjmują odpowiedzi
+ese comentario no se puede resolver	tego komentarza nie można rozwiązać
+ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	ten komentarz należy do obiektu lub tekstu slajdu: nie można go przenieść

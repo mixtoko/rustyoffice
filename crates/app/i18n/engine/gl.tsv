@@ -245,7 +245,7 @@ Una contraseña de protección de Excel no se puede guardar en ODS: la estructur
 Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Un contrasinal de protección de Excel non se pode gardar en ODS: a folla queda protexida sen contrasinal.
 Algún nombre definido no se pudo traducir.	Algún nome definido non se puido traducir.
 Las hojas de gráfico y de macros no se guardan en ODS.	As follas de gráfica e de macros non se gardan en ODS.
-Los hilos de comentarios se guardan como notas simples.	Os fíos de comentarios gárdanse como notas simples.
+Los comentarios con respuestas se guardan como una nota con todo lo que se dijo.	Os comentarios con respostas gárdanse como unha soa nota con todo o que se dixo.
 Las tablas de Excel se guardan como rangos normales.	As táboas de Excel gárdanse como intervalos normais.
 Las tablas de datos de Excel se guardan como valores.	As táboas de datos de Excel gárdanse como valores.
 Algún formato condicional no se pudo guardar en ODS.	Algún formato condicional non se puido gardar en ODS.
@@ -624,7 +624,6 @@ esta tabla no tiene celdas	esta táboa non ten celas
 la tabla sería demasiado grande	a táboa sería grande de máis
 no existe esa celda	non existe esa cela
 la diapositiva ya tiene demasiados comentarios	a diapositiva xa ten demasiados comentarios
-los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	os comentarios desta diapositiva son conversas de PowerPoint: aquí só se poden ler
 ese recorte no vale	ese recorte non vale
 esto no se puede cambiar en lo elegido	isto non se pode cambiar no seleccionado
 elige antes una forma con texto	escolla antes unha forma con texto
@@ -1346,3 +1345,10 @@ Son demasiados rangos	Son demasiados intervalos
 Ya hay un rango con ese nombre	Xa hai un intervalo con ese nome
 Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Só se admiten ligazóns web (http, https), de correo (mailto), a un ficheiro ou a un lugar do libro (#Folla!A1)
 Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Demasiados intervalos desta cela teñen contrasinal: non se probaron todos
+Esa celda ya tiene un comentario	Esa cela xa ten un comentario
+Escribe algo en el comentario	Escriba algo no comentario
+Ese comentario ya tiene demasiadas respuestas	Ese comentario xa ten demasiadas respostas
+las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	as respostas aos comentarios gárdanse como comentarios soltos, un detrás doutro
+los comentarios de esta diapositiva no admiten respuestas	os comentarios desta diapositiva non admiten respostas
+ese comentario no se puede resolver	ese comentario non se pode resolver
+ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	ese comentario vai cun obxecto ou un texto da diapositiva: non se pode mover

@@ -124,6 +124,7 @@ mod cameras;
 mod calc_audit;
 mod calc_changes;
 pub(crate) use calc_changes::change_said;
+pub(crate) use shared::threads::told;
 mod calc_tables;
 mod my_bars;
 mod ribbon;

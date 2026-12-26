@@ -250,7 +250,7 @@ Una contraseña de protección de Excel no se puede guardar en ODS: la estructur
 Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Un mot de passe de protection Excel ne peut pas être enregistré en ODS : la feuille reste protégée sans mot de passe.
 Algún nombre definido no se pudo traducir.	Un nom défini n'a pas pu être converti.
 Las hojas de gráfico y de macros no se guardan en ODS.	Les feuilles de diagramme et de macros ne sont pas enregistrées en ODS.
-Los hilos de comentarios se guardan como notas simples.	Les fils de commentaires sont enregistrés comme de simples notes.
+Los comentarios con respuestas se guardan como una nota con todo lo que se dijo.	Les commentaires avec des réponses sont enregistrés comme une seule note avec tout ce qui a été dit.
 Las tablas de Excel se guardan como rangos normales.	Les tableaux Excel sont enregistrés comme des plages simples.
 Las tablas de datos de Excel se guardan como valores.	Les tables de données Excel sont enregistrées comme des valeurs.
 Algún formato condicional no se pudo guardar en ODS.	Une mise en forme conditionnelle n'a pas pu être enregistrée en ODS.
@@ -636,7 +636,6 @@ esta tabla no tiene celdas	ce tableau n'a pas de cellules
 la tabla sería demasiado grande	le tableau serait trop grand
 no existe esa celda	cette cellule n'existe pas
 la diapositiva ya tiene demasiados comentarios	la diapo a déjà trop de commentaires
-los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	les commentaires de cette diapo sont des conversations PowerPoint : ici, ils ne peuvent qu'être lus
 ese recorte no vale	ce rognage n'est pas valable
 esto no se puede cambiar en lo elegido	cela ne peut pas être modifié dans la sélection
 elige antes una forma con texto	sélectionnez d'abord une forme contenant du texte
@@ -1366,3 +1365,10 @@ Son demasiados rangos	Il y a trop de plages
 Ya hay un rango con ese nombre	Il existe déjà une plage de ce nom
 Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Seuls les liens web (http, https), e-mail (mailto), vers un fichier ou vers un emplacement du classeur (#Feuille!A1) sont autorisés
 Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Trop de plages de cette cellule ont un mot de passe : elles n'ont pas toutes été essayées
+Esa celda ya tiene un comentario	Cette cellule a déjà un commentaire
+Escribe algo en el comentario	Écrivez quelque chose dans le commentaire
+Ese comentario ya tiene demasiadas respuestas	Ce commentaire a déjà trop de réponses
+las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	les réponses aux commentaires sont enregistrées comme des commentaires séparés, l'un après l'autre
+los comentarios de esta diapositiva no admiten respuestas	les commentaires de cette diapositive n'admettent pas de réponses
+ese comentario no se puede resolver	ce commentaire ne peut pas être résolu
+ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	ce commentaire est lié à un objet ou à un texte de la diapositive : il ne peut pas être déplacé
