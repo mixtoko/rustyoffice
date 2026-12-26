@@ -157,8 +157,9 @@ impl App {
     }
     /// Goes to a name or reference; a new valid name is defined for the selection.
     fn go_or_define(&mut self, text: &str) -> Result<String, String> {
-        let t = text.trim();
         let v = self.sheet_view().ok_or("")?;
+        let at = v.selection().map_or((0, 0), |s| s.1);
+        let t = &::spreadsheet::r1c1::reference(text.trim(), at);
         if t.is_empty() {
             return Ok(String::new());
         }

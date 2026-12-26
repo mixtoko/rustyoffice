@@ -312,6 +312,7 @@ impl App {
             raise: None,
             hidden: None,
             fx: None,
+            few_fx: false,
             features: None,
         lang: None,
         })

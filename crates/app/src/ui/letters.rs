@@ -51,6 +51,8 @@ pub(super) struct Letters {
     pub hidden: Option<bool>,
     /// Width, outline, shadow and relief; `None` where there are none.
     pub fx: Option<document::LetterFx>,
+    /// Of those, only the outline, the shadow and what is seen through them.
+    pub few_fx: bool,
     /// What the font is asked for, as `ooxml::font_features`; `None` where nothing can be.
     pub features: Option<String>,
     /// Language, by its Windows number; `None` where it is not chosen by letters.
@@ -152,6 +154,7 @@ pub(super) fn of_document(c: &document::PropC) -> Letters {
         raise: Some(c.raise),
         hidden: Some(c.hidden),
         fx: Some(c.fx),
+        few_fx: false,
         features: Some(c.features.as_deref().map(ff::plain).unwrap_or_default()),
         lang: Some(c.lang),
     }

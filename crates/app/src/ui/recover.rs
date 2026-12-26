@@ -92,7 +92,7 @@ pub(super) fn version(p: &Tab) -> Option<u64> {
 fn typed_cell(p: &Tab) -> Option<&super::sheet::CellEdit> {
     let (View::Sheet(v), Some(c)) = (&p.view, &p.cell) else { return None };
     let h = v.workbook.sheets.get(c.sheet)?;
-    (super::arrays::edited(&v.workbook, h, c.pos.0, c.pos.1) != c.field.text).then_some(c)
+    (super::arrays::edited(&v.workbook, h, c.pos.0, c.pos.1) != c.text(&v.workbook)).then_some(c)
 }
 /// The text being written in a shape of a sheet, if it is another.
 fn written_shape(p: &Tab) -> Option<&crate::sheet_view::writing::Writing> {
@@ -453,7 +453,7 @@ impl App {
         let p = &mut self.tabs[i];
         let t = Instant::now();
         let b = p.later(over);
-        let cell = typed_cell(p).map(|c| (c.sheet, c.pos, c.field.text.clone()));
+        let cell = typed_cell(p).map(|c| (c.sheet, c.pos, if let View::Sheet(v) = &p.view { c.text(&v.workbook) } else { c.field.text.clone() }));
         let csv = p.editor.as_ref().is_some_and(|e| e.is_csv());
         self.common.recovery.last = Some(t.elapsed());
         let info = Info { path: p.path.clone(), title: p.title.clone(), ext: copy_ext(p), date: crate::recovery::now(), stamp: p.stamp, protected: p.password.as_ref().map(|k| k.whole) };

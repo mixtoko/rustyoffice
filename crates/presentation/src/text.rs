@@ -19,8 +19,12 @@ struct Kept {
     relief: i8,
     /// Only the outline of the letters.
     hollow: bool,
-    /// Lines over them: none, one or two.
-    over: u8,
+    shadow: bool,
+    /// The line over them.
+    over: ooxml::letter_fx::Overline,
+    /// How much is not seen through them, in per cent, and their colour then: `Char::color` is mixed.
+    opacity: u8,
+    pure: Color,
     /// The size of raised and lowered letters, as a part of the others.
     raised: f32,
     /// How much they were raised when that was said, as a percentage: another height has the usual size.
@@ -32,20 +36,18 @@ const USUAL_RAISED: f32 = 0.66;
 const EVEN: (f32, f32) = (1., 0.2);
 impl Default for Kept {
     fn default() -> Kept {
-        Kept { wide: 1., relief: 0, hollow: false, over: 0, raised: USUAL_RAISED, at: 0 }
+        Kept { wide: 1., relief: 0, hollow: false, shadow: false, over: None, opacity: 100, pure: 0, raised: USUAL_RAISED, at: 0 }
     }
 }
 impl Kept {
     fn of(rpr: &Node) -> Option<Kept> {
         let v = rpr.child("extLst")?.all_items("ext").find(|e| e.attr("uri") == Some("urn:rustyoffice:odf"))?.child("odf")?.attr("letters")?;
-        let mut o = Kept::default();
+        let mut o = Kept { over: ooxml::letter_fx::overline(v), ..Default::default() };
         let part = |v: &str| v.strip_suffix('%').and_then(|v| v.trim().parse::<f32>().ok()).filter(|v| (1.0..=1000.).contains(v)).map(|v| v / 100.);
         for (k, v) in v.split(';').take(32).filter_map(|p| p.split_once('=')) {
             match k {
                 "style:text-scale" => o.wide = part(v).unwrap_or(1.),
                 "style:font-relief" => o.relief = if v == "embossed" { 1 } else { -1 },
-                "style:text-overline-style" => o.over = 1,
-                "style:text-overline-type" if v == "double" => o.over = 2,
                 "style:text-position" => {
                     let mut v = v.split_whitespace();
                     o.at = match v.next() {
@@ -61,10 +63,10 @@ impl Kept {
         Some(o)
     }
     fn dress(&self, shaped: &Arc<Shape>, gap: f32) -> Arc<Shape> {
-        if self.wide == 1. && self.relief == 0 && !self.hollow {
+        if self.wide == 1. && self.relief == 0 && !self.hollow && !self.shadow && self.opacity >= 100 {
             return letter_space(shaped, gap);
         }
-        Arc::new(shaped.dressed(LetterLook { stretch: self.wide, relief: self.relief, outline: self.hollow, ..LetterLook::default() }, gap))
+        Arc::new(shaped.dressed(LetterLook { stretch: self.wide, relief: self.relief, outline: self.hollow, shadow: self.shadow, opacity: self.opacity }, gap))
     }
 }
 /// Look of a run of text.
@@ -99,13 +101,17 @@ struct Char {
     computed: bool,
 }
 impl Char {
+    /// The colour they are painted with, before what is seen through them.
+    fn ink(&self) -> Color {
+        if self.kept.opacity < 100 { self.kept.pure } else { self.color }
+    }
     /// Fields are not spell checked.
     fn source(&self) -> layout::SourcePos {
         layout::SourcePos { lang: if self.computed { document::lang::NO_PROOFING } else { document::lang::UNSPECIFIED }, ..Default::default() }
     }
     fn info(&self) -> GlyphInfo {
         let size = if self.rise != 0. { self.size / self.kept.raised } else { self.size } / if self.small { SMALL } else { 1. };
-        GlyphInfo { font: self.family.to_string(), size: (size / self.scale * 10.).round() / 10., bold: self.bold, italic: self.italic, underline: self.underline.is_some(), strike: self.strike > 0, color: self.color, rise: (self.base * 100.).round().clamp(-100., 100.) as i8, line: self.underline, line_color: self.underline_color, double_strike: self.strike == 2, caps: self.caps, spacing: (self.spacing / self.scale * 100.).round() / 100., fill: self.background }
+        GlyphInfo { font: self.family.to_string(), size: (size / self.scale * 10.).round() / 10., bold: self.bold, italic: self.italic, underline: self.underline.is_some(), strike: self.strike > 0, color: self.ink(), rise: (self.base * 100.).round().clamp(-100., 100.) as i8, line: self.underline, line_color: self.underline_color, double_strike: self.strike == 2, caps: self.caps, spacing: (self.spacing / self.scale * 100.).round() / 100., fill: self.background, outline: self.kept.hollow, shadow: self.kept.shadow, overline: self.kept.over, opacity: self.kept.opacity }
     }
 }
 enum Piece {
@@ -320,13 +326,18 @@ impl Slide<'_, '_> {
         let fill = |d: &&Node| {
             // Of hollow letters, that of their outline.
             let s = d.child("solidFill").or_else(|| d.path(&["gradFill", "gsLst", "gs"])).or_else(|| d.child("noFill").and(d.path(&["ln", "solidFill"])))?;
-            self.theme.color_alpha(s, None).map(|(c, a)| if a < 1. { ooxml::theme::mix(self.background, c, a) } else { c })
+            self.theme.color_alpha(s, None)
         };
         let cut = if h.color.is_some() { lvl[..own_items].iter().filter(|n| n.child("defRPr").is_some()).count() + r.is_some() as usize } else { usize::MAX };
-        let color = defs.iter().take(cut).find_map(fill).or(h.color.map(|c| c.1)).or_else(|| defs.iter().skip(cut.min(defs.len())).find_map(fill));
-        let color = if link.is_some() && !r.is_some_and(ooxml::link::own_colour) { self.theme.by_name("hlink").or(color) } else { color };
+        let color = defs.iter().take(cut).find_map(fill).or(h.color.map(|c| (c.1, 1.))).or_else(|| defs.iter().skip(cut.min(defs.len())).find_map(fill));
+        let color = if link.is_some() && !r.is_some_and(ooxml::link::own_colour) { self.theme.by_name("hlink").map(|c| (c, 1.)).or(color) } else { color };
         let mut kept = defs.iter().find_map(|d| Kept::of(d)).unwrap_or_default();
         kept.hollow = defs.iter().find(|d| d.children.iter().any(|c| c.name.ends_with("Fill"))).is_some_and(|d| d.child("noFill").and(d.path(&["ln", "solidFill"])).is_some());
+        kept.shadow = defs.iter().find_map(|d| d.child("effectLst")).is_some_and(ooxml::letter_fx::has_shadow);
+        let color = color.map(|(c, a)| {
+            (kept.opacity, kept.pure) = ((a * 100.).round().clamp(0., 100.) as u8, c);
+            if a < 1. { ooxml::theme::mix(self.background, c, a) } else { c }
+        });
         let rise = attr("baseline").and_then(percent_sign).unwrap_or(0.);
         if (rise * 100. - kept.at as f32).abs() > 0.5 {
             kept.raised = USUAL_RAISED;
@@ -548,6 +559,7 @@ impl Slide<'_, '_> {
             (l.underline, l.strike, l.link, l.background, l.rise) = (None, 0, None, None, 0.);
             if let Some(c) = own_color {
                 l.color = c;
+                l.kept.opacity = 100;
             }
             match own_size {
                 Some(s) if s.is("buSzPct") => l.size *= s.attr("val").and_then(percent).unwrap_or(1.),
@@ -1155,44 +1167,48 @@ impl Paragraph {
                 o.cmds.push(Command::Rect { x: px, y, w: an, h: al, color: c });
             }
             let yb = base - e.rise;
-            o.cmds.push(Command::Text { x: px, y: yb, size: e.size, color: e.color, shape: shape.clone(), rotation: 0. });
+            o.cmds.push(Command::Text { x: px, y: yb, size: e.size, color: e.ink(), shape: shape.clone(), rotation: 0. });
+            let first = o.cmds.len();
+            let color = e.ink();
             let g = (e.size / 16.).max(0.5);
             // The space after a right-to-left word is on its left.
             let ux = if odd { px + an - visible } else { px };
-            let mut line = |y: f32, thickness: f32, color: Color, dash: Dash| o.cmds.push(Command::Line { x0: ux, y0: y, x1: ux + visible, y1: y, thickness, color, dash });
+            let line = |o: &mut Batch, y: f32, thickness: f32, color: Color, dash: Dash| o.cmds.push(Command::Line { x0: ux, y0: y, x1: ux + visible, y1: y, thickness, color, dash });
             let through = yb - e.size * 0.27;
             match e.strike {
                 0 => {}
-                1 => line(through, g, e.color, Dash::Solid),
+                1 => line(o, through, g, color, Dash::Solid),
                 _ => {
-                    line(through - g, g, e.color, Dash::Solid);
-                    line(through + g, g, e.color, Dash::Solid);
+                    line(o, through - g, g, color, Dash::Solid);
+                    line(o, through + g, g, color, Dash::Solid);
                 }
             }
-            for k in 0..e.kept.over {
-                line(yb - e.size * 0.84 - g * 2. * k as f32, g, e.color, Dash::Solid);
-            }
-            if let Some(u) = e.underline {
-                let (y, c) = (base + e.size * 0.12, e.underline_color.unwrap_or(e.color));
+            // The second of a double one goes away from the letters.
+            let over = e.kept.over.map(|(u, c)| (u, yb - e.size * 0.84, c, -1.));
+            for (u, y, c, away) in e.underline.map(|u| (u, base + e.size * 0.12, e.underline_color, 1.)).into_iter().chain(over) {
+                let c = c.unwrap_or(color);
                 match u {
-                    Underline::Simple => line(y, g, c, Dash::Solid),
+                    Underline::Simple => line(o, y, g, c, Dash::Solid),
                     Underline::Double => {
-                        line(y, g, c, Dash::Solid);
-                        line(y + g * 2., g, c, Dash::Solid);
+                        line(o, y, g, c, Dash::Solid);
+                        line(o, y + g * 2. * away, g, c, Dash::Solid);
                     }
-                    Underline::Points => line(y, g, c, Dash::Points),
-                    Underline::Dashed => line(y, g, c, Dash::Dashed),
-                    Underline::Thick => line(y + g / 2., g * 2., c, Dash::Solid),
+                    Underline::Points => line(o, y, g, c, Dash::Points),
+                    Underline::Dashed => line(o, y, g, c, Dash::Dashed),
+                    Underline::Thick => line(o, y + g / 2. * away, g * 2., c, Dash::Solid),
                     // A piece out of its order has only one word.
-                    Underline::Words if self.bidi => line(y, g, c, Dash::Solid),
+                    Underline::Words if self.bidi => line(o, y, g, c, Dash::Solid),
                     Underline::Words => {
                         for (from, word) in layout::words(&t) {
                             let (a, b) = (shape.x_of(from) * e.size, shape.x_of(from + word.trim_end().len()) * e.size);
                             o.cmds.push(Command::Line { x0: px + a, y0: y, x1: px + b, y1: y, thickness: g, color: c, dash: Dash::Solid });
                         }
                     }
-                    Underline::Wave => wave(&mut o.cmds, ux, y + g, visible, g, c),
+                    Underline::Wave => wave(&mut o.cmds, ux, y + g * away, visible, g, c),
                 }
+            }
+            if e.kept.opacity < 100 {
+                layout::faded(&mut o.cmds[first..], e.kept.opacity);
             }
             if let Some(u) = &e.link {
                 o.links.push(PageLink { turn: 0., bbox: [px, y, an, al], target: u.clone() });

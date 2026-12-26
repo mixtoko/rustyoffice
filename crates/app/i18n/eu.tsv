@@ -2041,7 +2041,7 @@ Hojas siguientes	Hurrengo orriak
 Nombre de la hoja	Orriaren izena
 Fórmula {}	Formula: {}
 Hoja {} de {}	Orria: {} / {}
-Selección {}{}:{}{}	Hautapena: {}{}:{}{}
+Selección {}	Hautapena: {}
 {} y {} más	{} eta {} gehiago
 Letra más pequeña	Txikitu letra
 Francés (Francia)	Frantsesa (Frantzia)
@@ -4861,8 +4861,6 @@ Escala a lo ancho (%)	Zabaleraren eskala (%)
 Tamaño original	Jatorrizko tamaina
 Formato de los nuevos	Berrien formatua
 Copia de seguridad (.bak) al guardar	Babeskopia (.bak) gordetzean
-Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
-OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
 El título del documento en la ventana	Dokumentuaren titulua leihoan
 Notas del orador como notas del PDF	Hizlariaren oharrak PDFaren ohar gisa
 Ocultar el menú del visor	Ezkutatu ikustailearen menua
@@ -5774,6 +5772,18 @@ Modificar patrón	Aldatu maisua
 cinta::Fondo	Atzeko planoa
 Duplicar diapositiva	Bikoiztu diapositiba
 Opciones de la línea de cota…	Kota-lerroaren aukerak…
+Elegir una carpeta…	Aukeratu karpeta bat…
+Esa carpeta no se puede usar: tiene un nombre que no se puede guardar	Karpeta hori ezin da erabili: ezin den gordetako izen bat du
+Hojas de un libro nuevo	Liburu berri baten orriak
+La última que se usó	Erabilitako azkena
+Tamaño de la interfaz	Interfazearen tamaina
+Carpeta de documentos	Dokumentuen karpeta
+Nombres de función en inglés	Funtzio-izenak ingelesez
+Referencias L1C1: filas y columnas con números (R1C1)	R1C1 erreferentziak: errenkadak eta zutabeak zenbakiekin
+PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en LibreOffice.	PowerPoint-ek ez du gainmarrarik eta ez du erakutsiko. ODPn LibreOffice-n ere ikusten da.
+Raya (veces el grosor)	Marra (lodieraren aldiak)
+Hueco	Tartea
+Propio	Norberarena
 Dura {}	Iraupena: {}
 Quitar del final	Kendu amaieratik
 Aparece en	Agertzeko

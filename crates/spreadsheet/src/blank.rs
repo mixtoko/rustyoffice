@@ -22,6 +22,31 @@ pub fn template(sheet: &str) -> Package {
         ("xl/styles.xml", &format!("{X}<styleSheet xmlns=\"{M}\"><fonts count=\"1\"><font><sz val=\"11\"/><color rgb=\"FF000000\"/><name val=\"Calibri\"/><family val=\"2\"/></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill></fills><borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs><cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>")),
     ])
 }
+/// The same with this many sheets, called as the first one and with the number that follows.
+pub fn with_sheets(sheet: &str, n: u32) -> Package {
+    let mut q = template(sheet);
+    let text = |q: &mut Package, p: &str| q.part(p).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+    let base = sheet.trim_end_matches(|c: char| c.is_ascii_digit());
+    let parts = ["[Content_Types].xml", "xl/workbook.xml", "xl/_rels/workbook.xml.rels"];
+    let [mut types, mut book, mut rels] = parts.map(|p| text(&mut q, p));
+    let before = |s: &mut String, end: &str, x: String| {
+        if let Some(i) = s.find(end) {
+            s.insert_str(i, &x);
+        }
+    };
+    for k in 2..=n.min(255) {
+        // rId2 is that of the styles.
+        let id = k + 1;
+        before(&mut types, "<Override PartName=\"/xl/styles.xml\"", format!("<Override PartName=\"/xl/worksheets/sheet{k}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>"));
+        before(&mut book, "</sheets>", format!("<sheet name=\"{}\" sheetId=\"{k}\" r:id=\"rId{id}\"/>", escape(&format!("{base}{k}"))));
+        before(&mut rels, "</Relationships>", format!("<Relationship Id=\"rId{id}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet{k}.xml\"/>"));
+        q.set(&format!("xl/worksheets/sheet{k}.xml"), blank_sheet().into_bytes());
+    }
+    for (p, s) in parts.into_iter().zip([types, book, rels]) {
+        q.set(p, s.into_bytes());
+    }
+    q
+}
 pub fn blank_sheet() -> String {
     let paper = ooxml::paper::PAPERS[ooxml::paper::usual() as usize].3;
     format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><dimension ref=\"A1\"/><sheetViews><sheetView workbookViewId=\"0\"/></sheetViews><sheetFormatPr defaultRowHeight=\"15\"/><sheetData/><pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/><pageSetup paperSize=\"{paper}\" orientation=\"portrait\"/></worksheet>")
