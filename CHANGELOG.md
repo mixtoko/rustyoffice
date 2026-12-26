@@ -62,6 +62,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in a table, Formula proposes to add up what is on its left when there is nothing above, as Word does.
 
 ### Fixed
+- RustyImpress: in a layout with a picture and a text, Ctrl+Enter goes from the title to the text, and the picture takes its own place. What was typed went to the place of the picture, and the picture to that of the text.
+- RustyImpress: the lists of a comparison, saved as ODP, are no longer bold and without bullets as the headings over them.
+- RustyImpress: a shape is drawn with the mouse in the slide master too; it was put in the middle.
+- **RustyDraw: the comments written on a PDF are kept when it is saved as another PDF**, as notes. They were left out without a word.
+- RustyDraw: the highlighter drawn along the lower edge of a line, as when underlining, highlights that line; between two lines it did nothing.
+- Replace Colors: a click on the background of a picture makes it transparent; it was turned into white, which in most pictures it was already.
+- RustyImpress and RustyDraw: a list in large letters, as in a poster, leaves more room for its bullets; the text was against them.
 - RustyImpress: a presentation just opened says what goes in its empty placeholders; the slide was blank until something was clicked.
 - **RustyDraw: the words of a PDF with joined letters ("ti", "ff") are whole.** Some of those letters were lost, so that the word was not found and could not be corrected.
 - RustyWriter: closing the search with Esc leaves the cursor at the match in sight, and not where it was before.
