@@ -109,9 +109,15 @@ pub fn chapters(d: &mut Doc) {
             p.ins.insert(at, x);
         }
     };
+    // Those of the same chapter keep to the same bookmark.
     let mut names = vec![];
-    for (n, (i, k, before)) in wanted.into_iter().enumerate() {
-        let name = format!("{CHAPTER}{}", n + 1);
+    let mut last_one: Option<(usize, String)> = None;
+    for (i, k, before) in wanted {
+        if let Some((_, name)) = last_one.as_ref().filter(|x| x.0 == before) {
+            names.push((i, k, name.clone()));
+            continue;
+        }
+        let name = format!("{CHAPTER}{}", names.len() + 1);
         match before.checked_sub(1) {
             Some(own) => {
                 put(headings[own], false, Ins::BookmarkStart(name.clone()));
@@ -123,6 +129,7 @@ pub fn chapters(d: &mut Doc) {
                 put(last, true, Ins::BookmarkEnd(name.clone()));
             }
         }
+        last_one = Some((before, name.clone()));
         names.push((i, k, name));
     }
     for (i, k, name) in names {
