@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- **RustyImpress and RustyDraw: the masters have a tab in the ribbon while they are changed**, with a new one, its copy, its name, the designs, the colors, the background and the way out. The menu of a master opens where the pointer is, not at the foot of the window, and the list of New Slide duplicates the one in view.
+- RustyDraw: Dimension Line in the Design tab takes the tool, with the options of the chosen one in its list; it only opened the options. The gallery is in view in the Insert tab.
 - RustyWriter: opening a long document and typing in it take a fifth fewer processor instructions, and exporting it to PDF a tenth.
 - RustyCalc: a group with many copies of the same chart is copied, duplicated and pasted in a third of the time, and its data goes once to the workbook where it is pasted.
 - **RustyCalc: the ribbon has the rules of conditional formatting in view**, from Greater Than to the icon sets: each opens the dialog with its rule half made and the
@@ -107,6 +109,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyWriter: numbers are recognized as they are typed in a table**, if it is asked for in that table (Table > Recognize Numbers as You Type): on leaving the cell they go to
+  the right and keep their value and format («3» is «3.00 €» in a cell that had euros). They go to ODT as numbers of the table. Dates are not recognized.
+- **RustyWriter: emphasis marks**, a dot, a comma or a circle over each letter or a dot under it: they are drawn, go to PDF, HTML and EPUB, and are chosen in the character
+  dialog. DOCX, ODT and RTF kept them without showing them.
+- RustyWriter: the minimum and the desired space between the words of a justified paragraph (Format > Paragraph > Text Flow), read from ODT and used in the lines.
 - **RustyImpress: a video that is inserted shows its first frame**, with its own proportions, where the system can play videos. It is asked of a separate process, with a limit of
   time and of size, and the window goes on meanwhile. Without it there is a card with a strip of film and its name.
 - **RustyWriter: Read Aloud** (View, the Review tab of the ribbon or Ctrl+Alt+Space) reads what is selected, or from the cursor on, with the voices of the system: speech-dispatcher on Linux, and those of
@@ -181,6 +188,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- RustyCalc: the names of the fields and items of a pivot table are never translated in its dialog, in its design or in the slicers: a field called «Cantidad» was «Anzahl» in
+  German.
+- RustyImpress: a slide with animations fills a screen of 1366×768 in the show. It left a black column at the right.
 - RustyImpress: a video hidden while it does not play leaves its poster in the animated GIF and in the pictures of a show. There was nothing in its place.
 - The color of the grid of a chart that already had one is saved when it changes. It kept the old one in the file.
 - The help of a button goes away when it is clicked or when something is typed; it stayed over the text.

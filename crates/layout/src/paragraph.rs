@@ -527,7 +527,7 @@ impl Engine<'_> {
                 } else {
                     b -= a.prop.raise;
                 }
-                (s, b)
+                if a.prop.fx.emphasis == Emphasis::None { (s, b) } else { crate::letters::room_for_marks(a, s, b) }
             }
         }
     }
@@ -560,6 +560,17 @@ impl Engine<'_> {
         let mut cut: Option<usize> = None;
         let mut after_tab = 0;
         let mut shrunk = 0;
+        // How much narrower the spaces may be, and how much wider they are wanted than those of the font.
+        let (tightest, wider) = match pr.word_spaces {
+            _ if !pr.align.is_justified() => (0., 0.),
+            None => (if self.doc.shrink_spaces { 0.25 } else { 0. }, 0.),
+            Some(w) => {
+                let share = |v: u16| if v == 0 { 1. } else { v as f32 / 100. };
+                ((1. - share(w.min)).max(0.), share(w.wanted) - 1.)
+            }
+        };
+        // Where the words end at the latest: before the margin, by what is added to the spaces so far.
+        let mut limit = right;
         let mut leaders: Vec<(f32, f32, char, usize)> = vec![];
         let mut forced_end = false;
         let mut manual_break = false;
@@ -619,17 +630,17 @@ impl Engine<'_> {
                 cut = Some(j);
                 continue;
             }
-            if x + a.width > right + 0.05 && !hanging && a.width > 0. {
-                if shrunk == 0 && pr.align.is_justified() && self.doc.shrink_spaces {
+            if x + a.width > limit + 0.05 && !hanging && a.width > 0. {
+                if shrunk == 0 && tightest > 0. && wider == 0. {
                     let c = cut.unwrap_or(j);
-                    if let Some(end) = pos.get(c - i).or(Some(&x)).and_then(|p| shrink(&v[..], i.max(after_tab), c, *p, right)) {
+                    if let Some(end) = pos.get(c - i).or(Some(&x)).and_then(|p| shrink(&v[..], i.max(after_tab), c, *p, right, tightest)) {
                         shrunk = end;
                         continue;
                     }
                 }
                 // The word that starts here does not fit: part of it, with a hyphen.
-                if (cut == Some(j) || j == i) && self.doc.hyphenation && !pr.no_hyphenation && self.may_hyphenate(p, i, right - x) {
-                    if let Some([m, g, n]) = self.hyphenate_atom(&v[j], right - x) {
+                if (cut == Some(j) || j == i) && self.doc.hyphenation && !pr.no_hyphenation && self.may_hyphenate(p, i, limit - x) {
+                    if let Some([m, g, n]) = self.hyphenate_atom(&v[j], limit - x) {
                         pos.push(x);
                         pos.push(x + m.width);
                         v[j] = m;
@@ -688,6 +699,9 @@ impl Engine<'_> {
             }
             pos.push(x);
             x += v[j].width;
+            if wider != 0. && hanging {
+                limit -= v[j].width * wider;
+            }
             j += 1;
             if v[j - 1].cut {
                 cut = Some(j);
@@ -712,7 +726,7 @@ impl Engine<'_> {
         let excess = right - end;
         let mut extra = 0.;
         let mut moves = 0.;
-        if shrunk > 0 && excess < 0. {
+        if (shrunk > 0 || wider < 0.) && excess < 0. {
             let n = at[after_tab.max(i) - i..useful].iter().filter(|a| matches!(a.kind, Kind::Space(_))).count();
             extra = excess / n.max(1) as f32;
         }
@@ -822,6 +836,10 @@ impl Engine<'_> {
                             shape: f.clone(),
                             rotation: 0.,
                         });
+                        if a.prop.fx.emphasis != Emphasis::None {
+                            let color = self.change_color(a).or(a.prop.color).unwrap_or_else(|| auto(a.prop.background.or(pr.background).or(self.over)));
+                            crate::letters::marks(&mut l.d.cmds, f, &a.face, x, base - a.rise, a.size, a.prop.fx.emphasis, color, a.prop.fx.opacity as f32 / 100.);
+                        }
                     }
                     l.d.texts.push(PageText { turn: 0, angle: crate::Angle::NONE, x, y: 0., w, h: height, size: a.size, shape: f.clone(), following: After::Nothing, source: a.source });
                 }
@@ -1067,9 +1085,9 @@ impl Engine<'_> {
 }
 
 /// Whether the word that starts at `c` (at `x`), too long for the line, fits by making its spaces
-/// narrower: the atom after the word. As Word 2013 and LibreOffice: at most a quarter, and only if
+/// narrower, `most` of them at most: the atom after the word. As Word 2013 and LibreOffice: a quarter, if nothing else is said, and only if
 /// stretching the line without the word would change the spaces much more.
-fn shrink(v: &[Atom], from: usize, c: usize, x: f32, right: f32) -> Option<usize> {
+fn shrink(v: &[Atom], from: usize, c: usize, x: f32, right: f32, most: f32) -> Option<usize> {
     let mut end = c;
     let mut word = 0.;
     while let Some(a) = v.get(end).filter(|a| matches!(a.kind, Kind::Text(_) | Kind::Anchor)) {
@@ -1084,7 +1102,7 @@ fn shrink(v: &[Atom], from: usize, c: usize, x: f32, right: f32) -> Option<usize
     let spaces: f32 = before.iter().filter(is_space).map(|a| a.width).sum();
     let last: f32 = before.iter().rev().take_while(is_space).map(|a| a.width).sum();
     let over = x + word - right;
-    if end == c || over <= 0. || spaces <= last || over > spaces * 0.25 {
+    if end == c || over <= 0. || spaces <= last || over > spaces * most {
         return None;
     }
     let stretched = (right - (x - last)) / (spaces - last);

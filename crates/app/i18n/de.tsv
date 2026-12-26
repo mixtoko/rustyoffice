@@ -5537,6 +5537,14 @@ Seguir con los menús	Menüs behalten
 Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Jetzt gelten die von LibreOffice. Zu einem Menüband gehören meist Strg+G oder Strg+S zum Speichern, Strg+N für fett und Strg+K für kursiv.
 Cambiarlos	Ändern
 Dejar los que hay	Beibehalten
+Signos de énfasis	Betonungszeichen
+Punto debajo	Punkt darunter
+Reconocer números al escribir	Zahlen bei der Eingabe erkennen
+Espacio entre palabras al justificar (%)	Wortabstand im Blocksatz (%)
+Deseado	Gewünscht
+El espacio mínimo va de 1 a 100 %, y el deseado hasta 1000 %	Der minimale Abstand liegt zwischen 1 und 100 %, der gewünschte höchstens bei 1000 %
+El espacio deseado no puede ser menor que el mínimo	Der gewünschte Abstand darf nicht kleiner als der minimale sein
+{} (filtrado)	{} (gefiltert)
 Título del gráfico…	Diagrammtitel…
 Títulos de los ejes…	Achsentitel…
 Valores en los puntos	Werte an den Punkten
@@ -5795,3 +5803,7 @@ Los datos se quedan en la hoja y ya no se actualizan	Die Daten bleiben im Blatt 
 Está en otro equipo de la red: no se puede leer desde el libro	Sie liegt auf einem anderen Rechner im Netz: Die Mappe kann sie nicht lesen
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	die Pfade der verknüpften Dateien oder der Datenquellen bleiben: Sie können Ordnernamen dieses Rechners enthalten
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Es war nicht möglich: Das Blatt ist, wie es war, aber Früheres lässt sich nicht mehr rückgängig machen
+Modificar patrón	Master bearbeiten
+cinta::Fondo	Hintergrund
+Duplicar diapositiva	Folie duplizieren
+Opciones de la línea de cota…	Optionen der Maßlinie…

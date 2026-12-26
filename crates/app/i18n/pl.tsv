@@ -5473,6 +5473,14 @@ Seguir con los menús	Pozostań przy menu
 Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Teraz są to skróty LibreOffice. Ze wstążką zwykle używa się Ctrl+G lub Ctrl+S do zapisu, Ctrl+N dla pogrubienia i Ctrl+K dla kursywy.
 Cambiarlos	Zmień
 Dejar los que hay	Zostaw obecne
+Signos de énfasis	Znaki wyróżnienia
+Punto debajo	Kropka pod spodem
+Reconocer números al escribir	Rozpoznawaj liczby podczas pisania
+Espacio entre palabras al justificar (%)	Odstęp między wyrazami przy justowaniu (%)
+Deseado	Pożądany
+El espacio mínimo va de 1 a 100 %, y el deseado hasta 1000 %	Minimalny odstęp wynosi od 1 do 100%, a pożądany do 1000%
+El espacio deseado no puede ser menor que el mínimo	Pożądany odstęp nie może być mniejszy niż minimalny
+{} (filtrado)	{} (przefiltrowane)
 Título del gráfico…	Tytuł wykresu…
 Títulos de los ejes…	Tytuły osi…
 Valores en los puntos	Wartości przy punktach
@@ -5731,3 +5739,7 @@ Los datos se quedan en la hoja y ya no se actualizan	Dane pozostają w arkuszu i
 Está en otro equipo de la red: no se puede leer desde el libro	Jest na innym komputerze w sieci: skoroszyt nie może go odczytać
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	ścieżki plików, do których prowadzą łącza lub z których pochodzą dane, pozostają: mogą zawierać nazwy folderów tego komputera
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Nie udało się: arkusz pozostaje bez zmian, ale wcześniejszych czynności nie można już cofnąć
+Modificar patrón	Edytuj wzorzec
+cinta::Fondo	Tło
+Duplicar diapositiva	Powiel slajd
+Opciones de la línea de cota…	Opcje linii wymiarowej…

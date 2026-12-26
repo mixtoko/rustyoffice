@@ -982,3 +982,54 @@ fn the_end_of_a_paragraph_after_a_column_break() {
     assert_eq!(place(RunContent::ColumnBreak, "more"), (n, x, y, h));
     assert_eq!(place(RunContent::PageBreak, "").2, 40.);
 }
+
+/// The least space says how much they shrink, whatever the document does; the wanted one, which words fit.
+#[test]
+fn a_paragraph_says_how_much_its_spaces_change() {
+    let mut a = para("aa aa aa aa aa aa aa aa aa aa bbbbbbbbb cc");
+    a.prop.align = Align::Justified;
+    let mut d = doc(vec![Block::Paragraph(a.clone())]);
+    let natural = build(&d);
+    let b = word(&natural[0], "bbbbbbbbb");
+    let space = {
+        let v: Vec<_> = natural[0].texts.iter().filter(|t| &*t.shape.text == "aa").take(2).collect();
+        v[1].x - v[0].x - v[0].w
+    };
+    let mut first = |min, wanted, less: f32, shrink| {
+        a.prop.word_spaces = Some(WordSpaces { min, wanted, max: 0 });
+        d.sections[0].blocks = vec![Block::Paragraph(a.clone())];
+        d.sections[0].width = b.x + b.w + 20. - less * space;
+        d.shrink_spaces = shrink;
+        let p = build(&d);
+        let b = word(&p[0], "bbbbbbbbb");
+        assert!(b.x + b.w < d.sections[0].width - 19.9);
+        b.y < 21.
+    };
+    // Ten spaces. A quarter of them is two and a half.
+    assert!(first(75, 0, 2., false) && !first(75, 0, 3., false));
+    assert!(first(50, 0, 3., false) && !first(100, 0, 0.5, true));
+    assert!(first(0, 60, 3.5, false) && !first(0, 60, 4.5, false));
+    assert!(!first(0, 150, -4., false) && first(0, 150, -6., false));
+}
+
+/// Marks of emphasis: one for each letter, over or under it, in a line with room for them.
+#[test]
+fn marks_of_emphasis() {
+    let look = |k: Emphasis| {
+        let mut p = para("ab c");
+        Arc::make_mut(&mut p.chunks[0].prop).fx.emphasis = k;
+        let d = doc(vec![Block::Paragraph(p), Block::Paragraph(para("dos"))]);
+        let p = build(&d).remove(0);
+        let marks: Vec<f32> = p.commands.iter().filter_map(|c| if let render::Command::Figure(f) = c { Some(f.contours[0].0[0].1) } else { None }).collect();
+        (marks, word(&p, "dos").y, word(&p, "ab").y)
+    };
+    let (none, two, one) = look(Emphasis::None);
+    assert!(none.is_empty());
+    for k in [Emphasis::Dot, Emphasis::Comma, Emphasis::Circle, Emphasis::Under] {
+        let (marks, y, _) = look(k);
+        assert_eq!(marks.len(), 3, "{k:?}");
+        assert!((y - two - (two - one) / 4.).abs() < 1., "{k:?}: {y} {two} {one}");
+        assert!(marks.iter().all(|m| *m > 19. && *m < y), "{k:?} {marks:?}");
+    }
+    assert!(look(Emphasis::Under).0[0] > look(Emphasis::Dot).0[0] + 10.);
+}

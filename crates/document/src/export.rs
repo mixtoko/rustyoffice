@@ -238,7 +238,7 @@ fn paragraph_html(p: &Paragraph, w: &mut Whole, after: &mut String) -> String {
         let note = matches!(t.content, RunContent::Note(_));
         let mut opener = String::new();
         let mut closes = String::new();
-        for (on, style) in [(t.prop.overline.is_some(), "text-decoration:overline"), (t.prop.caps, "text-transform:uppercase"), (t.prop.small_caps, "font-variant:small-caps")] {
+        for (on, style) in [(t.prop.overline.is_some(), "text-decoration:overline"), (t.prop.caps, "text-transform:uppercase"), (t.prop.small_caps, "font-variant:small-caps"), (t.prop.fx.emphasis != crate::Emphasis::None, t.prop.fx.emphasis.css())] {
             if on {
                 opener.push_str(&format!("<span style=\"{style}\">"));
                 closes.push_str("</span>");

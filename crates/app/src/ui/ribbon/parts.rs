@@ -94,10 +94,12 @@ pub(in crate::ui) const TOTALS: [&str; 5] = ["SUM", "AVERAGE", "COUNT", "MAX", "
 pub(in crate::ui) const fn part(p: Part) -> Action {
     Action::Ribbon(Op::Part(p))
 }
-/// The menus that are here in parts. Each of their orders is in some button; a test says so.
 /// With another name in the list of formats: the button «Formato de tabla» makes a table.
 const AUTOFORMAT: Action = Action::Data(crate::ui::data::DataAction::Tool(crate::ui::data_tools::Tool::Autoformat));
-pub(super) const IN_PARTS: [Action; 6] = [AUTOFORMAT, Action::Dialog(Act::Open(Open::Conditional)), Action::Dialog(Act::Open(Open::NewConditional)), Action::PageMenu, Action::Writer(writer::Extra::ColumnsMenu), Action::WriterLayout(Am::ReferencesMenu)];
+/// The options of a dimension line go in the list of its tool.
+const MEASURE: Action = Action::Impress(crate::ui::impress::Op::Drawing(crate::ui::impress::OpD::Tool(crate::ui::impress::DrawCmd::MeasureDialog)));
+/// The menus that are here in parts. Each of their orders is in some button; a test says so.
+pub(super) const IN_PARTS: [Action; 7] = [AUTOFORMAT, MEASURE, Action::Dialog(Act::Open(Open::Conditional)), Action::Dialog(Act::Open(Open::NewConditional)), Action::PageMenu, Action::Writer(writer::Extra::ColumnsMenu), Action::WriterLayout(Am::ReferencesMenu)];
 
 impl Side {
     /// The usual ones, in points.
