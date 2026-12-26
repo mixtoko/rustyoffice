@@ -178,10 +178,11 @@ fn many_tables_of_a_heavy_style() {
     let odd = "<w:b/>".repeat(100_000);
     let grid = format!("<w:style w:type=\"table\" w:styleId=\"Grid\"><w:name w:val=\"Heavy\"/><w:rPr>{odd}</w:rPr></w:style>");
     let one = table(1, &[cell("", &p(&r("a")))]).replace("<w:tblPr/>", "<w:tblPr><w:tblStyle w:val=\"Grid\"/></w:tblPr>");
+    let t = testdir::CpuTimer::start();
+    // Also to open it.
     let mut q = Package::from_bytes(doc(&grid, None, &one.repeat(3_000)).bytes().unwrap()).unwrap();
     let mut e = doc(HERE, None, "<w:p/>");
     let (here, target) = e.looks_here(e.start().p);
-    let t = testdir::CpuTimer::start();
     keep_look::keep(&mut q, &here, &target).unwrap();
-    assert!(t.elapsed().as_secs_f32() < 5., "{:?}", t.elapsed());
+    assert!(t.elapsed().as_secs_f32() < 15., "{:?}", t.elapsed());
 }
