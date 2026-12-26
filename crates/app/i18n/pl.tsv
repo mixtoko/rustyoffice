@@ -5737,6 +5737,15 @@ Los datos se quedan en la hoja y ya no se actualizan	Dane pozostają w arkuszu i
 Está en otro equipo de la red: no se puede leer desde el libro	Jest na innym komputerze w sieci: skoroszyt nie może go odczytać
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	ścieżki plików, do których prowadzą łącza lub z których pochodzą dane, pozostają: mogą zawierać nazwy folderów tego komputera
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Nie udało się: arkusz pozostaje bez zmian, ale wcześniejszych czynności nie można już cofnąć
+Elementos del gráfico	Elementy wykresu
+Fondo del gráfico	Tło wykresu
+Formato de «{}»…	Formatuj „{}”…
+Formato de la selección…	Formatuj zaznaczenie…
+Línea de tendencia	Linia trendu
+Quitar «{}»	Usuń „{}”
+Selección actual	Bieżące zaznaczenie
+Tabla de datos	Tabela danych
+Título del gráfico	Tytuł wykresu
 Modificar patrón	Edytuj wzorzec
 cinta::Fondo	Tło
 Duplicar diapositiva	Powiel slajd

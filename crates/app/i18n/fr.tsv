@@ -5801,6 +5801,15 @@ Los datos se quedan en la hoja y ya no se actualizan	Les données restent dans l
 Está en otro equipo de la red: no se puede leer desde el libro	Il est sur un autre ordinateur du réseau : le classeur ne peut pas le lire
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	les chemins des fichiers liés ou d'où viennent des données restent : ils peuvent dire des noms de dossiers de cet ordinateur
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Impossible de le faire : la feuille reste comme elle était, mais ce qui précède ne peut plus être annulé
+Elementos del gráfico	Éléments du graphique
+Fondo del gráfico	Fond du graphique
+Formato de «{}»…	Format de « {} »…
+Formato de la selección…	Format de la sélection…
+Línea de tendencia	Courbe de tendance
+Quitar «{}»	Supprimer « {} »
+Selección actual	Sélection active
+Tabla de datos	Table de données
+Título del gráfico	Titre du graphique
 Modificar patrón	Modifier le masque
 cinta::Fondo	Arrière-plan
 Duplicar diapositiva	Dupliquer la diapositive

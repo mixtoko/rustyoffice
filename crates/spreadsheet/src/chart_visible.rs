@@ -70,6 +70,17 @@ pub fn without(g: &mut Chart, gone: &Gone) {
     }
 }
 
+/// Which series and which point of the whole chart is one of those that are left, by their places.
+pub fn before(gone: &Gone, (s, i): (usize, usize)) -> (usize, usize) {
+    if gone.is_empty() {
+        return (s, i);
+    }
+    let there = |g: &Option<Vec<bool>>| g.as_ref().is_none_or(|g| g.contains(&false));
+    let Some((s, own)) = gone.iter().enumerate().filter(|g| there(g.1)).nth(s) else { return (s, i) };
+    let point = own.as_ref().and_then(|g| (0..).filter(|k| !g.get(*k).copied().unwrap_or(false)).nth(i));
+    (s, point.unwrap_or(i))
+}
+
 /// Which cells of the range are hidden, in order. `None` if none is, or if there are too many.
 fn hidden(h: &Sheet, r: Range) -> Option<Vec<bool>> {
     let count = (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64;

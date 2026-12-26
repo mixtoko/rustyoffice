@@ -11,6 +11,8 @@ mod axes;
 mod dates;
 pub mod fit;
 mod net;
+pub mod pick;
+use pick::Part;
 mod round;
 mod solid;
 mod surface;
@@ -54,6 +56,14 @@ struct D<'a> {
     most: f32,
     labels: usize,
     titles: Vec<TitleAt>,
+    /// What each thing is part of, only if somebody asks.
+    log: Option<Box<pick::Log>>,
+}
+/// What comes out of drawing a chart.
+struct Made {
+    cmds: Vec<Command>,
+    titles: Vec<TitleAt>,
+    log: Option<Box<pick::Log>>,
 }
 /// How some texts are written.
 #[derive(Clone)]
@@ -444,7 +454,7 @@ pub fn draw_under(g: &Chart, [x, y, w, h]: [f32; 4], unit: f32, room: f32, f: &m
     let e = match found.and_then(|i| f.charts.v.remove(i)) {
         Some(e) => e,
         None => {
-            let cmds = make(g, [0., 0., w, h], unit, room, f).0;
+            let cmds = make(g, [0., 0., w, h], unit, room, false, f).cmds;
             f.charts.cmds += cmds.len();
             Entry { chart: g.clone(), size, language, cmds }
         }
@@ -460,18 +470,19 @@ pub fn draw_under(g: &Chart, [x, y, w, h]: [f32; 4], unit: f32, room: f32, f: &m
 }
 /// The same as `draw`, always from the start.
 pub fn draw_new(g: &Chart, x: f32, y: f32, w: f32, h: f32, f: &mut Fonts) -> Vec<Command> {
-    make(g, [x, y, w, h], 1., 0., f).0
+    make(g, [x, y, w, h], 1., 0., false, f).cmds
 }
-fn make(of: &Chart, [x, y, w, h]: [f32; 4], unit: f32, room: f32, f: &mut Fonts) -> (Vec<Command>, Vec<TitleAt>) {
+fn make(of: &Chart, [x, y, w, h]: [f32; 4], unit: f32, room: f32, noted: bool, f: &mut Fonts) -> Made {
     let g = &*of.plain();
     let sorted = g.by_date();
     let g = sorted.as_ref().unwrap_or(g);
     // Ten points, as in the other programs, or less if the chart is small.
     let t = (w.min(h) / 14.).clamp(5.5 * unit, 10. * unit);
-    let mut d = D { o: vec![], f, t, unit, most: (w.min(h) / 3.).max(1.), labels: MAX_LABELS, titles: vec![] };
+    let mut d = D { o: vec![], f, t, unit, most: (w.min(h) / 3.).max(1.), labels: MAX_LABELS, titles: vec![], log: noted.then(Box::default) };
     d.o.push(Command::Clip { x, y, w: w + 1., h: h + 1. });
     let see_through = g.area.fill == AxisLine::None;
     look(&mut d, &g.area, [x, y, w, h], (Some(0xFFFFFF), Some(GRID_COLOR).filter(|_| !see_through)));
+    d.region(Part::Area, [x, y, w, h]);
     let m = t * 0.8;
     // Not half of it, however small the chart is.
     let room = room.min(h / 3.);
@@ -491,7 +502,9 @@ fn make(of: &Chart, [x, y, w, h]: [f32; 4], unit: f32, room: f32, f: &mut Fonts)
     let circular = g.groups.iter().find(|q| q.kind.is_round());
     if let Some(p) = g.legend {
         let ink = d.ink(&g.legend_font, &g.font, 1., false);
+        let from = d.o.len();
         legend(&mut d, &mut a, p, &entries(g, circular), &ink);
+        d.tag(from, Part::Legend);
     }
     if a.w > t * 3. && a.h > t * 3. {
         match circular {
@@ -506,7 +519,7 @@ fn make(of: &Chart, [x, y, w, h]: [f32; 4], unit: f32, room: f32, f: &mut Fonts)
         }
     }
     d.o.push(Command::EndClip);
-    (d.o, d.titles)
+    Made { cmds: d.o, titles: d.titles, log: d.log }
 }
 
 /// The background and the border of an area; `usual` are those that do not say it.
