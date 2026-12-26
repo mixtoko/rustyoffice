@@ -63,6 +63,7 @@ pub(in crate::ui) enum Target {
     Fill(u32),
     ShapeText(u32),
     Page(Box<document::edit::PageSetup>),
+    PageNumbers(Box<document::edit::PageSetup>),
     /// The tab stops the paragraph had.
     StartList,
     /// A caption, or (true) the table of figures.
@@ -626,7 +627,7 @@ impl App {
         }
         let r = match &d.para {
             Target::NewStyle => self.accept_style(&d),
-            Target::Page(_) | Target::PageBorders(_) | Target::Watermark => self.accept_page(&d),
+            Target::Page(_) | Target::PageNumbers(_) | Target::PageBorders(_) | Target::Watermark => self.accept_page(&d),
             Target::StartList => self.accept_start_list(&d),
             Target::Legend(index) => self.accept_caption(&d, *index),
             Target::HyphenOptions => self.accept_hyphen_options(&d),

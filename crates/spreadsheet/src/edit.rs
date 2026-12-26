@@ -1053,8 +1053,12 @@ impl Editor {
 
     /// Understands what the user typed. Also returns the format that suits it.
     pub(crate) fn read(&self, l: &Workbook, i: usize, f: u32, c: u32, t: &str) -> R<(Content, Option<std::borrow::Cow<'static, str>>)> {
+        self.read_as(l, i, (f, c), l.sheets[i].style(f, c), t)
+    }
+    /// The same if the cell had that style.
+    pub(crate) fn read_as(&self, l: &Workbook, i: usize, (f, c): (u32, u32), style: u16, t: &str) -> R<(Content, Option<std::borrow::Cow<'static, str>>)> {
         // An apostrophe that only says that it is a text is not one of them.
-        let is_mark = t.starts_with('\'') && self.csv.is_none() && !l.styles.format(l.sheets[i].style(f, c)).is_text();
+        let is_mark = t.starts_with('\'') && self.csv.is_none() && !l.styles.format(style).is_text();
         if t.chars().take(32_769).count() > 32_767 + is_mark as usize {
             return Err("Una celda admite como mucho 32.767 caracteres".into());
         }
@@ -1065,7 +1069,7 @@ impl Editor {
         if self.csv.is_some() {
             return txt(t);
         }
-        let fmt = l.styles.format(l.sheets[i].style(f, c));
+        let fmt = l.styles.format(style);
         if fmt.is_text() {
             return txt(t);
         }
@@ -1897,21 +1901,33 @@ impl Editor {
         }
         self.joined(l, |s, l| s.merge_or_not(l, i, r, any))
     }
-    fn merge_or_not(&mut self, l: &mut Workbook, i: usize, r: Range, any: bool) -> R<()> {
-        let inside = |m: &Range| m.f0 >= r.f0 && m.f1 <= r.f1 && m.c0 >= r.c0 && m.c1 <= r.c1;
+    /// What is merged inside `r` is now `v`, that does not overlap; nothing else is changed.
+    pub(crate) fn put_merged(&mut self, l: &mut Workbook, i: usize, r: Range, v: Vec<Range>) -> R<()> {
         self.whole(l, (i, r), |s, l| {
             let h = Arc::make_mut(&mut l.sheets[i]);
-            h.merged.retain(|m| !inside(m));
-            if !any {
-                if h.merged.iter().any(|m| m.f0 <= r.f1 && m.f1 >= r.f0 && m.c0 <= r.c1 && m.c1 >= r.c0) {
-                    return Err("La selección corta otras celdas combinadas".into());
-                }
-                h.merged.push(r);
+            h.merged.retain(|m| !crate::areas::inside(*m, r));
+            if !v.is_empty() && h.merged.iter().any(|m| crate::areas::intersect(*m, r).is_some()) {
+                return Err("La selección corta otras celdas combinadas".into());
             }
+            h.merged.extend(v);
             s.k[i].merged = true;
             s.unblock(l, i, r);
             Ok(())
-        })?;
+        })
+    }
+    /// Whether what `r` has lets its cells be merged, whatever is written in them.
+    pub(crate) fn may_merge(&mut self, h: &Sheet, r: Range) -> R<()> {
+        self.table_styles()?;
+        if h.tables.iter().any(|t| crate::areas::intersect(t.range, r).is_some()) {
+            return Err("Las celdas de una tabla no se pueden combinar".into());
+        }
+        if h.arrays.wide().any(|a| crate::areas::intersect(a.range, r).is_some()) {
+            return Err("Las fórmulas matriciales no pueden ocupar celdas combinadas".into());
+        }
+        Ok(())
+    }
+    fn merge_or_not(&mut self, l: &mut Workbook, i: usize, r: Range, any: bool) -> R<()> {
+        self.put_merged(l, i, r, if any { vec![] } else { vec![r] })?;
         if !any {
             self.style(l, i, Range::single(r.f0, r.c0), &|_, _| vec![Restyle::HAlign(crate::styles::HAlign::Center)])?;
         }

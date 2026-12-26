@@ -18,6 +18,8 @@ pub(in crate::ui) enum Op {
     Open(u8),
     Pin(u8),
     Remove(u8),
+    /// All but the pinned ones: the first time it only asks.
+    Clear,
 }
 struct Row {
     path: PathBuf,
@@ -38,6 +40,8 @@ pub(in crate::ui) struct Panel {
     /// Rows that fit in the window.
     shown: usize,
     preview: Option<(PathBuf, Preview)>,
+    /// It has been asked whether to empty it.
+    sure: bool,
 }
 
 /// The preview Office and LibreOffice save inside the file. Reads only that part of it.
@@ -71,7 +75,7 @@ impl App {
             // In another thread: a folder of the network may take long.
             std::thread::spawn(move || em(Event::Shared(Message::Gone(all.into_iter().filter(|p| !p.exists()).collect()))));
         }
-        self.shared.recent = Some(Panel { rows, at: 0, from: 0, shown: ROWS, preview: None });
+        self.shared.recent = Some(Panel { rows, at: 0, from: 0, shown: ROWS, preview: None, sure: false });
         self.preview_recent();
     }
     /// Asks for the preview of the chosen one, in another thread: a network drive may take long.
@@ -103,8 +107,16 @@ impl App {
     }
     pub(super) fn recent_op(&mut self, o: Op) {
         let Some(p) = &mut self.shared.recent else { return };
+        let sure = std::mem::replace(&mut p.sure, o == Op::Clear);
         match o {
             Op::Nothing => {}
+            Op::Clear if !sure => {}
+            Op::Clear => {
+                let gone: Vec<PathBuf> = p.rows.iter().filter(|r| !r.pinned).map(|r| r.path.clone()).collect();
+                p.rows.retain(|r| r.pinned);
+                (p.at, p.from, p.sure) = (0, 0, false);
+                recent::clear(&gone);
+            }
             Op::Close => self.shared.recent = None,
             Op::Open(i) => {
                 let Some(path) = p.rows.get(i as usize).map(|r| r.path.clone()) else { return };
@@ -241,6 +253,10 @@ impl App {
         }
         let bw = self.width("Cerrar", SIZE, false) + 28.;
         self.dialog_button(o, "Cerrar", x + w - bw - 16., y0 + p.shown as f32 * ROW + 14., false, own(Op::Close), t);
+        if p.rows.iter().any(|r| !r.pinned) {
+            let s = if p.sure { "¿Quitar todos menos los fijados?" } else { "Vaciar la lista" };
+            self.dialog_button(o, s, x + 16., y0 + p.shown as f32 * ROW + 14., p.sure, own(Op::Clear), t);
+        }
         self.shared.recent = Some(p);
     }
 }
@@ -283,8 +299,21 @@ mod tests {
         b.key(Key::Delete, false);
         assert_eq!(b.app.shared.recent.as_ref().unwrap().rows.len(), 3);
         b.key(Key::Down, false);
-        b.key(Key::Enter, false);
-        assert!(b.app.shared.recent.is_none());
-        assert!(b.app.tabs[0].title.ends_with("c.docx"));
+        // Emptying it asks first, and leaves the pinned ones.
+        b.paint();
+        b.action(Action::Shared(Cmd::Recent(Op::Clear)));
+        assert_eq!(b.app.shared.recent.as_ref().unwrap().rows.len(), 3);
+        b.action(Action::Shared(Cmd::Recent(Op::Pin(0))));
+        b.action(Action::Shared(Cmd::Recent(Op::Clear)));
+        assert_eq!(b.app.shared.recent.as_ref().unwrap().rows.len(), 3, "something else was done meanwhile");
+        b.app.recent_op(Op::Pin(b.app.shared.recent.as_ref().unwrap().rows.iter().position(|r| !r.pinned).unwrap() as u8));
+        let left = b.app.shared.recent.as_ref().unwrap().rows.iter().filter(|r| r.pinned).count();
+        assert!(left < 3);
+        b.action(Action::Shared(Cmd::Recent(Op::Clear)));
+        b.action(Action::Shared(Cmd::Recent(Op::Clear)));
+        let p = b.app.shared.recent.as_ref().unwrap();
+        assert!(p.rows.len() == left && p.rows.iter().all(|r| r.pinned));
+        b.app.recent_op(Op::Open(0));
+        assert!(b.app.shared.recent.is_none() && b.app.tabs.len() == 1);
     }
 }

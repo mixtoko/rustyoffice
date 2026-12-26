@@ -346,3 +346,16 @@ fn a_letter_costs_the_same_with_thousands() {
         assert!(open_zones::READ.get() - read < 1_000, "{name}: {}", open_zones::READ.get() - read);
     }
 }
+
+/// Once written there, the one of the format was gone, and the other opened when the file was read again.
+#[test]
+fn one_in_the_format_of_a_paragraph_is_none() {
+    let odd = format!("<w:p><w:pPr>{}<w:jc w:val=\"right\"/></w:pPr>{}</w:p>", all(1), r("four"));
+    let mut e = doc("readOnly", &(line() + &all(2) + &p(&r("five")) + &odd + &to(2)));
+    assert_eq!(e.open_zones().len(), 2);
+    let z = e.open_zones()[1];
+    e.write(z, "", &[]).unwrap();
+    assert_eq!(e.open_zones().len(), 2);
+    let mut e = open(&e.bytes().unwrap());
+    assert_eq!(e.open_zones().len(), 2);
+}

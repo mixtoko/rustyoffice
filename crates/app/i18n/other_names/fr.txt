@@ -118,6 +118,7 @@ Writer(Compare(Combine))	fusionner des documents; combiner les révisions
 WriterLayout(Protect)	restreindre la modification; lecture seule
 MailMerge(Open)	publipostage; lettres types; mailing
 WriterLayout(PageFormat)	mise en page; style de page; reliure; format du papier
+WriterLayout(PageNumbers)	commencer la numérotation à; chiffres romains
 Ribbon(Part(Turned))	paysage; portrait; orientation de la page
 WriterLayout(TurnPage)	une seule page en paysage
 Writer(DifferentFirst)	première page différente

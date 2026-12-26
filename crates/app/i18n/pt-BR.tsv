@@ -513,7 +513,6 @@ Libro	Pasta de trabalho
 Ámbito	Escopo
 El filtro necesita una fila de títulos y datos debajo	O filtro precisa de uma linha de títulos com dados abaixo dela
 Escribe cuántos, con un número entero	Digite quantos, como número inteiro
-Impresión de la hoja…	Impressão da planilha…
 Escribe la escala	Digite a escala
 Escribe las columnas así: A:B	Digite as colunas assim: A:B
 Escribe las filas así: 1:2	Digite as linhas assim: 1:2
@@ -1419,7 +1418,6 @@ Imagen externa	Imagem vinculada
 no se han guardado las preferencias: {}	as preferências não foram salvas: {}
 imprimiendo	imprimindo
 {} combinado.pdf	{} mala direta.pdf
-{} registros, {} elegidos	{} registros, {} escolhidos
 centavo	centavo
 Organizar los objetos	Organizar os objetos
 Ajustar a la celda	Ajustar à célula
@@ -1474,7 +1472,6 @@ Cifras enteras como mínimo	Mínimo de dígitos inteiros
 Contable	Contábil
 Contable doble	Contábil duplo
 Ft	Ft
-Los que ya usa el libro	Já usados na pasta de trabalho
 Muy fino	Muito fino
 Raya y punto	Traço e ponto
 Raya y dos puntos	Traço e dois pontos
@@ -1767,7 +1764,6 @@ Añadido a cada línea	Adicionado a cada linha
 En francés, espacios de no separación ante : ; ! ? y en « »	Em francês, espaços não separáveis antes de : ; ! ? e dentro de « »
 1 celda rellena. Con Ctrl+Z se quita	1 célula preenchida. Ctrl+Z desfaz
 {} celdas rellenas. Con Ctrl+Z se quitan	{} células preenchidas. Ctrl+Z desfaz
-{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} células preenchidas; {} ficam vazias porque falta o que os exemplos pedem
 Aquí se ve su valor desde cualquier hoja	Aqui se vê o valor delas de qualquer planilha
 Con datos escritos	Com dados digitados
 Con una sola celda elegida se busca en toda la hoja; con más, solo entre ellas.	Com uma só célula escolhida, procura-se em toda a planilha; com mais, só entre elas.
@@ -1932,7 +1928,6 @@ Traer datos de {}	Importar dados de {}
 Traer datos de HTML o XML	Importar dados de HTML ou XML
 Traer datos de HTML o XML…	Importar dados de HTML ou XML…
 Ya se está leyendo otro archivo	Outro arquivo já está sendo lido
-{}: {} filas y {} columnas	{}: {} linhas e {} colunas
 ¿Sobrescribir las celdas que hay al lado?	Substituir as células que estão ao lado?
 ¿Sobrescribir las celdas que ya están escritas?	Substituir as células que já estão preenchidas?
 Se tarda demasiado en leer todos los archivos	Ler todos os arquivos demora demais
@@ -1940,9 +1935,6 @@ La ruta es demasiado larga para enseñarla entera	O caminho é longo demais para
 Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Os comandos podem ficar em menus ou em uma faixa com guias e botões.
 Se cambia cuando quieras en el menú Ver.	Mude quando quiser no menu Exibir.
 Usar la cinta	Usar a faixa
-¿Cambiar también los atajos de teclado?	Mudar também os atalhos de teclado?
-Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Agora são os do LibreOffice. Os que costumam acompanhar uma faixa são Ctrl+G ou Ctrl+S para salvar, Ctrl+N para o negrito e Ctrl+K para o itálico.
-Cambiarlos	Mudar
 Signos de énfasis	Marcas de ênfase
 Punto debajo	Ponto abaixo
 Reconocer números al escribir	Reconhecer números ao digitar
@@ -2206,6 +2198,20 @@ Quitar la repetida	Remover a repetida
 Corregir siempre ▸	Corrigir sempre ▸
 Cambiar todo	Alterar tudo
 {} palabras cambiadas	Palavras alteradas: {}
+{}, 1 carácter	{}, 1 caractere
+1 cambio sigue sin rechazar: {}	1 alteração continua sem rejeitar: {}
+Grabación guardada en 1 diapositiva	Gravação salva em 1 slide
+Grabación guardada en 1 diapositiva, pero no en estas: {} ({})	Gravação salva em 1 slide, mas não nestes: {} ({})
+Grabación borrada de 1 diapositiva	Gravação apagada de 1 slide
+Tiempos guardados en 1 diapositiva	Tempos salvos em 1 slide
+Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Inserido; 1 elemento do SVG (textos, imagens…) não é mostrado aqui, mas é mantido no arquivo
+1 fila cumple las condiciones	1 linha atende às condições
+1 fila cumple los criterios	1 linha atende aos critérios
+PDF de 1 página guardado en {}	PDF de 1 página salvo em {}
+Registros: {}, elegidos: {}	Registros: {}, escolhidos: {}
+Exportado el vídeo {}, sin la voz de 1 diapositiva: no se ha podido leer	Vídeo {} exportado, sem a voz de 1 slide: não foi possível lê-la
+Exportada 1 diapositiva junto a {}	1 slide exportado junto a {}
+1 archivo no se ha podido leer	Não foi possível ler 1 arquivo
 Palabra repetida:	Palavra repetida:
 Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Salvo, mas agora nada é corrigido ao digitar: está desativado nas opções de autocorreção
 Desde ahora, «{}» se corrige a «{}» al escribir	A partir de agora, “{}” é corrigido para “{}” ao digitar
@@ -2245,6 +2251,13 @@ Documento protegido: solo se puede cambiar lo que está marcado	Documento proteg
 No hay ninguna zona editable: las hay en documentos protegidos que las marcan	Não há nenhuma área editável: elas existem em documentos protegidos que as marcam
 Ese archivo es este mismo documento	Esse arquivo é este mesmo documento
 Fondo	Plano de fundo
+Por ejemplo, F12 guarda con otro nombre y Ctrl+F12 abre un archivo. Se cambian cuando quieras en Preferencias.	Por exemplo, F12 salva com outro nome e Ctrl+F12 abre um arquivo. Você pode mudá-los quando quiser nas Preferências.
+Usarlos	Usar
+el archivo está cortado: falta el final, y aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	o arquivo está cortado: falta o final, e aqui está o que foi possível ler. O original não é alterado: salve-o com outro nome
+No se ha guardado: el original está cortado y no se cambia, por si se le puede sacar algo más. Elige otro nombre	Não foi salvo: o original está cortado e não é alterado, caso seja possível recuperar mais alguma coisa. Escolha outro nome
+¿Quitar todos menos los fijados?	Remover todos, exceto os fixados?
+El archivo está cortado: le falta el final.	O arquivo está cortado: falta o final.
+El archivo está cortado y falta el final. Se guarda con otro nombre: el original no se cambia	O arquivo está cortado e falta o final. Ele é salvo com outro nome: o original não é alterado
 Alinear el texto en vertical	Alinhar o texto na vertical
 Alinear en el centro	Alinhar ao meio
 Bordes interiores	Bordas internas
@@ -2373,3 +2386,11 @@ Vincular a la sección anterior	Vincular à seção anterior
 Estimado/a {}:	Prezado(a) {},
 Márgenes moderados (1,9 cm a los lados)	Margens moderadas (1,9 cm nas laterais)
 Salto de sección en página siguiente	Quebra de seção na próxima página
+Convertir textos en números	Converter texto em números
+No hay textos que digan un número en la selección	Nenhum texto da seleção é um número
+1 texto convertido en número	1 texto convertido em número
+{} textos convertidos en números	{} textos convertidos em números
+El libro no tiene comentarios	A pasta de trabalho não tem comentários
+Todos los comentarios	Todos os comentários
+Imprimir títulos y cuadrícula…	Imprimir títulos e linhas de grade…
+Los que usa el libro y los más usados	Os da pasta de trabalho e os mais usados

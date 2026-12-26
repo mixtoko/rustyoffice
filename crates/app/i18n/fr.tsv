@@ -39,6 +39,12 @@ Abre un Word, un Excel o un PowerPoint	Ouvrez un fichier Word, Excel ou PowerPoi
 Abre {}	Ouvrir {}
 Abrir archivo	Ouvrir un fichier
 No hay documentos recientes	Aucun document récent
+el archivo está cortado: falta el final, y aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	le fichier est tronqué : il manque la fin, et voici ce qui a pu être lu. L’original n’est pas modifié : enregistrez-le sous un autre nom
+No se ha guardado: el original está cortado y no se cambia, por si se le puede sacar algo más. Elige otro nombre	Non enregistré : l’original est tronqué et n’est pas modifié, au cas où l’on pourrait en récupérer davantage. Choisissez un autre nom
+Vaciar la lista	Vider la liste
+El archivo está cortado y falta el final. Se guarda con otro nombre: el original no se cambia	Le fichier est tronqué et il manque la fin. Il s’enregistre sous un autre nom : l’original n’est pas modifié
+El archivo está cortado: le falta el final.	Le fichier est tronqué : il manque la fin.
+¿Quitar todos menos los fijados?	Tout retirer sauf les épinglés ?
 Nuevo documento	Nouveau document
 Nuevo libro	Nouveau classeur
 Pulsa Ctrl+O o arrastra aquí tus archivos	Appuyez sur Ctrl+O ou glissez vos fichiers ici
@@ -192,7 +198,6 @@ Tamaño real	Taille réelle
 Tipo de letra	Police
 Todos los bordes	Toutes les bordures
 Vertical	Vertical
-{} filas × {} columnas	{} lignes × {} colonnes
 las páginas empiezan en 1	les pages commencent à 1
 no hay páginas	il n'y a aucune page
 Aceptar	OK
@@ -1700,7 +1705,6 @@ no termina en	ne finit pas par
 o bien	ou
 y además	et
 Filtro estándar…	Filtre standard…
-Impresión de la hoja…	Impression de la feuille…
 Ajustar a páginas	Ajuster aux pages
 Columnas que se repiten	Colonnes à répéter
 Escala	Échelle
@@ -2580,8 +2584,10 @@ Viñeta	Puce
 I, II, III…	I, II, III…
 i, ii, iii…	i, ii, iii…
 Atajos de teclado	Raccourcis clavier
+¿Usar también los atajos de teclado de Microsoft Office?	Utiliser aussi les raccourcis clavier de Microsoft Office ?
+Por ejemplo, F12 guarda con otro nombre y Ctrl+F12 abre un archivo. Se cambian cuando quieras en Preferencias.	Par exemple, F12 enregistre sous un autre nom et Ctrl+F12 ouvre un fichier. Ils se changent à tout moment dans les Préférences.
+Usarlos	Les utiliser
 Atajos de teclado…	Raccourcis clavier…
-Los atajos de teclado de LibreOffice	Les raccourcis clavier de LibreOffice
 Abrir los menús	Ouvrir les menus
 Buscar siguiente	Rechercher le suivant
 Cambiar mayúsculas y minúsculas	Basculer la casse
@@ -4606,7 +4612,6 @@ parada	arrêtée
 Raya ______	Trait ______
 {} copias	{} copies
 {} combinado.pdf	{} fusionné.pdf
-{} registros, {} elegidos	{} enregistrements, {} choisis
 ele	lettre l
 grado	degré
 euro	euro
@@ -4696,7 +4701,6 @@ Cifras enteras como mínimo	Chiffres entiers au minimum
 Contable	Comptable
 Contable doble	Comptable double
 Ft	Ft
-Los que ya usa el libro	Déjà utilisés dans le classeur
 Muy fino	Très fin
 Raya y dos puntos	Tiret point point
 Rayas gruesas	Tirets épais
@@ -5155,7 +5159,6 @@ Añadido a cada línea	Ajouté à chaque ligne
 En francés, espacios de no separación ante : ; ! ? y en « »	En français, espaces insécables avant : ; ! ? et dans « »
 1 celda rellena. Con Ctrl+Z se quita	1 cellule remplie. Ctrl+Z l'annule
 {} celdas rellenas. Con Ctrl+Z se quitan	{} cellules remplies. Ctrl+Z les annule
-{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} cellules remplies ; {} restent vides, car il leur manque ce que demandent les exemples
 Aquí se ve su valor desde cualquier hoja	Leur valeur se voit ici depuis toute feuille
 Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Chaque ligne est la formule avec une partie de plus calculée. Choisissez-en une pour voir laquelle.
 Celdas vigiladas	Cellules surveillées
@@ -5554,7 +5557,6 @@ Traer datos de {}	Importer des données de {}
 Traer datos de HTML o XML	Importer des données HTML ou XML
 Traer datos de HTML o XML…	Importer des données HTML ou XML…
 Ya se está leyendo otro archivo	Un autre fichier est déjà en cours de lecture
-{}: {} filas y {} columnas	{} : {} lignes et {} colonnes
 ¿Sobrescribir las celdas que hay al lado?	Écraser les cellules voisines ?
 ¿Sobrescribir las celdas que ya están escritas?	Écraser les cellules déjà remplies ?
 Se tarda demasiado en leer todos los archivos	La lecture de tous les fichiers prend trop de temps
@@ -5563,9 +5565,6 @@ Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Les 
 Se cambia cuando quieras en el menú Ver.	Vous pouvez en changer quand vous voulez dans le menu Affichage.
 Usar la cinta	Utiliser le ruban
 Seguir con los menús	Garder les menus
-¿Cambiar también los atajos de teclado?	Changer aussi les raccourcis clavier ?
-Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Ce sont ceux de LibreOffice. Ceux qui vont d'habitude avec un ruban sont Ctrl+G ou Ctrl+S pour enregistrer, Ctrl+N pour le gras et Ctrl+K pour l'italique.
-Cambiarlos	Les changer
 Dejar los que hay	Les laisser
 Signos de énfasis	Marques d'emphase
 Punto debajo	Point en dessous
@@ -6045,6 +6044,30 @@ Quitar la repetida	Supprimer la répétition
 Corregir siempre ▸	Toujours corriger en ▸
 Cambiar todo	Tout remplacer
 {} palabras cambiadas	Mots modifiés : {}
+{}, 1 carácter	{}, 1 caractère
+[1 forma]	[1 forme]
+1 forma	1 forme
+1 palabra cambiada	Mots modifiés : 1
+1 cambio sigue sin rechazar: {}	1 modification n’a pas été rejetée : {}
+Celdas rellenas: {}. Se quedan vacías porque les falta lo que piden los ejemplos: {}	Cellules remplies : {}. Restées vides, faute de ce que demandent les exemples : {}
+Grabación guardada en 1 diapositiva	Enregistrement gardé dans 1 diapositive
+Grabación guardada en 1 diapositiva, pero no en estas: {} ({})	Enregistrement gardé dans 1 diapositive, mais pas dans celles-ci : {} ({})
+Grabación borrada de 1 diapositiva	Enregistrement effacé de 1 diapositive
+Tiempos guardados en 1 diapositiva	Minutages enregistrés sur 1 diapo
+1 celda con datos en esta	1 cellule avec des données dans celle-ci
+Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Inséré ; 1 élément du SVG (textes, images…) n’est pas affiché ici, mais il est conservé dans le fichier
+Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar	Inséré ; 1 élément SVG (textes, images…) n'a pas pu être importé
+1 fila cumple las condiciones	1 ligne remplit les conditions
+1 fila cumple los criterios	1 ligne remplit les critères
+PDF de 1 página guardado en {}	PDF de 1 page enregistré dans {}
+Registros: {}, elegidos: {}	Enregistrements : {}, choisis : {}
+Exportado el vídeo {}, sin la voz de 1 diapositiva: no se ha podido leer	Vidéo {} exportée, sans la voix de 1 diapositive : elle n’a pas pu être lue
+Y 1 firma más	Et 1 signature de plus
+Y 1 firma más que no se comprueba	Et 1 signature de plus qui n’est pas vérifiée
+Exportada 1 diapositiva junto a {}	1 diapo exportée à côté de {}
+Exportada 1 página junto a {}	1 page exportée à côté de {}
+Marcado en 1 párrafo	Marqué dans 1 paragraphe
+1 archivo no se ha podido leer	1 fichier n’a pas pu être lu
 Palabra repetida:	Mot répété :
 Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Enregistré, mais rien n'est corrigé pendant la frappe pour l'instant : c'est désactivé dans les options d'autocorrection
 Desde ahora, «{}» se corrige a «{}» al escribir	Désormais, « {} » est corrigé en « {} » pendant la frappe
@@ -6255,3 +6278,13 @@ Todos los estilos	Tous les styles
 Salto de sección en página siguiente	Saut de section page suivante
 Número de columnas	Nombre de colonnes
 Número de filas	Nombre de lignes
+Formato de los números de página	Format des numéros de page
+Formato de los números de página…	Format des numéros de page…
+Convertir textos en números	Convertir le texte en nombres
+No hay textos que digan un número en la selección	Aucun texte de la sélection n'est un nombre
+1 texto convertido en número	1 texte converti en nombre
+{} textos convertidos en números	{} textes convertis en nombres
+El libro no tiene comentarios	Le classeur n'a pas de commentaires
+Todos los comentarios	Tous les commentaires
+Imprimir títulos y cuadrícula…	Imprimer les titres et le quadrillage…
+Los que usa el libro y los más usados	Ceux du classeur et les plus courants

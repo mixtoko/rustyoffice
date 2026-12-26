@@ -509,6 +509,24 @@ impl Typed {
         self.reach(at);
         self.cells[at.0][at.1] = s.into();
     }
+    /// A whole table, with its names, takes the place of the sample a new chart starts with, wherever
+    /// it is pasted of its first cells. `false` if it is not one or the sample was changed.
+    fn takes(&mut self, new: &[Vec<String>]) -> bool {
+        let n = new.iter().map(Vec::len).max().unwrap_or(0);
+        let plain = matches!(self.columns.as_slice(), [Column::Categories, rest @ ..] if rest.iter().all(|c| matches!(c, Column::Values(_))));
+        if !plain || !matches!(self.at, (0, 0) | (1, 1)) || new.len() < 2 || n < 2 || new.len() * n > MAX_CELLS || self.cells != cells_of(&self.was) {
+            return false;
+        }
+        let number = |s: &String| quantity(s.trim(), None).is_some();
+        let names = new[0].len() == n && new[0][1..].iter().all(|s| !s.trim().is_empty() && !number(s));
+        if !names || !new[1..].iter().any(|r| r.iter().skip(1).any(number)) {
+            return false;
+        }
+        self.columns = std::iter::once(Column::Categories).chain((0..n - 1).map(Column::Values)).collect();
+        self.cells = new.to_vec();
+        self.cells.iter_mut().for_each(|r| r.resize(n, String::new()));
+        true
+    }
     /// Moves to a cell, that is seen; one row and one column more than there are can be reached.
     fn go(&mut self, r: usize, c: usize) {
         let (rows, columns) = self.size();
@@ -1338,9 +1356,15 @@ impl ChartDialog {
         Ok(())
     }
     fn paste(&mut self, p: &Pasted) {
+        let new = self.is_new();
         let Some(t) = &mut self.typed else { return };
         let (r, c) = t.at;
-        for (i, row) in p.cells(data::MAX_ROWS, ooxml::chart::MAX_SERIES).iter().enumerate() {
+        let cells = p.cells(data::MAX_ROWS, ooxml::chart::MAX_SERIES);
+        if new && t.takes(&cells) {
+            t.go(1, 1);
+            return self.apply_cells();
+        }
+        for (i, row) in cells.iter().enumerate() {
             for (j, s) in row.iter().enumerate() {
                 t.put((r + i, c + j), s);
             }

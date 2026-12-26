@@ -1279,6 +1279,11 @@ impl Workbook {
         let parts = tables::parse_body(body, ooxml::regional::Language::En)?;
         Some(if parts.contains(&tables::Part::Special(tables::THIS_ROW)) { eval::VALUE } else { eval::REF })
     }
+    /// What is written in its cells, or in the first ones if they are very many.
+    pub fn written(&self) -> impl Iterator<Item = &str> {
+        let text = |c: &&Cell| matches!(c.kind, Kind::SharedStr | Kind::Inline);
+        self.sheets.iter().flat_map(move |h| h.cells.iter().take(1_000_000).filter(text).map(|c| self.raw(h, c))).take(20_000)
+    }
     pub fn raw<'a>(&'a self, h: &'a Sheet, c: &Cell) -> &'a str {
         match c.kind {
             Kind::SharedStr => self.texts.get(c.datum as usize),

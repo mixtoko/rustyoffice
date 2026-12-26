@@ -1090,6 +1090,13 @@ impl App {
         for (a, f) in rows {
             // Not worth getting a long document ready for this.
             if f.from.iter().any(|s| matches!(s, Source::Menu(a) if self.slow_menu(*a))) {
+                // What is recorded is known without it.
+                let on = match (a, self.view()) {
+                    (Action::Writer(writer::Extra::Track), Some(View::Word(v))) => v.tracks(),
+                    (Action::Writer(writer::Extra::ShowChanges), _) => true,
+                    _ => continue,
+                };
+                states.push((*a, (Some(on), true)));
                 continue;
             }
             let i = pools.iter().position(|p| p.0 == f.from).unwrap_or_else(|| {

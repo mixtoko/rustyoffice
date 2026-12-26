@@ -812,7 +812,7 @@ impl App {
                 }
                 self.label(o, "Más…", k[0] + 6., k[1] + 13., SIZE, t.text, false);
                 self.areas.push((k, NEW_TABLE));
-                let s = if size.0 > 0 { trf!("{} filas × {} columnas", size.0, size.1) } else { "Tamaño de la tabla".into() };
+                let s = if size.0 > 0 { crate::ui::rows_and_columns(size.0 as usize, size.1 as usize) } else { "Tamaño de la tabla".into() };
                 self.label(o, &s, c[0] + 10., c[1] + 16., SIZE, t.text, false);
             }
             List::Looks(p) => {
@@ -1000,19 +1000,8 @@ impl App {
             if base > y - step && base < y + h + step {
                 let left = x - dx + from_right(f, w, size);
                 let begin = lines[..l].iter().map(|s| s.len() + 1).sum::<usize>();
-                for (p, q, color) in super::formula_refs::pieces(&self.tints, f, begin, begin + lines[l].len(), color) {
-                    let whole = p == f32::NEG_INFINITY && q == f32::INFINITY;
-                    if !whole {
-                        let (p, q) = ((left + p * size).max(x - 1.), (left + q * size).min(x + w + 1.));
-                        if p >= q {
-                            continue;
-                        }
-                        o.push(Command::Clip { x: p, y, w: q - p, h });
-                    }
-                    o.push(Command::Text { x: left, y: base, size, color, shape: f.clone(), rotation: 0. });
-                    if !whole {
-                        o.push(Command::EndClip);
-                    }
+                for (shape, color) in super::formula_refs::pieces(&self.tints, f, begin, ((x - 1. - left) / size, (x + w + 1. - left) / size), color) {
+                    o.push(Command::Text { x: left, y: base, size, color, shape, rotation: 0. });
                 }
             }
         }

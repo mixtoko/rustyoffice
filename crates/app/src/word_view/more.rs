@@ -312,6 +312,7 @@ impl WordView {
         Some(match selected.filter(|c| c.words + c.letters > 0) {
             Some(c) if c.letters == 1 => trf!("{} y 1 carácter elegidos, de {}", words(c.words), words(total.words)),
             Some(c) => trf!("{} y {} caracteres elegidos, de {}", words(c.words), thousands(c.letters), words(total.words)),
+            None if total.letters == 1 => trf!("{}, 1 carácter", words(total.words)),
             None => trf!("{}, {} caracteres", words(total.words), thousands(total.letters)),
         })
     }

@@ -118,6 +118,7 @@ Writer(Compare(Combine))	scal dokumenty; połącz poprawki
 WriterLayout(Protect)	ogranicz edytowanie; tylko do odczytu
 MailMerge(Open)	korespondencja seryjna; listy seryjne
 WriterLayout(PageFormat)	ustawienia strony; styl strony; rozmiar papieru
+WriterLayout(PageNumbers)	rozpocznij numerację od; cyfry rzymskie
 Ribbon(Part(Turned))	pozioma; pionowa; orientacja strony
 WriterLayout(TurnPage)	jedna strona pozioma
 Writer(DifferentFirst)	inna pierwsza strona

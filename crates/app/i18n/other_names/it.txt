@@ -118,6 +118,7 @@ Writer(Compare(Combine))	unisci documenti; combina revisioni
 WriterLayout(Protect)	limita modifica; sola lettura
 MailMerge(Open)	stampa unione; lettere tipo; lettere
 WriterLayout(PageFormat)	imposta pagina; stile di pagina; rilegatura; formato carta
+WriterLayout(PageNumbers)	inizia numerazione da; numeri romani
 Ribbon(Part(Turned))	orizzontale; verticale; orientamento pagina
 WriterLayout(TurnPage)	una sola pagina orizzontale
 Writer(DifferentFirst)	diversi per la prima pagina

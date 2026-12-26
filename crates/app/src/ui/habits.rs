@@ -421,7 +421,7 @@ impl App {
                 let e = v.editor()?;
                 // Without its own, the one it is checked with; none if it is not checked.
                 let checked = || e.paragraph(p.p).is_some_and(|x| x.chunks.iter().map(|c| c.prop.lang).chain(x.chunks.is_empty().then_some(x.end.lang)).all(|l| l != document::lang::NO_PROOFING));
-                e.language_at(p).or_else(|| checked().then(|| ::spellcheck::hyphen::default_language().to_string()))
+                e.language_at(p).or_else(|| checked().then(|| v.misspellings.usual().to_string()))
             });
             if let Some(s) = lang.map(|l| spelling::lang_name(&l)) {
                 if x + w(self, &s) < right {

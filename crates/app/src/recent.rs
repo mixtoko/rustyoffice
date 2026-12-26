@@ -127,6 +127,12 @@ pub fn pin(path: &Path, on: bool) {
         let _ = change(&p, |v| if on { set(v, path, now()) } else { v.retain(|r| r.path != path) });
     }
 }
+/// Removes several at once.
+pub fn clear(paths: &[PathBuf]) {
+    if let Some(p) = file().filter(|_| crate::IN_DESKTOP_SESSION.load(Relaxed)) {
+        let _ = change(&p, |v| v.retain(|r| !paths.contains(&r.path)));
+    }
+}
 /// Removes one from the list.
 pub fn remove(path: &Path) {
     if let Some(p) = file() {

@@ -220,7 +220,7 @@ impl Session {
         while self.phase == Phase::Playing && self.told.len() < AHEAD {
             let (i, from) = self.told.back().map_or(self.at, |t| (t.i + 1, 0));
             let Some(f) = self.course.get(&e.doc, i, &v.shown()) else { break };
-            let lang = document::lang::name(f.lang).map_or_else(|| crate::word_view::spelling::default_lang().replace('_', "-"), |l| l.to_string());
+            let lang = document::lang::name(f.lang).map_or_else(|| v.misspellings.usual().replace('_', "-"), |l| l.to_string());
             let (lang, _) = spoken(&self.voices, &lang);
             let voice = self.tastes.voice(&self.voices, &lang).map(|v| v.id.clone()).unwrap_or_default();
             let text = f.text.get(from..).unwrap_or("").to_string();
@@ -498,7 +498,7 @@ impl App {
                 return Err(String::new());
             }
             // The language of the phrase it is at, for the list of voices and to say that there is none.
-            let own = v.editor().and_then(|e| s.course.get(&e.doc, s.at.0, &v.shown())).and_then(|f| document::lang::name(f.lang)).map_or_else(|| crate::word_view::spelling::default_lang().replace('_', "-"), |l| l.to_string());
+            let own = v.editor().and_then(|e| s.course.get(&e.doc, s.at.0, &v.shown())).and_then(|f| document::lang::name(f.lang)).map_or_else(|| v.misspellings.usual().replace('_', "-"), |l| l.to_string());
             let (lang, there) = spoken(&s.voices, &own);
             s.lang = lang;
             if !there && !std::mem::replace(&mut s.lacking, true) {

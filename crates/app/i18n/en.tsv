@@ -41,6 +41,12 @@ Abre un Word, un Excel o un PowerPoint	Open a Word, Excel or PowerPoint file
 Abre {}	Open {}
 Abrir archivo	Open File
 No hay documentos recientes	No recent documents
+el archivo está cortado: falta el final, y aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	the file is cut short: its end is missing, and this is what could be read. The original is not changed: save it with another name
+No se ha guardado: el original está cortado y no se cambia, por si se le puede sacar algo más. Elige otro nombre	Not saved: the original is cut short and is not changed, in case more can be recovered from it. Choose another name
+Vaciar la lista	Clear the List
+El archivo está cortado y falta el final. Se guarda con otro nombre: el original no se cambia	The file is cut short and its end is missing. It is saved with another name: the original is not changed
+El archivo está cortado: le falta el final.	The file is cut short: its end is missing.
+¿Quitar todos menos los fijados?	Remove all but the pinned ones?
 Nuevo documento	New Document
 Nuevo libro	New Spreadsheet
 Pulsa Ctrl+O o arrastra aquí tus archivos	Press Ctrl+O or drag your files here
@@ -194,7 +200,6 @@ Tamaño real	Actual Size
 Tipo de letra	Font Name
 Todos los bordes	All Borders
 Vertical	Vertical
-{} filas × {} columnas	{} rows × {} columns
 las páginas empiezan en 1	pages start at 1
 no hay páginas	there are no pages
 Aceptar	OK
@@ -1702,7 +1707,6 @@ no termina en	does not end with
 o bien	or
 y además	and
 Filtro estándar…	Standard Filter…
-Impresión de la hoja…	Sheet Printing…
 Ajustar a páginas	Fit to pages
 Columnas que se repiten	Columns to repeat
 Escala	Scale
@@ -2579,8 +2583,10 @@ Viñeta	Bullet
 I, II, III…	I, II, III…
 i, ii, iii…	i, ii, iii…
 Atajos de teclado	Keyboard Shortcuts
+¿Usar también los atajos de teclado de Microsoft Office?	Use the keyboard shortcuts of Microsoft Office too?
+Por ejemplo, F12 guarda con otro nombre y Ctrl+F12 abre un archivo. Se cambian cuando quieras en Preferencias.	For example, F12 saves with another name and Ctrl+F12 opens a file. You can change them at any time in Preferences.
+Usarlos	Use Them
 Atajos de teclado…	Keyboard Shortcuts…
-Los atajos de teclado de LibreOffice	LibreOffice's keyboard shortcuts
 Abrir los menús	Open the Menus
 Buscar siguiente	Find Next
 Cambiar mayúsculas y minúsculas	Cycle Case
@@ -4607,7 +4613,6 @@ parada	stopped
 Raya ______	Line ______
 {} copias	{} copies
 {} combinado.pdf	{} merged.pdf
-{} registros, {} elegidos	{} records, {} selected
 ele	letter l
 grado	degree
 euro	euro
@@ -4697,7 +4702,6 @@ Cifras enteras como mínimo	Minimum integer digits
 Contable	Accounting
 Contable doble	Double accounting
 Ft	Ft
-Los que ya usa el libro	Already used in the workbook
 Muy fino	Hairline
 Raya y dos puntos	Dash dot dot
 Rayas gruesas	Medium dashes
@@ -5156,7 +5160,6 @@ Añadido a cada línea	Added to each line
 En francés, espacios de no separación ante : ; ! ? y en « »	In French, no-break spaces before : ; ! ? and inside « »
 1 celda rellena. Con Ctrl+Z se quita	1 cell filled. Ctrl+Z takes it away
 {} celdas rellenas. Con Ctrl+Z se quitan	{} cells filled. Ctrl+Z takes them away
-{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} cells filled; {} left empty because they lack what the examples ask for
 Aquí se ve su valor desde cualquier hoja	Their values are seen here from any sheet
 Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Each line is the formula with one more part worked out. Choose one to see which.
 Celdas vigiladas	Watched Cells
@@ -5555,7 +5558,6 @@ Traer datos de {}	Import Data from {}
 Traer datos de HTML o XML	Import Data from HTML or XML
 Traer datos de HTML o XML…	From HTML or XML…
 Ya se está leyendo otro archivo	Another file is already being read
-{}: {} filas y {} columnas	{}: {} rows and {} columns
 ¿Sobrescribir las celdas que hay al lado?	Write over the cells next to it?
 ¿Sobrescribir las celdas que ya están escritas?	Write over the cells that already have content?
 Se tarda demasiado en leer todos los archivos	Reading all the files takes too long
@@ -5564,9 +5566,6 @@ Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Comm
 Se cambia cuando quieras en el menú Ver.	Change it whenever you want in the View menu.
 Usar la cinta	Use the Ribbon
 Seguir con los menús	Keep the menus
-¿Cambiar también los atajos de teclado?	Change the keyboard shortcuts too?
-Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	They are LibreOffice's now. The ones that usually go with a ribbon are Ctrl+G or Ctrl+S to save, Ctrl+N for bold and Ctrl+K for italics.
-Cambiarlos	Change Them
 Dejar los que hay	Leave Them
 Signos de énfasis	Emphasis marks
 Punto debajo	Dot below
@@ -6047,6 +6046,30 @@ Quitar la repetida	Remove the Repeated One
 Corregir siempre ▸	Always Correct To ▸
 Cambiar todo	Change All
 {} palabras cambiadas	Words changed: {}
+{}, 1 carácter	{}, 1 character
+[1 forma]	[1 shape]
+1 forma	1 shape
+1 palabra cambiada	Words changed: 1
+1 cambio sigue sin rechazar: {}	1 change is still not rejected: {}
+Celdas rellenas: {}. Se quedan vacías porque les falta lo que piden los ejemplos: {}	Cells filled: {}. Left empty because they lack what the examples ask for: {}
+Grabación guardada en 1 diapositiva	Recording kept on 1 slide
+Grabación guardada en 1 diapositiva, pero no en estas: {} ({})	Recording kept on 1 slide, but not on these: {} ({})
+Grabación borrada de 1 diapositiva	Recording cleared on 1 slide
+Tiempos guardados en 1 diapositiva	Timings saved on 1 slide
+1 celda con datos en esta	1 cell with data in this one
+Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Inserted; 1 SVG element (text, images…) is not shown here, but it is kept in the file
+Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar	Inserted; 1 SVG element (texts, images…) could not be imported
+1 fila cumple las condiciones	1 row meets the conditions
+1 fila cumple los criterios	1 row matches the criteria
+PDF de 1 página guardado en {}	1-page PDF saved to {}
+Registros: {}, elegidos: {}	Records: {}, selected: {}
+Exportado el vídeo {}, sin la voz de 1 diapositiva: no se ha podido leer	Video {} exported, without the voice of 1 slide: it could not be read
+Y 1 firma más	And 1 more signature
+Y 1 firma más que no se comprueba	And 1 more signature that is not checked
+Exportada 1 diapositiva junto a {}	1 slide exported next to {}
+Exportada 1 página junto a {}	1 page exported next to {}
+Marcado en 1 párrafo	Marked in 1 paragraph
+1 archivo no se ha podido leer	1 file could not be read
 Palabra repetida:	Repeated word:
 Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Saved, but nothing is corrected while typing now: it is off in the AutoCorrect options
 Desde ahora, «{}» se corrige a «{}» al escribir	From now on, “{}” is corrected to “{}” while typing
@@ -6257,3 +6280,13 @@ Todos los estilos	All Styles
 Salto de sección en página siguiente	Next Page Section Break
 Número de columnas	Number of Columns
 Número de filas	Number of Rows
+Formato de los números de página	Format Page Numbers
+Formato de los números de página…	Format Page Numbers…
+Convertir textos en números	Convert Text to Numbers
+No hay textos que digan un número en la selección	No text in the selection says a number
+1 texto convertido en número	1 text converted to a number
+{} textos convertidos en números	{} texts converted to numbers
+El libro no tiene comentarios	The workbook has no comments
+Todos los comentarios	All Comments
+Imprimir títulos y cuadrícula…	Print Titles and Gridlines…
+Los que usa el libro y los más usados	Those of the workbook and the usual ones

@@ -10,7 +10,7 @@ pub enum Keep {
     Joined,
 }
 /// Longest text of a cell in Excel.
-const MAX_TEXT: usize = 32_767;
+pub(crate) const MAX_TEXT: usize = 32_767;
 
 /// Cells of the range that would lose what they have if it were merged now. None if all say the same:
 /// one of them says it all.

@@ -118,6 +118,7 @@ Writer(Compare(Combine))	documenten samenvoegen; revisies combineren
 WriterLayout(Protect)	bewerken beperken; alleen-lezen
 MailMerge(Open)	afdruk samenvoegen; standaardbrieven; verzendlijsten
 WriterLayout(PageFormat)	pagina-instelling; pagina-opmaakprofiel; papierformaat
+WriterLayout(PageNumbers)	nummering beginnen bij; Romeinse cijfers
 Ribbon(Part(Turned))	liggend; staand; afdrukstand
 WriterLayout(TurnPage)	één liggende pagina
 Writer(DifferentFirst)	eerste pagina afwijkend

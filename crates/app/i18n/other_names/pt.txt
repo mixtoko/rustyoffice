@@ -118,6 +118,7 @@ Writer(Compare(Combine))	intercalar documentos; combinar revisões
 WriterLayout(Protect)	restringir edição; só de leitura
 MailMerge(Open)	impressão em série; cartas modelo
 WriterLayout(PageFormat)	configurar página; estilo de página; tamanho do papel
+WriterLayout(PageNumbers)	iniciar numeração em; números romanos
 Ribbon(Part(Turned))	horizontal; vertical; paisagem
 WriterLayout(TurnPage)	uma página horizontal
 Writer(DifferentFirst)	primeira página diferente

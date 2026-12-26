@@ -961,6 +961,28 @@ fn a_page_at_a_scale() {
     }
 }
 
+/// Going fast through the sheets, the thread does not paint those that nobody sees any more.
+#[test]
+fn the_sheets_gone_by_are_not_painted() {
+    let seen = Seen::default();
+    seen.set(4, 9);
+    assert_eq!((0..12).filter(|i| seen.has(*i)).collect::<Vec<_>>(), [4, 5, 6, 7, 8, 9]);
+    let d = dir("gone-by");
+    let r = d.join("t.docx");
+    std::fs::write(&r, super::super::outline::tests::docx()).unwrap();
+    let (_, prog) = fake_programs("gone-by-lp", "Laser\\n", "Laser");
+    let mut b = Bench::new();
+    b.app.imp.programs = prog;
+    open(&mut b, &r);
+    b.app.make(Action::Print);
+    until(&mut b, |a| a.imp.dialog.as_ref().is_some_and(|d| d.finished.len() == 1));
+    // What was asked for and is not in view is forgotten, to ask for it again when it is.
+    let d = b.app.imp.dialog.as_mut().unwrap();
+    d.requested.insert((40, (10, 10)));
+    d.show(0, 0);
+    assert!(d.requested.iter().all(|x| x.0 == 0));
+}
+
 #[test]
 fn the_preview_can_be_read_and_every_option_reached() {
     let d = dir("reading");

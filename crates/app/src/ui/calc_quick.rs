@@ -17,6 +17,10 @@ pub(in super::super) enum Quick {
     ClearAll,
     ClearNotes,
     ClearLinks,
+    /// Texts that say a number become numbers.
+    ToNumbers,
+    /// Goes to the next comment of the book, or to the one before.
+    Comment(bool),
 }
 
 /// The list of borders, with the number that [`Action::Borders`] has for each.
@@ -37,6 +41,9 @@ pub(super) const FIRST_BORDER: u8 = 5;
 
 impl App {
     pub(super) fn quick(&mut self, q: Quick) {
+        if let Quick::Comment(next) = q {
+            return self.go_to_comment(next);
+        }
         if !self.can_edit() || !self.confirm_cell(0, 0) {
             return;
         }
@@ -86,6 +93,14 @@ impl App {
             Quick::ClearNotes => {
                 self.edit_group_apart(cells, move |e, l, i| e.clear_notes(l, i, &v), |_, _| ());
             }
+            Quick::Comment(_) => {}
+            Quick::ToNumbers => {
+                self.edit_group_apart(cells, move |e, l, i| e.texts_to_numbers(l, i, &v), |app, n| match n {
+                    0 => app.notify("No hay textos que digan un número en la selección"),
+                    1 => app.notify("1 texto convertido en número"),
+                    n => app.notify(trf!("{} textos convertidos en números", n)),
+                });
+            }
             Quick::ClearLinks => {
                 self.edit_group_apart(cells, move |e, l, i| e.clear_links(l, i, &v), |app, n| {
                     if n == 0 {
@@ -93,6 +108,34 @@ impl App {
                     }
                 });
             }
+        }
+    }
+    /// Chooses the next cell with a comment, by rows and then in the sheets that follow; after the last, the first.
+    fn go_to_comment(&mut self, next: bool) {
+        if !self.confirm_cell(0, 0) {
+            return;
+        }
+        let Some((_, _, at)) = self.active() else { return };
+        let Some(v) = self.sheet_view() else { return };
+        let (n, own) = (v.workbook.sheets.len(), v.idx);
+        let found = (0..=n).find_map(|k| {
+            let i = if next { (own + k) % n } else { (own + n - k % n) % n };
+            let h = v.workbook.sheets.get(i).filter(|h| !h.hidden)?;
+            use std::ops::Bound::*;
+            let p = match (k, next) {
+                (0, true) => h.comments.range((Excluded(at), Unbounded)).next(),
+                (0, false) => h.comments.range(..at).next_back(),
+                (_, true) => h.comments.first_key_value(),
+                (_, false) => h.comments.last_key_value(),
+            };
+            Some((i, *p?.0))
+        });
+        let Some((i, (f, c))) = found else { return self.notify("El libro no tiene comentarios") };
+        if i != own {
+            self.make(Action::Sheet(i));
+        }
+        if let Some(v) = self.sheet_view() {
+            v.choose_pasted(Range::single(f, c));
         }
     }
     /// The borders of [`BORDERS`] that are only of some sides, or thicker.
