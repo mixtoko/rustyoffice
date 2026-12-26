@@ -6306,3 +6306,4 @@ Ancho de columna (cm)	Column Width (cm)
 Alto de fila (cm)	Row Height (cm)
 Una fila no baja de lo que ocupa su texto	A row is never lower than its text
 Ajustar las columnas al texto	Fit Columns to Text
+Una capa oculta no se imprime ni sale en el PDF	A hidden layer is not printed and is not in the PDF

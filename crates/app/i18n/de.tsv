@@ -6304,3 +6304,4 @@ Ancho de columna (cm)	Spaltenbreite (cm)
 Alto de fila (cm)	Zeilenhöhe (cm)
 Una fila no baja de lo que ocupa su texto	Eine Zeile wird nie niedriger als ihr Text
 Ajustar las columnas al texto	Spalten an Text anpassen
+Una capa oculta no se imprime ni sale en el PDF	Eine ausgeblendete Ebene wird weder gedruckt noch ins PDF übernommen

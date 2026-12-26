@@ -6240,3 +6240,4 @@ Ancho de columna (cm)	Szerokość kolumny (cm)
 Alto de fila (cm)	Wysokość wiersza (cm)
 Una fila no baja de lo que ocupa su texto	Wiersz nigdy nie jest niższy niż jego tekst
 Ajustar las columnas al texto	Dopasuj kolumny do tekstu
+Una capa oculta no se imprime ni sale en el PDF	Ukryta warstwa nie jest drukowana ani nie trafia do pliku PDF

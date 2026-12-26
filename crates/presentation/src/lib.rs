@@ -1177,8 +1177,12 @@ impl Slide<'_, '_> {
         let effects = if self.m.layers.no_marks { Default::default() } else { self.effects(&sp, s) };
         let shadow = self.shadow(&sp, s, g.rotation);
         if let Some(q) = shadow.filter(|_| fill.is_some() || stroke.is_some()) {
-            // An open line has no inside, whatever colour its style gives it.
-            q.draw(&v, fill.is_some() && v.iter().any(|t| t.fill), stroke, g.rotation, &mut self.m.effects, &mut d.cmds);
+            // Through a picture with no background, the shadow is of what is seen of it.
+            let seen = fill.as_ref().filter(|p| matches!(p, Paint::Image { .. }) && sp.first().and_then(|p| p.path(&["blipFill", "tile"])).is_none()).map(|p| if level_picture { unturned(p.clone(), &g) } else { p.clone() });
+            if !seen.is_some_and(|p| q.of_picture(&v, &p, stroke, g.rotation, &mut self.m.effects, &mut d.cmds)) {
+                // An open line has no inside, whatever colour its style gives it.
+                q.draw(&v, fill.is_some() && v.iter().any(|t| t.fill), stroke, g.rotation, &mut self.m.effects, &mut d.cmds);
+            }
             effects.soften(0, &mut self.m.effects, &mut d.cmds);
         }
         let body = d.cmds.len();

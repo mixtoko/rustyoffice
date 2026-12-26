@@ -78,6 +78,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   another group, are corrected too; before it said that the text had changed.
 - **RustyImpress: a text in two or more columns uses all of them.** The letters shrank as if there were only one, and the second was left empty. A box that grows is as high as its columns need.
 - RustyImpress and RustyDraw: a connector glued to a shape of a group, and that is out of the group, follows it when the group is turned, flipped or resized.
+- RustyImpress and RustyDraw: the shadow of a picture with transparent parts, such as a logo without its background, follows its outline, on screen and in PDF. It was a gray box.
+- RustyImpress and RustyDraw: Ctrl+click adds a shape to the selection or takes it out, as Shift+click does. Dragging with Ctrl still makes a copy.
+- **RustyDraw: a hidden layer is not printed and does not go to the PDF**, whatever its *Printed* box says, as in LibreOffice.
 - RustyImpress: Apply to All also takes the seconds after which a slide goes on by itself, and whether a click goes on, as PowerPoint does.
 - Two kinds of diagram, and a box of Clear Part of the Content in RustyCalc, showed an internal name in Spanish.
 - **RustyCalc:** copying a whole sheet that has a cell lost in its far corner no longer takes gigabytes of memory.
