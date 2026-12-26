@@ -131,7 +131,7 @@ const DRAW: &[Tab] = &[
 // ---------- Inicio ----------
 
 const PASTE_SHEET_AS: Action = object(crate::ui::embedded::Op::Paste);
-const FIND_LIST: &[Entry] = &[on(Action::Find), on(Action::Keys(Do::Replace)), on(wt(Wt::GoToPage)), Bar, on(AGAIN)];
+const FIND_LIST: &[Entry] = &[on(Action::Find), on(Action::Keys(Do::Replace)), on(wt(Wt::GoToPage)), on(crate::ui::habits::habit(crate::ui::habits::Habit::LastChange)), Bar, on(AGAIN)];
 const AGAIN: Action = Action::Shared(Cmd::Repeat);
 /// The letters: the same in the four, but for what each has at the end.
 const LETTERS_ABOVE: &[Mini] = &[

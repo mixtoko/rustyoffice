@@ -580,6 +580,8 @@ fn key(v: &str) -> Option<(Key, Mods)> {
             "PageUp" => Key::PageUp,
             "PageDown" => Key::PageDown,
             "F2" => Key::F2,
+            "F5" => Key::F5,
+            "Insert" => Key::Insert,
             s => Key::Char(s.chars().next().filter(|c| s.len() == c.len_utf8())?),
         },
         m,

@@ -16,6 +16,10 @@ pub(super) enum Habit {
     /// Searches again for the last thing that was looked for, even if the box is closed.
     FindAgain,
     // Text documents.
+    /// Insert: what is typed goes over what there is.
+    Overtype,
+    /// To where the last change was, and from there to the one before.
+    LastChange,
     Fields,
     ExpandText,
     /// Edits the header, or the footer with `true`; there already, back to the text.
@@ -78,6 +82,8 @@ pub(crate) const USUAL_SUMS: u8 = 0b10_0011;
 pub(super) struct State {
     /// The tab where moving selects.
     extend: Option<u64>,
+    /// In the texts, typing goes over what there is.
+    pub overtype: bool,
     /// What was looked for when the box was closed.
     pub last_query: String,
     sums: Option<u8>,
@@ -172,7 +178,7 @@ impl App {
     }
     pub(super) fn habit(&mut self, h: Habit) -> Option<WindowCommand> {
         // They are for the cells: the text of a shape is left first.
-        if !matches!(h, Habit::FieldKey(_)) && !self.leave_shape_text() {
+        if !matches!(h, Habit::FieldKey(_) | Habit::Overtype) && !self.leave_shape_text() {
             return None;
         }
         match h {
@@ -193,6 +199,12 @@ impl App {
                     self.find_again();
                 }
                 self.next(1);
+            }
+            Habit::Overtype => self.habits.overtype ^= true,
+            Habit::LastChange => {
+                if self.prepared_word().is_some_and(|v| !v.to_last_change()) {
+                    self.notify("Aún no se ha cambiado nada en este documento");
+                }
             }
             Habit::Fields => return self.order_now(Action::Writer(Extra::FieldsMenu)),
             Habit::Styles => return self.order_now(Action::StylesMenu),
@@ -419,18 +431,23 @@ impl App {
         }
         true
     }
-    /// The sign that moving selects; a click ends it. Returns what it takes.
+    /// The signs that moving selects and that typing goes over what there is; a click ends each.
+    /// Returns what they take.
     pub(super) fn paint_extend(&mut self, o: &mut Vec<Command>, right: f32, y: f32, t: &Theme) -> f32 {
-        if !self.extends() {
-            return 0.;
+        let mut all = 0.;
+        for (on, s, h) in [(self.extends(), "Ampliar selección", Habit::Extend), (self.habits.overtype && self.is_word_layout(), "Sobrescribir", Habit::Overtype)] {
+            if !on {
+                continue;
+            }
+            let s = crate::lang::tr(s);
+            let w = self.raw_width(s, SIZE, false) + 20.;
+            let c = [right - all - w, y + 3., w, FOOTER_HEIGHT - 6.];
+            o.push(Command::Rect { x: c[0], y: c[1], w, h: c[3], color: t.accent });
+            self.raw_label(o, s, c[0] + 10., y + FOOTER_HEIGHT / 2., SIZE, 0xFFFFFF, false);
+            self.areas.push((c, habit(h)));
+            all += w + 6.;
         }
-        let s = crate::lang::tr("Ampliar selección");
-        let w = self.raw_width(s, SIZE, false) + 20.;
-        let c = [right - w, y + 3., w, FOOTER_HEIGHT - 6.];
-        o.push(Command::Rect { x: c[0], y: c[1], w, h: c[3], color: t.accent });
-        self.raw_label(o, s, c[0] + 10., y + FOOTER_HEIGHT / 2., SIZE, 0xFFFFFF, false);
-        self.areas.push((c, habit(Habit::Extend)));
-        w + 6.
+        all
     }
     /// The right button on the bars: what each part can show or choose. Whether there was something.
     pub(super) fn bar_context(&mut self, a: Option<Action>, x: f32, y: f32) -> bool {

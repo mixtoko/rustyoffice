@@ -37,7 +37,7 @@ const PIECES: &[&str] = &[
 ];
 const KEYS: &[&str] = &[
     "Enter", "Enter", "Enter", "Enter", "Tab", "+Tab", "Backspace", "Backspace", "Backspace", "Delete", "Delete", "Left", "Right", "Up", "Down", "+Left", "+Right", "+Up", "+Down", "Home", "End", "+Home", "+End", "^Left", "^Right", "^+Left", "^+Right",
-    "^Home", "^End", "^+Home", "^+End", "^Backspace", "^Delete", "+Enter",
+    "^Home", "^End", "^+Home", "^+End", "^Backspace", "^Delete", "+Enter", "+F5", "Insert",
 ];
 /// Those of the Spanish keys of RustyOffice, with those of others among them.
 const SHORTCUTS: &[&str] = &[

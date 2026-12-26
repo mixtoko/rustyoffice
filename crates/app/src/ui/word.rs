@@ -438,7 +438,8 @@ impl App {
                 }
                 self.note_typing(&s);
                 self.direction_of_typed(&s);
-                self.in_word(|v, f| v.write(f, &s));
+                let over = self.habits.overtype;
+                self.in_word(|v, f| if over { v.write_over(f, &s) } else { v.write(f, &s) });
                 if !self.auto_list(&s) {
                     self.autocorrect(&s);
                 }

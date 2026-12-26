@@ -3027,6 +3027,9 @@ impl App {
             if self.press_layout(x, y, times, m) {
                 return None;
             }
+            if !m.ctrl && !m.alt && self.is_word_layout() && self.press_text_margin(x, y, m, times) {
+                return None;
+            }
             if times == 1 && !m.shift && !m.alt && self.hold_text(x, y) {
                 self.writer.ctrl = m.ctrl;
                 self.dnd = Drag::Text;
@@ -3772,6 +3775,8 @@ mod same_edits_tests;
 mod equation_tests;
 #[cfg(test)]
 mod find_lines_tests;
+#[cfg(test)]
+mod hands_tests;
 #[cfg(test)]
 mod writer_tests;
 #[cfg(test)]
