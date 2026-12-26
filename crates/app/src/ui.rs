@@ -140,7 +140,7 @@ pub(crate) use tools::contrast::theme as theme_for;
 pub(crate) use tools::properties::outgoing_or_none;
 pub(crate) use mail_merge::dialog as merge_dialog;
 pub(crate) use mail_merge::chosen as merge_file;
-pub(crate) use compare::dialog as compare_dialog;
+pub(crate) use compare::{chosen as compare_file, dialog as compare_dialog};
 use crate::text_field::TextField;
 use crate::sheet_view::SheetView;
 use crate::word_view::WordView;

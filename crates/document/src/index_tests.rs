@@ -171,6 +171,13 @@ fn formulas_in_cells() {
     let mut e = editor_with(&format!("{}{}", table_xml(&[&["Concepto", "Importe"], &["Pan", "1,50"], &["Leche", "2,25"], &["Total", ""]]), p("fin")));
     let c = cells(&e);
     let total = c[7];
+    assert_eq!(e.usual_total(at(total, 0).1), "=SUM(ABOVE)");
+    // Nothing to add above, and something to the left.
+    let mut row = editor_with(&format!("{}{}", table_xml(&[&["2", "3", ""]]), p("fin")));
+    let last = cells(&row)[2];
+    assert_eq!(row.usual_total(at(last, 0).1), "=SUM(LEFT)");
+    row.insert_table_formula(at(last, 0), "=SUM(LEFT)", None).unwrap();
+    assert_eq!(row.paragraph(last).unwrap().text(), "5");
     let s = e.insert_table_formula(at(total, 0), "=SUM(ABOVE)", None).unwrap();
     assert_eq!(e.paragraph(total).unwrap().text(), "3,75");
     // A picture for the number; the cell's formula is replaced.

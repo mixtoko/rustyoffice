@@ -2154,7 +2154,7 @@ impl Document {
         d.linked_boxes = l.linked_boxes;
         d.fonts = l.q.font_table(&l.rels);
         d.opening = crate::Opening {
-            editable: aj.as_deref().and_then(crate::edit::protection_of).is_none_or(|p| p.allows == ooxml::protection::Allows::Tracked),
+            editable: aj.as_deref().and_then(crate::edit::protection_of).is_none_or(|p| matches!(p.allows, ooxml::protection::Allows::Tracked | ooxml::protection::Allows::Forms)),
             style: d.sections.iter_mut().find(|s| !s.blocks.is_empty()).and_then(|s| crate::first_paragraph(&mut s.blocks)).map(|p| crate::edit::shown_style(est.as_deref(), &p.prop.style)).unwrap_or_default(),
         };
         d.warnings = l.warnings.into_iter().collect();

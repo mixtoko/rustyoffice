@@ -17,6 +17,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Changed
 - RustyWriter: Enter in an empty item of a sublist goes up one level, as in Word and LibreOffice; at the first level it leaves the list, as before.
 - RustyWriter: in a new header or footer, the Tab key goes to the middle and then to the right.
+- RustyWriter: in a table, Formula proposes to add up what is on its left when there is nothing above, as Word does.
 
 ### Fixed
 - **RustyWriter: cells copied from a spreadsheet are pasted as a table**, with their widths, borders and colours. Their texts ended up together in one line.
@@ -24,6 +25,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   Deleting a section break no longer loses the header of the text before it.
 - RustyWriter: a double click on the header of a page edits that of its section, not that of the section of the cursor; and "Different First Page" is about the section in sight.
 - RustyWriter: a text box or a shape anchored in the middle of a word no longer cuts it in two at the end of a line, nor marks it as misspelled.
+- RustyWriter: in a protected form that has just been opened, Tab goes to the first field and what is typed is written in it. It asked for a click first.
 - RustyWriter: in a low window, the mail merge panel no longer goes over the status bar.
 
 ## [0.11.0-alpha] - 2026-12-26

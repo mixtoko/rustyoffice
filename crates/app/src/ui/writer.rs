@@ -38,6 +38,8 @@ pub(super) enum Extra {
     OpenLink,
     CopyLink,
     Paragraph,
+    /// The same, from the list of line spacings: with another name, it is another order.
+    Spacing,
     SpecialChars,
     ColumnBreak,
     SectionBreak,
@@ -227,7 +229,7 @@ impl App {
                 return Some(WindowCommand::Copy(d.strip_prefix("mailto:").map_or(d.clone(), String::from)));
             }
             Extra::RemoveLink => self.edit_word(|e, s| e.remove_link(s)),
-            Extra::Paragraph => self.open_para_form(0),
+            Extra::Paragraph | Extra::Spacing => self.open_para_form(0),
             // The same panel in every app.
             Extra::SpecialChars => self.open_special_chars(),
             Extra::ColumnBreak => self.edit_word(|e, s| e.column_break(s)),
