@@ -148,7 +148,10 @@ impl App {
         if v.is_empty() {
             return;
         }
+        let removes = v.iter().any(|c| c.order == Some(order(OfChart::RemovePart)));
         if let Some(bar::List::Options(o)) = self.menu.as_mut().map(|m| &mut m.what) {
+            // The key is for the part now.
+            o.iter_mut().filter(|c| removes && c.shortcut == "Supr").for_each(|c| c.shortcut = "");
             v.push(rule());
             o.splice(0..0, v);
         }
