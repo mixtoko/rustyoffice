@@ -2311,6 +2311,16 @@ impl ChartDialog {
 }
 
 impl Content for ChartDialog {
+    fn limits(&self, id: u8) -> Option<(f64, f64)> {
+        Some(match id {
+            GAP => (0., 500.),
+            OVERLAP => (-100., 100.),
+            HOLE => (1., 90.),
+            ANGLE => (0., 360.),
+            A_MIN | A_MAX | A_AT => (f64::MIN, f64::MAX),
+            _ => return None,
+        })
+    }
     fn title(&self) -> String {
         if self.is_new() { "Insertar gráfico" } else { "Editar gráfico" }.into()
     }

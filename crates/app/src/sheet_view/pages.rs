@@ -297,7 +297,7 @@ fn comments_page(h: &Sheet, lines: &[CommentLine], f: &mut Fonts) -> Page {
             p.commands.push(Command::Text { x: im.margin[0] + x, y: im.margin[2] + l.y, size: COMMENT.0, color: 0, shape, rotation: 0. });
         };
         if let Some((row, col)) = l.cell {
-            put(0., &bold, &format!("{}{}", letters(col), row + 1));
+            put(0., &bold, &spreadsheet::r1c1::name(Range::single(row, col)));
         }
         put(COMMENT.2, &usual, &l.text);
     }

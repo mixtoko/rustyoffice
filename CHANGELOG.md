@@ -119,6 +119,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress and RustyDraw: the borders of the cells of a table are chosen side by side, and with their kind of line: dots, dashes and the rest.
 - RustyImpress: custom shows are made from two lists, that of the slides and that of the chosen ones, in any order. The numbers can still be typed.
 - **RustyCalc: subtotals with up to three groups, one inside of another**, each with its function and its columns.
+- **Preferences: a size for the interface**, from 75 to 250 %, besides that of the system; the folder where files are opened and saved; and Office or OpenDocument chosen apart for
+  new texts, workbooks and presentations.
+- **RustyCalc: function names in English and `R1C1` references**, each one if it is chosen in Preferences: they are shown and typed so, and files are the same. New workbooks can
+  have several sheets.
+- **RustyImpress and RustyDraw: lines with a dash and a gap of their own**, in times the width of the line. Those that files bring are drawn as they are, not as the nearest usual one.
+- **RustyImpress and RustyDraw: letters with outline, shadow, overline and transparency**, in the Character dialog. Transparent letters let through what is really behind them; they
+  were mixed with the background of the slide.
+- **The up and down arrows, and the wheel over the field being written, change the number in a field of a dialog**, in steps that go with its unit and within its limits. The wheel never changes a field it only passes over.
 - **RustyCalc: live pictures of some cells**, the camera of Excel (Insert > Picture Linked to Cells, and Linked Picture in Paste Special). They show the cells as they are now, with their
   formats, charts and what lies over them, and follow them when rows, columns or sheets are added, moved, renamed or removed. A double click goes to the cells. Those of XLSX files
   are read, also the ones of Excel 2007, and saved with an up-to-date picture for programs that do not know them. In ODS they become plain pictures, and it says so.
@@ -212,6 +220,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- **A touchpad moves things by as much as the fingers do**: a small gesture passes one slide and not several, the zoom with Ctrl goes little by little, and lists, sheets, panels and
+  dialogs follow the fingers. Each tiny movement counted as a whole notch of a wheel. The wheel of a mouse does what it did, and turning one that is also pushed sideways no longer scrolls down.
+- RustyImpress: the wheel moves speaker notes that are longer than their box, and in the slide sorter Ctrl and the wheel change the size of the slides in it. They changed the slide, and the zoom of the view behind.
+- RustyCalc: the wheel moves the tabs of the sheets when they do not fit.
 - **RustyWriter, with the changes tracked:** an index, a bibliography or a table of contents put in place of what is selected goes after what is struck out, and not before text
   that is joined to it or inside a field, a comment or a bookmark that ended there; and typing over goes on to the next letter instead of stopping at those already struck out.
 - RustyWriter: the number of pages of the document, written in a table or a text box, was always 1.

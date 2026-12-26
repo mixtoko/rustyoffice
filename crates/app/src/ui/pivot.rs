@@ -72,9 +72,9 @@ impl PivotPanel {
     fn len(&self) -> usize {
         self.items.as_ref().map_or(self.names.len(), |e| e.1.len())
     }
-    pub fn scroll(&mut self, d: f64) {
+    pub fn scroll(&mut self, w: &mut wheel::Wheel, d: f64) {
         let max = self.len().saturating_sub(self.shown) as i64;
-        self.from = (self.from as i64 + d.signum() as i64 * 3).clamp(0, max) as usize;
+        self.from = (self.from as i64 + w.rows(("pivot", 0), d, 3)).clamp(0, max) as usize;
     }
     fn show(&mut self) {
         let n = self.len();

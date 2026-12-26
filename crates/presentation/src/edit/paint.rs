@@ -17,6 +17,8 @@ pub struct LineChange {
     pub transparency: Option<f32>,
     /// One of `DASHES`.
     pub dash: Option<&'static str>,
+    /// Instead of those, how long its dashes and its gaps are, in hundredths of its width.
+    pub own_dash: Option<(u16, u16)>,
     /// Of `ARROWHEADS`: at the start and at the end.
     pub ends: [Option<&'static str>; 2],
     /// Of `HEAD_SIZES`: of those two.
@@ -110,6 +112,13 @@ impl Editor {
         });
         Some((dash, [end("headEnd"), end("tailEnd")]))
     }
+    /// The dash and the gap of that line, if they are its own (`LineChange::own_dash`).
+    pub fn line_own_dash(&mut self, i: usize, id: u32) -> Option<(u16, u16)> {
+        let x = self.xml(i).ok()?;
+        let mut f = scoped(&x.0)?.elems().find(|e| e.id == id)?.clone();
+        let s = sites_mut(&mut f).into_iter().next()?;
+        ooxml::dash::own_elem(s.child("spPr")?.child("ln")?)
+    }
     /// Ends and corners of that line, and the sizes of its heads: positions in `LINE_CAPS`,
     /// `LINE_JOINS` and `HEAD_SIZES`. What it leaves to the theme shows as the usual.
     pub fn line_finish(&mut self, i: usize, id: u32) -> (usize, usize, [usize; 2]) {
@@ -166,6 +175,9 @@ impl Editor {
             }
             if c.width.is_some() || c.dash.is_some() {
                 e.set_line(i, ids, c.width, c.dash)?;
+            }
+            if let Some(d) = c.own_dash {
+                e.set_own_dash(i, ids, d)?;
             }
             if c.ends.iter().any(Option::is_some) {
                 e.set_arrowheads(i, ids, c.ends[0], c.ends[1])?;

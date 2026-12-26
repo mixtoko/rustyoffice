@@ -92,6 +92,8 @@ fn holder_name(h: Holder) -> &'static str {
 /// What a file that was asked for is for.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum FilesFor {
+    /// The folder of the documents, for the preferences.
+    Documents,
     Slides,
     /// Another version of the presentation.
     Versus,
@@ -401,6 +403,9 @@ impl App {
     }
     /// Files that were asked for with `WindowCommand::Files`.
     pub(in crate::ui) fn slides_files(&mut self, id: u64, what: FilesFor, files: Vec<PathBuf>) {
+        if what == FilesFor::Documents {
+            return files.first().map_or((), |f| self.documents_chosen(f));
+        }
         let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
         self.choose(i);
         if what == FilesFor::Styles {
@@ -422,7 +427,7 @@ impl App {
             return;
         }
         match what {
-            FilesFor::Sheets | FilesFor::Data => {}
+            FilesFor::Sheets | FilesFor::Data | FilesFor::Documents => {}
             FilesFor::Link | FilesFor::Gallery => self.give_dialog(id, Box::new(files[0].clone())),
             FilesFor::Styles | FilesFor::Object => {}
             FilesFor::Slides => self.open_import(&files[0]),

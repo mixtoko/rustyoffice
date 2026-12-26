@@ -107,6 +107,7 @@ pub(in crate::ui) struct Extra {
     pub rulers: bool,
     pub last_copy: Option<super::arrange::LastCopy>,
     /// The notes as they were given to the editor the last time, and what the last change was.
+    pub notes_sight: super::notes_text::NotesSight,
     pub notes_seen: (TextField, Option<crate::typed_past::Made>),
     /// Cells of a table chosen by dragging.
     pub cells: Option<super::cells::ChosenCells>,

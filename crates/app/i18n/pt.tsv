@@ -2101,7 +2101,7 @@ Hojas siguientes	Folhas seguintes
 Nombre de la hoja	Nome da folha
 Fórmula {}	Fórmula {}
 Hoja {} de {}	Folha {} de {}
-Selección {}{}:{}{}	Seleção {}{}:{}{}
+Selección {}	Seleção {}
 {} y {} más	{} e mais {}
 Letra más pequeña	Diminuir tamanho do tipo de letra
 # Languages and Dictionaries
@@ -4924,8 +4924,6 @@ Escala a lo ancho (%)	Escala da largura (%)
 Tamaño original	Tamanho original
 Formato de los nuevos	Formato dos novos
 Copia de seguridad (.bak) al guardar	Cópia de segurança (.bak) ao guardar
-Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
-OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
 El título del documento en la ventana	O título do documento na janela
 Notas del orador como notas del PDF	Notas do orador como notas do PDF
 Ocultar el menú del visor	Ocultar o menu do visualizador
@@ -5825,6 +5823,18 @@ Modificar patrón	Editar modelo global
 cinta::Fondo	Fundo
 Duplicar diapositiva	Duplicar diapositivo
 Opciones de la línea de cota…	Opções da linha de cota…
+Elegir una carpeta…	Escolher uma pasta…
+Esa carpeta no se puede usar: tiene un nombre que no se puede guardar	Esta pasta não pode ser usada: tem um nome que não se pode guardar
+Hojas de un libro nuevo	Folhas de um livro novo
+La última que se usó	A última usada
+Tamaño de la interfaz	Tamanho da interface
+Carpeta de documentos	Pasta de documentos
+Nombres de función en inglés	Nomes de funções em inglês
+Referencias L1C1: filas y columnas con números (R1C1)	Referências L1C1: linhas e colunas com números (R1C1)
+PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en LibreOffice.	O PowerPoint não tem linha por cima e não a mostrará. Em ODP vê-se também no LibreOffice.
+Raya (veces el grosor)	Traço (vezes a espessura)
+Hueco	Intervalo
+Propio	Próprio
 Dura {}	Dura {}
 Quitar del final	Retirar do fim
 Aparece en	Aparece em

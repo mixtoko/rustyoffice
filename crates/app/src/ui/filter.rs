@@ -28,9 +28,9 @@ impl Panel {
         let q = self.field.text.trim().to_lowercase();
         self.options.iter().enumerate().filter(|(_, o)| q.is_empty() || o.text.to_lowercase().contains(&q)).map(|(i, _)| i).collect()
     }
-    pub fn scroll(&mut self, d: f64) {
+    pub fn scroll(&mut self, rows: i64) {
         let max = self.list().len().saturating_sub(ROWS) as i64;
-        self.from = (self.from as i64 + d.signum() as i64 * 3).clamp(0, max) as usize;
+        self.from = (self.from as i64 + rows).clamp(0, max) as usize;
     }
 }
 
@@ -177,8 +177,8 @@ impl App {
         match k {
             Key::Esc => self.filter = None,
             Key::Enter => self.accept_filter(),
-            Key::Down => p.scroll(1.),
-            Key::Up => p.scroll(-1.),
+            Key::Down => p.scroll(3),
+            Key::Up => p.scroll(-3),
             Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
             _ => {
                 p.field.key(k, m, text);

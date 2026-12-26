@@ -424,6 +424,9 @@ impl Content for TableFormat {
     }
 }
 impl Content for Split {
+    fn limits(&self, _: u8) -> Option<(f64, f64)> {
+        Some((1., 50.))
+    }
     fn title(&self) -> String {
         "Dividir celda".into()
     }

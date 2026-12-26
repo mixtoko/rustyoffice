@@ -478,3 +478,9 @@ samples of another kind
 the encoder does not take it
 no GIF
 no video
+Word (DOCX)
+Excel (XLSX)
+PowerPoint (PPTX)
+OpenDocument (ODT)
+OpenDocument (ODS)
+OpenDocument (ODP)
