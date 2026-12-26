@@ -553,6 +553,9 @@ mod tests {
         b.action(Action::Common(Op::Minutes(3)));
         b.action(Action::Common(Op::PrefAuto));
         b.action(Action::Common(Op::PrefsTheme(1)));
+        // Further down.
+        b.app.pref().unwrap().scroll = 1e4;
+        b.paint();
         b.action(Action::Common(Op::MenuUnits));
         b.action(Action::Common(Op::PrefUnits(2)));
         let Some(Dialog::Preferences(p)) = &b.app.common.dialog else { panic!() };
