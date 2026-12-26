@@ -409,6 +409,9 @@ impl Editor {
     }
     fn split_section(&mut self, sel: Selection, start: crate::Start) -> R<Selection> {
         let n = self.ids.len();
+        // The break alone before a heading or an item of a list is neither, as with that of a page: it
+        // would take a number.
+        let alone = sel.0 == sel.1 && self.past_floats(sel.0, -1).i == 0 && sel.0.i < self.len(sel.0.p) && self.paragraph(sel.0.p).is_some_and(|p| p.prop.num.is_some() || p.prop.outline.is_some_and(|n| n < 9));
         let mut s = self.split(sel)?;
         // In an empty item of a list that only ends the list: with no new paragraph, the section would
         // end in one that was there.
@@ -420,6 +423,9 @@ impl Editor {
         let sect_pr = self.section_xml(before)?;
         self.step(s, false, |e| {
             let (pp, i, mut x) = e.place(before)?;
+            if alone {
+                e.new_format(&mut x, None);
+            }
             if x.child("pPr").is_none() {
                 let q = e.e("pPr", &[]);
                 x.children.insert(0, Child::E(q));

@@ -1631,6 +1631,17 @@ fn a_page_break_starts_a_paragraph() {
     e.page_break((at, at)).unwrap();
     let x = xml(&mut e);
     assert!(x.find("w:br ").unwrap() < x.find("Heading1").unwrap() && x.matches("Heading1").count() == 1, "{x}");
+    // That of a section, neither: numbered headings go on as they were. In the middle of one, both parts are.
+    for (i, headings) in [(0, 1), (2, 2)] {
+        let mut e = editor_with("<w:p><w:pPr><w:pStyle w:val=\"Heading1\"/><w:outlineLvl w:val=\"0\"/></w:pPr><w:r><w:t>uno</w:t></w:r></w:p>");
+        let was = xml(&mut e);
+        let at = pos_at(&e, 0, i);
+        e.section_break((at, at)).unwrap();
+        let x = xml(&mut e);
+        assert!(x.matches("Heading1").count() == headings && x.matches("<w:sectPr").count() == 2, "{x}");
+        e.undo(false).unwrap();
+        assert_eq!(xml(&mut e), was);
+    }
 }
 
 /// The last paragraph of a section carries its settings, and typing in it is still local.

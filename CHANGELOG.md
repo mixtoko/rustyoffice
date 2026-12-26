@@ -64,6 +64,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: closing the search with Esc leaves the cursor at the match in sight, and not where it was before.
 - RustyWriter: the title of a bibliography is a heading, so the table of contents has it.
 - RustyWriter: Tab with a picture of a cell chosen goes to the next cell.
+- RustyWriter: a section break put before a heading or an item of a list leaves no empty heading or item behind, that took a number and a line of the table of contents.
 - RustyWriter: F3 after the name of an AutoText puts it, as in Word and LibreOffice. It did nothing.
 - RustyWriter: a document that records its changes shows the button pressed as soon as it is opened, not after the first key.
 - RustyWriter and RustyImpress: a table pasted in the data of a new chart takes the place of the sample, names included, wherever the cursor is. Rows and series of the sample stayed below it.
