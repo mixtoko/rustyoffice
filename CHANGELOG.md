@@ -109,6 +109,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyWriter: what the hands expect while writing.** A list starts with the sign that is typed: `1)`, `a)`, `a.`, `i.` or `(1)`. A click in the left margin selects the
+  line, two the paragraph and three everything, and dragging along it goes on; beside a table, its row. Shift+F5 goes back to the last changes, and Insert types over what is
+  there, with a sign in the status bar.
 - **RustyWriter: find and replace goes from one paragraph to the next**: `^p`, `^l` and `^t` as in Word, and with regular expressions `\n`, `$` and `^$` as in LibreOffice. It
   takes out the empty paragraphs and joins the lines pasted from a PDF. The first paragraph gives its format, and with the changes tracked each end is one of them.
 - **RustyImpress: the part of a video or a sound that plays is chosen in its options** (Audio or Video Playback…): from when to when, and how long it takes to come and to go. It is saved in PPTX as
