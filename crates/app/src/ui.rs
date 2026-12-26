@@ -775,6 +775,8 @@ pub struct App {
     object_pane: bool,
     side: impress::side_panel::Side,
     brush: Option<brush::Brush>,
+    /// The format copied with the keyboard, and in which document.
+    copied_look: Option<(u64, std::rc::Rc<dyn brush::Paint>)>,
     filter: Option<filter::Panel>,
     equation: Option<equation::EquationPanel>,
     merge: Option<Box<mail_merge::Panel>>,
@@ -1099,6 +1101,7 @@ impl App {
             object_pane: false,
             side: Default::default(),
             brush: None,
+            copied_look: None,
             filter: None,
             equation: None,
             merge: None,

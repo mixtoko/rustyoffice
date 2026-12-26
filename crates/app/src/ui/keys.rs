@@ -99,6 +99,10 @@ const REPLACE: Action = Action::Keys(Do::Replace);
 const SUPER: Action = Action::Letters(letters::Op::Position(1));
 const SUB: Action = Action::Letters(letters::Op::Position(-1));
 pub(super) const DOUBLE: Action = Action::Letters(letters::Op::DoubleUnderline);
+/// Copies and pastes the format without the brush.
+pub(super) const COPY_LOOK: Action = Action::Letters(letters::Op::CopyLook);
+const PASTE_LOOK: Action = Action::Letters(letters::Op::PasteLook);
+const SEARCH: Action = Action::Shared(shared::Cmd::Palette);
 const SMALL_CAPS: Action = Action::Letters(letters::Op::SmallCaps);
 const fn heading(n: u8) -> Action {
     Action::Keys(Do::Heading(n))
@@ -405,6 +409,25 @@ const MICROSOFT: &[Entry] = &[
     Entry(All, "Ctrl+F12", Action::Open, "Abrir"),
     Entry(All, "Ctrl+Mayús+F12", Action::Print, "Imprimir"),
     Entry(All, "Ctrl+F2", Action::Print, "Imprimir"),
+    Entry(All, "Alt+Q", SEARCH, "Buscar una orden"),
+    Entry(Letters, "Ctrl+Mayús+C", COPY_LOOK, "Copiar formato"),
+    Entry(Letters, "Ctrl+Mayús+V", PASTE_LOOK, "Pegar formato"),
+    Entry(Letters, "Mayús+F7", Action::WriterLayout(Am::Thesaurus), "Sinónimos"),
+    // What LibreOffice does with these would change something, and there they do nothing.
+    Entry(Sheet, "Ctrl+Mayús+C", Action::Keys(Do::Nothing), ""),
+    Entry(Sheet, "Ctrl+M", Action::Keys(Do::Nothing), ""),
+    Entry(Sheet, "Ctrl+Mayús+M", Action::Keys(Do::Nothing), ""),
+    Entry(Writer, "Ctrl+3", Action::Keys(Do::Nothing), ""),
+    Entry(Writer, "Ctrl+4", Action::Keys(Do::Nothing), ""),
+    Entry(Writer, "Ctrl+Mayús+F11", Action::Keys(Do::Nothing), ""),
+    Entry(Writer, "Insertar", Action::Keys(Do::Nothing), ""),
+    Entry(Writer, "Ctrl+1", Action::LineRule(0), "Interlineado sencillo"),
+    Entry(Writer, "Ctrl+2", Action::LineRule(3), "Interlineado doble"),
+    Entry(Writer, "Ctrl+5", Action::LineRule(2), "Interlineado de 1,5"),
+    Entry(Writer, "Ctrl+0", ELSEWHERE, "Tamaño real"),
+    Entry(Writer, "Ctrl+Mayús+A", Action::Letters(letters::Op::Caps), "Mayúsculas"),
+    Entry(Slides, "Ctrl+Mayús+G", Action::Impress(Im::Ungroup), "Desagrupar"),
+    Entry(Slides, "Ctrl+Mayús+M", ELSEWHERE, "Diapositiva nueva"),
     Entry(Writer, "F4", Action::Shared(shared::Cmd::Repeat), "Repetir la última orden"),
     Entry(Slides, "F4", Action::Shared(shared::Cmd::Repeat), "Repetir la última orden"),
     Entry(Writer, "F5", Action::WriterLayout(Am::Tool(Tool::GoToPage)), "Ir a la página"),
@@ -415,7 +438,16 @@ const MICROSOFT: &[Entry] = &[
     Entry(Sheet, "F11", Action::Chart(0), "Insertar gráfico"),
     Entry(Sheet, "Ctrl+9", Action::Hide(true, true), "Ocultar filas"),
     Entry(Sheet, "Ctrl+0", Action::Hide(false, true), "Ocultar columnas"),
+    Entry(Sheet, "Ctrl+2", Action::Bold, "Negrita"),
+    Entry(Sheet, "Ctrl+3", Action::Italic, "Cursiva"),
+    Entry(Sheet, "Ctrl+4", Action::Underline, "Subrayado"),
+    // See `format_key`.
+    Entry(Sheet, "Ctrl+Mayús+2", ELSEWHERE, "Formato de hora"),
+    Entry(Sheet, "Ctrl+Mayús+6", ELSEWHERE, "Formato científico"),
+    Entry(Sheet, "Ctrl+Mayús+-", ELSEWHERE, "Sin bordes"),
 ];
+/// With the ribbon, whatever the shortcuts are: its box to search is where Office has it.
+const RIBBON: &[Entry] = &[Entry(All, "Alt+Q", SEARCH, "Buscar una orden")];
 /// And where the letters are those of its languages other than Spanish.
 const MICROSOFT_ENGLISH: &[Entry] = &[
     Entry(Writer, "Ctrl+D", Action::Letters(letters::Op::Dialog), "Carácter"),
@@ -423,6 +455,18 @@ const MICROSOFT_ENGLISH: &[Entry] = &[
     Entry(Writer, "Ctrl+Mayús+M", Action::Indent(-1), "Reducir la sangría"),
     Entry(Writer, "Ctrl+Mayús+L", Action::ListText(false), "Lista con viñetas"),
     Entry(Sheet, "Ctrl+R", calc_cells::order(CellsOp::Fill(Side::Right)), "Rellenar hacia la derecha"),
+    Entry(Sheet, "Ctrl+J", Action::Keys(Do::Nothing), ""),
+    Entry(Sheet, "Ctrl+L", TABLE, "Tabla"),
+    Entry(Sheet, "Ctrl+E", FLASH, "Relleno rápido"),
+    Entry(Slides, "Ctrl+T", Action::Letters(letters::Op::Dialog), "Carácter"),
+    // Without this it would leave the program.
+    Entry(Writer, "Ctrl+Q", Action::Keys(Do::Nothing), ""),
+    Entry(Sheet, "Ctrl+Q", Action::Keys(Do::Nothing), ""),
+    Entry(All, "Ctrl+Mayús+B", Action::Bold, "Negrita"),
+    Entry(Letters, "Ctrl+Mayús+F", Action::Letters(letters::Op::Dialog), "Carácter"),
+    Entry(Letters, "Ctrl+Mayús+P", Action::Letters(letters::Op::Dialog), "Carácter"),
+    Entry(Sheet, "Ctrl+Mayús+F", Action::Dialog(Act::Open(Open::Format)), "Formato de celdas"),
+    Entry(Sheet, "Ctrl+Mayús+P", Action::Dialog(Act::Open(Open::Format)), "Formato de celdas"),
 ];
 /// Spanish as Microsoft Office has it.
 const SPANISH_MICROSOFT: &[Entry] = &[
@@ -445,6 +489,14 @@ const SPANISH_MICROSOFT: &[Entry] = &[
     Entry(Sheet, "Ctrl+T", TABLE, "Tabla"),
     Entry(Sheet, "Ctrl+J", calc_cells::order(CellsOp::Fill(Side::Down)), "Rellenar hacia abajo"),
     Entry(Sheet, "Ctrl+D", calc_cells::order(CellsOp::Fill(Side::Right)), "Rellenar hacia la derecha"),
+    Entry(Writer, "Ctrl+Mayús+L", Action::ListText(false), "Lista con viñetas"),
+    Entry(Writer, "Ctrl+Mayús+M", Action::Indent(-1), "Reducir la sangría"),
+    Entry(Sheet, "Ctrl+Q", Action::Keys(Do::Nothing), ""),
+    Entry(All, "Ctrl+Mayús+B", Action::Keys(Do::Nothing), ""),
+    Entry(Letters, "Ctrl+Mayús+F", Action::Letters(letters::Op::Dialog), "Carácter"),
+    Entry(Letters, "Ctrl+Mayús+P", Action::Letters(letters::Op::Dialog), "Carácter"),
+    Entry(Sheet, "Ctrl+Mayús+F", Action::Dialog(Act::Open(Open::Format)), "Formato de celdas"),
+    Entry(Sheet, "Ctrl+Mayús+P", Action::Dialog(Act::Open(Open::Format)), "Formato de celdas"),
 ];
 
 /// The tables of a language, first the one that wins.
@@ -639,7 +691,8 @@ impl App {
     }
     /// The shortcuts of the tables that work now; if two share a combination, the first one has it.
     fn factory(&self) -> impl Iterator<Item = Entry> + '_ {
-        tables(self.key_set()).filter(|e| self.here(e.0)).copied()
+        let ribbon: &[Entry] = if super::ribbon::on() { RIBBON } else { &[] };
+        ribbon.iter().chain(tables(self.key_set())).filter(|e| self.here(e.0)).copied()
     }
     /// The same with those of the user, who comes first.
     fn shortcuts(&self) -> impl Iterator<Item = Entry> + '_ {
@@ -689,7 +742,7 @@ impl App {
     }
     /// Name and action of what the table does here.
     pub(super) fn table_orders(&self) -> Vec<(String, Action)> {
-        self.shortcuts().filter(|e| !matches!(e.2, ELSEWHERE | Action::Keys(Do::Same(_) | Do::Nothing))).map(|e| (name(e.3), e.2)).collect()
+        self.shortcuts().filter(|e| !matches!(e.2, ELSEWHERE | COPY_LOOK | Action::Keys(Do::Same(_) | Do::Nothing))).map(|e| (name(e.3), e.2)).collect()
     }
     pub(super) fn keys_op(&mut self, a: Do) -> Option<WindowCommand> {
         match a {
@@ -954,6 +1007,65 @@ mod tests {
             set.write(&mut a);
             assert_eq!(Set::of(&a), set);
         }
+    }
+
+    /// The keys that Office gives to something else than LibreOffice do what they do there, or nothing.
+    #[test]
+    fn office_keys_do_no_harm() {
+        let alt = Mods { alt: true, ..Mods::default() };
+        for l in Lang::ALL {
+            set_global(l);
+            let mut b = writer();
+            b.app.key_set.set(Some(Set::Microsoft));
+            let of = |b: &Bench, k: &str| {
+                let c = |c: char| b.app.key_document(Key::Char(c), if k.starts_with('^') { SHIFT } else { CTRL });
+                c(k.chars().last().unwrap())
+            };
+            let nothing = Some(Action::Keys(Do::Nothing));
+            assert_eq!(of(&b, "^c"), Some(COPY_LOOK), "{l:?}");
+            assert_eq!(of(&b, "^v"), Some(PASTE_LOOK), "{l:?}");
+            assert_eq!(["1", "2", "5", "3"].map(|k| of(&b, k)), [Some(Action::LineRule(0)), Some(Action::LineRule(3)), Some(Action::LineRule(2)), nothing], "{l:?}");
+            assert_eq!(of(&b, "^a"), Some(Action::Letters(letters::Op::Caps)), "{l:?}");
+            assert_eq!(b.app.key_document(Key::Insert, Mods::default()), nothing);
+            assert_ne!(b.app.key(Key::Char('q'), CTRL, None), Some(WindowCommand::Leave), "{l:?}");
+            b.app.new_presentation();
+            b.wait();
+            assert_eq!((of(&b, "^c"), of(&b, "^g")), (Some(COPY_LOOK), Some(Action::Impress(Im::Ungroup))), "{l:?}");
+            b.app.new_workbook();
+            b.wait();
+            assert_eq!([of(&b, "^c"), of(&b, "^m"), of(&b, "m")], [nothing; 3], "{l:?}");
+            assert_ne!(of(&b, "^v"), Some(PASTE_LOOK), "{l:?}");
+            assert_ne!(b.app.key(Key::Char('q'), CTRL, None), Some(WindowCommand::Leave), "{l:?}");
+        }
+        set_global(Lang::Es);
+        for (set, ribbon, opens) in [(Set::Microsoft, false, true), (Set::Usual, true, true), (Set::LibreOffice, true, true), (Set::Usual, false, false)] {
+            crate::ui::ribbon::in_test(ribbon);
+            let mut b = writer();
+            b.app.key_set.set(Some(set));
+            b.app.key(Key::Char('q'), alt, None);
+            assert_eq!(b.app.dialog.is_some(), opens, "{set:?} {ribbon}");
+        }
+        crate::ui::ribbon::in_test(false);
+    }
+    #[test]
+    fn the_format_goes_from_one_text_to_another() {
+        let mut b = writer();
+        b.app.key_set.set(Some(Set::Microsoft));
+        press(&mut b, 'v', SHIFT);
+        assert!(!look(&mut b).bold, "nothing was copied yet");
+        all(&mut b);
+        b.app.make(Action::Bold);
+        b.app.make(Action::HAlign(1));
+        press(&mut b, 'c', SHIFT);
+        assert!(b.app.brush.is_none(), "it does not wait for the mouse");
+        b.app.make(Action::Bold);
+        b.app.make(Action::HAlign(0));
+        for _ in 0..2 {
+            press(&mut b, 'v', SHIFT);
+            assert!(look(&mut b).bold && look(&mut b).align == 1);
+            b.app.make(Action::Undo);
+        }
+        assert!(!look(&mut b).bold);
     }
 
     #[test]

@@ -85,6 +85,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: AutoSum with blank cells chosen beside the numbers adds each row**, as it did with a blank row under them; and if there is nothing to add, it says so.
 - **Charts: "Chart Title…" and "Axis Titles…" open with the keyboard in the title.** What was typed was lost. Sorting, removing duplicates, going to special cells and other dialogs of RustyCalc have it from the start in their first box.
 - RustyCalc: Remove Hyperlink, in the menu of the cell and in its dialog, also takes away the blue and the underline, in all the cells chosen.
+- **RustyWriter: a shape with text that goes from DOCX to ODT or OTT keeps its text inside in LibreOffice**; it came out in one line across the page. So do those of headers, tables and groups.
+- RustyWriter: the white text of a new filled shape, saved as ODT, is white in LibreOffice too, and not black.
+- RustyWriter: coloured bullets and numbers keep their colour and size in LibreOffice, in ODT and RTF; and in RTF a rectangle with round corners no longer shrinks there until it cuts its text.
+- **With the shortcuts of Microsoft Office, Ctrl+Shift+C copies the format and Ctrl+Shift+V gives it to what is selected**, in RustyWriter, RustyImpress and RustyDraw. Ctrl+Shift+C turned the
+  recording of changes off. Paste Formatting is in the Format menu and under Paste in the ribbon too.
+- With those shortcuts, others that did something else, and could do harm, do what Office does or nothing: Ctrl+1, 2 and 5 are the line spacing, Shift+F7 the synonyms, Ctrl+Shift+A capitals,
+  Ctrl+Shift+- in RustyCalc takes the borders off instead of deleting cells, and Ctrl+Q no longer leaves the program.
+- Alt+Q opens Find a Command with the ribbon or with the shortcuts of Office. What was typed next went into the document.
 - **RustyCalc:** copying a whole sheet that has a cell lost in its far corner no longer takes gigabytes of memory.
 - Opening or pasting a web page of more than 4 MB could close the program, depending on the letter that was there.
 - **RustyWriter, DOCX to ODT:** signs put with *Insert symbol* keep their font; tabs to a side of the page, line breaks that go under a picture and text with a direction of its own stay; the bookmarks and comments that start between two

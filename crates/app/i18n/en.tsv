@@ -6307,3 +6307,9 @@ Ancho de columna (cm)	Column Width (cm)
 Alto de fila (cm)	Row Height (cm)
 Una fila no baja de lo que ocupa su texto	A row is never lower than its text
 Ajustar las columnas al texto	Fit Columns to Text
+Copia antes un formato	Copy a format first
+Formato de hora	Time Format
+Interlineado de 1,5	1.5 Line Spacing
+Interlineado doble	Double Line Spacing
+Interlineado sencillo	Single Line Spacing
+Pegar formato	Paste Formatting
