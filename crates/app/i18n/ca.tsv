@@ -1240,7 +1240,7 @@ Texto alternativo	Text alternatiu
 Texto alternativo…	Text alternatiu…
 Texto de la forma (Mayús+Intro: otra línea)	Text de la forma (Maj+Retorn: línia nova)
 Texto de la forma…	Text de la forma…
-     Color de página ▸	     Color de la pàgina ▸
+     Color de página…	     Color de la pàgina…
 Dos columnas	Dues columnes
 Tres columnas	Tres columnes
 Alinear abajo	Alinea a la part inferior
@@ -5842,6 +5842,13 @@ Desaparece en	Desapareix en
 En segundos, o en minutos y segundos: 1:30	En segons, o en minuts i segons: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	El LibreOffice no llegeix el retall ni les foses: allà es reprodueix sencer.
 Se ha insertado «{}» en la diapositiva {}	S'ha inserit «{}» a la diapositiva {}
+Colores del tema	Colors del tema
+Texto 1	Text 1
+Texto 2	Text 2
+Fondo 1	Fons 1
+Fondo 2	Fons 2
+{}, más claro {} %	{}, més clar {} %
+{}, más oscuro {} %	{}, més fosc {} %
 Aún no se ha cambiado nada en este documento	Encara no s'ha canviat res en aquest document
 Escribir encima de lo que hay	Escriure damunt del que hi ha
 Ir al último cambio	Ves a l'últim canvi

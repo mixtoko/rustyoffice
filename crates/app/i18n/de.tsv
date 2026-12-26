@@ -1240,7 +1240,7 @@ Texto alternativo	Alternativer Text
 Texto alternativo…	Alternativer Text…
 Texto de la forma (Mayús+Intro: otra línea)	Text der Form (Umschalt+Eingabe: neue Zeile)
 Texto de la forma…	Text der Form…
-     Color de página ▸	     Seitenfarbe ▸
+     Color de página…	     Seitenfarbe…
 Dos columnas	Zwei Spalten
 Tres columnas	Drei Spalten
 Alinear abajo	Unten ausrichten
@@ -5842,6 +5842,13 @@ Desaparece en	Ausblenden
 En segundos, o en minutos y segundos: 1:30	In Sekunden oder in Minuten und Sekunden: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice liest weder den Zuschnitt noch die Blenden: Dort wird alles abgespielt.
 Se ha insertado «{}» en la diapositiva {}	„{}“ wurde auf Folie {} eingefügt
+Colores del tema	Designfarben
+Texto 1	Text 1
+Texto 2	Text 2
+Fondo 1	Hintergrund 1
+Fondo 2	Hintergrund 2
+{}, más claro {} %	{}, heller {} %
+{}, más oscuro {} %	{}, dunkler {} %
 Aún no se ha cambiado nada en este documento	In diesem Dokument wurde noch nichts geändert
 Escribir encima de lo que hay	Vorhandenen Text überschreiben
 Ir al último cambio	Zur letzten Änderung

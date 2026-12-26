@@ -1214,7 +1214,7 @@ Texto alternativo	Alternatieve tekst
 Texto alternativo…	Alternatieve tekst…
 Texto de la forma (Mayús+Intro: otra línea)	Tekst van de vorm (Shift+Enter: nieuwe regel)
 Texto de la forma…	Tekst van de vorm…
-     Color de página ▸	     Paginakleur ▸
+     Color de página…	     Paginakleur…
 Dos columnas	Twee kolommen
 Tres columnas	Drie kolommen
 Alinear abajo	Onder uitlijnen
@@ -5778,6 +5778,13 @@ Desaparece en	Uitfaden
 En segundos, o en minutos y segundos: 1:30	In seconden, of in minuten en seconden: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice leest het bijsnijden en de fades niet: daar wordt alles afgespeeld.
 Se ha insertado «{}» en la diapositiva {}	‘{}’ is ingevoegd op dia {}
+Colores del tema	Themakleuren
+Texto 1	Tekst 1
+Texto 2	Tekst 2
+Fondo 1	Achtergrond 1
+Fondo 2	Achtergrond 2
+{}, más claro {} %	{}, {}% lichter
+{}, más oscuro {} %	{}, {}% donkerder
 Aún no se ha cambiado nada en este documento	Er is nog niets gewijzigd in dit document
 Escribir encima de lo que hay	Over bestaande tekst heen typen
 Ir al último cambio	Naar de laatste wijziging

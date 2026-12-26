@@ -1,4 +1,5 @@
 //! Neutral model to ODT.
+use crate::theme_color::{as_elements, said};
 use ooxml::light_sort::LightSort as _;
 use super::docx_write::KNOWN;
 use super::dom::xml_escape;
@@ -39,6 +40,7 @@ impl Pool {
         self.n += 1;
         let n = format!("{prefix}{}", self.n);
         let p = parent.map(|p| format!(" style:parent-style-name=\"{}\"", xml_escape(p))).unwrap_or_default();
+        let body = as_elements(body.into());
         let _ = write!(self.xml, "<style:style style:name=\"{n}\" style:family=\"{family}\"{p}{rest}>{body}</style:style>");
         self.keys.insert(key, n.clone());
         n
@@ -444,8 +446,10 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     );
     // Each file is told once.
     let fonts = super::fonts::to_odt(&e.fonts, &d.fonts, None);
+    let (common_styles, pages) = (as_elements(common_styles), as_elements(pages));
+    let theme = d.theme.as_ref().map(crate::theme_color::theme).unwrap_or_default();
     let styles = format!(
-        "{X}<office:document-styles {NAMESPACES}><office:font-face-decls>{fonts}</office:font-face-decls><office:styles>{common_styles}</office:styles><office:automatic-styles>{pages}{}</office:automatic-styles><office:master-styles>{master_pages}</office:master-styles></office:document-styles>",
+        "{X}<office:document-styles {NAMESPACES}><office:font-face-decls>{fonts}</office:font-face-decls><office:styles>{common_styles}{theme}</office:styles><office:automatic-styles>{pages}{}</office:automatic-styles><office:master-styles>{master_pages}</office:master-styles></office:document-styles>",
         e.autos_s.xml
     );
     let mut meta = format!("{X}<office:document-meta {NAMESPACES}><office:meta><meta:generator>RustyOffice</meta:generator>");
@@ -632,6 +636,9 @@ impl OdtWriter<'_> {
         self.fonts.extend([&c.font, &c.font_east_asia, &c.font_complex].into_iter().flatten().cloned());
         let mut o = letter_attrs(c);
         c.kept.put(super::kept::LETTERS, &mut o);
+        if let Some(k) = c.color_theme.filter(|_| c.color.is_some()) {
+            o.push_str(&said("char", (k as u32) << 24));
+        }
         o
     }
     /// `x` with the style that comes after `mark` called as it is here: it has the name of the ODT.

@@ -1240,7 +1240,7 @@ Texto alternativo	Testo alternativo
 Texto alternativo…	Testo alternativo…
 Texto de la forma (Mayús+Intro: otra línea)	Testo della forma (Maiusc+Invio: nuova riga)
 Texto de la forma…	Testo della forma…
-     Color de página ▸	     Colore pagina ▸
+     Color de página…	     Colore pagina…
 Dos columnas	Due colonne
 Tres columnas	Tre colonne
 Alinear abajo	Allinea in basso
@@ -5842,6 +5842,13 @@ Desaparece en	Scompare in
 En segundos, o en minutos y segundos: 1:30	In secondi, o in minuti e secondi: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice non legge il ritaglio né le dissolvenze: lì viene riprodotto per intero.
 Se ha insertado «{}» en la diapositiva {}	«{}» è stato inserito nella diapositiva {}
+Colores del tema	Colori del tema
+Texto 1	Testo 1
+Texto 2	Testo 2
+Fondo 1	Sfondo 1
+Fondo 2	Sfondo 2
+{}, más claro {} %	{}, più chiaro {}%
+{}, más oscuro {} %	{}, più scuro {}%
 Aún no se ha cambiado nada en este documento	In questo documento non è ancora stato modificato nulla
 Escribir encima de lo que hay	Scrivere sopra il testo esistente
 Ir al último cambio	Vai all'ultima modifica

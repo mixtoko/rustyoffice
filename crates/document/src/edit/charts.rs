@@ -103,6 +103,9 @@ impl Editor {
             ooxml::parts::add_type(&mut self.q, p, t).map_err(err)?;
         }
         let b = self.q.part(&new.part).map_err(err)?;
+        if ooxml::chart::names_theme(&b) {
+            self.needs_theme();
+        }
         self.charts.push(new.part.clone());
         self.charts.extend(old.map(String::from));
         ooxml::parts::add_part(&mut self.q, from, &new.part, b.to_vec(), new.kind, &new.types[0].1).map_err(err)

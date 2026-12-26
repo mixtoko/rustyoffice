@@ -74,6 +74,8 @@ pub struct PropC {
     pub raise: Option<f32>,
     /// `RRGGBB` or `auto`.
     pub color: Option<String>,
+    /// What it is of the theme, if it is one of its colours (`ooxml::theme::picked`). Goes with `color`.
+    pub color_theme: Option<u8>,
     /// Background colour of the text (highlight).
     pub highlight: Option<String>,
     pub small_caps: Option<bool>,
@@ -107,11 +109,17 @@ impl PropC {
         if self.features.is_some() || o.features.is_some() {
             super::letter_features::over(&mut self.features, o.font.is_some(), &o.features);
         }
+        if o.color.is_some() {
+            self.color_theme = o.color_theme;
+        }
         macro_rules! m { ($($c:ident),*) => { $( if o.$c.is_some() { self.$c = o.$c.clone(); } )* } }
         m!(font, font_east_asia, font_complex, size, bold, italic, underline, underline_color, overline, overline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, kern, scale, lang, shape_outline, shadow, size_complex, bold_complex, italic_complex, lang_complex, relief, emphasis, border, opacity, turn);
     }
     /// Takes from `o` what neither this nor any of `said` defines.
     pub fn under(&mut self, o: &PropC, said: &[&PropC]) {
+        if self.color.is_none() && said.iter().all(|s| s.color.is_none()) {
+            self.color_theme = o.color_theme;
+        }
         macro_rules! m { ($($c:ident),*) => { $( if self.$c.is_none() && said.iter().all(|s| s.$c.is_none()) { self.$c = o.$c.clone(); } )* } }
         m!(font, font_east_asia, font_complex, features, size, bold, italic, underline, underline_color, overline, overline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, kern, scale, lang, shape_outline, shadow, size_complex, bold_complex, italic_complex, lang_complex, relief, emphasis, border, opacity, turn);
     }
@@ -1033,6 +1041,8 @@ pub struct Doc {
     pub default_rp: PropC,
     pub lists: Vec<List>,
     pub sections: Vec<Section>,
+    /// The colours of the theme, in the order of `ooxml::theme::COLOR_NAMES`.
+    pub theme: Option<[u32; 12]>,
     pub comments: Vec<Comment>,
     /// Name (with extension) and contents.
     pub media: Vec<(String, Vec<u8>)>,

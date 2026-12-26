@@ -4,6 +4,7 @@ use crate::ui::{Appearance, Key};
 use layout::Relaid;
 use render::Fonts;
 use document::edit::{Change, Editor, CharFormat, Clip, Selection, StyleName, TextPos};
+use ooxml::theme::picked::plain;
 use document::{Align, RunContent, PropC};
 mod writer_layout;
 pub use float_table::TableBox;
@@ -914,8 +915,8 @@ impl WordView {
                 CharFormat::Features(g, f) => c.ask(*g, f),
                 CharFormat::Opacity(v, _) => c.fx.opacity = *v,
                 CharFormat::Turn(d, fit) => (c.fx.turn, c.fx.fit) = (*d, *fit),
-                CharFormat::Color(k) => c.color = *k,
-                CharFormat::Background(k) => c.background = *k,
+                CharFormat::Color(k) => c.color = k.map(plain),
+                CharFormat::Background(k) => c.background = k.map(plain),
                 CharFormat::Language(l) => c.lang = if l.is_empty() { document::lang::UNSPECIFIED } else { document::lang::number(l) },
                 CharFormat::Clear => {}
             }

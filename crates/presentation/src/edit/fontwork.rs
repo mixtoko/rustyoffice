@@ -7,7 +7,7 @@ use render::fontwork::Style;
 
 /// The paint of a gallery style, as the properties of a run (outline, fill, shadow).
 fn run_paint(s: &Style, a: &str) -> String {
-    let rgb = |c: u32| format!("<{a}:srgbClr val=\"{:06X}\"/>", c & 0xFF_FFFF);
+    let rgb = |c: u32| ooxml::theme::picked::dml(&format!("{a}:"), c, "");
     let mut o = String::new();
     if let Some(c) = s.outline {
         o += &format!("<{a}:ln w=\"9525\"><{a}:solidFill>{}</{a}:solidFill></{a}:ln>", rgb(c));

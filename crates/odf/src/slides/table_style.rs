@@ -21,7 +21,7 @@ pub const FLAGS: [(&str, &str); 6] = [("firstRow", "use-first-row-styles"), ("la
 pub fn look(style: &Node, t: &Theme, on: &[bool; 6], size: (usize, usize), (f, c): (usize, usize), (ff, cf): (usize, usize)) -> CellLook {
     let place = Place { row: f, col: c, row_end: ff, col_end: cf, rows: size.0, cols: size.1, on: *on };
     let parts: Vec<&Node> = place.parts(style).into_iter().map(|p| p.1).collect();
-    let rgb = |n: &Node| t.color_alpha(n, None).map(|(rgb, a)| Color { rgb, alpha: a as f32, auto: false });
+    let rgb = |n: &Node| t.color_alpha(n, None).map(|(rgb, a)| Color { rgb: rgb | ooxml::theme::picked::from_dml(n).unwrap_or(0), alpha: a as f32, auto: false });
     let mut o = CellLook::default();
     for p in &parts {
         let Some(s) = p.child("tcStyle").filter(|_| o.fill.is_none()) else { continue };

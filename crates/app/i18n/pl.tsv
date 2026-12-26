@@ -1214,7 +1214,7 @@ Texto alternativo	Tekst alternatywny
 Texto alternativo…	Tekst alternatywny…
 Texto de la forma (Mayús+Intro: otra línea)	Tekst kształtu (Shift+Enter: nowy wiersz)
 Texto de la forma…	Tekst kształtu…
-     Color de página ▸	     Kolor strony ▸
+     Color de página…	     Kolor strony…
 Dos columnas	Dwie kolumny
 Tres columnas	Trzy kolumny
 Alinear abajo	Wyrównaj do dołu
@@ -5778,6 +5778,13 @@ Desaparece en	Zanikanie
 En segundos, o en minutos y segundos: 1:30	W sekundach albo w minutach i sekundach: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice nie odczytuje przycięcia ani zanikania: tam odtwarzana jest całość.
 Se ha insertado «{}» en la diapositiva {}	Wstawiono „{}” na slajdzie {}
+Colores del tema	Kolory motywu
+Texto 1	Tekst 1
+Texto 2	Tekst 2
+Fondo 1	Tło 1
+Fondo 2	Tło 2
+{}, más claro {} %	{}, jaśniejszy o {}%
+{}, más oscuro {} %	{}, ciemniejszy o {}%
 Aún no se ha cambiado nada en este documento	W tym dokumencie nic jeszcze nie zmieniono
 Escribir encima de lo que hay	Pisanie w miejscu istniejącego tekstu
 Ir al último cambio	Przejdź do ostatniej zmiany

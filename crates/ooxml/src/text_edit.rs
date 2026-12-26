@@ -534,11 +534,12 @@ fn link_colour(a: &mut Tree, h: &mut Elem, pre: &str, own: bool) {
         h.remove("extLst");
     }
 }
+fn color_elem(a: &mut Tree, pre: &str, c: u32) -> Elem {
+    a.from_text(&crate::theme::picked::dml(&name(pre, ""), c, ""))
+}
 pub fn solid(a: &mut Tree, pre: &str, c: u32) -> Elem {
     let mut s = a.new(&name(pre, "solidFill"));
-    let mut v = a.new(&name(pre, "srgbClr"));
-    v.set_attr("val", &format!("{:06X}", c & 0xFFFFFF));
-    s.children.push(Child::E(v));
+    s.children.push(Child::E(color_elem(a, pre, c)));
     s
 }
 
@@ -1271,9 +1272,7 @@ pub fn paragraphs_with(a: &mut Tree, tx: &mut Elem, from: usize, until: usize, f
                     }
                     let mut e = a.new(&name(pre, if c.is_some() { "buClr" } else { "buClrTx" }));
                     if let Some(c) = c {
-                        let mut x = a.new(&name(pre, "srgbClr"));
-                        x.set_attr("val", &format!("{:06X}", c & 0xFF_FFFF));
-                        e.children.push(Child::E(x));
+                        e.children.push(Child::E(color_elem(a, pre, c)));
                     }
                     insert(&mut ppr, e, PPR_ORDER);
                 }

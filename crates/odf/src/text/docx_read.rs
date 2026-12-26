@@ -278,6 +278,9 @@ impl L<'_, '_> {
         }
         self.theme_path = self.of_kind("theme");
         if let Some(t) = self.theme_path.clone().and_then(|p| self.xml(&p)) {
+            if let Some(n) = super::formulas::node(&t) {
+                self.doc.theme = Some(ooxml::theme::Theme::read(&n).colors);
+            }
             let f = |k: &str| t.find(k).and_then(|x| x.child("a:latin")).and_then(|x| x.attr("typeface")).map(String::from);
             self.theme_fonts = (f("a:majorFont"), f("a:minorFont"));
         }
@@ -527,7 +530,10 @@ impl L<'_, '_> {
                 }
                 "w:em" => c.emphasis = x.attr("w:val").and_then(super::looks::word_emphasis),
                 "w:bdr" => c.border = Some(border_of(x)),
-                "w:color" => c.color = x.attr("w:val").map(|v| if v == "auto" { "auto".into() } else { v.to_ascii_uppercase() }).filter(|v| v == "auto" || v.len() == 6),
+                "w:color" => {
+                    c.color = x.attr("w:val").map(|v| if v == "auto" { "auto".into() } else { v.to_ascii_uppercase() }).filter(|v| v == "auto" || v.len() == 6);
+                    c.color_theme = c.color.as_ref().filter(|v| *v != "auto").and_then(|_| ooxml::theme::picked::from_wml(x.attr("w:themeColor")?, x.attr("w:themeTint"), x.attr("w:themeShade"))).map(|m| (m >> 24) as u8);
+                }
                 "w:sz" => c.size = x.attr("w:val").and_then(|v| v.parse::<f32>().ok()).map(|v| (v / 2.).clamp(1., 1638.)),
                 "w:highlight" => {
                     c.highlight = match x.attr("w:val") {
@@ -566,7 +572,9 @@ impl L<'_, '_> {
                 "w14:textFill" => {
                     let (v, color) = super::letter_features::fill(x);
                     c.opacity = Some(v);
-                    c.color = color.or(c.color);
+                    if color.is_some() {
+                        (c.color, c.color_theme) = (color, None);
+                    }
                 }
                 "w:eastAsianLayout" => c.turn = Some(super::letter_features::turned(x)),
                 _ if super::letter_features::read(x, &mut c.features) => {}
