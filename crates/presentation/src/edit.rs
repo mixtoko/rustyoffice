@@ -50,6 +50,7 @@ pub mod sounds;
 mod label;
 mod sorter;
 mod several;
+pub mod quick_looks;
 mod versions;
 pub use versions::{Changes, Comparison, Difference};
 pub(crate) mod sections;

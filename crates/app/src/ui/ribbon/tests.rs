@@ -39,7 +39,7 @@ fn each(k: Kind, f: &mut dyn FnMut(&'static str, Result<Action, &'static str>, &
                             }
                         }
                     }
-                    Item::Styles | Item::Gallery(..) | Item::Tables(..) => {}
+                    Item::Styles | Item::Gallery(..) | Item::Tables(..) | Item::Quick(_) => {}
                 }
             }
         }

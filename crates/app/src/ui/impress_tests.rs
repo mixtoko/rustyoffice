@@ -191,7 +191,8 @@ fn text_with_bullets_and_levels() {
     b.press_key(Key::Char('m'), true, false);
     let body = b.ids()[1];
     let c = b.center_of(body);
-    b.click(c.0, c.1);
+    // Above the buttons of an empty placeholder.
+    b.click(c.0, c.1 - 60.);
     b.type_text("uno\ndos");
     b.press_key(Key::Home, false, false);
     b.press_key(Key::Tab, false, false);

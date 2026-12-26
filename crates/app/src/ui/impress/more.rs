@@ -26,6 +26,10 @@ pub(in crate::ui) enum Mode {
 pub(in crate::ui) struct Extra {
     /// The effect that the tab of the animations says things of.
     pub one_effect: super::at_hand::Effects,
+    /// The transition of the slide in view, as last read.
+    pub coming: Option<super::at_hand::Read>,
+    /// The layouts, as the menu last opened shows them.
+    pub(super) layouts: Vec<super::layout_menu::Sample>,
     /// Another view was painted last, without the panel of the normal one.
     pub panel_away: bool,
     /// Zoom over "fit to window"; `None` is fit.
@@ -320,6 +324,7 @@ impl App {
                     self.notify(e);
                     return true;
                 }
+                self.draw_layouts();
                 let Some(v) = self.slides() else { return true };
                 let i = v.current;
                 let Some(e) = v.editor.as_mut() else { return true };

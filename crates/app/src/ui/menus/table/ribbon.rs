@@ -959,6 +959,7 @@ const PLACED_SLIDES: Set = cornered(
     ],
 );
 const PICTURE_SLIDES: &[Set] = &[
+    set("Estilos de imagen", ic::PICTURE, 7, &[Quick(true), Small(ic::DASHES, "Borde de la imagen", dr(DrawCmd::LineDialog)), Small(ic::EFFECTS, "Sombra y efectos", obj(OpO::Format(3)))]),
     set("Ajustar", ic::EFFECTS, 6, &[Big(ic::PICTURE_SETUP, "Formato de imagen", PICTURE_FORM), FILTERS, RECOLORS, Small(ic::REPLACE_PICTURE, "Cambiar imagen…", deck(DeckCmd::ChangePicture)), MAP]),
     set("Tamaño", ic::CROP, 5, &[Big(ic::CROP, "", obj(OpO::Crop)), Small(ic::CHANGE_SHAPE, "Recortar a una forma…", thing(ObjectCmd::ChangeShape)), Small(ic::MEDIA, "Reproducción", show(OpX::MediaOptions)), Small(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction))]),
     PLACED_SLIDES,
@@ -971,7 +972,7 @@ const SHAPE_SLIDES: &[Set] = &[
         ic::AREA,
         6,
         dr(DrawCmd::AreaDialog),
-        &[Big(ic::AREA, "Relleno", Action::MenuColor(true)), Big(ic::PENCIL, "Contorno", im(Im::OutlineMenu)), Small(ic::BACKGROUND, "Área…", dr(DrawCmd::AreaDialog)), Small(ic::DASHES, "Línea…", dr(DrawCmd::LineDialog)), Small(ic::STYLES, "Estilo de objeto…", thing(ObjectCmd::Style)), Small(ic::BRUSH, "Guardar como estilo…", thing(ObjectCmd::NewStyle)), Small(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction)), Small(ic::AREA, "Forma predeterminada", usual::ORDER)],
+        &[Quick(false), Big(ic::AREA, "Relleno", Action::MenuColor(true)), Big(ic::PENCIL, "Contorno", im(Im::OutlineMenu)), Small(ic::EFFECTS, "Sombra y efectos", obj(OpO::Format(3))), Small(ic::BACKGROUND, "Área…", dr(DrawCmd::AreaDialog)), Small(ic::DASHES, "Línea…", dr(DrawCmd::LineDialog)), Small(ic::STYLES, "Estilo de objeto…", thing(ObjectCmd::Style)), Small(ic::BRUSH, "Guardar como estilo…", thing(ObjectCmd::NewStyle)), Small(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction)), Small(ic::AREA, "Forma predeterminada", usual::ORDER)],
     ),
     PLACED_SLIDES,
     EVERYTHING,

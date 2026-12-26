@@ -52,6 +52,8 @@ mod master;
 mod footer;
 pub(super) mod paint;
 mod prompts;
+mod holder_icons;
+pub(super) mod layout_menu;
 mod hit;
 mod mouse;
 mod svg;
@@ -1044,6 +1046,7 @@ impl App {
         self.open_menu(x, y, v);
     }
     fn new_slide_options(&mut self) -> Vec<bar::Choice> {
+        self.draw_layouts();
         let names = self.slides().and_then(|v| v.editor.as_ref()).map(|e| e.layouts()).unwrap_or_default();
         let mut v: Vec<bar::Choice> = names.into_iter().take(40).enumerate().map(|(k, n)| op(crate::lang::own(&layout_name(&n)), "", Action::Impress(Op::New(k as u8)))).collect();
         v.extend(deck::slide_menu());
