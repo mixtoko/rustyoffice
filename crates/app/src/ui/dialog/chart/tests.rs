@@ -905,3 +905,25 @@ fn changed_from_the_ribbon() {
         assert!(v.iter().any(|c| c.text.starts_with("✓ ")), "{o:?}");
     }
 }
+
+/// A table copied from a sheet, pasted where the cursor is on opening, is the data of a new chart: nothing
+/// of the sample stays, neither rows nor series. Numbers alone go where they are pasted.
+#[test]
+fn a_pasted_table_is_the_data_of_a_new_chart() {
+    for (t, want) in [
+        ("Mes\tVentas\tGasto\nEne\t1200,5\t300\nFeb\t10\t20\n", vec![("Ventas", 2, Some(1200.5)), ("Gasto", 2, Some(300.))]),
+        ("7\t8\n9\t10\n", vec![("Serie 1", 4, Some(7.)), ("Serie 2", 4, Some(8.)), ("Serie 3", 4, Some(2.))]),
+    ] {
+        let mut b = Bench::new();
+        b.app.make(Action::New(crate::app_id::Component::Writer));
+        b.app.dialog_action(Act::Open(Open::NewChart));
+        act(&mut b, Act::Choose(TAB, 1));
+        b.app.dialog_action(Act::Grid(CELLS, GridOp::At(1, 1)));
+        b.app.paste_dialog(t);
+        b.paint();
+        act(&mut b, Act::Accept);
+        let g = doc_chart(&mut b).unwrap().0;
+        let got: Vec<_> = g.series().map(|s| (s.name.as_str(), s.values.len(), s.values[0])).collect();
+        assert_eq!(got, want);
+    }
+}
