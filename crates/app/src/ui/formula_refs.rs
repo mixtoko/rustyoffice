@@ -3,7 +3,9 @@
 use super::sheet::{CellEdit, POINTED};
 use crate::sheet_view::SheetView;
 use ::spreadsheet::{cell_ref, r1c1, Range, MAX_COLS, MAX_ROWS};
+use render::{Glyph, Shape};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// A piece of the text and its colour.
 #[derive(Clone, PartialEq, Debug)]
@@ -148,33 +150,29 @@ pub(super) fn mark(c: &mut CellEdit, v: &mut SheetView) {
     }
 }
 
-/// A line of text from byte `begin` to `end`, cut where its colour changes: from where to where, in
-/// ems from its left, and with which. The first and the last have no end.
-pub(super) fn pieces(tints: &[Tint], shape: &render::Shape, begin: usize, end: usize, color: u32) -> Vec<(f32, f32, u32)> {
-    let mut o: Vec<(f32, f32, u32)> = vec![];
-    let mut add = |a: usize, b: usize, color: u32| {
-        if a < b {
-            o.extend(shape.spans(a - begin, b - begin).into_iter().map(|(p, q)| (p, q, color)));
-        }
+/// The letters of a line of text from byte `begin`, apart by their colour. Only those between `seen`, in
+/// ems from its left: a formula may be much longer than its field.
+pub(super) fn pieces(tints: &[Tint], shape: &Arc<Shape>, begin: usize, seen: (f32, f32), color: u32) -> Vec<(Arc<Shape>, u32)> {
+    if tints.is_empty() {
+        return vec![(shape.clone(), color)];
+    }
+    let of = |g: &Glyph| {
+        let b = begin + g.byte as usize;
+        let k = tints.partition_point(|t| t.at.end <= b);
+        tints.get(k).filter(|t| t.at.start <= b).map_or(color, |t| t.color)
     };
-    let mut at = begin;
-    for t in tints.iter().filter(|t| t.at.start < end && t.at.end > begin) {
-        let (a, b) = (t.at.start.max(at), t.at.end.min(end));
-        add(at, a, color);
-        add(a, b, t.color);
-        at = at.max(b);
+    let from = shape.glyphs.iter().position(|g| g.x + g.advance >= seen.0).unwrap_or(shape.glyphs.len());
+    let to = shape.glyphs.iter().rposition(|g| g.x <= seen.1).map_or(0, |k| k + 1).max(from);
+    let mut o: Vec<(Vec<Glyph>, u32)> = vec![];
+    for g in &shape.glyphs[from..to] {
+        let c = of(g);
+        // One draw for each colour: the letters know their place.
+        match o.iter_mut().find(|x| x.1 == c) {
+            Some(x) => x.0.push(*g),
+            None => o.push((vec![*g], c)),
+        }
     }
-    if at == begin {
-        return vec![(f32::NEG_INFINITY, f32::INFINITY, color)];
-    }
-    add(at, end, color);
-    if let Some(x) = o.iter_mut().min_by(|a, b| a.0.total_cmp(&b.0)) {
-        x.0 = f32::NEG_INFINITY;
-    }
-    if let Some(x) = o.iter_mut().max_by(|a, b| a.1.total_cmp(&b.1)) {
-        x.1 = f32::INFINITY;
-    }
-    o
+    o.into_iter().map(|(glyphs, c)| (Arc::new(Shape { text: "".into(), faces: shape.faces.clone(), glyphs, width: shape.width, rtl: shape.rtl, look: shape.look }), c)).collect()
 }
 
 #[cfg(test)]
@@ -199,5 +197,21 @@ mod tests {
         assert_eq!(read("=Ñu!A1"), ["Ñu!A1|Ñu|A1"]);
         assert!(references(&format!("={}", "A1+".repeat(1000))).len() <= MOST);
         assert!(references(&"A1+".repeat(10_000)).is_empty());
+    }
+
+    #[test]
+    fn each_colour_is_drawn_once_and_only_what_is_seen() {
+        let mut f = render::Fonts::default();
+        let face = f.find("Carlito", false, false);
+        let t = format!("={}", (0..200).map(|k| format!("A{}", k % 40 + 1)).collect::<Vec<_>>().join("+"));
+        let line = f.shape_line(&face, &t, None);
+        let tints: Vec<Tint> = references(&t).iter().enumerate().map(|(k, r)| Tint { at: r.at.clone(), color: COLORS[k % COLORS.len()] }).collect();
+        let all = pieces(&tints, &line, 0, (0., f32::MAX), 7);
+        assert_eq!((tints.len(), all.len()), (200, 8));
+        assert_eq!(all.iter().map(|x| x.0.glyphs.len()).sum::<usize>(), line.glyphs.len());
+        let of = |b: u32| all.iter().find(|x| x.0.glyphs.iter().any(|g| g.byte == b)).unwrap().1;
+        assert_eq!((of(0), of(1), of(2), of(3), of(4)), (7, COLORS[0], COLORS[0], 7, COLORS[1]));
+        assert!(pieces(&tints, &line, 0, (10., 20.), 7).iter().map(|x| x.0.glyphs.len()).sum::<usize>() < 40);
+        assert_eq!(pieces(&[], &line, 0, (0., 1.), 7).len(), 1);
     }
 }
