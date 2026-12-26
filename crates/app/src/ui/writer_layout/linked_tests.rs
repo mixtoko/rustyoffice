@@ -138,7 +138,7 @@ fn a_turned_box_is_written_in() {
     b.app.writer_layout.object = None;
     b.paint();
     let t = vw(&mut b).pages[0].texts.iter().find(|t| &*t.shape.text == "aa").unwrap().clone();
-    assert_eq!(t.angle, 90.);
+    assert_eq!(t.angle.degrees(), 90.);
     let at = t.at(t.w / 2.);
     let c = vw(&mut b).to_screen(0, [at.0, at.1, 0., 0.]);
     assert!(vw(&mut b).on_linked_text(c[0], c[1]));
@@ -151,5 +151,5 @@ fn a_turned_box_is_written_in() {
     let start = v.editor().unwrap().start();
     v.cursor_at(start);
     b.paint();
-    assert_eq!(vw(&mut b).pages[0].texts.iter().find(|t| &*t.shape.text == "aa").unwrap().angle, 90.);
+    assert_eq!(vw(&mut b).pages[0].texts.iter().find(|t| &*t.shape.text == "aa").unwrap().angle.degrees(), 90.);
 }

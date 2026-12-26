@@ -3950,7 +3950,7 @@ mod tests {
         for (d, allowed) in [("https://example.com/a", true), ("mailto:a@b.c", true), ("file:///etc/passwd", false), ("javascript:alert(1)", false), ("../otro.docx", false), ("HTTP://x", true)] {
             let mut b = Bench::new();
             b.open("a.csv", b"x");
-            let text = layout::PageText { turn: 0, angle: 0., x: 0., y: 0., w: 300., h: 300., size: 10., shape: f.shape_text(&face, "x"), following: layout::After::Paragraph, source: Default::default() };
+            let text = layout::PageText { turn: 0, angle: layout::Angle::NONE, x: 0., y: 0., w: 300., h: 300., size: 10., shape: f.shape_text(&face, "x"), following: layout::After::Paragraph, source: Default::default() };
             let p = Page { width: 300., height: 300., texts: vec![text], links: vec![layout::PageLink { turn: 0., bbox: [0., 0., 300., 300.], target: d.into() }], ..Default::default() };
             b.app.tabs[0].view = View::Word(Box::new(WordView::fresh(vec![p])));
             b.paint();

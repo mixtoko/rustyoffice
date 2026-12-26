@@ -5,6 +5,19 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- RustyWriter: opening a long document and typing in it take a fifth fewer processor instructions, and exporting it to PDF a tenth.
+- RustyCalc: a group with many copies of the same chart is copied, duplicated and pasted in a third of the time, and its data goes once to the workbook where it is pasted.
+- **RustyCalc: the ribbon has the rules of conditional formatting in view**, from Greater Than to the icon sets: each opens the dialog with its rule half made and the
+  cursor where the value goes. The rules of the selection, or of the sheet, are cleared from there too. AutoSum has a list with the average, the count, the highest
+  and the lowest, and Format Table makes a table, with its filters and its tab. New data bars are blue; they were red.
+- RustyCalc: showing a custom view closes the dialog, that was over what it showed.
+- RustyCalc: Text to Columns takes several spaces together as one when the texts are lined up with them.
+- RustyWriter: typing inside a very long table no longer costs more with the tab of its design in view.
+- **RustyCalc: Data > Data Sources lists where the tables of web pages and XML files came from**: each one can be updated alone, taken from another file or address, or left as
+  it is, with its data and without its path. In ODS the source is kept too, as a link to external data that LibreOffice also has.
+- **RustyCalc: a CSV with more rows than a sheet goes on in other sheets**, or keeps only what fits, as is chosen over it. It is a new workbook, and the file is never written over
+  with a part of it.
+- With the personal data taken out on saving, it says that the paths of linked files stay, if there are any.
 - The ribbon goes where the work is: what is inserted brings its own tab, and writing in a header or a footer has one, with the page number, the date, the jump from one
   to the other and the way out. The tab there was comes back afterwards. A chart put in a text stays chosen, as a picture does.
 - **The styles of a table are in the ribbon, each one drawn**, with its header, its totals and its bands one click away, in the four programs. They were in a dialog.
@@ -19,11 +32,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   So do Ctrl+Enter over a selection, Delete, the formats, merging, removing rows and columns, subtotals and the tables pasted from another program.
 - **RustyCalc: Text to Columns also splits texts of a fixed width**, with the cuts proposed where every line has a gap: a click puts one, dragging moves it and a double click
   takes it away, or the arrows, Shift and the space bar. Their places can be typed too.
-- **RustyCalc: Data > Data Sources lists where the tables of web pages and XML files came from**: each one can be updated alone, taken from another file or address, or left as
-  it is, with its data and without its path. In ODS the source is kept too, as a link to external data that LibreOffice also has.
-- **RustyCalc: a CSV with more rows than a sheet goes on in other sheets**, or keeps only what fits, as is chosen over it. It is a new workbook, and the file is never written over
-  with a part of it.
-- With the personal data taken out on saving, it says that the paths of linked files stay, if there are any.
 - RustyCalc: a conditional format compared with a date shows the date when it is opened again, not its number.
 - RustyCalc: hidden columns no longer count in the sums of the status bar, as in LibreOffice; hidden rows already did not.
 - RustyCalc: the arguments of a function stay in sight while cells of another sheet are being pointed at.

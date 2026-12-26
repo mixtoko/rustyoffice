@@ -44,6 +44,13 @@ pub(in crate::ui) enum Part {
     /// One of the styles in view for the table of the cursor, and one of its parts.
     TableStyle(u8),
     TablePart(u8),
+    /// The rules of a conditional format that are asked for most, and one of `RULES`.
+    Rules,
+    Rule(u8),
+    /// Takes them away from what is selected or, with `true`, from the whole sheet.
+    NoRules(bool),
+    /// A total with one of `TOTALS`.
+    Total(u8),
     /// The usual sizes of a slide, and one of them.
     SlideSizes,
     SlideSize(u8),
@@ -64,11 +71,33 @@ const LINES: [(&str, [bool; 4]); 6] = [
     ("Sin bordes", [false; 4]),
     ("Borde exterior", [true; 4]),
 ];
+/// The rules in the list of the ribbon: what they are called, and the kind and the operator that
+/// the dialog begins with.
+const RULES: [(&str, u8, u8); 14] = [
+    ("Mayor que…", 0, 4),
+    ("Menor que…", 0, 5),
+    ("Entre…", 0, 0),
+    ("Igual a…", 0, 2),
+    ("Texto que contiene…", 1, 0),
+    ("Una fecha…", 2, 0),
+    ("Valores duplicados…", 3, 0),
+    ("Los superiores…", 4, 0),
+    ("Los inferiores…", 4, 1),
+    ("Por encima de la media…", 5, 0),
+    ("Por debajo de la media…", 5, 1),
+    ("Barras de datos…", 9, 0),
+    ("Escalas de color…", 8, 1),
+    ("Conjuntos de iconos…", 10, 0),
+];
+/// The functions that a total is made with, by their English names.
+pub(in crate::ui) const TOTALS: [&str; 5] = ["SUM", "AVERAGE", "COUNT", "MAX", "MIN"];
 pub(in crate::ui) const fn part(p: Part) -> Action {
     Action::Ribbon(Op::Part(p))
 }
 /// The menus that are here in parts. Each of their orders is in some button; a test says so.
-pub(super) const IN_PARTS: [Action; 3] = [Action::PageMenu, Action::Writer(writer::Extra::ColumnsMenu), Action::WriterLayout(Am::ReferencesMenu)];
+/// With another name in the list of formats: the button «Formato de tabla» makes a table.
+const AUTOFORMAT: Action = Action::Data(crate::ui::data::DataAction::Tool(crate::ui::data_tools::Tool::Autoformat));
+pub(super) const IN_PARTS: [Action; 6] = [AUTOFORMAT, Action::Dialog(Act::Open(Open::Conditional)), Action::Dialog(Act::Open(Open::NewConditional)), Action::PageMenu, Action::Writer(writer::Extra::ColumnsMenu), Action::WriterLayout(Am::ReferencesMenu)];
 
 impl Side {
     /// The usual ones, in points.
@@ -215,6 +244,31 @@ impl App {
                 }
             }
             Part::TableStyle(_) | Part::TablePart(_) => self.put_table_look(p),
+            Part::Rules => {
+                let mut v = vec![];
+                for (i, (s, ..)) in RULES.iter().enumerate() {
+                    // Those of the cells, the ends and the drawings.
+                    if matches!(i, 7 | 11) {
+                        v.push(rule());
+                    }
+                    v.push(op(*s, "", part(Part::Rule(i as u8))));
+                }
+                let open = |o| Action::Dialog(Act::Open(o));
+                v.extend([
+                    rule(),
+                    op("Nueva regla…", "", open(Open::NewConditional)),
+                    op("Borrar las reglas de la selección", "", part(Part::NoRules(false))),
+                    op("Borrar las reglas de la hoja", "", part(Part::NoRules(true))),
+                    op("Administrar reglas…", "", open(Open::Conditional)),
+                ]);
+                self.open_menu(x, y, v);
+            }
+            Part::Rule(i) => {
+                let (_, kind, how) = RULES.get(i as usize)?;
+                self.open_rule(*kind, *how);
+            }
+            Part::NoRules(all) => self.remove_rules(all),
+            Part::Total(k) => self.sheet_total(TOTALS.get(k as usize)?),
             Part::SlideSize(i) => self.put_slide_size(i as usize),
         }
         None
@@ -262,5 +316,5 @@ impl App {
 }
 /// It opens a list under it.
 pub(super) fn drops(p: Part) -> bool {
-    matches!(p, Part::Margins | Part::Turned | Part::Paper | Part::Columns | Part::Fit | Part::Measure(_) | Part::Fields | Part::Finish | Part::SlideSizes | Part::Borders)
+    matches!(p, Part::Margins | Part::Turned | Part::Paper | Part::Columns | Part::Fit | Part::Measure(_) | Part::Fields | Part::Finish | Part::SlideSizes | Part::Borders | Part::Rules)
 }

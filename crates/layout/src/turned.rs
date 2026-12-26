@@ -1,6 +1,6 @@
 //! Text turned a quarter: table cells and shapes with vertical text. It is laid out as any other
 //! and what comes out is turned, so that nothing else needs to know how it reads.
-use crate::{DrawList, PageLink, PageText};
+use crate::{Angle, DrawList, PageLink, PageText};
 use render::{Command, Figure, Paint};
 
 /// Turns a rectangle of a sheet of `length` by `across`.
@@ -64,7 +64,7 @@ impl DrawList {
             let mut b = [t.x, t.y, t.w, t.h];
             moved(&mut b);
             (t.x, t.y) = (b[0], b[1]);
-            t.angle += turn;
+            t.angle = Angle::new(t.angle.degrees() + turn);
         }
         for l in self.links.iter_mut().chain(&mut self.comments) {
             moved(&mut l.bbox);
@@ -119,7 +119,7 @@ impl DrawList {
 impl PageText {
     /// Read as any other: neither up, down nor turned.
     pub fn is_level(&self) -> bool {
-        self.turn == 0 && self.angle == 0.
+        self.turn == 0 && self.angle == Angle::NONE
     }
     /// What it takes along its line.
     pub fn length(&self) -> f32 {
@@ -127,12 +127,12 @@ impl PageText {
     }
     /// A point of the page as the box of the text would have it if it were not turned.
     pub fn flat(&self, x: f32, y: f32) -> (f32, f32) {
-        if self.angle == 0. { (x, y) } else { over([self.x, self.y, self.w, self.h], -self.angle, (x, y)) }
+        if self.angle == Angle::NONE { (x, y) } else { over([self.x, self.y, self.w, self.h], -self.angle.degrees(), (x, y)) }
     }
     /// The corner of another text, seen from this one: with both turned the same, side by side they
     /// are at the same height.
     pub fn corner_of(&self, o: &PageText) -> (f32, f32) {
-        if self.angle == 0. {
+        if self.angle == Angle::NONE {
             return (o.x, o.y);
         }
         let (x, y) = self.flat(o.x + o.w / 2., o.y + o.h / 2.);
@@ -145,7 +145,7 @@ impl PageText {
     }
     /// The box on the page with all of it inside.
     pub fn around(&self) -> [f32; 4] {
-        around_turned([self.x, self.y, self.w, self.h], self.angle)
+        around_turned([self.x, self.y, self.w, self.h], self.angle.degrees())
     }
     /// How far along its line a point of the page is.
     pub fn along(&self, x: f32, y: f32) -> f32 {
@@ -170,16 +170,16 @@ impl PageText {
             t if t < 0 => [self.x, self.y + self.h - a - d, self.w, d],
             _ => [self.x, self.y + a, self.w, d],
         };
-        if self.angle == 0. {
+        if self.angle == Angle::NONE {
             return [x, y, w, h];
         }
-        let (cx, cy) = over([self.x, self.y, self.w, self.h], self.angle, (x + w / 2., y + h / 2.));
+        let (cx, cy) = over([self.x, self.y, self.w, self.h], self.angle.degrees(), (x + w / 2., y + h / 2.));
         [cx - w / 2., cy - h / 2., w, h]
     }
     /// Something drawn over the text as if it were not turned, where it is.
     pub fn over(&self, mut c: Command) -> Command {
-        if self.angle != 0. {
-            turn_command(&mut c, &|p| over([self.x, self.y, self.w, self.h], self.angle, p), self.angle);
+        if self.angle != Angle::NONE {
+            turn_command(&mut c, &|p| over([self.x, self.y, self.w, self.h], self.angle.degrees(), p), self.angle.degrees());
         }
         c
     }

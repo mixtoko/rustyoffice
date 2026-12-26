@@ -296,7 +296,7 @@ impl WordView {
             self.paint_aloud(g, &mut overlays);
             let mut mark = |t: &PageText, a: usize, b: usize, color, alpha| {
                 let (xa, xb) = (edit::x_of(t, a), edit::x_of(t, b));
-                overlays.push(layout::turned_box(t.part(xa, xb), t.angle, color, alpha));
+                overlays.push(layout::turned_box(t.part(xa, xb), t.angle.degrees(), color, alpha));
             };
             let n = self.matches.partition_point(|h| h.0 < i);
             for (j, (_, v)) in self.matches[n..].iter().enumerate().take_while(|(_, h)| h.0 == i) {
@@ -350,7 +350,7 @@ impl WordView {
     }
     /// How the text with the cursor is turned, besides reading up or down.
     fn cursor_angle(&self) -> f32 {
-        self.sel.and_then(|s| self.pages.get(s.1.page_idx)?.texts.get(s.1.txt)).map_or(0., |t| t.angle)
+        self.sel.and_then(|s| self.pages.get(s.1.page_idx)?.texts.get(s.1.txt)).map_or(0., |t| t.angle.degrees())
     }
     fn in_page(&self, x: f32, y: f32) -> Option<(usize, f32, f32)> {
         if self.pages.is_empty() {
@@ -688,7 +688,7 @@ mod tests {
         let mut p = Page { width: 200., height: 100., ..Default::default() };
         for (i, (s, following)) in [("Hola", After::Nothing), (" ", After::Nothing), ("MUN", After::Nothing), ("do", After::Paragraph), ("fin", After::Paragraph)].iter().enumerate() {
             let shape = f.shape_text(&c, s);
-            p.texts.push(PageText { turn: 0, angle: 0., x: 20. * i as f32, y: 10., w: shape.width * 10., h: 12., size: 10., shape: Arc::clone(&shape), following: *following, source: Default::default() });
+            p.texts.push(PageText { turn: 0, angle: layout::Angle::NONE, x: 20. * i as f32, y: 10., w: shape.width * 10., h: 12., size: 10., shape: Arc::clone(&shape), following: *following, source: Default::default() });
         }
         let mut v = WordView::fresh(vec![p.clone(), p]);
         v.area = [0., 0., 600., 400.];
@@ -715,7 +715,7 @@ mod tests {
         let v = view();
         let t = v.pages[0].texts[0].clone();
         for turn in [-1, 1] {
-            let t = PageText { turn, angle: 0., x: 50., y: 20., w: 12., h: t.w, ..t.clone() };
+            let t = PageText { turn, angle: layout::Angle::NONE, x: 50., y: 20., w: 12., h: t.w, ..t.clone() };
             for byte in 0..=4 {
                 let [x, y, w, h] = t.part(edit::x_of(&t, byte), edit::x_of(&t, byte));
                 assert!(w == 12. && h == 0. && x == 50. && y >= 19.99 && y <= 20.01 + t.h);

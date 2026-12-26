@@ -5,6 +5,7 @@
 //! what is between two signs, or some fixed text. Each has a cost, higher the stranger it is, and
 //! the cheapest list that gives all the examples is chosen. If another almost as cheap gives
 //! something else in some row, nothing is filled: that row is the one to type.
+use ooxml::light_sort::LightSort as _;
 use crate::edit::{Content, Editor, R};
 use crate::eval::Value;
 use crate::{Kind, Range, Sheet, Workbook};
@@ -387,7 +388,7 @@ fn rules(cands: &[Candidate], results: &[String]) -> Option<(Vec<Piece>, Vec<Vec
     after[end] = 0;
     // Every piece goes forward in the first example, so this order settles each place once.
     let mut order: Vec<usize> = (0..steps.len()).collect();
-    order.sort_by_key(|k| Reverse(places[steps[*k].from][0]));
+    order.light_sort_by_key(|k| Reverse(places[steps[*k].from][0]));
     for k in order {
         let s = &steps[k];
         let c = after[s.to].saturating_add(s.cost);
@@ -428,7 +429,7 @@ impl Editor {
         let h = l.sheets[i].clone();
         let from: Vec<u32> = {
             let mut v: Vec<u32> = (block.c0..=block.c1).filter(|x| *x != c).collect();
-            v.sort_by_key(|x| x.abs_diff(c));
+            v.light_sort_by_key(|x| x.abs_diff(c));
             v.truncate(COLUMNS as usize);
             v.sort();
             v
@@ -460,7 +461,7 @@ impl Editor {
         }
         let last = examples[examples.len() - 1];
         // The nearest to the cursor are the ones just typed.
-        examples.sort_by_key(|f| (f.abs_diff(at.0), *f));
+        examples.light_sort_by_key(|f| (f.abs_diff(at.0), *f));
         examples.truncate(EXAMPLES);
         examples.sort();
         empty.retain(|f| from.iter().any(|x| h.cell(*f, *x).is_some_and(|x| x.formula || x.kind != Kind::Blank)));

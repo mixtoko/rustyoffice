@@ -2052,6 +2052,7 @@ Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas pa
 Cortar tras las letras:	Cortar depois das letras:
 Pon algún corte entre las letras	Ponha algum corte entre as letras
 Cortes sobre las primeras líneas	Cortes sobre as primeiras linhas
+De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Dos vídeos dos slides fica a primeira imagem, parada e sem som.
 El archivo no cabe entero en una hoja: aquí solo se ve una parte	O arquivo não cabe inteiro em uma planilha: aqui só se vê uma parte
 Seguir en otras hojas	Continuar em outras planilhas
 Quedarse con lo que cabe	Ficar com o que cabe
@@ -2069,4 +2070,3 @@ Los datos se quedan en la hoja y ya no se actualizan	Os dados ficam na planilha 
 Está en otro equipo de la red: no se puede leer desde el libro	Está em outro computador da rede: não pode ser lido pela pasta de trabalho
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	os caminhos dos arquivos vinculados ou de onde vêm os dados ficam: podem dizer nomes de pastas deste computador
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Não foi possível fazer: a planilha continua como estava, mas o que foi feito antes não pode mais ser desfeito
-De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Dos vídeos dos slides fica a primeira imagem, parada e sem som.
