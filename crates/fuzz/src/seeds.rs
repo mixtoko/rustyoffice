@@ -1466,6 +1466,17 @@ fn foreign() -> Option<Vec<u8>> {
     q.set("word/a.html", b"<p>a <b>b</b></p><table><tr><td>c</td></tr></table>".to_vec());
     q.set("word/a.rtf", b"{\\rtf1 a\\par {\\i b}}".to_vec());
     q.set("word/a.txt", b"a\nb".to_vec());
+    // Each of them is there many times, and they say much in few bytes.
+    q.set("word/b.txt", b"a\n".repeat(3000));
+    q.set("word/b.html", [b"<html>".to_vec(), b"<p>a".repeat(1000)].concat());
+    let again: String = ["d0", "d1", "c3"].iter().map(|c| format!("<w:altChunk r:id=\"{c}\"/>")).collect::<String>().repeat(15);
+    for (part, before, what) in [
+        ("word/_rels/document.xml.rels", "</Relationships>", ["b.txt", "b.html"].iter().enumerate().map(|(i, n)| rel((i, n)).replace("\"c", "\"d")).collect::<String>()),
+        ("word/document.xml", "<w:sectPr", again),
+    ] {
+        let x = String::from_utf8(q.part(part).ok()?).ok()?;
+        q.set(part, x.contains(before).then(|| x.replacen(before, &(what + before), 1))?.into_bytes());
+    }
     // It has itself inside.
     let inner = q.write().ok()?;
     let mut q = ooxml::Package::from_bytes(inner.clone()).ok()?;

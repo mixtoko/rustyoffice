@@ -168,3 +168,71 @@ fn their_text_becomes_that_of_the_document() {
     assert_eq!(crate::alt_chunk::dissolved(&holding(&p("x"), &[])), None);
     assert!(texts(&open(&crate::alt_chunk::dissolved(&b).unwrap())).contains(&"in a cell".to_string()));
 }
+
+/// How many paragraphs with text are seen, and what is said.
+fn seen(b: &[u8]) -> (usize, Vec<String>) {
+    let d = open(b);
+    (texts(&d).iter().filter(|s| !s.is_empty()).count(), d.warnings)
+}
+
+#[test]
+fn all_of_them_have_one_allowance() {
+    let many = |s: &str, n: usize| s.repeat(n).into_bytes();
+    let docx = holding(&p("ab").repeat(5_000), &[]);
+    let kinds: [(&str, &str, Vec<u8>, usize); 3] = [
+        ("a.docx", "application/x", docx.clone(), 5_000),
+        ("a.txt", "text/plain", many("ab\n", 5_000), 5_000),
+        ("a.html", "text/html", [b"<html>".to_vec(), many("<p>ab</p>", 5_000)].concat(), 5_000),
+    ];
+    let t = testdir::CpuTimer::start();
+    for (name, kind, b, each) in kinds {
+        // Once it is seen whole; the same one many times, only while there is room, and it is said.
+        let file = |n: usize| holding(&format!("{}{}{}", p("first"), alt(0).repeat(n), p("last")), &[(name, kind, b.clone())]);
+        assert_eq!(seen(&file(1)), (each + 2, vec![]), "{name}");
+        let b = file(150);
+        let (n, warnings) = seen(&b);
+        assert!(n > each && n < each * 12 && (n - 2) % each == 0, "{name}: {n}");
+        assert_eq!(warnings, ["contenido incrustado no visible"]);
+        // Saved with a change, all of them are there as they came.
+        let mut e = Editor::new(b.clone()).unwrap();
+        let at = e.start();
+        e.write((at, at), "x", &[]).unwrap();
+        assert_eq!(part(&mut e, "word/document.xml").matches("<w:altChunk").count(), 150);
+        let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+        assert_eq!(q.part(&format!("word/{name}")).unwrap(), ooxml::Package::from_bytes(b.clone()).unwrap().part(&format!("word/{name}")).unwrap());
+        // As its text, what does not fit stays too.
+        let mut q = ooxml::Package::from_bytes(crate::alt_chunk::dissolved(&b).unwrap()).unwrap();
+        let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+        let (put, left) = (x.matches(">ab<").count(), x.matches("<w:altChunk").count());
+        assert!(put >= each && put % each == 0 && left > 100 && put / each + left == 150, "{name}: {put} {left}");
+        assert!(x.contains(">first<") && x.contains(">last<"));
+    }
+    // One inside another spends the same, and so does what is not its text.
+    let mut b = docx;
+    for _ in 0..2 {
+        b = holding(&alt(0).repeat(20), &[("a.docx", "application/x", b)]);
+    }
+    assert!(seen(&b).0 <= 60_000 && seen(&b).1.len() == 1);
+    let mut q = ooxml::Package::from_bytes(holding(&p("ab"), &[])).unwrap();
+    q.set("word/styles.xml", [b"<w:styles xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">".to_vec(), vec![b' '; 3 << 20], b"</w:styles>".to_vec()].concat());
+    let b = holding(&alt(0).repeat(150), &[("a.docx", "application/x", q.write().unwrap())]);
+    assert_eq!(seen(&b), (2, vec!["contenido incrustado no visible".to_string()]));
+    assert!(t.elapsed().as_secs() < 60, "{:?}", t.elapsed());
+}
+#[test]
+fn many_small_ones_become_the_text_in_one_reading() {
+    let b = holding(&p("own").repeat(3_000), &[]);
+    let mut q = ooxml::Package::from_bytes(b).unwrap();
+    let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+    let own = &x[x.find("<w:body>").unwrap() + 8..x.rfind("<w:sectPr").unwrap()];
+    let b = holding(&format!("{own}{}", alt(0).repeat(200)), &[("a.docx", "application/x", holding(&p("ab"), &[]))]);
+    let t = testdir::CpuTimer::start();
+    let mut e = Editor::new(b).unwrap();
+    let at = e.start();
+    assert_eq!(e.dissolve_chunks((at, at)).unwrap().1, 200);
+    assert_eq!(texts(&e.doc).iter().filter(|s| *s == "ab").count(), 200);
+    assert!(t.elapsed().as_secs() < 30, "{:?}", t.elapsed());
+    // And in one step.
+    e.undo(false).unwrap();
+    assert_eq!(part(&mut e, "word/document.xml").matches("<w:altChunk").count(), 200);
+}

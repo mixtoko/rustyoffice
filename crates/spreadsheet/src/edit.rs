@@ -391,7 +391,9 @@ impl Editor {
         for i in 0..l.sheets.len() {
             let Some(d) = self.drawing(i) else { continue };
             if self.package.relationships(&d).values().any(|r| r.external && r.kind == "image") {
-                let all: Vec<usize> = (0..l.sheets[i].objects.len()).collect();
+                // The old cameras are not in the drawing.
+                let here = self.package.xml(&d).map_or(0, |n| n.children.len());
+                let all: Vec<usize> = l.sheets[i].objects.iter().enumerate().filter(|o| o.1.n < here).map(|o| o.0).collect();
                 self.read_those_again(l, i, &all)?;
             }
         }
