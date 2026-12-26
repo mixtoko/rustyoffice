@@ -404,7 +404,8 @@ impl<'a> Reader<'a> {
                         "" | "sans-serif" => "Liberation Sans",
                         "serif" => "Liberation Serif",
                         "monospace" => "Liberation Mono",
-                        n => n,
+                        // It is copied to each stretch of letters.
+                        n => ooxml::theme::font_name(n),
                     }
                     .into();
                 }
@@ -1298,6 +1299,14 @@ mod tests {
         let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
         let c = commands(&format!("<svg viewBox='0 0 100 100'><clipPath id='c'><rect width='50' height='50'/></clipPath><g clip-path='url(#c)'><image width='9' height='9' href='data:image/png;base64,{png}'/></g><text x='50' y='50' text-anchor='middle' font-size='10'>a <tspan>b</tspan></text><image width='9' height='9' href='http://x/a.png'/></svg>"));
         assert!(matches!(&c[..], [Command::Clip { w: 50., .. }, Command::Figure(_), Command::EndClip, Command::Text { x, size: 10., .. }] if *x < 50.), "{c:?}");
+    }
+    #[test]
+    fn what_a_text_says_of_its_letters_does_not_grow() {
+        let deep = 50_000;
+        let _ = read(("<svg><text>".to_string() + &"<tspan>a".repeat(deep) + &"</tspan>".repeat(deep) + "</text></svg>").as_bytes());
+        let d = read(format!("<svg viewBox='0 0 9 9'><text font-family='{}'>a<tspan fill='red'>b</tspan></text></svg>", "x".repeat(1 << 20)).as_bytes()).unwrap();
+        let Some(Item::Text { lines, .. }) = d.items.first() else { panic!() };
+        assert!(lines[0].runs.iter().all(|r| r.1.font.family.len() <= 256));
     }
     #[test]
     fn texts_by_lines_and_looks() {
