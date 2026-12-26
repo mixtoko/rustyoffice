@@ -488,7 +488,6 @@ No se ha llegado a una solución tras muchos intentos	Non se chegou a unha soluc
 No se ha encontrado ningún valor que dé ese resultado	Non se atopou ningún valor que dea ese resultado
 Escribe a dónde lleva el enlace	Escriba a onde leva a ligazón
 Escribe la celda o el nombre al que lleva	Escriba a cela ou o nome ao que leva
-Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Só se admiten ligazóns web (http, https), de correo (mailto) ou a un sitio do libro (#Folla!A1)
 Un CSV no guarda enlaces: guárdalo como Excel	Un CSV non garda ligazóns: gárdeo como Excel
 Escribe un nombre	Escriba un nome
 Un nombre admite como mucho 255 caracteres	Un nome admite como moito 255 caracteres
@@ -1332,3 +1331,13 @@ Hay otra columna con un filtro especial (por icono…) que aquí no se sabe apli
 Esa hoja ya no existe	Esa folla xa non existe
 Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Os filtros como «este mes» ou «por riba da media» gárdanse en ODS coas datas ou a media de agora.
 Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	Os filtros por un mes ou un trimestre de calquera ano non se gardan en ODS: as filas seguen ocultas.
+Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO.	As caixas de verificación das celas gárdanse en ODS como VERDADEIRO ou FALSO.
+Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.	As imaxes que son o contido dunha cela gárdanse en ODS enriba dela.
+No hay casillas	Non hai caixas de verificación
+Un CSV no guarda casillas: guárdalo como Excel	Un CSV non garda caixas de verificación: gárdao como Excel
+casillas no válidas	caixas de verificación non válidas
+Escribe un rango, como A1:C10	Escribe un intervalo, como A1:C10
+Ese nombre no vale	Ese nome non vale
+Son demasiados rangos	Son demasiados intervalos
+Ya hay un rango con ese nombre	Xa hai un intervalo con ese nome
+Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Só se admiten ligazóns web (http, https), de correo (mailto), a un ficheiro ou a un lugar do libro (#Folla!A1)

@@ -1,6 +1,6 @@
 //! Format Cells (Ctrl+1): numbers, alignment, font, borders, fill and protection.
 use super::*;
-use ::spreadsheet::styles::{HAlign, VAlign};
+use ::spreadsheet::styles::{Fancy, HAlign, VAlign, PATTERNS};
 use ::spreadsheet::{Restyle, BorderSide, Range};
 use ooxml::format::Format as Code;
 
@@ -116,8 +116,27 @@ struct Values {
     color: Option<u32>,
     sides: [Option<(Stroke, u32)>; 8],
     fill: Option<u32>,
+    /// A pattern or a gradient instead of that colour.
+    fancy: Option<Fancy>,
     locked: bool,
     hidden: bool,
+}
+/// The ways of filling a cell.
+const FILLS: [&str; 3] = ["Un solo color", "Trama", "Degradado"];
+/// Name of each one of `PATTERNS`.
+const PATTERN_NAMES: [&str; PATTERNS.len()] = [
+    "Gris al 75 %", "Gris al 50 %", "Gris al 25 %", "Gris al 12,5 %", "Gris al 6,25 %", "Franjas horizontales", "Franjas verticales", "Franjas hacia abajo", "Franjas hacia arriba", "Cuadros", "Cruces gruesas",
+    "Líneas horizontales", "Líneas verticales", "Líneas hacia abajo", "Líneas hacia arriba", "trama::Cuadrícula", "Cruces finas",
+];
+/// Where a gradient goes: its degrees, or the rectangle it comes out of.
+const WAYS: [(&str, f32, Option<[f32; 4]>); 10] = [
+    ("De arriba abajo", 90., None), ("De abajo arriba", 270., None), ("De izquierda a derecha", 0., None), ("De derecha a izquierda", 180., None),
+    ("Diagonal hacia abajo", 45., None), ("Diagonal hacia arriba", 315., None), ("Desde el centro", 0., Some([0.5; 4])),
+    ("Desde la esquina superior izquierda", 0., Some([0.; 4])), ("Desde la esquina superior derecha", 0., Some([1., 0., 1., 0.])), ("Desde la esquina inferior derecha", 0., Some([1.; 4])),
+];
+/// Which of those a gradient has. `None`: another one, that stays until one is chosen.
+fn way(degrees: f32, from: Option<[f32; 4]>) -> Option<usize> {
+    WAYS.iter().position(|w| w.2 == from && (from.is_some() || w.1 == degrees))
 }
 
 pub(in super::super) struct Format {
@@ -235,6 +254,14 @@ fn recognise(code: &str, base: &Values) -> Option<(Values, usize)> {
     None
 }
 
+fn kind_of(f: &Option<Fancy>) -> usize {
+    match f {
+        None => 0,
+        Some(Fancy::Pattern { .. }) => 1,
+        Some(Fancy::Gradient { .. }) => 2,
+    }
+}
+
 impl Format {
     fn code(&self, c: &HashMap<u8, TextField>) -> String {
         let dec = c.get(&DECIMALS).and_then(|x| number(&x.text)).unwrap_or(0.).clamp(0., 15.) as usize;
@@ -264,6 +291,7 @@ impl Format {
             strike: v.strike,
             color: v.color,
             fill: v.fill,
+            fancy: v.fancy.clone(),
             align: match HORIZONTAL[v.h_align % 7].1 {
                 HAlign::Center | HAlign::CenterContinuous => 1,
                 HAlign::Right => 2,
@@ -375,7 +403,24 @@ impl Format {
                 f.push(vec![Control::Preview(self.sample(c, Some(String::new())))]);
             }
             4 => {
-                f.push(vec![rot("Color de fondo"), Control::Color { id: 60, color: v.fill }]);
+                f.push(vec![rot("Relleno"), list(61, 170., &FILLS, kind_of(&v.fancy))]);
+                let two = |a: &str, b: &str, c: [u32; 2]| vec![rot(a), Control::Color { id: 63, color: Some(c[0]) }, rot(b), Control::Color { id: 64, color: Some(c[1]) }];
+                match &v.fancy {
+                    None => f.push(vec![rot("Color de fondo"), Control::Color { id: 60, color: v.fill }]),
+                    Some(Fancy::Pattern { kind, front, back }) => {
+                        f.push(vec![rot("Trama"), list(62, 210., &PATTERN_NAMES, PATTERNS.iter().position(|k| k.0 == *kind).unwrap_or(0))]);
+                        f.push(two("Color de la trama", "Color de fondo", [*front, *back]));
+                    }
+                    Some(Fancy::Gradient { degrees, from, stops }) => {
+                        let now = way(*degrees, *from);
+                        let mut names: Vec<&str> = WAYS.iter().map(|w| w.0).collect();
+                        if now.is_none() {
+                            names.push("El que tiene");
+                        }
+                        f.push(vec![rot("Sentido"), list(65, 260., &names, now.unwrap_or(WAYS.len()))]);
+                        f.push(two("Primer color", "Último color", [stops[0].1, stops[stops.len() - 1].1]));
+                    }
+                }
                 f.push(vec![Control::Preview(self.sample(c, None))]);
             }
             _ => {
@@ -437,6 +482,7 @@ impl App {
             color: fu.color,
             sides: [b.left, b.right, b.up, b.bottom, b.diag.filter(|_| b.diag_down), b.diag.filter(|_| b.diag_up), None, None],
             fill: est.fill,
+            fancy: est.fancy.as_deref().cloned(),
             locked: !est.unlocked,
             hidden: est.hidden,
         };
@@ -572,6 +618,40 @@ fn change(&mut self, d: &mut Dialog, a: Act) -> (usize, usize, String) {
             }
         }
         Act::Color(60, c) => v.fill = c,
+        Act::Choose(61, i) if i as usize != kind_of(&v.fancy) => {
+            // What it had is what the new one begins with.
+            let had = match &v.fancy {
+                Some(Fancy::Pattern { front, back, .. }) => [*front, *back],
+                Some(Fancy::Gradient { stops, .. }) => [stops[stops.len() - 1].1, stops[0].1],
+                None => [v.fill.unwrap_or(0x4472C4), 0xFFFFFF],
+            };
+            v.fancy = match i {
+                1 => Some(Fancy::Pattern { kind: PATTERNS[13].0, front: had[0], back: had[1] }),
+                2 => Some(Fancy::Gradient { degrees: WAYS[0].1, from: None, stops: vec![(0., had[1]), (1., had[0])] }),
+                _ => None,
+            };
+            if v.fancy.is_none() {
+                v.fill = Some(had[0]);
+            }
+        }
+        Act::Choose(62, i) => {
+            if let Some(Fancy::Pattern { kind, .. }) = &mut v.fancy {
+                *kind = PATTERNS[i as usize % PATTERNS.len()].0;
+            }
+        }
+        Act::Choose(65, i) => {
+            if let (Some(Fancy::Gradient { degrees, from, .. }), Some(w)) = (&mut v.fancy, WAYS.get(i as usize)) {
+                (*degrees, *from) = (w.1, w.2);
+            }
+        }
+        Act::Color(k @ (63 | 64), Some(c)) => match &mut v.fancy {
+            Some(Fancy::Pattern { front, back, .. }) => *(if k == 63 { front } else { back }) = c,
+            Some(Fancy::Gradient { stops, .. }) => {
+                let n = if k == 63 { 0 } else { stops.len() - 1 };
+                stops[n].1 = c;
+            }
+            None => {}
+        },
         Act::Toggle(70) => v.locked = !v.locked,
         Act::Toggle(71) => v.hidden = !v.hidden,
         _ => {}
@@ -637,8 +717,10 @@ fn accept(app: &mut App, f: &Format, d: &Dialog) -> Result<(), String> {
     if v.color != a.color {
         x.push(Restyle::Color(v.color));
     }
-    if v.fill != a.fill {
-        x.push(Restyle::Fill(v.fill));
+    match &v.fancy {
+        Some(f) if v.fancy != a.fancy => x.push(Restyle::Fancy(f.clone())),
+        None if v.fill != a.fill || a.fancy.is_some() => x.push(Restyle::Fill(v.fill)),
+        _ => {}
     }
     if v.locked != a.locked {
         x.push(Restyle::Locked(v.locked));
@@ -703,6 +785,7 @@ mod tests {
             color: None,
             sides: [None; 8],
             fill: None,
+            fancy: None,
             locked: true,
             hidden: false,
         };

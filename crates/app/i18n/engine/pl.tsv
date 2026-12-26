@@ -488,7 +488,6 @@ No se ha llegado a una solución tras muchos intentos	Mimo wielu prób nie osią
 No se ha encontrado ningún valor que dé ese resultado	Nie znaleziono wartości dającej ten wynik
 Escribe a dónde lleva el enlace	Podaj, dokąd prowadzi łącze
 Escribe la celda o el nombre al que lleva	Podaj docelową komórkę lub nazwę
-Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Dozwolone są tylko łącza internetowe (http, https), e-mail (mailto) lub do miejsca w skoroszycie (#Arkusz!A1)
 Un CSV no guarda enlaces: guárdalo como Excel	Plik CSV nie przechowuje łączy: zapisz go jako Excel
 Escribe un nombre	Wpisz nazwę
 Un nombre admite como mucho 255 caracteres	Nazwa może mieć najwyżej 255 znaków
@@ -1332,3 +1331,13 @@ Hay otra columna con un filtro especial (por icono…) que aquí no se sabe apli
 Esa hoja ya no existe	Ten arkusz już nie istnieje
 Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Filtry takie jak „ten miesiąc” lub „powyżej średniej” są zapisywane w ODS z obecnymi datami lub średnią.
 Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	Filtry według miesiąca lub kwartału dowolnego roku nie są zapisywane w ODS: wiersze pozostają ukryte.
+Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO.	Pola wyboru w komórkach są zapisywane w ODS jako PRAWDA lub FAŁSZ.
+Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.	Obrazy będące zawartością komórki są zapisywane w ODS na niej.
+No hay casillas	Nie ma pól wyboru
+Un CSV no guarda casillas: guárdalo como Excel	Plik CSV nie przechowuje pól wyboru: zapisz go jako Excel
+casillas no válidas	nieprawidłowe pola wyboru
+Escribe un rango, como A1:C10	Wpisz zakres, np. A1:C10
+Ese nombre no vale	Ta nazwa jest nieprawidłowa
+Son demasiados rangos	Za dużo zakresów
+Ya hay un rango con ese nombre	Zakres o tej nazwie już istnieje
+Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Dozwolone są tylko linki do stron (http, https), e-mail (mailto), pliku lub miejsca w skoroszycie (#Arkusz!A1)

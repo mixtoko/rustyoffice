@@ -86,6 +86,15 @@ fn odf_file(file: &str) -> String {
     }
 }
 
+/// A link of a cell to a file, as ODF says it, if it is one.
+pub fn file_to_odf(link: &str) -> Option<String> {
+    (!ooxml::is_safe_link(link) && ooxml::is_file_link(link)).then(|| odf_file(link))
+}
+/// And back. What has no step up is something inside the document: it stays as it is.
+pub fn file_from_odf(href: &str) -> &str {
+    href.strip_prefix("../").filter(|f| ooxml::is_file_link(f)).unwrap_or(href)
+}
+
 /// Name of a page in the file.
 pub fn page_name(p: &Pres, k: usize) -> Option<String> {
     p.slides.get(k).map(|l| l.name.clone().unwrap_or_else(|| format!("page{}", k + 1)))

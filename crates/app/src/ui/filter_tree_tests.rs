@@ -49,7 +49,7 @@ fn a_tree_of_dates() {
     // It opens as it was left, and a search opens what it finds.
     b.action(Action::FilterMenu(0));
     assert_eq!(lines(&b)[..4], ["-(Todos)", "+2025", "~2024", "+nada"]);
-    for c in "20 ".chars() {
+    for c in "20 ene".chars() {
         b.key(Key::Char(c), false);
     }
     assert_eq!(lines(&b).len(), 4);
@@ -65,11 +65,14 @@ fn quick_filters() {
     b.action(Action::FilterDates(DateOp::Quick(true)));
     let v = b.app.filter.as_ref().unwrap().lines();
     assert_eq!((v.len(), v[0].text.as_str()), (32, "Hoy"));
+    b.app.filter.as_mut().unwrap().from = 18;
     b.action(Action::FilterDates(DateOp::Pick(Dynamic::Month(1))));
     assert_eq!(seen(&b), [0, 1, 2, 6, 7]);
     // Choosing it again takes it away.
     b.action(Action::FilterMenu(0));
     assert_eq!(b.app.filter.as_ref().unwrap().now, Some(Dynamic::Month(1)));
+    b.action(Action::FilterDates(DateOp::Quick(true)));
+    b.app.filter.as_mut().unwrap().from = 18;
     b.action(Action::FilterDates(DateOp::Pick(Dynamic::Month(1))));
     assert_eq!(seen(&b).len(), 8);
     assert_eq!(sheet(&b).rows_shown(), None);

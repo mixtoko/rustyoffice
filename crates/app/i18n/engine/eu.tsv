@@ -488,7 +488,6 @@ No se ha llegado a una solución tras muchos intentos	Ez da soluziorik lortu sai
 No se ha encontrado ningún valor que dé ese resultado	Ez da emaitza hori ematen duen baliorik aurkitu
 Escribe a dónde lleva el enlace	Idatzi nora daraman estekak
 Escribe la celda o el nombre al que lleva	Idatzi zein gelaxka edo izenetara daraman
-Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Web-estekak (http, https), posta-estekak (mailto) edo lan-liburuko leku baterakoak (#Orria!A1) soilik onartzen dira
 Un CSV no guarda enlaces: guárdalo como Excel	CSV batek ez du estekarik gordetzen: gorde Excel gisa
 Escribe un nombre	Idatzi izen bat
 Un nombre admite como mucho 255 caracteres	Izen batek 255 karaktere onartzen ditu gehienez
@@ -1332,3 +1331,13 @@ Hay otra columna con un filtro especial (por icono…) que aquí no se sabe apli
 Esa hoja ya no existe	Orri hori ez da jada existitzen
 Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	«Hilabete hau» edo «batezbestekoaren gainetik» bezalako iragazkiak ODSn gordetzen dira oraingo datekin edo batezbestekoarekin.
 Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	Edozein urtetako hilabete edo hiruhileko baten araberako iragazkiak ez dira ODSn gordetzen: errenkadak ezkutuan geratzen dira.
+Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO.	Gelaxketako kontrol-laukiak EGIA edo FALTSUA gisa gordetzen dira ODSn.
+Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.	Gelaxka baten edukia diren irudiak haren gainean gordetzen dira ODSn.
+No hay casillas	Ez dago kontrol-laukirik
+Un CSV no guarda casillas: guárdalo como Excel	CSV batek ez du kontrol-laukirik gordetzen: gorde Excel gisa
+casillas no válidas	kontrol-lauki baliogabeak
+Escribe un rango, como A1:C10	Idatzi barruti bat, adibidez A1:C10
+Ese nombre no vale	Izen horrek ez du balio
+Son demasiados rangos	Barruti gehiegi dira
+Ya hay un rango con ese nombre	Badago izen hori duen barruti bat
+Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Web (http, https), posta (mailto), fitxategi edo liburuko toki baterako (#Orria!A1) estekak soilik onartzen dira

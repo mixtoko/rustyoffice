@@ -160,6 +160,7 @@ struct ReadState<'a> {
     rels: Relationships,
     /// The values of `cm` that mark a dynamic array.
     dynamic: &'a [bool],
+    in_cells: &'a crate::cell_pictures::Pictures,
     /// Dynamic arrays with an error: with this program they may have a result.
     retry: std::cell::RefCell<Vec<(u32, u32)>>,
     /// Texts with several formats written in their own cells.
@@ -366,6 +367,7 @@ impl ReadState<'_> {
                                 let nt = tb.len().min(9);
                                 t[..nt].copy_from_slice(&tb[..nt]);
                                 let dynamic = !self.dynamic.is_empty() && cm.and_then(number::<usize>).is_some_and(|i| i > 0 && self.dynamic.get(i - 1) == Some(&true));
+                                let picture = if tb == b"e" && !self.in_cells.is_empty() { l.attr_bool(b"vm").and_then(number::<usize>).filter(|i| matches!(self.in_cells.get(i.wrapping_sub(1)), Some(Some(_)))) } else { None };
                                 let mut array: Option<Box<Array>> = None;
                                 value.clear();
                                 let mut has_v = false;
@@ -486,7 +488,7 @@ impl ReadState<'_> {
                                         b"b" => (Kind::Bool, matches!(es(), "1" | "true") as u64),
                                         b"e" => (
                                             Kind::Error,
-                                            crate::error_code(es()) as u64,
+                                            crate::cell_pictures::mark(crate::error_code(es()) as u64, picture.unwrap_or(0) as u32),
                                         ),
                                         b"d" => match iso_date(es(), self.f1904) {
                                             Some(x) => (Kind::Num, x.to_bits()),
@@ -741,7 +743,10 @@ impl ReadState<'_> {
                                 h.keys = crate::protection::read_keys(&attr, false);
                             }
                             b"cellWatches" => h.watches = n.all_items("cellWatch").filter_map(|w| Range::read(w.attr("r")?)).map(|r| (r.f0, r.c0)).take(1000).collect(),
-                            b"protectedRanges" => h.open_ranges = crate::protection::open_ranges(&n),
+                            b"protectedRanges" => {
+                                h.allowed_ranges = crate::allowed_ranges::read(&n);
+                                h.close_ranges();
+                            }
                             b"sheetViews" => {
                                 let Some(v) = n.child("sheetView") else { continue };
                                 // As versions 0.5.0 and 0.5.1 left the sheet in front of some workbooks of LibreOffice.
@@ -1324,7 +1329,10 @@ impl Workbook {
             ..Default::default()
         };
         let e = match de("styles").map(|s| q.xml(&s)) {
-            Some(Ok(x)) => Styles::read(&x, theme),
+            Some(Ok(x)) => {
+                let checks = de(crate::checkboxes::REL).and_then(|p| q.xml(&p).ok()).map(|n| crate::checkboxes::marks(&n)).unwrap_or_default();
+                Styles::read_with(&x, theme, checks)
+            }
             Some(Err(_)) => {
                 l.warnings.push("no se pudieron leer los estilos".into());
                 Styles::basic(theme)
@@ -1374,19 +1382,22 @@ impl Workbook {
             l.active = l.sheets.iter().position(|h| !h.hidden).unwrap_or(0);
         }
         let dynamic = de("sheetMetadata").and_then(|m| q.xml(&m).ok()).map(|n| crate::metadata::dynamic_marks(&n)).unwrap_or_default();
+        let pictures = std::cell::RefCell::new(Pictures { before: kept.charts.as_deref_mut().map(std::mem::take).unwrap_or_default(), ..Pictures::new(MAX_PICTURES) });
+        if let Some(m) = de("sheetMetadata") {
+            l.pictures = Arc::new(ooxml::cell_pictures::read(q, &rels, &m, &mut pictures.borrow_mut().files));
+        }
         let mut retry: Vec<(usize, u32, u32)> = vec![];
         let mut order: Vec<usize> = (0..parts.len()).collect();
         order.swap(0, l.active);
         let mut repeats = ooxml::Repeats::default();
         let (diagrams, logos) = <(_, std::cell::RefCell<ooxml::header_pictures::Known>)>::default();
-        let pictures = std::cell::RefCell::new(Pictures { before: kept.charts.as_deref_mut().map(std::mem::take).unwrap_or_default(), ..Pictures::new(MAX_PICTURES) });
         let pivots = Default::default();
         let left = std::cell::Cell::new(ooxml::MAX_CELLS);
         for (k, i) in order.into_iter().enumerate() {
             let part = &parts[i];
             let mut h = (*l.sheets[i]).clone();
             q.refresh();
-            let rd = ReadState { e: &l.styles, books: &l.books, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default(), bare: Default::default(), fonts: Default::default(), rich: Default::default(), diagrams: &diagrams, logos: &logos, pictures: &pictures, pivots: &pivots, left: &left };
+            let rd = ReadState { e: &l.styles, books: &l.books, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, in_cells: &l.pictures, retry: Default::default(), bare: Default::default(), fonts: Default::default(), rich: Default::default(), diagrams: &diagrams, logos: &logos, pictures: &pictures, pivots: &pivots, left: &left };
             let r = if repeats.too_many(part) { Err(Error::Large) } else { rd.sheet(q, part, &mut h, kept.sheets.remove(part)) };
             h.truncated = r.is_err();
             if let Some(k) = h.warnings.iter().position(|a| a == crate::DAMAGED) {

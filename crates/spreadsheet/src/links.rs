@@ -1,4 +1,4 @@
-//! Cell hyperlinks: to a web page, to an email address or to another place in the workbook.
+//! Cell hyperlinks: to a web page, to an email address, to a file or to another place in the workbook.
 use ooxml::light_sort::LightSort as _;
 use crate::edit::{err, Editor, R};
 use crate::areas::{intersect, subtract};
@@ -13,7 +13,8 @@ use std::sync::Arc;
 const KIND: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink";
 const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 
-/// What is stored for a typed target: web or email outside, `#Sheet!A1` inside.
+/// What is stored for a typed target: web, email or a file outside, `#Sheet!A1` inside. That a file is stored does
+/// not mean that it can be opened: whoever opens it looks at where it leads, and asks.
 pub fn is_valid_target(d: &str) -> Result<String, String> {
     let d = d.trim();
     if d.is_empty() {
@@ -26,9 +27,16 @@ pub fn is_valid_target(d: &str) -> Result<String, String> {
     let d = if l.starts_with("www.") { format!("https://{d}") } else if !l.contains(':') && d.contains('@') && !d.contains(' ') { format!("mailto:{d}") } else { d.to_string() };
     if ooxml::is_safe_link(&d) && d.len() < 2000 {
         Ok(d)
+    } else if is_file(&d) {
+        Ok(d)
     } else {
-        Err("Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)".into())
+        Err("Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)".into())
     }
+}
+
+/// Whether it names a file: with an extension or in some folder, so that a word alone is not one.
+pub fn is_file(d: &str) -> bool {
+    !ooxml::is_safe_link(d) && ooxml::is_file_link(d) && d.contains(['.', '/', '\\'])
 }
 
 /// Cells that links are taken out of, to look among them at once.
@@ -221,7 +229,8 @@ impl Editor {
         if !l.is_open(h, f, c) {
             return Err("La hoja está protegida: estas celdas no se pueden cambiar".into());
         }
-        let target = target.map(|d| is_valid_target(&d)).transpose()?;
+        // The one it has can stay, whatever it is.
+        let target = target.map(|d| if h.link_at(f, c).is_some_and(|k| k.target == d) { Ok(d) } else { is_valid_target(&d) }).transpose()?;
         let existing = h.link(f, c).is_some();
         let cell = Range::single(f, c);
         self.whole(l, (i, cell), |s, l| {
@@ -364,7 +373,12 @@ mod tests {
         assert_eq!(is_valid_target("www.ejemplo.es").unwrap(), "https://www.ejemplo.es");
         assert_eq!(is_valid_target("ana@ejemplo.es").unwrap(), "mailto:ana@ejemplo.es");
         assert_eq!(is_valid_target("#Hoja2!A1").unwrap(), "#Hoja2!A1");
-        assert!(is_valid_target("file:///etc/passwd").is_err());
+        for f in ["file:///casa/a%20b.pdf", "informes/enero.xlsx", "..\\foto.png", "C:\\casa\\a.pdf"] {
+            assert_eq!(is_valid_target(f).as_deref(), Ok(f));
+        }
+        for x in ["una palabra", "smb://otro/a.pdf", "ms-word:a.docx", "file:"] {
+            assert!(is_valid_target(x).is_err(), "{x}");
+        }
         assert!(is_valid_target("javascript:alert(1)").is_err());
         assert!(is_valid_target("").is_err());
     }

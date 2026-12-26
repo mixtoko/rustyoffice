@@ -500,7 +500,6 @@ No se ha llegado a una solución tras muchos intentos	No solution was reached af
 No se ha encontrado ningún valor que dé ese resultado	No value was found that gives that result
 Escribe a dónde lleva el enlace	Type where the link goes
 Escribe la celda o el nombre al que lleva	Type the cell or name it goes to
-Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Only web (http, https), email (mailto) or workbook (#Sheet!A1) links are allowed
 Un CSV no guarda enlaces: guárdalo como Excel	A CSV does not keep links: save it as Excel
 Escribe un nombre	Type a name
 Un nombre admite como mucho 255 caracteres	A name holds at most 255 characters
@@ -1353,3 +1352,13 @@ Hay otra columna con un filtro especial (por icono…) que aquí no se sabe apli
 Esa hoja ya no existe	That sheet no longer exists
 Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Filters such as “this month” or “above average” are saved in ODS with the dates or the average of now.
 Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	Filters by a month or quarter of any year are not saved in ODS: the rows stay hidden.
+Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO.	The checkboxes in cells are saved in ODS as TRUE or FALSE.
+Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.	Pictures that are the content of a cell are saved in ODS on top of it.
+No hay casillas	There are no checkboxes
+Un CSV no guarda casillas: guárdalo como Excel	A CSV does not keep checkboxes: save it as Excel
+casillas no válidas	invalid checkboxes
+Escribe un rango, como A1:C10	Type a range, such as A1:C10
+Ese nombre no vale	That name is not valid
+Son demasiados rangos	There are too many ranges
+Ya hay un rango con ese nombre	There is already a range with that name
+Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Only web (http, https), email (mailto), file or workbook (#Sheet!A1) links are allowed

@@ -99,7 +99,6 @@ Insertar hipervínculo…	Inserir hiperlink…
 La hoja está protegida	A planilha está protegida
 Quitar el hipervínculo	Remover hiperlink
 Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Enter começa outra linha e Ctrl+Enter aceita. Sem texto, é excluído.
-Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Um site (https://…), um e-mail (ana@…) ou um local da planilha (#Planilha2!A1).
 3 flechas grises	3 setas cinza
 4 flechas grises	4 setas cinza
 5 flechas grises	5 setas cinza
@@ -2078,6 +2077,25 @@ Los datos se quedan en la hoja y ya no se actualizan	Os dados ficam na planilha 
 Está en otro equipo de la red: no se puede leer desde el libro	Está em outro computador da rede: não pode ser lido pela pasta de trabalho
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	os caminhos dos arquivos vinculados ou de onde vêm os dados ficam: podem dizer nomes de pastas deste computador
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Não foi possível fazer: a planilha continua como estava, mas o que foi feito antes não pode mais ser desfeito
+Gris al 12,5 %	Cinza a 12,5%
+Gris al 25 %	Cinza a 25%
+Gris al 50 %	Cinza a 50%
+Gris al 6,25 %	Cinza a 6,25%
+Gris al 75 %	Cinza a 75%
+Casillas en las celdas	Caixas de seleção nas células
+Quitar las casillas	Remover as caixas de seleção
+Casillas	Caixas de seleção
+Este enlace no se abre por seguridad: la ruta es demasiado larga para enseñarla entera	Este link não é aberto por segurança: o caminho é longo demais para ser mostrado inteiro
+Archivo…	Arquivo…
+Una web (https://…), un correo (ana@…), un archivo o un sitio del libro (#Hoja2!A1).	Um site (https://…), um e-mail (ana@…), um arquivo ou um local da planilha (#Planilha2!A1).
+¿Sobrescribir lo que hay ahí?	Substituir o que está lá?
+Con la hoja protegida, aquí se podrá seguir escribiendo.	Com a planilha protegida, aqui ainda será possível escrever.
+Contraseña (opcional)	Senha (opcional)
+Desprotege antes la hoja: sus rangos editables no se cambian mientras está protegida	Desproteja antes a planilha: os intervalos editáveis não mudam enquanto ela está protegida
+Este rango pide una contraseña	Este intervalo pede uma senha
+Rangos editables de la hoja	Intervalos editáveis da planilha
+con contraseña	com senha
+solo para algunos usuarios	só para alguns usuários
 Quitar del final	Remover do final
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	O LibreOffice não lê o recorte nem os esmaecimentos: lá ele é reproduzido por inteiro.
 Se ha insertado «{}» en la diapositiva {}	“{}” foi inserido no slide {}

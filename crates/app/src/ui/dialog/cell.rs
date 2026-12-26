@@ -186,6 +186,27 @@ impl Content for Note {
     }
 }
 
+impl App {
+    /// The folder of the document, if it has one.
+    fn folder(&self) -> Option<std::path::PathBuf> {
+        let t = self.tabs.get(self.current).filter(|t| !t.path.as_os_str().is_empty())?;
+        std::path::absolute(&t.path).ok()?.parent().map(Into::into)
+    }
+    /// What is stored for a link that has been typed. One to a file that would never be opened is not taken.
+    pub(in super::super) fn link_target(&self, typed: &str) -> Result<String, String> {
+        use crate::file_link::{check, Refusal};
+        let t = ::spreadsheet::links::is_valid_target(typed)?;
+        if ::spreadsheet::links::is_file(&t) {
+            match check(&t, self.folder().as_deref()) {
+                // It can be there another day.
+                Ok(_) | Err(Refusal::Missing | Refusal::NoFolder) => {}
+                Err(e) => return Err(e.message().into()),
+            }
+        }
+        Ok(t)
+    }
+}
+
 impl Content for Hyperlink {
     fn title(&self) -> String {
         trf!("Hipervínculo de {}", name(self.cell))
@@ -197,9 +218,9 @@ impl Content for Hyperlink {
         let rot = |s: &str| Control::Label(s.into());
         let mut f = vec![
             vec![rot("Texto"), Control::TextField { id: 1, width: 360. }],
-            vec![rot("Dirección"), Control::TextField { id: 2, width: 360. }],
+            vec![rot("Dirección"), Control::TextField { id: 2, width: 270. }, Control::Button { id: 21, text: "Archivo…".into() }],
             vec![rot("Ayuda al pasar el ratón"), Control::TextField { id: 3, width: 360. }],
-            vec![Control::Muted("Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).".into())],
+            vec![Control::Muted("Una web (https://…), un correo (ana@…), un archivo o un sitio del libro (#Hoja2!A1).".into())],
             vec![Control::Muted("En la hoja se abre con Ctrl+clic.".into())],
         ];
         if self.existing {
@@ -208,6 +229,9 @@ impl Content for Hyperlink {
         f
     }
     fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
+        if a == Act::Button(21) {
+            app.ask_dialog_file();
+        }
         if a == Act::Button(20) {
             let (sheet, p) = (self.sheet, self.cell);
             if app.edit(|e, w| e.link(&mut w.workbook, sheet, p, None, None)).is_some() {
@@ -217,16 +241,22 @@ impl Content for Hyperlink {
             }
         }
     }
+    fn receive(&mut self, app: &mut App, d: &mut Dialog, x: Box<dyn std::any::Any>) {
+        if let Ok(p) = x.downcast::<std::path::PathBuf>() {
+            d.set(2, &crate::ui::impress::action::file_address(&p, app.folder().as_deref()));
+        }
+    }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let tip: String = d.text(3).trim().chars().take(255).collect();
         if self.existing && d.text(2) == self.target && d.text(1) == self.text && tip == self.tip.trim() {
             return Ok(());
         }
-        let target = ::spreadsheet::links::is_valid_target(d.text(2))?;
+        // Only what is written now: one that came with the document stays, whatever it is.
+        let target = if self.existing && d.text(2) == self.target { self.target.clone() } else { app.link_target(d.text(2))? };
         let t = d.text(1).trim().to_string();
         // With no text, the cell shows the address.
         let text = match (t.is_empty(), self.text.is_empty()) {
-            (true, true) => Some(target.trim_start_matches("mailto:").to_string()),
+            (true, true) => Some(target.trim_start_matches("mailto:").replace("%20", " ")),
             (false, _) if t != self.text => Some(t),
             _ => None,
         };

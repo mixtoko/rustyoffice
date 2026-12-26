@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- The question before opening the file of a link shows the whole path, in as many lines as it takes. A very long one was cut in the middle; if it does not fit now, it is not opened.
 - **RustyWriter: typing in a table of thousands of rows is as quick as in a short one**: only the page of the cell is laid out again, and what follows if the row is taller.
 - **RustyImpress and RustyDraw: the masters have a tab in the ribbon while they are changed**, with a new one, its copy, its name, the designs, the colors, the background and the way out. The menu of a master opens where the pointer is, not at the foot of the window, and the list of New Slide duplicates the one in view.
 - RustyDraw: Dimension Line in the Design tab takes the tool, with the options of the chosen one in its list; it only opened the options. The gallery is in view in the Insert tab.
@@ -110,6 +111,17 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyCalc: dates are filtered by year, month and day**, in a tree with a box for each one, and with the filters for today, this week, last month, this year and the like. Those
+  are kept in the file as Excel does, and Reapply Filter brings them up to date. The status bar says how many of the rows are shown.
+- **RustyCalc: checkboxes in the cells, as those of Excel 365** (Insert > Checkboxes in Cells): a click or the space bar ticks them, one or all the selected ones; for the formulas they
+  are TRUE and FALSE. In ODS, which has none, those values are what stays, and it is said.
+- **RustyCalc: the pictures that are the content of a cell are seen**, and go with it when it is copied, sorted or moved. They were a `#VALUE!`. In ODS they go over their cell.
+- **RustyCalc: patterns and gradients in the cells**: they are seen as they are, and the Fill page of Format Cells makes them. In ODS they are still one similar color.
+- **RustyCalc: links to files**, typed or chosen, in cells and in the text of shapes. Only documents, pictures, sound and video of this computer are opened, and always after asking; a
+  link to a program is not even made. The relative ones are right in ODS too.
+- **RustyCalc: in Text to Columns each column can be text, a date with its parts in some order, or left out**, and the result can go to another place.
+- **RustyCalc: editable ranges of a protected sheet** (Tools > Editable Ranges): made, changed and removed, with a password of their own or without it. Writing in one with a password asks
+  for it.
 - **RustyWriter: find and replace goes from one paragraph to the next**: `^p`, `^l` and `^t` as in Word, and with regular expressions `\n`, `$` and `^$` as in LibreOffice. It
   takes out the empty paragraphs and joins the lines pasted from a PDF. The first paragraph gives its format, and with the changes tracked each end is one of them.
 - **RustyImpress: the part of a video or a sound that plays is chosen in its options** (Audio or Video Playback…): from when to when, and how long it takes to come and to go. It is saved in PPTX as

@@ -499,7 +499,6 @@ No se ha llegado a una solución tras muchos intentos	Não se chegou a uma solu�
 No se ha encontrado ningún valor que dé ese resultado	Não se encontrou nenhum valor que dê esse resultado
 Escribe a dónde lleva el enlace	Escreva para onde leva a ligação
 Escribe la celda o el nombre al que lleva	Escreva a célula ou o nome para onde leva
-Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Só são admitidas ligações web (http, https), de e-mail (mailto) ou a um sítio do livro (#Folha!A1)
 Un CSV no guarda enlaces: guárdalo como Excel	Um CSV não guarda ligações: guarde-o como Excel
 Escribe un nombre	Escreva um nome
 Un nombre admite como mucho 255 caracteres	Um nome admite no máximo 255 carateres
@@ -1352,3 +1351,13 @@ Hay otra columna con un filtro especial (por icono…) que aquí no se sabe apli
 Esa hoja ya no existe	Essa folha já não existe
 Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Os filtros como «este mês» ou «acima da média» são guardados em ODS com as datas ou a média de agora.
 Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	Os filtros por um mês ou um trimestre de qualquer ano não são guardados em ODS: as linhas continuam ocultas.
+Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO.	As caixas de verificação das células são guardadas em ODS como VERDADEIRO ou FALSO.
+Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.	As imagens que são o conteúdo de uma célula são guardadas em ODS por cima dela.
+No hay casillas	Não há caixas de verificação
+Un CSV no guarda casillas: guárdalo como Excel	Um CSV não guarda caixas de verificação: guarde-o como Excel
+casillas no válidas	caixas de verificação inválidas
+Escribe un rango, como A1:C10	Escreva um intervalo, como A1:C10
+Ese nombre no vale	Esse nome não é válido
+Son demasiados rangos	São demasiados intervalos
+Ya hay un rango con ese nombre	Já existe um intervalo com esse nome
+Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Só são admitidas ligações web (http, https), de e-mail (mailto), para um ficheiro ou para um local do livro (#Folha!A1)

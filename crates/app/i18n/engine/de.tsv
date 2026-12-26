@@ -499,7 +499,6 @@ No se ha llegado a una solución tras muchos intentos	Nach vielen Versuchen wurd
 No se ha encontrado ningún valor que dé ese resultado	Es wurde kein Wert gefunden, der dieses Ergebnis liefert
 Escribe a dónde lleva el enlace	Geben Sie das Ziel des Links ein
 Escribe la celda o el nombre al que lleva	Geben Sie die Zelle oder den Namen ein, auf die bzw. den der Link zeigt
-Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Nur Weblinks (http, https), E-Mail-Links (mailto) oder Links auf eine Stelle der Arbeitsmappe (#Tabelle!A1) sind erlaubt
 Un CSV no guarda enlaces: guárdalo como Excel	Eine CSV-Datei speichert keine Links: Speichern Sie sie als Excel-Datei
 Escribe un nombre	Geben Sie einen Namen ein
 Un nombre admite como mucho 255 caracteres	Ein Name darf höchstens 255 Zeichen lang sein
@@ -1352,3 +1351,13 @@ Hay otra columna con un filtro especial (por icono…) que aquí no se sabe apli
 Esa hoja ya no existe	Dieses Blatt gibt es nicht mehr
 Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Filter wie „dieser Monat“ oder „über dem Durchschnitt“ werden in ODS mit den jetzigen Daten oder dem jetzigen Durchschnitt gespeichert.
 Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	Filter nach einem Monat oder Quartal eines beliebigen Jahres werden in ODS nicht gespeichert: die Zeilen bleiben ausgeblendet.
+Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO.	Die Kontrollkästchen in Zellen werden in ODS als WAHR oder FALSCH gespeichert.
+Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.	Bilder, die der Inhalt einer Zelle sind, werden in ODS über ihr gespeichert.
+No hay casillas	Es gibt keine Kontrollkästchen
+Un CSV no guarda casillas: guárdalo como Excel	Eine CSV-Datei speichert keine Kontrollkästchen: Speichern Sie sie als Excel
+casillas no válidas	ungültige Kontrollkästchen
+Escribe un rango, como A1:C10	Geben Sie einen Bereich ein, z. B. A1:C10
+Ese nombre no vale	Dieser Name ist ungültig
+Son demasiados rangos	Es sind zu viele Bereiche
+Ya hay un rango con ese nombre	Es gibt bereits einen Bereich mit diesem Namen
+Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Nur Links ins Web (http, https), zu E-Mails (mailto), zu einer Datei oder zu einer Stelle der Arbeitsmappe (#Tabelle!A1) sind erlaubt

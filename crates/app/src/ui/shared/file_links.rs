@@ -12,23 +12,34 @@ struct Ask {
 
 /// Letters that fit in a line, however wide.
 const LINE: usize = 40;
-/// Lines of the folder at most.
-const LINES: usize = 6;
+/// Lines of the name and of the folder at most.
+const LINES: (usize, usize) = (7, 12);
 
-/// The name of the file alone, and then its folder. What does not fit is taken from the middle:
-/// the beginning and the end are what says where it leads and what it is.
-pub(in crate::ui) fn lines(p: &Path) -> (String, Vec<String>) {
+/// The name of the file alone, and then its folder, whole: nobody can say yes to what is not seen. `None` if it
+/// does not fit, and then it is not opened.
+pub(in crate::ui) fn lines(p: &Path) -> Option<(Vec<String>, Vec<String>)> {
+    let clean = |s: String, most: usize| {
+        let v: Vec<char> = s.chars().map(|c| if file_link::is_hidden_mark(c) { '?' } else { c }).collect();
+        (v.len() <= most * LINE).then(|| v.chunks(LINE).map(|c| c.iter().collect()).collect())
+    };
+    Some((clean(p.file_name()?.to_string_lossy().into_owned(), LINES.0)?, clean(p.parent()?.display().to_string(), LINES.1)?))
+}
+/// The same in one line each, for what only lists files: what does not fit is taken from the middle.
+pub(in crate::ui) fn brief(p: &Path) -> (String, String) {
     let clean = |s: String, max: usize| {
         let v: Vec<char> = s.chars().map(|c| if file_link::is_hidden_mark(c) { '?' } else { c }).collect();
         if v.len() <= max {
-            return v;
+            return v.into_iter().collect::<String>();
         }
         let half = (max - 1) / 2;
-        [&v[..max - 1 - half], &['…'], &v[v.len() - half..]].concat()
+        v[..max - 1 - half].iter().chain(&['…']).chain(&v[v.len() - half..]).collect()
     };
-    let name = clean(p.file_name().unwrap_or_default().to_string_lossy().into_owned(), LINE);
-    let folder = clean(p.parent().map(|d| d.display().to_string()).unwrap_or_default(), LINE * LINES);
-    (name.into_iter().collect(), folder.chunks(LINE).map(|c| c.iter().collect()).collect())
+    (clean(p.file_name().unwrap_or_default().to_string_lossy().into_owned(), LINE), clean(p.parent().map(|d| d.display().to_string()).unwrap_or_default(), LINE * 6))
+}
+/// The file of a link to ask about, or why it is not opened.
+pub(in crate::ui) fn to_ask(target: &str, base: Option<&Path>) -> Result<PathBuf, file_link::Refusal> {
+    let f = file_link::check(target, base)?;
+    if lines(&f).is_none() { Err(file_link::Refusal::Long) } else { Ok(f) }
 }
 impl Content for Ask {
     fn title(&self) -> String {
@@ -38,8 +49,8 @@ impl Content for Ask {
         580.
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        let (name, folder) = lines(&self.file);
-        let mut v = vec![vec![Control::Label(name)]];
+        let (name, folder) = lines(&self.file).unwrap_or_default();
+        let mut v: Vec<Vec<Control>> = name.into_iter().map(|l| vec![Control::Label(l)]).collect();
         v.extend(folder.into_iter().map(|l| vec![Control::Muted(l)]));
         v.push(vec![Control::Muted("El enlace del documento lleva a este archivo de tu equipo.".into())]);
         v.push(vec![Control::Muted("Ábrelo solo si te fías de quien te ha dado el documento.".into())]);
@@ -64,7 +75,7 @@ impl App {
     pub(in crate::ui) fn ask_file_link(&mut self, target: &str) {
         let Some(t) = self.tabs.get(self.current) else { return };
         let base = (!t.path.as_os_str().is_empty()).then(|| std::path::absolute(&t.path).ok()).flatten().and_then(|p| p.parent().map(Path::to_path_buf));
-        match file_link::check(target, base.as_deref()) {
+        match to_ask(target, base.as_deref()) {
             Ok(file) => self.open_dialog(Box::new(Ask { file, target: target.into(), base }), vec![], 0),
             Err(e) => self.notify(e.message()),
         }
@@ -124,12 +135,14 @@ mod tests {
         assert_eq!((b.app.tabs.len(), b.app.tabs[1].path.ends_with("b.csv")), (2, true));
     }
     #[test]
-    fn the_name_is_always_seen() {
-        let (n, f) = lines(Path::new(&format!("/a/{}b/factura.pdf", "carpeta larga/".repeat(300))));
-        assert_eq!(n, "factura.pdf");
-        assert!(f.len() == LINES && f[0].starts_with("/a/carpeta") && f[LINES - 1].ends_with("larga/b") && f.concat().contains('…'), "{f:?}");
-        let (n, f) = lines(Path::new(&format!("/a/uno{}.exe.pdf", " ".repeat(200))));
-        assert!(n.chars().count() == LINE && n.starts_with("uno") && n.ends_with(".exe.pdf") && n.contains('…'), "{n}");
-        assert_eq!(f, ["/a"]);
+    fn the_whole_path_is_seen() {
+        let path = format!("/a/{}b/uno{}.exe.pdf", "carpeta larga/".repeat(30), " ".repeat(200));
+        let (n, f) = lines(Path::new(&path)).unwrap();
+        assert_eq!(format!("{}/{}", f.concat(), n.concat()), path);
+        assert!(n.iter().chain(&f).all(|l| l.chars().count() <= LINE));
+        assert_eq!(lines(Path::new("/a/fac\u{202e}tura.pdf")).unwrap().0, ["fac?tura.pdf"]);
+        // Too long to be seen.
+        assert_eq!(lines(Path::new(&format!("/{}b/a.pdf", "carpeta larga/".repeat(40)))), None);
+        assert_eq!(lines(Path::new(&format!("/{}.pdf", "a".repeat(LINE * LINES.0)))), None);
     }
 }

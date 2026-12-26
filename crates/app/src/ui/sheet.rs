@@ -156,6 +156,9 @@ impl App {
         let Some(v) = self.sheet_view() else { return false };
         let Some(h) = v.sheet() else { return false };
         if !v.workbook.is_open(&h, pos.0, pos.1) {
+            if self.ask_range_key(sheet, pos) {
+                return false;
+            }
             self.notify("La hoja está protegida: esta celda no se puede cambiar");
             return false;
         }
@@ -734,7 +737,7 @@ impl App {
             Action::Backspace => {
                 let ranges = self.ranges();
                 let cells = self.cells_in(&ranges);
-                self.edit_group_apart(cells, move |e, l, i| if ranges.len() > 1 { e.delete_many(l, i, &ranges) } else { e.delete(l, i, r) }, |_, _| ());
+                self.edit_group_apart(cells, move |e, l, i| if e.delete_checkboxes(l, i, &ranges)? { Ok(()) } else if ranges.len() > 1 { e.delete_many(l, i, &ranges) } else { e.delete(l, i, r) }, |_, _| ());
             }
             Action::Rows(d) | Action::Columns(d) => {
                 let rows = matches!(a, Action::Rows(_));
@@ -881,6 +884,12 @@ impl App {
             Key::Tab if !m.shift && !m.ctrl && !m.alt && self.tab_in_cells() => {}
             Key::Enter | Key::Tab if (r.f0, r.c0) != (r.f1, r.c1) => return false,
             Key::Char(x) if !m.ctrl && !m.alt => {
+                if x == ' ' && !m.shift {
+                    let v = self.ranges();
+                    if self.tick(v) {
+                        return true;
+                    }
+                }
                 let t: String = text.unwrap_or("").chars().filter(|c| !c.is_control()).collect();
                 let t = if t.is_empty() && x == ' ' { " ".into() } else { t };
                 if t.is_empty() {

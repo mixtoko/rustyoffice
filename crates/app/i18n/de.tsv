@@ -219,7 +219,6 @@ Ocultar comentario	Kommentar ausblenden
 Quitar el hipervínculo	Hyperlink entfernen
 Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Eingabe beginnt eine neue Zeile, Strg+Eingabe übernimmt. Ohne Text wird er gelöscht.
 Texto       	Text          
-Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Eine Website (https://…), eine E-Mail (ana@…) oder eine Stelle im Tabellendokument (#Tabelle2!A1).
 # Conditional formatting
 2 colores	2 Farben
 3 banderas	3 Flaggen
@@ -5832,6 +5831,59 @@ Por debajo de la media	Unter dem Durchschnitt
 Por encima de la media	Über dem Durchschnitt
 Trimestre {} de cualquier año	{}. Quartal eines beliebigen Jahres
 {} de cualquier año	{} eines beliebigen Jahres
+Color de la trama	Musterfarbe
+Cruces finas	Dünnes Diagonalkreuz
+Cruces gruesas	Dickes Diagonalkreuz
+Cuadros	Karos
+De abajo arriba	Von unten nach oben
+De arriba abajo	Von oben nach unten
+Desde el centro	Aus der Mitte
+Desde la esquina inferior derecha	Aus der rechten unteren Ecke
+Desde la esquina superior derecha	Aus der rechten oberen Ecke
+Desde la esquina superior izquierda	Aus der linken oberen Ecke
+Diagonal hacia abajo	Diagonal nach unten
+Diagonal hacia arriba	Diagonal nach oben
+El que tiene	Wie vorhanden
+Franjas hacia abajo	Streifen nach unten
+Franjas hacia arriba	Streifen nach oben
+Franjas horizontales	Waagerechte Streifen
+Franjas verticales	Senkrechte Streifen
+Gris al 12,5 %	12,5 % Grau
+Gris al 25 %	25 % Grau
+Gris al 50 %	50 % Grau
+Gris al 6,25 %	6,25 % Grau
+Gris al 75 %	75 % Grau
+Líneas hacia abajo	Linien nach unten
+Líneas hacia arriba	Linien nach oben
+Sentido	Verlauf
+Un solo color	Einfarbig
+Último color	Letzte Farbe
+Casillas en las celdas	Kontrollkästchen in Zellen
+Quitar las casillas	Kontrollkästchen entfernen
+Casillas	Kontrollkästchen
+Este enlace no se abre por seguridad: la ruta es demasiado larga para enseñarla entera	Dieser Link wird aus Sicherheitsgründen nicht geöffnet: Der Pfad ist zu lang, um ganz angezeigt zu werden
+Archivo…	Datei…
+Una web (https://…), un correo (ana@…), un archivo o un sitio del libro (#Hoja2!A1).	Eine Website (https://…), eine E-Mail (ana@…), eine Datei oder eine Stelle der Tabelle (#Tabelle2!A1).
+Escribe la celda donde empieza el resultado, como C1	Geben Sie die Zelle ein, in der das Ergebnis beginnt, z. B. C1
+Fecha (año, mes, día)	Datum (Jahr, Monat, Tag)
+Fecha (día, mes, año)	Datum (Tag, Monat, Jahr)
+Fecha (mes, día, año)	Datum (Monat, Tag, Jahr)
+No importar	Nicht importieren
+Poner el resultado en	Ergebnis einfügen in
+¿Sobrescribir lo que hay ahí?	Überschreiben, was dort steht?
+Cambiar rango	Bereich ändern
+Con la hoja protegida, aquí se podrá seguir escribiendo.	Bei geschütztem Blatt kann hier weiterhin geschrieben werden.
+Contraseña (opcional)	Passwort (optional)
+Desprotege antes la hoja: sus rangos editables no se cambian mientras está protegida	Heben Sie zuerst den Blattschutz auf: Bearbeitbare Bereiche lassen sich bei geschütztem Blatt nicht ändern
+Escribe un rango, como A1:C10	Geben Sie einen Bereich ein, z. B. A1:C10
+Este rango pide una contraseña	Dieser Bereich verlangt ein Passwort
+Rangos editables de la hoja	Bearbeitbare Bereiche des Blatts
+Rango{}	Bereich{}
+Ya hay un rango con ese nombre	Es gibt bereits einen Bereich mit diesem Namen
+Ya se puede escribir en este rango	In diesen Bereich kann jetzt geschrieben werden
+con contraseña	mit Passwort
+solo para algunos usuarios	nur für einige Benutzer
+Rangos editables…	Bearbeitbare Bereiche…
 Dura {}	Dauert {}
 Quitar del final	Am Ende entfernen
 Aparece en	Einblenden

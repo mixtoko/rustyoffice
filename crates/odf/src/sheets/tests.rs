@@ -943,6 +943,62 @@ fn filters_by_date() {
     assert!(seen == [7] && w.len() == 1 && w[0].contains("con las fechas"), "{w:?}");
 }
 
+/// ODS has one colour in a cell: the one halfway.
+#[test]
+fn gradients_are_one_colour() {
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+    let f = spreadsheet::styles::Fancy::Gradient { degrees: 90., from: None, stops: vec![(0., 0xFFFFFF), (1., 0x204060)] };
+    e.style(&mut l, 0, spreadsheet::Range::single(0, 0), &|_, _| vec![spreadsheet::Restyle::Fancy(f.clone())]).unwrap();
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    assert!(o.warnings.iter().any(|w| w.contains("degradados")));
+    let m = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+    assert_eq!(m.styles.style(m.sheets[0].style(0, 0)).fill, Some(0x90A0B0));
+}
+
+/// In ODF the document counts as a folder: what is beside it is one step up.
+#[test]
+fn links_to_files() {
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+    let links = ["a%20b/x.pdf", "../y.ods", "file:///casa/z.pdf", "https://example.org/a"];
+    for (f, t) in links.iter().enumerate() {
+        e.link(&mut l, 0, (f as u32, 0), Some(t.to_string()), Some("x".into())).unwrap();
+    }
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    let x = String::from_utf8(Package::from_bytes(o.bytes.clone()).unwrap().part("content.xml").unwrap()).unwrap();
+    for t in ["../a%20b/x.pdf", "../../y.ods", "file:///casa/z.pdf", "https://example.org/a"] {
+        assert!(x.contains(&format!("xlink:href=\"{t}\"")), "{t}: {x}");
+    }
+    let m = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+    assert_eq!((0..4).map(|f| m.sheets[0].link_at(f, 0).unwrap().target.clone()).collect::<Vec<_>>(), links);
+}
+
+#[path = "../../../spreadsheet/src/cell_pictures_example.rs"]
+mod cell_picture;
+
+/// A checkbox is its value, and the picture of a cell goes over it.
+#[test]
+fn checkboxes_and_pictures_in_cells() {
+    let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
+    png.extend([0, 0, 0, 200, 0, 0, 0, 100, 8, 2, 0, 0, 0]);
+    let b = cell_picture::put(spreadsheet::blank::template("H"), &png, "<rv s=\"0\"><v>0</v><v>5</v><v>un gato</v></rv>");
+    let mut l = workbook(&b);
+    let mut e = spreadsheet::edit::Editor::new(b, false).unwrap();
+    let r = spreadsheet::Range { f0: 5, c0: 0, f1: 5, c1: 0 };
+    e.set_checkboxes(&mut l, 0, &[r], true).unwrap();
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    assert_eq!(o.warnings, ["Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.", "Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO."]);
+    let m = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+    let h = &m.sheets[0];
+    assert_eq!([(1, 1), (2, 1), (5, 0)].map(|(f, c)| m.visible(h, f, c)), ["", "#¡VALOR!", "FALSO"]);
+    let [x] = &h.objects[..] else { panic!("{:?}", h.objects.len()) };
+    let spreadsheet::Anchor::TwoCell(a, z) = &x.anchor else { panic!("{:?}", x.anchor) };
+    assert_eq!((a.row, a.col, z.row, z.col), (1, 1, 1, 1));
+}
+
 /// Conditions of several columns joined by OR, which a filter of Excel cannot say, in a sheet and in a table.
 #[test]
 fn filters_joined_by_or() {

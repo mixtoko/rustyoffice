@@ -499,7 +499,6 @@ No se ha llegado a una solución tras muchos intentos	Aucune solution n'a été 
 No se ha encontrado ningún valor que dé ese resultado	Aucune valeur donnant ce résultat n'a été trouvée
 Escribe a dónde lleva el enlace	Saisissez la destination du lien
 Escribe la celda o el nombre al que lleva	Saisissez la cellule ou le nom de destination
-Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Seuls les liens web (http, https), e-mail (mailto) ou vers un emplacement du classeur (#Feuille!A1) sont autorisés
 Un CSV no guarda enlaces: guárdalo como Excel	Un CSV n'enregistre pas les liens : enregistrez-le au format Excel
 Escribe un nombre	Saisissez un nom
 Un nombre admite como mucho 255 caracteres	Un nom peut contenir au plus 255 caractères
@@ -1352,3 +1351,13 @@ Hay otra columna con un filtro especial (por icono…) que aquí no se sabe apli
 Esa hoja ya no existe	Cette feuille n’existe plus
 Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Les filtres comme « ce mois-ci » ou « au-dessus de la moyenne » sont enregistrés en ODS avec les dates ou la moyenne du moment.
 Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	Les filtres par mois ou trimestre de n’importe quelle année ne sont pas enregistrés en ODS : les lignes restent masquées.
+Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO.	Les cases à cocher des cellules sont enregistrées en ODS comme VRAI ou FAUX.
+Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.	Les images qui sont le contenu d'une cellule sont enregistrées en ODS par-dessus celle-ci.
+No hay casillas	Il n'y a pas de cases à cocher
+Un CSV no guarda casillas: guárdalo como Excel	Un CSV ne conserve pas les cases à cocher : enregistrez-le au format Excel
+casillas no válidas	cases à cocher non valides
+Escribe un rango, como A1:C10	Saisissez une plage, comme A1:C10
+Ese nombre no vale	Ce nom n'est pas valide
+Son demasiados rangos	Il y a trop de plages
+Ya hay un rango con ese nombre	Il existe déjà une plage de ce nom
+Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Seuls les liens web (http, https), e-mail (mailto), vers un fichier ou vers un emplacement du classeur (#Feuille!A1) sont autorisés

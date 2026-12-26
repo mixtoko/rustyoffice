@@ -26,6 +26,8 @@ pub(in super::super) enum More {
     Notes(Option<bool>),
     /// Selects what its validation would not let in.
     Invalid,
+    /// Checkboxes in the cells: put, or taken away.
+    Checkboxes(bool),
     /// Asks for a workbook to insert its sheets.
     FromFile,
     /// The list of names to insert, and the one with that position.
@@ -136,6 +138,11 @@ impl App {
             More::Notes(show) => {
                 self.edit(|e, w| e.all_notes(&mut w.workbook, i, show));
             }
+            More::Checkboxes(on) => {
+                let v = self.ranges();
+                let cells = self.cells_in(&v).saturating_mul(3);
+                self.edit_apart(cells, move |e, l| e.set_checkboxes(l, i, &v, on), |_, _| ());
+            }
             More::Clear => self.open_clear(i),
             More::Random => self.open_random(i),
             More::Titles => self.open_titles(i, r),
@@ -169,6 +176,23 @@ impl App {
         }
         c.field.insert(&n);
         self.mark();
+    }
+    /// Space or a click: ticks the boxes of those ranges, or takes away their ticks. `false`: there are none.
+    pub(super) fn tick(&mut self, v: Vec<Range>) -> bool {
+        let any = matches!(self.view(), Some(View::Sheet(w)) if w.workbook.has_checkboxes(w.idx, &v));
+        if any && self.can_edit() {
+            let Some(i) = self.sheet_view().map(|w| w.idx) else { return true };
+            let cells = self.cells_in(&v);
+            self.edit_apart(cells, move |e, l| e.tick(l, i, &v), |_, _| ());
+        }
+        any
+    }
+    /// The checkbox under the pointer.
+    pub(super) fn press_checkbox(&mut self, x: f32, y: f32) -> bool {
+        let Some(v) = self.sheet_view() else { return false };
+        let Some((f, c)) = v.checkbox_at(x, y) else { return false };
+        v.press(x, y, false);
+        self.tick(vec![Range::single(f, c)])
     }
     fn select_invalid(&mut self) {
         let Some(v) = self.sheet_view() else { return };

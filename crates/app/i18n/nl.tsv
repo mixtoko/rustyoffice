@@ -212,7 +212,6 @@ Ocultar comentario	Opmerking verbergen
 Quitar el hipervínculo	Hyperlink verwijderen
 Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Enter begint een nieuwe regel en Ctrl+Enter accepteert. Zonder tekst wordt het verwijderd.
 Texto       	Tekst    
-Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Een website (https://…), een e-mailadres (ana@…) of een plaats in de werkmap (#Blad2!A1).
 2 colores	2 kleuren
 3 banderas	3 vlaggen
 3 colores	3 kleuren
@@ -5768,6 +5767,59 @@ Por debajo de la media	Onder het gemiddelde
 Por encima de la media	Boven het gemiddelde
 Trimestre {} de cualquier año	Kwartaal {} van elk jaar
 {} de cualquier año	{} van elk jaar
+Color de la trama	Patroonkleur
+Cruces finas	Dunne kruisarcering
+Cruces gruesas	Dikke kruisarcering
+Cuadros	Ruiten
+De abajo arriba	Van onder naar boven
+De arriba abajo	Van boven naar onder
+Desde el centro	Vanuit het midden
+Desde la esquina inferior derecha	Vanuit de hoek rechtsonder
+Desde la esquina superior derecha	Vanuit de hoek rechtsboven
+Desde la esquina superior izquierda	Vanuit de hoek linksboven
+Diagonal hacia abajo	Diagonaal omlaag
+Diagonal hacia arriba	Diagonaal omhoog
+El que tiene	Zoals het is
+Franjas hacia abajo	Strepen omlaag
+Franjas hacia arriba	Strepen omhoog
+Franjas horizontales	Horizontale strepen
+Franjas verticales	Verticale strepen
+Gris al 12,5 %	12,5% grijs
+Gris al 25 %	25% grijs
+Gris al 50 %	50% grijs
+Gris al 6,25 %	6,25% grijs
+Gris al 75 %	75% grijs
+Líneas hacia abajo	Lijnen omlaag
+Líneas hacia arriba	Lijnen omhoog
+Sentido	Richting
+Un solo color	Eén kleur
+Último color	Laatste kleur
+Casillas en las celdas	Selectievakjes in cellen
+Quitar las casillas	Selectievakjes verwijderen
+Casillas	Selectievakjes
+Este enlace no se abre por seguridad: la ruta es demasiado larga para enseñarla entera	Deze koppeling wordt voor de veiligheid niet geopend: het pad is te lang om helemaal te tonen
+Archivo…	Bestand…
+Una web (https://…), un correo (ana@…), un archivo o un sitio del libro (#Hoja2!A1).	Een website (https://…), een e-mail (ana@…), een bestand of een plek in de werkmap (#Blad2!A1).
+Escribe la celda donde empieza el resultado, como C1	Typ de cel waar het resultaat begint, zoals C1
+Fecha (año, mes, día)	Datum (jaar, maand, dag)
+Fecha (día, mes, año)	Datum (dag, maand, jaar)
+Fecha (mes, día, año)	Datum (maand, dag, jaar)
+No importar	Niet importeren
+Poner el resultado en	Resultaat plaatsen in
+¿Sobrescribir lo que hay ahí?	Overschrijven wat daar staat?
+Cambiar rango	Bereik wijzigen
+Con la hoja protegida, aquí se podrá seguir escribiendo.	Als het blad beveiligd is, kan hier nog worden geschreven.
+Contraseña (opcional)	Wachtwoord (optioneel)
+Desprotege antes la hoja: sus rangos editables no se cambian mientras está protegida	Hef eerst de beveiliging van het blad op: de bewerkbare bereiken veranderen niet zolang het beveiligd is
+Escribe un rango, como A1:C10	Typ een bereik, zoals A1:C10
+Este rango pide una contraseña	Dit bereik vraagt om een wachtwoord
+Rangos editables de la hoja	Bewerkbare bereiken van het blad
+Rango{}	Bereik{}
+Ya hay un rango con ese nombre	Er is al een bereik met die naam
+Ya se puede escribir en este rango	In dit bereik kan nu worden geschreven
+con contraseña	met wachtwoord
+solo para algunos usuarios	alleen voor sommige gebruikers
+Rangos editables…	Bewerkbare bereiken…
 Dura {}	Duurt {}
 Quitar del final	Aan het eind weglaten
 Aparece en	Infaden

@@ -2764,7 +2764,7 @@ impl App {
                         c
                     } else if v.on_handle(x, y) {
                         Cursor::Crosshair
-                    } else if v.link_at(x, y).is_some() || v.on_edge(x, y) {
+                    } else if v.link_at(x, y).is_some() || v.on_edge(x, y) || v.checkbox_at(x, y).is_some() {
                         Cursor::Hand
                     } else {
                         Cursor::Cell
@@ -3015,6 +3015,9 @@ impl App {
                 }
                 if let Some(a) = self.grab(x, y, times) {
                     self.dnd = a;
+                    return None;
+                }
+                if m == Mods::default() && self.press_checkbox(x, y) {
                     return None;
                 }
                 if let Some(a) = self.grab_cells(x, y, m, times) {
@@ -3757,6 +3760,10 @@ mod draw_over_tests;
 mod calc_tests;
 #[cfg(test)]
 mod cells_tests;
+#[cfg(test)]
+mod in_cell_tests;
+#[cfg(test)]
+mod links_and_ranges_tests;
 #[cfg(test)]
 mod calc_more_tests;
 #[cfg(test)]
