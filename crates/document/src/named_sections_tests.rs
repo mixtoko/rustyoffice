@@ -251,3 +251,21 @@ fn filled_from_its_file() {
     }
     Editor::new(e.bytes().unwrap()).unwrap();
 }
+
+/// Thousands of sections that change at once, as a file made to be slow can have.
+#[test]
+fn many_that_a_condition_hides() {
+    let one = |k: usize| {
+        let s = NamedSection { condition: Some("ooow:1".into()), ..named(&format!("S{k}"), false, false) };
+        format!("<w:sdt>{}<w:sdtContent>{}</w:sdtContent></w:sdt>", s.properties(k as u32 + 1), p("x"))
+    };
+    let mut e = editor_with(&((0..6_000).map(one).collect::<String>() + &p("end")));
+    assert_eq!(e.named_sections().len(), 6_000);
+    let t = testdir::CpuTimer::start();
+    let s = at(&e, "end");
+    e.work_out_sections((s, s)).unwrap();
+    assert!(t.elapsed().as_secs_f64() < 10., "{:?}", t.elapsed());
+    assert_eq!(texts(&e), ["end"]);
+    assert!(e.undo(false).is_some() && e.undo(false).is_none());
+    assert_eq!(texts(&e).len(), 6_001);
+}

@@ -85,13 +85,8 @@ impl Editor {
 
     /// The sections there are, in order.
     pub fn named_sections(&self) -> Vec<NamedSection> {
-        let mut v: Vec<NamedSection> = vec![];
-        for s in &self.doc.named_sections {
-            if !v.iter().any(|x| x.name == s.section.name) {
-                v.push(s.section.clone());
-            }
-        }
-        v
+        let mut seen = HashSet::new();
+        self.doc.named_sections.iter().filter(|s| seen.insert(s.section.name.as_str())).map(|s| s.section.clone()).collect()
     }
     /// The innermost section a paragraph is in.
     pub fn named_section_at(&self, p: u32) -> Option<NamedSection> {
@@ -263,14 +258,21 @@ impl Editor {
         if parts.iter().all(|x| x.1 == s) {
             return Ok(sel);
         }
+        self.put_sections(sel, parts.into_iter().map(|(id, before)| (id, (before.hidden, s.clone()))).collect())
+    }
+    /// Changes all these at once, each with whether it was hidden: one by one, the whole document would be
+    /// gone over for each of them.
+    fn put_sections(&mut self, sel: Selection, parts: Vec<(u32, (bool, NamedSection))>) -> R<Selection> {
         self.section_step(sel, |e| {
-            let hidden: HashMap<u32, bool> = parts.iter().map(|(id, before)| (*id, before.hidden)).collect();
+            let ids: Vec<u32> = parts.iter().map(|x| x.0).collect();
+            let said: HashMap<u32, (bool, NamedSection)> = parts.into_iter().collect();
             let mut id = e.free_control_id();
-            e.replace_parts(parts.iter().map(|x| x.0), |e, mut x| {
+            e.replace_parts(ids.into_iter(), |e, mut x| {
                 let k = x.children.iter().position(|h| matches!(h, Child::E(y) if y.is("sdtPr"))).ok_or("esa sección ya no está")?;
-                x.children[k] = Child::E(e.section_properties(&s, id));
+                let (was, s) = said.get(&x.id).ok_or("esa sección ya no está")?;
+                x.children[k] = Child::E(e.section_properties(s, id));
                 id += 1;
-                if hidden.get(&x.id) != Some(&s.hidden) {
+                if *was != s.hidden {
                     if let Some(c) = x.child_mut("sdtContent") {
                         c.elems_mut().for_each(|x| hide_text(x, s.hidden));
                         e.number_new(c);
@@ -328,11 +330,15 @@ impl Editor {
             return Ok(sel);
         }
         let d = FieldData { custom: self.custom_data().into(), ..Default::default() };
-        let wrong: Vec<NamedSection> = self.named_sections().into_iter().filter_map(|s| {
+        let wrong: HashMap<String, NamedSection> = self.named_sections().into_iter().filter_map(|s| {
             let hidden = self.holds(s.condition.as_deref()?, &d)?;
-            (hidden != s.hidden).then_some(NamedSection { hidden, ..s })
+            (hidden != s.hidden).then(|| (s.name.clone(), NamedSection { hidden, ..s }))
         }).collect();
-        self.as_one(|e| wrong.into_iter().try_fold(sel, |at, s| e.change_named_section(at, &s.name.clone(), &s)))
+        if wrong.is_empty() {
+            return Ok(sel);
+        }
+        let parts = self.doc.named_sections.iter().filter_map(|x| Some((x.id, (x.section.hidden, wrong.get(&x.section.name)?.clone())))).collect();
+        self.put_sections(sel, parts)
     }
     /// Puts in a linked section what its file has, read by `compare::run`: what it had goes away.
     pub fn fill_section(&mut self, sel: Selection, name: &str, p: Patch) -> R<Selection> {
