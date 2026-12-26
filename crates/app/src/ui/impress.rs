@@ -18,6 +18,8 @@ mod sorter;
 pub(super) mod deck;
 pub(super) mod previews;
 pub(super) mod object_pane;
+pub(super) mod side_panel;
+mod object_styles;
 pub(super) mod pdf_form;
 mod shape_search;
 pub(super) mod redact;
@@ -54,6 +56,7 @@ mod mouse;
 mod svg;
 mod stroke;
 mod clip;
+pub(super) mod paste_special;
 pub(super) mod objects;
 mod object_format;
 mod crop;
@@ -306,6 +309,7 @@ pub struct SlidesView {
     hidden_items: Vec<bool>,
     read_sections: Vec<(usize, String)>,
     read_scale: ooxml::drawing_scale::Scale,
+    read_margins: [f32; 4],
     notes: Vec<presentation::Notes>,
     read_notes_page: presentation::NotesPage,
     read_comments: Vec<Arc<Vec<presentation::edit::Comment>>>,
@@ -349,6 +353,7 @@ impl SlidesView {
             hidden_items: p.hidden_items,
             read_sections: p.sections,
             read_scale: p.scale,
+            read_margins: p.margins,
             notes: p.notes,
             read_notes_page: p.notes_page,
             read_comments: p.comments,
@@ -379,7 +384,7 @@ impl SlidesView {
         }
     }
     pub fn fresh(e: Editor) -> SlidesView {
-        let mut v = Self::from_read(presentation::Presentation { scale: Default::default(), pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] });
+        let mut v = Self::from_read(presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] });
         v.editor = Some(e);
         v
     }
@@ -1069,7 +1074,8 @@ impl App {
             return self.op_extra(x);
         }
         if o == Op::ExportPng {
-            return self.request_image(false);
+            self.open_image_dialog(false);
+            return None;
         }
         if self.extra_op(o) {
             return None;
@@ -1106,11 +1112,14 @@ impl App {
                     op("Delante de un objeto…", "", obj(OpO::Beside(true))),
                     op("Detrás de un objeto…", "", obj(OpO::Beside(false))),
                     op("Invertir el orden", "", Action::Impress(Op::Drawing(OpD::Tool(stroke::draw_cmds::DrawCmd::Reverse)))),
+                    op("Panel de propiedades", "Ctrl+F5", object_pane::object(object_pane::ObjectCmd::Properties)),
                     op("Panel de objetos", "Alt+F10", object_pane::object(object_pane::ObjectCmd::Pane)),
                     rule(),
                     op("Posición, tamaño y efectos…", "F4", obj(OpO::Format(objects::PLACE))),
                     op("Recortar imagen", "", obj(OpO::Crop)),
                     op("Copiar formato", "", Action::Letters(letters::Op::Brush)),
+                    op("Estilo de objeto…", "", object_pane::object(object_pane::ObjectCmd::Style)),
+                    op("Guardar como estilo…", "", object_pane::object(object_pane::ObjectCmd::NewStyle)),
                     op("Duplicar…", "Mayús+F3", obj(OpO::DuplicateDialog)),
                     op("Acción al hacer clic…", "", obj(OpO::ClickAction)),
                     rule(),
@@ -1607,7 +1616,7 @@ impl App {
                     v.sel.clear();
                     o.extend(group_edit::menu(v));
                     let [background, grid] = App::background_entries();
-                    o.extend([op("Pegar", "Ctrl+V", Action::Paste), op("Seleccionar todo", "Ctrl+A", Action::All), rule(), op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Diseño…", "", Action::Impress(Op::LayoutMenu)), background, op("Propiedades de la diapositiva…", "", deck::deck(deck::DeckCmd::Properties)), grid, op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Exportar como imagen PNG…", "", Action::Impress(Op::ExportPng)), rule(), op("Presentar desde el principio", "F5", Action::Present), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
+                    o.extend([op("Pegar", "Ctrl+V", Action::Paste), op("Seleccionar todo", "Ctrl+A", Action::All), rule(), op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Diseño…", "", Action::Impress(Op::LayoutMenu)), background, op("Propiedades de la diapositiva…", "", deck::deck(deck::DeckCmd::Properties)), grid, op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Exportar diapositiva como imagen…", "", Action::Impress(Op::ExportPng)), rule(), op("Presentar desde el principio", "F5", Action::Present), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
                 }
             }
         }

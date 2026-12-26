@@ -6,7 +6,9 @@ use ::spreadsheet::styles::Stroke;
 use std::collections::HashMap;
 
 mod access;
-pub(super) use access::Ctl;
+pub(super) mod docked;
+pub(super) use access::{Ctl, Info};
+pub(super) use numbers::way as number_way;
 #[cfg(test)]
 pub(super) use access::Value;
 mod cell;
@@ -30,7 +32,7 @@ mod grid;
 pub(super) use grid::GridOp;
 mod filter_values;
 pub(super) mod image;
-mod letters;
+pub(super) mod letters;
 mod lists;
 #[cfg(test)]
 pub(super) use lists::{BEFORE as LIST_BEFORE, BOLD as LIST_BOLD, COLOR as LIST_COLOR, FONT as LIST_FONT, FOLLOW as LIST_FOLLOW, ON as LIST_ON, START as LIST_START};
@@ -317,6 +319,18 @@ pub(super) trait Content {
         480.
     }
     fn rows(&self, d: &Dialog) -> Vec<Vec<Control>>;
+    /// The most used of them, for the side panel, where they are applied as they are touched.
+    fn brief(&self, d: &Dialog) -> Vec<Vec<Control>> {
+        docked::narrow_rows(self.rows(d))
+    }
+    /// The unit of its lengths, if their names there do not say it.
+    fn brief_unit(&self) -> Option<String> {
+        None
+    }
+    /// Whether the field `id` holds a length, when its name does not say so.
+    fn length(&self, _id: u8) -> bool {
+        false
+    }
     /// Label of the accept button; without it, there is only «Cerrar».
     fn button(&self) -> Option<&'static str> {
         Some("Aceptar")
@@ -604,7 +618,7 @@ impl Dialog {
         if self.followed.insert(id, now) != Some(now) && now.1 || !self.from.contains_key(&id) {
             if selected < from {
                 from = selected;
-            } else if selected >= from + rows {
+            } else if selected < n && selected >= from + rows {
                 from = selected + 1 - rows;
             }
         }

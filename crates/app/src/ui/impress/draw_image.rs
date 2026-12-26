@@ -52,6 +52,7 @@ struct ImageDialog {
     clear: bool,
     page: (f32, f32),
     selection: (f32, f32),
+    drawing: bool,
 }
 
 /// Pixels of a page of that many points.
@@ -81,15 +82,14 @@ impl ImageDialog {
 }
 
 impl App {
-    pub(super) fn open_image_dialog(&mut self) {
-        if let Err(e) = self.prepare_slides() {
-            return self.notify(e);
-        }
+    /// The dialog, for the slide or page in view or for `all` of them. It changes nothing, so
+    /// what is open only to read has it too.
+    pub(in crate::ui::impress) fn open_image_dialog(&mut self, all: bool) {
         let ids = self.affected();
         let fonts = &mut self.fonts;
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
         let i = v.current;
-        let page = v.sizes();
+        let (page, drawing) = (v.sizes(), v.is_drawing());
         let selection = v.editor.as_mut().filter(|_| !ids.is_empty()).and_then(|e| e.draw(i, fonts).ok()).and_then(|(p, s)| draw_export::crop(&p, &s, &ids)).map(|p| (p.width, p.height));
         let mut whats = vec![What::Page];
         if v.num() > 1 {
@@ -98,8 +98,10 @@ impl App {
         if selection.is_some() {
             whats.push(What::Selection);
         }
-        let d = ImageDialog { whats, what: 0, ids, format: 0, by: 0, clear: false, page, selection: selection.unwrap_or(page) };
-        self.open_dialog(Box::new(d), vec![(SIZE, "150".into()), (QUALITY, "90".into())], WHAT);
+        // A page is of a size in centimetres; a slide is for a screen, and is asked for in pixels.
+        let (by, size) = if drawing { (0, "150".to_string()) } else { (1, crate::ui::impress::more::PNG_WIDTH.to_string()) };
+        let d = ImageDialog { what: usize::from(all && v.num() > 1), whats, ids, format: 0, by, clear: false, page, selection: selection.unwrap_or(page), drawing };
+        self.open_dialog(Box::new(d), vec![(SIZE, size), (QUALITY, "90".into())], WHAT);
     }
     /// The file chooser of an export chosen in the dialog, once.
     pub(in crate::ui) fn ask_image(&mut self) -> Option<WindowCommand> {
@@ -113,7 +115,7 @@ impl App {
         let folder = p.path.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
         let name = match what {
             What::Page => format!("{base}-{}.{ext}", i + 1),
-            What::All => format!("{base}.{ext}"),
+            What::All => format!("{base}-1.{ext}"),
             What::Selection => format!("{base}-{}.{ext}", crate::lang::tr("seleccion")),
         };
         Some(WindowCommand::SaveAs { id: p.id, name, folder, pdf: false, purpose: SavePurpose::Export(ext) })
@@ -123,7 +125,9 @@ impl App {
         let fonts = &mut self.fonts;
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return false };
         let Some(j) = v.extra.export.take().filter(|j| !j.ask) else { return false };
-        let ext = written(path);
+        let (ext, slides) = (written(path), !v.is_drawing());
+        let named = if j.what == What::All { unnumbered(path, v.num()) } else { path.to_path_buf() };
+        let path = named.as_path();
         let mut one = |p: &Page, to: &Path| -> Result<(), String> {
             if ext == "svg" {
                 return ooxml::save_atomic(to, super::svg::from_page(p).as_bytes()).map_err(|e| e.to_string());
@@ -156,6 +160,7 @@ impl App {
         };
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         match r {
+            Ok(n) if j.what == What::All && slides => self.notify(trf!("Exportadas {} diapositivas junto a {}", n, name)),
             Ok(n) if j.what == What::All => self.notify(trf!("Exportadas {} páginas junto a {}", n, name)),
             Ok(_) => self.notify(trf!("Exportada la imagen {}", name)),
             Err(e) => self.notify(trf!("No se ha exportado: {}", e)),
@@ -164,6 +169,22 @@ impl App {
     }
 }
 
+/// The name proposed for all the pages ends in the number of the first: that goes. A larger
+/// number (a year) is part of the name.
+fn unnumbered(path: &Path, pages: usize) -> PathBuf {
+    let base = path.file_stem().unwrap_or_default().to_string_lossy();
+    match base.rsplit_once('-').filter(|x| !x.0.is_empty() && x.1.parse::<usize>().is_ok_and(|n| (1..=pages).contains(&n))) {
+        Some((base, _)) => {
+            let mut name = std::ffi::OsString::from(base);
+            if let Some(e) = path.extension() {
+                name.push(".");
+                name.push(e);
+            }
+            path.with_file_name(name)
+        }
+        None => path.into(),
+    }
+}
 /// The extension written rules: it may have been changed in the file chooser.
 fn written(path: &Path) -> String {
     let e = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
@@ -174,17 +195,14 @@ impl SlidesView {
     pub(in crate::ui) fn all_as_pictures(&self, asked: &Path) -> Option<Numbered> {
         let ext = Some(written(asked)).filter(|e| FORMATS.contains(&e.as_str()))?;
         let pages = (0..self.num()).collect();
-        match &self.extra.export {
-            Some(j) if !j.ask => (j.what == What::All).then(|| Numbered { path: asked.into(), ext, pages, clicks: false }),
-            _ => self.extra.png_all.then(|| Numbered { path: super::master::unnumbered(asked), ext: "png".into(), pages, clicks: false }),
-        }
+        self.extra.export.as_ref().filter(|j| !j.ask && j.what == What::All).map(|_| Numbered { path: unnumbered(asked, self.num()), ext, pages, clicks: false })
     }
 }
 impl App {
     /// The file chooser was closed: the next picture is not one of those.
     pub(in crate::ui) fn forget_pictures(&mut self, id: u64) {
         if let Some(View::Slides(v)) = self.tabs.iter_mut().find(|p| p.id == id).map(|p| &mut p.view) {
-            (v.extra.export, v.extra.png_all) = (None, false);
+            v.extra.export = None;
         }
     }
 }
@@ -230,12 +248,14 @@ impl Content for ImageDialog {
         let tag = |s: &str| Control::Column(170., vec![vec![Control::Label(s.into())]]);
         let list = |s: &[&str]| s.iter().map(|s| crate::lang::tr(s).to_string()).collect::<Vec<_>>();
         let whats: Vec<&str> = self.whats.iter().map(|w| match w {
-            What::Page => "Esta página",
-            What::All => "Todas las páginas",
+            What::Page if self.drawing => "Esta página",
+            What::All if self.drawing => "Todas las páginas",
+            What::Page => "Esta diapositiva",
+            What::All => "Todas las diapositivas",
             What::Selection => "Lo elegido",
         }).collect();
         let mut v = vec![
-            vec![tag("Páginas"), Control::Dropdown { id: WHAT, width: 210., options: list(&whats), selected: self.what }],
+            vec![tag(if self.drawing { "Páginas" } else { "Diapositivas" }), Control::Dropdown { id: WHAT, width: 210., options: list(&whats), selected: self.what }],
             vec![tag("Formato"), Control::Dropdown { id: FORMAT, width: 210., options: list(&["PNG, sin pérdidas", "JPG, para fotos", "SVG, vectorial"]), selected: self.format }],
         ];
         if self.format < 2 {

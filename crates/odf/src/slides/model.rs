@@ -801,6 +801,8 @@ pub struct Transition {
     pub clicks: Vec<u32>,
     /// The sound the slide comes in with, among the media, and its name.
     pub sound: Option<(usize, String)>,
+    /// It starts again until another one comes. ODF has no way to say it: a mark of ours.
+    pub sound_loops: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -893,6 +895,8 @@ pub struct Pres {
     pub lang: Option<Lang>,
     /// With what the next shape is painted.
     pub new_shapes: Option<super::new_shapes::NewShapes>,
+    /// The styles of shapes that have a name.
+    pub object_styles: Vec<super::object_styles::ObjectStyle>,
 }
 
 /// A chart, already translated for the format it goes to.

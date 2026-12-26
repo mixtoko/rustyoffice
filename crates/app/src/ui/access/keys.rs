@@ -11,9 +11,11 @@ pub(in crate::ui) enum Pane {
     Top,
     Format,
     Formula,
+    /// The properties beside a slide, which keep the keyboard themselves.
+    Side,
     Footer,
 }
-const ORDER: [Pane; 5] = [Pane::Tabs, Pane::Top, Pane::Format, Pane::Formula, Pane::Footer];
+const ORDER: [Pane; 6] = [Pane::Tabs, Pane::Top, Pane::Format, Pane::Formula, Pane::Side, Pane::Footer];
 
 impl App {
     /// Something on top takes the keys: a menu, a question, a dialog or a panel.
@@ -49,6 +51,7 @@ impl App {
             Pane::Top => (TAB_HEIGHT, top),
             Pane::Format => (top, format_end),
             Pane::Formula => (format_end, formula_end),
+            Pane::Side => return vec![],
             Pane::Footer if self.tabs.is_empty() => return vec![],
             Pane::Footer => (footer, f32::MAX),
         };
@@ -70,7 +73,10 @@ impl App {
     /// F6 forwards (or backwards): the next bar with buttons, and after the last, the document.
     fn next_pane(&mut self, back: bool) {
         let n = ORDER.len() as i32;
+        let inside = self.in_side_panel();
+        self.side_leave();
         let mut i = match self.access.pane {
+            None if inside => ORDER.iter().position(|x| *x == Pane::Side).map_or(-1, |i| i as i32),
             Some((p, _)) => ORDER.iter().position(|x| *x == p).map_or(-1, |i| i as i32),
             None if back => n,
             None => -1,
@@ -82,6 +88,10 @@ impl App {
                 return;
             }
             let p = ORDER[i as usize];
+            if p == Pane::Side && self.side_enter(back) {
+                self.access.pane = None;
+                return;
+            }
             if let Some(&(_, a)) = self.pane_items(p).first() {
                 self.access.pane = Some((p, a));
                 return;

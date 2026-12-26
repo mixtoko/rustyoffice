@@ -71,7 +71,7 @@ impl Engine<'_> {
         let g = self.page_idx();
         g.body.put(d, x, y);
         g.bottom = g.bottom.max(y + h);
-        g.exclusions.push(Excluded { bbox: [x - k[0], y - k[1], w + 2. * k[0], h + 2. * k[1]], whole: f.fitting == Wrap::TopAndBottom, side: WrapSide::Both });
+        g.exclusions.push(Excluded { bbox: [x - k[0], y - k[1], w + 2. * k[0], h + 2. * k[1]], whole: f.fitting == Wrap::TopAndBottom, side: WrapSide::Both, contour: None });
     }
 
     /// Takes the frames out of a header or a footer: they are drawn where they say, from the

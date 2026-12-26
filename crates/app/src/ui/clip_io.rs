@@ -152,7 +152,7 @@ impl App {
         // What goes in a cell scrolled out of sight is seen when it is pasted.
         if objects(self) > before {
             if let Some(v) = self.sheet_view() {
-                let (cell, body) = (v.selection().map(|s| v.bbox(::spreadsheet::Range::single(s.1 .0, s.1 .1))), v.body());
+                let (cell, body) = (v.selection().map(|s| v.bbox(::spreadsheet::Range::single(s.1 .0, s.1 .1))), v.cells_area());
                 if let (Some(k), Some(false)) = (v.selected, cell.map(|c| inside(body, c[0] + 1., c[1] + 1.))) {
                     v.reveal_object(k);
                 }
@@ -162,6 +162,9 @@ impl App {
     fn paste_from_unguarded(&mut self, c: &mut dyn Source) {
         if std::mem::take(&mut self.shared.as_sheet) {
             return self.paste_as_sheet(c);
+        }
+        if let Some(s) = self.shared.special.take() {
+            return self.paste_special(s, c);
         }
         let text = c.text();
         if self.pastes_on_document() {
@@ -312,7 +315,7 @@ impl App {
     }
     /// Shapes copied in another RustyImpress or RustyDraw window keep being shapes; an image
     /// becomes a picture on the slide.
-    fn paste_shapes_from(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
+    pub(super) fn paste_shapes_from(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
         let Some(v) = self.slides() else { return false };
         if v.notes_field.is_some() || v.text.is_some() {
             return false;
@@ -345,7 +348,7 @@ impl App {
     }
     /// Cells copied from a spreadsheet are a table on the slide, not lines with tabs. When there
     /// is more than the table (a piece of a web page) nothing is left out: it goes as text.
-    fn paste_table_on_slide(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
+    pub(super) fn paste_table_on_slide(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
         use presentation::edit::{NewCell, MAX_TABLE, ROW_HEIGHT};
         let Some(text) = text.filter(|t| t.contains('\t')) else { return false };
         if !c.has(clip::HTML) || !self.can_edit() {

@@ -121,3 +121,13 @@ fn odd_runs() {
         assert_eq!(one(s), None, "{s}");
     }
 }
+
+/// A text can say the same as a tag, many times over, and the letters after it are still found.
+#[test]
+fn texts_that_look_like_tags() {
+    let run = |f: &str| format!("<r><rPr><rFont val=\"{f}\"/><scheme val=\"minor\"/></rPr><t>a</t></r>");
+    let odd = format!("<si><t>{}</t></si><si>", "rPr>".repeat(1_000_001));
+    let t = testdir::CpuTimer::start();
+    assert_eq!(named_runs(&(odd.clone() + &run("Calibri")), "H", "B"), Some(odd + &run("B")));
+    assert!(t.elapsed() < std::time::Duration::from_millis(1_500), "{:?}", t.elapsed());
+}

@@ -1,4 +1,5 @@
 //! DOCX to the neutral model.
+use ooxml::contour::Contour;
 use ooxml::light_sort::LightSort as _;
 use super::dom::{self, E, H};
 use super::marks::add_tabs;
@@ -1610,7 +1611,12 @@ impl L<'_, '_> {
                 "largest" => WrapSide::Largest,
                 _ => WrapSide::Both,
             });
-            Some(Anchor { x, y, rel_h, rel_v, h_align, v_align, fitting, side, margin, depth })
+            let followed = [("wp:wrapTight", false), ("wp:wrapThrough", true)].iter().find_map(|(k, through)| {
+                let p = frame.child(k)?.child("wp:wrapPolygon");
+                let points = p.iter().flat_map(|p| p.elems()).filter(|c| c.is("wp:start") || c.is("wp:lineTo")).map(|c| (c.attr("x"), c.attr("y")));
+                Contour::of_word(points, *through, p.is_some_and(|p| matches!(p.attr("edited"), Some("1" | "true")))).or(Some(Contour { through: *through, ..Contour::whole() }))
+            });
+            Some(Anchor { x, y, rel_h, rel_v, h_align, v_align, fitting, side, margin, depth, contour: followed.map(Arc::new) })
         } else {
             None
         };
@@ -1618,8 +1624,8 @@ impl L<'_, '_> {
         let kept = super::kept::FrameKept::from_word(frame.child("wp:docPr"));
         if let Some(b) = gd.find("a:blip").filter(|_| gd.child("pic:pic").is_some()) {
             let svg = b.elems().find_map(|x| x.find("asvg:svgBlip")).and_then(|x| x.attr("r:embed")).and_then(|r| self.rels.get(r)).filter(|r| !r.external).map(|r| r.target.clone());
-            let look = super::typography::dml_look(b);
-            let middle = match svg.filter(|d| self.q.part(d).is_ok_and(|b| render::svg::readable(&b))) {
+            let mut look = super::typography::dml_look(b);
+            let mut middle = match svg.filter(|d| self.q.part(d).is_ok_and(|b| render::svg::readable(&b))) {
                 Some(d) => self.medium_at(d)?,
                 None => self.blip(b, look.clear)?,
             };
@@ -1631,14 +1637,30 @@ impl L<'_, '_> {
             let props = pic.child("pic:spPr");
             let turned = props.and_then(|p| p.child("a:xfrm")).is_some_and(|x| ["rot", "flipH", "flipV"].iter().any(|k| x.attr(k).is_some_and(|v| !matches!(v, "0" | "false"))));
             let bordered = props.and_then(|p| p.child("a:ln")).is_some_and(|l| l.child("a:solidFill").or(l.child("a:gradFill")).is_some());
-            if (cut || turned || bordered) && !washout {
+            // Cut to a shape, with a shadow or in two tones: a shape filled with what is seen of it.
+            let dressed = b.child("a:duotone").is_some()
+                || props.is_some_and(|p| {
+                    p.child("a:custGeom").is_some() || p.child("a:prstGeom").and_then(|g| g.attr("prst")).is_some_and(|g| g != "rect") || p.child("a:effectLst").is_some_and(|l| l.elems().next().is_some())
+                });
+            if (cut || turned || bordered || dressed) && !washout {
                 let name = frame.child("wp:docPr").and_then(|d| d.attr("name")).unwrap_or("").to_string();
                 if let Some(mut f) = self.figure(pic, (width, height), anchor.clone(), &name, description.clone()) {
                     if let Ins::Figure(f) = &mut f {
-                        f.shape.map = map;
-                        f.kept = kept;
+                        f.shape.map = map.clone();
+                        if dressed {
+                            self.cut_to_shape(&mut f.shape, props);
+                        }
+                        f.kept = kept.clone();
                     }
-                    return Some(f);
+                    // Nothing more than a picture, that may have its two tones in it now.
+                    let plain = match &f {
+                        Ins::Figure(f) if !(cut || turned || bordered) => if let crate::slides::model::Kind::Image { middle, .. } = f.shape.kind { Some((middle, f.shape.look.seen)) } else { None },
+                        _ => None,
+                    };
+                    match plain {
+                        Some(p) => (middle, look) = p,
+                        None => return Some(f),
+                    }
                 }
             }
             let name = if washout { String::new() } else { super::model::picture_name(&name) };
@@ -2023,6 +2045,10 @@ fn vml_anchor(shape: &E, style: &str) -> Option<Anchor> {
             side: WrapSide::Both,
             margin: [0.; 4],
             depth: None,
+            contour: shape.child("w10:wrap").and_then(|w| w.attr("type")).filter(|t| matches!(*t, "tight" | "through")).map(|t| {
+                let through = t == "through";
+                Arc::new(shape.attr("wrapcoords").and_then(|c| Contour::of_vml(c, through)).unwrap_or(Contour { through, ..Contour::whole() }))
+            }),
         }
     })
 }

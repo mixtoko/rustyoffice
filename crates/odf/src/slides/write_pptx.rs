@@ -188,10 +188,24 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     for (i, f) in p.fonts.iter().enumerate() {
         s.binary(&format!("ppt/fonts/font{}.fntdata", i + 1), &fontfile::to_eot(&f.data, &f.family, f.bold, f.italic))?;
     }
+    let styles = |ext: String, rels: &mut Rels| {
+        // From this part, the pictures are in another place.
+        let media: Vec<String> = media.iter().map(|m| m.strip_prefix("../").unwrap_or(m).to_string()).collect();
+        let mut ctx = Ctx::new(std::mem::take(rels), &media);
+        ctx.theme.colors = p.masters.first().and_then(|m| m.colors).unwrap_or(THEME.map(|t| t.2));
+        let ext = super::object_styles::with_ext(ext, &p.object_styles, |f| {
+            let mut x = Xml(String::new(), p.lang, None);
+            shape(&mut x, f, &mut ctx, Role::Normal);
+            x.0
+        });
+        *rels = ctx.rels;
+        ext
+    };
+    let ext = styles(super::extras::with_marks(super::extras::layers_ext(&p.layers, p.scale), [p.font_lines, p.greatest_gap, p.from_odf]), &mut pres_rels);
     let fonts = super::embedded::to_pptx(&p.fonts, |i| pres_rels.set("font", &format!("fonts/font{}.fntdata", i + 1), false));
     let x = format!(
         "{HEADER}<p:presentation {NS} saveSubsetFonts=\"1\"{}><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{notes_ids}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"{nw}\" cy=\"{nh}\"/>{fonts}{}<p:defaultTextStyle>{}</p:defaultTextStyle>{}</p:presentation>",
-        p.first.map_or(String::new(), |n| format!(" firstSlideNum=\"{n}\"")), p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, sections(p, super::guides::with_ext(super::extras::with_margins(super::extras::with_marks(super::extras::layers_ext(&p.layers, p.scale), [p.font_lines, p.greatest_gap, p.from_odf]), p.margins), &p.guides))
+        p.first.map_or(String::new(), |n| format!(" firstSlideNum=\"{n}\"")), p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, sections(p, super::guides::with_ext(super::extras::with_margins(ext, p.margins), &p.guides))
     );
     s.part("ppt/presentation.xml", Some(&format!("{CT}.presentation.main+xml")), &x)?;
     s.part("ppt/_rels/presentation.xml.rels", None, &pres_rels.xml())?;
@@ -531,7 +545,7 @@ fn slide(l: &Slide, d: usize, ctx: &mut Ctx, p: &Pres) -> String {
         let adv = if t.no_click { " advClick=\"0\"" } else { "" }.to_string() + &t.auto_ms.map(|a| format!(" advTm=\"{a}\"")).unwrap_or_default();
         let attrs: String = t.attrs.iter().map(|(k, v)| format!(" {k}=\"{}\"", super::dom::xml_escape(v))).collect();
         let effect = if t.name.is_empty() { String::new() } else { format!("<p:{}{attrs}/>", t.name) };
-        let sound = t.sound.as_ref().map(|(m, name)| format!("<p:sndAc><p:stSnd><p:snd r:embed=\"{}\" name=\"{}\"/></p:stSnd></p:sndAc>", ctx.sound(*m), super::dom::xml_escape(name))).unwrap_or_default();
+        let sound = t.sound.as_ref().map(|(m, name)| format!("<p:sndAc><p:stSnd{}><p:snd r:embed=\"{}\" name=\"{}\"/></p:stSnd></p:sndAc>", if t.sound_loops { " loop=\"1\"" } else { "" }, ctx.sound(*m), super::dom::xml_escape(name))).unwrap_or_default();
         let later = t.smil.as_ref().and_then(|s| super::LATER.iter().find(|l| (l.2, l.3, l.4) == (&*s[0], &*s[1], &*s[3])));
         let kept = t.smil.as_ref().map(|s| super::extras::ext(&format!(" smil=\"{}\"", super::dom::xml_escape(&s.join("|"))))).unwrap_or_default();
         let body = format!("{adv}>{effect}{sound}{kept}</p:transition>");

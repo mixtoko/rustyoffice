@@ -152,6 +152,9 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
         layouts.push(layout);
         masters.push(m);
     }
+    if l.unused_own(&layouts, &masters) {
+        l.p.warnings.insert("los diseños propios que no usa ninguna diapositiva no se guardan en ODP".into());
+    }
     join_equal(&mut l.p, &mut layouts, &mut masters);
     l.name_masters(&layouts, &masters);
     if l.p.masters.is_empty() {
@@ -174,6 +177,10 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     l.p.show = super::show::from_pptx(&pres.node, &rids, props.as_ref().map(|p| &p.node));
     if let Some(m) = l.of_kind(&pres, "notesMaster") {
         l.p.notes_master = Some(super::notes_master::from_pptx(&m.node, &pres.node));
+    }
+    if super::object_styles::some_in(&pres.node) {
+        let c = l.layers(None, layouts.first().map_or("", |x| x));
+        l.p.object_styles = super::object_styles::from_pptx(&pres.node, |s| l.shape(s, &pres, &c, Step::default(), false));
     }
     super::language::settle(&mut l.p);
     Ok(l.p)
@@ -361,6 +368,17 @@ impl<'z, 'b> Reader<'z, 'b> {
         r
     }
 
+    /// Whether some layout that somebody made is of no slide: an ODP has no place for it.
+    fn unused_own(&mut self, layouts: &[String], masters: &[String]) -> bool {
+        let used: std::collections::HashSet<&String> = layouts.iter().collect();
+        let mut all = std::collections::BTreeSet::new();
+        for m in masters.iter().collect::<std::collections::BTreeSet<_>>() {
+            let Some(p) = self.part(m) else { continue };
+            all.extend(p.rels.values().filter(|r| r.kind == "slideLayout" && !r.external && !used.contains(&r.target)).map(|r| r.target.clone()));
+        }
+        all.into_iter().take(200).any(|d| self.part(&d).is_some_and(|p| matches!(p.node.attr("userDrawn"), Some("1" | "true"))))
+    }
+
     fn of_kind(&mut self, p: &Part, kind: &str) -> Option<Rc<Part>> {
         let d = p.rels.values().find(|r| r.kind == kind)?.target.clone();
         self.part(&d)
@@ -423,7 +441,15 @@ impl<'z, 'b> Reader<'z, 'b> {
                 Fill::Gradient(Gradient { stops, angle, radial, square: f.child("path").and_then(|p| p.attr("path")).is_some_and(|p| p != "circle"), stays: false, center: if radial { (at("l", "r"), at("t", "b")) } else { (0.5, 0.5) } })
             }
             "blipFill" => {
-                let m = f.child("blip").and_then(|b| self.blip(rels, b, b.rel("embed")?))?;
+                let mut m = f.child("blip").and_then(|b| self.blip(rels, b, b.rel("embed")?))?;
+                let clip = ooxml::picture::crop_of(f);
+                if clip != [0.; 4] {
+                    let whole = self.p.media[m].origin.clone();
+                    match self.z.cut(&whole, clip) {
+                        Some(n) => m = self.p.middle(&n),
+                        None => _ = self.p.warnings.insert("alguna imagen recortada que rellena una forma se ve entera".into()),
+                    }
+                }
                 let tile = f.child("tile").map(|t| {
                     let own = self.z.natural_size(&self.p.media[m].origin.clone());
                     super::pictures::from_pptx(t, own)
@@ -674,7 +700,9 @@ impl<'z, 'b> Reader<'z, 'b> {
             let dur = two.and_then(|v| v[0]).and_then(|t| t.num::<u32>("dur"));
             let snd = [Some(t), two.and_then(|v| v[0])].into_iter().flatten().find_map(|t| t.child("sndAc")?.child("stSnd")?.child("snd"));
             if let Some((snd, k)) = snd.and_then(|e| Some((e, self.sound(&s.rels, e.rel("embed")?, e.attr("name").unwrap_or_default())?))) {
-                l.transition.get_or_insert_with(Default::default).sound = Some((k, snd.attr("name").unwrap_or_default().to_string()));
+                let to = l.transition.get_or_insert_with(Default::default);
+                to.sound = Some((k, snd.attr("name").unwrap_or_default().to_string()));
+                to.sound_loops = t.path(&["sndAc", "stSnd"]).and_then(|s| s.attr("loop")).is_some_and(|v| matches!(v, "1" | "true"));
             }
             if let (Some(t), Some(d)) = (&mut l.transition, dur) {
                 t.dur_ms = Some(d);
@@ -797,13 +825,13 @@ impl<'z, 'b> Reader<'z, 'b> {
         f.extras = super::extras::read_shape(nv);
         labels(cnv, &mut f);
         f.look = super::look::from_pptx(s, nv, &c.theme);
-        if super::look::loses(s) {
-            self.p.warnings.insert("algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)".into());
+        if super::look::loses(s) || s.path(&["blipFill", "blip"]).is_some_and(|b| b.child("duotone").is_some()) {
+            self.p.warnings.insert(super::EFFECTS.into());
         }
         if f.look.outline.is_some() {
             self.p.warnings.insert(super::SHAPED_PICTURE.into());
         } else if s.is("pic") && s.path(&["spPr", "custGeom"]).is_some() {
-            self.p.warnings.insert("las imágenes recortadas con una forma libre quedan rectangulares".into());
+            self.p.warnings.insert(super::FREE_PICTURE.into());
         }
         if cnv.is_some_and(|n| n.child("hlinkHover").is_some()) {
             self.lost_action();
@@ -1287,6 +1315,9 @@ impl<'z, 'b> Reader<'z, 'b> {
 
     fn link(&mut self, rels: &HashMap<String, Rel>, h: &Node) -> Option<String> {
         let link = super::links::from_pptx(h, |id| rels.get(id).map(|r| (r.target.clone(), r.external)), |part| self.slide_parts.iter().position(|p| p == part));
+        if h.child("snd").is_some() {
+            self.p.warnings.insert("los sonidos de las acciones al hacer clic no se guardan en ODP".into());
+        }
         // That of a video plays it.
         if link.is_none() && !matches!(h.attr("action"), Some("ppaction://media" | "ppaction://noaction")) {
             self.lost_action();
@@ -1520,7 +1551,7 @@ fn text_area(g: &Node, v: &HashMap<String, f64>, (w, h): (f64, f64)) -> Option<[
 }
 
 /// `custGeom` paths, with their guides already worked out.
-pub(super) fn paths(g: &Node, v: &HashMap<String, f64>) -> Vec<Path> {
+pub(crate) fn paths(g: &Node, v: &HashMap<String, f64>) -> Vec<Path> {
     let val = |n: &Node, k: &str| n.attr(k).map_or(0., |t| render::geometry::guide_value(v, t));
     let mut o = vec![];
     for p in g.child("pathLst").into_iter().flat_map(|l| l.all_items("path")).take(100) {
@@ -1646,7 +1677,7 @@ fn transition(t: &Node) -> Option<Transition> {
     if name.is_empty() && auto_ms.is_none() && !no_click {
         return None;
     }
-    Some(Transition { name, attrs, smil: None, dur_ms, auto_ms, no_click, clicks: vec![], sound: None })
+    Some(Transition { name, attrs, smil: None, dur_ms, auto_ms, no_click, clicks: vec![], sound: None, sound_loops: false })
 }
 
 /// Node that contains another one, to read a loose fill as if it were `spPr`.

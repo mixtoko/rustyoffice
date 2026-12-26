@@ -175,7 +175,7 @@ fn sample_for_other_apps() {
     // The list with subtotals, on a sheet of its own.
     let i = e.add_sheet(&mut l, 0).unwrap();
     e.write(&mut l, i, ["Zona;Mes;Ventas", "Sur;1;100", "Norte;1;20", "Sur;2;3000", "Norte;2;45"].iter().enumerate().flat_map(|(f, t)| t.split(';').enumerate().map(move |(c, x)| (f as u32, c as u32, x.to_string()))).collect()).unwrap();
-    e.subtotals(&mut l, i, &crate::subtotals::Subtotals { range: Range::read("A1:C5").unwrap(), by: 0, function: 9, columns: vec![2], sort: true, breaks: false }).unwrap();
+    e.subtotals(&mut l, i, &crate::subtotals::Subtotals { range: Range::read("A1:C5").unwrap(), by: 0, function: 9, columns: vec![2], sort: true, breaks: false, more: vec![] }).unwrap();
     e.write(&mut l, i, vec![(0, 5, "Junto".into()), (0, 6, "separado".into()), (1, 5, "abajo".into())]).unwrap();
     e.merge_keeping(&mut l, i, Range::read("F1:G2").unwrap(), crate::merging::Keep::Joined).unwrap();
     let k = e.insert_chart(&mut l, i, Range::read("B1:C3").unwrap(), 0).unwrap();

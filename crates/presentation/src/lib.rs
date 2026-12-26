@@ -70,6 +70,8 @@ pub struct Presentation {
     pub sections: Vec<(usize, String)>,
     /// The scale of a drawing.
     pub scale: ooxml::drawing_scale::Scale,
+    /// The margins of its pages, in points: left, top, right and bottom.
+    pub margins: [f32; 4],
     pub notes: Vec<Notes>,
     /// How the pages with notes are printed.
     pub notes_page: NotesPage,
@@ -833,8 +835,12 @@ impl Slide<'_, '_> {
                         data = n.clone();
                     }
                 }
-                // Its transparency is that of the whole fill.
-                let look = render::look::Filter::of(&data, &ooxml::picture::Look { alpha: 1., ..ooxml::picture::Look::of(b) });
+                // Its transparency is that of the whole fill, and it already has its two tones.
+                let mut look = ooxml::picture::Look { alpha: 1., ..ooxml::picture::Look::of(b) };
+                if matches!(look.tone, ooxml::picture::Tone::Two(..)) {
+                    look.tone = Default::default();
+                }
+                let look = render::look::Filter::of(&data, &look);
                 let r = |n: Option<&Node>, k: &str| n.and_then(|n| n.num::<f32>(k)).filter(|v| v.is_finite()).unwrap_or(0.) / 100_000.;
                 let s = f.child("srcRect");
                 let mut rec = [r(s, "l"), r(s, "t"), r(s, "r"), r(s, "b")];
@@ -1666,7 +1672,7 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
     if macros {
         m.warnings.insert("las macros no se ejecutan; se conservan al guardar en este formato".into());
     }
-    let mut r = Presentation { scale: l.layers.scale, pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
+    let mut r = Presentation { scale: l.layers.scale, margins: l.layers.margins, pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
     let ids: Vec<(String, (f32, f32))> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter_map(|s| Some((rels.get(s.rel("id")?)?.target.clone(), edit::page_size::of_sld_id(s).unwrap_or(document)))).take(5000).collect();
     let sids: Vec<Option<&str>> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter(|s| s.rel("id").is_some_and(|i| rels.contains_key(i))).take(5000).map(|s| s.attr("id")).collect();
     r.sections = edit::sections::starts(&x, &sids);

@@ -116,6 +116,8 @@ struct DocxWriter<'a> {
     docpr: u32,
     /// Those of the shapes that some line is glued to, by their number, and that of the drawing to come.
     glued_numbers: HashMap<u32, u32>,
+    /// How much of the shapes is still read to find the outline that the text follows, in bytes.
+    outlined: usize,
     own_number: Option<u32>,
     /// The areas of the picture that goes next in a drawing.
     map: Option<Box<ooxml::image_map::ImageMap>>,
@@ -180,6 +182,7 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
         n_endnotes: 0,
         docpr: 1,
         glued_numbers: HashMap::new(),
+        outlined: 20_000_000,
         own_number: None,
         map: None,
         kept: String::new(),
@@ -1469,6 +1472,15 @@ impl DocxWriter<'_> {
         };
         let fitting = match a.fitting {
             Wrap::Behind | Wrap::InFront => "<wp:wrapNone/>",
+            Wrap::Square if a.contour.is_some() => {
+                let side = match a.side {
+                    WrapSide::Both => "bothSides",
+                    WrapSide::Left => "left",
+                    WrapSide::Right => "right",
+                    WrapSide::Largest => "largest",
+                };
+                &a.contour.as_ref().map(|c| c.word("wp", side)).unwrap_or_default()
+            }
             Wrap::Square => match a.side {
                 WrapSide::Both => "<wp:wrapSquare wrapText=\"bothSides\"/>",
                 WrapSide::Left => "<wp:wrapSquare wrapText=\"left\"/>",

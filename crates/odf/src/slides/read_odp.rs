@@ -66,11 +66,14 @@ struct Base<'a> {
 }
 
 pub fn read(z: &mut Zip) -> Result<Pres, String> {
-    let (content, cut) = dom::read_whole(&z.read("content.xml").ok_or("falta content.xml")?)?;
-    let styles = z.read("styles.xml").and_then(|b| dom::read(&b).ok()).unwrap_or_default();
+    let (mut content, cut) = dom::read_whole(&z.read("content.xml").ok_or("falta content.xml")?)?;
+    let mut styles = z.read("styles.xml").and_then(|b| dom::read(&b).ok()).unwrap_or_default();
     let about = z.read("meta.xml");
     let meta = about.as_ref().and_then(|b| dom::read(b).ok());
     let settings = z.read("settings.xml").and_then(|b| dom::read(&b).ok());
+    let themes = themes(&styles);
+    settle_theme(&mut content, &themes);
+    settle_theme(&mut styles, &themes);
     let mut p = read_trees(&content, &styles, meta.as_ref(), z)?;
     p.about = about.map(|b| crate::text::properties::Data::of_meta(&b)).unwrap_or_default();
     if let Some(s) = settings {
@@ -89,6 +92,32 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
         p.warnings.insert(crate::macros::NOTICE.trim_end_matches('.').into());
     }
     Ok(p)
+}
+
+/// Different themes of a file that are looked at to know if a colour is of one.
+const MAX_THEMES: usize = 100;
+/// The colours of each master, without repeating them.
+pub(super) fn themes(styles: &El) -> Vec<[u32; 12]> {
+    let masters = styles.path(&["office:master-styles"]).into_iter().flat_map(|m| m.all_items("style:master-page"));
+    let mut themes: Vec<[u32; 12]> = masters.map(|m| {
+        let said = m.path(&["loext:theme", "loext:theme-colors"]).into_iter().flat_map(|c| c.all_items("loext:color"));
+        crate::theme_color::colors(said.filter_map(|x| Some((x.attr("loext:name")?, x.attr("loext:color")?))))
+    }).collect();
+    themes.sort_unstable();
+    themes.dedup();
+    // Every colour is looked for in all of them.
+    themes.truncate(MAX_THEMES);
+    if themes.is_empty() {
+        themes.push(ooxml::theme::Theme::default().colors);
+    }
+    themes
+}
+/// Leaves as of the theme only the colours that are seen as those of some master.
+pub(super) fn settle_theme(root: &mut El, themes: &[[u32; 12]]) {
+    let ok = |c| themes.iter().any(|t| crate::theme_color::is_seen(c, t));
+    for x in root.h.iter_mut().filter_map(|h| if let dom::Node::E(x) = h { Some(x) } else { None }).filter(|x| x.is("office:styles") || x.is("office:automatic-styles")) {
+        dom::only_theme(x, &ok);
+    }
 }
 
 /// The styles and definitions that the shapes use.
@@ -173,6 +202,8 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             root.all_items(part).for_each(|s| o.bullet_pictures(s, 0, &mut p));
         }
     }
+    let all: Vec<&El> = styles.all_items("office:styles").flat_map(|s| s.elems()).collect();
+    p.object_styles = super::object_styles::from_odf(all.into_iter(), &|n| o.common.get(&("graphic", n)).copied(), |e| o.shape(e, Scope::Styles, &mut p));
     // Masters.
     let master_pages: Vec<&El> = styles.path(&["office:master-styles"]).into_iter().flat_map(|m| m.all_items("style:master-page")).collect();
     let places = super::page_sizes::masters(styles, &master_pages);
@@ -244,7 +275,10 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             if let Some(h) = dp.and_then(|d| d.child("presentation:sound")).and_then(|s| s.attr("xlink:href")) {
                 let name = super::media::file_name(h);
                 match internal_part(&super::media::unhref(h), &o.zip.borrow().names) {
-                    Some(x) => l.transition.get_or_insert_with(Default::default).sound = Some((p.sound(&x, &name), name)),
+                    Some(x) => {
+                        let t = l.transition.get_or_insert_with(Default::default);
+                        (t.sound, t.sound_loops) = (Some((p.sound(&x, &name), name)), a("ro:sound-loops") == Some("true"));
+                    }
                     None => _ = p.warnings.insert("los sonidos que están fuera del archivo no se convierten".into()),
                 }
             }
@@ -888,8 +922,7 @@ impl<'a, 'b> Odp<'a, 'b> {
         let font = c.iter().filter_map(|e| e.child(t)).find_map(|p| p.attr("fo:font-family").map(unquote).or_else(|| p.attr("style:font-name").map(|n| self.fonts.get(n).cloned().unwrap_or_else(|| n.to_string())))).filter(|f| !f.is_empty());
         let alpha = a("loext:opacity").and_then(pct).map_or(1., |v| (v / 100.).clamp(0., 1.));
         // The nearest style that says something: a colour or the automatic one.
-        let says = |e: &&&El| e.child(t).is_some_and(|p| p.attr("fo:color").is_some() || p.attr("style:use-window-font-color").is_some());
-        let col = c.iter().find(says).and_then(|e| e.child(t)).filter(|p| p.attr("style:use-window-font-color") != Some("true"));
+        let col = c.iter().find(|e| says_color(e).is_some()).and_then(|e| e.child(t)).filter(|p| p.attr("style:use-window-font-color") != Some("true"));
         let col = col.and_then(|p| color(p.attr("fo:color")?)).map(|rgb| Color { rgb, alpha: if alpha == 0. { 1. } else { alpha }, auto: false });
         let mut c = Char {
             font,
@@ -1047,6 +1080,9 @@ impl<'a, 'b> Odp<'a, 'b> {
             f.extras.push((super::extras::DISPLAY.into(), k.into()));
         }
         labels(e, &mut f);
+        if family == "graphic" {
+            f.extras.extend(string.iter().find(|x| self.named(family, x)).and_then(|x| super::object_styles::of_shape(x)));
+        }
         // Unless a style says that it has none, a shape with a named style has a fill and a line.
         // Pictures, tables and other objects are left without them.
         let drawn = family == "graphic" && placeholder.is_none() && (&*e.n != "draw:frame" || e.child("draw:text-box").is_some());
@@ -1241,6 +1277,14 @@ impl<'a, 'b> Odp<'a, 'b> {
                     f.bbox.fh ^= h;
                     f.bbox.fv ^= v;
                     f.bbox.rot = super::groups::mirrored_turn(f.bbox.rot, h != v);
+                }
+                if e.attr("ro:picture") == Some("true") {
+                    if let (Kind::Geom { prst, aj }, Some(Fill::Image { middle, tile: None, alpha })) = (&f.kind, &f.fill) {
+                        f.look.outline = (prst != "rect").then(|| (prst.clone(), aj.clone()));
+                        f.look.seen.alpha = *alpha;
+                        f.kind = Kind::Image { middle: *middle, clip: [0.; 4] };
+                        f.fill = None;
+                    }
                 }
             }
             "draw:rect" | "draw:caption" => {
@@ -1649,8 +1693,13 @@ impl<'a, 'b> Odp<'a, 'b> {
                 }
                 Node::E(x) => match &*x.n {
                     "text:span" => {
-                        let mut l = self.letter(&self.string("text", x.attr("text:style-name"), style_scope, true));
+                        let own = self.string("text", x.attr("text:style-name"), style_scope, true);
+                        let mut l = self.letter(&own);
                         l.overlay(letter);
+                        // The automatic one, over a paragraph with a colour.
+                        if own.iter().find_map(|e| says_color(e)) == Some(true) {
+                            l.color = None;
+                        }
                         if let Some(e) = super::equations::of_span(x) {
                             o.push(Run::Equation(Box::new(e), con(&l)));
                             *space = false;
@@ -1721,6 +1770,13 @@ impl<'a, 'b> Odp<'a, 'b> {
     }
 }
 
+/// If a style says the colour of the letters, and whether it is the automatic one.
+fn says_color(e: &El) -> Option<bool> {
+    let p = e.child("style:text-properties")?;
+    let auto = p.attr("style:use-window-font-color");
+    (auto.is_some() || p.attr("fo:color").is_some()).then_some(auto == Some("true"))
+}
+
 fn set(o: &mut Vec<Run>, s: String, l: Char) {
     if s.is_empty() {
         return;
@@ -1735,7 +1791,7 @@ fn set(o: &mut Vec<Run>, s: String, l: Char) {
 }
 
 /// `_20_` and friends in style names.
-fn decode(n: &str) -> String {
+pub(super) fn decode(n: &str) -> String {
     let mut o = String::new();
     let mut r = n;
     while let Some(i) = r.find('_') {

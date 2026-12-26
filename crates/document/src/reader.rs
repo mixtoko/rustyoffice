@@ -2,6 +2,7 @@ use crate::ruby::{Ruby, RubyAlign, LONGEST};
 use crate::styles::{align, side, shadow, twips, Styles};
 use crate::numbering::{number, symbol, Numbering};
 use crate::*;
+use ooxml::contour::Contour;
 use ooxml::xml::Node;
 use ooxml::{Package, Relationships};
 use std::collections::{BTreeSet, HashMap};
@@ -78,6 +79,10 @@ impl<'a> VmlStyle<'a> {
         Some((x * k).clamp(-4000., 4000.))
     }
 }
+/// One that is only the box is not looked at in each line.
+fn followed(c: Option<Contour>) -> Option<Arc<Contour>> {
+    c.filter(|c| !c.is_whole()).map(Arc::new)
+}
 /// Where a VML shape goes, if it is not in the line of the text.
 fn vml_anchor(s: &Node, style: &VmlStyle) -> Option<Anchor> {
     // Lines say where they are by their ends.
@@ -105,6 +110,7 @@ fn vml_anchor(s: &Node, style: &VmlStyle) -> Option<Anchor> {
             behind: style.0.get("z-index").is_some_and(|z| z.starts_with('-')),
             depth: style.0.get("z-index").and_then(|z| z.trim().parse::<i32>().ok()).map_or(0, |z| z as u32 & 0x7FFF_FFFF),
             distance: [0., 9., 0., 9.],
+            contour: s.child("wrap").and_then(|w| w.attr("type")).filter(|t| matches!(*t, "tight" | "through")).and_then(|t| followed(Contour::of_vml(s.attr("wrapcoords")?, t == "through"))),
         }
     })
 }
@@ -913,7 +919,7 @@ impl DocReader<'_> {
     fn pic(&mut self, n: &Node) -> Drawing {
         let d = self.upright_pic(n);
         let (turn, flip) = crate::art::placed(n.child("spPr"));
-        if turn == 0. && flip == (false, false) || matches!(d, Drawing::Stub(_)) { d } else { Drawing::Placed(Box::new(d), turn, flip) }
+        if turn == 0. && flip == (false, false) || matches!(d, Drawing::Stub(_) | Drawing::Art(_)) { d } else { Drawing::Placed(Box::new(d), turn, flip) }
     }
     fn upright_pic(&mut self, n: &Node) -> Drawing {
         let f = n.child("blipFill");
@@ -935,7 +941,14 @@ impl DocReader<'_> {
             *clip = ooxml::picture::some_seen(*clip);
         }
         if let (Drawing::Image { look, .. }, Some(b), false) = (&mut d, blip, washout) {
-            *look = ooxml::picture::Look::of(b);
+            *look = ooxml::picture::Look::themed(b, &self.e.theme);
+        }
+        // Cut to a shape, or with a shadow and the like: it is what fills that shape.
+        if let (Some(sp), Drawing::Image { .. }, false) = (n.child("spPr").filter(|s| crate::art::dressed(s)), &d, washout) {
+            let ln = sp.child("ln");
+            let thickness = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| (w / EMU).clamp(0.25, 50.));
+            let line = crate::art::line(ln, &self.e.theme, thickness, None, false);
+            return Drawing::Art(Box::new(crate::art::art(sp, &self.e.theme, None, line, Some(Box::new(d)), Default::default())));
         }
         // With a border, it goes inside a frame.
         let ln = n.path(&["spPr", "ln"]);
@@ -1221,6 +1234,7 @@ impl DocReader<'_> {
                 behind: matches!(a.attr("behindDoc"), Some("1" | "true")),
                 depth: a.num("relativeHeight").unwrap_or(0),
                 distance: [d("distT"), d("distR"), d("distB"), d("distL")],
+                contour: followed(Contour::of_anchor(a)),
             }
         });
         // For a picture it only counts with an effect, as LibreOffice does; and between 45 and 135

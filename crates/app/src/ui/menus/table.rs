@@ -253,7 +253,7 @@ const FILE_CALC: &[Row] = &[
 const FILE_IMPRESS: &[Row] = &[
     NEW, NEW_BOOK, NEW_TEXT, NEW_SLIDES, NEW_DRAWING, TEMPLATES, Own("", opens(Open::Labels)), Own("", opens(Open::Cards)), OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
     SAVE, SAVE_AS, SAVE_COPY, LIGHTER, SAVE_ALL, SAVE_TEMPLATE, PASSWORD, VERSIONS, RELOAD, Line,
-    PDF, SIGNED_PDF, Do("Exportar diapositiva como PNG…", im(Im::ExportPng)), Do("Exportar diapositiva como SVG…", od(OpD::Export(true))), Do("Exportar todas como PNG…", master(OpP::PngAll)), Do("Exportar como vídeo…", master(OpP::Video)), Do("Exportar como GIF o imágenes…", master(OpP::Film)), MAIL, Do("Enviar el esquema a RustyWriter", file(Fi::OutlineToText)), Line,
+    PDF, SIGNED_PDF, Do("Exportar diapositiva como imagen…", im(Im::ExportPng)), Do("Exportar diapositiva como SVG…", od(OpD::Export(true))), Do("Exportar todas como imágenes…", master(OpP::PngAll)), Do("Exportar como vídeo…", master(OpP::Video)), Do("Exportar como GIF o imágenes…", master(OpP::Film)), MAIL, Do("Enviar el esquema a RustyWriter", file(Fi::OutlineToText)), Line,
     Always("Comparar con otra presentación…", "", deck(DeckCmd::Versus)), Line,
     PRINT, PROPERTIES, Rest, Line,
     LIBREOFFICE, Line, QUIT,
@@ -324,7 +324,7 @@ const EDIT_CALC: &[Row] = &[
 ];
 const EDIT_IMPRESS: &[Row] = &[
     UNDO, REDO, REPEAT, Line,
-    CUT, COPY, PASTE, PASTE_SOURCE, PASTE_HERE, Always("Pegar con el diseño de aquí", "Ctrl+Mayús+V", Action::PasteValues), PASTE_SHEET, Do("Duplicar…", obj(OpO::DuplicateDialog)), Line,
+    CUT, COPY, PASTE, PASTE_SOURCE, PASTE_HERE, Always("Pegar con el diseño de aquí", "Ctrl+Mayús+V", Action::PasteValues), Always("Pegado especial…", "", deck(DeckCmd::PasteSpecial)), PASTE_SHEET, Do("Duplicar…", obj(OpO::DuplicateDialog)), Line,
     ALL, Line,
     FIND, REPLACE, Line,
     Do("Eliminar", im(Im::DeleteShapes)),
@@ -353,12 +353,12 @@ const VIEW_CALC: &[Row] = &[
 const VIEW_IMPRESS: &[Row] = &[
     Do("Normal", im(Im::Mode(0))), Do("Esquema", im(Im::Mode(3))), Do("Clasificador de diapositivas", im(Im::Mode(1))), Do("Página de notas", im(Im::Mode(4))), Line,
     Do("Patrón de diapositivas", im(Im::Mode(2))), Do("Patrón de notas…", deck(DeckCmd::NotesMaster)), Line,
-    Always("Notas", "", Action::Notes), Do("Panel de objetos", thing(ObjectCmd::Pane)), Do("Reglas", dr(DrawCmd::Rulers)), GRID, Rest, Line,
+    Always("Notas", "", Action::Notes), Do("Panel de propiedades", thing(ObjectCmd::Properties)), Do("Panel de objetos", thing(ObjectCmd::Pane)), Do("Reglas", dr(DrawCmd::Rulers)), GRID, Rest, Line,
     DARK, INTERFACE, Line, BUTTONS, FULL, ZOOM, ZOOM_IN, ZOOM_OUT, ZOOM_FIT, ZOOM_CHOSEN,
 ];
 const VIEW_DRAW: &[Row] = &[
     Do("Normal", im(Im::Mode(0))), Do("Patrón", im(Im::Mode(2))), Line,
-    Do("Panel de objetos", thing(ObjectCmd::Pane)), Do("Reglas", dr(DrawCmd::Rulers)), GRID, Line,
+    Do("Panel de propiedades", thing(ObjectCmd::Properties)), Do("Panel de objetos", thing(ObjectCmd::Pane)), Do("Reglas", dr(DrawCmd::Rulers)), GRID, Line,
     DARK, INTERFACE, Line, BUTTONS, FULL, ZOOM, ZOOM_IN, ZOOM_OUT, ZOOM_FIT, ZOOM_CHOSEN,
 ];
 const GRID: Row = Always("Rejilla y guías…", "", obj(OpO::Snap(SnapCmd::Menu)));
@@ -525,14 +525,14 @@ const SLIDE_LISTS: Row = Sub("Listas", &[BULLETS, NUMBERS, Always("Lista de vari
 
 const FORMAT_IMPRESS: &[Row] = &[
     TEXT, ALIGN_TEXT, SLIDE_LISTS, Line,
-    BRUSH, Line,
+    BRUSH, Do("Estilo de objeto…", thing(ObjectCmd::Style)), Do("Guardar como estilo…", thing(ObjectCmd::NewStyle)), Line,
     LETTERS, Always("Párrafo…", "", obj(OpO::Paragraph)), Line,
     PLACE, PROTECT, Always("Color de fondo", "", Action::MenuColor(true)), Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Línea…", "", dr(DrawCmd::LineDialog)), CROP, PICTURE, RECOLOR, FILTER, IMAGE_MAP, Always("Reproducción del audio o vídeo…", "", show(OpX::MediaOptions)), CLICK, Line,
     ORDER, ALIGN_SHAPES, TURN, GROUP, CURVES, COMBINE, Rest,
 ];
 const FORMAT_DRAW: &[Row] = &[
     TEXT, ALIGN_TEXT, Sub("Listas", &[BULLETS, NUMBERS], &[]), Line,
-    BRUSH, Line,
+    BRUSH, Do("Estilo de objeto…", thing(ObjectCmd::Style)), Do("Guardar como estilo…", thing(ObjectCmd::NewStyle)), Line,
     LETTERS, Always("Párrafo…", "", obj(OpO::Paragraph)), Line,
     PLACE, PROTECT,
     Sub("Área", &[Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color de fondo", "", Action::MenuColor(true)), Always("Estilo de relleno…", "", dr(DrawCmd::FillMenu)), Always("Rellenar con una imagen…", "", dr(DrawCmd::PictureFill))], &[]),

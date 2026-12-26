@@ -9,6 +9,8 @@ pub enum Tone {
     Color,
     Grey,
     BlackWhite,
+    /// From the first colour, where it is dark, to the second one: `a:duotone`.
+    Two([u8; 3], [u8; 3]),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Look {
@@ -61,6 +63,8 @@ impl Look {
             Tone::Color => {}
             Tone::Grey => o += " draw:color-mode=\"greyscale\"",
             Tone::BlackWhite => o += " draw:color-mode=\"mono\"",
+            // There is not such a thing there.
+            Tone::Two(..) => {}
         }
         o
     }
@@ -80,11 +84,29 @@ impl Look {
     }
     /// Of an `a:blip`.
     pub fn of(blip: &Node) -> Look {
-        Look::said(|e, k| e.split('/').try_fold(blip, |n, e| n.child(e)).map(|e| e.attr(k).unwrap_or("").to_string()))
+        let l = Look::said(|e, k| e.split('/').try_fold(blip, |n, e| n.child(e)).map(|e| e.attr(k).unwrap_or("").to_string()));
+        l.with_two(blip.child("duotone").map(|d| d.children.iter().take(3).map(plain).collect()))
+    }
+    /// The same when the colours of its two tones may be those of a theme.
+    pub fn themed(blip: &Node, theme: &crate::theme::Theme) -> Look {
+        let of = |c: &Node| {
+            let mut n = Node::default();
+            n.children.push(c.clone());
+            theme.color_alpha(&n, None).map(|c| c.0)
+        };
+        Look::of(blip).with_two(blip.child("duotone").map(|d| d.children.iter().take(3).map(of).collect()))
+    }
+    fn with_two(self, colours: Option<Vec<Option<u32>>>) -> Look {
+        let rgb = |c: u32| [(c >> 16) as u8, (c >> 8) as u8, c as u8];
+        match colours.as_deref() {
+            Some(&[Some(a), Some(b)]) => Look { tone: Tone::Two(rgb(a), rgb(b)), ..self },
+            _ => self,
+        }
     }
     /// The same, of one that is being edited.
     pub fn of_elem(blip: &Elem) -> Look {
-        Look::said(|e, k| e.split('/').try_fold(blip, |n, e| n.child(e)).map(|e| e.attr(k).unwrap_or_default().to_string()))
+        let l = Look::said(|e, k| e.split('/').try_fold(blip, |n, e| n.child(e)).map(|e| e.attr(k).unwrap_or_default().to_string()));
+        l.with_two(blip.child("duotone").map(|d| d.to_node().children.iter().take(3).map(plain).collect()))
     }
     /// `get` gives an attribute of an element inside the `a:blip`, by its path, empty if only the
     /// element is there.
@@ -118,10 +140,12 @@ impl Look {
         if new.tone != old.tone {
             blip.remove("grayscl");
             blip.remove("biLevel");
+            blip.remove("duotone");
             match new.tone {
                 Tone::Color => {}
                 Tone::Grey => add(blip, "grayscl", &[]),
                 Tone::BlackWhite => add(blip, "biLevel", &[("thresh", 0.5)]),
+                Tone::Two(..) => {}
             }
         }
         if new.alpha != old.alpha {
@@ -129,6 +153,10 @@ impl Look {
             if new.alpha < 1. {
                 add(blip, "alphaModFix", &[("amt", new.alpha)]);
             }
+        }
+        if let (Tone::Two(a, b), true) = (new.tone, new.tone != old.tone) {
+            let e = x.from_text(&two_xml(a, b, &pre));
+            blip.children.insert(0, Child::E(e));
         }
         if new.clear != old.clear {
             blip.remove("clrChange");
@@ -150,6 +178,7 @@ impl Look {
             Tone::Color => {}
             Tone::Grey => o += "<a:grayscl/>",
             Tone::BlackWhite => o += "<a:biLevel thresh=\"50000\"/>",
+            Tone::Two(a, b) => o += &two_xml(a, b, "a:"),
         }
         if l.bright != 0. || l.contrast != 0. {
             o += &format!("<a:lum bright=\"{}\" contrast=\"{}\"/>", n(l.bright), n(l.contrast));
@@ -160,6 +189,14 @@ impl Look {
 fn clear_xml([r, g, b]: [u8; 3], p: &str) -> String {
     let c = format!("{p}srgbClr val=\"{r:02X}{g:02X}{b:02X}\"");
     format!("<{p}clrChange><{p}clrFrom><{c}/></{p}clrFrom><{p}clrTo><{c}><{p}alpha val=\"0\"/></{p}srgbClr></{p}clrTo></{p}clrChange>")
+}
+/// A colour that is said by itself.
+fn plain(c: &Node) -> Option<u32> {
+    crate::theme::hex(c.attr("val").filter(|_| c.is("srgbClr") && c.children.is_empty())?)
+}
+fn two_xml(a: [u8; 3], b: [u8; 3], p: &str) -> String {
+    let c = |[r, g, b]: [u8; 3]| format!("<{p}srgbClr val=\"{r:02X}{g:02X}{b:02X}\"/>");
+    format!("<{p}duotone>{}{}</{p}duotone>", c(a), c(b))
 }
 /// How much that contrast stretches the levels.
 pub fn slope(contrast: f32) -> f32 {
@@ -310,5 +347,17 @@ mod tests {
         put_crop(&mut t, &mut root, [0.; 4]);
         assert!(root.child("srcRect").is_none());
         assert_eq!(Look { bright: f32::NAN, contrast: 9., alpha: -3., ..Look::default() }.tidy(), Look { contrast: 1., alpha: 0., ..Look::default() });
+    }
+    #[test]
+    fn two_tones_are_kept_and_taken_away() {
+        let two = Tone::Two([0, 0, 0x60], [0xFF, 0xE0, 0xC0]);
+        let read = |x: &str| Node::read(x.as_bytes()).unwrap();
+        let l = Look { tone: two, alpha: 0.5, ..Look::default() };
+        let x = format!("<a:blip xmlns:a=\"a\">{}</a:blip>", l.xml());
+        assert_eq!(Look::of(&read(&x)), l);
+        // Those of a theme are only known with it.
+        let x = "<a:blip xmlns:a=\"a\"><a:duotone><a:schemeClr val=\"accent1\"/><a:prstClr val=\"white\"/></a:duotone></a:blip>";
+        assert_eq!(Look::of(&read(x)).tone, Tone::Color);
+        assert!(matches!(Look::themed(&read(x), &Default::default()).tone, Tone::Two(_, [255, 255, 255])));
     }
 }

@@ -316,7 +316,7 @@ const HOME_CALC: &[Set] = &[
     },
 ];
 
-const PASTE_SLIDES: Item = Both(ic::PASTE, "", Action::Paste, &[on(Action::Paste), on(Action::PasteAs(Look::Source)), on(Action::PasteAs(Look::Here)), on(Action::PasteValues), on(PASTE_SHEET_AS), Bar, on(obj(OpO::DuplicateDialog)), on(im(Im::DeleteShapes))]);
+const PASTE_SLIDES: Item = Both(ic::PASTE, "", Action::Paste, &[on(Action::Paste), on(Action::PasteAs(Look::Source)), on(Action::PasteAs(Look::Here)), on(Action::PasteValues), on(deck(DeckCmd::PasteSpecial)), on(PASTE_SHEET_AS), Bar, on(obj(OpO::DuplicateDialog)), on(im(Im::DeleteShapes))]);
 const CLIPBOARD_SLIDES: Set = Set {
     name: "Portapapeles",
     icon: ic::PASTE,
@@ -867,6 +867,7 @@ const EDIT_MASTER: Set = set("Modificar patrón", ic::MASTER, 6, &[Big(ic::NEW_S
 const LEAVE_MASTER: Set = set("Cerrar", ic::NORMAL, 7, &[Big(ic::NORMAL, "Cerrar vista de patrón", im(Im::Mode(0)))]);
 const MASTER_IMPRESS: &[Set] = &[
     EDIT_MASTER,
+    set("Diseños", ic::LAYOUT, 6, &[Big(ic::LAYOUT, "Diseño nuevo", deck(DeckCmd::NewLayout)), Big(ic::HEADER, "Marcadores", deck(DeckCmd::HolderMenu))]),
     set("Temas", ic::DESIGN, 5, &[Big(ic::DESIGN, "Temas", DESIGNS), Big(ic::COLORS, "", master(OpP::Colors))]),
     set("cinta::Fondo", ic::BACKGROUND, 4, &[Big(ic::BACKGROUND, "", master(OpP::BackgroundMenu)), Big(ic::PAPER, "Tamaño de diapositiva", part(Part::SlideSizes))]),
     LEAVE_MASTER,
@@ -895,7 +896,7 @@ const ZOOM_SLIDES: Set = set("Zoom", ic::ZOOM, 4, &[Big(ic::ZOOM, "", ZOOM_MENU)
 const LOOK_IMPRESS: &[Set] = &[
     set("Vistas de presentación", ic::NORMAL, 6, &[Big(ic::NORMAL, "", im(Im::Mode(0))), Small(ic::OUTLINE, "", im(Im::Mode(3))), Small(ic::SORTER, "Clasificador", im(Im::Mode(1))), Small(ic::NOTES_PAGE, "", im(Im::Mode(4)))]),
     set("Vistas de patrón", ic::MASTER, 5, &[Big(ic::MASTER, "Patrón de diapositivas", im(Im::Mode(2))), Big(ic::NOTES_PAGE, "Patrón de notas", deck(DeckCmd::NotesMaster))]),
-    set("cinta::Mostrar", ic::RULER, 5, &[Small(ic::RULER, "", dr(DrawCmd::Rulers)), Small(ic::GRID, "", obj(OpO::Snap(SnapCmd::Menu))), Small(ic::NOTES_PAGE, "", Action::Notes), Small(ic::OBJECTS, "", thing(ObjectCmd::Pane))]),
+    set("cinta::Mostrar", ic::RULER, 5, &[Small(ic::RULER, "", dr(DrawCmd::Rulers)), Small(ic::GRID, "", obj(OpO::Snap(SnapCmd::Menu))), Small(ic::NOTES_PAGE, "", Action::Notes), Small(ic::PROPERTIES, "", thing(ObjectCmd::Properties)), Small(ic::OBJECTS, "", thing(ObjectCmd::Pane))]),
     ZOOM_SLIDES,
     WINDOWS_SET,
     SCREEN,
@@ -949,7 +950,7 @@ const SHAPE_SLIDES: &[Set] = &[
         ic::AREA,
         6,
         dr(DrawCmd::AreaDialog),
-        &[Big(ic::AREA, "Relleno", Action::MenuColor(true)), Big(ic::PENCIL, "Contorno", im(Im::OutlineMenu)), Small(ic::BACKGROUND, "Área…", dr(DrawCmd::AreaDialog)), Small(ic::DASHES, "Línea…", dr(DrawCmd::LineDialog)), Small(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction)), Small(ic::AREA, "Forma predeterminada", usual::ORDER)],
+        &[Big(ic::AREA, "Relleno", Action::MenuColor(true)), Big(ic::PENCIL, "Contorno", im(Im::OutlineMenu)), Small(ic::BACKGROUND, "Área…", dr(DrawCmd::AreaDialog)), Small(ic::DASHES, "Línea…", dr(DrawCmd::LineDialog)), Small(ic::STYLES, "Estilo de objeto…", thing(ObjectCmd::Style)), Small(ic::BRUSH, "Guardar como estilo…", thing(ObjectCmd::NewStyle)), Small(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction)), Small(ic::AREA, "Forma predeterminada", usual::ORDER)],
     ),
     PLACED_SLIDES,
     EVERYTHING,
@@ -987,7 +988,7 @@ const DESIGN_DRAW: &[Set] = &[
 const REVIEW_DRAW: &[Set] = &[SPELL_SLIDES, ACCESSIBLE, LANGUAGE, COMMENTS_SLIDES, set("Proteger", ic::LOCK, 1, &[Big(ic::LOCK, "Guardar con contraseña", Action::Password(password::Op::SaveAs)), BigList(ic::REDACT, "Censurar", &[Inside("Herramientas/Censurar")])])];
 const LOOK_DRAW: &[Set] = &[
     set("Vistas", ic::NORMAL, 6, &[Big(ic::NORMAL, "", im(Im::Mode(0))), Big(ic::MASTER, "", im(Im::Mode(2)))]),
-    set("cinta::Mostrar", ic::RULER, 5, &[Small(ic::RULER, "", dr(DrawCmd::Rulers)), Small(ic::GRID, "", obj(OpO::Snap(SnapCmd::Menu))), Small(ic::OBJECTS, "", thing(ObjectCmd::Pane))]),
+    set("cinta::Mostrar", ic::RULER, 5, &[Small(ic::RULER, "", dr(DrawCmd::Rulers)), Small(ic::GRID, "", obj(OpO::Snap(SnapCmd::Menu))), Small(ic::PROPERTIES, "", thing(ObjectCmd::Properties)), Small(ic::OBJECTS, "", thing(ObjectCmd::Pane))]),
     ZOOM_SLIDES,
     WINDOWS_SET,
     SCREEN,

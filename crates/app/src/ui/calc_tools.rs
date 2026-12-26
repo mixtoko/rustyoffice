@@ -153,6 +153,17 @@ impl App {
             });
         }
     }
+    /// A click on the sheet or on something over it: its pane is the one in use. What is being typed stays in its own.
+    pub(super) fn press_sheet_pane(&mut self, a: Option<Action>, x: f32, y: f32) {
+        let over = a.is_none() || super::objects::of_an_object(a);
+        if !over || self.menu.is_some() || self.prompt.is_some() || self.dialog.is_some() || self.is_editing() || !inside(self.content, x, y) {
+            return;
+        }
+        let x = self.sheet_x(x, y);
+        if let Some(v) = self.sheet_view() {
+            v.press_pane(x, y);
+        }
+    }
     /// A split bar dropped at (x, y).
     pub(super) fn release_split(&mut self, rows: bool, x: f32, y: f32) {
         let Some((sheet, ..)) = self.active() else { return };

@@ -12,7 +12,9 @@ pub const URI: &str = "urn:rustyoffice:odf";
 /// Attributes a shape can carry: its layer, its exact hatch, and whether a line is a dimension
 /// line (`draw:measure`); its own glue points and the ones a connector uses (`glue`); what a shape
 /// of LibreOffice was made of (`native`).
-pub const KEYS: [&str; 29] = [EVEN, super::equations::KEY, FIGURES, ROUNDED, CURVED, WARPED, TEMPLATE, LEANS, MEASURED, CAPTION, TIPS, FRAME, TINT, TILE, RIM, "layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
+pub const KEYS: [&str; 30] = [EVEN, STYLE, super::equations::KEY, FIGURES, ROUNDED, CURVED, WARPED, TEMPLATE, LEANS, MEASURED, CAPTION, TIPS, FRAME, TINT, TILE, RIM, "layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
+/// The name of its style (`object_styles`).
+pub(super) const STYLE: &str = "style";
 /// A curved connector that LibreOffice draws as PowerPoint does, and not in its own way.
 pub(super) const ROUNDED: &str = "rounded";
 /// What ODF says of a fontwork and its warp does not (`fontwork::told`).
@@ -68,6 +70,8 @@ pub(super) const SPACINGS: [&str; 4] = ["draw:start-line-spacing-horizontal", "d
 /// written there, to know if it is still the same.
 pub(super) const RUNS: &str = "gradient";
 /// The layers every ODF drawing has; shapes on `layout` say nothing.
+/// A shape of a text that is a picture cut to it (`ro:picture`).
+pub const PICTURE: &str = "picture";
 pub const STANDARD_LAYERS: [&str; 5] = ["layout", "background", "backgroundobjects", "controls", "measurelines"];
 /// Most layers kept (a drawing with more is hostile).
 const MAX_LAYERS: usize = 256;

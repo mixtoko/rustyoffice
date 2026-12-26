@@ -38,6 +38,7 @@ pub mod word_fields;
 pub mod bibliography;
 pub mod condition;
 pub mod connector;
+pub mod contour;
 pub mod custom;
 pub mod dash;
 pub mod decorative;

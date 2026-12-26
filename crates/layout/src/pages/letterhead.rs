@@ -44,7 +44,7 @@ impl Engine<'_> {
         for footer in [false, true] {
             let Some(z) = self.area(footer, p) else { continue };
             let all = self.story_boxes.get(&(Arc::as_ptr(&z) as usize, p.sec, footer)).into_iter().flatten();
-            v.extend(all.filter(|e| e.bbox[1] + e.bbox[3] > self.ceiling && e.bbox[1] < self.floor && fits(std::slice::from_ref(*e))));
+            v.extend(all.filter(|e| e.bbox[1] + e.bbox[3] > self.ceiling && e.bbox[1] < self.floor && fits(std::slice::from_ref(*e))).cloned());
         }
         if fits(&v) { v } else { vec![] }
     }

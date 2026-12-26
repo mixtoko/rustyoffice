@@ -1384,6 +1384,16 @@ quien no conozca las imágenes vinculadas a celdas verá algunas como estaban an
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	Daten der CSV-Datei, die nicht in ein Blatt passen, fehlen: Die Datei bleibt, wie sie war
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Es gibt Daten aus anderen Dateien, die hier so nicht aktualisiert werden können: Ihre Werte bleiben.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	Die Mappe hat bereits tausend Datenquellen: Aktualisieren Sie einige nicht mehr, oder holen Sie die Daten, ohne ihre Herkunft zu speichern
+Diseño personalizado	Benutzerdefiniertes Layout
+ese patrón ya tiene demasiados diseños	dieser Master hat schon zu viele Layouts
+eso va en los diseños, no en el patrón	das gehört in die Layouts, nicht in den Master
+no existe ese marcador	dieser Platzhalter existiert nicht
+ya lo tiene	ist schon vorhanden
+ya tiene demasiados marcadores	es hat schon zu viele Platzhalter
+Cada grupo tiene que ser de una columna distinta	Jede Gruppe muss eine andere Spalte haben
+Para contar, elige una columna que no agrupe a otro nivel	Wähle zum Zählen eine Spalte, nach der keine andere Ebene gruppiert
+Son demasiados grupos, unos dentro de otros	Zu viele ineinanderliegende Gruppen
+los diseños propios que no usa ninguna diapositiva no se guardan en ODP	eigene Layouts, die keine Folie verwendet, werden in ODP nicht gespeichert
 Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Eine andere Spalte hat einen besonderen Filter (nach Symbol …), der hier nicht angewendet werden kann
 Esa hoja ya no existe	Dieses Blatt gibt es nicht mehr
 Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Filter wie „dieser Monat“ oder „über dem Durchschnitt“ werden in ODS mit den jetzigen Daten oder dem jetzigen Durchschnitt gespeichert.
@@ -1406,3 +1416,12 @@ las respuestas a los comentarios se guardan como comentarios sueltos, uno detrá
 los comentarios de esta diapositiva no admiten respuestas	die Kommentare dieser Folie lassen keine Antworten zu
 ese comentario no se puede resolver	dieser Kommentar kann nicht als erledigt markiert werden
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	dieser Kommentar gehört zu einem Objekt oder Text der Folie: er kann nicht verschoben werden
+alguna imagen recortada que rellena una forma se ve entera	ein zugeschnittenes Bild, das eine Form füllt, ist ganz zu sehen
+de esto no se puede sacar un estilo	hieraus lässt sich keine Vorlage erstellen
+ese estilo ya no está	diese Vorlage gibt es nicht mehr
+ese nombre no vale para un estilo	dieser Name ist für eine Vorlage nicht zulässig
+los estilos de objeto solo los ve RustyOffice: en otros programas las formas conservan su aspecto, pero no el estilo	nur RustyOffice kennt die Objektvorlagen: in anderen Programmen behalten die Formen ihr Aussehen, aber nicht die Vorlage
+no caben más estilos	es passen keine weiteren Vorlagen hinein
+un estilo no puede llevar una imagen de relleno	eine Vorlage kann kein Bild als Füllung haben
+los sonidos de las acciones al hacer clic no se guardan en ODP	die Klänge der Klickaktionen werden in ODP nicht gespeichert
+los márgenes no dejan sitio en la página	die Ränder lassen keinen Platz auf der Seite

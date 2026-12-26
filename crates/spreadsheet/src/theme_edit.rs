@@ -158,8 +158,10 @@ fn named_runs(s: &str, heading: &str, body: &str) -> Option<String> {
     let (mut from, mut at) = (0, 0);
     while let Some(i) = memchr::memmem::find(&s.as_bytes()[at..], b"rPr>").map(|i| at + i) {
         at = i + 4;
-        let open = s[..i].rfind('<').filter(|k| !s[*k..i].contains('/'));
-        if open.is_none() {
+        // An opening tag, with its prefix or without it: not a closing one, nor a text that says so.
+        let before = &s.as_bytes()[i.saturating_sub(64)..i];
+        let open = before.iter().rposition(|c| *c == b'<').is_some_and(|k| before[k + 1..].iter().all(|c| c.is_ascii_alphanumeric() || b":_-.".contains(c)));
+        if !open {
             continue;
         }
         let Some(end) = memchr::memmem::find(&s.as_bytes()[at..], b"rPr>").map(|k| at + k) else { break };

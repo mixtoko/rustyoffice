@@ -2,7 +2,7 @@ use super::*;
 use crate::filter::Criterion;
 use ooxml::Package;
 
-const LOOK: Look = Look { zoom: 1.25, paged: true, origin: (4, 1), selected: Range { f0: 5, c0: 1, f1: 7, c1: 2 } };
+const LOOK: Look = Look { zoom: 1.25, paged: true, origin: (4, 1), panes: crate::split::Panes { second: None, top: false, left: false }, selected: Range { f0: 5, c0: 1, f1: 7, c1: 2 } };
 
 fn book() -> (Workbook, Editor) {
     let mut q = crate::blank::template("Datos, y más");
@@ -37,7 +37,7 @@ fn two_views_and_back_to_each() {
     e.show_rows(&mut l, 0, false, &[(3, 4)], false).unwrap();
     e.freeze(&mut l, 0, 1, 0).unwrap();
     e.show_in_view(&mut l, 1, crate::sheet_extras::Shows::Gridlines, false).unwrap();
-    let other = Look { zoom: 0.8, paged: false, origin: (0, 0), selected: Range::single(3, 1) };
+    let other = Look { zoom: 0.8, paged: false, origin: (0, 0), panes: Default::default(), selected: Range::single(3, 1) };
     e.save_view(&mut l, "Solo Sur", true, 1, &[other; 2]).unwrap();
     let seen = (rows(&l, 0), cols(&l, 0));
     assert!(seen.0.contains(&2) && seen.0.contains(&22) && seen.1 == [3, 4]);
@@ -154,7 +154,7 @@ fn those_of_excel_are_read() {
     e = Editor::from_package(q).unwrap();
     assert_eq!(e.custom_views().len(), 1);
     let s = e.show_view(&mut l, 0).unwrap();
-    assert_eq!(s.looks[0], Some(Look { zoom: 0.7, paged: false, origin: (1, 0), selected: Range { f0: 6, c0: 1, f1: 7, c1: 1 } }));
+    assert_eq!(s.looks[0], Some(Look { zoom: 0.7, paged: false, origin: (1, 0), panes: Default::default(), selected: Range { f0: 6, c0: 1, f1: 7, c1: 1 } }));
     assert_eq!(&rows(&l, 0)[..5], [2, 3, 8, 9, 10]);
     assert_eq!(cols(&l, 0), (2..10).collect::<Vec<_>>());
     // What is not used here stays in the file.

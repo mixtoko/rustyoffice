@@ -70,6 +70,11 @@ impl<'a> Carried<'a> {
                 }
             }
             Drawing::Art(a) => {
+                if let Some(p @ Drawing::Image { .. }) = a.inside.as_deref() {
+                    self.touched = true;
+                    self.add(p, size, depth + 1);
+                    return;
+                }
                 self.drawn = true;
                 if let Some(Fill::Picture(data, _)) = &a.fill {
                     self.touched = true;

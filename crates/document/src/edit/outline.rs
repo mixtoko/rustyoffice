@@ -155,6 +155,7 @@ impl Editor {
                         Drawing::Image { .. } | Drawing::Placed(..) => "Imagen",
                         Drawing::Chart(_) => "Gráfico",
                         Drawing::Rect { .. } | Drawing::Turned(..) | Drawing::Grows(_) => "Cuadro",
+                        Drawing::Art(ref a) if matches!(a.inside.as_deref(), Some(Drawing::Image { .. })) => "Imagen",
                         Drawing::Figure { .. } | Drawing::Art(_) => "Forma",
                         _ => "Dibujo",
                     };

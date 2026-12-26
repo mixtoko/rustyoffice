@@ -29,8 +29,8 @@ impl CellRange {
         (self.row..=self.last_row).contains(&r) && (self.col..=self.last_col).contains(&c)
     }
 }
-/// Line of a border: width in points and colour; no line if there is none.
-pub type Border = Option<(f32, u32)>;
+/// Line of a border: width in points, colour and kind (of `DASHES`); no line if there is none.
+pub type Border = Option<(f32, u32, u8)>;
 /// What to change of some cells.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct CellChange {
@@ -302,7 +302,7 @@ impl Grid {
 fn set_line(a: &mut Tree, pr: &mut Elem, pa: &str, k: &str, b: Border) {
     pr.remove(k);
     let s = match b {
-        Some((w, c)) => format!("<{pa}:{k} w=\"{}\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><{pa}:solidFill>{}</{pa}:solidFill><{pa}:prstDash val=\"solid\"/></{pa}:{k}>", emu(w.clamp(0.1, 100.)), ooxml::theme::picked::dml(&format!("{pa}:"), c, "")),
+        Some((w, c, d)) => format!("<{pa}:{k} w=\"{}\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><{pa}:solidFill>{}</{pa}:solidFill><{pa}:prstDash val=\"{}\"/></{pa}:{k}>", emu(w.clamp(0.1, 100.)), ooxml::theme::picked::dml(&format!("{pa}:"), c, ""), DASHES[d as usize % DASHES.len()].1),
         None => format!("<{pa}:{k} w=\"12700\"><{pa}:noFill/></{pa}:{k}>"),
     };
     let e = a.from_text(&s);
@@ -675,11 +675,12 @@ mod tests {
     fn fill_borders_and_margins() {
         let mut e = Editor::blank();
         let id = e.insert_table(0, 3, 3).unwrap();
-        let red = Some(Some((2., 0xFF0000)));
+        let red = Some(Some((2., 0xFF0000, 2)));
         e.set_cells(0, id, CellRange::new((1, 1), (1, 1)), CellChange { fill: Some(Some(0x00FF00)), outside: [red; 4], margins: [Some(10.), None, None, None], anchor: Some(1), ..Default::default() }).unwrap();
         let s = String::from_utf8(e.xml(0).unwrap().0.write()).unwrap();
         // Its four sides, and the sides of its four neighbours.
         assert_eq!(s.matches("<a:srgbClr val=\"FF0000\"/>").count(), 8);
+        assert_eq!(s.matches("<a:prstDash val=\"dash\"/>").count(), 8);
         assert!(s.contains(&format!("marL=\"{}\"", emu(10.))) && s.contains("anchor=\"ctr\"") && s.contains("00FF00"));
         e.set_cells(0, id, CellRange::new((0, 0), (2, 2)), CellChange { inside: [Some(None); 2], ..Default::default() }).unwrap();
         let s = String::from_utf8(e.xml(0).unwrap().0.write()).unwrap();

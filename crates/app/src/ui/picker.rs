@@ -5,6 +5,7 @@
 //!
 //! The installed fonts are read in another thread the first time a list of fonts opens.
 use ooxml::light_sort::LightSort as _;
+use super::impress::side_panel::{Section, SideAct};
 use super::*;
 use crate::lang::tr;
 use crate::settings;
@@ -27,6 +28,8 @@ pub(super) enum Target {
     Command,
     /// A control of the open dialog.
     Dialog(u8),
+    /// The same, in the panel of properties.
+    Side(Section, u8),
     /// A field of the open RustyWriter form.
     Form(u8),
     /// Font and size of new documents, in Preferences.
@@ -56,7 +59,7 @@ enum Row {
 }
 pub(super) struct Picker {
     kind: Kind,
-    target: Target,
+    pub target: Target,
     /// The button it drops from.
     at: Rect,
     pub field: TextField,
@@ -468,6 +471,7 @@ impl App {
                 })
             }
             Target::Dialog(i) => self.dialog_picked(i, &text),
+            Target::Side(s, i) => self.side_picked(s, i, &text),
             // Only colours.
             Target::Form(_) | Target::Cells | Target::Page | Target::Outline => {}
             Target::Preference => match r {
@@ -724,6 +728,7 @@ impl App {
 fn color_action(target: Target, fill: bool, c: Option<u32>) -> Action {
     match target {
         Target::Dialog(i) => Action::Dialog(dialog::Act::Color(i, c)),
+        Target::Side(s, i) => Action::Side(SideAct::In(s, dialog::Act::Color(i, c))),
         Target::Form(i) => Action::WriterLayout(writer_layout::Am::Color(i, c)),
         Target::Cells => Action::WriterLayout(writer_layout::Am::Shade(c)),
         Target::Page => Action::WriterLayout(writer_layout::Am::PageColor(c)),

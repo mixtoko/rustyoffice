@@ -40,7 +40,7 @@ pub struct Media {
 }
 
 fn context<'a>(p: &'a Pres, definitions: &'a mut Definitions, media: &'a Media) -> Ctx<'a> {
-    Ctx { p, auto: Auto::default(), com: &mut definitions.0, media: &media.paths, sizes: &media.sizes, master: 0, master_name: "Patron1".into(), in_master: false, drawing: false, page_idx: 0, alive: Default::default(), lines: Default::default(), para_targets: Default::default(), para_shape: None }
+    Ctx { p, auto: Auto::default(), com: &mut definitions.0, media: &media.paths, sizes: &media.sizes, master: 0, master_name: "Patron1".into(), in_master: false, drawing: false, page_idx: 0, alive: Default::default(), lines: Default::default(), para_targets: Default::default(), para_shape: None, named: Default::default(), worn: None }
 }
 /// The fill of a shape, as the attributes of its style.
 pub fn fill(f: &Shape, definitions: &mut Definitions, media: &Media) -> String {
@@ -159,6 +159,8 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
                 }
                 _ => f.clone(),
             };
+            let name = if super::super::extras::get(&f.extras, super::super::extras::PICTURE).is_some() { format!("{name} ro:picture=\"true\"") } else { name };
+            let name = name + &super::super::look::odf_own(&super::super::look::Look { ratio: None, outline: None, ..f.look.clone() });
             let _ = write!(o, "<draw:custom-shape{name} draw:style-name=\"{st}\"{attrs}{}>{description}{}{}{}</draw:custom-shape>", position(&Rect { rot: super::super::groups::mirrored_turn(f.bbox.rot, f.bbox.fh != f.bbox.fv), ..f.bbox }), super::super::glue::write(f), text.as_deref().unwrap_or("<text:p/>"), geometry_in_text(&as_shape, text.is_some()));
         }
     }

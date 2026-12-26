@@ -29,6 +29,8 @@ mod carry_fonts;
 mod stand_in;
 pub use stand_in::Swapped;
 mod page;
+mod object_styles;
+pub use object_styles::{ObjectStyle, LONGEST as LONGEST_STYLE, STYLES_UNSEEN};
 mod master;
 mod master_text;
 mod readable;
@@ -57,6 +59,10 @@ mod stroke;
 mod curves;
 mod usual;
 mod designs;
+mod holders;
+pub use holders::Holder;
+mod strip;
+pub use strip::Strip;
 mod glue;
 mod redact;
 mod alone;
@@ -1034,6 +1040,12 @@ impl Editor {
             self.undone.pop();
         }
         r
+    }
+    /// What was done after `step` is undone with it: a number that goes on changing is one change.
+    pub fn join_to(&mut self, step: u64) {
+        let Some(k) = self.done.iter().position(|p| p.id == step).filter(|_| self.gathering == 0) else { return };
+        let Some(last) = self.done.drain(k + 1..).next_back() else { return };
+        (self.done[k].id, self.done[k].to, self.done[k].opened) = (last.id, last.to, None);
     }
     pub fn close_group(&mut self) {
         if let Some(p) = self.done.last_mut() {

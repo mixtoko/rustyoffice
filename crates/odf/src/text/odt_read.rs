@@ -1,4 +1,5 @@
 //! ODT (and OTT, and the flat ODT `.fodt`) to the neutral model.
+use ooxml::contour::Contour;
 use ooxml::light_sort::LightSort as _;
 use super::dom::{self, E, H};
 use super::indents::{Indents, To};
@@ -212,6 +213,8 @@ struct Reader<'a> {
     last: HashMap<usize, u32>,
     next_inst: u32,
     media: HashMap<String, usize>,
+    /// Pixels that may still be looked at to find the outline of pictures that do not bring theirs.
+    outlined: u64,
     /// Pictures that stand for an object: the one they were, if any, and what they are of.
     stand_ins: HashMap<ooxml::stand_in::Key, usize>,
     signatures: ooxml::signature_line::Pictures<usize>,
@@ -321,6 +324,7 @@ fn right_to_left(x: &E) -> bool {
 impl<'a> Reader<'a> {
     fn new(content: &'a E, styles: &'a E, meta: &'a E, q: Option<ooxml::Package>) -> Reader<'a> {
         let mut l = Reader {
+            outlined: 100_000_000,
             chains: None,
             styles,
             absolute_tabs: false,
@@ -2287,9 +2291,14 @@ impl<'a> Reader<'a> {
                 Some("dynamic" | "biggest") => WrapSide::Largest,
                 _ => WrapSide::Both,
             };
+            let contour = (fitting == Wrap::Square && ga("style:wrap-contour") == Some("true")).then(|| {
+                let through = ga("style:wrap-contour-mode") == Some("full");
+                let own = f.child("draw:contour-polygon").and_then(|c| Contour::of_odf(c.attr("svg:viewBox")?, c.attr("draw:points")?, through, c.attr("draw:recreate-on-edit") == Some("false")));
+                Arc::new(own.unwrap_or(Contour { through, ..Contour::whole() }))
+            });
             let margin = ["fo:margin-top", "fo:margin-bottom", "fo:margin-left", "fo:margin-right"].map(|k| ga(k).or(ga("fo:margin")).and_then(length).unwrap_or(0.).max(0.));
             let x = f.attr("svg:x").and_then(length).unwrap_or(0.);
-            Some(Anchor { x, y: f.attr("svg:y").and_then(length).unwrap_or(0.), rel_h, rel_v, h_align, v_align, fitting, side, margin, depth: f.attr("draw:z-index").and_then(|v| v.parse().ok()) })
+            Some(Anchor { x, y: f.attr("svg:y").and_then(length).unwrap_or(0.), rel_h, rel_v, h_align, v_align, fitting, side, margin, depth: f.attr("draw:z-index").and_then(|v| v.parse().ok()), contour })
         }
     }
 
@@ -2480,6 +2489,23 @@ impl<'a> Reader<'a> {
         }
         let natural = |m: &(String, Vec<u8>)| crate::slides::dimensions(&m.1).map(|(w, h, x, y)| (w as f64 / x * 72., h as f64 / y * 72.));
         let clip = ga("fo:clip").filter(|_| !washout).and_then(|c| clip_of(c, self.doc.media.get(middle).and_then(natural)?));
+        // That of the file is of the whole picture; if it has none, it goes round what is seen of it.
+        if let Some(c) = anchor.as_mut().and_then(|a| a.contour.as_mut()) {
+            let clip = clip.map_or([0.; 4], |c| c.map(|v| v as f32));
+            let found = if f.child("draw:contour-polygon").is_some() {
+                c.cropped(clip)
+            } else {
+                let left = &mut self.outlined;
+                self.doc.media.get(middle).and_then(|m| {
+                    let (w, h) = render::image_read::dimensions(&m.1)?;
+                    *left = left.checked_sub((w as u64 * h as u64).max(10_000))?;
+                    Contour::new(render::silhouette::of_picture(&m.1, clip)?, c.through, false)
+                })
+            };
+            if let Some(found) = found {
+                *c = Arc::new(found);
+            }
+        }
         if clip.is_some() || !washout && (turned.is_some() || flipped != [false; 2] || drawn.is_some()) {
             use crate::slides::model::{Color, Kind, Line, Rect, Shape};
             let clip = clip.unwrap_or_default();

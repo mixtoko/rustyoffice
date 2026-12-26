@@ -198,9 +198,17 @@ impl Editor {
             were.extend(x.attr("id").filter(|_| moved_name(&n).is_some()));
             taken.insert(n.to_lowercase());
         });
+        let mut there = HashSet::new();
         let mut stay = if struck { empty_in(new.iter()) } else { HashSet::new() };
         if struck {
-            stay.extend(with_text(&self.tree.root).into_iter().map(|id| (true, id)));
+            let live: HashSet<String> = std::iter::once(&self.tree.root).chain(self.others.iter().map(|p| &p.tree.root)).flat_map(with_text).collect();
+            // Pasted more than once, the first one has it.
+            self.walk_names(&mut |x, n| if let Some((_, n)) = moved_name(&n) {
+                if x.attr("id").is_some_and(|id| live.contains(&id)) {
+                    there.insert(n.to_lowercase());
+                }
+            });
+            stay.extend(live.into_iter().map(|id| (true, id)));
         }
         for y in new {
             y.walk_mut(&mut |x| {
@@ -209,6 +217,9 @@ impl Editor {
                     return;
                 }
                 let name = moved_name(&n).map_or(n.as_str(), |m| m.1);
+                if there.contains(&name.to_lowercase()) {
+                    return;
+                }
                 let free = (1u32..).map(|k| format!("{MOVED}{k}_{name}")).find(|n| !taken.contains(&n.to_lowercase()));
                 if let Some(n) = free.filter(|n| n.chars().count() <= LONGEST) {
                     taken.insert(n.to_lowercase());

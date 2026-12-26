@@ -2,6 +2,7 @@
 //! page size and the layer set. They are kept in the undo state (`State::doc`) and written into
 //! `presentation.xml` only when saving. Also page names (`p:cSld name`).
 use super::*;
+use crate::layers::MARGINS_URI;
 use ooxml::drawing_scale::{MeasureLook, Scale};
 
 /// Extension URI and namespace of RustyOffice's ODF attributes (as in `odf::slides::extras`).
@@ -29,19 +30,50 @@ pub(crate) struct Doc {
     pub size: Option<(f32, f32)>,
     pub layers: Option<Vec<Layer>>,
     pub scale: Option<Scale>,
+    /// Left, top, right and bottom, in points.
+    pub margins: Option<[f32; 4]>,
     pub guides: Option<Vec<Guide>>,
     /// Number of the first slide.
     pub first: Option<i64>,
+    pub styles: Option<Arc<Vec<ObjectStyle>>>,
 }
 
 /// Our extension of `p:presentation`.
 fn own_ext(pres: &Elem) -> Option<&Elem> {
     pres.child("extLst")?.elems().find(|e| e.is("ext") && e.attr("uri").as_deref() == Some(ODF_URI))?.child("layers")
 }
+/// The extensions of `p:presentation`, made if there are none.
+pub(super) fn ext_list(pres: &mut Tree) -> &mut Elem {
+    if pres.root.child("extLst").is_none() {
+        let pp = pres.root.prefix().to_string();
+        let e = pres.new(&if pp.is_empty() { "extLst".to_string() } else { format!("{pp}:extLst") });
+        insert(&mut pres.root, e, &["sldMasterIdLst", "notesMasterIdLst", "handoutMasterIdLst", "sldIdLst", "sldSz", "notesSz", "smartTags", "embeddedFontLst", "custShowLst", "photoAlbum", "custDataLst", "kinsoku", "defaultTextStyle", "modifyVerifier", "extLst"]);
+    }
+    pres.root.child_mut("extLst").expect("it is there")
+}
 /// Layers carried in it.
 pub(crate) fn layers_in(pres: &Elem) -> Vec<Layer> {
     let Some(e) = own_ext(pres) else { return vec![] };
     e.elems().filter(|l| l.is("layer")).take(256).filter_map(|l| Some(Layer { name: l.attr("name").filter(|n| !n.is_empty())?, visible: l.attr("visible").as_deref() != Some("0"), printable: l.attr("printable").as_deref() != Some("0"), locked: l.attr("locked").as_deref() == Some("1") })).collect()
+}
+
+fn write_margins(pres: &mut Tree, m: [f32; 4]) {
+    let pp = pres.root.prefix().to_string();
+    let n = |l: &str| if pp.is_empty() { l.to_string() } else { format!("{pp}:{l}") };
+    if pres.root.child("extLst").is_none() {
+        let e = pres.new(&n("extLst"));
+        pres.root.children.push(Child::E(e));
+    }
+    let of = m.map(emu).join(" ");
+    let ext = pres.from_text(&format!("<{}><ro:margins xmlns:ro=\"{ODF_URI}\" of=\"{of}\"/></{}>", n(&format!("ext uri=\"{MARGINS_URI}\"")), n("ext")));
+    let Some(l) = pres.root.child_mut("extLst") else { return };
+    l.children.retain(|h| !matches!(h, Child::E(e) if e.is("ext") && e.attr("uri").as_deref() == Some(MARGINS_URI)));
+    if m != [0.; 4] {
+        l.children.push(Child::E(ext));
+    }
+    if l.children.is_empty() {
+        pres.root.remove("extLst");
+    }
 }
 
 /// How far a new dimension line is from what it measures: 8 mm.
@@ -60,7 +92,7 @@ impl Editor {
         (self.reader.width, self.reader.height) = (w, h);
         self.reader.first = self.state.doc.as_ref().and_then(|d| d.first).unwrap_or_else(|| self.pres.root.attr("firstSlideNum").and_then(|v| v.parse().ok()).unwrap_or(1));
         let l = self.layers();
-        self.reader.layers = crate::LayerState { hidden: l.iter().filter(|l| !l.visible).map(|l| l.name.clone()).collect(), locked: l.iter().filter(|l| l.locked).map(|l| l.name.clone()).collect(), scale: self.scale(), no_marks: false, paper: false };
+        self.reader.layers = crate::LayerState { hidden: l.iter().filter(|l| !l.visible).map(|l| l.name.clone()).collect(), locked: l.iter().filter(|l| l.locked).map(|l| l.name.clone()).collect(), scale: self.scale(), margins: self.margins(), no_marks: false, paper: false };
     }
     /// Writes the state's settings into a copy of `presentation.xml` that is being saved.
     pub(crate) fn apply_doc(&self, pres: &mut Tree) {
@@ -83,20 +115,21 @@ impl Editor {
         if let Some(v) = &d.guides {
             glue::write_guides(pres, v);
         }
+        if let Some(m) = d.margins {
+            write_margins(pres, m);
+        }
+        let pp = pres.root.prefix().to_string();
+        self.write_object_styles(pres, &|l| if pp.is_empty() { l.to_string() } else { format!("{pp}:{l}") });
         if d.layers.is_some() || d.scale.is_some() {
             let (layers, scale) = (self.layers(), self.scale());
             let pp = pres.root.prefix().to_string();
             let n = |l: &str| if pp.is_empty() { l.to_string() } else { format!("{pp}:{l}") };
-            if pres.root.child("extLst").is_none() {
-                let e = pres.new(&n("extLst"));
-                insert(&mut pres.root, e, &["sldMasterIdLst", "notesMasterIdLst", "handoutMasterIdLst", "sldIdLst", "sldSz", "notesSz", "smartTags", "embeddedFontLst", "custShowLst", "photoAlbum", "custDataLst", "kinsoku", "defaultTextStyle", "modifyVerifier", "extLst"]);
-            }
             let xml_escape = ooxml::tree::escape;
             let kept = scale != Scale::default();
             let scale = if kept { format!(" scale=\"{}\"", scale.written()) } else { String::new() };
             let v: String = layers.iter().map(|l| format!("<ro:layer name=\"{}\" visible=\"{}\" printable=\"{}\" locked=\"{}\"/>", xml_escape(&l.name), l.visible as u8, l.printable as u8, l.locked as u8)).collect();
             let ext = pres.from_text(&format!("<{}><ro:layers xmlns:ro=\"{ODF_URI}\"{scale}>{v}</ro:layers></{}>", n("ext uri=\"urn:rustyoffice:odf\""), n("ext")));
-            let l = pres.root.child_mut("extLst").expect("extLst");
+            let l = ext_list(pres);
             l.children.retain(|h| !matches!(h, Child::E(e) if e.is("ext") && e.attr("uri").as_deref() == Some(ODF_URI)));
             if !layers.is_empty() || kept {
                 l.children.push(Child::E(ext));
@@ -153,6 +186,25 @@ impl Editor {
             return Ok(());
         }
         self.change_doc(|d| d.scale = Some(s))
+    }
+    /// The margins of the pages of a drawing, in points: left, top, right and bottom.
+    pub fn margins(&self) -> [f32; 4] {
+        let own = || crate::layers::margins_of(self.pres.root.child("extLst").and_then(|l| l.elems().find(|e| e.is("ext") && e.attr("uri").as_deref() == Some(MARGINS_URI))?.child("margins")?.attr("of")).as_deref());
+        self.state.doc.as_ref().and_then(|d| d.margins).unwrap_or_else(own)
+    }
+    /// They have to leave some of every page.
+    pub fn set_margins(&mut self, m: [f32; 4]) -> R<()> {
+        if m == self.margins() {
+            return Ok(());
+        }
+        let ok = m.iter().all(|v| v.is_finite() && *v >= 0.) && (0..self.num().max(1)).all(|i| {
+            let (w, h) = self.size_of(i);
+            m[0] + m[2] < w && m[1] + m[3] < h
+        });
+        if !ok {
+            return Err("los márgenes no dejan sitio en la página".into());
+        }
+        self.change_doc(|d| d.margins = Some(m))
     }
     pub fn poner_capas(&mut self, layers: Vec<Layer>) -> R<()> {
         self.change_doc(|d| d.layers = Some(layers))

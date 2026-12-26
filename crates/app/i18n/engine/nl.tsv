@@ -1364,6 +1364,16 @@ quien no conozca las imágenes vinculadas a celdas verá algunas como estaban an
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	er ontbreken gegevens van het CSV-bestand die niet in een blad passen: het bestand blijft zoals het was
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Er zijn gegevens uit andere bestanden die hier zo niet kunnen worden bijgewerkt: hun waarden blijven.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	De werkmap heeft al duizend gegevensbronnen: werk er enkele niet meer bij, of haal de gegevens op zonder te bewaren waar ze vandaan komen
+Diseño personalizado	Aangepaste lay-out
+ese patrón ya tiene demasiados diseños	dat model heeft al te veel lay-outs
+eso va en los diseños, no en el patrón	dat hoort in de lay-outs, niet in het model
+no existe ese marcador	die tijdelijke aanduiding bestaat niet
+ya lo tiene	dat heeft het al
+ya tiene demasiados marcadores	het heeft al te veel tijdelijke aanduidingen
+Cada grupo tiene que ser de una columna distinta	Elke groep moet een andere kolom hebben
+Para contar, elige una columna que no agrupe a otro nivel	Kies om te tellen een kolom waarop geen ander niveau groepeert
+Son demasiados grupos, unos dentro de otros	Te veel groepen in elkaar
+los diseños propios que no usa ninguna diapositiva no se guardan en ODP	eigen lay-outs die geen enkele dia gebruikt, worden niet in ODP opgeslagen
 Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Een andere kolom heeft een speciaal filter (op pictogram…) dat hier niet kan worden toegepast
 Esa hoja ya no existe	Dat werkblad bestaat niet meer
 Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Filters als ‘deze maand’ of ‘boven het gemiddelde’ worden in ODS opgeslagen met de datums of het gemiddelde van nu.
@@ -1386,3 +1396,12 @@ las respuestas a los comentarios se guardan como comentarios sueltos, uno detrá
 los comentarios de esta diapositiva no admiten respuestas	op de opmerkingen van deze dia kan niet worden geantwoord
 ese comentario no se puede resolver	die opmerking kan niet worden opgelost
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	die opmerking hoort bij een object of tekst van de dia: ze kan niet worden verplaatst
+alguna imagen recortada que rellena una forma se ve entera	een bijgesneden afbeelding die een vorm vult, is in haar geheel te zien
+de esto no se puede sacar un estilo	hiervan kan geen stijl worden gemaakt
+ese estilo ya no está	die stijl is er niet meer
+ese nombre no vale para un estilo	die naam is niet geschikt voor een stijl
+los estilos de objeto solo los ve RustyOffice: en otros programas las formas conservan su aspecto, pero no el estilo	alleen RustyOffice ziet de objectstijlen: in andere programma’s behouden de vormen hun uiterlijk, maar niet de stijl
+no caben más estilos	er is geen plaats voor meer stijlen
+un estilo no puede llevar una imagen de relleno	een stijl kan geen afbeelding als opvulling hebben
+los sonidos de las acciones al hacer clic no se guardan en ODP	de geluiden van klikacties worden niet in ODP opgeslagen
+los márgenes no dejan sitio en la página	de marges laten geen ruimte over op de pagina

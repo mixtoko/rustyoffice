@@ -1864,6 +1864,9 @@ impl OdtWriter<'_> {
                 let _ = write!(o, "<svg:{k}>{v}</svg:{k}>");
             }
         }
+        if let Some(c) = im.anchor.as_ref().and_then(|a| a.contour.as_ref()) {
+            o.push_str(&c.odf(im.width, im.height));
+        }
         if let Some(l) = &im.signature {
             o.push_str(&l.odf());
         }
@@ -2158,6 +2161,11 @@ pub(super) fn placement(anchor: Option<&Anchor>) -> (String, String) {
                 Wrap::Behind => "style:wrap=\"run-through\" style:run-through=\"background\"",
                 Wrap::InFront => "style:wrap=\"run-through\" style:run-through=\"foreground\"",
             };
+            let followed = match a.contour.as_ref().filter(|_| a.fitting == Wrap::Square) {
+                Some(c) if c.through => " style:wrap-contour=\"true\" style:wrap-contour-mode=\"full\"",
+                Some(_) => " style:wrap-contour=\"true\" style:wrap-contour-mode=\"outside\"",
+                None => "",
+            };
             // What is inside goes to the other side in the even pages.
             let turns = matches!(a.rel_h, RelH::Inside | RelH::Outside);
             let hpos = match a.h_align {
@@ -2197,7 +2205,7 @@ pub(super) fn placement(anchor: Option<&Anchor>) -> (String, String) {
             let m = format!(" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\"", m[0], m[1], m[2], m[3]);
             let anchor_type = if a.rel_h == RelH::Character || a.rel_v == RelV::Line { "char" } else { "paragraph" };
             (
-                format!("{wrap} style:vertical-pos=\"{vpos}\" {own}:vertical-rel=\"{vrel}\" style:horizontal-pos=\"{hpos}\" style:horizontal-rel=\"{hrel}\"{m}"),
+                format!("{wrap}{followed} style:vertical-pos=\"{vpos}\" {own}:vertical-rel=\"{vrel}\" style:horizontal-pos=\"{hpos}\" style:horizontal-rel=\"{hrel}\"{m}"),
                 format!(" text:anchor-type=\"{anchor_type}\" svg:x=\"{}\" svg:y=\"{}\"", pt(a.x), pt(a.y)),
             )
         }

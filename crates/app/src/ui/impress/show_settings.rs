@@ -28,6 +28,13 @@ const NEW: u8 = 23;
 const SAVE: u8 = 24;
 const REMOVE: u8 = 25;
 const PRESENT: u8 = 26;
+/// The two lists of a custom show: all the slides, and those it has in its order.
+const EVERY: u8 = 32;
+const CHOSEN: u8 = 33;
+const PUT: u8 = 34;
+const DROP: u8 = 35;
+const UP: u8 = 36;
+const DOWN: u8 = 37;
 
 /// Slides as typed: numbers from 1 and ranges, separated by commas or spaces.
 pub(super) fn parse_slides(s: &str, n: usize) -> Result<Vec<usize>, String> {
@@ -125,7 +132,17 @@ impl App {
     pub(super) fn open_custom_shows(&mut self) {
         let Some((s, n)) = self.show_settings_now() else { return };
         let fields = s.custom.first().map(|c| vec![(NAME, c.name.clone()), (SLIDES, format_slides(&c.slides))]).unwrap_or_default();
-        self.open_dialog(Box::new(CustomDialog { s, n, sel: 0 }), fields, LIST);
+        let d = self.custom_dialog(s, n);
+        self.open_dialog(Box::new(d), fields, LIST);
+    }
+    fn custom_dialog(&mut self, s: ShowSettings, n: usize) -> CustomDialog {
+        let e = self.slides().and_then(|v| v.editor.as_mut());
+        let titles = e.map(|e| (0..n).map(|i| e.title(i)).collect::<Vec<_>>()).unwrap_or_default();
+        let names = (0..n).map(|i| match titles.get(i).filter(|t| !t.is_empty()) {
+            Some(t) => format!("{}. {}", i + 1, t),
+            None => trf!("Diapositiva {}", i + 1),
+        }).collect();
+        CustomDialog { s, n, sel: 0, names, every: 0, at: 0 }
     }
     fn save_show_settings(&mut self, s: &ShowSettings) -> Result<(), String> {
         self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_show_settings(s)).ok_or_else(|| self.tabs.get(self.current).and_then(|p| p.note.clone()).unwrap_or_default())
@@ -248,7 +265,7 @@ impl Content for SettingsDialog {
             Act::Toggle(CONSOLE) => self.screens.console = !self.screens.console,
             Act::Button(CUSTOM) => {
                 let fields = self.s.custom.first().map(|c| vec![(NAME, c.name.clone()), (SLIDES, format_slides(&c.slides))]).unwrap_or_default();
-                d.over(Box::new(CustomDialog { s: self.s.clone(), n: self.n, sel: 0 }), fields, LIST);
+                d.over(Box::new(app.custom_dialog(self.s.clone(), self.n)), fields, LIST);
             }
             Act::Button(REHEARSE) => {
                 if let Err(e) = self.accept(app, d) {
@@ -302,8 +319,46 @@ struct CustomDialog {
     s: ShowSettings,
     n: usize,
     sel: usize,
+    /// Number and title of each slide.
+    names: Vec<String>,
+    /// Chosen in the list of all the slides, and in that of the show.
+    every: usize,
+    at: usize,
 }
 impl CustomDialog {
+    /// Those of the show being written: what is typed is the list.
+    fn slides(&self, d: &Dialog) -> Vec<usize> {
+        parse_slides(d.text(SLIDES), self.n).unwrap_or_default()
+    }
+    /// Puts a slide in the show, takes it out or moves it.
+    fn arrange(&mut self, d: &mut Dialog, id: u8) -> Result<(), String> {
+        let empty = d.text(SLIDES).trim().is_empty();
+        let mut v = if empty { vec![] } else { parse_slides(d.text(SLIDES), self.n)? };
+        self.at = self.at.min(v.len().saturating_sub(1));
+        match id {
+            PUT => {
+                self.at = if v.is_empty() { 0 } else { self.at + 1 };
+                v.insert(self.at, self.every);
+                // The next one, to add several in a row.
+                self.every = (self.every + 1).min(self.n.saturating_sub(1));
+            }
+            DROP if !v.is_empty() => {
+                v.remove(self.at);
+                self.at = self.at.min(v.len().saturating_sub(1));
+            }
+            UP if self.at > 0 => {
+                v.swap(self.at, self.at - 1);
+                self.at -= 1;
+            }
+            DOWN if self.at + 1 < v.len() => {
+                v.swap(self.at, self.at + 1);
+                self.at += 1;
+            }
+            _ => return Ok(()),
+        }
+        d.set(SLIDES, &format_slides(&v));
+        Ok(())
+    }
     fn fields(&self, d: &mut Dialog) {
         let (n, v) = self.s.custom.get(self.sel).map_or((String::new(), String::new()), |c| (c.name.clone(), format_slides(&c.slides)));
         d.set(NAME, &n);
@@ -332,18 +387,26 @@ impl Content for CustomDialog {
         "Presentaciones personalizadas".into()
     }
     fn width(&self) -> f32 {
-        540.
+        640.
     }
-    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+    fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
         let mut v = vec![];
         if self.s.custom.is_empty() {
-            v.push(vec![Control::Muted("Todavía no hay ninguna. Escribe un nombre y sus diapositivas y pulsa «Nueva».".into())]);
+            v.push(vec![Control::Muted("Todavía no hay ninguna. Escribe un nombre, elige sus diapositivas y pulsa «Nueva».".into())]);
         } else {
             let options = self.s.custom.iter().map(|c| format!("{}  ({})", c.name, format_slides(&c.slides))).collect();
-            v.push(vec![Control::List { id: LIST, width: 500., rows: 6, options, selected: self.sel.min(self.s.custom.len() - 1) }]);
+            v.push(vec![Control::List { id: LIST, width: 608., rows: 4, options, selected: self.sel.min(self.s.custom.len() - 1) }]);
         }
         v.push(vec![Control::Label("Nombre".into()), Control::TextField { id: NAME, width: 300. }]);
         v.push(vec![Control::Label("Diapositivas".into()), Control::TextField { id: SLIDES, width: 300. }]);
+        let mine = self.slides(d);
+        let button = |id: u8, s: &str, on: bool| vec![if on { Control::Button { id, text: s.into() } } else { Control::Idle(s.into()) }];
+        let list = |id: u8, options: Vec<String>, selected: usize| vec![Control::List { id, width: 236., rows: 7, selected: selected.min(options.len().saturating_sub(1)), options }];
+        v.push(vec![
+            Control::Column(244., vec![vec![Control::Label("Todas las diapositivas".into())], list(EVERY, self.names.clone(), self.every)]),
+            Control::Column(120., vec![vec![Control::Label(String::new())], button(PUT, "Añadir", self.n > 0), button(DROP, "Sacar", !mine.is_empty()), button(UP, "Subir", mine.len() > 1), button(DOWN, "Bajar", mine.len() > 1)]),
+            Control::Column(244., vec![vec![Control::Label("En esta presentación".into())], list(CHOSEN, mine.iter().filter_map(|k| self.names.get(*k).cloned()).collect(), self.at)]),
+        ]);
         v.push(vec![Control::Muted(trf!("Números del 1 al {}, por ejemplo 1, 3, 5-7", self.n))]);
         let mut b = vec![Control::Button { id: NEW, text: "Nueva".into() }];
         if !self.s.custom.is_empty() {
@@ -366,8 +429,16 @@ impl Content for CustomDialog {
         match a {
             Act::Choose(LIST, k) if (k as usize) < self.s.custom.len() => {
                 self.sel = k as usize;
+                self.at = 0;
                 self.fields(d);
                 d.kept();
+            }
+            Act::Choose(EVERY, k) => self.every = (k as usize).min(self.n.saturating_sub(1)),
+            Act::Choose(CHOSEN, k) => self.at = k as usize,
+            Act::Button(id @ (PUT | DROP | UP | DOWN)) => {
+                if let Err(e) = self.arrange(d, id) {
+                    d.note = Some(e);
+                }
             }
             Act::Button(NEW) => match self.typed(d) {
                 Ok(c) => {

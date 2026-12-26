@@ -1384,6 +1384,16 @@ quien no conozca las imágenes vinculadas a celdas verá algunas como estaban an
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	mancano dati del CSV che non stanno in un foglio: il file resta com'era
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Ci sono dati portati da altri file in un modo che qui non si sa aggiornare: restano i loro valori.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	La cartella ha già mille origini di dati: smetti di aggiornarne qualcuna, o porta i dati senza conservare da dove vengono
+Diseño personalizado	Layout personalizzato
+ese patrón ya tiene demasiados diseños	quello schema ha già troppi layout
+eso va en los diseños, no en el patrón	questo va nei layout, non nello schema
+no existe ese marcador	quel segnaposto non esiste
+ya lo tiene	lo ha già
+ya tiene demasiados marcadores	ha già troppi segnaposto
+Cada grupo tiene que ser de una columna distinta	Ogni gruppo deve essere di una colonna diversa
+Para contar, elige una columna que no agrupe a otro nivel	Per contare, scegli una colonna che non raggruppi un altro livello
+Son demasiados grupos, unos dentro de otros	Troppi gruppi uno dentro l'altro
+los diseños propios que no usa ninguna diapositiva no se guardan en ODP	i layout personali che nessuna diapositiva usa non vengono salvati in ODP
 Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Un’altra colonna ha un filtro speciale (per icona…) che qui non si può applicare
 Esa hoja ya no existe	Quel foglio non esiste più
 Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	I filtri come «questo mese» o «sopra la media» si salvano in ODS con le date o la media di adesso.
@@ -1406,3 +1416,12 @@ las respuestas a los comentarios se guardan como comentarios sueltos, uno detrá
 los comentarios de esta diapositiva no admiten respuestas	i commenti di questa diapositiva non ammettono risposte
 ese comentario no se puede resolver	quel commento non si può risolvere
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	quel commento è legato a un oggetto o a un testo della diapositiva: non si può spostare
+alguna imagen recortada que rellena una forma se ve entera	un'immagine ritagliata che riempie una forma si vede intera
+de esto no se puede sacar un estilo	da questo non si può ricavare uno stile
+ese estilo ya no está	quello stile non c’è più
+ese nombre no vale para un estilo	quel nome non va bene per uno stile
+los estilos de objeto solo los ve RustyOffice: en otros programas las formas conservan su aspecto, pero no el estilo	solo RustyOffice vede gli stili oggetto: in altri programmi le forme mantengono l’aspetto, ma non lo stile
+no caben más estilos	non c’è posto per altri stili
+un estilo no puede llevar una imagen de relleno	uno stile non può avere un’immagine di riempimento
+los sonidos de las acciones al hacer clic no se guardan en ODP	i suoni delle azioni al clic non vengono salvati in ODP
+los márgenes no dejan sitio en la página	i margini non lasciano spazio nella pagina

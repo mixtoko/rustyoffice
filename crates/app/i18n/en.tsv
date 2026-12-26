@@ -5186,6 +5186,7 @@ Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	That
 Cambiar la forma…	Change Shape…
 Cambiar la forma	Change Shape
 Convertir en imagen	Convert to Picture
+Panel de propiedades	Properties Pane
 Panel de objetos	Selection Pane
 Unir los textos en un cuadro	Join Texts into One Box
 Copiar la animación	Copy Animation
@@ -5957,6 +5958,14 @@ Desaparece en	Fade out
 En segundos, o en minutos y segundos: 1:30	In seconds, or in minutes and seconds: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice does not read the trimming or the fades: it plays all of it.
 Se ha insertado «{}» en la diapositiva {}	“{}” has been inserted on slide {}
+No se cargan, por seguridad o porque no están: {}	Not loaded, for security or because they are missing: {}
+Desde la esquina inferior izquierda	From bottom left corner
+Las imágenes que son el contenido de una celda no pasan a otro libro	Pictures that are the content of a cell do not go to another workbook
+Efectos…	Effects…
+Esta forma no admite efectos	This shape cannot have effects
+Esa parte del gráfico no se puede quitar	That part of the chart cannot be removed
+Las series de un gráfico dinámico se quitan en su tabla	The series of a pivot chart are removed in its table
+Este tipo de gráfico necesita todas sus series	This type of chart needs all its series
 Colores del tema	Theme Colors
 Texto 1	Text 1
 Texto 2	Text 2
@@ -5967,19 +5976,57 @@ Fondo 2	Background 2
 Aún no se ha cambiado nada en este documento	Nothing has been changed in this document yet
 Escribir encima de lo que hay	Type over what is there
 Ir al último cambio	Go to Last Change
+Exportar diapositiva como imagen…	Export Slide as Image…
+Exportar todas como imágenes…	Export All as Images…
+Grupo {}	Group {}
+Entre columnas	Between columns
+Entre filas	Between rows
+Lados sueltos	Single sides
+Los lados sin marcar se quedan como están	Sides left unticked stay as they are
+Tipo de línea	Line type
+Audio o vídeo	Audio or video
+Marcadores…	Placeholders…
+Esta diapositiva	This slide
+Exportadas {} diapositivas junto a {}	{} slides exported next to {}
+Diapositivas con el diseño de aquí	Slides with the design used here
+Diapositivas con su diseño	Slides with their own design
+Elige algo de la lista	Choose something from the list
+Formas que se pueden cambiar	Shapes that can be edited
+Hoja de cálculo dentro de la diapositiva	Spreadsheet inside the slide
+Lo copiado ha cambiado: elige otra vez cómo pegarlo	What was copied has changed: choose again how to paste it
+No hay nada copiado que se pueda pegar aquí	Nothing copied can be pasted here
+No se ha podido pegar así: prueba con otra forma de la lista	It could not be pasted that way: try another one from the list
+Texto con su formato	Text with its formatting
+En esta presentación	In this show
+Sacar	Take Out
+Todavía no hay ninguna. Escribe un nombre, elige sus diapositivas y pulsa «Nueva».	There are none yet. Type a name, choose its slides and press “New”.
+Diseño nuevo	New Layout
+Diseños	Layouts
+Para poner un enlace, elige un sitio de la diapositiva	To add a link, choose a place on the slide
 Forma predeterminada	Default Shape
 Usar como forma predeterminada	Set as Default Shape
 Las próximas formas de este documento serán como esta	The next shapes of this document will look like this one
 Las próximas líneas de este documento serán como esta	The next lines of this document will look like this one
 Los próximos cuadros de texto de este documento serán como este	The next text boxes of this document will look like this one
-No se cargan, por seguridad o porque no están: {}	Not loaded, for security or because they are missing: {}
-Desde la esquina inferior izquierda	From bottom left corner
-Las imágenes que son el contenido de una celda no pasan a otro libro	Pictures that are the content of a cell do not go to another workbook
-Efectos…	Effects…
-Esta forma no admite efectos	This shape cannot have effects
-Esa parte del gráfico no se puede quitar	That part of the chart cannot be removed
-Las series de un gráfico dinámico se quitan en su tabla	The series of a pivot chart are removed in its table
-Este tipo de gráfico necesita todas sus series	This type of chart needs all its series
+Márgenes de todas las páginas	Margins of all pages
+los márgenes son números, como 1,5	margins are numbers, like 1.5
+Posición de las guías…	Guide positions…
+Posición (cm)	Position (cm)
+Se mide desde la izquierda o desde arriba de la página	Measured from the left or the top of the page
+Todavía no hay ninguna: escribe dónde va y pulsa «Añadir».	There are none yet: type where it goes and press “Add”.
+Repetirlo hasta el siguiente sonido	Repeat it until the next sound
+Copia guardada en {0}: el archivo pasa de {1} a {2}	Copy saved to {0}: the file goes from {1} to {2}
+El archivo entero	The whole file
+No hay nada que quitar con estas opciones	There is nothing to remove with these options
+Quitar las diapositivas ocultas	Remove hidden slides
+Quitar las notas del orador	Remove speaker notes
+Quitar los patrones y diseños sin usar	Remove unused masters and layouts
+Se quitan	Removed
+pasa de {0} a {1}	goes from {0} to {1}
+{0} patrones y diseños, {1} diapositivas ocultas y las notas de {2}	{0} masters and layouts, {1} hidden slides and the notes of {2}
+Ese nombre ya es el de «{}»	That name is already used by “{}”
+Nombre corto (opcional)	Short name (optional)
+Del borde al texto (cm; vacío: como está)	From border to text (cm; empty: as it is)
 Un título del documento	A heading of the document
 Un marcador	A bookmark
 El documento no tiene títulos	The document has no headings
@@ -5999,3 +6046,19 @@ Conservar formato de origen	Keep Source Formatting
 Usar el formato del destino	Use Destination Formatting
 Solo texto	Text Only
 Lo copiado ya no está en el portapapeles	What was copied is no longer on the clipboard
+Dos tonos	Two tones
+Estilo de objeto…	Object Style…
+Estilo de objeto	Object Style
+Guardar como estilo	Save as Style
+Guardar como estilo…	Save as Style…
+Al actualizarlo toma el aspecto de la forma elegida, y cambian todas las que lo tienen.	Updating it takes the look of the chosen shape, and changes every shape that has the style.
+Guarda el relleno, la línea, los efectos y la letra de la forma elegida.	Saves the fill, line, effects and font of the chosen shape.
+elige antes un objeto	choose an object first
+preferencias::General	General
+preferencias::Aspecto	Appearance
+preferencias::Escritura	Writing
+preferencias::Documentos nuevos	New Documents
+preferencias::Hojas de cálculo	Spreadsheets
+Aspecto	Appearance
+Escritura	Writing
+Documentos nuevos	New Documents

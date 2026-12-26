@@ -421,7 +421,7 @@ impl App {
         }
         let data = self.vw_layout().and_then(|v| v.with_editor_mut(|e| e.image_data(id))).flatten();
         match data.and_then(|(b, _)| render::canvas::flip_image(&b, upside_down)) {
-            Some((b, ext)) => self.edit_word(|e, s| e.change_image(s, id, b, ext, false)),
+            Some((b, ext)) => self.edit_word(|e, s| super::outline_wrap::repainted(e, s, id, |e, s| e.change_image(s, id, b, ext, false))),
             None => self.notify(crate::lang::tr("Esta imagen no se puede voltear")),
         }
     }
@@ -436,7 +436,7 @@ impl App {
         self.writer_layout.replacing = None;
     }
     pub(in crate::ui) fn replace_picture(&mut self, id: u32, p: crate::ui::pictures::Picture) {
-        self.edit_word(|e, s| e.replace_picture(s, id, p.bytes, p.ext, p.size));
+        self.edit_word(|e, s| super::outline_wrap::repainted(e, s, id, |e, s| e.replace_picture(s, id, p.bytes, p.ext, p.size)));
     }
     fn ask_picture_name(&mut self) -> Option<WindowCommand> {
         let id = self.refreshed_selection()?.id;

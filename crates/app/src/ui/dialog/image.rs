@@ -19,11 +19,13 @@ fn percent(v: f32) -> String {
 }
 /// The fields of how a picture is seen, with ids from 1 to 4.
 fn look_items(l: &Look) -> Vec<Item> {
-    let tones = ["Los de la imagen", "Escala de grises", "Blanco y negro"].iter().map(|s| s.to_string()).collect();
+    let two = matches!(l.tone, Tone::Two(..));
+    let tones = ["Los de la imagen", "Escala de grises", "Blanco y negro", "Dos tonos"].iter().take(3 + two as usize).map(|s| s.to_string()).collect();
+    let tone = [Tone::Color, Tone::Grey, Tone::BlackWhite].iter().position(|t| *t == l.tone).unwrap_or(3);
     vec![
         Item::Text(1, "Brillo (%)", 80., "de -100 a 100"),
         Item::Text(2, "Contraste (%)", 80., "de -100 a 100"),
-        Item::Choice(3, "Colores", tones, l.tone as usize),
+        Item::Choice(3, "Colores", tones, tone),
         Item::Text(4, "Transparencia (%)", 80., ""),
     ]
 }
@@ -39,7 +41,8 @@ fn typed(v: &Values, id: u8, now: f32, least: f32) -> Result<f32, String> {
     if (least..=1.).contains(&x) { Ok(x) } else { Err(trf!("Escribe un número de {0} a {1}", (least * 100.) as i32, 100)) }
 }
 fn look_of(v: &Values, now: &Look) -> Result<Look, String> {
-    let tone = [Tone::Color, Tone::Grey, Tone::BlackWhite][v.choice(3).min(2)];
+    // The two tones are only there to stay as they were.
+    let tone = [Tone::Color, Tone::Grey, Tone::BlackWhite, now.tone][v.choice(3).min(3)];
     Ok(Look { bright: typed(v, 1, now.bright, -1.)?, contrast: typed(v, 2, now.contrast, -1.)?, tone, alpha: 1. - typed(v, 4, 1. - now.alpha, 0.)?, ..*now })
 }
 

@@ -31,10 +31,12 @@ pub struct Sheets {
     pub poster: Option<super::poster::Poster>,
     /// Per cent of its size that a page alone on the paper has. 0: as it is, or fitted if the paper is another one.
     pub scale: u16,
+    /// Black letters and lines and white fills (`render::ink`).
+    pub ink: bool,
 }
 impl Default for Sheets {
     fn default() -> Self {
-        Sheets { per_sheet: 1, brochure: false, paper: super::imposition::sheet(), landscape: false, forced: false, margin: 0., reverse: false, duplex: false, only: None, poster: None, scale: 0 }
+        Sheets { per_sheet: 1, brochure: false, paper: super::imposition::sheet(), landscape: false, forced: false, margin: 0., reverse: false, duplex: false, only: None, poster: None, scale: 0, ink: false }
     }
 }
 
@@ -109,11 +111,19 @@ impl Sheets {
     }
     /// The pages go to the paper in their order and as they are: nothing to copy.
     pub fn changes_nothing(&self, pages: &dyn PageList) -> bool {
-        self.slots() == 1 && matches!(self.scale, 0 | 100) && !self.reverse && self.only.is_none() && (0..pages.len()).all(|i| pages.size(i).is_some_and(|p| self.fits(p)))
+        !self.ink && self.slots() == 1 && matches!(self.scale, 0 | 100) && !self.reverse && self.only.is_none() && (0..pages.len()).all(|i| pages.size(i).is_some_and(|p| self.fits(p)))
+    }
+    /// A page in the ink asked for: before it is made smaller, to tell its background from the shapes.
+    fn page(&self, s: &Source, i: usize, f: &mut Fonts) -> Option<Page> {
+        let mut p = s.page(i, f)?;
+        if self.ink {
+            render::ink::black_and_white(&mut p.commands, (p.width, p.height));
+        }
+        Some(p)
     }
     pub fn compose(&self, side: &Side, s: &Source, f: &mut Fonts) -> Page {
         if self.slots() == 1 {
-            let Some(p) = side.first().copied().flatten().and_then(|i| s.page(i, f)) else { return self.blank() };
+            let Some(p) = side.first().copied().flatten().and_then(|i| self.page(s, i, f)) else { return self.blank() };
             let size = (p.width, p.height);
             if self.fits(size) && matches!(self.scale, 0 | 100) {
                 return p;
@@ -138,7 +148,7 @@ impl Sheets {
         // A small margin around each one. In a brochure they meet at the fold.
         let m = if self.brochure { 0. } else { cw.min(ch) * 0.03 };
         for (j, i) in side.iter().enumerate() {
-            let Some(p) = i.and_then(|i| s.page(i, f)) else { continue };
+            let Some(p) = i.and_then(|i| self.page(s, i, f)) else { continue };
             let (cx, cy) = ((j % cols) as f32 * cw, (j / cols) as f32 * ch);
             let (k, x, y) = fit((p.width, p.height), [cx + m, cy + m, cw - 2. * m, ch - 2. * m]);
             put(&mut o, &p, k, x, y);

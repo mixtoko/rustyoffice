@@ -44,6 +44,7 @@ mod show;
 pub mod to_sheet;
 pub mod to_writer;
 mod new_shapes;
+mod object_styles;
 pub(crate) use new_shapes::NewShapes;
 mod notes_master;
 mod media;
@@ -105,6 +106,17 @@ pub fn is_shaped_picture(w: &str) -> bool {
     w.trim_end_matches('.').eq_ignore_ascii_case(SHAPED_PICTURE)
 }
 
+/// Said of a picture cut with a path of its own.
+const FREE_PICTURE: &str = "las imágenes recortadas con una forma libre quedan rectangulares";
+const EFFECTS: &str = "algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)";
+pub(crate) fn effects_lost() -> String {
+    capitalize(EFFECTS.into())
+}
+/// What is only so in a presentation: in a text such a picture is a shape, that is seen everywhere, and
+/// one in two tones has them in its pixels. `loses` tells whether it has other effects.
+pub fn only_in_slides(w: &str, loses: bool) -> bool {
+    w == SHAPED_PICTURE || w == FREE_PICTURE || w == EFFECTS && !loses
+}
 /// In ODF the letters of a fontwork are painted with the fill of its shape.
 const ONE_PAINT: &str = "los rótulos de Fontwork se quedan con un solo color y sin el fondo ni el borde de su recuadro";
 
@@ -186,6 +198,8 @@ fn flat_to_pptx(odf: &[u8]) -> ConvResult {
     }
     let package = w.finish().map_err(|e| e.to_string())?.into_inner();
     let mut z = Zip::from_bytes(&package)?;
+    let themes = read_odp::themes(&root);
+    read_odp::settle_theme(&mut root, &themes);
     let mut p = read_odp::read_trees(&root, &root, Some(&root), &mut z)?;
     p.about = crate::text::properties::Data::of_flat(odf);
     if cut {
@@ -305,6 +319,15 @@ impl<'b> Zip<'b> {
         if !self.made.contains_key(&name) {
             let b = self.read(part)?;
             self.made.insert(name.clone(), Made::Whole(self.clearing.of(&b, colour)?));
+        }
+        Some(name)
+    }
+    /// The part that is seen of a picture that fills a shape: ODF does not know how to crop those.
+    pub fn cut(&mut self, part: &str, clip: [f32; 4]) -> Option<String> {
+        let name = format!("\0cut {clip:?} {part}.png");
+        if !self.made.contains_key(&name) {
+            let b = self.read(part)?;
+            self.made.insert(name.clone(), Made::Whole(self.clearing.seen(&b, clip, Default::default())?));
         }
         Some(name)
     }
