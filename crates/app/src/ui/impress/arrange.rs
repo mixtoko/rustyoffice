@@ -129,6 +129,9 @@ impl App {
 }
 
 impl Content for Duplicate {
+    fn follows_theme(&self) -> bool {
+        false
+    }
     fn title(&self) -> String {
         crate::lang::trc("forma", "Duplicar").into()
     }

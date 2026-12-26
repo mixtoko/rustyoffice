@@ -398,7 +398,7 @@ impl Editor {
                 LineKind::Dashed => "dashed",
                 LineKind::Dotted => "dotted",
             };
-            (kind, ((l.width.clamp(0.25, 12.) * 8.).round() as i64).to_string(), format!("{:06X}", l.color & 0xFFFFFF))
+            (kind, ((l.width.clamp(0.25, 12.) * 8.).round() as i64).to_string(), l.color)
         });
         self.step(sel, false, |e| {
             let InTable { parent, i, mut table, .. } = c.t;
@@ -444,7 +444,12 @@ impl Editor {
                             s => s,
                         });
                         match &attrs {
-                            Some((kind, size, color)) => e.set_in(&mut b, side, &[("val", kind), ("sz", size), ("space", "0"), ("color", color)], SIDES_ORDER),
+                            Some((kind, size, color)) => {
+                                b.remove(side);
+                                let mut x = e.e(side, &[("val", kind), ("sz", size), ("space", "0")]);
+                                e.paint(&mut x, "color", Some(*color));
+                                insert(&mut b, x, SIDES_ORDER);
+                            }
                             None => e.set_in(&mut b, side, &[("val", "nil")], SIDES_ORDER),
                         }
                     }

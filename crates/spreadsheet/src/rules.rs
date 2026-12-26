@@ -5,7 +5,7 @@ use crate::edit::{err, Editor, R};
 use crate::dump::{around, insert, ORDER};
 use crate::{letters, Workbook, Range};
 use ooxml::tree::{escape, Elem, Child};
-use ooxml::theme::Color;
+use ooxml::theme::{picked::sml_text, Color};
 use ooxml::xml::Node;
 use std::sync::Arc;
 
@@ -209,10 +209,6 @@ pub fn icons_of(name: &str) -> u8 {
     }, |x| x.1)
 }
 
-fn rgb(c: Color) -> String {
-    format!("FF{:06X}", c & 0xFFFFFF)
-}
-
 impl Definition {
     /// Reads the rule so it can be edited.
     pub(crate) fn read(r: &Node, color: &dyn Fn(&Node) -> Option<Color>) -> Definition {
@@ -315,14 +311,14 @@ impl Definition {
         let (alike, negative) = if b.alike && self.colors.first() == Some(&b.negative) {
             (" negativeBarColorSameAsPositive=\"1\"", String::new())
         } else {
-            ("", format!("<x14:negativeFillColor rgb=\"{}\"/>", rgb(b.negative)))
+            ("", format!("<x14:negativeFillColor{}/>", sml_text(b.negative)))
         };
         Some(format!(
-            "<x14:conditionalFormatting xmlns:x14=\"{X14}\" xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"dataBar\" id=\"{id}\"><x14:dataBar minLength=\"{}\" maxLength=\"{}\"{shown} gradient=\"{}\" axisPosition=\"{place}\"{alike}{all}>{limits}{border}{negative}{negative_border}<x14:axisColor rgb=\"{}\"/></x14:dataBar></x14:cfRule><xm:sqref>{ranges}</xm:sqref></x14:conditionalFormatting>",
+            "<x14:conditionalFormatting xmlns:x14=\"{X14}\" xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"dataBar\" id=\"{id}\"><x14:dataBar minLength=\"{}\" maxLength=\"{}\"{shown} gradient=\"{}\" axisPosition=\"{place}\"{alike}{all}>{limits}{border}{negative}{negative_border}<x14:axisColor{}/></x14:dataBar></x14:cfRule><xm:sqref>{ranges}</xm:sqref></x14:conditionalFormatting>",
             b.length[0].clamp(0., 100.) as u32,
             b.length[1].clamp(0., 100.) as u32,
             b.gradient as u8,
-            rgb(b.axis)
+            sml_text(b.axis)
         ))
     }
     /// Whether it only goes in the extension of the sheet.
@@ -399,14 +395,14 @@ impl Definition {
             "colorScale" => {
                 let c = &self.colors;
                 let cfvo: String = self.limits(c.len().clamp(2, 3)).iter().map(|l| l.xml(pre)).collect();
-                let colors: String = c.iter().take(3).map(|k| format!("<{pre}color rgb=\"{}\"/>", rgb(*k))).collect();
+                let colors: String = c.iter().take(3).map(|k| format!("<{pre}color{}/>", sml_text(*k))).collect();
                 inside += &format!("<{pre}colorScale>{cfvo}{colors}</{pre}colorScale>");
             }
             "dataBar" => {
                 let k = self.colors.first().copied().unwrap_or(0x638EC6);
                 let cfvo: String = self.limits(2).iter().map(|l| l.xml(pre)).collect();
                 let shown = if self.icon_only { " showValue=\"0\"" } else { "" };
-                inside += &format!("<{pre}dataBar{shown}>{cfvo}<{pre}color rgb=\"{}\"/></{pre}dataBar>", rgb(k));
+                inside += &format!("<{pre}dataBar{shown}>{cfvo}<{pre}color{}/></{pre}dataBar>", sml_text(k));
                 if let Some(id) = twin {
                     inside += &format!("<{pre}extLst><{pre}ext uri=\"{{B025F937-C7B1-47D3-B67F-A62EFF666E3E}}\" xmlns:x14=\"{X14}\"><x14:id>{id}</x14:id></{pre}ext></{pre}extLst>");
                 }
@@ -473,7 +469,13 @@ impl Editor {
             let mut dxf = vec![None; new_items.len()];
             for (k, r) in new_items.iter().enumerate() {
                 match &r.source {
-                    RuleSource::New(_, Some(f)) => dxf[k] = Some(s.dxf(l, f)?),
+                    RuleSource::New(d, f) => {
+                        s.theme_for(d.colors.iter().copied().chain(d.bar.iter().flat_map(|b| [b.negative, b.axis])))?;
+                        if let Some(f) = f {
+                            s.theme_for([f.color, f.fill].into_iter().flatten())?;
+                            dxf[k] = Some(s.dxf(l, f)?);
+                        }
+                    }
                     RuleSource::Like(_, d) => dxf[k] = *d,
                     _ => {}
                 }

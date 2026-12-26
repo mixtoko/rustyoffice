@@ -67,6 +67,9 @@ impl PivotDesign {
     }
 }
 impl Content for PivotDesign {
+    fn follows_theme(&self) -> bool {
+        false
+    }
     fn title(&self) -> String {
         "Diseño de la tabla dinámica".into()
     }

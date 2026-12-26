@@ -2081,3 +2081,10 @@ No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se pued
 Quitar del final	Remover do final
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	O LibreOffice não lê o recorte nem os esmaecimentos: lá ele é reproduzido por inteiro.
 Se ha insertado «{}» en la diapositiva {}	“{}” foi inserido no slide {}
+Colores del tema	Cores do Tema
+Texto 1	Texto 1
+Texto 2	Texto 2
+Fondo 1	Plano de Fundo 1
+Fondo 2	Plano de Fundo 2
+{}, más claro {} %	{}, mais claro {}%
+{}, más oscuro {} %	{}, mais escuro {}%

@@ -5815,3 +5815,10 @@ Desaparece en	Fade out
 En segundos, o en minutos y segundos: 1:30	In seconds, or in minutes and seconds: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice does not read the trimming or the fades: it plays all of it.
 Se ha insertado «{}» en la diapositiva {}	“{}” has been inserted on slide {}
+Colores del tema	Theme Colors
+Texto 1	Text 1
+Texto 2	Text 2
+Fondo 1	Background 1
+Fondo 2	Background 2
+{}, más claro {} %	{}, Lighter {}%
+{}, más oscuro {} %	{}, Darker {}%

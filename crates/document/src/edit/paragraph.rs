@@ -144,10 +144,7 @@ impl Editor {
             set(&mut x, "space", &(now.space.round() as i32).clamp(0, 31).to_string());
         }
         if was.is_none_or(|w| w.color != now.color) {
-            ["themeColor", "themeTint", "themeShade"].iter().for_each(|k| {
-                x.remove_attr(k);
-            });
-            set(&mut x, "color", &format!("{:06X}", now.color & 0xFFFFFF));
+            self.paint(&mut x, "color", Some(now.color));
         }
         x
     }
@@ -280,8 +277,7 @@ impl Editor {
             q.remove("shd");
             let gradient = d.gradient.clone().flatten();
             let color = gradient.as_ref().map(|g| g.mean()).or(d.background.unwrap_or(now.background));
-            let fill = color.map_or("auto".to_string(), |c| format!("{c:06X}"));
-            let mut x = self.e("shd", &[("val", "clear"), ("color", "auto"), ("fill", &fill)]);
+            let mut x = self.shaded(color);
             if let Some(g) = gradient {
                 x.set_attr("xmlns:ro", ooxml::chart::ODF_URI);
                 x.set_attr("ro:gradient", &g.word());

@@ -302,7 +302,7 @@ impl Grid {
 fn set_line(a: &mut Tree, pr: &mut Elem, pa: &str, k: &str, b: Border) {
     pr.remove(k);
     let s = match b {
-        Some((w, c)) => format!("<{pa}:{k} w=\"{}\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><{pa}:solidFill><{pa}:srgbClr val=\"{:06X}\"/></{pa}:solidFill><{pa}:prstDash val=\"solid\"/></{pa}:{k}>", emu(w.clamp(0.1, 100.)), c & 0xFFFFFF),
+        Some((w, c)) => format!("<{pa}:{k} w=\"{}\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><{pa}:solidFill>{}</{pa}:solidFill><{pa}:prstDash val=\"solid\"/></{pa}:{k}>", emu(w.clamp(0.1, 100.)), ooxml::theme::picked::dml(&format!("{pa}:"), c, "")),
         None => format!("<{pa}:{k} w=\"12700\"><{pa}:noFill/></{pa}:{k}>"),
     };
     let e = a.from_text(&s);

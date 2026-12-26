@@ -1547,6 +1547,7 @@ impl Editor {
     }
     /// Style equal to `base` except for that. Creates it if it does not exist.
     pub(crate) fn derive(&mut self, l: &mut Workbook, base: u16, e: &Restyle) -> R<u16> {
+        self.theme_for(e.color().into_iter())?;
         let n = self.table_styles()?.derive(base, e)?;
         self.styles_written(l);
         Ok(n)
@@ -1593,6 +1594,7 @@ impl Editor {
             e = match memo.get(&k) {
                 Some(y) => *y,
                 None => {
+                    self.theme_for(x.color().into_iter())?;
                     let y = self.table_styles()?.derive(e, &x)?;
                     memo.insert(k, y);
                     y

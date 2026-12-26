@@ -582,7 +582,8 @@ impl Editor {
             }
             if now.is_none_or(|n| n.1 != c) {
                 ln.children.retain(|h| !matches!(h, Child::E(x) if FILLS.contains(&x.local())));
-                let x = e.tree.from_text(&format!("<{a}:solidFill><{a}:srgbClr val=\"{c:06X}\"/></{a}:solidFill>"));
+                let c = e.named(c, &format!("{a}:"));
+                let x = e.tree.from_text(&format!("<{a}:solidFill>{c}</{a}:solidFill>"));
                 ln.children.insert(0, Child::E(x));
             }
             if let Some(dash) = dash {
@@ -605,7 +606,7 @@ impl Editor {
                 s.remove(k);
             }
             let x = match color {
-                Some(c) => format!("<{a}:solidFill><{a}:srgbClr val=\"{c:06X}\"/></{a}:solidFill>"),
+                Some(c) => format!("<{a}:solidFill>{}</{a}:solidFill>", e.named(c, &format!("{a}:"))),
                 None => format!("<{a}:noFill/>"),
             };
             let x = e.tree.from_text(&x);
@@ -712,10 +713,10 @@ impl Editor {
         };
         let fill = match (f.kind, f.fill) {
             (ShapeKind::Line, _) | (_, None) => "<a:noFill/>".to_string(),
-            (_, Some(c)) => format!("<a:solidFill><a:srgbClr val=\"{c:06X}\"/></a:solidFill>"),
+            (_, Some(c)) => format!("<a:solidFill>{}</a:solidFill>", self.named(c, "a:")),
         };
         let ln = match f.shape_outline {
-            Some((g, c)) => format!("<a:ln w=\"{}\"><a:solidFill><a:srgbClr val=\"{c:06X}\"/></a:solidFill></a:ln>", emu(g.clamp(0.25, 20.))),
+            Some((g, c)) => format!("<a:ln w=\"{}\"><a:solidFill>{}</a:solidFill></a:ln>", emu(g.clamp(0.25, 20.)), self.named(c, "a:")),
             None => "<a:ln><a:noFill/></a:ln>".into(),
         };
         let paragraphs: String = if f.kind == ShapeKind::Line {

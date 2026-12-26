@@ -296,6 +296,11 @@ enum Kind {
 /// What is specific to each dialog.
 pub(super) trait Content {
     fn title(&self) -> String;
+    /// Whether what it colours can follow the theme of the document. If not, it takes the colours of
+    /// the theme as any other.
+    fn follows_theme(&self) -> bool {
+        true
+    }
     fn width(&self) -> f32 {
         480.
     }
@@ -489,6 +494,9 @@ impl Dialog {
         self.previous
     }
     /// The same, when it is not a control that asks for it.
+    pub fn follows_theme(&self) -> bool {
+        self.what.follows_theme()
+    }
     pub fn under(self, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) -> Dialog {
         let tab = self.tab;
         Dialog { previous: Some(Box::new(self)), ..Dialog::new(tab, what, fields, focus) }
@@ -1810,7 +1818,7 @@ impl App {
                 o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if d.focus == id { t.accent } else { t.line }));
                 let q = [xx + 6., yy + 6., 32., ch - 12.];
                 match color {
-                    Some(k) => o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: k }),
+                    Some(k) => o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: k & 0xFF_FFFF }),
                     None => o.push(Command::Line { x0: q[0], y0: q[1] + q[3], x1: q[0] + q[2], y1: q[1], thickness: 1.2, color: 0xD03030, dash: render::Dash::Solid }),
                 }
                 o.extend(render::frame(q[0], q[1], q[2], q[3], 1., t.line));

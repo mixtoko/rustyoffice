@@ -179,17 +179,6 @@ pub(super) fn op_help(o: Op) -> &'static str {
         _ => "",
     }
 }
-const OUTLINE_COLORS: [(&str, Option<u32>); 9] = [
-    ("Sin contorno", None),
-    ("Negro", Some(0x000000)),
-    ("Gris", Some(0x7F7F7F)),
-    ("Blanco", Some(0xFFFFFF)),
-    ("Azul", Some(0x4472C4)),
-    ("Rojo", Some(0xC00000)),
-    ("Verde", Some(0x00B050)),
-    ("Naranja", Some(0xED7D31)),
-    ("Amarillo", Some(0xFFC000)),
-];
 
 /// How much bigger a page is on a screen where it fits. A size rounded to whole pixels, as
 /// 16:9 on 1366×768, leaves no edge of the background.
@@ -1150,8 +1139,9 @@ impl App {
                 self.menu_op(o, v);
             }
             Op::OutlineMenu => {
-                let v = OUTLINE_COLORS.iter().map(|(n, c)| op(*n, "", Action::Impress(Op::Outline(*c)))).chain([rule(), op("Línea…", "", Action::Impress(Op::Drawing(OpD::Tool(stroke::DrawCmd::LineDialog))))]).collect();
-                self.menu_op(o, v);
+                let a = Action::Impress(o);
+                let at = self.areas.iter().find(|z| z.1 == a).map_or([self.menu_pos.0, self.menu_pos.1, 120., 0.], |z| z.0);
+                self.open_picker(picker::Kind::Color(true), picker::Target::Outline, at, "");
             }
             Op::TransitionMenu => {
                 let current = self.slides().map(|v| {

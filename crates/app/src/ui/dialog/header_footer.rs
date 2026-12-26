@@ -128,6 +128,9 @@ impl HeaderFooter {
     }
 }
 impl Content for HeaderFooter {
+    fn follows_theme(&self) -> bool {
+        false
+    }
     fn title(&self) -> String {
         name("Encabezado y pie de página")
     }

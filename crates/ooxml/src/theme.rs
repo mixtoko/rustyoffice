@@ -1,6 +1,8 @@
 //! Theme colours and DrawingML colours.
 use crate::xml::Node;
 
+pub mod picked;
+
 /// 0xRRGGBB
 pub type Color = u32;
 
@@ -161,34 +163,38 @@ impl Theme {
             _ => return None,
         };
         let mut alpha = 1.;
+        // The changes of light go one after another without rounding between them.
+        let mut finely = None;
         for m in &c.children {
             let k = m.num::<f64>("val").unwrap_or(100000.) / 100000.;
-            let (h, s, l) = to_hsl(v);
-            v = match &*m.name {
-                "lumMod" => from_hsl(h, s, l * k),
-                "lumOff" => from_hsl(h, s, l + k),
-                "lum" => from_hsl(h, s, k),
-                "satMod" => from_hsl(h, (s * k).clamp(0., 1.), l),
-                "satOff" => from_hsl(h, (s + k).clamp(0., 1.), l),
-                "hueOff" => from_hsl(h + k / 216., s, l),
-                "tint" => lit(v, |x| 1. - (1. - x) * k.clamp(0., 1.)),
-                "shade" => lit(v, |x| x * k.clamp(0., 1.)),
-                "gray" => from_hsl(h, 0., l),
-                "inv" => !v & 0xFFFFFF,
-                "alpha" => {
-                    alpha = k.clamp(0., 1.);
-                    v
+            let (h, s, l) = finely.unwrap_or_else(|| to_hsl(v));
+            let new = match &*m.name {
+                "lumMod" => (h, s, l * k),
+                "lumOff" => (h, s, l + k),
+                "lum" => (h, s, k),
+                "satMod" => (h, s * k, l),
+                "satOff" => (h, s + k, l),
+                "hueOff" => (h + k / 216., s, l),
+                "gray" => (h, 0., l),
+                n => {
+                    match n {
+                        "tint" => v = lit(v, |x| 1. - (1. - x) * k.clamp(0., 1.)),
+                        "shade" => v = lit(v, |x| x * k.clamp(0., 1.)),
+                        "inv" => v = !v & 0xFFFFFF,
+                        "alpha" => alpha = k.clamp(0., 1.),
+                        "alphaMod" => alpha = (alpha * k).clamp(0., 1.),
+                        "alphaOff" => alpha = (alpha + k).clamp(0., 1.),
+                        _ => {}
+                    }
+                    if matches!(n, "tint" | "shade" | "inv") {
+                        finely = None;
+                    }
+                    continue;
                 }
-                "alphaMod" => {
-                    alpha = (alpha * k).clamp(0., 1.);
-                    v
-                }
-                "alphaOff" => {
-                    alpha = (alpha + k).clamp(0., 1.);
-                    v
-                }
-                _ => v,
             };
+            let new = (new.0, new.1.clamp(0., 1.), new.2.clamp(0., 1.));
+            v = from_hsl(new.0, new.1, new.2);
+            finely = Some(new);
         }
         Some((v, alpha))
     }

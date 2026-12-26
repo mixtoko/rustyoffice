@@ -65,6 +65,9 @@ impl Recolor {
     }
 }
 impl Content for Recolor {
+    fn follows_theme(&self) -> bool {
+        false
+    }
     fn title(&self) -> String {
         "Reemplazar colores".into()
     }

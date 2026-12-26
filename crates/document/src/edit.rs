@@ -385,6 +385,8 @@ pub struct Editor {
     moved_marks: bool,
     /// It put or took away some linked text box.
     links_touched: bool,
+    /// The file has a theme, or has been given one.
+    with_theme: bool,
     done: Vec<Step>,
     /// Inside operations made of several steps, one inside another.
     gathering: usize,
@@ -1399,6 +1401,7 @@ impl Editor {
             refused: None,
             in_progress: vec![],
             links_touched: false,
+            with_theme: false,
             moved_marks: false,
             done: vec![],
             gathering: 0,
@@ -3735,7 +3738,12 @@ impl Editor {
                     set(&["strike"], &[("val", "0")]);
                 }
                 CharFormat::UnderlineKind(None, _) => set(&["u"], &[("val", "none")]),
-                CharFormat::UnderlineKind(Some(k), c) => set(&["u"], &[("val", line_name(*k)), ("color", &c.map_or("auto".into(), |c| format!("{c:06X}")))]),
+                CharFormat::UnderlineKind(Some(k), c) => {
+                    set(&["u"], &[("val", line_name(*k))]);
+                    if let Some(e) = r.child_mut("u") {
+                        self.paint(e, "color", *c);
+                    }
+                }
                 CharFormat::Overline(l) => {
                     r.remove("overline");
                     let (k, c) = l.map_or(("none", None), |l| (line_name(l.0), l.1));
@@ -3744,7 +3752,7 @@ impl Editor {
                     e.set_attr("xmlns:ro", ooxml::chart::ODF_URI);
                     e.set_attr(&format!("{}:val", self.pre), k);
                     if let Some(c) = c {
-                        e.set_attr(&format!("{}:color", self.pre), &format!("{c:06X}"));
+                        e.set_attr(&format!("{}:color", self.pre), &format!("{:06X}", c & 0xFF_FFFF));
                     }
                     insert(r, e, R_ORDER);
                 }
@@ -3777,7 +3785,10 @@ impl Editor {
                     insert(r, e, R_ORDER);
                 }
                 CharFormat::Color(c) => {
-                    set(&["color"], &[("val", &c.map_or("auto".into(), |c| format!("{c:06X}")))]);
+                    r.remove("color");
+                    let mut e = self.e("color", &[]);
+                    self.paint(&mut e, "val", *c);
+                    insert(r, e, R_ORDER);
                     self.recolored(r, *c);
                 }
                 CharFormat::Features(g, f) => self.ask_font(r, *g, f),
@@ -3786,8 +3797,8 @@ impl Editor {
                 CharFormat::Background(c) => {
                     r.remove("highlight");
                     r.remove("shd");
-                    if let Some(c) = c {
-                        let e = self.e("shd", &[("val", "clear"), ("color", "auto"), ("fill", &format!("{c:06X}"))]);
+                    if c.is_some() {
+                        let e = self.shaded(*c);
                         insert(r, e, R_ORDER);
                     }
                 }
@@ -4547,6 +4558,7 @@ impl Editor {
             in_progress: _,
             moved_marks: _,
             links_touched: _,
+            with_theme: _,
             done: _,
             gathering: _,
             undone: _,

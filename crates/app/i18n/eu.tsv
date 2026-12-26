@@ -5749,3 +5749,10 @@ Desaparece en	Desagertzeko
 En segundos, o en minutos y segundos: 1:30	Segundotan, edo minutu eta segundotan: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOfficek ez ditu mozketa eta iraungitzeak irakurtzen: han osorik erreproduzitzen da.
 Se ha insertado «{}» en la diapositiva {}	«{}» {}. diapositiban txertatu da
+Colores del tema	Gaiaren koloreak
+Texto 1	1. testua
+Texto 2	2. testua
+Fondo 1	1. atzeko planoa
+Fondo 2	2. atzeko planoa
+{}, más claro {} %	{}, % {} argiagoa
+{}, más oscuro {} %	{}, % {} ilunagoa

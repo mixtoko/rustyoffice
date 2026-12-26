@@ -1,6 +1,7 @@
 //! Creates new styles in `styles.xml` from the existing ones.
 use crate::styles::{HAlign, VAlign, Stroke};
 use crate::dump::insert;
+use ooxml::theme::picked::sml_text;
 use ooxml::tree::{Tree, Elem, Child};
 use ooxml::{Error, Package};
 use std::collections::HashMap;
@@ -45,6 +46,16 @@ pub enum Restyle {
     Clear,
     /// The named style at that position of `cellStyleXfs`, instead of the whole format.
     NamedStyle(u16),
+}
+impl Restyle {
+    /// The colour it gives.
+    pub(crate) fn color(&self) -> Option<u32> {
+        match self {
+            Restyle::Color(c) | Restyle::Fill(c) => *c,
+            Restyle::Border(_, b) => b.map(|b| b.1),
+            _ => None,
+        }
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BorderSide {
@@ -207,14 +218,14 @@ impl Sheets {
             font += &format!("<{pre}u/>");
         }
         if let Some(c) = f.color {
-            font += &format!("<{pre}color rgb=\"FF{:06X}\"/>", c & 0xFFFFFF);
+            font += &format!("<{pre}color{}/>", sml_text(c));
         }
         let mut x = String::new();
         if !font.is_empty() {
             x += &format!("<{pre}font>{font}</{pre}font>");
         }
         if let Some(c) = f.fill {
-            x += &format!("<{pre}fill><{pre}patternFill><{pre}bgColor rgb=\"FF{:06X}\"/></{pre}patternFill></{pre}fill>", c & 0xFFFFFF);
+            x += &format!("<{pre}fill><{pre}patternFill><{pre}bgColor{}/></{pre}patternFill></{pre}fill>", sml_text(c));
         }
         let e = self.tree.from_text(&format!("<{pre}dxf>{x}</{pre}dxf>"));
         self.put("dxfs", e)
@@ -357,31 +368,31 @@ impl Sheets {
             NamedStyle(k) => return self.named_xf(*k).map(|i| i as u16),
             Bold(_) | Italic(_) | Underline(_) | Underlined { .. } | Strike(_) | Size(_) | Font(_) | Color(_) | Position(_) => {
                 let mut f = self.elem("fonts", num(&x, "fontId")).or_else(|| self.elem("fonts", 0)).ok_or("estilos dañados")?;
-                let mut mark = |n: &str, on: bool, v: Option<(&str, String)>| {
+                let mut mark = |n: &str, on: bool, v: Vec<(&str, String)>| {
                     f.remove(n);
                     if on {
                         let mut e = self.tree.new(&format!("{pre}{n}"));
-                        if let Some((k, v)) = v {
+                        for (k, v) in v {
                             e.set_attr(k, &v);
                         }
                         insert(&mut f, e, FONT);
                     }
                 };
                 match what {
-                    Bold(b) => mark("b", *b, None),
-                    Italic(b) => mark("i", *b, None),
-                    Underline(b) => mark("u", *b, None),
-                    Underlined { double, accounting } => mark("u", true, underline_name(*double, *accounting).map(|n| ("val", n.into()))),
-                    Strike(b) => mark("strike", *b, None),
-                    Size(t) => mark("sz", true, Some(("val", t.clamp(1., 409.).to_string()))),
+                    Bold(b) => mark("b", *b, vec![]),
+                    Italic(b) => mark("i", *b, vec![]),
+                    Underline(b) => mark("u", *b, vec![]),
+                    Underlined { double, accounting } => mark("u", true, underline_name(*double, *accounting).map(|n| ("val", n.into())).into_iter().collect()),
+                    Strike(b) => mark("strike", *b, vec![]),
+                    Size(t) => mark("sz", true, vec![("val", t.clamp(1., 409.).to_string())]),
                     Font(n) => {
-                        mark("name", true, Some(("val", n.clone())));
-                        mark("scheme", false, None);
-                        mark("family", false, None);
-                        mark("charset", false, None);
+                        mark("name", true, vec![("val", n.clone())]);
+                        mark("scheme", false, vec![]);
+                        mark("family", false, vec![]);
+                        mark("charset", false, vec![]);
                     }
-                    Color(c) => mark("color", c.is_some(), c.map(|c| ("rgb", format!("FF{c:06X}")))),
-                    Position(p) => mark("vertAlign", *p != 0, Some(("val", if *p > 0 { "superscript" } else { "subscript" }.into()))),
+                    Color(c) => mark("color", c.is_some(), c.map_or(vec![], ooxml::theme::picked::sml)),
+                    Position(p) => mark("vertAlign", *p != 0, vec![("val", if *p > 0 { "superscript" } else { "subscript" }.into())]),
                     _ => {}
                 }
                 let i = self.put("fonts", f)?;
@@ -392,7 +403,7 @@ impl Sheets {
                 let i = match c {
                     None => 0,
                     Some(c) => {
-                        let e = self.tree.from_text(&format!("<{pre}fill><{pre}patternFill patternType=\"solid\"><{pre}fgColor rgb=\"FF{c:06X}\"/><{pre}bgColor indexed=\"64\"/></{pre}patternFill></{pre}fill>"));
+                        let e = self.tree.from_text(&format!("<{pre}fill><{pre}patternFill patternType=\"solid\"><{pre}fgColor{}/><{pre}bgColor indexed=\"64\"/></{pre}patternFill></{pre}fill>", sml_text(*c)));
                         self.put("fills", e)?
                     }
                 };
@@ -431,7 +442,7 @@ impl Sheets {
                 if t.is_some() || !remaining {
                     b.remove(n);
                     let e = match t {
-                        Some((k, c)) => format!("<{pre}{n} style=\"{}\"><{pre}color rgb=\"FF{c:06X}\"/></{pre}{n}>", border_style_name(*k)),
+                        Some((k, c)) => format!("<{pre}{n} style=\"{}\"><{pre}color{}/></{pre}{n}>", border_style_name(*k), sml_text(*c)),
                         None => format!("<{pre}{n}/>"),
                     };
                     let e = self.tree.from_text(&e);

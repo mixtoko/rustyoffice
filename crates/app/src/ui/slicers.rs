@@ -100,6 +100,9 @@ fn height(px: f64) -> String {
     measures::show((px * 72. / 96.) as f32)
 }
 impl Content for SlicerDialog {
+    fn follows_theme(&self) -> bool {
+        false
+    }
     fn title(&self) -> String {
         if self.time { "Ajustes de la escala de tiempo" } else { "Ajustes de la segmentación" }.into()
     }

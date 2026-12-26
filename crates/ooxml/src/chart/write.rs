@@ -15,7 +15,7 @@ pub(super) const DEEP: u32 = 555555;
 pub(super) const IDS: [(u32, u32); 2] = [(111111, 222222), (333333, 444444)];
 
 pub(super) fn fill(c: Color) -> String {
-    format!("<a:solidFill><a:srgbClr val=\"{:06X}\"/></a:solidFill>", c & 0xFFFFFF)
+    format!("<a:solidFill>{}</a:solidFill>", crate::theme::picked::dml("a:", c, ""))
 }
 fn flag(o: &mut String, k: &str, v: bool) {
     let _ = write!(o, "<c:{k} val=\"{}\"/>", v as u8);

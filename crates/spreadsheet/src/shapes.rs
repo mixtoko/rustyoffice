@@ -4,6 +4,7 @@ use crate::objects::{anchor, point};
 use crate::{Anchor, Content, Object, Range, Workbook};
 use ooxml::parts::{add_part, edit};
 use ooxml::shapes::LineJoin;
+use ooxml::theme::picked::{dml, plain};
 use ooxml::theme::{Color, Theme};
 pub use ooxml::word_art::{Shadow, Warp};
 use ooxml::tree::{escape, insert, Child, Elem};
@@ -234,6 +235,10 @@ impl Shape {
     pub fn text_written(&self) -> Option<Arc<Written>> {
         self.written.clone().or_else(|| Some(Written { body: Node::read(self.body().as_bytes()).ok()?, links: vec![], color: None, major: false }.into()))
     }
+    fn every_color(&self) -> impl Iterator<Item = Color> + '_ {
+        let letters = self.warp.iter().flat_map(|w| w.fill.into_iter().flat_map(|f| [f.0, f.1]).chain(w.outline.map(|o| o.0)));
+        [self.fill, self.border, Some(self.color)].into_iter().flatten().chain(letters)
+    }
     /// What its outline is, as the file says it.
     pub fn outline_node(&self) -> Option<Arc<Node>> {
         match &self.outline {
@@ -251,13 +256,13 @@ impl Shape {
     }
     fn inside(&self) -> String {
         match self.fill {
-            Some(c) => format!("<a:solidFill xmlns:a=\"{DML}/main\"><a:srgbClr val=\"{:06X}\"/></a:solidFill>", c & 0xFFFFFF),
+            Some(c) => format!("<a:solidFill xmlns:a=\"{DML}/main\">{}</a:solidFill>", dml("a:", c, "")),
             None => format!("<a:noFill xmlns:a=\"{DML}/main\"/>"),
         }
     }
     fn stroke(&self) -> String {
         let color = match self.border {
-            Some(c) => format!("<a:solidFill><a:srgbClr val=\"{:06X}\"/></a:solidFill>", c & 0xFFFFFF),
+            Some(c) => format!("<a:solidFill>{}</a:solidFill>", dml("a:", c, "")),
             None => "<a:noFill/>".into(),
         };
         let head = |k: &str, on: bool| if on { format!("<a:{k} type=\"triangle\"/>") } else { String::new() };
@@ -265,7 +270,7 @@ impl Shape {
     }
     pub(crate) fn body(&self) -> String {
         let (h, v) = (["l", "ctr", "r"][self.across as usize], ["t", "ctr", "b"][self.down as usize]);
-        let paint = self.warp.as_ref().map_or_else(|| format!("<a:solidFill><a:srgbClr val=\"{:06X}\"/></a:solidFill>", self.color & 0xFFFFFF), Warp::paint);
+        let paint = self.warp.as_ref().map_or_else(|| format!("<a:solidFill>{}</a:solidFill>", dml("a:", self.color, "")), Warp::paint);
         let face = escape(self.warp.as_ref().and_then(|w| w.font.as_deref()).unwrap_or("+mn-lt"));
         let font = |tag: &str| format!("<a:{tag} sz=\"{}\"{}{}>{paint}<a:latin typeface=\"{face}\"/></a:{tag}>", (self.size * 100.).round() as i64, if self.bold { " b=\"1\"" } else { "" }, if self.italic { " i=\"1\"" } else { "" });
         let box_ = match &self.warp {
@@ -336,6 +341,7 @@ impl Editor {
         let (from, to) = ends([x, y, w, h]);
         // What the file says of a shape on its side.
         let (from_said, to_said) = if ooxml::on_its_side(shape.rotation as f64) { ends(crate::objects_many::on_its_side([x, y, w, h])) } else { (from, to) };
+        self.theme_for(shape.every_color())?;
         self.whole(l, (i, Range::single(from.row, from.col)), |s, l| {
             s.package.refresh();
             let q = &mut s.package;
@@ -366,7 +372,7 @@ impl Editor {
             // As it will be read from the file.
             let written = shape.text_written().filter(|_| !shape.line);
             let h = Arc::make_mut(&mut l.sheets[i]);
-            h.objects.push(Object { anchor: Anchor::TwoCell(from, to), content: Content::Shape(Shape { written, ..shape.clone() }.into()), n, art: false });
+            h.objects.push(Object { anchor: Anchor::TwoCell(from, to), content: Content::Shape(Shape { written, fill: shape.fill.map(plain), border: shape.border.map(plain), color: plain(shape.color), ..shape.clone() }.into()), n, art: false });
             Ok(h.objects.len() - 1)
         })
     }
@@ -377,6 +383,7 @@ impl Editor {
             _ => return Err("Eso no es una forma".into()),
         };
         let theme = l.styles.theme.clone();
+        self.theme_for(new.every_color())?;
         self.touch_object(l, i, k, |a, n, h| {
             let e = anchor(a, n)?;
             let mut x = crate::equations::held(e, |e| e.is("sp") || e.is("cxnSp"))?.clone();
@@ -395,7 +402,12 @@ impl Editor {
                 put(sp, &["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"], new.inside());
             }
             if (old.border, old.width, old.heads) != (new.border, new.width, new.heads) {
+                let was = sp.child("ln").and_then(|l| l.child("solidFill")).filter(|_| old.border == new.border).cloned();
                 put(sp, &["ln"], new.stroke());
+                // The same colour stays as it was said.
+                if let (Some(was), Some(now)) = (was, sp.child_mut("ln").and_then(|l| l.child_mut("solidFill"))) {
+                    *now = was;
+                }
             }
             let letters = |s: &Shape| (s.text.clone(), s.color, s.size, s.bold, s.italic, s.across, s.down, s.warp.clone());
             if letters(&old) != letters(new) && !new.line && !crate::shape_text::change(a, &mut x, &old, new) {
