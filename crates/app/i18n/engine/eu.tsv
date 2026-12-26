@@ -245,7 +245,7 @@ Una contraseña de protección de Excel no se puede guardar en ODS: la estructur
 Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Excel-en babes-pasahitz bat ezin da ODSn gorde: orria pasahitzik gabe babestuta geratzen da.
 Algún nombre definido no se pudo traducir.	Definitutako izenen bat ezin izan da bihurtu.
 Las hojas de gráfico y de macros no se guardan en ODS.	Diagrama- eta makro-orriak ez dira ODSn gordetzen.
-Los hilos de comentarios se guardan como notas simples.	Iruzkin-hariak ohar soil gisa gordetzen dira.
+Los comentarios con respuestas se guardan como una nota con todo lo que se dijo.	Erantzunak dituzten iruzkinak ohar bakar gisa gordetzen dira, esandako guztiarekin.
 Las tablas de Excel se guardan como rangos normales.	Excel-en taulak barruti normal gisa gordetzen dira.
 Las tablas de datos de Excel se guardan como valores.	Excel-en datu-taulak balio gisa gordetzen dira.
 Algún formato condicional no se pudo guardar en ODS.	Baldintzapeko formaturen bat ezin izan da ODSn gorde.
@@ -625,7 +625,6 @@ esta tabla no tiene celdas	taula honek ez du gelaxkarik
 la tabla sería demasiado grande	taula handiegia litzateke
 no existe esa celda	gelaxka hori ez da existitzen
 la diapositiva ya tiene demasiados comentarios	diapositibak iruzkin gehiegi ditu dagoeneko
-los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	diapositiba honetako iruzkinak PowerPoint-eko elkarrizketak dira: hemen irakurri soilik egin daitezke
 ese recorte no vale	mozketa horrek ez du balio
 esto no se puede cambiar en lo elegido	hau ezin da aldatu hautatutakoan
 elige antes una forma con texto	hautatu lehenik testua duen forma bat
@@ -1329,3 +1328,10 @@ se ha cancelado	bertan behera utzi da
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	orri batean sartzen ez diren CSVko datuak falta dira: fitxategia zegoen bezala dago
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Beste fitxategi batzuetatik hemen eguneratzen ez dakigun modu batean ekarritako datuak daude: balioak geratzen dira.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	Liburuak mila datu-jatorri ditu jada: utzi baten bat eguneratzeari, edo ekarri datuak nondik datozen gorde gabe
+Esa celda ya tiene un comentario	Gelaxka horrek badu iruzkin bat
+Escribe algo en el comentario	Idatzi zerbait iruzkinean
+Ese comentario ya tiene demasiadas respuestas	Iruzkin horrek erantzun gehiegi ditu dagoeneko
+las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	iruzkinen erantzunak iruzkin solte gisa gordetzen dira, bata bestearen atzetik
+los comentarios de esta diapositiva no admiten respuestas	diapositiba honetako iruzkinek ez dute erantzunik onartzen
+ese comentario no se puede resolver	iruzkin hori ezin da ebatzi
+ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	iruzkin hori diapositibako objektu edo testu batekin doa: ezin da mugitu

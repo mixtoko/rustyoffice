@@ -212,12 +212,14 @@ Editar comentario…	Editar comentário…
 En la hoja se abre con Ctrl+clic.	Na folha abre-se com Ctrl+clique.
 Hipervínculo de {}	Hiperligação em {}
 Insertar comentario…	Inserir comentário…
+Insertar nota…	Inserir nota…
 Insertar hipervínculo…	Inserir hiperligação…
 La hoja está protegida	A folha está protegida
 Mostrar comentario	Mostrar comentário
 Ocultar comentario	Ocultar comentário
 Quitar el hipervínculo	Remover hiperligação
 Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Enter começa outra linha e Ctrl+Enter aceita. Sem texto, é eliminado.
+Intro empieza otra línea y Ctrl+Intro acepta.	Enter começa outra linha e Ctrl+Enter aceita.
 Texto       	Texto      
 Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Um sítio web (https://…), um e-mail (ana@…) ou um local da folha de cálculo (#Folha2!A1).
 # Conditional formatting
@@ -2472,7 +2474,6 @@ Comentario nuevo	Novo comentário
 Comentario nuevo…	Novo comentário…
 Comentarios…	Comentários…
 Ir al comentario	Ir para o comentário
-Los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	Os comentários deste diapositivo são conversas do PowerPoint: aqui só podem ser lidos
 No hay comentarios	Não há comentários
 ese comentario ya no está	esse comentário já não existe
 Elige antes una imagen para recortarla	Selecione primeiro uma imagem para recortar

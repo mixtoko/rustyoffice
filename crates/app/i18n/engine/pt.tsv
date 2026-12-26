@@ -251,7 +251,7 @@ Una contraseña de protección de Excel no se puede guardar en ODS: la estructur
 Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Uma palavra-passe de proteção do Excel não pode ser guardada em ODS: a folha fica protegida sem palavra-passe.
 Algún nombre definido no se pudo traducir.	Algum nome definido não pôde ser convertido.
 Las hojas de gráfico y de macros no se guardan en ODS.	As folhas de gráfico e de macros não são guardadas em ODS.
-Los hilos de comentarios se guardan como notas simples.	Os fios de comentários são guardados como notas simples.
+Los comentarios con respuestas se guardan como una nota con todo lo que se dijo.	Os comentários com respostas são guardados como uma única nota com tudo o que foi dito.
 Las tablas de Excel se guardan como rangos normales.	As tabelas do Excel são guardadas como intervalos normais.
 Las tablas de datos de Excel se guardan como valores.	As tabelas de dados do Excel são guardadas como valores.
 Algún formato condicional no se pudo guardar en ODS.	Alguma formatação condicional não pôde ser guardada em ODS.
@@ -637,7 +637,6 @@ esta tabla no tiene celdas	esta tabela não tem células
 la tabla sería demasiado grande	a tabela ficaria demasiado grande
 no existe esa celda	essa célula não existe
 la diapositiva ya tiene demasiados comentarios	o diapositivo já tem demasiados comentários
-los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	os comentários deste diapositivo são conversas do PowerPoint: aqui só podem ser lidos
 ese recorte no vale	esse recorte não é válido
 esto no se puede cambiar en lo elegido	isto não pode ser alterado na seleção
 elige antes una forma con texto	selecione primeiro uma forma com texto
@@ -1349,3 +1348,10 @@ se ha cancelado	foi cancelado
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	faltam dados do CSV que não cabem numa folha: o ficheiro continua como estava
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Há dados trazidos de outros ficheiros de um modo que aqui não se sabe atualizar: ficam os seus valores.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	O livro já tem mil origens de dados: deixe de atualizar alguma, ou traga os dados sem guardar de onde vêm
+Esa celda ya tiene un comentario	Essa célula já tem um comentário
+Escribe algo en el comentario	Escreva algo no comentário
+Ese comentario ya tiene demasiadas respuestas	Esse comentário já tem demasiadas respostas
+las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	as respostas aos comentários são guardadas como comentários separados, um a seguir ao outro
+los comentarios de esta diapositiva no admiten respuestas	os comentários deste diapositivo não admitem respostas
+ese comentario no se puede resolver	esse comentário não pode ser resolvido
+ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	esse comentário pertence a um objeto ou texto do diapositivo: não pode ser movido

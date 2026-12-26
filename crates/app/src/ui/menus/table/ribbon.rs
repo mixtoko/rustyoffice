@@ -680,7 +680,7 @@ const INSERT_IN_CALC: &[Set] = &[
     set("Gráficos", ic::CHART, 8, &[Big(ic::ADVISED, "Gráficos recomendados", data(Da::Advised)), Big(ic::CHART, "", Action::ChartMenu), Big(ic::SPARK, "", dt(Dt::Menu(Group::Sparklines)))]),
     set("cinta::Filtros", ic::SLICER, 4, &[Big(ic::SLICER, "Segmentación de datos", dt(Dt::Slicers)), Big(ic::TIMELINE, "Escala de tiempo", dt(Dt::Timelines))]),
     set("Vínculos", ic::LINK, 5, &[Big(ic::LINK, "Hipervínculo…", opens(Open::Link))]),
-    set("Comentarios", ic::COMMENT, 4, &[BigList(ic::COMMENT, "Comentario", &[on(opens(Open::Note)), Entry::Rest("Insertar")])]),
+    set("Comentarios", ic::COMMENT, 4, &[BigList(ic::COMMENT, "Comentario", &[on(opens(Open::Thread)), on(opens(Open::Note)), Entry::Rest("Insertar")])]),
     set("Texto", ic::HEADER, 3, &[Small(ic::HEADER, "", Action::OpenHeaderFooter(false)), Small(ic::FOOTER, "Pie y número", Action::OpenHeaderFooter(true)), ART, SIGNATURE_LINE]),
     set("Símbolos", ic::OMEGA, 3, &[Big(ic::EQUATION, "", Action::Equation), FIELD_SIGNS]),
     set("Controles", ic::CONTROLS, 1, &[Big(ic::CONTROLS, "Controles", dt(Dt::Menu(Group::Controls)))]),
@@ -757,7 +757,7 @@ const REVIEW_CALC: &[Set] = &[
     set("Revisión", ic::SPELL, 6, &[Big(ic::SPELL, "", spell(Oo::Check)), TYPING, CORRECT, CORRECT_SETUP, Small(ic::FILL_DOWN, "", Action::Dialog(Act::Calc(calc_tools::CalcAct::ToggleAutoInput)))]),
     ACCESSIBLE,
     LANGUAGE,
-    set("Comentarios", ic::COMMENT, 4, &[Big(ic::COMMENT, "Nuevo comentario", opens(Open::Note))]),
+    set("Comentarios", ic::COMMENT, 4, &[Big(ic::COMMENT, "Nuevo comentario", opens(Open::Thread)), Small(ic::NOTE, "Insertar nota…", opens(Open::Note))]),
     set("Seguimiento", ic::TRACK, 5, &[Big(ic::TRACK, "", tr(Tr::Record)), Small(ic::CHANGES, "", tr(Tr::Show)), Small(ic::LIST, "", tr(Tr::List)), Small(ic::COMMENT, "Comentario del cambio…", tr(Tr::Note))]),
     set(
         "Cambios",
