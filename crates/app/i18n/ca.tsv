@@ -5592,6 +5592,16 @@ Inclinar…	Inclina…
 La parte de arriba hacia la derecha (°)	La part de dalt cap a la dreta (°)
 El lado derecho hacia abajo (°)	El costat dret cap avall (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	També amb el ratolí: arrossegueu amb Ctrl la nansa del mig d'un costat
+Celdas que se ven	Cel·les que es veuen
+Copia antes las celdas que se verán	Copia abans les cel·les que es veuran
+Es una imagen de esas celdas que cambia con ellas.	És una imatge d’aquestes cel·les que canvia amb elles.
+Esas celdas están en una hoja oculta	Aquestes cel·les són en un full amagat
+Imagen vinculada a celdas	Imatge vinculada a cel·les
+Las celdas que enseñaba esta imagen ya no están	Les cel·les que mostrava aquesta imatge ja no hi són
+Se pone en la celda	Es posa a la cel·la
+Grosor del borde	Gruix de la vora
+Imagen vinculada	Imatge vinculada
+Imagen vinculada a celdas…	Imatge vinculada a cel·les…
 Acepta solo si lo reconoces y te fías del libro.	Accepta-ho només si ho reconeixes i et refies del llibre.
 Se van a descargar estas direcciones de internet:	Es baixaran aquestes adreces d’internet:
 Guardar en el libro la dirección, para poder actualizar los datos	Desa al llibre l’adreça, per poder actualitzar les dades
@@ -5802,6 +5812,15 @@ Los datos se quedan en la hoja y ya no se actualizan	Les dades es queden al full
 Está en otro equipo de la red: no se puede leer desde el libro	És en un altre equip de la xarxa: no es pot llegir des del llibre
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	les rutes dels fitxers que enllaça o dels quals porta dades es queden: poden dir noms de carpetes d'aquest equip
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	No s'ha pogut fer: el full continua com estava, però el que s'havia fet abans ja no es pot desfer
+Elementos del gráfico	Elements del gràfic
+Fondo del gráfico	Fons del gràfic
+Formato de «{}»…	Format de «{}»…
+Formato de la selección…	Format de la selecció…
+Línea de tendencia	Línia de tendència
+Quitar «{}»	Treu «{}»
+Selección actual	Selecció actual
+Tabla de datos	Taula de dades
+Título del gráfico	Títol del gràfic
 Modificar patrón	Modifica el patró
 cinta::Fondo	Fons
 Duplicar diapositiva	Duplica la diapositiva
@@ -5813,3 +5832,6 @@ Desaparece en	Desapareix en
 En segundos, o en minutos y segundos: 1:30	En segons, o en minuts i segons: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	El LibreOffice no llegeix el retall ni les foses: allà es reprodueix sencer.
 Se ha insertado «{}» en la diapositiva {}	S'ha inserit «{}» a la diapositiva {}
+Aún no se ha cambiado nada en este documento	Encara no s'ha canviat res en aquest document
+Escribir encima de lo que hay	Escriure damunt del que hi ha
+Ir al último cambio	Ves a l'últim canvi

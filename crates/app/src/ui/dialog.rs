@@ -25,7 +25,7 @@ mod cell_styles;
 pub(in crate::ui) use cell_styles::style_label;
 mod chart;
 pub(in crate::ui) use chart::quick::OfChart;
-pub(super) use chart::{edit_chart, new_chart, Place as ChartPlace};
+pub(super) use chart::{edit_chart, has_trends, new_chart, Place as ChartPlace};
 mod grid;
 pub(super) use grid::GridOp;
 mod filter_values;
@@ -58,6 +58,7 @@ pub(super) mod paragraph;
 #[cfg(test)]
 pub(super) use names::Cmd as NameOp;
 mod paste;
+pub(super) use paste::LINKED_PICTURE;
 mod protect;
 mod validation;
 #[cfg(test)]
@@ -146,6 +147,9 @@ pub(super) enum Open {
     /// How the chosen picture is seen, and another one in its place.
     Picture,
     ReplacePicture,
+    /// A live picture of some cells, and one of those that were copied.
+    Camera,
+    PasteCamera,
     /// RustyWriter: an envelope, and sheets of labels or business cards.
     Envelope,
     Labels,
@@ -459,6 +463,11 @@ impl Kind {
 const NO_TAB: u64 = u64::MAX;
 
 impl Dialog {
+    /// The page of its tabs that is seen.
+    #[cfg(test)]
+    pub fn page(&self) -> Option<usize> {
+        self.what.rows(self).iter().flatten().find_map(|c| if let Control::Tabs { selected, .. } = c { Some(*selected) } else { None })
+    }
     /// The list of a dialog with one, and only one text to type.
     fn only_list(&self) -> Option<(u8, Kind, usize, usize)> {
         let mut v = self.order.iter().filter(|x| matches!(x.1, Kind::List | Kind::TextField | Kind::Lines | Kind::Grid));
@@ -833,6 +842,8 @@ impl App {
                 Open::Picture => self.open_picture_form(),
                 // It asks for a file: `replace_sheet_image`.
                 Open::ReplacePicture => {}
+                Open::Camera => self.open_camera(),
+                Open::PasteCamera => self.paste_copied_camera(),
                 Open::Envelope => self.open_envelope(),
                 Open::Labels => self.open_labels(false),
                 Open::Cards => self.open_labels(true),

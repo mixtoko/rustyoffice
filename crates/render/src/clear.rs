@@ -7,12 +7,21 @@ const DETAIL: f32 = 3.;
 const MAX_SIDE: f32 = 2000.;
 
 /// A piece of a drawing, as a PNG.
-pub fn png(cmds: &[Command], [l, t, w, h]: [f32; 4], painter: &mut Painter) -> Option<Vec<u8>> {
+pub fn png(cmds: &[Command], piece: [f32; 4], painter: &mut Painter) -> Option<Vec<u8>> {
+    png_of(cmds, piece, DETAIL, painter)
+}
+/// The pixels that a PNG of that size has, at most with so many for each unit.
+pub fn pixels_of(w: f32, h: f32, detail: f32) -> usize {
+    let k = detail.min(MAX_SIDE / w.max(h));
+    (w * k).ceil() as usize * (h * k).ceil() as usize
+}
+/// The same with other pixels for each unit.
+pub fn png_of(cmds: &[Command], [l, t, w, h]: [f32; 4], detail: f32, painter: &mut Painter) -> Option<Vec<u8>> {
     // Also if it is not a number.
     if !(w >= 1. && h >= 1.) {
         return None;
     }
-    let k = DETAIL.min(MAX_SIDE / w.max(h));
+    let k = detail.min(MAX_SIDE / w.max(h));
     let (pw, ph) = (((w * k).round() as usize).max(1), ((h * k).round() as usize).max(1));
     let mut over = |color: u32| {
         let mut px = vec![color; pw * ph];

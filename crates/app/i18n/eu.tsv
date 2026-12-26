@@ -5528,6 +5528,16 @@ Inclinar…	Okertu…
 La parte de arriba hacia la derecha (°)	Goiko aldea eskuinera (°)
 El lado derecho hacia abajo (°)	Eskuineko aldea behera (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Saguarekin ere bai: arrastatu alde baten erdiko heldulekua Ktrl sakatuta
+Celdas que se ven	Ikusten diren gelaxkak
+Copia antes las celdas que se verán	Kopiatu lehenik ikusiko diren gelaxkak
+Es una imagen de esas celdas que cambia con ellas.	Gelaxka horien irudi bat da, haiekin batera aldatzen dena.
+Esas celdas están en una hoja oculta	Gelaxka horiek ezkutuko orri batean daude
+Imagen vinculada a celdas	Gelaxkei estekatutako irudia
+Las celdas que enseñaba esta imagen ya no están	Irudi honek erakusten zituen gelaxkak ez daude jada
+Se pone en la celda	Jartzeko gelaxka
+Grosor del borde	Ertzaren lodiera
+Imagen vinculada	Estekatutako irudia
+Imagen vinculada a celdas…	Gelaxkei estekatutako irudia…
 Acepta solo si lo reconoces y te fías del libro.	Onartu ezagutzen baduzu eta liburuaz fidatzen bazara soilik.
 Se van a descargar estas direcciones de internet:	Interneteko helbide hauek deskargatuko dira:
 Guardar en el libro la dirección, para poder actualizar los datos	Gorde liburuan helbidea, datuak eguneratu ahal izateko
@@ -5738,6 +5748,15 @@ Los datos se quedan en la hoja y ya no se actualizan	Datuak orrian geratzen dira
 Está en otro equipo de la red: no se puede leer desde el libro	Sareko beste ordenagailu batean dago: ezin da liburutik irakurri
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	estekatzen dituen edo datuak ekartzen dituen fitxategien bideak geratu egiten dira: ordenagailu honetako karpeten izenak esan ditzakete
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Ezin izan da egin: orria zegoen bezala dago, baina aurrekoa ezin da jada desegin
+Elementos del gráfico	Diagramaren elementuak
+Fondo del gráfico	Diagramaren atzeko planoa
+Formato de «{}»…	«{}» formatua…
+Formato de la selección…	Hautapenaren formatua…
+Línea de tendencia	Joera-lerroa
+Quitar «{}»	Kendu «{}»
+Selección actual	Uneko hautapena
+Tabla de datos	Datu-taula
+Título del gráfico	Diagramaren titulua
 Modificar patrón	Aldatu maisua
 cinta::Fondo	Atzeko planoa
 Duplicar diapositiva	Bikoiztu diapositiba
@@ -5749,3 +5768,6 @@ Desaparece en	Desagertzeko
 En segundos, o en minutos y segundos: 1:30	Segundotan, edo minutu eta segundotan: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOfficek ez ditu mozketa eta iraungitzeak irakurtzen: han osorik erreproduzitzen da.
 Se ha insertado «{}» en la diapositiva {}	«{}» {}. diapositiban txertatu da
+Aún no se ha cambiado nada en este documento	Oraindik ez da ezer aldatu dokumentu honetan
+Escribir encima de lo que hay	Idatzi dagoenaren gainean
+Ir al último cambio	Joan azken aldaketara

@@ -137,6 +137,34 @@ impl Shape {
             link: None,
         }
     }
+    /// The background and the border of a picture, as a rectangle.
+    pub(crate) fn frame(x: &Node, theme: &Theme) -> Option<Arc<Shape>> {
+        let sp = x.child("spPr")?;
+        if sp.child("solidFill").is_none() && sp.child("ln").and_then(|l| l.child("solidFill")).is_none() {
+            return None;
+        }
+        let s = Shape::read(x, theme);
+        let none = |k: &str| sp.child(k).is_none();
+        let (fill, border) = (s.fill.filter(|_| !none("solidFill")), s.border.filter(|_| !none("ln")));
+        (fill.is_some() || border.is_some()).then(|| Shape { fill, border, width: s.width, join: s.join, ..Shape::new("rect") }.into())
+    }
+    /// Writes that of a picture in its `spPr`, where it is another one than before.
+    pub(crate) fn put_frame(t: &mut ooxml::tree::Tree, sp: &mut Elem, [old, new]: [Option<&Shape>; 2]) {
+        let mut put = |names: &[&str], xml: Option<String>| {
+            sp.children.retain(|c| !matches!(c, Child::E(e) if names.contains(&e.local())));
+            if let Some(x) = xml {
+                let e = t.from_text(&x);
+                insert(sp, e, ORDER);
+            }
+        };
+        if old.and_then(|s| s.fill) != new.and_then(|s| s.fill) {
+            put(&["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"], new.filter(|s| s.fill.is_some()).map(Shape::inside));
+        }
+        let line = |s: Option<&Shape>| s.and_then(|s| Some((s.border?, s.width)));
+        if line(old) != line(new) {
+            put(&["ln"], new.filter(|s| s.border.is_some()).map(Shape::stroke));
+        }
+    }
     /// Reads `xdr:sp` or `xdr:cxnSp`.
     pub fn read(x: &Node, theme: &Theme) -> Shape {
         let sp = x.child("spPr");

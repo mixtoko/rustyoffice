@@ -78,12 +78,47 @@ fn dashes_to_line(e: &mut document::edit::Editor, s: document::edit::Selection) 
     e.step_leaves_cursor(mark, (s.1, s.1), r);
     Ok(r)
 }
-/// The list that what is written at the start of a paragraph asks for: numbered or not.
-fn list_mark(t: &str) -> Option<bool> {
-    match t {
-        "- " | "* " | "• " => Some(false),
-        "1. " | "1) " => Some(true),
-        _ => None,
+/// The list that what is written at the start of a paragraph asks for.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Marked {
+    /// That of the button: with numbers or not.
+    Usual(bool),
+    /// One of the numbered ones to choose from, or that with this format and these signs.
+    Library(usize),
+    Signs(&'static str, &'static str),
+}
+fn list_mark(t: &str) -> Option<Marked> {
+    Some(match t {
+        "- " | "* " | "• " => Marked::Usual(false),
+        "1. " => Marked::Usual(true),
+        "1) " => Marked::Library(1),
+        "(1) " => Marked::Library(2),
+        "a) " => Marked::Library(5),
+        // With a capital and a full stop it may be the initial of a name.
+        "A) " => Marked::Signs("upperLetter", "%1)"),
+        "a. " => Marked::Signs("lowerLetter", "%1."),
+        "(a) " => Marked::Signs("lowerLetter", "(%1)"),
+        "i. " => Marked::Signs("lowerRoman", "%1."),
+        "i) " => Marked::Signs("lowerRoman", "%1)"),
+        "(i) " => Marked::Signs("lowerRoman", "(%1)"),
+        "I) " => Marked::Signs("upperRoman", "%1)"),
+        _ => return None,
+    })
+}
+impl Marked {
+    fn start(self, e: &mut document::edit::Editor, s: document::edit::Selection) -> Result<document::edit::Selection, String> {
+        let library = |i: usize| document::edit::number_library().swap_remove(i);
+        let levels = match self {
+            Marked::Usual(numbers) => return e.paragraphs_with(s, &ParaFormat::List(Some(numbers))),
+            Marked::Library(i) => library(i),
+            Marked::Signs(format, text) => {
+                // The levels below, as those of the lists with that sign.
+                let mut v = library(if text.starts_with('(') { 2 } else if text.ends_with(')') { 1 } else { 0 });
+                (v[0].format, v[0].text) = (format.into(), text.into());
+                v
+            }
+        };
+        e.set_list(s, &levels)
     }
 }
 
@@ -432,13 +467,14 @@ impl App {
 
     // ---------- While typing ----------
 
-    /// «- » or «1. » at the start of a paragraph starts a list. A step of its own to undo.
+    /// «- », «1. », «a) » or «i. » at the start of a paragraph starts a list with that sign. A step of
+    /// its own to undo.
     pub(in crate::ui) fn auto_list(&mut self, written: &str) -> bool {
         if written != " " || !self.auto_lists() {
             return false;
         }
         let Some(View::Word(v)) = self.view() else { return false };
-        let Some(numbers) = v.before_cursor().filter(|a| a.start).and_then(|a| list_mark(&a.text)) else { return false };
+        let Some(marked) = v.before_cursor().filter(|a| a.start).and_then(|a| list_mark(&a.text)) else { return false };
         if v.in_list() {
             return false;
         }
@@ -448,7 +484,7 @@ impl App {
                 let mark = e.step_mark();
                 let r = e.as_one(|e| {
                     let s = e.delete((document::edit::TextPos { i: 0, ..was.1 }, was.1))?;
-                    e.paragraphs_with(s, &ParaFormat::List(Some(numbers)))
+                    marked.start(e, s)
                 })?;
                 e.close_group();
                 e.step_leaves_cursor(mark, (was.1, was.1), r);

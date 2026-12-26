@@ -11,6 +11,7 @@ use ::spreadsheet::{Content as Object, Range};
 use ooxml::chart::data::{self, Column, Table, Value};
 use crate::ui::shared::forms;
 use ooxml::chart::{book, preset};
+use render::charts::{pick::Part, Which};
 use ooxml::chart::{Apart, Axis, AxisLine, Bit, Blanks, Body, Chart, DataTable, ErrorBars, ErrorSize, Font, Group, Grouping, How, Kind as ChartKind, LabelPos, Labels, Marker, Marks, Pos, Series, Solid, Span, Split, Step, Symbol, Ticks, Trend, TrendKind, Units};
 
 const LEGENDS: [(&str, Option<Pos>); 5] = [("Sin leyenda", None), ("Abajo", Some(Pos::Bottom)), ("Arriba", Some(Pos::Top)), ("Izquierda", Some(Pos::Left)), ("Derecha", Some(Pos::Right))];
@@ -230,21 +231,21 @@ enum Text {
 }
 /// Something of some letters.
 #[derive(Clone, Copy)]
-enum Part {
+enum Trait {
     Name,
     Size,
     Bold,
     Italic,
     Color,
 }
-impl Part {
+impl Trait {
     fn copy(self, to: &mut Font, from: &Font) {
         match self {
-            Part::Name => to.name = from.name.clone(),
-            Part::Size => to.size = from.size,
-            Part::Bold => to.bold = from.bold,
-            Part::Italic => to.italic = from.italic,
-            Part::Color => to.color = from.color,
+            Trait::Name => to.name = from.name.clone(),
+            Trait::Size => to.size = from.size,
+            Trait::Bold => to.bold = from.bold,
+            Trait::Italic => to.italic = from.italic,
+            Trait::Color => to.color = from.color,
         }
     }
 }
@@ -435,7 +436,7 @@ fn read_label(s: &str) -> Vec<Bit> {
 fn vertical(s: &Series) -> Option<&ErrorBars> {
     s.errors.iter().find(|e| !e.horizontal)
 }
-fn has_trends(q: &Group) -> bool {
+pub(in crate::ui) fn has_trends(q: &Group) -> bool {
     q.solid.is_none() && (q.kind.is_xy() || q.kind.stacks() && q.grouping == Grouping::No)
 }
 fn cell_text(v: &Value) -> String {
@@ -573,9 +574,40 @@ impl App {
             if place.is_some_and(|(p, x)| self.write_title_at(p, (x, y))) {
                 return true;
             }
-            self.open_chart_at(at);
+            // On any other part, the page where it is changed.
+            if !place.is_some_and(|(p, x)| self.format_there(p, x, y)) {
+                self.open_chart_at(at);
+            }
         }
         open
+    }
+    /// The dialog at the page of a part of that chart, with that part chosen in it.
+    pub(in super::super) fn open_chart_part(&mut self, place: Place, part: Part) {
+        self.open_chart_at(match place {
+            Place::Sheet { object, member, .. } => Some(::spreadsheet::ChartAt { object, member }),
+            _ => None,
+        });
+        let page = |i: u16| Act::Choose(TAB, i);
+        let (acts, focus) = match part {
+            Part::Area | Part::Wall => (vec![page(2), Act::Button(G_MORE)], AREA_FILL),
+            Part::Table => (vec![page(2), Act::Button(G_MORE)], TABLE),
+            Part::Title(Which::Chart) => (vec![page(2)], TITLE),
+            Part::Legend => (vec![page(2)], LEGEND),
+            Part::Labels(s) | Part::Label(s, _) => (vec![page(2), Act::Choose(OF_LABELS, s as u16 + 1)], OF_LABELS),
+            Part::Title(w) => (vec![page(3), Act::Choose(AXIS, match w { Which::X => 0, Which::Y => 1, _ => 2 })], A_TITLE),
+            Part::Axis(k) | Part::Grid(k) => (vec![page(3), Act::Choose(AXIS, k as u16)], AXIS),
+            Part::Series(s) | Part::Trend(s) | Part::Errors(s) => (vec![page(4), Act::Choose(SERIES, s as u16)], SERIES),
+            Part::Point(s, i) if i < MAX_POINTS => (vec![page(4), Act::Choose(SERIES, s as u16), Act::Choose(POINT, i as u16 + 1)], POINT),
+            Part::Point(s, _) => (vec![page(4), Act::Choose(SERIES, s as u16)], SERIES),
+        };
+        for a in acts {
+            if self.dialog.is_some() {
+                self.dialog_action(a);
+            }
+        }
+        if let Some(d) = &mut self.dialog {
+            d.focus = focus;
+        }
     }
     /// Whether what is at a point is the object that is already chosen: a chart in a sheet, any
     /// other in a document or a slide.
@@ -827,7 +859,7 @@ impl ChartDialog {
         f
     }
     /// Changes something of those letters. If it is for the whole chart, none keeps its own.
-    fn set_letters(g: &mut Chart, of: Text, part: Part, new: &Font) {
+    fn set_letters(g: &mut Chart, of: Text, part: Trait, new: &Font) {
         let is = |t: Text| of == t || of == Text::All;
         let none = Font::default();
         let own = if of == Text::All { &none } else { new };
@@ -1138,11 +1170,11 @@ impl ChartDialog {
             5 => {
                 let of = self.chosen_text();
                 if let Some(t) = self.changed(d, FONT) {
-                    Self::set_letters(g, of, Part::Name, &Font { name: text(t), ..Default::default() });
+                    Self::set_letters(g, of, Trait::Name, &Font { name: text(t), ..Default::default() });
                 }
                 if let Some(t) = self.changed(d, SIZE) {
                     let size = text(t).map(|t| picker::read_size(&t).ok_or("El tamaño va de 1 a 1638 puntos")).transpose()?;
-                    Self::set_letters(g, of, Part::Size, &Font { size, ..Default::default() });
+                    Self::set_letters(g, of, Trait::Size, &Font { size, ..Default::default() });
                 }
             }
             _ => {}
@@ -1635,13 +1667,13 @@ impl ChartDialog {
             Act::Toggle(id @ (BOLD | ITALIC)) => {
                 let of = self.chosen_text();
                 let f = self.letters(of);
-                let part = if id == BOLD { Part::Bold } else { Part::Italic };
+                let part = if id == BOLD { Trait::Bold } else { Trait::Italic };
                 let new = Font { bold: Some(f.bold != Some(true)), italic: Some(f.italic != Some(true)), ..Default::default() };
                 Self::set_letters(&mut self.g, of, part, &new);
             }
             Act::Color(INK, color) => {
                 let of = self.chosen_text();
-                Self::set_letters(&mut self.g, of, Part::Color, &Font { color, ..Default::default() });
+                Self::set_letters(&mut self.g, of, Trait::Color, &Font { color, ..Default::default() });
             }
             Act::Toggle(S_SMOOTH) => {
                 if let Some(s) = self.g.series_mut().nth(k) {

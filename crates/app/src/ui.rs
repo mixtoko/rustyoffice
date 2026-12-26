@@ -16,6 +16,7 @@ mod lists;
 mod brush;
 mod clipboard;
 mod chart_clip;
+mod chart_parts;
 mod cell_undo;
 pub(crate) mod clip_io;
 pub(crate) mod pictures;
@@ -118,6 +119,7 @@ mod calc_tools;
 mod calc_cells;
 mod cell_list;
 mod calc_more;
+mod cameras;
 mod calc_audit;
 mod calc_changes;
 pub(crate) use calc_changes::change_said;
@@ -781,6 +783,9 @@ pub struct App {
     internal: Option<(u64, ::spreadsheet::edit::Clipboard, usize)>,
     /// The last chart copied in a workbook.
     chart_copy: Option<chart_clip::Copied>,
+    /// The part that is chosen of the chosen chart, and where one was pressed that may be the next.
+    chart_part: Option<chart_parts::Picked>,
+    chart_pressed: Option<(dialog::ChartPlace, f32, f32)>,
     /// The picture of a sheet that waits for another one.
     old_picture: Option<dialog::image::Old>,
     copy: Option<word::CopiedDoc>,
@@ -1067,6 +1072,8 @@ impl App {
             compose: Default::default(),
             internal: None,
             chart_copy: None,
+            chart_part: None,
+            chart_pressed: None,
             old_picture: None,
             copy: None,
             writer_copy: None,
@@ -1578,6 +1585,7 @@ impl App {
         self.outline_buttons();
         self.paint_over_sheet(&mut o, t);
         self.paint_pivot_charts(&mut o, t);
+        self.paint_chart_part(&mut o, t);
         self.slicer_areas();
         self.paint_over_slides(&mut o, t);
         self.center(&mut o, t);
@@ -2863,6 +2871,7 @@ impl App {
         if self.in_place_press(a, m, x, y, times) {
             return None;
         }
+        self.chart_part_press(a, x, y, m, times);
         if self.ribbon_press(a, times) || self.press_divider(a, times) {
             return None;
         }
@@ -3034,6 +3043,9 @@ impl App {
             if self.press_layout(x, y, times, m) {
                 return None;
             }
+            if !m.ctrl && !m.alt && self.is_word_layout() && self.press_text_margin(x, y, m, times) {
+                return None;
+            }
             if times == 1 && !m.shift && !m.alt && self.hold_text(x, y) {
                 self.writer.ctrl = m.ctrl;
                 self.dnd = Drag::Text;
@@ -3070,6 +3082,7 @@ impl App {
         if self.film_release() || self.ink_release() {
             return None;
         }
+        self.chart_part_release(x, y);
         if self.data_release(x, y) {
             return None;
         }
@@ -3232,6 +3245,7 @@ impl App {
                 if !(self.over_wrong_word(x, y) && self.word_menu(x, y)) && !self.object_menu(x, y) && !self.word_menu(x, y) {
                     self.content_menu(x, y)
                 }
+                self.chart_part_menu(x, y);
             }
             _ => {}
         }
@@ -3454,6 +3468,9 @@ impl App {
             return self.data_key(k, m, text);
         }
         if self.draw_over_key(k) {
+            return None;
+        }
+        if self.chart_part_key(k, m) {
             return None;
         }
         if self.sheet_name.is_none() && self.filter.is_none() {
@@ -3776,6 +3793,8 @@ mod same_edits_tests;
 mod equation_tests;
 #[cfg(test)]
 mod find_lines_tests;
+#[cfg(test)]
+mod hands_tests;
 #[cfg(test)]
 mod writer_tests;
 #[cfg(test)]

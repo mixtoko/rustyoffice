@@ -257,6 +257,8 @@ const COMMON: &[Entry] = &[
     Entry(Writer, "Ctrl+F10", Action::WriterLayout(Am::Marks), "Marcas de formato"),
     Entry(Writer, "Ctrl+Mayús+R", Action::WriterLayout(Am::Rulers), "Reglas"),
     Entry(Writer, "F5", Action::WriterLayout(Am::Navigator), "Navegador"),
+    Entry(Writer, "Mayús+F5", habit(Habit::LastChange), "Ir al último cambio"),
+    Entry(Writer, "Insertar", habit(Habit::Overtype), "Escribir encima de lo que hay"),
     Entry(Writer, "F11", Action::WriterLayout(Am::Styles), "Estilos"),
     Entry(Writer, "F9", Action::WriterLayout(Am::UpdateAll), "Actualizar índices y referencias"),
     Entry(Writer, "Alt+F9", Action::WriterLayout(Am::AllCodes), "Códigos de los campos"),
@@ -550,7 +552,7 @@ impl App {
     fn bound(&self, k: Key, m: Mods) -> Option<Action> {
         let f = matches!(k, Key::F1 | Key::F2 | Key::F3 | Key::F4 | Key::F5 | Key::F6 | Key::F7 | Key::F8 | Key::F9 | Key::F10 | Key::F11 | Key::F12);
         // What is typed is not looked for in the tables.
-        if !m.ctrl && !m.alt && !f && k != Key::End && !(m.shift && k == Key::Backspace) {
+        if !m.ctrl && !m.alt && !f && !matches!(k, Key::End | Key::Insert) && !(m.shift && k == Key::Backspace) {
             return None;
         }
         // With no formula being written there is no reference to change.

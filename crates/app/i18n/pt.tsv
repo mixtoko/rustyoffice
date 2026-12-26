@@ -5592,6 +5592,16 @@ Inclinar…	Inclinar…
 La parte de arriba hacia la derecha (°)	A parte de cima para a direita (°)
 El lado derecho hacia abajo (°)	O lado direito para baixo (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Também com o rato: arraste com Ctrl a pega do meio de um lado
+Celdas que se ven	Células mostradas
+Copia antes las celdas que se verán	Copie primeiro as células a mostrar
+Es una imagen de esas celdas que cambia con ellas.	É uma imagem dessas células que muda com elas.
+Esas celdas están en una hoja oculta	Essas células estão numa folha oculta
+Imagen vinculada a celdas	Imagem ligada a células
+Las celdas que enseñaba esta imagen ya no están	As células que esta imagem mostrava já não existem
+Se pone en la celda	Colocada na célula
+Grosor del borde	Espessura do contorno
+Imagen vinculada	Imagem ligada
+Imagen vinculada a celdas…	Imagem ligada a células…
 Acepta solo si lo reconoces y te fías del libro.	Aceite apenas se o reconhecer e confiar no livro.
 Se van a descargar estas direcciones de internet:	Vão ser transferidos estes endereços da Internet:
 Guardar en el libro la dirección, para poder actualizar los datos	Guardar no livro o endereço, para poder atualizar os dados
@@ -5802,6 +5812,15 @@ Los datos se quedan en la hoja y ya no se actualizan	Os dados ficam na folha e j
 Está en otro equipo de la red: no se puede leer desde el libro	Está noutro computador da rede: não se pode ler a partir do livro
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	os caminhos dos ficheiros que liga ou de que traz dados ficam: podem dizer nomes de pastas deste computador
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Não foi possível fazê-lo: a folha continua como estava, mas o anterior já não se pode anular
+Elementos del gráfico	Elementos do gráfico
+Fondo del gráfico	Fundo do gráfico
+Formato de «{}»…	Formatar «{}»…
+Formato de la selección…	Formatar seleção…
+Línea de tendencia	Linha de tendência
+Quitar «{}»	Remover «{}»
+Selección actual	Seleção atual
+Tabla de datos	Tabela de dados
+Título del gráfico	Título do gráfico
 Modificar patrón	Editar modelo global
 cinta::Fondo	Fundo
 Duplicar diapositiva	Duplicar diapositivo
@@ -5813,3 +5832,6 @@ Desaparece en	Desaparece em
 En segundos, o en minutos y segundos: 1:30	Em segundos, ou em minutos e segundos: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	O LibreOffice não lê o recorte nem os desvanecimentos: aí é reproduzido por inteiro.
 Se ha insertado «{}» en la diapositiva {}	«{}» foi inserido no diapositivo {}
+Aún no se ha cambiado nada en este documento	Ainda não se alterou nada neste documento
+Escribir encima de lo que hay	Escrever por cima do que existe
+Ir al último cambio	Ir para a última alteração

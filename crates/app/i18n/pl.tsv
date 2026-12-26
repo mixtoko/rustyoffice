@@ -5528,6 +5528,16 @@ Inclinar…	Pochyl…
 La parte de arriba hacia la derecha (°)	Góra w prawo (°)
 El lado derecho hacia abajo (°)	Prawy bok w dół (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Także myszą: przeciągnij z Ctrl uchwyt pośrodku boku
+Celdas que se ven	Pokazywane komórki
+Copia antes las celdas que se verán	Najpierw skopiuj komórki do pokazania
+Es una imagen de esas celdas que cambia con ellas.	Obraz tych komórek, który zmienia się razem z nimi.
+Esas celdas están en una hoja oculta	Te komórki są w ukrytym arkuszu
+Imagen vinculada a celdas	Obraz połączony z komórkami
+Las celdas que enseñaba esta imagen ya no están	Komórek pokazywanych przez ten obraz już nie ma
+Se pone en la celda	Umieść w komórce
+Grosor del borde	Grubość krawędzi
+Imagen vinculada	Obraz połączony
+Imagen vinculada a celdas…	Obraz połączony z komórkami…
 Acepta solo si lo reconoces y te fías del libro.	Zaakceptuj tylko wtedy, gdy to rozpoznajesz i ufasz skoroszytowi.
 Se van a descargar estas direcciones de internet:	Zostaną pobrane te adresy internetowe:
 Guardar en el libro la dirección, para poder actualizar los datos	Zapisz adres w skoroszycie, aby móc odświeżać dane
@@ -5738,6 +5748,15 @@ Los datos se quedan en la hoja y ya no se actualizan	Dane pozostają w arkuszu i
 Está en otro equipo de la red: no se puede leer desde el libro	Jest na innym komputerze w sieci: skoroszyt nie może go odczytać
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	ścieżki plików, do których prowadzą łącza lub z których pochodzą dane, pozostają: mogą zawierać nazwy folderów tego komputera
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Nie udało się: arkusz pozostaje bez zmian, ale wcześniejszych czynności nie można już cofnąć
+Elementos del gráfico	Elementy wykresu
+Fondo del gráfico	Tło wykresu
+Formato de «{}»…	Formatuj „{}”…
+Formato de la selección…	Formatuj zaznaczenie…
+Línea de tendencia	Linia trendu
+Quitar «{}»	Usuń „{}”
+Selección actual	Bieżące zaznaczenie
+Tabla de datos	Tabela danych
+Título del gráfico	Tytuł wykresu
 Modificar patrón	Edytuj wzorzec
 cinta::Fondo	Tło
 Duplicar diapositiva	Powiel slajd
@@ -5749,3 +5768,6 @@ Desaparece en	Zanikanie
 En segundos, o en minutos y segundos: 1:30	W sekundach albo w minutach i sekundach: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice nie odczytuje przycięcia ani zanikania: tam odtwarzana jest całość.
 Se ha insertado «{}» en la diapositiva {}	Wstawiono „{}” na slajdzie {}
+Aún no se ha cambiado nada en este documento	W tym dokumencie nic jeszcze nie zmieniono
+Escribir encima de lo que hay	Pisanie w miejscu istniejącego tekstu
+Ir al último cambio	Przejdź do ostatniej zmiany

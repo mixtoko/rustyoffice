@@ -5528,6 +5528,16 @@ Inclinar…	Schuinzetten…
 La parte de arriba hacia la derecha (°)	De bovenkant naar rechts (°)
 El lado derecho hacia abajo (°)	De rechterkant naar beneden (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Ook met de muis: sleep de greep in het midden van een zijde met Ctrl
+Celdas que se ven	Getoonde cellen
+Copia antes las celdas que se verán	Kopieer eerst de cellen die getoond worden
+Es una imagen de esas celdas que cambia con ellas.	Een afbeelding van die cellen die met ze mee verandert.
+Esas celdas están en una hoja oculta	Die cellen staan op een verborgen werkblad
+Imagen vinculada a celdas	Aan cellen gekoppelde afbeelding
+Las celdas que enseñaba esta imagen ya no están	De cellen die deze afbeelding toonde zijn er niet meer
+Se pone en la celda	Geplaatst in cel
+Grosor del borde	Randdikte
+Imagen vinculada	Gekoppelde afbeelding
+Imagen vinculada a celdas…	Aan cellen gekoppelde afbeelding…
 Acepta solo si lo reconoces y te fías del libro.	Accepteer dit alleen als je het herkent en de werkmap vertrouwt.
 Se van a descargar estas direcciones de internet:	Deze internetadressen worden gedownload:
 Guardar en el libro la dirección, para poder actualizar los datos	Het adres in de werkmap bewaren, om de gegevens te kunnen bijwerken
@@ -5738,6 +5748,15 @@ Los datos se quedan en la hoja y ya no se actualizan	De gegevens blijven in het 
 Está en otro equipo de la red: no se puede leer desde el libro	Het staat op een andere computer in het netwerk: de werkmap kan het niet lezen
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	de paden van gekoppelde bestanden of gegevensbronnen blijven: ze kunnen mapnamen van deze computer bevatten
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Het is niet gelukt: het blad is zoals het was, maar wat ervoor is gedaan kan niet meer ongedaan worden gemaakt
+Elementos del gráfico	Grafiekelementen
+Fondo del gráfico	Grafiekachtergrond
+Formato de «{}»…	‘{}’ opmaken…
+Formato de la selección…	Selectie opmaken…
+Línea de tendencia	Trendlijn
+Quitar «{}»	‘{}’ verwijderen
+Selección actual	Huidige selectie
+Tabla de datos	Gegevenstabel
+Título del gráfico	Grafiektitel
 Modificar patrón	Model bewerken
 cinta::Fondo	Achtergrond
 Duplicar diapositiva	Dia dupliceren
@@ -5749,3 +5768,6 @@ Desaparece en	Uitfaden
 En segundos, o en minutos y segundos: 1:30	In seconden, of in minuten en seconden: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice leest het bijsnijden en de fades niet: daar wordt alles afgespeeld.
 Se ha insertado «{}» en la diapositiva {}	‘{}’ is ingevoegd op dia {}
+Aún no se ha cambiado nada en este documento	Er is nog niets gewijzigd in dit document
+Escribir encima de lo que hay	Over bestaande tekst heen typen
+Ir al último cambio	Naar de laatste wijziging
