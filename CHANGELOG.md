@@ -73,6 +73,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Fixed
 - **RustyCalc:** copying a whole sheet that has a cell lost in its far corner no longer takes gigabytes of memory.
+- Opening or pasting a web page of more than 4 MB could close the program, depending on the letter that was there.
 - **RustyWriter, DOCX to ODT:** signs put with *Insert symbol* keep their font; tabs to a side of the page, line breaks that go under a picture and text with a direction of its own stay; the bookmarks and comments that start between two
   paragraphs are not lost, nor is a content control around a whole paragraph; bullets with a picture have it, and not a dot; a displayed equation goes in the middle; frames keep their title, their size as a part of the page
   and whether they may cover others.

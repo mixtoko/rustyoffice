@@ -363,8 +363,7 @@ pub(crate) fn attribute(tag: &str, name: &str) -> Option<String> {
 
 pub fn read(html: &str) -> Vec<HtmlBlock> {
     let page = looks::Page::of(html);
-    let html = &html[..html.len().min(MAX)];
-    let html = &html[..(0..=html.len()).rev().find(|i| html.is_char_boundary(*i)).unwrap_or(0)];
+    let html = &html[..html.floor_char_boundary(MAX)];
     let start = html.find("<!--StartFragment-->").unwrap_or(0);
     let around = open_table(&html[..start]);
     let classes = if page.origin == looks::Origin::Office { looks::classes(&html[..start]) } else { Default::default() };
@@ -843,6 +842,13 @@ impl Reader {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// It is cut where a letter starts.
+    #[test]
+    fn a_page_that_is_too_long() {
+        for n in 0..3 {
+            assert!(!read(&format!("<p>{}{}", "a".repeat(n), "\u{fffd}".repeat(MAX / 3 + 2))).is_empty());
+        }
+    }
     #[test]
     fn an_equation_that_never_ends_is_not_read_again_and_again() {
         let clock = testdir::CpuTimer::start();
