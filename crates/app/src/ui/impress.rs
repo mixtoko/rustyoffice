@@ -28,6 +28,7 @@ mod slide_page;
 pub(super) mod rich;
 pub(super) mod notes_text;
 mod notes_master;
+pub(in crate::ui) mod early_editor;
 pub(super) mod names;
 pub(super) use stroke::draw_shapes::preview as preview_shape;
 mod extra;
@@ -826,14 +827,7 @@ impl App {
         let r = b.and_then(|b| catch_unwind(AssertUnwindSafe(|| Editor::new(b))).unwrap_or_else(|_| Err("tiene algo que no se sabe cambiar".into())));
         match r {
             Ok(e) => {
-                // If what was read does not match the editor, everything is drawn from the editor.
-                if e.num() != v.read_cells.len() {
-                    v.read_cells.clear();
-                    v.thumbnails.clear();
-                }
-                v.editor = Some(e);
-                v.sheet = None;
-                names::tell(p);
+                early_editor::edit_with(p, e);
                 Ok(())
             }
             Err(e) => {

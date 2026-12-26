@@ -383,3 +383,31 @@ fn a_style_is_made_from_the_dialog() {
     assert!(b.app.dialog.is_none());
     assert_eq!(b.app.slides().unwrap().editor.as_ref().unwrap().object_styles().len(), 1);
 }
+
+/// A file that has only been opened: its properties are there without a click in it.
+#[test]
+fn it_opens_before_anything_is_changed() {
+    let d = testdir::TempDir::new("side-early");
+    let path = d.join("a.pptx");
+    let (mut b, _) = bench(false, 1);
+    b.app.convert_to(&path).unwrap();
+    let mut b = Bench::new();
+    b.app.open(path.clone());
+    b.wait();
+    b.paint();
+    assert!(b.app.slides().unwrap().editor.is_none(), "nobody asked for it");
+    if !b.app.has_side_panel() {
+        toggle(&mut b);
+    }
+    b.wait_for(|e| matches!(e, Event::Shared(shared::Message::Slides(..))));
+    b.paint();
+    assert!(b.app.slides().unwrap().editor.is_some() && b.app.side.parts.iter().any(|p| p.1.is_some()));
+    assert_eq!(undo_steps(&mut b), 0);
+    // One that comes when it is no longer the same file is left.
+    let tab = &mut b.app.tabs[0];
+    let asked = (tab.id, None);
+    let View::Slides(v) = &mut tab.view else { panic!() };
+    let e = v.editor.take().unwrap();
+    b.app.read_to_edit_done(asked, e);
+    assert!(b.app.slides().unwrap().editor.is_none());
+}

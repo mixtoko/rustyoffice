@@ -140,7 +140,7 @@ pub(crate) fn effect_of(c: &Elem) -> Option<(Effect, bool)> {
                     let o = first("animEffect").and_then(|e| e.attr("prLst")).and_then(|p| p.strip_prefix("opacity:")?.trim().trim_end_matches(';').parse::<f32>().ok()).unwrap_or(1.);
                     presets::emphasis(9, ((1. - o) * 100.).round().clamp(0., 100.) as u16)
                 }
-                1 | 3 | 7 | 19 => {
+                1 | 3 | 7 | 19 | 27 | 28 => {
                     let rgb = first("animClr").and_then(|e| e.child("to")).and_then(|e| e.child("srgbClr")).and_then(|e| e.attr("val")).and_then(|v| u32::from_str_radix(&v, 16).ok());
                     Effect::Color(id as u8, rgb.map_or(THEME, |c| c & 0xFF_FFFF))
                 }

@@ -362,7 +362,7 @@ const VIEW_CALC: &[Row] = &[
 ];
 const VIEW_IMPRESS: &[Row] = &[
     Do("Normal", im(Im::Mode(0))), Do("Esquema", im(Im::Mode(3))), Do("Clasificador de diapositivas", im(Im::Mode(1))), Do("Página de notas", im(Im::Mode(4))), Line,
-    Do("Patrón de diapositivas", im(Im::Mode(2))), Do("Patrón de notas…", deck(DeckCmd::NotesMaster)), Line,
+    Do("Patrón de diapositivas", im(Im::Mode(2))), Do("Patrón de notas…", deck(DeckCmd::NotesMaster)), Do("Patrón de documentos…", deck(DeckCmd::HandoutMaster)), Line,
     Always("Notas", "", Action::Notes), Do("Panel de propiedades", thing(ObjectCmd::Properties)), Do("Panel de objetos", thing(ObjectCmd::Pane)), Do("Reglas", dr(DrawCmd::Rulers)), GRID, Rest, Line,
     DARK, INTERFACE, Line, BUTTONS, FULL, ZOOM, ZOOM_IN, ZOOM_OUT, ZOOM_FIT, ZOOM_CHOSEN,
 ];

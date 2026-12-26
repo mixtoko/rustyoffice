@@ -89,6 +89,26 @@ fn each_text_in_its_language() {
 }
 
 #[test]
+fn undone_the_cursor_stays_where_it_was() {
+    let mut b = bench("hola casaa house world");
+    let at = BodyPos { p: 0, i: 6 };
+    choose(&mut b, at, at);
+    speak(&mut b, ENGLISH);
+    for a in [Action::Undo, Action::Redo, Action::Undo] {
+        b.app.make(a);
+        let t = b.app.slides().unwrap().text.clone().unwrap();
+        assert_eq!((t.anchor, t.cur), (at, at));
+    }
+    // What the user had chosen is still chosen.
+    let to = BodyPos { p: 0, i: 10 };
+    choose(&mut b, at, to);
+    speak(&mut b, ENGLISH);
+    b.app.make(Action::Undo);
+    let t = b.app.slides().unwrap().text.clone().unwrap();
+    assert_eq!((t.anchor, t.cur), (at, to));
+}
+
+#[test]
 fn a_shape_and_the_notes() {
     let mut b = bench("house casaa ");
     b.key(Key::Esc, false);

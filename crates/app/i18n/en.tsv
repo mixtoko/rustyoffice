@@ -6156,3 +6156,42 @@ Borrar el filtro	Clear Filter
 Volver a aplicar	Reapply
 Científico  1,23E+03	Scientific  1.23E+03
 Fracción  1/2	Fraction  1/2
+Añadir una parte	Add a part
+Partes de la entrada	Parts of the entry
+Cada entrada	Each entry
+Cada entrada necesita al menos el texto, el número o la página	Each entry needs at least the text, the number or the page
+El marcador «{}»	The bookmark “{}”
+Nivel que se cambia	Level to change
+No se entiende «{}». Entre llaves van solo: {}	“{}” is not understood. Only these go between braces: {}
+Otro nuevo, donde está el cursor	A new one, at the cursor
+Qué recorre	What it covers
+Solo el capítulo en que está	Only the chapter it is in
+entrada::número	number
+entrada::texto	text
+tabulación	tab
+página	page
+Giro básico	Basic swivel
+Bumerán	Boomerang
+Molinete	Pinwheel
+Caer	Drop
+Latigazo	Whip
+Giro alrededor del centro	Center revolve
+Curva hacia abajo	Curve down
+Voltereta	Flip
+Color complementario 2	Complementary color 2
+Color de contraste	Contrasting color
+Pulso de color	Color pulse
+Crecer con color	Grow with color
+Óvalo	Oval
+Triángulo invertido	Inverted triangle
+Cuadrado invertido	Inverted square
+Luna creciente	Crescent moon
+Rizo	Loop
+Muelle	Spring
+Onda que se apaga	Decaying wave
+Latido	Heartbeat
+Botes a la izquierda	Bounce left
+Patrón de documentos…	Handout Master…
+Patrón de documentos	Handout master
+Lo mismo que en las páginas de notas	The same as on the notes pages
+Se ve al imprimir varias diapositivas en cada hoja.	It is seen when several slides are printed on each sheet.

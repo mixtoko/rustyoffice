@@ -97,7 +97,7 @@ const ORDERS: &[&str] = &[
     "fondo", "fondo-todas", "forecast", "form", "formas", "formato-objeto", "formato-tabla", "formulas", "function-wizard", "grabar", "guardar-plantilla", "guia", "importar",
     "impresion-hoja", "insert-cells", "insert=", "insertar-medio", "ir-a", "labels", "linea", "menu-curvas", "menu-diseno", "menu-fondo", "menu-guias",
     "menu-patrones", "menu-presentacion", "menu-tema", "more-cells", "nombres", "normal", "opciones-medio", "opciones-transicion", "otro-efecto", "pagina-notas",
-    "panel-animacion", "parrafo", "paso-rejilla", "patron", "patron-notas", "patron-nuevo", "personalizadas", "pie", "pivot-chart", "place", "plantillas",
+    "panel-animacion", "parrafo", "paso-rejilla", "patron", "patron-documentos", "patron-notas", "patron-nuevo", "personalizadas", "pie", "pivot-chart", "place", "plantillas",
     "png-todas", "precedents", "preferences", "preferencias", "presentar-personalizada", "propiedades", "proteger", "proteger-hoja", "proteger-libro", "puntos",
     "recortar", "rejilla", "rellenar-imagen", "resumen", "row-height", "salir-grupo", "save-template", "scenarios", "series", "shape", "slicer-settings",
     "slicers", "solver", "sort", "sparklines", "split", "styles=", "table", "table-design", "table-look", "tema", "templates", "timelines", "tipo-punto",

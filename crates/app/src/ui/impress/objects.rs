@@ -130,6 +130,7 @@ impl App {
             "resumen" => OpO::Deck(DeckCmd::Summary),
             "expandir" => OpO::Deck(DeckCmd::Expand),
             "patron-notas" => OpO::Deck(DeckCmd::NotesMaster),
+            "patron-documentos" => OpO::Deck(DeckCmd::HandoutMaster),
             "campo" => OpO::Deck(DeckCmd::Field(n())),
             "formas" => OpO::Deck(DeckCmd::Shapes),
             "galeria" => OpO::Deck(DeckCmd::Gallery),

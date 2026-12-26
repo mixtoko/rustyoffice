@@ -115,7 +115,7 @@ fn references_to_captions_notes_and_numbered_paragraphs() {
 fn table_of_contents_options() {
     let mut e = editor_with(&format!("{}{}{}{}", heading(0, "Uno"), heading(1, "Dos"), heading(2, "Tres"), p("Texto")));
     let q = nth(&e, 3);
-    let o = TocOptions { title: "Contenido".into(), levels: 2, leader: Some('-'), links: false, pages: true, styles: vec![], marks: None };
+    let o = TocOptions { title: "Contenido".into(), levels: 2, leader: Some('-'), links: false, pages: true, styles: vec![], marks: None, ..Default::default() };
     e.put_toc(at(q, 0), &o, &|_| Some(4)).unwrap();
     assert_eq!(texts(&e)[3..6], ["Contenido", "Uno\t4", "Dos\t4"]);
     assert_eq!(e.toc_options().unwrap(), o);
@@ -125,11 +125,91 @@ fn table_of_contents_options() {
     e.update_all(at(q, 0), &|_| Some(5)).unwrap();
     assert_eq!(texts(&e)[3..6], ["Contenido", "Uno\t5", "Dos\t5"]);
     assert_eq!(e.toc_options().unwrap(), o);
-    let o = TocOptions { title: String::new(), levels: 9, leader: None, links: true, pages: false, styles: vec![], marks: None };
+    let o = TocOptions { title: String::new(), levels: 9, leader: None, links: true, pages: false, styles: vec![], marks: None, ..Default::default() };
     e.put_toc(at(q, 0), &o, &|_| Some(5)).unwrap();
     assert_eq!(texts(&e), ["Uno", "Dos", "Tres", "Uno", "Dos", "Tres", "Texto"]);
     let back = e.toc_options().unwrap();
     assert_eq!((back.levels, back.links, back.pages, back.title.as_str()), (9, true, false, ""));
+}
+
+/// What each entry is made of is kept, also what Word cannot say, and goes on when it is brought up to date.
+#[test]
+fn entries_made_of_other_things() {
+    use ooxml::toc_entry::{Entries, Part};
+    let mut e = editor_with(&format!("{}{}{}", heading(0, "Uno"), heading(1, "Dos"), p("Texto")));
+    let q = nth(&e, 2);
+    let first = vec![Part::Text, Part::Say(" · p. ".into()), Part::Page];
+    let entries = Entries::default().with(Some(0), first, true).with(Some(1), vec![Part::Say("– ".into()), Part::Stop(850), Part::Text], true);
+    let o = TocOptions { title: "Índice".into(), entries, ..Default::default() };
+    e.put_toc(at(q, 0), &o, &|_| Some(4)).unwrap();
+    assert_eq!(texts(&e)[2..5], ["Índice", "Uno · p. 4", "– \tDos"]);
+    let x = part(&mut e, "word/document.xml");
+    assert!(x.contains("ro:entry=") && x.contains("w:val=\"left\" w:pos=\"850\"") && x.contains(" \\n 2-2"), "{x}");
+    let mut e = Editor::new(e.bytes().unwrap()).unwrap();
+    assert_eq!(e.toc_options().unwrap(), o);
+    let q = nth(&e, 5);
+    e.update_all(at(q, 0), &|_| Some(5)).unwrap();
+    assert_eq!(texts(&e)[2..5], ["Índice", "Uno · p. 5", "– \tDos"]);
+    // What Word can say is in its field, and nowhere else.
+    let o = TocOptions { entries: Entries::from_word("TOC \\p \" - \"").0, ..o };
+    e.put_toc(at(q, 0), &o, &|_| Some(6)).unwrap();
+    assert_eq!(texts(&e)[3..5], ["Uno - 6", "Dos - 6"]);
+    let x = part(&mut e, "word/document.xml");
+    assert!(!x.contains("ro:entry") && x.contains(" \\p &quot; - &quot;"), "{x}");
+    assert_eq!(e.toc_options().unwrap(), o);
+}
+
+/// Each chapter may have its own table of contents, besides that of the document.
+#[test]
+fn tables_of_contents_of_a_chapter() {
+    let body = [heading(0, "A"), heading(1, "a1"), p("x"), heading(0, "B"), heading(1, "b1"), p("y"), heading(1, "b2")].concat();
+    let mut e = editor_with(&body);
+    let page = |_| Some(1);
+    let own = TocOptions { title: String::new(), scope: TocScope::Chapter, ..Default::default() };
+    let a = nth(&e, 0);
+    e.put_toc_of(at(a, 0), None, &TocOptions { title: String::new(), ..Default::default() }, &page).unwrap();
+    assert_eq!(e.toc_count(), 1);
+    let find = |e: &Editor, t: &str| (0..texts(e).len()).map(|n| nth(e, n)).find(|p| e.logical(*p) == t).unwrap();
+    // From the heading, under it; from the text, before it.
+    let b = find(&e, "B");
+    e.put_toc_of(at(b, 0), None, &own, &page).unwrap();
+    let x = find(&e, "x");
+    e.put_toc_of(at(x, 0), None, &own, &page).unwrap();
+    let all = ["A\t1", "a1\t1", "B\t1", "b1\t1", "b2\t1", "A", "a1", "A\t1", "a1\t1", "x", "B", "B\t1", "b1\t1", "b2\t1", "b1", "y", "b2"];
+    assert_eq!(texts(&e), all);
+    assert_eq!((e.toc_count(), e.toc_at(find(&e, "x")), e.toc_options_of(1).unwrap().scope), (3, None, TocScope::Chapter));
+    // A new heading goes in its own and in that of the document; saved and opened, too.
+    let mut e = Editor::new(e.bytes().unwrap()).unwrap();
+    let y = find(&e, "y");
+    e.paragraphs_with(at(y, 0), &ParaFormat::Style("+heading 2".into())).unwrap();
+    for _ in 0..2 {
+        let (_, u) = e.update_all(at(y, 0), &page).unwrap();
+        assert_eq!(u.indexes, 3);
+        assert_eq!(texts(&e).iter().filter(|t| *t == "y\t1").count(), 2);
+        let x = part(&mut e, "word/document.xml");
+        assert_eq!((x.matches("\"_Chapter").count(), x.matches(" \\b _Chapter").count()), (2, 2), "{x}");
+        assert_eq!(x.matches("<w:bookmarkStart").count(), x.matches("<w:bookmarkEnd").count());
+    }
+    // Out of any chapter there is none to list.
+    let mut e = editor_with(&(p("z") + &body));
+    let z = nth(&e, 0);
+    assert!(e.put_toc_of(at(z, 0), None, &own, &page).is_err());
+    assert_eq!(e.toc_count(), 0);
+}
+
+/// That of Word that keeps to a bookmark goes on doing so.
+#[test]
+fn a_table_of_contents_of_a_bookmark() {
+    let r = |s: &str| format!("<w:r>{s}</w:r>");
+    let f = |k: &str| r(&format!("<w:fldChar w:fldCharType=\"{k}\"/>"));
+    let toc = format!("<w:p>{}{}{}{}{}</w:p>", f("begin"), r("<w:instrText>TOC \\o \"1-3\" \\b parte</w:instrText>"), f("separate"), r("<w:t>viejo</w:t>"), f("end"));
+    let marked = heading(0, "Dos").replacen("<w:r>", "<w:bookmarkStart w:id=\"7\" w:name=\"parte\"/><w:r>", 1);
+    let after = heading(0, "Cuatro").replacen("<w:r>", "<w:bookmarkEnd w:id=\"7\"/><w:r>", 1);
+    let mut e = editor_with(&[toc, heading(0, "Uno"), marked, heading(1, "Tres"), after].concat());
+    let s = e.start();
+    e.update_all((s, s), &|_| Some(3)).unwrap();
+    assert_eq!(texts(&e), ["Dos\t3", "Tres\t3", "Uno", "Dos", "Tres", "Cuatro"]);
+    assert_eq!(e.toc_options().unwrap().scope, TocScope::Bookmark("parte".into()));
 }
 
 #[test]

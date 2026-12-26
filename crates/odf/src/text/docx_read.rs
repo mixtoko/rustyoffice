@@ -213,6 +213,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
     let color = root.child("w:background").and_then(|b| b.attr("w:color")).filter(|c| c.len() == 6 && c.bytes().all(|b| b.is_ascii_hexdigit()));
     super::index_source::titles_back(&mut l.doc.sections);
     super::references::warn_uncited(&mut l.doc);
+    super::index_source::warn_within(&mut l.doc);
     for s in &mut l.doc.sections {
         let own = s.page.background.take();
         s.page.background = color.map(|c| c.to_ascii_uppercase());
@@ -926,6 +927,9 @@ impl L<'_, '_> {
                             let title: Vec<Block> = blocks.drain(from..blocks.len() - 1).collect();
                             if let Some(Block::Index(i)) = blocks.last_mut() {
                                 i.title = title;
+                                if let Some(c) = part {
+                                    super::index_source::read_entry(c, i);
+                                }
                                 if let Some(s) = source.take() {
                                     i.source = Some(s);
                                     i.before = part.and_then(super::index_source::before);

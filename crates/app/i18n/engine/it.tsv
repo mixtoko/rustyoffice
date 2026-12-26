@@ -1429,3 +1429,7 @@ el documento está protegido: solo se puede cambiar lo que está marcado	il docu
 Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	Le aree modificabili di un documento protetto non vengono salvate in ODT: resta protetto per intero.
 la diapositiva no tiene diseño	la diapositiva non ha un layout
 Selecciona varias columnas para combinar cada fila	Seleziona più colonne per unire ogni riga
+el índice comparte párrafo con otro texto: sepáralo antes de cambiar lo que lleva cada entrada	l'indice condivide un paragrafo con altro testo: separalo prima di cambiare che cosa contiene ogni voce
+ese índice ya no está	quell'indice non c'è più
+pon el cursor en un capítulo, debajo de un título de primer nivel	metti il cursore in un capitolo, sotto un titolo di primo livello
+El índice limitado a un marcador se guarda en ODT como índice de su capítulo.	L'indice limitato a un segnalibro viene salvato in ODT come indice del suo capitolo.

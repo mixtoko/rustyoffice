@@ -43,6 +43,7 @@ struct FooterDialog {
     /// The page of the notes in view, if there are notes, and what they have.
     on_notes: bool,
     notes: Option<NotesPage>,
+    notes_were: Option<presentation::Edges>,
     notes_auto: bool,
     notes_format: u8,
 }
@@ -82,7 +83,7 @@ impl App {
         };
         let (header, foot, notes_date) = notes.as_ref().map_or_else(Default::default, |n| (n.header.clone(), n.footer.clone(), if let Some(FooterDate::Fixed(s)) = &n.date { s.clone() } else { today_date() }));
         let notes_auto = !notes.as_ref().is_some_and(|n| matches!(n.date, Some(FooterDate::Fixed(_))));
-        let mut d = FooterDialog { was: None, on_notes: false, notes, notes_auto, notes_format, date: p.date.is_some(), auto: !matches!(p.date, Some(FooterDate::Fixed(_))), format: if let Some(FooterDate::Auto(k)) = p.date { k } else { 1 }, number: p.number, footer: p.text.is_some(), skip_title_slide };
+        let mut d = FooterDialog { was: None, on_notes: false, notes_were: notes.as_ref().map(|n| n.edges()), notes, notes_auto, notes_format, date: p.date.is_some(), auto: !matches!(p.date, Some(FooterDate::Fixed(_))), format: if let Some(FooterDate::Auto(k)) = p.date { k } else { 1 }, number: p.number, footer: p.text.is_some(), skip_title_slide };
         let fields = vec![(FIXED, fixed_layout), (TEXT, names::shown(&p.text.clone().unwrap_or_default())), (NOTES_HEADER, header), (NOTES_FOOTER, foot), (NOTES_FIXED, notes_date)];
         d.was = Some((p, skip_title_slide));
         self.open_dialog(Box::new(d), fields, DATE);
@@ -100,7 +101,10 @@ impl FooterDialog {
         let x = self.notes.as_ref()?;
         let line = |id| d.text(id).trim().chars().take(1000).collect::<String>();
         let date = x.date.is_some().then(|| if self.notes_auto { FooterDate::Auto(self.notes_format) } else { FooterDate::Fixed(line(NOTES_FIXED)) });
-        Some(NotesPage { header: line(NOTES_HEADER), footer: line(NOTES_FOOTER), date, ..x.clone() })
+        let y = NotesPage { header: line(NOTES_HEADER), footer: line(NOTES_FOOTER), date, ..x.clone() };
+        // Changed here, it is also that of the handouts.
+        let handout = x.handout.clone().filter(|_| self.notes_were.as_ref() == Some(&y.edges()));
+        Some(NotesPage { handout, ..y })
     }
     fn notes_rows(&self, x: &NotesPage) -> Vec<Vec<Control>> {
         let checkbox = |id, s: &str, on| Control::Checkbox { id, text: s.into(), on };
