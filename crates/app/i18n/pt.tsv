@@ -39,6 +39,12 @@ Abre un Word, un Excel o un PowerPoint	Abra um ficheiro Word, Excel ou PowerPoin
 Abre {}	Abrir {}
 Abrir archivo	Abrir ficheiro
 No hay documentos recientes	Não há documentos recentes
+el archivo está cortado: falta el final, y aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	o ficheiro está cortado: falta o final, e aqui está o que foi possível ler. O original não é alterado: guarde-o com outro nome
+No se ha guardado: el original está cortado y no se cambia, por si se le puede sacar algo más. Elige otro nombre	Não foi guardado: o original está cortado e não é alterado, caso se possa recuperar mais alguma coisa. Escolha outro nome
+Vaciar la lista	Limpar a lista
+El archivo está cortado y falta el final. Se guarda con otro nombre: el original no se cambia	O ficheiro está cortado e falta o final. Guarda-se com outro nome: o original não é alterado
+El archivo está cortado: le falta el final.	O ficheiro está cortado: falta-lhe o final.
+¿Quitar todos menos los fijados?	Remover todos exceto os afixados?
 Nuevo documento	Novo documento
 Nuevo libro	Nova folha de cálculo
 Pulsa Ctrl+O o arrastra aquí tus archivos	Prima Ctrl+O ou arraste os seus ficheiros para aqui
@@ -2579,8 +2585,10 @@ Viñeta	Marcador
 I, II, III…	I, II, III…
 i, ii, iii…	i, ii, iii…
 Atajos de teclado	Atalhos de teclado
+¿Usar también los atajos de teclado de Microsoft Office?	Usar também os atalhos de teclado do Microsoft Office?
+Por ejemplo, F12 guarda con otro nombre y Ctrl+F12 abre un archivo. Se cambian cuando quieras en Preferencias.	Por exemplo, F12 guarda com outro nome e Ctrl+F12 abre um ficheiro. Mudam-se quando quiser nas Preferências.
+Usarlos	Usá-los
 Atajos de teclado…	Atalhos de teclado…
-Los atajos de teclado de LibreOffice	Os atalhos de teclado do LibreOffice
 Abrir los menús	Abrir os menus
 Buscar siguiente	Localizar seguinte
 Cambiar mayúsculas y minúsculas	Alternar maiúsculas e minúsculas
@@ -5559,9 +5567,6 @@ Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Os c
 Se cambia cuando quieras en el menú Ver.	Pode mudar quando quiser no menu Ver.
 Usar la cinta	Usar o friso
 Seguir con los menús	Continuar com os menus
-¿Cambiar también los atajos de teclado?	Alterar também os atalhos de teclado?
-Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Agora são os do LibreOffice. Os que costumam acompanhar um friso são Ctrl+G ou Ctrl+S para guardar, Ctrl+N para o negrito e Ctrl+K para o itálico.
-Cambiarlos	Alterá-los
 Dejar los que hay	Deixar como estão
 Signos de énfasis	Marcas de ênfase
 Punto debajo	Ponto por baixo

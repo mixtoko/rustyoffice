@@ -259,15 +259,18 @@ impl App {
     pub(super) fn hook_spelling(&mut self) {
         self.spell.seen.clear();
         let r = self.spell.rev.clone();
-        match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            Some(View::Word(v)) if v.slides.is_none() => {
+        match self.tabs.get_mut(self.current).map(|p| (&mut p.view, &p.guess)) {
+            Some((View::Word(v), guess)) if v.slides.is_none() => {
+                v.misspellings.suppose(guess);
                 v.misspellings.repeats = true;
                 v.misspellings.rev.get_or_insert(r);
             }
-            Some(View::Sheet(v)) => {
+            Some((View::Sheet(v), guess)) => {
+                v.spell.suppose(guess);
                 v.spell.rev.get_or_insert(r);
             }
-            Some(View::Slides(v)) => {
+            Some((View::Slides(v), guess)) => {
+                v.misspellings.suppose(guess);
                 v.misspellings.rev.get_or_insert(r);
             }
             _ => {}
@@ -413,6 +416,10 @@ impl App {
         self.spell.autocorrect = auto;
         self.save_spell_settings();
     }
+    /// The language of what does not say one in the tab in view.
+    pub(super) fn usual_lang(&self) -> Arc<str> {
+        self.tabs.get(self.current).and_then(|p| p.guess.clone()).unwrap_or_else(crate::word_view::spelling::default_lang)
+    }
     /// Language chosen for the whole document, if any.
     fn chosen_lang(&mut self) -> Option<Option<String>> {
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
@@ -466,7 +473,7 @@ impl App {
                 self.spell.langs = ::spellcheck::available();
                 let current = self.chosen_lang().unwrap_or_default();
                 let mark = |on: bool, s: String| format!("{}{}", if on { "✓ " } else { "     " }, crate::lang::tr(&s));
-                let first = if matches!(self.view(), Some(View::Word(_))) { "El de cada texto".to_string() } else { trf!("El predeterminado ({})", lang_name(&crate::word_view::spelling::default_lang())) };
+                let first = if matches!(self.view(), Some(View::Word(_))) { "El de cada texto".to_string() } else { trf!("El predeterminado ({})", lang_name(&self.usual_lang())) };
                 let mut v = vec![op(mark(current.is_none(), first), "", Action::Spell(Oo::Lang(0)))];
                 if !self.spell.langs.is_empty() {
                     v.push(rule());
@@ -691,7 +698,7 @@ impl App {
             }
         }
         if langs.is_empty() {
-            langs.push(crate::word_view::spelling::default_lang().to_string());
+            langs.push(self.usual_lang().to_string());
         }
         let r = self.rev();
         langs.into_iter().find(|l| r.lacks(l))
@@ -1197,6 +1204,31 @@ mod tests {
         b.key(Key::F7, false);
         assert_eq!(b.app.spell.word.as_ref().map(|p| p.word.as_str()), Some("Das"));
         assert_eq!((lang_name("sv-SE"), lang_name("ar_EG")), ("Sueco".into(), "Árabe".into()));
+    }
+
+    /// A text file says no language: it is checked in the one it is in, and it is not changed for that.
+    #[test]
+    fn the_language_of_a_text_that_does_not_say_it() {
+        let dir = testdir::TempDir::new("spelling-guess");
+        let en = "The committee met on Tuesday to discuss the plans for the new school, and the members agreed that it would be better to wait.";
+        for (name, text, lang) in [("a.txt", en.to_string(), "en"), ("b.csv", format!("School,\"{en}\"\n"), "en"), ("c.txt", "El comité se reunió el martes para hablar de los planes de la escuela.".into(), "es")] {
+            let p = dir.path().join(name);
+            std::fs::write(&p, &text).unwrap();
+            let mut b = bench();
+            b.app.open(p.clone());
+            b.wait();
+            b.paint();
+            assert!(b.app.usual_lang().starts_with(lang), "{name}: {}", b.app.usual_lang());
+            match b.app.view() {
+                Some(View::Word(v)) => assert!(v.misspellings.usual().starts_with(lang)),
+                Some(View::Sheet(v)) => assert!(v.spell.code().starts_with(lang)),
+                _ => panic!("{name}"),
+            }
+            assert!(!b.app.tabs[b.app.current].is_modified(), "{name}");
+            // Whoever chooses one is right.
+            b.app.choose_lang(Some("fr-FR".into()));
+            assert_eq!(b.app.chosen_lang().flatten().unwrap(), "fr-FR");
+        }
     }
 
     #[test]

@@ -39,6 +39,12 @@ Abre un Word, un Excel o un PowerPoint	Eine Word-, Excel- oder PowerPoint-Datei 
 Abre {}	{} öffnen
 Abrir archivo	Datei öffnen
 No hay documentos recientes	Keine zuletzt verwendeten Dokumente
+el archivo está cortado: falta el final, y aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	die Datei ist abgeschnitten: Das Ende fehlt, und hier steht, was gelesen werden konnte. Das Original wird nicht geändert: Speichern Sie es unter einem anderen Namen
+No se ha guardado: el original está cortado y no se cambia, por si se le puede sacar algo más. Elige otro nombre	Nicht gespeichert: Das Original ist abgeschnitten und wird nicht geändert, falls sich noch mehr daraus retten lässt. Wählen Sie einen anderen Namen
+Vaciar la lista	Liste leeren
+El archivo está cortado y falta el final. Se guarda con otro nombre: el original no se cambia	Die Datei ist abgeschnitten, das Ende fehlt. Sie wird unter einem anderen Namen gespeichert: Das Original bleibt unverändert
+El archivo está cortado: le falta el final.	Die Datei ist abgeschnitten: Das Ende fehlt.
+¿Quitar todos menos los fijados?	Alle außer den angehefteten entfernen?
 Nuevo documento	Neues Dokument
 Nuevo libro	Neues Tabellendokument
 Pulsa Ctrl+O o arrastra aquí tus archivos	Drücken Sie Strg+O oder ziehen Sie Ihre Dateien hierher
@@ -2579,8 +2585,10 @@ Viñeta	Aufzählungszeichen
 I, II, III…	I, II, III…
 i, ii, iii…	i, ii, iii…
 Atajos de teclado	Tastenkombinationen
+¿Usar también los atajos de teclado de Microsoft Office?	Auch die Tastenkombinationen von Microsoft Office verwenden?
+Por ejemplo, F12 guarda con otro nombre y Ctrl+F12 abre un archivo. Se cambian cuando quieras en Preferencias.	Zum Beispiel speichert F12 unter einem anderen Namen und Strg+F12 öffnet eine Datei. In den Einstellungen lassen sie sich jederzeit ändern.
+Usarlos	Verwenden
 Atajos de teclado…	Tastenkombinationen…
-Los atajos de teclado de LibreOffice	Die Tastenkombinationen von LibreOffice
 Abrir los menús	Menüs öffnen
 Buscar siguiente	Weitersuchen
 Cambiar mayúsculas y minúsculas	Groß-/Kleinschreibung wechseln
@@ -5559,9 +5567,6 @@ Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Die 
 Se cambia cuando quieras en el menú Ver.	Das lässt sich jederzeit im Menü Ansicht ändern.
 Usar la cinta	Menüband verwenden
 Seguir con los menús	Menüs behalten
-¿Cambiar también los atajos de teclado?	Auch die Tastenkürzel ändern?
-Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Jetzt gelten die von LibreOffice. Zu einem Menüband gehören meist Strg+G oder Strg+S zum Speichern, Strg+N für fett und Strg+K für kursiv.
-Cambiarlos	Ändern
 Dejar los que hay	Beibehalten
 Signos de énfasis	Betonungszeichen
 Punto debajo	Punkt darunter

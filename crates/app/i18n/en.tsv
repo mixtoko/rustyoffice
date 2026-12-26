@@ -41,6 +41,12 @@ Abre un Word, un Excel o un PowerPoint	Open a Word, Excel or PowerPoint file
 Abre {}	Open {}
 Abrir archivo	Open File
 No hay documentos recientes	No recent documents
+el archivo está cortado: falta el final, y aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	the file is cut short: its end is missing, and this is what could be read. The original is not changed: save it with another name
+No se ha guardado: el original está cortado y no se cambia, por si se le puede sacar algo más. Elige otro nombre	Not saved: the original is cut short and is not changed, in case more can be recovered from it. Choose another name
+Vaciar la lista	Clear the List
+El archivo está cortado y falta el final. Se guarda con otro nombre: el original no se cambia	The file is cut short and its end is missing. It is saved with another name: the original is not changed
+El archivo está cortado: le falta el final.	The file is cut short: its end is missing.
+¿Quitar todos menos los fijados?	Remove all but the pinned ones?
 Nuevo documento	New Document
 Nuevo libro	New Spreadsheet
 Pulsa Ctrl+O o arrastra aquí tus archivos	Press Ctrl+O or drag your files here
@@ -2578,8 +2584,10 @@ Viñeta	Bullet
 I, II, III…	I, II, III…
 i, ii, iii…	i, ii, iii…
 Atajos de teclado	Keyboard Shortcuts
+¿Usar también los atajos de teclado de Microsoft Office?	Use the keyboard shortcuts of Microsoft Office too?
+Por ejemplo, F12 guarda con otro nombre y Ctrl+F12 abre un archivo. Se cambian cuando quieras en Preferencias.	For example, F12 saves with another name and Ctrl+F12 opens a file. You can change them at any time in Preferences.
+Usarlos	Use Them
 Atajos de teclado…	Keyboard Shortcuts…
-Los atajos de teclado de LibreOffice	LibreOffice's keyboard shortcuts
 Abrir los menús	Open the Menus
 Buscar siguiente	Find Next
 Cambiar mayúsculas y minúsculas	Cycle Case
@@ -5560,9 +5568,6 @@ Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Comm
 Se cambia cuando quieras en el menú Ver.	Change it whenever you want in the View menu.
 Usar la cinta	Use the Ribbon
 Seguir con los menús	Keep the menus
-¿Cambiar también los atajos de teclado?	Change the keyboard shortcuts too?
-Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	They are LibreOffice's now. The ones that usually go with a ribbon are Ctrl+G or Ctrl+S to save, Ctrl+N for bold and Ctrl+K for italics.
-Cambiarlos	Change Them
 Dejar los que hay	Leave Them
 Signos de énfasis	Emphasis marks
 Punto debajo	Dot below

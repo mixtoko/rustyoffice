@@ -37,6 +37,12 @@ Abre un Word, un Excel o un PowerPoint	Open een Word-, Excel- of PowerPoint-best
 Abre {}	{} openen
 Abrir archivo	Bestand openen
 No hay documentos recientes	Geen recente documenten
+el archivo está cortado: falta el final, y aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	het bestand is afgekapt: het einde ontbreekt, en dit is wat kon worden gelezen. Het origineel wordt niet gewijzigd: sla het op onder een andere naam
+No se ha guardado: el original está cortado y no se cambia, por si se le puede sacar algo más. Elige otro nombre	Niet opgeslagen: het origineel is afgekapt en wordt niet gewijzigd, voor het geval er nog meer uit te halen is. Kies een andere naam
+Vaciar la lista	Lijst wissen
+El archivo está cortado y falta el final. Se guarda con otro nombre: el original no se cambia	Het bestand is afgekapt en het einde ontbreekt. Het wordt onder een andere naam opgeslagen: het origineel blijft ongewijzigd
+El archivo está cortado: le falta el final.	Het bestand is afgekapt: het einde ontbreekt.
+¿Quitar todos menos los fijados?	Alles behalve de vastgemaakte verwijderen?
 Nuevo documento	Nieuw document
 Nuevo libro	Nieuwe werkmap
 Pulsa Ctrl+O o arrastra aquí tus archivos	Druk op Ctrl+O of sleep uw bestanden hierheen
@@ -2524,8 +2530,10 @@ Viñeta	Opsommingsteken
 I, II, III…	I, II, III…
 i, ii, iii…	i, ii, iii…
 Atajos de teclado	Sneltoetsen
+¿Usar también los atajos de teclado de Microsoft Office?	Ook de sneltoetsen van Microsoft Office gebruiken?
+Por ejemplo, F12 guarda con otro nombre y Ctrl+F12 abre un archivo. Se cambian cuando quieras en Preferencias.	F12 slaat bijvoorbeeld op onder een andere naam en Ctrl+F12 opent een bestand. U wijzigt ze wanneer u wilt in Voorkeuren.
+Usarlos	Gebruiken
 Atajos de teclado…	Sneltoetsen…
-Los atajos de teclado de LibreOffice	De sneltoetsen van LibreOffice
 Abrir los menús	Menu's openen
 Buscar siguiente	Volgende zoeken
 Cambiar mayúsculas y minúsculas	Hoofdletters en kleine letters wisselen
@@ -5495,9 +5503,6 @@ Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Opdr
 Se cambia cuando quieras en el menú Ver.	U kunt dit altijd wijzigen in het menu Beeld.
 Usar la cinta	Lint gebruiken
 Seguir con los menús	Menu's houden
-¿Cambiar también los atajos de teclado?	Ook de sneltoetsen wijzigen?
-Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Nu zijn het die van LibreOffice. Bij een lint horen meestal Ctrl+G of Ctrl+S om op te slaan, Ctrl+N voor vet en Ctrl+K voor cursief.
-Cambiarlos	Wijzigen
 Dejar los que hay	Behouden
 Signos de énfasis	Nadruktekens
 Punto debajo	Punt eronder

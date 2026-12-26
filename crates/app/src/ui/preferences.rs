@@ -28,11 +28,17 @@ fn tab_name(i: u8) -> &'static str {
 const TAB_H: f32 = 32.;
 const ROW_H: f32 = 36.;
 /// The labels and the check boxes, for the width.
-const TAGS: [&str; 15] = ["Tu nombre", "Copia de recuperación", "Tema", "Interfaz", "Idioma del corrector", "Unidades", "Letra de los nuevos", "Formato de los nuevos", "Idioma de la interfaz", "Configuración regional", "Listas para rellenar", "Intro en una hoja", "Carpeta de documentos", "Tamaño de la interfaz", "Hojas de un libro nuevo"];
-const CHECKS: [&str; 10] = ["Nombres de función en inglés", R1C1, "Quitar los datos personales al guardar", "Copia de seguridad (.bak) al guardar", "Guardar automáticamente los que ya tienen nombre", "Revisar la ortografía al escribir", CAPITALS, NUMBERS, "Autocorrección al escribir", "Los atajos de teclado de LibreOffice"];
+const TAGS: [&str; 16] = ["Tu nombre", "Copia de recuperación", "Tema", "Interfaz", "Idioma del corrector", "Unidades", "Letra de los nuevos", "Formato de los nuevos", "Idioma de la interfaz", "Configuración regional", "Listas para rellenar", "Intro en una hoja", "Carpeta de documentos", "Tamaño de la interfaz", "Hojas de un libro nuevo", "Atajos de teclado"];
+const CHECKS: [&str; 9] = ["Nombres de función en inglés", R1C1, "Quitar los datos personales al guardar", "Copia de seguridad (.bak) al guardar", "Guardar automáticamente los que ya tienen nombre", "Revisar la ortografía al escribir", CAPITALS, NUMBERS, "Autocorrección al escribir"];
 /// What the box of the personal data promises, and what it does not.
 const NOT_ALL: &str = "Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos";
 
+impl Pref {
+    /// The language the shortcuts would be in.
+    fn keys_lang(&self) -> crate::lang::Lang {
+        self.ui_lang.unwrap_or_else(crate::lang::system_default)
+    }
+}
 pub(super) struct Pref {
     pub name: TextField,
     minutes: u32,
@@ -54,8 +60,7 @@ pub(super) struct Pref {
     contrast: bool,
     /// Tabs with groups of buttons instead of the menus.
     ribbon: bool,
-    /// The shortcuts of LibreOffice in Spanish instead of the usual ones.
-    libre_keys: bool,
+    keys: keys::Set,
     lang: String,
     /// Installed dictionaries, as `es-ES`.
     langs: Vec<String>,
@@ -170,7 +175,7 @@ impl App {
             theme,
             contrast: super::tools::contrast::height(),
             ribbon: ribbon::on(),
-            libre_keys: a.value(keys::KEY) == Some("libreoffice"),
+            keys: keys::Set::of(&a),
             lang,
             langs,
             units: a.units(),
@@ -220,6 +225,10 @@ impl App {
                 return self.open_picker(kind, picker::Target::Preference, c, &text);
             }
             Op::MenuUnits => settings::Units::ALL.iter().enumerate().map(|(i, u)| op(mark(*u == p.units, crate::lang::tr(unit_text(*u)).to_string()), "", Action::Common(Op::PrefUnits(i as u8)))).collect(),
+            Op::MenuKeys => {
+                let l = p.keys_lang();
+                keys::Set::offered(l).iter().map(|s| op(mark(s.name(l) == p.keys.name(l), s.name(l).into()), "", Action::Common(Op::PrefsKeys(*s as u8)))).collect()
+            }
             Op::MenuEnter => settings::EnterGoes::ALL.iter().enumerate().map(|(i, e)| op(mark(*e == p.enter, crate::lang::tr(enter_text(*e)).to_string()), "", Action::Common(Op::PrefEnter(i as u8)))).collect(),
             Op::MenuFormat(k) => [false, true].map(|x| op(mark(p.odf.get(k as usize) == Some(&x), format_text(k as usize, x).into()), "", Action::Common(Op::PrefFormat(k, x)))).into(),
             Op::MenuScale => SCALES.iter().map(|s| op(mark(*s == p.scale, format!("{s} %")), "", Action::Common(Op::PrefScale(*s as u16)))).collect(),
@@ -271,7 +280,7 @@ impl App {
             Op::PrefsTheme(t) => p.theme = t.min(2),
             Op::PrefsContrast => p.contrast = !p.contrast,
             Op::PrefsRibbon(on) => p.ribbon = on,
-            Op::PrefsKeys => p.libre_keys = !p.libre_keys,
+            Op::PrefsKeys(i) => p.keys = keys::Set::ALL[i as usize % 3],
             Op::PrefUnits(i) => p.units = settings::Units::ALL[i as usize % 4],
             Op::PrefEnter(i) => p.enter = settings::EnterGoes::ALL[i as usize % 5],
             Op::Minutes(i) => p.minutes = MINUTES.get(i as usize).copied().unwrap_or(p.minutes),
@@ -369,11 +378,7 @@ impl App {
                 a.remove(super::tools::contrast::KEY);
             }
             ribbon::write(a, p.ribbon);
-            if p.libre_keys {
-                a.set(keys::KEY, "libreoffice");
-            } else {
-                a.remove(keys::KEY);
-            }
+            p.keys.write(a);
         });
         let name = settings::user_name();
         for t in &mut self.tabs {
@@ -389,7 +394,7 @@ impl App {
         crate::regional::formulas(&settings::current());
         impress::units::forget();
         measures::forget();
-        self.libre_keys.set(Some(p.libre_keys));
+        self.key_set.set(Some(p.keys));
         self.enter_goes.set(Some(p.enter));
         super::tools::contrast::set(p.contrast);
         self.change_interface(p.ribbon);
@@ -445,12 +450,11 @@ impl App {
         let Some(Dialog::Preferences(p)) = &self.common.dialog else { return };
         let (name, minutes, auto, theme, lang, units, font, size, check, autoc, regional) =
             (p.name.clone(), p.minutes, p.auto, p.theme, p.lang.clone(), p.units, p.font.clone(), p.size, p.check, p.autocorrect, p.regional);
-        let (contrast, ribbon, libre_keys, backup, private, odf) = (p.contrast, p.ribbon, p.libre_keys, p.backup, p.private, p.odf);
+        let (contrast, ribbon, backup, private, odf) = (p.contrast, p.ribbon, p.backup, p.private, p.odf);
         let (ui_scale, documents, new_sheets) = (p.scale, documents_text(p.documents.as_deref()), p.new_sheets);
         let (english, r1c1) = (p.english, p.r1c1);
         let (ui_lang, enter, extra, tab) = (p.ui_lang, p.enter, p.extra, p.tab);
-        // The other languages only have those of LibreOffice.
-        let choose_keys = ui_lang.unwrap_or_else(crate::lang::system_default) == crate::lang::Lang::Es;
+        let whose = p.keys.name(p.keys_lang());
         // The same size for all the tabs: the label column fits the longest one (German ones run long).
         let col = TAGS.iter().map(|s| self.width(s, SIZE, false)).fold(150f32, f32::max) + 12.;
         // And the right one the longest check box.
@@ -473,7 +477,7 @@ impl App {
         }
         let top = 46. + (line + 1.) * TAB_H;
         // As tall as the one with the most rows.
-        let h = top + 10. + if choose_keys { 10.4 } else { 9.6 } * ROW_H + above * 6. + 62.;
+        let h = top + 10. + 10.4 * ROW_H + above * 7. + 62.;
         let (x, y) = self.dialog_frame(o, aw, ah, w, h, "Preferencias", t);
         let bottom = y + top - 1.;
         o.push(Command::Rect { x, y: bottom, w, h: 1., color: t.line });
@@ -537,10 +541,8 @@ impl App {
                     let y = row(1., Some(s), self, o);
                     self.dropdown(o, &value, xc, y, wide, Action::Common(a), t);
                 }
-                if choose_keys {
-                    let y = row(0.8, None, self, o);
-                    self.dialog_check(o, "Los atajos de teclado de LibreOffice", xc, y, libre_keys, Action::Common(Op::PrefsKeys), t);
-                }
+                let y = row(0.8, Some("Atajos de teclado"), self, o);
+                self.dropdown(o, whose, xc, y, 190., Action::Common(Op::MenuKeys), t);
             }
             // Look.
             1 => {
@@ -659,20 +661,18 @@ mod tests {
         b.action(Action::Common(Op::PrefsAccept));
         assert!(b.app.common.dialog.is_none());
         assert!(b.app.dark, "el tema se aplica al aceptar");
-        // The choice of shortcuts is only for the Spanish interface.
-        if crate::lang::system_default() != crate::lang::Lang::Es {
-            return;
-        }
         b.app.make(Action::Common(Op::Preferences));
         b.paint();
-        b.action(Action::Common(Op::PrefsKeys));
+        b.app.make(Action::Common(Op::MenuKeys));
+        b.paint();
+        b.action(Action::Common(Op::PrefsKeys(keys::Set::Microsoft as u8)));
         b.action(Action::Common(Op::PrefsAccept));
-        assert!(b.app.libreoffice_keys());
+        assert_eq!(b.app.key_set(), keys::Set::Microsoft);
         // Tests do not save the settings: it opens again without it.
         b.app.make(Action::Common(Op::Preferences));
         b.paint();
         b.action(Action::Common(Op::PrefsAccept));
-        assert!(!b.app.libreoffice_keys());
+        assert_eq!(b.app.key_set(), keys::Set::Usual);
         // High contrast: ticked, accepted, painted with it.
         b.app.make(Action::Common(Op::Preferences));
         b.paint();
@@ -709,20 +709,17 @@ mod tests {
             seen.extend(v);
         }
         assert!(sizes.windows(2).all(|w| w[0] == w[1]), "the buttons do not move: {sizes:?}");
-        let mut all = vec![
-            Op::MenuMinutes, Op::PrefAuto, Op::PrefsBackup, Op::PrefsPrivate, Op::MenuDocuments, Op::MenuUiLang, Op::MenuRegional, Op::MenuUnits,
+        let all = vec![
+            Op::MenuMinutes, Op::PrefAuto, Op::PrefsBackup, Op::PrefsPrivate, Op::MenuDocuments, Op::MenuUiLang, Op::MenuRegional, Op::MenuUnits, Op::MenuKeys,
             Op::PrefsTheme(0), Op::PrefsTheme(1), Op::PrefsTheme(2), Op::PrefsContrast, Op::PrefsRibbon(false), Op::PrefsRibbon(true), Op::MenuScale,
             Op::LangMenu, Op::PrefsCheck, Op::PrefsCapitals, Op::PrefsNumbers, Op::PrefsAutocorrect,
             Op::FontMenu, Op::MenuSize, Op::MenuFormat(0), Op::MenuFormat(1), Op::MenuFormat(2), Op::MenuNewSheets,
             Op::MenuEnter, Op::PrefsLists, Op::PrefEnglish, Op::PrefR1c1,
         ];
-        if crate::lang::system_default() == crate::lang::Lang::Es {
-            all.push(Op::PrefsKeys);
-        }
         for o in &all {
             assert_eq!(seen.iter().filter(|x| *x == o).count(), 1, "{o:?}");
         }
-        assert!(seen.iter().all(|o| all.contains(o) || matches!(o, Op::PrefsKeys)), "{seen:?}");
+        assert!(seen.iter().all(|o| all.contains(o)), "{seen:?}");
         // With the keyboard: from one to the next, round.
         let ctrl = |shift| Mods { ctrl: true, shift, ..Default::default() };
         for (key, shift, to) in [(Key::Tab, false, 0), (Key::PageDown, false, 1), (Key::Tab, false, 2), (Key::PageUp, false, 1), (Key::Tab, true, 0), (Key::PageUp, false, 4)] {

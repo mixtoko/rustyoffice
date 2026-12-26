@@ -39,6 +39,12 @@ Abre un Word, un Excel o un PowerPoint	Obriu un fitxer de Word, Excel o PowerPoi
 Abre {}	Obre {}
 Abrir archivo	Obre un fitxer
 No hay documentos recientes	No hi ha documents recents
+el archivo está cortado: falta el final, y aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	el fitxer està tallat: falta el final, i ací hi ha el que s’ha pogut llegir. L’original no es canvia: deseu-lo amb un altre nom
+No se ha guardado: el original está cortado y no se cambia, por si se le puede sacar algo más. Elige otro nombre	No s’ha desat: l’original està tallat i no es canvia, per si se’n pot traure res més. Trieu un altre nom
+Vaciar la lista	Buida la llista
+El archivo está cortado y falta el final. Se guarda con otro nombre: el original no se cambia	El fitxer està tallat i falta el final. Es desa amb un altre nom: l’original no es canvia
+El archivo está cortado: le falta el final.	El fitxer està tallat: li falta el final.
+¿Quitar todos menos los fijados?	Voleu traure’ls tots menys els fixats?
 Nuevo documento	Document nou
 Nuevo libro	Full de càlcul nou
 Pulsa Ctrl+O o arrastra aquí tus archivos	Premeu Ctrl+O o arrossegueu aquí els fitxers
@@ -2579,8 +2585,10 @@ Viñeta	Pic
 I, II, III…	I, II, III…
 i, ii, iii…	i, ii, iii…
 Atajos de teclado	Dreceres de teclat
+¿Usar también los atajos de teclado de Microsoft Office?	Voleu usar també les dreceres de teclat de Microsoft Office?
+Por ejemplo, F12 guarda con otro nombre y Ctrl+F12 abre un archivo. Se cambian cuando quieras en Preferencias.	Per exemple, F12 desa amb un altre nom i Ctrl+F12 obre un fitxer. Es canvien quan vulgueu a Preferències.
+Usarlos	Usa-les
 Atajos de teclado…	Dreceres de teclat…
-Los atajos de teclado de LibreOffice	Les dreceres de teclat del LibreOffice
 Abrir los menús	Obre els menús
 Buscar siguiente	Cerca el següent
 Cambiar mayúsculas y minúsculas	Alterna majúscules i minúscules
@@ -5559,9 +5567,6 @@ Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Les 
 Se cambia cuando quieras en el menú Ver.	Es canvia quan vulgueu al menú Visualitza.
 Usar la cinta	Fes servir la cinta
 Seguir con los menús	Continua amb els menús
-¿Cambiar también los atajos de teclado?	Voleu canviar també les dreceres de teclat?
-Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Ara són les del LibreOffice. Les que solen anar amb una cinta són Ctrl+G o Ctrl+S per a desar, Ctrl+N per a la negreta i Ctrl+K per a la cursiva.
-Cambiarlos	Canvia-les
 Dejar los que hay	Deixa-les
 Signos de énfasis	Signes d'èmfasi
 Punto debajo	Punt a sota

@@ -1937,9 +1937,6 @@ La ruta es demasiado larga para enseñarla entera	O caminho é longo demais para
 Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Os comandos podem ficar em menus ou em uma faixa com guias e botões.
 Se cambia cuando quieras en el menú Ver.	Mude quando quiser no menu Exibir.
 Usar la cinta	Usar a faixa
-¿Cambiar también los atajos de teclado?	Mudar também os atalhos de teclado?
-Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Agora são os do LibreOffice. Os que costumam acompanhar uma faixa são Ctrl+G ou Ctrl+S para salvar, Ctrl+N para o negrito e Ctrl+K para o itálico.
-Cambiarlos	Mudar
 Signos de énfasis	Marcas de ênfase
 Punto debajo	Ponto abaixo
 Reconocer números al escribir	Reconhecer números ao digitar
@@ -2256,3 +2253,10 @@ Documento protegido: solo se puede cambiar lo que está marcado	Documento proteg
 No hay ninguna zona editable: las hay en documentos protegidos que las marcan	Não há nenhuma área editável: elas existem em documentos protegidos que as marcam
 Ese archivo es este mismo documento	Esse arquivo é este mesmo documento
 Fondo	Plano de fundo
+Por ejemplo, F12 guarda con otro nombre y Ctrl+F12 abre un archivo. Se cambian cuando quieras en Preferencias.	Por exemplo, F12 salva com outro nome e Ctrl+F12 abre um arquivo. Você pode mudá-los quando quiser nas Preferências.
+Usarlos	Usar
+el archivo está cortado: falta el final, y aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	o arquivo está cortado: falta o final, e aqui está o que foi possível ler. O original não é alterado: salve-o com outro nome
+No se ha guardado: el original está cortado y no se cambia, por si se le puede sacar algo más. Elige otro nombre	Não foi salvo: o original está cortado e não é alterado, caso seja possível recuperar mais alguma coisa. Escolha outro nome
+¿Quitar todos menos los fijados?	Remover todos, exceto os fixados?
+El archivo está cortado: le falta el final.	O arquivo está cortado: falta o final.
+El archivo está cortado y falta el final. Se guarda con otro nombre: el original no se cambia	O arquivo está cortado e falta o final. Ele é salvo com outro nome: o original não é alterado
