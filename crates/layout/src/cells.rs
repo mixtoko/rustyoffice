@@ -30,6 +30,12 @@ impl Cells {
         }
         self.size = 0;
     }
+    /// What was being laid out was left halfway: those it did not reach are still good.
+    pub fn unused(&mut self) {
+        for (k, v) in std::mem::take(&mut self.before) {
+            self.keep(k, v);
+        }
+    }
     fn keep(&mut self, k: Key, v: Kept) {
         if self.size + v.1 <= MOST {
             self.size += v.1;

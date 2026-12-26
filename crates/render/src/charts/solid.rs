@@ -434,6 +434,8 @@ pub(super) fn draw(d: &mut D, g: &Chart, (first, solid): (&Group, &Solid), mut a
             d.path(vec![(flat(wall), true)], 0.75, c, Dash::Solid);
         }
     }
+    d.region(Part::Wall, [m.x, m.y, m.w, m.h]);
+    let from = d.o.len();
     let rule = |d: &mut D, v: Vec<P>, c: Color| d.path(vec![(v.into_iter().map(|p| s.at(p)).collect(), false)], 0.75, c, Dash::Solid);
     if g.y.grid {
         for (h, _) in &numbers {
@@ -441,12 +443,15 @@ pub(super) fn draw(d: &mut D, g: &Chart, (first, solid): (&Group, &Solid), mut a
             rule(d, vec![[back_c, v, far - back_z], [back_c, v, back_z], [across - back_c, v, back_z]], g.y.grid_color.unwrap_or(GRID_COLOR));
         }
     }
+    d.tag(from, Part::Grid(1));
+    let from = d.o.len();
     if g.x.grid {
         for i in (0..=shown).step_by((shown / MAX_MARKS).max(1)).filter(|i| *i as f32 <= across) {
             let c = i as f32;
             rule(d, vec![[c, back_v, far - back_z], [c, back_v, back_z], [c, high - back_v, back_z]], g.x.grid_color.unwrap_or(GRID_COLOR));
         }
     }
+    d.tag(from, Part::Grid(0));
     d.path(vec![(flat(floor), true)], 0.75, GRID_COLOR, Dash::Solid);
 
     // Where those that end in the greatest one would.
@@ -473,7 +478,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, (first, solid): (&Group, &Solid), mut a
             Kind::Bars { .. } => {
                 let w = thick(q);
                 let start = 0.5 - w * slots(q) as f32 / 2.;
-                let mut all: Vec<(f32, f32, Bar, usize)> = vec![];
+                let mut all: Vec<(f32, f32, Bar, Part)> = vec![];
                 // For the ones that get thinner: the whole of each pile.
                 let mut whole = vec![(0f64, 0f64); shown];
                 for r in of_row.iter().map(|r| &rows[*r]) {
@@ -505,7 +510,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, (first, solid): (&Group, &Solid), mut a
                         let sides = if matches!(body, Body::Box | Body::Pyramid | Body::PyramidToMax) { 4 } else { round };
                         let v = (at(from), at(to));
                         let bar = Bar { c, v, z, taper: (left(from), left(to)), sides, color: own_color(r, i) };
-                        all.push((eye.closer(0, (c.0 + c.1) / 2.), eye.closer(1, (v.0 + v.1) / 2.), bar, i));
+                        all.push((eye.closer(0, (c.0 + c.1) / 2.), eye.closer(1, (v.0 + v.1) / 2.), bar, Part::Point(r.nth, i)));
                         if r.s.labels.any() || !r.s.point_labels.is_empty() {
                             let front = if back_z == 0. { z.1 } else { z.0 };
                             let inside = piled || r.s.labels.pos == Some(LabelPos::Center);
@@ -514,12 +519,14 @@ pub(super) fn draw(d: &mut D, g: &Chart, (first, solid): (&Group, &Solid), mut a
                     }
                 }
                 all.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
-                for (_, _, bar, _) in all {
+                for (_, _, bar, part) in all {
+                    let from = d.o.len();
                     bar.draw(d, &s, eye, &sections[usize::from(bar.sides != 4)]);
+                    d.tag(from, part);
                 }
             }
             _ => {
-                let mut fronts: Vec<(Vec<(f32, f32)>, Color)> = vec![];
+                let mut fronts: Vec<(Vec<(f32, f32)>, Color, Part)> = vec![];
                 // Seen from above, each one is over the one before.
                 let from_above = eye.back(1, high) == 0.;
                 let piled: Vec<usize> = if from_above { of_row } else { of_row.into_iter().rev().collect() };
@@ -546,18 +553,23 @@ pub(super) fn draw(d: &mut D, g: &Chart, (first, solid): (&Group, &Solid), mut a
                         tops.extend(r.v.iter().enumerate().filter_map(|(k, v)| Some((k, (*v)?))).map(|(k, v)| (r.nth, point(r.s, k), [middle(k), if lines { height(v.1) } else { (floor(v.0) + height(v.1)) / 2. }, front])));
                     }
                     for run in runs.into_iter().filter(|v| v.len() > 1) {
+                        let (from, part) = (d.o.len(), Part::Series(r.nth));
                         if lines {
                             ribbon(d, &s, eye, &run, z, c);
+                            d.tag(from, part);
                         } else {
                             slab(d, &s, eye, &run, z, c);
+                            d.tag_quiet(from, part);
                             let front = if back_z == 0. { z.1 } else { z.0 };
                             let edge = run.iter().map(|p| s.at([p.0, p.2, front])).chain(run.iter().rev().map(|p| s.at([p.0, p.1, front]))).collect();
-                            fronts.push((edge, c));
+                            fronts.push((edge, c, part));
                         }
                     }
                 }
-                for (edge, c) in fronts {
+                for (edge, c, part) in fronts {
+                    let from = d.o.len();
                     face(d, edge, c);
+                    d.tag(from, part);
                 }
             }
         }
@@ -566,6 +578,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, (first, solid): (&Group, &Solid), mut a
 
     // What is written along the edges in front.
     let front = far - back_z;
+    let from = d.o.len();
     if seen_axis(if horizontal { &g.x } else { &g.y }) {
         // The leftmost of the two edges where a wall ends.
         let ink = if horizontal { &names_ink } else { &up };
@@ -587,6 +600,8 @@ pub(super) fn draw(d: &mut D, g: &Chart, (first, solid): (&Group, &Solid), mut a
             d.text(&name, p.0 - ink.t * 0.4, p.1 + ink.t * 0.35, ink, 1.);
         }
     }
+    d.tag(from, Part::Axis(usize::from(!horizontal)));
+    let from = d.o.len();
     // Seen from below, the lowest edge of the floor is that of the back.
     let low = if s.at([0., 0., front]).1 + 0.01 >= s.at([0., 0., back_z]).1 { front } else { back_z };
     let ends = |k: f32| if horizontal { [0., k, low] } else { [k, 0., low] };
@@ -631,6 +646,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, (first, solid): (&Group, &Solid), mut a
             }
         }
     }
+    d.tag(from, Part::Axis(usize::from(horizontal)));
     if !series_names.is_empty() {
         let c = if horizontal { [0., high - back_v] } else { [across - back_c, 0.] };
         let at: Vec<(f32, f32)> = (0..series_names.len()).map(|i| s.at([c[0], c[1], (i as f32 + 0.5) * row])).collect();
@@ -708,7 +724,9 @@ fn labels(d: &mut D, g: &Chart, rows: &[Row], (pct, by): (bool, f64), mut tops: 
         }
         taken.push(b);
         d.labels -= 1;
+        let from = d.o.len();
         d.block(&text, x, y, &ink, 0.5);
+        d.tag(from, Part::Label(nth, i));
     }
 }
 

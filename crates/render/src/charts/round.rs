@@ -60,6 +60,7 @@ fn label_of(s: &Series, i: usize) -> Option<&Labels> {
 
 pub(super) fn draw(d: &mut D, g: &Chart, q: &Group, a: Area) {
     let stub = q.kind == Kind::Circular { stub: true };
+    let before = g.groups.iter().take_while(|x| !std::ptr::eq(*x, q)).map(|q| q.series.len()).sum::<usize>();
     // A pie shows one series; a ring, one inside another.
     let shown: Vec<&Series> = q.series.iter().take(if stub { 50 } else { 1 }).collect();
     let Some(first) = shown.first() else { return };
@@ -75,7 +76,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, q: &Group, a: Area) {
         (side, top) = (wide + ink.t * 0.6, ink.t * (1.6 + lines * 1.2));
     }
     if let Some(k) = q.split.as_ref().filter(|_| !stub) {
-        return apart(d, g, q, k, (first, &inks[0], &texts[0]), a, (side, top));
+        return apart(d, g, q, k, (first, &inks[0], &texts[0], before), a, (side, top));
     }
     let (flat, thick) = match q.tilt.filter(|_| q.is_cake()) {
         Some(t) => (t.to_radians().sin().clamp(0.2, 1.), 0.22 * t.to_radians().cos()),
@@ -110,13 +111,14 @@ pub(super) fn draw(d: &mut D, g: &Chart, q: &Group, a: Area) {
         let place = |i: usize, mid: f32| Pie { r, ..if away(i) == 0. { whole.moved(0., 0.) } else { whole.moved(mid, away(i)) } };
         let color = |i: usize| s.point_color(i).unwrap_or_else(|| g.palette(i));
         if thick > 0. {
-            sides(d, &slices, turn, &place, &|i| (!s.is_hollow(i)).then(|| color(i)), &|i| away(i) > 0.);
+            sides(d, before + nth, &slices, turn, &place, &|i| (!s.is_hollow(i)).then(|| color(i)), &|i| away(i) > 0.);
         }
         for (i, begin, k) in slices {
             let angle = turn * k * TAU;
             let mid = begin + angle / 2.;
             let p = place(i, mid);
             let c = color(i);
+            let from = d.o.len();
             if !s.is_hollow(i) {
                 let mut points: Vec<_> = arc(&p, r, begin, angle).collect();
                 let (b1, b2) = (points[0], if ri > 0. { p.point(begin, ri) } else { p.at });
@@ -128,9 +130,12 @@ pub(super) fn draw(d: &mut D, g: &Chart, q: &Group, a: Area) {
                 }
                 d.o.push(Command::Polygon { points, color: c });
                 d.line(b2.0, b2.1, b1.0, b1.1, 1., 0xFFFFFF);
+                d.tag(from, Part::Point(before + nth, i));
             }
+            let from = d.o.len();
             if let (Some(l), Some(t)) = (label_of(s, i), texts[nth].get(i).filter(|t| !t.is_empty())) {
                 written(d, &p, t, l, inks[nth].of(i), inks[nth].inside(i, c), mid, (k, ri));
+                d.tag(from, Part::Label(before + nth, i));
             }
         }
         // The border between rings.
@@ -142,7 +147,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, q: &Group, a: Area) {
 }
 
 /// The side of a cake: what is seen of it is in front. Of the slices that are pulled out, their cuts too.
-fn sides(d: &mut D, slices: &[(usize, f32, f32)], turn: f32, place: &dyn Fn(usize, f32) -> Pie, color: &dyn Fn(usize) -> Option<Color>, out: &dyn Fn(usize) -> bool) {
+fn sides(d: &mut D, nth: usize, slices: &[(usize, f32, f32)], turn: f32, place: &dyn Fn(usize, f32) -> Pie, color: &dyn Fn(usize) -> Option<Color>, out: &dyn Fn(usize) -> bool) {
     let mut order: Vec<usize> = (0..slices.len()).collect();
     let mid = |k: usize| slices[k].1 + turn * slices[k].2 * PI;
     // From the back to the front.
@@ -150,6 +155,7 @@ fn sides(d: &mut D, slices: &[(usize, f32, f32)], turn: f32, place: &dyn Fn(usiz
     let any = slices.iter().any(|s| out(s.0));
     for (i, begin, k) in order.iter().map(|k| slices[*k]) {
         let Some(c) = color(i) else { continue };
+        let start = d.o.len();
         let angle = turn * k * TAU;
         let p = place(i, begin + angle / 2.);
         let down = |q: (f32, f32)| (q.0, q.1 + p.thick);
@@ -171,11 +177,12 @@ fn sides(d: &mut D, slices: &[(usize, f32, f32)], turn: f32, place: &dyn Fn(usiz
                 d.o.push(Command::Polygon { points, color: dark });
             }
         }
+        d.tag_quiet(start, Part::Point(nth, i));
     }
 }
 
 /// A pie with some of its slices as only one, and what is in it beside: in another pie or in a bar.
-fn apart(d: &mut D, g: &Chart, q: &Group, k: &ooxml::chart::Split, (s, inks, texts): (&Series, &Inks, &[String]), a: Area, (side, top): (f32, f32)) {
+fn apart(d: &mut D, g: &Chart, q: &Group, k: &ooxml::chart::Split, (s, inks, texts, nth): (&Series, &Inks, &[String], usize), a: Area, (side, top): (f32, f32)) {
     let parts = pie_slices(s);
     let gone = k.of(s);
     let rest: f64 = parts.iter().zip(&gone).filter(|x| *x.1).map(|x| x.0).sum();
@@ -204,6 +211,7 @@ fn apart(d: &mut D, g: &Chart, q: &Group, k: &ooxml::chart::Split, (s, inks, tex
     let slice = |d: &mut D, p: &Pie, (i, begin, part): Slice, turns: f32| {
         let angle = turns * TAU;
         let c = color(i.unwrap_or(other));
+        let from = d.o.len();
         if !i.is_some_and(|i| s.is_hollow(i)) {
             let mut points: Vec<_> = arc(p, p.r, begin, angle).collect();
             let b = points[0];
@@ -211,6 +219,8 @@ fn apart(d: &mut D, g: &Chart, q: &Group, k: &ooxml::chart::Split, (s, inks, tex
             d.o.push(Command::Polygon { points, color: c });
             d.line(p.at.0, p.at.1, b.0, b.1, 1., 0xFFFFFF);
         }
+        d.tag(from, i.map_or(Part::Series(nth), |i| Part::Point(nth, i)));
+        let from = d.o.len();
         let text = match i {
             Some(i) => texts.get(i).cloned().unwrap_or_default(),
             None => others(s, &gone, rest),
@@ -220,6 +230,7 @@ fn apart(d: &mut D, g: &Chart, q: &Group, k: &ooxml::chart::Split, (s, inks, tex
             // The one that looks at the others has them where its label would go.
             let l = if i.is_none() { Labels { pos: None, ..l.clone() } } else { l.clone() };
             written(d, p, &text, &l, inks.of(at), inks.inside(at, c), begin + angle / 2., (part.max(turns * 0.5), 0.));
+            d.tag(from, i.map_or(Part::Labels(nth), |i| Part::Label(nth, i)));
         }
     };
     for x in slices {
@@ -236,10 +247,13 @@ fn apart(d: &mut D, g: &Chart, q: &Group, k: &ooxml::chart::Split, (s, inks, tex
         for (i, v) in apart {
             let high = (v / rest) as f32 * 2. * r2;
             let c = color(i);
+            let from = d.o.len();
             if !s.is_hollow(i) {
                 d.o.push(Command::Rect { x: x2, y: top, w: r2, h: high, color: c });
                 d.line(x2, top, x2 + r2, top, 1., 0xFFFFFF);
             }
+            d.tag(from, Part::Point(nth, i));
+            let from = d.o.len();
             if let (Some(l), Some(t)) = (label_of(s, i), texts.get(i).filter(|t| !t.is_empty())) {
                 let (ink, middle) = (inks.of(i), top + high / 2.);
                 if l.pos == Some(LabelPos::Outside) {
@@ -247,6 +261,7 @@ fn apart(d: &mut D, g: &Chart, q: &Group, k: &ooxml::chart::Split, (s, inks, tex
                 } else if high >= ink.t {
                     d.block(t, x2 + r2 / 2., middle, &inks.inside(i, c), 0.5);
                 }
+                d.tag(from, Part::Label(nth, i));
             }
             top += high;
         }

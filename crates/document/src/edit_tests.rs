@@ -2098,3 +2098,15 @@ fn typing_over_a_selection_is_undone_at_once() {
         e.undo(false);
     }
 }
+/// With the changes tracked, what is typed over is struck once, letter by letter.
+#[test]
+fn typing_over_with_the_changes_tracked() {
+    let mut e = tracking(&p("casa vieja"));
+    let mut s = (pos_at(&e, 0, 0), pos_at(&e, 0, 0));
+    for c in ["p", "e", "r", "o"] {
+        s = e.write_over(s, c, &[]).unwrap();
+    }
+    let of = |kind| changes(&e).into_iter().filter(|c| c.1 == kind).map(|c| c.0).collect::<String>();
+    assert_eq!((of(RevisionKind::Inserted), of(RevisionKind::Deleted)), ("pero".to_string(), "casa".to_string()));
+    assert_eq!(e.paragraph(s.1.p).unwrap().logical().len(), 14);
+}
