@@ -196,13 +196,27 @@ impl App {
         let s = Subtotals { range: p.range, by: first.by, function: first.function, columns: first.columns, sort: p.sort, breaks: p.breaks, more };
         let sheet = p.sheet;
         let cells = self.cells_in(&[s.range]);
-        self.edit_apart(cells, move |e, l| e.subtotals(l, sheet, &s), |app, r| {
+        let titled: Vec<u32> = std::iter::once(s.by).chain(s.more.iter().map(|m| m.by)).collect();
+        self.edit_apart(cells, move |e, l| e.subtotals(l, sheet, &s), move |app, r| {
             app.data.panel = None;
             app.grow_columns(&[r]);
+            app.grow_total_titles(sheet, r, &titled);
             if let Some(v) = app.sheet_view() {
                 v.go_to_cell(r.f0, r.c0);
             }
         });
+    }
+    /// «Total general» is read whole beside its total.
+    fn grow_total_titles(&mut self, sheet: usize, r: ::spreadsheet::Range, columns: &[u32]) {
+        let mut f = std::mem::take(&mut self.fonts);
+        let v = self.sheet_view().and_then(|v| {
+            let rows = ::spreadsheet::subtotals::subtotal_rows(v.workbook.sheets.get(sheet)?, r);
+            // The last one is that of all: it is measured though there are many.
+            let cells: Vec<(u32, u32)> = rows.iter().rev().flat_map(|f| columns.iter().map(move |c| (*f, *c))).collect();
+            Some(v.grow_texts(sheet, &cells, &mut f))
+        });
+        self.fonts = f;
+        self.widen(vec![(sheet, v.unwrap_or_default())]);
     }
     pub(super) fn subtotals_key(&mut self, k: Key) {
         let Some(Panel::Subtotals(p)) = &mut self.data.panel else { return };

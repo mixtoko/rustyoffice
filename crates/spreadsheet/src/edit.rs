@@ -141,6 +141,16 @@ pub(crate) struct Step {
     /// The recorded changes it added.
     grown: Option<Grown>,
     pub(crate) moved: Vec<crate::watch::Moved>,
+    /// Of a whole change, which only has how it all was: the cells it wrote or gave a format to.
+    wrote: Wrote,
+}
+/// Rows from the first to the last one, by sheet and column.
+type Wrote = HashMap<(usize, u32), (u32, u32)>;
+fn note_written(o: &mut Wrote, v: &[Snapshot]) {
+    for (i, f, c) in v.iter().map(|x| x.pos) {
+        let r = o.entry((i, c)).or_insert((f, f));
+        *r = (r.0.min(f), r.1.max(f));
+    }
 }
 
 impl Step {
@@ -186,6 +196,8 @@ pub struct Editor {
     pub(crate) undone: Vec<Step>,
     /// Whole changes being made, one inside another.
     pub(crate) within: usize,
+    /// What the one that is being made has written so far.
+    wrote: Wrote,
     id: u64,
     next: u64,
     saved: u64,
@@ -389,7 +401,7 @@ impl Editor {
     fn from_parts(mut package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
         package.watch_media();
-        Editor { package, drawn: 0, csv: None, from_csv: None, fresh: false, unselected: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, #[cfg(test)] one_by_one: false, pending_graph: None, done: vec![], undone: vec![], within: 0, id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, were: None, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, watching: vec![], moved: vec![], serial: 0, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), equations: Default::default(), shots: Default::default(), cameras: false, lost_cameras: vec![], rules_left: false, author: "".into(), untracked: false, grown: None }
+        Editor { package, drawn: 0, csv: None, from_csv: None, fresh: false, unselected: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, #[cfg(test)] one_by_one: false, pending_graph: None, done: vec![], undone: vec![], within: 0, wrote: Default::default(), id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, were: None, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, watching: vec![], moved: vec![], serial: 0, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), equations: Default::default(), shots: Default::default(), cameras: false, lost_cameras: vec![], rules_left: false, author: "".into(), untracked: false, grown: None }
     }
     /// The pictures outside of the workbook that it names.
     pub fn linked_names(&mut self) -> Vec<String> {
@@ -491,7 +503,7 @@ impl Editor {
         let grown = self.grown.take().filter(|_| !matches!(what, What::All(_))).map(|from| Grown { from, ..Default::default() });
         let moved = std::mem::take(&mut self.moved);
         let weight = weight + moved.iter().map(|m| m.weight()).sum::<usize>();
-        self.done.push(Step { before: self.id, after: self.next, what, focus, weight, grown, moved });
+        self.done.push(Step { before: self.id, after: self.next, what, focus, weight, grown, moved, wrote: Default::default() });
         self.watch_sheets();
         self.undone.clear();
         self.id = self.next;
@@ -562,6 +574,9 @@ impl Editor {
         self.late.moved();
         let (i, drawn) = (focus.0, self.drawn);
         let (watching, moved) = (self.watching.clone(), self.moved.len());
+        if self.within == 0 {
+            self.wrote.clear();
+        }
         self.within += 1;
         let done = f(self, l).and_then(|_| match before.workbook.sheets.get(i) {
             Some(old) if drawn == self.drawn && l.sheets.get(i).is_some_and(|h| !Arc::ptr_eq(h, old)) => self.follow_cells(l, i, old),
@@ -575,6 +590,11 @@ impl Editor {
             Ok(()) => {
                 self.moves += 1;
                 self.record(What::All(Box::new(before)), focus);
+                if self.within == 0 {
+                    if let Some(p) = self.done.last_mut() {
+                        p.wrote = std::mem::take(&mut self.wrote);
+                    }
+                }
                 Ok(())
             }
             Err(e) => {
@@ -642,7 +662,7 @@ impl Editor {
         self.undone.clear();
         let (after, weight) = (self.id, steps.iter().map(|p| p.weight).sum());
         let focus = steps.first().map_or((0, Range::single(0, 0)), |p| p.focus);
-        self.done.push(if steps.len() == 1 { steps.remove(0) } else { Step { before, after, what: What::Several(steps), focus, weight, grown: None, moved: vec![] } });
+        self.done.push(if steps.len() == 1 { steps.remove(0) } else { Step { before, after, what: What::Several(steps), focus, weight, grown: None, moved: vec![], wrote: Default::default() } });
         if !self.gathering {
             self.forget_old_steps(MAX_WEIGHT);
         }
@@ -653,23 +673,24 @@ impl Editor {
         let Some(at) = self.done.iter().rposition(|p| p.before == before).filter(|at| at + 1 < self.done.len()) else { return };
         let steps = self.done.split_off(at);
         let (focus, weight) = (steps[0].focus, steps.iter().map(|p| p.weight).sum());
-        self.done.push(Step { before, after: self.id, what: What::Several(steps), focus, weight, grown: None, moved: vec![] });
+        self.done.push(Step { before, after: self.id, what: What::Several(steps), focus, weight, grown: None, moved: vec![], wrote: Default::default() });
     }
     /// The cells that the steps since a version wrote or gave a format to, one range for each column.
     pub fn written_since(&self, version: u64) -> Vec<(usize, Range)> {
-        fn walk(w: &What, o: &mut HashMap<(usize, u32), (u32, u32)>) {
-            match w {
-                What::Cells(v) | What::Tables(v, ..) => v.iter().map(|x| x.pos).for_each(|(i, f, c)| {
-                    let r = o.entry((i, c)).or_insert((f, f));
-                    *r = (r.0.min(f), r.1.max(f));
-                }),
-                What::Several(v) => v.iter().for_each(|p| walk(&p.what, o)),
+        fn walk(p: &Step, o: &mut Wrote) {
+            for (k, (a, b)) in &p.wrote {
+                let r = o.entry(*k).or_insert((*a, *b));
+                *r = (r.0.min(*a), r.1.max(*b));
+            }
+            match &p.what {
+                What::Cells(v) | What::Tables(v, ..) => note_written(o, v),
+                What::Several(v) => v.iter().for_each(|p| walk(p, o)),
                 _ => {}
             }
         }
-        let mut o = HashMap::new();
+        let mut o = Wrote::new();
         if let Some(at) = self.done.iter().rposition(|p| p.before == version) {
-            self.done[at..].iter().for_each(|p| walk(&p.what, &mut o));
+            self.done[at..].iter().for_each(|p| walk(p, &mut o));
         }
         let mut v: Vec<(usize, Range)> = o.into_iter().map(|((i, c), (f0, f1))| (i, Range { f0, c0: c, f1, c1: c })).collect();
         v.light_sort_by_key(|x| (x.0, x.1.c0));
@@ -775,12 +796,12 @@ impl Editor {
     /// What followed from the last step is part of it.
     fn follows(&mut self, what: What, weight: usize) {
         let Some(last) = self.done.last_mut() else { return };
-        let step = Step { before: last.after, after: last.after, what, focus: last.focus, weight, grown: None, moved: vec![] };
+        let step = Step { before: last.after, after: last.after, what, focus: last.focus, weight, grown: None, moved: vec![], wrote: Default::default() };
         last.weight += step.weight;
         if let What::Several(v) = &mut last.what {
             return v.push(step);
         }
-        let first = Step { before: last.before, after: last.after, what: std::mem::replace(&mut last.what, What::Several(vec![])), focus: last.focus, weight: last.weight, grown: last.grown.take(), moved: std::mem::take(&mut last.moved) };
+        let first = Step { before: last.before, after: last.after, what: std::mem::replace(&mut last.what, What::Several(vec![])), focus: last.focus, weight: last.weight, grown: last.grown.take(), moved: std::mem::take(&mut last.moved), wrote: std::mem::take(&mut last.wrote) };
         last.what = What::Several(vec![first, step]);
     }
     fn restore(&mut self, l: &mut Workbook, v: Vec<Snapshot>) {
@@ -989,6 +1010,9 @@ impl Editor {
         }
         if let Some(t) = tracked {
             self.track_after(l, t)?;
+        }
+        if self.within > 0 {
+            note_written(&mut self.wrote, &photos);
         }
         Ok(photos)
     }
@@ -2188,6 +2212,7 @@ impl Editor {
             done: vec![],
             undone: vec![],
             within: 0,
+            wrote: Default::default(),
             moving: false,
             in_tables: false,
             were: None,

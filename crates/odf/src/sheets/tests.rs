@@ -1125,6 +1125,24 @@ fn widths_by_hand_round_trip() {
     assert!((back.sheets[0].width.size(9) - 120.).abs() < 1.5);
 }
 
+/// LibreOffice says the same of a width given by hand and of one that it fitted to the text: `customWidth`, and
+/// nothing in ODS. Both stay, as in Excel, which only widens those with `bestFit`.
+#[test]
+fn widths_of_libreoffice_stay() {
+    let col = |n: u32, custom: &str, more: &str| format!("<col collapsed=\"false\" customWidth=\"{custom}\" hidden=\"false\" outlineLevel=\"0\" max=\"{n}\" min=\"{n}\" style=\"0\" width=\"9.22\"{more}/>");
+    let mut q = Package::from_bytes(xlsx()).unwrap();
+    let sheet = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+    let (before, rest) = sheet.split_once("<cols>").unwrap();
+    let after = rest.split_once("</cols>").unwrap().1;
+    let cols = col(1, "true", "") + &col(2, "false", "") + &col(3, "true", " bestFit=\"true\"");
+    q.set("xl/worksheets/sheet1.xml", format!("{before}<cols>{cols}</cols>{after}").into_bytes());
+    let x = q.write().unwrap();
+    let held = |b: &[u8]| (0..3).map(|c| workbook(b).sheets[0].holds_width(c)).collect::<Vec<_>>();
+    assert_eq!(held(&x), [true, false, false]);
+    let o = from_xlsx(&x).unwrap().bytes;
+    assert_eq!(held(&to_xlsx(&o).unwrap().bytes), [true, false, false]);
+}
+
 /// Cells inserted, moved, resized, hidden and filled are the same after going through ODS.
 #[test]
 fn edited_cells_round_trip() {

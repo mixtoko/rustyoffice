@@ -5,7 +5,8 @@ use crate::eval::Value;
 use crate::edit::MAX_CELLS;
 use ooxml::format;
 use std::collections::HashMap;
-use crate::{functions, Workbook, Range};
+use crate::cells::Side;
+use crate::{functions, Kind, Range, Sheet, Workbook};
 
 /// Lists that the fill handle continues and that sorting can follow.
 pub const LISTS: &[&[&str]] = &[
@@ -302,6 +303,76 @@ impl Line {
             Line::Counted(t) => t.at(d).map(Value::Txt),
             Line::Again => None,
         }
+    }
+}
+/// What the first cells of a range begin, for the series that goes on with them.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Begun {
+    /// What each number grows.
+    Step(f64),
+    /// How many times the one before each number is.
+    Times(f64),
+    /// Dates that go by days, or by months.
+    Days(i64),
+    Months(i64),
+    /// Nothing that a single step goes on with: a series would change what is written.
+    Other,
+}
+/// `None` if no column (or row, to the sides) begins with two numbers, or if there is nothing left to fill.
+/// `times`: whether each is so many times the one before goes first.
+pub fn begun(l: &Workbook, h: &Sheet, r: Range, side: Side, times: bool) -> Option<Begun> {
+    /// Beyond them nobody has begun a series by hand.
+    const MOST: u32 = 200;
+    let in_rows = matches!(side, Side::Right | Side::Left);
+    let (rows, cols) = (r.f1 - r.f0 + 1, r.c1 - r.c0 + 1);
+    let (len, lines) = if in_rows { (cols, rows) } else { (rows, cols) };
+    let mut all: Option<Begun> = None;
+    let mut full = true;
+    for k in 0..lines.min(MOST) {
+        let place = |n: u32| match side {
+            Side::Down => (r.f0 + n, r.c0 + k),
+            Side::Up => (r.f1 - n, r.c0 + k),
+            Side::Right => (r.f0 + k, r.c0 + n),
+            Side::Left => (r.f0 + k, r.c1 - n),
+        };
+        let nums: Vec<f64> = (0..len.min(MOST)).map_while(|n| {
+            let (f, c) = place(n);
+            h.cell(f, c).filter(|x| x.kind == Kind::Num).and_then(|x| l.number(x))
+        }).collect();
+        full &= nums.len() as u32 == len;
+        if nums.len() < 2 {
+            continue;
+        }
+        let one = begins(&nums, l.styles.format(h.style(place(0).0, place(0).1)), times, l.f1904);
+        if all.is_some_and(|x| x != one) {
+            return Some(Begun::Other);
+        }
+        all = Some(one);
+    }
+    all.filter(|x| !(full && *x == Begun::Other))
+}
+fn begins(nums: &[f64], format: &format::Format, times: bool, f1904: bool) -> Begun {
+    // Without the digits that only come from taking one from another.
+    let clean = |x: f64| format!("{x:.11e}").parse().unwrap_or(x);
+    let d = (nums[nums.len() - 1] - nums[0]) / (nums.len() - 1) as f64;
+    let even = nums.windows(2).all(|w| ((w[1] - w[0]) - d).abs() <= 1e-9 * d.abs().max(1.));
+    let q = nums[1] / nums[0];
+    let grows = q.is_finite() && q != 0. && nums.windows(2).all(|w| (w[0] * q - w[1]).abs() <= 1e-9 * w[1].abs().max(1e-9));
+    if format.is_date() {
+        if let Some(m) = Months::of(nums, format.is_month(), f1904) {
+            return Begun::Months(m.step);
+        }
+        return match even {
+            true if d.fract() == 0. && d != 0. => Begun::Days(d as i64),
+            true => Begun::Step(clean(d)),
+            false => Begun::Other,
+        };
+    }
+    match (even, grows) {
+        (_, true) if times => Begun::Times(clean(q)),
+        (true, _) => Begun::Step(clean(d)),
+        (_, true) => Begun::Times(clean(q)),
+        _ => Begun::Other,
     }
 }
 /// Dates that go from month to month: the same day of each one, or its last.
