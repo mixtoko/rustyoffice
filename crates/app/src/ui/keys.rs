@@ -820,8 +820,8 @@ mod tests {
         press(&mut b, 'l', CTRL);
         assert!(b.app.replacement.is_none() && look(&mut b).align == 0);
         press(&mut b, 'k', CTRL);
-        assert!(b.app.writer.dialog.is_some() && !look(&mut b).italic);
-        b.app.writer.dialog = None;
+        assert!(b.app.dialog.is_some() && !look(&mut b).italic);
+        b.app.dialog = None;
         let n = b.app.tabs.len();
         press(&mut b, 'n', CTRL);
         assert_eq!(b.app.tabs.len(), n + 1);

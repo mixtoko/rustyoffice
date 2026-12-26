@@ -133,6 +133,8 @@ pub(super) enum Open {
     /// Protect or unprotect a sheet; `None` is the workbook structure.
     Protect(Option<u16>),
     Unprotect(Option<u16>),
+    /// The ranges of the sheet that can be written while it is protected.
+    AllowedRanges,
     /// Manage Names.
     Names,
     /// Links to other workbooks.
@@ -276,6 +278,8 @@ pub(super) struct Preview {
     pub color: Option<u32>,
     pub fill: Option<u32>,
     pub gradient: Option<std::sync::Arc<ooxml::shade::Gradient>>,
+    /// The pattern or the gradient of a cell.
+    pub fancy: Option<::spreadsheet::styles::Fancy>,
     /// 0 left, 1 centre, 2 right.
     pub align: u8,
     /// Degrees the text is turned, and its indent in pixels.
@@ -835,6 +839,7 @@ impl App {
                 Open::Reply => self.open_thread(true),
                 Open::Link => self.open_link(),
                 Open::Protect(i) => self.open_protect(i, true),
+                Open::AllowedRanges => self.open_allowed_ranges(),
                 Open::Unprotect(i) => self.open_protect(i, false),
                 Open::Names => self.open_names(),
                 Open::Books => self.open_books(),
@@ -2005,6 +2010,9 @@ impl App {
     }
     pub(super) fn paint_preview(&mut self, o: &mut Vec<Command>, c: Rect, m: &Preview, t: &Theme) {
         o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: m.fill.unwrap_or(0xFFFFFF) });
+        if let Some(f) = &m.fancy {
+            crate::sheet_view::paint_fancy(o, f, c, 1., (c[0], c[1]));
+        }
         o.extend(m.gradient.as_ref().map(|g| layout::shade(g, c, 0., c[3])));
         o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.line));
         let (x0, y0, x1, y1) = (c[0] + 10., c[1] + 8., c[0] + c[2] - 10., c[1] + c[3] - 8.);

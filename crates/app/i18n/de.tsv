@@ -221,7 +221,6 @@ Quitar el hipervínculo	Hyperlink entfernen
 Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Eingabe beginnt eine neue Zeile, Strg+Eingabe übernimmt. Ohne Text wird er gelöscht.
 Intro empieza otra línea y Ctrl+Intro acepta.	Eingabe beginnt eine neue Zeile, Strg+Eingabe übernimmt.
 Texto       	Text          
-Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Eine Website (https://…), eine E-Mail (ana@…) oder eine Stelle im Tabellendokument (#Tabelle2!A1).
 # Conditional formatting
 2 colores	2 Farben
 3 banderas	3 Flaggen
@@ -5836,6 +5835,85 @@ PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en Li
 Raya (veces el grosor)	Strich (mal Breite)
 Hueco	Lücke
 Propio	Eigener
+{} de {} filas	{} von {} Zeilen
+Volver a aplicar el filtro	Filter erneut anwenden
+Filtros de fecha	Datumsfilter
+Filtros de número	Zahlenfilter
+Ordenar de más antiguo a más reciente	Vom ältesten zum neuesten sortieren
+Ordenar de más reciente a más antiguo	Vom neuesten zum ältesten sortieren
+Volver a los valores	Zurück zu den Werten
+Ayer	Gestern
+Mañana	Morgen
+Desde principio de año	Seit Jahresbeginn
+El año pasado	Letztes Jahr
+El año que viene	Nächstes Jahr
+El mes pasado	Letzter Monat
+El mes que viene	Nächster Monat
+El trimestre pasado	Letztes Quartal
+El trimestre que viene	Nächstes Quartal
+Esta semana	Diese Woche
+Este año	Dieses Jahr
+Este mes	Dieser Monat
+Este trimestre	Dieses Quartal
+La semana pasada	Letzte Woche
+La semana que viene	Nächste Woche
+Por debajo de la media	Unter dem Durchschnitt
+Por encima de la media	Über dem Durchschnitt
+Trimestre {} de cualquier año	{}. Quartal eines beliebigen Jahres
+{} de cualquier año	{} eines beliebigen Jahres
+Color de la trama	Musterfarbe
+Cruces finas	Dünnes Diagonalkreuz
+Cruces gruesas	Dickes Diagonalkreuz
+Cuadros	Karos
+De abajo arriba	Von unten nach oben
+De arriba abajo	Von oben nach unten
+Desde el centro	Aus der Mitte
+Desde la esquina inferior derecha	Aus der rechten unteren Ecke
+Desde la esquina superior derecha	Aus der rechten oberen Ecke
+Desde la esquina superior izquierda	Aus der linken oberen Ecke
+Diagonal hacia abajo	Diagonal nach unten
+Diagonal hacia arriba	Diagonal nach oben
+El que tiene	Wie vorhanden
+Franjas hacia abajo	Streifen nach unten
+Franjas hacia arriba	Streifen nach oben
+Franjas horizontales	Waagerechte Streifen
+Franjas verticales	Senkrechte Streifen
+Gris al 12,5 %	12,5 % Grau
+Gris al 25 %	25 % Grau
+Gris al 50 %	50 % Grau
+Gris al 6,25 %	6,25 % Grau
+Gris al 75 %	75 % Grau
+Líneas hacia abajo	Linien nach unten
+Líneas hacia arriba	Linien nach oben
+Sentido	Verlauf
+Un solo color	Einfarbig
+Último color	Letzte Farbe
+Casillas en las celdas	Kontrollkästchen in Zellen
+Quitar las casillas	Kontrollkästchen entfernen
+Casillas	Kontrollkästchen
+Este enlace no se abre por seguridad: la ruta es demasiado larga para enseñarla entera	Dieser Link wird aus Sicherheitsgründen nicht geöffnet: Der Pfad ist zu lang, um ganz angezeigt zu werden
+Archivo…	Datei…
+Una web (https://…), un correo (ana@…), un archivo o un sitio del libro (#Hoja2!A1).	Eine Website (https://…), eine E-Mail (ana@…), eine Datei oder eine Stelle der Tabelle (#Tabelle2!A1).
+Escribe la celda donde empieza el resultado, como C1	Geben Sie die Zelle ein, in der das Ergebnis beginnt, z. B. C1
+Fecha (año, mes, día)	Datum (Jahr, Monat, Tag)
+Fecha (día, mes, año)	Datum (Tag, Monat, Jahr)
+Fecha (mes, día, año)	Datum (Monat, Tag, Jahr)
+No importar	Nicht importieren
+Poner el resultado en	Ergebnis einfügen in
+¿Sobrescribir lo que hay ahí?	Überschreiben, was dort steht?
+Cambiar rango	Bereich ändern
+Con la hoja protegida, aquí se podrá seguir escribiendo.	Bei geschütztem Blatt kann hier weiterhin geschrieben werden.
+Contraseña (opcional)	Passwort (optional)
+Desprotege antes la hoja: sus rangos editables no se cambian mientras está protegida	Heben Sie zuerst den Blattschutz auf: Bearbeitbare Bereiche lassen sich bei geschütztem Blatt nicht ändern
+Escribe un rango, como A1:C10	Geben Sie einen Bereich ein, z. B. A1:C10
+Este rango pide una contraseña	Dieser Bereich verlangt ein Passwort
+Rangos editables de la hoja	Bearbeitbare Bereiche des Blatts
+Rango{}	Bereich{}
+Ya hay un rango con ese nombre	Es gibt bereits einen Bereich mit diesem Namen
+Ya se puede escribir en este rango	In diesen Bereich kann jetzt geschrieben werden
+con contraseña	mit Passwort
+solo para algunos usuarios	nur für einige Benutzer
+Rangos editables…	Bearbeitbare Bereiche…
 Dura {}	Dauert {}
 Quitar del final	Am Ende entfernen
 Aparece en	Einblenden
@@ -5843,6 +5921,13 @@ Desaparece en	Ausblenden
 En segundos, o en minutos y segundos: 1:30	In Sekunden oder in Minuten und Sekunden: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice liest weder den Zuschnitt noch die Blenden: Dort wird alles abgespielt.
 Se ha insertado «{}» en la diapositiva {}	„{}“ wurde auf Folie {} eingefügt
+Efectos…	Effekte…
+Esta forma no admite efectos	Diese Form kann keine Effekte haben
+Esa parte del gráfico no se puede quitar	Dieser Teil des Diagramms kann nicht entfernt werden
+Las series de un gráfico dinámico se quitan en su tabla	Die Reihen eines Pivot-Diagramms werden in seiner Tabelle entfernt
+Este tipo de gráfico necesita todas sus series	Dieser Diagrammtyp braucht alle seine Reihen
+Desde la esquina inferior izquierda	Aus der linken unteren Ecke
+Las imágenes que son el contenido de una celda no pasan a otro libro	Bilder, die der Inhalt einer Zelle sind, gelangen nicht in eine andere Arbeitsmappe
 Aún no se ha cambiado nada en este documento	In diesem Dokument wurde noch nichts geändert
 Escribir encima de lo que hay	Vorhandenen Text überschreiben
 Ir al último cambio	Zur letzten Änderung
@@ -5892,3 +5977,17 @@ pasa de {0} a {1}	von {0} auf {1}
 Ese nombre ya es el de «{}»	Dieser Name gehört schon zu „{}“
 Nombre corto (opcional)	Kurzname (optional)
 Del borde al texto (cm; vacío: como está)	Vom Rand zum Text (cm; leer: unverändert)
+Un título del documento	Eine Überschrift im Dokument
+Un marcador	Eine Textmarke
+El documento no tiene títulos	Das Dokument hat keine Überschriften
+El documento no tiene marcadores	Das Dokument hat keine Textmarken
+ese no es el nombre de un archivo	das ist kein Dateiname
+Quitar la repetida	Wiederholung entfernen
+Corregir siempre ▸	Immer korrigieren zu ▸
+Cambiar todo	Alle ändern
+{} palabras cambiadas	Geänderte Wörter: {}
+Palabra repetida:	Wiederholtes Wort:
+Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Gespeichert, aber beim Tippen wird derzeit nichts korrigiert: In den AutoKorrektur-Optionen ist es ausgeschaltet
+Desde ahora, «{}» se corrige a «{}» al escribir	Ab jetzt wird „{}“ beim Tippen zu „{}“ korrigiert
+Revisar también las palabras en MAYÚSCULAS	Auch Wörter in GROSSBUCHSTABEN prüfen
+Revisar también las palabras con números	Auch Wörter mit Zahlen prüfen

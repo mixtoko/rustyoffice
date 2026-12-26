@@ -499,7 +499,6 @@ No se ha llegado a una solución tras muchos intentos	Aucune solution n'a été 
 No se ha encontrado ningún valor que dé ese resultado	Aucune valeur donnant ce résultat n'a été trouvée
 Escribe a dónde lleva el enlace	Saisissez la destination du lien
 Escribe la celda o el nombre al que lleva	Saisissez la cellule ou le nom de destination
-Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Seuls les liens web (http, https), e-mail (mailto) ou vers un emplacement du classeur (#Feuille!A1) sont autorisés
 Un CSV no guarda enlaces: guárdalo como Excel	Un CSV n'enregistre pas les liens : enregistrez-le au format Excel
 Escribe un nombre	Saisissez un nom
 Un nombre admite como mucho 255 caracteres	Un nom peut contenir au plus 255 caractères
@@ -780,7 +779,6 @@ Las fórmulas tienen que estar en la primera columna	Les formules doivent être 
 Las fórmulas tienen que estar en la primera fila	Les formules doivent être dans la première ligne
 No hay operaciones múltiples en esas celdas	Aucune opération multiple dans ces cellules
 Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	Un CSV ne garde pas les opérations multiples : enregistrez-le en Excel ou ODS
-Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Une autre colonne a un filtre spécial (par date, au-dessus de la moyenne…) non applicable ici
 Debajo de los títulos de los criterios tiene que haber condiciones	Il doit y avoir des conditions sous les titres des critères
 La copia no puede caer encima de los datos	La copie ne peut pas recouvrir les données
 Los títulos de los criterios tienen que ser los de los datos	Les titres des critères doivent être ceux des données
@@ -1362,6 +1360,21 @@ Cada grupo tiene que ser de una columna distinta	Chaque groupe doit porter sur u
 Para contar, elige una columna que no agrupe a otro nivel	Pour compter, choisissez une colonne qui ne groupe pas un autre niveau
 Son demasiados grupos, unos dentro de otros	Trop de groupes imbriqués
 los diseños propios que no usa ninguna diapositiva no se guardan en ODP	les dispositions personnelles qu'aucune diapo n'utilise ne sont pas enregistrées en ODP
+Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Une autre colonne a un filtre spécial (par icône…) qui ne peut pas être appliqué ici
+Esa hoja ya no existe	Cette feuille n’existe plus
+Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Les filtres comme « ce mois-ci » ou « au-dessus de la moyenne » sont enregistrés en ODS avec les dates ou la moyenne du moment.
+Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	Les filtres par mois ou trimestre de n’importe quelle année ne sont pas enregistrés en ODS : les lignes restent masquées.
+Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO.	Les cases à cocher des cellules sont enregistrées en ODS comme VRAI ou FAUX.
+Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.	Les images qui sont le contenu d'une cellule sont enregistrées en ODS par-dessus celle-ci.
+No hay casillas	Il n'y a pas de cases à cocher
+Un CSV no guarda casillas: guárdalo como Excel	Un CSV ne conserve pas les cases à cocher : enregistrez-le au format Excel
+casillas no válidas	cases à cocher non valides
+Escribe un rango, como A1:C10	Saisissez une plage, comme A1:C10
+Ese nombre no vale	Ce nom n'est pas valide
+Son demasiados rangos	Il y a trop de plages
+Ya hay un rango con ese nombre	Il existe déjà une plage de ce nom
+Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Seuls les liens web (http, https), e-mail (mailto), vers un fichier ou vers un emplacement du classeur (#Feuille!A1) sont autorisés
+Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Trop de plages de cette cellule ont un mot de passe : elles n'ont pas toutes été essayées
 Esa celda ya tiene un comentario	Cette cellule a déjà un commentaire
 Escribe algo en el comentario	Écrivez quelque chose dans le commentaire
 Ese comentario ya tiene demasiadas respuestas	Ce commentaire a déjà trop de réponses

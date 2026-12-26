@@ -279,6 +279,8 @@ pub(crate) struct Engine<'a> {
     pub(crate) straight: u32,
     /// The chain of boxes that has it: all of them are.
     straight_chain: Option<u32>,
+    /// Pictures of the effects of its shapes.
+    shining: crate::art::Kept,
     /// The header or footer that the next `stack_up` lays out, and what its tables with text around
     /// them take of it, by its corner.
     paper: Option<float_tables::Paper>,
@@ -461,6 +463,7 @@ impl<'a> Engine<'a> {
             chains: None,
             straight: doc.straight,
             straight_chain: linked::chain_of(doc, doc.straight),
+            shining: Default::default(),
             paper: None,
             story: false,
             watch: false,
@@ -1008,7 +1011,7 @@ impl<'a> Engine<'a> {
                 r.cmds = crate::art::fontwork(a, w, h, self.f).unwrap_or_default();
             }
             Drawing::Art(a) => {
-                let (under, over) = crate::art::draw(a, if straight && !a.letters.level { 0. } else { a.rotation }, w, h);
+                let (under, over) = crate::art::draw(a, if straight && !a.letters.level { 0. } else { a.rotation }, w, h, &mut self.shining);
                 r.cmds = under;
                 if let Some(d) = &a.inside {
                     let (bw, bh) = if a.letters.across { (h, w) } else { (w, h) };

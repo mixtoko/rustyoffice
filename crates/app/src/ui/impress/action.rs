@@ -145,7 +145,7 @@ impl Target {
 }
 
 /// The address of a file: from the folder of the document if it is in it, or whole.
-fn file_address(p: &Path, folder: Option<&Path>) -> String {
+pub(in crate::ui) fn file_address(p: &Path, folder: Option<&Path>) -> String {
     let encode = |s: String| s.replace('%', "%25").replace(' ', "%20").replace('#', "%23").replace('?', "%3F");
     if let Some(r) = folder.and_then(|f| p.strip_prefix(f).ok()) {
         return encode(r.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/"));

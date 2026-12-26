@@ -223,7 +223,6 @@ Quitar el hipervínculo	Remove Hyperlink
 Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Enter starts another line and Ctrl+Enter accepts. Without text, it is deleted.
 Intro empieza otra línea y Ctrl+Intro acepta.	Enter starts another line and Ctrl+Enter accepts.
 Texto       	Text          
-Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	A website (https://…), an email (ana@…) or a place in the spreadsheet (#Sheet2!A1).
 # Conditional formatting
 2 colores	2 colors
 3 banderas	3 flags
@@ -5838,6 +5837,85 @@ PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en Li
 Raya (veces el grosor)	Dash (times the width)
 Hueco	Gap
 Propio	Custom
+{} de {} filas	{} of {} rows
+Volver a aplicar el filtro	Reapply Filter
+Filtros de fecha	Date filters
+Filtros de número	Number filters
+Ordenar de más antiguo a más reciente	Sort oldest to newest
+Ordenar de más reciente a más antiguo	Sort newest to oldest
+Volver a los valores	Back to the values
+Ayer	Yesterday
+Mañana	Tomorrow
+Desde principio de año	Year to date
+El año pasado	Last year
+El año que viene	Next year
+El mes pasado	Last month
+El mes que viene	Next month
+El trimestre pasado	Last quarter
+El trimestre que viene	Next quarter
+Esta semana	This week
+Este año	This year
+Este mes	This month
+Este trimestre	This quarter
+La semana pasada	Last week
+La semana que viene	Next week
+Por debajo de la media	Below average
+Por encima de la media	Above average
+Trimestre {} de cualquier año	Quarter {} of any year
+{} de cualquier año	{} of any year
+Color de la trama	Pattern color
+Cruces finas	Thin crosshatch
+Cruces gruesas	Thick crosshatch
+Cuadros	Checks
+De abajo arriba	Bottom to top
+De arriba abajo	Top to bottom
+Desde el centro	From center
+Desde la esquina inferior derecha	From bottom right corner
+Desde la esquina superior derecha	From top right corner
+Desde la esquina superior izquierda	From top left corner
+Diagonal hacia abajo	Diagonal down
+Diagonal hacia arriba	Diagonal up
+El que tiene	As it is
+Franjas hacia abajo	Downward stripes
+Franjas hacia arriba	Upward stripes
+Franjas horizontales	Horizontal stripes
+Franjas verticales	Vertical stripes
+Gris al 12,5 %	12.5% gray
+Gris al 25 %	25% gray
+Gris al 50 %	50% gray
+Gris al 6,25 %	6.25% gray
+Gris al 75 %	75% gray
+Líneas hacia abajo	Downward lines
+Líneas hacia arriba	Upward lines
+Sentido	Direction
+Un solo color	Single color
+Último color	Last color
+Casillas en las celdas	Checkboxes in Cells
+Quitar las casillas	Remove Checkboxes
+Casillas	Checkboxes
+Este enlace no se abre por seguridad: la ruta es demasiado larga para enseñarla entera	This link is not opened for safety: the path is too long to be shown whole
+Archivo…	File…
+Una web (https://…), un correo (ana@…), un archivo o un sitio del libro (#Hoja2!A1).	A website (https://…), an email (ana@…), a file or a place in the spreadsheet (#Sheet2!A1).
+Escribe la celda donde empieza el resultado, como C1	Type the cell where the result starts, such as C1
+Fecha (año, mes, día)	Date (year, month, day)
+Fecha (día, mes, año)	Date (day, month, year)
+Fecha (mes, día, año)	Date (month, day, year)
+No importar	Do not import
+Poner el resultado en	Put the result in
+¿Sobrescribir lo que hay ahí?	Overwrite what is there?
+Cambiar rango	Change range
+Con la hoja protegida, aquí se podrá seguir escribiendo.	With the sheet protected, these can still be written.
+Contraseña (opcional)	Password (optional)
+Desprotege antes la hoja: sus rangos editables no se cambian mientras está protegida	Unprotect the sheet first: its editable ranges cannot be changed while it is protected
+Escribe un rango, como A1:C10	Type a range, such as A1:C10
+Este rango pide una contraseña	This range asks for a password
+Rangos editables de la hoja	Editable ranges of the sheet
+Rango{}	Range{}
+Ya hay un rango con ese nombre	There is already a range with that name
+Ya se puede escribir en este rango	This range can now be written
+con contraseña	with password
+solo para algunos usuarios	only for some users
+Rangos editables…	Editable Ranges…
 Dura {}	Lasts {}
 Quitar del final	Remove from the end
 Aparece en	Fade in
@@ -5845,6 +5923,13 @@ Desaparece en	Fade out
 En segundos, o en minutos y segundos: 1:30	In seconds, or in minutes and seconds: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice does not read the trimming or the fades: it plays all of it.
 Se ha insertado «{}» en la diapositiva {}	“{}” has been inserted on slide {}
+Efectos…	Effects…
+Esta forma no admite efectos	This shape cannot have effects
+Esa parte del gráfico no se puede quitar	That part of the chart cannot be removed
+Las series de un gráfico dinámico se quitan en su tabla	The series of a pivot chart are removed in its table
+Este tipo de gráfico necesita todas sus series	This type of chart needs all its series
+Desde la esquina inferior izquierda	From bottom left corner
+Las imágenes que son el contenido de una celda no pasan a otro libro	Pictures that are the content of a cell do not go to another workbook
 Aún no se ha cambiado nada en este documento	Nothing has been changed in this document yet
 Escribir encima de lo que hay	Type over what is there
 Ir al último cambio	Go to Last Change
@@ -5894,3 +5979,17 @@ pasa de {0} a {1}	goes from {0} to {1}
 Ese nombre ya es el de «{}»	That name is already used by “{}”
 Nombre corto (opcional)	Short name (optional)
 Del borde al texto (cm; vacío: como está)	From border to text (cm; empty: as it is)
+Un título del documento	A heading of the document
+Un marcador	A bookmark
+El documento no tiene títulos	The document has no headings
+El documento no tiene marcadores	The document has no bookmarks
+ese no es el nombre de un archivo	that is not the name of a file
+Quitar la repetida	Remove the Repeated One
+Corregir siempre ▸	Always Correct To ▸
+Cambiar todo	Change All
+{} palabras cambiadas	Words changed: {}
+Palabra repetida:	Repeated word:
+Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Saved, but nothing is corrected while typing now: it is off in the AutoCorrect options
+Desde ahora, «{}» se corrige a «{}» al escribir	From now on, “{}” is corrected to “{}” while typing
+Revisar también las palabras en MAYÚSCULAS	Also check words in UPPERCASE
+Revisar también las palabras con números	Also check words with numbers

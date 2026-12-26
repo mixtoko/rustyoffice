@@ -64,6 +64,9 @@ fn there(b: &mut Bench, place: ChartPlace, part: Part) -> (f32, f32) {
     // Not on the handles of the chart itself.
     let far = |q: &(f32, f32)| q.0 > 9. && q.1 > 9. && q.0 < c[2] - 9. && q.1 < c[3] - 9.;
     let v: Vec<(f32, f32)> = (0..400).map(|i| (r[0] + (r[2] - r[0]) * (i % 20) as f32 / 19., r[1] + (r[3] - r[1]) * (i / 20) as f32 / 19.)).filter(far).filter(|q| p.at(q.0, q.1, SLACK) == Some(part)).collect();
+    // Not on its very edge, which a rounding leaves out.
+    let inner: Vec<_> = v.iter().copied().filter(|q| [-0.5, 0.5].iter().all(|d| p.at(q.0 + d, q.1, SLACK) == Some(part))).collect();
+    let v = if inner.is_empty() { v } else { inner };
     let q = v.get(v.len() / 2).unwrap_or_else(|| panic!("{part:?} is not seen"));
     (c[0] + q.0, c[1] + q.1)
 }
@@ -115,11 +118,13 @@ fn chosen_with_the_mouse_in_every_program() {
             undo(&mut b, place);
             assert!(there(&of(&mut b, place)) && b.app.picked_chart() == Some(place), "{part:?}");
         }
-        // Nothing happens to a series, and Esc goes back to the chart, that goes with the next one.
-        click(&mut b, place, Part::Point(0, 0));
+        // The background of the data stays, and says so.
+        click(&mut b, place, Part::Wall);
         let before = of(&mut b, place);
         key(&mut b, Key::Delete);
-        assert_eq!((of(&mut b, place), now(&mut b)), (before, Some(Part::Series(0))));
+        assert_eq!((of(&mut b, place), now(&mut b)), (before, Some(Part::Wall)));
+        assert!(b.app.tabs[b.app.current].note.is_some());
+        // Esc goes back to the chart, that goes with the next one.
         key(&mut b, Key::Esc);
         assert!(now(&mut b).is_none() && b.app.picked_chart() == Some(place));
         key(&mut b, Key::Delete);
@@ -162,7 +167,7 @@ fn its_page_and_its_menu() {
         let Some(bar::List::Options(v)) = b.app.menu.as_ref().map(|m| &m.what) else { panic!("{part:?}") };
         assert_eq!(v[0].order, Some(order(OfChart::FormatPart)), "{part:?}");
         assert!(v.iter().any(|c| c.order == Some(Action::Dialog(Act::Open(Open::Chart)))));
-        assert_eq!(v.iter().any(|c| c.order == Some(order(OfChart::RemovePart))), !matches!(part, Part::Point(..)));
+        assert!(v.iter().any(|c| c.order == Some(order(OfChart::RemovePart)) && (!matches!(part, Part::Point(..)) || c.text.contains("South"))));
         b.app.menu = None;
         assert_eq!(now(&mut b), Some(part.whole()));
         b.app.of_chart(OfChart::FormatPart);
@@ -242,4 +247,65 @@ fn dragged_from_a_part() {
     b.app.sheet_view().unwrap().selected = None;
     b.app.paint_chart_part(&mut o, t);
     assert!(o.is_empty() && b.app.chart_part.is_none());
+}
+
+/// A series goes with the key, and with one of its points, in one step; the others look the same.
+#[test]
+fn a_series_is_taken_away() {
+    use super::super::Key;
+    for (mut b, place) in [sheet(false), word(), slides(false), slides(true)] {
+        let was = of(&mut b, place);
+        let cells = |b: &mut Bench| b.app.sheet_view().map(|v| (0..4).map(|r| v.workbook.sheets[0].cell(r, 1).is_some()).collect::<Vec<_>>());
+        let written = cells(&mut b);
+        for part in [Part::Series(0), Part::Point(0, 1)] {
+            click(&mut b, place, Part::Point(0, 1));
+            if part != part.whole() {
+                click(&mut b, place, part);
+            }
+            assert_eq!(now(&mut b), Some(part));
+            key(&mut b, Key::Delete);
+            let g = of(&mut b, place);
+            assert_eq!(g.series().map(|s| s.name.clone()).collect::<Vec<_>>(), was.series().skip(1).map(|s| s.name.clone()).collect::<Vec<_>>());
+            assert_eq!(g.series().next().unwrap().color, Some(was.series().nth(1).unwrap().color.unwrap_or(was.palette(1))));
+            assert!(now(&mut b).is_none() && b.app.picked_chart() == Some(place));
+            assert_eq!(cells(&mut b), written);
+            undo(&mut b, place);
+            assert_eq!(of(&mut b, place), was);
+        }
+        // Until there is one, that stays and says why.
+        while of(&mut b, place).series().count() > 1 {
+            click(&mut b, place, Part::Point(0, 0));
+            key(&mut b, Key::Delete);
+        }
+        let last = of(&mut b, place);
+        assert_eq!(last.shown_title(), was.shown_title());
+        let at = there(&mut b, place, Part::Point(0, 0));
+        assert_eq!(click(&mut b, place, Part::Point(0, 0)), Some(Part::Series(0)), "{at:?} {:?}", b.app.chart_on_screen(place));
+        key(&mut b, Key::Delete);
+        assert_eq!((of(&mut b, place), now(&mut b)), (last, Some(Part::Series(0))));
+        assert_eq!(b.app.tabs[b.app.current].note.as_deref(), Some("El gráfico necesita al menos una serie"));
+    }
+}
+
+#[test]
+fn series_that_go_and_series_that_stay() {
+    use ooxml::chart::{Kind, Modern};
+    let one = |name: &str| ooxml::chart::Series { name: name.into(), values: vec![Some(1.), Some(2.)], ..Default::default() };
+    let group = |kind: Kind, names: &[&str]| ooxml::chart::Group { kind, series: names.iter().map(|n| one(n)).collect(), ..Default::default() };
+    let names = |g: &Chart| g.groups.iter().map(|q| q.series.iter().map(|s| s.name.as_str()).collect::<String>()).collect::<Vec<_>>();
+    // Columns and a line: the group of the line goes with its only series.
+    let g = Chart { groups: vec![group(Kind::Bars { horizontal: false }, &["a", "b"]), group(Kind::Lines, &["c"])], ..Default::default() };
+    assert_eq!(names(&without_series(&g, 1, 3).unwrap()), ["a", "c"]);
+    assert_eq!(names(&without_series(&g, 2, 3).unwrap()), ["ab"]);
+    assert!(without_series(&g, 3, 3).is_err());
+    // If the others are in hidden rows there would be nothing left to see.
+    assert!(without_series(&g, 0, 1).is_err());
+    assert!(without_series(&Chart { pivot: Some("[a]b!c".into()), ..g.clone() }, 0, 3).is_err());
+    // The volume of a stock chart goes; its prices do not.
+    let g = Chart { groups: vec![group(Kind::Bars { horizontal: false }, &["v"]), group(Kind::Stock, &["h", "l", "c"])], ..Default::default() };
+    assert_eq!(names(&without_series(&g, 0, 4).unwrap()), ["hlc"]);
+    assert!(without_series(&g, 1, 4).is_err());
+    let of = |modern: Modern| Chart { groups: vec![group(Kind::Bars { horizontal: false }, &["a", "b"])], modern: Some(modern), ..Default::default() };
+    assert!(without_series(&of(Modern::Treemap), 0, 2).is_err());
+    assert_eq!(names(&without_series(&of(Modern::Boxes { inclusive: false, mean: true, mean_line: false, points: false, outliers: true }), 0, 2).unwrap()), ["b"]);
 }

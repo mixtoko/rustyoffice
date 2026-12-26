@@ -323,7 +323,7 @@ mod tests {
         b.action(Action::NewDocument);
         write(&mut b, "Hola");
         b.app.key(Key::Char('k'), Mods { ctrl: true, alt: true, ..Default::default() }, Some("k"));
-        assert!(b.app.writer.dialog.is_some(), "Writer's own hyperlink dialog");
+        assert!(b.app.dialog.is_some(), "Writer's own hyperlink dialog");
         // Ctrl+K alone is still italic.
         b.app.key(Key::Esc, Mods::default(), None);
         assert_eq!(b.app.link_key(Key::Char('k'), Mods { ctrl: true, ..Default::default() }), None);

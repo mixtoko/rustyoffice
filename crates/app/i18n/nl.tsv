@@ -214,7 +214,6 @@ Quitar el hipervínculo	Hyperlink verwijderen
 Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Enter begint een nieuwe regel en Ctrl+Enter accepteert. Zonder tekst wordt het verwijderd.
 Intro empieza otra línea y Ctrl+Intro acepta.	Enter begint een nieuwe regel en Ctrl+Enter accepteert.
 Texto       	Tekst    
-Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Een website (https://…), een e-mailadres (ana@…) of een plaats in de werkmap (#Blad2!A1).
 2 colores	2 kleuren
 3 banderas	3 vlaggen
 3 colores	3 kleuren
@@ -5772,6 +5771,85 @@ PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en Li
 Raya (veces el grosor)	Streep (maal de dikte)
 Hueco	Tussenruimte
 Propio	Eigen
+{} de {} filas	{} van {} rijen
+Volver a aplicar el filtro	Filter opnieuw toepassen
+Filtros de fecha	Datumfilters
+Filtros de número	Getalfilters
+Ordenar de más antiguo a más reciente	Sorteren van oud naar nieuw
+Ordenar de más reciente a más antiguo	Sorteren van nieuw naar oud
+Volver a los valores	Terug naar de waarden
+Ayer	Gisteren
+Mañana	Morgen
+Desde principio de año	Sinds begin van het jaar
+El año pasado	Vorig jaar
+El año que viene	Volgend jaar
+El mes pasado	Vorige maand
+El mes que viene	Volgende maand
+El trimestre pasado	Vorig kwartaal
+El trimestre que viene	Volgend kwartaal
+Esta semana	Deze week
+Este año	Dit jaar
+Este mes	Deze maand
+Este trimestre	Dit kwartaal
+La semana pasada	Vorige week
+La semana que viene	Volgende week
+Por debajo de la media	Onder het gemiddelde
+Por encima de la media	Boven het gemiddelde
+Trimestre {} de cualquier año	Kwartaal {} van elk jaar
+{} de cualquier año	{} van elk jaar
+Color de la trama	Patroonkleur
+Cruces finas	Dunne kruisarcering
+Cruces gruesas	Dikke kruisarcering
+Cuadros	Ruiten
+De abajo arriba	Van onder naar boven
+De arriba abajo	Van boven naar onder
+Desde el centro	Vanuit het midden
+Desde la esquina inferior derecha	Vanuit de hoek rechtsonder
+Desde la esquina superior derecha	Vanuit de hoek rechtsboven
+Desde la esquina superior izquierda	Vanuit de hoek linksboven
+Diagonal hacia abajo	Diagonaal omlaag
+Diagonal hacia arriba	Diagonaal omhoog
+El que tiene	Zoals het is
+Franjas hacia abajo	Strepen omlaag
+Franjas hacia arriba	Strepen omhoog
+Franjas horizontales	Horizontale strepen
+Franjas verticales	Verticale strepen
+Gris al 12,5 %	12,5% grijs
+Gris al 25 %	25% grijs
+Gris al 50 %	50% grijs
+Gris al 6,25 %	6,25% grijs
+Gris al 75 %	75% grijs
+Líneas hacia abajo	Lijnen omlaag
+Líneas hacia arriba	Lijnen omhoog
+Sentido	Richting
+Un solo color	Eén kleur
+Último color	Laatste kleur
+Casillas en las celdas	Selectievakjes in cellen
+Quitar las casillas	Selectievakjes verwijderen
+Casillas	Selectievakjes
+Este enlace no se abre por seguridad: la ruta es demasiado larga para enseñarla entera	Deze koppeling wordt voor de veiligheid niet geopend: het pad is te lang om helemaal te tonen
+Archivo…	Bestand…
+Una web (https://…), un correo (ana@…), un archivo o un sitio del libro (#Hoja2!A1).	Een website (https://…), een e-mail (ana@…), een bestand of een plek in de werkmap (#Blad2!A1).
+Escribe la celda donde empieza el resultado, como C1	Typ de cel waar het resultaat begint, zoals C1
+Fecha (año, mes, día)	Datum (jaar, maand, dag)
+Fecha (día, mes, año)	Datum (dag, maand, jaar)
+Fecha (mes, día, año)	Datum (maand, dag, jaar)
+No importar	Niet importeren
+Poner el resultado en	Resultaat plaatsen in
+¿Sobrescribir lo que hay ahí?	Overschrijven wat daar staat?
+Cambiar rango	Bereik wijzigen
+Con la hoja protegida, aquí se podrá seguir escribiendo.	Als het blad beveiligd is, kan hier nog worden geschreven.
+Contraseña (opcional)	Wachtwoord (optioneel)
+Desprotege antes la hoja: sus rangos editables no se cambian mientras está protegida	Hef eerst de beveiliging van het blad op: de bewerkbare bereiken veranderen niet zolang het beveiligd is
+Escribe un rango, como A1:C10	Typ een bereik, zoals A1:C10
+Este rango pide una contraseña	Dit bereik vraagt om een wachtwoord
+Rangos editables de la hoja	Bewerkbare bereiken van het blad
+Rango{}	Bereik{}
+Ya hay un rango con ese nombre	Er is al een bereik met die naam
+Ya se puede escribir en este rango	In dit bereik kan nu worden geschreven
+con contraseña	met wachtwoord
+solo para algunos usuarios	alleen voor sommige gebruikers
+Rangos editables…	Bewerkbare bereiken…
 Dura {}	Duurt {}
 Quitar del final	Aan het eind weglaten
 Aparece en	Infaden
@@ -5779,6 +5857,13 @@ Desaparece en	Uitfaden
 En segundos, o en minutos y segundos: 1:30	In seconden, of in minuten en seconden: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice leest het bijsnijden en de fades niet: daar wordt alles afgespeeld.
 Se ha insertado «{}» en la diapositiva {}	‘{}’ is ingevoegd op dia {}
+Efectos…	Effecten…
+Esta forma no admite efectos	Deze vorm kan geen effecten hebben
+Esa parte del gráfico no se puede quitar	Dat deel van de grafiek kan niet worden verwijderd
+Las series de un gráfico dinámico se quitan en su tabla	De reeksen van een draaigrafiek worden in de tabel verwijderd
+Este tipo de gráfico necesita todas sus series	Dit grafiektype heeft al zijn reeksen nodig
+Desde la esquina inferior izquierda	Vanuit de hoek linksonder
+Las imágenes que son el contenido de una celda no pasan a otro libro	Afbeeldingen die de inhoud van een cel zijn, gaan niet mee naar een andere werkmap
 Aún no se ha cambiado nada en este documento	Er is nog niets gewijzigd in dit document
 Escribir encima de lo que hay	Over bestaande tekst heen typen
 Ir al último cambio	Naar de laatste wijziging
@@ -5828,3 +5913,17 @@ pasa de {0} a {1}	gaat van {0} naar {1}
 Ese nombre ya es el de «{}»	Die naam is al van ‘{}’
 Nombre corto (opcional)	Korte naam (optioneel)
 Del borde al texto (cm; vacío: como está)	Van rand tot tekst (cm; leeg: zoals het is)
+Un título del documento	Een kop in het document
+Un marcador	Een bladwijzer
+El documento no tiene títulos	Het document heeft geen koppen
+El documento no tiene marcadores	Het document heeft geen bladwijzers
+ese no es el nombre de un archivo	dat is geen bestandsnaam
+Quitar la repetida	Herhaling verwijderen
+Corregir siempre ▸	Altijd corrigeren naar ▸
+Cambiar todo	Alles wijzigen
+{} palabras cambiadas	Gewijzigde woorden: {}
+Palabra repetida:	Herhaald woord:
+Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Opgeslagen, maar tijdens het typen wordt nu niets gecorrigeerd: het staat uit in de opties van AutoCorrectie
+Desde ahora, «{}» se corrige a «{}» al escribir	Vanaf nu wordt ‘{}’ tijdens het typen gecorrigeerd naar ‘{}’
+Revisar también las palabras en MAYÚSCULAS	Ook woorden in HOOFDLETTERS controleren
+Revisar también las palabras con números	Ook woorden met cijfers controleren

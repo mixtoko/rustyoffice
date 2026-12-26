@@ -488,7 +488,6 @@ No se ha llegado a una solución tras muchos intentos	Non se chegou a unha soluc
 No se ha encontrado ningún valor que dé ese resultado	Non se atopou ningún valor que dea ese resultado
 Escribe a dónde lleva el enlace	Escriba a onde leva a ligazón
 Escribe la celda o el nombre al que lleva	Escriba a cela ou o nome ao que leva
-Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Só se admiten ligazóns web (http, https), de correo (mailto) ou a un sitio do libro (#Folla!A1)
 Un CSV no guarda enlaces: guárdalo como Excel	Un CSV non garda ligazóns: gárdeo como Excel
 Escribe un nombre	Escriba un nome
 Un nombre admite como mucho 255 caracteres	Un nome admite como moito 255 caracteres
@@ -763,7 +762,6 @@ Las fórmulas tienen que estar en la primera columna	As fórmulas teñen que est
 Las fórmulas tienen que estar en la primera fila	As fórmulas teñen que estar na primeira fila
 No hay operaciones múltiples en esas celdas	Non hai operacións múltiplas nesas celas
 Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	Un CSV non garda operacións múltiplas: gárdeo como Excel ou ODS
-Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Hai outra columna cun filtro especial (por data, por enriba da media…) que aquí non se sabe aplicar
 Debajo de los títulos de los criterios tiene que haber condiciones	Debaixo dos títulos dos criterios ten que haber condicións
 La copia no puede caer encima de los datos	A copia non pode caer enriba dos datos
 Los títulos de los criterios tienen que ser los de los datos	Os títulos dos criterios teñen que ser os dos datos
@@ -1342,6 +1340,21 @@ Cada grupo tiene que ser de una columna distinta	Cada grupo ten que ser dunha co
 Para contar, elige una columna que no agrupe a otro nivel	Para contar, escolle unha columna que non agrupe outro nivel
 Son demasiados grupos, unos dentro de otros	Son demasiados grupos, uns dentro doutros
 los diseños propios que no usa ninguna diapositiva no se guardan en ODP	as disposicións propias que non usa ningunha diapositiva non se gardan en ODP
+Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Hai outra columna cun filtro especial (por icona…) que aquí non se sabe aplicar
+Esa hoja ya no existe	Esa folla xa non existe
+Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Os filtros como «este mes» ou «por riba da media» gárdanse en ODS coas datas ou a media de agora.
+Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	Os filtros por un mes ou un trimestre de calquera ano non se gardan en ODS: as filas seguen ocultas.
+Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO.	As caixas de verificación das celas gárdanse en ODS como VERDADEIRO ou FALSO.
+Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.	As imaxes que son o contido dunha cela gárdanse en ODS enriba dela.
+No hay casillas	Non hai caixas de verificación
+Un CSV no guarda casillas: guárdalo como Excel	Un CSV non garda caixas de verificación: gárdao como Excel
+casillas no válidas	caixas de verificación non válidas
+Escribe un rango, como A1:C10	Escribe un intervalo, como A1:C10
+Ese nombre no vale	Ese nome non vale
+Son demasiados rangos	Son demasiados intervalos
+Ya hay un rango con ese nombre	Xa hai un intervalo con ese nome
+Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Só se admiten ligazóns web (http, https), de correo (mailto), a un ficheiro ou a un lugar do libro (#Folla!A1)
+Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Demasiados intervalos desta cela teñen contrasinal: non se probaron todos
 Esa celda ya tiene un comentario	Esa cela xa ten un comentario
 Escribe algo en el comentario	Escriba algo no comentario
 Ese comentario ya tiene demasiadas respuestas	Ese comentario xa ten demasiadas respostas

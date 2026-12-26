@@ -9,6 +9,7 @@ mod font_registry;
 pub mod adjust;
 pub mod bidi;
 mod featured;
+pub mod effects;
 pub mod figure;
 pub mod fonts;
 pub mod fontwork;

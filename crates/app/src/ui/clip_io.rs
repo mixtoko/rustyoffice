@@ -280,6 +280,7 @@ impl App {
         // A page too big for the sheet does not take its first table with it.
         let first = if t.fits(a) { None } else { c.html().and_then(|h| clip::guarded(|| ::spreadsheet::clip_table::read_html(&h))) };
         let cut = t.cut || first.as_ref().is_some_and(|f| f.rows.len() < t.rows.len());
+        let pictures = t.pictures;
         let t = first.unwrap_or(t);
         let cells = t.rows.iter().map(|r| r.len() as u64).sum::<u64>().saturating_mul(5);
         self.internal = None;
@@ -290,6 +291,8 @@ impl App {
             app.grow_columns(&[r]);
             if cut {
                 app.notify("Lo copiado no cabe en la hoja: se ha pegado solo una parte");
+            } else if pictures {
+                app.notify(super::calc_more::NO_PICTURES);
             }
         });
         self.mark();

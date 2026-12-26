@@ -24,6 +24,10 @@ impl in_text::Host for Host<'_, '_, '_> {
     fn image(&mut self, m: usize) -> Option<String> {
         self.w.middle(m, self.rels)
     }
+    fn pattern(&self, m: usize) -> Option<String> {
+        let (prst, front, behind) = render::pattern::of_picture(&self.w.d.media.get(m)?.1)?;
+        Some(crate::slides::pattern_name(prst, front, behind))
+    }
     fn chart(&mut self, i: usize) -> Option<String> {
         // Word does not put those of Office 2016 in a group: only the usual one it looks like goes.
         let c = self.charts.get(i).filter(|c| !c.xml.is_empty())?;

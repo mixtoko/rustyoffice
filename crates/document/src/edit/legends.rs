@@ -243,8 +243,11 @@ impl Editor {
     /// Accepts or rejects changes. If a caption comes or goes with them, the others are numbered
     /// again, as when it was put.
     pub(super) fn keeping_captions(&mut self, change: impl FnOnce(&mut Self) -> R<()>) -> R<()> {
-        let before = self.captions(None);
+        let (before, names) = (self.captions(None), self.moved_names());
         change(self)?;
+        if names.is_some() {
+            self.drop_moved(names);
+        }
         if before.is_empty() {
             return Ok(());
         }

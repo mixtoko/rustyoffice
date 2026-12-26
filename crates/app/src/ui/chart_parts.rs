@@ -198,7 +198,22 @@ impl App {
         if part == Part::Area {
             return false;
         }
+        // A point goes with its series, as in Excel.
+        if let Part::Series(s) | Part::Point(s, _) = part {
+            // Those in hidden rows or columns are not seen.
+            let seen = self.sheet_view().map_or(g.series().count(), |v| v.workbook.drawn_chart(&g, v.idx).series().count());
+            match without_series(&g, s, seen) {
+                Ok(new) => self.change_chart(Some(place), |g| *g = new),
+                Err(e) => {
+                    self.warn(e);
+                    return true;
+                }
+            }
+            self.chart_part = None;
+            return true;
+        }
         if !removable(&g, part) {
+            self.warn("Esa parte del gráfico no se puede quitar");
             return true;
         }
         self.change_chart(Some(place), |g| take_away(g, part));
@@ -273,8 +288,10 @@ impl App {
             Part::Axis(k) if g.modern.is_none() || k > 0 => v.push(toggle([&g.x, &g.y, &g.y2][k.min(2)].grid, "Líneas de la cuadrícula", OfChart::GridOfPart)),
             _ => {}
         }
-        if removable(&g, part) {
-            v.push(op(trf!("Quitar «{}»", name), "Supr", order(OfChart::RemovePart)));
+        // A point goes with its series.
+        let whole = if let Part::Point(s, _) = part { Part::Series(s) } else { part };
+        if removable(&g, part) || matches!(whole, Part::Series(s) if without_series(&g, s, g.series().count()).is_ok()) {
+            v.push(op(trf!("Quitar «{}»", part_name(&g, whole)), "Supr", order(OfChart::RemovePart)));
         }
         v
     }
@@ -378,6 +395,37 @@ fn removable(g: &Chart, part: Part) -> bool {
         Part::Grid(k) => { let a = [&g.x, &g.y, &g.y2][k.min(2)]; a.grid || a.minor_grid }
         Part::Area | Part::Wall | Part::Series(_) | Part::Point(..) => false,
     }
+}
+/// The chart without one of its series, whose data stay where they are; or why not. `seen`: how many are drawn.
+fn without_series(g: &Chart, s: usize, seen: usize) -> Result<Chart, &'static str> {
+    use ooxml::chart::{Kind, Modern};
+    if g.pivot.is_some() {
+        return Err("Las series de un gráfico dinámico se quitan en su tabla");
+    }
+    if seen < 2 || g.series().count() < 2 {
+        return Err("El gráfico necesita al menos una serie");
+    }
+    let (i, k) = ooxml::chart::preset::place(g, s).ok_or("Esa parte del gráfico no se puede quitar")?;
+    // The prices of a stock chart go together, and a sheet is held by two series.
+    let q = &g.groups[i];
+    if q.kind == Kind::Stock || matches!(q.kind, Kind::Surface { .. }) && q.series.len() < 3 || g.modern.as_ref().is_some_and(|m| !matches!(m, Modern::Boxes { .. })) {
+        return Err("Este tipo de gráfico necesita todas sus series");
+    }
+    let mut new = g.clone();
+    // The others look as they did: their colours do not go one place up.
+    for (n, s) in new.groups.iter_mut().flat_map(|q| { let round = q.kind.is_round(); q.series.iter_mut().map(move |s| (round, s)) }).enumerate() {
+        if !s.0 && s.1.color.is_none() {
+            s.1.color = Some(g.palette(n));
+        }
+    }
+    new.groups[i].series.remove(k);
+    new.groups.retain(|q| !q.series.is_empty());
+    if new.series().count() == 1 {
+        // Nor does the last one take a colour for each point, or give the chart its name.
+        new.groups.iter_mut().filter(|q| !q.kind.is_round()).for_each(|q| q.vary = false);
+        new.no_title |= g.shown_title().is_none();
+    }
+    Ok(new)
 }
 fn take_away(g: &mut Chart, part: Part) {
     match part {

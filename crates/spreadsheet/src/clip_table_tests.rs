@@ -200,9 +200,9 @@ fn pasting_a_table_writes_values_and_formats_in_one_step() {
 #[test]
 fn pasting_too_much_is_refused() {
     let (mut l, mut e) = empty();
-    let p = Pasted { rows: vec![vec![Some(PastedCell { text: "x".into(), ..Default::default() })]], cut: false };
+    let p = Pasted { rows: vec![vec![Some(PastedCell { text: "x".into(), ..Default::default() })]], cut: false, pictures: false };
     assert!(e.paste_table(&mut l, 0, (MAX_ROWS - 1, MAX_COLS - 1), &p, true).is_ok());
-    let wide = Pasted { rows: vec![vec![None; 3]], cut: false };
+    let wide = Pasted { rows: vec![vec![None; 3]], cut: false, pictures: false };
     assert!(e.paste_table(&mut l, 0, (0, MAX_COLS - 2), &wide, true).is_err());
 }
 

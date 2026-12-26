@@ -629,7 +629,7 @@ impl Editor {
         if t.is_modified {
             t.is_modified = false;
             let (p, b) = (t.part.clone(), t.tree.write());
-            l.styles = Arc::new(crate::styles::Styles::read(&t.tree.root.to_node(), l.styles.theme.clone()));
+            l.styles = Arc::new(l.styles.again(&t.tree.root.to_node()));
             self.package.set(&p, b);
         }
         Ok(n)

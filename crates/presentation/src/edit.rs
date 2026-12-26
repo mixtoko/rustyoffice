@@ -61,6 +61,8 @@ mod strip;
 pub use strip::Strip;
 mod glue;
 mod redact;
+mod alone;
+pub use alone::{content, Alone, Changed, NewLook};
 mod insert;
 mod new_table;
 pub use new_table::{NewCell, MAX_TABLE, ROW_HEIGHT};

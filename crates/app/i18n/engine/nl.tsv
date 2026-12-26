@@ -488,7 +488,6 @@ No se ha llegado a una solución tras muchos intentos	Na veel pogingen is er gee
 No se ha encontrado ningún valor que dé ese resultado	Er is geen waarde gevonden die dat resultaat geeft
 Escribe a dónde lleva el enlace	Voer in waar de koppeling naartoe gaat
 Escribe la celda o el nombre al que lleva	Voer de cel of de naam in waar de koppeling naartoe gaat
-Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Alleen koppelingen naar web (http, https), e-mail (mailto) of een plaats in de werkmap (#Blad!A1) zijn toegestaan
 Un CSV no guarda enlaces: guárdalo como Excel	Een CSV bewaart geen koppelingen: sla het op als Excel
 Escribe un nombre	Voer een naam in
 Un nombre admite como mucho 255 caracteres	Een naam kan maximaal 255 tekens bevatten
@@ -763,7 +762,6 @@ Las fórmulas tienen que estar en la primera columna	De formules moeten in de ee
 Las fórmulas tienen que estar en la primera fila	De formules moeten in de eerste rij staan
 No hay operaciones múltiples en esas celdas	Er zijn geen meervoudige bewerkingen in die cellen
 Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	Een CSV bewaart geen meervoudige bewerkingen: sla het op als Excel of ODS
-Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Een andere kolom heeft een speciaal filter (op datum, boven het gemiddelde…) dat hier niet wordt ondersteund
 Debajo de los títulos de los criterios tiene que haber condiciones	Onder de koppen van de criteria moeten voorwaarden staan
 La copia no puede caer encima de los datos	De kopie mag niet over de gegevens vallen
 Los títulos de los criterios tienen que ser los de los datos	De koppen van de criteria moeten die van de gegevens zijn
@@ -1342,6 +1340,21 @@ Cada grupo tiene que ser de una columna distinta	Elke groep moet een andere kolo
 Para contar, elige una columna que no agrupe a otro nivel	Kies om te tellen een kolom waarop geen ander niveau groepeert
 Son demasiados grupos, unos dentro de otros	Te veel groepen in elkaar
 los diseños propios que no usa ninguna diapositiva no se guardan en ODP	eigen lay-outs die geen enkele dia gebruikt, worden niet in ODP opgeslagen
+Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Een andere kolom heeft een speciaal filter (op pictogram…) dat hier niet kan worden toegepast
+Esa hoja ya no existe	Dat werkblad bestaat niet meer
+Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Filters als ‘deze maand’ of ‘boven het gemiddelde’ worden in ODS opgeslagen met de datums of het gemiddelde van nu.
+Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	Filters op een maand of kwartaal van elk jaar worden niet in ODS opgeslagen: de rijen blijven verborgen.
+Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO.	De selectievakjes in cellen worden in ODS opgeslagen als WAAR of ONWAAR.
+Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.	Afbeeldingen die de inhoud van een cel zijn, worden in ODS erbovenop opgeslagen.
+No hay casillas	Er zijn geen selectievakjes
+Un CSV no guarda casillas: guárdalo como Excel	Een CSV bewaart geen selectievakjes: sla het op als Excel
+casillas no válidas	ongeldige selectievakjes
+Escribe un rango, como A1:C10	Typ een bereik, zoals A1:C10
+Ese nombre no vale	Die naam is niet geldig
+Son demasiados rangos	Dat zijn te veel bereiken
+Ya hay un rango con ese nombre	Er is al een bereik met die naam
+Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Alleen koppelingen naar het web (http, https), e-mail (mailto), een bestand of een plek in de werkmap (#Blad!A1) zijn toegestaan
+Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Te veel bereiken van deze cel hebben een wachtwoord: ze zijn niet allemaal geprobeerd
 Esa celda ya tiene un comentario	Die cel heeft al een opmerking
 Escribe algo en el comentario	Schrijf iets in de opmerking
 Ese comentario ya tiene demasiadas respuestas	Die opmerking heeft al te veel antwoorden

@@ -499,7 +499,6 @@ No se ha llegado a una solución tras muchos intentos	Non è stata raggiunta una
 No se ha encontrado ningún valor que dé ese resultado	Non è stato trovato nessun valore che dia quel risultato
 Escribe a dónde lleva el enlace	Scrivi dove porta il collegamento
 Escribe la celda o el nombre al que lleva	Scrivi la cella o il nome a cui porta
-Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Sono ammessi solo collegamenti web (http, https), e-mail (mailto) o a un punto della cartella di lavoro (#Foglio!A1)
 Un CSV no guarda enlaces: guárdalo como Excel	Un CSV non conserva i collegamenti: salvalo come Excel
 Escribe un nombre	Scrivi un nome
 Un nombre admite como mucho 255 caracteres	Un nome può contenere al massimo 255 caratteri
@@ -780,7 +779,6 @@ Las fórmulas tienen que estar en la primera columna	Le formule devono stare nel
 Las fórmulas tienen que estar en la primera fila	Le formule devono stare nella prima riga
 No hay operaciones múltiples en esas celdas	Non ci sono operazioni multiple in quelle celle
 Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	Un CSV non conserva le operazioni multiple: salvalo come Excel o ODS
-Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Un’altra colonna ha un filtro speciale (per data, sopra la media…) che qui non si sa applicare
 Debajo de los títulos de los criterios tiene que haber condiciones	Sotto i titoli dei criteri devono esserci condizioni
 La copia no puede caer encima de los datos	La copia non può finire sui dati
 Los títulos de los criterios tienen que ser los de los datos	I titoli dei criteri devono essere quelli dei dati
@@ -1362,6 +1360,21 @@ Cada grupo tiene que ser de una columna distinta	Ogni gruppo deve essere di una 
 Para contar, elige una columna que no agrupe a otro nivel	Per contare, scegli una colonna che non raggruppi un altro livello
 Son demasiados grupos, unos dentro de otros	Troppi gruppi uno dentro l'altro
 los diseños propios que no usa ninguna diapositiva no se guardan en ODP	i layout personali che nessuna diapositiva usa non vengono salvati in ODP
+Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Un’altra colonna ha un filtro speciale (per icona…) che qui non si può applicare
+Esa hoja ya no existe	Quel foglio non esiste più
+Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	I filtri come «questo mese» o «sopra la media» si salvano in ODS con le date o la media di adesso.
+Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	I filtri per un mese o un trimestre di qualsiasi anno non si salvano in ODS: le righe restano nascoste.
+Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO.	Le caselle di controllo nelle celle vengono salvate in ODS come VERO o FALSO.
+Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.	Le immagini che sono il contenuto di una cella vengono salvate in ODS sopra di essa.
+No hay casillas	Non ci sono caselle di controllo
+Un CSV no guarda casillas: guárdalo como Excel	Un CSV non conserva le caselle di controllo: salvalo come Excel
+casillas no válidas	caselle di controllo non valide
+Escribe un rango, como A1:C10	Scrivi un intervallo, come A1:C10
+Ese nombre no vale	Quel nome non è valido
+Son demasiados rangos	Sono troppi intervalli
+Ya hay un rango con ese nombre	Esiste già un intervallo con quel nome
+Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Sono ammessi solo collegamenti web (http, https), e-mail (mailto), a un file o a un punto della cartella (#Foglio!A1)
+Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Troppi intervalli di questa cella hanno una password: non sono stati provati tutti
 Esa celda ya tiene un comentario	Quella cella ha già un commento
 Escribe algo en el comentario	Scrivi qualcosa nel commento
 Ese comentario ya tiene demasiadas respuestas	Quel commento ha già troppe risposte
