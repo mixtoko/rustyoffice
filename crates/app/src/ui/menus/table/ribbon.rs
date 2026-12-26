@@ -9,6 +9,7 @@ use crate::ui::ribbon::table_looks;
 use crate::ui::dialog::OfChart;
 use crate::ui::shared::zoom::Choice as To;
 use crate::ui::ribbon::parts::{part, Part, Side as Of};
+use crate::ui::impress::at_hand::{at_hand, AtHand as Hand};
 use crate::ui::ribbon::{Entry, Entry::{Bar, Inside, Named, Order, Under}, Group as Set, Item, Item::*, Mini, Tab, When};
 
 const fn on(a: Action) -> Entry {
@@ -329,6 +330,9 @@ const PARAGRAPH_BELOW: &[Mini] = &[
     button(ic::CENTER, Action::HAlign(1)),
     button(ic::RIGHT, Action::HAlign(2)),
     button(ic::JUSTIFY, Action::HAlign(3)),
+    button(ic::SPACING, Action::LineSpacingMenu),
+    Mini::Named(ic::MIDDLE, "Alinear el texto en vertical", at_hand(Hand::Anchors)),
+    Mini::Named(ic::COLUMNS, "Columnas de texto", at_hand(Hand::Columns)),
     Mini::Gap,
     button(ic::TO_RIGHT, wl(Am::Direction(false))),
     button(ic::TO_LEFT, wl(Am::Direction(true))),
@@ -348,6 +352,7 @@ const LETTERS_SLIDES: Set = Set {
             button(ic::SUB, letter(Le::Position(-1))),
             button(ic::SUPER, letter(Le::Position(1))),
             Mini::Gap,
+            Mini::Named(ic::HIGHLIGHT, "Color de resaltado del texto", at_hand(Hand::Marks)),
             button(ic::LETTER, Action::MenuColor(false)),
         ],
     )],
@@ -356,7 +361,7 @@ const ARRANGE_LIST: &[Entry] = &[Inside("Formato/Organizar"), Bar, on(od(OpD::Al
 
 const SLIDE_LIST: &[Entry] = &[
     on(im(Im::Duplicate)), on(im(Im::DeleteSlide)), on(im(Im::Hide)), Bar,
-    on(deck(DeckCmd::MoveOne(true))), on(deck(DeckCmd::MoveOne(false))), on(deck(DeckCmd::MoveTo(true))), on(deck(DeckCmd::MoveTo(false))), Bar, on(deck(DeckCmd::GoTo)),
+    on(deck(DeckCmd::MoveOne(true))), on(deck(DeckCmd::MoveOne(false))), on(deck(DeckCmd::MoveTo(true))), on(deck(DeckCmd::MoveTo(false))), Bar, on(deck(DeckCmd::GoTo)), Bar, Under("Diapositiva/Sección"),
 ];
 
 const HOME_IMPRESS: &[Set] = &[
@@ -369,8 +374,8 @@ const HOME_IMPRESS: &[Set] = &[
         items: &[
             Big(ic::NEW_SLIDE, "Nueva diapositiva", im(Im::NewSlideMenu)),
             Small(ic::LAYOUT, "Diseño", im(Im::LayoutMenu)),
+            Small(ic::UPDATE, "Restablecer", deck(DeckCmd::Reset)),
             SmallList(ic::MOVE_SLIDE, "cinta::Diapositiva", SLIDE_LIST),
-            SmallList(ic::SECTION, "Sección", &[Inside("Diapositiva/Sección")]),
         ],
     },
     LETTERS_SLIDES,
@@ -380,7 +385,7 @@ const HOME_IMPRESS: &[Set] = &[
         keep: 8,
         corner: Some(obj(OpO::Paragraph)),
         items: &[Two(
-            &[button(ic::BULLETS, Action::ListText(false)), button(ic::NUMBERS, Action::ListText(true)), button(ic::LEVELS, obj(OpO::ListMenu)), Mini::Gap, button(ic::LESS, Action::Indent(-1)), button(ic::MORE, Action::Indent(1))],
+            &[button(ic::BULLETS, Action::ListText(false)), button(ic::NUMBERS, Action::ListText(true)), button(ic::LEVELS, obj(OpO::ListMenu)), Mini::Gap, button(ic::LESS, Action::Indent(-1)), button(ic::MORE, Action::Indent(1)), Mini::Gap, Mini::Named(ic::DIAGRAM, "Convertir en diagrama…", Action::Shared(Cmd::ToDiagram))],
             PARAGRAPH_BELOW,
         )],
     },
@@ -875,18 +880,29 @@ const MASTER_IMPRESS: &[Set] = &[
 const MASTER_DRAW: &[Set] = &[EDIT_MASTER, set("cinta::Fondo", ic::BACKGROUND, 4, &[Big(ic::BACKGROUND, "", master(OpP::BackgroundMenu)), Big(ic::COLORS, "", master(OpP::Colors))]), LEAVE_MASTER];
 const TRANSITIONS: &[Set] = &[
     set("Vista previa", ic::PLAY_HERE, 3, &[Big(ic::PLAY_HERE, "", Action::PresentHere)]),
-    set("Transición a esta diapositiva", ic::TRANSITION, 7, &[Gallery(im(Im::TransitionMenu), 12)]),
-    set("Intervalos", ic::CLOCK, 5, &[Big(ic::GEAR, "Opciones de la transición", show(OpX::TransitionOptions)), Big(ic::SORTER, "Aplicar a todas", im(Im::TransitionAll))]),
+    set("Transición a esta diapositiva", ic::TRANSITION, 7, &[Gallery(im(Im::TransitionMenu), 12), Big(ic::MOVE_SLIDE, "Opciones de efectos", at_hand(Hand::Ways))]),
+    cornered("Intervalos", ic::CLOCK, 8, show(OpX::TransitionOptions), &[
+        Two(&[Mini::Value(132., "Duración", at_hand(Hand::Lengths))], &[Mini::Value(132., "Pasar sola", at_hand(Hand::Stays))]),
+        Small(ic::CHECK, "Pasar al hacer clic", at_hand(Hand::Click)),
+        Small(ic::MEDIA, "Sonido…", show(OpX::TransitionOptions)),
+        Small(ic::SORTER, "Aplicar a todas", im(Im::TransitionAll)),
+    ]),
 ];
 const ANIMATIONS: &[Set] = &[
     set("Vista previa", ic::PLAY_HERE, 4, &[Big(ic::STAR_PLAY, "Ver los efectos aquí", show(OpX::SeeEffects)), Big(ic::PLAY_HERE, "", Action::PresentHere)]),
-    set("Animación", ic::STAR, 7, &[Gallery(im(Im::AnimationMenu), 11)]),
+    set("Animación", ic::STAR, 7, &[Gallery(im(Im::AnimationMenu), 11), Big(ic::GEAR, "Opciones de efectos", at_hand(Hand::Choices))]),
     set("Animación avanzada", ic::LIST, 5, &[Big(ic::STAR, "Más efectos…", show(OpX::AddEffect)), Small(ic::LIST, "Panel de animación…", show(OpX::AnimationPane)), Small(ic::FREEHAND, "Dibujar trayectoria", show(OpX::DrawPath))]),
+    cornered("Intervalos", ic::CLOCK, 8, show(OpX::AnimationPane), &[
+        Two(&[Mini::Value(196., "Empieza", at_hand(Hand::Starts))], &[Mini::Value(108., "Duración", at_hand(Hand::EffectLengths)), Mini::Value(87., "Retraso", at_hand(Hand::Delays))]),
+        Small(ic::PREVIOUS, "Mover antes", at_hand(Hand::Sooner(true))),
+        Small(ic::NEXT, "Mover después", at_hand(Hand::Sooner(false))),
+    ]),
 ];
 const SHOWING: &[Set] = &[
     set("Iniciar presentación", ic::PLAY, 6, &[Big(ic::PLAY, "", Action::Present), Big(ic::PLAY_HERE, "", Action::PresentHere), Big(ic::PLAY_WINDOW, "", show(OpX::InWindow)), BigList(ic::CUSTOM_SHOW, "Presentaciones a medida", &[on(show(OpX::CustomShows)), Entry::Rest("Presentación")])]),
     set("Grabar", ic::MICROPHONE, 4, &[BigList(ic::MICROPHONE, "Grabar", &[on(show(OpX::Record(false))), on(show(OpX::Record(true))), Bar, on(show(OpX::ClearRecorded(false))), on(show(OpX::ClearRecorded(true)))])]),
-    set("Configurar", ic::SHOW_SETUP, 5, &[Big(ic::SHOW_SETUP, "Configurar presentación", show(OpX::ShowSettings)), Big(ic::HIDE_SLIDE, "Ocultar diapositiva", im(Im::Hide)), Big(ic::CLOCK, "", show(OpX::Rehearse))]),
+    set("Configurar", ic::SHOW_SETUP, 5, &[Big(ic::SHOW_SETUP, "Configurar presentación", show(OpX::ShowSettings)), Big(ic::HIDE_SLIDE, "Ocultar diapositiva", im(Im::Hide)), Big(ic::CLOCK, "", show(OpX::Rehearse)), Small(ic::CHECK, "Usar los tiempos", at_hand(Hand::Show(1))), Small(ic::CHECK, "Reproducir la narración", at_hand(Hand::Show(2))), Small(ic::CHECK, "Repetir hasta pulsar Esc", at_hand(Hand::Show(3)))]),
+    set("Monitores", ic::SHOW_SETUP, 5, &[Small(ic::CHECK, "Consola del presentador", at_hand(Hand::Show(0)))]),
 ];
 const SPELL_SLIDES: Set = set("Revisión", ic::SPELL, 6, &[Big(ic::SPELL, "", spell(Oo::Check)), TYPING, Small(ic::BOOK, "", wl(Am::Thesaurus)), CORRECT, CORRECT_SETUP]);
 const COMPARE_SLIDES: Set = set("Comparar", ic::COMPARE, 2, &[Big(ic::COMPARE, "Comparar", deck(DeckCmd::Versus))]);
@@ -903,10 +919,11 @@ const LOOK_IMPRESS: &[Set] = &[
 ];
 const TABLE_SLIDES: &[Set] = &[
     PARTS_OF_TABLE,
-    set("Estilos de tabla", ic::TABLE, 6, &[Tables(obj(OpO::TableDialog(0))), Big(ic::CELL_STYLE, "Formato de celdas…", obj(OpO::TableDialog(1))), Big(ic::BUCKET, "Relleno", Action::MenuColor(true))]),
+    set("Estilos de tabla", ic::TABLE, 6, &[Tables(obj(OpO::TableDialog(0))), Big(ic::CELL_STYLE, "Formato de celdas…", obj(OpO::TableDialog(1))), Big(ic::BUCKET, "Relleno", Action::MenuColor(true)), Big(ic::BORDERS, "Bordes", at_hand(Hand::Lines))]),
     EVERYTHING,
 ];
 const TABLE_SLIDES_LAYOUT: &[Set] = &[
+    set("Tabla", ic::SELECT_TABLE, 2, &[BigList(ic::SELECT_TABLE, "Seleccionar", &[Named("Seleccionar fila", at_hand(Hand::Pick(0))), Named("Seleccionar columna", at_hand(Hand::Pick(1))), Named("Seleccionar tabla", at_hand(Hand::Pick(2)))])]),
     set(
         "Filas y columnas",
         ic::ROW_BELOW,
@@ -921,6 +938,10 @@ const TABLE_SLIDES_LAYOUT: &[Set] = &[
     ),
     set("Combinar", ic::MERGE, 5, &[Small(ic::MERGE, "Combinar celdas", obj(OpO::Merge)), Small(ic::BOX, "Separar celdas", obj(OpO::Split)), Small(ic::DIVIDE, "Dividir celda…", obj(OpO::SplitDialog))]),
     set("Tamaño", ic::SPREAD, 4, &[Small(ic::SPREAD_ROWS, "Distribuir filas", obj(OpO::Even(true))), Small(ic::SPREAD, "Distribuir columnas", obj(OpO::Even(false))), Small(ic::PLACE, "Posición y tamaño", obj(OpO::Format(0)))]),
+    set("Alineación", ic::MIDDLE, 4, &[Two(
+        &[button(ic::LEFT, Action::HAlign(0)), button(ic::CENTER, Action::HAlign(1)), button(ic::RIGHT, Action::HAlign(2))],
+        &[Mini::Named(ic::TOP, "Alinear arriba", at_hand(Hand::Anchor(0))), Mini::Named(ic::MIDDLE, "Alinear en el centro", at_hand(Hand::Anchor(1))), Mini::Named(ic::BOTTOM, "Alinear abajo", at_hand(Hand::Anchor(2)))],
+    )]),
     EVERYTHING,
 ];
 const PLACED_SLIDES: Set = cornered(

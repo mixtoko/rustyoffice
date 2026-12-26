@@ -35,6 +35,7 @@ fn each(k: Kind, f: &mut dyn FnMut(&'static str, Result<Action, &'static str>, &
                                 Mini::Named(_, s, a) => said(Ok(a), s),
                                 Mini::List(_, s, v) => entries(v, &mut |r| said(r, s)),
                                 Mini::Gap | Mini::Measure(..) => {}
+                                Mini::Value(_, s, a) => said(Ok(a), s),
                             }
                         }
                     }

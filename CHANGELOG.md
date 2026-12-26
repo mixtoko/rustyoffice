@@ -4,6 +4,20 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Added
+- **RustyImpress, in the ribbon: what the tabs of PowerPoint have at hand.** Transitions has the effect options, the duration, going on after some seconds and by a click; Animations has the
+  effect options (direction, by paragraphs), when the effect starts, how long it lasts and waits, and moving it before or after the others, and marks the effect that the shape has; the slide
+  show has its times, its narration, the loop and the presenter console as boxes to tick; Home has the line spacing, the vertical alignment, the columns and the highlight of the text, and turning
+  it into a diagram; and the tables have their borders, the alignment of the cells and choosing a row, a column or the whole table.
+- RustyImpress: Slide > Reset Slide puts the placeholders back where the layout says and with its look, with the ones that were deleted. What is written stays.
+
+### Changed
+- RustyImpress: an entrance or an exit given to a list of a slide comes paragraph by paragraph, as in PowerPoint. «As one object» is in its options.
+
+### Fixed
+- **RustyImpress: with several slides picked, the layout, the background, the transition and its options are for all of them.** They changed only the one in view.
+- **RustyImpress and RustyDraw: a new column no longer takes a table out of the slide.** The columns get narrower when there is no more room.
+
 ## [0.11.0-alpha] - 2026-12-26
 
 ### Fixed first

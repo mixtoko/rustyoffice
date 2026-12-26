@@ -598,7 +598,7 @@ const SLIDE_IMPRESS: &[Row] = &[
         Always("Plegar o desplegar la sección", "", deck(DeckCmd::Section(SectionCmd::Fold))), Always("Plegar todas las secciones", "", deck(DeckCmd::Section(SectionCmd::FoldAll(true)))), Always("Desplegar todas las secciones", "", deck(DeckCmd::Section(SectionCmd::FoldAll(false)))), Line,
         Always("Quitar la sección sin sus diapositivas", "", deck(DeckCmd::Section(SectionCmd::Remove))), Always("Eliminar la sección y sus diapositivas", "", deck(DeckCmd::Section(SectionCmd::Delete))),
     ], &[]), Line,
-    Always("Diseño de esta diapositiva", "", im(Im::LayoutMenu)), Always("Diseños de diapositiva…", "", master(OpP::Designs)), Always("Fondo…", "", master(OpP::BackgroundMenu)), Always("Colores y fuentes…", "", master(OpP::Colors)), Always("Propiedades de la diapositiva…", "", deck(DeckCmd::Properties)), Line,
+    Always("Diseño de esta diapositiva", "", im(Im::LayoutMenu)), Always("Restablecer la diapositiva", "", deck(DeckCmd::Reset)), Always("Diseños de diapositiva…", "", master(OpP::Designs)), Always("Fondo…", "", master(OpP::BackgroundMenu)), Always("Colores y fuentes…", "", master(OpP::Colors)), Always("Propiedades de la diapositiva…", "", deck(DeckCmd::Properties)), Line,
     Always("Transición", "", im(Im::TransitionMenu)), Always("Animación", "", im(Im::AnimationMenu)),
 ];
 const SHOW_IMPRESS: &[Row] = &[
