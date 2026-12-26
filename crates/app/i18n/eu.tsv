@@ -5977,6 +5977,13 @@ Desde ahora, «{}» se corrige a «{}» al escribir	Hemendik aurrera, «{}» →
 Revisar también las palabras en MAYÚSCULAS	Egiaztatu MAIUSKULAZKO hitzak ere
 Revisar también las palabras con números	Egiaztatu zenbakiak dituzten hitzak ere
 Dos tonos	Bi tonu
+Estilo de objeto…	Objektu-estiloa…
+Estilo de objeto	Objektu-estiloa
+Guardar como estilo	Gorde estilo gisa
+Guardar como estilo…	Gorde estilo gisa…
+Al actualizarlo toma el aspecto de la forma elegida, y cambian todas las que lo tienen.	Eguneratzean aukeratutako formaren itxura hartzen du, eta estilo hori duten guztiak aldatzen dira.
+Guarda el relleno, la línea, los efectos y la letra de la forma elegida.	Aukeratutako formaren betegarria, lerroa, efektuak eta letra gordetzen ditu.
+elige antes un objeto	aukeratu lehenago objektu bat
 preferencias::General	Orokorra
 preferencias::Aspecto	Itxura
 preferencias::Escritura	Idazketa

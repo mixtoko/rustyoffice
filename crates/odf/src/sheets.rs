@@ -29,6 +29,7 @@ mod outline;
 mod reach;
 mod read_ods;
 mod write_ods;
+pub(crate) use write_ods::style_id;
 mod pivot;
 mod protection;
 mod print_options;

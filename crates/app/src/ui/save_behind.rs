@@ -103,6 +103,7 @@ impl App {
         let (to, seal) = (path.clone(), key.clone());
         let behind = p.editor.as_ref().map(|e| e.cameras_behind());
         let keep = super::file::Keep::now(!(key.is_some() && p.password.is_none()), alone);
+        let styled = matches!(&p.view, View::Slides(v) if v.editor.as_ref().is_some_and(|e| e.has_object_styles() && e.changed_object_styles()));
         let write = move || -> Result<Written, String> {
             let (ooxml, without) = work()?;
             if csv {
@@ -114,6 +115,9 @@ impl App {
             }
             if behind.is_some_and(|b| b()) {
                 lost.push(::spreadsheet::cameras::BEHIND.into());
+            }
+            if styled && odf::kind(&b).is_none() {
+                lost.push(::presentation::edit::STYLES_UNSEEN.into());
             }
             let b = super::modify::write(b, &mut wanted, &mut lost)?;
             let b = super::signing::strip(b)?;

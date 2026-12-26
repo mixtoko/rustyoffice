@@ -107,11 +107,11 @@ fn in_a_sheet() {
     let mut b = Bench::new();
     b.app.make(Action::New);
     b.paint();
-    assert!(b.part("xl/theme/theme1.xml").is_empty());
+    // A new one has the usual one, as in Excel.
+    assert!(b.part("xl/theme/theme1.xml").contains("4472C4") && b.part("xl/styles.xml").contains("<scheme val=\"minor\"/>"));
     b.app.make(Action::MenuColor(true));
     b.app.make(Action::Color(true, Some(BLUE)));
     b.app.picker.open = None;
-    assert!(b.part("xl/theme/theme1.xml").is_empty(), "only when it is needed");
     let c = b.pick_accent(Action::MenuColor(true), 40);
     assert_eq!(b.app.appearance().unwrap().fill, Some(plain(c)));
     b.pick_accent(Action::MenuColor(false), 0);
@@ -241,4 +241,61 @@ fn copied_to_another_document() {
     b.paint();
     let x = b.part("ppt/slides/slide1.xml");
     assert!(x.contains("<a:schemeClr val=\"accent1\"><a:lumMod val=\"40000\"/><a:lumOff val=\"60000\"/></a:schemeClr>"), "{x}");
+}
+/// Format > Colours and fonts: everything of the workbook that is of the theme changes on the screen.
+#[test]
+fn a_whole_workbook() {
+    use super::dialog::Act;
+    use ::spreadsheet::{shapes::Shape, sparklines::Group, Range};
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.app.paste("City\tNorth\na\t5\nb\t3\nc\t4\n");
+    let accent = ooxml::theme::Theme::default().picked(4, 0);
+    let at = |s: &str| Range::read(s).unwrap();
+    b.app.edit(|e, v| {
+        e.insert_chart(&mut v.workbook, 0, at("A1:B4"), ooxml::chart::preset::COLUMNS)?;
+        let mut s = Shape::new("rect");
+        s.fill = Some(accent);
+        e.insert_shape(&mut v.workbook, 0, [0., 300., 80., 40.], &s)?;
+        e.insert_sparklines(&mut v.workbook, 0, at("C2"), (0, at("B2:B4")), &Group { class: ::spreadsheet::sparklines::Class::Column, series: accent, ..Default::default() })
+    })
+    .unwrap();
+    b.paint();
+    let open = |b: &mut Bench| {
+        b.app.make(super::calc_more::order(super::calc_more::More::Theme));
+        b.paint();
+        assert!(b.app.dialog.is_some());
+    };
+    let was = b.pixels_of(BLUE);
+    assert!(was > 3200, "{was}");
+    // Accepted as it is, nothing changes.
+    let saved = b.app.tabs[b.app.current].bytes().unwrap();
+    open(&mut b);
+    b.app.dialog_action(Act::Accept);
+    b.paint();
+    assert!(b.app.dialog.is_none() && b.app.tabs[b.app.current].bytes().unwrap() == saved);
+    open(&mut b);
+    b.app.dialog_action(Act::Choose(1, 3));
+    b.app.dialog_action(Act::Color(14, Some(0x00A000)));
+    b.app.dialog_action(Act::Accept);
+    b.paint();
+    assert!(b.app.dialog.is_none());
+    assert_eq!((b.pixels_of(BLUE), b.pixels_of(0x00A000)), (0, was));
+    let letters = presentation::edit::THEMES[2].3;
+    assert_eq!(b.app.appearance().unwrap().font, letters);
+    assert!(b.part("xl/theme/theme1.xml").contains("00A000") && b.part("xl/styles.xml").contains(letters));
+    // One step, there and back.
+    b.app.make(Action::Undo);
+    b.paint();
+    assert_eq!((b.pixels_of(BLUE), b.pixels_of(0x00A000)), (was, 0));
+    b.app.make(Action::Redo);
+    b.paint();
+    assert_eq!((b.pixels_of(BLUE), b.pixels_of(0x00A000)), (0, was));
+    // A CSV is edited as any other workbook.
+    let mut b = Bench::new();
+    b.open("a.csv", b"a;b\n1;2\n");
+    b.app.make(super::calc_more::order(super::calc_more::More::Theme));
+    b.app.dialog_action(Act::Choose(1, 3));
+    b.app.dialog_action(Act::Accept);
+    assert_eq!(b.app.sheet_view().unwrap().workbook.styles.theme.colors, presentation::edit::THEMES[2].1);
 }

@@ -1396,5 +1396,11 @@ los comentarios de esta diapositiva no admiten respuestas	diapositiba honetako i
 ese comentario no se puede resolver	iruzkin hori ezin da ebatzi
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	iruzkin hori diapositibako objektu edo testu batekin doa: ezin da mugitu
 alguna imagen recortada que rellena una forma se ve entera	forma bat betetzen duen irudi moztu bat osorik ikusten da
+de esto no se puede sacar un estilo	honetatik ezin da estilorik atera
+ese estilo ya no está	estilo hori jada ez dago
+ese nombre no vale para un estilo	izen horrek ez du balio estilo baterako
+los estilos de objeto solo los ve RustyOffice: en otros programas las formas conservan su aspecto, pero no el estilo	objektu-estiloak RustyOfficek bakarrik ikusten ditu: beste programetan formek itxura gordetzen dute, baina ez estiloa
+no caben más estilos	ez da estilo gehiagorik sartzen
+un estilo no puede llevar una imagen de relleno	estilo batek ezin du irudirik izan betegarri gisa
 los sonidos de las acciones al hacer clic no se guardan en ODP	klik egiteko ekintzen soinuak ez dira ODPn gordetzen
 los márgenes no dejan sitio en la página	marjinek ez dute lekurik uzten orrian
