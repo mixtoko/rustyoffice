@@ -119,7 +119,7 @@ Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	Há fór
 Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	Uma senha de proteção do Excel não pode ser salva em ODS: a estrutura da pasta de trabalho fica protegida sem senha.
 Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Uma senha de proteção do Excel não pode ser salva em ODS: a planilha fica protegida sem senha.
 Las hojas de gráfico y de macros no se guardan en ODS.	As planilhas de gráfico e de macros não são salvas em ODS.
-Los hilos de comentarios se guardan como notas simples.	Os tópicos de comentários são salvos como notas simples.
+Los comentarios con respuestas se guardan como una nota con todo lo que se dijo.	Os comentários com respostas são salvos como uma única nota com tudo o que foi dito.
 Las tablas de Excel se guardan como rangos normales.	As tabelas do Excel são salvas como intervalos normais.
 Las tablas de datos de Excel se guardan como valores.	As tabelas de dados do Excel são salvas como valores.
 Algún formato condicional no se pudo guardar en ODS.	Alguma formatação condicional não pôde ser salva em ODS.
@@ -343,7 +343,6 @@ Son demasiados comentarios o validaciones de una vez: pega solo las fórmulas o 
 # Slides: objects, tables, links and comments
 la tabla sería demasiado grande	a tabela ficaria grande demais
 la diapositiva ya tiene demasiados comentarios	o slide já tem comentários demais
-los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	os comentários deste slide são conversas do PowerPoint: aqui só podem ser lidos
 solo se admiten direcciones web y de correo	só são aceitos endereços web e de e-mail
 # Charts
 No hay esa hoja	Essa planilha não existe
@@ -713,3 +712,10 @@ eso va en los diseños, no en el patrón	isso vai nos layouts, não no slide mes
 ya tiene demasiados marcadores	já tem marcadores demais
 Son demasiados grupos, unos dentro de otros	São grupos demais, uns dentro dos outros
 los diseños propios que no usa ninguna diapositiva no se guardan en ODP	os layouts próprios que nenhum slide usa não são salvos em ODP
+Esa celda ya tiene un comentario	Essa célula já tem um comentário
+Escribe algo en el comentario	Escreva algo no comentário
+Ese comentario ya tiene demasiadas respuestas	Esse comentário já tem respostas demais
+las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	as respostas aos comentários são salvas como comentários separados, um após o outro
+los comentarios de esta diapositiva no admiten respuestas	os comentários deste slide não aceitam respostas
+ese comentario no se puede resolver	esse comentário não pode ser resolvido
+ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	esse comentário pertence a um objeto ou texto do slide: não pode ser movido

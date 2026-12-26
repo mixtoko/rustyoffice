@@ -212,12 +212,14 @@ Editar comentario…	Edita el comentari…
 En la hoja se abre con Ctrl+clic.	Al full s'obre amb Ctrl+clic.
 Hipervínculo de {}	Enllaç a {}
 Insertar comentario…	Insereix un comentari…
+Insertar nota…	Insereix una nota…
 Insertar hipervínculo…	Insereix un enllaç…
 La hoja está protegida	El full està protegit
 Mostrar comentario	Mostra el comentari
 Ocultar comentario	Amaga el comentari
 Quitar el hipervínculo	Suprimeix l'enllaç
 Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Retorn comença una altra línia i Ctrl+Retorn accepta. Sense text, s'esborra.
+Intro empieza otra línea y Ctrl+Intro acepta.	Retorn comença una altra línia i Ctrl+Retorn accepta.
 Texto       	Text          
 Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Un lloc web (https://…), un correu (ana@…) o un lloc del full de càlcul (#Full2!A1).
 # Conditional formatting
@@ -2472,7 +2474,6 @@ Comentario nuevo	Comentari nou
 Comentario nuevo…	Comentari nou…
 Comentarios…	Comentaris…
 Ir al comentario	Vés al comentari
-Los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	Els comentaris d'aquesta diapositiva són converses del PowerPoint: aquí només es poden llegir
 No hay comentarios	No hi ha comentaris
 ese comentario ya no está	aquest comentari ja no hi és
 Elige antes una imagen para recortarla	Trieu abans una imatge per escapçar-la

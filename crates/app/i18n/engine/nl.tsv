@@ -245,7 +245,7 @@ Una contraseña de protección de Excel no se puede guardar en ODS: la estructur
 Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Een beveiligingswachtwoord van Excel kan niet in ODS worden opgeslagen: het werkblad blijft zonder wachtwoord beveiligd.
 Algún nombre definido no se pudo traducir.	Een gedefinieerde naam kon niet worden omgezet.
 Las hojas de gráfico y de macros no se guardan en ODS.	Diagram- en macrobladen worden niet in ODS opgeslagen.
-Los hilos de comentarios se guardan como notas simples.	Opmerkingen met antwoorden worden als gewone notities opgeslagen.
+Los comentarios con respuestas se guardan como una nota con todo lo que se dijo.	Opmerkingen met antwoorden worden opgeslagen als één notitie met alles wat er is gezegd.
 Las tablas de Excel se guardan como rangos normales.	Excel-tabellen worden als gewone bereiken opgeslagen.
 Las tablas de datos de Excel se guardan como valores.	Gegevenstabellen van Excel worden als waarden opgeslagen.
 Algún formato condicional no se pudo guardar en ODS.	Een voorwaardelijke opmaak kon niet in ODS worden opgeslagen.
@@ -625,7 +625,6 @@ esta tabla no tiene celdas	deze tabel heeft geen cellen
 la tabla sería demasiado grande	de tabel zou te groot worden
 no existe esa celda	die cel bestaat niet
 la diapositiva ya tiene demasiados comentarios	de dia heeft al te veel opmerkingen
-los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	de opmerkingen op deze dia zijn PowerPoint-gesprekken: hier kunnen ze alleen worden gelezen
 ese recorte no vale	die bijsnijding is ongeldig
 esto no se puede cambiar en lo elegido	dit kan in de selectie niet worden gewijzigd
 elige antes una forma con texto	selecteer eerst een vorm met tekst
@@ -1343,3 +1342,10 @@ Cada grupo tiene que ser de una columna distinta	Elke groep moet een andere kolo
 Para contar, elige una columna que no agrupe a otro nivel	Kies om te tellen een kolom waarop geen ander niveau groepeert
 Son demasiados grupos, unos dentro de otros	Te veel groepen in elkaar
 los diseños propios que no usa ninguna diapositiva no se guardan en ODP	eigen lay-outs die geen enkele dia gebruikt, worden niet in ODP opgeslagen
+Esa celda ya tiene un comentario	Die cel heeft al een opmerking
+Escribe algo en el comentario	Schrijf iets in de opmerking
+Ese comentario ya tiene demasiadas respuestas	Die opmerking heeft al te veel antwoorden
+las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	antwoorden op opmerkingen worden als losse opmerkingen opgeslagen, na elkaar
+los comentarios de esta diapositiva no admiten respuestas	op de opmerkingen van deze dia kan niet worden geantwoord
+ese comentario no se puede resolver	die opmerking kan niet worden opgelost
+ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	die opmerking hoort bij een object of tekst van de dia: ze kan niet worden verplaatst

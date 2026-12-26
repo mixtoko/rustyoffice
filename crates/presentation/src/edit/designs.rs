@@ -408,14 +408,14 @@ impl Editor {
         let mut new = vec![];
         for i in picked {
             let notes = from.notes_copy(*i);
-            let comments: Vec<Comment> = from.comments(*i).iter().filter(|c| !c.locked).map(|c| Comment { from: None, ..c.clone() }).collect();
+            let comments = from.comments_copy(*i);
             let part = from.d(*i).ok_or("no existe esa diapositiva")?.part.clone();
             let (mut xml, rels) = from.xml(*i)?.clone();
             if !fonts.is_empty() {
                 carry_fonts::rename(&mut xml.root, &fonts);
             }
             let mut s = self.new_slide_xml(xml, rels, notes);
-            s.comments = Some(comments).filter(|c| !c.is_empty()).map(Arc::new);
+            s.comments = comments;
             c.map.insert(key(&part), s.part.clone());
             let size = from.size_of(*i);
             if self.own_sizes {
@@ -426,7 +426,7 @@ impl Editor {
         for (k, ((mut s, part, fit), layout)) in new.into_iter().zip(layouts).enumerate() {
             let new_dir = dir_of(&s.part).to_string();
             let Some((xml, r)) = s.x.as_deref_mut() else { continue };
-            // Notes and comments are written again when saving.
+            // Notes and classic comments are written again when saving.
             let mut old = None;
             r.root.children.retain(|h| match h {
                 Child::E(e) => {
@@ -435,7 +435,7 @@ impl Editor {
                     if is_layout {
                         old = e.attr("Id");
                     }
-                    !is_layout && !t.ends_with("/notesSlide") && !comments::is_classic(&t) && !t.ends_with("/comments")
+                    !is_layout && !t.ends_with("/notesSlide") && !comments::is_classic(&t)
                 }
                 _ => true,
             });

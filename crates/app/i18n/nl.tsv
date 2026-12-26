@@ -205,12 +205,14 @@ Editar comentario…	Opmerking bewerken…
 En la hoja se abre con Ctrl+clic.	In het werkblad opent u de koppeling met Ctrl+klik.
 Hipervínculo de {}	Hyperlink in {}
 Insertar comentario…	Opmerking invoegen…
+Insertar nota…	Notitie invoegen…
 Insertar hipervínculo…	Hyperlink invoegen…
 La hoja está protegida	Het werkblad is beveiligd
 Mostrar comentario	Opmerking weergeven
 Ocultar comentario	Opmerking verbergen
 Quitar el hipervínculo	Hyperlink verwijderen
 Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Enter begint een nieuwe regel en Ctrl+Enter accepteert. Zonder tekst wordt het verwijderd.
+Intro empieza otra línea y Ctrl+Intro acepta.	Enter begint een nieuwe regel en Ctrl+Enter accepteert.
 Texto       	Tekst    
 Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Een website (https://…), een e-mailadres (ana@…) of een plaats in de werkmap (#Blad2!A1).
 2 colores	2 kleuren
@@ -2418,7 +2420,6 @@ Comentario nuevo	Nieuwe opmerking
 Comentario nuevo…	Nieuwe opmerking…
 Comentarios…	Opmerkingen…
 Ir al comentario	Ga naar de opmerking
-Los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	De opmerkingen op deze dia zijn PowerPoint-gesprekken: hier kunnen ze alleen worden gelezen
 No hay comentarios	Er zijn geen opmerkingen
 ese comentario ya no está	die opmerking is er niet meer
 Elige antes una imagen para recortarla	Selecteer eerst een afbeelding om bij te snijden

@@ -112,7 +112,11 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
         for d in parts {
             let who: Vec<_> = ["commentAuthors", "authors"].into_iter().filter_map(|k| l.of_kind(&pres, k)).flat_map(|a| super::comments::authors(&a.node)).collect();
             if let Some(c) = l.part(&d) {
-                lam.comments.extend(super::comments::from_pptx(&c.node, &who));
+                let v = super::comments::from_pptx(&c.node, &who);
+                if v.iter().any(|c| c.answer) {
+                    l.p.warnings.insert("las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro".into());
+                }
+                lam.comments.extend(v);
             }
         }
         l.p.slides.push(lam);

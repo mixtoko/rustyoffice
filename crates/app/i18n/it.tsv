@@ -212,12 +212,14 @@ Editar comentario…	Modifica commento…
 En la hoja se abre con Ctrl+clic.	Nel foglio si apre con Ctrl+clic.
 Hipervínculo de {}	Collegamento ipertestuale in {}
 Insertar comentario…	Inserisci commento…
+Insertar nota…	Inserisci nota…
 Insertar hipervínculo…	Inserisci collegamento ipertestuale…
 La hoja está protegida	Il foglio è protetto
 Mostrar comentario	Mostra commento
 Ocultar comentario	Nascondi commento
 Quitar el hipervínculo	Rimuovi collegamento ipertestuale
 Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Invio inizia un'altra riga e Ctrl+Invio accetta. Senza testo, viene eliminato.
+Intro empieza otra línea y Ctrl+Intro acepta.	Invio inizia un'altra riga e Ctrl+Invio accetta.
 Texto       	Testo        
 Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Un sito web (https://…), un'e-mail (ana@…) o una posizione nel foglio elettronico (#Foglio2!A1).
 # Conditional formatting
@@ -2472,7 +2474,6 @@ Comentario nuevo	Nuovo commento
 Comentario nuevo…	Nuovo commento…
 Comentarios…	Commenti…
 Ir al comentario	Vai al commento
-Los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	I commenti di questa diapositiva sono conversazioni di PowerPoint: qui si possono solo leggere
 No hay comentarios	Non ci sono commenti
 ese comentario ya no está	quel commento non c'è più
 Elige antes una imagen para recortarla	Selezionare prima un'immagine da ritagliare

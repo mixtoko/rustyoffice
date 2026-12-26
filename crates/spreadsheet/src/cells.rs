@@ -244,7 +244,7 @@ impl Editor {
         for p in dangling(q, &part, "comments").into_iter().chain(dangling(q, &part, "threadedComment")) {
             let mut a = Tree::read(&q.part(&p).map_err(err)?).map_err(err)?;
             fix_tree(&mut a.root, true, name, op)?;
-            q.set(&p, a.write());
+            crate::threads::put(q, &part, &p, &a)?;
         }
         for p in dangling(q, &part, "drawing") {
             let mut a = Tree::read(&q.part(&p).map_err(err)?).map_err(err)?;

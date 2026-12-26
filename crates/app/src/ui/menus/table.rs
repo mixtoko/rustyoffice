@@ -395,7 +395,7 @@ const INSERT_CALC: &[Row] = &[
     Always("Asistente de funciones…", "Ctrl+F2", opens(Open::FunctionWizard)), Always("Autosuma", "Alt+=", Action::Sum), Sub("Nombres", &[
         Do("Gestionar nombres…", opens(Open::Names)), Always("Insertar un nombre…", "", more(More::Names)), Always("Crear nombres con los títulos…", "", more(More::Titles)),
     ], &[Menu(Action::Dialog(Act::DataMenu))]), CHARACTERS, Line,
-    Own("Insertar comentario…", opens(Open::Note)), Own("Insertar hipervínculo…", opens(Open::Link)), Rest, Line,
+    Own("Insertar comentario…", opens(Open::Thread)), Own("Insertar nota…", opens(Open::Note)), Own("Insertar hipervínculo…", opens(Open::Link)), Rest, Line,
     Always("Encabezado…", "", Action::OpenHeaderFooter(false)), Always("Pie y número de página…", "", Action::OpenHeaderFooter(true)),
 ];
 const PENS: [Row; 3] = [Always("Curva", "", curve(CurveCmd::Pen(0))), Always("Polígono", "", curve(CurveCmd::Pen(1))), Always("Polilínea", "", curve(CurveCmd::Pen(2)))];
