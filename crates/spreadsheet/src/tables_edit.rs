@@ -1167,7 +1167,8 @@ fn column_format(l: &Workbook, i: usize, t: &Table, c: u32) -> Option<String> {
     let (alike, n) = whole(base.code());
     let mut best = (n, base.code());
     if !base.is_date() {
-        for f in styles.iter().rev().filter_map(|s| of(*s)) {
+        // A column has a few; a file made on purpose, thousands.
+        for f in styles.iter().rev().filter_map(|s| of(*s)).take(64) {
             let (other, n) = whole(f.code());
             if other == alike && n > best.0 {
                 best = (n, f.code());
