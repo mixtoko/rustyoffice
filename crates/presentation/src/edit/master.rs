@@ -370,29 +370,7 @@ impl Editor {
         }
         self.make(None, |e| {
             for i in themes {
-                let x = e.touch(i)?;
-                let pa = x.0.root.namespace(A).unwrap_or_else(|| x.0.root.prefix().to_string());
-                let n = |l: &str| if pa.is_empty() { l.to_string() } else { format!("{pa}:{l}") };
-                let children: Vec<Elem> = COLOR_NAMES.iter().zip(colors).map(|(k, c)| x.0.from_text(&format!("<{}><{} val=\"{:06X}\"/></{}>", n(k), n("srgbClr"), c, n(k)))).collect();
-                let font = |a: &mut Tree, f: &str| a.from_text(&format!("<{} typeface=\"{}\"/>", n("latin"), ooxml::tree::escape(f)));
-                let (lat_t, lat_x) = (font(&mut x.0, titles), font(&mut x.0, text));
-                let el = x.0.root.child_mut("themeElements").ok_or("el tema está dañado")?;
-                let cs = el.child_mut("clrScheme").ok_or("el tema está dañado")?;
-                cs.set_attr("name", name);
-                // Extra children (extLst) go after the colours.
-                cs.children.retain(|h| matches!(h, Child::E(c) if !COLOR_NAMES.contains(&c.local())));
-                for (j, h) in children.into_iter().enumerate() {
-                    cs.children.insert(j, Child::E(h));
-                }
-                if let Some(fs) = el.child_mut("fontScheme") {
-                    fs.set_attr("name", name);
-                    for (k, l) in [("majorFont", lat_t), ("minorFont", lat_x)] {
-                        if let Some(m) = fs.child_mut(k) {
-                            m.remove("latin");
-                            m.children.insert(0, Child::E(l));
-                        }
-                    }
-                }
+                ooxml::theme::change::change(&mut e.touch(i)?.0, name, colors, titles, text).map_err(|e| e.to_string())?;
             }
             Ok(())
         })

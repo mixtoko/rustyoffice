@@ -1,7 +1,7 @@
 //! Word styles: inheritance and application of properties.
 use ooxml::light_sort::LightSort as _;
 use crate::*;
-use ooxml::theme::{hex, mix, Theme};
+use ooxml::theme::{hex, Theme};
 pub(crate) use ooxml::theme::picked::vary;
 use ooxml::xml::Node;
 use std::collections::HashMap;
