@@ -10,8 +10,24 @@ const MAX_ENTRY: usize = 1 << 20;
 const MAX_ENTRIES: usize = 1000;
 const MAX_NAME: usize = 60;
 
-/// Name and HTML of each one, by name.
-pub(super) type Entries = Vec<(String, String)>;
+/// Between the name and the short one, in the file.
+const APART: char = '\u{1f}';
+
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Entry {
+    pub name: String,
+    /// Typed instead of the name, if there is one.
+    pub short: String,
+    pub html: String,
+}
+impl Entry {
+    /// As the list shows it.
+    fn shown(&self) -> String {
+        if self.short.is_empty() { self.name.clone() } else { format!("{}  ({})", self.name, self.short) }
+    }
+}
+/// By name.
+pub(super) type Entries = Vec<Entry>;
 
 /// None in tests.
 fn path() -> Option<PathBuf> {
@@ -20,14 +36,21 @@ fn path() -> Option<PathBuf> {
     }
     crate::settings::config_dir().map(|d| d.join("autotext.txt"))
 }
-/// One line for each: the name, a tab and the HTML without line breaks.
+/// One line for each: the name (and the short one), a tab and the HTML without line breaks.
 fn from_text(s: &str) -> Entries {
-    let mut v: Entries = s.lines().filter_map(|l| l.split_once('\t')).filter(|(n, h)| !n.is_empty() && n.chars().count() <= MAX_NAME && h.len() <= MAX_ENTRY).take(MAX_ENTRIES).map(|(n, h)| (n.into(), h.replace("&#10;", "\n"))).collect();
-    v.light_sort_by_key(|e| e.0.to_lowercase());
+    let of = |l: &str| {
+        let (n, h) = l.split_once('\t')?;
+        let (name, short) = n.split_once(APART).unwrap_or((n, ""));
+        let fits = !name.is_empty() && [name, short].iter().all(|n| n.chars().count() <= MAX_NAME) && h.len() <= MAX_ENTRY;
+        fits.then(|| Entry { name: name.into(), short: short.into(), html: h.replace("&#10;", "\n") })
+    };
+    let mut v: Entries = s.lines().filter_map(of).take(MAX_ENTRIES).collect();
+    v.light_sort_by_key(|e| e.name.to_lowercase());
     v
 }
 fn to_text(v: &Entries) -> String {
-    v.iter().map(|(n, h)| format!("{n}\t{}\n", h.replace("\r\n", "\n").replace(['\n', '\r'], "&#10;"))).collect()
+    let apart = |e: &Entry| if e.short.is_empty() { String::new() } else { format!("{APART}{}", e.short) };
+    v.iter().map(|e| format!("{}{}\t{}\n", e.name, apart(e), e.html.replace("\r\n", "\n").replace(['\n', '\r'], "&#10;"))).collect()
 }
 
 impl App {
@@ -63,7 +86,7 @@ impl App {
             if html.is_empty() || html.len() > MAX_ENTRY {
                 return self.notify(crate::lang::tr("Esa selección no se puede guardar como texto automático"));
             }
-            let fields = vec![("Nombre", Value::Text(TextField::new("")))];
+            let fields = vec![("Nombre", Value::Text(TextField::new(""))), ("Nombre corto (opcional)", Value::Text(TextField::new("")))];
             return self.open_layout_dialog(Dialog::new("Guardar como texto automático", Target::NewAutoText(html), fields, tab));
         }
         // The name just typed: the longest that fits, as a whole word.
@@ -74,7 +97,7 @@ impl App {
         if self.autotexts().is_empty() {
             return self.notify(crate::lang::tr("No hay textos automáticos: selecciona un texto y repite para guardarlo"));
         }
-        let items = self.autotexts().iter().enumerate().map(|(i, e)| (i as u32, e.0.clone())).collect();
+        let items = self.autotexts().iter().enumerate().map(|(i, e)| (i as u32, e.shown())).collect();
         let fields = vec![("Texto", Value::List(Listing::new(items))), ("Qué hacer", Value::Choose(0, ["Insertar", "Eliminar de la lista"].map(String::from).to_vec()))];
         self.open_layout_dialog(Dialog::new("Texto automático", Target::AutoText, fields, tab));
     }
@@ -83,9 +106,10 @@ impl App {
         let found = self
             .autotexts()
             .iter()
-            .filter(|(n, _)| before.ends_with(&**n) && !before[..before.len() - n.len()].ends_with(char::is_alphanumeric))
+            .flat_map(|e| [(&e.name, &e.html), (&e.short, &e.html)])
+            .filter(|(n, _)| !n.is_empty() && before.ends_with(&***n) && !before[..before.len() - n.len()].ends_with(char::is_alphanumeric))
             .max_by_key(|e| e.0.len())
-            .cloned();
+            .map(|(n, h)| (n.clone(), h.clone()));
         let Some((name, html)) = found else { return false };
         let from = TextPos { i: at.i - name.len() as u32, ..at };
         self.edit_word(|e, _| e.paste_html((from, at), &html));
@@ -109,12 +133,21 @@ impl App {
             if name.is_empty() || name.chars().count() > MAX_NAME || name.chars().any(char::is_control) {
                 return Err(trf!("Escribe un nombre de hasta {} letras", MAX_NAME));
             }
+            let short = d.text(1).trim().to_string();
+            if short.chars().count() > MAX_NAME || short.chars().any(char::is_control) {
+                return Err(trf!("Escribe un nombre de hasta {} letras", MAX_NAME));
+            }
             let mut v = self.autotexts().clone();
-            v.retain(|e| e.0 != name);
-            v.push((name.clone(), html.clone()));
-            v.light_sort_by_key(|e| e.0.to_lowercase());
+            v.retain(|e| e.name != name);
+            // What is typed has to say only one.
+            if let Some(e) = v.iter().find(|e| !short.is_empty() && (e.name == short || e.short == short) || e.short == name) {
+                return Err(trf!("Ese nombre ya es el de «{}»", e.name));
+            }
+            let typed = if short.is_empty() { name.clone() } else { short.clone() };
+            v.push(Entry { name, short, html: html.clone() });
+            v.light_sort_by_key(|e| e.name.to_lowercase());
             self.keep_autotexts(v)?;
-            self.notify(trf!("Guardado: escribe {} y pulsa Ctrl+F3 para ponerlo", name));
+            self.notify(trf!("Guardado: escribe {} y pulsa Ctrl+F3 para ponerlo", typed));
             return Ok(());
         }
         let i = d.listed(0).ok_or_else(|| crate::lang::tr("Elige un texto automático").to_string())? as usize;
@@ -125,8 +158,8 @@ impl App {
             }
             return self.keep_autotexts(v);
         }
-        if let Some((_, html)) = v.get(i) {
-            self.edit_word(|e, s| e.paste_html(s, html));
+        if let Some(x) = v.get(i) {
+            self.edit_word(|e, s| e.paste_html(s, &x.html));
         }
         Ok(())
     }
@@ -137,9 +170,11 @@ mod tests {
     use super::*;
     #[test]
     fn kept_one_to_a_line() {
-        let v: Entries = vec![("firma".into(), "<p>Un\nsaludo</p>".into()), ("Zeta".into(), "<p>\tz</p>".into())];
+        let v: Entries = vec![Entry { name: "firma".into(), short: "f".into(), html: "<p>Un\nsaludo</p>".into() }, Entry { name: "Zeta".into(), short: String::new(), html: "<p>\tz</p>".into() }];
         let s = to_text(&v);
         assert_eq!((s.lines().count(), from_text(&s)), (2, v));
+        // As they were kept before.
+        assert_eq!(from_text("a b\t<p>x</p>\n")[0].shown(), "a b");
         assert!(from_text("sin tabulador\n\tsin nombre\n").is_empty());
     }
 }

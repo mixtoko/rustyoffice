@@ -1139,6 +1139,8 @@ pub struct Doc {
     pub sections: Vec<Section>,
     /// The colours of the theme, in the order of `ooxml::theme::COLOR_NAMES`.
     pub theme: Option<[u32; 12]>,
+    /// What the shapes drawn from now on look like.
+    pub new_shapes: Option<crate::slides::NewShapes>,
     pub comments: Vec<Comment>,
     /// Name (with extension) and contents.
     pub media: Vec<(String, Vec<u8>)>,

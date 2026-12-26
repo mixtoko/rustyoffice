@@ -1385,6 +1385,16 @@ quien no conozca las imágenes vinculadas a celdas verá algunas como estaban an
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	some data of the CSV that does not fit in a sheet is missing: the file is as it was
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	There is data brought from other files in a way that cannot be updated here: its values stay.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	The workbook already has a thousand data sources: stop updating some, or bring the data without keeping where it comes from
+Diseño personalizado	Custom Layout
+ese patrón ya tiene demasiados diseños	that master already has too many layouts
+eso va en los diseños, no en el patrón	that goes in the layouts, not in the master
+no existe ese marcador	that placeholder does not exist
+ya lo tiene	it already has it
+ya tiene demasiados marcadores	it already has too many placeholders
+Cada grupo tiene que ser de una columna distinta	Each group must use a different column
+Para contar, elige una columna que no agrupe a otro nivel	To count, choose a column that no other level groups by
+Son demasiados grupos, unos dentro de otros	Too many groups inside one another
+los diseños propios que no usa ninguna diapositiva no se guardan en ODP	your own layouts that no slide uses are not saved in ODP
 Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Another column has a special filter (by icon…) that cannot be applied here
 Esa hoja ya no existe	That sheet no longer exists
 Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Filters such as “this month” or “above average” are saved in ODS with the dates or the average of now.
@@ -1408,3 +1418,5 @@ los comentarios de esta diapositiva no admiten respuestas	the comments on this s
 ese comentario no se puede resolver	that comment cannot be resolved
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	that comment goes with an object or a text of the slide: it cannot be moved
 alguna imagen recortada que rellena una forma se ve entera	a cropped picture that fills a shape is seen whole
+los sonidos de las acciones al hacer clic no se guardan en ODP	the sounds of click actions are not saved in ODP
+los márgenes no dejan sitio en la página	the margins leave no room on the page

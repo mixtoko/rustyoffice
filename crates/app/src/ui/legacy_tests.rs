@@ -167,7 +167,6 @@ fn answers_go_with_their_request() {
     let encrypted = |f: &Path| encryption::office::decrypt(&std::fs::read(f).unwrap(), "clave").is_ok();
     let plain = |f: &Path| std::fs::read(f).unwrap().starts_with(b"PK");
     let remove = Action::Password(password::Op::Remove);
-    let export = Action::Impress(impress::Op::ExportPng);
     let new = |n: &str| {
         let (mut b, _) = open(&d, &format!("{n}.ppt"), &data);
         type_password(&mut b, "clave");
@@ -195,7 +194,8 @@ fn answers_go_with_their_request() {
     // With an export to an image and one to PDF between them, all still open.
     let (mut b, kept, removed) = new("tres");
     let first = ask(&mut b, remove.clone());
-    let image = ask(&mut b, export);
+    let Some(WindowCommand::SaveAs { id, purpose, .. }) = b.export_png(false) else { panic!() };
+    let image = move |f| purpose.answer(id, f);
     let save = ask(&mut b, Action::Save);
     let Some(WindowCommand::SaveAs { id, purpose, .. }) = b.app.choose_pdf() else { panic!() };
     b.app.handle_event(image(Some(d.join("tres.png"))));

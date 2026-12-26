@@ -278,6 +278,8 @@ struct View {
     /// That of the view of pages, and where the panes after a split are.
     pages_zoom: Option<u32>,
     panes: (u32, u32),
+    /// The pane in use is one of the top ones, and one of the left ones.
+    first: (bool, bool),
     kind: super::print_options::View,
     gridlines: Option<bool>,
     zeros: Option<bool>,
@@ -1045,11 +1047,8 @@ impl Props {
     /// The colours that say beside them that they are of the theme.
     fn theme_of(&mut self, x: &Node) {
         let mut sides = [None; 4];
-        for c in x.children.iter().filter(|c| c.name.ends_with("-complex-color")) {
-            let changes = c.all_items("transformation").filter_map(|t| Some((t.attr("type")?, t.attr("value")?)));
-            let name = format!("loext:{}", c.name);
-            let Some((what, m)) = crate::theme_color::of(&name, &|k| c.attr(k.strip_prefix("loext:").unwrap_or(k)), changes) else { continue };
-            let k = match what {
+        for (what, m) in themes(x) {
+            let k = match &*what {
                 "char" => "color",
                 "background" => "background-color",
                 k => {
@@ -1074,6 +1073,14 @@ impl Props {
 }
 
 /// `0.06pt solid #000000` to an Excel border style and colour.
+/// The colours that some properties say to be of the theme: whose they are, and which.
+fn themes(x: &Node) -> impl Iterator<Item = (String, u32)> + '_ {
+    x.children.iter().filter(|c| c.name.ends_with("-complex-color")).filter_map(|c| {
+        let changes = c.all_items("transformation").filter_map(|t| Some((t.attr("type")?, t.attr("value")?)));
+        let name = format!("loext:{}", c.name);
+        crate::theme_color::of(&name, &|k| c.attr(k.strip_prefix("loext:").unwrap_or(k)), changes).map(|(w, m)| (w.to_string(), m))
+    })
+}
 fn border(s: &str) -> Option<(&'static str, Option<String>)> {
     let mut width = 0.75;
     let mut style = "solid";
@@ -1256,9 +1263,12 @@ impl Ods {
             let (left, right) = (n("PositionLeft"), n("PositionRight"));
             let (up, bottom) = (n("PositionTop"), n("PositionBottom"));
             x.origin = (if rows > 0 { bottom.max(rows) } else { up }, if cols > 0 { right.max(cols) } else { left }.min(MAX_COLS - 1));
+            // 0 and 1 are the top panes; 0 and 2, the left ones. What is not split is at the bottom left.
+            let active = n("ActiveSplitRange");
+            x.first = (x.division.0 > 0 && active < 2, x.division.1 > 0 && active % 2 == 0);
             x.zoom = item(e, "ZoomValue").and_then(|s| s.parse().ok()).filter(|z| (10..=400).contains(z));
             x.pages_zoom = item(e, "PageViewZoomValue").and_then(|s| s.parse().ok()).filter(|z| (10..=400).contains(z));
-            x.panes = (if x.division.0 > 0 { bottom } else { 0 }, if x.division.1 > 0 { right.min(MAX_COLS - 1) } else { 0 });
+            x.panes = (if x.division.0 > 0 { bottom } else { up }, if x.division.1 > 0 { right } else { left }.min(MAX_COLS - 1));
             x.kind = [K::Breaks, K::Pages].into_iter().find(|k| k.item().and_then(|k| item(e, k)).is_some_and(|s| s == "true")).unwrap_or(kind);
             x.formulas = item(e, "ShowFormulas").is_some_and(|s| s == "true");
             x.gridlines = item(e, "ShowGrid").map(|s| s == "true");
@@ -3698,9 +3708,10 @@ impl Ods {
         self.import_named_styles();
         let styles = self.styles_xml();
         // Without one of its own, that of LibreOffice, which is the usual one.
-        if let Some(c) = self.theme.or_else(|| styles.contains(" theme=\"").then(|| ooxml::theme::Theme::default().colors)) {
+        let shapes = self.shape_default.as_ref().and_then(|h| h.child("graphic-properties")).and_then(|p| crate::slides::NewShapes::from_default(&|k| p.attr(k), &|w| themes(p).find(|m| m.0 == w).map(|m| m.1)));
+        if let Some(c) = self.theme.or_else(|| (shapes.is_some() || styles.contains(" theme=\"")).then(|| ooxml::theme::Theme::default().colors)) {
             let t = ooxml::theme::Theme::default();
-            set(&mut z, "xl/theme/theme1.xml", ooxml::theme::xml("Office", &c, &t.major, &t.minor).as_bytes(), true)?;
+            set(&mut z, "xl/theme/theme1.xml", crate::slides::NewShapes::in_theme(shapes, ooxml::theme::xml("Office", &c, &t.major, &t.minor)).as_bytes(), true)?;
             kinds = kinds.replacen("<Override ", &format!("<Override PartName=\"/xl/theme/theme1.xml\" ContentType=\"{T}.theme+xml\"/><Override "), 1);
             workbook_rels = workbook_rels.replacen("<Relationship ", &format!("<Relationship Id=\"rIdTheme\" Type=\"{R}/theme\" Target=\"theme/theme1.xml\"/><Relationship "), 1);
         }
@@ -3828,10 +3839,11 @@ impl Ods {
         }
         if v.frozen == (0, 0) && v.division != (0, 0) {
             let (f, c) = v.division;
-            panel = match (f > 0, c > 0) {
+            panel = match (f > 0 && !v.first.0, c > 0 && !v.first.1) {
                 (true, true) => "bottomRight",
                 (true, false) => "bottomLeft",
-                _ => "topRight",
+                (false, true) => "topRight",
+                (false, false) => "topLeft",
             };
             o.push_str("<pane");
             if c > 0 {

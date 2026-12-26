@@ -48,7 +48,10 @@ impl App {
             }
             Am::TableBorders => {
                 // As the cell of the cursor is, so that the rest of the table can be made the same.
-                let now = self.vw_layout().and_then(|v| v.editor()).and_then(|e| e.cell_text(s.1.p)).and_then(|c| c.borders.into_iter().flatten().next());
+                let cell = self.vw_layout().and_then(|v| v.editor()).and_then(|e| e.cell_text(s.1.p));
+                // One figure for the four sides; each its own, in the dialog of the margins.
+                let room = cell.as_ref().map(|c| c.margin).filter(|m| m.iter().all(|v| (v - m[0]).abs() < 0.05)).map(|m| m[0]);
+                let now = cell.and_then(|c| c.borders.into_iter().flatten().next());
                 let kind = now.map_or(LineKind::Single, |l| match l.style {
                     BorderStyle::Simple => LineKind::Single,
                     BorderStyle::Double => LineKind::Double,
@@ -64,6 +67,7 @@ impl App {
                     ("Grosor (puntos)", Value::Choose(width, THICKNESS.iter().map(|x| crate::regional::sample(x)).collect())),
                     ("Color", pick_color(Some(now.map_or(0, |l| l.color)))),
                     ("En toda la tabla", Value::Check(s.0 == s.1)),
+                    ("Del borde al texto (cm; vacío: como está)", length(room)),
                 ];
                 self.open_layout_dialog(Dialog::new("Bordes", Target::TableBorders, fields, tab));
             }
@@ -110,10 +114,17 @@ impl App {
         let width = number(THICKNESS[d.selected(2).min(THICKNESS.len() - 1)]).unwrap_or(0.5);
         let color = chosen_color(&d.fields[3].1, Some(0)).unwrap_or(0);
         let all = d.is_checked(4);
+        let touched = matches!(&d.fields[5].1, Value::Length(c, shown, _) if c.text.trim() != shown.as_str() && !c.text.trim().is_empty());
+        let room = if touched { Some(d.length(5, 0. ..=document::edit::MAX_CELL_MARGIN)?) } else { None };
         self.edit_word(|e, s| {
-            let cells = if all { e.select_cells(s.1.p, TablePart::Table)? } else { s };
-            e.cell_borders(cells, sides, kind.map(|kind| CellLine { kind, width, color }))?;
-            Ok(s)
+            e.as_one(|e| {
+                let cells = if all { e.select_cells(s.1.p, TablePart::Table)? } else { s };
+                e.cell_borders(cells, sides, kind.map(|kind| CellLine { kind, width, color }))?;
+                if let Some(m) = room {
+                    e.set_cell_margins(cells, [m; 4], all)?;
+                }
+                Ok(s)
+            })
         });
         Ok(())
     }

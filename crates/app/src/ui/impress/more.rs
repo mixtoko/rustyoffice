@@ -61,8 +61,6 @@ pub(in crate::ui) struct Extra {
     pub design_only: Option<Vec<usize>>,
     /// The motion path being drawn is for this shape, and for this effect if it already has one.
     pub path: Option<(u32, Option<usize>)>,
-    /// The next PNG export writes every slide.
-    pub png_all: bool,
     pub outline: super::outline::OutlineView,
     pub media: super::media_view::MediaCache,
     /// Videos being read in another thread, to be inserted.
@@ -362,7 +360,8 @@ impl App {
                 if mode == Mode::Normal || mode == Mode::Master {
                     let mark = |on: bool, s: &str| format!("{}{}", if on { "✓ " } else { "     " }, crate::lang::tr(s));
                     let (rulers, pane) = (self.slides().is_some_and(|v| v.shows_rulers()), self.object_pane);
-                    v.splice(7..7, [op(mark(rulers, "Reglas"), "Ctrl+Mayús+R", Action::Impress(Op::Drawing(super::OpD::Tool(super::stroke::draw_cmds::DrawCmd::Rulers)))), op(mark(pane, "Panel de objetos"), "Alt+F10", object(ObjectCmd::Pane))]);
+                    let side = self.has_side_panel();
+                    v.splice(7..7, [op(mark(rulers, "Reglas"), "Ctrl+Mayús+R", Action::Impress(Op::Drawing(super::OpD::Tool(super::stroke::draw_cmds::DrawCmd::Rulers)))), op(mark(side, "Panel de propiedades"), "Ctrl+F5", object(ObjectCmd::Properties)), op(mark(pane, "Panel de objetos"), "Alt+F10", object(ObjectCmd::Pane))]);
                 }
                 v.extend(self.view_options());
                 self.menu_op(o, v);
@@ -652,7 +651,7 @@ impl App {
     /// Draws the slide or page in view and writes it as PNG, or as SVG if the name says so.
     /// A copy: the document stays as it was.
     pub(in crate::ui) fn export_image(&mut self, path: PathBuf) -> Option<WindowCommand> {
-        if self.export_job(&path) || self.export_all(&path) || self.export_selection(&path) {
+        if self.export_job(&path) || self.export_selection(&path) {
             return None;
         }
         let fonts = &mut self.fonts;

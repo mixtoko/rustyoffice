@@ -447,9 +447,10 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     // Each file is told once.
     let fonts = super::fonts::to_odt(&e.fonts, &d.fonts, None);
     let (common_styles, pages) = (as_elements(common_styles), as_elements(pages));
+    let new_shapes = d.new_shapes.map(|n| n.default_style()).unwrap_or_default();
     let theme = d.theme.as_ref().map(crate::theme_color::theme).unwrap_or_default();
     let styles = format!(
-        "{X}<office:document-styles {NAMESPACES}><office:font-face-decls>{fonts}</office:font-face-decls><office:styles>{common_styles}{theme}</office:styles><office:automatic-styles>{pages}{}</office:automatic-styles><office:master-styles>{master_pages}</office:master-styles></office:document-styles>",
+        "{X}<office:document-styles {NAMESPACES}><office:font-face-decls>{fonts}</office:font-face-decls><office:styles>{common_styles}{new_shapes}{theme}</office:styles><office:automatic-styles>{pages}{}</office:automatic-styles><office:master-styles>{master_pages}</office:master-styles></office:document-styles>",
         e.autos_s.xml
     );
     let mut meta = format!("{X}<office:document-meta {NAMESPACES}><office:meta><meta:generator>RustyOffice</meta:generator>");

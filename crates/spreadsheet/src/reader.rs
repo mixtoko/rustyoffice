@@ -765,6 +765,9 @@ impl ReadState<'_> {
                                     }
                                 }
                                 h.division = v.child("pane").and_then(crate::split::read_pane).unwrap_or_default();
+                                if h.division != (0., 0.) {
+                                    h.panes = crate::split::Panes::read(v);
+                                }
                                 h.cursor = crate::place::read(v);
                                 h.rtl = matches!(v.attr("rightToLeft"), Some("1" | "true"));
                             }

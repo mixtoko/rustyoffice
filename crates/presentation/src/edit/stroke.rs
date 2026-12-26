@@ -1,6 +1,7 @@
 //! Drawing operations shared by RustyImpress and RustyDraw: lines, arrows and connectors that
 //! follow their shapes, freeform lines, any preset shape, rotation, line style and grouping.
 //! Everything goes through `make`, so each operation is one undo step.
+use ooxml::theme::next::Kind;
 use super::*;
 use ooxml::connector::{follow, Joined, Line, Way};
 use std::collections::HashMap;
@@ -305,7 +306,7 @@ impl Editor {
         let connector = glue.iter().any(Option::is_some);
         let g = Xf::from_ends(a, b);
         let arrowheads = arrowheads.map(|p| ARROWHEADS.iter().find(|x| x.1 == p).map_or("none", |x| x.1));
-        self.insert_with(
+        self.put_usual(i, Kind::Line, |e| e.insert_with(
             i,
             |p, a, n| {
                 let mut c = String::new();
@@ -333,7 +334,7 @@ impl Editor {
                 let last = scoped(x).and_then(|t| t.elems().filter(|e| e.is("cxnSp")).last()).map(|e| e.id);
                 reconnect_all_of(x, last.as_slice());
             },
-        )
+        ))
     }
     /// Moves the ends of a line. `joins`: what each end is glued to now (`None`, free).
     pub fn set_ends(&mut self, i: usize, id: u32, a: (f32, f32), b: (f32, f32), joins: [Option<Union>; 2]) -> R<()> {
@@ -379,7 +380,7 @@ impl Editor {
         let (x0, y0) = v.iter().fold((f32::MAX, f32::MAX), |m, p| (m.0.min(p.0), m.1.min(p.1)));
         let (x1, y1) = v.iter().fold((f32::MIN, f32::MIN), |m, p| (m.0.max(p.0), m.1.max(p.1)));
         let g = Xf { x: x0, y: y0, w: (x1 - x0).max(0.), h: (y1 - y0).max(0.), ..Default::default() };
-        self.insert_with(
+        self.put_usual(i, if closed { Kind::Shape } else { Kind::Line }, |e| e.insert_with(
             i,
             |p, a, n| {
                 let (w, h) = (emu(g.w), emu(g.h));
@@ -398,7 +399,7 @@ impl Editor {
                 Ok(format!("<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{p}:cNvSpPr/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{}{geo}{ln}</{p}:spPr>{est}</{p}:sp>", xfrm_txt(a, g)))
             },
             |_| {},
-        )
+        ))
     }
     /// Any preset shape (`rect`, `ellipse`, `star5`…) in a box of slide points.
     pub fn insert_geometry(&mut self, i: usize, name: &str, prst: &str, c: [f32; 4]) -> R<u32> {
@@ -408,11 +409,11 @@ impl Editor {
         }
         let g = Xf { x: c[0], y: c[1], w: c[2].max(1.), h: c[3].max(1.), ..Default::default() };
         let name = ooxml::tree::escape(name);
-        self.insert_with(
+        self.put_usual(i, Kind::Shape, |e| e.insert_with(
             i,
             |p, a, n| Ok(format!("<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{p}:cNvSpPr/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{}<{a}:prstGeom prst=\"{prst}\"><{a}:avLst/></{a}:prstGeom></{p}:spPr>{}<{p}:txBody><{a}:bodyPr rtlCol=\"0\" anchor=\"ctr\"/><{a}:lstStyle/><{a}:p><{a}:pPr algn=\"ctr\"/><{a}:endParaRPr lang=\"{lang}\" dirty=\"0\"/></{a}:p></{p}:txBody></{p}:sp>", xfrm_txt(a, g), style(p, a, 2, 1, "lt1"))),
             |_| {},
-        )
+        ))
     }
     /// Flips shapes horizontally or vertically.
     pub fn flip_shapes(&mut self, i: usize, ids: &[u32], horizontal: bool) -> R<()> {

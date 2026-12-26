@@ -413,6 +413,11 @@ impl<'a> Reader<'a> {
         }
         if let Some(s) = styles.child("office:styles") {
             l.doc.theme = s.path(&["loext:theme", "loext:theme-colors"]).map(|c| crate::theme_color::colors(c.elems().filter_map(|x| Some((x.attr("loext:name")?, x.attr("loext:color")?)))));
+            let shapes = s.elems().find(|x| x.n == "style:default-style" && x.attr("style:family") == Some("graphic")).and_then(|x| x.child("style:graphic-properties"));
+            l.doc.new_shapes = shapes.and_then(|p| {
+                let of = |w: &str| p.elems().filter_map(|x| crate::theme_color::of(&x.n, &|k| x.attr(k), x.elems().filter_map(|t| Some((t.attr("loext:type")?, t.attr("loext:value")?))))).find(|m| m.0 == w).map(|m| m.1);
+                crate::slides::NewShapes::from_default(&|k| p.attr(&format!("{}:{k}", if k.starts_with("stroke-") { "svg" } else { "draw" })), &of)
+            });
             for x in s.elems() {
                 match x.n.as_str() {
                     "style:style" => {

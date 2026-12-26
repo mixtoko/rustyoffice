@@ -205,6 +205,8 @@ struct Xlsx {
     theme: Theme,
     /// The workbook has one of its own.
     themed: bool,
+    /// What the shapes drawn from now on look like.
+    new_shapes: Option<crate::slides::NewShapes>,
     palette: Vec<Color>,
     f1904: bool,
     /// Computed by hand; and `table:iteration`, if it is not the usual one.
@@ -682,7 +684,9 @@ impl Xlsx {
         }
         let rels = q.relationships(&part);
         self.theme = q.theme(&rels);
-        self.themed = rels.values().any(|r| r.kind == "theme");
+        let theme = rels.values().find(|r| r.kind == "theme" && !r.external).map(|r| r.target.clone());
+        self.themed = theme.is_some();
+        self.new_shapes = theme.and_then(|t| crate::slides::NewShapes::from_theme(&q.xml(&t).ok()?));
         self.palette = PALETTE.to_vec();
         self.f1904 = w.child("workbookPr").is_some_and(|p| matches!(p.attr("date1904"), Some("1" | "true")));
         self.settings = super::page_kept::settings_odf(w.child("calcPr"));
@@ -1868,10 +1872,15 @@ impl Xlsx {
         // Split window, in pixels (the pane keeps twips).
         let mut division = (0u32, 0u32);
         let mut panes = (0u32, 0u32);
+        let mut active = "topLeft";
         let kind = super::print_options::View::of(v);
         let mut pages_zoom = 60;
         if let Some(v) = v {
-            if let Some(c) = v.child("selection").and_then(|s| s.attr("activeCell")).and_then(pos) {
+            // That of the pane in use.
+            let pane = v.child("pane").map(|p| p.attr("activePane").unwrap_or("topLeft"));
+            active = pane.unwrap_or(active);
+            let own = v.all_items("selection").find(|s| pane.is_none_or(|p| s.attr("pane").unwrap_or("topLeft") == p));
+            if let Some(c) = own.or_else(|| v.child("selection")).and_then(|s| s.attr("activeCell")).and_then(pos) {
                 cursor = c;
             }
             let scale = |k: &str| v.num::<u32>(k).filter(|z| (10..=400).contains(z));
@@ -1910,17 +1919,18 @@ impl Xlsx {
         item(&mut o, "VerticalSplitMode", "short", &vm.to_string());
         item(&mut o, "HorizontalSplitPosition", "int", &if hm == 1 { division.1 } else { frozen.1 }.to_string());
         item(&mut o, "VerticalSplitPosition", "int", &if vm == 1 { division.0 } else { frozen.0 }.to_string());
+        // The sides that are not split are the bottom and the left ones.
         let active = match (frozen.0 > 0, frozen.1 > 0) {
             (true, true) => 3,
             (true, false) => 2,
             (false, true) => 1,
-            _ => 2,
+            _ => (division.1 > 0 && active.ends_with("Right")) as u8 + if division.0 > 0 && active.starts_with("top") { 0 } else { 2 },
         };
         item(&mut o, "ActiveSplitRange", "short", &active.to_string());
         item(&mut o, "PositionLeft", "int", if frozen.1 > 0 { "0".into() } else { origin.1.to_string() }.as_str());
-        item(&mut o, "PositionRight", "int", &if frozen.1 > 0 { origin.1.max(frozen.1) } else { panes.1 }.to_string());
+        item(&mut o, "PositionRight", "int", &if frozen.1 > 0 { origin.1.max(frozen.1) } else if division.1 > 0 { panes.1 } else { origin.1 }.to_string());
         item(&mut o, "PositionTop", "int", if frozen.0 > 0 { "0".into() } else { origin.0.to_string() }.as_str());
-        item(&mut o, "PositionBottom", "int", &if frozen.0 > 0 { origin.0.max(frozen.0) } else { panes.0 }.to_string());
+        item(&mut o, "PositionBottom", "int", &if frozen.0 > 0 { origin.0.max(frozen.0) } else if division.0 > 0 { panes.0 } else { origin.0 }.to_string());
         item(&mut o, "ZoomType", "short", "0");
         item(&mut o, "ZoomValue", "int", &zoom.to_string());
         item(&mut o, "PageViewZoomValue", "int", &pages_zoom.to_string());
@@ -3337,7 +3347,7 @@ impl Xlsx {
             common.push_str("</style:style>");
         }
         common.push_str(&self.named_styles_xml());
-        let common = as_elements(common) + &if self.themed { crate::theme_color::theme(&self.theme.colors) } else { String::new() };
+        let common = self.new_shapes.map(|n| n.default_style()).unwrap_or_default() + &as_elements(common) + &if self.themed { crate::theme_color::theme(&self.theme.colors) } else { String::new() };
         let markers: String = if self.shapes > 0 { std::iter::once(super::shapes::MARKER).chain(self.gradients.values().map(String::as_str)).collect() } else { String::new() };
         let rows = self.row_default.map(|h| format!("<style:default-style style:family=\"table-row\"><style:table-row-properties style:row-height=\"{h}pt\" style:use-optimal-row-height=\"true\"/></style:default-style>")).unwrap_or_default();
         let own0 = as_elements(format!("<style:text-properties{letters0}/>"));

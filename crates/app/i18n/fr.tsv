@@ -5185,6 +5185,7 @@ Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	Cela
 Cambiar la forma…	Modifier la forme…
 Cambiar la forma	Modifier la forme
 Convertir en imagen	Convertir en image
+Panel de propiedades	Volet des propriétés
 Panel de objetos	Volet de sélection
 Unir los textos en un cuadro	Réunir les textes dans une zone
 Copiar la animación	Copier l’animation
@@ -5973,6 +5974,64 @@ Fondo 2	Arrière-plan 2
 Aún no se ha cambiado nada en este documento	Rien n'a encore été modifié dans ce document
 Escribir encima de lo que hay	Écrire par-dessus le texte existant
 Ir al último cambio	Aller à la dernière modification
+Exportar diapositiva como imagen…	Exporter la diapo comme image…
+Exportar todas como imágenes…	Tout exporter en images…
+Grupo {}	Groupe {}
+Entre columnas	Entre colonnes
+Entre filas	Entre lignes
+Lados sueltos	Côtés au choix
+Los lados sin marcar se quedan como están	Les côtés non cochés restent inchangés
+Tipo de línea	Type de trait
+Audio o vídeo	Audio ou vidéo
+Marcadores…	Espaces réservés…
+Esta diapositiva	Cette diapo
+Exportadas {} diapositivas junto a {}	{} diapos exportées à côté de {}
+Diapositivas con el diseño de aquí	Diapos avec le thème d'ici
+Diapositivas con su diseño	Diapos avec leur thème
+Elige algo de la lista	Choisissez un élément de la liste
+Formas que se pueden cambiar	Formes modifiables
+Hoja de cálculo dentro de la diapositiva	Feuille de calcul dans la diapo
+Lo copiado ha cambiado: elige otra vez cómo pegarlo	Le contenu copié a changé : choisissez à nouveau comment le coller
+No hay nada copiado que se pueda pegar aquí	Rien de ce qui est copié ne peut être collé ici
+No se ha podido pegar así: prueba con otra forma de la lista	Collage impossible sous cette forme : essayez-en une autre de la liste
+Texto con su formato	Texte avec sa mise en forme
+En esta presentación	Dans ce diaporama
+Sacar	Retirer
+Todavía no hay ninguna. Escribe un nombre, elige sus diapositivas y pulsa «Nueva».	Il n'y en a pas encore. Saisissez un nom, choisissez ses diapos et cliquez sur « Nouveau ».
+Diseño nuevo	Nouvelle disposition
+Diseños	Dispositions
+Para poner un enlace, elige un sitio de la diapositiva	Pour mettre un lien, choisissez un endroit de la diapo
+Desde la esquina inferior izquierda	Depuis l'angle inférieur gauche
+Las imágenes que son el contenido de una celda no pasan a otro libro	Les images qui sont le contenu d'une cellule ne passent pas dans un autre classeur
+Forma predeterminada	Forme par défaut
+Usar como forma predeterminada	Définir comme forme par défaut
+Las próximas formas de este documento serán como esta	Les prochaines formes de ce document seront comme celle-ci
+Las próximas líneas de este documento serán como esta	Les prochaines lignes de ce document seront comme celle-ci
+Los próximos cuadros de texto de este documento serán como este	Les prochaines zones de texte de ce document seront comme celle-ci
+Efectos…	Effets…
+Esta forma no admite efectos	Cette forme ne peut pas avoir d’effets
+Esa parte del gráfico no se puede quitar	Cette partie du graphique ne peut pas être supprimée
+Las series de un gráfico dinámico se quitan en su tabla	Les séries d’un graphique croisé dynamique se retirent dans son tableau
+Este tipo de gráfico necesita todas sus series	Ce type de graphique a besoin de toutes ses séries
+Márgenes de todas las páginas	Marges de toutes les pages
+los márgenes son números, como 1,5	les marges sont des nombres, comme 1,5
+Posición de las guías…	Position des repères…
+Posición (cm)	Position (cm)
+Se mide desde la izquierda o desde arriba de la página	Mesurée depuis la gauche ou le haut de la page
+Todavía no hay ninguna: escribe dónde va y pulsa «Añadir».	Il n'y en a pas encore : saisissez sa position et cliquez sur « Ajouter ».
+Repetirlo hasta el siguiente sonido	Répéter jusqu'au prochain son
+Copia guardada en {0}: el archivo pasa de {1} a {2}	Copie enregistrée dans {0} : le fichier passe de {1} à {2}
+El archivo entero	Le fichier entier
+No hay nada que quitar con estas opciones	Il n'y a rien à retirer avec ces options
+Quitar las diapositivas ocultas	Retirer les diapos masquées
+Quitar las notas del orador	Retirer les notes de l'orateur
+Quitar los patrones y diseños sin usar	Retirer les masques et dispositions inutilisés
+Se quitan	Retirés
+pasa de {0} a {1}	passe de {0} à {1}
+{0} patrones y diseños, {1} diapositivas ocultas y las notas de {2}	{0} masques et dispositions, {1} diapos masquées et les notes de {2}
+Ese nombre ya es el de «{}»	Ce nom est déjà celui de « {} »
+Nombre corto (opcional)	Nom court (facultatif)
+Del borde al texto (cm; vacío: como está)	De la bordure au texte (cm ; vide : tel quel)
 Un título del documento	Un titre du document
 Un marcador	Un signet
 El documento no tiene títulos	Le document n'a pas de titres
@@ -5988,3 +6047,11 @@ Desde ahora, «{}» se corrige a «{}» al escribir	Désormais, « {} » est cor
 Revisar también las palabras en MAYÚSCULAS	Vérifier aussi les mots en MAJUSCULES
 Revisar también las palabras con números	Vérifier aussi les mots contenant des chiffres
 Dos tonos	Deux tons
+preferencias::General	Général
+preferencias::Aspecto	Apparence
+preferencias::Escritura	Saisie
+preferencias::Documentos nuevos	Nouveaux documents
+preferencias::Hojas de cálculo	Classeurs
+Aspecto	Apparence
+Escritura	Saisie
+Documentos nuevos	Nouveaux documents

@@ -5121,6 +5121,7 @@ Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	Iso 
 Cambiar la forma…	Cambiar a forma…
 Cambiar la forma	Cambiar a forma
 Convertir en imagen	Converter en imaxe
+Panel de propiedades	Panel de propiedades
 Panel de objetos	Panel de obxectos
 Unir los textos en un cuadro	Unir os textos nun cadro
 Copiar la animación	Copiar a animación
@@ -5909,6 +5910,64 @@ Fondo 2	Fondo 2
 Aún no se ha cambiado nada en este documento	Aínda non se cambiou nada neste documento
 Escribir encima de lo que hay	Escribir enriba do que hai
 Ir al último cambio	Ir ao último cambio
+Exportar diapositiva como imagen…	Exportar diapositiva como imaxe…
+Exportar todas como imágenes…	Exportar todas como imaxes…
+Grupo {}	Grupo {}
+Entre columnas	Entre columnas
+Entre filas	Entre filas
+Lados sueltos	Lados soltos
+Los lados sin marcar se quedan como están	Os lados sen marcar quedan como están
+Tipo de línea	Tipo de liña
+Audio o vídeo	Son ou vídeo
+Marcadores…	Marcadores de posición…
+Esta diapositiva	Esta diapositiva
+Exportadas {} diapositivas junto a {}	Exportadas {} diapositivas a carón de {}
+Diapositivas con el diseño de aquí	Diapositivas co deseño de aquí
+Diapositivas con su diseño	Diapositivas co seu deseño
+Elige algo de la lista	Escolle algo da lista
+Formas que se pueden cambiar	Formas que se poden cambiar
+Hoja de cálculo dentro de la diapositiva	Folla de cálculo dentro da diapositiva
+Lo copiado ha cambiado: elige otra vez cómo pegarlo	O copiado cambiou: escolle outra vez como pegalo
+No hay nada copiado que se pueda pegar aquí	Non hai nada copiado que se poida pegar aquí
+No se ha podido pegar así: prueba con otra forma de la lista	Non se puido pegar así: proba con outra forma da lista
+Texto con su formato	Texto co seu formato
+En esta presentación	Nesta presentación
+Sacar	Sacar
+Todavía no hay ninguna. Escribe un nombre, elige sus diapositivas y pulsa «Nueva».	Aínda non hai ningunha. Escribe un nome, escolle as súas diapositivas e preme «Nova».
+Diseño nuevo	Disposición nova
+Diseños	Disposicións
+Para poner un enlace, elige un sitio de la diapositiva	Para poñer unha ligazón, escolle un sitio da diapositiva
+Desde la esquina inferior izquierda	Desde a esquina inferior esquerda
+Las imágenes que son el contenido de una celda no pasan a otro libro	As imaxes que son o contido dunha cela non pasan a outro libro
+Forma predeterminada	Forma predeterminada
+Usar como forma predeterminada	Usar como forma predeterminada
+Las próximas formas de este documento serán como esta	As próximas formas deste documento serán coma esta
+Las próximas líneas de este documento serán como esta	As próximas liñas deste documento serán coma esta
+Los próximos cuadros de texto de este documento serán como este	Os próximos cadros de texto deste documento serán coma este
+Efectos…	Efectos…
+Esta forma no admite efectos	Esta forma non admite efectos
+Esa parte del gráfico no se puede quitar	Esa parte do gráfico non se pode quitar
+Las series de un gráfico dinámico se quitan en su tabla	As series dun gráfico dinámico quítanse na súa táboa
+Este tipo de gráfico necesita todas sus series	Este tipo de gráfico necesita todas as súas series
+Márgenes de todas las páginas	Marxes de todas as páxinas
+los márgenes son números, como 1,5	as marxes son números, como 1,5
+Posición de las guías…	Posición das guías…
+Posición (cm)	Posición (cm)
+Se mide desde la izquierda o desde arriba de la página	Mídese desde a esquerda ou desde arriba da páxina
+Todavía no hay ninguna: escribe dónde va y pulsa «Añadir».	Aínda non hai ningunha: escribe onde vai e preme «Engadir».
+Repetirlo hasta el siguiente sonido	Repetilo ata o seguinte son
+Copia guardada en {0}: el archivo pasa de {1} a {2}	Copia gardada en {0}: o ficheiro pasa de {1} a {2}
+El archivo entero	O ficheiro enteiro
+No hay nada que quitar con estas opciones	Non hai nada que quitar con estas opcións
+Quitar las diapositivas ocultas	Quitar as diapositivas ocultas
+Quitar las notas del orador	Quitar as notas do orador
+Quitar los patrones y diseños sin usar	Quitar os patróns e disposicións sen usar
+Se quitan	Quítanse
+pasa de {0} a {1}	pasa de {0} a {1}
+{0} patrones y diseños, {1} diapositivas ocultas y las notas de {2}	{0} patróns e disposicións, {1} diapositivas ocultas e as notas de {2}
+Ese nombre ya es el de «{}»	Ese nome xa é o de «{}»
+Nombre corto (opcional)	Nome curto (opcional)
+Del borde al texto (cm; vacío: como está)	Do bordo ao texto (cm; baleiro: como está)
 Un título del documento	Un título do documento
 Un marcador	Un marcador
 El documento no tiene títulos	O documento non ten títulos
@@ -5924,3 +5983,11 @@ Desde ahora, «{}» se corrige a «{}» al escribir	Desde agora, «{}» corríxe
 Revisar también las palabras en MAYÚSCULAS	Revisar tamén as palabras en MAIÚSCULAS
 Revisar también las palabras con números	Revisar tamén as palabras con números
 Dos tonos	Dous tons
+preferencias::General	Xeral
+preferencias::Aspecto	Aparencia
+preferencias::Escritura	Escritura
+preferencias::Documentos nuevos	Documentos novos
+preferencias::Hojas de cálculo	Follas de cálculo
+Aspecto	Aparencia
+Escritura	Escritura
+Documentos nuevos	Documentos novos

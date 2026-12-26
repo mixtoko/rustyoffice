@@ -169,6 +169,8 @@ pub(super) struct Player {
     effect: Option<Playing>,
     /// Sounds asked for: what a test can look at.
     pub asked: usize,
+    /// The last one starts again until another comes.
+    pub loops: bool,
     /// Sound clips of the slides.
     pub voices: Vec<Voice>,
     #[cfg(test)]
@@ -307,14 +309,20 @@ impl Drop for Playing {
     }
 }
 impl Player {
-    fn play(&mut self, files: &mut Clips, wav: &[u8]) {
+    fn play(&mut self, files: &mut Clips, wav: &[u8], looping: bool) {
         self.asked += 1;
+        self.loops = looping;
         if !audible() {
             return;
         }
         self.effect = None;
         let Ok(f) = files.write("sound.wav", wav) else { return };
-        self.effect = Playing::begin(Line::default(), f, false).ok();
+        self.effect = Playing::begin(Line::default(), f, looping).ok();
+    }
+    /// The slide in view says that the sound of the ones before ends.
+    fn silence(&mut self) {
+        self.effect = None;
+        self.loops = false;
     }
     /// Whether that clip is playing.
     pub fn plays(&mut self, part: &str) -> bool {
@@ -383,19 +391,34 @@ impl Player {
 impl App {
     /// Plays the sound of an effect of slide `k`.
     pub(super) fn effect_sound(&mut self, k: usize, rel: &str) {
+        self.show_sound(k, rel, false);
+    }
+    fn show_sound(&mut self, k: usize, rel: &str, looping: bool) {
         let Some(b) = self.show_view().and_then(|v| v.editor.as_mut()?.sound(k, rel)) else { return };
         if let Some(p) = self.show.as_mut() {
-            p.sound.play(&mut p.clips, &b);
+            p.sound.play(&mut p.clips, &b, looping);
         }
     }
     /// Plays the sound slide `k` comes in with, if it has one.
     pub(super) fn transition_sound(&mut self, k: usize) {
-        if let Some((rel, _)) = self.show_view().and_then(|v| v.editor.as_mut()?.transition_sound(k)) {
-            self.effect_sound(k, &rel);
+        let Some(e) = self.show_view().and_then(|v| v.editor.as_mut()) else { return };
+        if let Some((rel, _)) = e.transition_sound(k) {
+            let looping = e.transition_sound_loops(k);
+            self.show_sound(k, &rel, looping);
+        } else if e.stops_sound(k) {
+            if let Some(p) = self.show.as_mut() {
+                p.sound.silence();
+            }
         }
     }
 }
 
+#[cfg(test)]
+impl super::SlideShow {
+    pub(in crate::ui) fn sounds_asked(&self) -> usize {
+        self.sound.asked
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;

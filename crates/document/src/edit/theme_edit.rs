@@ -28,7 +28,7 @@ impl Editor {
         (heading, body)
     }
     /// The theme as a part that can be changed, new if there is none.
-    fn theme_part(&mut self) -> R<usize> {
+    pub(super) fn theme_part(&mut self) -> R<usize> {
         let p = match self.part_of("theme") {
             Some(p) => p,
             None => self.new_theme()?,
