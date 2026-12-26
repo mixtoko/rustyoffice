@@ -136,6 +136,12 @@ fn a_group_and_apart_again() {
     e.insert_picture(&mut l, 0, (0, 0), PNG.to_vec(), None, "png", (30, 30)).unwrap();
     let was = (names(&l), boxes(&l));
     assert!(e.group_items(&mut l, 0, &[1, 1]).is_err());
+    // Two in one anchor, as in a damaged file: it is said, and nothing changes.
+    let (mut l2, before) = (l.clone(), l.sheets[0].objects.len());
+    let n = l2.sheets[0].objects[0].n;
+    std::sync::Arc::make_mut(&mut l2.sheets[0]).objects[1].n = n;
+    assert!(e.group_items(&mut l2, 0, &[0, 1]).is_err());
+    assert_eq!(l2.sheets[0].objects.len(), before);
     let k = e.group_items(&mut l, 0, &[3, 0, 1]).unwrap();
     assert_eq!((k, names(&l)), (1, "C G3".into()));
     assert_eq!(boxes(&l)[1], [0, 0, 190, 110]);

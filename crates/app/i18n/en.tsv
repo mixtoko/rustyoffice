@@ -2554,7 +2554,8 @@ Como están escritas	As typed
 El espacio entre letras va de -200 a 200 puntos	The character spacing goes from -200 to 200 points
 Elevar (pt)	Raise (pt)
 Espacio entre letras (pt)	Character spacing (pt)
-Fondo	Highlighting
+Fondo	Background
+Resaltado	Highlighting
 La altura va de -200 a 200 puntos	The height goes from -200 to 200 points
 Mayúsculas	Capitals
 Oculto	Hidden

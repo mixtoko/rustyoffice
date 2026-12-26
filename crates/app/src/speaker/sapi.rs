@@ -52,7 +52,8 @@ macro_rules! call {
 struct Own(Object);
 impl Own {
     fn new(result: i32, o: Object) -> Option<Own> {
-        (result >= 0 && !o.is_null()).then_some(Own(o))
+        // Only made when there is one: dropping it uses it.
+        (result >= 0 && !o.is_null()).then(|| Own(o))
     }
 }
 impl Drop for Own {
