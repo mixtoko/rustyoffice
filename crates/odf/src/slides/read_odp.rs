@@ -1202,10 +1202,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                     let Some((name, png)) = super::media::card(f.bbox.w, f.bbox.h, video) else { return None };
                     let h = self.zip.borrow_mut().drawn(&name, png);
                     f.kind = Kind::Image { middle: p.middle(&h), clip: [0.; 4] };
-                    if placeholder.is_none() {
-                        f.fill = f.fill.filter(|r| *r != Fill::Nothing);
-                        f.line = f.line.filter(|l| l.color.is_some());
-                    }
+                    // LibreOffice draws neither for them, though their style may say so.
+                    (f.fill, f.line) = (None, None);
                 } else if e.child("draw:object").is_some() || e.child("draw:object-ole").is_some() {
                     p.warnings.insert("los objetos y vídeos sin imagen de muestra no se convierten".into());
                     return None;
