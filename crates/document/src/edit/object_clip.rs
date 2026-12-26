@@ -23,10 +23,35 @@ pub struct Parts {
     q: Package,
     from: Option<Package>,
     later: Vec<String>,
+    /// The text, that is not written until then either.
+    text: Option<Text>,
+}
+/// What was copied, and what goes around it in its document: the root, the body and the page.
+struct Text {
+    clip: Arc<Clip>,
+    part: String,
+    root: Elem,
+    body: Elem,
+    page: Option<Elem>,
+}
+impl Text {
+    fn write(self) -> R<Vec<u8>> {
+        let Text { clip, mut root, mut body, page, .. } = self;
+        let mut t = Tree::read(b"<?xml version=\"1.0\"?><x></x>").map_err(err)?;
+        body.children.extend(clip.0.iter().cloned().chain(page).map(Child::E));
+        root.children.push(Child::E(body));
+        t.root = root;
+        t.mend(KNOWN);
+        Ok(t.write())
+    }
 }
 impl Parts {
     /// All of them.
     pub fn whole(&mut self) -> R<Package> {
+        if let Some(t) = self.text.take() {
+            let part = t.part.clone();
+            self.q.set(&part, t.write()?);
+        }
         if let Some(mut f) = self.from.take() {
             f.refresh();
             for n in &self.later {
@@ -47,7 +72,7 @@ impl Parts {
 pub struct Carried {
     /// `None` if it takes too much: it can only be pasted where it was copied.
     pub parts: Option<Parts>,
-    /// What they take.
+    /// What they take, without the text.
     pub size: usize,
     /// The drawings, each in its place of the page: how they look together.
     pub shown: Option<Document>,
@@ -190,15 +215,29 @@ impl Editor {
         let i = super::runs(&self.fonts(p)).find(|(_, f)| f.id == id)?.0;
         Some(TextPos { p, i })
     }
-    /// Whether there is a drawing in what was copied, which goes to other documents only as [`Carried`].
-    pub fn has_drawings(c: &Clip) -> bool {
+    /// Whether there is something in what was copied that goes to other documents only as [`Carried`]:
+    /// a drawing, or a table with the text round it.
+    pub fn only_whole(c: &Clip) -> bool {
         let mut any = false;
-        c.0.iter().for_each(|e| e.walk(&mut |x| any |= matches!(x.local(), "drawing" | "pict" | "object")));
+        c.0.iter().for_each(|e| e.walk(&mut |x| any |= matches!(x.local(), "drawing" | "pict" | "object" | "tblpPr")));
         any
+    }
+    /// The drawings of what was copied, if it has no equations: those would be left out.
+    pub fn only_drawings(c: &Clip) -> Vec<u32> {
+        fn find(e: &Elem, v: &mut Vec<u32>, maths: &mut bool) {
+            match e.local() {
+                "drawing" | "pict" | "object" => v.push(e.id),
+                "oMath" => *maths = true,
+                _ => e.children.iter().for_each(|h| if let Child::E(x) = h { find(x, v, maths) }),
+            }
+        }
+        let (mut v, mut maths) = (vec![], false);
+        c.0.iter().for_each(|e| find(e, &mut v, &mut maths));
+        if maths { vec![] } else { v }
     }
     /// What was copied, as a document with what it uses. With the boxes of some drawings, also how
     /// they look.
-    pub fn carry(&mut self, c: &Clip, boxes: &[(u32, [f32; 4])]) -> R<Carried> {
+    pub fn carry(&mut self, c: &Arc<Clip>, boxes: &[(u32, [f32; 4])]) -> R<Carried> {
         // What has been edited is written where it is read.
         self.q.refresh();
         let styles = self.snapshot_names();
@@ -297,24 +336,14 @@ impl Editor {
             n.children.extend(s.elems().filter(|x| x.is("pgSz") || x.is("pgMar")).cloned().map(Child::E));
             n
         });
-        let whole = |v: Vec<Elem>| -> R<Vec<u8>> {
-            let mut t = Tree::read(b"<?xml version=\"1.0\"?><x></x>").map_err(err)?;
-            let mut body = Elem::new(0, &self.name("body"));
-            body.children.extend(v.into_iter().chain(page.clone()).map(Child::E));
-            t.root = root.clone();
-            t.root.children.push(Child::E(body));
-            t.mend(KNOWN);
-            Ok(t.write())
-        };
-        let text = whole(c.0.clone())?;
         let part = self.part.clone();
-        q.set(&part, text.clone());
-        let mut parts = Parts { q, from, later };
+        let text = Text { clip: c.clone(), part: part.clone(), root, body: Elem::new(0, &self.name("body")), page };
+        let mut parts = Parts { q, from, later, text: Some(text) };
         let mut shown = None;
         if !boxes.is_empty() {
             let mut q = parts.whole()?;
             // Read again: what is changed here has nothing to do with the document.
-            let mut t = Tree::read(&text).map_err(err)?;
+            let mut t = Tree::read(&q.part(&part).map_err(err)?).map_err(err)?;
             let mut root = std::mem::replace(&mut t.root, Elem::new(0, "x"));
             let mut v = vec![];
             drawings_mut(&mut root, &mut v);
@@ -330,7 +359,7 @@ impl Editor {
             q.set(&part, t.write());
             shown = Document::from_package(&mut q).ok();
         }
-        Ok(Carried { parts: Some(parts), size: size + text.len(), shown })
+        Ok(Carried { parts: Some(parts), size, shown })
     }
     /// `name` with the prefix of the elements of Word.
     fn name(&self, name: &str) -> String {
@@ -384,12 +413,17 @@ impl Editor {
         (0..k).rev().find_map(|k| root.at_path(&c[..k]).filter(|x| x.is("p"))).map(|x| x.id).filter(|p| self.exists(TextPos { p: *p, i: 0 }))
     }
     /// Pastes what another document, or another window, gave as the parts of [`Carried`]. `partial`: what was
-    /// copied stops inside its last paragraph. Also says whether something could not come.
-    pub fn paste_carried(&mut self, sel: Selection, mut q: Package, partial: bool) -> R<(Selection, Vec<u32>, bool)> {
+    /// copied stops inside its last paragraph. `keep`: it looks as it did there, and not with the theme and the
+    /// styles of here. Also says whether something could not come.
+    pub fn paste_carried(&mut self, sel: Selection, mut q: Package, partial: bool, keep: bool) -> R<(Selection, Vec<u32>, bool)> {
         let main = q.primary().map_err(err)?;
         // It comes from outside, and is going to be written.
         if !Tree::read(&q.part(&main).map_err(err)?).map_err(err)?.can_go_inside() {
             return Err("lo copiado no se puede leer".into());
+        }
+        if keep {
+            let (here, target) = self.looks_here(sel.0.p);
+            super::keep_look::keep(&mut q, &here, &target)?;
         }
         let p = compare::run(self.snapshot(), q, Task::Insert)?;
         let lost = p.report.lost > 0;
@@ -514,7 +548,7 @@ mod tests {
             assert_eq!(v.len(), 3);
             let was: Vec<String> = v.iter().map(|x| said(&mut e, x.0)).collect();
             assert!(was[0].contains("srcRect") && was[1].contains("inside"));
-            let c = e.copy_objects(&v).unwrap();
+            let c = Arc::new(e.copy_objects(&v).unwrap());
             let w = e.carry(&c, &v).unwrap();
             assert_eq!(w.shown.unwrap().sections[0].blocks.len(), 1);
             let mut parts = w.parts.unwrap().whole().unwrap();
@@ -534,7 +568,7 @@ mod tests {
             // In another one, that has other pictures and says nothing of shapes.
             let mut o = open(&doc(&[p(&r("other")), p(&picture(5))].concat(), b"\x89PNG another"));
             o.doc.track_changes = tracked;
-            let (_, ids, lost) = o.paste_carried(end(&o), parts.fork().unwrap(), true).unwrap();
+            let (_, ids, lost) = o.paste_carried(end(&o), parts.fork().unwrap(), true, false).unwrap();
             assert!(!lost);
             let now: Vec<String> = ids.iter().map(|x| said(&mut o, *x)).collect();
             assert_eq!(now, was);
@@ -542,13 +576,111 @@ mod tests {
             assert_eq!((all(&o).len(), numbers(&o)), (4, 4));
             assert!(o.image_data(all(&o)[1]).unwrap().0 == PNG);
             let s = end(&o);
-            o.paste_carried(s, Package::from_bytes(parts.write().unwrap()).unwrap(), true).unwrap();
+            o.paste_carried(s, Package::from_bytes(parts.write().unwrap()).unwrap(), true, false).unwrap();
             // The picture is not kept twice.
             assert_eq!(o.q.names().filter(|n| n.contains("media/")).count(), 2);
             assert_eq!(numbers(&o), 7);
             o.undo(false);
             assert_eq!(all(&o).len(), 4);
         }
+    }
+    #[test]
+    fn a_gradient_is_put_and_taken_away() {
+        use ooxml::shade::Gradient;
+        const G: &str = "linear 90 0:FF0000 1:0000FF";
+        let e = &mut open(&doc(&[p(&r("one")), p(&r("two")), p(&r("three"))].concat(), PNG));
+        let own = e.bytes().unwrap();
+        let line = |e: &Editor, i: usize| {
+            let Block::Paragraph(p) = &e.doc.sections[0].blocks[i] else { panic!() };
+            (TextPos { p: p.id, i: 0 }, TextPos { p: p.id, i: 3 })
+        };
+        let put = |g: Option<&str>| paragraph::ParaChange { gradient: Some(g.and_then(Gradient::from_word).map(Arc::new)), ..Default::default() };
+        let g = Some(G.to_string());
+        e.paragraph_format(line(e, 0), &put(Some(G)), None).unwrap();
+        assert_eq!(gradients(e), [g.clone(), None, None]);
+        assert_eq!(e.paragraph(e.start().p).unwrap().prop.background, Some(0x800080), "what Word sees");
+        // The brush takes it to another paragraph, whole or in part.
+        let b = e.pick_format(line(e, 0)).unwrap();
+        let whole = (line(e, 2).0, TextPos { i: 5, ..line(e, 2).0 });
+        e.brush(whole, &b).unwrap();
+        assert_eq!(gradients(e), [g.clone(), None, g.clone()]);
+        testdir::package::check("gradients", &e.bytes().unwrap());
+        assert_eq!(gradients(&open(&e.bytes().unwrap())), [g.clone(), None, g.clone()]);
+        // Outside.
+        let page = crate::export::html(&e.doc, "x");
+        assert_eq!(page.matches("background-color:#800080;background-image:linear-gradient(180deg, #FF0000 0%, #0000FF 100%)").count(), 2, "{page}");
+        assert!(crate::rtf::rtf(&e.doc).contains("\\red128\\green0\\blue128"));
+        // Without it, the colour that was below stays.
+        e.paragraph_format(line(e, 0), &put(None), None).unwrap();
+        assert_eq!((gradients(e), e.paragraph(e.start().p).unwrap().prop.background), (vec![None, None, g], Some(0x800080)));
+        for _ in 0..3 {
+            e.undo(false).unwrap();
+        }
+        // Once saved with it, the document goes on saying that others may skip what is ours.
+        let said = [&format!(" xmlns:ro=\"{}\"", ooxml::chart::ODF_URI), " mc:Ignorable=\"ro\"", " xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\""];
+        let parts = |b: &[u8]| testdir::package::parts(b).unwrap().into_iter().map(|(n, b)| (n, said.iter().fold(String::from_utf8_lossy(&b).into_owned(), |t, s| t.replace(s, "")))).collect::<Vec<_>>();
+        for (a, b) in parts(&e.bytes().unwrap()).into_iter().zip(parts(&own)) {
+            assert_eq!(a, b);
+        }
+    }
+    /// The gradient behind each paragraph, as it is written.
+    fn gradients(e: &Editor) -> Vec<Option<String>> {
+        e.doc.sections[0].blocks.iter().filter_map(|b| if let Block::Paragraph(p) = b { Some(p.prop.gradient.as_ref().map(|g| g.word())) } else { None }).collect()
+    }
+    #[test]
+    fn a_gradient_goes_with_its_paragraph() {
+        const G: &str = "linear 90 0:FF0000 1:0000FF";
+        let shaded = |t: &str| p(t).replacen("<w:p>", &format!("<w:p><w:pPr><w:shd xmlns:ro=\"{}\" w:val=\"clear\" w:color=\"auto\" w:fill=\"800080\" ro:gradient=\"{G}\"/></w:pPr>", ooxml::chart::ODF_URI), 1);
+        let (g, no) = (Some(G.to_string()), None);
+        let e = &mut open(&doc(&[shaded(&[r("abcd"), shape(1)].concat()), p(&r("plain"))].concat(), PNG));
+        assert_eq!(gradients(e), [g.clone(), no.clone()]);
+        let start = e.start();
+        // In two, and one again.
+        let at = TextPos { p: start.p, i: 2 };
+        let s = e.split((at, at)).unwrap();
+        assert_eq!(gradients(e), [g.clone(), g.clone(), no.clone()]);
+        e.delete_forward(s.1, -1, false).unwrap();
+        assert_eq!(gradients(e), [g.clone(), no.clone()]);
+        // The next one takes the look of the one it joins.
+        let last = e.final_().p;
+        e.delete_forward(TextPos { p: last, i: 0 }, -1, false).unwrap();
+        assert_eq!(gradients(e), [g.clone()]);
+        for n in [2, 3, 2] {
+            e.undo(false).unwrap();
+            assert_eq!(gradients(e).len(), n);
+            assert!(gradients(e).iter().take(n - 1).all(|x| *x == g) && gradients(e)[n - 1] == no);
+        }
+        for n in [3, 2, 1] {
+            e.undo(true).unwrap();
+            assert_eq!(gradients(e).iter().filter(|x| **x == g).count(), [0, 1, 1, 2][n]);
+        }
+        e.undo(false).unwrap();
+        // Another colour is instead of it, until it is undone.
+        let s = (e.start(), e.start());
+        let plain = ParaFormat::Change(Box::new(paragraph::ParaChange { background: Some(Some(0x00FF00)), ..Default::default() }));
+        e.paragraphs_with(s, &plain).unwrap();
+        assert_eq!(gradients(e), [no.clone(), no.clone()]);
+        e.undo(false).unwrap();
+        assert_eq!(gradients(e), [g.clone(), no.clone()]);
+        // Copied here and to another document, and there undone and done again.
+        let c = Arc::new(e.copy((e.start(), e.final_())).unwrap());
+        // In an empty line: in one with text, the text that comes is of that one.
+        let s = e.split(end(e)).unwrap();
+        e.paste(s, &c).unwrap();
+        assert_eq!(gradients(e).iter().filter(|x| **x == g).count(), 2);
+        let mut parts = e.carry(&c, &[]).unwrap().parts.unwrap().whole().unwrap();
+        let mut o = open(&doc(&[p(&r("other")), p("")].concat(), b"\x89PNG another"));
+        let q = Package::from_bytes(parts.write().unwrap()).unwrap();
+        o.paste_carried(end(&o), q, false, false).unwrap();
+        assert!(gradients(&o).contains(&g));
+        let there = gradients(&o);
+        o.undo(false).unwrap();
+        assert!(!gradients(&o).contains(&g));
+        o.undo(true).unwrap();
+        assert_eq!(gradients(&o), there);
+        let b = o.bytes().unwrap();
+        testdir::package::check("a gradient from another document", &b);
+        assert_eq!(gradients(&open(&b)), there);
     }
     #[test]
     fn keep_the_place_among_them() {
@@ -596,12 +728,12 @@ mod tests {
     fn what_comes_from_outside() {
         let e = &mut open(&doc(&p(&picture(1)), PNG));
         let v = chosen(e);
-        let c = e.copy_objects(&v).unwrap();
+        let c = Arc::new(e.copy_objects(&v).unwrap());
         let b = e.carry(&c, &[]).unwrap().parts.unwrap().whole().unwrap().write().unwrap();
         let before = e.bytes().unwrap();
         for n in (0..b.len()).step_by(97) {
             if let Ok(q) = Package::from_bytes(b[..n].to_vec()) {
-                let _ = e.paste_carried(end(e), q, true);
+                let _ = e.paste_carried(end(e), q, true, false);
             }
         }
         assert!(e.bytes().unwrap() == before);

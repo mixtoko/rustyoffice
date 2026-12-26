@@ -19,6 +19,18 @@ const EXTENDED: &str = "http://schemas.microsoft.com/office/2011/relationships/c
 /// Relationships of a part: type and target.
 pub(super) type Rels = Vec<(&'static str, String)>;
 
+/// The phonetic guide of the field that begins at `k`, and where it ends.
+fn ruby_field(text: &[u16], k: usize) -> Option<(ooxml::ruby::Eq, usize)> {
+    let s = &text[k + 1..text.len().min(k + 1000)];
+    let n = s.iter().position(|c| matches!(c, 0x13..=0x15))?;
+    // With the separator, if it has one, the result is empty.
+    let end = n + s[n..].iter().position(|c| *c == 0x15)?;
+    if s[n] == 0x13 || s[n..end].len() > 1 {
+        return None;
+    }
+    let i = String::from_utf16_lossy(&s[..n]);
+    Some((ooxml::ruby::Eq::read(&i)?, k + end + 2))
+}
 pub(super) struct Writer<'d, 'a> {
     pub(super) d: &'d Doc<'a>,
     ids: Vec<String>,
@@ -34,6 +46,8 @@ pub(super) struct Writer<'d, 'a> {
     pub(super) warnings: Vec<String>,
     /// State of the open fields: has the separator already been passed?
     pub(super) fields: Vec<bool>,
+    /// Where the field with a phonetic guide that has already been written ends.
+    guided: u32,
 }
 
 pub fn docx(d: &Doc) -> ConvResult {
@@ -49,6 +63,7 @@ pub fn docx(d: &Doc) -> ConvResult {
         drawings: 0,
         warnings: d.warnings.clone(),
         fields: vec![],
+        guided: 0,
     };
     for (k, notes) in d.notes.iter().enumerate() {
         for (i, (cp, _)) in notes.iter().enumerate() {
@@ -189,7 +204,7 @@ pub fn docx(d: &Doc) -> ConvResult {
     z.set("word/document.xml", body.as_bytes())?;
     put_rels(&mut z, "word/_rels/document.xml.rels", &rels)?;
     z.set("word/styles.xml", styles(&e).as_bytes())?;
-    z.set("word/settings.xml", format!("{HEADER}<w:settings {W}><w:defaultTabStop w:val=\"{}\"/>{}<w:compat>{}<w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"{}\"/></w:compat></w:settings>", d.tab, if d.even_pages { "<w:evenAndOddHeaders/>" } else { "" }, if d.add_spacing { "<w:doNotUseHTMLParagraphAutoSpacing/>" } else { "" }, if d.fib.version >= 0x112 { 12 } else { 11 }).as_bytes())?;
+    z.set("word/settings.xml", format!("{HEADER}<w:settings {W}><w:defaultTabStop w:val=\"{}\"/>{}<w:compat>{}{}<w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"{}\"/></w:compat></w:settings>", d.tab, if d.even_pages { "<w:evenAndOddHeaders/>" } else { "" }, if d.grid_in_tables { "<w:adjustLineHeightInTable/>" } else { "" }, if d.add_spacing { "<w:doNotUseHTMLParagraphAutoSpacing/>" } else { "" }, if d.fib.version >= 0x112 { 12 } else { 11 }).as_bytes())?;
     for (n, b) in &e.media {
         z.set(&format!("word/media/{n}"), b)?;
     }
@@ -429,6 +444,9 @@ fn ppr2(o: &mut String, p: &ParaProps) {
         }
         o.push_str("</w:tabs>");
     }
+    if p.grid == Some(false) {
+        o.push_str("<w:snapToGrid w:val=\"0\"/>");
+    }
     if p.before.is_some() || p.after.is_some() || p.line.is_some() {
         o.push_str("<w:spacing");
         if let Some(a) = p.before {
@@ -472,7 +490,11 @@ fn ppr2(o: &mut String, p: &ParaProps) {
             1 => "center",
             2 => "right",
             3 => "both",
-            4 | 5 | 7 | 8 | 9 => "distribute",
+            4 => "distribute",
+            9 => "thaiDistribute",
+            5 => "mediumKashida",
+            7 => "highKashida",
+            8 => "lowKashida",
             _ => "left",
         };
         let _ = write!(o, "<w:jc w:val=\"{j}\"/>");
@@ -522,6 +544,9 @@ fn sect_pr(s: &Sec, areas: &[Option<String>; 6], even_pages: bool) -> String {
     }
     if let Some(v) = ["top", "center", "both", "bottom"].get(s.vertical as usize).filter(|_| s.vertical > 0) {
         let _ = write!(o, "<w:vAlign w:val=\"{v}\"/>");
+    }
+    if s.on_grid && s.grid > 0 {
+        let _ = write!(o, "<w:docGrid w:type=\"lines\" w:linePitch=\"{}\"/>", s.grid);
     }
     o.push_str("</w:sectPr>");
     o
@@ -698,7 +723,17 @@ impl Writer<'_, '_> {
             let instr = |s: &Writer| s.fields.last() == Some(&false);
             for k in cp..end {
                 let ch = d.text[k as usize];
+                if k < self.guided {
+                    continue;
+                }
                 match ch {
+                    0x13 if !instr(self) && ruby_field(&d.text, k as usize).is_some() => {
+                        opener(x, &mut t);
+                        if let Some((q, n)) = ruby_field(&d.text, k as usize) {
+                            let _ = write!(x, "<w:r>{rpr}{}</w:r>", q.word(&rpr));
+                            self.guided = n as u32;
+                        }
+                    }
                     0x13 => {
                         opener(x, &mut t);
                         open_ins(x, &mut ins);
@@ -840,6 +875,22 @@ impl Writer<'_, '_> {
     }
 
     fn table(&mut self, o: &mut String, t: Table, nested: bool) {
+        // Rows with another place are of another table.
+        let mut now = Table::default();
+        for r in t.rows {
+            if let Some(last) = now.rows.last().filter(|l| !l.1.placed.same_table(&r.1.placed)) {
+                // Two with a place of their own are never one.
+                let apart = !(last.1.placed.is_placed() && r.1.placed.is_placed());
+                self.one_table(o, std::mem::take(&mut now), nested);
+                if apart {
+                    o.push_str("<w:p/>");
+                }
+            }
+            now.rows.push(r);
+        }
+        self.one_table(o, now, nested);
+    }
+    fn one_table(&mut self, o: &mut String, t: Table, nested: bool) {
         if t.rows.is_empty() {
             return;
         }
@@ -848,12 +899,15 @@ impl Writer<'_, '_> {
         grid.light_sort();
         grid.dedup();
         let first_line = &t.rows[0].1;
-        o.push_str("<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/>");
+        let pad = |k: usize| first_line.pads[k].map(|v| v.min(2000) as i32);
+        let margin = pad(1).unwrap_or(first_line.margin.unwrap_or(108).clamp(0, 2000) as i32);
+        o.push_str("<w:tbl><w:tblPr>");
+        // It is that of the edge, and in the document that is made, that of the letters.
+        first_line.placed.write(o, margin);
+        o.push_str("<w:tblW w:w=\"0\" w:type=\"auto\"/>");
         if let Some(j) = first_line.alignment.filter(|j| *j == 1 || *j == 2) {
             let _ = write!(o, "<w:jc w:val=\"{}\"/>", if j == 1 { "center" } else { "right" });
         }
-        let pad = |k: usize| first_line.pads[k].map(|v| v.min(2000) as i32);
-        let margin = pad(1).unwrap_or(first_line.margin.unwrap_or(108).clamp(0, 2000) as i32);
         let right = pad(3).unwrap_or(margin);
         let (above, below) = (pad(0).unwrap_or(0), pad(2).unwrap_or(0));
         if let Some(&x) = first_line.cell_borders.first() {

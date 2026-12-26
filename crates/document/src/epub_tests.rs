@@ -73,12 +73,12 @@ fn sample() -> Document {
     let mut s = Section::default();
     let mut bullet = Paragraph { chunks: vec![run("uno", |_| {})], ..Default::default() };
     bullet.prop.num = Some((1, 0));
-    bullet.mark = Some(Mark { text: "•".into(), number: (0, 0), prop: Arc::default(), align: Align::Left, tab: true, space: false });
+    bullet.mark = Some(Mark { picture: None, text: "•".into(), number: (0, 0), prop: Arc::default(), align: Align::Left, tab: true, space: false });
     let mut nested = bullet.clone();
     nested.prop.num = Some((1, 1));
     nested.chunks = vec![run("dos", |_| {})];
     let cell = |t: &str| Cell { columns: 1, union: UnionV::No, blocks: vec![text(t)], background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None, turn: 0 };
-    let table = Table { grid: vec![100., 100.], rows: vec![Row { cells: vec![cell("A"), cell("B")], header: true, ..Default::default() }, Row { cells: vec![cell("1"), cell("2 & 3")], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] };
+    let table = Table { grid: vec![100., 100.], rows: vec![Row { cells: vec![cell("A"), cell("B")], header: true, ..Default::default() }, Row { cells: vec![cell("1"), cell("2 & 3")], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2], float: None };
     let mut centred = Paragraph { chunks: vec![run("Normal ", |_| {}), run("negrita", |c| c.bold = true), run(" roja", |c| c.color = Some(0xFF0000)), Run { prop: Arc::default(), content: RunContent::Note(0) }], ..Default::default() };
     centred.prop.align = Align::Center;
     centred.prop.style = "Cita".into();
@@ -217,7 +217,7 @@ fn numbered_headings_keep_their_number() {
     let heading = |t: &str, mark: &str| {
         let Block::Paragraph(mut p) = para("Heading1", Some(0), vec![run(t, |_| {})]) else { unreachable!() };
         p.prop.num = Some((1, 0));
-        p.mark = Some(Mark { text: mark.into(), number: (0, 0), prop: Arc::default(), align: Align::Left, tab: true, space: false });
+        p.mark = Some(Mark { picture: None, text: mark.into(), number: (0, 0), prop: Arc::default(), align: Align::Left, tab: true, space: false });
         Block::Paragraph(p)
     };
     d.sections.push(Section { blocks: vec![heading("One", "1."), heading("Two", "2."), heading("Three", " ")], ..Default::default() });

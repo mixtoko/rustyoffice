@@ -188,10 +188,24 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     for (i, f) in p.fonts.iter().enumerate() {
         s.binary(&format!("ppt/fonts/font{}.fntdata", i + 1), &fontfile::to_eot(&f.data, &f.family, f.bold, f.italic))?;
     }
+    let styles = |ext: String, rels: &mut Rels| {
+        // From this part, the pictures are in another place.
+        let media: Vec<String> = media.iter().map(|m| m.strip_prefix("../").unwrap_or(m).to_string()).collect();
+        let mut ctx = Ctx::new(std::mem::take(rels), &media);
+        ctx.theme.colors = p.masters.first().and_then(|m| m.colors).unwrap_or(THEME.map(|t| t.2));
+        let ext = super::object_styles::with_ext(ext, &p.object_styles, |f| {
+            let mut x = Xml(String::new(), p.lang, None);
+            shape(&mut x, f, &mut ctx, Role::Normal);
+            x.0
+        });
+        *rels = ctx.rels;
+        ext
+    };
+    let ext = styles(super::extras::with_marks(super::extras::layers_ext(&p.layers, p.scale), [p.font_lines, p.greatest_gap, p.from_odf]), &mut pres_rels);
     let fonts = super::embedded::to_pptx(&p.fonts, |i| pres_rels.set("font", &format!("fonts/font{}.fntdata", i + 1), false));
     let x = format!(
         "{HEADER}<p:presentation {NS} saveSubsetFonts=\"1\"{}><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{notes_ids}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"{nw}\" cy=\"{nh}\"/>{fonts}{}<p:defaultTextStyle>{}</p:defaultTextStyle>{}</p:presentation>",
-        p.first.map_or(String::new(), |n| format!(" firstSlideNum=\"{n}\"")), p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, sections(p, super::guides::with_ext(super::extras::with_margins(super::extras::with_marks(super::extras::layers_ext(&p.layers, p.scale), [p.font_lines, p.greatest_gap, p.from_odf]), p.margins), &p.guides))
+        p.first.map_or(String::new(), |n| format!(" firstSlideNum=\"{n}\"")), p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, sections(p, super::guides::with_ext(super::extras::with_margins(ext, p.margins), &p.guides))
     );
     s.part("ppt/presentation.xml", Some(&format!("{CT}.presentation.main+xml")), &x)?;
     s.part("ppt/_rels/presentation.xml.rels", None, &pres_rels.xml())?;
@@ -531,12 +545,18 @@ fn slide(l: &Slide, d: usize, ctx: &mut Ctx, p: &Pres) -> String {
         let adv = if t.no_click { " advClick=\"0\"" } else { "" }.to_string() + &t.auto_ms.map(|a| format!(" advTm=\"{a}\"")).unwrap_or_default();
         let attrs: String = t.attrs.iter().map(|(k, v)| format!(" {k}=\"{}\"", super::dom::xml_escape(v))).collect();
         let effect = if t.name.is_empty() { String::new() } else { format!("<p:{}{attrs}/>", t.name) };
-        let sound = t.sound.as_ref().map(|(m, name)| format!("<p:sndAc><p:stSnd><p:snd r:embed=\"{}\" name=\"{}\"/></p:stSnd></p:sndAc>", ctx.sound(*m), super::dom::xml_escape(name))).unwrap_or_default();
+        let sound = t.sound.as_ref().map(|(m, name)| format!("<p:sndAc><p:stSnd{}><p:snd r:embed=\"{}\" name=\"{}\"/></p:stSnd></p:sndAc>", if t.sound_loops { " loop=\"1\"" } else { "" }, ctx.sound(*m), super::dom::xml_escape(name))).unwrap_or_default();
         let later = t.smil.as_ref().and_then(|s| super::LATER.iter().find(|l| (l.2, l.3, l.4) == (&*s[0], &*s[1], &*s[3])));
         let kept = t.smil.as_ref().map(|s| super::extras::ext(&format!(" smil=\"{}\"", super::dom::xml_escape(&s.join("|"))))).unwrap_or_default();
         let body = format!("{adv}>{effect}{sound}{kept}</p:transition>");
         // PowerPoint 2007 only knows three lengths; the exact one goes in an alternative.
+        if t.name == "morph" {
+            // Of 2016: who does not know it sees a fade.
+            let dur = t.dur_ms.map(|d| format!(" p14:dur=\"{d}\"")).unwrap_or_default();
+            let _ = write!(x.0, "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p159=\"http://schemas.microsoft.com/office/powerpoint/2015/09/main\" Requires=\"p159\"><p:transition xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\"{speed}{dur}{adv}><p159:morph{attrs}/>{sound}</p:transition></mc:Choice><mc:Fallback><p:transition{speed}{adv}><p:fade/>{sound}</p:transition></mc:Fallback></mc:AlternateContent>");
+        }
         match t.dur_ms.filter(|d| !t.name.is_empty() && !matches!(d, 500 | 750 | 1000)) {
+            _ if t.name == "morph" => {}
             d if later.is_some() => {
                 let (name, attrs, ..) = later.unwrap();
                 let (pre, year) = if name.starts_with("p15") { ("p15", 2012) } else { ("p14", 2010) };
@@ -553,6 +573,7 @@ fn slide(l: &Slide, d: usize, ctx: &mut Ctx, p: &Pres) -> String {
     let texts = std::mem::take(&mut ctx.texts);
     x.0 += &super::animations::to_pptx(&l.animations, &clips, (&ids, &texts), &mut |m| ctx.sound(m));
     ctx.ids = ids;
+    x.0 += &l.transition.as_ref().map_or(String::new(), |t| super::media::clicks_ext(&t.clicks));
     x.raw("</p:sld>");
     x.0
 }
@@ -653,10 +674,9 @@ fn xfrm(x: &mut Xml, c: &Rect, tag: &str) {
 fn srgb(x: &mut Xml, c: &Color) {
     if c.auto {
         let _ = write!(x.0, "<a:sysClr val=\"{}\" lastClr=\"{:06X}\"/>", if c.rgb == 0 { "windowText" } else { "window" }, c.rgb & 0xFFFFFF);
-    } else if c.alpha < 1. {
-        let _ = write!(x.0, "<a:srgbClr val=\"{:06X}\"><a:alpha val=\"{}\"/></a:srgbClr>", c.rgb & 0xFFFFFF, (c.alpha * 100_000.).round() as i64);
     } else {
-        let _ = write!(x.0, "<a:srgbClr val=\"{:06X}\"/>", c.rgb & 0xFFFFFF);
+        let see = if c.alpha < 1. { format!("<a:alpha val=\"{}\"/>", (c.alpha * 100_000.).round() as i64) } else { String::new() };
+        x.raw(&ooxml::theme::picked::dml("a:", c.rgb, &see));
     }
 }
 
@@ -725,6 +745,8 @@ fn line(x: &mut Xml, l: &Line, tag: &str) {
     x.raw("</a:solidFill>");
     if let Some(d) = DASHES.iter().find(|d| d.0 == l.dash) {
         let _ = write!(x.0, "<a:prstDash val=\"{}\"/>", d.1);
+    } else if let DashStyle::Own(a, b) = l.dash {
+        x.raw(&ooxml::dash::own_xml("a", (a, b)));
     }
     match l.join {
         Some(2) => x.raw("<a:miter lim=\"800000\"/>"),
@@ -882,14 +904,14 @@ fn as_it_is(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
     let mut cnv = cnv;
     if let (Some(c), Kind::Image { .. }) = (&f.clip, &f.kind) {
         if c.play != Default::default() {
-            ctx.clips.extend(id.parse().ok().map(|id| (id, *c)));
+            ctx.clips.extend(id.parse().ok().map(|id| (id, (**c).clone())));
         }
         let d = ctx.media.get(c.middle).cloned().unwrap_or_default();
         let link = ctx.rels.set(if c.video { "video" } else { "audio" }, &d, false);
         let media = ctx.rels.set(super::media::REL_MEDIA, &d, false);
         // One extLst: the carried ODF attributes go next to the media's own extension.
         let carried = ext.strip_prefix("<p:extLst>").and_then(|e| e.strip_suffix("</p:extLst>")).unwrap_or("");
-        nvpr = format!("<p:nvPr>{}</p:nvPr>", super::media::pptx_nvpr(c, &link, &media).replacen("</p:extLst>", &format!("{carried}</p:extLst>"), 1));
+        nvpr = format!("<p:nvPr>{}</p:nvPr>", super::media::pptx_nvpr(c, &link, &media, &mut |i, kind| ctx.rels.set(kind, ctx.media.get(i).map_or("", |m| m.as_str()), false)).replacen("</p:extLst>", &format!("{carried}</p:extLst>"), 1));
         cnv = match cnv.strip_suffix("</p:cNvPr>").and_then(|c| c.split_once('>')) {
             // Before the extensions.
             Some((tag, inside)) => format!("{tag}>{}{inside}</p:cNvPr>", super::media::PPTX_CLICK),
@@ -1225,7 +1247,8 @@ fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, of: &Paragraph, def: Option<&Char>
                 x.raw(&t.pptx());
             }
             let begin = if *start > 1 { format!(" startAt=\"{start}\"") } else { String::new() };
-            let _ = write!(x.0, "<a:buAutoNum type=\"{}\"{begin}/>", super::dom::xml_escape(kind));
+            // A number is in the letters of its text, and not in the font of the bullets of its level.
+            let _ = write!(x.0, "<a:buFontTx/><a:buAutoNum type=\"{}\"{begin}/>", super::dom::xml_escape(kind));
         }
         None => {}
     }
@@ -1323,7 +1346,7 @@ fn rpr(x: &mut Xml, tag: &str, l: &Char, ctx: Option<&mut Ctx>) {
         x.raw("<a:effectLst>");
         x.raw(glow.as_deref().unwrap_or(""));
         if l.shadow == Some(true) {
-            x.raw("<a:outerShdw blurRad=\"38100\" dist=\"38100\" dir=\"2700000\" algn=\"tl\"><a:srgbClr val=\"000000\"><a:alpha val=\"43000\"/></a:srgbClr></a:outerShdw>");
+            x.raw(ooxml::letter_fx::SHADOW);
         }
         x.raw("</a:effectLst>");
     }

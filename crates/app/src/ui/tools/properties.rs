@@ -173,6 +173,7 @@ pub(in crate::ui) fn without_people(b: Vec<u8>, always: bool, who: &mut Option<L
             (w.by_file && new.is_some(), "los nombres de sus autores: el propio archivo pide quitarlos al guardar"),
             (w.people.failed, crate::formats::STILL_THERE),
             (w.people.unseen, crate::formats::UNSEEN),
+            (w.people.paths, crate::formats::PATHS),
         ];
         for (_, t) in told.into_iter().filter(|t| t.0) {
             if !warnings.iter().any(|w| w == t) {
@@ -318,6 +319,7 @@ impl App {
                 data.push(trf!("Cambios registrados, con su autor y lo que había antes: {}", n));
             }
         }
+        self.as_printed();
         let stats = match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Word(v)) => {
                 let pages = if v.pages.len() == 1 { crate::lang::tr("1 página").to_string() } else { trf!("{} páginas", v.pages.len()) };

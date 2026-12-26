@@ -213,7 +213,7 @@ fn steps(px: f32, u: Units) -> (f32, usize) {
 impl App {
     /// Takes the room of the rulers from the document.
     pub(super) fn reserve_ruler(&mut self) {
-        if !self.writer_layout.ruler.on() {
+        if !self.writer_layout.ruler.on() || self.is_web() {
             return;
         }
         let c = &mut self.content;
@@ -249,7 +249,7 @@ impl App {
             return Some((g, page, para));
         }
         let at = |v: f32| page.x + v * page.k;
-        let down = y - (self.content[1] - SIZE_R);
+        let down = y - (self.whole()[1] - SIZE_R);
         let near = |v: f32, d: f32| (at(v) - x).abs() <= d;
         let mark = para.as_ref().and_then(|(p, s)| {
             if near(p.place(*s, p.left + p.first), 5.) && down < 9. {
@@ -356,7 +356,7 @@ impl App {
     }
 
     pub(super) fn paint_ruler(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
-        if !self.writer_layout.ruler.on() {
+        if !self.writer_layout.ruler.on() || self.is_web() {
             return;
         }
         let c = self.content;
@@ -367,10 +367,11 @@ impl App {
         }
         let Some((mut page, mut para)) = self.ruled() else { return };
         let line = 1. / self.e;
-        let across = [c[0], c[1] - SIZE_R, c[2], SIZE_R];
+        let whole = self.whole();
+        let across = [c[0], whole[1] - SIZE_R, c[2], SIZE_R];
         let down = [c[0] - SIZE_R, c[1], SIZE_R, c[3]];
         o.push(Command::Rect { x: 0., y: across[1], w: aw, h: SIZE_R, color: t.bar });
-        o.push(Command::Rect { x: down[0], y: down[1], w: SIZE_R, h: down[3], color: t.bar });
+        o.push(Command::Rect { x: down[0], y: whole[1], w: SIZE_R, h: whole[3], color: t.bar });
         // What is dragged is drawn where it will be.
         let mut guide = None;
         if let Some(d) = &self.writer_layout.ruler.drag {

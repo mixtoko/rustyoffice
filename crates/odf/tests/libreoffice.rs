@@ -326,8 +326,8 @@ fn sections_and_notes_through_libreoffice() {
     e.insert_note(first, false).unwrap();
     let rules = NoteNumbering { format: "lowerLetter".into(), start: 1, restart: NoteRestart::Page, place: NotePlace::Beneath };
     e.set_note_numbering(first, false, &rules).unwrap();
-    e.insert_named_section(on(third), &NamedSection { name: "Fija".into(), hidden: false, protected: true, key: None, look: None }).unwrap();
-    e.insert_named_section(on(second), &NamedSection { name: "Oculta".into(), hidden: true, protected: false, key: None, look: None }).unwrap();
+    e.insert_named_section(on(third), &NamedSection { name: "Fija".into(), hidden: false, protected: true, ..Default::default() }).unwrap();
+    e.insert_named_section(on(second), &NamedSection { name: "Oculta".into(), hidden: true, protected: false, ..Default::default() }).unwrap();
     let sections = e.named_sections();
     let docx = dir.join("a.docx");
     std::fs::write(&docx, e.bytes().unwrap()).unwrap();

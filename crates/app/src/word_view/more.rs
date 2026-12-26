@@ -104,17 +104,32 @@ fn count_paragraph(p: &Paragraph) -> Count {
     n
 }
 
+/// The cells of a table with the number of their text, if they have one.
+fn cells(t: &document::Table) -> Option<impl Iterator<Item = (u64, &document::Cell)>> {
+    let known = t.rows.iter().all(|r| r.texts.len() == r.cells.len());
+    known.then(|| t.rows.iter().flat_map(|r| r.texts.iter().map(|t| t.number()).zip(&r.cells)))
+}
 /// Count of the document body: per paragraph, so only the one that changes is redone.
 #[derive(Default)]
 pub struct WordCounts {
     by: HashMap<u32, Count>,
     total: Option<Count>,
+    /// The last table something was written in, and what each cell had.
+    cells: Option<((usize, usize), Vec<(u64, Count)>)>,
     sel: Option<((TextPos, TextPos), Count)>,
 }
 impl WordCounts {
     /// Records what changed; whatever is unknown is counted again when asked for.
     pub fn change(&mut self, c: Change, d: &Document) {
         self.sel = None;
+        if let Change::Paragraph(s, b) | Change::Block(s, b) = c {
+            if self.change_cells(s, b, d) {
+                return;
+            }
+        }
+        if !matches!(c, Change::Nothing | Change::Comments | Change::Story) {
+            self.cells = None;
+        }
         match c {
             Change::Nothing | Change::Comments | Change::Story => {}
             Change::Paragraph(s, b) => {
@@ -131,6 +146,9 @@ impl WordCounts {
                         self.total = None;
                     }
                 });
+                if let (Block::Table(t), Some(_)) = (block, self.total) {
+                    self.cells = cells(t).map(|v| ((s, b), v.map(|(n, c)| (n, self.of_cell(c))).collect()));
+                }
             }
             // The first half keeps the paragraph's id; the second is new.
             Change::Split(s, b) => {
@@ -151,6 +169,31 @@ impl WordCounts {
             }
             Change::Block(..) | Change::Join(..) | Change::All => self.total = None,
         }
+    }
+    /// What was written is in the same table as the last time: only the cells with another text are
+    /// counted. `false` if it is not, or it has other cells.
+    fn change_cells(&mut self, s: usize, b: usize, d: &Document) -> bool {
+        let Some(Block::Table(t)) = d.sections.get(s).and_then(|x| x.blocks.get(b)) else { return false };
+        let Some(mut total) = self.total else { return false };
+        let Some((_, mut old)) = self.cells.take_if(|c| c.0 == (s, b)) else { return false };
+        let n: usize = t.rows.iter().map(|r| r.cells.len()).sum();
+        let Some(now) = cells(t).filter(|_| n == old.len()) else { return false };
+        for ((stamp, count), (new, c)) in old.iter_mut().zip(now).filter(|(a, b)| a.0 != b.0) {
+            total -= *count;
+            document::paragraphs(&c.blocks, &mut |p| {
+                self.by.insert(p.id, count_paragraph(p));
+            });
+            (*stamp, *count) = (new, self.of_cell(c));
+            total += *count;
+        }
+        (self.total, self.cells) = (Some(total), Some(((s, b), old)));
+        true
+    }
+    /// What a cell has, all its paragraphs already counted.
+    fn of_cell(&self, c: &document::Cell) -> Count {
+        let mut n = Count::default();
+        document::paragraphs(&c.blocks, &mut |p| n += self.by.get(&p.id).copied().unwrap_or_default());
+        n
     }
     fn total(&mut self, d: &Document) -> Count {
         if let Some(t) = self.total {
@@ -222,6 +265,12 @@ impl WordView {
         self.set_sel(s);
     }
 
+    /// The drawing in the line of the text that is all there is in the selection.
+    pub fn lone_object(&self) -> Option<u32> {
+        let (a, b) = self.selection().ok().filter(|_| !self.has_ranges())?;
+        let one = a.p == b.p && a.i.abs_diff(b.i) == 1;
+        self.editor().filter(|_| one)?.object_at(document::edit::TextPos { i: a.i.min(b.i), ..a })
+    }
     /// The selection as blocks, to give it as HTML when another program asks for it.
     pub fn selection_excerpt(&self) -> Option<document::edit::Excerpt> {
         let s = self.selection().ok().filter(|s| s.0 != s.1)?;
@@ -253,6 +302,7 @@ impl WordView {
         let (total, selected) = self.counts()?;
         // What is only deleted text counts nothing.
         Some(match selected.filter(|c| c.words + c.letters > 0) {
+            Some(c) if c.letters == 1 => trf!("{} y 1 carácter elegidos, de {}", words(c.words), words(total.words)),
             Some(c) => trf!("{} y {} caracteres elegidos, de {}", words(c.words), thousands(c.letters), words(total.words)),
             None => trf!("{}, {} caracteres", words(total.words), thousands(total.letters)),
         })
@@ -330,7 +380,11 @@ impl WordView {
 
     /// Comments column on the right, if any page has them.
     pub(super) fn measure_balloons(&mut self) {
-        self.extra = if !self.no_comments && self.columns() == 1 && self.pages.iter().any(|g| !g.balloons.is_empty()) { BALLOON_WIDTH } else { 0. };
+        self.measure_balloons_here();
+        self.measure_other();
+    }
+    pub(super) fn measure_balloons_here(&mut self) {
+        self.extra = if !self.no_comments && self.reading.is_none() && self.columns() == 1 && self.pages.iter().any(|g| !g.balloons.is_empty()) { BALLOON_WIDTH } else { 0. };
     }
     /// Comments of the visible pages, with their anchor on the screen.
     pub fn balloons(&self) -> Vec<BalloonView> {
@@ -532,6 +586,35 @@ mod tests {
         assert_eq!(before, Count { words: 3, letters: 13 });
         e.set_drop_cap(s, Some(document::edit::DropCapSettings { lines: 3, letters: 1, distance: 6. })).unwrap();
         assert_eq!(words(&e), before);
+    }
+    /// Whatever is written in a table, the count is that of counting everything.
+    #[test]
+    fn a_table_is_counted_by_its_cells() {
+        let mut e = document::edit::Editor::blank();
+        let at = e.start();
+        let mut s = e.insert_table((at, at), 6, 3).unwrap();
+        e.take_change();
+        let mut n = WordCounts::default();
+        n.total(&e.doc);
+        let mut kept = 0;
+        for i in 0..40 {
+            s = match i % 10 {
+                3 => e.split(s).unwrap(),
+                5 => e.undo(false).unwrap(),
+                7 => {
+                    let mut p = s.1.p;
+                    (0..4).for_each(|_| p = e.neighbor(p, 1).unwrap_or(p));
+                    let at = document::edit::TextPos { p, i: 0 };
+                    (at, at)
+                }
+                8 if i == 18 => e.insert_table(s, 2, 2).unwrap(),
+                _ => e.write(s, ["uno ", "dos", " y tres"][i % 3], &[]).unwrap(),
+            };
+            n.change(e.take_change(), &e.doc);
+            kept += (n.total.is_some() && n.cells.is_some()) as usize;
+            assert_eq!(n.total(&e.doc), WordCounts::default().total(&e.doc), "{i}");
+        }
+        assert!(kept > 15, "{kept}");
     }
     #[test]
     fn thousands_in_english() {

@@ -1,12 +1,15 @@
 //! Video and sound on slides: PowerPoint keeps them as a picture (the poster frame) with a link to
 //! the media part (`a:videoFile`/`a:audioFile` and `p14:media`). The editor leaves them as they
 //! are; this finds them, so they can be marked and played, and inserts new ones the same way.
+use super::stroke::{xf_of, Within, Xf};
 use super::*;
 use crate::animation::{self, Start};
 use crate::animation_pane as pane;
 
 /// Relationship from a clip's picture to its media part (PowerPoint 2010).
 const MEDIA_REL: &str = "http://schemas.microsoft.com/office/2007/relationships/media";
+
+const P14: &str = "http://schemas.microsoft.com/office/powerpoint/2010/main";
 
 /// Largest media part handed to a player.
 pub const MAX_MEDIA: u64 = 2 << 30;
@@ -33,6 +36,38 @@ pub struct MediaSound {
     /// The part that plays, in milliseconds.
     pub from: u32,
     pub to: Option<u32>,
+    /// What is cut out at the end, when it is not known where that is.
+    pub cut: u32,
+    /// How long it takes to come and to go, in milliseconds.
+    pub fade: (u32, u32),
+}
+
+/// What is left out of a clip and how it comes and goes, in milliseconds (`p14:trim`, `p14:fade`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MediaCut {
+    /// What is left out at its beginning and at its end.
+    pub start: u32,
+    pub end: u32,
+    pub fade: (u32, u32),
+}
+/// The two numbers of a `p14:trim` or a `p14:fade`.
+fn two(e: &Elem, a: &str, b: &str) -> (u32, u32) {
+    let ms = |k| e.attr(k).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.).clamp(0., 1e9) as u32;
+    (ms(a), ms(b))
+}
+/// What the picture `shape` says is left out of its clip.
+fn cut_of(root: &Elem, shape: u32) -> MediaCut {
+    let mut c = MediaCut::default();
+    for f in animation::every_shape(root).into_iter().filter(|f| f.is("pic") && f.id == shape) {
+        f.child("nvPicPr").into_iter().for_each(|n| n.walk(&mut |e| {
+            if e.is("trim") {
+                (c.start, c.end) = two(e, "st", "end");
+            } else if e.is("fade") {
+                c.fade = two(e, "in", "out");
+            }
+        }));
+    }
+    c
 }
 
 /// When a clip starts in the show.
@@ -85,7 +120,7 @@ fn play_of(root: &Elem, spid: &str) -> MediaPlay {
     }
 }
 /// Writes how the clip `spid` plays, changing only what is different.
-fn set_play(a: &mut Tree, spid: &str, video: bool, p: &MediaPlay, length: u32) -> R<()> {
+pub(super) fn set_play(a: &mut Tree, spid: &str, video: bool, p: &MediaPlay, length: u32) -> R<()> {
     let was = play_of(&a.root, spid);
     if was == *p {
         return Ok(());
@@ -134,8 +169,81 @@ fn set_play(a: &mut Tree, spid: &str, video: bool, p: &MediaPlay, length: u32) -
     }, length)
 }
 
-fn emu(e: Option<&Elem>, k: &str) -> f32 {
-    e.and_then(|e| e.attr(k)).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.) as f32 / EMU
+/// What is left to play of a clip that lasts so much.
+fn played(length: u32, c: &MediaCut) -> u32 {
+    length.saturating_sub(c.start).saturating_sub(c.end).max(1)
+}
+/// Whether a picture has the link to its clip that PowerPoint 2010 brought.
+fn has_media(f: &Elem) -> bool {
+    f.child("nvPicPr").and_then(|n| n.child("nvPr")).and_then(|n| n.child("extLst")).is_some_and(|l| l.elems().any(|e| e.child("media").is_some()))
+}
+/// Writes in the picture of a clip what is different; `rel` is the clip, for a picture without that link.
+fn write_cut(a: &mut Tree, shape: u32, was: &MediaCut, c: &MediaCut, rel: Option<&str>) -> R<()> {
+    let p = a.root.prefix().to_string();
+    let ext = rel.map(|r| {
+        let r = ooxml::tree::escape(r);
+        a.from_text(&format!("<{p}:ext uri=\"{{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}}\"><p14:media xmlns:p14=\"{P14}\" xmlns:r=\"{RNS}\" r:embed=\"{r}\"/></{p}:ext>"))
+    });
+    let mut news = [a.new("p14:trim"), a.new("p14:fade")].map(Some);
+    let mut list = Some(a.new(&format!("{p}:extLst")));
+    let (mut ext, mut done) = (ext, false);
+    a.root.walk_mut(&mut |f| {
+        if done || !f.is("pic") || f.id != shape {
+            return;
+        }
+        let Some(nv) = f.child_mut("nvPicPr").and_then(|n| n.child_mut("nvPr")) else { return };
+        if let Some(x) = ext.take() {
+            if nv.child("extLst").is_none() {
+                nv.children.extend(list.take().map(Child::E));
+            }
+            if let Some(l) = nv.child_mut("extLst") {
+                l.children.push(Child::E(x));
+            }
+        }
+        let Some(m) = nv.child_mut("extLst").and_then(|l| l.elems_mut().find_map(|e| e.child_mut("media"))) else { return };
+        done = true;
+        let own = m.name[..m.name.len() - m.local().len()].to_string();
+        let all = [("trim", ["st", "end"], [(was.start, c.start), (was.end, c.end)]), ("fade", ["in", "out"], [(was.fade.0, c.fade.0), (was.fade.1, c.fade.1)])];
+        for (new, (tag, names, values)) in news.iter_mut().zip(all) {
+            if values.iter().all(|v| v.0 == v.1) {
+                continue;
+            }
+            if values.iter().all(|v| v.1 == 0) {
+                m.remove(tag);
+                continue;
+            }
+            if m.child(tag).is_none() {
+                let Some(mut e) = new.take() else { continue };
+                e.name = format!("{own}{tag}").into();
+                ooxml::tree::insert(m, e, &["trim", "fade", "bmkLst", "extLst"]);
+            }
+            let Some(e) = m.child_mut(tag) else { continue };
+            for (name, (old, new)) in names.into_iter().zip(values) {
+                if old != new {
+                    if new == 0 { e.remove_attr(name) } else { e.set_attr(name, &new.to_string()) }
+                }
+            }
+        }
+    });
+    if done { Ok(()) } else { Err("no se puede".into()) }
+}
+
+/// The pictures of a slide and where each one is seen, also those inside groups.
+fn pictures(t: &Elem) -> Vec<(&Elem, Xf)> {
+    fn go<'a>(t: &'a Elem, groups: &mut Vec<Within>, v: &mut Vec<(&'a Elem, Xf)>) {
+        for f in t.elems() {
+            if f.is("pic") {
+                v.push((f, groups.iter().rfold(xf_of(f).unwrap_or_default(), |g, w| w.shows(g))));
+            } else if f.is("grpSp") {
+                groups.push(Within::of(f));
+                go(f, groups, v);
+                groups.pop();
+            }
+        }
+    }
+    let mut v = vec![];
+    go(t, &mut vec![], &mut v);
+    v
 }
 
 impl Editor {
@@ -145,7 +253,7 @@ impl Editor {
         let Ok(x) = self.xml(i) else { return vec![] };
         let Some(t) = tree_of(&x.0.root) else { return vec![] };
         let mut v = vec![];
-        for f in t.elems().filter(|f| f.is("pic")) {
+        for (f, g) in pictures(t) {
             let Some(nv) = f.child("nvPicPr").and_then(|n| n.child("nvPr")) else { continue };
             let video = nv.child("videoFile").is_some() || nv.child("quickTimeFile").is_some();
             let link = nv.elems().find(|e| e.is("videoFile") || e.is("audioFile") || e.is("quickTimeFile"));
@@ -163,11 +271,7 @@ impl Editor {
                 continue;
             }
             let Some(part) = ids.iter().filter_map(|r| rels.get(r)).find(|r| !r.external).map(|r| r.target.clone()) else { continue };
-            let xf = f.child("spPr").and_then(|s| s.child("xfrm"));
-            let (off, ext) = (xf.and_then(|x| x.child("off")), xf.and_then(|x| x.child("ext")));
-            let bbox = [emu(off, "x"), emu(off, "y"), emu(ext, "cx"), emu(ext, "cy")];
-            let turn = xf.and_then(|x| x.attr("rot")).and_then(|r| r.parse::<f32>().ok()).map_or(0., |r| r / 60_000. % 360.);
-            v.push(MediaClip { shape: f.id, bbox, part, video: video || link.is_none(), turn });
+            v.push(MediaClip { shape: f.id, bbox: [g.x, g.y, g.w, g.h], part, video: video || link.is_none(), turn: g.rot });
         }
         // Only parts inside the file: a link out of the package (or to nothing) is never a clip.
         v.retain(|c| self.q.exists(&c.part));
@@ -207,6 +311,10 @@ impl Editor {
             })
         })
     }
+    /// The part of slide `i`: what it is known by wherever it goes.
+    pub fn slide_part(&self, i: usize) -> Option<&str> {
+        self.d(i).map(|d| &*d.part)
+    }
     /// How the clip `shape` of slide `i` plays in the show.
     pub fn media_play(&mut self, i: usize, shape: u32) -> MediaPlay {
         let Ok(x) = self.xml(i) else { return Default::default() };
@@ -215,7 +323,7 @@ impl Editor {
     }
     /// How loud clip `shape` is, which part of it plays, and what it does at its end.
     pub fn media_sound(&mut self, i: usize, shape: u32) -> MediaSound {
-        let mut o = MediaSound { volume: 1., mute: false, rewind: false, from: 0, to: None };
+        let mut o = MediaSound { volume: 1., mute: false, rewind: false, from: 0, to: None, cut: 0, fade: (0, 0) };
         let Ok(x) = self.xml(i) else { return o };
         let root = &x.0.root;
         let Some(id) = animation::own_ids(root, &[shape]).into_iter().next() else { return o };
@@ -227,22 +335,15 @@ impl Editor {
             o.mute = m.attr("mute").is_some_and(|v| matches!(v.as_str(), "1" | "true"));
             o.rewind = m.child("cTn").and_then(|c| c.attr("fill")).is_some_and(|f| f == "remove");
         }
-        let (mut cut, mut part) = ((0, 0), None);
-        let Some(t) = tree_of(root) else { return o };
-        for f in t.elems().filter(|f| f.is("pic") && f.id == shape) {
-            f.child("nvPicPr").into_iter().for_each(|n| n.walk(&mut |e| {
-                if e.is("trim") {
-                    let ms = |k| e.attr(k).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.).clamp(0., 1e9) as u32;
-                    cut = (ms("st"), ms("end"));
-                }
-            }));
-        }
-        o.from = cut.0;
-        if cut.1 > 0 {
-            part = self.media(i).into_iter().find(|c| c.shape == shape).map(|c| c.part);
-        }
+        let cut = cut_of(root, shape);
+        (o.from, o.fade) = (cut.start, cut.fade);
         // What is cut at the end is counted from there.
-        o.to = part.and_then(|p| self.media_bytes(&p)).and_then(|b| super::media_length::of(&b)).map(|n| n.saturating_sub(cut.1)).filter(|t| *t > cut.0);
+        if cut.end > 0 {
+            o.to = self.media_length(i, shape).map(|n| n.saturating_sub(cut.end)).filter(|t| *t > cut.start);
+        }
+        if o.to.is_none() {
+            o.cut = cut.end;
+        }
         o
     }
     pub fn set_media_play(&mut self, i: usize, shape: u32, p: &MediaPlay) -> R<()> {
@@ -251,11 +352,56 @@ impl Editor {
             return Ok(());
         }
         // What comes after it waits this long.
-        let length = self.media_bytes(&clip.part).and_then(|b| super::media_length::of(&b)).unwrap_or(1);
+        let cut = self.media_cut(i, shape);
+        let length = self.media_length(i, shape).map_or(1, |n| played(n, &cut));
         self.make(None, |e| {
             let a = &mut e.touch(i)?.0;
             let id = animation::own_ids(&a.root, &[shape]).into_iter().next().ok_or("elige un vídeo o un sonido")?;
             set_play(a, &id, clip.video, p, length)
+        })
+    }
+    /// How long the clip `shape` lasts, all of it, in milliseconds. Not every kind of file says it.
+    pub fn media_length(&mut self, i: usize, shape: u32) -> Option<u32> {
+        let part = self.media(i).into_iter().find(|c| c.shape == shape)?.part;
+        super::media_length::of(&self.media_bytes(&part)?)
+    }
+    /// What is left out of the clip `shape`, and how it comes and goes.
+    pub fn media_cut(&mut self, i: usize, shape: u32) -> MediaCut {
+        self.xml(i).map(|x| cut_of(&x.0.root, shape)).unwrap_or_default()
+    }
+    /// Changes it. What is as it was is not written again: others are more exact than a millisecond.
+    pub fn set_media_cut(&mut self, i: usize, shape: u32, c: &MediaCut) -> R<()> {
+        const NONE: &str = "elige un vídeo o un sonido";
+        let clip = self.media(i).into_iter().find(|c| c.shape == shape).ok_or(NONE)?;
+        let was = self.media_cut(i, shape);
+        if was == *c {
+            return Ok(());
+        }
+        let length = self.media_length(i, shape).filter(|_| (was.start, was.end) != (c.start, c.end)).map(|n| played(n, c));
+        let dir = super::dir_of(&self.d(i).ok_or("no existe esa diapositiva")?.part).to_string();
+        self.make(None, |e| {
+            let (a, rels) = e.touch(i)?;
+            let mut rel = None;
+            if !animation::every_shape(&a.root).into_iter().filter(|f| f.is("pic") && f.id == shape).any(has_media) {
+                // Only the older link: what says this goes in the newer one.
+                rel = Some(add_rel(rels, &dir, MEDIA_REL, &clip.part, false));
+            }
+            write_cut(a, shape, &was, c, rel.as_deref())?;
+            let Some(ms) = length else { return Ok(()) };
+            // What comes after it waits for the part that plays.
+            let id = animation::own_ids(&a.root, &[shape]).into_iter().next();
+            a.root.walk_mut(&mut |x| {
+                if x.is("cmd") && x.attr("cmd").is_some_and(|c| c.starts_with("playFrom")) {
+                    let Some(b) = x.child_mut("cBhvr") else { return };
+                    if b.child("tgtEl").and_then(|t| t.child("spTgt")).and_then(|t| t.attr("spid")) != id {
+                        return;
+                    }
+                    if let Some(t) = b.child_mut("cTn").filter(|t| t.attr("dur").is_some_and(|d| d.parse::<u32>().is_ok())) {
+                        t.set_attr("dur", &ms.to_string());
+                    }
+                }
+            });
+            Ok(())
         })
     }
     /// The bytes of a media part, if it is not too big.
@@ -356,7 +502,7 @@ mod tests {
         });
         e.set_media_play(0, film, &MediaPlay { start: MediaStart::Auto, looping: false, slides: 1, hide: true }).unwrap();
         let x = slide(&mut e);
-        assert_eq!(e.media_sound(0, film), MediaSound { volume: 0.4375, mute: true, rewind: false, from: 0, to: None });
+        assert_eq!(e.media_sound(0, film), MediaSound { volume: 0.4375, mute: true, rewind: false, from: 0, to: None, cut: 0, fade: (0, 0) });
         assert!(x.contains("fullScrn=\"1\"") && x.contains("mute=\"1\"") && x.contains("vol=\"35000\"") && !x.contains("repeatCount"), "{x}");
         // Not a clip, or not there.
         assert!(e.set_media_play(0, 9999, &MediaPlay::default()).is_err());
@@ -365,7 +511,7 @@ mod tests {
     fn a_turned_clip_that_is_cut_and_rewinds() {
         let mut e = Editor::blank();
         let film = e.insert_media(0, b"\0\0\0\x18ftypmp42".to_vec(), "mp4", "video/mp4", "a.mp4", b"\x89PNG\r\n\x1a\n".to_vec(), (200., 120.)).unwrap();
-        let plain = MediaSound { volume: 1., mute: false, rewind: false, from: 0, to: None };
+        let plain = MediaSound { volume: 1., mute: false, rewind: false, from: 0, to: None, cut: 0, fade: (0, 0) };
         assert_eq!((e.media(0)[0].turn, e.media_sound(0, film), e.media_sound(0, 999)), (0., plain, plain));
         e.set_media_play(0, film, &MediaPlay { looping: true, ..Default::default() }).unwrap();
         e.touch(0).unwrap().0.root.walk_mut(&mut |x| {
@@ -384,7 +530,131 @@ mod tests {
                 x.children.push(Child::E(t));
             }
         });
-        assert_eq!(e.media(0)[0].turn, -90.);
+        assert_eq!(e.media(0)[0].turn, 270.);
         assert_eq!(e.media_sound(0, film), MediaSound { volume: 0.5, rewind: true, from: 1500, ..plain });
     }
+
+    #[test]
+    fn a_clip_that_comes_and_goes_little_by_little() {
+        let mut e = Editor::blank();
+        let film = e.insert_media(0, b"\0\0\0\x18ftypmp42".to_vec(), "mp4", "video/mp4", "a.mp4", b"\x89PNG\r\n\x1a\n".to_vec(), (200., 120.)).unwrap();
+        let mut put = |tag: &str, a: [(&str, &str); 2]| {
+            e.touch(0).unwrap().0.root.walk_mut(&mut |x| {
+                if x.is("media") {
+                    let mut t = Elem::new(9_000, tag);
+                    a.iter().for_each(|(k, v)| t.set_attr(k, v));
+                    x.children.push(Child::E(t));
+                }
+            });
+            e.media_sound(0, film)
+        };
+        let plain = MediaSound { volume: 1., mute: false, rewind: false, from: 0, to: None, cut: 0, fade: (0, 0) };
+        assert_eq!(put("p14:fade", [("in", "750"), ("out", "x")]), MediaSound { fade: (750, 0), ..plain });
+        // How long this one is cannot be known here: what is cut out at its end is told.
+        assert_eq!(put("p14:trim", [("st", "100"), ("end", "2000")]), MediaSound { fade: (750, 0), from: 100, cut: 2000, ..plain });
+        // Nothing endless nor backwards.
+        let x = put("p14:fade", [("in", "-5"), ("out", "1e99")]);
+        assert!(x.fade.0 == 0 && x.fade.1 <= 1_000_000_000);
+    }
+    /// So many milliseconds of silence, at 8 kHz and 8 bits.
+    fn silence(ms: usize) -> Vec<u8> {
+        let mut w = b"RIFF\0\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x40\x1f\0\0\x01\0\x08\0data".to_vec();
+        w.extend((ms as u32 * 8).to_le_bytes());
+        w.extend(vec![128; ms * 8]);
+        w
+    }
+    #[test]
+    fn what_is_left_out_is_written() {
+        let mut e = Editor::blank();
+        let song = e.insert_media(0, silence(4000), "wav", "audio/wav", "a.wav", b"\x89PNG\r\n\x1a\n".to_vec(), (60., 60.)).unwrap();
+        e.set_media_play(0, song, &MediaPlay { start: MediaStart::Auto, ..Default::default() }).unwrap();
+        assert_eq!((e.media_length(0, song), e.media_cut(0, song)), (Some(4000), MediaCut::default()));
+        let steps = e.undo_steps();
+        e.set_media_cut(0, song, &MediaCut::default()).unwrap();
+        assert_eq!(e.undo_steps(), steps, "nothing to do");
+        let c = MediaCut { start: 500, end: 1000, fade: (300, 0) };
+        e.set_media_cut(0, song, &c).unwrap();
+        let mut f = Editor::new(e.bytes().unwrap()).unwrap();
+        let clip = f.media(0)[0].shape;
+        assert_eq!((f.media_cut(0, clip), f.media_sound(0, clip).to), (c, Some(3000)));
+        let x = slide(&mut f);
+        // What comes after it waits for what is left.
+        assert!(x.contains("<p14:trim st=\"500\" end=\"1000\"/><p14:fade in=\"300\"/>") && x.contains("dur=\"2500\""), "{x}");
+        f.set_media_cut(0, clip, &MediaCut::default()).unwrap();
+        let x = slide(&mut f);
+        assert!(!x.contains("p14:trim") && !x.contains("p14:fade") && x.contains("dur=\"4000\""), "{x}");
+        f.undo(false);
+        assert_eq!(f.media_cut(0, clip), c);
+        assert!(f.set_media_cut(0, 9999, &c).is_err());
+    }
+    #[test]
+    fn what_is_not_changed_of_the_cut_is_as_it_was() {
+        let mut e = Editor::blank();
+        let film = e.insert_media(0, b"\0\0\0\x18ftypmp42".to_vec(), "mp4", "video/mp4", "a.mp4", b"\x89PNG\r\n\x1a\n".to_vec(), (200., 120.)).unwrap();
+        e.touch(0).unwrap().0.root.walk_mut(&mut |x| {
+            if x.is("media") {
+                for (k, (tag, a, v)) in [("p14:trim", "st", "1500.5"), ("p14:bmkLst", "x", "1")].into_iter().enumerate() {
+                    let mut t = Elem::new(9_000 + k as u32, tag);
+                    t.set_attr(a, v);
+                    x.children.push(Child::E(t));
+                }
+            }
+        });
+        e.set_media_cut(0, film, &MediaCut { start: 1500, end: 20, fade: (0, 40) }).unwrap();
+        let x = slide(&mut e);
+        assert!(x.contains("<p14:trim st=\"1500.5\" end=\"20\"/><p14:fade out=\"40\"/><p14:bmkLst x=\"1\"/>"), "{x}");
+    }
+    /// A clip with only the link of PowerPoint 2007, inside a group.
+    #[test]
+    fn an_old_clip_is_cut_too() {
+        for with_list in [false, true] {
+            let mut e = Editor::blank();
+            let film = e.insert_media(0, b"\0\0\0\x18ftypmp42".to_vec(), "mp4", "video/mp4", "a.mp4", b"\x89PNG\r\n\x1a\n".to_vec(), (200., 120.)).unwrap();
+            let s = e.insert_shape(0, 0, [10., 10., 50., 50.]).unwrap();
+            e.group_shapes(0, &[(s, [10., 10., 50., 50.]), (film, [300., 100., 160., 90.])]).unwrap();
+            e.touch(0).unwrap().0.root.walk_mut(&mut |x| {
+                if x.is("nvPr") && x.child("videoFile").is_some() {
+                    if with_list { x.child_mut("extLst").unwrap().children.clear() } else { x.remove("extLst"); }
+                }
+            });
+            let c = MediaCut { start: 0, end: 700, fade: (0, 0) };
+            e.set_media_cut(0, film, &c).unwrap();
+            let mut f = Editor::new(e.bytes().unwrap()).unwrap();
+            let clip = f.media(0);
+            assert_eq!((clip.len(), f.media_cut(0, clip[0].shape)), (1, c));
+            let x = slide(&mut f);
+            assert_eq!((x.matches("p14:media ").count(), x.matches("<p14:trim end=\"700\"/>").count()), (1, 1), "{x}");
+        }
+    }
+    #[test]
+    fn those_inside_groups_are_where_they_are_seen() {
+        let mut e = Editor::blank();
+        let film = e.insert_media(0, b"\x00\x00\x00\x18ftypmp42 a video".to_vec(), "mp4", "video/mp4", "a.mp4", b"\x89PNG\r\n\x1a\n".to_vec(), (160., 90.)).unwrap();
+        let boxes = |e: &mut Editor, id: u32| {
+            let v = e.draw_every(0, &mut crate::Fonts::default()).unwrap().1;
+            v.iter().find(|f| f.id == id).map(|f| (f.bbox, f.rotation)).unwrap()
+        };
+        let a = e.insert_shape(0, 0, [10., 10., 50., 50.]).unwrap();
+        e.set_boxes(0, &[(film, [300., 100., 160., 90.])]).unwrap();
+        e.rotate_shapes(0, &[(film, [300., 100., 160., 90.], 30.)]).unwrap();
+        let inner = e.group_shapes(0, &[(a, [10., 10., 50., 50.]), (film, [300., 100., 160., 90.])]).unwrap();
+        let b = e.insert_shape(0, 0, [500., 300., 50., 50.]).unwrap();
+        let (at, _) = boxes(&mut e, inner);
+        let outer = e.group_shapes(0, &[(inner, at), (b, [500., 300., 50., 50.])]).unwrap();
+        for step in 0..3 {
+            let (at, _) = boxes(&mut e, outer);
+            match step {
+                0 => {}
+                1 => e.set_boxes(0, &[(outer, [at[0] + 20., at[1], at[2] * 0.5, at[3] * 0.5])]).unwrap(),
+                _ => e.rotate_shapes(0, &[(outer, at, 90.)]).unwrap(),
+            }
+            let c = e.media(0);
+            let (seen, turn) = boxes(&mut e, film);
+            assert!(c.len() == 1 && c[0].shape == film, "{step}");
+            assert!(c[0].bbox.iter().zip(seen).all(|(a, b)| (a - b).abs() < 0.1) && (c[0].turn - turn).abs() < 0.1, "{step}: {:?} {seen:?} {turn}", c[0]);
+        }
+    }
 }
+#[cfg(test)]
+#[path = "media_kept_tests.rs"]
+mod kept_tests;

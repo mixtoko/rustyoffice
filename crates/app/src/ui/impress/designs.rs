@@ -31,8 +31,19 @@ struct Colors {
     set: usize,
     colors: [u32; 12],
     was: ([u32; 12], String, String),
-    /// Those of a text, not of a presentation.
-    text: bool,
+    of: Of,
+}
+/// Whose they are.
+#[derive(Clone, Copy, PartialEq)]
+enum Of {
+    Slides,
+    Text,
+    Sheet,
+}
+
+/// The name of a built-in design.
+pub(in crate::ui) fn design_name(k: usize) -> &'static str {
+    DESIGNS.get(k).map_or("", |d| crate::lang::tr(d.name))
 }
 
 /// A slide of a design, with stand-ins for the text, in the box `c`.
@@ -98,6 +109,24 @@ impl App {
         let own = templates::user_templates().into_iter().filter(|t| t.kind == templates::Kind::Impress).collect();
         self.open_dialog(Box::new(Designs { own, chosen: 0, only: !picked.is_empty(), picked }), vec![], LIST);
     }
+    /// A built-in design at once: for the slides picked, if they are several, or for all.
+    pub(in crate::ui) fn use_design(&mut self, k: usize) {
+        if let Err(e) = self.prepare_slides() {
+            return self.notify(e);
+        }
+        let Some(v) = self.slides() else { return };
+        let picked = if v.in_master() { vec![] } else { v.picked() };
+        let from = Editor::from_package(designed(k, &crate::settings::current().font()));
+        if let Err(e) = self.put_design(from, (picked.len() > 1).then_some(&picked[..])) {
+            self.notify(trf!("No se ha aplicado el diseño: {}", e));
+        }
+    }
+    /// A slide of a design in the ribbon.
+    pub(in crate::ui) fn paint_design_slide(&mut self, o: &mut Vec<Command>, k: usize, c: Rect) {
+        if let Some(d) = DESIGNS.get(k) {
+            sketch(o, d, &d.slide, c, &mut self.fonts, crate::settings::DEFAULT_FONT);
+        }
+    }
     /// The design of a presentation, for these slides or for all.
     fn put_design(&mut self, from: Result<Editor, String>, only: Option<&[usize]>) -> Result<(), String> {
         let mut from = from?;
@@ -125,7 +154,7 @@ impl App {
             v.editor.as_mut()?.colors_and_fonts(i)
         });
         let Some(now) = now else { return self.notify("la presentación no tiene tema") };
-        self.ask_colors(now, false);
+        self.ask_colors(now, Of::Slides);
     }
     pub(in crate::ui) fn open_word_colors(&mut self) {
         if let Err(e) = self.prepare_word() {
@@ -133,13 +162,23 @@ impl App {
         }
         let now = self.vw_layout().and_then(|v| v.with_editor_mut(|e| e.colors_and_fonts()));
         if let Some(now) = now {
-            self.ask_colors(now, true);
+            self.ask_colors(now, Of::Text);
         }
     }
-    fn ask_colors(&mut self, now: ([u32; 12], String, String), text: bool) {
+    /// Those of the workbook.
+    pub(in crate::ui) fn open_sheet_colors(&mut self) {
+        if !self.can_edit() {
+            return;
+        }
+        let Some(p) = self.tabs.get_mut(self.current) else { return };
+        let (View::Sheet(v), Some(e)) = (&p.view, &mut p.editor) else { return };
+        let now = e.colors_and_fonts(&v.workbook);
+        self.ask_colors(now, Of::Sheet);
+    }
+    fn ask_colors(&mut self, now: ([u32; 12], String, String), of: Of) {
         let set = THEMES.iter().position(|t| t.1 == now.0 && t.2 == now.1 && t.3 == now.2).map_or(0, |k| k + 1);
         let fields = vec![(HEADING, now.1.clone()), (BODY, now.2.clone())];
-        self.open_dialog(Box::new(Colors { set, colors: now.0, was: now, text }), fields, SET);
+        self.open_dialog(Box::new(Colors { set, colors: now.0, was: now, of }), fields, SET);
     }
 }
 fn read(path: &Path) -> Result<Editor, String> {
@@ -158,7 +197,7 @@ impl Content for Designs {
         Some("Aplicar")
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        let options = DESIGNS.iter().map(|d| crate::lang::tr(d.name).to_string()).chain(self.own.iter().map(|t| t.name.clone())).collect();
+        let options = DESIGNS.iter().map(|d| crate::lang::tr(d.name).to_string()).chain(self.own.iter().map(|t| crate::lang::own(&t.name))).collect();
         let mut v = vec![vec![Control::List { id: LIST, width: 210., rows: 12, options, selected: self.chosen }, Control::Design(self.chosen.min(DESIGNS.len()) as u8)]];
         if !self.picked.is_empty() {
             v.push(vec![Control::Checkbox { id: PICKED, text: trf!("Solo en las {} diapositivas elegidas", self.picked.len()), on: self.only }]);
@@ -189,6 +228,9 @@ impl Content for Designs {
     }
 }
 impl Content for Colors {
+    fn follows_theme(&self) -> bool {
+        false
+    }
     fn title(&self) -> String {
         "Colores y fuentes".into()
     }
@@ -237,9 +279,16 @@ impl Content for Colors {
         }
         let name = self.set.checked_sub(1).map_or("Personalizado", |k| THEMES[k].0);
         let colors = self.colors;
-        if self.text {
-            app.edit_word(|e, s| e.set_colors_and_fonts(s, name, colors, &heading, &body));
-            return Ok(());
+        match self.of {
+            Of::Slides => {}
+            Of::Text => {
+                app.edit_word(|e, s| e.set_colors_and_fonts(s, name, colors, &heading, &body));
+                return Ok(());
+            }
+            Of::Sheet => {
+                app.edit(|e, v| e.set_colors_and_fonts(&mut v.workbook, name, colors, &heading, &body));
+                return Ok(());
+            }
         }
         app.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_colors_and_fonts(name, colors, &heading, &body)).ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())
     }

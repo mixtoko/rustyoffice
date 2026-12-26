@@ -10,10 +10,10 @@ use std::sync::mpsc::Sender;
 
 type Ptr = *mut c_void;
 /// A COM object: a pointer to the table of its methods.
-type Object = *mut *const usize;
+pub(crate) type Object = *mut *const usize;
 #[repr(C)]
 #[derive(Clone, Copy, PartialEq)]
-struct Guid(u32, u16, u16, [u8; 8]);
+pub(crate) struct Guid(pub u32, pub u16, pub u16, pub [u8; 8]);
 const UNKNOWN: Guid = Guid(0, 0, 0, [0xc0, 0, 0, 0, 0, 0, 0, 0x46]);
 const NOTIFY: Guid = Guid(0xfee7c112, 0xe776, 0x42b5, [0x9b, 0xbf, 0x00, 0x48, 0x52, 0x4e, 0x2b, 0xd5]);
 const FACTORY_CLASS: Guid = Guid(0xb44392da, 0x499b, 0x446b, [0xa4, 0xcb, 0x00, 0x5f, 0xea, 0xd0, 0xe6, 0xd5]);
@@ -47,18 +47,18 @@ extern "system" {
 }
 #[cfg_attr(windows, link(name = "ole32"))]
 extern "system" {
-    fn CoInitializeEx(reserved: Ptr, mode: u32) -> i32;
+    pub(crate) fn CoInitializeEx(reserved: Ptr, mode: u32) -> i32;
     fn CoCreateInstance(class: *const Guid, outer: Ptr, context: u32, kind: *const Guid, out: *mut Object) -> i32;
 }
 
-fn wide(s: &std::ffi::OsStr) -> Vec<u16> {
+pub(crate) fn wide(s: &std::ffi::OsStr) -> Vec<u16> {
     #[cfg(windows)]
     return std::os::windows::ffi::OsStrExt::encode_wide(s).chain([0]).collect();
     #[cfg(not(windows))]
     s.to_string_lossy().encode_utf16().chain([0]).collect()
 }
 /// A function of a library of the system, by its name ending in NUL.
-unsafe fn function(library: &str, name: &std::ffi::CStr) -> Option<*const c_void> {
+pub(crate) unsafe fn function(library: &str, name: &std::ffi::CStr) -> Option<*const c_void> {
     const LOAD_LIBRARY_SEARCH_SYSTEM32: u32 = 0x800;
     let lib = LoadLibraryExW(wide(library.as_ref()).as_ptr(), null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32);
     if lib.is_null() {
@@ -76,12 +76,14 @@ macro_rules! call {
         f(o $(, $a)*)
     }};
 }
+pub(crate) use call;
 /// An object that is released with this.
-struct Own(Object);
+pub(crate) struct Own(pub Object);
 impl Own {
     /// What a function that gives an object has left.
-    fn new(result: i32, o: Object) -> Option<Own> {
-        (result >= 0 && !o.is_null()).then_some(Own(o))
+    pub fn new(result: i32, o: Object) -> Option<Own> {
+        // Only made when there is one: dropping it uses it.
+        (result >= 0 && !o.is_null()).then(|| Own(o))
     }
 }
 impl Drop for Own {
@@ -137,7 +139,7 @@ struct Limits {
 
 pub fn environment(_: &mut std::process::Command) {}
 /// No window if it breaks, and no more memory than a video needs.
-pub fn prepare() -> Option<impl Write> {
+pub fn prepare(_writes: bool) -> Option<impl Write> {
     const NO_BOXES: u32 = 0x8003;
     const EXTENDED_LIMITS: i32 = 9;
     const PROCESS_MEMORY_AND_DIE: u32 = 0x100 | 0x400;
@@ -171,6 +173,8 @@ pub struct System {
     picture: Option<(u32, u32)>,
     playing: bool,
     loud: (f32, bool),
+    /// Since when the frame of a jump is awaited.
+    jumped: Option<Instant>,
 }
 /// The part of a frame that is seen, from 0 to 1, and a rectangle in pixels.
 type Part = [f32; 4];
@@ -216,7 +220,7 @@ impl System {
         let name = wide(o.file.as_os_str());
         let mut p = null_mut();
         let bytes = Own::new(open_file(1, 0, 0, name.as_ptr(), &mut p), p).ok_or("the file cannot be read")?;
-        let mut s = System { engine, wic, target: None, events, picture: None, playing: false, loud: (-1., false) };
+        let mut s = System { engine, wic, target: None, events, picture: None, playing: false, loud: (-1., false), jumped: None };
         s.volume(o.volume, o.mute);
         // AUTOMATIC: its first frame is read without waiting for `Play`.
         call!(s.engine.0, 10, 4 => i32; i32);
@@ -244,6 +248,13 @@ impl System {
         let mut p = null_mut();
         let Some(e) = Own::new(call!(self.engine.0, 3, &mut p => *mut Object; i32), p) else { return "it fails and does not say why".into() };
         format!("the engine fails: {} {:#x}", call!(e.0, 3; u16), call!(e.0, 4; i32))
+    }
+    /// Paused, the engine does not always tell that the frame of a jump is there, above all after the
+    /// end: it is asked for when it has had time to come.
+    fn unannounced(&self) -> bool {
+        let Some(t) = self.jumped.map(|t| t.elapsed()) else { return false };
+        // SAFETY: the engine is alive while this is.
+        t > Duration::from_secs(2) || t > Duration::from_millis(400) && unsafe { call!(self.engine.0, 15; i32) } == 0
     }
     /// Draws the frame of now and copies its pixels.
     unsafe fn frame(&self, out: &mut Vec<u8>) -> Option<(u32, u32)> {
@@ -297,6 +308,7 @@ impl Engine for System {
                 call!(self.engine.0, 32; i32);
             }
         }
+        self.jumped = Some(Instant::now());
         // An end from before the jump is not one.
         while self.events.try_recv().is_ok_and(|e| e != ERROR) {}
     }
@@ -321,7 +333,17 @@ impl Engine for System {
             // SAFETY: as above; S_OK is a new frame, and S_FALSE none.
             if self.picture.is_some() && unsafe { call!(self.engine.0, 44, &mut at => *mut i64; i32) } == 0 {
                 // SAFETY: as above.
-                return unsafe { self.frame(out) }.map_or(Next::Nothing, |(w, h)| Next::Frame(w, h));
+                if let Some((w, h)) = unsafe { self.frame(out) } {
+                    self.jumped = None;
+                    return Next::Frame(w, h);
+                }
+            }
+            if self.picture.is_some() && !self.playing && self.unannounced() {
+                // SAFETY: as above.
+                if let Some((w, h)) = unsafe { self.frame(out) } {
+                    self.jumped = None;
+                    return Next::Frame(w, h);
+                }
             }
             let left = until.saturating_duration_since(Instant::now());
             match self.events.recv_timeout(left.min(Duration::from_millis(3))) {

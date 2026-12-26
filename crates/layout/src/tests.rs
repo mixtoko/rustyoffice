@@ -1,7 +1,7 @@
 use super::*;
 use document::*;
 
-fn para(t: &str) -> Paragraph {
+pub(crate) fn para(t: &str) -> Paragraph {
     let prop = Arc::new(PropC { font: "Carlito".into(), size: 12., ..Default::default() });
     let mut p = Paragraph { end: prop.clone(), ..Default::default() };
     if !t.is_empty() {
@@ -26,11 +26,11 @@ fn build(d: &Document) -> Vec<Page> {
 fn together(p: &[Page]) -> String {
     p.iter().map(|p| p.text()).collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ")
 }
-fn cell(b: Vec<Block>) -> Cell {
+pub(crate) fn cell(b: Vec<Block>) -> Cell {
     Cell { columns: 1, union: UnionV::No, blocks: b, background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, turn: 0, width: None }
 }
-fn table(rows: Vec<Row>) -> Table {
-    Table { grid: vec![], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] }
+pub(crate) fn table(rows: Vec<Row>) -> Table {
+    Table { grid: vec![], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2], float: None }
 }
 
 #[test]
@@ -96,6 +96,21 @@ fn total_in_body() {
     push_run(&mut a, RunContent::PageBreak);
     push_run(&mut a, RunContent::Text("b".into()));
     assert!(build(&doc(vec![Block::Paragraph(a)]))[0].text().contains("total 2"));
+}
+/// It is also known in the cells of a table, and in those of a table inside another.
+#[test]
+fn total_in_cells() {
+    let mut a = para("total ");
+    push_run(&mut a, RunContent::PageCount);
+    let one = |b: Block| Block::Table(table(vec![Row { cells: vec![cell(vec![b])], ..Default::default() }]));
+    let mut last = para("");
+    push_run(&mut last, RunContent::PageBreak);
+    push_run(&mut last, RunContent::Text("b".into()));
+    let t = one(Block::Paragraph(a));
+    for t in [t.clone(), one(t)] {
+        let p = build(&doc(vec![t, Block::Paragraph(last.clone())]));
+        assert!(p.len() == 2 && p[0].text().contains("total 2"), "{}", p[0].text());
+    }
 }
 /// Found by the fuzzer: headers and footers were laid out whole on every page (twice), also
 /// what falls far beyond the paper; a small file with a header of many paragraphs or a
@@ -191,7 +206,7 @@ fn huge_and_floating_object() {
     push_run(&mut a, o(None));
     assert!(build(&doc(vec![Block::Paragraph(a), Block::Paragraph(para("b"))])).len() == 2);
     for fitting in [Wrap::Square, Wrap::TopAndBottom, Wrap::Nothing] {
-        let an = Anchor { h: (RelativeTo::Text, Place::Aligned(1.)), v: (RelativeTo::Text, Place::Offset(0.)), fitting, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+        let an = Anchor { h: (RelativeTo::Text, Place::Aligned(1.)), v: (RelativeTo::Text, Place::Offset(0.)), fitting, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4], contour: None };
         let mut a = para(&"texto alrededor ".repeat(30));
         push_run(&mut a, o(Some(an)));
         let p = build(&doc(vec![Block::Paragraph(a), Block::Paragraph(para("fin"))]));
@@ -221,7 +236,7 @@ fn vertical_merge_across_pages() {
 #[test]
 fn floating_does_not_cover_footer() {
     let bbox = |fitting| {
-        let an = Anchor { h: (RelativeTo::Text, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(100.)), fitting, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+        let an = Anchor { h: (RelativeTo::Text, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(100.)), fitting, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4], contour: None };
         let mut a = para("a");
         push_run(&mut a, RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), width: 50., height: 100., anchor: Some(an), drawing: Drawing::Stub("IMG".into()) })));
         let d = doc(vec![Block::Paragraph(a)]);
@@ -242,7 +257,7 @@ fn floating_does_not_cover_footer() {
 /// The two lines of its paragraph do not fit at the end of the page: the picture goes with them.
 #[test]
 fn a_picture_goes_with_its_paragraph_to_the_next_page() {
-    let an = Anchor { h: (RelativeTo::Margin, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(5.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+    let an = Anchor { h: (RelativeTo::Margin, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(5.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4], contour: None };
     let picture = |lines: usize, above: usize, keep_lines: bool| {
         let mut a = para(&"ancla ".repeat(7 * lines));
         push_run(&mut a, RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), width: 20., height: 20., anchor: Some(an.clone()), drawing: Drawing::Stub("IMG".into()) })));

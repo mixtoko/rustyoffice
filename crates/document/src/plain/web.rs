@@ -117,6 +117,7 @@ struct Table {
     rows: Vec<Vec<Cell>>,
     cell: Option<Cell>,
     quote: u8,
+    float: Option<crate::html::HtmlFloat>,
 }
 
 struct Reader {
@@ -132,6 +133,7 @@ struct Reader {
     item: Option<Item>,
     count: u32,
     table: Option<Table>,
+    ruby: crate::ruby::HtmlReader,
     attributes: bool,
     flattened: bool,
     pictures: Vec<Picture>,
@@ -139,7 +141,7 @@ struct Reader {
 
 pub(super) fn read(s: &str, warnings: &mut Vec<String>, pictures: &mut Vec<Picture>) -> Vec<Node> {
     let (a, b) = body(s);
-    let mut r = Reader { out: vec![], runs: vec![], style: Style::default(), open: vec![], heading: None, quote: 0, lists: vec![], item: None, count: 0, table: None, attributes: false, flattened: false, pictures: vec![] };
+    let mut r = Reader { out: vec![], runs: vec![], style: Style::default(), open: vec![], heading: None, quote: 0, lists: vec![], item: None, count: 0, table: None, attributes: false, flattened: false, pictures: vec![], ruby: Default::default() };
     r.content(&s[a..b.max(a)]);
     r.end_paragraph();
     r.close("table");
@@ -276,7 +278,7 @@ impl Reader {
         }
     }
     fn text(&mut self, s: &str) {
-        if s.is_empty() || self.table.as_ref().is_some_and(|t| t.cell.is_none()) {
+        if s.is_empty() || self.table.as_ref().is_some_and(|t| t.cell.is_none()) || self.ruby.takes(s) {
             return;
         }
         let t = unescape(s);
@@ -290,7 +292,7 @@ impl Reader {
                 x.push(c);
             }
         }
-        let style = self.style.run.clone();
+        let style = Run { ruby: self.ruby.open.clone(), ..self.style.run.clone() };
         let v = self.target();
         // Spaces at the start of a line or after another space do not count.
         if v.last().is_none_or(|r| !r.raw && r.text.ends_with([' ', '\n'])) {
@@ -398,7 +400,7 @@ impl Reader {
                     if let Some(t) = self.table.take() {
                         let rows: Vec<Vec<Cell>> = t.rows.into_iter().filter(|r| !r.is_empty()).collect();
                         if !rows.is_empty() {
-                            self.out.push(Node::Table(rows, t.quote));
+                            self.out.push(Node::Table(rows, t.quote, t.float));
                         }
                     }
                 }
@@ -410,7 +412,15 @@ impl Reader {
     fn on_tag(&mut self, n: &str, tag: &str, closes: bool) {
         let block = BLOCKS.contains(&n);
         if block {
+            self.ruby.leave();
             self.end_paragraph();
+        }
+        let runs = match &mut self.table {
+            Some(Table { cell: Some(c), .. }) => &mut c.runs,
+            _ => &mut self.runs,
+        };
+        if self.ruby.on_tag(n, tag, closes, runs.iter_mut().rev().map(|r| &mut r.ruby)) {
+            return;
         }
         if closes {
             self.close(n);
@@ -500,7 +510,7 @@ impl Reader {
                 };
                 self.item = Some(Item { list, ordered, level, number });
             }
-            "table" => self.table = Some(Table { rows: vec![], cell: None, quote: self.quote }),
+            "table" => self.table = Some(Table { rows: vec![], cell: None, quote: self.quote, float: crate::html::float(tag) }),
             "tr" => {
                 if let Some(t) = &mut self.table {
                     t.rows.push(vec![]);
@@ -624,8 +634,16 @@ fn closing(s: &str, name: &str, from: usize) -> Option<usize> {
 fn inline(v: &[Run]) -> String {
     let mut o = String::new();
     let mut link: Option<&str> = None;
+    let mut ruby: Option<&crate::ruby::HtmlRuby> = None;
     for r in v {
-        let l = r.link.as_deref().filter(|l| is_safe_link(l));
+        let mut l = r.link.as_deref().filter(|l| is_safe_link(l));
+        let over = crate::ruby::known(&r.ruby);
+        let goes_on = matches!((ruby, over), (Some(a), Some(b)) if a.id == b.id);
+        if goes_on {
+            l = link;
+        } else if let Some(r) = ruby.take() {
+            o.push_str(&r.write().1);
+        }
         if l != link {
             if link.is_some() {
                 o.push_str("</a>");
@@ -634,6 +652,10 @@ fn inline(v: &[Run]) -> String {
                 o.push_str(&format!("<a href=\"{}\">", escape(l)));
             }
             link = l;
+        }
+        if let Some(r) = over.filter(|_| !goes_on) {
+            o.push_str(&r.write().0);
+            ruby = Some(r);
         }
         if r.raw {
             o.push_str(&r.text);
@@ -662,6 +684,9 @@ fn inline(v: &[Run]) -> String {
         }
         o.push_str(&closes);
     }
+    if let Some(r) = ruby {
+        o.push_str(&r.write().1);
+    }
     if link.is_some() {
         o.push_str("</a>");
     }
@@ -671,7 +696,7 @@ fn style(a: Align) -> &'static str {
     match a {
         Align::Center => " style=\"text-align:center\"",
         Align::Right => " style=\"text-align:right\"",
-        Align::Justified => " style=\"text-align:justify\"",
+        Align::Justified | Align::JustifiedAll | Align::JustifiedCenter => " style=\"text-align:justify\"",
         Align::Left => "",
     }
 }
@@ -692,7 +717,7 @@ pub(super) fn write(v: &[Node], old: &str, title: &str) -> String {
     while i < v.len() {
         let (q, item, inside) = match &v[i] {
             Node::Para(p) => (p.quote, p.item, p.inside),
-            Node::Table(_, q) => (*q, None, 0),
+            Node::Table(_, q, _) => (*q, None, 0),
         };
         if q != quote {
             close_lists(&mut o, &mut lists, 0);
@@ -733,7 +758,7 @@ pub(super) fn write(v: &[Node], old: &str, title: &str) -> String {
             }
         }
         match &v[i] {
-            Node::Table(t, _) => table(&mut o, t),
+            Node::Table(t, _, float) => table(&mut o, t, *float),
             Node::Para(p) => match &p.kind {
                 Kind::Code(_) | Kind::Raw => {
                     let mut text = String::new();
@@ -796,8 +821,11 @@ pub(super) fn write(v: &[Node], old: &str, title: &str) -> String {
     format!("{head}{gap}{o}{}", &old[b.max(a)..]).replace("\r\n", "\n")
 }
 
-fn table(o: &mut String, t: &[Vec<Cell>]) {
-    o.push_str("<table>\n");
+fn table(o: &mut String, t: &[Vec<Cell>], float: Option<crate::html::HtmlFloat>) {
+    match float {
+        Some(f) => o.push_str(&format!("<table style=\"{}\">\n", f.css())),
+        None => o.push_str("<table>\n"),
+    }
     for r in t {
         o.push_str("<tr>");
         for c in r.iter().filter(|c| c.rows > 0) {

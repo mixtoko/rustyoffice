@@ -259,6 +259,17 @@ impl App {
             self.writer_layout.object = Some(Selected { tab, ov, more: vec![] });
         }
     }
+    /// Where the middle of the chosen object is in the window.
+    pub(in crate::ui) fn chosen_middle(&mut self) -> Option<(f32, f32)> {
+        let o = self.refreshed_selection()?;
+        let b = self.vw_layout()?.to_screen(o.page_idx, o.bbox);
+        Some((b[0] + b[2] / 2., b[1] + b[3] / 2.))
+    }
+    /// Its box in the window.
+    pub(in crate::ui) fn chosen_on_screen(&mut self) -> Option<Rect> {
+        let o = self.refreshed_selection()?;
+        Some(self.vw_layout()?.to_screen(o.page_idx, o.bbox))
+    }
     /// The chosen object, with its place brought up to date.
     pub(super) fn refreshed_selection(&mut self) -> Option<ObjectView> {
         let id = self.layout_tab();
@@ -290,6 +301,7 @@ impl App {
         let chosen = self.writer_layout.object.as_ref().filter(|o| o.tab == p.id).map(|o| o.ov.id);
         if let View::Word(v) = &mut p.view {
             v.straighten(&mut self.fonts, chosen);
+            v.as_on_screen(&mut self.fonts, self.content[2]);
         }
     }
     /// The pages of the document as they are printed and exported.
@@ -323,6 +335,9 @@ impl App {
                 });
             }
         }
+        if self.over_table_handle(x, y) {
+            return Some(Cursor::Hand);
+        }
         self.vw_layout()?.over_object(x, y).then_some(Cursor::Arrow)
     }
     /// A click on the document: on an object, it is chosen and starts to move. `true` if it was.
@@ -340,7 +355,7 @@ impl App {
             self.click_to_link(x, y);
             return true;
         }
-        if self.column_click(x, y) {
+        if self.table_click(x, y) || self.column_click(x, y) {
             return true;
         }
         if let Some((ov, c)) = self.selected_box() {
@@ -383,8 +398,15 @@ impl App {
                 Then::Nothing
             }
         };
-        if times >= 2 && !m.shift && self.write_in_chosen(Some((x, y))) {
-            return true;
+        if times >= 2 && !m.shift {
+            if self.write_in_chosen(Some((x, y))) {
+                return true;
+            }
+            if self.can_edit() && self.chosen_picture() {
+                self.dnd = Drag::No;
+                self.make(Action::Dialog(crate::ui::dialog::Act::Open(crate::ui::dialog::Open::Picture)));
+                return true;
+            }
         }
         self.writer_layout.drag_obj = Some(ObjectDrag { handle: None, from: (x, y), until: (x, y), then });
         self.writer_layout.pressed = Some(ov.id);
@@ -395,7 +417,7 @@ impl App {
         if self.ruler_drag(x, y) {
             return;
         }
-        if self.column_drag(x) {
+        if self.table_drag(x, y) || self.column_drag(x) {
             return;
         }
         if let Some((_, until)) = self.pen_now().and_then(|p| p.drawn.as_mut()) {
@@ -410,7 +432,7 @@ impl App {
         if self.ruler_release(x, y) {
             return;
         }
-        if self.column_release(x) {
+        if self.table_release(x, y) || self.column_release(x) {
             return;
         }
         if self.pen_now().is_some_and(|p| p.drawn.is_some()) {
@@ -556,6 +578,11 @@ impl App {
         }
         shape
     }
+    /// What is chosen is a picture, alone.
+    fn chosen_picture(&mut self) -> bool {
+        let Some(id) = self.selected_object_id().filter(|_| self.all_chosen().len() < 2) else { return false };
+        self.vw_layout().and_then(|v| v.with_editor(|e| e.object_info(id))).flatten().is_some_and(|i| i.image && !i.shape)
+    }
     /// The same, only if it can be written in on the page.
     pub(super) fn enter_chosen(&mut self, at: Option<(f32, f32)>) -> bool {
         if self.all_chosen().len() > 1 && at.is_none() {
@@ -635,6 +662,11 @@ impl App {
             }
         }
         None
+    }
+    /// The object that is chosen in the text in view.
+    pub(in crate::ui) fn chosen_drawing(&mut self) -> Option<u32> {
+        let tab = self.layout_tab();
+        self.writer_layout.object.as_ref().filter(|s| s.tab == tab).map(|s| s.ov.id)
     }
     /// The shape waiting to be drawn in this document.
     fn pen_now(&mut self) -> Option<&mut Pen> {
@@ -811,7 +843,7 @@ impl App {
             m.push(op(if i.shape { "Contorno…" } else { "Borde…" }, "", Action::WriterLayout(Am::Border)));
         }
         if i.shape {
-            m.extend([op("Relleno…", "", Action::WriterLayout(Am::Fill)), op("Texto de la forma…", "", Action::WriterLayout(Am::ShapeText))]);
+            m.extend([op("Relleno…", "", Action::WriterLayout(Am::Fill)), op("Efectos…", "", Action::WriterLayout(Am::Effects)), op("Texto de la forma…", "", Action::WriterLayout(Am::ShapeText)), crate::ui::shared::usual::entry()]);
         }
         m.extend(self.link_options(ov.id));
         if !groups.is_empty() {
@@ -822,7 +854,7 @@ impl App {
         m.splice(0..0, inside);
         if !self.more_chosen().is_empty() {
             // These are for one alone.
-            let all = [Am::WrapMenu, Am::Border, Am::Fill, Am::Group, Am::Duplicate, Am::DeleteObject].map(Action::WriterLayout);
+            let all = [Am::WrapMenu, Am::Border, Am::Fill, Am::Effects, Am::Group, Am::Duplicate, Am::DeleteObject].map(Action::WriterLayout);
             let any = |a: &Action| all.contains(a) || matches!(a, Action::Cut | Action::Copy | Action::Paste);
             m.iter_mut().filter(|c| c.order.is_some_and(|a| !any(&a))).for_each(|c| c.off = true);
         }
@@ -864,13 +896,13 @@ impl App {
             Am::Wrap(k) => {
                 let Some(e) = WRAPS.get(k as usize) else { return };
                 let how = e.1;
-                self.each_chosen(id, &|ed, s, id| ed.wrap(s, id, how));
+                self.each_chosen(id, &|ed, s, id| if how == Wrapper::Narrow { super::outline_wrap::close(ed, s, id) } else { ed.wrap(s, id, how) });
             }
             Am::Rotate(right_side) => {
                 let data = self.vw_layout().and_then(|v| v.with_editor_mut(|e| e.image_data(id))).flatten();
                 let Some((b, _)) = data else { return self.notify("Esta imagen no se puede girar".to_string()) };
                 let Some((g, ext)) = render::canvas::rotate_image(&b, right_side) else { return self.notify("Esta imagen no se puede girar".to_string()) };
-                self.edit_word(|ed, s| ed.change_image(s, id, g, ext, true));
+                self.edit_word(|ed, s| super::outline_wrap::repainted(ed, s, id, |ed, s| ed.change_image(s, id, g, ext, true)));
             }
             Am::DeleteObject => {
                 let ids: Vec<u32> = std::iter::once(id).chain(self.more_chosen().iter().map(|o| o.id)).collect();
@@ -909,6 +941,13 @@ impl App {
                 let d = Dialog::new("Recortar (en % de la imagen)", Target::Clip(id, i.clip), vec![("Izquierda", Value::Text(TextField::new(&p(i.clip[0])))), ("Arriba", Value::Text(TextField::new(&p(i.clip[1])))), ("Derecha", Value::Text(TextField::new(&p(i.clip[2])))), ("Abajo", Value::Text(TextField::new(&p(i.clip[3]))))], tab);
                 self.open_layout_dialog(d);
             }
+            Am::Border if i.shape && self.open_line_of_text() => {}
+            Am::Fill if self.open_area_of_text() => {}
+            Am::Effects => {
+                if !self.open_effects_of_text() {
+                    self.notify("Esta forma no admite efectos");
+                }
+            }
             Am::Border => {
                 let p = self.vw_layout().and_then(|v| v.with_editor_mut(|e| e.object_paint(id))).flatten();
                 let (g, c) = p.as_ref().and_then(|p| p.line).map_or((0.75, None), |b| ((b.0 * 100.).round() / 100., Some(b.1)));
@@ -944,7 +983,7 @@ impl App {
         }
     }
     /// After a change that moves the object somewhere else.
-    fn relocate_selected(&mut self) {
+    pub(super) fn relocate_selected(&mut self) {
         if let Some(o) = &mut self.writer_layout.object {
             o.ov.position.i = u32::MAX;
             o.more.iter_mut().for_each(|o| o.position.i = u32::MAX);

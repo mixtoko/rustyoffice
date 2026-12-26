@@ -10,20 +10,22 @@ use std::time::{Duration, Instant};
 
 #[cfg(all(unix, not(target_os = "macos")))]
 #[path = "player/gstreamer.rs"]
-mod system;
+pub(crate) mod system;
 #[cfg(windows)]
 #[path = "player/media_foundation.rs"]
-mod system;
+pub(crate) mod system;
 #[cfg(target_os = "macos")]
 #[path = "player/av_foundation.rs"]
-mod system;
+pub(crate) mod system;
 // Those of the other systems, only to check their types: see `platform`.
 #[cfg(all(clip_check, not(windows)))]
 #[path = "player/media_foundation.rs"]
-mod media_foundation;
+pub(crate) mod media_foundation;
 #[cfg(all(clip_check, not(target_os = "macos")))]
 #[path = "player/av_foundation.rs"]
-mod av_foundation;
+pub(crate) mod av_foundation;
+
+pub mod still;
 
 /// The option that starts it. It is not in the help: nobody else has a use for it.
 pub const OPTION: &str = "--media-player";
@@ -50,10 +52,16 @@ pub struct Options {
     /// Where it begins and ends, if a part is cut out.
     pub from: u64,
     pub to: Option<u64>,
+    /// What is cut out at its end, when `to` was not known because its length was not.
+    pub cut: u64,
+    /// How long it takes to come and to go, in light and in sound.
+    pub fade: (u64, u64),
     pub volume: f32,
     pub mute: bool,
     pub looping: bool,
     pub silent: bool,
+    /// Only its first frame, as large as it is but no more than `size`.
+    pub still: bool,
 }
 impl Options {
     pub fn args(&self) -> Vec<std::ffi::OsString> {
@@ -61,12 +69,14 @@ impl Options {
         v.push(format!("size={}x{}", self.size.0, self.size.1).into());
         v.push(format!("from={}", self.from).into());
         v.extend(self.to.map(|t| format!("to={t}").into()));
+        v.extend((self.cut > 0).then(|| format!("cut={}", self.cut).into()));
+        v.extend((self.fade != (0, 0)).then(|| format!("fade={}x{}", self.fade.0, self.fade.1).into()));
         v.push(format!("volume={}", self.volume).into());
-        v.extend([(self.mute, "mute"), (self.looping, "loop"), (self.silent, "silent")].iter().filter(|x| x.0).map(|x| x.1.into()));
+        v.extend([(self.mute, "mute"), (self.looping, "loop"), (self.silent, "silent"), (self.still, "still")].iter().filter(|x| x.0).map(|x| x.1.into()));
         v
     }
     fn read(a: &[std::ffi::OsString]) -> Option<Options> {
-        let mut o = Options { file: a.first()?.into(), size: (1280, 720), from: 0, to: None, volume: 1., mute: false, looping: false, silent: false };
+        let mut o = Options { file: a.first()?.into(), size: (1280, 720), from: 0, to: None, cut: 0, fade: (0, 0), volume: 1., mute: false, looping: false, silent: false, still: false };
         for s in &a[1..] {
             let s = s.to_str()?;
             let (k, v) = s.split_once('=').unwrap_or((s, ""));
@@ -74,10 +84,13 @@ impl Options {
                 "size" => o.size = size(v)?,
                 "from" => o.from = v.parse().ok()?,
                 "to" => o.to = Some(v.parse().ok()?),
+                "cut" => o.cut = v.parse().ok()?,
+                "fade" => o.fade = size(v).map(|(a, b)| (a.into(), b.into()))?,
                 "volume" => o.volume = volume(v)?,
                 "mute" => o.mute = true,
                 "loop" => o.looping = true,
                 "silent" => o.silent = true,
+                "still" => o.still = true,
                 _ => return None,
             }
         }
@@ -258,11 +271,27 @@ fn is_list(start: &[u8]) -> bool {
     let start = start.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(start).trim_ascii_start();
     [&b"#"[..], b"<", b"[", b"v=0", b"\xFF\xFE", b"\xFE\xFF", b"http", b"file:", b"RTSP"].iter().any(|x| start.starts_with(x))
 }
-fn list_in(f: &Path) -> bool {
+pub(crate) fn list_in(f: &Path) -> bool {
     let mut b = vec![];
     std::fs::File::open(f).and_then(|f| f.take(4096).read_to_end(&mut b)).is_ok() && is_list(&b)
 }
 
+/// Where the part of a film that plays ends, if it is known.
+pub fn end_of(from: u64, to: Option<u64>, cut: u64, length: u64) -> Option<u64> {
+    to.or_else(|| (length > 0).then(|| length.saturating_sub(cut))).filter(|t| *t > from)
+}
+/// How much of it is seen and heard at a moment, from 0 to 1, as it comes and as it goes.
+fn faded(at: u64, from: u64, end: Option<u64>, (come, go): (u64, u64)) -> f32 {
+    let part = |t: u64, all: u64| if all == 0 { 1. } else { (t as f32 / all as f32).min(1.) };
+    part(at.saturating_sub(from), come) * end.map_or(1., |e| part(e.saturating_sub(at), go))
+}
+/// Takes the pixels of a frame that much towards black.
+fn darken(px: &mut [u8], k: f32) {
+    let k = (k * 256.) as u32;
+    if k < 256 {
+        px.iter_mut().for_each(|c| *c = (*c as u32 * k >> 8) as u8);
+    }
+}
 /// Says what fails in the standard error. The show does not listen to it.
 fn complain(why: &str) {
     let _ = writeln!(std::io::stderr(), "{OPTION}: {why}");
@@ -279,11 +308,20 @@ fn run<E: Engine>(o: &Options, orders: &Receiver<Order>, out: &mut impl Write) -
             return tell(Said::Unknown, &[]);
         }
     };
+    if o.still {
+        return still::run(&mut e, o, &mut tell);
+    }
     let own = e.picture();
     let mut wish = scaled(o.size, own);
     e.size(wish.0, wish.1);
-    e.volume(o.volume, o.mute);
-    tell(Said::Ready { length: e.length().unwrap_or(0), picture: own.is_some() }, &[])?;
+    let length = e.length().unwrap_or(0);
+    let end = end_of(o.from, o.to, o.cut, length);
+    // Without anything cut, it is the film that says when it is over.
+    let to = o.to.or(end.filter(|_| o.cut > 0));
+    let fades = o.fade != (0, 0);
+    let level = |at: u64| if fades { faded(at, o.from, end, o.fade) } else { 1. };
+    e.volume(o.volume * level(o.from), o.mute);
+    tell(Said::Ready { length, picture: own.is_some() }, &[])?;
     if o.from > 0 {
         e.seek(o.from);
     }
@@ -303,6 +341,12 @@ fn run<E: Engine>(o: &Options, orders: &Receiver<Order>, out: &mut impl Write) -
                 Err(RecvTimeoutError::Disconnected) => return Ok(()),
             }
         };
+        if !playing && awaited.is_some_and(|t| t <= Instant::now()) {
+            awaited = None;
+            if own.is_some() {
+                complain("no frame after a jump");
+            }
+        }
         let mut jump = None;
         let mut size = None;
         for x in first.into_iter().chain(orders.try_iter()) {
@@ -316,7 +360,8 @@ fn run<E: Engine>(o: &Options, orders: &Receiver<Order>, out: &mut impl Write) -
                 Order::Size(w, h) => size = Some(scaled((w, h), own)),
             }
         }
-        e.volume(loud.0, loud.1);
+        let at = if fades { jump.unwrap_or_else(|| e.position()) } else { 0 };
+        e.volume(loud.0 * level(at), loud.1);
         if let Some(s) = size.filter(|s| *s != wish) {
             wish = s;
             e.size(s.0, s.1);
@@ -336,7 +381,9 @@ fn run<E: Engine>(o: &Options, orders: &Receiver<Order>, out: &mut impl Write) -
                 }
                 if shown && px.len() == w as usize * h as usize * 4 && px.len() <= MAX_PIXELS * 4 {
                     told = Instant::now();
-                    tell(Said::Frame { w: w as usize, h: h as usize, at: e.position() }, &px)?;
+                    let at = e.position();
+                    darken(&mut px, level(at));
+                    tell(Said::Frame { w: w as usize, h: h as usize, at }, &px)?;
                 }
             }
             Next::Nothing => {}
@@ -347,7 +394,7 @@ fn run<E: Engine>(o: &Options, orders: &Receiver<Order>, out: &mut impl Write) -
             }
         }
         let at = e.position();
-        over |= playing && o.to.is_some_and(|t| at >= t);
+        over |= playing && to.is_some_and(|t| at >= t);
         if over {
             if o.looping && at.saturating_sub(o.from) >= MIN_LOOP {
                 e.seek(o.from);
@@ -368,7 +415,7 @@ fn run<E: Engine>(o: &Options, orders: &Receiver<Order>, out: &mut impl Write) -
 pub fn main(a: &[std::ffi::OsString]) -> ! {
     let Some(mut o) = Options::read(a) else { std::process::exit(2) };
     o.silent |= std::env::var_os(SILENT).is_some();
-    let Some(mut out) = system::prepare() else { std::process::exit(2) };
+    let Some(mut out) = system::prepare(false) else { std::process::exit(2) };
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         for l in std::io::stdin().lock().lines() {
@@ -390,6 +437,12 @@ pub fn wanted(window: bool) -> Option<bool> {
 }
 /// The command that plays a file.
 pub fn command(o: &Options) -> std::process::Command {
+    let mut c = own_command();
+    c.args(o.args());
+    c
+}
+/// This program again, for something that a library of the system does.
+pub fn own_command() -> std::process::Command {
     // Also when the program has been replaced by a new version since it started.
     #[cfg(target_os = "linux")]
     let exe = Path::new("/proc/self/exe").to_path_buf();
@@ -397,7 +450,7 @@ pub fn command(o: &Options) -> std::process::Command {
     let exe = std::env::current_exe().unwrap_or_else(|_| Path::new("rustyoffice").to_path_buf());
     let mut c = std::process::Command::new(exe);
     // Without a display it cannot open a window, whatever the file or a plugin wants.
-    c.args(o.args()).env_remove("DISPLAY").env_remove("WAYLAND_DISPLAY").env_remove("WAYLAND_SOCKET");
+    c.env_remove("DISPLAY").env_remove("WAYLAND_DISPLAY").env_remove("WAYLAND_SOCKET");
     system::environment(&mut c);
     c
 }

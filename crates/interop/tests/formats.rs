@@ -119,7 +119,18 @@ const KNOWN: &[(&str, &str, &str)] = &[
     ("named-section", "docx", "<text:section "),
     ("named-section", "docx", "text:protected=\"true\""),
     ("everything", "docx", "<text:section "),
+    // LibreOffice does not read what Word asks of a font, nor the last line in the middle.
+    ("letters-beyond", "docx", "Carlito:"),
+    ("everything", "docx", "Carlito:"),
+    ("last-line", "docx", "fo:text-align-last=\"center\""),
+    ("everything", "docx", "fo:text-align-last=\"center\""),
+    // Neither Word nor RTF have these: letters turned down there are turned up.
+    ("letters-beyond", "docx", "style:text-rotation-angle=\"270\""),
+    ("everything", "docx", "style:text-rotation-angle=\"270\""),
+    ("letters-beyond", "rtf", "style:text-rotation-angle=\"270\""),
     // LibreOffice does not read these from an RTF; Word does.
+    ("line-grid", "rtf", "style:layout-grid-mode=\"line\""),
+    ("line-grid", "rtf", "style:snap-to-layout-grid=\"false\""),
     ("drop-cap", "rtf", "<style:drop-cap"),
     ("picture-looks", "rtf", "<svg:title>Un gato</svg:title>|<svg:desc>Un gato</svg:desc>"),
 ];

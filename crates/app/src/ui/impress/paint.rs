@@ -309,6 +309,24 @@ impl SlidesView {
         }
         self.warp_marks(o);
         self.together_marks(o, d, t);
+        self.slant_marks(o, t);
+    }
+    /// Where the text chosen is on the screen, or the cursor if there is none.
+    pub(in crate::ui) fn chosen_text_box(&self) -> Option<Rect> {
+        let (t, tv) = (self.text.as_ref()?, self.current_text_view()?);
+        let (a, b) = t.range();
+        let mut v = text_moves::marks(tv, a, b);
+        if v.is_empty() {
+            let (x, y, h) = text_moves::cursor_pos(tv, t.cur)?;
+            v = vec![[x, y, 1., h]];
+        }
+        let fv = self.shape(t.shape)?;
+        let points: Vec<(f32, f32)> = v.iter().flat_map(|[x, y, w, h]| [(*x, *y), (x + w, *y), (x + w, y + h), (*x, y + h)]).map(|p| self.to_screen(None, rotate(p, fv, fv.text_rotation()))).collect();
+        let (mut r, mut s) = ((f32::MAX, f32::MAX), (f32::MIN, f32::MIN));
+        for p in points {
+            (r, s) = ((r.0.min(p.0), r.1.min(p.1)), (s.0.max(p.0), s.1.max(p.1)));
+        }
+        Some([r.0, r.1, s.0 - r.0, s.1 - r.1])
     }
     pub(super) fn text_marks(&self, o: &mut Vec<Command>, fv: &ShapeView) {
         let (Some(t), Some(tv)) = (&self.text, self.current_text_view()) else { return };
@@ -317,14 +335,20 @@ impl SlidesView {
         if fv.text_rotation() == 0. {
             for [x, y, w, h] in text_moves::marks(tv, a, b) {
                 let p = self.to_screen(None, (x, y));
-                o.push(Command::Overlay { x: p.0, y: p.1, w: w * k, h: h * k, color: INK, alpha: 0.3 });
+                // Over white that is the blue alone, and over a shape of that blue it is still seen.
+                for (color, alpha) in [(0xFFFFFF, 0.25), (INK, 0.3)] {
+                    o.push(Command::Overlay { x: p.0, y: p.1, w: w * k, h: h * k, color, alpha });
+                }
             }
         }
         // The box of the search, for example, has the only cursor while the keys are for it.
         if let Some((x, y, h)) = text_moves::cursor_pos(tv, t.cur).filter(|_| !self.extra.elsewhere) {
             let on = |p| self.to_screen(None, rotate(p, fv, fv.text_rotation()));
             let (a, b) = (on((x, y)), on((x, y + h)));
-            o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 1.6, color: INK, dash: Dash::Solid });
+            // Edged in white: shapes are filled with that same blue when they are drawn.
+            for (thickness, color) in [(3.6, 0xFFFFFF), (1.6, INK)] {
+                o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness, color, dash: Dash::Solid });
+            }
         }
     }
     /// Handle to turn a shape, above its top side. Tables do not turn.
@@ -391,7 +415,8 @@ pub(super) fn notes_byte_at(v: &mut SlidesView, n: Rect, x: f32, y: f32, f: &mut
     let face = f.find(&font, false, false);
     let c = notes_box(n, &face, size);
     let r = v.notes_laid_out(c[2], &font, size, f);
-    r.byte_at(x - c[0], y - c[1] - 1.)
+    let down = v.notes_down(r.len(), r.step, c[3], None);
+    r.byte_at(x - c[0], y - c[1] - 1. + down)
 }
 
 impl App {
@@ -417,10 +442,12 @@ impl App {
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
         o.extend(v.notes_page_edges(&mut self.fonts, t));
         let rich = v.notes_laid_out(c[2], &font, size, &mut self.fonts);
+        let caret = field.as_ref().map(|k| (k, wrap::row_of(&rich.starts(), k.cur)));
+        let down = v.notes_down(rich.len(), rich.step, c[3], caret);
         match field {
             Some(k) => {
                 o.extend(render::frame(n[0] + 2., n[1] + 2., n[2] - 4., n[3] - 4., 1.5, t.accent));
-                let e = self.paint_rich_field(o, &k, c, &rich, size, t.text, t);
+                let e = self.paint_rich_field(o, &k, c, &rich, down, size, t.text, t);
                 self.underline_field(o, &k.text, &e, Some(k.cur), Some(i));
                 self.drawn_fields.push((FieldId::Notes, e));
                 self.areas.push((n, Action::TextField(FieldId::Notes)));
@@ -429,9 +456,9 @@ impl App {
                 if text.is_empty() {
                     self.label(o, "Haga clic para añadir notas", c[0], c[1] + c[3].min(face.height() * size) / 2., size, t.muted, false);
                 } else {
-                    let (step, y0) = (rich.step, c[1] + 1.);
+                    let (step, y0) = (rich.step, c[1] + 1. - down);
                     o.push(Command::Clip { x: n[0], y: n[1] + 1., w: n[2], h: n[3] - 1. });
-                    rich.paint(o, c[0], y0, t.text, 0..((n[3] / step).ceil() as usize + 1).min(rich.len()));
+                    rich.paint(o, c[0], y0, t.text, (down / step) as usize..(((n[3] + down) / step).ceil() as usize + 1).min(rich.len()));
                     let e = bar::DrawnField { bbox: [c[0], n[1] + 1., n[2], n[3] - 1.], dx: 0., y0, step, size: size, face: face.clone(), wrap: rich.starts(), rich: Some(rich) };
                     self.underline_field(o, &text, &e, None, Some(i));
                     o.push(Command::EndClip);
@@ -525,9 +552,10 @@ impl App {
                 Separator => None,
             })
             .collect();
-        let out = self.fit_bar(&widths, &what, aw, |_| false);
         let mut x = 6.;
-        for (b, _) in v.into_iter().zip(out).filter(|x| !x.1) {
+        let mut v: Vec<Option<B>> = v.into_iter().map(Some).collect();
+        for s in self.fit_bar(crate::ui::shared::buttons::Bar::Slides, &widths, &what, aw) {
+            let Some(b) = self.paint_slot(o, &mut x, s, t).and_then(|i| v[i].take()) else { continue };
             let (c, a) = match b {
                 Separator => {
                     o.push(Command::Rect { x: x + 3., y: y + 8., w: 1. / self.e, h: height - 16., color: t.line });
@@ -582,6 +610,22 @@ impl App {
         }
         self.more_buttons(o, x, m, t);
     }
+}
+
+/// What `slides_bar` has, in its order: a test says if they differ.
+pub(super) fn bar_buttons() -> Vec<Option<Action>> {
+    let p = Action::Impress;
+    let direction = |left| Action::WriterLayout(crate::ui::writer_layout::Am::Direction(left));
+    let groups: [&[Action]; 7] = [
+        &[Action::Undo, Action::Redo, Action::Letters(letters::Op::Brush)],
+        &[p(Op::NewSlideMenu)],
+        &[Action::FontsMenu, Action::Size(-1), Action::MenuSize, Action::Size(1)],
+        &[Action::Bold, Action::Italic, Action::Underline, Action::MenuColor(false), Action::MenuColor(true), Action::Letters(letters::Op::Menu), p(Op::OutlineMenu)],
+        &[Action::HAlign(0), Action::HAlign(1), Action::HAlign(2), Action::HAlign(3), direction(false), direction(true)],
+        &[Action::ListText(false), Action::ListText(true), Action::Indent(-1), Action::Indent(1), p(Op::Extra(super::OpX::Obj(super::OpO::ListMenu)))],
+        &[p(Op::ArrangeMenu), p(Op::LayoutMenu), p(Op::AnimationMenu), p(Op::TransitionMenu)],
+    ];
+    groups.map(|g| g.iter().copied().map(Some).collect::<Vec<_>>()).join(&None)
 }
 
 #[cfg(test)]

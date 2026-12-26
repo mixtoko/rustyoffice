@@ -29,7 +29,7 @@ for x in aff dic; do [ -f "$D/en_US.$x" ] && cp "$D/en_US.$x" "$T/dic/"; done
 
 cap() {
   env -u WAYLAND_DISPLAY -u DISPLAY HOME="$T/home" RUSTYOFFICE_LANG=en LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 \
-    RUSTYOFFICE_DICTIONARIES="$T/dic" XDG_CONFIG_HOME="$T/config" XDG_STATE_HOME="$T/state" XDG_CACHE_HOME="$T/cache" \
+    RUSTYOFFICE_DICTIONARIES="$T/dic" XDG_CONFIG_HOME="${CONFIG:-$T/config}" XDG_STATE_HOME="$T/state" XDG_CACHE_HOME="$T/cache" \
     XDG_DATA_HOME="$T/data" timeout 60 "$B" --screenshot "$@" >"$T/said" 2>&1 || { cat "$T/said"; return 1; }
 }
 DOC=$T/home/Documents
@@ -40,9 +40,13 @@ for theme in "" --dark; do
   # A click in the text, so the toolbar shows the paragraph's style and font.
   cap "$DOC/report.docx" "$OUT/writer$s.png" --component rustywriter "${SIZE[@]}" --script 'c:610,379' $theme
   cap "$DOC/budget.xlsx" "$OUT/calc$s.png" --component rustycalc "${SIZE[@]}" --script 'c:160,330' $theme
-  cap "$DOC/pitch.pptx" "$OUT/impress$s.png" --component rustyimpress "${SIZE[@]}" $theme
-  cap "$DOC/flowchart.odg" "$OUT/draw$s.png" --component rustydraw "${SIZE[@]}" $theme
+  cap "$DOC/pitch.pptx" "$OUT/impress$s.png" --component rustyimpress "${SIZE[@]}" --script 'c:1000,380' $theme
+  cap "$DOC/flowchart.odg" "$OUT/draw$s.png" --component rustydraw "${SIZE[@]}" --script 'c:780,340' $theme
 done
+# The same with the ribbon in place of the menus.
+mkdir -p "$T/ribbon/rustyoffice"
+{ cat "$T/config/rustyoffice/ajustes"; echo 'interfaz=cinta'; } > "$T/ribbon/rustyoffice/ajustes"
+CONFIG="$T/ribbon" cap "$DOC/report.docx" "$OUT/writer-ribbon.png" --component rustywriter "${SIZE[@]}" --script 'c:610,419'
 # Double-click on the first equation opens the equation editor.
 cap "$DOC/report.docx" "$OUT/writer-equation.png" --component rustywriter "${SIZE[@]}" --scroll 1000 --script 'd:690,650'
 # Format > Conditional Formatting.

@@ -719,6 +719,62 @@ fn it_opens_on_the_sheet_that_was_in_front() {
         assert_eq!(selected.iter().filter(|x| **x).count(), 1, "{selected:?}");
     }
 }
+/// The results that follow from what is typed are kept apart when they are many, also if some cannot be computed that way.
+#[test]
+fn many_results_come_back_when_what_changed_them_is_undone() {
+    use crate::{edit::What, recalc::runs::{BACK, LITTLE}};
+    let (mut l, mut e) = empty();
+    e.write(&mut l, 0, vec![(0, 0, "1".into()), (0, 1, "a".into()), (0, 2, "=A$1*2".into()), (1, 1, "=B1&REPT(\"x\",$A$1)".into())]).unwrap();
+    e.fill_side(&mut l, 0, Range { f0: 0, c0: 2, f1: 40, c1: 2 }, crate::cells::Side::Down).unwrap();
+    e.fill_side(&mut l, 0, Range { f0: 1, c0: 1, f1: 40, c1: 1 }, crate::cells::Side::Down).unwrap();
+    let seen = |l: &Workbook| (0..42).flat_map(|f| (0..3).map(move |c| (f, c))).map(|(f, c)| format!("{:?} {:?}", l.sheets[0].snapshot((0, f, c)), crate::eval::cell_value(l, &l.sheets[0], f, c))).collect::<Vec<_>>();
+    let mut all = vec![seen(&l)];
+    let before = BACK.get();
+    LITTLE.set(true);
+    // With 800 the second column is too much text, and stops half way; the formula is typed over one of those that are copies.
+    for (f, c, t) in [(0, 0, "2"), (0, 0, "800"), (0, 0, "3"), (0, 0, "text"), (9, 2, "=A$1*3"), (0, 0, "2")] {
+        e.write(&mut l, 0, vec![(f, c, t.into())]).unwrap();
+        all.push(seen(&l));
+        assert!(t.starts_with('=') || matches!(&e.done.last().unwrap().what, What::Several(v) if matches!(v[1].what, What::Results(_))), "{t}");
+    }
+    assert!(BACK.get() > before);
+    for _ in 0..2 {
+        for v in all.iter().rev().skip(1) {
+            e.undo(&mut l, false);
+            assert_eq!(&seen(&l), v);
+        }
+        for v in &all[1..] {
+            e.undo(&mut l, true);
+            assert_eq!(&seen(&l), v);
+        }
+    }
+    let (saved, _) = open(&e.bytes(&l).unwrap());
+    (0..41).for_each(|f| assert_eq!(crate::eval::cell_value(&saved, &saved.sheets[0], f, 2), crate::eval::cell_value(&l, &l.sheets[0], f, 2)));
+}
+/// Also the second time that sheets whose rows are compressed apart are saved: their parts go back to
+/// what they said, and two sheets selected are a group in Excel.
+#[test]
+fn only_one_sheet_is_selected_however_many_times_it_is_saved() {
+    let (mut l, mut e) = empty();
+    e.add_sheet(&mut l, 1).unwrap();
+    let start = e.bytes(&l).unwrap();
+    for changed in [&[0][..], &[1], &[0, 1]] {
+        let (mut l, mut e) = open(&start);
+        for i in changed {
+            e.write(&mut l, *i, vec![(0, 0, "7".into())]).unwrap();
+        }
+        for (n, active) in [1, 1, 1, 0, 0, 1, 1].into_iter().enumerate() {
+            l.active = active;
+            let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+            let selected: Vec<bool> = e.parts.iter().map(|p| String::from_utf8(q.part(p).unwrap()).unwrap().contains("tabSelected=\"1\"")).collect();
+            assert_eq!(selected, [active == 0, active == 1], "{changed:?}, {n}");
+        }
+        // Without the one in front, the other one is.
+        e.remove_sheet(&mut l, 1).unwrap();
+        let x = Package::from_bytes(e.bytes(&l).unwrap()).unwrap().part(&e.parts[0]).unwrap();
+        assert!(String::from_utf8(x).unwrap().contains("tabSelected=\"1\""), "{changed:?}");
+    }
+}
 
 /// A lookup counts columns and rows inside of its range: what is inserted there changes its result.
 #[test]

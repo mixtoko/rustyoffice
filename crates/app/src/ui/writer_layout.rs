@@ -20,22 +20,28 @@ mod index_ui;
 mod references;
 mod hyphen_ui;
 mod table_tools;
+mod float_table;
 pub(super) mod table_look;
 mod autotext;
 mod drag_text;
 mod table_size;
 mod cell_ui;
 mod named_ui;
+mod screen_ui;
+mod section_file;
 mod section_key;
 mod sections_ui;
 mod frame_ui;
+pub(super) mod outline_wrap;
 mod groups_ui;
 mod linked_ui;
+pub(super) mod restyle;
 #[cfg(test)]
 mod linked_tests;
 pub(super) mod changes_ui;
 pub(super) mod check_ui;
 pub(super) mod redact_ui;
+mod protect_ui;
 pub(super) mod load_styles;
 #[cfg(test)]
 mod changes_tests;
@@ -50,12 +56,17 @@ mod inside_tests;
 #[cfg(test)]
 mod multi_tests;
 #[cfg(test)]
+mod float_table_tests;
+#[cfg(test)]
 mod redact_tests;
 pub(super) mod tools;
+#[cfg(test)]
+mod protect_tests;
 #[cfg(test)]
 mod everyday_tests;
 pub(super) mod direction;
 pub(super) use typography_ui::MORE_FIELDS;
+pub(super) use table_look::{kind_name, looks};
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -114,6 +125,8 @@ pub(super) enum Am {
     Crop,
     Border,
     Fill,
+    /// Shadow, glow and the rest of a shape.
+    Effects,
     AltText,
     ObjectLink,
     ShapeText,
@@ -140,7 +153,7 @@ pub(super) enum Am {
     // Page.
     Columns(u8),
     PageColorMenu,
-    PageColor(u8),
+    PageColor(Option<u32>),
     ColumnLine,
     EvenOdd,
     PageXOfY,
@@ -156,6 +169,7 @@ pub(super) enum Am {
     FiguresIndex,
     // Typography.
     DropCap,
+    Ruby,
     Hyphenation,
     ParagraphHyphenation,
     LineNumbering,
@@ -177,9 +191,13 @@ pub(super) enum Am {
     // Table tools.
     TableFormula,
     UpdateFormulas,
+    /// What is typed in the table is taken for numbers, or no longer is.
+    TableNumbers,
     TableProps,
     /// Whole documents, pages turned for a selection, columns, note numbers and every shape.
     InsertDocument,
+    /// The documents inside this one (`w:altChunk`) become its text.
+    Dissolve,
     TurnPage,
     ColumnsDialog,
     NotesDialog,
@@ -201,6 +219,10 @@ pub(super) enum Am {
     Condition,
     /// The code of the field at the cursor.
     FieldCode,
+    /// The codes of all the fields in place of what they show.
+    AllCodes,
+    /// The text without pages, as wide as the window.
+    WebView,
     TableBorders,
     /// The same width for the columns (true), or the same height for the rows.
     Distribute(bool),
@@ -215,6 +237,10 @@ pub(super) enum Am {
     Check(check_ui::CheckOp),
     /// Redaction.
     Redact(redact_ui::RedactOp),
+    /// Protects the document, or lifts its protection.
+    Protect,
+    /// To the next part that may be changed of a document that is protected.
+    NextZone,
     /// The selected paragraphs right to left (`true`) or left to right.
     Direction(bool),
     // Dialog.
@@ -236,7 +262,7 @@ pub(super) struct WriterLayout {
     changes: Option<changes_ui::Panel>,
     check: Option<check_ui::Panel>,
     redaction: redact_ui::State,
-    dialog: Option<dialog::Dialog>,
+    pub(super) dialog: Option<dialog::Dialog>,
     object: Option<objects::Selected>,
     /// Whether an object can be turned: its tab, the version of the document, the object and the answer.
     turns: Option<((u64, u64, u32), bool)>,
@@ -247,6 +273,7 @@ pub(super) struct WriterLayout {
     linking: Option<linked_ui::Linking>,
     autotext: Option<autotext::Entries>,
     column: Option<tables::Column>,
+    table: Option<float_table::Held>,
     /// Formatting marks are shown; `None` until a document is seen.
     marks: Option<bool>,
     /// The edges of the cells without lines are hinted.
@@ -254,11 +281,16 @@ pub(super) struct WriterLayout {
     /// Tab and picture that a file being asked for will replace, or be written to.
     replacing: Option<(u64, u32)>,
     saving: Option<(u64, u32)>,
+    /// The tab of the shape a dialog wants a picture for, and whether it has been asked for.
+    area_picture: Option<(u64, bool)>,
     pub(super) ruler: ruler::Ruler,
 }
 const MARKS_KEY: &str = "marcas_de_formato";
 const EDGES_KEY: &str = "limites_de_las_tablas";
 impl WriterLayout {
+    pub(super) fn deselect(&mut self) {
+        self.object = None;
+    }
     pub(super) fn marks(&mut self) -> bool {
         *self.marks.get_or_insert_with(|| crate::settings::current().value(MARKS_KEY) == Some("si"))
     }
@@ -316,6 +348,9 @@ impl App {
 
     /// Before laying out the window: the side panels take their room from the document.
     pub(super) fn reserve_layout(&mut self) {
+        if self.is_reading() {
+            return;
+        }
         if !self.is_word_layout() {
             // Of these panels, the others only have the one that checks, and sheets that of their changes.
             if self.writer_layout.check.is_some() && self.can_be_checked() && self.content[2] > PANEL_WIDTH + 200. {
@@ -335,7 +370,7 @@ impl App {
     }
     /// Box of a side panel (`right_side` is the styles one).
     fn panel_box(&self, right_side: bool, ah: f32) -> Rect {
-        let c = self.content;
+        let c = self.whole();
         let height = (ah - FOOTER_HEIGHT - c[1]).max(1.);
         if right_side { [c[0] + c[2] + SCROLLBAR_WIDTH, c[1], PANEL_WIDTH, height] } else { [0., c[1], PANEL_WIDTH, height] }
     }
@@ -349,6 +384,7 @@ impl App {
         }
         self.paint_object(o, t);
         self.paint_column(o, t);
+        self.paint_table_handle(o, t);
         self.paint_ruler(o, aw, t);
         if self.writer_layout.nav.is_some() && self.content[0] >= PANEL_WIDTH {
             self.paint_nav(o, self.panel_box(false, ah), t);
@@ -390,7 +426,9 @@ impl App {
                 self.menu_pos = (c[0], c[1] + c[3] + 1.);
                 let mark = |on: bool, s: &str| format!("{}{}", if on { "✓ " } else { "     " }, crate::lang::tr(s));
                 let mut v = vec![op(mark(self.writer_layout.nav.is_some(), "Navegador"), "F5", Action::WriterLayout(Am::Navigator)), op(mark(self.writer_layout.styles.is_some(), "Estilos"), "F11", Action::WriterLayout(Am::Styles)), op(mark(self.writer_layout.marks(), "Marcas de formato"), "Ctrl+F10", Action::WriterLayout(Am::Marks)), op(mark(self.writer_layout.cell_edges(), "Límites de las tablas"), "", Action::WriterLayout(Am::CellEdges)), op(mark(self.writer_layout.ruler.on(), "Reglas"), "Ctrl+Mayús+R", Action::WriterLayout(Am::Rulers))];
+                v.extend(self.screen_entries());
                 v.extend(self.view_tools());
+                v.extend(self.pane_entries());
                 v.push(rule());
                 v.extend(self.view_options());
                 self.open_menu(self.menu_pos.0, self.menu_pos.1, v);
@@ -417,8 +455,10 @@ impl App {
             Am::Changes(c) => self.changes_cmd(c),
             Am::Check(c) => return self.check_cmd(c),
             Am::Redact(r) => return self.redact_cmd(r),
+            Am::Protect => self.protect_dialog(),
+            Am::NextZone => self.next_zone(),
             Am::FramePosition => self.frame_position_dialog(),
-            Am::InsertDocument | Am::TurnPage | Am::ColumnsDialog | Am::NotesDialog | Am::NoteLineDialog | Am::NamedSections | Am::MoreShapes => return self.sections_cmd(a),
+            Am::InsertDocument | Am::Dissolve | Am::TurnPage | Am::ColumnsDialog | Am::NotesDialog | Am::NoteLineDialog | Am::NamedSections | Am::MoreShapes => return self.sections_cmd(a),
             Am::Group | Am::Ungroup => self.group_cmd(a == Am::Group),
             Am::LinkBox | Am::UnlinkBox => self.link_cmd(a == Am::LinkBox),
             Am::AutoText => self.autotext_cmd(),
@@ -427,10 +467,11 @@ impl App {
             Am::Named => self.named_dialog(),
             Am::Condition => self.condition_dialog(),
             Am::FieldCode => self.field_code_dialog(),
+            Am::AllCodes | Am::WebView => self.screen_cmd(a == Am::WebView),
             Am::Direction(rtl) => self.paragraph_direction(rtl),
             Am::TableSize | Am::TableBorders | Am::Distribute(_) => self.table_size_cmd(a),
-            Am::TableFormula | Am::UpdateFormulas | Am::TableProps | Am::TableAutoFormat | Am::SplitTable | Am::JoinTables => self.table_tool_cmd(a),
-            Am::DropCap | Am::Hyphenation | Am::ParagraphHyphenation | Am::LineNumbering | Am::ParagraphLineNumbers | Am::Thesaurus | Am::PictureWatermark => self.typography_order(a),
+            Am::TableFormula | Am::UpdateFormulas | Am::TableNumbers | Am::TableProps | Am::TableAutoFormat | Am::SplitTable | Am::JoinTables => self.table_tool_cmd(a),
+            Am::DropCap | Am::Ruby | Am::Hyphenation | Am::ParagraphHyphenation | Am::LineNumbering | Am::ParagraphLineNumbers | Am::Thesaurus | Am::PictureWatermark => self.typography_order(a),
             _ => self.object_cmd(a),
         }
         None
@@ -451,6 +492,8 @@ impl App {
             Key::F7 if m.ctrl => self.typography_order(Am::Thesaurus),
             Key::Delete | Key::Backspace if self.object_selected() => self.object_cmd(Am::DeleteObject),
             Key::Left | Key::Right | Key::Up | Key::Down if !m.ctrl && self.nudge_chosen(k, m) => {}
+            Key::Left | Key::Right | Key::Up | Key::Down if !m.ctrl && self.nudge_table(k, m) => {}
+            Key::Esc if self.leave_table() => {}
             Key::Tab if !m.ctrl && !m.alt && self.object_selected() => self.next_object(m.shift),
             Key::Enter | Key::F2 if m == Mods::default() && self.object_selected() && self.write_in_chosen(None) => {}
             _ if self.object_selected() && self.key_document(k, m) == Some(keys::DOUBLE) => self.object_cmd(Am::Duplicate),
@@ -478,28 +521,32 @@ impl App {
     }
     /// The wheel over a side panel moves its list.
     pub(super) fn layout_wheel(&mut self, dy: f64) -> bool {
+        if self.form_wheel(dy) {
+            return true;
+        }
         if let Some(d) = &mut self.writer_layout.dialog {
-            d.scroll((dy / 20.).round() as i64);
+            self.wheel.moved_at = Some(self.mouse);
+            d.scroll(self.wheel.rows(("layout", 0), dy, 3));
             return true;
         }
         let (x, y) = self.mouse;
-        let n = (dy.signum() * (dy.abs() / 20.).ceil().max(1.)) as i32;
-        let height = self.content[1] + self.content[3] + 200.;
+        let height = self.whole()[1] + self.whole()[3] + 200.;
         if !self.is_word_layout() {
             let over = self.can_be_checked() && inside(self.panel_box(true, height), x, y);
             let Some(p) = self.writer_layout.check.as_mut().filter(|_| over) else { return self.changes_wheel(dy) };
-            p.from = (p.from as i32 + n).max(0) as usize;
+            p.from = (p.from as i64 + self.wheel.rows(("check", 0), dy, 3)).max(0) as usize;
             return true;
         }
         if self.writer_layout.nav.is_some() && inside(self.panel_box(false, height), x, y) && self.content[0] >= PANEL_WIDTH {
             if let Some(p) = &mut self.writer_layout.nav {
-                p.from = (p.from as i32 + n).max(0) as usize;
+                p.from = (p.from as i64 + self.wheel.rows(("outline", 0), dy, 3)).max(0) as usize;
             }
             return true;
         }
         if self.writer_layout.right_panel() && inside(self.panel_box(true, height), x, y) {
+            let n = self.wheel.rows(("side", 0), dy, 3);
             if let Some(from) = self.writer_layout.right_from() {
-                *from = (*from as i32 + n).max(0) as usize;
+                *from = (*from as i64 + n).max(0) as usize;
             }
             return true;
         }

@@ -6,13 +6,18 @@ use ooxml::tree::{insert, Tree, Elem, Child};
 use ooxml::Package;
 use std::collections::{HashMap, HashSet};
 mod merge;
+mod alt_chunks;
 mod mailings;
 
 mod changes;
+mod contour;
+pub use contour::Figured;
 mod change_list;
 mod letter_case;
 pub use letter_case::LetterCase;
+pub(crate) use guard::of_settings as protection_of;
 mod brush;
+mod usual;
 mod lists;
 pub use lists::{bullet_library, chapter_library, number_library, ListLevel, ListLevels, MarkLook};
 pub use brush::Brush;
@@ -26,6 +31,7 @@ mod diagram;
 mod groups;
 mod named_sections;
 pub use sections::{ColumnLayout, NoteNumbering, MAX_SECTION_COLUMNS};
+mod cell_numbers;
 mod table_grid;
 pub use table_grid::{CellLine, LineKind, Sides};
 mod contents;
@@ -40,6 +46,7 @@ mod notes;
 mod own_copies;
 mod stories;
 pub(crate) mod anchors;
+mod letters;
 mod paragraph;
 mod clipboard;
 mod excerpt;
@@ -70,6 +77,7 @@ mod fontwork;
 mod for_slides;
 pub use for_slides::SlideShapes;
 pub use fontwork::NewFontwork;
+mod arts;
 mod charts;
 mod page_layout;
 mod part_columns;
@@ -79,21 +87,32 @@ pub use legends::{sequence_name, CaptionLook};
 pub use page_setup::{PageSetup, Watermark, NUMBER_FORMATS};
 mod table_layout;
 mod typography_edit;
+mod ruby;
+pub use ruby::{RubyPlace, RubySettings};
 mod watermark_edit;
 mod cover;
 pub use cover::{CoverText, COVERS};
 mod theme_edit;
 pub use theme_edit::ColorsAndFonts;
 mod alpha_index;
+mod guard;
+mod open_zones;
+#[cfg(test)]
+mod open_zones_tests;
+#[cfg(test)]
+mod guard_tests;
 mod hyphen_options;
 mod cell_formulas;
 mod table_tools;
 mod cell_text;
 mod user_fields;
 mod field_code;
+mod screen;
 pub use field_code::FieldCode;
 mod frames;
+mod float_table;
 mod find_format;
+mod find_lines;
 mod cell_block;
 mod tracked_blocks;
 mod tracked_drawings;
@@ -115,10 +134,15 @@ mod tracked_more_tests;
 #[cfg(test)]
 mod tracked_objects_tests;
 #[cfg(test)]
+mod letters_tests;
+#[cfg(test)]
 mod many_tests;
 mod paragraph_tools;
 pub use paragraph_tools::{SortBy, SORT_KEYS};
 mod object_tools;
+mod keep_look;
+#[cfg(test)]
+mod keep_look_tests;
 mod object_clip;
 pub use object_clip::{Carried, Parts};
 mod mend;
@@ -200,6 +224,16 @@ pub enum CharFormat {
     Shadow(bool),
     /// Raised (1), sunken (-1) or neither.
     Relief(i8),
+    /// Thickness and colour of the line around the letters; one with other things keeps them.
+    Border(Option<Side>),
+    /// The mark over or under each letter.
+    Emphasis(crate::Emphasis),
+    /// What the font is asked for in one of the groups of `ooxml::font_features`, as it writes it.
+    Features(ooxml::font_features::Group, String),
+    /// How little is seen through the letters, in per cent, and their colour if they have none of their own.
+    Opacity(u8, Option<u32>),
+    /// Degrees that the letters are turned, anticlockwise (0, 90 or 270), and whether they are fitted to the line.
+    Turn(u16, bool),
     /// Language tag; empty, the one of the document; `zxx`, not checked.
     Language(String),
     Clear,
@@ -316,6 +350,8 @@ pub struct Editor {
     groups: HashMap<u32, u32>,
     /// Author of the tracked changes.
     pub author: String,
+    /// The last paragraph written in, until its cell is left: see `cell_numbers`.
+    typed_in: Option<u32>,
     /// Find and replace options.
     pub search: Search,
     /// Replaces only where the text has this format.
@@ -350,6 +386,13 @@ pub struct Editor {
     linked: bool,
     /// The document is protected: only its form fields can be changed.
     forms_only: bool,
+    /// What it is protected with, forms included.
+    guard: Option<ooxml::protection::Protection>,
+    /// What is being done is what the protection allows.
+    let_through: bool,
+    /// What may be changed of it, once it has been looked for, and the numbers of the zones while something is done.
+    zones: Option<open_zones::Zones>,
+    checking: Option<Arc<HashSet<String>>>,
     /// What an empty form field shows, in the language of the program.
     pub form_hint: String,
     /// The same in a list and in a date, where something is chosen.
@@ -363,8 +406,13 @@ pub struct Editor {
     in_progress: Vec<Subst>,
     /// The file had notes or comments marked where they cannot be.
     moved_marks: bool,
+    /// Some bookmark may have to go back to its name ([`Editor::names_back`]): the numbers of those
+    /// of what had been moved before.
+    names_moved: Option<HashSet<String>>,
     /// It put or took away some linked text box.
     links_touched: bool,
+    /// The file has a theme, or has been given one.
+    with_theme: bool,
     done: Vec<Step>,
     /// Inside operations made of several steps, one inside another.
     gathering: usize,
@@ -380,6 +428,8 @@ pub struct Editor {
     old_copies: HashMap<u32, Elem>,
     /// Parts of the charts that were made or replaced.
     charts: Vec<String>,
+    /// Those of the SmartArts that were changed, before and after.
+    arts_made: Vec<String>,
     /// Those of the objects with a document inside: their contents and their pictures.
     embedded: Vec<String>,
     /// The relationships that what was last copied names.
@@ -390,6 +440,8 @@ pub struct Editor {
     change: Change,
     /// Several selections at once.
     ranges: ranges::Ranges,
+    /// What was selected before the operation going on, and the first step it makes.
+    came_from: Option<(Selection, u64)>,
     /// How the number of each page is written, for the indexes and references (`lend_page_labels`).
     page_labels: Vec<String>,
     /// Where the last paragraph asked for was, that is nearly always the next one too.
@@ -654,7 +706,7 @@ fn notes_of(b: &[Block]) -> Vec<usize> {
 const R_ORDER: &[&str] = &[
     "rStyle", "rFonts", "b", "bCs", "i", "iCs", "caps", "smallCaps", "strike", "dstrike", "outline", "shadow", "emboss", "imprint", "noProof", "snapToGrid", "vanish",
     "webHidden", "color", "spacing", "w", "kern", "position", "sz", "szCs", "highlight", "u", "effect", "bdr", "shd", "fitText", "vertAlign", "rtl", "cs", "em", "lang",
-    "eastAsianLayout", "specVanish", "oMath", "rPrChange",
+    "eastAsianLayout", "specVanish", "oMath", "overline", "textFill", "ligatures", "numForm", "numSpacing", "stylisticSets", "cntxtAlts", "features", "rPrChange",
 ];
 /// Word's name of a kind of line.
 fn line_name(k: Underline) -> &'static str {
@@ -665,6 +717,7 @@ fn line_name(k: Underline) -> &'static str {
         Underline::Dashed => "dash",
         Underline::Thick => "thick",
         Underline::Wave => "wave",
+        Underline::Words => "words",
     }
 }
 /// Whether an element, or something it says, is only of this program.
@@ -673,8 +726,14 @@ fn is_ours(x: &Elem) -> bool {
 }
 /// If there is something only of this program in a part, the part says that others can go past it.
 fn say_ours(root: &mut Elem) {
-    let mut ours = false;
-    root.walk(&mut |x| ours = ours || is_ours(x));
+    let (mut ours, mut newer) = (false, false);
+    root.walk(&mut |x| {
+        ours = ours || is_ours(x);
+        newer = newer || x.prefix() == "w14";
+    });
+    if newer {
+        ignorable(root, "w14", letters::W14);
+    }
     if ours {
         ignorable(root, "ro", ooxml::chart::ODF_URI);
     }
@@ -695,7 +754,7 @@ fn ignorable(root: &mut Elem, prefix: &str, uri: &str) {
 const PPR_ORDER: &[&str] = &[
     "pStyle", "keepNext", "keepLines", "pageBreakBefore", "framePr", "widowControl", "numPr", "suppressLineNumbers", "pBdr", "shd", "tabs", "suppressAutoHyphens", "kinsoku",
     "wordWrap", "overflowPunct", "topLinePunct", "autoSpaceDE", "autoSpaceDN", "bidi", "adjustRightInd", "snapToGrid", "spacing", "ind", "contextualSpacing", "mirrorIndents",
-    "suppressOverlap", "jc", "textDirection", "textAlignment", "textboxTightWrap", "outlineLvl", "divId", "cnfStyle", "rPr", "sectPr", "pPrChange",
+    "suppressOverlap", "jc", "textDirection", "textAlignment", "textboxTightWrap", "outlineLvl", "divId", "cnfStyle", "spaces", "rPr", "sectPr", "pPrChange",
 ];
 /// Internal name, display name, and properties if it has to be created.
 const STYLES: [(&str, &str, &str, &str); 11] = [
@@ -747,6 +806,9 @@ fn stub(e: &Elem) -> bool {
     }
     if e.is("oMathPara") {
         return e.elems().all(|h| h.is("oMathParaPr"));
+    }
+    if e.is("ruby") {
+        return e.child("rubyBase").is_none_or(|b| b.elems().next().is_none());
     }
     matches!(e.local(), "r" | "hyperlink" | "smartTag" | "ins" | "moveTo" | "del" | "moveFrom" | "Choice" | "AlternateContent" | "fldSimple")
         && e.elems().all(|h| matches!(h.local(), "rPr" | "smartTagPr" | "Fallback" | "bookmarkStart" | "bookmarkEnd" | "proofErr"))
@@ -841,18 +903,19 @@ fn fields(p: &Elem) -> Vec<Field> {
 }
 /// If the position is right at the edge of a field, where to cut to stay outside it.
 fn border(p: &Elem, f: &[Font], i: u32) -> Option<(Vec<usize>, Cut)> {
-    let v = fields(p);
-    if v.is_empty() {
-        return None;
-    }
-    let en = |x: Option<(u32, Font)>| x.and_then(|x| v.iter().position(|c| c.inside.contains(&x.1.id)));
     let left = runs(f).find(|(a, x)| i > *a && i <= a + x.len);
     if left.is_some_and(|(a, x)| i < a + x.len) {
         return None;
     }
-    let (ci, cd) = (en(left), en(runs(f).find(|(a, x)| *a == i && x.len > 0)));
+    let right = runs(f).find(|(a, x)| *a == i && x.len > 0);
+    let v = fields(p);
+    if v.is_empty() {
+        return ruby::edge(p, left.map(|x| x.1.id), right.map(|x| x.1.id));
+    }
+    let en = |x: Option<(u32, Font)>| x.and_then(|x| v.iter().position(|c| c.inside.contains(&x.1.id)));
+    let (ci, cd) = (en(left), en(right));
     if ci == cd {
-        return None;
+        return ruby::edge(p, left.map(|x| x.1.id), right.map(|x| x.1.id));
     }
     if let Some(c) = ci.map(|c| &v[c]).filter(|c| c.end.is_some()) {
         return Some((p.path(c.end?)?, Cut::After));
@@ -1077,7 +1140,7 @@ fn leaves_link(p: &Elem, f: &[Font], i: u32) -> bool {
 /// The links, the controls and the fields a piece of the text is in, from the outside in.
 fn holders(p: &Elem, fields: &[Field], id: u32) -> Vec<u32> {
     let c = p.path(id).unwrap_or_default();
-    let mut v: Vec<u32> = (1..c.len()).filter_map(|k| p.at_path(&c[..k])).filter(|e| matches!(e.local(), "hyperlink" | "sdt" | "fldSimple")).map(|e| e.id).collect();
+    let mut v: Vec<u32> = (1..c.len()).filter_map(|k| p.at_path(&c[..k])).filter(|e| matches!(e.local(), "hyperlink" | "sdt" | "fldSimple" | "ruby")).map(|e| e.id).collect();
     v.extend(fields.iter().filter(|c| !c.simple && c.inside.contains(&id)).filter_map(|c| c.end.or(c.begin)));
     v
 }
@@ -1188,7 +1251,7 @@ fn cut(a: &mut Tree, e: &mut Elem, c: &[usize], m: Cut) -> Elem {
     let mut n = e.clone();
     n.children.clear();
     n.id = a.new_id();
-    for h in e.elems().filter(|h| matches!(h.local(), "rPr" | "smartTagPr" | "pPr" | "sdtPr")) {
+    for h in e.elems().filter(|h| matches!(h.local(), "rPr" | "smartTagPr" | "pPr" | "sdtPr" | "rubyPr" | "rt")) {
         let mut h = a.copy(h);
         if h.is("sdtPr") {
             h.remove("id");
@@ -1305,9 +1368,11 @@ impl Editor {
     pub fn from_package(q: Package) -> R<Editor> {
         let mut e = Self::unread(q)?;
         e.tree.root.walk(&mut |x| e.linked |= x.is("sdtPr") && loose(x));
+        e.room_after_chunks();
         e.load_parts();
         e.marks_to_their_place();
         e.reread()?;
+        e.doc.track_changes |= e.tracking_is_fixed();
         e.tracking_saved = e.doc.track_changes;
         if e.ids.is_empty() {
             return Err("no hay texto que editar".into());
@@ -1323,19 +1388,13 @@ impl Editor {
             return Err("este documento usa una variante de formato que aquí solo se puede ver".into());
         }
         let rels = q.relationships(&part);
-        let mut forms_only = false;
+        let mut guard = None;
         if let Some(r) = rels.values().find(|r| r.kind == "settings") {
             let aj = q.xml(&r.target).unwrap_or_default();
-            let on = |v: Option<&str>| matches!(v, Some("1" | "true" | "on"));
-            if let Some(p) = aj.child("documentProtection").filter(|p| on(p.attr("enforcement"))) {
-                forms_only = p.attr("edit") == Some("forms");
-            }
-            if !forms_only && aj.child("documentProtection").is_some_and(|p| on(p.attr("enforcement"))) {
-                return Err("el documento está protegido contra cambios".into());
-            }
+            guard = guard::of_settings(&aj);
         }
         q.watch_media();
-        Ok(Editor {
+        let mut e = Editor {
             q,
             part,
             tree,
@@ -1348,6 +1407,7 @@ impl Editor {
             within: None,
             next_rev: 0,
             unrecorded: false,
+            typed_in: None,
             first_words: 0,
             pre,
             images: Default::default(),
@@ -1356,7 +1416,11 @@ impl Editor {
             ids: vec![],
             order: HashMap::new(),
             linked: false,
-            forms_only,
+            forms_only: false,
+            guard: None,
+            let_through: false,
+            zones: None,
+            checking: None,
             form_hint: "Escribe aquí".into(),
             pick_hints: ["Elige una opción".into(), "Elige una fecha".into()],
             filling: false,
@@ -1364,7 +1428,9 @@ impl Editor {
             refused: None,
             in_progress: vec![],
             links_touched: false,
+            with_theme: false,
             moved_marks: false,
+            names_moved: None,
             done: vec![],
             gathering: 0,
             undone: vec![],
@@ -1375,6 +1441,7 @@ impl Editor {
             touched: Touched::default(),
             old_copies: HashMap::new(),
             charts: vec![],
+            arts_made: vec![],
             embedded: vec![],
             copied_ids: Default::default(),
             pending: Pending { all: true, ..Default::default() },
@@ -1384,15 +1451,30 @@ impl Editor {
             #[cfg(test)]
             cell_alone: false,
             ranges: Default::default(),
+            came_from: None,
             page_labels: vec![],
             last: Default::default(),
             wide: Default::default(),
-        })
+        };
+        e.set_guard(guard);
+        Ok(e)
     }
     /// What has changed since the last call.
     /// Next time everything has to be laid out: how it is shown has changed.
     pub fn force_full(&mut self) {
         self.change = Change::All;
+    }
+    /// The pictures outside of the document that it names.
+    pub fn linked_names(&mut self) -> Vec<String> {
+        self.q.linked_names()
+    }
+    /// Shows those that have been read. The document is the same as it was.
+    pub fn show_linked(&mut self, l: ooxml::outside::Linked) -> R<()> {
+        self.q.set_linked(l);
+        self.pending.all = true;
+        self.reread()?;
+        self.force_full();
+        Ok(())
     }
     pub fn take_change(&mut self) -> Change {
         std::mem::replace(&mut self.change, Change::Nothing)
@@ -1445,7 +1527,7 @@ impl Editor {
                 parts.insert(r.target, ooxml::xml::Node::read(format!("<v>{empty}</v>").as_bytes()).ok()?);
             }
         }
-        let d = Document::read_inside(&mut self.q, &self.part, &root.to_node(), &mut self.images, &parts, Some(spans));
+        let d = Document::read_inside(&mut self.q, &self.part, &root.to_node(), &mut self.images, &parts, crate::reader::Among::Alone(spans, self.doc.vml_types.clone()));
         for (k, x) in &mut self.apart {
             x.1 = parts.remove(k).unwrap_or_default();
         }
@@ -2105,15 +2187,15 @@ impl Editor {
     }
     /// The other parts, with their identifiers, to read them.
     fn parsed_parts(&mut self) -> crate::reader::Parts {
-        let mut m = crate::reader::Parts::new();
-        for p in &mut self.others {
-            if std::mem::take(&mut p.dirty) {
-                say_ours(&mut p.tree.root);
-                self.q.set(&p.name, p.tree.write());
-            }
-            m.insert(p.name.clone(), p.tree.root.to_node());
+        self.write_parts();
+        self.others.iter().map(|p| (p.name.clone(), p.tree.root.to_node())).collect()
+    }
+    fn write_parts(&mut self) {
+        for p in self.others.iter_mut().filter(|p| p.dirty) {
+            p.dirty = false;
+            say_ours(&mut p.tree.root);
+            self.q.set(&p.name, p.tree.write());
         }
-        m
     }
     /// In the tests, the shortcuts must give the same as reading everything.
     #[cfg(debug_assertions)]
@@ -2134,6 +2216,21 @@ impl Editor {
         Ok(())
     }
     fn reread(&mut self) -> R<()> {
+        if self.doc.screen.is_none() {
+            return self.read_changed();
+        }
+        let p = &self.pending;
+        let only = match (p.all, &p.paragraphs[..], p.split.is_empty() && p.join.is_empty()) {
+            (false, [(_, n)], true) => Some(n.id),
+            _ => None,
+        };
+        let screen = self.doc.screen.clone();
+        self.read_changed()?;
+        self.doc.screen = screen;
+        self.refresh_screen(only);
+        Ok(())
+    }
+    fn read_changed(&mut self) -> R<()> {
         self.q.refresh();
         let p = std::mem::take(&mut self.pending);
         if !p.all && p.paragraphs.is_empty() && p.split.is_empty() && p.join.is_empty() {
@@ -2513,21 +2610,32 @@ impl Editor {
         if !self.exists(sel.0) || !self.exists(sel.1) {
             return Err("el cursor no está en un texto que se pueda editar".into());
         }
-        if self.forms_only && !self.filling {
-            return Err(forms::PROTECTED.into());
+        let mut zones = self.shut().and_then(|_| self.take_zones());
+        if let Some(why) = self.shut().filter(|_| zones.is_none()) {
+            return Err(why.into());
         }
+        self.checking = zones.as_ref().map(Self::zone_numbers);
+        let told = std::mem::take(&mut self.unrecorded);
         self.refused = None;
         self.links_touched = !self.doc.linked_boxes;
         let revived = self.struck_rows_at(sel);
         let r = f(self);
         let r = if revived.is_empty() { r } else { r.and_then(|d| self.revive_rows(revived).map(|_| d)) };
-        let r = self.refused.take().map_or(r, |e| Err(e.into())).and_then(|d| self.reread().map(|_| d));
+        if let Some(were) = self.names_moved.take().filter(|_| r.is_ok()) {
+            self.names_back(were);
+        }
+        let r = self.refused.take().map_or(r, |e| Err(e.into())).and_then(|d| self.all_recorded().map(|_| d)).and_then(|d| self.reread().map(|_| d));
+        self.unrecorded |= told;
         let r = r.and_then(|d| {
             if self.links_touched && self.doc.linked_boxes && self.mend_links()? {
                 self.reread()?;
             }
             Ok(d)
         });
+        self.checking = None;
+        let r = r.and_then(|d| zones.as_mut().map_or(Ok(()), |z| self.within_zones(z)).map(|_| d));
+        // What could not be is undone, and they are where they were; those that another step inside of it read may be half done.
+        self.zones = zones.or(self.zones.take().filter(|_| r.is_ok()));
         match r {
             Ok(d) => {
                 if self.in_progress.is_empty() {
@@ -2551,6 +2659,8 @@ impl Editor {
                         return Ok(d);
                     }
                 }
+                // Undoing it brings back what was selected, though the operation is about something else.
+                let sel = self.came_from.filter(|c| self.steps_since(c.1) == 0).map_or(sel, |c| c.0);
                 self.done.push(Step { id: self.next, weight: weight(&changes), changes, before: sel, after: d, opened: typed, erased: false, within, touched });
                 self.next += 1;
                 self.forget_old_steps(MAX_WEIGHT);
@@ -2587,6 +2697,8 @@ impl Editor {
     }
     pub fn undo(&mut self, redo: bool) -> Option<Selection> {
         let p = if redo { self.undone.pop() } else { self.done.pop() }?;
+        self.typed_in = None;
+        self.zones = None;
         let mut other_ones = vec![];
         for s in p.changes.into_iter().rev() {
             other_ones.extend(self.apply(s));
@@ -2605,7 +2717,7 @@ impl Editor {
         if redo { self.done.push(q) } else { self.undone.push(q) }
         self.reread().ok()?;
         self.follow_within(moved);
-        self.exists(sel.1).then_some(sel).or_else(|| Some((self.start(), self.start())))
+        (self.exists(sel.0) && self.exists(sel.1)).then_some(sel).or_else(|| Some((self.start(), self.start())))
     }
     /// Container of a paragraph, its position in it and a copy.
     fn place(&self, p: u32) -> R<(u32, usize, Elem)> {
@@ -2617,7 +2729,10 @@ impl Editor {
         };
         r().ok_or_else(|| "no se encuentra el párrafo".into())
     }
-    fn set_paragraph(&mut self, parent: u32, i: usize, e: Elem) {
+    fn set_paragraph(&mut self, parent: u32, i: usize, mut e: Elem) {
+        if ruby::has(&e) {
+            ruby::tidy(&mut self.tree, &mut e);
+        }
         self.touched.insert(e.id);
         self.subst(parent, i, 1, vec![Child::E(e)]);
     }
@@ -2671,6 +2786,9 @@ impl Editor {
     /// With `how`, always in a separate run with that format.
     fn insert_as(&mut self, p: &mut Elem, f: &[Font], i: u32, s: &str, how: Look) -> u32 {
         if s.is_empty() {
+            return i;
+        }
+        if let Some(i) = self.insert_in_zone(p, f, i, s, &how) {
             return i;
         }
         // With track changes, or next to deleted text, typing goes outside the changes.
@@ -2803,6 +2921,7 @@ impl Editor {
     }
     /// Splits a single paragraph in two.
     fn split_at_pos(&mut self, p: &mut Elem, f: &[Font], i: u32) -> Elem {
+        let was = self.checking.as_ref().map(|_| p.child("pPr").cloned());
         open_at(p, f, i);
         let rpr = links::format_typed(p, f, i);
         let end = i >= len(f);
@@ -2836,6 +2955,14 @@ impl Editor {
                 e.children.insert(0, Child::E(pp));
             }
             set_mark(e, rpr);
+        }
+        // The mark of the second is the one there was, that may be out of what can be changed.
+        if let Some(was) = was {
+            d.remove("pPr");
+            if let Some(pr) = was {
+                d.children.insert(0, Child::E(self.tree.copy(&pr)));
+            }
+            self.cut_in_zone(p, &mut d);
         }
         d
     }
@@ -3144,6 +3271,31 @@ impl Editor {
     }
     /// Types text in place of the selection. `\n` is a line break inside the paragraph.
     pub fn write(&mut self, sel: Selection, s: &str, format: &[CharFormat]) -> R<Selection> {
+        self.write_upto(sel, s, format, false)
+    }
+    /// The same in place of as many letters as are typed, if nothing is selected. It stops at the end
+    /// of the paragraph and at what is not text.
+    pub fn write_over(&mut self, sel: Selection, s: &str, format: &[CharFormat]) -> R<Selection> {
+        self.write_upto(sel, s, format, sel.0 == sel.1)
+    }
+    /// What typing so many letters over goes over. What is struck out is already gone: the next letter
+    /// that is not is the one that is typed over.
+    fn covered(&self, a: TextPos, s: &str) -> (u32, u32) {
+        let (t, f) = (self.logical(a.p), self.fonts(a.p));
+        let live = |i: usize| -> Option<usize> {
+            let i = runs(&f).filter(|(_, x)| !x.deleted).map(|(d, x)| (d as usize, (d + x.len) as usize)).find(|r| i < r.1).map(|r| i.max(r.0))?;
+            t.get(i..)?.chars().next().filter(|c| !c.is_control()).map(|_| i)
+        };
+        let Some(from) = live(a.i as usize) else { return (a.i, a.i) };
+        let mut i = from;
+        let mut k = 0;
+        while let Some(j) = live(i).filter(|j| k < s.len() && (*j == i || self.doc.track_changes)) {
+            k = skip(s, k, 1, false);
+            i = skip(&t, j, 1, false);
+        }
+        (from as u32, i as u32)
+    }
+    fn write_upto(&mut self, sel: Selection, s: &str, format: &[CharFormat], over: bool) -> R<Selection> {
         if s.contains(['\u{c}', '\u{b}']) && !self.in_body(sel.1.p) {
             return Err("los saltos de página y de columna van en el texto del documento".into());
         }
@@ -3160,7 +3312,10 @@ impl Editor {
         }
         let mark = self.step_mark();
         let r = self.step(sel, typed, |e| {
-            let (mut a, b) = e.reach(sel);
+            let (mut a, mut b) = e.reach(sel);
+            if over {
+                (a.i, b.i) = e.covered(a, s);
+            }
             if a.p == b.p {
                 let f = e.fonts(a.p);
                 let (pp, i, mut x) = e.place(a.p)?;
@@ -3187,6 +3342,7 @@ impl Editor {
             }
             Ok((d, d))
         })?;
+        self.typed_in = Some(r.1.p);
         // The letter that takes the place of what was selected is undone with those after it.
         if sel.0 != sel.1 && format.is_empty() && s.chars().count() <= 2 && !s.contains(['\n', '\u{c}', '\u{b}']) {
             if let Some(u) = self.done.last_mut().filter(|u| u.id >= mark) {
@@ -3432,6 +3588,7 @@ impl Editor {
             let f = e.fonts(a.p);
             let (pp, i, mut x) = e.place(a.p)?;
             let mut v: Vec<Elem> = r.0.iter().map(|y| e.tree.copy(y)).flat_map(named_sections::without_sections).collect();
+            e.names_to_move(&mut v, true);
             e.make_own(&mut v, a.p)?;
             if e.doc.track_changes {
                 let open = v.len() == 1 || v.last().is_some_and(|x| x.is("p"));
@@ -3517,7 +3674,11 @@ impl Editor {
     /// Replaces each occurrence of a text. With `only`, the one that starts there.
     pub fn replace(&mut self, de: &str, a: &str, only: Option<TextPos>, sel: Selection) -> R<(usize, Selection)> {
         let mut n = 0;
-        let pattern = search::Pattern::new(de, self.search).map_err(|_| "la expresión regular no es válida")?;
+        let pattern = search::Pattern::lines(de, self.search).map_err(|_| "la expresión regular no es válida")?;
+        let a = &*search::replacement(a, self.search.regex);
+        if pattern.across() || pattern.blank() || a.contains(search::PARAGRAPH) {
+            return self.replace_across(&pattern, a, only, sel);
+        }
         let look = self.new_look()?;
         let s = self.step(sel, false, |e| {
             let mut end = sel;
@@ -3625,6 +3786,10 @@ impl Editor {
                 }
                 n -= again;
             }
+            // Where the look or the place of what is found matters, only the text is looked at.
+            if only.is_none() && !pattern.no_text() && e.format.empty() && e.within.is_none() {
+                n += e.replace_in_arts(&pattern, a, &locked)?;
+            }
             if only.is_none() {
                 // The cursor stays in the text where it was.
                 e.reread()?;
@@ -3668,7 +3833,12 @@ impl Editor {
                     set(&["strike"], &[("val", "0")]);
                 }
                 CharFormat::UnderlineKind(None, _) => set(&["u"], &[("val", "none")]),
-                CharFormat::UnderlineKind(Some(k), c) => set(&["u"], &[("val", line_name(*k)), ("color", &c.map_or("auto".into(), |c| format!("{c:06X}")))]),
+                CharFormat::UnderlineKind(Some(k), c) => {
+                    set(&["u"], &[("val", line_name(*k))]);
+                    if let Some(e) = r.child_mut("u") {
+                        self.paint(e, "color", *c);
+                    }
+                }
                 CharFormat::Overline(l) => {
                     r.remove("overline");
                     let (k, c) = l.map_or(("none", None), |l| (line_name(l.0), l.1));
@@ -3677,7 +3847,7 @@ impl Editor {
                     e.set_attr("xmlns:ro", ooxml::chart::ODF_URI);
                     e.set_attr(&format!("{}:val", self.pre), k);
                     if let Some(c) = c {
-                        e.set_attr(&format!("{}:color", self.pre), &format!("{c:06X}"));
+                        e.set_attr(&format!("{}:color", self.pre), &format!("{:06X}", c & 0xFF_FFFF));
                     }
                     insert(r, e, R_ORDER);
                 }
@@ -3701,14 +3871,41 @@ impl Editor {
                     set(&["emboss"], &[("val", on(*n > 0))]);
                     set(&["imprint"], &[("val", on(*n < 0))]);
                 }
+                CharFormat::Border(None) => set(&["bdr"], &[("val", "none")]),
+                CharFormat::Border(Some(l)) => {
+                    let (kind, thickness) = match l.style {
+                        BorderStyle::Simple => ("single", l.thickness),
+                        // Word says how thick each of its lines is.
+                        BorderStyle::Double => ("double", l.thickness),
+                        BorderStyle::Points => ("dotted", l.thickness),
+                        BorderStyle::Dashed => ("dashed", l.thickness),
+                    };
+                    let (thickness, space) = (((thickness * 8.).round().clamp(2., 96.) as u32).to_string(), (l.space.round().clamp(0., 31.) as u32).to_string());
+                    set(&["bdr"], &[("val", kind), ("sz", &thickness), ("space", &space), ("color", &format!("{:06X}", l.color))]);
+                }
+                CharFormat::Emphasis(k) => set(&["em"], &[("val", k.name())]),
                 CharFormat::Size(t) => set(&["sz", "szCs"], &[("val", &((t * 2.).round().clamp(2., 3276.) as i32).to_string())]),
-                CharFormat::Font(f) => set(&["rFonts"], &[("ascii", f), ("hAnsi", f), ("eastAsia", f), ("cs", f)]),
-                CharFormat::Color(c) => set(&["color"], &[("val", &c.map_or("auto".into(), |c| format!("{c:06X}")))]),
+                CharFormat::Font(f) => {
+                    let f = self.font_with_features(r, f);
+                    let e = self.e("rFonts", &[("ascii", f), ("hAnsi", f), ("eastAsia", f), ("cs", f)]);
+                    r.remove("rFonts");
+                    insert(r, e, R_ORDER);
+                }
+                CharFormat::Color(c) => {
+                    r.remove("color");
+                    let mut e = self.e("color", &[]);
+                    self.paint(&mut e, "val", *c);
+                    insert(r, e, R_ORDER);
+                    self.recolored(r, *c);
+                }
+                CharFormat::Features(g, f) => self.ask_font(r, *g, f),
+                CharFormat::Opacity(v, c) => self.fade(r, *v, *c),
+                CharFormat::Turn(d, fit) => self.turn_letters(r, *d, *fit),
                 CharFormat::Background(c) => {
                     r.remove("highlight");
                     r.remove("shd");
-                    if let Some(c) = c {
-                        let e = self.e("shd", &[("val", "clear"), ("color", "auto"), ("fill", &format!("{c:06X}"))]);
+                    if c.is_some() {
+                        let e = self.shaded(*c);
                         insert(r, e, R_ORDER);
                     }
                 }
@@ -3952,13 +4149,7 @@ impl Editor {
                 match f {
                     ParaFormat::Align(a) => {
                         q.remove("jc");
-                        let k = match a {
-                            Align::Left => "left",
-                            Align::Center => "center",
-                            Align::Right => "right",
-                            Align::Justified => "both",
-                        };
-                        let k = e.e("jc", &[("val", k)]);
+                        let k = e.aligned(*a);
                         insert(q, k, PPR_ORDER);
                     }
                     ParaFormat::Style(_) => {
@@ -4435,6 +4626,7 @@ impl Editor {
             q,
             part,
             charts,
+            arts_made,
             embedded,
             doc,
             // Already in the package.
@@ -4444,6 +4636,10 @@ impl Editor {
             old_copies: _,
             pre: _,
             forms_only: _,
+            guard: _,
+            let_through: _,
+            zones: _,
+            checking: _,
             // What the file has says it again.
             linked: _,
             images: _,
@@ -4472,7 +4668,9 @@ impl Editor {
             refused: _,
             in_progress: _,
             moved_marks: _,
+            names_moved: _,
             links_touched: _,
+            with_theme: _,
             done: _,
             gathering: _,
             undone: _,
@@ -4483,11 +4681,13 @@ impl Editor {
             pending: _,
             change: _,
             ranges: _,
+            came_from: _,
             page_labels: _,
             last: _,
             wide: _,
+            typed_in: _,
         } = self;
-        Some(Held { q: q.fork()?, part: part.clone(), charts: charts.clone(), embedded: embedded.clone(), comments: doc.comments.clone(), texts })
+        Some(Held { q: q.fork()?, part: part.clone(), charts: charts.clone(), arts_made: arts_made.clone(), embedded: embedded.clone(), comments: doc.comments.clone(), texts })
     }
     /// The whole document, for this program and for what turns it into other formats: its notes and
     /// comments can be where a DOCX does not have them. Every other program needs [`Editor::bytes`].
@@ -4510,11 +4710,7 @@ impl Editor {
         for p in &mut self.others {
             p.dirty |= self.touched.old_copies(&mut p.tree.root, &mut self.old_copies);
         }
-        let mut ours = false;
-        self.tree.root.walk(&mut |x| ours = ours || is_ours(x));
-        if ours {
-            ignorable(&mut self.tree.root, "ro", ooxml::chart::ODF_URI);
-        }
+        say_ours(&mut self.tree.root);
         // In a document that is not only for this program, whatever is pasted from one that is.
         if !self.is_held() {
             own_copies::leave_out_unseen(&mut self.tree.root);
@@ -4565,6 +4761,7 @@ pub struct Held {
     q: Package,
     part: String,
     charts: Vec<String>,
+    arts_made: Vec<String>,
     embedded: Vec<String>,
     comments: Vec<crate::Comment>,
     texts: Vec<String>,
@@ -4576,7 +4773,7 @@ impl Held {
             return Err("el documento está dañado".into());
         }
         e.load_parts();
-        (e.charts, e.embedded, e.doc.comments) = (self.charts, self.embedded, self.comments);
+        (e.charts, e.arts_made, e.embedded, e.doc.comments) = (self.charts, self.arts_made, self.embedded, self.comments);
         Ok((e, self.texts))
     }
     /// What [`Editor::held_bytes`] would have given.

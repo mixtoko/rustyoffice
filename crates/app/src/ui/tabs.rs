@@ -22,7 +22,7 @@ pub(super) struct Tabs {
 impl App {
     /// Width of each, and how many fit.
     fn tab_sizes(&self, aw: f32) -> (f32, usize) {
-        let (n, room) = (self.tabs.len().max(1), aw - 8.);
+        let (n, room) = (self.tabs.len().max(1), aw - 8. - self.quick_width(aw));
         if n as f32 * LEAST <= room || n == 1 {
             return ((room / n as f32).min(WIDEST), n);
         }
@@ -41,8 +41,9 @@ impl App {
         }
         b.first = b.first.min(n.saturating_sub(k));
         let first = b.first;
+        let left = 4. + self.quick_width(aw);
         for i in first..(first + k).min(n) {
-            let x = 4. + (i - first) as f32 * w;
+            let x = left + (i - first) as f32 * w;
             let c = [x, 4., w - 2., TAB_HEIGHT - 4.];
             let over = inside(c, self.mouse.0, self.mouse.1);
             if i == self.current || over {
@@ -94,7 +95,7 @@ impl App {
             return false;
         }
         // Painting keeps it within what there is.
-        self.tab_bar.first = if d < 0. { self.tab_bar.first.saturating_sub(1) } else { self.tab_bar.first + (d > 0.) as usize };
+        self.tab_bar.first = (self.tab_bar.first as i64 + self.wheel.rows(("tabs", 0), d, 1)).max(0) as usize;
         true
     }
 }

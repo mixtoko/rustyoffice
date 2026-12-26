@@ -1,6 +1,7 @@
 //! What copying hands the clipboard besides text (HTML tables, PNG images, shapes), made only
 //! when another program asks, and pasting that takes the best format the place understands:
 //! tables into RustyCalc cells, shapes and images onto slides, images into documents.
+use super::paste_look::Took;
 use super::writer_clip::for_others;
 use super::*;
 use crate::clip::{self, Render, Source};
@@ -138,9 +139,8 @@ impl App {
     fn pastes_on_document(&mut self) -> bool {
         self.nothing_over() && self.focus.is_none() && self.sheet_name.is_none() && !self.is_editing() && !self.writes_in_shape() && self.common_field().is_none()
     }
-    /// Pastes what is on the clipboard: the formats the place understands best, else the text.
     /// Whatever another program put there, a bug reading it never ends the program.
-    pub fn paste_from(&mut self, c: &mut dyn Source) {
+    pub(super) fn paste_guarded(&mut self, c: &mut dyn Source) {
         let objects = |a: &App| if let Some(View::Sheet(v)) = a.view() { v.sheet().map_or(0, |h| h.objects.len()) } else { 0 };
         let before = objects(self);
         if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.paste_from_unguarded(c))).is_err() {
@@ -152,7 +152,7 @@ impl App {
         // What goes in a cell scrolled out of sight is seen when it is pasted.
         if objects(self) > before {
             if let Some(v) = self.sheet_view() {
-                let (cell, body) = (v.selection().map(|s| v.bbox(::spreadsheet::Range::single(s.1 .0, s.1 .1))), v.body());
+                let (cell, body) = (v.selection().map(|s| v.bbox(::spreadsheet::Range::single(s.1 .0, s.1 .1))), v.cells_area());
                 if let (Some(k), Some(false)) = (v.selected, cell.map(|c| inside(body, c[0] + 1., c[1] + 1.))) {
                     v.reveal_object(k);
                 }
@@ -163,8 +163,16 @@ impl App {
         if std::mem::take(&mut self.shared.as_sheet) {
             return self.paste_as_sheet(c);
         }
+        if let Some(s) = self.shared.special.take() {
+            return self.paste_special(s, c);
+        }
         let text = c.text();
         if self.pastes_on_document() {
+            // The slide behind the outline is not seen: what is copied goes to the lines.
+            if let Some(s) = text.as_deref().filter(|s| !s.trim().is_empty() && self.in_outline()) {
+                self.values_only = false;
+                return self.outline_paste(s);
+            }
             let done = match self.view() {
                 Some(View::Sheet(_)) => self.paste_cells_from(text.as_deref(), c),
                 Some(View::Slides(_)) => self.paste_shapes_from(text.as_deref(), c),
@@ -181,13 +189,19 @@ impl App {
         match text {
             Some(s) => {
                 let h = if self.wants_html() { c.html().or_else(|| c.rtf_as_html()) } else { None };
+                // As here, its letters alone; but a table goes on being one.
+                let h = h.filter(|h| !self.takes_look_here() || h.contains("<table"));
+                if h.is_some() {
+                    self.pasting.took = Some(Took::Fixed);
+                }
                 self.paste_with(&s, h);
             }
-            None => {
-                if let Some(b) = c.image() {
-                    self.paste_image(b);
-                }
-            }
+            None => match c.image() {
+                Some(b) => self.paste_image(b),
+                // Something of ours that has no place here.
+                None if c.has(clip::SHAPES) && !self.paste_lacks && self.nothing_over() && self.focus.is_none() => self.notify("Lo copiado no se puede pegar aquí"),
+                None => {}
+            },
         }
     }
     /// An image where the text is only its address, or no text at all.
@@ -205,9 +219,10 @@ impl App {
             return false;
         }
         let here = matches!(self.view(), Some(View::Word(_) | View::Sheet(_)));
-        if shapes && here && c.read(clip::SHAPES).and_then(for_others).is_some_and(|b| self.paste_object(&b) || self.paste_picks(&b) || self.paste_chart(&b) || self.paste_sheet_drawing(&b) || self.paste_drawing(&b)) {
+        if shapes && here && c.read(clip::SHAPES).and_then(for_others).is_some_and(|b| self.paste_loose(b, true)) {
             return true;
         }
+        self.pasting.took = None;
         match c.image() {
             Some(b) => {
                 self.values_only = false;
@@ -216,6 +231,14 @@ impl App {
             }
             None => false,
         }
+    }
+    /// Objects, charts or shapes copied in any of the programs, in a document or a sheet.
+    fn paste_loose(&mut self, b: Vec<u8>, any: bool) -> bool {
+        if any && self.paste_object(&b) || self.paste_picks(&b) {
+            return true;
+        }
+        let b = self.looking(b);
+        self.paste_chart(&b) || self.paste_sheet_drawing(&b) || any && self.paste_drawing(&b)
     }
     /// Shapes copied in RustyImpress or RustyDraw, as shapes in the line of the text. False if some
     /// of them cannot be: then they go as a picture, whole.
@@ -245,15 +268,26 @@ impl App {
                 return false;
             }
         }
+        // Pictures of a text with nothing written: the page only says that there are some.
+        if text.is_none() && c.has(clip::SHAPES) {
+            return self.paste_picture_from(None, c);
+        }
         if !c.has(clip::HTML) {
             // Copied from a slide, a chart has some text to tell it apart.
             if text.is_some() && !self.values_only && c.has(clip::SHAPES) {
-                return c.read(clip::SHAPES).and_then(for_others).is_some_and(|b| self.paste_picks(&b) || self.paste_chart(&b) || self.paste_sheet_drawing(&b));
+                return c.read(clip::SHAPES).and_then(for_others).is_some_and(|b| self.paste_loose(b, false));
             }
             return text.is_none() && self.paste_picture_from(None, c);
         }
+        if let Some(v) = if self.values_only { None } else { super::prose::only_equations(c) } {
+            if self.can_edit() {
+                self.put_equation_boxes(&v);
+            }
+            return true;
+        }
         let Some(t) = c.html().and_then(|h| clip::guarded(|| ::spreadsheet::clip_table::read_html_page(&h))) else { return false };
-        let values = std::mem::take(&mut self.values_only);
+        self.pasting.took = Some(Took::Fixed);
+        let values = std::mem::take(&mut self.values_only) || self.takes_look_here();
         if !self.can_edit() {
             return true;
         }
@@ -261,22 +295,27 @@ impl App {
         // A page too big for the sheet does not take its first table with it.
         let first = if t.fits(a) { None } else { c.html().and_then(|h| clip::guarded(|| ::spreadsheet::clip_table::read_html(&h))) };
         let cut = t.cut || first.as_ref().is_some_and(|f| f.rows.len() < t.rows.len());
+        let pictures = t.pictures;
         let t = first.unwrap_or(t);
-        let done = self.edit_group(|e, l, i| e.paste_table(l, i, a, &t, !values));
-        if let (Some(r), Some(v)) = (done, self.sheet_view()) {
-            v.choose_pasted(r);
-            self.grow_columns(&[r]);
-            if cut {
-                self.notify("Lo copiado no cabe en la hoja: se ha pegado solo una parte");
-            }
-        }
+        let cells = t.rows.iter().map(|r| r.len() as u64).sum::<u64>().saturating_mul(5);
         self.internal = None;
+        self.edit_group_apart(cells, move |e, l, i| e.paste_table(l, i, a, &t, !values), move |app, r| {
+            if let Some(v) = app.sheet_view() {
+                v.choose_pasted(r);
+            }
+            app.grow_columns(&[r]);
+            if cut {
+                app.notify("Lo copiado no cabe en la hoja: se ha pegado solo una parte");
+            } else if pictures {
+                app.notify(super::calc_more::NO_PICTURES);
+            }
+        });
         self.mark();
         true
     }
     /// Shapes copied in another RustyImpress or RustyDraw window keep being shapes; an image
     /// becomes a picture on the slide.
-    fn paste_shapes_from(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
+    pub(super) fn paste_shapes_from(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
         let Some(v) = self.slides() else { return false };
         if v.notes_field.is_some() || v.text.is_some() {
             return false;
@@ -288,16 +327,28 @@ impl App {
         }
         if c.has(clip::SHAPES) {
             if let Some(b) = c.read(clip::SHAPES).and_then(for_others) {
-                if self.paste_object(&b) || self.paste_foreign_shapes(&b) {
+                if self.paste_object(&b) {
                     return true;
                 }
+                let b = self.looking(b);
+                if self.paste_foreign_shapes(&b) {
+                    return true;
+                }
+                self.pasting.took = None;
+            }
+        }
+        // In a box of its size, as one made here.
+        if let Some([f]) = if self.values_only || text.is_none() || !c.has(clip::HTML) { None } else { super::prose::only_equations(c) }.as_deref() {
+            if self.can_edit() && self.prepare_slides().is_ok() && self.slides().and_then(|v| v.editor.as_ref().map(|e| e.takes_equations(v.current))) == Some(true) {
+                self.put_slide_equation(super::equation::Of::New, f);
+                return true;
             }
         }
         self.paste_table_on_slide(text, c) || self.paste_picture_from(text, c)
     }
     /// Cells copied from a spreadsheet are a table on the slide, not lines with tabs. When there
     /// is more than the table (a piece of a web page) nothing is left out: it goes as text.
-    fn paste_table_on_slide(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
+    pub(super) fn paste_table_on_slide(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
         use presentation::edit::{NewCell, MAX_TABLE, ROW_HEIGHT};
         let Some(text) = text.filter(|t| t.contains('\t')) else { return false };
         if !c.has(clip::HTML) || !self.can_edit() {
@@ -622,6 +673,7 @@ mod tests {
             let mut b = sheet();
             let html = format!("<table><tr><td>a</td></tr></table>{more}<table><tr>{}</tr></table>", "<td>y</td>".repeat(1_500));
             b.app.paste_from(&mut Memory(Some(Offer::new("a".into(), Some(Arc::new(Ready(clip::HTML, Arc::new(html.into_bytes()))))))));
+            b.wait();
             assert_eq!(cell(&mut b, 0, 0), "a");
             b.app.tabs[b.app.current].note.clone().unwrap_or_default()
         };

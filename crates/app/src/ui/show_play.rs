@@ -84,6 +84,10 @@ impl Anim {
     fn holder(&self, p: Part) -> Option<Part> {
         if p.1.is_some() { Some((p.0, None)) } else { self.within.get(&p.0).map(|g| (*g, None)) }
     }
+    /// Whether a shape has come in after `click` clicks, and the groups it is in too.
+    pub(super) fn shows(&self, id: u32, click: usize) -> bool {
+        std::iter::successors(Some(id), |g| self.within.get(g).copied()).all(|g| animation::visible(&self.steps, g, click))
+    }
     /// What `click` clicks have made of a part; `going`: and what the next one does as it comes.
     fn look(&self, part: Part, click: usize, going: bool) -> Look {
         let b = self.ranges.get(&part).map_or([0.; 4], |r| r.1);
@@ -208,6 +212,23 @@ impl Anim {
         }
         Page { width: self.page.width, height: self.page.height, commands, ..Default::default() }
     }
+    /// Puts an object where the effects of `id` (itself, or a group it is in) have left it.
+    pub(super) fn moved(&self, o: &mut presentation::morph::Object, id: u32, click: usize) {
+        let l = self.look((id, None), click, false);
+        if l.plain() {
+            return;
+        }
+        o.cmds = self.placed(&o.cmds, &l);
+        let (now, rest) = (&l.state, &l.rest);
+        let (kw, kh) = (now.w / rest.w, now.h / rest.h);
+        let c = (o.bbox[0] + o.bbox[2] / 2. - rest.x * self.page.width, o.bbox[1] + o.bbox[3] / 2. - rest.y * self.page.height);
+        let (sin, cos) = now.rot.to_radians().sin_cos();
+        let (x, y) = (c.0 * kw, c.1 * kh);
+        let (w, h) = (o.bbox[2] * kw, o.bbox[3] * kh);
+        let to = (now.x * self.page.width + x * cos - y * sin, now.y * self.page.height + x * sin + y * cos);
+        o.bbox = [to.0 - w / 2., to.1 - h / 2., w, h];
+        o.rotation += now.rot;
+    }
     /// The orders of a part where its look puts them.
     fn placed(&self, cmds: &[Command], l: &Look) -> Vec<Command> {
         let m = placement(&l.state, &l.rest, 1., (0., 0.), 1., (self.page.width, self.page.height)).m;
@@ -228,16 +249,16 @@ fn placement(now: &State, rest: &State, s: f32, at: (f32, f32), z: f32, (pw, ph)
 
 /// Where the slide is on the screen: scale and corner.
 #[derive(Clone, Copy)]
-struct Fit {
-    s: f32,
-    at: (f32, f32),
-    page: (f32, f32),
-    screen: (usize, usize),
+pub(super) struct Fit {
+    pub s: f32,
+    pub at: (f32, f32),
+    pub page: (f32, f32),
+    pub screen: (usize, usize),
 }
 impl Fit {
     fn of(p: &Page, w: usize, h: usize) -> Fit {
         let (pw, ph) = (p.width.max(1.), p.height.max(1.));
-        let s = (w as f32 / pw).min(h as f32 / ph);
+        let s = super::impress::scale_to_fit((pw, ph), w, h);
         Fit { s, at: (((w as f32 - pw * s) / 2.).round(), ((h as f32 - ph * s) / 2.).round()), page: (pw, ph), screen: (w, h) }
     }
     fn clip(&self, l: &mut Canvas) {
@@ -306,12 +327,12 @@ enum Layer {
 }
 /// A click being played.
 pub(super) struct Scene {
-    base: Map,
+    pub base: Map,
     fit: Fit,
     layers: Vec<Layer>,
     plays: Vec<Playing>,
     /// When everything that ends has ended, in milliseconds.
-    length: f32,
+    pub length: f32,
     /// Something goes on after that.
     pub endless: bool,
     began: Instant,
@@ -369,15 +390,19 @@ impl Actor {
 impl Scene {
     /// The scene of a click: `click` clicks are already shown.
     /// Without effects it is the slide standing still, with the videos in `films` playing in it.
-    pub fn build(a: &Anim, click: usize, mut plays: Vec<Playing>, films: Vec<u32>, w: usize, h: usize, painter: &mut Painter) -> Scene {
+    pub fn build(a: &Anim, click: usize, plays: Vec<Playing>, films: Vec<u32>, w: usize, h: usize, painter: &mut Painter) -> Scene {
         let (w, h) = (w.clamp(1, 8000), h.clamp(1, 8000));
+        Scene::build_in(a, click, plays, films, Fit::of(&a.page, w, h), 0, painter)
+    }
+    /// The same with the slide anywhere, over a colour.
+    pub fn build_in(a: &Anim, click: usize, mut plays: Vec<Playing>, films: Vec<u32>, fit: Fit, ground: u32, painter: &mut Painter) -> Scene {
+        let (w, h) = fit.screen;
         let began = Instant::now();
         for p in &mut plays {
             if let Some(b) = p.begun {
                 p.since = -(began.saturating_duration_since(b).as_secs_f32() * 1000.);
             }
         }
-        let fit = Fit::of(&a.page, w, h);
         let mut moving: Vec<Part> = plays.iter().map(|p| (p.a.id, p.a.para)).collect();
         moving.light_sort();
         moving.dedup();
@@ -386,7 +411,7 @@ impl Scene {
         let mut looks = 0;
         let (mut layers, mut wishes) = (vec![], vec![]);
         let (mut length, mut endless) = (0f32, false);
-        let mut px = vec![0; w * h];
+        let mut px = vec![ground; w * h];
         let mut l = Canvas::new(&mut px, w, h);
         fit.clip(&mut l);
         for g in &a.groups(click, &moving, &films, !plays.is_empty()) {
@@ -562,6 +587,12 @@ impl Scene {
         let begin = |p: &Playing| self.began + Duration::from_secs_f32(p.since.max(0.) / 1000.);
         self.plays.iter().filter(|p| p.tl.endless() && p.tl.after.is_none_or(|a| !a.0)).map(|p| Playing { begun: Some(p.begun.unwrap_or_else(|| begin(p))), ..p.clone() }).collect()
     }
+    /// The same, when that much of it has been seen, whatever the clock says.
+    pub fn carried_at(&self, ms: f32) -> Vec<Playing> {
+        let now = Instant::now();
+        let begun = |p: &Playing| now.checked_sub(Duration::from_secs_f32((ms - p.since).max(0.) / 1000.)).unwrap_or(now);
+        self.carried().into_iter().map(|p| Playing { begun: Some(begun(&p)), ..p }).collect()
+    }
     /// Sounds whose time has come.
     pub fn due_sounds(&mut self) -> Vec<String> {
         let t = self.elapsed();
@@ -600,6 +631,10 @@ pub(super) fn still(a: &Anim, click: usize, films: &Films, w: usize, h: usize, p
     Map { w, h, px }
 }
 
+fn e_size(app: &mut App, k: usize) -> Option<(f32, f32)> {
+    Some(app.show_view()?.editor.as_ref()?.size_of(k))
+}
+
 impl App {
     /// The target of the topmost link at a point of the show, if it is in sight.
     pub(super) fn show_link(&mut self, x: f32, y: f32) -> Option<Arc<str>> {
@@ -632,9 +667,39 @@ impl App {
         }
         Some(l.target.clone())
     }
+    /// The slide and the sound of the topmost shape at a point of the show that makes one, if it is in sight.
+    pub(in crate::ui) fn show_spot(&mut self, x: f32, y: f32) -> Option<(usize, String)> {
+        let p = self.show.as_ref()?;
+        let (k, click, (tw, th)) = (*p.order.get(p.i)?, p.click, p.size);
+        if p.busy() || p.screen.is_some() {
+            return None;
+        }
+        // The places are looked for once in each slide: this is asked with every move of the pointer.
+        if p.extra.spots.as_ref().is_none_or(|s| s.0 != k) {
+            let e = self.show_view()?.editor.as_mut()?;
+            let sounds = e.click_sounds(k);
+            let shapes = if sounds.is_empty() { vec![] } else { e.draw(k, &mut Fonts::default()).map(|d| d.1).unwrap_or_default() };
+            let spots = shapes.iter().filter_map(|f| Some((f.id, f.bbox, sounds.iter().find(|s| s.0 == f.id)?.1 .0.clone()))).collect();
+            self.show.as_mut()?.extra.spots = Some((k, e_size(self, k)?, spots));
+        }
+        let p = self.show.as_ref()?;
+        let (_, (w, h), spots) = p.extra.spots.as_ref()?;
+        let s = (tw / w.max(1.)).min(th / h.max(1.));
+        if s <= 0. || spots.is_empty() {
+            return None;
+        }
+        let (x, y) = ((x - (tw - w * s) / 2.) / s, (y - (th - h * s) / 2.) / s);
+        let hidden = |id: u32| p.anim.as_ref().is_some_and(|a| a.k == k && !presentation::animation::visible(&a.steps, id, click));
+        let (.., rel) = spots.iter().rev().find(|(id, b, _)| x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3] && !hidden(*id))?;
+        Some((k, rel.clone()))
+    }
     /// A click on the show over a link: another slide, a move or a web page.
     pub(super) fn link_click(&mut self, x: f32, y: f32) -> Option<Option<WindowCommand>> {
-        let target = self.show_link(x, y)?;
+        let sound = self.show_spot(x, y);
+        if let Some((k, rel)) = &sound {
+            self.effect_sound(*k, rel);
+        }
+        let Some(target) = self.show_link(x, y) else { return sound.map(|_| None) };
         if ooxml::is_safe_link(&target) {
             return Some(Some(WindowCommand::OpenExternal(target.to_string())));
         }

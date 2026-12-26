@@ -103,6 +103,9 @@ impl Editor {
             ooxml::parts::add_type(&mut self.q, p, t).map_err(err)?;
         }
         let b = self.q.part(&new.part).map_err(err)?;
+        if ooxml::chart::names_theme(&b) {
+            self.needs_theme();
+        }
         self.charts.push(new.part.clone());
         self.charts.extend(old.map(String::from));
         ooxml::parts::add_part(&mut self.q, from, &new.part, b.to_vec(), new.kind, &new.types[0].1).map_err(err)
@@ -206,7 +209,7 @@ impl Editor {
     /// Returns what there was, to put it back: undoing may need them. In a damaged file they
     /// stay: tidying up never stops it from being saved.
     pub(super) fn without_old_charts(&mut self) -> Option<ooxml::Changes> {
-        if self.charts.is_empty() {
+        if self.charts.is_empty() && self.arts_made.is_empty() {
             return None;
         }
         let before = self.q.changes.clone();
@@ -239,7 +242,8 @@ impl Editor {
                 .map_err(err)?;
             }
         }
-        let gone = parts::prune(&mut self.q, &self.charts, &live);
+        let mut gone = parts::prune(&mut self.q, &self.charts, &live);
+        gone.extend(self.take_arts_out()?);
         let types = self.q.part("[Content_Types].xml").and_then(|b| parts::without_types(&b, &gone)).map_err(err)?;
         self.q.set("[Content_Types].xml", types);
         Ok(())

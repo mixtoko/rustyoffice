@@ -5,6 +5,8 @@ use super::*;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(in crate::ui) enum OpX {
     AnimationPane,
+    /// Plays the effects of the shapes picked over the slide, without the show.
+    SeeEffects,
     /// Chooses among all the effects for the shapes picked.
     AddEffect,
     /// The next line drawn with the mouse is the path of the shape picked.
@@ -20,6 +22,12 @@ pub(in crate::ui) enum OpX {
     /// Presents the custom show at that position.
     PresentCustom(u8),
     Rehearse,
+    /// Records the voice and the times, from the slide in view or from the first one.
+    Record(bool),
+    /// Takes away what was recorded, of all the slides or of the ones chosen.
+    ClearRecorded(bool),
+    /// Presents in the window, and not on the whole screen.
+    InWindow,
     /// Insert > Audio or Video…
     InsertMedia,
     /// When the clip picked starts, and how it goes on.
@@ -32,6 +40,7 @@ pub(in crate::ui) enum OpX {
 pub(super) fn help(o: OpX) -> &'static str {
     match o {
         OpX::AnimationPane => "Efectos de la diapositiva en orden",
+        OpX::SeeEffects => "Ver los efectos de la forma elegida, o todos los de la diapositiva, sin presentarla",
         OpX::MenuShow => "Presentar, ensayar los tiempos y configurar la presentación",
         OpX::Obj(o) => super::objects::help(o),
         _ => "",
@@ -52,11 +61,15 @@ impl App {
         }
         let o = match k {
             "panel-animacion" => OpX::AnimationPane,
+            "ver-efectos" => OpX::SeeEffects,
             "menu-presentacion" => OpX::MenuShow,
             "configurar-presentacion" => OpX::ShowSettings,
             "personalizadas" => OpX::CustomShows,
             "presentar-personalizada" => OpX::PresentCustom(a.parse().unwrap_or(0)),
+            "presentar-ventana" => OpX::InWindow,
             "ensayar" => OpX::Rehearse,
+            "grabar" => OpX::Record(a == "aqui"),
+            "borrar-grabacion" => OpX::ClearRecorded(a == "todas"),
             "otro-efecto" => OpX::AddEffect,
             "dibujar-trayectoria" => OpX::DrawPath,
             "opciones-transicion" => OpX::TransitionOptions,
@@ -66,6 +79,12 @@ impl App {
                 let id = self.tabs.get(self.current)?.id;
                 self.slides()?;
                 self.slides_media(id, PathBuf::from(a));
+                return Some(None);
+            }
+            "comparar" => {
+                self.slides()?;
+                let id = self.tabs.get(self.current)?.id;
+                self.start_versus(id, PathBuf::from(a));
                 return Some(None);
             }
             "importar" => {
@@ -93,6 +112,7 @@ impl App {
     pub(super) fn op_extra(&mut self, o: OpX) -> Option<WindowCommand> {
         match o {
             OpX::AnimationPane => self.open_animation_pane(),
+            OpX::SeeEffects => self.glance_at_picked(),
             OpX::AddEffect => self.open_add_effect(),
             OpX::DrawPath => self.draw_path(None),
             OpX::ByParagraphs(on) => {
@@ -106,6 +126,9 @@ impl App {
             OpX::CustomShows => self.open_custom_shows(),
             OpX::PresentCustom(k) => return self.present_custom(k as usize),
             OpX::Rehearse => return self.start_rehearsal(),
+            OpX::Record(here) => return self.start_recording(here),
+            OpX::ClearRecorded(all) => self.clear_recording(all),
+            OpX::InWindow => return self.present_in_window(),
             OpX::Obj(o) => return self.object_op(o),
             OpX::Place(k) => return self.start_placing(place_shape::Shape::Basic(k)),
             OpX::InsertMedia => {

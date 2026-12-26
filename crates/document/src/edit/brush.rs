@@ -1,5 +1,6 @@
 //! Copying the format of one place to others.
 use super::*;
+use ooxml::font_features as ff;
 
 /// Format picked at one place, to paint others with it.
 #[derive(Clone, Debug)]
@@ -40,6 +41,21 @@ fn look(c: &PropC) -> Vec<CharFormat> {
     if fx.relief != 0 {
         v.push(CharFormat::Relief(fx.relief));
     }
+    if fx.border.is_some() {
+        v.push(CharFormat::Border(fx.border));
+    }
+    if fx.emphasis != none.emphasis {
+        v.push(CharFormat::Emphasis(fx.emphasis));
+    }
+    if fx.opacity < 100 {
+        v.push(CharFormat::Opacity(fx.opacity, c.color));
+    }
+    if fx.turn != 0 {
+        v.push(CharFormat::Turn(fx.turn, fx.fit));
+    }
+    if let Some(f) = &c.features {
+        v.extend(ff::GROUPS.map(|g| (g, ff::of(f, g))).into_iter().filter(|x| !x.1.is_empty()).map(|x| CharFormat::Features(x.0, x.1)));
+    }
     v
 }
 
@@ -76,6 +92,17 @@ impl Editor {
             };
             Some((e.child("pPr").cloned().map(clean), format_at(e, &p.fonts, i)))
         });
+        // What it says of the theme goes as it is said.
+        if let Some(r) = self.root(a.p).find(a.p).and_then(|e| format_at(e, &p.fonts, i)) {
+            let named = |c: Option<Color>, n: &str, own: &str| {
+                let e = r.child(n)?;
+                let k = |s: &str| e.attr(&format!("theme{own}{s}"));
+                Some(ooxml::theme::picked::from_wml(&k(if own.is_empty() { "Color" } else { "" })?, k("Tint").as_deref(), k("Shade").as_deref())? | c?)
+            };
+            c.color = named(c.color, "color", "").or(c.color);
+            c.background = named(c.background, "shd", "Fill").or(c.background);
+            c.underline_color = named(c.underline_color, "u", "").or(c.underline_color);
+        }
         Some(Brush { character: look(&c), paragraph: paragraph.flatten() })
     }
     /// Gives the picked format to the selection. Without one, to the whole paragraph if the

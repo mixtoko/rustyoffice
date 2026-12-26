@@ -19,11 +19,10 @@ pub(crate) struct LaidCell {
     /// Rows it spans if it starts a vertical merge.
     spans: usize,
 }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct LaidRow {
     pub height: f32,
     exact: bool,
-    pub header: bool,
     pub cant_split: bool,
     /// Its paragraphs stay with the next row, or with what follows the table.
     pub keep: bool,
@@ -42,6 +41,25 @@ pub(crate) struct LaidTable {
     pub rtl: bool,
 }
 
+impl LaidRow {
+    /// Whether as much is left of a row as of another with the same text.
+    pub fn as_tall(&self, o: &LaidRow) -> bool {
+        let piece = |(a, b): (&Piece, &Piece)| {
+            a.height.to_bits() == b.height.to_bits()
+                && a.d.texts.len() == b.d.texts.len()
+                && match (&a.row, &b.row) {
+                    (Some(a), Some(b)) => a.rows.len() == b.rows.len() && a.rows.iter().zip(&b.rows).all(|(a, b)| a.as_tall(b)),
+                    (a, b) => a.is_none() && b.is_none(),
+                }
+        };
+        let cell = |(a, b): (&LaidCell, &LaidCell)| a.height.to_bits() == b.height.to_bits() && a.pieces.len() == b.pieces.len() && a.pieces.iter().zip(&b.pieces).all(piece);
+        self.height.to_bits() == o.height.to_bits() && self.cells.len() == o.cells.len() && self.cells.iter().zip(&o.cells).all(cell)
+    }
+    /// The notes its text refers to.
+    pub fn notes(&self) -> Vec<usize> {
+        self.cells.iter().flat_map(|c| &c.pieces).flat_map(|p| p.notes.iter().copied()).collect()
+    }
+}
 /// Whether a row stays with the next one: every cell begins with a paragraph that does.
 pub(crate) fn keeps(f: &Row) -> bool {
     !f.cells.is_empty() && f.cells.iter().all(|c| c.union == UnionV::Continue || matches!(c.blocks.first(), Some(Block::Paragraph(p)) if p.prop.keep_next))
@@ -49,6 +67,11 @@ pub(crate) fn keeps(f: &Row) -> bool {
 
 impl LaidTable {
     /// The cells of a row, with the row at the top.
+    /// The row `i` as the pages have it, if it is of a table that is seen as such.
+    pub(crate) fn on_page(&self, i: usize, y: f32) -> Option<crate::PageTable> {
+        let w = self.borders.last().copied().unwrap_or(0.);
+        (self.p != 0).then(|| crate::PageTable { bbox: [self.x, y, w, self.rows[i].height], borders: self.borders.clone(), p: self.p, rtl: self.rtl, cells: self.page_cells(i) })
+    }
     pub fn page_cells(&self, i: usize) -> Vec<crate::PageCell> {
         let f = &self.rows[i];
         let above = i.checked_sub(1).map_or(&[][..], |k| &self.rows[k].cells);
@@ -141,7 +164,7 @@ impl LaidTable {
         if f.exact || f.cant_split || f.cells.iter().any(|c| c.union != UnionV::No) || f.cells.iter().all(|c| c.pieces.len() < 2 && c.pieces.iter().all(|p| p.row.is_none())) {
             return None;
         }
-        let row = LaidRow { height: f.height, exact: false, header: false, cant_split: false, keep: false, last: f.last, cells: std::mem::take(&mut f.cells) };
+        let row = LaidRow { height: f.height, exact: false, cant_split: false, keep: false, last: f.last, cells: std::mem::take(&mut f.cells) };
         Some(LaidTable { x: self.x, rows: vec![row], borders: vec![], p: 0, rtl: self.rtl })
     }
 }
@@ -172,9 +195,54 @@ struct Fit {
 /// Pieces whose heights are added up again after a split, so that the sum does not drift;
 /// with more, only what leaves is taken away: a row through many pages is not walked in each one.
 const ADDED: usize = 256;
+/// Rows measured at once when only some are needed: those of a page or two, and then twice as many.
+const STEP: usize = 32;
+// Rows measured.
+#[cfg(test)]
+thread_local!(pub(crate) static MEASURED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+
+/// The rows of a table that are still to be measured.
+pub(crate) struct Measuring<'b> {
+    shown: Vec<&'b Row>,
+    an: Vec<f32>,
+    total: f32,
+    /// Those before this one are, but for those skipped.
+    to: usize,
+    step: usize,
+    /// Some of what has been measured does not depend only on its text.
+    pub varies: bool,
+    /// And it cannot.
+    pub careful: bool,
+}
+impl Measuring<'_> {
+    /// The row has a cell of the one above.
+    fn goes_on(&self, i: usize) -> bool {
+        self.shown.get(i).is_some_and(|f| f.cells.iter().any(|c| c.union == UnionV::Continue))
+    }
+    /// How many rows are its heading, repeated in each page.
+    pub fn header(&self) -> usize {
+        let n = self.shown.iter().take_while(|f| f.header).count();
+        if n < self.shown.len() { n } else { 0 }
+    }
+    /// The rows before `row` are not needed, but those it is joined to.
+    pub fn skip_to(&mut self, mut row: usize) {
+        while self.goes_on(row) && row > 0 {
+            row -= 1;
+        }
+        self.to = self.to.max(row);
+        self.step = STEP;
+    }
+}
 
 impl Engine<'_> {
     pub(crate) fn measure_table(&mut self, t: &Table, disp: f32) -> LaidTable {
+        let (mut l, mut m) = self.table_plan(t, disp);
+        let n = l.rows.len();
+        self.measure_rows(&mut l, &mut m, n);
+        l
+    }
+    /// A table with its columns, and its rows still to be measured.
+    pub(crate) fn table_plan<'b>(&self, t: &'b Table, disp: f32) -> (LaidTable, Measuring<'b>) {
         let an = t.column_widths(disp);
         let total: f32 = an.iter().sum();
         let x = match t.align {
@@ -185,16 +253,48 @@ impl Engine<'_> {
         // Right to left (`w:bidiVisual`): the first column on the right, and the start is the right.
         let rtl = t.rows.first().is_some_and(|f| f.rtl);
         let x = if rtl { disp - total - x } else { x };
+        let shown: Vec<&Row> = t.rows.iter().filter(|f| self.doc.show_changes || !f.deleted).collect();
+        let borders = std::iter::once(0.).chain(an.iter().scan(0., |a, w| {
+            *a += w;
+            Some(*a)
+        })).collect();
+        let p = t.rows.first().and_then(|f| f.cells.first()).and_then(|c| c.blocks.first()).map_or(0, |b| if let Block::Paragraph(p) = b { p.id } else { 0 });
+        let rows = shown.iter().map(|_| LaidRow::default()).collect();
+        (LaidTable { x, rows, borders, p, rtl }, Measuring { shown, an, total, to: 0, step: STEP, varies: false, careful: false })
+    }
+    /// Measures the rows up to `until`, that one included, and some more.
+    pub(crate) fn measure_rows(&mut self, t: &mut LaidTable, m: &mut Measuring, until: usize) {
+        if until < m.to || m.to >= m.shown.len() {
+            return;
+        }
+        let from = m.to;
+        m.to = (until + 1).max(from + m.step).min(m.shown.len());
+        m.step *= 2;
+        // Cells that go down several rows are measured whole.
+        while m.goes_on(m.to) {
+            m.to += 1;
+        }
+        let before = std::mem::take(&mut self.varies);
+        let rows = self.rows_between(m, from, m.to);
+        m.varies |= self.varies;
+        self.varies |= before;
+        // What says the number of its page was to be measured where the table begins.
+        self.broken |= m.varies && m.careful;
+        t.rows.splice(from..m.to, rows);
+    }
+    fn rows_between(&mut self, m: &Measuring, from: usize, to: usize) -> Vec<LaidRow> {
+        #[cfg(test)]
+        MEASURED.set(MEASURED.get() + to - from);
+        let (shown, an, total) = (&m.shown, &m.an, m.total);
         let mut rows: Vec<LaidRow> = vec![];
         // The rules between rows take their place: the widest above each row, and the last one below.
-        let shown: Vec<&Row> = t.rows.iter().filter(|f| self.doc.show_changes || !f.deleted).collect();
         let rule = |f: Option<&&Row>, k: usize| f.map_or(0., |f| f.cells.iter().map(|c| border_width(&c.borders[k])).fold(0f32, f32::max));
-        for (r, f) in shown.iter().enumerate() {
+        for (r, f) in shown.iter().enumerate().take(to).skip(from) {
             let above = rule(Some(f), 0).max(r.checked_sub(1).map_or(0., |r| rule(shown.get(r), 2)));
             let below = if r + 1 == shown.len() { rule(Some(f), 2) } else { 0. };
             let mut c = f.before;
             let mut cx: f32 = an.iter().take(c).sum();
-            let mut m = LaidRow { height: f.height, exact: f.exact && f.height > 0., header: f.header, cant_split: f.cant_split, keep: keeps(f), last: r + 1 == shown.len(), cells: vec![] };
+            let mut m = LaidRow { height: f.height, exact: f.exact && f.height > 0., cant_split: f.cant_split, keep: keeps(f), last: r + 1 == shown.len(), cells: vec![] };
             for k in &f.cells {
                 let margin = [k.margin[0] + above, k.margin[1], k.margin[2] + below, k.margin[3]];
                 let w: f32 = an.iter().skip(c).take(k.columns).sum();
@@ -228,7 +328,7 @@ impl Engine<'_> {
             for (j, k) in f.cells.iter().enumerate().filter(|(_, k)| k.turn != 0 && k.union != UnionV::Continue) {
                 // As long as the rows it spans, if they say it; if not, as its longest line.
                 let x = m.cells[j].x;
-                let below = shown[r + 1..].iter().take_while(|f| k.union == UnionV::Start && continues(f, &an, x)).map(|f| f.height).sum::<f32>();
+                let below = shown[r + 1..].iter().take_while(|f| k.union == UnionV::Start && continues(f, an, x)).map(|f| f.height).sum::<f32>();
                 let c = &mut m.cells[j];
                 let room = m.height + below - c.margin[0] - c.margin[2];
                 let across = (c.w - k.margin[1] - k.margin[3]).max(4.);
@@ -288,12 +388,7 @@ impl Engine<'_> {
                 }
             }
         }
-        let borders = std::iter::once(0.).chain(an.iter().scan(0., |a, w| {
-            *a += w;
-            Some(*a)
-        })).collect();
-        let p = t.rows.first().and_then(|f| f.cells.first()).and_then(|c| c.blocks.first()).map_or(0, |b| if let Block::Paragraph(p) = b { p.id } else { 0 });
-        LaidTable { x, rows, borders, p, rtl: t.rows.first().is_some_and(|f| f.rtl) }
+        rows
     }
 
     /// The text of a cell turned a quarter, `across` wide and at least `room` high, which the
@@ -395,7 +490,8 @@ impl Engine<'_> {
 
     /// Draws row `i`. Borders go separately so they end up above the shading.
     pub(crate) fn paint_row(t: &mut LaidTable, i: usize, d: &mut DrawList, borders: &mut Vec<Command>, notes: &mut Vec<usize>, y: f32, repeat: bool) {
-        let heights: Vec<f32> = t.rows[i..].iter().take(1000).map(|f| f.height).collect();
+        let most = t.rows[i].cells.iter().map(|c| c.spans).max().unwrap_or(1).min(1000);
+        let heights: Vec<f32> = t.rows[i..].iter().take(most).map(|f| f.height).collect();
         let f = &mut t.rows[i];
         let h = f.height;
         for c in &mut f.cells {
@@ -490,7 +586,7 @@ impl Engine<'_> {
 
     /// Takes out of the row what fits, without copying what stays.
     fn take(f: &mut LaidRow, fit: Fit) -> LaidRow {
-        let mut part = LaidRow { height: fit.height, exact: false, header: false, cant_split: false, keep: false, last: false, cells: vec![] };
+        let mut part = LaidRow { height: fit.height, exact: false, cant_split: false, keep: false, last: false, cells: vec![] };
         let mut rest = 0f32;
         for (c, (n, _, inner)) in f.cells.iter_mut().zip(fit.cells) {
             let mut pieces: VecDeque<Piece> = c.pieces.drain(..n).collect();

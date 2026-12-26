@@ -106,6 +106,11 @@ pub(super) fn items(k: menus::Kind, libre: bool) -> Vec<Item> {
             v.push(Item { name, menu, order: Some(a), same: same(a), at: if everywhere { All } else { place } });
         }
     }
+    for (name, menu, a) in my_bars::only_in_ribbon(k) {
+        if !v.iter().any(|i| i.order == Some(a)) {
+            v.push(Item { name, menu, order: Some(a), same: same(a), at: place });
+        }
+    }
     for e in tables(libre).filter(|e| fits(e.0, place)) {
         if e.2 == ELSEWHERE {
             let Some(i) = COMMON.iter().position(|x| (x.0, x.1) == (e.0, e.1)) else { continue };
@@ -163,8 +168,12 @@ pub(super) fn refused(k: Key, m: Mods) -> Option<&'static str> {
 
 impl List {
     pub fn read(s: &Settings) -> List {
+        List::of_lines(s.starting(PREFIX).map(|x| x.1))
+    }
+    /// From how they are written, one in each line.
+    pub fn of_lines<'a>(lines: impl Iterator<Item = &'a str>) -> List {
         let mut l = List::default();
-        let lines: Vec<&str> = s.starting(PREFIX).map(|x| x.1).filter(|v| !v.is_empty()).take(MOST).collect();
+        let lines: Vec<&str> = lines.filter(|v| !v.is_empty()).take(MOST).collect();
         if lines.is_empty() {
             return l;
         }
@@ -188,6 +197,11 @@ impl List {
         for k in old {
             s.remove(&k);
         }
+        for (i, v) in self.lines().into_iter().enumerate() {
+            s.set(&format!("{PREFIX}{:03}", i + 1), v);
+        }
+    }
+    pub fn lines(&self) -> Vec<String> {
         let mine = self.list.iter().map(|x| {
             let what = match x.entry.2 {
                 Action::Keys(Do::Nothing) => "-".into(),
@@ -196,9 +210,7 @@ impl List {
             };
             format!("{}|{}|{what}", place_name(x.entry.0), x.entry.1)
         });
-        for (i, v) in mine.chain(self.kept.iter().cloned()).take(MOST).enumerate() {
-            s.set(&format!("{PREFIX}{:03}", i + 1), v);
-        }
+        mine.chain(self.kept.iter().cloned()).take(MOST).collect()
     }
     /// Adds one, in place of what there was for the same keys in the same place.
     fn put(&mut self, e: Entry) {
@@ -255,7 +267,7 @@ fn one(line: &str, known: &[(String, Action, &'static str)]) -> Option<Entry> {
     let (keys, what) = (&rest[..cut], &rest[cut + 1..]);
     let (k, m) = parse(keys)?;
     let fixed = matches!(k, Key::Enter | Key::Char(' ')) && m.shift && !m.ctrl;
-    if fixed || what != "-" && refused(k, m).is_some() {
+    if fixed || matches!(k, Key::Esc | Key::ContextMenu) || what != "-" && refused(k, m).is_some() {
         return None;
     }
     let keys = kept(&write(k, m)?);
@@ -284,6 +296,37 @@ impl App {
         let l = Rc::new(if cfg!(test) { List::default() } else { List::read(&crate::settings::current()) });
         *self.own_keys.list.borrow_mut() = Some(l.clone());
         l
+    }
+    /// As they go in a file with the bars.
+    pub(in crate::ui) fn keys_as_lines(&self) -> Vec<String> {
+        self.own_keys().lines()
+    }
+    pub(in crate::ui) fn keys_from_lines(&mut self, v: &[String]) {
+        self.set_own_keys(List::of_lines(v.iter().map(String::as_str)));
+    }
+    /// The shortcuts that some lines would change, to be read, and how many of them would do nothing.
+    pub(in crate::ui) fn keys_that_change(&self, v: &[String]) -> (Vec<String>, usize) {
+        let (old, new) = (self.own_keys(), List::of_lines(v.iter().map(String::as_str)));
+        let there = |l: &List, e: &Entry| l.list.iter().any(|x| (x.entry.0, x.entry.1, x.entry.2) == (e.0, e.1, e.2));
+        let say = |e: &Entry| {
+            let place = match e.0 {
+                All => "",
+                Sheet => "RustyCalc",
+                Slides => "RustyImpress",
+                Writer | Letters => "RustyWriter",
+            };
+            let what = if e.2 == Action::Keys(Do::Nothing) { crate::lang::tr("Nada").to_string() } else { name(e.3) };
+            format!("{}: {what}\t{place}", crate::lang::shortcut(e.1))
+        };
+        let mut o: Vec<String> = new.list.iter().map(|x| &x.entry).filter(|e| !there(&old, e)).map(say).collect();
+        // Those of now that the file does not have, nor gives to another.
+        let gone = old.list.iter().map(|x| &x.entry).filter(|e| !new.list.iter().any(|x| (x.entry.0, x.entry.1) == (e.0, e.1)));
+        o.extend(gone.map(|e| format!("{}: {}", crate::lang::shortcut(e.1), crate::lang::tr("Como de fábrica"))));
+        (o, new.kept.len() + v.len().saturating_sub(MOST))
+    }
+    /// Whether an order can have a shortcut.
+    pub(in crate::ui) fn has_keys_of(&self, k: menus::Kind, a: Action) -> bool {
+        items(k, false).iter().any(|i| i.order == Some(a))
     }
     pub(super) fn set_own_keys(&mut self, l: List) {
         if let Err(e) = crate::settings::change(|s| l.write(s)) {

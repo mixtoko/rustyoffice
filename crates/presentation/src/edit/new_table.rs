@@ -23,7 +23,7 @@ pub struct NewCell {
 fn cell_xml(c: &NewCell, a: &str) -> String {
     let lang = crate::text_language();
     let ppr = if matches!(c.align, "" | "l") { String::new() } else { format!("<{a}:pPr algn=\"{}\"/>", c.align) };
-    let solid = |c: u32| format!("<{a}:solidFill><{a}:srgbClr val=\"{:06X}\"/></{a}:solidFill>", c & 0xFFFFFF);
+    let solid = |c: u32| format!("<{a}:solidFill>{}</{a}:solidFill>", ooxml::theme::picked::dml(&format!("{a}:"), c, ""));
     let on = |b: bool, n: &str| if b { format!(" {n}=\"1\"") } else { String::new() };
     let look = format!("{}{}", on(c.bold, "b"), on(c.italic, "i"));
     let color = c.fill.map_or(String::new(), |_| solid(c.color.unwrap_or(0)));

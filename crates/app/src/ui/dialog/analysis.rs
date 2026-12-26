@@ -51,16 +51,15 @@ impl App {
             if criteria.is_none() && !unique {
                 return Err("Indica las celdas con los criterios".into());
             }
-            let n = app.dialog_edit(|e, w| e.advanced_filter(&mut w.workbook, data.0, data.1, criteria, to, unique))?;
-            app.notify(trf!("{} filas cumplen los criterios", n));
-            Ok(())
+            let cells = app.cells_in(&[data.1]);
+            app.dialog_apart(cells, move |e, l| e.advanced_filter(l, data.0, data.1, criteria, to, unique), |app, n| app.notify(trf!("{} filas cumplen los criterios", n))).map(drop)
         };
         let mut f = Form::new("Filtro avanzado", items, Box::new(apply));
         f.labels = 190.;
         f.cells = &[(1, Points::Range), (2, Points::Range), (4, Points::Cell)];
         f.width = 500.;
         f.visible = |v, id| id != 4 || v.on(3);
-        self.open_form(f, vec![(2, String::new()), (1, r.a1()), (4, String::new())]);
+        self.open_form(f, vec![(2, String::new()), (1, ::spreadsheet::r1c1::cells(r)), (4, String::new())]);
     }
     /// The errors of the sheet, to visit them.
     pub(in super::super) fn open_errors(&mut self) {
@@ -75,9 +74,9 @@ impl App {
             .iter()
             .map(|x| {
                 let (f, c) = x.cell;
-                let formula = h.formula(f, c).map(|t| format!("={}", v.workbook.books.local(&t))).unwrap_or_default();
+                let formula = h.formula(f, c).map(|t| ::spreadsheet::r1c1::shown(format!("={}", v.workbook.books.local(&t)), (f, c))).unwrap_or_default();
                 let sign = if x.origin { "● " } else { "" };
-                format!("{sign}{}   {}   {}", Range::single(f, c).a1(), v.workbook.visible(&h, f, c), formula.chars().take(70).collect::<String>())
+                format!("{sign}{}   {}   {}", ::spreadsheet::r1c1::name(Range::single(f, c)), v.workbook.visible(&h, f, c), formula.chars().take(70).collect::<String>())
             })
             .collect();
         let first = faults[0].clone();

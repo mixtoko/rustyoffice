@@ -11,6 +11,7 @@ pub mod dates;
 pub mod edit;
 pub mod extras;
 pub mod font;
+pub mod looks;
 pub mod modern;
 pub mod parts;
 pub mod preset;
@@ -39,6 +40,10 @@ pub const MAX_SERIES: usize = 256;
 /// Trend lines of one series.
 const MAX_TRENDS: usize = 8;
 
+/// Whether a chart part names colours of the theme.
+pub fn names_theme(part: &[u8]) -> bool {
+    memchr::memmem::find(part, b"schemeClr").is_some()
+}
 /// Mark of what only ODF has: `uri` of an extension of the chart part.
 pub const ODF_URI: &str = "urn:rustyoffice:odf";
 

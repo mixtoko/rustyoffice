@@ -102,7 +102,7 @@ impl Content for Links {
         let state = |k: usize| crate::lang::tr(if self.waiting.contains(&k) { "sin leer" } else { "valores guardados" });
         // Where it leads is said whole: the name alone could be of any file.
         let options = self.list.iter().map(|(k, p, n)| {
-            let (name, _) = crate::ui::shared::file_link_lines(Path::new(p));
+            let (name, _) = crate::ui::shared::file_link_brief(Path::new(p));
             format!("{name}   ·   {}   ·   {}", if *n == 1 { crate::lang::tr("1 fórmula").to_string() } else { trf!("{} fórmulas", n) }, state(*k))
         });
         let mut v = vec![vec![Control::List { id: LIST, width: 580., rows: 6, options: options.collect(), selected: self.selected }]];
@@ -110,8 +110,8 @@ impl Content for Links {
             v.push(vec![Control::Muted(match ::spreadsheet::books::is_network(p) {
                 true => crate::lang::tr("Está en otro equipo de la red: no se lee. Se conservan sus valores.").to_string(),
                 false => {
-                    let (name, folder) = crate::ui::shared::file_link_lines(Path::new(p));
-                    folder.concat() + if folder.is_empty() { "" } else { "/" } + &name
+                    let (name, folder) = crate::ui::shared::file_link_brief(Path::new(p));
+                    format!("{folder}{}{name}", if folder.is_empty() { "" } else { "/" })
                 }
             })]);
         }
@@ -202,6 +202,9 @@ impl App {
         if std::mem::take(&mut self.dialog_picture) {
             return Some(WindowCommand::Image(self.tabs.get(self.current)?.id));
         }
+        if let Some(o) = self.bars_file() {
+            return Some(o);
+        }
         std::mem::take(&mut self.books.asking).then_some(())?;
         Some(WindowCommand::Files(self.tabs.get(self.current)?.id, FilesFor::Link))
     }
@@ -228,9 +231,9 @@ impl App {
         let p = self.tabs.get(self.current).ok_or("No hay ninguna hoja")?;
         let View::Sheet(w) = &p.view else { return Err("No hay ninguna hoja".into()) };
         let base = w.workbook.books.folder.clone().or_else(|| std::path::absolute(&p.path).ok().filter(|_| !p.path.as_os_str().is_empty())?.parent().map(Path::to_path_buf));
-        let jobs: Vec<(usize, Option<String>, String)> = v.into_iter().filter_map(|(k, new)| {
+        let jobs: Vec<(usize, Option<String>, String, String)> = v.into_iter().filter_map(|(k, new)| {
             let b = w.workbook.books.list.get(k).filter(|b| b.is_file)?;
-            Some((k, new.map(|p| p.to_string_lossy().into_owned()), b.target.clone()))
+            Some((k, new.map(|p| p.to_string_lossy().into_owned()), b.target.clone(), w.workbook.books.path_text(k)))
         }).collect();
         let (tab, em) = (p.id, self.sender.clone());
         self.books.num += 1;
@@ -238,9 +241,10 @@ impl App {
         self.books.busy = Some(tab);
         (self.books.taken, self.books.failed) = (vec![], vec![]);
         let thread = move || {
-            for (k, source, target) in jobs {
-                // A path as it is, and not as a link writes it, where `%` means something.
-                let t = source.as_ref().map_or_else(|| target.clone(), |s| s.replace('%', "%25").replace('#', "%23"));
+            for (k, source, target, shown) in jobs {
+                // A path as it is, and not as a link writes it, where `%` means something: what the
+                // user has seen is what is read, however the link says it.
+                let t = source.as_ref().unwrap_or(&shown).replace('%', "%25").replace('#', "%23");
                 let book = std::panic::catch_unwind(|| load(&t, base.as_deref())).unwrap_or_else(|_| Err(crate::lang::tr("no se ha podido leer").into()));
                 em(Event::Books((tab, num, Some(Box::new(Read { k, source, target, book })))));
             }
@@ -323,7 +327,7 @@ impl App {
             return Err("El vínculo ha cambiado mientras se leía".into());
         }
         let path = r.source.clone().unwrap_or_else(|| l.books.path_text(r.k));
-        let name = crate::ui::shared::file_link_lines(Path::new(&path)).0;
+        let name = crate::ui::shared::file_link_brief(Path::new(&path)).0;
         let fail = |e: &str| trf!("No se ha podido leer «{}»: {}", name, crate::lang::tr(e));
         let taken = r.book.and_then(|b| l.asked_of(r.k).take(&b)).map_err(|e| fail(&e))?;
         Ok(Got { k: r.k, target: r.target, source: r.source, name, taken })

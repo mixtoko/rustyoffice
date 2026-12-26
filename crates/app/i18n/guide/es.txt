@@ -224,6 +224,10 @@ Si falta el idioma, descárgalo.	Herramientas > Idioma > Idiomas y diccionarios�
 * Encontrar una orden o cambiar su atajo | comandos, personalizar teclado
 	Ayuda > Buscar una orden…
 	Herramientas > Cambiar los atajos de teclado…
+* Cambiar los menús por una cinta con pestañas | cinta de opciones, barra, interfaz
+	Ver > Interfaz > Cinta de opciones
+Con la cinta, Ctrl+F1 o un doble clic en una pestaña la pliega.
+Alt enseña la letra de cada pestaña y de cada botón.
 * Quitar los datos personales | autor, privacidad, metadatos
 Marca {Quitar los datos personales al guardar}.	Herramientas > Preferencias…
 Se quitan el autor y los nombres y fechas de comentarios y cambios.

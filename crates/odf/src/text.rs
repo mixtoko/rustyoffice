@@ -15,23 +15,28 @@ mod forms;
 mod header_height;
 mod table_gaps;
 mod indents;
+mod joints;
 pub(crate) mod kept;
 mod odf_fields;
 mod header_back;
 mod index_source;
 mod page_layout;
 mod linked;
+mod letter_features;
 mod looks;
 mod marks;
 mod master;
 pub use master::{arranged, chapter_mark, chapters, is_master, master_to_docx, pieces, Chapter, Piece, Put};
 pub(crate) mod properties;
+mod protection;
+mod unsaid;
 mod model;
 mod objects;
 mod named_sections;
 pub(crate) mod odt_write;
 mod references;
 mod rtf_write;
+mod ruby;
 mod odt_read;
 mod typography;
 mod user_fields;
@@ -50,6 +55,10 @@ mod fidelity_tests;
 #[cfg(test)]
 mod kept_tests;
 #[cfg(test)]
+mod letters_tests;
+#[cfg(test)]
+mod ruby_tests;
+#[cfg(test)]
 mod tests_typography;
 #[cfg(test)]
 mod tests_indents;
@@ -57,6 +66,8 @@ mod tests_indents;
 mod tests_shapes;
 #[cfg(test)]
 mod tests_roundtrip;
+#[cfg(test)]
+mod quiet_tests;
 #[cfg(test)]
 mod tests_sections;
 #[cfg(test)]
@@ -94,6 +105,7 @@ pub fn from_docx(ooxml: &[u8]) -> ConvResult {
     let work = crate::objects::Work::begin();
     let mut doc = docx_read::read(ooxml)?;
     doc.fit_odf();
+    letter_features::into_names(&mut doc);
     doc.ends_before();
     if doc.changed_breaks(true) {
         doc.warn(changes::BREAKS);
@@ -149,6 +161,7 @@ pub fn to_rtf_checked(ooxml: &[u8], paint: PaintChart, again: Option<fn(&[u8]) -
     let mut doc = docx_read::read_painting(ooxml, Some(paint))?;
     let was = again.filter(|_| doc.has_changes()).map(|f| (f, [true, false].map(|a| doc.decided(a))));
     doc.ends_before();
+    protection::said_in_rtf(&mut doc);
     let (text, more) = rtf_write::write(&doc);
     // What the reader says is about where it was thought to go.
     if doc.changed_breaks(false) {

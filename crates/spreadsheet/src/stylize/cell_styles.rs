@@ -5,6 +5,7 @@ use super::{Restyle, Sheets, BorderSide, ORDER};
 use crate::edit::Editor;
 use crate::styles::{Styles, Stroke};
 use crate::{Workbook, Range};
+use ooxml::theme::Theme;
 use ooxml::tree::{insert, Elem, Child};
 use ooxml::xml::Node;
 use std::sync::Arc;
@@ -58,23 +59,25 @@ const MAX_STYLES: usize = 2000;
 const MAX_NAME: usize = 255;
 const XF_CHILDREN: &[&str] = &["alignment", "protection", "extLst"];
 
-/// The format of a preset, as changes to the default style.
-fn preset_format(name: &str) -> Vec<Restyle> {
+/// The format of a preset, as changes to the default style. Those that Excel gives the colours of the
+/// theme have them.
+fn preset_format(name: &str, theme: &Theme) -> Vec<Restyle> {
     use Restyle::*;
+    let c = |slot, tone| theme.picked(slot, tone);
     let all = |t: Stroke, c: u32| [BorderSide::Left, BorderSide::Right, BorderSide::Up, BorderSide::Down].map(|l| Border(l, Some((t, c))));
     match name {
-        "Title" => vec![Size(18.), Bold(true), Color(Some(0x44546A))],
-        "Heading 1" => vec![Size(15.), Bold(true), Color(Some(0x44546A)), Border(BorderSide::Down, Some((Stroke::Thick, 0x4472C4)))],
-        "Heading 2" => vec![Size(13.), Bold(true), Color(Some(0x44546A)), Border(BorderSide::Down, Some((Stroke::Thick, 0xA2B8E1)))],
+        "Title" => vec![Size(18.), Bold(true), Color(Some(c(2, 0)))],
+        "Heading 1" => vec![Size(15.), Bold(true), Color(Some(c(2, 0))), Border(BorderSide::Down, Some((Stroke::Thick, c(4, 0))))],
+        "Heading 2" => vec![Size(13.), Bold(true), Color(Some(c(2, 0))), Border(BorderSide::Down, Some((Stroke::Thick, c(4, 50))))],
         "Good" => vec![Fill(Some(0xC6EFCE)), Color(Some(0x006100))],
         "Neutral" => vec![Fill(Some(0xFFEB9C)), Color(Some(0x9C5700))],
         "Bad" => vec![Fill(Some(0xFFC7CE)), Color(Some(0x9C0006))],
         "Warning Text" => vec![Color(Some(0xFF0000))],
         "Note" => [vec![Fill(Some(0xFFFFCC))], all(Stroke::Thin, 0xB2B2B2).to_vec()].concat(),
-        "Accent1" => vec![Fill(Some(0x4472C4)), Color(Some(0xFFFFFF))],
-        "Accent2" => vec![Fill(Some(0xED7D31)), Color(Some(0xFFFFFF))],
-        "Accent3" => vec![Fill(Some(0xA5A5A5)), Color(Some(0xFFFFFF))],
-        "Total" => vec![Bold(true), Border(BorderSide::Up, Some((Stroke::Thin, 0x4472C4))), Border(BorderSide::Down, Some((Stroke::Double, 0x4472C4)))],
+        "Accent1" => vec![Fill(Some(c(4, 0))), Color(Some(c(1, 0)))],
+        "Accent2" => vec![Fill(Some(c(5, 0))), Color(Some(c(1, 0)))],
+        "Accent3" => vec![Fill(Some(c(6, 0))), Color(Some(c(1, 0)))],
+        "Total" => vec![Bold(true), Border(BorderSide::Up, Some((Stroke::Thin, c(4, 0)))), Border(BorderSide::Down, Some((Stroke::Double, c(4, 0))))],
         "Input" => [vec![Fill(Some(0xFFCC99)), Color(Some(0x3F3F76))], all(Stroke::Thin, 0x7F7F7F).to_vec()].concat(),
         "Output" => [vec![Fill(Some(0xF2F2F2)), Color(Some(0x3F3F3F)), Bold(true)], all(Stroke::Thin, 0x3F3F3F).to_vec()].concat(),
         "Calculation" => [vec![Fill(Some(0xF2F2F2)), Color(Some(0xFA7D00)), Bold(true)], all(Stroke::Thin, 0x7F7F7F).to_vec()].concat(),
@@ -197,7 +200,7 @@ impl Sheets {
         Ok(x)
     }
     /// The `cellStyleXfs` position of a style; a preset is created the first time.
-    pub(crate) fn find_style(&mut self, name: &str) -> R<u16> {
+    pub(crate) fn find_style(&mut self, name: &str, theme: &Theme) -> R<u16> {
         self.style_lists()?;
         let v = self.named();
         let preset = PRESETS.iter().find(|p| p.0.eq_ignore_ascii_case(name));
@@ -206,7 +209,7 @@ impl Sheets {
         }
         let Some((p, id)) = preset else { return Err(format!("No hay ningún estilo «{name}»")) };
         let mut xf = 0u16;
-        for c in preset_format(p) {
+        for c in preset_format(p, theme) {
             xf = self.derive(xf, &c)?;
         }
         let x = self.as_style_xf(xf)?;
@@ -287,7 +290,7 @@ impl Editor {
             t.is_modified = false;
             t.forget_said();
             let (p, b) = (t.part.clone(), t.tree.write());
-            l.styles = Arc::new(Styles::read(&t.tree.root.to_node(), l.styles.theme.clone()));
+            l.styles = Arc::new(l.styles.again(&t.tree.root.to_node()));
             self.package.set(&p, b);
         }
         Ok(())
@@ -295,7 +298,11 @@ impl Editor {
     /// Gives the range the named style (a preset is added to the workbook the first time).
     pub fn apply_cell_style(&mut self, l: &mut Workbook, i: usize, r: Range, name: &str) -> R<()> {
         crate::protection::allowed(&l.sheets[i], crate::protection::Permission::FormatCells)?;
-        let k = self.table_styles()?.find_style(name)?;
+        let theme = l.styles.theme.clone();
+        let k = self.table_styles()?.find_style(name, &theme)?;
+        if preset_index(name).is_some() {
+            self.with_theme()?;
+        }
         self.refresh_styles(l)?;
         self.style(l, i, r, &|_, _| vec![Restyle::NamedStyle(k)])
     }

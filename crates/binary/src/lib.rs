@@ -11,6 +11,7 @@ mod write;
 pub mod ole;
 mod reading;
 pub mod ppt;
+mod placed;
 pub mod protected;
 pub mod rtf;
 pub mod xls;

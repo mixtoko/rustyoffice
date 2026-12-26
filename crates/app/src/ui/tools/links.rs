@@ -10,7 +10,8 @@ use presentation::edit::BodyPos;
 use presentation::ClickAction;
 
 struct LinkDialog {
-    shape: u32,
+    /// `None`: in a new box.
+    shape: Option<u32>,
     from: BodyPos,
     until: BodyPos,
     /// Nothing chosen and no link there: the text is written too.
@@ -43,7 +44,7 @@ impl App {
     }
     pub(in crate::ui) fn open_slide_link(&mut self) {
         let Some((i, shape, body, a, b)) = self.text_in_slide() else {
-            return self.notify("Para poner un enlace, escribe o elige texto dentro de un cuadro");
+            return self.link_apart();
         };
         let current = self.slide_link();
         let (from, until, target) = match current {
@@ -58,7 +59,25 @@ impl App {
         let (target, address) = Target::new(v, target.as_ref(), false);
         let target = target.beside(self.tabs.get(self.current));
         let focus = if new { 1 } else { ADDRESS };
-        self.open_dialog(Box::new(LinkDialog { shape, from, until, new, target }), vec![(1, text), (ADDRESS, address), (TIP, tip)], focus);
+        self.open_dialog(Box::new(LinkDialog { shape: Some(shape), from, until, new, target }), vec![(1, text), (ADDRESS, address), (TIP, tip)], focus);
+    }
+    /// With no text being written: what a click on the chosen object does or, with nothing chosen,
+    /// a link in a box of its own.
+    fn link_apart(&mut self) {
+        if let Err(e) = self.prepare_slides() {
+            return self.notify(e);
+        }
+        if self.in_outline() || self.slides().is_none_or(|v| v.notes_field.is_some()) {
+            return self.notify("Para poner un enlace, elige un sitio de la diapositiva");
+        }
+        if !self.affected().is_empty() {
+            return self.open_click_action();
+        }
+        let Some(v) = self.slides() else { return };
+        let (target, address) = Target::new(v, None, false);
+        let target = target.beside(self.tabs.get(self.current));
+        let at = BodyPos::default();
+        self.open_dialog(Box::new(LinkDialog { shape: None, from: at, until: at, new: true, target }), vec![(1, String::new()), (ADDRESS, address), (TIP, String::new())], 1);
     }
     pub(in crate::ui) fn go_to_slide_link(&mut self) -> Option<WindowCommand> {
         let (d, _, _) = self.slide_link()?;
@@ -109,14 +128,8 @@ impl App {
         if matches!(self.view(), Some(View::Word(v)) if v.editor().is_some()) {
             return Some(self.make(Action::Writer(super::super::writer::Extra::Link)));
         }
-        if self.text_in_slide().is_some() {
-            self.open_slide_link();
-        } else if self.slides().is_some_and(|v| !v.sel.is_empty()) {
-            // On a whole object, what a click on it does.
-            self.open_click_action();
-        } else {
-            return None;
-        }
+        self.slides()?;
+        self.open_slide_link();
         Some(None)
     }
 }
@@ -162,6 +175,22 @@ impl Content for LinkDialog {
             } else {
                 t
             };
+            let Some(shape) = shape else {
+                // Nowhere to put it: a box of its own.
+                let made = app.with_slides(|v, _| {
+                    let (i, (w, h)) = (v.current, v.sizes());
+                    let e = v.editor.as_mut().ok_or("no se puede editar")?;
+                    let id = e.group(|e| {
+                        let id = e.insert_text_box(i, [w * 0.3, h * 0.42, w * 0.4, h * 0.1])?;
+                        let (body, end) = e.write(i, id, 0, from, from, &t, &[])?;
+                        e.link_and_tip(i, id, body, from, end, Some(&target), Some(&tip))?;
+                        Ok(id)
+                    })?;
+                    v.sel = vec![id];
+                    Ok(())
+                });
+                return made.ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default());
+            };
             app.in_text(|e, i, x| {
                 if x.shape != shape {
                     return Err("el texto ya no está".into());
@@ -171,7 +200,7 @@ impl Content for LinkDialog {
                     Ok((e.link_and_tip(i, shape, c, from, end, Some(&target), Some(&tip))?, end))
                 })
             });
-        } else {
+        } else if let Some(shape) = shape {
             app.in_text(|e, i, x| e.link_and_tip(i, shape, x.body, from, until, target.as_ref(), Some(&tip)).map(|c| (c, until)));
         }
         Ok(())
@@ -200,6 +229,36 @@ mod tests {
         b.paint();
     }
 
+    /// Nothing chosen: the text and the address go in a box of their own.
+    #[test]
+    fn with_nothing_chosen() {
+        for drawing in [false, true] {
+            let mut b = Bench::new();
+            if drawing { b.app.new_drawing() } else { b.app.new_presentation() }
+            b.paint();
+            let before = b.app.slides().unwrap().shapes().len();
+            b.app.key(Key::Char('k'), Mods { ctrl: true, alt: true, ..Default::default() }, Some("k"));
+            b.paint();
+            let d = b.app.dialog.as_mut().expect("asks");
+            d.set(1, "La web");
+            d.set(ADDRESS, "ejemplo.org");
+            b.app.dialog_action(Act::Accept);
+            assert!(b.app.dialog.is_none());
+            b.paint();
+            let v = b.app.slides().unwrap();
+            assert_eq!((v.shapes().len(), v.sel.len()), (before + 1, 1));
+            let (i, id) = (v.current, v.sel[0]);
+            let body = v.shape(id).unwrap().text.as_ref().unwrap().body;
+            let l = v.editor.as_mut().unwrap().link_range(i, body, BodyPos::default()).map(|l| l.0);
+            assert_eq!(l, Some(ClickAction::Web("https://ejemplo.org".into())));
+            // With the box chosen, it is what a click on it does; undone, it goes away at once.
+            b.app.make(Action::Herr(Hr::Link));
+            assert!(b.app.dialog.take().is_some_and(|d| d.text(1).is_empty()));
+            b.app.make(Action::Undo);
+            b.paint();
+            assert_eq!(b.app.slides().unwrap().shapes().len(), before);
+        }
+    }
     #[test]
     fn on_a_slide() {
         let mut b = Bench::new();
@@ -264,7 +323,7 @@ mod tests {
         b.action(Action::NewDocument);
         write(&mut b, "Hola");
         b.app.key(Key::Char('k'), Mods { ctrl: true, alt: true, ..Default::default() }, Some("k"));
-        assert!(b.app.writer.dialog.is_some(), "Writer's own hyperlink dialog");
+        assert!(b.app.dialog.is_some(), "Writer's own hyperlink dialog");
         // Ctrl+K alone is still italic.
         b.app.key(Key::Esc, Mods::default(), None);
         assert_eq!(b.app.link_key(Key::Char('k'), Mods { ctrl: true, ..Default::default() }), None);

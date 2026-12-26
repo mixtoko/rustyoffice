@@ -8,6 +8,7 @@ mod more;
 mod output;
 mod shape;
 
+use crate::placed::Placed;
 use crate::write::xml_escape;
 use crate::{ConvResult, Converted};
 use std::collections::{BTreeMap, HashMap};
@@ -86,18 +87,24 @@ struct Chars {
     scale: u16,
     /// Index in `output::EMPHASIS`.
     emphasis: u8,
+    /// Index in `output::TURNS`.
+    turn: u8,
+    /// How much is seen through them, in per cent.
+    faint: u8,
     border: Option<Border>,
 }
 
 const NOT_SAID: u8 = 10;
-const KEEP_NEXT: u8 = 1;
-const KEEP_LINES: u8 = 2;
-const PAGE_BREAK: u8 = 4;
-const WIDOWS: u8 = 8;
-const CONTEXTUAL: u8 = 16;
-const RTL: u8 = 32;
-const NO_LINES: u8 = 64;
-const NO_HYPHENS: u8 = 128;
+const KEEP_NEXT: u16 = 1;
+const KEEP_LINES: u16 = 2;
+const PAGE_BREAK: u16 = 4;
+const WIDOWS: u16 = 8;
+const CONTEXTUAL: u16 = 16;
+const RTL: u16 = 32;
+const NO_LINES: u16 = 64;
+const NO_HYPHENS: u16 = 128;
+/// `\nosnaplinegrid`.
+const OFF_GRID: u16 = 256;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 struct Border {
@@ -131,7 +138,7 @@ struct Para {
     after: i32,
     line: i32,
     line_multiple: bool,
-    flags: u8,
+    flags: u16,
     /// 0 to 8; 9 is body text and `NOT_SAID` leaves the one of the style.
     outline: u8,
     background: u16,
@@ -206,10 +213,11 @@ struct RowDef {
     rtl: bool,
     /// Top, left, bottom, right, inside horizontal and vertical.
     borders: [Option<Border>; 6],
+    placed: Placed,
 }
 impl Default for RowDef {
     fn default() -> Self {
-        RowDef { cells: vec![], left: 0, gap: 0, height: 0, header: false, keep: false, align: "left", right: None, rtl: false, borders: [None; 6] }
+        RowDef { cells: vec![], left: 0, gap: 0, height: 0, header: false, keep: false, align: "left", right: None, rtl: false, borders: [None; 6], placed: Placed::default() }
     }
 }
 struct RowDone {
@@ -289,6 +297,9 @@ struct Section {
     title: bool,
     landscape: bool,
     gutter: i32,
+    /// The height of its grid, and whether lines follow it.
+    grid: i32,
+    on_grid: bool,
     first_page: Option<i32>,
     /// How its pages are numbered, if not with figures.
     format: &'static str,
@@ -306,7 +317,7 @@ struct Section {
 }
 impl Default for Section {
     fn default() -> Self {
-        Section { width: 12240, height: 15840, margins: [1440, 1800, 1440, 1800], header: 720, footer: 720, columns: 1, gap: 720, line: false, start: "nextPage", title: false, landscape: false, gutter: 0, first_page: None, format: "", widths: vec![], column: 0, lines: Default::default(), borders: [None; 4], from_page: false, rtl: false, areas: Default::default() }
+        Section { width: 12240, height: 15840, margins: [1440, 1800, 1440, 1800], header: 720, footer: 720, columns: 1, gap: 720, line: false, start: "nextPage", title: false, landscape: false, gutter: 0, grid: 0, on_grid: false, first_page: None, format: "", widths: vec![], column: 0, lines: Default::default(), borders: [None; 4], from_page: false, rtl: false, areas: Default::default() }
     }
 }
 
@@ -507,6 +518,10 @@ struct Reader<'a> {
     facing: bool,
     /// `\htmautsp`: between two paragraphs the larger space counts, instead of both.
     html_spacing: bool,
+    /// `\nolnhtadjtbl`: the grid of the page is not that of its tables.
+    no_grid_in_tables: bool,
+    /// Some section follows its grid.
+    gridded: bool,
     /// Footnotes and endnotes, with their relationships.
     notes: [(String, Rels); 2],
     note_count: [usize; 2],
@@ -606,6 +621,8 @@ impl<'a> Reader<'a> {
             section: Section::default(),
             facing: false,
             html_spacing: false,
+            no_grid_in_tables: false,
+            gridded: false,
             notes: Default::default(),
             note_count: [0; 2],
             areas: vec![],
@@ -1130,7 +1147,19 @@ impl<'a> Reader<'a> {
                 self.state.dest = Dest::Text;
                 let i = std::mem::take(&mut self.instruction);
                 let form = self.form_data();
-                if let Some(f) = self.fields.last_mut().filter(|f| f.is_none() && !i.trim().is_empty()) {
+                if let (Some(q), Some(None)) = (ooxml::ruby::Eq::read(&i), self.fields.last()) {
+                    let c = self.instruction_chars;
+                    self.as_changed(c);
+                    let own = self.state.chars;
+                    self.state.chars = Chars { change: own.change, ..c };
+                    let rpr = self.run_rpr(self.state.chars);
+                    let mut x = q.word(&rpr);
+                    if c.change & 2 != 0 {
+                        x = x.replace("w:t>", "w:delText>").replace("<w:t ", "<w:delText ");
+                    }
+                    self.element(&x);
+                    self.state.chars = own;
+                } else if let Some(f) = self.fields.last_mut().filter(|f| f.is_none() && !i.trim().is_empty()) {
                     *f = Some(self.instruction_chars);
                     self.as_changed(self.instruction_chars);
                     let mut x = String::from("<w:instrText xml:space=\"preserve\">");
@@ -1457,7 +1486,7 @@ impl<'a> Reader<'a> {
     fn para(&mut self) -> &mut Para {
         Rc::make_mut(&mut self.state.para)
     }
-    fn para_flag(&mut self, k: u8, on: bool) {
+    fn para_flag(&mut self, k: u16, on: bool) {
         let p = self.para();
         p.flags = if on { p.flags | k } else { p.flags & !k };
     }
@@ -1804,6 +1833,7 @@ impl<'a> Reader<'a> {
             "qr" => self.para().align = "right",
             "qc" => self.para().align = "center",
             "qj" => self.para().align = "both",
+            "qt" => self.para().align = "thaiDistribute",
             "qd" => self.para().align = "distribute",
             "li" | "lin" => self.para().left = short(v),
             "ri" | "rin" => self.para().right = short(v),
@@ -1907,6 +1937,7 @@ impl<'a> Reader<'a> {
                 self.edge = Edge::None;
             }
             "trleft" => self.row_def().left = short(v),
+            _ if w.starts_with('t') && self.row_def().placed.rtf(w, v, on) => {}
             "trgaph" => self.row_def().gap = short(v),
             // Cell margins said one by one win over half the gap between columns.
             "trpaddl" => self.row_def().gap = short(v),
@@ -1972,6 +2003,7 @@ impl<'a> Reader<'a> {
             "pgnstarts" | "pgnrestart" => self.section.first_page = Some(if n.is_some() { v.clamp(0, 32_767) } else { self.section.first_page.unwrap_or(1) }),
             "facingp" => self.facing = true,
             "htmautsp" => self.html_spacing = true,
+            "nolnhtadjtbl" => self.no_grid_in_tables = true,
             "header" | "headerr" => self.new_story(StoryKind::Area, Opened::Area(0)),
             "headerl" => self.new_story(StoryKind::Area, Opened::Area(1)),
             "headerf" => self.new_story(StoryKind::Area, Opened::Area(2)),

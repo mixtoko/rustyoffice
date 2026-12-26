@@ -11,11 +11,13 @@ mod axes;
 mod dates;
 pub mod fit;
 mod net;
+pub mod pick;
+use pick::Part;
 mod round;
 mod solid;
 mod surface;
 mod titles;
-pub use titles::{titles, TitleAt, Which};
+pub use titles::{titles, titles_under, TitleAt, Which};
 mod tree;
 mod under;
 pub use round::pie_slices;
@@ -33,8 +35,8 @@ pub struct Cache {
 }
 struct Entry {
     chart: Chart,
-    /// Width, height and what a point measures.
-    size: (f32, f32, f32),
+    /// Width, height, what a point measures and the room left at the top.
+    size: (f32, f32, f32, f32),
     /// The decimal sign is that of the language.
     language: &'static str,
     /// At the origin.
@@ -54,6 +56,14 @@ struct D<'a> {
     most: f32,
     labels: usize,
     titles: Vec<TitleAt>,
+    /// What each thing is part of, only if somebody asks.
+    log: Option<Box<pick::Log>>,
+}
+/// What comes out of drawing a chart.
+struct Made {
+    cmds: Vec<Command>,
+    titles: Vec<TitleAt>,
+    log: Option<Box<pick::Log>>,
 }
 /// How some texts are written.
 #[derive(Clone)]
@@ -433,14 +443,18 @@ pub fn draw(g: &Chart, x: f32, y: f32, w: f32, h: f32, f: &mut Fonts) -> Vec<Com
     draw_at(g, [x, y, w, h], 1., f)
 }
 /// The same, where a point measures `unit`.
-pub fn draw_at(g: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> Vec<Command> {
+pub fn draw_at(g: &Chart, b: [f32; 4], unit: f32, f: &mut Fonts) -> Vec<Command> {
+    draw_under(g, b, unit, 0., f)
+}
+/// The same, with nothing in that height at the top, where something else goes.
+pub fn draw_under(g: &Chart, [x, y, w, h]: [f32; 4], unit: f32, room: f32, f: &mut Fonts) -> Vec<Command> {
     let language = ooxml::regional::current().code;
-    let size = (w, h, unit);
+    let size = (w, h, unit, room);
     let found = f.charts.v.iter().position(|e| e.size == size && e.language == language && e.chart == *g);
     let e = match found.and_then(|i| f.charts.v.remove(i)) {
         Some(e) => e,
         None => {
-            let cmds = make(g, [0., 0., w, h], unit, f).0;
+            let cmds = make(g, [0., 0., w, h], unit, room, false, f).cmds;
             f.charts.cmds += cmds.len();
             Entry { chart: g.clone(), size, language, cmds }
         }
@@ -456,20 +470,23 @@ pub fn draw_at(g: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> V
 }
 /// The same as `draw`, always from the start.
 pub fn draw_new(g: &Chart, x: f32, y: f32, w: f32, h: f32, f: &mut Fonts) -> Vec<Command> {
-    make(g, [x, y, w, h], 1., f).0
+    make(g, [x, y, w, h], 1., 0., false, f).cmds
 }
-fn make(of: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> (Vec<Command>, Vec<TitleAt>) {
+fn make(of: &Chart, [x, y, w, h]: [f32; 4], unit: f32, room: f32, noted: bool, f: &mut Fonts) -> Made {
     let g = &*of.plain();
     let sorted = g.by_date();
     let g = sorted.as_ref().unwrap_or(g);
     // Ten points, as in the other programs, or less if the chart is small.
     let t = (w.min(h) / 14.).clamp(5.5 * unit, 10. * unit);
-    let mut d = D { o: vec![], f, t, unit, most: (w.min(h) / 3.).max(1.), labels: MAX_LABELS, titles: vec![] };
+    let mut d = D { o: vec![], f, t, unit, most: (w.min(h) / 3.).max(1.), labels: MAX_LABELS, titles: vec![], log: noted.then(Box::default) };
     d.o.push(Command::Clip { x, y, w: w + 1., h: h + 1. });
     let see_through = g.area.fill == AxisLine::None;
     look(&mut d, &g.area, [x, y, w, h], (Some(0xFFFFFF), Some(GRID_COLOR).filter(|_| !see_through)));
+    d.region(Part::Area, [x, y, w, h]);
     let m = t * 0.8;
-    let mut a = Area { x: x + m, y: y + m, w: w - 2. * m, h: h - 2. * m };
+    // Not half of it, however small the chart is.
+    let room = room.min(h / 3.);
+    let mut a = Area { x: x + m, y: y + m + room, w: w - 2. * m, h: h - 2. * m - room };
     if let Some(s) = g.shown_title() {
         let ink = d.ink(&g.title_font, &g.font, 1.8, true);
         let tt = ink.t;
@@ -485,7 +502,9 @@ fn make(of: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> (Vec<Co
     let circular = g.groups.iter().find(|q| q.kind.is_round());
     if let Some(p) = g.legend {
         let ink = d.ink(&g.legend_font, &g.font, 1., false);
+        let from = d.o.len();
         legend(&mut d, &mut a, p, &entries(g, circular), &ink);
+        d.tag(from, Part::Legend);
     }
     if a.w > t * 3. && a.h > t * 3. {
         match circular {
@@ -500,7 +519,7 @@ fn make(of: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> (Vec<Co
         }
     }
     d.o.push(Command::EndClip);
-    (d.o, d.titles)
+    Made { cmds: d.o, titles: d.titles, log: d.log }
 }
 
 /// The background and the border of an area; `usual` are those that do not say it.
@@ -770,6 +789,11 @@ mod tests {
     #[test]
     fn groups_of_categories_backwards_and_over_a_table() {
         let t = |v: [&str; 6]| v.map(String::from).to_vec();
+        // One that has nothing under it does not go on with the group before.
+        let few = |v: [&str; 3]| v.map(String::from).to_vec();
+        let one = Series { categories: few(["a", "", "c"]), levels: vec![few(["x", "", "y"]), few(["A", "B", "C"])], values: vec![Some(1.); 3], ..Default::default() };
+        let one = Chart { groups: vec![Group { series: vec![one], ..Default::default() }], ..Default::default() };
+        assert_eq!(under::levels(&one, 3)[0].iter().map(|s| (s.0, s.1)).collect::<Vec<_>>(), [(0, 0), (1, 1), (2, 2)]);
         let s = Series { categories: t(["a", "b", "c", "d", "e", "f"]), levels: vec![t(["T1", "", "T2", "", "T3", ""])], values: vec![Some(1.); 6], ..Default::default() };
         for horizontal in [false, true] {
             for reversed in [false, true] {

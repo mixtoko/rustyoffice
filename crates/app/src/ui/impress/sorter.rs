@@ -18,9 +18,13 @@ pub(in crate::ui) struct Grid {
     pub scroll_off: f32,
     /// Below the last row.
     pub end: f32,
+    /// Least width of a cell, once the size is chosen.
+    pub cell: Option<f32>,
     pub area: Rect,
 }
 const CELL_WIDTH: f32 = 250.;
+/// The narrowest and the widest they are made.
+const CELL_WIDTHS: (f32, f32) = (90., 900.);
 
 /// The slides of a section, or all of them, which begin a row.
 #[derive(Debug, Clone, Copy)]
@@ -115,7 +119,7 @@ impl SlidesView {
     fn measure_grid(&mut self, area: Rect) {
         let [x, y, w, h] = area;
         let ratio = self.cell_ratio();
-        let n = ((w - 20.) / CELL_WIDTH).floor().max(1.) as usize;
+        let n = ((w - 20.) / self.extra.grid.cell.unwrap_or(CELL_WIDTH)).floor().max(1.) as usize;
         let cw = (w - 20.) / n as f32;
         let tw = (cw - 36.).max(20.);
         let th = tw * ratio;
@@ -141,6 +145,27 @@ impl SlidesView {
         r.end = end;
         r.scroll_off = r.scroll_off.min((end + 20. - h).max(0.)).max(0.);
         (r.x0, r.y0, r.cw, r.rh, r.tw, r.th, r.n, r.area) = (x + 10., y + 14., cw, rh, tw, th, n, area);
+    }
+    /// Larger or smaller slides, a column less or more, or the usual ones with 0. What is under
+    /// the mouse stays in its place.
+    fn zoom_grid(&mut self, d: i32, mouse: (f32, f32)) {
+        let r = self.extra.grid;
+        let w = r.area[2] - 20.;
+        if w <= 0. || self.num() == 0 {
+            return;
+        }
+        let i = self.grid_thumb_at(mouse.0, mouse.1).unwrap_or(self.current);
+        let before = self.thumb_pos(i).1;
+        self.extra.grid.cell = if d == 0 {
+            None
+        } else {
+            let (least, most) = ((w / CELL_WIDTHS.1).ceil().max(1.), (w / CELL_WIDTHS.0).floor().max(1.));
+            // A little less, so that so many do fit.
+            Some(w / (r.n as f32 - d.signum() as f32).clamp(least, most.max(least)) - 0.01)
+        };
+        self.measure_grid(r.area);
+        self.extra.grid.scroll_off += self.thumb_pos(i).1 - before;
+        self.measure_grid(r.area);
     }
     /// Top left corner of a slide's thumbnail.
     fn thumb_pos(&self, i: usize) -> (f32, f32) {
@@ -362,6 +387,18 @@ impl App {
         }
         true
     }
+    pub(in crate::ui) fn in_sorter(&mut self) -> bool {
+        self.slides_mode() == Some(Mode::Sorter)
+    }
+    /// The zoom, in the sorter, is of its slides. Whether it is in view.
+    pub(in crate::ui) fn sorter_zoom(&mut self, d: i32) -> bool {
+        let mouse = self.mouse;
+        let there = self.in_sorter();
+        if let Some(v) = self.slides().filter(|_| there) {
+            v.zoom_grid(d, mouse);
+        }
+        there
+    }
     fn slides_mode(&mut self) -> Option<Mode> {
         self.slides().map(|v| v.extra.mode).filter(|m| !matches!(m, Mode::Normal | Mode::NotesPage))
     }
@@ -372,7 +409,10 @@ impl App {
             return self.press_master(x, y);
         }
         if mode == Mode::Outline {
-            return self.outline_click(x, y);
+            self.outline_click(x, y, m.shift, times)?;
+            self.slides()?.gesture = Gesture::Text;
+            self.dnd = Drag::Impress;
+            return Some(());
         }
         let v = self.slides()?;
         if let Some(i) = v.grid_thumb_at(x, y) {
@@ -393,8 +433,14 @@ impl App {
         Some(())
     }
     pub(super) fn mode_drag(&mut self, x: f32, y: f32) -> Option<(bool, Cursor)> {
-        self.slides_mode().filter(|m| *m == Mode::Sorter)?;
+        let mode = self.slides_mode().filter(|m| matches!(m, Mode::Sorter | Mode::Outline))?;
         let still = (x - self.pressed.0).abs() < 4. && (y - self.pressed.1).abs() < 4.;
+        if mode == Mode::Outline {
+            if !still && matches!(self.slides()?.gesture, Gesture::Text) {
+                self.outline_click(x, y, true, 1);
+            }
+            return Some((true, Cursor::Text));
+        }
         let v = self.slides()?;
         let g = match v.gesture {
             Gesture::Mini { de, moved, .. } => Some(Gesture::Mini { de, a: v.grid_gap(x, y), moved: moved || !still }),
@@ -480,7 +526,9 @@ impl App {
             self.slides().filter(|v| inside(v.position.panel, x, y))?;
             self.press_master(x, y);
             self.menu_pos = (x, y);
-            self.object_op(OpO::Deck(super::deck::DeckCmd::MasterMenu));
+            // At the pointer, and not at the button that has the same menu.
+            let v = self.master_choices();
+            self.open_menu(x, y, v);
             return Some(());
         }
         let v = self.slides()?;

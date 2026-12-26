@@ -18,6 +18,8 @@ pub struct Match {
     pub fixed: bool,
     /// It is what an equation says, and the place is that of the whole equation.
     pub equation: bool,
+    /// In a SmartArt: `body` is which of its shapes, counted from zero.
+    pub art: bool,
 }
 
 impl Match {
@@ -150,6 +152,10 @@ impl Editor {
     /// taken the place of its text.
     pub(super) fn put_layout(&mut self, i: usize, k: usize, complete: bool) -> R<()> {
         let lang = crate::text_language();
+        // Edited layouts may have other placeholders now.
+        if self.state.generation > 0 {
+            self.designs_changed();
+        }
         let d = self.layouts.get(k).cloned().ok_or("no existe ese diseño")?;
         let part = self.state.slides.get(i).ok_or("no existe esa diapositiva")?.part.clone();
         let before = self.layout_of(i).and_then(|k| self.layouts.get(k)).map_or(vec![], |l| l.bookmarks.clone());
@@ -286,7 +292,7 @@ impl Editor {
                     let said = crate::equation::Told::of(para);
                     for (a, b) in pattern.find_matches_up_to(&said.text, MAX_MATCHES) {
                         let (a, b, equation) = said.place(a, b);
-                        let found = Match { slide: d, shape, body: tx.id, from: BodyPos { p, i: a }, until: BodyPos { p, i: b }, fixed, equation };
+                        let found = Match { slide: d, shape, body: tx.id, from: BodyPos { p, i: a }, until: BodyPos { p, i: b }, fixed, equation, art: false };
                         // Twice in the same equation is one place.
                         if equation && v.last() == Some(&found) {
                             continue;
@@ -298,9 +304,21 @@ impl Editor {
                     }
                 }
             }
+            for (shape, texts) in self.art_texts(d) {
+                for t in texts.iter() {
+                    for (p, line) in t.said.iter().enumerate() {
+                        for (a, b) in pattern.find_matches_up_to(line, MAX_MATCHES) {
+                            v.push(Match { slide: d, shape, body: t.member as u32, from: BodyPos { p, i: a }, until: BodyPos { p, i: b }, fixed: !t.changes, equation: false, art: true });
+                            if v.len() >= MAX_MATCHES {
+                                return v;
+                            }
+                        }
+                    }
+                }
+            }
             for (p, line) in self.notes_text(d).split('\n').enumerate() {
                 for (a, b) in pattern.find_matches_up_to(line, MAX_MATCHES) {
-                    v.push(Match { slide: d, shape: 0, body: Match::NOTES, from: BodyPos { p, i: a }, until: BodyPos { p, i: b }, fixed: false, equation: false });
+                    v.push(Match { slide: d, shape: 0, body: Match::NOTES, from: BodyPos { p, i: a }, until: BodyPos { p, i: b }, fixed: false, equation: false, art: false });
                     if v.len() >= MAX_MATCHES {
                         return v;
                     }
@@ -323,14 +341,17 @@ impl Editor {
         let keep = by.is_empty() && !format.is_empty();
         let mut v: Vec<(&Match, String)> = vec![];
         // The text of the last one: there may be thousands in the same.
-        let mut last: ((usize, u32), Vec<String>) = ((usize::MAX, 0), vec![]);
+        let mut last: ((usize, u32, u32), Vec<String>) = ((usize::MAX, 0, 0), vec![]);
         for x in h {
             let t = if keep {
                 String::new()
             } else {
-                if last.0 != (x.slide, x.body) {
-                    let lines = if x.body == Match::NOTES { self.notes_text(x.slide).split('\n').map(String::from).collect() } else { self.lines_of(x.slide, x.body).unwrap_or_default() };
-                    last = ((x.slide, x.body), lines);
+                if last.0 != (x.slide, x.shape, x.body) {
+                    let lines = if x.art {
+                        let said = self.art_texts(x.slide).into_iter().find(|t| t.0 == x.shape).map(|t| t.1);
+                        said.and_then(|t| t.iter().find(|t| t.member == x.body as usize).map(|t| t.said.clone())).unwrap_or_default()
+                    } else if x.body == Match::NOTES { self.notes_text(x.slide).split('\n').map(String::from).collect() } else { self.lines_of(x.slide, x.body).unwrap_or_default() };
+                    last = ((x.slide, x.shape, x.body), lines);
                 }
                 pattern.substitute(last.1.get(x.from.p).map_or("", |s| s), (x.from.i, x.until.i), by)
             };
@@ -344,14 +365,18 @@ impl Editor {
         }
         v.retain(|x| !x.0.kept());
         // From the last to the first, so earlier places stay where they were.
-        v.light_sort_by_key(|(a, _)| std::cmp::Reverse((a.slide, a.body, a.from.p, a.from.i)));
+        v.light_sort_by_key(|(a, _)| std::cmp::Reverse((a.slide, a.body == Match::NOTES, a.art, if a.art { a.shape } else { 0 }, a.body, a.from.p, a.from.i)));
         self.fonts_at_the_end(|e| {
             for some in v.chunk_by(|a, b| a.0.slide == b.0.slide).filter_map(|c| c.split(|x| x.0.body != Match::NOTES).next()) {
                 e.replace_in_notes(some, keep, format)?;
             }
+            // Those of a SmartArt all together: it gets other parts.
+            for some in v.chunk_by(|a, b| (a.0.slide, a.0.art, a.0.shape) == (b.0.slide, b.0.art, b.0.shape)).filter(|c| c[0].0.art) {
+                e.replace_in_art(some, keep, format)?;
+            }
             // Those of a text all together: each time it is copied.
             for some in v.chunk_by(|a, b| (a.0.slide, a.0.shape, a.0.body) == (b.0.slide, b.0.shape, b.0.body)) {
-                let Some((x, _)) = some.first().filter(|x| x.0.body != Match::NOTES) else { continue };
+                let Some((x, _)) = some.first().filter(|x| x.0.body != Match::NOTES && !x.0.art) else { continue };
                 e.text(x.slide, x.shape, x.body, false, |a, t, p| {
                     text_edit::replace_found(a, t, some.iter().map(|(x, by)| (x.from, x.until, by.as_str())), keep, format, p);
                 })?;

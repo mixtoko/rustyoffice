@@ -15,10 +15,14 @@ pub(super) enum DataAction {
     Behind,
     /// Field of the list: select it or grab it.
     DField(u16),
+    /// Puts a field where one of its kind goes, or takes it away.
+    DToggle(u16),
     /// Filters, columns, rows or values box.
     DBox(u8),
     DRemove(u8, u16),
     DFunction(u16),
+    /// The names of the values, among the rows or the columns: they are grabbed.
+    DValues,
     /// Item of a field: shown or not. Without a number, all of them.
     DItem(Option<u16>),
     DBack,
@@ -29,6 +33,8 @@ pub(super) enum DataAction {
     DOrder,
     /// Makes a calculated field or changes its formula, or takes it away.
     DFormula(bool),
+    /// The layout and the style of a pivot table.
+    DDesign,
     // Outline.
     Group(bool),
     Ungroup(bool),
@@ -46,6 +52,14 @@ pub(super) enum DataAction {
     SBy,
     SByIs(u16),
     SOption(u8),
+    /// Which of the groups, one inside of another, is being chosen.
+    SLevel(u8),
+    // Tables of pages and XML files.
+    FromFile,
+    /// The same, from an address.
+    FromWeb,
+    /// Reads them again; with `true`, over what is next to them.
+    RefreshAll(bool),
     // CSV.
     ImportCsv,
     CsvSep(u8),
@@ -61,8 +75,12 @@ pub(super) enum DataAction {
     /// Reading it in another way, from the band over the sheet; the second one, knowing what is lost.
     CsvChange,
     CsvReread,
+    /// The rows that do not fit in a sheet: in others, or left out.
+    CsvFit(bool),
     CsvBandClosed,
     // Tools.
+    /// The charts that suit what is selected.
+    Advised,
     GoalSeek,
     Statistics,
     Tool(super::data_tools::Tool),
@@ -111,11 +129,12 @@ impl App {
             DataAction::Behind => {
                 self.pivot_details(true);
             }
-            DataAction::DField(_) | DataAction::DBox(_) | DataAction::DRemove(..) | DataAction::DFunction(_) | DataAction::DItem(_) | DataAction::DBack | DataAction::DOption(_) => self.pivot_action(a),
+            DataAction::DField(_) | DataAction::DToggle(_) | DataAction::DBox(_) | DataAction::DRemove(..) | DataAction::DFunction(_) | DataAction::DValues | DataAction::DItem(_) | DataAction::DBack | DataAction::DOption(_) => self.pivot_action(a),
             DataAction::DGroups(on) => self.pivot_groups(on),
             DataAction::DOrder => self.pivot_order(),
             DataAction::DFormula(true) => self.pivot_formula(),
             DataAction::DFormula(false) => self.drop_formula(),
+            DataAction::DDesign => self.open_pivot_design(),
             DataAction::Group(f) => self.group(f, true),
             DataAction::Ungroup(f) => self.group(f, false),
             DataAction::Detail(show) => self.detail(show),
@@ -124,13 +143,18 @@ impl App {
             DataAction::Level(f, n) => self.outline_level(f, n),
             DataAction::GroupButton(f, i) => self.group_button(f, i),
             DataAction::Subtotals => self.open_subtotals(),
-            DataAction::SFunction | DataAction::SFunctionIs(_) | DataAction::SColumn(_) | DataAction::SBy | DataAction::SByIs(_) | DataAction::SOption(_) => self.subtotals_action(a),
+            DataAction::SFunction | DataAction::SFunctionIs(_) | DataAction::SColumn(_) | DataAction::SBy | DataAction::SByIs(_) | DataAction::SOption(_) | DataAction::SLevel(_) => self.subtotals_action(a),
+            DataAction::FromFile => return self.request_data(),
+            DataAction::FromWeb => self.request_address(),
+            DataAction::RefreshAll(over) => self.refresh_data(over),
             DataAction::ImportCsv => return self.request_csv(),
             DataAction::CsvSep(_) | DataAction::CsvOption(_) | DataAction::CsvEncoding | DataAction::CsvEncodingIs(_) | DataAction::CsvKind(_) | DataAction::CsvKindIs(..) | DataAction::CsvCut(_) => self.csv_action(a),
             DataAction::CsvOutput => self.output_options(),
             DataAction::CsvChange => self.change_csv(),
             DataAction::CsvReread => self.reread_csv(),
+            DataAction::CsvFit(sheets) => self.fit_csv(sheets),
             DataAction::CsvBandClosed => self.close_csv_band(),
+            DataAction::Advised => self.open_advised_charts(),
             DataAction::GoalSeek => self.open_goal_seek(),
             DataAction::Statistics => self.statistics(),
             DataAction::Tool(t) => self.data_tool(t),
@@ -141,7 +165,7 @@ impl App {
         None
     }
     fn belongs_to_panel(&self, a: DataAction) -> bool {
-        !matches!(a, DataAction::Pivot | DataAction::Refresh | DataAction::RefreshWith(_) | DataAction::RemovePivot | DataAction::Collapse | DataAction::Behind | DataAction::Group(_) | DataAction::Ungroup(_) | DataAction::Detail(_) | DataAction::RemoveOutline | DataAction::AutoOutline | DataAction::Level(..) | DataAction::GroupButton(..) | DataAction::Subtotals | DataAction::ImportCsv | DataAction::CsvOutput | DataAction::CsvChange | DataAction::CsvReread | DataAction::CsvBandClosed | DataAction::GoalSeek | DataAction::Statistics | DataAction::Tool(_))
+        !matches!(a, DataAction::Pivot | DataAction::Refresh | DataAction::RefreshWith(_) | DataAction::RemovePivot | DataAction::Collapse | DataAction::Behind | DataAction::Group(_) | DataAction::Ungroup(_) | DataAction::Detail(_) | DataAction::RemoveOutline | DataAction::AutoOutline | DataAction::Level(..) | DataAction::GroupButton(..) | DataAction::Subtotals | DataAction::FromFile | DataAction::FromWeb | DataAction::RefreshAll(_) | DataAction::ImportCsv | DataAction::CsvOutput | DataAction::CsvChange | DataAction::CsvReread | DataAction::CsvFit(_) | DataAction::CsvBandClosed | DataAction::Advised | DataAction::GoalSeek | DataAction::Statistics | DataAction::Tool(_))
     }
     /// Id of the visible tab: a panel belongs to one tab.
     pub(super) fn current_tab(&self) -> u64 {
@@ -153,7 +177,7 @@ impl App {
         let in_pivot = self.pivot_here().is_some();
         v.push(op(if in_pivot { "Cambiar la tabla dinámica…" } else { "Tabla dinámica…" }, "", Action::Data(DataAction::Pivot)));
         if in_pivot {
-            v.extend([op("Actualizar la tabla dinámica", "", Action::Data(DataAction::Refresh)), op("Mostrar u ocultar el detalle", "", Action::Data(DataAction::Collapse)), op("Ver las filas de este valor", "", Action::Data(DataAction::Behind)), op("Ordenar el campo…", "", Action::Data(DataAction::DOrder)), op("Agrupar el campo…", "", Action::Data(DataAction::DGroups(true))), op("Desagrupar el campo", "", Action::Data(DataAction::DGroups(false))), op("Campo calculado…", "", Action::Data(DataAction::DFormula(true))), op("Quitar la tabla dinámica", "", Action::Data(DataAction::RemovePivot))]);
+            v.extend([op("Actualizar la tabla dinámica", "", Action::Data(DataAction::Refresh)), op("Diseño de la tabla dinámica…", "", Action::Data(DataAction::DDesign)), op("Mostrar u ocultar el detalle", "", Action::Data(DataAction::Collapse)), op("Ver las filas de este valor", "", Action::Data(DataAction::Behind)), op("Ordenar el campo…", "", Action::Data(DataAction::DOrder)), op("Agrupar el campo…", "", Action::Data(DataAction::DGroups(true))), op("Desagrupar el campo", "", Action::Data(DataAction::DGroups(false))), op("Campo calculado…", "", Action::Data(DataAction::DFormula(true))), op("Quitar la tabla dinámica", "", Action::Data(DataAction::RemovePivot))]);
         }
         v.extend([
             rule(),
@@ -180,7 +204,7 @@ impl App {
         if self.pivot_here().is_none() {
             return vec![];
         }
-        vec![op("Actualizar la tabla dinámica", "", Action::Data(DataAction::Refresh)), op("Cambiar la tabla dinámica…", "", Action::Data(DataAction::Pivot)), op("Mostrar u ocultar el detalle", "", Action::Data(DataAction::Collapse)), op("Ver las filas de este valor", "", Action::Data(DataAction::Behind)), op("Ordenar el campo…", "", Action::Data(DataAction::DOrder)), op("Agrupar el campo…", "", Action::Data(DataAction::DGroups(true))), op("Desagrupar el campo", "", Action::Data(DataAction::DGroups(false))), op("Campo calculado…", "", Action::Data(DataAction::DFormula(true))), rule()]
+        vec![op("Actualizar la tabla dinámica", "", Action::Data(DataAction::Refresh)), op("Cambiar la tabla dinámica…", "", Action::Data(DataAction::Pivot)), op("Diseño de la tabla dinámica…", "", Action::Data(DataAction::DDesign)), op("Mostrar u ocultar el detalle", "", Action::Data(DataAction::Collapse)), op("Ver las filas de este valor", "", Action::Data(DataAction::Behind)), op("Ordenar el campo…", "", Action::Data(DataAction::DOrder)), op("Agrupar el campo…", "", Action::Data(DataAction::DGroups(true))), op("Desagrupar el campo", "", Action::Data(DataAction::DGroups(false))), op("Campo calculado…", "", Action::Data(DataAction::DFormula(true))), rule()]
     }
     pub(super) fn close_data(&mut self) {
         self.stop_pointing();
@@ -260,14 +284,14 @@ impl App {
             _ => return,
         };
         if let Some(c) = self.data_field(i) {
-            c.insert(s);
+            c.put(s);
         }
     }
     pub(super) fn data_wheel(&mut self, dy: f64) {
         match &mut self.data.panel {
-            Some(Panel::Pivot(p)) => p.scroll(dy),
-            Some(Panel::Csv(p)) => p.scroll(dy),
-            Some(Panel::Subtotals(p)) => p.scroll(dy),
+            Some(Panel::Pivot(p)) => p.scroll(&mut self.wheel, dy),
+            Some(Panel::Csv(p)) => p.scroll(&mut self.wheel, dy),
+            Some(Panel::Subtotals(p)) => p.scroll(&mut self.wheel, dy),
             _ => {}
         }
     }
@@ -281,8 +305,16 @@ impl App {
             return false;
         }
         match target {
-            Some(Action::Data(DataAction::DBox(k) | DataAction::DRemove(k, _))) => p.set(c, k),
-            Some(Action::Data(DataAction::DField(_))) => p.def.remove(c),
+            Some(Action::Data(DataAction::DBox(k) | DataAction::DRemove(k, _))) => p.drop_at(c, k, None),
+            Some(Action::Data(DataAction::DFunction(_))) => p.drop_at(c, 3, None),
+            // Over another one, it goes before it.
+            Some(Action::Data(DataAction::DValues)) => p.drop_at(c, 1 + p.def.on_rows as u8, Some(super::pivot::VALUES)),
+            Some(Action::Data(DataAction::DItem(Some(x)))) => {
+                let x = x as usize;
+                let k = if p.def.rows.contains(&x) { 2 } else { p.def.columns.contains(&x) as u8 };
+                p.drop_at(c, k, Some(x));
+            }
+            Some(Action::Data(DataAction::DField(_))) if c != super::pivot::VALUES => p.def.remove(c),
             _ => {}
         }
         true

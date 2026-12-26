@@ -58,7 +58,7 @@ fn letters_turn_with_their_shape() {
         let p = one(&format!("rot='{}'", turn * 60_000.), "", &para("Uno"));
         let (t, d) = (text(&p, "Uno"), drawn(&p, "Uno"));
         near((d.0, d.1), turned(d0.0, d0.1, turn));
-        assert!((d.2 - turn).abs() < 0.01 && t.angle == turn && (t.w, t.h) == (t0.w, t0.h));
+        assert!((d.2 - turn).abs() < 0.01 && t.angle.degrees() == turn && (t.w, t.h) == (t0.w, t0.h));
         // Each byte of the text is found where it is seen, and its boxes are over it.
         for b in 0..3 {
             let x = t0.shape.x_of(b) * t0.size;
@@ -95,7 +95,7 @@ fn letters_that_stay_level_and_those_upside_down() {
     let quarter = seen("", "vert='vert270'").0;
     let (d, t) = seen("rot='1800000'", "vert='vert270'");
     near((d.0, d.1), turned(quarter.0, quarter.1, 30.));
-    assert!((d.2 - 300.).abs() < 0.01 && (t.turn, t.angle) == (-1, 30.));
+    assert!((d.2 - 300.).abs() < 0.01 && (t.turn, t.angle.degrees()) == (-1, 30.));
 }
 
 #[test]
@@ -161,7 +161,53 @@ fn odd_numbers_do_not_matter() {
     for how in ["rot='NaN'", "rot='99999999999999999999999999999999999999999'", "rot='-1e38'", "rot='x' flipV='1'"] {
         for body in ["rot='1e39'", "rot='-1e38' upright='1'"] {
             let p = one(how, body, &para("Uno"));
-            assert!(p.texts.iter().all(|t| [t.x, t.y, t.w, t.h, t.angle].iter().all(|v| v.is_finite())));
+            assert!(p.texts.iter().all(|t| [t.x, t.y, t.w, t.h, t.angle.degrees()].iter().all(|v| v.is_finite())));
         }
     }
+}
+
+/// Whole turns are none, and a long document pays for each byte of its texts.
+#[test]
+fn angles_are_small() {
+    use crate::Angle;
+    for (given, kept) in [(0., 0.), (30., 30.), (-90., 270.), (360., 0.), (725.5, 5.5), (359.999, 0.), (-0.001, 0.), (12.34, 12.34), (f32::NAN, 0.), (f32::INFINITY, 0.)] {
+        assert_eq!(Angle::new(given).degrees(), kept, "{given}");
+    }
+    assert!(Angle::new(0.) == Angle::NONE && std::mem::size_of::<PageText>() <= 48);
+}
+
+/// The margins are the room between the edge of the paper and the text; that of inside is on the left
+/// in the odd pages, and on the right in the even ones.
+#[test]
+fn an_object_in_a_margin_of_the_page() {
+    let place = |k: &str, from: &str, at: &str| format!("<wp:position{k} relativeFrom='{from}'>{at}</wp:position{k}>");
+    let off = |v: f32| format!("<wp:posOffset>{}</wp:posOffset>", (v * PT) as i64);
+    let boxed = |h: String, v: String| {
+        let d = drawing(&shape([0., 0., 200., 80.], "", "", &para("In")));
+        let i = d.find("<wp:positionH").unwrap();
+        let j = d.find("<wp:extent").unwrap();
+        format!("{}{h}{v}{}", &d[..i], &d[j..])
+    };
+    // 600 × 800 points, with margins of 50.
+    let at = |body: &str, page: usize| {
+        let p = layout(&doc(body), &mut Fonts::default());
+        let b = p[page].objects.iter().find(|o| o.floating).unwrap().bbox;
+        (b[0], b[1])
+    };
+    for (h, v, x, y) in [
+        ("leftMargin", "topMargin", 10., 20.),
+        ("rightMargin", "bottomMargin", 560., 720.),
+        ("insideMargin", "insideMargin", 10., 20.),
+        ("outsideMargin", "outsideMargin", 560., 720.),
+    ] {
+        // One at the foot is brought back to the paper.
+        let up = if y > 700. { -50. } else { 20. };
+        let y = if y > 700. { 700. } else { y };
+        near(at(&boxed(place("H", h, &off(10.)), place("V", v, &off(up))), 0), (x, y));
+    }
+    let centred = boxed(place("H", "rightMargin", "<wp:align>center</wp:align>"), place("V", "topMargin", "<wp:align>bottom</wp:align>"));
+    near(at(&centred, 0), (475., -30.));
+    let second = |from: &str| format!("<w:p><w:r><w:br w:type='page'/></w:r></w:p>{}", boxed(place("H", from, &off(10.)), place("V", "page", &off(100.))));
+    near(at(&second("insideMargin"), 1), (560., 100.));
+    near(at(&second("outsideMargin"), 1), (10., 100.));
 }

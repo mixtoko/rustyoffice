@@ -241,7 +241,7 @@ impl Editor {
         }
     }
     /// Hidden bookmark on a stretch of a paragraph: the one there is, or a new one.
-    fn hidden_bookmark(&mut self, p: u32, a: u32, b: u32) -> R<String> {
+    pub(super) fn hidden_bookmark(&mut self, p: u32, a: u32, b: u32) -> R<String> {
         let (pp, k, mut x) = self.place(p)?;
         let mut f = self.fonts(p);
         if let Some(m) = bookmark_spans(&x, &f).into_iter().find(|m| m.0.starts_with("_Ref") && (m.1, m.2) == (a, b)) {
@@ -537,6 +537,10 @@ impl Editor {
     pub fn step_mark(&self) -> u64 {
         self.next
     }
+    /// The number of the step that would be undone now.
+    pub fn last_step(&self) -> Option<u64> {
+        self.done.last().map(|s| s.id)
+    }
     pub(super) fn steps_since(&self, mark: u64) -> usize {
         self.done.iter().rev().take_while(|s| s.id >= mark).count()
     }
@@ -593,6 +597,7 @@ impl Editor {
                 s = e.valid(s);
                 done.indexes += 1;
             }
+            s = e.work_out_sections(s)?;
             Ok((e.valid(s), done))
         })
     }

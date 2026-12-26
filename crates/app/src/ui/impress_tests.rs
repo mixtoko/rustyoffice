@@ -2,7 +2,7 @@ use super::*;
 use crate::ui::tests::Bench;
 
 impl Bench {
-    pub(super) fn presentation() -> Bench {
+    pub(in crate::ui) fn presentation() -> Bench {
         let mut b = Bench::new();
         b.app.new_presentation();
         b.paint();
@@ -174,6 +174,12 @@ fn notes_are_typed_below() {
     assert_eq!(b.vl().notes_of(0), "Recordar\nla cifra");
     let mut e = b.reread();
     assert_eq!(e.notes(0), "Recordar\nla cifra");
+    // A new slide while they are written, which keeps them.
+    let slides = b.vl().num();
+    b.click(n[0] + 40., n[1] + 20.);
+    b.press_key(Key::Char('m'), true, false);
+    assert_eq!((b.vl().num(), b.vl().current, b.vl().notes_of(0)), (slides + 1, 1, "Recordar\nla cifra".into()));
+    b.action(Action::Undo);
     // They can be hidden to gain space.
     b.action(Action::Notes);
     assert!(b.vl().position.notes[3] < 1.);
@@ -205,7 +211,7 @@ fn presents_with_transitions_and_returns() {
     b.app.new_document();
     let page_idx = |n: usize| layout::Page { width: 400., height: 300., commands: vec![Command::Rect { x: 0., y: 0., w: 400., h: 300., color: n as u32 + 1 }], ..Default::default() };
     let tr = Transition { kind: Kind::Push, dir: Direction::Left, ms: 60_000 };
-    b.app.set_slides(0, presentation::Presentation { scale: Default::default(), pages: (0..4).map(page_idx).collect(), hidden_items: vec![false, true, false, false], notes: vec!["una nota".into(); 4], notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![tr; 4], advances: vec![] });
+    b.app.set_slides(0, presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: (0..4).map(page_idx).collect(), hidden_items: vec![false, true, false, false], notes: vec!["una nota".into(); 4], notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![tr; 4], advances: vec![] });
     b.paint();
     assert_eq!(b.press_key(Key::F5, false, false), Some(WindowCommand::Fullscreen(true)));
     // Skips the hidden one and, after the last, warns before exiting.
@@ -669,7 +675,7 @@ fn rotate_group_animate_and_export() {
     b.app.make(Action::Impress(Op::Effect(more::REMOVE, false)));
     assert_eq!(b.vl().visible_effects().len(), 1);
     // The slide as a PNG.
-    let Some(WindowCommand::SaveAs { name, .. }) = b.app.make(Action::Impress(Op::ExportPng)) else { panic!("asks where") };
+    let Some(WindowCommand::SaveAs { name, .. }) = b.export_png(false) else { panic!("asks where") };
     assert!(name.ends_with("-1.png"), "{name}");
     let tmp = testdir::TempDir::new("impress-png");
     let path = tmp.join("slide.png");

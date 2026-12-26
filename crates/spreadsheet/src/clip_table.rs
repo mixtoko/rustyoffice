@@ -2,13 +2,15 @@
 //! table (values, numbers that LibreOffice, Excel and Google Sheets read back exactly, bold,
 //! italic, colours, alignment, merged cells and column widths), and HTML tables from spreadsheets
 //! and web pages turned into cells. The HTML is untrusted data: size, cell and span limits.
+use crate::cell_pictures::CellPicture;
 use crate::edit::{Content, Editor, R, MAX_CELLS};
 use crate::eval::Value;
 use crate::rich::{only_partial, Piece, Rich};
 use crate::styles::HAlign;
 use crate::stylize::Restyle;
 use crate::{Range, Sheet, Workbook, MAX_COLS, MAX_ROWS};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 /// How a cell looks, as far as other programs understand it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -101,6 +103,8 @@ pub struct CopiedCell {
     pub span: Option<(u32, u32)>,
     /// Its text in HTML, when its letters have several formats.
     pub rich: Option<Box<str>>,
+    /// The picture that it is.
+    pub picture: Option<Arc<CellPicture>>,
 }
 
 /// A copied range: made once on copying, it gives the text right away and the HTML only when
@@ -115,9 +119,21 @@ pub struct Table {
     pub widths: Vec<f32>,
     /// One cell (or one merge): its text goes without quotes or a line end.
     pub single: bool,
+    /// Bytes of the pictures that its cells are.
+    pictures: usize,
+    /// Some of them are not here: only the error that they say.
+    pub lost: bool,
 }
 
 const MAX_TEXT: usize = 64 << 20;
+/// What the page says when some of its cells are pictures that do not go in it.
+const LOST: &str = "<!--cell-pictures-->";
+/// The pictures of a page, all together: with what they take there, it has to be less than what is read of one.
+const MAX_PICTURES: usize = 10 << 20;
+/// Different ones that are read of a page: each one is a part of the file.
+const MOST_PICTURES: usize = 10_000;
+/// What says that a picture of a page is the content of its cell, and not something that is over it.
+const INSIDE: &str = "data-in-cell";
 
 impl Table {
     /// What is shown in range `r` of sheet `h`, as `copy` puts it on the clipboard.
@@ -168,8 +184,9 @@ impl Table {
             let mut row = vec![];
             if let Some(x) = h.cell(r.f0, r.c0) {
                 let s = l.text(h, x);
+                let picture = t.picture(l, x);
                 let look = look_of(x.style, s.formatted.color, s.number.is_some(), &mut t);
-                row.push(CopiedCell { col: 0, text: s.formatted.text.replace('\u{2007}', " "), number: s.number, look, span: None, rich: rich(x) });
+                row.push(CopiedCell { col: 0, text: s.formatted.text.replace('\u{2007}', " "), number: s.number, look, span: None, rich: rich(x), picture });
             }
             t.rows.push(row);
             t.widths.push(h.width.size(r.c0) as f32);
@@ -197,9 +214,10 @@ impl Table {
                 }
                 size += text.len() + 1;
                 let look = look_of(x.style, s.formatted.color, s.number.is_some(), &mut t);
+                let picture = t.picture(l, x);
                 let c = x.col as u32;
                 let span = merges.iter().find(|m| m.f0 == f && m.c0 == c).map(|m| (m.f1.min(f1) - m.f0 + 1, m.c1.min(c1) - m.c0 + 1));
-                row.push(CopiedCell { col: c - r.c0, text, number: s.number, look, span, rich: rich(x) });
+                row.push(CopiedCell { col: c - r.c0, text, number: s.number, look, span, rich: rich(x), picture });
             }
             // Merges whose first cell is empty still cover their area.
             let empty: Vec<Range> = merges.iter().filter(|m| m.f0 == f && !row.iter().any(|x: &CopiedCell| x.col == m.c0 - r.c0)).copied().collect();
@@ -212,6 +230,15 @@ impl Table {
         t
     }
 
+    /// The picture that a cell is, if there is still room for it.
+    fn picture(&mut self, l: &Workbook, x: &crate::Cell) -> Option<Arc<CellPicture>> {
+        x.vm()?;
+        let p = l.cell_picture(x).filter(|p| page_kind(&p.data).is_some() && self.pictures + p.data.len() <= MAX_PICTURES);
+        self.pictures += p.map_or(0, |p| p.data.len());
+        self.lost |= p.is_none();
+        p.cloned()
+    }
+
     /// Several ranges with the same columns, one below the other, or with the same rows, side by side.
     pub fn join(l: &Workbook, h: &Sheet, v: &[Range]) -> Table {
         let down = v.windows(2).all(|w| w[0].c0 == w[1].c0 && w[0].c1 == w[1].c1);
@@ -220,13 +247,17 @@ impl Table {
             let t = Table::copy(l, h, *r);
             let base = o.looks.len() as u16;
             o.looks.extend(t.looks);
+            // Too many together: the last ones are left out.
+            o.pictures += t.pictures;
+            let room = o.pictures <= MAX_PICTURES;
+            o.lost |= t.lost || !room;
             let dc = if down { 0 } else { o.cols };
             let from = if down { o.rows.len() } else { 0 };
             for (k, row) in t.rows.into_iter().enumerate() {
                 if o.rows.len() <= from + k {
                     o.rows.push(vec![]);
                 }
-                o.rows[from + k].extend(row.into_iter().map(|x| CopiedCell { col: x.col + dc, look: x.look + base, ..x }));
+                o.rows[from + k].extend(row.into_iter().map(|x| CopiedCell { col: x.col + dc, look: x.look + base, picture: x.picture.filter(|_| room), ..x }));
             }
             if down {
                 o.cols = o.cols.max(t.cols);
@@ -257,6 +288,7 @@ impl Table {
     pub fn html(&self) -> String {
         let mut o = String::with_capacity(256 + self.rows.iter().map(|r| r.len() * 48).sum::<usize>());
         o += &crate::rich::page_head();
+        o += if self.lost { LOST } else { "" };
         o += "<table cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse\"><colgroup>";
         for w in &self.widths {
             o += &format!("<col width=\"{}\">", w.round().max(1.));
@@ -301,9 +333,10 @@ impl Table {
                             o += &format!(" style=\"{css}\"");
                         }
                         o += ">";
-                        match &x.rich {
-                            Some(r) => o += r,
-                            None => o += &escape(&x.text).replace('\n', "<br>"),
+                        match (&x.picture, &x.rich) {
+                            (Some(p), _) => o += &format!("<img {INSIDE}=\"1\" src=\"data:{};base64,{}\" alt=\"{}\">", page_kind(&p.data).unwrap_or_default(), ooxml::key::base64(&p.data), escape(&p.description)),
+                            (_, Some(r)) => o += r,
+                            _ => o += &escape(&x.text).replace('\n', "<br>"),
                         }
                         o += "</td>";
                         c += x.span.map_or(1, |s| s.1.max(1));
@@ -325,6 +358,17 @@ impl Table {
     }
 }
 
+/// The content type of a picture that programs know how to show in a page.
+fn page_kind(b: &[u8]) -> Option<&'static str> {
+    ooxml::cell_pictures::kind(b).map(|k| k.1).filter(|k| matches!(*k, "image/png" | "image/jpeg" | "image/gif" | "image/bmp"))
+}
+/// The picture that is the content of a cell, as [`Table::html`] writes it.
+fn picture_inside(a: &[(String, String)]) -> Option<Arc<CellPicture>> {
+    attr(a, INSIDE)?;
+    let data = attr(a, "src")?.strip_prefix("data:image/")?.split_once(";base64,")?.1;
+    let data = ooxml::key::from_base64(data).filter(|b| page_kind(b).is_some())?;
+    Some(Arc::new(CellPicture { data: Arc::new(data), description: attr(a, "alt").unwrap_or_default().chars().take(4_000).collect() }))
+}
 /// A row of a table as text.
 fn push_row(s: &mut String, row: &[CopiedCell], cols: u32) {
     let mut c = 0;
@@ -375,6 +419,8 @@ pub struct PastedCell {
     pub look: Look,
     /// Where the letters change, and what is said of them; empty if they are all the same.
     pub runs: Vec<(usize, Piece)>,
+    /// The picture that it is, copied in RustyCalc.
+    pub picture: Option<Arc<CellPicture>>,
 }
 /// Cells by row and column, after spreading the merged ones.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -382,6 +428,8 @@ pub struct Pasted {
     pub rows: Vec<Vec<Option<PastedCell>>>,
     /// It was too much, and some of it is not here.
     pub cut: bool,
+    /// Some of its cells were pictures in RustyCalc, and here they are not.
+    pub pictures: bool,
 }
 
 const MAX_HTML: usize = 16 << 20;
@@ -665,6 +713,7 @@ struct Building {
     marks: [usize; 4],
     colors: HashMap<u32, usize>,
     pieces: Vec<(usize, Piece)>,
+    picture: Option<Arc<CellPicture>>,
 }
 /// Letters of an element inside a cell, over those of the ones around it.
 fn piece_css(p: &mut Piece, css: &str) {
@@ -774,13 +823,66 @@ fn is_block(name: &str) -> bool {
     )
 }
 fn read(html: &str, page: bool) -> Option<Pasted> {
-    let cut = std::cell::Cell::new(html.len() > MAX_HTML);
-    let html = &html[..html.len().min(MAX_HTML)];
-    let html = &html[..(0..=html.len()).rev().find(|i| html.is_char_boundary(*i)).unwrap_or(0)];
+    let cut = html.len() > MAX_HTML;
+    let html = within(html);
     let lower = html.to_ascii_lowercase();
     // Styles before the table (Excel puts its classes in the head).
     let mut rules = HashMap::new();
     let start = first_table(html, &lower, &mut rules)?;
+    let p = read_from(html, &lower, &rules, start, page).map(|x| x.0).filter(|p| !p.rows.is_empty())?;
+    Some(Pasted { cut: p.cut || cut, pictures: p.pictures || html[..start].contains(LOST), ..p })
+}
+/// As much of it as is read.
+pub(crate) fn within(html: &str) -> &str {
+    let n = html.len().min(MAX_HTML);
+    &html[..(0..=n).rev().find(|i| html.is_char_boundary(*i)).unwrap_or(0)]
+}
+/// Where the next table starts, from `from` on.
+pub(crate) fn next_table(html: &str, lower: &str, from: usize) -> Option<usize> {
+    let mut from = from;
+    loop {
+        let k = from + first_table(&html[from..], &lower[from..], &mut HashMap::new())?;
+        // `<tablet>` is not one.
+        if !lower.as_bytes().get(k + 6).is_some_and(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b':')) {
+            return Some(k);
+        }
+        from = k + 6;
+    }
+}
+/// The table that starts at `start`, without its colours, and where it ends.
+pub(crate) fn table_from(html: &str, lower: &str, start: usize) -> (Option<Pasted>, usize) {
+    read_from(html, lower, &HashMap::new(), start, false).map_or((None, html.len()), |(p, e)| ((!p.rows.is_empty()).then_some(p), e))
+}
+/// Bytes of a title that are looked at, with its tags: in a file it may never end.
+const MAX_TITLE: usize = 4096;
+/// The `id` of the table whose tag starts there, and where that tag ends.
+pub(crate) fn table_id(html: &str, start: usize) -> (Option<String>, usize) {
+    let end = html[start..].find('>').map_or(html.len(), |k| start + k);
+    (attr(&attributes(&html[start + 1..end]), "id").map(str::trim).filter(|s| !s.is_empty()).map(String::from), end)
+}
+/// The text of the title of the table whose tag ends at `end`, and how much has been looked at.
+pub(crate) fn table_title(html: &str, lower: &str, end: usize) -> (Option<String>, usize) {
+    let most = (0..=lower.len().min(end + MAX_TITLE)).rev().find(|k| lower.is_char_boundary(*k)).unwrap_or(0).max(end);
+    let lower = &lower[..most];
+    let rest = most - lower[end..].trim_start_matches(|c: char| c == '>' || c.is_whitespace()).len();
+    if !lower[rest..].starts_with("<caption") {
+        return (None, rest - end);
+    }
+    let stop = lower[rest..].find("</table").map_or(most, |k| rest + k);
+    let to = lower[rest..stop].find("</caption").map_or(rest, |k| rest + k);
+    let mut o = String::new();
+    for part in html[rest..to].split('<').skip(1) {
+        o += part.split_once('>').map_or("", |x| x.1);
+        if o.len() > 1000 {
+            break;
+        }
+    }
+    let title = unescape(&o).split_whitespace().collect::<Vec<_>>().join(" ");
+    (Some(title).filter(|s| !s.is_empty()), stop - end)
+}
+/// What there is from there on, and where it ends: a table or, with `page`, everything.
+fn read_from(html: &str, lower: &str, rules: &HashMap<String, String>, start: usize, page: bool) -> Option<(Pasted, usize)> {
+    let cut = std::cell::Cell::new(false);
     let mut looks_of_classes = HashMap::new();
     let mut grid: Vec<Vec<Option<PastedCell>>> = vec![];
     // For each column, the first row not covered by a span from above.
@@ -788,6 +890,9 @@ fn read(html: &str, page: bool) -> Option<Pasted> {
     // Places in the grid so far, spans included: a few bytes of HTML must not become a huge grid.
     let mut area = 0u64;
     let mut cells = 0u64;
+    // The pictures of its cells, and whether some are left out.
+    let mut pictures: HashSet<Arc<CellPicture>> = HashSet::new();
+    let mut lost = false;
     let mut depth = 0usize;
     let mut row: Option<usize> = None;
     let mut cell: Option<Building> = None;
@@ -830,7 +935,7 @@ fn read(html: &str, page: bool) -> Option<Pasted> {
         if row.len() < col + cs {
             row.resize(col + cs, None);
         }
-        row[col] = Some(PastedCell { text, number: c.number, look, runs });
+        row[col] = Some(PastedCell { text, number: c.number, look, runs, picture: c.picture });
         if rs > 1 {
             if busy.len() < col + cs {
                 busy.resize(col + cs, 0);
@@ -856,7 +961,7 @@ fn read(html: &str, page: bool) -> Option<Pasted> {
                 grid.push(vec![]);
                 row = Some(grid.len() - 1);
                 inline.clear();
-                cell = Some(Building { text: String::new(), look: Look::default(), number: None, span: (1, 1), shown: 0, marks: [0; 4], colors: HashMap::new(), pieces: vec![] });
+                cell = Some(Building { text: String::new(), look: Look::default(), number: None, span: (1, 1), shown: 0, marks: [0; 4], colors: HashMap::new(), pieces: vec![], picture: None });
             }
             if let (Some(c), 0) = (cell.as_mut(), skip) {
                 let raw = &html[i..e];
@@ -992,7 +1097,7 @@ fn read(html: &str, page: bool) -> Option<Pasted> {
                 }
                 inline.clear();
                 let a = attributes(tag);
-                let mut look = classes_look(&mut looks_of_classes, &rules, attr(&a, "class").unwrap_or(""), name == "th");
+                let mut look = classes_look(&mut looks_of_classes, rules, attr(&a, "class").unwrap_or(""), name == "th");
                 if let Some(c) = attr(&a, "bgcolor").and_then(color) {
                     look.fill = Some(c);
                 }
@@ -1008,12 +1113,24 @@ fn read(html: &str, page: bool) -> Option<Pasted> {
                 if number.is_some() && look.align == Some(HAlign::Right) {
                     look.align = None;
                 }
-                cell = Some(Building { text: String::new(), look, number, span: (span("rowspan"), span("colspan")), shown: 0, marks: [0; 4], colors: HashMap::new(), pieces: vec![] });
+                cell = Some(Building { text: String::new(), look, number, span: (span("rowspan"), span("colspan")), shown: 0, marks: [0; 4], colors: HashMap::new(), pieces: vec![], picture: None });
             }
             ("td" | "th", true) if depth == 1 => {
                 if let (Some(c), Some(f)) = (cell.take(), row) {
                     if !finish(c, &mut grid, &mut busy, &mut area, f) {
                         return None;
+                    }
+                }
+            }
+            ("img", false) if cell.is_some() => {
+                if let Some(c) = cell.as_mut().filter(|c| c.picture.is_none()) {
+                    if let Some(p) = picture_inside(&attributes(tag)) {
+                        c.picture = pictures.get(&p).cloned();
+                        if c.picture.is_none() && pictures.len() < MOST_PICTURES {
+                            pictures.insert(p.clone());
+                            c.picture = Some(p);
+                        }
+                        lost |= c.picture.is_none();
                     }
                 }
             }
@@ -1048,7 +1165,7 @@ fn read(html: &str, page: bool) -> Option<Pasted> {
             (n, false) if cell.is_some() && !tag.ends_with('/') && inline.len() < 256 => {
                 let a = attributes(tag);
                 // Classes first: the element's own style wins over them, as in CSS.
-                let mut l = classes_look(&mut looks_of_classes, &rules, attr(&a, "class").unwrap_or(""), false);
+                let mut l = classes_look(&mut looks_of_classes, rules, attr(&a, "class").unwrap_or(""), false);
                 match n {
                     "b" | "strong" => l.bold = true,
                     "i" | "em" => l.italic = true,
@@ -1102,7 +1219,7 @@ fn read(html: &str, page: bool) -> Option<Pasted> {
     while grid.last().is_some_and(|r| r.iter().all(Option::is_none)) {
         grid.pop();
     }
-    (!grid.is_empty()).then_some(Pasted { rows: grid, cut: cut.get() })
+    Some((Pasted { rows: grid, cut: cut.get(), pictures: lost }, i.min(b.len())))
 }
 
 impl Pasted {
@@ -1133,6 +1250,15 @@ impl Editor {
         if let Some(why) = t.misfit(at) {
             return Err(why.into());
         }
+        // A picture changes more than the cells.
+        let mut pictures = Default::default();
+        if !self.is_csv() && t.rows.iter().flatten().flatten().any(|x| x.picture.is_some()) {
+            let focus = Range { f0: at.0, c0: at.1, f1: at.0 + rows.max(1) as u32 - 1, c1: at.1 + cols.max(1) as u32 - 1 };
+            if self.within == 0 {
+                return self.whole(l, (i, focus), |s, l| s.unrecorded(|s| s.paste_table(l, i, at, t, formats)));
+            }
+            pictures = self.bring_pictures(l, t.rows.iter().flatten().flatten().filter_map(|x| x.picture.as_ref()))?;
+        }
         if formats {
             self.table_styles()?;
         }
@@ -1158,6 +1284,10 @@ impl Editor {
                     if !same && !csv {
                         (content, fmt) = (Content::from_value(Value::Num(n)), None);
                     }
+                }
+                if let Some(p) = &x.picture {
+                    let error = || Content::from_value(Value::Error(crate::error_code("#VALUE!")));
+                    (content, fmt) = (pictures.content(p).unwrap_or_else(error), None);
                 }
                 let base = l.sheets[i].style(f, c);
                 let style = if formats || fmt.is_some() {

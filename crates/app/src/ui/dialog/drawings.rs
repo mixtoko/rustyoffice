@@ -38,6 +38,7 @@ pub(in super::super) fn new_shape(k: usize) -> Shape {
     let preset = SHAPES[k % SHAPES.len()].1;
     let mut s = Shape::new(if preset == "text" { "rect" } else { preset });
     if preset == "text" {
+        s.text_box = true;
         (s.fill, s.border, s.across, s.down) = (Some(0xFFFFFF), Some(0xA0A0A0), Place::Start, Place::Start);
     }
     s.heads.1 = s.line && preset != "line";
@@ -150,7 +151,7 @@ impl App {
             let r = Range { f1: r.f1.min(h.used.0.max(1) - 1).max(r.f0), c1: r.c1.min(h.used.1.max(1) - 1).max(r.c0), ..r };
             let at = Range { f0: r.f0, f1: r.f1, c0: (r.c1 + 1).min(::spreadsheet::MAX_COLS - 1), c1: (r.c1 + 1).min(::spreadsheet::MAX_COLS - 1) };
             items.extend([Item::Text(1, "Datos", 200., ""), Item::Text(2, "Celdas donde van", 200., "")]);
-            texts.extend([(1, range_text(&v.workbook, i, (i, r))), (2, at.a1())]);
+            texts.extend([(1, range_text(&v.workbook, i, (i, r))), (2, ::spreadsheet::r1c1::cells(at))]);
         }
         items.extend([
             Item::Choice(3, "Tipo", ["Línea", "Columnas", "Ganancia o pérdida"].iter().map(|s| s.to_string()).collect(), g.class as usize),

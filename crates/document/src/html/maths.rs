@@ -154,7 +154,7 @@ mod tests {
         let v = runs(&format!("<p>{display}{instead}</p><p>next</p>"));
         assert!(v.len() == 2 && v[0].equation.as_ref().is_some_and(|e| e.block), "{v:?}");
         // In a cell too.
-        let HtmlBlock::Table(t) = &super::super::read(&format!("<table><tr><td>{one}{instead}</td><td>b</td></tr></table>"))[0] else { panic!() };
+        let HtmlBlock::Table(t, _) = &super::super::read(&format!("<table><tr><td>{one}{instead}</td><td>b</td></tr></table>"))[0] else { panic!() };
         assert!(t[0][0].chunks.len() == 1 && t[0][0].chunks[0].equation.is_some() && t[0].len() == 2, "{t:?}");
     }
     #[test]

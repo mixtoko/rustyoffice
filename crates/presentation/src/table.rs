@@ -37,7 +37,7 @@ impl Edge {
         let mut one = |a: (f32, f32), b: (f32, f32), thickness: f32| {
             o.push(match t.dash {
                 // A plain line only has even dashes.
-                render::Dash::Pattern(_) => Command::Figure(Box::new(Figure { contours: vec![(vec![a, b], false)], fill: None, stroke: Some(Stroke { thickness, ..t }) })),
+                render::Dash::Pattern(_) | render::Dash::Own(..) => Command::Figure(Box::new(Figure { contours: vec![(vec![a, b], false)], fill: None, stroke: Some(Stroke { thickness, ..t }) })),
                 _ => Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness, color: t.color, dash: t.dash },
             })
         };
@@ -75,7 +75,7 @@ impl Needs {
             *h = h.max(*least);
         }
         let before: f32 = rows.iter().sum();
-        self.merged.sort_by_key(|c| c.1);
+        self.merged.light_sort_by_key(|c| c.1);
         for again in [false, true] {
             for &(from, to, uses) in &self.merged {
                 let others: f32 = if from == 0 { 0. } else { rows[from..to - 1].iter().sum() };

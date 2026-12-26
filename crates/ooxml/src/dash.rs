@@ -35,6 +35,41 @@ fn of_lengths(v: &[(f64, f64)], round: bool) -> &'static str {
     let without = near(dots, long - 0.99, gap + 0.99);
     if round && without.1 < said.1 { without.0 } else { said.0 }
 }
+/// The longest dash or gap, in widths of the line.
+pub const LONGEST: f64 = 100.;
+/// A dash and a gap that are those of none with a name, in hundredths of the width of the line.
+pub fn own_of(long: f64, gap: f64) -> Option<(u16, u16)> {
+    let named = DASHES.iter().any(|d| d.1 == 0 && (d.2 - long).abs() < 0.05 && (d.3 - gap).abs() < 0.05);
+    let part = |v: f64| (v.min(LONGEST) * 100.).round() as u16;
+    // Without a gap it is as whole, and without a dash there is nothing to see.
+    (!named && long >= 0.05 && gap >= 0.05).then(|| (part(long), part(gap)))
+}
+/// The same for the pairs of a file: all of them have to be alike.
+fn own_lengths(v: &[(f64, f64)], round: bool) -> Option<(u16, u16)> {
+    let (long, gap) = *v.first()?;
+    if v.iter().any(|x| (x.0 - long).abs() > 0.01 || (x.1 - gap).abs() > 0.01) {
+        return None;
+    }
+    // One with a name as LibreOffice writes it with round ends: 4.99 and 2.01, not 5 and 2.
+    if round && DASHES.iter().any(|d| d.1 == 0 && (d.2 + 0.99 - long).abs() < 0.005 && (d.3 - 0.99 - gap).abs() < 0.005) {
+        return None;
+    }
+    own_of(long, gap)
+}
+/// The dash and the gap of an `a:ln` that has its own, in hundredths of its width.
+pub fn own(ln: &Node) -> Option<(u16, u16)> {
+    let v: Vec<(f64, f64)> = ln.child("custDash").filter(|_| ln.child("prstDash").is_none())?.all_items("ds").take(MOST).map(|s| (length(s.attr("d")), length(s.attr("sp")))).collect();
+    own_lengths(&v, ln.attr("cap") == Some("rnd"))
+}
+/// The same in a tree that is edited.
+pub fn own_elem(ln: &Elem) -> Option<(u16, u16)> {
+    let v: Vec<(f64, f64)> = ln.child("custDash").filter(|_| ln.child("prstDash").is_none())?.elems().filter(|e| e.is("ds")).take(MOST).map(|s| (length(s.attr("d").as_deref()), length(s.attr("sp").as_deref()))).collect();
+    own_lengths(&v, ln.attr("cap").as_deref() == Some("rnd"))
+}
+/// The `custDash` of those, with the prefix of the file.
+pub fn own_xml(pa: &str, (long, gap): (u16, u16)) -> String {
+    format!("<{pa}:custDash><{pa}:ds d=\"{}\" sp=\"{}\"/></{pa}:custDash>", long as u32 * 1000, gap as u32 * 1000)
+}
 const MOST: usize = 8;
 fn length(v: Option<&str>) -> f64 {
     // Thousandths of a percent, or a percentage.
@@ -80,11 +115,37 @@ mod tests {
         ] {
             let x = format!("<a:ln xmlns:a=\"a\" cap=\"{cap}\"><a:custDash>{}</a:custDash></a:ln>", ds(v));
             assert_eq!(of(&Node::read(x.as_bytes()).unwrap()), Some(name), "{x}");
+            assert_eq!(own(&Node::read(x.as_bytes()).unwrap()), None, "{x}");
             assert_eq!(of_elem(&crate::tree::Tree::read(x.as_bytes()).unwrap().root).as_deref(), Some(name), "{x}");
         }
         let n = |x: &str| Node::read(x.as_bytes()).unwrap();
         assert_eq!(of(&n("<ln><custDash/></ln>")), None);
         assert_eq!(of(&n("<ln/>")), None);
         assert_eq!(of(&n("<ln><prstDash val=\"solid\"/></ln>")), Some("solid"));
+    }
+    #[test]
+    fn those_of_its_own() {
+        let ln = |cap: &str, v: &str| format!("<a:ln xmlns:a=\"a\"{cap}><a:custDash>{v}</a:custDash></a:ln>");
+        for (cap, v, want) in [
+            ("", "<a:ds d=\"600000\" sp=\"250000\"/>", Some((600, 250))),
+            (" cap=\"rnd\"", "<a:ds d=\"600000\" sp=\"250000\"/>", Some((600, 250))),
+            (" cap=\"rnd\"", "<a:ds d=\"500000\" sp=\"200000\"/>", Some((500, 200))),
+            ("", "<a:ds d=\"50%\" sp=\"1250%\"/><a:ds d=\"50000\" sp=\"1250000\"/>", Some((50, 1250))),
+            // With a name, with dots, without a gap, and out of all measure.
+            ("", "<a:ds d=\"400000\" sp=\"300000\"/>", None),
+            ("", "<a:ds d=\"600000\" sp=\"250000\"/><a:ds d=\"100000\" sp=\"250000\"/>", None),
+            ("", "<a:ds d=\"600000\" sp=\"0\"/>", None),
+            ("", "<a:ds d=\"-5\" sp=\"x\"/>", None),
+            ("", "", None),
+            ("", "<a:ds d=\"1e300\" sp=\"200000\"/>", Some((10_000, 200))),
+        ] {
+            let x = ln(cap, v);
+            assert_eq!(own(&Node::read(x.as_bytes()).unwrap()), want, "{x}");
+            assert_eq!(own_elem(&crate::tree::Tree::read(x.as_bytes()).unwrap().root), want, "{x}");
+            if let Some(d) = want {
+                let x = ln(cap, &own_xml("a", d).replace("<a:custDash>", "").replace("</a:custDash>", ""));
+                assert_eq!(own(&Node::read(x.as_bytes()).unwrap()), want, "{x}");
+            }
+        }
     }
 }

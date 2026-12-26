@@ -1,6 +1,7 @@
 //! Drawing operations shared by RustyImpress and RustyDraw: lines, arrows and connectors that
 //! follow their shapes, freeform lines, any preset shape, rotation, line style and grouping.
 //! Everything goes through `make`, so each operation is one undo step.
+use ooxml::theme::next::Kind;
 use super::*;
 use ooxml::connector::{follow, Joined, Line, Way};
 use std::collections::HashMap;
@@ -202,15 +203,45 @@ fn valid(p: (f32, f32)) -> bool {
     p.0.is_finite() && p.1.is_finite() && p.0.abs() < 1e6 && p.1.abs() < 1e6
 }
 
+/// How a group shows what is in it: somewhere else, at another size, turned.
+pub(super) struct Within {
+    g: Xf,
+    from: (f32, f32),
+    scale: (f32, f32),
+}
+impl Within {
+    pub(super) fn of(group: &Elem) -> Within {
+        let g = xf_of(group).unwrap_or_default();
+        let xf = xfrm_of(group);
+        let (co, ce) = (xf.and_then(|x| x.child("chOff")), xf.and_then(|x| x.child("chExt")));
+        let (w, h) = (num(ce, "cx") / EMU, num(ce, "cy") / EMU);
+        Within { g, from: (num(co, "x") / EMU, num(co, "y") / EMU), scale: (if w > 0. { g.w / w } else { 1. }, if h > 0. { g.h / h } else { 1. }) }
+    }
+    /// Where something of the group is seen, from where it says it is.
+    pub(super) fn shows(&self, c: Xf) -> Xf {
+        let (g, (sx, sy)) = (&self.g, self.scale);
+        let (cx, cy) = c.center();
+        let center = g.center();
+        let mut p = ((cx - self.from.0) * sx + g.x, (cy - self.from.1) * sy + g.y);
+        let (mut fh, mut fv, mut rot) = (c.fh, c.fv, c.rot);
+        if g.fh {
+            p.0 = 2. * center.0 - p.0;
+            fh = !fh;
+            rot = 360. - rot;
+        }
+        if g.fv {
+            p.1 = 2. * center.1 - p.1;
+            fv = !fv;
+            rot = 360. - rot;
+        }
+        let p = rotate_point(p, center, g.rot);
+        let (w, h) = (c.w * sx, c.h * sy);
+        Xf { x: p.0 - w / 2., y: p.1 - h / 2., w, h, rot: (rot + g.rot).rem_euclid(360.), fh, fv }
+    }
+}
 /// The shapes of a group, with the place where the group shows them.
 pub(super) fn carry_out(x: &mut Tree, group: Elem, pa: &str) -> Vec<Elem> {
-    let g = xf_of(&group).unwrap_or_default();
-    let xf = xfrm_of(&group);
-    let (co, ce) = (xf.and_then(|x| x.child("chOff")), xf.and_then(|x| x.child("chExt")));
-    let (chx, chy, chw, chh) = (num(co, "x") / EMU, num(co, "y") / EMU, num(ce, "cx") / EMU, num(ce, "cy") / EMU);
-    let sx = if chw > 0. { g.w / chw } else { 1. };
-    let sy = if chh > 0. { g.h / chh } else { 1. };
-    let center = g.center();
+    let within = Within::of(&group);
     let mut loose = vec![];
     for h in group.children {
         let Child::E(mut f) = h else { continue };
@@ -219,23 +250,7 @@ pub(super) fn carry_out(x: &mut Tree, group: Elem, pa: &str) -> Vec<Elem> {
         }
         for s in sites_mut(&mut f) {
             let Some(c) = xf_of(s) else { continue };
-            let (cx, cy) = c.center();
-            let mut p = ((cx - chx) * sx + g.x, (cy - chy) * sy + g.y);
-            let (mut fh, mut fv, mut rot) = (c.fh, c.fv, c.rot);
-            if g.fh {
-                p.0 = 2. * center.0 - p.0;
-                fh = !fh;
-                rot = 360. - rot;
-            }
-            if g.fv {
-                p.1 = 2. * center.1 - p.1;
-                fv = !fv;
-                rot = 360. - rot;
-            }
-            let p = rotate_point(p, center, g.rot);
-            let (w, h) = (c.w * sx, c.h * sy);
-            let n = Xf { x: p.0 - w / 2., y: p.1 - h / 2., w, h, rot: (rot + g.rot).rem_euclid(360.), fh, fv };
-            set_xf(x, s, n, pa);
+            set_xf(x, s, within.shows(c), pa);
         }
         loose.push(f);
     }
@@ -291,7 +306,7 @@ impl Editor {
         let connector = glue.iter().any(Option::is_some);
         let g = Xf::from_ends(a, b);
         let arrowheads = arrowheads.map(|p| ARROWHEADS.iter().find(|x| x.1 == p).map_or("none", |x| x.1));
-        self.insert_with(
+        self.put_usual(i, Kind::Line, |e| e.insert_with(
             i,
             |p, a, n| {
                 let mut c = String::new();
@@ -319,7 +334,7 @@ impl Editor {
                 let last = scoped(x).and_then(|t| t.elems().filter(|e| e.is("cxnSp")).last()).map(|e| e.id);
                 reconnect_all_of(x, last.as_slice());
             },
-        )
+        ))
     }
     /// Moves the ends of a line. `joins`: what each end is glued to now (`None`, free).
     pub fn set_ends(&mut self, i: usize, id: u32, a: (f32, f32), b: (f32, f32), joins: [Option<Union>; 2]) -> R<()> {
@@ -365,7 +380,7 @@ impl Editor {
         let (x0, y0) = v.iter().fold((f32::MAX, f32::MAX), |m, p| (m.0.min(p.0), m.1.min(p.1)));
         let (x1, y1) = v.iter().fold((f32::MIN, f32::MIN), |m, p| (m.0.max(p.0), m.1.max(p.1)));
         let g = Xf { x: x0, y: y0, w: (x1 - x0).max(0.), h: (y1 - y0).max(0.), ..Default::default() };
-        self.insert_with(
+        self.put_usual(i, if closed { Kind::Shape } else { Kind::Line }, |e| e.insert_with(
             i,
             |p, a, n| {
                 let (w, h) = (emu(g.w), emu(g.h));
@@ -384,7 +399,7 @@ impl Editor {
                 Ok(format!("<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{p}:cNvSpPr/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{}{geo}{ln}</{p}:spPr>{est}</{p}:sp>", xfrm_txt(a, g)))
             },
             |_| {},
-        )
+        ))
     }
     /// Any preset shape (`rect`, `ellipse`, `star5`…) in a box of slide points.
     pub fn insert_geometry(&mut self, i: usize, name: &str, prst: &str, c: [f32; 4]) -> R<u32> {
@@ -394,11 +409,11 @@ impl Editor {
         }
         let g = Xf { x: c[0], y: c[1], w: c[2].max(1.), h: c[3].max(1.), ..Default::default() };
         let name = ooxml::tree::escape(name);
-        self.insert_with(
+        self.put_usual(i, Kind::Shape, |e| e.insert_with(
             i,
             |p, a, n| Ok(format!("<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{p}:cNvSpPr/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{}<{a}:prstGeom prst=\"{prst}\"><{a}:avLst/></{a}:prstGeom></{p}:spPr>{}<{p}:txBody><{a}:bodyPr rtlCol=\"0\" anchor=\"ctr\"/><{a}:lstStyle/><{a}:p><{a}:pPr algn=\"ctr\"/><{a}:endParaRPr lang=\"{lang}\" dirty=\"0\"/></{a}:p></{p}:txBody></{p}:sp>", xfrm_txt(a, g), style(p, a, 2, 1, "lt1"))),
             |_| {},
-        )
+        ))
     }
     /// Flips shapes horizontally or vertically.
     pub fn flip_shapes(&mut self, i: usize, ids: &[u32], horizontal: bool) -> R<()> {
@@ -434,6 +449,15 @@ impl Editor {
                 d.set_attr("val", g);
                 insert(ln, d, LN_ORDER);
             }
+        })
+    }
+    /// A dash and a gap of its own, in hundredths of the width of the line.
+    pub(super) fn set_own_dash(&mut self, i: usize, ids: &[u32], (long, gap): (u16, u16)) -> R<()> {
+        let part = |v: u16| v.clamp(5, (ooxml::dash::LONGEST * 100.) as u16);
+        self.change_ln(i, ids, |a, ln, pa| {
+            ln.remove("prstDash");
+            ln.remove("custDash");
+            insert(ln, a.from_text(&ooxml::dash::own_xml(pa, (part(long), part(gap)))), LN_ORDER);
         })
     }
     /// Arrowheads at the start and the end of lines (`ARROWHEADS` types), each only if given.

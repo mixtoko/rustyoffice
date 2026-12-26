@@ -3,7 +3,7 @@
 use ooxml::light_sort::LightSort as _;
 use crate::{letters, MAX_COLS, MAX_ROWS};
 
-use crate::catalog::{by_en_name, by_name, strip_accents};
+use crate::catalog::{by_en_name, by_name, english_names, strip_accents};
 use ooxml::regional::{current, Conventions, Language};
 
 /// The name of a function without what the file writes in front of the newer ones and of
@@ -24,7 +24,7 @@ fn name(n: &str, cv: &Conventions) -> String {
     let n = strip_prefixes(n);
     let u = n.to_ascii_uppercase();
     match by_en_name(&u) {
-        Some(f) if cv.language != Language::En => f.name_in(cv.language).to_string(),
+        Some(f) if cv.language != Language::En && !english_names() => f.name_in(cv.language).to_string(),
         Some(_) => u,
         None => n.into(),
     }
@@ -194,7 +194,7 @@ pub fn to_regional(f: &str, cv: &Conventions) -> String {
                 } else if func {
                     o.push_str(&name(t, cv));
                 } else if u == "TRUE" || u == "FALSE" {
-                    o.push_str(if u == "TRUE" { cv.true_word } else { cv.fake });
+                    o.push_str(if english_names() { if u == "TRUE" { "TRUE" } else { "FALSE" } } else if u == "TRUE" { cv.true_word } else { cv.fake });
                 } else if let Some(x) = t.contains('[').then(|| crate::tables::to_display(t, cv)).flatten() {
                     o.push_str(&x);
                 } else {
@@ -386,7 +386,7 @@ fn from_regional_with(f: &str, cv: &Conventions, known: &dyn Fn(&str) -> bool) -
 }
 /// Names given by LET and LAMBDA, which in the file have `_xlpm.` in front, and the places
 /// where MAP and company take a function, which may be the bare name of one.
-fn let_params(v: &[Token]) -> (Vec<String>, Vec<usize>) {
+pub(crate) fn let_params(v: &[Token]) -> (Vec<String>, Vec<usize>) {
     #[derive(PartialEq, Clone, Copy)]
     enum Call {
         Let,
@@ -488,6 +488,12 @@ pub(crate) fn date_code(name: &str) -> Option<&'static str> {
 pub fn quote_sheet(n: &str) -> String {
     let simple = n.chars().all(|c| c.is_alphanumeric() || c == '_') && n.chars().next().is_some_and(|c| c.is_alphabetic()) && ref_a1(n).is_none() && crate::parse::col_a1(n).is_none();
     if simple { n.into() } else { format!("'{}'", n.replace('\'', "''")) }
+}
+
+/// Two sheets and those between them, as a formula names them: `Ene:Dic`, `'Mes 1:Mes 12'`.
+pub fn quote_sheets(a: &str, b: &str) -> String {
+    let simple = |n| !quote_sheet(n).starts_with('\'');
+    if simple(a) && simple(b) { format!("{a}:{b}") } else { format!("'{}:{}'", a.replace('\'', "''"), b.replace('\'', "''")) }
 }
 
 /// A1 reference with its `$` marks: (column, absolute, row, absolute), from zero.

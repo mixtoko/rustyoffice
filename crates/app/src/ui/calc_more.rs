@@ -9,6 +9,8 @@ use ::spreadsheet::sheet_extras::{Clear, Shows, Spread};
 use ::spreadsheet::Range;
 use document::edit::LetterCase;
 
+pub(super) const NO_PICTURES: &str = "Algunas imágenes de las celdas no han venido: ocupan demasiado o son de un formato que no se copia";
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(in super::super) enum More {
     /// The menu with all of these.
@@ -26,6 +28,8 @@ pub(in super::super) enum More {
     Notes(Option<bool>),
     /// Selects what its validation would not let in.
     Invalid,
+    /// Checkboxes in the cells: put, or taken away.
+    Checkboxes(bool),
     /// Asks for a workbook to insert its sheets.
     FromFile,
     /// The list of names to insert, and the one with that position.
@@ -36,6 +40,8 @@ pub(in super::super) enum More {
     Special,
     Steps,
     Watch(super::calc_audit::Look),
+    /// The colours and the letters of the workbook.
+    Theme,
 }
 pub(super) const fn order(a: More) -> Action {
     Action::Dialog(Act::Calc(CalcAct::More(a)))
@@ -113,16 +119,17 @@ impl App {
             }
             More::ToValues => {
                 let v = self.ranges();
-                match self.edit(|e, w| e.formulas_to_values(&mut w.workbook, i, &v)) {
-                    Some(0) => self.notify("No hay fórmulas en la selección"),
-                    Some(1) => self.notify("1 fórmula convertida en valor"),
-                    Some(n) => self.notify(trf!("{} fórmulas convertidas en valores", n)),
-                    None => {}
-                }
+                let cells = self.cells_in(&v);
+                self.edit_apart(cells, move |e, l| e.formulas_to_values(l, i, &v), |app, n| match n {
+                    0 => app.notify("No hay fórmulas en la selección"),
+                    1 => app.notify("1 fórmula convertida en valor"),
+                    n => app.notify(trf!("{} fórmulas convertidas en valores", n)),
+                });
             }
             More::Case(c) => {
                 let v = self.ranges();
-                self.edit(|e, w| e.change_texts(&mut w.workbook, i, &v, &|t| c.apply(t, 0, t.len())));
+                let cells = self.cells_in(&v);
+                self.edit_apart(cells, move |e, l| e.change_texts(l, i, &v, &|t| c.apply(t, 0, t.len())), |_, _| ());
             }
             More::Shuffle => {
                 let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
@@ -135,9 +142,15 @@ impl App {
             More::Notes(show) => {
                 self.edit(|e, w| e.all_notes(&mut w.workbook, i, show));
             }
+            More::Checkboxes(on) => {
+                let v = self.ranges();
+                let cells = self.cells_in(&v).saturating_mul(3);
+                self.edit_apart(cells, move |e, l| e.set_checkboxes(l, i, &v, on), |_, _| ());
+            }
             More::Clear => self.open_clear(i),
             More::Random => self.open_random(i),
             More::Titles => self.open_titles(i, r),
+            More::Theme => self.open_sheet_colors(),
         }
     }
     /// The names that this sheet can use.
@@ -146,7 +159,7 @@ impl App {
         let mut names: Vec<(usize, &::spreadsheet::Name)> = v.workbook.names.iter().enumerate().filter(|(k, n)| *k <= u16::MAX as usize && !n.name.starts_with('_') && n.sheet.is_none_or(|s| s == v.idx)).collect();
         names.light_sort_by_key(|n| n.1.name.to_lowercase());
         names.truncate(MAX_NAMES);
-        names.into_iter().map(|(k, n)| op(n.name.clone(), "", order(More::Name(k as u16)))).collect()
+        names.into_iter().map(|(k, n)| op(crate::lang::own(&n.name), "", order(More::Name(k as u16)))).collect()
     }
     /// Under the cell.
     fn name_place(&mut self) -> (f32, f32) {
@@ -168,6 +181,23 @@ impl App {
         }
         c.field.insert(&n);
         self.mark();
+    }
+    /// Space or a click: ticks the boxes of those ranges, or takes away their ticks. `false`: there are none.
+    pub(super) fn tick(&mut self, v: Vec<Range>) -> bool {
+        let any = matches!(self.view(), Some(View::Sheet(w)) if w.workbook.has_checkboxes(w.idx, &v));
+        if any && self.can_edit() {
+            let Some(i) = self.sheet_view().map(|w| w.idx) else { return true };
+            let cells = self.cells_in(&v);
+            self.edit_apart(cells, move |e, l| e.tick(l, i, &v), |_, _| ());
+        }
+        any
+    }
+    /// The checkbox under the pointer.
+    pub(super) fn press_checkbox(&mut self, x: f32, y: f32) -> bool {
+        let Some(v) = self.sheet_view() else { return false };
+        let Some((f, c)) = v.checkbox_at(x, y) else { return false };
+        v.press(x, y, false);
+        self.tick(vec![Range::single(f, c)])
     }
     fn select_invalid(&mut self) {
         let Some(v) = self.sheet_view() else { return };
@@ -216,7 +246,7 @@ impl App {
         let mut names = vec![crate::lang::tr("Todas las hojas").to_string()];
         names.extend(from.sheets.iter().map(|h| h.name.clone()));
         let one = from.sheets.len() == 1;
-        let items = vec![Item::Choice(1, crate::lang::trc("menú", "Hoja"), names, one as usize), Item::Note("Con sus fórmulas y formatos, detrás de la hoja actual.")];
+        let items = vec![Item::Choice(1, crate::lang::trc("menú", "Hoja"), names, one as usize), Item::Note("Con todo lo que tienen, detrás de la hoja actual.")];
         let apply = move |app: &mut App, v: &Values| -> Result<(), String> {
             let which: Vec<usize> = match v.choice(1) {
                 0 => (0..from.sheets.len()).collect(),
@@ -224,8 +254,9 @@ impl App {
             };
             let (i, lost) = app.dialog_edit(|e, w| e.import_sheets(&mut w.workbook, w.idx, &from, &mut other, &which))?;
             app.go_to_new_sheet(i);
-            if lost {
-                app.notify("Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)");
+            let others = lost.then(|| crate::lang::tr("Las tablas y lo que usa otras hojas de ese libro no han venido (de las fórmulas, su resultado)"));
+            if let Some(t) = others {
+                app.notify(t);
             }
             Ok(())
         };
@@ -256,7 +287,8 @@ impl App {
         ];
         let apply = move |app: &mut App, v: &Values| -> Result<(), String> {
             let what = Clear { texts: v.on(1), numbers: v.on(2), dates: v.on(3), formulas: v.on(4), notes: v.on(5), formats: v.on(6) };
-            app.dialog_edit(|e, w| e.clear(&mut w.workbook, i, &ranges, what))
+            let (cells, ranges) = (app.cells_in(&ranges), ranges.clone());
+            app.dialog_apart(cells, move |e, l| e.clear(l, i, &ranges, what), |_, _| ()).map(drop)
         };
         let mut f = Form::new("Borrar contenido", items, Box::new(apply));
         f.width = 360.;
@@ -281,7 +313,9 @@ impl App {
                 _ => Spread::Normal(v.number(4)?, v.number(5)?),
             };
             let decimals = if v.choice(1) == 0 || v.text(6).is_empty() { None } else { Some(v.number(6)?.clamp(0., 15.) as u8) };
-            app.dialog_edit(|e, w| e.fill_random(&mut w.workbook, i, &ranges, spread, decimals, seed()))
+            // Empty ones are written too.
+            let (cells, ranges) = (ranges.iter().map(super::apart::size).sum(), ranges.clone());
+            app.dialog_apart(cells, move |e, l| e.fill_random(l, i, &ranges, spread, decimals, seed()), |_, _| ()).map(drop)
         };
         let mut f = Form::new("Números al azar", items, Box::new(apply));
         f.width = 420.;

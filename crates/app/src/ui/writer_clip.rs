@@ -17,7 +17,9 @@ type Parts = Arc<Mutex<document::edit::Parts>>;
 const MARK: &[u8] = b"RO-WRITER\0";
 type Name = [u8; 16];
 /// A millimetre, in points.
-const MM: f32 = 72. / 25.4;
+pub(super) const MM: f32 = 72. / 25.4;
+/// Most drawings that are copied as shapes when they were chosen as text.
+const MAX_PICTURES: usize = 200;
 /// How far the line around a drawing is seen out of its box.
 const EDGE: f32 = 3.;
 
@@ -53,7 +55,7 @@ impl Render for Out {
         }
         let inner = if self.others.formats().contains(&mime) { self.others.render(mime).unwrap_or_default() } else { vec![] };
         // Only now, if anybody asks. Empty, it says that they are missing.
-        let data = self.parts.as_ref().and_then(|p| p.lock().ok()?.whole().ok()?.write().ok()).unwrap_or_default();
+        let data = self.parts.as_ref().and_then(|p| p.lock().ok()?.whole().ok()?.write().ok()).filter(|b| b.len() <= MAX_COPY).unwrap_or_default();
         Some([MARK, &self.key, &[self.partial as u8], &(inner.len() as u32).to_le_bytes(), &inner, &data].concat())
     }
 }
@@ -84,7 +86,7 @@ pub(super) fn for_others(b: Vec<u8>) -> Option<Vec<u8>> {
 pub(super) struct Copied {
     tab: u64,
     key: Name,
-    clip: Clip,
+    clip: Arc<Clip>,
     parts: Option<Parts>,
     /// The parts that it names, in case the document has been read again.
     named: Vec<(String, u64)>,
@@ -107,7 +109,7 @@ impl App {
         // A picture alone is that one: it has not to be drawn.
         let drawn = if chosen.len() == 1 && self.selected_image().is_some() { &[][..] } else { &chosen[..] };
         let whole = self.writer_editor(|e| {
-            let c = e.copy_objects(&chosen)?;
+            let c = Arc::new(e.copy_objects(&chosen)?);
             Ok::<_, String>((e.carry(&c, drawn)?, e.named_in(&c), c))
         })?;
         let one = chosen.len() == 1;
@@ -153,6 +155,24 @@ impl App {
         }
         Some(Some(WindowCommand::Copy(String::new())))
     }
+    /// Several pictures or shapes chosen as text, with nothing written: as shapes too for the slides and the
+    /// sheets, those of each page under those of the one before.
+    pub(super) fn offer_pictures(&mut self, ids: &[u32]) {
+        let Some(View::Word(v)) = self.view() else { return };
+        let near = v.cursor().map_or(0, |c| c.0);
+        let all: Vec<ObjectView> = ids.iter().take(MAX_PICTURES + 1).filter_map(|id| v.find_object(*id, near)).collect();
+        if all.is_empty() || all.len() != ids.len() || all.len() > MAX_PICTURES {
+            return;
+        }
+        let first = all.iter().map(|o| o.page_idx).min().unwrap_or(0);
+        let boxes: Vec<_> = all.iter().map(|o| {
+            let down: f32 = v.pages[first..o.page_idx].iter().map(|p| p.height).sum();
+            (o.id, [o.bbox[0], o.bbox[1] + down, o.bbox[2], o.bbox[3]])
+        }).collect();
+        if let (Some(b), Some(others)) = (self.shapes_for_others(&boxes).filter(|b| b.len() <= MAX_COPY / 2), self.outgoing.clone()) {
+            self.outgoing = Some(Arc::new(clip::Both(Arc::new(clip::Ready(clip::SHAPES, Arc::new(b))), others)));
+        }
+    }
     /// `None` if they cannot be shapes there.
     fn shapes_for_others(&mut self, chosen: &[(u32, [f32; 4])]) -> Option<Vec<u8>> {
         clip::guarded(|| {
@@ -160,7 +180,7 @@ impl App {
             presentation::edit::shapes_of_a_text(&s.xml, &s.pictures, &s.links, &s.charts, s.theme.as_deref())
         })
     }
-    fn keep_copy(&mut self, clip: Clip, named: Vec<(String, u64)>, w: Carried, partial: bool, others: Arc<dyn Render>) {
+    fn keep_copy(&mut self, clip: Arc<Clip>, named: Vec<(String, u64)>, w: Carried, partial: bool, others: Arc<dyn Render>) {
         let Some(tab) = self.tabs.get(self.current).map(|p| p.id) else { return };
         self.writer_editor(|e| e.keep_for(&clip));
         let key = new_key();
@@ -177,22 +197,21 @@ impl App {
         })?;
         Some(Picture { commands: page.commands, area: [x0 - EDGE, y0 - EDGE, x1 - x0 + 2. * EDGE, y1 - y0 + 2. * EDGE], ppi: 72. })
     }
-    /// After copying text: with drawings in it, it is also offered whole. `false` if that cannot be.
-    pub(super) fn copy_text_with_drawings(&mut self, clip: &Clip) -> bool {
-        if !Editor::has_drawings(clip) {
-            return true;
-        }
+    /// After copying text: it is also offered whole, with its drawings and all that the web pages do not
+    /// say of its paragraphs. `false` if it has drawings, or tables with
+    /// a place of their own, and that cannot be.
+    pub(super) fn copy_whole_text(&mut self, clip: &Arc<Clip>) -> bool {
         let Some(others) = self.outgoing.clone() else { return true };
         match self.writer_editor(|e| Ok::<_, String>((e.carry(clip, &[])?, e.named_in(clip)))) {
             Some(Ok((w, named))) => {
                 self.keep_copy(clip.clone(), named, w, clip.is_partial(), others);
                 true
             }
-            Some(Err(e)) => {
+            Some(Err(e)) if Editor::only_whole(clip) => {
                 self.notify(trf!("No se ha copiado: {}", crate::lang::message(&e)));
                 false
             }
-            None => true,
+            Some(Err(_)) | None => true,
         }
     }
     /// Pastes in the document what was copied in this one, in another or in another window. `text`:
@@ -215,7 +234,8 @@ impl App {
             self.paste_lacks = true;
             return false;
         }
-        let (data, partial) = (r.data.to_vec(), r.partial);
+        let (data, partial, keep) = (r.data.to_vec(), r.partial, self.keeps_look());
+        self.pasting.took = Some(if here { super::paste_look::Took::Own } else { super::paste_look::Took::Themed });
         self.edit_word(|e, s| {
             let (s, ids) = match &own {
                 Some(c) if here => e.paste_objects(s, &c.clip)?,
@@ -224,7 +244,7 @@ impl App {
                         Some(q) => q,
                         None => Package::from_bytes(data).map_err(|_| "lo copiado no se puede leer")?,
                     };
-                    let (s, ids, l) = clip::guarded(|| Some(e.paste_carried(s, q, partial))).ok_or("no se ha podido hacer")??;
+                    let (s, ids, l) = clip::guarded(|| Some(e.paste_carried(s, q, partial, keep))).ok_or("no se ha podido hacer")??;
                     lost = l;
                     (s, ids)
                 }
@@ -399,6 +419,105 @@ mod tests {
         b.app.key(Key::Char('z'), Mods { ctrl: true, ..Default::default() }, Some("z"));
         b.paint();
         assert_eq!(drawings(&mut b).len(), 0);
+    }
+    /// A paragraph of each kind that a web page would not say whole.
+    const PLAIN: &str = concat!(
+        r#"<w:p><w:pPr><w:pStyle w:val="Quote9"/></w:pPr><w:r><w:t>with a style</w:t></w:r></w:p>"#,
+        r#"<w:p><w:pPr><w:shd w:val="clear" w:color="auto" w:fill="FFE699"/></w:pPr><w:r><w:t>on a colour</w:t></w:r></w:p>"#,
+        r#"<w:p><w:pPr><w:shd xmlns:ro="urn:rustyoffice:odf" w:val="clear" w:color="auto" w:fill="800080" ro:gradient="linear 90 0:FF0000 1:0000FF"/></w:pPr><w:r><w:t>on a gradient</w:t></w:r></w:p>"#,
+        r#"<w:p><w:pPr><w:keepNext/><w:pBdr><w:left w:val="single" w:sz="24" w:space="4" w:color="FF0000"/></w:pBdr><w:tabs><w:tab w:val="right" w:pos="5000" w:leader="dot"/></w:tabs><w:spacing w:before="60" w:after="180" w:line="300" w:lineRule="exact"/><w:ind w:left="700" w:hanging="300"/></w:pPr><w:r><w:t>a line</w:t><w:tab/><w:t>7</w:t></w:r></w:p>"#,
+        r#"<w:p><w:r><w:rPr><w:spacing w:val="40"/><w:lang w:val="fr-FR"/></w:rPr><w:t>en français</w:t></w:r></w:p>"#,
+        r#"<w:p><w:r><w:t>the end</w:t></w:r></w:p>"#
+    );
+    fn plain(b: &mut Bench) {
+        let mut q = Package::from_bytes(Editor::blank().bytes().unwrap()).unwrap();
+        let mut change = |part: &str, from: &str, to: &str, new: &str| {
+            let x = String::from_utf8(q.part(part).unwrap()).unwrap();
+            let (a, b) = (x.find(from).unwrap(), x.find(to).unwrap());
+            q.set(part, format!("{}{}{}", &x[..a], new.replace("urn:rustyoffice:odf", ooxml::chart::ODF_URI), &x[b..]).into_bytes());
+        };
+        change("word/document.xml", "<w:p", "<w:sectPr", PLAIN);
+        change("word/styles.xml", "</w:styles>", "</w:styles>", r#"<w:style w:type="paragraph" w:customStyle="1" w:styleId="Quote9"><w:name w:val="My quote"/><w:pPr><w:jc w:val="right"/></w:pPr><w:rPr><w:i/><w:color w:val="336699"/></w:rPr></w:style>"#);
+        let t = testdir::TempDir::new("plain-copy");
+        let p = t.join("plain.docx");
+        std::fs::write(&p, q.write().unwrap()).unwrap();
+        b.app.open(p);
+        b.wait();
+        b.paint();
+        b.app.prepare_word().unwrap();
+    }
+    /// The paragraphs from the first that says so: how they are, and the letters of each.
+    fn looks(b: &mut Bench, from: &str) -> Vec<String> {
+        let d = &word(b).editor().unwrap().doc;
+        let mut v: Vec<String> = vec![];
+        for b in &d.sections[0].blocks {
+            let document::Block::Paragraph(p) = b else { continue };
+            let said = p.logical();
+            if v.is_empty() && said != from {
+                continue;
+            }
+            let mut look = p.prop.clone();
+            look.style.clear();
+            v.push(format!("{said} {look:?} {:?}", p.chunks.iter().map(|c| &c.prop).collect::<Vec<_>>()));
+        }
+        v
+    }
+    #[test]
+    fn text_alone_is_the_same_in_another_document() {
+        let mut b = Bench::new();
+        plain(&mut b);
+        let was = looks(&mut b, "with a style");
+        assert_eq!(was.len(), 6);
+        b.app.make(Action::All);
+        let Some(WindowCommand::Copy(s)) = b.app.make(Action::Copy) else { panic!("nothing copied") };
+        let mut m = Memory(Some(Offer::new(s, b.app.take_extra())));
+        // The others have what they had.
+        assert!(m.html().unwrap().contains("en français") && m.text().unwrap().contains("on a colour"));
+        let end = |b: &mut Bench| b.app.edit_word(|e, _| { let s = e.final_(); e.split((s, s)) });
+        // Here, in another document and in another window.
+        end(&mut b);
+        b.app.paste_from(&mut m);
+        let here = looks(&mut b, "with a style");
+        assert_eq!(here[6..], was);
+        let mut other = Bench::new();
+        for b in [&mut b, &mut other] {
+            b.app.make(Action::NewDocument);
+            b.app.edit_word(|e, s| e.paste_text(s, "first"));
+            end(b);
+            b.app.paste_from(&mut m);
+            b.paint();
+            assert_eq!(looks(b, "with a style"), was);
+            let styles = b.app.writer_editor(|e| e.styles()).unwrap();
+            assert!(styles.iter().any(|s| s.1 == "My quote"), "{styles:?}");
+            let bytes = b.app.tabs[b.app.current].bytes().unwrap();
+            testdir::package::check("plain text from another document", &bytes);
+            // One step, and nothing else is left.
+            b.app.make(Action::Undo);
+            assert_eq!(word(b).editor().unwrap().doc.sections[0].blocks.len(), 2);
+            b.app.make(Action::Redo);
+            assert_eq!(looks(b, "with a style"), was);
+            // Without format it is only the text.
+            b.app.make(Action::Undo);
+            b.app.values_only = true;
+            b.app.paste_from(&mut m);
+            let v = looks(b, "on a colour");
+            assert!(v.len() == 5 && !v[0].contains("background: Some"), "{v:?}");
+        }
+    }
+    #[test]
+    fn some_words_take_the_paragraph_where_they_go() {
+        let mut b = Bench::new();
+        plain(&mut b);
+        // From the middle of the one with a colour.
+        let p = { let e = word(&mut b).editor().unwrap(); let document::Block::Paragraph(p) = &e.doc.sections[0].blocks[1] else { panic!() }; p.id };
+        let at = |i| document::edit::TextPos { p, i };
+        word(&mut b).go_to_pos((at(3), at(4)));
+        let mut m = take(&mut b, Action::Copy);
+        b.app.make(Action::NewDocument);
+        b.app.edit_word(|e, s| e.paste_text(s, "xy"));
+        b.app.paste_from(&mut m);
+        let v = looks(&mut b, "xya");
+        assert!(v.len() == 1 && !v[0].contains("background: Some"), "{v:?}");
     }
     #[test]
     fn each_one_alone() {

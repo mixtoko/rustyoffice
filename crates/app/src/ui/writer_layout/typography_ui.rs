@@ -1,9 +1,17 @@
 //! Drop caps, automatic hyphenation, line numbering and the thesaurus (Ctrl+F7) in RustyWriter.
 use super::dialog::{length, Dialog, Target, Value};
 use super::*;
-use document::edit::{DropCapSettings, FieldKind};
+use document::edit::{DropCapSettings, FieldKind, RubySettings};
+use document::ruby::RubyAlign;
 use document::typography::{LineNumbers, LineRestart};
 
+const RUBY_ALIGNS: [(RubyAlign, &str); 5] = [
+    (RubyAlign::Center, "Centrada"),
+    (RubyAlign::Letters, "Repartida de lado a lado"),
+    (RubyAlign::Spaces, "Repartida, con aire en los extremos"),
+    (RubyAlign::Left, "Izquierda"),
+    (RubyAlign::Right, "Derecha"),
+];
 const RESTARTS: [&str; 3] = ["Cada página", "Cada sección", "Continua"];
 /// Fields of Insert > Field, after the three that were there (page, pages, date).
 pub(in crate::ui) const MORE_FIELDS: [(&str, FieldKind); 5] =
@@ -18,7 +26,12 @@ fn text(s: String) -> Value {
 impl App {
     /// Tools menu entries of a text document.
     pub(in crate::ui) fn typography_tools(&self, mark: &dyn Fn(bool, &str) -> String) -> Vec<bar::Choice> {
-        let Some(View::Word(v)) = self.view() else { return vec![] };
+        let synonyms = || bar::op(mark(false, "Sinónimos…"), "Ctrl+F7", Action::WriterLayout(Am::Thesaurus));
+        let v = match self.view() {
+            Some(View::Word(v)) => v,
+            Some(View::Slides(_)) => return vec![rule(), synonyms(), super::tools::text_language(mark)],
+            _ => return vec![],
+        };
         if v.slides.is_some() {
             return vec![];
         }
@@ -26,7 +39,7 @@ impl App {
         let here = v.with_editor(|e| e.paragraph(e.start().p).is_some()).unwrap_or(false);
         let mut o = vec![
             rule(),
-            bar::op(mark(false, "Sinónimos…"), "Ctrl+F7", Action::WriterLayout(Am::Thesaurus)),
+            synonyms(),
             bar::op(mark(on, "Separación silábica automática"), "", Action::WriterLayout(Am::Hyphenation)),
             bar::op(mark(false, "Opciones de separación silábica…"), "", Action::WriterLayout(Am::HyphenOptions)),
         ];
@@ -49,6 +62,7 @@ impl App {
     pub(super) fn typography_order(&mut self, a: Am) {
         match a {
             Am::DropCap => self.drop_cap_dialog(),
+            Am::Ruby => self.ruby_dialog(),
             Am::Hyphenation => {
                 let on = matches!(self.view(), Some(View::Word(v)) if v.document().is_some_and(|d| d.hyphenation));
                 self.edit_in_background(|e, s| e.set_hyphenation(s, !on));
@@ -99,6 +113,37 @@ impl App {
         self.open_layout_dialog(Dialog::new("Letra capital", Target::DropCap, fields, tab));
     }
 
+    /// The phonetic guide of what is chosen, or of the word at the cursor.
+    fn ruby_dialog(&mut self) {
+        if let Err(e) = self.prepare_word() {
+            return self.notify(e);
+        }
+        let Some(View::Word(v)) = self.view() else { return };
+        let Some(s) = v.current_selection() else { return };
+        let Some(p) = v.with_editor(|e| e.ruby_at(s)).flatten() else {
+            return self.notify(crate::lang::message("selecciona una palabra o unas letras de un párrafo para ponerles una guía fonética"));
+        };
+        let there = p.now.is_some();
+        let r = p.now.unwrap_or(RubySettings { text: String::new(), each: false, align: RubyAlign::Center, size: p.usual_size });
+        let mut base: String = p.base.chars().take(24).collect();
+        if base.len() < p.base.len() {
+            base.push('…');
+        }
+        let kinds = RUBY_ALIGNS.iter().map(|a| crate::lang::tr(a.1).to_string()).collect();
+        let over = trf!("Guía de «{}»", base);
+        let mut fields = vec![
+            (over.as_str(), text(r.text)),
+            ("Una para cada letra, separadas por espacios", Value::Check(r.each)),
+            ("Alineación", Value::Choose(RUBY_ALIGNS.iter().position(|a| a.0 == r.align).unwrap_or(0), kinds)),
+            ("Tamaño (pt)", text(crate::regional::decimal(format!("{}", (r.size * 10.).round() / 10.)))),
+        ];
+        if there {
+            fields.push(("Quitar la guía", Value::Check(false)));
+        }
+        let tab = self.layout_tab();
+        self.open_layout_dialog(Dialog::new("Guía fonética", Target::Ruby(there), fields, tab));
+    }
+
     fn line_numbering_dialog(&mut self) {
         let Some(s) = self.current_section() else { return };
         let l = s.line_numbers.unwrap_or(LineNumbers { count_by: 1, ..Default::default() });
@@ -134,6 +179,9 @@ impl App {
     }
 
     fn thesaurus_dialog(&mut self) {
+        if matches!(self.view(), Some(View::Slides(_))) {
+            return self.slide_synonyms();
+        }
         if let Err(e) = self.prepare_word() {
             return self.notify(e);
         }
@@ -146,6 +194,10 @@ impl App {
         let Some(Some(((sel, word), lang))) = found else {
             return self.notify("Pon el cursor en una palabra");
         };
+        self.offer_synonyms(word, lang, |list| Target::Thesaurus(sel, list));
+    }
+    /// The dialog with the synonyms of a word, or why there are none.
+    pub(in crate::ui) fn offer_synonyms(&mut self, word: String, lang: Option<String>, target: impl FnOnce(Vec<String>) -> Target) {
         let lang = lang.unwrap_or_else(|| ::spellcheck::hyphen::default_language().to_string());
         let mut list = ::spellcheck::thesaurus::synonyms(&lang, &word, MAX_SYNONYMS);
         if list.is_empty() {
@@ -169,7 +221,7 @@ impl App {
             .collect();
         let fields = vec![("Palabra", text(word)), ("Sinónimos", Value::Choose(0, list.clone()))];
         let tab = self.layout_tab();
-        let mut d = Dialog::new("Sinónimos", Target::Thesaurus(sel, list), fields, tab);
+        let mut d = Dialog::new("Sinónimos", target(list), fields, tab);
         d.focus = 1;
         self.open_layout_dialog(d);
     }
@@ -193,6 +245,20 @@ impl App {
                     None
                 };
                 self.edit_word(|e, sel| e.set_drop_cap(sel, s));
+            }
+            Target::Ruby(there) => {
+                let s = if *there && d.is_checked(4) {
+                    None
+                } else {
+                    let align = RUBY_ALIGNS.get(d.selected(2)).map(|a| a.0).unwrap_or_default();
+                    Some(RubySettings { text: d.text(0), each: d.is_checked(1), align, size: num(3, "Tamaño (pt)")? as f32 })
+                };
+                let mut why = None;
+                self.edit_word(|e, sel| e.set_ruby(sel, s).inspect_err(|m| why = Some(m.clone())));
+                if let Some(m) = why {
+                    self.tabs[self.current].note = None;
+                    return Err(m);
+                }
             }
             Target::LineNumbering => {
                 let l = if d.is_checked(0) {
@@ -229,6 +295,10 @@ impl App {
                     return Err(note.unwrap_or_else(|| "No se pudo poner la marca de agua".into()));
                 }
             }
+            Target::SlideThesaurus(place, word, list) => {
+                let Some(w) = list.get(d.selected(1)) else { return Ok(()) };
+                self.change_slide_word(place, word, w)?;
+            }
             Target::Thesaurus(sel, list) => {
                 let Some(w) = list.get(d.selected(1)).cloned() else { return Ok(()) };
                 let sel = *sel;
@@ -241,6 +311,7 @@ impl App {
 
     /// Insert > Field: the fields after page, pages and date.
     pub(in crate::ui) fn insert_more_field(&mut self, k: FieldKind) {
+        self.as_printed();
         let (page, pages) = match self.view() {
             Some(View::Word(v)) => (v.cursor_page(), v.pages.len()),
             _ => (1, 1),

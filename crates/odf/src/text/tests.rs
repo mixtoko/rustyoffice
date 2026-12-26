@@ -60,7 +60,7 @@ fn doc_texts(d: &Document) -> Vec<String> {
     }
     v
 }
-fn open_docx(b: &[u8]) -> Document {
+pub(super) fn open_docx(b: &[u8]) -> Document {
     let mut q = ooxml::Package::from_bytes(b.to_vec()).unwrap();
     let part = q.primary().unwrap();
     let n = q.xml(&part).unwrap();
@@ -402,4 +402,157 @@ fn endless_numbers_in_a_style() {
     assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
     let document = ooxml::Package::from_bytes(docx).unwrap().part("word/document.xml").unwrap().to_vec();
     assert_eq!(String::from_utf8_lossy(&document).matches("<wps:wsp>").count(), 2000);
+}
+
+/// A picture of 40 × 20 that is only seen in its left half.
+fn half() -> Vec<u8> {
+    render::image_write::png_of(&image::RgbaImage::from_fn(40, 20, |x, _| image::Rgba([200, 0, 0, if x < 20 { 255 } else { 0 }])).into()).unwrap()
+}
+fn first_object(e: &document::edit::Editor) -> u32 {
+    let s = e.start();
+    (0..9).find_map(|i| e.object_at(document::edit::TextPos { p: s.p, i })).expect("an object")
+}
+#[test]
+fn the_outline_the_text_follows_goes_and_comes_back() {
+    use document::edit::{Editor, NewShape, ShapeKind, Wrapper};
+    let peak = vec![[0.5, 0.], [0.1, 0.9], [0.9, 0.9]];
+    let near = |a: &[[f32; 2]], b: &[[f32; 2]]| a.len() == b.len() && a.iter().flatten().zip(b.iter().flatten()).all(|(a, b)| (a - b).abs() < 2e-3);
+    let shape = NewShape { kind: ShapeKind::Ellipse, fill: Some(0xFF), shape_outline: None, text: String::new(), width: 80., height: 60., x: Some(50.), y: 0. };
+    for (what, clip) in [("picture", [0.; 4]), ("picture", [0.25, 0., 0.25, 0.]), ("shape", [0.; 4])] {
+        let mut e = Editor::blank();
+        let s = (e.start(), e.start());
+        if what == "shape" {
+            e.insert_shape(s, &shape).unwrap();
+        } else {
+            e.insert_image(s, half(), "png", 40, 20).unwrap();
+        }
+        let id = first_object(&e);
+        if clip != [0.; 4] {
+            e.crop_object(s, id, clip).unwrap();
+        }
+        e.wrap(s, id, Wrapper::Narrow).unwrap();
+        e.wrap_round(s, id, Some(peak.clone())).unwrap();
+        assert!(near(&e.contour(id).unwrap().points, &peak), "{what} {clip:?}");
+        let odt = super::from_docx(&e.bytes().unwrap()).unwrap();
+        let x = String::from_utf8(ooxml::Package::from_bytes(odt.bytes.clone()).unwrap().part("content.xml").unwrap()).unwrap();
+        assert!(what == "shape" || x.contains("style:wrap-contour=\"true\"") && x.contains("draw:contour-polygon"), "{x}");
+        let e = Editor::new(super::to_docx(&odt.bytes).unwrap().bytes).unwrap();
+        let c = e.contour(first_object(&e)).unwrap_or_else(|| panic!("{what} {clip:?}: no outline"));
+        assert!(what == "shape" || near(&c.points, &peak), "{what} {clip:?}: {c:?}");
+        assert!(!c.is_whole());
+    }
+}
+/// As LibreOffice writes it, in pixels; and without one, that LibreOffice finds in the picture.
+#[test]
+fn the_outline_of_other_programs() {
+    let read = |own: &str, mode: &str| {
+        let style = format!(r#"<style:style style:name="fr1" style:family="graphic"><style:graphic-properties style:wrap="parallel" style:wrap-contour="true" style:wrap-contour-mode="{mode}" style:horizontal-pos="from-left" style:horizontal-rel="paragraph" style:vertical-pos="from-top" style:vertical-rel="paragraph"/></style:style>"#);
+        let body = format!(r#"<text:p>uno <draw:frame draw:style-name="fr1" text:anchor-type="paragraph" svg:width="4cm" svg:height="2cm"><draw:image xlink:href="Pictures/m.png"/>{own}</draw:frame></text:p>"#);
+        let mut q = ooxml::Package::from_bytes(odt("", &style, &body, "")).unwrap();
+        q.set("Pictures/m.png", half());
+        let e = document::edit::Editor::new(super::to_docx(&q.write().unwrap()).unwrap().bytes).unwrap();
+        e.contour(first_object(&e)).unwrap()
+    };
+    let c = read(r#"<draw:contour-polygon svg:width="1.058cm" svg:height="0.529cm" svg:viewBox="0 0 40 20" draw:points="20,0 0,20 40,20 20,0" draw:recreate-on-edit="false"/>"#, "full");
+    assert_eq!((c.points, c.through, c.edited), (vec![[0.5, 0.], [0., 1.], [1., 1.]], true, true));
+    let c = read("", "outside");
+    assert!(!c.through && c.points.iter().all(|p| p[0] <= 0.501), "{c:?}");
+}
+
+/// A picture cut to a shape, with a shadow, cropped and in two tones, as Word has it.
+#[test]
+fn a_picture_cut_to_a_shape() {
+    let whole = |geometry: &str, more: &str, blip: &str, clip: &str| {
+        let mut e = document::edit::Editor::blank();
+        let s = (e.start(), e.start());
+        e.insert_image(s, render::image_write::png_of(&image::RgbaImage::from_fn(40, 20, |x, _| image::Rgba([x as u8 * 6; 3].into_iter().chain([255]).collect::<Vec<_>>().try_into().unwrap())).into()).unwrap(), "png", 40, 20).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+        let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+        let cut = |s: &str, a: &str, b: &str| s.split_once(a).unwrap().1.split_once(b).unwrap().0.to_string();
+        let geo = format!("<a:prstGeom{}</a:prstGeom>", cut(&x, "<a:prstGeom", "</a:prstGeom>"));
+        let id = cut(&x, "r:embed=\"", "\"");
+        let fill = cut(&x, "<pic:blipFill>", "</pic:blipFill>");
+        let x = x.replace(&fill, &format!("<a:blip r:embed=\"{id}\">{blip}</a:blip>{clip}<a:stretch><a:fillRect/></a:stretch>")).replace(&geo, &format!("{geometry}{more}"));
+        q.set("word/document.xml", x.into_bytes());
+        q.write().unwrap()
+    };
+    let art = |b: &[u8]| {
+        let d = open_docx(b);
+        let mut v = vec![];
+        document::paragraphs(&d.sections[0].blocks, &mut |p| v.extend(p.chunks.iter().filter_map(|c| if let RunContent::Object(o) = &c.content { Some(o.drawing.clone()) } else { None })));
+        let document::Drawing::Art(a) = v.remove(0) else { panic!("{v:?}") };
+        a
+    };
+    let inside = |a: &document::art::Art| match a.inside.as_deref() {
+        Some(document::Drawing::Image { data, clip, look }) => (render::image_read::dimensions(data).unwrap(), *clip, *look),
+        x => panic!("{x:?}"),
+    };
+    let shadow = r#"<a:effectLst><a:outerShdw blurRad="50800" dist="38100" dir="2700000"><a:srgbClr val="000000"><a:alpha val="40000"/></a:srgbClr></a:outerShdw></a:effectLst>"#;
+    let two = r#"<a:duotone><a:srgbClr val="000060"/><a:srgbClr val="FFE0C0"/></a:duotone>"#;
+    let crop = r#"<a:srcRect l="25000" r="25000"/>"#;
+    let docx = whole(r#"<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 30000"/></a:avLst></a:prstGeom>"#, shadow, two, crop);
+    let a = art(&docx);
+    let (size, clip, look) = inside(&a);
+    assert_eq!((size, clip, a.geometry.attr("prst")), ((40, 20), [0.25, 0., 0.25, 0.], Some("roundRect")));
+    assert!(a.effects.is_some() && matches!(look.tone, ooxml::picture::Tone::Two([0, 0, 0x60], _)));
+
+    let odt = super::from_docx(&docx).unwrap();
+    assert!(odt.warnings.is_empty(), "{:?}", odt.warnings);
+    well_formed(&odt.bytes);
+    let x = String::from_utf8(ooxml::Package::from_bytes(odt.bytes.clone()).unwrap().part("content.xml").unwrap()).unwrap();
+    for k in ["<draw:custom-shape", "draw:fill=\"bitmap\"", "draw:shadow=\"visible\"", "ro:picture"] {
+        assert!(x.contains(k), "{k}: {x}");
+    }
+    // Used many times, it is there once; cropped in another way, twice.
+    let mut q = ooxml::Package::from_bytes(docx.clone()).unwrap();
+    let d = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+    let run = format!("<w:r><w:drawing>{}</w:drawing></w:r>", d.split_once("<w:drawing>").unwrap().1.split_once("</w:drawing>").unwrap().0);
+    let d = d.replacen("</w:p>", &format!("{}{}</w:p>", run.repeat(6), run.replace("l=\"25000\"", "l=\"50000\"").repeat(3)), 1);
+    q.set("word/document.xml", d.into_bytes());
+    let many = super::from_docx(&q.write().unwrap()).unwrap();
+    let names: Vec<String> = ooxml::Package::from_bytes(many.bytes).unwrap().names().filter(|n| n.to_lowercase().starts_with("pictures/")).map(String::from).collect();
+    assert_eq!(names.len(), 2, "{names:?}");
+
+    // It is again a picture: of what is seen, with its colours in it.
+    let a = art(&super::to_docx(&odt.bytes).unwrap().bytes);
+    let (size, clip, look) = inside(&a);
+    assert_eq!((size, clip, a.geometry.attr("prst"), look.tone), ((20, 20), [0.; 4], Some("roundRect"), Default::default()));
+    assert!(a.effects.is_some());
+
+    // With a path of its own it is a shape, and what is not in ODF is told.
+    let own = r#"<a:custGeom><a:avLst/><a:pathLst><a:path w="10" h="10"><a:moveTo><a:pt x="5" y="0"/></a:moveTo><a:lnTo><a:pt x="10" y="10"/></a:lnTo><a:lnTo><a:pt x="0" y="10"/></a:lnTo><a:close/></a:path></a:pathLst></a:custGeom>"#;
+    let odt = super::from_docx(&whole(own, "", "", "")).unwrap();
+    assert!(odt.warnings.is_empty(), "{:?}", odt.warnings);
+    assert!(art(&super::to_docx(&odt.bytes).unwrap().bytes).geometry.is("custGeom"));
+    let inner = shadow.replace("outerShdw", "innerShdw");
+    let odt = super::from_docx(&whole(r#"<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>"#, &inner, two, "")).unwrap();
+    assert_eq!(odt.warnings.len(), 1, "{:?}", odt.warnings);
+}
+/// ODF does not crop what fills a shape: it takes what is seen of it.
+#[test]
+fn the_picture_of_a_shape_stays_cropped() {
+    use document::edit::{Editor, NewShape, ShapeKind};
+    let mut e = Editor::blank();
+    let s = (e.start(), e.start());
+    e.insert_shape(s, &NewShape { kind: ShapeKind::Ellipse, fill: Some(0xFF), shape_outline: None, text: String::new(), width: 80., height: 60., x: Some(50.), y: 0. }).unwrap();
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+    let fill = format!("<a:solidFill>{}</a:solidFill>", x.split_once("<a:solidFill>").unwrap().1.split_once("</a:solidFill>").unwrap().0);
+    let r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    let new = x.replacen(&fill, &format!("<a:blipFill><a:blip r:embed=\"rId77\"/><a:srcRect l=\"50000\"/><a:stretch><a:fillRect/></a:stretch></a:blipFill>"), 1);
+    q.set("word/document.xml", new.into_bytes());
+    let part = "word/_rels/document.xml.rels";
+    let rels = String::from_utf8(q.part(part).unwrap()).unwrap();
+    q.set(part, rels.replace("</Relationships>", &format!("<Relationship Id=\"rId77\" Type=\"{r}/image\" Target=\"media/half.png\"/></Relationships>")).into_bytes());
+    q.set("word/media/half.png", half());
+    let types = String::from_utf8(q.part("[Content_Types].xml").unwrap()).unwrap();
+    if !types.contains("Extension=\"png\"") {
+        q.set("[Content_Types].xml", types.replacen("<Default", "<Default Extension=\"png\" ContentType=\"image/png\"/><Default", 1).into_bytes());
+    }
+    let b = q.write().unwrap();
+    let odt = super::from_docx(&b).unwrap();
+    let mut q = ooxml::Package::from_bytes(odt.bytes).unwrap();
+    let names: Vec<String> = q.names().filter(|n| n.to_lowercase().starts_with("pictures/")).map(String::from).collect();
+    let sizes: Vec<_> = names.iter().filter_map(|n| render::image_read::dimensions(&q.part(n).unwrap())).collect();
+    assert_eq!(sizes, [(20, 20)], "{names:?}");
 }

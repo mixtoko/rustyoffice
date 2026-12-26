@@ -222,7 +222,11 @@ impl Editor {
                     let pr = e.tcpr_mut(c);
                     if let Some(s) = p.shading {
                         match s {
-                            Some(color) => e.set_in(pr, "shd", &[("val", "clear"), ("color", "auto"), ("fill", &format!("{color:06X}"))], TCPR_ORDER),
+                            Some(color) => {
+                                pr.remove("shd");
+                                let x = e.shaded(Some(color));
+                                insert(pr, x, TCPR_ORDER);
+                            }
                             None => {
                                 pr.remove("shd");
                             }

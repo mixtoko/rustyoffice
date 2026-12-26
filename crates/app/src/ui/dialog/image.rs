@@ -1,6 +1,7 @@
 //! Pictures of a sheet: insert one on the active cell, put another in its place, and how it is seen.
 use super::form::{Form, Item, Values};
 use super::*;
+use ::spreadsheet::shapes::Shape;
 use ::spreadsheet::{Content as Object, Picture};
 use ooxml::picture::{Look, Tone};
 
@@ -18,11 +19,13 @@ fn percent(v: f32) -> String {
 }
 /// The fields of how a picture is seen, with ids from 1 to 4.
 fn look_items(l: &Look) -> Vec<Item> {
-    let tones = ["Los de la imagen", "Escala de grises", "Blanco y negro"].iter().map(|s| s.to_string()).collect();
+    let two = matches!(l.tone, Tone::Two(..));
+    let tones = ["Los de la imagen", "Escala de grises", "Blanco y negro", "Dos tonos"].iter().take(3 + two as usize).map(|s| s.to_string()).collect();
+    let tone = [Tone::Color, Tone::Grey, Tone::BlackWhite].iter().position(|t| *t == l.tone).unwrap_or(3);
     vec![
         Item::Text(1, "Brillo (%)", 80., "de -100 a 100"),
         Item::Text(2, "Contraste (%)", 80., "de -100 a 100"),
-        Item::Choice(3, "Colores", tones, l.tone as usize),
+        Item::Choice(3, "Colores", tones, tone),
         Item::Text(4, "Transparencia (%)", 80., ""),
     ]
 }
@@ -38,7 +41,8 @@ fn typed(v: &Values, id: u8, now: f32, least: f32) -> Result<f32, String> {
     if (least..=1.).contains(&x) { Ok(x) } else { Err(trf!("Escribe un número de {0} a {1}", (least * 100.) as i32, 100)) }
 }
 fn look_of(v: &Values, now: &Look) -> Result<Look, String> {
-    let tone = [Tone::Color, Tone::Grey, Tone::BlackWhite][v.choice(3).min(2)];
+    // The two tones are only there to stay as they were.
+    let tone = [Tone::Color, Tone::Grey, Tone::BlackWhite, now.tone][v.choice(3).min(3)];
     Ok(Look { bright: typed(v, 1, now.bright, -1.)?, contrast: typed(v, 2, now.contrast, -1.)?, tone, alpha: 1. - typed(v, 4, 1. - now.alpha, 0.)?, ..*now })
 }
 
@@ -136,16 +140,34 @@ impl App {
         let mut texts = look_texts(&now.look);
         texts.extend((5..9).zip(now.crop).map(|(id, v)| (id, percent(v))));
         texts.push((9, now.description.clone()));
+        let was = now.frame.clone();
+        items.extend([Item::Color(10, "Borde", was.as_ref().and_then(|s| s.border)), Item::Text(11, "Grosor del borde", 80., "puntos"), Item::Color(12, "Fondo", was.as_ref().and_then(|s| s.fill))]);
+        let thick = was.as_ref().map_or(1., |s| s.width);
+        let points = move |w: f32| ((w * 75.).round() / 100.).to_string().replace('.', ooxml::regional::current().decimal.to_string().as_str());
+        texts.push((11, points(thick)));
+        if let Some(c) = &now.camera {
+            items.insert(0, Item::Text(13, "Celdas que se ven", 200., ""));
+            texts.insert(0, (13, ::spreadsheet::r1c1::shown_reference(&c.source)));
+        }
         let apply = move |app: &mut App, v: &Values| -> Result<(), String> {
             let mut new = Picture { look: look_of(v, &now.look)?, description: v.text(9).replace(['\n', '\r'], " "), ..now.clone() };
             for (c, id) in new.crop.iter_mut().zip(5..9) {
                 *c = typed(v, id, *c, 0.)?;
             }
-            app.dialog_edit(|e, w| e.set_picture(&mut w.workbook, i, k, &new))?;
+            let width = if v.text(11) == points(thick) { thick } else { (v.number(11)? as f32 / 0.75).clamp(0.25, 100.) };
+            let (border, fill) = (v.color(10), v.color(12));
+            new.frame = match (&now.frame, border.is_some() || fill.is_some()) {
+                (_, false) => None,
+                (was, _) => Some(Arc::new(Shape { border, fill, width, ..was.as_ref().map_or_else(|| Shape::new("rect"), |s| (**s).clone()) })),
+            };
+            let source = now.camera.as_ref().and_then(|c| (::spreadsheet::r1c1::shown_reference(&c.source) != v.text(13)).then(|| form::typed(app, v.text(13))));
+            app.dialog_edit(|e, w| e.set_picture_and_cells(&mut w.workbook, i, k, &new, source.as_deref()))?;
             app.choose_picture(k);
             Ok(())
         };
-        self.open_form(Form::new("Formato de imagen", items, Box::new(apply)), texts);
+        let mut f = Form::new("Formato de imagen", items, Box::new(apply));
+        f.cells = &[(13, Points::Name)];
+        self.open_form(f, texts);
     }
     pub(in super::super) fn set_sheet_image(&mut self, id: u64, path: PathBuf) {
         let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };

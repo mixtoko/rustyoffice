@@ -1,5 +1,6 @@
 //! Charts leave out what is in hidden rows and columns, also those a filter hides, unless they
-//! are asked to show it.
+//! are asked to show it. The points of those of a pivot table are never its subtotals and headings,
+//! that would count the same twice.
 use crate::{parse, Range, Sheet, Workbook};
 use ooxml::chart::{Chart, Series};
 
@@ -18,7 +19,13 @@ impl Workbook {
                 Some((n, _)) => self.sheet_index(&parse::sheet_name(&format!("{n}!")))?,
                 None => sheet,
             };
-            hidden(&self.sheets[h], Range::read(r)?)
+            let (h, r) = (&self.sheets[h], Range::read(r)?);
+            let mut v = hidden(h, r)?;
+            // What is not data is not among its points.
+            if let Some(out) = g.pivot.as_ref().and_then(|_| not_data(h, r)) {
+                keep(&mut v, &out);
+            }
+            v.contains(&true).then_some(v)
         };
         let v: Gone = g.series().map(|s| of(&s.refs[2])).collect();
         if v.iter().any(Option::is_some) { v } else { vec![] }
@@ -63,6 +70,17 @@ pub fn without(g: &mut Chart, gone: &Gone) {
     }
 }
 
+/// Which series and which point of the whole chart is one of those that are left, by their places.
+pub fn before(gone: &Gone, (s, i): (usize, usize)) -> (usize, usize) {
+    if gone.is_empty() {
+        return (s, i);
+    }
+    let there = |g: &Option<Vec<bool>>| g.as_ref().is_none_or(|g| g.contains(&false));
+    let Some((s, own)) = gone.iter().enumerate().filter(|g| there(g.1)).nth(s) else { return (s, i) };
+    let point = own.as_ref().and_then(|g| (0..).filter(|k| !g.get(*k).copied().unwrap_or(false)).nth(i));
+    (s, point.unwrap_or(i))
+}
+
 /// Which cells of the range are hidden, in order. `None` if none is, or if there are too many.
 fn hidden(h: &Sheet, r: Range) -> Option<Vec<bool>> {
     let count = (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64;
@@ -82,30 +100,42 @@ fn hidden(h: &Sheet, r: Range) -> Option<Vec<bool>> {
     any.then_some(v)
 }
 
-fn leave_out(s: &mut Series, gone: &[bool]) {
-    let out = |i: usize| gone.get(i).copied().unwrap_or(false);
-    fn keep<T>(v: &mut Vec<T>, out: &impl Fn(usize) -> bool) {
-        let mut i = 0;
-        v.retain(|_| {
-            i += 1;
-            !out(i - 1)
-        });
+/// Which rows of a column of a pivot table are not of its innermost items: headings, subtotals and
+/// empty ones. One of an item that is folded is.
+pub(crate) fn not_data(h: &Sheet, r: Range) -> Option<Vec<bool>> {
+    if r.f1 - r.f0 >= 20_000 {
+        return None;
     }
-    keep(&mut s.values, &out);
-    keep(&mut s.categories, &out);
-    keep(&mut s.dates, &out);
-    keep(&mut s.label_cells, &out);
+    h.pivot_points.iter().flatten().find(|p| p.has(r))?.others(r)
+}
+
+fn keep<T>(v: &mut Vec<T>, gone: &[bool]) {
+    let mut i = 0;
+    v.retain(|_| {
+        i += 1;
+        !gone.get(i - 1).copied().unwrap_or(false)
+    });
+}
+/// Leaves out what is of some points, but for what is said of the others by their number.
+pub(crate) fn leave_cells_out(s: &mut Series, gone: &[bool]) {
+    keep(&mut s.values, gone);
+    keep(&mut s.categories, gone);
+    keep(&mut s.dates, gone);
+    keep(&mut s.label_cells, gone);
     for l in &mut s.levels {
         // The name of a group goes on to the first of it that is seen.
         for i in 0..l.len().saturating_sub(1) {
-            if out(i) && l[i + 1].is_empty() {
+            if gone.get(i).copied().unwrap_or(false) && l[i + 1].is_empty() {
                 l[i + 1] = std::mem::take(&mut l[i]);
             }
         }
-        keep(l, &out);
+        keep(l, gone);
     }
-    keep(&mut s.xs, &out);
-    keep(&mut s.sizes, &out);
+    keep(&mut s.xs, gone);
+    keep(&mut s.sizes, gone);
+}
+fn leave_out(s: &mut Series, gone: &[bool]) {
+    leave_cells_out(s, gone);
     // The new number of each point.
     let mut n = 0;
     let places: Vec<Option<usize>> = gone.iter().map(|x| (!x).then(|| { n += 1; n - 1 })).collect();
@@ -117,8 +147,8 @@ fn leave_out(s: &mut Series, gone: &[bool]) {
     s.point_labels = std::mem::take(&mut s.point_labels).into_iter().filter_map(|p| Some((place(p.0)?, p.1))).collect();
     for e in &mut s.errors {
         if let ooxml::chart::ErrorSize::Custom(a, b) = &mut e.size {
-            keep(a, &out);
-            keep(b, &out);
+            keep(a, gone);
+            keep(b, gone);
         }
     }
 }

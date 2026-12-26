@@ -589,6 +589,21 @@ pub(super) fn edits() -> Vec<Edit> {
     add("bookmark", Any, |e, s| e.set_bookmark(s, "marca"));
     v
 }
+/// Replacing from one paragraph to another. Apart: in a sweep they go after the others, so that a few of all
+/// of those are always the same few.
+fn line_edits() -> Vec<Edit> {
+    use On::*;
+    let mut v: Vec<Edit> = vec![];
+    let mut add = |name, on, make: Do| v.push(Edit { name, on, make, recorded: true });
+    add("join the lines", Caret, |e, s| find(e, s, "\\n", " ", true, false));
+    add("join what ends in a letter", Caret, |e, s| find(e, s, "([a-z])\\n([a-z])", "$1$2", true, false));
+    add("remove the empty lines", Caret, |e, s| find(e, s, "^\\s*$", "", true, false));
+    add("two ends are one", Caret, |e, s| find(e, s, "\\n\\n+", "\\n", true, false));
+    add("one line of each letter", Caret, |e, s| find(e, s, "([a-c])", "$1\\n", true, false));
+    add("lines the other way round", Caret, |e, s| find(e, s, "(\\w*)\\n(\\w*)", "$2\\n$1", true, false));
+    add("spaces are lines", Caret, |e, s| find(e, s, " ", "^p^px", false, false));
+    v
+}
 
 /// What came out wrong with an edit in a place.
 #[derive(Clone, Debug)]
@@ -643,6 +658,13 @@ fn tried(name: &'static str, bytes: &[u8], edit: &Edit, (a, b): ((usize, u32), (
             say("cursor", format!("{is:?} {should:?}"));
         }
     }
+    // An index goes before the paragraph that is seen at the cursor, and that is all the text up to an
+    // end that is not struck out: not between two that somebody else has joined, as without tracking.
+    let before_both = a == b && name == "marks of others" && a.0 == 2 && ["contents", "bibliography", "figures", "index"].contains(&edit.name);
+    if before_both {
+        wrong.retain(|w| w.what != "cursor");
+    }
+    let mut say = |what: &str, said: String| wrong.push(Wrong { what: what.into(), edit: edit.name, body: name, said: format!("{place} {said}") });
     let marked = seen(&e, Level::Marks);
     let recorded = marked != seen(&plain, Level::Marks);
     let mut was = open(bytes);
@@ -676,7 +698,8 @@ fn tried(name: &'static str, bytes: &[u8], edit: &Edit, (a, b): ((usize, u32), (
                         o.push(("accept, at the edge".into(), format!("\n   is     {is:?}\n   should {should:?}\n   marked {marked:?}")));
                         break;
                     }
-                    if is != should && accept && level == Level::Text && (matches!(name, "marks of others" | "rows of others") && ["move par", "sort", "table to"].iter().any(|n| edit.name.starts_with(n))
+                    if is != should && accept && level == Level::Text && (matches!(name, "marks of others" | "rows of others") && ["move par", "sort", "table to", "text to"].iter().any(|n| edit.name.starts_with(n))
+                        || before_both
                         // Of one left with only what others deleted, an index takes the place.
                         || matches!(name, "text of others" | "move") && matches!(edit.name, "contents" | "bibliography" | "figures" | "index")) {
                         // What is moved is a copy, without what somebody else had deleted in it: the
@@ -728,7 +751,8 @@ fn tried(name: &'static str, bytes: &[u8], edit: &Edit, (a, b): ((usize, u32), (
 /// Every edit in every place of the documents that `chosen` says.
 fn sweep(chosen: &(dyn Fn(usize) -> bool + Sync), body: Option<&str>, name: Option<&str>) -> Vec<Wrong> {
     let mut work = vec![];
-    let all = edits();
+    let with_lines = || edits().into_iter().chain(line_edits()).collect::<Vec<_>>();
+    let (all, first) = (with_lines(), edits().len());
     let bodies: Vec<_> = bodies().into_iter().filter(|b| body.is_none_or(|x| b.0 == x)).map(|(n, b)| (n, bytes_of(&b))).collect();
     for (k, (_, bytes)) in bodies.iter().enumerate() {
         let e = open(bytes);
@@ -745,13 +769,14 @@ fn sweep(chosen: &(dyn Fn(usize) -> bool + Sync), body: Option<&str>, name: Opti
             }
         }
     }
+    work.sort_by_key(|w| w.1 >= first);
     let work: Vec<_> = work.into_iter().enumerate().filter(|(i, _)| chosen(*i)).map(|x| x.1).collect();
     eprintln!("{} edits", work.len());
     let next = std::sync::atomic::AtomicUsize::new(0);
     let threads = std::env::var("THREADS").ok().and_then(|n| n.parse().ok()).unwrap_or(3);
     std::thread::scope(|s| {
         let hands: Vec<_> = (0..threads).map(|_| s.spawn(|| {
-            let (all, mut o) = (edits(), vec![]);
+            let (all, mut o) = (with_lines(), vec![]);
             while let Some((k, n, a, b)) = work.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
                 o.extend(tried(bodies[*k].0, &bodies[*k].1, &all[*n], (*a, *b)));
             }
@@ -826,7 +851,10 @@ fn save_edited() {
 /// What must never happen. The rest has its reason: see [`tried`].
 fn grave(w: &Wrong) -> bool {
     const LEFT: [&str; 6] = ["column across a cell", "not recorded", "accept, what others deleted", "accept, at the edge", "accept, format of what follows", "cursor nowhere without tracking"];
-    !w.what.ends_with(" Marks") && !LEFT.iter().any(|x| w.what.starts_with(x))
+    // What is moved whole keeps its bookmarks and its comments.
+    const MOVED: [&str; 5] = ["text to table", "table to text", "sort", "move paragraphs", "drag to the"];
+    let whole = w.edit == "text to table" || w.body == "comment and bookmark in a word" && MOVED.iter().any(|x| w.edit.starts_with(x));
+    (whole || !w.what.ends_with(" Marks")) && !LEFT.iter().any(|x| w.what.starts_with(x))
 }
 /// A few of all of them, always the same.
 #[test]
@@ -928,10 +956,21 @@ fn what_went_wrong_once() {
         ("link", "0:2-0:2", &["link", "no link"]),
         ("own changes", "0:2-0:6", &["link", "style of letters", "more spacing", "move paragraphs down"]),
         ("sections", "1:1-1:1", &["caption", "table"]),
-        ("text of others", "0:4-0:4", &["link"]),
+        ("text of others", "0:4-0:4", &["link", "form text", "form box"]),
         ("note", "0:0-0:1", &["link", "caption", "move paragraphs down", "text to table"]),
         ("word in pieces", "0:0-0:0", &["replace one"]),
         ("words", "0:5-2:1", &["write in bold"]),
+        ("marks of others", "2:0-2:0", &["bibliography", "index", "contents", "figures"]),
+        ("marks of others", "2:0-2:1", &["bibliography", "index", "contents", "figures"]),
+        ("marks of others", "2:0-4:0", &["bibliography", "index", "contents", "figures"]),
+        ("marks of others", "1:0-2:1", &["text to table"]),
+        ("field", "0:2-0:4", &["bibliography", "index", "contents", "figures"]),
+        ("comment and bookmark over two", "0:1-0:3", &["bibliography", "index", "contents", "figures"]),
+        ("comment and bookmark over two", "0:3-1:2", &["bibliography", "index", "contents", "figures"]),
+        ("comment and bookmark over two", "0:0-1:1", &["text to table", "move paragraphs down"]),
+        ("comment and bookmark in a word", "0:3-0:4", &["text to table", "move paragraphs down", "move paragraphs down and up", "sort", "drag to the end", "drag to the start"]),
+        ("marks of others", "2:0-2:0", &["index"]),
+        ("comment and bookmark in a word", "0:4-0:5", &["bibliography", "index", "contents", "figures"]),
     ];
     let (docs, edits) = (bodies(), edits());
     let mut wrong = vec![];

@@ -213,7 +213,10 @@ impl App {
     pub(super) fn palette_wheel(&mut self, dy: f64) -> bool {
         self.forget_palette();
         let Some(p) = &self.shared.palette else { return false };
-        p.step(dy.signum() as i64 * 3);
+        let n = self.wheel.rows(("palette", 0), dy, 3);
+        if n != 0 {
+            p.step(n);
+        }
         true
     }
     /// What was chosen in the palette, once its dialog is gone.
@@ -221,7 +224,7 @@ impl App {
         let a = self.shared.chosen.take()?;
         self.shared.palette = None;
         // A menu opens where the palette was.
-        self.menu_pos = ((self.content[0] + (self.content[2] - 620.) / 2.).max(0.), self.content[1] + 8.);
+        self.menu_pos = ((self.content[0] + (self.content[2] - 620.) / 2.).max(0.), self.whole()[1] + 8.);
         self.open_without_button(a)
     }
 }

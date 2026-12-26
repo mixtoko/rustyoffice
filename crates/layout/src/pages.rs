@@ -9,10 +9,12 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 mod drop_cap;
+mod float_tables;
 mod frames;
 pub(crate) mod heads;
 mod letterhead;
 mod line_numbers;
+mod rows;
 pub(crate) mod linked;
 
 /// Indivisible piece of a content stack.
@@ -30,11 +32,61 @@ pub(crate) struct Piece {
     /// The row of a table inside a cell, still to be drawn (`table::drawn`).
     pub row: Option<Box<crate::table::LaidTable>>,
 }
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, PartialEq)]
 struct Excluded {
     bbox: [f32; 4],
     whole: bool,
     side: WrapSide,
+    /// The text goes round this in that box, and not round all of it.
+    contour: Option<Arc<crate::contour::Strips>>,
+}
+impl Excluded {
+    /// What the text leaves free for an object in `x`, `y`.
+    fn of(o: &Object, a: &Anchor, x: f32, y: f32) -> Excluded {
+        Excluded::within(o, a, x, y, &mut 0)
+    }
+    /// The same when the outlines of its page have already cost so much.
+    fn within(o: &Object, a: &Anchor, x: f32, y: f32, spent: &mut usize) -> Excluded {
+        let whole = a.fitting == Wrap::TopAndBottom;
+        let strips = if whole || *spent >= crate::contour::PER_PAGE { None } else { crate::contour::Strips::of(o, a) };
+        match strips.inspect(|(c, _)| *spent += c.cost) {
+            Some((c, b)) => Excluded { bbox: [x + b[0], y + b[1], b[2], b[3]], whole, side: a.side, contour: Some(Arc::new(c)) },
+            None => Excluded { bbox: kept_free(o, a, x, y), whole, side: a.side, contour: None },
+        }
+    }
+    /// From where to where it goes in the lines from `y` down to `y + height`.
+    fn parts(&self, y: f32, height: f32) -> Parts {
+        match &self.contour {
+            None => Parts::One([self.bbox[0], self.bbox[0] + self.bbox[2]]),
+            Some(c) => {
+                let mut v = c.within(y - self.bbox[1], height);
+                v.iter_mut().flatten().for_each(|x| *x += self.bbox[0]);
+                Parts::Several(v)
+            }
+        }
+    }
+    /// Where a line that does not fit beside it may go: under it or, if it is not a box, where all
+    /// of its parts leave room.
+    fn under(&self, y: f32, height: f32, leaves: &dyn Fn([f32; 2]) -> bool) -> f32 {
+        let [x, top, _, h] = self.bbox;
+        match &self.contour {
+            None => top + h,
+            Some(c) => top + c.next(y - top, height, &|p| leaves(p.map(|v| v + x))),
+        }
+    }
+}
+enum Parts {
+    One([f32; 2]),
+    Several(Vec<[f32; 2]>),
+}
+impl std::ops::Deref for Parts {
+    type Target = [[f32; 2]];
+    fn deref(&self) -> &[[f32; 2]] {
+        match self {
+            Parts::One(p) => std::slice::from_ref(p),
+            Parts::Several(v) => v,
+        }
+    }
 }
 #[derive(Clone, Default)]
 struct PageState {
@@ -49,6 +101,8 @@ struct PageState {
     notes: Vec<Piece>,
     notes_height: f32,
     exclusions: Vec<Excluded>,
+    /// What the outlines of the objects of the text have cost.
+    outlined: usize,
     /// How many of them, the first ones, are of the header and the footer: every page has them.
     of_story: usize,
     /// Body lines to number, and the number of the first one.
@@ -101,6 +155,8 @@ impl PageState {
 pub(crate) struct Checkpoint {
     sec: usize,
     block: usize,
+    /// In the middle of that block, which is a table.
+    row: Option<rows::AtRow>,
     /// Open pages, counting the current one.
     pub(crate) page_list: usize,
     page_idx: PageState,
@@ -112,6 +168,17 @@ pub(crate) struct Checkpoint {
     is_blank: bool,
 }
 impl Checkpoint {
+    fn set_prints(&mut self, now: &Arc<rows::Prints>) {
+        if let Some(r) = &mut self.row {
+            r.prints = now.clone();
+        }
+    }
+    /// What comes after `o`, which was laid out later: both see the same table.
+    pub(crate) fn follows(&mut self, o: &Checkpoint) {
+        if let Some(r) = o.row.as_ref().filter(|_| o.at(self.sec, self.block)) {
+            self.set_prints(&r.prints);
+        }
+    }
     pub(crate) fn at(&self, sec: usize, block: usize) -> bool {
         self.sec == sec && self.block == block
     }
@@ -126,7 +193,11 @@ impl Checkpoint {
         let a = |h: &Checkpoint| (h.sec, h.block, h.page_list, h.y.to_bits(), h.y_max.to_bits(), h.ceiling.to_bits(), h.floor.to_bits(), h.col, h.is_blank);
         let p = |h: &Checkpoint| (h.page_idx.sec, h.page_idx.num, h.page_idx.first_line, h.page_idx.body.cmds.len(), h.page_idx.body.texts.len());
         let t = |(x, y): (&crate::PageText, &crate::PageText)| (x.x.to_bits(), x.y.to_bits(), x.source) == (y.x.to_bits(), y.y.to_bits(), y.source) && x.shape.text == y.shape.text;
-        a(self) == a(o) && p(self) == p(o) && self.page_idx.earlier == o.page_idx.earlier && self.page_idx.body.texts.iter().zip(&o.page_idx.body.texts).all(t)
+        let row = match (&self.row, &o.row) {
+            (Some(a), Some(b)) => a.same(b),
+            (a, b) => a.is_none() && b.is_none(),
+        };
+        row && a(self) == a(o) && p(self) == p(o) && self.page_idx.earlier == o.page_idx.earlier && self.page_idx.body.texts.iter().zip(&o.page_idx.body.texts).all(t)
     }
 }
 struct Query {
@@ -138,11 +209,19 @@ struct Query {
     fresh: usize,
     /// Pages that were right before this change.
     valid: usize,
+    /// If what changes is a table with pages of its own, what it is now and its last row that is another.
+    prints: Option<Arc<rows::Prints>>,
+    last_row: Option<usize>,
 }
 /// Whether a block (with its section) is far enough after another for nothing of it to matter:
 /// the previous and the next block affect spacing and borders.
 fn past(at: (usize, usize), touched: (usize, usize)) -> bool {
     at > (touched.0, touched.1 + 1)
+}
+/// How tall a cut of the text without pages is: down to its last line, or its lowest object.
+fn web_height(text: f32, d: &DrawList) -> f32 {
+    let objects = d.objects.iter().map(|o| o.bbox[1] + o.bbox[3]);
+    objects.chain(d.texts.iter().map(|t| t.y + t.h)).fold(text, f32::max).max(1.)
 }
 /// Following blocks that a heading looks at so it is not left alone.
 const CHAIN_LEN: usize = 8;
@@ -173,6 +252,7 @@ pub(crate) struct Engine<'a> {
     pub uses_total: bool,
     /// The number of pages is written somewhere, headers included.
     pub shows_total: bool,
+    /// What is laid out is of the body, its cells, its boxes and its notes, and not of a header.
     pub in_body: bool,
     page_list: Vec<PageState>,
     sec: usize,
@@ -192,6 +272,8 @@ pub(crate) struct Engine<'a> {
     /// Something laid out does not depend only on its text: it shows the number of the page, a
     /// field, a note or a comment.
     pub varies: bool,
+    /// Room for the pieces of a text, kept from one to the next.
+    pub chunks: Vec<(usize, usize, bool, bool)>,
     /// The cells already laid out, while a change is.
     pub cells: Option<crate::cells::Cells>,
     /// The headers and footers that are the same in all the pages, laid out: which one, section,
@@ -221,6 +303,10 @@ pub(crate) struct Engine<'a> {
     enough: Option<usize>,
     /// It stopped there.
     cut: bool,
+    /// What was to be the same as before is not: everything has to be laid out.
+    pub broken: bool,
+    /// The row to go on from.
+    start_row: Option<rows::AtRow>,
     pub stop: Option<&'a std::sync::atomic::AtomicBool>,
     /// While a section with balanced columns is laid out: the state at the first block of the last page.
     last_page: Option<Option<ColumnStart>>,
@@ -245,6 +331,22 @@ pub(crate) struct Engine<'a> {
     pub(crate) straight: u32,
     /// The chain of boxes that has it: all of them are.
     straight_chain: Option<u32>,
+    /// Pictures of the effects of its shapes.
+    shining: crate::art::Kept,
+    /// The header or footer that the next `stack_up` lays out, and what its tables with text around
+    /// them take of it, by its corner.
+    paper: Option<float_tables::Paper>,
+    /// What is stacked is the header or the footer that is drawn: the pages know of its tables.
+    story: bool,
+    /// While there may be tables with text around them: the last page as it began, if the block that
+    /// is being laid out is whole in it.
+    watch: bool,
+    began: Option<ColumnStart>,
+    /// Between these two blocks of the text there are only such tables.
+    gap: (usize, usize),
+    taken: Vec<Excluded>,
+    /// The grid of the section (`Section::grid`).
+    pub(crate) grid: f32,
 }
 
 /// Pages, the last one, `y`, `ceiling`, `floor`, `is_blank` and the block where columns start.
@@ -293,22 +395,28 @@ fn goes_beside(a: &Anchor) -> bool {
 }
 /// First gap from `y` beside the objects of a stack of width `w`: where it is and its two ends.
 fn free_beside(boxes: &[Excluded], mut y: f32, height: f32, w: f32) -> (f32, f32, f32) {
-    for _ in 0..=boxes.len() {
+    // Beside an outline there may be room before its end.
+    let most = if boxes.iter().any(|e| e.contour.is_some()) { 200 } else { boxes.len() };
+    for _ in 0..=most {
         let (mut a, mut b) = (0f32, w);
         let mut down = None;
         for c in boxes.iter().filter(|e| e.bbox[1] < y + height && e.bbox[1] + e.bbox[3] > y + 0.01) {
-            let (left, right) = (c.bbox[0] - a, b - c.bbox[0] - c.bbox[2]);
-            let on_left = match c.side {
-                WrapSide::Left => true,
-                WrapSide::Right => false,
-                _ => left > right,
-            };
-            if (if on_left { left } else { right }) < 40f32.min(w * 0.5) {
-                down = Some(down.map_or(c.bbox[1] + c.bbox[3], |v: f32| v.max(c.bbox[1] + c.bbox[3])));
-            } else if on_left {
-                b = b.min(c.bbox[0]);
-            } else {
-                a = a.max(c.bbox[0] + c.bbox[2]);
+            for &[x0, x1] in c.parts(y, height).iter() {
+                let on_left = |left: f32, right: f32| match c.side {
+                    WrapSide::Left => true,
+                    WrapSide::Right => false,
+                    _ => left > right,
+                };
+                let least = 40f32.min(w * 0.5);
+                let room = |[x0, x1]: [f32; 2]| if on_left(x0 - a, b - x1) { x0 - a } else { b - x1 };
+                if room([x0, x1]) < least {
+                    let end = c.under(y, height, &|p| room(p) >= least);
+                    down = Some(down.map_or(end, |v: f32| v.max(end)));
+                } else if on_left(x0 - a, b - x1) {
+                    b = b.min(x0);
+                } else {
+                    a = a.max(x1);
+                }
             }
         }
         match down {
@@ -328,6 +436,8 @@ struct Frame {
     margin: [f32; 4],
     column: (f32, f32),
     paragraph: f32,
+    /// Whether the number of the page is odd, for the inside and outside margins.
+    odd: bool,
 }
 
 /// The place that the text leaves free for an object in `x`, `y`, with its distances: that of its
@@ -340,11 +450,16 @@ fn locate(o: &Object, a: &Anchor, m: &Frame) -> (f32, f32) {
     locate_axis(a.h, a.v, (o.width, o.height), m)
 }
 fn locate_axis(h: (RelativeTo, Place), v: (RelativeTo, Place), size: (f32, f32), m: &Frame) -> (f32, f32) {
-    let axis = |r: RelativeTo, d: Place, page_idx: (f32, f32), mar: (f32, f32), tex: (f32, f32), t: f32| {
+    let axis = |r: RelativeTo, d: Place, page_idx: (f32, f32), mar: (f32, f32), tex: (f32, f32), t: f32, odd: bool| {
+        let (start, end) = ((page_idx.0, mar.0 - page_idx.0), (mar.0 + mar.1, page_idx.0 + page_idx.1 - mar.0 - mar.1));
         let (begin, size) = match r {
             RelativeTo::Page => page_idx,
             RelativeTo::Margin => mar,
             RelativeTo::Text => tex,
+            RelativeTo::StartMargin => start,
+            RelativeTo::EndMargin => end,
+            RelativeTo::Inside => if odd { start } else { end },
+            RelativeTo::Outside => if odd { end } else { start },
         };
         match d {
             Place::Offset(x) => begin + x,
@@ -353,8 +468,8 @@ fn locate_axis(h: (RelativeTo, Place), v: (RelativeTo, Place), size: (f32, f32),
     };
     let (p, g) = (m.page, m.margin);
     (
-        axis(h.0, h.1, (p[0], p[2]), (g[0], g[2]), m.column, size.0),
-        axis(v.0, v.1, (p[1], p[3]), (g[1], g[3]), (m.paragraph, 0.), size.1),
+        axis(h.0, h.1, (p[0], p[2]), (g[0], g[2]), m.column, size.0, m.odd),
+        axis(v.0, v.1, (p[1], p[3]), (g[1], g[3]), (m.paragraph, 0.), size.1, true),
     )
 }
 
@@ -382,6 +497,7 @@ impl<'a> Engine<'a> {
             heights: HashMap::new(),
             rooms: vec![],
             varies: false,
+            chunks: vec![],
             over: doc.background,
             cells: None,
             stories: vec![],
@@ -398,6 +514,8 @@ impl<'a> Engine<'a> {
             more: None,
             enough: None,
             cut: false,
+            broken: false,
+            start_row: None,
             stop: None,
             last_page: None,
             drop: None,
@@ -410,11 +528,19 @@ impl<'a> Engine<'a> {
             chains: None,
             straight: doc.straight,
             straight_chain: linked::chain_of(doc, doc.straight),
+            shining: Default::default(),
+            paper: None,
+            story: false,
+            watch: false,
+            began: None,
+            gap: (0, 0),
+            taken: vec![],
+            grid: doc.sections.first().map_or(0., |s| s.grid),
         }
     }
 
     fn s(&self) -> &'a Section {
-        &self.doc.sections[self.sec]
+        self.doc.shape(self.sec)
     }
     fn col_width(&self) -> f32 {
         let s = self.s();
@@ -442,7 +568,7 @@ impl<'a> Engine<'a> {
     }
 
     fn area(&self, footer: bool, p: &PageState) -> Option<Arc<Vec<Block>>> {
-        let s = &self.doc.sections[p.sec];
+        let s = self.doc.shape(p.sec);
         let z = if footer { &s.footers } else { &s.headers };
         z[self.slot(p)].clone()
     }
@@ -453,16 +579,25 @@ impl<'a> Engine<'a> {
         if let Some(h) = self.heights.get(&k) {
             return *h;
         }
-        let s = &self.doc.sections[p.sec];
+        let s = self.doc.shape(p.sec);
         self.room = s.height;
         let w = s.width - s.margin[1] - s.margin[3];
         let (clean, floating) = apart(&z);
+        let tables = z.iter().any(float_tables::floats);
+        if tables {
+            self.paper = Some(self.paper_of(&clean, s, s.margin[3], footer, w));
+        }
         let mut h = self.stack_up(&clean, w).iter().map(|p| p.height).sum();
+        if tables {
+            let (x, y) = (s.margin[3], if footer { s.height - s.footer_dist - h } else { s.header_dist });
+            let taken = std::mem::take(&mut self.taken).into_iter().map(|e| Excluded { bbox: [e.bbox[0] + x, e.bbox[1] + y, e.bbox[2], e.bbox[3]], ..e });
+            self.story_boxes.insert(k, taken.collect());
+        }
         if floating.iter().any(|o| o.1.anchor.as_ref().is_some_and(|a| a.fitting != Wrap::Nothing)) {
             let mut starts = vec![0.];
             for i in 0..clean.len() {
                 let y = starts[i];
-                if y > s.height {
+                if y > s.height || float_tables::floats(&clean[i]) {
                     starts.push(y);
                     continue;
                 }
@@ -481,12 +616,12 @@ impl<'a> Engine<'a> {
     /// starts. Those with nothing beside them make it taller; the others also push the text of the
     /// body, as in Word and LibreOffice.
     fn story_objects(&mut self, boxes: Vec<(f32, Arc<Object>)>, footer: bool, h: &mut f32, k: (usize, usize, bool)) {
-        let s = &self.doc.sections[k.1];
+        let s = self.doc.shape(k.1);
         let w = s.width - s.margin[1] - s.margin[3];
         let base = if footer { s.height - s.footer_dist - *h } else { s.header_dist };
         for (from, o) in &boxes {
             if let Some(a) = o.anchor.as_ref().filter(|a| a.fitting == Wrap::TopAndBottom && a.v.0 == RelativeTo::Text) {
-                let m = Frame { page: [0., 0., s.width, s.height], margin: [0., 0., w, s.height], column: (0., w), paragraph: *from };
+                let m = Frame { page: [0., 0., s.width, s.height], margin: [0., 0., w, s.height], column: (0., w), paragraph: *from, odd: true };
                 *h = h.max(locate(o, a, &m).1 + o.height + o.overhang().1 + a.distance[2]);
             }
         }
@@ -501,18 +636,19 @@ impl<'a> Engine<'a> {
                 margin: [s.margin[3], s.margin[0], w, s.height - s.margin[0] - s.margin[2]],
                 column: (s.margin[3], w),
                 paragraph: base + from,
+                odd: true,
             };
             let (x, y) = locate(o, a, &m);
-            v.push(Excluded { bbox: kept_free(o, a, x, y), whole: false, side: a.side });
+            v.push(Excluded::of(o, a, x, y));
         }
         if !v.is_empty() {
-            self.story_boxes.insert(k, v);
+            self.story_boxes.entry(k).or_default().append(&mut v);
         }
     }
     /// The lines between the columns of the section that ends or leaves this page.
     fn close_columns(&mut self) {
         let Some(p) = self.page_list.last_mut() else { return };
-        let s = &self.doc.sections[self.sec];
+        let s = self.doc.shape(self.sec);
         if s.column_line && s.columns > 1 {
             let from = p.section_texts.min(p.body.texts.len());
             let left = s.margins(self.doc.mirrored, p.num)[3];
@@ -524,7 +660,7 @@ impl<'a> Engine<'a> {
     /// The number of the page that is `after` pages from this one; nothing if there is none, as in LibreOffice.
     pub fn page_at(&self, after: i64, format: Option<&str>) -> String {
         let (now, sec) = self.page_value;
-        let s = &self.doc.sections[sec];
+        let s = self.doc.shape(sec);
         // It does not look for the last one if some page of the document has a number of its own.
         let last = if self.doc.sections.iter().any(|s| s.page_num_start.is_some()) { i64::MAX } else { self.total as i64 };
         let n = now.saturating_add(after);
@@ -536,6 +672,13 @@ impl<'a> Engine<'a> {
     }
     fn new_page(&mut self) {
         self.close_columns();
+        if self.doc.is_web() {
+            // The space after its last paragraph.
+            let y = self.y.max(self.y_max).min(self.floor);
+            if let Some(p) = self.page_list.last_mut() {
+                p.bottom = p.bottom.max(y);
+            }
+        }
         let (num, first_line) = match self.page_list.last() {
             None => (self.s().page_num_start.unwrap_or(1), true),
             Some(p) if p.sec != self.sec => (self.s().page_num_start.unwrap_or(p.num + 1), true),
@@ -567,6 +710,9 @@ impl<'a> Engine<'a> {
         self.limit = None;
         let rest = std::mem::take(&mut self.remaining_notes);
         self.set_notes(rest);
+        if self.watch {
+            self.began = Some(self.column_start(0)).filter(|_| self.remaining_notes.is_empty() && self.drop.is_none());
+        }
     }
 
     fn next_column(&mut self) {
@@ -605,7 +751,7 @@ impl<'a> Engine<'a> {
         o
     }
     fn at_the_end(&self, n: &Note) -> bool {
-        n.final_ || self.doc.note_place == NotePlace::End
+        n.final_ || self.doc.note_place == NotePlace::End || self.doc.is_web()
     }
 
     // ---------- Unpaginated stacks: cells, boxes, headers and notes ----------
@@ -617,12 +763,17 @@ impl<'a> Engine<'a> {
     pub(crate) fn stack_waiting(&mut self, b: &[Block], w: f32) -> Vec<Piece> {
         self.depth += 1;
         let cell = std::mem::take(&mut self.in_cell);
+        let grid = self.grid;
+        // The grid is of the text of the body, and of its tables if they say so: not of notes, headers or boxes.
+        if !(cell && self.doc.grid_in_tables) {
+            self.grid = 0.;
+        }
         let room = std::mem::replace(&mut self.room, f32::INFINITY);
+        let (paper, story) = (self.paper.take(), std::mem::take(&mut self.story));
         let (mut used, mut counted) = (0f32, 0);
         let mut v: Vec<Piece> = vec![];
         let mut beside: Vec<Excluded> = vec![];
         if self.depth < 60 {
-            let en = std::mem::replace(&mut self.in_body, false);
             let mut ant: Option<&Paragraph> = None;
             for (i, x) in b.iter().enumerate() {
                 used += v[counted..].iter().map(|p| p.height).sum::<f32>();
@@ -630,29 +781,33 @@ impl<'a> Engine<'a> {
                 if used > room {
                     break;
                 }
-                if !self.doc.show_changes && x.is_deleted() {
+                if self.doc.is_unseen(x) {
                     continue;
                 }
                 match x {
                     Block::Paragraph(p) => {
-                        let next = b.get(i + 1);
+                        let next = float_tables::next_of(&b[i + 1..]);
                         // Word requires an empty paragraph after a table at the end of a cell: it is not shown.
-                        let excess = cell && i + 1 == b.len() && i > 0 && p.chunks.is_empty() && matches!(b[i - 1], Block::Table(_));
+                        let excess = cell && i + 1 == b.len() && i > 0 && p.chunks.is_empty() && matches!(b[i - 1], Block::Table(_)) && !float_tables::floats(&b[i - 1]);
                         if !excess {
                             self.stack_paragraph(p, ant, next, w, room - used, &mut v, Some((used, &mut beside)));
                         }
                         ant = Some(p);
                     }
+                    Block::Table(t) if t.float.is_some() && self.stack_table(t, ant, &b[i + 1..], w, used, (paper, story), &mut beside, &mut v) => {}
                     Block::Table(t) => {
                         let mut t = self.measure_table(t, w);
                         let mut borders = vec![];
                         let n = t.rows.len();
                         for i in 0..n {
-                            if let Some(row) = t.alone(i) {
+                            if let Some(row) = if story { None } else { t.alone(i) } {
                                 v.push(crate::table::waiting(row));
                                 continue;
                             }
                             let mut z = Piece { height: t.rows[i].height, ..Default::default() };
+                            if story {
+                                z.d.tables.extend(t.on_page(i, 0.));
+                            }
                             let mut notes = vec![];
                             Engine::paint_row(&mut t, i, &mut z.d, &mut borders, &mut notes, 0., false);
                             z.d.cmds.append(&mut borders);
@@ -663,7 +818,10 @@ impl<'a> Engine<'a> {
                     }
                 }
             }
-            self.in_body = en;
+        }
+        // Those of a header may end below it, over the text of the page.
+        if paper.is_some() {
+            self.taken = std::mem::take(&mut beside);
         }
         // An object that ends below its text still has to fit.
         let end = beside.iter().map(|e| e.bbox[1] + e.bbox[3]).fold(0f32, f32::max).min(room);
@@ -674,6 +832,7 @@ impl<'a> Engine<'a> {
             }
         }
         self.depth -= 1;
+        self.grid = grid;
         v
     }
 
@@ -723,13 +882,18 @@ impl<'a> Engine<'a> {
         let from = v.len();
         // Those that hang from the lines and are already drawn.
         let mut done = drawn.len();
+        // A gradient goes over all the lines, and each one is drawn on its own.
+        let whole: f32 = if p.prop.gradient.is_some() { ls.iter().map(|l| l.height).sum() } else { 0. };
+        let mut above = 0.;
         for (k, l) in ls.into_iter().enumerate() {
+            let part = if whole > 0. { (above, (whole - above - l.height).max(0.)) } else { (0., 0.) };
+            above += l.height;
             if let Some(height) = gaps.get(k).copied().filter(|g| *g > 0.) {
                 // It goes with the line under it, so what ties the one above ties it too.
                 let tied = k > 0 && v.last().is_some_and(|z| z.tied);
                 v.push(Piece { height, tied, ..Default::default() });
             }
-            self.stack_line(p, l, &e, (k == 0, k + 1 == n), w, &mut done, v);
+            self.stack_line(p, l, &e, (k == 0, k + 1 == n), part, w, &mut done, v);
         }
         if !drawn.is_empty() {
             if let Some(z) = v.get_mut(from) {
@@ -758,10 +922,10 @@ impl<'a> Engine<'a> {
                 break;
             }
             let o = &self.grown(o);
-            let m = Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: start + before };
+            let m = Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: start + before, odd: true };
             let (x, top) = locate(o, a, &m);
             let (x, top) = (x.clamp(0., (w - o.width).max(0.)), top.max(0.));
-            boxes.push(Excluded { bbox: kept_free(o, a, x, top), whole: false, side: a.side });
+            boxes.push(Excluded::of(o, a, x, top));
             let mut d = linked(self.object(&o.drawing, o.width, o.height), o, &t.prop.link);
             self.cross_out(&mut d, o, &t.prop);
             d.objects.push(floating_object(o, self.turn_of(&o.drawing), std::mem::take(&mut self.spills), source));
@@ -772,10 +936,10 @@ impl<'a> Engine<'a> {
     /// A line of `p` in a stack of width `w`, with the floating objects that hang from it: whether
     /// it is the first and the last one. The first `done` that the text goes round are already drawn.
     #[allow(clippy::too_many_arguments)]
-    fn stack_line(&mut self, p: &Paragraph, l: Line, e: &Edges, (first, last): (bool, bool), w: f32, done: &mut usize, v: &mut Vec<Piece>) {
+    fn stack_line(&mut self, p: &Paragraph, l: Line, e: &Edges, (first, last): (bool, bool), part: (f32, f32), w: f32, done: &mut usize, v: &mut Vec<Piece>) {
         let (a, d) = (if first { e.before } else { 0. }, if last { e.after } else { 0. });
         let mut z = Piece { height: a + l.height + d, lead: l.lead, notes: l.notes, tied: !last && (p.prop.keep_lines || p.prop.widow_control && first), ..Default::default() };
-        decorations(p, &mut z.d.cmds, 0., a, w, l.height, e.borders.cut(first, last));
+        decorations(p, &mut z.d.cmds, 0., a, w, l.height, e.borders.cut(first, last), part);
         z.d.put(l.d, 0., a);
         for (o, prop, source) in &l.floats {
             let Some(an) = &o.anchor else { continue };
@@ -787,7 +951,7 @@ impl<'a> Engine<'a> {
             self.cross_out(&mut drawing, o, prop);
             drawing.objects.push(floating_object(o, self.turn_of(&o.drawing), std::mem::take(&mut self.spills), *source));
             if an.fitting == Wrap::Nothing {
-                let m = Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: a };
+                let m = Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: a, odd: true };
                 let (x, y) = locate(o, an, &m);
                 if an.behind {
                     let rest = std::mem::take(&mut z.d);
@@ -827,7 +991,7 @@ impl<'a> Engine<'a> {
             };
         let x = if p.prop.rtl { w - x } else { x };
         let source = crate::SourcePos { p: p.id, ..Default::default() };
-        l.d.texts.push(crate::PageText { turn: 0, angle: 0., x, y: 0., w: 0., h: height, size: p.end.size, shape, following: After::Paragraph, source });
+        l.d.texts.push(crate::PageText { turn: 0, angle: crate::Angle::NONE, x, y: 0., w: 0., h: height, size: p.end.size, shape, following: After::Paragraph, source });
         if let Some(d) = &p.end.comment {
             self.balloons(&mut l.d.balloons, d, x, height);
         }
@@ -876,10 +1040,11 @@ impl<'a> Engine<'a> {
         self.over = match d {
             Drawing::Rect { background: None, border: Some(_), ellipse: true, .. } => Some(0xFFFFFF),
             Drawing::Rect { background: Some(c), .. } | Drawing::Figure { background: Some(c), .. } => Some(*c),
-            // With several colours it is the one of always.
             Drawing::Art(a) => match a.fill {
                 Some(art::Fill::Solid(c, seen)) if seen >= 0.5 => Some(c),
                 None | Some(art::Fill::Solid(..)) => outside,
+                // Dark only if it is all along: white letters would not be seen over a light end.
+                Some(art::Fill::Gradient { ref stops, .. }) => stops.iter().all(|s| ooxml::shade::is_dark(s.1, s.2)).then(|| stops.first().map(|s| s.1)).flatten(),
                 _ => None,
             },
             _ => outside,
@@ -913,9 +1078,9 @@ impl<'a> Engine<'a> {
                 r.cmds = crate::art::fontwork(a, w, h, self.f).unwrap_or_default();
             }
             Drawing::Art(a) => {
-                let (under, over) = crate::art::draw(a, if straight && !a.letters.level { 0. } else { a.rotation }, w, h);
+                let (under, over) = crate::art::draw(a, if straight && !a.letters.level { 0. } else { a.rotation }, w, h, &mut self.shining);
                 r.cmds = under;
-                if let Some(d) = &a.inside {
+                if let Some(d) = a.inside.as_ref().filter(|d| !matches!(***d, Drawing::Image { .. })) {
                     let (bw, bh) = if a.letters.across { (h, w) } else { (w, h) };
                     let q = self.object(d, bw, bh);
                     let q = if a.letters.turn == 0. || straight { q } else { q.placed(a.letters.turn, (false, false), bw, bh) };
@@ -923,13 +1088,14 @@ impl<'a> Engine<'a> {
                 }
                 r.cmds.extend(over);
             }
-            Drawing::Figure { geometry, background, border, inside } => {
+            Drawing::Figure { geometry, background, border, dash, inside } => {
+                let dash = dash.as_deref().map_or(Dash::Solid, Dash::preset);
                 let v = render::geometry::preset(geometry, &|_| None, w, h).or_else(|| render::geometry::preset("rect", &|_| None, w, h)).unwrap_or_default();
                 let shapes: Vec<render::Figure> = v
                     .into_iter()
                     .map(|t| render::Figure {
                         fill: background.filter(|_| t.fill).map(|c| render::Paint::Solid(t.tint(c), 1.)),
-                        stroke: border.filter(|_| t.line).map(|(g, c)| render::Stroke { thickness: g, color: c, alpha: 1., dash: Dash::Solid, cap: Default::default(), join: render::LineJoin::SHARP }),
+                        stroke: border.filter(|_| t.line).map(|(g, c)| render::Stroke { thickness: g, color: c, alpha: 1., dash, cap: Default::default(), join: render::LineJoin::SHARP }),
                         contours: t.contours,
                     })
                     .collect();
@@ -1003,13 +1169,13 @@ impl<'a> Engine<'a> {
 
     /// First free gap from `y`: (y, x0, x1) relative to the column.
     fn band(&self, y: f32, height: f32) -> (f32, f32, f32) {
-        let (y, a, b, _) = self.band_within(y, height, (0., self.col_width()));
+        let (y, a, b, _) = self.band_within(y, height, (0., self.col_width()), false);
         (y, a, b)
     }
 
     /// The same between two limits, and what is left past an object that the text goes round on
-    /// both sides.
-    fn band_within(&self, mut y: f32, height: f32, (from, w): (f32, f32)) -> (f32, f32, f32, Option<(f32, f32)>) {
+    /// both sides, which from right to left is what comes before it.
+    fn band_within(&self, mut y: f32, height: f32, (from, w): (f32, f32), rtl: bool) -> (f32, f32, f32, Option<(f32, f32)>) {
         let cx = self.x_col();
         let exclusions = &self.page_list.last().expect("hay página").exclusions;
         for _ in 0..200 {
@@ -1021,23 +1187,31 @@ impl<'a> Engine<'a> {
                 if c[1] >= y + height || c[1] + c[3] <= y + 0.01 || c[0] >= cx + b || c[0] + c[2] <= cx + a {
                     continue;
                 }
-                let end = c[1] + c[3];
-                let (left, right) = (c[0] - cx - a, cx + b - c[0] - c[2]);
-                // The side the text may take, if it has room.
-                let room = match e.side {
-                    WrapSide::Left => left,
-                    WrapSide::Right => right,
-                    _ => left.max(right),
-                };
-                if e.whole || room < 40. {
-                    down = Some(down.map_or(end, |v| v.max(end)));
-                } else if e.side == WrapSide::Both && left.min(right) >= BOTH_SIDES {
-                    other = Some((c[0] + c[2] - cx, b));
-                    b = c[0] - cx;
-                } else if e.side == WrapSide::Left || e.side != WrapSide::Right && left + 0.1 >= right {
-                    b = c[0] - cx;
-                } else {
-                    a = c[0] + c[2] - cx;
+                for &[x0, x1] in e.parts(y, height).iter() {
+                    if x0 >= cx + b || x1 <= cx + a {
+                        continue;
+                    }
+                    let (left, right) = (x0 - cx - a, cx + b - x1);
+                    // The side the text may take, if it has room.
+                    let room = |[x0, x1]: [f32; 2]| match e.side {
+                        WrapSide::Left => x0 - cx - a,
+                        WrapSide::Right => cx + b - x1,
+                        _ => (x0 - cx - a).max(cx + b - x1),
+                    };
+                    if e.whole || room([x0, x1]) < 40. {
+                        let end = e.under(y, height, &|p| room(p) >= 40.);
+                        down = Some(down.map_or(end, |v| v.max(end)));
+                    } else if e.side == WrapSide::Both && left.min(right) >= BOTH_SIDES && rtl {
+                        other = Some((a, x0 - cx));
+                        a = x1 - cx;
+                    } else if e.side == WrapSide::Both && left.min(right) >= BOTH_SIDES {
+                        other = Some((x1 - cx, b));
+                        b = x0 - cx;
+                    } else if e.side == WrapSide::Left || e.side != WrapSide::Right && left + 0.1 >= right {
+                        b = x0 - cx;
+                    } else {
+                        a = x1 - cx;
+                    }
                 }
             }
             match down {
@@ -1053,6 +1227,7 @@ impl<'a> Engine<'a> {
         for a in at {
             let Kind::Object(o) = &a.kind else { continue };
             let Some(an) = &o.anchor else { continue };
+            let odd = self.page_idx().num % 2 != 0;
             let s = self.s();
             let (x_col, w_col) = (self.x_col(), self.col_width());
             let m = Frame {
@@ -1060,6 +1235,7 @@ impl<'a> Engine<'a> {
                 margin: [self.margins()[3], s.margin[0], s.width - s.margin[1] - s.margin[3], s.height - s.margin[0] - s.margin[2]],
                 column: (x_col, w_col),
                 paragraph: y,
+                odd,
             };
             let (x, mut y) = locate(o, an, &m);
             // It is not allowed off the bottom of the page. If it is in line with the text and pushes it
@@ -1081,11 +1257,8 @@ impl<'a> Engine<'a> {
             if an.behind { &mut g.behind } else { &mut g.in_front }.put(d, x, y);
             g.in_front.objects.push(crate::PageObject { bbox: [x, y, o.width, o.height], source: a.source, floating: true, turn, of_story: false, spills });
             if an.fitting != Wrap::Nothing {
-                g.exclusions.push(Excluded {
-                    bbox: kept_free(o, an, x, y),
-                    whole: an.fitting == Wrap::TopAndBottom,
-                    side: an.side,
-                });
+                let e = Excluded::within(o, an, x, y, &mut g.outlined);
+                g.exclusions.push(e);
             }
         }
     }
@@ -1103,7 +1276,7 @@ impl<'a> Engine<'a> {
     /// leave no room beside them and would fit in a page of their own with it.
     fn under_objects(&self, at: &[Atom]) -> f32 {
         let s = self.s();
-        let m = Frame { page: [0., 0., s.width, s.height], margin: [0., 0., s.width, s.height], column: (0., self.col_width()), paragraph: 0. };
+        let m = Frame { page: [0., 0., s.width, s.height], margin: [0., 0., s.width, s.height], column: (0., self.col_width()), paragraph: 0., odd: true };
         let mut h = 0f32;
         for a in at {
             let Kind::Object(o) = &a.kind else { continue };
@@ -1117,7 +1290,7 @@ impl<'a> Engine<'a> {
     }
 
     fn paragraph(&mut self, p: &'a Paragraph, ant: Option<&'a Paragraph>, rest: &'a [Block]) {
-        let next = rest.first();
+        let next = float_tables::next_of(rest);
         if let Some(Block::Paragraph(q)) = next.filter(|_| p.prop.drop_cap.is_some()) {
             if self.prepare_drop_cap(p, q) {
                 return;
@@ -1137,7 +1310,7 @@ impl<'a> Engine<'a> {
                 self.next_column();
             }
         }
-        if self.is_blank && self.page_list.len() > 1 && self.col == 0 && !self.page_idx().first_line {
+        if self.is_blank && self.page_list.len() > 1 && self.col == 0 && !self.page_idx().first_line && !self.doc.is_web() {
             before = 0.;
         }
         // The borders take their place: they are not drawn over the neighbours.
@@ -1195,7 +1368,7 @@ impl<'a> Engine<'a> {
                 let mut yy = y;
                 let guide = self.empty_height(p);
                 loop {
-                    let (y2, a, b, mut other) = self.band_within(yy, guide, (0., w));
+                    let (y2, a, b, mut other) = self.band_within(yy, guide, (0., w), p.prop.rtl);
                     let a = a.max(self.drop_cap_left(p, ls.len()));
                     let (l, j) = self.line(p, &mut at, k, a, b, w);
                     let mut h = l.height;
@@ -1205,7 +1378,7 @@ impl<'a> Engine<'a> {
                     k = j;
                     // The rest of the line, past the object.
                     while let Some(gap) = other.filter(|_| k < at.len() && !short && !ends) {
-                        let (y3, a, b, next) = self.band_within(y2, guide, gap);
+                        let (y3, a, b, next) = self.band_within(y2, guide, gap, p.prop.rtl);
                         if y3 != y2 {
                             break;
                         }
@@ -1279,7 +1452,7 @@ impl<'a> Engine<'a> {
                 let (y0, y1) = (ls[0].1, ls[..n].iter().fold(0f32, |m, l| m.max(l.1 + l.0.height)));
                 let x = self.x_col();
                 let mut cmds = vec![];
-                decorations(p, &mut cmds, x, y0, w, y1 - y0, ends.cut(beginning, para_end));
+                decorations(p, &mut cmds, x, y0, w, y1 - y0, ends.cut(beginning, para_end), (0., 0.));
                 self.page_idx().body.cmds.append(&mut cmds);
                 let letter_bottom = if self.drop.is_some() {
                     let v: Vec<(f32, f32)> = ls.iter().map(|(l, yy, _)| (*yy, yy + l.base)).collect();
@@ -1296,6 +1469,13 @@ impl<'a> Engine<'a> {
                 let g = self.page_idx();
                 i = ls[n - 1].2;
                 let brk = ls[n - 1].0.brk;
+                // The end of the paragraph goes after a column break, with a line of its own there. The
+                // one after a page break has none.
+                let mark = if brk == Some(Break::Column) && i >= at.len() { ls[n - 1].0.d.texts.last_mut() } else { None };
+                let mark = mark.map(|t| {
+                    t.following = After::Line;
+                    t.source.begin + 1
+                });
                 for (l, yy, _) in ls.into_iter().take(n) {
                     g.body.put(l.d, x, yy);
                 }
@@ -1308,12 +1488,25 @@ impl<'a> Engine<'a> {
                 self.is_blank = false;
                 beginning = false;
                 if i >= at.len() {
-                    self.y += after;
+                    if mark.is_none() {
+                        self.y += after;
+                    }
                     self.y_max = self.y_max.max(self.y);
                     match brk {
                         Some(Break::Page) => self.new_page(),
                         Some(Break::Column) => self.next_column(),
                         None => {}
+                    }
+                    if let Some(begin) = mark {
+                        let mut l = self.empty_line(p, w);
+                        l.d.texts.iter_mut().for_each(|t| t.source.begin = begin);
+                        let (x, y) = (self.x_col(), self.y);
+                        self.page_idx().body.put(l.d, x, y);
+                        self.y += l.height + after;
+                        self.y_max = self.y_max.max(self.y);
+                        self.is_blank = false;
+                        // The paragraph began before.
+                        self.began = None;
                     }
                     return;
                 }
@@ -1323,6 +1516,7 @@ impl<'a> Engine<'a> {
                             Break::Page => self.new_page(),
                             Break::Column => self.next_column(),
                         }
+                        self.began = None;
                         y = self.y;
                         // What hangs from the text after the break goes there with it.
                         self.floats(&at[i..until_break(&at, i)], y);
@@ -1341,6 +1535,9 @@ impl<'a> Engine<'a> {
                 *self.page_idx() = state;
             }
             self.next_column();
+            if !beginning {
+                self.began = None;
+            }
             y = self.y;
             if again {
                 self.floats(&at[..until_break(&at, 0)], y);
@@ -1353,7 +1550,7 @@ impl<'a> Engine<'a> {
         let w = self.col_width();
         let mut h = 0.;
         let (mut ant, mut current) = (ant, p);
-        for (k, b) in std::iter::once(None).chain(rest.iter().map(Some)).take(8).enumerate() {
+        for (k, b) in std::iter::once(None).chain(rest.iter().filter(|b| !float_tables::floats(b)).map(Some)).take(8).enumerate() {
             match b {
                 Some(Block::Table(t)) => {
                     // Whatever moves to the next page together takes this along: the rows that stay
@@ -1367,7 +1564,7 @@ impl<'a> Engine<'a> {
                     let header = if header < rows.len() { header } else { 0 };
                     let group = together > 0 && together < MAX_TOGETHER;
                     let above = if self.doc.add_spacing { t.space[0] } else { (t.space[0] - current.prop.after).max(0.) };
-                    let t = Table { rows, grid: t.grid.clone(), ..*t };
+                    let t = Table { rows, grid: t.grid.clone(), float: None, ..*t };
                     let t = self.measure_table(&t, w);
                     let first = t.rows.first().map_or(0., |f| f.height.min(60.));
                     let group = if group { self.rows_together(&t, 0, &rest[k..]) } else { 0. };
@@ -1413,7 +1610,7 @@ impl<'a> Engine<'a> {
                 return h;
             }
         }
-        let next = match rest.first() {
+        let next = match float_tables::next_of(rest) {
             Some(Block::Paragraph(q)) => {
                 let mut v = vec![];
                 self.stack_paragraph(q, None, None, self.col_width(), f32::INFINITY, &mut v, None);
@@ -1426,7 +1623,7 @@ impl<'a> Engine<'a> {
 
     /// `follows`: it is under a paragraph that stays with it, which has already looked for the page
     /// where both fit.
-    fn table(&mut self, t: &Table, follows: bool, rest: &[Block]) {
+    fn table(&mut self, t: &'a Table, (block, points): (usize, bool), follows: bool, rest: &[Block]) {
         // A page break in the first paragraph of the table goes before the table, as in Word
         // and LibreOffice.
         let first = t.rows.first().and_then(|r| r.cells.first()).and_then(|c| c.blocks.first());
@@ -1434,31 +1631,80 @@ impl<'a> Engine<'a> {
             self.new_page();
         }
         let w = self.col_width();
-        let mut t = self.measure_table(t, w);
-        let (y, ..) = self.band(self.y, t.rows.first().map_or(10., |f| f.height));
+        let (t, mut how) = self.rows_of(t, block, w, points);
+        let (y, a, b) = self.band(self.y, t.rows.first().map_or(10., |f| f.height));
         self.y = y;
-        let header = t.rows.iter().take_while(|f| f.header).count();
-        let header = if header < t.rows.len() { header } else { 0 };
+        let mut t = t;
+        if a > 0. || b < w {
+            self.beside_or_under(&mut t, (a, b), w);
+        }
+        self.place_rows(t, &mut how, None, follows, rest);
+        self.y_max = self.y_max.max(self.y);
+    }
+    /// The rows of a table from here on, through the columns and pages it needs. `float`: across, how
+    /// one with a place of its own says it and its size. Says where it begins in the last of them.
+    fn place_rows(&mut self, mut t: crate::table::LaidTable, how: &mut rows::Rows<'a>, float: Option<(f32, &document::typography::TableFloat, (f32, f32))>, follows: bool, rest: &[Block]) -> f32 {
+        let across = |e: &Self| float.map_or_else(|| e.x_col(), |f| e.place_of(f.1, f.2, 0.).0);
+        let mut x = float.map_or_else(|| self.x_col(), |f| f.0);
+        let mut from = self.y;
+        let start = how.starts(&mut t);
+        let header = how.measuring.header();
+        self.measure_rows(&mut t, &mut how.measuring, header);
         let header_height: f32 = t.rows[..header].iter().map(|f| f.height).sum();
         let repeat_header = header > 0 && header_height < (self.floor - self.ceiling) * 0.5;
         let mut borders: Vec<Command> = vec![];
         let mut i = 0;
+        // The last row that has a part in another page.
+        let mut parted = None;
+        if let Some(row) = start {
+            i = row;
+            parted = how.is_split().then_some(i);
+            if self.record_row(&t, how, i, parted.is_some()) {
+                return from;
+            }
+            for k in (0..header).filter(|_| repeat_header) {
+                self.row(&mut t, x, k, &mut borders, true);
+            }
+            self.is_blank = true;
+        }
         // Safety net: each new page places at least something.
         while i < t.rows.len() {
-            let stub = self.background() - self.y;
+            self.measure_rows(&mut t, &mut how.measuring, i);
+            if self.broken {
+                return from;
+            }
+            let mut stub = self.background() - self.y;
+            let notes = t.rows[i].notes();
+            if !notes.is_empty() && !self.is_blank {
+                // Its notes go with it; a huge one may go on in the next page.
+                let gap = if self.page_idx().notes_height == 0. { self.note_gap() } else { 0. };
+                let h = self.measure_notes(&notes).iter().map(|n| n.height).sum::<f32>();
+                if h > 0. {
+                    stub -= (h + gap).min((self.floor - self.ceiling) * 0.5);
+                }
+            }
             let mut height = t.rows[i].height;
             // Looked at once for all those that stay together.
             if t.rows[i].keep && (i == 0 && !follows || i > 0 && !t.rows[i - 1].keep) && !self.is_blank {
+                let (mut k, mut h) = (i, 0.);
+                while let Some(f) = t.rows.get(k).filter(|f| f.keep && h <= self.floor - self.ceiling) {
+                    (h, k) = (h + f.height, k + 1);
+                    self.measure_rows(&mut t, &mut how.measuring, k);
+                }
                 let h = self.rows_together(&t, i, rest);
                 if h > stub + 0.1 {
                     self.page_idx().body.cmds.append(&mut borders);
                     if self.page_list.len() >= MAX_PAGES {
-                        return;
+                        return from;
                     }
                     self.next_column();
+                    (x, from) = (across(self), self.y);
+                    if self.leaves(&t, how, i, parted == Some(i), float.is_some()) {
+                        return from;
+                    }
                     if repeat_header && i >= header {
                         for k in 0..header {
-                            self.row(&mut t, k, &mut borders, true);
+                            self.row(&mut t, x, k, &mut borders, true);
                         }
                         self.is_blank = true;
                     }
@@ -1473,7 +1719,7 @@ impl<'a> Engine<'a> {
                 if i >= header {
                     Engine::split_merges(&mut t, i, stub);
                 }
-                self.row(&mut t, i, &mut borders, i < header && repeat_header);
+                self.row(&mut t, x, i, &mut borders, i < header && repeat_header);
                 i += 1;
                 continue;
             }
@@ -1481,11 +1727,12 @@ impl<'a> Engine<'a> {
             if i >= header || forced {
                 if let Some(part) = Engine::split_row(&mut t.rows[i], stub, forced) {
                     t.rows.insert(i, part);
-                    self.row(&mut t, i, &mut borders, false);
+                    self.row(&mut t, x, i, &mut borders, false);
                     t.rows.remove(i);
                     Engine::fit_merges(&mut t, i);
+                    parted = Some(i);
                 } else if forced {
-                    self.row(&mut t, i, &mut borders, i < header && repeat_header);
+                    self.row(&mut t, x, i, &mut borders, i < header && repeat_header);
                     i += 1;
                     if i >= t.rows.len() {
                         break;
@@ -1494,29 +1741,41 @@ impl<'a> Engine<'a> {
             }
             self.page_idx().body.cmds.append(&mut borders);
             if self.page_list.len() >= MAX_PAGES {
-                return;
+                return from;
             }
             self.next_column();
+            (x, from) = (across(self), self.y);
+            if self.leaves(&t, how, i, parted == Some(i), float.is_some()) {
+                return from;
+            }
             if repeat_header && i >= header {
                 for k in 0..header {
-                    self.row(&mut t, k, &mut borders, true);
+                    self.row(&mut t, x, k, &mut borders, true);
                 }
                 self.is_blank = true;
             }
         }
         self.page_idx().body.cmds.append(&mut borders);
-        self.y_max = self.y_max.max(self.y);
+        from
     }
 
-    fn row(&mut self, t: &mut crate::table::LaidTable, i: usize, borders: &mut Vec<Command>, repeat: bool) {
+    /// A page has just been opened for row `i`: whether what is left of the table is not needed.
+    fn leaves(&mut self, t: &crate::table::LaidTable, how: &mut rows::Rows<'a>, i: usize, split: bool, floats: bool) -> bool {
+        if floats {
+            return false;
+        }
+        if self.page_list.len() >= self.until || self.stopped() {
+            self.cut |= self.until < MAX_PAGES;
+            return true;
+        }
+        self.record_row(t, how, i, split)
+    }
+    fn row(&mut self, t: &mut crate::table::LaidTable, x: f32, i: usize, borders: &mut Vec<Command>, repeat: bool) {
         let mut d = DrawList::default();
         let (mut b, mut notes) = (vec![], vec![]);
         Engine::paint_row(t, i, &mut d, &mut b, &mut notes, 0., repeat);
-        if t.p != 0 {
-            let w = t.borders.last().copied().unwrap_or(0.);
-            d.tables.push(crate::PageTable { bbox: [t.x, 0., w, t.rows[i].height], borders: t.borders.clone(), p: t.p, rtl: t.rtl, cells: t.page_cells(i) });
-        }
-        let (x, y) = (self.x_col(), self.y);
+        d.tables.extend(t.on_page(i, 0.));
+        let y = self.y;
         b.iter_mut().for_each(|o| crate::translate(o, x, y));
         borders.append(&mut b);
         self.page_idx().body.put(d, x, y);
@@ -1538,15 +1797,21 @@ impl<'a> Engine<'a> {
         (self.page_list.len(), self.page_list.last().cloned(), self.y, self.ceiling, self.floor, self.is_blank, block)
     }
 
-    /// Records a milestone if this is the first block of the page. `true` if it can already stop.
-    fn record(&mut self, block: usize) -> bool {
+    /// Records a milestone if this is the first block of the page, or if `last` is and may have to be
+    /// laid out again. `true` if it can already stop.
+    fn record(&mut self, block: usize, last: Option<usize>) -> bool {
         let Some(v) = &self.checkpoints else { return false };
         let n = self.page_list.len();
         if v.last().is_some_and(|h| h.page_list == n) || !self.remaining_notes.is_empty() || self.limit.is_some() || self.drop.is_some() {
             return false;
         }
-        let Some(p) = self.page_list.last().filter(|p| p.notes.is_empty() && p.exclusions.len() == p.of_story && p.behind.cmds.is_empty() && p.in_front.cmds.is_empty()) else { return false };
-        let h = Checkpoint { sec: self.sec, block, page_list: n, page_idx: p.clone(), y: self.y, y_max: self.y_max, ceiling: self.ceiling, floor: self.floor, col: self.col, is_blank: self.is_blank };
+        let whole = self.began.as_ref().filter(|b| b.0 == n).zip(last);
+        let page = whole.map_or(self.page_list.last(), |(b, _)| b.1.as_ref());
+        let Some(p) = page.filter(|p| p.notes.is_empty() && p.exclusions.len() == p.of_story && p.behind.cmds.is_empty() && p.in_front.cmds.is_empty()) else { return false };
+        let (block, h) = match whole {
+            Some((b, k)) => (k, Checkpoint { sec: self.sec, block: k, row: None, page_list: n, page_idx: p.clone(), y: b.2, y_max: b.2, ceiling: b.3, floor: b.4, col: 0, is_blank: b.5 }),
+            None => (block, Checkpoint { sec: self.sec, block, row: None, page_list: n, page_idx: p.clone(), y: self.y, y_max: self.y_max, ceiling: self.ceiling, floor: self.floor, col: self.col, is_blank: self.is_blank }),
+        };
         if let Some(q) = self.query.as_ref().filter(|q| past((self.sec, block), q.at)) {
             let i = q.old.binary_search_by_key(&n, |v| v.page_list).ok();
             self.found = i.filter(|i| (*i < q.fresh || past((self.sec, block), q.touched)) && q.old[*i].same(&h));
@@ -1561,42 +1826,55 @@ impl<'a> Engine<'a> {
         self.body_from(b, 0, false);
     }
     fn body_from(&mut self, b: &'a [Block], from: usize, points: bool) {
-        let mut ant: Option<&Paragraph> = match from.checked_sub(1).map(|i| &b[i]) {
+        // Tables with a place of their own are not in between.
+        let before = |from: usize| match b[..from].iter().rfind(|b| !float_tables::floats(b)) {
             Some(Block::Paragraph(p)) => Some(p),
             _ => None,
         };
+        let mut ant: Option<&Paragraph> = before(from);
         let mut framed = 0;
-        for (i, x) in b.iter().enumerate().skip(from) {
+        // Of all the blocks, or the milestones would not be the same when it goes on from one.
+        let mut again = b.iter().any(float_tables::floats).then(float_tables::Again::default);
+        self.watch = again.is_some();
+        self.gap = (0, 0);
+        let (mut next, mut last) = (from, None);
+        while let Some(x) = b.get(next) {
+            let i = next;
+            next += 1;
             // Laid out with the first one of its frame.
             if i < framed {
                 ant = None;
+                continue;
+            }
+            // Before anything takes the pages up to here as finished.
+            if let Some(from) = again.as_mut().and_then(|a| self.strayed(a, i)) {
+                next = from;
+                framed = 0;
+                ant = before(from);
                 continue;
             }
             if self.page_list.len() >= self.until || self.stopped() {
                 self.cut |= self.until < MAX_PAGES;
                 return;
             }
-            if points && self.record(i) {
+            let row = self.start_row.take();
+            if points && row.is_none() && self.record(i, last) {
                 return;
             }
             // Not while trying heights for balanced columns.
-            if let (Some(n), Some(q), None) = (self.more, &self.query, self.limit) {
-                if past((self.sec, i), q.at) {
-                    // If the pages from before are close, up to them: this change may undo the last one.
-                    let last = self.page_list.len() + n;
-                    let last = *self.enough.get_or_insert(if (last..last + 3).contains(&q.valid) { q.valid + 1 } else { last });
-                    if self.page_list.len() > last {
-                        self.cut = true;
-                        return;
-                    }
-                }
+            if self.query.as_ref().is_some_and(|q| past((self.sec, i), q.at)) && self.is_enough() {
+                return;
             }
             // Where the last page starts, to balance its columns.
+            if let Some(a) = &mut again {
+                self.remember_start(a, i, last);
+                last = matches!(x, Block::Paragraph(p) if p.prop.frame.is_none() && self.drop.is_none()).then_some(i);
+            }
             if self.last_page.as_ref().is_some_and(|m| m.as_ref().map_or(1, |m| m.0) < self.page_list.len()) && self.col == 0 && self.remaining_notes.is_empty() {
                 self.last_page = Some(Some(self.column_start(i)));
             }
             // As if it were accepted: not even its empty line.
-            if !self.doc.show_changes && x.is_deleted() {
+            if self.doc.is_unseen(x) {
                 continue;
             }
             match x {
@@ -1613,17 +1891,38 @@ impl<'a> Engine<'a> {
                     self.paragraph(p, ant, &b[i + 1..]);
                     ant = Some(p);
                 }
+                Block::Table(t) if t.float.is_some() && self.has_room_for_float() => {
+                    if let Some(from) = again.as_mut().and_then(|a| self.place_table(b, i, ant, a)) {
+                        next = from;
+                        framed = 0;
+                        ant = before(from);
+                    }
+                }
                 Block::Table(t) => {
+                    let rest = row.is_some();
                     // Like the space of two paragraphs, it is added or only the larger one stays.
                     let [mut above, mut below] = t.space;
                     if !self.doc.add_spacing {
                         above = (above - ant.map_or(0., |p| p.prop.after)).max(0.);
-                        below = (below - if let Some(Block::Paragraph(q)) = b.get(i + 1) { q.prop.before } else { 0. }).max(0.);
+                        below = (below - if let Some(Block::Paragraph(q)) = self.next_text(b, i) { q.prop.before } else { 0. }).max(0.);
                     }
-                    if !self.is_blank {
+                    if !self.is_blank && !rest {
                         self.y += above;
                     }
-                    self.table(t, matches!(i.checked_sub(1).map(|k| &b[k]), Some(Block::Paragraph(p)) if p.prop.keep_next), &b[i + 1..]);
+                    if let Some(row) = row {
+                        match self.rows_from(row, i, points) {
+                            Some((t, mut how)) if again.is_none() => {
+                                self.place_rows(t, &mut how, None, false, &b[i + 1..]);
+                                self.y_max = self.y_max.max(self.y);
+                            }
+                            _ => self.broken = true,
+                        }
+                    } else {
+                        self.table(t, (i, points), matches!(i.checked_sub(1).map(|k| &b[k]), Some(Block::Paragraph(p)) if p.prop.keep_next), &b[i + 1..]);
+                    }
+                    if self.found.is_some() || self.cut || self.broken {
+                        return;
+                    }
                     self.y += below;
                     ant = None;
                 }
@@ -1631,9 +1930,19 @@ impl<'a> Engine<'a> {
         }
     }
 
+    /// Already past the change, whether there are as many pages as were asked for.
+    fn is_enough(&mut self) -> bool {
+        let (Some(n), Some(q), None) = (self.more, &self.query, self.limit) else { return false };
+        // If the pages from before are close, up to them: this change may undo the last one.
+        let last = self.page_list.len() + n;
+        let last = *self.enough.get_or_insert(if (last..last + 3).contains(&q.valid) { q.valid + 1 } else { last });
+        let enough = self.page_list.len() > last;
+        self.cut |= enough;
+        enough
+    }
     /// Whether `p`, the last block of `b`, is only there to end the section, as LibreOffice sees it.
     fn is_section_mark(&self, p: &Paragraph, b: &[Block]) -> bool {
-        self.sec + 1 < self.doc.sections.len() && std::ptr::eq(b, &*self.s().blocks) && p.chunks.is_empty() && p.prop.num.is_none() && !p.prop.page_break_before && p.prop.borders.iter().all(Option::is_none)
+        self.sec + 1 < self.doc.sections.len() && std::ptr::eq(b, &*self.doc.sections[self.sec].blocks) && p.chunks.is_empty() && p.prop.num.is_none() && !p.prop.page_break_before && p.prop.borders.iter().all(Option::is_none)
     }
     /// Its place is still there for the cursor.
     fn section_mark(&mut self, p: &Paragraph) {
@@ -1644,14 +1953,18 @@ impl<'a> Engine<'a> {
     }
 
     fn section(&mut self, i: usize) {
-        let s = &self.doc.sections[i];
+        let s = self.doc.shape(i);
+        // Its text; the rest is how it is seen.
+        let text = &self.doc.sections[i].blocks;
         if i > 0 && !self.page_list.is_empty() {
             self.sec = i - 1;
+            self.grid = self.doc.sections[i - 1].grid;
             self.close_columns();
         }
-        let ant = self.page_list.last().map(|p| &self.doc.sections[p.sec]);
+        let ant = self.page_list.last().map(|p| self.doc.shape(p.sec));
         let continues = s.start == Start::Continuous && ant.is_some_and(|a| a.width == s.width && a.height == s.height);
         self.sec = i;
+        self.grid = s.grid;
         if continues {
             // Continues on the same page, below what came before.
             self.y = self.y.max(self.y_max);
@@ -1667,7 +1980,7 @@ impl<'a> Engine<'a> {
                 && self.remaining_notes.is_empty()
                 && self.page_list.last().is_some_and(|p| p.section_texts == 0 && p.is_empty())
                 // Not the page the previous section itself began, which is blank on purpose.
-                && (self.page_list[self.page_list.len() - 2].sec + 1 == i || i > 0 && self.doc.sections[i - 1].start == Start::Continuous)
+                && (self.page_list[self.page_list.len() - 2].sec + 1 == i || i > 0 && self.doc.shape(i - 1).start == Start::Continuous)
             {
                 self.page_list.pop();
             }
@@ -1680,13 +1993,13 @@ impl<'a> Engine<'a> {
         }
         let balance = s.columns > 1 && self.doc.sections.get(i + 1).is_some_and(|q| q.start == Start::Continuous);
         if !balance {
-            self.body_from(&s.blocks, 0, true);
+            self.body_from(text, 0, true);
             return;
         }
         // Balanced columns: look for the smallest height at which everything fits.
         let mut snapshot = self.column_start(0);
         self.last_page = Some(None);
-        self.body(&s.blocks);
+        self.body(text);
         if self.cut {
             self.last_page = None;
             return;
@@ -1714,7 +2027,7 @@ impl<'a> Engine<'a> {
             go_back(self);
             let m = (a + b) / 2.;
             self.limit = Some(m);
-            self.body_from(&s.blocks, from, false);
+            self.body_from(text, from, false);
             if self.page_list.len() > snapshot.0 || self.y_max > m + 20. {
                 a = m;
             } else {
@@ -1723,7 +2036,7 @@ impl<'a> Engine<'a> {
         }
         go_back(self);
         self.limit = Some(b);
-        self.body_from(&s.blocks, from, false);
+        self.body_from(text, from, false);
         self.limit = None;
     }
 
@@ -1733,6 +2046,7 @@ impl<'a> Engine<'a> {
         self.page_list = vec![PageState::default(); h.page_list - 1];
         self.page_list.push(h.page_idx);
         self.sec = h.sec;
+        self.grid = self.s().grid;
         (self.y, self.y_max, self.ceiling, self.floor, self.col, self.is_blank) = (h.y, h.y_max, h.ceiling, h.floor, h.col, h.is_blank);
         self.page_num = number(self.page_idx().num, &self.s().page_num_format);
         self.page_value = (self.page_idx().num, self.sec);
@@ -1740,6 +2054,7 @@ impl<'a> Engine<'a> {
         self.story_height(false);
         self.story_height(true);
         self.in_body = true;
+        self.start_row = h.row;
     }
     /// From the milestone it was left at to the end, or until it finds one that did not change or
     /// there are enough pages.
@@ -1747,7 +2062,7 @@ impl<'a> Engine<'a> {
         let doc = self.doc;
         self.body_from(&doc.sections[sec].blocks, block, true);
         for i in sec + 1..doc.sections.len() {
-            if self.found.is_some() || self.cut {
+            if self.found.is_some() || self.cut || self.broken {
                 return;
             }
             self.section(i);
@@ -1772,7 +2087,8 @@ impl<'a> Engine<'a> {
     /// after the one where it ends. If the rest cannot be reused, the pages stay as they were.
     pub fn relayout(mut self, sec: usize, block: usize, more: Option<usize>, pages: &mut Vec<Page>, c: &mut Checkpoints) -> Relaid {
         // A new paragraph can change what the earlier headings decide.
-        let Some(k) = c.points[..c.fresh].iter().rposition(|h| h.sec == sec && h.block + CHAIN_LEN <= block || h.sec == sec && h.block == 0) else { return Relaid::No };
+        let (Some(k), prints) = self.start_for(&c.points[..c.fresh], sec, block) else { return Relaid::No };
+        let last_row = prints.as_ref().and_then(|p| Self::last_changed(&c.points[..c.fresh], sec, block, p));
         let h = c.points[k].clone();
         let (base, from) = (h.page_list - 1, h.block);
         let touched = (sec, block).max(c.touched.unwrap_or((0, 0)));
@@ -1780,7 +2096,7 @@ impl<'a> Engine<'a> {
         self.resume_at(h);
         let old = std::mem::take(&mut c.points);
         self.checkpoints = Some(old[..k].to_vec());
-        self.query = Some(Query { at: (sec, block), touched, old, fresh: c.fresh, valid: c.valid });
+        self.query = Some(Query { at: (sec, block), touched, old, fresh: c.fresh, valid: c.valid, prints: prints.clone(), last_row });
         self.cells = c.cells.take();
         if let Some(x) = &mut self.cells {
             x.turn();
@@ -1788,6 +2104,10 @@ impl<'a> Engine<'a> {
         self.go_on(sec, from);
         c.cells = self.cells.take();
         let old = self.query.take().map(|q| q.old).unwrap_or_default();
+        if self.broken {
+            c.points = old;
+            return Relaid::No;
+        }
         // The page left halfway is of no use.
         let end = match self.found {
             Some(j) => old[j].page_list - 1,
@@ -1799,8 +2119,13 @@ impl<'a> Engine<'a> {
             let mut here = false;
             for (s, b) in [(sec, block), touched] {
                 let blocks = self.doc.sections.get(s).map_or(&[][..], |s| &s.blocks[..]);
-                for b in blocks.iter().take(b + 2).skip(b.saturating_sub(1)) {
-                    document::paragraphs(std::slice::from_ref(b), &mut |q| here |= q.id != 0 && p.texts.iter().any(|t| t.source.p == q.id));
+                for (i, x) in blocks.iter().enumerate().take(b + 2).skip(b.saturating_sub(1)) {
+                    // Of a table, only the rows that are not as in the old pages.
+                    let then = prints.as_ref().filter(|_| (s, i) == (sec, block)).zip(old.iter().rfind(|h| h.at(s, i)));
+                    let v = then.and_then(|(now, h)| self.changed_blocks(h, now)).unwrap_or_else(|| vec![x]);
+                    for b in v {
+                        document::paragraphs(std::slice::from_ref(b), &mut |q| here |= q.id != 0 && p.texts.iter().any(|t| t.source.p == q.id));
+                    }
                 }
             }
             here
@@ -1841,6 +2166,10 @@ impl<'a> Engine<'a> {
             }
             c.fresh = new;
         }
+        // Their pages are right with the table as it is now.
+        if let Some(now) = &prints {
+            c.points[..c.fresh].iter_mut().filter(|h| h.at(sec, block)).for_each(|h| h.set_prints(now));
+        }
         if whole {
             (c.valid, c.touched) = (usize::MAX, None);
             return Relaid::Whole;
@@ -1854,14 +2183,30 @@ impl<'a> Engine<'a> {
 
     /// The pages from the one that starts at milestone `h` to the end. Nothing if they do not go
     /// with the earlier ones.
-    pub fn rest(mut self, h: Checkpoint, count: usize, shows_total: bool) -> Option<(Vec<Page>, Vec<Checkpoint>, bool, Vec<heads::Room>)> {
+    /// And the cells it had, with those of now.
+    #[allow(clippy::type_complexity)]
+    pub fn rest(mut self, h: Checkpoint, count: usize, shows_total: bool) -> (Option<(Vec<Page>, Vec<Checkpoint>, bool, Vec<heads::Room>)>, Option<crate::cells::Cells>) {
+        if let Some(x) = &mut self.cells {
+            x.turn();
+        }
+        let done = self.rest_of(h, count, shows_total);
+        if let Some(x) = self.cells.as_mut().filter(|_| done.is_none()) {
+            x.unused();
+        }
+        (done, self.cells)
+    }
+    #[allow(clippy::type_complexity)]
+    fn rest_of(&mut self, h: Checkpoint, count: usize, shows_total: bool) -> Option<(Vec<Page>, Vec<Checkpoint>, bool, Vec<heads::Room>)> {
         let (sec, from, base) = (h.sec, h.block, h.page_list - 1);
+        if !self.is_there(&h, &mut None) {
+            return None;
+        }
         self.total = count;
         self.checkpoints = Some(vec![]);
         self.resume_at(h);
         self.go_on(sec, from);
         let end = self.page_list.len();
-        if self.stopped() || !self.ends(count, shows_total) || !self.same_marks(base, end) {
+        if self.stopped() || self.broken || !self.ends(count, shows_total) || !self.same_marks(base, end) {
             return None;
         }
         let shows = shows_total || self.shows_total;
@@ -1869,7 +2214,7 @@ impl<'a> Engine<'a> {
         self.total = end;
         let points = self.checkpoints.take().unwrap_or_default();
         let pages = v.into_iter().map(|p| self.close(p, false)).collect();
-        Some((pages, points, shows, self.rooms))
+        Some((pages, points, shows, std::mem::take(&mut self.rooms)))
     }
     /// The first `n` pages, in a document known to have `count`. Nothing if it ends before.
     pub fn first(mut self, n: usize, count: usize) -> Option<(Vec<Page>, Vec<Checkpoint>, bool, Vec<heads::Room>)> {
@@ -1902,7 +2247,8 @@ impl<'a> Engine<'a> {
     /// They are an approximation (numbers and fields that count pages may be off), to show
     /// the visible pages at once while the whole document is laid out elsewhere.
     pub fn preview(mut self, from: usize, n: usize, checkpoints: &[Checkpoint]) -> Option<(usize, Vec<Page>)> {
-        let h = checkpoints.iter().rfind(|h| h.page_list <= from + 1)?.clone();
+        let mut looked = None;
+        let h = checkpoints.iter().rev().filter(|h| h.page_list <= from + 1).find(|h| self.is_there(h, &mut looked))?.clone();
         let (sec, block) = (h.sec, h.block);
         let s = self.doc.sections.get(sec)?;
         self.resume_at(h);
@@ -1948,6 +2294,7 @@ impl<'a> Engine<'a> {
             let (x, y) = (self.x_col(), self.y);
             self.page_idx().body.cmds.push(Command::Line { x0: x, y0: y, x1: x + 144., y1: y, thickness: 0.5, color: 0, dash: Dash::Solid });
             self.y += 6.;
+            self.grid = 0.;
             for n in endnotes {
                 self.body(&n.blocks);
             }
@@ -1967,7 +2314,7 @@ impl<'a> Engine<'a> {
     fn close(&mut self, mut p: PageState, provisional: bool) -> Page {
         self.in_body = false;
         self.forget_areas();
-        let s = &self.doc.sections[p.sec];
+        let s = self.doc.shape(p.sec);
         self.closing = self.doc.shows_headings.then(|| (p.headings.clone(), p.earlier.clone()));
         let margin = s.margins(self.doc.mirrored, p.num);
         let w = s.width - margin[1] - margin[3];
@@ -2021,12 +2368,14 @@ impl<'a> Engine<'a> {
         let mut seen = std::collections::HashSet::new();
         d.balloons.light_sort_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap_or(std::cmp::Ordering::Equal));
         d.balloons.retain(|g| seen.insert(g.comment));
-        Page { width: s.width, height: s.height, margin, commands: d.cmds, below, texts: d.texts, links: d.links, comments: d.comments, balloons: d.balloons, objects: d.objects, tables: d.tables, notes: p.refs, head, number: p.num.clamp(0, u32::MAX as i64) as u32, label: number(p.num, &s.page_num_format) }
+        // Without pages there is no room under the last line.
+        let height = if self.doc.is_web() { web_height(p.bottom, &d) } else { s.height };
+        Page { width: s.width, height, margin, commands: d.cmds, below, texts: d.texts, links: d.links, comments: d.comments, balloons: d.balloons, objects: d.objects, tables: d.tables, notes: p.refs, head, number: p.num.clamp(0, u32::MAX as i64) as u32, label: number(p.num, &s.page_num_format) }
     }
 
     /// Header or footer. Most say the same in all the pages, and are laid out once.
     fn story(&mut self, z: &Arc<Vec<Block>>, sec: usize, left: f32, footer: bool, w: f32, background: &mut DrawList) -> (DrawList, f32) {
-        let s = &self.doc.sections[sec];
+        let s = self.doc.shape(sec);
         let k = (Arc::as_ptr(z) as usize, sec, footer, left.to_bits(), w.to_bits());
         if let Some(x) = self.stories.iter().find(|x| x.0 == k).map(|x| x.1.clone()) {
             #[cfg(debug_assertions)]
@@ -2065,13 +2414,17 @@ impl<'a> Engine<'a> {
         let blocks = if floating.is_empty() && framed.is_empty() { 0 } else { clean.len() };
         for i in 0..blocks {
             starts.push(y);
-            if y <= s.height {
+            if y <= s.height && !float_tables::floats(&clean[i]) {
                 self.room = s.height - y;
                 y += self.stack_up(&clean[i..i + 1], w).iter().map(|p| p.height).sum::<f32>();
             }
         }
         let mut yy = 0.;
+        if z.iter().any(float_tables::floats) {
+            self.paper = Some(self.paper_of(&clean, s, left, footer, w));
+        }
         self.room = s.height;
+        self.story = true;
         for p in self.stack_up(&clean, w) {
             d.put(p.d, 0., yy);
             yy += p.height;
@@ -2079,11 +2432,13 @@ impl<'a> Engine<'a> {
         let base = if footer { s.height - s.footer_dist - yy } else { s.header_dist };
         for (i, o, link, source) in floating {
             let Some(a) = &o.anchor else { continue };
+            self.varies |= matches!(a.h.0, RelativeTo::Inside | RelativeTo::Outside);
             let m = Frame {
                 page: [0., 0., s.width, s.height],
                 margin: [left, s.margin[0], w, s.height - s.margin[0] - s.margin[2]],
                 column: (left, w),
                 paragraph: base + starts[i],
+                odd: self.page_value.0 % 2 != 0,
             };
             let (x, y) = locate(&o, a, &m);
             let mut q = linked(self.object(&o.drawing, o.width, o.height), &o, &link);
@@ -2241,7 +2596,9 @@ fn border_room(p: &Paragraph, e: &Ends) -> (f32, f32) {
     (of(e.top), of(e.bottom) + shadow)
 }
 
-fn decorations(p: &Paragraph, o: &mut Vec<Command>, x: f32, y: f32, w: f32, h: f32, ends: Ends) {
+/// `part` is how tall what is above and under this piece is, if it is not drawn all at once.
+#[allow(clippy::too_many_arguments)]
+fn decorations(p: &Paragraph, o: &mut Vec<Command>, x: f32, y: f32, w: f32, h: f32, ends: Ends, part: (f32, f32)) {
     let pr = &p.prop;
     if pr.background.is_none() && pr.border_between.is_none() && pr.borders.iter().all(Option::is_none) {
         return;
@@ -2264,7 +2621,15 @@ fn decorations(p: &Paragraph, o: &mut Vec<Command>, x: f32, y: f32, w: f32, h: f
         }
     }
     if let Some(color) = pr.background {
-        o.push(Command::Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0, color });
+        o.push(match &pr.gradient {
+            Some(g) => {
+                let (above, below) = part;
+                let up = if above > 0. { above + e(p.prop.borders[0]) } else { 0. };
+                let down = if below > 0. { below + e(p.prop.borders[2]) } else { 0. };
+                crate::art::shade(g, [x0, y0, x1 - x0, y1 - y0], up, up + y1 - y0 + down)
+            }
+            None => Command::Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0, color },
+        });
     }
     let drawn = |b: Option<Side>| b.filter(|b| b.thickness > 0.);
     side(o, &drawn(ends.top), x0, y0, x1, y0);

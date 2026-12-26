@@ -136,6 +136,12 @@ fn a_group_and_apart_again() {
     e.insert_picture(&mut l, 0, (0, 0), PNG.to_vec(), None, "png", (30, 30)).unwrap();
     let was = (names(&l), boxes(&l));
     assert!(e.group_items(&mut l, 0, &[1, 1]).is_err());
+    // Two in one anchor, as in a damaged file: it is said, and nothing changes.
+    let (mut l2, before) = (l.clone(), l.sheets[0].objects.len());
+    let n = l2.sheets[0].objects[0].n;
+    std::sync::Arc::make_mut(&mut l2.sheets[0]).objects[1].n = n;
+    assert!(e.group_items(&mut l2, 0, &[0, 1]).is_err());
+    assert_eq!(l2.sheets[0].objects.len(), before);
     let k = e.group_items(&mut l, 0, &[3, 0, 1]).unwrap();
     assert_eq!((k, names(&l)), (1, "C G3".into()));
     assert_eq!(boxes(&l)[1], [0, 0, 190, 110]);
@@ -255,6 +261,23 @@ fn a_group_is_copied_with_its_charts() {
         }
     }
 }
+/// Several charts copied at once are each its own, also in the file.
+#[test]
+fn each_chart_copied_is_its_own() {
+    let (mut l, mut e) = workbook(&["1;2;3", "4;5;6"]);
+    for c in 0..3 {
+        e.insert_chart(&mut l, 0, Range { f0: 0, c0: c, f1: 1, c1: c }, 0).unwrap();
+    }
+    let read = |l: &Workbook| -> Vec<Vec<Option<f64>>> { l.sheets[0].charts().map(|g| g.1.series().flat_map(|s| s.values.clone()).collect()).collect() };
+    let items: Vec<Item> = (0..3).map(Item::Object).collect();
+    let (new, out) = e.duplicate_items(&mut l, 0, &items, (9., 9.)).unwrap();
+    assert_eq!((new.len(), out), (3, 0));
+    let shown = read(&l);
+    assert!(shown[..3] == shown[3..] && shown[0] != shown[1] && shown[1] != shown[2], "{shown:?}");
+    let b = e.bytes(&l).unwrap();
+    assert_eq!(ooxml::Package::from_bytes(b).unwrap().names().filter(|n| n.starts_with("xl/charts/chart")).count(), 6);
+    assert_eq!(read(&reread(&mut e, &l)), shown);
+}
 /// With hundreds of them it does not take hundreds of times as long.
 #[test]
 fn many_charts_of_a_group() {
@@ -278,6 +301,41 @@ fn many_charts_of_a_group() {
     assert_eq!((l.sheets[0].charts().count(), m.sheets[0].charts().count(), m.sheets.len()), (512, 256, 257));
     println!("{copied:?} {here:?} {there:?}");
     assert!(there.as_secs() < 12, "{copied:?} {here:?} {there:?}");
+}
+/// Frames that show the same chart are copied as one: its data goes once to where they go.
+#[test]
+fn many_frames_of_one_chart() {
+    let (mut l, mut e) = workbook(&["1;2", "3;4"]);
+    e.insert_shape(&mut l, 0, [10., 20., 80., 40.], &Shape::new("rect")).unwrap();
+    e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 1, c1: 0 }, 0).unwrap();
+    e.insert_chart(&mut l, 0, Range { f0: 0, c0: 1, f1: 1, c1: 1 }, 0).unwrap();
+    let mut items: Vec<Item> = vec![Item::Object(1)];
+    while items.len() < 256 {
+        items.extend(e.duplicate_items(&mut l, 0, &items, (9., 9.)).unwrap().0);
+    }
+    let all: Vec<usize> = (0..l.sheets[0].objects.len()).collect();
+    let g = e.group_items(&mut l, 0, &all).unwrap();
+    let rels = ooxml::parts::rels_path(&e.drawing(0).unwrap());
+    ooxml::parts::edit(&mut e.package, &rels, |a| {
+        for x in a.root.elems_mut().filter(|x| x.attr("Target").is_some_and(|t| t.contains("charts/chart") && !t.ends_with("/chart2.xml"))) {
+            x.set_attr("Target", "../charts/chart1.xml");
+        }
+        Ok(())
+    }).unwrap();
+    let t = testdir::CpuTimer::start();
+    let v = e.copy_items(&l, 0, &[Item::Object(g)]);
+    let (mut m, mut f) = workbook(&[""]);
+    f.paste_items(&mut m, 0, (0., 0.), &v, false, "Datos").unwrap();
+    let took = t.elapsed();
+    let shown = |m: &Workbook| -> Vec<Vec<Option<f64>>> { m.sheets[0].charts().map(|(_, g)| g.series().flat_map(|s| s.values.clone()).collect()).collect() };
+    let now = shown(&m);
+    assert_eq!((now.len(), m.sheets.len()), (257, 3));
+    assert_eq!(now.iter().filter(|v| **v == [Some(1.), Some(3.)]).count(), 256);
+    // Each frame has a part of its own, to be changed without the others.
+    let b = f.bytes(&m).unwrap();
+    assert_eq!(ooxml::Package::from_bytes(b).unwrap().names().filter(|n| n.starts_with("xl/charts/chart")).count(), 257);
+    assert_eq!(shown(&reread(&mut f, &m)), now);
+    assert!(took.as_secs_f32() < 4., "{took:?}");
 }
 /// What arrives may say anything of its charts.
 #[test]

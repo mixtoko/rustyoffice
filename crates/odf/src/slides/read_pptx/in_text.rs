@@ -50,6 +50,11 @@ impl<'b> Shapes<'b> {
         self.p.media.get(i).map(|m| m.origin.as_str())
     }
 
+    /// One of those pictures that is not in the package, as those of a pattern: it was made here.
+    pub fn made(&mut self, name: &str) -> Option<Vec<u8>> {
+        name.starts_with('\0').then(|| self.z.read(name))?
+    }
+
     pub fn warnings(&mut self) -> Vec<String> {
         std::mem::take(&mut self.p.warnings).into_iter().collect()
     }

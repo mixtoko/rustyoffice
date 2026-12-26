@@ -66,7 +66,40 @@ El libro de Excel no tiene hojas de cálculo que se puedan abrir.	O livro do Exc
 algunos nombres definidos no se pudieron traducir	alguns nomes definidos não puderam ser convertidos
 # Text documents
 este documento usa una variante de formato que aquí solo se puede ver	este documento usa uma variante de formato que aqui só se pode ver
-el documento está protegido contra cambios	o documento está protegido contra alterações
+Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en ODT.	Os efeitos das letras (brilho, sombra colorida, reflexo, contorno e gradiente) não são guardados em ODT.
+Los bordes y las tabulaciones de barra no se guardan en ODT.	Os contornos e as tabulações de barra não são guardados em ODT.
+Los bordes de raya y punto, triples, ondulados y con relieve se guardan en ODT como continuos, dobles o de rayas.	Os contornos de traço e ponto, triplos, ondulados e em relevo são guardados em ODT como contínuos, duplos ou tracejados.
+Las viñetas con imagen se guardan en ODT con un punto.	As marcas com imagem são guardadas em ODT com um ponto.
+Las sangrías que cambian de lado en las páginas pares se guardan en ODT como las de las impares.	Os avanços que mudam de lado nas páginas pares são guardados em ODT como os das ímpares.
+Las filas ocultas de las tablas se ven en ODT.	As linhas ocultas das tabelas veem-se em ODT.
+Las diagonales de las celdas no se guardan en ODT.	As diagonais das células não são guardadas em ODT.
+Las animaciones de las letras no se guardan en ODT.	As animações das letras não são guardadas em ODT.
+La numeración que pasa a cifras los niveles de encima se guarda en ODT con cada nivel a su manera.	A numeração que passa a algarismos os níveis de cima é guardada em ODT com cada nível à sua maneira.
+La numeración con un formato que ODT no tiene se guarda con cifras.	A numeração com um formato que o ODT não tem é guardada com algarismos.
+La dirección del texto de la sección no se guarda en ODT.	A direção do texto da secção não é guardada em ODT.
+La bandeja del papel no se guarda en ODT.	O tabuleiro do papel não é guardado em ODT.
+La alineación vertical de las letras en la línea no se guarda en ODT.	O alinhamento vertical das letras na linha não é guardado em ODT.
+El texto ajustado a un ancho se guarda en ODT con su ancho normal.	O texto ajustado a uma largura é guardado em ODT com a largura normal.
+El nombre del archivo con su ruta se guarda en ODT sin ella.	O nome do ficheiro com o seu caminho é guardado em ODT sem ele.
+En ODT la numeración de líneas es la misma en todo el documento: la de cada sección se guarda como la de la primera.	Em ODT a numeração de linhas é a mesma em todo o documento: a de cada secção é guardada como a da primeira.
+En RTF la protección del documento va sin su contraseña: cualquiera puede quitarla.	Em RTF a proteção do documento vai sem a palavra-passe: qualquer pessoa pode removê-la.
+En ODT la protección del documento va sin su contraseña: con otros programas cualquiera puede quitarla.	Em ODT a proteção do documento vai sem a palavra-passe: com outros programas qualquer pessoa pode removê-la.
+En ODT el documento no queda protegido: con otros programas cualquiera puede cambiarlo.	Em ODT o documento não fica protegido: com outros programas qualquer pessoa pode alterá-lo.
+Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT en todas.	Os contornos que só estão na primeira página de uma secção, ou em todas menos ela, são guardados em ODT em todas.
+los sonidos al hacer clic se pierden	os sons ao clicar perdem-se
+los párrafos distribuidos de lado a lado quedan justificados	os parágrafos distribuídos de lado a lado ficam justificados
+los degradados que no salen del centro cambian un poco	os gradientes que não saem do centro mudam um pouco
+las líneas y las letras en degradado quedan de un solo color	as linhas e as letras em gradiente ficam de uma só cor
+las líneas dobles o triples quedan sencillas	as linhas duplas ou triplas ficam simples
+la opción de no poner fecha, pie y número en las diapositivas de título nuevas se pierde	a opção de não pôr data, rodapé e número nos novos diapositivos de título perde-se
+el color del subrayado se pierde	a cor do sublinhado perde-se
+el color del lápiz de la presentación se pierde	a cor da caneta da apresentação perde-se
+el documento ya está protegido	o documento já está protegido
+el documento no está protegido	o documento não está protegido
+el documento está protegido: solo se pueden poner comentarios	o documento está protegido: só se podem pôr comentários
+el documento está protegido: solo admite cambios que queden registrados, y este no se registra	o documento está protegido: só admite alterações que fiquem registadas, e esta não se regista
+el documento está protegido: los cambios no se pueden aceptar ni rechazar hasta quitar la protección	o documento está protegido: as alterações não se podem aceitar nem rejeitar até remover a proteção
+el documento está protegido: es de solo lectura	o documento está protegido: é só de leitura
 no hay texto que editar	não há texto para editar
 el cursor no está en un texto que se pueda editar	o cursor não está num texto editável
 ese campo no se puede borrar aquí	esse campo não pode ser eliminado aqui
@@ -191,7 +224,6 @@ imagen externa no descargada	imagem externa não descarregada
 objeto incrustado no visible	objeto incorporado não mostrado
 forma antigua no visible	forma antiga não mostrada
 control de cambios mostrado como aceptado	controlo de alterações mostrado como aceite
-tabla flotante colocada en el texto	tabela flutuante colocada no texto
 no se pudo leer una cabecera o un pie	não foi possível ler um cabeçalho ou um rodapé
 las macros no se ejecutan; se conservan al guardar en este formato	as macros não são executadas; são mantidas ao guardar neste formato
 número no válido: {}	número inválido: {}
@@ -252,7 +284,6 @@ Una contraseña de protección de Excel no se puede guardar en ODS: la estructur
 Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Uma palavra-passe de proteção do Excel não pode ser guardada em ODS: a folha fica protegida sem palavra-passe.
 Algún nombre definido no se pudo traducir.	Algum nome definido não pôde ser convertido.
 Las hojas de gráfico y de macros no se guardan en ODS.	As folhas de gráfico e de macros não são guardadas em ODS.
-Los hilos de comentarios se guardan como notas simples.	Os fios de comentários são guardados como notas simples.
 Las tablas de Excel se guardan como rangos normales.	As tabelas do Excel são guardadas como intervalos normais.
 Las tablas de datos de Excel se guardan como valores.	As tabelas de dados do Excel são guardadas como valores.
 Algún formato condicional no se pudo guardar en ODS.	Alguma formatação condicional não pôde ser guardada em ODS.
@@ -500,7 +531,6 @@ No se ha llegado a una solución tras muchos intentos	Não se chegou a uma solu�
 No se ha encontrado ningún valor que dé ese resultado	Não se encontrou nenhum valor que dê esse resultado
 Escribe a dónde lleva el enlace	Escreva para onde leva a ligação
 Escribe la celda o el nombre al que lleva	Escreva a célula ou o nome para onde leva
-Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Só são admitidas ligações web (http, https), de e-mail (mailto) ou a um sítio do livro (#Folha!A1)
 Un CSV no guarda enlaces: guárdalo como Excel	Um CSV não guarda ligações: guarde-o como Excel
 Escribe un nombre	Escreva um nome
 Un nombre admite como mucho 255 caracteres	Um nome admite no máximo 255 carateres
@@ -587,7 +617,6 @@ En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	N
 Son demasiadas de una vez	São demasiadas de uma vez
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	A folha está protegida: há células bloqueadas no que seria eliminado
 No cabe en la hoja	Não cabe na folha
-Quita antes el filtro: con columnas filtradas no se pueden insertar ni eliminar columnas dentro	Retire primeiro o filtro: com colunas filtradas não se podem inserir nem eliminar colunas no meio
 El nombre de la hoja debe tener entre 1 y 31 caracteres	O nome da folha deve ter entre 1 e 31 carateres
 El nombre de la hoja no puede llevar [ ] : * ? / \\ ni apóstrofos en los extremos	O nome da folha não pode conter [ ] : * ? / \\ nem ter apóstrofos nos extremos
 Ya hay una hoja con ese nombre	Já existe uma folha com esse nome
@@ -639,7 +668,6 @@ esta tabla no tiene celdas	esta tabela não tem células
 la tabla sería demasiado grande	a tabela ficaria demasiado grande
 no existe esa celda	essa célula não existe
 la diapositiva ya tiene demasiados comentarios	o diapositivo já tem demasiados comentários
-los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	os comentários deste diapositivo são conversas do PowerPoint: aqui só podem ser lidos
 ese recorte no vale	esse recorte não é válido
 esto no se puede cambiar en lo elegido	isto não pode ser alterado na seleção
 elige antes una forma con texto	selecione primeiro uma forma com texto
@@ -783,7 +811,6 @@ Las fórmulas tienen que estar en la primera columna	As fórmulas têm de estar 
 Las fórmulas tienen que estar en la primera fila	As fórmulas têm de estar na primeira linha
 No hay operaciones múltiples en esas celdas	Não há operações múltiplas nessas células
 Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	Um CSV não guarda operações múltiplas: guarde-o como Excel ou ODS
-Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Há outra coluna com um filtro especial (por data, acima da média…) que aqui não se sabe aplicar
 Debajo de los títulos de los criterios tiene que haber condiciones	Por baixo dos títulos dos critérios tem de haver condições
 La copia no puede caer encima de los datos	A cópia não pode cair em cima dos dados
 Los títulos de los criterios tienen que ser los de los datos	Os títulos dos critérios têm de ser os dos dados
@@ -837,7 +864,6 @@ ya hay una sección con ese nombre	já existe uma secção com esse nome
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	uma quebra de secção não cabe dentro de uma secção com nome: ponha-a antes ou depois
 lo que hay en las secciones ocultas no se guarda	o conteúdo das secções ocultas não é guardado
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	As secções ligadas a outro ficheiro são guardadas com o seu conteúdo, sem a ligação.
-Las secciones que se ocultan con una condición se quedan como están ahora.	As secções que se ocultam com uma condição ficam como estão agora.
 Las notas que se numeran por capítulo se cuentan por sección.	As notas numeradas por capítulo contam-se por secção.
 no es un estilo de Fontwork	não é um estilo de Fontwork
 esta forma no tiene texto	esta forma não tem texto
@@ -906,6 +932,7 @@ Hay fórmulas que no se han podido calcular	Há fórmulas que não foi possível
 La hoja no tiene comentarios	A folha não tem comentários
 No hay títulos que sirvan de nombre	Não há títulos que sirvam de nome
 Selecciona los datos junto con sus títulos	Selecione os dados juntamente com os seus títulos
+Los dibujos de las hojas ocupan demasiado para copiarlos	Os desenhos das folhas ocupam demasiado espaço para os copiar
 Son demasiados comentarios de una vez	São demasiados comentários de uma vez
 Son demasiados nombres de una vez	São demasiados nomes de uma vez
 Esa hoja no se ha podido leer entera	Não foi possível ler essa folha por completo
@@ -1061,6 +1088,7 @@ Las tablas con texto alrededor se guardan en su sitio del texto, sin él alreded
 Los cambios de formato registrados se guardan ya aceptados.	As alterações de formatação registadas são guardadas já aceites.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Os campos que o formato não tem são guardados como o texto que mostram.
 Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	As fórmulas que o LibreOffice não tem são guardadas em ODT como o seu resultado.
+Las referencias a notas que no existen se guardan en ODT como texto.	As referências a notas que não existem são guardadas em ODT como texto.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	As fórmulas que não estão sozinhas numa célula são guardadas em ODT como o seu resultado.
 El espacio entre las celdas de una tabla no se guarda en RTF.	O espaço entre as células de uma tabela não é guardado em RTF.
 algunas transiciones se cambian por un fundido	algumas transições são trocadas por um esbatimento
@@ -1288,3 +1316,114 @@ Son demasiados datos para una previsión	São demasiados dados para uma previsã
 aquí no hay ningún campo	não há nenhum campo aqui
 escribe el código del campo	escreva o código do campo
 el cursor no está en una lista	o cursor não está numa lista
+En las vistas personalizadas, los filtros por color no se guardan en ODS.	Nas vistas personalizadas, os filtros por cor não são guardados em ODS.
+Escribe un nombre para la vista	Escreva um nome para a vista
+Ese nombre no vale para una vista	Esse nome não é válido para uma vista
+Hay demasiadas filas o columnas ocultas sueltas para guardarlas en una vista	Há demasiadas linhas ou colunas ocultas soltas para as guardar numa vista
+No existe esa vista	Essa vista não existe
+Ya hay demasiadas vistas	Já há demasiadas vistas
+la altura de la cuadrícula va de 1 a 1584 puntos	a altura da grelha vai de 1 a 1584 pontos
+La transparencia de las letras solo la leen de un RTF los programas de RustyOffice.	Só os programas do RustyOffice leem a transparência das letras de um RTF.
+la presentación ha cambiado: compárala otra vez	a apresentação mudou: compare-a outra vez
+No existe esa tabla dinámica	Essa tabela dinâmica não existe
+Algunos formatos de la tabla dinámica eran de campos que ya no están donde estaban, y se han quitado	Alguns formatos da tabela dinâmica eram de campos que já não estão onde estavam e foram removidos
+Otro campo de la tabla dinámica ya se llama así	Outro campo da tabela dinâmica já tem esse nome
+Otro elemento del campo ya se llama así	Outro item do campo já tem esse nome
+La última línea centrada de un párrafo justificado no se guarda en RTF.	A última linha centrada de um parágrafo justificado não é guardada em RTF.
+la tabla no puede ir ahí	a tabela não pode ficar aí
+El XML no tiene datos que traer	O XML não tem dados para importar
+El XML trae declaraciones propias (DOCTYPE): por seguridad no se lee	O XML traz declarações próprias (DOCTYPE): por segurança não é lido
+El archivo tiene una codificación que RustyCalc no sabe leer: guárdalo antes en UTF-8	O ficheiro tem uma codificação que o RustyCalc não sabe ler: guarde-o antes em UTF-8
+El archivo ya no tiene esa tabla	O ficheiro já não tem essa tabela
+El archivo ya no tiene esos elementos	O ficheiro já não tem esses elementos
+La página no tiene ninguna tabla	A página não tem nenhuma tabela
+La tabla está vacía	A tabela está vazia
+El libro ha cambiado mientras se leía	O livro mudou enquanto era lido
+La ruta del archivo es demasiado larga	O caminho do ficheiro é demasiado longo
+no hay nada que fragmentar: las formas no se tocan	não há nada para fragmentar: as formas não se tocam
+no hay nada que fragmentar: las formas tienen que ser cerradas	não há nada para fragmentar: as formas têm de ser fechadas
+elige dos formas	selecione duas formas
+tienen que ser dos formas cerradas o dos líneas	têm de ser duas formas fechadas ou duas linhas
+ese ángulo no vale	esse ângulo não é válido
+solo se pueden inclinar formas, no imágenes ni tablas	só é possível inclinar formas, não imagens nem tabelas
+Escribe las celdas que se verán, como A1:D8	Escreva as células a mostrar, como A1:D8
+Son demasiadas celdas para una imagen	São demasiadas células para uma imagem
+las imágenes vinculadas a celdas se guardan como imágenes, que ya no cambian con ellas	as imagens ligadas a células são guardadas como imagens, que já não mudam com elas
+Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Os dados importados de outros ficheiros são guardados em ODS sem dizer de onde vêm: não poderão ser atualizados.
+Sin cuadrícula	Sem grelha
+Cuadrícula completa	Grelha completa
+Área de datos gris	Área de dados cinzenta
+Fondo gris	Fundo cinzento
+Fondo del color principal	Fundo da cor principal
+Fondo de color intenso	Fundo de cor intensa
+Fondo oscuro	Fundo escuro
+Colores del documento	Cores do documento
+Colores alternos	Cores alternadas
+Colores alternos al revés	Cores alternadas ao contrário
+Colores al revés	Cores ao contrário
+Tonos del color 1	Tons da cor 1
+Tonos del color 2	Tons da cor 2
+Tonos del color 3	Tons da cor 3
+Tonos del color 4	Tons da cor 4
+Tonos del color 5	Tons da cor 5
+Tonos del color 6	Tons da cor 6
+ahí no hay ninguna guía fonética	não há nenhum guia fonético aí
+ahí no se puede poner una guía fonética	não é possível colocar um guia fonético aí
+con una guía para cada letra hacen falta tantas como letras, separadas por espacios: {} para {}	com um guia para cada letra são precisos tantos quantas as letras, separados por espaços: {} para {}
+el tamaño de la guía va de 1 a 200 puntos	o tamanho do guia vai de 1 a 200 pontos
+es demasiado texto para una guía fonética	é demasiado texto para um guia fonético
+escribe la guía fonética	escreva o guia fonético
+la guía fonética tiene que ir sobre un texto seguido, sin una parte de un enlace, de un campo o de un cambio	o guia fonético tem de ficar sobre um texto contínuo, sem uma parte de uma ligação, de um campo ou de uma alteração
+selecciona una palabra o unas letras de un párrafo para ponerles una guía fonética	selecione uma palavra ou algumas letras de um parágrafo para lhes pôr um guia fonético
+una guía fonética solo va sobre texto	um guia fonético só fica sobre texto
+Las guías fonéticas que van debajo del texto se ponen encima.	Os guias fonéticos que ficam por baixo do texto são colocados por cima.
+se ha cancelado	foi cancelado
+quien no conozca las imágenes vinculadas a celdas verá algunas como estaban antes	quem não conheça as imagens ligadas a células verá algumas como estavam antes
+faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	faltam dados do CSV que não cabem numa folha: o ficheiro continua como estava
+Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Há dados trazidos de outros ficheiros de um modo que aqui não se sabe atualizar: ficam os seus valores.
+El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	O livro já tem mil origens de dados: deixe de atualizar alguma, ou traga os dados sem guardar de onde vêm
+Diseño personalizado	Esquema personalizado
+ese patrón ya tiene demasiados diseños	esse modelo global já tem demasiados esquemas
+eso va en los diseños, no en el patrón	isso vai nos esquemas, não no modelo global
+no existe ese marcador	esse marcador não existe
+ya lo tiene	já o tem
+ya tiene demasiados marcadores	já tem demasiados marcadores
+Cada grupo tiene que ser de una columna distinta	Cada grupo tem de ser de uma coluna diferente
+Para contar, elige una columna que no agrupe a otro nivel	Para contar, escolha uma coluna que não agrupe outro nível
+Son demasiados grupos, unos dentro de otros	São demasiados grupos, uns dentro dos outros
+los diseños propios que no usa ninguna diapositiva no se guardan en ODP	os esquemas próprios que nenhum diapositivo usa não são guardados em ODP
+Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Outra coluna tem um filtro especial (por ícone…) que aqui não se pode aplicar
+Esa hoja ya no existe	Essa folha já não existe
+Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Os filtros como «este mês» ou «acima da média» são guardados em ODS com as datas ou a média de agora.
+Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	Os filtros por um mês ou um trimestre de qualquer ano não são guardados em ODS: as linhas continuam ocultas.
+Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO.	As caixas de verificação das células são guardadas em ODS como VERDADEIRO ou FALSO.
+Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.	As imagens que são o conteúdo de uma célula são guardadas em ODS por cima dela.
+No hay casillas	Não há caixas de verificação
+Un CSV no guarda casillas: guárdalo como Excel	Um CSV não guarda caixas de verificação: guarde-o como Excel
+casillas no válidas	caixas de verificação inválidas
+Escribe un rango, como A1:C10	Escreva um intervalo, como A1:C10
+Ese nombre no vale	Esse nome não é válido
+Son demasiados rangos	São demasiados intervalos
+Ya hay un rango con ese nombre	Já existe um intervalo com esse nome
+Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Só são admitidas ligações web (http, https), de e-mail (mailto), para um ficheiro ou para um local do livro (#Folha!A1)
+Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Demasiados intervalos desta célula têm palavra-passe: não foram todos experimentados
+Esa celda ya tiene un comentario	Essa célula já tem um comentário
+Escribe algo en el comentario	Escreva algo no comentário
+Ese comentario ya tiene demasiadas respuestas	Esse comentário já tem demasiadas respostas
+las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	as respostas aos comentários são guardadas como comentários separados, um a seguir ao outro
+los comentarios de esta diapositiva no admiten respuestas	os comentários deste diapositivo não admitem respostas
+ese comentario no se puede resolver	esse comentário não pode ser resolvido
+ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	esse comentário pertence a um objeto ou texto do diapositivo: não pode ser movido
+alguna imagen recortada que rellena una forma se ve entera	alguma imagem recortada que preenche uma forma vê-se inteira
+esa sección pasa de una página a otra distinta: no se puede cambiar entera	essa secção passa de uma página para outra diferente: não se pode mudar inteira
+de esto no se puede sacar un estilo	não é possível criar um estilo a partir disto
+ese estilo ya no está	esse estilo já não existe
+ese nombre no vale para un estilo	esse nome não serve para um estilo
+los estilos de objeto solo los ve RustyOffice: en otros programas las formas conservan su aspecto, pero no el estilo	só o RustyOffice vê os estilos de objeto: noutros programas as formas mantêm o aspeto, mas não o estilo
+no caben más estilos	não cabem mais estilos
+un estilo no puede llevar una imagen de relleno	um estilo não pode ter uma imagem de preenchimento
+los sonidos de las acciones al hacer clic no se guardan en ODP	os sons das ações ao clicar não são guardados em ODP
+los márgenes no dejan sitio en la página	as margens não deixam espaço na página
+lo copiado es demasiado grande para conservar su formato	o que foi copiado é demasiado grande para manter a sua formatação
+el documento está protegido: solo se puede cambiar lo que está marcado	o documento está protegido: só se pode alterar o que está marcado
+Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	As zonas editáveis de um documento protegido não são guardadas em ODT: fica todo protegido.

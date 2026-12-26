@@ -114,6 +114,21 @@ fn writer_lines_cursor_and_words() {
     assert!(h[0].children().next().unwrap().value().unwrap_or_default().starts_with("Hola mundo"));
 }
 
+/// It said it was the style of the paragraph.
+#[test]
+fn the_box_of_the_cell_styles_says_whose_they_are() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    crate::a11y::set_on(true);
+    b.app.paint(&mut vec![0; 1400 * 700], 1400, 700, 1.);
+    let t = Tree::new(b.app.access_tree(), true);
+    let state = t.state();
+    let mut v = vec![];
+    every(state.root(), &mut v);
+    let names: Vec<String> = v.iter().map(label).filter(|n| n.starts_with("Estilo")).collect();
+    assert_eq!(names, ["Estilo de la celda: Predeterminado"]);
+}
+
 #[test]
 fn calc_announces_the_active_cell() {
     let mut b = Bench::new();
@@ -330,4 +345,21 @@ fn the_guide_is_read() {
         assert!(said.iter().any(|x| x.starts_with(w)), "{w}: {said:?}");
     }
     crate::a11y::set_on(false);
+}
+
+/// What covers the window under a dialog is not told as one more control of it.
+#[test]
+fn a_backdrop_is_not_a_control() {
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.paint();
+    b.app.make(Action::Common(super::super::common::Op::Preferences));
+    let t = tree(&mut b);
+    let mut all = vec![];
+    every(t.state().root(), &mut all);
+    let tabs = all.iter().filter(|n| n.role() == Role::RadioButton && label(n) == "General").count();
+    assert_eq!(tabs, 1);
+    // Nothing that can be pressed is called as all the texts together.
+    let long: Vec<String> = all.iter().filter(|n| matches!(n.role(), Role::RadioButton | Role::CheckBox | Role::Button)).map(label).filter(|l| l.contains("Escritura") && l.contains("Aceptar")).collect();
+    assert!(long.is_empty(), "{long:?}");
 }

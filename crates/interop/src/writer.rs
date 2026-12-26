@@ -4,6 +4,7 @@ use document::edit::forms::{FormKind, FormValue};
 use document::edit::*;
 use document::*;
 
+use ooxml::font_features::Group;
 type R = Result<(), String>;
 type Feature = (&'static str, &'static [(&'static str, usize)], &'static [&'static str], fn(&mut Editor) -> R);
 
@@ -93,6 +94,33 @@ const FEATURES: &[Feature] = &[
         let s = line(e, "Uno<dos>&\"tres\" 'x' ]]> 👩‍👩‍👧 שלום\tfin")?;
         e.paste_text(s, "pegado\u{1}\u{b}\u{c}\u{1f}\u{fffe}\u{0}aquí\r\notra   línea").map(drop)
     }),
+    ("letters-beyond", &[("Carlito:", 1), ("loext:opacity=\"60%\"", 1), ("style:text-rotation-angle=\"90\"", 1), ("style:text-rotation-angle=\"270\"", 1)], &["1234", "transparentes", "arriba", "abajo"], |e| {
+        let mut s = line(e, "")?;
+        for (t, f) in [
+            ("1234 fi", vec![CharFormat::Font("Carlito".into()), CharFormat::Features(Group::Figures, "onum".into()), CharFormat::Features(Group::Other, "smcp".into())]),
+            ("transparentes", vec![CharFormat::Color(Some(0xCC0000)), CharFormat::Opacity(60, None), CharFormat::Underline(true)]),
+            ("arriba", vec![CharFormat::Turn(90, false)]),
+            ("abajo", vec![CharFormat::Turn(270, true)]),
+        ] {
+            s = e.write(s, t, &f)?;
+            s = e.write(s, " ", &[CharFormat::Clear])?;
+        }
+        Ok(())
+    }),
+    ("line-grid", &[("style:layout-grid-mode=\"line\"", 1), ("style:snap-to-layout-grid=\"false\"", 1)], &["rejilla"], |e| {
+        let s = line(e, "En la rejilla")?;
+        let was = PageSetup::from_section(&e.doc.sections[0]);
+        e.page_format(s, &PageSetup { grid: 20., ..was })?;
+        let s = line(e, "Fuera de ella")?;
+        e.paragraph_format(s, &ParaChange { no_grid: Some(true), ..Default::default() }, None).map(drop)
+    }),
+    ("last-line", &[("fo:text-align-last=\"justify\"", 1), ("fo:text-align-last=\"center\"", 1)], &["hasta el final", "en el centro"], |e| {
+        for (t, a) in [("hasta el final", Align::JustifiedAll), ("en el centro", Align::JustifiedCenter)] {
+            let s = line(e, &format!("{}{t}", "Un párrafo de más de una línea, con palabras de sobra para llenarla de lado a lado, ".repeat(2)))?;
+            e.paragraphs_with(s, &ParaFormat::Align(a))?;
+        }
+        Ok(())
+    }),
     ("paragraph", &[("fo:text-align=\"center\"", 1), ("fo:break-before=\"page\"", 1), ("fo:keep-with-next=\"always\"", 1), ("style:tab-stop ", 1)], &["centrado", "marco"], |e| {
         let s = line(e, "centrado")?;
         e.paragraphs_with(s, &ParaFormat::Align(Align::Center))?;
@@ -157,9 +185,16 @@ const FEATURES: &[Feature] = &[
         let props = CellProps { shading: Some(Some(0xDDEEFF)), vertical: Some(Vertical::Center), header: Some(true), cant_split: Some(true), borders: None };
         e.cell_props(s, &props)?;
         e.cell_borders(s, Sides { top: true, bottom: true, left: true, right: true, rows: true, columns: true }, Some(CellLine { kind: LineKind::Double, width: 1.5, color: 0xAA0000 }))?;
-        e.set_table_props(s, &TableProps { width: Some(300.), share: None, align: Align::Center, indent: 0., header: 1, rows_split: false, whole: false, with_next: false })?;
+        e.set_table_props(s, &TableProps { width: Some(300.), share: None, align: Align::Center, indent: 0., header: 1, rows_split: false, whole: false, with_next: false, float: None })?;
         e.set_rows_height(s, false, Some((30., true)))?;
         Ok(())
+    }),
+    ("table-with-its-own-place", &[("<table:table ", 1), ("<draw:frame ", 1), ("style:wrap=\"parallel\"", 1)], &["celda3", "alrededor"], |e| {
+        let s = table(e, 2, 2)?;
+        let place = typography::TableFloat { h: (RelativeTo::Margin, Place::Offset(120.)), v: (RelativeTo::Text, Place::Offset(20.)), distance: [0., 7., 0., 7.], overlap: true };
+        let was = e.table_props(s.1.p).ok_or("no hay tabla")?;
+        e.set_table_props(s, &TableProps { width: Some(150.), share: None, float: Some(place), ..was })?;
+        line(e, &"El texto va alrededor de la tabla. ".repeat(12)).map(drop)
     }),
     ("tables", &[("<table:table ", 3), ("table:number-rows-spanned=\"3\"", 1), ("table:number-columns-spanned=\"4\"", 1)], &["celda19", "Tabla", "Primera tabla", "dentro3"], |e| {
         // A title over the whole width, a group down several rows and a table inside of a cell.
@@ -384,7 +419,7 @@ const FEATURES: &[Feature] = &[
     }),
     ("page", &[("fo:page-width=\"1", 1), ("style:num-format=\"i\"", 1), ("#deeaf6", 1)], &["Papel"], |e| {
         let s = line(e, "Papel")?;
-        let d = PageSetup { width: 420., height: 595., margin: [50., 40., 50., 60.], gutter: 0., header_dist: 20., footer_dist: 20., page_num_format: "lowerRoman".into(), page_num_start: Some(4), vertical: Vertical::Top };
+        let d = PageSetup { grid: 0., width: 420., height: 595., margin: [50., 40., 50., 60.], gutter: 0., header_dist: 20., footer_dist: 20., page_num_format: "lowerRoman".into(), page_num_start: Some(4), vertical: Vertical::Top };
         e.page_format(s, &d)?;
         e.page_borders(s, Some(Side { thickness: 2., color: 0x0000AA, style: BorderStyle::Double, space: 10. }))?;
         e.page_color(s, Some(0xDEEAF6))?;
@@ -437,9 +472,9 @@ const FEATURES: &[Feature] = &[
     }),
     ("named-section", &[("<text:section ", 2), ("text:protected=\"true\"", 1)], &["protegido"], |e| {
         let s = line(e, "Texto protegido")?;
-        e.insert_named_section(s, &NamedSection { name: "Legal & más".into(), hidden: false, protected: true, key: None, look: None })?;
+        e.insert_named_section(s, &NamedSection { name: "Legal & más".into(), hidden: false, protected: true, ..Default::default() })?;
         let s = line(e, "Texto escondido")?;
-        e.insert_named_section(s, &NamedSection { name: "Oculta".into(), hidden: true, protected: false, key: None, look: None }).map(drop)
+        e.insert_named_section(s, &NamedSection { name: "Oculta".into(), hidden: true, protected: false, ..Default::default() }).map(drop)
     }),
     ("forms", &[("<loext:content-control |<field:fieldmark|<form:", 4)], &["Ana", "Dos"], |e| {
         let list = |free| FormKind::List { items: vec!["Uno".into(), "Dos".into()], free };

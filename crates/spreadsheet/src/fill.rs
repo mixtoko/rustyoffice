@@ -1,9 +1,10 @@
 //! Fill handle helpers: the lists that continue (weekdays and months, in Spanish and English,
 //! full and short, and the other languages of the program), which also serve as custom sort orders, and filling by copying.
-use crate::edit::Editor;
+use crate::edit::{Content, Editor};
 use crate::eval::Value;
 use crate::edit::MAX_CELLS;
 use ooxml::format;
+use std::collections::HashMap;
 use crate::{functions, Workbook, Range};
 
 /// Lists that the fill handle continues and that sorting can follow.
@@ -97,9 +98,14 @@ pub fn find(text: &str, only: Option<usize>) -> Option<(usize, usize)> {
 }
 /// The lists, those of the user first and then those of the language in use: "abril" goes on differently in each one.
 fn order() -> Vec<usize> {
+    let own = spoken();
+    let user = self::own().map_or(0, |v| v.len());
+    (LISTS.len()..LISTS.len() + user).chain(own.clone()).chain((0..LISTS.len()).filter(move |i| !own.contains(i))).collect()
+}
+/// Those of the language in use.
+fn spoken() -> std::ops::Range<usize> {
     use ooxml::regional::Language::*;
-    let c = ooxml::regional::current();
-    let own = match c.language {
+    match ooxml::regional::current().language {
         Es => 0..4,
         En => 4..8,
         Fr => 8..10,
@@ -111,9 +117,48 @@ fn order() -> Vec<usize> {
         Eu => 21..23,
         Nl => 23..25,
         Pl => 25..27,
-    };
-    let user = self::own().map_or(0, |v| v.len());
-    (LISTS.len()..LISTS.len() + user).chain(own.clone()).chain((0..LISTS.len()).filter(move |i| !own.contains(i))).collect()
+    }
+}
+
+/// The lists of the program each word is in, and its place there.
+static WORDS: std::sync::LazyLock<HashMap<&'static str, Vec<(usize, u32)>>> = std::sync::LazyLock::new(|| {
+    let mut m: HashMap<&'static str, Vec<(usize, u32)>> = HashMap::new();
+    for (i, l) in LISTS.iter().enumerate() {
+        l.iter().enumerate().for_each(|(k, w)| m.entry(w).or_default().push((i, k as u32)));
+    }
+    m
+});
+/// Where each text is in the list that most of them are of, or nothing if there is none. Of the
+/// lists of other languages, only one where all of them are.
+pub(crate) fn places(texts: &[Option<&str>]) -> Option<Vec<Option<u32>>> {
+    let own = own();
+    let mine: HashMap<&str, Vec<(usize, u32)>> = own.iter().flat_map(|v| v.iter().enumerate()).fold(HashMap::new(), |mut m, (i, l)| {
+        l.iter().enumerate().for_each(|(k, w)| m.entry(w.1.as_str()).or_default().push((LISTS.len() + i, k as u32)));
+        m
+    });
+    // No word is longer, in bytes and in lower case.
+    let most = own.iter().flat_map(|v| v.iter().flatten()).map(|w| w.1.len()).max().unwrap_or(0).max(16);
+    let mut count = vec![0usize; LISTS.len() + own.as_ref().map_or(0, |v| v.len())];
+    let all = texts.iter().flatten().count();
+    let of: Vec<Vec<(usize, u32)>> = texts
+        .iter()
+        .map(|t| {
+            let Some(t) = t.map(str::trim).filter(|t| !t.is_empty() && t.len() <= most * 2) else { return vec![] };
+            let t = t.to_lowercase();
+            let v: Vec<_> = WORDS.get(&*t).into_iter().chain(mine.get(&*t)).flatten().copied().collect();
+            v.iter().for_each(|x| count[x.0] += 1);
+            v
+        })
+        .collect();
+    let near = own.as_ref().map_or(0, |v| v.len()) + spoken().len();
+    let mut best: Option<usize> = None;
+    for (n, i) in order().into_iter().enumerate() {
+        if count[i] > best.map_or(0, |b| count[b]) && (n < near || count[i] == all && all > 1) {
+            best = Some(i);
+        }
+    }
+    let best = best?;
+    Some(of.into_iter().map(|v| v.into_iter().find(|x| x.0 == best).map(|x| x.1)).collect())
 }
 
 /// Writes `word` with the capitalisation of `like`.
@@ -205,6 +250,58 @@ impl Counted {
     pub(crate) fn at(&self, d: i64) -> Option<String> {
         let n = self.first + self.step * d;
         (n >= 0).then(|| format!("{}{n:0w$}{}", self.before, self.after, w = self.width))
+    }
+}
+/// How the cells of a column, or of a row, go on.
+pub(crate) enum Line {
+    Months(Months),
+    /// The first number and what it grows.
+    Step(f64, f64),
+    Named(Series),
+    Counted(Counted),
+    /// They are repeated, their formulas moved.
+    Again,
+}
+impl Line {
+    /// The one of those cells, with their styles.
+    pub(crate) fn of(l: &Workbook, origin: &[(Content, u16)]) -> Line {
+        let nums: Vec<f64> = origin.iter().map_while(|o| if let (Value::Num(x), None) = (&o.0.value, &o.0.formula) { Some(*x) } else { None }).collect();
+        let Some(format) = origin.first().map(|o| l.styles.format(o.1)) else { return Line::Again };
+        if nums.len() == origin.len() {
+            if let Some(m) = format.is_date().then(|| Months::of(&nums, format.is_month(), l.f1904)).flatten() {
+                return Line::Months(m);
+            }
+            // Two or more numbers set the step; a single date advances one day.
+            let step = match nums[..] {
+                [_] => format.is_date().then_some(if format.is_time() { 1. / 24. } else { 1. }),
+                _ => {
+                    let d = (nums[nums.len() - 1] - nums[0]) / (nums.len() - 1) as f64;
+                    nums.windows(2).all(|w| ((w[1] - w[0]) - d).abs() <= 1e-9 * d.abs().max(1.)).then_some(d)
+                }
+            };
+            return step.map_or(Line::Again, |d| Line::Step(nums[0], d));
+        }
+        if origin.iter().any(|o| o.0.formula.is_some()) {
+            return Line::Again;
+        }
+        let texts: Vec<Option<&str>> = origin.iter().map(|o| if let Value::Txt(t) = &o.0.value { Some(t.as_str()) } else { None }).collect();
+        // «Factura 7» continues with «Factura 8».
+        Series::of(&texts).map(Line::Named).or_else(|| Counted::of(&texts).map(Line::Counted)).unwrap_or(Line::Again)
+    }
+    /// What goes `d` cells away from the first. `None`: the same as in the one it repeats.
+    pub(crate) fn at(&self, d: i64) -> Option<Value> {
+        match self {
+            Line::Months(m) => m.at(d).map(Value::Num),
+            Line::Step(first, step) => {
+                let x = first + step * d as f64;
+                // The digits that are seen of a number: with fewer, 11:00 would be 10:59.
+                let whole = x.fract() == 0. && x.abs() < 1e15;
+                Some(Value::Num(if whole { x } else { format!("{x:.14e}").parse().unwrap_or(x) }))
+            }
+            Line::Named(s) => Some(Value::Txt(s.at(d))),
+            Line::Counted(t) => t.at(d).map(Value::Txt),
+            Line::Again => None,
+        }
     }
 }
 /// Dates that go from month to month: the same day of each one, or its last.

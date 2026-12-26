@@ -46,6 +46,17 @@ fn style_names() -> Vec<String> {
     }
     v
 }
+/// The name of one, as the list says it; the file's own if it is not one of them.
+pub(super) fn shown_style(s: &str) -> String {
+    let Some(mut i) = style_place(Some(s)).checked_sub(1) else { return s.into() };
+    for (k, (_, n)) in table_styles::FAMILIES.iter().enumerate() {
+        if i < *n as usize {
+            return format!("{} {}", crate::lang::tr(FAMILY_NAMES[k]), i + 1);
+        }
+        i -= *n as usize;
+    }
+    s.into()
+}
 fn style_place(s: Option<&str>) -> usize {
     s.and_then(table_styles::index).map_or(0, |i| i + 1)
 }
@@ -219,10 +230,12 @@ impl App {
         }
         let Some(h) = v.sheet() else { return };
         let r = if (r.f0, r.c0) == (r.f1, r.c1) { sheet::whole_block(&h, f, c) } else { r };
+        // Of a whole sheet, or of whole columns, what has something.
+        let r = if r.f1 + 1 == ::spreadsheet::MAX_ROWS || r.c1 + 1 == ::spreadsheet::MAX_COLS { h.in_use(r) } else { r };
         let text = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| !matches!(x.kind, ::spreadsheet::Kind::Num | ::spreadsheet::Kind::Blank));
         let header = r.f1 > r.f0 && (r.c0..=r.c1).all(|c| text(r.f0, c));
         let style = style_place(Some(table_styles::DEFAULT));
-        self.open_dialog(Box::new(NewTable { header, style }), vec![(RANGE, r.a1())], RANGE);
+        self.open_dialog(Box::new(NewTable { header, style }), vec![(RANGE, ::spreadsheet::r1c1::cells(r))], RANGE);
     }
     /// Table Design of the table under the cursor.
     pub(super) fn open_table_design(&mut self) {
@@ -237,8 +250,31 @@ impl App {
         let j = (c - t.range.c0) as usize;
         let column = Some((j, t.columns[j].clone(), total_place(&t.totals_row[j])));
         let d = Design { sheet: i, table: k, settings: TableSettings::of(t), style: style_place(t.style.as_deref()), column, range: t.range };
-        let fields = vec![(NAME, t.name.clone()), (RANGE, t.range.a1())];
+        let fields = vec![(NAME, t.name.clone()), (RANGE, ::spreadsheet::r1c1::cells(t.range))];
         self.open_dialog(Box::new(d), fields, NAME);
+    }
+    /// The style of the table under the cursor and its parts, in the order of the ribbon.
+    pub(super) fn sheet_table_look(&mut self) -> Option<(String, [bool; 6])> {
+        let (i, _, (f, c)) = self.active()?;
+        let t = self.sheet_view()?.workbook.table_at(i, f, c)?.1;
+        Some((t.style.clone().unwrap_or_default(), [t.header, t.totals, t.first_column, t.last_column, t.banded_rows, t.banded_columns]))
+    }
+    /// Another style for it, or the same with other parts.
+    pub(super) fn set_sheet_table_look(&mut self, style: Option<String>, [header, totals, first, last, rows, cols]: [bool; 6]) {
+        if !self.can_edit() || !self.confirm_cell(0, 0) {
+            return;
+        }
+        let Some((i, _, (f, c))) = self.active() else { return };
+        let Some((k, mut s)) = self.sheet_view().and_then(|v| v.workbook.table_at(i, f, c).map(|(k, t)| (k, TableSettings::of(t)))) else { return };
+        // The buttons are in the header: they go and come back with it.
+        if header != s.header {
+            s.filter_buttons = header;
+        }
+        (s.header, s.totals, s.first_column, s.last_column, s.banded_rows, s.banded_columns) = (header, totals, first, last, rows, cols);
+        if style.is_some() {
+            s.style = style;
+        }
+        self.edit(|e, v| e.change_table(&mut v.workbook, i, k, &s, None, None));
     }
     /// Entries of the «Datos» menu for tables.
     pub(super) fn table_entries(&mut self) -> Vec<bar::Choice> {
@@ -372,15 +408,20 @@ impl App {
     }
     /// The look of a table style in a dialog.
     pub(in crate::ui) fn paint_table_style(&mut self, o: &mut Vec<Command>, k: u8, b: u8, c: Rect, t: &Theme) {
+        self.table_style_in(o, style_at(k as usize), options(b), (5, 7, 14.), c, t);
+    }
+    /// The same in the ribbon, smaller.
+    pub(in crate::ui) fn paint_sheet_style(&mut self, o: &mut Vec<Command>, style: &str, p: [bool; 6], c: Rect, t: &Theme) {
+        let opts = Options { header: p[0], totals: p[1], first_column: p[2], last_column: p[3], banded_rows: p[4], banded_columns: p[5] };
+        self.table_style_in(o, Some(style.to_string()), opts, (5, 5 + (!p[1]) as u32, 4.), c, t);
+    }
+    fn table_style_in(&mut self, o: &mut Vec<Command>, name: Option<String>, opts: Options, (cols, rows, pad): (u32, u32, f32), c: Rect, t: &Theme) {
         o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: 0xFFFFFF });
         o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.line));
         let Some(theme) = self.sheet_view().map(|v| v.workbook.styles.theme.clone()) else { return };
-        let opts = options(b);
-        let (cols, rows) = (5u32, 7u32);
         let r = Range { f0: 0, c0: 0, f1: rows - 1 - (!opts.totals) as u32, c1: cols - 1 };
-        let (x0, y0) = (c[0] + 14., c[1] + 14.);
-        let (w, h) = ((c[2] - 28.) / cols as f32, (c[3] - 28.) / rows as f32);
-        let name = style_at(k as usize);
+        let (x0, y0) = (c[0] + pad, c[1] + pad);
+        let (w, h) = ((c[2] - 2. * pad) / cols as f32, (c[3] - 2. * pad) / (rows - (pad < 10. && !opts.totals) as u32) as f32);
         for f in r.f0..=r.f1 {
             for col in r.c0..=r.c1 {
                 let (x, y) = (x0 + col as f32 * w, y0 + f as f32 * h);
@@ -395,7 +436,7 @@ impl App {
                     }
                 }
                 // The text, as a short bar.
-                let thick = if look.bold { 3. } else { 2. };
+                let thick = if pad < 10. { 1.2 } else if look.bold { 3. } else { 2. };
                 o.push(Command::Rect { x: x + w * 0.2, y: y + h / 2. - thick / 2., w: w * 0.6, h: thick, color: look.color.unwrap_or(0x404040) });
             }
         }

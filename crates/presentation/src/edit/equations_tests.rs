@@ -181,7 +181,7 @@ fn copied_with_the_shape_and_the_slide() {
     let k = e.copy_text(0, t.body, at(0, 2), at(0, 7)).unwrap();
     assert_eq!(k.text, "ea a ");
     let end = e.text_end(0, t.body);
-    e.paste_text(0, id, t.body, end, end, &k).unwrap();
+    e.paste_text(0, id, t.body, end, end, &k, false).unwrap();
     assert_eq!(e.lines_of(0, t.body).unwrap(), ["Area \u{1} of itea \u{1} "]);
     let b = e.bytes().unwrap();
     let mut o = Editor::new(b).unwrap();

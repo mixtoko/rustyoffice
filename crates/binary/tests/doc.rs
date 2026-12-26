@@ -76,6 +76,22 @@ fn text_format_and_structure() {
 }
 
 /// Corrupted variants: no panics or hangs, and whatever comes out is readable by `document`.
+/// All the text goes with the first style: were it of letters, others would not find the one of the paragraphs.
+#[test]
+fn normal_is_of_paragraph_whatever_it_says() {
+    let mut b = MIXED.to_vec();
+    let name: Vec<u8> = "Normal".encode_utf16().flat_map(u16::to_le_bytes).collect();
+    // Before the name, its length; and 10 bytes before that begins the style, that says second what kind it is.
+    let kind = b.windows(name.len()).position(|w| w == name).unwrap() - 2 - 10 + 2;
+    assert_eq!(b[kind] & 0xF, 1);
+    for other in [2, 3, 4, 9] {
+        b[kind] = b[kind] & 0xF0 | other;
+        let q = binary::doc::to_docx(&b).unwrap().bytes;
+        let x = String::from_utf8(part(&q, "word/styles.xml")).unwrap();
+        assert!(x.contains(r#"<w:style w:type="paragraph" w:styleId="Normal" w:default="1">"#), "{x}");
+    }
+}
+
 #[test]
 fn broken_files() {
     corrupt(MIXED, 1);
@@ -237,4 +253,23 @@ fn rows_with_long_properties_and_nested_tables() {
     assert_eq!(inside.rows.iter().map(|r| r.cells.len()).collect::<Vec<_>>(), [2, 2]);
     assert_eq!(texts(&cell.blocks), "before a b c d after");
     assert_eq!(texts(&tables[1].rows[0].cells[1].blocks), "right");
+}
+
+/// `placed.doc`, made with LibreOffice: four tables with the text around, or not.
+#[test]
+fn tables_with_a_place_of_their_own() {
+    use document::{Place, RelativeTo::*};
+    let (d, w) = open(include_bytes!("fixtures/placed.doc"));
+    assert!(w.is_empty(), "{w:?}");
+    let v: Vec<_> = d.sections[0].blocks.iter().filter_map(|b| if let Block::Table(t) = b { Some((t.rows.len(), t.float.as_deref().copied())) } else { None }).collect();
+    assert_eq!(v.iter().map(|t| t.0).collect::<Vec<_>>(), [2, 2, 1, 1]);
+    let near = |p: Place, v: f32| matches!(p, Place::Offset(x) if (x - v).abs() < 0.3);
+    let a = v[0].1.unwrap();
+    assert!(a.h.0 == Margin && a.v.0 == Text && near(a.h.1, -15.3) && near(a.v.1, 10.) && !a.overlap, "{a:?}");
+    assert!(a.distance.iter().zip([3., 10., 4., 7.05]).all(|(a, b)| (a - b).abs() < 0.11), "{a:?}");
+    let b = v[1].1.unwrap();
+    assert!(b.h.0 == Page && b.v.0 == Page && near(b.h.1, 299.7) && near(b.v.1, 250.) && b.overlap, "{b:?}");
+    let c = v[2].1.unwrap();
+    assert_eq!((c.h, c.v), ((Margin, Place::Aligned(1.)), (Margin, Place::Aligned(1.))));
+    assert!(v[3].1.is_none());
 }

@@ -1,13 +1,36 @@
 //! Shapes as curves: reading their points, writing them back, new curves and the operations
 //! that make one shape of several. Points are always those of the page, with the rotation and
 //! the flips of the shape already in them.
+use ooxml::theme::next::Kind;
 use super::stroke::xf_of;
 use super::*;
+use super::paint::LineChange;
+use crate::blend::{self, BlendError};
+use crate::look::{FillLook, LineLook};
 use crate::boolean::{self, BoolError, BoolOp};
 use crate::curve::{Curve, Pt};
+use ooxml::light_sort::LightSort as _;
 use render::geometry;
 
 const K: f64 = EMU as f64;
+
+/// How one of the two shapes that others go between is seen.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct StepLook {
+    pub fill: FillLook,
+    /// Of the fill, from 0 to 1.
+    pub transparency: f32,
+    pub line: Option<LineLook>,
+}
+/// The shapes between two others.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Steps {
+    pub steps: usize,
+    /// For the colours and the line to go from one to another too: how each one is.
+    pub looks: Option<[StepLook; 2]>,
+    /// All of them, the two there were too, in a group.
+    pub grouped: bool,
+}
 
 fn turn(p: Pt, degrees: f32) -> Pt {
     if degrees == 0. {
@@ -72,6 +95,27 @@ fn geometry_text(c: &Curve, a: &str, [x0, y0, w, h]: [f64; 4]) -> String {
     format!("<{a}:custGeom><{a}:avLst/><{a}:gdLst/><{a}:ahLst/><{a}:cxnLst/><{a}:rect l=\"l\" t=\"t\" r=\"r\" b=\"b\"/><{a}:pathLst>{}</{a}:pathLst></{a}:custGeom>", c.path_list(a, x0, y0, w, h, K))
 }
 
+/// Whether what is behind a shape is hidden by its fill, its own or that of its style.
+fn has_fill(s: &Elem) -> bool {
+    let own = s.child("spPr").and_then(|p| p.elems().find(|e| e.local().ends_with("Fill")));
+    match own {
+        Some(f) => !f.is("noFill"),
+        None => s.child("style").and_then(|s| s.child("fillRef")).is_some_and(|f| f.attr("idx").is_some_and(|i| i != "0" && i != "1000")),
+    }
+}
+/// A copy of a shape becomes one of its own, without the text and the place in the layout.
+pub(super) fn another(s: &mut Elem, next: &mut u32) {
+    s.remove("txBody");
+    s.walk_mut(&mut |e| {
+        if e.is("cNvPr") {
+            e.set_attr("id", &next.to_string());
+            *next += 1;
+        } else if e.is("nvPr") {
+            e.remove("ph");
+        }
+    });
+}
+
 impl Editor {
     /// The points of a shape on the page. `None` if it has none that can be edited (images,
     /// tables, groups).
@@ -120,7 +164,7 @@ impl Editor {
         let closed = c.contours.iter().any(|c| c.closed);
         let [x0, y0, x1, y1] = c.bounds();
         let g = stroke::Xf { x: x0 as f32, y: y0 as f32, w: (x1 - x0) as f32, h: (y1 - y0) as f32, ..Default::default() };
-        self.insert_with(
+        self.put_usual(i, if closed { Kind::Shape } else { Kind::Line }, |e| e.insert_with(
             i,
             |p, a, n| {
                 let geo = geometry_text(c, a, [x0, y0, x1 - x0, y1 - y0]);
@@ -128,7 +172,7 @@ impl Editor {
                 Ok(format!("<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{p}:cNvSpPr/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{}{geo}{ln}</{p}:spPr>{style}</{p}:sp>", stroke::xfrm_txt(a, g)))
             },
             |_| {},
-        )
+        ))
     }
     /// Makes one shape of several: the one at the back keeps its look and its text and gets the
     /// new outline, at the place of the one at the front.
@@ -165,6 +209,123 @@ impl Editor {
             stroke::reconnect(&mut x.0);
             Ok(id)
         })
+    }
+    /// Cuts shapes where they overlap. Each piece looks as what was seen there, at its place in the
+    /// stack; the largest one of a shape goes on being it, with its text. Returns the pieces.
+    pub fn fragment_shapes(&mut self, i: usize, ids: &[u32]) -> R<Vec<u32>> {
+        self.free(i, ids)?;
+        self.make(None, |e| {
+            let x = e.touch(i)?;
+            let pa = prefix(&mut x.0.root, A, "a");
+            let mut next = next_cnv(&x.0.root);
+            let t = scoped(&x.0).ok_or("diapositiva sin formas")?;
+            let chosen: Vec<Elem> = t.elems().filter(|f| ids.contains(&f.id)).cloned().collect();
+            let curves = chosen.iter().map(curve_of).collect::<Option<Vec<_>>>().ok_or("solo se pueden combinar formas, no imágenes, tablas ni grupos")?;
+            let mut pieces = boolean::fragment(&curves).map_err(|e| match e {
+                BoolError::Empty => "no hay nada que fragmentar: las formas tienen que ser cerradas",
+                BoolError::TooComplex => "esas formas tienen demasiados puntos",
+            })?;
+            let n = chosen.len();
+            if pieces.len() == n && pieces.iter().all(|p| (0..n).filter(|k| p.is_of(*k)).count() == 1) {
+                return Err("no hay nada que fragmentar: las formas no se tocan".into());
+            }
+            pieces.light_sort_by(|a, b| b.area.total_cmp(&a.area));
+            // The front one with a fill is what is seen; without any, the front one.
+            let filled: Vec<bool> = chosen.iter().map(has_fill).collect();
+            let of: Vec<usize> = pieces.iter().map(|p| (0..n).rev().find(|k| p.is_of(*k) && filled[*k]).or_else(|| (0..n).rev().find(|k| p.is_of(*k))).unwrap_or(0)).collect();
+            let mut out = vec![];
+            for (k, f) in chosen.iter().enumerate() {
+                let mut own = vec![];
+                for (p, _) in pieces.iter().zip(&of).filter(|(_, o)| **o == k) {
+                    let mut s = if own.is_empty() { f.clone() } else { x.0.copy(f) };
+                    put_curve(&mut x.0, &mut s, &p.curve, &pa)?;
+                    if !own.is_empty() {
+                        another(&mut s, &mut next);
+                    }
+                    out.push(s.id);
+                    own.push(Child::E(s));
+                }
+                let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
+                let at = t.children.iter().position(|h| matches!(h, Child::E(e) if e.id == f.id)).ok_or("la forma ya no está")?;
+                let gone = own.is_empty().then(|| crate::animation::ids_of(t, &[f.id]));
+                t.children.splice(at..at + 1, own);
+                if let Some(gone) = gone {
+                    crate::animation::prune(&mut x.0.root, &gone);
+                }
+            }
+            stroke::reconnect(&mut x.0);
+            Ok(out)
+        })
+    }
+    /// Shapes on the way from one to another, in front of the one behind. Returns them all, or the
+    /// group they are in.
+    pub fn blend_shapes(&mut self, i: usize, ids: [(u32, [f32; 4]); 2], s: &Steps) -> R<Vec<u32>> {
+        self.free(i, &ids.map(|d| d.0))?;
+        let steps = s.steps.clamp(1, blend::MAX_STEPS);
+        self.at_once(|e| {
+            let (ends, new) = e.make(None, |e| {
+                let x = e.touch(i)?;
+                let pa = prefix(&mut x.0.root, A, "a");
+                let mut next = next_cnv(&x.0.root);
+                let t = scoped(&x.0).ok_or("diapositiva sin formas")?;
+                let v: Vec<Elem> = t.elems().filter(|f| ids.iter().any(|d| d.0 == f.id)).cloned().collect();
+                let [a, b] = &v[..] else { return Err("elige dos formas".into()) };
+                let (Some(p), Some(q)) = (curve_of(a), curve_of(b)) else { return Err("solo se pueden combinar formas, no imágenes, tablas ni grupos".into()) };
+                let way = blend::Blend::new(&p, &q, steps).map_err(|e| match e {
+                    BlendError::Kinds => "tienen que ser dos formas cerradas o dos líneas",
+                    BlendError::TooComplex => "esas formas tienen demasiados puntos",
+                })?;
+                let mut new = vec![];
+                for k in 1..=steps {
+                    let t = k as f64 / (steps + 1) as f64;
+                    let mut f = x.0.copy(if t <= 0.5 { a } else { b });
+                    put_curve(&mut x.0, &mut f, &way.at(t), &pa)?;
+                    another(&mut f, &mut next);
+                    new.push(f);
+                }
+                let ends = [a.id, b.id];
+                let ids: Vec<u32> = new.iter().map(|f| f.id).collect();
+                let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
+                let at = t.children.iter().position(|h| matches!(h, Child::E(f) if f.id == ends[1])).ok_or("la forma ya no está")?;
+                t.children.splice(at..at, new.into_iter().map(Child::E));
+                Ok((ends, ids))
+            })?;
+            if let Some(looks) = &s.looks {
+                // In the order they are in, and not in that they were chosen.
+                let [a, b] = if ends[0] == ids[0].0 { [&looks[0], &looks[1]] } else { [&looks[1], &looks[0]] };
+                for (k, id) in new.iter().enumerate() {
+                    e.look_between(i, *id, a, b, (k + 1) as f32 / (steps + 1) as f32)?;
+                }
+            }
+            let all: Vec<u32> = [ends[0]].into_iter().chain(new).chain([ends[1]]).collect();
+            if !s.grouped {
+                return Ok(all);
+            }
+            let boxes: Vec<(u32, [f32; 4])> = all.iter().map(|id| (*id, ids.iter().find(|d| d.0 == *id).map_or([0.; 4], |d| d.1))).collect();
+            Ok(vec![e.group_shapes(i, &boxes)?])
+        })
+    }
+    /// Colours and line of a shape on the way between two.
+    fn look_between(&mut self, i: usize, id: u32, a: &StepLook, b: &StepLook, t: f32) -> R<()> {
+        let part = |x: f32, y: f32| x + (y - x) * t;
+        // One that has no colour goes out of the one of the other, or into it.
+        let fill = match (a.fill, b.fill) {
+            (FillLook::Solid(x), FillLook::Solid(y)) => Some((arrange::mixed(x, y, t), part(a.transparency, b.transparency))),
+            (FillLook::Solid(x), FillLook::Nothing) => Some((x, part(a.transparency, 1.))),
+            (FillLook::Nothing, FillLook::Solid(y)) => Some((y, part(1., b.transparency))),
+            _ => None,
+        };
+        if let Some((c, see)) = fill {
+            self.set_fill(i, &[id], &FillLook::Solid(c), see)?;
+        }
+        let (x, y) = match (a.line, b.line) {
+            (Some(x), Some(y)) => (x, y),
+            (Some(x), None) => (x, LineLook { transparency: 1., ..x }),
+            (None, Some(y)) => (LineLook { transparency: 1., ..y }, y),
+            (None, None) => return Ok(()),
+        };
+        let c = LineChange { width: Some(part(x.width, y.width)), color: Some(arrange::mixed(x.color, y.color, t)), transparency: Some(part(x.transparency, y.transparency)), ..Default::default() };
+        self.change_line(i, &[id], &[], &c)
     }
     /// Gives shapes the width, the height or both of the first one, around their middles.
     pub fn same_size(&mut self, i: usize, ids: &[u32], width: bool, height: bool) -> R<()> {
@@ -256,6 +417,156 @@ mod tests {
         let bad = Curve { contours: vec![Contour { nodes: vec![Node::corner((f64::INFINITY, 0.)); 3], closed: true, part: 0 }], parts: vec![(true, true)] };
         assert!(e.set_curve(0, k, &bad).is_err() && e.insert_curve(0, &bad).is_err());
         assert!(e.curve(0, 9999).is_none());
+    }
+    #[test]
+    fn fragments_look_as_before() {
+        let mut e = Editor::blank_drawing();
+        let a = e.insert_geometry(0, "a", "rect", [100., 100., 100., 100.]).unwrap();
+        let m = e.insert_geometry(0, "m", "rect", [0., 0., 10., 10.]).unwrap();
+        let b = e.insert_geometry(0, "b", "rect", [150., 150., 100., 100.]).unwrap();
+        e.set_color(0, &[a], false, Some(0xFF0000)).unwrap();
+        e.set_color(0, &[b], false, Some(0x0000FF)).unwrap();
+        for (id, s) in [(a, "back"), (b, "front")] {
+            e.write(0, id, 0, BodyPos::default(), BodyPos::default(), s, &[]).unwrap();
+        }
+        let was = xml(&mut e);
+        let v = e.fragment_shapes(0, &[a, b]).unwrap();
+        let drawn = e.draw(0, &mut render::Fonts::default()).unwrap().1;
+        assert_eq!(drawn.iter().map(|f| f.id).collect::<Vec<_>>(), [a, m, b, *v.iter().find(|i| ![a, b].contains(i)).unwrap()], "each one where its look was");
+        let fills: Vec<_> = drawn.iter().filter(|f| f.id != m).map(|f| (f.look.fill, f.bbox)).collect();
+        use crate::FillLook::Solid;
+        assert_eq!(fills, [(Solid(0xFF0000), [100., 100., 100., 100.]), (Solid(0x0000FF), [150., 150., 100., 100.]), (Solid(0x0000FF), [150., 150., 50., 50.])]);
+        let now = xml(&mut e);
+        assert_eq!([now.matches("back<").count(), now.matches("front<").count()], [1, 1]);
+        let numbers: std::collections::HashSet<_> = now.split("cNvPr id=\"").skip(1).map(|s| s.split('"').next().unwrap()).collect();
+        assert_eq!(numbers.len(), now.matches("cNvPr id=").count());
+        assert!(e.undo(false));
+        assert_eq!(xml(&mut e), was);
+        assert!(e.undo(true));
+        assert_eq!(xml(&mut e), now);
+        assert_eq!(Editor::new(e.bytes().unwrap()).unwrap().draw(0, &mut render::Fonts::default()).unwrap().1.len(), 4);
+        // Nothing to cut: nothing is done.
+        let n = e.done.len();
+        assert!(e.fragment_shapes(0, &[a, m]).is_err() && e.fragment_shapes(0, &[m]).is_err() && e.done.len() == n);
+    }
+    /// What has no fill does not hide what is behind it.
+    #[test]
+    fn a_frame_without_fill_leaves_the_look_of_what_is_behind() {
+        let mut e = Editor::blank_drawing();
+        let a = e.insert_geometry(0, "a", "rect", [100., 100., 100., 100.]).unwrap();
+        let b = e.insert_geometry(0, "b", "rect", [150., 100., 100., 100.]).unwrap();
+        e.set_color(0, &[a], false, Some(0xFF0000)).unwrap();
+        e.set_color(0, &[b], false, None).unwrap();
+        assert_eq!(e.fragment_shapes(0, &[a, b]).unwrap().len(), 3);
+        let v = e.draw(0, &mut render::Fonts::default()).unwrap().1;
+        assert_eq!(v.iter().filter(|f| f.look.fill == crate::FillLook::Solid(0xFF0000)).count(), 2);
+    }
+    #[test]
+    fn shapes_between_two() {
+        let mut e = Editor::blank_drawing();
+        let c = [[100., 100., 100., 100.], [400., 200., 50., 60.]];
+        let (a, b) = (e.insert_geometry(0, "a", "rect", c[0]).unwrap(), e.insert_geometry(0, "b", "ellipse", c[1]).unwrap());
+        e.write(0, a, 0, BodyPos::default(), BodyPos::default(), "words", &[]).unwrap();
+        let was = xml(&mut e);
+        let line = |width, color| Some(LineLook { width, color, transparency: 0. });
+        let looks = [StepLook { fill: FillLook::Solid(0xFF0000), transparency: 0., line: line(1., 0) }, StepLook { fill: FillLook::Solid(0x0000FF), transparency: 0.5, line: line(5., 0) }];
+        let v = e.blend_shapes(0, [(a, c[0]), (b, c[1])], &Steps { steps: 3, looks: Some(looks), grouped: false }).unwrap();
+        let drawn = |e: &mut Editor| e.draw(0, &mut render::Fonts::default()).unwrap().1;
+        let d = drawn(&mut e);
+        assert_eq!(d.iter().map(|f| f.id).collect::<Vec<_>>(), v);
+        assert_eq!((v.len(), v[0], v[4], d[2].bbox), (5, a, b, [250., 150., 75., 80.]));
+        assert_eq!((d[2].look.fill, d[2].look.line.unwrap().width), (FillLook::Solid(0x800080), 3.));
+        assert!((d[2].look.transparency.unwrap() - 0.25).abs() < 0.01);
+        assert_eq!(xml(&mut e).matches("words").count(), 1);
+        assert!(e.undo(false));
+        assert_eq!(xml(&mut e), was);
+        // Chosen the other way round it is the same, here in a group.
+        let g = e.blend_shapes(0, [(b, c[1]), (a, c[0])], &Steps { steps: 3, looks: Some([looks[1], looks[0]]), grouped: true }).unwrap();
+        assert!(g.len() == 1 && e.is_group(0, g[0]) && drawn(&mut e).len() == 1);
+        let v = e.ungroup(0, g[0]).unwrap();
+        let d = drawn(&mut e);
+        assert_eq!((v.len(), d[1].look.fill), (5, FillLook::Solid(0xBF0040)));
+        assert!(e.undo(false) && e.undo(false));
+        assert_eq!(xml(&mut e), was);
+        // A line and a shape do not go together.
+        let l = e.insert_line(0, (0., 0.), (50., 60.), ["none", "none"], [None, None]).unwrap();
+        let was = (xml(&mut e), e.done.len());
+        assert!(e.blend_shapes(0, [(a, c[0]), (l, [0.; 4])], &Steps { steps: 3, ..Default::default() }).is_err());
+        assert_eq!((xml(&mut e), e.done.len()), was);
+    }
+    #[test]
+    fn a_protected_shape_is_not_blended() {
+        let mut e = Editor::blank_drawing();
+        let c = [[100., 100., 100., 100.], [400., 200., 50., 60.]];
+        let v = c.map(|c| e.insert_geometry(0, "a", "rect", c).unwrap());
+        e.set_lock(0, &[v[1]], Some(true), None).unwrap();
+        let (was, n) = (xml(&mut e), e.done.len());
+        for grouped in [false, true] {
+            let said = e.blend_shapes(0, [(v[0], c[0]), (v[1], c[1])], &Steps { steps: 3, grouped, ..Default::default() }).unwrap_err();
+            assert_eq!(said, e.fragment_shapes(0, &v).unwrap_err());
+        }
+        assert_eq!((xml(&mut e), e.done.len()), (was, n));
+    }
+    /// The effects stay in the piece with the number of the shape; those of one that is gone go too.
+    #[test]
+    fn effects_of_what_is_cut() {
+        let mut e = Editor::blank_drawing();
+        let a = e.insert_geometry(0, "a", "rect", [100., 100., 100., 100.]).unwrap();
+        let b = e.insert_geometry(0, "b", "rect", [150., 150., 100., 100.]).unwrap();
+        // All of it behind the other one: nothing of it is left.
+        let c = e.insert_geometry(0, "c", "rect", [300., 100., 20., 20.]).unwrap();
+        let d = e.insert_geometry(0, "d", "rect", [290., 90., 50., 50.]).unwrap();
+        for id in [a, b, c] {
+            e.set_color(0, &[id], false, Some(0xFF0000)).unwrap();
+            e.make(None, |e| crate::animation::add(&mut e.touch(0)?.0, &[id], crate::animation::Effect::Fade, false)).unwrap();
+        }
+        e.set_color(0, &[d], false, Some(0x0000FF)).unwrap();
+        let was = xml(&mut e);
+        // Those of the file, which are not those of here.
+        let numbers = |x: &str, of: &str| x.split(of).skip(1).map(|s| s.split('"').next().unwrap().parse().unwrap()).collect::<std::collections::BTreeSet<u32>>();
+        let (moved, all) = (numbers(&was, "spTgt spid=\""), numbers(&was, "cNvPr id=\""));
+        assert!(moved.len() == 3 && moved.is_subset(&all));
+        let v = e.fragment_shapes(0, &[a, b, c, d]).unwrap();
+        let now = xml(&mut e);
+        assert!(v.len() == 5 && !v.contains(&c) && v.contains(&d), "{v:?}");
+        // The last one was that of the shape that is gone.
+        let left: std::collections::BTreeSet<u32> = moved.iter().copied().take(2).collect();
+        assert_eq!(numbers(&now, "spTgt spid=\""), left);
+        assert!(left.is_subset(&numbers(&now, "cNvPr id=\"")) && !numbers(&now, "cNvPr id=\"").contains(moved.last().unwrap()));
+        assert_eq!(e.animation_list(0).len(), 2);
+        assert!(e.undo(false));
+        assert_eq!(xml(&mut e), was);
+        assert!(e.undo(true));
+        assert_eq!(xml(&mut e), now);
+    }
+    /// The largest there may be.
+    #[test]
+    fn as_much_as_is_allowed() {
+        let mut e = Editor::blank_drawing();
+        let mut ids: Vec<u32> = vec![];
+        for k in 0..40 {
+            let (s, c) = (k as f32 * std::f32::consts::TAU / 40.).sin_cos();
+            ids.push(e.insert_geometry(0, "a", "ellipse", [300. + 90. * c, 300. + 90. * s, 200., 200.]).unwrap());
+        }
+        let t = testdir::CpuTimer::start();
+        let v = e.fragment_shapes(0, &ids).unwrap();
+        println!("{} pieces {:?}", v.len(), t.elapsed());
+        assert!(v.len() > 1500 && t.elapsed().as_secs_f32() < 3., "{} {:?}", v.len(), t.elapsed());
+        // Two with as many points as fit in a hundred steps.
+        let ring = |x: f64, turn: f64| {
+            let p = |k: usize| {
+                let (s, c) = (k as f64 * std::f64::consts::TAU / 1000. + turn).sin_cos();
+                let r = if k % 2 == 0 { 100. } else { 80. };
+                Node::corner((x + r * c, 200. + r * s))
+            };
+            Curve { contours: vec![Contour { nodes: (0..1000).map(p).collect(), closed: true, part: 0 }], parts: vec![(true, true)] }
+        };
+        let (a, b) = (e.insert_curve(0, &ring(200., 0.)).unwrap(), e.insert_curve(0, &ring(600., 1.)).unwrap());
+        let look = |c| StepLook { fill: FillLook::Solid(c), transparency: 0., line: Some(LineLook { width: 1., color: 0, transparency: 0. }) };
+        let t = testdir::CpuTimer::start();
+        e.blend_shapes(0, [(a, [0.; 4]), (b, [0.; 4])], &Steps { steps: 100, looks: Some([look(0xFF0000), look(0x0000FF)]), grouped: true }).unwrap();
+        println!("100 steps {:?}", t.elapsed());
+        assert!(t.elapsed().as_secs_f32() < 3., "{:?}", t.elapsed());
     }
     #[test]
     fn combining_keeps_the_back_one() {

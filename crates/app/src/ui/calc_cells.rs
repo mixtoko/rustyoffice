@@ -38,21 +38,23 @@ pub(super) const fn order(a: CellsOp) -> Action {
     Action::Dialog(Act::Calc(CalcAct::Cells(a)))
 }
 
-struct CellBrush(Look);
+struct CellBrush(Arc<Look>);
 impl brush::Paint for CellBrush {
     fn paint(&self, app: &mut App) {
         let Some(sheet) = app.active().map(|a| a.0) else { return };
         let v = app.ranges();
-        let done = app.edit(|e, w| {
+        let (cells, look) = (app.cells_in(&v), self.0.clone());
+        app.edit_apart(cells, move |e, l| {
             // A single place: what was painted is left selected.
             if let [r] = v[..] {
-                return e.paint_format(&mut w.workbook, sheet, r, &self.0).map(Some);
+                return e.paint_format(l, sheet, r, &look).map(Some);
             }
-            e.paint_formats(&mut w.workbook, sheet, &v, &self.0).map(|_| None)
+            e.paint_formats(l, sheet, &v, &look).map(|_| None)
+        }, |app, done| {
+            if let (Some(r), Some(v)) = (done, app.sheet_view()) {
+                v.choose(r);
+            }
         });
-        if let (Some(Some(r)), Some(v)) = (done, app.sheet_view()) {
-            v.choose(r);
-        }
     }
 }
 
@@ -61,7 +63,7 @@ impl App {
     pub(super) fn pick_cells(&self) -> Option<std::rc::Rc<dyn brush::Paint>> {
         let Some(View::Sheet(v)) = self.view() else { return None };
         let h = v.sheet()?;
-        Some(std::rc::Rc::new(CellBrush(Look::of(&h, v.selection()?.0))))
+        Some(std::rc::Rc::new(CellBrush(Arc::new(Look::of(&h, v.selection()?.0)))))
     }
     /// Selected ranges, the active one last.
     pub(super) fn ranges(&mut self) -> Vec<Range> {
@@ -137,7 +139,9 @@ impl App {
             CellsOp::Shift { insert, axis } => {
                 let Some((_, r, _)) = self.only_range() else { return };
                 self.internal = None;
-                self.edit_group(|e, l, i| if insert { e.insert_cells(l, i, r, axis) } else { e.remove_cells(l, i, r, axis) });
+                // All those after them move.
+                let cells = self.cells_in(&[if axis == Axis2::Rows { Range { f1: MAX_ROWS - 1, ..r } } else { Range { c1: MAX_COLS - 1, ..r } }]);
+                self.edit_group_apart(cells.saturating_mul(5), move |e, l, i| if insert { e.insert_cells(l, i, r, axis) } else { e.remove_cells(l, i, r, axis) }, |_, _| ());
             }
             CellsOp::Fill(side) => self.fill_side(side),
             CellsOp::Series => self.dialog_action(Act::Open(dialog::Open::Series)),
@@ -150,13 +154,15 @@ impl App {
                 self.edit(|e, v| e.right_to_left(&mut v.workbook, sheet, on));
             }
             CellsOp::FreezeFirst(row) => {
-                self.edit(|e, v| {
-                    let h = v.workbook.sheets[sheet].clone();
-                    let place = if row { (1, 0) } else { (0, 1) };
-                    // Again, it is taken away.
-                    let place = if h.frozen == place { (0, 0) } else { place };
-                    e.freeze(&mut v.workbook, sheet, place.0, place.1)
-                });
+                let left = self.leave_pages();
+                let place = if row { (1, 0) } else { (0, 1) };
+                let there = self.sheet_view().and_then(|v| v.sheet()).is_some_and(|h| h.frozen == place);
+                // Again, it is taken away; but by pages it could not be seen.
+                if !left || !there {
+                    let place = if there { (0, 0) } else { place };
+                    self.edit(|e, v| e.freeze(&mut v.workbook, sheet, place.0, place.1));
+                }
+                self.tell_pages_left(left);
             }
         }
         let _ = r;
@@ -173,9 +179,8 @@ impl App {
                 _ => {}
             }
         }
-        if self.edit_group(|e, l, i| e.fill_sides(l, i, &v, side)).is_some() {
-            self.grow_columns(&v);
-        }
+        let (cells, filled) = (self.cells_in(&v), v.clone());
+        self.edit_group_apart(cells, move |e, l, i| e.fill_sides(l, i, &v, side), move |app, _| app.grow_columns(&filled));
     }
     pub(super) fn optimal_widths(&mut self, v: &[(u32, u32)]) {
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
@@ -216,11 +221,14 @@ impl App {
     pub(super) fn remove_selected(&mut self, rows: bool) {
         let v = self.spans(rows);
         self.internal = None;
-        if self.edit_group(|e, l, i| e.remove_spans(l, i, if rows { Axis2::Rows } else { Axis2::Columns }, &v)).is_some() && v.len() > 1 {
-            if let Some((r, w)) = v.first().map(|x| if rows { Range { f0: x.0, f1: x.0, c0: 0, c1: MAX_COLS - 1 } } else { Range { f0: 0, f1: MAX_ROWS - 1, c0: x.0, c1: x.0 } }).zip(self.sheet_view()) {
+        let whole = |a, b| if rows { Range { f0: a, f1: b, c0: 0, c1: MAX_COLS - 1 } } else { Range { f0: 0, f1: MAX_ROWS - 1, c0: a, c1: b } };
+        let gone: Vec<Range> = v.iter().map(|x| whole(x.0, x.1)).collect();
+        let (cells, first) = (self.cells_in(&gone), v.first().filter(|_| v.len() > 1).map(|x| whole(x.0, x.0)));
+        self.edit_group_apart(cells, move |e, l, i| e.remove_spans(l, i, if rows { Axis2::Rows } else { Axis2::Columns }, &v), move |app, _| {
+            if let Some((r, w)) = first.zip(app.sheet_view()) {
                 w.choose(r);
             }
-        }
+        });
     }
 
     // ---------- Mouse ----------
@@ -288,11 +296,12 @@ impl App {
         };
         let copy = self.calc.press_ctrl;
         let Some(sheet) = self.sheet_view().map(|v| v.idx) else { return true };
-        if let Some(r) = self.edit(|e, v| e.drag_cells(&mut v.workbook, sheet, from, to, copy)) {
-            if let Some(v) = self.sheet_view() {
+        let cells = self.cells_in(&[from]).saturating_mul(5);
+        self.edit_apart(cells, move |e, l| e.drag_cells(l, sheet, from, to, copy), |app, r| {
+            if let Some(v) = app.sheet_view() {
                 v.choose(r);
             }
-        }
+        });
         true
     }
     /// A click that did not drag anything: with Ctrl, what was already selected no longer is.
@@ -306,6 +315,7 @@ impl App {
     /// The modifiers changed: what is being dragged is copied or moved according to the last ones.
     /// Whether something is being dragged that may look different.
     pub fn modifiers(&mut self, m: Mods) -> bool {
+        let letters = self.ribbon_alt(m);
         if matches!(self.dnd, Drag::Fill(_) | Drag::Cells { .. }) {
             self.calc.press_ctrl = m.ctrl;
         }
@@ -321,7 +331,7 @@ impl App {
             let (x, y) = self.mouse;
             self.draw_over_drag(self.sheet_x(x, y), y);
         }
-        matches!(self.dnd, Drag::Impress | Drag::Object { .. } | Drag::WriterLayout | Drag::Draw)
+        letters || matches!(self.dnd, Drag::Impress | Drag::Object { .. } | Drag::WriterLayout | Drag::Draw)
     }
 
     // ---------- Menu and keys ----------
@@ -446,7 +456,7 @@ impl App {
             }
             _ => return false,
         };
-        self.stylize(&|_, _, _| vec![Restyle::Format(code.into())]);
+        self.stylize(move |_, _, _| vec![Restyle::Format(code.into())]);
         true
     }
     /// Copy of several ranges, if they can go together.

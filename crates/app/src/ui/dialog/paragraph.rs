@@ -5,6 +5,7 @@ use super::super::measures::{self, show_in as measure};
 use super::*;
 use crate::settings::Units;
 use document::edit::{DropCapSettings, ParaChange};
+use ooxml::shade::{Gradient, Kind as Shade};
 use document::{Align, BorderStyle, LineRule, PropP, Side, TabStop};
 
 const PAGE: u8 = 1;
@@ -43,25 +44,32 @@ const WIDTH: u8 = 41;
 pub(in super::super) const COLOR: u8 = 42;
 pub(in super::super) const ALL: u8 = 43;
 const NONE: u8 = 44;
-const FILL: u8 = 45;
+pub(in super::super) const FILL: u8 = 45;
 pub(in super::super) const BETWEEN: u8 = 48;
 pub(in super::super) const BOX_SHADOW: u8 = 49;
 pub(in super::super) const CAP: u8 = 46;
 pub(in super::super) const DIRECTION: u8 = 47;
+pub(in super::super) const ON_GRID: u8 = 50;
+/// The least and the wanted space between words.
+pub(in super::super) const SPACES: [u8; 2] = [53, 54];
+/// How the background changes from its colour to another, and that one.
+pub(in super::super) const SHADE: u8 = 51;
+pub(in super::super) const SECOND: u8 = 52;
 const DIRECTIONS: [&str; 2] = ["De izquierda a derecha", "De derecha a izquierda"];
 /// The alignment shown at place `i`: right to left, left and right are the end and the start.
 fn shown_align(i: usize, rtl: bool) -> usize {
-    if rtl && i % 2 == 0 { 2 - i } else { i }
+    if rtl && i < 3 && i % 2 == 0 { 2 - i } else { i }
 }
 
 pub(super) const PAGES: [&str; 5] = ["Sangrías y espaciado", "Flujo del texto", "Tabuladores", "Bordes y fondo", "Letra capital"];
-const ALIGNMENTS: [(&str, Align); 4] = [("Izquierda", Align::Left), ("Centrada", Align::Center), ("Derecha", Align::Right), ("Justificada", Align::Justified)];
+const ALIGNMENTS: [(&str, Align); 6] = [("Izquierda", Align::Left), ("Centrada", Align::Center), ("Derecha", Align::Right), ("Justificada", Align::Justified), ("Justificada, también la última línea", Align::JustifiedAll), ("Justificada, la última línea centrada", Align::JustifiedCenter)];
 const SPECIALS: [&str; 3] = ["Ninguna", "Primera línea", "Francesa"];
 const RULES: [&str; 8] = ["Sencillo", "1,15 líneas", "1,5 líneas", "Doble", "Múltiple", "Exacto", "Al menos", "Añadido a cada línea"];
 const KINDS: [(&str, Align, bool); 4] = [("Izquierda", Align::Left, false), ("Centro", Align::Center, false), ("Derecha", Align::Right, false), ("Decimal", Align::Left, true)];
 const LEADERS: [(&str, Option<char>); 5] = [("Ninguno", None), ("Puntos ......", Some('.')), ("Puntos altos ······", Some('·')), ("Guiones ------", Some('-')), ("Raya ______", Some('_'))];
 const STROKES: [(&str, BorderStyle); 4] = [("Simple", BorderStyle::Simple), ("Doble", BorderStyle::Double), ("Puntos", BorderStyle::Points), ("Rayas", BorderStyle::Dashed)];
 const WIDTHS: [f32; 8] = [0.25, 0.5, 0.75, 1., 1.5, 2.25, 3., 6.];
+const SHADES: [(&str, Shade); 4] = [("Degradado vertical", Shade::Linear(90.)), ("Degradado horizontal", Shade::Linear(0.)), ("Degradado diagonal", Shade::Linear(45.)), ("Degradado radial", Shade::Round(0.5, 0.5))];
 const LABEL: f32 = 140.;
 
 /// What is not on a page this wide is a mistake.
@@ -91,6 +99,8 @@ pub(super) struct Form {
     /// How far from the text each side was, or would be.
     gaps: [f32; 4],
     units: Units,
+    /// There is a grid to follow, or not to.
+    pub grid: bool,
 }
 
 impl App {
@@ -105,7 +115,8 @@ impl App {
             _ => None,
         };
         let Some((p, cap)) = found else { return self.notify("Pon el cursor en el texto del documento") };
-        let (f, fields) = Form::of(p, cap, page);
+        let (mut f, fields) = Form::of(p, cap, page);
+        f.grid |= matches!(self.view(), Some(View::Word(v)) if v.document().is_some_and(|d| d.sections.iter().any(|s| s.grid > 0.)));
         self.open_dialog(Box::new(f), fields, match page {
             0 => LEFT,
             2 => STOP,
@@ -115,7 +126,18 @@ impl App {
     }
 }
 
+/// Which of the `SHADES` a gradient is, counted from 1; the next one is any other.
+fn shade_of(g: Option<&Gradient>) -> usize {
+    g.map_or(0, |g| SHADES.iter().position(|s| s.1 == g.kind && g.stops.len() == 2 && g.stops[0].0 == 0. && g.stops[1].0 == 1.).unwrap_or(SHADES.len()) + 1)
+}
+
 impl Form {
+    /// The gradient that is there with something changed, and its mean colour below.
+    fn shade(&mut self, f: impl FnOnce(&mut Gradient)) {
+        let Some(g) = &mut self.now.gradient else { return };
+        f(std::sync::Arc::make_mut(g));
+        self.now.background = Some(g.mean());
+    }
     /// The dialog for a paragraph, with what its fields say.
     pub fn of(p: PropP, cap: Option<DropCapSettings>, page: usize) -> (Form, Vec<(u8, String)>) {
         let units = measures::unit();
@@ -140,9 +162,11 @@ impl Form {
             (CAP_LETTERS, c.letters.to_string()),
             (CAP_GAP, measure(c.distance, units)),
         ];
+        let share = |v: u16| if v == 0 { String::new() } else { v.to_string() };
+        fields.extend(SPACES.into_iter().zip(p.word_spaces.map_or([0; 2], |w| [w.min, w.wanted]).map(share)));
         fields.extend(GAPS.iter().zip(gaps).map(|(id, v)| (*id, points(v))));
         let special = if p.first_line > 0. { 1 } else if p.first_line < 0. { 2 } else { 0 };
-        let mut f = Form { before: p.clone(), now: p, cap_before: cap, cap: cap.is_some() || page == 4, page: page.min(4), special, rule, stop: 0, kind: 0, leader: 0, side, gaps, units };
+        let mut f = Form { grid: p.no_grid, before: p.clone(), now: p, cap_before: cap, cap: cap.is_some() || page == 4, page: page.min(4), special, rule, stop: 0, kind: 0, leader: 0, side, gaps, units };
         f.show_stop();
         (f, fields)
     }
@@ -235,6 +259,22 @@ impl Form {
                 LineRule::Added(v) => LineRule::Added(v.clamp(0., 1500.)),
             };
         }
+        // Nothing in them: as the document does.
+        let was = p.word_spaces.unwrap_or_default();
+        let share = |id: u8, most: u16, was: u16| match d.text(id).trim().trim_end_matches('%').trim() {
+            "" => Ok(0),
+            // What the file says, however strange.
+            s if s == was.to_string() => Ok(was),
+            s => s.parse::<u16>().ok().filter(|v| (1..=most).contains(v)).ok_or((1, "El espacio mínimo va de 1 a 100 %, y el deseado hasta 1000 %".to_string())),
+        };
+        let (min, wanted) = (share(SPACES[0], 100, was.min)?, share(SPACES[1], 1000, was.wanted)?);
+        if (min, wanted) != (was.min, was.wanted) {
+            if wanted > 0 && wanted < min {
+                return Err((1, "El espacio deseado no puede ser menor que el mínimo".into()));
+            }
+            let max = if was.max > 0 { was.max.max(wanted).max(100) } else { 0 };
+            p.word_spaces = ((min, wanted) != (0, 0)).then_some(document::WordSpaces { min, wanted, max });
+        }
         for (i, id) in GAPS.iter().enumerate() {
             let Some(b) = &mut p.borders[i] else { continue };
             b.space = if d.text(*id) == points(self.gaps[i]) { self.gaps[i] } else { read_points(d.text(*id)).filter(|v| (0. ..=31.).contains(v)).ok_or((3, "La separación del borde va de 0 a 31 puntos".to_string()))?.round() };
@@ -310,7 +350,7 @@ impl Content for Form {
                 let (start, end) = if p.rtl { ("Sangría derecha", "Izquierda") } else { ("Sangría izquierda", "Derecha") };
                 v.extend([
                     vec![tag("Dirección del texto"), list(DIRECTION, 200., names(&DIRECTIONS), p.rtl as usize)],
-                    vec![tag("Alineación"), list(ALIGN, 150., names(&ALIGNMENTS.map(|a| a.0)), shown_align(ALIGNMENTS.iter().position(|a| a.1 == p.align).unwrap_or(0), p.rtl))],
+                    vec![tag("Alineación"), list(ALIGN, 260., names(&ALIGNMENTS.map(|a| a.0)), shown_align(ALIGNMENTS.iter().position(|a| a.1 == p.align).unwrap_or(0), p.rtl))],
                     vec![tag("Nivel de esquema"), list(OUTLINE, 150., levels, p.outline.map_or(0, |n| n as usize + 1))],
                     vec![tag(start), field(LEFT), unit(), text(end), field(RIGHT), unit()],
                     first,
@@ -318,6 +358,9 @@ impl Content for Form {
                     line,
                     vec![check(CONTEXTUAL, "Sin espacio entre párrafos del mismo estilo", p.contextual)],
                 ]);
+                if self.grid {
+                    v.push(vec![check(ON_GRID, "Ajustar las líneas a la cuadrícula de la página", !p.no_grid)]);
+                }
             }
             1 => v.extend([
                 vec![check(WIDOWS, "Control de viudas y huérfanas", p.widow_control)],
@@ -325,6 +368,7 @@ impl Content for Form {
                 vec![check(KEEP_LINES, "No dividir el párrafo", p.keep_lines)],
                 vec![check(NEW_PAGE, "Salto de página antes", p.page_break_before)],
                 vec![check(NO_HYPHENS, "No separar las palabras en sílabas", p.no_hyphenation)],
+                vec![Control::Label("Espacio entre palabras al justificar (%)".into()), text("Mínimo"), field(SPACES[0]), text("Deseado"), field(SPACES[1])],
             ]),
             2 => {
                 let stops: Vec<String> = p.tabs.iter().map(|t| self.stop_text(t)).collect();
@@ -349,7 +393,7 @@ impl Content for Form {
                     (k, s.color)
                 };
                 let b = p.borders.each_ref().map(|s| s.as_ref().map(stroke));
-                let sample = Preview { width: 150., height: 132., text: crate::lang::tr("Párrafo").to_string(), size: 13., fill: p.background, align: 1, borders: [b[3], b[1], b[0], b[2], None, None], ..Default::default() };
+                let sample = Preview { width: 150., height: 132., text: crate::lang::tr("Párrafo").to_string(), size: 13., fill: p.background, gradient: p.gradient.clone(), align: 1, borders: [b[3], b[1], b[0], b[2], None, None], ..Default::default() };
                 let widths: Vec<f32> = if WIDTHS.contains(&self.side.thickness) { WIDTHS.to_vec() } else { WIDTHS.iter().copied().chain([self.side.thickness]).collect() };
                 let at = widths.iter().position(|w| *w == self.side.thickness).unwrap_or(1);
                 let form = vec![
@@ -363,7 +407,15 @@ impl Content for Form {
                 let gap = |name: &str, i: usize| vec![text(name), Control::TextField { id: GAPS[i], width: 48. }];
                 v.push(vec![tag("Separación del texto (pt)")]);
                 v.push([("Arriba", 0), ("Abajo", 2), ("Izquierda", 3), ("Derecha", 1)].into_iter().flat_map(|(name, i)| gap(name, i)).collect());
-                v.push(vec![tag("Color de fondo"), Control::Color { id: FILL, color: p.background }]);
+                let g = p.gradient.as_deref();
+                let mut shades: Vec<&str> = vec!["Color liso"];
+                shades.extend(SHADES.iter().map(|s| s.0));
+                if shade_of(g) > SHADES.len() {
+                    shades.push("Personalizado");
+                }
+                let mut fill = vec![tag("Color de fondo"), Control::Color { id: FILL, color: g.map_or(p.background, |g| Some(g.stops[0].1)) }, list(SHADE, 200., names(&shades), shade_of(g))];
+                fill.extend(g.map(|g| Control::Color { id: SECOND, color: g.stops.last().map(|s| s.1) }));
+                v.push(fill);
             }
             _ => {
                 v.push(vec![check(CAP, "Empezar con una letra capital", self.cap)]);
@@ -379,7 +431,7 @@ impl Content for Form {
         let p = &mut self.now;
         match a {
             Act::Choose(PAGE, i) => self.page = (i as usize).min(PAGES.len() - 1),
-            Act::Choose(ALIGN, i) => p.align = ALIGNMENTS[shown_align(i as usize % 4, p.rtl)].1,
+            Act::Choose(ALIGN, i) => p.align = ALIGNMENTS[shown_align(i as usize % ALIGNMENTS.len(), p.rtl)].1,
             Act::Choose(DIRECTION, i) => p.rtl = i == 1,
             Act::Choose(OUTLINE, i) => p.outline = (1..=9).contains(&i).then(|| i as u8 - 1),
             Act::Choose(SPECIAL, i) => {
@@ -403,6 +455,7 @@ impl Content for Form {
                 self.rule = i;
             }
             Act::Toggle(CONTEXTUAL) => p.contextual = !p.contextual,
+            Act::Toggle(ON_GRID) => p.no_grid = !p.no_grid,
             Act::Toggle(WIDOWS) => p.widow_control = !p.widow_control,
             Act::Toggle(KEEP_NEXT) => p.keep_next = !p.keep_next,
             Act::Toggle(KEEP_LINES) => p.keep_lines = !p.keep_lines,
@@ -457,7 +510,22 @@ impl Content for Form {
                 self.side.color = c;
                 self.dress(|b| b.color = c);
             }
-            Act::Color(FILL, c) => p.background = c,
+            Act::Color(FILL, Some(c)) if p.gradient.is_some() => self.shade(|g| g.stops[0].1 = c),
+            Act::Color(FILL, c) => (p.background, p.gradient) = (c, None),
+            Act::Color(SECOND, c) => self.shade(|g| g.stops.iter_mut().last().into_iter().for_each(|s| s.1 = c.unwrap_or(0xFFFFFF))),
+            Act::Choose(SHADE, 0) => {
+                if let Some(g) = p.gradient.take() {
+                    p.background = Some(g.stops[0].1);
+                }
+            }
+            Act::Choose(SHADE, i) => {
+                let Some(shade) = SHADES.get(i as usize - 1) else { return };
+                let ends = p.gradient.as_ref().map_or((p.background.unwrap_or(0x9DC3E6), 0xFFFFFF), |g| (g.stops[0].1, g.stops[g.stops.len() - 1].1));
+                // From white to white there would be nothing to see.
+                let ends = if ends == (0xFFFFFF, 0xFFFFFF) { (0xFFFFFF, 0x9DC3E6) } else { ends };
+                p.gradient = Gradient::new(vec![(0., ends.0), (1., ends.1)], shade.1).map(std::sync::Arc::new);
+                self.shade(|_| {});
+            }
             Act::Toggle(CAP) => self.cap = !self.cap,
             _ => {}
         }

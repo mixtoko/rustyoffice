@@ -127,7 +127,7 @@ fn what_said(l: &Workbook, t: &Track, k: usize, left: Option<Was>) -> String {
     let lost = || crate::lang::tr("en algo que ya no está").to_string();
     match &c.what {
         What::Cell { at, was, .. } => {
-            let place = at.now().map_or_else(lost, |(i, f, c)| on_sheet(l, i, &Range::single(f, c).a1()));
+            let place = at.now().map_or_else(lost, |(i, f, c)| on_sheet(l, i, &::spreadsheet::r1c1::name(Range::single(f, c))));
             let now = left.map(|w| w.said(l)).unwrap_or_default();
             format!("{place}: {} → {}", line(was.said(l)), line(now))
         }
@@ -151,7 +151,7 @@ fn what_said(l: &Workbook, t: &Track, k: usize, left: Option<Was>) -> String {
         What::Move(m) => {
             // The sheet, once if it is the same.
             let same = m.from.now().zip(m.to.now()).filter(|(a, b)| a.0 == b.0).map(|x| x.0.0);
-            let at = |r: Option<(usize, Range)>| r.map_or_else(lost, |(i, r)| if same.is_some() { r.a1() } else { on_sheet(l, i, &r.a1()) });
+            let at = |r: Option<(usize, Range)>| r.map_or_else(lost, |(i, r)| if same.is_some() { ::spreadsheet::r1c1::cells(r) } else { on_sheet(l, i, &::spreadsheet::r1c1::cells(r)) });
             let whole = |s: String| same.map_or_else(|| s.clone(), |i| in_sheet(l, i, s.clone()));
             match (c.what.shown(), m.to.now()) {
                 (Some(_), _) => whole(format!("{} → {}", at(m.from.now()), at(m.to.now()))),
@@ -540,7 +540,7 @@ impl App {
         if !self.has_changes_panel() || !inside(self.changes_box(height), self.mouse.0, self.mouse.1) {
             return self.watch_wheel(dy);
         }
-        let n = (dy.signum() * (dy.abs() / 20.).ceil().max(1.)) as i64;
+        let n = self.wheel.rows(("cell-changes", 0), dy, 3);
         if let Some(p) = &mut self.calc.changes {
             p.from = (p.from as i64 + n).max(0) as usize;
         }

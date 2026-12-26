@@ -152,7 +152,10 @@ pub fn read_whole(b: &[u8]) -> Result<(El, bool), String> {
         } else if let Some(c) = r.strip_prefix("</") {
             let f = c.find('>').ok_or_else(bad)?;
             i += 2 + f + 1;
-            let e = stack.pop().ok_or_else(bad)?;
+            let mut e = stack.pop().ok_or_else(bad)?;
+            if e.n.ends_with("-properties") && !e.h.is_empty() {
+                join_theme(&mut e);
+            }
             match stack.last_mut() {
                 Some(p) => put(p, Node::E(e)),
                 None => return Ok((e, ooxml::tree::goes_on(&s[i..]))),
@@ -213,6 +216,29 @@ pub fn read_whole(b: &[u8]) -> Result<(El, bool), String> {
         }
     }
     Err(bad())
+}
+
+/// A colour that says beside it that it is of the theme says it after itself.
+pub fn join_theme(e: &mut El) {
+    let v: Vec<_> = e.elems().filter_map(|x| crate::theme_color::joined(&x.n, &|k| x.attr(k), x.elems().filter_map(|t| Some((t.attr("loext:type")?, t.attr("loext:value")?))))).collect();
+    for (k, s) in v {
+        e.a.iter_mut().filter(|a| &*a.0 == k).for_each(|a| a.1.push_str(&s));
+    }
+}
+
+/// A fixed colour that LibreOffice says to be of the theme: it gives it what its style says of its own one, so
+/// the colour that is seen is not the one of the theme. `ok` tells those that are.
+pub fn only_theme(e: &mut El, ok: &dyn Fn(u32) -> bool) {
+    for (_, v) in e.a.iter_mut().filter(|a| a.1.starts_with('#') && a.1.contains('@')) {
+        if crate::theme_color::parse(v).is_some_and(|c| !ok(c)) {
+            v.truncate(v.find('@').unwrap_or(v.len()));
+        }
+    }
+    for h in &mut e.h {
+        if let Node::E(x) = h {
+            only_theme(x, ok);
+        }
+    }
 }
 
 fn normal(n: &str, prefixes: &[(String, String)], element: bool) -> String {
@@ -293,6 +319,9 @@ pub struct Xml(pub String, pub Option<super::language::Lang>, pub Option<String>
 impl Xml {
     /// The attribute of a run in that language, or in its own.
     pub fn lang(&self, own: Option<super::language::Lang>) -> String {
+        if own == Some(super::language::Lang::NONE) {
+            return self.lang(None) + " noProof=\"1\"";
+        }
         match own.or(self.1) {
             Some(l) => format!(" lang=\"{}\"", l.as_str()),
             None => format!(" lang=\"{}\"", ooxml::text_language()),

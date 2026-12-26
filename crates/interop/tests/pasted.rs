@@ -8,9 +8,10 @@ use ooxml::Package;
 fn from_odt_to_docx() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../odf/tests/fixtures");
     let mut own = 0;
-    for f in std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()).filter(|f| f.extension().is_some_and(|e| e == "odt")) {
-        let name = f.display().to_string();
-        let from = || Package::from_bytes(odf::text::to_docx(&std::fs::read(&f).unwrap()).unwrap().bytes).unwrap();
+    let files = std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()).filter(|f| f.extension().is_some_and(|e| e == "odt"));
+    let all: Vec<_> = files.map(|f| (f.display().to_string(), std::fs::read(&f).unwrap())).chain([("a letter".to_string(), letter())]).collect();
+    for (name, bytes) in all {
+        let from = || Package::from_bytes(odf::text::to_docx(&bytes).unwrap().bytes).unwrap();
         let mut said = |what: &str, mut to: Editor| {
             let b = to.bytes().unwrap();
             interop::strict::check(&format!("{name}, {what}"), &b);
@@ -41,8 +42,8 @@ fn letter() -> Vec<u8> {
     format!(
         "<?xml version=\"1.0\"?><office:document {SPACES} office:version=\"1.3\" office:mimetype=\"application/vnd.oasis.opendocument.text\"><office:styles><style:style style:name=\"Propio\" style:family=\"paragraph\"><style:text-properties style:text-blinking=\"true\"/></style:style></office:styles>\
          <office:automatic-styles><style:style style:name=\"P1\" style:family=\"paragraph\" style:parent-style-name=\"Propio\"><style:paragraph-properties fo:border=\"2pt dash-dot #112233\" loext:word-spacing=\"120%\"/></style:style>\
-         <style:style style:name=\"T1\" style:family=\"text\"><style:text-properties style:text-rotation-angle=\"90\" fo:font-weight=\"300\"/></style:style>\
-         <text:list-style style:name=\"L1\"><text:list-level-style-number text:level=\"1\" style:num-suffix=\".\" style:num-format=\"1\"><style:text-properties style:text-rotation-angle=\"90\"/></text:list-level-style-number></text:list-style>\
+         <style:style style:name=\"T1\" style:family=\"text\"><style:text-properties style:text-blinking=\"true\" fo:font-weight=\"300\"/></style:style>\
+         <text:list-style style:name=\"L1\"><text:list-level-style-number text:level=\"1\" style:num-suffix=\".\" style:num-format=\"1\"><style:text-properties style:text-emphasize=\"disc below\"/></text:list-level-style-number></text:list-style>\
          <style:page-layout style:name=\"pm1\" style:page-usage=\"mirrored\"><style:page-layout-properties fo:page-width=\"21cm\" fo:page-height=\"29.7cm\" fo:margin=\"2cm\"/><style:header-style><style:header-footer-properties fo:min-height=\"1cm\" fo:border=\"2pt dash-dot #112233\"/></style:header-style></style:page-layout></office:automatic-styles>\
          <office:master-styles><style:master-page style:name=\"Standard\" style:page-layout-name=\"pm1\"><style:header>{}</style:header></style:master-page></office:master-styles>\
          <office:body><office:text><text:tracked-changes><text:changed-region text:id=\"c1\"><text:insertion><office:change-info><dc:creator>Ana</dc:creator><dc:date>2026-12-24T10:00:00</dc:date></office:change-info></text:insertion></text:changed-region></text:tracked-changes>\
@@ -117,4 +118,83 @@ fn a_sheet_of_an_ods_to_xlsx() {
     let b = e.bytes(&to).unwrap();
     assert!(String::from_utf8_lossy(&testdir::package::parts(&b).unwrap().iter().find(|p| p.0 == "xl/workbook.xml").unwrap().1).contains("Suya"));
     interop::strict::check("a sheet of an ODS", &b);
+}
+
+/// What a sheet has around its cells, to compare it with the same one in another workbook.
+fn around(l: &spreadsheet::Workbook, i: usize) -> Vec<String> {
+    let h = &l.sheets[i];
+    let objects = h.objects.iter().map(|o| {
+        let [x, y, w, t] = spreadsheet::objects::bbox(h, &o.anchor);
+        let what = match &o.content {
+            spreadsheet::Content::Chart(g) => format!("chart {:?} {:?}", g.title, g.series().map(|s| (&s.name, &s.values, s.color)).collect::<Vec<_>>()),
+            spreadsheet::Content::Shape(s) => format!("shape {:?} {:?} {:?}", s.text, s.fill, s.line),
+            spreadsheet::Content::Image(p) => format!("picture {}", p.data.len()),
+            _ => "other".into(),
+        };
+        format!("{what} at {x:.0},{y:.0} {w:.0}x{t:.0}")
+    });
+    let cells = |v: &[spreadsheet::Range]| v.iter().map(|r| r.a1()).collect::<Vec<_>>().join(" ");
+    let looks = h.conditional.iter().map(|c| format!("format {} {:?} {:?}", cells(&c.ranges), c.def, c.dxf.map(|d| &l.styles.dxf[d])));
+    let accepts = h.validations.iter().map(|v| format!("accepts {} {:?} {} {}", cells(&v.ranges), v.class, v.f1, v.f2));
+    let notes = h.comments.iter().map(|c| format!("{c:?} {}", h.visible_notes.contains(c.0)));
+    let lines = h.sparklines.iter().map(|s| format!("{s:?}"));
+    let all = format!("{:?} {:?} {:?} {:?} {:?} {:?} {:?}", h.merged, h.frozen, h.print, h.tab_color, h.outline, h.scenarios.len(), h.filter.is_some());
+    let mut v: Vec<String> = objects.chain(looks).chain(accepts).chain(notes).chain(lines).chain([all]).collect();
+    v.extend(h.links.iter().map(|k| format!("{k:?}")));
+    v
+}
+
+/// Each sample, as XLSX and as ODS, with all its sheets in a workbook with other colours.
+#[test]
+fn sheets_come_with_all_they_have() {
+    use spreadsheet::{edit::Editor, Workbook};
+    let open = |b: Vec<u8>| (Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap(), Editor::new(b, false).unwrap());
+    let mut wrong = vec![];
+    let theme = Package::from_bytes(interop::slides::samples().swap_remove(0).ooxml).unwrap().part("ppt/theme/theme1.xml").unwrap();
+    let theme = String::from_utf8(theme).unwrap().replace("4472C4", "123456").replace("Calibri", "Arial");
+    for s in interop::calc::samples() {
+        let ods = odf::sheets::from_xlsx(&s.ooxml).map(|b| odf::sheets::to_xlsx(&b.bytes).unwrap().bytes);
+        for (kind, b) in [("xlsx", s.ooxml.clone())].into_iter().chain(ods.ok().map(|b| ("ods", b))) {
+            let own = b.clone();
+            let (from, mut other) = open(b);
+            // Another workbook, with colours and letters of its own.
+            let mut q = Package::from_bytes(interop::calc::samples().swap_remove(0).ooxml).unwrap();
+            assert!(q.part("xl/theme/theme1.xml").is_ok());
+            q.set("xl/theme/theme1.xml", theme.clone().into_bytes());
+            let book = String::from_utf8(q.part("xl/workbook.xml").unwrap()).unwrap();
+            q.set("xl/workbook.xml", book.replace("\"Hoja1\"", "\"Suya\"").replace("Hoja1!", "Suya!").into_bytes());
+            let (mut to, mut e) = open(q.write().unwrap());
+            let before = e.bytes(&to).unwrap();
+            let all: Vec<usize> = (0..from.sheets.len()).filter(|i| from.sheets[*i].loaded).collect();
+            let lost = match e.import_sheets(&mut to, 0, &from, &mut other, &all) {
+                Ok(x) => x.1,
+                Err(m) => {
+                    wrong.push(format!("{} {kind}: {m}", s.name));
+                    continue;
+                }
+            };
+            let b = e.bytes(&to).unwrap();
+            if let Some(d) = std::env::var_os("INTEROP_KEEP") {
+                let d = std::path::PathBuf::from(d);
+                std::fs::write(d.join(format!("{}-{kind}-from.xlsx", s.name)), &own).unwrap();
+                std::fs::write(d.join(format!("{}-{kind}.xlsx", s.name)), &b).unwrap();
+            }
+            let v = interop::strict::problems(&b);
+            if !v.is_empty() {
+                wrong.push(format!("{} {kind}: {}", s.name, v.join("; ")));
+            }
+            let again = open(b).0;
+            for (k, i) in all.iter().enumerate() {
+                let was = around(&from, *i);
+                for (what, l) in [("now", &to), ("read again", &again)] {
+                    let is = around(l, k + 1);
+                    // The slicers stay with their tables.
+                    wrong.extend(was.iter().filter(|x| !is.contains(x) && !(lost && x.starts_with("other"))).map(|x| format!("{} {kind} {what} lost={lost}: -{x}\n   {}", s.name, is.join("\n   "))));
+                }
+            }
+            e.undo(&mut to, false).unwrap();
+            assert_eq!(testdir::package::parts(&before).unwrap(), testdir::package::parts(&e.bytes(&to).unwrap()).unwrap(), "{}", s.name);
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

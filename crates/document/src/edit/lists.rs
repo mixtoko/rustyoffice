@@ -247,7 +247,7 @@ impl Editor {
                         for (n, more, was, now) in [
                             ("b", "bCs", flag(was.bold), flag(l.look.bold)),
                             ("i", "iCs", flag(was.italic), flag(l.look.italic)),
-                            ("color", "", was.color.map(|c| format!("{c:06X}")), l.look.color.map(|c| format!("{c:06X}"))),
+                            ("color", "", was.color.map(|c| c.to_string()), l.look.color.map(|c| c.to_string())),
                         ] {
                             if was == now {
                                 continue;
@@ -256,7 +256,7 @@ impl Editor {
                             r.remove(more);
                             if let Some(v) = now {
                                 let mut k = a.new(&format!("{pre}:{n}"));
-                                k.set_attr(&format!("{pre}:val"), &v);
+                                if n == "color" { theme_edit::painted(&mut k, "val", l.look.color) } else { k.set_attr(&format!("{pre}:val"), &v) }
                                 insert(&mut r, k, R_ORDER);
                             }
                         }
@@ -292,6 +292,7 @@ impl Editor {
     pub fn set_list(&mut self, sel: Selection, levels: &[ListLevel]) -> R<Selection> {
         let mut v = self.spans(self.normalized(sel));
         let first = *v.first().ok_or("el cursor no está en un texto que se pueda editar")?;
+        levels.iter().for_each(|l| self.theme_for(l.look.color));
         // Only what says its list itself: that of a heading comes from its style.
         let own = |e: &Self, p: u32| {
             let direct = e.root(p).find(p)?.child("pPr")?.child("numPr").is_some();

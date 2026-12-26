@@ -79,7 +79,7 @@ Maintainer: RustyOffice contributors <https://github.com/mixtoko/rustyoffice>
 Installed-Size: $(du -sk "$D/usr" | cut -f1)
 Depends: ${DEPENDE:-libc6, libfontconfig1}
 Recommends: xdg-utils, xdg-desktop-portal, libwayland-client0, libxkbcommon0, libxkbcommon-x11-0, libx11-xcb1, libxcursor1, libxi6
-Suggests: libreoffice-core, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-libav
+Suggests: libreoffice-core, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-libav, speech-dispatcher
 Section: editors
 Priority: optional
 Homepage: https://github.com/mixtoko/rustyoffice
@@ -107,7 +107,7 @@ Recommends: xdg-utils
 Recommends: libwayland-client.so.0()(64bit) libxkbcommon.so.0()(64bit) libxkbcommon-x11.so.0()(64bit)
 Recommends: libX11-xcb.so.1()(64bit) libXcursor.so.1()(64bit) libXi.so.6()(64bit)
 # Videos inside the slides of a show, if it is there.
-Suggests: gstreamer1-plugins-base gstreamer1-plugins-good gstreamer1-plugin-libav
+Suggests: gstreamer1-plugins-base gstreamer1-plugins-good gstreamer1-plugin-libav speech-dispatcher
 %description
 RustyOffice opens and edits Word, Excel, PowerPoint and OpenDocument files, starts in a
 few dozen milliseconds and uses no CPU while idle. It comes as RustyWriter, RustyCalc,

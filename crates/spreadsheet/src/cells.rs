@@ -158,6 +158,7 @@ impl Editor {
             x.formula = x.formula.map(|t| fix(&t, true, &name, &op).unwrap_or(t));
             moved.push((nf, nc, Some(x), Some(h.style(f, c))));
         }
+        crate::apart::go_on()?;
         moved.light_sort_by_key(|x| (x.0, x.1));
         let gone: Vec<Change> = h
             .in_range(zone)
@@ -243,7 +244,7 @@ impl Editor {
         for p in dangling(q, &part, "comments").into_iter().chain(dangling(q, &part, "threadedComment")) {
             let mut a = Tree::read(&q.part(&p).map_err(err)?).map_err(err)?;
             fix_tree(&mut a.root, true, name, op)?;
-            q.set(&p, a.write());
+            crate::threads::put(q, &part, &p, &a)?;
         }
         for p in dangling(q, &part, "drawing") {
             let mut a = Tree::read(&q.part(&p).map_err(err)?).map_err(err)?;
@@ -323,17 +324,19 @@ impl Editor {
         if start.is_empty() {
             return Ok(());
         }
-        let g = self.graph.take().unwrap_or_else(|| crate::recalc::Graph::new(l));
-        let mut what = g.affected(l, &start);
-        self.graph = Some(g);
-        what.extend(start);
-        what.light_sort();
-        what.dedup();
+        let mut what = start;
+        // With all of them there is nobody else to look for.
+        if !all {
+            let g = self.graph.take().unwrap_or_else(|| crate::recalc::Graph::new(l));
+            what.extend(g.affected(l, &what));
+            self.graph = Some(g);
+            what.light_sort();
+            what.dedup();
+        }
         let asked = std::mem::replace(&mut self.computing, true);
-        let mut changed = vec![];
-        self.recompute(l, &what, &mut changed);
+        let changed = self.recompute_all(l, &what);
         self.computing = asked;
-        if owed && !changed.is_empty() {
+        if owed && changed {
             self.unsaved();
         }
         Ok(())
@@ -346,7 +349,7 @@ impl Editor {
         match v {
             [] => Ok(()),
             [r] => self.style(l, i, *r, &|f, c| what(0, f, c)),
-            _ if v.iter().any(|r| is_row(*r) || is_column(*r)) => self.many(l, i, v, |s, l, k| s.style(l, i, v[k], &|f, c| what(k, f, c))),
+            _ if v.iter().any(|r| is_row(*r) || is_column(*r) || self.in_bulk(l, i, *r, false)) => self.many(l, i, v, |s, l, k| s.style(l, i, v[k], &|f, c| what(k, f, c))),
             _ => {
                 self.table_styles()?;
                 let h = l.sheets[i].clone();
@@ -415,6 +418,9 @@ impl Editor {
     pub fn delete_many(&mut self, l: &mut Workbook, i: usize, v: &[Range]) -> R<()> {
         let v = crate::areas::disjoint(v);
         let Some(focus) = bounds(&v) else { return Ok(()) };
+        if let [r] = v[..] {
+            return self.delete(l, i, r);
+        }
         let h = &l.sheets[i];
         let x = v.iter().flat_map(|r| h.in_range(*r)).filter(|(f, c)| (c.kind != Kind::Blank || c.formula) && !h.filtered(*f)).map(|(f, c)| (f, c.col as u32, Some(Content::empty()), None)).collect();
         self.empty(l, i, x, focus, &v)
@@ -508,7 +514,7 @@ impl Editor {
                 (all.into_iter().filter(|f| !h.filtered(*f)).map(|f| (f, t)).collect(), whole.then_some(t))
             }
             Size::Optimal => {
-                let default = h.height.default as f32;
+                let default = h.usual_height();
                 let all = known().into_iter().filter(|f| v.iter().any(|x| (x.0..=x.1).contains(f)));
                 (all.filter(|f| h.height.size(*f) > 0.).map(|f| (f, Self::needed_height(l, &h, f).max(default))).filter(|(f, t)| h.height.size(*f) as f32 != *t || h.fixed_heights.binary_search(f).is_ok()).collect(), None)
             }
@@ -518,7 +524,9 @@ impl Editor {
             let h = Arc::make_mut(&mut l.sheets[i]);
             if let Some(t) = default {
                 h.height = crate::Axis::new(t as f64, h.height.list().filter(|x| x.2 == 0.).collect());
-                s.k[i].default_height = true;
+                // Also those that were hidden all at once.
+                h.listed_height = None;
+                (s.k[i].default_height, s.k[i].rest) = (true, true);
             }
             for x in runs_of(heights.iter().copied()) {
                 h.height.set(x.0, x.1, x.2);
@@ -593,12 +601,19 @@ impl Editor {
         crate::protection::allowed(&h, if rows { FormatRows } else { FormatColumns })?;
         let max = if rows { MAX_ROWS } else { MAX_COLS };
         let axis = if rows { &h.height } else { &h.width };
+        // To the end of the sheet, the rows go all at once; not from so far that those before would be too many to say.
+        let near = |a: u32| rows && !self.is_csv() && a <= h.used.0.saturating_add(100_000);
+        let rest = v.iter().find(|(a, b)| *b == MAX_ROWS - 1 && near(*a) && (!show || h.rest_is_hidden())).map(|x| x.0);
+        let zeros: Vec<(u32, u32)> = if rows { h.hidden_rows() } else { axis.list().filter(|t| t.2 == 0.).map(|t| (t.0, t.1 - 1)).collect() };
         let mut spans: Vec<Run> = vec![];
         for (a, b) in v {
+            if rest == Some(*a) && *b == MAX_ROWS - 1 {
+                continue;
+            }
             if show {
-                for (x, y, t) in axis.list() {
-                    let (x, y) = (x.max(*a), y.min(b.saturating_add(1)));
-                    if t == 0. && x < y {
+                for (x, y) in &zeros {
+                    let (x, y) = ((*x).max(*a), (y + 1).min(b.saturating_add(1)));
+                    if x < y {
                         // What a filter hides is not brought back here.
                         if rows && h.filter.is_some() {
                             spans.extend(runs_of((x..y).filter(|f| !h.filtered(*f)).map(|f| (f, 0.))));
@@ -616,13 +631,16 @@ impl Editor {
         if spans.iter().map(|x| (x.1 - x.0 + 1) as u64).sum::<u64>() > MAX_CELLS {
             return Err("Son demasiadas filas de una vez".into());
         }
-        if spans.is_empty() {
+        if spans.is_empty() && rest.is_none() {
             return Ok(());
         }
         let focus = if rows { Range { f0: first.0, c0: 0, f1: end.1, c1: MAX_COLS - 1 } } else { Range { f0: 0, c0: first.0, f1: MAX_ROWS - 1, c1: end.1 } };
         drop(h);
         self.whole(l, (i, focus), |s, l| {
             spans.iter().for_each(|x| s.show(l, i, rows, x.0, x.1, show));
+            if let Some(from) = rest {
+                s.rest(l, i, from, show);
+            }
             if rows {
                 s.count_shown(l);
             }
@@ -666,6 +684,13 @@ impl Editor {
         let vertical = matches!(side, Side::Down | Side::Up);
         let mut o = vec![];
         let mut spread = vec![];
+        if let ([r], true) = (v, vertical) {
+            let r = Range { f1: if is_column(*r) { h.in_use(*r).f1 } else { r.f1 }, ..*r };
+            if self.in_bulk(l, i, r, true) {
+                let from = if side == Side::Down { r.f0 } else { r.f1 };
+                return self.fill_repeating(l, i, Range { f0: from, f1: from, ..r }, r);
+            }
+        }
         for r in v {
             // A whole column (or row) is filled as far as the data goes.
             let r = Range { f1: if is_column(*r) { h.in_use(*r).f1 } else { r.f1 }, c1: if is_row(*r) { h.in_use(*r).c1 } else { r.c1 }, ..*r };

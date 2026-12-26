@@ -115,6 +115,11 @@ fn lines_with_their_ends_and_dashes() {
     }
     kept(&line(r#"<a:bevel/><a:headEnd type="triangle" w="sm" len="sm"/><a:tailEnd type="triangle" w="lg" len="lg"/>"#), &["svg:stroke-linecap=\"round\"", "draw:stroke-linejoin=\"bevel\""], &["cap=\"rnd\"", "<a:bevel/>", "<a:headEnd type=\"triangle\" w=\"sm\" len=\"sm\"/>", "<a:tailEnd type=\"triangle\" w=\"lg\" len=\"lg\"/>"]);
     kept(&line(r#"<a:custDash><a:ds d="300000" sp="100000"/><a:ds d="100000" sp="100000"/></a:custDash>"#), &[], &["sysDashDot"]);
+    // With lengths of its own, in hundredths of its width; without a gap it is a line.
+    let own = |d: u32, sp: u32| format!("<a:custDash><a:ds d=\"{d}\" sp=\"{sp}\"/></a:custDash>");
+    for (d, sp) in [(600_000, 250_000), (50_000, 1_250_000)] {
+        kept(&line(&own(d, sp)), &[&format!("draw:dots1-length=\"{}%\" draw:distance=\"{}%\"", d / 1000, sp / 1000)], &[&own(d, sp)]);
+    }
 }
 
 #[test]
@@ -410,7 +415,7 @@ fn small_things_are_kept_too() {
     // The size of a bullet in points; the colour and the size of a number.
     let p = |b: &str| shape("", RECT, "", &format!("<a:pPr marL=\"342900\" indent=\"-342900\">{b}</a:pPr><a:r><a:rPr sz=\"2400\"/><a:t>a</a:t></a:r>"));
     kept(&p("<a:buSzPts val=\"1200\"/><a:buChar char=\"-\"/>"), &["fo:font-size=\"50%\" ro:size=\"12pt\""], &["<a:buSzPts val=\"1200\"/>"]);
-    kept(&p("<a:buClr><a:srgbClr val=\"CC0011\"/></a:buClr><a:buSzPct val=\"150000\"/><a:buAutoNum type=\"arabicPeriod\"/>"), &["fo:color=\"#cc0011\"", "fo:font-size=\"150%\""], &["<a:buClr><a:srgbClr val=\"CC0011\"", "<a:buSzPct val=\"150000\"/>"]);
+    kept(&p("<a:buClr><a:srgbClr val=\"CC0011\"/></a:buClr><a:buSzPct val=\"150000\"/><a:buAutoNum type=\"arabicPeriod\"/>"), &["fo:color=\"#cc0011\"", "fo:font-size=\"150%\""], &["<a:buClr><a:srgbClr val=\"CC0011\"", "<a:buSzPct val=\"150000\"/><a:buFontTx/><a:buAutoNum"]);
 }
 
 #[test]
@@ -427,10 +432,13 @@ fn a_kiosk_and_closed_conversations_are_kept() {
     assert_eq!(back, s, "{odf}");
     assert!(show::pptx_show_pr(&back, 1).contains("<p:kiosk restart=\"60000\"/><p:sldAll/>"));
 
-    let cm = Node::read(b"<cmLst><cm id=\"1\" authorId=\"A\" status=\"resolved\"><txBody><p><r><t>done</t></r></p></txBody><replyLst><reply id=\"2\"><txBody><p><r><t>ok</t></r></p></txBody></reply></replyLst></cm><cm id=\"3\" status=\"active\"/></cmLst>").unwrap();
+    let cm = Node::read(b"<cmLst><cm id=\"1\" authorId=\"A\" status=\"resolved\" created=\"2026-05-04T10:00:00.000\"><pos x=\"360000\" y=\"720000\"/><txBody><p><r><t>done</t></r></p></txBody><replyLst><reply id=\"2\"><txBody><p><r><t>ok</t></r></p></txBody></reply></replyLst></cm><cm id=\"3\" status=\"active\"/></cmLst>").unwrap();
     let v = comments::from_pptx(&cm, &vec![]);
     let states = |v: &[comments::Comment]| v.iter().map(|c| c.resolved).collect::<Vec<_>>();
     assert_eq!(states(&v), [true, true, false]);
+    // Where the first one is, and by the clock of the place.
+    assert!(v[0].at == (360_000, 720_000) && v[1].at == v[0].at && v[1].answer && !v[2].answer);
+    assert_eq!(v[0].date, ooxml::when::to_local("2026-05-04T10:00:00"));
     assert_eq!(comments::to_odf(&v).matches("loext:resolved=\"true\"").count(), 2);
     let part = comments::to_pptx([&v[..]].into_iter()).1.remove(0).unwrap();
     assert_eq!(states(&comments::from_pptx(&Node::read(part.as_bytes()).unwrap(), &vec![])), [true, true, false]);

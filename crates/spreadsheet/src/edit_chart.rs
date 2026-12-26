@@ -70,9 +70,9 @@ impl Cells<'_> {
         self.l.number(self.h.cell(f, c)?).filter(|v| v.is_finite())
     }
     /// Those of the first series.
-    fn dates(&self, a: u32, b: u32) -> (Vec<Option<f64>>, String) {
+    fn dates(&self, points: impl Iterator<Item = u32>) -> (Vec<Option<f64>>, String) {
         let Some(i) = self.l.sheets.iter().position(|h| std::ptr::eq(&**h, self.h)) else { return Default::default() };
-        let v: Vec<_> = (a..b).map(|p| self.at(0, p)).map(|(f, c)| (i, f, c)).collect();
+        let v: Vec<_> = points.map(|p| self.at(0, p)).map(|(f, c)| (i, f, c)).collect();
         self.l.dates(&v, Default::default(), &[])
     }
     fn text(&self, s: u32, p: u32) -> String {
@@ -106,15 +106,22 @@ pub fn by_rows(r: Range, kind: usize) -> bool {
 
 /// The chart of a range. `kind` is one of `objects::CHARTS`.
 pub fn chart(l: &Workbook, h: &Sheet, r: Range, kind: usize, rows: Option<bool>) -> R<Chart> {
-    chart_of(l, h, r, &[], kind, rows, false)
+    chart_of(l, h, r, &[], kind, rows, false, u32::MAX)
 }
 /// That of a pivot table: these columns of the range, the first one with the names of the points
 /// and the first row with those of the series, though they may be numbers.
 pub(crate) fn chart_of_pivot(l: &Workbook, h: &Sheet, r: Range, columns: &[u32], kind: usize) -> R<Chart> {
-    chart_of(l, h, r, columns, kind, Some(false), true)
+    chart_of(l, h, r, columns, kind, Some(false), true, u32::MAX)
 }
 /// The chart of columns that are not together, but have the same rows, or the other way round.
 pub(crate) fn chart_of_many(l: &Workbook, h: &Sheet, v: &[Range], kind: usize) -> R<Chart> {
+    chart_from(l, h, v, kind, u32::MAX)
+}
+/// The same with no more points than those, taken here and there: to see how it looks.
+pub(crate) fn chart_from(l: &Workbook, h: &Sheet, v: &[Range], kind: usize, most: u32) -> R<Chart> {
+    if let [r] = v {
+        return chart_of(l, h, *r, &[], kind, None, false, most);
+    }
     let (rows, columns) = (areas::spans(v, true), areas::spans(v, false));
     let count = |s: &[(u32, u32)]| s.iter().map(|x| (x.1 - x.0 + 1) as u64).sum::<u64>();
     let cells: u64 = areas::disjoint(v).iter().map(|r| (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64).sum();
@@ -125,12 +132,13 @@ pub(crate) fn chart_of_many(l: &Workbook, h: &Sheet, v: &[Range], kind: usize) -
     let sideways = rows.len() > 1;
     let apart = if sideways { &rows } else { &columns };
     if apart.len() == 1 {
-        return chart(l, h, r, kind, None);
+        return chart_of(l, h, r, &[], kind, None, false, most);
     }
     let only: Vec<u32> = apart.iter().flat_map(|x| x.0..=x.1).take(MAX_SERIES as usize + 2).collect();
-    chart_of(l, h, r, &only, kind, Some(sideways), false)
+    chart_of(l, h, r, &only, kind, Some(sideways), false, most)
 }
-fn chart_of(l: &Workbook, h: &Sheet, r: Range, only: &[u32], kind: usize, rows: Option<bool>, named: bool) -> R<Chart> {
+#[allow(clippy::too_many_arguments)]
+fn chart_of(l: &Workbook, h: &Sheet, r: Range, only: &[u32], kind: usize, rows: Option<bool>, named: bool, most: u32) -> R<Chart> {
     let sideways = rows.unwrap_or_else(|| by_rows(r, kind));
     // Those of Office 2016 start as columns; only the one with boxes has several series.
     let modern = kind.checked_sub(preset::COUNT);
@@ -168,6 +176,8 @@ fn chart_of(l: &Workbook, h: &Sheet, r: Range, only: &[u32], kind: usize, rows: 
         preset::STOCK => (s0 + 4).min(ns),
         _ => ns,
     };
+    let every = (np - p0).div_ceil(most).max(1);
+    let shown = || (p0..np).step_by(every as usize);
     let points = |s: u32| v.reference(s, p0, np - 1);
     // With an odd number of columns after X, there is no size for the last one.
     let step = if kind == preset::BUBBLES { 2 } else { 1 };
@@ -175,16 +185,16 @@ fn chart_of(l: &Workbook, h: &Sheet, r: Range, only: &[u32], kind: usize, rows: 
         .step_by(step)
         .map(|s| {
             let size = Some(s + 1).filter(|s| step == 2 && *s < until);
-            let (dates, date_format) = if cat && !xy && deep == 0 && modern.is_none() && kind != preset::RADAR && !shape_is_round(kind) { v.dates(p0, np) } else { Default::default() };
+            let (dates, date_format) = if cat && !xy && deep == 0 && modern.is_none() && kind != preset::RADAR && !shape_is_round(kind) { v.dates(shown()) } else { Default::default() };
             Series {
                 dates,
                 date_format,
                 name: if header { v.text(s, 0) } else { String::new() },
-                categories: if cat && !xy { (p0..np).map(|p| v.text(deep, p)).collect() } else { vec![] },
-                levels: (0..deep).rev().map(|s| (p0..np).map(|p| v.text(s, p)).collect()).collect(),
-                xs: if xy { (p0..np).map(|p| v.number(skip, p).unwrap_or((p - p0 + 1) as f64)).collect() } else { vec![] },
-                values: (p0..np).map(|p| v.number(s, p)).collect(),
-                sizes: size.map(|s| (p0..np).map(|p| v.number(s, p).unwrap_or(0.)).collect()).unwrap_or_default(),
+                categories: if cat && !xy { shown().map(|p| v.text(deep, p)).collect() } else { vec![] },
+                levels: (0..deep).rev().map(|s| shown().map(|p| v.text(s, p)).collect()).collect(),
+                xs: if xy { shown().map(|p| v.number(skip, p).unwrap_or((p - p0 + 1) as f64)).collect() } else { vec![] },
+                values: shown().map(|p| v.number(s, p)).collect(),
+                sizes: size.map(|s| shown().map(|p| v.number(s, p).unwrap_or(0.)).collect()).unwrap_or_default(),
                 size_ref: size.map(points),
                 line: kind != preset::SCATTER && kind != preset::STOCK,
                 refs: [header.then(|| v.reference(s, 0, 0)), cat.then(|| if deep > 0 { v.block(0, deep, p0, np - 1) } else { points(skip) }), Some(points(s))],
@@ -192,6 +202,11 @@ fn chart_of(l: &Workbook, h: &Sheet, r: Range, only: &[u32], kind: usize, rows: 
             }
         })
         .collect();
+    let title = header.then(|| (v.text(s0, 0), v.reference(s0, 0, 0)));
+    Ok(dressed(l, kind, modern, series, title))
+}
+/// A new chart of that kind with its series. A single one with a name gives the title.
+pub(crate) fn dressed(l: &Workbook, kind: usize, modern: Option<usize>, series: Vec<Series>, title: Option<(String, String)>) -> Chart {
     let mut g = Chart { colors: l.styles.theme.colors[4..10].to_vec(), y: preset::grid(&l.styles.theme), no_title: true, font: preset::letters(&l.styles.theme), ..Default::default() };
     // Series that already are of that kind only get what a new one has.
     let mut base = Chart { groups: vec![Group::default()], ..Default::default() };
@@ -216,12 +231,10 @@ fn chart_of(l: &Workbook, h: &Sheet, r: Range, only: &[u32], kind: usize, rows: 
         g.legend = (shape_is_round(kind) || count > 1).then_some(Pos::Bottom);
     }
     // With a single named series, the name is the title.
-    if header && count == 1 {
-        g.title = Some(v.text(s0, 0));
-        g.title_ref = Some(v.reference(s0, 0, 0));
-        g.no_title = false;
+    if let Some((title, at)) = title.filter(|_| count == 1) {
+        (g.title, g.title_ref, g.no_title) = (Some(title), Some(at), false);
     }
-    Ok(g)
+    g
 }
 fn shape_is_round(kind: usize) -> bool {
     matches!(kind, preset::PIE | preset::RING)
@@ -272,7 +285,7 @@ impl Editor {
         self.chart_parts(l, i, &[k.into()])?.pop().flatten().ok_or_else(|| "este gráfico no se puede cambiar".into())
     }
     /// The parts of several, reading the drawing once; `None` for the ones that cannot be changed.
-    fn chart_parts(&mut self, l: &Workbook, i: usize, all: &[ChartAt]) -> R<Vec<Option<String>>> {
+    pub(crate) fn chart_parts(&mut self, l: &Workbook, i: usize, all: &[ChartAt]) -> R<Vec<Option<String>>> {
         let h = &l.sheets[i];
         if all.iter().any(|k| h.chart(*k).is_none()) {
             return Err("Eso no es un gráfico".into());
@@ -301,13 +314,14 @@ impl Editor {
     /// Writes in the axes that take their format from their cells the one these have: LibreOffice
     /// shows what the file says. What another program wrote stays, unless its cell has changed.
     pub(crate) fn sync_axes(&mut self, l: &Workbook) {
+        let mut seen = crate::SheetsSeen::new();
         for (i, h) in l.sheets.iter().enumerate() {
             let mut changes = vec![];
             for (k, g) in h.charts() {
                 let old = [&g.x, &g.y, &g.y2];
-                let mut new = l.axis_formats(g, i);
+                let mut new = l.axis_formats_seen(g, i, &mut seen);
                 for (x, old) in new.iter_mut().zip(old) {
-                    let restyled = |p: &(usize, u32, u32)| self.k.get(p.0).is_some_and(|k| k.all || k.cells.get(&(p.1, p.2)).is_some_and(|b| b & STYLE != 0));
+                    let restyled = |p: &(usize, u32, u32)| self.k.get(p.0).is_some_and(|k| k.all || k.cells.get((p.1, p.2)).is_some_and(|b| b & STYLE != 0));
                     // Without code in the file, or with one that is no longer that of the cell.
                     *x = x.take().filter(|x| restyled(&x.0) || !old.linked && x.1 != "General");
                 }
@@ -327,7 +341,8 @@ impl Editor {
                 let Ok(b) = self.package.part(&part) else { continue };
                 let Ok(mut m) = Node::read_chart(&b).map(|n| ooxml::chart::read(&n, theme)) else { continue };
                 for (axis, x) in [&mut m.x, &mut m.y, &mut m.y2].into_iter().zip(new) {
-                    if let Some((_, code)) = x {
+                    // One that says nothing says General: it was written, and undone.
+                    if let Some((_, code)) = x.filter(|x| axis.format.is_some() || x.1 != "General") {
                         axis.linked = code != "General";
                         axis.format = Some(code);
                     }
@@ -358,7 +373,11 @@ impl Editor {
             s.package.refresh();
             // Other frames may show the same part: they stay as they are.
             let part = s.own_chart(l, i, k)?;
-            let (b, new) = l.update_chart(&s.package.part(&part).map_err(err)?, g)?;
+            let was = s.package.part(&part).map_err(err)?;
+            let (b, new) = l.update_chart(&was, g)?;
+            if !ooxml::chart::names_theme(&was) && ooxml::chart::names_theme(&b) {
+                s.with_theme()?;
+            }
             s.package.set(&part, b);
             Arc::make_mut(&mut l.sheets[i]).put_chart(k, new.into());
             Ok(())
@@ -510,6 +529,28 @@ mod tests {
         assert_eq!(of(&saved(&l, &mut e), 0).groups[0].series[3].values, [Some(50.), Some(15.)]);
         assert!(with_data(&l, &g, 0, Range::read("H1:I5").unwrap(), None).is_err());
         assert!(with_data(&l, &g, 7, Range::read("A1:B5").unwrap(), None).is_err());
+    }
+    #[test]
+    fn what_is_undone_in_the_cells_leaves_the_axis_as_it_was() {
+        let (mut l, mut e) = book();
+        let k = e.insert_chart(&mut l, 0, Range::read("A1:C5").unwrap(), 2).unwrap();
+        // Of a file that does not say the format of its axes.
+        let part = e.chart_part(&l, 0, k).unwrap();
+        let b = String::from_utf8(e.package.part(&part).unwrap().to_vec()).unwrap();
+        let b = b.split("<c:numFmt ").enumerate().map(|(i, x)| if i == 0 { x } else { x.split_once("/>").unwrap().1 }).collect::<String>();
+        e.package.set(&part, b.clone().into_bytes());
+        let mut l = saved(&l, &mut e);
+        let mut e = Editor::new(e.bytes(&l).unwrap(), false).unwrap();
+        let now = |e: &mut Editor, l: &Workbook| of(&saved(l, e), 0).y.format.clone();
+        let cells = Range::read("B2:B5").unwrap();
+        e.style(&mut l, 0, cells, &|_, _| vec![crate::Restyle::Format("0.00".into())]).unwrap();
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(now(&mut e, &l), None);
+        // Saved in between with the other format, it does have to say it.
+        e.undo(&mut l, true).unwrap();
+        assert_eq!(now(&mut e, &l).as_deref(), Some("0.00"));
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(now(&mut e, &l).as_deref(), Some("General"));
     }
     #[test]
     fn an_axis_writes_its_numbers_as_the_cells_do() {

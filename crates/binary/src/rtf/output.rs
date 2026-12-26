@@ -2,10 +2,11 @@
 //! paragraph's style), tables, sections, styles, lists and the package.
 use super::*;
 use crate::write::{xml_escape, Zip};
+use ooxml::font_features;
 use std::fmt::Write as _;
 
 const HEADER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
-pub const NS: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:ro="urn:rustyoffice:odf" mc:Ignorable="ro""#;
+pub const NS: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:ro="urn:rustyoffice:odf" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" mc:Ignorable="ro w14""#;
 const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
 /// Most distinct cell edges in one table: beyond, the table goes on as another one.
 const MAX_EDGES: usize = 256;
@@ -52,13 +53,20 @@ fn fonts(o: &mut String, name: &str, complex: Option<&str>, asia: Option<&str>) 
 pub(super) const EMPHASIS: [(&str, &str); 5] = [("accnone", "none"), ("accdot", "dot"), ("acccomma", "comma"), ("acccircle", "circle"), ("accunderdot", "underDot")];
 const UNDERLINES: [&str; 18] = ["none", "single", "words", "double", "dotted", "thick", "dash", "dotDash", "dotDotDash", "wave", "dottedHeavy", "dashedHeavy", "dashDotHeavy", "dashDotDotHeavy", "wavyHeavy", "dashLong", "wavyDouble", "dashLongHeavy"];
 
+/// Letters turned: not at all, up fitted to the line or not, and the same down, which Word does not have.
+const TURNS: [&str; 5] = ["<w:eastAsianLayout w:vert=\"0\"/>", "<w:eastAsianLayout w:vert=\"1\"/>", "<w:eastAsianLayout w:vert=\"1\" w:vertCompress=\"1\"/>", "<w:eastAsianLayout w:vert=\"1\" ro:turn=\"270\"/>", "<w:eastAsianLayout w:vert=\"1\" w:vertCompress=\"1\" ro:turn=\"270\"/>"];
+
 impl Reader<'_> {
     /// Character properties that differ from `base`.
     pub(super) fn rpr(&self, c: &Chars, base: &Chars, always_font: bool) -> String {
         let mut o = String::new();
+        let mut features = None;
         let name = |i: u16| self.fonts.get(i as usize).map(|f| f.name.as_str()).filter(|n| !n.is_empty());
         if (c.font, c.font_complex, c.font_asia) != (base.font, base.font_complex, base.font_asia) || always_font {
             if let Some(f) = name(c.font) {
+                // LibreOffice says in the name what the font is asked for.
+                let (f, asked) = font_features::split(f);
+                features = asked;
                 fonts(&mut o, f, name(c.font_complex).filter(|_| c.font_complex != 0), name(c.font_asia).filter(|_| c.font_asia != 0));
             }
         }
@@ -67,7 +75,10 @@ impl Reader<'_> {
                 flag(&mut o, tag, c.flags & k != 0);
             }
         }
-        if c.color != base.color {
+        if c.faint > 0 && self.colors.get(c.color as usize).copied().flatten().is_none() {
+            // LibreOffice does not draw faded letters whose colour is automatic.
+            o.push_str("<w:color w:val=\"000000\" w:themeColor=\"text1\"/>");
+        } else if c.color != base.color {
             o.push_str("<w:color w:val=\"");
             color(&mut o, &self.colors, c.color);
             o.push_str("\"/>");
@@ -118,6 +129,9 @@ impl Reader<'_> {
         if c.emphasis != base.emphasis {
             let _ = write!(o, "<w:em w:val=\"{}\"/>", EMPHASIS[c.emphasis as usize % EMPHASIS.len()].1);
         }
+        if c.turn != base.turn {
+            o.push_str(TURNS[c.turn as usize % TURNS.len()]);
+        }
         if (c.overline, c.over_color) != (base.overline, base.over_color) {
             let _ = write!(o, "<ro:overline w:val=\"{}\"", UNDERLINES[c.overline as usize % UNDERLINES.len()]);
             if c.over_color != 0 {
@@ -126,6 +140,18 @@ impl Reader<'_> {
                 o.push('"');
             }
             o.push_str("/>");
+        }
+        if c.faint != base.faint || c.faint > 0 && c.color != base.color {
+            o.push_str("<w14:textFill><w14:solidFill><w14:srgbClr w14:val=\"");
+            let k = o.len();
+            color(&mut o, &self.colors, c.color);
+            if &o[k..] == "auto" {
+                o.replace_range(k.., "000000");
+            }
+            let _ = write!(o, "\"><w14:alpha w14:val=\"{}\"/></w14:srgbClr></w14:solidFill></w14:textFill>", c.faint as u32 * 1000);
+        }
+        if let Some(f) = features {
+            font_features::write(&mut o, &format!("!{f}"));
         }
         o
     }
@@ -170,6 +196,9 @@ impl Reader<'_> {
             }
             o.push_str("</w:tabs>");
         }
+        if (p.flags ^ base.flags) & OFF_GRID != 0 {
+            flag(o, "snapToGrid", p.flags & OFF_GRID == 0);
+        }
         if (p.before, p.after, p.line, p.line_multiple) != (base.before, base.after, base.line, base.line_multiple) {
             let _ = write!(o, "<w:spacing w:before=\"{}\" w:after=\"{}\"", p.before.max(0), p.after.max(0));
             let (v, rule) = match p.line {
@@ -212,14 +241,16 @@ impl Reader<'_> {
             for r in rest {
                 let mut more = edges.clone();
                 r.edges(&mut more);
-                if n > 0 && more.len() > MAX_EDGES {
+                if n > 0 && (more.len() > MAX_EDGES || !rest[n - 1].def.placed.same_table(&r.def.placed)) {
                     break;
                 }
                 edges = more;
                 n += 1;
             }
             let (now, later) = rest.split_at(n);
-            if !std::ptr::eq(now, rows) && rows.len() != now.len() {
+            // Two with a place of their own are never one.
+            let done = rows.len() - rest.len();
+            if done > 0 && !(rows[done - 1].def.placed.is_placed() && now[0].def.placed.is_placed()) {
                 o.push_str("<w:p/>");
             }
             self.one_table(o, now, &edges);
@@ -237,7 +268,10 @@ impl Reader<'_> {
         let at = |x: i32| grid.partition_point(|g| *g < x - 20).min(grid.len().saturating_sub(1));
         let Some(first) = rows.first() else { return };
         let gap = first.def.gap.clamp(0, 2000);
-        o.push_str("<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/>");
+        o.push_str("<w:tbl><w:tblPr>");
+        // As before Word 2013, the place is that of the letters of the first cell.
+        first.def.placed.write(o, -gap);
+        o.push_str("<w:tblW w:w=\"0\" w:type=\"auto\"/>");
         if first.def.rtl {
             o.push_str("<w:bidiVisual/>");
         }
@@ -364,6 +398,9 @@ impl Reader<'_> {
         if s.rtl {
             o.push_str("<w:bidi/>");
         }
+        if s.on_grid && s.grid > 0 {
+            let _ = write!(o, "<w:docGrid w:type=\"lines\" w:linePitch=\"{}\"/>", s.grid);
+        }
         o.push_str("</w:sectPr>");
         o
     }
@@ -459,7 +496,7 @@ impl Reader<'_> {
         // And justified lines do not shrink their spaces in one.
         let apart = "<w:compatSetting w:name=\"shrinkJustifiedSpaces\" w:uri=\"urn:rustyoffice\" w:val=\"0\"/><w:compatSetting w:name=\"endnotesApart\" w:uri=\"urn:rustyoffice\" w:val=\"1\"/>";
         let [first, tabs, notes] = self.settings();
-        let settings = format!("{HEADER}<w:settings {NS}>{first}<w:defaultTabStop w:val=\"{}\"/>{tabs}{}{notes}<w:compat>{}{apart}{}</w:compat></w:settings>", self.tab.clamp(1, 31_680), if self.facing { "<w:evenAndOddHeaders/>" } else { "" }, if self.html_spacing { "" } else { "<w:doNotUseHTMLParagraphAutoSpacing/>" }, ooxml::WORD_NOW);
+        let settings = format!("{HEADER}<w:settings {NS}>{first}<w:defaultTabStop w:val=\"{}\"/>{tabs}{}{notes}<w:compat>{}{}{apart}{}</w:compat></w:settings>", self.tab.clamp(1, 31_680), if self.facing { "<w:evenAndOddHeaders/>" } else { "" }, if !self.no_grid_in_tables && self.gridded { "<w:adjustLineHeightInTable/>" } else { "" }, if self.html_spacing { "" } else { "<w:doNotUseHTMLParagraphAutoSpacing/>" }, ooxml::WORD_NOW);
         part(&mut z, "settings.xml", "settings", &settings, Some("settings"))?;
         if !self.lists.is_empty() {
             part(&mut z, "numbering.xml", "numbering", &self.numbering(), Some("numbering"))?;

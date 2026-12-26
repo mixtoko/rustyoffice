@@ -15,9 +15,56 @@ fn changed_until(old: &str, new: &str, cur: usize) -> Option<usize> {
     Some(new.len() - tail + if near { between.len() } else { 0 })
 }
 
-use presentation::edit::MASTER;
+use presentation::edit::{Place, MASTER};
 
 impl SlidesView {
+    /// Tells the editor where the user is, before a change and after it.
+    pub(super) fn note_place(&mut self, before: bool) {
+        if self.editor.is_none() {
+            return;
+        }
+        let place = Place {
+            slide: self.current,
+            picked: self.extra.picked.clone(),
+            shapes: self.sel.clone(),
+            text: self.text.as_ref().map(|t| (t.shape, t.body, t.cur, t.anchor)),
+            cells: self.extra.cells.map(|c| [c.from, c.to]),
+            notes: self.notes_field.as_ref().map(|c| (c.anchor, c.cur)),
+        };
+        if let Some(e) = &mut self.editor {
+            if before { e.begin_at(place) } else { e.now_at(place) }
+        }
+    }
+    /// Back to where the user was when it was done, or was left after it. False if it cannot be.
+    fn go_back(&mut self, p: Place, f: &mut Fonts) -> Result<bool, String> {
+        if (p.slide >= MASTER) != (self.current >= MASTER) {
+            return Ok(false);
+        }
+        if p.slide >= MASTER {
+            self.go_to_master(p.slide);
+        } else {
+            self.go_to(p.slide)?;
+        }
+        self.extra.picked = p.picked;
+        self.sel.clear();
+        self.ensure(f);
+        self.sel = p.shapes.into_iter().filter(|id| self.shape(*id).is_some()).collect();
+        self.text = p.text.and_then(|(shape, body, cur, anchor)| {
+            let lines = self.editor.as_mut()?.lines_of(p.slide, body)?;
+            let fits = |x: BodyPos| lines.get(x.p).is_some_and(|l| l.is_char_boundary(x.i));
+            (fits(cur) && fits(anchor)).then(|| InText { shape, body, cur, anchor, pending: vec![], x: None })
+        });
+        self.extra.cells = p.cells.zip(p.text).filter(|_| self.text.is_some()).map(|([from, to], t)| cells::ChosenCells { shape: t.0, from, to });
+        // Those in view are from before undoing.
+        self.shown_notes = None;
+        self.notes_field = p.notes.map(|(anchor, cur)| {
+            let mut c = TextField::new(&self.notes_of(p.slide));
+            c.set(anchor, false);
+            c.set(cur, true);
+            c
+        });
+        Ok(true)
+    }
     /// After undoing or redoing: the slides that were chosen still are, wherever they went, and
     /// what changed is in view. `before`: the versions of the slides, which go with them.
     fn follow_undo(&mut self, before: &[u64], picked: Vec<usize>, typing: bool) -> Result<(), String> {
@@ -49,7 +96,7 @@ impl SlidesView {
 
 impl App {
     pub(super) fn undo_slides(&mut self, redo: bool) {
-        self.with_slides(|v, _| {
+        self.with_slides(|v, f| {
             let i = v.current;
             let notes = v.notes_field.as_ref().map(|c| (c.text.clone(), c.range()));
             let mut text = v.text.take();
@@ -64,6 +111,13 @@ impl App {
                 Some((p.join("\n"), cur))
             });
             let done = e.undo(redo);
+            if let Some(p) = e.went_back_to() {
+                if v.go_back(p, f)? {
+                    v.clamp_scroll();
+                    return Ok(());
+                }
+            }
+            let e = v.editor.as_mut().ok_or("no se puede editar")?;
             if let (Some(t), Some((before, cur))) = (&mut text, before) {
                 // Without it, the shape was undone too.
                 if let Some(p) = e.lines_of(i, t.body) {
@@ -162,6 +216,82 @@ mod tests {
         assert_eq!(b.app.slides().unwrap().notes_field.as_ref().unwrap().text, "notes");
     }
 
+    fn title(b: &mut Bench) -> String {
+        let v = b.app.slides().unwrap();
+        let body = v.text.clone().expect("still typing").body;
+        v.editor.as_mut().unwrap().lines_of(v.current, body).unwrap().join("\n")
+    }
+
+    /// The cursor goes where it was, which what changed in the text does not always say.
+    #[test]
+    fn the_cursor_goes_back_with_the_undo() {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.paint();
+        write(&mut b, "aa");
+        b.app.key(Key::Left, Mods::default(), None);
+        b.app.make(Action::Undo);
+        b.app.make(Action::Redo);
+        write(&mut b, "|");
+        assert_eq!(title(&mut b), "aa|");
+        b.app.make(Action::Undo);
+        b.app.key(Key::Left, Mods::default(), None);
+        write(&mut b, "a ");
+        b.app.make(Action::Undo);
+        write(&mut b, "x");
+        assert_eq!(title(&mut b), "axa");
+        // What was chosen, again, and with the box closed too.
+        b.app.key(Key::Home, SHIFT, None);
+        b.app.make(Action::Bold);
+        b.app.key(Key::Esc, Mods::default(), None);
+        b.app.key(Key::Esc, Mods::default(), None);
+        b.app.make(Action::Undo);
+        write(&mut b, "z");
+        assert_eq!(title(&mut b), "za");
+        // A new slide takes the cursor with it, and gives it back.
+        b.app.key(Key::Char('m'), CTRL, None);
+        b.app.make(Action::Undo);
+        write(&mut b, "y");
+        assert_eq!(title(&mut b), "zya");
+    }
+    /// The notes are undone as they were typed.
+    #[test]
+    fn what_is_typed_in_the_notes_is_undone_by_steps() {
+        let mut b = Bench::new();
+        b.app.spell.autocorrect = true;
+        b.app.new_presentation();
+        b.paint();
+        let n = b.app.slides().unwrap().position.notes;
+        b.app.press(n[0] + 40., n[1] + 20., Mods::default(), 1);
+        b.app.release(n[0] + 40., n[1] + 20.);
+        write(&mut b, "One two");
+        b.app.key(Key::Backspace, Mods::default(), None);
+        write(&mut b, "x (c) ");
+        let notes = |b: &mut Bench| b.app.slides().unwrap().notes_field.as_ref().map(|c| c.text.clone()).unwrap();
+        let mut seen = vec![];
+        for _ in 0..5 {
+            seen.push(notes(&mut b));
+            b.app.key(Key::Char('z'), CTRL, None);
+        }
+        assert_eq!(seen, ["One twx © ", "One twx (c) ", "One tw", "One two", ""]);
+        for _ in 0..4 {
+            b.app.key(Key::Char('y'), CTRL, None);
+        }
+        assert_eq!(notes(&mut b), "One twx © ");
+        // The letters of a format asked for go together.
+        b.app.make(Action::Bold);
+        write(&mut b, "bold");
+        b.app.make(Action::Undo);
+        assert_eq!(notes(&mut b), "One twx © ");
+        // In the middle, and over what was chosen.
+        b.app.key(Key::Home, Mods::default(), None);
+        b.app.key(Key::Right, Mods { ctrl: true, shift: true, alt: false }, None);
+        write(&mut b, "ab");
+        b.app.make(Action::Undo);
+        write(&mut b, "c");
+        assert!(["ctwx © ", "c twx © "].contains(&notes(&mut b).as_str()), "{}", notes(&mut b));
+    }
+
     const CTRL: Mods = Mods { ctrl: true, shift: false, alt: false };
     const SHIFT: Mods = Mods { ctrl: false, shift: true, alt: false };
     /// Five slides, with the panel answering the keys on the second.
@@ -214,6 +344,79 @@ mod tests {
         // In the panel, everything is all the slides.
         b.app.make(Action::All);
         assert_eq!(b.app.slides().unwrap().picked(), [0, 1, 2]);
+    }
+
+    #[test]
+    fn notes_are_undone_from_outside_them() {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.paint();
+        let n = b.app.slides().unwrap().position.notes;
+        b.app.move_to(n[0] + 40., n[1] + 20.);
+        b.app.press(n[0] + 40., n[1] + 20., Mods::default(), 1);
+        b.app.release(n[0] + 40., n[1] + 20.);
+        write(&mut b, "note");
+        let leave = |b: &mut Bench| {
+            b.app.key(Key::Esc, Mods::default(), None);
+            b.paint();
+            let v = b.app.slides().unwrap();
+            assert!(v.notes_field.is_none());
+            v.editor.as_mut().unwrap().notes(0)
+        };
+        assert_eq!(leave(&mut b), "note");
+        b.app.make(Action::Undo);
+        b.paint();
+        assert_eq!(b.app.slides().unwrap().notes_of(0), "");
+        assert_eq!(leave(&mut b), "");
+        b.app.make(Action::Redo);
+        b.paint();
+        assert_eq!(b.app.slides().unwrap().notes_of(0), "note");
+        assert_eq!(leave(&mut b), "note");
+    }
+
+    /// Among the other changes, each at its turn and in its slide, whatever is chosen meanwhile.
+    #[test]
+    fn notes_are_undone_in_their_turn() {
+        let mut b = five();
+        thumb(&mut b, 0);
+        let notes = |b: &mut Bench, s: &str| {
+            let n = b.app.slides().unwrap().position.notes;
+            b.app.press(n[0] + 40., n[1] + 20., Mods::default(), 1);
+            b.app.release(n[0] + 40., n[1] + 20.);
+            write(b, s);
+        };
+        let state = |b: &mut Bench| {
+            let v = b.app.slides().unwrap();
+            let e = v.editor.as_mut().unwrap();
+            (v.current, e.notes(0), e.notes(2), e.draw(0, &mut Fonts::default()).unwrap().1.len(), e.num())
+        };
+        let mut seen = vec![state(&mut b)];
+        notes(&mut b, "first");
+        seen.push(state(&mut b));
+        // From the notes straight to other things: a shape, another slide and its notes, a new slide.
+        b.app.make(Action::Impress(Op::Shape(0)));
+        b.paint();
+        seen.push(state(&mut b));
+        thumb(&mut b, 2);
+        notes(&mut b, "third");
+        seen.push(state(&mut b));
+        b.app.key(Key::Char('m'), CTRL, None);
+        b.paint();
+        seen.push(state(&mut b));
+        thumb(&mut b, 0);
+        let content = |s: &(usize, String, String, usize, usize)| (s.1.clone(), s.2.clone(), s.3, s.4);
+        for k in (0..4).rev() {
+            b.app.make(Action::Undo);
+            b.paint();
+            let now = state(&mut b);
+            assert_eq!(content(&now), content(&seen[k]), "undo {k}");
+            assert_eq!(now.0, if k == 3 || k == 2 { 2 } else { 0 }, "undo {k} is seen");
+        }
+        for k in 1..5 {
+            b.app.make(Action::Redo);
+            b.paint();
+            assert_eq!(content(&state(&mut b)), content(&seen[k]), "redo {k}");
+        }
     }
 
     #[test]

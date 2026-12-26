@@ -54,7 +54,11 @@ pub(crate) fn text(s: &str, x: f32, y: f32, w: f32, size: f32, seq: usize) {
     }
 }
 pub(crate) fn cut(s: &str, seq: usize) {
-    // What the document or the user wrote may be cut; what we wrote may not.
+    // What the document or the user wrote may be cut; what we wrote may not. «lambda» is a Greek
+    // letter to us, and to the function wizard an argument that the engine names.
+    if s == "lambda" {
+        return;
+    }
     if lang::in_language(Lang::De, s) != s || lang::in_language(Lang::En, s) != s {
         note(|n| n.cut.push((lang::tr(s).to_string(), seq)));
     }
@@ -302,10 +306,10 @@ impl Walk {
         for (_, a) in &self.app.areas[from..] {
             let s = format!("{a:?}");
             // Leaves this program, stops the walk or changes how the rest looks.
-            if v.contains(a) || ["Libreoffice", "Theme", "CloseMenu", "MenuOff", "Tab(", "Mail)", "Close"].iter().any(|x| s.starts_with(x) || s == format!("Shared({x}")) {
+            if v.contains(a) || ["Libreoffice", "Theme", "CloseMenu", "MenuOff", "Tab(", "Mail)", "Close", "Ribbon(Use", "Ribbon(Fold", "Ribbon(Close"].iter().any(|x| s.starts_with(x) || s == format!("Shared({x}")) {
                 continue;
             }
-            let few = if s.starts_with("Menus") { 99 } else if s.contains("Choose") { 12 } else { 3 };
+            let few = if s.starts_with("Menus") || s.starts_with("Ribbon") { 99 } else if s.contains("Choose") { 12 } else { 3 };
             let k = seen.entry(s.chars().filter(|c| !c.is_ascii_digit()).collect()).or_default();
             *k += 1;
             if *k <= few {
@@ -475,7 +479,8 @@ fn sweep(name: &str, make: fn(&mut Walk), size: (usize, usize), depth: usize, fo
         }
         w.paint(1.);
         if path.len() < depth {
-            queue.extend(w.presses().into_iter().map(|a| path.iter().cloned().chain([Step::Press(a)]).collect()));
+            // What the menus open is seen without the ribbon.
+            queue.extend(w.presses().into_iter().filter(|a| !ribbon::on() || matches!(a, Action::Ribbon(_) | Action::Menus(_))).map(|a| path.iter().cloned().chain([Step::Press(a)]).collect()));
         }
     }
 }
@@ -488,7 +493,7 @@ fn everything_whole() {
     let home = std::env::temp_dir().join(format!("rustyoffice-sweep-{}", std::process::id()));
     // Once more all in Polish, the language with the fewest words like the Spanish ones, to find
     // what is not translated.
-    let runs: Vec<_> = [("writer", ""), ("calc", ""), ("impress", ""), ("draw", ""), ("writer", "pl"), ("calc", "pl"), ("impress", "pl"), ("draw", "pl")]
+    let runs: Vec<_> = [("writer", ""), ("calc", ""), ("impress", ""), ("draw", ""), ("writer", "pl"), ("calc", "pl"), ("impress", "pl"), ("draw", "pl"), ("writer", RIBBON), ("calc", RIBBON), ("impress", RIBBON), ("draw", RIBBON)]
         .map(|(n, language)| {
             let d = home.join(format!("{n}{language}"));
             std::fs::create_dir_all(&d).unwrap();
@@ -496,7 +501,9 @@ fn everything_whole() {
             c.args(["ui::sweep::walk", "--exact", "--ignored", "--nocapture"]).env_clear();
             c.env(ALONE, &d).env("SWEEP_ONLY", n).env("HOME", &d).env("PATH", &d).env("TMPDIR", &d).env("XDG_RUNTIME_DIR", &d);
             c.env("DBUS_SESSION_BUS_ADDRESS", format!("unix:path={}/none", d.display())).env("LANG", "es_ES.UTF-8");
-            if !language.is_empty() {
+            if language == RIBBON {
+                c.env("SWEEP_RIBBON", "1");
+            } else if !language.is_empty() {
                 c.env("SWEEP_LANG", language).env("RUSTYOFFICE_LOCALE", language);
             }
             for k in ["SWEEP_DEPTH", "RUSTYOFFICE_SWEEP"] {
@@ -519,6 +526,8 @@ fn everything_whole() {
     let _ = std::fs::remove_dir_all(&home);
     assert!(wrong.is_empty(), "{wrong}");
 }
+/// Instead of a language, with the ribbon in the place of the menus.
+const RIBBON: &str = "ribbon";
 const ALONE: &str = "RUSTYOFFICE_SWEEP_ALONE";
 #[test]
 #[ignore = "everything_whole runs it apart"]
@@ -528,6 +537,7 @@ fn walk() {
     assert!(["HOME", "PATH", "XDG_RUNTIME_DIR"].iter().all(|k| std::env::var_os(k).as_ref() == Some(&alone)), "not on its own");
     // With the regional setting asked for, as in the program.
     crate::regional::apply();
+    ribbon::in_test(std::env::var_os("SWEEP_RIBBON").is_some());
     let mut f = Found { faults: vec![], known: HashSet::new(), screens: 0 };
     let only = std::env::var("SWEEP_ONLY").unwrap_or_default();
     let depth = std::env::var("SWEEP_DEPTH").ok().and_then(|s| s.parse().ok()).unwrap_or(2);

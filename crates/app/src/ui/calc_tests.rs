@@ -153,14 +153,34 @@ fn manage_names() {
 }
 
 #[test]
+fn enter_keeps_the_name_that_is_written() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.app.key(Key::F3, Mods { ctrl: true, ..Default::default() }, None);
+    b.paint();
+    write(&mut b, "Tasa");
+    b.key(Key::Enter, false);
+    b.paint();
+    assert!(workbook(&b).name("Tasa", 0).is_some() && b.app.dialog.is_some());
+    // Another name is one more, and does not take the place of the first.
+    write(&mut b, "2");
+    b.key(Key::Enter, false);
+    b.paint();
+    assert!(workbook(&b).name("Tasa", 0).is_some() && workbook(&b).name("Tasa2", 0).is_some());
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none());
+}
+
+#[test]
 fn standard_filter() {
     let mut b = Bench::new();
     b.action(Action::New);
-    for t in ["Nombre", "Ana", "Berta", "Carlos", "Bea"] {
+    for t in ["Nombre y apellidos", "Ana", "Berta", "Carlos", "Bea"] {
         write(&mut b, t);
         b.key(Key::Enter, false);
     }
     bbox(&mut b, "a2");
+    let before = sheet(&b).width.size(0);
     // Without a filter, the data around the cursor gets one.
     open(&mut b, Open::Standard(u32::MAX));
     write(&mut b, "b");
@@ -169,6 +189,8 @@ fn standard_filter() {
     assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().and_then(|d| d.note.clone()));
     let views = |b: &Bench| (1..5).filter(|f| sheet(b).height.size(*f) > 0.).collect::<Vec<u32>>();
     assert_eq!(views(&b), [2, 4]);
+    // The title is still read with its button.
+    assert!(sheet(&b).width.size(0) > before + 18.);
     // Opened again it shows the condition, and a second one narrows it.
     open(&mut b, Open::Standard(0));
     assert_eq!(b.app.dialog.as_ref().map(|d| d.text(60).to_string()).as_deref(), Some("b"));
@@ -197,7 +219,7 @@ fn standard_filter() {
     b.app.dialog_action(Act::Accept);
     assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().and_then(|d| d.note.clone()));
     assert_eq!(views(&b), [2]);
-    assert_eq!((0..5).map(|f| workbook(&b).visible(&sheet(&b), f, 3)).collect::<Vec<_>>().join(","), "Nombre,Berta,Carlos,Bea,");
+    assert_eq!((0..5).map(|f| workbook(&b).visible(&sheet(&b), f, 3)).collect::<Vec<_>>().join(","), "Nombre y apellidos,Berta,Carlos,Bea,");
     // Removing them shows all.
     open(&mut b, Open::Standard(0));
     b.app.dialog_action(Act::Button(20));

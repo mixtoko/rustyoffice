@@ -151,7 +151,7 @@ impl Editor {
         }
         for a in &v {
             h.arrays.set(a.anchor(), Some(Array { range: Range::single(a.range.f0, a.range.c0), ..*a }));
-            gone.iter().map(|x| (x.0, x.1)).chain([a.anchor()]).for_each(|p| *self.k[i].cells.entry(p).or_default() |= CONTENT);
+            gone.iter().map(|x| (x.0, x.1)).chain([a.anchor()]).for_each(|p| self.k[i].cells.add(p, CONTENT));
         }
         let changed = v.iter().map(|a| a.anchor()).chain(gone.iter().map(|x| (x.0, x.1))).map(|(f, c)| (i, f, c)).collect();
         h.set_many(gone);
@@ -174,18 +174,18 @@ impl Editor {
             let (i, y, x) = f.pos;
             let now = l.sheets[i].arrays.at(y, x);
             if now.map(|a| (a.range, a.wanted)) != f.array.as_ref().map(|a| (a.range, a.wanted)) {
-                *self.k[i].cells.entry((y, x)).or_default() |= CONTENT;
+                self.k[i].cells.add((y, x), CONTENT);
             }
         }
     }
     /// The arrays computed on opening, with what the file does not have of them.
     pub(crate) fn mark_fresh(&mut self, i: usize, h: &Sheet) {
         for p in &h.arrays.left {
-            *self.k[i].cells.entry(*p).or_default() |= CONTENT;
+            self.k[i].cells.add(*p, CONTENT);
         }
         for a in h.arrays.iter().filter(|a| a.fresh) {
             for (f, c) in h.in_range(a.range) {
-                *self.k[i].cells.entry((f, c.col as u32)).or_default() |= CONTENT;
+                self.k[i].cells.add((f, c.col as u32), CONTENT);
             }
         }
     }

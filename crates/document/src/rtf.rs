@@ -2,6 +2,7 @@
 //! sizes, colours, bold, italic, underline, strikeout, raised and lowered text, alignment,
 //! indents and spacing, lists, links, footnotes and tables (nested ones as text).
 //! Changes are shown as accepted, like the other exports.
+use crate::ruby::Ruby;
 use crate::*;
 use std::collections::HashMap;
 use std::fmt::Write;
@@ -208,7 +209,7 @@ impl Rtf<'_> {
     fn chunk(&mut self, p: &PropC, text: &str) {
         let f = self.t.font(&p.font);
         let _ = write!(self.o, "{{\\f{f}\\fs{}", (p.size * 2.).round().clamp(2., 3276.) as i64);
-        for (on, k) in [(p.bold, "\\b"), (p.italic, "\\i"), (p.underline == Some(Underline::Simple), "\\ul"), (p.underline == Some(Underline::Double), "\\uldb"), (p.underline == Some(Underline::Points), "\\uld"), (p.underline == Some(Underline::Dashed), "\\uldash"), (p.underline == Some(Underline::Thick), "\\ulth"), (p.underline == Some(Underline::Wave), "\\ulwave"), (p.strike, "\\strike"), (p.double_strike, "\\striked1"), (p.caps, "\\caps"), (p.small_caps, "\\scaps"), (p.hidden, "\\v"), (p.position > 0, "\\super"), (p.position < 0, "\\sub")] {
+        for (on, k) in [(p.bold, "\\b"), (p.italic, "\\i"), (p.underline == Some(Underline::Simple), "\\ul"), (p.underline == Some(Underline::Double), "\\uldb"), (p.underline == Some(Underline::Points), "\\uld"), (p.underline == Some(Underline::Dashed), "\\uldash"), (p.underline == Some(Underline::Thick), "\\ulth"), (p.underline == Some(Underline::Wave), "\\ulwave"), (p.underline == Some(Underline::Words), "\\ulw"), (p.strike, "\\strike"), (p.double_strike, "\\striked1"), (p.caps, "\\caps"), (p.small_caps, "\\scaps"), (p.hidden, "\\v"), (p.position > 0, "\\super"), (p.position < 0, "\\sub")] {
             if on {
                 self.o.push_str(k);
             }
@@ -222,6 +223,7 @@ impl Rtf<'_> {
                 Underline::Dashed => "\\oldash",
                 Underline::Thick => "\\olth",
                 Underline::Wave => "\\olwave",
+                Underline::Words => "\\olw",
             });
             if let Some(c) = c {
                 let _ = write!(self.o, "\\olc{}", self.t.color(c));
@@ -249,7 +251,8 @@ impl Rtf<'_> {
         self.o.push_str(match p.prop.align {
             Align::Center => "\\qc",
             Align::Right => "\\qr",
-            Align::Justified => "\\qj",
+            Align::Justified | Align::JustifiedCenter => "\\qj",
+            Align::JustifiedAll => "\\qd",
             Align::Left => "\\ql",
         });
         let mark = p.mark.as_ref().filter(|_| p.prop.num.is_some());
@@ -288,9 +291,22 @@ impl Rtf<'_> {
                 self.o.push('}');
             }
         }
-        for t in &p.chunks {
-            if deleted(t) {
+        let mut under = 0;
+        for (k, t) in p.chunks.iter().enumerate() {
+            if deleted(t) || k < under {
                 continue;
+            }
+            if let Some(r) = &t.prop.ruby {
+                let n = p.chunks[k..].iter().take_while(|x| Ruby::same(Some(r), x.prop.ruby.as_ref())).count();
+                let base: Option<String> = p.chunks[k..k + n].iter().map(|x| if let (RunContent::Text(s), false) = (&x.content, deleted(x)) { Some(s.as_str()) } else { None }).collect();
+                if let Some(base) = base {
+                    let q = ooxml::ruby::Eq { align: r.align, font: Some(r.prop.font.to_string()), size: Some(r.prop.size), raise: Some(r.raise.unwrap_or(t.prop.size)), guide: r.text.clone(), base };
+                    self.o.push_str("{\\field{\\*\\fldinst ");
+                    self.chunk(&t.prop, &format!(" {} ", q.write()));
+                    self.o.push_str("}{\\fldrslt }}");
+                    under = k + n;
+                    continue;
+                }
             }
             match &t.content {
                 RunContent::Text(x) => match t.prop.link.as_deref().filter(|d| is_safe_link(d)) {
@@ -331,6 +347,9 @@ impl Rtf<'_> {
     fn table(&mut self, t: &Table, level: u8) {
         for f in t.rows.iter().filter(|f| !f.deleted).take(10_000) {
             self.o.push_str("\\trowd\\trgaph108");
+            if let Some(f) = &t.float {
+                self.o += &placed(f);
+            }
             if f.header {
                 self.o.push_str("\\trhdr");
             }
@@ -392,6 +411,35 @@ impl Rtf<'_> {
             }
         }
     }
+}
+/// The place of a table with the text round it, in each of its rows.
+fn placed(f: &crate::typography::TableFloat) -> String {
+    use crate::{Place, RelativeTo};
+    let mut o = String::new();
+    for (k, v) in ["Top", "Right", "Bottom", "Left"].iter().zip(f.distance) {
+        let _ = write!(o, "\\tdfrmtxt{k}{}", tw(v));
+    }
+    for ((from, at), axis, text, sides) in [(f.h, 'x', "\\tphcol", ["l", "c", "r"]), (f.v, 'y', "\\tpvpara", ["t", "c", "b"])] {
+        o.push_str(match (from, axis) {
+            (RelativeTo::Text, _) => text,
+            (RelativeTo::Page, 'x') => "\\tphpg",
+            (RelativeTo::Page, _) => "\\tpvpg",
+            (_, 'x') => "\\tphmrg",
+            (_, _) => "\\tpvmrg",
+        });
+        let _ = match at {
+            Place::Aligned(k) => write!(o, "\\tpos{axis}{}", sides[(k * 2.).round().clamp(0., 2.) as usize]),
+            // Across, that of the letters of the first cell, with the margin of all of them here.
+            Place::Offset(v) => {
+                let v = v + if axis == 'x' { 5.4 } else { 0. };
+                write!(o, "\\tpos{}{axis}{}", if v < 0. { "neg" } else { "" }, tw(v))
+            }
+        };
+    }
+    if !f.overlap {
+        o.push_str("\\tabsnoovrlp1");
+    }
+    o
 }
 /// A nested table as text: cells by tabs, rows by lines.
 fn table_text(t: &Table, s: &mut String, level: u8) {

@@ -5,6 +5,16 @@ use super::*;
 const STILL: f32 = 4.;
 
 impl App {
+    /// A click in the left margin, that chooses the text beside it.
+    pub(in crate::ui) fn press_text_margin(&mut self, x: f32, y: f32, m: Mods, times: u32) -> bool {
+        if !self.vw_layout().is_some_and(|v| v.press_margin(x, y, m.shift, times)) {
+            return false;
+        }
+        self.leave_form();
+        self.writer.ctrl = false;
+        self.dnd = Drag::Selection;
+        true
+    }
     pub(in crate::ui) fn hold_text(&self, x: f32, y: f32) -> bool {
         // The brush paints over whatever is pressed.
         self.brush.is_none() && matches!(self.view(), Some(View::Word(v)) if v.holds_selection(x, y))

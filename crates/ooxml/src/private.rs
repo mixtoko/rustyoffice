@@ -4,7 +4,7 @@
 //! file, so that who says what is still known. The notes of the tracked changes of
 //! an ODT, that are not seen here, go whole. Everything else stays byte for byte. What is
 //! written in the document itself (a signature, a field with the name) is not touched, nor pictures, the
-//! dates of the file, the properties of the user, the printer, or the paths of links and of the data of a merge.
+//! dates of the file, the properties of the user, the printer, or the paths of links and of the data of a merge. That there are any is told.
 use crate::xml::unescape;
 use crate::Package;
 use std::borrow::Cow;
@@ -60,6 +60,8 @@ pub struct People {
     /// A part of the file itself could not be looked at, or a document inside: they keep what they have.
     pub failed: bool,
     pub unseen: bool,
+    /// The file itself names files of this computer: they stay, as without them its links would lead nowhere.
+    pub paths: bool,
 }
 impl People {
     /// `dates`: those of comments and changes go too.
@@ -138,6 +140,9 @@ impl People {
         }
         for n in names {
             let part = self.part(&mut q, &n, depth);
+            if depth == DEPTH && !self.paths {
+                self.paths = part.as_ref().is_some_and(|p| names_files(&n, p));
+            }
             let new = if may_be_document(&n) {
                 match (part.filter(|p| p.starts_with(b"PK")), depth.checked_sub(1)) {
                     (Some(p), Some(d)) => match self.inside(&p, d) {
@@ -253,6 +258,24 @@ impl People {
             }
         }
         (done > 0).then(|| o + &raw[done..])
+    }
+}
+/// Whether a part has the whole path of a file: of a link, of another workbook or of data brought from it.
+fn names_files(n: &str, b: &[u8]) -> bool {
+    let has = |t: &str| memchr::memmem::find(b, t.as_bytes()).is_some();
+    match n {
+        "content.xml" => has("xlink:href=\"file:"),
+        "xl/connections.xml" => has("url=\"file:"),
+        // The linked sections of a text.
+        "word/document.xml" => has(" ro:sectionFile=\"file:"),
+        _ if n.ends_with(".rels") && has("\"External\"") => {
+            let t = String::from_utf8_lossy(b);
+            t.split('<').filter(|e| e.contains("\"External\"")).filter_map(|e| Some(e.split_once(" Target=\"")?.1)).any(|t| {
+                let drive = t.as_bytes().get(1) == Some(&b':') && t.as_bytes()[0].is_ascii_alphabetic();
+                drive || t.starts_with(['/', '\\']) || t.get(..5).is_some_and(|f| f.eq_ignore_ascii_case("file:"))
+            })
+        }
+        _ => false,
     }
 }
 /// The number of `Author7`.
@@ -460,7 +483,7 @@ impl Root {
     fn marks(self) -> &'static [&'static str] {
         match self {
             Root::Word => &["uthor", "presenceInfo", "dateUtc", "userName", "userId"],
-            Root::Odf => &["annotation", "change-info", "scenario"],
+            Root::Odf => &["annotation", "change-info", "scenario", "person-id"],
             Root::Sheet => &["scenario"],
             Root::Rels => &["attachedTemplate"],
             _ => &[],
@@ -521,13 +544,13 @@ fn what(root: Root, up: &[&str], name: &str, attrs: &[Attr], text: &str, held: b
     let mut v: Vec<(usize, Option<String>)> = vec![];
     // An attribute that says who, and the account that goes with it.
     let person = |v: &mut Vec<(usize, Option<String>)>, who: &mut People, key: &str| {
-        let Some(old) = value(key).filter(|t| !t.trim().is_empty()).or(value("userId")) else { return };
+        let Some(old) = value(key).filter(|t| !t.trim().is_empty()).or(value("userId")).or(value("user-id")) else { return };
         let new = who.of(old).unwrap_or_else(|| old.to_string());
         for (k, a) in attrs.iter().enumerate() {
             let to = match local(a.name) {
                 "initials" if !a.value.is_empty() => new.replace("Author", "A"),
-                "userId" => new.clone(),
-                "providerId" | "userProvider" => "None".into(),
+                "userId" | "user-id" => new.clone(),
+                "providerId" | "userProvider" | "provider-id" => "None".into(),
                 x if x == key && !a.value.trim().is_empty() => new.clone(),
                 _ => continue,
             };
@@ -563,7 +586,20 @@ fn what(root: Root, up: &[&str], name: &str, attrs: &[Attr], text: &str, held: b
         Root::Odf | Root::Meta => match (parent, n) {
             ("annotation" | "change-info", "creator") => return text_of(who),
             ("annotation" | "change-info", "date") if dates && !matches!(leaf(text).trim(), "" | NO_DATE) => return Do::Text(NO_DATE.into()),
+            // The threads of LibreOffice.
+            ("persons", "person") => person(&mut v, who, "display-name"),
+            (_, "threaded-comment" | "reply") => set(&mut v, "date-time", None),
             ("annotation", "creator-initials" | "sender-initials") if !leaf(text).trim().is_empty() => return Do::Drop,
+            // What each one said in a thread, that here is all in one note: `Thread::as_note`.
+            ("annotation", "p") => {
+                if let Some((name, date)) = leaf(text).strip_suffix("):").and_then(|t| t.rsplit_once(" (")).filter(|t| is_minute(t.1)) {
+                    let new = who.of(name);
+                    if new.is_some() || dates {
+                        let name = new.unwrap_or_else(|| name.into());
+                        return Do::Text(if dates { format!("{name}:") } else { format!("{name} ({date}):") });
+                    }
+                }
+            }
             // The note of a change in a text goes: it is not seen here, so nobody would know that it is still there.
             ("change-info", "p" | "list") if up.iter().any(|u| local(u) == "changed-region") => return Do::Drop,
             (_, "scenario") => {
@@ -655,6 +691,10 @@ fn holds(root: Root, depth: usize, n: &str) -> bool {
         Root::SlideAuthors => depth == 3 && n == "ext",
         _ => false,
     }
+}
+/// `2026-01-31 09:30`.
+fn is_minute(t: &str) -> bool {
+    t.len() == 16 && t.bytes().zip(*b"0000-00-00 00:00").all(|(b, k)| if k == b'0' { b.is_ascii_digit() } else { b == k })
 }
 /// The name of the file, if there is a folder before it.
 fn file_name(path: &str) -> Option<&str> {
@@ -771,6 +811,19 @@ mod tests {
     const W: &str = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
 
     #[test]
+    fn paths_that_stay_are_told() {
+        let rel = |t: &str, mode: &str| format!("<Relationships><Relationship Id=\"a\" Type=\"t\" Target=\"{t}\"{mode}/></Relationships>");
+        let outside = " TargetMode=\"External\"";
+        for t in ["file:///home/ana/x", "FILE:///x", "C:\\Users\\ana\\x", "\\\\server\\x", "/home/ana/x"] {
+            assert!(names_files("a/_rels/b.xml.rels", rel(t, outside).as_bytes()), "{t}");
+        }
+        for (t, m) in [("/xl/a.xml", ""), ("x.xlsx", outside), ("https://a.b/file:", outside), ("mailto:x", outside), ("", outside), ("ñ", outside)] {
+            assert!(!names_files("a/_rels/b.xml.rels", rel(t, m).as_bytes()), "{t}");
+        }
+        assert!(names_files("xl/connections.xml", b"<webPr url=\"file:///a\"/>") && !names_files("xl/connections.xml", b"<webPr url=\"https://a\"/>"));
+        assert!(names_files("content.xml", b"<a xlink:href=\"file:///a\"/>") && !names_files("content.xml", b"<p>file:///a</p>"));
+    }
+    #[test]
     fn each_kind_of_part() {
         let x = format!("<w:document {W}><w:ins w:id='1' w:author=\"Ana &gt; Co\" w:date=\"2026-01-02T03:04:05Z\"><w:t>Ana &amp; b</w:t></w:ins><w:del w:author='Luis' w:initials=\"LP\"/><w:ins w:author=\"Ana &gt; Co\"/></w:document>");
         assert_eq!(one(&x, true), format!("<w:document {W}><w:ins w:id='1' w:author=\"Author1\"><w:t>Ana &amp; b</w:t></w:ins><w:del w:author=\"Author2\" w:initials=\"A2\"/><w:ins w:author=\"Author1\"/></w:document>"));
@@ -791,6 +844,16 @@ mod tests {
         assert_eq!(one(rels, true), rels.replace("file:///C:\\Users\\ana\\", ""));
         let odt = "<office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\"><office:annotation><dc:creator>Ana</dc:creator><dc:date>2026-01-01T00:00:00</dc:date><meta:creator-initials>AP</meta:creator-initials><text:p>Ana</text:p></office:annotation><text:p><text:creator>Ana</text:creator></text:p></office:document-content>";
         assert_eq!(one(odt, true), odt.replacen(">Ana<", ">Author1<", 1).replace("2026-01-01T00:00:00", NO_DATE).replace("<meta:creator-initials>AP</meta:creator-initials>", ""));
+        // A thread kept in one note.
+        let thread = "<office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\"><office:annotation><dc:creator>Ana</dc:creator><text:p>Ana (2026-01-01 11:00):</text:p><text:p>Eva (hoy):</text:p><text:p>Eva &amp; co (2026-01-02 11:00):</text:p></office:annotation></office:document-content>";
+        let named = thread.replace("Ana<", "Author1<").replace("Ana (", "Author1 (").replace("Eva &amp; co", "Author2");
+        assert_eq!(one(thread, false), named);
+        assert_eq!(one(thread, true), named.replace(" (2026-01-01 11:00)", "").replace(" (2026-01-02 11:00)", ""));
+        // And as LibreOffice has it.
+        let thread = "<office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\"><office:annotation><dc:creator>Ana</dc:creator><loext:threaded-comment loext:id=\"{1}\" loext:date-time=\"2026-01-01T10:00:00\" loext:person-id=\"{2}\"><loext:text>Hola</loext:text><loext:reply loext:id=\"{3}\" loext:date-time=\"2026-01-01T10:00:00\" loext:person-id=\"{2}\"><loext:text>x</loext:text></loext:reply></loext:threaded-comment></office:annotation><loext:persons><loext:person loext:person-id=\"{2}\" loext:display-name=\"Ana\" loext:user-id=\"ana@x\" loext:provider-id=\"AD\"/></loext:persons></office:document-content>";
+        let named = thread.replace(">Ana<", ">Author1<").replace("\"Ana\"", "\"Author1\"").replace("ana@x", "Author1").replace("\"AD\"", "\"None\"");
+        assert_eq!(one(thread, false), named);
+        assert_eq!(one(thread, true), named.replace(" loext:date-time=\"2026-01-01T10:00:00\"", ""));
         // One of somebody else is not touched, whatever it says.
         let own = "<mine author=\"Ana\"><creator>Ana</creator></mine>";
         assert_eq!(one(own, true), own);

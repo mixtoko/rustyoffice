@@ -18,6 +18,8 @@ pub struct Comment {
     pub at: (Emu, Emu),
     /// Its conversation is over.
     pub resolved: bool,
+    /// It answers the one before: OpenDocument does not say it.
+    pub answer: bool,
 }
 /// Id, name and initials of each author.
 pub type Authors = Vec<(String, String, String)>;
@@ -33,7 +35,8 @@ pub fn authors(n: &Node) -> Authors {
 pub fn from_pptx(n: &Node, who: &Authors) -> Vec<Comment> {
     // The classic ones have nowhere to say it.
     let own = |c: &Node| c.child("extLst").and_then(|l| l.all_items("ext").find(|e| e.attr("uri") == Some(super::extras::URI))).and_then(|e| e.child("odf")).is_some_and(|e| e.attr("resolved") == Some("1"));
-    let one = |c: &Node| {
+    // The newer ones are dated in universal time, and measure in EMU.
+    let one = |c: &Node, newer: bool| {
         let a = who.iter().find(|a| Some(a.0.as_str()) == c.attr("authorId"));
         let text = match c.child("text") {
             Some(t) => t.text.clone(),
@@ -42,16 +45,22 @@ pub fn from_pptx(n: &Node, who: &Authors) -> Vec<Comment> {
                 ps.map(|p| p.all_items("r").filter_map(|r| r.child("t")).map(|t| t.text.as_str()).collect::<String>()).collect::<Vec<_>>().join("\n")
             }
         };
-        let pos = |k: &str| (c.child("pos").and_then(|p| p.num::<f64>(k)).filter(|v| v.is_finite()).unwrap_or(0.).clamp(0., 1e5) * UNIT) as Emu;
-        Comment { author: a.map_or(String::new(), |a| cut(&a.1, 200)), initials: a.map_or(String::new(), |a| cut(&a.2, 20)), date: cut(c.attr("dt").or(c.attr("created")).unwrap_or_default(), 40), text: cut(&text, MAX_TEXT), at: (pos("x"), pos("y")), resolved: c.attr("status") == Some("resolved") || own(c) }
+        let pos = |k: &str| (c.child("pos").and_then(|p| p.num::<f64>(k)).filter(|v| v.is_finite()).unwrap_or(0.).clamp(0., if newer { 1e5 * UNIT } else { 1e5 }) * if newer { 1. } else { UNIT }) as Emu;
+        let date = cut(c.attr("dt").or(c.attr("created")).unwrap_or_default(), 40);
+        Comment { author: a.map_or(String::new(), |a| cut(&a.1, 200)), initials: a.map_or(String::new(), |a| cut(&a.2, 20)), date: if newer { ooxml::when::to_local(&date) } else { date }, text: cut(&text, MAX_TEXT), at: (pos("x"), pos("y")), resolved: matches!(c.attr("status"), Some("resolved" | "closed")) || own(c), answer: false }
     };
     let mut v = vec![];
     for c in n.all_items("cm").take(MAX) {
-        let first = one(c);
-        let resolved = first.resolved;
+        let newer = c.attr("id").is_some();
+        let mut first = one(c, newer);
+        // That of a text is measured from its object.
+        if ["deMkLst", "txMkLst", "tcMkLst", "tblMkLst"].iter().any(|n| c.child(n).is_some()) {
+            first.at = (0, 0);
+        }
+        let (resolved, at) = (first.resolved, first.at);
         v.push(first);
-        // An answer has no state of its own.
-        v.extend(c.child("replyLst").into_iter().flat_map(|l| l.all_items("reply")).take(MAX).map(|r| Comment { resolved, ..one(r) }));
+        // An answer has no state of its own, and is where the first one.
+        v.extend(c.child("replyLst").into_iter().flat_map(|l| l.all_items("reply")).take(MAX).map(|r| Comment { resolved, at, answer: true, ..one(r, true) }));
     }
     v.truncate(MAX);
     v
@@ -86,7 +95,7 @@ pub fn from_odf(page: &El) -> Vec<Comment> {
             lines(a, &mut text, 0);
             let author = cut(&one("dc:creator"), 200);
             let initials = ["meta:creator-initials", "loext:sender-initials"].map(one).into_iter().find(|s| !s.is_empty()).unwrap_or_else(|| author.split_whitespace().filter_map(|w| w.chars().next()).take(3).collect());
-            Comment { initials: cut(&initials, 20), date: cut(&one("dc:date"), 40), text: cut(&text.join("\n"), MAX_TEXT), at: (at("svg:x"), at("svg:y")), author, resolved: a.attr("loext:resolved") == Some("true") }
+            Comment { initials: cut(&initials, 20), date: cut(&one("dc:date"), 40), text: cut(&text.join("\n"), MAX_TEXT), at: (at("svg:x"), at("svg:y")), author, resolved: a.attr("loext:resolved") == Some("true"), answer: false }
         })
         .collect()
 }

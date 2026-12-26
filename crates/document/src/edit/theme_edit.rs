@@ -1,5 +1,6 @@
 //! The colours and the letters of the document: those of its theme, and what the styles take from them.
 use super::*;
+use ooxml::theme::picked::{dml, of_theme, plain, wml};
 use ooxml::theme::{Theme, COLOR_NAMES};
 
 const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
@@ -27,19 +28,53 @@ impl Editor {
         (heading, body)
     }
     /// The theme as a part that can be changed, new if there is none.
-    fn theme_part(&mut self) -> R<usize> {
+    pub(super) fn theme_part(&mut self) -> R<usize> {
         let p = match self.part_of("theme") {
             Some(p) => p,
-            None => {
-                let t = Theme::default();
-                let p = format!("{}/theme/theme1.xml", self.part.rsplit_once('/').map_or("word", |d| d.0));
-                self.q.refresh();
-                let from = self.part.clone();
-                ooxml::parts::add_part(&mut self.q, &from, &p, ooxml::theme::xml("Office", &t.colors, &t.major, &t.minor).into_bytes(), "theme", THEME_TYPE).map_err(err)?;
-                p
-            }
+            None => self.new_theme()?,
         };
         self.load_part(&p).ok_or_else(|| "no se puede leer el tema".into())
+    }
+    /// The theme has to be in the file once something is coloured by its name.
+    pub(super) fn needs_theme(&mut self) {
+        if self.with_theme {
+            return;
+        }
+        self.with_theme = true;
+        if self.part_of("theme").is_none() {
+            // Without it the colours written beside the names are still right.
+            let _ = self.new_theme();
+        }
+    }
+    /// Gives an element its colour, in the attribute `own`: `val` or `color` for what is drawn with
+    /// it, `fill` for what is behind. One picked from the theme goes with its name.
+    pub(super) fn paint(&mut self, e: &mut Elem, own: &str, c: Option<u32>) {
+        painted(e, own, c);
+        self.theme_for(c);
+    }
+    pub(super) fn theme_for(&mut self, c: Option<u32>) {
+        if c.is_some_and(|c| of_theme(c).is_some()) {
+            self.needs_theme();
+        }
+    }
+    /// A `shd` of one colour.
+    pub(super) fn shaded(&mut self, c: Option<u32>) -> Elem {
+        let mut x = self.e("shd", &[("val", "clear"), ("color", "auto")]);
+        self.paint(&mut x, "fill", c);
+        x
+    }
+    /// A colour in DrawingML, by its name if it was picked from the theme.
+    pub(super) fn named(&mut self, c: u32, pre: &str) -> String {
+        self.theme_for(Some(c));
+        dml(pre, c, "")
+    }
+    fn new_theme(&mut self) -> R<String> {
+        let t = Theme::default();
+        let p = format!("{}/theme/theme1.xml", self.part.rsplit_once('/').map_or("word", |d| d.0));
+        self.q.refresh();
+        let from = self.part.clone();
+        ooxml::parts::add_part(&mut self.q, &from, &p, ooxml::theme::xml("Office", &t.colors, &t.major, &t.minor).into_bytes(), "theme", THEME_TYPE).map_err(err)?;
+        Ok(p)
     }
     /// Changes the colours and the letters of the whole document. What has a colour or a letter of
     /// its own, given by hand, keeps it.
@@ -127,6 +162,23 @@ impl Editor {
             self.subst(id, i, 1, vec![Child::E(x)]);
         }
         Ok(())
+    }
+}
+
+/// See [`Editor::paint`]; without looking at whether the document has a theme.
+pub(super) fn painted(e: &mut Elem, own: &str, c: Option<u32>) {
+    let names = if own == "fill" { ["themeFill", "themeFillTint", "themeFillShade"] } else { ["themeColor", "themeTint", "themeShade"] };
+    for k in names {
+        e.remove_attr(k);
+    }
+    let pre = e.prefix().to_string();
+    let mut set = |k: &str, v: &str| e.set_attr(&if pre.is_empty() { k.to_string() } else { format!("{pre}:{k}") }, v);
+    set(own, &c.map_or("auto".into(), |c| format!("{:06X}", plain(c))));
+    let Some((name, lighter, darker)) = c.and_then(wml) else { return };
+    for (k, v) in names.into_iter().zip([Some(name), lighter.as_deref(), darker.as_deref()]) {
+        if let Some(v) = v {
+            set(k, v);
+        }
     }
 }
 

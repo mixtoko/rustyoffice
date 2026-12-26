@@ -50,9 +50,9 @@ fn option(a: Action) -> bool {
     use common::Op;
     use data::DataAction as Da;
     if let Action::Common(o) = a {
-        return matches!(o, Op::PrefAuto | Op::PrefsCheck | Op::PrefsAutocorrect | Op::PrefsTheme(_) | Op::PrefsContrast | Op::PrefsBackup | Op::PrefsPrivate | Op::PrefsKeys);
+        return matches!(o, Op::PrefAuto | Op::PrefsCheck | Op::PrefsCapitals | Op::PrefsNumbers | Op::PrefsAutocorrect | Op::PrefsTheme(_) | Op::PrefsContrast | Op::PrefsRibbon(_) | Op::PrefsBackup | Op::PrefsPrivate | Op::PrefsKeys | Op::PrefEnglish | Op::PrefR1c1 | Op::PrefsTab(_));
     }
-    matches!(a, Action::Data(Da::SOption(_) | Da::DOption(_) | Da::CsvSep(_) | Da::CsvOption(_) | Da::DItem(_)) | Action::FilterMark(_))
+    matches!(a, Action::Data(Da::SOption(_) | Da::DOption(_) | Da::CsvSep(_) | Da::CsvOption(_) | Da::DItem(_)) | Action::FilterMark(_) | Action::FilterDates(super::filter_tree::DateOp::Mark(_)))
 }
 /// From this many, those of a kind in a row are one stop, with the arrows inside.
 const MANY: usize = 5;
@@ -135,6 +135,10 @@ impl App {
         if k == Key::Tab && !m.ctrl {
             return self.ring_tab(f, &items, at, m.shift);
         }
+        // The next tab, wherever the keyboard is.
+        if f == Front::Common && m.ctrl && matches!(k, Key::PageUp | Key::PageDown | Key::Tab) {
+            return None;
+        }
         let a = at?;
         if own_list(a) {
             if f == Front::Characters && matches!(k, Key::Left | Key::Right) {
@@ -151,6 +155,12 @@ impl App {
             }
             let to = beside(items[i].0, k, &same);
             return match to {
+                // A tab is seen as soon as it is reached.
+                Some(a @ Action::Common(common::Op::PrefsTab(_))) => {
+                    let r = self.make(a);
+                    self.ring = Some(Ring(f, a));
+                    Some(r)
+                }
                 Some(a) => {
                     self.ring = Some(Ring(f, a));
                     Some(None)
@@ -197,6 +207,11 @@ impl App {
             self.print_from_the(back);
             return Some(None);
         };
+        // Of the tabs, the one that is seen.
+        let s = match (s, &self.common.dialog) {
+            (Stop::Press(Action::Common(common::Op::PrefsTab(_))), Some(common::Dialog::Preferences(p))) => Stop::Press(Action::Common(common::Op::PrefsTab(p.tab))),
+            _ => s,
+        };
         self.ring = None;
         match s {
             Stop::Field(a) => {
@@ -213,6 +228,12 @@ impl App {
         }
         Some(None)
     }
+    /// The keyboard goes to something of the panel in front.
+    pub(super) fn ring_to(&mut self, a: Action) {
+        if let Some(f) = self.ring_front() {
+            self.ring = Some(Ring(f, a));
+        }
+    }
     /// The field with the keyboard in the panel in front.
     fn ring_field(&self, f: Front) -> Option<Action> {
         let field = |c| Some(Action::TextField(c));
@@ -220,6 +241,7 @@ impl App {
             Front::Data => self.data_focused().map(|i| Action::Data(data::DataAction::Focus(i))),
             Front::Filter => field(FieldId::Filter),
             Front::Equation => field(FieldId::Equation),
+            Front::Common if matches!(&self.common.dialog, Some(common::Dialog::Preferences(p)) if p.tab > 0) => None,
             Front::Common => field(FieldId::Common),
             Front::Colors => field(FieldId::Picker),
             Front::Characters | Front::Print => None,

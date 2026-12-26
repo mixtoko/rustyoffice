@@ -16,6 +16,7 @@ pub(crate) fn natural(b: &[u8]) -> Option<(f64, f64)> {
 
 pub(crate) mod formulas;
 mod books;
+mod sources;
 mod changes;
 mod cell_kept;
 mod page_kept;
@@ -28,19 +29,23 @@ mod outline;
 mod reach;
 mod read_ods;
 mod write_ods;
+pub(crate) use write_ods::style_id;
 mod pivot;
 mod protection;
 mod print_options;
 mod header_footer;
 mod color_filter;
+mod date_filter;
 mod shape_letters;
 mod connectors;
 mod notes;
+mod threads;
 mod shapes;
 mod data_bars;
 mod sparklines;
 mod data_tables;
 mod scenarios;
+mod custom_views;
 mod tables;
 mod tables_kept;
 pub(crate) mod numbers;
@@ -65,6 +70,8 @@ mod tests_repeats;
 mod tests_filters;
 #[cfg(test)]
 mod tests_books;
+#[cfg(test)]
+mod tests_sources;
 #[cfg(test)]
 mod tests_roundtrip;
 #[cfg(test)]
@@ -226,8 +233,14 @@ pub(crate) fn short(v: f64) -> String {
 }
 
 /// `#RRGGBB` (or `RRGGBB`) to upper-case `RRGGBB`.
+/// The attributes of a colour of a workbook: by its name if it is one of the theme.
+pub(crate) fn color_said(s: &str) -> Option<String> {
+    let c = crate::theme_color::parse(s).filter(|c| *c >> 24 > 0);
+    c.map(ooxml::theme::picked::sml_text).filter(|x| !x.is_empty()).or_else(|| color_hex(s).map(|c| format!(" rgb=\"FF{c}\"")))
+}
 pub(crate) fn color_hex(s: &str) -> Option<String> {
     let s = s.trim().trim_start_matches('#');
+    let s = s.split_once('@').map_or(s, |s| s.0);
     (s.len() == 6 && s.bytes().all(|b| b.is_ascii_hexdigit())).then(|| s.to_ascii_uppercase())
 }
 

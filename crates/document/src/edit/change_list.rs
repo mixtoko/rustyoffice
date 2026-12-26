@@ -246,6 +246,7 @@ impl Editor {
     }
     /// Accepts or rejects some of the listed changes in one step. Those that are no longer there are skipped.
     pub fn resolve_changes(&mut self, sel: Selection, which: &[ListedChange], accept: bool) -> R<Selection> {
+        self.may_decide()?;
         // Where each paragraph is, in one pass: looking for them one at a time goes through everything each time.
         let want: HashSet<u32> = which.iter().map(|c| c.paragraph()).collect();
         let mut places: HashMap<u32, (usize, Vec<usize>, Vec<Blank>, Around)> = HashMap::new();

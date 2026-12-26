@@ -9,8 +9,10 @@ const KINDS: &[&str] = &["docx {} docx", "docx {} docx", "docx {} odt", "xlsx {}
 const SHEET_ACTIONS: &[&str] = &[
     "rows", "rows", "rows-below", "no-rows", "no-rows", "columns", "columns-right", "no-columns", "sort", "sort-down", "sort-table", "sort-selected", "merge", "merge-first", "merge-all", "subtotals", "subtotals", "sum", "sheet",
 ];
-const TABLE_ACTIONS: &[&str] = &["table", "table-row", "table-column", "table-no-row", "table-no-column", "no-table"];
+const TABLE_ACTIONS: &[&str] = &["table", "table-row", "table-column", "table-no-row", "table-no-column", "no-table", "web", "codes", "date", "date"];
 const PASTED: &[&str] = &["a\tb|1\t2", "7", "x|y|z", "1\t2\t3", "Total\t=1+1|ñ\t", "\t\t|\t5", "\"a b\"\tc|d"];
+/// What is replaced in a document, from one paragraph to another.
+const REPLACED: &[&str] = &["/^$|", "/\\n| ", "/$| ", "/\\n\\n|\\n", "/(\\w)\\n(\\w)|$2\\n$1", "/ |\\n", "^p| ", "^p^p|^p", " |^p", "^l|^p", "^t|", "a|", "/^.|", "/\\s*\\n|-\\n-"];
 const LANGUAGES: &[&str] = &["es", "en", "es", "en", "fr", "de", "it", "pt", "ca", "gl", "eu", "pl"];
 
 const WORDS: &[&str] = &[
@@ -35,7 +37,7 @@ const PIECES: &[&str] = &[
 ];
 const KEYS: &[&str] = &[
     "Enter", "Enter", "Enter", "Enter", "Tab", "+Tab", "Backspace", "Backspace", "Backspace", "Delete", "Delete", "Left", "Right", "Up", "Down", "+Left", "+Right", "+Up", "+Down", "Home", "End", "+Home", "+End", "^Left", "^Right", "^+Left", "^+Right",
-    "^Home", "^End", "^+Home", "^+End", "^Backspace", "^Delete", "+Enter",
+    "^Home", "^End", "^+Home", "^+End", "^Backspace", "^Delete", "+Enter", "+F5", "Insert",
 ];
 /// Those of the Spanish keys of RustyOffice, with those of others among them.
 const SHORTCUTS: &[&str] = &[
@@ -136,6 +138,7 @@ fn step(r: &mut Rng, kind: &str, o: &mut String) {
             (0..r.below(3)).for_each(|_| o.push_str(&format!("k:{}\n", r.pick(&["^z", "^z", "^y"]))));
             return;
         }
+        4 if kind == "docx" && r.one_in(3) => return o.push_str(&format!("f:{}\n", r.pick(REPLACED))),
         4 if kind == "docx" => return o.push_str(&format!("a:{}\n", r.pick(TABLE_ACTIONS))),
         _ => {}
     }

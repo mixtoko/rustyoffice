@@ -3,7 +3,7 @@
 use super::*;
 use ::spreadsheet::functions::{to_spanish, to_english};
 use ::spreadsheet::validation::{subtract, Warning, Class, Validation};
-use ::spreadsheet::Range;
+use ::spreadsheet::{r1c1, Range};
 use ooxml::format::Format as Code;
 
 const PAGES: [&str; 3] = ["Criterio", "Mensaje de entrada", "Mensaje de error"];
@@ -69,18 +69,19 @@ fn code_of(c: Class, n: f64) -> String {
     }
 }
 /// A limit as it is typed: number, date or time, or a formula.
-fn show(f: &str, c: Class, f1904: bool) -> String {
+pub(super) fn show(f: &str, c: Class, f1904: bool, at: (u32, u32)) -> String {
     if f.is_empty() {
         return String::new();
     }
     match f.trim().parse::<f64>() {
         Ok(n) if matches!(c, Class::Date | Class::Hour) => Code::parse(&code_of(c, n)).number(n, f1904).text,
         Ok(n) => crate::regional::decimal(n.to_string()),
-        Err(_) => format!("={}", to_spanish(f)),
+        Err(_) => r1c1::shown(format!("={}", to_spanish(f)), at),
     }
 }
-fn read_limit(s: &str, f1904: bool) -> Result<String, String> {
-    let t = s.trim();
+fn read_limit(s: &str, f1904: bool, at: (u32, u32)) -> Result<String, String> {
+    let t = r1c1::typed(s.trim(), at);
+    let t = t.as_str();
     if t.is_empty() {
         return Err("Falta un valor".into());
     }
@@ -93,16 +94,19 @@ fn read_limit(s: &str, f1904: bool) -> Result<String, String> {
     ::spreadsheet::input::number(t, today, f1904).map(|x| x.0.to_string()).ok_or_else(|| trf!("«{}» no es un número, una fecha ni una hora", t))
 }
 /// Source of the list: values separated by semicolons, or a range with =.
-fn show_source(f: &str) -> String {
+fn show_source(f: &str, at: (u32, u32)) -> String {
     match f.trim().strip_prefix('"').and_then(|t| t.strip_suffix('"')) {
         Some(t) => t.replace("\"\"", "\"").split(',').map(str::trim).collect::<Vec<_>>().join(&::ooxml::regional::current().separator.to_string()),
         None if f.is_empty() => String::new(),
-        None => format!("={}", to_spanish(f)),
+        None => r1c1::shown(format!("={}", to_spanish(f)), at),
     }
 }
 /// `name` says what is a name of the book.
-fn read_source(s: &str, name: &dyn Fn(&str) -> bool) -> Result<String, String> {
-    let t = s.trim();
+fn read_source(s: &str, name: &dyn Fn(&str) -> bool, at: (u32, u32)) -> Result<String, String> {
+    let typed = r1c1::typed(s.trim(), at);
+    // Without the =, values can look like cells: only a range is one.
+    let alone = r1c1::reference(&typed, at);
+    let t = if is_range(&alone) && !name(&typed) { alone.as_str() } else { typed.as_str() };
     // A range or a name alone is one also without the =, as in LibreOffice.
     if is_range(t) || name(t) {
         return to_english(t);
@@ -164,8 +168,9 @@ impl App {
             shown: vec![],
             others: false,
         };
-        let (v1, v2) = if x.class == Class::List { (String::new(), String::new()) } else { (show(&x.f1, x.class, f1904), show(&x.f2, x.class, f1904)) };
-        let fields = vec![(V1, v1), (V2, v2), (SOURCE, if x.class == Class::List { show_source(&x.f1) } else { String::new() }), (INPUT_TITLE, te), (INPUT_MSG, me), (TITLE_ERROR, tr), (MSG_ERROR, mr)];
+        let at = (range.f0, range.c0);
+        let (v1, v2) = if x.class == Class::List { (String::new(), String::new()) } else { (show(&x.f1, x.class, f1904, at), show(&x.f2, x.class, f1904, at)) };
+        let fields = vec![(V1, v1), (V2, v2), (SOURCE, if x.class == Class::List { show_source(&x.f1, at) } else { String::new() }), (INPUT_TITLE, te), (INPUT_MSG, me), (TITLE_ERROR, tr), (MSG_ERROR, mr)];
         d.shown = fields.clone();
         self.open_dialog(Box::new(d), fields, 10);
     }
@@ -260,7 +265,17 @@ impl Content for ValidationDialog {
     fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
         match a {
             Act::Choose(0, i) => self.page = i as usize % PAGES.len(),
-            Act::Choose(10, i) => self.class = i as usize % CLASSES.len(),
+            Act::Choose(10, i) => {
+                self.class = i as usize % CLASSES.len();
+                // What there is to type, as in conditional formatting.
+                if !d.by_key {
+                    d.focus = match CLASSES[self.class].1 {
+                        Class::Any => 10,
+                        Class::List => SOURCE,
+                        _ => V1,
+                    };
+                }
+            }
             Act::Choose(11, i) => self.op = i as usize % OPERATORS.len(),
             Act::Toggle(12) => self.blank = !self.blank,
             Act::Toggle(13) => self.arrow = !self.arrow,
@@ -280,6 +295,7 @@ impl Content for ValidationDialog {
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let at = (self.range.f0, self.range.c0);
         let class = CLASSES[self.class].1;
         let t = |id: u8| d.text(id).to_string();
         // What is not touched keeps its exact value, not the one shown.
@@ -293,7 +309,7 @@ impl Content for ValidationDialog {
         let mut v = Validation { class, blank: self.blank, dropdown: self.arrow, warning: ALERTS[self.warning].1, ..Default::default() };
         match class {
             Class::Any => {}
-            Class::List => v.f1 = kept(SOURCE).map_or_else(|| read_source(&t(SOURCE), &name), Ok)?,
+            Class::List => v.f1 = kept(SOURCE).map_or_else(|| read_source(&t(SOURCE), &name, at), Ok)?,
             Class::Own => {
                 if let Some(f) = kept(V1) {
                     v.f1 = f;
@@ -302,16 +318,16 @@ impl Content for ValidationDialog {
                     if f.trim().is_empty() {
                         return Err("Escribe la fórmula".into());
                     }
-                    let f = to_english(f.trim().trim_start_matches('='))?;
+                    let f = to_english(&r1c1::reference(f.trim().trim_start_matches('='), at))?;
                     ::spreadsheet::eval::compile(&f).ok_or("Esa fórmula no se entiende")?;
                     v.f1 = f;
                 }
             }
             _ => {
                 v.operator = OPERATORS[self.op].1.into();
-                v.f1 = kept(V1).map_or_else(|| read_limit(&t(V1), self.f1904), Ok)?;
+                v.f1 = kept(V1).map_or_else(|| read_limit(&t(V1), self.f1904, at), Ok)?;
                 if self.op < 2 {
-                    v.f2 = kept(V2).map_or_else(|| read_limit(&t(V2), self.f1904), Ok)?;
+                    v.f2 = kept(V2).map_or_else(|| read_limit(&t(V2), self.f1904, at), Ok)?;
                 }
             }
         }
@@ -430,7 +446,7 @@ impl App {
         let Some((_, (f, c))) = v.selection() else { return };
         let Some(x) = h.validation(f, c) else { return };
         let bbox = v.bbox(h.merged_at(f, c).unwrap_or(Range::single(f, c)));
-        let body = v.body();
+        let body = v.cells_area();
         let outside = bbox[0] + bbox[2] < body[0] || bbox[1] + bbox[3] < body[1] || bbox[0] > body[0] + body[2] || bbox[1] > body[1] + body[3];
         if outside {
             return;
@@ -508,21 +524,36 @@ impl App {
 mod tests {
     use super::*;
     #[test]
+    fn choosing_the_list_goes_to_what_is_typed() {
+        let mut b = crate::ui::tests::Bench::new();
+        b.app.make(Action::New);
+        b.paint();
+        b.app.open_validation();
+        b.paint();
+        for (k, f) in [(3, SOURCE), (1, V1), (0, 10), (3, SOURCE)] {
+            b.app.dialog_action(Act::Choose(10, k));
+            b.paint();
+            assert_eq!(b.app.dialog.as_ref().unwrap().focus, f);
+        }
+        b.key(Key::Char('m'), false);
+        assert_eq!(b.app.dialog.as_ref().unwrap().fields[&SOURCE].text, "m");
+    }
+    #[test]
     fn source_and_limits() {
-        let read_source = |s: &str| read_source(s, &|t| t == "Meses");
+        let read_source = |s: &str| read_source(s, &|t| t == "Meses", (0, 0));
         assert_eq!(read_source("sí; no ;quizá").unwrap(), "\"sí,no,quizá\"");
-        assert_eq!(show_source("\"sí,no,quizá\""), "sí;no;quizá");
+        assert_eq!(show_source("\"sí,no,quizá\"", (0, 0)), "sí;no;quizá");
         assert_eq!(read_source("=$A$1:$A$3").unwrap(), "$A$1:$A$3");
         assert!(read_source(" ; ").is_err());
         // Without the = too, if it can be nothing else.
         for (typed, read) in [("$G$2:$G$5", "$G$2:$G$5"), ("a1:b3", "A1:B3"), ("'Mis datos'!A1:A3", "'Mis datos'!A1:A3"), ("Meses", "Meses"), ("12:30", "\"12:30\""), ("A1", "\"A1\""), ("a:b", "\"a:b\""), ("A1:A2;no", "\"A1:A2,no\"")] {
             assert_eq!(read_source(typed).unwrap(), read, "{typed}");
         }
-        assert_eq!(read_limit("1,5", false).unwrap(), "1.5");
-        assert_eq!(read_limit("31/12/2025", false).unwrap(), "46022");
-        assert_eq!(show("46022", Class::Date, false), "31/12/2025");
-        assert_eq!(show("10", Class::Whole, false), "10");
-        assert_eq!(show("TODAY()", Class::Date, false), "=HOY()");
-        assert!(read_limit("hola", false).is_err());
+        assert_eq!(read_limit("1,5", false, (0, 0)).unwrap(), "1.5");
+        assert_eq!(read_limit("31/12/2025", false, (0, 0)).unwrap(), "46022");
+        assert_eq!(show("46022", Class::Date, false, (0, 0)), "31/12/2025");
+        assert_eq!(show("10", Class::Whole, false, (0, 0)), "10");
+        assert_eq!(show("TODAY()", Class::Date, false, (0, 0)), "=HOY()");
+        assert!(read_limit("hola", false, (0, 0)).is_err());
     }
 }

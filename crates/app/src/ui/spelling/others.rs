@@ -15,13 +15,14 @@ impl App {
             return;
         }
         let lang = self.chosen_lang().flatten();
+        let langs = notes.and_then(|i| Some(self.slides()?.note_languages(i))).unwrap_or_default();
         let fields = &mut self.spell.fields;
         if fields.lang != lang {
             fields.lang = lang;
             fields.forget();
         }
         fields.start();
-        let Some(m) = fields.marks(text) else { return };
+        let Some(m) = fields.marks_in(text, &langs) else { return };
         let k = &e.face;
         o.push(Command::Clip { x: e.bbox[0] - 1., y: e.bbox[1], w: e.bbox[2] + 2., h: e.bbox[3] });
         for &(a, b) in m.iter() {
@@ -67,7 +68,15 @@ impl App {
     pub(super) fn other_word_at(&mut self, x: f32, y: f32) -> Option<(Place, String, String)> {
         let code = self.spell.fields.code();
         if let Some((_, d, w)) = self.spell.seen.iter().find(|v| crate::inside(v.0, x, y)) {
-            return Some((d.clone(), w.clone(), code));
+            let (d, w) = (d.clone(), w.clone());
+            let code = match d {
+                Place::Notes { i, a, .. } => {
+                    let langs = self.slides().map_or(vec![], |v| v.note_languages(i));
+                    self.spell.fields.code_at(a, &langs)
+                }
+                _ => code,
+            };
+            return Some((d, w, code));
         }
         let f = &mut self.fonts;
         match self.tabs.get_mut(self.current).map(|p| &mut p.view)? {
@@ -169,7 +178,7 @@ impl App {
         }
     }
     /// The presentation and the fonts, both borrowed.
-    fn slides_and_fonts(&mut self) -> Option<(&mut SlidesView, &mut Fonts)> {
+    pub(super) fn slides_and_fonts(&mut self) -> Option<(&mut SlidesView, &mut Fonts)> {
         let f = &mut self.fonts;
         match &mut self.tabs.get_mut(self.current)?.view {
             View::Slides(v) => Some((v, f)),
@@ -253,13 +262,14 @@ impl App {
                     }
                     let s = v.notes_of(i);
                     if s.chars().any(char::is_alphabetic) {
-                        let (m, full) = fields.check(&s).ok_or(())?;
+                        let langs = v.note_languages(i);
+                        let (m, full) = fields.check_in(&s, &langs).ok_or(())?;
                         if !full {
                             return Err(());
                         }
                         if let Some(&(a, b)) = m.iter().find(|x| inside((i, NOTES, x.0 as usize))) {
                             let w = s[a as usize..b as usize].to_string();
-                            return Ok(Some((Place::Notes { i, a: a as usize, b: b as usize }, w, fields.code())));
+                            return Ok(Some((Place::Notes { i, a: a as usize, b: b as usize }, w, fields.code_at(a as usize, &langs))));
                         }
                     }
                 }
@@ -398,7 +408,8 @@ mod tests {
     fn sheet_underlines_corrects_and_checks() {
         let mut b = bench();
         b.action(Action::New);
-        for s in ["uno casaa", "=\"casaa\"", "123", "hola mundo"] {
+        // A month cut short, alone as a heading, is right without its full stop.
+        for s in ["uno casaa", "=\"casaa\"", "123", "hola mundo", "Feb"] {
             b.app.start_cell(Some(s));
             b.key(Key::Enter, false);
         }

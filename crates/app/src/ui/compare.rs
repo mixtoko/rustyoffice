@@ -13,6 +13,10 @@ pub enum Message {
 pub(super) struct Comparing {
     num: u64,
     running: bool,
+    /// The linked section that what is being read is for.
+    section: Option<String>,
+    /// What the section that is being changed is linked to has to be brought too.
+    pub(super) bring: bool,
 }
 const MAX_FILE: u64 = 500 << 20;
 
@@ -97,18 +101,19 @@ impl App {
             _ => return false,
         };
         if let Some(WindowCommand::Compare { id, .. }) = self.ask_compare(task) {
-            self.start_compare(id, task, path.into());
+            self.start_compare(id, task, path.into(), None);
         }
         true
     }
     pub(super) fn compare_event(&mut self, m: Message) {
         match m {
-            Message::Chosen(id, task, path) => self.start_compare(id, task, path),
+            Message::Chosen(id, task, path) => self.start_compare(id, task, path, None),
             Message::Done { tab, num, name, task, r } => {
                 if num != self.comparing.num {
                     return;
                 }
                 self.comparing.running = false;
+                let section = self.comparing.section.take();
                 let current = self.tabs.get(self.current).is_some_and(|p| p.id == tab);
                 let fonts = &mut self.fonts;
                 let Some(p) = self.tabs.iter_mut().find(|p| p.id == tab) else { return };
@@ -123,7 +128,10 @@ impl App {
                     }
                     v.edit(fonts, |e, sel| {
                         if task == Task::Insert {
-                            return e.insert_document(sel, x);
+                            return match &section {
+                                Some(name) => e.fill_section(sel, name, x),
+                                None => e.insert_document(sel, x),
+                            };
                         }
                         // They are of no use hidden.
                         let before = std::mem::replace(&mut e.doc.show_changes, true);
@@ -148,7 +156,8 @@ impl App {
             }
         }
     }
-    fn start_compare(&mut self, id: u64, task: Task, path: PathBuf) {
+    /// With a section, what is read goes in it, and not at the cursor.
+    pub(super) fn start_compare(&mut self, id: u64, task: Task, path: PathBuf, section: Option<String>) {
         let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
         self.choose(i);
         if let Err(e) = self.prepare_word() {
@@ -160,6 +169,7 @@ impl App {
         let s = e.snapshot();
         self.comparing.num += 1;
         self.comparing.running = true;
+        self.comparing.section = section;
         let (num, em, other) = (self.comparing.num, self.sender.clone(), name(&path));
         self.notify(if task == Task::Insert { trf!("Leyendo {}…", other) } else { trf!("Comparando con {}…", other) });
         let thread = move || {

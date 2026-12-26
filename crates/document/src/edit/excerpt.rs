@@ -130,6 +130,24 @@ impl Excerpt {
     pub fn rtf(&self) -> String {
         crate::rtf::blocks(&self.0, self.1.clone())
     }
+    /// What its equations say, if there is nothing else in it.
+    pub fn only_equations(&self) -> Option<String> {
+        let mut o = String::new();
+        for b in &self.0 {
+            let Block::Paragraph(p) = b else { return None };
+            for t in &p.chunks {
+                match &t.content {
+                    RunContent::Equation(e) => {
+                        o += if o.is_empty() { "" } else { "\n" };
+                        o += &e.said();
+                    }
+                    RunContent::Text(x) if x.trim().is_empty() => {}
+                    _ => return None,
+                }
+            }
+        }
+        (!o.trim().is_empty()).then_some(o)
+    }
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }

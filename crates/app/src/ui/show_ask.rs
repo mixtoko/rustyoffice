@@ -17,7 +17,7 @@ impl App {
     pub(super) fn ask_in_show(&mut self, target: &str) {
         let Some(t) = self.show.as_ref().and_then(|p| self.tabs.iter().find(|t| t.id == p.tab)) else { return };
         let base = (!t.path.as_os_str().is_empty()).then(|| std::path::absolute(&t.path).ok()).flatten().and_then(|p| p.parent().map(Path::to_path_buf));
-        match file_link::check(target, base.as_deref()) {
+        match crate::ui::shared::file_to_ask(target, base.as_deref()) {
             Ok(file) => {
                 if let Some(p) = self.show.as_mut() {
                     p.extra.question = Some(Question { file, target: target.into(), base, buttons: [[0.; 4]; 2] });
@@ -29,17 +29,20 @@ impl App {
     pub(super) fn paint_question(&mut self, o: &mut Vec<Command>) {
         let Some(p) = self.show.as_ref() else { return };
         let (Some(q), (tw, th), mouse) = (&p.extra.question, p.size, p.mouse) else { return };
-        let (name, folder) = crate::ui::shared::file_link_lines(&q.file);
-        let h = 128. + folder.len() as f32 * 20.;
+        let (name, folder) = crate::ui::shared::file_link_lines(&q.file).unwrap_or_default();
+        let named = (name.len().max(1) - 1) as f32 * 20.;
+        let h = 128. + named + folder.len() as f32 * 20.;
         let w = WIDTH.min(tw - 20.);
         let (x, y) = (((tw - w) / 2.).round(), ((th - h) / 2.).round());
         o.push(Command::Overlay { x: 0., y: 0., w: tw, h: th, color: 0, alpha: 0.4 });
         o.push(Command::Rect { x, y, w, h, color: 0x2B2F35 });
         o.extend(render::frame(x, y, w, h, 1., 0x4A515A));
         self.label(o, "¿Abrir este archivo?", x + 20., y + 26., 18., 0xF0F2F5, false);
-        self.raw_label(o, &name, x + 20., y + 56., 15., 0xF0F2F5, false);
+        for (k, l) in name.iter().enumerate() {
+            self.raw_label(o, l, x + 20., y + 56. + k as f32 * 20., 15., 0xF0F2F5, false);
+        }
         for (k, l) in folder.iter().enumerate() {
-            self.raw_label(o, l, x + 20., y + 78. + k as f32 * 20., 14., 0x9BA4AF, false);
+            self.raw_label(o, l, x + 20., y + 78. + named + k as f32 * 20., 14., 0x9BA4AF, false);
         }
         let by = y + h - 46.;
         let buttons = [[x + w - 240., by, 105., 32.], [x + w - 125., by, 105., 32.]];

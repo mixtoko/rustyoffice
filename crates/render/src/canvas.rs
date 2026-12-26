@@ -39,6 +39,8 @@ pub struct Painter {
     pub later: bool,
     /// Some were left: what was painted is not to be kept.
     pub unfinished: bool,
+    /// How little the letters being painted cover, in 255ths; 0 for those that cover all, as almost always.
+    faint: u8,
 }
 
 /// Formats that can be shown.
@@ -197,14 +199,17 @@ impl Painter {
     /// Hollow, with a shadow or in relief.
     #[inline(never)]
     fn dressed(&mut self, l: &mut Canvas, shape: &crate::Shape, (x, y): (f32, f32), t: f32, color: Color, rotation: f32) {
+        let alpha = shape.look.opacity.clamp(1, 100) as f32 / 100.;
+        self.faint = if alpha < 1. { (alpha * 255.) as u8 } else { 0 };
         if let Some((d, under)) = shape.look.under(color) {
             // It is seen however small the letters are.
             let d = d.signum() * (d.abs() * t).max(1.);
             self.letters(l, shape, (x + d, y + d), t, under, rotation);
         }
         self.letters(l, shape, (x, y), t, shape.look.inside(color), rotation);
+        self.faint = 0;
         let Some((color, thickness)) = shape.look.contour(color) else { return };
-        let stroke = crate::Stroke { thickness: thickness * t, color, alpha: 1., dash: crate::Dash::Solid, cap: Default::default(), join: Default::default() };
+        let stroke = crate::Stroke { thickness: thickness * t, color, alpha, dash: crate::Dash::Solid, cap: Default::default(), join: Default::default() };
         for contours in self.outlines.get_or_insert_with(Default::default).letters(shape, (x, y), t, rotation) {
             self.figure(l, &Figure { contours, fill: None, stroke: Some(stroke) }, 1., 0., 0.);
         }
@@ -279,9 +284,22 @@ impl Painter {
             Some(m) => *m,
             None => self.new_glyph(c, k, t, rotation, stretch),
         };
-        if m.w > 0 {
+        if m.w > 0 && self.faint > 0 {
+            self.faint_glyph(l, &m, fx + m.left, y.round() as i32 - m.up, color);
+        } else if m.w > 0 {
             l.blend_mask(&m, &self.bits[m.begin..], fx + m.left, y.round() as i32 - m.up, color);
         }
+    }
+
+    #[inline(never)]
+    fn faint_glyph(&self, l: &mut Canvas, m: &Glyph, x: i32, y: i32, color: Color) {
+        let n = (m.w * m.h) as usize * if m.color { 4 } else { 1 };
+        let mut v = self.bits[m.begin..m.begin + n].to_vec();
+        // Of a letter in colours, only how much it covers.
+        for b in v.iter_mut().skip(if m.color { 3 } else { 0 }).step_by(if m.color { 4 } else { 1 }) {
+            *b = (*b as u16 * self.faint as u16 / 255) as u8;
+        }
+        l.blend_mask(m, &v, x, y, color);
     }
 
     fn figure(&mut self, l: &mut Canvas, g: &Figure, e: f32, dx: f32, dy: f32) {
@@ -339,7 +357,7 @@ impl Painter {
         if let Some(t) = &g.stroke {
             let k = op(t.alpha);
             // The thinnest strokes get lighter instead of thinner.
-            let g2 = t.thickness.max(1.);
+            let g2 = (t.thickness * e).max(1.);
             let v = crate::figure::stroke_outline(&g.contours, g2, t);
             let c: Vec<&[(f32, f32)]> = v.iter().map(|c| &c[..]).collect();
             l.cover_flat(&c, true, t.color, k);
@@ -530,6 +548,22 @@ mod tests {
         let im = |d: Vec<u8>| Command::Image { x: 0., y: 0., w: 10., h: 10., data: Arc::new(d), clip: [0.; 4] };
         p.paint(&mut l, &[im(png), im(vec![1, 2, 3])], 2., 40., 0.);
         assert!(px[45 + 500] != 0xFFFFFF);
+    }
+    /// The line around a figure grows and shrinks with it: in a thumbnail it covered all of it.
+    #[test]
+    fn the_line_of_a_figure_is_scaled() {
+        let square = Figure {
+            contours: vec![(vec![(10., 10.), (90., 10.), (90., 90.), (10., 90.)], true)],
+            fill: None,
+            stroke: Some(crate::Stroke { thickness: 8., color: 0, alpha: 1., dash: crate::Dash::Solid, cap: Default::default(), join: Default::default() }),
+        };
+        let dark = |e: f32| {
+            let n = (100. * e) as usize;
+            let mut px = vec![0xFFFFFFu32; n * n];
+            Painter::default().paint(&mut Canvas::new(&mut px, n, n), &[Command::Figure(Box::new(square.clone()))], e, 0., 0.);
+            px.iter().filter(|p| **p == 0).count() as f32 / (e * e)
+        };
+        assert!([0.5, 2.].iter().all(|e| (dark(*e) - 2560.).abs() < 30.), "{} {}", dark(0.5), dark(2.));
     }
     /// Pictures that go and others that come, all of one size: in a long session one of them ends up
     /// where another was.

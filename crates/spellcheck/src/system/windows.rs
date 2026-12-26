@@ -92,7 +92,8 @@ struct Com<'a>(Ptr, PhantomData<&'a Apartment>);
 impl<'a> Com<'a> {
     /// SAFETY: `p` is null or a live interface pointer made in `_in`, whose reference we own.
     unsafe fn new(_in: &'a Apartment, p: Ptr) -> Option<Com<'a>> {
-        (!p.is_null()).then_some(Com(p, PhantomData))
+        // Only made when there is one: dropping it uses it.
+        (!p.is_null()).then(|| Com(p, PhantomData))
     }
     /// Keeps the reference beyond the borrow: whoever takes it releases it before leaving.
     fn into_raw(self) -> Ptr {

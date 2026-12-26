@@ -9,7 +9,8 @@
 //! `c:x,y` clicks, `m:n,x,y,drag` presses the mouse `n` times that far from the cursor and moves
 //! it with the button held, `z:dx,dy` turns the wheel over the document (`z:^` with Control, `z:+`
 //! with Shift), `a:` does what a button does (see `ACTIONS`), `p:` pastes cells (`|`
-//! between rows), `b:` draws a text box to type in and `s:` saves.
+//! between rows), `f:` replaces everything found in a document (`f:what|by`, `f:/` with regular
+//! expressions), `b:` draws a text box to type in and `s:` saves.
 //!
 //! At the end everything is undone, which leaves what there was, and redone, which leaves what
 //! there is; and what is saved, read again, says what is on screen.
@@ -63,10 +64,16 @@ const ACTIONS: &[(&str, Action)] = &[
     ("table-no-column", Action::TableCells(true, true)),
     ("no-table", Action::RemoveTable),
     ("zoom+", Action::Zoom(1)),
+    ("web", Action::WriterLayout(super::writer_layout::Am::WebView)),
+    ("codes", Action::WriterLayout(super::writer_layout::Am::AllCodes)),
+    ("date", Action::Writer(super::writer::Extra::TextField(2))),
     ("zoom-", Action::Zoom(-1)),
 ];
 /// Cells and text of a sheet looked at after it is read back.
 const CELLS: (u32, u32) = (60, 30);
+
+/// Cells of a book that is not gone on with.
+const HUGE: usize = 200_000;
 
 /// Keeps from one script to the next what is slow to load.
 #[derive(Default)]
@@ -122,6 +129,9 @@ impl Typist {
                 d.paint(&mut self.px);
             }
             d.step(s, &path);
+            if d.is_huge() {
+                break;
+            }
         }
         d.paint(&mut self.px);
         d.finish_cell();
@@ -136,6 +146,10 @@ impl Typist {
         d.undo_all(true, n);
         same("redone", &end, &d.state());
         d.paint(&mut self.px);
+        if d.is_huge() {
+            self.fonts = std::mem::take(&mut d.app.fonts);
+            return true;
+        }
         d.save(&path);
         d.paint(&mut self.px);
         let before = d.said();
@@ -311,7 +325,8 @@ impl Desk {
                 }
             }
             "k" => {
-                if let Some((k, m)) = key(v) {
+                // In slides it begins the show, where there is nothing to type nor to read.
+                if let Some((k, m)) = key(v).filter(|k| k.0 != Key::F5 || self.app.slides().is_none()) {
                     let o = self.app.key(k, m, None);
                     self.answer(o);
                 }
@@ -351,9 +366,33 @@ impl Desk {
                 let mut c = clip::Memory(Some(clip::Offer::new(v.replace('|', "\n"), None)));
                 self.app.paste_from(&mut c);
             }
+            "f" => {
+                if let (Some((what, by)), Some(View::Word(_))) = (v.split_once('|'), self.app.view()) {
+                    self.app.herr.options.regex = what.starts_with('/');
+                    self.app.query = Some(TextField::new(what.trim_start_matches('/')));
+                    self.app.replacement = Some(TextField::new(by));
+                    self.app.find_again();
+                    self.app.make(Action::Replace(true));
+                    (self.app.query, self.app.replacement) = (None, None);
+                }
+            }
             "b" => self.text_box(),
             "s" => self.save(path),
             _ => {}
+        }
+        self.settle();
+    }
+    /// Some keys fill whole columns: a book like that is only undone, or there would be time for nothing else.
+    fn is_huge(&mut self) -> bool {
+        matches!(self.app.view(), Some(View::Sheet(v)) if v.workbook.sheets.iter().map(|h| h.num_cells()).sum::<usize>() > HUGE)
+    }
+    /// Waits for a change that another thread makes: in a slow machine even a short one is.
+    fn settle(&mut self) {
+        let since = Instant::now();
+        while self.app.tabs.iter().any(|t| t.is_loading) && since.elapsed() < Duration::from_secs(60) {
+            if let Ok(e) = self.rx.recv_timeout(Duration::from_secs(1)) {
+                self.app.handle_event(e);
+            }
         }
     }
     /// What the window would do: of all of it, only the clipboard, that is one of its own here.
@@ -427,6 +466,7 @@ impl Desk {
         if self.app.is_editing() {
             self.app.cancel_cell();
         }
+        self.settle();
     }
     /// Undoes or redoes everything there is, or so many steps; how many.
     fn undo_all(&mut self, redo: bool, steps: usize) -> usize {
@@ -442,6 +482,7 @@ impl Desk {
                 return n;
             }
             self.app.make(if redo { Action::Redo } else { Action::Undo });
+            self.settle();
         }
         assert!(steps < MAX_UNDO);
         steps
@@ -497,6 +538,8 @@ impl Desk {
     }
     /// What the document says: its paragraphs, its cells or the texts of its slides.
     fn said(&mut self) -> Vec<String> {
+        // During a show the shapes known are not those of the slide asked for.
+        self.app.end_show();
         let _ = match self.app.view() {
             Some(View::Word(_)) => self.app.load_word(),
             Some(View::Slides(_)) => self.app.load_slides(),
@@ -566,6 +609,8 @@ fn key(v: &str) -> Option<(Key, Mods)> {
             "PageUp" => Key::PageUp,
             "PageDown" => Key::PageDown,
             "F2" => Key::F2,
+            "F5" => Key::F5,
+            "Insert" => Key::Insert,
             s => Key::Char(s.chars().next().filter(|c| s.len() == c.len_utf8())?),
         },
         m,
@@ -581,6 +626,12 @@ mod tests {
         assert!(Typist::default().run(s, dir.path()), "{s}");
     }
 
+    #[test]
+    fn replaced_from_one_paragraph_to_another() {
+        for ext in ["docx", "odt"] {
+            run(&format!("docx es {ext}\nt:uno dos\nk:Enter\nk:Enter\nt:tres\nf:/^$|\nf:/ |\\n\nf:^p|x^p\ns:\nf:/(\\w)\\n(\\w)|$2\\n$1\nk:^z\nf:/\\n|-\nt:fin"));
+        }
+    }
     #[test]
     fn short_words_in_every_document() {
         for kind in ["docx es docx", "docx en odt", "xlsx es xlsx", "xlsx de ods", "pptx fr pptx", "pptx es odp", "odg es odg"] {

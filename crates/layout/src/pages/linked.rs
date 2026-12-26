@@ -2,7 +2,7 @@
 //! each one shows the part that falls to it, with lines of its own width.
 use super::{Engine, Piece};
 use crate::paragraph::Break;
-use document::{Block, BoxLink, Document, Drawing, Paragraph, RunContent};
+use document::{Block, BoxLink, Document, Drawing, Paragraph, RunContent, Table};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// The boxes of a chain, by their order, with the width and height for the text.
@@ -215,8 +215,10 @@ impl<'a> Engine<'a> {
     fn flow(&mut self, b: &[Block], boxes: Vec<(u32, f32, f32)>, area: bool) -> HashMap<u32, Vec<Piece>> {
         self.depth += 1;
         let cell = std::mem::take(&mut self.in_cell);
-        let body = std::mem::take(&mut self.in_body);
+        let body = self.in_body;
+        self.in_body &= !area;
         let grown = std::mem::take(&mut self.in_grown);
+        let grid = std::mem::take(&mut self.grid);
         let mut f = Flow { out: vec![vec![]; boxes.len()], boxes, at: 0, used: 0. };
         if self.depth < DEEP {
             let mut ant: Option<&Paragraph> = None;
@@ -225,7 +227,7 @@ impl<'a> Engine<'a> {
                 if self.stopped() || area && f.used > MOST {
                     break;
                 }
-                if !self.doc.show_changes && x.is_deleted() {
+                if self.doc.is_unseen(x) {
                     continue;
                 }
                 match x {
@@ -233,7 +235,8 @@ impl<'a> Engine<'a> {
                         self.flow_paragraph(p, ant, b.get(i + 1), &mut f);
                         ant = Some(p);
                     }
-                    Block::Table(_) => {
+                    Block::Table(t) => {
+                        let x = &Block::Table(Table { float: None, ..t.clone() });
                         // Its rows go whole.
                         for r in self.stack_up(std::slice::from_ref(x), f.width()) {
                             f.makes_room(r.height);
@@ -244,7 +247,7 @@ impl<'a> Engine<'a> {
                 }
             }
         }
-        (self.in_cell, self.in_body, self.in_grown) = (cell, body, grown);
+        (self.in_cell, self.in_body, self.in_grown, self.grid) = (cell, body, grown, grid);
         self.depth -= 1;
         f.boxes.iter().map(|b| b.0).zip(f.out).collect()
     }
@@ -265,7 +268,7 @@ impl<'a> Engine<'a> {
             let last = i >= at.len();
             let column = l.brk == Some(Break::Column);
             let mut v = vec![];
-            self.stack_line(p, l, &e, (first, last), f.width(), &mut 0, &mut v);
+            self.stack_line(p, l, &e, (first, last), (0., 0.), f.width(), &mut 0, &mut v);
             f.put(v);
             first = false;
             if last {

@@ -91,8 +91,9 @@ impl Event {
     pub fn tab(&self) -> Option<u64> {
         use Event::*;
         match self {
-            Workbook(id, _) | Imported(id, _) | Word(id, ..) | Slides(id, _) | Ready(id, _) | RegexError(id, _) | Modify(id, _) | ModifyChecked(id, ..) | Converted(id, _) | Pdf(id, ..) | Save(id, _) | SaveFor(id, ..) | Image(id, _) | Media(id, _) | Files(id, ..) | WriterLayout(id) | Signatures(id, _) | PdfForm(id, _) | Pages(id, ..) | Books((id, ..)) => Some(*id),
+            Workbook(id, _) | Imported(id, _) | Word(id, ..) | Slides(id, _) | Ready(id, _) | RegexError(id, _) | Modify(id, _) | ModifyChecked(id, ..) | Converted(id, _) | Pdf(id, ..) | Save(id, _) | SaveFor(id, ..) | Image(id, _) | Media(id, _) | Files(id, ..) | WriterLayout(id) | Signatures(id, _) | PdfForm(id, _) | Filmed(id, _) | Pages(id, ..) | Books((id, ..)) | Brought((id, ..)) => Some(*id),
             Printer(print::Warning::Printed(id, _)) | Compare(compare::Message::Chosen(id, ..) | compare::Message::Done { tab: id, .. }) => Some(*id),
+            Versus(m) => Some(m.tab()),
             _ => None,
         }
     }
@@ -160,6 +161,7 @@ impl App {
         self.reread_spell_settings();
         self.libre_keys.set(None);
         self.own_keys.forget();
+        self.bars_changed();
         self.calc.forget_settings();
         let name = crate::settings::user_name();
         for t in &mut self.tabs {
@@ -247,6 +249,11 @@ impl App {
     }
     /// The user closes this window.
     pub fn start_closing(&mut self) -> Option<WindowCommand> {
+        // What it would ask is behind the show, and that is what the user sees closing. What was recorded goes to its
+        // document, and closing again asks about it.
+        if self.show_in_window() || self.records() {
+            return self.finish_show();
+        }
         self.forget_answers();
         self.leave(After::Window)
     }
@@ -254,6 +261,7 @@ impl App {
     /// has been answered, in every window, so that cancelling loses nothing. `None` if it has
     /// something to ask or to wait for; whatever comes of it calls again.
     pub(super) fn leave(&mut self, t: After) -> Option<WindowCommand> {
+        self.leave_apart();
         self.finish_saving();
         while let Some(i) = self.tabs.iter().position(|p| p.is_open()) {
             self.choose(i);
@@ -283,6 +291,7 @@ impl App {
     }
     /// The window closes and the program goes on: its copies in case of a crash go.
     pub fn close_down(&mut self) {
+        self.leave_apart();
         self.finish_saving();
         let ids: Vec<u64> = self.tabs.iter().map(|p| p.id).collect();
         ids.into_iter().for_each(|id| self.forget_copy(id));

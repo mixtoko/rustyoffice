@@ -210,13 +210,29 @@ pub(super) fn read_prose(text: &str, c: &mut dyn Source) -> Option<Vec<Paragraph
     for b in blocks {
         match b {
             HtmlBlock::Paragraph { list, align, chunks, .. } => v.push(Paragraph { list, align, chunks }),
-            HtmlBlock::Table(rows) if from_office(&html) => column(rows, &mut v)?,
-            HtmlBlock::Table(_) => return None,
+            HtmlBlock::Table(rows, _) if from_office(&html) => column(rows, &mut v)?,
+            HtmlBlock::Table(..) => return None,
         }
     }
     let plain = v.iter().all(|p| p.list.is_none() && p.align.is_none() && p.chunks.iter().all(|r| r.link.is_none() && !r.text.contains('\n') && r.equation.is_none() && formats(r).is_empty()));
     let fits = v.len() <= MAX_PARAGRAPHS && v.iter().map(|p| p.chunks.len()).sum::<usize>() <= MAX_RUNS;
     (!plain && fits && same_text(&v, text)).then_some(v)
+}
+/// The equations that were copied with nothing else in one of our programs. None if there are too many.
+pub(super) fn only_equations(c: &mut dyn Source) -> Option<Vec<document::equations::Row>> {
+    let html = c.html().filter(|h| h.contains("name=\"generator\" content=\"RustyOffice\"") && h.contains("msEquation"))?;
+    let mut found = vec![];
+    for b in clip::guarded(|| Some(read(&html)))? {
+        let HtmlBlock::Paragraph { chunks, .. } = b else { return None };
+        for r in chunks {
+            match r.equation {
+                Some(e) if found.len() < MAX_EQUATIONS => found.push(e.root),
+                None if r.text.trim().is_empty() => {}
+                _ => return None,
+            }
+        }
+    }
+    (!found.is_empty()).then_some(found)
 }
 /// Those paragraphs, to write them. `here`: level and list of the one with the cursor. `whole`: they begin
 /// where a paragraph does; in the middle of what one said, it stays what it was. A title has no lists.
@@ -229,7 +245,7 @@ pub(super) fn to_write(v: &[Paragraph], here: (usize, u8), whole: bool, title: b
                 changes.extend((here.1 != kind).then_some((ParaFormat::Bullet(kind), here)));
                 changes.extend((l.level > 0).then_some((ParaFormat::Level(l.level as i32), (here.0, kind))));
             }
-            changes.extend(x.align.map(|a| (ParaFormat::Align(match a { Align::Left => 0, Align::Center => 1, Align::Right => 2, Align::Justified => 3 }), here)));
+            changes.extend(x.align.map(|a| (ParaFormat::Align(match a { Align::Left => 0, Align::Center => 1, Align::Right => 2, _ => 3 }), here)));
         }
         NewParagraph { pieces: x.chunks.iter().map(|r| (r.text.clone(), formats(r), r.link.clone())).collect(), changes }
     }).collect()
@@ -256,7 +272,7 @@ pub(super) fn equations(v: &[Paragraph], from: BodyPos) -> Vec<(BodyPos, usize, 
 impl App {
     /// The same into the text of a shape over the cells that is being written.
     pub(super) fn paste_in_shape_with_look(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
-        if self.values_only || !self.writes_in_shape() || !self.nothing_over() || self.focus.is_some() {
+        if self.values_only || self.takes_look_here() || !self.writes_in_shape() || !self.nothing_over() || self.focus.is_some() {
             return false;
         }
         // What was copied here has more than its letters.

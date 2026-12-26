@@ -1,4 +1,6 @@
 //! Format bar, menus, questions and text fields.
+use super::shared::buttons::Bar;
+use super::my_bars::Slot;
 use super::*;
 use render::{Face, Dash};
 
@@ -346,8 +348,10 @@ impl App {
                 Separator => None,
             })
             .collect();
-        let out = self.fit_bar(&widths, &what, aw, |_| false);
-        for (b, _) in v.into_iter().zip(out).filter(|x| !x.1) {
+        let bar = if matches!(self.view(), Some(View::Sheet(_))) { Bar::Sheet } else { Bar::Text };
+        let mut v: Vec<Option<B>> = v.into_iter().map(Some).collect();
+        for s in self.fit_bar(bar, &widths, &what, aw) {
+            let Some(b) = self.paint_slot(o, &mut x, s, t).and_then(|i| v[i].take()) else { continue };
             match b {
                 Separator => {
                     o.push(Command::Rect { x: x + 3., y: y + 8., w: 1. / self.e, h: FORMAT_BAR_HEIGHT - 16., color: t.line });
@@ -407,28 +411,35 @@ impl App {
         }
     }
     /// Which buttons of a bar do not fit, from the end: they are kept for its "»" menu, which takes
-    /// 30 points. Those that `stay` go last.
-    pub(super) fn fit_bar(&mut self, widths: &[f32], what: &[Option<(Action, bool)>], aw: f32, stay: impl Fn(Action) -> bool) -> Vec<bool> {
-        let mut used: f32 = widths.iter().sum();
-        let mut out = vec![false; widths.len()];
+    /// 30 points. The ones that were taken out of it are not there either.
+    pub(super) fn fit_bar(&mut self, bar: Bar, widths: &[f32], what: &[Option<(Action, bool)>], aw: f32) -> Vec<Slot> {
+        let (slots, changed) = self.bar_slots(bar, what);
+        let widths: Vec<f32> = slots.iter().map(|s| if let Slot::Item(i) = s { widths[*i] } else { s.width() }).collect();
+        let what: Vec<Option<(Action, bool)>> = slots.iter().map(|s| match s {
+            Slot::Item(i) => what[*i],
+            Slot::Own(i) => Some((App::slot_order(bar, *i), false)),
+            Slot::Line => None,
+        }).collect();
+        let added = changed.then(|| slots.iter().map(|s| matches!(s, Slot::Own(_))).collect());
+        let mut out = self.shared.buttons.without(bar, &what, added);
+        let seen = |out: &[bool]| slots.iter().zip(out).filter(|x| !x.1).map(|x| *x.0).collect();
+        let mut used: f32 = widths.iter().zip(&out).filter(|x| !x.1).map(|x| x.0).sum();
+        let gone = out.clone();
         self.hidden.clear();
         if used <= aw - 12. {
-            return out;
+            return seen(&out);
         }
-        for last in [false, true] {
-            for i in (0..widths.len()).rev() {
-                if used <= aw - 12. - 30. {
-                    break;
-                }
-                if out[i] || what[i].is_some_and(|w| stay(w.0)) != last {
-                    continue;
-                }
+        for i in (0..widths.len()).rev() {
+            if used <= aw - 12. - 30. {
+                break;
+            }
+            if !out[i] {
                 out[i] = true;
                 used -= widths[i];
             }
         }
-        self.hidden = (0..widths.len()).filter(|i| out[*i]).filter_map(|i| what[i]).collect();
-        out
+        self.hidden = (0..widths.len()).filter(|i| out[*i] && !gone[*i]).filter_map(|i| what[i]).collect();
+        seen(&out)
     }
     /// The "»" of a bar, if something did not fit.
     pub(super) fn more_buttons(&mut self, o: &mut Vec<Command>, x: f32, m: f32, t: &Theme) {
@@ -444,7 +455,7 @@ impl App {
         }
         let Some((c, a)) = self.areas.iter().rev().find(|z| inside(z.0, self.mouse.0, self.mouse.1)).copied() else { return };
         let name = matches!(a, Action::Dialog(super::dialog::Act::Name(_)));
-        if name || matches!(a, Action::Close(_) | Action::TabList | Action::Zoom(_) | Action::Shared(super::shared::Cmd::Zoom(_)) | Action::NewSheet | Action::ScrollSheetTabs(_) | Action::WriterLayout(super::writer_layout::Am::RulerTab)) {
+        if name || matches!(a, Action::Close(_) | Action::TabList | Action::Zoom(_) | Action::Shared(super::shared::Cmd::Zoom(_) | super::shared::Cmd::Aloud(_)) | Action::NewSheet | Action::ScrollSheetTabs(_) | Action::WriterLayout(super::writer_layout::Am::RulerTab)) {
             let y = c[1] + c[3];
             // Those at the foot of the window have it above.
             self.help = Some((super::access::tooltip(a), c[0], if y + 32. > ah { c[1] - 34. } else { y }));
@@ -454,6 +465,10 @@ impl App {
     /// What the button under the mouse does.
     pub(super) fn paint_help(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
         let keys = std::mem::take(&mut self.help_keys);
+        if self.still == Some(self.mouse) {
+            self.help = None;
+            return;
+        }
         let name = self.tab_name_under().filter(|_| self.menu.is_none() && !self.modal());
         let (s, x, y) = if let Some((s, x)) = name {
             self.help = None;
@@ -505,7 +520,7 @@ impl App {
                 if self.is_current_drawing() {
                     v.extend(super::impress::drawing_file_menu());
                 } else if self.is_presentation() {
-                    v.extend([rule(), op("Guardar", "Ctrl+S", Action::Save), op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs), op("Presentar", "F5", Action::Present), op("Exportar a PDF…", "", Action::ExportPdf), op("Exportar diapositiva como PNG…", "", Action::Impress(super::impress::Op::ExportPng)), op("Exportar todas como PNG…", "", Action::Impress(super::impress::Op::Master(super::impress::OpP::PngAll))), op("Exportar diapositiva como SVG…", "", Action::Impress(super::impress::Op::Drawing(super::impress::OpD::Export(true)))), op("Imprimir…", "Ctrl+P", Action::Print)]);
+                    v.extend([rule(), op("Guardar", "Ctrl+S", Action::Save), op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs), op("Presentar", "F5", Action::Present), op("Exportar a PDF…", "", Action::ExportPdf), op("Exportar diapositiva como imagen…", "", Action::Impress(super::impress::Op::ExportPng)), op("Exportar todas como imágenes…", "", Action::Impress(super::impress::Op::Master(super::impress::OpP::PngAll))), op("Exportar como vídeo…", "", Action::Impress(super::impress::Op::Master(super::impress::OpP::Video))), op("Exportar como GIF o imágenes…", "", Action::Impress(super::impress::Op::Master(super::impress::OpP::Film))), op("Exportar diapositiva como SVG…", "", Action::Impress(super::impress::Op::Drawing(super::impress::OpD::Export(true)))), op("Imprimir…", "Ctrl+P", Action::Print)]);
                 } else if any {
                     v.extend([rule(), op("Guardar", "Ctrl+S", Action::Save), op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs)]);
                 }
@@ -528,12 +543,13 @@ impl App {
             }
             Action::FontsMenu | Action::MenuSize | Action::MenuColor(_) => return self.pick_for_command(a),
             Action::HiddenButtons => {
+                let k = self.menus_kind();
                 let mark = |on: bool, s: &str| format!("{}{}", if on { "✓ " } else { NO_MARK }, crate::lang::tr(s));
-                self.hidden.iter().map(|(a, on)| op(mark(*on, super::impress::hidden_name(*a).unwrap_or(help(*a))), "", *a)).collect()
+                self.hidden.iter().map(|(a, on)| op(mark(*on, hidden_label(*a, k)), "", *a)).collect()
             }
             Action::FormatMenu => (0..super::sheet::FORMATS.len()).map(|i| op(super::sheet::format_label(i), "", Action::Format(i as u8))).collect(),
             Action::BordersMenu => ["Todos los bordes", "Borde exterior", "Borde inferior", "Borde superior", "Sin bordes"].iter().enumerate().map(|(i, s)| op(*s, "", Action::Borders(i as u8))).chain([rule(), op("Más bordes…", "", Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Borders)))]).collect(),
-            Action::ChartMenu => ::spreadsheet::objects::CHARTS.iter().chain(&::spreadsheet::objects::MODERN).enumerate().map(|(i, s)| op(*s, "", Action::Chart(i as u8))).collect(),
+            Action::ChartMenu => [op("Gráficos recomendados…", "", Action::Data(super::data::DataAction::Advised)), rule()].into_iter().chain(::spreadsheet::objects::CHARTS.iter().chain(&::spreadsheet::objects::MODERN).enumerate().map(|(i, s)| op(*s, "", Action::Chart(i as u8)))).collect(),
             Action::StylesMenu => match self.view() {
                 Some(View::Word(v)) => v.styles().into_iter().enumerate().map(|(i, s)| op(s, "", Action::Style(i as u16))).collect(),
                 Some(View::Sheet(_)) => self.cell_style_menu(),
@@ -563,7 +579,7 @@ impl App {
         };
         self.open_menu(x, y, v);
     }
-    fn page_options(&mut self) -> Vec<Choice> {
+    pub(super) fn page_options(&mut self) -> Vec<Choice> {
         use ooxml::paper::{self, Page, MARGINS, PAPERS};
         if matches!(self.view(), Some(View::Word(_))) {
             if let Err(e) = self.prepare_word() {
@@ -676,9 +692,17 @@ impl App {
             .collect();
         let h: f32 = v.iter().map(row_height).sum::<f32>() + 8.;
         // In two columns if it does not fit vertically.
-        let cols = (h / (ah - top - 6.)).ceil().max(1.);
-        let by = ((v.len() as f32 / cols).ceil() as usize).max(1);
-        let h = v.chunks(by).map(|c| c.iter().map(row_height).sum::<f32>()).fold(0., f32::max) + 8.;
+        let room = ah - top - 6.;
+        let mut cols = (h / room).ceil().max(1.);
+        let (by, h) = loop {
+            let by = ((v.len() as f32 / cols).ceil() as usize).max(1);
+            let h = v.chunks(by).map(|c| c.iter().map(row_height).sum::<f32>()).fold(0., f32::max) + 8.;
+            // The lines are not as high as the entries: with few of them, a column is higher than the others.
+            if h <= room || by == 1 || cols >= 4. {
+                break (by, h);
+            }
+            cols += 1.;
+        };
         let columns = |widths: &[f32]| -> Vec<f32> { widths.chunks(by).map(|c| c.iter().copied().fold(120., f32::max)).collect() };
         let mut ws = columns(&widths);
         // Wider than the window: without the shortcuts and, if that is not enough, squeezed.
@@ -1041,6 +1065,8 @@ pub(super) fn help(a: Action) -> &'static str {
         Action::WriterLayout(super::writer_layout::Am::Direction(false)) => "De izquierda a derecha",
         Action::WriterLayout(super::writer_layout::Am::Direction(true)) => "De derecha a izquierda",
         Action::Undo => "Deshacer",
+        Action::PastedMenu => "Opciones de pegado",
+        Action::PasteAs(l) | Action::PastedAs(l) => super::paste_look::name(l),
         Action::Redo => "Rehacer",
         Action::Bold => "Negrita",
         Action::Italic => "Cursiva",
@@ -1082,6 +1108,12 @@ pub(super) fn help(a: Action) -> &'static str {
         Action::Letters(letters::Op::Brush) => "Copiar formato (doble clic: varias veces)",
         _ => "",
     }
+}
+
+/// What a button that does not fit is called: some only have a name in the bar.
+fn hidden_label(a: Action, k: super::menus::Kind) -> &'static str {
+    let s = super::impress::hidden_name(a).unwrap_or(help(a));
+    if s.is_empty() { super::my_bars::title_of(k, a) } else { s }
 }
 
 #[cfg(test)]

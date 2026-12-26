@@ -8,7 +8,7 @@ and mutates them with knowledge of the formats.
 ## Running it
 
 ```sh
-cargo run --profile fuzz -p fuzz -j8 -- TARGET --seconds 600 --work DIR
+cargo run --profile fuzz -p fuzz --bin fuzz -j8 -- TARGET --seconds 600 --work DIR
 ```
 
 The `fuzz` profile (root `Cargo.toml`) is release with overflow checks and debug assertions, so
@@ -39,11 +39,11 @@ to eight while it derives keys).
 | Target | Entry points (as the app uses them) | Seeds |
 |---|---|---|
 | `svg` | `odf::slides::svg_import::import`, then `to_pptx` and the editor draws the page | `crates/fuzz/seeds/*.svg` and SVG in code |
-| `plain` | `document::plain::to_docx` as text, Markdown and web page, and `from_document` back; the same bytes pasted as a web page, in a text and in a sheet, and opened and written as CSV | Texts in code |
+| `plain` | `document::plain::to_docx` as text, Markdown and web page, and `from_document` back; the same bytes pasted as a web page, in a text and in a sheet, and opened and written as CSV; its tables, as a page or an XML, brought to a sheet that is saved and read again | Texts in code |
 | `encryption` | `encryption::office::decrypt_checked` / `decrypt`, `encryption::odf::decrypt`, with the right password and a wrong one; `encryption::modify`: read, check, change and remove the password to modify | Agile OOXML, ODF per entry and whole package, all with low work factors (`encrypt_with_spin`, `encrypt_with_cost`); the Standard-encrypted LibreOffice test file; files with a password to modify |
 | `slides` | ODP through `odf::slides::to_pptx`; `presentation::read`; the first slide taken to another file; the editor's animation list, effects and pane edits; `odf::slides::from_pptx` | A deck with every animation effect and transitions, Fontwork bends (as PPTX and ODP), the `odf` test files |
-| `sheets` | ODS through `odf::sheets::to_xlsx`; `spreadsheet::Workbook::from_package`; saving with `spreadsheet::edit::Editor`, also with another sheet in front, switching the totals and buttons of tables, inserting and removing rows and columns, copying, moving and renaming sheets, clicking and removing slicers, and arranging, copying and grouping the objects; `odf::sheets::from_xlsx` | Named cell styles, split and frozen panes, tables with structured references, totals and filters (as XLSX and ODS), a table and a pivot table with slicers, spilled formulas, workbooks with repeated names and sheets, one of LibreOffice, the `binary` test file |
-| `docx` | `document::Document::read`, `layout::layout`, `odf::text::from_docx`, and `document::plain::from_document` as a web page, Markdown and text | Fields of every kind, drop caps, line numbering, named sections, WordArt; the `binary` test file |
+| `sheets` | ODS through `odf::sheets::to_xlsx`; `spreadsheet::Workbook::from_package`; saving with `spreadsheet::edit::Editor`, also with another sheet in front, switching the totals and buttons of tables, inserting and removing rows and columns, copying, moving and renaming sheets, clicking and removing slicers, changing the form, the values, the names and the groups of pivot tables, and arranging, copying and grouping the objects; `odf::sheets::from_xlsx` | Named cell styles, split and frozen panes, tables with structured references, totals and filters (as XLSX and ODS), a table and a pivot table with slicers, spilled formulas, workbooks with repeated names and sheets, one of LibreOffice, the `binary` test file |
+| `docx` | `document::Document::read`, `layout::layout`, `odf::text::from_docx`, and `document::plain::from_document` as a web page, Markdown and text; what may be changed of a protected one is changed, and it is still there | Fields of every kind, drop caps, line numbering, named sections, WordArt; the `binary` test file |
 | `odf` | `odf::sheets`, `odf::text` and `odf::slides` in both directions, twice; the versions a file keeps carried, added and taken away; `ooxml::chart::read` | A sheet with a chart of each kind, a pivot chart, a text and a slide with one, in ODF and in Office |
 | `metafile` | `render::metafile`: size, commands, painted whole and cropped, and expanded for a PDF | An EMF with EMF+ records, and an EMF and a WMF with a record of each kind |
 | `picture` | `render::image_read` and `render::orientation`: size, EXIF orientation, the picture turned upright (JPEG by its blocks), decoded and with some colours replaced | JPEG in each orientation, in grey, with halved colour and restart marks, and PNG with EXIF data |
@@ -58,7 +58,7 @@ to eight while it derives keys).
 `typing` and `convert` need the whole app, so they are only there when the fuzzer is built with it:
 
 ```sh
-cargo run --profile fuzz -p fuzz --features typing -j8 -- typing --seconds 600
+cargo run --profile fuzz -p fuzz --features typing --bin fuzz -j8 -- typing --seconds 600
 ```
 
 The inputs of `typing` are text, one step a line, and most are made from scratch instead of by mutation: one

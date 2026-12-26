@@ -282,7 +282,7 @@ mod tests {
         b.app.writer_layout_cmd(Am::FieldCode);
         assert!(b.app.writer_layout.dialog.is_none());
         b.app.edit_word(|e, s| e.insert_condition(s, &Condition { op: Op::Equal, left: vec![Part::Text("1".into())], right: vec![Part::Text("1".into())], yes: vec![Part::Text("sí".into())], no: vec![] }));
-        b.app.key(Key::F9, Mods { alt: true, ..Default::default() }, None);
+        b.app.key(Key::F9, Mods { shift: true, ..Default::default() }, None);
         b.paint();
         let had = b.app.writer_layout.dialog.as_ref().unwrap().text(0);
         assert!(had.starts_with("IF "), "{had}");
@@ -319,7 +319,9 @@ mod tests {
         b.app.make(Action::Undo);
         assert_eq!(texts(&mut b), ["«Sexo» Estimado"]);
         // With another field inside; one that there is not is only text.
-        b.app.edit_word(|e, s| e.insert_merge_field((s.0, s.0), "Nombre"));
+        let on_it = |b: &mut super::super::super::tests::Bench| b.app.edit_word(|e, _| e.merge_fields().into_iter().find(|f| f.field.condition.is_some()).map(|f| { let p = document::edit::TextPos { p: f.p, i: f.b }; (p, p) }).ok_or("none".to_string()));
+        b.app.edit_word(|e, _| e.insert_merge_field((e.start(), e.start()), "Nombre"));
+        on_it(&mut b);
         b.app.writer_layout_cmd(Am::Condition);
         let place = b.app.writer_layout.dialog.as_ref().is_some_and(|d| matches!(d.para, Target::Condition(Some(_), ..)));
         set(&mut b, 3, " Don «nombre» «x»");
@@ -330,7 +332,7 @@ mod tests {
         let instr = |v: &[Part]| v.iter().filter(|p| matches!(p, Part::Field { .. })).count();
         assert_eq!((instr(&had.yes), instr(&had.no), had.yes.last()), (1, 1, Some(&Part::Text(" «x»".into()))), "{place} {had:?}");
         // Seen again as it was written, and accepted without touching it, the same.
-        b.app.edit_word(|e, _| e.merge_fields().into_iter().find(|f| f.field.condition.is_some()).map(|f| { let p = document::edit::TextPos { p: f.p, i: f.b }; (p, p) }).ok_or("none".to_string()));
+        on_it(&mut b);
         b.app.writer_layout_cmd(Am::Condition);
         assert_eq!(b.app.writer_layout.dialog.as_ref().unwrap().text(4), " Doña «Nombre»");
         accept(&mut b);

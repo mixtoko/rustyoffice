@@ -127,12 +127,17 @@ pub fn blank_document(a: &Settings) -> Package {
 }
 /// Blank RustyCalc workbook with the preferred font.
 pub fn blank_workbook(a: &Settings) -> Package {
-    let mut q = spreadsheet::blank::template(crate::lang::tr("Hoja1"));
+    let first = crate::lang::tr("Hoja1");
+    let mut q = match a.new_sheets() {
+        1 => spreadsheet::blank::template(first),
+        n => spreadsheet::blank::with_sheets(first, n),
+    };
     let (f, t) = (a.font(), a.size());
     if f != crate::settings::DEFAULT_FONT || t != crate::settings::DEFAULT_SIZE {
         if let Ok(s) = q.part("xl/styles.xml").map(|s| String::from_utf8_lossy(&s).into_owned()) {
             let s = s.replace("<sz val=\"11\"/>", &format!("<sz val=\"{}\"/>", (t * 2.).round() / 2.)).replace("<name val=\"Calibri\"/>", &format!("<name val=\"{}\"/>", xml_escape(&f)));
             q.set("xl/styles.xml", s.into_bytes());
+            q.set("xl/theme/theme1.xml", spreadsheet::theme_edit::new_theme(&f).into_bytes());
         }
     }
     q
@@ -533,8 +538,9 @@ impl Sheet {
             }
             None => String::new(),
         };
-        let page = format!("<pageSetup paperSize=\"{}\" {}/>", if ooxml::paper::is_letter() { 1 } else { 9 }, if self.horizontal { "orientation=\"landscape\" fitToWidth=\"1\" fitToHeight=\"0\"" } else { "orientation=\"portrait\"" });
-        let fitting = if self.horizontal { "<sheetPr><pageSetUpPr fitToPage=\"1\"/></sheetPr>" } else { "" };
+        // As wide as the paper, whatever fonts there are: the column of the amounts went to a page of its own.
+        let page = format!("<pageSetup paperSize=\"{}\" orientation=\"{}\" fitToWidth=\"1\" fitToHeight=\"0\"/>", if ooxml::paper::is_letter() { 1 } else { 9 }, if self.horizontal { "landscape" } else { "portrait" });
+        let fitting = "<sheetPr><pageSetUpPr fitToPage=\"1\"/></sheetPr>";
         format!("{X}<worksheet xmlns=\"{M}\" xmlns:r=\"{R}\">{fitting}<sheetViews><sheetView{grid_attr} workbookViewId=\"0\">{panel}</sheetView></sheetViews><sheetFormatPr defaultRowHeight=\"15\"/>{cols}{s}{comb}<pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/>{page}</worksheet>")
     }
 }
@@ -558,16 +564,20 @@ const RATE: u32 = 13;
 fn xlsx(h: &Sheet, font: &str, size: f32) -> Package {
     let f = xml_escape(font);
     let size = (size * 2.).round() / 2.;
-    let letter = |extra: &str, k: f32| format!("<font>{extra}<sz val=\"{}\"/><name val=\"{f}\"/><family val=\"2\"/></font>", (size * k).round().max(1.));
+    let letter = |extra: &str, k: f32| format!("<font>{extra}<sz val=\"{}\"/><name val=\"{f}\"/><family val=\"2\"/><scheme val=\"minor\"/></font>", (size * k).round().max(1.));
+    // By their name, so that they follow the colours of the workbook.
+    let theme = ooxml::theme::Theme::default();
+    let of_theme = |slot, tone| ooxml::theme::picked::sml_text(theme.picked(slot, tone));
+    let (dark, light, grey) = (of_theme(4, -50), of_theme(8, 80), of_theme(1, -25));
     let fonts = [
-        letter("<color rgb=\"FF000000\"/>", 1.),
-        letter("<b/><color rgb=\"FF000000\"/>", 1.),
-        letter("<b/><color rgb=\"FF1F3864\"/>", 1.6),
-        letter("<b/><color rgb=\"FFFFFFFF\"/>", 1.),
-        letter("<i/><color rgb=\"FF595959\"/>", 0.9),
+        letter("<color theme=\"1\"/>", 1.),
+        letter("<b/><color theme=\"1\"/>", 1.),
+        letter(&format!("<b/><color{dark}/>"), 1.6),
+        letter("<b/><color theme=\"0\"/>", 1.),
+        letter(&format!("<i/><color{}/>", of_theme(0, 35)), 0.9),
     ]
     .concat();
-    let thin = "<left style=\"thin\"><color rgb=\"FFBFBFBF\"/></left><right style=\"thin\"><color rgb=\"FFBFBFBF\"/></right><top style=\"thin\"><color rgb=\"FFBFBFBF\"/></top><bottom style=\"thin\"><color rgb=\"FFBFBFBF\"/></bottom><diagonal/>";
+    let thin = ["left", "right", "top", "bottom"].map(|k| format!("<{k} style=\"thin\"><color{grey}/></{k}>")).concat() + "<diagonal/>";
     let xf = |num: u32, font: u32, fill: u32, border: u32, align: &str| {
         let a = if align.is_empty() { String::new() } else { format!("<alignment {align}/>") };
         let ap = if a.is_empty() { "" } else { " applyAlignment=\"1\"" };
@@ -592,12 +602,13 @@ fn xlsx(h: &Sheet, font: &str, size: f32) -> Package {
     let code = |n: u32, c: &str| format!("<numFmt numFmtId=\"{n}\" formatCode=\"{}\"/>", xml_escape(c));
     let formats = [code(164, texts::currency()), code(165, ooxml::regional::current().short_date), code(166, texts::time())].concat();
     let styles = format!(
-        "{X}<styleSheet xmlns=\"{M}\"><numFmts count=\"3\">{formats}</numFmts><fonts count=\"5\">{fonts}</fonts><fills count=\"4\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF1F3864\"/><bgColor indexed=\"64\"/></patternFill></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFDDEBF7\"/><bgColor indexed=\"64\"/></patternFill></fill></fills><borders count=\"2\"><border><left/><right/><top/><bottom/><diagonal/></border><border>{thin}</border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs><cellXfs count=\"{}\">{}</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>",
+        "{X}<styleSheet xmlns=\"{M}\"><numFmts count=\"3\">{formats}</numFmts><fonts count=\"5\">{fonts}</fonts><fills count=\"4\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill><fill><patternFill patternType=\"solid\"><fgColor{dark}/><bgColor indexed=\"64\"/></patternFill></fill><fill><patternFill patternType=\"solid\"><fgColor{light}/><bgColor indexed=\"64\"/></patternFill></fill></fills><borders count=\"2\"><border><left/><right/><top/><bottom/><diagonal/></border><border>{thin}</border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs><cellXfs count=\"{}\">{}</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>",
         xfs.len(),
         xfs.concat()
     );
     let mut q = spreadsheet::blank::template(&h.name);
     q.set("xl/styles.xml", styles.into_bytes());
+    q.set("xl/theme/theme1.xml", spreadsheet::theme_edit::new_theme(font).into_bytes());
     q.set("xl/worksheets/sheet1.xml", h.xml().into_bytes());
     // Make Excel and LibreOffice recalculate on opening, just in case.
     if let Ok(w) = q.part("xl/workbook.xml").map(|w| String::from_utf8_lossy(&w).into_owned()) {
@@ -827,6 +838,8 @@ mod tests {
             let l = spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).unwrap_or_else(|e| panic!("{b:?}: {e}"));
             let h = &l.sheets[0];
             assert!(h.warnings.is_empty(), "{b:?}: {:?}", h.warnings);
+            // The total is printed beside what it adds up.
+            assert_eq!(h.print.fit, Some((1, 0)), "{b:?}");
             assert!(l.warnings.is_empty(), "{b:?}: {:?}", l.warnings);
         }
         // Invoice: two lines and the total with VAT.

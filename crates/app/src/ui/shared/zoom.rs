@@ -159,6 +159,9 @@ impl App {
     }
     /// The user has changed the zoom: it is the one to remember.
     pub(in crate::ui) fn zoom_used(&mut self) {
+        if self.is_reading() {
+            return;
+        }
         if let (Some(k), Some(z)) = (self.zoom_key(), self.zoom_now()) {
             self.shared.zoom.set(k, Choice::Percent((z * 100.).round() as u16));
         }
@@ -182,6 +185,13 @@ impl App {
     fn set_zoom(&mut self, c: Choice) {
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Word(v)) => match c {
+                // It is always as wide as the window; whole pages are seen in the other view.
+                Choice::Width if v.is_web() => {}
+                Choice::Pages(_) | Choice::Whole if v.is_web() => {
+                    v.set_web(false);
+                    v.as_on_screen(&mut self.fonts, 0.);
+                    v.set_fit(if let Choice::Pages(n) = c { Fit::Pages(n) } else { Fit::Page });
+                }
                 Choice::Percent(n) => v.set_zoom(n as f32 / 100.),
                 Choice::Width => v.set_fit(Fit::Width),
                 Choice::Pages(n) => v.set_fit(Fit::Pages(n)),
@@ -234,6 +244,9 @@ impl App {
 
 struct Ask;
 impl Content for Ask {
+    fn limits(&self, _: u8) -> Option<(f64, f64)> {
+        Some((25., 400.))
+    }
     fn title(&self) -> String {
         "Zoom".into()
     }

@@ -36,6 +36,9 @@ impl Ask {
     }
 }
 impl Content for Ask {
+    fn follows_theme(&self) -> bool {
+        false
+    }
     fn title(&self) -> String {
         if self.new { "Formato del texto reemplazado" } else { "Buscar por formato" }.into()
     }
@@ -183,9 +186,9 @@ impl App {
             }
             let ok = &known.slides[&i].1;
             if p.no_text() {
-                r.extend(ok.iter().flat_map(|s| s.ranges.iter().map(move |(a, b)| Match { slide: i, shape: s.shape, body: s.body, from: BodyPos { p: s.para, i: *a as usize }, until: BodyPos { p: s.para, i: *b as usize }, fixed: false, equation: false })));
+                r.extend(ok.iter().flat_map(|s| s.ranges.iter().map(move |(a, b)| Match { slide: i, shape: s.shape, body: s.body, from: BodyPos { p: s.para, i: *a as usize }, until: BodyPos { p: s.para, i: *b as usize }, fixed: false, equation: false, art: false })));
             } else {
-                let fits = |m: &&&Match| ok.iter().any(|s| s.body == m.body && s.para == m.from.p && search::covers(&s.ranges, m.from.i as u32, m.until.i as u32));
+                let fits = |m: &&&Match| !m.art && ok.iter().any(|s| s.body == m.body && s.para == m.from.p && search::covers(&s.ranges, m.from.i as u32, m.until.i as u32));
                 r.extend(here.iter().filter(fits).map(|m| (*m).clone()));
             }
         }

@@ -92,7 +92,7 @@ pub(super) fn version(p: &Tab) -> Option<u64> {
 fn typed_cell(p: &Tab) -> Option<&super::sheet::CellEdit> {
     let (View::Sheet(v), Some(c)) = (&p.view, &p.cell) else { return None };
     let h = v.workbook.sheets.get(c.sheet)?;
-    (super::arrays::edited(&v.workbook, h, c.pos.0, c.pos.1) != c.field.text).then_some(c)
+    (super::arrays::edited(&v.workbook, h, c.pos.0, c.pos.1) != c.text(&v.workbook)).then_some(c)
 }
 /// The text being written in a shape of a sheet, if it is another.
 fn written_shape(p: &Tab) -> Option<&crate::sheet_view::writing::Writing> {
@@ -453,7 +453,7 @@ impl App {
         let p = &mut self.tabs[i];
         let t = Instant::now();
         let b = p.later(over);
-        let cell = typed_cell(p).map(|c| (c.sheet, c.pos, c.field.text.clone()));
+        let cell = typed_cell(p).map(|c| (c.sheet, c.pos, if let View::Sheet(v) = &p.view { c.text(&v.workbook) } else { c.field.text.clone() }));
         let csv = p.editor.as_ref().is_some_and(|e| e.is_csv());
         self.common.recovery.last = Some(t.elapsed());
         let info = Info { path: p.path.clone(), title: p.title.clone(), ext: copy_ext(p), date: crate::recovery::now(), stamp: p.stamp, protected: p.password.as_ref().map(|k| k.whole) };
@@ -501,6 +501,12 @@ impl App {
     /// The program ends. With nothing unsaved in any window (`all`) no copy is left; otherwise
     /// only those of this one go, if it has nothing unsaved itself: the rest will be offered.
     pub(crate) fn finish_recovery(&mut self, all: bool) {
+        // What was being recorded has not been asked about: there is a copy of it.
+        let recorded = self.show.as_ref().map(|s| s.tab_id()).filter(|_| self.has_recorded());
+        self.keep_recorded();
+        if let Some(i) = recorded.and_then(|id| self.tabs.iter().position(|p| p.id == id)).filter(|_| self.common.recovery.storage.is_some()) {
+            self.copy_only(i);
+        }
         // What is being written gets to the disk, or leaves a copy.
         self.finish_saving();
         let Some(a) = self.common.recovery.storage.clone() else { return };

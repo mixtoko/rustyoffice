@@ -34,7 +34,7 @@ impl Bench {
         self.app.release(b.0, b.1);
         self.paint();
     }
-    fn go_to(&mut self, a1: &str) {
+    pub(super) fn go_to(&mut self, a1: &str) {
         let (x, y) = self.center(a1);
         self.click(x, y);
     }
@@ -638,6 +638,62 @@ fn filter_is_in_the_data_menu() {
     b.app.data_options(&mut v);
     assert!(v.iter().any(|c| c.order == Some(Action::Filter)));
 }
+/// Undoing goes where the order was given, not to the cells or the sheet that change.
+#[test]
+fn undoing_goes_back_to_the_cell_there_was() {
+    let mut b = Bench::with_data();
+    let now = |b: &Bench| (b.sheet().idx, b.sheet().selection().unwrap());
+    b.go_to("B3");
+    let was = now(&b);
+    for a in [Action::Columns(1), Action::Rows(-1), Action::NewSheet, Action::Bold] {
+        b.action(a);
+        b.action(Action::Undo);
+        assert_eq!(now(&b), was, "{a:?}");
+    }
+    b.enter("x");
+    b.go_to("D9");
+    b.action(Action::Undo);
+    assert_eq!(now(&b), was);
+}
+/// Each workbook has its own places, and those of a sheet are found though others came and went.
+#[test]
+fn the_places_of_undo_are_of_their_workbook_and_sheet() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.go_to("B3");
+    b.enter("one");
+    b.action(Action::New);
+    b.go_to("C5");
+    b.enter("two");
+    b.go_to("F9");
+    let now = |b: &Bench| (b.sheet().workbook.sheets[b.sheet().idx].name.clone(), b.sheet().selection().unwrap().0);
+    let cell = |f, c| ::spreadsheet::Range::single(f, c);
+    b.app.choose(0);
+    b.go_to("E7");
+    b.app.choose(1);
+    b.action(Action::Undo);
+    assert_eq!(now(&b).1, cell(4, 2));
+    b.app.choose(0);
+    assert_eq!(now(&b).1, cell(6, 4), "the other workbook does not move");
+    b.action(Action::Undo);
+    assert_eq!((now(&b).1, b.value("B3").as_str()), (cell(2, 1), ""));
+    // Of three sheets, something in the last one; then the first ones go or change places.
+    b.action(Action::NewSheet);
+    b.action(Action::NewSheet);
+    b.go_to("D4");
+    b.enter("x");
+    let was = (now(&b).0, cell(3, 3));
+    b.action(Action::Sheet(0));
+    let first = now(&b).0;
+    b.go_to("B2");
+    b.app.make(Action::RemoveSheet(0));
+    b.app.edit(|e, v| e.move_sheet(&mut v.workbook, 1, 0)).unwrap();
+    b.action(Action::Undo);
+    b.action(Action::Undo);
+    assert_eq!(now(&b), (first, cell(1, 1)));
+    b.action(Action::Undo);
+    assert_eq!(now(&b), was);
+}
 #[test]
 fn undoing_gives_a_widened_column_its_width_back() {
     let mut b = Bench::new();
@@ -766,4 +822,64 @@ fn a_csv_takes_rows_subtotals_and_merged_cells() {
     assert!(b.app.prompt.as_ref().is_some_and(|p| p.detail.contains("combinadas")));
     b.app.reply(Action::KeepCsv);
     assert!(std::fs::read_to_string(&path).unwrap().starts_with("zona;\n\"Sur\";2\n"));
+}
+/// The file opens in the active cell, and not in the other end of what was selected: that of a whole
+/// column is the last row of the sheet.
+#[test]
+fn a_book_saved_with_a_column_selected_opens_at_its_top() {
+    for (of, at) in [("B1:B1048576", (0, 1)), ("A4:XFD4", (3, 0)), ("B2:C9", (1, 1))] {
+        let mut b = Bench::new();
+        b.app.new_workbook();
+        b.paint();
+        // The place is saved with something else.
+        b.go_to("A9");
+        b.enter("2");
+        b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read(of).unwrap());
+        let bytes = b.app.edit(|e, v| e.bytes(&v.workbook)).unwrap();
+        let mut q = ooxml::Package::from_bytes(bytes).unwrap();
+        let l = ::spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        assert_eq!(l.sheets[0].cursor, Some(at), "{of}");
+    }
+}
+
+/// With a formula half written, a click on the tab of a sheet and Shift on that of another take the
+/// reference from one to the other.
+#[test]
+fn pointing_at_several_sheets() {
+    let tab = |b: &mut Bench, i: usize, shift: bool| {
+        b.paint();
+        let r = b.app.areas.iter().find(|z| z.1 == Action::Sheet(i)).unwrap().0;
+        let (x, y) = (r[0] + r[2] / 2., r[1] + r[3] / 2.);
+        b.app.press(x, y, Mods { shift, ..Mods::default() }, 1);
+        b.app.release(x, y);
+        b.paint();
+    };
+    let mut b = Bench::with_data();
+    b.action(Action::NewSheet);
+    b.enter("5");
+    b.action(Action::NewSheet);
+    b.enter("7");
+    b.action(Action::NewSheet);
+    // The cell first and the sheets after, and the other way round.
+    b.write("=SUMA(");
+    tab(&mut b, 0, false);
+    b.go_to("A1");
+    tab(&mut b, 2, true);
+    assert_eq!(b.app.tabs[0].cell.as_ref().unwrap().field.text, "=SUMA(Hoja1:Hoja3!A1");
+    b.write("+");
+    tab(&mut b, 1, false);
+    b.go_to("A1");
+    assert_eq!(b.app.tabs[0].cell.as_ref().unwrap().field.text, "=SUMA(Hoja1:Hoja3!A1+Hoja2!A1");
+    b.key(Key::Esc, false);
+    b.write("=SUMA(");
+    tab(&mut b, 0, false);
+    tab(&mut b, 2, true);
+    b.go_to("A1");
+    b.enter(")");
+    assert_eq!((b.sheet().idx, b.sheet().grouped(), b.value("A1").as_str()), (3, 0, "22"));
+    // What is typed after goes to one sheet only.
+    b.enter("x");
+    assert_eq!(b.value("A2"), "x");
+    tab(&mut b, 0, false);
+    assert_eq!(b.value("A2"), "20");
 }

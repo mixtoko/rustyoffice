@@ -14,6 +14,8 @@ pub trait Host {
     fn letter(&mut self, _id: u32) -> Option<String> {
         None
     }
+    /// The shapes that some line is glued to, by their number.
+    fn glued(&self) -> &HashMap<u32, Shape>;
     /// The object of the chart with that number.
     fn chart(&mut self, _i: usize) -> Option<String> {
         None
@@ -38,7 +40,7 @@ pub struct Media {
 }
 
 fn context<'a>(p: &'a Pres, definitions: &'a mut Definitions, media: &'a Media) -> Ctx<'a> {
-    Ctx { p, auto: Auto::default(), com: &mut definitions.0, media: &media.paths, sizes: &media.sizes, master: 0, master_name: "Patron1".into(), in_master: false, drawing: false, page_idx: 0, alive: Default::default(), lines: Default::default(), para_targets: Default::default(), para_shape: None }
+    Ctx { p, auto: Auto::default(), com: &mut definitions.0, media: &media.paths, sizes: &media.sizes, master: 0, master_name: "Patron1".into(), in_master: false, drawing: false, page_idx: 0, alive: Default::default(), lines: Default::default(), para_targets: Default::default(), para_shape: None, named: Default::default(), worn: None }
 }
 /// The fill of a shape, as the attributes of its style.
 pub fn fill(f: &Shape, definitions: &mut Definitions, media: &Media) -> String {
@@ -58,6 +60,12 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
     let top = attrs.is_some();
     let attrs = attrs.unwrap_or("");
     let name = if f.name.is_empty() { String::new() } else { format!(" draw:name=\"{}\"", xml_escape(&f.name)) };
+    let glued = |id: &u32| h.glued().contains_key(id);
+    let name = match f.id.filter(glued) {
+        Some(id) => format!("{name} xml:id=\"shape{id}\" draw:id=\"shape{id}\""),
+        None => name,
+    };
+    let ends = f.link.map_or([None; 2], |l| [l.begin, l.end]).map(|e| e.filter(|e| glued(&e.0)));
     let description = f.description.as_ref().map(|d| format!("<svg:desc>{}</svg:desc>", xml_escape(d))).unwrap_or_default();
     let mut g = match &f.fill {
         Some(r) => fill_of(r, f, ctx),
@@ -89,6 +97,21 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
             let st = h.style(&g, "", top, false);
             let map = map_of(f, ctx);
             let _ = write!(o, "<draw:frame{name} draw:style-name=\"{st}\"{attrs}{}><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>{map}{description}</draw:frame>", position(&f.bbox), xml_escape(path));
+        }
+        Kind::Connector(p) if f.text.is_none() && ends.iter().any(Option::is_some) => {
+            let st = h.style(&g, "", top, false);
+            let kind = if p.starts_with("bent") { "standard" } else if p.starts_with("curved") { "curve" } else { "line" };
+            let lines = ends.map(|e| e.and_then(|e| h.glued().get(&e.0)).map_or(0., super::super::connectors::out_of));
+            let mut way = super::super::connectors::written_skew(f, lines) + &super::super::connectors::route(f);
+            for (k, (id, idx)) in ["start", "end"].into_iter().zip(ends).filter_map(|(k, e)| Some((k, e?))) {
+                let _ = write!(way, " draw:{k}-shape=\"shape{id}\"");
+                if let Some(g) = odf_point(idx) {
+                    let _ = write!(way, " draw:{k}-glue-point=\"{g}\"");
+                }
+            }
+            let ((x1, y1), (x2, y2)) = f.bbox.ends();
+            let p = |v: f64| cm(v.round() as Emu);
+            let _ = write!(o, "<draw:connector{name} draw:style-name=\"{st}\"{attrs} draw:type=\"{kind}\"{way} svg:x1=\"{}\" svg:y1=\"{}\" svg:x2=\"{}\" svg:y2=\"{}\">{description}<text:p/></draw:connector>", p(x1), p(y1), p(x2), p(y2));
         }
         Kind::Connector(p) if f.text.is_none() && matches!(p.as_str(), "line" | "straightConnector1") => {
             let st = h.style(&g, "", top, false);
@@ -129,10 +152,16 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
             };
             // The routed connectors go as the shape they are drawn as.
             let as_shape = match k {
-                Kind::Connector(p) => Shape { kind: Kind::Geom { prst: p.clone(), aj: vec![] }, ..f.clone() },
+                Kind::Connector(p) => {
+                    let bends = super::super::extras::get(&f.extras, "bend").or(super::super::extras::get(&f.extras, "bends")).unwrap_or("");
+                    let aj = bends.split(',').enumerate().filter_map(|(k, v)| Some((format!("adj{}", k + 1), v.parse().ok()?))).collect();
+                    Shape { kind: Kind::Geom { prst: p.clone(), aj }, ..f.clone() }
+                }
                 _ => f.clone(),
             };
-            let _ = write!(o, "<draw:custom-shape{name} draw:style-name=\"{st}\"{attrs}{}>{description}{}{}</draw:custom-shape>", position(&Rect { rot: super::super::groups::mirrored_turn(f.bbox.rot, f.bbox.fh != f.bbox.fv), ..f.bbox }), text.as_deref().unwrap_or("<text:p/>"), geometry_in_text(&as_shape, text.is_some()));
+            let name = if super::super::extras::get(&f.extras, super::super::extras::PICTURE).is_some() { format!("{name} ro:picture=\"true\"") } else { name };
+            let name = name + &super::super::look::odf_own(&super::super::look::Look { ratio: None, outline: None, ..f.look.clone() });
+            let _ = write!(o, "<draw:custom-shape{name} draw:style-name=\"{st}\"{attrs}{}>{description}{}{}{}</draw:custom-shape>", position(&Rect { rot: super::super::groups::mirrored_turn(f.bbox.rot, f.bbox.fh != f.bbox.fv), ..f.bbox }), super::super::glue::write(f), text.as_deref().unwrap_or("<text:p/>"), geometry_in_text(&as_shape, text.is_some()));
         }
     }
 }
@@ -152,4 +181,17 @@ fn geometry_in_text(f: &Shape, text: bool) -> String {
         x = x.replacen("draw:type=\"ooxml-", &format!("draw:type=\"{}", crate::slides::read_odp::in_text::PRESET), 1);
     }
     x
+}
+
+/// The gradient behind a paragraph, as the attributes of its style.
+pub fn shade(g: &ooxml::shade::Gradient, definitions: &mut Definitions) -> String {
+    use ooxml::shade::Kind;
+    let stops = g.stops.iter().map(|s| (s.0, Color { rgb: s.1, alpha: 1., auto: false })).collect();
+    let (angle, center) = match g.kind {
+        Kind::Linear(a) => (a, (0.5, 0.5)),
+        Kind::Round(x, y) | Kind::Square(x, y) => (0., (x, y)),
+    };
+    let g = Gradient { stops, angle, radial: !matches!(g.kind, Kind::Linear(_)), square: matches!(g.kind, Kind::Square(..)), center, stays: false };
+    let (p, media) = Default::default();
+    gradient_attrs(&g, None, &mut context(&p, definitions, &media))
 }

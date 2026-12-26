@@ -1,21 +1,28 @@
 //! Filter panel of a column: list of values with check boxes and a search box.
 use super::*;
-use ::spreadsheet::{filter::Choice, Range};
+use super::filter_tree::Of;
+use ::spreadsheet::{filter::{Choice, Criterion, Filter}, Range};
 
 pub(super) struct Panel {
-    tab: u64,
+    pub(super) tab: u64,
     pub sheet: usize,
     pub col: u32,
     pub field: TextField,
     position: (f32, f32),
-    options: Vec<Choice>,
+    pub(super) options: Vec<Choice>,
     missing: bool,
+    pub(super) of: Of,
+    /// The dates that are not as they start: open, or closed while searching.
+    pub(super) folded: std::collections::HashSet<::spreadsheet::filter_dates::DateGroup>,
+    /// The quick filters are seen instead of the values, and the one there is now.
+    pub(super) quick: bool,
+    pub(super) now: Option<::spreadsheet::filter_dates::Dynamic>,
     /// Backgrounds and letter colours of the column, if there is something to choose from.
     colors: [Vec<Option<u32>>; 2],
     /// First visible line.
     pub from: usize,
     /// The filter of that table of the sheet, not the sheet's.
-    table: Option<usize>,
+    pub(super) table: Option<usize>,
     /// The items of a field of a pivot table: its sheet, its place and the keys of the items.
     pivot: Option<(usize, usize, Vec<String>)>,
 }
@@ -23,14 +30,40 @@ const WIDTH: f32 = 270.;
 const ROWS: usize = 10;
 
 impl Panel {
-    /// The ones that match the search.
-    fn list(&self) -> Vec<usize> {
-        let q = self.field.text.trim().to_lowercase();
-        self.options.iter().enumerate().filter(|(_, o)| q.is_empty() || o.text.to_lowercase().contains(&q)).map(|(i, _)| i).collect()
+    fn new(tab: u64, sheet: usize, col: u32, position: (f32, f32), options: Vec<Choice>) -> Panel {
+        let mut p = Panel {
+            tab, sheet, col, position, options,
+            field: TextField::new(""),
+            missing: false,
+            of: Of::Texts,
+            folded: Default::default(),
+            quick: false,
+            now: None,
+            colors: [vec![], vec![]],
+            from: 0,
+            table: None,
+            pivot: None,
+        };
+        p.folded = p.first_folds();
+        p
     }
-    pub fn scroll(&mut self, d: f64) {
-        let max = self.list().len().saturating_sub(ROWS) as i64;
-        self.from = (self.from as i64 + d.signum() as i64 * 3).clamp(0, max) as usize;
+    /// What the column has, and the quick filter it may have now.
+    fn look_at(&mut self, l: &::spreadsheet::Workbook, h: &::spreadsheet::Sheet, g: Option<&Filter>) {
+        let Some(g) = g else { return };
+        self.of = match (self.options.iter().any(|o| o.date.is_some()), l.column_has(h, g, self.col)) {
+            (true, _) | (_, (true, _)) => Of::Dates,
+            (_, (_, true)) => Of::Numbers,
+            _ => Of::Texts,
+        };
+        if let Some(Criterion::Dynamic { kind, .. }) = g.criteria.get(&self.col) {
+            self.now = Some(*kind);
+        }
+    }
+    pub fn scroll(&mut self, rows: i64) {
+        // The line that stays, or the one more that the quick filters have.
+        let max = self.lines().len().saturating_sub(ROWS + 1);
+        // Closing a year can leave fewer lines than those already passed.
+        self.from = (self.from.min(max) as i64 + rows).clamp(0, max as i64) as usize;
     }
 }
 
@@ -86,13 +119,19 @@ impl App {
         if let Some((k, options, missing, colors)) = self.table_filter_panel(col) {
             let Some(sheet) = self.sheet_view().map(|v| v.idx) else { return };
             let col = col % calc_tables::TABLE_BUTTON;
-            self.filter = Some(Panel { tab, sheet, col, field: TextField::new(""), position, options, missing, colors, from: 0, table: Some(k), pivot: None });
+            let mut p = Panel { missing, colors, table: Some(k), ..Panel::new(tab, sheet, col, position, options) };
+            if let Some((v, h)) = self.sheet_view().and_then(|v| Some((v.sheet()?, v))).map(|(h, v)| (v, h)) {
+                p.look_at(&v.workbook, &h, h.tables.get(k).and_then(|t| t.filter.as_ref()));
+            }
+            self.filter = Some(p);
             return;
         }
         let Some(v) = self.sheet_view() else { return };
         let (sheet, Some(h)) = (v.idx, v.sheet()) else { return };
         let ((options, missing), colors) = (v.workbook.filter_options(&h, col), v.workbook.filter_colors(&h, col));
-        self.filter = Some(Panel { tab, sheet, col, field: TextField::new(""), position, options, missing, colors, from: 0, table: None, pivot: None });
+        let mut p = Panel { missing, colors, ..Panel::new(tab, sheet, col, position, options) };
+        p.look_at(&v.workbook, &h, h.filter.as_ref());
+        self.filter = Some(p);
     }
     /// The items of field `c` of pivot table `k` of sheet `i`, under the mouse.
     pub(super) fn open_pivot_filter(&mut self, i: usize, k: usize, c: usize, d: &::spreadsheet::pivot::Definition) {
@@ -102,8 +141,8 @@ impl App {
         let items = ::spreadsheet::pivot::items(&v.workbook, d, c);
         let hidden = d.hidden.get(&c);
         let keys: Vec<String> = items.iter().map(|x| x.key()).collect();
-        let options = items.iter().zip(&keys).map(|(x, k)| Choice { text: x.text(), visible: !hidden.is_some_and(|h| h.contains(k)) }).collect();
-        self.filter = Some(Panel { tab, sheet: v.idx, col: c as u32, field: TextField::new(""), position, options, missing: false, colors: [vec![], vec![]], from: 0, table: None, pivot: Some((i, k, keys)) });
+        let options = items.iter().zip(&keys).map(|(x, k)| Choice { text: x.text(), visible: !hidden.is_some_and(|h| h.contains(k)), date: None }).collect();
+        self.filter = Some(Panel { pivot: Some((i, k, keys)), ..Panel::new(tab, v.idx, c as u32, position, options) });
     }
     pub(super) fn mark_filter(&mut self, which: Option<usize>) {
         let Some(p) = &mut self.filter else { return };
@@ -122,6 +161,15 @@ impl App {
         }
     }
     pub(super) fn accept_filter(&mut self) {
+        // With the quick filters in front, Enter takes the only one found.
+        if self.filter.as_ref().is_some_and(|p| p.quick) {
+            let v = self.filter.as_ref().map(|p| p.lines()).unwrap_or_default();
+            match v.as_slice() {
+                [one] => drop(self.make(one.action)),
+                _ => self.filter_date_op(super::filter_tree::DateOp::Quick(false)),
+            }
+            return;
+        }
         let here = self.tabs.get(self.current).map(|p| p.id);
         let Some(p) = self.filter.take().filter(|p| Some(p.tab) == here) else { return };
         let mut show: Vec<bool> = p.options.iter().map(|o| o.visible).collect();
@@ -144,6 +192,11 @@ impl App {
             let hidden = keys.into_iter().zip(&show).filter(|x| !x.1).map(|x| x.0).collect();
             self.edit(|e, w| e.filter_pivot(&mut w.workbook, i, k, p.col as usize, hidden));
             return;
+        }
+        if let Some(k) = p.dates_criterion(&show) {
+            let k = show.contains(&false).then_some(k);
+            self.filter = Some(p);
+            return self.filter_with(k);
         }
         let v: Option<Vec<String>> = show.contains(&false).then(|| p.options.iter().zip(&show).filter(|x| *x.1).map(|x| x.0.text.clone()).collect());
         if let Some(k) = p.table {
@@ -169,15 +222,16 @@ impl App {
         };
         let Some(r) = range else { return };
         let z = Range { f0: r.f0 + 1, ..r };
-        self.edit(|e, v| e.sort(&mut v.workbook, p.sheet, z, p.col, desc));
+        let cells = self.cells_in(&[z]);
+        self.edit_apart(cells, move |e, l| e.sort(l, p.sheet, z, p.col, desc), |_, _| ());
     }
     pub(super) fn filter_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
         let p = self.filter.as_mut()?;
         match k {
             Key::Esc => self.filter = None,
             Key::Enter => self.accept_filter(),
-            Key::Down => p.scroll(1.),
-            Key::Up => p.scroll(-1.),
+            Key::Down => p.scroll(3),
+            Key::Up => p.scroll(-3),
             Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
             _ => {
                 p.field.key(k, m, text);
@@ -194,19 +248,18 @@ impl App {
     }
     pub(super) fn paint_filter(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let Some(p) = &self.filter else { return };
-        let v = p.list();
-        let (field, from, missing) = (p.field.clone(), p.from.min(v.len().saturating_sub(ROWS)), p.missing);
+        // The first line stays; the quick filters have none like it.
+        let mut v = p.lines();
+        let fixed = if p.quick { 0 } else { 1 };
+        let rows = ROWS + 1 - fixed;
+        let len = v.len() - fixed;
+        let (field, from, missing) = (p.field.clone(), p.from.min(len.saturating_sub(rows)), p.missing);
         let standard = Action::Dialog(dialog::Act::Open(dialog::Open::Standard(p.table.map_or(p.col, |k| calc_tables::tag(k, p.col)))));
         let (table, pivot) = (p.table.is_some(), p.pivot.is_some());
-        let all_items = !v.is_empty() && v.iter().all(|i| p.options[*i].visible);
-        let show: Vec<(Option<usize>, String, bool)> = std::iter::once((None, crate::lang::tr(if field.text.is_empty() { "(Todos)" } else { "(Todo lo encontrado)" }).to_string(), all_items))
-            .chain(v.iter().skip(from).take(ROWS).map(|i| {
-                let x = &p.options[*i];
-                (Some(*i), if x.text.is_empty() { crate::lang::tr("(Vacías)").into() } else { x.text.replace('\n', " ") }, x.visible)
-            }))
-            .collect();
+        let lines: Vec<_> = v.drain(..fixed).collect::<Vec<_>>().into_iter().chain(v.into_iter().skip(from).take(rows)).collect();
+        let quick = (p.of != Of::Texts && !pivot).then_some((p.quick, p.of, p.now.is_some()));
         let (colors, col) = (p.colors.clone(), p.table.map_or(p.col, |k| calc_tables::tag(k, p.col)));
-        let height = colors.iter().filter(|c| !c.is_empty()).count() as f32 * 28. + 8. + if pivot { 0. } else if table { 2. } else { 3. } * 26. + 8. + 34. + (ROWS + 1) as f32 * 22. + if missing { 22. } else { 0. } + 40.;
+        let height = colors.iter().filter(|c| !c.is_empty()).count() as f32 * 28. + 8. + if pivot { 0. } else if table { 2. } else { 3. } * 26. + if quick.is_some() { 26. } else { 0. } + 8. + 34. + (ROWS + 1) as f32 * 22. + if missing { 22. } else { 0. } + 40.;
         let (x, mut y) = (p.position.0.min(aw - WIDTH - 4.).max(2.), p.position.1.min(ah - height - 4.).max(2.));
         self.areas.push(([0., 0., aw, ah], Action::FilterClose));
         o.push(Command::Overlay { x: x + 2., y: y + 3., w: WIDTH, h: height, color: 0, alpha: 0.18 });
@@ -214,12 +267,23 @@ impl App {
         o.extend(render::frame(x, y, WIDTH, height, 1., t.line));
         self.areas.push(([x, y, WIDTH, height], Action::TextField(FieldId::Filter)));
         y += 4.;
-        for (s, d) in [("Ordenar de menor a mayor", false), ("Ordenar de mayor a menor", true)].into_iter().filter(|_| !pivot) {
+        let sorts = if quick.is_some_and(|q| q.1 == Of::Dates) { ["Ordenar de más antiguo a más reciente", "Ordenar de más reciente a más antiguo"] } else { ["Ordenar de menor a mayor", "Ordenar de mayor a menor"] };
+        for (s, d) in sorts.into_iter().zip([false, true]).into_iter().filter(|_| !pivot) {
             self.button(o, s, x + 4., y, 26., Action::FilterSort(d), t);
             y += 26.;
         }
         if !table && !pivot {
             self.button(o, "Filtro estándar…", x + 4., y, 26., standard, t);
+            y += 26.;
+        }
+        if let Some((open, of, on)) = quick {
+            let s = match (open, of) {
+                (true, _) => "Volver a los valores",
+                (_, Of::Dates) => "Filtros de fecha",
+                _ => "Filtros de número",
+            };
+            let s = format!("{}{}{}", if on && !open { "✓ " } else { "" }, crate::lang::tr(s), if open { "" } else { " ▸" });
+            self.button(o, &s, x + 4., y, 26., Action::FilterDates(super::filter_tree::DateOp::Quick(!open)), t);
             y += 26.;
         }
         for (list, (text, background)) in colors.iter().zip([("Por fondo", true), ("Por letra", false)]).filter(|c| !c.0.is_empty()) {
@@ -250,24 +314,38 @@ impl App {
         self.drawn_fields.push((FieldId::Filter, e));
         self.areas.push((c, Action::TextField(FieldId::Filter)));
         y += 32.;
-        for (i, s, on) in show {
+        for l in lines {
             let c = [x + 4., y, WIDTH - 16., 22.];
             if inside(c, self.mouse.0, self.mouse.1) {
                 o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
             }
-            let q = [x + 10., y + 4., 14., 14.];
-            self.paint_check(o, q, on, t);
-            self.raw_clipped(o, &s, x + 32., y + 11., WIDTH - 48., SIZE, t.text);
-            self.areas.push((c, Action::FilterMark(i)));
+            // With dates all the lines leave room for the arrow.
+            let mut left = x + 10. + l.depth as f32 * 16.;
+            self.areas.push((c, l.action));
+            if quick.is_some_and(|q| q.1 == Of::Dates && !q.0) {
+                if let Some((a, open)) = l.fold {
+                    let f = [left - 4., y, 16., 22.];
+                    self.label(o, if open { "▾" } else { "▸" }, f[0] + 3., y + 11., 11., t.text, false);
+                    self.areas.push((f, a));
+                }
+                left += 14.;
+            }
+            let q = [left, y + 4., 14., 14.];
+            self.paint_check(o, q, l.on == Some(true), t);
+            if l.on.is_none() {
+                // Only some.
+                o.push(Command::Rect { x: q[0] + 3., y: q[1] + 6., w: 8., h: 2., color: t.accent });
+            }
+            self.raw_clipped(o, &l.text, left + 22., y + 11., x + WIDTH - 16. - left - 22., SIZE, t.text);
             y += 22.;
         }
-        if v.len() > ROWS {
-            let (y0, h) = (y - ROWS as f32 * 22., ROWS as f32 * 22.);
-            let g = (h * ROWS as f32 / v.len() as f32).max(14.);
-            let k = from as f32 / (v.len() - ROWS) as f32;
+        if len > rows {
+            let (y0, h) = (y - rows as f32 * 22., rows as f32 * 22.);
+            let g = (h * rows as f32 / len as f32).max(14.);
+            let k = from as f32 / (len - rows) as f32;
             o.push(Command::Rect { x: x + WIDTH - 8., y: y0 + (h - g) * k, w: 4., h: g, color: t.muted });
         }
-        y = p_end(y, ROWS + 1, v.len() + 1);
+        y = p_end(y, rows, len);
         if missing {
             self.label(o, "Solo se enseñan los 10.000 primeros", x + 10., y + 11., 13., t.muted, false);
             y += 22.;

@@ -42,6 +42,8 @@ fn letters_of(s: &Shape, theme: &OfficeTheme) -> Letters {
         raise: None,
         hidden: None,
         fx: None,
+        few_fx: false,
+        features: None,
         lang: None,
     }
 }
@@ -105,7 +107,7 @@ impl App {
         if self.chosen_shape().is_none() {
             return false;
         }
-        let v: Vec<TextFormat> = v.iter().filter_map(for_slides).collect();
+        let v: Vec<TextFormat> = v.iter().filter_map(|c| for_slides(c, 0)).collect();
         if !v.is_empty() {
             self.dress_chosen(&v, &[], None);
         }

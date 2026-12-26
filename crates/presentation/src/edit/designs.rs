@@ -29,6 +29,16 @@ pub(super) struct Entry {
 pub(super) struct Carried {
     pub map: std::collections::HashMap<String, String>,
     pub bytes: usize,
+    /// Slides that are not brought, because they are here already.
+    pub known: std::collections::HashMap<String, String>,
+}
+/// Parts copied inside of the presentation: one copy of each for a slide, however many times it names it, and so many
+/// in one operation.
+#[derive(Default)]
+pub(super) struct Copied {
+    pub map: std::collections::HashMap<String, String>,
+    pub parts: usize,
+    pub bytes: usize,
 }
 /// How the shapes of a page of another size are put in this one: scale and shift, in EMU.
 #[derive(Clone, Copy)]
@@ -122,7 +132,7 @@ impl Editor {
             if x.external {
                 continue;
             }
-            let to = match c.map.get(&key(&x.target)) {
+            let to = match c.map.get(&key(&x.target)).or_else(|| c.known.get(&key(&x.target))) {
                 Some(p) => p.clone(),
                 None if x.kind == "slide" => {
                     self.leads_nowhere = true;
@@ -140,9 +150,30 @@ impl Editor {
         }
         Ok(())
     }
+    /// The copy of a part for the slide that `c` is of.
+    pub(super) fn copy_once(&mut self, p: &str, c: &mut Copied) -> R<String> {
+        if let Some(n) = c.map.get(&key(p)) {
+            return Ok(n.clone());
+        }
+        let n = self.copy_part(p)?;
+        c.map.insert(key(p), n.clone());
+        c.parts += 1;
+        c.bytes = [n.clone(), rels_path(&n)].iter().filter_map(|n| self.q.changed(n)).fold(c.bytes, |t, b| t.saturating_add(b.len()));
+        if c.parts > MAX_PARTS || c.bytes > MAX_BYTES {
+            return Err("es demasiado para traerlo aquí".into());
+        }
+        Ok(n)
+    }
+    /// Forgets the parts of a copy that failed.
+    pub(super) fn drop_copied(&mut self, c: &Copied) {
+        self.drop_parts(&c.map);
+    }
     /// Forgets the parts of an import that failed.
     fn drop_carried(&mut self, c: &Carried) {
-        let gone: HashSet<&String> = c.map.values().collect();
+        self.drop_parts(&c.map);
+    }
+    fn drop_parts(&mut self, map: &std::collections::HashMap<String, String>) {
+        let gone: HashSet<&String> = map.values().collect();
         self.added.retain(|a| !gone.contains(&a.0));
         self.font_parts.retain(|p| !gone.contains(p));
         for p in gone {
@@ -196,7 +227,7 @@ impl Editor {
         q.relationships(layout).into_values().find(|r| r.kind == "slideMaster" && !r.external).map(|r| r.target)
     }
     /// What tells a master from another: its theme, shapes and text styles.
-    fn look_of_master(q: &mut Package, part: &str) -> Option<(Vec<u8>, String)> {
+    pub(super) fn look_of_master(q: &mut Package, part: &str) -> Option<(Vec<u8>, String)> {
         let theme = q.relationships(part).into_values().find(|r| r.kind == "theme" && !r.external)?.target;
         let t = Tree::read(&q.part(part).ok()?).ok()?;
         let mut s = String::new();
@@ -235,6 +266,10 @@ impl Editor {
     /// Brings slides of another presentation, from position `at` on: with its design, or with the
     /// one here. Returns where they are.
     pub fn import_slides(&mut self, from: &mut Editor, picked: &[usize], at: usize, design: bool) -> R<Vec<usize>> {
+        self.import_known(from, picked, at, design, Default::default())
+    }
+    /// The same, with the slides of the other one that are here already, for the links to them.
+    pub(super) fn import_known(&mut self, from: &mut Editor, picked: &[usize], at: usize, design: bool, known: std::collections::HashMap<String, String>) -> R<Vec<usize>> {
         let picked: Vec<usize> = picked.iter().copied().filter(|i| *i < from.num()).collect();
         if picked.is_empty() {
             return Err("no hay diapositivas que traer".into());
@@ -249,7 +284,7 @@ impl Editor {
         self.q.refresh();
         from.q.refresh();
         let fit = self.fit_from(from.sizes());
-        let mut c = Carried::default();
+        let mut c = Carried { known, ..Default::default() };
         let at = at.min(self.num());
         let new = at..at + picked.len();
         let done = self.all_or_nothing(|e| {
@@ -373,14 +408,14 @@ impl Editor {
         let mut new = vec![];
         for i in picked {
             let notes = from.notes_copy(*i);
-            let comments: Vec<Comment> = from.comments(*i).iter().filter(|c| !c.locked).map(|c| Comment { from: None, ..c.clone() }).collect();
+            let comments = from.comments_copy(*i);
             let part = from.d(*i).ok_or("no existe esa diapositiva")?.part.clone();
             let (mut xml, rels) = from.xml(*i)?.clone();
             if !fonts.is_empty() {
                 carry_fonts::rename(&mut xml.root, &fonts);
             }
             let mut s = self.new_slide_xml(xml, rels, notes);
-            s.comments = Some(comments).filter(|c| !c.is_empty()).map(Arc::new);
+            s.comments = comments;
             c.map.insert(key(&part), s.part.clone());
             let size = from.size_of(*i);
             if self.own_sizes {
@@ -391,7 +426,7 @@ impl Editor {
         for (k, ((mut s, part, fit), layout)) in new.into_iter().zip(layouts).enumerate() {
             let new_dir = dir_of(&s.part).to_string();
             let Some((xml, r)) = s.x.as_deref_mut() else { continue };
-            // Notes and comments are written again when saving.
+            // Notes and classic comments are written again when saving.
             let mut old = None;
             r.root.children.retain(|h| match h {
                 Child::E(e) => {
@@ -400,7 +435,7 @@ impl Editor {
                     if is_layout {
                         old = e.attr("Id");
                     }
-                    !is_layout && !t.ends_with("/notesSlide") && !comments::is_classic(&t) && !t.ends_with("/comments")
+                    !is_layout && !t.ends_with("/notesSlide") && !comments::is_classic(&t)
                 }
                 _ => true,
             });
@@ -472,26 +507,33 @@ impl Editor {
             Class::Layout => self.make(None, |e| {
                 let new = e.copy_part(&info.part)?;
                 e.name_part(&new, &format!("{} ({})", info.name, tr("copia")))?;
-                let id = e.last_design_id() + 1;
-                let master = info.master + MASTER;
-                let dir = dir_of(&e.state.infos[info.master].part).to_string();
-                let x = e.touch(master)?;
-                let rid = add_rel(&mut x.1, &dir, "slideLayout", &new, false);
-                let pp = x.0.root.prefix().to_string();
-                let rp = prefix(&mut x.0.root, RNS, "r");
-                let l = x.0.from_text(&format!("<{pp}:sldLayoutId id=\"{id}\" {rp}:id=\"{rid}\"/>"));
-                x.0.root.child_mut("sldLayoutIdLst").ok_or("el patrón está dañado")?.children.push(Child::E(l));
-                e.design_parts.insert(new.clone());
                 let name = format!("{} ({})", info.name, tr("copia"));
-                Arc::make_mut(&mut e.state.infos).push(MasterInfo { part: new.clone(), name, ..info });
-                let (k, show) = (e.next_master, e.next_version);
-                (e.next_master, e.next_version) = (k + 1, show + 1);
-                e.state.masters.push(Arc::new(Slide { part: new, sid: u32::MAX - k, rid: String::new(), x: None, notes: None, comments: None, equations: None, section: None, size: None, fresh: false, changed: false, show }));
-                Ok(())
+                e.add_layout(MasterInfo { part: new, name, ..info })
             }),
         };
         self.designs_changed();
         r.map(|_| MASTER + n)
+    }
+    /// Puts a layout that is in the package already in the list of its master.
+    pub(super) fn add_layout(&mut self, info: MasterInfo) -> R<()> {
+        let id = self.last_design_id() + 1;
+        let dir = dir_of(&self.state.infos[info.master].part).to_string();
+        let x = self.touch(info.master + MASTER)?;
+        let rid = add_rel(&mut x.1, &dir, "slideLayout", &info.part, false);
+        let pp = x.0.root.prefix().to_string();
+        let rp = prefix(&mut x.0.root, RNS, "r");
+        let l = x.0.from_text(&format!("<{pp}:sldLayoutId id=\"{id}\" {rp}:id=\"{rid}\"/>"));
+        if x.0.root.child("sldLayoutIdLst").is_none() {
+            let list = x.0.new(&if pp.is_empty() { "sldLayoutIdLst".to_string() } else { format!("{pp}:sldLayoutIdLst") });
+            insert(&mut x.0.root, list, &["cSld", "clrMap", "sldLayoutIdLst", "transition", "timing", "hf", "txStyles", "extLst"]);
+        }
+        x.0.root.child_mut("sldLayoutIdLst").ok_or("el patrón está dañado")?.children.push(Child::E(l));
+        self.design_parts.insert(info.part.clone());
+        let (k, show, part) = (self.next_master, self.next_version, info.part.clone());
+        Arc::make_mut(&mut self.state.infos).push(info);
+        (self.next_master, self.next_version) = (k + 1, show + 1);
+        self.state.masters.push(Arc::new(Slide { part, sid: u32::MAX - k, rid: String::new(), x: None, notes: None, comments: None, equations: None, section: None, size: None, fresh: false, changed: false, show }));
+        Ok(())
     }
     /// A new master with nothing of its own but the usual layouts. Returns it.
     pub fn new_master(&mut self, drawing: bool) -> R<usize> {

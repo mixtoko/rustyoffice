@@ -1,7 +1,6 @@
 //! Finding and replacing in a workbook: in its cells and in the texts of its shapes, that are results
 //! as any other. The one it is at is seen chosen, in its cell or in its text.
 use super::*;
-use ::spreadsheet::edit::Editor;
 use ::spreadsheet::protection::Permission;
 use ::spreadsheet::shape_words::InShape;
 use crate::sheet_view::hits::Hit;
@@ -33,6 +32,22 @@ impl App {
             self.show_in_shape(&x);
         }
     }
+    /// The SmartArts that have some of those texts, each with its shapes that can be changed.
+    fn arts_that_change(&mut self, shapes: &[InShape]) -> BTreeMap<(usize, usize), Vec<usize>> {
+        let mut arts = BTreeMap::new();
+        let is_art = |v: &crate::sheet_view::SheetView, x: &InShape| v.workbook.sheets.get(x.sheet).and_then(|h| h.objects.get(x.object)).is_some_and(|o| o.is_art());
+        // Only then is the file looked at.
+        if !self.sheet_view().is_some_and(|v| shapes.iter().any(|x| is_art(v, x))) || !self.can_edit() {
+            return arts;
+        }
+        let Some((View::Sheet(v), Some(e))) = self.tabs.get_mut(self.current).map(|p| (&p.view, &mut p.editor)) else { return arts };
+        for x in shapes {
+            if is_art(v, x) {
+                arts.entry((x.sheet, x.object)).or_insert_with(|| e.art_that_changes(&v.workbook, x.sheet, x.object));
+            }
+        }
+        arts
+    }
     /// Changes the result it is at, or all of them.
     pub(super) fn sheet_replace(&mut self, a: &str, look: &search::Format, all: bool) {
         if !self.leave_shape_text() {
@@ -54,6 +69,8 @@ impl App {
             None => (vec![], vec![]),
         };
         let total = positions.len() + shapes.len();
+        let arts = self.arts_that_change(&shapes);
+        let Some(v) = self.sheet_view() else { return };
         let item = |i: usize, f: u32, c: u32| -> Option<super::rich_text::Replaced> {
             let h = v.workbook.sheets.get(i)?;
             if only_look {
@@ -78,8 +95,7 @@ impl App {
         }
         let in_shapes = !shapes.is_empty();
         for (x, s) in with_new_text(v, shapes, &master, a, only_look) {
-            // Those of a SmartArt are only found.
-            if v.workbook.sheets.get(x.sheet).and_then(|h| h.objects.get(x.object)).is_some_and(|o| o.is_art()) {
+            if arts.get(&(x.sheet, x.object)).is_some_and(|v| !v.contains(&x.member)) {
                 continue;
             }
             // Those of a protected sheet stay as they are; one alone says why.
@@ -91,40 +107,37 @@ impl App {
         let n = new_items.values().map(|x| x.0.len() + x.1.len()).sum::<usize>();
         let in_formulas = new_items.iter().flat_map(|(i, v)| v.0.iter().map(move |x| (*i, x))).filter(|(i, x)| x.2.is_some() && v.workbook.sheets.get(*i).is_some_and(|h| h.formula(x.0, x.1).is_some())).count();
         let letters = presentation::edit::look_changes(look);
-        let done = n == 0 || self.edit(|e, v| same_places(e, v, |e, v| e.on_sheets(&mut v.workbook, &sheets, &|e, l, i| {
-            let Some((cells, shapes)) = new_items.get(&i) else { return Ok(()) };
-            if !cells.is_empty() {
-                super::rich_text::replaced(e, l, i, cells.clone(), look)?;
+        let told = move |app: &mut App| {
+            let with = if in_formulas > 0 { format!(" ({})", trf!("{} con fórmula", in_formulas)) } else { String::new() };
+            if n < total {
+                app.notify(if in_shapes { trf!("{} de {}: el resto no se puede cambiar", n, total) } else { trf!("{} de {}: el resto es el resultado de una fórmula o un formato", n, total) } + &with);
+            } else if all {
+                app.notify(match (n, in_shapes) {
+                    (1, true) => crate::lang::tr("1 cambio").to_string(),
+                    (n, true) => trf!("{} cambios", n),
+                    (1, _) => crate::lang::tr("1 celda cambiada").to_string(),
+                    (n, _) => trf!("{} celdas cambiadas", n),
+                } + &with);
             }
-            e.replace_in_shapes(l, i, shapes, only_look, &letters)
-        }))).is_some();
-        if !done {
-            return;
+            if !all {
+                // The replaced one leaves the list and the next takes its place, unless it is still a result.
+                let stays = app.sheet_view().is_some_and(|v| v.current_hit() == place);
+                app.next(stays as i32);
+            }
+        };
+        if n == 0 {
+            return told(self);
         }
-        let with = if in_formulas > 0 { format!(" ({})", trf!("{} con fórmula", in_formulas)) } else { String::new() };
-        if n < total {
-            self.notify(if in_shapes { trf!("{} de {}: el resto no se puede cambiar", n, total) } else { trf!("{} de {}: el resto es el resultado de una fórmula o un formato", n, total) } + &with);
-        } else if all {
-            self.notify(match (n, in_shapes) {
-                (1, true) => crate::lang::tr("1 cambio").to_string(),
-                (n, true) => trf!("{} cambios", n),
-                (1, _) => crate::lang::tr("1 celda cambiada").to_string(),
-                (n, _) => trf!("{} celdas cambiadas", n),
-            } + &with);
-        }
-        if !all {
-            // The replaced one leaves the list and the next takes its place, unless it is still a result.
-            let stays = self.sheet_view().is_some_and(|v| v.current_hit() == place);
-            self.next(stays as i32);
-        }
+        let new_items = std::cell::RefCell::new(new_items);
+        let look = look.clone();
+        self.edit_texts_apart(n as u64 * 5, move |e, l| e.on_sheets(l, &sheets, &|e, l, i| {
+            let Some((cells, shapes)) = new_items.borrow_mut().remove(&i) else { return Ok(()) };
+            if !cells.is_empty() {
+                super::rich_text::replaced(e, l, i, cells, &look)?;
+            }
+            e.replace_in_shapes(l, i, &shapes, only_look, &letters)
+        }), move |app, _| told(app));
     }
-}
-/// Changes only what some texts say: what was selected to search in it is still the same.
-pub(super) fn same_places<T>(e: &mut Editor, v: &mut crate::sheet_view::SheetView, f: impl FnOnce(&mut Editor, &mut crate::sheet_view::SheetView) -> T) -> T {
-    let before = Some(e.moves());
-    let done = f(e, v);
-    v.only.iter_mut().filter(|o| o.moves == before).for_each(|o| o.moves = Some(e.moves()));
-    done
 }
 /// What is to be written in each piece of the shapes.
 fn with_new_text(v: &crate::sheet_view::SheetView, shapes: Vec<InShape>, master: &search::Pattern, a: &str, only_look: bool) -> Shapes {

@@ -80,7 +80,7 @@ pub(in crate::ui) fn shows(v: &mut crate::ui::impress::SlidesView, slides: &[usi
         let vertical = matches!(t.dir, Direction::Left | Direction::Right);
         let entry = match t.kind {
             Kind::Nothing => None,
-            Kind::Fade | Kind::Black | Kind::Random => Some(Entry::Fade),
+            Kind::Fade | Kind::Black | Kind::Random | Kind::Morph(_) => Some(Entry::Fade),
             Kind::Push => Some(Entry::Push(angle)),
             Kind::Wipe => Some(Entry::Wipe(angle)),
             Kind::Cover => Some(Entry::Cover(angle)),

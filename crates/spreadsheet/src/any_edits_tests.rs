@@ -304,7 +304,7 @@ fn step(d: &mut Dice, l: &mut Workbook, e: &mut Editor) -> String {
             if d.roll(3) == 0 {
                 ("remove subtotals".into(), e.remove_subtotals(l, i, x).map(drop))
             } else {
-                (format!("subtotals of {}", x.a1()), e.subtotals(l, i, &Subtotals { range: x, by: x.c0 + 1, function: 9, columns: vec![x.c1], sort: true, breaks: false }).map(drop))
+                (format!("subtotals of {}", x.a1()), e.subtotals(l, i, &Subtotals { range: x, by: x.c0 + 1, function: 9, columns: vec![x.c1], sort: true, breaks: false, more: vec![] }).map(drop))
             }
         }
         52 => (format!("group rows from {}", f + 1), e.group(l, i, true, f, f + n as u32, d.roll(4) > 0)),
@@ -324,6 +324,16 @@ fn step(d: &mut Dice, l: &mut Workbook, e: &mut Editor) -> String {
         }
         56 => match d.roll(4) {
             0 => ("comment off".into(), e.set_comment(l, i, (f, c), None)),
+            // A thread, or another answer in the one that is there.
+            1 => {
+                use crate::threads::Talk;
+                let what = match l.sheets[i].threads.get(&(f, c)) {
+                    Some(t) if n == 1 => Talk::Done(!t.done),
+                    Some(_) => Talk::Reply(format!("Respuesta {n}")),
+                    None => Talk::New(format!("Hilo {n}")),
+                };
+                (format!("{what:?} in {}", Range::single(f, c).a1()), e.talk(l, i, (f, c), d.one(&["Ana", "Luis"]), what))
+            }
             _ => (format!("comment in {}", Range::single(f, c).a1()), e.set_comment(l, i, (f, c), Some(format!("Nota {n}\nde dos líneas")))),
         },
         57 => {
@@ -469,7 +479,9 @@ fn seen(l: &Workbook, kept: Kept) -> Seen {
             put(format!("link {}", x.range.a1()), x.target.clone());
         }
         for (p, t) in &h.comments {
-            put(format!("comment {}", Range::single(p.0, p.1).a1()), t.clone());
+            // OpenDocument has only notes: one with all that was said.
+            let t = h.threads.get(p).filter(|_| kept != Kept::Xlsx).map_or(t.clone(), |t| t.as_note());
+            put(format!("comment {}", Range::single(p.0, p.1).a1()), t);
         }
         for (n, o) in h.objects.iter().enumerate() {
             let at = crate::objects::bbox(h, &o.anchor).map(|x| x.round());

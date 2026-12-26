@@ -7,11 +7,14 @@ pub(super) enum Tool {
     /// A menu that opens in the place of this one.
     Menu(Group),
     BreakView,
+    PageView,
     RemoveBreaks,
     /// Of the column of a filter: background or letters, and the colour.
     FilterColor(u32, bool, Option<u32>),
     AdvancedFilter,
     AllRows,
+    /// The filters of the sheet again, by what there is now in it and by today.
+    Reapply,
     /// Arrows: to what the formula reads, or to who reads the cell.
     Trace(bool),
     TraceError,
@@ -25,6 +28,7 @@ pub(super) enum Tool {
     RemoveSparklines,
     Consolidate,
     Scenarios,
+    CustomViews,
     DataTable,
     Solver,
     Analysis,
@@ -86,11 +90,11 @@ fn cmd(t: Tool) -> Action {
 
 /// The named orders of a script (`o:`), to say which one looks like one that is not there.
 const ORDERS: &[&str] = &[
-    "accion", "advanced-filter", "analysis", "area", "arrange-menu", "breaks", "calculation", "campo", "cards", "cells", "clasificador", "combinar-celdas",
+    "accion", "advanced-filter", "analysis", "area", "arrange-menu", "borrar-grabacion", "breaks", "calculation", "campo", "cards", "cells", "clasificador", "combinar-celdas",
     "combinar-formas", "combine=", "comentario", "comentarios", "compare=", "compute-menu", "conectar-lineas", "configurar-presentacion", "consolidate",
-    "controls-menu", "curva", "data-table", "delante-de", "dependents", "desproteger-hoja", "detras-de", "dibujar-trayectoria", "dictionaries", "disenos",
+    "controls-menu", "curva", "custom-views", "data-table", "delante-de", "dependents", "desproteger-hoja", "detras-de", "dibujar-trayectoria", "dictionaries", "disenos",
     "dividir-celda", "dividir-lineas", "duplicar", "en-curva", "ensayar", "entrar-grupo", "envelope", "errors", "esquema", "expandir", "filtro-estandar",
-    "fondo", "fondo-todas", "forecast", "form", "formas", "formato-objeto", "formato-tabla", "formulas", "function-wizard", "guardar-plantilla", "guia", "importar",
+    "fondo", "fondo-todas", "forecast", "form", "formas", "formato-objeto", "formato-tabla", "formulas", "function-wizard", "grabar", "guardar-plantilla", "guia", "importar",
     "impresion-hoja", "insert-cells", "insert=", "insertar-medio", "ir-a", "labels", "linea", "menu-curvas", "menu-diseno", "menu-fondo", "menu-guias",
     "menu-patrones", "menu-presentacion", "menu-tema", "more-cells", "nombres", "normal", "opciones-medio", "opciones-transicion", "otro-efecto", "pagina-notas",
     "panel-animacion", "parrafo", "paso-rejilla", "patron", "patron-notas", "patron-nuevo", "personalizadas", "pie", "pivot-chart", "place", "plantillas",
@@ -130,7 +134,7 @@ impl App {
                 }
                 v
             }
-            Group::Filter => vec![op("Filtro avanzado…", "", cmd(Tool::AdvancedFilter)), op("Mostrar todas las filas", "", cmd(Tool::AllRows))],
+            Group::Filter => vec![op("Filtro avanzado…", "", cmd(Tool::AdvancedFilter)), op("Volver a aplicar el filtro", "", cmd(Tool::Reapply)), op("Mostrar todas las filas", "", cmd(Tool::AllRows))],
             Group::Trace => vec![
                 op("Rastrear precedentes", "Mayús+F9", cmd(Tool::Trace(true))),
                 op("Rastrear dependientes", "Mayús+F5", cmd(Tool::Trace(false))),
@@ -170,6 +174,7 @@ impl App {
     pub(super) fn data_order(&mut self, s: &str) {
         let t = match s {
             "breaks" => Tool::BreakView,
+            "page-layout" => Tool::PageView,
             "precedents" => Tool::Trace(true),
             "dependents" => Tool::Trace(false),
             "advanced-filter" => Tool::AdvancedFilter,
@@ -178,6 +183,7 @@ impl App {
             "sparklines" => Tool::Sparklines(false),
             "consolidate" => Tool::Consolidate,
             "scenarios" => Tool::Scenarios,
+            "custom-views" => Tool::CustomViews,
             "data-table" => Tool::DataTable,
             "solver" => Tool::Solver,
             "analysis" => Tool::Analysis,
@@ -207,7 +213,7 @@ impl App {
         }
         let Some((i, r, _)) = self.active() else { return };
         // The view and the menus work on a sheet that cannot be changed.
-        if !matches!(t, Tool::Menu(_) | Tool::Table(3 | 4) | Tool::BreakView | Tool::ClearTraces | Tool::ScrollSlicer(..)) && !self.can_edit() {
+        if !matches!(t, Tool::Menu(_) | Tool::Table(3 | 4) | Tool::BreakView | Tool::PageView | Tool::ClearTraces | Tool::ScrollSlicer(..)) && !self.can_edit() {
             return;
         }
         match t {
@@ -215,6 +221,14 @@ impl App {
             Tool::AdvancedFilter => self.open_advanced_filter(),
             Tool::AllRows => {
                 self.edit(|e, v| e.show_all_rows(&mut v.workbook, i));
+            }
+            Tool::Reapply => {
+                let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
+                if h.rows_filtered((0, 0)).is_none() {
+                    return self.notify("No hay ningún filtro");
+                }
+                let cells = h.used.0 as u64;
+                self.edit_apart(cells, move |e, l| e.reapply_filters(l, i), |_, _| ());
             }
             Tool::Trace(back) => self.trace(back),
             Tool::TraceError => self.trace_error(),
@@ -228,6 +242,7 @@ impl App {
             }
             Tool::Consolidate => self.open_consolidate(),
             Tool::Scenarios => self.open_scenarios(),
+            Tool::CustomViews => self.open_custom_views(),
             Tool::DataTable => self.open_data_table(),
             Tool::Solver => self.open_solver(),
             Tool::Analysis => self.open_analysis(),
@@ -257,6 +272,7 @@ impl App {
                     v.show_breaks(!v.overlay.breaks);
                 }
             }
+            Tool::PageView => self.toggle_pages(),
             Tool::RemoveBreaks => {
                 self.edit(|e, v| e.remove_breaks(&mut v.workbook, i));
             }

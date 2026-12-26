@@ -1,8 +1,10 @@
 //! Format of the chosen objects with numbers: place, size and turn; how the text sits in them;
 //! what a picture hides; shadow, transparency and corners. Only what is changed is applied, so
 //! several different objects can be set at once. One step to undo.
+use super::super::dialog::docked::{named, pair as two};
 use super::super::dialog::{number, Act, Content, Control, Dialog};
 use super::super::measures;
+use super::super::writer_layout::restyle::Home;
 use super::objects::{cm, trim, EFFECTS, FRAME, PICTURE, PLACE};
 use super::*;
 use ooxml::drawing_scale::Scale;
@@ -70,6 +72,8 @@ fn turned_around(b: [f32; 4], was: f32, now: f32, point: u8) -> [f32; 4] {
 }
 
 struct ObjectFormat {
+    /// Of those of a text there are only the effects.
+    home: Home,
     page: u8,
     /// Pages that apply to what is chosen.
     pages: Vec<u8>,
@@ -85,11 +89,12 @@ struct ObjectFormat {
     frame0: Option<TextFrame>,
     shadow: bool,
     shadow0: bool,
-    shade: u32,
-    shade0: u32,
+    /// None if those that have one do not agree.
+    shade: Option<u32>,
+    shade0: Option<u32>,
     /// With glow, its colour, with soft edges and with a reflection.
-    shine: (bool, u32, bool, bool),
-    shine0: (bool, u32, bool, bool),
+    shine: (bool, Option<u32>, bool, bool),
+    shine0: (bool, Option<u32>, bool, bool),
     /// Of a drawing to scale: the place and the size are what they stand for.
     scale: Option<Scale>,
     /// The place is that of this point of the box, which stays put if the size changes.
@@ -112,7 +117,59 @@ fn common(mut v: impl Iterator<Item = f32>) -> Option<f32> {
     v.all(|x| (x - a).abs() < 0.02).then_some(a)
 }
 
+/// The fields of the effects: what those that have each one say, or nothing if they do not agree;
+/// and the colour of the shadow, if there is any.
+#[allow(clippy::type_complexity)]
+fn effects_of(shapes: &[ShapeView], field: &mut dyn FnMut(u8, Option<String>)) -> (Option<Option<u32>>, (bool, Option<u32>, bool, bool)) {
+    fn or<T>(v: Vec<T>, start: T) -> Vec<T> {
+        if v.is_empty() { vec![start] } else { v }
+    }
+    let same = |v: &[u32]| v.first().copied().filter(|c| v.iter().all(|x| x == c));
+    let shadows: Vec<Shadow> = shapes.iter().filter_map(|f| f.look.shadow).collect();
+    let with_shadow = !shadows.is_empty();
+    let shadows = or(shadows, Shadow::default());
+    let of = |f: fn(&Shadow) -> f32| common(shadows.iter().map(f)).map(trim);
+    field(SEE, of(|s| (1. - s.opacity) * 100.));
+    field(BLUR, of(|s| s.blur));
+    field(DISTANCE, of(|s| s.distance));
+    field(ANGLE, of(|s| s.angle));
+    field(TRANSPARENCY, common(shapes.iter().filter_map(|f| f.look.transparency)).map(|t| trim(t * 100.)));
+    field(CORNER, common(shapes.iter().filter_map(|f| f.look.corner)).map(cm));
+    let glows: Vec<_> = shapes.iter().filter_map(|f| f.look.shine.glow).collect();
+    let soft: Vec<f32> = shapes.iter().filter_map(|f| f.look.shine.soft).collect();
+    let on = (!glows.is_empty(), !soft.is_empty());
+    let (glows, soft) = (or(glows, (0xFFC000, 0.6, 8.)), or(soft, 5.));
+    field(GLOW_SIZE, common(glows.iter().map(|g| g.2)).map(trim));
+    field(GLOW_SEE, common(glows.iter().map(|g| (1. - g.1) * 100.)).map(trim));
+    field(SOFT_SIZE, common(soft.iter().copied()).map(trim));
+    let glow = same(&glows.iter().map(|g| g.0).collect::<Vec<_>>());
+    let shade = same(&shadows.iter().map(|s| s.color).collect::<Vec<_>>());
+    (with_shadow.then_some(shade), (on.0, glow, on.1, shapes.iter().any(|f| f.look.shine.mirror)))
+}
+
+/// Fails only if none of them could be done: tables and charts have no effects.
+fn some_done(v: impl Iterator<Item = Result<(), String>>) -> Result<(), String> {
+    let (mut done, mut failed) = (false, None);
+    for r in v {
+        match r {
+            Ok(()) => done = true,
+            Err(e) => failed = Some(e),
+        }
+    }
+    failed.filter(|_| !done).map_or(Ok(()), Err)
+}
+
 impl App {
+    /// The effects of the chosen shapes of a text. False if they are not of those that can have them.
+    pub(in crate::ui) fn open_effects_of_text(&mut self) -> bool {
+        let Some((shapes, _)) = self.text_shapes() else { return false };
+        let mut was = vec![];
+        let (shadow, shine) = effects_of(&shapes, &mut |id, x| was.push((id, x.unwrap_or_default())));
+        let shade = shadow.unwrap_or(Some(Shadow::default().color));
+        let what = ObjectFormat { home: Home::Text, page: EFFECTS, pages: vec![EFFECTS], ids: shapes.iter().map(|f| f.id).collect(), was: was.clone(), keep: false, keep0: false, hold: Lock::default(), hold0: Lock::default(), frame: None, frame0: None, shadow: shadow.is_some(), shadow0: shadow.is_some(), shade, shade0: shade, shine, shine0: shine, scale: None, base: 0, pivot: CENTER, boxes: vec![], leg: None, own: None, seen: Default::default(), follows: None };
+        self.open_dialog(Box::new(what), was, WITH_SHADOW);
+        true
+    }
     pub(super) fn open_object_format(&mut self, page: u8) {
         if let Err(e) = self.prepare_slides() {
             return self.notify(e);
@@ -156,20 +213,8 @@ impl App {
                 field(CROP + k as u8, Some(cm(c[k] * if k % 2 == 0 { full.0 } else { full.1 })));
             }
         }
-        let shadow = shapes.iter().find_map(|f| f.look.shadow);
-        let d = shadow.unwrap_or_default();
-        field(SEE, Some(trim((1. - d.opacity) * 100.)));
-        field(BLUR, Some(trim(d.blur)));
-        field(DISTANCE, Some(trim(d.distance)));
-        field(ANGLE, Some(trim(d.angle)));
-        field(TRANSPARENCY, common(shapes.iter().filter_map(|f| f.look.transparency)).map(|t| trim(t * 100.)));
-        field(CORNER, common(shapes.iter().filter_map(|f| f.look.corner)).map(cm));
-        let shine = shapes.iter().map(|f| f.look.shine).find(|s| *s != Shine::default()).unwrap_or_default();
-        let glow = shine.glow.unwrap_or((0xFFC000, 0.6, 8.));
-        field(GLOW_SIZE, Some(trim(glow.2)));
-        field(GLOW_SEE, Some(trim((1. - glow.1) * 100.)));
-        field(SOFT_SIZE, Some(trim(shine.soft.unwrap_or(5.))));
-        let shine = (shine.glow.is_some(), glow.0, shine.soft.is_some(), shine.mirror);
+        let (shadow, shine) = effects_of(&shapes, &mut field);
+        let shade = shadow.unwrap_or(Some(Shadow::default().color));
         let keep = shapes.iter().all(|f| f.look.keep_ratio);
         let hold = Lock { place: shapes.iter().all(|f| f.lock.place), size: shapes.iter().all(|f| f.lock.size) };
         let leg = v.editor.as_mut().filter(|_| shapes.len() == 1).and_then(|e| e.connector_leg(v.current, shapes[0].id));
@@ -181,7 +226,7 @@ impl App {
         pages.extend(picture.map(|_| PICTURE));
         pages.extend(shapes.iter().any(|f| f.cells.is_empty()).then_some(EFFECTS));
         let page = if pages.contains(&page) { page } else { PLACE };
-        let what = ObjectFormat { page, pages, ids: shapes.iter().map(|f| f.id).collect(), was: was.clone(), keep, keep0: keep, hold, hold0: hold, frame, frame0: frame, shadow: shadow.is_some(), shadow0: shadow.is_some(), shade: d.color, shade0: d.color, shine, shine0: shine, scale, base: 0, pivot: CENTER, boxes: shapes.iter().map(|f| f.bbox).collect(), leg, own, seen: [WIDTH, HEIGHT].map(|id| was.iter().find(|w| w.0 == id).map_or(String::new(), |w| w.1.clone())), follows: None };
+        let what = ObjectFormat { home: Home::Slides, page, pages, ids: shapes.iter().map(|f| f.id).collect(), was: was.clone(), keep, keep0: keep, hold, hold0: hold, frame, frame0: frame, shadow: shadow.is_some(), shadow0: shadow.is_some(), shade, shade0: shade, shine, shine0: shine, scale, base: 0, pivot: CENTER, boxes: shapes.iter().map(|f| f.bbox).collect(), leg, own, seen: [WIDTH, HEIGHT].map(|id| was.iter().find(|w| w.0 == id).map_or(String::new(), |w| w.1.clone())), follows: None };
         let focus = [X, INSET, CROP, WITH_SHADOW][page as usize % 4];
         self.open_dialog(Box::new(what), was, focus);
     }
@@ -265,8 +310,51 @@ fn field(id: u8) -> Control {
 }
 
 impl Content for ObjectFormat {
+    fn limits(&self, id: u8) -> Option<(f64, f64)> {
+        Some(match id {
+            X..WIDTH | LEG | CROP..WHOLE => (f64::MIN, f64::MAX),
+            COLUMNS => (1., 16.),
+            SEE | BLUR | TRANSPARENCY => (0., 100.),
+            GLOW_SEE => (0., 99.),
+            PERCENT..ORIGINAL => (1., 10_000.),
+            _ => return None,
+        })
+    }
+    fn length(&self, id: u8) -> bool {
+        (X..TURN).contains(&id) && self.scale.is_none()
+    }
+    fn brief_unit(&self) -> Option<String> {
+        (self.page == PLACE).then(|| self.scale.map_or_else(|| measures::unit().symbol().to_string(), |s| s.unit.name().to_string()))
+    }
+    fn brief(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        if self.page == PLACE {
+            return vec![
+                two("X", X, "Y", X + 1),
+                two("Ancho", WIDTH, "Alto", HEIGHT),
+                vec![Control::Checkbox { id: KEEP, text: "Mantener la proporción".into(), on: self.keep }],
+                named("Giro (°)", field(TURN)),
+            ];
+        }
+        let color = |id, c| named("Color", Control::Color { id, color: c });
+        let mut v = vec![vec![Control::Checkbox { id: WITH_SHADOW, text: "Sombra".into(), on: self.shadow }]];
+        if self.shadow {
+            v.extend([color(SHADE, self.shade), named("Transparencia (%)", field(SEE)), named("Distancia (pt)", field(DISTANCE)), named("Desenfoque (pt)", field(BLUR)), named("Ángulo (°)", field(ANGLE))]);
+        }
+        let (glow, shine, soft, mirror) = self.shine;
+        v.push(vec![Control::Checkbox { id: GLOW, text: "Resplandor".into(), on: glow }]);
+        if glow {
+            v.extend([color(GLOW_COLOR, shine), named("Transparencia (%)", field(GLOW_SEE)), named("Tamaño (pt)", field(GLOW_SIZE))]);
+        }
+        v.push(vec![Control::Checkbox { id: SOFT, text: "Bordes suaves".into(), on: soft }]);
+        if soft {
+            v.push(named("Anchura (pt)", field(SOFT_SIZE)));
+        }
+        v.push(vec![Control::Checkbox { id: MIRROR, text: "Reflejo".into(), on: mirror }]);
+        v.extend([named("Transparencia (%)", field(TRANSPARENCY)), named("Radio de esquinas (cm)", field(CORNER))]);
+        v
+    }
     fn title(&self) -> String {
-        "Formato de objeto".into()
+        if self.home == Home::Text { "Efectos" } else { "Formato de objeto" }.into()
     }
     fn width(&self) -> f32 {
         540.
@@ -282,7 +370,10 @@ impl Content for ObjectFormat {
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let names = ["Posición y tamaño", "Cuadro de texto", "Recorte", "Efectos"];
-        let mut v = vec![vec![Control::Tabs { id: TABS, options: self.pages.iter().map(|p| names[*p as usize]).collect(), selected: self.pages.iter().position(|p| *p == self.page).unwrap_or(0) }]];
+        let mut v = vec![];
+        if self.pages.len() > 1 {
+            v.push(vec![Control::Tabs { id: TABS, options: self.pages.iter().map(|p| names[*p as usize]).collect(), selected: self.pages.iter().position(|p| *p == self.page).unwrap_or(0) }]);
+        }
         let pair = |a: &str, x: u8, b: &str, y: u8| vec![tag(a), field(x), tag(b), field(y)];
         // In the unit of the scale, if there is one.
         let to_scale = |s: &str| match self.scale {
@@ -315,14 +406,14 @@ impl Content for ObjectFormat {
             EFFECTS => {
                 v.push(vec![Control::Checkbox { id: WITH_SHADOW, text: "Sombra".into(), on: self.shadow }]);
                 if self.shadow {
-                    v.push(vec![tag("Color"), Control::Color { id: SHADE, color: Some(self.shade) }, tag("Transparencia (%)"), field(SEE)]);
+                    v.push(vec![tag("Color"), Control::Color { id: SHADE, color: self.shade }, tag("Transparencia (%)"), field(SEE)]);
                     v.push(pair("Distancia (pt)", DISTANCE, "Desenfoque (pt)", BLUR));
                     v.push(vec![tag("Ángulo (°)"), field(ANGLE)]);
                 }
                 let (glow, color, soft, mirror) = self.shine;
                 v.push(vec![Control::Checkbox { id: GLOW, text: "Resplandor".into(), on: glow }]);
                 if glow {
-                    v.push(vec![tag("Color"), Control::Color { id: GLOW_COLOR, color: Some(color) }, tag("Transparencia (%)"), field(GLOW_SEE)]);
+                    v.push(vec![tag("Color"), Control::Color { id: GLOW_COLOR, color }, tag("Transparencia (%)"), field(GLOW_SEE)]);
                     v.push(vec![tag("Tamaño (pt)"), field(GLOW_SIZE)]);
                 }
                 v.push(vec![Control::Checkbox { id: SOFT, text: "Bordes suaves".into(), on: soft }]);
@@ -368,9 +459,9 @@ impl Content for ObjectFormat {
             Act::Toggle(HOLD) => self.hold = Lock { place: !self.hold.place, size: !self.hold.place || self.hold.size },
             Act::Toggle(HOLD_SIZE) => self.hold.size = !self.hold.size,
             Act::Toggle(WITH_SHADOW) => self.shadow = !self.shadow,
-            Act::Color(SHADE, c) => self.shade = c.unwrap_or(0),
+            Act::Color(SHADE, c) => self.shade = c.or(Some(0)),
             Act::Toggle(GLOW) => self.shine.0 = !self.shine.0,
-            Act::Color(GLOW_COLOR, c) => self.shine.1 = c.unwrap_or(self.shine.1),
+            Act::Color(GLOW_COLOR, c) => self.shine.1 = c.or(self.shine.1),
             Act::Toggle(SOFT) => self.shine.2 = !self.shine.2,
             Act::Toggle(MIRROR) => self.shine.3 = !self.shine.3,
             Act::Button(WHOLE) => (0..4).for_each(|k| d.set(CROP + k, "0")),
@@ -427,15 +518,72 @@ impl Content for ObjectFormat {
         let own = self.own.unwrap_or_default();
         let s = [self.changed(d, SEE, 0.0..=100.)?, self.changed(d, BLUR, 0.0..=100.)?, self.changed(d, DISTANCE, 0.0..=1000.)?, self.changed(d, ANGLE, -360.0..=360.)?];
         let shadow_changed = self.shadow != self.shadow0 || self.shadow && (self.shade != self.shade0 || s.iter().any(|x| x.is_some()));
+        // In those that have one, only what was touched; when it is put, all of them get the same.
         let of = |id: u8| number(d.text(id)).unwrap_or(0.) as f32;
-        let shadow = self.shadow.then(|| Shadow { color: self.shade, opacity: 1. - of(SEE) / 100., blur: of(BLUR), distance: of(DISTANCE), angle: of(ANGLE) });
+        let whole = Shadow { color: self.shade.unwrap_or(0), opacity: 1. - of(SEE) / 100., blur: of(BLUR), distance: of(DISTANCE), angle: of(ANGLE) };
+        let (with_shadow, put_shadow) = (self.shadow, self.shadow && !self.shadow0);
+        let shade = self.shade.filter(|_| self.shade != self.shade0);
+        let shadow_of = |f: &ShapeView| match f.look.shadow {
+            _ if !with_shadow => None,
+            _ if put_shadow => Some(whole),
+            None => None,
+            Some(was) => Some(Shadow { color: shade.unwrap_or(was.color), opacity: s[0].map_or(was.opacity, |v| 1. - v as f32 / 100.), blur: s[1].map_or(was.blur, |v| v as f32), distance: s[2].map_or(was.distance, |v| v as f32), angle: s[3].map_or(was.angle, |v| v as f32) }),
+        };
         let g = [self.changed(d, GLOW_SIZE, 0.5..=500.)?, self.changed(d, GLOW_SEE, 0.0..=99.)?];
         let soft = self.changed(d, SOFT_SIZE, 0.5..=500.)?;
         let (now, was) = (self.shine, self.shine0);
         let shine_changed = [now.0 != was.0 || now.0 && (now.1 != was.1 || g.iter().any(|x| x.is_some())), now.2 != was.2 || now.2 && soft.is_some(), now.3 != was.3];
-        let shine = Shine { glow: now.0.then(|| (now.1, 1. - of(GLOW_SEE) / 100., of(GLOW_SIZE))), soft: now.2.then(|| of(SOFT_SIZE)), mirror: now.3 };
+        let glow = now.1.filter(|_| now.1 != was.1);
+        let whole_glow = (now.1.unwrap_or(0xFFC000), 1. - of(GLOW_SEE) / 100., of(GLOW_SIZE));
+        let whole_soft = of(SOFT_SIZE);
+        let shine_of = |f: &ShapeView| {
+            let had = f.look.shine;
+            let part = |had: (u32, f32, f32)| (glow.unwrap_or(had.0), g[1].map_or(had.1, |v| 1. - v as f32 / 100.), g[0].map_or(had.2, |v| v as f32));
+            Shine {
+                glow: if !now.0 { None } else if !was.0 { Some(whole_glow) } else { had.glow.map(part) },
+                soft: if !now.2 { None } else if !was.2 { Some(whole_soft) } else { had.soft.map(|w| soft.map_or(w, |v| v as f32)) },
+                mirror: now.3,
+            }
+        };
         let transparency = self.changed(d, TRANSPARENCY, 0.0..=100.)?.map(|v| v.round() as u8);
         let corner = self.changed_length(d, CORNER, 0.0..=far)?;
+        let effects = |e: &mut Editor, i: usize, shapes: &[ShapeView]| {
+            let ids: Vec<u32> = shapes.iter().map(|f| f.id).collect();
+            if shadow_changed {
+                // Those that end up with the same one, together.
+                let mut same: Vec<(Option<Shadow>, Vec<u32>)> = vec![];
+                for f in shapes {
+                    let new = shadow_of(f);
+                    match same.iter_mut().find(|x| x.0 == new) {
+                        Some(x) => x.1.push(f.id),
+                        None => same.push((new, vec![f.id])),
+                    }
+                }
+                // One that had none and is not given any stays as it was.
+                some_done(same.iter().filter(|x| x.0.is_some() || !with_shadow).map(|(new, ids)| e.set_shadow(i, ids, *new)))?;
+            }
+            if shine_changed != [false; 3] {
+                let mut same: Vec<(Shine, Vec<(u32, Option<Shadow>)>)> = vec![];
+                for f in shapes {
+                    let (new, shown) = (shine_of(f), (f.id, if shadow_changed { None } else { f.look.shadow }));
+                    match same.iter_mut().find(|x| x.0 == new) {
+                        Some(x) => x.1.push(shown),
+                        None => same.push((new, vec![shown])),
+                    }
+                }
+                some_done(same.iter().map(|(new, shown)| e.set_shine(i, shown, *new, shine_changed)))?;
+            }
+            if let Some(t) = transparency {
+                e.set_transparency(i, &ids, t)?;
+            }
+            if let Some(r) = corner {
+                e.set_corner(i, &shapes.iter().map(|f| (f.id, f.bbox)).collect::<Vec<_>>(), r)?;
+            }
+            Ok(())
+        };
+        if self.home == Home::Text {
+            return app.restyle(self.home, &self.ids, &effects);
+        }
         let (base, pivot) = (part_of(self.base), self.pivot);
         let (ids, keep, keep_changed) = (self.ids.clone(), self.keep, self.keep != self.keep0);
         let changed = |a: bool, b: bool| (a != b).then_some(b);
@@ -511,18 +659,7 @@ impl Content for ObjectFormat {
                     }
                     e.set_boxes(i, &[(f.id, f.bbox)])?;
                 }
-                if shadow_changed {
-                    e.set_shadow(i, &ids, shadow)?;
-                }
-                if shine_changed != [false; 3] {
-                    e.set_shine(i, &shapes.iter().map(|f| (f.id, if shadow_changed { None } else { f.look.shadow })).collect::<Vec<_>>(), shine, shine_changed)?;
-                }
-                if let Some(t) = transparency {
-                    e.set_transparency(i, &ids, t)?;
-                }
-                if let Some(r) = corner {
-                    e.set_corner(i, &shapes.iter().map(|f| (f.id, f.bbox)).collect::<Vec<_>>(), r)?;
-                }
+                effects(e, i, &shapes)?;
                 let held = hold.map(|h| h.filter(|on| *on));
                 if held != [None; 2] {
                     e.set_lock(i, &ids, held[0], held[1])?;

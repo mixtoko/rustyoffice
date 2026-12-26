@@ -66,11 +66,14 @@ struct Base<'a> {
 }
 
 pub fn read(z: &mut Zip) -> Result<Pres, String> {
-    let (content, cut) = dom::read_whole(&z.read("content.xml").ok_or("falta content.xml")?)?;
-    let styles = z.read("styles.xml").and_then(|b| dom::read(&b).ok()).unwrap_or_default();
+    let (mut content, cut) = dom::read_whole(&z.read("content.xml").ok_or("falta content.xml")?)?;
+    let mut styles = z.read("styles.xml").and_then(|b| dom::read(&b).ok()).unwrap_or_default();
     let about = z.read("meta.xml");
     let meta = about.as_ref().and_then(|b| dom::read(b).ok());
     let settings = z.read("settings.xml").and_then(|b| dom::read(&b).ok());
+    let themes = themes(&styles);
+    settle_theme(&mut content, &themes);
+    settle_theme(&mut styles, &themes);
     let mut p = read_trees(&content, &styles, meta.as_ref(), z)?;
     p.about = about.map(|b| crate::text::properties::Data::of_meta(&b)).unwrap_or_default();
     if let Some(s) = settings {
@@ -89,6 +92,32 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
         p.warnings.insert(crate::macros::NOTICE.trim_end_matches('.').into());
     }
     Ok(p)
+}
+
+/// Different themes of a file that are looked at to know if a colour is of one.
+const MAX_THEMES: usize = 100;
+/// The colours of each master, without repeating them.
+pub(super) fn themes(styles: &El) -> Vec<[u32; 12]> {
+    let masters = styles.path(&["office:master-styles"]).into_iter().flat_map(|m| m.all_items("style:master-page"));
+    let mut themes: Vec<[u32; 12]> = masters.map(|m| {
+        let said = m.path(&["loext:theme", "loext:theme-colors"]).into_iter().flat_map(|c| c.all_items("loext:color"));
+        crate::theme_color::colors(said.filter_map(|x| Some((x.attr("loext:name")?, x.attr("loext:color")?))))
+    }).collect();
+    themes.sort_unstable();
+    themes.dedup();
+    // Every colour is looked for in all of them.
+    themes.truncate(MAX_THEMES);
+    if themes.is_empty() {
+        themes.push(ooxml::theme::Theme::default().colors);
+    }
+    themes
+}
+/// Leaves as of the theme only the colours that are seen as those of some master.
+pub(super) fn settle_theme(root: &mut El, themes: &[[u32; 12]]) {
+    let ok = |c| themes.iter().any(|t| crate::theme_color::is_seen(c, t));
+    for x in root.h.iter_mut().filter_map(|h| if let dom::Node::E(x) = h { Some(x) } else { None }).filter(|x| x.is("office:styles") || x.is("office:automatic-styles")) {
+        dom::only_theme(x, &ok);
+    }
 }
 
 /// The styles and definitions that the shapes use.
@@ -173,6 +202,8 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             root.all_items(part).for_each(|s| o.bullet_pictures(s, 0, &mut p));
         }
     }
+    let all: Vec<&El> = styles.all_items("office:styles").flat_map(|s| s.elems()).collect();
+    p.object_styles = super::object_styles::from_odf(all.into_iter(), &|n| o.common.get(&("graphic", n)).copied(), |e| o.shape(e, Scope::Styles, &mut p));
     // Masters.
     let master_pages: Vec<&El> = styles.path(&["office:master-styles"]).into_iter().flat_map(|m| m.all_items("style:master-page")).collect();
     let places = super::page_sizes::masters(styles, &master_pages);
@@ -219,9 +250,11 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         }
         let (master, size) = page_places.pages.get(i).copied().unwrap_or_default();
         let mut l = Slide { master, size, name: pg.attr("draw:name").filter(|n| !is_auto_name(n) && pg.attr("ro:title") != Some(n)).map(String::from), section: pg.attr("ro:section").map(|s| s.chars().take(200).collect()), show_master_shapes: true, ..Default::default() };
+        let mut morph = None;
         if let Some(e) = pg.attr("draw:style-name").and_then(|n| o.auto_c.get(&("drawing-page", n))) {
             let dp = e.child("style:drawing-page-properties");
             let a = |k: &str| dp.and_then(|d| d.attr(k));
+            morph = a("ro:morph").map(|by| ["byWord", "byChar"].into_iter().find(|b| *b == by).unwrap_or("byObject").to_string());
             l.hidden = matches!(a("presentation:visibility"), Some("hidden"));
             l.show_master_shapes = !matches!(a("presentation:background-objects-visible"), Some("false"));
             if a("presentation:background-visible") != Some("false") {
@@ -242,7 +275,10 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             if let Some(h) = dp.and_then(|d| d.child("presentation:sound")).and_then(|s| s.attr("xlink:href")) {
                 let name = super::media::file_name(h);
                 match internal_part(&super::media::unhref(h), &o.zip.borrow().names) {
-                    Some(x) => l.transition.get_or_insert_with(Default::default).sound = Some((p.sound(&x, &name), name)),
+                    Some(x) => {
+                        let t = l.transition.get_or_insert_with(Default::default);
+                        (t.sound, t.sound_loops) = (Some((p.sound(&x, &name), name)), a("ro:sound-loops") == Some("true"));
+                    }
                     None => _ = p.warnings.insert("los sonidos que están fuera del archivo no se convierten".into()),
                 }
             }
@@ -252,6 +288,9 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             }
             if a("ro:click") == Some("false") {
                 l.transition.get_or_insert_with(Transition::default).no_click = true;
+            }
+            if let Some(v) = a("ro:clicks") {
+                l.transition.get_or_insert_with(Transition::default).clicks = super::media::clicks_from_odp(v);
             }
             // Footer, date and number that the master shows on this slide.
             let master_def = p.masters.get(master).cloned().unwrap_or_default();
@@ -311,9 +350,12 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
                 t.dur_ms = f.attr("smil:dur").and_then(duration_ms).or(l.transition.as_ref().and_then(|x| x.dur_ms));
                 t.auto_ms = l.transition.as_ref().and_then(|x| x.auto_ms);
                 t.no_click = l.transition.as_ref().is_some_and(|x| x.no_click);
-                t.sound = l.transition.as_mut().and_then(|x| x.sound.take());
+                (t.sound, t.clicks) = l.transition.take().map(|x| (x.sound, x.clicks)).unwrap_or_default();
                 l.transition = Some(t);
             }
+        }
+        if let (Some(by), Some(t)) = (morph, l.transition.as_mut().filter(|t| t.name == "fade" && t.attrs.is_empty())) {
+            (t.name, t.attrs) = ("morph".into(), vec![("option".into(), by)]);
         }
         let master_def = p.masters.get(master).cloned().unwrap_or_default();
         let mut shapes = vec![];
@@ -363,7 +405,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     super::sections::read(pres_el, &names, &mut p.slides);
     p.show = super::show::from_odp(pres_el, &names, o.ours);
     // What the placeholders do not say is in the styles of their master, which take it from here.
-    p.lang = ["graphic", "presentation"].iter().filter_map(|k| o.default.get(k)?.child("style:text-properties")).find_map(|t| Lang::from_odf(t.attr("fo:language"), t.attr("fo:country")));
+    p.lang = ["graphic", "presentation"].iter().filter_map(|k| o.default.get(k)?.child("style:text-properties")).find_map(|t| Lang::from_odf(t.attr("fo:language"), t.attr("fo:country"), t.attr("style:rfc-language-tag")));
     super::language::settle(&mut p);
     super::auto_color::settle(&mut p, &mut |h| o.zip.borrow_mut().read(h));
     p.scale.unit = o.unit.get().unwrap_or_default();
@@ -492,11 +534,7 @@ fn pct(s: &str) -> Option<f32> {
 }
 
 pub fn color(s: &str) -> Option<u32> {
-    let h = s.trim().strip_prefix('#')?;
-    if h.len() != 6 {
-        return None;
-    }
-    u32::from_str_radix(h, 16).ok()
+    crate::theme_color::parse(s)
 }
 
 /// `PT3S`, `PT0.5S`, `1s`, `0.75s`, `PT1M2S`.
@@ -567,6 +605,24 @@ fn text_paragraphs<'e>(e: &'e El, o: &mut Vec<Option<&'e str>>, depth: usize) {
             "draw:text-box" | "text:list" | "text:list-item" | "text:list-header" => text_paragraphs(c, o, depth + 1),
             _ => {}
         }
+    }
+}
+
+/// What a `draw:stroke-dash` is, for a line of this width.
+pub(crate) fn dash_of<'a>(attr: &dyn Fn(&str) -> Option<&'a str>, width: Emu) -> DashStyle {
+    let n1 = attr("draw:dots1").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
+    let n2 = attr("draw:dots2").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
+    let len = |k: &str| attr(k).map(|v| pct(v).map(|p| p as f64 / 100. * width as f64).or(length(v).map(|m| m as f64)).unwrap_or(0.)).unwrap_or(0.);
+    // Those without a length are dots; how many go first does not matter.
+    let w = width.max(1) as f64;
+    let one = |n: u32, k: &str| (n > 0).then(|| (n, if attr(k).is_some() { len(k) / w } else { 1. }));
+    let v: Vec<(u32, f64)> = [one(n1, "draw:dots1-length"), one(n2, "draw:dots2-length")].into_iter().flatten().collect();
+    let long = v.iter().map(|x| x.1).fold(0., f64::max);
+    let dots = v.iter().find(|x| x.1 < long * 0.6).map_or(0, |x| x.0);
+    let gap = len("draw:distance") / w;
+    match ooxml::dash::own_of(long, gap).filter(|_| dots == 0) {
+        Some((a, b)) => DashStyle::Own(a, b),
+        None => nearest_dash(dots, long, gap),
     }
 }
 
@@ -726,18 +782,7 @@ impl<'a, 'b> Odp<'a, 'b> {
         let width = said.width.and_then(length).filter(|w| *w > 0).unwrap_or(9525).min(20 * 12_700 * 100);
         let dash = if stroke == "dash" {
             match said.dash.and_then(|n| self.objects.get(&("draw:stroke-dash", n))) {
-                Some(d) => {
-                    let n1 = d.attr("draw:dots1").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
-                    let n2 = d.attr("draw:dots2").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
-                    let len = |k: &str| d.attr(k).map(|v| pct(v).map(|p| p as f64 / 100. * width as f64).or(length(v).map(|m| m as f64)).unwrap_or(0.)).unwrap_or(0.);
-                    // Those without a length are dots; how many go first does not matter.
-                    let w = width.max(1) as f64;
-                    let one = |n: u32, k: &str| (n > 0).then(|| (n, if d.attr(k).is_some() { len(k) / w } else { 1. }));
-                    let v: Vec<(u32, f64)> = [one(n1, "draw:dots1-length"), one(n2, "draw:dots2-length")].into_iter().flatten().collect();
-                    let long = v.iter().map(|x| x.1).fold(0., f64::max);
-                    let dots = v.iter().find(|x| x.1 < long * 0.6).map_or(0, |x| x.0);
-                    nearest_dash(dots, long, len("draw:distance") / w)
-                }
+                Some(d) => dash_of(&|k| d.attr(k), width),
                 None => DashStyle::Dash,
             }
         } else {
@@ -877,8 +922,7 @@ impl<'a, 'b> Odp<'a, 'b> {
         let font = c.iter().filter_map(|e| e.child(t)).find_map(|p| p.attr("fo:font-family").map(unquote).or_else(|| p.attr("style:font-name").map(|n| self.fonts.get(n).cloned().unwrap_or_else(|| n.to_string())))).filter(|f| !f.is_empty());
         let alpha = a("loext:opacity").and_then(pct).map_or(1., |v| (v / 100.).clamp(0., 1.));
         // The nearest style that says something: a colour or the automatic one.
-        let says = |e: &&&El| e.child(t).is_some_and(|p| p.attr("fo:color").is_some() || p.attr("style:use-window-font-color").is_some());
-        let col = c.iter().find(says).and_then(|e| e.child(t)).filter(|p| p.attr("style:use-window-font-color") != Some("true"));
+        let col = c.iter().find(|e| says_color(e).is_some()).and_then(|e| e.child(t)).filter(|p| p.attr("style:use-window-font-color") != Some("true"));
         let col = col.and_then(|p| color(p.attr("fo:color")?)).map(|rgb| Color { rgb, alpha: if alpha == 0. { 1. } else { alpha }, auto: false });
         let mut c = Char {
             font,
@@ -913,7 +957,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             color: col,
             base: a("style:text-position").map(rise),
             link: None,
-            lang: Lang::from_odf(a("fo:language"), a("fo:country")),
+            lang: Lang::from_odf(a("fo:language"), a("fo:country"), a("style:rfc-language-tag")),
             outline: a("style:text-outline").map(|v| v == "true").filter(|v| *v),
             shadow: a("fo:text-shadow").map(|v| v != "none").filter(|v| *v),
             asian: None,
@@ -993,6 +1037,18 @@ impl<'a, 'b> Odp<'a, 'b> {
             }
         }
     }
+    /// The video or sound of a frame: LibreOffice puts a plugin in it, next to its picture.
+    fn film(&self, e: &El, p: &mut Pres) -> Option<Box<super::media::Clip>> {
+        let x = e.child("draw:plugin")?;
+        let part = |h: &str| internal_part(h, &self.zip.borrow().names);
+        let Some(c) = x.attr("xlink:href").and_then(part) else {
+            p.warnings.insert("los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija".into());
+            return None;
+        };
+        let middle = p.middle(&c);
+        let more = super::media::More::from_odp(x, &mut |h| part(h).filter(|h| h.to_ascii_lowercase().ends_with(".vtt")).map(|h| p.middle(&h)));
+        Some(Box::new(super::media::Clip { middle, video: super::media::is_video(&p.media[middle].ext), play: super::media::Play::from_odp(x), more }))
+    }
 
     fn shape(&self, e: &El, style_scope: Scope, p: &mut Pres) -> Option<Shape> {
         let class = e.attr("presentation:class").and_then(class_of);
@@ -1024,6 +1080,9 @@ impl<'a, 'b> Odp<'a, 'b> {
             f.extras.push((super::extras::DISPLAY.into(), k.into()));
         }
         labels(e, &mut f);
+        if family == "graphic" {
+            f.extras.extend(string.iter().find(|x| self.named(family, x)).and_then(|x| super::object_styles::of_shape(x)));
+        }
         // Unless a style says that it has none, a shape with a named style has a fill and a line.
         // Pictures, tables and other objects are left without them.
         let drawn = family == "graphic" && placeholder.is_none() && (&*e.n != "draw:frame" || e.child("draw:text-box").is_some());
@@ -1131,7 +1190,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     p.charts.push(c);
                     f.fill = None;
                     f.line = None;
-                } else if let Some(img) = image_of(e, &mut |h| self.zip.borrow_mut().read(h).is_some_and(|b| render::svg::readable(&b))) {
+                } else if let Some(img) = image_of(e, &mut |h| self.zip.borrow_mut().read(h).is_some_and(|b| render::svg::readable(&b))).filter(|i| e.child("draw:plugin").is_none() || i.attr("xlink:href").is_some_and(|h| internal_part(h, &self.zip.borrow().names).is_some())) {
                     let Some(h) = img.attr("xlink:href").and_then(|h| internal_part(h, &self.zip.borrow().names)) else {
                         p.warnings.insert("las imágenes enlazadas fuera del archivo no se convierten".into());
                         return None;
@@ -1151,11 +1210,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                         None if has_object => drop(p.warnings.insert("los objetos incrustados se convierten en imágenes".into())),
                         None => {}
                     }
-                    // A video or sound: LibreOffice's plugin next to its poster frame.
-                    if let Some((x, c)) = e.child("draw:plugin").and_then(|x| Some((x, internal_part(x.attr("xlink:href")?, &self.zip.borrow().names)?))) {
-                        let middle = p.middle(&c);
-                        f.clip = Some(super::media::Clip { middle, video: super::media::is_video(&p.media[middle].ext), play: super::media::Play::from_odp(x) });
-                    }
+                    f.clip = self.film(e, p);
                     if e.child("draw:image-map").is_some() {
                         let own = self.zip.borrow_mut().natural_size(&h).map(|(w, h)| (w as f64 / 12_700., h as f64 / 12_700.));
                         let (map, lost) = crate::image_map::of_slide(e, own);
@@ -1179,7 +1234,16 @@ impl<'a, 'b> Odp<'a, 'b> {
                     let h = self.zip.borrow_mut().of_object(&k, None);
                     f.kind = Kind::Image { middle: p.middle(&h), clip: [0.; 4] };
                     p.set_object(&mut f, o);
-                } else if e.child("draw:object").is_some() || e.child("draw:object-ole").is_some() || e.child("draw:plugin").is_some() {
+                } else if e.child("draw:plugin").is_some() && !has_object {
+                    // One that comes without its frame, or whose frame is not there, is seen as a card.
+                    f.clip = self.film(e, p);
+                    let video = f.clip.as_ref().is_none_or(|c| c.video);
+                    let (name, png) = super::media::card(f.bbox.w, f.bbox.h, video);
+                    let h = self.zip.borrow_mut().drawn_once(&name, png)?;
+                    f.kind = Kind::Image { middle: p.middle(&h), clip: [0.; 4] };
+                    // LibreOffice draws neither for them, though their style may say so.
+                    (f.fill, f.line) = (None, None);
+                } else if e.child("draw:object").is_some() || e.child("draw:object-ole").is_some() {
                     p.warnings.insert("los objetos y vídeos sin imagen de muestra no se convierten".into());
                     return None;
                 } else if placeholder.is_some() {
@@ -1213,6 +1277,14 @@ impl<'a, 'b> Odp<'a, 'b> {
                     f.bbox.fh ^= h;
                     f.bbox.fv ^= v;
                     f.bbox.rot = super::groups::mirrored_turn(f.bbox.rot, h != v);
+                }
+                if e.attr("ro:picture") == Some("true") {
+                    if let (Kind::Geom { prst, aj }, Some(Fill::Image { middle, tile: None, alpha })) = (&f.kind, &f.fill) {
+                        f.look.outline = (prst != "rect").then(|| (prst.clone(), aj.clone()));
+                        f.look.seen.alpha = *alpha;
+                        f.kind = Kind::Image { middle: *middle, clip: [0.; 4] };
+                        f.fill = None;
+                    }
                 }
             }
             "draw:rect" | "draw:caption" => {
@@ -1255,7 +1327,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     f.extras.extend(super::measured::from_odf(|k| prop(&custom, "style:graphic-properties", k), &look).map(|v| (super::extras::MEASURED.into(), v)));
                     f.extras.push(("measure".into(), look));
                     let said = self.paragraphs(e, &base);
-                    let line = f.line.as_ref().and_then(|l| l.color.as_ref()).map_or(0, |c| c.rgb);
+                    let line = f.line.as_ref().and_then(|l| l.color.as_ref()).map_or(0, |c| c.rgb & 0xFF_FFFF);
                     f.extras.extend(said.iter().flat_map(|p| &p.runs).find_map(|r| if let Run::Text(_, c) = r { Some(c) } else { None }).and_then(|c| super::measured::letters_from_odf(c, line)).map(|v| (super::extras::FIGURES.into(), v)));
                 } else {
                     with_text(&mut f, e);
@@ -1389,6 +1461,9 @@ impl<'a, 'b> Odp<'a, 'b> {
             } else if placeholder.is_some() && t.paragraphs.iter().all(|p| p.text().is_empty()) && e.attr("presentation:placeholder") == Some("true") {
                 f.empty = true;
             }
+        }
+        if f.text.is_some() && prop(&base.string, "style:paragraph-properties", "style:font-independent-line-spacing") == Some("true") {
+            f.extras.push((super::extras::EVEN.into(), "1".into()));
         }
         if drawn && matches!(&f.kind, Kind::Geom { .. } | Kind::Custom(_)) {
             let path = matches!(&*e.n, "draw:polygon" | "draw:polyline" | "draw:path");
@@ -1618,8 +1693,13 @@ impl<'a, 'b> Odp<'a, 'b> {
                 }
                 Node::E(x) => match &*x.n {
                     "text:span" => {
-                        let mut l = self.letter(&self.string("text", x.attr("text:style-name"), style_scope, true));
+                        let own = self.string("text", x.attr("text:style-name"), style_scope, true);
+                        let mut l = self.letter(&own);
                         l.overlay(letter);
+                        // The automatic one, over a paragraph with a colour.
+                        if own.iter().find_map(|e| says_color(e)) == Some(true) {
+                            l.color = None;
+                        }
                         if let Some(e) = super::equations::of_span(x) {
                             o.push(Run::Equation(Box::new(e), con(&l)));
                             *space = false;
@@ -1690,6 +1770,13 @@ impl<'a, 'b> Odp<'a, 'b> {
     }
 }
 
+/// If a style says the colour of the letters, and whether it is the automatic one.
+fn says_color(e: &El) -> Option<bool> {
+    let p = e.child("style:text-properties")?;
+    let auto = p.attr("style:use-window-font-color");
+    (auto.is_some() || p.attr("fo:color").is_some()).then_some(auto == Some("true"))
+}
+
 fn set(o: &mut Vec<Run>, s: String, l: Char) {
     if s.is_empty() {
         return;
@@ -1704,7 +1791,7 @@ fn set(o: &mut Vec<Run>, s: String, l: Char) {
 }
 
 /// `_20_` and friends in style names.
-fn decode(n: &str) -> String {
+pub(super) fn decode(n: &str) -> String {
     let mut o = String::new();
     let mut r = n;
     while let Some(i) = r.find('_') {

@@ -2,7 +2,7 @@
 use super::super::dialog::{self as shared, Control};
 use super::*;
 
-pub(super) enum Value {
+pub(in crate::ui) enum Value {
     Text(TextField),
     /// A length: how it was shown and the exact one, in points (none if it was empty).
     Length(TextField, String, Option<f32>),
@@ -21,7 +21,7 @@ pub(super) fn length(points: impl Into<Option<f32>>) -> Value {
     Value::Length(TextField::new(&s), s, was)
 }
 /// A long list: each line with its number, and what is typed to find one.
-pub(super) struct Listing {
+pub(in crate::ui) struct Listing {
     pub filter: TextField,
     pub items: Vec<(u32, String)>,
     /// Among those shown.
@@ -47,7 +47,7 @@ impl Listing {
 }
 const LIST_ROWS: usize = 9;
 /// What the dialog is for.
-pub(super) enum Target {
+pub(in crate::ui) enum Target {
     NewStyle,
     /// A text to mark in the whole document.
     Redact,
@@ -71,9 +71,13 @@ pub(super) enum Target {
     PageBorders(Box<document::Borders>),
     Watermark,
     DropCap,
+    /// Whether there was one.
+    Ruby(bool),
     LineNumbering,
     /// Where the word is, and the synonyms offered.
     Thesaurus(document::edit::Selection, Vec<String>),
+    /// The same for a word of a slide or its notes.
+    SlideThesaurus(crate::ui::spelling::Place, String, Vec<String>),
     PictureWatermark,
     /// What was selected, to mark it everywhere.
     IndexEntry(String),
@@ -122,7 +126,7 @@ pub(super) enum Target {
     /// The source being changed (none if it is new), the others, and whether to cite it.
     Source(Box<Option<document::edit::Source>>, Vec<document::edit::Source>, bool),
 }
-pub(super) struct Dialog {
+pub(in crate::ui) struct Dialog {
     pub title: String,
     pub fields: Vec<(String, Value)>,
     pub focus: usize,
@@ -149,7 +153,7 @@ pub(super) struct Dialog {
 }
 /// A line of the form: the name of a group or some fields.
 #[derive(Clone, Copy)]
-pub(super) enum Line {
+pub(in crate::ui) enum Line {
     Group(&'static str),
     Of(&'static [usize]),
 }
@@ -236,7 +240,7 @@ impl Dialog {
     /// writes nothing, since what it shows may be less than what there is.
     fn is_untouched(&self) -> bool {
         use Target::*;
-        let shows = matches!(self.para, Page(_) | PageBorders(_) | FramePosition(_) | Size(..) | Clip(..) | Border(..) | Fill(_) | AltText(_) | ObjectLink(_) | Columns(..));
+        let shows = matches!(self.para, Page(_) | PageBorders(_) | FramePosition(_) | TableProps | Size(..) | Clip(..) | Border(..) | Fill(_) | AltText(_) | ObjectLink(_) | Columns(..));
         shows && !self.new && (0..self.fields.len()).all(|i| self.is_same(i))
     }
     /// What is typed in it, for the recovery copy of a tab.
@@ -455,6 +459,9 @@ impl App {
                         return None;
                     }
                 }
+                if shared::numbers::way(k, m).is_some_and(|n| self.step_form(n)) {
+                    return None;
+                }
                 let d = self.writer_layout.dialog.as_mut()?;
                 match d.fields.get_mut(i).map(|c| &mut c.1) {
                     Some(Value::Color(_)) if matches!(k, Key::Down | Key::Char(' ')) => self.pick_in_form(i as u8),
@@ -490,11 +497,33 @@ impl App {
         self.form_changed();
         None
     }
+    /// The number in the field with the keyboard, `n` steps further. Whether there was one.
+    fn step_form(&mut self, n: i64) -> bool {
+        let Some(d) = &mut self.writer_layout.dialog else { return false };
+        let (Some((_, Value::Text(c) | Value::Length(c, ..))), Some(s)) = (d.fields.get_mut(d.focus), &d.shown) else { return false };
+        // From what it says now, also between two frames.
+        let Some(s) = s.number_after(d.focus as u8, &c.text, n) else { return false };
+        *c = TextField::new(&s);
+        c.all();
+        self.form_changed();
+        true
+    }
+    /// The wheel over the field with the keyboard. Whether it was there and is a number.
+    pub(super) fn form_wheel(&mut self, dy: f64) -> bool {
+        let mouse = self.mouse;
+        let Some(d) = &self.writer_layout.dialog else { return false };
+        let Some(id) = d.shown.as_ref().filter(|_| self.wheel.moved_at != Some(mouse)).and_then(|s| s.number_under(mouse)).filter(|id| *id as usize == d.focus) else { return false };
+        let n = self.wheel.rows(("number", id as usize), dy, 1);
+        if n != 0 {
+            self.step_form(-n);
+        }
+        true
+    }
     pub(in crate::ui) fn paint_layout_dialog(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let Some(mut d) = self.writer_layout.dialog.take() else { return };
         let mut shown = d.shown.take().unwrap_or_else(|| Box::new(shared::Dialog::new(d.tab, Box::new(Frame(String::new(), 0., "")), vec![], 0)));
         let rows = d.rows(aw);
-        shown.show(Box::new(Frame(d.title.clone(), if d.sketch { 700. } else { 460. }, "Aceptar")), d.focus as u8, d.error.clone());
+        shown.show(Box::new(Frame(d.title.clone(), if d.sketch { 700. } else if d.lines.iter().any(|l| matches!(l, Line::Of(v) if v.len() > 1)) { 580. } else { 460. }, "Aceptar")), d.focus as u8, d.error.clone());
         for (i, (_, v)) in d.fields.iter().enumerate() {
             match v {
                 Value::Text(c) | Value::Lines(c) | Value::Length(c, ..) => drop(shown.fields.insert(i as u8, c.clone())),
@@ -569,7 +598,7 @@ impl App {
         true
     }
     /// What depends on something else in the form follows it.
-    fn form_changed(&mut self) {
+    pub(super) fn form_changed(&mut self) {
         self.refresh_reference_dialog();
         self.refresh_page_dialog();
         self.refresh_object_dialog();
@@ -621,7 +650,7 @@ impl App {
             Target::Contents(..) => self.accept_contents(&d),
             Target::Sources(..) => self.accept_sources(&d),
             Target::Source(..) => self.accept_source(&d),
-            Target::DropCap | Target::LineNumbering | Target::Thesaurus(..) | Target::PictureWatermark => self.accept_typography(&d),
+            Target::DropCap | Target::Ruby(_) | Target::LineNumbering | Target::Thesaurus(..) | Target::SlideThesaurus(..) | Target::PictureWatermark => self.accept_typography(&d),
             _ => self.accept_object(&d),
         };
         if let Err(e) = r {

@@ -1,7 +1,8 @@
 //! Word styles: inheritance and application of properties.
 use ooxml::light_sort::LightSort as _;
 use crate::*;
-use ooxml::theme::{hex, mix, Theme};
+use ooxml::theme::{hex, Theme};
+pub(crate) use ooxml::theme::picked::vary;
 use ooxml::xml::Node;
 use std::collections::HashMap;
 
@@ -37,25 +38,10 @@ pub fn shadow(n: &Node, t: &Theme) -> Option<Color> {
             .or_else(|| n.attr(dir).and_then(hex))
     };
     let background = con("themeFill", "fill", "themeFillTint", "themeFillShade");
-    match n.attr("val") {
-        Some("solid") => con("themeColor", "color", "themeTint", "themeShade").or(Some(0)),
-        Some(p) if p.starts_with("pct") => {
-            let k = p[3..].parse::<f64>().unwrap_or(0.) / 100.;
-            Some(mix(background.unwrap_or(0xFFFFFF), n.attr("color").and_then(hex).unwrap_or(0), k))
-        }
-        _ => background,
+    match n.attr("val").and_then(ooxml::shade::ink) {
+        Some(k) => Some(ooxml::shade::blend(k, con("themeColor", "color", "themeTint", "themeShade"), background)),
+        None => background,
     }
-}
-
-pub(crate) fn vary(c: Color, tint_amount: Option<&str>, shadow: Option<&str>) -> Color {
-    let k = |s: &str| u8::from_str_radix(s, 16).ok().map(|v| v as f64 / 255.);
-    if let Some(k) = tint_amount.and_then(k) {
-        return mix(0xFFFFFF, c, k);
-    }
-    if let Some(k) = shadow.and_then(k) {
-        return mix(0, c, k);
-    }
-    c
 }
 
 pub fn color(n: &Node, t: &Theme) -> Option<Color> {
@@ -94,9 +80,30 @@ pub fn align(v: &str) -> Align {
     match v {
         "center" => Align::Center,
         "right" | "end" => Align::Right,
-        "both" | "distribute" | "thaiDistribute" => Align::Justified,
+        "both" | "lowKashida" | "mediumKashida" | "highKashida" => Align::Justified,
+        "distribute" => Align::JustifiedAll,
+        "thaiDistribute" => Align::Justified,
         _ => Align::Left,
     }
+}
+
+/// Elements of a style that count: those of Word have a few hundreds at most, and all of them are gone over
+/// for each paragraph and each table that has it.
+const MOST: usize = 2_000;
+fn within_reason(n: &Node) -> Node {
+    fn cut(n: &mut Node, left: &mut usize) {
+        n.children.truncate(*left);
+        *left -= n.children.len();
+        n.children.iter_mut().for_each(|c| cut(c, left));
+    }
+    fn count(n: &Node) -> usize {
+        n.children.iter().map(|c| 1 + count(c)).sum()
+    }
+    let mut o = n.clone();
+    if count(n) > MOST {
+        cut(&mut o, &mut { MOST });
+    }
+    o
 }
 
 impl Styles {
@@ -112,8 +119,8 @@ impl Styles {
         };
         let Some(n) = n else { return e };
         let d = n.child("docDefaults");
-        e.def_r = d.and_then(|d| d.path(&["rPrDefault", "rPr"])).cloned();
-        e.def_p = d.and_then(|d| d.path(&["pPrDefault", "pPr"])).cloned();
+        e.def_r = d.and_then(|d| d.path(&["rPrDefault", "rPr"])).map(within_reason);
+        e.def_p = d.and_then(|d| d.path(&["pPrDefault", "pPr"])).map(within_reason);
         for s in n.all_items("style") {
             let Some(id) = s.attr("styleId") else { continue };
             if matches!(s.attr("default"), Some("1" | "true")) {
@@ -123,7 +130,7 @@ impl Styles {
                     _ => {}
                 }
             }
-            e.nodes.insert(id.into(), s.clone());
+            e.nodes.insert(id.into(), within_reason(s));
         }
         e
     }
@@ -230,7 +237,7 @@ impl Styles {
                         .or_else(|| from_theme("hAnsiTheme"))
                         .or_else(|| x.attr("hAnsi").map(Into::into));
                     if let Some(f) = f.filter(|f| !f.is_empty()) {
-                        c.font = f.into();
+                        crate::letters::font(c, &f);
                     }
                     if let Some(f) = x.attr("cs").filter(|f| !f.is_empty()) {
                         c.cs_font = Some(f.into());
@@ -262,6 +269,8 @@ impl Styles {
                 "emboss" if c.fx.relief > 0 => c.fx.relief = 0,
                 "imprint" if c.fx.relief < 0 => c.fx.relief = 0,
                 "w" => c.fx.stretch = x.attr("val").and_then(|v| v.trim_end_matches('%').parse::<f32>().ok()).filter(|v| *v > 0.).map_or(100, |v| (v.round() as u16).clamp(*STRETCHES.start(), *STRETCHES.end())),
+                "bdr" => c.fx.border = side(Some(x), &self.theme).flatten(),
+                "em" => c.fx.emphasis = v.and_then(|v| crate::Emphasis::ALL.iter().find(|e| e.0 == v)).map_or_else(Default::default, |e| e.1),
                 "vanish" => c.hidden = x.active(),
                 // After `noProof` in the same rPr comes `lang`, which does not cancel it.
                 "noProof" if x.active() => c.lang = crate::lang::NO_PROOFING,
@@ -311,7 +320,7 @@ impl Styles {
                 "position" => c.raise = x.num::<f32>("val").filter(|t| t.is_finite()).unwrap_or(0.).clamp(-200., 200.) / 2.,
                 "kern" => c.kern = x.num::<f32>("val").filter(|t| t.is_finite()).unwrap_or(0.).clamp(0., 3276.) / 2.,
                 "spacing" => c.char_spacing = twips(x, "val").unwrap_or(0.).clamp(-20., 100.),
-                _ => {}
+                n => crate::letters::apply(c, n, x),
             }
         }
     }
@@ -320,7 +329,13 @@ impl Styles {
         for x in &n.children {
             let v = x.attr("val");
             match &*x.name {
-                "jc" => p.align = align(v.unwrap_or("")),
+                "jc" => {
+                    p.align = align(v.unwrap_or(""));
+                    // Word has no word for it.
+                    if p.align == Align::Justified && x.attr("last") == Some("center") {
+                        p.align = Align::JustifiedCenter;
+                    }
+                }
                 "ind" => {
                     if let Some(i) = twips(x, "left").or(twips(x, "start")) {
                         p.left = i;
@@ -371,8 +386,17 @@ impl Styles {
                 }
                 "suppressAutoHyphens" => p.no_hyphenation = x.active(),
                 "suppressLineNumbers" => p.no_line_numbers = x.active(),
+                "snapToGrid" => p.no_grid = !x.active(),
+                "spaces" => {
+                    let n = |k: &str, was: u16| x.num::<u16>(k).filter(|v| (1..=1000).contains(v)).unwrap_or(was);
+                    let was = p.word_spaces.unwrap_or_default();
+                    p.word_spaces = Some(crate::WordSpaces { min: n("min", was.min), wanted: n("wanted", was.wanted), max: n("max", was.max) });
+                }
                 "bidi" => p.rtl = x.active(),
-                "shd" => p.background = shadow(x, &self.theme),
+                "shd" => {
+                    p.background = shadow(x, &self.theme);
+                    p.gradient = x.attr("gradient").filter(|_| p.background.is_some()).and_then(ooxml::shade::Gradient::from_word).map(Arc::new);
+                }
                 "pBdr" => {
                     for (i, k) in ["top", "right", "bottom", "left"].iter().enumerate() {
                         if let Some(l) = side(x.child(k), &self.theme) {
@@ -436,6 +460,7 @@ fn line_kind(v: Option<&str>) -> Option<Underline> {
     match v {
         None | Some("none") => None,
         Some("double") => Some(Underline::Double),
+        Some("words") => Some(Underline::Words),
         Some("thick") => Some(Underline::Thick),
         Some(s) if s.starts_with("dotted") => Some(Underline::Points),
         Some(s) if s.to_ascii_lowercase().contains("dash") || s.starts_with("dot") => Some(Underline::Dashed),

@@ -1,5 +1,6 @@
 //! Text of the slides to the clipboard and from it with what the other programs say of it too:
 //! bold and the like, colours, links, bullets and their levels.
+use ooxml::light_sort::LightSort as _;
 use super::super::prose::{equations, page, read_prose, to_write};
 use super::*;
 use crate::clip::{self, Ready, Source};
@@ -18,7 +19,7 @@ impl App {
             let at = BodyPos { p: h.para, i: h.begin };
             Some((at, document::html::maths::write(&e.equation_at(i, body, at)?)))
         }).collect::<Vec<_>>()).unwrap_or_default();
-        equations.sort_by_key(|e| (e.0.p, e.0.i));
+        equations.light_sort_by_key(|e| (e.0.p, e.0.i));
         let html = page(&t, &lines, &own, &equations, from, until);
         self.offer(Ready(clip::HTML, Arc::new(html.into_bytes())));
     }
@@ -26,7 +27,7 @@ impl App {
     /// or if the page and the text do not say the same: then it goes as text.
     pub(in crate::ui) fn paste_prose(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
         let Some(text) = text else { return false };
-        if self.values_only || !self.nothing_over() || self.focus.is_some() || !c.has(clip::HTML) || !self.can_edit() {
+        if self.values_only || self.takes_look_here() || !self.nothing_over() || self.focus.is_some() || !c.has(clip::HTML) || !self.can_edit() {
             return false;
         }
         // What was copied here goes its own way, which keeps everything.
@@ -39,6 +40,7 @@ impl App {
             return false;
         }
         let Some(v) = read_prose(text, c) else { return false };
+        self.pasting.took = Some(crate::ui::paste_look::Took::Fixed);
         if self.slides().is_some_and(|v| v.text.is_none()) {
             self.impress_op(Op::TextBox);
         }

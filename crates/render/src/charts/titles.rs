@@ -47,8 +47,12 @@ pub struct TitleAt {
 }
 
 /// All those a chart of that size shows, where a point measures `unit`.
-pub fn titles(g: &Chart, (w, h): (f32, f32), unit: f32, f: &mut Fonts) -> Vec<TitleAt> {
-    super::make(g, [0., 0., w, h], unit, f).1
+pub fn titles(g: &Chart, size: (f32, f32), unit: f32, f: &mut Fonts) -> Vec<TitleAt> {
+    titles_under(g, size, unit, 0., f)
+}
+/// The same, with that room at the top, as `draw_under`.
+pub fn titles_under(g: &Chart, (w, h): (f32, f32), unit: f32, room: f32, f: &mut Fonts) -> Vec<TitleAt> {
+    super::make(g, [0., 0., w, h], unit, room, false, f).titles
 }
 
 impl D<'_> {
