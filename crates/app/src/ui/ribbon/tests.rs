@@ -31,9 +31,13 @@ fn each(k: Kind, f: &mut dyn FnMut(&'static str, Result<Action, &'static str>, &
                     Item::Two(a, b) => {
                         for m in a.iter().chain(b) {
                             match *m {
-                                Mini::Icon(_, a) | Mini::Letter(a) | Mini::Combo(_, a) => said(Ok(a), ""),
+                                Mini::Icon(_, a) | Mini::Letter(a) | Mini::Combo(_, a) | Mini::Spare(_, a) => said(Ok(a), ""),
                                 Mini::Named(_, s, a) => said(Ok(a), s),
                                 Mini::List(_, s, v) => entries(v, &mut |r| said(r, s)),
+                                Mini::Both(_, a, v) => {
+                                    said(Ok(a), "");
+                                    entries(v, &mut |r| said(r, ""));
+                                }
                                 Mini::Gap | Mini::Measure(..) => {}
                                 Mini::Value(_, s, a) => said(Ok(a), s),
                             }

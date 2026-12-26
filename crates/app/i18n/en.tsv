@@ -498,7 +498,7 @@ este objeto no se puede cambiar	this object cannot be changed
 no se encuentra el dibujo	the drawing cannot be found
 # Paste Special
 Dividir	Divide
-Fórmulas, sin formatos	Formulas, without formats
+Fórmulas, sin formatos	Formulas Without Formats
 Lo cortado solo se pega entero: cópialo para el pegado especial	Cut cells can only be pasted whole: copy them to use Paste Special
 Multiplicar	Multiply
 Ninguna	None
@@ -506,11 +506,11 @@ Operación	Operation
 Pegado especial	Paste Special
 Restar	Subtract
 Saltar las celdas vacías	Skip empty cells
-Solo formatos	Formats only
-Solo valores	Values only
+Solo formatos	Formats Only
+Solo valores	Values Only
 Sumar	Add
 Trasponer	Transpose
-Valores y formatos	Values and formats
+Valores y formatos	Values and Formats
 # Validity
 Advertencia	Warning
 Avisar al escribir un valor que no vale	Show error message when invalid values are entered
@@ -3363,7 +3363,7 @@ Desinflado e inflado	Deflate and inflate
 Doble onda	Double wave
 Fuga a la derecha	Fade right
 Galón	Chevron
-Inclinado hacia arriba	Slant up
+Inclinado hacia arriba	Slant Up
 Inflado	Inflate
 Lata	Can
 Octógono	Octagon
@@ -6115,3 +6115,44 @@ Sin resaltado	No Highlight
 Sonido…	Sound…
 Turquesa	Turquoise
 Usar los tiempos	Use Timings
+Estilo millares	Comma Style
+Más formatos de número…	More Number Formats…
+Al combinarlas queda una sola celda en cada fila.	Merging them leaves a single cell in each row.
+Borde exterior grueso	Thick Outside Borders
+Borde inferior doble	Bottom Double Border
+Borde superior e inferior	Top and Bottom Border
+No hay celdas combinadas en la selección	There are no merged cells in the selection
+No hay hipervínculos en la selección	There are no hyperlinks in the selection
+Borrar el filtro de esta columna	Clear the filter of this column
+Borrar el filtro de «{}»	Clear Filter From “{}”
+Filtros de texto	Text Filters
+Antes de…	Before…
+Contiene…	Contains…
+Después de…	After…
+Empieza por…	Begins With…
+Es igual a…	Equals…
+Los mayores…	Top 10…
+Mayor o igual que…	Greater Than Or Equal To…
+Menor o igual que…	Less Than Or Equal To…
+No contiene…	Does Not Contain…
+No es igual a…	Does Not Equal…
+Termina en…	Ends With…
+Copia antes unas celdas de este libro	Copy some cells of this workbook first
+Pegar vínculo	Paste Link
+Borrar comentarios y notas	Clear Comments and Notes
+Borrar todo	Clear All
+Combinar cada fila	Merge Across
+Combinar sin centrar	Merge Without Centering
+Girar el texto hacia abajo	Rotate Text Down
+Girar el texto hacia arriba	Rotate Text Up
+Inclinado hacia abajo	Slant Down
+Letras una debajo de otra	Vertical Text
+Orientación del texto	Text Orientation
+Pegar solo	Paste Only
+Quitar hipervínculos	Remove Hyperlinks
+Texto horizontal	Horizontal Text
+Avanzadas	Advanced
+Borrar el filtro	Clear Filter
+Volver a aplicar	Reapply
+Científico  1,23E+03	Scientific  1.23E+03
+Fracción  1/2	Fraction  1/2

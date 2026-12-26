@@ -1,10 +1,13 @@
 Calc >Datos/Agrupar y esquema
 Calc >Datos/Tabla dinámica
 Calc >Editar/Control de cambios
+Calc >Editar/Pegar solo
 Calc >Formato/Alinear
 Calc >Formato/Columnas
+Calc >Formato/Combinar celdas
 Calc >Formato/Filas
 Calc >Formato/Organizar
+Calc >Formato/Orientación del texto
 Calc >Formato/Texto
 Calc >Herramientas/Idioma
 Calc >Hoja/Columnas
@@ -53,6 +56,7 @@ Calc Data(RemoveOutline)
 Calc Data(RemovePivot)
 Calc Data(Statistics)
 Calc Data(Subtotals)
+Calc Data(Tool(AllRows))
 Calc Data(Tool(Autoformat))
 Calc Data(Tool(BreakView))
 Calc Data(Tool(ClearTraces))
@@ -79,6 +83,7 @@ Calc Data(Tool(Objects(Order(Front))))
 Calc Data(Tool(Objects(Place)))
 Calc Data(Tool(Objects(Ungroup)))
 Calc Data(Tool(PageView))
+Calc Data(Tool(Reapply))
 Calc Data(Tool(SlicerSettings))
 Calc Data(Tool(Slicers))
 Calc Data(Tool(Table(0)))
@@ -133,6 +138,18 @@ Calc Dialog(Calc(More(FlashFill)))
 Calc Dialog(Calc(More(FromFile)))
 Calc Dialog(Calc(More(Invalid)))
 Calc Dialog(Calc(More(Names)))
+Calc Dialog(Calc(More(Quick(ClearAll))))
+Calc Dialog(Calc(More(Quick(ClearLinks))))
+Calc Dialog(Calc(More(Quick(ClearNotes))))
+Calc Dialog(Calc(More(Quick(Merge { rows: false }))))
+Calc Dialog(Calc(More(Quick(Merge { rows: true }))))
+Calc Dialog(Calc(More(Quick(Turn(-45)))))
+Calc Dialog(Calc(More(Quick(Turn(-90)))))
+Calc Dialog(Calc(More(Quick(Turn(0)))))
+Calc Dialog(Calc(More(Quick(Turn(255)))))
+Calc Dialog(Calc(More(Quick(Turn(45)))))
+Calc Dialog(Calc(More(Quick(Turn(90)))))
+Calc Dialog(Calc(More(Quick(Unmerge))))
 Calc Dialog(Calc(More(Random)))
 Calc Dialog(Calc(More(Show(Gridlines))))
 Calc Dialog(Calc(More(Show(Headers))))
@@ -182,6 +199,7 @@ Calc ExportPdf
 Calc Filter
 Calc Find
 Calc FontsMenu
+Calc Format(1)
 Calc Format(3)
 Calc Format(5)
 Calc FormatMenu
@@ -191,6 +209,12 @@ Calc HAlign(1)
 Calc HAlign(2)
 Calc HAlign(3)
 Calc Habit(DuplicateSheet)
+Calc Habit(PasteOnly(0))
+Calc Habit(PasteOnly(1))
+Calc Habit(PasteOnly(2))
+Calc Habit(PasteOnly(3))
+Calc Habit(PasteOnly(4))
+Calc Habit(PasteOnly(5))
 Calc Help(About)
 Calc Help(Guide)
 Calc Herr(Properties)
@@ -201,6 +225,8 @@ Calc Hide(true, false)
 Calc Hide(true, true)
 Calc Image
 Calc Impress(Extra(Obj(Paragraph)))
+Calc Indent(-1)
+Calc Indent(1)
 Calc Italic
 Calc Keys(Change)
 Calc Keys(Help)

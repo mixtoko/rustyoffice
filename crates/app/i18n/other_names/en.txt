@@ -39,6 +39,12 @@ Help(About)	version; product information
 Dialog(Open(Picture))	insert picture; picture from file
 Signing(ExportSigned)	digital signature; sign document; certificate
 =calc
+Dialog(Calc(More(Quick(Merge { rows: true }))))	merge across; merge rows
+Habit(PasteOnly(0))	paste values; paste without formulas; values and number
+Indent(1)	increase indent; indent
+Indent(-1)	decrease indent; outdent
+Dialog(Calc(More(Quick(Turn(45)))))	angle counterclockwise; diagonal text
+Data(Tool(AllRows))	clear filter; show all; reset filter
 Freeze	freeze panes; lock rows
 Dialog(Calc(Cells(FreezeFirst(true))))	freeze top row; keep headers in view
 Merge	merge and center; merge cells; unmerge cells; split cells; join cells

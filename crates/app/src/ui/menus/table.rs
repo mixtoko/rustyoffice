@@ -5,6 +5,7 @@ use super::*;
 use crate::ui::calc_cells::CellsOp;
 use crate::ui::calc_changes::Op as Tr;
 use crate::ui::calc_more::More;
+use crate::ui::calc_quick::Quick;
 use crate::ui::common::Op as Common;
 use crate::ui::data::DataAction as Da;
 use crate::ui::data_tools::{Group, Tool as Dt};
@@ -308,12 +309,21 @@ const EDIT_WRITER: &[Row] = &[
     Sub("Comentarios", &[Do("Nuevo comentario…", wr(Wr::Comment)), Rest], REVIEW),
 ];
 const REVIEW: &[Source] = &[Menu(wr(Wr::ReviewMenu))];
+/// One of the parts of what was copied, as `habits` has them.
+const fn pastes(i: u8) -> Action {
+    crate::ui::habits::habit(crate::ui::habits::Habit::PasteOnly(i))
+}
+const fn quick(q: Quick) -> Action {
+    more(More::Quick(q))
+}
 const EDIT_CALC: &[Row] = &[
     UNDO, REDO, REPEAT, Line,
-    CUT, COPY, PASTE, PASTE_SOURCE, PASTE_HERE, Always("Pegado especial…", "Ctrl+Mayús+V", Action::PasteValues), Line,
+    CUT, COPY, PASTE, PASTE_SOURCE, PASTE_HERE,
+    Sub("Pegar solo", &[Always("Solo valores", "", pastes(0)), Always("Valores y formatos", "", pastes(1)), Always("Fórmulas, sin formatos", "", pastes(2)), Always("Solo formatos", "", pastes(3)), Always("Trasponer", "", pastes(4)), Always("Pegar vínculo", "", pastes(5))], &[]),
+    Always("Pegado especial…", "Ctrl+Mayús+V", Action::PasteValues), Line,
     ALL, Line,
     FIND, REPLACE, Always("Ir a celdas especiales…", "", more(More::Special)), Line,
-    Always("Borrar contenido", "Supr", Action::Backspace), Always("Borrar parte del contenido…", "", more(More::Clear)), Always("Convertir fórmulas en valores", "", more(More::ToValues)), Line,
+    Always("Borrar contenido", "Supr", Action::Backspace), Always("Borrar todo", "", quick(Quick::ClearAll)), Always("Borrar comentarios y notas", "", quick(Quick::ClearNotes)), Always("Quitar hipervínculos", "", quick(Quick::ClearLinks)), Always("Borrar parte del contenido…", "", more(More::Clear)), Always("Convertir fórmulas en valores", "", more(More::ToValues)), Line,
     Sub("Control de cambios", &[
         Do("Registrar cambios", tr(Tr::Record)), Do("Ver los cambios", tr(Tr::Show)), Do("Lista de cambios", tr(Tr::List)), Line,
         Do("Aceptar este cambio", tr(Tr::Here(true))), Do("Rechazar este cambio", tr(Tr::Here(false))), Line,
@@ -487,10 +497,15 @@ const FORMAT_CALC: &[Row] = &[
         FONT, SIZE, BIGGER, SMALLER, TEXT_COLOR, Line,
         Always("minúsculas", "", more(More::Case(LetterCase::Lower))), Always("MAYÚSCULAS", "", more(More::Case(LetterCase::Upper))), Always("Tipo oración", "", more(More::Case(LetterCase::Sentence))), Always("Poner En Mayúsculas Cada Palabra", "", more(More::Case(LetterCase::Title))), Always("iNVERTIR mAYÚSCULAS y minúsculas", "", more(More::Case(LetterCase::Toggle))),
     ], &[]),
-    Sub("Alinear", &[LEFT, CENTER, RIGHT, JUSTIFY, Line, Always("Alinear arriba", "", Action::VAlign(0)), Always("Centrar en vertical", "", Action::VAlign(1)), Always("Alinear abajo", "", Action::VAlign(2)), Line, Always("Ajustar el texto a la celda", "", Action::WrapText)], &[]),
+    Sub("Alinear", &[LEFT, CENTER, RIGHT, JUSTIFY, Line, Always("Alinear arriba", "", Action::VAlign(0)), Always("Centrar en vertical", "", Action::VAlign(1)), Always("Alinear abajo", "", Action::VAlign(2)), Line, Always("Ajustar el texto a la celda", "", Action::WrapText), Line, MORE_INDENT, LESS_INDENT], &[]),
+    Sub("Orientación del texto", &[
+        Always("Inclinado hacia arriba", "", quick(Quick::Turn(45))), Always("Inclinado hacia abajo", "", quick(Quick::Turn(-45))), Always("Letras una debajo de otra", "", quick(Quick::Turn(255))), Always("Girar el texto hacia arriba", "", quick(Quick::Turn(90))), Always("Girar el texto hacia abajo", "", quick(Quick::Turn(-90))), Line,
+        Always("Texto horizontal", "", quick(Quick::Turn(0))),
+    ], &[]),
     Always("Párrafo…", "", obj(OpO::Paragraph)), Always("Formato de número", "", Action::FormatMenu), Always("Más decimales", "", Action::Decimals(1)), Always("Menos decimales", "", Action::Decimals(-1)), Line,
     BRUSH, CLEAR, Line,
-    Do("Formato de celdas…", opens(Open::Format)), Always("Bordes", "", Action::BordersMenu), Always("Color de fondo", "", Action::MenuColor(true)), Always("Combinar o separar celdas", "", Action::Merge), Line,
+    Do("Formato de celdas…", opens(Open::Format)), Always("Bordes", "", Action::BordersMenu), Always("Color de fondo", "", Action::MenuColor(true)), 
+    Sub("Combinar celdas", &[Always("Combinar o separar celdas", "", Action::Merge), Always("Combinar cada fila", "", quick(Quick::Merge { rows: true })), Always("Combinar sin centrar", "", quick(Quick::Merge { rows: false })), Always("Separar celdas", "", quick(Quick::Unmerge))], &[]), Line,
     Sub("Filas", &[Always("Alto de fila…", "", cells(CellsOp::Size(true))), Always("Alto óptimo", "", cells(CellsOp::Optimal(true))), Line, Always("Ocultar filas", "", Action::Hide(true, true)), Always("Mostrar filas", "", Action::Hide(true, false))], &[]),
     Sub("menú::Columnas", &[Always("Ancho de columna…", "", cells(CellsOp::Size(false))), Always("Ancho óptimo", "", cells(CellsOp::Optimal(false))), Line, Always("Ocultar columnas", "", Action::Hide(false, true)), Always("Mostrar columnas", "", Action::Hide(false, false))], &[]), Line,
     Do("Formato condicional…", opens(Open::Conditional)), Do("Nueva regla condicional…", opens(Open::NewConditional)), Do("Formato de tabla…", dt(Dt::Autoformat)), Always("Estilo de la celda", "", Action::StylesMenu), Always("Colores y fuentes…", "", more(More::Theme)), PICTURE, RECOLOR, FILTER, OBJECTS, Line,

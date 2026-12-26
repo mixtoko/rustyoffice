@@ -39,6 +39,12 @@ Help(About)	versie; productinformatie
 Dialog(Open(Picture))	afbeelding invoegen; afbeelding uit bestand
 Signing(ExportSigned)	digitale handtekening; document ondertekenen; certificaat
 =calc
+Dialog(Calc(More(Quick(Merge { rows: true }))))	samenvoegen per rij; cellen horizontaal samenvoegen
+Habit(PasteOnly(0))	waarden plakken; plakken zonder formules
+Indent(1)	inspringing vergroten; inspringen
+Indent(-1)	inspringing verkleinen; minder inspringen
+Dialog(Calc(More(Quick(Turn(45)))))	linksom draaien; diagonale tekst
+Data(Tool(AllRows))	filter wissen; alles weergeven; filter verwijderen
 Freeze	titels blokkeren; deelvensters blokkeren; rijen vastzetten
 Dialog(Calc(Cells(FreezeFirst(true))))	bovenste rij blokkeren; koppen vastzetten
 Merge	samenvoegen en centreren; cellen samenvoegen; celsamenvoeging opheffen; cellen splitsen

@@ -39,6 +39,12 @@ Help(About)	versión; información do produto
 Dialog(Open(Picture))	inserir imaxe; imaxe desde ficheiro
 Signing(ExportSigned)	sinatura dixital; asinar o documento; certificado
 =calc
+Dialog(Calc(More(Quick(Merge { rows: true }))))	combinar horizontalmente; unir por filas
+Habit(PasteOnly(0))	pegar valores; pegar sen fórmulas
+Indent(1)	aumentar sangría; aumentar sangrado
+Indent(-1)	diminuír sangría; reducir sangrado
+Dialog(Calc(More(Quick(Turn(45)))))	ángulo ascendente; texto en diagonal
+Data(Tool(AllRows))	borrar filtro; amosar todo; quitar filtro
 Freeze	inmobilizar paneis; conxelar; fixar filas
 Dialog(Calc(Cells(FreezeFirst(true))))	inmobilizar a fila superior; fixar cabeceiras
 Merge	combinar e centrar; unir celas; separar celas; dividir celas

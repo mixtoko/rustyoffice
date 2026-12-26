@@ -64,15 +64,15 @@ fn quick_filters() {
     b.action(Action::FilterMenu(0));
     b.action(Action::FilterDates(DateOp::Quick(true)));
     let v = b.app.filter.as_ref().unwrap().lines();
-    assert_eq!((v.len(), v[0].text.as_str()), (32, "Hoy"));
-    b.app.filter.as_mut().unwrap().from = 18;
+    assert_eq!((v.len(), v[0].text.as_str(), v[3].text.as_str()), (35, "Es igual a…", "Hoy"));
+    b.app.filter.as_mut().unwrap().from = 21;
     b.action(Action::FilterDates(DateOp::Pick(Dynamic::Month(1))));
     assert_eq!(seen(&b), [0, 1, 2, 6, 7]);
     // Choosing it again takes it away.
     b.action(Action::FilterMenu(0));
     assert_eq!(b.app.filter.as_ref().unwrap().now, Some(Dynamic::Month(1)));
     b.action(Action::FilterDates(DateOp::Quick(true)));
-    b.app.filter.as_mut().unwrap().from = 18;
+    b.app.filter.as_mut().unwrap().from = 21;
     b.action(Action::FilterDates(DateOp::Pick(Dynamic::Month(1))));
     assert_eq!(seen(&b).len(), 8);
     assert_eq!(sheet(&b).rows_shown(), None);

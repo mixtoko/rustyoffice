@@ -39,6 +39,12 @@ Help(About)	version; informations sur le produit
 Dialog(Open(Picture))	insérer une image; image à partir d'un fichier
 Signing(ExportSigned)	signature numérique; signer le document; certificat
 =calc
+Dialog(Calc(More(Quick(Merge { rows: true }))))	fusionner horizontalement; fusionner par ligne
+Habit(PasteOnly(0))	coller les valeurs; coller sans formules
+Indent(1)	augmenter le retrait; ajouter un retrait
+Indent(-1)	diminuer le retrait; réduire le retrait
+Dialog(Calc(More(Quick(Turn(45)))))	rotation dans le sens inverse; texte en diagonale
+Data(Tool(AllRows))	effacer le filtre; afficher tout; supprimer le filtre
 Freeze	figer les volets; fixer lignes et colonnes
 Dialog(Calc(Cells(FreezeFirst(true))))	figer la ligne supérieure; figer les en-têtes
 Merge	fusionner et centrer; fusionner les cellules; annuler la fusion; scinder les cellules

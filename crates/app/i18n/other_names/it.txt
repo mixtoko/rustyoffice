@@ -39,6 +39,12 @@ Help(About)	versione; informazioni sul prodotto
 Dialog(Open(Picture))	inserisci immagine; immagine da file
 Signing(ExportSigned)	firma digitale; firma documento; certificato
 =calc
+Dialog(Calc(More(Quick(Merge { rows: true }))))	unisci attraverso; unisci righe
+Habit(PasteOnly(0))	incolla valori; incolla senza formule
+Indent(1)	aumenta rientro; rientro
+Indent(-1)	riduci rientro; diminuisci rientro
+Dialog(Calc(More(Quick(Turn(45)))))	angolo antiorario; testo diagonale
+Data(Tool(AllRows))	cancella filtro; mostra tutto; rimuovi filtro
 Freeze	blocca riquadri; blocca righe e colonne
 Dialog(Calc(Cells(FreezeFirst(true))))	blocca riga superiore; blocca intestazioni
 Merge	unisci e centra; unisci celle; dividi celle; separa celle

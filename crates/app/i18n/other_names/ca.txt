@@ -39,6 +39,12 @@ Help(About)	versió; informació del producte
 Dialog(Open(Picture))	insereix una imatge; imatge des d'un fitxer
 Signing(ExportSigned)	signatura digital; signa el document; certificat
 =calc
+Dialog(Calc(More(Quick(Merge { rows: true }))))	combina horitzontalment; uneix per files
+Habit(PasteOnly(0))	enganxa valors; enganxa sense fórmules
+Indent(1)	augmenta el sagnat; sagnat
+Indent(-1)	redueix el sagnat; disminueix el sagnat
+Dialog(Calc(More(Quick(Turn(45)))))	angle ascendent; text en diagonal
+Data(Tool(AllRows))	esborra el filtre; mostra-ho tot; treu el filtre
 Freeze	immobilitza les subfinestres; congela; fixa les files
 Dialog(Calc(Cells(FreezeFirst(true))))	immobilitza la fila superior; fixa els encapçalaments
 Merge	combina i centra; combina les cel·les; fusiona; divideix les cel·les
