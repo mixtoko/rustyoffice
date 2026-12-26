@@ -88,6 +88,8 @@ mod linked;
 
 /// Of how many steps it is kept what was seen.
 const MOST_SEEN: usize = 500;
+/// Places of the last changes to go back to: one a paragraph.
+const MOST_PLACES: usize = 4;
 /// What is needed to edit. It exists once the cursor is placed.
 pub(super) struct EditState {
     pub(super) ed: Editor,
@@ -111,6 +113,8 @@ pub(super) struct EditState {
     slipped: bool,
     /// The shape without text that is written in.
     hollow: Option<inside::Hollow>,
+    /// Where the last changes were, the newest last.
+    places: Vec<TextPos>,
 }
 
 /// Distance from the start of the text to a byte.
@@ -160,6 +164,17 @@ impl EditState {
             self.seen_from.pop_first();
         }
     }
+    /// The same for where the cursor was left.
+    fn note_place(&mut self, mark: u64, at: TextPos) {
+        if self.ed.last_step().is_none_or(|k| k < mark) {
+            return;
+        }
+        self.places.retain(|p| p.p != at.p);
+        if self.places.len() >= MOST_PLACES {
+            self.places.remove(0);
+        }
+        self.places.push(at);
+    }
 }
 
 impl WordView {
@@ -206,7 +221,7 @@ impl WordView {
         }
         let styles = ed.style_names();
         self.sel = sel;
-        self.editing = Some(Box::new(EditState { ed, styles, pending: vec![], column: None, seen_from: Default::default(), checkpoints, background: Default::default(), every: Default::default(), near: 0, looked: Default::default(), slipped: false, hollow: None }));
+        self.editing = Some(Box::new(EditState { ed, places: vec![], styles, pending: vec![], column: None, seen_from: Default::default(), checkpoints, background: Default::default(), every: Default::default(), near: 0, looked: Default::default(), slipped: false, hollow: None }));
         if self.sel.is_none() && at_start {
             // Without showing it: who has scrolled away and clicks goes on seeing the same.
             let s = self.editing.as_ref().map(|e| e.ed.start());
@@ -533,6 +548,7 @@ impl WordView {
         e.ed.drop_ranges(r.as_ref().ok().copied());
         e.note_seen(mark, self.y);
         let r = r?;
+        e.note_place(mark, r.1);
         self.redo(f, r);
         if r == s {
             self.keep_ranges(more);
@@ -687,6 +703,29 @@ impl WordView {
     pub fn write(&mut self, f: &mut Fonts, s: &str) -> Result<(), String> {
         let v = self.editing.as_mut().map(|e| std::mem::take(&mut e.pending)).unwrap_or_default();
         self.edit(f, |e, sel| e.write(sel, s, &v))
+    }
+    /// The same over what comes next.
+    pub fn write_over(&mut self, f: &mut Fonts, s: &str) -> Result<(), String> {
+        let v = self.editing.as_mut().map(|e| std::mem::take(&mut e.pending)).unwrap_or_default();
+        self.edit(f, |e, sel| e.write_over(sel, s, &v))
+    }
+    /// To where the last change was, or from there to the one before. `false` if there is none.
+    pub fn to_last_change(&mut self) -> bool {
+        let Some(at) = self.cursor_pos() else { return false };
+        let Some(e) = &mut self.editing else { return false };
+        let ed = &e.ed;
+        e.places.retain(|p| ed.paragraph(p.p).is_some());
+        let v: Vec<TextPos> = e.places.iter().map(|p| TextPos { i: p.i.min(ed.len(p.p)), ..*p }).collect();
+        let Some(last) = v.len().checked_sub(1) else { return false };
+        let to = v[v.iter().position(|p| *p == at).map_or(last, |i| i.checked_sub(1).unwrap_or(last))];
+        let story = ed.in_story(to.p);
+        if story && !self.editing_story() {
+            self.enter_story();
+        } else if !story && self.editing_story() {
+            self.leave_story();
+        }
+        self.go_to_pos((to, to));
+        true
     }
     /// What was asked for the letters that are typed next.
     pub fn next_letters(&self) -> Vec<CharFormat> {
@@ -911,7 +950,7 @@ impl WordView {
     // ---------- Movements ----------
 
     /// Editable texts on the same line as a position.
-    fn line(&self, p: Pos) -> Vec<usize> {
+    pub(super) fn line(&self, p: Pos) -> Vec<usize> {
         let v = &self.pages[p.page_idx].texts;
         let t = &v[p.txt];
         let m = t.y + t.h / 2.;

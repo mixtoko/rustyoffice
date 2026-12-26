@@ -294,7 +294,7 @@ const EDIT_WRITER: &[Row] = &[
     UNDO, REDO, REPEAT, Line,
     CUT, COPY, PASTE, Always("Pegar sin formato", "Ctrl+Mayús+V", Action::PasteValues), PASTE_SHEET, Line,
     ALL, Line,
-    FIND, REPLACE, Always("Ir a la página…", "Ctrl+G", wt(Wt::GoToPage)), Line,
+    FIND, REPLACE, Always("Ir a la página…", "Ctrl+G", wt(Wt::GoToPage)), Always("Ir al último cambio", "Mayús+F5", crate::ui::habits::habit(crate::ui::habits::Habit::LastChange)), Line,
     Sub("Control de cambios", &[
         Do("Registrar cambios", wr(Wr::Track)), Do("Ver los cambios", wr(Wr::ShowChanges)), Do("Lista de cambios", wl(Am::Changes(ChangeOp::Toggle))), Line,
         Do("Aceptar este cambio", wr(Wr::Decide(true))), Do("Rechazar este cambio", wr(Wr::Decide(false))), Do("Aceptar y pasar al siguiente", wt(Wt::DecideNext(true))), Do("Rechazar y pasar al siguiente", wt(Wt::DecideNext(false))), Line,
