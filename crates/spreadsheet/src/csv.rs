@@ -729,6 +729,7 @@ pub(crate) fn dmy_date(t: &str, order: u8) -> Option<String> {
 /// A field that has to be a number, as the locale types it.
 fn forced_number(t: &str, point: bool) -> Option<String> {
     let mut s = t.trim();
+    s = crate::input::currency_code(s, true).map_or(s, |x| x.0);
     let mut minus = false;
     // Between brackets, as accountants write what is owed.
     if let Some(x) = s.strip_prefix('(').and_then(|x| x.strip_suffix(')')) {

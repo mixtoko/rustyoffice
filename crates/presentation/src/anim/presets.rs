@@ -89,9 +89,12 @@ pub const EMPHASES: &[(u16, &str, &[Choice])] = &[
     (23, "Color de contraste", &[]),
     (34, "Ola", &[]),
     (36, "Brillo", &[]),
+    (10, "Destello en negrita", &[]),
+    (15, "Aparición de la negrita", &[]),
+    (18, "Subrayado letra a letra", &[]),
 ];
 /// Emphasis effects that take a colour.
-pub const COLOURS: &[(u8, &str)] = &[(1, "Color de relleno"), (3, "Color del texto"), (7, "Color de la línea"), (19, "Cambiar de color"), (27, "Pulso de color"), (28, "Crecer con color")];
+pub const COLOURS: &[(u8, &str)] = &[(1, "Color de relleno"), (3, "Color del texto"), (7, "Color de la línea"), (19, "Cambiar de color"), (27, "Pulso de color"), (28, "Crecer con color"), (16, "Color de pincel")];
 /// Straight paths: preset number, name and end in thousandths of the slide.
 pub const LINES_OUT: &[(u16, &str, (i16, i16))] = &[
     (63, "Trayectoria a la derecha", (250, 0)),
@@ -493,6 +496,7 @@ pub(crate) fn behaviours(p: &str, tgt: &str, e: Effect, output: bool, next: &mut
     };
     let motion = |id: u32, d: &str, dur: u32, back: bool| format!("<{p}:animMotion origin=\"layout\" path=\"{d}\" pathEditMode=\"relative\" ptsTypes=\"\"><{p}:cBhvr><{p}:cTn id=\"{id}\" dur=\"{dur}\"{} fill=\"hold\"/>{tgt}<{p}:attrNameLst><{p}:attrName>ppt_x</{p}:attrName><{p}:attrName>ppt_y</{p}:attrName></{p}:attrNameLst></{p}:cBhvr></{p}:animMotion>", if back { " autoRev=\"1\"" } else { "" });
     let scale = |id: u32, x: u32, y: u32, dur: u32, back: bool| format!("<{p}:animScale><{p}:cBhvr><{p}:cTn id=\"{id}\" dur=\"{dur}\"{} fill=\"hold\"/>{tgt}</{p}:cBhvr><{p}:by x=\"{x}\" y=\"{y}\"/></{p}:animScale>", if back { " autoRev=\"1\"" } else { "" });
+    let letters = |s: String| s.replacen("cBhvr>", "cBhvr override=\"childStyle\">", 1);
     let mut ids = || [next(), next(), next(), next()];
     match e {
         Effect::Pulse => scale(ids()[0], 105_000, 105_000, 250, true),
@@ -518,6 +522,12 @@ pub(crate) fn behaviours(p: &str, tgt: &str, e: Effect, output: bool, next: &mut
             let (i, j) = (ids(), ids());
             [motion(i[0], "M 0 0 L 0 -0.07213 E", 250, true), turn(i[1], 25, 125, 0), turn(i[2], -25, 125, 125), turn(i[3], -25, 125, 250), turn(j[0], 25, 125, 375)].concat()
         }
+        Effect::Emphasis(10, _) => {
+            let keys: String = [(0, "normal"), (50_000, "bold"), (60_000, "normal"), (100_000, "normal")].iter().map(|(t, v)| format!("<{p}:tav tm=\"{t}\"><{p}:val><{p}:strVal val=\"{v}\"/></{p}:val></{p}:tav>")).collect();
+            format!("<{p}:anim calcmode=\"discrete\" valueType=\"str\"><{p}:cBhvr override=\"childStyle\"><{p}:cTn id=\"{}\" dur=\"2000\" fill=\"hold\"/>{tgt}{}</{p}:cBhvr><{p}:tavLst>{keys}</{p}:tavLst></{p}:anim>", ids()[0], attr("style.fontWeight"))
+        }
+        Effect::Emphasis(15, _) => letters(set(ids()[0], "style.fontWeight", "bold", "500", None)),
+        Effect::Emphasis(18, _) => letters(set(ids()[0], "style.textDecorationUnderline", "true", "500", None)),
         Effect::Emphasis(..) => {
             let i = ids();
             let by = |id: u32, a: &str, v: &str| format!("<{p}:anim by=\"{v}\" calcmode=\"lin\" valueType=\"num\"><{p}:cBhvr><{p}:cTn id=\"{id}\" dur=\"250\" autoRev=\"1\" fill=\"hold\"/>{tgt}{}</{p}:cBhvr></{p}:anim>", attr(a));
@@ -532,6 +542,7 @@ pub(crate) fn behaviours(p: &str, tgt: &str, e: Effect, output: bool, next: &mut
                 27 => faster(c(i[0], "style.color") + &c(i[1], "fillcolor") + &set(i[2], "fill.type", "solid", "2000", None), "dur=\"250\" autoRev=\"1\""),
                 28 => faster(c(i[0], "style.color") + &c(i[1], "fillcolor") + &set(i[2], "fill.type", "solid", "2000", None), "dur=\"500\"") + &scale(i[3], 150_000, 150_000, 500, false),
                 3 => c(i[0], "style.color"),
+                16 => letters(c(i[0], "style.color").replace("dur=\"2000\"", "dur=\"500\"")),
                 7 => c(i[0], "stroke.color") + &set(i[1], "stroke.on", "true", "2000", None),
                 19 => c(i[0], "style.color") + &c(i[1], "fillcolor") + &set(i[2], "fill.type", "solid", "2000", None),
                 _ => c(i[0], "fillcolor") + &set(i[1], "fill.type", "solid", "2000", None) + &set(i[2], "fill.on", "true", "2000", None),
@@ -540,6 +551,15 @@ pub(crate) fn behaviours(p: &str, tgt: &str, e: Effect, output: bool, next: &mut
         Effect::MotionPath(x, y) => motion(ids()[0], &format!("M 0 0 L {} {} E", x as f32 / 1000., y as f32 / 1000.), 2000, false),
         Effect::Path(id) => motion(ids()[0], PATHS.iter().find(|q| q.0 == id).map_or("M 0 0 L 0.25 0 E", |q| q.2), 2000, false),
         _ => String::new(),
+    }
+}
+
+/// Those that go letter by letter from the start: the wait between them, per cent of what one takes.
+pub(crate) fn by_letter(e: Effect) -> Option<u32> {
+    match e {
+        Effect::Emphasis(15, _) | Effect::Color(16, _) => Some(5),
+        Effect::Emphasis(18, _) => Some(40),
+        _ => None,
     }
 }
 
@@ -552,7 +572,7 @@ pub(crate) fn numbers(e: Effect, output: bool) -> (u16, &'static str, u16) {
         Effect::Pulse => (26, "emph", 0),
         Effect::Rotate => (8, "emph", 0),
         Effect::Emphasis(id, _) => (id, "emph", 0),
-        Effect::Color(id, _) => (id as u16, "emph", if matches!(id, 19 | 27 | 28) { 0 } else { 2 }),
+        Effect::Color(id, _) => (id as u16, "emph", if matches!(id, 16 | 19 | 27 | 28) { 0 } else { 2 }),
         Effect::MotionPath(x, y) => (LINES_OUT.iter().find(|l| (x.signum(), y.signum()) == (l.2 .0.signum(), l.2 .1.signum())).map_or(0, |l| l.0), "path", 0),
         Effect::Path(id) => (id, "path", 0),
         _ => (0, "entr", 0),

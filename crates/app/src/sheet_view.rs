@@ -1076,6 +1076,22 @@ impl SheetView {
             o.push(Command::Overlay { x, y, w, h: hh, color: t.accent, alpha: 0.12 });
             o.extend(frame(x, y, w, hh, 1.5, t.accent));
         }
+        // The numbers kept as texts, in green and at the other end.
+        for (fi, top, tall) in vf {
+            let v = h.row(*fi);
+            let v = &v[v.partition_point(|x| (x.col as u32) < vis.c0)..];
+            for x in v.iter().take_while(|x| x.col as u32 <= vis.c1).filter(|x| l.number_as_text(h, *fi, x)) {
+                let c = x.col as u32;
+                let b = match (in_merge(*fi, c), vc.binary_search_by_key(&c, |v| v.0)) {
+                    (None, Ok(i)) => [xd(vc[i].1), yd(*top), vc[i].2 as f32 * z, *tall as f32 * z],
+                    (m, _) => bbox(&m.unwrap_or(Range::single(*fi, c))),
+                };
+                let (x, y, k) = (b[0], b[1], (6. * z).min(b[2]).min(b[3]));
+                // By lines: there may be one in each row, and a polygon costs far more to draw.
+                let n = (k / px).round() as usize;
+                o.extend((0..n).map(|i| Command::Rect { x, y: y + i as f32 * px, w: (n - i) as f32 * px, h: px, color: 0x1E8E3E }));
+            }
+        }
         for (p, _) in h.comments.range((vis.f0, 0)..=(vis.f1, u32::MAX)).filter(|x| x.0.1 >= vis.c0 && x.0.1 <= vis.c1) {
             let b = bbox(&in_merge(p.0, p.1).unwrap_or(Range::single(p.0, p.1)));
             let (x, y, k) = (b[0] + b[2] - px, b[1], (7. * z).min(b[2]).min(b[3]));
@@ -1268,7 +1284,7 @@ impl SheetView {
             lim = (b[0], b[0] + b[2]);
         }
         let wraps = tc.number.is_none() && (est.wrap_text || align == HAlign::Justify);
-        let marks = (est.rotation == 0 && !self.paper && !c.formula && matches!(c.kind, Kind::SharedStr | Kind::Inline)).then(|| self.spell.marks(l.raw(h, c))).flatten();
+        let marks = (est.rotation == 0 && !self.paper && !c.formula && matches!(c.kind, Kind::SharedStr | Kind::Inline) && !h.pivots().iter().any(|r| r.contains(fi, c.col as u32))).then(|| self.spell.marks(l.raw(h, c))).flatten();
         // Nearly every cell of a sheet: one line of one run with nothing else, drawn as the general way
         // below would, without making the lines and runs that it needs.
         let simple = est.rotation == 0 && b[2] == whole[2] && !h.rtl && !wraps && !est.shrink && align != HAlign::CenterContinuous && marks.is_none()

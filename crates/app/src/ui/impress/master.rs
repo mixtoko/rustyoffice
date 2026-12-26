@@ -44,8 +44,8 @@ pub(in crate::ui) enum OpP {
 pub(super) const TAIL_MENUS: [(&str, Op); 6] = [("Organizar", Op::ArrangeMenu), ("Diseño", Op::LayoutMenu), ("Animación", Op::AnimationMenu), ("Transición", Op::TransitionMenu), ("Presentación", Op::Extra(super::OpX::MenuShow)), ("Ver", Op::ViewMenu)];
 pub(super) fn help(o: OpP) -> &'static str {
     match o {
-        OpP::BackgroundMenu => "Fondo de la diapositiva",
-        OpP::Colors => "Colores y fuentes de toda la presentación",
+        OpP::BackgroundMenu => "Fondo",
+        OpP::Colors => "Colores y fuentes",
         OpP::Designs => "Diseño de toda la presentación, con sus colores, fuentes y patrón",
         _ => "",
     }

@@ -1458,6 +1458,9 @@ fn map_of(f: &Shape, ctx: &Ctx) -> String {
     m.odf((w as f64 / 12_700., h as f64 / 12_700.))
 }
 fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listener, description): (&str, &str, &str, &str)) {
+    if let Some(cut) = super::pictures::cut_to_shape(f) {
+        return shape_element(o, &cut, ctx, (layer, &format!("{name} ro:picture=\"true\""), listener, description));
+    }
     // Graphic properties.
     let mut g = super::look::odf_style(&f.look, matches!(f.kind, Kind::Image { .. }));
     if matches!(f.kind, Kind::Image { .. }) {

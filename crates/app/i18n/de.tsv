@@ -3076,7 +3076,7 @@ Minigráficos	Sparklines
 Mostrar todas las filas	Alle Zeilen anzeigen
 Más filtros	Weitere Filter
 Ocultar los saltos de página	Seitenumbrüche ausblenden
-Operaciones múltiples…	Mehrfachoperationen…
+Tabla de datos (operaciones múltiples)…	Datentabelle (Mehrfachoperationen)…
 Quitar las flechas	Pfeile entfernen
 Quitar los minigráficos	Sparklines entfernen
 Quitar todos los saltos de página	Alle Seitenumbrüche entfernen
@@ -6255,6 +6255,10 @@ Patrón de documentos…	Handzettelmaster…
 Patrón de documentos	Handzettelmaster
 Lo mismo que en las páginas de notas	Dasselbe wie auf den Notizseiten
 Se ve al imprimir varias diapositivas en cada hoja.	Wird gedruckt, wenn mehrere Folien auf einem Blatt stehen.
+Destello en negrita	Fett aufblitzen
+Aparición de la negrita	Fett einblenden
+Subrayado letra a letra	Buchstabenweise unterstreichen
+Color de pincel	Pinselfarbe
 Salto de sección continuo	Fortlaufender Abschnittsumbruch
 Salto de sección en página par	Abschnittsumbruch auf gerader Seite
 Salto de sección en página impar	Abschnittsumbruch auf ungerader Seite
@@ -6278,6 +6282,13 @@ Todos los estilos	Alle Formatvorlagen
 Salto de sección en página siguiente	Abschnittsumbruch auf nächster Seite
 Número de columnas	Spaltenanzahl
 Número de filas	Zeilenanzahl
+Convertir en número	In eine Zahl umwandeln
+Dejarlo como texto	Als Text belassen
+Número guardado como texto	Als Text gespeicherte Zahl
+De A a Z	A bis Z
+De Z a A	Z bis A
+Ordenar de A a Z	Von A bis Z sortieren
+Ordenar de Z a A	Von Z bis A sortieren
 Formato de los números de página	Seitenzahlen formatieren
 Formato de los números de página…	Seitenzahlen formatieren…
 Convertir textos en números	Text in Zahlen umwandeln
@@ -6288,3 +6299,4 @@ El libro no tiene comentarios	Die Arbeitsmappe enthält keine Kommentare
 Todos los comentarios	Alle Kommentare
 Imprimir títulos y cuadrícula…	Drucktitel und Gitternetzlinien…
 Los que usa el libro y los más usados	Die der Arbeitsmappe und die üblichen
+Bloquear celda	Zelle sperren

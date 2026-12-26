@@ -140,7 +140,7 @@ pub(crate) fn effect_of(c: &Elem) -> Option<(Effect, bool)> {
                     let o = first("animEffect").and_then(|e| e.attr("prLst")).and_then(|p| p.strip_prefix("opacity:")?.trim().trim_end_matches(';').parse::<f32>().ok()).unwrap_or(1.);
                     presets::emphasis(9, ((1. - o) * 100.).round().clamp(0., 100.) as u16)
                 }
-                1 | 3 | 7 | 19 | 27 | 28 => {
+                1 | 3 | 7 | 16 | 19 | 27 | 28 => {
                     let rgb = first("animClr").and_then(|e| e.child("to")).and_then(|e| e.child("srgbClr")).and_then(|e| e.attr("val")).and_then(|v| u32::from_str_radix(&v, 16).ok());
                     Effect::Color(id as u8, rgb.map_or(THEME, |c| c & 0xFF_FFFF))
                 }
@@ -433,6 +433,7 @@ pub(crate) fn click_xml(p: &str, ids: &[String], effect: Effect, output: bool, n
     let (preset, class, sub) = presets::numbers(effect, output);
     // A path speeds up and slows down, as PowerPoint writes it.
     let smooth = if class == "path" { " accel=\"50000\" decel=\"50000\"" } else { "" };
+    let letters = presets::by_letter(effect).map(|n| format!("<{p}:iterate type=\"lt\"><{p}:tmPct val=\"{}\"/></{p}:iterate>", n * 1000)).unwrap_or_default();
     for (k, s) in ids.iter().enumerate() {
         let tgt = format!("<{p}:tgtEl><{p}:spTgt spid=\"{s}\"/></{p}:tgtEl>");
         let body = presets::behaviours(p, &tgt, effect, output, &mut next);
@@ -443,7 +444,7 @@ pub(crate) fn click_xml(p: &str, ids: &[String], effect: Effect, output: bool, n
             "emph" => 2,
             _ => 3,
         };
-        inside += &format!("<{p}:par><{p}:cTn id=\"{}\" presetID=\"{preset}\" presetClass=\"{class}\" presetSubtype=\"{sub}\"{smooth} fill=\"hold\" grpId=\"{grp}\" nodeType=\"{kind}\"><{p}:stCondLst><{p}:cond delay=\"0\"/></{p}:stCondLst><{p}:childTnLst>{body}</{p}:childTnLst></{p}:cTn></{p}:par>", next());
+        inside += &format!("<{p}:par><{p}:cTn id=\"{}\" presetID=\"{preset}\" presetClass=\"{class}\" presetSubtype=\"{sub}\"{smooth} fill=\"hold\" grpId=\"{grp}\" nodeType=\"{kind}\"><{p}:stCondLst><{p}:cond delay=\"0\"/></{p}:stCondLst>{letters}<{p}:childTnLst>{body}</{p}:childTnLst></{p}:cTn></{p}:par>", next());
     }
     format!("<{p}:par><{p}:cTn id=\"{root}\" fill=\"hold\"><{p}:stCondLst><{p}:cond delay=\"indefinite\"/></{p}:stCondLst><{p}:childTnLst><{p}:par><{p}:cTn id=\"{group}\" fill=\"hold\"><{p}:stCondLst><{p}:cond delay=\"0\"/></{p}:stCondLst><{p}:childTnLst>{inside}</{p}:childTnLst></{p}:cTn></{p}:par></{p}:childTnLst></{p}:cTn></{p}:par>")
 }

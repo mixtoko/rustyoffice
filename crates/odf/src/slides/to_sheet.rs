@@ -26,6 +26,10 @@ pub fn for_sheet(ooxml: &[u8]) -> Result<ForSheet, String> {
     let lost = || "las formas copiadas usan algo que no se puede pegar aquí".to_string();
     let mut z = Zip::from_bytes(ooxml)?;
     let mut p = read_pptx::read(&mut z)?;
+    // A picture cut to an outline is pasted as it is seen, and not whole.
+    if super::write_odp::every(&p).any(|f| f.look.outline.is_some()) {
+        return Err(lost());
+    }
     let mut v = std::mem::take(&mut p.slides.first_mut().ok_or_else(lost)?.shapes);
     if !p.warnings.is_empty() || v.is_empty() || !v.iter().all(fits) || matches!(&v[..], [Shape { kind: Kind::Image { .. }, .. }]) {
         return Err(lost());

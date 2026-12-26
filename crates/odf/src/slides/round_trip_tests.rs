@@ -455,8 +455,13 @@ fn a_picture_with_round_corners_keeps_them_and_it_is_said() {
     assert_eq!(said(&e.bytes().unwrap()), 0);
     e.set_corner(0, &[(id, [0., 0., 100., 100.])], 20.).unwrap();
     let b = e.bytes().unwrap();
-    assert_eq!(said(&b), 1);
+    // Other programs see it cut too: it is a shape filled with the picture. One that is mirrored is not.
+    assert_eq!(said(&b), 0);
+    e.flip_shapes(0, &[id], true).unwrap();
+    assert_eq!(said(&e.bytes().unwrap()), 1);
     let odp = super::from_pptx(&b).unwrap().bytes;
+    let there = part(&odp, "content.xml");
+    assert!(there.contains("<draw:custom-shape") && there.contains("draw:fill=\"bitmap\"") && !there.contains("<draw:image"), "{there}");
     let back = part(&super::to_pptx(&odp).unwrap().bytes, "ppt/slides/slide1.xml");
     assert!(back.contains("<a:prstGeom prst=\"roundRect\"><a:avLst><a:gd name=\"adj\" fmla=\"val 20000\"/>"), "{back}");
 }
@@ -585,4 +590,36 @@ fn the_box_of_an_empty_placeholder_is_kept() {
             assert!(own.contains("anchor=\"b\"") && own.contains("<a:normAutofit/>"), "{turn}: {own}");
         }
     }
+}
+
+/// The master of an ODP has one style for texts, the first of the layout: that of the headings of a comparison
+/// is not that of the lists under them.
+#[test]
+fn the_lists_of_a_comparison_are_not_as_their_headings() {
+    let mut e = presentation::edit::Editor::blank();
+    let k = e.layouts().iter().position(|n| n.contains("Comparación")).unwrap();
+    e.new_slide(Some(0), k).unwrap();
+    let b = relayout(&e.bytes().unwrap(), &|f, x| {
+        if f != "ppt/slides/slide2.xml" {
+            return x;
+        }
+        let mut parts = x.split("<p:txBody>");
+        let mut o = parts.next().unwrap().to_string();
+        for (i, p) in parts.enumerate() {
+            let rest = &p[p.find("</p:txBody>").unwrap()..];
+            o += &format!("<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>Text{i}</a:t></a:r></a:p>{rest}");
+        }
+        o
+    });
+    let odp = super::from_pptx(&b).unwrap().bytes;
+    let c = part(&odp, "content.xml");
+    let style = |t: &str| {
+        let before = &c[..c.find(t).unwrap()];
+        let p = &before[before.rfind("<text:p").unwrap()..];
+        let list = before.rfind("<text:list ").is_some_and(|l| l > before.rfind("<draw:text-box").unwrap());
+        let names: Vec<&str> = p.split("text:style-name=\"").skip(1).map(|x| x.split('"').next().unwrap()).collect();
+        let light = names.iter().any(|n| c.split(&format!("style:name=\"{n}\"")).nth(1).unwrap().split("</style:style>").next().unwrap().contains("fo:font-weight=\"normal\""));
+        (list, light)
+    };
+    assert_eq!([style("Text1<"), style("Text2<"), style("Text3<"), style("Text4<")], [(false, false), (true, true), (false, false), (true, true)], "{c}");
 }

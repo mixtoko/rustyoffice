@@ -155,7 +155,7 @@ impl App {
             Group::Compute => vec![
                 op("Consolidar…", "", cmd(Tool::Consolidate)),
                 op("Escenarios…", "", cmd(Tool::Scenarios)),
-                op("Operaciones múltiples…", "", cmd(Tool::DataTable)),
+                op("Tabla de datos (operaciones múltiples)…", "", cmd(Tool::DataTable)),
                 op("Solver…", "", cmd(Tool::Solver)),
                 rule(),
                 op("Análisis estadístico…", "", cmd(Tool::Analysis)),

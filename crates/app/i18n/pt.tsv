@@ -3076,7 +3076,7 @@ Minigráficos	Minigráficos
 Mostrar todas las filas	Mostrar todas as linhas
 Más filtros	Mais filtros
 Ocultar los saltos de página	Ocultar as quebras de página
-Operaciones múltiples…	Operações múltiplas…
+Tabla de datos (operaciones múltiples)…	Tabela de dados (operações múltiplas)…
 Quitar las flechas	Remover as setas
 Quitar los minigráficos	Remover os minigráficos
 Quitar todos los saltos de página	Remover todas as quebras de página
@@ -6255,6 +6255,10 @@ Patrón de documentos…	Modelo de folhetos…
 Patrón de documentos	Modelo de folhetos
 Lo mismo que en las páginas de notas	O mesmo que nas páginas de notas
 Se ve al imprimir varias diapositivas en cada hoja.	Vê-se ao imprimir vários diapositivos em cada folha.
+Destello en negrita	Clarão a negrito
+Aparición de la negrita	Aparecimento do negrito
+Subrayado letra a letra	Sublinhado letra a letra
+Color de pincel	Cor de pincel
 Salto de sección continuo	Quebra de secção contínua
 Salto de sección en página par	Quebra de secção em página par
 Salto de sección en página impar	Quebra de secção em página ímpar
@@ -6278,6 +6282,13 @@ Todos los estilos	Todos os estilos
 Salto de sección en página siguiente	Quebra de secção na página seguinte
 Número de columnas	Número de colunas
 Número de filas	Número de linhas
+Convertir en número	Converter em número
+Dejarlo como texto	Deixar como texto
+Número guardado como texto	Número guardado como texto
+De A a Z	De A a Z
+De Z a A	De Z a A
+Ordenar de A a Z	Ordenar de A a Z
+Ordenar de Z a A	Ordenar de Z a A
 Formato de los números de página	Formatar números de página
 Formato de los números de página…	Formatar números de página…
 Convertir textos en números	Converter texto em números
@@ -6288,3 +6299,4 @@ El libro no tiene comentarios	O livro não tem comentários
 Todos los comentarios	Todos os comentários
 Imprimir títulos y cuadrícula…	Imprimir títulos e grelha…
 Los que usa el libro y los más usados	Os do livro e os mais usados
+Bloquear celda	Bloquear célula

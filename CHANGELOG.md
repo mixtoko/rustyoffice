@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- RustyCalc: Lock Cell, beside Protect Sheet, says which cells can be written once the sheet is protected.
 - **RustyImpress: the empty placeholders have their buttons**, as in PowerPoint: a table, a chart, a diagram, a picture or a video, which takes the place of the placeholder.
 - **RustyImpress and RustyDraw: a pencil and a marker** (Insert > Draw by Hand). The marker highlights the letters of a text, also those of a PDF opened in RustyDraw, and takes the highlight
   off if it goes over them again; elsewhere it leaves a wide see-through stroke.
@@ -43,8 +44,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: what each entry of a table of contents is made of**, level by level: the number, the text, tabs, the page and any words between them, in any order. It is kept in ODT and DOCX;
   Word keeps what its field can say (levels without a page, and what goes before the page).
 - **RustyWriter: several tables of contents in a document, also one for each chapter**, that lists only its headings. LibreOffice and Word bring them up to date the same way.
-- **RustyImpress: 30 more animation effects**: 8 entrances with their exits (basic swivel, boomerang, pinwheel, drop, whip, center revolve, curve up and flip), 4 emphases (complementary color 2,
-  contrasting color, color pulse and grow with color) and 18 motion paths, among them the polygons, stars, loop, spring and heartbeat. They play in the show and are kept in PPTX and ODP.
+- **RustyImpress: 34 more animation effects**: 8 entrances with their exits (basic swivel, boomerang, pinwheel, drop, whip, center revolve, curve up and flip), 8 emphases (complementary color 2,
+  contrasting color, color pulse, grow with color, brush color, bold flash, bold reveal and underline) and 18 motion paths, among them the polygons, stars, loop, spring and heartbeat. They play in the show and are kept in PPTX and ODP.
 - **RustyImpress: View > Handout Master**: the pages with several slides may have a header, footer, date and number that are not those of the notes. They are read from PPTX and ODP and kept there;
   until now they were printed with those of the notes.
 - **RustyWriter: a header and a footer of its own for each section.** "Link to Previous Section", in the ribbon while a header is written and in the fields menu, breaks the link or puts it back; the
@@ -71,6 +72,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **Company, manager and when it was printed go with DOCX, XLSX and PPTX to OpenDocument and back.**
 
 ### Fixed
+- RustyWriter: updating a document with a table of contents in each chapter reads it once and not once for each: with 200 of them and 5,000 paragraphs, a third of a second and not five.
+- RustyImpress: in a layout with a picture and a text, Ctrl+Enter goes from the title to the text, and the picture takes its own place. What was typed went to the place of the picture, and the picture to that of the text.
+- RustyImpress: a picture cropped to a shape, or with round corners, is also seen so by LibreOffice when it is saved as ODP or ODG; it was a rectangle there. One that is also cropped, recoloured, turned or flipped still is, and it is said.
+- RustyImpress: the lists of a comparison, saved as ODP, are no longer bold and without bullets as the headings over them.
+- RustyImpress: a shape is drawn with the mouse in the slide master too; it was put in the middle.
+- **RustyDraw: the comments written on a PDF are kept when it is saved as another PDF**, as notes. They were left out without a word.
+- RustyDraw: the highlighter drawn along the lower edge of a line, as when underlining, highlights that line; between two lines it did nothing.
+- Replace Colors: a click on the background of a picture makes it transparent; it was turned into white, which in most pictures it was already.
+- RustyImpress and RustyDraw: a list in large letters, as in a poster, leaves more room for its bullets; the text was against them.
 - RustyImpress: a presentation just opened says what goes in its empty placeholders; the slide was blank until something was clicked.
 - **RustyDraw: the words of a PDF with joined letters ("ti", "ff") are whole.** Some of those letters were lost, so that the word was not found and could not be corrected.
 - RustyWriter: closing the search with Esc leaves the cursor at the match in sight, and not where it was before.
@@ -93,7 +103,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: bringing up to date a table of contents of Word that keeps to a bookmark, has levels without page numbers or its own separator no longer undoes that, and all of them are brought up
   to date, not only the first.
 - RustyWriter: a shape filled with a pattern of lines (diagonal, horizontal, vertical or a grid) shows it, also in PDF. Only its background was seen.
-- RustyImpress: the sections of the properties panel are open as soon as a presentation is, without a click first (in files of up to 20 MB).
+- RustyImpress: the sections of the properties panel are open as soon as a presentation is, without a click first (in files of up to 8 MB).
 - RustyImpress: undoing a change of language with the cursor in a text leaves the cursor where it was, and not the whole paragraph chosen.
 - RustyImpress: a new sheet, text or drawing put in a slide and what is first written in it are undone in one step.
 - **RustyWriter: cells copied from a spreadsheet are pasted as a table**, with their widths, borders and colours. Their texts ended up together in one line.

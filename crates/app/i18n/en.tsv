@@ -3075,7 +3075,7 @@ Minigráficos	Sparklines
 Mostrar todas las filas	Show All Rows
 Más filtros	More Filters
 Ocultar los saltos de página	Hide Page Breaks
-Operaciones múltiples…	Multiple Operations…
+Tabla de datos (operaciones múltiples)…	Data Table (Multiple Operations)…
 Quitar las flechas	Remove Arrows
 Quitar los minigráficos	Remove Sparklines
 Quitar todos los saltos de página	Remove All Page Breaks
@@ -6257,6 +6257,10 @@ Patrón de documentos…	Handout Master…
 Patrón de documentos	Handout master
 Lo mismo que en las páginas de notas	The same as on the notes pages
 Se ve al imprimir varias diapositivas en cada hoja.	It is seen when several slides are printed on each sheet.
+Destello en negrita	Bold flash
+Aparición de la negrita	Bold reveal
+Subrayado letra a letra	Underline letter by letter
+Color de pincel	Brush color
 Salto de sección continuo	Continuous Section Break
 Salto de sección en página par	Even Page Section Break
 Salto de sección en página impar	Odd Page Section Break
@@ -6280,6 +6284,13 @@ Todos los estilos	All Styles
 Salto de sección en página siguiente	Next Page Section Break
 Número de columnas	Number of Columns
 Número de filas	Number of Rows
+Convertir en número	Convert to Number
+Dejarlo como texto	Leave as Text
+Número guardado como texto	Number Stored as Text
+De A a Z	A to Z
+De Z a A	Z to A
+Ordenar de A a Z	Sort A to Z
+Ordenar de Z a A	Sort Z to A
 Formato de los números de página	Format Page Numbers
 Formato de los números de página…	Format Page Numbers…
 Convertir textos en números	Convert Text to Numbers
@@ -6290,3 +6301,4 @@ El libro no tiene comentarios	The workbook has no comments
 Todos los comentarios	All Comments
 Imprimir títulos y cuadrícula…	Print Titles and Gridlines…
 Los que usa el libro y los más usados	Those of the workbook and the usual ones
+Bloquear celda	Lock Cell

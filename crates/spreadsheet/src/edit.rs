@@ -1083,7 +1083,9 @@ impl Editor {
             if crate::tables_edit::no_table(l, &x) {
                 return Err("La fórmula lee una tabla que no existe".into());
             }
-            let suits = (fmt.is_general() && !crate::inherit::is_days(l, i, &x)).then(|| functions::returns_date(&x).map(Into::into).or_else(|| crate::inherit::code(l, i, &x).map(Into::into))).flatten();
+            let plain = crate::inherit::without_tables(l, i, (f, c), &x);
+            let y = plain.as_deref().unwrap_or(&x);
+            let suits = (fmt.is_general() && !crate::inherit::is_days(l, i, y)).then(|| functions::returns_date(&x).map(Into::into).or_else(|| crate::inherit::code(l, i, y).map(Into::into))).flatten();
             return Ok((Self::typed_formula(l, i, f, c, x), suits));
         }
         let s = t.trim();
@@ -1100,7 +1102,7 @@ impl Editor {
             return Ok((Content::from_value(Value::Num(v)), fmt.is_general().then_some(code.into())));
         }
         // In a percentage cell, «5» is 5 %.
-        if let Some((v, k)) = input::number(s, crate::eval::today(l.f1904), l.f1904) {
+        if let Some((v, k)) = input::typed(s, crate::eval::today(l.f1904), l.f1904) {
             use input::Class::*;
             let code: std::borrow::Cow<'static, str> = match k {
                 Number if s.contains(['e', 'E']) => "0.00E+00".into(),
@@ -1111,6 +1113,10 @@ impl Editor {
                 Currency(d, x, before) => {
                     let n = if d > 0 { "#,##0.00" } else { "#,##0" };
                     if before { format!("\"{x}\"{n}").into() } else { format!("{n}\\ \"{x}\"").into() }
+                }
+                Code(d, x, before) => {
+                    let n = if d > 0 { "#,##0.00" } else { "#,##0" };
+                    if before { format!("\"{x}\"\\ {n}").into() } else { format!("{n}\\ \"{x}\"").into() }
                 }
                 Thousands(0) => "#,##0".into(),
                 Thousands(_) => "#,##0.00".into(),
@@ -1136,7 +1142,7 @@ impl Editor {
     /// number, a date, a telephone with its spaces or a word after a dash are not.
     pub fn is_signed_formula(l: &Workbook, i: usize, (f, c): (u32, u32), t: &str) -> bool {
         let t = t.trim();
-        if !t.starts_with(['+', '-']) || l.csv || l.styles.format(l.sheets[i].style(f, c)).is_text() || input::number(t, crate::eval::today(l.f1904), l.f1904).is_some() || input::fraction(t).is_some() {
+        if !t.starts_with(['+', '-']) || l.csv || l.styles.format(l.sheets[i].style(f, c)).is_text() || input::typed(t, crate::eval::today(l.f1904), l.f1904).is_some() || input::fraction(t).is_some() {
             return false;
         }
         let near = l.typed(t, &mut |_| Err(String::new())).ok().flatten();

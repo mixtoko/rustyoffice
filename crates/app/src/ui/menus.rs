@@ -522,6 +522,7 @@ impl App {
             Action::ListText(numbers) => (Some(e.is_some_and(|e| e.list == 1 + numbers as u8)), true),
             Action::WrapText => (Some(e.is_some_and(|e| e.wrap_text)), true),
             Action::Theme => (Some(self.dark), true),
+            a if a == calc_more::order(calc_more::More::Quick(calc_quick::Quick::Lock)) => (Some(self.locked_here()), true),
             Action::Letters(letters::Op::Brush) => (Some(self.brush.is_some()), self.can_copy_format()),
             Action::Dialog(dialog::Act::Open(dialog::Open::Picture)) => (None, self.picture_chosen()),
             Action::Shared(shared::Cmd::ImageMap) => (None, self.look_chosen()),
@@ -590,6 +591,9 @@ impl App {
         }
         // Those that open another menu say so with an arrow, and not with dots.
         for c in &mut v {
+            if let Some(Action::Sort(descending)) = c.order {
+                c.text = crate::lang::tr(self.sort_name(descending)).to_string();
+            }
             if c.order.is_some_and(|a| opens_menu(a) || a == Action::TableMenu) {
                 c.shortcut = "›";
                 c.text = crate::lang::tr(&c.text).trim_end_matches(['▸', '…', ' ']).to_string();

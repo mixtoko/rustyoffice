@@ -71,9 +71,9 @@ pub(super) const SPACINGS: [&str; 4] = ["draw:start-line-spacing-horizontal", "d
 /// How a gradient runs in ODF, when OOXML has nothing like it: `style angle cx cy border|` and how it was
 /// written there, to know if it is still the same.
 pub(super) const RUNS: &str = "gradient";
-/// The layers every ODF drawing has; shapes on `layout` say nothing.
 /// A shape of a text that is a picture cut to it (`ro:picture`).
 pub const PICTURE: &str = "picture";
+/// The layers every ODF drawing has; shapes on `layout` say nothing.
 pub const STANDARD_LAYERS: [&str; 5] = ["layout", "background", "backgroundobjects", "controls", "measurelines"];
 /// Most layers kept (a drawing with more is hostile).
 const MAX_LAYERS: usize = 256;

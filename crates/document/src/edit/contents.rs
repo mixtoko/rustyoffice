@@ -5,6 +5,7 @@ use ooxml::toc_entry::{self, Entries, Part};
 use ooxml::word_fields::{TocMarks, toc_levels};
 use super::*;
 use crate::compare::resolve;
+use std::rc::Rc;
 
 /// What the entries are made of, in the control of the index (`ooxml::toc_entry`).
 const ENTRY: &str = "ro:entry";
@@ -16,7 +17,38 @@ struct Chapter {
     titled: bool,
     /// The heading of the next one.
     next: Option<u32>,
+    /// The first and the last of them that are not of a table of contents.
+    ends: (u32, u32),
 }
+/// What there is to know of the whole document to work out its tables of contents, once for all of them.
+struct Known {
+    /// The paragraphs that are not in a table or a box, in order: where each one is, and whether it begins a chapter.
+    tops: Vec<(u32, usize, bool)>,
+    /// All of them, and whether they are of those.
+    all: Vec<(u32, bool)>,
+    /// Those of the tables of contents and of their titles.
+    of_indexes: HashSet<u32>,
+    /// The styles of the document, by name, if a table lists any.
+    styles: Vec<(String, String)>,
+    /// What was listed, by what it was asked for.
+    listed: Vec<(TocOptions, Rc<Vec<Entry>>)>,
+}
+/// A table of contents worked out and not written yet.
+struct Plan {
+    /// Which one of those there are, or where the new one goes.
+    which: Option<usize>,
+    place: Option<(u32, usize)>,
+    o: TocOptions,
+    /// The title it has.
+    was: String,
+    entries: Rc<Vec<Entry>>,
+    chapter: Option<Chapter>,
+    /// The bookmark of its chapter, or of what it lists.
+    name: String,
+    width: f32,
+}
+/// The style of the entries of each level, with its tab stops.
+type LevelStyles = [Option<(String, Vec<String>)>; 9];
 /// Most entries of a table.
 const MAX_ENTRIES: usize = 10_000;
 
@@ -50,6 +82,7 @@ pub struct TocOptions {
     pub scope: Scope,
 }
 /// A line of a table of contents or of figures.
+#[derive(Clone)]
 pub(super) struct Entry {
     /// From 0.
     pub level: u8,
@@ -276,7 +309,9 @@ impl Editor {
     }
     /// The title in one line, to show it in the dialog.
     fn title_text(&self, z: &Found) -> String {
-        let shown = self.shown();
+        self.title_in(z, &self.shown())
+    }
+    fn title_in(&self, z: &Found, shown: &HashMap<u32, &Paragraph>) -> String {
         self.index_title(z).iter().filter_map(|p| shown.get(&p.id)).map(|p| p.text().trim().to_string()).collect::<Vec<_>>().join(" ")
     }
     /// Puts the paragraphs of an index in the place of the old one, keeping the control around
@@ -332,8 +367,11 @@ impl Editor {
     /// The title of an index: the one there was if it says the same, or a new one.
     pub(super) fn title_paragraphs(&mut self, title: &str, old: Vec<Elem>, size: u32) -> Vec<Elem> {
         let shown = self.shown();
-        let same = old.iter().filter_map(|p| shown.get(&p.id)).map(|p| p.text().trim().to_string()).collect::<Vec<_>>().join(" ") == title.trim();
-        if same {
+        let was = old.iter().filter_map(|p| shown.get(&p.id)).map(|p| p.text().trim().to_string()).collect::<Vec<_>>().join(" ");
+        self.title_instead(&was, title, old, size)
+    }
+    fn title_instead(&mut self, was: &str, title: &str, old: Vec<Elem>, size: u32) -> Vec<Elem> {
+        if was == title.trim() {
             return old;
         }
         if title.trim().is_empty() {
@@ -355,7 +393,7 @@ impl Editor {
     }
     /// The styles named «toc 1»… (Word) or «Contents 1»… (LibreOffice) of the document.
     /// With them, the tab stops they already have.
-    fn toc_styles(&mut self) -> [Option<(String, Vec<String>)>; 9] {
+    pub(super) fn toc_styles(&mut self) -> LevelStyles {
         let n = self.part_of("styles").and_then(|p| self.q.xml(&p).ok()).unwrap_or_default();
         self.q.refresh();
         std::array::from_fn(|i| {
@@ -369,9 +407,8 @@ impl Editor {
         })
     }
     /// The paragraphs of a table of contents or of figures: what `o` says of each entry.
-    pub(super) fn index_paragraphs(&mut self, instr: &str, entries: &[Entry], o: &TocOptions, empty: &str, width: f32, page: &dyn Fn(u32) -> Option<usize>) -> Vec<Elem> {
+    pub(super) fn index_paragraphs(&mut self, instr: &str, entries: &[Entry], o: &TocOptions, empty: &str, width: f32, styles: &LevelStyles, page: &dyn Fn(u32) -> Option<usize>) -> Vec<Elem> {
         let pos = ((width * 20.) as i32).to_string();
-        let styles = self.toc_styles();
         let leader = match o.leader {
             Some('.') => " w:leader=\"dot\"",
             Some('-') => " w:leader=\"hyphen\"",
@@ -606,17 +643,18 @@ impl Editor {
     }
     /// The options of a table of contents, from 0.
     pub fn toc_options_of(&self, k: usize) -> Option<TocOptions> {
-        let z = self.tocs().into_iter().nth(k)?;
-        let blocks = self.blocks_of(&z);
+        Some(self.options_in(&self.tocs().into_iter().nth(k)?, &self.shown()))
+    }
+    fn options_in(&self, z: &Found, shown: &HashMap<u32, &Paragraph>) -> TocOptions {
+        let blocks = self.blocks_of(z);
         let instr = blocks.iter().find_map(|h| if let Child::E(x) = h { instruction_in(x, &is_toc) } else { None });
         let mut o = instr.map_or_else(Default::default, |i| TocOptions::read(&i));
-        o.title = self.title_text(&z);
-        if let Some(e) = self.control_of(&z).and_then(|x| x.child("sdtPr")?.child("docPartObj")?.plain_attr(ENTRY)).and_then(|s| Entries::read_code(&s)) {
+        o.title = self.title_in(z, shown);
+        if let Some(e) = self.control_of(z).and_then(|x| x.child("sdtPr")?.child("docPartObj")?.plain_attr(ENTRY)).and_then(|s| Entries::read_code(&s)) {
             o.pages = e.pages(o.pages);
             o.entries = e;
         }
         // The leader is that of the first entry with a page number.
-        let shown = self.shown();
         let mut leader = None;
         for h in blocks {
             let Child::E(x) = h else { continue };
@@ -629,7 +667,7 @@ impl Editor {
         if let Some(l) = leader {
             o.leader = l.map(|c| if matches!(c, '.' | '-' | '_') { c } else { '.' });
         }
-        Some(o)
+        o
     }
     /// The content control an index is in.
     fn control_of(&self, z: &Found) -> Option<&Elem> {
@@ -655,35 +693,61 @@ impl Editor {
                 e.put_toc_of(s, None, o, page)
             });
         }
-        let o = o.clone();
-        // The names of the styles listed, by their identifier.
-        let mut styles = HashMap::new();
-        if !o.styles.is_empty() {
-            let n = self.part_of("styles").and_then(|p| self.q.xml(&p).ok()).unwrap_or_default();
-            self.q.refresh();
-            for s in n.all_items("style") {
-                let (Some(id), Some(name)) = (s.attr("styleId"), s.child("name").and_then(|x| x.attr("val"))) else { continue };
-                if let Some(x) = o.styles.iter().find(|x| x.0.eq_ignore_ascii_case(name)) {
-                    styles.insert(id.to_string(), x.1);
-                }
-            }
-        }
-        let mut entries = self.toc_entries(o.levels.min(9), &styles, o.marks.as_ref());
-        let title: String = o.title.chars().filter(|c| !c.is_control()).take(200).collect();
-        let empty = "No hay títulos: usa los estilos Título 1, 2 o 3.";
         let current = match which {
             Some(k) => Some(self.tocs().into_iter().nth(k).ok_or("ese índice ya no está")?),
             None => None,
         };
+        let was = current.as_ref().map(|z| self.title_text(z)).unwrap_or_default();
+        let mut known = self.known(std::slice::from_ref(o));
+        let plan = self.plan_toc(sel, which.zip(current.as_ref()), o.clone(), was, &mut known)?;
+        self.write_tocs(sel, vec![plan], page)
+    }
+    /// Brings all the tables of contents up to date, reading the document once. How many there are.
+    pub(super) fn update_tocs(&mut self, sel: Selection, page: &dyn Fn(u32) -> Option<usize>) -> R<(Selection, usize)> {
+        let tocs = self.tocs();
+        if tocs.is_empty() {
+            return Ok((sel, 0));
+        }
+        let shown = self.shown();
+        let all: Vec<TocOptions> = tocs.iter().map(|z| self.options_in(z, &shown)).collect();
+        let mut known = self.known(&all);
+        let plans = tocs.iter().zip(all).enumerate().map(|(k, (z, o))| {
+            let was = o.title.clone();
+            self.plan_toc(sel, Some((k, z)), o, was, &mut known)
+        });
+        let plans = plans.collect::<R<Vec<_>>>()?;
+        Ok((self.write_tocs(sel, plans, page)?, tocs.len()))
+    }
+    fn known(&mut self, wanted: &[TocOptions]) -> Known {
+        let mut named = vec![];
+        if wanted.iter().any(|o| !o.styles.is_empty()) {
+            let n = self.part_of("styles").and_then(|p| self.q.xml(&p).ok()).unwrap_or_default();
+            self.q.refresh();
+            named.extend(n.all_items("style").filter_map(|s| Some((s.child("name")?.attr("val")?.to_string(), s.attr("styleId")?.to_string()))));
+        }
+        // Only those that list a part of it need to know where everything is.
+        if wanted.iter().all(|o| o.scope == Scope::All) {
+            return Known { tops: vec![], all: vec![], of_indexes: HashSet::new(), styles: named, listed: vec![] };
+        }
+        let top = |b: &Block| if let Block::Paragraph(p) = b { Some((p.id, *self.order.get(&p.id)?, p.prop.outline == Some(0) && !p.text().trim().is_empty())) } else { None };
+        let tops: Vec<_> = self.doc.sections.iter().flat_map(|s| &s.blocks).filter_map(top).filter(|p| p.0 != 0).collect();
+        let on: HashSet<u32> = tops.iter().map(|p| p.0).collect();
+        let of_indexes = self.tocs().iter().flat_map(|z| self.paragraphs_of(z)).collect();
+        Known { all: self.ids.iter().map(|p| (*p, on.contains(p))).collect(), tops, of_indexes, styles: named, listed: vec![] }
+    }
+    /// What a table of contents is going to say: one there is, or a new one at the cursor.
+    fn plan_toc(&self, sel: Selection, current: Option<(usize, &Found)>, o: TocOptions, was: String, known: &mut Known) -> R<Plan> {
+        let mut entries = self.entries_for(&o, known);
+        let (which, current) = current.unzip();
         let mut place = if current.is_none() { Some(self.index_place(sel)?) } else { None };
         let (mut name, mut chapter) = (String::new(), None);
         if o.scope != Scope::All {
-            let own = current.as_ref().map(|z| self.paragraphs_of(z)).unwrap_or_default();
+            let own = current.map(|z| self.paragraphs_of(z)).unwrap_or_default();
             let at = own.iter().copied().min_by_key(|p| self.order.get(p)).unwrap_or(sel.1.p);
             let held: HashSet<u32> = match &o.scope {
                 Scope::Bookmark(n) => self.held_by(n),
                 _ => {
-                    let c = self.chapter(at, &own);
+                    let c = self.chapter(at, &own, known);
                     if let Some((_, i)) = &mut place {
                         let c = c.as_ref().filter(|c| c.titled).ok_or("pon el cursor en un capítulo, debajo de un título de primer nivel")?;
                         // From the heading itself, it goes under it.
@@ -698,57 +762,83 @@ impl Editor {
                 let mut on = HashSet::new();
                 // What is in the tables of it too.
                 let mut inside = false;
-                let tops: HashSet<u32> = self.top_paragraphs().collect();
-                for p in self.ids.iter().filter(|p| !own.contains(p)) {
-                    inside = if tops.contains(p) { held.contains(p) } else { inside || held.contains(p) };
+                for (p, top) in known.all.iter().filter(|p| !own.contains(&p.0)) {
+                    inside = held.contains(p) || !top && inside;
                     if inside {
                         on.insert(*p);
                     }
                 }
-                entries.retain(|x| on.contains(&x.p));
+                entries = Rc::new(entries.iter().filter(|x| on.contains(&x.p)).cloned().collect());
             }
-            let old = current.as_ref().and_then(|z| self.blocks_of(z).iter().find_map(|h| if let Child::E(x) = h { instruction_in(x, &is_toc) } else { None }));
+            let old = current.and_then(|z| self.blocks_of(z).iter().find_map(|h| if let Child::E(x) = h { instruction_in(x, &is_toc) } else { None }));
             name = old.and_then(|i| toc_entry::within(&i)).filter(|n| n.starts_with(toc_entry::CHAPTER)).unwrap_or_default();
         }
-        let width = self.index_width(current.as_ref(), sel);
-        let said = if o.entries.in_word(o.pages) { None } else { Some(o.entries.code()) };
+        Ok(Plan { which, place, was, entries, chapter, name, width: self.index_width(current, sel), o })
+    }
+    /// The entries of the whole document for some options.
+    fn entries_for(&self, o: &TocOptions, known: &mut Known) -> Rc<Vec<Entry>> {
+        if let Some(x) = known.listed.iter().find(|x| x.0.levels == o.levels && x.0.styles == o.styles && x.0.marks == o.marks) {
+            return x.1.clone();
+        }
+        // The names of the styles listed, by their identifier.
+        let styles = known.styles.iter().filter_map(|(name, id)| Some((id.clone(), o.styles.iter().find(|x| x.0.eq_ignore_ascii_case(name))?.1))).collect();
+        let v = Rc::new(self.toc_entries(o.levels.min(9), &styles, o.marks.as_ref()));
+        // Nearly always they are one or two kinds: a file with hundreds does not hold all their lists at once.
+        if known.listed.len() >= 8 {
+            known.listed.remove(0);
+        }
+        known.listed.push((o.clone(), v.clone()));
+        v
+    }
+    /// Writes them in one step.
+    fn write_tocs(&mut self, sel: Selection, mut plans: Vec<Plan>, page: &dyn Fn(u32) -> Option<usize>) -> R<Selection> {
+        let empty = "No hay títulos: usa los estilos Título 1, 2 o 3.";
         let r = self.step(sel, false, |e| {
-            if let Some(c) = &chapter {
-                name = e.mark_chapter(&name, c);
-            }
-            let instr = o.instruction(&name);
-            let old = current.as_ref().map(|z| e.index_title(z)).unwrap_or_default();
-            let v = e.index_paragraphs(&instr, &entries, &o, empty, width, page);
+            e.mark_chapters(&mut plans);
+            // A bookmark that goes may have been a block of its own before one of them.
+            let mut tocs: Vec<Option<Found>> = e.tocs().into_iter().map(Some).collect();
+            let styles = e.toc_styles();
             let mut sel = sel;
-            match (current, place) {
-                (Some(z), _) if !z.control => {
-                    e.replace_index(&z, vec![], v);
-                    if let Some(s) = said {
-                        e.wrap_index(&z, &s)?;
+            // From the last one, what goes before stays where it is.
+            for Plan { which, place, o, was, entries, name, width, .. } in plans.into_iter().rev() {
+                let title: String = o.title.chars().filter(|c| !c.is_control()).take(200).collect();
+                let said = if o.entries.in_word(o.pages) { None } else { Some(o.entries.code()) };
+                let current = match which {
+                    Some(k) => Some(tocs.get_mut(k).and_then(Option::take).ok_or("ese índice ya no está")?),
+                    None => None,
+                };
+                let v = e.index_paragraphs(&o.instruction(&name), &entries, &o, empty, width, &styles, page);
+                match (current, place) {
+                    (Some(z), _) if !z.control => {
+                        e.replace_index(&z, vec![], v);
+                        if let Some(s) = said {
+                            e.wrap_index(&z, &s)?;
+                        }
                     }
-                }
-                (Some(z), _) => {
-                    let t = e.title_paragraphs(&title, old, 32);
-                    e.say_entries(&z, said.as_deref());
-                    e.replace_index(&z, t, v);
-                }
-                (None, Some((body, i))) => {
-                    let mut t = e.title_paragraphs(&title, vec![], 32);
-                    t.extend(v);
-                    let mut x = e.index_control("Table of Contents", t);
-                    if let (Some(s), Some(d)) = (said, x.child_mut("sdtPr").and_then(|p| p.child_mut("docPartObj"))) {
-                        d.set_attr("xmlns:ro", ooxml::chart::ODF_URI);
-                        d.set_attr(ENTRY, &s);
+                    (Some(z), _) => {
+                        let old = e.index_title(&z);
+                        let t = e.title_instead(&was, &title, old, 32);
+                        e.say_entries(&z, said.as_deref());
+                        e.replace_index(&z, t, v);
                     }
-                    // Something to go on writing in, if there is nothing after it.
-                    let last = e.tree.root.find(body).is_some_and(|b| !b.children[i.min(b.children.len())..].iter().any(|h| matches!(h, Child::E(x) if !x.is("sectPr"))));
-                    if last {
-                        let p = e.xml("<w:p/>");
-                        e.subst(body, i, 0, vec![Child::E(p)]);
+                    (None, Some((body, i))) => {
+                        let mut t = e.title_paragraphs(&title, vec![], 32);
+                        t.extend(v);
+                        let mut x = e.index_control("Table of Contents", t);
+                        if let (Some(s), Some(d)) = (said, x.child_mut("sdtPr").and_then(|p| p.child_mut("docPartObj"))) {
+                            d.set_attr("xmlns:ro", ooxml::chart::ODF_URI);
+                            d.set_attr(ENTRY, &s);
+                        }
+                        // Something to go on writing in, if there is nothing after it.
+                        let last = e.tree.root.find(body).is_some_and(|b| !b.children[i.min(b.children.len())..].iter().any(|h| matches!(h, Child::E(x) if !x.is("sectPr"))));
+                        if last {
+                            let p = e.xml("<w:p/>");
+                            e.subst(body, i, 0, vec![Child::E(p)]);
+                        }
+                        sel = e.put_index(sel, body, i, vec![Child::E(x)]);
                     }
-                    sel = e.put_index(sel, body, i, vec![Child::E(x)]);
+                    _ => {}
                 }
-                _ => {}
             }
             Ok(sel)
         });
@@ -757,61 +847,69 @@ impl Editor {
 
     // ---------- The chapter of a table of contents ----------
 
-    /// The paragraphs that are not in a table or a box, in order.
-    fn top_paragraphs(&self) -> impl Iterator<Item = u32> + '_ {
-        self.doc.sections.iter().flat_map(|s| &s.blocks).filter_map(|b| if let Block::Paragraph(p) = b { Some(p.id).filter(|p| *p != 0) } else { None })
-    }
     /// The chapter a paragraph is in, without those of `own`. Before the first heading of the first
     /// level it is the whole document, as in LibreOffice.
-    fn chapter(&self, at: u32, own: &HashSet<u32>) -> Option<Chapter> {
-        let place = |p: &u32| self.order.get(p).copied().unwrap_or(0);
-        let at = place(&at);
+    fn chapter(&self, at: u32, own: &HashSet<u32>, known: &Known) -> Option<Chapter> {
+        let at = self.order.get(&at).copied().unwrap_or(0);
         let mut all = vec![];
         let (mut titled, mut next) = (false, None);
-        for b in self.doc.sections.iter().flat_map(|s| &s.blocks) {
-            let Block::Paragraph(p) = b else { continue };
-            if p.id == 0 || own.contains(&p.id) {
-                continue;
-            }
-            if p.prop.outline == Some(0) && !p.text().trim().is_empty() {
-                if place(&p.id) <= at {
+        for (p, place, heading) in known.tops.iter().filter(|p| !own.contains(&p.0)) {
+            if *heading {
+                if *place <= at {
                     all.clear();
                     titled = true;
                 } else if titled {
-                    next = Some(p.id);
+                    next = Some(*p);
                     break;
                 }
             }
-            all.push(p.id);
+            all.push(*p);
         }
-        (!all.is_empty()).then_some(Chapter { all, titled, next })
+        // Its bookmark does not begin nor end in a table of contents, that is written again.
+        let kept = |p: &&u32| !known.of_indexes.contains(p);
+        let ends = (*all.iter().find(kept)?, *all.iter().rfind(kept)?);
+        Some(Chapter { all, titled, next, ends })
     }
-    /// The bookmark of a chapter, around what it has now. Without a name, a new one.
-    fn mark_chapter(&mut self, name: &str, c: &Chapter) -> String {
-        let id = self.annotation_id();
-        let mut gone = HashSet::new();
-        self.tree.root.walk(&mut |x| if x.is("bookmarkStart") && !name.is_empty() && x.attr("name").as_deref() == Some(name) { gone.extend(x.attr("id")) });
-        if !gone.is_empty() {
-            self.drop_bookmarks(&gone);
+    /// The bookmarks of the chapters, around what each one has now. One without a name gets a new one,
+    /// and so does one whose name is that of another chapter.
+    fn mark_chapters(&mut self, plans: &mut [Plan]) {
+        let names: HashSet<&str> = plans.iter().filter(|p| p.chapter.is_some() && !p.name.is_empty()).map(|p| &*p.name).collect();
+        if !names.is_empty() {
+            let mut gone = HashSet::new();
+            self.tree.root.walk(&mut |x| if x.is("bookmarkStart") && x.attr("name").is_some_and(|n| names.contains(&*n)) { gone.extend(x.attr("id")) });
+            if !gone.is_empty() {
+                self.drop_bookmarks(&gone);
+            }
         }
-        let name = if name.is_empty() { format!("{}{id}", toc_entry::CHAPTER) } else { name.to_string() };
-        let begin = self.e("bookmarkStart", &[("id", &id), ("name", &name)]);
-        let end = self.e("bookmarkEnd", &[("id", &id)]);
+        let mut done: HashMap<String, u32> = HashMap::new();
         // The bookmark does not change the text: it can also go in a protected section.
         let before = std::mem::replace(&mut self.on_sections, true);
-        let last = c.next.or(c.all.last().copied()).unwrap_or(0);
-        if let Ok((pp, i, mut x)) = self.place(last) {
-            let k = if c.next.is_some() { after_ppr(&x) } else { x.children.len() };
-            x.children.insert(k, Child::E(end));
-            self.set_paragraph(pp, i, x);
-        }
-        if let Ok((pp, i, mut x)) = self.place(c.all[0]) {
-            let k = after_ppr(&x);
-            x.children.insert(k, Child::E(begin));
-            self.set_paragraph(pp, i, x);
+        for plan in plans {
+            let Some(c) = &plan.chapter else { continue };
+            match done.get(&plan.name) {
+                Some(first) if *first == c.ends.0 => continue,
+                Some(_) => plan.name.clear(),
+                None => {}
+            }
+            let id = self.annotation_id();
+            if plan.name.is_empty() {
+                plan.name = format!("{}{id}", toc_entry::CHAPTER);
+            }
+            done.insert(plan.name.clone(), c.ends.0);
+            let begin = self.e("bookmarkStart", &[("id", &id), ("name", &plan.name)]);
+            let end = self.e("bookmarkEnd", &[("id", &id)]);
+            if let Ok((pp, i, mut x)) = self.place(c.next.unwrap_or(c.ends.1)) {
+                let k = if c.next.is_some() { after_ppr(&x) } else { x.children.len() };
+                x.children.insert(k, Child::E(end));
+                self.set_paragraph(pp, i, x);
+            }
+            if let Ok((pp, i, mut x)) = self.place(c.ends.0) {
+                let k = after_ppr(&x);
+                x.children.insert(k, Child::E(begin));
+                self.set_paragraph(pp, i, x);
+            }
         }
         self.on_sections = before;
-        name
     }
     /// The paragraphs that a bookmark holds; the last one, only if there is something of it before the end.
     fn held_by(&self, name: &str) -> HashSet<u32> {
@@ -934,7 +1032,8 @@ impl Editor {
         let width = self.index_width(current.as_ref(), sel);
         let r = self.step(sel, false, |e| {
             let old = current.as_ref().map(|z| e.index_title(z)).unwrap_or_default();
-            let v = e.index_paragraphs(&instr, &entries, &o, "No hay leyendas de este tipo.", width, page);
+            let styles = e.toc_styles();
+            let v = e.index_paragraphs(&instr, &entries, &o, "No hay leyendas de este tipo.", width, &styles, page);
             let mut sel = sel;
             match (current, place) {
                 (Some(z), _) => {

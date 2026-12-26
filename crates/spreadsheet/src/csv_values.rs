@@ -19,6 +19,8 @@ pub(crate) enum With {
     Percent(bool),
     /// Symbol, before the figure, with a space between.
     Symbol(char, bool, bool),
+    /// The code of a currency after the figure, with a space between.
+    Code(&'static str, bool),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) struct Date {
@@ -63,6 +65,7 @@ impl Look {
                     With::Percent(space) => s + if space { "\\ %" } else { "%" },
                     With::Symbol(c, true, space) => format!("\"{c}\"{}{s}", if space { "\\ " } else { "" }),
                     With::Symbol(c, false, space) => format!("{s}{}\"{c}\"", if space { "\\ " } else { "" }),
+                    With::Code(c, space) => format!("{s}{}\"{c}\"", if space { "\\ " } else { "" }),
                 }
             }
             Look::Time(two, seconds) => clock(two, seconds).into(),
@@ -136,6 +139,9 @@ pub(crate) fn value(t: &str, mark: u8) -> Option<(f64, Look)> {
         let x = &r[..r.len() - c.len_utf8()];
         with = With::Symbol(c, false, x.ends_with(SPACES));
         n = x.trim_end();
+    } else if let Some((x, c, false)) = crate::input::currency_code(r, false) {
+        with = With::Code(c, r.len() > x.len() + 3);
+        n = x;
     }
     // «1 234» alone may be anything; with decimals or a currency it is an amount.
     if let Some((v, decimals, grouped)) = figure(n, mark).filter(|x| x.1 > 0 || with != With::Nothing || !n.contains(' ')) {
@@ -297,7 +303,9 @@ pub(crate) fn decimal_clue(s: &str, sep: u8) -> Option<u8> {
         end -= 1;
     }
     for t in s[..end].split([sep as char, '\n', '"']) {
-        let t = t.trim().trim_start_matches(['-', '(', '€', '$', '£']).trim_end_matches(['%', '€', '$', '£', ')', '-']).trim();
+        let t = t.trim();
+        let t = crate::input::currency_code(t, false).map_or(t, |x| x.0);
+        let t = t.trim_start_matches(['-', '(', '€', '$', '£']).trim_end_matches(['%', '€', '$', '£', ')', '-']).trim();
         let Some(i) = t.rfind([',', '.']).filter(|i| *i > 0 && t.len() < 30) else { continue };
         let (a, b) = (&t[..i], &t[i + 1..]);
         // Three digits may be thousands.
@@ -383,6 +391,17 @@ mod tests {
             assert_eq!(v(t, b','), None, "{t}");
         }
         assert_eq!(decimal_clue("a\t1\u{202f}234,50\u{a0}€\n", b'\t'), Some(b','));
+    }
+    /// Banks also write the code of the currency beside each amount.
+    #[test]
+    fn amounts_with_the_code_of_the_currency() {
+        let v = |t: &str| value(t, b',').map(|x| (x.0, x.1.code().unwrap_or_default()));
+        assert_eq!(v("-1.234,50 EUR"), Some((-1234.5, "#,##0.00\\ \"EUR\"".into())));
+        assert_eq!(v("12USD"), Some((12., "0\"USD\"".into())));
+        for t in ["12 eur", "12 EURO", "EUR", "3 1 EUR", "A12 EUR", "12 ABC", "12.EUR", "1,2 EUR EUR"] {
+            assert_eq!(v(t), None, "{t}");
+        }
+        assert_eq!(decimal_clue("a;12,5 EUR\n", b';'), Some(b','));
     }
     #[test]
     fn below_nothing_as_accountants_write_it() {

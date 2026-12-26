@@ -3016,7 +3016,7 @@ Minigráficos	Wykresy przebiegu w czasie
 Mostrar todas las filas	Pokaż wszystkie wiersze
 Más filtros	Więcej filtrów
 Ocultar los saltos de página	Ukryj podziały stron
-Operaciones múltiples…	Operacje wielokrotne…
+Tabla de datos (operaciones múltiples)…	Tabela danych (operacje wielokrotne)…
 Quitar las flechas	Usuń strzałki
 Quitar los minigráficos	Usuń wykresy przebiegu w czasie
 Quitar todos los saltos de página	Usuń wszystkie podziały stron
@@ -6191,6 +6191,10 @@ Patrón de documentos…	Wzorzec materiałów informacyjnych…
 Patrón de documentos	Wzorzec materiałów informacyjnych
 Lo mismo que en las páginas de notas	To samo co na stronach notatek
 Se ve al imprimir varias diapositivas en cada hoja.	Widoczne przy drukowaniu kilku slajdów na arkuszu.
+Destello en negrita	Błysk pogrubienia
+Aparición de la negrita	Ujawnianie pogrubienia
+Subrayado letra a letra	Podkreślenie litera po literze
+Color de pincel	Kolor pędzla
 Salto de sección continuo	Ciągły podział sekcji
 Salto de sección en página par	Podział sekcji na stronie parzystej
 Salto de sección en página impar	Podział sekcji na stronie nieparzystej
@@ -6214,6 +6218,13 @@ Todos los estilos	Wszystkie style
 Salto de sección en página siguiente	Podział sekcji na następnej stronie
 Número de columnas	Liczba kolumn
 Número de filas	Liczba wierszy
+Convertir en número	Konwertuj na liczbę
+Dejarlo como texto	Pozostaw jako tekst
+Número guardado como texto	Liczba zapisana jako tekst
+De A a Z	Od A do Z
+De Z a A	Od Z do A
+Ordenar de A a Z	Sortuj od A do Z
+Ordenar de Z a A	Sortuj od Z do A
 Formato de los números de página	Format numerów stron
 Formato de los números de página…	Format numerów stron…
 Convertir textos en números	Konwertuj tekst na liczby
@@ -6224,3 +6235,4 @@ El libro no tiene comentarios	Skoroszyt nie ma komentarzy
 Todos los comentarios	Wszystkie komentarze
 Imprimir títulos y cuadrícula…	Drukuj tytuły i linie siatki…
 Los que usa el libro y los más usados	Z tego skoroszytu i najczęstsze
+Bloquear celda	Zablokuj komórkę

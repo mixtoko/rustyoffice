@@ -23,9 +23,16 @@ fn choose(b: &mut Bench, s: &str) {
     // The panel has one button for them all.
     b.app.make(Action::Spell(Oo::Change(k as u8)));
 }
+/// Paints until all is checked: what there is no time for in a frame is for the next one.
+fn settle(b: &mut Bench) {
+    b.paint();
+    while view(b).spell.is_missing() {
+        b.paint();
+    }
+}
 /// Where the red lines are, that have to be painted.
 fn waves(b: &mut Bench) -> Vec<(f32, f32)> {
-    b.paint();
+    settle(b);
     let v = view(b).marks_of_words();
     let red = |x: usize, y: usize| matches!(b.pixel(x, y).to_le_bytes(), [blue, green, red, _] if red > 200 && green < 160 && blue < 160);
     for (x, y) in &v {
@@ -111,11 +118,7 @@ fn in_the_shapes_that_are_not_being_written() {
             e.turn_shape(&mut v.workbook, 0, 0, 90.)?;
             e.group_items(&mut v.workbook, 0, &[2, 3]).map(|_| ())
         });
-        b.paint();
-        // What there is no time for in a frame is for the next one.
-        while view(&mut b).spell.is_missing() {
-            b.paint();
-        }
+        settle(&mut b);
         let seen = |b: &mut Bench| view(b).spell.seen_in_shapes.borrow().clone();
         let v = seen(&mut b);
         let mut found: Vec<_> = v.iter().map(|x| (x.1.object, x.1.member, x.1.a.i, x.2.as_str())).collect();
@@ -137,12 +140,12 @@ fn in_the_shapes_that_are_not_being_written() {
         b.app.right_click(x, p.1);
         assert_eq!(word(&b), Some("camion"));
         choose(&mut b, "camión");
-        b.paint();
+        settle(&mut b);
         assert!(!view(&mut b).is_writing() && seen(&mut b).len() == 2);
         // Off, there is none; and a picture of them has none either.
         assert!(!view(&mut b).drawn_object(2, 200., 100., &mut Fonts::default()).iter().any(|c| matches!(c, Command::Polygon { color, .. } if *color >> 16 > 200 && *color & 0xFF < 160)));
         b.key(Key::Char('z'), true);
-        b.paint();
+        settle(&mut b);
         assert_eq!(seen(&mut b).len(), 3);
     }
 }

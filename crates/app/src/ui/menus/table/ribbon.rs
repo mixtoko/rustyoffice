@@ -301,7 +301,8 @@ const HOME_CALC: &[Set] = &[
                     on(opens(Open::Format)), Named("Formato automático…", dt(Dt::Autoformat)), Bar,
                     Inside("Formato/Filas"), Bar,
                     Inside("Formato/Columnas"), Bar,
-                    on(Action::RenameSheet(0)), on(crate::ui::habits::habit(crate::ui::habits::Habit::DuplicateSheet)), on(opens(Open::MoveSheet(0))), on(opens(Open::SheetColor(0))), on(Action::Dialog(Act::DoSheet(SheetOp::Hide(0)))), on(opens(Open::ShowSheets)),
+                    on(Action::RenameSheet(0)), on(crate::ui::habits::habit(crate::ui::habits::Habit::DuplicateSheet)), on(opens(Open::MoveSheet(0))), on(opens(Open::SheetColor(0))), on(Action::Dialog(Act::DoSheet(SheetOp::Hide(0)))), on(opens(Open::ShowSheets)), Bar,
+                    on(opens(Open::Protect(Some(0)))), on(opens(Open::Unprotect(Some(0)))), on(quick(Quick::Lock)),
                 ],
             ),
         ],
@@ -795,7 +796,7 @@ const REVIEW_CALC: &[Set] = &[
         ic::LOCK,
         6,
         &[
-            BigList(ic::LOCK, "Proteger hoja", &[on(opens(Open::Protect(Some(0)))), on(opens(Open::Unprotect(Some(0)))), Bar, on(opens(Open::AllowedRanges))]),
+            BigList(ic::LOCK, "Proteger hoja", &[on(opens(Open::Protect(Some(0)))), on(opens(Open::Unprotect(Some(0)))), Bar, on(quick(Quick::Lock)), on(opens(Open::AllowedRanges))]),
             BigList(ic::BOOKS, "Proteger libro", &[on(opens(Open::Protect(None))), on(opens(Open::Unprotect(None))), Bar, on(Action::Password(password::Op::SaveAs)), Entry::Rest("Herramientas")]),
         ],
     ),
@@ -1007,7 +1008,7 @@ const INSERT_IN_DRAW: &[Set] = &[
     set("Multimedia", ic::MEDIA, 2, &[Big(ic::MEDIA, "", show(OpX::InsertMedia))]),
 ];
 const DESIGN_DRAW: &[Set] = &[
-    set("Página", ic::PAGE_SETUP, 6, &[Big(ic::PAGE_SETUP, "", dr(DrawCmd::PageDialog)), Big(ic::LAYOUT, "", im(Im::LayoutMenu)), Big(ic::BACKGROUND, "", master(OpP::BackgroundMenu)), Big(ic::COLORS, "", master(OpP::Colors))]),
+    set("Página", ic::PAGE_SETUP, 6, &[Big(ic::PAGE_SETUP, "", dr(DrawCmd::PageDialog)), Big(ic::LAYOUT, "Diseño de esta página", im(Im::LayoutMenu)), Big(ic::BACKGROUND, "", master(OpP::BackgroundMenu)), Big(ic::COLORS, "", master(OpP::Colors))]),
     set("Capas", ic::LAYERS, 5, &[Big(ic::LAYERS, "", dr(DrawCmd::LayersDialog)), Big(ic::MASTER, "", im(Im::Mode(2)))]),
     set("Herramientas", ic::MEASURE, 3, &[Both(ic::MEASURE, "", dr(DrawCmd::MeasureTool), &[on(dr(DrawCmd::MeasureTool)), Named("Opciones de la línea de cota…", dr(DrawCmd::MeasureDialog))]), Big(ic::PICTURE, "Rellenar con una imagen", dr(DrawCmd::PictureFill))]),
 ];

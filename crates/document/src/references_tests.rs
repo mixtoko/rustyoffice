@@ -197,6 +197,51 @@ fn tables_of_contents_of_a_chapter() {
     assert_eq!(e.toc_count(), 0);
 }
 
+/// Brought up to date all at once, reading the document once, they are as one after another.
+#[test]
+fn many_tables_of_contents_at_once() {
+    let mut e = editor_with(&(0..6).map(|c| [heading(0, &format!("C{c}")), p("x"), heading(1, &format!("c{c}")), p("y")].concat()).collect::<String>());
+    let own = TocOptions { title: "Aquí".into(), scope: TocScope::Chapter, ..Default::default() };
+    for c in 0..6 {
+        let q = (0..texts(&e).len()).map(|n| nth(&e, n)).find(|q| e.logical(*q) == format!("C{c}")).unwrap();
+        e.put_toc_of(at(q, 0), None, &own, &|_| Some(1)).unwrap();
+    }
+    let s = e.start();
+    e.put_toc_of((s, s), None, &TocOptions::default(), &|_| Some(1)).unwrap();
+    let was = e.bytes().unwrap();
+    let page = |p: u32| Some(p as usize % 7 + 2);
+    let said = |e: &Editor| texts(e).iter().map(|t| t.split('\t').next().unwrap().to_string()).collect::<Vec<_>>();
+    let mut other = Editor::new(was.clone()).unwrap();
+    for k in 0..other.toc_count() {
+        let (s, o) = (other.start(), other.toc_options_of(k).unwrap());
+        other.put_toc_of((s, s), Some(k), &o, &page).unwrap();
+    }
+    let mut e = Editor::new(was).unwrap();
+    let (before, s) = (texts(&e), e.start());
+    let (_, u) = e.update_all((s, s), &page).unwrap();
+    assert_eq!((u.indexes, e.toc_count()), (7, 7));
+    assert_eq!(said(&e), said(&other));
+    let x = part(&mut e, "word/document.xml");
+    assert_eq!((x.matches("\"_Chapter").count(), x.matches(" \\b _Chapter").count()), (6, 6));
+    assert_eq!(x.matches("<w:bookmarkStart").count(), x.matches("<w:bookmarkEnd").count());
+    assert_ne!(texts(&e), before);
+    e.undo(false).unwrap();
+    assert_eq!(texts(&e), before);
+}
+/// Another program may have left the end of the bookmark of a chapter between two paragraphs, before a
+/// table that is loose in the text.
+#[test]
+fn the_bookmark_of_a_chapter_was_a_block() {
+    let r = |s: &str| format!("<w:r>{s}</w:r>");
+    let f = |k: &str| r(&format!("<w:fldChar w:fldCharType=\"{k}\"/>"));
+    let toc = format!("<w:p>{}{}{}{}{}</w:p>", f("begin"), r("<w:instrText>TOC \\o \"1-3\" \\b _Chapter7</w:instrText>"), f("separate"), r("<w:t>viejo</w:t>"), f("end"));
+    let (a, b) = ("<w:bookmarkStart w:id=\"7\" w:name=\"_Chapter7\"/>", "<w:bookmarkEnd w:id=\"7\"/>");
+    let mut e = editor_with(&[a.into(), heading(0, "Uno"), b.into(), toc, p("x"), heading(1, "Dos"), heading(0, "Tres")].concat());
+    let s = e.start();
+    e.update_all((s, s), &|_| Some(3)).unwrap();
+    assert_eq!(texts(&e), ["Uno", "Uno\t3", "Dos\t3", "x", "Dos", "Tres"]);
+}
+
 /// That of Word that keeps to a bookmark goes on doing so.
 #[test]
 fn a_table_of_contents_of_a_bookmark() {

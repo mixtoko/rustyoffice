@@ -675,7 +675,7 @@ impl ReadState<'_> {
                         if !matches!(
                             &name[..],
                             b"sheetPr" | b"sheetProtection" | b"protectedRanges" | b"sheetViews" | b"sheetFormatPr" | b"cols" | b"mergeCells" | b"scenarios" | b"hyperlinks"
-                                | b"conditionalFormatting" | b"dataValidations" | b"autoFilter" | b"drawing" | b"legacyDrawing" | b"legacyDrawingHF" | b"tableParts" | b"cellWatches"
+                                | b"conditionalFormatting" | b"dataValidations" | b"autoFilter" | b"drawing" | b"legacyDrawing" | b"legacyDrawingHF" | b"tableParts" | b"cellWatches" | b"ignoredErrors"
                                 | b"pageMargins" | b"pageSetup" | b"printOptions" | b"headerFooter" | b"rowBreaks" | b"colBreaks"
                                 | b"extLst" | b"oleObjects" | b"controls" | b"dimension" | b"AlternateContent"
                         ) {
@@ -737,6 +737,7 @@ impl ReadState<'_> {
                                 h.keys = crate::protection::read_keys(&attr, false);
                             }
                             b"cellWatches" => h.watches = n.all_items("cellWatch").filter_map(|w| Range::read(w.attr("r")?)).map(|r| (r.f0, r.c0)).take(1000).collect(),
+                            b"ignoredErrors" => h.meant_texts = crate::text_numbers::read(&n),
                             b"protectedRanges" => {
                                 h.allowed_ranges = crate::allowed_ranges::read(&n);
                                 h.close_ranges();

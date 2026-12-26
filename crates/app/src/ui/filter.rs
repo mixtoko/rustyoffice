@@ -73,7 +73,40 @@ impl Panel {
     }
 }
 
+/// What sorting says of a column with that in it.
+fn sort_words(of: Of, descending: bool) -> &'static str {
+    match (of, descending) {
+        (Of::Texts, false) => "Ordenar de A a Z",
+        (Of::Texts, true) => "Ordenar de Z a A",
+        (Of::Dates, false) => "Ordenar de más antiguo a más reciente",
+        (Of::Dates, true) => "Ordenar de más reciente a más antiguo",
+        (Of::Numbers, false) => "Ordenar de menor a mayor",
+        (Of::Numbers, true) => "Ordenar de mayor a menor",
+    }
+}
+
 impl App {
+    /// What there is where the cursor is, or under it if that is a title: what sorting goes by.
+    fn sorted_here(&self) -> Of {
+        let Some(View::Sheet(v)) = self.view() else { return Of::Numbers };
+        let Some(h) = v.sheet() else { return Of::Numbers };
+        let Some((_, (f, c))) = v.selection() else { return Of::Numbers };
+        let mut texts = false;
+        for x in (f..f.saturating_add(50)).map_while(|f| h.cell(f, c).filter(|x| x.kind != ::spreadsheet::Kind::Blank)) {
+            if x.kind == ::spreadsheet::Kind::Num {
+                return if v.workbook.styles.format(x.style).is_date() { Of::Dates } else { Of::Numbers };
+            }
+            texts = true;
+        }
+        if texts { Of::Texts } else { Of::Numbers }
+    }
+    pub(super) fn sort_name(&self, descending: bool) -> &'static str {
+        sort_words(self.sorted_here(), descending)
+    }
+    /// The same where there is little room; nothing if it is as always.
+    pub(super) fn sort_name_short(&self, descending: bool) -> Option<&'static str> {
+        (self.sorted_here() == Of::Texts).then_some(if descending { "De Z a A" } else { "De A a Z" })
+    }
     /// Whether the filter key takes one away: that of the table where the cursor is, or that of the sheet.
     pub(super) fn filtered_here(&mut self) -> bool {
         let Some((_, _, (f, c))) = self.active() else { return false };
@@ -274,9 +307,8 @@ impl App {
         o.extend(render::frame(x, y, WIDTH, height, 1., t.line));
         self.areas.push(([x, y, WIDTH, height], Action::TextField(FieldId::Filter)));
         y += 4.;
-        let sorts = if quick.is_some_and(|q| q.1 == Of::Dates) { ["Ordenar de más antiguo a más reciente", "Ordenar de más reciente a más antiguo"] } else { ["Ordenar de menor a mayor", "Ordenar de mayor a menor"] };
-        for (s, d) in sorts.into_iter().zip([false, true]).into_iter().filter(|_| !pivot) {
-            self.button(o, s, x + 4., y, 26., Action::FilterSort(d), t);
+        for d in [false, true].into_iter().filter(|_| !pivot) {
+            self.button(o, sort_words(quick.map_or(Of::Numbers, |q| q.1), d), x + 4., y, 26., Action::FilterSort(d), t);
             y += 26.;
         }
         if !table && !pivot {
