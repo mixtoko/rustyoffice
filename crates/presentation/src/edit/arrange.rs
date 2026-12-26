@@ -79,7 +79,17 @@ fn paint_letters(a: &mut Tree, r: &mut Elem, l: &Look, pre: &str) {
     }
     if !has(&["solidFill", "gradFill", "pattFill", "noFill"]) {
         fix(TextFormat::Color(Some(g.color)));
+        if g.opacity < 100 {
+            fix(TextFormat::Opacity(g.opacity, g.color));
+        }
+        if g.outline {
+            fix(TextFormat::Outline(true, g.color));
+        }
     }
+    if g.shadow && !has(&["effectLst"]) {
+        fix(TextFormat::Shadow(true));
+    }
+    fix(TextFormat::Overline(g.overline));
 }
 
 /// How far a pasted shape goes from an identical one, in EMU: 12 pt.

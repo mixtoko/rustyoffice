@@ -11,6 +11,7 @@ const MINUTES: [u32; 8] = [0, 1, 2, 5, 10, 15, 30, 60];
 #[path = "fill_lists.rs"]
 mod fill_lists;
 
+const R1C1: &str = "Referencias L1C1: filas y columnas con números (R1C1)";
 /// What the box of the personal data promises, and what it does not.
 const NOT_ALL: &str = "Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos";
 
@@ -21,8 +22,15 @@ pub(super) struct Pref {
     backup: bool,
     /// The files go without names nor the like.
     private: bool,
-    /// New documents are OpenDocument.
-    odf: bool,
+    /// New documents of each kind are OpenDocument.
+    odf: [bool; 3],
+    /// Of the interface, in percent.
+    scale: u32,
+    /// Where the file dialogs start.
+    documents: Option<PathBuf>,
+    new_sheets: u32,
+    english: bool,
+    r1c1: bool,
     /// 0 light, 1 dark, 2 the desktop's.
     theme: u8,
     contrast: bool,
@@ -91,9 +99,24 @@ fn enter_text(e: settings::EnterGoes) -> &'static str {
         settings::EnterGoes::Nowhere => "Se queda en la celda",
     }
 }
-/// What new documents are saved as.
-fn format_text(odf: bool) -> &'static str {
-    if odf { "OpenDocument (ODT, ODS, ODP)" } else { "Microsoft Office (DOCX, XLSX, PPTX)" }
+/// What new documents of a kind are saved as.
+fn format_text(kind: usize, odf: bool) -> &'static str {
+    match (kind, odf) {
+        (0, false) => "Word (DOCX)",
+        (1, false) => "Excel (XLSX)",
+        (_, false) => "PowerPoint (PPTX)",
+        (0, true) => "OpenDocument (ODT)",
+        (1, true) => "OpenDocument (ODS)",
+        (_, true) => "OpenDocument (ODP)",
+    }
+}
+/// Choices for the scale of the interface.
+const SCALES: [u32; 9] = [75, 90, 100, 110, 125, 150, 175, 200, 250];
+/// And for the sheets of a new workbook.
+const SHEETS: [u32; 9] = [1, 2, 3, 4, 5, 6, 8, 10, 12];
+fn documents_text(d: Option<&Path>) -> String {
+    // `folder` is that of a file.
+    d.map_or_else(|| crate::lang::tr("La última que se usó").into(), |d| crate::recent::folder(&d.join("x")))
 }
 const CAPITALS: &str = "Revisar también las palabras en MAYÚSCULAS";
 const NUMBERS: &str = "Revisar también las palabras con números";
@@ -118,7 +141,12 @@ impl App {
             auto: a.autosave(),
             backup: a.backup(),
             private: a.private(),
-            odf: a.opendocument(),
+            odf: settings::NewOf::ALL.map(|k| a.opendocument(k)),
+            scale: a.scale(),
+            documents: a.documents(),
+            new_sheets: a.new_sheets(),
+            english: a.value(settings::ENGLISH) == Some("si"),
+            r1c1: a.value(settings::REFERENCES) == Some("r1c1"),
             theme,
             contrast: super::tools::contrast::height(),
             ribbon: ribbon::on(),
@@ -159,7 +187,13 @@ impl App {
             }
             Op::MenuUnits => settings::Units::ALL.iter().enumerate().map(|(i, u)| op(mark(*u == p.units, crate::lang::tr(unit_text(*u)).to_string()), "", Action::Common(Op::PrefUnits(i as u8)))).collect(),
             Op::MenuEnter => settings::EnterGoes::ALL.iter().enumerate().map(|(i, e)| op(mark(*e == p.enter, crate::lang::tr(enter_text(*e)).to_string()), "", Action::Common(Op::PrefEnter(i as u8)))).collect(),
-            Op::MenuFormat => [false, true].map(|x| op(mark(x == p.odf, format_text(x).into()), "", Action::Common(Op::PrefFormat(x as u8)))).into(),
+            Op::MenuFormat(k) => [false, true].map(|x| op(mark(p.odf.get(k as usize) == Some(&x), format_text(k as usize, x).into()), "", Action::Common(Op::PrefFormat(k, x)))).into(),
+            Op::MenuScale => SCALES.iter().map(|s| op(mark(*s == p.scale, format!("{s} %")), "", Action::Common(Op::PrefScale(*s as u16)))).collect(),
+            Op::MenuDocuments => vec![
+                op(mark(p.documents.is_none(), documents_text(None)), "", Action::Common(Op::PrefDocuments(false))),
+                op(mark(p.documents.is_some(), crate::lang::tr("Elegir una carpeta…").into()), "", Action::Common(Op::PrefDocuments(true))),
+            ],
+            Op::MenuNewSheets => SHEETS.iter().map(|n| op(mark(*n == p.new_sheets, n.to_string()), "", Action::Common(Op::PrefNewSheets(*n as u8)))).collect(),
             Op::MenuRegional => std::iter::once(None)
                 .chain(Regional::ALL.map(Some))
                 .enumerate()
@@ -187,7 +221,12 @@ impl App {
             Op::PrefAuto => p.auto = !p.auto,
             Op::PrefsBackup => p.backup = !p.backup,
             Op::PrefsPrivate => p.private = !p.private,
-            Op::PrefFormat(i) => p.odf = i == 1,
+            Op::PrefFormat(k, on) => p.odf[k as usize % 3] = on,
+            Op::PrefScale(s) => p.scale = s as u32,
+            Op::PrefDocuments(_) => p.documents = None,
+            Op::PrefEnglish => p.english = !p.english,
+            Op::PrefR1c1 => p.r1c1 = !p.r1c1,
+            Op::PrefNewSheets(n) => p.new_sheets = n as u32,
             Op::PrefsCheck => p.check = !p.check,
             Op::PrefsCapitals => p.extra.capitals = !p.extra.capitals,
             Op::PrefsNumbers => p.extra.numbers = !p.extra.numbers,
@@ -210,6 +249,16 @@ impl App {
             }
             Op::UiLang(i) => p.ui_lang = (i as usize).checked_sub(1).and_then(|i| crate::lang::Lang::ALL.get(i).copied()),
             _ => {}
+        }
+    }
+    /// The folder chosen in the dialog of the system.
+    pub(super) fn documents_chosen(&mut self, d: &Path) {
+        let Some(p) = self.pref() else { return };
+        // The settings are a line of text.
+        if d.to_str().is_some_and(|s| s.chars().count() <= 500 && !s.chars().any(char::is_control) && s.trim() == s) {
+            p.documents = Some(d.to_path_buf());
+        } else {
+            self.notify("Esa carpeta no se puede usar: tiene un nombre que no se puede guardar");
         }
     }
     pub(super) fn pick_preference(&mut self, font: Option<&str>, size: Option<f32>) {
@@ -236,11 +285,22 @@ impl App {
             a.set("recuperacion_minutos", p.minutes.to_string());
             a.set("guardar_automaticamente", if p.auto { "si" } else { "no" });
             // As from the factory is not written down.
-            for (key, on, value) in [("copia_al_guardar", p.backup, "si"), (settings::PRIVATE, p.private, "si"), ("formato", p.odf, "odf")] {
+            for (key, on, value) in [("copia_al_guardar", p.backup, "si"), (settings::PRIVATE, p.private, "si"), (settings::ENGLISH, p.english, "si"), (settings::REFERENCES, p.r1c1, "r1c1")] {
                 if on {
                     a.set(key, value);
                 } else {
                     a.remove(key);
+                }
+            }
+            a.set_opendocument(p.odf);
+            for (key, value) in [
+                (settings::SCALE, (p.scale != 100).then(|| p.scale.to_string())),
+                (settings::DOCUMENTS, p.documents.as_ref().map(|d| d.to_string_lossy().into_owned())),
+                (settings::NEW_SHEETS, (p.new_sheets != 1).then(|| p.new_sheets.to_string())),
+            ] {
+                match value {
+                    Some(v) => a.set(key, v),
+                    None => a.remove(key),
                 }
             }
             a.set("idioma", &p.lang);
@@ -284,6 +344,12 @@ impl App {
                 v.sign_as(&name);
             }
         }
+        settings::set_ui_scale(p.scale);
+        if p.r1c1 != ::spreadsheet::r1c1::on() && !cfg!(test) {
+            // What is being typed is read as it was written.
+            self.confirm_cell(0, 0);
+        }
+        crate::regional::formulas(&settings::current());
         impress::units::forget();
         measures::forget();
         self.libre_keys.set(Some(p.libre_keys));
@@ -343,23 +409,25 @@ impl App {
         let (name, minutes, auto, theme, lang, units, font, size, check, autoc, regional) =
             (p.name.clone(), p.minutes, p.auto, p.theme, p.lang.clone(), p.units, p.font.clone(), p.size, p.check, p.autocorrect, p.regional);
         let (contrast, ribbon, libre_keys, backup, private, odf) = (p.contrast, p.ribbon, p.libre_keys, p.backup, p.private, p.odf);
+        let (ui_scale, documents, new_sheets) = (p.scale, documents_text(p.documents.as_deref()), p.new_sheets);
+        let (english, r1c1) = (p.english, p.r1c1);
         const ROW_H: f32 = 36.;
         let (ui_lang, enter, extra) = (p.ui_lang, p.enter, p.extra);
         // The label column fits the longest label (German ones run long).
-        let tags = ["Tu nombre", "Copia de recuperación", "Tema", "Interfaz", "Idioma del corrector", "Unidades", "Letra de los nuevos", "Formato de los nuevos", "Idioma de la interfaz", "Configuración regional", "Listas para rellenar", "Intro en una hoja"];
+        let tags = ["Tu nombre", "Copia de recuperación", "Tema", "Interfaz", "Idioma del corrector", "Unidades", "Letra de los nuevos", "Formato de los nuevos", "Idioma de la interfaz", "Configuración regional", "Listas para rellenar", "Intro en una hoja", "Carpeta de documentos", "Tamaño de la interfaz", "Hojas de un libro nuevo"];
         let col = tags.iter().map(|s| self.width(s, SIZE, false)).fold(176f32, f32::max) + 12.;
         // The other languages only have those of LibreOffice.
         let choose_keys = ui_lang.unwrap_or_else(crate::lang::system_default) == crate::lang::Lang::Es;
         // And the right one the longest check box.
-        let checks = ["Quitar los datos personales al guardar", "Copia de seguridad (.bak) al guardar", "Guardar automáticamente los que ya tienen nombre", "Revisar la ortografía al escribir", CAPITALS, NUMBERS, "Autocorrección al escribir", "Los atajos de teclado de LibreOffice"];
+        let checks = ["Nombres de función en inglés", R1C1, "Quitar los datos personales al guardar", "Copia de seguridad (.bak) al guardar", "Guardar automáticamente los que ya tienen nombre", "Revisar la ortografía al escribir", CAPITALS, NUMBERS, "Autocorrección al escribir", "Los atajos de teclado de LibreOffice"];
         let right = checks.iter().map(|s| self.width(s, SIZE, false) + 68.).fold(412f32, f32::max);
         let right = right.max(self.width(NOT_ALL, 12., false) + 68.);
         // Without room for both, each label goes over its control.
         let narrow = right + col > aw - 8.;
         let above = if narrow { 22. } else { 0. };
         let col = if narrow { 0. } else { col };
-        const TAGGED: [f32; 12] = [0., 1.4, 5.6, 7.4, 8.4, 12.8, 13.8, 14.8, 15.8, 16.8, 17.8, 18.8];
-        let (w, h) = ((right + col).min(aw - 8.), 56. + if choose_keys { 20.8 } else { 19.8 } * ROW_H + 66. + above * TAGGED.len() as f32);
+        const TAGGED: [f32; 15] = [0., 1.4, 5.6, 6.6, 8.4, 9.4, 10.4, 14.8, 15.8, 16.8, 19.8, 20.8, 21.8, 22.8, 23.8];
+        let (w, h) = ((right + col).min(aw - 8.), 56. + if choose_keys { 27.6 } else { 26.6 } * ROW_H + 66. + above * TAGGED.len() as f32);
         let (x, y) = self.dialog_frame(o, aw, ah, w, h, "Preferencias", t);
         let (xl, xc) = (x + 22., x + 22. + col);
         // In a low window the rows scroll, between the title and the buttons.
@@ -387,45 +455,55 @@ impl App {
         self.dialog_check(o, "Copia de seguridad (.bak) al guardar", xc, row(3.2), backup, Action::Common(Op::PrefsBackup), t);
         self.dialog_check(o, "Quitar los datos personales al guardar", xc, row(4.), private, Action::Common(Op::PrefsPrivate), t);
         self.label(o, NOT_ALL, xc + 24., row(4.) + 36., 12., t.muted, false);
+        tag(self, o, "Carpeta de documentos", 5.6);
+        self.dropdown(o, &documents, xc, row(5.6), 300., Action::Common(Op::MenuDocuments), t);
         // Look.
-        tag(self, o, "Tema", 5.6);
+        tag(self, o, "Tema", 6.6);
         let mut xr = xc;
         for (i, s) in ["Claro", "Oscuro", "Del sistema"].iter().enumerate() {
-            xr += self.radio(o, s, xr, row(5.6), theme == i as u8, Action::Common(Op::PrefsTheme(i as u8)), t) + 8.;
+            xr += self.radio(o, s, xr, row(6.6), theme == i as u8, Action::Common(Op::PrefsTheme(i as u8)), t) + 8.;
         }
-        self.dialog_check(o, "Alto contraste", xc, row(6.4), contrast, Action::Common(Op::PrefsContrast), t);
-        tag(self, o, "Interfaz", 7.4);
+        self.dialog_check(o, "Alto contraste", xc, row(7.4), contrast, Action::Common(Op::PrefsContrast), t);
+        tag(self, o, "Interfaz", 8.4);
         let mut xr = xc;
         for (i, s) in ["Menús", "Cinta de opciones"].iter().enumerate() {
-            xr += self.radio(o, s, xr, row(7.4), ribbon == (i == 1), Action::Common(Op::PrefsRibbon(i == 1)), t) + 8.;
+            xr += self.radio(o, s, xr, row(8.4), ribbon == (i == 1), Action::Common(Op::PrefsRibbon(i == 1)), t) + 8.;
         }
+        tag(self, o, "Tamaño de la interfaz", 9.4);
+        self.dropdown(o, &format!("{ui_scale} %"), xc, row(9.4), 100., Action::Common(Op::MenuScale), t);
         // Spell checker.
-        tag(self, o, "Idioma del corrector", 8.4);
-        self.dropdown(o, &spelling::lang_name(&lang), xc, row(8.4), 220., Action::Common(Op::LangMenu), t);
-        self.dialog_check(o, "Revisar la ortografía al escribir", xc, row(9.4), check, Action::Common(Op::PrefsCheck), t);
-        self.dialog_check(o, CAPITALS, xc, row(10.2), extra.capitals, Action::Common(Op::PrefsCapitals), t);
-        self.dialog_check(o, NUMBERS, xc, row(11.), extra.numbers, Action::Common(Op::PrefsNumbers), t);
-        self.dialog_check(o, "Autocorrección al escribir", xc, row(11.8), autoc, Action::Common(Op::PrefsAutocorrect), t);
+        tag(self, o, "Idioma del corrector", 10.4);
+        self.dropdown(o, &spelling::lang_name(&lang), xc, row(10.4), 220., Action::Common(Op::LangMenu), t);
+        self.dialog_check(o, "Revisar la ortografía al escribir", xc, row(11.4), check, Action::Common(Op::PrefsCheck), t);
+        self.dialog_check(o, CAPITALS, xc, row(12.2), extra.capitals, Action::Common(Op::PrefsCapitals), t);
+        self.dialog_check(o, NUMBERS, xc, row(13.), extra.numbers, Action::Common(Op::PrefsNumbers), t);
+        self.dialog_check(o, "Autocorrección al escribir", xc, row(13.8), autoc, Action::Common(Op::PrefsAutocorrect), t);
         // Units and new documents.
-        tag(self, o, "Unidades", 12.8);
-        self.dropdown(o, unit_text(units), xc, row(12.8), 190., Action::Common(Op::MenuUnits), t);
-        tag(self, o, "Letra de los nuevos", 13.8);
-        self.dropdown(o, &font, xc, row(13.8), 190., Action::Common(Op::FontMenu), t);
-        self.dropdown(o, &size_text(size), xc + 198., row(13.8), 70., Action::Common(Op::MenuSize), t);
-        tag(self, o, "Formato de los nuevos", 14.8);
-        self.dropdown(o, format_text(odf), xc, row(14.8), 300., Action::Common(Op::MenuFormat), t);
+        tag(self, o, "Unidades", 14.8);
+        self.dropdown(o, unit_text(units), xc, row(14.8), 190., Action::Common(Op::MenuUnits), t);
+        tag(self, o, "Letra de los nuevos", 15.8);
+        self.dropdown(o, &font, xc, row(15.8), 190., Action::Common(Op::FontMenu), t);
+        self.dropdown(o, &size_text(size), xc + 198., row(15.8), 70., Action::Common(Op::MenuSize), t);
+        tag(self, o, "Formato de los nuevos", 16.8);
+        for (k, x) in odf.into_iter().enumerate() {
+            self.dropdown(o, format_text(k, x), xc, row(16.8 + k as f32), 220., Action::Common(Op::MenuFormat(k as u8)), t);
+        }
         // Language of menus and messages.
-        tag(self, o, "Idioma de la interfaz", 15.8);
-        self.dropdown(o, &ui_lang_text(ui_lang), xc, row(15.8), 300., Action::Common(Op::MenuUiLang), t);
+        tag(self, o, "Idioma de la interfaz", 19.8);
+        self.dropdown(o, &ui_lang_text(ui_lang), xc, row(19.8), 300., Action::Common(Op::MenuUiLang), t);
         // Numbers, dates and function names in spreadsheets.
-        tag(self, o, "Configuración regional", 16.8);
-        self.dropdown(o, &regional_text(regional), xc, row(16.8), 300., Action::Common(Op::MenuRegional), t);
-        tag(self, o, "Listas para rellenar", 17.8);
-        self.dialog_button(o, "Editar las listas…", xc, row(17.8) - 1., false, Action::Common(Op::PrefsLists), t);
-        tag(self, o, "Intro en una hoja", 18.8);
-        self.dropdown(o, enter_text(enter), xc, row(18.8), 220., Action::Common(Op::MenuEnter), t);
+        tag(self, o, "Configuración regional", 20.8);
+        self.dropdown(o, &regional_text(regional), xc, row(20.8), 300., Action::Common(Op::MenuRegional), t);
+        tag(self, o, "Listas para rellenar", 21.8);
+        self.dialog_button(o, "Editar las listas…", xc, row(21.8) - 1., false, Action::Common(Op::PrefsLists), t);
+        tag(self, o, "Intro en una hoja", 22.8);
+        self.dropdown(o, enter_text(enter), xc, row(22.8), 220., Action::Common(Op::MenuEnter), t);
+        tag(self, o, "Hojas de un libro nuevo", 23.8);
+        self.dropdown(o, &new_sheets.to_string(), xc, row(23.8), 100., Action::Common(Op::MenuNewSheets), t);
+        self.dialog_check(o, "Nombres de función en inglés", xc, row(24.8), english, Action::Common(Op::PrefEnglish), t);
+        self.dialog_check(o, R1C1, xc, row(25.6), r1c1, Action::Common(Op::PrefR1c1), t);
         if choose_keys {
-            self.dialog_check(o, "Los atajos de teclado de LibreOffice", xc, row(19.8), libre_keys, Action::Common(Op::PrefsKeys), t);
+            self.dialog_check(o, "Los atajos de teclado de LibreOffice", xc, row(26.6), libre_keys, Action::Common(Op::PrefsKeys), t);
         }
         if most > 0. {
             o.push(Command::EndClip);
@@ -509,6 +587,44 @@ mod tests {
         b.action(Action::Common(Op::PrefsContrast));
         b.action(Action::Common(Op::PrefsAccept));
         assert_eq!((b.app.theme().background, b.app.theme().text), (0x000000, 0xFFFFFF));
+    }
+    #[test]
+    fn new_documents_and_the_size_of_the_interface() {
+        let mut b = Bench::new();
+        b.app.make(Action::Common(Op::Preferences));
+        b.paint();
+        assert_eq!(b.app.pref().map(|p| (p.scale, p.new_sheets, p.odf, p.documents.clone())), Some((100, 1, [false; 3], None)));
+        let choose = |b: &mut Bench, menu: Op, o: Op| {
+            b.app.pref().unwrap().scroll = if matches!(menu, Op::MenuDocuments | Op::MenuScale) { 0. } else { 1e4 };
+            b.paint();
+            b.action(Action::Common(menu));
+            assert!(b.app.menu.is_some(), "{menu:?}");
+            b.action(Action::Common(o))
+        };
+        choose(&mut b, Op::MenuScale, Op::PrefScale(125));
+        choose(&mut b, Op::MenuFormat(1), Op::PrefFormat(1, true));
+        choose(&mut b, Op::MenuNewSheets, Op::PrefNewSheets(3));
+        let asked = choose(&mut b, Op::MenuDocuments, Op::PrefDocuments(true));
+        let Some(WindowCommand::Files(id, FilesFor::Documents)) = asked else { panic!("asks for a folder: {asked:?}") };
+        let d = testdir::TempDir::new("documents");
+        b.app.handle_event(Event::Files(id, FilesFor::Documents, vec![d.to_path_buf()]));
+        assert_eq!(b.app.pref().map(|p| (p.scale, p.new_sheets, p.odf, p.documents.clone())), Some((125, 3, [false, true, false], Some(d.to_path_buf()))));
+        choose(&mut b, Op::MenuDocuments, Op::PrefDocuments(false));
+        assert_eq!(b.app.pref().unwrap().documents, None);
+        b.action(Action::Common(Op::PrefsAccept));
+        assert!(b.app.common.dialog.is_none());
+    }
+    #[test]
+    fn a_new_workbook_with_several_sheets() {
+        let mut a = settings::Settings::default();
+        a.set(settings::NEW_SHEETS, "3");
+        let mut q = crate::templates::blank_workbook(&a);
+        let bytes = q.write().unwrap();
+        assert_eq!(interop::strict::problems(&bytes), Vec::<String>::new());
+        let l = Workbook::from_package(&mut ::ooxml::Package::from_bytes(bytes).unwrap(), &mut |_| {}).unwrap();
+        let first = crate::lang::tr("Hoja1");
+        let base = first.trim_end_matches('1');
+        assert_eq!(l.sheets.iter().map(|h| h.name.to_string()).collect::<Vec<_>>(), [1, 2, 3].map(|n| format!("{base}{n}")));
     }
     #[test]
     fn where_enter_goes_in_a_sheet() {

@@ -1593,8 +1593,6 @@ Escala a lo ancho (%)	Escala da largura (%)
 Tamaño original	Tamanho original
 Formato de los nuevos	Formato dos novos
 Copia de seguridad (.bak) al guardar	Cópia de segurança (.bak) ao salvar
-Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
-OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
 El título del documento en la ventana	O título do documento na janela
 Notas del orador como notas del PDF	Anotações do orador como notas do PDF
 Ocultar el menú del visor	Ocultar o menu do visualizador
@@ -2084,6 +2082,9 @@ Los datos se quedan en la hoja y ya no se actualizan	Os dados ficam na planilha 
 Está en otro equipo de la red: no se puede leer desde el libro	Está em outro computador da rede: não pode ser lido pela pasta de trabalho
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	os caminhos dos arquivos vinculados ou de onde vêm os dados ficam: podem dizer nomes de pastas deste computador
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Não foi possível fazer: a planilha continua como estava, mas o que foi feito antes não pode mais ser desfeito
+Esa carpeta no se puede usar: tiene un nombre que no se puede guardar	Esta pasta não pode ser usada: tem um nome que não pode ser salvo
+Hojas de un libro nuevo	Planilhas de uma pasta nova
+PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en LibreOffice.	O PowerPoint não tem linha por cima e não a mostrará. Em ODP, ela também aparece no LibreOffice.
 Elementos del gráfico	Elementos do gráfico
 Fondo del gráfico	Fundo do gráfico
 Formato de «{}»…	Formatar “{}”…

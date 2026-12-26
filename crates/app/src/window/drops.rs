@@ -10,7 +10,7 @@ impl<P: Screen> Frame<P> {
         let files = std::mem::take(&mut self.dropped);
         let at = self.window.as_ref().and_then(|(w, _)| {
             let (x, y) = crate::platform::pointer(w)?;
-            let s = w.scale_factor();
+            let s = super::scale_of(w) as f64;
             Some(((x / s) as f32, (y / s) as f32))
         });
         let o = self.app.handle_event(Event::Dropped(files, at));

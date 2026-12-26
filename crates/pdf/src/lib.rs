@@ -782,8 +782,8 @@ impl State<'_> {
             let g2 = t.thickness.max(0.25);
             let mut rule = match t.dash {
                 Dash::Solid => String::new(),
-                _ if t.cap != render::LineCap::Flat => format!("[{}] 0 d ", t.dashes(g2).into_iter().map(n).collect::<Vec<_>>().join(" ")),
-                Dash::Points => format!("[{}] 0 d ", n(g2)),
+                _ if t.cap != render::LineCap::Flat || matches!(t.dash, Dash::Own(..)) => format!("[{}] 0 d ", t.dashes(g2).into_iter().map(n).collect::<Vec<_>>().join(" ")),
+                Dash::Points | Dash::Own(..) => format!("[{}] 0 d ", n(g2)),
                 Dash::Dashed => format!("[{} {}] 0 d ", n(g2 * 4.), n(g2 * 3.)),
                 Dash::Pattern(v) => format!("[{}] 0 d ", v.iter().map(|k| n(g2 * *k as f32)).collect::<Vec<_>>().join(" ")),
             };
