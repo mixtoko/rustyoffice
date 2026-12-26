@@ -9,6 +9,9 @@ pub(super) const OUTSIDE: &str = "el documento está protegido: solo se puede ca
 /// More than this is no document of anybody.
 const MAX_ZONES: usize = 10_000;
 
+#[cfg(test)]
+thread_local!(pub(super) static READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+
 /// What there is outside of the zones, to compare it.
 #[derive(Default)]
 pub(super) struct Zones {
@@ -16,9 +19,15 @@ pub(super) struct Zones {
     open: HashSet<(String, String)>,
     /// What is outside, of each part.
     outside: HashMap<String, Vec<u64>>,
-    /// Whether each paragraph begins inside of one, or outside.
-    begins: HashMap<u32, (bool, String)>,
+    /// How many of them each paragraph begins in, and its part.
+    begins: HashMap<u32, (usize, Arc<str>)>,
+    /// Their numbers, for what is written at their edges.
+    numbers: Arc<HashSet<String>>,
+    /// Where they are in each paragraph, once it has been asked.
+    spans: Option<Spans>,
 }
+/// Stretches of paragraphs.
+pub type Spans = HashMap<u32, Vec<(u32, u32)>>;
 
 fn is_end(e: &Elem) -> bool {
     e.is("permStart") || e.is("permEnd")
@@ -68,13 +77,13 @@ fn understood(root: &Elem) -> HashSet<String> {
 /// Goes over a part, taking note of what is outside of the zones.
 struct Reader<'a> {
     open: &'a HashSet<(String, String)>,
-    part: &'a str,
+    part: Arc<str>,
     /// How many of the open ones it is in.
     inside: usize,
     h: std::hash::DefaultHasher,
     /// How the last letters were: pieces that are the same count as one.
     look: Option<String>,
-    begins: Option<&'a mut HashMap<u32, (bool, String)>>,
+    begins: Option<&'a mut HashMap<u32, (usize, Arc<str>)>>,
 }
 impl Reader<'_> {
     fn say(&mut self, what: &str, x: &str) {
@@ -112,12 +121,14 @@ impl Reader<'_> {
         }
     }
     fn one(&mut self, x: &Elem, place: u32) {
+        #[cfg(test)]
+        READ.set(READ.get() + 1);
         if is_end(x) {
             return self.end(x, place);
         }
         if x.is("p") {
             if let Some(b) = &mut self.begins {
-                b.insert(x.id, (self.inside > 0, self.part.to_string()));
+                b.insert(x.id, (self.inside, self.part.clone()));
             }
             for h in &x.children {
                 if let Child::E(k) = h {
@@ -205,7 +216,7 @@ impl Zones {
                 h.finish()
             }).collect();
         }
-        let mut r = Reader { open: &self.open, part, inside: 0, h: Default::default(), look: None, begins: Some(&mut self.begins) };
+        let mut r = Reader { open: &self.open, part: part.into(), inside: 0, h: Default::default(), look: None, begins: Some(&mut self.begins) };
         r.one(root, root.id);
         vec![r.h.finish()]
     }
@@ -214,11 +225,12 @@ impl Zones {
         let v = self.read(part, root);
         self.outside.insert(part.to_string(), v);
     }
-    /// A paragraph that is still where it was: what is outside of a zone in it is the same.
-    fn same_line(&self, old: &Elem, new: &Elem) -> bool {
-        let Some((begins, part)) = self.begins.get(&old.id) else { return false };
+    /// A paragraph that is still where it was: whether what is outside of a zone in it is the same. `None`
+    /// if it cannot be told without the rest.
+    fn same_line(&self, old: &Elem, new: &Elem) -> Option<bool> {
+        let (begins, part) = self.begins.get(&old.id)?;
         let of = |e: &Elem| {
-            let mut r = Reader { open: &self.open, part, inside: *begins as usize, h: Default::default(), look: None, begins: None };
+            let mut r = Reader { open: &self.open, part: part.clone(), inside: *begins, h: Default::default(), look: None, begins: None };
             r.one(e, 0);
             (r.h.finish(), r.inside)
         };
@@ -228,7 +240,7 @@ impl Zones {
             e.walk(&mut |x| n += (x.is("p") || x.is("sectPr")) as usize);
             n == 1
         };
-        plain(old) && plain(new) && of(old) == of(new)
+        (plain(old) && plain(new)).then(|| of(old) == of(new))
     }
 }
 /// The new ones among the old, that are all there and in their order. A new style neither is the usual
@@ -286,6 +298,7 @@ impl Editor {
             self.zones = Some(z);
             return None;
         }
+        z.numbers = Arc::new(z.open.iter().map(|k| k.1.clone()).collect());
         // Those that an order may need are read then, and what they say has to be known from before.
         let mut more: Vec<String> = self.q.relationships(&self.part).into_values().filter(|r| !r.external && matches!(r.kind.as_str(), "styles" | "numbering" | "settings")).map(|r| r.target).collect();
         more.retain(|n| !z.outside.contains_key(n));
@@ -297,9 +310,8 @@ impl Editor {
         }
         Some(z)
     }
-    /// Their numbers, for what is written at their edges.
-    pub(super) fn zone_numbers(z: &Zones) -> HashSet<String> {
-        z.open.iter().map(|k| k.1.clone()).collect()
+    pub(super) fn zone_numbers(z: &Zones) -> Arc<HashSet<String>> {
+        z.numbers.clone()
     }
     /// After an order: whether it has only changed what may be.
     pub(super) fn within_zones(&mut self, z: &mut Zones) -> R<()> {
@@ -308,7 +320,7 @@ impl Editor {
         if self.in_progress.len() <= 32 && self.others.iter().all(|p| z.outside.contains_key(&p.name)) {
             let mut first: Vec<&Elem> = vec![];
             let lines = self.in_progress.iter().all(|s| match &s.new_ones[..] {
-                [Child::E(e)] if e.is("p") && e.id != s.parent && s.n == 1 && self.root(s.parent).find(s.parent).and_then(|x| x.children.get(s.i)).is_some_and(|h| matches!(h, Child::E(x) if x.id == e.id)) => {
+                [Child::E(e)] if e.is("p") && e.id != s.parent && s.n == 1 && self.at_id(s.parent).and_then(|x| x.children.get(s.i)).is_some_and(|h| matches!(h, Child::E(x) if x.id == e.id)) => {
                     if first.iter().all(|x| x.id != e.id) {
                         first.push(e);
                     }
@@ -316,19 +328,51 @@ impl Editor {
                 }
                 _ => false,
             });
-            if lines && first.len() <= 4 && first.iter().all(|old| self.root(old.id).find(old.id).is_some_and(|new| z.same_line(old, new))) {
+            let same = |old: &&Elem| z.same_line(old, self.at_id(old.id)?);
+            if let Some(v) = Some(&first).filter(|v| lines && v.len() <= 4).and_then(|v| v.iter().map(same).collect::<Option<Vec<bool>>>()) {
+                if v.contains(&false) {
+                    return Err(OUTSIDE.into());
+                }
+                let ids: Vec<u32> = first.iter().map(|e| e.id).collect();
+                if let Some(mut spans) = z.spans.take() {
+                    for p in ids {
+                        match self.spans_of_line(z, p) {
+                            Some(v) if !v.is_empty() => _ = spans.insert(p, v),
+                            _ => _ = spans.remove(&p),
+                        }
+                    }
+                    z.spans = Some(spans);
+                }
                 return Ok(());
             }
         }
-        z.begins.clear();
-        let (now, mut fresh) = (z.read("", &self.tree.root), vec![]);
-        if z.outside.get("") != Some(&now) {
+        // What is known stays as it is if the order is undone.
+        let mut then = Zones { open: std::mem::take(&mut z.open), numbers: z.numbers.clone(), ..Default::default() };
+        let r = self.compare_all(z, &mut then);
+        if r.is_ok() {
+            *z = then;
+        } else {
+            z.open = then.open;
+        }
+        r
+    }
+    /// An element, by the place of its part that was found last.
+    fn at_id(&self, id: u32) -> Option<&Elem> {
+        let path = self.path(id)?;
+        self.root(id).at_path(&path)
+    }
+    fn compare_all(&self, was_all: &Zones, z: &mut Zones) -> R<()> {
+        let now = z.read("", &self.tree.root);
+        if was_all.outside.get("") != Some(&now) {
             return Err(OUTSIDE.into());
         }
+        // Those that are not among the parts now were read once, and nobody has changed them.
+        z.outside = was_all.outside.clone();
+        let mut fresh = vec![(String::new(), now)];
         for p in &self.others {
             let now = z.read(&p.name, &p.tree.root);
             // One that was not there can only be of styles or of lists.
-            let was = z.outside.get(&p.name).cloned().unwrap_or_default();
+            let was = was_all.outside.get(&p.name).cloned().unwrap_or_default();
             let grows = p.tree.root.is("styles") || p.tree.root.is("numbering");
             if was != now && !(grows && only_more(&was, &now, &p.tree.root)) {
                 return Err(OUTSIDE.into());
@@ -446,8 +490,59 @@ impl Editor {
     }
 }
 impl Editor {
-    /// The same by paragraphs.
-    pub fn open_ranges(&mut self) -> HashMap<u32, Vec<(u32, u32)>> {
+    /// Where they are in a paragraph, from what is known of where it begins.
+    fn spans_of_line(&self, z: &Zones, p: u32) -> Option<Vec<(u32, u32)>> {
+        let (begins, part) = z.begins.get(&p)?;
+        let e = self.at_id(p)?;
+        let (mut inside, mut from) = (*begins, 0);
+        let mut v: Vec<(u32, u32)> = vec![];
+        let mut add = |a: u32, b: u32| match v.last_mut().filter(|l| l.1 >= a) {
+            Some(l) => l.1 = b,
+            None => v.push((a, b)),
+        };
+        if e.elems().any(is_end) {
+            let (mut at, ends) = (0, ends_of(&self.fonts(p)));
+            for k in e.elems() {
+                if !is_end(k) {
+                    at = end_of(&ends, k).unwrap_or(at);
+                } else if k.attr("id").is_some_and(|id| z.has(part, &id)) {
+                    if k.is("permStart") {
+                        if inside == 0 {
+                            from = at;
+                        }
+                        inside += 1;
+                    } else {
+                        inside = inside.saturating_sub(1);
+                        if inside == 0 {
+                            add(from, at);
+                        }
+                    }
+                }
+            }
+        }
+        if inside > 0 {
+            add(from, self.len(p));
+        }
+        Some(v)
+    }
+    /// Looks for where they are, if it is not known. Typing does not make it look again.
+    pub fn look_for_spans(&mut self) {
+        let Some(mut z) = self.take_zones() else { return };
+        if z.spans.is_none() {
+            self.zones = Some(z);
+            let spans = self.open_ranges();
+            let Some(again) = self.take_zones() else { return };
+            z = again;
+            z.spans = Some(spans);
+        }
+        self.zones = Some(z);
+    }
+    /// What may be changed of a paragraph, after [`Editor::look_for_spans`].
+    pub fn open_in(&self, p: u32) -> &[(u32, u32)] {
+        self.zones.as_ref().filter(|_| self.may_have_zones()).and_then(|z| z.spans.as_ref()?.get(&p)).map_or(&[], |v| v)
+    }
+    /// The same by paragraphs, looking at all of them.
+    pub fn open_ranges(&mut self) -> Spans {
         let mut m: HashMap<u32, Vec<(u32, u32)>> = HashMap::new();
         // One inside another is seen once, and gone over once.
         let mut v: Vec<_> = self.open_zones().into_iter().filter_map(|(a, b)| Some(((self.order_of(a.p)?, a), (self.order_of(b.p)?, b)))).collect();
@@ -506,6 +601,8 @@ impl Places<'_> {
     }
     fn go(&mut self, e: &Elem) {
         for x in e.elems() {
+            #[cfg(test)]
+            READ.set(READ.get() + 1);
             if is_end(x) {
                 self.end(x, None);
             } else if x.is("p") {

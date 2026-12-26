@@ -392,7 +392,7 @@ pub struct Editor {
     let_through: bool,
     /// What may be changed of it, once it has been looked for, and the numbers of the zones while something is done.
     zones: Option<open_zones::Zones>,
-    checking: Option<HashSet<String>>,
+    checking: Option<Arc<HashSet<String>>>,
     /// What an empty form field shows, in the language of the program.
     pub form_hint: String,
     /// The same in a list and in a date, where something is chosen.
@@ -2634,8 +2634,8 @@ impl Editor {
         });
         self.checking = None;
         let r = r.and_then(|d| zones.as_mut().map_or(Ok(()), |z| self.within_zones(z)).map(|_| d));
-        // After what could not be they are looked for again: another step inside of it may have read them half done.
-        self.zones = if r.is_ok() { zones.or(self.zones.take()) } else { None };
+        // What could not be is undone, and they are where they were; those that another step inside of it read may be half done.
+        self.zones = zones.or(self.zones.take().filter(|_| r.is_ok()));
         match r {
             Ok(d) => {
                 if self.in_progress.is_empty() {

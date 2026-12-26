@@ -10,18 +10,12 @@ const OPEN: u32 = 0xE0A800;
 pub(super) struct Shades {
     version: Option<u64>,
     spans: std::collections::HashMap<u32, Vec<(u32, u32)>>,
-    open_version: Option<u64>,
-    open: std::collections::HashMap<u32, Vec<(u32, u32)>>,
 }
 impl WordView {
     /// Looks for the fields again if the document has changed.
     pub(super) fn collect_forms(&mut self) {
         let Some(e) = self.editing.as_mut().map(|e| &mut e.ed) else { return };
-        if e.protection().is_none() {
-            (self.shades.open_version, self.shades.open) = Default::default();
-        } else if self.shades.open_version != Some(e.version()) {
-            (self.shades.open_version, self.shades.open) = (Some(e.version()), e.open_ranges());
-        }
+        e.look_for_spans();
         if !e.doc.forms {
             if !self.shades.spans.is_empty() {
                 (self.shades.version, self.shades.spans) = Default::default();
@@ -33,10 +27,12 @@ impl WordView {
         }
     }
     pub(super) fn paint_forms(&self, g: &Page, o: &mut Vec<Command>) {
-        for t in g.texts.iter().filter(|_| !self.shades.open.is_empty()) {
-            let Some(v) = self.shades.open.get(&t.source.p) else { continue };
+        let ed = self.editing.as_ref().map(|e| &e.ed).filter(|e| e.protection().is_some());
+        for (t, e) in g.texts.iter().filter_map(|t| Some((t, ed?))) {
+            let v = e.open_in(t.source.p);
             let (begin, until) = (t.source.begin, t.until());
-            for (a, b) in v.iter().filter(|x| x.0 <= until && x.1 >= begin && (x.0 < until || x.1 > begin || x.0 == x.1)) {
+            // They are in order.
+            for (a, b) in v[v.partition_point(|x| x.1 < begin)..].iter().take_while(|x| x.0 <= until).filter(|x| x.0 <= until && x.1 >= begin && (x.0 < until || x.1 > begin || x.0 == x.1)) {
                 let (a, b) = ((*a).max(begin), (*b).min(until));
                 let x = |i: u32| edit::x_of(t, t.byte_of(i));
                 // An empty one is seen too: there is where to write.

@@ -290,3 +290,59 @@ fn a_long_one() {
         assert!(*closed < free * 4. + 2., "{costs:?}");
     }
 }
+
+/// Where they are, kept while typing, is what there is if it is looked for again.
+#[test]
+fn where_they_are_is_kept() {
+    let nested = p(&[r("a"), all(1), r("b"), all(2), r("c"), to(1), r("d"), to(2), r("e"), all(3), to(3)].concat());
+    let blocks = all(4) + &p(&[r("f"), all(5), r("g")].concat()) + &p(&[r("h"), to(5), r("i")].concat()) + &to(4) + &p(&r("j")) + &p(&(all(6) + &to(6)));
+    let mut e = doc("readOnly", &(nested + &blocks));
+    let mut n = 0;
+    for turn in 0..400u32 {
+        e.look_for_spans();
+        let all = e.open_ranges();
+        for p in e.ids.clone() {
+            assert_eq!(e.open_in(p), all.get(&p).map_or(&[][..], |v| &v[..]), "{turn}: {}", e.logical(p));
+        }
+        let k = (turn * 7 % e.ids.len() as u32) as usize;
+        let i = turn * 5 % (e.len(e.ids[k]) + 1);
+        let s = at(&e, k, i);
+        n += match turn % 5 {
+            0 | 1 => e.write((s, s), "x", &[]).is_ok(),
+            2 => e.write((at(&e, k, i.saturating_sub(1)), s), "", &[]).is_ok(),
+            3 => e.split((s, s)).is_ok(),
+            _ => e.undo(turn % 2 == 0).is_some(),
+        } as u32;
+    }
+    assert!(n > 100, "{n}");
+}
+/// Thousands of marks, good, without an end, twice, or one across another: a letter does not go over the
+/// document nor over them, neither where it can go nor where it cannot.
+#[test]
+fn a_letter_costs_the_same_with_thousands() {
+    let n = 4_000;
+    let line = |k: u32, marks: [String; 2]| p(&[r("a"), marks[0].clone(), r("b"), marks[1].clone(), r(&format!("c{k}"))].concat());
+    let bodies: [(&str, String); 5] = [
+        ("good", (1..n).map(|k| line(k, [all(k), to(k)])).collect()),
+        ("open", (1..n).map(|k| line(k, [all(k), String::new()])).collect()),
+        ("twice", (1..n).map(|k| line(k, [all(7), to(7)])).collect()),
+        ("across", (1..n).map(|k| line(k, [all(k + 1), if k > 1 { to(k) } else { String::new() }])).collect()),
+        ("none", (1..n).map(|k| line(k, [String::new(), String::new()])).collect()),
+    ];
+    for (name, body) in bodies {
+        let mut e = doc("readOnly", &(p(&[r("a"), all(90_000), r("bb"), to(90_000)].concat()) + &body));
+        e.look_for_spans();
+        let read = open_zones::READ.get();
+        let (inside, outside) = (at(&e, 0, 2), at(&e, 0, 0));
+        assert!(e.write((outside, outside), "x", &[]).is_err(), "{name}");
+        e.look_for_spans();
+        let mut s = inside;
+        for _ in 0..20 {
+            s = e.write((s, s), "x", &[]).unwrap().1;
+            e.look_for_spans();
+            assert!(!e.open_in(s.p).is_empty());
+            assert!(e.write((outside, outside), "x", &[]).is_err());
+        }
+        assert!(open_zones::READ.get() - read < 1_000, "{name}: {}", open_zones::READ.get() - read);
+    }
+}
