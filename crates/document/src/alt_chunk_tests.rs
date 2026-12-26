@@ -236,3 +236,33 @@ fn many_small_ones_become_the_text_in_one_reading() {
     e.undo(false).unwrap();
     assert_eq!(part(&mut e, "word/document.xml").matches("<w:altChunk").count(), 200);
 }
+
+#[test]
+fn what_one_has_inside_is_not_lost() {
+    // One with a note, too big to be seen, leaves nothing of it.
+    let mut e = Editor::blank();
+    let at = e.start();
+    e.insert_note((at, at), false).unwrap();
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+    q.set("word/document.xml", x.replacen("<w:sectPr", &(alt(0) + "<w:sectPr"), 1).replacen("<w:document ", &format!("<w:document {} ", if x.contains("xmlns:r=") { "" } else { R }), 1).into_bytes());
+    let rels = String::from_utf8(q.part("word/_rels/document.xml.rels").unwrap()).unwrap();
+    q.set("word/_rels/document.xml.rels", rels.replace("</Relationships>", "<Relationship Id=\"alt0\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/aFChunk\" Target=\"big.docx\"/></Relationships>").into_bytes());
+    q.set("word/big.docx", holding(&"<w:p/>".repeat(150_000), &[]));
+    let noted = q.write().unwrap();
+    assert_eq!(open(&noted).notes.len(), 1);
+    let d = open(&holding(&(p("own") + &alt(0)), &[("n.docx", "application/x", noted)]));
+    assert_eq!((texts(&d).iter().filter(|s| !s.is_empty()).count(), d.notes.len(), d.warnings.len()), (1, 0, 1));
+    // With another inside that nobody understands it stays as it is, but for who would not see any of it.
+    let one = holding(&(p("text") + &alt(0)), &[("x.bin", "application/x", vec![1; 9])]);
+    let b = holding(&(p("own") + &alt(0) + &alt(1)), &[("a.docx", "application/x", one.clone()), ("a.txt", "text/plain", b"plain".to_vec())]);
+    let mut e = Editor::new(b.clone()).unwrap();
+    let at = e.start();
+    assert_eq!(e.dissolve_chunks((at, at)).unwrap().1, 1);
+    let x = part(&mut e, "word/document.xml");
+    assert!(x.contains("\"alt0\"") && !x.contains("\"alt1\"") && x.contains(">plain<"), "{x}");
+    assert_eq!(ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap().part("word/a.docx").unwrap(), one);
+    let mut q = ooxml::Package::from_bytes(crate::alt_chunk::dissolved(&b).unwrap()).unwrap();
+    let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+    assert!(x.contains(">text<") && x.contains(">plain<") && !x.contains("altChunk"), "{x}");
+}

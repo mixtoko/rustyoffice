@@ -381,11 +381,16 @@ impl DocReader<'_> {
             }
         }
         // Its notes go on after those that there are.
+        let before = (self.notes.len(), self.note_count);
         let mut within = Within { left: left.clone(), notes: std::mem::take(&mut self.notes), count: self.note_count };
         let d = Document::read_inside(&mut q, &of, &n, &mut HashMap::new(), &extra, Among::Within(&mut within));
         (self.notes, self.note_count) = (within.notes, within.count);
         // Without all of it, it is not known what is missing.
-        let d = d.ok().filter(|_| !left.is_spent())?;
+        let Some(d) = d.ok().filter(|_| !left.is_spent()) else {
+            self.notes.truncate(before.0);
+            self.note_count = before.1;
+            return None;
+        };
         d.warnings.iter().for_each(|w| self.warn(w));
         self.has_changes |= d.has_changes;
         Some(crate::alt_chunk::blocks(d))

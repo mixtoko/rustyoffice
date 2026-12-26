@@ -33,9 +33,15 @@ impl Editor {
     /// The text of all of them, with its styles, lists, pictures and notes, takes their place. Those
     /// that are not understood stay as they are. It gives how many it was.
     pub fn dissolve_chunks(&mut self, sel: Selection) -> R<(Selection, usize)> {
-        self.dissolve_within(sel, &Left::to_dissolve())
+        self.dissolve_within(sel, &Left::to_dissolve(), true)
     }
-    fn dissolve_within(&mut self, sel: Selection, left: &Left) -> R<(Selection, usize)> {
+    /// The same to give it to who does not know them: of one with others inside that are not understood, its
+    /// text goes without them.
+    pub(crate) fn dissolve_what_is_seen(&mut self, sel: Selection) -> R<(Selection, usize)> {
+        self.dissolve_within(sel, &Left::to_dissolve(), false)
+    }
+    /// `whole`: one that would lose something of what it has inside stays as it is.
+    fn dissolve_within(&mut self, sel: Selection, left: &Left, whole: bool) -> R<(Selection, usize)> {
         let rels = self.q.relationships(&self.part);
         let places = self.chunk_places();
         let mut n = 0;
@@ -44,7 +50,7 @@ impl Editor {
             let mut last = None;
             for (id, r) in places {
                 let Some(part) = rels.get(&r).filter(|r| !r.external).map(|r| r.target.clone()) else { continue };
-                let Some(p) = e.brought(&part, left) else { continue };
+                let Some(p) = e.brought(&part, left, whole) else { continue };
                 let new = e.put_pieces(p)?;
                 let (parent, i, _) = e.place(id)?;
                 last = new.iter().find_map(|h| if let Child::E(y) = h { y.is("p").then_some(y.id) } else { None }).or(last);
@@ -62,12 +68,15 @@ impl Editor {
         Ok((s, n))
     }
     /// The text of one, ready to be put here. `None` if it is not understood or there is no room for all of it.
-    fn brought(&mut self, part: &str, left: &Left) -> Option<Patch> {
+    fn brought(&mut self, part: &str, left: &Left, whole: bool) -> Option<Patch> {
         let (c, inner) = read(&mut self.q, part, left)?;
         let mut inside = Editor::from_package(left.package(c.bytes).ok()?).ok()?;
         if inside.doc.alt_chunks {
             let at = inside.start();
-            let _ = inside.dissolve_within((at, at), &inner);
+            let _ = inside.dissolve_within((at, at), &inner, whole);
+            if whole && !inside.chunk_places().is_empty() {
+                return None;
+            }
         }
         let b = inside.bytes().ok()?;
         drop(inside);

@@ -231,6 +231,6 @@ pub fn dissolved(b: &[u8]) -> Option<Vec<u8>> {
     }
     let mut e = Editor::new(b.to_vec()).ok()?;
     let at = e.start();
-    e.dissolve_chunks((at, at)).ok()?;
+    e.dissolve_what_is_seen((at, at)).ok()?;
     e.bytes().ok()
 }
