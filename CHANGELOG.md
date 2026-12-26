@@ -98,6 +98,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyCalc: comments with replies, as in Excel.** Ctrl+Alt+C starts one or opens the conversation of the cell: replying, changing or deleting each thing that was said, and resolving
+  it or opening it again. They go with their cells when these are copied, moved, sorted or taken to another workbook, and Excel opens them as its own. Programs without them see a note that
+  says the same, always up to date. Before, they were only read. Notes are still there, with Shift+F2. In ODS a comment with replies is saved as one note with everything that was said, by
+  whom and when; only what an outdated note said was saved.
+- **RustyImpress: the conversations of the newer versions of PowerPoint can be answered**, changed, deleted, resolved and opened again, and slides that have them take new ones. They go with
+  the slides that are duplicated or taken to another presentation. Before, they were only read. In ODP each answer is a comment of its own, with its author and its date, and it is said.
 - **RustyImpress: a video that is inserted shows its first frame**, with its own proportions, where the system can play videos. It is asked of a separate process, with a limit of
   time and of size, and the window goes on meanwhile. Without it there is a card with a strip of film and its name.
 - **RustyWriter: Read Aloud** (View, the Review tab of the ribbon or Ctrl+Alt+Space) reads what is selected, or from the cursor on, with the voices of the system: speech-dispatcher on Linux, and those of
