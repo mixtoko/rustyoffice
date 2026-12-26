@@ -1,0 +1,100 @@
+use crate::sheets::tests::workbook;
+use crate::sheets::{from_xlsx, to_xlsx};
+use ooxml::Package;
+use spreadsheet::edit::Editor;
+use spreadsheet::threads::Talk;
+use spreadsheet::Workbook;
+
+fn content(b: &[u8]) -> String {
+    String::from_utf8(Package::from_bytes(b.to_vec()).unwrap().part("content.xml").unwrap()).unwrap()
+}
+/// Each thing that was said: its cell, who, when and what.
+fn said(l: &Workbook) -> Vec<String> {
+    let mut v: Vec<_> = l.sheets.iter().enumerate().flat_map(|(i, h)| h.threads.iter().map(move |(p, t)| (i, *p, t))).collect();
+    v.sort_by_key(|x| (x.0, x.1));
+    v.iter().flat_map(|(i, p, t)| t.said.iter().map(move |r| format!("{i} {p:?} {} {} {}: {}", t.done, r.date, r.author, r.text))).collect()
+}
+fn talks() -> Vec<u8> {
+    let b = spreadsheet::blank::template("Hoja1").write().unwrap();
+    let mut l = workbook(&b);
+    let mut e = Editor::new(b, false).unwrap();
+    e.write(&mut l, 0, vec![(1, 1, "5".into())]).unwrap();
+    e.add_sheet(&mut l, 0).unwrap();
+    for (i, p, who, what) in [
+        (0, (1, 1), "Ana", Talk::New("¿Son <5> & \"seis\"?\nNo lo sé".into())),
+        (0, (1, 1), "Bruno", Talk::Reply(" Cinco ".into())),
+        (0, (1, 1), "Ana", Talk::Reply("Vale".into())),
+        // An empty cell.
+        (0, (6, 3), "Bruno", Talk::New("Sola".into())),
+        (1, (0, 0), "Ana", Talk::New("Otra hoja".into())),
+        (1, (0, 0), "Ana", Talk::Done(true)),
+    ] {
+        e.talk(&mut l, i, p, who, what).unwrap();
+    }
+    e.bytes(&l).unwrap()
+}
+
+#[test]
+fn there_and_back() {
+    let x = talks();
+    let was = said(&workbook(&x));
+    assert_eq!(was.len(), 5);
+    let o = from_xlsx(&x).unwrap();
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    let c = content(&o.bytes);
+    // As LibreOffice writes it: inside of the note, whose text says everything for who does not know it.
+    assert_eq!((c.matches("<loext:threaded-comment ").count(), c.matches("<loext:reply ").count(), c.matches("<loext:persons>").count()), (3, 2, 1));
+    assert!(c.find("<loext:persons>") > c.rfind("</table:table>") && c.contains("loext:resolved=\"true\""), "{c}");
+    let note = &c[c.find("</loext:threaded-comment>").unwrap()..];
+    assert!(note[..note.find("</office:annotation>").unwrap()].contains("Cinco"), "{note}");
+    let back = to_xlsx(&o.bytes).unwrap().bytes;
+    testdir::package::check("comments with answers of an ODS", &back);
+    assert_eq!(said(&workbook(&back)), was);
+    // And nothing changes by saving it more times.
+    let again = from_xlsx(&back).unwrap();
+    assert_eq!(content(&again.bytes), c);
+}
+
+/// One that is answered here goes back with what it had.
+#[test]
+fn one_of_an_ods_is_answered() {
+    let b = to_xlsx(&from_xlsx(&talks()).unwrap().bytes).unwrap().bytes;
+    let (mut l, mut e) = (workbook(&b), Editor::new(b, false).unwrap());
+    e.talk(&mut l, 0, (6, 3), "Carla", Talk::Reply("Ya no".into())).unwrap();
+    e.talk(&mut l, 0, (1, 1), "Ana", Talk::Done(true)).unwrap();
+    let was = said(&l);
+    let b = to_xlsx(&from_xlsx(&e.bytes(&l).unwrap()).unwrap().bytes).unwrap().bytes;
+    assert_eq!(said(&workbook(&b)), was);
+    assert!(was.iter().any(|s| s.ends_with("Carla: Ya no")), "{was:?}");
+}
+
+/// What the file says wrong does no harm: neither the note nor the workbook is lost.
+#[test]
+fn what_is_not_right() {
+    let good = from_xlsx(&talks()).unwrap().bytes;
+    let c = content(&good);
+    let id = |k: usize| {
+        let t = c.match_indices("loext:id=\"").nth(k).unwrap().0 + 10;
+        c[t..t + 38].to_string()
+    };
+    let changed = |f: &dyn Fn(&str) -> String| {
+        let mut q = Package::from_bytes(good.clone()).unwrap();
+        q.set("content.xml", f(&c).into_bytes());
+        let x = to_xlsx(&q.write().unwrap()).unwrap().bytes;
+        testdir::package::check("wrong comments", &x);
+        said(&workbook(&x))
+    };
+    let all = said(&workbook(&talks()));
+    let texts = |v: &[String]| v.iter().map(|s| s.rsplit(": ").next().unwrap().to_string()).collect::<Vec<_>>();
+    // The same identifier twice, one that is not, and none.
+    for to in [id(1), "x\"y".replace('"', "&quot;"), String::new()] {
+        assert_eq!(changed(&|c| c.replace(&id(0), &to)), all, "{to}");
+    }
+    // Nobody in the list: who wrote the note is known.
+    let v = changed(&|c| format!("{}{}", &c[..c.find("<loext:persons>").unwrap()], &c[c.find("</loext:persons>").unwrap() + 16..]));
+    assert_eq!(texts(&v), texts(&all));
+    assert!(v[0].contains(" Ana: "), "{v:?}");
+    // A date that is not one is none.
+    let v = changed(&|c| c.replace("loext:date-time=\"2", "loext:date-time=\"&lt;"));
+    assert_eq!(texts(&v), texts(&all));
+}

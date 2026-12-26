@@ -289,6 +289,8 @@ struct View {
 
 #[derive(Default)]
 struct Ods {
+    /// Who says the comments with answers.
+    people: super::threads::People,
     /// What the default style says.
     default_raw: Option<super::cell_kept::Raw>,
     own: bool,
@@ -551,6 +553,8 @@ struct Sheet {
     links: Vec<(u32, u32, (String, Option<String>))>,
     /// (row, column, author, text, visible, its box)
     comments: Vec<(u32, u32, String, String, bool, Option<super::notes::Rect>)>,
+    /// The ones with answers of those, with the name of who wrote the note.
+    threads: std::collections::BTreeMap<(u32, u32), (super::threads::Thread, String)>,
     sources: Vec<((u32, u32), super::sources::Source)>,
     validations: Vec<(String, Vec<(u32, u32, u32, u32)>)>,
     conditional: Option<Node>,
@@ -1286,6 +1290,10 @@ impl Ods {
                         let t = l.node()?;
                         self.names(&t, None);
                     }
+                    b"persons" => {
+                        let t = l.node()?;
+                        self.people.read(&t);
+                    }
                     b"database-ranges" => {
                         let t = l.node()?;
                         self.bases.extend(t.children);
@@ -1960,6 +1968,9 @@ impl Ods {
                     if let Some(c) = st.content.comment.take().filter(|_| n > 0) {
                         let author = c.child("creator").map(|x| x.text.trim().to_string()).unwrap_or_default();
                         let visible = c.attr("display") == Some("true");
+                        if let Some(t) = super::threads::of_odf(&c) {
+                            h.threads.insert((st.row, col), (t, author.clone()));
+                        }
                         h.comments.push((st.row, col, author, paragraphs(&c), visible, super::notes::of_odf(&c).filter(|_| !h.rtl)));
                     }
                     if let Some(s) = st.content.source.take().filter(|_| n > 0) {
@@ -3509,6 +3520,18 @@ impl Ods {
             let mut said = Default::default();
             if !h.comments.is_empty() || !controls.is_empty() || !objects.is_empty() || !lines.is_empty() {
                 notes += 1;
+                if !h.threads.is_empty() {
+                    let mut people = std::mem::take(&mut self.people);
+                    let (x, mut authors) = people.part(&h.threads, |t| self.escape_x(t));
+                    self.people = people;
+                    for c in &mut h.comments {
+                        c.2 = authors.remove(&(c.0, c.1)).unwrap_or(std::mem::take(&mut c.2));
+                    }
+                    nrel += 1;
+                    rels.push_str(&format!("<Relationship Id=\"rId{nrel}\" Type=\"http://schemas.microsoft.com/office/2017/10/relationships/threadedComment\" Target=\"../threadedComments/threadedComment{notes}.xml\"/>"));
+                    kinds.push_str(&format!("<Override PartName=\"/xl/threadedComments/threadedComment{notes}.xml\" ContentType=\"application/vnd.ms-excel.threadedcomments+xml\"/>"));
+                    set(&mut z, &format!("xl/threadedComments/threadedComment{notes}.xml"), x.as_bytes(), true)?;
+                }
                 let (c, mut v) = comments_xml(&h, |t| self.escape_x(t));
                 if !controls.is_empty() || !objects.is_empty() || !lines.is_empty() {
                     v.truncate(v.len() - "</xml>".len());
@@ -3639,6 +3662,12 @@ impl Ods {
         workbook_rels = workbook_rels.replace("</Relationships>", &format!("{r}</Relationships>"));
         for (name, x) in files {
             set(&mut z, &name, x.as_bytes(), true)?;
+        }
+        if let Some(x) = self.people.list() {
+            kinds.push_str("<Override PartName=\"/xl/persons/person.xml\" ContentType=\"application/vnd.ms-excel.person+xml\"/>");
+            let r = format!("<Relationship Id=\"rId{}\" Type=\"http://schemas.microsoft.com/office/2017/10/relationships/person\" Target=\"persons/person.xml\"/>", 100_000 + 5);
+            workbook_rels = workbook_rels.replace("</Relationships>", &format!("{r}</Relationships>"));
+            set(&mut z, "xl/persons/person.xml", x.as_bytes(), true)?;
         }
         if let Some((x, k, r)) = sources.part() {
             kinds.push_str(&k);

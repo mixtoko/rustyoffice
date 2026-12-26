@@ -38,6 +38,7 @@ mod date_filter;
 mod shape_letters;
 mod connectors;
 mod notes;
+mod threads;
 mod shapes;
 mod data_bars;
 mod sparklines;

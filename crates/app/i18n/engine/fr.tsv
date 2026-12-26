@@ -250,7 +250,6 @@ Una contraseña de protección de Excel no se puede guardar en ODS: la estructur
 Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Un mot de passe de protection Excel ne peut pas être enregistré en ODS : la feuille reste protégée sans mot de passe.
 Algún nombre definido no se pudo traducir.	Un nom défini n'a pas pu être converti.
 Las hojas de gráfico y de macros no se guardan en ODS.	Les feuilles de diagramme et de macros ne sont pas enregistrées en ODS.
-Los comentarios con respuestas se guardan como una nota con todo lo que se dijo.	Les commentaires avec des réponses sont enregistrés comme une seule note avec tout ce qui a été dit.
 Las tablas de Excel se guardan como rangos normales.	Les tableaux Excel sont enregistrés comme des plages simples.
 Las tablas de datos de Excel se guardan como valores.	Les tables de données Excel sont enregistrées comme des valeurs.
 Algún formato condicional no se pudo guardar en ODS.	Une mise en forme conditionnelle n'a pas pu être enregistrée en ODS.

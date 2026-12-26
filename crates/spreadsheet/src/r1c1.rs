@@ -184,6 +184,22 @@ pub fn typed(t: &str, at: (u32, u32)) -> String {
 pub fn reference(t: &str, at: (u32, u32)) -> String {
     if on() { to_a1(t, at) } else { t.into() }
 }
+/// The name of some cells as it is typed in a dialog: `A1`, or `R1C1` if it is chosen.
+pub fn cells(r: Range) -> String {
+    if on() { name(r) } else { r.a1() }
+}
+/// Whole rows, from 0: `1:2`, or `R1:R2`.
+pub fn rows(a: u32, b: u32) -> String {
+    if on() { format!("R{}:R{}", a + 1, b + 1) } else { format!("{}:{}", a + 1, b + 1) }
+}
+/// Whole columns, from 0: `A:B`, or `C1:C2`.
+pub fn columns(a: u32, b: u32) -> String {
+    if on() { format!("C{}:C{}", a + 1, b + 1) } else { format!("{}:{}", letters(a), letters(b)) }
+}
+/// A reference with the names of its sheet and its cells, as it is shown in a dialog.
+pub fn shown_reference(t: &str) -> String {
+    if on() { from_a1(t, (0, 0)) } else { t.into() }
+}
 /// The name of a column in its heading.
 pub fn column(c: u32) -> String {
     if on() { (c + 1).to_string() } else { letters(c) }

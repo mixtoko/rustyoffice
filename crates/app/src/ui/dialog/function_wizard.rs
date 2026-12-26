@@ -86,7 +86,7 @@ impl FunctionWizard {
     fn args(&self, d: &Dialog, f: &Function) -> Vec<String> {
         let filled = (0..MAX_ARGS).rev().find(|i| !d.text(ARG + *i as u8).trim().is_empty()).map_or(0, |i| i + 1);
         let n = wizard::slots(f, filled, MAX_ARGS).max(filled);
-        (0..n).map(|i| d.text(ARG + i as u8).to_string()).collect()
+        (0..n).map(|i| r1c1::reference(d.text(ARG + i as u8), self.cell)).collect()
     }
     fn compute(&self, formula: &str) -> Result<String, String> {
         let mut c = self.cache.borrow_mut();
@@ -244,7 +244,7 @@ impl Content for FunctionWizard {
                 if !c.field.text.is_char_boundary(from) || !c.field.text.is_char_boundary(to) {
                     return Err("El texto de la celda ha cambiado".into());
                 }
-                // Its arguments are typed and shown here as `A1`.
+                // Its arguments are here as `A1`.
                 let call = r1c1::shown(format!("={call}"), c.pos);
                 let s = if equals { call } else { call[1..].to_string() };
                 c.field.text.replace_range(from..to, &s);
@@ -301,7 +301,7 @@ impl App {
         let mut fields = vec![(SEARCH, String::new())];
         let (chosen, category) = match &found {
             Some((f, args)) => {
-                fields.extend(args.iter().take(MAX_ARGS).enumerate().map(|(i, a)| (ARG + i as u8, a.clone())));
+                fields.extend(args.iter().take(MAX_ARGS).enumerate().map(|(i, a)| (ARG + i as u8, if r1c1::on() { r1c1::from_a1(a, cell) } else { a.clone() })));
                 (Some(*f), ALL)
             }
             None => (None, if recent().is_empty() { ALL } else { RECENT }),

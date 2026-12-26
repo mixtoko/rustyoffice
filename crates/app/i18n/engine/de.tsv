@@ -250,7 +250,6 @@ Una contraseña de protección de Excel no se puede guardar en ODS: la estructur
 Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Ein Excel-Schutzkennwort lässt sich nicht in ODS speichern: Das Blatt bleibt ohne Kennwort geschützt.
 Algún nombre definido no se pudo traducir.	Ein definierter Name konnte nicht umgewandelt werden.
 Las hojas de gráfico y de macros no se guardan en ODS.	Diagramm- und Makroblätter werden nicht in ODS gespeichert.
-Los comentarios con respuestas se guardan como una nota con todo lo que se dijo.	Kommentare mit Antworten werden als eine Notiz mit allem Gesagten gespeichert.
 Las tablas de Excel se guardan como rangos normales.	Excel-Tabellen werden als einfache Bereiche gespeichert.
 Las tablas de datos de Excel se guardan como valores.	Excel-Datentabellen werden als Werte gespeichert.
 Algún formato condicional no se pudo guardar en ODS.	Eine bedingte Formatierung konnte nicht in ODS gespeichert werden.

@@ -144,7 +144,7 @@ impl App {
         texts.push((11, points(thick)));
         if let Some(c) = &now.camera {
             items.insert(0, Item::Text(13, "Celdas que se ven", 200., ""));
-            texts.insert(0, (13, c.source.clone()));
+            texts.insert(0, (13, ::spreadsheet::r1c1::shown_reference(&c.source)));
         }
         let apply = move |app: &mut App, v: &Values| -> Result<(), String> {
             let mut new = Picture { look: look_of(v, &now.look)?, description: v.text(9).replace(['\n', '\r'], " "), ..now.clone() };
@@ -157,7 +157,7 @@ impl App {
                 (_, false) => None,
                 (was, _) => Some(Arc::new(Shape { border, fill, width, ..was.as_ref().map_or_else(|| Shape::new("rect"), |s| (**s).clone()) })),
             };
-            let source = now.camera.as_ref().map(|c| (c.source != v.text(13)).then(|| v.text(13).to_string())).unwrap_or_default();
+            let source = now.camera.as_ref().and_then(|c| (::spreadsheet::r1c1::shown_reference(&c.source) != v.text(13)).then(|| form::typed(app, v.text(13))));
             app.dialog_edit(|e, w| e.set_picture_and_cells(&mut w.workbook, i, k, &new, source.as_deref()))?;
             app.choose_picture(k);
             Ok(())

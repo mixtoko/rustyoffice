@@ -59,7 +59,7 @@ impl App {
         f.cells = &[(1, Points::Range), (2, Points::Range), (4, Points::Cell)];
         f.width = 500.;
         f.visible = |v, id| id != 4 || v.on(3);
-        self.open_form(f, vec![(2, String::new()), (1, r.a1()), (4, String::new())]);
+        self.open_form(f, vec![(2, String::new()), (1, ::spreadsheet::r1c1::cells(r)), (4, String::new())]);
     }
     /// The errors of the sheet, to visit them.
     pub(in super::super) fn open_errors(&mut self) {

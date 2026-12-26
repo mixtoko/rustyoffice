@@ -175,6 +175,34 @@ fn a_name_may_say_which_cells() {
     assert_eq!(cameras(&saved(&l, &mut e).0)[0].2, "Uno!A5:B6 40,41,50,51");
 }
 
+/// A name with another name: the pictures of its cells go on, also those of a group, and after saving.
+#[test]
+fn a_name_that_changes() {
+    let (mut l, mut e) = book();
+    e.define_name(&mut l, None, "shown", None, "=Uno!$A$1:$B$2").unwrap();
+    e.define_name(&mut l, None, "shown", Some(1), "=Uno!$C$3").unwrap();
+    for (i, source) in [(0, "Shown"), (0, "OFFSET(shown;1;0)"), (0, "$A$1"), (1, "shown")] {
+        e.insert_camera(&mut l, i, (8, 0), &source.replace(';', ",")).unwrap();
+    }
+    let all = |l: &Workbook| cameras(l).into_iter().map(|c| c.1).collect::<Vec<_>>();
+    let was = all(&l);
+    // Only its cells change: nothing else.
+    e.define_name(&mut l, Some(("shown", None)), "shown", None, "=Uno!$A$2:$B$3").unwrap();
+    assert_eq!(all(&l), was);
+    e.define_name(&mut l, Some(("shown", None)), "Visto", None, "=Uno!$A$2:$B$3").unwrap();
+    // The one of the sheet Dos is of that sheet, with the name it had.
+    assert_eq!(all(&l), ["Visto", "OFFSET(Visto,1,0)", "$A$1", "shown"]);
+    let (m, _) = saved(&l, &mut e);
+    assert_eq!(cameras(&m).iter().map(|c| c.2.clone()).collect::<Vec<_>>()[0], "Uno!A2:B3 10,11,20,21");
+    e.define_name(&mut l, Some(("shown", Some(1))), "otro", Some(1), "=Uno!$C$3").unwrap();
+    assert_eq!(all(&l)[3], "otro");
+    e.undo(&mut l, false);
+    e.undo(&mut l, false);
+    assert_eq!(all(&l), was);
+    assert_eq!(all(&saved(&l, &mut e).0), was);
+    e.undo(&mut l, true);
+    assert_eq!(all(&l)[0], "Visto");
+}
 #[test]
 fn copied() {
     use crate::objects_many::Item;

@@ -119,6 +119,8 @@ struct Ranges {
     selected: usize,
     /// No button has been used: accepting takes what is written as the first one.
     fresh: bool,
+    /// The cursor.
+    at: (u32, u32),
 }
 const LIST: u8 = 10;
 const NAME: u8 = 11;
@@ -133,7 +135,7 @@ impl Ranges {
     fn fields(&self, d: &mut Dialog) {
         let Some(a) = self.list.get(self.selected) else { return };
         d.set(NAME, &a.name);
-        d.set(AREAS, &a.areas.iter().map(|r| r.a1()).collect::<Vec<_>>().join(" "));
+        d.set(AREAS, &a.areas.iter().map(|r| ::spreadsheet::r1c1::cells(*r)).collect::<Vec<_>>().join(" "));
         d.set(KEY, if matches!(a.lock, Lock::Key(_)) { SAME } else { "" });
     }
     /// The one that the fields say, on top of another.
@@ -142,7 +144,7 @@ impl Ranges {
         if name.is_empty() {
             return Err("Escribe un nombre".into());
         }
-        let t = d.text(AREAS).replace('$', "").to_uppercase();
+        let t = ::spreadsheet::r1c1::reference(d.text(AREAS), self.at).replace('$', "").to_uppercase();
         let areas = t.split([' ', ';', ',']).filter(|t| !t.is_empty()).map(Range::read).collect::<Option<Vec<_>>>().filter(|v| !v.is_empty());
         let areas = areas.ok_or("Escribe un rango, como A1:C10")?;
         let mut a = on.cloned().unwrap_or_else(|| Allowed::new(String::new(), vec![]));
@@ -183,7 +185,7 @@ impl Content for Ranges {
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let rot = |s: &str| vec![Control::Label(s.into())];
         let line = |a: &Allowed| {
-            let areas: String = a.areas.iter().take(20).map(|r| r.a1()).collect::<Vec<_>>().join(" ").chars().take(40).collect();
+            let areas: String = a.areas.iter().take(20).map(|r| ::spreadsheet::r1c1::cells(*r)).collect::<Vec<_>>().join(" ").chars().take(40).collect();
             let more = match a.lock {
                 Lock::None => String::new(),
                 Lock::Key(_) => format!(" ({})", crate::lang::tr("con contraseña")),
@@ -280,14 +282,14 @@ impl App {
         if !self.can_edit() || !self.confirm_cell(0, 0) {
             return;
         }
-        let Some((sheet, r, _)) = self.active() else { return };
+        let Some((sheet, r, at)) = self.active() else { return };
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
         if h.protected {
             return self.warn("Desprotege antes la hoja: sus rangos editables no se cambian mientras está protegida");
         }
-        let d = Ranges { sheet, list: h.allowed_ranges.to_vec(), selected: 0, fresh: h.allowed_ranges.is_empty() };
+        let d = Ranges { sheet, list: h.allowed_ranges.to_vec(), selected: 0, fresh: h.allowed_ranges.is_empty(), at };
         let name = (1..).map(|n| trf!("Rango{}", n)).find(|n| !d.is_taken(n, None)).unwrap_or_default();
-        self.open_dialog(Box::new(d), vec![(NAME, name), (AREAS, r.a1()), (KEY, String::new())], NAME);
+        self.open_dialog(Box::new(d), vec![(NAME, name), (AREAS, ::spreadsheet::r1c1::cells(r)), (KEY, String::new())], NAME);
     }
     /// Menu entry that protects or unprotects sheet `i` (`None`: the workbook structure).
     pub(in super::super) fn protect_option(&mut self, i: Option<usize>) -> Option<bar::Choice> {

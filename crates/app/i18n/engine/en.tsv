@@ -251,7 +251,6 @@ Una contraseña de protección de Excel no se puede guardar en ODS: la estructur
 Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	An Excel protection password cannot be saved in ODS: the sheet stays protected without a password.
 Algún nombre definido no se pudo traducir.	Some defined name could not be converted.
 Las hojas de gráfico y de macros no se guardan en ODS.	Chart and macro sheets are not saved in ODS.
-Los comentarios con respuestas se guardan como una nota con todo lo que se dijo.	Comments with replies are saved as one note with everything that was said.
 Las tablas de Excel se guardan como rangos normales.	Excel tables are saved as plain ranges.
 Las tablas de datos de Excel se guardan como valores.	Excel data tables are saved as values.
 Algún formato condicional no se pudo guardar en ODS.	Some conditional formatting could not be saved in ODS.

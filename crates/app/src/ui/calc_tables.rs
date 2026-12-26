@@ -235,7 +235,7 @@ impl App {
         let text = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| !matches!(x.kind, ::spreadsheet::Kind::Num | ::spreadsheet::Kind::Blank));
         let header = r.f1 > r.f0 && (r.c0..=r.c1).all(|c| text(r.f0, c));
         let style = style_place(Some(table_styles::DEFAULT));
-        self.open_dialog(Box::new(NewTable { header, style }), vec![(RANGE, r.a1())], RANGE);
+        self.open_dialog(Box::new(NewTable { header, style }), vec![(RANGE, ::spreadsheet::r1c1::cells(r))], RANGE);
     }
     /// Table Design of the table under the cursor.
     pub(super) fn open_table_design(&mut self) {
@@ -250,7 +250,7 @@ impl App {
         let j = (c - t.range.c0) as usize;
         let column = Some((j, t.columns[j].clone(), total_place(&t.totals_row[j])));
         let d = Design { sheet: i, table: k, settings: TableSettings::of(t), style: style_place(t.style.as_deref()), column, range: t.range };
-        let fields = vec![(NAME, t.name.clone()), (RANGE, t.range.a1())];
+        let fields = vec![(NAME, t.name.clone()), (RANGE, ::spreadsheet::r1c1::cells(t.range))];
         self.open_dialog(Box::new(d), fields, NAME);
     }
     /// The style of the table under the cursor and its parts, in the order of the ribbon.
