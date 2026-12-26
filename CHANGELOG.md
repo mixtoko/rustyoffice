@@ -23,6 +23,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: shapes inside another shape keep their gradients in an ODT.** They named one that was not in the file, or that of another shape. Text boxes keep their columns, their text without wrapping and their double line.
 - **RustyCalc, XLSX to ODS:** notes keep their letters and their colour, headers their outline, their shadow and their theme colours, and *precision as displayed* and *open as read-only* go as LibreOffice says them. Overlapping conditional formats
   keep their order.
+- **ODP and ODS opened here and saved again** keep that nothing is animated, that the show stays on top, draws with the pointer or starts with its navigator, and that a sheet is not printed. Links of whole sheets, DDE, consolidation and
+  automatic subtotals, which are lost, are said.
 
 ## [0.11.0-alpha] - 2026-12-26
 

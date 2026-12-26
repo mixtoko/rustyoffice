@@ -242,3 +242,17 @@ fn who_made_the_document() {
     has(&part(&x, "docProps/core.xml"), &["<cp:lastPrinted>2024-01-02T03:04:05Z</cp:lastPrinted>", "<cp:version>1.2<"]);
     has(&part(&x, "docProps/app.xml"), &["<Company>Ours &amp; co</Company><Manager>Eva</Manager><HyperlinkBase>http://x/</HyperlinkBase>"]);
 }
+
+#[test]
+fn what_an_ods_says_of_whole_sheets() {
+    let (o, _, _) = sheet("<sheetData/>");
+    let to = |f: &dyn Fn(String) -> String| to_xlsx(&with(&o, &[("content.xml", f)])).unwrap();
+    // A sheet that is not printed stays so, unless it has an area.
+    let x = to(&|x| x.replacen("<table:table ", "<table:table table:print=\"false\" ", 1)).bytes;
+    let (back, w) = crate::sheets::from_xlsx(&x).map(|c| (c.bytes, c.warnings)).unwrap();
+    assert!(part(&back, "content.xml").contains(" table:print=\"false\"") && w.is_empty());
+    // What is lost is said, once.
+    let both = "<table:consolidation/><table:label-ranges/><table:dde-links/></office:spreadsheet>";
+    let w = to(&|x| x.replace("</office:spreadsheet>", both)).warnings;
+    assert!(w.len() == 2 && w[0].starts_with("La consolidación") && w[1].starts_with("Los enlaces de hojas"), "{w:?}");
+}

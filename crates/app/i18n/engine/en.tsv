@@ -1429,3 +1429,5 @@ Los filtros por icono se guardan, pero otros programas no los enseñan: las fila
 Los filtros por icono no se guardan en ODS: las filas siguen ocultas.	Filters by icon are not saved in ODS: the rows stay hidden.
 Los filtros por un mes o un trimestre de cualquier año se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Filters by a month or a quarter of any year are saved, but other programs do not show them: the rows stay hidden.
 Los filtros como «este mes» o «por encima de la media» se guardan, pero otros programas los enseñan con las fechas o la media de ahora.	Filters such as “this month” or “above average” are saved, but other programs show them with the dates or the average of now.
+Los enlaces de hojas enteras con otro archivo y los enlaces DDE no se guardan: quedan sus últimos valores.	The links of whole sheets to another file and the DDE links are not saved: their last values stay.
+La consolidación, los subtotales automáticos y los rangos de etiquetas no se guardan: quedan sus resultados.	The consolidation, the automatic subtotals and the label ranges are not saved: their results stay.

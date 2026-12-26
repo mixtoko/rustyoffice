@@ -551,6 +551,8 @@ struct Sheet {
     pages_go_on: bool,
     new_pages: bool,
     areas: Vec<String>,
+    /// Without areas to print, it is not printed.
+    unprinted: bool,
     protected: bool,
     /// The totals of the groups go above, or to the left.
     totals_before: (bool, bool),
@@ -1028,6 +1030,9 @@ const KEYS: &[(&str, &[&str])] = &[
     ),
 ];
 
+const LINKED: &str = "Los enlaces de hojas enteras con otro archivo y los enlaces DDE no se guardan: quedan sus últimos valores.";
+const SUMS: &str = "La consolidación, los subtotales automáticos y los rangos de etiquetas no se guardan: quedan sus resultados.";
+
 #[derive(Default, Debug)]
 struct Props {
     p: HashMap<&'static str, String>,
@@ -1357,7 +1362,18 @@ impl Ods {
                     }
                     b"database-ranges" => {
                         let t = l.node()?;
+                        if t.children.iter().any(|b| b.child("subtotal-rules").is_some()) {
+                            self.warning(SUMS);
+                        }
                         self.bases.extend(t.children);
+                    }
+                    b"consolidation" | b"label-ranges" => {
+                        self.warning(SUMS);
+                        skip(l)?
+                    }
+                    b"dde-links" => {
+                        self.warning(LINKED);
+                        skip(l)?
                     }
                     b"content-validations" => {
                         let t = l.node()?;
@@ -1852,6 +1868,7 @@ impl Ods {
             let k = |n: &str| l.attr(n).map(|x| x.into_owned());
             h.keys = super::protection::xlsx_keys(k("table:protection-key").as_deref(), k("table:protection-key-digest-algorithm").as_deref(), k("loext:protection-key-digest-algorithm-2").as_deref(), false);
         }
+        h.unprinted = l.attr_bool(b"table:print") == Some(b"false");
         if let Some(z) = l.attr("table:print-ranges") {
             h.areas = formulas::addresses(&z).into_iter().map(String::from).collect();
         }
@@ -1916,6 +1933,10 @@ impl Ods {
                     }
                     b"sparkline-groups" => h.sparklines = super::sparklines::xlsx(&l.node()?),
                     b"conditional-formats" => h.conditional = Some(l.node()?),
+                    b"table-source" => {
+                        self.warning(LINKED);
+                        skip(l)?
+                    }
                     b"table-protection" => h.permissions = Some(l.node()?),
                     _ => skip(l)?,
                 },
@@ -4205,6 +4226,9 @@ impl Ods {
         if let (Some(master), Ok(x)) = (self.master_page(h), Node::read(format!("<worksheet>{}</worksheet>", &o[from..]).as_bytes())) {
             let kept = super::page_kept::xlsx(self.page_layout(master), master, &super::write_ods::page_looks(&x, p.fit.is_some()));
             o.insert_str(at, &kept);
+        }
+        if h.unprinted && h.areas.is_empty() {
+            o.insert_str(at, " ro:unprinted=\"true\"");
         }
         for (n, v, max) in [("rowBreaks", &h.breaks.0, MAX_COLS - 1), ("colBreaks", &h.breaks.1, MAX_ROWS - 1)] {
             if !v.is_empty() {

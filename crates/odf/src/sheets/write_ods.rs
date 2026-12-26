@@ -1640,6 +1640,9 @@ impl Xlsx {
                 t.push_str(&format!(" table:print-ranges=\"{}\"", escaped(&v.join(" "))));
             }
         }
+        if area.is_none() && w.child("pageSetup").is_some_and(|p| p.plain_attr("ro:unprinted") == Some("true")) {
+            t.push_str(" table:print=\"false\"");
+        }
         let own = excel_kept::of_sheet(&w);
         t.push_str(&excel_kept::attr(&own));
         t.push('>');

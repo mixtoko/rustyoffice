@@ -174,7 +174,6 @@ pub(super) static PRESENTATION: Rule = Rule {
 };
 static SHOW: Rule = Rule {
     name: "p:showPr",
-    attrs: &["showAnimation"],
     whole: &["p:sldRg", "p:penClr"],
     order: &["p:present", "p:browse", "p:kiosk", "p:sldAll", "p:sldRg", "p:custShow", "p:penClr", "p:extLst"],
     ..NONE
