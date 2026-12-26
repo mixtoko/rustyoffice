@@ -5752,3 +5752,17 @@ Se ha insertado «{}» en la diapositiva {}	«{}» {}. diapositiban txertatu da
 Aún no se ha cambiado nada en este documento	Oraindik ez da ezer aldatu dokumentu honetan
 Escribir encima de lo que hay	Idatzi dagoenaren gainean
 Ir al último cambio	Joan azken aldaketara
+Un título del documento	Dokumentuko izenburu bat
+Un marcador	Laster-marka bat
+El documento no tiene títulos	Dokumentuak ez du izenbururik
+El documento no tiene marcadores	Dokumentuak ez du laster-markarik
+ese no es el nombre de un archivo	hori ez da fitxategi baten izena
+Quitar la repetida	Kendu errepikatua
+Corregir siempre ▸	Zuzendu beti ▸
+Cambiar todo	Aldatu denak
+{} palabras cambiadas	Aldatutako hitzak: {}
+Palabra repetida:	Hitz errepikatua:
+Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Gordeta, baina orain ez da idaztean zuzentzen: desaktibatuta dago autozuzenketaren aukeretan
+Desde ahora, «{}» se corrige a «{}» al escribir	Hemendik aurrera, «{}» → «{}» zuzentzen da idaztean
+Revisar también las palabras en MAYÚSCULAS	Egiaztatu MAIUSKULAZKO hitzak ere
+Revisar también las palabras con números	Egiaztatu zenbakiak dituzten hitzak ere

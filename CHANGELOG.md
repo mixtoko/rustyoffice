@@ -109,6 +109,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyWriter: links to a heading, a bookmark or a file.** Insert > Hyperlink says where it leads: a page of the web or an address of mail, a heading or a bookmark of the document, chosen
+  from a list, or a file. A file is never opened without asking.
+- **Spelling:** the F7 panel changes a word in the whole text at once, and the menu of a word can have it corrected always from now on. In RustyWriter a word written twice in a row («the the») is
+  underlined too, to take the second one away. Words in capitals and words with numbers can be checked: it is chosen in the preferences.
+- **RustyWriter:** two clicks on a picture open its properties.
 - **RustyWriter: what the hands expect while writing.** A list starts with the sign that is typed: `1)`, `a)`, `a.`, `i.` or `(1)`. A click in the left margin selects the
   line, two the paragraph and three everything, and dragging along it goes on; beside a table, its row. Shift+F5 goes back to the last changes, and Insert types over what is
   there, with a sign in the status bar.
@@ -195,8 +200,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
-- **RustyWriter, with the changes tracked:** the bookmarks of a text that is turned into a table, moved, sorted or dragged elsewhere go with it when that is accepted; they were lost, and the
-  references to them with them. And a form field put in the middle of struck out text is no longer struck out too.
+- **RustyWriter, with the changes tracked:** the bookmarks of a text that is turned into a table, moved, sorted, dragged elsewhere or given a link go with it when that is accepted; they were lost, and the
+  references to them with them. So do the comments of a text given a link, and those that ended in a paragraph that goes. And a form field put in the middle of struck out text is no longer struck out too.
 - **RustyWriter, with the changes tracked:** an index, a bibliography or a table of contents put in place of what is selected goes after what is struck out, and not before text
   that is joined to it or inside a field, a comment or a bookmark that ended there; and typing over goes on to the next letter instead of stopping at those already struck out.
 - RustyImpress: a sound that is cut, fades or is not at its loudest plays so in the show, as videos did; and the narration of an exported video is as loud as it says. It was played whole and loud.

@@ -5752,3 +5752,17 @@ Se ha insertado «{}» en la diapositiva {}	‘{}’ is ingevoegd op dia {}
 Aún no se ha cambiado nada en este documento	Er is nog niets gewijzigd in dit document
 Escribir encima de lo que hay	Over bestaande tekst heen typen
 Ir al último cambio	Naar de laatste wijziging
+Un título del documento	Een kop in het document
+Un marcador	Een bladwijzer
+El documento no tiene títulos	Het document heeft geen koppen
+El documento no tiene marcadores	Het document heeft geen bladwijzers
+ese no es el nombre de un archivo	dat is geen bestandsnaam
+Quitar la repetida	Herhaling verwijderen
+Corregir siempre ▸	Altijd corrigeren naar ▸
+Cambiar todo	Alles wijzigen
+{} palabras cambiadas	Gewijzigde woorden: {}
+Palabra repetida:	Herhaald woord:
+Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Opgeslagen, maar tijdens het typen wordt nu niets gecorrigeerd: het staat uit in de opties van AutoCorrectie
+Desde ahora, «{}» se corrige a «{}» al escribir	Vanaf nu wordt ‘{}’ tijdens het typen gecorrigeerd naar ‘{}’
+Revisar también las palabras en MAYÚSCULAS	Ook woorden in HOOFDLETTERS controleren
+Revisar también las palabras con números	Ook woorden met cijfers controleren

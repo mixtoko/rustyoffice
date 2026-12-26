@@ -159,6 +159,13 @@ impl Editor {
         }
         o
     }
+    /// To replace in everything, whatever stretches are chosen; [`Editor::put_within`] gives them back.
+    pub fn take_within(&mut self) -> Option<Within> {
+        self.within.take()
+    }
+    pub fn put_within(&mut self, w: Option<Within>) {
+        self.within = w;
+    }
     /// Only what is inside `within`; a stretch looked for by its format alone is cut to it.
     pub(super) fn keep_within(&self, p: u32, t: &str, v: &mut Vec<(usize, usize, String)>, by_format: bool) {
         let Some(w) = &self.within else { return };
@@ -252,7 +259,7 @@ impl Editor {
 }
 
 /// Where it is looked for, when it is not everywhere.
-pub(super) struct Within {
+pub struct Within {
     places: HashMap<u32, Vec<(u32, u32)>>,
     /// The text those places are of.
     texts: HashMap<u32, String>,

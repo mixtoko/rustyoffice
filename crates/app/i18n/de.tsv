@@ -5816,3 +5816,17 @@ Se ha insertado «{}» en la diapositiva {}	„{}“ wurde auf Folie {} eingefü
 Aún no se ha cambiado nada en este documento	In diesem Dokument wurde noch nichts geändert
 Escribir encima de lo que hay	Vorhandenen Text überschreiben
 Ir al último cambio	Zur letzten Änderung
+Un título del documento	Eine Überschrift im Dokument
+Un marcador	Eine Textmarke
+El documento no tiene títulos	Das Dokument hat keine Überschriften
+El documento no tiene marcadores	Das Dokument hat keine Textmarken
+ese no es el nombre de un archivo	das ist kein Dateiname
+Quitar la repetida	Wiederholung entfernen
+Corregir siempre ▸	Immer korrigieren zu ▸
+Cambiar todo	Alle ändern
+{} palabras cambiadas	Geänderte Wörter: {}
+Palabra repetida:	Wiederholtes Wort:
+Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Gespeichert, aber beim Tippen wird derzeit nichts korrigiert: In den AutoKorrektur-Optionen ist es ausgeschaltet
+Desde ahora, «{}» se corrige a «{}» al escribir	Ab jetzt wird „{}“ beim Tippen zu „{}“ korrigiert
+Revisar también las palabras en MAYÚSCULAS	Auch Wörter in GROSSBUCHSTABEN prüfen
+Revisar también las palabras con números	Auch Wörter mit Zahlen prüfen

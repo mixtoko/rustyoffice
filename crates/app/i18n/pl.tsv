@@ -5752,3 +5752,17 @@ Se ha insertado «{}» en la diapositiva {}	Wstawiono „{}” na slajdzie {}
 Aún no se ha cambiado nada en este documento	W tym dokumencie nic jeszcze nie zmieniono
 Escribir encima de lo que hay	Pisanie w miejscu istniejącego tekstu
 Ir al último cambio	Przejdź do ostatniej zmiany
+Un título del documento	Nagłówek w dokumencie
+Un marcador	Zakładka
+El documento no tiene títulos	Dokument nie ma nagłówków
+El documento no tiene marcadores	Dokument nie ma zakładek
+ese no es el nombre de un archivo	to nie jest nazwa pliku
+Quitar la repetida	Usuń powtórzenie
+Corregir siempre ▸	Zawsze poprawiaj na ▸
+Cambiar todo	Zmień wszystkie
+{} palabras cambiadas	Zmienione słowa: {}
+Palabra repetida:	Powtórzone słowo:
+Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Zapisano, ale teraz nic nie jest poprawiane podczas pisania: jest to wyłączone w opcjach autokorekty
+Desde ahora, «{}» se corrige a «{}» al escribir	Od teraz „{}” jest podczas pisania poprawiane na „{}”
+Revisar también las palabras en MAYÚSCULAS	Sprawdzaj też słowa pisane WIELKIMI LITERAMI
+Revisar también las palabras con números	Sprawdzaj też słowa z cyframi

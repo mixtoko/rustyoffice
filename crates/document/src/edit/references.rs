@@ -241,7 +241,7 @@ impl Editor {
         }
     }
     /// Hidden bookmark on a stretch of a paragraph: the one there is, or a new one.
-    fn hidden_bookmark(&mut self, p: u32, a: u32, b: u32) -> R<String> {
+    pub(super) fn hidden_bookmark(&mut self, p: u32, a: u32, b: u32) -> R<String> {
         let (pp, k, mut x) = self.place(p)?;
         let mut f = self.fonts(p);
         if let Some(m) = bookmark_spans(&x, &f).into_iter().find(|m| m.0.starts_with("_Ref") && (m.1, m.2) == (a, b)) {

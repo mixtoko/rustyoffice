@@ -43,8 +43,33 @@ pub fn revisable(w: &str) -> bool {
     letters >= 2 && !w.chars().filter(|c| c.is_alphabetic()).all(char::is_uppercase)
 }
 
+/// What is checked besides the words that [`revisable`] says.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Extra {
+    /// Those written in capitals.
+    pub capitals: bool,
+    /// Those with some digit among their letters.
+    pub numbers: bool,
+}
+impl Extra {
+    fn takes(self, w: &str) -> bool {
+        if revisable(w) {
+            return true;
+        }
+        if self == Extra::default() || w.len() > crate::MAX_WORD || w.chars().any(|c| matches!(c, 'º' | 'ª') || c >= '\u{2e80}') {
+            return false;
+        }
+        let (digits, capitals) = (w.chars().any(char::is_numeric), w.chars().filter(|c| c.is_alphabetic()).all(char::is_uppercase));
+        w.chars().filter(|c| c.is_alphabetic()).count() >= 2 && (self.numbers || !digits) && (self.capitals || !capitals)
+    }
+}
+
 /// Words to check in a text, as byte ranges.
 pub fn words(s: &str) -> Vec<(usize, usize)> {
+    words_of(s, Extra::default())
+}
+/// The same, with those that are not usually checked.
+pub fn words_of(s: &str, extra: Extra) -> Vec<(usize, usize)> {
     let mut v = vec![];
     let mut begin = 0;
     // The last word was a number.
@@ -79,7 +104,7 @@ pub fn words(s: &str) -> Vec<(usize, usize)> {
                 }
             }
             let is_unit = || (after_number && i == 0 || t[..i].ends_with('/')) && UNITS.binary_search(&&t[i..end]).is_ok();
-            if revisable(&t[i..end]) && !is_unit() {
+            if extra.takes(&t[i..end]) && !is_unit() {
                 v.push((base + i, base + end));
             }
         }

@@ -38,6 +38,7 @@ pub(super) struct Pref {
     font: String,
     size: f32,
     check: bool,
+    extra: ::spellcheck::Extra,
     autocorrect: bool,
     /// `None`: what the interface language and the system give.
     regional: Option<Regional>,
@@ -94,6 +95,8 @@ fn enter_text(e: settings::EnterGoes) -> &'static str {
 fn format_text(odf: bool) -> &'static str {
     if odf { "OpenDocument (ODT, ODS, ODP)" } else { "Microsoft Office (DOCX, XLSX, PPTX)" }
 }
+const CAPITALS: &str = "Revisar también las palabras en MAYÚSCULAS";
+const NUMBERS: &str = "Revisar también las palabras con números";
 impl App {
     pub(super) fn open_preferences(&mut self) {
         // Another window of the suite may have changed them.
@@ -127,6 +130,7 @@ impl App {
             font: a.font(),
             size: a.size(),
             check,
+            extra: self.spelling_extra(),
             autocorrect,
             regional: crate::regional::saved(&a),
             ui_lang: crate::lang::from_settings(&a),
@@ -185,6 +189,8 @@ impl App {
             Op::PrefsPrivate => p.private = !p.private,
             Op::PrefFormat(i) => p.odf = i == 1,
             Op::PrefsCheck => p.check = !p.check,
+            Op::PrefsCapitals => p.extra.capitals = !p.extra.capitals,
+            Op::PrefsNumbers => p.extra.numbers = !p.extra.numbers,
             Op::PrefsAutocorrect => p.autocorrect = !p.autocorrect,
             Op::PrefsTheme(t) => p.theme = t.min(2),
             Op::PrefsContrast => p.contrast = !p.contrast,
@@ -317,7 +323,7 @@ impl App {
                 });
             }
         }
-        self.set_spelling(p.check, p.autocorrect);
+        self.set_spelling(p.check, p.extra, p.autocorrect);
         if old_lang != p.lang && !cfg!(test) {
             // Texts without a language of their own are checked again with the new one.
             ooxml::set_text_language(&crate::word_view::spelling::refresh_default_lang());
@@ -338,22 +344,22 @@ impl App {
             (p.name.clone(), p.minutes, p.auto, p.theme, p.lang.clone(), p.units, p.font.clone(), p.size, p.check, p.autocorrect, p.regional);
         let (contrast, ribbon, libre_keys, backup, private, odf) = (p.contrast, p.ribbon, p.libre_keys, p.backup, p.private, p.odf);
         const ROW_H: f32 = 36.;
-        let (ui_lang, enter) = (p.ui_lang, p.enter);
+        let (ui_lang, enter, extra) = (p.ui_lang, p.enter, p.extra);
         // The label column fits the longest label (German ones run long).
         let tags = ["Tu nombre", "Copia de recuperación", "Tema", "Interfaz", "Idioma del corrector", "Unidades", "Letra de los nuevos", "Formato de los nuevos", "Idioma de la interfaz", "Configuración regional", "Listas para rellenar", "Intro en una hoja"];
         let col = tags.iter().map(|s| self.width(s, SIZE, false)).fold(176f32, f32::max) + 12.;
         // The other languages only have those of LibreOffice.
         let choose_keys = ui_lang.unwrap_or_else(crate::lang::system_default) == crate::lang::Lang::Es;
         // And the right one the longest check box.
-        let checks = ["Quitar los datos personales al guardar", "Copia de seguridad (.bak) al guardar", "Guardar automáticamente los que ya tienen nombre", "Revisar la ortografía al escribir", "Autocorrección al escribir", "Los atajos de teclado de LibreOffice"];
+        let checks = ["Quitar los datos personales al guardar", "Copia de seguridad (.bak) al guardar", "Guardar automáticamente los que ya tienen nombre", "Revisar la ortografía al escribir", CAPITALS, NUMBERS, "Autocorrección al escribir", "Los atajos de teclado de LibreOffice"];
         let right = checks.iter().map(|s| self.width(s, SIZE, false) + 68.).fold(412f32, f32::max);
         let right = right.max(self.width(NOT_ALL, 12., false) + 68.);
         // Without room for both, each label goes over its control.
         let narrow = right + col > aw - 8.;
         let above = if narrow { 22. } else { 0. };
         let col = if narrow { 0. } else { col };
-        const TAGGED: [f32; 12] = [0., 1.4, 5.6, 7.4, 8.4, 11.2, 12.2, 13.2, 14.2, 15.2, 16.2, 17.2];
-        let (w, h) = ((right + col).min(aw - 8.), 56. + if choose_keys { 19.2 } else { 18.2 } * ROW_H + 66. + above * TAGGED.len() as f32);
+        const TAGGED: [f32; 12] = [0., 1.4, 5.6, 7.4, 8.4, 12.8, 13.8, 14.8, 15.8, 16.8, 17.8, 18.8];
+        let (w, h) = ((right + col).min(aw - 8.), 56. + if choose_keys { 20.8 } else { 19.8 } * ROW_H + 66. + above * TAGGED.len() as f32);
         let (x, y) = self.dialog_frame(o, aw, ah, w, h, "Preferencias", t);
         let (xl, xc) = (x + 22., x + 22. + col);
         // In a low window the rows scroll, between the title and the buttons.
@@ -397,27 +403,29 @@ impl App {
         tag(self, o, "Idioma del corrector", 8.4);
         self.dropdown(o, &spelling::lang_name(&lang), xc, row(8.4), 220., Action::Common(Op::LangMenu), t);
         self.dialog_check(o, "Revisar la ortografía al escribir", xc, row(9.4), check, Action::Common(Op::PrefsCheck), t);
-        self.dialog_check(o, "Autocorrección al escribir", xc, row(10.2), autoc, Action::Common(Op::PrefsAutocorrect), t);
+        self.dialog_check(o, CAPITALS, xc, row(10.2), extra.capitals, Action::Common(Op::PrefsCapitals), t);
+        self.dialog_check(o, NUMBERS, xc, row(11.), extra.numbers, Action::Common(Op::PrefsNumbers), t);
+        self.dialog_check(o, "Autocorrección al escribir", xc, row(11.8), autoc, Action::Common(Op::PrefsAutocorrect), t);
         // Units and new documents.
         tag(self, o, "Unidades", 11.2);
-        self.dropdown(o, unit_text(units), xc, row(11.2), 190., Action::Common(Op::MenuUnits), t);
+        self.dropdown(o, unit_text(units), xc, row(12.8), 190., Action::Common(Op::MenuUnits), t);
         tag(self, o, "Letra de los nuevos", 12.2);
-        self.dropdown(o, &font, xc, row(12.2), 190., Action::Common(Op::FontMenu), t);
-        self.dropdown(o, &size_text(size), xc + 198., row(12.2), 70., Action::Common(Op::MenuSize), t);
+        self.dropdown(o, &font, xc, row(13.8), 190., Action::Common(Op::FontMenu), t);
+        self.dropdown(o, &size_text(size), xc + 198., row(13.8), 70., Action::Common(Op::MenuSize), t);
         tag(self, o, "Formato de los nuevos", 13.2);
-        self.dropdown(o, format_text(odf), xc, row(13.2), 300., Action::Common(Op::MenuFormat), t);
+        self.dropdown(o, format_text(odf), xc, row(14.8), 300., Action::Common(Op::MenuFormat), t);
         // Language of menus and messages.
         tag(self, o, "Idioma de la interfaz", 14.2);
-        self.dropdown(o, &ui_lang_text(ui_lang), xc, row(14.2), 300., Action::Common(Op::MenuUiLang), t);
+        self.dropdown(o, &ui_lang_text(ui_lang), xc, row(15.8), 300., Action::Common(Op::MenuUiLang), t);
         // Numbers, dates and function names in spreadsheets.
         tag(self, o, "Configuración regional", 15.2);
-        self.dropdown(o, &regional_text(regional), xc, row(15.2), 300., Action::Common(Op::MenuRegional), t);
+        self.dropdown(o, &regional_text(regional), xc, row(16.8), 300., Action::Common(Op::MenuRegional), t);
         tag(self, o, "Listas para rellenar", 16.2);
-        self.dialog_button(o, "Editar las listas…", xc, row(16.2) - 1., false, Action::Common(Op::PrefsLists), t);
+        self.dialog_button(o, "Editar las listas…", xc, row(17.8) - 1., false, Action::Common(Op::PrefsLists), t);
         tag(self, o, "Intro en una hoja", 17.2);
-        self.dropdown(o, enter_text(enter), xc, row(17.2), 220., Action::Common(Op::MenuEnter), t);
+        self.dropdown(o, enter_text(enter), xc, row(18.8), 220., Action::Common(Op::MenuEnter), t);
         if choose_keys {
-            self.dialog_check(o, "Los atajos de teclado de LibreOffice", xc, row(18.2), libre_keys, Action::Common(Op::PrefsKeys), t);
+            self.dialog_check(o, "Los atajos de teclado de LibreOffice", xc, row(19.8), libre_keys, Action::Common(Op::PrefsKeys), t);
         }
         if most > 0. {
             o.push(Command::EndClip);

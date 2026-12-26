@@ -53,6 +53,7 @@ mod import;
 mod goal;
 mod filter;
 mod ring;
+mod link_dialog;
 mod writer;
 mod formulas;
 mod area;

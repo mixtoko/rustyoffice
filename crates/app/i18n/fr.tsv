@@ -5816,3 +5816,17 @@ Se ha insertado «{}» en la diapositiva {}	« {} » a été inséré dans la di
 Aún no se ha cambiado nada en este documento	Rien n'a encore été modifié dans ce document
 Escribir encima de lo que hay	Écrire par-dessus le texte existant
 Ir al último cambio	Aller à la dernière modification
+Un título del documento	Un titre du document
+Un marcador	Un signet
+El documento no tiene títulos	Le document n'a pas de titres
+El documento no tiene marcadores	Le document n'a pas de signets
+ese no es el nombre de un archivo	ce n'est pas le nom d'un fichier
+Quitar la repetida	Supprimer la répétition
+Corregir siempre ▸	Toujours corriger en ▸
+Cambiar todo	Tout remplacer
+{} palabras cambiadas	Mots modifiés : {}
+Palabra repetida:	Mot répété :
+Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Enregistré, mais rien n'est corrigé pendant la frappe pour l'instant : c'est désactivé dans les options d'autocorrection
+Desde ahora, «{}» se corrige a «{}» al escribir	Désormais, « {} » est corrigé en « {} » pendant la frappe
+Revisar también las palabras en MAYÚSCULAS	Vérifier aussi les mots en MAJUSCULES
+Revisar también las palabras con números	Vérifier aussi les mots contenant des chiffres

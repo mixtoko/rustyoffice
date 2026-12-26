@@ -5818,3 +5818,17 @@ Se ha insertado «{}» en la diapositiva {}	“{}” has been inserted on slide 
 Aún no se ha cambiado nada en este documento	Nothing has been changed in this document yet
 Escribir encima de lo que hay	Type over what is there
 Ir al último cambio	Go to Last Change
+Un título del documento	A heading of the document
+Un marcador	A bookmark
+El documento no tiene títulos	The document has no headings
+El documento no tiene marcadores	The document has no bookmarks
+ese no es el nombre de un archivo	that is not the name of a file
+Quitar la repetida	Remove the Repeated One
+Corregir siempre ▸	Always Correct To ▸
+Cambiar todo	Change All
+{} palabras cambiadas	Words changed: {}
+Palabra repetida:	Repeated word:
+Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Saved, but nothing is corrected while typing now: it is off in the AutoCorrect options
+Desde ahora, «{}» se corrige a «{}» al escribir	From now on, “{}” is corrected to “{}” while typing
+Revisar también las palabras en MAYÚSCULAS	Also check words in UPPERCASE
+Revisar también las palabras con números	Also check words with numbers
