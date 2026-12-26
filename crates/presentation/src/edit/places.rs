@@ -46,6 +46,15 @@ impl Editor {
             }
         }
     }
+    /// The change done after `since`, if there is one, was made with the cursor there: what was
+    /// chosen for it was not of the user.
+    pub fn cursor_was(&mut self, since: Option<u64>, at: BodyPos) {
+        if let Some(u) = self.done.last_mut().filter(|u| Some(u.id) != since) {
+            for t in [&mut u.from, &mut u.to].into_iter().flatten().filter_map(|p| p.text.as_mut()) {
+                (t.2, t.3) = (at, at);
+            }
+        }
+    }
     /// Where the user was in what has just been undone or done again, if it is known.
     pub fn went_back_to(&mut self) -> Option<Place> {
         self.places.back.take()

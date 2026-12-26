@@ -186,6 +186,22 @@ fn back_to_the_last_change() {
     b.app.make(habit(Habit::LastChange));
     assert!(b.app.tabs[0].note.is_some());
 }
+/// What was changed is not there any more, and in its place there is a letter of two bytes.
+#[test]
+fn the_last_change_was_inside_a_letter() {
+    let mut b = writer("ú");
+    press(&mut b, Key::Home, NONE);
+    write(&mut b, "a");
+    b.app.make(Action::Undo);
+    for _ in 0..3 {
+        press(&mut b, Key::F5, SHIFT);
+        press(&mut b, Key::Left, Mods { ctrl: true, ..NONE });
+        press(&mut b, Key::Right, NONE);
+        write(&mut b, "é");
+        b.app.make(Action::Undo);
+    }
+    assert_eq!(texts(&b), ["ú"]);
+}
 #[test]
 fn insert_types_over() {
     let mut b = writer("casa niño");

@@ -75,6 +75,14 @@ fn number_formats(now: &str) -> Vec<(String, String)> {
     v
 }
 
+/// The number of the first page of a section, from its field: none goes on from the one before.
+fn first_number(d: &Dialog, i: usize, before: &PageSetup) -> Result<Option<i64>, String> {
+    Ok(match d.text(i).trim() {
+        "" => None,
+        _ if d.is_same(i) => before.page_num_start,
+        t => Some(t.parse::<i64>().ok().filter(|n| (0..=99_999).contains(n)).ok_or("El número de la primera página va de 0 a 99999")?),
+    })
+}
 impl App {
     /// Options added to the page menu of a document.
     pub(in crate::ui) fn layout_page_options(&self) -> Vec<bar::Choice> {
@@ -119,6 +127,7 @@ impl App {
                 self.edit_in_background(|e, s| e.even_and_odd_headers(s, !on));
             }
             Am::PageXOfY => self.page_x_of_y(),
+            Am::PageNumbers => self.numbers_dialog(),
             Am::PageFormat => self.page_dialog(),
             Am::PageBorders => self.page_borders_dialog(),
             Am::Watermark => self.watermark_dialog(),
@@ -165,6 +174,19 @@ impl App {
         matches!(self.view(), Some(View::Word(v)) if v.document().is_some_and(|d| d.mirrored))
     }
 
+    /// How the pages are numbered from this section on: what the page dialog has too, at hand.
+    fn numbers_dialog(&mut self) {
+        let Some(s) = self.current_section() else { return };
+        let d = PageSetup::from_section(&s);
+        let fmts = number_formats(&d.page_num_format);
+        let fmt = fmts.iter().position(|f| f.1 == d.page_num_format).unwrap_or(0);
+        let fields = vec![
+            ("Números de página", Value::Choose(fmt, fmts.into_iter().map(|f| f.0).collect())),
+            ("Empezar en (vacío: seguir)", text(d.page_num_start.map(|n| n.to_string()).unwrap_or_default())),
+        ];
+        let tab = self.layout_tab();
+        self.open_layout_dialog(Dialog::new("Formato de los números de página", Target::PageNumbers(Box::new(d)), fields, tab));
+    }
     fn page_dialog(&mut self) {
         use ooxml::paper::{paper, PAPERS};
         let Some(s) = self.current_section() else { return };
@@ -313,11 +335,7 @@ impl App {
                 if let Some(f) = number_formats(&before.page_num_format).into_iter().nth(d.selected(10)) {
                     p.page_num_format = f.1;
                 }
-                p.page_num_start = match d.text(11).trim() {
-                    "" => None,
-                    _ if d.is_same(11) => before.page_num_start,
-                    t => Some(t.parse::<i64>().ok().filter(|n| (0..=99_999).contains(n)).ok_or("El número de la primera página va de 0 a 99999")?),
-                };
+                p.page_num_start = first_number(d, 11, before)?;
                 p.vertical = [Vertical::Top, Vertical::Center, Vertical::Bottom][d.selected(12).min(2)];
                 p.gutter = size(13)?;
                 p.grid = match d.text(16).trim() {
@@ -349,6 +367,18 @@ impl App {
                     Ok(s)
                 };
                 if self.edit_in_background(change) {
+                    Ok(())
+                } else {
+                    Err(self.current_note().unwrap_or_else(|| "No se pudo cambiar la página".into()))
+                }
+            }
+            Target::PageNumbers(before) => {
+                let mut p = (**before).clone();
+                if let Some(f) = number_formats(&before.page_num_format).into_iter().nth(d.selected(0)) {
+                    p.page_num_format = f.1;
+                }
+                p.page_num_start = first_number(d, 1, before)?;
+                if p == **before || self.edit_in_background(|e, s| e.page_format(s, &p)) {
                     Ok(())
                 } else {
                     Err(self.current_note().unwrap_or_else(|| "No se pudo cambiar la página".into()))

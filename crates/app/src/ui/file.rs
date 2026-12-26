@@ -156,6 +156,7 @@ impl App {
             modify: Default::default(),
             told: Told::default(),
             csv: None,
+            guess: None,
             part_of: None,
             saving: None,
         });
@@ -211,6 +212,10 @@ impl App {
         self.following = following;
         let p = self.tabs.get(self.current)?;
         if p.path.as_os_str().is_empty() {
+            return self.save_as();
+        }
+        // Part of a file that is cut: what it has stays there.
+        if p.is_cut() {
             return self.save_as();
         }
         // A legacy .doc or .xls is not overwritten: offer the modern format.
@@ -449,7 +454,7 @@ impl App {
             p.note = Some("Archivo de solo lectura: para guardar cambios usa Guardar como".into());
         }
     }
-    /// Before writing a file that LibreOffice, or RustyOffice in another computer, has open: says so, once. `true`: asked, nothing to do yet.
+    /// Before writing a file that another program, or RustyOffice in another computer, has open: says so, once. `true`: asked, nothing to do yet.
     fn ask_open_elsewhere(&mut self, path: &Path) -> bool {
         let Some(id) = self.tabs.get(self.current).map(|p| p.id).filter(|id| !self.shared.files.shared_told.contains(id)) else { return false };
         let Some(who) = crate::file_lock::holder(path) else { return false };
@@ -566,6 +571,11 @@ impl App {
         if self.tabs.get(self.current).and_then(|p| p.part_of.as_ref()).is_some_and(|whole| super::paper::same_file(whole, &path)) {
             self.following = After::Nothing;
             self.notify("No se ha guardado: ese archivo tiene más filas de las que caben en una hoja, y se perderían. Elige otro nombre");
+            return None;
+        }
+        if self.tabs.get(self.current).is_some_and(|p| p.is_cut() && super::paper::same_file(&p.path, &path)) {
+            self.following = After::Nothing;
+            self.notify("No se ha guardado: el original está cortado y no se cambia, por si se le puede sacar algo más. Elige otro nombre");
             return None;
         }
         let ready = self.shared.files.rtf.take();
@@ -803,7 +813,7 @@ impl App {
         }
         super::impress::names::tell(p);
         App::tell_word(p, &mut self.fonts);
-        p.warnings.retain(|a| a != document::edit::DAMAGED && a != ::presentation::edit::mend::DAMAGED);
+        p.warnings.retain(|a| a != crate::formats::CUT && a != document::edit::DAMAGED && a != ::presentation::edit::mend::DAMAGED);
         match at {
             Some(m) => m.mark_saved(p),
             None => p.mark_saved(),
@@ -1039,6 +1049,10 @@ impl Tab {
         let r = d.join(crate::formats::to_ooxml(&suggestion(self).0.replace('/', "-")));
         std::fs::write(&r, b).map_err(|e| e.to_string())?;
         Ok(r)
+    }
+    /// Its file is not whole, and what is seen is what could be read.
+    pub(super) fn is_cut(&self) -> bool {
+        self.warnings.iter().any(|a| a == crate::formats::CUT)
     }
     /// A cell or the text of a shape is being written: it goes to the workbook when it is left.
     pub(super) fn is_open(&self) -> bool {

@@ -1,6 +1,7 @@
 //! Format bar, menus, questions and text fields.
 use super::shared::buttons::Bar;
 use super::my_bars::Slot;
+use super::impress::layout_menu;
 use super::*;
 use render::{Face, Dash};
 
@@ -29,6 +30,8 @@ pub(super) enum List {
     Grid,
     /// RustyDraw's shape gallery, on a group.
     Gallery(u8),
+    /// The looks of the shapes of a slide or, with `true`, of its pictures.
+    Looks(bool),
 }
 /// Under the squares of the grid of a new table: a table of any other size.
 const GRID_MORE: usize = 64;
@@ -83,7 +86,7 @@ impl MenuBox {
     }
 }
 fn row_height(x: &Choice) -> f32 {
-    if x.order.is_some() { ROW_H } else { 9. }
+    if layout_menu::of(x.order).is_some() { layout_menu::ROW } else if x.order.is_some() { ROW_H } else { 9. }
 }
 fn marked(x: &Choice) -> bool {
     x.text.starts_with(NO_MARK) || x.text.starts_with("✓ ")
@@ -547,15 +550,16 @@ impl App {
                 let mark = |on: bool, s: &str| format!("{}{}", if on { "✓ " } else { NO_MARK }, crate::lang::tr(s));
                 self.hidden.iter().map(|(a, on)| op(mark(*on, hidden_label(*a, k)), "", *a)).collect()
             }
-            Action::FormatMenu => (0..super::sheet::FORMATS.len()).map(|i| op(super::sheet::format_label(i), "", Action::Format(i as u8))).collect(),
-            Action::BordersMenu => ["Todos los bordes", "Borde exterior", "Borde inferior", "Borde superior", "Sin bordes"].iter().enumerate().map(|(i, s)| op(*s, "", Action::Borders(i as u8))).chain([rule(), op("Más bordes…", "", Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Borders)))]).collect(),
+            // The text goes last, as it does everywhere.
+            Action::FormatMenu => (0..=8).chain([10, 11, 9]).map(|i| op(super::sheet::format_label(i), "", Action::Format(i as u8))).chain([rule(), op("Más formatos de número…", "", Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Format)))]).collect(),
+            Action::BordersMenu => super::calc_quick::BORDERS.iter().map(|(s, k)| op(*s, "", Action::Borders(*k))).chain([rule(), op("Más bordes…", "", Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Borders)))]).collect(),
             Action::ChartMenu => [op("Gráficos recomendados…", "", Action::Data(super::data::DataAction::Advised)), rule()].into_iter().chain(::spreadsheet::objects::CHARTS.iter().chain(&::spreadsheet::objects::MODERN).enumerate().map(|(i, s)| op(*s, "", Action::Chart(i as u8)))).collect(),
             Action::StylesMenu => match self.view() {
                 Some(View::Word(v)) => v.styles().into_iter().enumerate().map(|(i, s)| op(s, "", Action::Style(i as u16))).collect(),
                 Some(View::Sheet(_)) => self.cell_style_menu(),
                 _ => return,
             },
-            Action::LineSpacingMenu => super::word::LINE_SPACINGS.iter().enumerate().map(|(i, f)| op(crate::regional::decimal(format!("{f}")), "", Action::LineRule(i as u8))).chain(self.spacing_options()).chain(self.about_shape_text().then(|| op("Párrafo…", "", impress::objects::obj(impress::OpO::Paragraph)))).collect(),
+            Action::LineSpacingMenu => super::word::LINE_SPACINGS.iter().enumerate().map(|(i, f)| op(crate::regional::decimal(format!("{f}")), "", Action::LineRule(i as u8))).chain(self.spacing_options()).chain(self.is_writer().then(|| op("Opciones de interlineado…", "", Action::Writer(super::writer::Extra::Spacing)))).chain((self.about_shape_text() || matches!(self.view(), Some(View::Slides(_)))).then(|| op("Párrafo…", "", impress::objects::obj(impress::OpO::Paragraph)))).collect(),
             Action::InsertMenu => {
                 let mut v = vec![op("Tabla…", "", Action::TableMenu), op("Imagen…", "", Action::Image), op("Código QR…", "", Action::Shared(super::shared::Cmd::Qr)), op("Ecuación…", "", Action::Equation), op("Salto de página", "Ctrl+Intro", Action::PageBreak)];
                 v.extend(self.writer_insert_menu());
@@ -673,6 +677,7 @@ impl App {
         let v = match &m.what {
             List::Options(v) => v,
             List::Grid => return MenuBox { c: [m.x.min(aw - 196.).max(2.), m.y.min(ah - 244.).max(2.), 192., 242.], ..Default::default() },
+            List::Looks(p) => return MenuBox { c: self.quick_frame(*p, (m.x, m.y), (aw, ah)), ..Default::default() },
             List::Gallery(k) => return MenuBox { c: super::impress::gallery_frame(m.x, m.y, *k, aw, ah), ..Default::default() },
         };
         let mut v = v.clone();
@@ -687,7 +692,7 @@ impl App {
             .map(|x| {
                 let a = if x.shortcut.is_empty() { 0. } else { self.width(&crate::lang::shortcut(x.shortcut), 13., false) + 24. };
                 let tw = if is_document_cmd(x.order) { self.raw_width(&x.text, SIZE, false) } else { self.width(&x.text, SIZE, false) };
-                tw + a + 32. + if marked(x) { 0. } else { indent }
+                tw + a + 32. + if marked(x) { 0. } else { indent } + if layout_menu::of(x.order).is_some() { layout_menu::ROOM } else { 0. }
             })
             .collect();
         let h: f32 = v.iter().map(row_height).sum::<f32>() + 8.;
@@ -751,19 +756,24 @@ impl App {
                     // Off, but still to be read.
                     let off = half(t.line, t.muted);
                     let color = if q.off { off } else { t.text };
-                    let tx = x + 14. + if marked(q) { 0. } else { b.indent };
+                    let mut tx = x + 14. + if marked(q) { 0. } else { b.indent };
+                    let middle = yy + c[3] / 2.;
+                    if let Some(k) = layout_menu::of(q.order) {
+                        self.paint_layout_entry(o, k, (tx, yy), t);
+                        tx += layout_menu::ROOM;
+                    }
                     if b.squeezed {
                         let s = if is_document_cmd(q.order) { q.text.as_ref() } else { crate::lang::tr(&q.text) }.to_string();
-                        self.raw_clipped(o, &s, tx, yy + ROW_H / 2., x + w - 8. - tx, SIZE, color);
+                        self.raw_clipped(o, &s, tx, middle, x + w - 8. - tx, SIZE, color);
                     } else if is_document_cmd(q.order) {
-                        self.raw_label(o, &q.text, tx, yy + ROW_H / 2., SIZE, color, false);
+                        self.raw_label(o, &q.text, tx, middle, SIZE, color, false);
                     } else {
-                        self.label(o, &q.text, tx, yy + ROW_H / 2., SIZE, color, false);
+                        self.label(o, &q.text, tx, middle, SIZE, color, false);
                     }
                     if !q.shortcut.is_empty() {
                         let k = crate::lang::shortcut(q.shortcut);
                         let a = self.width(&k, 13., false);
-                        self.label(o, &k, x + w - a - 12., yy + ROW_H / 2., 13., if q.off { off } else { t.muted }, false);
+                        self.label(o, &k, x + w - a - 12., middle, 13., if q.off { off } else { t.muted }, false);
                     }
                     self.areas.push((c, if q.off { Action::MenuOff } else { a }));
                 }
@@ -802,8 +812,12 @@ impl App {
                 }
                 self.label(o, "Más…", k[0] + 6., k[1] + 13., SIZE, t.text, false);
                 self.areas.push((k, NEW_TABLE));
-                let s = if size.0 > 0 { trf!("{} filas × {} columnas", size.0, size.1) } else { "Tamaño de la tabla".into() };
+                let s = if size.0 > 0 { crate::ui::rows_and_columns(size.0 as usize, size.1 as usize) } else { "Tamaño de la tabla".into() };
                 self.label(o, &s, c[0] + 10., c[1] + 16., SIZE, t.text, false);
+            }
+            List::Looks(p) => {
+                frame(o, b.c);
+                self.paint_quick_list(o, *p, m.which, b.c, t);
             }
             List::Gallery(k) => self.paint_shape_gallery(o, b.c[0], b.c[1], (*k, m.which), aw, ah, t),
         }
@@ -848,6 +862,10 @@ impl App {
                     _ => {}
                 }
                 return None;
+            }
+            if let (List::Looks(p), false) = (&m.what, k == Key::Esc) {
+                let p = *p;
+                return self.quick_key(p, k);
             }
             if let (List::Gallery(cat), false) = (&m.what, k == Key::Esc) {
                 let cat = *cat;
@@ -980,7 +998,11 @@ impl App {
         for (l, f) in shapes.iter().enumerate() {
             let base = y0 + l as f32 * step + (face.ascent + face.line_gap) * size;
             if base > y - step && base < y + h + step {
-                o.push(Command::Text { x: x - dx + from_right(f, w, size), y: base, size, color, shape: f.clone(), rotation: 0. });
+                let left = x - dx + from_right(f, w, size);
+                let begin = lines[..l].iter().map(|s| s.len() + 1).sum::<usize>();
+                for (shape, color) in super::formula_refs::pieces(&self.tints, f, begin, ((x - 1. - left) / size, (x + w + 1. - left) / size), color) {
+                    o.push(Command::Text { x: left, y: base, size, color, shape, rotation: 0. });
+                }
             }
         }
         if !self.ring_shown {
@@ -1088,6 +1110,7 @@ pub(super) fn help(a: Action) -> &'static str {
         Action::Format(3) if ::ooxml::regional::current().currency != "€" => "Moneda",
         Action::Format(3) => "Euros",
         Action::Format(5) => "Porcentaje",
+        Action::Format(1) => "Estilo millares",
         Action::Decimals(1) => "Más decimales",
         Action::Decimals(_) => "Menos decimales",
         Action::Sum => "Sumar (Alt+=)",

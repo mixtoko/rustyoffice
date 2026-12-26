@@ -1,4 +1,5 @@
 //! Full paragraph format, column and section breaks, columns and first page.
+use super::page_setup::SECTPR_ORDER;
 use super::*;
 
 /// What changes in some paragraphs; `None` is left as it is in each one.
@@ -394,16 +395,23 @@ impl Editor {
     }
     /// Splits the document into a new section that starts on another page, with the same settings as the current one.
     pub fn section_break(&mut self, sel: Selection) -> R<Selection> {
+        self.section_break_to(sel, crate::Start::Page)
+    }
+    /// The same, and where the new section starts.
+    pub fn section_break_to(&mut self, sel: Selection, start: crate::Start) -> R<Selection> {
         if !self.in_body(sel.1.p) || self.in_table(sel.1.p) {
             return Err("el salto de sección va en el texto, fuera de tablas".into());
         }
         if self.named_section_at(sel.1.p).is_some() {
             return Err("dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después".into());
         }
-        self.as_one(|e| e.split_section(sel))
+        self.as_one(|e| e.split_section(sel, start))
     }
-    fn split_section(&mut self, sel: Selection) -> R<Selection> {
+    fn split_section(&mut self, sel: Selection, start: crate::Start) -> R<Selection> {
         let n = self.ids.len();
+        // The break alone before a heading or an item of a list is neither, as with that of a page: it
+        // would take a number.
+        let alone = sel.0 == sel.1 && self.past_floats(sel.0, -1).i == 0 && sel.0.i < self.len(sel.0.p) && self.paragraph(sel.0.p).is_some_and(|p| p.prop.num.is_some() || p.prop.outline.is_some_and(|n| n < 9));
         let mut s = self.split(sel)?;
         // In an empty item of a list that only ends the list: with no new paragraph, the section would
         // end in one that was there.
@@ -415,23 +423,43 @@ impl Editor {
         let sect_pr = self.section_xml(before)?;
         self.step(s, false, |e| {
             let (pp, i, mut x) = e.place(before)?;
+            if alone {
+                e.new_format(&mut x, None);
+            }
             if x.child("pPr").is_none() {
                 let q = e.e("pPr", &[]);
                 x.children.insert(0, Child::E(q));
             }
-            let mut c = e.tree.copy(&sect_pr);
-            c.remove("type");
-            let t = e.e("type", &[("val", "nextPage")]);
-            insert(&mut c, t, &["footnotePr", "endnotePr", "type"]);
-            // The headers follow the previous ones.
-            c.children.retain(|h| !matches!(h, Child::E(y) if y.is("headerReference") || y.is("footerReference")));
+            // It is still the section it was, with its headers and where it starts.
+            let c = e.tree.copy(&sect_pr);
             if let Some(q) = x.child_mut("pPr") {
                 q.remove("sectPr");
                 insert(q, c, PPR_ORDER);
             }
             e.set_paragraph(pp, i, x);
             Ok(s)
-        })
+        })?;
+        // The new one follows it: its headers are those of the one before, and so are its page numbers.
+        // It is recorded with the break: without it, this section is what it was.
+        let told = self.unrecorded;
+        let s = self.in_section(s, |e, x| {
+            super::sections::goes_on(x);
+            let name = match start {
+                crate::Start::Page => "nextPage",
+                crate::Start::Continuous => "continuous",
+                crate::Start::EvenPage => "evenPage",
+                crate::Start::OddPage => "oddPage",
+            };
+            // Without saying it, it starts in the next page.
+            if x.child("type").and_then(|t| t.attr("val")).as_deref().unwrap_or("nextPage") != name {
+                x.remove("type");
+                let t = e.e("type", &[("val", name)]);
+                insert(x, t, SECTPR_ORDER);
+            }
+            Ok(())
+        })?;
+        self.unrecorded = told;
+        Ok(s)
     }
     /// The section definition of a paragraph.
     fn section_xml(&self, p: u32) -> R<Elem> {

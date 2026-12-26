@@ -39,6 +39,12 @@ Abre un Word, un Excel o un PowerPoint	Obriu un fitxer de Word, Excel o PowerPoi
 Abre {}	Obre {}
 Abrir archivo	Obre un fitxer
 No hay documentos recientes	No hi ha documents recents
+el archivo está cortado: falta el final, y aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	el fitxer està tallat: falta el final, i ací hi ha el que s’ha pogut llegir. L’original no es canvia: deseu-lo amb un altre nom
+No se ha guardado: el original está cortado y no se cambia, por si se le puede sacar algo más. Elige otro nombre	No s’ha desat: l’original està tallat i no es canvia, per si se’n pot traure res més. Trieu un altre nom
+Vaciar la lista	Buida la llista
+El archivo está cortado y falta el final. Se guarda con otro nombre: el original no se cambia	El fitxer està tallat i falta el final. Es desa amb un altre nom: l’original no es canvia
+El archivo está cortado: le falta el final.	El fitxer està tallat: li falta el final.
+¿Quitar todos menos los fijados?	Voleu traure’ls tots menys els fixats?
 Nuevo documento	Document nou
 Nuevo libro	Full de càlcul nou
 Pulsa Ctrl+O o arrastra aquí tus archivos	Premeu Ctrl+O o arrossegueu aquí els fitxers
@@ -192,7 +198,6 @@ Tamaño real	Mida real
 Tipo de letra	Nom de la lletra
 Todos los bordes	Totes les vores
 Vertical	Vertical
-{} filas × {} columnas	{} files × {} columnes
 las páginas empiezan en 1	les pàgines comencen per l'1
 no hay páginas	no hi ha pàgines
 Aceptar	D'acord
@@ -1700,7 +1705,6 @@ no termina en	no acaba en
 o bien	o bé
 y además	i a més
 Filtro estándar…	Filtre estàndard…
-Impresión de la hoja…	Impressió del full…
 Ajustar a páginas	Ajusta a pàgines
 Columnas que se repiten	Columnes que es repeteixen
 Escala	Escala
@@ -2580,8 +2584,10 @@ Viñeta	Pic
 I, II, III…	I, II, III…
 i, ii, iii…	i, ii, iii…
 Atajos de teclado	Dreceres de teclat
+¿Usar también los atajos de teclado de Microsoft Office?	Voleu usar també les dreceres de teclat de Microsoft Office?
+Por ejemplo, F12 guarda con otro nombre y Ctrl+F12 abre un archivo. Se cambian cuando quieras en Preferencias.	Per exemple, F12 desa amb un altre nom i Ctrl+F12 obre un fitxer. Es canvien quan vulgueu a Preferències.
+Usarlos	Usa-les
 Atajos de teclado…	Dreceres de teclat…
-Los atajos de teclado de LibreOffice	Les dreceres de teclat del LibreOffice
 Abrir los menús	Obre els menús
 Buscar siguiente	Cerca el següent
 Cambiar mayúsculas y minúsculas	Alterna majúscules i minúscules
@@ -4606,7 +4612,6 @@ parada	aturada
 Raya ______	Ratlla ______
 {} copias	{} còpies
 {} combinado.pdf	{} combinat.pdf
-{} registros, {} elegidos	{} registres, {} triats
 ele	ela
 grado	grau
 euro	euro
@@ -4696,7 +4701,6 @@ Cifras enteras como mínimo	Xifres enteres com a mínim
 Contable	Comptable
 Contable doble	Comptable doble
 Ft	Ft
-Los que ya usa el libro	Els que ja fa servir el llibre
 Muy fino	Molt fi
 Raya y dos puntos	Ratlla i dos punts
 Rayas gruesas	Ratlles gruixudes
@@ -4733,6 +4737,15 @@ No se ha guardado: elige otra vez la contraseña	No s’ha desat: torneu a triar
 Imprimir los comentarios al final	Imprimeix els comentaris al final
 RustyOffice tiene abierto este archivo ({})	El RustyOffice té obert aquest fitxer ({})
 RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	El RustyOffice té obert aquest fitxer ({}): mentrestant no es desa automàticament
+Microsoft Office tiene abierto este archivo ({})	El Microsoft Office té obert aquest fitxer ({})
+Microsoft Office tiene abierto este archivo ({}): mientras tanto no se guarda solo	El Microsoft Office té obert aquest fitxer ({}): mentrestant no es desa automàticament
+Escribe para buscar	Escriviu per cercar
+Fijar en la lista	Fixa a la llista
+Ningún documento reciente se llama así	Cap document recent no es diu així
+Varias a la vez	Diverses alhora
+Abrir la carpeta que lo contiene	Obre la carpeta que el conté
+Cerrar las demás	Tanca les altres
+Copiar la ruta	Copia el camí
 Guardar como imagen…	Desa com a imatge…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Hi ha formats condicionals o validacions en massa trossos: no han anat amb les cel·les.
 {} con fórmula	{} amb fórmula
@@ -5146,7 +5159,6 @@ Añadido a cada línea	Afegit a cada línia
 En francés, espacios de no separación ante : ; ! ? y en « »	En francès, espais no separables davant de : ; ! ? i dins de « »
 1 celda rellena. Con Ctrl+Z se quita	1 cel·la emplenada. Amb Ctrl+Z es treu
 {} celdas rellenas. Con Ctrl+Z se quitan	{} cel·les emplenades. Amb Ctrl+Z es treuen
-{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} cel·les emplenades; {} queden buides perquè els falta el que demanen els exemples
 Aquí se ve su valor desde cualquier hoja	Aquí se'n veu el valor des de qualsevol full
 Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Cada línia és la fórmula amb una part més ja calculada. Tria'n una per veure quina.
 Celdas vigiladas	Cel·les vigilades
@@ -5545,7 +5557,6 @@ Traer datos de {}	Importa dades de {}
 Traer datos de HTML o XML	Importa dades d’HTML o XML
 Traer datos de HTML o XML…	Importa dades d’HTML o XML…
 Ya se está leyendo otro archivo	Ja s’està llegint un altre fitxer
-{}: {} filas y {} columnas	{}: {} files i {} columnes
 ¿Sobrescribir las celdas que hay al lado?	Vols sobreescriure les cel·les del costat?
 ¿Sobrescribir las celdas que ya están escritas?	Vols sobreescriure les cel·les que ja estan escrites?
 Se tarda demasiado en leer todos los archivos	Es triga massa a llegir tots els fitxers
@@ -5554,9 +5565,6 @@ Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Les 
 Se cambia cuando quieras en el menú Ver.	Es canvia quan vulgueu al menú Visualitza.
 Usar la cinta	Fes servir la cinta
 Seguir con los menús	Continua amb els menús
-¿Cambiar también los atajos de teclado?	Voleu canviar també les dreceres de teclat?
-Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Ara són les del LibreOffice. Les que solen anar amb una cinta són Ctrl+G o Ctrl+S per a desar, Ctrl+N per a la negreta i Ctrl+K per a la cursiva.
-Cambiarlos	Canvia-les
 Dejar los que hay	Deixa-les
 Signos de énfasis	Signes d'èmfasi
 Punto debajo	Punt a sota
@@ -6036,6 +6044,30 @@ Quitar la repetida	Treu la repetida
 Corregir siempre ▸	Corregeix sempre ▸
 Cambiar todo	Canvia-ho tot
 {} palabras cambiadas	Paraules canviades: {}
+{}, 1 carácter	{}, 1 caràcter
+[1 forma]	[1 forma]
+1 forma	1 forma
+1 palabra cambiada	Paraules canviades: 1
+1 cambio sigue sin rechazar: {}	1 canvi continua sense rebutjar: {}
+Celdas rellenas: {}. Se quedan vacías porque les falta lo que piden los ejemplos: {}	Cel·les emplenades: {}. Queden buides perquè els falta el que demanen els exemples: {}
+Grabación guardada en 1 diapositiva	Gravació desada a 1 diapositiva
+Grabación guardada en 1 diapositiva, pero no en estas: {} ({})	Gravació desada a 1 diapositiva, però no en aquestes: {} ({})
+Grabación borrada de 1 diapositiva	Gravació esborrada de 1 diapositiva
+Tiempos guardados en 1 diapositiva	S'han desat els cronometratges a 1 diapositiva
+1 celda con datos en esta	1 cel·la amb dades en aquest
+Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Inserit; ací no es veu 1 element de l'SVG (textos, imatges…), que es conserva al fitxer
+Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar	S'ha inserit; 1 element de l'SVG (textos, imatges…) no s'ha pogut importar
+1 fila cumple las condiciones	1 fila compleix les condicions
+1 fila cumple los criterios	1 fila compleix els criteris
+PDF de 1 página guardado en {}	S'ha desat un PDF d'1 pàgina a {}
+Registros: {}, elegidos: {}	Registres: {}, triats: {}
+Exportado el vídeo {}, sin la voz de 1 diapositiva: no se ha podido leer	S’ha exportat el vídeo {}, sense la veu d’1 diapositiva: no s’ha pogut llegir
+Y 1 firma más	I 1 signatura més
+Y 1 firma más que no se comprueba	I 1 signatura més que no es comprova
+Exportada 1 diapositiva junto a {}	S'ha exportat 1 diapositiva al costat de {}
+Exportada 1 página junto a {}	S'ha exportat 1 pàgina al costat de {}
+Marcado en 1 párrafo	Marcat en 1 paràgraf
+1 archivo no se ha podido leer	1 fitxer no s’ha pogut llegir
 Palabra repetida:	Paraula repetida:
 Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Desat, però ara no es corregeix en escriure: està desactivat a les opcions d'autocorrecció
 Desde ahora, «{}» se corrige a «{}» al escribir	Des d'ara, «{}» es corregeix a «{}» en escriure
@@ -6078,3 +6110,181 @@ Siguiente zona editable	Zona editable següent
 Documento protegido: solo se puede cambiar lo que está marcado	Document protegit: només es pot canviar el que està marcat
 No hay ninguna zona editable: las hay en documentos protegidos que las marcan	No hi ha cap zona editable: n'hi ha en documents protegits que les marquen
 Ese archivo es este mismo documento	Aquest fitxer és aquest mateix document
+Alinear el texto en vertical	Alinea el text en vertical
+Alinear en el centro	Alinea al mig
+Bordes interiores	Vores interiors
+Color de resaltado del texto	Color de ressaltat del text
+Columnas de texto	Columnes de text
+Consola del presentador	Consola del presentador
+Duración	Durada
+Elige una forma con animación	Trieu una forma amb animació
+Esta transición no tiene opciones	Aquesta transició no té opcions
+Monitores	Monitors
+Mover antes	Mou abans
+Mover después	Mou després
+No pasa sola	No passa sola
+Opciones de efectos	Opcions d’efectes
+Pasar sola	Passa sola
+Reproducir la narración	Reprodueix la narració
+Restablecer	Restableix
+Restablecer la diapositiva	Restableix la diapositiva
+Rosa	Rosa
+Seleccionar columna	Selecciona la columna
+Seleccionar fila	Selecciona la fila
+Seleccionar tabla	Selecciona la taula
+Sin resaltado	Sense ressaltat
+Sonido…	So…
+Turquesa	Turquesa
+Usar los tiempos	Utilitza els temps
+Insertar una tabla	Insereix una taula
+Insertar un gráfico	Insereix un gràfic
+Insertar un diagrama	Insereix un diagrama
+Insertar una imagen	Insereix una imatge
+Estilos de imagen	Estils d’imatge
+Borde de la imagen	Vora de la imatge
+Sombra y efectos	Ombra i efectes
+Relleno claro	Emplenament clar
+Borde blanco	Vora blanca
+Degradado con sombra	Degradat amb ombra
+Marco blanco	Marc blanc
+Rectángulo con sombra	Rectangle amb ombra
+Marco negro	Marc negre
+Marco negro grueso	Marc negre gruixut
+Redondeado con sombra	Arrodonit amb ombra
+Redondeado con reflejo	Arrodonit amb reflex
+Elipse con marco	El·lipse amb marc
+Elipse de bordes suaves	El·lipse de vores suaus
+Dibujar a mano	Dibuixa a mà
+Color del lápiz	Color del llapis
+Arrastra sobre el texto para resaltarlo, o en cualquier otro sitio. Esc lo deja	Arrossega sobre el text per ressaltar-lo, o en qualsevol altre lloc. Esc el deixa
+Arrastra para dibujar. Esc lo deja	Arrossega per dibuixar. Esc el deixa
+Reemplazar fuente…	Substitueix el tipus de lletra…
+Reemplazar fuente	Substitueix el tipus de lletra
+Cambia en todas las páginas, y también en sus patrones y en el tema.	Canvia a totes les pàgines, i també als seus patrons i al tema.
+No hay ninguna fuente que cambiar	No hi ha cap tipus de lletra per canviar
+Elige una fuente distinta	Trieu un tipus de lletra diferent
+Sitios cambiados: {}	Llocs canviats: {}
+Alinear con la diapositiva	Alinea amb la diapositiva
+Alinear con la página	Alinea amb la pàgina
+Alinear entre sí	Alinea entre si
+Cronología	Cronologia
+Matriz	Matriu
+diagrama::Venn	Venn
+diagrama::Embudo	Embut
+Diagrama de cronología	Diagrama de cronologia
+Diagrama de matriz	Diagrama de matriu
+Diagrama de Venn	Diagrama de Venn
+Diagrama de embudo	Diagrama d'embut
+Estilo millares	Estil de milers
+Más formatos de número…	Més formats de nombre…
+Al combinarlas queda una sola celda en cada fila.	En combinar-les queda una sola cel·la a cada fila.
+Borde exterior grueso	Vores exteriors gruixudes
+Borde inferior doble	Vora inferior doble
+Borde superior e inferior	Vora superior i inferior
+No hay celdas combinadas en la selección	No hi ha cel·les combinades a la selecció
+No hay hipervínculos en la selección	No hi ha enllaços a la selecció
+Borrar el filtro de esta columna	Esborra el filtre d'aquesta columna
+Borrar el filtro de «{}»	Esborra el filtre de «{}»
+Filtros de texto	Filtres de text
+Antes de…	Abans de…
+Contiene…	Conté…
+Después de…	Després de…
+Empieza por…	Comença per…
+Es igual a…	És igual a…
+Los mayores…	Els més grans…
+Mayor o igual que…	Més gran o igual que…
+Menor o igual que…	Més petit o igual que…
+No contiene…	No conté…
+No es igual a…	No és igual a…
+Termina en…	Acaba en…
+Copia antes unas celdas de este libro	Copia abans unes cel·les d'aquest llibre
+Pegar vínculo	Enganxa l'enllaç
+Borrar comentarios y notas	Esborra els comentaris i les notes
+Borrar todo	Esborra-ho tot
+Combinar cada fila	Combina cada fila
+Combinar sin centrar	Combina sense centrar
+Girar el texto hacia abajo	Gira el text cap avall
+Girar el texto hacia arriba	Gira el text cap amunt
+Inclinado hacia abajo	Inclinat cap avall
+Letras una debajo de otra	Text vertical
+Orientación del texto	Orientació del text
+Pegar solo	Enganxa només
+Quitar hipervínculos	Suprimeix els enllaços
+Texto horizontal	Text horitzontal
+Avanzadas	Avançades
+Borrar el filtro	Esborra el filtre
+Volver a aplicar	Torna a aplicar
+Científico  1,23E+03	Científic  1,23E+03
+Fracción  1/2	Fracció  1/2
+Añadir una parte	Afegeix una part
+Partes de la entrada	Parts de l'entrada
+Cada entrada	Cada entrada
+Cada entrada necesita al menos el texto, el número o la página	Cada entrada necessita almenys el text, el número o la pàgina
+El marcador «{}»	L'adreça d'interès «{}»
+Nivel que se cambia	Nivell que es canvia
+No se entiende «{}». Entre llaves van solo: {}	No s'entén «{}». Entre claus només hi van: {}
+Otro nuevo, donde está el cursor	Un altre de nou, on és el cursor
+Qué recorre	Què recorre
+Solo el capítulo en que está	Només el capítol on és
+entrada::número	número
+entrada::texto	text
+tabulación	tabulació
+página	pàgina
+Giro básico	Gir bàsic
+Bumerán	Bumerang
+Molinete	Molinet
+Caer	Cau
+Latigazo	Fuetada
+Giro alrededor del centro	Gir al voltant del centre
+Curva hacia abajo	Corba cap avall
+Voltereta	Tombarella
+Color complementario 2	Color complementari 2
+Color de contraste	Color de contrast
+Pulso de color	Pols de color
+Crecer con color	Creix amb color
+Óvalo	Oval
+Triángulo invertido	Triangle invertit
+Cuadrado invertido	Quadrat invertit
+Luna creciente	Lluna creixent
+Rizo	Ris
+Muelle	Molla
+Onda que se apaga	Ona que s'apaga
+Latido	Batec
+Botes a la izquierda	Bots a l'esquerra
+Patrón de documentos…	Patró de documents…
+Patrón de documentos	Patró de documents
+Lo mismo que en las páginas de notas	El mateix que a les pàgines de notes
+Se ve al imprimir varias diapositivas en cada hoja.	Es veu en imprimir diverses diapositives a cada full.
+Salto de sección continuo	Salt de secció continu
+Salto de sección en página par	Salt de secció en pàgina parella
+Salto de sección en página impar	Salt de secció en pàgina senar
+Encabezado de la primera página	Capçalera de la primera pàgina
+Pie de la primera página	Peu de la primera pàgina
+Encabezado de las páginas pares	Capçalera de les pàgines parelles
+Pie de las páginas pares	Peu de les pàgines parelles
+Entra primero en el encabezado o en el pie, con un doble clic	Entra primer a la capçalera o al peu, amb un doble clic
+Es la primera sección: no hay ninguna anterior	És la primera secció: no n'hi ha cap d'anterior
+igual que la anterior	igual que l'anterior
+sección {}	secció {}
+Vincular a la sección anterior	Enllaça amb la secció anterior
+Opciones de interlineado…	Opcions d'interlineat…
+Estimado/a {}:	Benvolgut/uda {}:
+Las columnas de los datos no dicen cuál es cada una: pon los campos de uno en uno	Les columnes de les dades no diuen quina és cadascuna: posa els camps d'un en un
+Bloque de direcciones	Bloc d'adreces
+Línea de saludo	Línia de salutació
+Márgenes moderados (1,9 cm a los lados)	Marges moderades (1,9 cm als costats)
+Modificar el estilo…	Modifica l'estil…
+Todos los estilos	Tots els estils
+Salto de sección en página siguiente	Salt de secció a la pàgina següent
+Número de columnas	Nombre de columnes
+Número de filas	Nombre de files
+Formato de los números de página	Format dels números de pàgina
+Formato de los números de página…	Format dels números de pàgina…
+Convertir textos en números	Converteix els textos en nombres
+No hay textos que digan un número en la selección	Cap text de la selecció és un nombre
+1 texto convertido en número	1 text convertit en nombre
+{} textos convertidos en números	{} textos convertits en nombres
+El libro no tiene comentarios	El llibre no té comentaris
+Todos los comentarios	Tots els comentaris
+Imprimir títulos y cuadrícula…	Imprimeix títols i quadrícula…
+Los que usa el libro y los más usados	Els del llibre i els més usats

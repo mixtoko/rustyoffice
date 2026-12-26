@@ -15,6 +15,10 @@ pub enum DateOp {
     /// The quick filters instead of the values, or back.
     Quick(bool),
     Pick(Dynamic),
+    /// Opens the standard filter with that condition of its list, ready to type the value.
+    Ask(u8),
+    /// All of the column is shown again.
+    Clear,
 }
 
 /// The quick filters for the columns with dates, in order. The first months and quarters of any year
@@ -38,6 +42,11 @@ const OF_DATES: [(&str, Dynamic); 16] = [
     ("Desde principio de año", Dynamic::YearToDate),
 ];
 const OF_NUMBERS: [(&str, Dynamic); 2] = [("Por encima de la media", Dynamic::AboveAverage), ("Por debajo de la media", Dynamic::BelowAverage)];
+
+/// What asks for a value: its name, and its place in the conditions of the standard filter.
+const ASK_TEXTS: [(&str, u8); 6] = [("Es igual a…", 0), ("No es igual a…", 1), ("Empieza por…", 6), ("Termina en…", 8), ("Contiene…", 10), ("No contiene…", 11)];
+const ASK_NUMBERS: [(&str, u8); 7] = [("Es igual a…", 0), ("No es igual a…", 1), ("Mayor que…", 2), ("Mayor o igual que…", 3), ("Menor que…", 4), ("Menor o igual que…", 5), ("Los mayores…", 14)];
+const ASK_DATES: [(&str, u8); 3] = [("Es igual a…", 0), ("Antes de…", 4), ("Después de…", 2)];
 
 /// What is in the column, which decides the quick filters offered.
 #[derive(Clone, Copy, PartialEq)]
@@ -83,11 +92,17 @@ impl Panel {
     fn quick_lines(&self) -> Vec<Line> {
         let line = |text: String, k: Dynamic| Line { text, depth: 0, on: Some(self.now == Some(k)), action: Action::FilterDates(DateOp::Pick(k)), fold: None };
         let own = |v: &[(&str, Dynamic)]| v.iter().map(|(s, k)| line(crate::lang::tr(s).to_string(), *k)).collect::<Vec<_>>();
-        let mut v = match self.of {
-            Of::Texts => return vec![],
+        let ask: &[(&str, u8)] = match self.of {
+            Of::Texts => &ASK_TEXTS,
+            Of::Numbers => &ASK_NUMBERS,
+            Of::Dates => &ASK_DATES,
+        };
+        let mut v: Vec<Line> = ask.iter().map(|(s, k)| Line { text: crate::lang::tr(s).to_string(), depth: 0, on: Some(false), action: Action::FilterDates(DateOp::Ask(*k)), fold: None }).collect();
+        v.extend(match self.of {
+            Of::Texts => vec![],
             Of::Numbers => own(&OF_NUMBERS),
             Of::Dates => own(&OF_DATES),
-        };
+        });
         if self.of == Of::Dates {
             v.extend((1..=4).map(|n| line(trf!("Trimestre {} de cualquier año", n), Dynamic::Quarter(n))));
             v.extend((1..=12).map(|n| line(trf!("{} de cualquier año", month(n)), Dynamic::Month(n as u8))));
@@ -185,6 +200,12 @@ impl App {
                 p.quick = on;
                 p.from = 0;
                 p.field = TextField::new("");
+            }
+            DateOp::Clear => self.filter_with(None),
+            DateOp::Ask(k) => {
+                let col = p.table.map_or(p.col, |t| calc_tables::tag(t, p.col));
+                self.filter = None;
+                self.open_standard_filter_with(col, Some(k as usize));
             }
             DateOp::Pick(k) => {
                 // The one there was goes away.

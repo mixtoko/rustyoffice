@@ -26,6 +26,8 @@ mod function_wizard;
 mod cell_styles;
 pub(in crate::ui) use cell_styles::style_label;
 mod chart;
+#[cfg(test)]
+pub(in crate::ui) use chart::quick::Extra;
 pub(in crate::ui) use chart::quick::OfChart;
 pub(super) use chart::{edit_chart, has_trends, new_chart, Place as ChartPlace};
 mod grid;

@@ -60,6 +60,7 @@ pub(in crate::ui) const MIDDLE: Icon = "a 1 8 15 8 m 4 4 12 4 m 4 12 12 12";
 pub(in crate::ui) const BOTTOM: Icon = "a 1 14 15 14 m 4 6 12 6 m 4 10 12 10";
 pub(in crate::ui) const WRAP: Icon = "m 1.5 3 14.5 3 m 1.5 8 12 8 14 9.2 14 11.8 12 13 8 13 a 10 11 8 13 10 15 m 1.5 13 4.5 13";
 pub(in crate::ui) const MERGE: Icon = "r 1 3 14 10 a 2.7 8 6.5 8 a 4.8 6.2 6.5 8 4.8 9.8 a 13.3 8 9.5 8 a 11.2 6.2 9.5 8 11.2 9.8";
+pub(in crate::ui) const SLANTED: Icon = "t 4.5 11 9 a t 9.5 6 9 b a 5 15 15 5 a 11.3 5 15 5 15 8.7";
 pub(in crate::ui) const BORDERS: Icon = "r 1.5 1.5 13 13 w 8 2 8 14 w 2 8 14 8";
 pub(in crate::ui) const CONDITION: Icon = "z 1.5 1.5 13 13 g 2.3 2.3 7 3 g 2.3 6.5 10.5 3 g 2.3 10.7 4.5 3 w 2 5.9 14 5.9 w 2 10.1 14 10.1";
 pub(in crate::ui) const TABLE: Icon = "z 1.5 2 13 12 g 1.5 2 13 3.5 w 6 5.5 6 13.6 w 10.3 5.5 10.3 13.6 w 2 8.3 14 8.3 w 2 11.1 14 11.1";
@@ -207,6 +208,8 @@ pub(in crate::ui) const PROPERTIES: Icon = "r 1.5 2 13 12 a 9 2 9 14 w 10.5 5 13
 pub(in crate::ui) const OBJECTS: Icon = "r 1.5 1.5 13 13 g 3.5 4 3 3 o 5 11 1.5 m 8.5 5.5 12.5 5.5 m 8.5 11 12.5 11";
 pub(in crate::ui) const ZERO: Icon = "r 1.5 3 13 10 u 8 8 10 0";
 pub(in crate::ui) const HIGHLIGHT: Icon = "r 1.5 1.5 13 13 g 1.5 1.5 6.5 6.5 k 8 8 6.5 6.5";
+pub(in crate::ui) const MARKER: Icon = "m 10 1.5 14.5 6 8.5 11 5 7.5 10 1.5 p 4.6 8.3 7.7 11.4 6 12.5 2.5 12.5 q 1 13.7 15 13.7 15 15.5 1 15.5";
+pub(in crate::ui) const CRAYON: Icon = "m 11 1.5 14.5 5 5.5 14 2 14 2 10.5 11 1.5 m 9 3.5 12.5 7 q 2 11.7 4.3 14 2 14";
 
 // Help.
 pub(in crate::ui) const HELP: Icon = "i 8 8 6.5 t 8 8 11 ?";

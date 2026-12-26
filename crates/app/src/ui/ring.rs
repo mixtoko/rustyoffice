@@ -50,7 +50,7 @@ fn option(a: Action) -> bool {
     use common::Op;
     use data::DataAction as Da;
     if let Action::Common(o) = a {
-        return matches!(o, Op::PrefAuto | Op::PrefsCheck | Op::PrefsCapitals | Op::PrefsNumbers | Op::PrefsAutocorrect | Op::PrefsTheme(_) | Op::PrefsContrast | Op::PrefsRibbon(_) | Op::PrefsBackup | Op::PrefsPrivate | Op::PrefsKeys | Op::PrefEnglish | Op::PrefR1c1 | Op::PrefsTab(_));
+        return matches!(o, Op::PrefAuto | Op::PrefsCheck | Op::PrefsCapitals | Op::PrefsNumbers | Op::PrefsAutocorrect | Op::PrefsTheme(_) | Op::PrefsContrast | Op::PrefsRibbon(_) | Op::PrefsBackup | Op::PrefsPrivate | Op::PrefEnglish | Op::PrefR1c1 | Op::PrefsTab(_));
     }
     matches!(a, Action::Data(Da::SOption(_) | Da::DOption(_) | Da::CsvSep(_) | Da::CsvOption(_) | Da::DItem(_)) | Action::FilterMark(_) | Action::FilterDates(super::filter_tree::DateOp::Mark(_)))
 }

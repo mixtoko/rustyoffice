@@ -404,10 +404,13 @@ impl Content for Signatures {
             }
         }
         if r.signatures.len() > MAX_SHOWN {
-            v.push(vec![Control::Muted(trf!("Y {} firmas más", r.signatures.len() - MAX_SHOWN))]);
+            v.push(vec![Control::Muted(match r.signatures.len() - MAX_SHOWN {
+                1 => crate::lang::tr("Y 1 firma más").to_string(),
+                n => trf!("Y {} firmas más", n),
+            })]);
         }
         if r.skipped > 0 {
-            v.push(vec![Control::Muted(trf!("Y {} firmas más que no se comprueban", r.skipped))]);
+            v.push(vec![Control::Muted(if r.skipped == 1 { crate::lang::tr("Y 1 firma más que no se comprueba").to_string() } else { trf!("Y {} firmas más que no se comprueban", r.skipped) })]);
         }
         v.push(vec![Control::Muted("No se comprueba si algún certificado se ha revocado: RustyOffice no se conecta a la red para ello.".into())]);
         v

@@ -153,8 +153,9 @@ impl App {
         if !v.with_editor(|e| e.in_table(s.1.p)).unwrap_or(false) {
             return self.notify(crate::lang::tr("Pon el cursor en una celda de una tabla"));
         }
+        let total = v.with_editor(|e| e.usual_total(s.1)).unwrap_or("=SUM(ABOVE)");
         let fields = vec![
-            ("Fórmula", Value::Text(TextField::new("=SUM(ABOVE)"))),
+            ("Fórmula", Value::Text(TextField::new(total))),
             ("Formato del número", Value::Choose(0, pictures().into_iter().map(|p| p.0).collect())),
         ];
         let tab = self.layout_tab();

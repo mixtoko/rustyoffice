@@ -98,6 +98,7 @@ pub struct WordView {
     multi: multi::Multi,
     /// The cursor of a document just opened.
     opening: Option<Box<opening::Opening>>,
+    tracks: bool,
     /// Being read, or opened only to read.
     pub locked: bool,
     /// The other pane of a split window.
@@ -693,7 +694,7 @@ impl WordView {
         }
     }
     /// The cursor goes to the result it is at, so it stays there once the search is closed.
-    fn select_match(&mut self) {
+    pub fn select_match(&mut self) {
         let Some((i, v)) = self.matches.get(self.which) else { return };
         let (Some(a), Some(b)) = (v.first(), v.last()) else { return };
         let s = (Pos { page_idx: *i, txt: a.0, byte: a.1 }, Pos { page_idx: *i, txt: b.0, byte: b.2 });

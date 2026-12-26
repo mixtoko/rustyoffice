@@ -63,6 +63,14 @@ pub const IN_OUTS: &[(u16, &str, &str, &[Choice])] = &[
     (15, "Espiral", "", &[]),
     (7, "Volar despacio", "", SIDES),
     (28, "Créditos", "", &[]),
+    (19, "Giro básico", "", LINES),
+    (25, "Bumerán", "", &[]),
+    (35, "Molinete", "", &[]),
+    (38, "Caer", "", &[]),
+    (41, "Latigazo", "", &[]),
+    (43, "Giro alrededor del centro", "", &[]),
+    (52, "Curva hacia arriba", "Curva hacia abajo", &[]),
+    (56, "Voltereta", "", &[]),
 ];
 /// Emphasis effects without colours: preset number, name and options (an amount of its own, not
 /// the subtype).
@@ -77,11 +85,13 @@ pub const EMPHASES: &[(u16, &str, &[Choice])] = &[
     (30, "Aclarar", &[]),
     (25, "Desaturar", &[]),
     (21, "Color complementario", &[]),
+    (22, "Color complementario 2", &[]),
+    (23, "Color de contraste", &[]),
     (34, "Ola", &[]),
     (36, "Brillo", &[]),
 ];
 /// Emphasis effects that take a colour.
-pub const COLOURS: &[(u8, &str)] = &[(1, "Color de relleno"), (3, "Color del texto"), (7, "Color de la línea"), (19, "Cambiar de color")];
+pub const COLOURS: &[(u8, &str)] = &[(1, "Color de relleno"), (3, "Color del texto"), (7, "Color de la línea"), (19, "Cambiar de color"), (27, "Pulso de color"), (28, "Crecer con color")];
 /// Straight paths: preset number, name and end in thousandths of the slide.
 pub const LINES_OUT: &[(u16, &str, (i16, i16))] = &[
     (63, "Trayectoria a la derecha", (250, 0)),
@@ -114,6 +124,24 @@ pub const PATHS: &[(u16, &str, &str)] = &[
     (26, "Ocho horizontal", "M 0 0 C 0.04 -0.2 0.125 -0.2 0.125 0 C 0.125 0.2 0.04 0.2 0 0 C -0.04 -0.2 -0.125 -0.2 -0.125 0 C -0.125 0.2 -0.04 0.2 0 0 Z"),
     (22, "Ocho vertical", "M 0 0 C -0.11 0.07 -0.11 0.222 0 0.222 C 0.11 0.222 0.11 0.07 0 0 C -0.11 -0.07 -0.11 -0.222 0 -0.222 C 0.11 -0.222 0.11 -0.07 0 0 Z"),
     (46, "Espiral", "M 0 0 C 0 -0.055 0.05 -0.055 0.05 0 C 0.05 0.11 -0.05 0.11 -0.05 0 C -0.05 -0.166 0.1 -0.166 0.1 0 C 0.1 0.222 -0.1 0.222 -0.1 0 C -0.1 -0.277 0.15 -0.277 0.15 0 E"),
+    (15, "Pentágono", "M 0 0 L 0.119 0.154 L 0.073 0.402 L -0.073 0.402 L -0.119 0.154 L 0 0 Z"),
+    (10, "Octógono", "M 0 0 L 0.096 0 L 0.163 0.12 L 0.163 0.29 L 0.096 0.411 L 0 0.411 L -0.068 0.29 L -0.068 0.12 L 0 0 Z"),
+    (16, "Estrella de 4 puntas", "M 0 0 L 0.035 0.159 L 0.125 0.222 L 0.035 0.285 L 0 0.444 L -0.035 0.285 L -0.125 0.222 L -0.035 0.159 L 0 0 Z"),
+    (11, "Estrella de 6 puntas", "M 0 0 L 0.036 0.111 L 0.108 0.111 L 0.072 0.222 L 0.108 0.333 L 0.036 0.333 L 0 0.444 L -0.036 0.333 L -0.108 0.333 L -0.072 0.222 L -0.108 0.111 L -0.036 0.111 L 0 0 Z"),
+    (17, "Estrella de 8 puntas", "M 0 0 L 0.036 0.066 L 0.088 0.065 L 0.088 0.158 L 0.125 0.222 L 0.088 0.287 L 0.088 0.379 L 0.036 0.378 L 0 0.444 L -0.036 0.378 L -0.088 0.379 L -0.088 0.287 L -0.125 0.222 L -0.088 0.158 L -0.088 0.065 L -0.036 0.066 L 0 0 Z"),
+    (12, "Óvalo", "M 0 0 C 0.065 0 0.125 0.053 0.125 0.111 C 0.125 0.169 0.065 0.222 0 0.222 C -0.065 0.222 -0.125 0.169 -0.125 0.111 C -0.125 0.053 -0.065 0 0 0 Z"),
+    (2, "Triángulo rectángulo", "M 0 0 L 0 0.356 L 0.2 0.356 L 0 0 Z"),
+    (33, "Triángulo invertido", "M 0 0 L -0.125 -0.385 L 0.125 -0.385 L 0 0 Z"),
+    (14, "Paralelogramo", "M 0 0 L 0.2 0 L 0.14 0.249 L -0.06 0.249 L 0 0 Z"),
+    (8, "Trapecio", "M 0 0 L 0.12 0 L 0.18 0.267 L -0.06 0.267 L 0 0 Z"),
+    (6, "Luna creciente", "M 0 0 C -0.039 -0.04 -0.086 -0.04 -0.125 0 C -0.164 0.04 -0.188 0.113 -0.188 0.192 C -0.188 0.272 -0.164 0.345 -0.125 0.385 C -0.086 0.425 -0.039 0.425 0 0.385 C -0.042 0.349 -0.068 0.275 -0.068 0.192 C -0.068 0.11 -0.042 0.035 0 0 Z"),
+    (18, "Lágrima", "M 0 0 C 0 0 0.047 0.093 0.064 0.196 C 0.08 0.298 0.047 0.391 0 0.391 C -0.047 0.391 -0.08 0.298 -0.064 0.196 C -0.047 0.093 0 0 0 0 Z"),
+    (24, "Rizo", "M 0 0 C 0.04 0 0.08 -0.021 0.107 -0.053 C 0.134 -0.086 0.147 -0.128 0.148 -0.16 C 0.149 -0.192 0.137 -0.213 0.125 -0.213 C 0.113 -0.213 0.101 -0.192 0.102 -0.16 C 0.103 -0.128 0.116 -0.086 0.143 -0.053 C 0.17 -0.021 0.21 0 0.25 0 E"),
+    (53, "Muelle", "M 0 0 C 0.029 0 0.055 -0.03 0.061 -0.062 C 0.066 -0.095 0.05 -0.124 0.031 -0.124 C 0.013 -0.124 -0.003 -0.095 0.002 -0.062 C 0.007 -0.03 0.034 0 0.062 0 C 0.091 0 0.118 -0.03 0.123 -0.062 C 0.128 -0.095 0.112 -0.124 0.094 -0.124 C 0.075 -0.124 0.059 -0.095 0.064 -0.062 C 0.07 -0.03 0.096 0 0.125 0 C 0.154 0 0.18 -0.03 0.186 -0.062 C 0.191 -0.095 0.175 -0.124 0.156 -0.124 C 0.138 -0.124 0.122 -0.095 0.127 -0.062 C 0.132 -0.03 0.159 0 0.187 0 C 0.216 0 0.243 -0.03 0.248 -0.062 C 0.253 -0.095 0.237 -0.124 0.219 -0.124 C 0.2 -0.124 0.184 -0.095 0.189 -0.062 C 0.195 -0.03 0.221 0 0.25 0 E"),
+    (60, "Onda que se apaga", "M 0 0 C 0.008 -0.112 0.017 -0.196 0.025 -0.187 C 0.033 -0.179 0.042 -0.085 0.05 0 C 0.058 0.085 0.067 0.146 0.075 0.139 C 0.083 0.131 0.092 0.061 0.1 0 C 0.108 -0.061 0.117 -0.102 0.125 -0.095 C 0.133 -0.088 0.142 -0.039 0.15 0 C 0.158 0.039 0.167 0.063 0.175 0.057 C 0.183 0.052 0.192 0.021 0.2 0 C 0.208 -0.021 0.217 -0.031 0.225 -0.027 C 0.233 -0.022 0.242 -0.008 0.25 0 C 0.258 0.008 0.267 0.008 0.275 0.005 C 0.283 0.003 0.292 0 0.3 0 E"),
+    (45, "Latido", "M 0 0 L 0.08 0 L 0.1 -0.036 L 0.12 0 L 0.135 0.036 L 0.155 -0.196 L 0.175 0.089 L 0.19 0 L 0.27 0 E"),
+    (41, "Botes a la izquierda", "M 0 0 C -0.02 -0.22 -0.07 -0.22 -0.09 0 C -0.105 -0.15 -0.145 -0.15 -0.16 0 C -0.17 -0.09 -0.2 -0.09 -0.21 0 C -0.217 -0.04 -0.243 -0.04 -0.25 0 E"),
+    (34, "Cuadrado invertido", "M 0 0 L 0 -0.356 L 0.2 -0.356 L 0.2 0 L 0 0 Z"),
 ];
 
 /// Name of an effect of the catalogue; `None` for any other.
@@ -214,9 +242,9 @@ pub fn first_choice(e: Effect) -> Effect {
 /// How long a new effect lasts, in milliseconds.
 pub fn default_length(id: u16) -> u32 {
     match id {
-        6 | 8 | 13 | 20 | 21 | 26 | 45 => 2000,
-        7 | 28 => 5000,
-        15 | 30 | 31 | 37 | 42 | 47 | 50 | 55 => 1000,
+        6 | 8 | 13 | 20 | 21 | 26 | 35 | 45 => 2000,
+        7 | 19 | 28 => 5000,
+        15 | 25 | 30 | 31 | 37 | 38 | 42 | 43 | 47 | 50 | 52 | 55 | 56 => 1000,
         _ => 500,
     }
 }
@@ -249,6 +277,8 @@ fn entrance(id: u16, sub: u16) -> Vec<Timed> {
     let fade = || mask("fade");
     let grow = || vec![from_to(W, "0", "#ppt_w"), from_to(H, "0", "#ppt_h")];
     let inout = |n: &str| mask(format!("{n}({})", if sub == 32 { "out" } else { "in" }));
+    // From 0 to 1, what the formula makes of it.
+    let by = |a: &'static str, f: &'static str| (Piece::Keys(a, vec![(0, "0".into()), (1000, "1".into())], f), (0, 1000), (0, 0));
     let line = |n: &str, h: &str, v: &str| mask(format!("{n}({})", if sub == 5 { v } else { h }));
     match id {
         1 => vec![],
@@ -306,6 +336,8 @@ fn entrance(id: u16, sub: u16) -> Vec<Timed> {
             3 => "strips(upRight)",
             _ => "strips(downLeft)",
         })],
+        19 if sub == 5 => vec![by(H, "#ppt_h*sin(2.5*pi*$)"), still(W)],
+        19 => vec![by(W, "#ppt_w*sin(2.5*pi*$)"), still(H)],
         20 => vec![mask("wedge")],
         21 => vec![mask(format!("wheel({})", sub.max(1)))],
         22 => vec![mask(match sub {
@@ -327,6 +359,17 @@ fn entrance(id: u16, sub: u16) -> Vec<Timed> {
             }
             v
         }
+        // It comes edge on from a side, and opens in its place.
+        25 => vec![
+            (Piece::Mask("fade".into()), (0, 1000), (0, 500)),
+            still(H),
+            (from_to(R, "-90", "0").0, (0, 500), (0, 500)),
+            (from_to(W, "#ppt_w", "#ppt_w*.05").0, (0, 500), (0, 500)),
+            (from_to(X, "#ppt_x+.4", "#ppt_x").0, (0, 500), (0, 500)),
+            (from_to(Y, "#ppt_y-.2", "#ppt_y+.1").0, (0, 500), (0, 500)),
+            (from_to(W, "#ppt_w*.05", "#ppt_w").0, (500, 500), (500, 0)),
+            (from_to(Y, "#ppt_y+.1", "#ppt_y").0, (500, 500), (500, 0)),
+        ],
         26 => {
             let mut v = vec![(Piece::Mask("wipe(down)".into()), (0, 290), (0, 0)), (from_to(X, "#ppt_x-0.25", "#ppt_x").0, (0, 911), (0, 0))];
             // Falls, and then three bounces, each a third as high.
@@ -349,6 +392,30 @@ fn entrance(id: u16, sub: u16) -> Vec<Timed> {
             v.extend([from_to(R, "90", "0"), fade()]);
             v
         }
+        35 => {
+            let mut v = grow();
+            v.extend([from_to(R, "720", "0"), fade()]);
+            v
+        }
+        // It falls on a corner, bounces to the other one and lies down.
+        38 => vec![
+            (from_to(R, "-45", "-45").0, (0, 455), (0, 0)),
+            (from_to(Y, "#ppt_y-1", "#ppt_y-(0.354*#ppt_w-0.172*#ppt_h)").0, (0, 455), (0, 0)),
+            (Piece::Keys(R, vec![(0, "-45".into()), (699, "45".into()), (1000, "0".into())], ""), (455, 455), (0, 0)),
+            (by(Y, "#ppt_y-(0.354*#ppt_w-0.172*#ppt_h)-sin(pi*$)*#ppt_h/2").0, (455, 400), (0, 0)),
+            (from_to(Y, "#ppt_y-(0.354*#ppt_w-0.172*#ppt_h)", "#ppt_y").0, (855, 145), (0, 0)),
+        ],
+        41 => {
+            let past = |a: &'static str, from: &str, over: &str| (Piece::Keys(a, vec![(0, from.into()), (500, over.into()), (1000, format!("#{a}"))], ""), (0, 1000), (0, 0));
+            vec![past(X, "#ppt_x", "#ppt_x+.1"), still(Y), past(W, "#ppt_w/10", "#ppt_w+.01"), past(H, "#ppt_h/10", "#ppt_h+.01"), fade()]
+        }
+        // Half a turn around a point under it.
+        43 => vec![
+            (Piece::Mask("fade".into()), (0, 100), (0, 0)),
+            (from_to(Y, "#ppt_y+0.31", "#ppt_y+0.31").0, (0, 400), (0, 0)),
+            (by(X, "#ppt_x+0.155*sin(pi*$)").0, (400, 600), (0, 500)),
+            (by(Y, "#ppt_y+0.155*(1+cos(pi*$))").0, (400, 600), (0, 500)),
+        ],
         37 => vec![fade(), still(X), (from_to(Y, "#ppt_y+1", "#ppt_y-0.03").0, (0, 900), (0, 1000)), (from_to(Y, "#ppt_y-0.03", "#ppt_y").0, (900, 100), (1000, 0))],
         42 => vec![fade(), still(X), from_to(Y, "#ppt_y+0.1", "#ppt_y")],
         45 => vec![fade(), (Piece::Keys(W, vec![(0, "0".into()), (1000, "1".into())], "#ppt_w*sin(2.5*pi*$)"), (0, 1000), (0, 0)), still(H)],
@@ -359,6 +426,14 @@ fn entrance(id: u16, sub: u16) -> Vec<Timed> {
             v
         }
         50 => vec![from_to(W, "#ppt_w+.3", "#ppt_w"), still(H), fade()],
+        52 => vec![
+            fade(),
+            (from_to(W, "#ppt_w*2.5", "#ppt_w").0, (0, 1000), (0, 500)),
+            (from_to(H, "#ppt_h*2.5", "#ppt_h").0, (0, 1000), (0, 500)),
+            (by(X, "#ppt_x+(1-$)*(1.7*$-0.46)").0, (0, 1000), (0, 500)),
+            (by(Y, "#ppt_y+0.93*(1-$)*(1-$)").0, (0, 1000), (0, 500)),
+        ],
+        56 => vec![by(W, "#ppt_w*cos(2*pi*$)"), by(X, "#ppt_x+sin(pi*$)*#ppt_w/2"), from_to(Y, "0-#ppt_h/2", "#ppt_y"), from_to(R, "0", "360")],
         53 => {
             let mut v = grow();
             v.push(fade());
@@ -432,6 +507,8 @@ pub(crate) fn behaviours(p: &str, tgt: &str, e: Effect, output: bool, next: &mut
         Effect::Emphasis(30, _) => hsl(ids(), 0, 12_549, 25_098),
         Effect::Emphasis(25, _) => hsl(ids(), 0, -70_196, 0),
         Effect::Emphasis(21, _) => hsl(ids(), 7_200_000, 0, 0),
+        Effect::Emphasis(22, _) => hsl(ids(), -7_200_000, 0, 0),
+        Effect::Emphasis(23, _) => hsl(ids(), 10_800_000, 0, 0),
         Effect::Emphasis(32, _) => {
             let (i, j) = (ids(), ids());
             [turn(i[0], 2, 100, 0), turn(i[1], -4, 200, 200), turn(i[2], 4, 200, 400), turn(i[3], -4, 200, 600), turn(j[0], 2, 200, 800)].concat()
@@ -449,7 +526,11 @@ pub(crate) fn behaviours(p: &str, tgt: &str, e: Effect, output: bool, next: &mut
         Effect::Color(id, rgb) => {
             let i = ids();
             let c = |id: u32, a: &str| format!("<{p}:animClr clrSpc=\"rgb\" dir=\"cw\"><{p}:cBhvr><{p}:cTn id=\"{id}\" dur=\"2000\" fill=\"hold\"/>{tgt}{}</{p}:cBhvr><{p}:to><a:srgbClr xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" val=\"{:06X}\"/></{p}:to></{p}:animClr>", attr(a), rgb & 0xFFFFFF);
+            // There and back, or in less time.
+            let faster = |s: String, dur: &str| s.replace("dur=\"2000\"", dur);
             match id {
+                27 => faster(c(i[0], "style.color") + &c(i[1], "fillcolor") + &set(i[2], "fill.type", "solid", "2000", None), "dur=\"250\" autoRev=\"1\""),
+                28 => faster(c(i[0], "style.color") + &c(i[1], "fillcolor") + &set(i[2], "fill.type", "solid", "2000", None), "dur=\"500\"") + &scale(i[3], 150_000, 150_000, 500, false),
                 3 => c(i[0], "style.color"),
                 7 => c(i[0], "stroke.color") + &set(i[1], "stroke.on", "true", "2000", None),
                 19 => c(i[0], "style.color") + &c(i[1], "fillcolor") + &set(i[2], "fill.type", "solid", "2000", None),
@@ -471,7 +552,7 @@ pub(crate) fn numbers(e: Effect, output: bool) -> (u16, &'static str, u16) {
         Effect::Pulse => (26, "emph", 0),
         Effect::Rotate => (8, "emph", 0),
         Effect::Emphasis(id, _) => (id, "emph", 0),
-        Effect::Color(id, _) => (id as u16, "emph", if id == 19 { 0 } else { 2 }),
+        Effect::Color(id, _) => (id as u16, "emph", if matches!(id, 19 | 27 | 28) { 0 } else { 2 }),
         Effect::MotionPath(x, y) => (LINES_OUT.iter().find(|l| (x.signum(), y.signum()) == (l.2 .0.signum(), l.2 .1.signum())).map_or(0, |l| l.0), "path", 0),
         Effect::Path(id) => (id, "path", 0),
         _ => (0, "entr", 0),

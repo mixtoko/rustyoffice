@@ -37,6 +37,12 @@ Abre un Word, un Excel o un PowerPoint	Abra un Word, un Excel ou un PowerPoint
 Abre {}	Abra {}
 Abrir archivo	Abrir ficheiro
 No hay documentos recientes	Non hai documentos recentes
+el archivo está cortado: falta el final, y aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	o ficheiro está cortado: falta o final, e aquí está o que se puido ler. O orixinal non se cambia: gárdao con outro nome
+No se ha guardado: el original está cortado y no se cambia, por si se le puede sacar algo más. Elige otro nombre	Non se gardou: o orixinal está cortado e non se cambia, por se se pode recuperar algo máis. Escolle outro nome
+Vaciar la lista	Baleirar a lista
+El archivo está cortado y falta el final. Se guarda con otro nombre: el original no se cambia	O ficheiro está cortado e falta o final. Gárdase con outro nome: o orixinal non se cambia
+El archivo está cortado: le falta el final.	O ficheiro está cortado: fáltalle o final.
+¿Quitar todos menos los fijados?	Quitar todos agás os fixados?
 Nuevo documento	Novo documento
 Nuevo libro	Novo libro
 Pulsa Ctrl+O o arrastra aquí tus archivos	Prema Ctrl+O ou arrastre aquí os seus ficheiros
@@ -187,7 +193,6 @@ Tamaño real	Tamaño real
 Tipo de letra	Tipo de letra
 Todos los bordes	Todos os bordos
 Vertical	Vertical
-{} filas × {} columnas	{} filas × {} columnas
 las páginas empiezan en 1	as páxinas comezan en 1
 no hay páginas	non hai páxinas
 Aceptar	Aceptar
@@ -1661,7 +1666,6 @@ no termina en	non remata por
 o bien	ou ben
 y además	e ademais
 Filtro estándar…	Filtro estándar…
-Impresión de la hoja…	Impresión da folla…
 Ajustar a páginas	Axustar a páxinas
 Columnas que se repiten	Columnas que se repiten
 Escala	Escala
@@ -2525,8 +2529,10 @@ Viñeta	Viñeta
 I, II, III…	I, II, III…
 i, ii, iii…	i, ii, iii…
 Atajos de teclado	Atallos de teclado
+¿Usar también los atajos de teclado de Microsoft Office?	Usar tamén os atallos de teclado de Microsoft Office?
+Por ejemplo, F12 guarda con otro nombre y Ctrl+F12 abre un archivo. Se cambian cuando quieras en Preferencias.	Por exemplo, F12 garda con outro nome e Ctrl+F12 abre un ficheiro. Cámbianse cando queiras en Preferencias.
+Usarlos	Usalos
 Atajos de teclado…	Atallos de teclado…
-Los atajos de teclado de LibreOffice	Os atallos de teclado de LibreOffice
 Abrir los menús	Abrir os menús
 Buscar siguiente	Buscar seguinte
 Cambiar mayúsculas y minúsculas	Cambiar maiúsculas e minúsculas
@@ -4542,7 +4548,6 @@ parada	parada
 Raya ______	Raia ______
 {} copias	{} copias
 {} combinado.pdf	{} combinado.pdf
-{} registros, {} elegidos	{} rexistros, {} escollidos
 ele	ele
 grado	grao
 euro	euro
@@ -4632,7 +4637,6 @@ Cifras enteras como mínimo	Cifras enteiras como mínimo
 Contable	Contable
 Contable doble	Contable dobre
 Ft	Ft
-Los que ya usa el libro	Os que xa usa o libro
 Muy fino	Moi fino
 Raya y dos puntos	Raia e dous puntos
 Rayas gruesas	Raias grosas
@@ -4669,6 +4673,15 @@ No se ha guardado: elige otra vez la contraseña	Non se gardou: escolla outra ve
 Imprimir los comentarios al final	Imprimir os comentarios ao final
 RustyOffice tiene abierto este archivo ({})	RustyOffice ten aberto este ficheiro ({})
 RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	RustyOffice ten aberto este ficheiro ({}): mentres tanto non se garda automaticamente
+Microsoft Office tiene abierto este archivo ({})	Microsoft Office ten aberto este ficheiro ({})
+Microsoft Office tiene abierto este archivo ({}): mientras tanto no se guarda solo	Microsoft Office ten aberto este ficheiro ({}): mentres tanto non se garda automaticamente
+Escribe para buscar	Escribe para buscar
+Fijar en la lista	Fixar na lista
+Ningún documento reciente se llama así	Ningún documento recente se chama así
+Varias a la vez	Varias á vez
+Abrir la carpeta que lo contiene	Abrir o cartafol que o contén
+Cerrar las demás	Pechar as demais
+Copiar la ruta	Copiar a ruta
 Guardar como imagen…	Gardar como imaxe…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Hai formatos condicionais ou validacións en demasiados anacos: non foron coas celas.
 {} con fórmula	{} con fórmula
@@ -5082,7 +5095,6 @@ Añadido a cada línea	Engadido a cada liña
 En francés, espacios de no separación ante : ; ! ? y en « »	En francés, espazos de non separación ante : ; ! ? e en « »
 1 celda rellena. Con Ctrl+Z se quita	1 cela enchida. Con Ctrl+Z quítase
 {} celdas rellenas. Con Ctrl+Z se quitan	{} celas enchidas. Con Ctrl+Z quítanse
-{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} celas enchidas; {} quedan baleiras porque lles falta o que piden os exemplos
 Aquí se ve su valor desde cualquier hoja	Aquí vese o seu valor desde calquera folla
 Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Cada liña é a fórmula cunha parte máis xa calculada. Escolle unha para ver cal.
 Celdas vigiladas	Celas vixiadas
@@ -5481,7 +5493,6 @@ Traer datos de {}	Traer datos de {}
 Traer datos de HTML o XML	Traer datos de HTML ou XML
 Traer datos de HTML o XML…	Traer datos de HTML ou XML…
 Ya se está leyendo otro archivo	Xa se está lendo outro ficheiro
-{}: {} filas y {} columnas	{}: {} filas e {} columnas
 ¿Sobrescribir las celdas que hay al lado?	Sobrescribir as celas que hai ao lado?
 ¿Sobrescribir las celdas que ya están escritas?	Sobrescribir as celas que xa están escritas?
 Se tarda demasiado en leer todos los archivos	Tárdase demasiado en ler todos os ficheiros
@@ -5490,9 +5501,6 @@ Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	As o
 Se cambia cuando quieras en el menú Ver.	Cámbiase cando queiras no menú Ver.
 Usar la cinta	Usar a cinta
 Seguir con los menús	Seguir cos menús
-¿Cambiar también los atajos de teclado?	Cambiar tamén os atallos de teclado?
-Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Agora son os do LibreOffice. Os que adoitan ir cunha cinta son Ctrl+G ou Ctrl+S para gardar, Ctrl+N para a negra e Ctrl+K para a cursiva.
-Cambiarlos	Cambialos
 Dejar los que hay	Deixar os que hai
 Signos de énfasis	Signos de énfase
 Punto debajo	Punto debaixo
@@ -5972,6 +5980,30 @@ Quitar la repetida	Quitar a repetida
 Corregir siempre ▸	Corrixir sempre ▸
 Cambiar todo	Cambiar todo
 {} palabras cambiadas	Palabras cambiadas: {}
+{}, 1 carácter	{}, 1 carácter
+[1 forma]	[1 forma]
+1 forma	1 forma
+1 palabra cambiada	Palabras cambiadas: 1
+1 cambio sigue sin rechazar: {}	1 cambio segue sen rexeitar: {}
+Celdas rellenas: {}. Se quedan vacías porque les falta lo que piden los ejemplos: {}	Celas enchidas: {}. Quedan baleiras porque lles falta o que piden os exemplos: {}
+Grabación guardada en 1 diapositiva	Gravación gardada en 1 diapositiva
+Grabación guardada en 1 diapositiva, pero no en estas: {} ({})	Gravación gardada en 1 diapositiva, pero non nestas: {} ({})
+Grabación borrada de 1 diapositiva	Gravación borrada de 1 diapositiva
+Tiempos guardados en 1 diapositiva	Tempos gardados en 1 diapositiva
+1 celda con datos en esta	1 cela con datos nesta
+Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Inserido; aquí non se ve 1 elemento do SVG (textos, imaxes…), que se conserva no ficheiro
+Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar	Inserido; 1 elemento do SVG (textos, imaxes…) non se puido importar
+1 fila cumple las condiciones	1 fila cumpre as condicións
+1 fila cumple los criterios	1 fila cumpre os criterios
+PDF de 1 página guardado en {}	PDF de 1 páxina gardado en {}
+Registros: {}, elegidos: {}	Rexistros: {}, escollidos: {}
+Exportado el vídeo {}, sin la voz de 1 diapositiva: no se ha podido leer	Exportado o vídeo {}, sen a voz de 1 diapositiva: non se puido ler
+Y 1 firma más	E 1 sinatura máis
+Y 1 firma más que no se comprueba	E 1 sinatura máis que non se comproba
+Exportada 1 diapositiva junto a {}	Exportada 1 diapositiva a carón de {}
+Exportada 1 página junto a {}	Exportada 1 páxina a carón de {}
+Marcado en 1 párrafo	Marcado en 1 parágrafo
+1 archivo no se ha podido leer	1 ficheiro non se puido ler
 Palabra repetida:	Palabra repetida:
 Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Gardado, pero agora non se corrixe ao escribir: está desactivado nas opcións de autocorrección
 Desde ahora, «{}» se corrige a «{}» al escribir	Desde agora, «{}» corríxese a «{}» ao escribir
@@ -6014,3 +6046,181 @@ Siguiente zona editable	Seguinte zona editable
 Documento protegido: solo se puede cambiar lo que está marcado	Documento protexido: só se pode cambiar o que está marcado
 No hay ninguna zona editable: las hay en documentos protegidos que las marcan	Non hai ningunha zona editable: hainas en documentos protexidos que as marcan
 Ese archivo es este mismo documento	Ese ficheiro é este mesmo documento
+Alinear el texto en vertical	Aliñar o texto en vertical
+Alinear en el centro	Aliñar no medio
+Bordes interiores	Bordos interiores
+Color de resaltado del texto	Cor de realce do texto
+Columnas de texto	Columnas de texto
+Consola del presentador	Consola do presentador
+Duración	Duración
+Elige una forma con animación	Escolle unha forma con animación
+Esta transición no tiene opciones	Esta transición non ten opcións
+Monitores	Monitores
+Mover antes	Mover antes
+Mover después	Mover despois
+No pasa sola	Non pasa soa
+Opciones de efectos	Opcións de efectos
+Pasar sola	Pasar soa
+Reproducir la narración	Reproducir a narración
+Restablecer	Restablecer
+Restablecer la diapositiva	Restablecer a diapositiva
+Rosa	Rosa
+Seleccionar columna	Seleccionar columna
+Seleccionar fila	Seleccionar fila
+Seleccionar tabla	Seleccionar táboa
+Sin resaltado	Sen realce
+Sonido…	Son…
+Turquesa	Turquesa
+Usar los tiempos	Usar os tempos
+Insertar una tabla	Inserir unha táboa
+Insertar un gráfico	Inserir unha gráfica
+Insertar un diagrama	Inserir un diagrama
+Insertar una imagen	Inserir unha imaxe
+Estilos de imagen	Estilos de imaxe
+Borde de la imagen	Bordo da imaxe
+Sombra y efectos	Sombra e efectos
+Relleno claro	Recheo claro
+Borde blanco	Bordo branco
+Degradado con sombra	Degradado con sombra
+Marco blanco	Marco branco
+Rectángulo con sombra	Rectángulo con sombra
+Marco negro	Marco negro
+Marco negro grueso	Marco negro groso
+Redondeado con sombra	Redondeado con sombra
+Redondeado con reflejo	Redondeado con reflexo
+Elipse con marco	Elipse con marco
+Elipse de bordes suaves	Elipse de bordos suaves
+Dibujar a mano	Debuxar á man
+Color del lápiz	Cor do lapis
+Arrastra sobre el texto para resaltarlo, o en cualquier otro sitio. Esc lo deja	Arrastra sobre o texto para resaltalo, ou en calquera outro sitio. Esc déixao
+Arrastra para dibujar. Esc lo deja	Arrastra para debuxar. Esc déixao
+Reemplazar fuente…	Substituír o tipo de letra…
+Reemplazar fuente	Substituír o tipo de letra
+Cambia en todas las páginas, y también en sus patrones y en el tema.	Cambia en todas as páxinas, e tamén nos seus patróns e no tema.
+No hay ninguna fuente que cambiar	Non hai ningún tipo de letra que cambiar
+Elige una fuente distinta	Escolla un tipo de letra distinto
+Sitios cambiados: {}	Sitios cambiados: {}
+Alinear con la diapositiva	Aliñar coa diapositiva
+Alinear con la página	Aliñar coa páxina
+Alinear entre sí	Aliñar entre si
+Cronología	Cronoloxía
+Matriz	Matriz
+diagrama::Venn	Venn
+diagrama::Embudo	Funil
+Diagrama de cronología	Diagrama de cronoloxía
+Diagrama de matriz	Diagrama de matriz
+Diagrama de Venn	Diagrama de Venn
+Diagrama de embudo	Diagrama de funil
+Estilo millares	Estilo de miles
+Más formatos de número…	Máis formatos de número…
+Al combinarlas queda una sola celda en cada fila.	Ao combinalas queda unha soa cela en cada fila.
+Borde exterior grueso	Bordo exterior groso
+Borde inferior doble	Bordo inferior dobre
+Borde superior e inferior	Bordo superior e inferior
+No hay celdas combinadas en la selección	Non hai celas combinadas na selección
+No hay hipervínculos en la selección	Non hai hiperligazóns na selección
+Borrar el filtro de esta columna	Borrar o filtro desta columna
+Borrar el filtro de «{}»	Borrar o filtro de «{}»
+Filtros de texto	Filtros de texto
+Antes de…	Antes de…
+Contiene…	Contén…
+Después de…	Despois de…
+Empieza por…	Comeza por…
+Es igual a…	É igual a…
+Los mayores…	Os maiores…
+Mayor o igual que…	Maior ou igual que…
+Menor o igual que…	Menor ou igual que…
+No contiene…	Non contén…
+No es igual a…	Non é igual a…
+Termina en…	Remata en…
+Copia antes unas celdas de este libro	Copia antes unhas celas deste libro
+Pegar vínculo	Pegar ligazón
+Borrar comentarios y notas	Borrar comentarios e notas
+Borrar todo	Borrar todo
+Combinar cada fila	Combinar cada fila
+Combinar sin centrar	Combinar sen centrar
+Girar el texto hacia abajo	Xirar o texto cara abaixo
+Girar el texto hacia arriba	Xirar o texto cara arriba
+Inclinado hacia abajo	Inclinado cara abaixo
+Letras una debajo de otra	Texto vertical
+Orientación del texto	Orientación do texto
+Pegar solo	Pegar só
+Quitar hipervínculos	Quitar hiperligazóns
+Texto horizontal	Texto horizontal
+Avanzadas	Avanzadas
+Borrar el filtro	Borrar o filtro
+Volver a aplicar	Volver aplicar
+Científico  1,23E+03	Científico  1,23E+03
+Fracción  1/2	Fracción  1/2
+Añadir una parte	Engadir unha parte
+Partes de la entrada	Partes da entrada
+Cada entrada	Cada entrada
+Cada entrada necesita al menos el texto, el número o la página	Cada entrada precisa polo menos o texto, o número ou a páxina
+El marcador «{}»	O marcador «{}»
+Nivel que se cambia	Nivel que se cambia
+No se entiende «{}». Entre llaves van solo: {}	Non se entende «{}». Entre chaves van só: {}
+Otro nuevo, donde está el cursor	Outro novo, onde está o cursor
+Qué recorre	Que percorre
+Solo el capítulo en que está	Só o capítulo en que está
+entrada::número	número
+entrada::texto	texto
+tabulación	tabulación
+página	páxina
+Giro básico	Xiro básico
+Bumerán	Búmerang
+Molinete	Muíño de vento
+Caer	Caer
+Latigazo	Lategazo
+Giro alrededor del centro	Xiro arredor do centro
+Curva hacia abajo	Curva cara abaixo
+Voltereta	Pinchacarneiro
+Color complementario 2	Cor complementaria 2
+Color de contraste	Cor de contraste
+Pulso de color	Pulso de cor
+Crecer con color	Medrar con cor
+Óvalo	Óvalo
+Triángulo invertido	Triángulo invertido
+Cuadrado invertido	Cadrado invertido
+Luna creciente	Lúa crecente
+Rizo	Rizo
+Muelle	Resorte
+Onda que se apaga	Onda que se apaga
+Latido	Latexo
+Botes a la izquierda	Botes á esquerda
+Patrón de documentos…	Principal de documentos…
+Patrón de documentos	Principal de documentos
+Lo mismo que en las páginas de notas	O mesmo que nas páxinas de notas
+Se ve al imprimir varias diapositivas en cada hoja.	Vese ao imprimir varias diapositivas en cada folla.
+Salto de sección continuo	Salto de sección continuo
+Salto de sección en página par	Salto de sección en páxina par
+Salto de sección en página impar	Salto de sección en páxina impar
+Encabezado de la primera página	Cabeceira da primeira páxina
+Pie de la primera página	Pé da primeira páxina
+Encabezado de las páginas pares	Cabeceira das páxinas pares
+Pie de las páginas pares	Pé das páxinas pares
+Entra primero en el encabezado o en el pie, con un doble clic	Entra primeiro na cabeceira ou no pé, cun dobre clic
+Es la primera sección: no hay ninguna anterior	É a primeira sección: non hai ningunha anterior
+igual que la anterior	igual que a anterior
+sección {}	sección {}
+Vincular a la sección anterior	Vincular á sección anterior
+Opciones de interlineado…	Opcións de interliñado…
+Estimado/a {}:	Estimado/a {}:
+Las columnas de los datos no dicen cuál es cada una: pon los campos de uno en uno	As columnas dos datos non din cal é cada unha: pon os campos dun en un
+Bloque de direcciones	Bloque de enderezos
+Línea de saludo	Liña de saúdo
+Márgenes moderados (1,9 cm a los lados)	Marxes moderadas (1,9 cm aos lados)
+Modificar el estilo…	Modificar o estilo…
+Todos los estilos	Todos os estilos
+Salto de sección en página siguiente	Salto de sección na páxina seguinte
+Número de columnas	Número de columnas
+Número de filas	Número de filas
+Formato de los números de página	Formato dos números de páxina
+Formato de los números de página…	Formato dos números de páxina…
+Convertir textos en números	Converter textos en números
+No hay textos que digan un número en la selección	Ningún texto da selección é un número
+1 texto convertido en número	1 texto convertido en número
+{} textos convertidos en números	{} textos convertidos en números
+El libro no tiene comentarios	O libro non ten comentarios
+Todos los comentarios	Todos os comentarios
+Imprimir títulos y cuadrícula…	Imprimir títulos e grade…
+Los que usa el libro y los más usados	Os do libro e os máis usados

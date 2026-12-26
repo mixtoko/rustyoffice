@@ -13,7 +13,7 @@ const ALONE: u8 = 14;
 const AFTER: u8 = 15;
 const CLICK: u8 = 16;
 const LOOP: u8 = 17;
-const SPOKES: [(u8, &str); 5] = [(1, "1 radio"), (2, "2 radios"), (3, "3 radios"), (4, "4 radios"), (8, "8 radios")];
+pub(super) const SPOKES: [(u8, &str); 5] = [(1, "1 radio"), (2, "2 radios"), (3, "3 radios"), (4, "4 radios"), (8, "8 radios")];
 /// Longest transition, in seconds.
 const MAX: f64 = 60.;
 
@@ -143,26 +143,28 @@ impl Content for TransitionOptions {
         let (sound, all, click, loops) = (self.sound.change(), self.all, self.click, self.loops);
         app.with_slides(|v, _| {
             let i = v.current;
-            let now = v.transition(i);
+            let slides = v.picked();
             // Without one there is no length to compare.
-            let changed = now != t && !(now.kind == Kind::Nothing && t.kind == Kind::Nothing);
+            let changed: Vec<usize> = slides.iter().copied().filter(|i| {
+                let now = v.transition(*i);
+                now != t && !(now.kind == Kind::Nothing && t.kind == Kind::Nothing)
+            }).collect();
             v.editor.as_mut().ok_or("no se puede editar")?.group(|e| {
                 // A transition that is not known stays as it is if nothing else was chosen.
-                if changed {
-                    e.set_transition(i, t)?;
-                }
+                changed.iter().try_for_each(|i| e.set_transition(*i, t))?;
                 let new = sound.is_some();
                 if let Some(s) = sound {
-                    e.set_transition_sound(&[i], s)?;
+                    e.set_transition_sound(&slides, s)?;
                 }
                 if new || loops[0] != loops[1] {
-                    e.set_transition_sound_loops(&[i], loops[0])?;
+                    e.set_transition_sound_loops(&slides, loops[0])?;
                 }
+                let on = if all { (0..e.num()).collect() } else { slides };
                 if timed || all {
-                    e.set_advance(&if all { (0..e.num()).collect() } else { vec![i] }, after)?;
+                    e.set_advance(&on, after)?;
                 }
                 if click[0] != click[1] || all {
-                    e.set_by_click(&if all { (0..e.num()).collect() } else { vec![i] }, click[0])?;
+                    e.set_by_click(&on, click[0])?;
                 }
                 if all { e.transition_to_all(i) } else { Ok(()) }
             })
