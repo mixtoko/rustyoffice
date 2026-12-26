@@ -15,6 +15,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **A workbook named .xls that is a web page inside**, as many programs and banks give theirs, opens in RustyCalc with its numbers, colors, borders and widths; it is saved as another kind of file.
 - **RustyWriter: a web page is pasted with all of its look if "Keep source formatting" is chosen**: fonts, sizes, colors and alignment. Pasted as usual it keeps the emphasis and takes the letters of
   the document, as in Word.
+- RustyImpress and RustyDraw do the same with the text of a web page, also when there is a table among it, whose rows become lines with tabs.
+  Such a page was pasted without any format, and there was nothing to choose.
 - RustyWriter: Page Number, in the ribbon, has Top of Page, Bottom of Page and Current Position. Clicked from the text it goes to the footer; it was put in the middle of the text.
 - RustyCalc: Lock Cell, beside Protect Sheet, says which cells can be written once the sheet is protected.
 - **RustyImpress: the empty placeholders have their buttons**, as in PowerPoint: a table, a chart, a diagram, a picture or a video, which takes the place of the placeholder.
@@ -120,6 +122,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Alt+Q opens Find a Command with the ribbon or with the shortcuts of Office. What was typed next went into the document.
 - **What is copied from Excel or from a web page whose look is in the rules of a style sheet comes with it** in the four programs: bold, colors, fills, borders, alignment, fonts and widths.
   A web page is opened with it too, and it is saved with it.
+- A web page made by Excel shows no code above its tables when it is opened, and the widths of its columns are still in the file when it is saved.
 - RustyWriter: a hanging indent on a paragraph without indent went out of the margin. As in Word, it is counted from where the first line starts.
 - RustyWriter: "Link to Previous Section" closed the footer if the section before had none, and what was put next went to the text. The button is now seen pressed while it is linked.
 - **RustyCalc: a column widens for what the program writes in it**: today's date, the totals of Subtotals, the computed column of a table… They were seen as `########`. A width given by hand stays as it is, as in Excel, and is known when
