@@ -92,6 +92,74 @@ fn paint_letters(a: &mut Tree, r: &mut Elem, l: &Look, pre: &str) {
     fix(TextFormat::Overline(g.overline));
 }
 
+/// The look of a shape, or only that of its text at `at` (body and place).
+pub(super) fn look_of(s: &Elem, at: Option<(u32, BodyPos)>, shape: bool) -> Look {
+    let mut l = Look::default();
+    if shape && matches!(s.local(), "sp" | "cxnSp" | "pic") {
+        l.shape = true;
+        l.parts = s.child("spPr").into_iter().flat_map(|p| p.elems()).filter(|e| LOOK_PARTS.contains(&e.local())).cloned().collect();
+        l.style = s.child("style").cloned();
+    }
+    let (body, pos) = at.unwrap_or_default();
+    let body = if body == 0 { s.child("txBody") } else { s.find(body) };
+    l.rpr = body.and_then(|b| text_edit::letters_at(b, pos)).cloned();
+    l
+}
+impl Look {
+    /// Without the alignment and the spacing of the paragraphs.
+    pub(super) fn without_lines(&self) -> Look {
+        Look { para: None, ..self.clone() }
+    }
+}
+/// Puts a look on a shape.
+pub(super) fn wear(a: &mut Tree, s: &mut Elem, l: &Look, pa: &str) {
+    let line = s.is("cxnSp");
+    if l.shape && matches!(s.local(), "sp" | "cxnSp" | "pic") {
+        let pic = s.is("pic");
+        if let Some(sp) = s.child_mut("spPr") {
+            for k in LOOK_PARTS.iter().filter(|k| !(line || pic) || matches!(**k, "ln" | "effectLst" | "effectDag")) {
+                // The ends of a line are its own.
+                if *k == "ln" && line && !l.parts.iter().any(|p| p.is("ln")) {
+                    continue;
+                }
+                sp.remove(k);
+            }
+            // Its picture goes too: a shape has a single fill.
+            if !line && !pic {
+                sp.remove("blipFill");
+            }
+            for p in &l.parts {
+                if (line || pic) && !matches!(p.local(), "ln" | "effectLst" | "effectDag") {
+                    continue;
+                }
+                let p = a.copy(p);
+                insert(sp, p, SPPR_ORDER);
+            }
+        }
+        if let Some(st) = &l.style {
+            s.remove("style");
+            let mut st = a.copy(st);
+            st.name = if s.prefix().is_empty() { "style".into() } else { format!("{}:style", s.prefix()).into() };
+            insert(s, st, SP_ORDER);
+        } else if s.child("style").is_some() && !pic {
+            // Without a style, what it did not say would come out as before.
+            let missing: Vec<&str> = [("ln", "ln"), ("solidFill", "noFill")].iter().filter(|(k, _)| if *k == "ln" { !l.parts.iter().any(|p| p.is("ln")) } else { !l.parts.iter().any(|p| p.local().ends_with("Fill")) }).map(|m| m.1).collect();
+            s.remove("style");
+            if let Some(sp) = s.child_mut("spPr") {
+                for m in missing.into_iter().filter(|m| !(line && *m == "noFill")) {
+                    let n = if m == "ln" { a.from_text(&format!("<{pa}:ln><{pa}:noFill/></{pa}:ln>")) } else { a.new(&format!("{pa}:noFill")) };
+                    insert(sp, n, SPPR_ORDER);
+                }
+            }
+        }
+    }
+    if let Some(mut tx) = s.child("txBody").cloned() {
+        let end = BodyPos { p: text_edit::para_count(&tx).saturating_sub(1), i: usize::MAX };
+        Editor::paint_text(a, &mut tx, BodyPos::default(), end, l, pa, true);
+        *s.child_mut("txBody").expect("txBody") = tx;
+    }
+}
+
 /// How far a pasted shape goes from an identical one, in EMU: 12 pt.
 const ASIDE: i64 = 152_400;
 
@@ -219,18 +287,9 @@ impl Editor {
     pub fn pick_look(&mut self, i: usize, id: u32, at: Option<(u32, BodyPos)>, letter: Option<GlyphInfo>, para: Option<ParaInfo>) -> R<Look> {
         let mut s = self.xml(i)?.0.clone();
         let mut f = Self::shape_mut(&mut s, id)?.clone();
-        let mut l = Look { letter, para, ..Default::default() };
         let mut v = sites_mut(&mut f);
         let s = v.first_mut().ok_or("la forma ya no está")?;
-        if at.is_none() && matches!(s.local(), "sp" | "cxnSp" | "pic") {
-            l.shape = true;
-            l.parts = s.child("spPr").into_iter().flat_map(|p| p.elems()).filter(|e| LOOK_PARTS.contains(&e.local())).cloned().collect();
-            l.style = s.child("style").cloned();
-        }
-        let (body, pos) = at.unwrap_or_default();
-        let body = if body == 0 { s.child("txBody") } else { s.find(body) };
-        l.rpr = body.and_then(|b| text_edit::letters_at(b, pos)).cloned();
-        Ok(l)
+        Ok(Look { letter, para, ..look_of(s, at, at.is_none()) })
     }
     /// Puts a look on whole shapes. What a shape cannot take (the fill of a line) is left out.
     pub fn put_look(&mut self, i: usize, ids: &[u32], l: &Look) -> R<()> {
@@ -240,51 +299,7 @@ impl Editor {
             for id in ids {
                 let mut f = Self::shape_mut(&mut x.0, *id)?.clone();
                 for s in sites_mut(&mut f) {
-                    let line = s.is("cxnSp");
-                    if l.shape && matches!(s.local(), "sp" | "cxnSp" | "pic") {
-                        let pic = s.is("pic");
-                        if let Some(sp) = s.child_mut("spPr") {
-                            for k in LOOK_PARTS.iter().filter(|k| !(line || pic) || matches!(**k, "ln" | "effectLst" | "effectDag")) {
-                                // The ends of a line are its own.
-                                if *k == "ln" && line && !l.parts.iter().any(|p| p.is("ln")) {
-                                    continue;
-                                }
-                                sp.remove(k);
-                            }
-                            // Its picture goes too: a shape has a single fill.
-                            if !line && !pic {
-                                sp.remove("blipFill");
-                            }
-                            for p in &l.parts {
-                                if (line || pic) && !matches!(p.local(), "ln" | "effectLst" | "effectDag") {
-                                    continue;
-                                }
-                                let p = x.0.copy(p);
-                                insert(sp, p, SPPR_ORDER);
-                            }
-                        }
-                        if let Some(st) = &l.style {
-                            s.remove("style");
-                            let mut st = x.0.copy(st);
-                            st.name = if s.prefix().is_empty() { "style".into() } else { format!("{}:style", s.prefix()).into() };
-                            insert(s, st, SP_ORDER);
-                        } else if s.child("style").is_some() && !pic {
-                            // Without a style, what it did not say would come out as before.
-                            let missing: Vec<&str> = [("ln", "ln"), ("solidFill", "noFill")].iter().filter(|(k, _)| if *k == "ln" { !l.parts.iter().any(|p| p.is("ln")) } else { !l.parts.iter().any(|p| p.local().ends_with("Fill")) }).map(|m| m.1).collect();
-                            s.remove("style");
-                            if let Some(sp) = s.child_mut("spPr") {
-                                for m in missing.into_iter().filter(|m| !(line && *m == "noFill")) {
-                                    let n = if m == "ln" { x.0.from_text(&format!("<{pa}:ln><{pa}:noFill/></{pa}:ln>")) } else { x.0.new(&format!("{pa}:noFill")) };
-                                    insert(sp, n, SPPR_ORDER);
-                                }
-                            }
-                        }
-                    }
-                    if let Some(mut tx) = s.child("txBody").cloned() {
-                        let end = BodyPos { p: text_edit::para_count(&tx).saturating_sub(1), i: usize::MAX };
-                        Self::paint_text(&mut x.0, &mut tx, BodyPos::default(), end, l, &pa, true);
-                        *s.child_mut("txBody").expect("txBody") = tx;
-                    }
+                    wear(&mut x.0, s, l, &pa);
                 }
                 *Self::shape_mut(&mut x.0, *id)? = f;
             }

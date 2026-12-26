@@ -118,7 +118,7 @@ struct Said {
 }
 const ORDER: &[&str] = &["numFmts", "fonts", "fills", "borders", "cellStyleXfs", "cellXfs", "cellStyles", "dxfs", "tableStyles", "colors", "extLst"];
 const SIDES: &[&str] = &["start", "left", "end", "right", "top", "bottom", "diagonal", "vertical", "horizontal"];
-const FONT: &[&str] = &["b", "i", "strike", "condense", "extend", "outline", "shadow", "u", "vertAlign", "sz", "color", "name", "family", "charset", "scheme"];
+pub(crate) const FONT: &[&str] = &["b", "i", "strike", "condense", "extend", "outline", "shadow", "u", "vertAlign", "sz", "color", "name", "family", "charset", "scheme"];
 
 impl Sheets {
     pub fn open(q: &mut Package, workbook: &str) -> Result<Sheets, Error> {
@@ -127,7 +127,9 @@ impl Sheets {
         let part = match part {
             Some(p) => p,
             None => {
+                // Its letters are not those of the theme there may be.
                 let b = crate::blank::template("a").part("xl/styles.xml")?;
+                let b = String::from_utf8_lossy(&b).replace("<scheme val=\"minor\"/>", "").into_bytes();
                 crate::structure::add_part(q, workbook, "xl/styles.xml", b, "styles", "application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml")?;
                 "xl/styles.xml".into()
             }

@@ -21,6 +21,10 @@ pub(in crate::ui) enum ObjectCmd {
     Eye(u32),
     /// All of them seen, or none.
     All(bool),
+    /// Which style the chosen ones have.
+    Style,
+    /// A new one with their look.
+    NewStyle,
     ChangeShape,
     JoinTexts,
     ToPicture,
@@ -83,6 +87,8 @@ impl App {
                     self.hide_objects(ids, !seen);
                 }
             }
+            ObjectCmd::Style => self.open_object_styles(false),
+            ObjectCmd::NewStyle => self.open_object_styles(true),
             ObjectCmd::ChangeShape => self.change_shape(),
             ObjectCmd::JoinTexts => self.join_texts(),
             ObjectCmd::ToPicture => self.to_picture(),

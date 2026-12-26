@@ -17,6 +17,7 @@ use std::io::{Cursor, Write};
 use std::sync::Arc;
 
 mod cell_styles;
+pub(crate) use cell_styles::encode as style_id;
 mod pivots;
 
 const MAX_COLS: u32 = 16_384;

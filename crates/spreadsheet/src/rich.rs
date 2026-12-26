@@ -68,6 +68,25 @@ impl RunFont {
             self.items.insert(i, (name.into(), v.into()));
         }
     }
+    /// The same in another theme, that `styles` has, and whether its name is another. `None` if it
+    /// has nothing of the theme that changes.
+    pub(crate) fn in_theme<'a>(&self, styles: &Styles, letters: impl Fn(&str) -> Option<&'a str>) -> Option<(RunFont, bool)> {
+        let item = |n: &str| self.items.iter().find(|x| &*x.0 == n).map(|x| &*x.1);
+        let mut f = self.clone();
+        if let Some(a) = item("color").filter(|a| a.contains(" theme=")) {
+            f.font.color = Node::read(format!("<color{a}/>").as_bytes()).ok().and_then(|n| styles.color(&n));
+        }
+        let scheme = item("scheme").and_then(|a| crate::chunks::attributes(a).find(|x| x.0 == "val"));
+        let named = scheme.and_then(|x| letters(x.1)).filter(|n| *n != f.font.name).map(str::to_string);
+        if let Some(n) = &named {
+            f.set("rFont", Some(format!(" val=\"{}\"", escape(n))));
+            for k in ["family", "charset"] {
+                f.set(k, None);
+            }
+            f.font.name = n.clone();
+        }
+        (f != *self).then_some((f, named.is_some()))
+    }
     /// What is not in `Font`: outline, shadow, a double underline…
     fn extras(&self) -> impl Iterator<Item = &(Box<str>, Box<str>)> {
         self.items.iter().filter(|x| !KNOWN.contains(&&*x.0) || &*x.0 == "u" && self.font.underline && !x.1.is_empty() && !x.1.contains("\"single\""))

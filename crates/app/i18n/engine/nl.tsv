@@ -1397,5 +1397,11 @@ los comentarios de esta diapositiva no admiten respuestas	op de opmerkingen van 
 ese comentario no se puede resolver	die opmerking kan niet worden opgelost
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	die opmerking hoort bij een object of tekst van de dia: ze kan niet worden verplaatst
 alguna imagen recortada que rellena una forma se ve entera	een bijgesneden afbeelding die een vorm vult, is in haar geheel te zien
+de esto no se puede sacar un estilo	hiervan kan geen stijl worden gemaakt
+ese estilo ya no está	die stijl is er niet meer
+ese nombre no vale para un estilo	die naam is niet geschikt voor een stijl
+los estilos de objeto solo los ve RustyOffice: en otros programas las formas conservan su aspecto, pero no el estilo	alleen RustyOffice ziet de objectstijlen: in andere programma’s behouden de vormen hun uiterlijk, maar niet de stijl
+no caben más estilos	er is geen plaats voor meer stijlen
+un estilo no puede llevar una imagen de relleno	een stijl kan geen afbeelding als opvulling hebben
 los sonidos de las acciones al hacer clic no se guardan en ODP	de geluiden van klikacties worden niet in ODP opgeslagen
 los márgenes no dejan sitio en la página	de marges laten geen ruimte over op de pagina

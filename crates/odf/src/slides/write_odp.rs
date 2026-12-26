@@ -141,11 +141,28 @@ struct Ctx<'a> {
     para_targets: std::collections::HashSet<(u32, u32)>,
     /// Shape whose text is being written.
     para_shape: Option<u32>,
+    /// The styles with a name, and that of the shape being written.
+    named: std::rc::Rc<Named>,
+    worn: Option<std::rc::Rc<super::object_styles::Written>>,
+}
+#[derive(Default)]
+struct Named {
+    all: super::object_styles::All,
+    /// What the letters of `standard` have.
+    usual: Vec<(String, String)>,
 }
 impl Ctx<'_> {
     /// The object a picture is of, which goes before it.
     fn object(&self, f: &Shape) -> &str {
         f.object.as_ref().and_then(|(i, _)| self.com.objects.get(*i)).map_or("", |x| x)
+    }
+    /// The automatic style of a shape, under the one it has with a name.
+    fn graphic(&mut self, body: String) -> String {
+        let body = match &self.worn {
+            Some(w) => w.under(body),
+            None => body,
+        };
+        self.auto.set("graphic", "gr", body)
     }
     fn id_odf(&self, k: u32) -> String {
         format!("id{}_{k}", self.page_idx)
@@ -229,8 +246,9 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
         let _ = write!(manifest, "<manifest:file-entry manifest:full-path=\"{n}\" manifest:media-type=\"application/x-font-ttf\"/>");
     }
     let mut com = CommonStyles { scripts: has_scripts(p), objects, ..Default::default() };
-    let content = content(p, &mut com, &media, &sizes, drawing);
-    let styles = styles(p, &mut com, &media, &sizes, drawing);
+    let named = std::rc::Rc::new(named_styles(p, &mut com, &media, &sizes, drawing));
+    let content = content(p, &mut com, &media, &sizes, drawing, named.clone());
+    let styles = styles(p, &mut com, &media, &sizes, drawing, named);
     w.start_file("content.xml", op).map_err(bad)?;
     for s in content {
         w.write_all(s.as_bytes()).map_err(|e| e.to_string())?;
@@ -286,9 +304,36 @@ pub(super) fn every(p: &Pres) -> impl Iterator<Item = &Shape> {
     o.into_iter()
 }
 
+/// How the styles with a name are written.
+fn named_styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<usize, (Emu, Emu)>, drawing: bool) -> Named {
+    if p.object_styles.is_empty() {
+        return Named::default();
+    }
+    let mut ctx = Ctx { p, auto: Auto::default(), com, media, sizes, master: 0, master_name: String::new(), in_master: false, drawing, page_idx: 0, alive: Default::default(), lines: Default::default(), para_targets: Default::default(), para_shape: None, named: Default::default(), worn: None };
+    let usual = super::object_styles::letters_in(&standard_letters(p, &mut ctx));
+    let all = super::object_styles::written(&p.object_styles, |s| {
+        let f = &s.sample;
+        let mut g = super::look::odf_style(&f.look, false);
+        g += &f.fill.as_ref().map_or(" draw:fill=\"none\"".into(), |r| fill_of(r, f, &mut ctx));
+        match &f.line {
+            Some(l) => {
+                g += &line_attrs(l, &mut ctx);
+                super::tips::to_odf(&mut g, f, &mut ctx.com.arrowheads);
+            }
+            None => g += " draw:stroke=\"none\"",
+        }
+        (g, s.letters().map(|c| font_attrs(&Char { link: None, lang: None, ..c.clone() }, &mut ctx)).unwrap_or_default())
+    });
+    Named { all, usual }
+}
+/// What the letters of a shape have if nobody says it.
+fn standard_letters(p: &Pres, ctx: &mut Ctx) -> String {
+    let other = p.masters.first().map(|x| x.other.clone()).unwrap_or_default();
+    level_props(&Level { bullet: None, margin_left: None, indent: None, ..other }, ctx, true)
+}
 /// In three pieces: the one in the middle, the pages, may be very long to put it together again.
-fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<usize, (Emu, Emu)>, drawing: bool) -> [String; 3] {
-    let mut ctx = Ctx { p, auto: Auto::default(), com, media, sizes, master: 0, master_name: "Patron1".into(), in_master: false, drawing, page_idx: 0, alive: Default::default(), lines: Default::default(), para_targets: Default::default(), para_shape: None };
+fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<usize, (Emu, Emu)>, drawing: bool, named: std::rc::Rc<Named>) -> [String; 3] {
+    let mut ctx = Ctx { p, auto: Auto::default(), com, media, sizes, master: 0, master_name: "Patron1".into(), in_master: false, drawing, page_idx: 0, alive: Default::default(), lines: Default::default(), para_targets: Default::default(), para_shape: None, named, worn: None };
     let mut body = String::new();
     // What the notes and the handouts say, the same in every slide.
     let (mut footers, notes_quotes, notes_date) = p.notes_master.as_ref().filter(|_| !drawing).map(super::notes_master::declared).unwrap_or_default();
@@ -513,8 +558,8 @@ pub(super) fn quotes(f: &str) -> String {
     }
 }
 
-fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<usize, (Emu, Emu)>, drawing: bool) -> String {
-    let mut ctx = Ctx { p, auto: Auto { prefix: "M", ..Default::default() }, com, media, sizes, master: 0, master_name: "Patron1".into(), in_master: true, drawing, page_idx: 0, alive: Default::default(), lines: Default::default(), para_targets: Default::default(), para_shape: None };
+fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<usize, (Emu, Emu)>, drawing: bool, named: std::rc::Rc<Named>) -> String {
+    let mut ctx = Ctx { p, auto: Auto { prefix: "M", ..Default::default() }, com, media, sizes, master: 0, master_name: "Patron1".into(), in_master: true, drawing, page_idx: 0, alive: Default::default(), lines: Default::default(), para_targets: Default::default(), para_shape: None, named, worn: None };
     let mut master_pages = String::new();
     let mut common = String::new();
     let used = super::page_sizes::used(p);
@@ -594,8 +639,8 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
         let _ = write!(common, "<style:style style:name=\"{n}-notes\" style:display-name=\"{shown}-notes\" style:family=\"presentation\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/><style:paragraph-properties fo:margin-left=\"0cm\" fo:text-indent=\"0cm\"/><style:text-properties fo:font-size=\"{}pt\"{}/></style:style>", p.notes_master.as_ref().map_or(12., |m| m.letters as f32 / 100.), p.notes_master.as_ref().and_then(|m| m.font.as_ref()).map(|f| format!(" fo:font-family=\"{}\"", xml_escape(&quotes(f)))).unwrap_or_default());
         let _ = write!(common, "<style:style style:name=\"{n}-background\" style:family=\"presentation\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\"/></style:style><style:style style:name=\"{n}-backgroundobjects\" style:family=\"presentation\"/>");
     }
-    let other = p.masters.first().map(|x| x.other.clone()).unwrap_or_default();
-    let standard = level_props(&Level { bullet: None, margin_left: None, indent: None, ..other }, &mut ctx, true);
+    let standard = standard_letters(p, &mut ctx);
+    let own = super::object_styles::to_odf(&p.object_styles, &ctx.named.all, &ctx.named.usual);
     let handouts = match p.notes_master.as_ref().map(|m| (m, super::notes_master::declared(m).1)).filter(|x| !drawing && (!x.1.is_empty() || x.0.number)) {
         Some((m, quotes)) => {
             let style = ctx.auto.set("drawing-page", "dp", super::notes_master::shown(Some(m)));
@@ -605,7 +650,7 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
         None => String::new(),
     };
     let objects = definitions(ctx.com);
-    let (common, standard) = (as_elements(common), as_elements(standard));
+    let (common, standard, own) = (as_elements(common), as_elements(standard), as_elements(own));
     let fonts: String = super::embedded::declarations(&ctx.com.fonts, &p.fonts, false);
     let lang = p.lang.map(|l| l.odf()).unwrap_or_default();
     let layouts = used.layouts(cm, p.margins);
@@ -619,7 +664,7 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
     format!(
         "{HEADER}<office:document-styles {NS}><office:font-face-decls>{fonts}</office:font-face-decls><office:styles>{objects}\
 {auto_layouts}<style:default-style style:family=\"graphic\"><style:graphic-properties svg:stroke-color=\"#3465a4\" draw:fill-color=\"#729fcf\" fo:wrap-option=\"wrap\"/><style:paragraph-properties style:writing-mode=\"lr-tb\"/><style:text-properties fo:font-size=\"18pt\" style:letter-kerning=\"true\"{lang}/></style:default-style>\
-<style:style style:name=\"standard\" style:family=\"graphic\">{painted}{standard}</style:style>\
+<style:style style:name=\"standard\" style:family=\"graphic\">{painted}{standard}</style:style>{own}\
 {common}</office:styles><office:automatic-styles>{pm0}{layouts}{}</office:automatic-styles><office:master-styles>{}{handouts}{master_pages}</office:master-styles></office:document-styles>",
         ctx.auto.xml(),
         super::extras::layer_set_xml(&p.layers)
@@ -1271,8 +1316,11 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
         let _ = write!(o, "<draw:a xlink:type=\"simple\" xlink:href=\"{}\"{tip}>", xml_escape(a));
     }
     let listener = listener + &super::glue::write(f) + &map_of(f, ctx);
+    ctx.worn = super::extras::get(&f.extras, super::extras::STYLE).filter(|_| f.placeholder.is_none() && !matches!(f.kind, Kind::Table(_) | Kind::Chart(_) | Kind::Group(_))).and_then(|n| ctx.named.all.get(n).cloned());
     // LibreOffice forgets the action of a shape when its text goes before.
     shape_element(o, f, ctx, (&layer, &name, &listener, &description));
+    // What is written next, as the notes, does not have it.
+    ctx.worn = None;
     if address.is_some() {
         o.push_str("</draw:a>");
     }
@@ -1493,7 +1541,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             if f.line.is_none() {
                 g += " draw:stroke=\"none\"";
             }
-            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>"));
+            let est = ctx.graphic(format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>"));
             let h = ctx.media.get(*middle).cloned().unwrap_or_default();
             let plugin = f.clip.as_ref().and_then(|c| Some(super::media::odp_plugin(ctx.media.get(c.middle)?, c, &|i| ctx.media.get(i).cloned()))).unwrap_or_default();
             let leans = super::extras::get(&f.extras, super::extras::LEANS).and_then(|k| k.parse::<f64>().ok()).filter(|k| k.abs() <= 20.);
@@ -1502,20 +1550,20 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
         }
         Kind::Table(t) => {
             let shadow = super::look::Look { shadow: f.look.shadow.clone(), ..Default::default() };
-            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"{}{}/>", super::look::odf_style(&shadow, false), super::look::odf_locks(&f.look)));
+            let est = ctx.graphic(format!(" style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"{}{}/>", super::look::odf_style(&shadow, false), super::look::odf_locks(&f.look)));
             let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>", position(&Rect { rot: 0., h: table_height(t), ..f.bbox }));
             table(o, t, &f.extras, ctx);
             let _ = write!(o, "{listener}{description}</draw:frame>");
         }
         Kind::Chart(i) => {
-            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"{}/>", super::look::odf_locks(&f.look)));
+            let est = ctx.graphic(format!(" style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"{}/>", super::look::odf_locks(&f.look)));
             let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{}{listener}{description}</draw:frame>", position(&Rect { rot: 0., ..f.bbox }), super::charts::object(*i));
         }
         Kind::Formula(i) => {
             for (none, attribute) in [(f.fill.is_none(), " draw:fill=\"none\""), (f.line.is_none(), " draw:stroke=\"none\"")] {
                 g += if none { attribute } else { "" };
             }
-            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>"));
+            let est = ctx.graphic(format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>"));
             let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{}{listener}{description}</draw:frame>", position(&bbox), super::equations::object(*i));
         }
         Kind::Connector(prst) => {
@@ -1543,7 +1591,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             for (k, v) in super::extras::SPACINGS.iter().zip(far.split(' ')).filter_map(|(k, v)| Some((k, v.parse::<Emu>().ok()?))) {
                 let _ = write!(g, " {k}=\"{}\"", cm(v));
             }
-            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>{letters}"));
+            let est = ctx.graphic(format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>{letters}"));
             let ((x1, y1), (x2, y2)) = f.bbox.ends();
             let p = |v: f64| cm(v.round() as Emu);
             let paste = f.link.is_some_and(|e| [e.begin, e.end].iter().flatten().any(|x| ctx.alive.contains(&x.0)));
@@ -1612,7 +1660,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             g += &place;
             g += &margins(&t);
             let pp = super::extras::with_even(if blank { CENTERED } else { side_of_all(f, &t, &place) }, &f.extras);
-            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\">{}{pp}{glow}", super::look::graphic_properties(&g, Some(&t))));
+            let est = ctx.graphic(format!(" style:parent-style-name=\"standard\">{}{pp}{glow}", super::look::graphic_properties(&g, Some(&t))));
             let (tag, shape_xml) = path_shape(c, &f.bbox);
             let _ = write!(o, "<{tag}{name} draw:style-name=\"{est}\"{layer}{}{shape_xml}>{listener}", position(&f.bbox));
             paragraphs(o, &t.paragraphs, ctx, false, &[]);
@@ -1659,7 +1707,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             if plain.as_ref().is_some_and(|p| p.0 == "draw:caption") {
                 super::caption::style(&mut g, f);
             }
-            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\">{}{pp}{tp}", super::look::graphic_properties(&g, Some(&t))));
+            let est = ctx.graphic(format!(" style:parent-style-name=\"standard\">{}{pp}{tp}", super::look::graphic_properties(&g, Some(&t))));
             if text_box {
                 let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}><draw:text-box>", position(&f.bbox));
                 paragraphs(o, &t.paragraphs, ctx, false, &[]);
@@ -2021,7 +2069,16 @@ fn paragraphs(o: &mut String, v: &[Paragraph], ctx: &mut Ctx, body: bool, levels
         };
         let pp = para_attrs(p, !in_list);
         // Raised letters are said by each run: from here, those on the line would inherit it.
-        let tp = font_attrs(&Char { base: p.end.base.filter(|_| p.runs.is_empty()), ..p.end.clone().shared(&p.runs) }, ctx);
+        let mut tp = font_attrs(&Char { base: p.end.base.filter(|_| p.runs.is_empty()), ..p.end.clone().shared(&p.runs) }, ctx);
+        // What it has as its style is of the style.
+        let mut said = vec![];
+        if let Some(w) = ctx.worn.clone() {
+            let all: Vec<String> = p.runs.iter().map(|r| {
+                let (Run::Text(_, l) | Run::Field(_, _, l) | Run::Break(l) | Run::Equation(_, l)) = r;
+                font_attrs(&Char { link: None, ..l.clone() }, ctx)
+            }).collect();
+            (tp, said) = w.paragraph(&tp, &all, &ctx.named.usual);
+        }
         let mut body_style = String::new();
         let left = p.margin_left.or(base.as_ref().and_then(|b| b.margin_left)).unwrap_or(0);
         let stops = p.tabs.as_ref().map(|t| tab_stops(t, left)).unwrap_or_default();
@@ -2033,7 +2090,7 @@ fn paragraphs(o: &mut String, v: &[Paragraph], ctx: &mut Ctx, body: bool, levels
         }
         let pe = if body_style.is_empty() { String::new() } else { format!(" text:style-name=\"{}\"", ctx.auto.set("paragraph", "P", format!(">{body_style}"))) };
         let mut text = String::new();
-        runs(&mut text, &p.runs, ctx);
+        runs(&mut text, &p.runs, &said, ctx);
         let para = format!("<text:p{named}{pe}>{text}</text:p>");
         if !in_list {
             o.push_str(&para);
@@ -2055,9 +2112,10 @@ fn paragraphs(o: &mut String, v: &[Paragraph], ctx: &mut Ctx, body: bool, levels
     }
 }
 
-fn runs(o: &mut String, v: &[Run], ctx: &mut Ctx) {
+/// `said`: what is written of the letters of each one, if it is not all.
+fn runs(o: &mut String, v: &[Run], said: &[String], ctx: &mut Ctx) {
     let mut start = true;
-    for t in v {
+    for (k, t) in v.iter().enumerate() {
         let (l, content) = match t {
             Run::Text(s, l) => (l, odf_text(s, &mut start)),
             Run::Equation(e, l) => (l, format!("<text:span{}>{}</text:span>", super::equations::behind(e), odf_text(&super::equations::said(e), &mut start))),
@@ -2083,7 +2141,7 @@ fn runs(o: &mut String, v: &[Run], ctx: &mut Ctx) {
                 (l, x)
             }
         };
-        let tp = font_attrs(&Char { link: None, ..l.clone() }, ctx);
+        let tp = said.get(k).cloned().unwrap_or_else(|| font_attrs(&Char { link: None, ..l.clone() }, ctx));
         let mut x = content;
         if let Some((e, tip)) = l.link.as_ref().and_then(|e| Some((super::links::odf_href(e, ctx.p)?, super::links::odf_tip(e, "office:title")))) {
             x = format!("<text:a xlink:type=\"simple\" xlink:href=\"{}\"{tip}>{x}</text:a>", xml_escape(&e));
