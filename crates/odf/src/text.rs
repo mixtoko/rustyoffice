@@ -65,6 +65,8 @@ mod tests_shapes;
 #[cfg(test)]
 mod tests_roundtrip;
 #[cfg(test)]
+mod quiet_tests;
+#[cfg(test)]
 mod tests_sections;
 #[cfg(test)]
 mod tests_tools;

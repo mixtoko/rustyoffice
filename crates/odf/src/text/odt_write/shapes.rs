@@ -1,6 +1,6 @@
 //! Drawing shapes in an ODT, written by the writer of ODF drawings.
 use super::*;
-use crate::slides::model::{Emu, Fill, Kind, Shape, PT};
+use crate::slides::model::{DashStyle, Emu, Fill, Kind, Shape, PT};
 use crate::slides::write_odp::in_text::{self, Definitions, Media};
 
 /// What the shapes of the document share.
@@ -110,9 +110,16 @@ pub(super) fn plain_picture(f: &Figure, media: &[(String, Vec<u8>)]) -> Option<(
     let drawing = f.anchor.is_none() && !straight(turn);
     let mut more = String::new();
     if let Some(l) = s.line.as_ref().filter(|l| l.color.is_some()) {
-        let c = l.color.filter(|c| c.alpha >= 1. && l.dash == Default::default())?;
+        // The dashes that the border of a picture may have; the others go as in a drawing.
+        let dash = match l.dash {
+            DashStyle::Solid => "solid",
+            DashStyle::Dash if !drawing => "dashed",
+            DashStyle::Point if !drawing => "dotted",
+            _ => return None,
+        };
+        let c = l.color.filter(|c| c.alpha >= 1.)?;
         let (width, color) = (pt((l.width as f64 / PT).max(0.05) as f32), c.rgb & 0xFF_FFFF);
-        let _ = if drawing { write!(more, " draw:stroke=\"solid\" svg:stroke-width=\"{width}\" svg:stroke-color=\"#{color:06x}\"") } else { write!(more, " fo:border=\"{width} solid #{color:06x}\"") };
+        let _ = if drawing { write!(more, " draw:stroke=\"solid\" svg:stroke-width=\"{width}\" svg:stroke-color=\"#{color:06x}\"") } else { write!(more, " fo:border=\"{width} {dash} #{color:06x}\"") };
     }
     if clip.iter().any(|c| *c != 0.) {
         let (w, h) = crate::sheets::natural(&media.get(*middle)?.1)?;

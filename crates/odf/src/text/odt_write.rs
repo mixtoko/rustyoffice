@@ -2150,10 +2150,15 @@ pub(super) fn placement(anchor: Option<&Anchor>) -> (String, String) {
                 Wrap::Behind => "style:wrap=\"run-through\" style:run-through=\"background\"",
                 Wrap::InFront => "style:wrap=\"run-through\" style:run-through=\"foreground\"",
             };
+            // What is inside goes to the other side in the even pages.
+            let turns = matches!(a.rel_h, RelH::Inside | RelH::Outside);
             let hpos = match a.h_align {
+                Some(HAlign::Left) if turns => "inside",
                 Some(HAlign::Left) => "left",
                 Some(HAlign::Center) => "center",
+                Some(HAlign::Right) if turns => "outside",
                 Some(HAlign::Right) => "right",
+                None if turns => "from-inside",
                 None => "from-left",
             };
             let hrel = match a.rel_h {
@@ -2161,6 +2166,8 @@ pub(super) fn placement(anchor: Option<&Anchor>) -> (String, String) {
                 RelH::Margin => "page-content",
                 RelH::Column => "paragraph",
                 RelH::Character => "char",
+                RelH::StartMargin | RelH::Inside => "page-start-margin",
+                RelH::EndMargin | RelH::Outside => "page-end-margin",
             };
             let vpos = match a.v_align {
                 Some(VAlign::Top) => "top",
@@ -2173,12 +2180,16 @@ pub(super) fn placement(anchor: Option<&Anchor>) -> (String, String) {
                 RelV::Margin => "page-content",
                 RelV::Paragraph => "paragraph",
                 RelV::Line => "line",
+                RelV::TopMargin => "page-content-top",
+                RelV::BottomMargin => "page-content-bottom",
             };
+            // As LibreOffice says those that OpenDocument does not have.
+            let own = if matches!(a.rel_v, RelV::TopMargin | RelV::BottomMargin) { "loext" } else { "style" };
             let m = a.margin.map(pt);
             let m = format!(" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\"", m[0], m[1], m[2], m[3]);
             let anchor_type = if a.rel_h == RelH::Character || a.rel_v == RelV::Line { "char" } else { "paragraph" };
             (
-                format!("{wrap} style:vertical-pos=\"{vpos}\" style:vertical-rel=\"{vrel}\" style:horizontal-pos=\"{hpos}\" style:horizontal-rel=\"{hrel}\"{m}"),
+                format!("{wrap} style:vertical-pos=\"{vpos}\" {own}:vertical-rel=\"{vrel}\" style:horizontal-pos=\"{hpos}\" style:horizontal-rel=\"{hrel}\"{m}"),
                 format!(" text:anchor-type=\"{anchor_type}\" svg:x=\"{}\" svg:y=\"{}\"", pt(a.x), pt(a.y)),
             )
         }

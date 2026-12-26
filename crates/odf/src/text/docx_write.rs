@@ -1407,16 +1407,8 @@ impl DocxWriter<'_> {
                     VAlign::Center => "center",
                     VAlign::Bottom => "bottom",
                 });
-                let rh = match a.rel_h {
-                    RelH::Page => "page",
-                    RelH::Margin => "margin",
-                    _ => "text",
-                };
-                let rv = match a.rel_v {
-                    RelV::Page => "page",
-                    RelV::Margin => "margin",
-                    _ => "text",
-                };
+                let rh = a.rel_h.vml();
+                let rv = a.rel_v.vml();
                 style = style.replace("margin-left:0;margin-top:0;", "");
                 style.push_str(&pos(ah, rh, "horizontal", a.x));
                 style.push_str(&pos(av, rv, "vertical", a.y));
@@ -1450,18 +1442,8 @@ impl DocxWriter<'_> {
         };
         let [above, below, left, right] = a.margin.map(emu);
         let behind = a.fitting == Wrap::Behind;
-        let rh = match a.rel_h {
-            RelH::Page => "page",
-            RelH::Margin => "margin",
-            RelH::Column => "column",
-            RelH::Character => "character",
-        };
-        let rv = match a.rel_v {
-            RelV::Page => "page",
-            RelV::Margin => "margin",
-            RelV::Paragraph => "paragraph",
-            RelV::Line => "line",
-        };
+        let rh = a.rel_h.word();
+        let rv = a.rel_v.word();
         let ph = match a.h_align {
             Some(HAlign::Left) => "<wp:align>left</wp:align>".to_string(),
             Some(HAlign::Center) => "<wp:align>center</wp:align>".to_string(),

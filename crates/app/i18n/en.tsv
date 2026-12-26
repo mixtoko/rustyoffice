@@ -1606,6 +1606,8 @@ Margen inferior (cm)	Bottom margin (cm)
 Margen izquierdo	Left margin
 Margen izquierdo (cm)	Left margin (cm)
 Margen superior	Top margin
+Margen exterior	Outside margin
+Margen interior	Inside margin
 Margen superior (cm)	Top margin (cm)
 No se pudo cambiar la página	The page could not be changed
 Números de página	Page numbers

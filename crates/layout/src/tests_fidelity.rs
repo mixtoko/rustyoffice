@@ -886,6 +886,9 @@ fn automatic_letters_are_seen_over_what_is_behind() {
         (boxed(None), [0, 0xFFFFFF]), (boxed(Some(DARK)), [0xFFFFFF; 2]), (boxed(Some(0xFFFFFF)), [0; 2]), (figure(Some(DARK)), [0xFFFFFF; 2]), (figure(None), [0, 0xFFFFFF]),
         (art(Some(Fill::Solid(DARK, 1.))), [0xFFFFFF; 2]), (art(Some(Fill::Solid(DARK, 0.2))), [0, 0xFFFFFF]), (art(None), [0, 0xFFFFFF]),
         (art(Some(Fill::Gradient { stops: vec![(0., 0xFFFFFF, 1.), (1., DARK, 1.)], angle: 0., radial: false })), [0; 2]),
+        (art(Some(Fill::Gradient { stops: vec![(0., 0x4472C4, 1.), (1., DARK, 1.)], angle: 0., radial: false })), [0xFFFFFF; 2]),
+        // By the light it gives, as LibreOffice: the first two are not dark by their levels.
+        (boxed(Some(0x4472C4)), [0xFFFFFF; 2]), (boxed(Some(0x808080)), [0xFFFFFF; 2]), (boxed(Some(0xA0A0A0)), [0; 2]),
     ];
     for (i, (drawing, want)) in cases.into_iter().enumerate() {
         let mut a = para("");

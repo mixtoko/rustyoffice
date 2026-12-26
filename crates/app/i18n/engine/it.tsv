@@ -1060,6 +1060,7 @@ Las tablas con texto alrededor se guardan en su sitio del texto, sin él alreded
 Los cambios de formato registrados se guardan ya aceptados.	Le modifiche di formato registrate vengono salvate come già accettate.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	I campi che il formato non prevede vengono salvati come il testo che mostrano.
 Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	Le formule che LibreOffice non ha vengono salvate in ODT come il loro risultato.
+Las referencias a notas que no existen se guardan en ODT como texto.	I riferimenti a note che non esistono vengono salvati in ODT come testo.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Le formule che non sono sole in una cella vengono salvate in ODT come il loro risultato.
 El espacio entre las celdas de una tabla no se guarda en RTF.	Lo spazio tra le celle di una tabella non viene salvato in RTF.
 algunas transiciones se cambian por un fundido	alcune transizioni vengono sostituite con una dissolvenza

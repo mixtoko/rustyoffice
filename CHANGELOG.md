@@ -192,6 +192,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- **RustyWriter: a DOCX keeps in ODT, and on screen, what it lost without a word.** What is placed from the right, bottom, inside or outside margin of the page stays there; the
+  patterns behind letters, paragraphs and cells go as the color that is seen; and the border of a picture comes back from an ODT with its dashes and its transparency. The
+  dialog of the position has those margins too.
+- RustyWriter: a document with a reference to a note that is gone can be saved as ODT: the number stays as text, and it is said.
+- RustyWriter: text of the automatic color is white over the same colors as in Word and LibreOffice, also over a gradient; over a medium blue or gray it was black.
 - RustyImpress: a sound that is cut, fades or is not at its loudest plays so in the show, as videos did; and the narration of an exported video is as loud as it says. It was played whole and loud.
 - RustyImpress: a video that is still being read when one goes on with something else is put in the slide it was asked for, and nobody is moved from their slide, their document or
   the text being typed.

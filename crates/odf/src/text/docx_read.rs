@@ -536,7 +536,7 @@ impl L<'_, '_> {
                         None => None,
                     }
                 }
-                "w:shd" if c.highlight.is_none() => c.highlight = x.attr("w:fill").filter(|f| f.len() == 6 && *f != "auto").map(|f| f.to_ascii_uppercase()),
+                "w:shd" if c.highlight.is_none() => c.highlight = table_styles::shade(x),
                 "w:position" => c.raise = x.attr("w:val").and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).map(|v| v / 2.),
                 "w:u" => {
                     c.underline_color = x.attr("w:color").filter(|f| f.len() == 6 || *f == "auto").map(|f| if f == "auto" { f.to_string() } else { f.to_ascii_uppercase() });
@@ -1521,13 +1521,19 @@ impl L<'_, '_> {
             let pos = |k: &str| frame.child(k);
             let (ph, pv) = (pos("wp:positionH"), pos("wp:positionV"));
             let rel_h = match ph.and_then(|p| p.attr("relativeFrom")) {
-                Some("page") | Some("leftMargin") | Some("rightMargin") | Some("insideMargin") | Some("outsideMargin") => RelH::Page,
+                Some("page") => RelH::Page,
+                Some("leftMargin") => RelH::StartMargin,
+                Some("rightMargin") => RelH::EndMargin,
+                Some("insideMargin") => RelH::Inside,
+                Some("outsideMargin") => RelH::Outside,
                 Some("margin") => RelH::Margin,
                 Some("character") => RelH::Character,
                 _ => RelH::Column,
             };
             let rel_v = match pv.and_then(|p| p.attr("relativeFrom")) {
-                Some("page") | Some("topMargin") | Some("bottomMargin") => RelV::Page,
+                Some("page") => RelV::Page,
+                Some("topMargin" | "insideMargin") => RelV::TopMargin,
+                Some("bottomMargin" | "outsideMargin") => RelV::BottomMargin,
                 Some("margin") => RelV::Margin,
                 Some("line") => RelV::Line,
                 _ => RelV::Paragraph,
@@ -1583,7 +1589,7 @@ impl L<'_, '_> {
             let cut = pic.path(&["pic:blipFill", "a:srcRect"]).is_some_and(|r| r.a.iter().any(|a| a.1.trim_end_matches('%').parse::<f64>().is_ok_and(|v| v != 0.)));
             let props = pic.child("pic:spPr");
             let turned = props.and_then(|p| p.child("a:xfrm")).is_some_and(|x| ["rot", "flipH", "flipV"].iter().any(|k| x.attr(k).is_some_and(|v| !matches!(v, "0" | "false"))));
-            let bordered = props.and_then(|p| p.child("a:ln")).is_some_and(|l| l.child("a:solidFill").is_some());
+            let bordered = props.and_then(|p| p.child("a:ln")).is_some_and(|l| l.child("a:solidFill").or(l.child("a:gradFill")).is_some());
             if (cut || turned || bordered) && !washout {
                 let name = frame.child("wp:docPr").and_then(|d| d.attr("name")).unwrap_or("").to_string();
                 if let Some(mut f) = self.figure(pic, (width, height), anchor.clone(), &name, description.clone()) {
@@ -1821,7 +1827,7 @@ impl L<'_, '_> {
             });
             r.space = ["ro:above", "ro:below"].map(|k| pr.attr(k).and_then(tw).unwrap_or(0.).clamp(0., 1000.));
             r.indent = pr.child("w:tblInd").and_then(|i| i.attr("w:w")).and_then(tw).filter(|v| *v != 0.);
-            r.background = pr.child("w:shd").and_then(|s| s.attr("w:fill")).filter(|f| f.len() == 6).map(|f| f.to_ascii_uppercase());
+            r.background = pr.child("w:shd").and_then(table_styles::shade);
             r.rtl = pr.child("w:bidiVisual").is_some_and(active);
             let styled = pr.child("w:tblStyle").is_some() && chain.iter().any(|s| s.indented);
             if self.indent_of_text && self.tables == 1 && (pr.child("w:tblInd").is_some() || styled) {
@@ -1955,11 +1961,17 @@ fn vml_anchor(shape: &E, style: &str) -> Option<Anchor> {
             rel_h: match rel("mso-position-horizontal-relative") {
                 "page" => RelH::Page,
                 "margin" => RelH::Margin,
+                "left-margin-area" => RelH::StartMargin,
+                "right-margin-area" => RelH::EndMargin,
+                "inner-margin-area" => RelH::Inside,
+                "outer-margin-area" => RelH::Outside,
                 _ => RelH::Column,
             },
             rel_v: match rel("mso-position-vertical-relative") {
                 "page" => RelV::Page,
                 "margin" => RelV::Margin,
+                "top-margin-area" => RelV::TopMargin,
+                "bottom-margin-area" => RelV::BottomMargin,
                 _ => RelV::Paragraph,
             },
             h_align: al("mso-position-horizontal").map(|k| [HAlign::Left, HAlign::Center, HAlign::Right][k]),
@@ -2273,7 +2285,7 @@ pub fn para_props_of(p: &E) -> PropP {
             "w:pageBreakBefore" => r.page_break_before = Some(active(x)),
             "w:bidi" => r.rtl = Some(active(x)),
             "w:shd" => {
-                r.background = x.attr("w:fill").filter(|f| f.len() == 6).map(|f| f.to_ascii_uppercase());
+                r.background = table_styles::shade(x);
                 r.gradient = x.attr("ro:gradient").filter(|_| r.background.is_some()).and_then(ooxml::shade::Gradient::from_word).map(Arc::new);
             }
             "w:pBdr" => {

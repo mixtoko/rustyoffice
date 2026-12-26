@@ -1118,7 +1118,7 @@ pub(crate) fn kerned(c: &PropC) -> bool {
 /// cell, the shape or the page they are in.
 fn auto(background: Option<Color>) -> Color {
     match background {
-        Some(c) if (c >> 16 & 255) * 299 + (c >> 8 & 255) * 587 + (c & 255) * 114 < 96_000 => 0xFFFFFF,
+        Some(c) if ooxml::shade::is_dark(c, 1.) => 0xFFFFFF,
         _ => 0,
     }
 }

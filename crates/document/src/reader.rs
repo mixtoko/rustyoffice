@@ -69,11 +69,7 @@ impl<'a> VmlStyle<'a> {
 fn vml_anchor(s: &Node, style: &VmlStyle) -> Option<Anchor> {
     style.has("position", "absolute").then(|| {
         let axis = |p: &str, rel: &str, d: &str| {
-            let r = match style.0.get(rel).copied() {
-                Some("page") => RelativeTo::Page,
-                Some("margin") => RelativeTo::Margin,
-                _ => RelativeTo::Text,
-            };
+            let r = RelativeTo::of_vml(style.0.get(rel).copied());
             let x = match style.0.get(p).copied() {
                 Some("center") => Place::Aligned(0.5),
                 Some("right" | "bottom") => Place::Aligned(1.),
@@ -837,7 +833,9 @@ impl DocReader<'_> {
         }
         // With a border, it goes inside a frame.
         let ln = n.path(&["spPr", "ln"]);
-        let color = ln.and_then(|l| l.child("solidFill")).and_then(|f| self.e.theme.color_dml(f));
+        // One with a gradient is seen in its first colour, as in LibreOffice.
+        let fill = ln.and_then(|l| l.child("solidFill").or_else(|| l.path(&["gradFill", "gsLst", "gs"])));
+        let color = fill.and_then(|f| self.e.theme.color_dml(f));
         if let (Some(c), false) = (color, matches!(d, Drawing::Stub(_))) {
             let g = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| (w / EMU).clamp(0.25, 50.));
             return Drawing::Figure { geometry: "rect".into(), background: None, border: Some((g, c)), inside: Some(Box::new(d)) };
@@ -1083,12 +1081,7 @@ impl DocReader<'_> {
         let anchor = anchored.then(|| {
             let pos = |k: &str, d: RelativeTo| {
                 let Some(p) = a.child(k) else { return (d, Place::Offset(0.)) };
-                let r = match p.attr("relativeFrom").unwrap_or("") {
-                    "page" => RelativeTo::Page,
-                    "margin" => RelativeTo::Margin,
-                    x if x.ends_with("Margin") => RelativeTo::Page,
-                    _ => RelativeTo::Text,
-                };
+                let r = RelativeTo::of_word(p.attr("relativeFrom").unwrap_or(""));
                 let x = if let Some(al) = p.child("align") {
                     Place::Aligned(match al.text.trim() {
                         "center" => 0.5,

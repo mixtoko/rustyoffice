@@ -1565,6 +1565,8 @@ Margen inferior (cm)	Ondermarge (cm)
 Margen izquierdo	Linkermarge
 Margen izquierdo (cm)	Linkermarge (cm)
 Margen superior	Bovenmarge
+Margen exterior	Buitenmarge
+Margen interior	Binnenmarge
 Margen superior (cm)	Bovenmarge (cm)
 No se pudo cambiar la página	De pagina kon niet worden gewijzigd
 Números de página	Paginanummers

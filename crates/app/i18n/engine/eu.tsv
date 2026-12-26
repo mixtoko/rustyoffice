@@ -1040,6 +1040,7 @@ Las tablas con texto alrededor se guardan en su sitio del texto, sin él alreded
 Los cambios de formato registrados se guardan ya aceptados.	Erregistratutako formatu-aldaketak onartuta gordetzen dira.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Formatuak ez dituen eremuak erakusten duten testu gisa gordetzen dira.
 Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	LibreOfficek ez dituen formulak emaitza gisa gordetzen dira ODTn.
+Las referencias a notas que no existen se guardan en ODT como texto.	Existitzen ez diren oharretarako erreferentziak testu gisa gordetzen dira ODTn.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Gelaxka batean bakarrik ez dauden formulak emaitza gisa gordetzen dira ODTn.
 El espacio entre las celdas de una tabla no se guarda en RTF.	Taula bateko gelaxken arteko tartea ez da RTFn gordetzen.
 algunas transiciones se cambian por un fundido	trantsizio batzuen ordez iraungitzea erabiltzen da

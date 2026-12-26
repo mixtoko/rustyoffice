@@ -1060,6 +1060,7 @@ Las tablas con texto alrededor se guardan en su sitio del texto, sin él alreded
 Los cambios de formato registrados se guardan ya aceptados.	Aufgezeichnete Formatänderungen werden als bereits angenommen gespeichert.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Felder, die das Format nicht kennt, werden als der angezeigte Text gespeichert.
 Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	Formeln, die LibreOffice nicht hat, werden in ODT als ihr Ergebnis gespeichert.
+Las referencias a notas que no existen se guardan en ODT como texto.	Verweise auf nicht vorhandene Noten werden in ODT als Text gespeichert.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Formeln, die nicht allein in einer Zelle stehen, werden in ODT als ihr Ergebnis gespeichert.
 El espacio entre las celdas de una tabla no se guarda en RTF.	Der Abstand zwischen den Zellen einer Tabelle wird in RTF nicht gespeichert.
 algunas transiciones se cambian por un fundido	einige Übergänge werden durch eine Überblendung ersetzt

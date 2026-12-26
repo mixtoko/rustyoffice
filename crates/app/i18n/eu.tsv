@@ -1565,6 +1565,8 @@ Margen inferior (cm)	Beheko marjina (cm)
 Margen izquierdo	Ezkerreko marjina
 Margen izquierdo (cm)	Ezkerreko marjina (cm)
 Margen superior	Goiko marjina
+Margen exterior	Kanpoko marjina
+Margen interior	Barneko marjina
 Margen superior (cm)	Goiko marjina (cm)
 No se pudo cambiar la página	Ezin izan da orria aldatu
 Números de página	Orrialde-zenbakiak
