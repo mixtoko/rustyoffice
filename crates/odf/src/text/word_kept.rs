@@ -34,7 +34,7 @@ pub const CLEARED: &str = "ro:clear";
 pub const FRAMED: &str = "ro:framed";
 pub const LOCKS: [&str; 9] = ["noGrp", "noDrilldown", "noSelect", "noChangeAspect", "noMove", "noResize", "noRot", "noCrop", "noAdjustHandles"];
 static FRAME: Place = Place {
-    rows: &[(FRAMED, Attrs(&["locked", "layoutInCell", "allowOverlap", "title", "hidden", "decorative", "locks", "relw", "relh", "posh", "posv", "halign", "valign"]))],
+    rows: &[(FRAMED, Attrs(&["locked", "layoutInCell", "allowOverlap", "title", "hidden", "decorative", "locks", "relw", "relh", "posh", "posv", "halign", "valign", "wrap", "numCol", "spcCol", "vertOverflow", "horzOverflow", "upright", "cmpd"]))],
     order: &[],
 };
 pub static CONTROL: Place = Place {
@@ -592,10 +592,54 @@ pub fn frame_from_word(frame: &E, data: &E) -> WordKept {
     if !on.is_empty() {
         say("locks", &on.join(" "));
     }
+    // Of a text box, how its text is in it, and what line it has around.
+    if let Some(b) = data.path(&["wps:wsp", "wps:bodyPr"]) {
+        for (k, usual) in OF_BOX {
+            if let Some(v) = b.attr(k).filter(|v| *v != usual && is_word(v)) {
+                say(k, v);
+            }
+        }
+    }
+    if let Some(v) = data.path(&["wps:wsp", "wps:spPr", "a:ln"]).and_then(|l| l.attr("cmpd")).filter(|v| *v != "sng" && is_word(v)) {
+        say("cmpd", v);
+    }
     if a.is_empty() {
         return WordKept(None);
     }
     WordKept::from_word(&FRAME, &E { h: vec![H::E(E { n: FRAMED.into(), a, h: vec![] })], ..Default::default() })
+}
+/// Of the text of a box, and what it is when it is not said.
+const OF_BOX: [(&str, &str); 6] = [("wrap", "square"), ("numCol", "1"), ("spcCol", "0"), ("vertOverflow", "overflow"), ("horzOverflow", "overflow"), ("upright", "0")];
+fn is_word(v: &str) -> bool {
+    (1..=12).contains(&v.len()) && v.bytes().all(|c| c.is_ascii_alphanumeric())
+}
+/// The same in the graphic of a DOCX, where it does not say another thing.
+pub fn box_to_word(w: &WordKept, mut g: String) -> String {
+    if w.is_empty() || !g.contains("<wps:wsp>") {
+        return g;
+    }
+    let set = |g: &mut String, tag: &str, k: &str| {
+        let Some(v) = w.get(FRAMED, k).filter(|v| is_word(v)) else { return };
+        let Some(at) = g.find("</wps:spPr>").and_then(|end| if tag == "<a:ln" { g[..end].rfind(tag) } else { g.rfind(tag) }) else { return };
+        // Not `a:lnTo`, of a shape without a line.
+        if !g[at + tag.len()..].starts_with([' ', '>', '/']) {
+            return;
+        }
+        let end = tag_end(&g[at..]);
+        if value(&g[at..at + end], k).is_none() {
+            g.insert_str(at + tag.len(), &format!(" {k}=\"{v}\""));
+        }
+    };
+    OF_BOX.iter().for_each(|(k, _)| set(&mut g, "<wps:bodyPr", k));
+    // Not a line that is not there.
+    if !g.contains("<a:ln><a:noFill/>") {
+        set(&mut g, "<a:ln", "cmpd");
+    }
+    g
+}
+#[cfg(test)]
+pub fn framed_for_test(said: &str) -> WordKept {
+    WordKept::parse(&FRAME, &format!("<{FRAMED} {said}/>"))
 }
 /// In the style of a frame, after what the ODT said of it.
 pub fn frame_look_to_odf(w: &WordKept, o: &mut String) {

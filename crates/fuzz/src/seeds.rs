@@ -337,6 +337,9 @@ pub fn slides() -> Vec<Vec<u8>> {
     }
     v.extend(pdf_import::hostile::drawings(16).into_iter().map(|d| d.1));
     v.extend(fontwork_slides());
+    let own = point_only();
+    v.extend(own.iter().filter_map(|b| odf::slides::from_pptx(b).ok()).map(|c| c.bytes));
+    v.extend(own);
     v.extend(conversations());
     v.push(include_bytes!("../../odf/tests/fixtures/slides.odp").to_vec());
     v.push(include_bytes!("../../odf/tests/fixtures/slides.pptx").to_vec());
@@ -1099,6 +1102,7 @@ pub fn charts() -> Vec<Vec<u8>> {
     v.push(boxes);
     v.push(object_that_lacks_another());
     v.extend(word_only().and_then(|b| odf::text::from_docx(&b).ok()).map(|c| c.bytes));
+    v.extend(point_only().and_then(|b| odf::slides::from_pptx(&b).ok()).map(|c| c.bytes));
     v
 }
 /// A text and a slide with a surface and one of each kind of Office 2016, as they are inserted here, and both in ODF.
@@ -1505,6 +1509,23 @@ pub fn docx() -> Vec<Vec<u8>> {
     let sections = sections().expect("the seed of the named sections");
     let foreign = foreign().expect("the seed of what other programs leave");
     vec![foreign, word_only().expect("the seed of what only a DOCX says"), zones().expect("the seed of the protected document"), sections, linked_boxes().expect("the seed of the linked boxes"), frames().expect("the seed of the frames"), docx, fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
+}
+
+/// What only a PPTX says and its ODP carries along: letters, lines, effects, clicks, places and settings.
+fn point_only() -> Option<Vec<u8>> {
+    let mut q = ooxml::Package::from_bytes(presentation::edit::Editor::blank().bytes().ok()?).ok()?;
+    let stops = "<a:gsLst><a:gs pos=\"0\"><a:srgbClr val=\"FF0000\"/></a:gs><a:gs pos=\"100000\"><a:srgbClr val=\"0000FF\"/></a:gs></a:gsLst><a:lin ang=\"0\" scaled=\"0\"/>";
+    let shape = format!("<p:sp><p:nvSpPr><p:cNvPr id=\"90\" name=\"F\"><a:hlinkClick r:id=\"rId77\" action=\"ppaction://program\" highlightClick=\"1\"/><a:hlinkHover r:id=\"\" action=\"ppaction://macro?name=m\"/></p:cNvPr><p:cNvSpPr><a:spLocks noTextEdit=\"1\"/></p:cNvSpPr><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"900000\" cy=\"900000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val=\"accent1\"><a:shade val=\"50000\"/></a:schemeClr></a:solidFill><a:ln w=\"50000\" cmpd=\"tri\"><a:gradFill>{stops}</a:gradFill><a:headEnd type=\"triangle\" w=\"lg\" len=\"sm\"/></a:ln><a:effectLst><a:innerShdw blurRad=\"63500\"><a:srgbClr val=\"000000\"/></a:innerShdw></a:effectLst><a:sp3d prstMaterial=\"metal\"><a:bevelT w=\"63500\"/></a:sp3d></p:spPr><p:txBody><a:bodyPr vertOverflow=\"clip\"/><a:lstStyle/><a:p><a:pPr algn=\"dist\" fontAlgn=\"ctr\"><a:buAutoNum type=\"hebrew2Minus\"/></a:pPr><a:r><a:rPr kern=\"1200\" altLang=\"en-US\"><a:gradFill>{stops}</a:gradFill><a:sym typeface=\"Wingdings\"/><a:hlinkMouseOver r:id=\"\" action=\"ppaction://hlinkshowjump?jump=nextslide\"/></a:rPr><a:t>a</a:t></a:r><a:fld id=\"{{0C1E7B52-6D0A-4B7E-9C5B-3A0D6E2F9B14}}\" type=\"footer\"><a:rPr/><a:t>b</a:t></a:fld></a:p></p:txBody></p:sp>");
+    let mut change = |n: &str, from: &str, to: &str| {
+        let x = String::from_utf8(q.part(n).ok()?).ok()?;
+        q.set(n, x.replacen(from, to, 1).into_bytes());
+        Some(())
+    };
+    change("ppt/slides/slide1.xml", "</p:spTree>", &format!("{shape}</p:spTree>"))?;
+    change("ppt/slides/_rels/slide1.xml.rels", "</Relationships>", "<Relationship Id=\"rId77\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink\" Target=\"calc\" TargetMode=\"External\"/></Relationships>")?;
+    change("ppt/presentation.xml", "<p:presentation ", "<p:presentation showSpecialPlsOnTitleSld=\"0\" ")?;
+    change("ppt/slideMasters/slideMaster1.xml", "<p:txStyles>", "<p:hf hdr=\"0\"/><p:txStyles>")?;
+    q.write().ok()
 }
 
 /// What only a DOCX says and its ODT carries along: fields that ODF lacks, tabs to a side of the page, places in
@@ -2029,6 +2050,8 @@ mod tests {
         assert_eq!(f.len(), 2);
         assert!(has(&f[0], "fontwork-") && has(&f[1], "prstTxWarp") && has(&f[1], "<a:gd"));
         assert!(has(&fontwork_text().unwrap(), "prstTxWarp"));
+        let p = odf::slides::from_pptx(&point_only().unwrap()).unwrap().bytes;
+        assert!(["ro:ppt=", "ro:click=", "innerShdw", "hebrew2Minus", "&lt;p:hf"].iter().all(|x| has(&p, x)));
         let w = odf::text::from_docx(&word_only().unwrap()).unwrap().bytes;
         assert!(["ro:word", "fieldmark-start", "content-control", "loext:clear", "posh="].iter().all(|x| has(&w, x)));
         let o = odd_workbooks();

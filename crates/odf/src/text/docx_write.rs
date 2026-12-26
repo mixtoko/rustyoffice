@@ -1491,6 +1491,7 @@ impl DocxWriter<'_> {
             self.docpr - 1
         });
         let framed = std::mem::take(&mut self.framed);
+        let g = word_kept::box_to_word(&framed, g.to_string());
         let say = |k: &str| framed.get(word_kept::FRAMED, k);
         let flag = |k: &str, usual: u8| if say(k).is_some_and(|v| matches!(v, "0" | "1")) { 1 - usual } else { usual };
         let mut inside = self.map.take().map(|m| m.ext_list()).unwrap_or_default();

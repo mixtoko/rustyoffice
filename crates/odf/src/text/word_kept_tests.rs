@@ -87,6 +87,19 @@ fn what_a_frame_says_of_its_place() {
 }
 
 #[test]
+fn what_a_box_says_of_its_text_and_its_line() {
+    let of = |ln: &str| format!("<w:p><w:r><w:drawing><wp:inline><wp:extent cx=\"1270000\" cy=\"635000\"/><wp:docPr id=\"1\" name=\"C\"/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:cNvSpPr txBox=\"1\"/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"1270000\" cy=\"635000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{ln}</wps:spPr><wps:txbx><w:txbxContent><w:p><w:r><w:t>uno</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr wrap=\"none\" numCol=\"2\" spcCol=\"127000\" vertOverflow=\"clip\"/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>");
+    let (_, back) = quiet(&of("<a:ln w=\"38100\" cmpd=\"dbl\"><a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill></a:ln>"));
+    let at = |k: &str| &back[back.find(k).unwrap()..][..back[back.find(k).unwrap()..].find('>').unwrap()];
+    has(at("<a:ln "), &["cmpd=\"dbl\""]);
+    has(at("<wps:bodyPr"), &["wrap=\"none\"", "numCol=\"2\"", "spcCol=\"127000\"", "vertOverflow=\"clip\""]);
+    // Without a line there is none to double, nor one in the way of a drawing.
+    let line = word_kept::framed_for_test("cmpd=\"dbl\" wrap=\"none&quot;\"");
+    let drawn = "<wps:wsp><wps:spPr><a:custGeom><a:lnTo/></a:custGeom></wps:spPr><wps:bodyPr/></wps:wsp>".to_string();
+    assert_eq!(word_kept::box_to_word(&line, drawn.clone()), drawn);
+}
+
+#[test]
 fn signs_tabs_breaks_and_directions() {
     let (odt, back) = quiet("<w:p><w:r><w:sym w:font=\"Wingdings\" w:char=\"F04A\"/></w:r><w:r><w:ptab w:relativeTo=\"margin\" w:alignment=\"right\" w:leader=\"dot\"/><w:t>9</w:t><w:br w:type=\"textWrapping\" w:clear=\"all\"/></w:r><w:bdo w:val=\"rtl\"><w:r><w:t>abc</w:t></w:r></w:bdo></w:p>");
     has(&odt, &["\u{F04A}", "Wingdings", "style:type=\"right\"", "loext:clear=\"all\"", "\u{202E}"]);
