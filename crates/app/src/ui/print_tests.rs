@@ -211,6 +211,12 @@ fn workbook_sheets_as_bookmarks_and_selection() {
     };
     assert_eq!(names.len(), 3);
     assert!(names.iter().all(|n| t.contains(&hex(n))), "{names:?}");
+    // A sheet that says what is printed of it goes out alone.
+    b.app.edit(|e, v| e.set_print_area(&mut v.workbook, 0, ::spreadsheet::Range::read("A1:B9")));
+    b.app.make(Action::ExportPdf);
+    assert_eq!(dialog(&b).what, 0);
+    key(&mut b, Key::Esc, false, None);
+    b.app.sheet_undo(false);
     // Printing a selection: the preview has fewer pages than the whole sheet.
     let (cups, prog) = fake_programs("abaco-lp", "Laser\\n", "Laser");
     b.app.imp.programs = prog;

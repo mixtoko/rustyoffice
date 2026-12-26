@@ -2376,6 +2376,10 @@ Patrón de documentos…	Folheto mestre…
 Patrón de documentos	Folheto mestre
 Lo mismo que en las páginas de notas	O mesmo que nas páginas de anotações
 Se ve al imprimir varias diapositivas en cada hoja.	Aparece ao imprimir vários slides em cada folha.
+Destello en negrita	Lampejo em negrito
+Aparición de la negrita	Revelação do negrito
+Subrayado letra a letra	Sublinhado letra por letra
+Color de pincel	Cor do pincel
 Salto de sección continuo	Quebra de seção contínua
 Salto de sección en página par	Quebra de seção em página par
 Salto de sección en página impar	Quebra de seção em página ímpar
@@ -2386,6 +2390,9 @@ Vincular a la sección anterior	Vincular à seção anterior
 Estimado/a {}:	Prezado(a) {},
 Márgenes moderados (1,9 cm a los lados)	Margens moderadas (1,9 cm nas laterais)
 Salto de sección en página siguiente	Quebra de seção na próxima página
+Número guardado como texto	Número armazenado como texto
+Ordenar de A a Z	Classificar de A a Z
+Ordenar de Z a A	Classificar de Z a A
 Convertir textos en números	Converter texto em números
 No hay textos que digan un número en la selección	Nenhum texto da seleção é um número
 1 texto convertido en número	1 texto convertido em número
@@ -2394,3 +2401,15 @@ El libro no tiene comentarios	A pasta de trabalho não tem comentários
 Todos los comentarios	Todos os comentários
 Imprimir títulos y cuadrícula…	Imprimir títulos e linhas de grade…
 Los que usa el libro y los más usados	Os da pasta de trabalho e os mais usados
+No hay números que sumar en la selección ni junto a ella	Não há números para somar na seleção nem ao lado dela
+Interlineado de 1,5	Entrelinhas de 1,5
+Interlineado doble	Entrelinhas duplas
+Interlineado sencillo	Entrelinhas simples
+Principio de página	Início da página
+Final de página	Fim da página
+Posición actual	Posição atual
+Repetir filas de título	Repetir Linhas de Cabeçalho
+Cambiar --> , ==> , <-- y <== por flechas	Trocar --> , ==> , <-- e <== por setas
+Ajustar los espacios al cortar, pegar o arrastrar palabras	Ajustar os espaços ao recortar, colar ou arrastar palavras
+No hay títulos, leyendas, notas, párrafos numerados ni marcadores a los que apuntar	Não há títulos, legendas, notas, parágrafos numerados nem marcadores a referenciar
+Recortar en %…	Cortar em %…

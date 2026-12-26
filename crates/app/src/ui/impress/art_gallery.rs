@@ -213,7 +213,7 @@ mod tests {
     fn our_drawings_are_whole() {
         let (mut f, mut p) = (Fonts::default(), Painter::default());
         for k in 0..DRAWINGS.len() {
-            let i = odf::slides::svg_import::import(&svg(k)).unwrap();
+            let i = odf::slides::svg_import::import(&svg(k), &mut f, None).unwrap();
             assert!(i.skipped == 0 && i.shapes > 0, "{}", DRAWINGS[k].1);
             assert!(Art::Own(k).sample(&mut f, &mut p).is_ok());
             assert!(k == 0 || DRAWINGS[k].0 >= DRAWINGS[k - 1].0);

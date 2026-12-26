@@ -8,6 +8,8 @@ pub(super) struct CopiedDoc {
     tab: u64,
     text: String,
     clip: Arc<Clip>,
+    /// They are whole words: the spaces around are put where they go.
+    words: bool,
 }
 pub(super) const LINE_SPACINGS: [f32; 5] = [1., 1.15, 1.5, 2., 3.];
 
@@ -232,9 +234,10 @@ impl App {
             if let Some(r) = &r {
                 self.writer_editor(|e| e.keep_for(r));
             }
-            self.copy = r.map(|r| CopiedDoc { tab: id, text: s.clone(), clip: r });
+            let words = self.auto_rules(true).is_some_and(|r| r.word_spaces) && matches!(self.view(), Some(View::Word(v)) if v.current_selection().zip(v.editor()).is_some_and(|(s, e)| e.whole_words(s)));
+            self.copy = r.map(|r| CopiedDoc { tab: id, text: s.clone(), clip: r, words });
             if a == Action::Cut && whole {
-                self.edit_word(|e, s| e.cut(s));
+                self.edit_word(|e, s| if words { e.cut_words(s) } else { e.cut(s) });
             }
             return Some(WindowCommand::Copy(s));
         }
@@ -465,15 +468,17 @@ impl App {
     pub(super) fn paste_word(&mut self, s: &str, values: bool) {
         let id = self.tabs.get(self.current).map(|p| p.id);
         // What is copied right here keeps its format.
-        let custom = self.copy.as_ref().filter(|c| !values && Some(c.tab) == id && c.text.trim_end() == s.replace("\r\n", "\n").trim_end()).map(|c| c.clip.clone());
+        let custom = self.copy.as_ref().filter(|c| !values && Some(c.tab) == id && c.text.trim_end() == s.replace("\r\n", "\n").trim_end()).map(|c| (c.clip.clone(), c.words));
         if custom.is_some() {
             self.pasting.took = Some(super::paste_look::Took::Own);
         }
         let html = self.writer.html.take().filter(|_| !values && custom.is_none());
+        let keep = self.keeps_look();
         self.edit_word(|e, sel| match (custom, html) {
-            (Some(r), _) => e.paste(sel, &r),
+            (Some((r, true)), _) => e.paste_words(sel, &r),
+            (Some((r, _)), _) => e.paste(sel, &r),
             // With format if possible; otherwise, as text.
-            (None, Some(h)) => e.paste_html(sel, &h).or_else(|_| e.paste_text(sel, s)),
+            (None, Some(h)) => e.paste_html_as(sel, &h, keep).or_else(|_| e.paste_text(sel, s)),
             (None, None) => e.paste_text(sel, s),
         });
     }

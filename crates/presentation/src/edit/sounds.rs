@@ -57,14 +57,18 @@ impl Editor {
             Ok(())
         })
     }
-    /// Every slide comes in like slide `i`, sound included.
+    /// Every slide comes in like slide `i`, sound included, and goes on when it does.
     pub fn transition_to_all(&mut self, i: usize) -> R<()> {
         let t = self.transition(i);
         let sound = self.transition_sound(i).and_then(|(r, n)| Some((self.sound(i, &r)?, n)));
         let loops = self.transition_sound_loops(i);
+        let (after, click) = (self.advance(i), self.by_click(i));
         let others: Vec<usize> = (0..self.num()).filter(|k| *k != i).collect();
         self.group(|e| {
             others.iter().try_for_each(|k| e.set_transition(*k, t))?;
+            let timed: Vec<usize> = others.iter().copied().filter(|k| e.advance(*k) != after).collect();
+            e.set_advance(&timed, after)?;
+            e.set_by_click(&others, click)?;
             // The ones that have no sound to lose are left alone.
             let others: Vec<usize> = others.into_iter().filter(|k| sound.is_some() || e.transition_sound(*k).is_some()).collect();
             e.set_transition_sound(&others, sound)?;
@@ -194,6 +198,23 @@ mod tests {
         assert!(f.transition_sound_loops(0) && f.transition_sound_loops(1));
         f.set_transition_sound_loops(&[1], false).unwrap();
         assert!(f.transition_sound(1).is_some() && !f.transition_sound_loops(1));
+    }
+    #[test]
+    fn all_go_on_when_the_first_one_does() {
+        let mut e = Editor::blank();
+        e.duplicate(0).unwrap();
+        e.duplicate(0).unwrap();
+        e.set_advance(&[2], Some(9000)).unwrap();
+        e.set_advance(&[0], Some(3000)).unwrap();
+        e.set_by_click(&[0], false).unwrap();
+        e.transition_to_all(0).unwrap();
+        let mut f = Editor::new(e.bytes().unwrap()).unwrap();
+        assert_eq!([0, 1, 2].map(|i| (f.advance(i), f.by_click(i))), [(Some(3000), false); 3]);
+        // One step, and one that waits for the click makes the others wait.
+        e.undo(false);
+        assert_eq!([0, 1, 2].map(|i| (e.advance(i), e.by_click(i))), [(Some(3000), false), (None, true), (Some(9000), true)]);
+        e.transition_to_all(1).unwrap();
+        assert_eq!([0, 1, 2].map(|i| (e.advance(i), e.by_click(i))), [(None, true); 3]);
     }
     #[test]
     fn a_click_makes_a_sound() {

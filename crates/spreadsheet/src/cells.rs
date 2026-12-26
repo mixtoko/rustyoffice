@@ -568,12 +568,23 @@ impl Editor {
         }
         t
     }
-    /// Width, in pixels, of several columns: first, last and width of each span.
+    /// Width by hand, in pixels, of several columns: first, last and width of each span.
     pub fn widths_of(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, f32)]) -> R<()> {
+        self.widths_held(l, i, v, true)
+    }
+    /// The width that what is in the columns needs: they go on growing with it.
+    pub fn fitted_widths(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, f32)]) -> R<()> {
+        self.widths_held(l, i, v, false)
+    }
+    fn widths_held(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, f32)], held: bool) -> R<()> {
         let (Some(first), Some(end)) = (v.first(), v.last()) else { return Ok(()) };
         crate::protection::allowed(&l.sheets[i], crate::protection::Permission::FormatColumns)?;
         if self.is_csv() {
-            v.iter().for_each(|x| Arc::make_mut(&mut l.sheets[i]).width.set(x.0, x.1, x.2.clamp(0., 1790.)));
+            let h = Arc::make_mut(&mut l.sheets[i]);
+            for x in v {
+                h.width.set(x.0, x.1, x.2.clamp(0., 1790.));
+                h.hold_widths(x.0, x.1, held);
+            }
             return Ok(());
         }
         self.whole(l, (i, Range { f0: 0, c0: first.0, f1: MAX_ROWS - 1, c1: end.1 }), |s, l| {
@@ -581,6 +592,7 @@ impl Editor {
             for (a, b, w) in v {
                 let w = w.clamp(0., 1790.);
                 h.width.set(*a, *b, w);
+                h.hold_widths(*a, *b, held);
                 s.k[i].column((*a, *b, Some(w), None));
             }
             Ok(())

@@ -15,6 +15,9 @@ pub(super) enum Look {
 pub(super) enum Took {
     /// It names the colours, the letters or the styles of its document: those of this one, usually.
     Themed,
+    /// A page in a document: its emphasis, its lists and what somebody chose for its letters, unless all of
+    /// its look is asked for.
+    Page,
     /// It says itself how it looks (a page of another program, cells).
     Fixed,
     /// Slides: they bring their design.
@@ -29,7 +32,7 @@ impl Took {
     }
     fn choices(self, text: bool) -> Vec<Look> {
         let mut v = match self {
-            Took::Themed | Took::Slides => vec![Look::Source, Look::Here],
+            Took::Themed | Took::Page | Took::Slides => vec![Look::Source, Look::Here],
             Took::Fixed => vec![Look::Source],
             Took::Own => vec![Look::Here],
         };

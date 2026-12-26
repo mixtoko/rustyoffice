@@ -1886,7 +1886,7 @@ Exportar la selección como PNG…	Exportar a selección como PNG…
 Exportar la selección como SVG…	Exportar a selección como SVG…
 Ajustar a las formas	Axustar ás formas
 Reglas	Regras
-Insertado; {} elementos del SVG (textos, imágenes…) no se han podido importar	Inserido; {} elementos do SVG (textos, imaxes…) non se puideron importar
+Insertado; {} elementos del SVG (imágenes…) no se han podido importar	Inserido; {} elementos do SVG (imaxes…) non se puideron importar
 el SVG es demasiado grande	o SVG é grande de máis
 Al hacer clic	Ao premer
 Con la anterior	Coa anterior
@@ -3016,7 +3016,7 @@ Minigráficos	Minigráficos
 Mostrar todas las filas	Amosar todas as filas
 Más filtros	Máis filtros
 Ocultar los saltos de página	Agochar as quebras de páxina
-Operaciones múltiples…	Operacións múltiplas…
+Tabla de datos (operaciones múltiples)…	Táboa de datos (operacións múltiplas)…
 Quitar las flechas	Retirar as frechas
 Quitar los minigráficos	Retirar os minigráficos
 Quitar todos los saltos de página	Retirar todas as quebras de páxina
@@ -3216,7 +3216,6 @@ Guiones	Trazos
 Leyenda completa	Lenda completa
 Modificar la fuente	Modificar a fonte
 Niveles de título	Niveis de título
-No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar	Non hai títulos, lendas, notas nin parágrafos numerados aos que apuntar
 Notas al final	Notas finais
 Notas al pie	Notas a rodapé
 Numeración de las notas…	Numeración das notas…
@@ -5992,7 +5991,7 @@ Grabación borrada de 1 diapositiva	Gravación borrada de 1 diapositiva
 Tiempos guardados en 1 diapositiva	Tempos gardados en 1 diapositiva
 1 celda con datos en esta	1 cela con datos nesta
 Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Inserido; aquí non se ve 1 elemento do SVG (textos, imaxes…), que se conserva no ficheiro
-Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar	Inserido; 1 elemento do SVG (textos, imaxes…) non se puido importar
+Insertado; 1 elemento del SVG (imágenes…) no se ha podido importar	Inserido; 1 elemento do SVG (imaxes…) non se puido importar
 1 fila cumple las condiciones	1 fila cumpre as condicións
 1 fila cumple los criterios	1 fila cumpre os criterios
 PDF de 1 página guardado en {}	PDF de 1 páxina gardado en {}
@@ -6191,6 +6190,10 @@ Patrón de documentos…	Principal de documentos…
 Patrón de documentos	Principal de documentos
 Lo mismo que en las páginas de notas	O mesmo que nas páxinas de notas
 Se ve al imprimir varias diapositivas en cada hoja.	Vese ao imprimir varias diapositivas en cada folla.
+Destello en negrita	Escintileo en negra
+Aparición de la negrita	Aparición da negra
+Subrayado letra a letra	Subliñado letra a letra
+Color de pincel	Cor de pincel
 Salto de sección continuo	Salto de sección continuo
 Salto de sección en página par	Salto de sección en páxina par
 Salto de sección en página impar	Salto de sección en páxina impar
@@ -6214,6 +6217,13 @@ Todos los estilos	Todos os estilos
 Salto de sección en página siguiente	Salto de sección na páxina seguinte
 Número de columnas	Número de columnas
 Número de filas	Número de filas
+Convertir en número	Converter en número
+Dejarlo como texto	Deixar como texto
+Número guardado como texto	Número gardado como texto
+De A a Z	Do A ao Z
+De Z a A	Do Z ao A
+Ordenar de A a Z	Ordenar do A ao Z
+Ordenar de Z a A	Ordenar do Z ao A
 Formato de los números de página	Formato dos números de páxina
 Formato de los números de página…	Formato dos números de páxina…
 Convertir textos en números	Converter textos en números
@@ -6224,3 +6234,24 @@ El libro no tiene comentarios	O libro non ten comentarios
 Todos los comentarios	Todos os comentarios
 Imprimir títulos y cuadrícula…	Imprimir títulos e grade…
 Los que usa el libro y los más usados	Os do libro e os máis usados
+Bloquear celda	Bloquear cela
+No hay números que sumar en la selección ni junto a ella	Non hai números que sumar na selección nin ao seu carón
+Ancho de columna (cm)	Largura de columna (cm)
+Alto de fila (cm)	Altura de fila (cm)
+Una fila no baja de lo que ocupa su texto	Unha fila non baixa do que ocupa o seu texto
+Ajustar las columnas al texto	Axustar as columnas ao texto
+Copia antes un formato	Copia antes un formato
+Formato de hora	Formato de hora
+Interlineado de 1,5	Entreliñado de 1,5
+Interlineado doble	Entreliñado dobre
+Interlineado sencillo	Entreliñado sinxelo
+Pegar formato	Pegar formato
+Una capa oculta no se imprime ni sale en el PDF	Unha capa oculta non se imprime nin sae no PDF
+Principio de página	Principio de páxina
+Final de página	Final de páxina
+Posición actual	Posición actual
+Repetir filas de título	Repetir filas de título
+Cambiar --> , ==> , <-- y <== por flechas	Cambiar --> , ==> , <-- e <== por frechas
+Ajustar los espacios al cortar, pegar o arrastrar palabras	Axustar os espazos ao cortar, pegar ou arrastrar palabras
+No hay títulos, leyendas, notas, párrafos numerados ni marcadores a los que apuntar	Non hai títulos, lendas, notas, parágrafos numerados nin marcadores aos que apuntar
+Recortar en %…	Recortar en %…

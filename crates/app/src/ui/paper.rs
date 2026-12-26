@@ -105,12 +105,26 @@ impl App {
         let p = self.tabs.get_mut(self.current)?;
         let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0).to_string();
         let mut op = pdf::Options::with_title(&base);
+        if !prints {
+            let about = super::tools::properties::for_pdf(p);
+            if !about.title.trim().is_empty() {
+                op.title = about.title.trim().into();
+            }
+            (op.author, op.subject, op.keywords) = (about.author.trim().into(), about.subject.trim().into(), about.words.trim().into());
+        }
+        // A PDF saved again keeps what was noted on it.
+        let noted = !prints && crate::formats::pdf(&p.path);
+        let mut comments = Comments::No;
         let (origin, notes) = match &mut p.view {
             View::Word(v) => (Origin::Pages(Arc::new(v.pages.clone()), vec![]), Arc::default()),
             View::Slides(v) => {
                 let shown = v.shown();
                 op.show = super::print::extras::shows(v, &shown);
-                (Origin::Pages(Arc::new(v.every(prints, &mut self.fonts)), vec![]), Arc::new(shown.into_iter().map(|i| v.rich_notes_of(i)).collect()))
+                let mut pages = v.every(prints, &mut self.fonts);
+                if noted && super::print::extras::with_comments(v, &mut pages, &shown) {
+                    comments = Comments::Notes;
+                }
+                (Origin::Pages(Arc::new(pages), vec![]), Arc::new(shown.into_iter().map(|i| v.rich_notes_of(i)).collect()))
             }
             View::Sheet(v) => {
                 let visible = (0..v.workbook.sheets.len()).filter(|i| !v.workbook.sheets[*i].hidden).collect();
@@ -120,7 +134,7 @@ impl App {
             }
             _ => return None,
         };
-        Some(Job { origin, choice: Choice::All, odd: None, content: Content::Pages, notes, notes_page: Default::default(), redacted: None, topics: Arc::default(), marks: Marks::Nothing, comments: Comments::No, bookmarks: false, op, sheets: None, target, protected: p.password.is_some(), sign: None, show_it: false, speech: false })
+        Some(Job { origin, choice: Choice::All, odd: None, content: Content::Pages, notes, notes_page: Default::default(), redacted: None, topics: Arc::default(), marks: Marks::Nothing, comments, bookmarks: false, op, sheets: None, target, protected: p.password.is_some(), sign: None, show_it: false, speech: false })
     }
     /// Runs the job in another thread.
     pub(super) fn run_job(&mut self, t: Job) {

@@ -1104,6 +1104,27 @@ fn inserted_image_survives_ods() {
     assert!(inside(c[0], &h.width, 2) && inside(c[1], &h.height, 3) && (c[2] - 100.).abs() < 2., "{c:?}");
 }
 
+/// Which widths are by hand is known after saving, and goes with the columns that move.
+#[test]
+fn widths_by_hand_round_trip() {
+    use spreadsheet::edit::{Axis2, Editor};
+    let x = to_xlsx(&ods(AUTO, BODY, "", "")).unwrap();
+    let mut l = workbook(&x.bytes);
+    let mut e = Editor::new(x.bytes, false).unwrap();
+    e.widths_of(&mut l, 0, &[(5, 6, 90.)]).unwrap();
+    e.fitted_widths(&mut l, 0, &[(8, 8, 120.)]).unwrap();
+    let held = |l: &spreadsheet::Workbook| (4..11).filter(|c| l.sheets[0].holds_width(*c)).collect::<Vec<u32>>();
+    assert_eq!(held(&l), [5, 6]);
+    e.insert(&mut l, 0, Axis2::Columns, 5, 1).unwrap();
+    assert_eq!(held(&l), [6, 7]);
+    let saved = e.bytes(&l).unwrap();
+    assert_eq!(held(&workbook(&saved)), [6, 7]);
+    let b = to_xlsx(&from_xlsx(&saved).unwrap().bytes).unwrap();
+    let back = workbook(&b.bytes);
+    assert_eq!(held(&back), [6, 7]);
+    assert!((back.sheets[0].width.size(9) - 120.).abs() < 1.5);
+}
+
 /// Cells inserted, moved, resized, hidden and filled are the same after going through ODS.
 #[test]
 fn edited_cells_round_trip() {

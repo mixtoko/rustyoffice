@@ -172,6 +172,41 @@ fn short(s: &str) -> String {
     o
 }
 
+// ---------- A page as a workbook ----------
+
+/// Whether a file that says it is a workbook is a page: many programs give their tables like that.
+pub fn is_page_inside(begin: &[u8]) -> bool {
+    let s = decode(begin[..begin.len().min(1024)].to_vec()).to_ascii_lowercase();
+    let s = s.trim_start_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
+    s.starts_with('<') && ["<html", "<!doctype html", "<table", "<head", "<meta", "<style"].iter().any(|t| s.contains(t)) && !s.contains("<workbook")
+}
+/// A page as an XLSX, with its tables and the lines around them in a sheet with that name, and what is to
+/// be said of it.
+pub fn page_to_xlsx(b: &[u8], name: &str) -> Result<(Vec<u8>, Vec<String>), String> {
+    let s = text_of(b)?;
+    let t = clip_table::read_html_page(&s).ok_or("La página no tiene ninguna tabla")?;
+    let mut l = crate::csv::read(String::new(), {
+        let n: String = name.chars().filter(|c| !"[]:*?/\\".contains(*c) && !c.is_control()).take(31).collect();
+        let n = n.trim_matches(['\'', ' ']);
+        if n.is_empty() { "1".into() } else { n.into() }
+    });
+    let mut e = crate::edit::Editor::from_csv(vec![], false);
+    e.to_excel(&mut l)?;
+    e.paste_table(&mut l, 0, (0, 0), &t, true)?;
+    // As wide as it says, or as what they have.
+    let mut longest: Vec<usize> = vec![];
+    for (k, x) in t.rows.iter().flat_map(|r| r.iter().enumerate()).filter_map(|(k, x)| Some((k, x.as_ref()?))) {
+        if longest.len() <= k {
+            longest.resize(k + 1, 0);
+        }
+        longest[k] = longest[k].max(x.text.lines().map(|l| l.chars().take(60).count()).max().unwrap_or(0));
+    }
+    let widths: Vec<(u32, u32, f32)> = longest.iter().enumerate().map(|(k, n)| (k as u32, k as u32, t.widths.get(k).copied().flatten().map_or((n * 7 + 12).max(64) as f32, |w| w / 0.75))).collect();
+    e.widths_of(&mut l, 0, &widths)?;
+    let cut = "la página tiene más de lo que cabe en la hoja: falta una parte";
+    Ok((e.bytes(&l)?, if t.cut { vec![cut.into()] } else { vec![] }))
+}
+
 // ---------- The tables of a page ----------
 
 fn tables(s: &str) -> Result<Choices, String> {
@@ -183,7 +218,7 @@ fn tables(s: &str) -> Result<Choices, String> {
     let (mut n, mut at) = (0u32, 0);
     let mut ids: HashMap<String, usize> = HashMap::new();
     let mut numbers = vec![];
-    while let Some(k) = clip_table::next_table(html, &lower, at) {
+    while let Some(k) = clip_table::next_table(&lower, at) {
         n += 1;
         at = html[k..].find('>').map_or(html.len(), |e| k + e + 1);
         if r.list.len() >= MAX_CHOICES || work == 0 || cells == 0 {
@@ -222,7 +257,7 @@ fn table(s: &str, which: &Which) -> Option<Brought> {
     let html = clip_table::within(s);
     let lower = html.to_ascii_lowercase();
     let (mut n, mut at) = (0u32, 0);
-    while let Some(k) = clip_table::next_table(html, &lower, at) {
+    while let Some(k) = clip_table::next_table(&lower, at) {
         n += 1;
         let found = match which {
             Which::Table(m) => *m == n,

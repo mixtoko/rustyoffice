@@ -672,6 +672,13 @@ impl App {
         }
         self.ribbon_rows(k, &rows)
     }
+    /// What the ribbon shows of a menu because it has no other place.
+    #[cfg(test)]
+    pub(super) fn rest_of(&mut self, menu: &'static str) -> Vec<String> {
+        let k = self.menus_kind();
+        let rows: Vec<Line> = menus::rows_of(k, menu).filter(|f| matches!(f.row, Row::Rest)).map(Line::Row).collect();
+        self.ribbon_rows(k, &rows).into_iter().map(|c| c.text.to_string()).collect()
+    }
     /// The menu of the chosen object, as with the right button on its middle.
     fn whole_object_menu(&mut self) {
         let c = match self.view() {
@@ -1030,6 +1037,19 @@ impl App {
             Action::Ribbon(_) => return (None, true),
             Action::Strike => return has(|e| e.strike),
             Action::Merge => return has(|e| e.merged_at),
+            Action::Writer(writer::Extra::LinkPrevious) => {
+                let linked = if let Some(View::Word(v)) = self.view() { v.edge_here().and_then(|e| e.follows(v)) } else { None };
+                return (Some(linked == Some(true)), linked.is_some());
+            }
+            Action::Writer(writer::Extra::DifferentFirst) => {
+                let Some(View::Word(v)) = self.view() else { return (None, false) };
+                let s = match v.edge_here() {
+                    Some(e) => v.document().and_then(|d| d.sections.get(e.section)),
+                    None => v.section(),
+                };
+                return (Some(s.is_some_and(|s| s.title_page)), true);
+            }
+            Action::WriterLayout(writer_layout::Am::EvenOdd) => return (Some(matches!(self.view(), Some(View::Word(v)) if v.document().is_some_and(|d| d.even_and_odd_headers))), true),
             Action::Letters(letters::Op::Position(p)) => return (Some(e.is_some_and(|e| e.position == p)), true),
             Action::WriterLayout(writer_layout::Am::Direction(left)) => return (Some(e.is_some_and(|e| e.rtl == Some(left))), true),
             Action::Impress(impress::Op::Drawing(d)) => {
@@ -1363,7 +1383,8 @@ impl App {
         }
         for (i, (s, x)) in b.text.iter().enumerate().filter(|_| b.look != Look::Letter).filter_map(|(i, x)| Some((i, x.as_ref()?))) {
             let y = if b.look == Look::Small { middle } else { oy + TOP + 48. + i as f32 * 14. };
-            self.raw_label(o, s, ox + x, y, LABEL, color, false);
+            let sorts = if let Action::Sort(descending) = b.a { self.sort_name_short(descending) } else { None };
+            self.raw_label(o, sorts.map_or(s, |s| crate::lang::tr(s)), ox + x, y, LABEL, color, false);
         }
         if let Some((x, y)) = b.arrow {
             let (x, y) = (x + ox, y + oy);

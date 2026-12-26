@@ -412,3 +412,27 @@ fn the_same_table_many_times() {
     let o = (0..l.sheets[0].objects.len()).find(|o| l.slicer(0, *o).is_some()).unwrap();
     assert!(matches!(&l.slicer(0, o).unwrap().source, crate::slicers::Source::Pivot { parts, .. } if parts.len() == 1));
 }
+
+/// Without groups, the subtotal of a day says the day, not its serial number.
+#[test]
+fn the_subtotal_of_a_date() {
+    let (mut l, mut e) = workbook(BANK);
+    let mut d = def("A1:C7");
+    d.rows = vec![0, 1];
+    e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5)).unwrap();
+    assert_eq!(shown(&l, 0)[1..4], ["07/01/2024|Sur|60", "07/01/2024 Total||60", "05/11/2024|Norte|10"]);
+    let dated = d.dated(&l, 0);
+    assert_eq!((d.item_shown(dated.as_ref(), 0, &super::super::Item::Num(45298.)), d.dated(&l, 1).is_none()), ("07/01/2024".into(), true));
+}
+
+/// The years of a pivot table are texts that nobody has to turn into numbers.
+#[test]
+fn the_years_are_not_numbers_kept_as_texts() {
+    let (mut l, mut e) = workbook(BANK);
+    let mut d = def("A1:C7");
+    d.group_dates(&l, 0, &units(&[Unit::Months, Unit::Years]), None, None, 1.).unwrap();
+    e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5)).unwrap();
+    e.write(&mut l, 0, vec![(20, 5, "'2024".into())]).unwrap();
+    let says = |f: u32| l.sheets[0].cell(f, 5).is_some_and(|x| l.number_as_text(&l.sheets[0], f, x));
+    assert_eq!((l.visible(&l.sheets[0], 1, 5), says(1), says(20)), ("2024".into(), false, true));
+}

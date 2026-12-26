@@ -168,6 +168,12 @@ mod tests {
         let (l, r) = read("reading-10.csv", b"a\xA4o;ESPA\xA5A;caf\x82\n");
         assert_eq!((r.doubt, r.encoding, r.options.code), (None, "DOS (CP850)", Encoding::Cp850));
         assert_eq!([0, 1, 2].map(|c| shown(&l, 0, c)), ["año", "ESPAÑA", "café"]);
+        // With two bytes for each letter.
+        for (mark, bytes) in [([0xFF, 0xFE], u16::to_le_bytes as fn(u16) -> [u8; 2]), ([0xFE, 0xFF], u16::to_be_bytes)] {
+            let b: Vec<u8> = mark.into_iter().chain("año;2\n".encode_utf16().flat_map(bytes)).collect();
+            let (l, r) = read("reading-11.csv", &b);
+            assert_eq!((r.doubt, r.encoding, shown(&l, 0, 0).as_str()), (None, "UTF-16", "año"));
+        }
         // Windows-1252 is what it is.
         let (_, r) = read("reading-3.csv", b"a\xf1o,1\n");
         assert_eq!((r.doubt, r.encoding), (None, "Windows-1252"));

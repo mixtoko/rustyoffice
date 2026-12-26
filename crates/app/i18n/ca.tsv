@@ -1926,7 +1926,7 @@ Exportar la selección como PNG…	Exporta la selecció com a PNG…
 Exportar la selección como SVG…	Exporta la selecció com a SVG…
 Ajustar a las formas	Ajusta a les formes
 Reglas	Regles
-Insertado; {} elementos del SVG (textos, imágenes…) no se han podido importar	S'ha inserit; {} elements de l'SVG (textos, imatges…) no s'han pogut importar
+Insertado; {} elementos del SVG (imágenes…) no se han podido importar	S'ha inserit; {} elements de l'SVG (imatges…) no s'han pogut importar
 el SVG es demasiado grande	l'SVG és massa gran
 Al hacer clic	En fer clic
 Con la anterior	Amb l'anterior
@@ -3076,7 +3076,7 @@ Minigráficos	Minigràfics
 Mostrar todas las filas	Mostra totes les files
 Más filtros	Més filtres
 Ocultar los saltos de página	Amaga els salts de pàgina
-Operaciones múltiples…	Operacions múltiples…
+Tabla de datos (operaciones múltiples)…	Taula de dades (operacions múltiples)…
 Quitar las flechas	Treu les fletxes
 Quitar los minigráficos	Treu els minigràfics
 Quitar todos los saltos de página	Treu tots els salts de pàgina
@@ -3277,7 +3277,6 @@ Guiones	Guions
 Leyenda completa	Llegenda sencera
 Modificar la fuente	Modifica la font
 Niveles de título	Nivells de títol
-No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar	No hi ha títols, llegendes, notes ni paràgrafs numerats als quals apuntar
 Notas al final	Notes al final
 Notas al pie	Notes al peu
 Numeración de las notas…	Numeració de les notes…
@@ -6056,7 +6055,7 @@ Grabación borrada de 1 diapositiva	Gravació esborrada de 1 diapositiva
 Tiempos guardados en 1 diapositiva	S'han desat els cronometratges a 1 diapositiva
 1 celda con datos en esta	1 cel·la amb dades en aquest
 Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Inserit; ací no es veu 1 element de l'SVG (textos, imatges…), que es conserva al fitxer
-Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar	S'ha inserit; 1 element de l'SVG (textos, imatges…) no s'ha pogut importar
+Insertado; 1 elemento del SVG (imágenes…) no se ha podido importar	S'ha inserit; 1 element de l'SVG (imatges…) no s'ha pogut importar
 1 fila cumple las condiciones	1 fila compleix les condicions
 1 fila cumple los criterios	1 fila compleix els criteris
 PDF de 1 página guardado en {}	S'ha desat un PDF d'1 pàgina a {}
@@ -6255,6 +6254,10 @@ Patrón de documentos…	Patró de documents…
 Patrón de documentos	Patró de documents
 Lo mismo que en las páginas de notas	El mateix que a les pàgines de notes
 Se ve al imprimir varias diapositivas en cada hoja.	Es veu en imprimir diverses diapositives a cada full.
+Destello en negrita	Centelleig en negreta
+Aparición de la negrita	Aparició de la negreta
+Subrayado letra a letra	Subratllat lletra a lletra
+Color de pincel	Color de pinzell
 Salto de sección continuo	Salt de secció continu
 Salto de sección en página par	Salt de secció en pàgina parella
 Salto de sección en página impar	Salt de secció en pàgina senar
@@ -6278,6 +6281,13 @@ Todos los estilos	Tots els estils
 Salto de sección en página siguiente	Salt de secció a la pàgina següent
 Número de columnas	Nombre de columnes
 Número de filas	Nombre de files
+Convertir en número	Converteix en nombre
+Dejarlo como texto	Deixa-ho com a text
+Número guardado como texto	Nombre desat com a text
+De A a Z	De la A a la Z
+De Z a A	De la Z a la A
+Ordenar de A a Z	Ordena de la A a la Z
+Ordenar de Z a A	Ordena de la Z a la A
 Formato de los números de página	Format dels números de pàgina
 Formato de los números de página…	Format dels números de pàgina…
 Convertir textos en números	Converteix els textos en nombres
@@ -6288,3 +6298,24 @@ El libro no tiene comentarios	El llibre no té comentaris
 Todos los comentarios	Tots els comentaris
 Imprimir títulos y cuadrícula…	Imprimeix títols i quadrícula…
 Los que usa el libro y los más usados	Els del llibre i els més usats
+Bloquear celda	Bloca la cel·la
+No hay números que sumar en la selección ni junto a ella	No hi ha nombres per sumar a la selecció ni al costat
+Ancho de columna (cm)	Amplada de columna (cm)
+Alto de fila (cm)	Alçada de fila (cm)
+Una fila no baja de lo que ocupa su texto	Una fila no baixa del que ocupa el seu text
+Ajustar las columnas al texto	Ajusta les columnes al text
+Copia antes un formato	Copia abans un format
+Formato de hora	Format d'hora
+Interlineado de 1,5	Interlineat d'1,5
+Interlineado doble	Interlineat doble
+Interlineado sencillo	Interlineat senzill
+Pegar formato	Enganxa el format
+Una capa oculta no se imprime ni sale en el PDF	Una capa oculta no s’imprimeix ni surt al PDF
+Principio de página	Principi de pàgina
+Final de página	Final de pàgina
+Posición actual	Posició actual
+Repetir filas de título	Repetir files de títol
+Cambiar --> , ==> , <-- y <== por flechas	Canviar --> , ==> , <-- i <== per fletxes
+Ajustar los espacios al cortar, pegar o arrastrar palabras	Ajustar els espais en retallar, enganxar o arrossegar paraules
+No hay títulos, leyendas, notas, párrafos numerados ni marcadores a los que apuntar	No hi ha títols, llegendes, notes, paràgrafs numerats ni marcadors als quals apuntar
+Recortar en %…	Retallar en %…

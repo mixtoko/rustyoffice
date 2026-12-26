@@ -181,7 +181,11 @@ pub(in super::super) fn nothing_in(items: &[Item], id: u8) -> bool {
 impl App {
     /// Opens a form; `texts` are the contents of its fields. The first one gets the focus.
     pub(in super::super) fn open_form(&mut self, f: Form, texts: Vec<(u8, String)>) {
-        let focus = texts.first().map_or(0, |t| t.0);
+        let first = f.items.iter().find_map(|i| match i {
+            Item::Text(id, ..) | Item::Lines(id, ..) | Item::Check(id, ..) | Item::Choice(id, ..) | Item::List(id, ..) | Item::Color(id, ..) => Some(*id),
+            _ => None,
+        });
+        let focus = texts.first().map(|t| t.0).or(first).unwrap_or(0);
         self.open_dialog(Box::new(f), texts, focus);
     }
     /// Changes the workbook from a dialog; if it fails, the reason.

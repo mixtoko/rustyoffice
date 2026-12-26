@@ -1926,7 +1926,7 @@ Exportar la selección como PNG…	Exporter la sélection au format PNG…
 Exportar la selección como SVG…	Exporter la sélection au format SVG…
 Ajustar a las formas	Aligner sur les formes
 Reglas	Règles
-Insertado; {} elementos del SVG (textos, imágenes…) no se han podido importar	Inséré ; {} éléments SVG (textes, images…) n'ont pas pu être importés
+Insertado; {} elementos del SVG (imágenes…) no se han podido importar	Inséré ; {} éléments SVG (images…) n'ont pas pu être importés
 el SVG es demasiado grande	le SVG est trop volumineux
 Al hacer clic	Au clic
 Con la anterior	Avec le précédent
@@ -3076,7 +3076,7 @@ Minigráficos	Sparklines
 Mostrar todas las filas	Afficher toutes les lignes
 Más filtros	Plus de filtres
 Ocultar los saltos de página	Masquer les sauts de page
-Operaciones múltiples…	Opérations multiples…
+Tabla de datos (operaciones múltiples)…	Table de données (opérations multiples)…
 Quitar las flechas	Supprimer les flèches
 Quitar los minigráficos	Supprimer les sparklines
 Quitar todos los saltos de página	Supprimer tous les sauts de page
@@ -3277,7 +3277,6 @@ Guiones	Tirets
 Leyenda completa	Légende complète
 Modificar la fuente	Modifier la source
 Niveles de título	Niveaux de titre
-No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar	Aucun titre, légende, note ou paragraphe numéroté vers lequel renvoyer
 Notas al final	Notes de fin
 Notas al pie	Notes de bas de page
 Numeración de las notas…	Numérotation des notes…
@@ -6056,7 +6055,7 @@ Grabación borrada de 1 diapositiva	Enregistrement effacé de 1 diapositive
 Tiempos guardados en 1 diapositiva	Minutages enregistrés sur 1 diapo
 1 celda con datos en esta	1 cellule avec des données dans celle-ci
 Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Inséré ; 1 élément du SVG (textes, images…) n’est pas affiché ici, mais il est conservé dans le fichier
-Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar	Inséré ; 1 élément SVG (textes, images…) n'a pas pu être importé
+Insertado; 1 elemento del SVG (imágenes…) no se ha podido importar	Inséré ; 1 élément SVG (images…) n'a pas pu être importé
 1 fila cumple las condiciones	1 ligne remplit les conditions
 1 fila cumple los criterios	1 ligne remplit les critères
 PDF de 1 página guardado en {}	PDF de 1 page enregistré dans {}
@@ -6255,6 +6254,10 @@ Patrón de documentos…	Masque du document…
 Patrón de documentos	Masque du document
 Lo mismo que en las páginas de notas	Comme sur les pages de notes
 Se ve al imprimir varias diapositivas en cada hoja.	Visible quand plusieurs diapos sont imprimées par feuille.
+Destello en negrita	Flash en gras
+Aparición de la negrita	Apparition du gras
+Subrayado letra a letra	Soulignement lettre par lettre
+Color de pincel	Couleur au pinceau
 Salto de sección continuo	Saut de section continu
 Salto de sección en página par	Saut de section page paire
 Salto de sección en página impar	Saut de section page impaire
@@ -6278,6 +6281,13 @@ Todos los estilos	Tous les styles
 Salto de sección en página siguiente	Saut de section page suivante
 Número de columnas	Nombre de colonnes
 Número de filas	Nombre de lignes
+Convertir en número	Convertir en nombre
+Dejarlo como texto	Laisser en texte
+Número guardado como texto	Nombre stocké sous forme de texte
+De A a Z	De A à Z
+De Z a A	De Z à A
+Ordenar de A a Z	Trier de A à Z
+Ordenar de Z a A	Trier de Z à A
 Formato de los números de página	Format des numéros de page
 Formato de los números de página…	Format des numéros de page…
 Convertir textos en números	Convertir le texte en nombres
@@ -6288,3 +6298,24 @@ El libro no tiene comentarios	Le classeur n'a pas de commentaires
 Todos los comentarios	Tous les commentaires
 Imprimir títulos y cuadrícula…	Imprimer les titres et le quadrillage…
 Los que usa el libro y los más usados	Ceux du classeur et les plus courants
+Bloquear celda	Verrouiller la cellule
+No hay números que sumar en la selección ni junto a ella	Il n’y a pas de nombres à additionner dans la sélection ni à côté
+Ancho de columna (cm)	Largeur de colonne (cm)
+Alto de fila (cm)	Hauteur de ligne (cm)
+Una fila no baja de lo que ocupa su texto	Une ligne n’est jamais moins haute que son texte
+Ajustar las columnas al texto	Ajuster les colonnes au texte
+Copia antes un formato	Copiez d'abord une mise en forme
+Formato de hora	Format d'heure
+Interlineado de 1,5	Interligne 1,5
+Interlineado doble	Interligne double
+Interlineado sencillo	Interligne simple
+Pegar formato	Coller la mise en forme
+Una capa oculta no se imprime ni sale en el PDF	Un calque masqué n’est ni imprimé ni exporté en PDF
+Principio de página	Haut de page
+Final de página	Bas de page
+Posición actual	Position actuelle
+Repetir filas de título	Répéter les lignes d’en-tête
+Cambiar --> , ==> , <-- y <== por flechas	Remplacer --> , ==> , <-- et <== par des flèches
+Ajustar los espacios al cortar, pegar o arrastrar palabras	Ajuster les espaces en coupant, collant ou faisant glisser des mots
+No hay títulos, leyendas, notas, párrafos numerados ni marcadores a los que apuntar	Il n’y a ni titre, ni légende, ni note, ni paragraphe numéroté, ni signet auquel renvoyer
+Recortar en %…	Rogner en %…

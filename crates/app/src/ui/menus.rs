@@ -234,6 +234,7 @@ pub(super) fn whole(a: Action) -> Action {
         Action::Dialog(Act::Open(Unprotect(Some(_)))) => Action::Dialog(Act::Open(Unprotect(Some(0)))),
         Action::Dialog(Act::DoSheet(SheetOp::Hide(_))) => Action::Dialog(Act::DoSheet(SheetOp::Hide(0))),
         Action::Writer(writer::Extra::SpecialChars) => Action::Herr(tools::Hr::SpecialChars),
+        Action::Dialog(Act::Open(Series)) => super::calc_cells::order(super::calc_cells::CellsOp::Series),
         a => a,
     }
 }
@@ -252,7 +253,8 @@ fn placed(k: Kind, a: Action) -> bool {
         })
     }
     // Menus that are now in several pieces.
-    let split = matches!(a, Action::Writer(writer::Extra::ReviewMenu) | Action::Letters(letters::Op::Menu)) || a == super::calc_more::order(super::calc_more::More::CellsMenu);
+    let split = matches!(a, Action::Writer(writer::Extra::ReviewMenu) | Action::Letters(letters::Op::Menu)) || a == super::calc_more::order(super::calc_more::More::CellsMenu)
+        || k == Kind::Calc && a == Action::Data(super::data::DataAction::Tool(super::data_tools::Tool::Menu(super::data_tools::Group::Arrange)));
     let a = whole(a);
     split || table::bar(k).iter().any(|t| has(t.1, a))
 }
@@ -522,7 +524,9 @@ impl App {
             Action::ListText(numbers) => (Some(e.is_some_and(|e| e.list == 1 + numbers as u8)), true),
             Action::WrapText => (Some(e.is_some_and(|e| e.wrap_text)), true),
             Action::Theme => (Some(self.dark), true),
+            a if a == calc_more::order(calc_more::More::Quick(calc_quick::Quick::Lock)) => (Some(self.locked_here()), true),
             Action::Letters(letters::Op::Brush) => (Some(self.brush.is_some()), self.can_copy_format()),
+            Action::Letters(letters::Op::PasteLook) => (None, self.look_to_paste().is_some()),
             Action::Dialog(dialog::Act::Open(dialog::Open::Picture)) => (None, self.picture_chosen()),
             Action::Shared(shared::Cmd::ImageMap) => (None, self.look_chosen()),
             Action::Shared(shared::Cmd::Recolor | shared::Cmd::Filter) => (None, self.picture_chosen()),
@@ -590,6 +594,9 @@ impl App {
         }
         // Those that open another menu say so with an arrow, and not with dots.
         for c in &mut v {
+            if let Some(Action::Sort(descending)) = c.order {
+                c.text = crate::lang::tr(self.sort_name(descending)).to_string();
+            }
             if c.order.is_some_and(|a| opens_menu(a) || a == Action::TableMenu) {
                 c.shortcut = "›";
                 c.text = crate::lang::tr(&c.text).trim_end_matches(['▸', '…', ' ']).to_string();

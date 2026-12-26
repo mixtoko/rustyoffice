@@ -353,8 +353,8 @@ impl App {
         }
     }
     /// Field buttons over the pivot charts in view: the fields of values, of the axis and of
-    /// the legend of its table.
-    pub(super) fn paint_pivot_charts(&mut self, o: &mut Vec<Command>, t: &Theme) {
+    /// the legend of its table. The sheet is white with the dark theme too, and so are they.
+    pub(super) fn paint_pivot_charts(&mut self, o: &mut Vec<Command>) {
         let Some(View::Sheet(v)) = self.view() else { return };
         let Some(h) = v.sheet() else { return };
         if !h.objects.iter().any(|x| matches!(&x.content, ::spreadsheet::Content::Chart(g) if g.pivot.is_some())) {
@@ -379,7 +379,7 @@ impl App {
                 let q = [x, y, w, 20.];
                 o.push(Command::Rect { x, y, w, h: 20., color: 0xF3F4F6 });
                 o.extend(render::frame(x, y, w, 20., 1., 0x9AA0A6));
-                self.raw_clipped(o, &s, x + 5., y + 10., w - 20., 12., t.text);
+                self.raw_clipped(o, &s, x + 5., y + 10., w - 20., 12., 0x1F2328);
                 o.push(Command::Polygon { points: vec![(x + w - 12., y + 8.), (x + w - 5., y + 8.), (x + w - 8.5, y + 13.)], color: 0x4B5058 });
                 if let Some(q) = crate::sheet_view::slicers::cut(q, pane) {
                     self.areas.push((q, Action::Data(data::DataAction::Tool(data_tools::Tool::PivotField(n as u16, b as u8)))));

@@ -5,6 +5,7 @@ mod numbered;
 mod help;
 mod guide;
 mod bar;
+mod crop;
 mod note;
 mod paste_look;
 mod menus;
@@ -775,6 +776,8 @@ pub struct App {
     object_pane: bool,
     side: impress::side_panel::Side,
     brush: Option<brush::Brush>,
+    /// The format copied with the keyboard, and in which document.
+    copied_look: Option<(u64, std::rc::Rc<dyn brush::Paint>)>,
     filter: Option<filter::Panel>,
     equation: Option<equation::EquationPanel>,
     merge: Option<Box<mail_merge::Panel>>,
@@ -1099,6 +1102,7 @@ impl App {
             object_pane: false,
             side: Default::default(),
             brush: None,
+            copied_look: None,
             filter: None,
             equation: None,
             merge: None,
@@ -1655,7 +1659,7 @@ impl App {
         self.filter_buttons();
         self.outline_buttons();
         self.paint_over_sheet(&mut o, t);
-        self.paint_pivot_charts(&mut o, t);
+        self.paint_pivot_charts(&mut o);
         self.paint_chart_part(&mut o, t);
         self.slicer_areas();
         self.paint_over_slides(&mut o, t);
@@ -1719,6 +1723,7 @@ impl App {
         self.paint_pinned_comments(&mut o, t);
         self.paint_in_place(&mut o, t);
         self.paint_validation(&mut o, aw, ah, t);
+        self.paint_text_number(&mut o, t);
         self.paint_comment(&mut o, aw, ah, t);
         self.paint_note_over(&mut o, t);
         self.paint_fly(&mut o, aw, ah, t);

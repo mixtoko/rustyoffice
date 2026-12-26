@@ -193,7 +193,8 @@ fn captions_with_chapters_via_odt() {
     assert!(c.contains("<text:sequence-decl text:display-outline-level=\"1\" text:separation-character=\"-\" text:name=\"Mapa\"/>"), "{c}");
     assert!(c.contains("style:num-format=\"I\">2-II</text:sequence>"), "{c}");
     let back = part(&to_docx(&odt).unwrap().bytes, "word/document.xml");
-    assert_eq!((back.matches("STYLEREF 1 \\s").count(), back.matches("SEQ Mapa \\* ROMAN \\s 1").count()), (2, 2), "{back}");
+    // The one alone goes as a field that ODF does not have.
+    assert_eq!((back.matches("STYLEREF 1 \\s").count(), back.matches("SEQ Mapa \\* ROMAN \\s 1").count()), (3, 2), "{back}");
     let mut t = vec![];
     document::paragraphs(&open(&to_docx(&odt).unwrap().bytes).sections[0].blocks, &mut |p| t.push(p.text()));
     assert_eq!(t[..3], ["Mapa 2-I. Costa", "Mapa 2-II. Costa", "2"]);

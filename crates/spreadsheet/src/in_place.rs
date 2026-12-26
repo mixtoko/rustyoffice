@@ -336,6 +336,11 @@ impl Editor {
                 Some((r.c0, (r.c1 + 1).max(end(b) as u32).min(MAX_COLS), w))
             });
             h.width = Axis::new(h.width.default, widths.collect());
+            for (a, b) in std::mem::take(&mut h.held_widths) {
+                if let Some(r) = move_range(Range { f0: 0, c0: a, f1: 0, c1: b }, op) {
+                    h.hold_widths(r.c0, (r.c1 + 1).max(end(b + 1) as u32).min(MAX_COLS) - 1, true);
+                }
+            }
         }
         self.after_moving(l);
     }

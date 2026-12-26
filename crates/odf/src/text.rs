@@ -1,6 +1,7 @@
 //! ODT ↔ DOCX.
 //!
 //! Both formats are read into a neutral model (`model`) and written from it.
+mod borders;
 mod charts;
 mod changes;
 mod deletions;
@@ -40,6 +41,7 @@ mod ruby;
 mod odt_read;
 mod typography;
 mod user_fields;
+pub(crate) mod word_kept;
 #[cfg(test)]
 pub(crate) mod tests;
 #[cfg(test)]
@@ -69,6 +71,8 @@ mod tests_roundtrip;
 #[cfg(test)]
 mod quiet_tests;
 #[cfg(test)]
+mod word_kept_tests;
+#[cfg(test)]
 mod tests_sections;
 #[cfg(test)]
 mod tests_tools;
@@ -85,6 +89,9 @@ pub(crate) use odt_read::{base64, clip_of, extension};
 
 /// ODT (or its template, or a `.fodt`) to DOCX, in memory.
 pub fn to_docx(odf: &[u8]) -> ConvResult {
+    crate::allowance::whole(|| to_docx_inside(odf))
+}
+fn to_docx_inside(odf: &[u8]) -> ConvResult {
     let doc = odt_read::read(odf)?;
     let bytes = docx_write::write(&doc)?;
     Ok(Converted { bytes, warnings: doc.warnings })
@@ -92,6 +99,9 @@ pub fn to_docx(odf: &[u8]) -> ConvResult {
 
 /// The same for a DOCX that goes as it is to other programs, inside another file.
 pub(crate) fn to_docx_for_others(odf: &[u8]) -> ConvResult {
+    crate::allowance::whole(|| to_docx_for_others_inside(odf))
+}
+fn to_docx_for_others_inside(odf: &[u8]) -> ConvResult {
     let doc = odt_read::read(odf)?;
     let bytes = docx_write::write_for(&doc, true)?;
     Ok(Converted { bytes, warnings: doc.warnings })
@@ -102,6 +112,9 @@ pub const UNREAD: &str = "Hay texto eliminado que no se ha podido leer.";
 
 /// DOCX to ODT, in memory. Checked by reading the result back: if text were lost, it fails.
 pub fn from_docx(ooxml: &[u8]) -> ConvResult {
+    crate::allowance::whole(|| from_docx_inside(ooxml))
+}
+fn from_docx_inside(ooxml: &[u8]) -> ConvResult {
     let work = crate::objects::Work::begin();
     let mut doc = docx_read::read(ooxml)?;
     doc.fit_odf();

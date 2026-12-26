@@ -136,7 +136,7 @@ impl App {
             return self.notify("Pon el cursor en una tabla con títulos y datos, o elígela entera");
         }
         let names: Vec<String> = (range.c0..=range.c1).map(|x| v.workbook.visible(&h, range.f0, x)).map(|s| if s.is_empty() { crate::lang::tr("(sin título)").to_string() } else { s }).collect();
-        let number = |x: u32| h.cell(range.f0 + 1, x).is_some_and(|c| c.kind == ::spreadsheet::Kind::Num);
+        let number = |x: u32| h.cell(range.f0 + 1, x).is_some_and(|c| c.kind == ::spreadsheet::Kind::Num && !v.workbook.styles.format(c.style).is_date());
         let by = (c.clamp(range.c0, range.c1) - range.c0) as usize;
         let columns: Vec<bool> = (range.c0..=range.c1).map(|x| x - range.c0 != by as u32 && number(x)).collect();
         let level = |by: Option<usize>| Level { by, function: 0, columns: columns.clone() };
@@ -198,6 +198,7 @@ impl App {
         let cells = self.cells_in(&[s.range]);
         self.edit_apart(cells, move |e, l| e.subtotals(l, sheet, &s), |app, r| {
             app.data.panel = None;
+            app.grow_columns(&[r]);
             if let Some(v) = app.sheet_view() {
                 v.go_to_cell(r.f0, r.c0);
             }

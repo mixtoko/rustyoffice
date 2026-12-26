@@ -14,22 +14,15 @@ pub(super) struct Drawings {
 struct Host<'w, 'd> {
     w: &'w mut OdtWriter<'d>,
     texts: &'w [(u32, Vec<Block>)],
+    /// The same, written.
+    written: Vec<(u32, String)>,
     charts: &'w [Chart],
     /// How the text goes around the outer shape, for its style.
     around: String,
 }
 impl in_text::Host for Host<'_, '_> {
     fn text(&mut self, id: u32) -> Option<String> {
-        let blocks = &self.texts.iter().find(|t| t.0 == id)?.1;
-        let saved = (self.w.master_page.take(), self.w.brk.take());
-        let mut b = String::new();
-        self.w.blocks(blocks, &mut b);
-        (self.w.master_page, self.w.brk) = saved;
-        // LibreOffice leaves out a table that ends the text of a shape.
-        if b.ends_with("</table:table>") {
-            b.push_str("<text:p/>");
-        }
-        Some(if b.is_empty() { "<text:p/>".into() } else { b })
+        self.written.iter().find(|t| t.0 == id).map(|t| t.1.clone())
     }
     fn letter(&mut self, id: u32) -> Option<String> {
         let blocks = &self.texts.iter().find(|t| t.0 == id)?.1;
@@ -171,6 +164,18 @@ impl OdtWriter<'_> {
         fill
     }
 
+    fn text_of_shape(&mut self, blocks: &[Block]) -> String {
+        let saved = (self.master_page.take(), self.brk.take());
+        let mut b = String::new();
+        self.blocks(blocks, &mut b);
+        (self.master_page, self.brk) = saved;
+        // LibreOffice leaves out a table that ends the text of a shape.
+        if b.is_empty() || b.ends_with("</table:table>") {
+            b.push_str("<text:p/>");
+        }
+        b
+    }
+
     pub(super) fn figure(&mut self, f: &Figure, o: &mut String) {
         let d = self.d;
         if let Some((im, more, turn)) = plain_picture(f, &d.media) {
@@ -225,9 +230,22 @@ impl OdtWriter<'_> {
         if let Some(k) = attrs.find(" svg:x=") {
             attrs.truncate(k);
         }
+        if let Some(t) = super::word_kept::title(&f.kept.word).filter(|_| !shape.extras.iter().any(|x| x.0 == "title")) {
+            shape.extras.push(("title".into(), t));
+        }
+        super::word_kept::frame_look_to_odf(&f.kept.word, &mut around);
+        super::word_kept::frame_to_odf(&f.kept.word, &mut attrs);
+        // The shape says its own title and size.
+        for k in ["svg:title", "style:rel-width", "style:rel-height"] {
+            super::super::kept::take(&mut attrs, k);
+        }
         let _ = write!(attrs, " draw:z-index=\"{}\"", self.z_index(f.anchor.as_ref(), self.next_frame));
         self.next_frame += 1;
-        in_text::shape(o, &shape, &attrs, &mut all.definitions, &all.media, &mut Host { w: self, texts: &f.texts, charts: &f.charts, around });
+        // First what is inside: it can have shapes too, and all of them define things in one place.
+        self.drawings = all;
+        let written = f.texts.iter().map(|t| (t.0, self.text_of_shape(&t.1))).collect();
+        let mut all = std::mem::take(&mut self.drawings);
+        in_text::shape(o, &shape, &attrs, &mut all.definitions, &all.media, &mut Host { w: self, texts: &f.texts, written, charts: &f.charts, around });
         self.drawings = all;
     }
 }

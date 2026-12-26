@@ -103,8 +103,9 @@ fn rows_of_different_lengths_and_formulas_with_text() {
     let (c, d, w) = body(&b);
     has(&d, &["w:w=\"2500\" w:type=\"pct\"", "<w:tblCaption w:val=\"Name\"/><w:tblDescription w:val=\"What it says\"/>", "short"]);
     has(&c, &["style:rel-width=\"50%\"", "<table:title>Name</table:title>"]);
-    assert_eq!(c.matches("table:formula").count(), 1);
-    assert_eq!(w.len(), 1, "{w:?}");
+    // Those that are not alone in a cell are fields that ODF does not have.
+    assert_eq!((c.matches("table:formula").count(), c.matches("vnd.oasis.opendocument.field.UNHANDLED").count(), d.matches("=2+3").count()), (1, 2, 3));
+    assert!(w.is_empty(), "{w:?}");
 }
 
 #[test]
@@ -138,9 +139,10 @@ fn properties_and_the_fields_that_show_them() {
     has(&c, &["<text:creation-date ", "<text:keywords>", "style:num-format=\"I\""]);
     has(&part(&d, "docProps/core.xml"), &["<dc:subject>S &amp; s</dc:subject>", "<cp:keywords>one, two</cp:keywords>", "<dc:description>D</dc:description>", ">Eva<", ">7<", "2024-01-02T03:04:05Z", "2025-01-02T03:04:05Z", "<cp:category>C</cp:category>"]);
     assert!(w.is_empty(), "{w:?}");
-    // One that has no equal is said, once.
-    let (_, _, w) = body(&(f("ADVANCE \\u 6") + &f("LISTNUM")));
-    assert_eq!(w.len(), 1, "{w:?}");
+    // One that has no equal goes with its instruction.
+    let (_, d, w) = body(&(f("ADVANCE \\u 6") + &f("LISTNUM")));
+    assert!(w.is_empty(), "{w:?}");
+    has(&d, &["ADVANCE \\u 6", "LISTNUM"]);
     // A chain of names of the same field is not followed.
     body(&f(&"INFO ".repeat(20_000)));
 }

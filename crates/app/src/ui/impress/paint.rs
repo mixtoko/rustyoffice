@@ -307,6 +307,7 @@ impl SlidesView {
             }
             _ => {}
         }
+        self.table_line_mark(o, t);
         self.warp_marks(o);
         self.together_marks(o, d, t);
         self.slant_marks(o, t);

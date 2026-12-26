@@ -27,7 +27,7 @@ Spell(Check)	spelling en grammatica; spellingcontrole; controle
 Spell(AutocorrectOptions)	autocorrectie; typografische aanhalingstekens; automatische opmaak
 Spell(LangMenu)	controletaal; taal instellen
 Spell(Dictionaries)	woordenboek installeren
-Find	tekst zoeken; navigatiedeelvenster
+Find	tekst zoeken
 Keys(Replace)	zoeken en vervangen
 Shared(Repeat)	laatste actie herhalen
 Windows(New)	naast elkaar weergeven; twee vensters
@@ -36,8 +36,11 @@ Shared(FullScreen)	werkbalken verbergen; lint verbergen
 Ribbon(Use(true))	interface met tabbladen; lint weergeven
 Help(Guide)	handleiding; gebruikershandleiding; zelfstudie
 Help(About)	versie; productinformatie
-Dialog(Open(Picture))	afbeelding invoegen; afbeelding uit bestand
+Image	afbeelding invoegen; afbeelding uit bestand; afbeeldingen
 Signing(ExportSigned)	digitale handtekening; document ondertekenen; certificaat
+~Quitar formato	opmaak wissen; directe opmaak wissen; alle opmaak wissen
+~Tamaño de la letra	tekengrootte; lettergrootte
+~Color de la letra	tekstkleur; letterkleur
 =calc
 Dialog(Calc(More(Quick(Merge { rows: true }))))	samenvoegen per rij; cellen horizontaal samenvoegen
 Habit(PasteOnly(0))	waarden plakken; plakken zonder formules
@@ -45,7 +48,7 @@ Indent(1)	inspringing vergroten; inspringen
 Indent(-1)	inspringing verkleinen; minder inspringen
 Dialog(Calc(More(Quick(Turn(45)))))	linksom draaien; diagonale tekst
 Data(Tool(AllRows))	filter wissen; alles weergeven; filter verwijderen
-Freeze	titels blokkeren; deelvensters blokkeren; rijen vastzetten
+Freeze	titels blokkeren; deelvensters blokkeren; rijen vastzetten; rijen en kolommen vastzetten
 Dialog(Calc(Cells(FreezeFirst(true))))	bovenste rij blokkeren; koppen vastzetten
 Merge	samenvoegen en centreren; cellen samenvoegen; celsamenvoeging opheffen; cellen splitsen
 WrapText	terugloop; tekstterugloop; meerdere regels in een cel
@@ -74,7 +77,8 @@ Dialog(Open(Duplicates))	duplicaten verwijderen; dubbele waarden verwijderen
 Data(ImportCsv)	gegevens ophalen; uit tekst of csv; externe gegevens
 Data(FromFile)	van internet; html-tabel; koppeling naar externe gegevens
 Data(GoalSeek)	doelzoeken; wat-als-analyse
-Data(Tool(Menu(Compute)))	oplosser; gegevenstabel; scenariobeheer; meerdere bewerkingen; samenvoegen van gegevens
+Data(Tool(Menu(Compute)))	oplosser; scenariobeheer; samenvoegen van gegevens
+~Tabla de datos (operaciones múltiples)…	!gegevenstabel; !meerdere bewerkingen
 Data(Tool(Menu(Trace)))	formules controleren; foutcontrole; controlevenster; formule evalueren; detective
 Dialog(Open(Names))	namen beheren; naam definiëren; benoemde bereiken
 Dialog(Calc(More(Titles)))	maken o.b.v. selectie; maken van selectie
@@ -101,6 +105,12 @@ Dialog(Calc(Changes(Record)))	wijzigingen bijhouden; wijzigingen markeren
 Data(Group(true))	rijen groeperen; overzicht; groeperen
 BordersMenu	celranden; lijnen rond cellen
 Dialog(Calc(More(Show(Gridlines))))	rasterlijnen verbergen; rasterlijnen
+Decimals(1)	meer decimalen; decimaal toevoegen
+Decimals(-1)	minder decimalen; decimaal verwijderen
+MenuColor(true)	opvulkleur
+RenameSheet(0)	naam van blad wijzigen; werkblad hernoemen
+Data(Tool(Menu(Breaks)))	pagina-einde invoegen; pagina-einde
+StylesMenu	celstijlen
 =writer
 MenuColor(true)	markeren; markeringsstift; tekstmarkeringskleur
 Writer(Paragraph)	inspringing; verkeerd-om inspringen; eerste regel inspringen; afstand; bij volgende alinea houden
@@ -134,11 +144,20 @@ WriterLayout(Marks)	niet-afdrukbare tekens; alles weergeven; alineamarkeringen
 WriterLayout(PageColorMenu)	pagina-achtergrond
 WriterLayout(Fill)	arcering; opvulling
 Ribbon(Part(Borders))	randen en arcering; kader
-TableMenu	raster; nieuwe tabel
+TableMenu	raster; nieuwe tabel; !tabel
 WriterLayout(TextToTable)	tekst naar tabel converteren
 WriterLayout(WrapMenu)	tekstterugloop; voor tekst; achter tekst; in tekstregel
 StylesMenu	stijlengalerie; kop 1
 Letters(Caps)	hoofdlettergebruik; hoofdletters
+PasteValues	plakken speciaal
+Dialog(Open(Envelope))	enveloppen
+WriterLayout(UpdateAll)	veld bijwerken; velden bijwerken; inhoudsopgave bijwerken
+Ribbon(Part(Paper))	paginaformaat; papierformaat
+PageMenu	pagina-indeling; pagina-instelling
+WriterLayout(Divide)	cellen splitsen
+Herr(SpecialChars)	tijdelijk afbreekstreepje; vaste spatie
+WriterLayout(Tool(WordCount))	woorden tellen; aantal woorden
+Lists(Menu)	lijst met meerdere niveaus
 =impress
 Ribbon(Part(Slides(Show(0))))	presentatorweergave; twee schermen
 Print	hand-outs; notities afdrukken; dia's per pagina
@@ -164,7 +183,7 @@ Impress(Extra(Obj(Crop)))	bijsnijden naar vorm; hoogte-breedteverhouding
 Impress(Extra(AnimationPane))	animatiedeelvenster; aangepaste animatie; animatie verwijderen
 Impress(TransitionMenu)	diaovergang; effect tussen dia's
 Impress(Extra(ShowSettings))	diavoorstelling instellen; doorlopende lus; kiosk
-Present	vanaf begin; diavoorstelling starten
+Present	vanaf begin; diavoorstelling starten; laserpointer; laseraanwijzer
 Impress(Mode(3))	overzichtsweergave
 LineSpacingMenu	regelafstand; ruimte tussen alinea's
 Ribbon(Part(Slides(Pen(1))))	markeerstift; pdf markeren; annoteren
@@ -172,6 +191,13 @@ Ribbon(Part(Slides(Pen(0))))	pen; inkt; krabbel; tekenen; annoteren
 Ribbon(Part(Slides(Looks(false))))	snelle stijlen; stijlengalerie
 Ribbon(Part(Slides(Looks(true))))	afbeeldingskader; afbeeldingseffecten
 Ribbon(Part(Slides(SwapFont)))	lettertypen vervangen; alle lettertypen wijzigen
+Notes	notities; notities voor de spreker
+Impress(DeleteSlide)	dia verwijderen
+Impress(Drawing(Tool(AreaDialog)))	opvulling; opvullen van vorm; transparantie
+Impress(OutlineMenu)	omtrek van vorm; omtrek; lijnkleur
+Impress(Extra(Obj(Step(true))))	naar voren halen
+Impress(Extra(Obj(Step(false))))	naar achteren sturen
+Impress(Extra(Obj(Snap(Menu))))	raster; rasterlijnen; aan raster uitlijnen
 =draw
 Shared(ToDiagram)	converteren naar smartart
 Impress(Master(BackgroundMenu))	achtergrond opmaken; achtergrondstijlen; achtergrondkleur; achtergrondafbeelding
@@ -194,3 +220,6 @@ Ribbon(Part(Slides(Pen(0))))	pen; inkt; krabbel; tekenen; annoteren
 Ribbon(Part(Slides(Looks(false))))	snelle stijlen; stijlengalerie
 Ribbon(Part(Slides(Looks(true))))	afbeeldingskader; afbeeldingseffecten
 Ribbon(Part(Slides(SwapFont)))	lettertypen vervangen; alle lettertypen wijzigen
+Impress(Extra(Obj(Snap(Menu))))	raster; aan raster uitlijnen
+Impress(Extra(Obj(Step(true))))	naar voren halen
+Impress(Extra(Obj(Step(false))))	naar achteren sturen

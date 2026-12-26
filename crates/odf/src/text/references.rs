@@ -133,16 +133,15 @@ fn chapter_caption<'a>(ins: &'a [Ins], declared: &mut Declared) -> Option<(&'a s
     let said = *declared.entry(s.name.clone()).or_default().get_or_insert((*level, sign));
     (said == (*level, sign)).then_some((above, sign, s, text, pc))
 }
-/// The numbers of chapters that ODF cannot say become what they show.
-pub fn settle_chapters(ins: &mut [Ins], declared: &mut Declared) {
-    for i in 0..ins.len() {
-        let Ins::Field { field: Field::ChapterNumber(_), .. } = &ins[i] else { continue };
+/// The numbers of chapters that ODF cannot say go as the fields that it does not have.
+pub fn settle_chapters(ins: &mut Vec<Ins>, declared: &mut Declared) {
+    for i in (0..ins.len()).rev() {
+        let Ins::Field { field: Field::ChapterNumber(level), .. } = &ins[i] else { continue };
+        let instr = format!("STYLEREF {level} \\s");
         if chapter_caption(&ins[i..], declared).is_some() {
             continue;
         }
-        if let Ins::Field { text, pc, .. } = &ins[i] {
-            ins[i] = Ins::Text { t: text.as_str().into(), style: None, pc: pc.clone() };
-        }
+        super::forms::as_other(ins, i, instr);
     }
 }
 /// Those that it can, as a single sequence. None if there are none.

@@ -49,8 +49,7 @@ fn a_page_has_its_pictures_and_gives_them_back() {
     assert!(export::html(&e.doc, "t").contains("<p>[a &quot;red&quot; dot]a+bfirst</p>"));
     let (o, w) = from_document(&e.doc, Format::Html, None, "t");
     assert!(String::from_utf8_lossy(&o).contains(&body), "{}", String::from_utf8_lossy(&o));
-    // The letters of the shape are white.
-    assert_eq!(w.len(), 3, "{w:?}");
+    assert_eq!(w.len(), 2, "{w:?}");
     let (docx, w) = to_docx(&o, Format::Html).unwrap();
     assert!(w.is_empty(), "{w:?}");
     let d = Document::from_package(&mut Package::from_bytes(docx.clone()).unwrap()).unwrap();

@@ -1002,7 +1002,14 @@ impl<'a> Reader<'a> {
         // And so does the number of a list: with the look the text has at its end.
         let mark = std::mem::take(&mut self.end_mark);
         if num > 0 || !self.story().started {
-            let r = self.run_rpr(Chars { change: 0, vertical: 0, ..self.state.chars });
+            // The colour that the level says already, in a group for the end alone, is there for LibreOffice:
+            // the one of the end is that of the paragraph.
+            let mut chars = self.state.chars;
+            let level = num.checked_sub(1).and_then(|n| self.nums.get(n)).and_then(|n| self.lists.get(n.list)).and_then(|l| l.levels.get(p.level as usize));
+            if let Some(outer) = self.stack.last().filter(|_| chars.color > 0 && level.and_then(|l| l.chars).is_some_and(|c| c.color == chars.color)) {
+                chars.color = outer.chars.color;
+            }
+            let r = self.run_rpr(Chars { change: 0, vertical: 0, ..chars });
             match r.strip_prefix("<w:rPr>") {
                 Some(r) if !mark.is_empty() => {
                     let _ = write!(x, "<w:rPr>{mark}{r}");
@@ -1896,7 +1903,8 @@ impl<'a> Reader<'a> {
                 self.change_border(|_| {});
             }
             "brdrbtw" | "brdrbar" | "cldglu" | "cldgll" => self.edge = Edge::None,
-            "brdrs" | "brdrth" | "brdrhair" | "brdrsh" | "brdrdb" | "brdrdot" | "brdrdash" | "brdrdashsm" | "brdrdashd" | "brdrdashdd" | "brdrtriple" | "brdrwavy" | "brdrwavydb" | "brdremboss" | "brdrengrave" | "brdroutset" | "brdrinset" | "brdrnone" | "brdrnil" => {
+            "brdrs" | "brdrth" | "brdrhair" | "brdrsh" | "brdrdb" | "brdrdot" | "brdrdash" | "brdrdashsm" | "brdrdashd" | "brdrdashdd" | "brdrtriple" | "brdrwavy" | "brdrwavydb" | "brdremboss" | "brdrengrave" | "brdroutset" | "brdrinset" | "brdrnone" | "brdrnil"
+            | "brdrtnthsg" | "brdrthtnsg" | "brdrtnthtnsg" | "brdrtnthmg" | "brdrthtnmg" | "brdrtnthtnmg" | "brdrtnthlg" | "brdrthtnlg" | "brdrtnthtnlg" | "brdrdashdotstr" => {
                 let kind = match w {
                     "brdrth" => "thick",
                     "brdrdb" => "double",
@@ -1912,6 +1920,16 @@ impl<'a> Reader<'a> {
                     "brdrengrave" => "threeDEngrave",
                     "brdroutset" => "outset",
                     "brdrinset" => "inset",
+                    "brdrtnthsg" => "thinThickSmallGap",
+                    "brdrthtnsg" => "thickThinSmallGap",
+                    "brdrtnthtnsg" => "thinThickThinSmallGap",
+                    "brdrtnthmg" => "thinThickMediumGap",
+                    "brdrthtnmg" => "thickThinMediumGap",
+                    "brdrtnthtnmg" => "thinThickThinMediumGap",
+                    "brdrtnthlg" => "thinThickLargeGap",
+                    "brdrthtnlg" => "thickThinLargeGap",
+                    "brdrtnthtnlg" => "thinThickThinLargeGap",
+                    "brdrdashdotstr" => "dashDotStroked",
                     "brdrnone" | "brdrnil" => "nil",
                     _ => "single",
                 };

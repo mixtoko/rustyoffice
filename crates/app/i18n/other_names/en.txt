@@ -23,7 +23,7 @@ RecentMenu(false)	recent files; open recent
 Common(Templates)	new from template; template manager
 Keys(Change)	customize keyboard; customize shortcuts
 Keys(Help)	shortcut keys; keyboard shortcuts
-Spell(Check)	spelling and grammar; spell checker; proofing
+Spell(Check)	spelling and grammar; spell checker; proofing; spelling; check spelling
 Spell(AutocorrectOptions)	autocorrect; smart quotes; replace text as you type; autoformat as you type
 Spell(LangMenu)	proofing language; set language
 Spell(Dictionaries)	install dictionary; add proofing language
@@ -36,8 +36,12 @@ Shared(FullScreen)	hide toolbars; hide ribbon; focus mode
 Ribbon(Use(true))	tabbed interface; notebookbar; show ribbon
 Help(Guide)	manual; user guide; tutorial
 Help(About)	version; product information
-Dialog(Open(Picture))	insert picture; picture from file
+Image	insert picture; picture from file; picture; insert image; pictures; online pictures; photo
 Signing(ExportSigned)	digital signature; sign document; certificate
+~Quitar formato	clear formatting; clear all formatting; remove formatting
+~Tamaño de la letra	font size
+~Color de la letra	font color; text color
+~Tipo de letra	font name; typeface
 =calc
 Dialog(Calc(More(Quick(Merge { rows: true }))))	merge across; merge rows
 Habit(PasteOnly(0))	paste values; paste without formulas; values and number
@@ -45,7 +49,7 @@ Indent(1)	increase indent; indent
 Indent(-1)	decrease indent; outdent
 Dialog(Calc(More(Quick(Turn(45)))))	angle counterclockwise; diagonal text
 Data(Tool(AllRows))	clear filter; show all; reset filter
-Freeze	freeze panes; lock rows
+Freeze	freeze panes; lock rows; freeze rows and columns
 Dialog(Calc(Cells(FreezeFirst(true))))	freeze top row; keep headers in view
 Merge	merge and center; merge cells; unmerge cells; split cells; join cells
 WrapText	wrap text automatically; line break; several lines in a cell
@@ -59,30 +63,31 @@ Dialog(DoSheet(Area(true)))	set print area; print selection
 Ribbon(Part(Fit))	fit all columns on one page; scale to fit; fit sheet on one page
 Ribbon(Part(Turned))	landscape; portrait; page orientation
 Data(Tool(BreakView))	page break preview
-Dialog(Open(Format))	indent; increase indent; text orientation; rotate text; custom number format; comma style; thousands separator; shrink to fit
+Dialog(Open(Format))	indent; increase indent; text orientation; rotate text; custom number format; comma style; thousands separator; shrink to fit; format cells
 FormatMenu	currency format; date format; text format; accounting format
 Dialog(Open(Conditional))	manage rules; conditional formatting rules manager
 Ribbon(Part(Rules))	highlight cells rules; data bars; color scales; icon sets; duplicate values
 Data(Tool(Table(0)))	create table; format as table; insert table; database range; banded rows
-Filter	auto filter; add filter; filter buttons; remove filter
+Filter	auto filter; add filter; filter buttons; remove filter; filter
 Data(Tool(Menu(Filter)))	clear filter; reapply filter; advanced filter; reset filter
 Dialog(Open(Sort))	custom sort; sort by several columns; sort by color
-Sort(false)	sort a to z; sort smallest to largest; alphabetical order
-Sort(true)	sort z to a; sort largest to smallest
+Sort(false)	sort a to z; sort smallest to largest; alphabetical order; sort ascending
+Sort(true)	sort z to a; sort largest to smallest; sort descending
 Dialog(Open(Validation))	data validation; drop-down list; dropdown; restrict values
 Dialog(Open(Duplicates))	delete duplicates; repeated values; unique values
 Data(ImportCsv)	get data; from text or csv; external data; import text file
 Data(FromFile)	from web page; html table; get data from xml; link to external data
 Data(GoalSeek)	what-if analysis; target value
-Data(Tool(Menu(Compute)))	solver; data table; scenario manager; multiple operations; consolidate; analysis toolpak
+Data(Tool(Menu(Compute)))	solver; scenario manager; consolidate; analysis toolpak
+~Tabla de datos (operaciones múltiples)…	!data table; !multiple operations
 Data(Tool(Menu(Trace)))	formula auditing; error checking; watch window; evaluate formula; detective
 Dialog(Open(Names))	name manager; define name; named ranges
 Dialog(Calc(More(Titles)))	create from selection
 Dialog(Open(FunctionWizard))	insert function; formulas; list of functions
-Data(Advised)	insert chart; chart wizard; pie chart; bar chart; line chart; histogram
+Data(Advised)	insert chart; chart wizard; pie chart; bar chart; line chart; histogram; recommended charts
 Ribbon(Chart(Elements))	trendline; data labels; chart title; legend; error bars; chart data table
 Ribbon(Chart(Page(3)))	secondary axis; axis scale; axis options
-Data(Pivot)	pivottable; insert pivot table; cross table; data pilot
+Data(Pivot)	pivottable; insert pivot table; cross table; data pilot; pivot table
 Data(Refresh)	refresh pivot table; refresh
 Sum	sum automatically; total
 Dialog(Calc(Cells(Formulas)))	view formulas; show the formulas
@@ -98,10 +103,23 @@ Data(Tool(Slicers))	slicers; visual filter
 Data(Tool(Menu(Sparklines)))	sparkline; in-cell chart
 Dialog(Open(Columns))	split text; split column; convert text to columns
 Dialog(Calc(Changes(Record)))	track changes; highlight changes
-Data(Group(true))	collapse rows; outline; group data
+Data(Group(true))	collapse rows; outline; group data; !group
 BordersMenu	cell borders; lines around cells
 Dialog(Calc(More(Show(Gridlines))))	remove gridlines; hide gridlines; gridlines
+PasteValues	paste special
+Decimals(1)	increase decimal; add decimal place
+Decimals(-1)	decrease decimal; delete decimal place; remove decimals
+MenuColor(true)	fill color; background color
+RenameSheet(0)	rename sheet; rename worksheet
+Data(Tool(Menu(Breaks)))	insert page break; page break; remove page break
+Data(Tool(Menu(Shapes)))	shapes; insert shapes
+StylesMenu	cell styles; cell style
+Dialog(Open(Note))	note; notes
+Dialog(Open(Link))	hyperlink; link; insert link
+Data(Group(false))	!ungroup
 =writer
+Herr(SpecialChars)	optional hyphen; soft hyphen; nonbreaking space; non-breaking space; hard space
+WriterLayout(HyphenOptions)	hyphenation
 MenuColor(true)	highlight; highlighter; text highlight color
 Writer(Paragraph)	indent; hanging indent; first line indent; spacing; line spacing options; keep with next; widow control
 LineSpacingMenu	double spacing; line and paragraph spacing; single spacing
@@ -115,7 +133,7 @@ WriterLayout(Legend)	caption; insert caption; figure number
 Writer(Note(false))	footnote; insert footnote
 Writer(Track)	track changes; revisions; record changes
 Writer(Compare(Combine))	merge documents; combine revisions
-WriterLayout(Protect)	restrict editing; read only; lock document
+WriterLayout(Protect)	restrict editing; read only; lock document; !protect document
 MailMerge(Open)	mail merge wizard; form letters; letters; mailings
 WriterLayout(PageFormat)	page setup; page style; gutter; paper size
 WriterLayout(PageNumbers)	start page numbering later; start at; roman numerals; first page number
@@ -134,11 +152,31 @@ WriterLayout(Marks)	nonprinting characters; show all; paragraph marks; pilcrow
 WriterLayout(PageColorMenu)	page background
 WriterLayout(Fill)	shading; fill
 Ribbon(Part(Borders))	borders and shading; box; line under paragraph
-TableMenu	grid; new table
+TableMenu	!table; new table; grid
 WriterLayout(TextToTable)	convert text to table
 WriterLayout(WrapMenu)	wrap text; in front of text; behind text; in line with text; square
 StylesMenu	style gallery; heading 1; apply style
 Letters(Caps)	change case; all caps
+Dialog(Open(Envelope))	envelopes; create envelope
+Dialog(Open(Labels))	labels
+WriterLayout(UpdateAll)	update field; update fields; update table; update table of contents; update index; update all
+Writer(FieldsMenu)	date and time; insert field; fields
+PageMenu	page layout; layout; page setup
+Writer(DecideAll(true))	accept all changes
+Writer(DecideAll(false))	reject all changes
+Ribbon(Part(Paper))	page size; paper size
+Lists(Menu)	multilevel list
+ListText(true)	numbering
+WriterLayout(Styles)	modify style; new style; styles pane; styles
+Writer(Link)	insert link; link
+WriterLayout(Divide)	split cells
+TableCells(false, true)	delete rows
+TableCells(true, true)	delete columns
+~Más formas…	shapes; insert shapes
+Equation	equation; math; insert equation
+PasteValues	paste special
+Writer(Decide(true))	accept change; accept changes
+Writer(Decide(false))	reject change; reject changes
 =impress
 Ribbon(Part(Slides(Show(0))))	presenter view; use presenter view; two screens
 Print	handouts; print handouts; print notes; slides per page
@@ -147,14 +185,14 @@ Impress(Master(BackgroundMenu))	format background; background styles; background
 Ribbon(Part(SlideSizes))	widescreen; 16:9; 4:3; slide format; page setup
 Impress(Master(Designs))	themes; theme; design templates; master slides; design ideas
 Impress(Master(Colors))	variants; theme colors; theme fonts
-Impress(Extra(Obj(Object(Pane))))	selection pane; navigator; hide object
+Impress(Extra(Obj(Object(Pane))))	selection pane; navigator; hide object; navigation pane
 Impress(Extra(Obj(Object(Properties))))	format shape; shape effects; shadow; reflection; glow; alt text; height and width
 Impress(Extra(Obj(Object(Style))))	shape styles; quick styles; style gallery
 Shared(Recolor)	remove background; set transparent color; transparent background
 Shared(File(Lighter))	compress pictures; reduce file size; minimize presentation
 Impress(Extra(Obj(Deck(Import))))	reuse slides; insert slides from file; merge presentations
 Impress(Extra(Obj(ClickAction)))	action buttons; interaction; link to a slide; run a program
-Impress(Extra(InsertMedia))	insert video; insert music; sound; movie
+Impress(Extra(InsertMedia))	insert video; insert music; sound; movie; video; audio; insert audio
 Impress(Extra(Rehearse))	rehearse timings; rehearse with coach; timer
 Impress(Master(Video))	create a video; save as video; mp4
 Impress(ExportPng)	save as picture; save as jpg; slide to image
@@ -162,9 +200,9 @@ Impress(Master(Footer))	slide number; header and footer; date and time
 Ribbon(Part(Slides(Anchors)))	align text; text anchor; middle of the box
 Impress(Extra(Obj(Crop)))	crop to shape; aspect ratio
 Impress(Extra(AnimationPane))	animation pane; custom animation; remove animation; reorder animation
-Impress(TransitionMenu)	slide transition; effect between slides
+Impress(TransitionMenu)	slide transition; effect between slides; transitions
 Impress(Extra(ShowSettings))	set up slide show; loop until esc; kiosk
-Present	from beginning; start slide show; play presentation
+Present	from beginning; start slide show; play presentation; laser pointer; present; !slide show
 Impress(Mode(3))	outline view
 LineSpacingMenu	line spacing; space between paragraphs
 Ribbon(Part(Slides(Pen(1))))	highlighter; highlight pdf; annotate; felt pen
@@ -172,11 +210,24 @@ Ribbon(Part(Slides(Pen(0))))	pen; ink; scribble; draw; annotate
 Ribbon(Part(Slides(Looks(false))))	quick styles; style gallery; text box styles
 Ribbon(Part(Slides(Looks(true))))	picture frame; picture effects
 Ribbon(Part(Slides(SwapFont)))	replace fonts; substitute font; change all fonts
+Impress(DeleteSlide)	delete slide
+Notes	speaker notes; notes pane
+Impress(Extra(Obj(Step(true))))	bring forward
+Impress(Extra(Obj(Step(false))))	send backward
+Impress(Drawing(Tool(AreaDialog)))	shape fill; fill; fill color; transparency; gradient
+Impress(OutlineMenu)	shape outline; outline color; line color
+>Formato/Combinar formas	merge shapes
+>Insertar/Forma	shapes; insert shapes
+Herr(Link)	insert link; link
+Impress(Extra(Obj(Deck(FieldMenu))))	fields; insert field
+Impress(Mode(2))	master slide
+Impress(AnimationMenu)	animations
+Impress(Extra(Obj(NewComment)))	comment
 =draw
 Shared(ToDiagram)	convert to smartart
 Impress(Master(BackgroundMenu))	format background; background styles; background color; background picture
 Impress(Master(Colors))	variants; theme colors; theme fonts
-Impress(Extra(Obj(Object(Pane))))	selection pane; navigator; hide object
+Impress(Extra(Obj(Object(Pane))))	selection pane; navigator; hide object; navigation pane
 Impress(Extra(Obj(Object(Properties))))	format shape; shape effects; shadow; reflection; glow; alt text; height and width
 Impress(Extra(Obj(Object(Style))))	shape styles; quick styles; style gallery
 Shared(Recolor)	remove background; set transparent color; transparent background
@@ -194,3 +245,10 @@ Ribbon(Part(Slides(Pen(0))))	pen; ink; scribble; draw; annotate
 Ribbon(Part(Slides(Looks(false))))	quick styles; style gallery; text box styles
 Ribbon(Part(Slides(Looks(true))))	picture frame; picture effects
 Ribbon(Part(Slides(SwapFont)))	replace fonts; substitute font; change all fonts
+Impress(Drawing(Tool(LayersDialog)))	new layer; insert layer
+>Archivo/Exportar como imagen	export as svg; export as png; save as image
+Herr(Link)	insert link; link
+Impress(Extra(Obj(Deck(FieldMenu))))	fields; insert field; page number
+>Insertar/Forma	shapes; insert shapes
+Impress(Extra(Obj(Step(true))))	bring forward
+Impress(Extra(Obj(Step(false))))	send backward

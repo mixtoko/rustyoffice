@@ -173,9 +173,13 @@ impl App {
         let (what, fields, focus): (Box<dyn Content>, Vec<(u8, String)>, u8) = match a {
             Open::Series => {
                 let in_rows = r.f0 == r.f1 && r.c1 > r.c0;
-                let date = h.cell(r.f0, r.c0).is_some_and(|x| x.kind == CellKind::Num && l.styles.format(x.style).is_date());
-                let d = FillSeries { sheet, range: r, way: in_rows as usize, kind: if date { 2 } else { 0 }, unit: 0, f1904: l.f1904 };
-                (Box::new(d), vec![(1, "1".into()), (2, String::new()), (3, String::new())], 1)
+                let first = h.cell(r.f0, r.c0);
+                let date = first.is_some_and(|x| x.kind == CellKind::Num && l.styles.format(x.style).is_date());
+                // «ene-26» goes on with the next month, and a text with what the handle would put.
+                let month = date && first.is_some_and(|x| l.styles.format(x.style).is_month());
+                let text = first.is_some_and(|x| matches!(x.kind, CellKind::SharedStr | CellKind::Inline));
+                let d = FillSeries { sheet, range: r, way: in_rows as usize, kind: if text { 3 } else if date { 2 } else { 0 }, unit: if month { 2 } else { 0 }, f1904: l.f1904 };
+                (Box::new(d), vec![(1, "1".into()), (2, String::new()), (3, String::new())], if text { 11 } else { 1 })
             }
             Open::Sort => {
                 let r = data_range(&h, r, cell);
@@ -184,7 +188,7 @@ impl App {
                 let rows = [sort_dialog::row_names(l, &h, r, false), sort_dialog::row_names(l, &h, r, true)];
                 let mut d = sort_dialog::Sort::new(sheet, r, header, [column_names(l, &h, r, false), column_names(l, &h, r, true)], rows, col);
                 d.look(l);
-                (Box::new(d), vec![(sort_dialog::TO, String::new())], 10)
+                (Box::new(d), vec![(sort_dialog::TO, String::new())], sort_dialog::SORT_KEY)
             }
             Open::DataForm => {
                 let r = data_range(&h, r, cell);
@@ -200,7 +204,7 @@ impl App {
                 let header = has_header(&h, r);
                 let n = ((r.c1 - r.c0 + 1) as usize).min(MAX_COLUMNS);
                 let d = Duplicates { sheet, range: r, header, names: [column_names(l, &h, r, false), column_names(l, &h, r, true)], marked: vec![true; n] };
-                (Box::new(d), vec![], 10)
+                (Box::new(d), vec![], 20)
             }
             Open::Columns => {
                 if r.c0 != r.c1 {

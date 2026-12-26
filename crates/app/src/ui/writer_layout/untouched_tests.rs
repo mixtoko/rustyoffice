@@ -421,3 +421,44 @@ fn a_value_out_of_its_range_stays() {
     let new = only(&xml(&mut b), &was).join(" ");
     assert!(!new.contains("w:line="), "{new}");
 }
+
+/// A hanging indent goes in from where the paragraph starts, as in Word; what a file says is not changed.
+#[test]
+fn a_hanging_indent_stays_in_the_margins() {
+    let mut b = opened("<w:p><w:r><w:t>uno</w:t></w:r></w:p>");
+    let hang = |b: &mut Bench| {
+        b.app.open_para_form(0);
+        b.app.dialog_action(Act::Choose(22, 2));
+        accept(b);
+        xml(b)
+    };
+    let x = hang(&mut b);
+    assert!(x.contains("w:left=\"567\" w:hanging=\"567\"") || x.contains("w:hanging=\"567\" w:left=\"567\""), "{x}");
+    // Again with nothing changed, and with one that comes out of the margin.
+    assert_eq!(hang(&mut b), x);
+    for ind in ["<w:ind w:hanging=\"567\"/>", "<w:ind w:left=\"720\" w:hanging=\"360\"/>"] {
+        let mut b = opened(&format!("<w:p><w:pPr>{ind}</w:pPr><w:r><w:t>uno</w:t></w:r></w:p>"));
+        let was = xml(&mut b);
+        assert_eq!(hang(&mut b), was);
+    }
+    // What there was before it counts from the first line.
+    let mut b = opened("<w:p><w:pPr><w:ind w:left=\"720\" w:hanging=\"360\"/></w:pPr><w:r><w:t>uno</w:t></w:r></w:p>");
+    assert_eq!(b.app.measure_text(crate::ui::ribbon::parts::Side::Left), crate::ui::ribbon::parts::Side::Left.shown(18.));
+    b.app.open_para_form(0);
+    b.app.dialog_action(Act::Choose(22, 0));
+    accept(&mut b);
+    assert!(xml(&mut b).contains("w:left=\"360\"") && !xml(&mut b).contains("w:hanging=\"3"), "{}", xml(&mut b));
+}
+
+/// The button of the rows of the titles puts them and takes them away.
+#[test]
+fn the_rows_of_the_titles_from_the_ribbon() {
+    use crate::ui::ribbon::parts::{part, Part};
+    let mut b = opened(&TABLE.replace("<w:tblHeader/>", ""));
+    let p = vw(&mut b).pages[0].texts.iter().find(|t| &*t.shape.text == "a").unwrap().source.p;
+    vw(&mut b).cursor_at(document::edit::TextPos { p, i: 0 });
+    for on in [true, false] {
+        b.app.make(part(Part::HeaderRows));
+        assert_eq!(xml(&mut b).contains("tblHeader"), on);
+    }
+}

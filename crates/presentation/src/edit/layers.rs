@@ -44,8 +44,8 @@ impl Editor {
         })
     }
     /// The page as it is printed, when it is not as it is seen: some layers are only for the
-    /// screen, or only for the paper. `None` when both are the same. On `paper`, and not in a PDF, as
-    /// LibreOffice does, it is so with the shapes that say it too.
+    /// screen, and those that are not seen are not printed, whatever they say, as in LibreOffice. `None`
+    /// when both are the same. On `paper`, and not in a PDF, as there, it is so with the shapes that say it too.
     pub fn printed(&mut self, i: usize, paper: bool, f: &mut Fonts) -> Option<Page> {
         let l = self.layers();
         let mut any = false;
@@ -57,10 +57,10 @@ impl Editor {
             let rels = self.rels(i).ok()?;
             any = self.reader.behind_says_where(&mut self.q, f, rels);
         }
-        if !any && l.iter().all(|l| l.visible == l.printable) {
+        if !any && l.iter().all(|l| !l.visible || l.printable) {
             return None;
         }
-        let hidden = l.into_iter().filter(|l| !l.printable).map(|l| l.name).collect();
+        let hidden = l.into_iter().filter(|l| !l.printable || !l.visible).map(|l| l.name).collect();
         let seen = std::mem::replace(&mut self.reader.layers.hidden, hidden);
         self.reader.layers.paper = paper;
         let p = self.page(i, f).ok();
@@ -193,6 +193,7 @@ mod tests {
         let a = e.insert_geometry(0, "a", "rect", [10., 10., 50., 50.]).unwrap();
         e.active_layer = Some("B".into());
         let b = e.insert_text_box(0, [100., 10., 50., 50.]).unwrap();
+        e.write(0, b, 0, BodyPos::default(), BodyPos::default(), "b", &[]).unwrap();
         e.active_layer = None;
         let c = e.insert_geometry(0, "c", "rect", [200., 10., 50., 50.]).unwrap();
         let of = |e: &mut Editor| [a, b, c].map(|s| e.capa_de(0, s));
@@ -215,8 +216,17 @@ mod tests {
         assert!(e.printed(0, false, &mut f).is_some());
         e.change_layers(vec![layer("Z", false, true)], &[("A".into(), Some("Z".into()))]).unwrap();
         assert_eq!(e.draw(0, &mut f).unwrap().1.len(), 2);
-        assert_eq!(e.printed(0, false, &mut f).unwrap().commands.len(), seen);
-        assert_eq!(e.draw(0, &mut f).unwrap().1.len(), 2);
+        // Hidden, it is not printed either, and that is what is seen.
+        assert!(e.printed(0, false, &mut f).is_none() && e.printed(0, true, &mut f).is_none());
+        assert!(e.page(0, &mut f).unwrap().commands.len() < seen);
+        // Those four of LibreOffice: only what is seen and printed goes to a PDF or to the paper.
+        for (visible, printable, there) in [(true, true, true), (true, false, false), (false, true, false), (false, false, false)] {
+            e.change_layers(vec![layer("Z", visible, printable), layer("Y", true, false)], &[]).unwrap();
+            for paper in [false, true] {
+                assert_eq!(e.printed(0, paper, &mut f).unwrap().commands.len() == seen, there, "{visible} {printable} {paper}");
+            }
+            e.undo(false);
+        }
         assert!(e.undo(false) && e.undo(false));
         assert_eq!(of(&mut e), [Some("B".into()), Some("A".into()), None]);
         assert!(e.printed(0, false, &mut f).is_none());

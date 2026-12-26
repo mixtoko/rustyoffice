@@ -142,7 +142,7 @@ const AWAY: f32 = 22.;
 const APART: f32 = 18.;
 
 /// A point turned over the centre of a box, clockwise.
-fn turned(p: (f32, f32), c: Rect, degrees: f32) -> (f32, f32) {
+pub(super) fn turned(p: (f32, f32), c: Rect, degrees: f32) -> (f32, f32) {
     if degrees == 0. {
         return p;
     }
@@ -176,7 +176,7 @@ fn outline(o: &mut Vec<Command>, c: Rect, turn: f32, color: u32) {
 }
 
 /// The eight handles, clockwise from the top left corner, of a box turned like that.
-fn handles(c: Rect, turn: f32) -> [(f32, f32); 8] {
+pub(super) fn handles(c: Rect, turn: f32) -> [(f32, f32); 8] {
     let [x, y, w, h] = c;
     [(x, y), (x + w / 2., y), (x + w, y), (x + w, y + h / 2.), (x + w, y + h), (x + w / 2., y + h), (x, y + h), (x, y + h / 2.)].map(|p| turned(p, c, turn))
 }
@@ -310,7 +310,7 @@ impl App {
             v.as_printed(&mut self.fonts);
         }
     }
-    fn selected_box(&mut self) -> Option<(ObjectView, Rect)> {
+    pub(super) fn selected_box(&mut self) -> Option<(ObjectView, Rect)> {
         let ov = self.refreshed_selection()?;
         let c = self.vw_layout()?.to_screen(ov.page_idx, ov.bbox);
         Some((ov, c))
@@ -319,6 +319,9 @@ impl App {
     pub(in crate::ui) fn over_object(&mut self, x: f32, y: f32) -> Option<Cursor> {
         if !self.is_word_layout() || self.writer_layout.dialog.is_some() {
             return None;
+        }
+        if let Some(c) = self.over_crop(x, y) {
+            return Some(c);
         }
         if let Some((ov, c)) = self.selected_box() {
             let near = |p: &(f32, f32), r: f32| (p.0 - x).abs() <= r && (p.1 - y).abs() <= r;
@@ -353,6 +356,9 @@ impl App {
         }
         if self.links_box() {
             self.click_to_link(x, y);
+            return true;
+        }
+        if self.crop_press(x, y) {
             return true;
         }
         if self.table_click(x, y) || self.column_click(x, y) {
@@ -424,6 +430,9 @@ impl App {
             *until = (x, y);
             return;
         }
+        if self.crop_drag(x, y) {
+            return;
+        }
         if let Some(t) = &mut self.writer_layout.drag_obj {
             t.until = (x, y);
         }
@@ -437,6 +446,9 @@ impl App {
         }
         if self.pen_now().is_some_and(|p| p.drawn.is_some()) {
             return self.draw_shape(x, y);
+        }
+        if self.crop_let_go(x, y) {
+            return;
         }
         let Some(mut t) = self.writer_layout.drag_obj.take() else { return };
         t.until = (x, y);
@@ -454,8 +466,6 @@ impl App {
                 Then::Nothing | Then::Follow { .. } => {}
             };
         };
-        let Some(v) = self.vw_layout() else { return };
-        let k = v.scale().max(0.01);
         let id = ov.id;
         match t.handle {
             Some(TURNS) => {
@@ -464,20 +474,8 @@ impl App {
                 }
             }
             Some(_) => {
-                let (w, hh) = (n[2] / k, n[3] / k);
-                // Floating, from the left or the top: it also moves.
-                let moves = ov.floating && ((n[0] - c[0]).abs() > 0.01 || (n[1] - c[1]).abs() > 0.01);
-                let target = if moves { v.paragraph_at(n[0], n[1]) } else { None };
-                let page_idx = v.in_page_at(n[0], n[1]);
-                self.edit_word(|e, s| {
-                    e.as_one(|e| {
-                        let s = e.object_size(s, id, w, hh)?;
-                        match (target, page_idx) {
-                            (Some((d, [left, top])), Some((_, px, py))) => e.move_object_to(s, id, px - left, d, py - top),
-                            _ => Ok(s),
-                        }
-                    })
-                });
+                let Some(k) = self.vw_layout().map(|v| v.scale().max(0.01)) else { return };
+                self.set_box_of(ov, c, n, |e, s| e.object_size(s, id, n[2] / k, n[3] / k));
             }
             None if ov.floating => {
                 let by = (n[0] - c[0], n[1] - c[1]);
@@ -492,7 +490,7 @@ impl App {
                 }
             }
             None => {
-                let Some((d, _)) = v.paragraph_at(x, y) else { return };
+                let Some((d, _)) = self.vw_layout().and_then(|v| v.paragraph_at(x, y)) else { return };
                 if m.ctrl {
                     return self.copy_chosen(&[ov], Some(d), [0.; 2]);
                 }
@@ -500,6 +498,23 @@ impl App {
             }
         }
         self.relocate_selected();
+    }
+    /// Changes an object whose box in the window goes from `c` to `n`. Floating, from the left or the top,
+    /// it also moves.
+    pub(super) fn set_box_of(&mut self, ov: ObjectView, c: Rect, n: Rect, change: impl FnOnce(&mut Editor, Selection) -> Result<Selection, String>) {
+        let Some(v) = self.vw_layout() else { return };
+        let moves = ov.floating && ((n[0] - c[0]).abs() > 0.01 || (n[1] - c[1]).abs() > 0.01);
+        let target = if moves { v.paragraph_at(n[0], n[1]) } else { None };
+        let page_idx = v.in_page_at(n[0], n[1]);
+        self.edit_word(|e, s| {
+            e.as_one(|e| {
+                let s = change(e, s)?;
+                match (target, page_idx) {
+                    (Some((d, [left, top])), Some((_, px, py))) => e.move_object_to(s, ov.id, px - left, d, py - top),
+                    _ => Ok(s),
+                }
+            })
+        });
     }
     fn is_image(&self, id: u32) -> bool {
         matches!(self.view(), Some(View::Word(v)) if v.with_editor(|e| e.object_info(id)).flatten().is_some_and(|i| i.image))
@@ -776,6 +791,9 @@ impl App {
     }
     pub(in crate::ui) fn paint_object(&mut self, o: &mut Vec<Command>, t: &Theme) {
         self.paint_pen(o, t);
+        if self.paint_crop(o) {
+            return;
+        }
         let Some((ov, c)) = self.selected_box() else { return };
         let turns = self.can_turn(ov.id);
         let area = self.content;
@@ -851,7 +869,7 @@ impl App {
             m.push(op("Posición y separación…", "", Action::WriterLayout(Am::FramePosition)));
         }
         if i.image {
-            m.push(op("Recortar…", "", Action::WriterLayout(Am::Crop)));
+            m.extend([op("Recortar", "", Action::WriterLayout(Am::Crop)), op("Recortar en %…", "", Action::WriterLayout(Am::CropNumbers))]);
         }
         let groups = self.group_options();
         let mut inside = self.object_choices();
@@ -954,7 +972,8 @@ impl App {
                 let d = Dialog::new("Tamaño", Target::Size(id, i.width / i.height.max(0.01), of_file), fields, tab);
                 self.open_layout_dialog(d);
             }
-            Am::Crop => {
+            Am::Crop => self.crop_chosen(ov),
+            Am::CropNumbers => {
                 let p = percent;
                 let d = Dialog::new("Recortar (en % de la imagen)", Target::Clip(id, i.clip), vec![("Izquierda", Value::Text(TextField::new(&p(i.clip[0])))), ("Arriba", Value::Text(TextField::new(&p(i.clip[1])))), ("Derecha", Value::Text(TextField::new(&p(i.clip[2])))), ("Abajo", Value::Text(TextField::new(&p(i.clip[3]))))], tab);
                 self.open_layout_dialog(d);

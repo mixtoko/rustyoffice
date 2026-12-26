@@ -1886,7 +1886,7 @@ Exportar la selección como PNG…	Eksportuj zaznaczenie jako PNG…
 Exportar la selección como SVG…	Eksportuj zaznaczenie jako SVG…
 Ajustar a las formas	Przyciągaj do kształtów
 Reglas	Linijki
-Insertado; {} elementos del SVG (textos, imágenes…) no se han podido importar	Wstawiono; elementy SVG (teksty, obrazy…), których nie udało się zaimportować: {}
+Insertado; {} elementos del SVG (imágenes…) no se han podido importar	Wstawiono; elementy SVG (obrazy…), których nie udało się zaimportować: {}
 el SVG es demasiado grande	plik SVG jest za duży
 Al hacer clic	Po kliknięciu
 Con la anterior	Z poprzednią
@@ -3016,7 +3016,7 @@ Minigráficos	Wykresy przebiegu w czasie
 Mostrar todas las filas	Pokaż wszystkie wiersze
 Más filtros	Więcej filtrów
 Ocultar los saltos de página	Ukryj podziały stron
-Operaciones múltiples…	Operacje wielokrotne…
+Tabla de datos (operaciones múltiples)…	Tabela danych (operacje wielokrotne)…
 Quitar las flechas	Usuń strzałki
 Quitar los minigráficos	Usuń wykresy przebiegu w czasie
 Quitar todos los saltos de página	Usuń wszystkie podziały stron
@@ -3216,7 +3216,6 @@ Guiones	Kreski
 Leyenda completa	Cały podpis
 Modificar la fuente	Edytuj źródło
 Niveles de título	Poziomy nagłówków
-No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar	Brak nagłówków, podpisów, przypisów i numerowanych akapitów, do których można się odwołać
 Notas al final	Przypisy końcowe
 Notas al pie	Przypisy dolne
 Numeración de las notas…	Numeracja przypisów…
@@ -5992,7 +5991,7 @@ Grabación borrada de 1 diapositiva	Nagranie usunięte ze slajdów: 1
 Tiempos guardados en 1 diapositiva	Slajdy z zapisanymi czasami: 1
 1 celda con datos en esta	komórki z danymi w tym arkuszu: 1
 Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Wstawiono; niewidoczne tutaj elementy SVG (teksty, obrazy…): 1, są one zachowane w pliku
-Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar	Wstawiono; elementy SVG (teksty, obrazy…), których nie udało się zaimportować: 1
+Insertado; 1 elemento del SVG (imágenes…) no se ha podido importar	Wstawiono; elementy SVG (obrazy…), których nie udało się zaimportować: 1
 1 fila cumple las condiciones	Liczba wierszy spełniających warunki: 1
 1 fila cumple los criterios	Wiersze spełniające kryteria: 1
 PDF de 1 página guardado en {}	Plik PDF (strony: 1) zapisano w {}
@@ -6191,6 +6190,10 @@ Patrón de documentos…	Wzorzec materiałów informacyjnych…
 Patrón de documentos	Wzorzec materiałów informacyjnych
 Lo mismo que en las páginas de notas	To samo co na stronach notatek
 Se ve al imprimir varias diapositivas en cada hoja.	Widoczne przy drukowaniu kilku slajdów na arkuszu.
+Destello en negrita	Błysk pogrubienia
+Aparición de la negrita	Ujawnianie pogrubienia
+Subrayado letra a letra	Podkreślenie litera po literze
+Color de pincel	Kolor pędzla
 Salto de sección continuo	Ciągły podział sekcji
 Salto de sección en página par	Podział sekcji na stronie parzystej
 Salto de sección en página impar	Podział sekcji na stronie nieparzystej
@@ -6214,6 +6217,13 @@ Todos los estilos	Wszystkie style
 Salto de sección en página siguiente	Podział sekcji na następnej stronie
 Número de columnas	Liczba kolumn
 Número de filas	Liczba wierszy
+Convertir en número	Konwertuj na liczbę
+Dejarlo como texto	Pozostaw jako tekst
+Número guardado como texto	Liczba zapisana jako tekst
+De A a Z	Od A do Z
+De Z a A	Od Z do A
+Ordenar de A a Z	Sortuj od A do Z
+Ordenar de Z a A	Sortuj od Z do A
 Formato de los números de página	Format numerów stron
 Formato de los números de página…	Format numerów stron…
 Convertir textos en números	Konwertuj tekst na liczby
@@ -6224,3 +6234,24 @@ El libro no tiene comentarios	Skoroszyt nie ma komentarzy
 Todos los comentarios	Wszystkie komentarze
 Imprimir títulos y cuadrícula…	Drukuj tytuły i linie siatki…
 Los que usa el libro y los más usados	Z tego skoroszytu i najczęstsze
+Bloquear celda	Zablokuj komórkę
+No hay números que sumar en la selección ni junto a ella	Nie ma liczb do zsumowania w zaznaczeniu ani obok niego
+Ancho de columna (cm)	Szerokość kolumny (cm)
+Alto de fila (cm)	Wysokość wiersza (cm)
+Una fila no baja de lo que ocupa su texto	Wiersz nigdy nie jest niższy niż jego tekst
+Ajustar las columnas al texto	Dopasuj kolumny do tekstu
+Copia antes un formato	Najpierw skopiuj formatowanie
+Formato de hora	Format godziny
+Interlineado de 1,5	Interlinia 1,5
+Interlineado doble	Podwójna interlinia
+Interlineado sencillo	Pojedyncza interlinia
+Pegar formato	Wklej formatowanie
+Una capa oculta no se imprime ni sale en el PDF	Ukryta warstwa nie jest drukowana ani nie trafia do pliku PDF
+Principio de página	Góra strony
+Final de página	Dół strony
+Posición actual	Bieżąca pozycja
+Repetir filas de título	Powtórz wiersze nagłówka
+Cambiar --> , ==> , <-- y <== por flechas	Zamieniaj --> , ==> , <-- i <== na strzałki
+Ajustar los espacios al cortar, pegar o arrastrar palabras	Dopasowuj odstępy przy wycinaniu, wklejaniu lub przeciąganiu słów
+No hay títulos, leyendas, notas, párrafos numerados ni marcadores a los que apuntar	Nie ma nagłówków, podpisów, przypisów, numerowanych akapitów ani zakładek, do których można się odwołać
+Recortar en %…	Przytnij w %…

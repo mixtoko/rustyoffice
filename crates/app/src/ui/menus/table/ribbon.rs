@@ -158,7 +158,7 @@ const LETTERS_BELOW: &[Mini] = &[
     button(ic::SUPER, letter(Le::Position(1))),
     Mini::Gap,
     button(ic::LETTER, Action::MenuColor(false)),
-    button(ic::BUCKET, Action::MenuColor(true)),
+    Mini::Named(ic::MARKER, "Color de resaltado del texto", Action::MenuColor(true)),
 ];
 const EDITING: Set = Set {
     name: "cinta::Edición",
@@ -175,7 +175,7 @@ const HOME_WRITER: &[Set] = &[
         keep: 5,
         corner: None,
         items: &[
-            Both(ic::PASTE, "", Action::Paste, &[on(Action::Paste), on(Action::PasteAs(Look::Source)), on(Action::PasteAs(Look::Here)), on(Action::PasteValues), on(PASTE_SHEET_AS)]),
+            Both(ic::PASTE, "", Action::Paste, &[on(Action::Paste), on(Action::PasteAs(Look::Source)), on(Action::PasteAs(Look::Here)), on(Action::PasteValues), on(PASTE_SHEET_AS), Bar, on(letter(Le::PasteLook))]),
             Small(ic::CUT, "", Action::Cut),
             Small(ic::COPY, "", Action::Copy),
             Small(ic::BRUSH, "", letter(Le::Brush)),
@@ -230,7 +230,7 @@ const HOME_CALC: &[Set] = &[
         keep: 5,
         corner: None,
         items: &[
-            Both(ic::PASTE, "", Action::Paste, &[on(Action::Paste), on(Action::PasteAs(Look::Source)), on(Action::PasteAs(Look::Here)), Bar, Inside("Editar/Pegar solo"), Bar, on(Action::PasteValues)]),
+            Both(ic::PASTE, "", Action::Paste, &[on(Action::Paste), on(Action::PasteAs(Look::Source)), on(Action::PasteAs(Look::Here)), Bar, Inside("Editar/Pegar solo"), Bar, on(Action::PasteValues), Bar, on(letter(Le::PasteLook))]),
             Small(ic::CUT, "", Action::Cut),
             Small(ic::COPY, "", Action::Copy),
             Small(ic::BRUSH, "", letter(Le::Brush)),
@@ -301,7 +301,8 @@ const HOME_CALC: &[Set] = &[
                     on(opens(Open::Format)), Named("Formato automático…", dt(Dt::Autoformat)), Bar,
                     Inside("Formato/Filas"), Bar,
                     Inside("Formato/Columnas"), Bar,
-                    on(Action::RenameSheet(0)), on(crate::ui::habits::habit(crate::ui::habits::Habit::DuplicateSheet)), on(opens(Open::MoveSheet(0))), on(opens(Open::SheetColor(0))), on(Action::Dialog(Act::DoSheet(SheetOp::Hide(0)))), on(opens(Open::ShowSheets)),
+                    on(Action::RenameSheet(0)), on(crate::ui::habits::habit(crate::ui::habits::Habit::DuplicateSheet)), on(opens(Open::MoveSheet(0))), on(opens(Open::SheetColor(0))), on(Action::Dialog(Act::DoSheet(SheetOp::Hide(0)))), on(opens(Open::ShowSheets)), Bar,
+                    on(opens(Open::Protect(Some(0)))), on(opens(Open::Unprotect(Some(0)))), on(quick(Quick::Lock)),
                 ],
             ),
         ],
@@ -321,7 +322,7 @@ const HOME_CALC: &[Set] = &[
     },
 ];
 
-const PASTE_SLIDES: Item = Both(ic::PASTE, "", Action::Paste, &[on(Action::Paste), on(Action::PasteAs(Look::Source)), on(Action::PasteAs(Look::Here)), on(Action::PasteValues), on(deck(DeckCmd::PasteSpecial)), on(PASTE_SHEET_AS), Bar, on(obj(OpO::DuplicateDialog)), on(im(Im::DeleteShapes))]);
+const PASTE_SLIDES: Item = Both(ic::PASTE, "", Action::Paste, &[on(Action::Paste), on(Action::PasteAs(Look::Source)), on(Action::PasteAs(Look::Here)), on(Action::PasteValues), on(deck(DeckCmd::PasteSpecial)), on(PASTE_SHEET_AS), on(letter(Le::PasteLook)), Bar, on(obj(OpO::DuplicateDialog)), on(im(Im::DeleteShapes))]);
 const CLIPBOARD_SLIDES: Set = Set {
     name: "Portapapeles",
     icon: ic::PASTE,
@@ -508,7 +509,7 @@ const INSERT_IN_WRITER: &[Set] = &[
     set("Ilustraciones", ic::PICTURE, 8, &[Big(ic::PICTURE, "", Action::Image), Big(ic::SHAPES, "Formas", wl(Am::ShapesMenu)), Small(ic::CHART, "", opens(Open::NewChart)), SMALL_DIAGRAM, SMALL_QR]),
     set("Vínculos", ic::LINK, 5, &[Small(ic::LINK, "", wr(Wr::Link)), Small(ic::BOOKMARK, "Marcador", wr(Wr::Bookmarks)), Small(ic::REFER, "Referencia cruzada", wl(Am::Reference))]),
     set("Comentarios", ic::COMMENT, 4, &[Big(ic::COMMENT, "", wr(Wr::Comment))]),
-    set("Encabezado y pie", ic::HEADER, 6, &[Small(ic::HEADER, "Encabezado", part(Part::Edge(false))), Small(ic::FOOTER, "Pie de página", part(Part::Edge(true))), SmallList(ic::PAGE_NUMBER, "Número de página", PAGE_NUMBERS)]),
+    set("Encabezado y pie", ic::HEADER, 6, &[Small(ic::HEADER, "Encabezado", part(Part::Edge(false))), Small(ic::FOOTER, "Pie de página", part(Part::Edge(true))), SmallBoth(ic::PAGE_NUMBER, "Número de página", part(Part::PageNumberHere), PAGE_NUMBERS)]),
     set(
         "Texto",
         ic::TEXT_BOX,
@@ -517,10 +518,10 @@ const INSERT_IN_WRITER: &[Set] = &[
     ),
     set("Símbolos", ic::OMEGA, 3, &[Big(ic::EQUATION, "", Action::Equation), Big(ic::OMEGA, "Caracteres especiales", wr(Wr::SpecialChars)), BigList(ic::FORM, "Formulario", &[on(Action::Shared(Cmd::Form(Fo::Menu))), Entry::Rest("Insertar")])]),
 ];
-const PAGE_NUMBERS: &[Entry] = &[Named("Encabezado", part(Part::PageNumber(false))), Named("Pie de página", part(Part::PageNumber(true))), Bar, Named("Número de página", wr(Wr::TextField(0))), Named("Página X de Y", wl(Am::PageXOfY)), Bar, Named("Formato de los números de página…", wl(Am::PageNumbers))];
+const PAGE_NUMBERS: &[Entry] = &[Named("Principio de página", part(Part::PageNumber(false))), Named("Final de página", part(Part::PageNumber(true))), Named("Posición actual", wr(Wr::TextField(0))), Bar, Named("Página X de Y", wl(Am::PageXOfY)), Bar, Named("Formato de los números de página…", wl(Am::PageNumbers))];
 /// While the header or the footer is written.
 const EDGE_WRITER: &[Set] = &[
-    set("Encabezado y pie", ic::HEADER, 6, &[Small(ic::HEADER, "", Action::OpenHeaderFooter(false)), Small(ic::FOOTER, "", Action::OpenHeaderFooter(true)), SmallList(ic::PAGE_NUMBER, "Número de página", PAGE_NUMBERS)]),
+    set("Encabezado y pie", ic::HEADER, 6, &[Small(ic::HEADER, "", Action::OpenHeaderFooter(false)), Small(ic::FOOTER, "", Action::OpenHeaderFooter(true)), SmallBoth(ic::PAGE_NUMBER, "Número de página", part(Part::PageNumberHere), PAGE_NUMBERS)]),
     set("Insertar", ic::FIELD, 5, &[Big(ic::DAYS, "Fecha", wr(Wr::TextField(2))), Big(ic::FIELD, "Campos", wr(Wr::FieldsMenu)), Big(ic::PICTURE, "", Action::Image)]),
     set("Navegación", ic::NAVIGATOR, 4, &[Big(ic::HEADER, "Ir al encabezado", part(Part::Edge(false))), Big(ic::FOOTER, "Ir al pie de página", part(Part::Edge(true))), Big(ic::LINK, "Vincular a la sección anterior", wr(Wr::LinkPrevious))]),
     set("Opciones", ic::GEAR, 3, &[Small(ic::COVER, "Primera página diferente", wr(Wr::DifferentFirst)), Small(ic::READING, "Pares e impares distintos", wl(Am::EvenOdd))]),
@@ -640,7 +641,7 @@ const TABLE_LAYOUT: &[Set] = &[
     ),
     set("Combinar", ic::MERGE, 6, &[Small(ic::MERGE, "", wl(Am::Merge)), Small(ic::DIVIDE, "", wl(Am::Divide)), Small(ic::SPLIT_TABLE, "", wl(Am::SplitTable)), Small(ic::JOIN_TABLES, "", wl(Am::JoinTables))]),
     set("Tamaño", ic::CELLS_SIZE, 4, &[Big(ic::CELLS_SIZE, "Ancho y alto", wl(Am::TableSize)), Small(ic::FIT_COLUMNS, "Ancho óptimo", wt(Wt::FitColumns)), Small(ic::SPREAD, "", wl(Am::Distribute(true))), Small(ic::SPREAD_ROWS, "", wl(Am::Distribute(false)))]),
-    set("Datos", ic::SORT, 3, &[Small(ic::SORT, "", wl(Am::Sort)), Small(ic::TO_TEXT, "Convertir en texto", wl(Am::TableToText)), Small(ic::FX, "", wl(Am::TableFormula)), Small(ic::UPDATE, "", wl(Am::UpdateFormulas)), Small(ic::NUMBER, "", wl(Am::TableNumbers))]),
+    set("Datos", ic::SORT, 3, &[Small(ic::SORT, "", wl(Am::Sort)), Small(ic::TO_TEXT, "Convertir en texto", wl(Am::TableToText)), Small(ic::FX, "", wl(Am::TableFormula)), Small(ic::UPDATE, "", wl(Am::UpdateFormulas)), Small(ic::NUMBER, "", wl(Am::TableNumbers)), Small(ic::HEADERS, "Repetir filas de título", part(Part::HeaderRows))]),
 ];
 const PLACED_WRITER: Set = set(
     "Organizar",
@@ -659,7 +660,7 @@ const PICTURE_WRITER: &[Set] = &[
     set("Ajustar", ic::EFFECTS, 6, &[Big(ic::PICTURE_SETUP, "Formato de imagen", PICTURE_FORM), FILTERS, RECOLORS, Small(ic::REPLACE_PICTURE, "Reemplazar imagen…", wt(Wt::ReplacePicture)), Small(ic::SAVE_PICTURE, "Guardar imagen…", wt(Wt::SavePicture))]),
     SAID_WRITER,
     PLACED_WRITER,
-    set("Tamaño", ic::CROP, 5, &[Big(ic::CROP, "Recortar", wl(Am::Crop)), Small(ic::SIZE, "Tamaño…", wl(Am::Size)), Small(ic::FRAME, "Borde…", wl(Am::Border)), MAP]),
+    set("Tamaño", ic::CROP, 5, &[Big(ic::CROP, "Recortar", wl(Am::Crop)), Small(ic::CROP, "Recortar en %…", wl(Am::CropNumbers)), Small(ic::SIZE, "Tamaño…", wl(Am::Size)), Small(ic::FRAME, "Borde…", wl(Am::Border)), MAP]),
     EVERYTHING,
 ];
 const SHAPE_WRITER: &[Set] = &[
@@ -795,7 +796,7 @@ const REVIEW_CALC: &[Set] = &[
         ic::LOCK,
         6,
         &[
-            BigList(ic::LOCK, "Proteger hoja", &[on(opens(Open::Protect(Some(0)))), on(opens(Open::Unprotect(Some(0)))), Bar, on(opens(Open::AllowedRanges))]),
+            BigList(ic::LOCK, "Proteger hoja", &[on(opens(Open::Protect(Some(0)))), on(opens(Open::Unprotect(Some(0)))), Bar, on(quick(Quick::Lock)), on(opens(Open::AllowedRanges))]),
             BigList(ic::BOOKS, "Proteger libro", &[on(opens(Open::Protect(None))), on(opens(Open::Unprotect(None))), Bar, on(Action::Password(password::Op::SaveAs)), Entry::Rest("Herramientas")]),
         ],
     ),
@@ -941,7 +942,7 @@ const TABLE_SLIDES_LAYOUT: &[Set] = &[
         ],
     ),
     set("Combinar", ic::MERGE, 5, &[Small(ic::MERGE, "Combinar celdas", obj(OpO::Merge)), Small(ic::BOX, "Separar celdas", obj(OpO::Split)), Small(ic::DIVIDE, "Dividir celda…", obj(OpO::SplitDialog))]),
-    set("Tamaño", ic::SPREAD, 4, &[Small(ic::SPREAD_ROWS, "Distribuir filas", obj(OpO::Even(true))), Small(ic::SPREAD, "Distribuir columnas", obj(OpO::Even(false))), Small(ic::PLACE, "Posición y tamaño", obj(OpO::Format(0)))]),
+    set("Tamaño", ic::SPREAD, 5, &[Two(&[Mini::Value(126., "Alto", at_hand(Hand::LineSize(true)))], &[Mini::Value(126., "Ancho", at_hand(Hand::LineSize(false)))]), Small(ic::FIT_COLUMNS, "Ajustar las columnas al texto", obj(OpO::FitColumns)), Small(ic::SPREAD_ROWS, "Distribuir filas", obj(OpO::Even(true))), Small(ic::SPREAD, "Distribuir columnas", obj(OpO::Even(false))), Small(ic::PLACE, "Posición y tamaño", obj(OpO::Format(0)))]),
     set("Alineación", ic::MIDDLE, 4, &[Two(
         &[button(ic::LEFT, Action::HAlign(0)), button(ic::CENTER, Action::HAlign(1)), button(ic::RIGHT, Action::HAlign(2))],
         &[Mini::Named(ic::TOP, "Alinear arriba", at_hand(Hand::Anchor(0))), Mini::Named(ic::MIDDLE, "Alinear en el centro", at_hand(Hand::Anchor(1))), Mini::Named(ic::BOTTOM, "Alinear abajo", at_hand(Hand::Anchor(2)))],
@@ -1007,7 +1008,7 @@ const INSERT_IN_DRAW: &[Set] = &[
     set("Multimedia", ic::MEDIA, 2, &[Big(ic::MEDIA, "", show(OpX::InsertMedia))]),
 ];
 const DESIGN_DRAW: &[Set] = &[
-    set("Página", ic::PAGE_SETUP, 6, &[Big(ic::PAGE_SETUP, "", dr(DrawCmd::PageDialog)), Big(ic::LAYOUT, "", im(Im::LayoutMenu)), Big(ic::BACKGROUND, "", master(OpP::BackgroundMenu)), Big(ic::COLORS, "", master(OpP::Colors))]),
+    set("Página", ic::PAGE_SETUP, 6, &[Big(ic::PAGE_SETUP, "", dr(DrawCmd::PageDialog)), Big(ic::LAYOUT, "Diseño de esta página", im(Im::LayoutMenu)), Big(ic::BACKGROUND, "", master(OpP::BackgroundMenu)), Big(ic::COLORS, "", master(OpP::Colors))]),
     set("Capas", ic::LAYERS, 5, &[Big(ic::LAYERS, "", dr(DrawCmd::LayersDialog)), Big(ic::MASTER, "", im(Im::Mode(2)))]),
     set("Herramientas", ic::MEASURE, 3, &[Both(ic::MEASURE, "", dr(DrawCmd::MeasureTool), &[on(dr(DrawCmd::MeasureTool)), Named("Opciones de la línea de cota…", dr(DrawCmd::MeasureDialog))]), Big(ic::PICTURE, "Rellenar con una imagen", dr(DrawCmd::PictureFill))]),
 ];

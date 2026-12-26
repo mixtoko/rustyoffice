@@ -727,7 +727,8 @@ impl Editor {
                     None => x.datum,
                 };
                 let Some(runs) = l.texts.rich_runs.get(&(datum as u32)) else { continue };
-                let ops: Vec<Restyle> = what(k, f, c).into_iter().filter(is_of_letters).collect();
+                let mut ops: Vec<Restyle> = what(k, f, c).into_iter().filter(is_of_letters).collect();
+                ops.retain(|o| !matches!(o, Restyle::NamedStyle(n) if self.table_styles().is_ok_and(|t| !t.has_letters(*n))));
                 if ops.is_empty() {
                     continue;
                 }

@@ -144,6 +144,21 @@ pub(in crate::ui) fn from_tab(p: &Tab) -> Properties {
     }
     from_file(&p.path)
 }
+/// Those that go in a PDF of the tab: without the author when personal data is taken out, as the settings or the
+/// file itself say. The author of a text is also known without a file.
+pub(in crate::ui) fn for_pdf(p: &Tab) -> Properties {
+    let mut x = from_tab(p);
+    if x.author.trim().is_empty() {
+        if let View::Word(v) = &p.view {
+            x.author = v.document().map(|d| d.field_data.author.clone()).unwrap_or_default();
+        }
+    }
+    let asks = || !p.path.as_os_str().is_empty() && !crate::formats::read_only(&p.path) && Package::open(&p.path).is_ok_and(|mut q| ooxml::private::asked(&mut q).is_some());
+    if !x.author.is_empty() && (crate::settings::private() || asks()) {
+        x.author.clear();
+    }
+    x
+}
 fn from_file(r: &Path) -> Properties {
     if r.as_os_str().is_empty() || crate::formats::read_only(r) {
         return Properties::default();
@@ -289,6 +304,10 @@ pub(in crate::ui) fn for_saving(target: &Path, own: &Path, pending_items: Option
 
 impl App {
     pub(in crate::ui) fn open_properties(&mut self) {
+        // The words of a text are known once it can be written in. One that cannot has only its pages.
+        if matches!(self.view(), Some(View::Word(v)) if !v.is_editing()) {
+            let _ = self.load_word();
+        }
         let Some(p) = self.tabs.get(self.current) else { return };
         if !matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_)) || p.is_loading {
             return;
@@ -476,6 +495,55 @@ mod tests {
         std::fs::remove_dir_all(&d).unwrap();
     }
 
+    /// Those of a text say its words, also before writing anything in it.
+    #[test]
+    fn a_text_just_opened_says_its_words() {
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        for c in "uno dos tres".chars() {
+            b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+        }
+        let d = testdir::TempDir::new("words");
+        std::fs::create_dir_all(&d).unwrap();
+        b.app.save_to(b.app.tabs[b.app.current].id, d.join("a.docx"));
+        let mut b = Bench::new();
+        b.open("a.docx", &std::fs::read(d.join("a.docx")).unwrap());
+        crate::lang::take_drawn();
+        b.app.open_properties();
+        b.paint();
+        let v = crate::lang::take_drawn();
+        assert!(v.iter().any(|s| s.contains("3 palabras")), "{v:?}");
+    }
+    /// They go in the PDF, chosen in its dialog or straight away, and the author only if personal data is not taken out.
+    #[test]
+    fn they_go_in_the_pdf() {
+        use crate::ui::paper::Target;
+        use crate::ui::print::Mode;
+        for new in [Action::NewDocument, Action::New, Action::Impress(crate::ui::impress::Op::NewPresentation), Action::NewCustom] {
+            let mut b = Bench::new();
+            if new == Action::NewCustom {
+                b.app.new_drawing();
+            } else {
+                b.app.make(new);
+            }
+            b.paint();
+            let i = b.app.current;
+            b.app.tabs[i].props = Some(Box::new((Properties { title: "Solar".into(), subject: "Growth".into(), author: "Ann".into(), words: "sun, wind".into(), ..Default::default() }, false)));
+            for private in [false, true] {
+                crate::settings::PRIVATE_HERE.set(private);
+                let author = if private { "" } else { "Ann" };
+                let t = b.app.basic_job(Target::File("x.pdf".into())).unwrap();
+                assert_eq!([&t.op.title, &t.op.author, &t.op.subject, &t.op.keywords], ["Solar", author, "Growth", "sun, wind"], "{new:?}");
+                b.app.open_print(Mode::Pdf);
+                assert_eq!(b.app.pdf_metadata(), ["Solar", author, "Growth", "sun, wind"], "{new:?}");
+                b.app.key(Key::Esc, Mods::default(), None);
+            }
+            crate::settings::PRIVATE_HERE.set(false);
+            b.app.tabs[i].props = None;
+            let t = b.app.basic_job(Target::File("x.pdf".into())).unwrap();
+            assert!(!t.op.title.is_empty() && t.op.subject.is_empty());
+        }
+    }
     /// In each program, in both formats, and once it has been opened again.
     #[test]
     fn properties_of_its_own() {

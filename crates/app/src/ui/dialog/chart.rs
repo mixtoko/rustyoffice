@@ -628,7 +628,7 @@ impl App {
             }
         }
         if let Some(d) = &mut self.dialog {
-            d.focus = focus;
+            d.focus_on(focus);
         }
     }
     /// Whether what is at a point is the object that is already chosen: a chart in a sheet, any

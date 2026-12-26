@@ -200,9 +200,9 @@ fn pasting_a_table_writes_values_and_formats_in_one_step() {
 #[test]
 fn pasting_too_much_is_refused() {
     let (mut l, mut e) = empty();
-    let p = Pasted { rows: vec![vec![Some(PastedCell { text: "x".into(), ..Default::default() })]], cut: false, pictures: false };
+    let p = Pasted { rows: vec![vec![Some(PastedCell { text: "x".into(), ..Default::default() })]], cut: false, pictures: false, widths: vec![] };
     assert!(e.paste_table(&mut l, 0, (MAX_ROWS - 1, MAX_COLS - 1), &p, true).is_ok());
-    let wide = Pasted { rows: vec![vec![None; 3]], cut: false, pictures: false };
+    let wide = Pasted { rows: vec![vec![None; 3]], cut: false, pictures: false, widths: vec![] };
     assert!(e.paste_table(&mut l, 0, (0, MAX_COLS - 2), &wide, true).is_err());
 }
 
@@ -278,4 +278,59 @@ fn many_distinct_formats_paste_quickly() {
     let rows: String = (0..500).map(|i| format!("<tr><td style=\"color:#{:06X}\">{i}</td></tr>", i * 7)).collect();
     let p = read_html(&format!("<table>{rows}</table>")).unwrap();
     quick("distinct formats", || e.paste_table(&mut l, 0, at("A1"), &p, true).unwrap());
+}
+
+/// A cell lost in the corner of a sheet does not make gigabytes of empty ones.
+#[test]
+fn a_lost_cell_far_away() {
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "a"), ("C1", "b"), ("BES3", "c"), ("XFD1048576", "z")]);
+    let r = Range::read("A1:XFD1048576").unwrap();
+    let s = Table::text_of(&l, &l.sheets[0], r);
+    assert!(s.starts_with(&format!("a\t\tb\n\n{}c\n\n", "\t".repeat(at("BES3").1 as usize))) && s.ends_with("\tz\n") && s.len() < 2 << 20);
+    let h = Table::copy(&l, &l.sheets[0], r).html();
+    assert!(h.len() < 32 << 20, "{}", h.len());
+    let t = read_html(&h[..h.find("</tr>\n<tr><td></td></tr>\n<tr><td></td></tr>").unwrap()]).unwrap();
+    let found = |f: usize| t.rows[f].iter().enumerate().filter_map(|(c, x)| Some((c, x.as_ref()?.text.as_str())).filter(|x| !x.1.is_empty())).collect::<Vec<_>>();
+    assert_eq!((found(0), found(1), found(2)), (vec![(0, "a"), (2, "b")], vec![], vec![(at("BES3").1 as usize, "c")]));
+}
+
+#[test]
+fn the_rules_of_a_page_give_the_look_of_its_cells() {
+    // As Excel copies them, but without saying its name; and as a web page has them.
+    let xl = "<html xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><head><meta name=ProgId content=Excel.Sheet><style>\n<!--table\n{mso-displayed-decimal-separator:\"\\,\";}\ntd{font-size:11.0pt;font-family:Calibri;text-align:general}\n.xl65\n\t{font-weight:700;background:#FFFF00;border:.5pt solid windowtext;font-size:14.0pt}\n.xl66\n\t{border-top:none;border-left:1.0pt dashed red;text-align:right;font-family:Arial, sans-serif}\n-->\n</style></head><body><table width=240><col width=80 span=2><!--StartFragment--><tr height=20><td class=xl65>Mes</td><td class=xl66>x</td></tr><!--EndFragment--></table></body></html>";
+    let p = read_html(xl).unwrap();
+    let c = |k: usize| p.rows[0][k].as_ref().unwrap().look.clone();
+    let line = Some(Edge { width: 0.5, color: 0, line: css::Line::Solid });
+    assert_eq!((c(0).bold, c(0).fill, c(0).borders, c(0).size, c(0).font), (true, Some(0xFFFF00), [line; 4], Some(14.), None));
+    assert_eq!((c(1).align, c(1).borders[0], c(1).borders[3].map(|e| e.color), c(1).size, c(1).font.as_deref()), (Some(HAlign::Right), None, Some(0xFF0000), None, Some("Arial")));
+    assert_eq!(p.widths, [Some(60.); 2]);
+    let web = "<style>th{background:#eee} tr.odd, tr.last {background-color:#ddd; font-weight:bold} td.n{text-align:right;color:#c00!important;font-family:Inter} .n{color:blue}</style><table><tr><th>a</th></tr><tr class=odd><td class='n x' style='color:lime'>1</td><td><span class=n>b</span></td></tr></table>";
+    let p = read_html(web).unwrap();
+    let c = |f: usize, k: usize| p.rows[f][k].as_ref().unwrap().look.clone();
+    assert_eq!((c(0, 0).bold, c(0, 0).fill), (true, Some(0xEEEEEE)));
+    assert_eq!((c(1, 0).bold, c(1, 0).fill, c(1, 0).align, c(1, 0).color, c(1, 0).font), (true, Some(0xDDDDDD), Some(HAlign::Right), Some(0xCC0000), None));
+    assert_eq!(c(1, 1).color, Some(0xFF));
+    // And so it is in the sheet.
+    let mut l = crate::csv::read(String::new(), "t".into());
+    let mut e = Editor::from_csv(vec![], false);
+    e.to_excel(&mut l).unwrap();
+    e.paste_table(&mut l, 0, (0, 0), &read_html(xl).unwrap(), true).unwrap();
+    let s = l.styles.style(l.sheets[0].style(0, 0));
+    let b = l.styles.borders.get(s.border as usize).unwrap();
+    assert!(b.left.is_some() && b.up.is_some() && b.right.is_some() && b.bottom.is_some());
+    assert_eq!((l.styles.font(s).size, l.styles.font(s).bold), (14., true));
+}
+#[test]
+fn a_page_that_says_it_is_a_workbook() {
+    use crate::brought::{is_page_inside, page_to_xlsx};
+    let page = b"\xEF\xBB\xBF\n<html><head><style>.a{font-weight:bold}</style></head><body><h1>Ventas</h1><table><col width=200><tr><td class=a>Mes</td><td>12,5</td></tr></table></body></html>";
+    assert!(is_page_inside(page) && !is_page_inside(b"PK\x03\x04") && !is_page_inside(b"<?xml version=\"1.0\"?><Workbook xmlns=\"urn:schemas-microsoft-com:office:spreadsheet\">") && !is_page_inside(b"a\tb"));
+    let (b, w) = page_to_xlsx(page, "a/b").unwrap();
+    let l = Workbook::from_package(&mut ooxml::Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+    let h = &l.sheets[0];
+    assert_eq!(l.text(h, h.cell(0, 0).unwrap()).formatted.text, "Ventas");
+    assert!(w.is_empty() && l.styles.font(l.styles.style(h.style(1, 0))).bold);
+    assert!((h.width.size(0) - 200.).abs() < 2., "{}", h.width.size(0));
+    assert!(page_to_xlsx(b"<html><p>nothing</p></html>", "a").is_err());
 }

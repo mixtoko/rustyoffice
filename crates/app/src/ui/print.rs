@@ -983,7 +983,8 @@ impl App {
         self.as_printed();
         let kept = self.imp.remembered.get_or_insert_with(|| crate::settings::current().value(KEPT_KEY).map(Kept::read).unwrap_or_default()).clone();
         let Some(p) = self.tabs.get_mut(self.current) else { return };
-        let (mut topics, mut drawing, mut author, mut has_hidden) = (vec![], false, String::new(), false);
+        let about = if mode == Mode::Pdf { super::tools::properties::for_pdf(p) } else { Default::default() };
+        let (mut topics, mut drawing, mut has_hidden) = (vec![], false, false);
         let (mut numbers, mut shows) = (vec![], vec![]);
         let mut notes_page = presentation::NotesPage::default();
         let mut has_comments = false;
@@ -1001,7 +1002,6 @@ impl App {
             }
             View::Word(v) => {
                 let notes = Arc::default();
-                author = v.document().map(|d| d.field_data.author.clone()).filter(|_| !crate::settings::private()).unwrap_or_default();
                 (if v.slides.is_some() { Class::Slides } else { Class::Text }, Some(Arc::new(v.pages.clone()) as imposition::Pages), notes, v.current_page(), v.selected_pages(), None)
             }
             View::Sheet(v) => {
@@ -1015,7 +1015,10 @@ impl App {
         let has_speech = class == Class::Slides && !drawing && notes.iter().any(|n: &presentation::Notes| !n.text.trim().is_empty());
         let has_forms = mode == Mode::Pdf && class == Class::Text && extras::has_forms(&self.tabs[self.current]);
         let p = &self.tabs[self.current];
-        let title = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0).to_string();
+        let title = match about.title.trim() {
+            "" => p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0).to_string(),
+            t => t.to_string(),
+        };
         let (tab, path, edited) = (p.id, p.path.clone(), matches!(&p.view, View::Word(v) if v.is_editing()));
         self.imp.next += 1;
         let stamp = self.imp.next;
@@ -1090,6 +1093,8 @@ impl App {
             Some(View::Sheet(v)) => v.chosen_sheets().into_iter().collect::<std::collections::BTreeSet<_>>().into_iter().collect(),
             _ => vec![],
         };
+        // The rest are often lists behind it: an invoice does not go out with all the customers.
+        let has_area = matches!(self.view(), Some(View::Sheet(v)) if !v.workbook.print_area(v.idx).0.is_empty());
         let mut d = Dialog {
             mode,
             class,
@@ -1107,8 +1112,8 @@ impl App {
             copies: 1,
             typed_copies: false,
             interleaved: true,
-            // Printing: the sheet in view; exporting: the whole workbook, as before.
-            what: if mode == Mode::Print || group.len() > 1 { 0 } else { 2 },
+            // Printing: the sheet in view; exporting: the whole workbook, unless the sheet says what is printed of it.
+            what: if mode == Mode::Print || group.len() > 1 || has_area { 0 } else { 2 },
             content: Content::Pages,
             scopes,
             scope: Scope::All,
@@ -1153,9 +1158,9 @@ impl App {
             open_at: TextField::new("1"),
             watermark: TextField::default(),
             title: TextField::new(&title),
-            author: TextField::new(&author),
-            subject: TextField::default(),
-            keywords: TextField::default(),
+            author: TextField::new(about.author.trim()),
+            subject: TextField::new(about.subject.trim()),
+            keywords: TextField::new(about.words.trim()),
             keys: Default::default(),
             font,
             sheets: vec![],
@@ -1190,6 +1195,10 @@ impl App {
         };
         if mode == Mode::Pdf && d.comment_places().contains(&kept.comments) {
             d.comments = kept.comments;
+        }
+        // What was noted on a PDF goes on in the one made of it.
+        if mode == Mode::Pdf && has_comments && crate::formats::pdf(&self.tabs[self.current].path) {
+            d.comments = Comments::Notes;
         }
         if d.class == Class::Sheet && d.group.len() < 2 && d.workbook.as_ref().is_some_and(|l| l.3.is_some()) && mode == Mode::Print {
             // With several cells selected, LibreOffice offers to print the selection.
@@ -1607,6 +1616,12 @@ impl App {
         Some(Job { origin, choice, odd: d.odd, content: d.content, notes: d.notes.clone(), notes_page: d.notes_page.clone(), topics: d.topics.clone(), marks, comments: d.comments, bookmarks: pdf_ && d.bookmarks, op, sheets, target, protected: p.password.is_some(), sign: None, redacted: None, show_it: pdf_ && d.show_it, speech: pdf_ && d.speech && d.rows_have(Row::Speech) })
     }
 
+    /// The title, author, subject and keywords in the dialog.
+    #[cfg(test)]
+    pub(super) fn pdf_metadata(&self) -> [&str; 4] {
+        let d = self.imp.dialog.as_ref().unwrap();
+        [&d.title.text, &d.author.text, &d.subject.text, &d.keywords.text]
+    }
     /// It is not known yet which printers there are: the buttons change with that.
     #[cfg(test)]
     pub(super) fn waits_for_printers(&self) -> bool {

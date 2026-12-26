@@ -1,0 +1,149 @@
+//! What only a DOCX says has to be there after going through an ODT.
+use super::tests_roundtrip::{body, docx};
+use super::*;
+
+fn part(b: &[u8], n: &str) -> String {
+    String::from_utf8(ooxml::Package::from_bytes(b.to_vec()).unwrap().part(n).unwrap().to_vec()).unwrap()
+}
+#[track_caller]
+fn has(s: &str, all: &[&str]) {
+    for x in all {
+        assert!(s.contains(x), "without {x}:\n{s}");
+    }
+}
+/// The content of the ODT and the body that comes back.
+#[track_caller]
+fn quiet(b: &str) -> (String, String) {
+    let (odt, back, said) = body(b);
+    assert!(said.is_empty(), "{said:?}");
+    (odt, back)
+}
+fn field(instr: &str, shown: &str) -> String {
+    format!("<w:p><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> {instr} </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>{shown}</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p>")
+}
+
+#[test]
+fn what_a_run_a_paragraph_and_a_table_say() {
+    let all = ["<w:snapToGrid w:val=\"0\"/>", "<w:specVanish/>", "<w:mirrorIndents/>", "<w:suppressOverlap/>", "<w:textboxTightWrap w:val=\"allLines\"/>", "<w:divId w:val=\"77\"/>"];
+    let x = format!(
+        "<w:p><w:pPr>{3}{2}{4}{5}</w:pPr><w:r><w:rPr>{0}{1}</w:rPr><w:t>a</w:t></w:r></w:p><w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/><w:tblCaption w:val=\"T\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid><w:tr><w:trPr><w:jc w:val=\"right\"/></w:trPr><w:tc><w:tcPr><w:tcW w:w=\"3000\" w:type=\"dxa\"/><w:noWrap/></w:tcPr><w:p/></w:tc></w:tr></w:tbl><w:p/>",
+        all[0], all[1], all[2], all[3], all[4], all[5]
+    );
+    let (_, back, said) = body(&x);
+    assert!(said.len() == 1 && said[0].contains("páginas pares"), "{said:?}");
+    has(&back, &all);
+    has(&back, &["<w:jc w:val=\"right\"/>", "<w:noWrap/>", "<w:tblCaption w:val=\"T\"/>"]);
+}
+
+/// Only known elements come back, and never as anything else than what they are.
+#[test]
+fn what_an_odt_brings_is_not_trusted() {
+    for w in ["&lt;w:p/&gt;", "&lt;w:specVanish&gt;&lt;w:t&gt;x&lt;/w:t&gt;&lt;/w:specVanish&gt;", "&lt;", "&lt;w:specVanish", "&lt;w:specVanish w:x='&amp;quot; y'/&gt;", "&lt;!DOCTYPE a&gt;&lt;w:instrText/&gt;"] {
+        let autos = format!("<style:style style:name=\"T1\" style:family=\"text\"><style:text-properties xmlns:ro=\"urn:rustyoffice:odf\" ro:word=\"{w}\" fo:font-weight=\"bold\"/></style:style>");
+        let odt = super::tests::odt("", &autos, "<text:p><text:span text:style-name=\"T1\">a</text:span></text:p>", "<style:master-page style:name=\"Standard\" style:page-layout-name=\"pm1\"/>");
+        let c = to_docx(&odt).unwrap();
+        super::tests::well_formed(&c.bytes);
+        let x = part(&c.bytes, "word/document.xml");
+        assert!(!x.contains("instrText") && !x.contains(">x<") && x.contains("<w:b/>"), "{w}: {x}");
+    }
+}
+
+#[test]
+fn a_field_that_odf_does_not_have() {
+    for i in ["ADVANCE \\u 6", "INCLUDETEXT &quot;x.docx&quot;", "FILESIZE", "DISPLAYBARCODE &quot;123&quot; QR", "SECTIONPAGES"] {
+        let (odt, back) = quiet(&field(i, "shown"));
+        has(&odt, &["field:fieldmark-start", "vnd.oasis.opendocument.field.UNHANDLED", "shown", "field:fieldmark-end"]);
+        let code = back.replace("&quot;", "\"");
+        assert!(code.contains(&i.replace("&quot;", "\"")), "{i}: {back}");
+        assert_eq!((back.matches("\"begin\"").count(), back.matches("\"end\"").count(), back.matches("shown").count()), (1, 1, 1), "{back}");
+    }
+}
+
+/// A field cut by the end of a paragraph is its text, and says so.
+#[test]
+fn a_field_over_several_paragraphs() {
+    let x = "<w:p><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText>INCLUDETEXT \"x.docx\"</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>one</w:t></w:r></w:p><w:p><w:r><w:t>two</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p>";
+    let (odt, back, said) = body(x);
+    has(&back, &["one", "two"]);
+    assert_eq!(odt.matches("fieldmark-start").count(), odt.matches("fieldmark-end").count());
+    assert!(!said.is_empty());
+}
+
+#[test]
+fn what_a_frame_says_of_its_place() {
+    let anchor = |more: &str, h: &str, end: &str, pr: &str| {
+        format!("<w:p><w:r><w:drawing><wp:anchor xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:wp14=\"http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing\" distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" simplePos=\"0\" relativeHeight=\"2\" behindDoc=\"0\" {more}><wp:simplePos x=\"0\" y=\"0\"/>{h}<wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx=\"1270000\" cy=\"635000\"/><wp:wrapSquare wrapText=\"bothSides\"/><wp:docPr id=\"1\" name=\"S\" {pr}/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr/><wps:spPr><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic>{end}</wp:anchor></w:drawing></w:r></w:p>")
+    };
+    let at = "<wp:positionH relativeFrom=\"column\"><wp:posOffset>127000</wp:posOffset></wp:positionH>";
+    let x = anchor("locked=\"1\" layoutInCell=\"0\" allowOverlap=\"0\"", at, "<wp14:sizeRelH relativeFrom=\"margin\"><wp14:pctWidth>50000</wp14:pctWidth></wp14:sizeRelH>", "title=\"A &amp; B\" hidden=\"1\"");
+    let (odt, back) = quiet(&x);
+    has(&odt, &["loext:allow-overlap=\"false\"", "style:flow-with-text=\"false\""]);
+    has(&back, &["locked=\"1\" layoutInCell=\"0\" allowOverlap=\"0\"", "title=\"A &amp; B\" hidden=\"1\"", "<wp14:sizeRelH relativeFrom=\"margin\"><wp14:pctWidth>50000</wp14:pctWidth></wp14:sizeRelH>"]);
+    // A place in parts of the page: the one in points is in the other choice.
+    let parts = "<mc:AlternateContent><mc:Choice Requires=\"wp14\"><wp:positionH relativeFrom=\"page\"><wp14:pctPosHOffset>20000</wp14:pctPosHOffset></wp:positionH></mc:Choice><mc:Fallback><wp:positionH relativeFrom=\"page\"><wp:posOffset>1524000</wp:posOffset></wp:positionH></mc:Fallback></mc:AlternateContent>";
+    let (odt, back) = quiet(&anchor("locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"", parts, "", ""));
+    has(&odt, &["svg:x=\"4.2333cm\""]);
+    has(&back, &["<wp14:pctPosHOffset>20000</wp14:pctPosHOffset>", "<wp:posOffset>1523988</wp:posOffset>"]);
+}
+
+#[test]
+fn what_a_box_says_of_its_text_and_its_line() {
+    let of = |ln: &str| format!("<w:p><w:r><w:drawing><wp:inline><wp:extent cx=\"1270000\" cy=\"635000\"/><wp:docPr id=\"1\" name=\"C\"/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:cNvSpPr txBox=\"1\"/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"1270000\" cy=\"635000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{ln}</wps:spPr><wps:txbx><w:txbxContent><w:p><w:r><w:t>uno</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr wrap=\"none\" numCol=\"2\" spcCol=\"127000\" vertOverflow=\"clip\"/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>");
+    let (_, back) = quiet(&of("<a:ln w=\"38100\" cmpd=\"dbl\"><a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill></a:ln>"));
+    let at = |k: &str| &back[back.find(k).unwrap()..][..back[back.find(k).unwrap()..].find('>').unwrap()];
+    has(at("<a:ln "), &["cmpd=\"dbl\""]);
+    has(at("<wps:bodyPr"), &["wrap=\"none\"", "numCol=\"2\"", "spcCol=\"127000\"", "vertOverflow=\"clip\""]);
+    // Without a line there is none to double, nor one in the way of a drawing.
+    let line = word_kept::framed_for_test("cmpd=\"dbl\" wrap=\"none&quot;\"");
+    let drawn = "<wps:wsp><wps:spPr><a:custGeom><a:lnTo/></a:custGeom></wps:spPr><wps:bodyPr/></wps:wsp>".to_string();
+    assert_eq!(word_kept::box_to_word(&line, drawn.clone()), drawn);
+}
+
+#[test]
+fn signs_tabs_breaks_and_directions() {
+    let (odt, back) = quiet("<w:p><w:r><w:sym w:font=\"Wingdings\" w:char=\"F04A\"/></w:r><w:r><w:ptab w:relativeTo=\"margin\" w:alignment=\"right\" w:leader=\"dot\"/><w:t>9</w:t><w:br w:type=\"textWrapping\" w:clear=\"all\"/></w:r><w:bdo w:val=\"rtl\"><w:r><w:t>abc</w:t></w:r></w:bdo></w:p>");
+    has(&odt, &["\u{F04A}", "Wingdings", "style:type=\"right\"", "loext:clear=\"all\"", "\u{202E}"]);
+    has(&back, &["\u{F04A}", "w:ascii=\"Wingdings\"", "<w:ptab w:relativeTo=\"margin\" w:alignment=\"right\" w:leader=\"dot\"/>", "<w:br w:type=\"textWrapping\" w:clear=\"all\"/>", "\u{202E}", "\u{202C}"]);
+}
+
+#[test]
+fn a_mark_between_paragraphs_goes_in_the_next_one() {
+    let (odt, back) = quiet("<w:p><w:r><w:t>a</w:t></w:r></w:p><w:bookmarkStart w:id=\"1\" w:name=\"m\"/><w:p><w:r><w:t>b</w:t></w:r></w:p><w:bookmarkEnd w:id=\"1\"/><w:p><w:r><w:t>c</w:t></w:r></w:p>");
+    has(&odt, &["text:name=\"m\""]);
+    has(&back, &["w:name=\"m\"", "<w:bookmarkEnd"]);
+    let (a, b) = (back.find(">a<").unwrap(), back.find("w:name=\"m\"").unwrap());
+    assert!(a < b && b < back.find(">b<").unwrap(), "{back}");
+    // At the end of the text there is no next one.
+    let (_, back) = quiet("<w:p><w:r><w:t>a</w:t></w:r></w:p><w:bookmarkStart w:id=\"1\" w:name=\"last\"/><w:bookmarkEnd w:id=\"1\"/><w:sectPr/>");
+    has(&back, &["w:name=\"last\""]);
+}
+
+#[test]
+fn a_control_around_a_paragraph() {
+    let sdt = |pr: &str, inside: &str| format!("<w:sdt xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\"><w:sdtPr><w:alias w:val=\"Name\"/>{pr}</w:sdtPr><w:sdtContent>{inside}</w:sdtContent></w:sdt>");
+    let p = |t: &str| format!("<w:p><w:r><w:t>{t}</w:t></w:r></w:p>");
+    let (odt, back) = quiet(&sdt("<w:temporary/><w:dataBinding w:xpath=\"/a[1]\" w:storeItemID=\"{1}\"/><w15:color w:val=\"FF0000\"/><w:text w:multiLine=\"1\"/>", &p("one")));
+    has(&odt, &["<loext:content-control", "loext:color=\"FF0000\"", "loext:data-binding-xpath=\"/a[1]\""]);
+    has(&back, &["w:val=\"Name\"", "<w:temporary/>", "w:xpath=\"/a[1]\"", "<w15:color w:val=\"FF0000\"", "w:multiLine=\"1\"", ">one<"]);
+    // One around several is not in ODF.
+    let (odt, _, said) = body(&sdt("<w:richText/>", &(p("one") + &p("two"))));
+    has(&odt, &["one", "two"]);
+    assert_eq!(said.len(), 1, "{said:?}");
+}
+
+#[test]
+fn the_picture_of_a_bullet() {
+    let numbering = "<w:numPicBullet w:numPicBulletId=\"3\"><w:pict><v:shape id=\"b\" style=\"width:12pt;height:11pt\" o:bullet=\"t\" xmlns:o=\"urn:schemas-microsoft-com:office:office\"><v:imagedata r:id=\"p\"/></v:shape></w:pict></w:numPicBullet><w:abstractNum w:abstractNumId=\"0\"><w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"bullet\"/><w:lvlText w:val=\"x\"/><w:lvlPicBulletId w:val=\"3\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"720\" w:hanging=\"360\"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num>";
+    let b = docx("<w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr></w:pPr><w:r><w:t>a</w:t></w:r></w:p>", "", "", numbering, "");
+    let mut q = ooxml::Package::from_bytes(b).unwrap();
+    let picture = ooxml::Package::from_bytes(super::tests::odt("", "", "", "")).unwrap().part("Pictures/a.png").unwrap().to_vec();
+    q.set("word/media/b.png", picture);
+    q.set("word/_rels/numbering.xml.rels", br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="p" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/b.png"/></Relationships>"#.to_vec());
+    let odt = from_docx(&q.write().unwrap()).unwrap();
+    super::tests::well_formed(&odt.bytes);
+    has(&(part(&odt.bytes, "content.xml") + &part(&odt.bytes, "styles.xml")), &["<text:list-level-style-image text:level=\"1\"", "fo:width=\"12pt\"", "Pictures/"]);
+    let back = to_docx(&odt.bytes).unwrap();
+    super::tests::well_formed(&back.bytes);
+    has(&part(&back.bytes, "word/numbering.xml"), &["<w:numPicBullet w:numPicBulletId=\"0\">", "width:12.0pt;height:11.0pt", "<w:lvlPicBulletId w:val=\"0\"/>"]);
+    has(&part(&back.bytes, "word/_rels/numbering.xml.rels"), &["media/"]);
+}

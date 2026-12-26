@@ -24,7 +24,7 @@ pub enum Target {
     Metafile,
     /// Photos and other pictures as they are put in a document: EXIF orientation, turned upright.
     Picture,
-    /// Shapes and charts copied in another window.
+    /// Shapes and charts copied in another window, and pages with the rules of their look.
     Clipboard,
     /// The charts of ODS, ODT and ODP and of their Office counterparts, converted there and back.
     Odf,
@@ -381,6 +381,7 @@ impl Target {
                 "c:pt", "c:ptCount", "c:numCache", "c:strCache", "c:f", "c:ser", "c:barChart", "c:pieChart", "c:scatterChart", "c:bubbleChart", "c:surfaceChart", "c:valAx", "c:crossAx", "c:externalData", "c:userShapes",
                 "c:dTable", "c:dispUnits", "c:custUnit val=\"0\"", "c:upDownBars", "c:dropLines", "c:hiLowLines", "c:multiLvlStrRef", "c:multiLvlStrCache", "c:lvl", "a:fld", "CELLRANGE", "c15:datalabelsRange", "c15:dlblRangeCache",
                 "c:pivotSource", "c:extLst", "mc:AlternateContent", "Sheet1!$A$1:$XFD$1048576", "[1]Hoja!$A$1", "NaN", "INF", "r:id", "r:embed", "rId1",
+                "<style>", "</style>", "<td class=xl65>", "<col width=64 span=2>", ".xl65{", "td,.b{", "border:.5pt solid windowtext;", "font:bold 1e9pt x;", "width:1e308cm", "!important", "/*", "}",
             ],
             Target::Binary | Target::Metafile | Target::Picture => &[],
             Target::Redact => &[],
@@ -467,6 +468,7 @@ impl Target {
                 let t = r.pick(self.dict()).as_bytes();
                 b.splice(at..cut, t.iter().copied());
             }
+            Target::Clipboard if b.starts_with(b"<") && k < 7 => mutate::xml(r, b, self.dict()),
             Target::Clipboard if b.starts_with(mutate::CLIPPED) => mutate::clipped(r, b, other, self.dict()),
             _ if zip => mutate::zip_package(r, b, other, self.dict()),
             _ if cfb => mutate::compound(r, b, other, self.dict()),
@@ -643,9 +645,28 @@ fn plain(b: &[u8]) -> bool {
 }
 /// A web page pasted in a document.
 fn pasted(html: &str) {
-    let mut e = document::edit::Editor::blank();
-    let s = e.start();
-    let _ = e.paste_html((s, s), html);
+    for keep in [false, true] {
+        let mut e = document::edit::Editor::blank();
+        let s = e.start();
+        let _ = e.paste_html_as((s, s), html, keep);
+    }
+}
+/// A page whose rules say how it looks, in a document, in the cells of a sheet and as a workbook.
+fn page_copied(b: &[u8]) -> bool {
+    let html = String::from_utf8_lossy(b);
+    for keep in [false, true] {
+        let mut e = document::edit::Editor::blank();
+        let s = e.start();
+        if e.paste_html_as((s, s), &html, keep).is_ok() {
+            whole("a page pasted", None, &e.bytes().expect("what was pasted is saved"));
+        }
+    }
+    pasted_in_cells(&html);
+    let _ = document::plain::to_docx(b, document::plain::Format::Html).map(|(b, _)| whole("a page opened", None, &b));
+    spreadsheet::brought::page_to_xlsx(b, "a").is_ok_and(|(b, _)| {
+        whole("a page as a workbook", None, &b);
+        true
+    })
 }
 /// A file that did not come whole, cut where its own bytes say: what is made of it is a package,
 /// and reading it does no harm.
@@ -777,8 +798,11 @@ impl Runner {
         }
     }
 
-    /// Shapes and charts copied by another program: on a slide, in a sheet and as a drawing.
+    /// Shapes and charts copied by another program: on a slide, in a sheet and as a drawing. And pages.
     fn clipboard(&mut self, b: &[u8]) -> bool {
+        if b.starts_with(b"<") {
+            return page_copied(b);
+        }
         let as_there = presentation::edit::with_its_look(b);
         if as_there != b {
             self.pasted(&as_there);
@@ -814,7 +838,7 @@ impl Runner {
     fn svg(&mut self, b: &[u8]) -> bool {
         // As a picture of a document.
         self.metafile(b);
-        let Ok(im) = odf::slides::svg_import::import(b) else { return false };
+        let Ok(im) = odf::slides::svg_import::import(b, &mut self.fonts, Some((900., 700.))) else { return false };
         // What Insert > Image does with it: the ODG as a presentation, its first page drawn.
         let Ok(pptx) = odf::slides::to_pptx(&im.odg) else { return false };
         whole("SVG to PPTX", None, &pptx.bytes);

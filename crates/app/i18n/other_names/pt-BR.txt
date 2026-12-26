@@ -27,7 +27,7 @@ Spell(Check)	ortografia e gramática; verificador ortográfico; revisão
 Spell(AutocorrectOptions)	autocorreção; aspas tipográficas; formatação automática
 Spell(LangMenu)	idioma de verificação; definir idioma
 Spell(Dictionaries)	instalar dicionário
-Find	pesquisar; localizar; painel de navegação
+Find	pesquisar; localizar
 Keys(Replace)	localizar e substituir
 Shared(Repeat)	repetir a última ação
 Windows(New)	exibir lado a lado; duas janelas
@@ -36,8 +36,11 @@ Shared(FullScreen)	ocultar barras; ocultar a faixa de opções
 Ribbon(Use(true))	interface com abas; mostrar a faixa de opções
 Help(Guide)	manual; guia do usuário; tutorial
 Help(About)	versão; informações do produto
-Dialog(Open(Picture))	inserir imagem; imagem do arquivo
+Image	inserir imagem; imagem do arquivo; imagens
 Signing(ExportSigned)	assinatura digital; assinar documento; certificado
+~Quitar formato	limpar formatação; limpar toda a formatação; limpar formatação direta
+~Tamaño de la letra	tamanho da fonte
+~Color de la letra	cor da fonte
 =calc
 Dialog(Calc(More(Quick(Merge { rows: true }))))	mesclar através; mesclar por linhas
 Habit(PasteOnly(0))	colar valores; colar sem fórmulas
@@ -45,7 +48,7 @@ Indent(1)	aumentar recuo; recuo
 Indent(-1)	diminuir recuo; reduzir recuo
 Dialog(Calc(More(Quick(Turn(45)))))	ângulo no sentido anti-horário; texto na diagonal
 Data(Tool(AllRows))	limpar filtro; mostrar tudo; remover filtro
-Freeze	congelar painéis; congelar linhas e colunas; fixar linhas
+Freeze	congelar painéis; congelar linhas e colunas; fixar linhas; fixar linhas e colunas
 Dialog(Calc(Cells(FreezeFirst(true))))	congelar linha superior; fixar cabeçalho
 Merge	mesclar e centralizar; mesclar células; desfazer mesclagem; dividir células
 WrapText	quebrar texto automaticamente; quebra de texto
@@ -74,7 +77,8 @@ Dialog(Open(Duplicates))	remover duplicatas; excluir repetidos
 Data(ImportCsv)	obter dados; de text ou csv; dados externos; importar texto
 Data(FromFile)	da web; tabela html; vínculo a dados externos
 Data(GoalSeek)	atingir meta; teste de hipóteses
-Data(Tool(Menu(Compute)))	solver; tabela de dados; gerenciador de cenários; operações múltiplas; consolidar
+Data(Tool(Menu(Compute)))	solver; gerenciador de cenários; consolidar
+~Tabla de datos (operaciones múltiples)…	!tabela de dados; !operações múltiplas
 Data(Tool(Menu(Trace)))	auditoria de fórmulas; verificação de erros; janela de inspeção; avaliar fórmula; detetive
 Dialog(Open(Names))	gerenciador de nomes; definir nome; intervalos nomeados
 Dialog(Calc(More(Titles)))	criar a partir da seleção
@@ -101,6 +105,12 @@ Dialog(Calc(Changes(Record)))	controlar alterações; realçar alterações
 Data(Group(true))	agrupar linhas; estrutura de tópicos; agrupar
 BordersMenu	bordas da célula; linhas das células
 Dialog(Calc(More(Show(Gridlines))))	ocultar linhas de grade; linhas de grade
+Decimals(1)	aumentar casas decimais; adicionar casa decimal
+Decimals(-1)	diminuir casas decimais; excluir casa decimal
+MenuColor(true)	cor de preenchimento
+RenameSheet(0)	renomear planilha
+Data(Tool(Menu(Breaks)))	inserir quebra de página; quebra de página
+StylesMenu	estilos de célula; estilos de células
 =writer
 MenuColor(true)	realçar; marca-texto; cor do realce
 Writer(Paragraph)	recuo; recuo deslocado; recuo da primeira linha; espaçamento; manter com o próximo
@@ -134,11 +144,20 @@ WriterLayout(Marks)	caracteres não imprimíveis; mostrar tudo; marcas de parág
 WriterLayout(PageColorMenu)	plano de fundo da página
 WriterLayout(Fill)	sombreamento; preenchimento
 Ribbon(Part(Borders))	bordas e sombreamento; caixa
-TableMenu	grade; nova tabela
+TableMenu	grade; nova tabela; !tabela
 WriterLayout(TextToTable)	converter texto em tabela
 WriterLayout(WrapMenu)	quebra de texto; na frente do texto; atrás do texto; alinhado com o texto
 StylesMenu	galeria de estilos; título 1
 Letters(Caps)	maiúsculas e minúsculas; tudo em maiúsculas
+PasteValues	colar especial
+Dialog(Open(Envelope))	envelopes
+WriterLayout(UpdateAll)	atualizar campo; atualizar campos; atualizar índice
+Ribbon(Part(Paper))	tamanho da página; tamanho do papel
+PageMenu	layout da página; configurar página
+WriterLayout(Divide)	dividir células
+Herr(SpecialChars)	hífen opcional; espaço inseparável
+WriterLayout(Tool(WordCount))	contar palavras; contagem de palavras
+Lists(Menu)	lista de vários níveis; lista multinível
 =impress
 Ribbon(Part(Slides(Show(0))))	modo de exibição do apresentador; duas telas
 Print	folhetos; imprimir anotações; slides por página
@@ -164,7 +183,7 @@ Impress(Extra(Obj(Crop)))	cortar para forma; taxa de proporção
 Impress(Extra(AnimationPane))	painel de animação; animação personalizada; remover animação
 Impress(TransitionMenu)	transição de slides; efeito entre slides
 Impress(Extra(ShowSettings))	configurar apresentação de slides; repetir continuamente; quiosque
-Present	do começo; iniciar apresentação de slides
+Present	do começo; iniciar apresentação de slides; ponteiro laser; apontador laser
 Impress(Mode(3))	modo de exibição de estrutura de tópicos
 LineSpacingMenu	espaçamento entre linhas; espaço entre parágrafos
 Ribbon(Part(Slides(Pen(1))))	marca-texto; realçar um pdf; anotar
@@ -172,6 +191,13 @@ Ribbon(Part(Slides(Pen(0))))	caneta; tinta; rabisco; desenhar; anotar
 Ribbon(Part(Slides(Looks(false))))	estilos rápidos; galeria de estilos
 Ribbon(Part(Slides(Looks(true))))	moldura da imagem; efeitos da imagem
 Ribbon(Part(Slides(SwapFont)))	substituir fontes; mudar todas as fontes
+Notes	anotações do orador; anotações
+Impress(DeleteSlide)	excluir slide
+Impress(Drawing(Tool(AreaDialog)))	preenchimento; preenchimento da forma; transparência
+Impress(OutlineMenu)	contorno da forma; contorno; cor da linha
+Impress(Extra(Obj(Step(true))))	avançar
+Impress(Extra(Obj(Step(false))))	recuar
+Impress(Extra(Obj(Snap(Menu))))	grade; alinhar à grade; linhas de grade
 =draw
 Shared(ToDiagram)	converter em smartart
 Impress(Master(BackgroundMenu))	formatar plano de fundo; estilos de plano de fundo; cor de fundo; imagem de fundo
@@ -194,3 +220,6 @@ Ribbon(Part(Slides(Pen(0))))	caneta; tinta; rabisco; desenhar; anotar
 Ribbon(Part(Slides(Looks(false))))	estilos rápidos; galeria de estilos
 Ribbon(Part(Slides(Looks(true))))	moldura da imagem; efeitos da imagem
 Ribbon(Part(Slides(SwapFont)))	substituir fontes; mudar todas as fontes
+Impress(Extra(Obj(Snap(Menu))))	grade; alinhar à grade
+Impress(Extra(Obj(Step(true))))	avançar
+Impress(Extra(Obj(Step(false))))	recuar

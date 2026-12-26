@@ -22,6 +22,10 @@ const SLIDE: usize = 12_000_000;
 const COVER: f32 = 30_000_000.;
 /// Bytes kept from one drawing to the next.
 const KEPT: usize = 32 << 20;
+/// Pixels of the outline of a picture with see-through parts, for its shadow.
+const OUTLINE: f32 = 1_000_000.;
+/// Pictures with more pixels than these are not read twice: their shadow is that of their frame.
+const READ: u64 = 40_000_000;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Effects {
@@ -94,6 +98,9 @@ struct One {
 pub struct Made {
     v: HashMap<u64, Option<One>>,
     size: usize,
+    /// The outline of each picture that a shadow was asked for, by where it is in memory. None if nothing
+    /// is seen through it.
+    outlines: HashMap<usize, (Arc<Vec<u8>>, Option<Arc<Vec<u8>>>)>,
     /// Pixels made for the slide being drawn.
     spent: usize,
     /// What the pictures already placed on it cover.
@@ -135,6 +142,27 @@ impl Shadow {
     pub fn offset(&self, rotation: f32) -> (f32, f32) {
         let (s, c) = (self.angle - rotation).to_radians().sin_cos();
         (self.distance * c, self.distance * s)
+    }
+    /// Draws it for a picture with see-through parts in these outlines: it is that of what is seen of it.
+    /// False if there is nothing to see through, and it is that of its frame.
+    pub fn of_picture(&self, v: &[GeomPath], fill: &Paint, stroke: Option<Stroke>, rotation: f32, made: &mut Made, o: &mut Vec<Command>) -> bool {
+        let Paint::Image { data, clip, m, .. } = fill else { return false };
+        let Some(outline) = made.outline(data) else { return false };
+        if self.opacity <= 0. {
+            return true;
+        }
+        let (dx, dy) = self.offset(rotation);
+        let paint = Paint::Image { data: outline, clip: *clip, m: [m[0], m[1], m[2], m[3], m[4] + dx, m[5] + dy], alpha: 1., look: Default::default() };
+        let whole: Vec<Command> = v
+            .iter()
+            .map(|t| {
+                let contours = t.contours.iter().map(|(p, closed)| (p.iter().map(|p| (p.0 + dx, p.1 + dy)).collect(), *closed)).collect();
+                Command::Figure(Box::new(Figure { contours, fill: t.fill.then(|| paint.clone()), stroke: stroke.filter(|_| t.line).map(|s| Stroke { alpha: 1., ..s }) }))
+            })
+            .collect();
+        let Some(c) = made.shade(&whole, self.color, self.opacity, self.blur) else { return false };
+        o.push(c);
+        true
     }
     /// Draws it for these outlines, filled or only stroked.
     pub fn draw(&self, v: &[GeomPath], filled: bool, stroke: Option<Stroke>, rotation: f32, made: &mut Made, o: &mut Vec<Command>) {
@@ -245,6 +273,24 @@ impl Made {
     pub fn size(&self) -> usize {
         self.size
     }
+    /// A picture as its shadow needs it: small, and none if nothing is seen through it. It is read once.
+    fn outline(&mut self, data: &Arc<Vec<u8>>) -> Option<Arc<Vec<u8>>> {
+        // The common photo: nothing to look at.
+        if data.starts_with(&[0xFF, 0xD8]) || data.starts_with(b"BM") {
+            return None;
+        }
+        if self.outlines.len() > 500 {
+            self.size -= self.outlines.drain().filter_map(|(_, (_, o))| Some(o?.len())).sum::<usize>();
+        }
+        let k = Arc::as_ptr(data) as usize;
+        if let Some((_, o)) = self.outlines.get(&k) {
+            return o.clone();
+        }
+        let o = outline(data).map(Arc::new);
+        self.size += o.as_ref().map_or(0, |o| o.len());
+        self.outlines.insert(k, (data.clone(), o.clone()));
+        o
+    }
     /// Some orders, where a shadow falls, as that shadow.
     pub fn shade(&mut self, cmds: &[Command], color: Color, opacity: f32, blur: f32) -> Option<Command> {
         self.picture(cmds, blur, Kind::Shade(color, opacity))
@@ -296,6 +342,27 @@ impl Made {
     }
 }
 
+/// What is seen of a picture, in few pixels, unless all of it is.
+fn outline(data: &Arc<Vec<u8>>) -> Option<Vec<u8>> {
+    let (w, h) = match crate::canvas::image_size(data) {
+        Some((w, h, _)) if w as u64 * h as u64 <= READ => (w as f32, h as f32),
+        // A drawing has no pixels of its own: its box is filled.
+        None if crate::metafile::is_metafile(data) => (800., 800.),
+        _ => return None,
+    };
+    let k = (OUTLINE / (w * h).max(1.)).sqrt().min(1.);
+    let (pw, ph) = ((w * k).round().max(1.) as usize, (h * k).round().max(1.) as usize);
+    let c = [Command::Image { x: 0., y: 0., w: pw as f32, h: ph as f32, data: data.clone(), clip: [0.; 4] }];
+    let s = crate::sprite::sprite(&mut Painter::default(), &c, 1., 0., 0., [0, 0, pw as i32, ph as i32])?;
+    let mut px = vec![0u8; pw * ph * 4];
+    let mut whole = s.w == pw && s.h == ph;
+    for (i, p) in s.px.iter().enumerate() {
+        let (x, y) = (s.x as usize + i % s.w, s.y as usize + i / s.w);
+        whole &= p >> 24 >= 250;
+        px[(y * pw + x) * 4 + 3] = (p >> 24) as u8;
+    }
+    if whole { None } else { crate::image_write::fast_png(&px, pw as u32, ph as u32) }
+}
 /// What tells apart the pictures of two shapes, wherever they are on the slide.
 fn key(cmds: &[Command], o: (f32, f32), radius: f32, kind: Kind, from: &mut Vec<Arc<Vec<u8>>>) -> u64 {
     let s = &mut DefaultHasher::new();
@@ -405,7 +472,8 @@ fn make(cmds: &[Command], b: [f32; 4], radius: f32, kind: Kind, left: usize) -> 
     let glow = matches!(kind, Kind::Glow(..) | Kind::Shade(..));
     let margin = if glow { radius + 1. } else { 0. };
     let (w, h) = (b[2] - b[0] + 2. * margin, b[3] - b[1] + 2. * margin);
-    let (most, dense) = if glow { (GLOW, (crate::blur::SPREAD / radius).min(2.)) } else { (SOFT, 2.) };
+    // A sharp shadow has the edges of what makes it.
+    let (most, dense) = if glow && radius < 2. { (SOFT, 2.) } else if glow { (GLOW, (crate::blur::SPREAD / radius).min(2.)) } else { (SOFT, 2.) };
     let scale = dense.min((most / (w * h).max(1.)).sqrt());
     // One more pixel on each side, always empty: that is where the edge starts.
     let (pw, ph) = ((w * scale).ceil() as usize + 2, (h * scale).ceil() as usize + 2);
@@ -474,6 +542,40 @@ mod tests {
         let a = |x: f32, y: f32| at(x, y) >> 24;
         assert!(a(200., 100.) == 255 && at(200., 100.) & 0xFFFFFF == 0x2060C0);
         assert!(a(100.6, 100.) < 30 && a(105., 100.) > 60 && a(105., 100.) < 200 && a(111., 100.) > 240, "{:?}", [a(100.6, 100.), a(105., 100.), a(111., 100.)]);
+    }
+    /// A picture with a disc in the middle of nothing, or all of it.
+    fn logo(disc: bool) -> Arc<Vec<u8>> {
+        let px: Vec<u8> = (0..100 * 100).flat_map(|i| [200, 30, 30, if !disc || (i % 100 - 50i32).pow(2) + (i / 100 - 50i32).pow(2) < 900 { 255 } else { 0 }]).collect();
+        Arc::new(crate::image_write::fast_png(&px, 100, 100).unwrap())
+    }
+    #[test]
+    fn the_shadow_of_a_picture_is_that_of_what_is_seen_of_it() {
+        let v = [GeomPath { contours: vec![(vec![(10., 10.), (110., 10.), (110., 110.), (10., 110.)], true)], curves: vec![], fill: true, line: true, shade: 0. }];
+        let picture = |data| Paint::Image { data, clip: [0.; 4], m: [100., 0., 0., 100., 10., 10.], alpha: 1., look: Default::default() };
+        let (mut made, mut o) = (Made::default(), vec![]);
+        let disc = picture(logo(true));
+        for blur in [0., 8.] {
+            let s = Shadow { color: 0, opacity: 0.5, blur, distance: 20., angle: 0. };
+            o.clear();
+            assert!(s.of_picture(&v, &disc, None, 0., &mut made, &mut o));
+            let (m, (w, h, px)) = pixels(&o[0]);
+            let a = |x: f32, y: f32| px[((y - m[5]) / m[3] * h as f32) as usize * w + ((x - m[4]) / m[0] * w as f32) as usize] >> 24;
+            // Moved to the right, half as strong, and nothing at the corners of its frame.
+            assert!((a(80., 60.) as i32 - 128).abs() < 4 && (a(102., 60.) as i32 - 128).abs() < 8, "{blur}");
+            assert!(a(38., 18.) == 0 && a(122., 100.) == 0 && a(45., 60.) < 20, "{blur}");
+        }
+        // It is made once, wherever it is, and its picture is read once.
+        let (spent, n) = (made.spent, made.v.len());
+        let mut far = v.clone();
+        far[0].contours[0].0.iter_mut().for_each(|p| p.0 += 300.);
+        let Paint::Image { data, .. } = &disc else { unreachable!() };
+        let moved = Paint::Image { data: data.clone(), clip: [0.; 4], m: [100., 0., 0., 100., 310., 10.], alpha: 1., look: Default::default() };
+        assert!(Shadow { color: 0, opacity: 0.5, blur: 8., distance: 20., angle: 0. }.of_picture(&far, &moved, None, 0., &mut made, &mut o));
+        assert_eq!((made.spent, made.v.len(), made.outlines.len()), (spent, n, 1));
+        // With nothing to see through, that of its frame.
+        assert!(!Shadow::default().of_picture(&v, &picture(logo(false)), None, 0., &mut made, &mut o));
+        assert!(!Shadow::default().of_picture(&v, &picture(Arc::new(vec![0xFF, 0xD8, 0xFF])), None, 0., &mut made, &mut o));
+        assert!(!Shadow::default().of_picture(&v, &picture(Arc::new(b"\x89PNG broken".to_vec())), None, 0., &mut made, &mut o));
     }
     #[test]
     fn an_inner_shadow_darkens_one_side_and_a_reflection_fades_downwards() {

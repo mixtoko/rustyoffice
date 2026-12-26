@@ -309,6 +309,30 @@ fn set_line(a: &mut Tree, pr: &mut Elem, pa: &str, k: &str, b: Border) {
     insert(pr, e, TCPR_ORDER);
 }
 
+/// The narrowest column and the lowest row that can be asked for, and the largest, in points.
+pub const LEAST_LINE: f32 = 7.2;
+pub const MOST_LINE: f32 = 4000.;
+/// How much the columns of a table grow to fill its frame, when they do not add up to it.
+fn frame_ratio(sum: f32, frame: f32) -> f32 {
+    if frame > 1. && sum > 0. && (sum - frame).abs() > frame * 0.02 { frame / sum } else { 1. }
+}
+/// How wide the box of a text has to be for its longest line, as it is broken now.
+fn natural_width(t: &crate::TextView) -> f32 {
+    let [left, _, right, _] = t.frame.insets;
+    let mut lines: HashMap<(usize, usize), (f32, f32)> = HashMap::new();
+    for h in &t.checkpoints {
+        let l = lines.entry((h.para, h.line)).or_insert((f32::MAX, f32::MIN));
+        (l.0, l.1) = (l.0.min(h.x), l.1.max(h.x + h.shape.width * h.size));
+    }
+    let wide = lines.iter().map(|((p, _), (a, b))| {
+        // At the left, with its bullet and its indent.
+        let level = t.paragraphs.get(*p).is_none_or(|p| p.align == 0 && !p.rtl);
+        b - if level { t.bbox[0] + left } else { *a }
+    });
+    // A hair more, so that rounding does not break it.
+    wide.fold(0., f32::max) + left + right + 0.5
+}
+
 impl Editor {
     /// Takes the table apart, lets `f` change it and puts it back, with its frame as large as it.
     fn with_grid<T>(&mut self, i: usize, id: u32, f: impl FnOnce(&mut Tree, &mut Grid, &str) -> R<T>) -> R<T> {
@@ -324,9 +348,11 @@ impl Editor {
             let now = size(&g);
             g.write(&mut x.0, tbl);
             if let Some(xf) = s.child_mut("xfrm").and_then(|x| x.child_mut("ext")) {
-                for (k, d) in [("cx", now.0 - was.0), ("cy", now.1 - was.1)] {
+                for (k, d, was, now) in [("cx", now.0 - was.0, was.0, now.0), ("cy", now.1 - was.1, was.1, now.1)] {
                     if d.abs() > 0.01 {
-                        let v = num(Some(xf), k) + d;
+                        let v = num(Some(xf), k);
+                        // Columns that do not add up to the frame are drawn as wide as it.
+                        let v = if k == "cx" && frame_ratio(was, v) != 1. { v * now / was } else { v + d };
                         xf.set_attr(k, &emu(v.max(1.)));
                     }
                 }
@@ -454,11 +480,37 @@ impl Editor {
     pub fn even_lines(&mut self, i: usize, id: u32, rows: bool, n: (usize, usize)) -> R<()> {
         self.with_grid(i, id, |_, g, _| {
             let (v, k) = if rows { (&mut g.rows, "h") } else { (&mut g.cols, "w") };
-            let (from, until) = (n.0.min(n.1), n.0.max(n.1).min(v.len() - 1));
+            let (from, until) = (n.0.min(n.1), n.0.max(n.1).min(v.len().saturating_sub(1)));
             let v = v.get_mut(from..=until).ok_or("no existe esa celda")?;
             let size = v.iter().map(|e| num(Some(e), k)).sum::<f32>() / v.len() as f32;
             v.iter_mut().for_each(|e| e.set_attr(k, &emu(size)));
             Ok(())
+        })
+    }
+    /// The width of some columns, or the height of some rows, as they are seen. The others stay as they
+    /// are, one after another, and the table grows or shrinks with it. A row is never lower than its text.
+    pub fn size_lines(&mut self, i: usize, id: u32, rows: bool, n: (usize, usize), size: f32) -> R<()> {
+        let frame = self.xml(i)?.0.root.find(id).and_then(|s| s.child("xfrm")?.child("ext")).map_or(0., |o| num(Some(o), "cx"));
+        self.with_grid(i, id, |_, g, _| {
+            let ratio = if rows { 1. } else { frame_ratio(g.cols.iter().map(|c| num(Some(c), "w")).sum(), frame) };
+            let (v, k) = if rows { (&mut g.rows, "h") } else { (&mut g.cols, "w") };
+            let (from, until) = (n.0.min(n.1), n.0.max(n.1).min(v.len().saturating_sub(1)));
+            let v = v.get_mut(from..=until).ok_or("no existe esa celda")?;
+            v.iter_mut().for_each(|e| e.set_attr(k, &emu(size.clamp(LEAST_LINE, MOST_LINE) / ratio)));
+            Ok(())
+        })
+    }
+    /// A column as wide as the longest line of its cells, without breaking any, or a row as high as its text.
+    pub fn fit_line(&mut self, i: usize, id: u32, rows: bool, k: usize, f: &mut Fonts) -> R<()> {
+        self.make(None, |e| {
+            e.size_lines(i, id, rows, (k, k), if rows { LEAST_LINE } else { MOST_LINE })?;
+            let (_, t) = e.draw_shape(i, id, f)?;
+            let size = if rows {
+                t.cells.iter().find(|c| c.row + c.rows == k + 1).map(|c| c.bbox[1] + c.bbox[3]).zip(t.cells.iter().find(|c| c.row == k).map(|c| c.bbox[1])).map_or(LEAST_LINE, |(b, a)| b - a)
+            } else {
+                t.cells.iter().filter(|c| c.col == k && c.cols == 1).map(|c| natural_width(&c.text)).fold(LEAST_LINE, f32::max)
+            };
+            e.size_lines(i, id, rows, (k, k), size)
         })
     }
     /// Fill, borders, margins and anchor of the cells of a range.
@@ -697,6 +749,62 @@ mod tests {
         let p = places(&mut e, id);
         let area: usize = p.iter().map(|x| x.2 * x.3).sum();
         assert_eq!(area, 3 * 4, "{p:?}");
+    }
+    #[test]
+    fn a_line_changes_and_the_others_move() {
+        let mut e = Editor::blank();
+        let id = e.insert_table(0, 3, 3).unwrap();
+        let w = |e: &mut Editor| cells(e, id).iter().filter(|c| c.row == 0).map(|c| c.bbox[2].round()).collect::<Vec<_>>();
+        let was = w(&mut e);
+        let left = cells(&mut e, id)[0].bbox[0];
+        e.size_lines(0, id, false, (1, 1), 60.).unwrap();
+        assert_eq!(w(&mut e), [was[0], 60., was[2]]);
+        assert_eq!(cells(&mut e, id)[0].bbox[0], left);
+        let (_, f) = e.draw_shape(0, id, &mut Fonts::default()).unwrap();
+        assert!((f.bbox[2] - (was[0] + 60. + was[2])).abs() < 1.5, "the frame goes with it: {:?}", f.bbox);
+        // Never lower than its text, nor narrower than can be held.
+        type_in(&mut e, id, 1, 0, "one");
+        e.size_lines(0, id, true, (1, 1), 1.).unwrap();
+        e.size_lines(0, id, false, (2, 2), 0.).unwrap();
+        let c = cells(&mut e, id);
+        assert!(c[3].bbox[3] > 20. && c[3].bbox[3] < 60. && (c[2].bbox[2] - LEAST_LINE).abs() < 0.1, "{:?} {:?}", c[3].bbox, c[2].bbox);
+        e.size_lines(0, id, true, (0, 2), 80.).unwrap();
+        assert!(cells(&mut e, id).iter().all(|c| (c.bbox[3] - 80.).abs() < 0.1));
+        assert!(e.size_lines(0, id, true, (9, 9), 80.).is_err());
+        // One step each.
+        e.undo(false);
+        assert!((cells(&mut e, id)[3].bbox[3] - c[3].bbox[3]).abs() < 0.1);
+    }
+    #[test]
+    fn a_line_fits_what_it_has() {
+        let mut e = Editor::blank();
+        let id = e.insert_table(0, 2, 3).unwrap();
+        for (c, s) in [(0, "a"), (1, "a rather long text that takes several lines of its cell"), (2, "b")] {
+            type_in(&mut e, id, 0, c, s);
+        }
+        let mut f = Fonts::default();
+        let high = cells(&mut e, id)[1].bbox[3];
+        e.fit_line(0, id, false, 1, &mut f).unwrap();
+        let c = cells(&mut e, id);
+        let lines = c[1].text.checkpoints.iter().map(|h| h.line).max().unwrap();
+        assert!(lines == 0 && c[1].bbox[2] > 200. && c[1].bbox[2] < 900., "{lines} {:?}", c[1].bbox);
+        e.undo(false);
+        assert!((cells(&mut e, id)[1].bbox[3] - high).abs() < 0.1, "one step");
+        e.size_lines(0, id, true, (0, 0), 200.).unwrap();
+        e.fit_line(0, id, true, 0, &mut f).unwrap();
+        assert!((cells(&mut e, id)[0].bbox[3] - high).abs() < 40. && cells(&mut e, id)[0].bbox[3] < 190.);
+    }
+    #[test]
+    fn a_table_wider_than_its_columns_keeps_the_others() {
+        let mut e = Editor::blank();
+        let id = e.insert_table(0, 1, 3).unwrap();
+        let ext = e.touch(0).unwrap().0.root.find(id).unwrap().child("xfrm").unwrap().child("ext").unwrap().id;
+        let x = e.touch(0).unwrap();
+        x.0.root.walk_mut(&mut |n| if n.id == ext { n.set_attr("cx", &emu(300.)) });
+        let w = |e: &mut Editor| cells(e, id).iter().map(|c| c.bbox[2].round()).collect::<Vec<_>>();
+        assert_eq!(w(&mut e), [100.; 3]);
+        e.size_lines(0, id, false, (0, 0), 150.).unwrap();
+        assert_eq!(w(&mut e), [150., 100., 100.]);
     }
     #[test]
     fn fill_borders_and_margins() {

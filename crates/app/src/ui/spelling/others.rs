@@ -156,7 +156,8 @@ impl App {
                 if e.logical(i, body, a.p).get(a.i..b.i) != Some(w) {
                     return Err("el texto ha cambiado".into());
                 }
-                v.0.write_to(id, None, b);
+                v.0.reach_shape(id, v.1)?;
+                v.0.write_cell(id, body, b);
                 let n = fresh.to_string();
                 self.in_text(|e, i, t| {
                     e.close_group();
@@ -297,8 +298,8 @@ impl App {
                     return Place::Slide { i, misspelling, pos: None };
                 }
                 let pos = v.locate(&misspelling, f);
-                if let Some((id, _, a, b)) = pos {
-                    v.write_to(id, Some(a), b);
+                if let Some((id, body, a, b)) = pos {
+                    v.write_cell(id, body, b);
                     if let Some(t) = &mut v.text {
                         (t.anchor, t.cur) = (a, b);
                     }
@@ -507,3 +508,7 @@ mod tests {
         assert_eq!(b.app.spell.panel.as_ref().and_then(|p| p.message), Some(FINISHED));
     }
 }
+
+#[cfg(test)]
+#[path = "places_tests.rs"]
+mod places_tests;

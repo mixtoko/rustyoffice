@@ -1238,6 +1238,11 @@ pub fn paragraphs_with(a: &mut Tree, tx: &mut Elem, from: usize, until: usize, f
             p2.children.insert(k, Child::E(e));
         }
         let mut ppr = p2.child("pPr").cloned().expect("pPr");
+        let largest = p2.children.iter().filter_map(|c| match c {
+            Child::E(r) => Some(r),
+            _ => None,
+        });
+        let largest = largest.filter_map(|r| r.child("rPr")?.attr("sz")?.parse::<i64>().ok()).fold(2400, i64::max).min(40_000);
         let (level, has_bullet) = current.get(pi - from.min(until)).copied().unwrap_or((0, 0));
         match f.clone() {
             ParaFormat::Align(k) => ppr.set_attr("algn", ["l", "ctr", "r", "just"][k as usize % 4]),
@@ -1340,9 +1345,10 @@ pub fn paragraphs_with(a: &mut Tree, tx: &mut Elem, from: usize, until: usize, f
                     }
                     _ => {
                         if !keep {
-                            let m = 342_900 + 457_200 * level as i64;
-                            ppr.set_attr("marL", &m.to_string());
-                            ppr.set_attr("indent", "-342900");
+                            // Large letters have large signs, and more room for them.
+                            let hanging = largest * 285_750 / 2_000;
+                            ppr.set_attr("marL", &(hanging + 457_200 * level as i64).to_string());
+                            ppr.set_attr("indent", &(-hanging).to_string());
                         }
                         if k == 2 {
                             let (kind, start) = if let ParaFormat::Number(t, n) = f { (t, n.clamp(1, 32_767)) } else { ("arabicPeriod", 1) };
@@ -1581,7 +1587,7 @@ mod tests {
         });
         let s = xml(&a);
         assert_eq!(s.matches("sz=\"3200\"").count(), 5, "también el final: {s}");
-        assert!(s.starts_with("<a:p><a:pPr marL=\"342900\" indent=\"-342900\" algn=\"ctr\"><a:buFont typeface=\"Arial\"/><a:buChar char=\"•\"/></a:pPr>"), "{s}");
+        assert!(s.starts_with("<a:p><a:pPr marL=\"457200\" indent=\"-457200\" algn=\"ctr\"><a:buFont typeface=\"Arial\"/><a:buChar char=\"•\"/></a:pPr>"), "{s}");
         assert_eq!(text_between(&a.root, BodyPos { p: 0, i: 3 }, BodyPos { p: 0, i: 6 }), "a m");
     }
     #[test]

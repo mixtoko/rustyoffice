@@ -1886,7 +1886,7 @@ Exportar la selección como PNG…	Selectie exporteren als PNG…
 Exportar la selección como SVG…	Selectie exporteren als SVG…
 Ajustar a las formas	Vangen aan vormen
 Reglas	Linialen
-Insertado; {} elementos del SVG (textos, imágenes…) no se han podido importar	Ingevoegd; {} elementen van de SVG (teksten, afbeeldingen…) konden niet worden geïmporteerd
+Insertado; {} elementos del SVG (imágenes…) no se han podido importar	Ingevoegd; {} elementen van de SVG (afbeeldingen…) konden niet worden geïmporteerd
 el SVG es demasiado grande	de SVG is te groot
 Al hacer clic	Bij klikken
 Con la anterior	Met vorige
@@ -3016,7 +3016,7 @@ Minigráficos	Sparklines
 Mostrar todas las filas	Alle rijen weergeven
 Más filtros	Meer filters
 Ocultar los saltos de página	Pagina-einden verbergen
-Operaciones múltiples…	Meervoudige bewerkingen…
+Tabla de datos (operaciones múltiples)…	Gegevenstabel (meervoudige bewerkingen)…
 Quitar las flechas	Pijlen verwijderen
 Quitar los minigráficos	Sparklines verwijderen
 Quitar todos los saltos de página	Alle pagina-einden verwijderen
@@ -3216,7 +3216,6 @@ Guiones	Streepjes
 Leyenda completa	Volledig bijschrift
 Modificar la fuente	Bron bewerken
 Niveles de título	Kopniveaus
-No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar	Er zijn geen koppen, bijschriften, noten of genummerde alinea's om naar te verwijzen
 Notas al final	Eindnoten
 Notas al pie	Voetnoten
 Numeración de las notas…	Nootnummering…
@@ -5992,7 +5991,7 @@ Grabación borrada de 1 diapositiva	Opname gewist van 1 dia
 Tiempos guardados en 1 diapositiva	Tijden opgeslagen op 1 dia
 1 celda con datos en esta	1 cel met gegevens op dit werkblad
 Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Ingevoegd; 1 element van de SVG (teksten, afbeeldingen…) wordt hier niet weergegeven, maar blijft in het bestand behouden
-Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar	Ingevoegd; 1 element van de SVG (teksten, afbeeldingen…) kon niet worden geïmporteerd
+Insertado; 1 elemento del SVG (imágenes…) no se ha podido importar	Ingevoegd; 1 element van de SVG (afbeeldingen…) kon niet worden geïmporteerd
 1 fila cumple las condiciones	1 rij voldoet aan de voorwaarden
 1 fila cumple los criterios	1 rij voldoet aan de criteria
 PDF de 1 página guardado en {}	PDF van 1 pagina opgeslagen in {}
@@ -6191,6 +6190,10 @@ Patrón de documentos…	Hand-outmodel…
 Patrón de documentos	Hand-outmodel
 Lo mismo que en las páginas de notas	Hetzelfde als op de notitiepagina's
 Se ve al imprimir varias diapositivas en cada hoja.	Zichtbaar als er meerdere dia's per vel worden afgedrukt.
+Destello en negrita	Vet flitsen
+Aparición de la negrita	Vet verschijnen
+Subrayado letra a letra	Letter voor letter onderstrepen
+Color de pincel	Penseelkleur
 Salto de sección continuo	Doorlopend sectie-einde
 Salto de sección en página par	Sectie-einde op even pagina
 Salto de sección en página impar	Sectie-einde op oneven pagina
@@ -6214,6 +6217,13 @@ Todos los estilos	Alle stijlen
 Salto de sección en página siguiente	Sectie-einde op volgende pagina
 Número de columnas	Aantal kolommen
 Número de filas	Aantal rijen
+Convertir en número	Converteren naar getal
+Dejarlo como texto	Als tekst laten
+Número guardado como texto	Getal opgeslagen als tekst
+De A a Z	A naar Z
+De Z a A	Z naar A
+Ordenar de A a Z	Sorteren van A naar Z
+Ordenar de Z a A	Sorteren van Z naar A
 Formato de los números de página	Paginanummers opmaken
 Formato de los números de página…	Paginanummers opmaken…
 Convertir textos en números	Tekst naar getallen converteren
@@ -6224,3 +6234,24 @@ El libro no tiene comentarios	De werkmap heeft geen opmerkingen
 Todos los comentarios	Alle opmerkingen
 Imprimir títulos y cuadrícula…	Titels en rasterlijnen afdrukken…
 Los que usa el libro y los más usados	Die van de werkmap en de gangbare
+Bloquear celda	Cel vergrendelen
+No hay números que sumar en la selección ni junto a ella	Er zijn geen getallen om op te tellen in de selectie of ernaast
+Ancho de columna (cm)	Kolombreedte (cm)
+Alto de fila (cm)	Rijhoogte (cm)
+Una fila no baja de lo que ocupa su texto	Een rij wordt nooit lager dan de tekst erin
+Ajustar las columnas al texto	Kolommen aan tekst aanpassen
+Copia antes un formato	Kopieer eerst een opmaak
+Formato de hora	Tijdopmaak
+Interlineado de 1,5	Regelafstand 1,5
+Interlineado doble	Dubbele regelafstand
+Interlineado sencillo	Enkele regelafstand
+Pegar formato	Opmaak plakken
+Una capa oculta no se imprime ni sale en el PDF	Een verborgen laag wordt niet afgedrukt en staat niet in de pdf
+Principio de página	Bovenaan de pagina
+Final de página	Onderaan de pagina
+Posición actual	Huidige positie
+Repetir filas de título	Veldnamenrijen herhalen
+Cambiar --> , ==> , <-- y <== por flechas	--> , ==> , <-- en <== vervangen door pijlen
+Ajustar los espacios al cortar, pegar o arrastrar palabras	Spaties aanpassen bij knippen, plakken of slepen van woorden
+No hay títulos, leyendas, notas, párrafos numerados ni marcadores a los que apuntar	Er zijn geen koppen, bijschriften, noten, genummerde alinea’s of bladwijzers om naar te verwijzen
+Recortar en %…	Bijsnijden in %…

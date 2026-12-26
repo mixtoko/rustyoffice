@@ -1886,7 +1886,7 @@ Exportar la selección como PNG…	Esportatu hautapena PNG gisa…
 Exportar la selección como SVG…	Esportatu hautapena SVG gisa…
 Ajustar a las formas	Atxiki formei
 Reglas	Erregelak
-Insertado; {} elementos del SVG (textos, imágenes…) no se han podido importar	Txertatuta; SVGko {} elementu (testuak, irudiak…) ezin izan dira inportatu
+Insertado; {} elementos del SVG (imágenes…) no se han podido importar	Txertatuta; SVGko {} elementu (irudiak…) ezin izan dira inportatu
 el SVG es demasiado grande	SVGa handiegia da
 Al hacer clic	Klik egitean
 Con la anterior	Aurrekoarekin
@@ -3016,7 +3016,7 @@ Minigráficos	Minidiagramaak
 Mostrar todas las filas	Erakutsi errenkada guztiak
 Más filtros	Iragazki gehiago
 Ocultar los saltos de página	Ezkutatu orri-jauziak
-Operaciones múltiples…	Eragiketa anizkoitzak…
+Tabla de datos (operaciones múltiples)…	Datu-taula (eragiketa anizkoitzak)…
 Quitar las flechas	Kendu geziak
 Quitar los minigráficos	Kendu minidiagramaak
 Quitar todos los saltos de página	Kendu orri-jauzi guztiak
@@ -3216,7 +3216,6 @@ Guiones	Marratxoak
 Leyenda completa	Epigrafe osoa
 Modificar la fuente	Aldatu iturria
 Niveles de título	Izenburu-mailak
-No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar	Ez dago erreferentzia egiteko izenbururik, epigraferik, oharrik edo zenbakitutako paragraforik
 Notas al final	Amaiera-oharrak
 Notas al pie	Oin-oharrak
 Numeración de las notas…	Oharren zenbakitzea…
@@ -5992,7 +5991,7 @@ Grabación borrada de 1 diapositiva	Grabazioa ezabatuta diapositiba batean
 Tiempos guardados en 1 diapositiva	Denborak diapositiba batean gorde dira
 1 celda con datos en esta	Gelaxka 1 datuekin honetan
 Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Txertatuta; SVGko elementu 1 (testuak, irudiak…) ez da hemen ikusten, baina fitxategian gordetzen da
-Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar	Txertatuta; SVGko elementu 1 (testuak, irudiak…) ezin izan da inportatu
+Insertado; 1 elemento del SVG (imágenes…) no se ha podido importar	Txertatuta; SVGko elementu 1 (irudiak…) ezin izan da inportatu
 1 fila cumple las condiciones	Errenkada batek betetzen ditu baldintzak
 1 fila cumple los criterios	Errenkada batek betetzen ditu irizpideak
 PDF de 1 página guardado en {}	Orri bateko PDFa hemen gorde da: {}
@@ -6191,6 +6190,10 @@ Patrón de documentos…	Dokumentuen maisua…
 Patrón de documentos	Dokumentuen maisua
 Lo mismo que en las páginas de notas	Ohar-orrietan bezala
 Se ve al imprimir varias diapositivas en cada hoja.	Orri bakoitzean hainbat diapositiba inprimatzean ikusten da.
+Destello en negrita	Letra lodiko distira
+Aparición de la negrita	Letra lodia agertzea
+Subrayado letra a letra	Azpimarra letraz letra
+Color de pincel	Pintzelaren kolorea
 Salto de sección continuo	Atal-jauzi jarraitua
 Salto de sección en página par	Atal-jauzia orri bikoitian
 Salto de sección en página impar	Atal-jauzia orri bakoitian
@@ -6214,6 +6217,13 @@ Todos los estilos	Estilo guztiak
 Salto de sección en página siguiente	Atal-jauzia hurrengo orrian
 Número de columnas	Zutabe kopurua
 Número de filas	Errenkada kopurua
+Convertir en número	Bihurtu zenbaki
+Dejarlo como texto	Utzi testu gisa
+Número guardado como texto	Testu gisa gordetako zenbakia
+De A a Z	A-tik Z-ra
+De Z a A	Z-tik A-ra
+Ordenar de A a Z	Ordenatu A-tik Z-ra
+Ordenar de Z a A	Ordenatu Z-tik A-ra
 Formato de los números de página	Orri-zenbakien formatua
 Formato de los números de página…	Orri-zenbakien formatua…
 Convertir textos en números	Bihurtu testuak zenbaki
@@ -6224,3 +6234,24 @@ El libro no tiene comentarios	Liburuak ez du iruzkinik
 Todos los comentarios	Iruzkin guztiak
 Imprimir títulos y cuadrícula…	Inprimatu tituluak eta sareta…
 Los que usa el libro y los más usados	Liburukoak eta ohikoenak
+Bloquear celda	Blokeatu gelaxka
+No hay números que sumar en la selección ni junto a ella	Ez dago batzeko zenbakirik hautapenean, ezta haren ondoan ere
+Ancho de columna (cm)	Zutabearen zabalera (cm)
+Alto de fila (cm)	Errenkadaren altuera (cm)
+Una fila no baja de lo que ocupa su texto	Errenkada bat ez da inoiz bere testua baino baxuagoa
+Ajustar las columnas al texto	Doitu zutabeak testura
+Copia antes un formato	Kopiatu lehenik formatu bat
+Formato de hora	Ordu-formatua
+Interlineado de 1,5	1,5eko lerroartea
+Interlineado doble	Lerroarte bikoitza
+Interlineado sencillo	Lerroarte bakuna
+Pegar formato	Itsatsi formatua
+Una capa oculta no se imprime ni sale en el PDF	Ezkutuko geruza bat ez da inprimatzen, ezta PDFan agertzen ere
+Principio de página	Orriaren hasiera
+Final de página	Orriaren amaiera
+Posición actual	Uneko posizioa
+Repetir filas de título	Errepikatu goiburuko errenkadak
+Cambiar --> , ==> , <-- y <== por flechas	Aldatu --> , ==> , <-- eta <== geziekin
+Ajustar los espacios al cortar, pegar o arrastrar palabras	Doitu zuriuneak hitzak ebaki, itsatsi edo arrastatzean
+No hay títulos, leyendas, notas, párrafos numerados ni marcadores a los que apuntar	Ez dago titulurik, epigraferik, oharrik, zenbakitutako paragraforik edo laster-markarik erreferentzia egiteko
+Recortar en %…	Moztu %-tan…

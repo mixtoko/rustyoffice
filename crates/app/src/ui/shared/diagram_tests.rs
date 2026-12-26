@@ -259,3 +259,19 @@ fn the_menu_of_another_object_reads_nothing() {
     assert_eq!(entries(k), (false, false));
     assert_eq!(entries(0), (true, true));
 }
+
+#[test]
+fn the_kinds_have_their_names() {
+    for l in crate::lang::Lang::ALL {
+        crate::lang::set_global(l);
+        let mut b = bench(2);
+        b.app.make(ASK);
+        for k in 0..Kind::ALL.len() {
+            b.app.make(Action::Dialog(Act::Choose(KIND, k as _)));
+            b.paint();
+        }
+        let names: Vec<&str> = NAMES.iter().map(|n| crate::ui::menus::named(n)).collect();
+        assert!(names.iter().all(|n| !n.is_empty() && !n.contains("::")), "{names:?}");
+    }
+    assert_eq!(sentence("écrivez"), "Écrivez");
+}

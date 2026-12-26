@@ -34,6 +34,14 @@ const CHECKS: [&str; 9] = ["Nombres de función en inglés", R1C1, "Quitar los d
 const NOT_ALL: &str = "Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos";
 
 impl Pref {
+    /// The units while nobody chooses others: those of the regional settings, or of the language if they follow it.
+    fn usual_units(&self) -> settings::Units {
+        let own = || match self.ui_lang == self.ui_lang_before || std::env::var_os("RUSTYOFFICE_LANG").is_some() {
+            true => crate::regional::default_value(),
+            false => crate::regional::default_for(self.ui_lang.unwrap_or_else(crate::lang::system_default)),
+        };
+        settings::Units::of(self.regional.unwrap_or_else(own))
+    }
     /// The language the shortcuts would be in.
     fn keys_lang(&self) -> crate::lang::Lang {
         self.ui_lang.unwrap_or_else(crate::lang::system_default)
@@ -286,14 +294,20 @@ impl App {
             Op::Minutes(i) => p.minutes = MINUTES.get(i as usize).copied().unwrap_or(p.minutes),
             Op::Lang(i) => p.lang = p.langs.get(i as usize).cloned().unwrap_or_default(),
             Op::Regional(i) => {
-                let of = |r: Option<Regional>| settings::Units::of(r.unwrap_or_else(crate::regional::default_value));
-                let followed = p.units == of(p.regional);
+                let followed = p.units == p.usual_units();
                 p.regional = (i as usize).checked_sub(1).and_then(|i| Regional::ALL.get(i).copied());
                 if followed {
-                    p.units = of(p.regional);
+                    p.units = p.usual_units();
                 }
             }
-            Op::UiLang(i) => p.ui_lang = (i as usize).checked_sub(1).and_then(|i| crate::lang::Lang::ALL.get(i).copied()),
+            Op::UiLang(i) => {
+                // The regional settings that nobody chose are those of the language, and the units theirs.
+                let followed = p.units == p.usual_units();
+                p.ui_lang = (i as usize).checked_sub(1).and_then(|i| crate::lang::Lang::ALL.get(i).copied());
+                if followed {
+                    p.units = p.usual_units();
+                }
+            }
             _ => {}
         }
     }
@@ -351,8 +365,7 @@ impl App {
             }
             a.set("idioma", &p.lang);
             // Those of the regional settings are not written down, to go on following them.
-            let own = settings::Units::of(p.regional.unwrap_or_else(crate::regional::default_value));
-            if p.units == own {
+            if p.units == p.usual_units() {
                 a.remove("unidades");
             } else {
                 a.set("unidades", p.units.key());
@@ -681,6 +694,85 @@ mod tests {
         b.action(Action::Common(Op::PrefsContrast));
         b.action(Action::Common(Op::PrefsAccept));
         assert_eq!((b.app.theme().background, b.app.theme().text), (0x000000, 0xFFFFFF));
+    }
+    /// All that the dialog shows. A new option does not compile until it is here.
+    fn shown(b: &Bench) -> Vec<(&'static str, String)> {
+        let Some(Dialog::Preferences(p)) = &b.app.common.dialog else { panic!() };
+        let Pref { name, minutes, auto, backup, private, odf, scale, documents, new_sheets, english, r1c1, theme, contrast, ribbon, keys, lang, langs: _, units, enter, font, size, check, extra, autocorrect, regional, ui_lang, ui_lang_before: _, tab: _, scroll: _ } = &**p;
+        macro_rules! all { ($($k:ident)*) => { vec![("name", name.text.clone()), $((stringify!($k), format!("{:?}", $k))),*] } }
+        all!(minutes auto backup private odf scale documents new_sheets english r1c1 theme contrast ribbon keys lang units enter font size check extra autocorrect regional ui_lang)
+    }
+    /// Another start of the program, with what there is in the disk, and the dialog open.
+    fn started() -> Bench {
+        let a = settings::reread();
+        ribbon::in_test(ribbon::offer::at_start(&a).0 & 2 != 0);
+        super::super::tools::contrast::set(a.value(super::super::tools::contrast::KEY) == Some("alto"));
+        let mut b = Bench::new();
+        b.app.make(Action::Common(Op::Preferences));
+        b.paint();
+        b
+    }
+    /// Each one by itself, and all of them.
+    #[test]
+    fn every_option_is_there_after_a_new_start() {
+        let d = testdir::TempDir::new("preferences");
+        std::fs::create_dir_all(&d).unwrap();
+        let folder = d.join("documents");
+        let every: Vec<(&str, Box<dyn Fn(&mut App)>)> = vec![
+            ("name", Box::new(|a| a.pref().unwrap().name = TextField::new("Ana"))),
+            ("documents", Box::new(move |a| a.documents_chosen(&folder))),
+            ("font", Box::new(|a| a.pick_preference(Some("Liberation Serif"), None))),
+            ("size", Box::new(|a| a.pick_preference(None, Some(12.5)))),
+            ("minutes", Box::new(|a| a.change_preference(Op::Minutes(3)))),
+            ("auto", Box::new(|a| a.change_preference(Op::PrefAuto))),
+            ("backup", Box::new(|a| a.change_preference(Op::PrefsBackup))),
+            ("private", Box::new(|a| a.change_preference(Op::PrefsPrivate))),
+            ("odf", Box::new(|a| a.change_preference(Op::PrefFormat(1, true)))),
+            ("scale", Box::new(|a| a.change_preference(Op::PrefScale(125)))),
+            ("new_sheets", Box::new(|a| a.change_preference(Op::PrefNewSheets(3)))),
+            ("english", Box::new(|a| a.change_preference(Op::PrefEnglish))),
+            ("r1c1", Box::new(|a| a.change_preference(Op::PrefR1c1))),
+            ("theme", Box::new(|a| a.change_preference(Op::PrefsTheme(1)))),
+            ("contrast", Box::new(|a| a.change_preference(Op::PrefsContrast))),
+            ("ribbon", Box::new(|a| a.change_preference(Op::PrefsRibbon(true)))),
+            ("keys", Box::new(|a| a.change_preference(Op::PrefsKeys(keys::Set::Microsoft as u8)))),
+            ("lang", Box::new(|a| {
+                let p = a.pref().unwrap();
+                p.langs = vec!["fr-FR".into()];
+                a.change_preference(Op::Lang(0));
+            })),
+            ("units", Box::new(|a| a.change_preference(Op::PrefUnits(3)))),
+            ("enter", Box::new(|a| a.change_preference(Op::PrefEnter(1)))),
+            ("check", Box::new(|a| a.change_preference(Op::PrefsCheck))),
+            ("extra", Box::new(|a| a.change_preference(Op::PrefsCapitals))),
+            ("extra", Box::new(|a| a.change_preference(Op::PrefsNumbers))),
+            ("autocorrect", Box::new(|a| a.change_preference(Op::PrefsAutocorrect))),
+            ("regional", Box::new(|a| a.change_preference(Op::Regional(3)))),
+            ("ui_lang", Box::new(|a| a.change_preference(Op::UiLang(2)))),
+        ];
+        let all = every.len();
+        for k in 0..=all {
+            settings::HERE.set(Some(d.join(format!("{k}"))));
+            let mut b = started();
+            let first = shown(&b);
+            let chosen: Vec<_> = every.iter().enumerate().filter(|(i, _)| k == all || *i == k).map(|x| x.1).collect();
+            chosen.iter().for_each(|c| c.1(&mut b.app));
+            let want = shown(&b);
+            for c in &chosen {
+                assert!(first.iter().zip(&want).any(|(a, b)| a.0 == c.0 && a != b), "{} did not change", c.0);
+            }
+            assert!(k < all || first.iter().zip(&want).all(|(a, b)| a != b), "one is not tried: {first:?}");
+            b.app.change_preference(Op::PrefsAccept);
+            assert_eq!(shown(&started()), want, "{:?}", chosen.iter().map(|c| c.0).collect::<Vec<_>>());
+            // And back.
+            let mut b = started();
+            assert_eq!(shown(&b), want);
+            b.app.change_preference(Op::PrefsAccept);
+            assert_eq!(shown(&started()), want, "accepted without changing anything");
+        }
+        settings::HERE.set(None);
+        crate::lang::set_global(crate::lang::Lang::Es);
+        ::ooxml::regional::set_for_thread(None);
     }
     /// What can be chosen in the tab that is seen, but its name and the buttons.
     fn offered(b: &mut Bench) -> Vec<Op> {

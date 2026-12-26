@@ -16,19 +16,33 @@ enum Sort {
     Money,
     Figure,
 }
+/// With the code of a currency: `#,##0 "EUR"`.
+fn has_code(f: &Format) -> bool {
+    crate::input::CODES.iter().any(|c| f.code().contains(c))
+}
 fn sort(f: &Format) -> Sort {
     if f.is_date() {
         // Hours without a day add up and are taken away as amounts are.
         if f.code().to_lowercase().contains(['d', 'y']) { Sort::Date } else { Sort::Time }
     } else if f.is_percent() {
         Sort::Percent
-    } else if f.code().contains(['€', '$', '£', '¥']) {
+    } else if f.code().contains(['€', '$', '£', '¥']) || has_code(f) {
         Sort::Money
     } else {
         Sort::Figure
     }
 }
 
+/// A formula of a cell with the references to tables as those of cells, if it has any.
+pub(crate) fn without_tables(l: &Workbook, i: usize, at: (u32, u32), formula: &str) -> Option<String> {
+    if l.sheets.iter().all(|h| h.tables.is_empty()) {
+        return None;
+    }
+    crate::tables::all_to_a1(formula.strip_prefix('=').unwrap_or(formula), at, &|n| {
+        let (h, k) = l.table_named(n)?;
+        Some((&l.sheets[h].tables[k], (h != i).then_some(l.sheets[h].name.as_str())))
+    })
+}
 /// Format code that a formula (in English, with or without its `=`) takes from the cells it uses.
 pub(crate) fn code(l: &Workbook, i: usize, formula: &str) -> Option<String> {
     let e = parse(formula.strip_prefix('=').unwrap_or(formula))?;
@@ -103,7 +117,7 @@ impl Workbook {
     }
 }
 fn with_cents_if_whole(f: &Format) -> String {
-    if f.code().contains(['.', '¥', '?', 'E']) { f.code().to_string() } else { with_cents(f.code()) }
+    if f.code().contains(['.', '¥', '?']) || f.code().contains('E') && !has_code(f) { f.code().to_string() } else { with_cents(f.code()) }
 }
 /// Days between two dates, or until today: a number, though it is made of dates.
 pub(crate) fn is_days(l: &Workbook, i: usize, formula: &str) -> bool {
@@ -251,6 +265,15 @@ mod tests {
         e.write(&mut l, 0, vec![(3, 0, "7:40".into())]).unwrap();
         e.write(&mut l, 0, vec![(3, 1, "=MULTIPLO.INFERIOR(A4;1/96)".into())]).unwrap();
         assert_eq!(l.visible(&l.sheets[0], 3, 1), "7:30");
+        // The cells of a table are named by their column.
+        let rows = ["Uds.", "Precio", "Cobro", "Alta", "Valor"].iter().enumerate().map(|(c, t)| (9, c as u32, t.to_string()));
+        e.write(&mut l, 0, rows.chain([(10, 0, "3".into()), (10, 1, "4,50 €".into()), (10, 2, "7 EUR".into()), (10, 3, "01/02/2026".into())]).collect()).unwrap();
+        e.create_table(&mut l, 0, crate::Range::read("A10:E11").unwrap(), true, None).unwrap();
+        for (f, x) in [("=[@[Uds.]]*[@Precio]", "13,50 €"), ("=[@[Uds.]]*[@Cobro]", "21,00 EUR"), ("=[@Alta]+1", "02/02/2026"), ("=[@Alta]-[@Alta]", "0")] {
+            e.write(&mut l, 0, vec![(10, 4, f.into())]).unwrap();
+            assert_eq!(l.visible(&l.sheets[0], 10, 4), x, "{f}");
+            e.undo(&mut l, false);
+        }
         // Days between dates and other figures are still numbers.
         for (f, x) in [("=SI(A1=\"\";\"\";FECHA(2026;3;1)-A1)", "28"), ("=SI(A1=\"\";5;HOY())", ""), ("=DIA(FECHA(2026;3;1))", "1")] {
             e.write(&mut l, 0, vec![(2, 2, f.into())]).unwrap();

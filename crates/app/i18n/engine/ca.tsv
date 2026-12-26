@@ -65,21 +65,6 @@ El libro de Excel no tiene hojas de cálculo que se puedan abrir.	El llibre d'Ex
 algunos nombres definidos no se pudieron traducir	alguns noms definits no s'han pogut convertir
 # Text documents
 este documento usa una variante de formato que aquí solo se puede ver	aquest document fa servir una variant de format que ací només es pot veure
-Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en ODT.	Els efectes de les lletres (resplendor, ombra de color, reflex, contorn i degradat) no es desen en ODT.
-Los bordes y las tabulaciones de barra no se guardan en ODT.	Les vores i les tabulacions de barra no es desen en ODT.
-Los bordes de raya y punto, triples, ondulados y con relieve se guardan en ODT como continuos, dobles o de rayas.	Les vores de ratlla i punt, triples, ondulades i amb relleu es desen en ODT com a contínues, dobles o de ratlles.
-Las viñetas con imagen se guardan en ODT con un punto.	Els pics amb imatge es desen en ODT com un punt.
-Las sangrías que cambian de lado en las páginas pares se guardan en ODT como las de las impares.	Els sagnats que canvien de costat a les pàgines parells es desen en ODT com els de les senars.
-Las filas ocultas de las tablas se ven en ODT.	Les files ocultes de les taules es veuen en ODT.
-Las diagonales de las celdas no se guardan en ODT.	Les diagonals de les cel·les no es desen en ODT.
-Las animaciones de las letras no se guardan en ODT.	Les animacions de les lletres no es desen en ODT.
-La numeración que pasa a cifras los niveles de encima se guarda en ODT con cada nivel a su manera.	La numeració que passa a xifres els nivells de sobre es desa en ODT amb cada nivell a la seva manera.
-La numeración con un formato que ODT no tiene se guarda con cifras.	La numeració amb un format que ODT no té es desa amb xifres.
-La dirección del texto de la sección no se guarda en ODT.	La direcció del text de la secció no es desa en ODT.
-La bandeja del papel no se guarda en ODT.	La safata del paper no es desa en ODT.
-La alineación vertical de las letras en la línea no se guarda en ODT.	L'alineació vertical de les lletres a la línia no es desa en ODT.
-El texto ajustado a un ancho se guarda en ODT con su ancho normal.	El text ajustat a una amplada es desa en ODT amb l'amplada normal.
-El nombre del archivo con su ruta se guarda en ODT sin ella.	El nom del fitxer amb el camí es desa en ODT sense aquest.
 En ODT la numeración de líneas es la misma en todo el documento: la de cada sección se guarda como la de la primera.	En ODT la numeració de línies és la mateixa a tot el document: la de cada secció es desa com la de la primera.
 En RTF la protección del documento va sin su contraseña: cualquiera puede quitarla.	En RTF la protecció del document va sense la contrasenya: qualsevol la pot treure.
 En ODT la protección del documento va sin su contraseña: con otros programas cualquiera puede quitarla.	En ODT la protecció del document va sense la contrasenya: amb altres programes qualsevol la pot treure.
@@ -88,11 +73,6 @@ Los bordes que solo están en la primera página de una sección, o en todas men
 los sonidos al hacer clic se pierden	els sons en fer clic es perden
 los párrafos distribuidos de lado a lado quedan justificados	els paràgrafs distribuïts de banda a banda queden justificats
 los degradados que no salen del centro cambian un poco	els degradats que no surten del centre canvien una mica
-las líneas y las letras en degradado quedan de un solo color	les línies i les lletres en degradat queden d'un sol color
-las líneas dobles o triples quedan sencillas	les línies dobles o triples queden senzilles
-la opción de no poner fecha, pie y número en las diapositivas de título nuevas se pierde	l'opció de no posar data, peu i número a les diapositives de títol noves es perd
-el color del subrayado se pierde	el color del subratllat es perd
-el color del lápiz de la presentación se pierde	el color del llapis de la presentació es perd
 el documento ya está protegido	el document ja està protegit
 el documento no está protegido	el document no està protegit
 el documento está protegido: solo se pueden poner comentarios	el document està protegit: només s'hi poden posar comentaris
@@ -646,7 +626,6 @@ Conector con flecha	Connector amb fletxa
 Sin transición	Sense transició
 la celda {}{} de «{}»	la cel·la {}{} de «{}»
 no se encuentra la fila	no es troba la fila
-El formato de los campos de combinación no se guarda en ODT.	El format dels camps de combinació no es guarda en ODT.
 ese efecto no es una trayectoria	aquest efecte no és un camí de moviment
 los sonidos que están fuera del archivo no se convierten	els sons que són fora del fitxer no es converteixen
 Cortaría celdas combinadas: sepáralas antes o elige todo su ancho	Tallaria cel·les combinades: separa-les abans o tria'n tota l'amplada
@@ -1069,8 +1048,6 @@ Un ODS solo guarda una imagen en cada encabezado o pie de página.	Un ODS només
 escribe el texto que tiene que salir	escriu el text que ha de sortir
 no hay nada con ese nombre	no hi ha res amb aquest nom
 no se pueden leer las propiedades	no es poden llegir les propietats
-Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Els textos segons una condició que porten altres camps a dins queden com a text en ODT.
-Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	Els camps d’usuari amb format de nombre o de data es queden com a text en ODT.
 Los datos XML propios del documento (customXml) no se guardan en ODT.	Les dades XML pròpies del document (customXml) no es desen en ODT.
 elige un vídeo o un sonido	tria un vídeo o un so
 enseña los valores como diferencias, acumulados o porcentajes de otro elemento	mostra els valors com a diferències, acumulats o percentatges d'un altre element
@@ -1087,13 +1064,10 @@ El espacio entre las celdas de una tabla no se guarda en ODT.	L'espai entre les 
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Les taules amb text al voltant es desen al seu lloc del text, sense text al voltant.
 Los cambios de formato registrados se guardan ya aceptados.	Els canvis de format registrats es desen ja acceptats.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Els camps que el format no té es desen com el text que mostren.
-Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	Les fórmules que LibreOffice no té es desen en ODT com el seu resultat.
 Las referencias a notas que no existen se guardan en ODT como texto.	Les referències a notes que no existeixen es guarden en ODT com a text.
-Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Les fórmules que no estan soles en una cel·la es desen en ODT com el seu resultat.
 El espacio entre las celdas de una tabla no se guarda en RTF.	L'espai entre les cel·les d'una taula no es desa en RTF.
 algunas transiciones se cambian por un fundido	algunes transicions es canvien per un esvaïment
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	alguns efectes es perden (reflexos, relleus, ombres interiors o imatges en dos tons)
-las líneas diagonales de las celdas se pierden	les línies diagonals de les cel·les es perden
 hay imágenes que no se muestran: entre todas ocupan demasiado	hi ha imatges que no es mostren: entre totes ocupen massa
 El mínimo es mayor que el máximo	El mínim és més gran que el màxim
 Los controles de esta hoja no se pueden cambiar aquí	Els controls d'aquest full no es poden canviar aquí
@@ -1103,8 +1077,6 @@ ese control ya no está	aquest control ja no hi és
 La hoja tiene controles que RustyOffice no sabe mover	El full té controls que RustyOffice no sap moure
 las animaciones no se leen	les animacions no es llegeixen
 algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	algunes accions dels enllaços es perden (en passar-hi el ratolí, macros, programes o presentacions personalitzades)
-Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	Les trames i els degradats de les cel·les es desen en ODS com un color llis.
-Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Les icones triades una a una en un format condicional es desen en ODS com les del seu joc.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Els intervals amb permís d'un full protegit no es desen en ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	El que es pot fer en un full protegit es desa en ODS només en part: ordenar, donar format i els intervals amb permís no.
 algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	algunes lletres del PDF es veuen, però el fitxer no diu quines són: no es poden cercar ni corregir
@@ -1422,11 +1394,43 @@ ese nombre no vale para un estilo	aquest nom no val per a un estil
 los estilos de objeto solo los ve RustyOffice: en otros programas las formas conservan su aspecto, pero no el estilo	els estils d’objecte només els veu RustyOffice: en altres programes les formes conserven l’aspecte, però no l’estil
 no caben más estilos	no hi caben més estils
 un estilo no puede llevar una imagen de relleno	un estil no pot dur una imatge d’emplenament
-los sonidos de las acciones al hacer clic no se guardan en ODP	els sons de les accions en fer clic no es desen en ODP
 los márgenes no dejan sitio en la página	els marges no deixen lloc a la pàgina
 lo copiado es demasiado grande para conservar su formato	el que s'ha copiat és massa gran per conservar-ne el format
 el documento está protegido: solo se puede cambiar lo que está marcado	el document està protegit: només es pot canviar el que està marcat
 Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	Les zones que es poden canviar d'un document protegit no es guarden en ODT: queda protegit sencer.
+Los controles de contenido que abarcan varios párrafos o se repiten se guardan en ODT como lo que tienen dentro.	Els controls de contingut que abasten diversos paràgrafs o es repeteixen es desen en ODT com el que tenen a dins.
+El texto ajustado a un ancho se guarda en ODT, pero otros programas lo enseñan con su ancho normal.	El text ajustat a una amplada es desa en ODT, però altres programes el mostren amb la seva amplada normal.
+La bandeja del papel se guarda en ODT, pero otros programas no la usan.	La safata del paper es desa en ODT, però altres programes no la fan servir.
+La numeración con un formato que ODT no tiene se guarda, pero otros programas la enseñan con cifras.	La numeració amb un format que ODT no té es desa, però altres programes la mostren amb xifres.
+La numeración que pasa a cifras los niveles de encima se guarda en ODT, pero otros programas enseñan cada nivel a su manera.	La numeració que passa a xifres els nivells de sobre es desa en ODT, però altres programes mostren cada nivell a la seva manera.
+Las animaciones de las letras se guardan en ODT, pero otros programas las enseñan como un parpadeo.	Les animacions de les lletres es desen en ODT, però altres programes les mostren com un parpelleig.
+Las diagonales de las celdas se guardan en ODT, pero otros programas no las enseñan.	Les diagonals de les cel·les es desen en ODT, però altres programes no les mostren.
+Las filas ocultas de las tablas se guardan en ODT, pero otros programas las enseñan.	Les files ocultes de les taules es desen en ODT, però altres programes les mostren.
+Las sangrías que cambian de lado en las páginas pares se guardan en ODT, pero otros programas las enseñan como las de las impares.	Els sagnats que canvien de costat a les pàgines parells es desen en ODT, però altres programes els mostren com els de les senars.
+Los bordes triples y ondulados se guardan en ODT, pero otros programas los enseñan como continuos o dobles.	Les vores triples i ondulades es desen en ODT, però altres programes les mostren com a contínues o dobles.
+Los bordes y las tabulaciones de barra se guardan en ODT, pero otros programas no los enseñan.	Les vores i les tabulacions de barra es desen en ODT, però altres programes no les mostren.
+Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) se guardan en ODT, pero otros programas no los enseñan.	Els efectes de les lletres (brillantor, ombra de color, reflex, contorn i degradat) es desen en ODT, però altres programes no els mostren.
+Los estilos de tabla se guardan en ODT como el formato de cada celda.	Els estils de taula es desen en ODT com el format de cada cel·la.
+algunos efectos se guardan, pero otros programas no los enseñan (reflejos, relieves, sombras interiores o imágenes en dos tonos)	alguns efectes es desen, però altres programes no els mostren (reflexos, relleus, ombres interiors o imatges en dos tons)
+algunos enlaces que no se entienden se pierden	alguns enllaços que no s’entenen es perden
+las acciones al pasar el ratón y las de macros, programas o pases personalizados se guardan, pero otros programas no las hacen	les accions en passar el ratolí i les de macros, programes o presentacions personalitzades es desen, però altres programes no les fan
+las líneas diagonales de las celdas se guardan, pero otros programas no las enseñan	les línies diagonals de les cel·les es desen, però altres programes no les mostren
+las letras rellenas con una imagen quedan de un solo color	les lletres emplenades amb una imatge queden d’un sol color
+las líneas dobles o triples se guardan, pero otros programas las enseñan sencillas	les línies dobles o triples es desen, però altres programes les mostren senzilles
+las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	les línies i les lletres amb degradat o trama es desen, però altres programes les mostren d’un sol color
+los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	els paràgrafs distribuïts de costat a costat es desen, però altres programes els mostren justificats
+Las guías fonéticas de las celdas no se guardan en ODS.	Les guies fonètiques de les cel·les no es desen en ODS.
+Las tramas y los degradados de las celdas se guardan, pero otros programas los enseñan como un color liso.	Les trames i els degradats de les cel·les es desen, però altres programes els mostren com un color llis.
+Los estilos de tabla propios del libro se guardan, pero otros programas enseñan la tabla sin estilo.	Els estils de taula propis del llibre es desen, però altres programes mostren la taula sense estil.
+Los iconos elegidos uno a uno en un formato condicional se guardan, pero otros programas enseñan los de su juego.	Les icones triades una a una en un format condicional es desen, però altres programes mostren les del seu joc.
+Los rangos con permiso de una hoja protegida se guardan, pero otros programas no los enseñan.	Els intervals amb permís d'un full protegit es desen, però altres programes no els mostren.
+Los filtros por icono se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Els filtres per icona es desen, però altres programes no els mostren: les files continuen ocultes.
+Los filtros por icono no se guardan en ODS: las filas siguen ocultas.	Els filtres per icona no es desen en ODS: les files continuen ocultes.
+Los filtros por un mes o un trimestre de cualquier año se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Els filtres per un mes o un trimestre de qualsevol any es desen, però altres programes no els mostren: les files continuen ocultes.
+Los filtros como «este mes» o «por encima de la media» se guardan, pero otros programas los enseñan con las fechas o la media de ahora.	Els filtres com «aquest mes» o «per sobre de la mitjana» es desen, però altres programes els mostren amb les dates o la mitjana d’ara.
+Los enlaces de hojas enteras con otro archivo y los enlaces DDE no se guardan: quedan sus últimos valores.	Els enllaços de fulls sencers amb un altre fitxer i els enllaços DDE no es desen: en queden els últims valors.
+La consolidación, los subtotales automáticos y los rangos de etiquetas no se guardan: quedan sus resultados.	La consolidació, els subtotals automàtics i els intervals d’etiquetes no es desen: en queden els resultats.
+El documento repite demasiadas veces lo que solo conoce su formato original: una parte no se guarda.	El document repeteix massa vegades el que només coneix el seu format original: una part no es desa.
 la diapositiva no tiene diseño	la diapositiva no té disseny
 ese estilo no existe	aquest estil no existeix
 Esa fuente no está en la presentación	Aquest tipus de lletra no és a la presentació
@@ -1438,3 +1442,4 @@ El índice limitado a un marcador se guarda en ODT como índice de su capítulo.
 elige en cuántas columnas o filas se divide	tria en quantes columnes o files es divideix
 esa celda no se puede dividir en más filas de las que tiene combinadas	aquesta cel·la no es pot dividir en més files de les que té combinades
 esa celda es demasiado estrecha para tantas columnas	aquesta cel·la és massa estreta per a tantes columnes
+la página tiene más de lo que cabe en la hoja: falta una parte	la pàgina té més del que cap al full: en falta una part

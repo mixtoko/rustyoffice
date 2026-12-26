@@ -83,6 +83,13 @@ fn read_points(s: &str) -> Option<f32> {
     number(s.trim().trim_end_matches("pt")).map(|v| v as f32)
 }
 
+/// How far a paragraph hangs, and where it starts: a hanging indent is counted from where its first line
+/// is, as Word does, and what is kept is where the others are.
+fn hanging(p: &PropP) -> (f32, f32) {
+    let by = -p.first_line.min(0.);
+    (by, p.left - by)
+}
+
 pub(super) struct Form {
     pub before: PropP,
     now: PropP,
@@ -151,7 +158,7 @@ impl Form {
         let side = p.borders.iter().flatten().next().copied().unwrap_or(Side { thickness: 0.5, color: 0, style: BorderStyle::Simple, space: 4. });
         let gaps = p.borders.each_ref().map(|b| b.map_or(side.space, |b| b.space));
         let mut fields = vec![
-            (LEFT, measure(p.left, units)),
+            (LEFT, measure(hanging(&p).1, units)),
             (RIGHT, measure(p.right, units)),
             (FIRST, measure(p.first_line.abs(), units)),
             (BEFORE, points(p.before)),
@@ -225,13 +232,18 @@ impl Form {
             }
             read_points(s).filter(|v| (0. ..=1500.).contains(v)).ok_or((0, "El espacio va de 0 a 1500 puntos".into()))
         };
-        (p.left, p.right) = (length(LEFT, p.left)?, length(RIGHT, p.right)?);
+        p.right = length(RIGHT, p.right)?;
         let first = length(FIRST, self.before.first_line.abs())?.abs();
         p.first_line = match self.special {
             0 => 0.,
             1 => first,
             _ => -first,
         };
+        let (was, start) = hanging(&self.before);
+        let typed = length(LEFT, start)?;
+        if typed != start || hanging(&p).0 != was {
+            p.left = typed + hanging(&p).0;
+        }
         (p.before, p.after) = (space(BEFORE, p.before)?, space(AFTER, p.after)?);
         let typed = || read_points(d.text(LINE)).filter(|v| *v > 0.).ok_or((0, "Revisa el interlineado".to_string()));
         p.line_spacing = match self.rule {
@@ -555,5 +567,16 @@ mod tests {
         assert_eq!(read_measure("-18 pt", Units::Cm), Some(-18.));
         assert_eq!((read_measure("", Units::Cm), read_measure("x", Units::Cm), read_measure("99999", Units::Cm)), (None, None, None));
         assert_eq!((measure(72., Units::Cm), measure(-0.001, Units::Inches)), ("2,54".to_string(), "0".to_string()));
+    }
+    /// «Más bordes…» of the ribbon goes to where they are.
+    #[test]
+    fn more_borders_opens_their_page() {
+        use crate::ui::ribbon::parts::{part, Part};
+        let mut b = crate::ui::tests::Bench::new();
+        b.app.make(crate::ui::Action::NewDocument);
+        b.app.make(part(Part::MoreBorders));
+        b.paint();
+        let seen = &b.app.dialog.as_ref().unwrap().bboxes;
+        assert!(seen.contains_key(&ALL) && !seen.contains_key(&LEFT));
     }
 }

@@ -519,6 +519,9 @@ fn sheet(l: &Workbook, h: &Sheet, n: usize, active: bool, art: bool) -> (String,
                 continue;
             }
             let _ = write!(o, "<col min=\"{}\" max=\"{}\" width=\"{}\" customWidth=\"1\"", de + 1, c.a as u32 + 1, c.width);
+            if c.fitted {
+                o.push_str(" bestFit=\"1\"");
+            }
             if c.xf != 15 && c.xf < nxf {
                 let _ = write!(o, " style=\"{}\"", c.xf);
             }

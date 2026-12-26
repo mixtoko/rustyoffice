@@ -19,6 +19,11 @@ pub(in super::super) enum Quick {
     ClearLinks,
     /// Texts that say a number become numbers.
     ToNumbers,
+    /// What to do with them, from the sign beside the cell; and leaving them without it.
+    AsText,
+    KeepTexts,
+    /// The cells can be written, or not, when the sheet is protected.
+    Lock,
     /// Goes to the next comment of the book, or to the one before.
     Comment(bool),
 }
@@ -101,6 +106,18 @@ impl App {
                     n => app.notify(trf!("{} textos convertidos en números", n)),
                 });
             }
+            Quick::AsText => {
+                let Some(b) = self.areas.iter().find(|z| z.1 == order(More::Quick(Quick::AsText))).map(|z| z.0) else { return };
+                let entry = |s, q| op(s, "", order(More::Quick(q)));
+                self.open_menu(b[0], b[1] + b[3] + 1., vec![op("Número guardado como texto", "", Action::MenuOff).only_if(false), rule(), entry("Convertir en número", Quick::ToNumbers), entry("Dejarlo como texto", Quick::KeepTexts)]);
+            }
+            Quick::KeepTexts => {
+                self.edit_group_apart(cells, move |e, l, i| e.keep_text_numbers(l, i, &v), |_, _| ());
+            }
+            Quick::Lock => {
+                let on = !self.locked_here();
+                self.stylize(move |_, _, _| vec![Restyle::Locked(on)]);
+            }
             Quick::ClearLinks => {
                 self.edit_group_apart(cells, move |e, l, i| e.clear_links(l, i, &v), |app, n| {
                     if n == 0 {
@@ -109,6 +126,36 @@ impl App {
                 });
             }
         }
+    }
+    /// Whether the active cell cannot be written when the sheet is protected.
+    pub(super) fn locked_here(&mut self) -> bool {
+        let Some((_, _, (f, c))) = self.active() else { return true };
+        self.sheet_view().and_then(|v| Some(!v.workbook.styles.style(v.sheet()?.style(f, c)).unlocked)).unwrap_or(true)
+    }
+    /// The sign beside the active cell, if it has a number kept as a text.
+    pub(super) fn paint_text_number(&mut self, o: &mut Vec<Command>, t: &Theme) {
+        if self.menu.is_some() || self.dialog.is_some() || self.filter.is_some() || self.prompt.is_some() || self.is_editing() {
+            return;
+        }
+        let Some(View::Sheet(v)) = self.view() else { return };
+        let (Some(h), Some((_, (f, c)))) = (v.sheet(), v.selection()) else { return };
+        if !h.cell(f, c).is_some_and(|x| v.workbook.number_as_text(&h, f, x)) {
+            return;
+        }
+        let (b, body) = (v.bbox(h.merged_at(f, c).unwrap_or(Range::single(f, c))), v.cells_area());
+        let s = b[3].clamp(14., 20.);
+        // On its left, where nothing else goes, unless it is the first one there.
+        let x = if b[0] - s - 2. >= body[0] { b[0] - s - 2. } else { b[0] + b[2] + 3. };
+        let q = [x, b[1] + (b[3] - s) / 2., s, s];
+        if q[0] < body[0] || q[1] < body[1] - 2. || q[0] + s > body[0] + body[2] || q[1] + s > body[1] + body[3] {
+            return;
+        }
+        o.push(Command::Rect { x: q[0], y: q[1], w: s, h: s, color: t.field });
+        o.extend(render::frame(q[0], q[1], s, s, 1., if inside(q, self.mouse.0, self.mouse.1) { t.accent } else { t.line }));
+        let (cx, cy) = (q[0] + s / 2., q[1] + s / 2.);
+        o.push(Command::Rect { x: cx - 1., y: cy - s * 0.28, w: 2., h: s * 0.34, color: 0xC77700 });
+        o.push(Command::Rect { x: cx - 1., y: cy + s * 0.16, w: 2., h: 2., color: 0xC77700 });
+        self.areas.push((q, order(More::Quick(Quick::AsText))));
     }
     /// Chooses the next cell with a comment, by rows and then in the sheets that follow; after the last, the first.
     fn go_to_comment(&mut self, next: bool) {

@@ -75,6 +75,9 @@ impl SlidesView {
         if self.crop_grip(x, y).is_some() || self.grip_at(x, y).is_some() {
             return Cursor::Crosshair;
         }
+        if let Some(c) = self.table_line_cursor(x, y).filter(|_| self.handle_at(x, y).is_none()) {
+            return c;
+        }
         if let Some((_, a)) = self.handle_at(x, y) {
             return if a == ROTATION_HANDLE { Cursor::Hand } else if a % 4 == 1 { Cursor::RowResize } else if a % 4 == 3 { Cursor::ColResize } else { Cursor::Crosshair };
         }
@@ -257,6 +260,10 @@ impl App {
             return None;
         }
         let (v, _) = self.slides_view()?;
+        if v.handle_at(x, y).is_none() && !m.shift && !m.ctrl && self.table_line_press(x, y, times) {
+            return None;
+        }
+        let (v, _) = self.slides_view()?;
         // While typing: the cursor is placed or text is selected.
         if let Some(t) = v.text.clone() {
             // Another cell of the same table.
@@ -342,15 +349,19 @@ impl App {
         let behind = v.sel.first().copied().filter(|_| m.alt && v.sel.len() == 1).filter(|id| v.shape(*id).is_some_and(|f| over(f, sx, sy, 2.)));
         match behind.and_then(|id| v.shape_below(sx, sy, Some(id))).or_else(|| v.shape_at(sx, sy)) {
             Some(id) => {
-                if m.shift {
+                // With Ctrl too, that dragged takes a copy.
+                if m.shift || m.ctrl {
                     // One already chosen is left out when it is let go without having been moved.
                     v.extra.unpick = v.sel.contains(&id).then_some(id);
+                    v.extra.added = None;
                     if v.extra.unpick.is_none() {
+                        v.extra.added = (m.ctrl && !m.shift).then_some(id);
                         v.sel.push(id);
                     }
-                    v.gesture = Gesture::Move { from: (sx, sy), d: (0., 0.), shift: true, write: None };
+                    v.gesture = Gesture::Move { from: (sx, sy), d: (0., 0.), shift: m.shift, write: None };
                     return None;
                 }
+                v.extra.added = None;
                 let f = v.shape(id)?;
                 let empty = !f.track.is_empty();
                 let already = v.sel == [id];
@@ -381,8 +392,8 @@ impl App {
                 v.gesture = Gesture::Move { from: (sx, sy), d: (0., 0.), shift: false, write };
             }
             None => {
-                // With Shift, what the frame takes is added to what was chosen.
-                if !m.shift {
+                // With Shift or Ctrl, what the frame takes is added to what was chosen.
+                if !m.shift && !m.ctrl {
                     v.sel.clear();
                 }
                 v.gesture = Gesture::Frame { from: (sx, sy), until: (sx, sy) };
@@ -405,6 +416,9 @@ impl App {
                 return (true, Cursor::Arrow);
             }
             Gesture::Move { from, write, .. } => {
+                if let Some(id) = v.extra.added.take_if(|_| !still) {
+                    v.sel = vec![id];
+                }
                 let shift = v.extra.mods.shift;
                 let d = if still { (0., 0.) } else { (sx - from.0, sy - from.1) };
                 // With Shift, only horizontally or vertically.
@@ -484,6 +498,7 @@ impl App {
             Gesture::Create { .. } | Gesture::Freehand { .. } | Gesture::Endpoint { .. } => self.drawing_drag(sx, sy),
             Gesture::Curve(_) => self.curve_drag(x, y),
             Gesture::SizeAll { .. } | Gesture::TurnAll { .. } => v.together_drag(sx, sy),
+            Gesture::Line(_) => v.table_line_drag(sx, sy, still),
             Gesture::Slant { .. } => {
                 v.slant_drag(sx, sy);
                 Cursor::Crosshair
@@ -565,6 +580,7 @@ impl App {
             }
             g @ (Gesture::SizeAll { .. } | Gesture::TurnAll { .. }) => self.together_release(g),
             Gesture::Warp { id, k, to } => self.warp_release(id, k, to),
+            Gesture::Line(l) => self.table_line_release(l),
             Gesture::Guide { k, vertical, at } => self.guide_release(k, vertical, at),
             Gesture::Comment { k, d, .. } => self.comment_release(k, d),
             g @ (Gesture::Create { .. } | Gesture::Freehand { .. } | Gesture::Endpoint { .. }) => self.drawing_release(g),
@@ -617,7 +633,7 @@ impl App {
     pub(in crate::ui) fn slides_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> bool {
         // With the mouse still down, everything stays where it was, and chosen.
         if k == Key::Esc {
-            if let Some((v, _)) = self.slides_view().filter(|(v, _)| matches!(v.gesture, Gesture::Move { .. } | Gesture::Size { .. } | Gesture::Rotate { .. } | Gesture::Endpoint { .. })) {
+            if let Some((v, _)) = self.slides_view().filter(|(v, _)| matches!(v.gesture, Gesture::Move { .. } | Gesture::Size { .. } | Gesture::Rotate { .. } | Gesture::Endpoint { .. } | Gesture::Line(_))) {
                 v.gesture = Gesture::Nothing;
                 return true;
             }

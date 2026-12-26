@@ -53,7 +53,10 @@ pub fn saved(a: &crate::settings::Settings) -> Option<Regional> {
 }
 /// What the interface language and the system give.
 pub fn default_value() -> Regional {
-    let l = crate::lang::lang();
+    default_for(crate::lang::lang())
+}
+/// The same with the interface in a language.
+pub fn default_for(l: Lang) -> Regional {
     let (main, language) = match l {
         Lang::Es => (Regional::EsEs, Language::Es),
         Lang::En => (Regional::EnUs, Language::En),

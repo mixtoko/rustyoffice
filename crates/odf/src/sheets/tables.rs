@@ -44,6 +44,7 @@ pub(super) fn part(name: &str, (f0, c0, f1, c1): (u32, u32, u32, u32), header: b
         o.push_str(&format!("<autoFilter ref=\"{}:{}\"", cell(f0, c0), cell(end, c1)));
         if x.is_empty() { o.push_str("/>") } else { o.push_str(&format!(">{x}</autoFilter>")) }
     }
+    o.push_str(super::excel_kept::sort_of(&kept.filter));
     // Unique names, as Excel wants them.
     let mut taken = crate::names::Names::default();
     o.push_str(&format!("<tableColumns count=\"{}\">", c1 - c0 + 1));
@@ -55,8 +56,9 @@ pub(super) fn part(name: &str, (f0, c0, f1, c1): (u32, u32, u32, u32), header: b
     }
     o.push_str("</tableColumns>");
     o.push_str(kept.look.as_deref().unwrap_or("<tableStyleInfo showFirstColumn=\"0\" showLastColumn=\"0\" showRowStripes=\"1\" showColumnStripes=\"0\"/>"));
-    if let Some((_, any)) = filter.filter(|x| !x.1.is_empty()) {
-        o.push_str(&format!("<extLst>{any}</extLst>"));
+    let any = filter.map_or("", |x| x.1);
+    if !any.is_empty() || !kept.alt.is_empty() {
+        o.push_str(&format!("<extLst>{any}{}</extLst>", kept.alt));
     }
     o.push_str("</table>");
     o

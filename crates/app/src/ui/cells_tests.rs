@@ -278,6 +278,54 @@ fn paste_special_links_and_makes_room() {
     assert_eq!((shown(&mut b, "C1"), shown(&mut b, "C2")), ("7".into(), "x".into()));
 }
 
+/// Out of the menu of a cell, a link goes with how it looks, in all that is chosen.
+#[test]
+fn a_link_is_removed_with_its_look() {
+    let mut b = book(&[("A1", "web"), ("A2", "otra"), ("A3", "x")]);
+    for f in 0..2 {
+        b.app.edit(|e, v| e.link(&mut v.workbook, 0, (f, 0), Some("https://example.org/".into()), None));
+    }
+    let look = |b: &mut Bench, f: u32| {
+        let v = b.app.sheet_view().unwrap();
+        let (h, e) = (v.sheet().unwrap(), &v.workbook.styles);
+        let l = e.font(e.style(h.style(f, 0)));
+        (h.link(f, 0).is_some(), l.underline, l.color.is_some_and(|c| c & 0xFFFFFF != 0))
+    };
+    assert_eq!((look(&mut b, 0), look(&mut b, 1)), ((true, true, true), (true, true, true)));
+    let remove = |b: &mut Bench| {
+        let mut v = vec![];
+        b.app.note_options(&mut v);
+        let a = v.into_iter().find(|o| o.text.ends_with("Quitar hipervínculo")).and_then(|o| o.order).unwrap();
+        b.app.make(a);
+    };
+    select(&mut b, "A1");
+    remove(&mut b);
+    assert_eq!((look(&mut b, 0), look(&mut b, 1)), ((false, false, false), (true, true, true)));
+    b.key(Key::Char('z'), true);
+    assert_eq!(look(&mut b, 0), (true, true, true));
+    select(&mut b, "A1:A3");
+    remove(&mut b);
+    assert_eq!((look(&mut b, 0), look(&mut b, 1)), ((false, false, false), (false, false, false)));
+}
+
+
+/// With the shortcuts of Office, the signs that are other formats there, and the one that takes
+/// cells away here.
+#[test]
+fn signs_of_office() {
+    let mut b = book(&[("A1", "0,5"), ("A2", "7")]);
+    b.app.key_set.set(Some(keys::Set::Microsoft));
+    select(&mut b, "A1");
+    let mut press = |c: char| {
+        b.app.key(Key::Char(c), BOTH, None);
+        shown(&mut b, "A1")
+    };
+    assert_eq!(press('"'), "12:00");
+    assert_eq!(press('^'), "5,00E-01");
+    assert_eq!(press('-'), "5,00E-01", "the cells stay where they were");
+    assert!(b.app.dialog.is_none());
+}
+
 #[test]
 fn the_address_of_a_link_is_copied() {
     let mut b = book(&[("A1", "web"), ("A2", "x")]);
@@ -291,4 +339,90 @@ fn the_address_of_a_link_is_copied() {
     };
     assert!(!offered(&mut b, "A2") && offered(&mut b, "A1"));
     assert_eq!(b.app.make(copy.clone()), Some(WindowCommand::Copy("ana@example.org".into())));
+}
+
+fn width(b: &mut Bench, c: u32) -> f64 {
+    view(b).sheet().unwrap().width.size(c)
+}
+/// What the program writes is seen: the column grows, unless somebody chose its width.
+#[test]
+fn a_column_grows_for_what_is_written() {
+    let mut b = book(&[("A1", "Fecha")]);
+    let usual = width(&mut b, 1);
+    let today = |b: &mut Bench, a: &str| {
+        select(b, a);
+        b.key(Key::Char(','), true);
+        b.key(Key::Enter, false);
+    };
+    let fits = |b: &mut Bench| {
+        let mut f = std::mem::take(&mut b.app.fonts);
+        let done = view(b).grow_columns(0, &[r("A1:Z60")], &mut f).is_empty();
+        b.app.fonts = f;
+        done
+    };
+    today(&mut b, "B2");
+    assert!(width(&mut b, 1) > usual && fits(&mut b));
+    undo(&mut b);
+    assert_eq!((width(&mut b, 1), shown(&mut b, "B2").as_str()), (usual, ""));
+    // By hand it stays; hidden, it is not brought back.
+    b.app.edit(|e, v| e.widths_of(&mut v.workbook, 0, &[(2, 2, 40.)]));
+    today(&mut b, "C2");
+    b.app.edit(|e, v| e.show_rows(&mut v.workbook, 0, false, &[(3, 3)], false));
+    b.app.edit(|e, v| e.write(&mut v.workbook, 0, vec![(1, 3, "24/12/2026".into())]));
+    assert_eq!((width(&mut b, 2), width(&mut b, 3)), (40., 0.));
+    // Fitted to what it has, it goes on growing.
+    b.app.edit(|e, v| e.fitted_widths(&mut v.workbook, 0, &[(2, 2, 40.)]));
+    today(&mut b, "C2");
+    assert!(width(&mut b, 2) > 40.);
+}
+/// The totals of a long list, and the column that a table computes.
+#[test]
+fn a_column_grows_for_totals_and_computed_ones() {
+    let mut b = book(&[("A1", "Zona"), ("B1", "Importe")]);
+    let rows = 400;
+    b.app.edit(|e, v| e.write(&mut v.workbook, 0, (1..=rows).flat_map(|f| [(f, 0, format!("z{}", f / 200)), (f, 1, "999,25".into())]).collect()));
+    b.app.edit(|e, v| e.style(&mut v.workbook, 0, r("B2:B401"), &|_, _| vec![::spreadsheet::Restyle::Format("#,##0.00 \"€\"".into())]));
+    let before = width(&mut b, 1);
+    select(&mut b, "A1:B401");
+    b.app.make(Action::Data(data::DataAction::Subtotals));
+    b.key(Key::Enter, false);
+    b.wait();
+    assert!(b.app.data.panel.is_none() && width(&mut b, 1) > before, "{before} {}", width(&mut b, 1));
+
+    let mut b = book(&[("A1", "Uds"), ("B1", "Total"), ("A2", "3"), ("A3", "4"), ("A4", "5000000")]);
+    b.app.edit(|e, v| e.style(&mut v.workbook, 0, r("B2:B4"), &|_, _| vec![::spreadsheet::Restyle::Format("#,##0.00 \"€\"".into())]));
+    b.app.edit(|e, v| e.create_table(&mut v.workbook, 0, r("A1:B4"), true, Some("TableStyleMedium2")));
+    assert!(!view(&mut b).sheet().unwrap().tables.is_empty());
+    let before = width(&mut b, 1);
+    // Only the last one is long: not the one that is typed.
+    select(&mut b, "B2");
+    for c in "=A2*2".chars() {
+        b.app.key(Key::Char(c.to_ascii_lowercase()), Mods::default(), Some(&c.to_string()));
+    }
+    b.key(Key::Enter, false);
+    assert_eq!(shown(&mut b, "B4"), "10.000.000,00 €");
+    assert!(width(&mut b, 1) > before);
+}
+/// A text goes on as with the handle, and a month with the next one.
+#[test]
+fn a_series_begins_as_its_first_cell() {
+    let mut b = book(&[("A1", "enero"), ("B1", "ene-26"), ("C1", "2")]);
+    b.app.edit(|e, v| e.style(&mut v.workbook, 0, r("B1"), &|_, _| vec![::spreadsheet::Restyle::Format("mmm-yy".into())]));
+    for (what, last) in [("A1:A4", "abril"), ("B1:B4", "abr-26"), ("C1:C4", "5")] {
+        select(&mut b, what);
+        b.app.dialog_action(Act::Open(Open::Series));
+        b.paint();
+        b.key(Key::Enter, false);
+        assert!(b.app.dialog.is_none());
+        assert_eq!(shown(&mut b, &what[3..]), last);
+    }
+}
+/// Each button of the ribbon has what it says: what is left of a menu is not of cells nor of objects.
+#[test]
+fn nothing_out_of_place_in_the_ribbon() {
+    let mut b = book(&[("A1", "1")]);
+    for menu in ["Insertar", "Datos", "Hoja"] {
+        let v = b.app.rest_of(menu);
+        assert!(!v.iter().any(|t| t.contains("serie") || t.contains("Organizar")), "{menu}: {v:?}");
+    }
 }

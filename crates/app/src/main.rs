@@ -133,6 +133,9 @@ pub const DARK: Theme = Theme {
 pub static IN_DESKTOP_SESSION: AtomicBool = AtomicBool::new(false);
 
 fn theme_setting_path() -> Option<PathBuf> {
+    #[cfg(test)]
+    return settings::HERE.with_borrow(|d| d.as_ref().map(|d| d.join("tema")));
+    #[cfg(not(test))]
     platform::base_config().map(|d| component::folder(&d).join("tema"))
 }
 fn save_theme(dark: bool) {

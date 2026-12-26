@@ -34,23 +34,27 @@ impl Pens {
 type Stretch = (u32, u32, BodyPos, BodyPos);
 
 impl SlidesView {
-    /// Whether there is a line of text there.
-    fn written_at(&self, (x, y): (f32, f32)) -> bool {
-        self.shapes().iter().filter(|f| f.text_rotation() == 0.).filter_map(|f| f.text.as_ref()).any(|t| {
-            let line = |h: &&presentation::Checkpoint| y >= h.y - 2. && y <= h.y + h.h + 2.;
-            let ends = t.checkpoints.iter().filter(line).filter(|h| !h.log.trim().is_empty()).fold(None, |m: Option<(f32, f32)>, h| {
-                let (a, b) = (h.x, h.x + h.shape.width * h.size);
-                Some(m.map_or((a, b), |m| (m.0.min(a), m.1.max(b))))
-            });
-            ends.is_some_and(|e| x >= e.0 - 8. && x <= e.1 + 8.)
-        })
+    /// The height at which the line of text there is, if there is one or the point is by its edge.
+    fn line_at(&self, (x, y): (f32, f32)) -> Option<f32> {
+        let far = |h: &presentation::Checkpoint| (h.y - y).max(y - h.y - h.h).max(0.);
+        let in_text = |t: &presentation::TextView| {
+            let line = |h: &&presentation::Checkpoint| far(h) <= 2. && !h.log.trim().is_empty();
+            let near = t.checkpoints.iter().filter(line).min_by(|a, b| far(a).total_cmp(&far(b)))?;
+            let ends = t.checkpoints.iter().filter(line).fold((f32::MAX, f32::MIN), |m, h| (m.0.min(h.x), m.1.max(h.x + h.shape.width * h.size)));
+            (x >= ends.0 - 8. && x <= ends.1 + 8.).then(|| (far(near), if far(near) > 0. { near.y + near.h / 2. } else { y }))
+        };
+        self.shapes().iter().filter(|f| f.text_rotation() == 0.).filter_map(|f| in_text(f.text.as_ref()?)).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
+    }
+    fn written_at(&self, p: (f32, f32)) -> bool {
+        self.line_at(p).is_some()
     }
     /// What the marker goes over from one point to the other: of the texts under it, from the letter where it
     /// starts to the one where it ends.
     fn under_marker(&self, from: (f32, f32), until: (f32, f32)) -> Vec<Stretch> {
         // A line is rarely drawn straight: within half a line of text it is the same one.
         let (a, b) = if (from.1 - until.1).abs() < MARKER * 0.8 {
-            let y = from.1;
+            // Drawn along the edge of a line it is that line, not the gap between two.
+            let y = self.line_at(from).unwrap_or(from.1);
             ((from.0.min(until.0), y), (from.0.max(until.0), y))
         } else if from.1 < until.1 {
             (from, until)
@@ -248,6 +252,10 @@ mod tests {
         assert_eq!(marked(&mut b, id), "one two three");
         b.app.make(Action::Undo);
         assert_eq!(marked(&mut b, id), "");
+        // Drawn just under the letters, as when underlining, it is that line too.
+        let under = h.y + h.h + 1.5;
+        drag(&mut b, &[(h.x - 2., under), (h.x + w + 3., under)]);
+        assert_eq!(marked(&mut b, id), "one two three");
     }
     #[test]
     fn lines_where_there_is_no_text() {
