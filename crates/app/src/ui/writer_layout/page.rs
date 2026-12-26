@@ -1,6 +1,6 @@
 //! Page layout options of RustyWriter: the page dialog, columns and their line, page borders,
 //! page colour, watermark, and odd and even headers.
-use super::dialog::{length, chosen_color, pick_color, Dialog, Line, Target, Value, COLORS};
+use super::dialog::{length, chosen_color, pick_color, Dialog, Line, Target, Value};
 use super::super::dialog::mailings::Sketch;
 use super::*;
 use document::edit::{NewField, PageSetup, Watermark, NUMBER_FORMATS};
@@ -16,7 +16,7 @@ const WATERMARK_FONTS: [&str; 4] = ["Carlito", "Caladea", "Liberation Sans", "Li
 /// Where the format of the page goes.
 const SCOPES: [&str; 3] = ["Esta sección", "Todo el documento", "Desde el cursor"];
 
-const PAGE_LINES: [Line; 13] = [
+const PAGE_LINES: [Line; 14] = [
     Line::Group("Papel"),
     Line::Of(&[0, 3]),
     Line::Of(&[1, 2]),
@@ -24,6 +24,7 @@ const PAGE_LINES: [Line; 13] = [
     Line::Of(&[4, 5]),
     Line::Of(&[6, 7]),
     Line::Of(&[12, 15]),
+    Line::Of(&[16]),
     Line::Group("Encabezado y pie"),
     Line::Of(&[8, 9]),
     Line::Of(&[10, 11]),
@@ -91,7 +92,7 @@ impl App {
             rule(),
             op("     Bordes de página…", "", Action::WriterLayout(Am::PageBorders)),
             op("     Línea de las notas al pie…", "", Action::WriterLayout(Am::NoteLineDialog)),
-            op("     Color de página ▸", "", Action::WriterLayout(Am::PageColorMenu)),
+            op("     Color de página…", "", Action::WriterLayout(Am::PageColorMenu)),
             op("     Marca de agua…", "", Action::WriterLayout(Am::Watermark)),
             op("     Marca de agua con imagen…", "", Action::WriterLayout(Am::PictureWatermark)),
         ]);
@@ -105,13 +106,10 @@ impl App {
                     Some(View::Word(v)) => v.with_editor(|e| e.doc.background).flatten(),
                     _ => None,
                 };
-                let v = COLORS.iter().enumerate().filter(|c| c.1 .1 != Some(0x000000)).map(|(i, c)| op(format!("{}{}", if c.1 == current { "✓ " } else { "     " }, crate::lang::tr(c.0)), "", Action::WriterLayout(Am::PageColor(i as u8)))).collect();
-                self.open_menu(self.mouse.0, self.mouse.1, v);
+                let at = [self.mouse.0, self.mouse.1, 0., 0.];
+                self.open_picker(picker::Kind::Color(true), picker::Target::Page, at, &current.map(picker::color_text).unwrap_or_default());
             }
-            Am::PageColor(i) => {
-                let c = COLORS.get(i as usize).and_then(|c| c.1);
-                self.edit_word(|e, s| e.page_color(s, c));
-            }
+            Am::PageColor(c) => self.edit_word(|e, s| e.page_color(s, c)),
             Am::ColumnLine => {
                 let on = matches!(self.view(), Some(View::Word(v)) if v.section().is_some_and(|s| s.column_line));
                 self.edit_word(|e, s| e.column_line(s, !on));
@@ -133,6 +131,7 @@ impl App {
         if let Err(e) = self.prepare_word() {
             return self.notify(e);
         }
+        self.as_printed();
         let (page, total) = match self.view() {
             Some(View::Word(v)) => (v.current_page() + 1, v.pages.len()),
             _ => return,
@@ -199,6 +198,7 @@ impl App {
             ("Margen de encuadernación (cm)", length(d.gutter)),
             ("Márgenes simétricos, para imprimir a dos caras", Value::Check(mirrored)),
             ("Aplicar a", choose(0, &SCOPES)),
+            ("Cuadrícula de líneas cada (pt; vacío: sin ella)", text(if d.grid > 0. { crate::regional::decimal(format!("{}", d.grid)) } else { String::new() })),
         ];
         let tab = self.layout_tab();
         let mut d = Dialog::new("Formato de página", Target::Page(Box::new(d)), fields, tab);
@@ -320,6 +320,11 @@ impl App {
                 };
                 p.vertical = [Vertical::Top, Vertical::Center, Vertical::Bottom][d.selected(12).min(2)];
                 p.gutter = size(13)?;
+                p.grid = match d.text(16).trim() {
+                    "" => 0.,
+                    _ if d.is_same(16) => before.grid,
+                    t => number(t).filter(|v| (1. ..=1584.).contains(v)).ok_or("La altura de la cuadrícula va de 1 a 1584 puntos")?,
+                };
                 let mirrored = d.is_checked(14);
                 let turned = mirrored != self.has_mirrored_margins();
                 let same = p == **before;

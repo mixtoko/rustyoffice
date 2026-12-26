@@ -52,9 +52,13 @@ pub struct ShowSettings {
     pub pause: u32,
     /// Slides go on by themselves after their time, if they have one.
     pub use_timings: bool,
+    /// The narration of the slides is heard.
+    pub narration: bool,
     /// In a kiosk nobody can change the slide but with its links: after how many milliseconds
     /// without use it goes back to the first one.
     pub kiosk: Option<u32>,
+    /// Seen in the window of the program and not on the whole screen; never with a kiosk.
+    pub window: bool,
     /// A click on the slide goes on; without it, only keys, buttons and links do.
     pub by_click: bool,
     pub pointer: Pointer,
@@ -63,7 +67,7 @@ pub struct ShowSettings {
 }
 impl Default for ShowSettings {
     fn default() -> Self {
-        ShowSettings { looping: false, pause: 0, use_timings: true, kiosk: None, by_click: true, pointer: Pointer::Moving, range: ShowRange::All, custom: vec![] }
+        ShowSettings { looping: false, pause: 0, use_timings: true, narration: true, kiosk: None, window: false, by_click: true, pointer: Pointer::Moving, range: ShowRange::All, custom: vec![] }
     }
 }
 
@@ -73,7 +77,10 @@ pub(super) struct Stored {
     looping: bool,
     pause: u32,
     use_timings: bool,
+    /// The narration is not heard.
+    silent: bool,
     kiosk: Option<u32>,
+    window: bool,
     no_click: bool,
     pointer: Pointer,
     from: Option<u32>,
@@ -102,6 +109,7 @@ impl Editor {
         let Some(x) = self.props_part().and_then(|p| self.q.xml(&p).ok()) else { return s };
         let Some(pr) = x.child("showPr") else { return s };
         s.kiosk = pr.child("kiosk").map(|k| k.num("restart").unwrap_or(KIOSK_RESTART));
+        s.window = s.kiosk.is_none() && pr.child("browse").is_some();
         // A kiosk always begins again.
         s.looping = matches!(pr.attr("loop"), Some("1" | "true")) || s.kiosk.is_some();
         // PPTX has no place for it: an extension of ours.
@@ -110,6 +118,8 @@ impl Editor {
         s.no_click = ext.is_some_and(|e| e.attr("click") == Some("0"));
         s.pointer = ext.and_then(|e| e.attr("pointer")).and_then(|v| Pointer::ALL.into_iter().find(|p| p.name() == v)).unwrap_or_default();
         s.use_timings = !matches!(pr.attr("useTimings"), Some("0" | "false"));
+        // Without it, it is not heard: so says the schema.
+        s.silent = !matches!(pr.attr("showNarration"), Some("1" | "true"));
         if let Some(r) = pr.child("sldRg") {
             s.from = r.num::<usize>("st").filter(|n| *n > 1).and_then(|n| self.state.slides.get(n - 1)).map(|d| d.sid);
         }
@@ -141,7 +151,7 @@ impl Editor {
             (None, Some(k)) if k > 0 => ShowRange::From(k),
             _ => ShowRange::All,
         };
-        ShowSettings { looping: s.looping, pause: s.pause, use_timings: s.use_timings, kiosk: s.kiosk, by_click: !s.no_click, pointer: s.pointer, range, custom }
+        ShowSettings { looping: s.looping, pause: s.pause, use_timings: s.use_timings, narration: !s.silent, kiosk: s.kiosk, window: s.window, by_click: !s.no_click, pointer: s.pointer, range, custom }
     }
     pub fn set_show_settings(&mut self, x: &ShowSettings) -> R<()> {
         let sid = |k: &usize| self.state.slides.get(*k).map(|d| d.sid);
@@ -154,10 +164,19 @@ impl Editor {
             ShowRange::From(k) => (sid(&k).filter(|_| k > 0), None),
             ShowRange::Custom(c) => (None, Some(c).filter(|c| *c < custom.len())),
         };
-        let s = Stored { looping: x.looping || x.kiosk.is_some(), kiosk: x.kiosk.map(|k| k.min(MAX_RESTART)), pause: x.pause.min(MAX_PAUSE), use_timings: x.use_timings, no_click: !x.by_click, pointer: x.pointer, from, current, custom };
+        let s = Stored { looping: x.looping || x.kiosk.is_some(), kiosk: x.kiosk.map(|k| k.min(MAX_RESTART)), window: x.window && x.kiosk.is_none(), pause: x.pause.min(MAX_PAUSE), use_timings: x.use_timings, silent: !x.narration, no_click: !x.by_click, pointer: x.pointer, from, current, custom };
         if s == self.stored() {
             return Ok(());
         }
+        self.make(None, |ed| {
+            ed.state.show = Some(Arc::new(s));
+            Ok(())
+        })
+    }
+    /// What has just been recorded is for being played: with its times and its voice. It is said in the file also
+    /// when it was already so, because PowerPoint takes a file that says nothing for one without narration.
+    pub(super) fn play_recorded(&mut self) -> R<()> {
+        let s = Stored { use_timings: true, silent: false, ..self.stored() };
         self.make(None, |ed| {
             ed.state.show = Some(Arc::new(s));
             Ok(())
@@ -221,6 +240,10 @@ impl Editor {
             true => pr.remove_attr("useTimings"),
             false => pr.set_attr("useTimings", "0"),
         }
+        match s.silent {
+            true => pr.remove_attr("showNarration"),
+            false => pr.set_attr("showNarration", "1"),
+        }
         let mut ext = pr.child("extLst").cloned();
         pr.remove("extLst");
         if let Some(l) = &mut ext {
@@ -244,11 +267,11 @@ impl Editor {
             pr.children.push(Child::E(l));
         }
         let now = pr.child("kiosk").map(|k| k.attr("restart").and_then(|v| v.trim().parse::<u32>().ok()).unwrap_or(KIOSK_RESTART));
-        if now != s.kiosk {
+        if now != s.kiosk || s.window != (now.is_none() && pr.child("browse").is_some()) {
             for k in ["present", "browse", "kiosk"] {
                 pr.remove(k);
             }
-            let k = a.from_text(&s.kiosk.map_or(format!("<{p}:present/>"), |ms| format!("<{p}:kiosk restart=\"{ms}\"/>")));
+            let k = a.from_text(&s.kiosk.map_or(format!("<{p}:{}/>", if s.window { "browse" } else { "present" }), |ms| format!("<{p}:kiosk restart=\"{ms}\"/>")));
             insert(&mut pr, k, &["present", "browse", "kiosk", "sldAll", "sldRg", "custShow", "penClr", "extLst"]);
         }
         pr.children.retain(|h| !matches!(h, Child::E(e) if e.is("sldAll") || e.is("sldRg") || e.is("custShow")));

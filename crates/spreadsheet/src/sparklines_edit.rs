@@ -30,6 +30,9 @@ impl Group {
             ("colorLow", "low", self.low),
         ]
     }
+    fn every_color(&self) -> impl Iterator<Item = Color> {
+        self.colors().into_iter().filter_map(|c| c.2).chain([self.series])
+    }
     /// Writes what this program knows over a `sparklineGroup`; the rest of it stays.
     fn write(&self, a: &mut Tree, g: &mut Elem) {
         let pre = g.prefix().to_string();
@@ -55,7 +58,7 @@ impl Group {
         }
         let mut color = |g: &mut Elem, k: &str, c: Color, at: usize| {
             g.children.retain(|x| !matches!(x, Child::E(e) if e.is(k)));
-            let e = a.from_text(&format!("<{pre}{k} rgb=\"FF{:06X}\"/>", c & 0xFFFFFF));
+            let e = a.from_text(&format!("<{pre}{k}{}/>", ooxml::theme::picked::sml_text(c)));
             // The colours come first, in a fixed order.
             let i = g.children.iter().enumerate().filter(|x| matches!(x.1, Child::E(_))).nth(at).map_or(g.children.len(), |x| x.0);
             g.children.insert(i, Child::E(e));
@@ -146,6 +149,7 @@ impl Editor {
     /// Sparklines in the cells of `at` with the rows or the columns of `data`, all in one group.
     pub fn insert_sparklines(&mut self, l: &mut Workbook, i: usize, at: Range, data: (usize, Range), group: &Group) -> R<()> {
         let v = split(at, data.1)?;
+        self.theme_for(group.every_color())?;
         let sheet = quote_sheet(&l.sheets.get(data.0).ok_or("No existe esa hoja")?.name);
         let list: String = v
             .iter()
@@ -171,6 +175,7 @@ impl Editor {
     }
     /// Gives another look to the groups that have a sparkline in some cells.
     pub fn change_sparklines(&mut self, l: &mut Workbook, i: usize, r: Range, group: &Group) -> R<()> {
+        self.theme_for(group.every_color())?;
         self.sparklines_step(l, i, r, |a| {
             let mut v = std::mem::take(&mut groups(a).ok_or("No hay minigráficos en esas celdas")?.children);
             let mut n = 0;

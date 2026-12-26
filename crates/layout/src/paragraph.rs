@@ -1,4 +1,6 @@
 //! From a paragraph to lines.
+use crate::bidi_line::MARKER;
+use crate::letters::shaped;
 use crate::pages::Engine;
 use crate::{author_color, caps, DrawList, PageLink, Balloon, SourcePos, PageText, After};
 use render::{Face, Shape, Command, Dash};
@@ -12,6 +14,8 @@ pub(crate) enum Kind {
     Tab,
     Object(Arc<Object>),
     Equation(Arc<equations::Drawn>),
+    /// Text turned a quarter.
+    Turned(Arc<crate::letters::Turned>),
     LineBreak,
     PageBreak,
     ColumnBreak,
@@ -37,6 +41,49 @@ pub(crate) struct Atom {
     pub source: SourcePos,
     /// Embedding level of Unicode's bidirectional algorithm: odd, right to left.
     pub level: u8,
+}
+/// The text of a paragraph with the codes of its fields in place of what they show, and where each
+/// piece begins and, if it is a code, ends.
+#[allow(clippy::type_complexity)]
+fn with_codes(p: &Paragraph, codes: &[Code]) -> (Vec<Run>, Vec<(u32, Option<u32>)>) {
+    let (mut v, mut places) = (vec![], vec![]);
+    let mut left = codes.iter().peekable();
+    let mut add = |prop: &Arc<PropC>, content, from, until| {
+        v.push(Run { prop: prop.clone(), content });
+        places.push((from, until));
+    };
+    let (mut pos, mut hidden) = (0, 0);
+    for t in &p.chunks {
+        let (mut a, end) = (pos, pos + t.content.len() as u32);
+        let start = pos;
+        pos = end;
+        loop {
+            while let Some(c) = left.next_if(|c| c.from <= a && (c.from < end || c.from == c.until)) {
+                add(&t.prop, RunContent::Text(c.text.to_string()), c.from, Some(c.until));
+                hidden = c.until.max(hidden);
+            }
+            a = a.max(hidden);
+            if a >= end {
+                if start == end && a <= end {
+                    add(&t.prop, t.content.clone(), a, None);
+                }
+                break;
+            }
+            let until = left.peek().map_or(end, |c| c.from.min(end));
+            match &t.content {
+                RunContent::Text(s) => add(&t.prop, RunContent::Text(s.get((a - start) as usize..(until - start) as usize).unwrap_or("").into()), a, None),
+                x => add(&t.prop, x.clone(), a, None),
+            }
+            a = until;
+            if a >= end {
+                break;
+            }
+        }
+    }
+    for c in left {
+        add(&p.end, RunContent::Text(c.text.to_string()), c.from, Some(c.until));
+    }
+    (v, places)
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Break {
@@ -67,15 +114,33 @@ fn place_of_mark(s: &str, mark: &str) -> Option<usize> {
     s[at..].starts_with(mark).then_some(at)
 }
 /// With the space between letters of `c` and their look; almost always there is nothing to do.
-pub(crate) fn spaced(f: &Arc<Shape>, c: &PropC, size: f32) -> Arc<Shape> {
+pub(crate) fn spaced(f: Arc<Shape>, c: &PropC, size: f32) -> Arc<Shape> {
     if c.char_spacing == 0. && c.fx == LetterFx::default() {
-        return f.clone();
+        return f;
     }
     Arc::new(f.dressed(look_of(c.fx), c.char_spacing / size))
 }
+/// A word or a space, before it has a place.
+#[allow(clippy::too_many_arguments)]
+#[inline]
+fn piece(f: Arc<Shape>, es: bool, cut: bool, prop: &Arc<PropC>, face: &Arc<Face>, size: f32, rise: f32, source: SourcePos, level: u8) -> Atom {
+    Atom {
+        width: f.width * size,
+        kind: if es { Kind::Space(f) } else { Kind::Text(f) },
+        cut,
+        prop: prop.clone(),
+        face: face.clone(),
+        size,
+        rise,
+        note: None,
+        offset: 0.,
+        source,
+        level,
+    }
+}
 /// How letters with those effects are drawn.
 pub fn look_of(c: LetterFx) -> render::LetterLook {
-    render::LetterLook { stretch: c.stretch as f32 / 100., outline: c.outline, shadow: c.shadow, relief: c.relief }
+    render::LetterLook { stretch: c.stretch as f32 / 100., outline: c.outline, shadow: c.shadow, relief: c.relief, opacity: c.opacity }
 }
 
 /// A wavy line. The waves go by the position on the line, so they follow on from one word to the next.
@@ -98,12 +163,48 @@ fn ideograph(c: char) -> bool {
     matches!(c as u32, 0x2E80..=0x9FFF | 0xAC00..=0xD7AF | 0xF900..=0xFAFF | 0xFF00..=0xFF60 | 0x20000..=0x3FFFF)
 }
 
+/// The words and the spaces of a text: where each one begins and ends, whether it is of spaces and
+/// whether the line can be broken after it.
+fn pieces(s: &str, chunks: &mut Vec<(usize, usize, bool, bool)>) {
+    let mut begin = 0;
+    let b = s.as_bytes();
+    let (mut i, mut spacing) = (0, None);
+    loop {
+        // Inside of a word, a letter of ASCII before another one changes nothing.
+        while spacing == Some(false) && i + 1 < b.len() && b[i].is_ascii() && b[i + 1].is_ascii() && !matches!(b[i], b' ' | b'-') && i + 1 - begin <= 4000 {
+            i += 1;
+        }
+        let Some(c) = s[i..].chars().next() else { break };
+        let end = i + c.len_utf8();
+        let es = c == ' ' || c == '\u{2003}' || c == '\u{2002}' || c == '\u{3000}';
+        if spacing.is_some_and(|e| e != es) && i > begin {
+            chunks.push((begin, i, spacing == Some(true), spacing == Some(true)));
+            begin = i;
+        }
+        spacing = Some(es);
+        let next = s[end..].chars().next();
+        let dash = matches!(c, '-' | '–' | '—') && i > begin && next.is_some_and(|x| x.is_alphabetic());
+        if !es && (dash || ideograph(c) || next.is_some_and(ideograph) || c == '\u{200b}') || end - begin > 4000 {
+            chunks.push((begin, end, es, true));
+            begin = end;
+            spacing = None;
+        }
+        i = end;
+    }
+    if begin < s.len() {
+        chunks.push((begin, s.len(), spacing == Some(true), spacing == Some(true)));
+    }
+}
+
 impl Engine<'_> {
     pub(crate) fn face_of(&mut self, c: &PropC) -> Arc<Face> {
         self.f.find(&c.font, c.bold, c.italic)
     }
 
     pub(crate) fn text(&mut self, s: &str, prop: &Arc<PropC>, source: SourcePos, v: &mut Vec<Atom>) {
+        if prop.fx.turn != 0 {
+            return self.turned_text(s, prop, source, v);
+        }
         if s.contains('\u{AD}') {
             return self.soft_hyphens(s, prop, source, v);
         }
@@ -129,30 +230,12 @@ impl Engine<'_> {
         } else {
             s
         };
-        let mut begin = 0;
-        let mut chunks: Vec<(usize, usize, bool, bool)> = vec![];
-        let mut it = s.char_indices().peekable();
-        let mut spacing = None;
-        while let Some((i, c)) = it.next() {
-            let end = i + c.len_utf8();
-            let es = c == ' ' || c == '\u{2003}' || c == '\u{2002}' || c == '\u{3000}';
-            if spacing.is_some_and(|e| e != es) && i > begin {
-                chunks.push((begin, i, spacing == Some(true), spacing == Some(true)));
-                begin = i;
-            }
-            spacing = Some(es);
-            let next = it.peek().map(|x| x.1);
-            let dash = matches!(c, '-' | '–' | '—') && i > begin && next.is_some_and(|x| x.is_alphabetic());
-            if !es && (dash || ideograph(c) || next.is_some_and(ideograph) || c == '\u{200b}') || end - begin > 4000 {
-                chunks.push((begin, end, es, true));
-                begin = end;
-                spacing = None;
-            }
-        }
-        if begin < s.len() {
-            chunks.push((begin, s.len(), spacing == Some(true), spacing == Some(true)));
-        }
-        for (a, b, es, cut) in chunks {
+        let mut chunks = std::mem::take(&mut self.chunks);
+        pieces(s, &mut chunks);
+        v.reserve(chunks.len());
+        // One of every two is a space, the same as the one before.
+        let mut space: Option<Arc<Shape>> = None;
+        for (a, b, es, cut) in chunks.drain(..) {
             let t = &s[a..b];
             if prop.small_caps && !es && t.chars().any(char::is_lowercase) {
                 // Lower case as small capitals.
@@ -168,28 +251,21 @@ impl Engine<'_> {
                 }
             } else {
                 let s = SourcePos { begin: source.begin + if source.fixed { 0 } else { a as u32 }, ..source };
-                self.set_text(t, es, cut, prop, &face, size, rise, s, level, v);
+                if t != " " {
+                    self.set_text(t, es, cut, prop, &face, size, rise, s, level, v);
+                    continue;
+                }
+                let f = space.get_or_insert_with(|| spaced(shaped(self.f, &face, prop, t, level % 2 == 1), prop, size));
+                v.push(piece(f.clone(), es, cut, prop, &face, size, rise, s, level));
             }
         }
+        self.chunks = chunks;
     }
 
     #[allow(clippy::too_many_arguments)]
     fn set_text(&mut self, t: &str, es: bool, cut: bool, prop: &Arc<PropC>, face: &Arc<Face>, size: f32, rise: f32, source: SourcePos, level: u8, v: &mut Vec<Atom>) {
-        let f = self.f.shape_dir(face, t, kerned(prop), level % 2 == 1);
-        let f = spaced(&f, prop, size);
-        v.push(Atom {
-            width: f.width * size,
-            kind: if es { Kind::Space(f) } else { Kind::Text(f) },
-            cut,
-            prop: prop.clone(),
-            face: face.clone(),
-            size,
-            rise,
-            note: None,
-            offset: 0.,
-            source,
-            level,
-        });
+        let f = shaped(self.f, face, prop, t, level % 2 == 1);
+        v.push(piece(spaced(f, prop, size), es, cut, prop, face, size, rise, source, level));
     }
 
     fn mark_of(&self, i: usize) -> String {
@@ -220,7 +296,14 @@ impl Engine<'_> {
         self.bidi = crate::bidi_line::paragraph_levels(p);
         if let Some(m) = &p.mark {
             let n = v.len();
-            self.mark_text(p, &m.text, &m.prop, &mut v);
+            match &m.picture {
+                Some(o) => {
+                    let mut a = loose(Kind::Object(o.clone()), &m.prop, self.face_of(&m.prop), false);
+                    (a.width, a.source) = (o.width, MARKER);
+                    v.push(a);
+                }
+                None => self.mark_text(p, &m.text, &m.prop, &mut v),
+            }
             let an: f32 = v[n..].iter().map(|a| a.width).sum();
             // Right to left, the marker stays at the start.
             let k = match m.align {
@@ -252,7 +335,25 @@ impl Engine<'_> {
         // The mark at the start of a note numbered by page is not the one written there.
         let own_mark = self.note_now.take().map(|i| (self.doc.notes.get(i).map_or("", |n| &n.mark), self.mark_of(i)));
         let mut pos = 0;
-        for t in &p.chunks {
+        // Nearly always none.
+        let codes = self.doc.codes(p.id);
+        let (shown, places) = if codes.is_empty() { Default::default() } else { with_codes(p, codes) };
+        // The phonetic guide of the last ones, and where they begin.
+        let mut guide: Option<(&Arc<ruby::Ruby>, usize)> = None;
+        for (n, t) in if codes.is_empty() { &p.chunks[..] } else { &shown[..] }.iter().enumerate() {
+            if guide.is_some() || t.prop.ruby.is_some() {
+                let same = ruby::Ruby::same(guide.map(|g| g.0), t.prop.ruby.as_ref());
+                if let Some((r, from)) = guide.filter(|_| !same) {
+                    self.guided(r, from, &mut v);
+                }
+                if !same {
+                    guide = t.prop.ruby.as_ref().map(|r| (r, v.len()));
+                }
+            }
+            let place = places.get(n);
+            if let Some(q) = place {
+                pos = q.0;
+            }
             if pos as usize >= max {
                 complete = false;
                 break;
@@ -260,7 +361,14 @@ impl Engine<'_> {
             let deleted = t.prop.change.as_ref().is_some_and(|c| c.kind == RevisionKind::Deleted);
             // What is deleted is not spell checked, nor what nobody wrote.
             let lang = if deleted || t.prop.computed { lang::NO_PROOFING } else { t.prop.lang };
-            let source = SourcePos { p: p.id, begin: pos, fixed: !matches!(t.content, RunContent::Text(_)), brk: matches!(t.content, RunContent::PageBreak | RunContent::ColumnBreak), lang };
+            let source = SourcePos { p: p.id, begin: pos, fixed: !matches!(t.content, RunContent::Text(_)), brk: matches!(t.content, RunContent::PageBreak | RunContent::ColumnBreak), more: 0, lang };
+            if let (Some((from, Some(until))), RunContent::Text(s)) = (place, &t.content) {
+                self.varies = true;
+                let at = SourcePos { p: if until > from { p.id } else { 0 }, begin: *from, fixed: true, brk: false, more: (until - from).saturating_sub(1), lang: lang::NO_PROOFING };
+                pos = *until;
+                self.text(s, &t.prop, at, &mut v);
+                continue;
+            }
             pos += t.content.len() as u32;
             // As if accepted: what is deleted is not shown, but it still takes its place in the paragraph.
             if !self.doc.show_changes && deleted {
@@ -270,7 +378,7 @@ impl Engine<'_> {
             let face = |s: &mut Self| s.face_of(&t.prop);
             // What is struck out and takes no place in the text: the cursor does not go through it.
             let (content, source) = match &t.content {
-                RunContent::Gone(x) => (&**x, SourcePos { p: 0, begin: 0, fixed: false, brk: false, lang: lang::NO_PROOFING }),
+                RunContent::Gone(x) => (&**x, SourcePos { p: 0, lang: lang::NO_PROOFING, ..Default::default() }),
                 x => (x, source),
             };
             match content {
@@ -292,7 +400,7 @@ impl Engine<'_> {
                         &s[..]
                     };
                     // Tabs and stray breaks inside the text count as spaces.
-                    if s.contains(['\n', '\r', '\t']) {
+                    if s.bytes().fold(false, |any, b| any | matches!(b, b'\n' | b'\r' | b'\t')) {
                         self.text(&s.replace(['\n', '\r', '\t'], " "), &t.prop, source, &mut v)
                     } else {
                         self.text(s, &t.prop, source, &mut v)
@@ -393,8 +501,14 @@ impl Engine<'_> {
                 }
             }
         }
+        if let Some((r, from)) = guide {
+            self.guided(r, from, &mut v);
+        }
         self.bidi = outer;
         // A place for the cursor in a list with no text or after a final line break.
+        if !codes.is_empty() {
+            pos = p.chunks.iter().map(|t| t.content.len() as u32).sum();
+        }
         let brk = matches!(p.chunks.last(), Some(Run { content: RunContent::LineBreak, .. }));
         if complete && (brk || pos == 0 && !v.is_empty()) {
             let c = self.face_of(&p.end);
@@ -411,6 +525,7 @@ impl Engine<'_> {
         match &a.kind {
             Kind::Object(o) if o.anchor.is_none() => ((o.height + o.room()[0] + o.room()[2] + a.prop.raise).max(0.), (-a.prop.raise).max(0.)),
             Kind::Equation(e) => (e.height, e.depth),
+            Kind::Turned(t) => (t.over, t.length - t.over),
             Kind::Object(_) | Kind::Anchor => (0., 0.),
             _ => {
                 let t = a.prop.size;
@@ -420,14 +535,19 @@ impl Engine<'_> {
                 } else {
                     b -= a.prop.raise;
                 }
-                (s, b)
+                if a.prop.fx.emphasis == Emphasis::None { (s, b) } else { crate::letters::room_for_marks(a, s, b) }
             }
         }
     }
 
     pub(crate) fn empty_height(&mut self, p: &Paragraph) -> f32 {
         let c = self.face_of(&p.end);
-        line_height(&p.prop.line_spacing, (c.ascent + c.line_gap) * p.end.size, c.descent * p.end.size).0
+        self.on_grid(&p.prop, (c.ascent + c.line_gap) * p.end.size, c.descent * p.end.size).0
+    }
+
+    /// The height of a line and where its letters stand.
+    fn on_grid(&self, p: &PropP, asc: f32, desc: f32) -> (f32, f32) {
+        if self.grid > 0. && !p.no_grid { snapped(self.grid, &p.line_spacing, asc, desc, self.doc.grid_plus_text.then_some(asc + desc)) } else { line_height(&p.line_spacing, asc, desc) }
     }
 
     /// Lays out the line that starts at atom `i`. `x0` and `x1`: limits relative to the column.
@@ -441,13 +561,24 @@ impl Engine<'_> {
         let begin = if x0 > 0. { begin.max(x0) } else { begin };
         let right = (col_width - pr.right).min(x1);
         let right = if right - begin < 6. { begin + 6f32.max((x1 - begin).min(36.)) } else { right };
-        let mut pos: Vec<f32> = vec![];
+        let mut pos: Vec<f32> = Vec::with_capacity(32);
         let mut x = begin;
         let mut j = i;
         // Last possible break: next atom.
         let mut cut: Option<usize> = None;
         let mut after_tab = 0;
         let mut shrunk = 0;
+        // How much narrower the spaces may be, and how much wider they are wanted than those of the font.
+        let (tightest, wider) = match pr.word_spaces {
+            _ if !pr.align.is_justified() => (0., 0.),
+            None => (if self.doc.shrink_spaces { 0.25 } else { 0. }, 0.),
+            Some(w) => {
+                let share = |v: u16| if v == 0 { 1. } else { v as f32 / 100. };
+                ((1. - share(w.min)).max(0.), share(w.wanted) - 1.)
+            }
+        };
+        // Where the words end at the latest: before the margin, by what is added to the spaces so far.
+        let mut limit = right;
         let mut leaders: Vec<(f32, f32, char, usize)> = vec![];
         let mut forced_end = false;
         let mut manual_break = false;
@@ -507,17 +638,17 @@ impl Engine<'_> {
                 cut = Some(j);
                 continue;
             }
-            if x + a.width > right + 0.05 && !hanging && a.width > 0. {
-                if shrunk == 0 && pr.align == Align::Justified && self.doc.shrink_spaces {
+            if x + a.width > limit + 0.05 && !hanging && a.width > 0. {
+                if shrunk == 0 && tightest > 0. && wider == 0. {
                     let c = cut.unwrap_or(j);
-                    if let Some(end) = pos.get(c - i).or(Some(&x)).and_then(|p| shrink(&v[..], i.max(after_tab), c, *p, right)) {
+                    if let Some(end) = pos.get(c - i).or(Some(&x)).and_then(|p| shrink(&v[..], i.max(after_tab), c, *p, right, tightest)) {
                         shrunk = end;
                         continue;
                     }
                 }
                 // The word that starts here does not fit: part of it, with a hyphen.
-                if (cut == Some(j) || j == i) && self.doc.hyphenation && !pr.no_hyphenation && self.may_hyphenate(p, i, right - x) {
-                    if let Some([m, g, n]) = self.hyphenate_atom(&v[j], right - x) {
+                if (cut == Some(j) || j == i) && self.doc.hyphenation && !pr.no_hyphenation && self.may_hyphenate(p, i, limit - x) {
+                    if let Some([m, g, n]) = self.hyphenate_atom(&v[j], limit - x) {
                         pos.push(x);
                         pos.push(x + m.width);
                         v[j] = m;
@@ -548,8 +679,8 @@ impl Engine<'_> {
                     if b > 0 && b < t.len() {
                         let base = v[j].clone();
                         let mut half = |s: &str, from: usize| {
-                            let f = self.f.shape_dir(&base.face, s, kerned(&base.prop), base.level % 2 == 1);
-                            let f = spaced(&f, &base.prop, base.size);
+                            let f = shaped(self.f, &base.face, &base.prop, s, base.level % 2 == 1);
+                            let f = spaced(f, &base.prop, base.size);
                             Atom { width: f.width * base.size, kind: Kind::Text(f), cut: true, source: SourcePos { begin: base.source.begin + if base.source.fixed { 0 } else { from as u32 }, ..base.source }, ..base.clone() }
                         };
                         // A long rest is split again on the next lines: its glyphs are taken as
@@ -576,6 +707,9 @@ impl Engine<'_> {
             }
             pos.push(x);
             x += v[j].width;
+            if wider != 0. && hanging {
+                limit -= v[j].width * wider;
+            }
             j += 1;
             if v[j - 1].cut {
                 cut = Some(j);
@@ -600,15 +734,17 @@ impl Engine<'_> {
         let excess = right - end;
         let mut extra = 0.;
         let mut moves = 0.;
-        if shrunk > 0 && excess < 0. {
+        if (shrunk > 0 || wider < 0.) && excess < 0. {
             let n = at[after_tab.max(i) - i..useful].iter().filter(|a| matches!(a.kind, Kind::Space(_))).count();
             extra = excess / n.max(1) as f32;
         }
         if leaders.is_empty() && excess > 0. {
+            let ends = last || forced_end && (!manual_break || self.doc.no_expand_break);
             match pr.align {
                 Align::Center => moves = excess / 2.,
                 Align::Right => moves = excess,
-                Align::Justified if !last && (!forced_end || manual_break && !self.doc.no_expand_break) => {
+                Align::JustifiedCenter if ends => moves = excess / 2.,
+                Align::Justified | Align::JustifiedAll | Align::JustifiedCenter if !ends || pr.align == Align::JustifiedAll => {
                     let n = at[after_tab.max(i) - i..useful.max(after_tab.max(i) - i)].iter().filter(|a| matches!(a.kind, Kind::Space(_))).count();
                     if n > 0 {
                         extra = excess / n as f32;
@@ -633,14 +769,22 @@ impl Engine<'_> {
             LineRule::Exact(e) if has_object && asc > e => (asc + desc, asc),
             // Multiple line spacing only enlarges the text, not the image.
             LineRule::Multiple(m) if has_object => {
-                let c = self.face_of(&p.end);
-                let extra = (c.height() * p.end.size * (m - 1.)).max(0.);
-                (asc + desc + extra, asc)
+                let letters = at.iter().filter(|a| matches!(a.kind, Kind::Text(_) | Kind::Space(_))).map(|a| a.face.height() * a.prop.size).fold(0., f32::max);
+                let letters = if letters > 0. { letters } else { self.face_of(&p.end).height() * p.end.size };
+                if self.grid > 0. && !pr.no_grid {
+                    // Of the rows, those that the letters alone take.
+                    let rows = if self.doc.grid_plus_text { letters } else { (letters / self.grid - 0.001).ceil().max(1.) * self.grid };
+                    snapped(self.grid, &pr.line_spacing, asc, desc, Some(rows))
+                } else {
+                    (asc + desc + letters * (m - 1.).max(0.), asc)
+                }
             }
-            _ => line_height(&pr.line_spacing, asc, desc),
+            _ => self.on_grid(pr, asc, desc),
         };
-        let lead = if matches!(pr.line_spacing, LineRule::Multiple(m) if m > 1.) || matches!(pr.line_spacing, LineRule::Added(_)) { (height - asc - desc).max(0.) } else { 0. };
+        let lead = if self.grid > 0. && !pr.no_grid { 0. } else if matches!(pr.line_spacing, LineRule::Multiple(m) if m > 1.) || matches!(pr.line_spacing, LineRule::Added(_)) { (height - asc - desc).max(0.) } else { 0. };
         let mut l = Line { height, brk, base, lead, ..Default::default() };
+        l.d.cmds.reserve_exact(at.len());
+        l.d.texts.reserve_exact(at.len());
         let mut shift = moves;
         let mut changed = false;
         let nothing = {
@@ -680,6 +824,7 @@ impl Engine<'_> {
         });
         // The links of the areas of the pictures.
         let mut areas = vec![];
+        let mut around = vec![];
         for (k, a) in at.iter().enumerate() {
             let (x, w) = visual.as_ref().map_or_else(|| place(k), |v| (v.0[k], v.1[k]));
             let first = l.d.cmds.len();
@@ -688,7 +833,7 @@ impl Engine<'_> {
                 l.d.cmds.push(Command::Rect { x, y: base - asc, w, h: asc + desc, color: c });
             }
             // What is not text also takes a place, for the cursor and for copying.
-            let empty = |l: &mut Line, w: f32, following| l.d.texts.push(PageText { turn: 0, angle: 0., x, y: 0., w, h: height, size: a.size, shape: nothing.clone(), following, source: a.source });
+            let empty = |l: &mut Line, w: f32, following| l.d.texts.push(PageText { turn: 0, angle: crate::Angle::NONE, x, y: 0., w, h: height, size: a.size, shape: nothing.clone(), following, source: a.source });
             match &a.kind {
                 Kind::Text(f) | Kind::Space(f) => {
                     if matches!(a.kind, Kind::Text(_)) {
@@ -700,8 +845,12 @@ impl Engine<'_> {
                             shape: f.clone(),
                             rotation: 0.,
                         });
+                        if a.prop.fx.emphasis != Emphasis::None {
+                            let color = self.change_color(a).or(a.prop.color).unwrap_or_else(|| auto(a.prop.background.or(pr.background).or(self.over)));
+                            crate::letters::marks(&mut l.d.cmds, f, &a.face, x, base - a.rise, a.size, a.prop.fx.emphasis, color, a.prop.fx.opacity as f32 / 100.);
+                        }
                     }
-                    l.d.texts.push(PageText { turn: 0, angle: 0., x, y: 0., w, h: height, size: a.size, shape: f.clone(), following: After::Nothing, source: a.source });
+                    l.d.texts.push(PageText { turn: 0, angle: crate::Angle::NONE, x, y: 0., w, h: height, size: a.size, shape: f.clone(), following: After::Nothing, source: a.source });
                 }
                 Kind::Object(o) if o.anchor.is_none() => {
                     let mut d = self.object(&o.drawing, o.width, o.height);
@@ -711,7 +860,9 @@ impl Engine<'_> {
                     let (left, top) = (x + before, base - o.height - a.prop.raise - below);
                     l.d.put(d, left, top);
                     areas.extend(o.areas().into_iter().rev().map(|([x, y, w, h], target)| PageLink { turn: 0., bbox: [left + x, top + y, w, h], target }));
-                    l.d.objects.push(crate::PageObject { bbox: [left, top, o.width, o.height], source: a.source, floating: false, turn: self.turn_of(&o.drawing), of_story: false, spills: std::mem::take(&mut self.spills) });
+                    if a.source != MARKER {
+                        l.d.objects.push(crate::PageObject { bbox: [left, top, o.width, o.height], source: a.source, floating: false, turn: self.turn_of(&o.drawing), of_story: false, spills: std::mem::take(&mut self.spills) });
+                    }
                     empty(&mut l, w, After::Nothing);
                 }
                 Kind::Equation(e) => {
@@ -722,6 +873,11 @@ impl Engine<'_> {
                         l.d.cmds.push(Command::Line { x0: x, y0: y, x1: x + e.width, y1: y, thickness: (a.prop.size / 20.).max(0.5), color, dash: Dash::Solid });
                     }
                     empty(&mut l, w, After::Nothing);
+                }
+                Kind::Turned(t) => {
+                    l.d.put(t.d.clone(), x, base - t.over);
+                    changed |= a.prop.change.is_some() && self.doc.show_changes;
+                    continue;
                 }
                 Kind::Object(o) => {
                     l.floats.push((o.clone(), a.prop.clone(), a.source));
@@ -736,7 +892,7 @@ impl Engine<'_> {
                     if *soft {
                         // Two bytes of the text with no width: the cursor can stand after it.
                         let shape = Arc::new(Shape { text: "\u{AD}".into(), faces: f.faces.clone(), glyphs: vec![], width: 0., rtl: false, look: Default::default() });
-                        l.d.texts.push(PageText { turn: 0, angle: 0., x, y: 0., w: 0., h: height, size: a.size, shape, following: After::Nothing, source: a.source });
+                        l.d.texts.push(PageText { turn: 0, angle: crate::Angle::NONE, x, y: 0., w: 0., h: height, size: a.size, shape, following: After::Nothing, source: a.source });
                     }
                 }
                 Kind::Anchor | Kind::LineBreak | Kind::PageBreak | Kind::ColumnBreak => empty(&mut l, 0., After::Nothing),
@@ -753,7 +909,14 @@ impl Engine<'_> {
                     o.push(Command::Line { x0: x, y0: y, x1: x + w, y1: y, thickness, color, dash });
                 }
             };
-            if let Some(s) = a.prop.underline {
+            if let Some(side) = a.prop.fx.border.filter(|_| w > 0.) {
+                let (over, under) = match &a.kind {
+                    Kind::Text(_) | Kind::Space(_) | Kind::Tab => (a.face.ascent * a.size + a.rise, a.face.descent * a.size - a.rise),
+                    _ => Self::metrics(a),
+                };
+                crate::letters::Around::add(&mut around, side, [x, base - over, x + w, base + under]);
+            }
+            if let Some(s) = a.prop.underline.filter(|u| *u != Underline::Words || !matches!(a.kind, Kind::Space(_))) {
                 let y = base + a.prop.size * 0.12;
                 let pt = match s {
                     Underline::Points => Dash::Points,
@@ -771,7 +934,7 @@ impl Engine<'_> {
                     line(&mut l.d.cmds, y + g * 2., g, color, pt);
                 }
             }
-            if let Some((k, c)) = a.prop.overline {
+            if let Some((k, c)) = a.prop.overline.filter(|u| u.0 != Underline::Words || !matches!(a.kind, Kind::Space(_))) {
                 let y = base - a.rise - a.size * 0.9;
                 let color = rev.or(c).unwrap_or(color);
                 match k {
@@ -815,11 +978,15 @@ impl Engine<'_> {
                     }
                 }
             }
+            if a.prop.fx.opacity < 100 {
+                crate::letters::faded(&mut l.d.cmds[first..], a.prop.fx.opacity);
+            }
             if a.prop.screen_only && l.d.cmds.len() > first {
                 l.d.cmds.insert(first, Command::ScreenOnly(true));
                 l.d.cmds.push(Command::ScreenOnly(false));
             }
         }
+        around.into_iter().for_each(|b| b.draw(&mut l.d.cmds));
         // Over the link of the whole picture.
         l.d.links.append(&mut areas);
         for (a, b, c, k) in leaders {
@@ -881,6 +1048,10 @@ impl Engine<'_> {
         }
     }
 
+    /// Of the letters with no colour of their own.
+    pub(crate) fn auto_color(&self) -> Color {
+        auto(self.over)
+    }
     /// Colour of the author of a change, if they are shown.
     fn change_color(&self, a: &Atom) -> Option<u32> {
         let c = a.prop.change.as_ref().filter(|c| c.kind != RevisionKind::Format && self.doc.show_changes)?;
@@ -933,9 +1104,9 @@ impl Engine<'_> {
 }
 
 /// Whether the word that starts at `c` (at `x`), too long for the line, fits by making its spaces
-/// narrower: the atom after the word. As Word 2013 and LibreOffice: at most a quarter, and only if
+/// narrower, `most` of them at most: the atom after the word. As Word 2013 and LibreOffice: a quarter, if nothing else is said, and only if
 /// stretching the line without the word would change the spaces much more.
-fn shrink(v: &[Atom], from: usize, c: usize, x: f32, right: f32) -> Option<usize> {
+fn shrink(v: &[Atom], from: usize, c: usize, x: f32, right: f32, most: f32) -> Option<usize> {
     let mut end = c;
     let mut word = 0.;
     while let Some(a) = v.get(end).filter(|a| matches!(a.kind, Kind::Text(_) | Kind::Anchor)) {
@@ -950,7 +1121,7 @@ fn shrink(v: &[Atom], from: usize, c: usize, x: f32, right: f32) -> Option<usize
     let spaces: f32 = before.iter().filter(is_space).map(|a| a.width).sum();
     let last: f32 = before.iter().rev().take_while(is_space).map(|a| a.width).sum();
     let over = x + word - right;
-    if end == c || over <= 0. || spaces <= last || over > spaces * 0.25 {
+    if end == c || over <= 0. || spaces <= last || over > spaces * most {
         return None;
     }
     let stretched = (right - (x - last)) / (spaces - last);
@@ -966,12 +1137,25 @@ pub(crate) fn kerned(c: &PropC) -> bool {
 /// cell, the shape or the page they are in.
 fn auto(background: Option<Color>) -> Color {
     match background {
-        Some(c) if (c >> 16 & 255) * 299 + (c >> 8 & 255) * 587 + (c & 255) * 114 < 96_000 => 0xFFFFFF,
+        Some(c) if ooxml::shade::is_dark(c, 1.) => 0xFFFFFF,
         _ => 0,
     }
 }
 
 /// Line height and baseline position.
+/// The same where the page has a grid: whole rows of it, with the letters in the middle of them.
+/// `text`: a multiple only enlarges this height, that of the letters, and not the rows.
+fn snapped(grid: f32, i: &LineRule, asc: f32, desc: f32, text: Option<f32>) -> (f32, f32) {
+    let n = asc + desc;
+    let rows = ((n / grid - 0.001).ceil().max(1.) * grid).max(n);
+    let (h, room) = match i {
+        LineRule::Exact(v) => (*v, *v),
+        LineRule::Multiple(m) => (rows + text.unwrap_or(rows) * (m - 1.).max(0.), rows),
+        LineRule::AtLeast(v) => (rows.max(*v), rows.max(*v)),
+        LineRule::Added(v) => (rows + v, rows),
+    };
+    (h, (room - n) / 2. + asc)
+}
 fn line_height(i: &LineRule, asc: f32, desc: f32) -> (f32, f32) {
     let n = asc + desc;
     match i {
@@ -984,5 +1168,56 @@ fn line_height(i: &LineRule, asc: f32, desc: f32) -> (f32, f32) {
         LineRule::AtLeast(v) => (n.max(*v), n.max(*v) - desc),
         LineRule::Added(v) => (n + v, asc),
         LineRule::Exact(v) => (*v, v - (desc + (v - n).min(0.) * 0.2).max(v * 0.15)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// Letter by letter, as it is said.
+    fn slowly(s: &str) -> Vec<(usize, usize, bool, bool)> {
+        let (mut v, mut begin, mut spacing) = (vec![], 0, None);
+        let mut it = s.char_indices().peekable();
+        while let Some((i, c)) = it.next() {
+            let end = i + c.len_utf8();
+            let es = matches!(c, ' ' | '\u{2003}' | '\u{2002}' | '\u{3000}');
+            if spacing.is_some_and(|e| e != es) && i > begin {
+                v.push((begin, i, spacing == Some(true), spacing == Some(true)));
+                begin = i;
+            }
+            spacing = Some(es);
+            let next = it.peek().map(|x| x.1);
+            let dash = matches!(c, '-' | '–' | '—') && i > begin && next.is_some_and(|x| x.is_alphabetic());
+            if !es && (dash || super::ideograph(c) || next.is_some_and(super::ideograph) || c == '\u{200b}') || end - begin > 4000 {
+                v.push((begin, end, es, true));
+                (begin, spacing) = (end, None);
+            }
+        }
+        if begin < s.len() {
+            v.push((begin, s.len(), spacing == Some(true), spacing == Some(true)));
+        }
+        v
+    }
+    #[test]
+    fn the_pieces_of_a_text_are_the_same_in_fewer_steps() {
+        let some = ["a", "word", " ", "  ", "-", "–", "é", "漢", "\u{200b}", "\u{3000}", "\u{2003}", "7", ".", "\u{301}", "—x", "b-", "ñandú"];
+        let mut x = 7u64;
+        let mut random = |n: usize| {
+            x = x.wrapping_mul(0x5851_f42d_4c95_7f2d).wrapping_add(0x1405_7b7e_f767_814f);
+            (x >> 33) as usize % n
+        };
+        let check = |s: &str| {
+            let mut v = vec![];
+            super::pieces(s, &mut v);
+            assert_eq!(v, slowly(s), "{s:?}");
+        };
+        for _ in 0..20_000 {
+            let s: String = (0..random(12)).map(|_| some[random(some.len())]).collect();
+            check(&s);
+        }
+        for n in 3990..4010 {
+            for end in some {
+                check(&format!("{}{end}{}{end}b", "x".repeat(n), "y".repeat(4000)));
+            }
+        }
     }
 }

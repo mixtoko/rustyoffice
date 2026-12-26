@@ -205,6 +205,8 @@ pub enum DashStyle {
     ShortDash,
     ShortDashDot,
     ShortDashDotDot,
+    /// A dash and a gap of its own, in hundredths of the width of the line.
+    Own(u16, u16),
 }
 /// Each kind of dash: its name in PPTX, how many dots go after the dash, and how long the dash and
 /// the gaps are, in widths of the line.
@@ -420,7 +422,7 @@ pub struct Shape {
     /// Own glue points: identifier and place, from 0 to 1 of the box as it is seen.
     pub glue: Vec<(u32, f64, f64)>,
     /// A picture that is the poster frame of a video or sound.
-    pub clip: Option<super::media::Clip>,
+    pub clip: Option<Box<super::media::Clip>>,
     /// A picture that is that of an embedded object: index into `Pres::objects`, and it.
     pub object: Option<(usize, std::sync::Arc<crate::objects::Object>)>,
     pub look: super::look::Look,
@@ -795,8 +797,12 @@ pub struct Transition {
     pub auto_ms: Option<u32>,
     /// A click does not go on to the next slide.
     pub no_click: bool,
+    /// When each click came while the slide was recorded, in milliseconds.
+    pub clicks: Vec<u32>,
     /// The sound the slide comes in with, among the media, and its name.
     pub sound: Option<(usize, String)>,
+    /// It starts again until another one comes. ODF has no way to say it: a mark of ours.
+    pub sound_loops: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -889,6 +895,8 @@ pub struct Pres {
     pub lang: Option<Lang>,
     /// With what the next shape is painted.
     pub new_shapes: Option<super::new_shapes::NewShapes>,
+    /// The styles of shapes that have a name.
+    pub object_styles: Vec<super::object_styles::ObjectStyle>,
 }
 
 /// A chart, already translated for the format it goes to.

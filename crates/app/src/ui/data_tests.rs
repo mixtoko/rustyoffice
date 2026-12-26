@@ -139,6 +139,25 @@ fn pivot_table_from_menu() {
 
 /// Parts of the total, sorted by value and only the biggest ones.
 #[test]
+fn no_pivot_table_of_cells_beyond_the_data() {
+    let mut b = Bench::table();
+    let more = |b: &mut Bench, k| b.app.key(k, Mods { shift: true, ..Default::default() }, None);
+    b.a("D1");
+    more(&mut b, Key::Down);
+    b.app.open_pivot();
+    assert!(b.app.data.panel.is_none());
+    // Down to the end of the sheet, only what has data.
+    b.a("A1");
+    for _ in 0..8 {
+        more(&mut b, Key::Down);
+    }
+    more(&mut b, Key::Right);
+    b.app.open_pivot();
+    let Some(Panel::Pivot(p)) = &b.app.data.panel else { panic!("no panel") };
+    assert_eq!(p.def.origin, ::spreadsheet::Range::read("A1:B5").unwrap());
+}
+
+#[test]
 fn pivot_values_from_the_panel_and_the_menu() {
     use super::dialog::Act;
     let mut b = Bench::table();
@@ -389,6 +408,30 @@ fn group_collapse_and_subtotals() {
     assert_eq!(b.cell("A3"), "Sur");
 }
 
+/// A second group inside of the first, chosen in the panel.
+#[test]
+fn subtotals_of_two_groups() {
+    let mut b = Bench::new();
+    b.open("two.csv", b"Zona;Tipo;Ventas\nSur;a;1\nNorte;b;2\nNorte;a;4\n");
+    b.a("A1");
+    b.action(Action::Data(DataAction::Subtotals));
+    b.paint();
+    b.action(Action::Data(DataAction::SLevel(1)));
+    b.action(Action::Data(DataAction::SBy));
+    let Some(super::bar::List::Options(v)) = b.app.menu.take().map(|m| m.what) else { panic!("a menu") };
+    assert_eq!(v.len(), 4, "none, and the three columns");
+    // Again what the first one is of: it is said, and nothing changes.
+    b.app.make(Action::Data(DataAction::SByIs(0)));
+    b.key(Key::Enter, false);
+    assert!(b.app.data.panel.is_some() && b.cell("A5").is_empty());
+    b.app.make(Action::Data(DataAction::SByIs(1)));
+    b.paint();
+    b.key(Key::Enter, false);
+    assert!(b.app.data.panel.is_none(), "{:?}", b.app.tabs[0].note);
+    // They already come together, so the order stays: Sur, and Norte with its two.
+    assert_eq!(["B3", "A4", "B6", "B8", "A9", "C9", "A10", "C10"].map(|c| b.cell(c)), ["Total a", "Total Sur", "Total b", "Total a", "Total Norte", "6", "Total general", "7"]);
+}
+
 #[test]
 fn import_ambiguous_csv() {
     let mut b = Bench::new();
@@ -483,4 +526,170 @@ fn goal_seek_and_statistics() {
     let v = b.data_workbook();
     assert_eq!((v.idx, v.workbook.sheets[v.idx].name.as_str()), (1, "Estadísticas"));
     assert_eq!((b.cell("C1"), b.cell("A2"), b.cell("C2")), ("Ventas".into(), "Media".into(), "10,5".into()));
+}
+
+/// The layout and the style of a pivot table, from its panel and from the menu.
+#[test]
+fn design_of_a_pivot_table() {
+    use super::dialog::Act;
+    use ::spreadsheet::pivot::Shape;
+    let mut b = Bench::table();
+    b.a("C1");
+    for s in ["Mes", "Ene", "Feb", "Feb", "Ene"] {
+        b.type_chars(s);
+    }
+    b.a("A1");
+    b.app.open_pivot();
+    b.paint();
+    // Region and Mes to the rows, Ventas to the values.
+    b.key(Key::Char('3'), false);
+    b.key(Key::Down, false);
+    b.key(Key::Char('4'), false);
+    b.key(Key::Down, false);
+    b.key(Key::Char('3'), false);
+    b.key(Key::Char('d'), false);
+    b.paint();
+    b.app.dialog_action(Act::Choose(2, 0));
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none());
+    let Some(Panel::Pivot(p)) = &b.app.data.panel else { panic!("no panel") };
+    assert_eq!(p.def.form.shape, Shape::Compact);
+    b.paint();
+    b.action(Action::Data(DataAction::Accept));
+    let column = |b: &Bench, c: &str| (1..14).map(|f| b.cell(&format!("{c}{f}"))).collect::<Vec<_>>().join("|");
+    assert_eq!(column(&b, "A"), "Etiquetas de fila|Este|Ene|Norte|Ene|Feb|Sur|Feb|Total general||||");
+    // From the menu: in outline, with an empty row after each region, and its subtotal under it.
+    let was = (column(&b, "A"), column(&b, "B"));
+    b.a("A3");
+    b.action(Action::Data(DataAction::DDesign));
+    b.paint();
+    for a in [Act::Choose(1, 1), Act::Choose(2, 1), Act::Choose(3, 1), Act::Toggle(5), Act::Toggle(8), Act::Color(11, Some(0x336699))] {
+        b.app.dialog_action(a);
+        b.paint();
+    }
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().map(|d| d.note.clone()));
+    assert_eq!((column(&b, "A"), column(&b, "B")), ("Region|Este||Este Total||Norte|||Norte Total||Sur||Sur Total".into(), "Mes||Ene||||Ene|Feb||||Feb|".into()));
+    let fill = |b: &Bench| b.data_workbook().sheet().unwrap().styled(&b.data_workbook().workbook.styles, 0, 0).and_then(|x| x.fill);
+    assert_eq!(fill(&b), Some(0x336699));
+    // Undone at once, with its style.
+    b.key(Key::Char('z'), true);
+    assert_eq!((column(&b, "A"), column(&b, "B")), was);
+    assert_ne!(fill(&b), Some(0x336699));
+    // Only the style: the data is not computed again.
+    b.app.sheet_view().unwrap().go_to_sheet(0);
+    b.paint();
+    b.a("B2");
+    b.type_chars("1000");
+    b.app.sheet_view().unwrap().go_to_sheet(1);
+    b.paint();
+    b.a("A3");
+    b.action(Action::Data(DataAction::DDesign));
+    b.paint();
+    b.app.dialog_action(Act::Choose(10, 0));
+    b.paint();
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none());
+    assert_eq!((fill(&b), column(&b, "B")), (None, was.1));
+}
+
+/// The names of the values go to the rows, by dragging them, with their button and with a key; and what
+/// is written over the names of a table is its name.
+#[test]
+fn values_in_the_rows_and_names() {
+    let mut b = Bench::table();
+    b.a("C1");
+    for s in ["Uds", "1", "2", "3", "4"] {
+        b.type_chars(s);
+    }
+    b.a("A1");
+    b.app.open_pivot();
+    b.paint();
+    for k in [Key::Char('3'), Key::Down, Key::Char('4'), Key::Down, Key::Char('4')] {
+        b.key(k, false);
+    }
+    b.paint();
+    let place = |b: &Bench| if let Some(Panel::Pivot(p)) = &b.app.data.panel { (p.def.axis(false), p.def.axis(true)) } else { panic!("no panel") };
+    assert_eq!(place(&b), (vec![None], vec![Some(0)]));
+    let area = |b: &Bench, a: DataAction, last: bool| { let mut v = b.app.areas.iter().filter(|x| matches!(&x.1, Action::Data(y) if *y == a)); (if last { v.next_back() } else { v.next() }).unwrap().0 };
+    // Over the region, before it.
+    let from = area(&b, DataAction::DValues, false);
+    let to = area(&b, DataAction::DItem(Some(0)), false);
+    let drag = |b: &mut Bench, from: [f32; 4], to: [f32; 4]| {
+        b.app.move_to(from[0] + 5., from[1] + 5.);
+        b.app.press(from[0] + 5., from[1] + 5., Mods::default(), 1);
+        b.app.move_to(to[0] + 9., to[1] + 9.);
+        b.paint();
+        b.app.release(to[0] + 9., to[1] + 9.);
+        b.paint();
+    };
+    drag(&mut b, from, to);
+    assert_eq!(place(&b), (vec![], vec![None, Some(0)]));
+    // The region over them goes before.
+    let (from, to) = (area(&b, DataAction::DField(0), false), area(&b, DataAction::DValues, false));
+    drag(&mut b, from, to);
+    assert_eq!(place(&b), (vec![], vec![Some(0), None]));
+    // Its button takes them to the other box, and the key back.
+    b.action(Action::Data(DataAction::DRemove(2, 1)));
+    assert_eq!(place(&b), (vec![None], vec![Some(0)]));
+    b.key(Key::Char('v'), false);
+    b.paint();
+    b.action(Action::Data(DataAction::Accept));
+    let column = |b: &Bench, c: &str| (1..5).map(|f| b.cell(&format!("{c}{f}"))).collect::<Vec<_>>().join("|");
+    let first = b.cell("A2");
+    assert_eq!(column(&b, "B"), "Valores|Suma de Ventas|Suma de Uds|Suma de Ventas");
+    // Typed over the item and over the value; the total of a row is not a name.
+    b.a("A2");
+    b.type_chars("Mi zona");
+    b.a("B2");
+    b.type_chars("Importe");
+    b.paint();
+    assert_eq!((b.cell("A2"), column(&b, "B")), ("Mi zona".into(), "Valores|Importe|Suma de Uds|Importe".into()));
+    // Seen in the panel too.
+    b.a("A2");
+    b.app.open_pivot();
+    let Some(Panel::Pivot(p)) = &b.app.data.panel else { panic!("no panel") };
+    assert_eq!(p.def.item_names.get(&0).map(|x| x.len()), Some(1));
+    b.action(Action::Data(DataAction::Cancel));
+    b.key(Key::Char('z'), true);
+    b.key(Key::Char('z'), true);
+    assert_eq!(b.cell("A2"), first);
+}
+
+/// Two clicks put a field where one of its kind goes and take it away, the right button says where
+/// to, and there is nothing to accept until there is something.
+#[test]
+fn fields_put_with_two_clicks() {
+    let mut b = Bench::table();
+    b.action(Action::Data(DataAction::Pivot));
+    let at = |b: &mut Bench, a: DataAction| {
+        b.paint();
+        b.app.areas.iter().rev().find(|z| z.1 == Action::Data(a)).map(|z| (z.0[0] + 5., z.0[1] + 5.))
+    };
+    let two = |b: &mut Bench, i: u16| {
+        let (x, y) = at(b, DataAction::DField(i)).unwrap();
+        for n in 1..=2 {
+            b.app.press(x, y, Mods::default(), n);
+            b.app.release(x, y);
+        }
+    };
+    let of = |b: &Bench| if let Some(Panel::Pivot(p)) = &b.app.data.panel { (p.def.rows.clone(), p.def.columns.clone(), p.def.values.iter().map(|v| v.field).collect::<Vec<_>>()) } else { panic!("no panel") };
+    assert!(at(&mut b, DataAction::Accept).is_none());
+    b.app.key(Key::Enter, Mods::default(), None);
+    assert!(b.app.tabs[0].note.as_ref().unwrap().contains("Pon al menos un campo") && b.app.data.panel.is_some());
+    two(&mut b, 0);
+    assert!(at(&mut b, DataAction::Accept).is_some());
+    two(&mut b, 1);
+    assert_eq!(of(&b), (vec![0], vec![], vec![1]));
+    two(&mut b, 0);
+    assert_eq!(of(&b), (vec![], vec![], vec![1]));
+    let (x, y) = at(&mut b, DataAction::DField(0)).unwrap();
+    b.app.right_click(x, y);
+    let Some(bar::Menu { what: bar::List::Options(v), .. }) = &b.app.menu else { panic!("no menu") };
+    assert_eq!((v[1].text.as_str(), v[5].off), ("Añadir a Columnas", true));
+    b.paint();
+    let (x, y) = b.app.areas.iter().rev().find(|z| z.1 == Action::Data(DataAction::DBox(1))).map(|z| (z.0[0] + 5., z.0[1] + 5.)).unwrap();
+    b.app.press(x, y, Mods::default(), 1);
+    b.app.release(x, y);
+    assert_eq!(of(&b), (vec![], vec![0], vec![1]));
 }

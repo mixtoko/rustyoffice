@@ -81,7 +81,7 @@ fn restyle(c: &letters::Change) -> Option<Restyle> {
         Strike(n) => Restyle::Strike(n > 0),
         Color(c) => Restyle::Color(c),
         Position(p) => Restyle::Position(p),
-        Fill(_) | Caps(_) | Spacing(_) | Raise(_) | Hidden(_) | Overline(_) | Language(_) | Stretch(_) | Outline(_) | Shadow(_) | Relief(_) => return None,
+        Fill(_) | Caps(_) | Spacing(_) | Raise(_) | Hidden(_) | Overline(_) | Language(_) | Stretch(_) | Outline(_) | Shadow(_) | Relief(_) | Emphasis(_) | Border(_) | Features(..) | Opacity(..) | Turn(..) => return None,
     })
 }
 
@@ -270,7 +270,7 @@ impl App {
     }
     /// Text with formats from this or another program, into the cell being edited.
     pub(super) fn paste_letters(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
-        if text.is_none() || self.values_only || !self.editing_letters() || !self.nothing_over() || self.focus.is_some() || !c.has(clip::HTML) {
+        if text.is_none() || self.values_only || self.takes_look_here() || !self.editing_letters() || !self.nothing_over() || self.focus.is_some() || !c.has(clip::HTML) {
             return false;
         }
         let Some((t, v)) = pieces_of(text, c).filter(|x| x.0.len() <= 32_767) else { return false };
@@ -312,6 +312,8 @@ impl App {
             raise: None,
             hidden: None,
             fx: None,
+            few_fx: false,
+            features: None,
         lang: None,
         })
     }
@@ -321,7 +323,7 @@ impl App {
         }
         let v: Vec<Restyle> = v.iter().filter_map(restyle).collect();
         if !v.is_empty() && !self.format_part(&v) && self.confirm_cell(0, 0) {
-            self.stylize(&|_, _, _| v.clone());
+            self.stylize(move |_, _, _| v.clone());
         }
     }
     /// What the rest of the applications do in another way.

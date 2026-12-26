@@ -238,7 +238,7 @@ fn slides_with_notes_and_handouts() {
         p.commands.push(Command::Rect { x: 0., y: 0., w: 720., h: 405., color: i });
         p
     };
-    let p = presentation::Presentation { scale: Default::default(), pages: (0..7).map(page_idx).collect(), hidden_items: vec![false; 7], notes: (0..7).map(|i| format!("Nota {i}").as_str().into()).collect(), notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
+    let p = presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: (0..7).map(page_idx).collect(), hidden_items: vec![false; 7], notes: (0..7).map(|i| format!("Nota {i}").as_str().into()).collect(), notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
     b.app.handle_event(Event::Slides(id, p));
     b.paint();
     let (cups, prog) = fake_programs("laminas-lp", "Laser\\n", "Laser");
@@ -390,7 +390,7 @@ fn hidden_slides_are_left_out_of_the_pdf() {
         p
     };
     let hidden = vec![false, true, false, false, true];
-    let p = presentation::Presentation { scale: Default::default(), pages: (0..5).map(page).collect(), hidden_items: hidden, notes: (0..5).map(|i| format!("Nota {i}").as_str().into()).collect(), notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
+    let p = presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: (0..5).map(page).collect(), hidden_items: hidden, notes: (0..5).map(|i| format!("Nota {i}").as_str().into()).collect(), notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
     b.app.handle_event(Event::Slides(id, p));
     b.paint();
     let out = d.join("a.pdf");
@@ -419,6 +419,12 @@ fn hidden_slides_are_left_out_of_the_pdf() {
     assert_eq!(d2.chosen().unwrap(), [1, 2]);
     d2.page_range = TextField::new("2");
     assert!(d2.chosen().is_err());
+    // What is wrong is said of slides, and not of pages.
+    for t in ["9", "x", "0"] {
+        d2.page_range = TextField::new(t);
+        let e = d2.chosen().unwrap_err();
+        assert!(e.contains("diapositiva") && !e.contains("página"), "{e}");
+    }
     d2.scope = Scope::All;
     let row = dialog(&b).rows.iter().position(|x| *x == Row::Hidden).unwrap() as u8;
     press(&mut b, Action::PrintDialog(Press::Toggle(row)));
@@ -485,7 +491,7 @@ fn the_paper_is_laid_out_here_and_the_preview_shows_it() {
         p.commands.push(Command::Rect { x: 0., y: 0., w: 720., h: 405., color: 0xFF0000 + i });
         p
     };
-    let p = presentation::Presentation { scale: Default::default(), pages: (0..7).map(page).collect(), hidden_items: vec![false; 7], notes: vec![Default::default(); 7], notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
+    let p = presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: (0..7).map(page).collect(), hidden_items: vec![false; 7], notes: vec![Default::default(); 7], notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
     b.app.handle_event(Event::Slides(id, p));
     b.paint();
     let (cups, prog) = fake_programs("folleto-lp", "Laser\\n", "Laser");
@@ -511,8 +517,17 @@ fn the_paper_is_laid_out_here_and_the_preview_shows_it() {
     let per = row(&b, Row::PerSheet);
     press(&mut b, Action::PrintDialog(Press::Choice(per, PER_SHEET.len() as u8)));
     let grey = row(&b, Row::Grey);
-    press(&mut b, Action::PrintDialog(Press::Toggle(grey)));
+    press(&mut b, Action::PrintDialog(Press::Choice(grey, 1)));
     assert_eq!((dialog(&b).paper_sheets(), dialog(&b).faces), (4, Sides::ShortEdge));
+    // In black and white nothing is grey.
+    press(&mut b, Action::PrintDialog(Press::Choice(grey, 2)));
+    let plan = dialog(&b).plan.clone().unwrap();
+    let page = plan.sheets.compose(&plan.sides[0], &plan.source, &mut Fonts::default());
+    let two = |c: u32| c == 0 || c == 0xFFFFFF;
+    let odd: Vec<_> = page.commands.iter().filter(|c| matches!(c, Command::Text { color, .. } | Command::Rect { color, .. } | Command::Line { color, .. } if !two(*color))).collect();
+    assert!(plan.sheets.ink && odd.is_empty(), "{odd:?}");
+    assert!(!page.commands.is_empty());
+    press(&mut b, Action::PrintDialog(Press::Choice(grey, 1)));
     let plan = dialog(&b).plan.clone().unwrap();
     assert_eq!(plan.sheets.papers(plan.sides.len()), 2);
     until(&mut b, |a| a.imp.dialog.as_ref().is_some_and(|d| d.finished.len() >= 2));

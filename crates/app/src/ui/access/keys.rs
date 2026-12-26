@@ -11,9 +11,11 @@ pub(in crate::ui) enum Pane {
     Top,
     Format,
     Formula,
+    /// The properties beside a slide, which keep the keyboard themselves.
+    Side,
     Footer,
 }
-const ORDER: [Pane; 5] = [Pane::Tabs, Pane::Top, Pane::Format, Pane::Formula, Pane::Footer];
+const ORDER: [Pane; 6] = [Pane::Tabs, Pane::Top, Pane::Format, Pane::Formula, Pane::Side, Pane::Footer];
 
 impl App {
     /// Something on top takes the keys: a menu, a question, a dialog or a panel.
@@ -40,20 +42,24 @@ impl App {
             return vec![];
         }
         let top = TAB_HEIGHT + BAR_HEIGHT;
-        let with_format = matches!(self.view(), Some(View::Sheet(_) | View::Slides(_))) || matches!(self.view(), Some(View::Word(v)) if v.slides.is_none());
-        let format_end = if with_format { top + bar::FORMAT_BAR_HEIGHT } else { top };
+        let format_end = top + self.format_height();
         let formula_end = if matches!(self.view(), Some(View::Sheet(_))) { format_end + FORMULA_HEIGHT } else { format_end };
-        let footer = self.content[1] + self.content[3] + SCROLLBAR_WIDTH;
+        let whole = self.whole();
+        let footer = whole[1] + whole[3] + SCROLLBAR_WIDTH;
         let (y0, y1) = match p {
             Pane::Tabs => (0., TAB_HEIGHT),
             Pane::Top => (TAB_HEIGHT, top),
             Pane::Format => (top, format_end),
             Pane::Formula => (format_end, formula_end),
+            Pane::Side => return vec![],
             Pane::Footer if self.tabs.is_empty() => return vec![],
             Pane::Footer => (footer, f32::MAX),
         };
+        if p == Pane::Format && self.ribbon_flies() {
+            return self.flying_items();
+        }
         // Only what is under no backdrop: the window's own bars.
-        let end = self.areas.iter().position(|z| z.0[0] <= 0. && z.0[1] <= 0. && z.0[2] >= self.content[2] && z.0[3] >= self.content[1] + self.content[3]).unwrap_or(self.areas.len());
+        let end = self.areas.iter().position(|z| z.0[0] <= 0. && z.0[1] <= 0. && z.0[2] >= whole[2] && z.0[3] >= whole[1] + whole[3]).unwrap_or(self.areas.len());
         let mut v: Vec<(Rect, Action)> = vec![];
         for &(r, a) in &self.areas[..end] {
             let y = r[1] + r[3] / 2.;
@@ -67,7 +73,10 @@ impl App {
     /// F6 forwards (or backwards): the next bar with buttons, and after the last, the document.
     fn next_pane(&mut self, back: bool) {
         let n = ORDER.len() as i32;
+        let inside = self.in_side_panel();
+        self.side_leave();
         let mut i = match self.access.pane {
+            None if inside => ORDER.iter().position(|x| *x == Pane::Side).map_or(-1, |i| i as i32),
             Some((p, _)) => ORDER.iter().position(|x| *x == p).map_or(-1, |i| i as i32),
             None if back => n,
             None => -1,
@@ -79,6 +88,10 @@ impl App {
                 return;
             }
             let p = ORDER[i as usize];
+            if p == Pane::Side && self.side_enter(back) {
+                self.access.pane = None;
+                return;
+            }
             if let Some(&(_, a)) = self.pane_items(p).first() {
                 self.access.pane = Some((p, a));
                 return;
@@ -91,14 +104,17 @@ impl App {
             return None;
         }
         if k == Key::ContextMenu || k == Key::F10 && m.shift && !m.ctrl && !m.alt {
-            self.access.pane = None;
             return Some(self.keyboard_context_menu());
         }
         if k == Key::F6 && !m.alt {
             if m.ctrl {
                 self.access.pane = None;
-            } else {
+            } else if !self.key_to_pane(m.shift) {
+                let bars = self.access.pane.is_some();
                 self.next_pane(m.shift);
+                if bars && self.access.pane.is_none() {
+                    self.first_pane(m.shift);
+                }
             }
             return Some(None);
         }
@@ -116,6 +132,17 @@ impl App {
         let i = v.iter().position(|x| x.1 == a).unwrap_or(0);
         let n = v.len();
         let go = |i: usize| Some((p, v[i].1));
+        // The ribbon has its tabs over its buttons, and these in rows.
+        if self.has_ribbon() && (k == Key::Up || k == Key::Down && !opens_menu(v[i].1)) && matches!(p, Pane::Top | Pane::Format) {
+            let next = if p == Pane::Format { beside(&v, i, k == Key::Down) } else { None };
+            self.access.pane = match (next, p, k) {
+                (Some(j), ..) => go(j),
+                (None, Pane::Top, Key::Down) => self.pane_items(Pane::Format).first().map(|x| (Pane::Format, x.1)).or(go(i)),
+                (None, Pane::Format, Key::Up) => Some((Pane::Top, self.ribbon_tab_action())),
+                _ => go(i),
+            };
+            return Some(None);
+        }
         match k {
             Key::Right | Key::Down if k == Key::Right || !opens_menu(a) => self.access.pane = go((i + 1) % n),
             Key::Tab if !m.shift => self.access.pane = go((i + 1) % n),
@@ -148,6 +175,9 @@ impl App {
                 inside(centre(v.bbox(::spreadsheet::Range { f0: f, c0: k, f1: f, c1: k })))
             }
             Some(View::Slides(v)) => {
+                if let Some(b) = v.chosen_text_box() {
+                    return inside((b[0] + b[2], b[1] + b[3] / 2.));
+                }
                 let s = v.access_slide();
                 inside(centre(s.shape.map_or(s.rect, |f| f.rect)))
             }
@@ -156,7 +186,9 @@ impl App {
     }
     /// Shift+F10 or the Menu key: the context menu there, with its first entry ready.
     fn keyboard_context_menu(&mut self) -> Option<WindowCommand> {
-        let (x, y) = self.keyboard_point();
+        // On the button that the keyboard is on, if it is in a bar.
+        let button = self.access.pane.take().and_then(|(p, a)| self.pane_items(p).into_iter().find(|x| x.1 == a)).map(|x| centre(x.0));
+        let (x, y) = button.unwrap_or_else(|| self.keyboard_point());
         self.right_click(x, y);
         if let Some(m) = &mut self.menu {
             if let bar::List::Options(o) = &m.what {
@@ -179,4 +211,15 @@ impl App {
         self.access.pane = Some((p, a));
         o.extend(render::frame(r[0] - 1., r[1] - 1., r[2] + 2., r[3] + 2., 2., t.accent));
     }
+}
+/// The nearest of `v` over the one at `i`, or under it.
+fn beside(v: &[(Rect, Action)], i: usize, down: bool) -> Option<usize> {
+    let (x, y) = centre(v[i].0);
+    let far = |r: Rect| {
+        let (a, b) = centre(r);
+        let along = if down { b - y } else { y - b };
+        let across = (a - x).abs();
+        (along > 8. && across < 60.).then_some(along + across)
+    };
+    (0..v.len()).filter_map(|j| Some((j, far(v[j].0)?))).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0)
 }

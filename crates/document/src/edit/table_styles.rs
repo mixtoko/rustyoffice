@@ -149,7 +149,7 @@ pub(super) fn forget_places(t: &mut Elem) {
 impl Editor {
     /// The style and the parts of the table of a paragraph.
     pub fn table_look(&self, p: u32) -> Option<TableLook> {
-        let (_, _, t) = self.table_at(p).ok()?;
+        let (_, _, t) = self.table_ref(p).ok()?;
         let pr = t.child("tblPr");
         Some(TableLook { style: pr.and_then(|x| x.child("tblStyle")).and_then(|s| s.attr("val")).unwrap_or_default(), parts: parts_of(pr.and_then(|x| x.child("tblLook"))) })
     }

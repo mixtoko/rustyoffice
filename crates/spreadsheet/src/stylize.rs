@@ -1,6 +1,7 @@
 //! Creates new styles in `styles.xml` from the existing ones.
 use crate::styles::{HAlign, VAlign, Stroke};
 use crate::dump::insert;
+use ooxml::theme::picked::sml_text;
 use ooxml::tree::{Tree, Elem, Child};
 use ooxml::{Error, Package};
 use std::collections::HashMap;
@@ -21,6 +22,10 @@ pub enum Restyle {
     /// Without a color, the automatic one.
     Color(Option<u32>),
     Fill(Option<u32>),
+    /// A pattern or a gradient.
+    Fancy(crate::styles::Fancy),
+    /// TRUE and FALSE are seen as a box.
+    Checkbox(bool),
     HAlign(HAlign),
     VAlign(VAlign),
     Fit(bool),
@@ -45,6 +50,16 @@ pub enum Restyle {
     Clear,
     /// The named style at that position of `cellStyleXfs`, instead of the whole format.
     NamedStyle(u16),
+}
+impl Restyle {
+    /// The colour it gives.
+    pub(crate) fn color(&self) -> Option<u32> {
+        match self {
+            Restyle::Color(c) | Restyle::Fill(c) => *c,
+            Restyle::Border(_, b) => b.map(|b| b.1),
+            _ => None,
+        }
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BorderSide {
@@ -90,6 +105,8 @@ pub(crate) struct Sheets {
     pub is_modified: bool,
     /// What there is, by what it says, to add thousands one after another.
     said: Said,
+    /// The number that a format has to say to be a checkbox, once there is one.
+    pub checkbox: Option<u32>,
 }
 /// The elements of each list, as written, with their positions.
 #[derive(Clone, Default)]
@@ -101,7 +118,7 @@ struct Said {
 }
 const ORDER: &[&str] = &["numFmts", "fonts", "fills", "borders", "cellStyleXfs", "cellXfs", "cellStyles", "dxfs", "tableStyles", "colors", "extLst"];
 const SIDES: &[&str] = &["start", "left", "end", "right", "top", "bottom", "diagonal", "vertical", "horizontal"];
-const FONT: &[&str] = &["b", "i", "strike", "condense", "extend", "outline", "shadow", "u", "vertAlign", "sz", "color", "name", "family", "charset", "scheme"];
+pub(crate) const FONT: &[&str] = &["b", "i", "strike", "condense", "extend", "outline", "shadow", "u", "vertAlign", "sz", "color", "name", "family", "charset", "scheme"];
 
 impl Sheets {
     pub fn open(q: &mut Package, workbook: &str) -> Result<Sheets, Error> {
@@ -110,7 +127,9 @@ impl Sheets {
         let part = match part {
             Some(p) => p,
             None => {
+                // Its letters are not those of the theme there may be.
                 let b = crate::blank::template("a").part("xl/styles.xml")?;
+                let b = String::from_utf8_lossy(&b).replace("<scheme val=\"minor\"/>", "").into_bytes();
                 crate::structure::add_part(q, workbook, "xl/styles.xml", b, "styles", "application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml")?;
                 "xl/styles.xml".into()
             }
@@ -131,7 +150,7 @@ impl Sheets {
                 insert(&mut tree.root, e, ORDER);
             }
         }
-        Ok(Sheets { part, tree, is_modified: false, said: Said::default() })
+        Ok(Sheets { part, tree, is_modified: false, said: Said::default(), checkbox: None })
     }
     fn pre(&self) -> String {
         let p = self.tree.root.prefix();
@@ -207,14 +226,14 @@ impl Sheets {
             font += &format!("<{pre}u/>");
         }
         if let Some(c) = f.color {
-            font += &format!("<{pre}color rgb=\"FF{:06X}\"/>", c & 0xFFFFFF);
+            font += &format!("<{pre}color{}/>", sml_text(c));
         }
         let mut x = String::new();
         if !font.is_empty() {
             x += &format!("<{pre}font>{font}</{pre}font>");
         }
         if let Some(c) = f.fill {
-            x += &format!("<{pre}fill><{pre}patternFill><{pre}bgColor rgb=\"FF{:06X}\"/></{pre}patternFill></{pre}fill>", c & 0xFFFFFF);
+            x += &format!("<{pre}fill><{pre}patternFill><{pre}bgColor{}/></{pre}patternFill></{pre}fill>", sml_text(c));
         }
         let e = self.tree.from_text(&format!("<{pre}dxf>{x}</{pre}dxf>"));
         self.put("dxfs", e)
@@ -304,6 +323,8 @@ impl Sheets {
         let pre = (from.pre(), self.pre());
         let mut x = from.elem("cellXfs", s as usize).ok_or("estilos dañados")?;
         ours(&mut x, &pre.0, &pre.1);
+        // Its number is of the other book.
+        not_a_checkbox(&mut x);
         let num = |x: &Elem, k: &str| x.attr(k).and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
         for (list, k) in [("fonts", "fontId"), ("fills", "fillId"), ("borders", "borderId")] {
             let mut e = from.elem(list, num(&x, k) as usize).or_else(|| from.elem(list, 0)).ok_or("estilos dañados")?;
@@ -324,6 +345,22 @@ impl Sheets {
         let x = self.tree.copy(&x);
         self.put("cellXfs", x).map(|i| i as u16)
     }
+    /// The same with a differential format. `None` if there is no such one.
+    pub fn adopt_dxf(&mut self, from: &Sheets, k: usize, ours: impl Fn(&mut Elem, &str, &str)) -> Result<Option<usize>, String> {
+        let Some(mut x) = from.elem("dxfs", k) else { return Ok(None) };
+        ours(&mut x, &from.pre(), &self.pre());
+        if let Some(f) = x.child("numFmt") {
+            let id = f.attr("numFmtId").and_then(|v| v.parse().ok()).unwrap_or(0);
+            let code = f.attr("formatCode").unwrap_or_else(|| from.code(id));
+            let new = self.format_id(&code)?;
+            if let Some(f) = x.child_mut("numFmt") {
+                f.set_attr("numFmtId", &new.to_string());
+                f.set_attr("formatCode", &code);
+            }
+        }
+        let x = self.tree.copy(&x);
+        self.add_dxf(x).map(Some)
+    }
     /// Style `s` with a note of the one it was made from (see `for_ods`).
     pub fn marked(&mut self, s: u16, base: u16) -> Result<u16, String> {
         let mut x = self.elem("cellXfs", s as usize).ok_or("estilos dañados")?;
@@ -341,31 +378,31 @@ impl Sheets {
             NamedStyle(k) => return self.named_xf(*k).map(|i| i as u16),
             Bold(_) | Italic(_) | Underline(_) | Underlined { .. } | Strike(_) | Size(_) | Font(_) | Color(_) | Position(_) => {
                 let mut f = self.elem("fonts", num(&x, "fontId")).or_else(|| self.elem("fonts", 0)).ok_or("estilos dañados")?;
-                let mut mark = |n: &str, on: bool, v: Option<(&str, String)>| {
+                let mut mark = |n: &str, on: bool, v: Vec<(&str, String)>| {
                     f.remove(n);
                     if on {
                         let mut e = self.tree.new(&format!("{pre}{n}"));
-                        if let Some((k, v)) = v {
+                        for (k, v) in v {
                             e.set_attr(k, &v);
                         }
                         insert(&mut f, e, FONT);
                     }
                 };
                 match what {
-                    Bold(b) => mark("b", *b, None),
-                    Italic(b) => mark("i", *b, None),
-                    Underline(b) => mark("u", *b, None),
-                    Underlined { double, accounting } => mark("u", true, underline_name(*double, *accounting).map(|n| ("val", n.into()))),
-                    Strike(b) => mark("strike", *b, None),
-                    Size(t) => mark("sz", true, Some(("val", t.clamp(1., 409.).to_string()))),
+                    Bold(b) => mark("b", *b, vec![]),
+                    Italic(b) => mark("i", *b, vec![]),
+                    Underline(b) => mark("u", *b, vec![]),
+                    Underlined { double, accounting } => mark("u", true, underline_name(*double, *accounting).map(|n| ("val", n.into())).into_iter().collect()),
+                    Strike(b) => mark("strike", *b, vec![]),
+                    Size(t) => mark("sz", true, vec![("val", t.clamp(1., 409.).to_string())]),
                     Font(n) => {
-                        mark("name", true, Some(("val", n.clone())));
-                        mark("scheme", false, None);
-                        mark("family", false, None);
-                        mark("charset", false, None);
+                        mark("name", true, vec![("val", n.clone())]);
+                        mark("scheme", false, vec![]);
+                        mark("family", false, vec![]);
+                        mark("charset", false, vec![]);
                     }
-                    Color(c) => mark("color", c.is_some(), c.map(|c| ("rgb", format!("FF{c:06X}")))),
-                    Position(p) => mark("vertAlign", *p != 0, Some(("val", if *p > 0 { "superscript" } else { "subscript" }.into()))),
+                    Color(c) => mark("color", c.is_some(), c.map_or(vec![], ooxml::theme::picked::sml)),
+                    Position(p) => mark("vertAlign", *p != 0, vec![("val", if *p > 0 { "superscript" } else { "subscript" }.into())]),
                     _ => {}
                 }
                 let i = self.put("fonts", f)?;
@@ -376,12 +413,30 @@ impl Sheets {
                 let i = match c {
                     None => 0,
                     Some(c) => {
-                        let e = self.tree.from_text(&format!("<{pre}fill><{pre}patternFill patternType=\"solid\"><{pre}fgColor rgb=\"FF{c:06X}\"/><{pre}bgColor indexed=\"64\"/></{pre}patternFill></{pre}fill>"));
+                        let e = self.tree.from_text(&format!("<{pre}fill><{pre}patternFill patternType=\"solid\"><{pre}fgColor{}/><{pre}bgColor indexed=\"64\"/></{pre}patternFill></{pre}fill>", sml_text(*c)));
                         self.put("fills", e)?
                     }
                 };
                 x.set_attr("fillId", &i.to_string());
                 x.set_attr("applyFill", "1");
+            }
+            Fancy(f) => {
+                let e = self.tree.from_text(&fancy_text(&pre, f));
+                let i = self.put("fills", e)?;
+                x.set_attr("fillId", &i.to_string());
+                x.set_attr("applyFill", "1");
+            }
+            Checkbox(on) => {
+                not_a_checkbox(&mut x);
+                if *on {
+                    let i = self.checkbox.ok_or("estilos dañados")?;
+                    let e = self.tree.from_text(&format!("<{pre}ext uri=\"{}\" xmlns:xfpb=\"{}\"><xfpb:xfComplement i=\"{i}\"/></{pre}ext>", crate::checkboxes::URI, crate::checkboxes::NS));
+                    if x.child("extLst").is_none() {
+                        let l = self.tree.new(&format!("{pre}extLst"));
+                        x.children.push(Child::E(l));
+                    }
+                    x.child_mut("extLst").ok_or("estilos dañados")?.children.push(Child::E(e));
+                }
             }
             Borders(l) => {
                 let mut b = self.elem("borders", num(&x, "borderId")).or_else(|| self.elem("borders", 0)).ok_or("estilos dañados")?;
@@ -415,7 +470,7 @@ impl Sheets {
                 if t.is_some() || !remaining {
                     b.remove(n);
                     let e = match t {
-                        Some((k, c)) => format!("<{pre}{n} style=\"{}\"><{pre}color rgb=\"FF{c:06X}\"/></{pre}{n}>", border_style_name(*k)),
+                        Some((k, c)) => format!("<{pre}{n} style=\"{}\"><{pre}color{}/></{pre}{n}>", border_style_name(*k), sml_text(*c)),
                         None => format!("<{pre}{n}/>"),
                     };
                     let e = self.tree.from_text(&e);
@@ -510,6 +565,34 @@ impl Sheets {
         }
         self.put("cellXfs", x).map(|i| i as u16)
     }
+}
+
+/// Takes from a format what makes it a checkbox; what else it has there stays.
+fn not_a_checkbox(x: &mut Elem) {
+    if let Some(l) = x.child_mut("extLst") {
+        l.children.retain(|c| !matches!(c, Child::E(e) if e.attr("uri").as_deref() == Some(crate::checkboxes::URI)));
+        if l.elems().next().is_none() {
+            x.remove("extLst");
+        }
+    }
+}
+/// A `fill` with a pattern or a gradient.
+fn fancy_text(pre: &str, f: &crate::styles::Fancy) -> String {
+    use crate::styles::Fancy;
+    let rgb = |c: u32| format!("rgb=\"FF{:06X}\"", c & 0xFFFFFF);
+    let inside = match f {
+        Fancy::Pattern { kind, front, back } => format!("<{pre}patternFill patternType=\"{kind}\"><{pre}fgColor {}/><{pre}bgColor {}/></{pre}patternFill>", rgb(*front), rgb(*back)),
+        Fancy::Gradient { degrees, from, stops } => {
+            let how = match from {
+                Some([l, t, r, b]) => format!(" type=\"path\" left=\"{l}\" right=\"{r}\" top=\"{t}\" bottom=\"{b}\""),
+                None if *degrees != 0. => format!(" degree=\"{degrees}\""),
+                None => String::new(),
+            };
+            let stops: String = stops.iter().map(|(p, c)| format!("<{pre}stop position=\"{p}\"><{pre}color {}/></{pre}stop>", rgb(*c))).collect();
+            format!("<{pre}gradientFill{how}>{stops}</{pre}gradientFill>")
+        }
+    };
+    format!("<{pre}fill>{inside}</{pre}fill>")
 }
 
 /// One decimal more or less in every section of the format.

@@ -66,7 +66,40 @@ El libro de Excel no tiene hojas de cálculo que se puedan abrir.	The Excel work
 algunos nombres definidos no se pudieron traducir	some defined names could not be converted
 # Text documents
 este documento usa una variante de formato que aquí solo se puede ver	this document uses a format variant that can only be viewed here
-el documento está protegido contra cambios	the document is protected against changes
+Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en ODT.	The effects of the letters (glow, colored shadow, reflection, outline and gradient) are not saved in ODT.
+Los bordes y las tabulaciones de barra no se guardan en ODT.	Bar borders and bar tabs are not saved in ODT.
+Los bordes de raya y punto, triples, ondulados y con relieve se guardan en ODT como continuos, dobles o de rayas.	Dash-dot, triple, wavy and embossed borders are saved in ODT as solid, double or dashed.
+Las viñetas con imagen se guardan en ODT con un punto.	Picture bullets are saved in ODT as a dot.
+Las sangrías que cambian de lado en las páginas pares se guardan en ODT como las de las impares.	Indents that change sides on even pages are saved in ODT as those of the odd ones.
+Las filas ocultas de las tablas se ven en ODT.	The hidden rows of tables are seen in ODT.
+Las diagonales de las celdas no se guardan en ODT.	The diagonals of cells are not saved in ODT.
+Las animaciones de las letras no se guardan en ODT.	The animations of the letters are not saved in ODT.
+La numeración que pasa a cifras los niveles de encima se guarda en ODT con cada nivel a su manera.	Numbering that turns the levels above into figures is saved in ODT with each level in its own way.
+La numeración con un formato que ODT no tiene se guarda con cifras.	Numbering with a format that ODT does not have is saved with figures.
+La dirección del texto de la sección no se guarda en ODT.	The text direction of the section is not saved in ODT.
+La bandeja del papel no se guarda en ODT.	The paper tray is not saved in ODT.
+La alineación vertical de las letras en la línea no se guarda en ODT.	The vertical alignment of letters in the line is not saved in ODT.
+El texto ajustado a un ancho se guarda en ODT con su ancho normal.	Text fitted to a width is saved in ODT with its normal width.
+El nombre del archivo con su ruta se guarda en ODT sin ella.	The file name with its path is saved in ODT without the path.
+En ODT la numeración de líneas es la misma en todo el documento: la de cada sección se guarda como la de la primera.	In ODT the line numbering is the same in the whole document: that of each section is saved as that of the first one.
+En RTF la protección del documento va sin su contraseña: cualquiera puede quitarla.	In RTF the protection of the document goes without its password: anyone can lift it.
+En ODT la protección del documento va sin su contraseña: con otros programas cualquiera puede quitarla.	In ODT the protection of the document goes without its password: with other programs anyone can lift it.
+En ODT el documento no queda protegido: con otros programas cualquiera puede cambiarlo.	In ODT the document is not protected: with other programs anyone can change it.
+Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT en todas.	Borders that are only on the first page of a section, or on all but that one, are saved in ODT on every page.
+los sonidos al hacer clic se pierden	the sounds of clicks are lost
+los párrafos distribuidos de lado a lado quedan justificados	paragraphs distributed from side to side become justified
+los degradados que no salen del centro cambian un poco	gradients that do not start from the center change a little
+las líneas y las letras en degradado quedan de un solo color	lines and letters with a gradient become a single color
+las líneas dobles o triples quedan sencillas	double or triple lines become single
+la opción de no poner fecha, pie y número en las diapositivas de título nuevas se pierde	the option of leaving date, footer and number out of new title slides is lost
+el color del subrayado se pierde	the color of the underline is lost
+el color del lápiz de la presentación se pierde	the pen color of the slide show is lost
+el documento ya está protegido	the document is already protected
+el documento no está protegido	the document is not protected
+el documento está protegido: solo se pueden poner comentarios	the document is protected: only comments can be added
+el documento está protegido: solo admite cambios que queden registrados, y este no se registra	the document is protected: it only takes changes that are tracked, and this one is not
+el documento está protegido: los cambios no se pueden aceptar ni rechazar hasta quitar la protección	the document is protected: changes can be neither accepted nor rejected until the protection is lifted
+el documento está protegido: es de solo lectura	the document is protected: it is read-only
 no hay texto que editar	there is no text to edit
 el cursor no está en un texto que se pueda editar	the cursor is not in editable text
 ese campo no se puede borrar aquí	that field cannot be deleted here
@@ -191,7 +224,6 @@ imagen externa no descargada	external picture not downloaded
 objeto incrustado no visible	embedded object not shown
 forma antigua no visible	old shape not shown
 control de cambios mostrado como aceptado	tracked changes shown as accepted
-tabla flotante colocada en el texto	floating table placed in the text
 no se pudo leer una cabecera o un pie	a header or footer could not be read
 las macros no se ejecutan; se conservan al guardar en este formato	macros do not run; they are kept when saving in this format
 número no válido: {}	invalid number: {}
@@ -252,7 +284,6 @@ Una contraseña de protección de Excel no se puede guardar en ODS: la estructur
 Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	An Excel protection password cannot be saved in ODS: the sheet stays protected without a password.
 Algún nombre definido no se pudo traducir.	Some defined name could not be converted.
 Las hojas de gráfico y de macros no se guardan en ODS.	Chart and macro sheets are not saved in ODS.
-Los hilos de comentarios se guardan como notas simples.	Comment threads are saved as plain notes.
 Las tablas de Excel se guardan como rangos normales.	Excel tables are saved as plain ranges.
 Las tablas de datos de Excel se guardan como valores.	Excel data tables are saved as values.
 Algún formato condicional no se pudo guardar en ODS.	Some conditional formatting could not be saved in ODS.
@@ -501,7 +532,6 @@ No se ha llegado a una solución tras muchos intentos	No solution was reached af
 No se ha encontrado ningún valor que dé ese resultado	No value was found that gives that result
 Escribe a dónde lleva el enlace	Type where the link goes
 Escribe la celda o el nombre al que lleva	Type the cell or name it goes to
-Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Only web (http, https), email (mailto) or workbook (#Sheet!A1) links are allowed
 Un CSV no guarda enlaces: guárdalo como Excel	A CSV does not keep links: save it as Excel
 Escribe un nombre	Type a name
 Un nombre admite como mucho 255 caracteres	A name holds at most 255 characters
@@ -588,7 +618,6 @@ En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	R
 Son demasiadas de una vez	Too many at once
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	The sheet is protected: there are locked cells in what would be deleted
 No cabe en la hoja	It does not fit in the sheet
-Quita antes el filtro: con columnas filtradas no se pueden insertar ni eliminar columnas dentro	Remove the filter first: columns cannot be inserted or deleted inside it
 El nombre de la hoja debe tener entre 1 y 31 caracteres	The sheet name must have 1 to 31 characters
 El nombre de la hoja no puede llevar [ ] : * ? / \\ ni apóstrofos en los extremos	The sheet name cannot contain [ ] : * ? / \\ or start or end with an apostrophe
 Ya hay una hoja con ese nombre	There is already a sheet with that name
@@ -640,7 +669,6 @@ esta tabla no tiene celdas	this table has no cells
 la tabla sería demasiado grande	the table would be too big
 no existe esa celda	that cell does not exist
 la diapositiva ya tiene demasiados comentarios	the slide already has too many comments
-los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	the comments on this slide are PowerPoint threads: here they can only be read
 ese recorte no vale	that crop is not valid
 esto no se puede cambiar en lo elegido	this cannot be changed in the selection
 elige antes una forma con texto	select a shape with text first
@@ -784,7 +812,6 @@ Las fórmulas tienen que estar en la primera columna	The formulas must be in the
 Las fórmulas tienen que estar en la primera fila	The formulas must be in the first row
 No hay operaciones múltiples en esas celdas	There are no multiple operations in those cells
 Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	A CSV does not keep multiple operations: save it as Excel or ODS
-Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Another column has a special filter (by date, above average…) that cannot be applied here
 Debajo de los títulos de los criterios tiene que haber condiciones	There must be conditions below the criteria titles
 La copia no puede caer encima de los datos	The copy cannot fall on the data
 Los títulos de los criterios tienen que ser los de los datos	The criteria titles must be those of the data
@@ -838,7 +865,6 @@ ya hay una sección con ese nombre	there is already a section with that name
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	a section break cannot go inside a named section: put it before or after
 lo que hay en las secciones ocultas no se guarda	what the hidden sections hold is not saved
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Sections linked to another file are saved with their contents, without the link.
-Las secciones que se ocultan con una condición se quedan como están ahora.	Sections hidden by a condition stay as they are now.
 Las notas que se numeran por capítulo se cuentan por sección.	Notes numbered by chapter are counted by section.
 no es un estilo de Fontwork	it is not a Fontwork style
 esta forma no tiene texto	this shape has no text
@@ -907,6 +933,7 @@ Hay fórmulas que no se han podido calcular	Some formulas could not be calculate
 La hoja no tiene comentarios	The sheet has no comments
 No hay títulos que sirvan de nombre	There are no titles that can be used as names
 Selecciona los datos junto con sus títulos	Select the data together with their titles
+Los dibujos de las hojas ocupan demasiado para copiarlos	The drawings of the sheets take too much room to copy them
 Son demasiados comentarios de una vez	There are too many comments at once
 Son demasiados nombres de una vez	There are too many names at once
 Esa hoja no se ha podido leer entera	That sheet could not be read entirely
@@ -1062,6 +1089,7 @@ Las tablas con texto alrededor se guardan en su sitio del texto, sin él alreded
 Los cambios de formato registrados se guardan ya aceptados.	Tracked formatting changes are saved as already accepted.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Fields that the format does not have are saved as the text they show.
 Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	Formulas that LibreOffice does not have are saved in ODT as their result.
+Las referencias a notas que no existen se guardan en ODT como texto.	References to notes that do not exist are saved in ODT as text.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Formulas that are not alone in a cell are saved in ODT as their result.
 El espacio entre las celdas de una tabla no se guarda en RTF.	The space between the cells of a table is not saved in RTF.
 algunas transiciones se cambian por un fundido	some transitions are replaced with a fade
@@ -1289,3 +1317,114 @@ Son demasiados datos para una previsión	There are too many data for a forecast
 aquí no hay ningún campo	there is no field here
 escribe el código del campo	type the code of the field
 el cursor no está en una lista	the cursor is not in a list
+En las vistas personalizadas, los filtros por color no se guardan en ODS.	In custom views, filters by color are not saved in ODS.
+Escribe un nombre para la vista	Type a name for the view
+Ese nombre no vale para una vista	That name is not valid for a view
+Hay demasiadas filas o columnas ocultas sueltas para guardarlas en una vista	There are too many separate hidden rows or columns to keep in a view
+No existe esa vista	That view does not exist
+Ya hay demasiadas vistas	There are already too many views
+la altura de la cuadrícula va de 1 a 1584 puntos	the height of the grid goes from 1 to 1584 points
+La transparencia de las letras solo la leen de un RTF los programas de RustyOffice.	Only the programs of RustyOffice read the transparency of letters from an RTF.
+la presentación ha cambiado: compárala otra vez	the presentation has changed: compare it again
+No existe esa tabla dinámica	That pivot table does not exist
+Algunos formatos de la tabla dinámica eran de campos que ya no están donde estaban, y se han quitado	Some formats of the pivot table were for fields that are no longer where they were, and have been removed
+Otro campo de la tabla dinámica ya se llama así	Another field of the pivot table already has that name
+Otro elemento del campo ya se llama así	Another item of the field already has that name
+La última línea centrada de un párrafo justificado no se guarda en RTF.	The centred last line of a justified paragraph is not saved in RTF.
+la tabla no puede ir ahí	the table cannot go there
+El XML no tiene datos que traer	The XML has no data to import
+El XML trae declaraciones propias (DOCTYPE): por seguridad no se lee	The XML has declarations of its own (DOCTYPE): it is not read, for safety
+El archivo tiene una codificación que RustyCalc no sabe leer: guárdalo antes en UTF-8	The file has an encoding that RustyCalc cannot read: save it as UTF-8 first
+El archivo ya no tiene esa tabla	The file no longer has that table
+El archivo ya no tiene esos elementos	The file no longer has those elements
+La página no tiene ninguna tabla	The page has no tables
+La tabla está vacía	The table is empty
+El libro ha cambiado mientras se leía	The workbook changed while the file was being read
+La ruta del archivo es demasiado larga	The path of the file is too long
+no hay nada que fragmentar: las formas no se tocan	there is nothing to fragment: the shapes do not touch each other
+no hay nada que fragmentar: las formas tienen que ser cerradas	there is nothing to fragment: the shapes must be closed
+elige dos formas	select two shapes
+tienen que ser dos formas cerradas o dos líneas	they must be two closed shapes or two lines
+ese ángulo no vale	that angle is not valid
+solo se pueden inclinar formas, no imágenes ni tablas	only shapes can be slanted, not images or tables
+Escribe las celdas que se verán, como A1:D8	Type the cells to show, such as A1:D8
+Son demasiadas celdas para una imagen	Too many cells for a picture
+las imágenes vinculadas a celdas se guardan como imágenes, que ya no cambian con ellas	pictures linked to cells are saved as pictures that no longer change with them
+Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Data imported from other files is saved in ODS without where it comes from: it cannot be refreshed.
+Sin cuadrícula	No Gridlines
+Cuadrícula completa	Full Gridlines
+Área de datos gris	Gray Plot Area
+Fondo gris	Gray Background
+Fondo del color principal	Background in the Main Color
+Fondo de color intenso	Strong Color Background
+Fondo oscuro	Dark Background
+Colores del documento	Document Colors
+Colores alternos	Alternating Colors
+Colores alternos al revés	Alternating Colors, Reversed
+Colores al revés	Reversed Colors
+Tonos del color 1	Shades of Color 1
+Tonos del color 2	Shades of Color 2
+Tonos del color 3	Shades of Color 3
+Tonos del color 4	Shades of Color 4
+Tonos del color 5	Shades of Color 5
+Tonos del color 6	Shades of Color 6
+ahí no hay ninguna guía fonética	there is no phonetic guide there
+ahí no se puede poner una guía fonética	a phonetic guide cannot be put there
+con una guía para cada letra hacen falta tantas como letras, separadas por espacios: {} para {}	with a guide for each letter there must be as many as letters, separated by spaces: {} for {}
+el tamaño de la guía va de 1 a 200 puntos	the size of the guide goes from 1 to 200 points
+es demasiado texto para una guía fonética	it is too much text for a phonetic guide
+escribe la guía fonética	type the phonetic guide
+la guía fonética tiene que ir sobre un texto seguido, sin una parte de un enlace, de un campo o de un cambio	the phonetic guide must go over continuous text, without a part of a link, a field or a change
+selecciona una palabra o unas letras de un párrafo para ponerles una guía fonética	select a word or some letters of a paragraph to give them a phonetic guide
+una guía fonética solo va sobre texto	a phonetic guide only goes over text
+Las guías fonéticas que van debajo del texto se ponen encima.	The phonetic guides that go below the text are put above it.
+se ha cancelado	it has been cancelled
+quien no conozca las imágenes vinculadas a celdas verá algunas como estaban antes	programs that do not know pictures linked to cells will show some as they were before
+faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	some data of the CSV that does not fit in a sheet is missing: the file is as it was
+Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	There is data brought from other files in a way that cannot be updated here: its values stay.
+El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	The workbook already has a thousand data sources: stop updating some, or bring the data without keeping where it comes from
+Diseño personalizado	Custom Layout
+ese patrón ya tiene demasiados diseños	that master already has too many layouts
+eso va en los diseños, no en el patrón	that goes in the layouts, not in the master
+no existe ese marcador	that placeholder does not exist
+ya lo tiene	it already has it
+ya tiene demasiados marcadores	it already has too many placeholders
+Cada grupo tiene que ser de una columna distinta	Each group must use a different column
+Para contar, elige una columna que no agrupe a otro nivel	To count, choose a column that no other level groups by
+Son demasiados grupos, unos dentro de otros	Too many groups inside one another
+los diseños propios que no usa ninguna diapositiva no se guardan en ODP	your own layouts that no slide uses are not saved in ODP
+Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Another column has a special filter (by icon…) that cannot be applied here
+Esa hoja ya no existe	That sheet no longer exists
+Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Filters such as “this month” or “above average” are saved in ODS with the dates or the average of now.
+Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	Filters by a month or quarter of any year are not saved in ODS: the rows stay hidden.
+Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO.	The checkboxes in cells are saved in ODS as TRUE or FALSE.
+Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.	Pictures that are the content of a cell are saved in ODS on top of it.
+No hay casillas	There are no checkboxes
+Un CSV no guarda casillas: guárdalo como Excel	A CSV does not keep checkboxes: save it as Excel
+casillas no válidas	invalid checkboxes
+Escribe un rango, como A1:C10	Type a range, such as A1:C10
+Ese nombre no vale	That name is not valid
+Son demasiados rangos	There are too many ranges
+Ya hay un rango con ese nombre	There is already a range with that name
+Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Only web (http, https), email (mailto), file or workbook (#Sheet!A1) links are allowed
+Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Too many ranges of this cell have a password: not all of them have been tried
+Esa celda ya tiene un comentario	That cell already has a comment
+Escribe algo en el comentario	Write something in the comment
+Ese comentario ya tiene demasiadas respuestas	That comment already has too many replies
+las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	replies to comments are saved as separate comments, one after another
+los comentarios de esta diapositiva no admiten respuestas	the comments on this slide do not take replies
+ese comentario no se puede resolver	that comment cannot be resolved
+ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	that comment goes with an object or a text of the slide: it cannot be moved
+alguna imagen recortada que rellena una forma se ve entera	a cropped picture that fills a shape is seen whole
+esa sección pasa de una página a otra distinta: no se puede cambiar entera	that section goes from one page setup to another: it cannot be changed as a whole
+de esto no se puede sacar un estilo	a style cannot be made from this
+ese estilo ya no está	that style is no longer there
+ese nombre no vale para un estilo	that name cannot be used for a style
+los estilos de objeto solo los ve RustyOffice: en otros programas las formas conservan su aspecto, pero no el estilo	only RustyOffice sees the object styles: in other programs the shapes keep their look, but not the style
+no caben más estilos	there is no room for more styles
+un estilo no puede llevar una imagen de relleno	a style cannot have a picture as its fill
+los sonidos de las acciones al hacer clic no se guardan en ODP	the sounds of click actions are not saved in ODP
+los márgenes no dejan sitio en la página	the margins leave no room on the page
+lo copiado es demasiado grande para conservar su formato	what was copied is too large to keep its formatting
+el documento está protegido: solo se puede cambiar lo que está marcado	the document is protected: only what is marked can be changed
+Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	The parts of a protected document that can be changed are not saved in ODT: all of it stays protected.

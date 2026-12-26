@@ -97,7 +97,7 @@ pub fn valid(n: &str) -> R<()> {
 pub fn visible(l: &Workbook) -> Vec<&Name> {
     // Each slicer has a name of its own that says nothing.
     let slicers: Vec<&str> = l.sheets.iter().flat_map(|h| &h.objects).filter_map(|o| if let crate::Content::Slicer(s) = &o.content { Some(&*s.cache) } else { None }).collect();
-    let mut v: Vec<&Name> = l.names.iter().filter(|n| !(n.formula == "#N/A" && slicers.iter().any(|s| s.eq_ignore_ascii_case(&n.name)))).filter(|n| !n.name.starts_with(OWN) && !ooxml::chart::modern::is_own_name(&n.name) && !n.name.starts_with("_xlfn.")).collect();
+    let mut v: Vec<&Name> = l.names.iter().filter(|n| !(n.formula == "#N/A" && slicers.iter().any(|s| s.eq_ignore_ascii_case(&n.name)))).filter(|n| !n.name.starts_with(OWN) && !crate::views::is_own_name(&n.name) && !ooxml::chart::modern::is_own_name(&n.name) && !n.name.starts_with("_xlfn.")).collect();
     v.light_sort_by_cached_key(|n| (n.name.to_lowercase(), n.sheet));
     v
 }
@@ -210,6 +210,7 @@ impl Editor {
             return Err("Ese nombre ya no existe".into());
         }
         let old = before.map(|a| a.0.to_string());
+        let seen = before.filter(|a| a.0 != name).map(|a| crate::cameras::by_name(l, a)).unwrap_or_default();
         let new = Name { name: name.into(), sheet, formula };
         let before = before.map(|(n, h)| (n.to_string(), h));
         self.whole(l, (l.active, Range::single(0, 0)), |s, l| {
@@ -217,6 +218,9 @@ impl Editor {
             s.books_dirty |= !far.is_empty();
             l.miss(far);
             s.write_names(l, before.as_ref(), Some(&new))?;
+            if let Some((was, _)) = before.as_ref().filter(|_| !seen.is_empty()) {
+                s.name_in_cameras(l, &seen, was, &new)?;
+            }
             s.recompute_names(l, &[Some(name), old.as_deref()]);
             Ok(())
         })

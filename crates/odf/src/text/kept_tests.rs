@@ -29,7 +29,7 @@ fn letters_keep_what_word_does_not_have() {
         r#"style:text-line-through-style="solid" style:text-line-through-text="X""#,
         r#"fo:text-transform="capitalize""#,
         r#"style:text-position="33% 58%""#,
-        r##"fo:color="#ff0000" loext:opacity="40%""##,
+        r##"fo:color="#FF0000" loext:opacity="40%""##,
         r#"fo:font-size="10.3pt""#,
         r#"style:text-rotation-angle="90" style:text-rotation-scale="fixed""#,
         r#"style:text-combine="lines" style:text-combine-start-char="(""#,
@@ -230,6 +230,24 @@ fn tables_keep_their_name_and_the_values_of_their_cells() {
     assert!(!x.contains("1234.567") && x.contains("91.234,57") && x.contains(r#"office:value-type="string""#), "{x}");
 }
 
+/// Two cells of Word share the line between them. An ODT where each one has its own says so by not
+/// saying anything, and stays like that.
+#[test]
+fn cells_share_their_lines_as_in_word() {
+    let table = |props: &str| {
+        let auto = format!("<style:style style:name=\"T\" style:family=\"table\"><style:table-properties style:width=\"10cm\"{props}/></style:style>");
+        let body = r#"<table:table table:style-name="T"><table:table-column/><table:table-row><table:table-cell><text:p>a</text:p></table:table-cell></table:table-row></table:table><text:p/>"#;
+        part(&from_docx(&to_docx(&odt("", &auto, body, "")).unwrap().bytes).unwrap().bytes, "content.xml")
+    };
+    for (said, then) in [("", "separating"), (" table:border-model=\"separating\"", "separating"), (" table:border-model=\"collapsing\"", "collapsing")] {
+        assert!(table(said).contains(&format!("table:border-model=\"{then}\"")), "{said}");
+    }
+    let mut e = Editor::new(to_docx(&odt("", "", "<text:p/>", "")).unwrap().bytes).unwrap();
+    let s = e.start();
+    e.insert_table((s, s), 2, 2).unwrap();
+    assert!(part(&from_docx(&e.bytes().unwrap()).unwrap().bytes, "content.xml").contains("table:border-model=\"collapsing\""));
+}
+
 /// LibreOffice takes for a drawing what does not come from `Graphics`: it does not crop it nor turn it
 /// upside down, and says nothing of its name.
 #[test]
@@ -266,8 +284,7 @@ fn a_place_in_the_right_margin_is_in_the_right_margin() {
     let auto = r#"<style:style style:name="fr1" style:family="graphic"><style:graphic-properties style:wrap="run-through" style:horizontal-pos="from-left" style:horizontal-rel="page-end-margin" style:vertical-pos="top" style:vertical-rel="paragraph"/></style:style>"#;
     let body = format!(r#"<text:p>uno<draw:frame draw:style-name="fr1" text:anchor-type="paragraph" svg:x="0.5cm" svg:width="1cm" svg:height="1cm">{image}</draw:frame></text:p>"#);
     let x = part(&to_docx(&odt("", auto, &body, "")).unwrap().bytes, "word/document.xml");
-    let at: f64 = x.split("<wp:posOffset>").nth(1).unwrap().split('<').next().unwrap().parse().unwrap();
-    assert!((at / 360_000. - 19.5).abs() < 0.02, "{at}");
+    assert!(x.contains("<wp:positionH relativeFrom=\"rightMargin\"><wp:posOffset>180000<"), "{x}");
 }
 
 #[test]
@@ -545,4 +562,43 @@ fn what_is_added_between_lines_is_exact() {
     assert!(x.contains("style:line-spacing=\"20pt\""), "{x}");
     let x = change(&mut e, document::edit::ParaChange { line_spacing: Some(document::LineRule::Multiple(2.)), ..Default::default() });
     assert!(!x.contains("style:line-spacing") && x.contains("fo:line-height=\"200%\""), "{x}");
+}
+
+/// How much the spaces of a justified paragraph change, set or taken away here, is in the ODT once.
+#[test]
+fn the_spaces_between_words_that_are_chosen() {
+    use document::edit::{ParaChange, ParaFormat};
+    let auto = r#"<style:style style:name="P1" style:family="paragraph"><style:paragraph-properties fo:text-align="justify" loext:word-spacing="110%" loext:word-spacing-minimum="80%" loext:word-spacing-maximum="150%"/></style:style>"#;
+    let b = odt("", auto, r#"<text:p text:style-name="P1">uno dos</text:p>"#, "");
+    let set = |v| move |e: &mut Editor| {
+        let c = ParaChange { word_spaces: Some(v), ..Default::default() };
+        e.paragraphs_with((e.start(), e.start()), &ParaFormat::Change(Box::new(c))).unwrap();
+    };
+    let read = document::Document::from_package(&mut ooxml::Package::from_bytes(to_docx(&b).unwrap().bytes).unwrap()).unwrap();
+    let mut seen = vec![];
+    document::all_paragraphs(&read, &mut |p| seen.push(p.prop.word_spaces));
+    assert_eq!(seen[0], Some(document::WordSpaces { min: 80, wanted: 110, max: 150 }));
+    let x = edited(&b, set(Some(document::WordSpaces { min: 60, wanted: 90, max: 0 })));
+    assert!(x.contains(r#"word-spacing-minimum="60%""#) && x.contains(r#"word-spacing="90%""#) && x.matches("word-spacing=").count() == 1 && !x.contains("150%"), "{x}");
+    let x = edited(&b, set(None));
+    assert!(!x.contains("110%") && !x.contains("80%"), "{x}");
+}
+
+/// A table that recognizes numbers, and one recognized in it, with the format of its cell.
+#[test]
+fn numbers_recognized_in_a_table() {
+    let mut e = Editor::blank();
+    let s = e.insert_table((e.start(), e.start()), 1, 2).unwrap();
+    e.recognize_numbers(s, true).unwrap();
+    e.write(s, "1234.50 €", &[CharFormat::Language("en-US".into())]).unwrap();
+    e.recognize_number(s, s.1.p).unwrap();
+    let b = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+    well_formed(&b);
+    let x = part(&b, "content.xml");
+    assert!(x.contains(r#"ro:numbers="true""#) && x.contains(r#"office:value="1234.5""#) && x.contains("number:currency-style") && x.contains("1234.50 €"), "{x}");
+    let again = Editor::new(to_docx(&b).unwrap().bytes).unwrap();
+    let mut first = None;
+    document::all_paragraphs(&again.doc, &mut |p| if again.in_cell(p.id) && first.is_none() { first = Some((p.id, p.prop.align)) });
+    let (p, align) = first.unwrap();
+    assert_eq!((again.recognizes_numbers(p), align), (Some(true), document::Align::Right));
 }

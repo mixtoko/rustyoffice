@@ -3,27 +3,35 @@
 //! the interface only has short hooks to this module.
 use super::*;
 
+pub(super) mod aloud;
 mod file_links;
-pub(super) use file_links::lines as file_link_lines;
+pub(super) use file_links::{brief as file_link_brief, lines as file_link_lines, to_ask as file_to_ask};
 mod diagram;
 mod fontwork;
 mod find_format;
 pub(crate) use find_format::looks_of;
 pub(super) mod lighter;
+pub(super) mod buttons;
 pub(super) mod image_map;
+mod linked_pictures;
+pub(crate) use linked_pictures::LinkedRead;
 mod mail;
 mod page_image;
+pub(super) mod panes;
 pub(super) mod master;
 mod qr;
 mod filter;
 mod points;
 mod recolor;
 mod signature_line;
+pub(super) mod threads;
 mod versions;
+pub(super) mod usual;
 pub(super) mod files;
 pub(super) mod forms;
 pub(super) mod full;
 pub(super) mod palette;
+pub(super) mod reading;
 pub(super) mod recents;
 pub(super) mod repeat;
 pub(super) mod zoom;
@@ -45,11 +53,15 @@ pub(super) enum Cmd {
     /// The look that replaced text gets.
     NewFormat,
     Qr,
+    /// Shows the pictures that are in other files, once asked.
+    LinkedPictures,
     Fontwork,
     /// A new diagram, or the chosen one.
     Diagram,
     /// One with the text of the chosen box.
     ToDiagram,
+    /// The next shapes look like the chosen one.
+    UsualShape,
     /// Asks who has to sign: in a new line, or in the chosen one.
     Signature(bool),
     /// Areas with a link of the chosen picture.
@@ -62,6 +74,17 @@ pub(super) enum Cmd {
     Object(super::embedded::Op),
     /// Save what could not be put back in its document.
     ObjectLost,
+    /// Two panes of the same document, or one again.
+    Split,
+    /// The bar between them.
+    Divider,
+    /// The menu with the buttons of the toolbar, and one of them.
+    Buttons,
+    Button(u8),
+    /// The pages to be read, without bars.
+    Reading(reading::ReadOp),
+    /// The document read by the voice of the system.
+    Aloud(aloud::AloudOp),
 }
 /// What another thread leaves ready.
 pub enum Message {
@@ -87,6 +110,11 @@ pub(super) struct State {
     slide_looks: find_format::SlideLooks,
     /// Editing without bars, on the whole screen.
     pub full: bool,
+    pub(super) panes: panes::State,
+    pub(super) buttons: buttons::State,
+    /// How the last document that was read was seen.
+    reads_wide: bool,
+    pub(super) aloud: aloud::State,
     pub files: files::State,
     recent: Option<recents::Panel>,
     pub repeat: repeat::State,
@@ -111,6 +139,8 @@ pub(super) struct State {
     qr: Option<Vec<u8>>,
     /// What is pasted goes as a sheet inside of the document.
     pub(super) as_sheet: bool,
+    /// What is pasted on a slide asks as what, or is pasted as something.
+    pub(super) special: Option<super::impress::paste_special::Special>,
     /// What an object has inside, while it is asked where to save it.
     pub(super) object: Option<embedded::Copy>,
     /// What was saved in objects and could not be put back in their documents.
@@ -144,12 +174,20 @@ impl App {
             Cmd::FindFormat => self.ask_find_format(),
             Cmd::NewFormat => self.ask_new_format(),
             Cmd::Qr => self.ask_qr(),
+            Cmd::LinkedPictures => self.ask_linked_pictures(),
             Cmd::Fontwork => self.ask_fontwork(),
             Cmd::Diagram => self.open_diagram(),
             Cmd::ToDiagram => self.open_to_diagram(),
+            Cmd::UsualShape => self.make_usual_shape(),
             Cmd::Signature(new) => self.ask_signature(new),
             Cmd::Object(o) => return self.embedded_op(o),
             Cmd::ObjectLost => return self.lost_object(),
+            Cmd::Split => self.split_document(),
+            Cmd::Divider => {}
+            Cmd::Reading(o) => self.reading_op(o),
+            Cmd::Aloud(o) => self.aloud_op(o),
+            Cmd::Buttons => self.buttons_menu_at(6., -1.),
+            Cmd::Button(i) => self.toggle_button(i),
         }
         None
     }

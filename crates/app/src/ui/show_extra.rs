@@ -11,17 +11,26 @@ const PREVIEW_PAUSE: Duration = Duration::from_millis(350);
 
 #[derive(Default)]
 pub(in crate::ui) struct ShowExtra {
+    /// Shapes of a slide that make a sound with a click: the slide, its size, and where each is.
+    pub spots: Option<(usize, (f32, f32), Vec<(u32, [f32; 4], String)>)>,
     /// Plays the effects of one slide by themselves, then leaves the show.
     pub preview: bool,
     /// For the window, at the next chance: full screen on or off (off also ends the show).
     pub pending: Option<bool>,
     /// After the last slide, the first one again (until Esc).
     pub looping: bool,
+    /// It is seen in the window, and not on the whole screen.
+    pub window: bool,
     /// Black screen before that.
     pub pause: Duration,
     /// Slides do not go on by their timings.
     pub manual: bool,
     pub rehearsal: Option<Rehearsal>,
+    pub recording: Option<record::Recording>,
+    /// The narration of the slides is not heard.
+    pub silent: bool,
+    /// When the slide in view began, for what was recorded of it.
+    pub began: Option<Instant>,
     /// Nobody changes the slide but with its links; without use for this long, back to the first.
     pub kiosk: Option<Duration>,
     /// A click on the slide does not go on.
@@ -50,7 +59,7 @@ impl ShowExtra {
             return Some(Some(PREVIEW_PAUSE));
         }
         // While rehearsing, the one presenting decides.
-        (self.manual || self.rehearsal.is_some()).then_some(None)
+        (self.manual || self.rehearsal.is_some() || self.recording.is_some()).then_some(None)
     }
     /// Whether the pointer is hidden, `still` for a while or not.
     pub fn hides_pointer(&self, still: bool) -> bool {
@@ -62,6 +71,9 @@ impl ShowExtra {
     }
     /// The rehearsal clock changes every second.
     pub fn next_tick(&self) -> Option<Instant> {
+        if let Some(r) = &self.recording {
+            return r.next_tick();
+        }
         let (_, t) = self.rehearsal.as_ref()?.current?;
         let elapsed = t.elapsed().as_millis() as u64;
         Some(Instant::now() + Duration::from_millis(1000 - elapsed % 1000))
@@ -92,6 +104,8 @@ impl App {
         let hidden_items: Vec<bool> = (0..n).map(|i| v.hidden(i)).collect();
         let Some(p) = self.show.as_mut() else { return };
         p.extra.kiosk = s.kiosk.map(|ms| Duration::from_millis(ms.max(1000).into()));
+        p.extra.window = s.window;
+        p.extra.silent = !s.narration;
         (p.extra.no_click, p.extra.pointer) = (!s.by_click, s.pointer);
         (p.extra.looping, p.extra.manual, p.extra.pause) = (s.looping, !s.use_timings, Duration::from_secs(s.pause.into()));
         if from_here {
@@ -116,6 +130,23 @@ impl App {
                 p.extra.kiosk = None;
                 p.extra.pending = Some(true);
             }
+            // Without effects, what there is to see is how it comes in.
+            let k = self.show.as_ref().and_then(|p| p.order.get(p.i).copied());
+            if k.is_some_and(|k| self.show_steps(k) == 0) {
+                self.come_from_the_one_before();
+            }
+        }
+    }
+    /// The slide in view comes in with its transition, from the one before it as its clicks leave it.
+    fn come_from_the_one_before(&mut self) {
+        let Some(k) = self.show.as_ref().and_then(|p| p.order.get(p.i).copied()).filter(|k| *k > 0) else { return };
+        let t = self.show_view().map(|v| v.transition(k)).unwrap_or_default();
+        if t.kind == Kind::Nothing || t.ms == 0 {
+            return;
+        }
+        let clicks = self.show_steps(k - 1);
+        if let Some(p) = self.show.as_mut() {
+            p.step = Some(Step { a: (k, 0), run: Run::Transition { de: Some((k - 1, clicks)), t: transitions::chosen(t, k), maps: None, morph: None } });
         }
     }
     /// Presents a custom show (or all slides with `None`), from a dialog.
@@ -214,7 +245,7 @@ impl App {
     }
     /// A window order the show decided while painting or from a dialog.
     pub fn show_command(&mut self) -> Option<WindowCommand> {
-        if let Some(o) = self.ask_sound().or_else(|| self.ask_image()).or_else(|| self.ask_form_copy()) {
+        if let Some(o) = self.ask_sound().or_else(|| self.ask_image()).or_else(|| self.ask_film()).or_else(|| self.ask_form_copy()) {
             return Some(o);
         }
         let p = self.show.as_mut()?;
@@ -229,7 +260,7 @@ impl App {
             };
         }
         match p.extra.pending.take()? {
-            true => Some(WindowCommand::Fullscreen(true)),
+            true => Some(self.show_place()),
             false => self.end_show(),
         }
     }

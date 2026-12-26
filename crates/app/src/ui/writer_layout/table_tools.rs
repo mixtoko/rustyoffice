@@ -56,11 +56,35 @@ impl App {
                     self.notify(crate::lang::tr("No hay fórmulas en las tablas"));
                 }
             }
+            Am::TableNumbers => {
+                let on = self.recognizes_numbers() != Some(true);
+                self.edit_word(|e, s| e.recognize_numbers(s, on));
+            }
             Am::TableProps => self.table_props_dialog(),
             Am::TableAutoFormat => self.open_table_look(),
             Am::SplitTable => self.edit_word(|e, s| e.split_table(s)),
             Am::JoinTables => self.edit_word(|e, s| e.join_tables(s)),
             _ => {}
+        }
+    }
+
+    /// Whether the table of the cursor recognizes numbers, if it is in one.
+    pub(in crate::ui) fn recognizes_numbers(&mut self) -> Option<bool> {
+        let Some(View::Word(v)) = self.view() else { return None };
+        let p = v.current_selection()?.1.p;
+        v.with_editor(|e| e.recognizes_numbers(p)).flatten()
+    }
+    /// The number typed in a cell that was left; with `all`, also in the one the cursor is in.
+    pub(in crate::ui) fn number_left(&mut self, all: bool) {
+        let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
+        let Some(now) = v.cursor_pos() else { return };
+        let left = v.editor_mut().and_then(|e| e.left_after_typing(if all { 0 } else { now.p }));
+        if let Some(p) = left {
+            self.edit_word(|e, s| {
+                let s = e.recognize_number(s, p)?;
+                let end = |t: document::edit::TextPos| document::edit::TextPos { i: t.i.min(e.len(t.p)), ..t };
+                Ok((end(s.0), end(s.1)))
+            });
         }
     }
 
@@ -86,7 +110,7 @@ impl App {
             Align::Right => 2,
             _ => 0,
         };
-        let fields = vec![
+        let mut fields = vec![
             ("Ancho (cm o %; vacío: automático)", p.share.map_or_else(|| length(p.width), |k| Value::Text(TextField::new(&share_text(k))))),
             ("Alineación", Value::Choose(align, vec!["Izquierda".into(), "Centrada".into(), "Derecha".into()])),
             ("Sangría desde la izquierda (cm)", length(p.indent)),
@@ -95,8 +119,11 @@ impl App {
             ("Toda la tabla en una página, si cabe", Value::Check(p.whole)),
             ("Junto al párrafo siguiente", Value::Check(p.with_next)),
         ];
+        fields.extend(super::float_table::fields(&p));
         let tab = self.layout_tab();
-        self.open_layout_dialog(Dialog::new("Propiedades de la tabla", Target::TableProps, fields, tab));
+        let mut d = Dialog::new("Propiedades de la tabla", Target::TableProps, fields, tab);
+        d.lines = super::float_table::lines();
+        self.open_layout_dialog(d);
     }
 
     pub(super) fn accept_table_props(&mut self, d: &Dialog) -> Result<(), String> {
@@ -112,7 +139,7 @@ impl App {
         let header = d.text(3).trim().parse::<u32>().ok().filter(|n| *n <= 100 || was.as_ref().is_some_and(|w| w.header == *n)).ok_or_else(|| crate::lang::tr("Las filas de título van de 0 a 100"))?;
         let indent = d.length(2, -20. * CM..=50. * CM)?;
         let align = [Align::Left, Align::Center, Align::Right][d.selected(1).min(2)];
-        let p = TableProps { width, share, align, indent, header, rows_split: d.is_checked(4), whole: d.is_checked(5), with_next: d.is_checked(6) };
+        let p = TableProps { width, share, align, indent, header, rows_split: d.is_checked(4), whole: d.is_checked(5), with_next: d.is_checked(6), float: super::float_table::chosen(d)? };
         self.edit_word(|e, s| e.set_table_props(s, &p));
         Ok(())
     }

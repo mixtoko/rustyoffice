@@ -2,6 +2,7 @@
 //! paper and its margins, and manual page breaks.
 use super::*;
 use super::super::measures;
+use ::spreadsheet::r1c1;
 use ::spreadsheet::pages::{PageLook, PageSize, PaperSetup, MAX_MARGIN, PAPER_SIDES};
 use ooxml::paper::{paper, PAPERS};
 
@@ -102,6 +103,13 @@ impl Print {
     }
 }
 impl Content for Print {
+    fn limits(&self, id: u8) -> Option<(f64, f64)> {
+        Some(match id {
+            SCALE => (10., 400.),
+            WIDTH | HEIGHT | FIRST => (1., 32_767.),
+            _ => return None,
+        })
+    }
     fn title(&self) -> String {
         trf!("Impresión de «{}»", self.name)
     }
@@ -207,7 +215,7 @@ impl Content for Print {
             }
             _ => (None, 1.),
         };
-        let (rows, cols) = (read_rows(d.text(ROWS))?, read_columns(d.text(COLUMNS))?);
+        let (rows, cols) = (read_rows(&form::typed(app, d.text(ROWS)))?, read_columns(&form::typed(app, d.text(COLUMNS)))?);
         let i = self.sheet;
         let look = PageLook { first_page: num(FIRST)?.map(|n| n.round().max(0.) as u32), ..self.look };
         let side = |id: u8, was: f32, range| if measures::kept(d.text(id), was) == Some(was) { Ok(was) } else { measures::between(d.text(id), range) };
@@ -238,8 +246,8 @@ impl App {
         let im = &h.print;
         let mode = if im.fit.is_some() { 2 } else if im.scale != 1. { 1 } else { 0 };
         let (an, al) = im.fit.map_or(("1".into(), String::new()), |(a, b)| ([a, b].map(|n| if n == 0 { String::new() } else { n.to_string() })).into());
-        let rows = v.workbook.print_area(i).1.map_or(String::new(), |(a, b)| format!("{}:{}", a + 1, b + 1));
-        let cols = v.workbook.repeated_columns(i).map_or(String::new(), |(a, b)| format!("{}:{}", ::spreadsheet::letters(a), ::spreadsheet::letters(b)));
+        let rows = v.workbook.print_area(i).1.map_or(String::new(), |(a, b)| r1c1::rows(a, b));
+        let cols = v.workbook.repeated_columns(i).map_or(String::new(), |(a, b)| r1c1::columns(a, b));
         let scale = format!("{}", (im.scale * 100.).round());
         let look = PageLook { gridlines: im.gridlines, headings: im.headings, centered: im.centered, across: im.across, first_page: im.first_page, comments: im.comments, without: im.without };
         let first = im.first_page.map_or(String::new(), |n| n.to_string());

@@ -352,7 +352,7 @@ impl Reader {
                         rows.push(self.table_row(&c, &a, false));
                         i += 1;
                     }
-                    self.out.push(Node::Table(rows, quote));
+                    self.out.push(Node::Table(rows, quote, None));
                     continue;
                 }
             }
@@ -928,7 +928,7 @@ pub(super) fn write(v: &[Node], lost: &mut Lost) -> String {
     while i < v.len() {
         let p = match &v[i] {
             Node::Para(p) => p,
-            Node::Table(t, quote) => {
+            Node::Table(t, quote, _) => {
                 separate(&mut o, *quote, 0);
                 table(&mut o, t, &"> ".repeat(*quote as usize), lost);
                 before = None;

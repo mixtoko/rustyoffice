@@ -290,8 +290,8 @@ RATE|núm_períodos;pagamento;va;[vf];[tipo];[estimación]|Taxa de xuro por per�
 NPV|taxa;valor1;[valor2];…|Valor actual neto dunha serie de pagamentos periódicos.
 IRR|valores;[estimación]|Taxa interna de retorno.
 MIRR|valores;taxa_financiamento;taxa_reinvestimento|Taxa interna de retorno modificada.
-XNPV|taxa;valores;datas|Valor actual neto de pagamentos en datas calquera.
-XIRR|valores;datas;[estimación]|Taxa interna de retorno de pagamentos en datas calquera.
+XNPV|taxa;valores;datas|Valor actual neto de pagamentos en calquera data.
+XIRR|valores;datas;[estimación]|Taxa interna de retorno de pagamentos en calquera data.
 EFFECT|taxa_nominal;períodos_por_ano|Taxa de xuro anual efectiva.
 NOMINAL|taxa_efectiva;períodos_por_ano|Taxa de xuro anual nominal.
 PDURATION|taxa;va;vf|Períodos necesarios para acadar un valor.
@@ -418,7 +418,7 @@ MIDB|texto;núm_inicial;núm_bytes|Como MEDIO, contando os caracteres asiáticos
 LENB|texto|Como LONX, contando os caracteres asiáticos como dous.
 REPLACEB|texto_orixinal;núm_inicial;núm_bytes;texto_novo|Como SUBSTITUÍR, contando os caracteres asiáticos como dous.
 REGEX|texto;expresión;[substitución];[opcións_ou_aparición]|Busca ou substitúe cunha expresión regular.
-REGEXTEST|texto;patrón;[maiúsculas_minúsculas]|Se o texto contén unha expresión regular.
+REGEXTEST|texto;patrón;[maiúsculas_minúsculas]|Se algo do texto coincide cunha expresión regular.
 REGEXEXTRACT|texto;patrón;[modo_resultado];[maiúsculas_minúsculas]|O que coincide cunha expresión regular.
 REGEXREPLACE|texto;patrón;substitución;[aparición];[maiúsculas_minúsculas]|Substitúe o que coincide cunha expresión regular.
 ROT13|texto|Move cada letra trece posicións.

@@ -179,6 +179,28 @@ fn text_with_format_and_bullets() {
     assert!(o.iter().any(|o| matches!(o, Command::Text { .. })));
 }
 
+/// The template has its bullets in Arial: the numbers go in the letters of the text.
+#[test]
+fn numbers_are_in_the_letters_of_the_text() {
+    let mut e = Editor::blank();
+    let (f, c) = subtitle(&mut e, 0);
+    e.write(0, f, c, P0, P0, "uno", &[]).unwrap();
+    let faces = |e: &mut Editor| {
+        let p = e.page(0, &mut Fonts::default()).unwrap();
+        let face = |s: &str| p.texts.iter().find(|t| t.shape.text.trim() == s).map(|t| t.shape.faces[0].family.clone());
+        (face("1."), face("uno"))
+    };
+    e.paragraphs(0, f, c, 0, 0, ParaFormat::Number("arabicPeriod", 1), &[(0, 0)]).unwrap();
+    let (n, t) = faces(&mut e);
+    assert!(n.is_some() && n == t, "{n:?} {t:?}");
+    let s = part(&e.bytes().unwrap(), "ppt/slides/slide1.xml");
+    assert!(s.contains("<a:buFontTx/><a:buAutoNum"), "{s}");
+    // Back to a bullet, only its own font is left.
+    e.paragraphs(0, f, c, 0, 0, ParaFormat::Bullet(1), &[(0, 0)]).unwrap();
+    let s = part(&e.bytes().unwrap(), "ppt/slides/slide1.xml");
+    assert!(!s.contains("buFontTx") && s.contains("<a:buFont typeface=\"Arial\"/><a:buChar"), "{s}");
+}
+
 /// Copied letters keep their format, level, bullets and links, on another slide too.
 #[test]
 fn copied_text_goes_with_its_format() {
@@ -198,7 +220,7 @@ fn copied_text_goes_with_its_format() {
     e.duplicate(0).unwrap();
     let r = e.insert_text_box(1, [100., 300., 300., 80.]).unwrap();
     let (c2, _) = e.write(1, r, 0, P0, P0, "AB", &[]).unwrap();
-    let (c2, end) = e.paste_text(1, r, c2, at(0, 1), at(0, 1), &clip).unwrap();
+    let (c2, end) = e.paste_text(1, r, c2, at(0, 1), at(0, 1), &clip, false).unwrap();
     assert_eq!((e.lines_of(1, c2).unwrap(), end), (vec!["Ando".to_string(), "segunda".into(), "tercB".into()], at(2, 4)));
     assert_eq!(e.link_range(1, c2, at(2, 2)).map(|l| (l.0, l.1, l.2)), Some((crate::ClickAction::Web("https://example.org/a".into()), at(2, 0), at(2, 4))));
     let bytes = e.bytes().unwrap();
@@ -210,7 +232,7 @@ fn copied_text_goes_with_its_format() {
     assert_eq!(part(&bytes, "ppt/slides/slide1.xml"), before, "copying changes nothing");
     // Over a whole text, as when it is cut and pasted back.
     let all = e.copy_text(0, c, P0, at(2, 7)).unwrap();
-    let (c, end) = e.paste_text(0, f, c, P0, at(2, 7), &all).unwrap();
+    let (c, end) = e.paste_text(0, f, c, P0, at(2, 7), &all, false).unwrap();
     assert_eq!(end, at(2, 7));
     assert_eq!(e.copy_text(0, c, P0, at(2, 7)).unwrap().text, all.text);
     let again = part(&e.bytes().unwrap(), "ppt/slides/slide1.xml");

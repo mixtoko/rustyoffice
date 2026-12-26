@@ -51,6 +51,10 @@ impl Sound {
     pub fn of(name: Option<String>) -> Sound {
         name.map_or(Sound::None, |n| Sound::Kept(if n.is_empty() { "WAV".into() } else { n }))
     }
+    /// Whether there is one now.
+    pub fn is_some(&self) -> bool {
+        matches!(self, Sound::Kept(_) | Sound::New(..))
+    }
     /// The row with its name and buttons.
     pub fn row(&self) -> Vec<Control> {
         let name = match self {
@@ -107,10 +111,16 @@ impl Sound {
 impl App {
     /// The sound chooser a dialog asked for, once.
     pub(in crate::ui) fn ask_sound(&mut self) -> Option<WindowCommand> {
+        if let Some(c) = self.area_picture_asked() {
+            return Some(c);
+        }
         let p = self.tabs.get_mut(self.current)?;
         let View::Slides(v) = &mut p.view else { return None };
         if std::mem::take(&mut v.extra.link_file) {
             return Some(WindowCommand::Files(p.id, FilesFor::Link));
+        }
+        if std::mem::take(&mut v.extra.art_folder) {
+            return Some(WindowCommand::Files(p.id, FilesFor::Gallery));
         }
         if v.extra.fill_ask == Some(true) {
             v.extra.fill_ask = Some(false);
@@ -159,6 +169,9 @@ impl EffectOptions {
     }
 }
 impl Content for EffectOptions {
+    fn follows_theme(&self) -> bool {
+        false
+    }
     fn title(&self) -> String {
         "Opciones del efecto".into()
     }

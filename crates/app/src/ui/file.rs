@@ -16,7 +16,7 @@ pub enum After {
     CloseAll,
 }
 /// Answer to a file chosen to save to that another program has open.
-const OVER: Action = Action::Shared(super::shared::Cmd::File(super::shared::files::Op::SaveOver));
+pub(super) const OVER: Action = Action::Shared(super::shared::Cmd::File(super::shared::files::Op::SaveOver));
 
 pub(super) struct Prompt {
     /// Tab the question is about.
@@ -28,7 +28,16 @@ pub(super) struct Prompt {
 
 /// Suggested name and folder for the save dialog.
 pub(super) fn suggestion(p: &Tab) -> (String, Option<PathBuf>) {
-    suggested(p, crate::settings::opendocument())
+    suggested(p, opendocument(p))
+}
+/// Whether one like this that is new is saved in the formats of OpenDocument.
+fn opendocument(p: &Tab) -> bool {
+    use crate::settings::NewOf;
+    crate::settings::opendocument(match p.view {
+        View::Sheet(_) => NewOf::Sheets,
+        View::Slides(_) => NewOf::Slides,
+        _ => NewOf::Text,
+    })
 }
 pub(super) fn suggested(p: &Tab, opendocument: bool) -> (String, Option<PathBuf>) {
     let dir = p.path.parent().filter(|d| d.is_absolute() && !crate::embedded::is_child(&p.path)).map(Path::to_path_buf);
@@ -139,6 +148,7 @@ impl App {
             editor: None,
             cell: None,
             pdf: false,
+            filming: None,
             printing: false,
             filling: Default::default(),
             props: None,
@@ -146,6 +156,7 @@ impl App {
             modify: Default::default(),
             told: Told::default(),
             csv: None,
+            part_of: None,
             saving: None,
         });
         self.choose(self.tabs.len() - 1);
@@ -192,6 +203,7 @@ impl App {
         self.make(a)
     }
     pub(super) fn save(&mut self, following: After) -> Option<WindowCommand> {
+        self.number_left(true);
         self.finish_saving();
         if !self.confirm_cell(0, 0) {
             return None;
@@ -399,6 +411,9 @@ impl App {
     /// The name chosen gets an extension, and there is a file with it, which nobody has been asked about: asks. `true`: asked.
     fn asks_replaced(&mut self, id: u64, purpose: SavePurpose, asked: &Path) -> bool {
         use SavePurpose::*;
+        if let Some(there) = self.asks_numbered(id, purpose, asked) {
+            return there;
+        }
         let Some(p) = self.tabs.iter().find(|p| p.id == id) else { return false };
         let path = match purpose {
             Plain if self.wants_pdf && !asked.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) => {
@@ -407,6 +422,8 @@ impl App {
                 PathBuf::from(n)
             }
             Plain | SetPassword | RemovePassword | Unrestrict | Again | Copy | Lighter => named(p, asked),
+            Film => Self::film_name(p, asked),
+            Export(ext) => super::password::exported(asked, ext),
             _ => return false,
         };
         if path == asked || !path.exists() {
@@ -546,6 +563,11 @@ impl App {
     }
     pub(super) fn write_to(&mut self, path: PathBuf) -> Option<WindowCommand> {
         self.finish_saving();
+        if self.tabs.get(self.current).and_then(|p| p.part_of.as_ref()).is_some_and(|whole| super::paper::same_file(whole, &path)) {
+            self.following = After::Nothing;
+            self.notify("No se ha guardado: ese archivo tiene más filas de las que caben en una hoja, y se perderían. Elige otro nombre");
+            return None;
+        }
         let ready = self.shared.files.rtf.take();
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         if self.signing_holds(&path) {
@@ -663,6 +685,10 @@ impl App {
                 View::Slides(v) => v.bytes_to_save()?,
                 _ => return Err("no hay nada que guardar".into()),
             };
+            let styled = match &mut p.view {
+                View::Slides(v) => v.editor.as_mut().is_some_and(|e| if e.changed_object_styles() { e.has_object_styles() } else { path != p.path && e.uses_object_styles() }),
+                _ => false,
+            };
             let ooxml = match lighter.take() {
                 Some(l) => l.of(ooxml)?,
                 None => ooxml,
@@ -674,6 +700,12 @@ impl App {
             };
             if left_out {
                 lost.push(::spreadsheet::changes::LEFT_OUT.into());
+            }
+            if matches!(&p.editor, Some(e) if e.cameras_behind()()) {
+                lost.push(::spreadsheet::cameras::BEHIND.into());
+            }
+            if styled && odf::kind(&b).is_none() {
+                lost.push(::presentation::edit::STYLES_UNSEEN.into());
             }
             let b = match &version {
                 Some(c) if odf::kind(&b).is_some() => odf::versions::change(&b, c)?,
@@ -821,6 +853,9 @@ impl App {
     }
     /// Closes the tab, asking first if it has changes.
     pub(super) fn request_close(&mut self, i: usize) {
+        if self.show.as_ref().is_some_and(|s| self.tabs.get(i).is_some_and(|p| p.id == s.tab_id())) {
+            self.keep_recorded();
+        }
         self.leave_in_place();
         self.finish_saving();
         self.dropped = None;
@@ -854,10 +889,14 @@ impl App {
     }
     /// Anything to ask about before quitting.
     pub fn unsaved(&self) -> bool {
-        self.any_printing() || self.tabs.iter().any(|p| p.is_open() || p.is_modified() || self.unaccepted(p.id).is_some() || self.written_in_place(p.id).is_some())
+        self.has_recorded() || self.any_printing() || self.tabs.iter().any(|p| p.is_open() || p.is_modified() || self.unaccepted(p.id).is_some() || self.written_in_place(p.id).is_some())
     }
     /// Quits if nothing is left unsaved or half printed here; if something is, shows it and asks.
     pub fn quit(&mut self) -> Option<WindowCommand> {
+        // The show may have ended with a question about what was drawn on it.
+        if self.keep_recorded() && self.prompt.is_some() {
+            return None;
+        }
         self.leave_in_place();
         self.leave(After::Quit)
     }
@@ -907,9 +946,10 @@ impl App {
     }
     /// The same for what only reads it (saving a copy): also if it was opened read-only.
     pub(super) fn load_editing(&mut self) -> bool {
+        let apart = self.tabs.get(self.current).is_some_and(|p| self.is_apart(p.id));
         let Some(p) = self.tabs.get_mut(self.current) else { return false };
         if p.is_loading {
-            p.note = Some("Espera a que termine de leerse para editar".into());
+            p.note = Some(if apart { "Espera a que termine lo que se está haciendo con esta hoja" } else { "Espera a que termine de leerse para editar" }.into());
             return false;
         }
         match &p.view {
@@ -1059,7 +1099,7 @@ fn named(p: &Tab, asked: &Path) -> PathBuf {
         return asked.to_path_buf();
     }
     let legacy = custom == "rtf" || crate::formats::read_only(Path::new(&format!("x.{custom}")));
-    let first = || match crate::settings::opendocument().then(|| crate::formats::odf_of(valid[0])) {
+    let first = || match opendocument(p).then(|| crate::formats::odf_of(valid[0])) {
         Some(Some(e)) if custom.is_empty() => e,
         _ => valid[0],
     };

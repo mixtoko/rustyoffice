@@ -81,12 +81,48 @@ impl Frame {
         self.v.0 == RelativeTo::Text
     }
 }
-/// A `w:framePr` that is not a drop cap.
-pub fn frame(x: &Node) -> Option<Frame> {
-    if !matches!(x.attr("dropCap"), None | Some("none")) {
-        return None;
+/// The place of a table with text around it (`w:tblpPr`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TableFloat {
+    pub h: (RelativeTo, Place),
+    pub v: (RelativeTo, Place),
+    /// Top, right, bottom, left.
+    pub distance: [f32; 4],
+    /// It may be over another one.
+    pub overlap: bool,
+}
+impl TableFloat {
+    /// How a web page has it, which only knows of two sides: not in the middle. `wide`: the table.
+    pub(crate) fn side(&self, wide: f32) -> Option<crate::html::HtmlFloat> {
+        // The middle of the paper or of its text, in what most of them measure.
+        let middle = if self.h.0 == RelativeTo::Page { 297. } else { 225. };
+        let right = match self.h.1 {
+            Place::Aligned(k) if k == 0.5 => return None,
+            Place::Aligned(k) => k > 0.5,
+            Place::Offset(x) => x + wide / 2. > middle,
+        };
+        Some(crate::html::HtmlFloat { right, distance: self.distance, width: (wide > 0.).then_some((wide, false)) })
     }
-    let size = |k: &str| twips(x, k).filter(|v| v.is_finite()).map(|v| v.clamp(-4000., 4000.));
+    pub(crate) fn css(&self, wide: f32) -> String {
+        self.side(wide).map_or("margin-left:auto;margin-right:auto".into(), |f| f.css())
+    }
+}
+/// What a `w:tblPr` says of it. `shift`: what the table goes further left, for the margin of its cells.
+pub fn table_float(p: &Node, shift: f32) -> Option<TableFloat> {
+    let x = p.child("tblpPr")?;
+    let size = |k: &str| twips(x, k).filter(|v| v.is_finite()).map_or(0., |v| v.clamp(-4000., 4000.));
+    let (h, v) = place(x, ["horzAnchor", "vertAnchor", "tblpXSpec", "tblpYSpec"], (size("tblpX") - shift, size("tblpY")));
+    Some(TableFloat {
+        h,
+        v,
+        distance: ["topFromText", "rightFromText", "bottomFromText", "leftFromText"].map(|k| size(k).clamp(0., 200.)),
+        overlap: p.child("tblOverlap").and_then(|o| o.attr("val")) != Some("never"),
+    })
+}
+/// Where a frame or a table goes: the names of what it is against and of what it is aligned with,
+/// across and down, and the distances if it is not aligned.
+#[allow(clippy::type_complexity)]
+fn place(x: &Node, [across, down, left, top]: [&str; 4], (dx, dy): (f32, f32)) -> ((RelativeTo, Place), (RelativeTo, Place)) {
     // Without saying it, the column and the margin.
     let against = |k: &str, or: RelativeTo| match x.attr(k) {
         Some("page") => RelativeTo::Page,
@@ -100,11 +136,19 @@ pub fn frame(x: &Node) -> Option<Frame> {
         "right" | "outside" | "bottom" => Some(Place::Aligned(1.)),
         _ => None,
     };
-    let inline = x.attr("yAlign") == Some("inline");
-    let h = (against("hAnchor", RelativeTo::Text), aligned("xAlign").unwrap_or(Place::Offset(size("x").unwrap_or(0.))));
-    let v = (if inline { RelativeTo::Text } else { against("vAnchor", RelativeTo::Margin) }, aligned("yAlign").unwrap_or(Place::Offset(if inline { 0. } else { size("y").unwrap_or(0.) })));
+    let inline = x.attr(top) == Some("inline");
+    let h = (against(across, RelativeTo::Text), aligned(left).unwrap_or(Place::Offset(dx)));
+    let v = (if inline { RelativeTo::Text } else { against(down, RelativeTo::Margin) }, aligned(top).unwrap_or(Place::Offset(if inline { 0. } else { dy })));
     // A paragraph has no height to be aligned in.
-    let v = if v.0 == RelativeTo::Text && matches!(v.1, Place::Aligned(_)) { (v.0, Place::Offset(0.)) } else { v };
+    (h, if v.0 == RelativeTo::Text && matches!(v.1, Place::Aligned(_)) { (v.0, Place::Offset(0.)) } else { v })
+}
+/// A `w:framePr` that is not a drop cap.
+pub fn frame(x: &Node) -> Option<Frame> {
+    if !matches!(x.attr("dropCap"), None | Some("none")) {
+        return None;
+    }
+    let size = |k: &str| twips(x, k).filter(|v| v.is_finite()).map(|v| v.clamp(-4000., 4000.));
+    let (h, v) = place(x, ["hAnchor", "vAnchor", "xAlign", "yAlign"], (size("x").unwrap_or(0.), size("y").unwrap_or(0.)));
     Some(Frame {
         h,
         v,
@@ -166,6 +210,13 @@ impl Default for LineNumbers {
     fn default() -> LineNumbers {
         LineNumbers { count_by: 1, start: 1, distance: 0., restart: LineRestart::Page }
     }
+}
+
+/// The height of the grid of `w:docGrid`, if lines follow it: Word writes its height always.
+pub fn grid(n: &Node) -> f32 {
+    let on = matches!(n.attr("type"), Some("lines" | "linesAndChars" | "snapToChars"));
+    let v = n.num::<f32>("linePitch").unwrap_or(0.) / 20.;
+    if on && (1. ..=1584.).contains(&v) { v } else { 0. }
 }
 
 /// `w:lnNumType`. Without `countBy`, Word shows no numbers.

@@ -13,6 +13,7 @@ mod sound;
 mod image_map;
 pub mod repack;
 pub mod text;
+mod theme_color;
 pub mod vector;
 pub mod versions;
 

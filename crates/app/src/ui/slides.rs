@@ -5,6 +5,7 @@ use super::console::Console;
 use super::impress::{Map, Op, SlidesView};
 use super::*;
 use presentation::anim::play::Timeline;
+use presentation::edit::Editor;
 use presentation::animation::{self, Animation, Steps};
 use presentation::transition::{Direction, Kind, Transition};
 use std::collections::{HashMap, HashSet};
@@ -14,22 +15,32 @@ use std::time::{Duration, Instant};
 mod effects;
 #[path = "show_play.rs"]
 mod play;
+#[path = "show_glance.rs"]
+pub(super) mod glance;
 #[path = "show_sound.rs"]
 pub(crate) mod sound;
 #[path = "show_media.rs"]
 mod media;
 #[path = "show_film.rs"]
-mod film;
+pub(super) mod film;
 #[path = "show_triggers.rs"]
 mod triggers;
 #[path = "show_extra.rs"]
 mod extra;
+#[path = "show_record.rs"]
+mod record;
 #[path = "show_ink.rs"]
 pub(super) mod ink;
+#[path = "show_window.rs"]
+mod window;
+#[path = "show_export.rs"]
+pub(super) mod export;
 #[path = "show_ask.rs"]
 mod ask;
 #[path = "transitions.rs"]
 mod transitions;
+#[path = "show_morph.rs"]
+mod morph;
 #[cfg(test)]
 pub(super) use transitions::frame;
 #[cfg(test)]
@@ -59,6 +70,8 @@ pub(super) enum ShowCmd {
     Blank,
     Laser,
     Console,
+    /// From the window to the whole screen, or back.
+    Place,
     /// Swap the screens of the show and the console.
     Change,
     Finish,
@@ -163,6 +176,37 @@ struct Anim {
     /// Those, and the ones that are seen only because they play now.
     hideable: HashSet<u32>,
 }
+impl Anim {
+    /// What moves on slide `k`, or what may be hidden there; `None` if nothing does. `clips` are its
+    /// sounds and videos, and `films` those that play.
+    fn of(e: &mut Editor, k: usize, clips: &[u32], fired: &[(u32, usize)], films: Option<&film::Films>, f: &mut Fonts) -> Option<Anim> {
+        let mut steps = e.effects(k);
+        let triggers = e.triggers(k);
+        let hideable = media::hidden(e, clips, k, &triggers);
+        if steps.is_empty() && triggers.is_empty() && hideable.is_empty() && films.is_none_or(|f| f.on(k).is_empty()) {
+            return None;
+        }
+        let (page, shapes) = e.draw_every(k, f).ok()?;
+        // Of the shapes inside groups, only those that do something, and the clips, that may play.
+        let acts: HashSet<u32> = clips.iter().copied().chain(steps.iter().flatten().map(|a| a.id).chain(triggers.iter().flat_map(|(t, v)| v.iter().flatten().map(|a| a.id).chain([*t])))).collect();
+        let parents: HashMap<u32, u32> = shapes.iter().filter_map(|f| Some((f.id, f.within?))).collect();
+        let shapes: Vec<_> = shapes.into_iter().filter(|f| f.within.is_none() || acts.contains(&f.id)).collect();
+        let kept: HashSet<u32> = shapes.iter().map(|f| f.id).collect();
+        let within = shapes.iter().filter(|f| f.within.is_some()).filter_map(|f| Some((f.id, std::iter::successors(f.within, |g| parents.get(g).copied()).find(|g| kept.contains(g))?))).collect();
+        let mut ranges: HashMap<Part, ((usize, usize), [f32; 4])> = shapes.iter().map(|f| ((f.id, None), (f.commands, f.bbox))).collect();
+        ranges.extend(shapes.iter().flat_map(|f| f.paragraphs.iter().map(|p| ((f.id, Some(p.0)), (p.1, p.2)))));
+        let mut trig = vec![];
+        for (t, clicks) in triggers {
+            trig.extend(std::iter::repeat_n(t, clicks.len()));
+            steps.extend(clicks);
+        }
+        let timelines = e.timelines(k, f).into_iter().map(|(n, t)| (n, Arc::new(t))).collect();
+        let hidden = hideable.iter().copied().filter(|c| !films.is_some_and(|f| f.unhides(k, *c))).collect();
+        let mut a = Anim { k, page, ranges, within, steps, trig, triggers: HashSet::new(), fired: fired.len(), timelines, hidden, hideable };
+        triggers::replay(&mut a, fired);
+        Some(a)
+    }
+}
 /// Something in progress.
 struct Step {
     a: (usize, usize),
@@ -170,8 +214,8 @@ struct Step {
 }
 enum Run {
     /// From (slide, clicks shown; `None` is black) to the step's slide. Both images and the start
-    /// time are made on the first paint.
-    Transition { de: Option<(usize, usize)>, t: Transition, maps: Option<(Map, Map, Instant)> },
+    /// time are made on the first paint. With `morph`, that is what is drawn, and they are empty.
+    Transition { de: Option<(usize, usize)>, t: Transition, maps: Option<(Map, Map, Instant)>, morph: Option<Box<presentation::morph::Morph>> },
     /// The effects of a click, and its scene, made on the first paint.
     Effects { plays: Vec<play::Playing>, scene: Option<Box<play::Scene>> },
 }
@@ -180,7 +224,7 @@ impl SlideShow {
     /// The slide in view is another one, or the same from its beginning. What starts by itself does so, unless
     /// one goes `back` to it, that could not leave it then.
     fn arrive(&mut self, back: bool) {
-        (self.arrival, self.auto_hecho, self.frame) = (None, back, None);
+        (self.arrival, self.auto_hecho, self.frame, self.extra.began) = (None, back, None, None);
         self.media.leave();
     }
     /// Something has to end before the show can go on by itself. An effect that lasts until the
@@ -226,9 +270,9 @@ impl App {
         None
     }
     pub(super) fn paint_notes(&mut self, _o: &mut [Command], _t: &Theme) {}
-    /// There is a transition halfway in this window: painting has to go on.
+    /// There is a transition halfway in this window, or an effect in its slide: painting has to go on.
     pub(super) fn animating(&self) -> bool {
-        self.show.as_ref().is_some_and(|p| p.step.is_some() && p.screen.is_none() && !p.with_console())
+        self.glance.is_some() || self.show.as_ref().is_some_and(|p| p.step.is_some() && p.screen.is_none() && !p.with_console())
     }
     /// The same, for the show's own window on another screen.
     pub(super) fn separate_animating(&self) -> bool {
@@ -236,6 +280,7 @@ impl App {
     }
     /// Starts from the first one or from the one in view.
     pub(super) fn present(&mut self, from_here: bool) -> Option<WindowCommand> {
+        self.keep_recorded();
         // Animations need the slide trees; without them the show still runs.
         if self.is_presentation() {
             let _ = self.load_slides();
@@ -288,11 +333,12 @@ impl App {
         if let Some(k) = self.show.as_ref().and_then(|p| p.order.get(p.i).copied()) {
             self.transition_sound(k);
         }
-        Some(WindowCommand::Fullscreen(true))
+        Some(self.show_place())
     }
     pub(super) fn end_show(&mut self) -> Option<WindowCommand> {
         let mut p = self.show.take()?;
         self.finish_rehearsal(&p);
+        self.finish_recording(&mut p);
         let strokes = p.extra.ink.take();
         let i = *p.order.get(p.i.min(p.order.len() - 1))?;
         if let Some(View::Slides(v)) = self.tabs.iter_mut().find(|x| x.id == p.tab).map(|p| &mut p.view) {
@@ -306,6 +352,7 @@ impl App {
     }
     /// The program ends in the middle of a show: what it took out of its document goes with it.
     pub fn forget_show(&mut self) {
+        self.keep_recorded();
         self.show = None;
     }
     pub(super) fn show_view(&mut self) -> Option<&mut SlidesView> {
@@ -321,40 +368,12 @@ impl App {
         if let Some(a) = self.show.as_ref().and_then(|p| p.anim.as_ref()).filter(|a| a.k == k && a.fired == fired.len()) {
             return a.main();
         }
-        let id = match self.show.as_ref() {
-            Some(p) => p.tab,
-            None => return 0,
-        };
-        let filmed = self.show.as_ref().is_some_and(|p| !p.films.on(k).is_empty());
+        let Some(id) = self.show.as_ref().map(|p| p.tab) else { return 0 };
         let f = &mut self.fonts;
         let Some(View::Slides(v)) = self.tabs.iter_mut().find(|x| x.id == id).map(|p| &mut p.view) else { return 0 };
+        let clips: Vec<u32> = v.clips(k).iter().map(|c| c.shape).collect();
         let Some(e) = v.editor.as_mut() else { return 0 };
-        let mut steps = e.effects(k);
-        let triggers = e.triggers(k);
-        let hideable = media::hidden(v, k, &triggers);
-        if steps.is_empty() && triggers.is_empty() && hideable.is_empty() && !filmed {
-            return 0;
-        }
-        let Some(e) = v.editor.as_mut() else { return 0 };
-        let Ok((page, shapes)) = e.draw_every(k, f) else { return 0 };
-        // Of the shapes inside groups, only those that do something.
-        let acts: HashSet<u32> = steps.iter().flatten().map(|a| a.id).chain(triggers.iter().flat_map(|(t, v)| v.iter().flatten().map(|a| a.id).chain([*t]))).collect();
-        let parents: HashMap<u32, u32> = shapes.iter().filter_map(|f| Some((f.id, f.within?))).collect();
-        let shapes: Vec<_> = shapes.into_iter().filter(|f| f.within.is_none() || acts.contains(&f.id)).collect();
-        let kept: HashSet<u32> = shapes.iter().map(|f| f.id).collect();
-        let within = shapes.iter().filter(|f| f.within.is_some()).filter_map(|f| Some((f.id, std::iter::successors(f.within, |g| parents.get(g).copied()).find(|g| kept.contains(g))?))).collect();
-        let mut ranges: HashMap<Part, ((usize, usize), [f32; 4])> = shapes.iter().map(|f| ((f.id, None), (f.commands, f.bbox))).collect();
-        ranges.extend(shapes.iter().flat_map(|f| f.paragraphs.iter().map(|p| ((f.id, Some(p.0)), (p.1, p.2)))));
-        let mut trig = vec![];
-        for (t, clicks) in triggers {
-            trig.extend(std::iter::repeat_n(t, clicks.len()));
-            steps.extend(clicks);
-        }
-        let timelines = e.timelines(k, f).into_iter().map(|(n, t)| (n, Arc::new(t))).collect();
-        let films = self.show.as_ref().map(|p| &p.films);
-        let hidden = hideable.iter().copied().filter(|c| !films.is_some_and(|f| f.unhides(k, *c))).collect();
-        let mut a = Anim { k, page, ranges, within, steps, trig, triggers: HashSet::new(), fired: fired.len(), timelines, hidden, hideable };
-        triggers::replay(&mut a, &fired);
+        let Some(a) = Anim::of(e, k, &clips, &fired, self.show.as_ref().map(|p| &p.films), f) else { return 0 };
         let n = a.main();
         if let Some(p) = self.show.as_mut() {
             p.anim = Some(a);
@@ -363,6 +382,10 @@ impl App {
     }
     pub(super) fn move_show(&mut self, d: i32) -> Option<WindowCommand> {
         let p = self.show.as_mut()?;
+        // What is being recorded only goes on.
+        if d < 0 && p.extra.recording.as_ref().is_some_and(|r| r.runs()) {
+            return None;
+        }
         p.menu = None;
         p.number.clear();
         // A black or white screen goes away first, on the same slide.
@@ -373,6 +396,9 @@ impl App {
         let current = p.order.get(i).copied();
         if let Some(k) = current {
             let n = self.show_steps(k);
+            if d > 0 && click < n {
+                self.record_click(k, click);
+            }
             let p = self.show.as_mut()?;
             if d > 0 && click < n {
                 // Next effect on the same slide.
@@ -430,7 +456,7 @@ impl App {
         p.step = match p.order.get(a) {
             Some(&k) => t.filter(|t| t.kind != Kind::Nothing && t.ms > 0).map(|t| {
                 let seed = p.moved_at.elapsed().subsec_micros() as usize + a;
-                Step { a: (k, 0), run: Run::Transition { de, t: transitions::chosen(t, seed), maps: None } }
+                Step { a: (k, 0), run: Run::Transition { de, t: transitions::chosen(t, seed), maps: None, morph: None } }
             }),
             None => None,
         };
@@ -489,6 +515,8 @@ impl App {
             ShowCmd::Next => return self.move_show(1),
             ShowCmd::Previous => return self.move_show(-1),
             ShowCmd::GoTo(n) => self.go_to_show_slide(n as usize),
+            // They would not be seen again when it is played, and the console has no bar.
+            ShowCmd::Black | ShowCmd::Blank | ShowCmd::Console if p.extra.recording.is_some() => {}
             ShowCmd::Black | ShowCmd::Blank => {
                 let c = if m == ShowCmd::Black { 0 } else { 0xFFFFFF };
                 p.screen = if p.screen == Some(c) { None } else { Some(c) };
@@ -503,6 +531,7 @@ impl App {
                     p.console.visible = !p.console.visible;
                 }
             }
+            ShowCmd::Place => return self.swap_show_place(),
             ShowCmd::Change => p.change = true,
             ShowCmd::Finish => return self.end_show(),
             ShowCmd::Pause => p.console.pause(),
@@ -529,6 +558,11 @@ impl App {
         if p.extra.kiosk.is_some() {
             p.extra.used = Some(Instant::now());
             return if k == Key::Esc { self.end_show() } else { None };
+        }
+        if !m.ctrl && !m.alt && p.extra.recording.is_some() {
+            if let Some(o) = self.record_key(k) {
+                return o;
+            }
         }
         if m.alt && self.film_key(k) {
             return None;
@@ -563,6 +597,7 @@ impl App {
             Key::Char('w' | ',') => return self.show_cmd(ShowCmd::Blank),
             Key::Char('l') => return self.show_cmd(ShowCmd::Laser),
             Key::Char('c') => return self.show_cmd(ShowCmd::Console),
+            Key::F11 => return self.show_cmd(ShowCmd::Place),
             Key::Right | Key::Down | Key::PageDown | Key::Enter | Key::Char(' ' | 'n') => return self.move_show(1),
             Key::Left | Key::Up | Key::PageUp | Key::Backspace | Key::Char('p') => return self.move_show(-1),
             Key::Home => self.go_to_show_slide(0),
@@ -590,6 +625,9 @@ impl App {
                 }
             }
             return m.and_then(|m| self.show_cmd(m));
+        }
+        if let Some(o) = self.record_press(x, y) {
+            return o;
         }
         if self.ink_press(x, y, false) {
             return None;
@@ -645,7 +683,10 @@ impl App {
         // The wheel does not exit.
         let end = self.show.as_ref().is_some_and(|p| p.at_end());
         if dy < 0. || !end {
-            self.move_show(dy.signum() as i32);
+            let n = self.wheel.turn(("show", 0), dy);
+            if n != 0 {
+                self.move_show(n);
+            }
         }
     }
     /// The pointer should be hidden over the show.
@@ -721,6 +762,7 @@ impl App {
     /// Slides with a timing go on by themselves: after it, the next step (effect or slide).
     fn auto_advance(&mut self) {
         self.rehearsal_tick();
+        self.recording_tick();
         self.media_tick();
         let Some(p) = self.show.as_ref() else { return };
         let (pos, k) = ((p.i, p.click), p.order.get(p.i).copied());
@@ -728,7 +770,7 @@ impl App {
         if let Some(k) = k.filter(|_| pos.1 == 0 && !p.busy() && !p.auto_hecho) {
             self.show_steps(k);
             let p = self.show.as_mut().expect("show");
-            p.auto_hecho = true;
+            (p.auto_hecho, p.extra.began) = (true, Some(Instant::now()));
             if p.anim.as_ref().filter(|a| a.k == k).and_then(|a| a.steps.first()?.first()).is_some_and(|x| x.start != animation::Start::Click) {
                 self.move_show(1);
                 return;
@@ -740,10 +782,11 @@ impl App {
             let d = match p.extra.wait() {
                 _ if pause.is_some() => pause,
                 Some(d) => d,
-                None => k.and_then(|k| self.show_view()?.editor.as_mut()?.advance(k)).map(|ms| Duration::from_millis(ms as u64)),
+                None => k.and_then(|k| self.recorded_wait(k, pos.1)),
             };
             if let Some(p) = self.show.as_mut() {
                 p.arrival = Some((pos, Instant::now(), d));
+                p.extra.began.get_or_insert_with(Instant::now);
             }
             return;
         }
@@ -827,19 +870,29 @@ impl App {
         let Some(Step { a, run }) = self.show.as_ref().and_then(|p| p.step.as_ref()) else { return false };
         let a = *a;
         let ready = match run {
-            Run::Transition { maps: Some(_), .. } => return true,
+            Run::Transition { maps: Some(m), .. } if !window::resized(&m.0, w, h) => return true,
             // A video that has begun or ended since then has its own place in it.
-            Run::Effects { scene: Some(s), .. } if s.films == self.films_on(a.0) => return true,
-            Run::Transition { de, .. } => {
-                let de = *de;
-                let m0 = match de {
-                    Some((k, c)) => self.show_bitmap(k, c, w, h),
-                    None => Some(Map { w, h, px: vec![0; w * h] }),
+            Run::Effects { scene: Some(s), .. } if s.films == self.films_on(a.0) && !window::resized(&s.base, w, h) => return true,
+            Run::Transition { de, t, .. } => {
+                let (de, kind) = (*de, t.kind);
+                let made = match (kind, de) {
+                    (Kind::Morph(by), Some(de)) => self.morph(de, a, by, w, h),
+                    _ => None,
                 };
-                let m1 = self.show_bitmap(a.0, a.1, w, h);
+                let (m0, m1) = if made.is_some() {
+                    (Some(Map { w, h, px: vec![] }), Some(Map { w, h, px: vec![] }))
+                } else {
+                    let m0 = match de {
+                        Some((k, c)) => self.show_bitmap(k, c, w, h),
+                        None => Some(Map { w, h, px: vec![0; w * h] }),
+                    };
+                    (m0, self.show_bitmap(a.0, a.1, w, h))
+                };
                 match (m0.zip(m1), self.show.as_mut().and_then(|p| p.step.as_mut()).map(|s| &mut s.run)) {
-                    (Some((m0, m1)), Some(Run::Transition { maps, .. })) => {
-                        *maps = Some((m0, m1, Instant::now()));
+                    (Some((m0, m1)), Some(Run::Transition { maps, morph, .. })) => {
+                        let began = maps.as_ref().map_or_else(Instant::now, |m| m.2);
+                        *maps = Some((m0, m1, began));
+                        *morph = made;
                         true
                     }
                     _ => false,
@@ -884,10 +937,12 @@ impl App {
     fn show_frame(&mut self, l: &mut Canvas) -> bool {
         let Some((films, Step { a, run })) = self.show.as_mut().and_then(|p| Some((&p.films, p.step.as_mut()?))) else { return true };
         match run {
-            Run::Transition { t, maps: Some((m0, m1, t0)), .. } => {
+            Run::Transition { t, maps: Some((m0, m1, t0)), morph, .. } => {
                 let k = t0.elapsed().as_secs_f32() * 1000. / t.ms.max(1) as f32;
-                if k < 1. {
-                    transitions::frame(l, m0, m1, t, k);
+                match morph {
+                    _ if k >= 1. => {}
+                    Some(m) => m.draw(l, k, &mut self.painter),
+                    None => transitions::frame(l, m0, m1, t, k),
                 }
                 k >= 1.
             }
@@ -933,6 +988,7 @@ impl App {
             }
         }
         self.rehearsal_overlay(&mut o, th);
+        self.record_overlay(&mut o);
         self.media_overlay(&mut o);
         self.film_overlay(&mut o, false);
         self.film_notice(&mut o);
@@ -964,6 +1020,7 @@ impl App {
         if !p.separate {
             v.push(("Consola del presentador (C)".into(), Some(ShowCmd::Console)));
         }
+        v.push((if p.extra.window { "Pantalla completa (F11)" } else { "En una ventana (F11)" }.into(), Some(ShowCmd::Place)));
         v.extend([(String::new(), None), ("Terminar la presentación".into(), Some(ShowCmd::Finish))]);
         v
     }
@@ -1073,7 +1130,7 @@ impl App {
         if self.show.as_ref().is_some_and(|p| p.extra.ink.tool.is_some() && p.menu.is_none()) {
             return (redraw, Cursor::Crosshair);
         }
-        (redraw, if self.film_hand() || self.show_link(x, y).is_some() { Cursor::Hand } else { Cursor::Arrow })
+        (redraw, if self.film_hand() || self.on_record_bar(x, y) || self.show_link(x, y).is_some() || self.show_spot(x, y).is_some() { Cursor::Hand } else { Cursor::Arrow })
     }
     pub(super) fn show_window_click(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
         if self.show.as_ref().is_some_and(|p| p.with_console()) {
@@ -1135,11 +1192,14 @@ impl App {
     pub fn finish_show(&mut self) -> Option<WindowCommand> {
         self.end_show()
     }
+    pub fn shows(&self) -> bool {
+        self.show.is_some()
+    }
     pub fn cursor_hidden(&self) -> bool {
         self.show_cursor_hidden()
     }
     pub fn next_tick(&self) -> Option<Instant> {
-        self.show_next_tick()
+        self.show_next_tick().into_iter().chain(self.aloud_tick()).min()
     }
     pub fn take_change(&mut self) -> bool {
         self.take_show_change()

@@ -406,6 +406,30 @@ impl SlidesView {
     }
 }
 
+/// What `drawing_bar` has, in its order: a test says if they differ.
+pub(super) fn bar_buttons() -> Vec<Option<Action>> {
+    let od = |d: OpD| Action::Impress(Op::Drawing(d));
+    let mut v = vec![Some(Action::Undo), Some(Action::Redo), None];
+    for (i, h) in TOOLS.iter().enumerate() {
+        v.push(Some(od(OpD::Herr(i as u8))));
+        match h {
+            Herr::Connector => v.push(Some(od(OpD::Tool(draw_cmds::DrawCmd::ConnectorMenu)))),
+            Herr::Arrow => v.push(Some(od(OpD::Tool(draw_cmds::DrawCmd::MeasureTool)))),
+            _ => {}
+        }
+    }
+    let groups: [&[Action]; 5] = [
+        &[od(OpD::ShapesMenu), curve_edit::curve(curve_edit::CurveCmd::Menu), Action::Image],
+        &[Action::MenuColor(true), od(OpD::Tool(draw_cmds::DrawCmd::FillMenu)), Action::Impress(Op::OutlineMenu), od(OpD::WidthMenu), od(OpD::DashMenu), Action::Letters(letters::Op::Brush)],
+        &[Action::Impress(Op::ArrangeMenu), od(OpD::AlignMenu)],
+        &[od(OpD::Grid)],
+        &[Action::Bold, Action::Italic, Action::Underline, Action::MenuColor(false), Action::FontsMenu, Action::MenuSize, od(OpD::ArrowheadsMenu)],
+    ];
+    v.extend(groups.map(|g| g.iter().copied().map(Some).collect::<Vec<_>>()).join(&None));
+    v.extend(TAIL.map(Some));
+    v
+}
+
 impl App {
     /// Adds a glue point to the chosen shape where the menu was opened, or removes them all.
     pub(super) fn glue_points(&mut self, add: bool) {
@@ -557,6 +581,17 @@ impl App {
         v.gesture = Gesture::Nothing;
         true
     }
+    /// Whether a tool is the one held, or the grid is on.
+    pub(in crate::ui) fn tool_held(&self, d: OpD) -> Option<bool> {
+        let Some(View::Slides(v)) = self.view() else { return None };
+        let now = v.drawing.as_ref()?;
+        match d {
+            OpD::Herr(k) => Some(TOOLS.get(k as usize) == Some(&now.herr) && !(now.measure && now.herr == Herr::Line)),
+            OpD::Tool(draw_cmds::DrawCmd::MeasureTool) => Some(now.measure && now.herr == Herr::Line),
+            OpD::Grid => Some(v.grid()),
+            _ => None,
+        }
+    }
     /// Double click on a tool of the bar: it stays for several shapes. `false` if it was not one.
     pub(in crate::ui) fn lock_tool(&mut self, a: Action) -> bool {
         if !matches!(a, Action::Impress(Op::Drawing(OpD::Herr(1..) | OpD::Tool(draw_cmds::DrawCmd::MeasureTool)))) {
@@ -641,11 +676,12 @@ impl App {
                     }
                 }
                 let text = herr == Herr::Text;
+                let away = if measure { v.measure_side(a, b) } else { 0. };
                 self.with_slides(|v, _| {
                     let i = v.current;
                     let e = v.editor.as_mut().ok_or("no se puede editar")?;
                     let id = match herr {
-                        Herr::Line if measure => e.insertar_cota(i, a, b)?,
+                        Herr::Line if measure => e.insert_dimension(i, a, b, away)?,
                         Herr::Line => e.insert_line(i, a, b, ["none", "none"], [None, None])?,
                         Herr::Arrow => e.insert_line(i, a, b, ["none", "triangle"], joins)?,
                         Herr::Connector => e.insertar_conector(i, a, b, ["none", "triangle"], joins, connector)?,
@@ -877,9 +913,10 @@ impl App {
                 Separator => None,
             })
             .collect();
-        let out = self.fit_bar(&widths, &what, aw, |_| false);
         let mut x = 6.;
-        for (b, _) in v.into_iter().zip(out).filter(|x| !x.1) {
+        let mut v: Vec<Option<B>> = v.into_iter().map(Some).collect();
+        for s in self.fit_bar(crate::ui::shared::buttons::Bar::Drawing, &widths, &what, aw) {
+            let Some(b) = self.paint_slot(o, &mut x, s, t).and_then(|i| v[i].take()) else { continue };
             let (c, a) = match b {
                 Separator => {
                     o.push(Command::Rect { x: x + 3., y: y + 8., w: 1. / self.e, h: height - 16., color: t.line });
@@ -1059,7 +1096,7 @@ mod draw_layers;
 #[path = "draw_page.rs"]
 mod draw_page;
 #[path = "draw_image.rs"]
-pub(super) mod draw_image;
+pub(in crate::ui) mod draw_image;
 #[path = "draw_names.rs"]
 pub(super) mod draw_names;
 #[path = "draw_area.rs"]
@@ -1073,7 +1110,7 @@ pub(super) mod draw_cmds;
 pub(in crate::ui) use draw_cmds::connector_distance;
 pub(in crate::ui) use draw_cmds::{view_items, DrawCmd};
 #[path = "draw_svg.rs"]
-mod draw_svg;
+pub(super) mod draw_svg;
 #[path = "draw_snap.rs"]
 pub(in crate::ui) mod draw_snap;
 #[path = "draw_shapes.rs"]

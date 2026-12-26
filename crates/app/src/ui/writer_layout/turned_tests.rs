@@ -41,7 +41,7 @@ fn letters_are_found_where_they_are_seen() {
     for degrees in [30., 90., 200.] {
         let (mut b, _) = turned("hipopotamo", degrees);
         let (p, t) = inside(&mut b);
-        assert_eq!(t.angle, degrees);
+        assert_eq!(t.angle.degrees(), degrees);
         for i in [0, 3, 7] {
             let (x0, x1) = (t.shape.x_of(i) * t.size, t.shape.x_of(i + 1) * t.size);
             let at = on_screen(&mut b, t.at(x0 + (x1 - x0) * 0.2));
@@ -72,7 +72,7 @@ fn bytes(b: &mut Bench) -> Vec<u8> {
 }
 /// The degrees of the text of the box and of its frame.
 fn seen(b: &mut Bench) -> (f32, f32) {
-    (inside(b).1.angle, vw(b).pages[0].objects[0].turn)
+    (inside(b).1.angle.degrees(), vw(b).pages[0].objects[0].turn)
 }
 
 /// The shape is straight while it is written in, and turned when it is left; nothing of it is a change.
@@ -103,7 +103,7 @@ fn it_is_straight_while_it_is_written_in() {
     put_cursor(&mut b, out, 0);
     assert_eq!(seen(&mut b), (30., 30.));
     let v = vw(&mut b);
-    assert!(v.pages[0].texts.iter().filter(|t| t.angle == 30.).count() >= 2);
+    assert!(v.pages[0].texts.iter().filter(|t| t.angle.degrees() == 30.).count() >= 2);
     let fresh = layout::layout_editable(&v.editor().unwrap().doc, &mut Fonts::default()).0;
     assert_eq!(format!("{:?}", v.pages), format!("{fresh:?}"));
     for _ in 0..3 {

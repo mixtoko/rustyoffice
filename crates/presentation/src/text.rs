@@ -19,8 +19,12 @@ struct Kept {
     relief: i8,
     /// Only the outline of the letters.
     hollow: bool,
-    /// Lines over them: none, one or two.
-    over: u8,
+    shadow: bool,
+    /// The line over them.
+    over: ooxml::letter_fx::Overline,
+    /// How much is not seen through them, in per cent, and their colour then: `Char::color` is mixed.
+    opacity: u8,
+    pure: Color,
     /// The size of raised and lowered letters, as a part of the others.
     raised: f32,
     /// How much they were raised when that was said, as a percentage: another height has the usual size.
@@ -28,22 +32,22 @@ struct Kept {
 }
 /// The size of raised and lowered letters when nobody says.
 const USUAL_RAISED: f32 = 0.66;
+/// How far a line goes over its baseline and under it when it does not depend on the font.
+const EVEN: (f32, f32) = (1., 0.2);
 impl Default for Kept {
     fn default() -> Kept {
-        Kept { wide: 1., relief: 0, hollow: false, over: 0, raised: USUAL_RAISED, at: 0 }
+        Kept { wide: 1., relief: 0, hollow: false, shadow: false, over: None, opacity: 100, pure: 0, raised: USUAL_RAISED, at: 0 }
     }
 }
 impl Kept {
     fn of(rpr: &Node) -> Option<Kept> {
         let v = rpr.child("extLst")?.all_items("ext").find(|e| e.attr("uri") == Some("urn:rustyoffice:odf"))?.child("odf")?.attr("letters")?;
-        let mut o = Kept::default();
+        let mut o = Kept { over: ooxml::letter_fx::overline(v), ..Default::default() };
         let part = |v: &str| v.strip_suffix('%').and_then(|v| v.trim().parse::<f32>().ok()).filter(|v| (1.0..=1000.).contains(v)).map(|v| v / 100.);
         for (k, v) in v.split(';').take(32).filter_map(|p| p.split_once('=')) {
             match k {
                 "style:text-scale" => o.wide = part(v).unwrap_or(1.),
                 "style:font-relief" => o.relief = if v == "embossed" { 1 } else { -1 },
-                "style:text-overline-style" => o.over = 1,
-                "style:text-overline-type" if v == "double" => o.over = 2,
                 "style:text-position" => {
                     let mut v = v.split_whitespace();
                     o.at = match v.next() {
@@ -59,10 +63,10 @@ impl Kept {
         Some(o)
     }
     fn dress(&self, shaped: &Arc<Shape>, gap: f32) -> Arc<Shape> {
-        if self.wide == 1. && self.relief == 0 && !self.hollow {
+        if self.wide == 1. && self.relief == 0 && !self.hollow && !self.shadow && self.opacity >= 100 {
             return letter_space(shaped, gap);
         }
-        Arc::new(shaped.dressed(LetterLook { stretch: self.wide, relief: self.relief, outline: self.hollow, ..LetterLook::default() }, gap))
+        Arc::new(shaped.dressed(LetterLook { stretch: self.wide, relief: self.relief, outline: self.hollow, shadow: self.shadow, opacity: self.opacity }, gap))
     }
 }
 /// Look of a run of text.
@@ -95,15 +99,21 @@ struct Char {
     run: u32,
     /// What a field says: nobody wrote it here.
     computed: bool,
+    /// Language, as `document::lang` counts them.
+    lang: u16,
 }
 impl Char {
+    /// The colour they are painted with, before what is seen through them.
+    fn ink(&self) -> Color {
+        if self.kept.opacity < 100 { self.kept.pure } else { self.color }
+    }
     /// Fields are not spell checked.
     fn source(&self) -> layout::SourcePos {
-        layout::SourcePos { lang: if self.computed { document::lang::NO_PROOFING } else { document::lang::UNSPECIFIED }, ..Default::default() }
+        layout::SourcePos { lang: if self.computed { document::lang::NO_PROOFING } else { self.lang }, ..Default::default() }
     }
     fn info(&self) -> GlyphInfo {
         let size = if self.rise != 0. { self.size / self.kept.raised } else { self.size } / if self.small { SMALL } else { 1. };
-        GlyphInfo { font: self.family.to_string(), size: (size / self.scale * 10.).round() / 10., bold: self.bold, italic: self.italic, underline: self.underline.is_some(), strike: self.strike > 0, color: self.color, rise: (self.base * 100.).round().clamp(-100., 100.) as i8, line: self.underline, line_color: self.underline_color, double_strike: self.strike == 2, caps: self.caps, spacing: (self.spacing / self.scale * 100.).round() / 100., fill: self.background }
+        GlyphInfo { font: self.family.to_string(), size: (size / self.scale * 10.).round() / 10., bold: self.bold, italic: self.italic, underline: self.underline.is_some(), strike: self.strike > 0, color: self.ink(), rise: (self.base * 100.).round().clamp(-100., 100.) as i8, line: self.underline, line_color: self.underline_color, double_strike: self.strike == 2, caps: self.caps, spacing: (self.spacing / self.scale * 100.).round() / 100., fill: self.background, outline: self.kept.hollow, shadow: self.kept.shadow, overline: self.kept.over, opacity: self.kept.opacity, lang: self.lang }
     }
 }
 enum Piece {
@@ -205,7 +215,23 @@ fn shown_sign(c: &str, font: Option<&str>) -> String {
 pub fn number_sample(kind: &str) -> String {
     [1, 2, 3].map(|n| numeral(n, kind)).join(" ")
 }
+/// The number in a circle, that is one letter; those without one go alone.
+fn circled(n: i64, black: bool) -> String {
+    let from = |first: u32, one: i64| char::from_u32(first + (n - one) as u32).map(String::from);
+    let c = match n {
+        1..=10 if black => from(0x2776, 1),
+        11..=20 if black => from(0x24EB, 11),
+        1..=20 => from(0x2460, 1),
+        21..=35 => from(0x3251, 21),
+        36..=50 => from(0x32B1, 36),
+        _ => None,
+    };
+    c.unwrap_or_else(|| n.to_string())
+}
 pub(crate) fn numeral(n: i64, kind: &str) -> String {
+    if kind.starts_with("circleNum") {
+        return circled(n, kind.contains("Black"));
+    }
     let f = if kind.starts_with("alphaLc") {
         "lowerLetter"
     } else if kind.starts_with("alphaUc") {
@@ -296,6 +322,10 @@ fn fit_scale(bodies: &[&Node]) -> ((f32, f32), bool) {
     }
 }
 
+/// The language some letters are in, from what `rPr` says.
+pub(crate) fn language(lang: Option<&str>, no_proof: Option<&str>) -> u16 {
+    if crate::is_true(no_proof) { document::lang::NO_PROOFING } else { lang.map_or(document::lang::UNSPECIFIED, document::lang::number) }
+}
 impl Slide<'_, '_> {
     /// `own_items` are the levels that come ahead of the style's colour.
     fn letter(&mut self, r: Option<&Node>, h: &Inheritance, lvl: &[&Node], own_items: usize, scale: f32) -> Char {
@@ -318,13 +348,18 @@ impl Slide<'_, '_> {
         let fill = |d: &&Node| {
             // Of hollow letters, that of their outline.
             let s = d.child("solidFill").or_else(|| d.path(&["gradFill", "gsLst", "gs"])).or_else(|| d.child("noFill").and(d.path(&["ln", "solidFill"])))?;
-            self.theme.color_alpha(s, None).map(|(c, a)| if a < 1. { ooxml::theme::mix(self.background, c, a) } else { c })
+            self.theme.color_alpha(s, None)
         };
         let cut = if h.color.is_some() { lvl[..own_items].iter().filter(|n| n.child("defRPr").is_some()).count() + r.is_some() as usize } else { usize::MAX };
-        let color = defs.iter().take(cut).find_map(fill).or(h.color.map(|c| c.1)).or_else(|| defs.iter().skip(cut.min(defs.len())).find_map(fill));
-        let color = if link.is_some() && !r.is_some_and(ooxml::link::own_colour) { self.theme.by_name("hlink").or(color) } else { color };
+        let color = defs.iter().take(cut).find_map(fill).or(h.color.map(|c| (c.1, 1.))).or_else(|| defs.iter().skip(cut.min(defs.len())).find_map(fill));
+        let color = if link.is_some() && !r.is_some_and(ooxml::link::own_colour) { self.theme.by_name("hlink").map(|c| (c, 1.)).or(color) } else { color };
         let mut kept = defs.iter().find_map(|d| Kept::of(d)).unwrap_or_default();
         kept.hollow = defs.iter().find(|d| d.children.iter().any(|c| c.name.ends_with("Fill"))).is_some_and(|d| d.child("noFill").and(d.path(&["ln", "solidFill"])).is_some());
+        kept.shadow = defs.iter().find_map(|d| d.child("effectLst")).is_some_and(ooxml::letter_fx::has_shadow);
+        let color = color.map(|(c, a)| {
+            (kept.opacity, kept.pure) = ((a * 100.).round().clamp(0., 100.) as u8, c);
+            if a < 1. { ooxml::theme::mix(self.background, c, a) } else { c }
+        });
         let rise = attr("baseline").and_then(percent_sign).unwrap_or(0.);
         if (rise * 100. - kept.at as f32).abs() > 0.5 {
             kept.raised = USUAL_RAISED;
@@ -362,6 +397,7 @@ impl Slide<'_, '_> {
             link,
             run: 0,
             computed: false,
+            lang: language(attr("lang"), attr("noProof")),
         }
     }
 
@@ -514,6 +550,8 @@ impl Slide<'_, '_> {
             Some("buChar" | "buBlip") => 1,
             _ => 0,
         };
+        // The first that says it, as with the colour: `buFontTx` is that of the text.
+        let own_font = all_items.iter().find_map(|d| d.children.iter().find(|x| x.name.starts_with("buFont"))).filter(|f| f.is("buFont")).and_then(|f| f.attr("typeface"));
         let mut text = None;
         match bullet.map(|v| (&*v.name, v)) {
             Some(("buAutoNum", v)) if with_text => {
@@ -527,7 +565,7 @@ impl Slide<'_, '_> {
                 }
                 if with_text && k != "buNone" {
                     let c = v.attr("char").unwrap_or("•");
-                    text = Some(shown_sign(c, child("buFont").and_then(|f| f.attr("typeface"))));
+                    text = Some(shown_sign(c, own_font));
                 }
             }
             None => {}
@@ -544,6 +582,7 @@ impl Slide<'_, '_> {
             (l.underline, l.strike, l.link, l.background, l.rise) = (None, 0, None, None, 0.);
             if let Some(c) = own_color {
                 l.color = c;
+                l.kept.opacity = 100;
             }
             match own_size {
                 Some(s) if s.is("buSzPct") => l.size *= s.attr("val").and_then(percent).unwrap_or(1.),
@@ -551,7 +590,7 @@ impl Slide<'_, '_> {
                 _ => {}
             }
             // The bullet of an ordinary font is drawn with it: Carlito's is huge.
-            if let Some(n) = child("buFont").and_then(|f| f.attr("typeface")).filter(|n| !n.starts_with('+') && !n.contains("dings") && *n != "Symbol") {
+            if let Some(n) = own_font.filter(|n| !n.starts_with('+') && !n.contains("dings") && *n != "Symbol") {
                 l.face = self.m.face(n, false, false);
             }
             // «1.» has its full stop on the left if it goes from right to left.
@@ -630,10 +669,10 @@ impl Slide<'_, '_> {
             }
         }
         q.distribute((width - q.right).max(1.), (&tabs, tab), &points);
-        let as_it_is = self.m.font_lines;
+        let (as_it_is, even) = (self.m.font_lines, self.m.even_lines);
         for l in &mut q.lines {
             let mut measure = |x: &Char| {
-                let (up, down) = x.face.line(as_it_is);
+                let (up, down) = if even { EVEN } else { x.face.line(as_it_is) };
                 l.asc = l.asc.max(up * x.size + x.rise.max(0.));
                 l.desc = l.desc.max(down * x.size - x.rise.min(0.));
             };
@@ -1079,7 +1118,7 @@ impl Paragraph {
             let bx = dx + if self.rtl { w - at - shape.width * b.size } else { at };
             o.cmds.push(Command::Text { x: bx, y: base, size: b.size, color: b.color, shape: shape.clone(), rotation: 0. });
             // Copied with the text, but without getting in the way when searching.
-            o.texts.push(PageText { turn: 0, angle: 0., x: bx, y, w: shape.width * b.size, h: al, size: b.size, shape: shape.clone(), following: After::Tab, source: Default::default() });
+            o.texts.push(PageText { turn: 0, angle: layout::Angle::NONE, x: bx, y, w: shape.width * b.size, h: al, size: b.size, shape: shape.clone(), following: After::Tab, source: Default::default() });
         }
         if edit && !l.pieces.iter().any(|q| matches!(self.pieces[q.1], Piece::Word { .. } | Piece::Equation(..))) {
             // Empty line: the cursor must be able to be here too.
@@ -1151,36 +1190,48 @@ impl Paragraph {
                 o.cmds.push(Command::Rect { x: px, y, w: an, h: al, color: c });
             }
             let yb = base - e.rise;
-            o.cmds.push(Command::Text { x: px, y: yb, size: e.size, color: e.color, shape: shape.clone(), rotation: 0. });
+            o.cmds.push(Command::Text { x: px, y: yb, size: e.size, color: e.ink(), shape: shape.clone(), rotation: 0. });
+            let first = o.cmds.len();
+            let color = e.ink();
             let g = (e.size / 16.).max(0.5);
             // The space after a right-to-left word is on its left.
             let ux = if odd { px + an - visible } else { px };
-            let mut line = |y: f32, thickness: f32, color: Color, dash: Dash| o.cmds.push(Command::Line { x0: ux, y0: y, x1: ux + visible, y1: y, thickness, color, dash });
+            let line = |o: &mut Batch, y: f32, thickness: f32, color: Color, dash: Dash| o.cmds.push(Command::Line { x0: ux, y0: y, x1: ux + visible, y1: y, thickness, color, dash });
             let through = yb - e.size * 0.27;
             match e.strike {
                 0 => {}
-                1 => line(through, g, e.color, Dash::Solid),
+                1 => line(o, through, g, color, Dash::Solid),
                 _ => {
-                    line(through - g, g, e.color, Dash::Solid);
-                    line(through + g, g, e.color, Dash::Solid);
+                    line(o, through - g, g, color, Dash::Solid);
+                    line(o, through + g, g, color, Dash::Solid);
                 }
             }
-            for k in 0..e.kept.over {
-                line(yb - e.size * 0.84 - g * 2. * k as f32, g, e.color, Dash::Solid);
-            }
-            if let Some(u) = e.underline {
-                let (y, c) = (base + e.size * 0.12, e.underline_color.unwrap_or(e.color));
+            // The second of a double one goes away from the letters.
+            let over = e.kept.over.map(|(u, c)| (u, yb - e.size * 0.84, c, -1.));
+            for (u, y, c, away) in e.underline.map(|u| (u, base + e.size * 0.12, e.underline_color, 1.)).into_iter().chain(over) {
+                let c = c.unwrap_or(color);
                 match u {
-                    Underline::Simple => line(y, g, c, Dash::Solid),
+                    Underline::Simple => line(o, y, g, c, Dash::Solid),
                     Underline::Double => {
-                        line(y, g, c, Dash::Solid);
-                        line(y + g * 2., g, c, Dash::Solid);
+                        line(o, y, g, c, Dash::Solid);
+                        line(o, y + g * 2. * away, g, c, Dash::Solid);
                     }
-                    Underline::Points => line(y, g, c, Dash::Points),
-                    Underline::Dashed => line(y, g, c, Dash::Dashed),
-                    Underline::Thick => line(y + g / 2., g * 2., c, Dash::Solid),
-                    Underline::Wave => wave(&mut o.cmds, ux, y + g, visible, g, c),
+                    Underline::Points => line(o, y, g, c, Dash::Points),
+                    Underline::Dashed => line(o, y, g, c, Dash::Dashed),
+                    Underline::Thick => line(o, y + g / 2. * away, g * 2., c, Dash::Solid),
+                    // A piece out of its order has only one word.
+                    Underline::Words if self.bidi => line(o, y, g, c, Dash::Solid),
+                    Underline::Words => {
+                        for (from, word) in layout::words(&t) {
+                            let (a, b) = (shape.x_of(from) * e.size, shape.x_of(from + word.trim_end().len()) * e.size);
+                            o.cmds.push(Command::Line { x0: px + a, y0: y, x1: px + b, y1: y, thickness: g, color: c, dash: Dash::Solid });
+                        }
+                    }
+                    Underline::Wave => wave(&mut o.cmds, ux, y + g * away, visible, g, c),
                 }
+            }
+            if e.kept.opacity < 100 {
+                layout::faded(&mut o.cmds[first..], e.kept.opacity);
             }
             if let Some(u) = &e.link {
                 o.links.push(PageLink { turn: 0., bbox: [px, y, an, al], target: u.clone() });
@@ -1189,7 +1240,7 @@ impl Paragraph {
                 let log = self.logical.get(begin..end).unwrap_or("").to_string();
                 o.checkpoints.push(Checkpoint { para: self.para, begin, end, line: nl, x: px, y, h: al, size: e.size, shape: shape.clone(), log, letter: e.info() });
             }
-            o.texts.push(PageText { turn: 0, angle: 0., x: px, y, w: an, h: al, size: e.size, shape, following: After::Nothing, source: e.source() });
+            o.texts.push(PageText { turn: 0, angle: layout::Angle::NONE, x: px, y, w: an, h: al, size: e.size, shape, following: After::Nothing, source: e.source() });
         }
     }
     /// An equation at a place of the base of its line, whose top, height and number are `line`.
@@ -1211,7 +1262,7 @@ impl Paragraph {
         // Its letters are not one after another: what is hidden is all of it, as in what is drawn with figures.
         let turn = if no_marks { layout::DRAWN } else { 0 };
         let source = layout::SourcePos { fixed: true, ..l.source() };
-        o.texts.push(PageText { turn, angle: 0., x, y, w, h, size: l.size, shape, following: After::Nothing, source });
+        o.texts.push(PageText { turn, angle: layout::Angle::NONE, x, y, w, h, size: l.size, shape, following: After::Nothing, source });
     }
     /// The text of some pieces, and where each one starts in it.
     fn text_of(&self, pieces: impl Iterator<Item = usize>) -> (String, Vec<usize>) {
@@ -1307,5 +1358,11 @@ mod tests {
         // The size of the layout's sample text says nothing about this one.
         assert_eq!(fit_scale(&[&none, &sized]), ((1., 0.), false));
         assert_eq!(fit_scale(&[&not, &fit]), ((1., 0.), false));
+    }
+    #[test]
+    fn numbers_in_circles() {
+        let n = |k| [0, 1, 10, 11, 20, 21, 35, 36, 50, 51].map(|n| numeral(n, k)).concat();
+        assert_eq!(n("circleNumDbPlain"), "0①⑩⑪⑳㉑㉟㊱㊿51");
+        assert_eq!(n("circleNumWdBlackPlain"), "0❶❿⓫⓴㉑㉟㊱㊿51");
     }
 }

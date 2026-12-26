@@ -123,6 +123,13 @@ const FEATURES: &[Feature] = &[
         let d = Definition { rows: vec![0], columns: vec![1], values: vec![Data::new(2, Function::Sum)], ..Definition::fresh(i, r("A1:C5")) };
         e.create_pivot(l, &d, Target::Cell(i, 0, 5)).map(drop)
     }),
+    ("pivot-compact", &[("<table:data-pilot-table ", 1), (" loext:layout-mode=\"compact-layout\"", 2)], &["Norte"], |e, l, i| {
+        use spreadsheet::pivot::{Data, Definition, Form, Function, Shape};
+        put(e, l, i, SALES)?;
+        let mut d = Definition { rows: vec![0, 1], values: vec![Data::new(2, Function::Sum)], form: Form { shape: Shape::Compact, blank: true, ..Form::default() }, ..Definition::fresh(i, r("A1:C5")) };
+        d.style.paint = Some(("Style".into(), 0x336699));
+        e.create_pivot(l, &d, Target::Cell(i, 0, 5)).map(drop)
+    }),
     ("pivot-chart-slicers", &[("<table:data-pilot-table ", 1), ("<chart:chart ", 1)], &["Norte"], |e, l, i| {
         use spreadsheet::pivot::{Data, Definition, Function};
         put(e, l, i, SALES)?;
@@ -201,6 +208,17 @@ const FEATURES: &[Feature] = &[
         put(e, l, i, &[("B2", "7")])?;
         e.save_scenario(l, i, "Alto", "", &[r("B2:B3")])
     }),
+    ("custom-views", &[("table:visibility=\"filter\"", 2)], &["Norte", "Uva"], |e, l, i| {
+        use spreadsheet::{filter::Criterion, views::Look};
+        put(e, l, i, SALES)?;
+        let looks: Vec<Look> = l.sheets.iter().map(|_| Look { zoom: 1.2, paged: true, origin: (0, 0), panes: Default::default(), selected: r("B2:C3") }).collect();
+        e.save_view(l, "Todo & <más>", true, i, &looks)?;
+        e.filter_by(l, i, 0, Some(Criterion::Values(["norte".to_string()].into())), Some(r("A1:C5")))?;
+        e.show_rows(l, i, true, &[(7, 9)], false)?;
+        e.show_rows(l, i, false, &[(4, 5)], false)?;
+        e.freeze(l, i, 1, 0)?;
+        e.save_view(l, "Norte", true, i, &looks)
+    }),
     ("names", &[("<table:named-range ", 1), ("<table:named-expression ", 1)], &["Nombres"], |e, l, i| {
         put(e, l, i, &[("A1", "Nombres"), ("A2", "4")])?;
         let n = l.sheets[i].name.clone();
@@ -210,7 +228,7 @@ const FEATURES: &[Feature] = &[
     }),
     ("outline", &[("<table:table-row-group", 2), ("table:formula=", 2)], &["Norte"], |e, l, i| {
         put(e, l, i, &[("A1", "Zona"), ("B1", "Uds"), ("A2", "Norte"), ("B2", "1"), ("A3", "Norte"), ("B3", "2"), ("A4", "Sur"), ("B4", "3")])?;
-        e.subtotals(l, i, &outline::Subtotals { range: r("A1:B4"), by: 0, function: 9, columns: vec![1], sort: false, breaks: false })?;
+        e.subtotals(l, i, &outline::Subtotals { range: r("A1:B4"), by: 0, function: 9, columns: vec![1], sort: false, breaks: false, more: vec![] })?;
         e.group(l, i, false, 3, 4, true)?;
         e.detail(l, i, false, 5, false)
     }),

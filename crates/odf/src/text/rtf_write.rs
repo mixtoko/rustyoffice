@@ -2,6 +2,7 @@
 //!
 //! In RTF a paragraph and its text say all their properties, whatever their style is: they are
 //! worked out here from the defaults, the style and what is their own.
+use ooxml::font_features as ff;
 use ooxml::light_sort::LightSort as _;
 use super::model::*;
 use std::collections::HashMap;
@@ -323,7 +324,12 @@ impl<'a> RtfWriter<'a> {
         let mut o = String::new();
         // A character style only says what is its own.
         let alone = std::mem::take(&mut self.alone);
-        let font = self.fonts.get(c.font.as_deref().unwrap_or(self.d.default_rp.font.as_deref().unwrap_or("Times New Roman")));
+        let font = c.font.as_deref().unwrap_or(self.d.default_rp.font.as_deref().unwrap_or("Times New Roman"));
+        // What it is asked for goes in its name, as LibreOffice has it.
+        let font = match c.features.as_deref().map(ff::plain).filter(|f| !f.is_empty()) {
+            Some(f) => self.fonts.get(&ff::join(font, &f)),
+            None => self.fonts.get(font),
+        };
         let half = |t: f32| ((t * 2.).round() as i64).clamp(2, 3276);
         let size = c.size.unwrap_or(10.);
         let complex = c.font_complex.is_some() || c.size_complex.is_some_and(|s| Some(s) != c.size) || c.bold_complex.is_some_and(|b| Some(b) != c.bold) || c.italic_complex.is_some_and(|b| Some(b) != c.italic);
@@ -340,7 +346,7 @@ impl<'a> RtfWriter<'a> {
         if let Some(f) = c.font_east_asia.as_deref().filter(|f| Some(*f) != c.font.as_deref()) {
             let _ = write!(o, "\\dbch\\af{}\\loch", self.fonts.get(f));
         }
-        if !alone || c.font.is_some() {
+        if !alone || c.font.is_some() || c.features.is_some() {
             let _ = write!(o, "\\f{font}");
         }
         if !alone || c.size.is_some() {
@@ -428,6 +434,14 @@ impl<'a> RtfWriter<'a> {
         if let Some(v) = c.scale.filter(|v| *v != 100 || b.scale.is_some_and(|x| x != 100)) {
             let _ = write!(o, "\\charscalex{v}");
         }
+        if let Some((d, fit)) = c.turn.filter(|t| t.0 != 0) {
+            let _ = write!(o, "\\horzvert{}{}", !fit as u8, if d == 270 { "\\roturn270" } else { "" });
+        }
+        // RTF has no word for it: who does not know this one goes past it.
+        if let Some(v) = c.opacity.filter(|v| *v < 100) {
+            let _ = write!(o, "\\rofaint{}", 100 - v);
+            self.warn("La transparencia de las letras solo la leen de un RTF los programas de RustyOffice.");
+        }
         if let Some(v) = c.kern.filter(|v| *v || b.kern == Some(true)) {
             let _ = write!(o, "\\kerning{}", 2 * v as u8);
         }
@@ -467,13 +481,19 @@ impl<'a> RtfWriter<'a> {
             Some(Align::Right) if p.rtl == Some(true) => "\\ql",
             Some(Align::Right) => "\\qr",
             Some(Align::Just) => "\\qj",
+            Some(Align::JustCenter) => {
+                self.warn("La última línea centrada de un párrafo justificado no se guarda en RTF.");
+                "\\qj"
+            }
+            Some(Align::JustThai) => "\\qt",
+            Some(Align::JustAll) => "\\qd",
             _ if p.rtl == Some(true) => "\\qr",
             _ => "\\ql",
         });
         if let Some((n, l)) = list {
             let _ = write!(o, "\\ls{n}\\ilvl{l}");
         }
-        for (k, v) in [("keepn", p.keep_next), ("keep", p.keep_lines), ("pagebb", p.page_break_before.filter(|_| self.depth == 0)), ("contextualspace", p.contextual), ("noline", p.line_numbers.map(|v| !v))] {
+        for (k, v) in [("keepn", p.keep_next), ("keep", p.keep_lines), ("pagebb", p.page_break_before.filter(|_| self.depth == 0)), ("contextualspace", p.contextual), ("noline", p.line_numbers.map(|v| !v)), ("nosnaplinegrid", p.grid.map(|v| !v))] {
             if v == Some(true) {
                 let _ = write!(o, "\\{k}");
             }
@@ -688,16 +708,15 @@ impl<'a> RtfWriter<'a> {
             match b {
                 Block::P(p) => self.paragraph(p, e, false),
                 Block::T(t) => {
-                    if t.float.is_some() {
-                        self.warn(super::floating_tables::IN_PLACE);
-                    }
                     if t.cell_spacing.is_some() {
                         self.warn("El espacio entre las celdas de una tabla no se guarda en RTF.");
                     }
                     self.table(t);
                     // Something has to come after a table, as small as it can be: in a page that the table
                     // fills, such as an envelope, a line of text would open another one.
-                    if e != End::Par || matches!(v[i + 1..].iter().find(|b| shown(b)), Some(Block::T(_))) {
+                    let next = v[i + 1..].iter().find(|b| shown(b));
+                    // Two with places of their own are two already.
+                    if e != End::Par || matches!(next, Some(Block::T(n)) if t.float.is_none() || n.float.is_none() || t.float == n.float) {
                         let pp = PropP { before: Some(0.), after: Some(0.), line_spacing: Some(LineRule::Exact(1.)), ..Default::default() };
                         self.paragraph(&Paragraph { pp, pc: PropC { size: Some(1.), ..Default::default() }, ..Default::default() }, e, false);
                     }
@@ -866,13 +885,30 @@ impl<'a> RtfWriter<'a> {
         format!("{{\\field{{\\*\\fldinst{{{c}{i}}}}}{{\\fldrslt {result}}}}}")
     }
 
+    /// A text with its phonetic guide, as the field of Word.
+    fn guided(&mut self, r: &super::ruby::Ruby, ins: &[Ins], base: &PropC) {
+        let text: String = ins.iter().filter_map(|i| if let Ins::Text { t, .. } = i { Some(t.as_str()) } else { None }).collect();
+        let Some(Ins::Text { style, pc, .. }) = ins.first() else { return };
+        let style_size = |s: &mut Self, id: &Option<String>| id.as_deref().and_then(|id| s.full(id).pc.size);
+        let own = pc.size.or_else(|| style_size(self, style)).or(base.size).unwrap_or(12.);
+        let size = r.pc.size.or_else(|| style_size(self, &r.style)).unwrap_or(own / 2.);
+        let q = ooxml::ruby::Eq { align: r.align, font: r.pc.font.clone(), size: Some(size), raise: Some(r.raise.unwrap_or(own)), guide: r.text.clone(), base: text };
+        let mut t = String::new();
+        escape(&format!(" {} ", q.write()), &mut t);
+        let before = std::mem::take(&mut self.o);
+        self.run(base, style.as_deref(), pc, &t);
+        let i = std::mem::replace(&mut self.o, before);
+        let _ = write!(self.o, "{{\\field{{\\*\\fldinst{{{i}}}}}{{\\fldrslt }}}}");
+    }
+
     fn inside(&mut self, ins: &[Ins], base: &PropC) {
         // What is open, and what closes it.
         let mut open: Vec<bool> = vec![];
         let none = PropC::default();
+        let mut under = 0;
         for at in shapes::order(ins) {
             let i = &ins[at];
-            if self.drawn && !matches!(i, Ins::FormEnd) {
+            if self.drawn && !matches!(i, Ins::FormEnd) || at < under {
                 continue;
             }
             match i {
@@ -951,6 +987,16 @@ impl<'a> RtfWriter<'a> {
                     self.drawn = matches!(f.kind, FormKind::Check(_));
                     open.push(false);
                 }
+                Ins::RubyStart(r) => {
+                    let n = ins[at..].iter().position(|i| matches!(i, Ins::RubyEnd)).unwrap_or(0);
+                    let base_text = &ins[at + 1..at + n.max(1)];
+                    // The field only has room for text.
+                    if !base_text.is_empty() && base_text.iter().all(|i| matches!(i, Ins::Text { .. })) {
+                        self.guided(r, base_text, base);
+                        under = at + n;
+                    }
+                }
+                Ins::RubyEnd => {}
                 Ins::FormEnd => {
                     self.drawn = false;
                     if let Some(k) = open.iter().rposition(|l| !*l) {
@@ -1136,6 +1182,9 @@ impl<'a> RtfWriter<'a> {
         if p.horizontal {
             o.push_str("\\lndscpsxn");
         }
+        if p.grid > 0. {
+            let _ = write!(o, "\\sectlinegrid{}\\sectspecifyl", tw(p.grid));
+        }
         let equal = p.col_widths.len() < 2;
         if p.columns > 1 || !equal {
             let n = if equal { p.columns as usize } else { p.col_widths.len() };
@@ -1185,7 +1234,9 @@ impl<'a> RtfWriter<'a> {
         let lang = d.default_rp.lang.as_deref().and_then(language).unwrap_or(1033);
         let mut o = format!("{{\\rtf1\\ansi\\ansicpg1252\\deff0\\deflang{lang}\\uc1\n{{\\fonttbl");
         for (i, f) in self.fonts.v.iter().enumerate() {
-            let _ = write!(o, "{{\\f{i}\\fnil {};}}", name(f));
+            // Who does not know what is after the name has the name on its own.
+            let other = ff::split(f).1.map(|_| format!("{{\\*\\falt {}}}", name(ff::split(f).0))).unwrap_or_default();
+            let _ = write!(o, "{{\\f{i}\\fnil {}{other};}}", name(f));
         }
         o.push_str("}\n{\\colortbl;");
         for c in &self.colors.v {
@@ -1217,6 +1268,9 @@ impl<'a> RtfWriter<'a> {
         if d.sections.iter().any(|s| s.page.header.even_pages.is_some() || s.page.footer.even_pages.is_some()) {
             o.push_str("\\facingp");
         }
+        if !d.grid_in_tables {
+            o.push_str("\\nolnhtadjtbl");
+        }
         if d.mirrored {
             o.push_str("\\margmirror");
         }
@@ -1226,9 +1280,7 @@ impl<'a> RtfWriter<'a> {
         if !d.add_spacing {
             o.push_str("\\htmautsp");
         }
-        if d.forms_only {
-            o.push_str("\\formprot");
-        }
+        o.push_str(super::protection::to_rtf(d));
         if d.hyphenation {
             let _ = write!(o, "\\hyphauto1\\hyphhotz{}\\hyphconsec{}\\hyphcaps{}", d.hyphen.zone.map_or(360, tw), d.hyphen.limit, !d.hyphen.no_caps as u8);
         }

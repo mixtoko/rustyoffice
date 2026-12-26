@@ -101,7 +101,9 @@ impl App {
         }
         let (at, mut wanted, props) = (Moment::of(p), p.modify.for_save(None), p.props.as_ref().map(|x| x.0.clone()));
         let (to, seal) = (path.clone(), key.clone());
+        let behind = p.editor.as_ref().map(|e| e.cameras_behind());
         let keep = super::file::Keep::now(!(key.is_some() && p.password.is_none()), alone);
+        let styled = matches!(&p.view, View::Slides(v) if v.editor.as_ref().is_some_and(|e| e.has_object_styles() && e.changed_object_styles()));
         let write = move || -> Result<Written, String> {
             let (ooxml, without) = work()?;
             if csv {
@@ -110,6 +112,12 @@ impl App {
             let (b, mut lost) = super::tools::properties::for_saving(&to, &to, props.as_ref(), ooxml)?;
             if without {
                 lost.push(::spreadsheet::changes::LEFT_OUT.into());
+            }
+            if behind.is_some_and(|b| b()) {
+                lost.push(::spreadsheet::cameras::BEHIND.into());
+            }
+            if styled && odf::kind(&b).is_none() {
+                lost.push(::presentation::edit::STYLES_UNSEEN.into());
             }
             let b = super::modify::write(b, &mut wanted, &mut lost)?;
             let b = super::signing::strip(b)?;
@@ -134,6 +142,10 @@ impl App {
     /// that may look at them.
     pub(super) fn finish_saving(&mut self) {
         for i in 0..self.tabs.len() {
+            // The workbook that has to know it is in another thread, and nothing is saved until it is back.
+            if self.is_apart(self.tabs[i].id) {
+                continue;
+            }
             let Some(s) = self.tabs[i].saving.take() else { continue };
             let r = s.result.recv();
             self.saved_behind(i, *s, r.unwrap_or_else(|e| Err(e.to_string())));
@@ -141,6 +153,9 @@ impl App {
     }
     pub(super) fn receive_saved(&mut self) {
         for i in 0..self.tabs.len() {
+            if self.is_apart(self.tabs[i].id) {
+                continue;
+            }
             let Some(r) = self.tabs[i].saving.as_ref().and_then(|s| s.result.try_recv().ok()) else { continue };
             if let Some(s) = self.tabs[i].saving.take() {
                 self.saved_behind(i, *s, r);

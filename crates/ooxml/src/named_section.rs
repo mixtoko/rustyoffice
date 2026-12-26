@@ -13,6 +13,14 @@ pub const ALGORITHM: &str = "sectionKeyAlgorithm";
 /// What its ODT said of it and nobody here changes (`NamedSection::look`), in the same place.
 pub const LOOK: &str = "sectionLook";
 const MAX_LOOK: usize = 4000;
+/// The condition that hides it, and the file its content comes from: with which of its sections, if it
+/// is not whole, and its kind as LibreOffice calls it. In the same place.
+pub const CONDITION: &str = "sectionCondition";
+pub const FILE: &str = "sectionFile";
+pub const PART: &str = "sectionFilePart";
+pub const FILTER: &str = "sectionFileKind";
+/// Letters of each of them.
+pub const MAX_SAID: usize = 2000;
 /// Word takes no longer titles.
 pub const MAX_NAME: usize = 64;
 
@@ -66,27 +74,66 @@ pub struct NamedSection {
     pub key: Option<SectionKey>,
     /// Its background, its margins, its notes… as the reader of ODT writes them.
     pub look: Option<String>,
+    /// It is hidden while this is so, as `text:condition` says it. `hidden` is how it is now.
+    pub condition: Option<String>,
+    pub link: Option<SectionLink>,
+}
+/// The file the content of a section comes from. It says a path that is not to be trusted: it is only
+/// read when somebody asks for it, having seen which file it is.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SectionLink {
+    /// As ODF writes it: from inside the package, what is beside the document is one folder up.
+    pub href: String,
+    /// Only a section of that file.
+    pub part: String,
+    pub filter: String,
+}
+impl SectionLink {
+    /// Nothing if it leads nowhere, or is too long to be one.
+    pub fn read(href: Option<&str>, part: Option<&str>, filter: Option<&str>) -> Option<SectionLink> {
+        let of = |s: Option<&str>| said(s).unwrap_or_default();
+        Some(SectionLink { href: said(href)?, part: of(part), filter: of(filter) })
+    }
+}
+fn said(s: Option<&str>) -> Option<String> {
+    s.map(str::trim).filter(|s| !s.is_empty() && s.len() <= MAX_SAID && !s.chars().any(char::is_control)).map(String::from)
+}
+/// A condition that can be kept.
+pub fn condition(s: Option<&str>) -> Option<String> {
+    said(s)
 }
 impl NamedSection {
-    /// From the `w:val` of the tag, the title and the lock of a content control, and the attributes with its key and its looks.
-    pub fn read(tag: Option<&str>, alias: Option<&str>, lock: Option<&str>, [key, algorithm, look]: [Option<&str>; 3]) -> Option<NamedSection> {
+    /// From the `w:val` of the tag, the title and the lock of a content control, and what its own attributes say.
+    pub fn read(tag: Option<&str>, alias: Option<&str>, lock: Option<&str>, own: impl Fn(&'static str) -> Option<String>) -> Option<NamedSection> {
         let rest = tag?.strip_prefix(TAG)?;
         if !rest.is_empty() && rest != HIDDEN {
             return None;
         }
-        Some(NamedSection { name: clean_name(alias.unwrap_or("")), hidden: rest == HIDDEN, protected: matches!(lock, Some("sdtContentLocked" | "contentLocked")), key: key.and_then(|k| SectionKey::read(k, algorithm)), look: look.filter(|l| !l.is_empty() && l.len() <= MAX_LOOK).map(String::from) })
+        Some(NamedSection {
+            name: clean_name(alias.unwrap_or("")),
+            hidden: rest == HIDDEN,
+            protected: matches!(lock, Some("sdtContentLocked" | "contentLocked")),
+            key: own(KEY).and_then(|k| SectionKey::read(&k, own(ALGORITHM).as_deref())),
+            look: own(LOOK).filter(|l| !l.is_empty() && l.len() <= MAX_LOOK),
+            condition: condition(own(CONDITION).as_deref()),
+            link: own(FILE).and_then(|f| SectionLink::read(Some(&f), own(PART).as_deref(), own(FILTER).as_deref())),
+        })
     }
     /// The one a content control is, if any.
     pub fn of(sdt: &Elem) -> Option<NamedSection> {
         let p = sdt.child("sdtPr").filter(|_| sdt.is("sdt"))?;
         let val = |k: &str| p.child(k).and_then(|x| x.attr("val"));
-        NamedSection::read(val("tag").as_deref(), val("alias").as_deref(), val("lock").as_deref(), [p.attr(KEY).as_deref(), p.attr(ALGORITHM).as_deref(), p.attr(LOOK).as_deref()])
+        NamedSection::read(val("tag").as_deref(), val("alias").as_deref(), val("lock").as_deref(), |k| p.attr(k))
     }
     /// Its `w:sdtPr`.
     pub fn properties(&self, id: u32) -> String {
         let mut key = self.key.as_ref().map_or(String::new(), |k| format!(" ro:{KEY}=\"{}\" ro:{ALGORITHM}=\"{}\"", escape(&k.hash), escape(&k.algorithm)));
         if let Some(l) = &self.look {
             key += &format!(" ro:{LOOK}=\"{}\"", escape(l));
+        }
+        let link = self.link.as_ref().map(|l| [(FILE, &l.href), (PART, &l.part), (FILTER, &l.filter)]);
+        for (k, v) in self.condition.iter().map(|c| (CONDITION, c)).chain(link.into_iter().flatten()).filter(|x| !x.1.is_empty()) {
+            key += &format!(" ro:{k}=\"{}\"", escape(v));
         }
         if !key.is_empty() {
             let mc = "http://schemas.openxmlformats.org/markup-compatibility/2006";
@@ -243,14 +290,20 @@ mod tests {
     }
     #[test]
     fn names_and_tags() {
-        let s = NamedSection { name: "A \"b\" & c".into(), hidden: true, protected: true, key: None, look: Some("a=1;b=\"2\"|&".into()) };
+        let s = NamedSection { name: "A \"b\" & c".into(), hidden: true, protected: true, key: None, look: Some("a=1;b=\"2\"|&".into()), ..Default::default() };
+        let far = NamedSection { condition: Some("ooow:x eq \"a & b\"".into()), link: SectionLink::read(Some("../a%20b.odt"), Some("Uno"), None), ..s.clone() };
+        let x = format!("<w:sdt xmlns:w=\"w\">{}<w:sdtContent/></w:sdt>", far.properties(7));
+        assert_eq!(NamedSection::of(&Tree::read(x.as_bytes()).unwrap().root), Some(far));
+        for bad in ["", " ", "a\nb", &"a".repeat(MAX_SAID + 1)] {
+            assert_eq!((SectionLink::read(Some(bad), None, None), condition(Some(bad))), (None, None));
+        }
         for key in [None, Some(SectionKey::new("clavé")), SectionKey::read("MwhHSZzPegPmH8myri1lIL1syaE=", None)] {
             let s = NamedSection { key, ..s.clone() };
             let x = format!("<w:sdt xmlns:w=\"w\">{}<w:sdtContent/></w:sdt>", s.properties(7));
             assert_eq!(NamedSection::of(&Tree::read(x.as_bytes()).unwrap().root), Some(s));
         }
-        assert_eq!(NamedSection::read(Some("other"), Some("x"), None, [None; 3]), None);
-        assert_eq!(NamedSection::read(Some("rustyoffice.sections"), Some("x"), None, [None; 3]), None);
+        assert_eq!(NamedSection::read(Some("other"), Some("x"), None, |_| None), None);
+        assert_eq!(NamedSection::read(Some("rustyoffice.sections"), Some("x"), None, |_| None), None);
         assert_eq!(clean_name("  a\n b\t"), "a b");
         assert_eq!(clean_name(&"ñ".repeat(200)).chars().count(), MAX_NAME);
     }

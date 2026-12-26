@@ -72,6 +72,13 @@ impl Editor {
     /// These drawings, each with its box on the page, as shapes of a slide. `None` if something of
     /// theirs would be lost, as a table in a text box: then they go as they look.
     pub fn for_slides(&mut self, v: &[(u32, [f32; 4])]) -> Option<SlideShapes> {
+        self.shapes_for_slides(v, true)
+    }
+    /// One of them without its text, whatever it has.
+    pub fn look_for_slides(&mut self, id: u32, size: (f32, f32)) -> Option<SlideShapes> {
+        self.shapes_for_slides(&[(id, [0., 0., size.0, size.1])], false)
+    }
+    fn shapes_for_slides(&mut self, v: &[(u32, [f32; 4])], text: bool) -> Option<SlideShapes> {
         self.q.refresh();
         let part = self.part_at(v.first()?.0);
         let rels = self.q.relationships(&part);
@@ -87,7 +94,12 @@ impl Editor {
             let f = figure(holder)?;
             m.ns = namespaces(root, f.id);
             m.numbers.clear();
-            let mut o = self.figure_for_slides(f, holder.child("docPr"), &mut m, 0)?;
+            let bare = (!text).then(|| {
+                let mut f = f.clone();
+                f.children.retain(|c| !matches!(c, Child::E(e) if matches!(e.local(), "txbx" | "linkedTxbx" | "bodyPr")));
+                f
+            });
+            let mut o = self.figure_for_slides(bare.as_ref().unwrap_or(f), holder.child("docPr"), &mut m, 0)?;
             // The lines go on ending in the shapes that come with them.
             let numbers: std::collections::HashMap<String, String> = m.numbers.drain(..).collect();
             o.walk_mut(&mut |e| if e.is("cNvCxnSpPr") {
@@ -235,7 +247,8 @@ impl Editor {
                 Align::Left => "l",
                 Align::Center => "ctr",
                 Align::Right => "r",
-                Align::Justified => "just",
+                Align::Justified | Align::JustifiedCenter => "just",
+                Align::JustifiedAll => "dist",
             };
             let _ = write!(o, "<a:p><a:pPr marL=\"{}\" marR=\"{}\" indent=\"{}\" algn=\"{algn}\"{}>", emu(q.left.clamp(0., 4000.)), emu(q.right.clamp(0., 4000.)), emu(q.first_line.clamp(-4000., 4000.)), if q.rtl { " rtl=\"1\"" } else { "" });
             match q.line_spacing.as_multiple() {
@@ -307,7 +320,7 @@ fn background(f: &Elem, theme: &ooxml::theme::Theme) -> Option<Color> {
 }
 /// As the automatic colour of the letters looks at it.
 fn is_dark(c: Color) -> bool {
-    (c >> 16 & 255) * 299 + (c >> 8 & 255) * 587 + (c & 255) * 114 < 96_000
+    ooxml::shade::is_dark(c, 1.)
 }
 /// How the letters are, all said.
 fn letters(c: &PropC, name: &str, color: Color, link: Option<&str>) -> String {

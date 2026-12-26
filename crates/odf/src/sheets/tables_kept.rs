@@ -117,8 +117,22 @@ fn built_in_pivot(name: &str) -> bool {
     let k = |p: &str| name.strip_prefix("PivotStyle").and_then(|s| s.strip_prefix(p)).is_some_and(|s| (1..=28).any(|k| k.to_string() == s));
     k("Light") || k("Medium") || k("Dark")
 }
-/// The attributes for the style of a pivot table.
+/// Words of its own and how far in its labels go.
+const PIVOT_WORDS: [(&str, &str); 3] = [("row-caption", "rowHeaderCaption"), ("column-caption", "colHeaderCaption"), ("indent", "indent")];
+/// The attributes of a `pivotTableDefinition` for what `pivot_look` kept of them.
+pub(super) fn pivot_words(n: &Node) -> String {
+    let kept = |(k, a): &(&str, &str)| n.attr(k).filter(|v| *k != "indent" || v.parse::<u8>().is_ok()).map(|v| format!(" {a}=\"{}\"", escaped(v)));
+    PIVOT_WORDS.iter().filter_map(kept).collect()
+}
+/// The attributes for the style of a pivot table, and for what is only of Excel.
 pub(super) fn pivot_look(t: &Node) -> String {
+    let mut o: String = PIVOT_WORDS.iter().filter_map(|(k, a)| t.attr(a).filter(|v| *a != "indent" || *v != "0").map(|v| format!(" ro:{k}=\"{}\"", escaped(v)))).collect();
+    if t.child("extLst").and_then(|e| e.find("pivotTableDefinition")).is_some_and(|x| matches!(x.attr("hideValuesRow"), Some("1" | "true"))) {
+        o.push_str(" ro:values-row=\"false\"");
+    }
+    o + &pivot_style_name(t)
+}
+fn pivot_style_name(t: &Node) -> String {
     let Some(i) = t.child("pivotTableStyleInfo") else { return String::new() };
     let Some(s) = i.attr("name").filter(|s| built_in_pivot(s)) else { return String::new() };
     let on: Vec<&str> = PIVOT_LOOKS.iter().filter(|(_, k)| matches!(i.attr(k), Some("1" | "true"))).map(|x| x.0).collect();

@@ -352,3 +352,51 @@ fn what_would_be_missed_is_said_before_writing_it_again() {
     assert_eq!(lost("{\\*\\invented{\\*\\another a}\\posx3}a").len(), 1);
     assert!(losses(b"junk").is_empty());
 }
+/// The words of a table with its own place are of each row, and rows with another are another table.
+#[test]
+fn tables_with_text_around() {
+    let row = |more: &str, t: &str| format!("\\trowd{more}\\trgaph108\\cellx1500\\pard\\intbl {t}\\cell\\row");
+    let one = "\\tdfrmtxtLeft141\\tdfrmtxtRight200\\tdfrmtxtTop60\\tdfrmtxtBottom80\\tpvpara\\tphmrg\\tposx-300\\tposnegx-300\\tposy200\\tabsnoovrlp1";
+    let two = "\\tpvpg\\tphpg\\tposxr\\tposyb";
+    let (d, w) = read(&format!("{{\\rtf1\\pard before\\par{}{}{}{}\\pard around\\par{}\\pard end\\par}}", row(one, "a"), row(one, "b"), row(two, "c"), row("", "d"), row("\\tposnegx300\\tposnegy40", "e")));
+    assert!(w.is_empty(), "{w:?}");
+    let v: Vec<_> = blocks(&d).into_iter().filter_map(|b| if let Block::Table(t) = b { Some((t.rows.len(), t.float.as_deref().copied())) } else { None }).collect();
+    assert_eq!(v.iter().map(|t| t.0).collect::<Vec<_>>(), [2, 1, 1, 1]);
+    use document::{Place, RelativeTo::*};
+    let a = v[0].1.unwrap();
+    // The place is that of the letters, and here that of the edge.
+    assert_eq!((a.h, a.v, a.distance, a.overlap), ((Margin, Place::Offset(-20.4)), (Text, Place::Offset(10.)), [3., 10., 4., 7.05], false));
+    let b = v[1].1.unwrap();
+    assert_eq!((b.h, b.v, b.overlap), ((Page, Place::Aligned(1.)), (Page, Place::Aligned(1.)), true));
+    assert!(v[2].1.is_none());
+    let c = v[3].1.unwrap();
+    assert_eq!((c.h, c.v), ((Text, Place::Offset(-20.4)), (Margin, Place::Offset(-2.))));
+    // Nothing breaks with what makes no sense.
+    read(&format!("{{\\rtf1{}{}\\par}}", row("\\tposx-2147483648\\tposy2147483647\\tdfrmtxtTop-99999999\\tposnegx-2147483648", "a"), row("\\tposx\\tposnegy\\tphpg", "b")));
+}
+
+#[test]
+fn a_phonetic_guide() {
+    let s = r#"{\rtf1\ansi a {\field{\*\fldinst{\b\fs24 EQ \\* jc2 \\* "Font:MS Mincho" \\* hps10 \\o\\ad(\\s\\up 9(\u12392?\u12358?),\u26481?)}}{\fldrslt }} b {\field{\*\fldinst{EQ \\f(1,2)}}{\fldrslt half}}\par}"#;
+    let (d, _) = read(s);
+    let p = &paragraphs(&d)[0];
+    assert_eq!(p.text(), "a 東 b half");
+    let r = p.chunks.iter().find_map(|c| c.prop.ruby.as_ref().map(|r| (r, c))).unwrap();
+    assert_eq!((r.0.text.as_str(), r.0.prop.size, r.0.raise, r.1.prop.size, r.1.prop.bold), ("とう", 5., Some(9.), 12., true));
+}
+
+#[test]
+fn the_protection_of_the_document() {
+    let settings = |s: &str| {
+        let c = to_docx(format!("{{\\rtf1\\ansi {s}\\pard a\\par}}").as_bytes()).unwrap();
+        String::from_utf8(ooxml::Package::from_bytes(c.bytes).unwrap().part("word/settings.xml").unwrap().to_vec()).unwrap()
+    };
+    for (word, edit) in [("\\formprot", "forms"), ("\\readprot\\enforceprot1\\protlevel3", "readOnly"), ("\\annotprot\\enforceprot1", "comments"), ("\\revprot\\enforceprot1", "trackedChanges")] {
+        let s = settings(word);
+        assert!(s.contains(&format!("w:edit=\"{edit}\" w:enforcement=\"1\"/>")), "{word}: {s}");
+        // With a password that is not read, it is there and cannot be lifted.
+        let s = settings(&format!("{word}{{\\*\\passwordhash 010000004c0000}}"));
+        assert!(s.contains("w:hash="), "{word}: {s}");
+    }
+    assert!(!settings("\\readprot\\enforceprot0").contains("documentProtection"));
+}

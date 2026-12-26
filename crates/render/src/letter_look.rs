@@ -11,10 +11,12 @@ pub struct LetterLook {
     pub shadow: bool,
     /// 1 raised, -1 sunken.
     pub relief: i8,
+    /// In per cent: with less than 100, what is behind is seen through them.
+    pub opacity: u8,
 }
 impl Default for LetterLook {
     fn default() -> Self {
-        LetterLook { stretch: 1., outline: false, shadow: false, relief: 0 }
+        LetterLook { stretch: 1., outline: false, shadow: false, relief: 0, opacity: 100 }
     }
 }
 /// How far a shadow falls, in ems.
@@ -28,7 +30,7 @@ fn luma(c: Color) -> u32 {
 impl LetterLook {
     /// Only what changes how they are painted, not where.
     pub fn is_painted_plain(&self) -> bool {
-        !self.outline && !self.shadow && self.relief == 0
+        !self.outline && !self.shadow && self.relief == 0 && self.opacity >= 100
     }
     /// What is painted under the letters: how far to the right and down in ems, and its colour.
     pub fn under(&self, color: Color) -> Option<(f32, Color)> {

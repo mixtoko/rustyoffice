@@ -24,7 +24,7 @@ mod guides;
 mod hatch;
 mod native;
 pub(crate) mod language;
-mod links;
+pub(crate) mod links;
 mod curved;
 mod frame;
 mod letters;
@@ -44,6 +44,8 @@ mod show;
 pub mod to_sheet;
 pub mod to_writer;
 mod new_shapes;
+mod object_styles;
+pub(crate) use new_shapes::NewShapes;
 mod notes_master;
 mod media;
 mod dates;
@@ -65,6 +67,9 @@ mod turns_tests;
 mod drawing_tests;
 #[cfg(test)]
 mod draw_tests;
+#[cfg(test)]
+mod unsaid_tests;
+mod unsaid;
 #[cfg(test)]
 mod embedded_tests;
 #[cfg(test)]
@@ -101,6 +106,17 @@ pub fn is_shaped_picture(w: &str) -> bool {
     w.trim_end_matches('.').eq_ignore_ascii_case(SHAPED_PICTURE)
 }
 
+/// Said of a picture cut with a path of its own.
+const FREE_PICTURE: &str = "las imágenes recortadas con una forma libre quedan rectangulares";
+const EFFECTS: &str = "algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)";
+pub(crate) fn effects_lost() -> String {
+    capitalize(EFFECTS.into())
+}
+/// What is only so in a presentation: in a text such a picture is a shape, that is seen everywhere, and
+/// one in two tones has them in its pixels. `loses` tells whether it has other effects.
+pub fn only_in_slides(w: &str, loses: bool) -> bool {
+    w == SHAPED_PICTURE || w == FREE_PICTURE || w == EFFECTS && !loses
+}
 /// In ODF the letters of a fontwork are painted with the fill of its shape.
 const ONE_PAINT: &str = "los rótulos de Fontwork se quedan con un solo color y sin el fondo ni el borde de su recuadro";
 
@@ -182,6 +198,8 @@ fn flat_to_pptx(odf: &[u8]) -> ConvResult {
     }
     let package = w.finish().map_err(|e| e.to_string())?.into_inner();
     let mut z = Zip::from_bytes(&package)?;
+    let themes = read_odp::themes(&root);
+    read_odp::settle_theme(&mut root, &themes);
     let mut p = read_odp::read_trees(&root, &root, Some(&root), &mut z)?;
     p.about = crate::text::properties::Data::of_flat(odf);
     if cut {
@@ -263,6 +281,10 @@ pub(crate) struct Stand {
 /// Most patterns drawn as pictures.
 const MAX_MADE: usize = 200;
 
+/// How the picture of a pattern is called (`Medium::pattern` reads it): no entry of a file can be called so.
+pub fn pattern_name(prst: &str, front: render::Color, behind: Option<render::Color>) -> String {
+    format!("\0{prst} {front:06x} {behind:06x?}.png")
+}
 impl<'b> Zip<'b> {
     pub(crate) fn from_bytes(b: &'b [u8]) -> Result<Zip<'b>, String> {
         let z = ooxml::archive(b).map_err(|_| "El archivo está dañado o no es una presentación.".to_string())?;
@@ -276,8 +298,7 @@ impl<'b> Zip<'b> {
     }
     /// The pattern as a picture to repeat, and the name it goes by from here on.
     pub fn pattern(&mut self, prst: &str, front: render::Color, behind: Option<render::Color>) -> Option<String> {
-        // No entry of a file can be called so.
-        let name = format!("\0{prst} {front:06x} {behind:06x?}.png");
+        let name = pattern_name(prst, front, behind);
         if !self.made.contains_key(&name) {
             let b = render::pattern::picture(prst, front, behind).filter(|_| self.patterns < MAX_MADE)?;
             self.patterns += 1;
@@ -301,11 +322,28 @@ impl<'b> Zip<'b> {
         }
         Some(name)
     }
+    /// The part that is seen of a picture that fills a shape: ODF does not know how to crop those.
+    pub fn cut(&mut self, part: &str, clip: [f32; 4]) -> Option<String> {
+        let name = format!("\0cut {clip:?} {part}.png");
+        if !self.made.contains_key(&name) {
+            let b = self.read(part)?;
+            self.made.insert(name.clone(), Made::Whole(self.clearing.seen(&b, clip, Default::default())?));
+        }
+        Some(name)
+    }
     /// A picture made here, and the name it goes by.
     pub fn drawn(&mut self, what: &str, png: Vec<u8>) -> String {
         let name = format!("\0{what}.png");
         self.made.insert(name.clone(), Made::Whole(png));
         name
+    }
+    /// The same of one that many may share: it is made only the first time.
+    pub fn drawn_once(&mut self, what: &str, png: impl FnOnce() -> Option<Vec<u8>>) -> Option<String> {
+        let name = format!("\0{what}.png");
+        if !self.made.contains_key(&name) {
+            self.made.insert(name.clone(), Made::Whole(png()?));
+        }
+        Some(name)
     }
     /// What the picture of an object is.
     pub fn stand(&mut self, part: &str) -> Stand {
@@ -528,6 +566,9 @@ pub(crate) fn transition_from_smil(kind: Option<&str>, sub: Option<&str>, dir: O
 /// Model transition to SMIL: type, subtype and whether it is reversed.
 pub(crate) fn smil_from_transition(t: &Transition) -> (&'static str, &'static str, bool) {
     let attr = |k: &str| t.attrs.iter().find(|a| a.0 == k).map(|a| a.1.as_str());
+    if t.name == "morph" {
+        return ("fade", "crossfade", false);
+    }
     let f = TRANSITIONS
         .iter()
         .find(|f| f.0 == t.name && !f.1.is_empty() && (attr(f.1) == Some(f.2) || f.2 == "1" && attr(f.1) == Some("true")))

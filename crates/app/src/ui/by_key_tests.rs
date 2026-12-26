@@ -11,7 +11,7 @@ fn control(a: Action) -> Option<String> {
         Action::Dialog(Act::Accept) => dialog::ACCEPT,
         Action::Dialog(Act::Cancel) => dialog::CANCEL,
         Action::TextField(FieldId::Dialog(i)) => i,
-        Action::Dialog(Act::Toggle(i) | Act::Choose(i, _) | Act::DropDown(i) | Act::Palette(i) | Act::Combo(i, _) | Act::Button(i) | Act::Grid(i, _) | Act::Color(i, _)) => i,
+        Action::Dialog(Act::Toggle(i) | Act::Choose(i, _) | Act::DropDown(i) | Act::Palette(i) | Act::Combo(i, _) | Act::Button(i) | Act::Grid(i, _) | Act::Cuts(i, _) | Act::Color(i, _)) => i,
         a => return Some(ring::kind(a)),
     };
     Some(id.to_string())

@@ -1,9 +1,14 @@
 //! ODT (and OTT, and the flat ODT `.fodt`) to the neutral model.
+use ooxml::contour::Contour;
 use ooxml::light_sort::LightSort as _;
 use super::dom::{self, E, H};
 use super::indents::{Indents, To};
 use super::model::*;
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+/// Gradients of a document that are looked at.
+const MAX_SHADES: usize = 10_000;
 
 mod page_fill;
 mod shapes;
@@ -60,6 +65,7 @@ pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, Str
         if cut {
             l.doc.warn(crate::CUT);
         }
+        l.settle_lines();
         return Ok(l.doc);
     }
     let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
@@ -95,7 +101,7 @@ pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, Str
         Some(Err(f)) => l.doc.foreign_citations = Some(f),
         None => {}
     }
-    l.doc.forms_only = setting(&settings, "ProtectForm") == Some(true);
+    l.doc.protection = super::protection::from_odt(&|n| item(&settings, n));
     l.read_all(&styles)?;
     if cut {
         l.doc.warn(crate::CUT);
@@ -103,6 +109,7 @@ pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, Str
     if macros {
         l.doc.warn(crate::macros::NOTICE);
     }
+    l.settle_lines();
     Ok(l.doc)
 }
 
@@ -143,6 +150,11 @@ fn compatibility(d: &mut Doc, settings: &[u8]) {
     d.no_shrink = setting(settings, "JustifyLinesWithShrinking") != Some(true);
     d.note_gap = Some(6.2);
     d.rules = super::model::RULES.iter().filter_map(|r| Some((r.0, setting(settings, r.0)?))).collect();
+    // Of LibreOffice itself, before it had this one: how the rows of a grid grow depends on it.
+    if !d.rules.is_empty() && d.rules.iter().all(|r| r.0 != "MsWordCompGridMetrics") {
+        d.rules.push(("MsWordCompGridMetrics", !d.add_spacing));
+    }
+    d.grid_in_tables = setting(settings, super::model::GRID_IN_TABLES).unwrap_or(true);
     d.no_expand_break = setting(settings, "DoNotJustifyLinesWithManualBreak").unwrap_or(false);
     // Not said: as in LibreOffice's own texts, unless it is one from Word.
     d.endnotes_apart = setting(settings, "ContinuousEndnotes").map_or(d.add_spacing, |c| !c);
@@ -155,6 +167,10 @@ struct Ctx {
 }
 
 struct Reader<'a> {
+    /// The `draw:stroke-dash` by name, once a picture asks for one.
+    dashes: std::cell::OnceCell<HashMap<&'a str, &'a E>>,
+    /// Some line is glued to a shape.
+    joined: bool,
     /// The boxes whose text goes on in others, once there is a box.
     chains: Option<super::linked::Chains>,
     styles: &'a E,
@@ -197,6 +213,8 @@ struct Reader<'a> {
     last: HashMap<usize, u32>,
     next_inst: u32,
     media: HashMap<String, usize>,
+    /// Pixels that may still be looked at to find the outline of pictures that do not bring theirs.
+    outlined: u64,
     /// Pictures that stand for an object: the one they were, if any, and what they are of.
     stand_ins: HashMap<ooxml::stand_in::Key, usize>,
     signatures: ooxml::signature_line::Pictures<usize>,
@@ -234,6 +252,8 @@ struct Reader<'a> {
     in_cell: usize,
     /// Where to look for list and page styles: automatic and common ones of styles.xml.
     roots_s: Vec<&'a E>,
+    /// The gradients of the document, once some paragraph asks for one.
+    shades: std::cell::OnceCell<HashMap<&'a str, Arc<ooxml::shade::Gradient>>>,
     auto_c: Option<&'a E>,
     /// Open insertions: the file's identifier and our own.
     open: Vec<(String, usize)>,
@@ -304,6 +324,7 @@ fn right_to_left(x: &E) -> bool {
 impl<'a> Reader<'a> {
     fn new(content: &'a E, styles: &'a E, meta: &'a E, q: Option<ooxml::Package>) -> Reader<'a> {
         let mut l = Reader {
+            outlined: 100_000_000,
             chains: None,
             styles,
             absolute_tabs: false,
@@ -316,6 +337,8 @@ impl<'a> Reader<'a> {
             q,
             bytes: None,
             shapes: None,
+            joined: false,
+            dashes: Default::default(),
             content,
             meta,
             fonts: HashMap::new(),
@@ -358,6 +381,7 @@ impl<'a> Reader<'a> {
             size_cache: HashMap::new(),
             cells: 0,
             in_cell: 0,
+            shades: Default::default(),
             roots_s: [styles.child("office:automatic-styles"), styles.child("office:styles")].into_iter().flatten().collect(),
             auto_c: content.child("office:automatic-styles"),
             open: vec![],
@@ -388,6 +412,12 @@ impl<'a> Reader<'a> {
             l.doc.citation_style = ooxml::bibliography::Style::Ieee;
         }
         if let Some(s) = styles.child("office:styles") {
+            l.doc.theme = s.path(&["loext:theme", "loext:theme-colors"]).map(|c| crate::theme_color::colors(c.elems().filter_map(|x| Some((x.attr("loext:name")?, x.attr("loext:color")?)))));
+            let shapes = s.elems().find(|x| x.n == "style:default-style" && x.attr("style:family") == Some("graphic")).and_then(|x| x.child("style:graphic-properties"));
+            l.doc.new_shapes = shapes.and_then(|p| {
+                let of = |w: &str| p.elems().filter_map(|x| crate::theme_color::of(&x.n, &|k| x.attr(k), x.elems().filter_map(|t| Some((t.attr("loext:type")?, t.attr("loext:value")?))))).find(|m| m.0 == w).map(|m| m.1);
+                crate::slides::NewShapes::from_default(&|k| p.attr(&format!("{}:{k}", if k.starts_with("stroke-") { "svg" } else { "draw" })), &of)
+            });
             for x in s.elems() {
                 match x.n.as_str() {
                     "style:style" => {
@@ -505,7 +535,7 @@ impl<'a> Reader<'a> {
                 self.doc.default_rp.kept.without(super::kept::NO_BREAKS);
             }
             if let Some(p) = d.child("style:paragraph-properties") {
-                self.doc.default_pp = self.para_props_of(p, None, self.doc.default_rp.size);
+                self.doc.default_pp = self.para_props_of(p, None, self.doc.default_rp.size, None);
                 self.doc.default_pp.kept.without(super::kept::LADDER);
                 self.doc.default_pp.breaks = self.breaks_of(d);
                 self.doc.default_tab = p.attr("style:tab-stop-distance").and_then(length);
@@ -554,7 +584,7 @@ impl<'a> Reader<'a> {
             if pc.size.is_some() {
                 pc.size = Some(size);
             }
-            let mut pp = e.child("style:paragraph-properties").map(|p| self.para_props_of(p, e.attr("style:parent-style-name"), Some(size))).unwrap_or_default();
+            let mut pp = e.child("style:paragraph-properties").map(|p| self.para_props_of(p, e.attr("style:parent-style-name"), Some(size), self.shade_of(e))).unwrap_or_default();
             pp.hyphenate = super::typography::odt_hyphenate(e.child("style:text-properties"));
             pp.breaks = self.breaks_of(e);
             if kind == StyleKind::Paragraph {
@@ -651,6 +681,8 @@ impl<'a> Reader<'a> {
         c.font = a("style:font-name").map(|f| self.font(f)).or_else(|| a("fo:font-family").map(|f| f.trim_matches(['\'', '"']).to_string()));
         c.font_east_asia = a("style:font-name-asian").map(|f| self.font(f));
         c.font_complex = a("style:font-name-complex").map(|f| self.font(f));
+        super::letter_features::from_name(&mut c);
+        super::letter_features::from_odf(t, &self.telling, &mut c);
         c.size = a("fo:font-size").and_then(|s| size(s, base));
         c.bold = a("fo:font-weight").map(|w| w == "bold" || w.parse::<u32>().is_ok_and(|n| n >= 600));
         c.italic = a("fo:font-style").map(|s| s == "italic" || s == "oblique");
@@ -687,6 +719,10 @@ impl<'a> Reader<'a> {
             c.color = Some("auto".into());
         } else {
             c.color = a("fo:color").and_then(hex);
+            // One of the theme says so beside it.
+            if let Some(x) = t.child("loext:char-complex-color").filter(|_| c.color.is_some()) {
+                c.color_theme = crate::theme_color::of(&x.n, &|k| x.attr(k), x.elems().filter_map(|t| Some((t.attr("loext:type")?, t.attr("loext:value")?)))).map(|(_, m)| (m >> 24) as u8);
+            }
         }
         c.highlight = a("fo:background-color").and_then(hex);
         if a("fo:background-color") == Some("transparent") {
@@ -734,6 +770,28 @@ impl<'a> Reader<'a> {
         }
         self.default_style_el.and_then(|d| d.child("style:paragraph-properties")).and_then(f)
     }
+    /// The gradient behind the paragraphs of a style, which LibreOffice has beside their other properties.
+    fn shade_of(&self, style: &E) -> Option<Arc<ooxml::shade::Gradient>> {
+        let p = style.child("loext:graphic-properties").filter(|p| p.attr("draw:fill") == Some("gradient"))?;
+        let all = self.shades.get_or_init(|| {
+            let each = self.roots_s.iter().flat_map(|r| r.elems()).filter(|e| e.is("draw:gradient"));
+            each.take(MAX_SHADES).filter_map(|e| Some((e.attr("draw:name")?, Arc::new(crate::slides::read_odp::in_text::shade(&shapes::copy(e))?)))).collect()
+        });
+        all.get(p.attr("draw:fill-gradient-name")?).cloned()
+    }
+    /// The one of the nearest style that says what is behind its paragraphs.
+    fn inherited_shade(&self, parent: Option<&str>) -> Option<Arc<ooxml::shade::Gradient>> {
+        let mut at = parent.and_then(|n| self.style_el("paragraph", n));
+        for _ in 0..40 {
+            let e = at?;
+            let says = e.child("loext:graphic-properties").is_some_and(|p| p.attr("draw:fill").is_some()) || e.child("style:paragraph-properties").is_some_and(|p| p.attr("fo:background-color").is_some());
+            if says {
+                return self.shade_of(e);
+            }
+            at = e.attr("style:parent-style-name").and_then(|n| self.style_el("paragraph", n));
+        }
+        None
+    }
     /// Borders, and the padding of a background without them, wherever each one is said.
     fn paragraph_borders(&self, p: &E, parent: Option<&str>, r: &mut PropP) {
         self.own_borders(p, parent, r);
@@ -755,6 +813,9 @@ impl<'a> Reader<'a> {
             r.borders = odt_padding(p, color.as_deref(), borders_of(p));
             if let (Some(b), Some(c)) = (&r.borders, color) {
                 if is_unseen(b, &c) {
+                    if r.background.is_none() {
+                        r.gradient = self.inherited_shade(parent);
+                    }
                     r.background = Some(c);
                 }
             }
@@ -790,18 +851,23 @@ impl<'a> Reader<'a> {
     }
 
     /// `parent` is the style it inherits from; its indent moves the tabs to the page margin.
-    fn para_props_of(&self, p: &E, parent: Option<&str>, letters: Option<f32>) -> PropP {
+    fn para_props_of(&self, p: &E, parent: Option<&str>, letters: Option<f32>, shade: Option<Arc<ooxml::shade::Gradient>>) -> PropP {
         let a = |k: &str| p.attr(k);
         let mut r = PropP::default();
         r.align = a("fo:text-align").map(|v| match v {
             "center" => Align::Center,
             "end" | "right" => Align::Right,
-            "justify" => Align::Just,
+            "justify" => match a("fo:text-align-last") {
+                Some("justify") => Align::JustAll,
+                Some("center") => Align::JustCenter,
+                _ => Align::Just,
+            },
             _ => Align::Left,
         });
         r.left = a("fo:margin-left").and_then(length);
         r.right = a("fo:margin-right").and_then(length);
-        r.background = a("fo:background-color").and_then(hex);
+        r.background = shade.as_ref().map(|g| format!("{:06X}", g.mean())).or_else(|| a("fo:background-color").and_then(hex));
+        r.gradient = shade;
         self.paragraph_borders(p, parent, &mut r);
         r.first_line = a("fo:text-indent").and_then(length);
         r.before = a("fo:margin-top").and_then(length);
@@ -850,6 +916,11 @@ impl<'a> Reader<'a> {
         r.keep_lines = a("fo:keep-together").map(|v| v == "always");
         r.widow_control = a("fo:widows").or(a("fo:orphans")).map(|v| v != "0");
         r.contextual = a("style:contextual-spacing").map(|v| v == "true");
+        let share = |k: &str| a(k).and_then(|v| v.trim().strip_suffix('%')?.trim().parse::<f32>().ok()).filter(|v| *v >= 0.).map_or(0, |v| v.round().clamp(1., 1000.) as u16);
+        let justified = matches!(r.align, Some(Align::Just | Align::JustThai | Align::JustAll | Align::JustCenter));
+        // What is written of a justified paragraph whose spaces may shrink says nothing of its own.
+        r.word_spaces = Some(["loext:word-spacing-minimum", "loext:word-spacing", "loext:word-spacing-maximum"].map(share)).filter(|v| *v != [0; 3] && !(justified && !self.doc.no_shrink && *v == [75, 0, 133]));
+        r.grid = a("style:snap-to-layout-grid").map(|v| v == "true");
         r.page_break_before = a("fo:break-before").map(|v| v == "page");
         // Said next to a column break, LibreOffice takes neither from a DOCX.
         if a("fo:break-before") == Some("column") && self.inherited(parent, |e| e.attr("fo:break-before").map(|v| v == "page")) != Some(true) {
@@ -985,6 +1056,10 @@ impl<'a> Reader<'a> {
             p.gutter = x.attr("loext:margin-gutter").and_then(length).unwrap_or(0.).clamp(0., mg[3]);
             mg[3] -= p.gutter;
             p.rtl = right_to_left(x);
+            if matches!(x.attr("style:layout-grid-mode"), Some("line" | "both")) {
+                let v = |k: &str| x.attr(k).and_then(length).unwrap_or(0.);
+                p.grid = Some(v("style:layout-grid-base-height") + v("style:layout-grid-ruby-height")).filter(|v| GRID.contains(v)).unwrap_or(0.);
+            }
             if let Some(c) = x.child("style:columns") {
                 p.columns = c.attr("fo:column-count").and_then(|n| n.parse().ok()).unwrap_or(1).clamp(1, 16);
                 p.column_gap = c.attr("fo:column-gap").and_then(length).unwrap_or(p.column_gap);
@@ -1466,7 +1541,7 @@ impl<'a> Reader<'a> {
             let parent = a.attr("style:parent-style-name").map(String::from);
             let size = parent.as_deref().map_or(self.doc.default_rp.size.unwrap_or(12.), |p| self.size_of_run(p, 0));
             let letters = a.child("style:text-properties").and_then(|t| t.attr("fo:font-size")).and_then(|s| self::size(s, size)).unwrap_or(size);
-            let mut pp = a.child("style:paragraph-properties").map(|p| self.para_props_of(p, parent.as_deref(), Some(letters))).unwrap_or_default();
+            let mut pp = a.child("style:paragraph-properties").map(|p| self.para_props_of(p, parent.as_deref(), Some(letters), self.shade_of(a))).unwrap_or_default();
             pp.hyphenate = super::typography::odt_hyphenate(a.child("style:text-properties"));
             pp.breaks = self.breaks_of(a);
             let mut pc = a.child("style:text-properties").map(|t| self.rp_of(t, size)).unwrap_or_default();
@@ -1788,9 +1863,11 @@ impl<'a> Reader<'a> {
                 *spacing = false;
             }
             "draw:frame" => {
-                if let Some(t) = super::floating_tables::inside(x) {
+                let table = super::floating_tables::inside(x).map(|t| (t, self.float_of(x, t)));
+                if let Some((t, float)) = table.filter(|t| t.0.attr("ro:float").is_some() || t.1.is_some()) {
                     let outside = std::mem::take(&mut self.loose);
-                    let t = self.table(t);
+                    let mut t = self.table(t);
+                    t.float = t.float.or(float);
                     self.loose = outside;
                     self.floating.push(t);
                 } else if let Some(mut i) = self.frame(x) {
@@ -2006,7 +2083,22 @@ impl<'a> Reader<'a> {
             }
             "text:ruby" => {
                 if let Some(b) = x.child("text:ruby-base") {
-                    self.inline(b, ctx, o, spacing);
+                    let mut v = vec![];
+                    self.inline(b, ctx, &mut v, spacing);
+                    let look = x.attr("text:style-name").and_then(|n| self.style_el("ruby", n)).and_then(|s| s.child("style:ruby-properties"));
+                    if look.and_then(|l| l.attr("style:ruby-position")) == Some("below") {
+                        self.doc.warn("Las guías fonéticas que van debajo del texto se ponen encima.");
+                    }
+                    let align = super::ruby::RubyAlign::from_odf(look.and_then(|l| l.attr("style:ruby-align")));
+                    let mut over = vec![];
+                    if let Some(t) = x.child("text:ruby-text") {
+                        // Its size is not that of the text.
+                        let mut c = ctx.clone();
+                        c.pc.size = None;
+                        let c = self.ctx_span(&c, t.attr("text:style-name"));
+                        self.inline(t, &c, &mut over, &mut false);
+                    }
+                    o.extend(super::ruby::under(super::ruby::guide(&over, None, align), v));
                 }
             }
             "text:alphabetical-index-mark" => {
@@ -2121,6 +2213,20 @@ impl<'a> Reader<'a> {
             _ => {}
         }
     }
+    /// The place of a table that says nothing of it, from that of its frame. One with a border or a
+    /// background is a box with a table.
+    fn float_of(&self, f: &'a E, t: &E) -> Option<super::floating_tables::Float> {
+        let bare = |k: &str| matches!(self.graphic(f).iter().find_map(|s| s.child("style:graphic-properties")?.attr(k)), None | Some("none" | "transparent" | "0cm" | "0pt" | "0in"));
+        if t.attr("ro:float").is_some() || !["fo:border", "fo:background-color", "fo:padding"].iter().all(|k| bare(k)) {
+            return None;
+        }
+        let size = ["svg:width", "svg:height"].map(|k| f.attr(k).and_then(length).unwrap_or(0.));
+        let size = (size[0], size[1]);
+        let never_over = self.graphic(f).iter().find_map(|s| s.child("style:graphic-properties")?.attr("loext:allow-overlap")) == Some("false");
+        let mut r = super::floating_tables::Float::from_anchor(&self.anchor_of(f)?.on_paper(&self.page, size))?;
+        r.never_over = never_over;
+        Some(r)
+    }
     fn anchor_of(&self, f: &'a E) -> Option<Anchor> {
         let anchor_type = f.attr("text:anchor-type").unwrap_or("paragraph");
         // The style only says what is different from its parent (`Graphics`, `OLE`…).
@@ -2136,8 +2242,13 @@ impl<'a> Reader<'a> {
         }
         {
             let page = anchor_type == "page";
+            let turns = matches!(ga("style:horizontal-pos"), Some("inside" | "outside" | "from-inside"));
             let rel_h = match ga("style:horizontal-rel") {
-                Some("page" | "page-start-margin" | "page-end-margin") => RelH::Page,
+                Some("page") => RelH::Page,
+                Some("page-start-margin") if turns => RelH::Inside,
+                Some("page-end-margin") if turns => RelH::Outside,
+                Some("page-start-margin") => RelH::StartMargin,
+                Some("page-end-margin") => RelH::EndMargin,
                 Some("page-content") => RelH::Margin,
                 Some("char") => RelH::Character,
                 // For LibreOffice the "paragraph" of a frame of the page is the page.
@@ -2146,9 +2257,11 @@ impl<'a> Reader<'a> {
                 None if page => RelH::Page,
                 None => RelH::Column,
             };
-            let rel_v = match ga("style:vertical-rel") {
+            let rel_v = match chain.iter().find_map(|p| p.attr("style:vertical-rel").or(p.attr("loext:vertical-rel"))) {
                 Some("page") => RelV::Page,
                 Some("page-content") => RelV::Margin,
+                Some("page-content-top") => RelV::TopMargin,
+                Some("page-content-bottom") => RelV::BottomMargin,
                 Some("line" | "char" | "baseline" | "text") => RelV::Line,
                 Some(_) => RelV::Paragraph,
                 None if page => RelV::Page,
@@ -2178,26 +2291,14 @@ impl<'a> Reader<'a> {
                 Some("dynamic" | "biggest") => WrapSide::Largest,
                 _ => WrapSide::Both,
             };
+            let contour = (fitting == Wrap::Square && ga("style:wrap-contour") == Some("true")).then(|| {
+                let through = ga("style:wrap-contour-mode") == Some("full");
+                let own = f.child("draw:contour-polygon").and_then(|c| Contour::of_odf(c.attr("svg:viewBox")?, c.attr("draw:points")?, through, c.attr("draw:recreate-on-edit") == Some("false")));
+                Arc::new(own.unwrap_or(Contour { through, ..Contour::whole() }))
+            });
             let margin = ["fo:margin-top", "fo:margin-bottom", "fo:margin-left", "fo:margin-right"].map(|k| ga(k).or(ga("fo:margin")).and_then(length).unwrap_or(0.).max(0.));
-            let mut x = f.attr("svg:x").and_then(length).unwrap_or(0.);
-            let mut h_align = h_align;
-            // Inside a margin of the page, that Word measures from the edge of the paper.
-            let margin_h = match ga("style:horizontal-rel") {
-                Some("page-start-margin") => Some((0., self.page.margin[3] + self.page.gutter)),
-                Some("page-end-margin") => Some((self.page.width - self.page.margin[1], self.page.margin[1])),
-                _ => None,
-            };
-            if let Some((from, room)) = margin_h {
-                let free = room - f.attr("svg:width").and_then(length).unwrap_or(0.);
-                x = from
-                    + match h_align.take() {
-                        Some(HAlign::Left) => 0.,
-                        Some(HAlign::Center) => free / 2.,
-                        Some(HAlign::Right) => free,
-                        None => x,
-                    };
-            }
-            Some(Anchor { x, y: f.attr("svg:y").and_then(length).unwrap_or(0.), rel_h, rel_v, h_align, v_align, fitting, side, margin, depth: f.attr("draw:z-index").and_then(|v| v.parse().ok()) })
+            let x = f.attr("svg:x").and_then(length).unwrap_or(0.);
+            Some(Anchor { x, y: f.attr("svg:y").and_then(length).unwrap_or(0.), rel_h, rel_v, h_align, v_align, fitting, side, margin, depth: f.attr("draw:z-index").and_then(|v| v.parse().ok()), contour })
         }
     }
 
@@ -2357,9 +2458,28 @@ impl<'a> Reader<'a> {
         // Turned, flipped or with a line around, it is more than a picture.
         let turned = f.attr("draw:transform").and_then(|t| turn_of(t, width, height));
         let flipped = ["horizontal", "vertical"].map(|k| !washout && ga("style:mirror").is_some_and(|v| v.split(' ').any(|v| v == k)));
-        let drawn = ga("fo:border").and_then(border).map(|b| (b.width, b.color)).or_else(|| {
+        use crate::slides::model::DashStyle;
+        let of_border = |b: Border| {
+            let dash = match b.style {
+                BorderStyle::Points => DashStyle::Point,
+                BorderStyle::Dashed => DashStyle::Dash,
+                BorderStyle::Simple | BorderStyle::Double => DashStyle::Solid,
+            };
+            (b.whole(), b.color, dash, 1.)
+        };
+        let drawn = ga("fo:border").and_then(border).map(of_border).or_else(|| {
             let color = ga("svg:stroke-color").and_then(hex)?;
-            (ga("draw:stroke") == Some("solid")).then(|| (ga("svg:stroke-width").and_then(length).unwrap_or(0.75), color))
+            let width = ga("svg:stroke-width").and_then(length).unwrap_or(0.75).clamp(0., 100.);
+            let dash = match ga("draw:stroke")? {
+                "solid" => DashStyle::Solid,
+                "dash" => {
+                    let d = ga("draw:stroke-dash").and_then(|n| self.dash_named(n));
+                    d.map_or(DashStyle::Dash, |d| crate::slides::read_odp::dash_of(&|k| d.attr(k), (width as f64 * 12_700.) as i64))
+                }
+                _ => return None,
+            };
+            let alpha = ga("svg:stroke-opacity").and_then(|v| v.strip_suffix('%').map_or_else(|| v.parse::<f32>().ok(), |p| p.parse::<f32>().ok().map(|p| p / 100.)));
+            Some((width, color, dash, alpha.filter(|a| a.is_finite()).unwrap_or(1.).clamp(0., 1.)))
         });
         let mut anchor = anchor;
         // That of a drawing says its place in the turn; a picture of a text turns where it is.
@@ -2369,12 +2489,29 @@ impl<'a> Reader<'a> {
         }
         let natural = |m: &(String, Vec<u8>)| crate::slides::dimensions(&m.1).map(|(w, h, x, y)| (w as f64 / x * 72., h as f64 / y * 72.));
         let clip = ga("fo:clip").filter(|_| !washout).and_then(|c| clip_of(c, self.doc.media.get(middle).and_then(natural)?));
+        // That of the file is of the whole picture; if it has none, it goes round what is seen of it.
+        if let Some(c) = anchor.as_mut().and_then(|a| a.contour.as_mut()) {
+            let clip = clip.map_or([0.; 4], |c| c.map(|v| v as f32));
+            let found = if f.child("draw:contour-polygon").is_some() {
+                c.cropped(clip)
+            } else {
+                let left = &mut self.outlined;
+                self.doc.media.get(middle).and_then(|m| {
+                    let (w, h) = render::image_read::dimensions(&m.1)?;
+                    *left = left.checked_sub((w as u64 * h as u64).max(10_000))?;
+                    Contour::new(render::silhouette::of_picture(&m.1, clip)?, c.through, false)
+                })
+            };
+            if let Some(found) = found {
+                *c = Arc::new(found);
+            }
+        }
         if clip.is_some() || !washout && (turned.is_some() || flipped != [false; 2] || drawn.is_some()) {
             use crate::slides::model::{Color, Kind, Line, Rect, Shape};
             let clip = clip.unwrap_or_default();
             let emu = |v: f32| (v as f64 * 12_700.) as i64;
             let bbox = Rect { w: emu(width), h: emu(height), rot: turned.map_or(0., |t| t.0), fh: flipped[0], fv: flipped[1], ..Default::default() };
-            let line = drawn.and_then(|(w, c)| Some(Line { color: Some(Color { rgb: u32::from_str_radix(&c, 16).ok()?, alpha: 1., auto: false }), width: emu(w), ..Default::default() }));
+            let line = drawn.and_then(|(w, c, dash, alpha)| Some(Line { color: Some(Color { rgb: u32::from_str_radix(&c, 16).ok()?, alpha, auto: false }), width: emu(w), dash, ..Default::default() }));
             let seen = crate::slides::look::Look { seen: look, ..Default::default() };
             let shape = Shape { name: super::model::picture_name(f.attr("draw:name").unwrap_or("")), bbox, line, look: seen, map, description: Some(description).filter(|d| !d.is_empty()), ..Shape::fresh(Kind::Image { middle, clip }) };
             return Some(Ins::Figure(Box::new(Figure { shape, charts: vec![], texts: vec![], anchor, room: [0.; 4], kept: Default::default() })));
@@ -2382,6 +2519,11 @@ impl<'a> Reader<'a> {
         let name = if washout { String::new() } else { super::model::picture_name(f.attr("draw:name").unwrap_or("")) };
         let im = Image { middle, width, height, anchor, rise: 0., name, description, washout, look, signature: None, map, kept: Default::default() };
         Some(Ins::Image(im))
+    }
+
+    fn dash_named(&self, n: &str) -> Option<&'a E> {
+        let all = || self.styles.child("office:styles").into_iter().flat_map(|s| s.children("draw:stroke-dash")).filter_map(|d| Some((d.attr("draw:name")?, d))).collect();
+        self.dashes.get_or_init(all).get(n).copied()
     }
 
     /// A line to sign on. The picture LibreOffice gives it is an SVG, which Word does not show
@@ -2475,6 +2617,7 @@ impl<'a> Reader<'a> {
             r.indent = p.attr("fo:margin-left").and_then(length).filter(|m| *m != 0.);
             r.background = p.attr("fo:background-color").and_then(hex);
             r.space = ["fo:margin-top", "fo:margin-bottom"].map(|k| p.attr(k).or(p.attr("fo:margin")).and_then(length).unwrap_or(0.).clamp(0., 1000.));
+            r.numbers = p.attr("ro:numbers") == Some("true");
             r.cell_spacing = p.attr("ro:cell-spacing").and_then(length).filter(|v| *v > 0. && *v <= 1000.);
             r.rtl = p.attr("style:writing-mode").is_some_and(|w| w.starts_with("rl"));
         }
@@ -2544,7 +2687,7 @@ impl<'a> Reader<'a> {
             if p.attr("table:border-model").is_none() {
                 let default = self.styles.child("office:styles").and_then(|s| s.children("style:default-style").find(|d| d.attr("style:family") == Some("table")));
                 let model = default.and_then(|d| d.child("style:table-properties")).and_then(|p| p.attr("table:border-model"));
-                all.a.extend(model.map(|m| ("table:border-model".to_string(), m.to_string())));
+                all.a.push(("table:border-model".to_string(), model.unwrap_or("separating").to_string()));
             }
             r.kept = Kept::of(super::kept::TABLE, &all, &super::odt_write::table_attrs(&r));
         }
@@ -2955,5 +3098,5 @@ fn has_separator(c: &E) -> bool {
 }
 
 fn link_of(x: &E) -> Link {
-    Link::new(x.attr("xlink:href").unwrap_or(""), x.attr("office:title"), x.attr("office:target-frame-name"))
+    Link::new(crate::slides::links::file_from_odf(x.attr("xlink:href").unwrap_or("")), x.attr("office:title"), x.attr("office:target-frame-name"))
 }

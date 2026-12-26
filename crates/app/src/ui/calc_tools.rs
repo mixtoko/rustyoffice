@@ -2,6 +2,7 @@
 //! formula bar, the Function Wizard shortcut (Ctrl+F2) and AutoInput.
 use super::dialog::{Open, Act};
 use super::*;
+use crate::sheet_view::Margin;
 use ::spreadsheet::autoinput::{self, ColumnIndex};
 use ::spreadsheet::Range;
 
@@ -98,22 +99,69 @@ impl App {
         let split = matches!(self.view(), Some(View::Sheet(v)) if v.is_split());
         bar::op(if split { "Quitar la división" } else { "Dividir ventana" }, "", Action::Dialog(Act::Calc(CalcAct::Split)))
     }
+    /// What is frozen or split is not seen by pages. Whether they were in view.
+    pub(super) fn leave_pages(&mut self) -> bool {
+        let paged = self.sheet_view().is_some_and(|v| v.is_paged());
+        if let Some(v) = self.sheet_view().filter(|_| paged) {
+            v.set_paged(false);
+        }
+        paged
+    }
+    /// After what made them go.
+    pub(super) fn tell_pages_left(&mut self, left: bool) {
+        if left && self.sheet_view().is_some_and(|v| !v.is_paged()) {
+            self.notify("El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal");
+        }
+    }
+    pub(super) fn toggle_pages(&mut self) {
+        let Some(v) = self.sheet_view() else { return };
+        v.set_paged(!v.is_paged());
+        if v.is_paged() && v.sheet().is_some_and(|h| h.frozen != (0, 0) || h.division != (0., 0.)) {
+            self.notify("El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal");
+        }
+    }
+    /// The margins of the pages have no cells: with a double click, their header or their footer.
+    pub(super) fn press_margin(&mut self, x: f32, y: f32, times: u32) -> bool {
+        let Some(m) = self.sheet_view().and_then(|v| v.margin_at(x, y)) else { return false };
+        if times == 2 && m != Margin::Side {
+            self.open_header_footer(m == Margin::Footer);
+        }
+        true
+    }
     /// Splits the window at the cell cursor, or removes the split.
     fn split_window(&mut self) {
+        let left = self.leave_pages();
         let Some((sheet, ..)) = self.active() else { return };
         let Some(v) = self.sheet_view() else { return };
-        let d = if v.is_split() { (0., 0.) } else { v.split_here() };
-        v.prepare_split(d);
-        self.edit(|e, v| e.split(&mut v.workbook, sheet, d));
+        // One that there was could not be seen: it is there again.
+        if !left || !v.is_split() {
+            let d = if v.is_split() { (0., 0.) } else { v.split_here() };
+            v.prepare_split(d);
+            self.edit(|e, v| e.split(&mut v.workbook, sheet, d));
+        }
+        self.tell_pages_left(left);
     }
     /// The fill handle dropped with Ctrl.
     pub(super) fn fill_copy(&mut self, from: Range, to: Range) {
         let Some((sheet, ..)) = self.active() else { return };
-        if from != to && self.edit(|e, v| e.fill_copy(&mut v.workbook, sheet, from, to)).is_some() {
-            self.grow_columns(&[to]);
-            if let Some(v) = self.sheet_view() {
-                v.choose(to);
-            }
+        if from != to {
+            self.edit_apart(super::apart::size(&to), move |e, l| e.fill_copy(l, sheet, from, to), move |app, _| {
+                app.grow_columns(&[to]);
+                if let Some(v) = app.sheet_view() {
+                    v.choose(to);
+                }
+            });
+        }
+    }
+    /// A click on the sheet or on something over it: its pane is the one in use. What is being typed stays in its own.
+    pub(super) fn press_sheet_pane(&mut self, a: Option<Action>, x: f32, y: f32) {
+        let over = a.is_none() || super::objects::of_an_object(a);
+        if !over || self.menu.is_some() || self.prompt.is_some() || self.dialog.is_some() || self.is_editing() || !inside(self.content, x, y) {
+            return;
+        }
+        let x = self.sheet_x(x, y);
+        if let Some(v) = self.sheet_view() {
+            v.press_pane(x, y);
         }
     }
     /// A split bar dropped at (x, y).
@@ -350,6 +398,25 @@ mod tests {
         v
     }
 
+    /// What was above and to the left came into view again only by scrolling.
+    #[test]
+    fn undoing_a_split_shows_the_same_as_before() {
+        let mut b = Bench::new();
+        b.action(Action::New);
+        go(&mut b, 6, 2);
+        b.paint();
+        let at = |b: &mut Bench| (b.app.bar(true).unwrap().0, b.app.bar(false).unwrap().0);
+        let was = at(&mut b);
+        b.app.calc_act(CalcAct::Split);
+        b.paint();
+        let split = at(&mut b);
+        assert_ne!(split, was);
+        for (redo, there) in [(false, was), (true, split), (false, was)] {
+            b.action(if redo { Action::Redo } else { Action::Undo });
+            b.paint();
+            assert_eq!(at(&mut b), there, "{redo}");
+        }
+    }
     #[test]
     fn split_window_drag_and_remove() {
         let mut b = Bench::new();

@@ -112,6 +112,7 @@ impl Stroke {
             Dash::Points => vec![thickness, thickness],
             Dash::Dashed => vec![thickness * 4., thickness * 3.],
             Dash::Pattern(v) => v.iter().map(|k| thickness * *k as f32).collect(),
+            Dash::Own(long, gap) => vec![thickness * long as f32 / 100., thickness * gap as f32 / 100.],
         };
         if self.cap != LineCap::Flat {
             for (i, k) in v.iter_mut().enumerate() {

@@ -54,15 +54,17 @@ pub(in crate::ui) struct Extra {
     pub sound: Option<bool>,
     /// A dialog asked for a file to link to, and its chooser still has to open.
     pub link_file: bool,
+    /// The gallery asks for a folder.
+    pub art_folder: bool,
     /// The dialog of designs asked for a presentation: only for these slides, if it says them.
     pub design_file: Option<Option<Vec<usize>>>,
     pub design_only: Option<Vec<usize>>,
     /// The motion path being drawn is for this shape, and for this effect if it already has one.
     pub path: Option<(u32, Option<usize>)>,
-    /// The next PNG export writes every slide.
-    pub png_all: bool,
     pub outline: super::outline::OutlineView,
     pub media: super::media_view::MediaCache,
+    /// Videos being read in another thread, to be inserted.
+    pub bringing: usize,
     /// Where the headings of the sections go in the panel.
     pub heads: Vec<(usize, String)>,
     pub folds: super::sections::Folds,
@@ -90,6 +92,10 @@ pub(in crate::ui) struct Extra {
     pub fresh: Option<(usize, u32, Option<u64>)>,
     /// A picture to export, chosen in its dialog.
     pub export: Option<super::stroke::draw_image::Job>,
+    /// The same, of the show.
+    pub film: Option<super::film_dialog::Chosen>,
+    /// Another presentation that is being compared with this one.
+    pub comparing: Option<super::versus::Comparing>,
     /// Shapes the next picture chosen will fill.
     pub fill_picture: Vec<u32>,
     /// The dialog of the area wants that picture: still to be asked for, or waiting.
@@ -100,6 +106,9 @@ pub(in crate::ui) struct Extra {
     /// The rulers of a presentation; a drawing has its own say.
     pub rulers: bool,
     pub last_copy: Option<super::arrange::LastCopy>,
+    /// The notes as they were given to the editor the last time, and what the last change was.
+    pub notes_sight: super::notes_text::NotesSight,
+    pub notes_seen: (TextField, Option<crate::typed_past::Made>),
     /// Cells of a table chosen by dragging.
     pub cells: Option<super::cells::ChosenCells>,
     /// The curve being drawn, or whose points are shown.
@@ -351,7 +360,8 @@ impl App {
                 if mode == Mode::Normal || mode == Mode::Master {
                     let mark = |on: bool, s: &str| format!("{}{}", if on { "✓ " } else { "     " }, crate::lang::tr(s));
                     let (rulers, pane) = (self.slides().is_some_and(|v| v.shows_rulers()), self.object_pane);
-                    v.splice(7..7, [op(mark(rulers, "Reglas"), "Ctrl+Mayús+R", Action::Impress(Op::Drawing(super::OpD::Tool(super::stroke::draw_cmds::DrawCmd::Rulers)))), op(mark(pane, "Panel de objetos"), "Alt+F10", object(ObjectCmd::Pane))]);
+                    let side = self.has_side_panel();
+                    v.splice(7..7, [op(mark(rulers, "Reglas"), "Ctrl+Mayús+R", Action::Impress(Op::Drawing(super::OpD::Tool(super::stroke::draw_cmds::DrawCmd::Rulers)))), op(mark(side, "Panel de propiedades"), "Ctrl+F5", object(ObjectCmd::Properties)), op(mark(pane, "Panel de objetos"), "Alt+F10", object(ObjectCmd::Pane))]);
                 }
                 v.extend(self.view_options());
                 self.menu_op(o, v);
@@ -392,11 +402,12 @@ impl App {
         let current: Vec<(u32, usize, bool)> = self.slides().map(|v| v.visible_effects().to_vec()).unwrap_or_default();
         let has = |s: bool| ids.first().and_then(|id| current.iter().find(|a| a.0 == *id && a.2 == s)).is_some();
         let panel = op("Panel de animación…", "", Action::Impress(Op::Extra(super::OpX::AnimationPane)));
+        let see = op("Ver los efectos aquí", "", Action::Impress(Op::Extra(super::OpX::SeeEffects)));
         let more = op("Más efectos…", "", Action::Impress(Op::Extra(super::OpX::AddEffect)));
         let path = op("Dibujar trayectoria", "", Action::Impress(Op::Extra(super::OpX::DrawPath)));
         if ids.is_empty() {
             // Without a shape chosen there is only the list of the slide's effects.
-            self.menu_op(Op::AnimationMenu, vec![panel]);
+            self.menu_op(Op::AnimationMenu, vec![see, panel]);
             return;
         }
         let mut v: Vec<bar::Choice> = vec![];
@@ -417,7 +428,7 @@ impl App {
         } else {
             v.pop();
         }
-        v.extend([rule(), op("Copiar la animación", "", object(ObjectCmd::CopyAnimation)), op("Pegar la animación", "", object(ObjectCmd::PasteAnimation)), panel]);
+        v.extend([rule(), op("Copiar la animación", "", object(ObjectCmd::CopyAnimation)), op("Pegar la animación", "", object(ObjectCmd::PasteAnimation)), see, panel]);
         self.menu_op(Op::AnimationMenu, v);
     }
     /// Adds or removes a row or column of the table being edited.
@@ -578,11 +589,12 @@ impl App {
             let line: usize = c.text.split('\n').take(h.from.p).map(|l| l.len() + 1).sum();
             c.set(line + h.from.i, false);
             c.set(line + h.until.i, true);
+            v.extra.notes_seen = (c.clone(), None);
             v.notes_field = Some(c);
             return;
         }
         v.ensure(fonts);
-        if h.fixed {
+        if h.fixed || h.art {
             v.leave_text();
             v.sel = vec![h.shape];
             return;
@@ -634,12 +646,12 @@ impl App {
         let View::Slides(v) = &p.view else { return None };
         let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0);
         let folder = p.path.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
-        Some(WindowCommand::SaveAs { id: p.id, name: format!("{base}-{}.{}", v.current + 1, if svg { "svg" } else { "png" }), folder, pdf: false, purpose: SavePurpose::Plain })
+        Some(WindowCommand::SaveAs { id: p.id, name: format!("{base}-{}.{}", v.current + 1, if svg { "svg" } else { "png" }), folder, pdf: false, purpose: SavePurpose::Export(if svg { "svg" } else { "png" }) })
     }
     /// Draws the slide or page in view and writes it as PNG, or as SVG if the name says so.
     /// A copy: the document stays as it was.
     pub(in crate::ui) fn export_image(&mut self, path: PathBuf) -> Option<WindowCommand> {
-        if self.export_job(&path) || self.export_all(&path) || self.export_selection(&path) {
+        if self.export_job(&path) || self.export_selection(&path) {
             return None;
         }
         let fonts = &mut self.fonts;
@@ -660,6 +672,10 @@ impl App {
 
 /// Effect index that removes the animation.
 pub(super) const REMOVE: u8 = 255;
+/// The effects a shape may come in with, by their number and name.
+pub(in crate::ui) fn entrance_names() -> impl Iterator<Item = (u8, String)> {
+    EFFECTS.iter().enumerate().map(|(k, (n, _))| (k as u8, format!("{}: {}", crate::lang::tr("Entrada"), crate::lang::tr(n))))
+}
 
 /// The page as a picture, of the kind that the name says: a vector one, or one of that many pixels.
 pub(in crate::ui) fn save_page(p: &Page, (w, h): (usize, usize), path: &Path, painter: &mut Painter) -> Result<(), String> {

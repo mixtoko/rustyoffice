@@ -94,7 +94,7 @@ impl Target {
             Target::Encryption => seeds::encryption(),
             Target::Slides => seeds::slides(),
             // And the books with greedy charts and with those of Office 2016, the first ones.
-            Target::Sheets => seeds::sheets().into_iter().chain(seeds::charts().into_iter().take(6)).collect(),
+            Target::Sheets => seeds::sheets().into_iter().chain(seeds::charts().into_iter().take(6)).chain(seeds::knotted_drawings().expect("the seeds of the drawings that point at themselves")).collect(),
             Target::Docx => seeds::docx(),
             Target::Binary => seeds::binary(),
             Target::Metafile => seeds::metafiles(),
@@ -221,6 +221,10 @@ impl Target {
                 "mimetype",
             ],
             Target::Slides => &[
+                "p159:morph",
+                "byWord",
+                "byChar",
+                "!!a",
                 "indefinite",
                 "0s",
                 "-1s",
@@ -391,7 +395,7 @@ impl Target {
                 "0 0 m 1 1 l S ", "0 0 1 1 re f ", "0 0 1 1 2 2 c h B* ", "W n ", "/P sh ", "[1 0] 0 d ", "BI /W 1 /H 1 /BPC 8 /CS /G ID a EI ", "1 0 0 rg ", "/P scn ", "%%EOF",
                 "begincodespacerange <00><FF> endcodespacerange", "1 beginbfrange <00><FF><0041> endbfrange", "1 beginbfchar <01><D83DDE00> endbfchar",
             ],
-            Target::Plain => &["**", "***", "_", "~~", "`", "```", "<b>", "</b>", "[", "](", ")", "![", "> ", "- ", "1. ", "| a |", "|-|", "\n\n", "    ", "&#x0;", "<table>", "<td>", "</td>", "<pre>", "<ul><li>", "rowspan=1000 ", "colspan=1000 ", "<!--", "$$"],
+            Target::Plain => &["**", "***", "_", "~~", "`", "```", "<b>", "</b>", "[", "](", ")", "![", "> ", "- ", "1. ", "| a |", "|-|", "\n\n", "    ", "&#x0;", "<table>", "<td>", "</td>", "<pre>", "<ul><li>", "rowspan=1000 ", "colspan=1000 ", "<!--", "$$", "<!DOCTYPE a [", "<!DOCTYPE a>", "<?xml ?>", "<a>", "</a>", "<a b='1'/>", "<![CDATA[", "]]>", " id='t'", "<caption>"],
             Target::Embedded => &["Embed", "Link", "embed", "./Object 1", "./Object 1/Object 1", "../Object 1", "Object 1/content.xml", "/", "embeddings/objeto1.xlsx", "rId1", "Package", "Excel.Sheet.12", "position:absolute", "width:1e38pt", "0", "-1", "2147483647"],
             Target::Odf => &[
                 "chart:bar",
@@ -521,12 +525,16 @@ pub struct Runner {
 const MAX_EACH: usize = 16;
 
 /// What is written must open in other programs. With `from`, only if what it was made from did:
-/// an edited file keeps the parts it brought, good or bad.
+/// an edited file keeps the parts it brought, good or bad, and the documents inside them.
 #[track_caller]
 pub(crate) fn whole(what: &str, from: Option<&[u8]>, b: &[u8]) {
-    if from.is_none_or(|f| testdir::package::problems(f).is_empty()) {
+    if from.is_none_or(sound) {
         testdir::package::check(what, b);
     }
+}
+fn sound(b: &[u8]) -> bool {
+    let inside = |v: Vec<(String, Vec<u8>)>| v.iter().all(|(_, d)| !d.starts_with(b"PK") || testdir::package::problems(d).is_empty());
+    testdir::package::problems(b).is_empty() && testdir::package::parts(b).is_ok_and(inside)
 }
 
 /// What a document has inside is taken out, one of it is changed, and the rest is saved with it.
@@ -629,6 +637,7 @@ fn plain(b: &[u8]) -> bool {
     pasted(&String::from_utf8_lossy(b));
     pasted_in_cells(&String::from_utf8_lossy(b));
     table(b);
+    brought(b);
     ok
 }
 /// A web page pasted in a document.
@@ -647,6 +656,41 @@ fn pasted_in_cells(html: &str) {
         let r = e.bytes(&l).map(|_| ());
         assert!(r.is_ok(), "a sheet with a pasted page is not saved: {r:?}");
     }
+}
+/// The same bytes as a page or an XML with tables: each one is what its sample says, and a workbook
+/// with them is saved and read again with where they come from.
+fn brought(b: &[u8]) {
+    use spreadsheet::brought::{choices, extract};
+    let Ok(c) = choices(b) else { return };
+    assert!(c.best < c.list.len(), "the one that is chosen first is not there");
+    let few = [0, c.best, c.list.len() - 1];
+    let mut l = spreadsheet::csv::read(String::new(), "t".into());
+    let mut e = spreadsheet::edit::Editor::from_csv(vec![], false);
+    if e.to_excel(&mut l).is_err() {
+        return;
+    }
+    let mut at = 0;
+    for (n, k) in few.iter().enumerate().filter(|(n, k)| !few[..*n].contains(k)) {
+        let x = &c.list[*k];
+        let r = match extract(b, &x.which) {
+            Ok(r) => r,
+            Err(e) => panic!("what is offered cannot be brought: {e}"),
+        };
+        assert!(r.cut || r.size() == (x.rows, x.columns), "it is not what was offered");
+        assert!(r.bytes() <= spreadsheet::brought::MAX_TOTAL + (1 << 20), "too much text");
+        let to = format!("file:///t/{n}.xml");
+        if let Ok(r) = e.put_brought(&mut l, 0, (at, 0), &r, Some((&to, &x.which))) {
+            at = r.f1 + 2;
+        }
+    }
+    let kept = e.brought(&l).0;
+    let r = e.bytes(&l).unwrap_or_else(|e| panic!("a sheet with what was brought is not saved: {e}"));
+    let mut q = Package::from_bytes(r).expect("what was saved is not a package");
+    let l = spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).expect("what was saved is not read");
+    let mut e = spreadsheet::edit::Editor::from_package(q).expect("what was saved is not edited");
+    let again = e.brought(&l).0;
+    let said = |v: &[spreadsheet::brought_edit::Link]| v.iter().map(|k| (k.range.a1(), k.target.clone(), k.which.clone())).collect::<Vec<_>>();
+    assert_eq!(said(&kept), said(&again), "where it comes from was lost");
 }
 /// The same bytes as a CSV: opened as a workbook, and written again.
 fn table(b: &[u8]) {
@@ -687,6 +731,8 @@ impl Runner {
     /// Feeds one input to the target. True if it was taken as a valid file (the fuzzer keeps
     /// those to mutate them further).
     pub fn run(&mut self, t: Target, b: &[u8]) -> bool {
+        // As the program does.
+        let _ = document::alt_chunk::RTF.set(|b| binary::rtf::to_docx(b).ok().map(|c| c.bytes));
         if matches!(t, Target::Slides | Target::Sheets | Target::Docx | Target::Odf) {
             nobody(b);
         }
@@ -715,6 +761,13 @@ impl Runner {
 
     /// Shapes and charts copied by another program: on a slide, in a sheet and as a drawing.
     fn clipboard(&mut self, b: &[u8]) -> bool {
+        let as_there = presentation::edit::with_its_look(b);
+        if as_there != b {
+            self.pasted(&as_there);
+        }
+        self.pasted(b)
+    }
+    fn pasted(&mut self, b: &[u8]) -> bool {
         use presentation::edit::{ClippedChart, Editor};
         let mut e = Editor::blank();
         let ok = e.paste_bytes(0, b).is_ok();
@@ -795,8 +848,17 @@ impl Runner {
         lighter(&pptx);
         if let Ok(mut e) = presentation::edit::Editor::new(pptx.clone()) {
             taken_to_another(&mut e, testdir::package::problems(&pptx).is_empty());
+            morph(&mut e, &mut self.fonts, b.len());
             for i in 0..e.num().min(MAX_EACH) {
                 let _ = e.effects(i);
+                // Its comments answered, changed and resolved.
+                let n = e.comments(i).len();
+                for k in (0..n).rev().take(3) {
+                    let _ = (e.reply_comment(i, k, "Eva", "more"), e.edit_comment(i, k, "changed"), e.resolve_comment(i, k, true));
+                }
+                if n > 3 {
+                    let _ = e.delete_comment(i, n / 2);
+                }
                 let list = e.animation_list(i);
                 let _ = e.advance(i);
                 if e.animations_editable(i) && !list.is_empty() {
@@ -876,10 +938,31 @@ impl Runner {
                 linked_boxes(e, b);
             }
         }
+        if let Some(mut e) = document::edit::Editor::new(b.to_vec()).ok().filter(|e| e.protection().is_some()) {
+            // Whatever may be changed of what is protected is still what may be changed afterwards.
+            let n = e.open_zones().len();
+            e.open_ranges();
+            for k in 0..n.min(20) {
+                let Some(z) = e.open_zones().get(k).copied() else { break };
+                let _ = e.write(z, "", &[]);
+                let Some(z) = e.open_zones().get(k).copied() else { break };
+                let _ = e.write((z.0, z.0), "a", &[]).and_then(|s| e.split(s)).and_then(|s| e.paste_html(s, "<p><b>b</b></p><p>c</p>"));
+            }
+            if n > 0 {
+                let all = (e.start(), e.final_());
+                let _ = e.write(all, "", &[]);
+                assert_eq!(e.open_zones().len(), n, "none of them goes nor comes");
+                let saved = e.bytes().expect("a protected document is saved");
+                whole("a protected DOCX", Some(b), &saved);
+                let mut e = document::edit::Editor::new(saved).expect("a protected document is read again");
+                assert_eq!(e.open_zones().len(), n, "they are saved");
+            }
+        }
         if !d.named_sections.is_empty() {
             if let Ok(mut e) = document::edit::Editor::new(b.to_vec()) {
                 // Shown, each one can be taken away, and what is left is still read.
                 let at = (e.start(), e.start());
+                let _ = e.work_out_sections(at);
                 for s in e.named_sections().into_iter().take(20) {
                     let _ = e.change_named_section(at, &s.name, &document::NamedSection { hidden: false, protected: false, ..s.clone() });
                     let _ = e.remove_named_section(at, &s.name);
@@ -1375,6 +1458,50 @@ pub(crate) fn fronts(xlsx: &[u8], l: &spreadsheet::Workbook, good: bool) -> Opti
     last
 }
 
+/// Its sheets, one alone and some together, go to another workbook and away from it.
+fn taken_elsewhere(e: &mut spreadsheet::edit::Editor, l: &spreadsheet::Workbook, good: bool) {
+    if l.sheets.iter().map(|h| h.num_cells()).sum::<usize>() > MAX_CELLS {
+        return;
+    }
+    let all: Vec<usize> = (0..l.sheets.len()).filter(|i| l.sheets[*i].loaded && !l.sheets[*i].truncated).take(3).collect();
+    let mut q = spreadsheet::blank::template("Other");
+    let Ok(mut to) = spreadsheet::Workbook::from_package(&mut q, &mut |_| {}) else { return };
+    to.f1904 = l.f1904;
+    let Ok(mut other) = spreadsheet::edit::Editor::from_package(q) else { return };
+    for which in [&all[..all.len().min(1)], &all[..]] {
+        if other.import_sheets(&mut to, 0, l, e, which).is_ok() {
+            whole_book(&mut other, &to, good);
+            other.undo(&mut to, false);
+            whole_book(&mut other, &to, true);
+        }
+    }
+}
+
+/// Answers, changes, resolves and deletes in the comments of the first sheet, and undoes it.
+fn talked(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good: bool) {
+    use spreadsheet::threads::Talk;
+    let before = e.can().0;
+    let cells: Vec<_> = l.sheets.first().map_or(vec![], |h| h.threads.keys().copied().chain([(3, 3)]).take(4).collect());
+    for p in cells {
+        let there = |l: &spreadsheet::Workbook| l.sheets[0].threads.get(&p).map_or(0, |t| t.said.len());
+        let n = there(&l);
+        let what = if n > 0 { Talk::Reply("more".into()) } else { Talk::New("new".into()) };
+        if e.talk(&mut l, 0, p, "Eva", what).is_ok() {
+            assert_eq!(there(&l), n + 1, "what was said is not there");
+            let _ = e.talk(&mut l, 0, p, "Eva", Talk::Edit(0, "changed".into()));
+            let _ = e.talk(&mut l, 0, p, "Eva", Talk::Done(true));
+            if n > 0 {
+                let _ = e.talk(&mut l, 0, p, "Eva", Talk::Delete(n));
+            }
+        }
+    }
+    if e.can().0 != before {
+        whole_book(e, &l, good);
+        while e.can().0 != before && e.undo(&mut l, false).is_some() {}
+        whole_book(e, &l, good);
+    }
+}
+
 /// Rows, columns and sheets come and go: the workbook in memory follows its package without reading the
 /// cells again, and saving compares them.
 fn rows_and_columns(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good: bool) {
@@ -1536,7 +1663,8 @@ fn objects(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good
     }
 }
 
-/// Refreshes the pivot tables, changes the groups of their fields and undoes it.
+/// Refreshes the pivot tables, changes their forms, their style and the groups of their fields, and
+/// undoes it.
 fn pivots(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good: bool) {
     for i in 0..l.sheets.len().min(3) {
         for k in 0..l.sheets[i].pivots().len().min(3) {
@@ -1551,6 +1679,38 @@ fn pivots(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good:
             n.values.iter_mut().zip([1, 2, 3, 0]).for_each(|(v, s)| v.show = spreadsheet::pivot::Show::ALL[s]);
             let _ = e.change_pivot(&mut l, i, k, &n);
             whole_book(e, &l, good);
+            for (j, shape) in spreadsheet::pivot::Shape::ALL.into_iter().enumerate() {
+                let mut n = d.clone();
+                n.each_form(|f| (f.shape, f.top, f.repeat, f.blank) = (shape, !f.top, !f.repeat, !f.blank));
+                if let Some(f) = d.rows.first().filter(|_| j == 1) {
+                    n.set_form(*f, spreadsheet::pivot::Form { subtotal: false, ..d.form });
+                }
+                n.style.paint = (j == 0).then(|| ("Propio".into(), 0x336699));
+                let _ = e.change_pivot(&mut l, i, k, &n);
+                whole_book(e, &l, good);
+            }
+            let _ = e.style_pivot(&mut l, i, k, &Default::default());
+            // The names of the values at each place, with some names and subtotals of their own.
+            for j in 0..4 {
+                let mut n = d.clone();
+                n.values.push(spreadsheet::pivot::Data::new(j, spreadsheet::pivot::Function::Count));
+                n.place_values(j % 2 == 0, j / 2);
+                if let Some(f) = d.rows.first() {
+                    n.names.insert(*f, format!("Nombre {j}"));
+                    n.subtotals.insert(*f, spreadsheet::pivot::Function::all().skip(j).step_by(3).collect());
+                }
+                let _ = e.change_pivot(&mut l, i, k, &n);
+                whole_book(e, &l, good);
+            }
+            // Written over it: names, or nothing.
+            if let Some(r) = l.sheets[i].pivots().get(k).copied() {
+                for (j, c) in (r.c0..=r.c1).take(3).enumerate() {
+                    for f in (r.f0.saturating_sub(2)..=r.f1).take(6) {
+                        let _ = e.write(&mut l, i, vec![(f, c, format!("Nombre {j} {f}"))]);
+                    }
+                }
+                whole_book(e, &l, good);
+            }
             let mut n = d.clone();
             let names = spreadsheet::pivot::fields(&l, &d);
             let quoted = |k: usize| names.get(k).map_or("1".into(), |n| format!("'{}'", n.replace('\'', "''")));
@@ -1636,7 +1796,9 @@ fn sheets(b: &[u8]) -> bool {
     // Each change is written and checked: a few bytes may be a million rows.
     let small = |mut q: Package| q.part("xl/worksheets/sheet1.xml").is_ok_and(|b| b.len() < 1 << 20).then_some(q);
     if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(small).and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
+        talked(&mut e, l.clone(), good);
         rows_and_columns(&mut e, l.clone(), good);
+        taken_elsewhere(&mut e, &l, good);
     }
     if l.sheets.iter().any(|h| !h.objects.is_empty()) {
         if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
@@ -1752,6 +1914,15 @@ fn taken_to_another(from: &mut presentation::edit::Editor, good: bool) {
         return;
     }
     let _ = e.import_slides(from, &[0], 2, true);
+    // And what is different from the file, brought here: all of it, or every other one.
+    if from.num() <= MAX_EACH {
+        if let Ok(c) = e.compare(from, &|| false) {
+            let all: Vec<usize> = (0..c.rows.len()).filter(|k| good || k % 2 == 0).collect();
+            if e.bring(from, &c, &all, good).is_ok() && all.len() == c.rows.len() {
+                assert_eq!(e.num(), from.num(), "all the differences brought leave other slides");
+            }
+        }
+    }
     let n = e.num();
     if let Ok(b) = e.bytes() {
         if good {
@@ -1783,5 +1954,20 @@ fn fill_form(b: &[u8], password: Option<&str>) {
         }
         // What was filled in can be filled in again.
         assert!(forms::fill(&out, password, &changes, &shapes).is_ok(), "a form that was filled in cannot be again");
+    }
+}
+
+/// A slide going into another one, in either order, whatever the file says.
+fn morph(e: &mut presentation::edit::Editor, f: &mut render::Fonts, seed: usize) {
+    use presentation::transition::By;
+    let last = e.num().min(MAX_EACH).saturating_sub(1);
+    let (Ok(a), Ok(b)) = (e.morph_side(0, f), e.morph_side(last, f)) else { return };
+    let mut painter = render::Painter::default();
+    let mut px = vec![0; 160 * 90];
+    for (a, b, by) in [(&a, &b, By::ALL[seed % 3].0), (&b, &a, By::Object)] {
+        let Some(mut m) = presentation::morph::Morph::new(a, b, by, (160, 90), &mut painter) else { continue };
+        for k in [0., 0.3, 0.8, 1.] {
+            m.draw(&mut render::Canvas::new(&mut px, 160, 90), k, &mut painter);
+        }
     }
 }

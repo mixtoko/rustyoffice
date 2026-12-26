@@ -14,7 +14,7 @@ pub const CONTENT: u8 = 4;
 
 #[derive(Clone, Debug, Default)]
 pub struct Changes {
-    pub cells: BTreeMap<(u32, u32), u8>,
+    pub cells: crate::marks::Marks,
     /// Rows with another height (in pixels, and whether the user set it) or another style.
     pub rows: BTreeMap<u32, (Option<(f32, bool)>, bool)>,
     /// Columns with another width or another style, in order.
@@ -27,6 +27,8 @@ pub struct Changes {
     pub outline: bool,
     /// Height of the rows that say nothing.
     pub default_height: bool,
+    /// Whether the rows that are not in the file are hidden.
+    pub rest: bool,
     pub show_formulas: bool,
     /// What the view shows: grid lines, headers and zeros.
     pub view: bool,
@@ -41,29 +43,6 @@ pub struct Changes {
     pub(crate) results: bool,
     /// Its part has no rows yet: all those of the sheet have to be written.
     pub(crate) all: bool,
-}
-impl Changes {
-    /// Notes what has changed in many cells, nearly always in order. Putting them together with those
-    /// that there were is faster than looking for the place of each one.
-    pub(crate) fn mark(&mut self, mut v: Vec<((u32, u32), u8)>) {
-        if v.len() < 64 || v.len() < self.cells.len() / 8 {
-            for (p, q) in v {
-                *self.cells.entry(p).or_default() |= q;
-            }
-            return;
-        }
-        // Stable, and quick with two lists in order one behind the other.
-        v.extend(std::mem::take(&mut self.cells));
-        v.sort_by_key(|x| x.0);
-        v.dedup_by(|b, a| {
-            let same = a.0 == b.0;
-            if same {
-                a.1 |= b.1;
-            }
-            same
-        });
-        self.cells = v.into_iter().collect();
-    }
 }
 impl Changes {
     /// Notes the width or the style of some columns. What later ones say again is forgotten, so
@@ -90,7 +69,7 @@ impl Changes {
         }
     }
     pub fn empty(&self) -> bool {
-        self.cells.is_empty() && self.rows.is_empty() && self.cols.is_empty() && !self.merged && !self.frozen && !self.filter && !self.print && !self.outline && !self.default_height && !self.show_formulas && !self.view && !self.rtl && self.drawing.is_none() && self.moved.is_none() && !self.all
+        self.cells.is_empty() && self.rows.is_empty() && self.cols.is_empty() && !self.merged && !self.frozen && !self.filter && !self.print && !self.outline && !self.default_height && !self.rest && !self.show_formulas && !self.view && !self.rtl && self.drawing.is_none() && self.moved.is_none() && !self.all
     }
 }
 
@@ -159,7 +138,7 @@ fn this_cell(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, (f, c): (u32, u
         Kind::Bool => ("b", v(if x.datum != 0 { "1" } else { "0" })),
         // Excel gives these two another name in the file and computes them when it opens it.
         Kind::Error if x.datum == crate::eval::SPILL as u64 || x.datum == crate::eval::CALC as u64 && array.is_some() => ("e", v("#VALUE!")),
-        Kind::Error => ("e", v(crate::error_name(x.datum as usize).unwrap_or("#VALUE!"))),
+        Kind::Error => ("e", v(crate::error_name(x.fault()).unwrap_or("#VALUE!"))),
         _ if x.formula => ("str", v(&cell_text(l.raw(h, x)))),
         Kind::SharedStr if l.texts.is_new(x.datum) => {
             let mut s = format!("<{pre}is>");
@@ -183,6 +162,9 @@ fn this_cell(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, (f, c): (u32, u
         let _ = write!(o, " t=\"{kind}\"");
     }
     o.push_str(&rest);
+    if let Some(n) = x.vm() {
+        let _ = write!(o, " vm=\"{n}\"");
+    }
     if dynamic > 0 && what & CONTENT != 0 && array.is_some_and(|a| a.is_dynamic()) {
         let _ = write!(o, " cm=\"{dynamic}\"");
     }
@@ -223,7 +205,7 @@ fn row(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, f: u32, k: &Changes, 
         Some(t) => with_attrs(t.attrs, &v),
         None => with_attrs(&format!(" r=\"{}\"", f + 1), &v),
     };
-    let mut changes = k.cells.range((f, 0)..=(f, u32::MAX)).map(|(p, q)| (p.1, *q)).peekable();
+    let mut changes = k.cells.row(f).peekable();
     let mut d = String::new();
     if let Some(t) = before {
         let mut col = 0;
@@ -279,7 +261,7 @@ fn row(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, f: u32, k: &Changes, 
 const MANY: usize = 2_000;
 
 fn rows(s: &str, l: &Workbook, h: &Sheet, pre: &str, k: &Changes, o: &mut String) -> Result<(), Error> {
-    let touched: BTreeSet<u32> = k.cells.keys().map(|x| x.0).chain(k.rows.keys().copied()).collect();
+    let touched: BTreeSet<u32> = k.cells.rows().chain(k.rows.keys().copied()).collect();
     let touched: Vec<u32> = touched.into_iter().collect();
     if touched.len() >= MANY {
         if rows_in_threads(s, l, h, pre, k, &touched, threads(), o).is_some() {
@@ -432,7 +414,7 @@ fn every(l: &Workbook, h: &Sheet, pre: &str, dynamic: u32, o: &mut String) -> Re
     for (i, f) in h.rows.iter().enumerate() {
         k.rows.insert(f.num, (Some((h.height.size(f.num) as f32, false)), f.style().is_some()));
         for c in h.row_range(i) {
-            k.cells.insert((f.num, c.col as u32), CONTENT);
+            k.cells.add((f.num, c.col as u32), CONTENT);
         }
     }
     for f in k.rows.keys() {
@@ -631,7 +613,7 @@ pub(crate) fn pieces_from(r: &mut dyn std::io::Read, size: usize, l: &Workbook, 
     b.drain(..end);
 
     let k = with_shared(h, k);
-    let touched: BTreeSet<u32> = k.cells.keys().map(|x| x.0).chain(k.rows.keys().copied()).collect();
+    let touched: BTreeSet<u32> = k.cells.rows().chain(k.rows.keys().copied()).collect();
     let touched: Vec<u32> = touched.into_iter().collect();
     // Its first row, and that it is ordinary.
     let first = |s: &str| -> Option<u32> {
@@ -718,11 +700,11 @@ pub(crate) fn pieces_from(r: &mut dyn std::io::Read, size: usize, l: &Workbook, 
 /// If the cell that holds a shared formula changes, the others need their own.
 fn with_shared(h: &Sheet, k: &Changes) -> Changes {
     let mut k = k.clone();
-    let broken: BTreeSet<u32> = h.bases.iter().filter(|(_, b)| k.cells.get(&(b.0, b.1 as u32)).is_some_and(|q| q & CONTENT != 0)).map(|b| *b.0).collect();
+    let broken: BTreeSet<u32> = h.bases.iter().filter(|(_, b)| k.cells.get((b.0, b.1 as u32)).is_some_and(|q| q & CONTENT != 0)).map(|b| *b.0).collect();
     if !broken.is_empty() {
         for (f, c, x) in &h.formulas {
             if matches!(x, Formula::Shared(i) if broken.contains(i)) {
-                *k.cells.entry((*f, *c as u32)).or_default() |= CONTENT;
+                k.cells.add((*f, *c as u32), CONTENT);
             }
         }
     }
@@ -799,14 +781,21 @@ fn sheet_with(s: &str, place: Option<crate::place::Place>, h: &Sheet, k: &Change
                 let e = a.from_text(&format!("<{pre}drawing xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"{d}\"/>"));
                 insert(&mut a.root, e, ORDER);
             }
-            if k.default_height {
+            if k.default_height || k.rest {
                 if a.root.child("sheetFormatPr").is_none() {
                     let e = a.new(&format!("{pre}sheetFormatPr"));
                     insert(&mut a.root, e, ORDER);
                 }
                 if let Some(e) = a.root.child_mut("sheetFormatPr") {
-                    e.set_attr("defaultRowHeight", &((h.height.default * 72. / 96. * 100.).round() / 100.).to_string());
-                    e.set_attr("customHeight", "1");
+                    if k.default_height {
+                        e.set_attr("customHeight", "1");
+                    }
+                    if k.default_height || e.attr("defaultRowHeight").is_none() {
+                        e.set_attr("defaultRowHeight", &((h.usual_height() * 72. / 96. * 100.).round() / 100.).to_string());
+                    }
+                    if k.rest {
+                        if h.rest_is_hidden() { e.set_attr("zeroHeight", "1") } else { e.remove_attr("zeroHeight") }
+                    }
                 }
             }
             if k.show_formulas || k.view || k.rtl {
@@ -968,7 +957,7 @@ mod tests {
         // From nothing to all, at the beginning, in the middle, at the end and in rows that are new.
         for rows in [vec![], vec![0], vec![3], vec![250], vec![499], vec![520, 559], (0..560).collect::<Vec<u32>>()] {
             let mut k = Changes { merged: true, ..Default::default() };
-            rows.iter().for_each(|f| { k.cells.insert((*f, f % 5), CONTENT); });
+            rows.iter().for_each(|f| { k.cells.add((*f, f % 5), CONTENT); });
             let whole = sheet(&x, &l, h, &k).unwrap();
             for size in [600, 1000, 4096, x.len() - 1, x.len(), x.len() * 2] {
                 assert!(read(&x, size, &k).unwrap().unwrap() == whole, "{size} {}", rows.len());
@@ -978,7 +967,7 @@ mod tests {
         for (a, b) in [("<row ", "<!-- <row> --><row "), ("<sheetData>", "<sheetData><?x?>"), ("</sheetData>", ""), ("</sheetData>", "</sheetData><a><sheetData/></a>"), ("<?xml", "\u{feff}<?xml"), ("<row r=\"2\"", "<row r=\"900\""), ("<row r=\"1\"", "<row")] {
             assert!(x.contains(a), "{a}");
             let x = x.replacen(a, b, 1);
-            let k = Changes { cells: [((300, 0), CONTENT)].into(), ..Default::default() };
+            let k = Changes { cells: crate::marks::Marks::of([((300, 0), CONTENT)]), ..Default::default() };
             assert!(read(&x, 700, &k).is_none(), "{a} {b}");
         }
     }
@@ -997,10 +986,10 @@ mod tests {
         e.write(&mut l, 0, (0..3100).filter(|f| f % 3 == 0 || f % 7 == 3).map(|f| (f, f % 5, format!("n{f}"))).collect()).unwrap();
         let mut k = Changes::default();
         for f in (0..3100).filter(|f| f % 3 == 0 || f % 7 == 3) {
-            k.cells.insert((f, f % 5), CONTENT);
+            k.cells.add((f, f % 5), CONTENT);
         }
         k.rows.insert(1500, (Some((40., true)), false));
-        let touched: Vec<u32> = k.cells.keys().map(|x| x.0).chain([1500]).collect::<BTreeSet<_>>().into_iter().collect();
+        let touched: Vec<u32> = k.cells.rows().chain([1500]).collect::<BTreeSet<_>>().into_iter().collect();
         let h = &l.sheets[0];
         let alone = |s: &str, touched: &[u32]| {
             let mut o = String::new();
@@ -1022,29 +1011,5 @@ mod tests {
         let odd = format!("{}{}", &s[i..], &s[..i]);
         assert!(shared(&odd, &touched, 4).is_none());
         assert!(alone(&odd, &touched).is_none());
-    }
-}
-
-#[cfg(test)]
-mod mark_tests {
-    use super::*;
-
-    /// Noted all together or one by one it is the same.
-    #[test]
-    fn many_marks() {
-        let mut n = 9u32;
-        let mut rnd = move |k: u32| {
-            n = n.wrapping_mul(1664525).wrapping_add(1013904223);
-            (n >> 14) % k
-        };
-        let (mut a, mut b) = (Changes::default(), BTreeMap::new());
-        for round in 0..200 {
-            let v: Vec<((u32, u32), u8)> = (0..rnd(300)).map(|i| ((if round % 2 == 0 { i } else { rnd(200) }, rnd(5)), 1 << rnd(3))).collect();
-            for (p, q) in &v {
-                *b.entry(*p).or_default() |= *q;
-            }
-            a.mark(v);
-            assert_eq!(a.cells, b);
-        }
     }
 }

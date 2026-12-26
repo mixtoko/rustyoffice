@@ -1,10 +1,11 @@
 //! Writing where it is seen: the titles of a chart, in the four programs, and the notes of a sheet
 //! that are always in view. The field is over the thing while it is written, and whatever is done
 //! elsewhere leaves it, which is one step.
+use ooxml::light_sort::LightSort as _;
 use super::dialog::ChartPlace;
 use super::*;
 use render::Face;
-use render::charts::{titles, TitleAt, Which};
+use render::charts::{titles_under, TitleAt, Which};
 
 /// How wide a note is, without its margins.
 const NOTE: f32 = 200.;
@@ -118,7 +119,7 @@ fn wrapped(s: &str, width: f32, shape: &mut dyn FnMut(&str) -> Arc<render::Shape
         let mut start = from;
         if l.len() <= MOST_WRAPPED {
             let mut wide: Vec<(usize, f32)> = shape(l).glyphs.iter().map(|g| (g.byte as usize, g.advance)).collect();
-            wide.sort_by_key(|x| x.0);
+            wide.light_sort_by_key(|x| x.0);
             let (mut x, mut space) = (0., None::<(usize, f32)>);
             for (b, w) in wide {
                 let at = from + b;
@@ -145,7 +146,7 @@ impl App {
         self.tabs.get(self.current).map(|p| p.id)
     }
     /// The chart where it is in the window, and what a point measures there.
-    fn chart_on_screen(&mut self, place: ChartPlace) -> Option<(Rect, f32)> {
+    pub(super) fn chart_on_screen(&mut self, place: ChartPlace) -> Option<(Rect, f32)> {
         let near = self.selected_object_id();
         match (place, self.tabs.get_mut(self.current).map(|p| &mut p.view)?) {
             (ChartPlace::Sheet { sheet, object, member }, View::Sheet(v)) if v.idx == sheet => v.chart_box(::spreadsheet::ChartAt { object, member }),
@@ -163,6 +164,13 @@ impl App {
             _ => None,
         }
     }
+    /// What the field buttons of a pivot chart leave between its top and its title.
+    pub(super) fn title_room(&self, place: ChartPlace, g: &ooxml::chart::Chart) -> f32 {
+        match (place, self.tabs.get(self.current).map(|p| &p.view)) {
+            (ChartPlace::Sheet { object, member: None, .. }, Some(View::Sheet(v))) => v.buttons_room(g, object),
+            _ => 0.,
+        }
+    }
     /// A double click on a title of a chart, in the window: `true` if it is being written, or cannot be.
     pub(super) fn write_title_at(&mut self, place: ChartPlace, (x, y): (f32, f32)) -> bool {
         if !self.can_edit() {
@@ -172,7 +180,8 @@ impl App {
         // The one of the sheet is drawn with what its cells say.
         let Some(g) = self.chart_of(place) else { return false };
         let drawn = self.sheet_view().map(|v| v.workbook.drawn_chart(&g, v.idx)).unwrap_or_else(|| g.clone());
-        let found = titles(&drawn, (b[2], b[3]), unit, &mut self.fonts).into_iter().find(|t| {
+        let room = self.title_room(place, &g);
+        let found = titles_under(&drawn, (b[2], b[3]), unit, room, &mut self.fonts).into_iter().find(|t| {
             let [p, q, w, h] = t.area;
             inside([b[0] + p - 4., b[1] + q - 4., w + 8., h + 8.], x, y)
         });
@@ -193,7 +202,8 @@ impl App {
             return false;
         }
         let Some(h) = self.sheet_view().filter(|v| v.idx == sheet).and_then(|v| v.sheet()) else { return false };
-        let Some(before) = h.comments.get(&cell).filter(|_| h.visible_notes.contains(&cell)).cloned() else { return false };
+        // One with answers is not a single text.
+        let Some(before) = h.comments.get(&cell).filter(|_| h.visible_notes.contains(&cell) && !h.threads.contains_key(&cell)).cloned() else { return false };
         if h.forbids(::spreadsheet::protection::Permission::Objects) {
             self.warn("La hoja está protegida");
             return false;
@@ -306,7 +316,7 @@ impl App {
                 p.field.set(if k == Key::Home { a } else { last }, m.shift);
             }
             _ => {
-                if !p.field.key(k, m, text) && !matches!(k, Key::Char(_) if plain) {
+                if !p.field.plain_key(k, m, text) && !matches!(k, Key::Char(_) if plain) {
                     // Anything else is for the document, with this already in it.
                     self.leave_in_place();
                     return None;
@@ -402,8 +412,8 @@ impl App {
         let Some(v) = self.sheet_view() else { return false };
         let i = v.idx;
         v.choose(::spreadsheet::Range::single(cell.0, cell.1));
-        if times == 2 {
-            self.write_note(i, cell, Some((x, y)));
+        if times == 2 && !self.write_note(i, cell, Some((x, y))) {
+            self.make(Action::Dialog(dialog::Act::Open(dialog::Open::Thread)));
         }
         true
     }
@@ -423,6 +433,7 @@ impl App {
         let chart = place.and_then(|p| self.chart_on_screen(p));
         let corner = note.and_then(|c| self.sheet_view().map(|v| v.note_corner(c)));
         let g = place.filter(|_| chart.is_some()).and_then(|p| self.chart_of(p));
+        let room = place.zip(g.as_ref()).map_or(0., |(p, g)| self.title_room(p, g));
         let Some(p) = &mut self.in_place else { return };
         p.seen = None;
         let (face, size, color, back) = match (&mut p.what, chart) {
@@ -431,7 +442,7 @@ impl App {
                     // Another zoom.
                     *of = (b[2], b[3]);
                     let drawn = g.map(|g| if let Some(View::Sheet(v)) = self.tabs.get(self.current).map(|p| &p.view) { v.workbook.drawn_chart(&g, v.idx) } else { g });
-                    if let Some(new) = drawn.and_then(|g| titles(&g, *of, unit, &mut self.fonts).into_iter().find(|x| x.which == at.which)) {
+                    if let Some(new) = drawn.and_then(|g| titles_under(&g, *of, unit, room, &mut self.fonts).into_iter().find(|x| x.which == at.which)) {
                         *at = new;
                     }
                 }

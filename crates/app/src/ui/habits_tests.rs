@@ -81,7 +81,7 @@ fn old_keys_cut_copy_and_paste() {
     assert_eq!(text(&mut b), "uno ");
     press(&mut b, Key::Backspace, ALT);
     assert_eq!(text(&mut b), "uno dos");
-    // Insert alone types nothing over.
+    // Insert alone changes nothing yet.
     press(&mut b, Key::Insert, NONE);
     assert_eq!(text(&mut b), "uno dos");
     let n = b.app.tabs.len();
@@ -251,6 +251,10 @@ fn status_bar_of_a_sheet() {
     assert_eq!(view(&b).summary(USUAL_SUMS).unwrap(), "Promedio: 3    Recuento: 4    Suma: 9");
     assert_eq!(view(&b).summary(0b11100).unwrap(), "Números: 3    Mínimo: 1    Máximo: 6");
     assert_eq!(view(&b).summary(0), None);
+    // Only what is seen.
+    b.app.edit(|e, v| e.show_rows(&mut v.workbook, 0, true, &[(1, 1)], false)).unwrap();
+    assert_eq!(view(&b).summary(USUAL_SUMS).unwrap(), "Promedio: 3,5    Recuento: 3    Suma: 7");
+    b.app.make(Action::Undo);
     // The right button chooses them.
     let f = b.app.habits.footer;
     b.app.right_click(f.2 + 5., f.0 + 10.);

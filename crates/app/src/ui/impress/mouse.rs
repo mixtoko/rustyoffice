@@ -320,6 +320,10 @@ impl App {
                 v.gesture = Gesture::Rotate { id, g0: g, g, shift: m.shift };
                 return None;
             }
+            if let Some(g) = v.slant_grip(handle, x, y).filter(|_| m.ctrl) {
+                v.gesture = g;
+                return None;
+            }
             let c = v.shape(id).map_or([0.; 4], |f| f.bbox);
             // Pictures and what is set so keep their proportions; Shift does the opposite.
             let keep = v.keeps_ratio(id, handle);
@@ -350,6 +354,11 @@ impl App {
                 let f = v.shape(id)?;
                 let empty = !f.track.is_empty();
                 let already = v.sel == [id];
+                // An empty place for a picture asks for it, as it says: it is not for writing.
+                if let Some(a) = f.placeholder.as_deref().filter(|_| empty && !v.in_master()).and_then(super::placing::asks_for) {
+                    v.sel = vec![id];
+                    return self.make(a);
+                }
                 let cell = v.cell_at(id, sx, sy).map(|c| c.text.body);
                 if let Some(c) = cell.filter(|_| already || times >= 2) {
                     v.write_cell(id, c, BodyPos::default());
@@ -475,6 +484,10 @@ impl App {
             Gesture::Create { .. } | Gesture::Freehand { .. } | Gesture::Endpoint { .. } => self.drawing_drag(sx, sy),
             Gesture::Curve(_) => self.curve_drag(x, y),
             Gesture::SizeAll { .. } | Gesture::TurnAll { .. } => v.together_drag(sx, sy),
+            Gesture::Slant { .. } => {
+                v.slant_drag(sx, sy);
+                Cursor::Crosshair
+            }
             Gesture::Warp { .. } => {
                 v.warp_drag(sx, sy);
                 Cursor::Hand
@@ -546,6 +559,10 @@ impl App {
             }
             g @ Gesture::Crop { .. } => self.crop_release(g),
             Gesture::Curve(g) => self.curve_release(g),
+            Gesture::Slant { s, .. } => {
+                let ids = self.affected();
+                self.slant(&ids, s);
+            }
             g @ (Gesture::SizeAll { .. } | Gesture::TurnAll { .. }) => self.together_release(g),
             Gesture::Warp { id, k, to } => self.warp_release(id, k, to),
             Gesture::Guide { k, vertical, at } => self.guide_release(k, vertical, at),
@@ -561,15 +578,20 @@ impl App {
         }
         let (x, y) = self.mouse;
         let Some((v, _)) = self.slides_view() else { return };
+        if v.notes_wheel(x, y, dy as f32) {
+            return;
+        }
         if inside(v.position.canvas, x, y) && v.wheel_zoom(dx as f32, dy as f32) {
             return;
         }
         if inside(v.position.panel, x, y) {
             v.scroll_off = (v.scroll_off + dy as f32).max(0.);
-        } else if inside(v.position.canvas, x, y) && dy.abs() > 0. {
+        } else if inside(v.position.canvas, x, y) && dy.abs() >= dx.abs() {
             // The wheel moves between slides, as on the Impress canvas.
-            let i = v.current as i64 + dy.signum() as i64;
-            if i >= 0 {
+            let n = self.wheel.turn(("slides", 0), dy);
+            let Some((v, _)) = self.slides_view() else { return };
+            let i = v.current as i64 + n as i64;
+            if n != 0 && i >= 0 {
                 if let Err(e) = v.go_to(i as usize) {
                     self.notify(e);
                 }
@@ -611,6 +633,14 @@ impl App {
         }
         let rows = self.drawn_fields.iter().find(|e| e.0 == FieldId::Notes).and_then(|e| e.1.rich.clone());
         let Some((v, _)) = self.slides_view() else { return false };
+        // A new slide from the notes of the last one, as they are written one after another.
+        if m.ctrl && !m.alt && k == Key::Char('m') && v.notes_field.is_some() {
+            if let Err(e) = v.leave_notes() {
+                self.notify(e);
+                return true;
+            }
+        }
+        let Some((v, _)) = self.slides_view() else { return false };
         if let Some(c) = &mut v.notes_field {
             match k {
                 Key::Up | Key::Down | Key::Home | Key::End if !m.ctrl && !m.alt && rows.as_ref().is_some_and(|r| r.move_by_rows(c, k, m.shift)) => {}
@@ -622,11 +652,16 @@ impl App {
                 Key::Enter => c.insert("\n"),
                 Key::Tab => c.insert("\t"),
                 _ => {
-                    c.key(k, m, text);
+                    c.plain_key(k, m, text);
                     if !m.ctrl && !m.alt {
+                        // What was typed is a step, and its correction another.
+                        v.sync_notes();
                         self.autocorrect_notes(text.unwrap_or(""));
                     }
                 }
+            }
+            if let Some(v) = self.slides() {
+                v.sync_notes();
             }
             return true;
         }

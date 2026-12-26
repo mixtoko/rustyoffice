@@ -65,7 +65,40 @@ El libro de Excel no tiene hojas de cálculo que se puedan abrir.	Die Excel-Arbe
 algunos nombres definidos no se pudieron traducir	einige definierte Namen konnten nicht umgewandelt werden
 # Text documents
 este documento usa una variante de formato que aquí solo se puede ver	dieses Dokument verwendet eine Formatvariante, die hier nur angezeigt werden kann
-el documento está protegido contra cambios	das Dokument ist vor Änderungen geschützt
+Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en ODT.	Die Effekte der Buchstaben (Leuchten, farbiger Schatten, Spiegelung, Kontur und Farbverlauf) werden in ODT nicht gespeichert.
+Los bordes y las tabulaciones de barra no se guardan en ODT.	Balkenumrandungen und Balkentabulatoren werden in ODT nicht gespeichert.
+Los bordes de raya y punto, triples, ondulados y con relieve se guardan en ODT como continuos, dobles o de rayas.	Strichpunktierte, dreifache, gewellte und Reliefumrandungen werden in ODT als durchgezogen, doppelt oder gestrichelt gespeichert.
+Las viñetas con imagen se guardan en ODT con un punto.	Bildaufzählungszeichen werden in ODT als Punkt gespeichert.
+Las sangrías que cambian de lado en las páginas pares se guardan en ODT como las de las impares.	Einzüge, die auf geraden Seiten die Seite wechseln, werden in ODT wie die der ungeraden gespeichert.
+Las filas ocultas de las tablas se ven en ODT.	Die ausgeblendeten Zeilen der Tabellen sind in ODT sichtbar.
+Las diagonales de las celdas no se guardan en ODT.	Die Diagonalen der Zellen werden in ODT nicht gespeichert.
+Las animaciones de las letras no se guardan en ODT.	Die Animationen der Buchstaben werden in ODT nicht gespeichert.
+La numeración que pasa a cifras los niveles de encima se guarda en ODT con cada nivel a su manera.	Nummerierung, die übergeordnete Ebenen als Ziffern zeigt, wird in ODT mit jeder Ebene in ihrem eigenen Format gespeichert.
+La numeración con un formato que ODT no tiene se guarda con cifras.	Nummerierung in einem Format, das ODT nicht kennt, wird mit Ziffern gespeichert.
+La dirección del texto de la sección no se guarda en ODT.	Die Textrichtung des Abschnitts wird in ODT nicht gespeichert.
+La bandeja del papel no se guarda en ODT.	Das Papierfach wird in ODT nicht gespeichert.
+La alineación vertical de las letras en la línea no se guarda en ODT.	Die vertikale Ausrichtung der Buchstaben in der Zeile wird in ODT nicht gespeichert.
+El texto ajustado a un ancho se guarda en ODT con su ancho normal.	An eine Breite angepasster Text wird in ODT mit seiner normalen Breite gespeichert.
+El nombre del archivo con su ruta se guarda en ODT sin ella.	Der Dateiname mit Pfad wird in ODT ohne Pfad gespeichert.
+En ODT la numeración de líneas es la misma en todo el documento: la de cada sección se guarda como la de la primera.	In ODT ist die Zeilennummerierung im ganzen Dokument gleich: Die jedes Abschnitts wird wie die des ersten gespeichert.
+En RTF la protección del documento va sin su contraseña: cualquiera puede quitarla.	In RTF steht der Dokumentschutz ohne sein Kennwort: Jeder kann ihn aufheben.
+En ODT la protección del documento va sin su contraseña: con otros programas cualquiera puede quitarla.	In ODT steht der Dokumentschutz ohne sein Kennwort: Mit anderen Programmen kann jeder ihn aufheben.
+En ODT el documento no queda protegido: con otros programas cualquiera puede cambiarlo.	In ODT ist das Dokument nicht geschützt: Mit anderen Programmen kann jeder es ändern.
+Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT en todas.	Umrandungen nur auf der ersten Seite eines Abschnitts oder auf allen außer dieser werden in ODT auf allen Seiten gespeichert.
+los sonidos al hacer clic se pierden	die Klänge beim Klicken gehen verloren
+los párrafos distribuidos de lado a lado quedan justificados	verteilt ausgerichtete Absätze werden zu Blocksatz
+los degradados que no salen del centro cambian un poco	Farbverläufe, die nicht von der Mitte ausgehen, ändern sich etwas
+las líneas y las letras en degradado quedan de un solo color	Linien und Buchstaben mit Farbverlauf werden einfarbig
+las líneas dobles o triples quedan sencillas	doppelte oder dreifache Linien werden einfach
+la opción de no poner fecha, pie y número en las diapositivas de título nuevas se pierde	die Option, Datum, Fußzeile und Nummer auf neuen Titelfolien wegzulassen, geht verloren
+el color del subrayado se pierde	die Farbe der Unterstreichung geht verloren
+el color del lápiz de la presentación se pierde	die Stiftfarbe der Präsentation geht verloren
+el documento ya está protegido	das Dokument ist bereits geschützt
+el documento no está protegido	das Dokument ist nicht geschützt
+el documento está protegido: solo se pueden poner comentarios	das Dokument ist geschützt: Nur Kommentare sind möglich
+el documento está protegido: solo admite cambios que queden registrados, y este no se registra	das Dokument ist geschützt: Nur aufgezeichnete Änderungen sind erlaubt, und diese wird nicht aufgezeichnet
+el documento está protegido: los cambios no se pueden aceptar ni rechazar hasta quitar la protección	das Dokument ist geschützt: Änderungen können erst nach Aufheben des Schutzes angenommen oder abgelehnt werden
+el documento está protegido: es de solo lectura	das Dokument ist geschützt: Es ist schreibgeschützt
 no hay texto que editar	es gibt keinen Text zu bearbeiten
 el cursor no está en un texto que se pueda editar	der Cursor steht nicht in bearbeitbarem Text
 ese campo no se puede borrar aquí	dieses Feld kann hier nicht gelöscht werden
@@ -190,7 +223,6 @@ imagen externa no descargada	externes Bild nicht heruntergeladen
 objeto incrustado no visible	eingebettetes Objekt nicht angezeigt
 forma antigua no visible	alte Form nicht angezeigt
 control de cambios mostrado como aceptado	Änderungsverfolgung als angenommen angezeigt
-tabla flotante colocada en el texto	schwebende Tabelle im Text platziert
 no se pudo leer una cabecera o un pie	eine Kopf- oder Fußzeile konnte nicht gelesen werden
 las macros no se ejecutan; se conservan al guardar en este formato	Makros werden nicht ausgeführt; beim Speichern in diesem Format bleiben sie erhalten
 número no válido: {}	ungültige Zahl: {}
@@ -251,7 +283,6 @@ Una contraseña de protección de Excel no se puede guardar en ODS: la estructur
 Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Ein Excel-Schutzkennwort lässt sich nicht in ODS speichern: Das Blatt bleibt ohne Kennwort geschützt.
 Algún nombre definido no se pudo traducir.	Ein definierter Name konnte nicht umgewandelt werden.
 Las hojas de gráfico y de macros no se guardan en ODS.	Diagramm- und Makroblätter werden nicht in ODS gespeichert.
-Los hilos de comentarios se guardan como notas simples.	Kommentarverläufe werden als einfache Notizen gespeichert.
 Las tablas de Excel se guardan como rangos normales.	Excel-Tabellen werden als einfache Bereiche gespeichert.
 Las tablas de datos de Excel se guardan como valores.	Excel-Datentabellen werden als Werte gespeichert.
 Algún formato condicional no se pudo guardar en ODS.	Eine bedingte Formatierung konnte nicht in ODS gespeichert werden.
@@ -500,7 +531,6 @@ No se ha llegado a una solución tras muchos intentos	Nach vielen Versuchen wurd
 No se ha encontrado ningún valor que dé ese resultado	Es wurde kein Wert gefunden, der dieses Ergebnis liefert
 Escribe a dónde lleva el enlace	Geben Sie das Ziel des Links ein
 Escribe la celda o el nombre al que lleva	Geben Sie die Zelle oder den Namen ein, auf die bzw. den der Link zeigt
-Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Nur Weblinks (http, https), E-Mail-Links (mailto) oder Links auf eine Stelle der Arbeitsmappe (#Tabelle!A1) sind erlaubt
 Un CSV no guarda enlaces: guárdalo como Excel	Eine CSV-Datei speichert keine Links: Speichern Sie sie als Excel-Datei
 Escribe un nombre	Geben Sie einen Namen ein
 Un nombre admite como mucho 255 caracteres	Ein Name darf höchstens 255 Zeichen lang sein
@@ -587,7 +617,6 @@ En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	I
 Son demasiadas de una vez	Zu viele auf einmal
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	Das Blatt ist geschützt: In dem, was gelöscht würde, gibt es gesperrte Zellen
 No cabe en la hoja	Es passt nicht ins Tabellenblatt
-Quita antes el filtro: con columnas filtradas no se pueden insertar ni eliminar columnas dentro	Entfernen Sie zuerst den Filter: Bei gefilterten Spalten können darin keine Spalten eingefügt oder gelöscht werden
 El nombre de la hoja debe tener entre 1 y 31 caracteres	Der Blattname muss 1 bis 31 Zeichen lang sein
 El nombre de la hoja no puede llevar [ ] : * ? / \\ ni apóstrofos en los extremos	Der Blattname darf [ ] : * ? / \\ nicht enthalten und nicht mit einem Apostroph beginnen oder enden
 Ya hay una hoja con ese nombre	Es gibt bereits ein Blatt mit diesem Namen
@@ -639,7 +668,6 @@ esta tabla no tiene celdas	diese Tabelle hat keine Zellen
 la tabla sería demasiado grande	die Tabelle würde zu groß
 no existe esa celda	diese Zelle existiert nicht
 la diapositiva ya tiene demasiados comentarios	die Folie hat bereits zu viele Kommentare
-los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	die Kommentare dieser Folie sind PowerPoint-Unterhaltungen: hier können sie nur gelesen werden
 ese recorte no vale	dieser Zuschnitt ist ungültig
 esto no se puede cambiar en lo elegido	das kann in der Auswahl nicht geändert werden
 elige antes una forma con texto	wählen Sie zuerst eine Form mit Text aus
@@ -783,7 +811,6 @@ Las fórmulas tienen que estar en la primera columna	Die Formeln müssen in der 
 Las fórmulas tienen que estar en la primera fila	Die Formeln müssen in der ersten Zeile stehen
 No hay operaciones múltiples en esas celdas	In diesen Zellen gibt es keine Mehrfachoperationen
 Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	Eine CSV speichert keine Mehrfachoperationen: Speichern Sie sie als Excel oder ODS
-Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Eine andere Spalte hat einen besonderen Filter (nach Datum, über dem Durchschnitt…), der hier nicht anwendbar ist
 Debajo de los títulos de los criterios tiene que haber condiciones	Unter den Kriterienüberschriften müssen Bedingungen stehen
 La copia no puede caer encima de los datos	Die Kopie darf nicht auf den Daten liegen
 Los títulos de los criterios tienen que ser los de los datos	Die Kriterienüberschriften müssen denen der Daten entsprechen
@@ -837,7 +864,6 @@ ya hay una sección con ese nombre	es gibt bereits einen Bereich mit diesem Name
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	ein Abschnittsumbruch passt nicht in einen benannten Bereich: setzen Sie ihn davor oder danach
 lo que hay en las secciones ocultas no se guarda	der Inhalt ausgeblendeter Bereiche wird nicht gespeichert
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Mit einer anderen Datei verknüpfte Bereiche werden mit ihrem Inhalt gespeichert, ohne die Verknüpfung.
-Las secciones que se ocultan con una condición se quedan como están ahora.	Bereiche, die durch eine Bedingung ausgeblendet werden, bleiben, wie sie jetzt sind.
 Las notas que se numeran por capítulo se cuentan por sección.	Kapitelweise nummerierte Fußnoten werden abschnittsweise gezählt.
 no es un estilo de Fontwork	das ist kein Fontwork-Stil
 esta forma no tiene texto	diese Form hat keinen Text
@@ -906,6 +932,7 @@ Hay fórmulas que no se han podido calcular	Manche Formeln konnten nicht berechn
 La hoja no tiene comentarios	Die Tabelle hat keine Kommentare
 No hay títulos que sirvan de nombre	Keine Beschriftung eignet sich als Name
 Selecciona los datos junto con sus títulos	Wählen Sie die Daten mit ihren Beschriftungen aus
+Los dibujos de las hojas ocupan demasiado para copiarlos	Die Zeichnungen der Tabellen sind zu groß, um sie zu kopieren
 Son demasiados comentarios de una vez	Es sind zu viele Kommentare auf einmal
 Son demasiados nombres de una vez	Es sind zu viele Namen auf einmal
 Esa hoja no se ha podido leer entera	Diese Tabelle konnte nicht vollständig gelesen werden
@@ -1061,6 +1088,7 @@ Las tablas con texto alrededor se guardan en su sitio del texto, sin él alreded
 Los cambios de formato registrados se guardan ya aceptados.	Aufgezeichnete Formatänderungen werden als bereits angenommen gespeichert.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Felder, die das Format nicht kennt, werden als der angezeigte Text gespeichert.
 Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	Formeln, die LibreOffice nicht hat, werden in ODT als ihr Ergebnis gespeichert.
+Las referencias a notas que no existen se guardan en ODT como texto.	Verweise auf nicht vorhandene Noten werden in ODT als Text gespeichert.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Formeln, die nicht allein in einer Zelle stehen, werden in ODT als ihr Ergebnis gespeichert.
 El espacio entre las celdas de una tabla no se guarda en RTF.	Der Abstand zwischen den Zellen einer Tabelle wird in RTF nicht gespeichert.
 algunas transiciones se cambian por un fundido	einige Übergänge werden durch eine Überblendung ersetzt
@@ -1288,3 +1316,114 @@ Son demasiados datos para una previsión	Zu viele Daten für eine Prognose
 aquí no hay ningún campo	hier ist kein Feld
 escribe el código del campo	geben Sie die Feldfunktion ein
 el cursor no está en una lista	der Cursor steht nicht in einer Liste
+En las vistas personalizadas, los filtros por color no se guardan en ODS.	In benutzerdefinierten Ansichten werden Farbfilter nicht in ODS gespeichert.
+Escribe un nombre para la vista	Geben Sie einen Namen für die Ansicht ein
+Ese nombre no vale para una vista	Dieser Name ist für eine Ansicht nicht gültig
+Hay demasiadas filas o columnas ocultas sueltas para guardarlas en una vista	Es gibt zu viele einzelne ausgeblendete Zeilen oder Spalten, um sie in einer Ansicht zu speichern
+No existe esa vista	Diese Ansicht gibt es nicht
+Ya hay demasiadas vistas	Es gibt bereits zu viele Ansichten
+la altura de la cuadrícula va de 1 a 1584 puntos	die Rasterhöhe geht von 1 bis 1584 Punkt
+La transparencia de las letras solo la leen de un RTF los programas de RustyOffice.	Die Transparenz der Buchstaben lesen aus einer RTF-Datei nur die Programme von RustyOffice.
+la presentación ha cambiado: compárala otra vez	die Präsentation hat sich geändert: bitte erneut vergleichen
+No existe esa tabla dinámica	Diese Pivot-Tabelle existiert nicht
+Algunos formatos de la tabla dinámica eran de campos que ya no están donde estaban, y se han quitado	Einige Formate der Pivot-Tabelle gehörten zu Feldern, die nicht mehr an ihrem Platz sind, und wurden entfernt
+Otro campo de la tabla dinámica ya se llama así	Ein anderes Feld der Pivot-Tabelle heißt bereits so
+Otro elemento del campo ya se llama así	Ein anderes Element des Feldes heißt bereits so
+La última línea centrada de un párrafo justificado no se guarda en RTF.	Die zentrierte letzte Zeile eines Absatzes im Blocksatz wird in RTF nicht gespeichert.
+la tabla no puede ir ahí	die Tabelle kann dort nicht stehen
+El XML no tiene datos que traer	Das XML enthält keine Daten zum Importieren
+El XML trae declaraciones propias (DOCTYPE): por seguridad no se lee	Das XML enthält eigene Deklarationen (DOCTYPE): Aus Sicherheitsgründen wird es nicht gelesen
+El archivo tiene una codificación que RustyCalc no sabe leer: guárdalo antes en UTF-8	Die Datei hat eine Kodierung, die RustyCalc nicht lesen kann: vorher als UTF-8 speichern
+El archivo ya no tiene esa tabla	Die Datei enthält diese Tabelle nicht mehr
+El archivo ya no tiene esos elementos	Die Datei enthält diese Elemente nicht mehr
+La página no tiene ninguna tabla	Die Seite enthält keine Tabelle
+La tabla está vacía	Die Tabelle ist leer
+El libro ha cambiado mientras se leía	Die Arbeitsmappe hat sich beim Lesen geändert
+La ruta del archivo es demasiado larga	Der Dateipfad ist zu lang
+no hay nada que fragmentar: las formas no se tocan	es gibt nichts zu zerlegen: Die Formen berühren sich nicht
+no hay nada que fragmentar: las formas tienen que ser cerradas	es gibt nichts zu zerlegen: Die Formen müssen geschlossen sein
+elige dos formas	wählen Sie zwei Formen
+tienen que ser dos formas cerradas o dos líneas	es müssen zwei geschlossene Formen oder zwei Linien sein
+ese ángulo no vale	dieser Winkel ist nicht gültig
+solo se pueden inclinar formas, no imágenes ni tablas	nur Formen können schräggestellt werden, keine Bilder oder Tabellen
+Escribe las celdas que se verán, como A1:D8	Geben Sie die anzuzeigenden Zellen ein, z. B. A1:D8
+Son demasiadas celdas para una imagen	Zu viele Zellen für ein Bild
+las imágenes vinculadas a celdas se guardan como imágenes, que ya no cambian con ellas	mit Zellen verknüpfte Bilder werden als Bilder gespeichert, die sich nicht mehr mit ihnen ändern
+Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Aus anderen Dateien importierte Daten werden in ODS ohne ihre Herkunft gespeichert: Sie können nicht aktualisiert werden.
+Sin cuadrícula	Ohne Gitternetz
+Cuadrícula completa	Volles Gitternetz
+Área de datos gris	Graue Zeichnungsfläche
+Fondo gris	Grauer Hintergrund
+Fondo del color principal	Hintergrund in der Hauptfarbe
+Fondo de color intenso	Kräftiger farbiger Hintergrund
+Fondo oscuro	Dunkler Hintergrund
+Colores del documento	Dokumentfarben
+Colores alternos	Abwechselnde Farben
+Colores alternos al revés	Abwechselnde Farben, umgekehrt
+Colores al revés	Umgekehrte Farben
+Tonos del color 1	Töne der Farbe 1
+Tonos del color 2	Töne der Farbe 2
+Tonos del color 3	Töne der Farbe 3
+Tonos del color 4	Töne der Farbe 4
+Tonos del color 5	Töne der Farbe 5
+Tonos del color 6	Töne der Farbe 6
+ahí no hay ninguna guía fonética	dort gibt es keine phonetischen Leitzeichen
+ahí no se puede poner una guía fonética	dort können keine phonetischen Leitzeichen stehen
+con una guía para cada letra hacen falta tantas como letras, separadas por espacios: {} para {}	mit einem Leitzeichen für jeden Buchstaben sind so viele wie Buchstaben nötig, durch Leerzeichen getrennt: {} für {}
+el tamaño de la guía va de 1 a 200 puntos	die Größe der Leitzeichen liegt zwischen 1 und 200 Punkt
+es demasiado texto para una guía fonética	das ist zu viel Text für phonetische Leitzeichen
+escribe la guía fonética	gib die phonetischen Leitzeichen ein
+la guía fonética tiene que ir sobre un texto seguido, sin una parte de un enlace, de un campo o de un cambio	die phonetischen Leitzeichen müssen über zusammenhängendem Text stehen, ohne einen Teil eines Links, eines Feldes oder einer Änderung
+selecciona una palabra o unas letras de un párrafo para ponerles una guía fonética	wähle ein Wort oder einige Buchstaben eines Absatzes aus, um ihnen phonetische Leitzeichen zu geben
+una guía fonética solo va sobre texto	phonetische Leitzeichen stehen nur über Text
+Las guías fonéticas que van debajo del texto se ponen encima.	Die phonetischen Leitzeichen unter dem Text werden darüber gesetzt.
+se ha cancelado	es wurde abgebrochen
+quien no conozca las imágenes vinculadas a celdas verá algunas como estaban antes	Programme, die mit Zellen verknüpfte Bilder nicht kennen, zeigen einige in ihrem früheren Zustand
+faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	Daten der CSV-Datei, die nicht in ein Blatt passen, fehlen: Die Datei bleibt, wie sie war
+Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Es gibt Daten aus anderen Dateien, die hier so nicht aktualisiert werden können: Ihre Werte bleiben.
+El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	Die Mappe hat bereits tausend Datenquellen: Aktualisieren Sie einige nicht mehr, oder holen Sie die Daten, ohne ihre Herkunft zu speichern
+Diseño personalizado	Benutzerdefiniertes Layout
+ese patrón ya tiene demasiados diseños	dieser Master hat schon zu viele Layouts
+eso va en los diseños, no en el patrón	das gehört in die Layouts, nicht in den Master
+no existe ese marcador	dieser Platzhalter existiert nicht
+ya lo tiene	ist schon vorhanden
+ya tiene demasiados marcadores	es hat schon zu viele Platzhalter
+Cada grupo tiene que ser de una columna distinta	Jede Gruppe muss eine andere Spalte haben
+Para contar, elige una columna que no agrupe a otro nivel	Wähle zum Zählen eine Spalte, nach der keine andere Ebene gruppiert
+Son demasiados grupos, unos dentro de otros	Zu viele ineinanderliegende Gruppen
+los diseños propios que no usa ninguna diapositiva no se guardan en ODP	eigene Layouts, die keine Folie verwendet, werden in ODP nicht gespeichert
+Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Eine andere Spalte hat einen besonderen Filter (nach Symbol …), der hier nicht angewendet werden kann
+Esa hoja ya no existe	Dieses Blatt gibt es nicht mehr
+Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Filter wie „dieser Monat“ oder „über dem Durchschnitt“ werden in ODS mit den jetzigen Daten oder dem jetzigen Durchschnitt gespeichert.
+Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	Filter nach einem Monat oder Quartal eines beliebigen Jahres werden in ODS nicht gespeichert: die Zeilen bleiben ausgeblendet.
+Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO.	Die Kontrollkästchen in Zellen werden in ODS als WAHR oder FALSCH gespeichert.
+Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.	Bilder, die der Inhalt einer Zelle sind, werden in ODS über ihr gespeichert.
+No hay casillas	Es gibt keine Kontrollkästchen
+Un CSV no guarda casillas: guárdalo como Excel	Eine CSV-Datei speichert keine Kontrollkästchen: Speichern Sie sie als Excel
+casillas no válidas	ungültige Kontrollkästchen
+Escribe un rango, como A1:C10	Geben Sie einen Bereich ein, z. B. A1:C10
+Ese nombre no vale	Dieser Name ist ungültig
+Son demasiados rangos	Es sind zu viele Bereiche
+Ya hay un rango con ese nombre	Es gibt bereits einen Bereich mit diesem Namen
+Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Nur Links ins Web (http, https), zu E-Mails (mailto), zu einer Datei oder zu einer Stelle der Arbeitsmappe (#Tabelle!A1) sind erlaubt
+Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Zu viele Bereiche dieser Zelle haben ein Passwort: Es wurden nicht alle ausprobiert
+Esa celda ya tiene un comentario	Diese Zelle hat bereits einen Kommentar
+Escribe algo en el comentario	Schreiben Sie etwas in den Kommentar
+Ese comentario ya tiene demasiadas respuestas	Dieser Kommentar hat bereits zu viele Antworten
+las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	Antworten auf Kommentare werden als einzelne Kommentare nacheinander gespeichert
+los comentarios de esta diapositiva no admiten respuestas	die Kommentare dieser Folie lassen keine Antworten zu
+ese comentario no se puede resolver	dieser Kommentar kann nicht als erledigt markiert werden
+ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	dieser Kommentar gehört zu einem Objekt oder Text der Folie: er kann nicht verschoben werden
+alguna imagen recortada que rellena una forma se ve entera	ein zugeschnittenes Bild, das eine Form füllt, ist ganz zu sehen
+esa sección pasa de una página a otra distinta: no se puede cambiar entera	dieser Abschnitt reicht über verschiedene Seiteneinstellungen: Er kann nicht als Ganzes geändert werden
+de esto no se puede sacar un estilo	hieraus lässt sich keine Vorlage erstellen
+ese estilo ya no está	diese Vorlage gibt es nicht mehr
+ese nombre no vale para un estilo	dieser Name ist für eine Vorlage nicht zulässig
+los estilos de objeto solo los ve RustyOffice: en otros programas las formas conservan su aspecto, pero no el estilo	nur RustyOffice kennt die Objektvorlagen: in anderen Programmen behalten die Formen ihr Aussehen, aber nicht die Vorlage
+no caben más estilos	es passen keine weiteren Vorlagen hinein
+un estilo no puede llevar una imagen de relleno	eine Vorlage kann kein Bild als Füllung haben
+los sonidos de las acciones al hacer clic no se guardan en ODP	die Klänge der Klickaktionen werden in ODP nicht gespeichert
+los márgenes no dejan sitio en la página	die Ränder lassen keinen Platz auf der Seite
+lo copiado es demasiado grande para conservar su formato	das Kopierte ist zu groß, um seine Formatierung beizubehalten
+el documento está protegido: solo se puede cambiar lo que está marcado	das Dokument ist geschützt: Nur das Markierte kann geändert werden
+Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	Die bearbeitbaren Bereiche eines geschützten Dokuments werden nicht in ODT gespeichert: Es bleibt ganz geschützt.

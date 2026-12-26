@@ -101,7 +101,7 @@ impl App {
             }
             p = q;
         }
-        let name = format!("{}{}", ::spreadsheet::letters(p.2), p.1 + 1);
+        let name = ::spreadsheet::r1c1::name(Range::single(p.1, p.2));
         let sheet = v.workbook.sheets[p.0].name.clone();
         self.notify(if p == (i, f, c) {
             "El error está en la fórmula de esta celda".to_string()

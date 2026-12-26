@@ -3,6 +3,7 @@ use ooxml::light_sort::LightSort as _;
 use super::language::Lang;
 use super::model::*;
 use super::Zip;
+use ooxml::theme::picked::{from_dml, plain};
 use ooxml::theme::Theme;
 use ooxml::xml::Node;
 use std::collections::HashMap;
@@ -93,6 +94,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
             l.p.slides.push(Slide { show_master_shapes: true, ..Default::default() });
             continue;
         };
+        super::unsaid::slide(&s.node, &mut l.p.warnings);
         let layout = s.rels.values().find(|r| r.kind == "slideLayout").map(|r| r.target.clone()).unwrap_or_default();
         let master = match layouts.iter().position(|x| *x == layout) {
             Some(i) => i,
@@ -112,7 +114,11 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
         for d in parts {
             let who: Vec<_> = ["commentAuthors", "authors"].into_iter().filter_map(|k| l.of_kind(&pres, k)).flat_map(|a| super::comments::authors(&a.node)).collect();
             if let Some(c) = l.part(&d) {
-                lam.comments.extend(super::comments::from_pptx(&c.node, &who));
+                let v = super::comments::from_pptx(&c.node, &who);
+                if v.iter().any(|c| c.answer) {
+                    l.p.warnings.insert("las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro".into());
+                }
+                lam.comments.extend(v);
             }
         }
         l.p.slides.push(lam);
@@ -146,6 +152,9 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
         layouts.push(layout);
         masters.push(m);
     }
+    if l.unused_own(&layouts, &masters) {
+        l.p.warnings.insert("los diseños propios que no usa ninguna diapositiva no se guardan en ODP".into());
+    }
     join_equal(&mut l.p, &mut layouts, &mut masters);
     l.name_masters(&layouts, &masters);
     if l.p.masters.is_empty() {
@@ -164,9 +173,14 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     // Slide show settings, with the slides by their relationship ids as read above.
     let rids: Vec<String> = pres.node.child("sldIdLst").into_iter().flat_map(|x| x.all_items("sldId")).filter_map(|s| s.rel("id")).filter(|i| pres.rels.contains_key(*i)).map(String::from).take(5000).collect();
     let props = pres.rels.values().find(|r| r.kind == "presProps").map(|r| r.target.clone()).and_then(|d| l.part(&d));
+    super::unsaid::presentation(&pres.node, props.as_ref().map(|p| &p.node), &mut l.p.warnings);
     l.p.show = super::show::from_pptx(&pres.node, &rids, props.as_ref().map(|p| &p.node));
     if let Some(m) = l.of_kind(&pres, "notesMaster") {
         l.p.notes_master = Some(super::notes_master::from_pptx(&m.node, &pres.node));
+    }
+    if super::object_styles::some_in(&pres.node) {
+        let c = l.layers(None, layouts.first().map_or("", |x| x));
+        l.p.object_styles = super::object_styles::from_pptx(&pres.node, |s| l.shape(s, &pres, &c, Step::default(), false));
     }
     super::language::settle(&mut l.p);
     Ok(l.p)
@@ -186,7 +200,7 @@ fn join_equal(p: &mut Pres, layouts: &mut Vec<String>, masters: &mut Vec<String>
     // The placeholders, by their kind, and the rest in their order.
     let look = |m: &Master| {
         let mut v: Vec<Shape> = m.shapes.iter().filter(|f| !from_odf || !subtitle(f)).map(|f| Shape { id: None, name: Default::default(), ..f.clone() }).collect();
-        v.sort_by_key(|f| f.placeholder.map(|m| m.class as u8));
+        v.light_sort_by_key(|f| f.placeholder.map(|m| m.class as u8));
         Master { name: String::new(), shapes: v, subtitle: if from_odf { Level::default() } else { m.subtitle.clone() }, ..m.clone() }
     };
     let mut looks: Vec<Master> = p.masters.iter().map(look).collect();
@@ -262,7 +276,12 @@ fn with_map(t: &Theme, m: Option<&Node>) -> Theme {
 }
 
 fn color(t: &Theme, n: &Node, ph: Option<u32>) -> Option<Color> {
-    t.color_alpha(n, ph).map(|(c, a)| Color { rgb: c, alpha: a as f32, auto: false })
+    // The one a style is asked for, as it is.
+    if let Some(p) = ph.filter(|_| n.child("schemeClr").is_some_and(|s| s.attr("val") == Some("phClr") && s.children.is_empty())) {
+        return Some(Color::from_rgb(p));
+    }
+    // It keeps being one of the theme.
+    t.color_alpha(n, ph.map(plain)).map(|(c, a)| Color { rgb: c | from_dml(n).unwrap_or(0), alpha: a as f32, auto: false })
 }
 
 fn num<T: std::str::FromStr>(n: Option<&Node>, k: &str) -> Option<T> {
@@ -349,6 +368,17 @@ impl<'z, 'b> Reader<'z, 'b> {
         r
     }
 
+    /// Whether some layout that somebody made is of no slide: an ODP has no place for it.
+    fn unused_own(&mut self, layouts: &[String], masters: &[String]) -> bool {
+        let used: std::collections::HashSet<&String> = layouts.iter().collect();
+        let mut all = std::collections::BTreeSet::new();
+        for m in masters.iter().collect::<std::collections::BTreeSet<_>>() {
+            let Some(p) = self.part(m) else { continue };
+            all.extend(p.rels.values().filter(|r| r.kind == "slideLayout" && !r.external && !used.contains(&r.target)).map(|r| r.target.clone()));
+        }
+        all.into_iter().take(200).any(|d| self.part(&d).is_some_and(|p| matches!(p.node.attr("userDrawn"), Some("1" | "true"))))
+    }
+
     fn of_kind(&mut self, p: &Part, kind: &str) -> Option<Rc<Part>> {
         let d = p.rels.values().find(|r| r.kind == kind)?.target.clone();
         self.part(&d)
@@ -411,7 +441,15 @@ impl<'z, 'b> Reader<'z, 'b> {
                 Fill::Gradient(Gradient { stops, angle, radial, square: f.child("path").and_then(|p| p.attr("path")).is_some_and(|p| p != "circle"), stays: false, center: if radial { (at("l", "r"), at("t", "b")) } else { (0.5, 0.5) } })
             }
             "blipFill" => {
-                let m = f.child("blip").and_then(|b| self.blip(rels, b, b.rel("embed")?))?;
+                let mut m = f.child("blip").and_then(|b| self.blip(rels, b, b.rel("embed")?))?;
+                let clip = ooxml::picture::crop_of(f);
+                if clip != [0.; 4] {
+                    let whole = self.p.media[m].origin.clone();
+                    match self.z.cut(&whole, clip) {
+                        Some(n) => m = self.p.middle(&n),
+                        None => _ = self.p.warnings.insert("alguna imagen recortada que rellena una forma se ve entera".into()),
+                    }
+                }
                 let tile = f.child("tile").map(|t| {
                     let own = self.z.natural_size(&self.p.media[m].origin.clone());
                     super::pictures::from_pptx(t, own)
@@ -426,7 +464,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                 let exact = self.hatch_actual.take();
                 match super::hatch::from_pattern(f.attr("prst").unwrap_or(""), fg, bg, exact.as_deref()) {
                     Some(h) => Fill::Trama(h),
-                    None => match self.z.pattern(f.attr("prst").unwrap_or(""), fg.rgb, bg.map(|c| c.rgb)) {
+                    None => match self.z.pattern(f.attr("prst").unwrap_or(""), plain(fg.rgb), bg.map(|c| plain(c.rgb))) {
                         Some(name) => {
                             let own = self.z.natural_size(&name);
                             let tile = Node::read(render::pattern::TILE.as_bytes()).ok().map(|t| super::pictures::from_pptx(&t, own));
@@ -448,7 +486,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             return Some(Line::default());
         }
         let col = ln.child("solidFill").and_then(|f| color(&c.theme, f, ph)).or_else(|| ln.path(&["gradFill", "gsLst", "gs"]).and_then(|g| color(&c.theme, g, ph)));
-        let dash = ooxml::dash::of(ln).map_or(DashStyle::Solid, dash_called);
+        let dash = ooxml::dash::own(ln).map(|(a, b)| DashStyle::Own(a, b)).or_else(|| ooxml::dash::of(ln).map(dash_called)).unwrap_or_default();
         let size = |k: &str| {
             let one = |a: &str| match ln.child(k).and_then(|e| e.attr(a)) {
                 Some("sm") => -1,
@@ -485,7 +523,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             return self.fill(pr, c, &part.rels, None);
         }
         let r = b.child("bgRef")?;
-        let ph = c.theme.color_alpha(r, None).map(|x| x.0);
+        let ph = color(&c.theme, r, None).map(|x| x.rgb);
         let i = r.num::<usize>("idx").unwrap_or(0);
         let n = if i > 1000 { self.from_theme(c, "bgFillStyleLst", i - 1001) } else if i > 0 { self.from_theme(c, "fillStyleLst", i - 1) } else { None };
         let theme_rels = c.format.as_ref().map(|f| f.rels.iter().map(|(k, v)| (k.clone(), Rel { kind: v.kind.clone(), target: v.target.clone(), external: v.external })).collect()).unwrap_or_default();
@@ -647,7 +685,8 @@ impl<'z, 'b> Reader<'z, 'b> {
         }
         // One with a length of its own has an alternative for the programs that only know three.
         let two = s.node.all_items("AlternateContent").map(|a| ["Choice", "Fallback"].map(|k| a.child(k).and_then(|f| f.child("transition")))).find(|v| v.iter().any(Option::is_some));
-        if let Some(t) = s.node.child("transition").or_else(|| two.and_then(|v| v[1].or(v[0]))) {
+        let morph = two.and_then(|v| v[0]).filter(|t| t.child("morph").is_some());
+        if let Some(t) = s.node.child("transition").or(morph).or_else(|| two.and_then(|v| v[1].or(v[0]))) {
             let t_node = t;
             l.transition = transition(t);
             let smil = later_transition(two.and_then(|v| v[0]).unwrap_or(t));
@@ -661,11 +700,17 @@ impl<'z, 'b> Reader<'z, 'b> {
             let dur = two.and_then(|v| v[0]).and_then(|t| t.num::<u32>("dur"));
             let snd = [Some(t), two.and_then(|v| v[0])].into_iter().flatten().find_map(|t| t.child("sndAc")?.child("stSnd")?.child("snd"));
             if let Some((snd, k)) = snd.and_then(|e| Some((e, self.sound(&s.rels, e.rel("embed")?, e.attr("name").unwrap_or_default())?))) {
-                l.transition.get_or_insert_with(Default::default).sound = Some((k, snd.attr("name").unwrap_or_default().to_string()));
+                let to = l.transition.get_or_insert_with(Default::default);
+                to.sound = Some((k, snd.attr("name").unwrap_or_default().to_string()));
+                to.sound_loops = t.path(&["sndAc", "stSnd"]).and_then(|s| s.attr("loop")).is_some_and(|v| matches!(v, "1" | "true"));
             }
             if let (Some(t), Some(d)) = (&mut l.transition, dur) {
                 t.dur_ms = Some(d);
             }
+        }
+        let clicks = super::media::clicks(&s.node);
+        if !clicks.is_empty() {
+            l.transition.get_or_insert_with(Default::default).clicks = clicks;
         }
         let (animaciones, approx) = super::animations::from_pptx(&s.node, &mut Effects { r: self, rels: &s.rels, theme: &c.theme });
         l.animations = animaciones;
@@ -780,13 +825,13 @@ impl<'z, 'b> Reader<'z, 'b> {
         f.extras = super::extras::read_shape(nv);
         labels(cnv, &mut f);
         f.look = super::look::from_pptx(s, nv, &c.theme);
-        if super::look::loses(s) {
-            self.p.warnings.insert("algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)".into());
+        if super::look::loses(s) || s.path(&["blipFill", "blip"]).is_some_and(|b| b.child("duotone").is_some()) {
+            self.p.warnings.insert(super::EFFECTS.into());
         }
         if f.look.outline.is_some() {
             self.p.warnings.insert(super::SHAPED_PICTURE.into());
         } else if s.is("pic") && s.path(&["spPr", "custGeom"]).is_some() {
-            self.p.warnings.insert("las imágenes recortadas con una forma libre quedan rectangulares".into());
+            self.p.warnings.insert(super::FREE_PICTURE.into());
         }
         if cnv.is_some_and(|n| n.child("hlinkHover").is_some()) {
             self.lost_action();
@@ -846,7 +891,10 @@ impl<'z, 'b> Reader<'z, 'b> {
                 f.map = cnv.and_then(ooxml::image_map::ImageMap::read).map(Box::new);
                 f.kind = Kind::Image { middle: m, clip: [v("l"), v("t"), v("r"), v("b")] };
                 if let Some((ids, video)) = nv.child("nvPr").and_then(super::media::pptx_ids) {
-                    f.clip = ids.iter().find_map(|i| self.middle(&part.rels, i)).map(|middle| super::media::Clip { middle, video, play: Default::default() });
+                    f.clip = ids.iter().find_map(|i| self.middle(&part.rels, i)).map(|middle| Box::new(super::media::Clip { middle, video, play: Default::default(), more: None }));
+                    if let (Some(c), Some(n)) = (&mut f.clip, nv.child("nvPr")) {
+                        c.more = super::media::More::of_nvpr(n, &mut |i| self.middle(&part.rels, i));
+                    }
                     if f.clip.is_none() {
                         self.p.warnings.insert("los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija".into());
                     }
@@ -917,7 +965,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         self.area = None;
         if f.fill.is_none() && !s.is("pic") {
             if let Some(r) = style("fillRef") {
-                let ph = c.theme.color_alpha(r, None).map(|x| x.0);
+                let ph = color(&c.theme, r, None).map(|x| x.rgb);
                 let i = r.num::<usize>("idx").unwrap_or(0);
                 f.fill = if i == 0 { Some(Fill::Nothing) } else { self.from_theme(c, "fillStyleLst", i - 1).and_then(|n| {
                     let n = wrap(n);
@@ -930,7 +978,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         let lns: Vec<&Node> = sppr.iter().filter_map(|p| p.0.child("ln")).collect();
         f.line = lns.iter().find_map(|l| self.line(l, c, None));
         if let Some(r) = style("lnRef") {
-            let ph = c.theme.color_alpha(r, None).map(|x| x.0);
+            let ph = color(&c.theme, r, None).map(|x| x.rgb);
             let i = r.num::<usize>("idx").unwrap_or(0);
             let from_style = if i == 0 { None } else { self.from_theme(c, "lnStyleLst", i - 1).and_then(|n| self.line(&n, c, ph)) };
             match (&mut f.line, from_style) {
@@ -1108,7 +1156,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             }
             let r = b.child("fillRef")?;
             let n = self.from_theme(c, "fillStyleLst", r.num::<usize>("idx")?.checked_sub(1)?)?;
-            let ph = c.theme.color_alpha(r, None).map(|x| x.0);
+            let ph = color(&c.theme, r, None).map(|x| x.rgb);
             self.fill(&wrap(n), c, &HashMap::new(), ph)
         });
         let size = (t.all_items("tr").count().min(1000), tb.cols.len());
@@ -1267,6 +1315,9 @@ impl<'z, 'b> Reader<'z, 'b> {
 
     fn link(&mut self, rels: &HashMap<String, Rel>, h: &Node) -> Option<String> {
         let link = super::links::from_pptx(h, |id| rels.get(id).map(|r| (r.target.clone(), r.external)), |part| self.slide_parts.iter().position(|p| p == part));
+        if h.child("snd").is_some() {
+            self.p.warnings.insert("los sonidos de las acciones al hacer clic no se guardan en ODP".into());
+        }
         // That of a video plays it.
         if link.is_none() && !matches!(h.attr("action"), Some("ppaction://media" | "ppaction://noaction")) {
             self.lost_action();
@@ -1376,7 +1427,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             }),
             base: r.num::<i32>("baseline").map(|b| b / 1000),
             link,
-            lang: r.attr("lang").and_then(Lang::new),
+            lang: Lang::from_pptx(r.attr("lang"), r.attr("noProof")),
             outline: outline.then_some(true),
             shadow: r.child("effectLst").map(|e| e.child("outerShdw").is_some()),
             asian: other("ea"),
@@ -1500,7 +1551,7 @@ fn text_area(g: &Node, v: &HashMap<String, f64>, (w, h): (f64, f64)) -> Option<[
 }
 
 /// `custGeom` paths, with their guides already worked out.
-pub(super) fn paths(g: &Node, v: &HashMap<String, f64>) -> Vec<Path> {
+pub(crate) fn paths(g: &Node, v: &HashMap<String, f64>) -> Vec<Path> {
     let val = |n: &Node, k: &str| n.attr(k).map_or(0., |t| render::geometry::guide_value(v, t));
     let mut o = vec![];
     for p in g.child("pathLst").into_iter().flat_map(|l| l.all_items("path")).take(100) {
@@ -1579,7 +1630,7 @@ impl super::animations::Source for Effects<'_, '_, '_> {
 
 /// Whether the transition is one there is in ODF, or is not one at all.
 fn known_transition(n: &str) -> bool {
-    ["fade", "push", "wipe", "cover", "pull", "split", "dissolve", "blinds", "checker", "circle", "diamond", "plus", "wedge", "wheel", "randomBar", "random", "zoom", "strips", "cut", "newsflash", "comb", "sndAc", "extLst"].contains(&n)
+    ["fade", "push", "wipe", "cover", "pull", "split", "dissolve", "blinds", "checker", "circle", "diamond", "plus", "wedge", "wheel", "randomBar", "random", "zoom", "strips", "cut", "newsflash", "comb", "morph", "sndAc", "extLst"].contains(&n)
 }
 /// What a transition of PowerPoint 2010 or later is in ODF.
 fn later_transition(t: &Node) -> Option<[String; 4]> {
@@ -1614,7 +1665,7 @@ fn transition(t: &Node) -> Option<Transition> {
         Some(e) => {
             // A `p14:` transition with no equivalent becomes a fade.
             if known_transition(&e.name) {
-                let attrs = ["dir", "orient", "thruBlk", "spokes"].iter().filter_map(|k| Some((k.to_string(), e.attr(k)?.to_string()))).collect();
+                let attrs = ["dir", "orient", "thruBlk", "spokes", "option"].iter().filter_map(|k| Some((k.to_string(), e.attr(k)?.to_string()))).collect();
                 (e.name.to_string(), attrs)
             } else {
                 ("fade".to_string(), vec![])
@@ -1626,7 +1677,7 @@ fn transition(t: &Node) -> Option<Transition> {
     if name.is_empty() && auto_ms.is_none() && !no_click {
         return None;
     }
-    Some(Transition { name, attrs, smil: None, dur_ms, auto_ms, no_click, sound: None })
+    Some(Transition { name, attrs, smil: None, dur_ms, auto_ms, no_click, clicks: vec![], sound: None, sound_loops: false })
 }
 
 /// Node that contains another one, to read a loose fill as if it were `spPr`.

@@ -6,10 +6,10 @@ use crate::objects::{bbox, point};
 use crate::objects_many::{frame_of, put_anchor, set_frame, Hold};
 use crate::{Anchor, Content, Object, Range, Workbook, MAX_COLS, MAX_ROWS};
 use ooxml::chart::{carry, modern, parts, Chart};
-use ooxml::parts::{add_part, edit, rels_path};
+use ooxml::parts::{add_part, add_parts, edit, rels_path};
 use ooxml::tree::{Child, Elem, Tree};
 use ooxml::xml::Node;
-use std::collections::{HashMap, HashSet};
+use std::collections::{hash_map::Entry, HashMap, HashSet};
 use std::sync::Arc;
 
 const DML: &str = "http://schemas.openxmlformats.org/drawingml/2006";
@@ -105,7 +105,7 @@ fn undress(x: &mut Elem) {
     });
 }
 /// Dresses the frames again, with the relationships that their charts have now.
-fn dress(t: &mut Tree, x: &mut Elem, charts: &HashMap<String, Chart>) {
+fn dress(t: &mut Tree, x: &mut Elem, charts: &HashMap<String, Arc<Chart>>) {
     for f in x.elems_mut() {
         dress(t, f, charts);
         let Some((id, g)) = chart_of(f).and_then(|id| charts.get(&id).map(|g| (id, g))) else { continue };
@@ -173,6 +173,8 @@ impl Editor {
     pub(crate) fn loose_from(&mut self, l: &Workbook, i: usize, tree: &Tree, part: &str, n: usize, (w, high): (f64, f64), with: &HashSet<String>) -> Option<LooseShape> {
         let mut x = taken(tree.root.elems().nth(n)?)?;
         undress(&mut x);
+        // The cells of a live picture are said with their sheet, for it may go to another one.
+        crate::cameras::rewrite(&mut x, &|s| crate::cameras::from_anywhere(l, i, s));
         if !usual_prefixes(&mut x, &tree.root) {
             return None;
         }
@@ -199,6 +201,8 @@ impl Editor {
         }
         let rels = self.package.relationships(part);
         let mut all = HashMap::new();
+        // Many frames may show the same chart, or others that say the same.
+        let mut charts: HashMap<Vec<u8>, (Vec<u8>, Vec<u8>)> = HashMap::new();
         for id in references(&x) {
             if all.contains_key(&id) {
                 continue;
@@ -212,9 +216,16 @@ impl Editor {
                 Reference::Picture(ext, self.package.part(&r.target).ok()?)
             } else if !r.external && matches!(r.kind.as_str(), "chart" | "chartEx") {
                 let b = l.chart_cells(&self.package.part(&r.target).ok()?).0.into_owned();
-                let theme = &l.styles.theme;
-                let g = l.drawn_chart(&ooxml::chart::read(&Node::read_chart(&b).ok()?, theme), i);
-                let (xml, book) = carry::detached(Some(&b), &g, theme).ok()?;
+                let (xml, book) = match charts.get(&b) {
+                    Some(c) => c.clone(),
+                    None => {
+                        let theme = &l.styles.theme;
+                        let g = l.drawn_chart(&ooxml::chart::read(&Node::read_chart(&b).ok()?, theme), i);
+                        let c = carry::detached(Some(&b), &g, theme).ok()?;
+                        charts.insert(b.clone(), c.clone());
+                        c
+                    }
+                };
                 Reference::Chart(ChartCopy { xml, book, own: Some((r.target.clone(), b)) })
             } else {
                 return None;
@@ -273,6 +284,8 @@ impl Editor {
             let t = Tree::read(format!("{open}{}</x>", s.xml).as_bytes()).ok().filter(Tree::can_go_inside).ok_or_else(bad)?;
             let mut all = t.root.elems();
             let x = all.next().filter(|e| is_shape(e) && (!e.is("pic") || e.child("blipFill").is_some())).cloned().ok_or_else(bad)?;
+            let mut x = x;
+            crate::cameras::rewrite(&mut x, &|s| if matches!(cells, Cells::Here(_)) { crate::cameras::from_there(l, i, s) } else { None });
             let there: HashSet<&str> = s.references.iter().map(|r| r.0.as_str()).collect();
             if all.next().is_some() || references(&x).iter().any(|id| !there.contains(id.as_str())) {
                 return Err(bad());
@@ -290,9 +303,20 @@ impl Editor {
         let at = point(&sheet, first.1[0], first.1[1]);
         self.whole(l, (i, Range::single(at.row, at.col)), |e, l| {
             // Those of the charts, before anything is written in the drawing.
-            let mut charts = vec![];
+            let mut charts: Vec<(Vec<u8>, Arc<Chart>)> = vec![];
+            // Those that were the same one, in many frames, have the same cells.
+            let mut known: HashMap<&(String, Vec<u8>), usize> = HashMap::new();
             for (_, r) in read.iter().flat_map(|x| x.1) {
                 let Reference::Chart(g) = r else { continue };
+                if let Some(own) = &g.own {
+                    match known.entry(own) {
+                        Entry::Occupied(n) => {
+                            charts.push(charts[*n.get()].clone());
+                            continue;
+                        }
+                        Entry::Vacant(n) => _ = n.insert(charts.len()),
+                    }
+                }
                 let own = match (cells, &g.own) {
                     (Cells::Here(_), Some((name, part))) => {
                         let now = e.chart_now(l, name, part);
@@ -306,11 +330,14 @@ impl Editor {
                     None => e.unrecorded(|e| e.chart_with_a_sheet(l, &g.xml, name))?.0,
                 };
                 let g = ooxml::chart::read(&Node::read_chart(&xml).map_err(err)?, &l.styles.theme);
-                charts.push((xml, g));
+                charts.push((xml, Arc::new(g)));
             }
-            let mut charts = charts.into_iter();
             e.package.refresh();
             let drawing = e.drawing_part(i)?;
+            let mut names = Default::default();
+            let (parts, charts): (Vec<_>, Vec<_>) = charts.into_iter().map(|(xml, g)| (crate::objects::chart_part(&e.package, xml, g.modern.is_some(), &mut names), g)).unzip();
+            let rels = if parts.is_empty() { vec![] } else { add_parts(&mut e.package, &drawing, parts).map_err(err)? };
+            let mut charts = rels.into_iter().zip(charts);
             // The same picture is kept once.
             let mut had: Vec<(String, String, Option<u64>)> = vec![];
             if read.iter().any(|x| x.1.iter().any(|r| matches!(r.1, Reference::Picture(..)))) {
@@ -339,8 +366,7 @@ impl Editor {
                         }
                         Reference::Link(to) => e.link_of_drawing(&drawing, to)?,
                         Reference::Chart(_) => {
-                            let (xml, g) = charts.next().ok_or_else(bad)?;
-                            let id = crate::objects::add_chart_part(&mut e.package, &drawing, xml, g.modern.is_some()).map_err(err)?;
+                            let (id, g) = charts.next().ok_or_else(bad)?;
                             frames.insert(id.clone(), g);
                             id
                         }

@@ -51,7 +51,14 @@ fn several_columns_joined_by_or() {
     e.filter_column(&mut l, 0, 0, Some(vec!["Sur".into()])).unwrap();
     assert_eq!(shown(&l), [2, 3, 8]);
     assert_eq!(reread(&mut e, &l).sheets[0].filter, l.sheets[0].filter);
-    assert!(e.insert(&mut l, 0, Axis2::Columns, 1, 1).is_err());
+    // Its conditions go with their columns.
+    let was = l.sheets[0].filter.clone();
+    e.insert(&mut l, 0, Axis2::Columns, 1, 1).unwrap();
+    let g = l.sheets[0].filter.clone().unwrap();
+    assert!(g.any.len() == 2 && g.uses(0) && !g.uses(1) && g.uses(2) && g.uses(3) && shown(&l) == [2, 3, 8]);
+    assert_eq!(reread(&mut e, &l).sheets[0].filter, l.sheets[0].filter);
+    e.undo(&mut l, false).unwrap();
+    assert_eq!(l.sheets[0].filter, was);
     e.show_all_rows(&mut l, 0).unwrap();
     assert!(!l.sheets[0].filter.as_ref().unwrap().active() && shown(&l).len() == 8);
     let b = e.bytes(&l).unwrap();
@@ -166,4 +173,134 @@ fn from_a_broken_file() {
     let g = open(x[at..].replace(one, &one.repeat(500)));
     assert_eq!(g.any.len(), crate::filter::MAX_BRANCHES);
     assert_eq!(l.filter_lines(&l.sheets[0], &g), None);
+}
+
+/// Same filter and same rows seen in the program, in the saved file, and after undoing and redoing it.
+fn columns(l: &mut Workbook, e: &mut Editor, at: u32, n: i64, asks: &[u32], rows: &[u32]) {
+    let state = |l: &Workbook| (l.sheets[0].filter.clone(), shown(l));
+    let was = state(l);
+    e.insert(l, 0, Axis2::Columns, at, n).unwrap();
+    let now = state(l);
+    let g = now.0.as_ref();
+    assert_eq!((g.map_or(vec![], |g| (g.range.c0..=g.range.c1).filter(|c| g.uses(*c)).collect::<Vec<_>>()), &now.1[..]), (asks.to_vec(), rows), "{at} {n}");
+    assert_eq!(state(&reread(e, l)), now, "{at} {n}");
+    e.undo(l, false).unwrap();
+    assert_eq!(state(l), was, "{at} {n}");
+    assert_eq!(state(&reread(e, l)), was, "{at} {n}");
+    e.undo(l, true).unwrap();
+    assert_eq!(state(l), now, "{at} {n}");
+}
+fn greater(n: &str) -> Criterion {
+    Criterion::Conditions { y: false, list: vec![Condition { op: Greater, value: n.into() }] }
+}
+
+/// What is asked of a column goes with it; without it, the rows that only it hid are seen again.
+#[test]
+fn columns_put_and_deleted_inside_a_filtered_list() {
+    let (mut l, mut e) = book(LIST);
+    e.filter_column(&mut l, 0, 0, None).unwrap_err();
+    e.filter_by(&mut l, 0, 0, Some(Criterion::Values(["norte".to_string()].into())), Some(DATA)).unwrap();
+    e.filter_by(&mut l, 0, 2, Some(greater("30")), None).unwrap();
+    assert_eq!(shown(&l), [5]);
+    columns(&mut l, &mut e, 1, 2, &[0, 4], &[5]);
+    columns(&mut l, &mut e, 2, -1, &[0, 3], &[5]);
+    columns(&mut l, &mut e, 0, 1, &[1, 4], &[5]);
+    columns(&mut l, &mut e, 4, -1, &[1], &[2, 5]);
+    columns(&mut l, &mut e, 1, -1, &[], &[2, 3, 4, 5, 6, 7]);
+    let x = String::from_utf8(ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap().part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+    assert!(x.contains("<autoFilter ref=") && !x.contains("filterMode"), "{x}");
+}
+/// The highest, a colour, the first and the last column, and the whole list.
+#[test]
+fn columns_of_other_filters() {
+    let start = || {
+        let (mut l, mut e) = book(LIST);
+        e.filter_by(&mut l, 0, 2, Some(Criterion::Top { top: true, percent: false, n: 2. }), Some(DATA)).unwrap();
+        assert_eq!(shown(&l), [3, 5]);
+        (l, e)
+    };
+    let (mut l, mut e) = start();
+    columns(&mut l, &mut e, 0, -1, &[1], &[3, 5]);
+    columns(&mut l, &mut e, 1, -1, &[], &[2, 3, 4, 5, 6, 7]);
+    let (mut l, mut e) = start();
+    columns(&mut l, &mut e, 0, -3, &[], &[]);
+    assert!(l.sheets[0].filter.is_none() && (0..9).all(|f| l.sheets[0].height.size(f) > 0.));
+    // The colour of the cells.
+    let (mut l, mut e) = book(LIST);
+    e.style(&mut l, 0, Range::read("B3:B4").unwrap(), &|_, _| vec![crate::Restyle::Fill(Some(0xFFFF00))]).unwrap();
+    e.filter_values(&mut l, 0, Some(DATA)).unwrap();
+    e.filter_by_color(&mut l, 0, 1, true, Some(0xFFFF00)).unwrap();
+    columns(&mut l, &mut e, 0, 1, &[2], &[3, 4]);
+    columns(&mut l, &mut e, 2, -1, &[], &[2, 3, 4, 5, 6, 7]);
+    // Conditions of several columns joined by OR.
+    let (mut l, mut e) = book(LIST);
+    let lines = [is(0, Equals, "norte"), is(2, Greater, "100"), or(is(1, Equals, "Cama"))];
+    e.standard_filter(&mut l, 0, Whose::New(DATA), &lines, &[], Destination::InPlace, false).unwrap();
+    columns(&mut l, &mut e, 1, 1, &[0, 2, 3], &[5, 6]);
+    columns(&mut l, &mut e, 3, -1, &[0, 2], &[2, 5, 6]);
+    // One of the two asks for nothing now: everything passes.
+    columns(&mut l, &mut e, 2, -1, &[], &[2, 3, 4, 5, 6, 7]);
+}
+/// One that is not understood stays in its column, and how the list was sorted too.
+#[test]
+fn columns_of_a_filter_of_another_program() {
+    let (mut l, mut e) = book(LIST);
+    e.filter_by(&mut l, 0, 0, Some(Criterion::Values(["sur".to_string()].into())), Some(DATA)).unwrap();
+    let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let part = "xl/worksheets/sheet1.xml";
+    let x = String::from_utf8(q.part(part).unwrap()).unwrap();
+    let more = r#"<filterColumn colId="2"><iconFilter iconSet="3Arrows" iconId="0"/></filterColumn><sortState ref="A2:C7"><sortCondition ref="C2:C7"/></sortState></autoFilter>"#;
+    q.set(part, x.replace("</autoFilter>", more).into_bytes());
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    e.insert(&mut l, 0, Axis2::Columns, 1, 1).unwrap();
+    let mut said = |l: &Workbook| {
+        let x = String::from_utf8(ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap().part(part).unwrap()).unwrap();
+        x[x.find("<autoFilter").unwrap()..x.find("</autoFilter>").unwrap()].to_string()
+    };
+    let x = said(&l);
+    assert!(x.contains(r#"<filterColumn colId="3"><iconFilter"#) && x.contains(r#"<sortState ref="A2:D7"><sortCondition ref="D2:D7"/>"#), "{x}");
+    // Which rows it hides is not known here.
+    assert!(e.insert(&mut l, 0, Axis2::Columns, 0, -1).is_err());
+    e.insert(&mut l, 0, Axis2::Columns, 3, -1).unwrap();
+    assert_eq!(shown(&l), [3, 6]);
+    // Asking for something else does not forget how it was sorted.
+    let (mut l, mut e) = book(LIST);
+    e.filter_values(&mut l, 0, Some(DATA)).unwrap();
+    let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let x = String::from_utf8(q.part(part).unwrap()).unwrap();
+    let sorted = r#"<sortState ref="A2:C7"><sortCondition ref="C2:C7"/></sortState>"#;
+    q.set(part, x.replace(r#"<autoFilter ref="A1:C7"/>"#, &format!(r#"<autoFilter ref="A1:C7">{sorted}</autoFilter>"#)).into_bytes());
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    e.filter_column(&mut l, 0, 0, Some(vec!["Sur".into()])).unwrap();
+    let x = String::from_utf8(ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap().part(part).unwrap()).unwrap();
+    assert!(x.contains(&format!("</filterColumn>{sorted}</autoFilter>")), "{x}");
+}
+/// The filter of a table, and an advanced one.
+#[test]
+fn columns_of_tables_and_of_an_advanced_filter() {
+    let (mut l, mut e) = book(LIST);
+    e.create_table(&mut l, 0, DATA, true, None).unwrap();
+    e.filter_table(&mut l, 0, 0, 0, Some(Criterion::Values(["norte".to_string()].into()))).unwrap();
+    e.filter_table(&mut l, 0, 0, 2, Some(greater("30"))).unwrap();
+    let state = |l: &Workbook| (l.sheets[0].tables[0].filter.clone(), shown(l));
+    let was = state(&l);
+    for (at, n, rows) in [(1, 1, &[5][..]), (3, -1, &[2, 5]), (0, -1, &[2, 3, 4, 5, 6, 7])] {
+        e.insert(&mut l, 0, Axis2::Columns, at, n).unwrap();
+        assert_eq!(shown(&l), rows);
+        assert_eq!(state(&reread(&mut e, &l)), state(&l), "{at} {n}");
+    }
+    for _ in 0..3 {
+        e.undo(&mut l, false).unwrap();
+    }
+    assert_eq!(state(&l), was);
+    let (mut l, mut e) = book(LIST);
+    e.write(&mut l, 0, vec![(0, 5, "Zona".into()), (1, 5, "Sur".into())]).unwrap();
+    e.advanced_filter(&mut l, 0, DATA, Some((0, Range { f0: 0, c0: 5, f1: 1, c1: 5 })), Destination::InPlace, false).unwrap();
+    assert_eq!(shown(&l), [3, 6]);
+    e.insert(&mut l, 0, Axis2::Columns, 1, 1).unwrap();
+    assert_eq!((l.sheets[0].advanced, shown(&l)), (Some(Range { c1: 3, ..DATA }), vec![3, 6]));
+    e.insert(&mut l, 0, Axis2::Columns, 0, -4).unwrap();
+    assert!((0..7).all(|f| l.sheets[0].height.size(f) > 0.));
 }

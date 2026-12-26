@@ -74,6 +74,19 @@ const SHIFT: Mods = Mods { shift: true, ..NO };
 const CTRL: Mods = Mods { ctrl: true, ..NO };
 const O: fn(usize) -> Item = Item::Object;
 
+/// They are chosen again, and what is pressed next goes to them and not to the cells.
+#[test]
+fn those_deleted_come_back_chosen() {
+    let mut b = sheet();
+    click(&mut b, O(0), NO);
+    click(&mut b, O(2), SHIFT);
+    for _ in 0..2 {
+        key(&mut b, Key::Delete, NO);
+        assert!(b.app.picks().is_empty());
+        b.action(Action::Undo);
+        assert_eq!(b.app.picks(), [O(0), O(2)]);
+    }
+}
 #[test]
 fn chosen_with_shift_and_moved_together() {
     let mut b = sheet();
@@ -164,6 +177,7 @@ fn with_the_keys() {
     b.app.make(Action::Undo);
     assert_eq!(boxes(&mut b).len(), 5);
     // Without any, they are the keys of the cells.
+    key(&mut b, Key::Esc, NO);
     key(&mut b, Key::Char('a'), CTRL);
     assert!(b.app.picks().is_empty());
 }

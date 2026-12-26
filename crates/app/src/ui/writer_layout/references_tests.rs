@@ -172,7 +172,7 @@ fn cite_with_a_new_source() {
     b.app.writer_layout_cmd(Am::Citation);
     set(&mut b, 1, "7");
     accept(&mut b);
-    assert!(texts(&mut b).iter().any(|t| t == "Hola [1][1, p. 7]"), "{:?}", texts(&mut b));
+    assert!(texts(&mut b).iter().any(|t| t == "Hola [1] [1, p. 7]"), "{:?}", texts(&mut b));
 }
 #[test]
 fn table_size_borders_and_sharing_out() {
@@ -212,8 +212,20 @@ fn table_size_borders_and_sharing_out() {
     b.app.writer_layout_cmd(Am::TableBorders);
     b.paint();
     b.app.writer_layout_cmd(Am::Change(1, -1));
+    // The room to the text too, in the same step.
+    let room = |b: &mut Bench| {
+        let v = vw(b);
+        let p = v.current_selection().unwrap().1.p;
+        v.editor().unwrap().cell_text(p).unwrap().margin
+    };
+    let was = room(&mut b);
+    set(&mut b, 5, "0,4");
     accept(&mut b);
     assert_eq!(bare(&mut b), 4 * 2 + 3 * 3);
+    assert!(room(&mut b).iter().all(|m| (m - 0.4 * CM).abs() < 0.1), "{:?}", room(&mut b));
+    b.app.make(Action::Undo);
+    assert_eq!((bare(&mut b), room(&mut b)), (0, was));
+    b.app.make(Action::Redo);
     // Out of a table it says so.
     b.app.edit_word(|e, s| e.remove_table(s.1));
     b.app.writer_layout_cmd(Am::TableBorders);
@@ -229,7 +241,7 @@ fn named_sections_from_their_dialog() {
     set(&mut b, 0, "Resumen");
     tick(&mut b, 1);
     accept(&mut b);
-    assert_eq!(names(&mut b), [document::NamedSection { name: "Resumen".into(), hidden: false, protected: true, key: None, look: None }]);
+    assert_eq!(names(&mut b), [document::NamedSection { name: "Resumen".into(), hidden: false, protected: true, ..Default::default() }]);
     let before = vw(&mut b).with_editor(|e| e.start().p).unwrap();
     b.app.edit_word(|e, s| e.write((e.start(), e.start()), "x", &[]).or(Ok(s)));
     assert_eq!(vw(&mut b).with_editor(|e| e.paragraph(before).unwrap().text()).unwrap(), "Uno");
@@ -237,7 +249,7 @@ fn named_sections_from_their_dialog() {
     b.app.writer_layout_cmd(Am::NamedSections);
     b.paint();
     b.app.writer_layout_cmd(Am::Accept);
-    assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.fields.len() == 5));
+    assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.fields.len() == 8));
     set(&mut b, 0, " ");
     b.app.writer_layout_cmd(Am::Accept);
     assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.error.is_some()));
@@ -249,9 +261,78 @@ fn named_sections_from_their_dialog() {
     b.app.make(Action::Undo);
     b.app.writer_layout_cmd(Am::NamedSections);
     b.app.writer_layout_cmd(Am::Accept);
-    tick(&mut b, 4);
+    tick(&mut b, 7);
     accept(&mut b);
     assert!(names(&mut b).is_empty());
+}
+/// A file is only read once its path has been seen and accepted, and a condition says whether it is hidden.
+#[test]
+fn a_section_with_a_file_and_a_condition() {
+    let dir = testdir::TempDir::new("linked-section");
+    let docx = |t: &str| {
+        let mut e = document::edit::Editor::blank();
+        let s = e.start();
+        e.write((s, s), t, &[]).unwrap();
+        e.bytes().unwrap()
+    };
+    std::fs::write(dir.join("other one.docx"), docx("from the file")).unwrap();
+    std::fs::write(dir.join("own.docx"), docx("Uno")).unwrap();
+    std::fs::write(dir.join("notes.csv"), "a").unwrap();
+    let mut b = Bench::new();
+    b.app.open(dir.join("own.docx"));
+    b.wait();
+    b.paint();
+    let body = |b: &mut Bench| vw(b).with_editor(|e| e.doc.sections[0].blocks.iter().filter_map(|x| if let document::Block::Paragraph(p) = x { Some(p.text()) } else { None }).collect::<Vec<_>>()).unwrap();
+    let answer = |b: &mut Bench| b.app.make(Action::Dialog(crate::ui::dialog::Act::Accept));
+    b.app.writer_layout_cmd(Am::NamedSections);
+    b.paint();
+    set(&mut b, 5, "other one.docx");
+    accept(&mut b);
+    assert!(b.app.dialog.is_some() && body(&mut b)[0] == "Uno");
+    let s = vw(&mut b).with_editor(|e| e.named_sections()).unwrap().remove(0);
+    assert_eq!((s.link.as_ref().unwrap().href.as_str(), section_file::shown(&s)), ("../other%20one.docx", "other one.docx".to_string()));
+    answer(&mut b);
+    b.wait_for(|e| matches!(e, Event::Compare(crate::ui::compare::Message::Done { .. })));
+    assert_eq!(body(&mut b)[0], "from the file");
+    // Nothing is asked if it is not touched, nor read if it is not a text.
+    let open = |b: &mut Bench, k: usize, t: &str| {
+        b.app.writer_layout_cmd(Am::NamedSections);
+        b.paint();
+        // The list first, with the one chosen in it.
+        b.app.writer_layout_cmd(Am::Row(0, 1));
+        b.app.writer_layout_cmd(Am::Accept);
+        if !t.is_empty() {
+            set(b, k, t);
+        }
+        accept(b);
+    };
+    open(&mut b, 0, "");
+    assert!(b.app.dialog.is_none());
+    for bad in ["notes.csv", "no.docx", "own.docx"] {
+        open(&mut b, 5, bad);
+        assert!(b.app.dialog.is_none(), "{bad}");
+        b.app.make(Action::Undo);
+    }
+    // Nor from another machine: that is not even written.
+    b.app.writer_layout_cmd(Am::NamedSections);
+    b.paint();
+    b.app.writer_layout_cmd(Am::Row(0, 1));
+    b.app.writer_layout_cmd(Am::Accept);
+    set(&mut b, 5, "//server/x.docx");
+    b.app.writer_layout_cmd(Am::Accept);
+    assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.error.is_some()) && b.app.dialog.is_none());
+    b.app.writer_layout.dialog = None;
+    open(&mut b, 4, "1 == 1");
+    assert!(vw(&mut b).with_editor(|e| e.named_sections()).unwrap()[0].hidden && !body(&mut b).concat().contains("file"));
+    // Shown by hand, there is no condition any more.
+    b.app.writer_layout_cmd(Am::NamedSections);
+    b.paint();
+    b.app.writer_layout_cmd(Am::Row(0, 1));
+    b.app.writer_layout_cmd(Am::Accept);
+    tick(&mut b, 2);
+    accept(&mut b);
+    let s = vw(&mut b).with_editor(|e| e.named_sections()).unwrap().remove(0);
+    assert!(!s.hidden && s.condition.is_none() && s.link.is_some(), "{s:?}");
 }
 #[test]
 fn password_of_a_named_section() {
@@ -287,7 +368,7 @@ fn password_of_a_named_section() {
         fill(b, &[(1, "mala")]);
         assert!(b.app.writer_layout.dialog.is_none() && title(b).is_some());
         fill(b, &[(1, with)]);
-        assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.fields.len() == 5) && title(b).is_none());
+        assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.fields.len() == 8) && title(b).is_none());
     };
     open(&mut b, "clavé");
     set(&mut b, 0, "Otra");
@@ -430,7 +511,8 @@ fn autotext_kept_and_written() {
     b.app.make(Action::Bold);
     ctrl_f3(&mut b);
     b.paint();
-    set(&mut b, 0, "sal");
+    set(&mut b, 0, "El saludo");
+    set(&mut b, 1, "sal");
     accept(&mut b);
     let _ = b.app.in_word(|v, _| {
         let s = document::edit::TextPos { i: 9, ..v.editor().unwrap().start() };

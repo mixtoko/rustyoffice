@@ -367,3 +367,97 @@ fn copies_of_one_moment() {
         assert!(!copy.exists() && !b.app.tabs[0].is_modified() && p.exists(), "{ext}");
     }
 }
+
+/// Begins a change of the workbook in another thread, that goes on when it is told to.
+fn begin_apart(b: &mut Bench, row: u32, breaks: bool) -> std::sync::mpsc::Sender<()> {
+    let (go, wait) = channel::<()>();
+    let went = b.app.edit_apart(
+        1 << 20,
+        move |e, l| {
+            let r = e.write(l, 0, vec![(row, 0, "apart".into())]);
+            let _ = wait.recv();
+            assert!(!breaks, "on purpose");
+            r
+        },
+        |_, _| {},
+    );
+    assert_eq!(went, super::super::apart::Went::Apart);
+    go
+}
+fn end_apart(b: &mut Bench, go: std::sync::mpsc::Sender<()>) {
+    drop(go);
+    b.wait_for(|e| matches!(e, Event::Apart(_)));
+    b.paint();
+    assert!(!b.app.is_loading() && b.app.dialog.is_none());
+}
+/// While a change is made in another thread nothing is written, whoever asks for it, and nothing counts as saved.
+#[test]
+fn nothing_is_saved_in_the_middle_of_a_change() {
+    for ext in ["xlsx", "ods", "csv"] {
+        let (t, p, mut b) = opened("apart", ext);
+        let store = b.app.common.recovery.storage.clone().unwrap();
+        change(&mut b, 1);
+        let (first, id) = (std::fs::read(&p).unwrap(), b.app.tabs[0].id);
+        let go = begin_apart(&mut b, 2, false);
+        let other = t.join(&format!("other.{ext}"));
+        b.action(Action::Save);
+        b.app.write_to(p.clone());
+        b.app.write_to(other.clone());
+        b.app.save_to(id, other.clone());
+        for autosave in [true, false] {
+            b.app.common.recovery.autosave = Some(autosave);
+            b.app.common.recovery.activity = None;
+            b.app.recovery_tick();
+        }
+        assert!(b.app.is_loading() && !saving(&b) && b.app.tabs[0].is_modified(), "{ext}");
+        assert!(std::fs::read(&p).unwrap() == first && !other.exists() && !store.borrow().has(id), "{ext}");
+        end_apart(&mut b, go);
+        assert!(b.app.tabs[0].is_modified(), "{ext}: {:?}", b.app.tabs[0].note);
+        // Now it is, with everything.
+        b.app.common.recovery.activity = None;
+        b.app.recovery_tick();
+        assert!(store.borrow().has(id), "{ext}");
+        b.app.write_to(p.clone());
+        assert!(!b.app.tabs[0].is_modified(), "{ext}: {:?}", b.app.tabs[0].note);
+        let s = said(&p);
+        assert!(s.contains("change 1") && s.contains("apart"), "{ext}");
+    }
+}
+/// The file that was being written when the change began has what there was then, and is told when it ends.
+#[test]
+fn a_change_after_the_saving_began() {
+    for (ext, breaks, cancelled) in [("xlsx", false, false), ("csv", false, false), ("xlsx", false, true), ("ods", true, false)] {
+        let (_t, p, mut b) = opened("apart-late", ext);
+        change(&mut b, 1);
+        b.action(Action::Save);
+        assert!(saving(&b), "{ext}");
+        let go = begin_apart(&mut b, 2, breaks);
+        b.wait_for(|e| matches!(e, Event::Saved));
+        assert!(b.app.is_loading() && b.app.tabs[0].is_modified(), "{ext}");
+        if cancelled {
+            b.key(Key::Esc, false);
+        }
+        end_apart(&mut b, go);
+        b.app.receive_saved();
+        assert!(!saving(&b), "{ext}");
+        let s = said(&p);
+        assert!(s.contains("change 1") && !s.contains("apart"), "{ext}");
+        // Only what came after is still to be saved.
+        assert_eq!(b.app.tabs[0].is_modified(), !breaks && !cancelled, "{ext} {breaks} {cancelled}: {:?}", b.app.tabs[0].note);
+    }
+}
+/// If the thread breaks, the workbook is the one there was: it is said, and it goes on being edited and saved.
+#[test]
+fn a_change_that_breaks_leaves_the_workbook() {
+    let (_t, p, mut b) = opened("apart-broken", "xlsx");
+    change(&mut b, 1);
+    let go = begin_apart(&mut b, 2, true);
+    end_apart(&mut b, go);
+    assert!(b.app.tabs[0].note.as_ref().unwrap().contains("deshacer") && b.app.tabs[0].is_modified());
+    assert!(b.app.can_edit() && b.app.tabs[0].editor.as_ref().unwrap().can() == (false, false));
+    change(&mut b, 5);
+    b.app.write_to(p.clone());
+    assert!(!b.app.tabs[0].is_modified());
+    let s = said(&p);
+    assert!(s.contains("change 1") && s.contains("change 5") && !s.contains("apart"));
+}

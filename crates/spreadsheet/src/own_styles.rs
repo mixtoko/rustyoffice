@@ -11,6 +11,8 @@ const MAX_STYLES: usize = 2000;
 #[derive(Clone, Debug)]
 pub struct OwnStyle {
     name: String,
+    /// It is among those to choose for pivot tables.
+    pub(crate) for_pivots: bool,
     pub(crate) table: Style,
     pub(crate) pivot: Parts,
 }
@@ -61,7 +63,7 @@ pub(crate) fn read(e: &Styles, n: &Node) -> Vec<OwnStyle> {
         .flat_map(|x| x.all_items("tableStyle"))
         .take(MAX_STYLES)
         .filter_map(|s| {
-            let mut o = OwnStyle { name: s.attr("name")?.into(), table: Style::default(), pivot: Parts::default() };
+            let mut o = OwnStyle { name: s.attr("name")?.into(), for_pivots: !matches!(s.attr("pivot"), Some("0" | "false")), table: Style::default(), pivot: Parts::default() };
             for x in s.all_items("tableStyleElement").take(64) {
                 let Some(kind) = x.attr("type") else { continue };
                 let size = x.num::<u32>("size").unwrap_or(1).clamp(1, 9);
@@ -97,6 +99,11 @@ pub(crate) fn read(e: &Styles, n: &Node) -> Vec<OwnStyle> {
         .collect()
 }
 
+impl OwnStyle {
+    pub(crate) fn name(&self) -> &str {
+        &self.name
+    }
+}
 impl Styles {
     /// A style of tables made by somebody, by its name.
     pub(crate) fn own_style(&self, name: &str) -> Option<&OwnStyle> {

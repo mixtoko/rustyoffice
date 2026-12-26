@@ -7,10 +7,15 @@
 //! the replacement does (`$1`, `&`). Pure Rust, no dependencies.
 
 mod format;
+mod lines;
 #[cfg(test)]
 mod tests;
 
 pub use format::{covers, join, Format, Letters};
+pub use lines::replacement;
+
+/// The end of a paragraph, in a text that has several: a line break is `\n`.
+pub const PARAGRAPH: char = '\u{2029}';
 
 /// How to search.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -159,13 +164,17 @@ struct Class {
 }
 impl Class {
     fn dot_matches(c: char) -> bool {
-        c != '\n'
+        c != '\n' && c != PARAGRAPH
     }
     fn has(&self, c: char) -> bool {
         self.ranges.iter().any(|r| r.0 <= c && c <= r.1) || self.kinds.iter().any(|(t, n)| t.matches(c) != *n)
     }
     /// `c` is the original character; without case both of its forms count.
     fn contains(&self, c: char, shift: bool) -> bool {
+        // Only who says so goes past the end of a paragraph, and not who asks for anything but a letter.
+        if c == PARAGRAPH {
+            return !self.neg && self.ranges.iter().any(|r| r.0 <= c && c <= r.1);
+        }
         let on = self.has(c) || !shift && (c.to_lowercase().any(|x| self.has(x)) || c.to_uppercase().any(|x| self.has(x)));
         on != self.neg
     }
@@ -205,6 +214,10 @@ struct Reader {
     v: Vec<char>,
     i: usize,
     groups: usize,
+    /// `\n` is also the end of a paragraph.
+    lines: bool,
+    /// It asks for the end of a paragraph.
+    across: bool,
 }
 impl Reader {
     fn show(&self) -> Option<char> {
@@ -232,6 +245,14 @@ impl Reader {
             v.push(a);
         }
         Ok(Node::Series(v))
+    }
+    /// A letter as it is written, that may be the end of a line.
+    fn letter(&mut self, c: char) -> Node {
+        if !self.lines || c != '\n' && c != PARAGRAPH {
+            return Node::Char(c);
+        }
+        self.across = true;
+        if c == PARAGRAPH { Node::Char(c) } else { Node::Class(Class { ranges: vec![(c, c), (PARAGRAPH, PARAGRAPH)], ..Default::default() }) }
     }
     fn number(&mut self) -> Option<u32> {
         let begin = self.i;
@@ -310,11 +331,11 @@ impl Reader {
                     Node::Border(self.v[self.i - 1] == 'b')
                 }
                 _ => match self.escape()? {
-                    Ok(c) => Node::Char(c),
+                    Ok(c) => self.letter(c),
                     Err(t) => Node::Class(Class { kinds: vec![t], ..Default::default() }),
                 },
             },
-            c => Node::Char(c),
+            c => self.letter(c),
         })
     }
     /// After a `\`: a character, or a kind of character.
@@ -379,6 +400,10 @@ impl Reader {
             } else {
                 k.ranges.push((from, from));
             }
+            if self.lines && !k.neg && k.ranges.last().is_some_and(|r| r.0 == '\n' || r.0 == PARAGRAPH) {
+                self.across = true;
+                k.ranges.push((PARAGRAPH, PARAGRAPH));
+            }
         }
     }
 }
@@ -399,13 +424,20 @@ pub struct Pattern {
     format: Format,
     /// The text has to be all of it.
     whole: bool,
+    /// It asks for the end of a paragraph, and so has to be looked for in several at once.
+    across: bool,
+    /// It is what a whole paragraph has to be, and an empty one is: `^$`, `^\s*$`.
+    blank: bool,
 }
 
 impl Pattern {
-    pub fn new(what: &str, mut o: Options) -> Result<Pattern, RegexError> {
+    pub fn new(what: &str, o: Options) -> Result<Pattern, RegexError> {
+        Self::read(what, o, false)
+    }
+    fn read(what: &str, mut o: Options, lines: bool) -> Result<Pattern, RegexError> {
         o.similar &= !o.regex && what.chars().any(is_word_char);
         o.accents |= o.similar;
-        let mut p = Pattern { o, literal: vec![], words: vec![], prog: vec![], classes: vec![], groups: 1, format: Format::default(), whole: false };
+        let mut p = Pattern { o, literal: vec![], words: vec![], prog: vec![], classes: vec![], groups: 1, format: Format::default(), whole: false, across: false, blank: false };
         if !o.regex {
             p.literal = Text::new(what, o).c;
             if o.similar {
@@ -416,21 +448,25 @@ impl Pattern {
         if what.chars().count() > MAX_PATTERN {
             return Err(RegexError::TooComplex);
         }
-        let mut l = Reader { v: if in_pieces(what, o) { Text::new(what, o).o } else { what.chars().collect() }, i: 0, groups: 0 };
+        let mut l = Reader { v: if in_pieces(what, o) { Text::new(what, o).o } else { what.chars().collect() }, i: 0, groups: 0, lines, across: false };
         let n = l.alt(0)?;
         if l.i < l.v.len() {
             return Err(RegexError::Paren);
         }
         p.groups = l.groups + 1;
+        p.across = l.across;
         p.prog.push(Ins::Mark(0));
         p.emit(&n)?;
         p.prog.push(Ins::Mark(1));
         p.prog.push(Ins::Done);
+        if let (true, Node::Series(v)) = (lines, &n) {
+            p.blank = v.len() > 1 && matches!((&v[0], &v[v.len() - 1]), (Node::Start, Node::End)) && p.fits("");
+        }
         Ok(p)
     }
     /// Finds nothing.
     pub fn nothing() -> Pattern {
-        Pattern { o: Options::default(), literal: vec![], words: vec![], prog: vec![], classes: vec![], groups: 1, format: Format::default(), whole: false }
+        Pattern { o: Options::default(), literal: vec![], words: vec![], prog: vec![], classes: vec![], groups: 1, format: Format::default(), whole: false, across: false, blank: false }
     }
     pub fn options(&self) -> Options {
         self.o
@@ -892,14 +928,14 @@ impl Machine {
                         continue;
                     }
                     Ins::Start => {
-                        if pos == 0 || x.o[pos - 1] == '\n' {
+                        if pos == 0 || matches!(x.o[pos - 1], '\n' | PARAGRAPH) {
                             pc += 1;
                             continue;
                         }
                         false
                     }
                     Ins::End => {
-                        if pos == n || x.o[pos] == '\n' {
+                        if pos == n || matches!(x.o[pos], '\n' | PARAGRAPH) {
                             pc += 1;
                             continue;
                         }

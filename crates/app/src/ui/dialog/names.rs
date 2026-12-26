@@ -50,12 +50,12 @@ impl App {
             Cmd::Menu => {
                 let Some(v) = self.sheet_view() else { return };
                 let list = box_names(&v.workbook, v.idx);
-                let mut o: Vec<bar::Choice> = list.into_iter().enumerate().map(|(i, n)| op(n, "", Action::Dialog(Act::Name(Cmd::GoTo(i as u16))))).collect();
+                let mut o: Vec<bar::Choice> = list.into_iter().enumerate().map(|(i, n)| op(crate::lang::own(&n), "", Action::Dialog(Act::Name(Cmd::GoTo(i as u16))))).collect();
                 if o.is_empty() {
                     o.push(op("(no hay nombres)", "", Action::Cancelled));
                 }
                 o.extend([rule(), op("Gestionar nombres…", "Ctrl+F3", Action::Dialog(Act::Open(Open::Names)))]);
-                let y = TAB_HEIGHT + BAR_HEIGHT + bar::FORMAT_BAR_HEIGHT + FORMULA_HEIGHT;
+                let y = TAB_HEIGHT + BAR_HEIGHT + self.format_height() + FORMULA_HEIGHT;
                 self.open_menu(0., y, o);
             }
             Cmd::GoTo(i) => {
@@ -157,8 +157,9 @@ impl App {
     }
     /// Goes to a name or reference; a new valid name is defined for the selection.
     fn go_or_define(&mut self, text: &str) -> Result<String, String> {
-        let t = text.trim();
         let v = self.sheet_view().ok_or("")?;
+        let at = v.selection().map_or((0, 0), |s| s.1);
+        let t = &::spreadsheet::r1c1::reference(text.trim(), at);
         if t.is_empty() {
             return Ok(String::new());
         }
@@ -191,7 +192,7 @@ impl App {
         let v = self.sheet_view().ok_or("")?;
         let cell_ref = names::absolute_ref(&v.workbook, i, r);
         self.edit(|e, v| e.define_name(&mut v.workbook, None, t, None, &cell_ref)).ok_or_else(|| conditional::note(self))?;
-        Ok(trf!("Nombre «{}» definido para {}", t, cell_ref))
+        Ok(trf!("Nombre «{}» definido para {}", t, ::spreadsheet::r1c1::shown_reference(&cell_ref)))
     }
     /// Opens Manage Names, ready to define one for the selection.
     pub(in super::super) fn open_names(&mut self) {
@@ -203,7 +204,7 @@ impl App {
         let cell_ref = format!("={}", names::absolute_ref(&v.workbook, i, r));
         let mut g = Manager { list: vec![], selected: usize::MAX, scope: 0, sheets: v.workbook.sheets.iter().map(|h| h.name.clone()).collect() };
         g.reread(&v.workbook);
-        self.open_dialog(Box::new(g), vec![(NAME, String::new()), (REF, cell_ref)], NAME);
+        self.open_dialog(Box::new(g), vec![(NAME, String::new()), (REF, ::spreadsheet::r1c1::shown(cell_ref, (0, 0)))], NAME);
     }
 }
 
@@ -218,7 +219,7 @@ struct Manager {
 }
 impl Manager {
     fn reread(&mut self, l: &::spreadsheet::Workbook) {
-        self.list = names::visible(l).iter().map(|n| (n.name.clone(), n.sheet, format!("={}", l.books.local(&n.formula)))).collect();
+        self.list = names::visible(l).iter().map(|n| (n.name.clone(), n.sheet, ::spreadsheet::r1c1::shown(format!("={}", l.books.local(&n.formula)), (0, 0)))).collect();
     }
     fn scope(&self, h: Option<usize>) -> String {
         match h {
@@ -227,7 +228,7 @@ impl Manager {
         }
     }
     fn make(&mut self, app: &mut App, d: &mut Dialog, b: u8) -> Result<(), String> {
-        let (name, cell_ref) = (d.text(NAME).trim().to_string(), d.text(REF).to_string());
+        let (name, cell_ref) = (d.text(NAME).trim().to_string(), ::spreadsheet::r1c1::reference(d.text(REF), (0, 0)));
         let sheet = self.scope.checked_sub(1);
         let before = self.list.get(self.selected).map(|x| (x.0.clone(), x.1));
         let r = match b {
@@ -242,6 +243,7 @@ impl Manager {
             }
         };
         r.ok_or_else(|| conditional::note(app))?;
+        d.kept();
         if let Some(v) = app.sheet_view() {
             self.reread(&v.workbook);
         }
@@ -265,6 +267,14 @@ impl Content for Manager {
     fn button(&self) -> Option<&'static str> {
         None
     }
+    fn enter(&self, d: &Dialog) -> Option<u8> {
+        if !matches!(d.focus, NAME | REF) || !d.typed_in(&[NAME, REF]) || d.text(NAME).trim().is_empty() {
+            return None;
+        }
+        // Another name is one more: the chosen one is not lost.
+        let same = self.list.get(self.selected).is_some_and(|x| x.0.eq_ignore_ascii_case(d.text(NAME).trim()));
+        Some(if same { CHANGE } else { ADD })
+    }
     fn points(&self, id: u8) -> Points {
         match id {
             REF => Points::Name,
@@ -278,7 +288,7 @@ impl Content for Manager {
             self.list.iter().map(|(n, h, r)| format!("{n}   ·   {}   ·   {r}", self.scope(*h))).collect()
         };
         let mut scopes = vec![crate::lang::tr("Libro").to_string()];
-        scopes.extend(self.sheets.iter().cloned());
+        scopes.extend(self.sheets.iter().map(|h| crate::lang::own(h)));
         let rot = |s: &str| vec![Control::Label(s.into())];
         vec![
             vec![Control::List { id: LIST, width: 580., rows: 7, options, selected: self.selected.min(self.list.len()) }],
@@ -303,6 +313,7 @@ impl Content for Manager {
                 let (n, h, r) = self.list[i as usize].clone();
                 d.set(NAME, &n);
                 d.set(REF, &r);
+                d.kept();
                 self.scope = h.map_or(0, |h| h + 1);
             }
             Act::Choose(SCOPE, i) => self.scope = (i as usize).min(self.sheets.len()),

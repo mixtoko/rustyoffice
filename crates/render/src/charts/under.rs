@@ -11,11 +11,16 @@ pub(super) type Span = (usize, usize, String);
 /// The groups of the categories, from the nearest level to the axis.
 pub(super) fn levels(g: &Chart, n: usize) -> Vec<Vec<Span>> {
     let Some(s) = g.series().find(|s| !s.levels.is_empty()) else { return vec![] };
+    // A group ends where the one it is in does, also if the next one has no name.
+    let mut starts = vec![false; n];
     let of = |l: &Vec<String>| {
+        for (at, name) in starts.iter_mut().zip(l) {
+            *at |= !name.is_empty();
+        }
         let mut v: Vec<Span> = vec![];
         for (i, name) in l.iter().take(n).enumerate() {
             match v.last_mut() {
-                Some(a) if name.is_empty() => a.1 = i,
+                Some(a) if !starts[i] => a.1 = i,
                 _ => v.push((i, i, name.replace(['\n', '\r'], " "))),
             }
         }
@@ -23,7 +28,9 @@ pub(super) fn levels(g: &Chart, n: usize) -> Vec<Vec<Span>> {
         v.last_mut().into_iter().for_each(|a| a.1 = n - 1);
         v
     };
-    s.levels.iter().map(of).collect()
+    let mut v: Vec<Vec<Span>> = s.levels.iter().rev().map(of).collect();
+    v.reverse();
+    v
 }
 
 /// The rows under the plot area, already measured.

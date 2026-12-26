@@ -185,7 +185,7 @@ impl Writer<'_> {
         let align = match p.prop.align {
             Align::Center => "center",
             Align::Right => "right",
-            Align::Justified => "justify",
+            Align::Justified | Align::JustifiedAll | Align::JustifiedCenter => "justify",
             Align::Left => "left",
         };
         let _ = write!(r, " text-align: {align}; margin: {} {} {} {};", pt(p.prop.before), pt(p.prop.right), pt(p.prop.after), pt(p.prop.left));
@@ -196,9 +196,6 @@ impl Writer<'_> {
             if m > 0. && (m - 1.).abs() > 0.01 {
                 let _ = write!(r, " line-height: {:.2};", m * 1.15);
             }
-        }
-        if let Some(b) = p.prop.background {
-            let _ = write!(r, " background-color: {};", css_color(b));
         }
         self.classes.insert(name.clone(), r);
         self.by_style.insert(style.to_string(), name.clone());
@@ -224,6 +221,7 @@ impl Writer<'_> {
                 Drawing::Image { data, .. } => Some(data),
                 Drawing::Washout(d) | Drawing::Turned(d, _) | Drawing::Grows(d) | Drawing::Placed(d, ..) => picture(d),
                 Drawing::Figure { inside: Some(d), .. } => picture(d),
+                Drawing::Art(a) => a.inside.as_deref().and_then(picture),
                 _ => None,
             }
         }
@@ -268,6 +266,7 @@ impl Writer<'_> {
     fn runs(&mut self, p: &Paragraph, out: &mut String) {
         let base = p.chunks.iter().find(|t| matches!(t.content, RunContent::Text(_))).map_or(p.end.clone(), |t| t.prop.clone());
         let mut link: Option<&str> = None;
+        let (mut ruby, mut ends) = (None, String::new());
         for t in &p.chunks {
             if deleted(t) || t.prop.hidden {
                 continue;
@@ -295,10 +294,16 @@ impl Writer<'_> {
                 }
                 _ => continue,
             };
-            let e = t.prop.link.as_deref().filter(|d| {
+            let mut e = t.prop.link.as_deref().filter(|d| {
                 let l = d.trim().to_ascii_lowercase();
                 l.starts_with("http://") || l.starts_with("https://") || l.starts_with("mailto:")
             });
+            let goes_on = crate::ruby::Ruby::same(ruby, t.prop.ruby.as_ref());
+            if !goes_on {
+                out.push_str(&std::mem::take(&mut ends));
+            } else if ruby.is_some() {
+                e = link;
+            }
             if e != link {
                 if link.is_some() {
                     out.push_str("</a>");
@@ -308,6 +313,12 @@ impl Writer<'_> {
                 }
                 link = e;
             }
+            if let Some(r) = t.prop.ruby.as_ref().filter(|_| !goes_on) {
+                let (begin, end) = r.html(t.prop.size);
+                out.push_str(&begin);
+                ends = end;
+            }
+            ruby = t.prop.ruby.as_ref();
             let c = &t.prop;
             let mut open = String::new();
             let mut close = String::new();
@@ -326,10 +337,19 @@ impl Writer<'_> {
             if let Some(b) = c.background {
                 let _ = write!(style, "background-color: {};", css_color(b));
             }
+            if let Some(l) = c.fx.border {
+                let kind = match l.style {
+                    BorderStyle::Simple => "solid",
+                    BorderStyle::Double => "double",
+                    BorderStyle::Points => "dotted",
+                    BorderStyle::Dashed => "dashed",
+                };
+                let _ = write!(style, "border: {}pt {kind} {};", l.thickness, css_color(l.color));
+            }
             if let Some((k, color)) = c.overline {
                 style.push_str("text-decoration: overline;");
                 let kind = match k {
-                    Underline::Simple | Underline::Thick => "",
+                    Underline::Simple | Underline::Thick | Underline::Words => "",
                     Underline::Double => "double",
                     Underline::Points => "dotted",
                     Underline::Dashed => "dashed",
@@ -342,6 +362,7 @@ impl Writer<'_> {
                     let _ = write!(style, "text-decoration-color: {};", css_color(k));
                 }
             }
+            style.push_str(c.fx.emphasis.css());
             if !style.is_empty() {
                 let _ = write!(open, "<span style=\"{style}\">");
                 close.insert_str(0, "</span>");
@@ -368,6 +389,7 @@ impl Writer<'_> {
             out.push_str(&x);
             out.push_str(&close);
         }
+        out.push_str(&ends);
         if link.is_some() {
             out.push_str("</a>");
         }
@@ -402,7 +424,12 @@ impl Writer<'_> {
         if inner.trim().is_empty() {
             inner = "<br/>".into();
         }
-        let _ = writeln!(out, "<{tag}{id} class=\"{class}\">{inner}</{tag}>");
+        // Not of its style: one paragraph may have it and the next one not.
+        let behind = p.prop.background.map_or(String::new(), |b| {
+            let over = p.prop.gradient.as_ref().map_or(String::new(), |g| format!("; background-image: {}", g.css()));
+            format!(" style=\"background-color: {}{over}\"", css_color(b))
+        });
+        let _ = writeln!(out, "<{tag}{id} class=\"{class}\"{behind}>{inner}</{tag}>");
     }
     fn blocks(&mut self, v: &[Block], out: &mut String, top: bool) {
         // Open lists: numbered or not, by level.
@@ -495,7 +522,10 @@ impl Writer<'_> {
         let continues = |r: usize, col: usize| rows.get(r).and_then(|f| starts[r].iter().position(|s| *s == col).map(|i| f.cells[i].union == UnionV::Continue)).unwrap_or(false);
         let header = rows.iter().take_while(|f| f.header).count();
         let header = if header < rows.len() { header } else { 0 };
-        out.push_str("<table>\n");
+        match &t.float {
+            Some(f) => out.push_str(&format!("<table style=\"{}\">\n", f.css(t.grid.iter().sum()))),
+            None => out.push_str("<table>\n"),
+        }
         for (r, f) in rows.iter().enumerate() {
             if r == 0 && header > 0 {
                 out.push_str("<thead>\n");

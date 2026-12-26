@@ -8,7 +8,7 @@
 //! A sheet that is not in its part yet, as one made from a CSV, has nothing else to fix nor to read.
 use crate::edit::{Axis2, Editor, R};
 use crate::functions::shift;
-use crate::structure::{fix, move_range, place, stretches, Op};
+use crate::structure::{fix, move_range, names_none, place, stretches, Op};
 use crate::{Axis, Cell, Formula, Kind, Range, Row, SharedStrings, Sheet, Workbook, MAX_COLS, MAX_ROWS};
 use ooxml::Package;
 use std::collections::HashMap;
@@ -40,8 +40,8 @@ impl Sheet {
         let mut old = Arc::unwrap_or_clone(old);
         old.previous_heights.retain(|f, _| old.height.own(*f) == Some(0.));
         self.height = Axis::new(self.height.default, old.height.list().collect());
-        self.used = used(&old);
-        (self.rows, self.cells, self.texts) = (old.rows, old.cells, old.texts);
+        self.used = used(&old, old.used.1);
+        (self.rows, self.cells, self.texts, self.shell) = (old.rows, old.cells, old.texts, old.shell);
         (self.formulas, self.bases, self.no_value) = (old.formulas, old.bases, old.no_value);
         (self.arrays, self.data_tables) = (old.arrays, old.data_tables);
         (self.fixed_heights, self.previous_heights) = (old.fixed_heights, old.previous_heights);
@@ -131,7 +131,10 @@ pub(crate) fn operate(l: &mut Workbook, i: usize, own: bool, name: &str, op: &Op
     let books = l.books.clone();
     let h = Arc::make_mut(&mut l.sheets[i]);
     let moves = own && op.moves();
-    let old = std::mem::take(&mut h.formulas);
+    // At the end of a long sheet there is often nothing to do to them.
+    let above = |x: &(u32, u16, Formula)| matches!(&x.2, Formula::Own(t) if names_none(t, op)) && place(op, x.0, x.1 as u32) == Some((x.0, x.1 as u32));
+    let same = h.bases.is_empty() && h.formulas.iter().rev().all(above);
+    let old = if same { Default::default() } else { std::mem::take(&mut h.formulas) };
     let bases = std::mem::take(&mut h.bases);
     let new = |v: &[(u32, u16, Formula)]| -> Vec<(u32, u16, Formula)> {
         let mut o = Vec::with_capacity(v.len());
@@ -139,6 +142,7 @@ pub(crate) fn operate(l: &mut Workbook, i: usize, own: bool, name: &str, op: &Op
             let Some((nf, nc)) = (if moves { place(op, *f, *c as u32) } else { Some((*f, *c as u32)) }) else { continue };
             // In the part, shared ones are written whole.
             let t = match t {
+                Formula::Own(t) if names_none(t, op) => t.clone(),
                 Formula::Own(t) => fix(t, own, name, op).map_or_else(|| t.clone(), |t| as_read(t).into()),
                 Formula::Shared(k) => {
                     let (bf, bc, t) = &bases[k];
@@ -150,7 +154,9 @@ pub(crate) fn operate(l: &mut Workbook, i: usize, own: bool, name: &str, op: &Op
         }
         o
     };
-    h.formulas = in_threads(&old, &new);
+    if !same {
+        h.formulas = in_threads(&old, &new).into();
+    }
     if moves {
         match op {
             Op::Shift { axis: Axis2::Columns, .. } => move_columns(h, op),
@@ -166,7 +172,11 @@ pub(crate) fn operate(l: &mut Workbook, i: usize, own: bool, name: &str, op: &Op
             }
         }
         h.no_value = std::mem::take(&mut h.no_value).into_iter().filter_map(|p| place(op, p.0, p.1)).collect();
-        h.used = used(h);
+        let most = match op {
+            Op::Shift { axis: Axis2::Columns, n, .. } => h.used.1.saturating_add((*n).max(0) as u32),
+            _ => h.used.1,
+        };
+        h.used = used(h, most);
     }
     // Without a result, they show the formula.
     for (f, c) in h.no_value.clone() {
@@ -183,7 +193,7 @@ fn as_read(t: String) -> String {
     if t.contains('_') { crate::arrays::known_names(t) } else { t }
 }
 /// The same for many formulas, shared out among several threads.
-fn in_threads<T: Sync, U: Send>(v: &[T], f: &(impl Fn(&[T]) -> Vec<U> + Sync)) -> Vec<U> {
+pub(crate) fn in_threads<T: Sync, U: Send>(v: &[T], f: &(impl Fn(&[T]) -> Vec<U> + Sync)) -> Vec<U> {
     let threads = if v.len() < 10_000 { 1 } else { crate::dump::threads() };
     if threads < 2 {
         return f(v);
@@ -198,7 +208,21 @@ fn in_threads<T: Sync, U: Send>(v: &[T], f: &(impl Fn(&[T]) -> Vec<U> + Sync)) -
 fn move_rows(h: &mut Sheet, op: &Op) {
     let to = |f: u32| place(op, f, 0).map(|p| p.0);
     // The cells of the ones that go stay where they are, of nobody.
-    h.rows.retain_mut(|r| to(r.num).map(|f| r.num = f).is_some());
+    match op {
+        Op::Shift { axis: Axis2::Rows, en, n } => {
+            let from = h.rows.partition_point(|r| r.num < *en);
+            if *n < 0 {
+                let end = *en as u64 + n.unsigned_abs();
+                let until = h.rows.partition_point(|r| (r.num as u64) < end);
+                h.rows.drain(from..until);
+            } else {
+                let room = h.rows.partition_point(|r| r.num as i64 + n < MAX_ROWS as i64);
+                h.rows.truncate(room.max(from));
+            }
+            h.rows[from..].iter_mut().for_each(|r| r.num = (r.num as i64 + n) as u32);
+        }
+        _ => h.rows.retain_mut(|r| to(r.num).map(|f| r.num = f).is_some()),
+    }
     let moved = |a: u32, b: u32| stretches(op, a, b);
     let heights = h.height.list().flat_map(|(a, b, t)| moved(a, b).into_iter().map(move |(a, b)| (a, b, t))).collect();
     h.height = Axis::new(h.height.default, heights);
@@ -216,7 +240,7 @@ fn move_columns(h: &mut Sheet, op: &Op) {
     let to: Vec<Option<u16>> = (0..wide as u32).map(|c| place(op, 0, c).map(|p| p.1 as u16)).collect();
     // The last shared cells: where they were and where they are.
     let mut shared: Option<(u32, Row)> = None;
-    for r in rows {
+    for r in rows.iter().copied() {
         if let Some((_, x)) = shared.filter(|x| r.is_shared() && x.0 == r.begin) {
             h.rows.push(x.like(&r));
             continue;
@@ -278,7 +302,7 @@ impl Editor {
         h.rows.reserve_exact(rows.len());
         let columns = matches!(op, Op::Shift { axis: Axis2::Columns, .. });
         let col = |c: u16| move_range(Range::single(0, c as u32), op).map(|r| r.c0 as u16);
-        for r in rows {
+        for r in rows.iter().copied() {
             let Some(to) = move_range(Range { f0: r.num, c0: 0, f1: r.num, c1: MAX_COLS - 1 }, op) else { continue };
             let mut new = r.at(h.cells.len() as u32);
             new.num = to.f0;
@@ -293,6 +317,7 @@ impl Editor {
         }
         let name = h.name.clone();
         h.formulas = std::mem::take(&mut h.formulas)
+            .into_inner()
             .into_iter()
             .filter_map(|(f, c, t)| {
                 let to = move_range(Range::single(f, c as u32), op)?;
@@ -352,7 +377,7 @@ impl Editor {
     }
     fn after_moving(&mut self, l: &mut Workbook) {
         let h = Arc::make_mut(&mut l.sheets[0]);
-        h.used = used(h);
+        h.used = used(h, u32::MAX);
         self.k[0].cells.clear();
         self.k[0].cols = h.width.list().map(|(a, b, w)| (a, b - 1, Some(w), None)).collect();
         self.forget_graph();
@@ -360,14 +385,19 @@ impl Editor {
         self.compute = true;
     }
 }
-fn used(h: &Sheet) -> (u32, u32) {
-    let mut u = (0, 0);
-    for r in &h.rows {
-        if let Some(c) = h.cells[r.range()].iter().rfind(|c| c.kind != Kind::Blank) {
-            u = (r.num + 1, u.1.max(c.col as u32 + 1));
+/// Rows and columns up to the last cell with something. No column from `most` on has any: the search
+/// ends when it gets there, which in a big sheet is soon.
+fn used(h: &Sheet, most: u32) -> (u32, u32) {
+    let last = |r: &Row| h.cells[r.range()].iter().rfind(|c| c.kind != Kind::Blank).map_or(0, |c| c.col as u32 + 1);
+    let Some(k) = h.rows.iter().rposition(|r| last(r) > 0) else { return (0, 0) };
+    let mut wide = 0;
+    for r in &h.rows[..=k] {
+        wide = wide.max(last(r));
+        if wide >= most {
+            break;
         }
     }
-    u
+    (h.rows[k].num + 1, wide)
 }
 
 // For broken data, where only not failing and being able to save are asked.
@@ -387,6 +417,7 @@ pub(crate) fn check(a: &Workbook, b: &Workbook, results: bool) {
         (h.rows, h.cells, h.texts, h.formulas, h.bases) = Default::default();
         (h.arrays, h.height, h.no_value, h.previous_heights) = (Default::default(), Axis::new(h.height.default, vec![]), Default::default(), Default::default());
         h.warnings.clear();
+        h.shell = None;
         // What an array without a result had is still in the file.
         if unknown {
             h.used = (0, 0);

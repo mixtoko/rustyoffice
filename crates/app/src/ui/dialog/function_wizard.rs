@@ -3,7 +3,7 @@
 //! Names and separators follow the engine locale; arguments and help, the interface language.
 use super::*;
 use ::spreadsheet::catalog::Function;
-use ::spreadsheet::wizard;
+use ::spreadsheet::{r1c1, wizard};
 use std::cell::RefCell;
 use std::sync::Mutex;
 
@@ -86,7 +86,7 @@ impl FunctionWizard {
     fn args(&self, d: &Dialog, f: &Function) -> Vec<String> {
         let filled = (0..MAX_ARGS).rev().find(|i| !d.text(ARG + *i as u8).trim().is_empty()).map_or(0, |i| i + 1);
         let n = wizard::slots(f, filled, MAX_ARGS).max(filled);
-        (0..n).map(|i| d.text(ARG + i as u8).to_string()).collect()
+        (0..n).map(|i| r1c1::reference(d.text(ARG + i as u8), self.cell)).collect()
     }
     fn compute(&self, formula: &str) -> Result<String, String> {
         let mut c = self.cache.borrow_mut();
@@ -244,7 +244,9 @@ impl Content for FunctionWizard {
                 if !c.field.text.is_char_boundary(from) || !c.field.text.is_char_boundary(to) {
                     return Err("El texto de la celda ha cambiado".into());
                 }
-                let s = if equals { format!("={call}") } else { call };
+                // Its arguments are here as `A1`.
+                let call = r1c1::shown(format!("={call}"), c.pos);
+                let s = if equals { call } else { call[1..].to_string() };
                 c.field.text.replace_range(from..to, &s);
                 c.field.set(from + s.len(), false);
                 c.arrowhead = None;
@@ -261,6 +263,13 @@ impl Content for FunctionWizard {
 }
 
 impl App {
+    /// The wizard with the functions of a kind, by its place in the list of the dialog.
+    pub(in super::super) fn open_functions_of(&mut self, kind: usize) {
+        self.open_function_wizard();
+        if self.dialog.is_some() {
+            self.dialog_action(Act::Choose(CATEGORY, kind as u16));
+        }
+    }
     /// Opens the wizard on the active cell: with the function of the cell (or of what is
     /// being typed) when it is a single call, its arguments already filled in.
     pub(in super::super) fn open_function_wizard(&mut self) {
@@ -287,11 +296,12 @@ impl App {
             Some((t, ..)) => (String::new(), Target::Edit { from: 0, to: t.len(), equals: true }),
             None => (book.edit_text(&h, cell.0, cell.1), Target::Cell),
         };
+        let text = r1c1::typed(&text, cell);
         let found = wizard::split_call(&text);
         let mut fields = vec![(SEARCH, String::new())];
         let (chosen, category) = match &found {
             Some((f, args)) => {
-                fields.extend(args.iter().take(MAX_ARGS).enumerate().map(|(i, a)| (ARG + i as u8, a.clone())));
+                fields.extend(args.iter().take(MAX_ARGS).enumerate().map(|(i, a)| (ARG + i as u8, if r1c1::on() { r1c1::from_a1(a, cell) } else { a.clone() })));
                 (Some(*f), ALL)
             }
             None => (None, if recent().is_empty() { ALL } else { RECENT }),

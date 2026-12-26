@@ -596,7 +596,7 @@ impl<'a> Ctx<'a> {
             t.filled += (c.kind != Kind::Blank) as u64;
             match c.kind {
                 Kind::Num => t.add(f64::from_bits(c.datum)),
-                Kind::Error if t.error.is_none() => t.error = Some(c.datum.min(255) as u8),
+                Kind::Error if t.error.is_none() => t.error = Some(c.fault() as u8),
                 _ => {}
             }
         }
@@ -640,7 +640,7 @@ impl<'a> Ctx<'a> {
                 }
                 match y.kind {
                     Kind::Num => new.push(f64::from_bits(y.datum)),
-                    Kind::Error if x.error.is_none() => x.error = Some(y.datum.min(255) as u8),
+                    Kind::Error if x.error.is_none() => x.error = Some(y.fault() as u8),
                     _ => {}
                 }
             }

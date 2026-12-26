@@ -3,6 +3,7 @@ use super::super::dialog::{Act, Content, Control, Dialog};
 use super::draw_style::{changed, tag};
 use super::objects::trim;
 use super::*;
+use presentation::edit::MEASURE_AWAY;
 use ooxml::drawing_scale::{MeasureLook, MeasurePlace, Unit};
 
 const DECIMALS: u8 = 10;
@@ -11,6 +12,23 @@ const UNIT: u8 = 12;
 const PLACE: u8 = 13;
 const DISTANCE: u8 = 14;
 const CM: f32 = 72. / 2.54;
+
+impl SlidesView {
+    /// How far from `a` and `b` a new dimension line goes: on its usual side, unless there it would
+    /// be over the shape it touches, and on the other one not.
+    pub(super) fn measure_side(&mut self, a: (f32, f32), b: (f32, f32)) -> f32 {
+        let (w, h) = self.sizes();
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let len = dx.hypot(dy).max(0.01);
+        // How many points between what it measures and the line are over a shape, or out of the page.
+        let shapes = self.shapes();
+        let taken = |d: f32| {
+            let points = [0.25, 0.5, 0.75].into_iter().flat_map(|k| [0.2, 0.5, 1.].map(|n| (a.0 + dx * k + dy / len * d * n, a.1 + dy * k - dx / len * d * n)));
+            points.filter(|p| p.0 < 0. || p.1 < 0. || p.0 > w || p.1 > h || shapes.iter().any(|f| !f.line && super::mouse::over(f, p.0, p.1, 0.))).count()
+        };
+        if taken(-MEASURE_AWAY) < taken(MEASURE_AWAY) { -MEASURE_AWAY } else { MEASURE_AWAY }
+    }
+}
 
 struct MeasureDialog {
     ids: Vec<u32>,

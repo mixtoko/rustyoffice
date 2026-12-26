@@ -30,17 +30,20 @@ impl Lo {
     }
     /// The three ways a workbook of ours goes through LibreOffice.
     fn trips(&self, xlsx: &[u8]) -> Vec<(&'static str, Workbook)> {
+        self.trips_bytes(xlsx).into_iter().map(|(how, b)| (how, book(&b))).collect()
+    }
+    fn trips_bytes(&self, xlsx: &[u8]) -> Vec<(&'static str, Vec<u8>)> {
         let ods = odf::sheets::from_xlsx(xlsx).unwrap().bytes;
-        let back = |b: &[u8]| book(&odf::sheets::to_xlsx(b).unwrap().bytes);
+        let back = |b: &[u8]| odf::sheets::to_xlsx(b).unwrap().bytes;
         if let Ok(d) = std::env::var("CALC_LO_KEEP") {
             std::fs::write(PathBuf::from(&d).join("ours.xlsx"), xlsx).unwrap();
             std::fs::write(PathBuf::from(&d).join("ours.ods"), &ods).unwrap();
             std::fs::write(PathBuf::from(&d).join("lo.ods"), self.convert(xlsx, "xlsx", "ods")).unwrap();
         }
         vec![
-            ("our xlsx, its xlsx", book(&self.convert(xlsx, "xlsx", "xlsx"))),
+            ("our xlsx, its xlsx", self.convert(xlsx, "xlsx", "xlsx")),
             ("our xlsx, its ods", back(&self.convert(xlsx, "xlsx", "ods"))),
-            ("our ods, its xlsx", book(&self.convert(&ods, "ods", "xlsx"))),
+            ("our ods, its xlsx", self.convert(&ods, "ods", "xlsx")),
             ("our ods, its ods", back(&self.convert(&ods, "ods", "ods"))),
         ]
     }
@@ -257,6 +260,33 @@ fn other_workbooks() {
 
 #[path = "../src/sheets/controls_sample_tests.rs"]
 mod sample;
+/// Data brought from a page: LibreOffice has it as a link to external data, and writes it again as one.
+#[test]
+#[ignore]
+fn data_from_a_page() {
+    use spreadsheet::brought::{extract, Which};
+    let page = "<table id=t><tr><td>1</td><td>b</td></tr><tr><td>2</td><td>d</td></tr></table>";
+    let b = extract(page.as_bytes(), &Which::Table(1)).unwrap();
+    let at = |t: &str, w: Which| (t.to_string(), w);
+    let from = [at("file:///nowhere/a%20b.html", Which::Id("t".into())), at("https://x.invalid/p?a=1&b=2", Which::Table(3))];
+    let x = edited(|e, l| {
+        for (i, (t, w)) in from.iter().enumerate() {
+            e.put_brought(l, 0, (10 + 5 * i as u32, 1), &b, Some((t, w))).unwrap();
+        }
+    });
+    let ods = odf::sheets::from_xlsx(&x).unwrap();
+    assert!(ods.warnings.is_empty(), "{:?}", ods.warnings);
+    let lo = Lo::new("page").convert(&ods.bytes, "ods", "ods");
+    let content = String::from_utf8(ooxml::Package::from_bytes(lo.clone()).unwrap().part("content.xml").unwrap()).unwrap();
+    assert_eq!(content.matches("<table:cell-range-source ").count(), 2, "{content}");
+    let r = odf::sheets::to_xlsx(&lo).unwrap();
+    let (l, mut e) = (book(&r.bytes), Editor::new(r.bytes, false).unwrap());
+    // It says the way from the workbook to a file.
+    let whole = |t: String| if t.starts_with("../") { format!("file:///{}", t.trim_start_matches("../")) } else { t };
+    let v: Vec<_> = e.brought(&l).0.into_iter().map(|k| (k.range.a1(), whole(k.target), k.which)).collect();
+    assert_eq!(v, [("B11:C12".to_string(), from[0].0.clone(), from[0].1.clone()), ("B16:C17".to_string(), from[1].0.clone(), from[1].1.clone())]);
+    assert_eq!(l.visible(&l.sheets[0], 11, 2), "d");
+}
 /// LibreOffice finds in our ODS the controls of the sheet, with their cells, and writes them again.
 #[test]
 #[ignore]
@@ -339,6 +369,115 @@ fn calculated_field() {
         // Each total from the sums, not adding its cells.
         let totals: Vec<String> = [4, 5, 6].map(|c| l.visible(&l.sheets[0], 6, c)).into();
         assert_eq!(totals[1..], ["75", "151"], "{how}: {totals:?}");
+    }
+}
+
+/// The forms of a pivot table are those LibreOffice reads and writes. In its compact form subtotals
+/// are always in the row of the item, and in XLSX it leaves out where they are and the empty rows.
+#[test]
+#[ignore]
+fn forms_of_a_pivot_table() {
+    use spreadsheet::pivot::{Data, Definition, Form, Function, Shape};
+    let lo = Lo::new("forms");
+    for shape in Shape::ALL {
+        for (top, blank) in [(true, false), (false, true)] {
+            let form = Form { shape, top, blank, ..Form::default() };
+            let x = edited(|e, l| {
+                e.write(l, 0, ["Mes", "a", "b", "a", "a", "b"].iter().enumerate().map(|(f, t)| (f as u32, 2, t.to_string())).collect()).unwrap();
+                let mut d = Definition::fresh(0, Range::read("A1:C6").unwrap());
+                (d.rows, d.values, d.form) = (vec![0, 2], vec![Data::new(1, Function::Sum)], form);
+                e.create_pivot(l, &d, spreadsheet::Target::Cell(0, 0, 4)).unwrap();
+            });
+            for (how, back) in lo.trips_bytes(&x).into_iter().filter(|w| top || w.0 == "our ods, its ods") {
+                let l = book(&back);
+                let d = Editor::new(back, false).unwrap().read_pivot(&l, 0, 0).unwrap();
+                let top = top || shape != Shape::Outline;
+                assert_eq!((d.form.shape, d.form.top, d.form.blank), (shape, top, blank), "{how}");
+                assert_eq!((d.rows, d.forms.len()), (vec![0, 2], 0), "{how}");
+            }
+        }
+    }
+}
+
+/// The values in the rows or in the columns, at any place, and the names given to fields and items.
+#[test]
+#[ignore]
+fn values_and_names_of_a_pivot_table() {
+    use spreadsheet::pivot::{Data, Definition, Form, Function, Shape};
+    let lo = Lo::new("values");
+    for (shape, on_rows, at) in [(Shape::Tabular, true, 9), (Shape::Tabular, true, 0), (Shape::Tabular, true, 1), (Shape::Compact, true, 9), (Shape::Outline, true, 1), (Shape::Tabular, false, 0)] {
+        let x = edited(|e, l| {
+            e.write(l, 0, ["Mes", "a", "b", "a", "a", "b"].iter().enumerate().map(|(f, t)| (f as u32, 2, t.to_string())).collect()).unwrap();
+            let mut d = Definition::fresh(0, Range::read("A1:C6").unwrap());
+            (d.rows, d.values, d.form) = (vec![0, 2], vec![Data::new(1, Function::Sum), Data::new(1, Function::Max)], Form { shape, top: shape != Shape::Tabular, ..Form::default() });
+            if !on_rows {
+                (d.rows, d.columns) = (vec![0], vec![2]);
+            }
+            d.place_values(on_rows, at);
+            d.names.insert(2, "The month".into());
+            d.item_names.insert(2, [("a".to_string(), "First".to_string())].into());
+            e.create_pivot(l, &d, spreadsheet::Target::Cell(0, 0, 4)).unwrap();
+        });
+        let was = book(&x);
+        let d = Editor::new(x.clone(), false).unwrap().read_pivot(&was, 0, 0).unwrap();
+        let grid = |l: &Workbook| (0..24).map(|f| (4..12).map(|c| l.visible(&l.sheets[0], f, c)).collect::<Vec<_>>().join("|")).collect::<Vec<_>>();
+        for (how, back) in lo.trips_bytes(&x) {
+            let l = book(&back);
+            let n = Editor::new(back, false).unwrap().read_pivot(&l, 0, 0).unwrap();
+            // It makes the table again when it reads the XLSX: each thing is where we put it. It says
+            // the value in the subtotals also when it is over them.
+            if shape != Shape::Outline && on_rows && at > 0 {
+                let plain = |v: Vec<String>| v.iter().map(|x| x.replace("The month", "Mes").replace("First", "a").replace("Datos", "Valores")).collect::<Vec<_>>();
+                assert_eq!(plain(grid(&l)), plain(grid(&was)), "{how} {shape:?} {at}");
+            }
+            assert_eq!((n.on_rows, n.position, &n.rows, &n.columns), (d.on_rows, d.position, &d.rows, &d.columns), "{how}");
+            // It does not read them from an XLSX.
+            if how == "our ods, its ods" {
+                assert_eq!((&n.names, &n.item_names), (&d.names, &d.item_names), "{how}");
+            }
+        }
+    }
+}
+
+/// The months of a pivot table are in their order, and the points of its chart say all their names.
+#[test]
+#[ignore]
+fn months_and_chart_of_a_pivot_table() {
+    use spreadsheet::pivot::{Data, Definition, Form, Function, Order, Shape};
+    let lo = Lo::new("months");
+    for shape in Shape::ALL {
+        for down in [false, true] {
+            let x = edited(|e, l| {
+                e.write(l, 0, ["Mes", "feb", "feb", "abr", "ene", "abr"].iter().enumerate().map(|(f, t)| (f as u32, 2, t.to_string())).collect()).unwrap();
+                let mut d = Definition::fresh(0, Range::read("A1:C6").unwrap());
+                (d.rows, d.values, d.form) = (vec![2, 0], vec![Data::new(1, Function::Sum), Data::new(1, Function::Max)], Form { shape, ..Form::default() });
+                d.place_values(true, 9);
+                if down {
+                    d.order.insert(2, Order { descending: true, by: None });
+                }
+                e.create_pivot(l, &d, spreadsheet::Target::Cell(0, 0, 4)).unwrap();
+                e.insert_pivot_chart(l, 0, 0, 0).unwrap();
+            });
+            let months = |l: &Workbook| {
+                let mut v: Vec<String> = (0..24).map(|f| l.visible(&l.sheets[0], f, 4).trim().to_string()).filter(|t| ["ene", "feb", "abr"].contains(&t.as_str())).collect();
+                v.dedup();
+                v
+            };
+            let was = book(&x);
+            assert_eq!(months(&was), if down { ["abr", "feb", "ene"] } else { ["ene", "feb", "abr"] });
+            // Down, in an XLSX it puts them by their letters.
+            for (how, back) in lo.trips_bytes(&x).into_iter().filter(|w| !down || w.0.starts_with("our ods")) {
+                let l = book(&back);
+                assert_eq!(months(&l), months(&was), "{how} {shape:?} {down}");
+                let said = |l: &Workbook| l.sheets[0].charts().flat_map(|(_, c)| l.drawn_chart(c, 0).series().map(|s| (s.name.clone(), s.categories.clone(), s.levels.clone(), s.values.clone())).collect::<Vec<_>>()).collect::<Vec<_>>();
+                // It names the points as we do; of an XLSX it takes the cells one by one.
+                if how.starts_with("our ods") {
+                    assert_eq!(said(&l), said(&was), "{how} {shape:?} {down}");
+                } else {
+                    assert!(said(&l)[0].1.len() >= said(&was)[0].1.len(), "{how} {shape:?}");
+                }
+            }
+        }
     }
 }
 

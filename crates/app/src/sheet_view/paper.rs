@@ -52,6 +52,16 @@ impl SheetView {
         let k = dots * 96. / 600. / 7.;
         if (0.25..4.).contains(&k) { k } else { 1. }
     }
+    /// Some rows, or columns, by pages, at that scale and with the columns that much wider.
+    pub(super) fn cut_axis(&self, h: &Sheet, rows: bool, of: (u32, u32), titles: Option<(u32, u32)>, (k, wider): (f32, f64), most: usize) -> Vec<(u32, u32)> {
+        let (im, z) = (&h.print, k as f64 * 0.75);
+        let room = if im.headings { HEADINGS } else { (0., 0.) };
+        if rows {
+            cuts(&h.height, of.0, of.1, (im.paper.1 - im.margin[2] - im.margin[3]).max(50.) as f64 / z - room.1, titles, &im.breaks.0, most)
+        } else {
+            cuts(&h.width, of.0, of.1, ((im.paper.0 - im.margin[0] - im.margin[1]).max(50.) as f64 / z - room.0) / wider, titles, &im.breaks.1, most)
+        }
+    }
     /// The pages of a sheet. `only` replaces the print area; `wider` is what [`SheetView::on_print`] says.
     pub(super) fn page_layout(&self, h: &Arc<Sheet>, only: Option<Range>, wider: f64, f: &mut Fonts) -> Option<overlay::PageLayout> {
         let im = &h.print;
@@ -75,15 +85,11 @@ impl SheetView {
                 }
             }
         }
-        let useful = ((im.paper.0 - im.margin[0] - im.margin[1]).max(50.), (im.paper.1 - im.margin[2] - im.margin[3]).max(50.));
-        let room = if im.headings { HEADINGS } else { (0., 0.) };
         // All of them, though many may turn out to be blank: a value in the last row of an empty sheet
         // is as far as 30,000 pages down.
         let dispatch = |r: &Range, k: f32, most: (usize, usize)| {
-            let z = k as f64 * 0.75;
-            let cols = cuts(&h.width, r.c0, r.c1, (useful.0 as f64 / z - room.0) / wider, title_cols, &im.breaks.1, most.1);
-            let rows = cuts(&h.height, r.f0, r.f1, useful.1 as f64 / z - room.1, titles, &im.breaks.0, most.0);
-            (rows, cols)
+            let cut = |rows: bool, of: (u32, u32), most: usize| self.cut_axis(h, rows, of, if rows { titles } else { title_cols }, (k, wider), most);
+            (cut(true, (r.f0, r.f1), most.0), cut(false, (r.c0, r.c1), most.1))
         };
         let mut k = im.scale;
         if let Some((an, al)) = im.fit {
@@ -167,7 +173,7 @@ impl SheetView {
             for c in *c0..=*c1 {
                 let w = h.width.size(c) * zw;
                 if w > 0. {
-                    put([x + (h.width.pos(c) - h.width.pos(*c0)) * zw, top, w, hh], letters(c), f);
+                    put([x + (h.width.pos(c) - h.width.pos(*c0)) * zw, top, w, hh], spreadsheet::r1c1::column(c), f);
                 }
             }
         }
@@ -181,9 +187,12 @@ impl SheetView {
         }
     }
     /// One page: the range `r`, with the title rows above it and the title columns at its left.
-    pub(super) fn on_paper(&mut self, h: &Arc<Sheet>, r: Range, (titles, title_cols): (Option<(u32, u32)>, Option<(u32, u32)>), z: f32, f: &mut Fonts) -> Page {
+    pub(super) fn on_paper(&mut self, h: &Arc<Sheet>, r: Range, titles: (Option<(u32, u32)>, Option<(u32, u32)>), z: f32, f: &mut Fonts) -> Page {
+        self.on_that_paper(h, &h.print, r, titles, z, f)
+    }
+    /// The same on another paper than that of the sheet.
+    pub(super) fn on_that_paper(&mut self, h: &Arc<Sheet>, im: &spreadsheet::Print, r: Range, (titles, title_cols): (Option<(u32, u32)>, Option<(u32, u32)>), z: f32, f: &mut Fonts) -> Page {
         self.forget_charts();
-        let im = &h.print;
         let mut p = Page { width: im.paper.0, height: im.paper.1, ..Default::default() };
         let (zd, zw) = (z as f64, z as f64 * self.wider);
         let (px, py) = (h.width.pos(r.c0), h.height.pos(r.f0));

@@ -123,15 +123,21 @@ impl App {
             "tipo-punto" => OpO::Curve(CurveCmd::Kind(n())),
             "en-curva" => OpO::Curve(CurveCmd::ToCurve),
             "menu-curvas" => OpO::Curve(CurveCmd::Menu),
+            "fragmentar" => OpO::Curve(CurveCmd::Fragment),
+            "disolvencia" => OpO::Curve(CurveCmd::Blend),
+            "inclinar" => OpO::Curve(CurveCmd::Slant),
             "combinar-formas" => OpO::Curve(CurveCmd::Combine(n())),
             "resumen" => OpO::Deck(DeckCmd::Summary),
             "expandir" => OpO::Deck(DeckCmd::Expand),
             "patron-notas" => OpO::Deck(DeckCmd::NotesMaster),
             "campo" => OpO::Deck(DeckCmd::Field(n())),
             "formas" => OpO::Deck(DeckCmd::Shapes),
+            "galeria" => OpO::Deck(DeckCmd::Gallery),
             "propiedades" => OpO::Deck(DeckCmd::Properties),
             "ir-a" => OpO::Deck(DeckCmd::GoTo),
             "patron-nuevo" => OpO::Deck(DeckCmd::NewMaster),
+            "diseno-nuevo" => OpO::Deck(DeckCmd::NewLayout),
+            "menu-marcadores" => OpO::Deck(DeckCmd::HolderMenu),
             "menu-patrones" => OpO::Deck(DeckCmd::MasterMenu),
             "rejilla" => OpO::Snap(SnapCmd::Grid),
             "guia" => OpO::Snap(SnapCmd::Add(a == "v")),
@@ -139,6 +145,7 @@ impl App {
             "duplicar" => OpO::DuplicateDialog,
             "delante-de" => OpO::Beside(true),
             "detras-de" => OpO::Beside(false),
+            "posicion-guias" => OpO::Snap(SnapCmd::Places),
             "paso-rejilla" => OpO::Snap(SnapCmd::Step),
             "dividir-lineas" => OpO::Curve(CurveCmd::Apart),
             "conectar-lineas" => OpO::Curve(CurveCmd::Together),
@@ -187,6 +194,9 @@ impl App {
         }
         if v.sel.len() > 1 {
             o.push(op("Unir los textos en un cuadro", "", object(ObjectCmd::JoinTexts)));
+        }
+        if v.sel.len() == 1 && f.look.crop.is_none() && !f.group {
+            o.push(crate::ui::shared::usual::entry());
         }
         o.push(op("Convertir en imagen", "", object(ObjectCmd::ToPicture)));
         if v.sel.len() < 2 && f.text.is_some() && f.track.is_empty() {

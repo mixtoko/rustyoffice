@@ -80,7 +80,7 @@ struct SlicerDialog {
 impl SlicerDialog {
     /// The names of the list, and what each one is in the file.
     fn styles(&self) -> Vec<(String, String)> {
-        let own = self.own.iter().map(|n| (n.clone(), n.clone()));
+        let own = self.own.iter().map(|n| (crate::lang::own(n), n.clone()));
         let built: Vec<_> = if self.time { ::spreadsheet::timelines::styles().collect() } else { styles().collect() };
         own.chain(built.into_iter().map(|(n, k, i)| (format!("{} {i}", crate::lang::tr(KINDS[k])), n))).collect()
     }
@@ -100,6 +100,9 @@ fn height(px: f64) -> String {
     measures::show((px * 72. / 96.) as f32)
 }
 impl Content for SlicerDialog {
+    fn follows_theme(&self) -> bool {
+        false
+    }
     fn title(&self) -> String {
         if self.time { "Ajustes de la escala de tiempo" } else { "Ajustes de la segmentación" }.into()
     }
@@ -314,13 +317,15 @@ impl App {
     pub(super) fn slicer_wheel(&mut self, dy: f64) -> bool {
         let (x, y) = self.mouse;
         let x = self.sheet_x(x, y);
-        let Some(v) = self.sheet_view() else { return false };
-        if dy != 0. && v.control_at(x, y).is_some_and(|k| v.scroll_control(k, if dy > 0. { 3 } else { -3 })) {
+        let Some(View::Sheet(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return false };
+        if let Some(k) = v.control_at(x, y).filter(|k| dy != 0. && v.scroll_control(*k, 0)) {
+            v.scroll_control(k, self.wheel.rows(("control", k), dy, 3) as i32);
             return true;
         }
         let Some(i) = v.slicer_under(x, y) else { return false };
-        if dy != 0. {
-            v.scroll_slicer(i, if dy > 0. { 2 } else { -2 }, false);
+        let n = self.wheel.rows(("slicer", i), dy, 2);
+        if n != 0 {
+            v.scroll_slicer(i, n as isize, false);
         }
         true
     }

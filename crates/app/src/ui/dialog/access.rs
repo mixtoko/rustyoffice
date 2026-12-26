@@ -50,7 +50,7 @@ impl Dialog {
                     Kind::Options => Ctl::Combo,
                     Kind::List => Ctl::List,
                     Kind::Color => Ctl::Color,
-                    Kind::Button => Ctl::Button,
+                    Kind::Button | Kind::Cuts => Ctl::Button,
                     Kind::Tabs => Ctl::Tabs,
                 };
                 Info { id, kind, value, options }
@@ -68,7 +68,7 @@ impl Dialog {
                 let (id, kind, now, options) = match c {
                     Control::Checkbox { id, on, .. } => (*id, Ctl::Check, on.to_string(), 2),
                     Control::Dropdown { id, options, selected, .. } => (*id, Ctl::Combo, options.get(*selected).cloned().unwrap_or_default(), options.len()),
-                    Control::Color { id, color } => (*id, Ctl::Color, format!("{color:06x?}"), 0),
+                    Control::Color { id, color } => (*id, Ctl::Color, format!("{:06x?}", color.map(|c| c & 0xFF_FFFF)), 0),
                     Control::TextField { id, .. } | Control::Lines { id, .. } | Control::Combo { id, .. } => (*id, Ctl::Text, d.text(*id).to_string(), 0),
                     Control::Column(_, r) => {
                         all(d, r, to);

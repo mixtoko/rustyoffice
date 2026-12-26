@@ -136,6 +136,25 @@ fn several_shapes_are_sized_and_turned_together() {
 }
 
 #[test]
+fn a_dimension_line_goes_beside_the_shape_it_touches() {
+    use crate::ui::impress::stroke::DrawCmd as T;
+    let mut b = drawing();
+    let r = vd(&mut b).editor.as_mut().unwrap().insert_shape(0, 0, [100., 200., 200., 120.]).unwrap();
+    b.paint();
+    let away = |b: &mut Bench, from, until| {
+        b.app.make(Action::Impress(Op::Drawing(OpD::Tool(T::MeasureTool))));
+        drag_with(b, from, until, Mods::default());
+        let id = vd(b).sel[0];
+        assert_ne!(id, r);
+        shape(b, id).measure.unwrap().distance.round()
+    };
+    // Whichever way each side is gone along, outside; with nothing there, above.
+    for (from, until, d) in [((100., 200.), (300., 200.), 23.), ((300., 200.), (100., 200.), -23.), ((100., 320.), (300., 320.), -23.), ((300., 320.), (100., 320.), 23.), ((100., 200.), (100., 320.), -23.), ((300., 200.), (300., 320.), 23.), ((100., 500.), (300., 500.), 23.)] {
+        assert_eq!(away(&mut b, from, until), d, "{from:?} {until:?}");
+    }
+}
+
+#[test]
 fn a_dimension_line_and_the_finish_of_a_line() {
     use crate::ui::dialog::Act;
     use crate::ui::impress::stroke::DrawCmd as T;
@@ -331,7 +350,7 @@ fn export_as_a_picture() {
     b.app.with_slides(|v, _| v.editor.as_mut().unwrap().duplicate_slides(&[0]).map(|_| ())).unwrap();
     open(&mut b);
     b.app.dialog_action(Act::Choose(10, 1));
-    assert_eq!(ask(&mut b), "Dibujo 1.png");
+    assert_eq!(ask(&mut b), "Dibujo 1-1.png");
     b.app.save_to(id, d.join("d.png"));
     assert!(d.join("d-1.png").exists() && d.join("d-2.png").exists() && !d.join("d.png").exists());
 }
@@ -343,9 +362,12 @@ fn layers_are_renamed_removed_and_drawn_on() {
     let mut b = drawing();
     let open = |b: &mut Bench| b.app.make(Action::Impress(Op::Drawing(OpD::Tool(T::LayersDialog))));
     open(&mut b);
+    b.paint();
     for n in ["Uno", "Dos"] {
+        // One after another, without the mouse.
         b.app.dialog.as_mut().unwrap().set(10, n);
-        b.app.dialog_action(Act::Button(11));
+        b.app.key(crate::ui::Key::Enter, crate::ui::Mods::default(), None);
+        assert_eq!(b.app.dialog.as_ref().unwrap().text(10), "");
     }
     b.app.dialog_action(Act::Choose(13, 2));
     b.paint();
@@ -511,6 +533,50 @@ fn dashes_are_drawn_as_they_are() {
 }
 
 #[test]
+fn a_dash_of_its_own() {
+    use crate::ui::dialog::Act;
+    use crate::ui::impress::stroke::DrawCmd as T;
+    use render::Dash;
+    let mut b = drawing();
+    let l = draw_stroke(&mut b, 1, (100., 300.), (300., 300.));
+    let open = |b: &mut Bench| {
+        b.app.make(Action::Impress(Op::Drawing(OpD::Tool(T::LineDialog))));
+        b.paint();
+    };
+    let dashes = |b: &mut Bench| {
+        let page = vd(b).editor.as_mut().unwrap().page(0, &mut Fonts::default()).unwrap();
+        page.commands.iter().find_map(|c| if let Command::Figure(f) = c { f.stroke.map(|s| s.dash) } else { None })
+    };
+    open(&mut b);
+    b.app.dialog_action(Act::Choose(14, 5));
+    b.paint();
+    b.app.dialog.as_mut().unwrap().set(21, "6");
+    b.app.dialog.as_mut().unwrap().set(22, "0");
+    b.app.dialog_action(Act::Accept);
+    // Without a gap there would be no dashes.
+    assert!(b.app.dialog.is_some());
+    b.app.dialog.as_mut().unwrap().set(22, "2,5");
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.is_none());
+    assert!(slide(&mut b).contains("<a:custDash><a:ds d=\"600000\" sp=\"250000\"/></a:custDash>"));
+    assert_eq!(dashes(&mut b), Some(Dash::Own(600, 250)));
+    // It is still there when only something else changes, and one with a name takes its place.
+    let id = vd(&mut b).editor.as_mut().unwrap().line_own_dash(0, l);
+    assert_eq!(id, Some((600, 250)));
+    open(&mut b);
+    assert_eq!(b.app.dialog.as_ref().unwrap().text(21), "6");
+    b.app.dialog.as_mut().unwrap().set(12, "3");
+    b.app.dialog_action(Act::Accept);
+    assert_eq!(dashes(&mut b), Some(Dash::Own(600, 250)));
+    open(&mut b);
+    b.app.dialog_action(Act::Choose(14, 2));
+    b.app.dialog_action(Act::Accept);
+    assert!(!slide(&mut b).contains("custDash"));
+    b.key(Key::Char('z'), true);
+    assert_eq!(dashes(&mut b), Some(Dash::Own(600, 250)));
+}
+
+#[test]
 fn the_area_dialog_leaves_a_picture_as_it_is() {
     let mut b = drawing();
     let r = draw_stroke(&mut b, 5, (100., 100.), (300., 200.));
@@ -587,6 +653,33 @@ fn a_connector_is_written_on_and_the_drawing_has_a_scale() {
     assert_eq!(vd(&mut b).place_status(), "     X 3,53  Y 3,53 m     3,53 × 1,76 m     1:100");
     b.key(Key::Char('z'), true);
     assert!(vd(&mut b).place_status().ends_with("cm"));
+}
+
+#[test]
+fn margins_are_seen_and_kept() {
+    let mut b = drawing();
+    let open = |b: &mut Bench| b.app.make(Action::Impress(Op::Drawing(OpD::Tool(super::super::stroke::DrawCmd::PageDialog))));
+    open(&mut b);
+    // Without room for anything, or not a number: it stays open.
+    for (id, t) in [(19, "90"), (19, "x")] {
+        b.app.dialog.as_mut().unwrap().set(id, t);
+        b.key(Key::Enter, false);
+        assert!(b.app.dialog.is_some(), "{t}");
+    }
+    for (id, t) in [(19, "2"), (20, "1,5"), (21, "1"), (22, "0")] {
+        b.app.dialog.as_mut().unwrap().set(id, t);
+    }
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none());
+    b.paint();
+    let of = |b: &mut Bench| vd(b).editor.as_mut().unwrap().margins().map(|m| (m / 72. * 254.).round() as i32);
+    assert_eq!(of(&mut b), [200, 150, 100, 0]);
+    let bytes = b.app.tabs[b.app.current].bytes().unwrap();
+    let odg = odf::slides::from_pptx_drawing(&bytes).unwrap().bytes;
+    let e = presentation::edit::Editor::new(odf::slides::to_pptx(&odg).unwrap().bytes).unwrap();
+    assert_eq!(e.margins().map(|m| (m / 72. * 254.).round() as i32), [200, 150, 100, 0]);
+    b.key(Key::Char('z'), true);
+    assert_eq!(of(&mut b), [0; 4]);
 }
 
 #[test]

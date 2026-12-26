@@ -78,7 +78,7 @@ use std::time::Instant;
 fn with_formulas(n: u32, f: impl Fn(u32) -> String) -> (Workbook, Vec<(usize, u32, u32)>) {
     let mut h = sheet(&vec![Value::Num(1.); n as usize]);
     let cells: Vec<Cell> = (0..n).flat_map(|_| [Cell { col: 0, style: 0, kind: Kind::Num, datum: 1f64.to_bits(), formula: false }, Cell { col: 1, style: 0, kind: Kind::Blank, datum: 0, formula: true }]).collect();
-    (h.rows, h.cells) = (vec![], vec![]);
+    (h.rows, h.cells) = Default::default();
     for (i, r) in cells.chunks(2).enumerate() {
         h.rows.push(Row::new(i as u32, i as u32 * 2, None));
         h.cells.extend_from_slice(r);

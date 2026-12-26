@@ -63,6 +63,29 @@ pub fn inner(px: &[u32], w: usize, h: usize, r: f32, by: (f32, f32), c: Color, a
     out
 }
 
+/// An edge that stands out, as wide as `r`, with the light towards `-by`: white on one side and black on the other, with
+/// the opacity of each.
+pub fn bevel(px: &[u32], w: usize, h: usize, r: f32, by: (f32, f32), [light, dark]: [f32; 2]) -> Vec<u8> {
+    let m = spread(px.iter().map(|p| (p >> 24) as u8).collect(), w, h, r, None);
+    let by = (by.0.round() as i64, by.1.round() as i64);
+    let covered = |x: i64, y: i64| if x >= 0 && y >= 0 && x < w as i64 && y < h as i64 { m[y as usize * w + x as usize] } else { 0 };
+    let mut out = Vec::with_capacity(px.len() * 4);
+    for (i, p) in px.iter().enumerate() {
+        let (x, y) = ((i % w) as i64, (i / w) as i64);
+        if p >> 24 == 0 {
+            out.extend([0; 4]);
+            continue;
+        }
+        let side = |x: i64, y: i64, a: f32| (255 - covered(x, y)) as f32 / 255. * a.clamp(0., 1.);
+        // The dark one goes over the light one.
+        let (l, d) = (side(x - by.0, y - by.1, light), side(x + by.0, y + by.1, dark));
+        let a = 1. - (1. - l) * (1. - d);
+        let grey = if a > 0. { (l * (1. - d) / a * 255.).round() as u8 } else { 0 };
+        out.extend([grey, grey, grey, ((p >> 24) as f32 * a).round() as u8]);
+    }
+    out
+}
+
 /// Those pixels upside down, with the opacity that `fade` gives for each part of the way down.
 pub fn mirrored(px: &[u32], w: usize, h: usize, fade: impl Fn(f32) -> f32) -> Vec<u8> {
     let mut out = Vec::with_capacity(px.len() * 4);

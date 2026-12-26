@@ -10,7 +10,7 @@ use super::writer_layout::{tools::Tool, Am};
 use super::calc_cells::CellsOp;
 use super::habits::{habit, Habit};
 use super::impress::object_pane::ObjectCmd;
-use super::impress::{CurveCmd, DeckCmd, DrawCmd, Op as Im, OpD, OpO, OpX};
+use super::impress::{CurveCmd, DeckCmd, DrawCmd, Op as Im, OpD, OpO, OpX, SnapCmd};
 use ::spreadsheet::cells::Side;
 use crate::lang::Lang;
 
@@ -65,11 +65,38 @@ const fn heading(n: u8) -> Action {
     Action::Keys(Do::Heading(n))
 }
 
-/// Excel's, in sheets: each only where the language leaves its key free, so that none takes
-/// a key from LibreOffice's.
+/// Those that people bring from other suites: each only where the language leaves its key free,
+/// so that none takes a key from LibreOffice's.
 pub(super) const TABLE: Action = Action::Data(data::DataAction::Tool(data_tools::Tool::Table(0)));
 const FLASH: Action = calc_more::order(calc_more::More::FlashFill);
-const TABLES: &[Entry] = &[Entry(Sheet, "Ctrl+T", TABLE, "Tabla"), Entry(Sheet, "Ctrl+L", TABLE, "Tabla"), Entry(Sheet, "Ctrl+Alt+T", TABLE, "Tabla"), Entry(Sheet, "Ctrl+Alt+E", FLASH, "Relleno rápido")];
+const TABLES: &[Entry] = &[
+    Entry(Sheet, "Ctrl+T", TABLE, "Tabla"),
+    Entry(Sheet, "Ctrl+L", TABLE, "Tabla"),
+    Entry(Sheet, "Ctrl+Alt+T", TABLE, "Tabla"),
+    Entry(Sheet, "Ctrl+Alt+E", FLASH, "Relleno rápido"),
+    Entry(Sheet, "Mayús+F2", Action::Dialog(Act::Open(Open::Note)), "Nota"),
+    Entry(Sheet, "Ctrl+Mayús+F2", Action::Dialog(Act::Open(Open::Thread)), "Comentario"),
+    Entry(Sheet, "Mayús+F3", Action::Dialog(Act::Open(Open::FunctionWizard)), "Asistente de funciones"),
+    Entry(Sheet, "Ctrl+Mayús+F3", calc_more::order(calc_more::More::Titles), "Crear nombres con los títulos"),
+    Entry(Sheet, "Ctrl+Alt+F5", Action::Data(data::DataAction::RefreshAll(false)), "Actualizar todo"),
+    Entry(Sheet, "Ctrl+9", Action::Hide(true, true), "Ocultar filas"),
+    Entry(All, "Ctrl+Alt+V", Action::PasteValues, "Pegar sin formato"),
+    Entry(All, "Ctrl+Mayús+>", Action::Size(1), "Letra más grande"),
+    Entry(All, "Ctrl+Mayús+<", Action::Size(-1), "Letra más pequeña"),
+    Entry(Writer, "Ctrl+Alt+1", heading(1), "Título 1"),
+    Entry(Writer, "Ctrl+Alt+2", heading(2), "Título 2"),
+    Entry(Writer, "Ctrl+Alt+3", heading(3), "Título 3"),
+    Entry(Writer, "Ctrl+Alt+M", Action::Writer(Extra::Comment), "Comentario"),
+    Entry(Writer, "Ctrl+Mayús+E", Action::Writer(Extra::Track), "Control de cambios"),
+    Entry(Writer, "Ctrl+Mayús+G", Action::WriterLayout(Am::Tool(Tool::WordCount)), "Contar palabras"),
+    Entry(Writer, "Ctrl+Espacio", Action::ClearFormat, "Quitar formato"),
+    Entry(Slides, "Ctrl+Espacio", Action::ClearFormat, "Quitar formato"),
+    Entry(Writer, "Mayús+Alt+D", Action::Writer(Extra::TextField(2)), "Fecha"),
+    Entry(Writer, "Mayús+Alt+X", Action::WriterLayout(Am::IndexEntry), "Marcar entrada"),
+    Entry(Slides, "Ctrl+G", Action::Impress(Im::Group), "Agrupar"),
+    Entry(Slides, "Mayús+F9", object(OpO::Snap(SnapCmd::Grid)), "Rejilla"),
+    Entry(Slides, "Alt+F9", object(OpO::Snap(SnapCmd::Guides)), "Guías"),
+];
 
 /// Spanish as this program has always had it, plus what was missing.
 const SPANISH: &[Entry] = &[
@@ -223,6 +250,7 @@ const COMMON: &[Entry] = &[
     Entry(Writer, "Ctrl+Mayús+Supr", habit(Habit::DeleteSentence(false)), "Borrar hasta el final de la frase"),
     Entry(Writer, "Ctrl+Mayús+Retroceso", habit(Habit::DeleteSentence(true)), "Borrar hasta el principio de la frase"),
     Entry(Writer, "Alt+X", habit(Habit::CodeOfCharacter), "Cambiar un código por su carácter"),
+    Entry(Writer, "Ctrl+Alt+Espacio", Action::Shared(shared::Cmd::Aloud(shared::aloud::AloudOp::Read)), "Leer en voz alta"),
     Entry(Writer, "Mayús+Alt+Espacio", habit(Habit::Character(0)), "Espacio estrecho que no se parte"),
     Entry(Writer, "Ctrl+/", habit(Habit::Character(1)), "Permitir un salto de línea aquí"),
     Entry(Writer, "Mayús+Alt+Arriba", Action::WriterLayout(Am::Tool(Tool::Move(true))), "Subir el párrafo"),
@@ -230,11 +258,15 @@ const COMMON: &[Entry] = &[
     Entry(Writer, "Ctrl+F10", Action::WriterLayout(Am::Marks), "Marcas de formato"),
     Entry(Writer, "Ctrl+Mayús+R", Action::WriterLayout(Am::Rulers), "Reglas"),
     Entry(Writer, "F5", Action::WriterLayout(Am::Navigator), "Navegador"),
+    Entry(Writer, "Mayús+F5", habit(Habit::LastChange), "Ir al último cambio"),
+    Entry(Writer, "Insertar", habit(Habit::Overtype), "Escribir encima de lo que hay"),
     Entry(Writer, "F11", Action::WriterLayout(Am::Styles), "Estilos"),
     Entry(Writer, "F9", Action::WriterLayout(Am::UpdateAll), "Actualizar índices y referencias"),
-    Entry(Writer, "Alt+F9", Action::WriterLayout(Am::FieldCode), "Código del campo"),
+    Entry(Writer, "Alt+F9", Action::WriterLayout(Am::AllCodes), "Códigos de los campos"),
+    Entry(Writer, "Mayús+F9", Action::WriterLayout(Am::FieldCode), "Código del campo"),
     Entry(Writer, "Ctrl+F3", Action::WriterLayout(Am::AutoText), "Texto automático"),
     Entry(Writer, "Ctrl+F7", ELSEWHERE, "Sinónimos"),
+    Entry(Slides, "Ctrl+F7", ELSEWHERE, "Sinónimos"),
     Entry(Writer, "Ctrl+Alt+K", Action::Writer(Extra::Link), "Hipervínculo"),
     Entry(Writer, "Ctrl+Alt+C", Action::Writer(Extra::Comment), "Comentario"),
     Entry(Writer, "Ctrl+Alt+F", Action::Writer(Extra::Note(false)), "Nota al pie"),
@@ -280,8 +312,10 @@ const COMMON: &[Entry] = &[
     Entry(Sheet, "Ctrl+F2", ELSEWHERE, "Asistente de funciones"),
     Entry(Sheet, "Ctrl+F3", ELSEWHERE, "Nombres"),
     Entry(Sheet, "Ctrl+Alt+K", Action::Dialog(Act::Open(Open::Link)), "Hipervínculo"),
-    Entry(Sheet, "Ctrl+Alt+C", Action::Dialog(Act::Open(Open::Note)), "Comentario"),
+    Entry(Sheet, "Ctrl+Alt+C", Action::Dialog(Act::Open(Open::Thread)), "Comentario"),
     Entry(Sheet, "Mayús+F11", Action::NewSheet, "Insertar hoja"),
+    // As in Excel.
+    Entry(Sheet, "Alt+F1", Action::Chart(0), "Insertar gráfico"),
     Entry(Sheet, "Ctrl+AvPág", ELSEWHERE, "Hoja siguiente"),
     Entry(Sheet, "Fin", habit(Habit::LastColumn(false)), "Última columna con datos"),
     Entry(Sheet, "Mayús+Fin", habit(Habit::LastColumn(true)), "Seleccionar hasta la última columna con datos"),
@@ -308,6 +342,7 @@ const COMMON: &[Entry] = &[
     Entry(Slides, "Mayús+Alt+Inicio", object(OpO::Deck(DeckCmd::MoveTo(true))), "Mover la diapositiva al principio"),
     Entry(Slides, "Mayús+Alt+Fin", object(OpO::Deck(DeckCmd::MoveTo(false))), "Mover la diapositiva al final"),
     Entry(Slides, "Ctrl+Mayús+R", Action::Impress(Im::Drawing(OpD::Tool(DrawCmd::Rulers))), "Reglas"),
+    Entry(Slides, "Ctrl+F5", object(OpO::Object(ObjectCmd::Properties)), "Panel de propiedades"),
     Entry(Slides, "Alt+F10", object(OpO::Object(ObjectCmd::Pane)), "Panel de objetos"),
     Entry(Slides, "Alt+=", ELSEWHERE, "Ecuación"),
     Entry(Slides, "Ctrl+M", ELSEWHERE, "Diapositiva nueva"),
@@ -334,9 +369,13 @@ fn lists(l: Lang, libreoffice: bool) -> [&'static [Entry]; 4] {
         _ => [ENGLISH, LIBREOFFICE, &[], COMMON],
     }
 }
+/// Whether both work in some place.
+fn meet(a: At, b: At) -> bool {
+    a == b || a == All || b == All || matches!((a, b), (Letters, Writer | Slides) | (Writer | Slides, Letters))
+}
 /// Those of a language and, after them, the ones of tables whose keys it does not use anywhere.
 fn with_tables(v: [&'static [Entry]; 4]) -> impl Iterator<Item = &'static Entry> {
-    let free = move |e: &&Entry| !v.iter().any(|t| t.iter().any(|x| x.1 == e.1));
+    let free = move |e: &&Entry| !v.iter().any(|t| t.iter().any(|x| x.1 == e.1 && meet(x.0, e.0)));
     v.into_iter().flatten().chain(TABLES.iter().filter(free))
 }
 /// Keys that are not a character, and the space, as they are written.
@@ -422,6 +461,7 @@ const SAME: &[(At, &str, Action)] = &[
     (All, "Ctrl+0", Action::Zoom(0)),
     (All, "F7", Action::Spell(spelling::Oo::Check)),
     (Writer, "Ctrl+F7", Action::WriterLayout(Am::Thesaurus)),
+    (Slides, "Ctrl+F7", Action::WriterLayout(Am::Thesaurus)),
     (Sheet, "Ctrl+Mayús++", calc_cells::order(CellsOp::Insert)),
     (Sheet, "Ctrl+Mayús+-", calc_cells::order(CellsOp::Delete)),
     (Sheet, "Ctrl+F8", calc_more::order(calc_more::More::Colors)),
@@ -514,8 +554,12 @@ impl App {
     fn bound(&self, k: Key, m: Mods) -> Option<Action> {
         let f = matches!(k, Key::F1 | Key::F2 | Key::F3 | Key::F4 | Key::F5 | Key::F6 | Key::F7 | Key::F8 | Key::F9 | Key::F10 | Key::F11 | Key::F12);
         // What is typed is not looked for in the tables.
-        if !m.ctrl && !m.alt && !f && k != Key::End && !(m.shift && k == Key::Backspace) {
+        if !m.ctrl && !m.alt && !f && !matches!(k, Key::End | Key::Insert) && !(m.shift && k == Key::Backspace) {
             return None;
+        }
+        // With no formula being written there is no reference to change.
+        if (k, m) == (Key::F4, Mods::default()) && matches!(self.view(), Some(View::Sheet(v)) if v.selected.is_none()) && !self.is_editing() {
+            return Some(Action::Shared(shared::Cmd::Repeat));
         }
         self.factory().find(|e| is(e.1, k, m)).map(|e| e.2).filter(|a| *a != ELSEWHERE)
     }
@@ -591,7 +635,8 @@ impl App {
                 }
             }
         }
-        let rows = v.into_iter().map(|(what, keys)| (what, keys.into_iter().map(|k| crate::lang::shortcut(k).into_owned()).collect::<Vec<_>>().join(", "))).collect();
+        // With two there is enough to know one of them.
+        let rows = v.into_iter().map(|(what, keys)| (what, keys.into_iter().take(2).map(|k| crate::lang::shortcut(k).into_owned()).collect::<Vec<_>>().join(", "))).collect();
         self.open_free_dialog(Box::new(Help { rows, at: 0 }), vec![], 1);
     }
 }
@@ -709,9 +754,26 @@ mod tests {
         let keys = |l: Lang, libre: bool| with_tables(lists(l, libre)).filter(|x| x.2 == TABLE).map(|x| x.1).collect::<Vec<_>>();
         assert_eq!(keys(Lang::Es, false), ["Ctrl+Alt+T"]);
         assert_eq!(keys(Lang::Es, true), ["Ctrl+Alt+T"]);
-        assert_eq!(keys(Lang::De, false), ["Ctrl+Alt+T"]);
+        // There it is for the letters of a text only.
+        assert_eq!(keys(Lang::De, false), ["Ctrl+T", "Ctrl+Alt+T"]);
         assert_eq!(keys(Lang::En, false), ["Ctrl+T", "Ctrl+Alt+T"]);
         assert_eq!(keys(Lang::Fr, false), ["Ctrl+T", "Ctrl+Alt+T"]);
+    }
+
+    #[test]
+    fn keys_of_other_suites() {
+        let mut b = writer();
+        all(&mut b);
+        let both = Mods { ctrl: true, alt: true, ..Mods::default() };
+        press(&mut b, '2', both);
+        assert_eq!(look(&mut b).paragraph.as_deref(), Some("Título 2"));
+        press(&mut b, 'e', Mods { ctrl: true, shift: true, ..Mods::default() });
+        assert!(matches!(b.app.view(), Some(View::Word(v)) if v.editor().unwrap().doc.track_changes));
+        // F4 does the last thing again where it has nothing else to do.
+        b.app.new_workbook();
+        b.wait();
+        assert_eq!(b.app.key_document(Key::F4, Mods::default()), Some(Action::Shared(shared::Cmd::Repeat)));
+        assert_eq!(b.app.key_document(Key::F3, Mods { shift: true, ..Mods::default() }), Some(Action::Dialog(Act::Open(Open::FunctionWizard))));
     }
 
     #[test]
@@ -761,8 +823,8 @@ mod tests {
         press(&mut b, 'l', CTRL);
         assert!(b.app.replacement.is_none() && look(&mut b).align == 0);
         press(&mut b, 'k', CTRL);
-        assert!(b.app.writer.dialog.is_some() && !look(&mut b).italic);
-        b.app.writer.dialog = None;
+        assert!(b.app.dialog.is_some() && !look(&mut b).italic);
+        b.app.dialog = None;
         let n = b.app.tabs.len();
         press(&mut b, 'n', CTRL);
         assert_eq!(b.app.tabs.len(), n + 1);
@@ -804,7 +866,7 @@ mod tests {
         let rows = b.app.dialog.as_ref().map(|d| d.content().rows(d)).unwrap();
         let Control::List { options, .. } = &rows[0][0] else { panic!() };
         assert!(options.contains(&"Negrita\tCtrl+N, Ctrl+B".to_string()), "{options:?}");
-        assert!(options.contains(&"Título 1\tCtrl+1".to_string()));
+        assert!(options.contains(&"Título 1\tCtrl+1, Ctrl+Alt+1".to_string()));
         assert!(!options.iter().any(|o| o.starts_with("Formato de celdas")));
         // The list from one end to the other, and by pages.
         let last = options.len() - 1;

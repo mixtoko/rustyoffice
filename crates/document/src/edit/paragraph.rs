@@ -14,6 +14,8 @@ pub struct ParaChange {
     pub line_spacing: Option<LineRule>,
     /// No space between paragraphs of the same style.
     pub contextual: Option<bool>,
+    pub no_grid: Option<bool>,
+    pub word_spaces: Option<Option<crate::WordSpaces>>,
     pub keep_next: Option<bool>,
     pub keep_lines: Option<bool>,
     pub page_break_before: Option<bool>,
@@ -24,6 +26,8 @@ pub struct ParaChange {
     pub border_between: Option<Option<Side>>,
     pub border_shadow: Option<bool>,
     pub background: Option<Option<Color>>,
+    /// The gradient over that colour, which is then the mean of its own.
+    pub gradient: Option<Option<Arc<ooxml::shade::Gradient>>>,
     pub tabs: Option<Vec<TabStop>>,
     /// Right to left (`w:bidi`).
     pub rtl: Option<bool>,
@@ -44,6 +48,8 @@ impl ParaChange {
             after: d(&a.after, &b.after),
             line_spacing: d(&a.line_spacing, &b.line_spacing),
             contextual: d(&a.contextual, &b.contextual),
+            no_grid: d(&a.no_grid, &b.no_grid),
+            word_spaces: d(&a.word_spaces, &b.word_spaces),
             keep_next: d(&a.keep_next, &b.keep_next),
             keep_lines: d(&a.keep_lines, &b.keep_lines),
             page_break_before: d(&a.page_break_before, &b.page_break_before),
@@ -54,6 +60,7 @@ impl ParaChange {
             border_between: d(&a.border_between, &b.border_between),
             border_shadow: d(&a.border_shadow, &b.border_shadow),
             background: d(&a.background, &b.background),
+            gradient: d(&a.gradient, &b.gradient),
             tabs: d(&a.tabs, &b.tabs),
             rtl: d(&a.rtl, &b.rtl),
         }
@@ -137,10 +144,16 @@ impl Editor {
             set(&mut x, "space", &(now.space.round() as i32).clamp(0, 31).to_string());
         }
         if was.is_none_or(|w| w.color != now.color) {
-            ["themeColor", "themeTint", "themeShade"].iter().for_each(|k| {
-                x.remove_attr(k);
-            });
-            set(&mut x, "color", &format!("{:06X}", now.color & 0xFFFFFF));
+            self.paint(&mut x, "color", Some(now.color));
+        }
+        x
+    }
+    /// The `jc` of that alignment.
+    pub(super) fn aligned(&mut self, a: Align) -> Elem {
+        let mut x = self.e("jc", &[("val", a.word())]);
+        if a == Align::JustifiedCenter {
+            x.set_attr("xmlns:ro", ooxml::chart::ODF_URI);
+            x.set_attr("ro:last", "center");
         }
         x
     }
@@ -198,17 +211,23 @@ impl Editor {
         }
         if let Some(v) = d.align {
             q.remove("jc");
-            let v = match v {
-                Align::Left => "left",
-                Align::Center => "center",
-                Align::Right => "right",
-                Align::Justified => "both",
-            };
-            let x = self.e("jc", &[("val", v)]);
+            let x = self.aligned(v);
             insert(q, x, PPR_ORDER);
+        }
+        if let Some(v) = d.word_spaces {
+            q.remove("spaces");
+            if let Some(v) = v {
+                let mut x = self.tree.new("ro:spaces");
+                x.set_attr("xmlns:ro", ooxml::chart::ODF_URI);
+                for (k, v) in [("min", v.min), ("wanted", v.wanted), ("max", v.max)] {
+                    x.set_attr(k, &v.to_string());
+                }
+                insert(q, x, PPR_ORDER);
+            }
         }
         let marks = [
             ("contextualSpacing", d.contextual),
+            ("snapToGrid", d.no_grid.map(|n| !n)),
             ("keepNext", d.keep_next),
             ("keepLines", d.keep_lines),
             ("pageBreakBefore", d.page_break_before),
@@ -254,10 +273,15 @@ impl Editor {
                 insert(q, b, PPR_ORDER);
             }
         }
-        if let Some(v) = d.background {
+        if d.background.is_some() || d.gradient.is_some() {
             q.remove("shd");
-            let fill = v.map_or("auto".to_string(), |c| format!("{c:06X}"));
-            let x = self.e("shd", &[("val", "clear"), ("color", "auto"), ("fill", &fill)]);
+            let gradient = d.gradient.clone().flatten();
+            let color = gradient.as_ref().map(|g| g.mean()).or(d.background.unwrap_or(now.background));
+            let mut x = self.shaded(color);
+            if let Some(g) = gradient {
+                x.set_attr("xmlns:ro", ooxml::chart::ODF_URI);
+                x.set_attr("ro:gradient", &g.word());
+            }
             insert(q, x, PPR_ORDER);
         }
         if let Some(v) = &d.tabs {

@@ -54,7 +54,6 @@ enum What {
     Comment,
     Reply(usize),
     EditComment(usize),
-    Link,
     Bookmarks,
 }
 
@@ -140,6 +139,9 @@ impl App {
             Extra::Track => {
                 self.in_word(|v, _| {
                     let e = v.editor_mut().ok_or("sin editor")?;
+                    if e.tracking_is_fixed() {
+                        return Err("El documento está protegido: todos los cambios quedan registrados".into());
+                    }
                     e.doc.track_changes = !e.doc.track_changes;
                     Ok(())
                 });
@@ -199,6 +201,7 @@ impl App {
             }
             Extra::Note(end) => self.edit_word(|e, s| e.insert_note(s, end)),
             Extra::TextField(c) => {
+                self.as_printed();
                 let (page_idx, total) = match self.view() {
                     Some(View::Word(v)) => (v.cursor_page(), v.pages.len()),
                     _ => (1, 1),
@@ -214,7 +217,7 @@ impl App {
                 let on = matches!(self.view(), Some(View::Word(v)) if v.section().is_some_and(|s| s.title_page));
                 self.edit_word(|e, s| e.title_page(s, !on));
             }
-            Extra::Link => self.open_writer_dialog(What::Link),
+            Extra::Link => self.open_text_link(),
             Extra::OpenLink => return self.link_at_cursor().and_then(|d| self.follow_link(d)),
             Extra::CopyLink => {
                 let d = self.link_at_cursor()?;
@@ -280,6 +283,16 @@ impl App {
         self.ask_file_link(&d);
         None
     }
+    /// What a link to a place of this text goes to, in place of the name of its bookmark: those of
+    /// an index are numbers.
+    pub(super) fn place_name(&self, d: &str) -> Option<String> {
+        let Some(View::Word(v)) = self.view() else { return None };
+        let e = v.editor()?;
+        let text = e.logical(e.go_to_bookmark(d.strip_prefix('#')?)?.p);
+        let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let short: String = text.chars().take(80).collect();
+        (!text.is_empty()).then(|| trf!("Ir a «{}»", if short.len() < text.len() { short + "…" } else { short }))
+    }
     pub(super) fn go_to_bookmark(&mut self, name: &str) {
         let r = self.in_word(|v, _| {
             let s = v.editor().and_then(|e| e.go_to_bookmark(name)).ok_or("Ese marcador no está en el documento")?;
@@ -341,7 +354,8 @@ impl App {
                     op("Fecha fija o con otra forma…", "", Action::WriterLayout(super::writer_layout::Am::Date)),
                     op("Campos de usuario y propiedades…", "", Action::WriterLayout(super::writer_layout::Am::Named)),
                     op("Texto según una condición…", "", Action::WriterLayout(super::writer_layout::Am::Condition)),
-                    op("Código del campo…", "Alt+F9", Action::WriterLayout(super::writer_layout::Am::FieldCode)),
+                    op("Código del campo…", "Mayús+F9", Action::WriterLayout(super::writer_layout::Am::FieldCode)),
+                    op(format!("{}{}", if matches!(self.view(), Some(View::Word(v)) if v.sees_codes()) { "✓ " } else { "     " }, crate::lang::tr("Códigos de los campos")), "Alt+F9", Action::WriterLayout(super::writer_layout::Am::AllCodes)),
                 ];
                 v.extend(super::writer_layout::MORE_FIELDS.iter().enumerate().map(|(i, k)| op(k.0, "", f(Extra::TextField(i as u8 + 3)))));
                 v.extend([
@@ -391,6 +405,7 @@ impl App {
             op("Numerar los títulos…", "", Action::Lists(lists::Op::Chapters)),
             op("Tabulaciones…", "", Action::WriterLayout(super::writer_layout::Am::TabStops)),
             op("Letra capital…", "", Action::WriterLayout(super::writer_layout::Am::DropCap)),
+            op("Guía fonética…", "", Action::WriterLayout(super::writer_layout::Am::Ruby)),
         ]
     }
     /// What can be done with the link at the cursor, besides changing it.
@@ -469,14 +484,6 @@ impl App {
                 c.all();
                 d.fields.push(("", c));
             }
-            What::Link => {
-                let target = s.and_then(|s| e.link_at(s.1)).unwrap_or_default();
-                let text: String = v.copy().chars().filter(|c| !c.is_control()).take(1000).collect();
-                let mut c = TextField::new(&target);
-                c.all();
-                d.fields = vec![("Texto", TextField::new(&text)), ("Dirección", c)];
-                d.focus = 1;
-            }
             What::Bookmarks => {
                 d.bookmarks = e.bookmarks().into_iter().map(|m| m.0).take(200).collect();
                 d.fields.push(("Nombre", TextField::default()));
@@ -530,14 +537,6 @@ impl App {
                 let t = text(0);
                 self.edit_word(|e, s| e.edit_comment(s, i, t.trim()));
             }
-            What::Link => {
-                let (t, a) = (text(0), text(1));
-                if a.trim().is_empty() {
-                    self.edit_word(|e, s| e.remove_link(s));
-                } else {
-                    self.edit_word(|e, s| e.set_link(s, a.trim(), &t));
-                }
-            }
             What::Bookmarks => {
                 let n = text(0);
                 if !n.trim().is_empty() {
@@ -578,7 +577,7 @@ impl App {
                 let c = d.fields.get_mut(d.focus)?;
                 let s = c.1.selected().to_string();
                 if k == Key::Char('x') {
-                    c.1.insert("");
+                    c.1.put("");
                 }
                 return (!s.is_empty()).then_some(WindowCommand::Copy(s));
             }
@@ -618,7 +617,6 @@ impl App {
             What::Comment => ("Nuevo comentario", "Aceptar"),
             What::Reply(_) => ("Responder al comentario", "Responder"),
             What::EditComment(_) => ("Editar el comentario", "Aceptar"),
-            What::Link => ("Hipervínculo", "Aceptar"),
             What::Bookmarks => ("Marcadores y referencias", "Añadir marcador"),
         };
         let mut rows = vec![];
@@ -631,7 +629,6 @@ impl App {
             });
         }
         match d.what {
-            What::Link => rows.push(vec![Control::Muted("Sin dirección se quita el enlace".into())]),
             What::Bookmarks if d.bookmarks.is_empty() => {}
             What::Bookmarks => {
                 rows.push(vec![Control::Heading("Marcadores del documento")]);
@@ -785,7 +782,7 @@ impl App {
         }
     }
     /// Puts the cursor in the header or the footer, making it with `create`. Whether there is one.
-    fn enter_edge(&mut self, footer: bool, create: bool) -> bool {
+    pub(super) fn enter_edge(&mut self, footer: bool, create: bool) -> bool {
         self.in_word(|v, f| {
             let s = v.current_selection().ok_or("Pon el cursor en el texto del documento")?;
             let e = v.editor().ok_or("sin editor")?;
@@ -802,10 +799,16 @@ impl App {
                 });
                 id
             };
+            if area(e).is_none() && !create {
+                return Ok(false);
+            }
+            // It has none without pages.
+            if v.is_web() {
+                v.set_web(false);
+                v.as_on_screen(f, 0.);
+            }
+            let e = v.editor().ok_or("sin editor")?;
             if area(e).is_none() {
-                if !create {
-                    return Ok(false);
-                }
                 v.edit(f, |e, s| e.set_header_text(s, footer, &Default::default()))?;
             }
             let id = v.editor().and_then(area).ok_or("no se ha podido crear")?;
@@ -839,7 +842,10 @@ impl App {
             o.push(Command::Rect { x: x + 12. + lw, y: ly, w: bw, h: 22., color: t.bar });
             o.extend(render::frame(x + 12. + lw, ly, bw, 22., 1., t.accent));
             self.label(o, "Cerrar", x + 20. + lw, ly + 11., 12., t.text, false);
-            self.areas.push(([x + 12. + lw, ly, bw, 22.], Action::Writer(Extra::ExitHeaderFooter)));
+            // Only while it is seen.
+            if ly >= area[1] && ly + 22. <= area[1] + area[3] && x + 12. + lw + bw <= area[0] + area[2] {
+                self.areas.push(([x + 12. + lw, ly, bw, 22.], Action::Writer(Extra::ExitHeaderFooter)));
+            }
         }
         o.push(Command::EndClip);
     }

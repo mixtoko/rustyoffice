@@ -1,21 +1,28 @@
 //! View of a Word document: separate pages with continuous scrolling.
 mod edit;
 pub mod access;
+pub(crate) mod aloud;
 pub mod more;
 mod cells;
 mod drop;
+mod margin;
 mod marks;
 mod multi;
+mod panes;
 pub mod opening;
 mod paper;
+mod reading;
+mod screen;
 mod ruler;
 pub mod spelling;
+mod find_across;
 mod find_format;
 mod forms;
 pub mod habits;
 mod zoom;
 pub use zoom::{Fit, MAX_COLUMNS};
-pub use edit::{ColumnBorder, NavChanges, ObjectView, Operation};
+pub use panes::Panes;
+pub use edit::{ColumnBorder, NavChanges, ObjectView, Operation, TableBox};
 pub use ruler::RuledPage;
 use ooxml::light_sort::LightSort as _;
 use crate::{Rect, Theme};
@@ -93,6 +100,18 @@ pub struct WordView {
     opening: Option<Box<opening::Opening>>,
     /// Being read, or opened only to read.
     pub locked: bool,
+    /// The other pane of a split window.
+    split: Option<Box<panes::Split>>,
+    /// The pane that is being painted or moved is not the one with the keyboard.
+    resting: bool,
+    /// An object is chosen: what is typed does not go where the cursor was.
+    pub no_cursor: bool,
+    /// Being read page by page, and how it was before.
+    reading: Option<Box<reading::Reading>>,
+    seen: screen::Seen,
+    aloud: aloud::Aloud,
+    /// A selection that was begun in the left margin.
+    margin: Option<margin::Chosen>,
 }
 
 impl WordView {
@@ -121,6 +140,11 @@ impl WordView {
     }
     /// Where each page (or row of pages) starts.
     fn measure(&mut self) {
+        self.width = self.pages.iter().map(|g| g.width).fold(0., f32::max);
+        self.measure_port();
+        self.measure_other();
+    }
+    fn measure_port(&mut self) {
         self.cap.clear();
         let mut y = 0f64;
         for row in self.pages.chunks(self.columns()) {
@@ -128,7 +152,6 @@ impl WordView {
             y += row.iter().map(|g| g.height).fold(0., f32::max) as f64;
         }
         self.cap.push(y);
-        self.width = self.pages.iter().map(|g| g.width).fold(0., f32::max);
     }
     pub(crate) fn k(&self) -> f32 {
         self.zoom * PX_PER_PT
@@ -153,7 +176,7 @@ impl WordView {
     }
     /// Top edge of the page in logical pixels from the start.
     fn top(&self, i: usize) -> f64 {
-        self.cap.get(i).copied().unwrap_or(0.) * self.k() as f64 + FIGURE_SPACE as f64 * (self.row(i) + 1) as f64
+        self.cap.get(i).copied().unwrap_or(0.) * self.k() as f64 + self.gaps(self.row(i))
     }
     fn page_at(&self, y: f64) -> usize {
         let (mut a, mut b) = (0, self.pages.len());
@@ -175,6 +198,9 @@ impl WordView {
         if vertical {
             (self.y, self.area[3] as f64, self.top(self.pages.len()).max(self.area[3] as f64))
         } else {
+            if self.laid_as_web() {
+                return (self.x, self.area[2] as f64, (self.row_width() as f64 - 1.).max(self.area[2] as f64));
+            }
             (self.x, self.area[2] as f64, ((self.row_width() + 2. * FIGURE_SPACE) as f64).max(self.area[2] as f64))
         }
     }
@@ -200,8 +226,9 @@ impl WordView {
     pub(crate) fn origin(&self, i: usize) -> (f32, f32) {
         let w = self.pages[i].width * self.k();
         let free = self.area[2] - self.row_width().max(w);
+        let edge = if self.laid_as_web() { 0. } else { FIGURE_SPACE };
         let column = (i % self.columns()) as f32 * (self.width * self.k() + FIGURE_SPACE);
-        let x = self.area[0] + (free / 2.).max(FIGURE_SPACE) + column + (self.width * self.k() - w) / 2. - self.x as f32;
+        let x = self.area[0] + (free / 2.).max(edge) + column + (self.width * self.k() - w) / 2. - self.x as f32;
         (x, self.area[1] + (self.top(i) - self.y) as f32)
     }
 
@@ -212,7 +239,7 @@ impl WordView {
         if resized {
             self.refit();
         }
-        if fresh && !self.zoom_chosen() && self.width * PX_PER_PT + 2. * FIGURE_SPACE > area[2] {
+        if fresh && !self.zoom_chosen() && !self.is_web() && self.width * PX_PER_PT + 2. * FIGURE_SPACE > area[2] {
             // Narrow window: fit to width.
             self.fit_width();
             self.touched = false;
@@ -220,11 +247,11 @@ impl WordView {
         self.shift(0., 0.);
         let [ax, ay, aw, ah] = area;
         l.push_clip(ax * e, ay * e, aw * e, ah * e);
-        l.rect(ax * e, ay * e, aw * e, ah * e, t.workspace);
+        l.rect(ax * e, ay * e, aw * e, ah * e, if self.laid_as_web() { 0xFFFFFF } else { t.workspace });
         self.collect_forms();
         let k = self.k();
         let mut i = self.page_at(self.y);
-        let cursor = self.cursor().or_else(|| self.waiting_cursor());
+        let cursor = if self.resting || self.no_cursor || self.is_reading() { None } else { self.cursor().or_else(|| self.waiting_cursor()) };
         let cells = self.chosen_cells();
         while i < self.pages.len() {
             let (x, y) = self.origin(i);
@@ -234,8 +261,10 @@ impl WordView {
             let g = &self.pages[i];
             let (w, h) = (g.width * k, g.height * k);
             let (dx, dy) = ((x * e).round(), (y * e).round());
-            l.rect(dx - 1., dy - 1., w * e + 2., h * e + 2., t.sheet_border);
-            l.rect(dx, dy, w * e, h * e, 0xFFFFFF);
+            if !self.laid_as_web() {
+                l.rect(dx - 1., dy - 1., w * e + 2., h * e + 2., t.sheet_border);
+                l.rect(dx, dy, w * e, h * e, 0xFFFFFF);
+            }
             l.push_clip(dx, dy, w * e, h * e);
             if self.cell_edges {
                 // Below everything: a line of the document covers them.
@@ -260,20 +289,26 @@ impl WordView {
                 p.paint(l, above, k * e, dx, dy);
             }
             let mut overlays: Vec<Command> = g.comments.iter().filter(|_| !self.no_comments).map(|c| layout::turned_box(c.bbox, c.turn, 0xFFC400, 0.25)).collect();
-            spelling::paint(&mut self.misspellings, i, g, self.sel.filter(|s| s.0 == s.1 && self.editing.is_some()).map(|s| s.1), k, &mut overlays);
+            if self.reading.is_none() {
+                spelling::paint(&mut self.misspellings, i, g, self.sel.filter(|s| s.0 == s.1 && self.editing.is_some()).map(|s| s.1), k, &mut overlays);
+            }
             self.paint_forms(g, &mut overlays);
             marks::spills(g, k, &mut overlays);
             if self.marks {
                 marks::paint(g, ((ay - y) / k, (ay + ah - y) / k), &mut overlays);
             }
-            let mut mark = |t: &PageText, a: usize, b: usize, color, alpha| {
+            self.paint_aloud(g, &mut overlays);
+            let mut mark = |t: &PageText, (a, b): (usize, usize), least: f32, color, alpha| {
                 let (xa, xb) = (edit::x_of(t, a), edit::x_of(t, b));
-                overlays.push(layout::turned_box(t.part(xa, xb), t.angle, color, alpha));
+                overlays.push(layout::turned_box(t.part(xa, xb.max(xa + least)), t.angle.degrees(), color, alpha));
             };
             let n = self.matches.partition_point(|h| h.0 < i);
             for (j, (_, v)) in self.matches[n..].iter().enumerate().take_while(|(_, h)| h.0 == i) {
+                let color = if n + j == self.which { 0xFF8C00 } else { 0xFFE000 };
+                // The end of a paragraph or an empty one: there is nothing, but it is seen.
+                let least = if v.iter().all(|x| x.1 == x.2) { 4. } else { 0. };
                 for (q, a, b) in v {
-                    mark(&g.texts[*q], *a, *b, if n + j == self.which { 0xFF8C00 } else { 0xFFE000 }, 0.45);
+                    mark(&g.texts[*q], (*a, *b), least, color, 0.45);
                 }
             }
             for (a, b) in self.ordered_sel().filter(|_| cells.is_none()).into_iter().chain(self.more().iter().copied()) {
@@ -285,7 +320,7 @@ impl WordView {
                         let t2 = &g.texts[q];
                         let begin = if a.page_idx == i && q == a.txt { a.byte } else { 0 };
                         let end = if b.page_idx == i && q == b.txt { b.byte } else { usize::MAX };
-                        mark(t2, begin, end, t.accent, 0.3);
+                        mark(t2, (begin, end), 0., t.accent, 0.3);
                     }
                 }
             }
@@ -322,7 +357,7 @@ impl WordView {
     }
     /// How the text with the cursor is turned, besides reading up or down.
     fn cursor_angle(&self) -> f32 {
-        self.sel.and_then(|s| self.pages.get(s.1.page_idx)?.texts.get(s.1.txt)).map_or(0., |t| t.angle)
+        self.sel.and_then(|s| self.pages.get(s.1.page_idx)?.texts.get(s.1.txt)).map_or(0., |t| t.angle.degrees())
     }
     fn in_page(&self, x: f32, y: f32) -> Option<(usize, f32, f32)> {
         if self.pages.is_empty() {
@@ -377,6 +412,7 @@ impl WordView {
     }
     pub fn press(&mut self, x: f32, y: f32, extend: bool, times: u32) {
         self.exit_preview();
+        self.margin = None;
         self.touch_story(x, y, times);
         let slipped = self.slipped(times);
         let Some(mut p) = slipped.or_else(|| self.page_pos_at(x, y)) else { return };
@@ -395,25 +431,32 @@ impl WordView {
     }
     /// Selects the word or the paragraph.
     fn expand_selection(&mut self, p: Pos, paragraph: bool) {
+        if paragraph {
+            self.sel = Some(self.whole_paragraph(p));
+            return;
+        }
         let v = &self.pages[p.page_idx].texts;
         let (mut a, mut b) = (p.txt, p.txt);
         let es = |t: &PageText| t.shape.text.chars().all(|c| c.is_whitespace());
-        if paragraph {
-            while a > 0 && v[a - 1].following != After::Paragraph {
-                a -= 1;
-            }
-            while b + 1 < v.len() && v[b].following != After::Paragraph {
-                b += 1;
-            }
-        } else {
-            while a > 0 && v[a - 1].following == After::Nothing && !es(&v[a - 1]) && !es(&v[a]) {
-                a -= 1;
-            }
-            while b + 1 < v.len() && v[b].following == After::Nothing && !es(&v[b + 1]) && !es(&v[b]) {
-                b += 1;
-            }
+        while a > 0 && v[a - 1].following == After::Nothing && !es(&v[a - 1]) && !es(&v[a]) {
+            a -= 1;
+        }
+        while b + 1 < v.len() && v[b].following == After::Nothing && !es(&v[b + 1]) && !es(&v[b]) {
+            b += 1;
         }
         self.sel = Some((Pos { txt: a, byte: 0, ..p }, Pos { txt: b, byte: v[b].shape.text.len(), ..p }));
+    }
+    /// The ends of the paragraph in its page.
+    fn whole_paragraph(&self, p: Pos) -> (Pos, Pos) {
+        let v = &self.pages[p.page_idx].texts;
+        let (mut a, mut b) = (p.txt, p.txt);
+        while a > 0 && v[a - 1].following != After::Paragraph {
+            a -= 1;
+        }
+        while b + 1 < v.len() && v[b].following != After::Paragraph {
+            b += 1;
+        }
+        (Pos { txt: a, byte: 0, ..p }, Pos { txt: b, byte: v[b].shape.text.len(), ..p })
     }
     pub fn drag(&mut self, x: f32, y: f32) {
         let a = self.area;
@@ -428,6 +471,9 @@ impl WordView {
         let mut to = self.pos_with(x, y, false, from);
         if to.is_some_and(|p| self.is_stale(p.page_idx)) && self.finish_layout() {
             to = self.pos_with(x, y, false, from);
+        }
+        if self.drag_margin(to) {
+            return;
         }
         if let (Some(p), Some(s)) = (to, &mut self.sel) {
             s.1 = p;
@@ -456,6 +502,10 @@ impl WordView {
         if let Some(n) = self.current_selection().zip(self.editor()).and_then(|(s, e)| e.select_wider(s)) {
             return self.go_to_pos(n);
         }
+        self.all_text();
+    }
+    fn all_text(&mut self) {
+        self.finish_layout();
         let ends = self.editing.as_ref().and_then(|e| {
             let p = self.sel.and_then(|s| self.position(s.1)).map_or_else(|| e.ed.start().p, |s| s.p);
             e.ed.whole_text(p)
@@ -573,7 +623,10 @@ impl WordView {
     fn find_matches(&mut self, what: &str) {
         self.matches.clear();
         self.which = 0;
-        let Ok(master) = search::Pattern::new(what, self.search) else { return };
+        let Ok(master) = search::Pattern::lines(what, self.search) else { return };
+        if (master.across() || master.blank()) && self.find_across(&master) {
+            return;
+        }
         // Where the text has the format being looked for.
         let ok = match &self.editing {
             _ if self.format.empty() => None,
@@ -595,7 +648,12 @@ impl WordView {
                 s.push_str(&t.shape.text);
                 // The letters of a drop cap are of the first word of the text beside them.
                 if t.following != After::Nothing && !p.texts.get(q + 1).is_some_and(|n| spelling::is_drop_cap(t, n)) {
-                    s.push('\n');
+                    s.push(match t.following {
+                        // After the mark of a list there is none in its text.
+                        After::Tab if t.source.p != 0 => '\t',
+                        After::Paragraph => search::PARAGRAPH,
+                        _ => '\n',
+                    });
                 }
             }
             let first = self.matches.len();
@@ -603,7 +661,12 @@ impl WordView {
             for (a, b) in master.find_matches_up_to(&s, remaining) {
                 let (k0, k1) = (begins.partition_point(|x| *x <= a).saturating_sub(1), begins.partition_point(|x| *x < b));
                 let part = |q: usize| (q, a.saturating_sub(begins[q]), (b - begins[q]).min(p.texts[q].shape.text.len()));
-                let r: Vec<(usize, usize, usize)> = (k0..k1).map(part).filter(|x| x.1 < x.2).collect();
+                let mut r: Vec<(usize, usize, usize)> = (k0..k1).map(part).filter(|x| x.1 < x.2).collect();
+                if r.is_empty() && !p.texts.is_empty() {
+                    // A tab or a line break alone is seen where the text before it ends.
+                    let n = p.texts[k0].shape.text.len();
+                    r.push((k0, n, n));
+                }
                 if [ok.as_ref(), self.within()].into_iter().flatten().any(|ok| !Self::in_ranges(p, &r, ok)) {
                     continue;
                 }
@@ -660,7 +723,7 @@ mod tests {
         let mut p = Page { width: 200., height: 100., ..Default::default() };
         for (i, (s, following)) in [("Hola", After::Nothing), (" ", After::Nothing), ("MUN", After::Nothing), ("do", After::Paragraph), ("fin", After::Paragraph)].iter().enumerate() {
             let shape = f.shape_text(&c, s);
-            p.texts.push(PageText { turn: 0, angle: 0., x: 20. * i as f32, y: 10., w: shape.width * 10., h: 12., size: 10., shape: Arc::clone(&shape), following: *following, source: Default::default() });
+            p.texts.push(PageText { turn: 0, angle: layout::Angle::NONE, x: 20. * i as f32, y: 10., w: shape.width * 10., h: 12., size: 10., shape: Arc::clone(&shape), following: *following, source: Default::default() });
         }
         let mut v = WordView::fresh(vec![p.clone(), p]);
         v.area = [0., 0., 600., 400.];
@@ -687,7 +750,7 @@ mod tests {
         let v = view();
         let t = v.pages[0].texts[0].clone();
         for turn in [-1, 1] {
-            let t = PageText { turn, angle: 0., x: 50., y: 20., w: 12., h: t.w, ..t.clone() };
+            let t = PageText { turn, angle: layout::Angle::NONE, x: 50., y: 20., w: 12., h: t.w, ..t.clone() };
             for byte in 0..=4 {
                 let [x, y, w, h] = t.part(edit::x_of(&t, byte), edit::x_of(&t, byte));
                 assert!(w == 12. && h == 0. && x == 50. && y >= 19.99 && y <= 20.01 + t.h);

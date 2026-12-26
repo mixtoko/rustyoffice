@@ -25,14 +25,18 @@ pub(crate) struct Stale {
     sheets: HashMap<String, Range>,
 }
 impl Stale {
+    /// Nothing at all has changed.
+    pub fn is_empty(&self) -> bool {
+        !self.all && self.sheets.is_empty()
+    }
     pub fn touch(&mut self, part: &str, k: &crate::dump::Changes) {
         let rows = k.rows.keys().next().zip(k.rows.keys().next_back()).map(|(a, b)| Range { f0: *a, f1: *b, c0: 0, c1: MAX_COLS - 1 });
         let cols = k.cols.iter().map(|c| Range { f0: 0, f1: MAX_ROWS - 1, c0: c.0, c1: c.1 });
         // A filter or the height of the rows that say nothing hide any of them.
-        let any = (k.filter || k.outline || k.default_height || k.all).then_some(Range { f0: 0, f1: MAX_ROWS - 1, c0: 0, c1: MAX_COLS - 1 });
-        let cells = k.cells.keys().map(|&(f, c)| Range { f0: f, f1: f, c0: c, c1: c });
+        let any = (k.filter || k.outline || k.default_height || k.rest || k.all).then_some(Range { f0: 0, f1: MAX_ROWS - 1, c0: 0, c1: MAX_COLS - 1 });
+        let cells = k.cells.bounds();
         let was = self.sheets.get(part).copied();
-        let sum = cells.chain(cols).chain(rows).chain(any).chain(was).reduce(|a, b| Range { f0: a.f0.min(b.f0), f1: a.f1.max(b.f1), c0: a.c0.min(b.c0), c1: a.c1.max(b.c1) });
+        let sum = cells.into_iter().chain(cols).chain(rows).chain(any).chain(was).reduce(|a, b| Range { f0: a.f0.min(b.f0), f1: a.f1.max(b.f1), c0: a.c0.min(b.c0), c1: a.c1.max(b.c1) });
         if let Some(r) = sum {
             self.sheets.insert(part.into(), r);
         }
@@ -74,7 +78,9 @@ impl Editor {
             // One that is damaged stays as it came.
             let Ok(mut t) = Tree::read(&b) else { continue };
             let mut root = std::mem::replace(&mut t.root, Elem::new(0, ""));
-            let changed = each(&mut root, "", l, mine, &mut t, &mut left);
+            // Those of a pivot table are made again when it changes, and only have its data.
+            let pivot = root.child("pivotSource").is_some();
+            let changed = each(&mut root, "", l, (mine, pivot), &mut t, &mut left);
             t.root = root;
             if changed {
                 self.package.set(&p, t.write());
@@ -137,10 +143,10 @@ pub(crate) fn fill_bare(q: &mut ooxml::Package, l: &Workbook) {
     }
 }
 
-/// With `mine`, also how their numbers are written is that of the cells.
-fn each(e: &mut Elem, parent: &str, l: &Workbook, mine: bool, t: &mut Tree, left: &mut u64) -> bool {
+/// If it is ours, also how their numbers are written is that of the cells.
+fn each(e: &mut Elem, parent: &str, l: &Workbook, how: (bool, bool), t: &mut Tree, left: &mut u64) -> bool {
     if ["strRef", "numRef", "multiLvlStrRef", "datalabelsRange"].iter().any(|k| e.is(k)) {
-        return written(e, parent, l, mine) | refresh(e, parent, l, t, left).unwrap_or(false);
+        return written(e, parent, l, how.0) | (!how.1 && refresh(e, parent, l, t, left).unwrap_or(false));
     }
     if ["strDim", "numDim", "txData"].iter().any(|k| e.is(k)) {
         return modern(e, l, t, left).unwrap_or(false);
@@ -148,7 +154,7 @@ fn each(e: &mut Elem, parent: &str, l: &Workbook, mine: bool, t: &mut Tree, left
     let name = e.local().to_string();
     let mut changed = false;
     for c in e.elems_mut() {
-        changed |= each(c, &name, l, mine, t, left);
+        changed |= each(c, &name, l, how, t, left);
     }
     changed
 }

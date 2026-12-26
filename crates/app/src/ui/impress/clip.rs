@@ -65,6 +65,20 @@ impl SlidesView {
     }
 }
 
+impl super::SlidesView {
+    /// Around what was just pasted, that is chosen, in the window. If slides, the corner of the one in view.
+    pub(in crate::ui) fn pasted_box(&self) -> Option<Rect> {
+        let of = |f: &presentation::ShapeView| self.text.as_ref().map_or_else(|| self.sel.contains(&f.id), |t| t.shape == f.id);
+        let mut all = self.shapes().iter().filter(|f| of(f)).flat_map(|f| {
+            let [x, y, w, h] = f.bbox;
+            [(x, y), (x + w, y), (x + w, y + h), (x, y + h)].map(|p| self.to_screen(Some(f), p))
+        });
+        let (x, y) = all.next().unwrap_or_else(|| self.to_screen(None, (0., 0.)));
+        let [a, b, c, d] = all.fold([x, y, x, y], |r, p| [r[0].min(p.0), r[1].min(p.1), r[2].max(p.0), r[3].max(p.1)]);
+        Some([a, b, c - a, d - b])
+    }
+}
+
 impl App {
     /// What goes with copied shapes besides their text.
     pub(super) fn shapes_out(&mut self, clip: &Clip, ids: &[u32]) -> Option<Arc<dyn Render>> {

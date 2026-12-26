@@ -55,6 +55,7 @@ pub(super) fn read_xf(x: &Node) -> Xf {
         style: 0,
         plain: None,
         kept: super::super::cell_kept::Looks::from_xlsx(x),
+        checkbox: false,
     }
 }
 

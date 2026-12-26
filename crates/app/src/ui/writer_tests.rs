@@ -148,6 +148,7 @@ fn link_paragraph_and_characters() {
     let mut b = doc("Ver la web");
     select_back(&mut b, 3);
     b.app.make(Action::Writer(Extra::Link));
+    b.paint();
     b.app.paste("ejemplo.org");
     key(&mut b, Key::Enter, false, false);
     let s = ed(&b).start();
@@ -209,6 +210,11 @@ fn notes_toc_and_bookmarks() {
         b.app.make(Action::WriterLayout(a));
     }
     assert!(ed(&b).has_toc());
+    b.paint();
+    // Its links say where they go, and not the name of a bookmark that nobody has put.
+    let Some(View::Word(v)) = b.app.view() else { panic!() };
+    let d = v.pages.iter().flat_map(|p| &p.links).map(|l| l.target.to_string()).find(|d| d.starts_with("#_Toc")).unwrap();
+    assert!(b.app.place_name(&d).unwrap().contains("Capítulo") && b.app.place_name("https://example.org").is_none());
     // Inserting the table of contents is undone in one step.
     b.app.make(Action::Undo);
     assert!(!ed(&b).has_toc());

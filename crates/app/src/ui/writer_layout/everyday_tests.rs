@@ -252,6 +252,25 @@ fn pictures_and_objects() {
     run(&mut b, Tool::Order(Depth::Front));
 }
 
+/// Two clicks on a picture open its properties; one only chooses it.
+#[test]
+fn two_clicks_on_a_picture() {
+    let d = testdir::TempDir::new("two_clicks");
+    let one = d.join("one.png");
+    image::RgbImage::from_pixel(40, 20, image::Rgb([0, 0, 255])).save(&one).unwrap();
+    let mut b = bench("");
+    let tab = b.app.tabs[0].id;
+    b.app.set_image(tab, one);
+    b.paint();
+    let r = vw(&mut b).object_places()[0];
+    for n in 1..=2 {
+        b.app.press(r[0] + r[2] / 2., r[1] + r[3] / 2., Mods::default(), n);
+        b.app.release(r[0] + r[2] / 2., r[1] + r[3] / 2.);
+        b.paint();
+        assert_eq!((b.app.object_selected(), b.app.dialog.is_some()), (true, n == 2));
+    }
+}
+
 #[test]
 fn comments_and_changes() {
     let mut b = bench("uno dos tres");
@@ -543,6 +562,33 @@ fn an_opened_document_has_its_cursor_at_the_start() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
+/// Undoing a page break shows what was seen before it, not the line of the cursor at an edge.
+#[test]
+fn undoing_a_page_break_shows_the_same() {
+    let mut b = bench("");
+    for _ in 0..60 {
+        write(&mut b, "line");
+        b.key(Key::Enter, false);
+    }
+    for _ in 0..14 {
+        b.key(Key::Up, false);
+    }
+    // Far from the edge and near it: the line may still be seen after the break.
+    for up in [0, 8, 8] {
+        for _ in 0..up {
+            b.key(Key::Up, false);
+        }
+        b.paint();
+        let was = vw(&mut b).bar(true).0;
+        b.app.make(Action::PageBreak);
+        b.paint();
+        assert!(up > 0 || vw(&mut b).bar(true).0 > was);
+        b.app.make(Action::Undo);
+        b.paint();
+        assert_eq!(vw(&mut b).bar(true).0, was, "{up}");
+    }
+}
+
 #[test]
 fn page_down_leaves_a_page_with_little_text() {
     let mut b = bench("uno");
@@ -662,6 +708,11 @@ fn a_caption_from_the_menu_of_a_picture_or_a_table() {
         let e = vw(&mut b).editor().unwrap();
         let caption = e.neighbor(e.start().p, 1).unwrap();
         assert_eq!(e.in_table(caption), in_table);
+        // And what is typed goes on in it, with the picture no longer chosen.
+        assert!(b.app.refreshed_selection().is_none());
+        b.app.key(Key::Char('s'), Mods::default(), Some("s"));
+        assert!(texts(&mut b)[1].ends_with(" 1: blues"));
+        b.app.make(Action::Undo);
         b.app.make(Action::Undo);
         assert_eq!(texts(&mut b), before);
     }

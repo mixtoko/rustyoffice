@@ -166,14 +166,14 @@ impl Sort {
 }
 impl Content for Sort {
     fn title(&self) -> String {
-        trf!("Ordenar {}", self.range.a1())
+        trf!("Ordenar {}", ::spreadsheet::r1c1::cells(self.range))
     }
     fn width(&self) -> f32 {
         500.
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let mut cols = vec!["(ninguna)".to_string()];
-        cols.extend(if self.options.columns { &self.rows } else { &self.names }[self.header as usize].iter().cloned());
+        cols.extend(if self.options.columns { &self.rows } else { &self.names }[self.header as usize].iter().map(|n| crate::lang::own(n)));
         let header = if self.options.columns { "La primera columna tiene los rótulos" } else { "La primera fila es el encabezado" };
         let mut f = vec![vec![Control::Checkbox { id: 9, text: header.into(), on: self.header }]];
         for (k, mut row) in key_rows(&cols, &self.keys).into_iter().enumerate() {
@@ -258,16 +258,16 @@ impl Content for Sort {
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let (keys, sheet, r, header, o) = (self.sort_keys(), self.sheet, self.range, self.header, self.options);
-        let (j, r) = if self.copy {
-            let (j, to) = super::super::form::range(app, d.text(TO).trim())?;
-            (j, app.edit(|e, v| e.sort_to(&mut v.workbook, sheet, r, &keys, header, o, (j, to.f0, to.c0))).ok_or_else(|| conditional::note(app))?)
-        } else {
-            app.edit(|e, v| e.sort_keys(&mut v.workbook, sheet, r, &keys, header, o)).ok_or_else(|| conditional::note(app))?;
-            (sheet, r)
+        let to = if self.copy { Some(super::super::form::range(app, d.text(TO).trim())?) } else { None };
+        let cells = app.cells_in(&[r]);
+        let sorted = move |e: &mut ::spreadsheet::edit::Editor, l: &mut Workbook| match to {
+            Some((j, to)) => Ok((j, e.sort_to(l, sheet, r, &keys, header, o, (j, to.f0, to.c0))?)),
+            None => e.sort_keys(l, sheet, r, &keys, header, o).map(|_| (sheet, r)),
         };
-        if let Some(v) = app.sheet_view().filter(|_| j == sheet) {
-            v.choose(r);
-        }
-        Ok(())
+        app.dialog_apart(cells, sorted, move |app, (j, r)| {
+            if let Some(v) = app.sheet_view().filter(|_| j == sheet) {
+                v.choose(r);
+            }
+        }).map(drop)
     }
 }

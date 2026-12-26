@@ -4,10 +4,12 @@ use super::*;
 use crate::link::{self, ClickAction, JUMPS};
 
 /// The `p:cNvPr` of a shape.
-fn cnvpr(s: &mut Elem) -> Option<&mut Elem> {
+pub(super) fn cnvpr(s: &mut Elem) -> Option<&mut Elem> {
     s.elems_mut().find(|e| e.local().starts_with("nv"))?.child_mut("cNvPr")
 }
 
+/// A click that leads nowhere, but may make a sound.
+pub(super) const NO_ACTION: &str = "ppaction://noaction";
 /// Longest text under the pointer.
 const MAX_TIP: usize = 255;
 fn clean_tip(t: &str) -> String {
@@ -98,8 +100,14 @@ impl Editor {
                         return Err("el vídeo y el sonido ya usan el clic para reproducirse".into());
                     }
                     let tip = new_tip.clone().or_else(|| c.child("hlinkClick").and_then(|h| h.attr("tooltip"))).filter(|t| !t.is_empty());
+                    // The sound it makes stays, also when it leads nowhere.
+                    let sound = c.child("hlinkClick").and_then(|h| h.child("snd")).cloned();
                     c.remove("hlinkClick");
-                    let Some((id, action)) = &attrs else { continue };
+                    let (id, action) = match &attrs {
+                        Some((id, action)) => (id.as_str(), action.as_str()),
+                        None if sound.is_some() => ("", NO_ACTION),
+                        None => continue,
+                    };
                     let mut h = x.0.new(&format!("{pa}:hlinkClick"));
                     if let Some(t) = tip {
                         h.set_attr("tooltip", &t);
@@ -108,6 +116,7 @@ impl Editor {
                     if !action.is_empty() {
                         h.set_attr("action", action);
                     }
+                    h.children.extend(sound.map(Child::E));
                     insert(c, h, &["hlinkClick", "hlinkHover", "extLst"]);
                 }
                 *Self::shape_mut(&mut x.0, *id)? = f;

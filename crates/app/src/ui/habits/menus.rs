@@ -1,6 +1,7 @@
 //! What the right button offers besides what each part has: the text fields, and the common orders
 //! that LibreOffice has at hand in its menus.
 use super::*;
+use crate::ui::paste_look::{self, Look};
 use crate::ui::dialog::{Act, Open};
 use crate::ui::impress::{DeckCmd, Op as Im, OpD, OpO, OpX, SnapCmd};
 use ::spreadsheet::paste::{Paste, Special};
@@ -52,7 +53,7 @@ impl App {
         self.internal.as_ref().filter(|c| c.0 == id && !c.1.cut).map(|c| &c.1)
     }
     pub(super) fn pastes_menu(&mut self) {
-        let v = PASTES.iter().enumerate().map(|(i, p)| op(p.0, "", habit(Habit::PasteOnly(i as u8)))).chain([rule(), op("Pegado especial…", "Ctrl+Mayús+V", Action::PasteValues)]).collect();
+        let v = PASTES.iter().enumerate().map(|(i, p)| op(p.0, "", habit(Habit::PasteOnly(i as u8)))).chain([op(dialog::LINKED_PICTURE, "", Action::Dialog(Act::Open(Open::PasteCamera))), rule(), op("Pegado especial…", "Ctrl+Mayús+V", Action::PasteValues)]).collect();
         self.open_menu(self.menu_pos.0, self.menu_pos.1, v);
     }
     pub(super) fn paste_only(&mut self, i: u8) {
@@ -63,17 +64,17 @@ impl App {
         }
         let Some((sheet, r, _)) = self.active() else { return };
         let p = Special { what, operation: ::spreadsheet::paste::Operation::Nothing, transpose, skip_blanks: false, link: false, shift: None };
-        if let Some(r) = self.edit(|e, v| e.paste_special(&mut v.workbook, sheet, r, &c, p)) {
-            if let Some(v) = self.sheet_view() {
+        self.edit_apart(c.num_cells().saturating_mul(5), move |e, l| e.paste_special(l, sheet, r, &c, p), |app, r| {
+            if let Some(v) = app.sheet_view() {
                 v.choose_pasted(r);
             }
-        }
+        });
     }
     /// After «Paste» in the menu of the cells.
     pub(in crate::ui) fn paste_entries(&self) -> Vec<bar::Choice> {
         match self.copied_cells() {
             Some(_) => vec![op("Pegar solo ▸", "", habit(Habit::PastesMenu))],
-            None => vec![op("Pegado especial…", "Ctrl+Mayús+V", Action::PasteValues)],
+            None => vec![op(paste_look::name(Look::Source), "", Action::PasteAs(Look::Source)), op(paste_look::name(Look::Here), "", Action::PasteAs(Look::Here)), op("Pegado especial…", "Ctrl+Mayús+V", Action::PasteValues)],
         }
     }
     /// In the menu of the cells, what is asked of their data.
@@ -153,6 +154,8 @@ impl App {
     }
     /// The outline had no menu.
     pub(in crate::ui) fn outline_menu() -> Vec<bar::Choice> {
-        vec![op("Subir un nivel", "Mayús+Tab", habit(Habit::OutlineLevel(true))), op("Bajar un nivel", "Tab", habit(Habit::OutlineLevel(false))), rule(), op("Diapositiva nueva", "Ctrl+M", Action::Impress(Im::NewSlideMenu)), op("Normal", "", Action::Impress(Im::Mode(0)))]
+        let mut v: Vec<bar::Choice> = vec![op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), rule()];
+        v.extend([op("Subir un nivel", "Mayús+Tab", habit(Habit::OutlineLevel(true))), op("Bajar un nivel", "Tab", habit(Habit::OutlineLevel(false))), rule(), op("Diapositiva nueva", "Ctrl+M", Action::Impress(Im::NewSlideMenu)), op("Normal", "", Action::Impress(Im::Mode(0)))]);
+        v
     }
 }

@@ -11,7 +11,7 @@ const DEEP: usize = 30;
 
 /// Which text it is, how wide, whether inside a turned cell or a box that is being measured, and
 /// the colour it is over, and the paragraph whose shapes are seen straight.
-type Key = (u64, u32, bool, bool, Option<document::Color>, u32);
+type Key = (u64, u32, bool, bool, Option<document::Color>, u32, u32);
 type Kept = Arc<(Vec<Piece>, usize)>;
 /// Those of the last time and those of now.
 #[derive(Default)]
@@ -29,6 +29,12 @@ impl Cells {
             self.before = std::mem::take(&mut self.now);
         }
         self.size = 0;
+    }
+    /// What was being laid out was left halfway: those it did not reach are still good.
+    pub fn unused(&mut self) {
+        for (k, v) in std::mem::take(&mut self.before) {
+            self.keep(k, v);
+        }
     }
     fn keep(&mut self, k: Key, v: Kept) {
         if self.size + v.1 <= MOST {
@@ -49,7 +55,7 @@ impl Engine<'_> {
         if self.doc.shows_headings || self.doc.linked_boxes || self.depth > DEEP || self.drop.is_some() {
             return self.stack_waiting(&c.blocks, w);
         }
-        let k = (text.number(), w.to_bits(), self.in_turned, self.in_grown, self.over, self.straight);
+        let k = (text.number(), w.to_bits(), self.in_turned, self.in_grown, self.over, self.straight, if self.doc.grid_in_tables { self.grid.to_bits() } else { 0 });
         let known = self.cells.as_mut().and_then(|x| x.now.get(&k).cloned().or_else(|| {
             let v = x.before.remove(&k)?;
             x.keep(k, v.clone());

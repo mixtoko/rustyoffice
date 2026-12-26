@@ -16,25 +16,30 @@ mod transition_options;
 mod sections;
 mod sorter;
 pub(super) mod deck;
+pub(super) mod previews;
 pub(super) mod object_pane;
+pub(super) mod side_panel;
+mod object_styles;
 pub(super) mod pdf_form;
 mod shape_search;
 pub(super) mod redact;
 mod slide_page;
 pub(super) mod rich;
-mod notes_text;
+pub(super) mod notes_text;
 mod notes_master;
 pub(super) mod names;
 pub(super) use stroke::draw_shapes::preview as preview_shape;
 mod extra;
 mod show_settings;
+pub(super) mod film_dialog;
+pub(super) mod versus;
 mod outline;
 mod notes_page;
 pub(super) mod page_sizes;
 pub(super) mod media_view;
 pub(super) mod media_file;
 pub(super) mod clip_files;
-mod media_insert;
+pub(super) mod media_insert;
 mod media_options;
 pub(super) mod placing;
 mod undo;
@@ -51,6 +56,7 @@ mod mouse;
 mod svg;
 mod stroke;
 mod clip;
+pub(super) mod paste_special;
 pub(super) mod objects;
 mod object_format;
 mod crop;
@@ -67,6 +73,9 @@ pub(super) mod place_shape;
 #[cfg(test)]
 mod many_tests;
 mod curve_edit;
+mod shape_tools;
+mod art_drawings;
+mod art_gallery;
 mod drag_cache;
 mod group_edit;
 pub(super) mod units;
@@ -77,7 +86,8 @@ mod protect;
 use objects::obj;
 pub(super) use stroke::LIBRARY as SHAPE_LIBRARY;
 pub(super) use stroke::{drawing_file_menu, Drawing, OpD};
-pub(super) use more::Mode;
+pub(super) use designs::design_name;
+pub(super) use more::{entrance_names, Mode};
 pub(super) use master::OpP;
 pub(super) use extra::OpX;
 pub(super) use objects::OpO;
@@ -87,6 +97,7 @@ pub(super) use sections::SectionCmd;
 pub(super) use place_shape::TEXT_BOX;
 pub(super) use stroke::draw_shapes::frame as gallery_frame;
 pub(super) use stroke::draw_snap::SnapCmd;
+pub(super) use stroke::draw_image;
 pub(super) use stroke::{view_items, DrawCmd};
 
 /// Commands specific to presentations.
@@ -138,6 +149,10 @@ pub(super) enum Op {
     Extra(OpX),
 }
 /// Name in the "»" menu of a bar of the buttons whose help says more than that.
+/// All the buttons of the format bar of the slides, or of the drawings; `None` is a separator.
+pub(super) fn bar_buttons(drawing: bool) -> Vec<Option<Action>> {
+    if drawing { stroke::bar_buttons() } else { paint::bar_buttons() }
+}
 pub(super) fn hidden_name(a: Action) -> Option<&'static str> {
     if a == Action::Image {
         return Some("Imagen");
@@ -167,18 +182,14 @@ pub(super) fn op_help(o: Op) -> &'static str {
         _ => "",
     }
 }
-const OUTLINE_COLORS: [(&str, Option<u32>); 9] = [
-    ("Sin contorno", None),
-    ("Negro", Some(0x000000)),
-    ("Gris", Some(0x7F7F7F)),
-    ("Blanco", Some(0xFFFFFF)),
-    ("Azul", Some(0x4472C4)),
-    ("Rojo", Some(0xC00000)),
-    ("Verde", Some(0x00B050)),
-    ("Naranja", Some(0xED7D31)),
-    ("Amarillo", Some(0xFFC000)),
-];
 
+/// How much bigger a page is on a screen where it fits. A size rounded to whole pixels, as
+/// 16:9 on 1366×768, leaves no edge of the background.
+pub(super) fn scale_to_fit((pw, ph): (f32, f32), w: usize, h: usize) -> f32 {
+    let (kw, kh) = (w as f32 / pw, h as f32 / ph);
+    let k = kw.min(kh);
+    if w as f32 - pw * k < 1. && h as f32 - ph * k < 1. { kw.max(kh) } else { k }
+}
 /// Image already drawn.
 pub(super) struct Map {
     pub w: usize,
@@ -191,7 +202,7 @@ impl Map {
         let (w, h) = (w.clamp(1, 8000), h.clamp(1, 8000));
         let mut px = vec![background; w * h];
         let mut l = Canvas::new(&mut px, w, h);
-        let k = (w as f32 / page_idx.width.max(1.)).min(h as f32 / page_idx.height.max(1.));
+        let k = scale_to_fit((page_idx.width.max(1.), page_idx.height.max(1.)), w, h);
         let (x, y) = (((w as f32 - page_idx.width * k) / 2.).round(), ((h as f32 - page_idx.height * k) / 2.).round());
         l.push_clip(x, y, page_idx.width * k, page_idx.height * k);
         painter.paint(&mut l, &page_idx.commands, k, x, y);
@@ -277,9 +288,11 @@ pub(super) enum Gesture {
     SizeAll { handle: u8, box0: [f32; 4], bbox: [f32; 4], from: (f32, f32) },
     /// Turning several shapes about the centre of the box around them.
     TurnAll { box0: [f32; 4], g: f32 },
+    /// Making what is chosen lean, by the middle of a side.
+    Slant { handle: u8, box0: [f32; 4], from: (f32, f32), s: presentation::edit::Slant },
 }
 /// Where each thing ended up in the last drawing.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct TextPos {
     pub panel: Rect,
     pub canvas: Rect,
@@ -296,6 +309,7 @@ pub struct SlidesView {
     hidden_items: Vec<bool>,
     read_sections: Vec<(usize, String)>,
     read_scale: ooxml::drawing_scale::Scale,
+    read_margins: [f32; 4],
     notes: Vec<presentation::Notes>,
     read_notes_page: presentation::NotesPage,
     read_comments: Vec<Arc<Vec<presentation::edit::Comment>>>,
@@ -339,6 +353,7 @@ impl SlidesView {
             hidden_items: p.hidden_items,
             read_sections: p.sections,
             read_scale: p.scale,
+            read_margins: p.margins,
             notes: p.notes,
             read_notes_page: p.notes_page,
             read_comments: p.comments,
@@ -369,7 +384,7 @@ impl SlidesView {
         }
     }
     pub fn fresh(e: Editor) -> SlidesView {
-        let mut v = Self::from_read(presentation::Presentation { scale: Default::default(), pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] });
+        let mut v = Self::from_read(presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] });
         v.editor = Some(e);
         v
     }
@@ -661,6 +676,14 @@ impl SlidesView {
         }
     }
     /// After any change in the editor.
+    /// All the slides, though they are the same.
+    pub(super) fn drawn_again(&mut self) {
+        self.sheet = None;
+        self.read_cells.clear();
+        self.finished.clear();
+        self.thumbnails.clear();
+        self.touched();
+    }
     fn touched(&mut self) {
         self.shown_notes = None;
         if self.notes_field.is_some() {
@@ -740,11 +763,13 @@ impl SlidesView {
 }
 
 /// A layout as it is shown: those of the presentations made here have a name in each language, and
-/// with several masters theirs goes before it. The file keeps its own.
+/// with several masters theirs goes before it. The file keeps its own. The names that others gave
+/// theirs stay as they are, and not only those that are no text of the interface.
 fn layout_name(n: &str) -> String {
+    let shown = |s: &str| if presentation::template::is_layout(s) { crate::lang::tr(s).to_string() } else { s.into() };
     match n.rsplit_once(" · ") {
-        Some((master, layout)) => format!("{master} · {}", crate::lang::tr(layout)),
-        None => crate::lang::tr(n).into(),
+        Some((master, layout)) => format!("{master} · {}", shown(layout)),
+        None => shown(n),
     }
 }
 
@@ -835,7 +860,9 @@ impl App {
         }
         let p = self.tabs.get_mut(self.current)?;
         let View::Slides(v) = &mut p.view else { return None };
+        v.note_place(true);
         let r = catch_unwind(AssertUnwindSafe(|| f(v, &mut self.fonts))).unwrap_or_else(|_| Err("no se ha podido hacer".into()));
+        v.note_place(false);
         v.touched();
         match r {
             Ok(x) => {
@@ -886,7 +913,7 @@ impl App {
         self.text_formats(vec![x]);
     }
     /// Several formats of the same letters, as one step to undo.
-    fn text_formats(&mut self, xs: Vec<TextFormat>) {
+    pub(super) fn text_formats(&mut self, xs: Vec<TextFormat>) {
         if xs.is_empty() {
             return;
         }
@@ -979,13 +1006,19 @@ impl App {
                 let cells = v.table_bodies(*id).into_iter().flatten();
                 data.extend(cells.filter_map(|b| v.tv_of(*id, b).map(|t| (*id, b, 0, t.paragraphs.len().saturating_sub(1), t.paragraphs.iter().map(|p| (p.level, p.bullet)).collect()))));
             }
+            let room: Vec<_> = data.iter().map(|(id, body, a, b, _)| v.tv_of(*id, *body).map_or(vec![], |t| paragraph::room_for_numbers(t, *a, *b))).collect();
             let e = v.editor.as_mut().ok_or("no se puede editar")?;
             let mut changed = vec![];
             e.at_once(|e| {
-                for (id, body, a, b, act) in &data {
+                for ((id, body, a, b, act), room) in data.iter().zip(&room) {
                     let mut c = *body;
-                    for f in x(act) {
+                    let all = x(act);
+                    let widen = all.iter().any(|f| matches!(f, ParaFormat::Number(..) | ParaFormat::Bullet(2))) && !all.iter().any(|f| matches!(f, ParaFormat::Indent { .. }));
+                    for f in all {
                         c = e.paragraphs(i, *id, c, *a, *b, f, act)?;
+                    }
+                    for (p, f) in room.iter().filter(|_| widen) {
+                        c = e.paragraphs(i, *id, c, *p, *p, f.clone(), &act[(p - a).min(act.len())..])?;
                     }
                     changed.push((*id, *body, c));
                 }
@@ -1011,7 +1044,7 @@ impl App {
     }
     fn new_slide_options(&mut self) -> Vec<bar::Choice> {
         let names = self.slides().and_then(|v| v.editor.as_ref()).map(|e| e.layouts()).unwrap_or_default();
-        let mut v: Vec<bar::Choice> = names.into_iter().take(40).enumerate().map(|(k, n)| op(layout_name(&n), "", Action::Impress(Op::New(k as u8)))).collect();
+        let mut v: Vec<bar::Choice> = names.into_iter().take(40).enumerate().map(|(k, n)| op(crate::lang::own(&layout_name(&n)), "", Action::Impress(Op::New(k as u8)))).collect();
         v.extend(deck::slide_menu());
         v
     }
@@ -1041,7 +1074,8 @@ impl App {
             return self.op_extra(x);
         }
         if o == Op::ExportPng {
-            return self.request_image(false);
+            self.open_image_dialog(false);
+            return None;
         }
         if self.extra_op(o) {
             return None;
@@ -1057,8 +1091,8 @@ impl App {
                 self.menu_op(o, v);
             }
             Op::InsertMenu => {
-                let mut v = vec![op("Cuadro de texto", "", place_shape::draw(place_shape::TEXT_BOX)), op("Imagen…", "", Action::Image), op("Audio o vídeo…", "", Action::Impress(Op::Extra(OpX::InsertMedia))), op("Tabla…", "", Action::TableMenu), super::dialog::new_chart(), op("Campo…", "", deck::deck(deck::DeckCmd::FieldMenu)), op("Encabezado y pie de página…", "", Action::Impress(Op::Master(OpP::Footer))), rule()];
-                v.splice(5..5, comments::menu());
+                let mut v = vec![op("Cuadro de texto", "", place_shape::draw(place_shape::TEXT_BOX)), op("Imagen…", "", Action::Image), op("Galería…", "", deck::deck(deck::DeckCmd::Gallery)), op("Audio o vídeo…", "", Action::Impress(Op::Extra(OpX::InsertMedia))), op("Tabla…", "", Action::TableMenu), super::dialog::new_chart(), op("Campo…", "", deck::deck(deck::DeckCmd::FieldMenu)), op("Encabezado y pie de página…", "", Action::Impress(Op::Master(OpP::Footer))), rule()];
+                v.splice(6..6, comments::menu());
                 v.insert(2, op("Código QR…", "", Action::Shared(super::shared::Cmd::Qr)));
                 v.insert(1, op("Fontwork…", "", Action::Shared(super::shared::Cmd::Fontwork)));
                 v.insert(2, op("Diagrama…", "", Action::Shared(super::shared::Cmd::Diagram)));
@@ -1078,11 +1112,14 @@ impl App {
                     op("Delante de un objeto…", "", obj(OpO::Beside(true))),
                     op("Detrás de un objeto…", "", obj(OpO::Beside(false))),
                     op("Invertir el orden", "", Action::Impress(Op::Drawing(OpD::Tool(stroke::draw_cmds::DrawCmd::Reverse)))),
+                    op("Panel de propiedades", "Ctrl+F5", object_pane::object(object_pane::ObjectCmd::Properties)),
                     op("Panel de objetos", "Alt+F10", object_pane::object(object_pane::ObjectCmd::Pane)),
                     rule(),
                     op("Posición, tamaño y efectos…", "F4", obj(OpO::Format(objects::PLACE))),
                     op("Recortar imagen", "", obj(OpO::Crop)),
                     op("Copiar formato", "", Action::Letters(letters::Op::Brush)),
+                    op("Estilo de objeto…", "", object_pane::object(object_pane::ObjectCmd::Style)),
+                    op("Guardar como estilo…", "", object_pane::object(object_pane::ObjectCmd::NewStyle)),
                     op("Duplicar…", "Mayús+F3", obj(OpO::DuplicateDialog)),
                     op("Acción al hacer clic…", "", obj(OpO::ClickAction)),
                     rule(),
@@ -1095,12 +1132,14 @@ impl App {
                     op("Girar 90° a la izquierda", "", Action::Impress(Op::Rotate(-90))),
                     op("Voltear horizontalmente", "", Action::Impress(Op::Drawing(OpD::Flip(true)))),
                     op("Voltear verticalmente", "", Action::Impress(Op::Drawing(OpD::Flip(false)))),
+                    op("Inclinar…", "", curve_edit::curve(curve_edit::CurveCmd::Slant)),
                     op("Alinear y distribuir…", "", Action::Impress(Op::Drawing(OpD::AlignMenu))),
                     op("Curvas y puntos…", "", curve_edit::curve(curve_edit::CurveCmd::Menu)),
                     op("Cambiar la forma…", "", object_pane::object(object_pane::ObjectCmd::ChangeShape)),
                     op("Unir los textos en un cuadro", "", object_pane::object(object_pane::ObjectCmd::JoinTexts)),
                     op("Convertir en imagen", "", object_pane::object(object_pane::ObjectCmd::ToPicture)),
                     op("Convertir en diagrama…", "", Action::Shared(super::shared::Cmd::ToDiagram)),
+                    super::shared::usual::entry(),
                     rule(),
                     op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes)),
                 ];
@@ -1108,7 +1147,7 @@ impl App {
                 let can = |a: Option<Action>| match a {
                     Some(Action::Impress(Op::Group)) => n > 1,
                     Some(Action::Impress(Op::Ungroup)) => groups,
-                    Some(Action::Shared(super::shared::Cmd::ToDiagram)) => n == 1 && !groups,
+                    Some(Action::Shared(super::shared::Cmd::ToDiagram | super::shared::Cmd::UsualShape)) => n == 1 && !groups,
                     Some(a) if a == obj(OpO::EnterGroup) => groups,
                     Some(a) if a == obj(OpO::LeaveGroup) => within,
                     Some(a) if a == curve_edit::curve(curve_edit::CurveCmd::Menu) => true,
@@ -1118,8 +1157,9 @@ impl App {
                 self.menu_op(o, v);
             }
             Op::OutlineMenu => {
-                let v = OUTLINE_COLORS.iter().map(|(n, c)| op(*n, "", Action::Impress(Op::Outline(*c)))).chain([rule(), op("Línea…", "", Action::Impress(Op::Drawing(OpD::Tool(stroke::DrawCmd::LineDialog))))]).collect();
-                self.menu_op(o, v);
+                let a = Action::Impress(o);
+                let at = self.areas.iter().find(|z| z.1 == a).map_or([self.menu_pos.0, self.menu_pos.1, 120., 0.], |z| z.0);
+                self.open_picker(picker::Kind::Color(true), picker::Target::Outline, at, "");
             }
             Op::TransitionMenu => {
                 let current = self.slides().map(|v| {
@@ -1220,7 +1260,7 @@ impl App {
             Op::Transition(k) => {
                 self.with_slides(|v, _| {
                     let kind = kind_of(k);
-                    v.editor.as_mut().ok_or("no se puede editar")?.set_transition(v.current, Transition { kind, dir: kind.directions().first().map_or(Direction::Left, |d| d.0), ms: 700 })
+                    v.editor.as_mut().ok_or("no se puede editar")?.set_transition(v.current, Transition { kind, dir: kind.directions().first().map_or(Direction::Left, |d| d.0), ms: transition_options::length(kind) })
                 });
             }
             Op::TransitionAll => {
@@ -1236,6 +1276,9 @@ impl App {
     }
     /// Common commands (format, copy, undo…) in a presentation.
     pub(super) fn slides_cmd(&mut self, a: Action) -> Option<WindowCommand> {
+        if let Some(r) = self.outline_cmd(a) {
+            return r;
+        }
         let notes = self.slides().is_some_and(|v| v.notes_field.is_some());
         if notes {
             if self.format_notes(a) {
@@ -1248,6 +1291,7 @@ impl App {
                     let s = c.selected().to_string();
                     if a == Action::Cut {
                         c.insert("");
+                        v.sync_notes();
                     }
                     return (!s.is_empty()).then_some(WindowCommand::Copy(s));
                 }
@@ -1426,10 +1470,14 @@ impl App {
         self.copied_text.as_ref().is_some_and(|c| clean(&c.text) == clean(s))
     }
     pub(super) fn paste_slides(&mut self, s: &str, plain: bool) {
+        if self.in_outline() {
+            return self.outline_paste(s);
+        }
         let s = s.replace("\r\n", "\n");
         let Some(v) = self.slides() else { return };
         if let Some(c) = &mut v.notes_field {
             c.insert(&s);
+            v.sync_notes();
             return;
         }
         // What goes to the system clipboard also serves to recognise it when pasting.
@@ -1437,12 +1485,16 @@ impl App {
         if own.is_none() && self.paste_over_cells(&s) {
             return;
         }
+        let keep = self.keeps_look();
+        if own.is_some() {
+            self.pasting.took = Some(super::paste_look::Took::Themed);
+        }
         let Some(v) = self.slides() else { return };
         if v.text.is_some() {
             if let Some(c) = own {
                 self.in_text(|e, i, t| {
                     let (a, b) = t.range();
-                    e.paste_text(i, t.shape, t.body, a, b, &c)
+                    e.paste_text(i, t.shape, t.body, a, b, &c, keep)
                 });
                 return;
             }
@@ -1466,7 +1518,7 @@ impl App {
                 self.impress_op(Op::TextBox);
                 let s2 = s.clone();
                 self.in_text(|e, i, t| match &own {
-                    Some(c) => e.paste_text(i, t.shape, t.body, t.cur, t.cur, c),
+                    Some(c) => e.paste_text(i, t.shape, t.body, t.cur, t.cur, c, keep),
                     None => e.write(i, t.shape, t.body, t.cur, t.cur, &s2, &[]),
                 });
             }
@@ -1476,10 +1528,17 @@ impl App {
     pub(super) fn slides_image(&mut self, id: u64, path: PathBuf) {
         let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
         self.choose(i);
-        if self.change_picture_from(&path) || self.picture_fill_from(&path) || self.background_image_from(&path) || self.import_svg(&path) {
+        if self.change_picture_from(&path) || self.picture_fill_from(&path) || self.background_image_from(&path) {
             return;
         }
-        match super::pictures::plain_image(&path) {
+        self.insert_picture_file(&path, None);
+    }
+    /// The picture of a file, or the shapes of an SVG: loose, or as one with a name.
+    fn insert_picture_file(&mut self, path: &Path, whole: Option<String>) {
+        if stroke::draw_svg::is_svg(path) {
+            return self.put_svg(stroke::draw_svg::read(path), None, whole);
+        }
+        match super::pictures::plain_image(path) {
             Ok((b, w, h, ext)) => {
                 self.with_slides(|v, f| v.insert_object(f, placing::Fit::pixels(w, h), |e, i, _| e.insert_image(i, b, ext, w, h)));
             }
@@ -1506,6 +1565,7 @@ impl App {
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
         v.ensure(f);
         let s = v.position;
+        let master = v.in_master();
         let mut o = vec![];
         if inside(s.panel, x, y) {
             if let Some(of) = Self::section_options(v, x, y) {
@@ -1540,6 +1600,9 @@ impl App {
                         o.push(rule());
                     }
                     o.extend(App::shape_entries(writing));
+                    if writing {
+                        o.push(op("Sinónimos…", "Ctrl+F7", Action::WriterLayout(super::writer_layout::Am::Thesaurus)));
+                    }
                     o.extend(self.shape_options(id));
                     if multiline {
                         o.push(op("Agrupar", "", Action::Impress(Op::Group)));
@@ -1553,7 +1616,7 @@ impl App {
                     v.sel.clear();
                     o.extend(group_edit::menu(v));
                     let [background, grid] = App::background_entries();
-                    o.extend([op("Pegar", "Ctrl+V", Action::Paste), op("Seleccionar todo", "Ctrl+A", Action::All), rule(), op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Diseño…", "", Action::Impress(Op::LayoutMenu)), background, op("Propiedades de la diapositiva…", "", deck::deck(deck::DeckCmd::Properties)), grid, op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Exportar como imagen PNG…", "", Action::Impress(Op::ExportPng)), rule(), op("Presentar desde el principio", "F5", Action::Present), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
+                    o.extend([op("Pegar", "Ctrl+V", Action::Paste), op("Seleccionar todo", "Ctrl+A", Action::All), rule(), op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Diseño…", "", Action::Impress(Op::LayoutMenu)), background, op("Propiedades de la diapositiva…", "", deck::deck(deck::DeckCmd::Properties)), grid, op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Exportar diapositiva como imagen…", "", Action::Impress(Op::ExportPng)), rule(), op("Presentar desde el principio", "F5", Action::Present), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
                 }
             }
         }
@@ -1564,6 +1627,9 @@ impl App {
             o.splice(0..0, self.diagram_choice());
             o.splice(0..0, self.object_choices());
             o.extend(self.slide_link_menu());
+            if master {
+                o = App::for_master(o);
+            }
             self.menu_pos = (x, y);
             self.open_menu(x, y, o);
         }
@@ -1585,6 +1651,8 @@ impl App {
         let k = paint::notes_byte_at(v, n, x, y, f);
         let mut c = TextField::new(&s);
         c.set(k, false);
+        // What is typed from here is told from what was typed in other notes.
+        v.extra.notes_seen = (c.clone(), None);
         v.notes_field = Some(c);
     }
 }

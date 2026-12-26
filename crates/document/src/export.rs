@@ -1,4 +1,5 @@
 //! Simple outputs of the document: plain text and HTML. Changes are shown as accepted.
+use crate::ruby::Ruby;
 use crate::carried::{self, Lost, Piece};
 use crate::*;
 
@@ -190,6 +191,7 @@ impl Whole<'_> {
 fn paragraph_html(p: &Paragraph, w: &mut Whole, after: &mut String) -> String {
     let mut o = String::new();
     let mut link: Option<&str> = None;
+    let (mut ruby, mut ends) = (None, String::new());
     for t in p.chunks.iter().filter(|t| !deleted(t)) {
         let x = match &t.content {
             RunContent::Text(x) => escape(x),
@@ -211,7 +213,13 @@ fn paragraph_html(p: &Paragraph, w: &mut Whole, after: &mut String) -> String {
             RunContent::Object(o) => w.object(o, after),
             _ => continue,
         };
-        let e = t.prop.link.as_deref().filter(|d| is_safe_link(d));
+        let mut e = t.prop.link.as_deref().filter(|d| is_safe_link(d));
+        let goes_on = Ruby::same(ruby, t.prop.ruby.as_ref());
+        if !goes_on {
+            o.push_str(&std::mem::take(&mut ends));
+        } else if ruby.is_some() {
+            e = link;
+        }
         if e != link {
             if link.is_some() {
                 o.push_str("</a>");
@@ -221,10 +229,16 @@ fn paragraph_html(p: &Paragraph, w: &mut Whole, after: &mut String) -> String {
             }
             link = e;
         }
+        if let Some(r) = t.prop.ruby.as_ref().filter(|_| !goes_on) {
+            let (begin, end) = r.html(t.prop.size);
+            o.push_str(&begin);
+            ends = end;
+        }
+        ruby = t.prop.ruby.as_ref();
         let note = matches!(t.content, RunContent::Note(_));
         let mut opener = String::new();
         let mut closes = String::new();
-        for (on, style) in [(t.prop.overline.is_some(), "text-decoration:overline"), (t.prop.caps, "text-transform:uppercase"), (t.prop.small_caps, "font-variant:small-caps")] {
+        for (on, style) in [(t.prop.overline.is_some(), "text-decoration:overline"), (t.prop.caps, "text-transform:uppercase"), (t.prop.small_caps, "font-variant:small-caps"), (t.prop.fx.emphasis != crate::Emphasis::None, t.prop.fx.emphasis.css())] {
             if on {
                 opener.push_str(&format!("<span style=\"{style}\">"));
                 closes.push_str("</span>");
@@ -252,6 +266,7 @@ fn paragraph_html(p: &Paragraph, w: &mut Whole, after: &mut String) -> String {
         o.push_str(&x);
         o.push_str(&closes);
     }
+    o.push_str(&ends);
     if link.is_some() {
         o.push_str("</a>");
     }
@@ -274,13 +289,22 @@ fn own_look(c: &crate::PropC, usual: &crate::PropC, link: bool) -> String {
     }
     o
 }
-fn align(p: &Paragraph) -> &'static str {
-    match p.prop.align {
-        Align::Center => " style=\"text-align:center\"",
-        Align::Right => " style=\"text-align:right\"",
-        Align::Justified => " style=\"text-align:justify\"",
-        Align::Left => "",
+/// How a paragraph is aligned and what is behind it.
+fn align(p: &Paragraph) -> String {
+    let mut o = match p.prop.align {
+        Align::Center => "text-align:center".to_string(),
+        Align::Right => "text-align:right".into(),
+        Align::Justified | Align::JustifiedAll | Align::JustifiedCenter => "text-align:justify".into(),
+        Align::Left => String::new(),
+    };
+    if let Some(c) = p.prop.background {
+        let next = if o.is_empty() { "" } else { ";" };
+        o += &format!("{next}background-color:#{:06X}", c & 0xFF_FFFF);
+        if let Some(g) = &p.prop.gradient {
+            o += &format!(";background-image:{}", g.css());
+        }
     }
+    if o.is_empty() { o } else { format!(" style=\"{o}\"") }
 }
 /// Levels of a list inside of another in HTML.
 const LIST_LEVELS: usize = 9;
@@ -340,7 +364,7 @@ fn blocks_html(v: &[Block], w: &mut Whole, o: &mut String) {
                 let alone = x.is_empty() && !after.is_empty();
                 let x = if x.is_empty() { "<br>".into() } else { x };
                 if let Some(((_, level), m)) = item {
-                    lists.item(m, level, align(p), o);
+                    lists.item(m, level, &align(p), o);
                     o.push_str(&x);
                     if !after.is_empty() {
                         o.push('\n');
@@ -376,7 +400,8 @@ fn table_html(t: &Table, w: &mut Whole, o: &mut String) {
         Some(s)
     }).collect()).collect();
     let continues = |r: usize, col: usize| rows.get(r).and_then(|f| starts[r].iter().position(|s| *s == col).map(|i| f.cells[i].union == UnionV::Continue)).unwrap_or(false);
-    o.push_str("<table border=\"1\" cellspacing=\"0\" cellpadding=\"4\" style=\"border-collapse:collapse\">\n");
+    let place = t.float.as_ref().map_or(String::new(), |f| format!(";{}", f.css(t.grid.iter().sum())));
+    o.push_str(&format!("<table border=\"1\" cellspacing=\"0\" cellpadding=\"4\" style=\"border-collapse:collapse{place}\">\n"));
     for (r, f) in rows.iter().enumerate() {
         o.push_str("<tr>");
         for (i, c) in f.cells.iter().enumerate() {

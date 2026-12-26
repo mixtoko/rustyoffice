@@ -80,7 +80,7 @@ impl App {
     /// The same picture with other pixels, where it was.
     pub(super) fn put_points(&mut self, p: &Points, b: Vec<u8>, ext: &'static str) {
         match p.place {
-            Place::Word(id) => self.edit_word(|e, s| e.change_image(s, id, b, ext, false)),
+            Place::Word(id) => self.edit_word(|e, s| super::super::writer_layout::outline_wrap::repainted(e, s, id, |e, s| e.change_image(s, id, b, ext, false))),
             Place::Slide(i, id) => {
                 self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.recolor_image(i, id, b, ext));
             }

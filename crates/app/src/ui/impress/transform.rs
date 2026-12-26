@@ -6,7 +6,7 @@ use super::stroke::Herr;
 use render::Dash;
 
 /// The box around several boxes.
-fn around(v: impl Iterator<Item = [f32; 4]>) -> Option<[f32; 4]> {
+pub(super) fn around(v: impl Iterator<Item = [f32; 4]>) -> Option<[f32; 4]> {
     v.map(|c| [c[0], c[1], c[0] + c[2], c[1] + c[3]]).reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]).map(|c| [c[0], c[1], c[2] - c[0], c[3] - c[1]])
 }
 /// The box a turned shape takes up.
@@ -76,6 +76,11 @@ impl SlidesView {
         let k = self.box_handles(box0).iter().position(|p| (p.0 - x).abs() <= 6. && (p.1 - y).abs() <= 6.)?;
         if k == 8 {
             return self.all_turn().then_some(Gesture::TurnAll { box0, g: 0. });
+        }
+        if self.extra.mods.ctrl {
+            if let Some(g) = self.slant_grip(k as u8, x, y) {
+                return Some(g);
+            }
         }
         Some(Gesture::SizeAll { handle: k as u8, box0, bbox: box0, from: self.to_slide(x, y) })
     }
@@ -179,7 +184,7 @@ impl App {
         let (x, y) = self.mouse;
         let Some(v) = self.slides() else { return };
         v.extra.mods = m;
-        if matches!(v.gesture, Gesture::Size { .. } | Gesture::SizeAll { .. } | Gesture::TurnAll { .. } | Gesture::Create { .. } | Gesture::Move { .. } | Gesture::Endpoint { .. }) {
+        if matches!(v.gesture, Gesture::Size { .. } | Gesture::SizeAll { .. } | Gesture::TurnAll { .. } | Gesture::Create { .. } | Gesture::Move { .. } | Gesture::Endpoint { .. } | Gesture::Slant { .. }) {
             self.slides_drag(x, y);
         }
     }

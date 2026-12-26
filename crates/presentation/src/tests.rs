@@ -167,6 +167,17 @@ fn a_free_form_of_four_points_is_not_its_box() {
     assert_eq!(red.unwrap()[0], (140., 100.));
 }
 
+/// Each run is in the language it says, or in that of the style of its paragraph.
+#[test]
+fn the_language_of_each_run() {
+    let run = |a: &str, t: &str| format!("<a:r><a:rPr {a}/><a:t>{t}</a:t></a:r>");
+    let runs = run("lang='en-GB'", "one ") + &run("", "dos ") + &run("lang='en-GB' noProof='1'", "x1 ") + "<a:r><a:t>tres</a:t></a:r>";
+    let p = make(&format!("<p:sp><p:nvSpPr><p:cNvPr id='2' name='x'/><p:cNvSpPr txBox='1'/><p:nvPr/></p:nvSpPr><p:spPr>{}<a:prstGeom prst='rect'/></p:spPr><p:txBody><a:bodyPr/><a:lstStyle><a:lvl1pPr><a:defRPr lang='fr-FR'/></a:lvl1pPr></a:lstStyle><a:p>{runs}</a:p></p:txBody></p:sp>", xf("")), "");
+    let v: Vec<_> = p.pages[0].texts.iter().map(|t| (t.shape.text.trim().to_string(), t.source.lang)).filter(|t| !t.0.is_empty()).collect();
+    let n = document::lang::number;
+    let all: Vec<u16> = v.iter().map(|x| x.1).collect();
+    assert_eq!(all, [n("en-GB"), n("fr-FR"), document::lang::NO_PROOFING, n("fr-FR")], "{v:?}");
+}
 /// The text of a field was not written there: it is not spell checked.
 #[test]
 fn fields_are_not_spell_checked() {

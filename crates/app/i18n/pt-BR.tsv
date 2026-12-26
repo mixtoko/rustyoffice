@@ -99,7 +99,6 @@ Insertar hipervínculo…	Inserir hiperlink…
 La hoja está protegida	A planilha está protegida
 Quitar el hipervínculo	Remover hiperlink
 Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Enter começa outra linha e Ctrl+Enter aceita. Sem texto, é excluído.
-Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Um site (https://…), um e-mail (ana@…) ou um local da planilha (#Planilha2!A1).
 3 flechas grises	3 setas cinza
 4 flechas grises	4 setas cinza
 5 flechas grises	5 setas cinza
@@ -294,7 +293,12 @@ Pon el cursor en una tabla con títulos y datos, o elígela entera	Coloque o cur
 Buscar objetivo…	Atingir meta…
 Opciones al guardar como CSV…	Opções ao salvar como CSV…
 Quitar la tabla dinámica	Excluir tabela dinâmica
-Arrastra los campos a las cajas, o elige uno y pulsa 1 a 4. Pulsa un campo de una caja para elegir sus elementos.	Arraste os campos para as caixas, ou selecione um e pressione 1 a 4. Clique em um campo de uma caixa para escolher seus itens.
+Añadir a Filas	Adicionar às linhas
+Añadir a Columnas	Adicionar às colunas
+Añadir a Valores	Adicionar aos valores
+Añadir a Filtros	Adicionar aos filtros
+Quitar de la tabla	Remover da tabela
+Haz doble clic en un campo para ponerlo o quitarlo, arrástralo a una caja, o elígelo y pulsa el número de la caja. Pulsa un campo de una caja para elegir sus elementos.	Clique duas vezes em um campo para adicioná-lo ou removê-lo, arraste-o para uma caixa, ou selecione-o e pressione o número da caixa. Clique em um campo de uma caixa para escolher seus itens.
 Escribe la celda donde va la tabla, como H1	Digite a célula onde fica a tabela, como H1
 Hoja nueva	Nova planilha
 Pon el cursor en una tabla dinámica	Coloque o cursor em uma tabela dinâmica
@@ -544,6 +548,25 @@ No hay memoria para comprobar la contraseña	Não há memória para verificar a 
 la contraseña para modificar	a senha para modificar
 Contraseña para modificar	Senha para modificar
 Guardado sin protección contra cambios	Salvo sem proteção contra alterações
+Todos los cambios quedan registrados, y no se pueden aceptar ni rechazar.	Todas as alterações são registradas e não podem ser aceitas nem rejeitadas.
+Solo se pueden rellenar los campos de formulario.	Só é possível preencher os campos de formulário.
+Solo se pueden poner comentarios.	Só é possível inserir comentários.
+Solo rellenar formularios	Somente preencher formulários
+Solo cambios registrados	Somente alterações registradas
+Sin contraseña, cualquiera puede quitar la protección. No cifra el texto.	Sem senha, qualquer pessoa pode remover a proteção. Não criptografa o texto.
+Se permite	Permitido
+Quitar la protección del documento	Remover proteção do documento
+Quitar la protección	Remover proteção
+Protección quitada. Falta guardar el documento	Proteção removida. Falta salvar o documento
+No tiene contraseña.	Não tem senha.
+Es de solo lectura.	É somente leitura.
+Documento protegido. Falta guardarlo	Documento protegido. Falta salvá-lo
+El documento está protegido: todos los cambios quedan registrados	O documento está protegido: todas as alterações são registradas
+Documento protegido: todos los cambios quedan registrados. Se quita en Herramientas > Proteger el documento	Documento protegido: todas as alterações são registradas. Remova em Ferramentas > Proteger documento
+Documento protegido: solo se pueden poner comentarios. Se quita en Herramientas > Proteger el documento	Documento protegido: só é possível inserir comentários. Remova em Ferramentas > Proteger documento
+Documento protegido, solo de lectura. Se quita en Herramientas > Proteger el documento	Documento protegido, somente leitura. Remova em Ferramentas > Proteger documento
+Proteger el documento	Proteger documento
+Proteger el documento…	Proteger documento…
 Recomendar abrirlo en solo lectura	Recomendar abrir como somente leitura
 Sin ella se abre en solo lectura. No cifra el archivo.	Sem ela, o arquivo é aberto como somente leitura. Não criptografa o arquivo.
 La copia de recuperación está cifrada con la contraseña del documento.	A cópia de recuperação está criptografada com a senha do documento.
@@ -711,7 +734,6 @@ El estilo que tiene es de otro programa: se conserva si no eliges uno	O estilo a
 Quitar los colores y bordes propios de las celdas	Remover as cores e as bordas próprias das células
 Se aplica a la celda en la que escribes	Aplica-se à célula em que você está digitando
 Separar las celdas combinadas	Separar as células mescladas
-Los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	Os comentários deste slide são conversas do PowerPoint: aqui só podem ser lidos
 ese comentario ya no está	esse comentário não existe mais
 la imagen ya no está	a imagem não existe mais
 Abajo (cm)	Embaixo (cm)
@@ -932,8 +954,8 @@ Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como d
 Un PDF con contraseña no se puede firmar todavía	Um PDF com senha ainda não pode ser assinado
 Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros programas sí:	O arquivo PDF é assinado como está, com elementos que aqui não aparecem e em outros programas sim:
 1 celda no cumple su validación: está seleccionada	1 célula não atende à sua validação: está selecionada
-Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Algo não veio com as planilhas: gráficos, imagens, tabelas ou fórmulas que usam outras planilhas dessa pasta (vem o resultado)
-Con sus fórmulas y formatos, detrás de la hoja actual.	Com suas fórmulas e formatos, depois da planilha atual.
+Las tablas y lo que usa otras hojas de ese libro no han venido (de las fórmulas, su resultado)	As tabelas e o que usa outras planilhas dessa pasta não vieram (das fórmulas, o resultado)
+Con todo lo que tienen, detrás de la hoja actual.	Com tudo o que têm, depois da planilha atual.
 Desordenar las filas	Embaralhar as linhas
 Destacar valores	Realçar valores
 Eliminar todos los comentarios	Excluir todos os comentários
@@ -1168,7 +1190,6 @@ Si se cierra ahora, se queda sin firmar.	Se fechar agora, não será assinado.
 Se cerrará cuando esté terminado	Fechará quando estiver concluído
 Se cerrará cuando esté firmado	Fechará quando estiver assinado
 Al pasar de diapositiva	Ao mudar de slide
-Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Os vídeos abrem no reprodutor do sistema, que decide quando parar e se repete.
 Solo, al llegar a la diapositiva	Sozinho, ao chegar ao slide
 Tras varias diapositivas	Após vários slides
 escribe cuántas diapositivas, con esta	escreva quantos slides, incluindo este
@@ -1589,8 +1610,6 @@ Escala a lo ancho (%)	Escala da largura (%)
 Tamaño original	Tamanho original
 Formato de los nuevos	Formato dos novos
 Copia de seguridad (.bak) al guardar	Cópia de segurança (.bak) ao salvar
-Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
-OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
 El título del documento en la ventana	O título do documento na janela
 Notas del orador como notas del PDF	Anotações do orador como notas do PDF
 Ocultar el menú del visor	Ocultar o menu do visualizador
@@ -1771,3 +1790,453 @@ Escribe el código del campo	Digite o código do campo
 Este campo solo se puede ver: {}	Este campo só pode ser visto: {}
 Pon el cursor en un campo: una fecha, un número de página, una referencia…	Coloque o cursor em um campo: uma data, um número de página, uma referência…
 Entrada sin número	Item sem número
+Vistas personalizadas…	Exibições personalizadas…
+Vistas personalizadas	Exibições personalizadas
+Una vista guarda en el archivo cómo se ve el libro ahora: el zoom, el sitio, lo inmovilizado y la hoja abierta.	Uma exibição guarda no arquivo a aparência atual da pasta de trabalho: o zoom, a posição, o que está congelado e a planilha aberta.
+Guardar la vista	Salvar a exibição
+Las hojas protegidas se quedan como estaban	As planilhas protegidas ficam como estavam
+Vista de lectura	Modo de leitura
+Se está leyendo: para cambiar el documento, sal de la vista de lectura	Está no modo de leitura: para alterar o documento, saia dele
+Ancho (píxeles)	Largura (pixels)
+Fotogramas por segundo	Quadros por segundo
+Segundos por diapositiva y por clic	Segundos por slide e por clique
+Una imagen de cada diapositiva y otra después de cada clic que la cambia.	Uma imagem de cada slide e outra depois de cada clique que o altera.
+En una ventana, sin ocupar toda la pantalla	Em uma janela, sem ocupar toda a tela
+Las diapositivas son las mismas; solo cambia el diseño de los patrones	Os slides são os mesmos; só muda o design dos mestres
+También cambia el diseño de los patrones.	Também muda o design dos mestres.
+diseño	layout
+esa presentación no tiene diapositivas	essa apresentação não tem slides
+objetos o aspecto	objetos ou aparência
+{}. Diferencias: {}. Diapositivas iguales: {}	{}. Diferenças: {}. Slides iguais: {}
+Exportando la diapositiva {} de {}…	Exportando o slide {} de {}…
+En una ventana	Em uma janela
+la presentación es demasiado larga para un GIF: elige menos diapositivas o un tamaño menor	a apresentação é longa demais para um GIF: escolha menos slides ou um tamanho menor
+En una ventana (F11)	Em uma janela (F11)
+Pantalla completa (F11)	Tela cheia (F11)
+Si los reemplazas, se pierde lo que tienen.	Se você os substituir, o conteúdo deles será perdido.
+Ya hay un archivo con uno de esos nombres junto a {}. ¿Reemplazarlo?	Já existe um arquivo com um desses nomes ao lado de {}. Substituí-lo?
+Ya hay {} archivos con esos nombres junto a {}. ¿Reemplazarlos?	Já existem {} arquivos com esses nomes ao lado de {}. Substituí-los?
+Diseño de la tabla dinámica…	Design da tabela dinâmica…
+Diseño de la tabla dinámica	Design da tabela dinâmica
+Compacta	Compacta
+De esquema	Estrutura de tópicos
+Tabular	Tabular
+Sin subtotales	Sem subtotais
+Debajo del detalle	Abaixo dos detalhes
+Encima del detalle	Acima dos detalhes
+Encabezados de fila	Cabeçalhos de linha
+Encabezados de columna	Cabeçalhos de coluna
+Esta tabla dinámica no se puede rehacer aquí: solo se cambia su estilo.	Esta tabela dinâmica não pode ser refeita aqui: só o estilo é alterado.
+Línea en blanco después de cada elemento	Linha em branco após cada item
+Repetir las etiquetas en cada fila	Repetir os rótulos em cada linha
+Todos los campos	Todos os campos
+Gráficos recomendados…	Gráficos recomendados…
+Gráficos recomendados	Gráficos recomendados
+Columnas apiladas	Colunas empilhadas
+Columnas y líneas, con dos ejes	Colunas e linhas, com dois eixos
+{} y 1 carácter elegidos, de {}	{} e 1 caractere selecionados, de {}
+Está aquí	Está aqui
+Ajuste del texto	Disposição do texto
+Alrededor	Ao redor
+Posición en la página	Posição na página
+Permitir superposición con otras tablas	Permitir sobreposição com outras tabelas
+En esa página no empieza ningún párrafo del que pueda colgar la tabla	Nenhum parágrafo em que a tabela possa ser ancorada começa nessa página
+{} por {}	{} por {}
+{} por {} y {}	{} por {} e {}
+Transformación	Transformar
+Qué se mueve	O que se move
+# Ribbon
+cinta::Inicio	Página Inicial
+cinta::Diseño	Design
+cinta::Disposición	Layout
+cinta::Girar	Girar
+Correspondencia	Correspondências
+Disposición de página	Layout da Página
+Nueva diapositiva	Novo slide
+Ordenar y filtrar	Classificar e filtrar
+Presentación con diapositivas	Apresentação de slides
+Cinta de opciones	Faixa de Opções
+Contraer la cinta	Recolher a faixa de opções
+Mostrar siempre la cinta	Mostrar sempre a faixa de opções
+cinta::Diapositiva	Slide
+cinta::Índice	Índice remissivo
+Acerca de…	Sobre…
+Al guardar como CSV…	Ao salvar como CSV…
+Autocorrección	Autocorreção
+Bordes de página…	Bordas da página…
+Cambiar de ventana	Alternar janelas
+Clasificador	Classificação
+Configurar la segmentación	Configurações da segmentação
+Controles	Controles
+De un archivo…	De um arquivo…
+Disposición de tabla	Layout da Tabela
+Encabezados	Títulos
+Escala de tiempo	Linha do tempo
+Fondo de página	Plano de fundo da página
+Girar la página de la selección	Girar a página da seleção
+Impresión de la hoja	Impressão da planilha
+Inmovilizar	Congelar
+Marcador y referencia	Indicador e referência
+Multimedia	Mídia
+Ocultar diapositiva	Ocultar slide
+Opciones de la hoja	Opções da planilha
+Patrones	Mestres
+Proteger hoja	Proteger planilha
+Proteger libro	Proteger pasta
+Revisión	Revisão de texto
+Seguimiento	Controle
+Transición a esta diapositiva	Transição para este slide
+Vistas	Modos de exibição
+Vistas de patrón	Modos mestres
+Vistas de presentación	Modos de apresentação
+Vistas del libro	Modos da pasta
+Vínculos	Links
+Diapositivas traídas de {}: {}	Slides trazidos de {}: {}
+Ese archivo no tiene un esquema: cada Título 1 es una diapositiva, o en un archivo de texto, cada línea sin sangría	Esse arquivo não tem um esquema: cada Título 1 é um slide ou, em um arquivo de texto, cada linha sem recuo
+El esquema es solo texto: el formato se cambia en la vista Normal	O esquema é só texto: a formatação é alterada na exibição Normal
+una presentación admite hasta {} diapositivas desde un esquema	uma apresentação aceita até {} slides a partir de um esquema
+Número de formas intermedias	Número de formas intermediárias
+También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Também com o mouse: arraste com Ctrl a alça do meio de um lado
+Móvil	Celular
+Portátil	Notebook
+Ese archivo ya no está	Esse arquivo não está mais lá
+forma::Combinar	Combinar sem a sobreposição
+Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.	Vê-se o plano de fundo do mestre, se houver. Escolha um preenchimento na lista para pôr um próprio.
+Ej.: {}	Ex.: {}
+Ir a «{}»	Ir para “{}”
+1 tabla actualizada	1 tabela atualizada
+{} tablas actualizadas	{} tabelas atualizadas
+Actualizar los datos traídos	Atualizar os dados importados
+Actualizar todo	Atualizar tudo
+Después se preguntará por {} más.	Depois será perguntado sobre mais {}.
+El archivo es muy grande: solo se ha traído una parte	O arquivo é muito grande: só uma parte foi importada
+El archivo es muy grande: solo se ve una parte.	O arquivo é muito grande: só uma parte é mostrada.
+En la celda {}	Na célula {}
+En una hoja nueva	Em uma nova planilha
+Este libro va a leer estos archivos:	Esta pasta de trabalho vai ler estes arquivos:
+Guardar en el libro la ruta del archivo, para poder actualizar los datos	Salvar na pasta de trabalho o caminho do arquivo, para poder atualizar os dados
+Leer y actualizar	Ler e atualizar
+Los datos están en la hoja, pero no se podrán actualizar: el archivo está en otro equipo de la red	Os dados estão na planilha, mas não poderão ser atualizados: o arquivo está em outro computador da rede
+Los datos externos de este libro son de un tipo que RustyCalc no sabe actualizar: se conservan como están	Os dados externos desta pasta de trabalho são de um tipo que o RustyCalc não sabe atualizar: são mantidos como estão
+Los datos que se traen no caben sin escribir encima de otros.	Os dados importados não cabem sem escrever por cima de outros.
+Los datos traídos a {} ocupan ahora más, y al lado hay otras celdas escritas.	Os dados importados para {} agora ocupam mais espaço, e ao lado há outras células preenchidas.
+No es un archivo HTML ni XML	Não é um arquivo HTML nem XML
+No hay datos traídos de un archivo HTML o XML	Não há dados importados de um arquivo HTML ou XML
+Páginas web y XML	Páginas web e XML
+Traer	Importar
+Traer datos de {}	Importar dados de {}
+Traer datos de HTML o XML	Importar dados de HTML ou XML
+Traer datos de HTML o XML…	Importar dados de HTML ou XML…
+Ya se está leyendo otro archivo	Outro arquivo já está sendo lido
+{}: {} filas y {} columnas	{}: {} linhas e {} colunas
+¿Sobrescribir las celdas que hay al lado?	Substituir as células que estão ao lado?
+¿Sobrescribir las celdas que ya están escritas?	Substituir as células que já estão preenchidas?
+Se tarda demasiado en leer todos los archivos	Ler todos os arquivos demora demais
+La ruta es demasiado larga para enseñarla entera	O caminho é longo demais para ser mostrado inteiro
+Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Os comandos podem ficar em menus ou em uma faixa com guias e botões.
+Se cambia cuando quieras en el menú Ver.	Mude quando quiser no menu Exibir.
+Usar la cinta	Usar a faixa
+¿Cambiar también los atajos de teclado?	Mudar também os atalhos de teclado?
+Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Agora são os do LibreOffice. Os que costumam acompanhar uma faixa são Ctrl+G ou Ctrl+S para salvar, Ctrl+N para o negrito e Ctrl+K para o itálico.
+Cambiarlos	Mudar
+Signos de énfasis	Marcas de ênfase
+Punto debajo	Ponto abaixo
+Reconocer números al escribir	Reconhecer números ao digitar
+Espacio entre palabras al justificar (%)	Espaço entre palavras ao justificar (%)
+Deseado	Desejado
+El espacio mínimo va de 1 a 100 %, y el deseado hasta 1000 %	O espaço mínimo vai de 1 a 100%, e o desejado até 1000%
+El espacio deseado no puede ser menor que el mínimo	O espaço desejado não pode ser menor que o mínimo
+{} (filtrado)	{} (filtrado)
+Acepta solo si lo reconoces y te fías del libro.	Aceite somente se reconhecer e confiar na pasta de trabalho.
+Se van a descargar estas direcciones de internet:	Estes endereços da internet serão baixados:
+Guardar en el libro la dirección, para poder actualizar los datos	Salvar na pasta de trabalho o endereço, para poder atualizar os dados
+Traer datos de una dirección web	Importar dados de um endereço da web
+Traer datos de una dirección web…	Importar dados de um endereço da web…
+Se descarga una sola vez, ahora. Después solo cuando lo pidas y lo aceptes.	É baixado uma só vez, agora. Depois, só quando você pedir e aceitar.
+Solo se leen direcciones que empiezan por https://	Só são lidos endereços que começam com https://
+La dirección no es válida	O endereço não é válido
+El servidor tarda demasiado	O servidor demora demais
+Descargando…	Baixando…
+Dirección:	Endereço:
+Son demasiados datos de una vez	São dados demais de uma só vez
+Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	Os dados ainda estão sendo lidos. Se cancelar, a planilha fica como está.
+el micrófono ha dejado de responder	o microfone parou de responder
+el sistema no deja usar el micrófono: se cambia en sus ajustes de privacidad	o sistema não permite usar o microfone: mude isso nas configurações de privacidade
+falta un programa para grabar: parec, pw-record o arecord	falta um programa para gravar: parec, pw-record ou arecord
+no hay ningún micrófono	não há nenhum microfone
+Con la narración grabada	Com a narração gravada
+Borrar la grabación de esta diapositiva	Apagar a gravação deste slide
+Borrar la grabación de todas las diapositivas	Apagar a gravação de todos os slides
+Grabar desde el principio	Gravar do começo
+Grabar desde la diapositiva actual	Gravar do slide atual
+Grabar	Gravar
+Abriendo el micrófono…	Abrindo o microfone…
+Con micrófono (M)	Com microfone (M)
+Sin micrófono (M)	Sem microfone (M)
+Grabación borrada de {} diapositivas	Gravação apagada de {} slides
+Grabación guardada en {} diapositivas	Gravação salva em {} slides
+Grabar (R)	Gravar (R)
+No hay nada grabado	Não há nada gravado
+Pausa (R)	Pausar (R)
+Repetir la diapositiva (T)	Repetir o slide (T)
+Seguir grabando (R)	Continuar gravando (R)
+Sin voz: {}. Se pueden grabar solo los tiempos.	Sem voz: {}. É possível gravar só os tempos.
+Narración	Narração
+Administrar fuentes	Gerenciar fontes
+Diseño de gráfico	Layout do gráfico
+Finalizar y combinar	Concluir e mesclar
+Iniciar combinación	Iniciar mala direta
+Insertar campo combinado	Inserir campo de mesclagem
+Registro anterior	Registro anterior
+Registro siguiente	Próximo registro
+Sangría y espaciado	Recuo e espaçamento
+Series y letra	Séries e fonte
+Tabla de contenido	Sumário
+Tabla de ilustraciones	Lista de ilustrações
+Tamaño de diapositiva	Tamanho do slide
+cinta::Desvanecer a negro	Esmaecer em preto
+Esas celdas están en una hoja oculta	Essas células estão em uma planilha oculta
+Imagen vinculada a celdas	Imagem vinculada a células
+Imagen vinculada a celdas…	Imagem vinculada a células…
+Imagen vinculada	Imagem vinculada
+Grosor del borde	Espessura da borda
+Las celdas que enseñaba esta imagen ya no están	As células que esta imagem mostrava não existem mais
+Leer en voz alta	Ler em voz alta
+Voz	Voz
+Pausar o seguir leyendo	Pausar ou retomar a leitura
+Párrafo anterior	Parágrafo anterior
+Párrafo siguiente	Próximo parágrafo
+Velocidad de la voz	Velocidade da voz
+Voz que lee	Voz que lê
+Dejar de leer	Parar de ler
+Voz del sistema	Voz do sistema
+Buscando las voces…	Procurando as vozes…
+Aquí no hay texto que leer	Não há texto para ler aqui
+La voz del sistema ha dejado de funcionar	A voz do sistema parou de funcionar
+La voz del sistema no contesta	A voz do sistema não responde
+No hay ninguna voz en este idioma ({}): se lee con la de siempre	Não há nenhuma voz para este idioma ({}): a de sempre faz a leitura
+No hay ninguna voz para leer: añade una en Configuración, Hora e idioma, Voz	Não há nenhuma voz para ler: adicione uma em Configurações, Hora e idioma, Fala
+No hay ninguna voz para leer: añade una en Ajustes del Sistema, Accesibilidad, Contenido leído	Não há nenhuma voz para ler: adicione uma em Ajustes do Sistema, Acessibilidade, Conteúdo Falado
+No hay ninguna voz para leer: instala speech-dispatcher y una voz, como espeak-ng	Não há nenhuma voz para ler: instale o speech-dispatcher e uma voz, como o espeak-ng
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	o microfone não abre: talvez o sistema não permita, e isso se muda nas configurações de privacidade dele
+la versión snap de RustyOffice no puede usar el micrófono	a versão snap do RustyOffice não pode usar o microfone
+otro programa está usando el micrófono	outro programa está usando o microfone
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Gravação salva em {} slides, mas não nestes: {} ({})
+Queda sitio para {} de voz	Resta espaço para {} de voz
+no cabe más en la presentación	não cabe mais na apresentação
+no se ha podido guardar la grabación	não foi possível salvar a gravação
+Windows no tiene Media Foundation: se instala con el paquete de características multimedia	O Windows não tem o Media Foundation: ele é instalado com o pacote de recursos de mídia
+no se puede cargar AVFoundation	não é possível carregar o AVFoundation
+a GStreamer le falta el codificador de sonido AAC: avenc_aac (gst-libav)	falta ao GStreamer o codificador de som AAC: avenc_aac (gst-libav)
+a GStreamer le falta el codificador de vídeo H.264: x264enc (complementos «ugly») u openh264enc («bad»)	falta ao GStreamer o codificador de vídeo H.264: x264enc (plug-ins “ugly”) ou openh264enc (“bad”)
+a GStreamer le falta lo que escribe archivos MP4: mp4mux (complementos «good»)	falta ao GStreamer o que grava arquivos MP4: mp4mux (plug-ins “good”)
+a GStreamer le falta lo que escribe archivos WebM: webmmux (complementos «good»)	falta ao GStreamer o que grava arquivos WebM: webmmux (plug-ins “good”)
+a GStreamer le faltan los codificadores de WebM: vp8enc y opusenc	faltam ao GStreamer os codificadores de WebM: vp8enc e opusenc
+el codificador del sistema ha fallado: {}	o codificador do sistema falhou: {}
+el vídeo duraría más de cuatro horas: elige menos diapositivas	o vídeo duraria mais de quatro horas: escolha menos slides
+el vídeo ocupa más de 8 GB: elige menos diapositivas o un tamaño menor	o vídeo ocupa mais de 8 GB: escolha menos slides ou um tamanho menor
+falta GStreamer, que es lo que escribe los vídeos	falta o GStreamer, que é o que grava os vídeos
+Exportar como vídeo…	Exportar como vídeo…
+Exportar como vídeo	Exportar como vídeo
+Exportado el vídeo {}	Vídeo {} exportado
+Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	Vídeo {} exportado, sem a voz de {} slides: não foi possível lê-la
+Vídeo MP4	Vídeo MP4
+Vídeo WebM	Vídeo WebM
+no hay diapositivas	não há slides
+«{}» no es un número de diapositiva	“{}” não é um número de slide
+las diapositivas empiezan en 1	os slides começam em 1
+escribe diapositivas entre 1 y {}, como 1-3, 5	digite slides entre 1 e {}, como 1-3, 5
+no hay diapositivas impares entre las elegidas	não há slides ímpares entre os escolhidos
+no hay diapositivas pares entre las elegidas	não há slides pares entre os escolhidos
+Ver este efecto	Ver este efeito
+Ver los efectos aquí	Ver os efeitos aqui
+Ver los efectos de la forma elegida, o todos los de la diapositiva, sin presentarla	Ver os efeitos da forma escolhida, ou todos os do slide, sem apresentá-lo
+Colores del gráfico	Cores do gráfico
+Estilos de gráfico	Estilos de gráfico
+Esos efectos no se pueden ver aquí: preséntala para verlos	Esses efeitos não podem ser vistos aqui: apresente o slide para vê-los
+La forma elegida no tiene efectos	A forma escolhida não tem efeitos
+Lo copiado no se puede pegar aquí	O que foi copiado não pode ser colado aqui
+Guía fonética…	Guia fonético…
+Guía fonética	Guia fonético
+Guía de «{}»	Guia de “{}”
+Quitar la guía	Remover o guia
+Repartida de lado a lado	Distribuído de lado a lado
+Repartida, con aire en los extremos	Distribuído, com espaço nas pontas
+Una para cada letra, separadas por espacios	Um para cada letra, separados por espaços
+Cinta	Faixa de opções
+Pestaña nueva	Nova aba
+Tiene que quedar alguna pestaña	É preciso que reste alguma aba
+Leyendo el vídeo…	Lendo o vídeo…
+Si el vídeo no se puede ver aquí, se abre en el reproductor del sistema, que decide cuándo parar y si repite.	Se não for possível mostrar o vídeo aqui, ele abre no reprodutor do sistema, que decide quando parar e se repete.
+Cambiando…	Alterando…
+Cancelado: la hoja se queda como estaba	Cancelado: a planilha fica como estava
+Cancelando…	Cancelando…
+Son muchas celdas y todavía se están cambiando. Si cancelas, la hoja se queda como está.	São muitas células e ainda estão sendo alteradas. Se você cancelar, a planilha fica como está.
+Un momento…	Um momento…
+Espera a que termine lo que se está haciendo con esta hoja	Espere terminar o que está sendo feito com esta planilha
+Con separadores	Com separadores
+De ancho fijo	De largura fixa
+Pulsa entre dos letras para cortar, arrastra un corte para moverlo y haz doble clic en él para quitarlo.	Clique entre duas letras para cortar, arraste um corte para movê-lo e clique duas vezes nele para removê-lo.
+Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas para mover.	Com o teclado: setas, espaço para pôr ou remover e Shift com as setas para mover.
+Cortar tras las letras:	Cortar depois das letras:
+Pon algún corte entre las letras	Ponha algum corte entre as letras
+Cortes sobre las primeras líneas	Cortes sobre as primeiras linhas
+De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Dos vídeos dos slides fica a primeira imagem, parada e sem som.
+El archivo no cabe entero en una hoja: aquí solo se ve una parte	O arquivo não cabe inteiro em uma planilha: aqui só se vê uma parte
+Seguir en otras hojas	Continuar em outras planilhas
+Quedarse con lo que cabe	Ficar com o que cabe
+No se ha guardado: ese archivo tiene más filas de las que caben en una hoja, y se perderían. Elige otro nombre	Não foi salvo: esse arquivo tem mais linhas do que cabem em uma planilha, e elas se perderiam. Escolha outro nome
+Orígenes de los datos	Origens dos dados
+Orígenes de los datos…	Origens dos dados…
+Elegir otro archivo…	Escolher outro arquivo…
+Dejar de actualizar	Parar de atualizar
+Dejar de actualizar todos	Parar de atualizar todos
+Usar esta dirección	Usar este endereço
+Al dejar de actualizar, los datos se quedan y el libro ya no guarda de dónde vienen.	Ao parar de atualizar, os dados ficam e a pasta de trabalho não guarda mais de onde vêm.
+Hay además {} de un tipo que RustyCalc no sabe actualizar: se conservan como están.	Há também {} de um tipo que o RustyCalc não sabe atualizar: são mantidos como estão.
+Origen cambiado. Los datos siguen como estaban hasta que actualices	Origem alterada. Os dados continuam como estavam até você atualizar
+Los datos se quedan en la hoja y ya no se actualizan	Os dados ficam na planilha e não são mais atualizados
+Está en otro equipo de la red: no se puede leer desde el libro	Está em outro computador da rede: não pode ser lido pela pasta de trabalho
+las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	os caminhos dos arquivos vinculados ou de onde vêm os dados ficam: podem dizer nomes de pastas deste computador
+No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Não foi possível fazer: a planilha continua como estava, mas o que foi feito antes não pode mais ser desfeito
+Solo las palabras	Somente palavras
+Convertir en texto lo incrustado de otros programas	Converter em texto o conteúdo incorporado de outros programas
+no hay contenido incrustado que se entienda	não há conteúdo incorporado que se consiga ler
+Cargar las imágenes enlazadas…	Carregar as imagens vinculadas…
+Cargar las imágenes enlazadas	Carregar as imagens vinculadas
+Este documento enseña imágenes que no lleva dentro, sino en estos archivos de tu equipo:	Este documento mostra imagens que não estão nele, mas nestes arquivos do seu computador:
+Cárgalas solo si te fías de quien te ha dado el documento.	Carregue-as somente se confiar em quem lhe deu o documento.
+Se ven hasta que lo cierres: no se guardan en él, y la próxima vez se vuelve a preguntar.	São mostradas até você fechá-lo: não são salvas nele e, na próxima vez, a pergunta é feita de novo.
+Este documento no tiene imágenes enlazadas	Este documento não tem imagens vinculadas
+Ninguno de esos archivos es una imagen que se pueda enseñar	Nenhum desses arquivos é uma imagem que possa ser mostrada
+1 imagen cargada	1 imagem carregada
+{} imágenes cargadas	{} imagens carregadas
+No se han podido cargar: {}	Não foi possível carregar: {}
+Cargar	Carregar
+Quitar del final	Remover do final
+LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	O LibreOffice não lê o recorte nem os esmaecimentos: lá ele é reproduzido por inteiro.
+Se ha insertado «{}» en la diapositiva {}	“{}” foi inserido no slide {}
+No se cargan, por seguridad o porque no están: {}	Não são carregadas, por segurança ou porque não existem: {}
+Esa carpeta no se puede usar: tiene un nombre que no se puede guardar	Esta pasta não pode ser usada: tem um nome que não pode ser salvo
+Hojas de un libro nuevo	Planilhas de uma pasta nova
+PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en LibreOffice.	O PowerPoint não tem linha por cima e não a mostrará. Em ODP, ela também aparece no LibreOffice.
+Gris al 12,5 %	Cinza a 12,5%
+Gris al 25 %	Cinza a 25%
+Gris al 50 %	Cinza a 50%
+Gris al 6,25 %	Cinza a 6,25%
+Gris al 75 %	Cinza a 75%
+Casillas en las celdas	Caixas de seleção nas células
+Quitar las casillas	Remover as caixas de seleção
+Casillas	Caixas de seleção
+Este enlace no se abre por seguridad: la ruta es demasiado larga para enseñarla entera	Este link não é aberto por segurança: o caminho é longo demais para ser mostrado inteiro
+Archivo…	Arquivo…
+Una web (https://…), un correo (ana@…), un archivo o un sitio del libro (#Hoja2!A1).	Um site (https://…), um e-mail (ana@…), um arquivo ou um local da planilha (#Planilha2!A1).
+¿Sobrescribir lo que hay ahí?	Substituir o que está lá?
+Con la hoja protegida, aquí se podrá seguir escribiendo.	Com a planilha protegida, aqui ainda será possível escrever.
+Contraseña (opcional)	Senha (opcional)
+Desprotege antes la hoja: sus rangos editables no se cambian mientras está protegida	Desproteja antes a planilha: os intervalos editáveis não mudam enquanto ela está protegida
+Este rango pide una contraseña	Este intervalo pede uma senha
+Rangos editables de la hoja	Intervalos editáveis da planilha
+con contraseña	com senha
+solo para algunos usuarios	só para alguns usuários
+Elementos del gráfico	Elementos do gráfico
+Fondo del gráfico	Fundo do gráfico
+Formato de «{}»…	Formatar “{}”…
+Formato de la selección…	Formatar seleção…
+Línea de tendencia	Linha de tendência
+Quitar «{}»	Remover “{}”
+Selección actual	Seleção atual
+Tabla de datos	Tabela de dados
+Título del gráfico	Título do gráfico
+Margen interior	Margem interna
+Margen exterior	Margem externa
+Las imágenes que son el contenido de una celda no pasan a otro libro	As imagens que são o conteúdo de uma célula não passam para outra pasta de trabalho
+Efectos…	Efeitos…
+Esta forma no admite efectos	Esta forma não pode ter efeitos
+Esa parte del gráfico no se puede quitar	Essa parte do gráfico não pode ser removida
+Las series de un gráfico dinámico se quitan en su tabla	As séries de um gráfico dinâmico são removidas na tabela dele
+Este tipo de gráfico necesita todas sus series	Este tipo de gráfico precisa de todas as suas séries
+Algunas imágenes de las celdas no han venido: ocupan demasiado o son de un formato que no se copia	Algumas imagens das células não vieram: ocupam espaço demais ou são de um formato que não é copiado
+Colores del tema	Cores do Tema
+Texto 1	Texto 1
+Texto 2	Texto 2
+Fondo 1	Plano de Fundo 1
+Fondo 2	Plano de Fundo 2
+{}, más claro {} %	{}, mais claro {}%
+{}, más oscuro {} %	{}, mais escuro {}%
+Aún no se ha cambiado nada en este documento	Nada foi alterado neste documento ainda
+Escribir encima de lo que hay	Digitar sobre o que já existe
+Ir al último cambio	Ir para a última alteração
+Exportar diapositiva como imagen…	Exportar slide como imagem…
+Marcadores…	Espaços reservados…
+Esta diapositiva	Este slide
+Exportadas {} diapositivas junto a {}	{} slides exportados junto a {}
+Diapositivas con el diseño de aquí	Slides com o design daqui
+Diapositivas con su diseño	Slides com o seu design
+Hoja de cálculo dentro de la diapositiva	Planilha dentro do slide
+Todavía no hay ninguna. Escribe un nombre, elige sus diapositivas y pulsa «Nueva».	Ainda não há nenhuma. Digite um nome, escolha os slides e clique em “Nova”.
+Diseño nuevo	Novo layout
+Diseños	Layouts
+Para poner un enlace, elige un sitio de la diapositiva	Para inserir um link, escolha um lugar do slide
+Forma predeterminada	Forma padrão
+Usar como forma predeterminada	Definir como forma padrão
+Las próximas formas de este documento serán como esta	As próximas formas deste documento serão como esta
+Las próximas líneas de este documento serán como esta	As próximas linhas deste documento serão como esta
+Los próximos cuadros de texto de este documento serán como este	As próximas caixas de texto deste documento serão como esta
+Todavía no hay ninguna: escribe dónde va y pulsa «Añadir».	Ainda não há nenhuma: digite onde fica e clique em “Adicionar”.
+Repetirlo hasta el siguiente sonido	Repetir até o próximo som
+Copia guardada en {0}: el archivo pasa de {1} a {2}	Cópia salva em {0}: o arquivo passa de {1} para {2}
+El archivo entero	O arquivo inteiro
+Quitar las diapositivas ocultas	Remover os slides ocultos
+Quitar las notas del orador	Remover as anotações do orador
+Quitar los patrones y diseños sin usar	Remover os mestres e layouts não usados
+{0} patrones y diseños, {1} diapositivas ocultas y las notas de {2}	{0} mestres e layouts, {1} slides ocultos e as anotações de {2}
+Ese nombre ya es el de «{}»	Esse nome já é o de “{}”
+Del borde al texto (cm; vacío: como está)	Da borda ao texto (cm; vazio: como está)
+Un título del documento	Um título do documento
+Un marcador	Um marcador
+El documento no tiene títulos	O documento não tem títulos
+El documento no tiene marcadores	O documento não tem marcadores
+ese no es el nombre de un archivo	isso não é o nome de um arquivo
+Quitar la repetida	Remover a repetida
+Corregir siempre ▸	Corrigir sempre ▸
+Cambiar todo	Alterar tudo
+{} palabras cambiadas	Palavras alteradas: {}
+Palabra repetida:	Palavra repetida:
+Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Salvo, mas agora nada é corrigido ao digitar: está desativado nas opções de autocorreção
+Desde ahora, «{}» se corrige a «{}» al escribir	A partir de agora, “{}” é corrigido para “{}” ao digitar
+Revisar también las palabras en MAYÚSCULAS	Verificar também as palavras em MAIÚSCULAS
+Revisar también las palabras con números	Verificar também as palavras com números
+Opciones de pegado	Opções de colagem
+Conservar formato de origen	Manter formatação original
+Usar el formato del destino	Usar formatação do destino
+Solo texto	Somente texto
+Lo copiado ya no está en el portapapeles	O que foi copiado não está mais na área de transferência
+vinculada	vinculada
+Archivo vinculado	Arquivo vinculado
+Traer ahora lo que tiene el archivo	Trazer agora o que o arquivo tem
+La condición es demasiado larga	A condição é longa demais
+El vínculo es a una sección de ese archivo, no a todo: no se puede traer	O vínculo é a uma seção desse arquivo, não a tudo: não é possível trazer
+¿Traer lo que tiene este archivo?	Trazer o que este arquivo tem?
+Lo que hay ahora en la sección «{}» se cambia por lo de este archivo.	O que há agora na seção “{}” é substituído pelo deste arquivo.
+Hazlo solo si te fías de quien te ha dado el documento.	Faça isso só se confiar em quem lhe deu o documento.
+Estilo de objeto…	Estilo de objeto…
+Estilo de objeto	Estilo de objeto
+Guardar como estilo	Salvar como estilo
+Guardar como estilo…	Salvar como estilo…
+Al actualizarlo toma el aspecto de la forma elegida, y cambian todas las que lo tienen.	Ao atualizá-lo, ele assume a aparência da forma escolhida e todas as que o têm mudam.
+Guarda el relleno, la línea, los efectos y la letra de la forma elegida.	Salva o preenchimento, a linha, os efeitos e a fonte da forma escolhida.
+elige antes un objeto	escolha antes um objeto
+preferencias::General	Geral
+preferencias::Aspecto	Aparência
+preferencias::Escritura	Escrita
+preferencias::Documentos nuevos	Novos documentos
+preferencias::Hojas de cálculo	Planilhas
+Aspecto	Aparência
+Escritura	Escrita
+Documentos nuevos	Novos documentos
+Ir a la siguiente zona editable	Ir para a próxima área editável
+Siguiente zona editable	Próxima área editável
+Documento protegido: solo se puede cambiar lo que está marcado	Documento protegido: só é possível alterar o que está marcado
+No hay ninguna zona editable: las hay en documentos protegidos que las marcan	Não há nenhuma área editável: elas existem em documentos protegidos que as marcam
+Ese archivo es este mismo documento	Esse arquivo é este mesmo documento

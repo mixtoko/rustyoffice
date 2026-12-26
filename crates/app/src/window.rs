@@ -15,6 +15,10 @@ use winit::window::{CursorIcon, UserAttentionType, Window, WindowId};
 use crate::component::Component;
 use crate::screens::{Preference, ScreenInfo};
 
+/// Files slides are taken from; those from `OUTLINES` on have presentations.
+const SLIDES_FROM: &[&str] = &["txt", "md", "docx", "odt", "doc", "rtf", "pptx", "pptm", "ppsx", "potx", "ppt", "pps", "odp", "otp", "fodp", "odg"];
+const OUTLINES: usize = 6;
+
 type Surface = softbuffer::Surface<Rc<Window>, Rc<Window>>;
 mod x11;
 mod access;
@@ -48,6 +52,10 @@ pub trait Screen {
     /// Ctrl, Shift or Alt went down or up.
     /// Whether what is seen changes with them.
     fn modifiers(&mut self, _: Mods) -> bool {
+        false
+    }
+    /// The window is no longer in front. Whether what is seen changes.
+    fn left(&mut self) -> bool {
         false
     }
     fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand>;
@@ -129,9 +137,15 @@ pub trait Screen {
         None
     }
     fn wheel_separate(&mut self, _dy: f64) {}
+    /// Each step of the wheel that comes now is a notch, whatever its size.
+    fn wheel_by_notches(&mut self, _: bool) {}
     fn release_separate(&mut self) {}
     fn finish_show(&mut self) -> Option<WindowCommand> {
         None
+    }
+    /// A slide show goes on.
+    fn shows(&self) -> bool {
+        false
     }
     /// Hide the pointer over the slide show.
     fn cursor_hidden(&self) -> bool {
@@ -256,6 +270,9 @@ impl Screen for App {
     fn modifiers(&mut self, m: Mods) -> bool {
         App::modifiers(self, m)
     }
+    fn left(&mut self) -> bool {
+        App::alt_forgotten(self)
+    }
     fn wheel(&mut self, dx: f64, dy: f64, m: Mods) {
         App::wheel(self, dx, dy, m)
     }
@@ -348,8 +365,14 @@ impl Screen for App {
     fn wheel_separate(&mut self, dy: f64) {
         App::wheel_separate(self, dy)
     }
+    fn wheel_by_notches(&mut self, on: bool) {
+        App::wheel_by_notches(self, on)
+    }
     fn finish_show(&mut self) -> Option<WindowCommand> {
         App::finish_show(self)
+    }
+    fn shows(&self) -> bool {
+        App::shows(self)
     }
     fn cursor_hidden(&self) -> bool {
         App::cursor_hidden(self)
@@ -406,6 +429,8 @@ struct Frame<P: Screen> {
     sender: EventSender,
     /// The screen does not go off during the show. Before the window: it goes first.
     awake: Option<crate::platform::awake::Awake>,
+    /// The window was made ready for a slide show.
+    showing: bool,
     window: Option<(Rc<Window>, Surface)>,
     /// The program has one, whatever the number of windows.
     clipboard: Rc<RefCell<crate::platform::Clipboard>>,
@@ -438,6 +463,18 @@ struct Frame<P: Screen> {
     /// here is about to paste it.
     primary: Rc<Cell<u64>>,
     primary_there: Option<String>,
+    /// The scale of the preferences its least size is for.
+    min_for: f32,
+}
+
+/// Pixels per unit of the interface: the scale of the system and that of the preferences.
+fn scale_of(w: &Window) -> f32 {
+    w.scale_factor() as f32 * crate::settings::ui_scale()
+}
+/// The least size of a window: what fits less when everything is drawn larger.
+fn least((w, h): (f64, f64)) -> winit::dpi::LogicalSize<f64> {
+    let k = (crate::settings::ui_scale() as f64).clamp(1., 1.5);
+    winit::dpi::LogicalSize::new(w * k, h * k)
 }
 
 impl<P: Screen> Frame<P> {
@@ -449,7 +486,8 @@ impl<P: Screen> Frame<P> {
             return;
         }
         let Ok(mut b) = s.buffer_mut() else { return };
-        self.app.paint(&mut b, z.width as usize, z.height as usize, w.scale_factor() as f32);
+        let scale = scale_of(w);
+        self.app.paint(&mut b, z.width as usize, z.height as usize, scale);
         w.pre_present_notify();
         let _ = b.present();
         if self.app.partial() {
@@ -459,6 +497,11 @@ impl<P: Screen> Frame<P> {
         if t != self.title {
             w.set_title(&t);
             self.title = t;
+        }
+        let ui = crate::settings::ui_scale();
+        if ui != self.min_for {
+            self.min_for = ui;
+            w.set_min_inner_size(Some(least(self.app.size().1)));
         }
         self.access_frame();
         self.native_frame();
@@ -565,6 +608,9 @@ impl<P: Screen> Frame<P> {
                     if c != Component::Office {
                         d = d.add_filter(crate::lang::tr(c.token().kinds), c.token().extensions);
                     }
+                    if let Some(f) = crate::settings::documents() {
+                        d = d.set_directory(f);
+                    }
                     let d = d.add_filter(crate::lang::tr("Todos los documentos"), &crate::component::open_extensions()).add_filter(crate::lang::tr("Todos los archivos"), &["*"]).pick_files();
                     if let Some(v) = d {
                         em(Event::Open(v))
@@ -592,7 +638,7 @@ impl<P: Screen> Frame<P> {
                         d = d.add_filter(crate::lang::tr("Mismo formato"), &[ext]);
                     }
                     d = filters.into_iter().fold(d, |d, (name, exts)| d.add_filter(crate::lang::tr(name), exts));
-                    if let Some(c) = folder {
+                    if let Some(c) = folder.or_else(crate::settings::documents) {
                         d = d.set_directory(c);
                     }
                     em(purpose.answer(id, d.save_file()));
@@ -619,15 +665,22 @@ impl<P: Screen> Frame<P> {
                 std::thread::spawn(move || {
                     let d = crate::outside::FileDialog::new();
                     let r = match what {
-                        crate::ui::FilesFor::Slides | crate::ui::FilesFor::Design => d.set_title(crate::lang::tr(if what == crate::ui::FilesFor::Slides { "Importar diapositivas" } else { "Diseños de diapositiva" })).add_filter(crate::lang::tr("Presentaciones"), &["pptx", "pptm", "ppsx", "potx", "ppt", "pps", "odp", "otp", "fodp", "odg"]).pick_file().map(|f| vec![f]),
+                        crate::ui::FilesFor::Slides | crate::ui::FilesFor::Design | crate::ui::FilesFor::Versus => d.set_title(crate::lang::tr(match what {
+                            crate::ui::FilesFor::Slides => "Importar diapositivas",
+                            crate::ui::FilesFor::Versus => "Comparar con otra presentación",
+                            _ => "Diseños de diapositiva",
+                        })).add_filter(crate::lang::tr(if what == crate::ui::FilesFor::Slides { "Presentaciones y esquemas" } else { "Presentaciones" }), if what == crate::ui::FilesFor::Slides { SLIDES_FROM } else { &SLIDES_FROM[OUTLINES..] }).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Pages => d.set_title(crate::lang::tr("Insertar páginas de un archivo")).add_filter(crate::lang::tr("Dibujos y PDF"), &["odg", "otg", "fodg", "pdf"]).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Sheets => d.set_title(crate::lang::tr("Insertar hojas de un archivo")).add_filter(crate::lang::tr(crate::component::Component::Calc.token().kinds), crate::component::Component::Calc.token().extensions).pick_file().map(|f| vec![f]),
+                        crate::ui::FilesFor::Data => d.set_title(crate::lang::tr("Traer datos de HTML o XML")).add_filter(crate::lang::tr("Páginas web y XML"), crate::file_link::DATA).add_filter(crate::lang::tr("Todos los archivos"), &["*"]).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Styles => {
                             let t = crate::component::Component::Writer.token();
                             d.set_title(crate::lang::tr("Cargar estilos de un archivo")).add_filter(crate::lang::tr(t.kinds), t.extensions).pick_file().map(|f| vec![f])
                         }
                         crate::ui::FilesFor::Object => d.set_title(crate::lang::tr("Elegir un archivo")).add_filter(crate::lang::tr("Todos los documentos"), &crate::component::open_extensions()).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Link => d.set_title(crate::lang::tr("Elegir un archivo")).pick_file().map(|f| vec![f]),
+                        crate::ui::FilesFor::Documents => crate::settings::documents().map_or(d.clone(), |f| d.set_directory(f)).set_title(crate::lang::tr("Carpeta de documentos")).pick_folder().map(|f| vec![f]),
+                        crate::ui::FilesFor::Gallery => d.set_title(crate::lang::tr("Elegir una carpeta para la galería")).pick_folder().map(|f| vec![f]),
                         crate::ui::FilesFor::Album => d.set_title(crate::lang::tr("Álbum de fotos")).add_filter(crate::lang::tr("Imágenes"), crate::ui::IMAGE_EXTENSIONS).pick_files(),
                     };
                     if let Some(r) = r {
@@ -653,6 +706,7 @@ impl<P: Screen> Frame<P> {
                 });
             }
             Some(WindowCommand::Fullscreen(b)) => {
+                self.showing = b;
                 let mut screen = None;
                 if b && self.separate.is_none() {
                     screen = self.open_presenter(e);
@@ -670,6 +724,19 @@ impl<P: Screen> Frame<P> {
                     if !b {
                         w.set_cursor_visible(true);
                     }
+                }
+            }
+            Some(WindowCommand::WindowShow) => {
+                self.showing = true;
+                if self.separate.take().is_some() {
+                    self.app.separate_show(false);
+                    self.hidden = false;
+                }
+                if let Some((w, _)) = &self.window {
+                    if self.awake.is_none() {
+                        self.awake = crate::platform::awake::keep(w);
+                    }
+                    w.set_fullscreen(None);
                 }
             }
             Some(WindowCommand::WholeScreen(b)) => {
@@ -734,10 +801,7 @@ impl<P: Screen> Frame<P> {
                 self.redraw();
             }
             WindowEvent::MouseWheel { delta, .. } => {
-                let dy = match delta {
-                    MouseScrollDelta::LineDelta(_, y) => -*y as f64 * 60.,
-                    MouseScrollDelta::PixelDelta(p) => -p.y / scale as f64,
-                };
+                let (_, dy) = self.scrolled(delta, scale);
                 self.app.wheel_separate(dy);
                 self.run_request(e, None);
             }
@@ -754,12 +818,13 @@ impl<P: Screen> Frame<P> {
         if self.window.is_some() {
             return Ok(());
         }
-        let ((w, h), (mw, mh)) = self.app.size();
+        let ((w, h), least_size) = self.app.size();
+        self.min_for = crate::settings::ui_scale();
         let id = self.app.id();
         let a = Window::default_attributes()
             .with_title(self.app.title())
             .with_inner_size(winit::dpi::LogicalSize::new(w, h))
-            .with_min_inner_size(winit::dpi::LogicalSize::new(mw, mh));
+            .with_min_inner_size(least(least_size));
         // Window name and the launcher's token, depending on the system.
         let a = crate::a11y::attributes(crate::platform::attributes(a, e, id));
         let s = e.create_window(a).map_err(|e| e.to_string()).and_then(|w| {
@@ -801,6 +866,14 @@ impl<P: Screen> Frame<P> {
         if matches!(&ev, Event::Dropped(..)) || matches!(&ev, Event::Open(v) if !crate::embedded::only_returned(v)) {
             self.come_forward(true);
         }
+        // Said in the points of the window (Wayland); the interface may be drawn larger.
+        let ev = match ev {
+            Event::Dropped(v, Some((x, y))) => {
+                let k = crate::settings::ui_scale();
+                Event::Dropped(v, Some((x / k, y / k)))
+            }
+            ev => ev,
+        };
         let o = self.app.handle_event(ev);
         self.run_request(e, o);
     }
@@ -822,6 +895,11 @@ impl<P: Screen> Frame<P> {
         if let Some(o) = self.app.show_command() {
             self.run_request(e, Some(o));
         }
+        // It ended in the middle of something else, as quitting.
+        if self.showing && !self.app.shows() {
+            self.run_request(e, Some(WindowCommand::Fullscreen(false)));
+            self.redraw();
+        }
         self.tick = self.app.next_tick();
         self.tick
     }
@@ -842,7 +920,7 @@ impl<P: Screen> Frame<P> {
         if let (Some(a), Some((w, _))) = (&mut self.access, &self.window) {
             a.process_event(w, &ev);
         }
-        let scale = self.window.as_ref().map_or(1., |v| v.0.scale_factor() as f32);
+        let scale = self.window.as_ref().map_or(1., |v| scale_of(&v.0));
         let Some(ev) = self.native_event(e, ev) else { return };
         match ev {
             WindowEvent::CloseRequested => {
@@ -853,7 +931,12 @@ impl<P: Screen> Frame<P> {
                 self.app.check();
                 self.redraw();
             }
-            WindowEvent::Focused(false) => self.down.forget(),
+            WindowEvent::Focused(false) => {
+                self.down.forget();
+                if self.app.left() {
+                    self.redraw();
+                }
+            }
             WindowEvent::RedrawRequested => self.draw(),
             WindowEvent::ActivationTokenDone { token, .. } => {
                 // The window that opens, or the one that receives the files, will use it to come to the front.
@@ -938,10 +1021,7 @@ impl<P: Screen> Frame<P> {
                 }
             }
             WindowEvent::MouseWheel { delta, .. } => {
-                let (dx, dy) = match delta {
-                    MouseScrollDelta::LineDelta(x, y) => (-x as f64 * 60., -y as f64 * 60.),
-                    MouseScrollDelta::PixelDelta(p) => (-p.x / scale as f64, -p.y / scale as f64),
-                };
+                let (dx, dy) = self.scrolled(&delta, scale);
                 self.app.wheel(dx, dy, self.mods);
                 self.redraw();
             }

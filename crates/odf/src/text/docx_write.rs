@@ -114,6 +114,11 @@ struct DocxWriter<'a> {
     endnotes: String,
     n_endnotes: u32,
     docpr: u32,
+    /// Those of the shapes that some line is glued to, by their number, and that of the drawing to come.
+    glued_numbers: HashMap<u32, u32>,
+    /// How much of the shapes is still read to find the outline that the text follows, in bytes.
+    outlined: usize,
+    own_number: Option<u32>,
     /// The areas of the picture that goes next in a drawing.
     map: Option<Box<ooxml::image_map::ImageMap>>,
     /// What the ODT said of it.
@@ -121,6 +126,10 @@ struct DocxWriter<'a> {
     marks: HashMap<String, u32>,
     next_bookmark: u32,
     change: Option<(usize, Mark)>,
+    /// What closes the text with a phonetic guide that is being written.
+    ruby: String,
+    /// The change that is all of it, which goes around it and not inside.
+    ruby_change: Option<usize>,
     /// The tracked change of format of the text being written, and how many there have been.
     format: Option<(String, Option<String>)>,
     formats: u32,
@@ -172,11 +181,16 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
         endnotes: String::new(),
         n_endnotes: 0,
         docpr: 1,
+        glued_numbers: HashMap::new(),
+        outlined: 20_000_000,
+        own_number: None,
         map: None,
         kept: String::new(),
         marks: HashMap::new(),
         next_bookmark: 1,
         change: None,
+        ruby: String::new(),
+        ruby_change: None,
         format: None,
         formats: 0,
         said: Default::default(),
@@ -254,6 +268,13 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
         rels.set("numbering", "numbering.xml", false);
         parts.push(("word/numbering.xml".into(), e.numbering().into_bytes()));
         overlay("numbering.xml", &format!("{T}.numbering+xml"), &mut kinds);
+    }
+    let theme = d.theme.or_else(|| d.new_shapes.map(|_| ooxml::theme::Theme::default().colors));
+    if let Some(c) = &theme {
+        rels.set("theme", "theme/theme1.xml", false);
+        overlay("theme/theme1.xml", "application/vnd.openxmlformats-officedocument.theme+xml", &mut kinds);
+        let t = ooxml::theme::Theme::default();
+        parts.push(("word/theme/theme1.xml".into(), crate::slides::NewShapes::in_theme(d.new_shapes, ooxml::theme::xml("Office", c, &t.major, &t.minor)).into_bytes()));
     }
     let fonts = super::fonts::to_docx(&d.fonts, NAMESPACES);
     if !fonts.is_empty() {
@@ -482,8 +503,12 @@ impl DocxWriter<'_> {
             let (kind, query) = if m.sheet.is_empty() { ("textFile", format!("SELECT * FROM {}", m.url)) } else { ("native", format!("SELECT * FROM `{}$`", m.sheet)) };
             let _ = write!(o, "<w:mailMerge><w:mainDocumentType w:val=\"formLetters\"/><w:linkToQuery/><w:dataType w:val=\"{kind}\"/><w:query w:val=\"{}\"/><w:dataSource r:id=\"rId1\"/></w:mailMerge>", xml_escape(&query));
         }
-        if self.d.forms_only {
-            o.push_str("<w:documentProtection w:edit=\"forms\" w:enforcement=\"1\"/>");
+        if let Some(p) = &self.d.protection {
+            o.push_str("<w:documentProtection");
+            for (k, v) in p.attributes() {
+                let _ = write!(o, " w:{k}=\"{}\"", xml_escape(&v));
+            }
+            o.push_str("/>");
         }
         let _ = write!(o, "<w:defaultTabStop w:val=\"{}\"/>", tw(self.d.default_tab.unwrap_or(35.45)));
         if self.d.hyphenation {
@@ -503,6 +528,9 @@ impl DocxWriter<'_> {
         o.push_str("<w:compat>");
         if self.d.no_expand_break {
             o.push_str("<w:doNotExpandShiftReturn/>");
+        }
+        if self.d.grid_in_tables {
+            o.push_str("<w:adjustLineHeightInTable/>");
         }
         if self.d.add_spacing {
             o.push_str("<w:doNotUseHTMLParagraphAutoSpacing/>");
@@ -692,7 +720,8 @@ impl DocxWriter<'_> {
             o.push_str("</w:pBdr>");
         }
         if let Some(f) = &p.background {
-            let _ = write!(o, "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{f}\"/>");
+            let more = p.gradient.as_ref().map(|g| format!(" xmlns:ro=\"{}\" ro:gradient=\"{}\"", ooxml::chart::ODF_URI, g.word())).unwrap_or_default();
+            let _ = write!(o, "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{f}\"{more}/>");
         }
         if let Some(t) = &p.tabs {
             if !t.is_empty() {
@@ -721,6 +750,7 @@ impl DocxWriter<'_> {
         }
         o.push_str(super::typography::docx_hyphens(p));
         b(&mut o, "bidi", p.rtl);
+        b(&mut o, "snapToGrid", p.grid);
         if p.before.is_some() || p.after.is_some() || p.line_spacing.is_some() {
             o.push_str("<w:spacing");
             if let Some(v) = p.before {
@@ -738,7 +768,8 @@ impl DocxWriter<'_> {
                     let _ = write!(o, " w:line=\"{line}\" w:lineRule=\"auto\" ro:added=\"{}/{line}\"", tw(v));
                 }
                 Some(LineRule::Exact(v)) => {
-                    let _ = write!(o, " w:line=\"{}\" w:lineRule=\"exact\"", tw(v));
+                    // For Word, 0 is not to say it.
+                    let _ = write!(o, " w:line=\"{}\" w:lineRule=\"exact\"", tw(v.max(0.05)));
                 }
                 Some(LineRule::AtLeast(v)) => {
                     let _ = write!(o, " w:line=\"{}\" w:lineRule=\"atLeast\"", tw(v));
@@ -774,11 +805,17 @@ impl DocxWriter<'_> {
                 Align::Center => "center",
                 Align::Right => "right",
                 Align::Just => "both",
+                Align::JustAll => "distribute",
+                Align::JustThai => "thaiDistribute",
+                Align::JustCenter => "both\" ro:last=\"center",
             };
             let _ = write!(o, "<w:jc w:val=\"{v}\"/>");
         }
         if let Some(n) = p.outline.map(|n| if n == 0 { 10 } else { n }).filter(|n| *n <= 10) {
             let _ = write!(o, "<w:outlineLvl w:val=\"{}\"/>", n - 1);
+        }
+        if let Some([min, wanted, max]) = p.word_spaces {
+            let _ = write!(o, "<ro:spaces xmlns:ro=\"{}\" min=\"{min}\" wanted=\"{wanted}\" max=\"{max}\"/>", ooxml::chart::ODF_URI);
         }
         let mut kept = String::new();
         for (n, k) in [("p", &p.kept), ("h", &p.breaks), ("c", &p.cap)] {
@@ -948,7 +985,7 @@ impl DocxWriter<'_> {
             o.push_str(&x);
         }
         let mut open = super::forms::Open::default();
-        for i in &p.ins {
+        for (n, i) in p.ins.iter().enumerate() {
             match i {
                 Ins::Text { t, style, pc } => {
                     let r = rpr(pc, style.as_deref().map(|s| self.id(s)).as_deref());
@@ -1096,6 +1133,30 @@ impl DocxWriter<'_> {
                     open.add(b);
                 }
                 Ins::FormEnd => open.close_form(o, "</w:hyperlink>"),
+                Ins::RubyStart(r) => {
+                    let (base, size) = super::ruby::sizes(r, &p.ins[n + 1..], &self.by_id, p.style.as_deref(), self.d.default_rp.size.unwrap_or(12.));
+                    let mut pc = r.pc.clone();
+                    if super::ruby::size_of(&self.by_id, r.style.as_deref()).is_none() {
+                        pc.size = Some(size);
+                    }
+                    let half = |v: f32| (v * 2.).round();
+                    let (begin, end) = self.around();
+                    self.ruby_change = self.change.as_ref().map(|c| c.0);
+                    let _ = write!(
+                        o,
+                        "{begin}<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val=\"{}\"/><w:hps w:val=\"{}\"/><w:hpsRaise w:val=\"{}\"/><w:hpsBaseText w:val=\"{}\"/><w:lid w:val=\"{}\"/></w:rubyPr><w:rt>",
+                        r.align.word(), half(size), half(r.raise.unwrap_or(base)), half(base), xml_escape(pc.lang.as_deref().unwrap_or("ja-JP"))
+                    );
+                    self.ruby = format!("</w:rubyBase></w:ruby></w:r>{end}");
+                    let text = format!("<w:t xml:space=\"preserve\">{}</w:t>", xml_escape(&r.text));
+                    self.run(o, &rpr(&pc, r.style.as_deref().map(|s| self.id(s)).as_deref()), &text);
+                    o.push_str("</w:rt><w:rubyBase>");
+                    open.add(self.ruby.clone());
+                }
+                Ins::RubyEnd => {
+                    let end = std::mem::take(&mut self.ruby);
+                    open.close(o, &end);
+                }
                 Ins::BookmarkStart(n) => {
                     let id = self.next_bookmark;
                     self.next_bookmark += 1;
@@ -1232,7 +1293,7 @@ impl DocxWriter<'_> {
     }
     /// What opens and closes the tracked change there is, if there is one.
     fn around(&self) -> (String, String) {
-        match &self.change {
+        match self.change.as_ref().filter(|c| self.ruby.is_empty() || self.ruby_change != Some(c.0)) {
             Some((id, m)) => {
                 let e = if m.kind == ChangeKind::Insertion { "w:ins" } else { "w:del" };
                 let open = |e: &str, id: usize, author: &str, f: &str| format!("<{e} w:id=\"{id}\" w:author=\"{}\" w:date=\"{}\"{}>", xml_escape(author), xml_escape(&date(f)), self.note(f));
@@ -1360,16 +1421,8 @@ impl DocxWriter<'_> {
                     VAlign::Center => "center",
                     VAlign::Bottom => "bottom",
                 });
-                let rh = match a.rel_h {
-                    RelH::Page => "page",
-                    RelH::Margin => "margin",
-                    _ => "text",
-                };
-                let rv = match a.rel_v {
-                    RelV::Page => "page",
-                    RelV::Margin => "margin",
-                    _ => "text",
-                };
+                let rh = a.rel_h.vml();
+                let rv = a.rel_v.vml();
                 style = style.replace("margin-left:0;margin-top:0;", "");
                 style.push_str(&pos(ah, rh, "horizontal", a.x));
                 style.push_str(&pos(av, rv, "vertical", a.y));
@@ -1390,8 +1443,10 @@ impl DocxWriter<'_> {
     }
 
     fn drawing(&mut self, cx: i64, cy: i64, anchor: Option<&Anchor>, name: &str, description: &str, g: &str) -> String {
-        let n = self.docpr;
-        self.docpr += 1;
+        let n = self.own_number.take().unwrap_or_else(|| {
+            self.docpr += 1;
+            self.docpr - 1
+        });
         let pr = format!("<wp:docPr id=\"{n}\" name=\"{}\" descr=\"{}\"{}{}", xml_escape(name), xml_escape(description), std::mem::take(&mut self.kept), match self.map.take() {
             Some(m) => format!(">{}</wp:docPr>", m.ext_list()),
             None => "/>".into(),
@@ -1401,18 +1456,8 @@ impl DocxWriter<'_> {
         };
         let [above, below, left, right] = a.margin.map(emu);
         let behind = a.fitting == Wrap::Behind;
-        let rh = match a.rel_h {
-            RelH::Page => "page",
-            RelH::Margin => "margin",
-            RelH::Column => "column",
-            RelH::Character => "character",
-        };
-        let rv = match a.rel_v {
-            RelV::Page => "page",
-            RelV::Margin => "margin",
-            RelV::Paragraph => "paragraph",
-            RelV::Line => "line",
-        };
+        let rh = a.rel_h.word();
+        let rv = a.rel_v.word();
         let ph = match a.h_align {
             Some(HAlign::Left) => "<wp:align>left</wp:align>".to_string(),
             Some(HAlign::Center) => "<wp:align>center</wp:align>".to_string(),
@@ -1427,6 +1472,15 @@ impl DocxWriter<'_> {
         };
         let fitting = match a.fitting {
             Wrap::Behind | Wrap::InFront => "<wp:wrapNone/>",
+            Wrap::Square if a.contour.is_some() => {
+                let side = match a.side {
+                    WrapSide::Both => "bothSides",
+                    WrapSide::Left => "left",
+                    WrapSide::Right => "right",
+                    WrapSide::Largest => "largest",
+                };
+                &a.contour.as_ref().map(|c| c.word("wp", side)).unwrap_or_default()
+            }
             Wrap::Square => match a.side {
                 WrapSide::Both => "<wp:wrapSquare wrapText=\"bothSides\"/>",
                 WrapSide::Left => "<wp:wrapSquare wrapText=\"left\"/>",
@@ -1442,6 +1496,9 @@ impl DocxWriter<'_> {
         o.push_str("<w:tbl><w:tblPr");
         o.push_str(&t.kept.attr("table"));
         o.push_str(&t.name.attr("name"));
+        if t.numbers {
+            o.push_str(" ro:numbers=\"1\"");
+        }
         for (k, v) in ["above", "below"].iter().zip(space) {
             if v > 0. {
                 let _ = write!(o, " ro:{k}=\"{}\"", tw(v));
@@ -1704,6 +1761,9 @@ impl DocxWriter<'_> {
         if p.rtl {
             o.push_str("<w:bidi/>");
         }
+        if p.grid > 0. {
+            let _ = write!(o, "<w:docGrid w:type=\"lines\" w:linePitch=\"{}\"/>", tw(p.grid));
+        }
         o + "</w:sectPr>"
     }
 }
@@ -1796,8 +1856,23 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
         o.push_str("<w:noProof/>");
     }
     b(&mut o, "vanish", c.hidden);
-    if let Some(x) = &c.color {
-        let _ = write!(o, "<w:color w:val=\"{x}\"/>");
+    match c.color.as_deref() {
+        // As Word does: LibreOffice does not draw faded letters whose colour is automatic.
+        None | Some("auto") if c.opacity.is_some() => o.push_str("<w:color w:val=\"000000\" w:themeColor=\"text1\"/>"),
+        Some(x) => {
+            o.push_str("<w:color w:val=\"");
+            o.push_str(x);
+            if let Some((n, lighter, darker)) = c.color_theme.and_then(|k| ooxml::theme::picked::wml((k as u32) << 24)) {
+                let _ = write!(o, "\" w:themeColor=\"{n}");
+                for (k, v) in [("Tint", lighter), ("Shade", darker)] {
+                    if let Some(v) = v {
+                        let _ = write!(o, "\" w:theme{k}=\"{v}");
+                    }
+                }
+            }
+            o.push_str("\"/>");
+        }
+        None => {}
     }
     if let Some(x) = c.char_spacing {
         let _ = write!(o, "<w:spacing w:val=\"{}\"/>", tw(x));
@@ -1866,6 +1941,11 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
         }
         o.push_str("/>");
     }
+    if let Some((d, fit)) = c.turn {
+        let word = if d == 0 { "0" } else { "1" };
+        let _ = write!(o, "<w:eastAsianLayout w:vert=\"{word}\"{}{}/>", if d > 0 && !fit { " w:vertCompress=\"1\"" } else { "" }, if d == 270 { " ro:turn=\"270\"" } else { "" });
+    }
+    super::letter_features::write(&mut o, c);
     o
 }
 

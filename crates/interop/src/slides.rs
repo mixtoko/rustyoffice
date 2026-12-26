@@ -172,7 +172,7 @@ const BOTH: &[Feature] = &[
         let c = |t: &str| NewCell { text: t.into(), bold: true, italic: false, color: Some(0xAA0000), fill: Some(0xFFFFCC), align: "ctr" };
         let id = e.insert_cells(i, &[vec![c("celda <1>"), c("celda & 2")], vec![c("celda 3"), c("")], vec![c("x"), c("y")]])?;
         e.merge_cells(i, id, CellRange { row: 2, col: 0, last_row: 2, last_col: 1 })?;
-        let b: Border = Some((2., 0x0000AA));
+        let b: Border = Some((2., 0x0000AA, 0));
         e.set_cells(i, id, CellRange { row: 0, col: 0, last_row: 0, last_col: 1 }, CellChange { fill: Some(Some(0xDDDDFF)), outside: [Some(b); 4], ..Default::default() })
     }),
     ("chart", &[("<chart:chart ", 1)], &["serieA"], |e, i| {
@@ -247,7 +247,7 @@ const SLIDES: &[Feature] = &[
     }),
     ("hidden", &[("presentation:visibility=\"hidden\"", 1)], &[], |e, i| e.hide(i, true)),
     ("show", &[("<presentation:settings", 1), ("<presentation:show ", 1), ("presentation:endless=\"true\"", 1)], &[], |e, i| {
-        e.set_show_settings(&ShowSettings { looping: true, pause: 30, use_timings: false, kiosk: Some(60_000), by_click: false, pointer: Pointer::Always, range: ShowRange::Custom(0), custom: vec![CustomShow { name: "Corta & <1>".into(), slides: vec![i, 0] }] })
+        e.set_show_settings(&ShowSettings { looping: true, pause: 30, use_timings: false, narration: false, kiosk: Some(60_000), window: false, by_click: false, pointer: Pointer::Always, range: ShowRange::Custom(0), custom: vec![CustomShow { name: "Corta & <1>".into(), slides: vec![i, 0] }] })
     }),
     ("master", &[("<style:master-page ", 2)], &[], |e, i| {
         e.ensure_masters();

@@ -493,3 +493,44 @@ fn an_equation_under_a_mark_goes_whole() {
         assert!(!s.contains("Zoraida") && !s.contains('\u{1D44D}') && !s.contains("7351"), "{s}");
     }
 }
+/// All there is of it in the PDF is its picture, that is cut as any other one.
+#[test]
+fn a_video_inside_a_turned_group() {
+    const FILM: &[u8] = b"\0\0\0\x18ftypmp42 Zoraida speaks";
+    const AT: [f32; 4] = [100., 100., 160., 90.];
+    let mut b = Bench::new();
+    b.app.new_presentation();
+    b.app.prepare_slides().unwrap();
+    let red: Vec<u8> = [0xC0, 0x10, 0x20].repeat(16 * 9);
+    let png = render::image_write::png(&red, 16, 9, image::ExtendedColorType::Rgb8).unwrap();
+    b.app
+        .with_slides(|v, _| {
+            let e = v.editor.as_mut().unwrap();
+            let film = e.insert_media(0, FILM.to_vec(), "mp4", "video/mp4", "film.mp4", png, (160., 90.))?;
+            e.set_boxes(0, &[(film, AT)])?;
+            let s = e.insert_shape(0, 0, [300., 100., 40., 90.])?;
+            let g = e.group_shapes(0, &[(film, AT), (s, [300., 100., 40., 90.])])?;
+            e.rotate_shapes(0, &[(g, [100., 100., 240., 90.], 90.)])?;
+            // The film is now from 175, 25 to 265, 185: its upper half.
+            e.insert_marks(&[(0, vec![[170., 20., 270., 105.]])], "").map(|_| ())
+        })
+        .unwrap();
+    b.paint();
+    let red = |p: &layout::Page, y: usize| {
+        let (w, h) = (p.width as usize, p.height as usize);
+        let m = Map::from_page(p, w, h, 0xFFFFFF, &mut Painter::default());
+        (170..270).filter(|x| m.px[y * w + x] & 0xFFFFFF == 0xC01020).count()
+    };
+    let pages = |t: &Job| match &t.origin {
+        Origin::Pages(p, _) => p.ready().unwrap()[0].clone(),
+        _ => panic!("no pages"),
+    };
+    let t = b.app.redacted_drawing(false).unwrap().0;
+    let p = pages(&t);
+    assert!(red(&p, 60) > 80 && red(&p, 150) > 80, "{} {}", red(&p, 60), red(&p, 150));
+    let p = pages(&applied(t, &AtomicBool::new(false)).unwrap());
+    assert_eq!(red(&p, 60), 0);
+    assert!(red(&p, 150) > 80);
+    let out = pdf(&mut b, false).0;
+    assert!(memchr::memmem::find(&out, b"ftypmp42").is_none() && memchr::memmem::find(&out, b"Zoraida").is_none());
+}

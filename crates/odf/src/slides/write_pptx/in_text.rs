@@ -7,12 +7,24 @@ pub trait Host {
     fn text(&mut self, id: u32) -> Option<String>;
     /// The relationship of a picture.
     fn image(&mut self, m: usize) -> Option<String>;
+    /// The name of the pattern (`Zip::pattern`) that a picture is.
+    fn pattern(&self, _m: usize) -> Option<String> {
+        None
+    }
     /// The relationship of the chart with that number.
     fn chart(&mut self, _i: usize) -> Option<String> {
         None
     }
     /// A new drawing identifier.
     fn next(&mut self) -> u32;
+    /// The drawing identifier of a shape that some line is glued to.
+    fn number(&mut self, _id: u32) -> Option<u32> {
+        None
+    }
+    /// How a point of that shape is called, if it has one there.
+    fn site(&self, _id: u32, _point: u32) -> Option<u32> {
+        None
+    }
     /// Whether the links of its lines are by the number of the shapes.
     fn keeps_glue(&self) -> bool {
         false
@@ -56,16 +68,19 @@ fn number(f: &Shape, h: &mut dyn Host, o: &mut HashMap<u32, u32>) {
     }
 }
 /// What the ends of a line are glued to.
-fn glue(f: &Shape, numbers: &HashMap<u32, u32>) -> String {
+fn glue(f: &Shape, numbers: &HashMap<u32, u32>, h: &mut dyn Host) -> String {
     let ends = f.link.map_or([None; 2], |l| [l.begin, l.end]);
     let said = ["a:stCxn", "a:endCxn"].into_iter().zip(ends).filter_map(|(k, e)| {
         let (id, site) = e?;
+        if let Some(n) = h.number(id) {
+            return Some(format!("<{k} id=\"{n}\" idx=\"{}\"/>", h.site(id, site)?));
+        }
         Some(format!("<{k} id=\"{}\" idx=\"{}\"/>", numbers.get(&id)?, if super::super::glue::own(site).is_some() { site % 1000 } else { site }))
     });
     said.collect()
 }
 fn write_shape(x: &mut Xml, f: &Shape, h: &mut dyn Host, numbers: &HashMap<u32, u32>, top: bool) {
-    let id = f.id.and_then(|i| numbers.get(&i)).copied().unwrap_or_else(|| h.next());
+    let id = f.id.and_then(|i| numbers.get(&i)).copied().or_else(|| h.number(f.id?)).unwrap_or_else(|| h.next());
     let name = if f.name.is_empty() { ooxml::numbered("Forma", &id) } else { f.name.clone() };
     let descr = f.description.as_ref().map(|d| format!(" descr=\"{}\"", super::super::dom::xml_escape(d))).unwrap_or_default();
     let nv = |tag: &str| format!("<{tag} id=\"{id}\" name=\"{}\"{descr}/>", super::super::dom::xml_escape(&name));
@@ -88,7 +103,7 @@ fn write_shape(x: &mut Xml, f: &Shape, h: &mut dyn Host, numbers: &HashMap<u32, 
             }
             x.raw("<a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr>");
             xfrm(x, &f.bbox, "a:xfrm");
-            x.raw("<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>");
+            x.raw(&super::super::look::pptx_outline(&f.look));
             looks(x, f, h);
             x.raw("</pic:spPr></pic:pic>");
         }
@@ -116,9 +131,9 @@ fn write_shape(x: &mut Xml, f: &Shape, h: &mut dyn Host, numbers: &HashMap<u32, 
                 *t = super::super::fontwork::paint_word_runs(t, &super::super::fontwork::word_paint(&p.0));
             }
             // Word does not take text in a connector.
-            let _ = write!(x.0, "<wps:wsp>{}{}<wps:spPr>", if top { String::new() } else { nv("wps:cNvPr") }, if line && text.is_none() { format!("<wps:cNvCnPr>{}</wps:cNvCnPr>", glue(f, numbers)).replace("<wps:cNvCnPr></wps:cNvCnPr>", "<wps:cNvCnPr/>") } else { "<wps:cNvSpPr/>".into() });
+            let _ = write!(x.0, "<wps:wsp>{}{}<wps:spPr>", if top { String::new() } else { nv("wps:cNvPr") }, if line && text.is_none() { format!("<wps:cNvCnPr>{}</wps:cNvCnPr>", glue(f, numbers, h)).replace("<wps:cNvCnPr></wps:cNvCnPr>", "<wps:cNvCnPr/>") } else { "<wps:cNvSpPr/>".into() });
             xfrm(x, &f.bbox, "a:xfrm");
-            geometry(x, &f.kind);
+            outline(x, f);
             if warp {
                 x.raw("<a:noFill/><a:ln><a:noFill/></a:ln>");
             } else if !line {
@@ -149,7 +164,9 @@ pub fn fill_xml(f: &Shape, h: &mut dyn Host) -> String {
 fn paint(x: &mut Xml, f: &Shape, h: &mut dyn Host) {
     match &f.fill {
         Some(Fill::Image { middle, tile, alpha }) => {
-            if let Some(r) = h.image(*middle) {
+            if let Some(name) = h.pattern(*middle).filter(|_| tile.as_ref().is_some_and(super::super::pictures::of_pattern)) {
+                fill(x, &Fill::Image { middle: 0, tile: None, alpha: *alpha }, &mut Ctx::new(Rels::default(), &[name]));
+            } else if let Some(r) = h.image(*middle) {
                 x.raw(&super::blip_fill(&r, tile.as_ref(), *alpha, Some(super::super::pictures::around(&f.bbox))));
             }
         }

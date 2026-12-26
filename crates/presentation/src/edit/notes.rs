@@ -168,6 +168,13 @@ impl Editor {
     pub fn set_notes(&mut self, i: usize, text: &str) -> R<()> {
         self.write_notes(i, text, false)
     }
+    /// What was just done to the notes goes on with the next letters.
+    pub fn notes_go_on(&mut self, i: usize) {
+        let key = self.d(i).map(|d| (d.sid as u64, TYPED));
+        if let Some(u) = self.done.last_mut() {
+            u.opened = key;
+        }
+    }
     /// The same while typing: undone at once with what was typed before.
     pub fn type_notes(&mut self, i: usize, text: &str) -> R<()> {
         self.write_notes(i, text, true)

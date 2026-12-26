@@ -5,7 +5,7 @@ use super::calc_cells::CellsOp;
 use ::spreadsheet::edit::{Editor, Axis2};
 use ::spreadsheet::merging::{at_stake, Keep};
 use ::spreadsheet::styles::{HAlign, VAlign};
-use ::spreadsheet::{letters, Restyle, Range, Kind, MAX_COLS, MAX_ROWS};
+use ::spreadsheet::{letters, r1c1, Restyle, Range, Kind, MAX_COLS, MAX_ROWS};
 
 /// Cell being typed.
 pub(super) struct CellEdit {
@@ -25,6 +25,16 @@ pub(super) struct CellEdit {
     /// Where it will be written.
     pub sheets: Vec<usize>,
     pub past: super::cell_undo::Past,
+}
+impl CellEdit {
+    /// What is typed, with its references as everything but the screen has them.
+    pub fn text(&self, l: &Workbook) -> String {
+        if r1c1::on() && !text_format(l, self.sheet, self.pos) { r1c1::typed(&self.field.text, self.pos) } else { self.field.text.clone() }
+    }
+}
+/// What is typed there is a text whatever it looks like.
+fn text_format(l: &Workbook, i: usize, (f, c): (u32, u32)) -> bool {
+    l.csv || l.sheets.get(i).is_some_and(|h| l.styles.format(h.style(f, c)).is_text())
 }
 
 pub(super) const FORMATS: [(&str, &str); 10] = [
@@ -78,19 +88,26 @@ impl App {
         }
         let p = self.tabs.get_mut(self.current)?;
         let (View::Sheet(v), Some(e)) = (&mut p.view, &mut p.editor) else { return None };
-        let (before, version) = (v.names(), e.version());
-        if v.workbook.is_recording() && !e.is_signed() {
-            e.sign_as(&crate::settings::user_name());
-        }
-        // Some changes write first those that there were.
-        v.tell_place();
+        Self::sign_changes(e, v);
+        let before = super::apart::Before::of(e, v);
+        let version = before.version;
         let r = f(e, v);
         // Whatever it takes, it is undone at once.
         e.join_since(version);
-        if e.version() != version || r.is_ok() {
-            v.after_edit(&before);
+        before.shown(e, v, r.is_ok());
+        self.changed(r)
+    }
+    /// The changes that are recorded say whose they are.
+    pub(super) fn sign_changes(e: &mut Editor, v: &SheetView) {
+        if v.workbook.is_recording() && !e.is_signed() {
+            e.sign_as(&crate::settings::user_name());
         }
-        let left = std::mem::take(&mut e.rules_left);
+    }
+    /// After a change of the workbook in view: tells why not, if it was not made, and looks again at what
+    /// depends on the cells.
+    pub(super) fn changed<T>(&mut self, r: Result<T, String>) -> Option<T> {
+        let p = self.tabs.get_mut(self.current)?;
+        let left = p.editor.as_mut().is_some_and(|e| std::mem::take(&mut e.rules_left));
         let r = match r {
             Ok(r) => {
                 p.note = left.then(|| "Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.".into());
@@ -142,6 +159,7 @@ impl App {
 
     /// Starts typing. With no text, what is there is edited.
     pub(super) fn start_cell(&mut self, text: Option<&str>) -> bool {
+        let direct = text.is_some();
         if !self.can_edit() {
             return false;
         }
@@ -149,6 +167,9 @@ impl App {
         let Some(v) = self.sheet_view() else { return false };
         let Some(h) = v.sheet() else { return false };
         if !v.workbook.is_open(&h, pos.0, pos.1) {
+            if self.ask_range_key(sheet, pos) {
+                return false;
+            }
             self.notify("La hoja está protegida: esta celda no se puede cambiar");
             return false;
         }
@@ -156,6 +177,10 @@ impl App {
         if previous.len() > 32_767 * 4 {
             self.notify("El contenido de esta celda es demasiado largo para editarlo aquí");
             return false;
+        }
+        let mut text = text.map_or(previous, str::to_string);
+        if direct && !text_format(&v.workbook, sheet, pos) || h.formula(pos.0, pos.1).is_some() && !direct {
+            text = r1c1::shown(text, pos);
         }
         let over = self.typed_over(pos);
         let sheets = self.sheet_view().map(|v| v.chosen_sheets()).unwrap_or_default();
@@ -165,11 +190,11 @@ impl App {
         }
         let p = &mut self.tabs[self.current];
         p.note = None;
-        p.cell = Some(CellEdit { field: TextField::new(text.unwrap_or(&previous)), sheet, pos, over, direct: text.is_some(), arrowhead: None, help: Default::default(), rich: None, sheets, past: Default::default() });
-        if text.is_none() {
+        p.cell = Some(CellEdit { field: TextField::new(&text), sheet, pos, over, direct, arrowhead: None, help: Default::default(), rich: None, sheets, past: Default::default() });
+        if !direct {
             self.start_letters();
         }
-        self.start_past(text.is_some());
+        self.start_past(direct);
         self.internal = None;
         self.mark();
         true
@@ -181,6 +206,7 @@ impl App {
         if let Some(c) = self.tabs.get_mut(self.current).and_then(|p| p.cell.take()) {
             if let Some(v) = self.sheet_view() {
                 v.go_to_sheet(c.sheet);
+                v.restore_group(&c.sheets);
                 v.go_to_cell(c.pos.0, c.pos.1);
             }
         }
@@ -201,17 +227,19 @@ impl App {
         }
         let Some(c) = self.tabs.get_mut(self.current).and_then(|p| p.cell.take()) else { return true };
         let (f, col) = c.pos;
-        let mut text = c.field.text.clone();
         let letters = super::rich_text::typed(&c);
         if let Some(v) = self.sheet_view() {
             if v.idx != c.sheet {
                 v.go_to_sheet(c.sheet);
-                v.restore_group(&c.sheets);
             }
+            v.restore_group(&c.sheets);
             v.go_to_cell(f, col);
+            let mut text = c.text(&v.workbook);
+            // As a formula would be read: it says below if it is one.
+            let signed = if r1c1::on() && text.trim_start().starts_with(['+', '-']) { r1c1::to_a1(&text, c.pos) } else { text.clone() };
             // `+A1*2` is a formula too, as in the other programs.
-            if letters.is_none() && Editor::is_signed_formula(&v.workbook, c.sheet, c.pos, &text) {
-                text.insert(0, '=');
+            if letters.is_none() && Editor::is_signed_formula(&v.workbook, c.sheet, c.pos, &signed) {
+                text = format!("={signed}");
             }
             let same = letters.is_none() && c.sheets.iter().all(|i| v.workbook.sheets.get(*i).is_some_and(|h| super::arrays::edited(&v.workbook, h, f, col) == text));
             self.note_cell(&text);
@@ -275,6 +303,12 @@ impl App {
         c.field.text.starts_with(['=', '+', '-'])
             && (c.arrowhead.is_some() || c.field.text[..c.field.range().0].trim_end().ends_with(['=', '+', '-', '*', '/', '^', '&', '(', ';', ':', '<', '>', ',']))
     }
+    /// The same cells, now of other sheets.
+    pub(super) fn point_again(&mut self) {
+        if let Some((_, a, b)) = self.tabs.get(self.current).and_then(|p| p.cell.as_ref()).and_then(|c| c.arrowhead) {
+            self.señalar(a, b);
+        }
+    }
     /// Writes the pointed-at cell or range into the formula.
     fn señalar(&mut self, a: (u32, u32), b: (u32, u32)) {
         let Some(p) = self.tabs.get_mut(self.current) else { return };
@@ -287,8 +321,17 @@ impl App {
         } else {
             v.sheet().and_then(|h| h.merged_at(r.f0, r.c0)).filter(|m| *m == r).map_or(r, |m| Range::single(m.f0, m.c0)).a1()
         };
-        if v.idx != c.sheet {
-            t = format!("{}!{t}", ::spreadsheet::functions::quote_sheet(&v.workbook.sheets[v.idx].name));
+        // Sheets that were not chosen when it started are those of a 3D reference.
+        let there = v.chosen_sheets();
+        let several = there.len() > 1 && (there.len() != c.sheets.len() || there.iter().any(|i| !c.sheets.contains(i)));
+        let name = |i: Option<&usize>| i.and_then(|i| v.workbook.sheets.get(*i)).map_or("", |h| &h.name);
+        if several {
+            t = format!("{}!{t}", ::spreadsheet::functions::quote_sheets(name(there.iter().min()), name(there.iter().max())));
+        } else if v.idx != c.sheet {
+            t = format!("{}!{t}", ::spreadsheet::functions::quote_sheet(name(Some(&v.idx))));
+        }
+        if r1c1::on() {
+            t = r1c1::from_a1(&t, c.pos);
         }
         let (x, y) = c.arrowhead.map_or(c.field.range(), |p| p.0);
         c.field.text.replace_range(x..y, &t);
@@ -346,10 +389,12 @@ impl App {
             }
             Key::F4 => {
                 if c.field.text.starts_with('=') {
-                    let i = c.field.cur;
-                    if let Some((t, a, b)) = set_global(&c.field.text, i) {
+                    // What has just been pointed at changes whole, and so does what is chosen, which stays so.
+                    let chosen = c.field.cur != c.field.anchor;
+                    let at = c.arrowhead.map_or(c.field.range(), |p| p.0);
+                    if let Some((t, a, b)) = if r1c1::on() { r1c1::cycle(&c.field.text, at, c.pos) } else { set_global(&c.field.text, at) } {
                         c.field.text = t;
-                        (c.field.anchor, c.field.cur) = (b, b);
+                        (c.field.anchor, c.field.cur) = (if chosen { a } else { b }, b);
                         c.arrowhead = c.arrowhead.map(|p| ((a, b), p.1, p.2));
                     }
                 }
@@ -375,12 +420,12 @@ impl App {
                 } else if !c.field.text.starts_with('=') {
                     self.confirm_cell(df, dc);
                 } else {
-                    c.field.key(k, m, text);
+                    c.field.plain_key(k, m, text);
                 }
             }
             _ => {
                 c.arrowhead = None;
-                c.field.key(k, m, text);
+                c.field.plain_key(k, m, text);
                 if !m.ctrl && !m.alt {
                     self.autocorrect_cell(text.unwrap_or(""));
                     self.autoinput_after_key(k, text);
@@ -451,17 +496,19 @@ impl App {
         self.optimal_widths(&v);
     }
     pub(super) fn fill_in(&mut self, de: Range, until: Range) {
-        if de != until && self.edit_group(|e, l, i| e.fill_in(l, i, de, until)).is_some() {
-            self.grow_columns(&[until]);
-            if let Some(v) = self.sheet_view() {
-                v.choose(until);
-            }
+        if de != until {
+            self.edit_group_apart(super::apart::size(&until), move |e, l, i| e.fill_in(l, i, de, until), move |app, _| {
+                app.grow_columns(&[until]);
+                if let Some(v) = app.sheet_view() {
+                    v.choose(until);
+                }
+            });
         }
     }
     /// Range the fill reaches depending on where the mouse is.
     pub(super) fn fill_target(&mut self, de: Range, x: f32, y: f32) -> Option<Range> {
         let v = self.sheet_view()?;
-        let c = v.body();
+        let c = v.cells_area();
         let (f, c) = match v.place(x.clamp(c[0], c[0] + c[2] - 2.), y.clamp(c[1], c[1] + c[3] - 2.))? {
             (Some(f), Some(c)) => (f, c),
             _ => return None,
@@ -540,35 +587,54 @@ impl App {
         let id = self.tabs[self.current].id;
         let own = self.internal.take().filter(|c| c.0 == id && clean(&c.1.text) == clean(s));
         // Ctrl+Shift+V with something copied here: paste special.
-        if let Some(c) = own.as_ref().filter(|_| values).map(|c| c.1.clone()) {
+        if let Some((c, sheet)) = own.as_ref().filter(|_| values).map(|c| (c.1.clone(), c.2)) {
             self.internal = own;
-            return self.open_paste_special(c);
+            return self.open_paste_special(c, sheet);
         }
-        let done = match &own {
-            Some((_, c, _)) if c.cut => self.edit(|e, v| e.paste(&mut v.workbook, sheet, r, c, values)),
-            Some((_, c, _)) => self.edit_group(|e, l, i| e.paste(l, i, r, c, values)),
-            None if s.is_empty() => None,
-            None => self.edit_group(|e, l, i| e.paste_text(l, i, a, s)),
+        // What was copied can be pasted again, once it is; not what was cut.
+        let copied = own.map(|(id, c, sheet)| (id, Arc::new(c), sheet));
+        let pasted = |app: &mut App, r: Range| {
+            if let Some(v) = app.sheet_view() {
+                v.choose_pasted(r);
+            }
+            app.grow_columns(&[r]);
         };
-        if let (Some(r), Some(v)) = (done, self.sheet_view()) {
-            v.choose_pasted(r);
-            self.grow_columns(&[r]);
+        match copied.as_ref().map(|c| c.1.clone()) {
+            Some(c) => {
+                // What moves takes with it all that reads it.
+                let cells = c.num_cells().max(if r.f1 < MAX_ROWS - 1 && r.c1 < MAX_COLS - 1 { super::apart::size(&r) } else { 0 });
+                if c.cut {
+                    self.edit_apart(cells.saturating_mul(5), move |e, l| e.paste(l, sheet, r, &c, values), pasted);
+                } else {
+                    self.edit_group_apart(cells, move |e, l, i| e.paste(l, i, r, &c, values), pasted);
+                }
+            }
+            None if s.is_empty() => {}
+            None => {
+                let (s, cells) = (s.to_string(), s.len() as u64 / 4);
+                self.edit_group_apart(cells, move |e, l, i| e.paste_text(l, i, a, &s), pasted);
+            }
         }
-        self.internal = own.filter(|c| !c.1.cut);
+        self.internal = copied.filter(|c| !c.1.cut).map(|(id, c, sheet)| (id, Arc::unwrap_or_clone(c), sheet));
         self.mark();
     }
     pub(super) fn sheet_undo(&mut self, redo: bool) {
         let Some(p) = self.tabs.get_mut(self.current).filter(|p| !p.is_loading) else { return };
         let (View::Sheet(v), Some(e)) = (&mut p.view, &mut p.editor) else { return };
-        let before = v.names();
+        let (before, splits, was) = (v.names(), v.splits(), e.version());
         let Some((sheet, r)) = e.undo(&mut v.workbook, redo) else { return };
         v.after_edit(&before);
-        if v.workbook.sheets.get(sheet).is_some_and(|h| !h.hidden) && v.idx != sheet {
-            v.go_to_sheet(sheet);
-        }
-        v.choose(r);
-        if r.f1 - r.f0 < 100 && r.c1 - r.c0 < 50 {
-            v.focus();
+        v.split_undone(sheet, &splits);
+        // What is of the whole sheet says its first cell: also when done again, where the order was given.
+        let place = if !redo { Some(e.version()) } else { Some(was).filter(|w| r == Range::single(0, 0) && v.sheet_of_place(*w) == Some(sheet)) };
+        if !place.is_some_and(|k| v.go_back_to(k)) {
+            if v.workbook.sheets.get(sheet).is_some_and(|h| !h.hidden) && v.idx != sheet {
+                v.go_to_sheet(sheet);
+            }
+            v.choose(r);
+            if r.f1 - r.f0 < 100 && r.c1 - r.c0 < 50 {
+                v.focus();
+            }
         }
         p.note = None;
         self.internal = None;
@@ -579,15 +645,14 @@ impl App {
         }
     }
     /// Changes the format of all the ranges; `what` also gets which one it is.
-    pub(super) fn stylize(&mut self, what: &dyn Fn(usize, u32, u32) -> Vec<Restyle>) {
+    pub(super) fn stylize(&mut self, what: impl Fn(usize, u32, u32) -> Vec<Restyle> + Send + 'static) {
         if !self.picks().is_empty() {
             // It would go to a cell that nobody is looking at.
             return self.notify("Hay un objeto elegido: pulsa Esc para dar formato a las celdas");
         }
         let v = self.ranges();
-        if self.edit_group(|e, l, i| e.style_many(l, i, &v, what)).is_some() {
-            self.grow_columns(&v);
-        }
+        let (cells, all) = (self.cells_in(&v), v.clone());
+        self.edit_group_apart(cells, move |e, l, i| e.style_many(l, i, &v, &what), move |app, ()| app.grow_columns(&all));
     }
     /// Numbers that no longer fit widen their column, if nobody gave it a width, in the chosen sheets.
     pub(super) fn grow_columns(&mut self, r: &[Range]) {
@@ -650,13 +715,13 @@ impl App {
             _ => None,
         };
         if let Some(x) = what {
-            self.stylize(&|_, _, _| vec![x.clone()]);
+            self.stylize(move |_, _, _| vec![x.clone()]);
             return None;
         }
         match a {
             Action::Borders(k) => {
                 let v = self.ranges();
-                self.stylize(&|n, f, c| {
+                self.stylize(move |n, f, c| {
                 let r = v[n];
                 let (i, d, a, b) = (c == r.c0, c == r.c1, f == r.f0, f == r.f1);
                 let on = |x: bool| x.then_some(true);
@@ -682,14 +747,17 @@ impl App {
                     return None;
                 }
                 let on = h.merged.iter().any(|m| ::spreadsheet::areas::inside(*m, r));
-                self.edit_group(|e, l, i| if on { e.merge(l, i, r) } else { e.merge_keeping(l, i, r, Keep::First) });
+                let cells = self.cells_in(&[r]);
+                self.edit_group_apart(cells, move |e, l, i| if on { e.merge(l, i, r) } else { e.merge_keeping(l, i, r, Keep::First) }, |_, _| ());
             }
             Action::MergeNow(all) => {
-                self.edit_group(|e, l, i| e.merge_keeping(l, i, r, if all { Keep::Joined } else { Keep::First }));
+                let cells = self.cells_in(&[r]);
+                self.edit_group_apart(cells, move |e, l, i| e.merge_keeping(l, i, r, if all { Keep::Joined } else { Keep::First }), |_, _| ());
             }
             Action::Backspace => {
                 let ranges = self.ranges();
-                self.edit_group(|e, l, i| if ranges.len() > 1 { e.delete_many(l, i, &ranges) } else { e.delete(l, i, r) });
+                let cells = self.cells_in(&ranges);
+                self.edit_group_apart(cells, move |e, l, i| if e.delete_checkboxes(l, i, &ranges)? { Ok(()) } else if ranges.len() > 1 { e.delete_many(l, i, &ranges) } else { e.delete(l, i, r) }, |_, _| ());
             }
             Action::Rows(d) | Action::Columns(d) => {
                 let rows = matches!(a, Action::Rows(_));
@@ -729,7 +797,8 @@ impl App {
                     });
                     return None;
                 }
-                self.edit(|e, v| e.sort(&mut v.workbook, sheet, z, c, desc));
+                let cells = self.cells_in(&[z]);
+                self.edit_apart(cells, move |e, l| e.sort(l, sheet, z, c, desc), |_, _| ());
             }
             // One of a pivot table goes with it, and leaves its totals out.
             Action::Chart(kind) if ::spreadsheet::pivot_charts::suits(kind as usize) && self.on_pivot().is_some() => self.pivot_chart(kind, false),
@@ -751,16 +820,22 @@ impl App {
             }
             Action::SortNow(desc, table) => {
                 let z = if table { block(&h, f, c) } else { r };
-                self.edit(|e, v| e.sort(&mut v.workbook, sheet, z, c, desc));
+                let cells = self.cells_in(&[z]);
+                self.edit_apart(cells, move |e, l| e.sort(l, sheet, z, c, desc), |_, _| ());
             }
             Action::Page(q) => {
                 self.edit(|e, v| e.page(&mut v.workbook, sheet, q));
             }
             Action::Freeze => {
-                let (f, c) = if h.frozen != (0, 0) { (0, 0) } else if (f, c) == (0, 0) { (1, 0) } else { (f, c) };
-                self.edit(|e, v| e.freeze(&mut v.workbook, sheet, f, c));
+                let left = self.leave_pages();
+                // What was frozen could not be seen: it is there again.
+                if !left || h.frozen == (0, 0) {
+                    let (f, c) = if h.frozen != (0, 0) { (0, 0) } else if (f, c) == (0, 0) { (1, 0) } else { (f, c) };
+                    self.edit(|e, v| e.freeze(&mut v.workbook, sheet, f, c));
+                }
+                self.tell_pages_left(left);
             }
-            Action::Sum => self.autosum(r, (f, c)),
+            Action::Sum => self.autosum(r, (f, c), "SUM"),
             Action::NewSheet => {
                 if let Some(i) = self.edit(|e, v| e.add_sheet(&mut v.workbook, v.idx)) {
                     if let Some(v) = self.sheet_view() {
@@ -829,6 +904,12 @@ impl App {
             Key::Tab if !m.shift && !m.ctrl && !m.alt && self.tab_in_cells() => {}
             Key::Enter | Key::Tab if (r.f0, r.c0) != (r.f1, r.c1) => return false,
             Key::Char(x) if !m.ctrl && !m.alt => {
+                if x == ' ' && !m.shift {
+                    let v = self.ranges();
+                    if self.tick(v) {
+                        return true;
+                    }
+                }
                 let t: String = text.unwrap_or("").chars().filter(|c| !c.is_control()).collect();
                 let t = if t.is_empty() && x == ' ' { " ".into() } else { t };
                 if t.is_empty() {
@@ -857,10 +938,11 @@ impl App {
         }
         let Some(p) = self.tabs.get(self.current) else { return };
         let (View::Sheet(v), Some(c)) = (&p.view, &p.cell) else { return };
-        let Some(h) = v.sheet().filter(|_| v.idx == c.sheet) else { return };
+        // Pointing at another sheet, what the function takes is still seen, under the bar.
+        let Some(h) = v.sheet().filter(|_| v.idx == c.sheet) else { return self.paint_formula_help(o, t, None) };
         let (f, col) = c.pos;
         let b = v.seen(v.bbox(h.merged_at(f, col).unwrap_or(Range::single(f, col))));
-        let z = v.body();
+        let z = if v.is_split() { v.seen(v.cells_area()) } else { v.body() };
         if b[0] >= z[0] + z[2] || b[1] >= z[1] + z[3] || b[0] + b[2] <= z[0] || b[1] + b[3] <= z[1] {
             return self.paint_formula_help(o, t, None);
         }
@@ -983,6 +1065,7 @@ impl App {
             v.extend(self.object_options(i));
             if self.on_shape() {
                 v.push(op("Editar la forma…", "", Action::Data(super::data::DataAction::Tool(super::data_tools::Tool::EditShape))));
+                v.push(super::shared::usual::entry());
             }
             if self.chosen_slicer().is_some() {
                 v.push(super::slicers::settings_entry());
@@ -1056,12 +1139,21 @@ impl App {
         let Some((i, c)) = self.sheet_name.take() else { return };
         self.edit(|e, v| e.rename(&mut v.workbook, i, c.text.trim()));
     }
-    fn autosum(&mut self, r: Range, (f, c): (u32, u32)) {
+    /// Under the numbers, or beside them, with a function: SUM, AVERAGE…
+    pub(super) fn sheet_total(&mut self, name: &str) {
+        if !self.can_edit() || !self.confirm_cell(0, 0) {
+            return;
+        }
+        if let Some((_, r, at)) = self.active() {
+            self.autosum(r, at, name);
+        }
+    }
+    fn autosum(&mut self, r: Range, (f, c): (u32, u32), name: &str) {
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
         let num = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| x.kind == Kind::Num);
         let single = (r.f0, r.c0) == (r.f1, r.c1) || h.merged_at(f, c) == Some(r);
         if !single && r.f1 < MAX_ROWS - 1 && r.c1 < MAX_COLS - 1 {
-            let sum = local_sum();
+            let sum = local_name(name);
             let v: Vec<_> = totals(&h, r).into_iter().map(|(f, c, z)| (f, c, format!("={sum}({})", z.a1()))).collect();
             if !v.is_empty() {
                 self.edit_group(|e, l, i| e.write(l, i, v.clone()));
@@ -1081,7 +1173,7 @@ impl App {
             (b < e).then(|| Range { f0: f, c0: b, f1: f, c1: c - 1 })
         });
         let t = t.map_or(String::new(), |t| t.a1());
-        if self.start_cell(Some(&format!("={}({t})", local_sum()))) {
+        if self.start_cell(Some(&format!("={}({t})", local_name(name)))) {
             if let Some(e) = self.tabs.get_mut(self.current).and_then(|p| p.cell.as_mut()) {
                 let n = e.field.text.len() - 1;
                 e.field.set(n, false);
@@ -1152,22 +1244,59 @@ pub(super) fn ends(d: (Option<u32>, Option<u32>)) -> Option<((u32, u32), (u32, u
         _ => None,
     }
 }
-/// F4: the reference next to the cursor cycles through `A1`, `$A$1`, `A$1` and `$A1`.
-fn set_global(t: &str, cur: usize) -> Option<(String, usize, usize)> {
-    let es = |c: char| c.is_ascii_alphanumeric() || c == '$';
-    let a = t[..cur].char_indices().rev().take_while(|x| es(x.1)).last().map_or(cur, |x| x.0);
-    let b = t[cur..].char_indices().find(|x| !es(x.1)).map_or(t.len(), |x| cur + x.0);
-    let r = &t[a..b];
-    let (f, c) = ::spreadsheet::cell_ref(r)?;
-    let (pc, pf) = (r.starts_with('$'), r[1..].contains('$'));
-    let (x, y) = match (pc, pf) {
-        (false, false) => ("$", "$"),
-        (true, true) => ("", "$"),
-        (false, true) => ("$", ""),
-        (true, false) => ("", ""),
+/// F4: the reference next to the cursor, or all of those between the two ends of `sel`, cycle through
+/// `A1`, `$A$1`, `A$1` and `$A1`. One of whole columns or rows (`A:A`, `1:3`) has only two states.
+/// Returns the text and where what changed is.
+fn set_global(t: &str, sel: (usize, usize)) -> Option<(String, usize, usize)> {
+    let one = |c: char| c.is_ascii_alphanumeric() || c == '$';
+    let left = |i: usize, es: &dyn Fn(char) -> bool| t[..i].char_indices().rev().take_while(|x| es(x.1)).last().map_or(i, |x| x.0);
+    let right = |i: usize, es: &dyn Fn(char) -> bool| t[i..].char_indices().find(|x| !es(x.1)).map_or(t.len(), |x| i + x.0);
+    let lone = |r: &str| {
+        let r = r.strip_prefix('$').unwrap_or(r);
+        !r.is_empty() && r.len() < 8 && (r.bytes().all(|b| b.is_ascii_alphabetic()) || r.bytes().all(|b| b.is_ascii_digit()))
     };
-    let n = format!("{x}{}{y}{}", letters(c), f + 1);
-    Some((format!("{}{n}{}", &t[..a], &t[b..]), a, a + n.len()))
+    let (mut a, mut b) = (left(sel.0, &one), right(sel.1, &one));
+    if sel.0 == sel.1 && lone(&t[a..b]) {
+        // Half of `A:A`: the other half goes with it.
+        let whole = |c: char| one(c) || c == ':';
+        let (x, y) = (left(a, &whole), right(b, &whole));
+        if t[y..].starts_with('!') || t[x..y].split_once(':').is_none_or(|(p, q)| !lone(p) || !lone(q)) {
+            return None;
+        }
+        (a, b) = (x, y);
+    }
+    let (mut n, mut i, mut state, mut quote) = (String::new(), a, None, None);
+    while let Some(c) = t[i..b].chars().next() {
+        let end = if one(c) { right(i, &one).min(b) } else { i + c.len_utf8() };
+        let r = &t[i..end];
+        // Not in a text or the name of a sheet, nor the name of a function or a part of a longer one.
+        let part = |c: char| c.is_alphanumeric() || matches!(c, '_' | '.' | '!' | '(' | '[');
+        let apart = quote.is_none() && !t[end..].starts_with(part) && !t[..i].ends_with(|c: char| c.is_alphanumeric() || matches!(c, '_' | '.' | '['));
+        if matches!(c, '"' | '\'') && quote.is_none_or(|q| q == c) {
+            quote = if quote.is_some() { None } else { Some(c) };
+        }
+        let bare = r.replace('$', "");
+        let sheets = t[end..].strip_prefix(':').is_some_and(|x| x.trim_start_matches(one).starts_with('!'));
+        let columns = lone(r) && !sheets && (t[..i].ends_with(':') || t[end..].starts_with(':'));
+        if !one(c) || !apart || sheets || !columns && ::spreadsheet::cell_ref(r).is_none() {
+            n += r;
+        } else {
+            let (x, y) = *state.get_or_insert_with(|| match (r.starts_with('$'), r[1..].contains('$')) {
+                (true, _) if columns => ("", ""),
+                (false, false) => ("$", "$"),
+                (true, true) => ("", "$"),
+                (false, true) => ("$", ""),
+                (true, false) => ("", ""),
+            });
+            let row = bare.find(|c: char| c.is_ascii_digit()).unwrap_or(bare.len());
+            let y = if columns { "" } else { y };
+            n += &format!("{x}{}{y}{}", bare[..row].to_uppercase(), &bare[row..]);
+        }
+        i = end;
+    }
+    state?;
+    let end = a + n.len();
+    Some((format!("{}{n}{}", &t[..a], &t[b..]), a, end))
 }
 /// Block of cells with data around one, without its header if it seems to have one.
 pub(super) fn whole_block(h: &::spreadsheet::Sheet, f: u32, c: u32) -> Range {
@@ -1221,9 +1350,9 @@ pub(super) fn change(t: &str, de: &str, a: &str) -> String {
     }
     o + &t[end..]
 }
-/// SUM as the locale writes it, for AutoSum.
-fn local_sum() -> &'static str {
-    ::spreadsheet::catalog::by_en_name("SUM").map_or("SUM", |f| f.name())
+/// A function as the locale writes it, for AutoSum.
+fn local_name(name: &str) -> &str {
+    ::spreadsheet::catalog::by_en_name(name).map_or(name, |f| f.name())
 }
 #[cfg(test)]
 mod text_tests {
@@ -1233,11 +1362,25 @@ mod text_tests {
         let mut t = "=SUMA(B12;C3)".to_string();
         let mut v = vec![];
         for _ in 0..4 {
-            let (n, _, _) = set_global(&t, 8).unwrap();
+            let (n, _, _) = set_global(&t, (8, 8)).unwrap();
             v.push(n[6..n.find(';').unwrap()].to_string());
             t = n;
         }
         assert_eq!(v, ["$B$12", "B$12", "$B12", "B12"]);
+        // A range just pointed at, or a piece of the formula, all at once.
+        let f4 = |t: &str, a: usize, b: usize| set_global(t, (a, b)).map(|x| x.0);
+        assert_eq!(f4("=SUMA(B4:AF4", 6, 12).as_deref(), Some("=SUMA($B$4:$AF$4"));
+        assert_eq!(f4("=SUMA($B$4:$AF$4", 6, 16).as_deref(), Some("=SUMA(B$4:AF$4"));
+        assert_eq!(f4("='ene 25'!A1:B2+ENE25!C3&\"D4\"", 0, 28).as_deref(), Some("='ene 25'!$A$1:$B$2+ENE25!$C$3&\"D4\""));
+        // Typed, only the end the cursor is at.
+        assert_eq!(f4("=SUMA(B4:AF4", 12, 12).as_deref(), Some("=SUMA(B4:$AF$4"));
+        // Whole columns and rows.
+        assert_eq!(f4("=SUMA(Hoja1!A:B)", 15, 15).as_deref(), Some("=SUMA(Hoja1!$A:$B)"));
+        assert_eq!(f4("=SUMA(Hoja1!$A:$B)", 6, 17).as_deref(), Some("=SUMA(Hoja1!A:B)"));
+        assert_eq!(f4("=SUMA(1:3)", 9, 9).as_deref(), Some("=SUMA($1:$3)"));
+        // The sheets of a 3D reference are not columns.
+        assert_eq!(f4("=SUMA(Ene:Dic!B4)", 0, 17).as_deref(), Some("=SUMA(Ene:Dic!$B$4)"));
+        assert_eq!((f4("=SUMA(", 5, 5), f4("=12", 3, 3), f4("=LOG10(2)", 0, 9), f4("=Ene:Dic!", 6, 6)), (None, None, None, None));
         assert_eq!((word("=A1+PROM"), word("=B$SU"), word("=A1")), ("PROM", "", ""));
         assert_eq!(change("Año año AÑOS", "AÑO", "x"), "x x xS");
         assert_eq!((other_size(11., 1), other_size(11., -1), other_size(6., -1)), (12., 10., 6.));

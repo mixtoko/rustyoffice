@@ -1,7 +1,7 @@
 //! Dialogs of the tools that compute something: consolidate, scenarios, multiple operations,
 //! solver, statistical analyses, and the look of a table.
 use super::data::data_range;
-use super::form::{range, range_text, Form, Item, Values};
+use super::form::{nothing_in, range, range_text, Form, Item, Values};
 use super::*;
 use ::spreadsheet::analysis::{Analysis, Tails};
 use ::spreadsheet::autoformat::Look;
@@ -86,7 +86,7 @@ impl App {
         // A selected block is the first source; otherwise the cursor is where the result goes.
         let one = (r.f0, r.c0) == (r.f1, r.c1);
         let from = if one { String::new() } else { range_text(&v.workbook, usize::MAX, (i, r)) };
-        let to = if one { Range::single(f, c).a1() } else { String::new() };
+        let to = if one { ::spreadsheet::r1c1::cells(Range::single(f, c)) } else { String::new() };
         let items = vec![
             Item::Lines(1, "Rangos de datos, uno en cada línea", 5),
             Item::Choice(2, "Función", FUNCTIONS.iter().map(|f| crate::lang::tr(f.0).to_string()).collect(), 0),
@@ -115,7 +115,7 @@ impl App {
     pub(in super::super) fn open_scenarios(&mut self) {
         let Some((i, r, _)) = self.active() else { return };
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
-        let names = |h: &::spreadsheet::Sheet| h.scenarios.iter().map(|s| if s.comment.is_empty() { s.name.clone() } else { format!("{} – {}", s.name, s.comment.replace('\n', " ")) }).collect::<Vec<_>>();
+        let names = |h: &::spreadsheet::Sheet| h.scenarios.iter().map(|s| if s.comment.is_empty() { crate::lang::own(&s.name) } else { format!("{} – {}", s.name, s.comment.replace('\n', " ")) }).collect::<Vec<_>>();
         let cells = |s: &::spreadsheet::scenarios::Scenario| {
             // Runs of a column together.
             let mut v: Vec<Range> = vec![];
@@ -125,7 +125,7 @@ impl App {
                     _ => v.push(Range::single(p.0, p.1)),
                 }
             }
-            v.iter().map(|r| r.a1()).collect::<Vec<_>>().join("; ")
+            v.iter().map(|r| ::spreadsheet::r1c1::cells(*r)).collect::<Vec<_>>().join("; ")
         };
         let items = vec![
             Item::List(1, 6, names(&h), 0),
@@ -141,6 +141,13 @@ impl App {
         f.button = None;
         f.width = 520.;
         f.cells = &[(7, Points::Several("; ")), (8, Points::Range)];
+        f.idle = |items, id| matches!(id, 2..=4) && nothing_in(items, 1);
+        f.enter = |d| match d.focus {
+            1 => Some(2),
+            5..=7 if d.typed_in(&[5, 6, 7]) => Some(9),
+            8 if d.typed_in(&[8]) => Some(4),
+            _ => None,
+        };
         f.press = Box::new(move |app, d, items, id| {
             let k = items.iter().find_map(|x| if let Item::List(1, _, _, k) = x { Some(*k) } else { None }).unwrap_or(0);
             let here = |app: &mut App| app.sheet_view().and_then(|v| v.workbook.sheets.get(i).cloned());
@@ -150,6 +157,7 @@ impl App {
                         d.set(5, &s.name);
                         d.set(6, &s.comment);
                         d.set(7, &cells(&s));
+                        d.kept();
                     }
                     return Ok(());
                 }
@@ -160,6 +168,7 @@ impl App {
                     let results = if t.is_empty() { None } else { Some(range(app, &t)?.1) };
                     let n = app.dialog_edit(|e, v| e.scenario_summary(&mut v.workbook, i, results))?;
                     app.go_to_new_sheet(n);
+                    d.kept();
                 }
                 _ => {
                     let (name, comment, t) = (d.text(5).to_string(), d.text(6).to_string(), d.text(7).to_string());
@@ -169,6 +178,7 @@ impl App {
                     }
                     let r: Vec<Range> = r.into_iter().map(|r| r.1).collect();
                     app.dialog_edit(|e, v| e.save_scenario(&mut v.workbook, i, &name, &comment, &r))?;
+                    d.kept();
                 }
             }
             if let Some(h) = here(app) {
@@ -181,7 +191,7 @@ impl App {
         let texts = vec![
             (5, first.map(|s| s.name.clone()).unwrap_or_default()),
             (6, first.map(|s| s.comment.clone()).unwrap_or_default()),
-            (7, first.map(cells).unwrap_or_else(|| r.a1())),
+            (7, first.map(cells).unwrap_or_else(|| ::spreadsheet::r1c1::cells(r))),
             (8, String::new()),
         ];
         self.open_form(f, texts);
@@ -220,7 +230,7 @@ impl App {
             items.pop();
             Ok(())
         });
-        let text = if (r.f0, r.c0) == (r.f1, r.c1) { String::new() } else { r.a1() };
+        let text = if (r.f0, r.c0) == (r.f1, r.c1) { String::new() } else { ::spreadsheet::r1c1::cells(r) };
         // With the table already chosen, the next thing is where its values go.
         let texts = if text.is_empty() { [1, 2, 3] } else { [2, 3, 1] };
         self.open_form(f, texts.map(|i| (i, if i == 1 { text.clone() } else { String::new() })).into());
@@ -262,7 +272,7 @@ impl App {
         form.labels = 180.;
         form.cells = &[(1, Points::Cell), (4, Points::Several("; ")), (5, Points::Argument), (6, Points::Several("; ")), (7, Points::Several("; "))];
         form.visible = |v, id| id != 3 || v.choice(2) == 2;
-        let at = if formula { Range::single(f, c).a1() } else { String::new() };
+        let at = if formula { ::spreadsheet::r1c1::cells(Range::single(f, c)) } else { String::new() };
         self.open_form(form, vec![(1, at), (3, String::new()), (4, String::new()), (5, String::new()), (6, String::new()), (7, String::new())]);
     }
 
@@ -327,7 +337,7 @@ impl App {
             12 | 13 => v.choice(1) == 14,
             _ => true,
         };
-        self.open_form(f, vec![(2, r.a1()), (6, String::new()), (7, "3".into()), (8, String::new()), (9, String::new()), (10, String::new()), (11, ::spreadsheet::functions::to_local("0.3")), (13, "10".into())]);
+        self.open_form(f, vec![(2, ::spreadsheet::r1c1::cells(r)), (6, String::new()), (7, "3".into()), (8, String::new()), (9, String::new()), (10, String::new()), (11, ::spreadsheet::functions::to_local("0.3")), (13, "10".into())]);
     }
 
     pub(in super::super) fn open_forecast(&mut self) {
@@ -356,7 +366,7 @@ impl App {
         let rows = (r.f1 - r.f0 + 1).saturating_sub(titles as u32);
         let sheet = self.active().map_or(0, |a| a.0);
         let season = self.sheet_view().and_then(|v| v.workbook.season_of(sheet, r, titles)).map(|k| k.to_string()).unwrap_or_default();
-        self.open_form(f, vec![(1, r.a1()), (3, (rows / 4).clamp(3, 60).to_string()), (4, "95".into()), (5, season)]);
+        self.open_form(f, vec![(1, ::spreadsheet::r1c1::cells(r)), (3, (rows / 4).clamp(3, 60).to_string()), (4, "95".into()), (5, season)]);
     }
 
     pub(in super::super) fn open_autoformat(&mut self) {
@@ -378,6 +388,6 @@ impl App {
         };
         let mut f = Form::new("Formato de tabla", items, Box::new(apply));
         f.cells = &[(7, Points::Range)];
-        self.open_form(f, vec![(7, r.a1())]);
+        self.open_form(f, vec![(7, ::spreadsheet::r1c1::cells(r))]);
     }
 }

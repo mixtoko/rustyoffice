@@ -48,7 +48,7 @@ fn from_libreoffice_to_the_engine() {
     e.refresh_pivot(&mut l, 1, months).unwrap();
     assert_eq!(seen(&l)[1..12], before[1..12]);
     let d = e.read_pivot(&l, 1, averages).unwrap();
-    assert_eq!((d.total_rows, d.total_columns, d.subtotals), (false, true, false));
+    assert_eq!((d.total_rows, d.total_columns, d.form.subtotal), (false, true, false));
     e.refresh_pivot(&mut l, 1, averages).unwrap();
     // Figs and North in 2024, as LibreOffice computed it.
     let h = &l.sheets[1];
@@ -380,7 +380,142 @@ fn styles_through_ods() {
     let back = to_xlsx(&o.bytes).unwrap().bytes;
     testdir::package::check("styles through ods", &back);
     assert_eq!(look(&workbook(&back)), before);
+    // How far in its labels go is said once, its own or that of all.
+    for (own, said) in [("0", "0"), ("3", "3"), ("many", "0")] {
+        let mut q = Package::from_bytes(o.bytes.clone()).unwrap();
+        let x = part(&o.bytes, "content.xml").replace(" ro:show=\"row-headers", &format!(" ro:indent=\"{own}\" ro:show=\"row-headers"));
+        q.set("content.xml", x.into_bytes());
+        let back = to_xlsx(&q.write().unwrap()).unwrap().bytes;
+        testdir::package::check("indent through ods", &back);
+        assert!(part(&back, "xl/pivotTables/pivotTable1.xml").contains(&format!(" indent=\"{said}\"")), "{own}");
+    }
     // The cells of a file of another program already have the look it gives them.
     let other = to_xlsx(ODS).unwrap().bytes;
     assert!(part(&other, "xl/pivotTables/pivotTable1.xml").contains("<pivotTableStyleInfo showRowHeaders=\"1\""));
+}
+
+/// The forms of a table, each with what goes with it, come back from an ODS; and what LibreOffice
+/// says of its compact form is understood.
+#[test]
+fn forms_through_ods() {
+    use spreadsheet::pivot::{Captions, Form, Shape};
+    let b = spreadsheet::blank::template("Data").write().unwrap();
+    let mut l = workbook(&b);
+    let mut e = Editor::new(b, false).unwrap();
+    let rows = ["Region;Fruit;Month;Sales", "North;Pears;Jan;10", "South;Pears;Feb;20", "North;Kiwis;Jan;5"];
+    e.write(&mut l, 0, rows.iter().enumerate().flat_map(|(f, r)| r.split(';').enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).unwrap();
+    let mut d = Definition::fresh(0, Range::read("A1:D4").unwrap());
+    (d.rows, d.values) = (vec![0, 1, 2], vec![Data::new(3, Function::Sum)]);
+    d.values_row = false;
+    e.create_pivot(&mut l, &d, Target::Cell(0, 0, 6)).unwrap();
+    let seen = |l: &spreadsheet::Workbook| (0..20).flat_map(|f| (6..12).map(move |c| (f, c))).map(|(f, c)| l.visible(&l.sheets[0], f, c)).collect::<Vec<_>>();
+    for shape in Shape::ALL {
+        for k in 0..16 {
+            d.form = Form { shape, subtotal: k & 1 > 0, top: k & 2 > 0 || shape == Shape::Tabular, repeat: k & 4 > 0, blank: k & 8 > 0 };
+            d.captions = Captions { rows: Some("The \"rows\"".into()), columns: Some("Months".into()), total: Some("All".into()) };
+            // Only the last one is by itself in its column.
+            d.forms = if k % 5 == 0 { [(1, Form { shape: Shape::Outline, top: true, ..d.form })].into() } else { Default::default() };
+            d.forms.retain(|_, f| *f != d.form);
+            d.values.truncate(1);
+            if k % 3 == 0 {
+                d.values.push(Data::new(3, Function::Count));
+            }
+            d.columns = if k % 7 == 0 { vec![2] } else { vec![] };
+            d.rows = if k % 7 == 0 { vec![0, 1] } else { vec![0, 1, 2] };
+            // Only said where it is seen.
+            d.values_row = d.values.len() < 2 || !d.columns.is_empty();
+            e.change_pivot(&mut l, 0, 0, &Definition { values_row: false, ..d.clone() }).unwrap();
+            let ready = spreadsheet::for_ods(&e.bytes(&l).unwrap()).unwrap().unwrap();
+            let o = from_xlsx(&ready).unwrap();
+            assert_eq!(tables(&o.bytes).contains("loext:layout-mode=\"compact-layout\""), shape == Shape::Compact);
+            let back = to_xlsx(&o.bytes).unwrap().bytes;
+            let mut l2 = workbook(&back);
+            let mut e2 = Editor::new(back, false).unwrap();
+            assert_eq!(e2.read_pivot(&l2, 0, 0).unwrap(), d);
+            let was = seen(&l);
+            assert_eq!(seen(&l2), was);
+            e2.refresh_pivot(&mut l2, 0, 0).unwrap();
+            assert_eq!(seen(&l2), was, "{:?}", d.form);
+        }
+    }
+}
+
+/// The names of the values in the rows or in the columns, at any place, and what somebody called the
+/// fields and the items, their order and their subtotals.
+#[test]
+fn values_and_names_through_ods() {
+    use spreadsheet::pivot::{Form, Shape};
+    let b = spreadsheet::blank::template("Data").write().unwrap();
+    let mut l = workbook(&b);
+    let mut e = Editor::new(b, false).unwrap();
+    let rows = ["Region;Fruit;Sales;Units", "North;Pears;10;1", "South;Pears;20;2", "North;Kiwis;5;3"];
+    e.write(&mut l, 0, rows.iter().enumerate().flat_map(|(f, r)| r.split(';').enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).unwrap();
+    let mut d = Definition::fresh(0, Range::read("A1:D4").unwrap());
+    (d.rows, d.values) = (vec![0, 1], vec![Data::new(2, Function::Sum), Data::new(3, Function::Max)]);
+    d.names.insert(0, "Zone <1>".into());
+    d.item_names.insert(1, [("pears".to_string(), "Green \"pears\"".to_string())].into());
+    e.create_pivot(&mut l, &d, Target::Cell(0, 0, 6)).unwrap();
+    let seen = |l: &spreadsheet::Workbook| (0..30).map(|f| (6..16).map(|c| l.visible(&l.sheets[0], f, c)).collect::<Vec<_>>()).collect::<Vec<_>>();
+    for shape in Shape::ALL {
+        for (rows, columns) in [(vec![0, 1], vec![]), (vec![0], vec![1]), (vec![], vec![0])] {
+            for (on_rows, at) in [(true, 0), (true, 1), (true, 2), (false, 0), (false, 1), (false, 2)] {
+                (d.rows, d.columns) = (rows.clone(), columns.clone());
+                d.form = Form { shape, ..Form::default() };
+                d.place_values(on_rows, at);
+                d.by_hand = if at == 0 && columns != [1] && rows != [0, 1] { [(0, vec!["south".to_string(), "north".to_string()])].into() } else { Default::default() };
+                d.subtotals = if at == 1 && rows.len() == 2 { [(0, vec![Function::Average, Function::Max])].into() } else { Default::default() };
+                e.change_pivot(&mut l, 0, 0, &d).unwrap();
+                let ready = spreadsheet::for_ods(&e.bytes(&l).unwrap()).unwrap().unwrap();
+                let o = from_xlsx(&ready).unwrap();
+                assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+                let back = to_xlsx(&o.bytes).unwrap().bytes;
+                testdir::package::check("values through ods", &back);
+                let mut l2 = workbook(&back);
+                let mut e2 = Editor::new(back, false).unwrap();
+                let mut d2 = e2.read_pivot(&l2, 0, 0).unwrap();
+                // Said by the fields: without any in the rows there is no form.
+                if rows.is_empty() {
+                    d2.form = d.form;
+                }
+                assert_eq!(d2, d);
+                let was = seen(&l);
+                assert_eq!(seen(&l2), was);
+                if !rows.is_empty() {
+                    e2.refresh_pivot(&mut l2, 0, 0).unwrap();
+                    assert_eq!(seen(&l2), was, "{d:?}");
+                }
+            }
+        }
+    }
+}
+
+/// The items of a list go as in it, up and down, and by their letters if the file has them so.
+#[test]
+fn order_of_a_list_through_ods() {
+    use spreadsheet::pivot::Order;
+    let b = spreadsheet::blank::template("Data").write().unwrap();
+    let mut l = workbook(&b);
+    let mut e = Editor::new(b, false).unwrap();
+    let rows = ["Mes;Uds", "abr;4", "feb;2", "mar;3", "ene;1"];
+    e.write(&mut l, 0, rows.iter().enumerate().flat_map(|(f, r)| r.split(';').enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).unwrap();
+    let mut d = Definition::fresh(0, Range::read("A1:B5").unwrap());
+    (d.rows, d.values) = (vec![0], vec![Data::new(1, Function::Sum)]);
+    e.create_pivot(&mut l, &d, Target::Cell(0, 0, 4)).unwrap();
+    let months = |l: &spreadsheet::Workbook| (1..5).map(|f| l.visible(&l.sheets[0], f, 4)).collect::<Vec<_>>().join(" ");
+    for (letters, down, seen, new) in [(false, false, "ene feb mar abr", "feb mar abr dic"), (false, true, "abr mar feb ene", "dic abr mar feb"), (true, false, "abr ene feb mar", "abr dic feb mar"), (true, true, "mar feb ene abr", "mar feb dic abr")] {
+        d.by_letters = if letters { [0].into() } else { Default::default() };
+        d.order = if down { [(0, Order { descending: true, by: None })].into() } else { Default::default() };
+        e.change_pivot(&mut l, 0, 0, &d).unwrap();
+        assert_eq!(months(&l), seen);
+        let ods = from_xlsx(&spreadsheet::for_ods(&e.bytes(&l).unwrap()).unwrap().unwrap()).unwrap();
+        let back = to_xlsx(&ods.bytes).unwrap().bytes;
+        let mut l2 = workbook(&back);
+        let mut e2 = Editor::new(back, false).unwrap();
+        assert_eq!(e2.read_pivot(&l2, 0, 0).unwrap(), d);
+        e2.refresh_pivot(&mut l2, 0, 0).unwrap();
+        assert_eq!(months(&l2), seen);
+        e2.write(&mut l2, 0, vec![(4, 0, "dic".into())]).unwrap();
+        e2.refresh_pivot(&mut l2, 0, 0).unwrap();
+        assert_eq!(months(&l2), new);
+    }
 }

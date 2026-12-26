@@ -5,6 +5,7 @@ use crate::eval::Value;
 use crate::styles::{Font, Styles};
 use crate::stylize::Restyle;
 use crate::{Kind, Range, SharedStrings, Workbook};
+use ooxml::theme::picked::{plain, sml_text};
 use ooxml::tree::escape;
 use ooxml::xml::Node;
 use std::collections::HashMap;
@@ -67,6 +68,25 @@ impl RunFont {
             self.items.insert(i, (name.into(), v.into()));
         }
     }
+    /// The same in another theme, that `styles` has, and whether its name is another. `None` if it
+    /// has nothing of the theme that changes.
+    pub(crate) fn in_theme<'a>(&self, styles: &Styles, letters: impl Fn(&str) -> Option<&'a str>) -> Option<(RunFont, bool)> {
+        let item = |n: &str| self.items.iter().find(|x| &*x.0 == n).map(|x| &*x.1);
+        let mut f = self.clone();
+        if let Some(a) = item("color").filter(|a| a.contains(" theme=")) {
+            f.font.color = Node::read(format!("<color{a}/>").as_bytes()).ok().and_then(|n| styles.color(&n));
+        }
+        let scheme = item("scheme").and_then(|a| crate::chunks::attributes(a).find(|x| x.0 == "val"));
+        let named = scheme.and_then(|x| letters(x.1)).filter(|n| *n != f.font.name).map(str::to_string);
+        if let Some(n) = &named {
+            f.set("rFont", Some(format!(" val=\"{}\"", escape(n))));
+            for k in ["family", "charset"] {
+                f.set(k, None);
+            }
+            f.font.name = n.clone();
+        }
+        (f != *self).then_some((f, named.is_some()))
+    }
     /// What is not in `Font`: outline, shadow, a double underline…
     fn extras(&self) -> impl Iterator<Item = &(Box<str>, Box<str>)> {
         self.items.iter().filter(|x| !KNOWN.contains(&&*x.0) || &*x.0 == "u" && self.font.underline && !x.1.is_empty() && !x.1.contains("\"single\""))
@@ -102,8 +122,8 @@ impl RunFont {
                 }
             }
             Restyle::Color(c) => {
-                self.font.color = *c;
-                self.set("color", c.map(|c| format!(" rgb=\"FF{:06X}\"", c & 0xFFFFFF)));
+                self.font.color = c.map(plain);
+                self.set("color", c.map(sml_text));
             }
             Restyle::Position(p) => {
                 self.font.position = *p;
@@ -246,6 +266,10 @@ pub struct Rich {
     pending: Option<(usize, Option<Arc<RunFont>>)>,
 }
 impl Rich {
+    /// Some of its letters have a colour of the theme.
+    fn names_theme(&self) -> bool {
+        self.segs.iter().filter_map(|s| s.1.as_ref()).any(|f| f.items.iter().any(|x| &*x.0 == "color" && x.1.contains(" theme=")))
+    }
     /// The same letters with the same formats, whatever is chosen for the next ones.
     pub fn looks_like(&self, o: &Rich) -> bool {
         self.text == o.text && self.segs == o.segs
@@ -645,6 +669,11 @@ impl Editor {
             let (x, format) = self.read(l, i, f, c, r.text())?;
             let style = l.sheets[i].style(f, c);
             let mut e = format.map(|k| self.derive(l, style, &Restyle::Format(k.into()))).transpose()?;
+            if let Typed::Rich(r) = &r {
+                if r.names_theme() {
+                    self.with_theme()?;
+                }
+            }
             let (x, s) = match &r {
                 Typed::Rich(r) => self.rich_content(l, style, x, r)?,
                 Typed::Plain(_) => (x, None),

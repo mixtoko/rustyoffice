@@ -1,15 +1,65 @@
 //! Text being typed: cursor, selection and the usual keys.
+use crate::typed_past::{Past, State};
 use crate::ui::{Mods, Key};
+use std::sync::Arc;
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default)]
 pub struct TextField {
     pub text: String,
     pub cur: usize,
     pub anchor: usize,
+    /// What has been typed in it, to undo it. Those of a cell and of the notes are kept elsewhere.
+    past: Option<Arc<Past<Bare>>>,
+}
+impl PartialEq for TextField {
+    fn eq(&self, o: &TextField) -> bool {
+        (&self.text, self.cur, self.anchor) == (&o.text, o.cur, o.anchor)
+    }
+}
+/// A field without its past.
+#[derive(Clone, Debug, Default)]
+struct Bare(TextField);
+impl State for Bare {
+    fn field(&self) -> &TextField {
+        &self.0
+    }
+    fn field_mut(&mut self) -> &mut TextField {
+        &mut self.0
+    }
+    fn looks_like(&self, o: &Bare) -> bool {
+        self.0.text == o.0.text
+    }
 }
 impl TextField {
     pub fn new(s: &str) -> TextField {
-        TextField { text: s.into(), cur: s.len(), anchor: s.len() }
+        TextField::at(s.into(), s.len(), s.len())
+    }
+    pub fn at(text: String, cur: usize, anchor: usize) -> TextField {
+        TextField { text, cur, anchor, past: None }
+    }
+    fn note(&mut self) {
+        let now = Bare(TextField::at(self.text.clone(), self.cur, self.anchor));
+        match &mut self.past {
+            Some(p) => Arc::make_mut(p).note(now),
+            None => self.past = Some(Arc::new(Past::new(now))),
+        }
+    }
+    /// Changes it so that it can be undone.
+    pub fn step<T>(&mut self, f: impl FnOnce(&mut TextField) -> T) -> T {
+        self.note();
+        let r = f(self);
+        self.note();
+        r
+    }
+    /// Something pasted, or what was selected cut.
+    pub fn put(&mut self, s: &str) {
+        self.step(|c| c.insert(s));
+    }
+    fn go(&mut self, redo: bool) {
+        self.note();
+        if let Some(Bare(c)) = self.past.as_mut().and_then(|p| Arc::make_mut(p).go(redo)) {
+            (self.text, self.cur, self.anchor) = (c.text, c.cur, c.anchor);
+        }
     }
     pub fn all(&mut self) {
         (self.anchor, self.cur) = (0, self.text.len());
@@ -106,6 +156,16 @@ impl TextField {
     }
     /// Returns whether the key was meant for the field.
     pub fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> bool {
+        match k {
+            Key::Char('z' | 'y') if m.ctrl && !m.alt => {
+                self.go(k == Key::Char('y') || m.shift);
+                true
+            }
+            _ => self.step(|c| c.plain_key(k, m, text)),
+        }
+    }
+    /// The same where what is typed is undone in another way.
+    pub fn plain_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> bool {
         let (a, b) = self.range();
         match k {
             Key::Left | Key::Right => {
@@ -171,6 +231,36 @@ mod tests {
         c.set("שלום\n".len(), false);
         c.key(Key::Right, Mods::default(), None);
         assert_eq!(&c.text[c.cur..], "bc");
+    }
+    #[test]
+    fn what_is_typed_is_undone() {
+        let mut c = TextField::new("one");
+        let (n, ctrl) = (Mods::default(), Mods { ctrl: true, ..Mods::default() });
+        let write = |c: &mut TextField, s: &str| s.chars().for_each(|x| {
+            c.key(Key::Char(x), n, Some(&x.to_string()));
+        });
+        write(&mut c, " two");
+        c.key(Key::Backspace, n, None);
+        c.put("pasted");
+        let mut seen = vec![];
+        for _ in 0..4 {
+            assert!(c.key(Key::Char('z'), ctrl, None));
+            seen.push(c.text.clone());
+        }
+        assert_eq!(seen, ["one tw", "one two", "one", "one"]);
+        for _ in 0..3 {
+            c.key(Key::Char('z'), Mods { shift: true, ..ctrl }, None);
+        }
+        assert_eq!((c.text.as_str(), c.cur), ("one twpasted", 12));
+        // Something else put its text: it is a step too, and what is typed over all of it another.
+        c.text = "new".into();
+        c.set(3, false);
+        c.all();
+        write(&mut c, "xy");
+        c.key(Key::Char('z'), ctrl, None);
+        assert_eq!((c.text.as_str(), c.selected()), ("new", "new"));
+        c.key(Key::Char('z'), ctrl, None);
+        assert_eq!(c.text, "one twpasted");
     }
     #[test]
     fn types_and_moves() {

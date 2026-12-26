@@ -119,11 +119,11 @@ RANK.AVG|getal;verw;[volgorde]|Rang van het getal in de lijst; gelijke waarden k
 PERCENTILE|matrix;k|Het k-de percentiel, tussen 0 en 1.
 PERCENTILE.INC|matrix;k|Het k-de percentiel, van 0 tot en met 1.
 PERCENTILE.EXC|matrix;k|Het k-de percentiel, tussen 0 en 1, grenzen niet inbegrepen.
-QUARTILE|matrix;kwartiel|Kwartiel, van 0 tot 4.
-QUARTILE.INC|matrix;kwartiel|Kwartiel, van 0 tot 4.
-QUARTILE.EXC|matrix;kwartiel|Kwartiel, van 1 tot 3, zonder de uitersten.
+QUARTILE|matrix;kwartiel|Kwartiel, van 0 tot en met 4.
+QUARTILE.INC|matrix;kwartiel|Kwartiel, van 0 tot en met 4.
+QUARTILE.EXC|matrix;kwartiel|Kwartiel, van 1 tot en met 3, zonder de uitersten.
 PERCENTRANK|matrix;x;[significantie]|Relatieve positie van x in de lijst.
-PERCENTRANK.INC|matrix;x;[significantie]|Relatieve positie van x in de lijst, van 0 tot 1.
+PERCENTRANK.INC|matrix;x;[significantie]|Relatieve positie van x in de lijst, van 0 tot en met 1.
 PERCENTRANK.EXC|matrix;x;[significantie]|Relatieve positie van x in de lijst, zonder 0 en 1.
 CORREL|matrix1;matrix2|Correlatiecoëfficiënt.
 PEARSON|matrix1;matrix2|Correlatiecoëfficiënt van Pearson.
@@ -223,7 +223,7 @@ VALUETOTEXT|waarde;[notatie]|Waarde als tekst.
 DATE|jaar;maand;dag|Datum uit jaar, maand en dag.
 DATEVALUE|datumtekst|Tekst als datum.
 DAY|serieel-getal|Dag van de maand.
-MONTH|serieel-getal|Maand, van 1 tot 12.
+MONTH|serieel-getal|Maand, van 1 tot en met 12.
 YEAR|serieel-getal|Jaar.
 DAYS|einddatum;begindatum|Dagen tussen twee datums.
 DAYS360|begindatum;einddatum;[methode]|Dagen tussen twee datums op basis van een jaar van 360 dagen.
@@ -231,9 +231,9 @@ TODAY||De datum van vandaag.
 NOW||Huidige datum en tijd.
 TIME|uur;minuut;seconde|Tijd uit uren, minuten en seconden.
 TIMEVALUE|tijdtekst|Tekst als tijd.
-HOUR|serieel-getal|Uur, van 0 tot 23.
-MINUTE|serieel-getal|Minuut, van 0 tot 59.
-SECOND|serieel-getal|Seconde, van 0 tot 59.
+HOUR|serieel-getal|Uur, van 0 tot en met 23.
+MINUTE|serieel-getal|Minuut, van 0 tot en met 59.
+SECOND|serieel-getal|Seconde, van 0 tot en met 59.
 WEEKDAY|serieel-getal;[type-getal]|Dag van de week (1: zondag = 1; 2: maandag = 1).
 WEEKNUM|serieel-getal;[type-getal]|Weeknummer van het jaar.
 ISOWEEKNUM|datum|ISO-weeknummer.
@@ -277,16 +277,16 @@ ERROR.TYPE|foutwaarde|Nummer van de fout.
 CELL|infotype;[verwijzing]|Informatie over een cel: "row", "col", "address", "contents"…
 SHEET|[waarde]|Bladnummer.
 SHEETS|[verwijzing]|Aantal bladen.
-PMT|rente;aantal-termijnen;hw;[tw];[type_getal]|Betaling voor een lening.
-IPMT|rente;termijn;aantal-termijnen;hw;[tw];[type_getal]|Rentedeel van een betaling.
-PPMT|rente;termijn;aantal-termijnen;hw;[tw];[type_getal]|Aflossingsdeel van een betaling.
-CUMIPMT|rente;aantal-termijnen;hw;begin-periode;einde-periode;type_getal|Rente betaald tussen twee termijnen.
-CUMPRINC|rente;aantal-termijnen;hw;begin-periode;einde-periode;type_getal|Hoofdsom afgelost tussen twee termijnen.
+PMT|rente;aantal-termijnen;hw;[tw];[type-getal]|Betaling voor een lening.
+IPMT|rente;termijn;aantal-termijnen;hw;[tw];[type-getal]|Rentedeel van een betaling.
+PPMT|rente;termijn;aantal-termijnen;hw;[tw];[type-getal]|Aflossingsdeel van een betaling.
+CUMIPMT|rente;aantal-termijnen;hw;begin-periode;einde-periode;type-getal|Rente betaald tussen twee termijnen.
+CUMPRINC|rente;aantal-termijnen;hw;begin-periode;einde-periode;type-getal|Hoofdsom afgelost tussen twee termijnen.
 ISPMT|rente;termijn;aantal-termijnen;hw|Rente voor een termijn bij gelijkblijvende aflossing.
-FV|rente;aantal-termijnen;bet;[hw];[type_getal]|Toekomstige waarde van een investering.
-PV|rente;aantal-termijnen;bet;[tw];[type_getal]|Huidige waarde van een investering.
-NPER|rente;bet;hw;[tw];[type_getal]|Aantal betalingen.
-RATE|aantal-termijnen;bet;hw;[tw];[type_getal];[schatting]|Rentepercentage per termijn.
+FV|rente;aantal-termijnen;bet;[hw];[type-getal]|Toekomstige waarde van een investering.
+PV|rente;aantal-termijnen;bet;[tw];[type-getal]|Huidige waarde van een investering.
+NPER|rente;bet;hw;[tw];[type-getal]|Aantal betalingen.
+RATE|aantal-termijnen;bet;hw;[tw];[type-getal];[schatting]|Rentepercentage per termijn.
 NPV|rente;waarde1;[waarde2];…|Netto huidige waarde van een reeks periodieke betalingen.
 IRR|waarden;[schatting]|Interne rentabiliteit.
 MIRR|waarden;financieringsrente;herinvesteringsrente|Gewijzigde interne rentabiliteit.
@@ -373,7 +373,7 @@ GAMMADIST|x;alfa;beta;[cumulatief]|Gammaverdeling.
 GAMMAINV|kans;alfa;beta|Inverse van de cumulatieve gammaverdeling.
 GAMMALN|x|Natuurlijk logaritme van de gammafunctie.
 GAMMALN.PRECISE|x|Natuurlijk logaritme van de gammafunctie.
-GAUSS|z|Kans om tussen het gemiddelde en z afwijkingen te liggen.
+GAUSS|z|Kans dat een waarde tussen het gemiddelde en z standaarddeviaties ligt.
 GROWTH|y-bekend;[x-bekend];[x-nieuw];[const]|Waarden op een exponentiële trend.
 HYPGEOM.DIST|steekproef-gunstig;grootte-steekproef;populatie-gunstig;grootte-populatie;cumulatief|Hypergeometrische verdeling.
 HYPGEOMDIST|steekproef-gunstig;grootte-steekproef;populatie-gunstig;grootte-populatie;[cumulatief]|Hypergeometrische verdeling.
@@ -393,10 +393,10 @@ T.DIST.2T|x;vrijheidsgraden|Beide staarten van de Student-t-verdeling.
 T.DIST.RT|x;vrijheidsgraden|Rechterstaart van de Student-t-verdeling.
 T.INV|kans;vrijheidsgraden|Inverse van de Student-t-verdeling.
 T.INV.2T|kans;vrijheidsgraden|Inverse van beide staarten van de Student-t-verdeling.
-T.TEST|matrix1;matrix2;zijden;type_getal|Kans dat twee steekproeven hetzelfde gemiddelde hebben.
+T.TEST|matrix1;matrix2;zijden;type-getal|Kans dat twee steekproeven hetzelfde gemiddelde hebben.
 TDIST|x;vrijheidsgraden;zijden|Een of beide staarten van de Student-t-verdeling.
 TINV|kans;vrijheidsgraden|Inverse van beide staarten van de Student-t-verdeling.
-TTEST|matrix1;matrix2;zijden;type_getal|Kans dat twee steekproeven hetzelfde gemiddelde hebben.
+TTEST|matrix1;matrix2;zijden;type-getal|Kans dat twee steekproeven hetzelfde gemiddelde hebben.
 WEIBULL|x;alfa;beta;cumulatief|Weibullverdeling.
 WEIBULL.DIST|x;alfa;beta;cumulatief|Weibullverdeling.
 Z.TEST|matrix;x;[sigma]|Kans op een gemiddelde dat groter is dan dat van de steekproef.
@@ -418,7 +418,7 @@ MIDB|tekst;begin-getal;aantal-bytes|Zoals DEEL, waarbij Aziatische tekens als tw
 LENB|tekst|Zoals LENGTE, waarbij Aziatische tekens als twee tellen.
 REPLACEB|oud-tekst;begin-getal;aantal-bytes;nieuw-tekst|Zoals VERVANGEN, waarbij Aziatische tekens als twee tellen.
 REGEX|tekst;expressie;[vervanging];[vlaggen-of-voorkomen]|Zoekt of vervangt met een reguliere expressie.
-REGEXTEST|tekst;patroon;[hoofdlettergevoeligheid]|Of de tekst een reguliere expressie bevat.
+REGEXTEST|tekst;patroon;[hoofdlettergevoeligheid]|Of iets in de tekst met een reguliere expressie overeenkomt.
 REGEXEXTRACT|tekst;patroon;[retourmodus];[hoofdlettergevoeligheid]|Wat met een reguliere expressie overeenkomt.
 REGEXREPLACE|tekst;patroon;vervanging;[voorkomen];[hoofdlettergevoeligheid]|Vervangt wat met een reguliere expressie overeenkomt.
 ROT13|tekst|Verschuift elke letter dertien plaatsen.
@@ -426,9 +426,9 @@ DAYSINMONTH|datum|Aantal dagen in de maand van een datum.
 DAYSINYEAR|datum|Aantal dagen in het jaar van een datum.
 EASTERSUNDAY|jaar|Datum van eerste paasdag.
 ISLEAPYEAR|datum|1 als het jaar van de datum een schrikkeljaar is, anders 0.
-MONTHS|begindatum;einddatum;type_getal|Maanden tussen twee datums.
-WEEKS|begindatum;einddatum;type_getal|Weken tussen twee datums.
-YEARS|begindatum;einddatum;type_getal|Jaren tussen twee datums.
+MONTHS|begindatum;einddatum;type-getal|Maanden tussen twee datums.
+WEEKS|begindatum;einddatum;type-getal|Weken tussen twee datums.
+YEARS|begindatum;einddatum;type-getal|Jaren tussen twee datums.
 WEEKSINYEAR|datum|Aantal weken in het jaar van een datum.
 MAP|matrix1;[matrix2];…;lambda|Past een functie toe op elke waarde.
 REDUCE|beginwaarde;matrix;lambda|Herleidt een matrix tot één waarde door met een functie te accumuleren.
@@ -509,11 +509,11 @@ IMCOT|complex-getal|Cotangens van een complex getal.
 IMCSC|complex-getal|Cosecans van een complex getal.
 IMCSCH|complex-getal|Cosecans hyperbolicus van een complex getal.
 IMDIV|complex-getal1;complex-getal2|Quotiënt van twee complexe getallen.
-IMEXP|complex-getal|e verheven tot een complex getal.
+IMEXP|complex-getal|e verheven tot een complexe macht.
 IMLN|complex-getal|Natuurlijk logaritme van een complex getal.
 IMLOG10|complex-getal|Logaritme met grondtal 10 van een complex getal.
 IMLOG2|complex-getal|Logaritme met grondtal 2 van een complex getal.
-IMPOWER|complex-getal;getal|Een complex getal verheven tot een reëel getal.
+IMPOWER|complex-getal;getal|Een complex getal verheven tot een reële macht.
 IMPRODUCT|complex-getal1;[complex-getal2];…|Product van complexe getallen.
 IMREAL|complex-getal|Reëel deel van een complex getal.
 IMSEC|complex-getal|Secans van een complex getal.

@@ -1,12 +1,16 @@
 //! Splits a Word document into pages. Measurements in points.
 mod cells;
 mod art;
+pub use art::shade;
+mod contour;
 mod depth;
 mod bidi_line;
 mod formula;
 mod hyphenation;
+mod letters;
 mod pages;
 mod paragraph;
+pub use letters::{around, faded, marks, words};
 pub use paragraph::{letter_space, look_of, wave};
 mod table;
 mod turned;
@@ -24,6 +28,20 @@ pub enum After {
     Line,
     Paragraph,
 }
+/// Degrees clockwise, from 0 to 360 and in hundredths: a long document has hundreds of thousands
+/// of texts, and with two bytes more in each they take a sixth more memory.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct Angle(u16);
+impl Angle {
+    pub const NONE: Angle = Angle(0);
+    pub fn new(degrees: f32) -> Angle {
+        // What is not a number is no angle at all.
+        Angle((degrees.rem_euclid(360.) * 100.).round() as u16 % 36000)
+    }
+    pub fn degrees(self) -> f32 {
+        self.0 as f32 / 100.
+    }
+}
 /// Placed text: used to search, select and copy.
 #[derive(Clone, Debug)]
 pub struct PageText {
@@ -38,7 +56,7 @@ pub struct PageText {
     /// Turned a quarter, clockwise (1) or anticlockwise (-1): it reads down or up its box.
     pub turn: i8,
     /// Degrees its box is turned besides over its own centre, clockwise: the text of a turned shape.
-    pub angle: f32,
+    pub angle: Angle,
 }
 /// `PageText::turn` of a text drawn as figures: its box is that of all of them, and not its own. Only
 /// for what looks for where a text is seen to cover it.
@@ -54,13 +72,15 @@ pub struct SourcePos {
     pub fixed: bool,
     /// It is a page or column break.
     pub brk: bool,
+    /// It counts as this many characters more: the code of a field, in place of what it shows.
+    pub more: u32,
     /// Language of the text, for spell checking (`document::lang`).
     pub lang: u16,
 }
 impl PageText {
     /// Position in the paragraph of each byte of what is shown.
     pub fn position(&self, byte: usize) -> u32 {
-        self.source.begin + if self.source.fixed { (byte > 0) as u32 } else { byte as u32 }
+        self.source.begin + if self.source.fixed { if byte > 0 { 1 + self.source.more } else { 0 } } else { byte as u32 }
     }
     /// The byte of what is shown at a position of the paragraph it spans: `position` backwards.
     /// The end of what counts as one character goes after all it shows.
@@ -73,7 +93,7 @@ impl PageText {
     }
     /// Last position it spans.
     pub fn until(&self) -> u32 {
-        self.source.begin + if self.source.fixed { 1 } else { self.shape.text.len() as u32 }
+        self.source.begin + if self.source.fixed { 1 + self.source.more } else { self.shape.text.len() as u32 }
     }
 }
 #[derive(Clone, Debug)]
@@ -352,6 +372,8 @@ pub struct Checkpoints {
     /// The last change did not reach the pages that are not right, nor what `pending` gave for them.
     apart: bool,
     cells: Option<cells::Cells>,
+    /// Those of the pages laid out apart, which are nearly all.
+    far: Arc<std::sync::Mutex<cells::Cells>>,
     /// What the headers and footers of the pages laid out leave for the text.
     rooms: Vec<pages::heads::Room>,
 }
@@ -377,18 +399,22 @@ impl Checkpoints {
     }
     /// What another thread needs to lay out the pages that are not right.
     pub fn pending(&self) -> Pending {
-        Pending { from: self.fresh.checked_sub(1).map(|i| self.points[i].clone()), marks: self.marks.clone(), count: self.count, shows_total: self.shows_total }
+        Pending { far: self.cells.as_ref().map(|_| self.far.clone()), from: self.fresh.checked_sub(1).map(|i| self.points[i].clone()), marks: self.marks.clone(), count: self.count, shows_total: self.shows_total }
     }
     /// Puts in its place what `Pending::layout` made. Nothing that matters can have changed since.
     pub fn complete(&mut self, pages: &mut Vec<Page>, r: Rest) {
         let Rest { from, pages: new, points: h } = r;
         let at = from.and_then(|n| self.points[..self.fresh].iter().position(|h| h.page_list == n).zip(Some(n)));
         let Some((i, n)) = at else {
+            let far = std::mem::take(&mut self.far);
             (*pages, *self) = (new, h);
+            self.far = far;
             return;
         };
         pages.truncate(n - 1);
         pages.extend(new);
+        let mut h = h;
+        h.points.iter_mut().for_each(|h| h.follows(&self.points[i]));
         self.points.truncate(i);
         self.points.extend(h.points);
         pages::heads::add_rooms(&mut self.rooms, h.rooms);
@@ -397,6 +423,7 @@ impl Checkpoints {
 }
 /// The part of a document that is still to be laid out.
 pub struct Pending {
+    far: Option<Arc<std::sync::Mutex<cells::Cells>>>,
     from: Option<pages::Checkpoint>,
     marks: Option<Vec<String>>,
     count: usize,
@@ -423,7 +450,14 @@ impl Pending {
             let mut f = f.of_document(d.fonts.as_ref());
             let mut m = pages::Engine::new(d, &mut f, None);
             (m.marks, m.stop) = (self.marks, Some(stop));
-            if let Some((pages, points, shows_total, rooms)) = m.rest(h, self.count, self.shows_total) {
+            // If another one has them, without them.
+            let mut kept = self.far.as_ref().and_then(|x| x.try_lock().ok());
+            m.cells = kept.as_mut().map(|x| std::mem::take(&mut **x));
+            let (done, cells) = m.rest(h, self.count, self.shows_total);
+            if let (Some(k), Some(x)) = (&mut kept, cells) {
+                **k = x;
+            }
+            if let Some((pages, points, shows_total, rooms)) = done {
                 return Some(Rest { from: Some(n), pages, points: Checkpoints { points, shows_total, rooms, ..Default::default() } });
             }
         }
@@ -574,13 +608,19 @@ mod tests;
 #[cfg(test)]
 mod tests_comments;
 #[cfg(test)]
+mod tests_float_tables;
+#[cfg(test)]
 mod tests_relayout;
 #[cfg(test)]
 mod layout_object_tests;
 #[cfg(test)]
+mod tests_letters;
+#[cfg(test)]
 mod tests_typography;
 #[cfg(test)]
 mod tests_tools;
+#[cfg(test)]
+mod tests_contour;
 #[cfg(test)]
 mod tests_fidelity;
 #[cfg(test)]
@@ -593,3 +633,5 @@ mod tests_rtl;
 mod tests_linked;
 #[cfg(test)]
 mod tests_turned;
+#[cfg(test)]
+mod tests_effects;

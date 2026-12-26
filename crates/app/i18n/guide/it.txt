@@ -171,6 +171,9 @@ Annotala: senza, il file non si può aprire.
 * Controllare l'ortografia | correttore, dizionario, lingua
 Se manca la lingua, scaricala.
 * Trovare un comando o cambiare la sua scorciatoia | personalizza la tastiera
+* Sostituire i menu con una barra a schede | barra multifunzione, interfaccia
+Con la barra multifunzione, Ctrl+F1 o un doppio clic su una scheda la riduce.
+Alt mostra la lettera di ogni scheda e di ogni pulsante.
 * Rimuovere i dati personali | autore, privacy, metadati
 Seleziona {}.
 Vengono tolti l'autore e i nomi e le date di commenti e modifiche.

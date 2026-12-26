@@ -104,7 +104,7 @@ dd/mm/yyyy hh:mm
 dddd, d mmmm yyyy
 dddd, mmmm d, yyyy
 m/d/yyyy h:mm
-Usage: rustyoffice [file...]\n       rustywriter | rustycalc | rustyimpress | rustydraw [--new] [file...]\nWithout files, rustyoffice opens the launcher; with files, it sends each one\nto its app: RustyWriter (text), RustyCalc (spreadsheets), RustyImpress\n(presentations) or RustyDraw (drawings). They are all this same program.\n\n  --component C\n            rustywriter, rustycalc, rustyimpress, rustydraw or rustyoffice, instead\n            of the program's name\n  --new     start with a blank document\n  --templates\n            start with the template gallery\n  --pdf FILE OUTPUT.pdf\n            convert a document to PDF without opening a window\n  --convert FILE OUTPUT\n            save a document in the format of OUTPUT's extension (.odt, .xlsx,\n            .csv, .pdf…) without opening a window\n  --version show the version\n  --help    show this\n\nFor development and packaging:\n  --screenshot FILE OUTPUT.png [--component C] [--size WxH] [--scale S]\n            [--zoom Z] [--sheet N] [--scroll PX] [--find TEXT] [--dark]\n            [--script STEPS] [--donation-banner] [--recover]\n            draw the window into an image without opening it (FILE can be\n            +xlsx, +docx, +pptx or +odg for a new one, or - for none; with\n            --component rustyoffice, the launcher; --donation-banner shows the\n            donation banner)\n  --desktop-entry C PROGRAM\n            write the component's .desktop file (used by install.sh)\n  --components\n            list the components (used by install.sh)\n  --package plist|inno|wix|extensions|metainfo [VERSION]\n            metadata for the macOS, Windows and Linux packages
+Usage: rustyoffice [file...]\n       rustywriter | rustycalc | rustyimpress | rustydraw [--new] [file...]\nWithout files, rustyoffice opens the launcher; with files, it sends each one\nto its app: RustyWriter (text), RustyCalc (spreadsheets), RustyImpress\n(presentations) or RustyDraw (drawings). They are all this same program.\n\n  --component C\n            rustywriter, rustycalc, rustyimpress, rustydraw or rustyoffice, instead\n            of the program's name\n  --new     start with a blank document\n  --templates\n            start with the template gallery\n  --pdf FILE OUTPUT.pdf\n            convert a document to PDF without opening a window\n  --convert FILE OUTPUT\n            save a document in the format of OUTPUT's extension (.odt, .xlsx,\n            .csv, .pdf…) without opening a window\n  --version show the version\n  --help    show this\n\nFor development and packaging:\n  --screenshot FILE OUTPUT.png [--component C] [--size WxH] [--scale S]\n            [--zoom Z] [--sheet N] [--scroll PX] [--find TEXT] [--dark]\n            [--script STEPS] [--donation-banner] [--ribbon-offer] [--recover]\n            draw the window into an image without opening it (FILE can be\n            +xlsx, +docx, +pptx or +odg for a new one, or - for none; with\n            --component rustyoffice, the launcher; --donation-banner shows the\n            donation banner and --ribbon-offer the question about the ribbon)\n  --desktop-entry C PROGRAM\n            write the component's .desktop file (used by install.sh)\n  --components\n            list the components (used by install.sh)\n  --package plist|inno|wix|extensions|metainfo [VERSION]\n            metadata for the macOS, Windows and Linux packages
 snip1Rect
 Offer
 StartHTML:
@@ -292,6 +292,13 @@ PartName
 Target
 TargetMode
 addOutput:
+AVCaptureDevice
+AudioQueueAllocateBuffer
+AudioQueueDispose
+AudioQueueEnqueueBuffer
+AudioQueueNewInput
+AudioQueueStart
+authorizationStatusForMediaType:
 AVPlayer
 AVPlayerItem
 AVPlayerItemVideoOutput
@@ -348,3 +355,133 @@ no library: no Media Engine
 the attributes are not taken
 the engine does not take the file
 the file cannot be read
+Etiquetas de fila
+Etiquetas de columna
+Formato/Combinar formas
+Formato/Girar y voltear
+Hoja/Rellenar celdas
+Datos/Agrupar y esquema
+m 4.5 2 2.5 2 2.5 7 1 8 2.5 9 2.5 14 4.5 14 m 11.5 2 13.5 2 13.5 7 15 8 13.5 9 13.5 14 11.5 14 u 8 8 9 fx
+r 1.5 2.5 13 11 u 8 8 10 ab
+t 4 4 9 fx a 5 7.5 5 11.5 8.5 11.5 a 7 9.8 8.7 11.5 7 13.2 u 12.5 11.5 9 12
+t 5.5 5 11 ab u 13 2.7 8 i m 1 10.5 7 10.5 a 1 13.5 11 13.5
+t 5.5 7 11 ab u 13 4 8 1 m 1 13.5 9 13.5
+t 6 4.5 11 abc a 5 11.5 8 14.5 14 8
+t 7.5 5 11 abc a 1 12.5 3 11 5 12.5 7 11 9 12.5 11 11 13 12.5 15 11
+u 8 8 15 fx
+z 1 1.5 14 8 m 3 4 8 4 u 8 13 8 Alt
+r 3 1.5 10 13 t 8 4.8 5 abc i 7.3 9.2 2.6 l 9.3 11.2 12 14
+# Reading aloud: the protocol, the messages of Objective-C, and what goes to the standard error.
+Alba
+Bruno
+Carla
+Daisy
+es-MX
+no voices
+AVSpeechSynthesisVoice
+AVSpeechSynthesizer
+AVSpeechUtterance
+CFRunLoopRunInMode
+NSObject
+RustyOfficeSpeaker
+initWithString:
+no class for its delegate
+no phrase
+no synthesizer
+objectAtIndex:
+setDelegate:
+setRate:
+setVoice:
+speakUtterance:
+stopSpeakingAtBoundary:
+voiceWithIdentifier:
+voiceWithLanguage:
+Attributes
+Language
+it does not say where it is
+no SAPI
+CANCEL self
+SET self NOTIFICATION all on
+SET self PRIORITY message
+a line without an end
+a phrase without a number
+an answer without an end
+no address for the service
+that is no answer
+the service does not answer
+the service has gone
+the service says
+it closed
+no aac
+no file
+no h264
+no input
+no library
+no mp4
+no output
+no vp8
+no webm
+orders that are not known
+AVAssetWriter
+AVAssetWriterInput
+AVAssetWriterInputPixelBufferAdaptor
+AVEncoderBitRateKey
+AVFormatIDKey
+AVMediaTypeAudio
+AVMediaTypeVideo
+AVNumberOfChannelsKey
+AVSampleRateKey
+AVVideoAverageBitRateKey
+AVVideoCodecKey
+AVVideoCompressionPropertiesKey
+AVVideoHeightKey
+AVVideoWidthKey
+a frame of another size
+a function is not there
+addInput:
+appendSampleBuffer:
+canAddInput:
+it does not say why
+it is not converted
+no WAV
+no format for the sound
+no memory for a frame
+no memory for the sound
+setExpectsMediaDataInRealTime:
+startSessionAtSourceTime:
+the encoder does not take this size
+the file cannot be written
+aacparse ! 
+h264parse ! 
+no file in the pipeline
+no memory
+nothing to hear
+MFCreateMediaType
+MFCreateMemoryBuffer
+MFCreateSample
+MFCreateSinkWriterFromURL
+MFCreateSourceReaderFromURL
+a buffer
+a sample
+a type
+it does not begin
+it does not end
+it does not write
+it is not read
+no decoder
+no encoder
+no sample
+no samples
+no sound
+no type
+samples of another kind
+the encoder does not take it
+no GIF
+no video
+Word (DOCX)
+Excel (XLSX)
+PowerPoint (PPTX)
+OpenDocument (ODT)
+OpenDocument (ODS)
+OpenDocument (ODP)
+Este programa muestra el comentario con sus respuestas, pero lo que se cambie aquí se perderá al abrir el archivo con uno que las admita.

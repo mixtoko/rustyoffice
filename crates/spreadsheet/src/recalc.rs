@@ -119,6 +119,10 @@ impl Read {
     }
 }
 
+#[path = "runs.rs"]
+pub(crate) mod runs;
+use runs::Were;
+
 /// The last formula read in a column that was not a copy of another, and what was read of it.
 struct Column {
     original: Original,
@@ -264,7 +268,7 @@ impl Sheet {
     /// Whether a cell has that already.
     fn same_value(&self, x: Cell, kind: Kind, datum: u64) -> bool {
         let text = |d: u64| self.texts.get((d >> 24) as usize..(d >> 24) as usize + (d & 0xFF_FFFF) as usize);
-        x.kind == kind && (x.datum == datum || kind == Kind::Inline && text(x.datum) == text(datum))
+        x.kind == kind && (x.datum == datum || kind == Kind::Error && x.fault() as u64 == datum || kind == Kind::Inline && text(x.datum) == text(datum))
     }
     pub(crate) fn set_value(&mut self, f: u32, c: u32, v: Value) {
         let (kind, datum) = self.stored(v);
@@ -358,6 +362,8 @@ fn cells(g: Range) -> impl Iterator<Item = (u32, u32)> {
 #[derive(Default)]
 struct Run {
     work: u64,
+    /// The same of what was computed in vain by `runs`.
+    lost: u64,
     new: usize,
     moved: usize,
     /// Some array has been put again, and its cells may be twice in `photos`.
@@ -367,6 +373,11 @@ struct Run {
     times: HashMap<Pos, u32>,
     /// Arrays that read what they fill or do not settle: they are circular.
     circular: HashSet<Pos>,
+    /// Nobody wants to know how they were: only which ones have changed.
+    quiet: bool,
+    changed: Vec<(usize, Range)>,
+    /// How the results of `changed` were, if they are not wanted one by one in `photos`.
+    were: Option<Vec<Were>>,
 }
 /// The result of an array on its way to its cells. No values: it cannot be computed.
 struct Laid {
@@ -392,7 +403,30 @@ pub(crate) fn complete_with(l: &mut Workbook, what: &[Pos], graph: Option<&Graph
 }
 fn settle(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>) -> (Vec<Snapshot>, Vec<Pos>) {
     let mut run = Run::default();
-    let mut deltas = pass(l, what, &mut run);
+    let more = rounds(l, what, graph, &mut run);
+    (run.photos, more)
+}
+/// The same as `complete_with` when it is not going to be undone cell by cell: the positions that changed.
+pub(crate) fn complete_all(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>) -> (Vec<(usize, Range)>, Vec<Pos>) {
+    let one = |f: &Snapshot| (f.pos.0, Range::single(f.pos.1, f.pos.2));
+    if l.calculation.iterate {
+        let (v, more) = complete_with(l, what, graph);
+        return (v.iter().map(one).collect(), more);
+    }
+    let mut run = Run { quiet: true, ..Default::default() };
+    let more = rounds(l, what, graph, &mut run);
+    run.changed.extend(run.photos.iter().map(one));
+    (run.changed, more)
+}
+/// The same with those of the long columns of formulas apart, in `were`. Also which ones of them changed.
+pub(crate) fn complete_apart(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, were: &mut Vec<Were>) -> (Vec<Snapshot>, Vec<Pos>, Vec<(usize, Range)>) {
+    let mut run = Run { were: Some(std::mem::take(were)), ..Default::default() };
+    let more = rounds(l, what, graph, &mut run);
+    *were = run.were.unwrap_or_default();
+    (run.photos, more, run.changed)
+}
+fn rounds(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, run: &mut Run) -> Vec<Pos> {
+    let mut deltas = pass(l, what, run);
     let mut more: Vec<Pos> = vec![];
     if !deltas.is_empty() {
         // Whoever reads the cells that an array takes or leaves, and the arrays waiting for them.
@@ -415,7 +449,7 @@ fn settle(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>) -> (Vec<Snapsho
                 last = true;
                 run.circular.extend(next.iter().copied());
             }
-            deltas = pass(l, &next, &mut run);
+            deltas = pass(l, &next, run);
             more.extend(next);
             if deltas.is_empty() || last {
                 break;
@@ -427,7 +461,7 @@ fn settle(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>) -> (Vec<Snapsho
         let mut seen = HashSet::new();
         run.photos.retain(|f| seen.insert(f.pos));
     }
-    (run.photos, more)
+    more
 }
 /// Blocked arrays that wanted some of those cells.
 pub(crate) fn waiting(l: &Workbook, what: &[(usize, Range)]) -> Vec<Pos> {
@@ -456,6 +490,14 @@ fn difference(a: Range, b: Range) -> Vec<Range> {
     r
 }
 
+/// Whether any of those formulas reads something of `r`, in that sheet, or what only computing it tells.
+pub(crate) fn any_reads(l: &Workbook, mut what: impl Iterator<Item = Pos>, i: usize, r: Range) -> bool {
+    let mut reader = Reader::for_many();
+    what.any(|p| {
+        let (v, always) = reader.read(l, p);
+        always || v.iter().any(|x| x.reads(i) && intersect(x.range, r).is_some())
+    })
+}
 /// One round: the given formulas in the order they need each other. Returns the cells that
 /// arrays have taken or left meanwhile.
 fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
@@ -464,6 +506,10 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
     let mut order = what.to_vec();
     order.sort_unstable();
     order.dedup();
+    let order = runs::stretch(l, order, run);
+    if order.is_empty() {
+        return vec![];
+    }
     let mut nodes = read_formulas(l, &order, MAX_NEW);
     let find = |p: &Pos| order.binary_search(p).ok();
     // Cells of an array formula that are not the first one: they wait for that one.

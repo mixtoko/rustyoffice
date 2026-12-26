@@ -198,33 +198,35 @@ fn read_noting(s: String, name: String, tabs: bool) -> (Workbook, u8, u8, Vec<Lo
     let mark = decimal_mark(&s[i..], sep);
     // The looks found: the position of each one is that of its style, less one.
     let mut looks: Vec<Look> = vec![];
-    h.rows.push(Row::new(0, 0, None));
-    while i < b.len() {
-        if f >= MAX_ROWS {
-            cut = true;
-            break;
+    // Here until the end: in the sheet, each of them would look every time at whether it is shared.
+    let (mut rows, mut cells, mut texts) = (vec![Row::new(0, 0, None)], Vec::<Cell>::new(), String::new());
+    // It has no more cells than columns.
+    let end = |rows: &mut Vec<Row>, n: usize| {
+        if let Some(r) = rows.last_mut() {
+            *r = r.sized(n - r.begin as usize);
         }
+    };
+    while i < b.len() {
         // Most figures of a file are only digits with some decimals: read where they are.
-        if let Some((v, look, len)) = plain_figure(&b[i..], mark, sep).filter(|_| c < MAX_COLS && h.cells.len() < MOST_CELLS) {
+        if let Some((v, look, len)) = plain_figure(&b[i..], mark, sep).filter(|_| c < MAX_COLS && cells.len() < MOST_CELLS) {
             if f < 1000 {
                 longest(&mut long, c, len);
             }
             let style = look_style(&mut looks, look);
-            h.cells.push(Cell { datum: v.to_bits(), col: c as u16, style, kind: Kind::Num, formula: false });
-            h.used = (f + 1, h.used.1.max(c + 1));
+            cells.push(Cell { datum: v.to_bits(), col: c as u16, style, kind: Kind::Num, formula: false });
             i += len;
             // Kept apart from the figure: `plain_figure` only stops at a carriage return that ends the line.
             i += (b.get(i) == Some(&b'\r')) as usize;
         } else {
-            let begin = h.texts.len();
+            let begin = texts.len();
             if b[i] == b'"' {
                 i += 1;
                 loop {
                     let k = b[i..].iter().position(|x| *x == b'"').map_or(b.len(), |k| i + k);
-                    h.texts.push_str(&s[i..k]);
+                    texts.push_str(&s[i..k]);
                     i = (k + 1).min(b.len());
                     if b.get(i) == Some(&b'"') {
-                        h.texts.push('"');
+                        texts.push('"');
                         i += 1;
                     } else {
                         break;
@@ -232,14 +234,14 @@ fn read_noting(s: String, name: String, tabs: bool) -> (Workbook, u8, u8, Vec<Lo
                 }
             }
             let k = either(&b[i..], sep, b'\n').map_or(b.len(), |k| i + k);
-            h.texts.push_str(if k > i && b[k - 1] == b'\r' { s[i..k].trim_end_matches('\r') } else { &s[i..k] });
+            texts.push_str(if k > i && b[k - 1] == b'\r' { s[i..k].trim_end_matches('\r') } else { &s[i..k] });
             i = k;
-            let n = h.texts.len() - begin;
-            if c >= MAX_COLS || n >= 1 << 24 || h.cells.len() >= MOST_CELLS {
-                h.texts.truncate(begin);
+            let n = texts.len() - begin;
+            if c >= MAX_COLS || n >= 1 << 24 || cells.len() >= MOST_CELLS {
+                texts.truncate(begin);
                 cut = true;
             } else if n > 0 {
-                let t = &h.texts[begin..];
+                let t = &texts[begin..];
                 // Whatever starts with a letter is text: told here, most of it costs nothing more.
                 let number = if t.as_bytes()[0].is_ascii_alphabetic() { None } else { value(t, mark) };
                 if f < 1000 {
@@ -249,13 +251,12 @@ fn read_noting(s: String, name: String, tabs: bool) -> (Workbook, u8, u8, Vec<Lo
                 let (kind, datum, style) = match number {
                     Some((v, look)) => {
                         let style = look_style(&mut looks, look);
-                        h.texts.truncate(begin);
+                        texts.truncate(begin);
                         (Kind::Num, v.to_bits(), style)
                     }
                     None => (Kind::Inline, (begin as u64) << 24 | n as u64, 0),
                 };
-                h.cells.push(Cell { datum, col: c as u16, style, kind, formula: false });
-                h.used = (f + 1, h.used.1.max(c + 1));
+                cells.push(Cell { datum, col: c as u16, style, kind, formula: false });
             }
         }
         match b.get(i) {
@@ -263,8 +264,12 @@ fn read_noting(s: String, name: String, tabs: bool) -> (Workbook, u8, u8, Vec<Lo
                 f += 1;
                 c = 0;
                 i += 1;
-                h.end_row();
-                h.rows.push(Row::new(f, h.cells.len() as u32, None));
+                end(&mut rows, cells.len());
+                if f >= MAX_ROWS {
+                    cut |= i < b.len();
+                    break;
+                }
+                rows.push(Row::new(f, cells.len() as u32, None));
             }
             Some(_) => {
                 c += 1;
@@ -273,10 +278,16 @@ fn read_noting(s: String, name: String, tabs: bool) -> (Workbook, u8, u8, Vec<Lo
             None => {}
         }
     }
-    h.end_row();
-    h.cells.shrink_to_fit();
-    h.rows.shrink_to_fit();
-    h.texts.shrink_to_fit();
+    end(&mut rows, cells.len());
+    cells.shrink_to_fit();
+    rows.shrink_to_fit();
+    texts.shrink_to_fit();
+    // The cells of a row are in order.
+    for r in rows.iter().filter(|r| r.len() > 0) {
+        h.used = (r.num + 1, h.used.1.max(cells[r.range()].last().map_or(0, |c| c.col as u32 + 1)));
+    }
+    (h.rows, h.cells, h.texts) = (rows.into(), cells.into(), texts.into());
+    h.share();
     let widths = crate::reader::column_widths(&h, &long).into_iter().enumerate().map(|(i, w)| (i as u32, i as u32 + 1, w));
     h.width = Axis::new(64., widths.collect());
     if cut {
@@ -812,8 +823,34 @@ fn decode_whole(b: Vec<u8>, c: Encoding) -> (String, Code, bool) {
 pub fn import(b: &[u8], o: &Options, name: &str) -> Result<(Workbook, crate::edit::Editor), String> {
     import_until(b.to_vec(), o, name, &AtomicBool::new(false))
 }
+/// What is done with the rows that do not fit in a sheet.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Fit {
+    /// The sheet is only to be seen: what is missing is said.
+    Seen,
+    /// Another workbook with those that fit, or with all of them in as many sheets as they need.
+    Keep,
+    Sheets,
+}
+/// Sheets that a file can take.
+const MOST_SHEETS: usize = 100;
+/// Rows that a sheet takes: in the tests, a few.
+#[cfg(not(test))]
+fn rows_of_a_sheet() -> u32 {
+    MAX_ROWS
+}
+#[cfg(test)]
+thread_local! { static FEW: std::cell::Cell<u32> = const { std::cell::Cell::new(MAX_ROWS) }; }
+#[cfg(test)]
+fn rows_of_a_sheet() -> u32 {
+    FEW.get()
+}
 /// The same, leaving it as soon as `stop` is true.
 pub fn import_until(b: Vec<u8>, o: &Options, name: &str, stop: &AtomicBool) -> Result<(Workbook, crate::edit::Editor), String> {
+    import_fitting(b, o, name, Fit::Seen, stop)
+}
+/// The same, choosing what is done with what does not fit in a sheet.
+pub fn import_fitting(b: Vec<u8>, o: &Options, name: &str, fit: Fit, stop: &AtomicBool) -> Result<(Workbook, crate::edit::Editor), String> {
     if b.len() as u64 > MAX {
         return Err("El archivo es demasiado grande".into());
     }
@@ -829,10 +866,17 @@ pub fn import_until(b: Vec<u8>, o: &Options, name: &str, stop: &AtomicBool) -> R
     let mut looks: Vec<(Cow<str>, u16)> = vec![];
     let mut tall: Vec<u32> = vec![];
     let (mut f, mut cut, mut result) = (0u32, false, Ok(()));
+    // The sheets that are already full, and the cells they have.
+    let (most_rows, mut full, mut before) = (rows_of_a_sheet(), vec![], 0);
     each_line(&s, o, &mut |v| {
-        if f >= MAX_ROWS {
-            cut = true;
-            return false;
+        if f >= most_rows {
+            if fit != Fit::Sheets || full.len() + 1 >= MOST_SHEETS || before + h.cells.len() >= MOST_CELLS {
+                cut = true;
+                return false;
+            }
+            before += h.cells.len();
+            full.push((std::mem::take(&mut h), long.clone(), std::mem::take(&mut tall)));
+            f = 0;
         }
         cut |= v.len() > MOST_FIELDS;
         h.rows.push(Row::new(f, h.cells.len() as u32, None));
@@ -846,7 +890,7 @@ pub fn import_until(b: Vec<u8>, o: &Options, name: &str, stop: &AtomicBool) -> R
                 if f < 1000 {
                     longest(&mut long, col, t.chars().take(60).count());
                 }
-                if h.cells.len() >= MOST_CELLS {
+                if before + h.cells.len() >= MOST_CELLS {
                     cut = true;
                     break;
                 }
@@ -881,26 +925,38 @@ pub fn import_until(b: Vec<u8>, o: &Options, name: &str, stop: &AtomicBool) -> R
     if stop.load(Relaxed) {
         return Err(String::new());
     }
-    {
-        let to = Arc::make_mut(&mut l.sheets[0]);
-        h.cells.shrink_to_fit();
-        h.rows.shrink_to_fit();
-        h.texts.shrink_to_fit();
-        (to.cells, to.rows, to.texts, to.used) = (h.cells, h.rows, h.texts, h.used);
+    full.push((h, long, tall));
+    // First all of them empty: each one that is added writes those that there are.
+    for i in 1..full.len() {
+        let name: String = name.chars().take(24).collect();
+        e.unrecorded(|e| e.add_named_sheet(&mut l, i - 1, Some(format!("{name} ({})", i + 1))))?;
     }
-    e.made_anew();
-    e.unrecorded(|e| e.grow_rows(&mut l, 0, tall));
-    let widths = crate::reader::column_widths(&l.sheets[0], &long);
-    for (c, w) in widths.into_iter().enumerate() {
-        if w > l.sheets[0].width.size(c as u32) as f32 {
-            e.unrecorded(|e| e.width(&mut l, 0, c as u32, c as u32, w))?;
+    for (i, (mut h, long, tall)) in full.into_iter().enumerate() {
+        {
+            let to = Arc::make_mut(&mut l.sheets[i]);
+            h.cells.shrink_to_fit();
+            h.rows.shrink_to_fit();
+            h.texts.shrink_to_fit();
+            (to.cells, to.rows, to.texts, to.used) = (h.cells, h.rows, h.texts, h.used);
+        }
+        e.made_anew(i);
+        e.unrecorded(|e| e.grow_rows(&mut l, i, tall));
+        let widths = crate::reader::column_widths(&l.sheets[i], &long);
+        for (c, w) in widths.into_iter().enumerate() {
+            if w > l.sheets[i].width.size(c as u32) as f32 {
+                e.unrecorded(|e| e.width(&mut l, i, c as u32, c as u32, w))?;
+            }
         }
     }
     if cut {
-        Arc::make_mut(&mut l.sheets[0]).cut();
+        let h = Arc::make_mut(&mut l.sheets[0]);
+        if fit == Fit::Seen { h.cut() } else { h.warnings.push(LESS.into()) }
     }
-    // Saved again as a CSV, it goes on as it was.
-    e.read_from(Origin::read_with(s, code, old_mac, o));
+    l.active = 0;
+    // Saved again as a CSV, it goes on as it was. If it is not all of it, or not only it, it is another thing.
+    if fit == Fit::Seen {
+        e.read_from(Origin::read_with(s, code, old_mac, o));
+    }
     Ok((l, e))
 }
 /// The style of a format, made the first time.
@@ -938,6 +994,7 @@ fn put(e: &mut crate::edit::Editor, l: &mut Workbook, h: &mut Sheet, looks: &mut
     Ok(())
 }
 const CUT: &str = "el CSV supera el tamaño de una hoja y se muestra cortado: para tenerlo entero, divídelo en varios archivos";
+const LESS: &str = "faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba";
 impl Sheet {
     /// What did not fit is only in the file: saving over it what was read would lose it.
     fn cut(&mut self) {
@@ -1020,6 +1077,9 @@ pub fn open_reading(p: &Path) -> Result<(Workbook, Reading), Error> {
     Ok((l, r))
 }
 
+#[cfg(test)]
+#[path = "csv_fit_tests.rs"]
+mod fit_tests;
 #[cfg(test)]
 mod tests {
     use super::*;

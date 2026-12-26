@@ -1,5 +1,6 @@
 //! Comments and hyperlinks of a cell: menu, dialogs and always-visible notes.
 use super::*;
+use super::super::shared::threads::Place;
 use ::spreadsheet::{letters, Range};
 
 /// Rows of the field for a comment.
@@ -11,6 +12,8 @@ const MAX_NOTES: usize = 40;
 pub(in super::super) enum Cmd {
     DeleteNote,
     ShowNote(bool),
+    /// Resolves the comment of the cell, or opens it again.
+    Resolve,
     RemoveLink,
 }
 
@@ -41,9 +44,13 @@ impl App {
         let cmd = |a: Cmd| Action::Dialog(Act::Do(a));
         if h.comments.contains_key(&p) {
             let show = h.visible_notes.contains(&p);
-            v.extend([op("Editar comentario…", "Ctrl+Alt+C", opener(Open::Note)), op(if show { "Ocultar comentario" } else { "Mostrar comentario" }, "", cmd(Cmd::ShowNote(!show))), op("Borrar comentario", "", cmd(Cmd::DeleteNote))]);
+            let of_thread = h.threads.get(&p).map(|t| t.done);
+            if of_thread.is_some() {
+                v.extend([op("Responder al comentario…", "", opener(Open::Reply)), op(if of_thread == Some(true) { "Reabrir" } else { "Resolver" }, "", cmd(Cmd::Resolve))]);
+            }
+            v.extend([op("Editar comentario…", "Ctrl+Alt+C", opener(if of_thread.is_some() { Open::Thread } else { Open::Note })), op(if show { "Ocultar comentario" } else { "Mostrar comentario" }, "", cmd(Cmd::ShowNote(!show))), op("Borrar comentario", "", cmd(Cmd::DeleteNote))]);
         } else {
-            v.push(op("Insertar comentario…", "Ctrl+Alt+C", opener(Open::Note)));
+            v.extend([op("Insertar comentario…", "Ctrl+Alt+C", opener(Open::Thread)), op("Insertar nota…", "Mayús+F2", opener(Open::Note))]);
         }
         if h.link(p.0, p.1).is_some() {
             v.extend([op("Editar hipervínculo…", "Ctrl+Alt+K", opener(Open::Link)), op("Copiar la dirección del enlace", "", Action::Herr(tools::Hr::CopyLink)), op("Quitar hipervínculo", "", cmd(Cmd::RemoveLink))]);
@@ -63,7 +70,7 @@ impl App {
             Key::Char('1') if m.ctrl && !m.alt => self.open_format(0),
             // Ctrl+K is italic, as in Calc and Excel in Spanish.
             Key::Char('k') if m.ctrl && m.alt => self.open_link(),
-            Key::Char('c') if m.ctrl && m.alt => self.open_note(),
+            Key::Char('c') if m.ctrl && m.alt => self.open_thread(false),
             _ => return false,
         }
         true
@@ -76,8 +83,27 @@ impl App {
         match a {
             Cmd::DeleteNote => self.edit(|e, v| e.set_comment(&mut v.workbook, sheet, p, None)),
             Cmd::ShowNote(on) => self.edit(|e, v| e.show_comment(&mut v.workbook, sheet, p, on)),
+            Cmd::Resolve => return self.resolve_talk(Place::Cell(sheet, p)),
             Cmd::RemoveLink => self.edit(|e, v| e.link(&mut v.workbook, sheet, p, None, None)),
         };
+    }
+    /// The comment of the cell with its answers. A note is a note, and where there is nothing it is a new one.
+    pub(super) fn open_thread(&mut self, reply: bool) {
+        if !self.can_edit() || !self.confirm_cell(0, 0) {
+            return;
+        }
+        let Some((sheet, _, p)) = self.active() else { return };
+        let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
+        if h.forbids(::spreadsheet::protection::Permission::Objects) {
+            return self.warn("La hoja está protegida");
+        }
+        if !h.threads.contains_key(&p) && h.comments.contains_key(&p) {
+            return self.open_note();
+        }
+        match reply {
+            true => self.open_reply(Place::Cell(sheet, p)),
+            false => self.open_talk(Place::Cell(sheet, p)),
+        }
     }
     pub(super) fn open_note(&mut self) {
         if !self.can_edit() || !self.confirm_cell(0, 0) {
@@ -87,6 +113,9 @@ impl App {
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
         if h.forbids(::spreadsheet::protection::Permission::Objects) {
             return self.warn("La hoja está protegida");
+        }
+        if h.threads.contains_key(&p) {
+            return self.open_talk(Place::Cell(sheet, p));
         }
         let before = h.comments.get(&p).cloned().unwrap_or_default();
         // One that is seen is written there.
@@ -124,7 +153,7 @@ impl App {
         let written = self.note_in_place();
         let Some(v) = self.sheet_view() else { return };
         let Some(h) = v.sheet().filter(|h| !h.visible_notes.is_empty()) else { return };
-        let body = v.body();
+        let body = v.cells_area();
         let mut notes = vec![];
         // Only those of the visible cells.
         for p in h.visible_notes.iter().take(10_000) {
@@ -132,8 +161,8 @@ impl App {
             if b[0] + b[2] < body[0] || b[1] + b[3] < body[1] || b[0] > body[0] + body[2] || b[1] > body[1] + body[3] {
                 continue;
             }
-            if let Some(s) = h.comments.get(p) {
-                notes.push((v.note_corner(*p), *p, s.clone()));
+            if let Some(s) = v.comment_of(&h, *p) {
+                notes.push((v.note_corner(*p), *p, s));
             }
             if notes.len() >= MAX_NOTES {
                 break;
@@ -186,6 +215,22 @@ impl Content for Note {
     }
 }
 
+impl App {
+    /// What is stored for a link that has been typed. One to a file that would never be opened is not taken.
+    pub(in super::super) fn link_target(&self, typed: &str) -> Result<String, String> {
+        use crate::file_link::{check, Refusal};
+        let t = ::spreadsheet::links::is_valid_target(typed)?;
+        if ::spreadsheet::links::is_file(&t) {
+            match check(&t, self.folder().as_deref()) {
+                // It can be there another day.
+                Ok(_) | Err(Refusal::Missing | Refusal::NoFolder) => {}
+                Err(e) => return Err(e.message().into()),
+            }
+        }
+        Ok(t)
+    }
+}
+
 impl Content for Hyperlink {
     fn title(&self) -> String {
         trf!("Hipervínculo de {}", name(self.cell))
@@ -197,9 +242,9 @@ impl Content for Hyperlink {
         let rot = |s: &str| Control::Label(s.into());
         let mut f = vec![
             vec![rot("Texto"), Control::TextField { id: 1, width: 360. }],
-            vec![rot("Dirección"), Control::TextField { id: 2, width: 360. }],
+            vec![rot("Dirección"), Control::TextField { id: 2, width: 270. }, Control::Button { id: 21, text: "Archivo…".into() }],
             vec![rot("Ayuda al pasar el ratón"), Control::TextField { id: 3, width: 360. }],
-            vec![Control::Muted("Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).".into())],
+            vec![Control::Muted("Una web (https://…), un correo (ana@…), un archivo o un sitio del libro (#Hoja2!A1).".into())],
             vec![Control::Muted("En la hoja se abre con Ctrl+clic.".into())],
         ];
         if self.existing {
@@ -208,6 +253,9 @@ impl Content for Hyperlink {
         f
     }
     fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
+        if a == Act::Button(21) {
+            app.ask_dialog_file();
+        }
         if a == Act::Button(20) {
             let (sheet, p) = (self.sheet, self.cell);
             if app.edit(|e, w| e.link(&mut w.workbook, sheet, p, None, None)).is_some() {
@@ -217,16 +265,22 @@ impl Content for Hyperlink {
             }
         }
     }
+    fn receive(&mut self, app: &mut App, d: &mut Dialog, x: Box<dyn std::any::Any>) {
+        if let Ok(p) = x.downcast::<std::path::PathBuf>() {
+            d.set(2, &crate::ui::impress::action::file_address(&p, app.folder().as_deref()));
+        }
+    }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let tip: String = d.text(3).trim().chars().take(255).collect();
         if self.existing && d.text(2) == self.target && d.text(1) == self.text && tip == self.tip.trim() {
             return Ok(());
         }
-        let target = ::spreadsheet::links::is_valid_target(d.text(2))?;
+        // Only what is written now: one that came with the document stays, whatever it is.
+        let target = if self.existing && d.text(2) == self.target { self.target.clone() } else { app.link_target(d.text(2))? };
         let t = d.text(1).trim().to_string();
         // With no text, the cell shows the address.
         let text = match (t.is_empty(), self.text.is_empty()) {
-            (true, true) => Some(target.trim_start_matches("mailto:").to_string()),
+            (true, true) => Some(target.trim_start_matches("mailto:").replace("%20", " ")),
             (false, _) if t != self.text => Some(t),
             _ => None,
         };

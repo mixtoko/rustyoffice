@@ -166,6 +166,7 @@ struct Film {
     clicked: bool,
     from: u64,
     to: Option<u64>,
+    cut: u64,
     /// 0 to 1, as the control shows it.
     volume: f32,
     mute: bool,
@@ -203,11 +204,11 @@ impl Film {
         self.say(Order::Mute(mute));
     }
     fn end(&self) -> u64 {
-        self.to.unwrap_or(self.length)
+        player::end_of(self.from, self.to, self.cut, self.length).unwrap_or(self.length)
     }
 }
 /// What the ear takes for half as loud is much less than half.
-fn power(v: f32) -> f32 {
+pub(super) fn power(v: f32) -> f32 {
     v * v * v
 }
 
@@ -271,13 +272,18 @@ pub(super) enum Outcome {
     Outside(String, String, bool),
 }
 
+/// Whether the videos of this process are seen by somebody, and whether they have to be quiet.
+#[cfg(not(test))]
+pub(in crate::ui) fn here() -> Option<bool> {
+    player::wanted(sound::audible())
+}
 impl Films {
     /// Whether videos play here: in a window, or where a capture asks for it. And whether they have to be quiet.
     fn here(&self) -> Option<bool> {
         #[cfg(test)]
         return self.fake.is_some().then_some(true);
         #[cfg(not(test))]
-        player::wanted(sound::audible())
+        here()
     }
     /// Whether that clip would play here.
     pub fn plays_here(&self, part: &str) -> bool {
@@ -352,7 +358,7 @@ impl Films {
                 f.at = h.at;
             }
             if std::mem::take(&mut h.ended) {
-                (f.ended, f.playing, f.at) = (true, false, f.to.unwrap_or(h.length.max(h.at)));
+                (f.ended, f.playing, f.at) = (true, false, if f.cut > 0 || f.to.is_some() { f.end() } else { h.length.max(h.at) });
                 h.at = f.at;
             }
             let lost = if f.ready { f.playing && (now - f.heard > SILENCE || !f.looping && f.length > 0 && f.at > f.length + BEYOND) } else { now - f.begun > OPENING };
@@ -587,7 +593,7 @@ impl App {
         let Some(p) = self.show.as_mut() else { return Ok(true) };
         let file = p.clips.write(&c.part, &b)?;
         let (volume, mute) = p.films.loud.get(&c.part).copied().unwrap_or((s.volume, s.mute));
-        let o = player::Options { file: (&file).into(), size: (px(c.bbox[2]), px(c.bbox[3])), from: s.from.into(), to: s.to.map(u64::from), volume: power(volume), mute, looping: how.looping, silent };
+        let o = player::Options { file: (&file).into(), size: (px(c.bbox[2]), px(c.bbox[3])), from: s.from.into(), to: s.to.map(u64::from), cut: s.cut.into(), fade: (s.fade.0.into(), s.fade.1.into()), volume: power(volume), mute, looping: how.looping, silent, still: false };
         #[cfg(not(test))]
         let link = Link::start(&o, wake);
         #[cfg(test)]
@@ -616,6 +622,7 @@ impl App {
             clicked,
             from: o.from,
             to: o.to,
+            cut: o.cut,
             volume,
             mute,
             playing: true,

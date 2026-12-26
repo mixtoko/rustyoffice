@@ -6,6 +6,7 @@ use crate::dump::{around, insert, ORDER};
 use crate::{Workbook, Name, Range};
 use ooxml::tree::{Tree, Elem, Child};
 use ooxml::parts::{add_part, edit};
+use ooxml::theme::picked::{plain, sml};
 use std::sync::Arc;
 
 pub(crate) const WORKBOOK: &[&str] = &[
@@ -13,7 +14,7 @@ pub(crate) const WORKBOOK: &[&str] = &[
     "oleSize", "customWorkbookViews", "pivotCaches",
 ];
 /// What a sheet copy does not take along: it points to parts that cannot be shared.
-const NOT_COPIED: &[&str] = &["controls", "tableParts", "webPublishItems"];
+const NOT_COPIED: &[&str] = &["controls", "tableParts", "webPublishItems", "customSheetViews"];
 const AREA: &str = "_xlnm.Print_Area";
 
 /// The attributes of the first `sheetView`, from the end of its name.
@@ -36,18 +37,69 @@ fn tab_selected(attrs: &[u8]) -> Vec<(std::ops::Range<usize>, bool)> {
     v
 }
 
+/// Takes out of the shell of a sheet what points to parts that are not `there`, and what a copy does
+/// not have. Says whether there was something.
+pub(crate) fn without_what_stays(root: &mut Elem, rels: &ooxml::Relationships, there: &dyn Fn(&str) -> bool) -> bool {
+    let mut lost = false;
+    let gone = |e: &Elem| e.attr("r:id").or_else(|| e.attr("id")).is_some_and(|id| !there(&id));
+    for k in ["drawing", "legacyDrawing", "legacyDrawingHF", "picture"] {
+        if root.child(k).is_some_and(&gone) {
+            lost |= root.remove(k);
+        }
+    }
+    // The embedded objects, that may be inside of a choice.
+    root.children.retain(|c| {
+        let Child::E(e) = c else { return true };
+        let mut bad = false;
+        if e.is("oleObjects") || e.is("AlternateContent") {
+            e.walk(&mut |x| bad |= x.attr("r:id").is_some_and(|id| !there(&id)));
+        }
+        lost |= bad;
+        !bad
+    });
+    if let Some(p) = root.child_mut("pageSetup").filter(|p| gone(p)) {
+        p.remove_attr("r:id");
+    }
+    for k in NOT_COPIED {
+        lost |= root.remove(k);
+    }
+    // The extLst entries that point to other parts (slicers, timelines).
+    if let Some(ext) = root.child_mut("extLst") {
+        let before = ext.children.len();
+        ext.children.retain(|h| {
+            let mut r = false;
+            if let Child::E(e) = h {
+                e.walk(&mut |x| r |= x.attr("r:id").is_some());
+            }
+            !r
+        });
+        lost |= before != ext.children.len();
+    }
+    if let Some(hl) = root.child_mut("hyperlinks") {
+        for e in hl.elems_mut() {
+            if let Some(id) = e.attr("r:id").or_else(|| e.attr("id")) {
+                if !rels.get(&id).is_some_and(|r| r.external) {
+                    e.remove_attr("r:id");
+                    lost = true;
+                }
+            }
+        }
+    }
+    lost
+}
+
 impl Editor {
     pub(crate) fn workbook_xml<T>(&mut self, f: impl FnOnce(&mut Tree) -> T) -> R<T> {
         let p = self.workbook_part.clone();
         edit(&mut self.package, &p, |a| Ok(f(a))).map_err(err)
     }
     /// The file opens on the sheet that was in front when it was saved, as in other programs. With
-    /// `mend`, the sheets are looked at although it is the same one.
-    pub(crate) fn open_on(&mut self, active: usize, mend: bool) -> R<()> {
+    /// `mend`, the sheets are looked at although it is the same one. Whether they have been.
+    pub(crate) fn open_on(&mut self, active: usize, mend: bool) -> R<bool> {
         let part = self.workbook_part.clone();
         let old = self.package.xml(&part).map_err(err)?.path(&["bookViews", "workbookView"]).and_then(|v| v.num::<usize>("activeTab")).unwrap_or(0);
         if old == active && !mend || active >= self.parts.len() {
-            return Ok(());
+            return Ok(false);
         }
         self.workbook_xml(|a| {
             // A damaged one may have the list without any.
@@ -82,7 +134,7 @@ impl Editor {
             }
             self.package.set(p, b);
         }
-        Ok(())
+        Ok(true)
     }
     /// The sheet positions stored by the workbook, with a different order.
     fn permute(&mut self, fresh: &dyn Fn(usize) -> usize) -> R<()> {
@@ -195,7 +247,7 @@ impl Editor {
         // The name in a file may be one that cannot be given here: no number would make it good.
         let allowed: String = base.chars().filter(|c| !matches!(c, '[' | ']' | ':' | '*' | '?' | '/' | '\\') && !c.is_control()).collect();
         let short: String = allowed.trim_start_matches('\'').chars().take(24).collect();
-        let name = (2..).map(|k| format!("{short} ({k})")).find(|n| self.is_valid_name(l, None, n).is_ok()).unwrap_or_default();
+        let name = self.free_name_of(l, (2..).map(|k| format!("{short} ({k})"))).unwrap_or_default();
         let following = i + 1;
         self.whole(l, (following, Range::single(0, 0)), |s, l| {
             s.dump(l)?;
@@ -209,50 +261,7 @@ impl Editor {
             let (copy, ()) = around(
                 &x,
                 |a, _| {
-                    let gone = |e: &Elem| e.attr("r:id").or_else(|| e.attr("id")).is_some_and(|id| !there.contains(&&*id));
-                    for k in ["drawing", "legacyDrawing", "legacyDrawingHF", "picture"] {
-                        if a.root.child(k).is_some_and(&gone) {
-                            lost |= a.root.remove(k);
-                        }
-                    }
-                    // The embedded objects, that may be inside of a choice.
-                    a.root.children.retain(|c| {
-                        let Child::E(e) = c else { return true };
-                        let mut bad = false;
-                        if e.is("oleObjects") || e.is("AlternateContent") {
-                            e.walk(&mut |x| bad |= x.attr("r:id").is_some_and(|id| !there.contains(&&*id)));
-                        }
-                        lost |= bad;
-                        !bad
-                    });
-                    if let Some(p) = a.root.child_mut("pageSetup").filter(|p| gone(p)) {
-                        p.remove_attr("r:id");
-                    }
-                    for k in NOT_COPIED {
-                        lost |= a.root.remove(k);
-                    }
-                    // The extLst entries that point to other parts (slicers, timelines).
-                    if let Some(ext) = a.root.child_mut("extLst") {
-                        let before = ext.children.len();
-                        ext.children.retain(|h| {
-                            let mut r = false;
-                            if let Child::E(e) = h {
-                                e.walk(&mut |x| r |= x.attr("r:id").is_some());
-                            }
-                            !r
-                        });
-                        lost |= before != ext.children.len();
-                    }
-                    if let Some(hl) = a.root.child_mut("hyperlinks") {
-                        for e in hl.elems_mut() {
-                            if let Some(id) = e.attr("r:id").or_else(|| e.attr("id")) {
-                                if !rels.get(&id).is_some_and(|r| r.external) {
-                                    e.remove_attr("r:id");
-                                    lost = true;
-                                }
-                            }
-                        }
-                    }
+                    lost |= without_what_stays(&mut a.root, &rels, &|id| there.contains(id));
                     // A single selected sheet in the workbook: not the copy.
                     if let Some(v) = a.root.child_mut("sheetViews") {
                         v.elems_mut().for_each(|e| e.remove_attr("tabSelected"));
@@ -268,7 +277,7 @@ impl Editor {
             let part = crate::structure::free_sheet(&s.package);
             let workbook = s.workbook_part.clone();
             let id = add_part(&mut s.package, &workbook, &part, copy.into_bytes(), "worksheet", "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml").map_err(err)?;
-            let mut c = crate::sheet_copy::Copier { q: &mut s.package, names: (&base, &name), own: l.names.iter().filter(|n| ooxml::chart::modern::is_own_name(&n.name)).map(|n| (n.name.to_lowercase(), l.chart_ref(&n.name).to_string())).collect(), charts: Default::default(), lost };
+            let mut c = crate::sheet_copy::Copier { from: None, q: &mut s.package, names: (&base, &name), own: l.names.iter().filter(|n| ooxml::chart::modern::is_own_name(&n.name)).map(|n| (n.name.to_lowercase(), l.chart_ref(&n.name).to_string())).collect(), done: Default::default(), room: &mut Default::default(), known: Default::default(), lost };
             c.of_sheet(&origin, &part).map_err(err)?;
             let lost = c.lost;
             // If it reads nothing of itself by name, its cells are those of the other.
@@ -328,6 +337,7 @@ impl Editor {
             return Err("Un CSV no guarda colores".into());
         }
         self.structure_unlocked(l)?;
+        self.theme_for(color.into_iter())?;
         if l.sheets.get(i).ok_or("No existe esa hoja")?.tab_color == color {
             return Ok(());
         }
@@ -340,7 +350,7 @@ impl Editor {
                 |a, pre| {
                     let tab = color.map(|c| {
                         let mut t = a.new(&format!("{pre}tabColor"));
-                        t.set_attr("rgb", &format!("FF{:06X}", c & 0xFFFFFF));
+                        sml(c).iter().for_each(|(k, v)| t.set_attr(k, v));
                         t
                     });
                     if a.root.child("sheetPr").is_none() {
@@ -364,7 +374,7 @@ impl Editor {
             )
             .map_err(err)?;
             s.package.set(&part, n.into_bytes());
-            Arc::make_mut(&mut l.sheets[i]).tab_color = color;
+            Arc::make_mut(&mut l.sheets[i]).tab_color = color.map(plain);
             Ok(())
         })
     }

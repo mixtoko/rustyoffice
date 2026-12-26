@@ -117,6 +117,53 @@ fn slide_and_master_background() {
     assert!(!e.has_background(1) && color(&e.page(1, f).unwrap()) == 0x203040);
 }
 
+/// Black letters on a dark blue nobody reads: text and background change places in the map of the colours.
+#[test]
+fn text_is_read_on_a_dark_background() {
+    let mut e = blank();
+    e.new_slide(Some(0), 1).unwrap();
+    e.new_slide(Some(1), 1).unwrap();
+    let title = |e: &mut Editor, i: usize| {
+        let (_, v) = e.draw(i, &mut Fonts::default()).unwrap();
+        let (id, body) = v.iter().find_map(|f| Some((f.id, f.text.as_ref()?.body))).unwrap();
+        (id, body)
+    };
+    for i in 0..3 {
+        let (id, c) = title(&mut e, i);
+        e.write(i, id, c, BodyPos::default(), BodyPos::default(), "Hola", &[]).unwrap();
+    }
+    let ink = |e: &mut Editor| {
+        let p = reread(e.bytes().unwrap());
+        let of = |g: &Page| g.commands.iter().find_map(|o| if let Command::Text { color, .. } = o { Some(*color) } else { None }).unwrap();
+        p.pages.iter().map(of).collect::<Vec<u32>>()
+    };
+    let (black, white) = (0, 0xFFFFFF);
+    // One with a light background of its own keeps its letters when the master goes dark.
+    e.set_background(2, Background::Color(0xFFEE00)).unwrap();
+    assert_eq!(ink(&mut e), [black, black, black]);
+    e.set_background(MASTER, Background::Color(0x1F3864)).unwrap();
+    assert_eq!(ink(&mut e), [white, white, black]);
+    // As one step.
+    assert!(e.undo(false) && e.background_color(MASTER).is_none());
+    assert_eq!(ink(&mut e), [black, black, black]);
+    assert!(e.undo(true));
+    assert_eq!(ink(&mut e), [white, white, black]);
+    // Without that background it is again as those of the master, and with another light one it is read.
+    e.set_background(2, Background::Inherited).unwrap();
+    assert_eq!(ink(&mut e), [white, white, white]);
+    e.set_background(1, Background::Color(0xFFFFFF)).unwrap();
+    assert_eq!(ink(&mut e), [white, black, white]);
+    // A dark gradient, on a single slide of a light presentation, and then on all of them.
+    e.set_background(MASTER, Background::Inherited).unwrap();
+    e.set_background(1, Background::Fill(FillLook::Gradient(crate::Gradient::two(0x101010, 0x303050)))).unwrap();
+    assert_eq!(ink(&mut e), [black, white, black]);
+    e.background_on_all(1).unwrap();
+    assert_eq!(ink(&mut e), [white, white, white]);
+    // One in the middle is left alone: both are read.
+    e.set_background(MASTER, Background::Color(0xF2F2F2)).unwrap();
+    assert_eq!(ink(&mut e), [black, black, black]);
+}
+
 #[test]
 fn applying_theme_changes_colors_and_fonts() {
     let mut e = blank();

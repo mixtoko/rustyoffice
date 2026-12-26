@@ -7,6 +7,7 @@ use std::borrow::Cow;
 const EMU: f32 = 12700.;
 pub(super) const WP: &str = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
 const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
+const RNS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const WPS: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
 
 /// How an object is placed relative to the text.
@@ -177,6 +178,10 @@ fn color_of(x: Option<&Elem>) -> Option<u32> {
     s.child("srgbClr").and_then(|c| u32::from_str_radix(&c.attr("val")?, 16).ok())
 }
 pub(super) const ANCHOR_ORDER: &[&str] = &["simplePos", "positionH", "positionV", "extent", "effectExtent", "wrapNone", "wrapSquare", "wrapTight", "wrapThrough", "wrapTopAndBottom", "docPr", "cNvGraphicFramePr", "graphic"];
+/// Puts how the text goes round an object where it has to be in its `wp:anchor`.
+pub(super) fn insert_wrap(m: &mut Elem, x: Elem) {
+    insert(m, x, ANCHOR_ORDER);
+}
 const FILLS: [&str; 6] = ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"];
 const LINE_ORDER: &[&str] = &["noFill", "solidFill", "gradFill", "pattFill", "prstDash", "custDash", "round", "bevel", "miter", "headEnd", "tailEnd", "extLst"];
 const SPPR_ORDER: &[&str] = &["xfrm", "custGeom", "prstGeom", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "ln", "effectLst", "effectDag", "scene3d", "sp3d", "extLst"];
@@ -450,6 +455,10 @@ impl Editor {
         let n = self.max_docpr() + 1;
         self.with_drawing(sel, id, |e, d| {
             let m = frame(d).ok_or("dibujo no válido")?.clone();
+            // One that already follows an outline keeps it.
+            if how == Wrapper::Narrow && wrapper_of(&m) == how {
+                return Ok(());
+            }
             let mut new = if how == Wrapper::Inline {
                 if m.is("inline") {
                     return Ok(());
@@ -582,7 +591,8 @@ impl Editor {
             }
             if now.is_none_or(|n| n.1 != c) {
                 ln.children.retain(|h| !matches!(h, Child::E(x) if FILLS.contains(&x.local())));
-                let x = e.tree.from_text(&format!("<{a}:solidFill><{a}:srgbClr val=\"{c:06X}\"/></{a}:solidFill>"));
+                let c = e.named(c, &format!("{a}:"));
+                let x = e.tree.from_text(&format!("<{a}:solidFill>{c}</{a}:solidFill>"));
                 ln.children.insert(0, Child::E(x));
             }
             if let Some(dash) = dash {
@@ -592,6 +602,54 @@ impl Editor {
                 insert(&mut ln, x, LINE_ORDER);
             }
             insert(s, ln, SPPR_ORDER);
+            Ok(())
+        })
+    }
+    /// Changes how a shape looks: each group of its properties for what it has now, in XML with the
+    /// prefixes `a` and `r`. `pictures`, the new ones: the number they have in it, their extension,
+    /// their type and their bytes.
+    pub fn set_shape_look(&mut self, sel: Selection, id: u32, parts: &[(&[&str], &str)], pictures: Vec<(String, &str, &str, Vec<u8>)>) -> R<Selection> {
+        if !self.object_info(id).is_some_and(|i| i.shape) {
+            return Err("solo las formas tienen relleno".into());
+        }
+        let ns = {
+            let root = self.root(id);
+            let f = root.find(id).and_then(frame).and_then(figure).ok_or("forma no válida")?;
+            super::groups::namespaces(root, f.id)
+        };
+        let part = self.part_at(id);
+        let dir = part.rsplit_once('/').map_or("word", |d| d.0).to_string();
+        self.q.refresh();
+        let mut numbers = vec![];
+        for (name, ext, kind, data) in pictures {
+            let n = (1..).find(|n| !self.q.exists(&format!("{dir}/media/imagen{n}.{ext}"))).unwrap_or(1);
+            numbers.push((name, ooxml::parts::add_part(&mut self.q, &part, &format!("{dir}/media/imagen{n}.{ext}"), data, "image", kind).map_err(err)?));
+        }
+        self.with_drawing(sel, id, |e, d| {
+            let s = frame_mut(d).and_then(figure_mut).and_then(sppr_mut).ok_or("forma no válida")?;
+            for (instead_of, xml) in parts {
+                for k in *instead_of {
+                    s.remove(k);
+                }
+                let read = e.tree.from_text(&format!("<x xmlns:a=\"{A}\" xmlns:r=\"{RNS}\">{xml}</x>"));
+                for c in read.children {
+                    let Child::E(mut c) = c else { continue };
+                    let mut uses_r = false;
+                    c.walk_mut(&mut |e| {
+                        if let Some(n) = e.attr("r:embed").and_then(|v| numbers.iter().find(|n| n.0 == v)) {
+                            e.set_attr("r:embed", &n.1);
+                        }
+                        uses_r |= e.list().iter().any(|a| a.0.starts_with("r:"));
+                    });
+                    // Where those prefixes are not the ones of the document.
+                    for (k, uri) in [("xmlns:a", A), ("xmlns:r", RNS)] {
+                        if (k == "xmlns:a" || uses_r) && !ns.iter().any(|n| n.0 == k && n.1 == uri) {
+                            c.set_attr(k, uri);
+                        }
+                    }
+                    insert(s, c, SPPR_ORDER);
+                }
+            }
             Ok(())
         })
     }
@@ -605,7 +663,7 @@ impl Editor {
                 s.remove(k);
             }
             let x = match color {
-                Some(c) => format!("<{a}:solidFill><{a}:srgbClr val=\"{c:06X}\"/></{a}:solidFill>"),
+                Some(c) => format!("<{a}:solidFill>{}</{a}:solidFill>", e.named(c, &format!("{a}:"))),
                 None => format!("<{a}:noFill/>"),
             };
             let x = e.tree.from_text(&x);
@@ -631,6 +689,14 @@ impl Editor {
         let (w, h) = (before.width * kx, before.height * ky);
         self.with_drawing(sel, id, |e, d| {
             let m = frame_mut(d).ok_or("dibujo no válido")?;
+            // What the text goes round stays on the same part of the picture.
+            let followed = ooxml::contour::Contour::of_anchor(&m.to_node()).filter(|c| !c.is_whole());
+            if let (Some(c), Some(w)) = (followed.and_then(|c| c.uncropped(a).cropped(r)), ["wrapTight", "wrapThrough"].into_iter().find(|k| m.child(k).is_some())) {
+                let side = m.child(w).and_then(|w| w.attr("wrapText")).unwrap_or_else(|| "bothSides".into());
+                let x = e.tree.from_text(&c.word(&m.prefix().to_string(), &ooxml::tree::escape(&side)));
+                m.remove(w);
+                insert(m, x, ANCHOR_ORDER);
+            }
             for x in [m.child_mut("extent")].into_iter().flatten() {
                 x.set_attr("cx", &emu(w));
                 x.set_attr("cy", &emu(h));
@@ -712,10 +778,10 @@ impl Editor {
         };
         let fill = match (f.kind, f.fill) {
             (ShapeKind::Line, _) | (_, None) => "<a:noFill/>".to_string(),
-            (_, Some(c)) => format!("<a:solidFill><a:srgbClr val=\"{c:06X}\"/></a:solidFill>"),
+            (_, Some(c)) => format!("<a:solidFill>{}</a:solidFill>", self.named(c, "a:")),
         };
         let ln = match f.shape_outline {
-            Some((g, c)) => format!("<a:ln w=\"{}\"><a:solidFill><a:srgbClr val=\"{c:06X}\"/></a:solidFill></a:ln>", emu(g.clamp(0.25, 20.))),
+            Some((g, c)) => format!("<a:ln w=\"{}\"><a:solidFill>{}</a:solidFill></a:ln>", emu(g.clamp(0.25, 20.)), self.named(c, "a:")),
             None => "<a:ln><a:noFill/></a:ln>".into(),
         };
         let paragraphs: String = if f.kind == ShapeKind::Line {
@@ -735,13 +801,18 @@ impl Editor {
         let xml = format!(
             "<w:drawing xmlns:wp=\"{WP}\" xmlns:a=\"{A}\" xmlns:wps=\"{WPS}\"><wp:anchor distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\" simplePos=\"0\" relativeHeight=\"{}\" behindDoc=\"{behind}\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"{rel_x}\"><wp:posOffset>{pos_x}</wp:posOffset></wp:positionH><wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>{pos_y}</wp:posOffset></wp:positionV><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{fitting}<wp:docPr id=\"{n}\" name=\"{name} {n}\"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri=\"{WPS}\"><wps:wsp>{}<wps:spPr><a:xfrm{flip}><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"{geo}\"><a:avLst/></a:prstGeom>{fill}{ln}</wps:spPr>{paragraphs}{body}</wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing>",
             251_658_240 + n,
-            if f.kind == ShapeKind::Line { "<wps:cNvCnPr/>" } else { "<wps:cNvSpPr/>" },
+            match f.kind {
+                ShapeKind::Line => "<wps:cNvCnPr/>",
+                ShapeKind::TextBox => "<wps:cNvSpPr txBox=\"1\"/>",
+                _ => "<wps:cNvSpPr/>",
+            },
             cx = emu(w),
             cy = emu(h),
             rel_x = if f.x.is_some() { self.placed_from(sel.1.p) } else { "column" },
             pos_x = emu(f.x.unwrap_or(0.).clamp(-2000., 4000.)),
             pos_y = emu(f.y.clamp(-4000., 4000.)),
         );
+        let xml = self.as_usual(xml);
         self.insert_drawing(sel, &xml)
     }
     /// Room for something put in the line, in points: that of the text of the first section.

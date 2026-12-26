@@ -58,12 +58,17 @@ impl Values<'_> {
     }
 }
 pub(in super::super) fn range(app: &mut App, t: &str) -> Result<(usize, Range), String> {
+    let a1 = typed(app, t);
     let v = app.sheet_view().ok_or("No hay ninguna hoja")?;
-    ::spreadsheet::names::range_of(&v.workbook, t, v.idx).ok_or_else(|| trf!("«{}» no es una celda ni un rango", if t.is_empty() { "…" } else { t }))
+    ::spreadsheet::names::range_of(&v.workbook, &a1, v.idx).ok_or_else(|| trf!("«{}» no es una celda ni un rango", if t.is_empty() { "…" } else { t }))
+}
+/// What was typed, with its cells as `A1`: from the cursor, if they are relative.
+pub(in super::super) fn typed(app: &mut App, t: &str) -> String {
+    ::spreadsheet::r1c1::reference(t, app.active().map_or((0, 0), |a| a.2))
 }
 /// A range as text, with its sheet when it is not the one on screen.
 pub(in super::super) fn range_text(l: &::spreadsheet::Workbook, here: usize, (i, r): (usize, Range)) -> String {
-    if i == here { r.a1() } else { format!("{}!{}", ::spreadsheet::functions::quote_sheet(&l.sheets[i].name), r.a1()) }
+    if i == here { ::spreadsheet::r1c1::cells(r) } else { format!("{}!{}", ::spreadsheet::functions::quote_sheet(&l.sheets[i].name), ::spreadsheet::r1c1::cells(r)) }
 }
 
 type Apply = Box<dyn FnMut(&mut App, &Values) -> Result<(), String>>;
@@ -82,10 +87,14 @@ pub(in super::super) struct Form {
     pub visible: fn(&Values, u8) -> bool,
     pub apply: Apply,
     pub press: Press,
+    /// `Content::enter`.
+    pub enter: fn(&Dialog) -> Option<u8>,
+    /// The buttons with nothing to do now.
+    pub idle: fn(&[Item], u8) -> bool,
 }
 impl Form {
     pub fn new(title: &'static str, items: Vec<Item>, apply: Apply) -> Form {
-        Form { title, width: 480., labels: 160., button: Some("Aceptar"), items, cells: &[], visible: |_, _| true, apply, press: Box::new(|_, _, _, _| Ok(())) }
+        Form { title, width: 480., labels: 160., button: Some("Aceptar"), items, cells: &[], visible: |_, _| true, apply, press: Box::new(|_, _, _, _| Ok(())), enter: |_| None, idle: |_, _| false }
     }
 }
 impl Content for Form {
@@ -97,6 +106,9 @@ impl Content for Form {
     }
     fn button(&self) -> Option<&'static str> {
         self.button
+    }
+    fn enter(&self, d: &Dialog) -> Option<u8> {
+        (self.enter)(d).filter(|id| !(self.idle)(&self.items, *id))
     }
     fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
         let values = Values { form: &self.items, d };
@@ -128,7 +140,7 @@ impl Content for Form {
                 Item::Color(id, s, color) => vec![label(s), Control::Color { id: *id, color: *color }],
                 Item::Note(s) => vec![Control::Muted(s.to_string())],
                 Item::Said(s) => vec![Control::Muted(s.clone())],
-                Item::Buttons(b) => b.iter().map(|(id, s)| Control::Button { id: *id, text: s.to_string() }).collect(),
+                Item::Buttons(b) => b.iter().map(|(id, s)| if (self.idle)(&self.items, *id) { Control::Idle(s.to_string()) } else { Control::Button { id: *id, text: s.to_string() } }).collect(),
             };
             v.push(row);
         }
@@ -159,6 +171,11 @@ impl Content for Form {
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         (self.apply)(app, &Values { form: &self.items, d })
     }
+}
+
+/// Whether the list of a form has nothing in it.
+pub(in super::super) fn nothing_in(items: &[Item], id: u8) -> bool {
+    items.iter().any(|i| matches!(i, Item::List(k, _, o, _) if *k == id && o.is_empty()))
 }
 
 impl App {

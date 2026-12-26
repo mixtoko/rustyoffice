@@ -4,14 +4,14 @@ use super::*;
 use std::ffi::{c_char, c_int, c_void, CString};
 use std::ptr::null_mut;
 
-type Ptr = *mut c_void;
+pub(crate) type Ptr = *mut c_void;
 
 macro_rules! library {
-    ($($lib:literal { $($name:ident: fn($($t:ty),* $(; $dots:tt)?) $(-> $r:ty)?;)* })*) => {
+    (struct $all:ident; $($lib:literal { $($name:ident: fn($($t:ty),* $(; $dots:tt)?) $(-> $r:ty)?;)* })*) => {
         /// The functions used, with the signatures of their headers.
-        struct Gst { $($($name: unsafe extern "C" fn($($t),* $(, $dots)?) $(-> $r)?,)*)* }
-        impl Gst {
-            fn load() -> Option<Gst> {
+        struct $all { $($($name: unsafe extern "C" fn($($t),* $(, $dots)?) $(-> $r)?,)*)* }
+        impl $all {
+            fn load() -> Option<$all> {
                 // SAFETY: NUL-terminated names; the libraries stay loaded while the process lives,
                 // and each function has the signature of its header.
                 unsafe {
@@ -27,13 +27,15 @@ macro_rules! library {
                             }
                         )*
                     )*
-                    Some(Gst { $($($name: std::mem::transmute::<Ptr, unsafe extern "C" fn($($t),* $(, $dots)?) $(-> $r)?>($name),)*)* })
+                    Some($all { $($($name: std::mem::transmute::<Ptr, unsafe extern "C" fn($($t),* $(, $dots)?) $(-> $r)?>($name),)*)* })
                 }
             }
         }
     };
 }
+pub(crate) use library;
 library! {
+    struct Gst;
     c"libglib-2.0.so.0" {
         g_free: fn(Ptr);
     }
@@ -76,16 +78,16 @@ library! {
 }
 /// The beginning of a `GstMessage`: its `GstMiniObject` and its kind.
 #[repr(C)]
-struct Message {
+pub(crate) struct Message {
     kind_of_object: usize,
     counts: [c_int; 3],
     functions: [Ptr; 3],
     private: u32,
     private_data: Ptr,
-    kind: c_int,
+    pub kind: c_int,
 }
-const EOS: c_int = 1 << 0;
-const ERROR: c_int = 1 << 1;
+pub(crate) const EOS: c_int = 1 << 0;
+pub(crate) const ERROR: c_int = 1 << 1;
 const ELEMENT: c_int = 1 << 15;
 const ASYNC_DONE: c_int = 1 << 21;
 const NULL: c_int = 1;
@@ -115,8 +117,9 @@ pub struct System {
     last: u64,
 }
 
-/// Standard output for the frames alone: what a library prints goes nowhere. And the limits of the process.
-pub fn prepare() -> Option<impl Write> {
+/// Standard output for the frames alone: what a library prints goes nowhere. And the limits of the process,
+/// whose files are small unless it `writes` one.
+pub fn prepare(writes: bool) -> Option<impl Write> {
     use std::os::fd::AsFd;
     let out = std::io::stdout().as_fd().try_clone_to_owned().ok()?;
     // SAFETY: plain calls with valid descriptors and structures; no other thread uses them yet.
@@ -135,7 +138,9 @@ pub fn prepare() -> Option<impl Write> {
             let limit = |n: u64| libc::rlimit { rlim_cur: n as libc::rlim_t, rlim_max: n as libc::rlim_t };
             libc::setrlimit(libc::RLIMIT_DATA, &limit(4 << 30));
             // Its registry of plugins is a few megabytes.
-            libc::setrlimit(libc::RLIMIT_FSIZE, &limit(256 << 20));
+            if !writes {
+                libc::setrlimit(libc::RLIMIT_FSIZE, &limit(256 << 20));
+            }
             libc::setrlimit(libc::RLIMIT_CORE, &limit(0));
         }
     }

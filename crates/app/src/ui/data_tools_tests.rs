@@ -286,6 +286,122 @@ fn scenarios_and_data_table_dialogs() {
 }
 
 #[test]
+fn custom_views_from_their_dialog() {
+    let mut b = Bench::table();
+    write(&mut b, &[(0, 0, "Mes"), (1, 0, "ene"), (2, 0, "feb"), (30, 3, "9")]);
+    let hidden = |b: &mut Bench| (0..6).filter(|f| sheet(b).height.size(*f) == 0.).collect::<Vec<_>>();
+    tool(&mut b, Tool::CustomViews);
+    set(&mut b, 4, "Todo");
+    dialog(&mut b, Act::Button(6));
+    b.app.dialog = None;
+    b.app.edit(|e, v| e.show_rows(&mut v.workbook, 0, true, &[(2, 3)], false)).unwrap();
+    choose(&mut b, "B2:C5");
+    b.app.sheet_view().unwrap().set_zoom(1.5);
+    tool(&mut b, Tool::CustomViews);
+    set(&mut b, 4, "Breve");
+    dialog(&mut b, Act::Button(6));
+    // The first one, and what it did not say stays.
+    dialog(&mut b, Act::Choose(1, 0));
+    assert_eq!(b.app.dialog.as_ref().unwrap().fields[&4].text, "Todo");
+    dialog(&mut b, Act::Button(2));
+    // What it shows is under the dialog, which goes away.
+    assert!(b.app.dialog.is_none());
+    assert_eq!(hidden(&mut b), []);
+    assert_ne!(b.app.sheet_view().unwrap().zoom(), 1.5);
+    choose(&mut b, "A1");
+    tool(&mut b, Tool::CustomViews);
+    dialog(&mut b, Act::Choose(1, 1));
+    dialog(&mut b, Act::Button(2));
+    assert_eq!(hidden(&mut b), [2, 3]);
+    let v = b.app.sheet_view().unwrap();
+    assert_eq!((v.zoom(), v.looks()[0].selected), (1.5, ::spreadsheet::Range { f0: 1, c0: 1, f1: 4, c1: 2 }));
+    tool(&mut b, Tool::CustomViews);
+    dialog(&mut b, Act::Button(3));
+    dialog(&mut b, Act::Button(3));
+    dialog(&mut b, Act::Button(3));
+    assert!(b.app.dialog.as_ref().unwrap().note.is_some(), "there are no more");
+}
+
+fn typed(b: &mut Bench, s: &str) {
+    for c in s.chars() {
+        b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+    }
+}
+fn enter(b: &mut Bench) {
+    b.key(Key::Enter, false);
+    b.paint();
+}
+
+/// Enter keeps the view whose name is written, shows the one of the list and, with neither, closes.
+#[test]
+fn enter_and_double_click_in_the_custom_views() {
+    let mut b = Bench::table();
+    write(&mut b, &[(0, 0, "Mes"), (1, 0, "ene"), (2, 0, "feb"), (30, 3, "9")]);
+    let views = |b: &mut Bench| b.app.tabs[b.app.current].editor.as_mut().unwrap().custom_views().into_iter().map(|v| v.name).collect::<Vec<_>>();
+    let hidden = |b: &mut Bench| sheet(b).height.size(2) == 0.;
+    let button = |b: &Bench, id: u8| b.app.areas.iter().any(|z| z.1 == Action::Dialog(Act::Button(id)));
+    tool(&mut b, Tool::CustomViews);
+    // Nothing to show or to remove yet.
+    assert!(!button(&b, 2) && !button(&b, 3) && button(&b, 6));
+    typed(&mut b, "Todo");
+    enter(&mut b);
+    assert_eq!(views(&mut b), ["Todo"]);
+    assert!(b.app.dialog.as_ref().is_some_and(|d| d.focus == 4 && d.text(4).is_empty()));
+    assert!(button(&b, 2) && button(&b, 3));
+    // Without a name there is nothing to keep.
+    enter(&mut b);
+    assert!(b.app.dialog.is_none());
+    b.app.edit(|e, v| e.show_rows(&mut v.workbook, 0, true, &[(2, 3)], false)).unwrap();
+    tool(&mut b, Tool::CustomViews);
+    typed(&mut b, "Breve");
+    enter(&mut b);
+    // On the list, Enter shows it and the dialog closes: the sheet is under it.
+    dialog(&mut b, Act::Choose(1, 0));
+    enter(&mut b);
+    assert!(!hidden(&mut b) && b.app.dialog.is_none());
+    tool(&mut b, Tool::CustomViews);
+    // A double click, too.
+    let at = b.app.areas.iter().find(|z| z.1 == Action::Dialog(Act::Choose(1, 1))).unwrap().0;
+    for times in [1, 2] {
+        assert!(!hidden(&mut b));
+        b.app.press(at[0] + 9., at[1] + 9., Mods::default(), times);
+        b.app.release(at[0] + 9., at[1] + 9.);
+        b.paint();
+    }
+    assert!(hidden(&mut b));
+    // The arrows from the name bring the one of the list: Enter shows it, and does not save over it.
+    b.app.dialog = None;
+    tool(&mut b, Tool::CustomViews);
+    typed(&mut b, "x");
+    b.key(Key::Down, false);
+    b.key(Key::Up, false);
+    b.paint();
+    assert_eq!(b.app.dialog.as_ref().unwrap().text(4), "Todo");
+    enter(&mut b);
+    assert!(!hidden(&mut b));
+    assert_eq!(views(&mut b), ["Todo", "Breve"]);
+}
+
+#[test]
+fn enter_keeps_the_scenario_that_is_written() {
+    let mut b = Bench::table();
+    write(&mut b, &[(20, 0, "2")]);
+    choose(&mut b, "A21");
+    tool(&mut b, Tool::Scenarios);
+    typed(&mut b, "Bajo");
+    enter(&mut b);
+    assert_eq!(sheet(&mut b).scenarios.len(), 1);
+    write(&mut b, &[(20, 0, "7")]);
+    dialog(&mut b, Act::Choose(1, 0));
+    enter(&mut b);
+    assert_eq!(number(&mut b, 20, 0), 2.);
+    // As it was chosen, there is nothing to keep.
+    b.app.dialog.as_mut().unwrap().focus = 5;
+    enter(&mut b);
+    assert!(b.app.dialog.is_none());
+}
+
+#[test]
 fn consolidate_analysis_and_look() {
     let mut b = Bench::table();
     write(&mut b, &[(20, 0, "x"), (20, 1, "y"), (21, 0, "1"), (21, 1, "2"), (22, 0, "2"), (22, 1, "4"), (23, 0, "3"), (23, 1, "7")]);
@@ -412,4 +528,105 @@ fn text_to_columns_asks_only_if_something_is_lost() {
     b.key(Key::Enter, false);
     assert!(b.app.prompt.is_none() && b.app.dialog.is_none());
     assert_eq!((shown(&b, 0, 0), shown(&b, 1, 1)), ("Ana".into(), "Gil".into()));
+}
+/// Cut by their place, with the mouse and with the keyboard.
+#[test]
+fn text_of_a_fixed_width() {
+    let mut b = Bench::new();
+    b.app.new_workbook();
+    b.wait();
+    b.app.paste("Ana  0012 3\nEva  7    4\n");
+    b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read("A1:A2").unwrap());
+    b.action(Action::Dialog(dialog::Act::Open(dialog::Open::Columns)));
+    b.action(Action::Dialog(dialog::Act::Choose(0, 1)));
+    b.paint();
+    let places = |b: &Bench| b.app.dialog.as_ref().unwrap().text(2).to_string();
+    assert_eq!(places(&b), "5; 10");
+    let c = b.app.dialog.as_ref().unwrap().place_of(30).unwrap();
+    let at = |k: f32| (c[0] + 4. + k * 8., c[1] + 40.);
+    let click = |b: &mut Bench, from: f32, to: f32, times: u32| {
+        b.app.press(at(from).0, at(from).1, Mods::default(), times);
+        b.app.move_to(at(to).0, at(to).1);
+        b.app.release(at(to).0, at(to).1);
+        b.paint();
+    };
+    click(&mut b, 2., 3., 1);
+    assert_eq!(places(&b), "3; 5; 10");
+    click(&mut b, 10., 9., 1);
+    assert_eq!(places(&b), "3; 5; 9");
+    click(&mut b, 3., 3., 1);
+    click(&mut b, 3., 3., 2);
+    assert_eq!(places(&b), "5; 9");
+    // The caret is where the last one was.
+    b.key(Key::Right, false);
+    b.key(Key::Char(' '), false);
+    // There is another one there: it does not go over it.
+    b.app.key(Key::Right, Mods { shift: true, ..Default::default() }, None);
+    b.key(Key::Right, true);
+    b.key(Key::Delete, false);
+    assert_eq!(places(&b), "4; 9");
+    if let Some(d) = &mut b.app.dialog {
+        d.focus = 2;
+        d.set(2, "");
+    }
+    b.type_chars("5 10");
+    b.paint();
+    b.key(Key::Enter, false);
+    let Some(View::Sheet(v)) = b.app.view() else { panic!("no sheet") };
+    let shown = |f, c| v.workbook.visible(&v.workbook.sheets[0], f, c);
+    assert!(b.app.dialog.is_none());
+    assert_eq!([shown(0, 0), shown(0, 1), shown(0, 2), shown(1, 1), shown(1, 2)], ["Ana", "0012", "3", "7", "4"]);
+}
+/// What is not seen does not count, rows or columns.
+#[test]
+fn the_summary_leaves_hidden_columns_out() {
+    let mut b = Bench::new();
+    b.app.new_workbook();
+    b.wait();
+    b.app.paste("1\t10\t100\n2\t20\t200\n");
+    let r = ::spreadsheet::Range::read("A1:C2").unwrap();
+    let sum = |b: &mut Bench| {
+        let v = b.app.sheet_view().unwrap();
+        v.choose(r);
+        v.summary(1 << 5 | 1 << 1).unwrap()
+    };
+    assert_eq!(sum(&mut b), "Recuento: 6    Suma: 333");
+    b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read("B1").unwrap());
+    b.app.make(Action::Hide(false, true));
+    assert_eq!(sum(&mut b), "Recuento: 4    Suma: 303");
+}
+/// Its arguments are still seen while the cells of another sheet are pointed at.
+#[test]
+fn help_of_a_function_from_another_sheet() {
+    let mut b = Bench::new();
+    b.app.new_workbook();
+    b.wait();
+    b.app.make(Action::NewSheet);
+    b.app.sheet_view().unwrap().go_to_sheet(0);
+    b.type_chars("=SUMA(");
+    let help = |b: &mut Bench| {
+        let (mut o, t) = (vec![], b.app.theme());
+        b.app.paint_over_sheet(&mut o, t);
+        o.iter().filter(|c| matches!(c, render::Command::Text { color, .. } if *color == t.accent)).count()
+    };
+    let here = help(&mut b);
+    b.app.make(Action::Sheet(1));
+    assert!(b.app.tabs[0].cell.is_some() && b.app.sheet_view().unwrap().idx == 1);
+    assert!(here > 0 && help(&mut b) >= here);
+}
+/// As in Excel, and of the whole table around the cursor.
+#[test]
+fn alt_f1_makes_a_chart() {
+    let mut b = Bench::new();
+    b.app.new_workbook();
+    b.wait();
+    for (a, t) in [("A1", "Mes"), ("B1", "Ventas"), ("A2", "Enero"), ("B2", "10"), ("A3", "Marzo"), ("B3", "25")] {
+        b.a(a);
+        b.type_chars(t);
+        b.key(Key::Enter, false);
+    }
+    b.a("A2");
+    b.app.key(Key::F1, Mods { alt: true, ..Default::default() }, None);
+    let v = b.app.sheet_view().unwrap();
+    assert_eq!(v.workbook.sheets[0].objects.len(), 1);
 }

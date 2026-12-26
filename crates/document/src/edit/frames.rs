@@ -17,15 +17,6 @@ pub struct FramePosition {
 
 const DISTANCES: [&str; 4] = ["distT", "distR", "distB", "distL"];
 
-fn relative(v: Option<&str>) -> RelativeTo {
-    match v {
-        Some("page") => RelativeTo::Page,
-        Some("margin") => RelativeTo::Margin,
-        Some(x) if x.ends_with("Margin") => RelativeTo::Page,
-        _ => RelativeTo::Text,
-    }
-}
-
 impl Editor {
     /// The position of a floating object; `None` if it is in line with the text.
     pub fn frame_position(&self, id: u32) -> Option<FramePosition> {
@@ -40,7 +31,7 @@ impl Editor {
                 Some(_) => Place::Aligned(0.),
                 None => Place::Offset(off),
             };
-            (relative(p.and_then(|p| p.attr("relativeFrom")).as_deref()), place)
+            (RelativeTo::of_word(&p.and_then(|p| p.attr("relativeFrom")).unwrap_or_default()), place)
         };
         let side = ["wrapSquare", "wrapTight", "wrapThrough"].iter().find_map(|k| m.child(k)).map_or(WrapSide::Both, |w| crate::wrap_side(w.attr("wrapText").as_deref()));
         Some(FramePosition { h: axis("positionH"), v: axis("positionV"), side, distance: DISTANCES.map(|k| from_emu(m, k).max(0.)) })
@@ -61,21 +52,15 @@ impl Editor {
             }
             let pre = m.prefix().to_string();
             for (k, (rel, v), vertical) in [("positionH", f.h, false), ("positionV", f.v, true)] {
-                // What it is measured from may be something not known here (a margin of odd pages): it stays.
+                // What it is measured from may be something not known here (a line, a character): it stays.
                 if before.is_some_and(|b| (rel, v) == if vertical { b.v } else { b.h }) {
                     continue;
                 }
-                let name = match rel {
-                    RelativeTo::Page => "page",
-                    RelativeTo::Margin => "margin",
-                    RelativeTo::Text if vertical => "paragraph",
-                    RelativeTo::Text => "column",
-                };
                 let mut n = match m.child(k) {
                     Some(n) => n.clone(),
                     None => e.tree.from_text(&format!("<{pre}:{k}/>")),
                 };
-                n.set_attr("relativeFrom", name);
+                n.set_attr("relativeFrom", rel.word(vertical));
                 n.children.retain(|h| !matches!(h, Child::E(e) if e.is("align") || e.is("posOffset")));
                 let o = e.tree.from_text(&match v {
                     Place::Offset(v) => format!("<{pre}:posOffset>{}</{pre}:posOffset>", emu(v.clamp(-2000., 4000.))),

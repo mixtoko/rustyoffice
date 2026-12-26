@@ -51,7 +51,7 @@ impl Engine<'_> {
         let w = shape.width * size;
         let indent = if d.margin { 0. } else { w + d.distance };
         let color = prop.color.unwrap_or(0);
-        self.drop = Some(Pending { shape, size, color, indent, lines, margin: d.margin, distance: d.distance, line, source: SourcePos { p: p.id, begin: before as u32, fixed: false, brk: false, lang: prop.lang } });
+        self.drop = Some(Pending { shape, size, color, indent, lines, margin: d.margin, distance: d.distance, line, source: SourcePos { p: p.id, begin: before as u32, fixed: false, brk: false, more: 0, lang: prop.lang } });
         true
     }
 
@@ -78,7 +78,7 @@ impl Engine<'_> {
         let g = self.page_list.last_mut()?;
         g.body.cmds.push(Command::Text { x: lx, y: base, size: d.size, color: d.color, shape: d.shape.clone(), rotation: 0. });
         let top = base - d.size * CAP;
-        g.body.texts.push(PageText { turn: 0, angle: 0., x: lx, y: top, w, h: d.size * CAP, size: d.size, shape: d.shape, following: After::Paragraph, source: d.source });
+        g.body.texts.push(PageText { turn: 0, angle: crate::Angle::NONE, x: lx, y: top, w, h: d.size * CAP, size: d.size, shape: d.shape, following: After::Paragraph, source: d.source });
         Some(base + d.size * 0.05)
     }
 }

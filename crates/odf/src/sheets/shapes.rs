@@ -453,7 +453,7 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
             }
             let mut leads = String::new();
             if let Some((to, tip)) = link.and_then(|a| Some((link_from(a.attr("href")?)?, a.attr("title")))) {
-                let id = format!("link{:016x}", ooxml::fingerprint(to.as_bytes()));
+                let id = link_id(&to);
                 // Its letters are already of the colour that the file says.
                 let _ = write!(leads, "<a:hlinkClick r:id=\"{id}\"{}>{}</a:hlinkClick>", tip.filter(|t| !t.is_empty()).map_or(String::new(), |t| format!(" tooltip=\"{}\"", escaped(t))), ooxml::link::keeps_colour("a"));
                 links.push((id, to));
@@ -513,8 +513,12 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
     let xml = format!("<xdr:sp macro=\"\" textlink=\"\"><xdr:nvSpPr>{{who}}<xdr:cNvSpPr{}/></xdr:nvSpPr>{sp}<xdr:txBody>{inside}<a:lstStyle/>{body}</xdr:txBody></xdr:sp>", if boxed { " txBox=\"1\"" } else { "" });
     Some(Read { at, size, turn, xml, line: stroke.as_ref().map(|_| width), links, maths })
 }
+/// How the relationship of a link is called: there is one for each place.
+pub fn link_id(to: &str) -> String {
+    format!("link{:016x}", ooxml::fingerprint(to.as_bytes()))
+}
 /// Where a link leads, as a workbook says it, if it can be kept.
-fn link_from(to: &str) -> Option<String> {
+pub fn link_from(to: &str) -> Option<String> {
     let to = match to.strip_prefix('#') {
         // `#Sheet2.A1` or `#Sheet2!A1`.
         Some(d) => format!("#{}", super::formulas::address_to_excel(d).unwrap_or_else(|_| d.to_string())),

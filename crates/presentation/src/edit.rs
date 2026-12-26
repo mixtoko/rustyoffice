@@ -1,5 +1,6 @@
 //! Editing of a presentation on top of its original XML: each slide is a tree changed in
 //! place; saving rewrites only the parts touched and copies the rest.
+use ooxml::theme::next::Kind;
 use crate::text_edit::{self, with_body};
 pub use crate::text::number_sample;
 pub use crate::text_edit::{number_kind, whole, NewParagraph, ParaFormat, TextFormat, BodyPos, MAX_STOPS, NUMBERS, SIGNS};
@@ -18,6 +19,7 @@ pub mod accessibility;
 #[cfg(test)]
 mod at_once_tests;
 mod animations;
+mod arts;
 mod animation_copy;
 pub use animation_copy::AnimationCopy;
 pub mod mend;
@@ -27,14 +29,19 @@ mod carry_fonts;
 mod stand_in;
 pub use stand_in::Swapped;
 mod page;
+mod object_styles;
+pub use object_styles::{ObjectStyle, LONGEST as LONGEST_STYLE, STYLES_UNSEEN};
 mod master;
 mod master_text;
+mod readable;
 mod show;
+mod slide_names;
 mod notes;
 mod notes_master;
 pub use show::{KIOSK_RESTART, MAX_PAUSE, MAX_RESTART, CustomShow, Pointer, ShowRange, ShowSettings};
 mod outline;
 mod media;
+mod narration;
 mod media_length;
 mod charts;
 mod diagram;
@@ -42,15 +49,25 @@ mod embedded;
 pub mod sounds;
 mod label;
 mod sorter;
+mod versions;
+pub use versions::{Changes, Comparison, Difference};
 pub(crate) mod sections;
-pub use media::{MediaClip, MediaPlay, MediaSound, MediaStart, ALL_SLIDES};
+pub use narration::{Recorded, Voice};
+pub use media::{MediaClip, MediaCut, MediaPlay, MediaSound, MediaStart, ALL_SLIDES};
 pub use outline::{OutlineSlide, MAX_LEVEL as MAX_OUTLINE_LEVEL};
 mod footer;
 mod stroke;
 mod curves;
+mod usual;
 mod designs;
+mod holders;
+pub use holders::Holder;
+mod strip;
+pub use strip::Strip;
 mod glue;
 mod redact;
+mod alone;
+pub use alone::{content, Alone, Changed, NewLook};
 mod insert;
 mod new_table;
 pub use new_table::{NewCell, MAX_TABLE, ROW_HEIGHT};
@@ -62,7 +79,11 @@ pub use insert::{AlbumPicture, TextField};
 pub(crate) use glue::points as glue_points;
 pub use glue::{glue_site, Guide, FIXED};
 mod transfer;
-pub use transfer::ClippedChart;
+mod own_look;
+#[cfg(test)]
+mod own_look_tests;
+pub use own_look::with_its_look;
+pub use transfer::{is_clip, ClippedChart};
 mod transfer_sheet;
 pub use transfer_sheet::{shapes_of_a_text, SheetShape};
 mod image_map;
@@ -78,11 +99,16 @@ pub use effects::{fit_crop, MAX_CROP};
 pub(crate) mod adjust;
 pub(crate) mod layers;
 mod inside;
+mod slant;
 mod lines;
 pub(crate) mod locks;
 pub use locks::{Lock, HELD, SIZED};
 mod paint;
 mod pictures_kept;
+mod places;
+pub use places::Place;
+pub use curves::{StepLook, Steps};
+pub use slant::{Slant, MAX_SLANT};
 pub use paint::{LineChange, PicturePlace, CORNERS};
 mod arrange;
 pub use arrange::{Look, Series};
@@ -92,10 +118,11 @@ mod links;
 mod text_clip;
 pub use text_clip::TextClip;
 pub(crate) mod comments;
+mod conversations;
 pub use comments::{now, Comment, MAX_COMMENTS, MAX_COMMENT_TEXT};
 mod cells;
 pub use cells::{Border, CellChange, CellRange, TableLook};
-pub use page::Layer;
+pub use page::{Layer, MEASURE_AWAY};
 pub use master::{Class as MasterKind, Background, MasterInfo, MASTER, THEMES};
 pub(crate) use footer::civil;
 pub use footer::{date_shown, today_date, FooterDate, Footer};
@@ -218,6 +245,9 @@ struct Step {
     erased: bool,
     /// Bytes of what only it keeps: known when there is another step after it.
     weight: usize,
+    /// Where the user was before it, and after it.
+    from: Option<Box<Place>>,
+    to: Option<Box<Place>>,
 }
 /// Master layout for new slides.
 #[derive(Clone, Debug)]
@@ -247,6 +277,8 @@ pub struct Editor {
     q: Package,
     /// Text of the notes that are as they were in the file, by their part: for looking in them.
     note_texts: std::collections::HashMap<String, Arc<str>>,
+    /// The same of the SmartArts.
+    art_said: std::collections::HashMap<String, Arc<Vec<ooxml::smartart::Text>>>,
     /// What the notes master says, and the one it was read from.
     notes_look: Option<(Option<Arc<Tree>>, NotesPage)>,
     reader: Reader,
@@ -271,6 +303,7 @@ pub struct Editor {
     /// In the middle of `at_once`: nothing is kept of how things were on the way.
     whole: bool,
     undone: Vec<Step>,
+    places: places::Places,
     next: u64,
     base: u64,
     /// Goes up with the file name or the author.
@@ -554,6 +587,7 @@ impl Editor {
             active_layer: None,
             own_sizes: false,
             note_texts: Default::default(),
+            art_said: Default::default(),
             inside: None,
             pres_part,
             pres,
@@ -566,6 +600,7 @@ impl Editor {
             group_from: None,
             whole: false,
             undone: vec![],
+            places: Default::default(),
             next: 1,
             base: 0,
             names_version: 0,
@@ -647,6 +682,18 @@ impl Editor {
     pub fn text_end(&mut self, i: usize, body: u32) -> BodyPos {
         let l = self.long(i, body);
         BodyPos { p: l.len().saturating_sub(1), i: l.last().copied().unwrap_or(0) }
+    }
+    /// The pictures outside of the document that it names.
+    pub fn linked_names(&mut self) -> Vec<String> {
+        self.q.linked_names()
+    }
+    /// Shows those that have been read: everything is drawn again, and nothing has changed.
+    pub fn show_linked(&mut self, l: ooxml::outside::Linked) {
+        self.q.set_linked(l);
+        for d in self.state.slides.iter_mut().chain(&mut self.state.masters) {
+            Arc::make_mut(d).show = self.next_version;
+            self.next_version += 1;
+        }
     }
     pub fn versions(&self) -> Vec<u64> {
         self.state.slides.iter().chain(&self.state.masters).map(|d| self.version_of(d)).collect()
@@ -755,6 +802,14 @@ impl Editor {
             Ok(())
         })
     }
+    /// The tree of a slide.
+    pub(crate) fn slide_root(&mut self, i: usize) -> R<&Elem> {
+        self.xml(i).map(|x| &x.0.root)
+    }
+    /// The parts that some relationships of a slide point to.
+    pub(crate) fn parts_of(&mut self, i: usize, ids: &std::collections::HashSet<String>) -> std::collections::HashMap<String, String> {
+        self.rels(i).map(|r| r.into_iter().filter(|r| ids.contains(&r.0)).map(|(id, r)| (id, r.target)).collect()).unwrap_or_default()
+    }
     pub fn transition(&mut self, i: usize) -> Transition {
         self.xml(i).map(|x| transition::read(&x.0.root.to_node())).unwrap_or_default()
     }
@@ -841,11 +896,11 @@ impl Editor {
         let key = opened.and_then(|(i, c)| Some((self.d(i)?.sid as u64, c)));
         self.undone.clear();
         if let Some(u) = self.done.last_mut().filter(|u| key.is_some() && u.opened == key) {
-            u.id = self.next;
+            (u.id, u.to) = (self.next, None);
             self.next += 1;
             return;
         }
-        self.push_step(Step { id: self.next, before: self.state.clone(), opened: key, erased: false, weight: 0 });
+        self.push_step(Step { id: self.next, before: self.state.clone(), opened: key, erased: false, weight: 0, from: self.places.here(), to: None });
         self.next += 1;
         self.forget_old_steps(MAX_WEIGHT);
     }
@@ -987,6 +1042,12 @@ impl Editor {
         }
         r
     }
+    /// What was done after `step` is undone with it: a number that goes on changing is one change.
+    pub fn join_to(&mut self, step: u64) {
+        let Some(k) = self.done.iter().position(|p| p.id == step).filter(|_| self.gathering == 0) else { return };
+        let Some(last) = self.done.drain(k + 1..).next_back() else { return };
+        (self.done[k].id, self.done[k].to, self.done[k].opened) = (last.id, last.to, None);
+    }
     pub fn close_group(&mut self) {
         if let Some(p) = self.done.last_mut() {
             p.opened = None;
@@ -1010,7 +1071,8 @@ impl Editor {
         let Some(p) = (if redo { self.undone.pop() } else { self.done.pop() }) else { return false };
         let now = self.raw_state();
         let state = std::mem::replace(&mut self.state, p.before);
-        let other = Step { id: p.id, before: now.unwrap_or(state), opened: None, erased: false, weight: 0 };
+        let other = Step { id: p.id, before: now.unwrap_or(state), opened: None, erased: false, weight: 0, from: p.from, to: p.to };
+        self.places.went(if redo { &other.to } else { &other.from });
         self.sync_doc();
         self.sync_scope();
         // A step from before the masters were listed has none: they were as in the file.
@@ -1176,29 +1238,40 @@ impl Editor {
         t.elems().find(|e| e.is("Override") && e.attr("PartName").is_some_and(|n| key(&n) == k)).or_else(|| t.elems().find(|e| e.is("Default") && e.attr("Extension").is_some_and(|x| x.eq_ignore_ascii_case(ext)))).and_then(|e| e.attr("ContentType"))
     }
     /// Relationships of a copy: what cannot be shared between slides is copied.
-    fn rels_for_copy(&mut self, rels: &Tree, dir: &str) -> R<Tree> {
+    fn rels_for_copy(&mut self, rels: &Tree, dir: &str, c: &mut designs::Copied) -> R<Tree> {
         let mut r = rels.clone();
         let remove: Vec<u32> = r.root.elems().filter(|e| e.attr("Type").is_some_and(|t| t.ends_with("/notesSlide") || comments::is_classic(&t))).map(|e| e.id).collect();
         r.root.children.retain(|h| !matches!(h, Child::E(e) if remove.contains(&e.id)));
-        let shared = ["slideLayout", "image", "hyperlink", "media", "video", "audio", "slide", "tags", "vmlDrawing"];
-        let mut changes = vec![];
+        let shared = ["slideLayout", "image", "hyperlink", "media", "video", "audio", "track", "slide", "tags", "vmlDrawing"];
+        let mut changes = std::collections::HashMap::new();
         for (id, x) in list_rels(&r, dir) {
             if !x.external && !shared.contains(&x.kind.as_str()) && self.q.exists(&x.target) {
-                changes.push((id, self.copy_part(&x.target)?));
+                changes.insert(id, self.copy_once(&x.target, c)?);
             }
         }
         for e in r.root.elems_mut() {
-            if let Some((_, n)) = changes.iter().find(|c| e.attr("Id").as_deref() == Some(c.0.as_str())) {
+            if let Some(n) = e.attr("Id").and_then(|i| changes.get(&*i)) {
                 e.set_attr("Target", &relative(dir, n));
             }
         }
         Ok(r)
     }
     pub fn duplicate(&mut self, i: usize) -> R<usize> {
+        self.duplicate_within(i, &mut Default::default())
+    }
+    /// The same, with what was copied before in the same operation.
+    fn duplicate_within(&mut self, i: usize, c: &mut designs::Copied) -> R<usize> {
+        c.map.clear();
+        let done = self.duplicate_with(i, c);
+        if done.is_err() {
+            self.drop_copied(c);
+        }
+        done
+    }
+    fn duplicate_with(&mut self, i: usize, c: &mut designs::Copied) -> R<usize> {
         self.load(i)?;
         let notes = self.notes_copy(i);
-        // Those of newer programs are copied with their part.
-        let comments: Vec<Comment> = self.comments(i).iter().filter(|c| !c.locked).map(|c| Comment { from: None, ..c.clone() }).collect();
+        let comments = self.comments_copy(i);
         self.make(None, |e| {
             let d = e.state.slides[i].clone();
             let (mut xml, rels) = d.x.as_deref().cloned().ok_or("sin leer")?;
@@ -1207,8 +1280,8 @@ impl Editor {
             fresh.size = d.size;
             fresh.equations = d.equations.clone();
             fresh.section = d.section.clone();
-            fresh.comments = Some(comments).filter(|c| !c.is_empty()).map(Arc::new);
-            let r = e.rels_for_copy(&rels, dir_of(&d.part))?;
+            fresh.comments = comments;
+            let r = e.rels_for_copy(&rels, dir_of(&d.part), c)?;
             if let Some(x) = fresh.x.as_deref_mut() {
                 x.1 = r;
             }
@@ -1458,13 +1531,20 @@ impl Editor {
         let mut xml = String::new();
         r.shapes.iter().for_each(|f| f.write(&mut xml));
         let asked = values(&xml);
-        let mut copies = vec![];
+        let mut copies = std::collections::HashMap::new();
+        let mut c = designs::Copied::default();
         for (id, x) in &r.rels {
             if !asked.contains(&*ooxml::tree::escape(id)) {
                 continue;
             }
-            if !x.external && !["image", "hyperlink", "media", "video", "audio", "slide", "slideLayout"].contains(&x.kind.as_str()) && self.q.exists(&x.target) {
-                copies.push((id.clone(), self.copy_part(&x.target)?));
+            if !x.external && !["image", "hyperlink", "media", "video", "audio", "track", "slide", "slideLayout"].contains(&x.kind.as_str()) && self.q.exists(&x.target) {
+                match self.copy_once(&x.target, &mut c) {
+                    Ok(n) => drop(copies.insert(id.clone(), n)),
+                    Err(e) => {
+                        self.drop_copied(&c);
+                        return Err(e);
+                    }
+                }
             }
         }
         self.make(None, |e| {
@@ -1491,7 +1571,7 @@ impl Editor {
                 });
                 for (eid, n, v) in pending_items {
                     let Some(rel) = r.rels.get(&v) else { continue };
-                    let target = copies.iter().find(|c| c.0 == v).map_or(rel.target.clone(), |c| c.1.clone());
+                    let target = copies.get(&v).unwrap_or(&rel.target).clone();
                     let nid = rels.add(&mut x.1, dir_of(&part), &ooxml::Relationship { target, ..rel.clone() });
                     if let Some(el) = c.find_mut(eid) {
                         el.set_attr(&n, &nid);
@@ -1559,10 +1639,10 @@ impl Editor {
     pub fn insert_text_box(&mut self, i: usize, c: [f32; 4]) -> R<u32> {
         let lang = crate::text_language();
         let xf = xfrm_xml(c);
-        self.put(i, |p, a, _, n| {
+        self.put_usual(i, Kind::Text, |e| e.put(i, |p, a, _, n| {
             let called = ooxml::word("Cuadro de texto");
             format!("<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"{called} {n}\"/><{p}:cNvSpPr txBox=\"1\"/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{}<{a}:prstGeom prst=\"rect\"><{a}:avLst/></{a}:prstGeom><{a}:noFill/></{p}:spPr><{p}:txBody><{a}:bodyPr wrap=\"square\" rtlCol=\"0\"><{a}:spAutoFit/></{a}:bodyPr><{a}:lstStyle/><{a}:p><{a}:endParaRPr lang=\"{lang}\" dirty=\"0\"/></{a}:p></{p}:txBody></{p}:sp>", xf.replace("<a:", &format!("<{a}:")).replace("</a:", &format!("</{a}:")))
-        })
+        }))
     }
     /// `k` is the position in `SHAPES`.
     pub fn insert_shape(&mut self, i: usize, k: usize, c: [f32; 4]) -> R<u32> {
@@ -1572,7 +1652,7 @@ impl Editor {
         let line = matches!(geo, "line" | "straightConnector1");
         let c = if line { [c[0], c[1] + c[3] / 2., c[2], 0.] } else { c };
         let xf = xfrm_xml(c);
-        self.put(i, |p, a, _, n| {
+        self.put_usual(i, if line { Kind::Line } else { Kind::Shape }, |e| e.put(i, |p, a, _, n| {
             let xf = xf.replace("<a:", &format!("<{a}:")).replace("</a:", &format!("</{a}:"));
             let style = |ln: u32, fill: u32, letter: &str| format!("<{p}:style><{a}:lnRef idx=\"{ln}\"><{a}:schemeClr val=\"accent1\">{}</{a}:schemeClr></{a}:lnRef><{a}:fillRef idx=\"{fill}\"><{a}:schemeClr val=\"accent1\"/></{a}:fillRef><{a}:effectRef idx=\"0\"><{a}:schemeClr val=\"accent1\"/></{a}:effectRef><{a}:fontRef idx=\"minor\"><{a}:schemeClr val=\"{letter}\"/></{a}:fontRef></{p}:style>", if ln == 2 { format!("<{a}:shade val=\"50000\"/>") } else { String::new() });
             if line {
@@ -1581,7 +1661,7 @@ impl Editor {
             } else {
                 format!("<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{p}:cNvSpPr/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{xf}<{a}:prstGeom prst=\"{geo}\"><{a}:avLst/></{a}:prstGeom></{p}:spPr>{}<{p}:txBody><{a}:bodyPr rtlCol=\"0\" anchor=\"ctr\"/><{a}:lstStyle/><{a}:p><{a}:pPr algn=\"ctr\"/><{a}:endParaRPr lang=\"{lang}\" dirty=\"0\"/></{a}:p></{p}:txBody></{p}:sp>", style(2, 1, "lt1"))
             }
-        })
+        }))
     }
     /// Centred image, no larger than two thirds of the slide.
     pub fn insert_image(&mut self, i: usize, b: Vec<u8>, ext: &str, w: u32, h: u32) -> R<u32> {
@@ -1793,6 +1873,7 @@ impl Editor {
         Some(Editor {
             q: self.q.fork()?,
             note_texts: Default::default(),
+            art_said: Default::default(),
             notes_look: None,
             reader,
             active_layer: self.active_layer.clone(),
@@ -1809,6 +1890,7 @@ impl Editor {
             group_from: None,
             whole: self.whole,
             undone: vec![],
+            places: Default::default(),
             next: self.next,
             base: self.base,
             names_version: self.names_version,
@@ -1856,6 +1938,7 @@ impl Editor {
     }
     fn made(&mut self) -> R<Vec<u8>> {
         self.note_texts.clear();
+        self.art_said.clear();
         self.q.refresh();
         self.clean_up();
         // Edited masters, layouts and themes are already in the package, as they are drawn.
@@ -1873,7 +1956,7 @@ impl Editor {
         let mut new_ct: Vec<(String, String)> = self.added.clone();
         let mut deleted: Vec<String> = vec![];
         self.load_dead_links()?;
-        let mut authors = None;
+        let (mut authors, mut people) = (None, None);
         // Slides that are no longer there, with their notes and comments.
         for p in self.originals.clone() {
             if current.contains(&key(&p)) {
@@ -1946,6 +2029,7 @@ impl Editor {
             let gone = list_rels(&rels, dir_of(&d.part)).values().any(|r| r.kind == "slide" && !r.external && !current.contains(&key(&r.target))) && links::drop_dead_links(xml.to_mut(), &mut rels, dir_of(&d.part), &current);
             if let Some(c) = &d.comments {
                 self.write_comments(&d.part, c, &mut rels, &mut authors, &mut pres_rels, &mut new_ct, &mut written, &mut deleted)?;
+                self.write_conversations(&d, c, &mut xml, &mut rels, &mut people, &mut pres_rels, &mut new_ct, &mut written, &mut deleted)?;
             }
             if let Some(tree) = &d.notes {
                 let dir = dir_of(&d.part).to_string();
@@ -1969,7 +2053,7 @@ impl Editor {
                 put(&mut self.q, &mut written, &rels_path(&d.part), rels.write());
             }
         }
-        if let Some((p, a)) = authors {
+        for (p, a) in authors.into_iter().chain(people) {
             put(&mut self.q, &mut written, &p, a.write());
         }
         pres.root.remove("sldIdLst");
@@ -2027,6 +2111,9 @@ impl Editor {
         self.restore_charts(had);
         let b = Arc::new(b?);
         self.check(&b)?;
+        if let Some(b) = slide_names::in_order(&b) {
+            return Ok(b);
+        }
         Ok(Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()))
     }
     /// Reads back what was written: the slide list must come out the same and each slide must read.

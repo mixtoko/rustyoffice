@@ -5,6 +5,7 @@ pub mod anim;
 pub mod animation;
 mod arrowheads;
 pub mod animation_pane;
+pub mod blend;
 pub mod boolean;
 pub mod curve;
 pub mod designs;
@@ -19,6 +20,7 @@ pub mod redact;
 mod measure;
 mod link;
 pub mod loose;
+pub mod morph;
 use ooxml::light_sort::LightSort as _;
 pub use link::{ClickAction, JUMPS};
 mod look;
@@ -68,6 +70,8 @@ pub struct Presentation {
     pub sections: Vec<(usize, String)>,
     /// The scale of a drawing.
     pub scale: ooxml::drawing_scale::Scale,
+    /// The margins of its pages, in points: left, top, right and bottom.
+    pub margins: [f32; 4],
     pub notes: Vec<Notes>,
     /// How the pages with notes are printed.
     pub notes_page: NotesPage,
@@ -121,6 +125,8 @@ pub struct ShapeView {
     pub measure: Option<ooxml::drawing_scale::MeasureLook>,
     /// The group it is in, when the shapes of all of them were asked for.
     pub within: Option<u32>,
+    /// A chart, a table or an object: all of its box is its own, whatever it draws.
+    pub framed: bool,
 }
 impl ShapeView {
     /// How much its text is turned, about the centre of its box.
@@ -236,6 +242,15 @@ pub struct GlyphInfo {
     /// Points added after each letter.
     pub spacing: f32,
     pub fill: Option<Color>,
+    /// As `document::lang` counts them.
+    pub lang: u16,
+    /// Only their outline, and with a shadow.
+    pub outline: bool,
+    pub shadow: bool,
+    /// The line over them.
+    pub overline: ooxml::letter_fx::Overline,
+    /// How much of what is behind is not seen through them, in per cent.
+    pub opacity: u8,
 }
 /// How the text sits in its shape, with what it inherits already worked out.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -499,6 +514,8 @@ pub(crate) struct Engine<'a> {
     pub text_scale: (f32, f32),
     /// Where the next text goes in its box, if LibreOffice says it.
     block: Option<text::Block>,
+    /// Its lines are as tall as its letters say, whatever their font is: ODF has it for each shape.
+    pub even_lines: bool,
     /// The text being set looks for the size at which it fits.
     pub finds_size: bool,
     pub font_lines: bool,
@@ -530,7 +547,7 @@ pub(crate) struct Engine<'a> {
 impl<'a> Engine<'a> {
     fn with_cache(q: &'a mut Package, fonts: &'a mut Fonts, c: &mut Cache, edit: bool) -> Engine<'a> {
         let (parts, images) = (std::mem::take(&mut c.parts), std::mem::take(&mut c.images));
-        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), known_charts: Default::default(), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, diagrams: Default::default(), shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: (1., 0.), block: None, finds_size: false, font_lines: c.font_lines, greatest_gap: c.greatest_gap, warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), known: std::mem::take(&mut c.known), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false, effects: std::mem::take(&mut c.effects).again() }
+        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), known_charts: Default::default(), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, diagrams: Default::default(), shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: (1., 0.), block: None, even_lines: false, finds_size: false, font_lines: c.font_lines, greatest_gap: c.greatest_gap, warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), known: std::mem::take(&mut c.known), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false, effects: std::mem::take(&mut c.effects).again() }
     }
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
         (c.parts, c.images, c.charts, c.own_fonts, c.effects, c.known) = (self.parts, self.images, self.charts, self.own_fonts, self.effects, self.known);
@@ -563,6 +580,9 @@ impl Engine<'_> {
     fn image(&mut self, rels: &Relationships, id: &str) -> Option<Arc<Vec<u8>>> {
         let r = rels.get(id)?;
         if r.external {
+            if let Some(b) = self.q.linked(&r.target).filter(|b| render::canvas::is_supported_image(b)) {
+                return Some(b);
+            }
             self.warnings.insert("imagen externa no descargada".into());
             return None;
         }
@@ -815,14 +835,18 @@ impl Slide<'_, '_> {
                         data = n.clone();
                     }
                 }
-                // Its transparency is that of the whole fill.
-                let look = render::look::Filter::of(&data, &ooxml::picture::Look { alpha: 1., ..ooxml::picture::Look::of(b) });
+                // Its transparency is that of the whole fill, and it already has its two tones.
+                let mut look = ooxml::picture::Look { alpha: 1., ..ooxml::picture::Look::of(b) };
+                if matches!(look.tone, ooxml::picture::Tone::Two(..)) {
+                    look.tone = Default::default();
+                }
+                let look = render::look::Filter::of(&data, &look);
                 let r = |n: Option<&Node>, k: &str| n.and_then(|n| n.num::<f32>(k)).filter(|v| v.is_finite()).unwrap_or(0.) / 100_000.;
                 let s = f.child("srcRect");
                 let mut rec = [r(s, "l"), r(s, "t"), r(s, "r"), r(s, "b")];
                 // A negative crop leaves space around.
                 let padding = rec.map(|v| (-v).clamp(0., 10.));
-                rec = rec.map(|v| v.clamp(0., 0.95));
+                rec = ooxml::picture::some_seen(rec.map(|v| v.clamp(0., 0.95)));
                 let e = f.path(&["stretch", "fillRect"]);
                 let d = [r(e, "l"), r(e, "t"), r(e, "r"), r(e, "b")].map(|v| v.clamp(-10., 0.95));
                 let (x, y, w, h) = (x + w * d[0], y + h * d[1], w * (1. - d[0] - d[2]).max(0.01), h * (1. - d[1] - d[3]).max(0.01));
@@ -870,7 +894,7 @@ impl Slide<'_, '_> {
         let (color, alpha) = layers.iter().find_map(|n| paints(n, None)).or_else(|| base.and_then(|(n, c)| paints(n, c)))??;
         let all_items = || layers.iter().copied().chain(base.map(|b| b.0));
         let thickness = all_items().find_map(|n| n.attr("w").map(|_| emu(n, "w"))).unwrap_or(0.75).clamp(0.1, 500.);
-        let dash = all_items().find_map(ooxml::dash::of).map_or(Dash::Solid, Dash::preset);
+        let dash = all_items().find_map(|n| ooxml::dash::own(n).map(|(a, b)| Dash::Own(a, b)).or_else(|| ooxml::dash::of(n).map(Dash::preset))).unwrap_or(Dash::Solid);
         let cap = match all_items().find_map(|n| n.attr("cap")) {
             Some("rnd") => LineCap::Round,
             Some("sq") => LineCap::Square,
@@ -958,7 +982,7 @@ impl Slide<'_, '_> {
         let cells = if s.is("graphicFrame") { std::mem::take(&mut self.cells) } else { vec![] };
         // A table is as tall as its rows, whatever its frame says.
         let h = cells.iter().map(|c| c.bbox[1] + c.bbox[3] - g.y).reduce(f32::max).unwrap_or(g.h);
-        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, group: s.is("grpSp"), flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![], look: if matches!(&*s.name, "grpSp" | "graphicFrame") { Look { keep_ratio: keeps_ratio(s), ..if s.is("grpSp") { Look::default() } else { self.look } } } else { self.look }, glue: layers::odf_ext(s).and_then(|e| e.attr("glue")).map_or(vec![], edit::glue_points), lock: edit::locks::of_node(s), fontwork: fontwork::of_shape(s), stretched: fontwork::is_stretched(s) || along::is_curved(s), adjust: edit::adjust::of_shape(s), measure: measure::of(s), within: None });
+        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, group: s.is("grpSp"), flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![], look: if matches!(&*s.name, "grpSp" | "graphicFrame") { Look { keep_ratio: keeps_ratio(s), ..if s.is("grpSp") { Look::default() } else { self.look } } } else { self.look }, glue: layers::odf_ext(s).and_then(|e| e.attr("glue")).map_or(vec![], edit::glue_points), lock: edit::locks::of_node(s), fontwork: fontwork::of_shape(s), stretched: fontwork::is_stretched(s) || along::is_curved(s), adjust: edit::adjust::of_shape(s), measure: measure::of(s), within: None, framed: s.is("graphicFrame") });
     }
     fn one_shape(&mut self, s: &Node, rels: &Arc<Relationships>, step: Step, bookmarks: bool, depth: usize, o: &mut Batch) {
         {
@@ -1237,7 +1261,7 @@ impl Slide<'_, '_> {
         if effects != effects::Effects::default() && d.cmds.len() > body {
             effects.inner(body, &mut self.m.effects, &mut d.cmds);
             effects.soften(body, &mut self.m.effects, &mut d.cmds);
-            effects.glow(body, &mut self.m.effects, &mut d);
+            effects::glow(&effects, body, &mut self.m.effects, &mut d);
         }
         if let Some(target) = s.children.first().and_then(|n| n.child("cNvPr")).and_then(|c| c.child("hlinkClick")).and_then(|h| link::target(h, rels)) {
             d.links.push(PageLink { turn: 0., bbox, target });
@@ -1317,6 +1341,7 @@ impl Slide<'_, '_> {
                 None => (warp, [g.x, g.y, g.w, g.h]),
             };
             self.m.block = text::Block::of(s);
+            self.m.even_lines = layers::odf_ext(s).is_some_and(|e| e.attr("even").is_some());
             let height = match &warp {
                 Some(w) => {
                     // Its text is laid out flat as well, for the cursor, but not drawn.
@@ -1334,15 +1359,15 @@ impl Slide<'_, '_> {
             };
             // Without fill or line, the letters are what casts it.
             if let Some(q) = shadow.filter(|_| fill.is_none() && stroke.is_none()) {
-                q.of_text(begin, self.background, rotation, &mut d);
+                shadow::of_text(&q, begin, self.background, rotation, &mut d);
             }
             if fill.is_none() && stroke.is_none() && d.cmds.len() > begin {
-                effects.inner(begin, &mut self.m.effects, &mut d.cmds);
-                effects.glow(begin, &mut self.m.effects, &mut d);
+                effects::Effects { bevel: None, ..effects }.inner(begin, &mut self.m.effects, &mut d.cmds);
+                effects::glow(&effects, begin, &mut self.m.effects, &mut d);
             }
             // Blurred letters can be told: not in what is going to be redacted.
             if warp.is_none() && !self.m.layers.no_marks && d.cmds.len() > begin {
-                self.letters(tx).glow(begin, &mut self.m.effects, &mut d);
+                effects::glow(&self.letters(tx), begin, &mut self.m.effects, &mut d);
             }
             if editable {
                 recorded = Some(TextView { body: real.map_or(0, |t| t.id), bbox, frame: text::frame(&h.bodies), height, scale: self.m.text_scale.0, reduction: self.m.text_scale.1, upright, ..Default::default() });
@@ -1370,6 +1395,7 @@ impl Slide<'_, '_> {
                 }
             }
             self.rels = before;
+            self.m.even_lines = false;
         }
         if d.cmds.len() > body && !turned {
             effects.reflect(body, g.rotation, &mut self.m.effects, &mut d.cmds);
@@ -1458,7 +1484,10 @@ fn sample_text_es(kind: &str) -> Option<&'static str> {
         "title" | "ctrTitle" => "Haga clic para añadir un título",
         "subTitle" => "Haga clic para añadir un subtítulo",
         "body" | "obj" => "Haga clic para añadir texto",
-        "pic" => "Haga clic para añadir una imagen",
+        "pic" | "clipArt" => "Haga clic para añadir una imagen",
+        "chart" => "Haga clic para añadir un gráfico",
+        "tbl" => "Haga clic para añadir una tabla",
+        "media" => "Haga clic para añadir audio o vídeo",
         _ => return None,
     })
 }
@@ -1643,7 +1672,7 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
     if macros {
         m.warnings.insert("las macros no se ejecutan; se conservan al guardar en este formato".into());
     }
-    let mut r = Presentation { scale: l.layers.scale, pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
+    let mut r = Presentation { scale: l.layers.scale, margins: l.layers.margins, pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
     let ids: Vec<(String, (f32, f32))> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter_map(|s| Some((rels.get(s.rel("id")?)?.target.clone(), edit::page_size::of_sld_id(s).unwrap_or(document)))).take(5000).collect();
     let sids: Vec<Option<&str>> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter(|s| s.rel("id").is_some_and(|i| rels.contains_key(i))).take(5000).map(|s| s.attr("id")).collect();
     r.sections = edit::sections::starts(&x, &sids);
@@ -2019,6 +2048,41 @@ mod tile_tests {
             assert!(p.commands.iter().any(|c| matches!(c, Command::Text { .. })));
             assert_eq!(pictures(&e.page(0, &mut f).unwrap()), 1, "only that once");
         }
+    }
+    /// Its width, its height and its pixels, drawn over black and over white as the screen does.
+    fn pixels_of(d: &Arc<Vec<u8>>) -> (usize, usize, Vec<u32>) {
+        let (w, h, _) = render::canvas::image_size(d).unwrap();
+        let c = [Command::Image { x: 0., y: 0., w: w as f32, h: h as f32, data: d.clone(), clip: [0.; 4] }];
+        let s = render::sprite::sprite(&mut Default::default(), &c, 1., 0., 0., [0, 0, w as i32, h as i32]).unwrap();
+        (s.w, s.h, s.px)
+    }
+    /// The edge of a bevel is lighter on the side of the light and darker on the other, also when the shape turns.
+    #[test]
+    fn a_bevel_has_a_light_side_and_a_dark_one() {
+        let sides = |more: &str, solid: &str| {
+            let geo = format!("<a:prstGeom prst=\"rect\"/><a:solidFill><a:srgbClr val=\"808080\"/></a:solidFill>{more}<a:sp3d>{solid}</a:sp3d>");
+            let c = drawn(&figure(91, 0, &geo, "<a:p/>")).0;
+            c.iter().filter_map(|c| match c {
+                Command::Figure(f) => match &f.fill {
+                    Some(Paint::Image { data, .. }) => Some(pixels_of(data)),
+                    _ => None,
+                },
+                _ => None,
+            }).map(|(w, h, px)| {
+                // How light it is, and how dark.
+                let at = |x: usize, y: usize| (px[y * w + x] >> 24) as i32 * if px[y * w + x] & 255 > 127 { 1 } else { -1 };
+                [at(w / 2, 4), at(w - 5, h / 2), at(w / 2, h - 5), at(4, h / 2), at(w / 2, h / 2)]
+            }).collect::<Vec<_>>()
+        };
+        let v = sides("", "<a:bevelT/>");
+        // The light comes from above.
+        assert!(v.len() == 1 && v[0][0] > 50 && v[0][2] < -50 && v[0][4] == 0, "{v:?}");
+        let v = sides("<a:scene3d><a:camera prst=\"orthographicFront\"/><a:lightRig rig=\"threePt\" dir=\"r\"/></a:scene3d>", "<a:bevelT w=\"76200\"/>");
+        assert!(v[0][1] > 50 && v[0][3] < -50, "{v:?}");
+        for none in ["", "<a:bevelT w=\"0\" h=\"0\"/>", "<a:bevelT w=\"-5\"/>", "<a:bevelB/>"] {
+            assert!(sides("", none).is_empty(), "{none}");
+        }
+        assert_eq!(sides("", "<a:bevelT w=\"99999999999999\" h=\"NaN\"/>").len(), 1);
     }
     #[test]
     fn effects_go_under_and_in_the_place_of_the_shape() {

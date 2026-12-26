@@ -2,14 +2,27 @@
 //! lives in the presentation, which gets what is typed as soon as it is drawn.
 use super::rich::Rich;
 use super::*;
+use crate::typed_past::Made;
+use presentation::edit::Place;
 use presentation::{NoteList, Notes};
 
 /// The word around byte `i`, or nothing.
-fn word(s: &str, i: usize) -> (usize, usize) {
+pub(in crate::ui) fn word(s: &str, i: usize) -> (usize, usize) {
     let part = |c: char| c.is_alphanumeric() || matches!(c, '\'' | '’');
     let a = s[..i].rfind(|c| !part(c)).map_or(0, |k| k + s[k..].chars().next().map_or(1, char::len_utf8));
     let b = s[i..].find(|c| !part(c)).map_or(s.len(), |k| i + k);
     (a, b)
+}
+
+/// What is seen of notes that do not fit.
+#[derive(Default)]
+pub(in crate::ui) struct NotesSight {
+    slide: usize,
+    /// Pixels above what is seen, and the most there can be.
+    pub down: f32,
+    most: f32,
+    /// Where the cursor was, and how long the text.
+    caret: Option<(usize, usize)>,
 }
 
 impl SlidesView {
@@ -34,6 +47,11 @@ impl SlidesView {
             _ => self.read_notes(i),
         }
     }
+    /// The languages of the notes of a slide, by where each one ends; none, if all is in the usual one.
+    pub(in crate::ui) fn note_languages(&mut self, i: usize) -> Vec<(usize, u16)> {
+        let n = self.rich_notes_of(i);
+        if n.runs.iter().all(|r| r.1.lang == document::lang::UNSPECIFIED) { vec![] } else { n.runs.iter().map(|r| (r.0, r.1.lang)).collect() }
+    }
     fn read_notes(&mut self, i: usize) -> Notes {
         match &mut self.editor {
             Some(e) => e.rich_notes(i),
@@ -53,34 +71,52 @@ impl SlidesView {
         let i = self.current;
         let Some(text) = self.notes_field.as_ref().map(|c| c.text.clone()) else { return };
         let before = self.rich_notes_base(i);
-        let cur = self.notes_field.as_ref().map_or(0, |c| c.range().1);
+        let field = self.notes_field.clone().unwrap_or_default();
+        let cur = field.range().1;
+        let (seen, last) = std::mem::take(&mut self.extra.notes_seen);
         if before == text.as_str() {
+            let last = last.filter(|_| seen == field);
+            self.extra.notes_seen = (field, last);
             if (self.extra.notes_pending.0.0, self.extra.notes_pending.0.2) != (i, cur) {
                 self.extra.notes_pending.1.clear();
             }
             return;
         }
-        let ((slide, from, last), pending) = std::mem::take(&mut self.extra.notes_pending);
+        let ((slide, start, until), pending) = std::mem::take(&mut self.extra.notes_pending);
         // Letters just typed where a format was asked for the ones to come.
-        let typed = !pending.is_empty() && slide == i && last < cur && text.len() == before.text.len() + cur - last;
+        let typed = !pending.is_empty() && slide == i && until < cur && text.len() == before.text.len() + cur - until;
+        // Letters, those erased and what is changed at once are undone apart.
+        let known = before == seen.text.as_str();
+        let made = if known { Made::between(&seen, &field) } else { Made::Other };
+        let place = |c: &TextField| Place { slide: i, notes: Some((c.anchor, c.cur)), ..Default::default() };
+        let (from, to) = (place(if known { &seen } else { &field }), place(&field));
+        self.extra.notes_seen = (field, Some(made.followed()));
         let Some(e) = self.editor.as_mut() else { return };
-        if typed && !text[from..cur].trim().is_empty() {
+        if made.apart(last) {
+            e.close_group();
+        }
+        e.begin_at(from);
+        if typed && !text[start..cur].trim().is_empty() {
             let r = e.group(|e| {
                 e.type_notes(i, &text)?;
-                pending.iter().try_for_each(|f| e.format_notes(i, from..cur, f))
+                pending.iter().try_for_each(|f| e.format_notes(i, start..cur, f))
             });
+            e.now_at(to.clone());
             if r.is_ok() {
+                e.notes_go_on(i);
                 let n = e.rich_notes(i);
                 self.shown_notes = Some((i, n.follow(&text)));
                 return;
             }
         }
-        if e.type_notes(i, &text).is_ok() {
+        let written = e.type_notes(i, &text).is_ok();
+        e.now_at(to);
+        if written {
             // Spaces at the end are not notes, but they are still being typed.
             self.shown_notes = Some((i, before.follow(&text)));
             if typed {
                 // Only spaces so far: still to come.
-                self.extra.notes_pending = ((i, from, cur), pending);
+                self.extra.notes_pending = ((i, start, cur), pending);
             }
         }
     }
@@ -109,6 +145,42 @@ impl SlidesView {
     pub(super) fn notes_laid_out(&mut self, w: f32, font: &str, size: f32, f: &mut Fonts) -> Arc<Rich> {
         let n = self.rich_notes_of(self.current);
         self.extra.notes_rows.of(f, &n, font, w, size)
+    }
+    /// How far down the notes are, with `rows` of that height in a box that high. While they are
+    /// typed the row of the cursor is brought into sight, but only when it moves: the wheel can take it out.
+    pub(super) fn notes_down(&mut self, rows: usize, step: f32, height: f32, caret: Option<(&TextField, usize)>) -> f32 {
+        let s = &mut self.extra.notes_sight;
+        if s.slide != self.current {
+            *s = NotesSight { slide: self.current, ..Default::default() };
+        }
+        let now = caret.map(|(c, _)| (c.cur, c.text.len()));
+        if let Some((_, row)) = caret.filter(|_| s.caret != now) {
+            s.down = s.down.min(row as f32 * step).max((row + 1) as f32 * step - height + 2.);
+        }
+        s.caret = now;
+        s.most = (rows as f32 * step - height + 2.).max(0.);
+        s.down = s.down.clamp(0., s.most);
+        s.down
+    }
+    /// The wheel over the notes. Whether it was, and there are more than what is seen.
+    pub(super) fn notes_wheel(&mut self, x: f32, y: f32, dy: f32) -> bool {
+        let s = &mut self.extra.notes_sight;
+        if s.slide != self.current || s.most <= 0. || self.in_master() || !inside(self.position.notes, x, y) {
+            return false;
+        }
+        let s = &mut self.extra.notes_sight;
+        s.down = (s.down + dy).clamp(0., s.most);
+        true
+    }
+    /// Gives a format to a stretch of the notes in view, as a step of its own.
+    pub(in crate::ui) fn format_notes_in(&mut self, from: usize, until: usize, f: &TextFormat) -> Result<(), String> {
+        let i = self.current;
+        let e = self.editor.as_mut().ok_or("no se puede editar")?;
+        e.close_group();
+        e.format_notes(i, from..until, f)?;
+        self.shown_notes = None;
+        self.rich_notes_of(i);
+        Ok(())
     }
     /// What the format bar shows while the notes are typed.
     pub(super) fn notes_appearance(&self, c: &TextField, mut a: bar::Appearance) -> bar::Appearance {

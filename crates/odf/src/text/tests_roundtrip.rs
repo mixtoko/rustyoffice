@@ -30,7 +30,7 @@ fn round(b: &[u8]) -> (String, Vec<u8>, Vec<String>) {
     super::tests::well_formed(&back.bytes);
     (part(&odt.bytes, "content.xml"), back.bytes, odt.warnings)
 }
-fn body(b: &str) -> (String, String, Vec<String>) {
+pub(super) fn body(b: &str) -> (String, String, Vec<String>) {
     let (c, d, w) = round(&docx(b, "", "", "", ""));
     (c, part(&d, "word/document.xml"), w)
 }
@@ -143,6 +143,20 @@ fn properties_and_the_fields_that_show_them() {
     assert_eq!(w.len(), 1, "{w:?}");
     // A chain of names of the same field is not followed.
     body(&f(&"INFO ".repeat(20_000)));
+}
+
+/// In an ODF the document counts as a folder: a file beside it is one step up.
+#[test]
+fn links_to_files() {
+    for (to, href) in [("sub/mis%20cuentas.ods", "../sub/mis%20cuentas.ods"), ("../up.odt#here", "../../up.odt#here"), ("file:///a/b.ods", "file:///a/b.ods"), ("https://a.org/x", "https://a.org/x")] {
+        let b = format!(r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> HYPERLINK "{to}" </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>b</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#);
+        let (odt, back, _) = round(&docx(&b, "", "", "", ""));
+        assert!(odt.contains(&format!("xlink:href=\"{href}\"")), "{to}: {odt}");
+        let d = super::tests::open_docx(&back);
+        let mut links = vec![];
+        document::paragraphs(&d.sections[0].blocks, &mut |p| links.extend(p.chunks.iter().filter_map(|c| c.prop.link.as_deref().map(String::from))));
+        assert_eq!(links, [to]);
+    }
 }
 
 #[test]
@@ -380,23 +394,56 @@ const CELLS: &str = "<w:tblGrid><w:gridCol w:w=\"1500\"/></w:tblGrid><w:tr><w:tc
 #[test]
 fn tables_with_text_around_and_spaced_cells() {
     let place = r#"<w:tblpPr w:leftFromText="141" w:rightFromText="141" w:vertAnchor="text" w:horzAnchor="margin" w:tblpX="4000" w:tblpY="200"/>"#;
+    // As much to the left as the margin of a cell: what is written is not from before Word 2013.
+    let now = &place.replace("4000", "3892")[..];
     let t = |p: &str| format!("<w:tbl><w:tblPr>{p}</w:tblPr>{CELLS}</w:tbl>");
     let p = "<w:p><w:r><w:t>around</w:t></w:r></w:p>";
     let (c, d, w) = body(&format!("<w:p/>{}{p}{}{p}", t(&format!(r#"{place}<w:tblW w:w="2500" w:type="pct"/>"#)), t(r#"<w:tblW w:w="1500" w:type="dxa"/><w:jc w:val="left"/><w:tblCellSpacing w:w="60" w:type="dxa"/>"#)));
     assert!(w.is_empty(), "{w:?}");
     has(&c, &["loext:may-break-between-pages=\"true\"><draw:text-box fo:min-height=\"0pt\"><table:table", "</draw:frame>around</text:p>", "ro:cell-spacing=\"3pt\""]);
-    has(&d, &[place, "w:w=\"2500\" w:type=\"pct\"", "<w:jc w:val=\"left\"/><w:tblCellSpacing w:w=\"60\" w:type=\"dxa\"/>"]);
+    has(&d, &[now, "w:w=\"2500\" w:type=\"pct\"", "<w:jc w:val=\"left\"/><w:tblCellSpacing w:w=\"60\" w:type=\"dxa\"/>"]);
     assert!(d.find("cell").unwrap() < d.find("around").unwrap() && d.matches("<w:p>").count() == 5, "{d}");
     // With nothing to hang from it stays where it was, and it is said.
     let (c, d, w) = body(&(t(place) + &t("") + "<w:p/>"));
-    assert!(!c.contains("draw:frame") && d.contains(place));
+    assert!(!c.contains("draw:frame") && d.contains(now));
     assert_eq!(w, [super::floating_tables::IN_PLACE]);
+    // The frame that LibreOffice makes for one, which only says where it is.
+    let mut q = ooxml::Package::from_bytes(from_docx(&docx(&format!("{}{p}", t(place)), "", "", "", "")).unwrap().bytes).unwrap();
+    let c = String::from_utf8(q.part("content.xml").unwrap().to_vec()).unwrap();
+    let (a, z) = c.split_once(" ro:float=\"").unwrap();
+    let c = format!("{a}{}", z.split_once('"').unwrap().1);
+    let again = |c: String, q: &mut ooxml::Package| {
+        q.set("content.xml", c.into_bytes());
+        part(&to_docx(&q.write().unwrap()).unwrap().bytes, "word/document.xml")
+    };
+    let d = again(c.clone(), &mut q);
+    has(&d, &[now, "around"]);
+    assert!(!d.contains("wps:txbx"));
+    // With a border it is a box that holds a table.
+    let d = again(c.replacen("fo:border=\"none\"", "fo:border=\"1pt solid #000000\"", 1), &mut q);
+    assert!(d.contains("wps:txbx") && !d.contains("tblpPr"), "{d}");
+    // What Word takes when it is not said.
+    let c = body(&format!("{}{p}", t("<w:tblpPr w:tblpX=\"400\"/>"))).0;
+    has(&c, &["style:horizontal-rel=\"paragraph\"", "style:vertical-rel=\"page-content\""]);
+    // Whether it may be over others.
+    let c = body(&format!("{}{p}", t(&format!("{place}<w:tblOverlap w:val=\"never\"/>"))));
+    has(&c.0, &["loext:allow-overlap=\"false\""]);
+    has(&c.1, &["<w:tblOverlap w:val=\"never\"/>"]);
+    assert!(!d.contains("tblOverlap"));
+    // An RTF says it in each row, with the place of the letters.
+    let r = to_rtf(&docx(&format!("{}{p}", t(&format!("{}<w:tblOverlap w:val=\"never\"/>", place.replace("4000", "-400")))), "", "", "", ""), &mut |_, _| None).unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    has(&String::from_utf8_lossy(&r.bytes), &["\\trowd\\tdfrmtxtLeft141\\tdfrmtxtRight141\\tpvpara\\tphmrg\\tposx-400\\tposnegx-400\\tposy200\\tabsnoovrlp1"]);
+    // As far as there is, though the margin of its cells is still to be added.
+    let far = floating_tables::Float::from_odf("tblpX:2147483647").unwrap().0;
+    has(&far.rtf(5.4), &["\\tposx2147483647"]);
     // In a list and in a cell.
     let item = |t: &str| format!(r#"<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>{t}</w:t></w:r></w:p>"#);
     let b = item("a") + &t(place) + &item("b") + &format!("<w:tbl><w:tblGrid><w:gridCol w:w=\"5000\"/></w:tblGrid><w:tr><w:tc>{}<w:p/></w:tc></w:tr></w:tbl><w:p/>", t(place));
     let (c, d, w) = round(&docx(&b, "", "", LIST, ""));
     assert!(w.is_empty() && c.matches("ro:float").count() == 2);
-    assert_eq!(part(&d, "word/document.xml").matches(place).count(), 2);
+    assert_eq!(part(&d, "word/document.xml").matches(now).count(), 2);
+    assert!(floating_tables::Float::from_odf("tblpX:2147483647").unwrap().0.rtf(72.).contains("2147483647"));
     assert!(floating_tables::Float::from_odf("tblpX:1\"/><x> tblpY:9 percent:NaN").is_some_and(|f| f.0.word() == "<w:tblpPr w:tblpY=\"9\"/>" && f.1.is_none()));
 }
 /// Word makes the columns even only when something goes on after them on the same page.

@@ -72,3 +72,39 @@ fn the_colours_written_in_the_text_follow_too() {
     e.undo(false);
     assert_eq!((reread(&mut e, "word/document.xml").1, crate::edit_tests::texts(&e)), (before, texts));
 }
+#[test]
+fn a_shape_can_be_the_usual_one() {
+    use super::super::objects::{NewShape, ShapeKind};
+    let mut e = editor_with(&(p("Uno") + &p("Dos")));
+    let sel = (e.start(), e.start());
+    let new = |kind, fill, text: &str| NewShape { kind, fill, shape_outline: Some((1., 0)), text: text.into(), width: 80., height: 40., x: None, y: 0. };
+    let put = |e: &mut Editor, f: &NewShape| {
+        let s = e.insert_shape(sel, f).unwrap();
+        e.object_at(TextPos { p: s.1.p, i: s.1.i.saturating_sub(1) }).unwrap()
+    };
+    let text = |e: &Editor, id: u32| {
+        let mut o = String::new();
+        e.drawing(id).unwrap().write(&mut o);
+        o
+    };
+    let green = 101 << 24 | 0xED7D31;
+    let one = put(&mut e, &new(ShapeKind::Ellipse, Some(green), "one"));
+    assert_eq!(e.make_usual(sel, one).unwrap().1, ooxml::theme::next::Kind::Shape);
+    let two = put(&mut e, &new(ShapeKind::Rectangle, Some(0xFFFFFF), "two"));
+    let x = text(&e, two);
+    assert!(x.contains("schemeClr val=\"accent2\"") && !x.contains("FFFFFF") && x.contains("prst=\"rect\""), "{x}");
+    // A text box has its own.
+    let frame = put(&mut e, &new(ShapeKind::TextBox, Some(0xFFFFFF), "box"));
+    assert!(text(&e, frame).contains("FFFFFF"));
+    let (mut f, x) = reread(&mut e, "word/theme/theme1.xml");
+    assert_eq!(x.matches("<a:spDef>").count(), 1, "{x}");
+    testdir::package::check("usual shape", &e.bytes().unwrap());
+    let again = put(&mut f, &new(ShapeKind::Rectangle, None, ""));
+    assert!(text(&f, again).contains("accent2"));
+    // And it is undone.
+    for _ in 0..3 {
+        e.undo(false);
+    }
+    let last = put(&mut e, &new(ShapeKind::Rectangle, Some(0xFFFFFF), "two"));
+    assert!(text(&e, last).contains("FFFFFF"));
+}

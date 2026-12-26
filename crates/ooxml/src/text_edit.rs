@@ -1,6 +1,6 @@
 //! Text of the shapes of slides and sheets: typing, deleting, splitting and formatting on top of the
 //! original XML. The work is done on a copy of the `txBody`, which is then put back in its place.
-use crate::math_run;
+use crate::{letter_fx, math_run};
 use crate::odf_lines::{stamp, tall, OdfLines};
 use crate::tree::{insert, Tree, Elem, Child};
 
@@ -12,6 +12,8 @@ pub enum Underline {
     Dashed,
     Thick,
     Wave,
+    /// Under the words, and not under the spaces.
+    Words,
 }
 impl Underline {
     /// From the names DrawingML uses in slides; the ones without a match look like the closest.
@@ -19,6 +21,7 @@ impl Underline {
         Some(match s {
             "none" => return None,
             "dbl" | "wavyDbl" => Underline::Double,
+            "words" => Underline::Words,
             "heavy" => Underline::Thick,
             "dotted" | "dottedHeavy" => Underline::Points,
             s if s.starts_with("dash") || s.starts_with("dot") => Underline::Dashed,
@@ -34,6 +37,7 @@ impl Underline {
             Underline::Dashed => "dash",
             Underline::Thick => "heavy",
             Underline::Wave => "wavy",
+            Underline::Words => "words",
         }
     }
 }
@@ -72,6 +76,15 @@ pub enum TextFormat {
     Size(f32),
     Font(String),
     Color(Option<u32>),
+    /// A tag as `es-ES`; empty, that of the document, and `zxx`, none: it is not checked.
+    Language(String),
+    /// Only the outline of the letters, with their colour for when they do not say it.
+    Outline(bool, u32),
+    Shadow(bool),
+    /// A line over them and its colour (`None`, that of the text).
+    Overline(letter_fx::Overline),
+    /// In per cent, and the same colour.
+    Opacity(u8, u32),
     /// A link: the attribute (`r:id` with the slide's prefix) and the relationship id;
     /// `None` removes it.
     Link(Option<(String, String, String, Option<String>)>),
@@ -122,7 +135,7 @@ pub const PPR_ORDER: &[&str] = &["lnSpc", "spcBef", "spcAft", "buClrTx", "buClr"
 pub const LETTER_ATTRS: [&str; 9] = ["b", "i", "u", "strike", "sz", "baseline", "cap", "spc", "kern"];
 pub const LETTER_PARTS: [&str; 13] = ["ln", "noFill", "solidFill", "gradFill", "pattFill", "effectLst", "highlight", "uLn", "uFill", "latin", "ea", "cs", "sym"];
 const FILLS: [&str; 6] = ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"];
-const BULLETS: [&str; 5] = ["buNone", "buAutoNum", "buChar", "buBlip", "buFont"];
+const BULLETS: [&str; 6] = ["buNone", "buAutoNum", "buChar", "buBlip", "buFont", "buFontTx"];
 
 /// Length of a paragraph child in the logical text.
 pub fn child_len(e: &Elem) -> usize {
@@ -435,7 +448,12 @@ pub fn apply(a: &mut Tree, rpr: &mut Elem, f: &TextFormat, pre: &str) {
             for k in LETTER_PARTS {
                 rpr.remove(k);
             }
+            letter_fx::set_overline(a, rpr, None, pre);
         }
+        TextFormat::Outline(on, c) => letter_fx::set_outline(a, rpr, *on, *c, pre),
+        TextFormat::Shadow(on) => letter_fx::set_shadow(a, rpr, *on, pre),
+        TextFormat::Overline(l) => letter_fx::set_overline(a, rpr, *l, pre),
+        TextFormat::Opacity(v, c) => letter_fx::set_opacity(a, rpr, *v, *c, pre),
         TextFormat::DoubleStrike => rpr.set_attr("strike", "dblStrike"),
         TextFormat::UnderlineKind(u, c) => {
             rpr.set_attr("u", u.map_or("none", |u| u.drawing_name()));
@@ -456,6 +474,17 @@ pub fn apply(a: &mut Tree, rpr: &mut Elem, f: &TextFormat, pre: &str) {
                 let mut h = solid(a, pre, *c);
                 h.name = name(pre, "highlight").into();
                 insert(rpr, h, RPR_ORDER);
+            }
+        }
+        TextFormat::Language(l) => {
+            rpr.remove_attr("noProof");
+            match l.as_str() {
+                "" => {
+                    rpr.remove_attr("lang");
+                    rpr.remove_attr("altLang");
+                }
+                "zxx" => rpr.set_attr("noProof", "1"),
+                l => rpr.set_attr("lang", l),
             }
         }
         TextFormat::Baseline(0) => rpr.remove_attr("baseline"),
@@ -487,12 +516,18 @@ pub fn apply(a: &mut Tree, rpr: &mut Elem, f: &TextFormat, pre: &str) {
             }
         }
         TextFormat::Color(c) => {
-            for k in FILLS {
-                rpr.remove(k);
+            let alpha = c.and_then(|_| letter_fx::alpha_of(rpr));
+            if !letter_fx::hollow_color(a, rpr, *c, pre) {
+                for k in FILLS {
+                    rpr.remove(k);
+                }
+                if let Some(c) = c {
+                    let s = solid(a, pre, *c);
+                    insert(rpr, s, RPR_ORDER);
+                }
             }
-            if let Some(c) = c {
-                let s = solid(a, pre, *c);
-                insert(rpr, s, RPR_ORDER);
+            if let Some(e) = alpha {
+                letter_fx::put_alpha(rpr, e);
             }
             if let Some(h) = rpr.child_mut("hlinkClick") {
                 link_colour(a, h, pre, c.is_some());
@@ -516,11 +551,12 @@ fn link_colour(a: &mut Tree, h: &mut Elem, pre: &str, own: bool) {
         h.remove("extLst");
     }
 }
+fn color_elem(a: &mut Tree, pre: &str, c: u32) -> Elem {
+    a.from_text(&crate::theme::picked::dml(&name(pre, ""), c, ""))
+}
 pub fn solid(a: &mut Tree, pre: &str, c: u32) -> Elem {
     let mut s = a.new(&name(pre, "solidFill"));
-    let mut v = a.new(&name(pre, "srgbClr"));
-    v.set_attr("val", &format!("{:06X}", c & 0xFFFFFF));
-    s.children.push(Child::E(v));
+    s.children.push(Child::E(color_elem(a, pre, c)));
     s
 }
 
@@ -939,6 +975,9 @@ pub fn split(a: &mut Tree, tx: &mut Elem, pos: BodyPos, pre: &str) -> BodyPos {
         (Some(r), _) if !new.elems().any(is_run) => {
             let mut c = a.copy(&r);
             c.name = name(pre, "endParaRPr").into();
+            // A link ends with its text.
+            c.remove("hlinkClick");
+            c.remove("hlinkMouseOver");
             Some(c)
         }
         (_, Some(e)) => Some(a.copy(e)),
@@ -1250,9 +1289,7 @@ pub fn paragraphs_with(a: &mut Tree, tx: &mut Elem, from: usize, until: usize, f
                     }
                     let mut e = a.new(&name(pre, if c.is_some() { "buClr" } else { "buClrTx" }));
                     if let Some(c) = c {
-                        let mut x = a.new(&name(pre, "srgbClr"));
-                        x.set_attr("val", &format!("{:06X}", c & 0xFF_FFFF));
-                        e.children.push(Child::E(x));
+                        e.children.push(Child::E(color_elem(a, pre, c)));
                     }
                     insert(&mut ppr, e, PPR_ORDER);
                 }
@@ -1314,7 +1351,8 @@ pub fn paragraphs_with(a: &mut Tree, tx: &mut Elem, from: usize, until: usize, f
                             if start > 1 {
                                 n.set_attr("startAt", &start.to_string());
                             }
-                            vec![n]
+                            // In the letters of the text, not in the font of the bullets of its style.
+                            vec![a.new(&name(pre, "buFontTx")), n]
                         } else {
                             let mut fu = a.new(&name(pre, "buFont"));
                             fu.set_attr("typeface", "Arial");
@@ -1505,6 +1543,24 @@ mod tests {
         in_body(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 1 }, BodyPos { p: 1, i: 0 }, p));
         assert_eq!(text(&a.root), "H");
         assert_eq!(para_count(&a.root), 1);
+    }
+    #[test]
+    fn the_language_of_a_stretch() {
+        let mut a = body(P);
+        let mut to = |l: &str| {
+            in_body(&mut a, |a, t, p| {
+                format_value(a, t, BodyPos { p: 0, i: 0 }, BodyPos { p: 0, i: 10 }, &TextFormat::Language(l.into()), p);
+                BodyPos::default()
+            });
+            xml(&a).replace('"', "'")
+        };
+        let x = to("en-GB");
+        assert!(x.contains("lang='en-GB'") && !x.contains("<a:rPr lang='es-ES'"), "{x}");
+        // Not checked, it still says which one it is.
+        let x = to("zxx");
+        assert!(x.contains("lang='en-GB' noProof='1'"), "{x}");
+        let x = to("");
+        assert!(!x.contains("noProof") && !x.contains("en-GB"), "{x}");
     }
     #[test]
     fn format_by_range() {

@@ -7,7 +7,7 @@ use document::Align;
 pub(super) struct CopiedDoc {
     tab: u64,
     text: String,
-    clip: Clip,
+    clip: Arc<Clip>,
 }
 pub(super) const LINE_SPACINGS: [f32; 5] = [1., 1.15, 1.5, 2., 3.];
 
@@ -96,7 +96,6 @@ impl App {
         if p.warnings.iter().any(|a| a == odf::text::UNREAD || a == odf::CUT) {
             return Err("El archivo no se ha podido leer entero: no se edita para no estropearlo".into());
         }
-        let protected = "Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente";
         let Some(b) = crate::formats::read_unchanged(&p.path, p.stamp) else {
             self.reload();
             return Err("El archivo ha cambiado: se vuelve a leer".into());
@@ -115,8 +114,19 @@ impl App {
                 }
             }))).unwrap_or_else(|_| Err("tiene algo que RustyOffice no sabe cambiar".into()))
         });
-        if r.is_ok() && matches!(&p.view, View::Word(v) if v.editor().is_some_and(|e| e.forms_only())) {
-            p.note = Some(protected.into());
+        if let (Ok(()), View::Word(v)) = (&r, &mut p.view) {
+            use ooxml::protection::Allows;
+            let zones = v.editor_mut().is_some_and(|e| e.has_open_zones());
+            let said = v.editor().and_then(|e| e.protection()).map(|p| match p.allows {
+                Allows::Nothing | Allows::Comments if zones => "Documento protegido: solo se puede cambiar lo que está marcado",
+                Allows::Forms => "Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente",
+                Allows::Nothing => "Documento protegido, solo de lectura. Se quita en Herramientas > Proteger el documento",
+                Allows::Comments => "Documento protegido: solo se pueden poner comentarios. Se quita en Herramientas > Proteger el documento",
+                Allows::Tracked => "Documento protegido: todos los cambios quedan registrados. Se quita en Herramientas > Proteger el documento",
+            });
+            if let Some(s) = said {
+                p.note = Some(s.into());
+            }
         }
         let View::Word(v) = &mut p.view else { return r };
         // One that is gone may come back.
@@ -197,20 +207,34 @@ impl App {
             let _ = self.load_word();
             let id = self.tabs.get(self.current)?.id;
             let Some(View::Word(v)) = self.view() else { return None };
-            let s = v.copy();
+            let mut s = v.copy();
             let r = v.crop();
-            if s.is_empty() {
-                return None;
+            // An equation is not among the letters of the page: alone, it is what it says.
+            if s.trim().is_empty() {
+                s = v.selection_excerpt().and_then(|x| x.only_equations()).unwrap_or(s);
             }
+            if s.is_empty() {
+                // Nor is a picture: alone, it goes as when it is chosen.
+                if let Some(id) = v.lone_object() {
+                    self.choose_objects(&[id]);
+                    return self.copy_writer_object(a == Action::Cut).flatten();
+                }
+                if !r.as_ref().is_some_and(document::edit::Editor::only_whole) {
+                    return None;
+                }
+            }
+            let pictures = r.as_ref().filter(|_| s.is_empty()).map(document::edit::Editor::only_drawings).unwrap_or_default();
             self.copy_html();
+            self.offer_pictures(&pictures);
+            let r = r.map(Arc::new);
             // Not cut if it could not be pasted.
-            let whole = r.as_ref().is_none_or(|r| self.copy_text_with_drawings(r));
+            let whole = r.as_ref().is_none_or(|r| self.copy_whole_text(r));
             if let Some(r) = &r {
                 self.writer_editor(|e| e.keep_for(r));
             }
             self.copy = r.map(|r| CopiedDoc { tab: id, text: s.clone(), clip: r });
             if a == Action::Cut && whole {
-                self.edit_word(|e, s| e.delete_onwards(s));
+                self.edit_word(|e, s| e.cut(s));
             }
             return Some(WindowCommand::Copy(s));
         }
@@ -261,9 +285,24 @@ impl App {
         }
         None
     }
+    /// What was just put in the text stays chosen, to give it its size or its caption; typing
+    /// goes on after it.
+    pub(super) fn choose_written(&mut self) {
+        let new = self.vw_layout().and_then(|v| {
+            let mut at = v.current_selection()?.1;
+            at.i = at.i.checked_sub(1)?;
+            v.with_editor(|e| e.object_at(at)).flatten()
+        });
+        if let Some(id) = new {
+            self.choose_object(id);
+        }
+    }
     pub(super) fn set_image(&mut self, id: u64, path: PathBuf) {
         let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
         self.choose(i);
+        if self.area_picture_for(id) {
+            return self.give_area_picture(&path);
+        }
         let replaces = self.picture_to_replace(id);
         match super::pictures::from_file(&path, &mut self.fonts) {
             Ok(p) => {
@@ -271,15 +310,7 @@ impl App {
                     return self.replace_picture(old, p);
                 }
                 self.edit_word(|e, s| e.insert_picture(s, p.bytes, p.svg, p.ext, p.size.0, p.size.1));
-                // It stays chosen, to give it its size or its caption; typing goes on after it.
-                let new = self.vw_layout().and_then(|v| {
-                    let mut at = v.current_selection()?.1;
-                    at.i = at.i.checked_sub(1)?;
-                    v.with_editor(|e| e.object_at(at)).flatten()
-                });
-                if let Some(id) = new {
-                    self.choose_object(id);
-                }
+                self.choose_written();
                 if let Some(n) = p.note {
                     self.notify(n);
                 }
@@ -376,6 +407,9 @@ impl App {
                 return true;
             }
             Key::Backspace | Key::Delete => {
+                if self.text_view().is_some_and(|v| v.choose_code(k == Key::Backspace)) {
+                    return true;
+                }
                 let d = if k == Key::Backspace { -1 } else { 1 };
                 self.edit_word(|e, s| if s.0 == s.1 { e.delete_forward(s.1, d, m.ctrl) } else if d < 0 { e.delete(s) } else { e.delete_onwards(s) });
             }
@@ -414,7 +448,8 @@ impl App {
                 }
                 self.note_typing(&s);
                 self.direction_of_typed(&s);
-                self.in_word(|v, f| v.write(f, &s));
+                let over = self.habits.overtype;
+                self.in_word(|v, f| if over { v.write_over(f, &s) } else { v.write(f, &s) });
                 if !self.auto_list(&s) {
                     self.autocorrect(&s);
                 }
@@ -428,6 +463,9 @@ impl App {
         let id = self.tabs.get(self.current).map(|p| p.id);
         // What is copied right here keeps its format.
         let custom = self.copy.as_ref().filter(|c| !values && Some(c.tab) == id && c.text.trim_end() == s.replace("\r\n", "\n").trim_end()).map(|c| c.clip.clone());
+        if custom.is_some() {
+            self.pasting.took = Some(super::paste_look::Took::Own);
+        }
         let html = self.writer.html.take().filter(|_| !values && custom.is_none());
         self.edit_word(|e, sel| match (custom, html) {
             (Some(r), _) => e.paste(sel, &r),
@@ -442,11 +480,19 @@ impl App {
         if de.is_empty() && (self.shared.format.empty() || a.is_empty() && look.empty()) {
             return;
         }
+        let before = match self.view() {
+            Some(View::Word(v)) if !all && v.match_in_art().is_some() => Some(v.matches.len()),
+            _ => None,
+        };
         let Some(n) = self.in_word(|v, f| v.replace(f, &de, a, &look, all)) else { return };
         if all {
             self.notify(if n == 1 { "1 cambio".into() } else { trf!("{} cambios", n) });
         } else if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            v.next_after_cursor();
+            match before {
+                // The next one took its place, unless it is still a result.
+                Some(n) => v.next((v.matches.len() >= n) as i32),
+                None => v.next_after_cursor(),
+            }
         }
     }
 }

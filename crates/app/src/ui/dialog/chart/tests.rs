@@ -180,7 +180,7 @@ fn all_the_kinds_are_within_reach() {
     let c = dialog(&b).place_of(KIND).unwrap();
     b.app.mouse = (c[0] + 9., c[1] + 9.);
     for _ in 0..2 {
-        b.app.dialog_wheel(1.);
+        b.app.dialog_wheel(60.);
         b.paint();
     }
     assert!(seen(&b, CHARTS.len() + MODERN.len() - 1) && !seen(&b, 0));
@@ -673,6 +673,12 @@ fn the_less_common_options() {
     let g = drawings(&mut b).remove(0);
     assert!(g.table.is_none() && g.series().all(|s| !s.labels.any() && s.point_labels.is_empty()));
 }
+/// The limits of an axis and the data of a chart are typed as in a cell.
+#[test]
+fn numbers_with_thousands() {
+    assert_eq!(["10.000", "1.200,5", "2,5", "1.5", "25%", ""].map(|t| field_number(t).unwrap()), [Some(10000.), Some(1200.5), Some(2.5), Some(1.5), Some(0.25), None]);
+    assert!(field_number("mil").is_err());
+}
 /// Dates go on an axis of dates, which can be told how to count them or that they are texts.
 #[test]
 fn an_axis_of_dates() {
@@ -850,4 +856,52 @@ fn with_volume() {
     act(&mut b, Act::Toggle(SOLID));
     act(&mut b, Act::Accept);
     assert!(!drawings(&mut b)[0].is_solid());
+}
+/// What the ribbon does to the chosen chart is done at once, in one step and without the dialog.
+#[test]
+fn changed_from_the_ribbon() {
+    use super::quick::OfChart;
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.paint();
+    act(&mut b, Act::Open(Open::NewChart));
+    act(&mut b, Act::Accept);
+    b.paint();
+    let Some(View::Word(v)) = b.app.view() else { panic!() };
+    let c = v.to_screen(0, v.pages[0].objects[0].bbox);
+    b.click(c[0] + c[2] / 2., c[1] + 40.);
+    let first = doc_chart(&mut b).unwrap().0;
+    let now = |b: &mut Bench, o: OfChart| {
+        b.app.of_chart(o);
+        assert!(b.app.dialog.is_none(), "{o:?}: {:?}", b.app.dialog.as_ref().and_then(|d| d.note.clone()));
+        b.paint();
+        doc_chart(b).unwrap().0
+    };
+    assert_eq!(preset::kind_of(&now(&mut b, OfChart::Kind(preset::BARS as u8))), preset::BARS);
+    assert_eq!(now(&mut b, OfChart::Legend(0)).legend, None);
+    let grid = first.y.grid;
+    assert_eq!(now(&mut b, OfChart::Gridlines).y.grid, !grid);
+    assert!(now(&mut b, OfChart::Labels).series().all(|s| s.labels.value));
+    let turned = now(&mut b, OfChart::Swap);
+    assert_ne!(turned.series().count(), first.series().count());
+    // A style and a palette, each one step; choosing again what it has is none.
+    use ooxml::chart::looks;
+    let dark = now(&mut b, OfChart::Style(7));
+    assert!(looks::style(7, &dark.colors).is_on(&dark));
+    let grey = now(&mut b, OfChart::Palette(10));
+    assert_eq!((looks::palette_of(&grey), grey.area), (Some(10), dark.area));
+    let d = b.app.chart_dress().unwrap();
+    assert_eq!((d.style, d.palette), (Some(7), Some(10)));
+    assert_eq!(now(&mut b, OfChart::Palette(10)), grey);
+    b.app.make(Action::Undo);
+    b.paint();
+    assert_eq!(doc_chart(&mut b).unwrap().0, dark);
+    b.app.make(Action::Redo);
+    b.paint();
+    // Its lists, with what it has marked.
+    for o in [OfChart::Kinds, OfChart::Elements, OfChart::Styles, OfChart::Palettes] {
+        b.app.of_chart(o);
+        let Some(bar::List::Options(v)) = b.app.menu.take().map(|m| m.what) else { panic!("{o:?}") };
+        assert!(v.iter().any(|c| c.text.starts_with("✓ ")), "{o:?}");
+    }
 }

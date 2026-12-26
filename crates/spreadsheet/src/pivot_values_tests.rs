@@ -156,7 +156,7 @@ fn sorted_by_value_and_backwards() {
     // Inside another field, and the columns.
     d.order.clear();
     d.rows = vec![0, 1];
-    d.subtotals = false;
+    d.form.subtotal = false;
     d.order.insert(1, Order { descending: true, by: Some(0) });
     assert_eq!(shown(&round(&d).0)[1..], ["Este|Uva|60", "Norte|Uva|30", "|Pera|10", "Oeste|Kiwi|40", "Sur|Pera|40", "|Kiwi|20", "Total general||200"]);
     (d.rows, d.columns) = (vec![0], vec![1]);

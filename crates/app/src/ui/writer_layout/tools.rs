@@ -67,6 +67,10 @@ pub(in crate::ui) fn languages(installed: &[String]) -> Vec<String> {
     v.truncate(200);
     v
 }
+/// The order for the language of the text, in the Tools menu.
+pub(super) fn text_language(mark: &dyn Fn(bool, &str) -> String) -> bar::Choice {
+    op(mark(false, "Idioma del texto elegido…"), "", tool(Tool::LanguageMenu))
+}
 /// Taken back, the dashes are there and writing goes on after them.
 fn dashes_to_line(e: &mut document::edit::Editor, s: document::edit::Selection) -> Result<document::edit::Selection, String> {
     let mark = e.step_mark();
@@ -74,12 +78,47 @@ fn dashes_to_line(e: &mut document::edit::Editor, s: document::edit::Selection) 
     e.step_leaves_cursor(mark, (s.1, s.1), r);
     Ok(r)
 }
-/// The list that what is written at the start of a paragraph asks for: numbered or not.
-fn list_mark(t: &str) -> Option<bool> {
-    match t {
-        "- " | "* " | "• " => Some(false),
-        "1. " | "1) " => Some(true),
-        _ => None,
+/// The list that what is written at the start of a paragraph asks for.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Marked {
+    /// That of the button: with numbers or not.
+    Usual(bool),
+    /// One of the numbered ones to choose from, or that with this format and these signs.
+    Library(usize),
+    Signs(&'static str, &'static str),
+}
+fn list_mark(t: &str) -> Option<Marked> {
+    Some(match t {
+        "- " | "* " | "• " => Marked::Usual(false),
+        "1. " => Marked::Usual(true),
+        "1) " => Marked::Library(1),
+        "(1) " => Marked::Library(2),
+        "a) " => Marked::Library(5),
+        // With a capital and a full stop it may be the initial of a name.
+        "A) " => Marked::Signs("upperLetter", "%1)"),
+        "a. " => Marked::Signs("lowerLetter", "%1."),
+        "(a) " => Marked::Signs("lowerLetter", "(%1)"),
+        "i. " => Marked::Signs("lowerRoman", "%1."),
+        "i) " => Marked::Signs("lowerRoman", "%1)"),
+        "(i) " => Marked::Signs("lowerRoman", "(%1)"),
+        "I) " => Marked::Signs("upperRoman", "%1)"),
+        _ => return None,
+    })
+}
+impl Marked {
+    fn start(self, e: &mut document::edit::Editor, s: document::edit::Selection) -> Result<document::edit::Selection, String> {
+        let library = |i: usize| document::edit::number_library().swap_remove(i);
+        let levels = match self {
+            Marked::Usual(numbers) => return e.paragraphs_with(s, &ParaFormat::List(Some(numbers))),
+            Marked::Library(i) => library(i),
+            Marked::Signs(format, text) => {
+                // The levels below, as those of the lists with that sign.
+                let mut v = library(if text.starts_with('(') { 2 } else if text.ends_with(')') { 1 } else { 0 });
+                (v[0].format, v[0].text) = (format.into(), text.into());
+                v
+            }
+        };
+        e.set_list(s, &levels)
     }
 }
 
@@ -124,7 +163,7 @@ impl App {
     /// In the Tools menu.
     pub(super) fn text_tools(mark: &dyn Fn(bool, &str) -> String) -> Vec<bar::Choice> {
         vec![
-            op(mark(false, "Idioma del texto elegido…"), "", tool(Tool::LanguageMenu)),
+            text_language(mark),
             op(mark(false, "Ordenar párrafos…"), "", tool(Tool::SortText)),
             op(mark(false, "Contar palabras…"), "", tool(Tool::WordCount)),
         ]
@@ -204,6 +243,10 @@ impl App {
                     1 => NOT_CHECKED.into(),
                     i => languages(&::spellcheck::available()).get(i as usize - 2)?.clone(),
                 };
+                if matches!(self.view(), Some(View::Slides(_))) {
+                    self.set_slide_language(l);
+                    return None;
+                }
                 self.edit_word(|e, s| {
                     // Nothing chosen: the paragraph.
                     let all = if s.0 == s.1 { (document::edit::TextPos { i: 0, ..s.1 }, document::edit::TextPos { i: e.len(s.1.p), ..s.1 }) } else { s };
@@ -212,6 +255,7 @@ impl App {
                 });
             }
             Tool::GoToPage => {
+                self.as_printed();
                 let (n, all) = self.vw_layout().map(|v| (v.page_here() + 1, v.pages.len()))?;
                 let d = Dialog::new(&trf!("Ir a la página (de 1 a {})", all), Target::GoToPage, vec![("Página", Value::Text(TextField::new(&n.to_string())))], self.layout_tab());
                 self.open_layout_dialog(d);
@@ -304,6 +348,7 @@ impl App {
                 self.edit_word(|e, s| e.insert_many(s.1, column, after, n));
             }
             _ => {
+                self.as_printed();
                 let all = self.vw_layout().map_or(1, |v| v.pages.len());
                 let n = count(0, all)?;
                 // The cursor goes there too, if there is where to put it.
@@ -332,21 +377,15 @@ impl App {
         }
     }
     fn language_menu(&mut self) {
-        if let Err(e) = self.prepare_word() {
+        let slides = matches!(self.view(), Some(View::Slides(_)));
+        if slides {
+            if self.slide_language().is_none() {
+                return self.notify("Elige antes un texto o una forma con texto");
+            }
+        } else if let Err(e) = self.prepare_word() {
             return self.notify(e);
         }
-        let now = self.vw_layout().and_then(|v| {
-            let p = v.cursor_pos()?;
-            v.with_editor(|e| {
-                let mut q = 0;
-                let x = e.paragraph(p.p)?;
-                let here = x.chunks.iter().find(|c| {
-                    q += c.content.len() as u32;
-                    q >= p.i
-                });
-                Some(here.map_or(x.end.lang, |c| c.prop.lang))
-            })?
-        });
+        let now = if slides { self.slide_language() } else { self.language_of_text() };
         let mark = |on: bool, s: String| format!("{}{s}", if on { "✓ " } else { "     " });
         let name = now.and_then(document::lang::name);
         let off = now == Some(document::lang::NO_PROOFING);
@@ -360,6 +399,20 @@ impl App {
         let (x, y) = own.filter(|c| c[1] > self.content[1]).map_or(self.menu_pos, |c| (c[0], c[1]));
         self.open_menu(x, y, v);
     }
+    fn language_of_text(&mut self) -> Option<u16> {
+        self.vw_layout().and_then(|v| {
+            let p = v.cursor_pos()?;
+            v.with_editor(|e| {
+                let mut q = 0;
+                let x = e.paragraph(p.p)?;
+                let here = x.chunks.iter().find(|c| {
+                    q += c.content.len() as u32;
+                    q >= p.i
+                });
+                Some(here.map_or(x.end.lang, |c| c.prop.lang))
+            })?
+        })
+    }
     fn flip(&mut self, upside_down: bool) {
         let Some(id) = self.refreshed_selection().map(|o| o.id) else { return };
         let image = self.vw_layout().and_then(|v| v.with_editor(|e| e.object_info(id))).flatten().is_some_and(|i| i.image);
@@ -368,7 +421,7 @@ impl App {
         }
         let data = self.vw_layout().and_then(|v| v.with_editor_mut(|e| e.image_data(id))).flatten();
         match data.and_then(|(b, _)| render::canvas::flip_image(&b, upside_down)) {
-            Some((b, ext)) => self.edit_word(|e, s| e.change_image(s, id, b, ext, false)),
+            Some((b, ext)) => self.edit_word(|e, s| super::outline_wrap::repainted(e, s, id, |e, s| e.change_image(s, id, b, ext, false))),
             None => self.notify(crate::lang::tr("Esta imagen no se puede voltear")),
         }
     }
@@ -383,7 +436,7 @@ impl App {
         self.writer_layout.replacing = None;
     }
     pub(in crate::ui) fn replace_picture(&mut self, id: u32, p: crate::ui::pictures::Picture) {
-        self.edit_word(|e, s| e.replace_picture(s, id, p.bytes, p.ext, p.size));
+        self.edit_word(|e, s| super::outline_wrap::repainted(e, s, id, |e, s| e.replace_picture(s, id, p.bytes, p.ext, p.size)));
     }
     fn ask_picture_name(&mut self) -> Option<WindowCommand> {
         let id = self.refreshed_selection()?.id;
@@ -414,13 +467,14 @@ impl App {
 
     // ---------- While typing ----------
 
-    /// «- » or «1. » at the start of a paragraph starts a list. A step of its own to undo.
+    /// «- », «1. », «a) » or «i. » at the start of a paragraph starts a list with that sign. A step of
+    /// its own to undo.
     pub(in crate::ui) fn auto_list(&mut self, written: &str) -> bool {
         if written != " " || !self.auto_lists() {
             return false;
         }
         let Some(View::Word(v)) = self.view() else { return false };
-        let Some(numbers) = v.before_cursor().filter(|a| a.start).and_then(|a| list_mark(&a.text)) else { return false };
+        let Some(marked) = v.before_cursor().filter(|a| a.start).and_then(|a| list_mark(&a.text)) else { return false };
         if v.in_list() {
             return false;
         }
@@ -430,7 +484,7 @@ impl App {
                 let mark = e.step_mark();
                 let r = e.as_one(|e| {
                     let s = e.delete((document::edit::TextPos { i: 0, ..was.1 }, was.1))?;
-                    e.paragraphs_with(s, &ParaFormat::List(Some(numbers)))
+                    marked.start(e, s)
                 })?;
                 e.close_group();
                 e.step_leaves_cursor(mark, (was.1, was.1), r);

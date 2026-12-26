@@ -1,6 +1,7 @@
 //! Where a click leads in the show: a slide, a move of the show or a web page. Chosen for whole
 //! objects here, and for texts in the hyperlink dialog.
 use super::super::dialog::{Act, Content, Control, Dialog};
+use super::effect_options::Sound;
 use super::*;
 use presentation::{ClickAction, JUMPS};
 
@@ -144,7 +145,7 @@ impl Target {
 }
 
 /// The address of a file: from the folder of the document if it is in it, or whole.
-fn file_address(p: &Path, folder: Option<&Path>) -> String {
+pub(in crate::ui) fn file_address(p: &Path, folder: Option<&Path>) -> String {
     let encode = |s: String| s.replace('%', "%25").replace(' ', "%20").replace('#', "%23").replace('?', "%3F");
     if let Some(r) = folder.and_then(|f| p.strip_prefix(f).ok()) {
         return encode(r.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/"));
@@ -156,6 +157,7 @@ fn file_address(p: &Path, folder: Option<&Path>) -> String {
 struct ClickDialog {
     ids: Vec<u32>,
     target: Target,
+    sound: Sound,
 }
 impl App {
     pub(in crate::ui) fn open_click_action(&mut self) {
@@ -168,9 +170,10 @@ impl App {
         let i = v.current;
         let now = v.editor.as_mut().and_then(|e| e.click_action(i, first));
         let tip = v.editor.as_mut().and_then(|e| e.click_tip(i, first)).unwrap_or_default();
+        let sound = Sound::of(v.editor.as_mut().and_then(|e| e.click_sound(i, first)).map(|s| s.1));
         let (target, address) = Target::new(v, now.as_ref(), true);
         let target = target.beside(self.tabs.get(self.current));
-        self.open_dialog(Box::new(ClickDialog { ids, target }), vec![(ADDRESS, address), (TIP, tip)], KIND);
+        self.open_dialog(Box::new(ClickDialog { ids, target, sound }), vec![(ADDRESS, address), (TIP, tip)], KIND);
     }
 }
 impl Content for ClickDialog {
@@ -179,19 +182,28 @@ impl Content for ClickDialog {
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let mut v = self.target.rows();
+        v.push(self.sound.row());
         v.push(vec![Control::Muted("Se hace al pulsar el objeto mientras se presenta".into())]);
         v
     }
     fn touch(&mut self, app: &mut App, _: &mut Dialog, a: Act) {
         self.target.touch(app, a);
+        self.sound.touch(app, a);
     }
     fn receive(&mut self, _: &mut App, d: &mut Dialog, x: Box<dyn std::any::Any>) {
-        self.target.receive(d, x);
+        if x.is::<PathBuf>() { self.target.receive(d, x) } else { self.sound.receive(d, x) }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let c = self.target.value(d)?;
         let (ids, tip) = (self.ids.clone(), d.text(TIP).to_string());
-        app.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_click_action_and_tip(v.current, &ids, c.as_ref(), Some(&tip))).ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())
+        let sound = self.sound.change();
+        app.with_slides(|v, _| {
+            let i = v.current;
+            v.editor.as_mut().ok_or("no se puede editar")?.group(|e| {
+                e.set_click_action_and_tip(i, &ids, c.as_ref(), Some(&tip))?;
+                sound.map_or(Ok(()), |s| e.set_click_sound(i, &ids, s))
+            })
+        }).ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())
     }
 }
 
@@ -251,6 +263,39 @@ mod tests {
         b.paint();
         assert_eq!(b.app.show_click(200., 300.), Some(WindowCommand::OpenExternal("https://example.org".into())));
         assert_eq!(place(&b), Some(0));
+    }
+    #[test]
+    fn a_click_that_only_sounds() {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.app.prepare_slides().unwrap();
+        let v = b.app.slides().unwrap();
+        let e = v.editor.as_mut().unwrap();
+        e.new_slide(Some(0), 5).unwrap();
+        let (w, h) = e.sizes();
+        let id = e.insert_shape(0, 0, [0., 0., w / 2., h]).unwrap();
+        v.sel = vec![id];
+        b.app.make(obj(OpO::ClickAction));
+        let mut wav = b"RIFF\x64\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x40\x1f\0\0\x01\0\x08\0data\x40\0\0\0".to_vec();
+        wav.extend([128; 64]);
+        let tab = b.app.tabs[0].id;
+        b.app.give_dialog(tab, Box::new(Ok::<_, String>((wav, "bell.wav".to_string()))));
+        b.paint();
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.is_none());
+        let e = b.app.slides().unwrap().editor.as_mut().unwrap();
+        assert_eq!((e.click_action(0, id), e.click_sound(0, id).map(|s| s.1)), (None, Some("bell.wav".into())));
+        b.app.make(Action::Present);
+        b.paint();
+        b.paint();
+        let now = |b: &Bench| b.app.show.as_ref().map(|s| (s.i, s.sounds_asked())).unwrap();
+        // It stays in the slide; beside it, the click goes on.
+        b.app.show_click(200., 300.);
+        assert_eq!(now(&b), (0, 1));
+        assert!(b.app.show_spot(200., 300.).is_some() && b.app.show_spot(700., 300.).is_none());
+        b.app.show_click(700., 300.);
+        assert_eq!(now(&b), (1, 1));
+        b.app.end_show();
     }
     #[test]
     fn files_are_chosen_and_asked_about() {

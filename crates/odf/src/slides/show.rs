@@ -20,6 +20,8 @@ pub struct Show {
     /// Shown in a kiosk, where nobody can change the slide: after how many milliseconds without
     /// use it starts again.
     pub kiosk: Option<u32>,
+    /// Seen in a window and not on the whole screen; never with a kiosk.
+    pub window: bool,
     /// A click does not change the slide.
     pub no_click: bool,
     /// The pointer over the slides: nothing (while it moves), `always` or `never`.
@@ -28,6 +30,8 @@ pub struct Show {
     pub pause: u32,
     /// Slides only change on click: their timings are not used.
     pub manual: bool,
+    /// The narration of the slides is not heard.
+    pub silent: bool,
     /// First slide shown (from 0), when it is not the first one.
     pub start: Option<usize>,
     /// Custom shows: name and slides (from 0), in their order.
@@ -51,9 +55,11 @@ pub fn from_pptx(pres: &Node, rids: &[String], props: Option<&Node>) -> Show {
     }
     let Some(pr) = props.and_then(|p| p.child("showPr")) else { return s };
     s.kiosk = pr.child("kiosk").map(|k| k.num("restart").unwrap_or(RESTART));
+    s.window = s.kiosk.is_none() && pr.child("browse").is_some();
     // It always begins again.
     s.looping = matches!(pr.attr("loop"), Some("1" | "true")) || s.kiosk.is_some();
     s.manual = matches!(pr.attr("useTimings"), Some("0" | "false"));
+    s.silent = !matches!(pr.attr("showNarration"), Some("1" | "true"));
     let ext = pr.child("extLst").and_then(|l| l.all_items("ext").find(|e| e.attr("uri") == Some(super::extras::URI))).and_then(|e| e.child("odf"));
     s.pause = ext.and_then(|e| e.num::<u32>("pause")).unwrap_or(0).min(MAX_PAUSE);
     s.no_click = ext.is_some_and(|e| e.attr("click") == Some("0"));
@@ -85,7 +91,7 @@ pub fn pptx_custom_shows(s: &Show, rids: &[String]) -> String {
 
 /// `p:showPr` for `presProps.xml` (empty if everything is as by default).
 pub fn pptx_show_pr(s: &Show, n: usize) -> String {
-    if !s.looping && s.pause == 0 && !s.manual && !s.no_click && s.pointer.is_none() && s.start.is_none() && s.current.is_none() {
+    if !s.looping && s.pause == 0 && !s.manual && !s.silent && !s.no_click && !s.window && s.pointer.is_none() && s.start.is_none() && s.current.is_none() {
         return String::new();
     }
     let range = match (s.current.filter(|c| *c < s.custom.len()), s.start) {
@@ -104,7 +110,7 @@ pub fn pptx_show_pr(s: &Show, n: usize) -> String {
         let _ = write!(own, " pointer=\"{p}\"");
     }
     let ext = if own.is_empty() { own } else { super::extras::ext(&own) };
-    format!("<p:showPr{}{} showNarration=\"1\">{}{range}{ext}</p:showPr>", if s.looping { " loop=\"1\"" } else { "" }, if s.manual { " useTimings=\"0\"" } else { "" }, s.kiosk.map_or("<p:present/>".into(), |ms| format!("<p:kiosk restart=\"{ms}\"/>")))
+    format!("<p:showPr{}{}{}>{}{range}{ext}</p:showPr>", if s.looping { " loop=\"1\"" } else { "" }, if s.manual { " useTimings=\"0\"" } else { "" }, if s.silent { "" } else { " showNarration=\"1\"" }, s.kiosk.map_or(if s.window { "<p:browse/>" } else { "<p:present/>" }.into(), |ms| format!("<p:kiosk restart=\"{ms}\"/>")))
 }
 
 /// From `office:presentation`, whose pages are named `names` in order. `ours`: saved by RustyOffice.
@@ -114,8 +120,10 @@ pub fn from_odp(pres: &El, names: &[Option<&str>], ours: bool) -> Show {
     let page = |n: &str| names.iter().position(|x| *x == Some(n));
     s.looping = c.attr("presentation:endless") == Some("true");
     s.kiosk = c.attr("ro:kiosk").and_then(|v| v.parse().ok()).filter(|_| s.looping);
+    s.window = s.kiosk.is_none() && c.attr("presentation:full-screen") == Some("false");
     s.pause = c.attr("presentation:pause").and_then(super::read_odp::duration_ms).map_or(0, |ms| ms.div_ceil(1000).min(MAX_PAUSE));
     s.manual = c.attr("presentation:force-manual") == Some("true");
+    s.silent = c.attr("ro:narration") == Some("false");
     s.no_click = c.attr("presentation:transition-on-click") == Some("disabled");
     // LibreOffice says `false`, as it does by default, of one that hides when it is still. Ours
     // said `true` of that same one before there was a choice.
@@ -139,6 +147,9 @@ pub fn to_odp(s: &Show, name: &dyn Fn(usize) -> Option<String>) -> String {
     if s.no_click {
         a += " presentation:transition-on-click=\"disabled\"";
     }
+    if s.silent {
+        a += " ro:narration=\"false\"";
+    }
     if s.looping {
         a += " presentation:endless=\"true\"";
     }
@@ -148,6 +159,9 @@ pub fn to_odp(s: &Show, name: &dyn Fn(usize) -> Option<String>) -> String {
     if s.looping || s.pause > 0 {
         // As LibreOffice writes it.
         let _ = write!(a, " presentation:pause=\"PT{:02}H{:02}M{:02}S\"", s.pause / 3600, s.pause / 60 % 60, s.pause % 60);
+    }
+    if s.window {
+        a += " presentation:full-screen=\"false\"";
     }
     if s.manual {
         a += " presentation:force-manual=\"true\"";

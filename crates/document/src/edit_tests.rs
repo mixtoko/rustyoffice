@@ -203,10 +203,25 @@ fn word_breaks() {
     assert_eq!(find_in("ÁRBOL árbol", "árbol"), [(0, 6), (7, 13)]);
 }
 
+/// A guide is always over something, and has what a file needs.
+fn whole_guides(e: &Editor, when: &str) {
+    e.tree.root.walk(&mut |x| {
+        if x.is("ruby") {
+            let parts: String = x.elems().map(|y| y.local()).collect::<Vec<_>>().join(" ");
+            let bad = {
+                let mut n = 0;
+                x.walk(&mut |y| n += usize::from(y.is("ruby")));
+                n > 1
+            } || x.child("rubyBase").is_none_or(|b| b.elems().next().is_none());
+            assert!(parts == "rubyPr rt rubyBase" && !bad, "{when}: {parts}");
+        }
+    });
+}
+
 /// Random edits: the text comes out as in a simple model, everything can be undone and it saves well.
 #[test]
 fn random() {
-    let chunks = ["<w:r><w:t>hola </w:t></w:r>", "<w:hyperlink r:id=\"x\"><w:r><w:rPr><w:b/></w:rPr><w:t>enlace ñ</w:t></w:r></w:hyperlink>", "<w:r><w:t>a</w:t><w:tab/><w:t>b</w:t><w:br/></w:r>", "<w:ins w:id=\"1\"><w:r><w:t>nuevo</w:t></w:r></w:ins>", "<w:sdt><w:sdtPr><w:id w:val=\"5\"/></w:sdtPr><w:sdtContent><w:r><w:t>control</w:t></w:r></w:sdtContent></w:sdt>", "<w:r><w:t></w:t></w:r>"];
+    let chunks = ["<w:r><w:t>hola </w:t></w:r>", "<w:hyperlink r:id=\"x\"><w:r><w:rPr><w:b/></w:rPr><w:t>enlace ñ</w:t></w:r></w:hyperlink>", "<w:r><w:t>a</w:t><w:tab/><w:t>b</w:t><w:br/></w:r>", "<w:ins w:id=\"1\"><w:r><w:t>nuevo</w:t></w:r></w:ins>", "<w:sdt><w:sdtPr><w:id w:val=\"5\"/></w:sdtPr><w:sdtContent><w:r><w:t>control</w:t></w:r></w:sdtContent></w:sdt>", "<w:r><w:t></w:t></w:r>", "<w:r><w:rPr><w:b/></w:rPr><w:ruby><w:rubyPr><w:hps w:val=\"10\"/></w:rubyPr><w:rt><w:r><w:t>guía</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>bajo</w:t></w:r><w:r><w:t>ñ</w:t></w:r></w:rubyBase></w:ruby></w:r>"];
     for seed in 1..200u64 {
         let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
         let mut r = |n: usize| {
@@ -215,7 +230,7 @@ fn random() {
             x ^= x << 17;
             (x % n.max(1) as u64) as usize
         };
-        let body: String = (0..4).map(|_| format!("<w:p>{}</w:p>", (0..r(5)).map(|_| chunks[r(6)]).collect::<String>())).collect();
+        let body: String = (0..4).map(|_| format!("<w:p>{}</w:p>", (0..r(5)).map(|_| chunks[r(chunks.len())]).collect::<String>())).collect();
         let mut e = editor_with(&body);
         let initial = texts(&e);
         let mut hist = vec![];
@@ -278,6 +293,7 @@ fn random() {
             let d = d.unwrap_or_else(|m| panic!("{seed} op {op}: {m}"));
             assert_eq!(texts(&e), want, "semilla {seed} op {op} {a:?} {b:?}");
             assert!(e.exists(d.1));
+            whole_guides(&e, &format!("seed {seed} op {op}"));
             hist.push(want);
             if r(8) == 0 {
                 e.bytes().unwrap();
@@ -1181,7 +1197,7 @@ fn export_what_is_not_plain_letters() {
     let item = |t: &str, level: usize, mark: &str| {
         let mut q = Paragraph::default();
         q.prop.num = Some((1, level));
-        q.mark = Some(Mark { text: mark.into(), number: (0, mark.len() as u16 - 1), prop: Default::default(), align: Align::Left, tab: true, space: false });
+        q.mark = Some(Mark { picture: None, text: mark.into(), number: (0, mark.len() as u16 - 1), prop: Default::default(), align: Align::Left, tab: true, space: false });
         q.chunks.push(Run { prop: Default::default(), content: RunContent::Text(t.into()) });
         Block::Paragraph(q)
     };
@@ -2043,6 +2059,26 @@ fn typing_and_erasing_are_undone_apart() {
     assert_eq!(texts(&e)[0], "one y");
 }
 
+/// What is struck out is not typed over again: it is the next letter that goes.
+#[test]
+fn typing_over_what_is_struck_out() {
+    let gone = "<w:del w:id=\"9\" w:author=\"Ana\"><w:r><w:delText>xy</w:delText></w:r></w:del>";
+    for tracks in [true, false] {
+        let mut e = tracking(&format!("<w:p>{gone}<w:r><w:t>casa</w:t></w:r></w:p>"));
+        e.doc.track_changes = tracks;
+        let mut s = (pos_at(&e, 0, 0), pos_at(&e, 0, 0));
+        for c in ["p", "e", "r", "o", "s"] {
+            s = e.write_over(s, c, &[]).unwrap();
+        }
+        // From the start again, over what was just written.
+        s = (pos_at(&e, 0, 0), pos_at(&e, 0, 0));
+        s = e.write_over(s, "z", &[]).unwrap();
+        assert_eq!(s.0, s.1);
+        let all = (e.start(), e.start());
+        e.resolve_all_changes(all, true).unwrap();
+        assert_eq!(e.logical(e.start().p), "zeros", "{tracks}");
+    }
+}
 /// Typing over what is selected is a single step, also when it takes several paragraphs.
 #[test]
 fn typing_over_a_selection_is_undone_at_once() {
@@ -2061,4 +2097,16 @@ fn typing_over_a_selection_is_undone_at_once() {
         assert!(texts(&e)[0].starts_with("one new"));
         e.undo(false);
     }
+}
+/// With the changes tracked, what is typed over is struck once, letter by letter.
+#[test]
+fn typing_over_with_the_changes_tracked() {
+    let mut e = tracking(&p("casa vieja"));
+    let mut s = (pos_at(&e, 0, 0), pos_at(&e, 0, 0));
+    for c in ["p", "e", "r", "o"] {
+        s = e.write_over(s, c, &[]).unwrap();
+    }
+    let of = |kind| changes(&e).into_iter().filter(|c| c.1 == kind).map(|c| c.0).collect::<String>();
+    assert_eq!((of(RevisionKind::Inserted), of(RevisionKind::Deleted)), ("pero".to_string(), "casa".to_string()));
+    assert_eq!(e.paragraph(s.1.p).unwrap().logical().len(), 14);
 }

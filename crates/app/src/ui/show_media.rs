@@ -95,11 +95,9 @@ impl Media {
 }
 
 /// Clips of slide `k` that the show leaves out. One that nothing would start stays, to be clicked.
-pub(super) fn hidden(v: &mut SlidesView, k: usize, triggers: &[(u32, Steps)]) -> HashSet<u32> {
-    let clips: Vec<u32> = v.clips(k).iter().map(|c| c.shape).collect();
-    let Some(e) = v.editor.as_mut().filter(|_| !clips.is_empty()) else { return HashSet::new() };
+pub(super) fn hidden(e: &mut Editor, clips: &[u32], k: usize, triggers: &[(u32, Steps)]) -> HashSet<u32> {
     let started = |id: u32| triggers.iter().any(|(t, v)| *t != id && v.iter().flatten().any(|a| a.id == id && matches!(a.effect, Effect::Media(_))));
-    clips.into_iter().filter(|c| {
+    clips.iter().copied().filter(|c| {
         let p = e.media_play(k, *c);
         p.hide && (p.start != MediaStart::OnIt || started(*c))
     }).collect()
@@ -130,7 +128,7 @@ impl App {
         let p = self.show.as_ref();
         let anim = p.and_then(|p| p.anim.as_ref()).filter(|a| a.k == k);
         let click = p.map_or(0, |p| p.click);
-        clips.iter().filter(|c| anim.is_none_or(|a| !a.hidden.contains(&c.shape) && animation::visible(&a.steps, c.shape, click))).map(|c| (c.clone(), ox + (c.bbox[0] + c.bbox[2] / 2.) * s, oy + (c.bbox[1] + c.bbox[3] / 2.) * s, c.bbox[2] * s, c.bbox[3] * s)).collect()
+        clips.iter().filter(|c| anim.is_none_or(|a| !a.hidden.contains(&c.shape) && a.shows(c.shape, click))).map(|c| (c.clone(), ox + (c.bbox[0] + c.bbox[2] / 2.) * s, oy + (c.bbox[1] + c.bbox[3] / 2.) * s, c.bbox[2] * s, c.bbox[3] * s)).collect()
     }
     /// The play marks over the clips in the show.
     pub(super) fn media_overlay(&mut self, o: &mut Vec<Command>) {
@@ -181,9 +179,10 @@ impl App {
         let e = self.show_view().and_then(|v| v.editor.as_mut()).ok_or("no se puede leer el vídeo o sonido")?;
         let how = e.media_play(k, c.shape);
         let b = e.media_bytes(&c.part).ok_or("no se puede leer el vídeo o sonido")?;
+        let heard = e.media_sound(k, c.shape);
         match self.show.as_mut() {
             Some(p) if c.video => p.clips.write(&c.part, &b).map(Some),
-            Some(p) => p.sound.clip(&mut p.clips, &c.part, &b, how.looping, how.slides, clicked).map(|_| None),
+            Some(p) => p.sound.clip(&mut p.clips, &c.part, &b, &heard, (how.looping, how.slides), clicked).map(|_| None),
             None => Ok(None),
         }
     }
@@ -225,6 +224,9 @@ impl App {
         let mut done: Vec<(Instant, String, Call)> = vec![];
         for o in due {
             let Some(c) = self.show_view().and_then(|v| v.clips(k).iter().find(|c| c.shape == o.shape).cloned()) else { continue };
+            if self.hushed(k, o.shape) {
+                continue;
+            }
             // The same clip twice at the same moment is once.
             let this = (o.at, c.part.clone(), o.call);
             if done.contains(&this) {

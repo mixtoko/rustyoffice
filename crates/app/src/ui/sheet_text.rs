@@ -86,7 +86,12 @@ impl App {
         if v.idx != w.sheet {
             v.go_to_sheet(w.sheet);
         }
-        let done = self.edit(|e, v| super::shape_find::same_places(e, v, |e, v| e.put_text(&mut v.workbook, w.sheet, w.object, w.member, w.body(), &w.links))).is_some();
+        let done = self.edit(|e, v| {
+            let moves = e.moves();
+            let r = e.put_text(&mut v.workbook, w.sheet, w.object, w.member, w.body(), &w.links);
+            v.same_places(moves, e.moves());
+            r
+        }).is_some();
         if let Some(v) = self.sheet_view() {
             v.selected = Some(w.object);
             if !done {
@@ -287,7 +292,7 @@ impl App {
     }
     fn autocorrect_shape(&mut self, written: &str) {
         let Some((cur, para)) = self.writing().filter(|w| w.cur == w.anchor).map(|w| (w.cur, w.says(w.cur.p))) else { return };
-        let Some(x) = para.get(..cur.i).and_then(|before| self.correction(written, before)) else { return };
+        let Some(x) = para.get(..cur.i).and_then(|before| self.correction(written, before, false)) else { return };
         let format = super::autocorrect::format_of(&x);
         self.on_writing(|w| w.correct(x.from, x.until, &x.text, &format));
     }
@@ -344,7 +349,8 @@ impl App {
     pub(super) fn written_letters(&self) -> Option<Letters> {
         let Some(View::Sheet(v)) = self.view() else { return None };
         let w = v.writing.as_ref()?;
-        Some(letters_of(w.letter()?, &w.pending))
+        // The sheet does not paint the rest.
+        Some(Letters { fx: None, overline: None, ..letters_of(w.letter()?, &w.pending) })
     }
     /// The same for the bar, with the side of the paragraph.
     pub(super) fn show_written_letters(&self, a: &mut bar::Appearance) -> bool {
@@ -360,7 +366,7 @@ impl App {
         if !self.writes_in_shape() {
             return false;
         }
-        let v: Vec<TextFormat> = v.iter().filter_map(for_slides).collect();
+        let v: Vec<TextFormat> = v.iter().filter_map(|c| for_slides(c, 0)).collect();
         self.on_writing(|w| w.format(&v));
         true
     }

@@ -83,6 +83,30 @@ fn master_is_edited_on_canvas() {
     assert!(undone[1] < after[1]);
 }
 
+/// The menu on the canvas has nothing that is only of the slides: it gave a warning and no more.
+#[test]
+fn the_menu_of_a_master() {
+    let mut b = presentation();
+    let menu = |b: &mut Bench, at: (f32, f32)| {
+        let v = vl(b);
+        let c = v.position.canvas;
+        let (x, y) = (c[0] + c[2] * at.0, c[1] + c[3] * at.1);
+        b.app.right_click(x, y);
+        let Some(super::bar::List::Options(o)) = b.app.menu.as_ref().map(|m| &m.what) else { panic!("a menu") };
+        let v: Vec<String> = o.iter().filter(|o| o.order.is_some()).map(|o| o.text.clone()).collect();
+        b.app.menu = None;
+        v
+    };
+    let only = ["Diapositiva nueva", "Transición…", "Diseño…", "Propiedades de la diapositiva…"];
+    let slide = menu(&mut b, (0.02, 0.02));
+    assert!(only.iter().all(|t| slide.iter().any(|x| x == t)), "{slide:?}");
+    b.app.make(Action::Impress(Op::Mode(2)));
+    goes_to_master(&mut b);
+    let master = menu(&mut b, (0.02, 0.02));
+    assert_eq!(master, slide.into_iter().filter(|t| !only.contains(&&**t)).collect::<Vec<_>>());
+    let shape = menu(&mut b, (0.5, 0.25));
+    assert!(shape.iter().any(|t| t == "Cortar") && !shape.iter().any(|t| t == "Animación…"), "{shape:?}");
+}
 #[test]
 fn background_of_slide_and_all() {
     let mut b = presentation();
@@ -293,7 +317,7 @@ fn all_slides_as_png() {
     let mut b = presentation();
     b.app.make(Action::Impress(Op::New(1)));
     b.app.make(Action::Impress(Op::New(1)));
-    let Some(WindowCommand::SaveAs { name, .. }) = b.app.make(Action::Impress(Op::Master(OpP::PngAll))) else { panic!("asks where") };
+    let Some(WindowCommand::SaveAs { name, .. }) = b.export_png(true) else { panic!("asks where") };
     assert!(name.ends_with(".png"));
     let dir = testdir::TempDir::new("master-png");
     std::fs::create_dir_all(&dir).unwrap();
@@ -303,8 +327,8 @@ fn all_slides_as_png() {
     v.sort();
     std::fs::remove_dir_all(&dir).unwrap();
     assert_eq!(v, ["charla-1.png", "charla-2.png", "charla-3.png"], "{:?}", b.app.tabs[0].note);
-    // The next export is of one slide again.
-    assert!(!vl(&mut b).extra.png_all);
+    // The next export is of one slide again, and nothing is left waiting.
+    assert!(vl(&mut b).extra.export.is_none());
 }
 
 #[test]
@@ -376,6 +400,9 @@ fn a_gradient_as_background() {
     b.paint();
     b.app.make(Action::Impress(Op::Master(OpP::BackgroundDialog)));
     b.paint();
+    // With none of its own, it says what is seen and what to do.
+    let d = b.app.dialog.as_ref().unwrap();
+    assert!(d.content().rows(d).iter().flatten().any(|c| matches!(c, crate::ui::dialog::Control::Text(_))));
     // Down twice: a colour, a gradient.
     b.key(Key::Down, false);
     b.key(Key::Down, false);
@@ -391,4 +418,44 @@ fn a_gradient_as_background() {
     b.paint();
     b.key(Key::Enter, false);
     assert_eq!(b.app.slides().unwrap().editor.as_ref().unwrap().undo_steps(), steps);
+}
+
+/// A new layout under its master, with a placeholder more; what is taken away comes back.
+#[test]
+fn a_layout_made_here() {
+    use crate::ui::impress::deck::{deck, DeckCmd};
+    use presentation::edit::Holder;
+    let mut b = presentation();
+    // It goes to the master view by itself.
+    b.app.make(deck(DeckCmd::NewLayout));
+    b.paint();
+    assert_eq!(b.app.tabs[0].note, None);
+    let of = |b: &mut Bench| {
+        let v = vl(b);
+        let i = v.current;
+        let mut k: Vec<String> = v.shapes().iter().filter_map(|f| f.placeholder.clone()).collect();
+        k.sort();
+        (v.editor.as_ref().unwrap().masters()[i - MASTER].name.clone(), k)
+    };
+    assert_eq!(of(&mut b), ("Diseño personalizado".into(), ["dt", "ftr", "sldNum", "title"].map(String::from).to_vec()));
+    b.app.make(deck(DeckCmd::HolderMenu));
+    let Some(super::bar::List::Options(m)) = b.app.menu.take().map(|m| m.what) else { panic!("a menu") };
+    let m: Vec<String> = m.into_iter().map(|o| o.text.to_string()).collect();
+    assert!(m.iter().any(|o| o == "Insertar: Imagen") && m.iter().any(|o| o == "✓ Título"), "{m:?}");
+    b.app.make(deck(DeckCmd::Holder(Holder::Picture)));
+    b.app.make(deck(DeckCmd::Holder(Holder::Date)));
+    b.paint();
+    assert_eq!(of(&mut b).1, ["ftr", "pic", "sldNum", "title"]);
+    b.app.make(deck(DeckCmd::Holder(Holder::Date)));
+    b.paint();
+    assert_eq!(of(&mut b).1, ["dt", "ftr", "pic", "sldNum", "title"]);
+    // No slide has it: as ODP it would be lost, and that is said.
+    let odp = |b: &mut Bench| odf::slides::from_pptx(&b.app.tabs[0].bytes().unwrap()).unwrap().warnings.iter().any(|w| w.contains("diseños propios"));
+    assert!(odp(&mut b));
+    b.app.make(Action::Impress(Op::Mode(0)));
+    let v = vl(&mut b);
+    let e = v.editor.as_mut().unwrap();
+    let k = e.layouts().iter().position(|n| n == "Diseño personalizado").unwrap();
+    e.new_slide(Some(0), k).unwrap();
+    assert!(!odp(&mut b));
 }

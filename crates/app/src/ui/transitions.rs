@@ -36,7 +36,7 @@ pub(super) fn chosen(t: Transition, seed: usize) -> Transition {
     if t.kind != Kind::Random {
         return t;
     }
-    let all: Vec<Kind> = presentation::transition::KINDS.iter().map(|k| k.0).filter(|k| !matches!(k, Kind::Nothing | Kind::Random)).collect();
+    let all: Vec<Kind> = presentation::transition::KINDS.iter().map(|k| k.0).filter(|k| !matches!(k, Kind::Nothing | Kind::Random | Kind::Morph(_))).collect();
     let n = seed.wrapping_mul(0x9E37_79B1) >> 7;
     let kind = all[n % all.len()];
     let d = kind.directions();
@@ -140,7 +140,7 @@ mod tests {
                 assert_eq!(count(*kind, *d, 1.), (0, W * H), "{kind:?} ends with the new slide");
                 let half = count(*kind, *d, 0.5);
                 match kind {
-                    Kind::Fade | Kind::Black => assert_eq!(half, (0, 0), "{kind:?}"),
+                    Kind::Fade | Kind::Black | Kind::Morph(_) => assert_eq!(half, (0, 0), "{kind:?}"),
                     _ => assert!(half.0 > 0 && half.1 > 0, "{kind:?} {d:?} halfway: {half:?}"),
                 }
             }

@@ -1,6 +1,7 @@
 //! Drawing shapes in an ODT, written by the writer of ODF drawings.
 use super::*;
-use crate::slides::model::{Emu, Fill, Kind, Shape, PT};
+use std::sync::Arc;
+use crate::slides::model::{DashStyle, Emu, Fill, Kind, Shape, PT};
 use crate::slides::write_odp::in_text::{self, Definitions, Media};
 
 /// What the shapes of the document share.
@@ -48,6 +49,9 @@ impl in_text::Host for Host<'_, '_> {
         }
         o += "/>";
         Some(o)
+    }
+    fn glued(&self) -> &HashMap<u32, Shape> {
+        &self.w.d.glued
     }
     fn chart(&mut self, i: usize) -> Option<String> {
         let c = self.charts.get(i).filter(|c| !c.xml.is_empty())?;
@@ -107,9 +111,16 @@ pub(super) fn plain_picture(f: &Figure, media: &[(String, Vec<u8>)]) -> Option<(
     let drawing = f.anchor.is_none() && !straight(turn);
     let mut more = String::new();
     if let Some(l) = s.line.as_ref().filter(|l| l.color.is_some()) {
-        let c = l.color.filter(|c| c.alpha >= 1. && l.dash == Default::default())?;
+        // The dashes that the border of a picture may have; the others go as in a drawing.
+        let dash = match l.dash {
+            DashStyle::Solid => "solid",
+            DashStyle::Dash if !drawing => "dashed",
+            DashStyle::Point if !drawing => "dotted",
+            _ => return None,
+        };
+        let c = l.color.filter(|c| c.alpha >= 1.)?;
         let (width, color) = (pt((l.width as f64 / PT).max(0.05) as f32), c.rgb & 0xFF_FFFF);
-        let _ = if drawing { write!(more, " draw:stroke=\"solid\" svg:stroke-width=\"{width}\" svg:stroke-color=\"#{color:06x}\"") } else { write!(more, " fo:border=\"{width} solid #{color:06x}\"") };
+        let _ = if drawing { write!(more, " draw:stroke=\"solid\" svg:stroke-width=\"{width}\" svg:stroke-color=\"#{color:06x}\"") } else { write!(more, " fo:border=\"{width} {dash} #{color:06x}\"") };
     }
     if clip.iter().any(|c| *c != 0.) {
         let (w, h) = crate::sheets::natural(&media.get(*middle)?.1)?;
@@ -128,7 +139,11 @@ pub(super) fn plain_picture(f: &Figure, media: &[(String, Vec<u8>)]) -> Option<(
         let _ = write!(more, " fo:margin-top=\"{t}\" fo:margin-right=\"{r}\" fo:margin-bottom=\"{b}\" fo:margin-left=\"{l}\"");
     }
     let (width, height) = f.size();
-    let im = Image { middle: *middle, width, height, anchor: f.anchor.clone(), name: s.name.clone(), rise: 0., description: s.description.clone().unwrap_or_default(), washout: false, look: k.seen.clone(), signature: None, map: s.map.clone(), kept };
+    let mut anchor = f.anchor.clone();
+    if let Some(c) = anchor.as_mut().and_then(|a| a.contour.as_mut()) {
+        *c = Arc::new(c.uncropped(clip.map(|v| v as f32)));
+    }
+    let im = Image { middle: *middle, width, height, anchor, name: s.name.clone(), rise: 0., description: s.description.clone().unwrap_or_default(), washout: false, look: k.seen.clone(), signature: None, map: s.map.clone(), kept };
     Some((im, more, if straight(turn) { 0. } else { turn }))
 }
 
@@ -197,7 +212,12 @@ impl OdtWriter<'_> {
         let to = |v: f32| (v as f64 * PT).round() as Emu;
         let (dx, dy) = (to(x).saturating_sub(shape.bbox.x), to(y).saturating_sub(shape.bbox.y));
         move_by(&mut shape, dx, dy);
-        let (mut around, mut attrs) = super::placement(f.anchor.as_ref());
+        let mut anchor = f.anchor.clone();
+        // LibreOffice always finds the outline of a shape again: one that said its box keeps it.
+        if let Some(a) = anchor.as_mut().filter(|a| a.contour.as_ref().is_some_and(|c| c.is_whole())) {
+            a.contour = None;
+        }
+        let (mut around, mut attrs) = super::placement(anchor.as_ref());
         if f.anchor.is_none() && f.room != [0.; 4] {
             let [t, r, b, l] = f.room.map(pt);
             let _ = write!(around, " fo:margin-top=\"{t}\" fo:margin-right=\"{r}\" fo:margin-bottom=\"{b}\" fo:margin-left=\"{l}\"");

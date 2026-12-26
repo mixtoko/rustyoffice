@@ -418,7 +418,7 @@ MIDB|Text;Startposition;Anzahl_Bytes|Wie TEIL, asiatische Zeichen zählen doppel
 LENB|Text|Wie LÄNGE, asiatische Zeichen zählen doppelt.
 REPLACEB|Alter_Text;Startposition;Anzahl_Bytes;Neuer_Text|Wie ERSETZEN, asiatische Zeichen zählen doppelt.
 REGEX|Text;Ausdruck;[Ersatz];[Optionen_oder_Nummer]|Sucht oder ersetzt mit einem regulären Ausdruck.
-REGEXTEST|Text;Muster;[Groß_klein_ignorieren]|Ob der Text zu einem regulären Ausdruck passt.
+REGEXTEST|Text;Muster;[Groß_klein_ignorieren]|Ob etwas im Text zu einem regulären Ausdruck passt.
 REGEXEXTRACT|Text;Muster;[Rückgabemodus];[Groß_klein_ignorieren]|Was zu einem regulären Ausdruck passt.
 REGEXREPLACE|Text;Muster;Ersatz;[Vorkommen];[Groß_klein_ignorieren]|Ersetzt, was zu einem regulären Ausdruck passt.
 ROT13|Text|Verschiebt jeden Buchstaben um dreizehn Stellen.

@@ -61,7 +61,40 @@ la protección de la hoja no se conserva	werkbladbeveiliging wordt niet bewaard
 El libro de Excel no tiene hojas de cálculo que se puedan abrir.	De Excel-werkmap heeft geen werkbladen die kunnen worden geopend.
 algunos nombres definidos no se pudieron traducir	sommige gedefinieerde namen konden niet worden omgezet
 este documento usa una variante de formato que aquí solo se puede ver	dit document gebruikt een variant van de indeling die hier alleen kan worden bekeken
-el documento está protegido contra cambios	het document is beveiligd tegen wijzigingen
+Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en ODT.	De effecten van letters (gloed, gekleurde schaduw, weerspiegeling, omtrek en kleurverloop) worden niet in ODT opgeslagen.
+Los bordes y las tabulaciones de barra no se guardan en ODT.	Balkranden en balktabs worden niet in ODT opgeslagen.
+Los bordes de raya y punto, triples, ondulados y con relieve se guardan en ODT como continuos, dobles o de rayas.	Streep-punt-, driedubbele, golvende en reliëfranden worden in ODT als doorgetrokken, dubbel of gestreept opgeslagen.
+Las viñetas con imagen se guardan en ODT con un punto.	Opsommingstekens met afbeelding worden in ODT als punt opgeslagen.
+Las sangrías que cambian de lado en las páginas pares se guardan en ODT como las de las impares.	Inspringingen die op even pagina's van kant wisselen, worden in ODT opgeslagen als die van de oneven.
+Las filas ocultas de las tablas se ven en ODT.	De verborgen rijen van tabellen zijn zichtbaar in ODT.
+Las diagonales de las celdas no se guardan en ODT.	De diagonalen van cellen worden niet in ODT opgeslagen.
+Las animaciones de las letras no se guardan en ODT.	De animaties van letters worden niet in ODT opgeslagen.
+La numeración que pasa a cifras los niveles de encima se guarda en ODT con cada nivel a su manera.	Nummering die de hogere niveaus in cijfers zet, wordt in ODT opgeslagen met elk niveau op zijn eigen manier.
+La numeración con un formato que ODT no tiene se guarda con cifras.	Nummering met een indeling die ODT niet heeft, wordt met cijfers opgeslagen.
+La dirección del texto de la sección no se guarda en ODT.	De tekstrichting van de sectie wordt niet in ODT opgeslagen.
+La bandeja del papel no se guarda en ODT.	De papierlade wordt niet in ODT opgeslagen.
+La alineación vertical de las letras en la línea no se guarda en ODT.	De verticale uitlijning van letters in de regel wordt niet in ODT opgeslagen.
+El texto ajustado a un ancho se guarda en ODT con su ancho normal.	Tekst die aan een breedte is aangepast, wordt in ODT met de normale breedte opgeslagen.
+El nombre del archivo con su ruta se guarda en ODT sin ella.	De bestandsnaam met pad wordt in ODT zonder pad opgeslagen.
+En ODT la numeración de líneas es la misma en todo el documento: la de cada sección se guarda como la de la primera.	In ODT is de regelnummering in het hele document gelijk: die van elke sectie wordt opgeslagen als die van de eerste.
+En RTF la protección del documento va sin su contraseña: cualquiera puede quitarla.	In RTF gaat de beveiliging van het document zonder wachtwoord mee: iedereen kan die opheffen.
+En ODT la protección del documento va sin su contraseña: con otros programas cualquiera puede quitarla.	In ODT gaat de beveiliging van het document zonder wachtwoord mee: met andere programma's kan iedereen die opheffen.
+En ODT el documento no queda protegido: con otros programas cualquiera puede cambiarlo.	In ODT is het document niet beveiligd: met andere programma's kan iedereen het wijzigen.
+Los bordes que solo están en la primera página de una sección, o en todas menos ella, se guardan en ODT en todas.	Randen die alleen op de eerste pagina van een sectie staan, of op alle behalve die, worden in ODT op alle pagina's opgeslagen.
+los sonidos al hacer clic se pierden	de geluiden bij klikken gaan verloren
+los párrafos distribuidos de lado a lado quedan justificados	van kant tot kant verdeelde alinea's worden uitgevuld
+los degradados que no salen del centro cambian un poco	kleurverlopen die niet vanuit het midden beginnen veranderen iets
+las líneas y las letras en degradado quedan de un solo color	lijnen en letters met kleurverloop krijgen één kleur
+las líneas dobles o triples quedan sencillas	dubbele of driedubbele lijnen worden enkel
+la opción de no poner fecha, pie y número en las diapositivas de título nuevas se pierde	de optie om datum, voettekst en nummer weg te laten op nieuwe titeldia's gaat verloren
+el color del subrayado se pierde	de kleur van de onderstreping gaat verloren
+el color del lápiz de la presentación se pierde	de penkleur van de presentatie gaat verloren
+el documento ya está protegido	het document is al beveiligd
+el documento no está protegido	het document is niet beveiligd
+el documento está protegido: solo se pueden poner comentarios	het document is beveiligd: alleen opmerkingen zijn toegestaan
+el documento está protegido: solo admite cambios que queden registrados, y este no se registra	het document is beveiligd: alleen bijgehouden wijzigingen zijn toegestaan, en deze wordt niet bijgehouden
+el documento está protegido: los cambios no se pueden aceptar ni rechazar hasta quitar la protección	het document is beveiligd: wijzigingen kunnen pas worden geaccepteerd of geweigerd als de beveiliging is opgeheven
+el documento está protegido: es de solo lectura	het document is beveiligd: het is alleen-lezen
 no hay texto que editar	er is geen tekst om te bewerken
 el cursor no está en un texto que se pueda editar	de cursor staat niet in bewerkbare tekst
 ese campo no se puede borrar aquí	dat veld kan hier niet worden verwijderd
@@ -186,7 +219,6 @@ imagen externa no descargada	externe afbeelding niet gedownload
 objeto incrustado no visible	ingesloten object niet weergegeven
 forma antigua no visible	oude vorm niet weergegeven
 control de cambios mostrado como aceptado	bijgehouden wijzigingen als geaccepteerd weergegeven
-tabla flotante colocada en el texto	zwevende tabel in de tekst geplaatst
 no se pudo leer una cabecera o un pie	een kop- of voettekst kon niet worden gelezen
 las macros no se ejecutan; se conservan al guardar en este formato	macro's worden niet uitgevoerd; ze blijven behouden bij opslaan in deze indeling
 número no válido: {}	ongeldig getal: {}
@@ -246,7 +278,6 @@ Una contraseña de protección de Excel no se puede guardar en ODS: la estructur
 Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Een beveiligingswachtwoord van Excel kan niet in ODS worden opgeslagen: het werkblad blijft zonder wachtwoord beveiligd.
 Algún nombre definido no se pudo traducir.	Een gedefinieerde naam kon niet worden omgezet.
 Las hojas de gráfico y de macros no se guardan en ODS.	Diagram- en macrobladen worden niet in ODS opgeslagen.
-Los hilos de comentarios se guardan como notas simples.	Opmerkingen met antwoorden worden als gewone notities opgeslagen.
 Las tablas de Excel se guardan como rangos normales.	Excel-tabellen worden als gewone bereiken opgeslagen.
 Las tablas de datos de Excel se guardan como valores.	Gegevenstabellen van Excel worden als waarden opgeslagen.
 Algún formato condicional no se pudo guardar en ODS.	Een voorwaardelijke opmaak kon niet in ODS worden opgeslagen.
@@ -489,7 +520,6 @@ No se ha llegado a una solución tras muchos intentos	Na veel pogingen is er gee
 No se ha encontrado ningún valor que dé ese resultado	Er is geen waarde gevonden die dat resultaat geeft
 Escribe a dónde lleva el enlace	Voer in waar de koppeling naartoe gaat
 Escribe la celda o el nombre al que lleva	Voer de cel of de naam in waar de koppeling naartoe gaat
-Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Alleen koppelingen naar web (http, https), e-mail (mailto) of een plaats in de werkmap (#Blad!A1) zijn toegestaan
 Un CSV no guarda enlaces: guárdalo como Excel	Een CSV bewaart geen koppelingen: sla het op als Excel
 Escribe un nombre	Voer een naam in
 Un nombre admite como mucho 255 caracteres	Een naam kan maximaal 255 tekens bevatten
@@ -576,7 +606,6 @@ En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	I
 Son demasiadas de una vez	Te veel tegelijk
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	Het werkblad is beveiligd: er zijn beveiligde cellen in wat zou worden verwijderd
 No cabe en la hoja	Het past niet op het werkblad
-Quita antes el filtro: con columnas filtradas no se pueden insertar ni eliminar columnas dentro	Verwijder eerst het filter: bij gefilterde kolommen kunnen daarbinnen geen kolommen worden ingevoegd of verwijderd
 El nombre de la hoja debe tener entre 1 y 31 caracteres	De naam van het werkblad moet 1 tot 31 tekens lang zijn
 El nombre de la hoja no puede llevar [ ] : * ? / \\ ni apóstrofos en los extremos	De naam van het werkblad mag geen [ ] : * ? / \\ bevatten en niet met een apostrof beginnen of eindigen
 Ya hay una hoja con ese nombre	Er is al een werkblad met die naam
@@ -627,7 +656,6 @@ esta tabla no tiene celdas	deze tabel heeft geen cellen
 la tabla sería demasiado grande	de tabel zou te groot worden
 no existe esa celda	die cel bestaat niet
 la diapositiva ya tiene demasiados comentarios	de dia heeft al te veel opmerkingen
-los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	de opmerkingen op deze dia zijn PowerPoint-gesprekken: hier kunnen ze alleen worden gelezen
 ese recorte no vale	die bijsnijding is ongeldig
 esto no se puede cambiar en lo elegido	dit kan in de selectie niet worden gewijzigd
 elige antes una forma con texto	selecteer eerst een vorm met tekst
@@ -766,7 +794,6 @@ Las fórmulas tienen que estar en la primera columna	De formules moeten in de ee
 Las fórmulas tienen que estar en la primera fila	De formules moeten in de eerste rij staan
 No hay operaciones múltiples en esas celdas	Er zijn geen meervoudige bewerkingen in die cellen
 Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	Een CSV bewaart geen meervoudige bewerkingen: sla het op als Excel of ODS
-Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Een andere kolom heeft een speciaal filter (op datum, boven het gemiddelde…) dat hier niet wordt ondersteund
 Debajo de los títulos de los criterios tiene que haber condiciones	Onder de koppen van de criteria moeten voorwaarden staan
 La copia no puede caer encima de los datos	De kopie mag niet over de gegevens vallen
 Los títulos de los criterios tienen que ser los de los datos	De koppen van de criteria moeten die van de gegevens zijn
@@ -820,7 +847,6 @@ ya hay una sección con ese nombre	er is al een sectie met die naam
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	binnen een benoemde sectie past geen sectie-einde: plaats het ervoor of erna
 lo que hay en las secciones ocultas no se guarda	de inhoud van verborgen secties wordt niet opgeslagen
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Secties die aan een ander bestand zijn gekoppeld, worden met hun inhoud opgeslagen, zonder de koppeling.
-Las secciones que se ocultan con una condición se quedan como están ahora.	Secties die door een voorwaarde worden verborgen, blijven zoals ze nu zijn.
 Las notas que se numeran por capítulo se cuentan por sección.	Noten die per hoofdstuk zijn genummerd, worden per sectie geteld.
 no es un estilo de Fontwork	het is geen Fontwork-stijl
 esta forma no tiene texto	deze vorm heeft geen tekst
@@ -886,6 +912,7 @@ Hay fórmulas que no se han podido calcular	Sommige formules konden niet worden 
 La hoja no tiene comentarios	Het werkblad heeft geen opmerkingen
 No hay títulos que sirvan de nombre	Er zijn geen koppen die als naam kunnen dienen
 Selecciona los datos junto con sus títulos	Selecteer de gegevens samen met de koppen
+Los dibujos de las hojas ocupan demasiado para copiarlos	De tekeningen van de bladen nemen te veel ruimte in om ze te kopiëren
 Son demasiados comentarios de una vez	Te veel opmerkingen tegelijk
 Son demasiados nombres de una vez	Te veel namen tegelijk
 Esa hoja no se ha podido leer entera	Dat werkblad kon niet volledig worden gelezen
@@ -1041,6 +1068,7 @@ Las tablas con texto alrededor se guardan en su sitio del texto, sin él alreded
 Los cambios de formato registrados se guardan ya aceptados.	Bijgehouden opmaakwijzigingen worden als al geaccepteerd opgeslagen.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Velden die de indeling niet kent, worden opgeslagen als de tekst die ze tonen.
 Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	Formules die LibreOffice niet heeft, worden in ODT opgeslagen als hun resultaat.
+Las referencias a notas que no existen se guardan en ODT como texto.	Verwijzingen naar noten die niet bestaan, worden in ODT als tekst opgeslagen.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Formules die niet alleen in een cel staan, worden in ODT opgeslagen als hun resultaat.
 El espacio entre las celdas de una tabla no se guarda en RTF.	De ruimte tussen de cellen van een tabel wordt niet opgeslagen in RTF.
 algunas transiciones se cambian por un fundido	sommige overgangen worden vervangen door vervagen
@@ -1268,3 +1296,114 @@ Son demasiados datos para una previsión	Te veel gegevens voor een voorspelling
 aquí no hay ningún campo	hier is geen veld
 escribe el código del campo	typ de code van het veld
 el cursor no está en una lista	de cursor staat niet in een lijst
+En las vistas personalizadas, los filtros por color no se guardan en ODS.	In aangepaste weergaven worden filters op kleur niet in ODS opgeslagen.
+Escribe un nombre para la vista	Typ een naam voor de weergave
+Ese nombre no vale para una vista	Die naam is niet geldig voor een weergave
+Hay demasiadas filas o columnas ocultas sueltas para guardarlas en una vista	Er zijn te veel losse verborgen rijen of kolommen om in een weergave te bewaren
+No existe esa vista	Die weergave bestaat niet
+Ya hay demasiadas vistas	Er zijn al te veel weergaven
+la altura de la cuadrícula va de 1 a 1584 puntos	de hoogte van het raster loopt van 1 tot 1584 punten
+La transparencia de las letras solo la leen de un RTF los programas de RustyOffice.	Alleen de programma’s van RustyOffice lezen de transparantie van letters uit een RTF.
+la presentación ha cambiado: compárala otra vez	de presentatie is gewijzigd: vergelijk opnieuw
+No existe esa tabla dinámica	Die draaitabel bestaat niet
+Algunos formatos de la tabla dinámica eran de campos que ya no están donde estaban, y se han quitado	Sommige opmaak van de draaitabel hoorde bij velden die niet meer op hun plaats staan en is verwijderd
+Otro campo de la tabla dinámica ya se llama así	Een ander veld van de draaitabel heet al zo
+Otro elemento del campo ya se llama así	Een ander item van het veld heet al zo
+La última línea centrada de un párrafo justificado no se guarda en RTF.	De gecentreerde laatste regel van een uitgevulde alinea wordt niet in RTF opgeslagen.
+la tabla no puede ir ahí	de tabel kan daar niet staan
+El XML no tiene datos que traer	De XML heeft geen gegevens om te importeren
+El XML trae declaraciones propias (DOCTYPE): por seguridad no se lee	De XML bevat eigen declaraties (DOCTYPE): voor de veiligheid wordt die niet gelezen
+El archivo tiene una codificación que RustyCalc no sabe leer: guárdalo antes en UTF-8	Het bestand heeft een codering die RustyCalc niet kan lezen: sla het eerst op als UTF-8
+El archivo ya no tiene esa tabla	Het bestand heeft die tabel niet meer
+El archivo ya no tiene esos elementos	Het bestand heeft die elementen niet meer
+La página no tiene ninguna tabla	De pagina heeft geen tabellen
+La tabla está vacía	De tabel is leeg
+El libro ha cambiado mientras se leía	De werkmap is tijdens het lezen veranderd
+La ruta del archivo es demasiado larga	Het pad van het bestand is te lang
+no hay nada que fragmentar: las formas no se tocan	er valt niets te fragmenteren: de vormen raken elkaar niet
+no hay nada que fragmentar: las formas tienen que ser cerradas	er valt niets te fragmenteren: de vormen moeten gesloten zijn
+elige dos formas	selecteer twee vormen
+tienen que ser dos formas cerradas o dos líneas	het moeten twee gesloten vormen of twee lijnen zijn
+ese ángulo no vale	die hoek is niet geldig
+solo se pueden inclinar formas, no imágenes ni tablas	alleen vormen kunnen worden schuingezet, geen afbeeldingen of tabellen
+Escribe las celdas que se verán, como A1:D8	Typ de cellen die getoond worden, zoals A1:D8
+Son demasiadas celdas para una imagen	Te veel cellen voor een afbeelding
+las imágenes vinculadas a celdas se guardan como imágenes, que ya no cambian con ellas	aan cellen gekoppelde afbeeldingen worden opgeslagen als afbeeldingen die niet meer mee veranderen
+Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Gegevens uit andere bestanden worden in ODS opgeslagen zonder hun herkomst: ze kunnen niet worden bijgewerkt.
+Sin cuadrícula	Zonder rasterlijnen
+Cuadrícula completa	Volledig raster
+Área de datos gris	Grijs tekengebied
+Fondo gris	Grijze achtergrond
+Fondo del color principal	Achtergrond in de hoofdkleur
+Fondo de color intenso	Sterk gekleurde achtergrond
+Fondo oscuro	Donkere achtergrond
+Colores del documento	Documentkleuren
+Colores alternos	Afwisselende kleuren
+Colores alternos al revés	Afwisselende kleuren, omgekeerd
+Colores al revés	Omgekeerde kleuren
+Tonos del color 1	Tinten van kleur 1
+Tonos del color 2	Tinten van kleur 2
+Tonos del color 3	Tinten van kleur 3
+Tonos del color 4	Tinten van kleur 4
+Tonos del color 5	Tinten van kleur 5
+Tonos del color 6	Tinten van kleur 6
+ahí no hay ninguna guía fonética	daar staat geen fonetische aanduiding
+ahí no se puede poner una guía fonética	daar kan geen fonetische aanduiding komen
+con una guía para cada letra hacen falta tantas como letras, separadas por espacios: {} para {}	met een aanduiding per letter zijn er evenveel nodig als letters, gescheiden door spaties: {} voor {}
+el tamaño de la guía va de 1 a 200 puntos	de grootte van de aanduiding ligt tussen 1 en 200 punten
+es demasiado texto para una guía fonética	het is te veel tekst voor een fonetische aanduiding
+escribe la guía fonética	typ de fonetische aanduiding
+la guía fonética tiene que ir sobre un texto seguido, sin una parte de un enlace, de un campo o de un cambio	de fonetische aanduiding moet boven doorlopende tekst staan, zonder een deel van een koppeling, een veld of een wijziging
+selecciona una palabra o unas letras de un párrafo para ponerles una guía fonética	selecteer een woord of enkele letters van een alinea om er een fonetische aanduiding bij te zetten
+una guía fonética solo va sobre texto	een fonetische aanduiding komt alleen boven tekst
+Las guías fonéticas que van debajo del texto se ponen encima.	De fonetische aanduidingen onder de tekst worden erboven gezet.
+se ha cancelado	het is geannuleerd
+quien no conozca las imágenes vinculadas a celdas verá algunas como estaban antes	programma’s die aan cellen gekoppelde afbeeldingen niet kennen, tonen er enkele zoals ze waren
+faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	er ontbreken gegevens van het CSV-bestand die niet in een blad passen: het bestand blijft zoals het was
+Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Er zijn gegevens uit andere bestanden die hier zo niet kunnen worden bijgewerkt: hun waarden blijven.
+El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	De werkmap heeft al duizend gegevensbronnen: werk er enkele niet meer bij, of haal de gegevens op zonder te bewaren waar ze vandaan komen
+Diseño personalizado	Aangepaste lay-out
+ese patrón ya tiene demasiados diseños	dat model heeft al te veel lay-outs
+eso va en los diseños, no en el patrón	dat hoort in de lay-outs, niet in het model
+no existe ese marcador	die tijdelijke aanduiding bestaat niet
+ya lo tiene	dat heeft het al
+ya tiene demasiados marcadores	het heeft al te veel tijdelijke aanduidingen
+Cada grupo tiene que ser de una columna distinta	Elke groep moet een andere kolom hebben
+Para contar, elige una columna que no agrupe a otro nivel	Kies om te tellen een kolom waarop geen ander niveau groepeert
+Son demasiados grupos, unos dentro de otros	Te veel groepen in elkaar
+los diseños propios que no usa ninguna diapositiva no se guardan en ODP	eigen lay-outs die geen enkele dia gebruikt, worden niet in ODP opgeslagen
+Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Een andere kolom heeft een speciaal filter (op pictogram…) dat hier niet kan worden toegepast
+Esa hoja ya no existe	Dat werkblad bestaat niet meer
+Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Filters als ‘deze maand’ of ‘boven het gemiddelde’ worden in ODS opgeslagen met de datums of het gemiddelde van nu.
+Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	Filters op een maand of kwartaal van elk jaar worden niet in ODS opgeslagen: de rijen blijven verborgen.
+Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO.	De selectievakjes in cellen worden in ODS opgeslagen als WAAR of ONWAAR.
+Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.	Afbeeldingen die de inhoud van een cel zijn, worden in ODS erbovenop opgeslagen.
+No hay casillas	Er zijn geen selectievakjes
+Un CSV no guarda casillas: guárdalo como Excel	Een CSV bewaart geen selectievakjes: sla het op als Excel
+casillas no válidas	ongeldige selectievakjes
+Escribe un rango, como A1:C10	Typ een bereik, zoals A1:C10
+Ese nombre no vale	Die naam is niet geldig
+Son demasiados rangos	Dat zijn te veel bereiken
+Ya hay un rango con ese nombre	Er is al een bereik met die naam
+Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Alleen koppelingen naar het web (http, https), e-mail (mailto), een bestand of een plek in de werkmap (#Blad!A1) zijn toegestaan
+Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Te veel bereiken van deze cel hebben een wachtwoord: ze zijn niet allemaal geprobeerd
+Esa celda ya tiene un comentario	Die cel heeft al een opmerking
+Escribe algo en el comentario	Schrijf iets in de opmerking
+Ese comentario ya tiene demasiadas respuestas	Die opmerking heeft al te veel antwoorden
+las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	antwoorden op opmerkingen worden als losse opmerkingen opgeslagen, na elkaar
+los comentarios de esta diapositiva no admiten respuestas	op de opmerkingen van deze dia kan niet worden geantwoord
+ese comentario no se puede resolver	die opmerking kan niet worden opgelost
+ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	die opmerking hoort bij een object of tekst van de dia: ze kan niet worden verplaatst
+alguna imagen recortada que rellena una forma se ve entera	een bijgesneden afbeelding die een vorm vult, is in haar geheel te zien
+esa sección pasa de una página a otra distinta: no se puede cambiar entera	die sectie loopt over verschillende pagina-instellingen: ze kan niet in haar geheel worden gewijzigd
+de esto no se puede sacar un estilo	hiervan kan geen stijl worden gemaakt
+ese estilo ya no está	die stijl is er niet meer
+ese nombre no vale para un estilo	die naam is niet geschikt voor een stijl
+los estilos de objeto solo los ve RustyOffice: en otros programas las formas conservan su aspecto, pero no el estilo	alleen RustyOffice ziet de objectstijlen: in andere programma’s behouden de vormen hun uiterlijk, maar niet de stijl
+no caben más estilos	er is geen plaats voor meer stijlen
+un estilo no puede llevar una imagen de relleno	een stijl kan geen afbeelding als opvulling hebben
+los sonidos de las acciones al hacer clic no se guardan en ODP	de geluiden van klikacties worden niet in ODP opgeslagen
+los márgenes no dejan sitio en la página	de marges laten geen ruimte over op de pagina
+lo copiado es demasiado grande para conservar su formato	het gekopieerde is te groot om de opmaak te behouden
+el documento está protegido: solo se puede cambiar lo que está marcado	het document is beveiligd: alleen wat gemarkeerd is kan worden gewijzigd
+Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	De bewerkbare gebieden van een beveiligd document worden niet in ODT opgeslagen: het blijft helemaal beveiligd.

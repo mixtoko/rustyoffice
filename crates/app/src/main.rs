@@ -13,6 +13,7 @@ mod dnd;
 mod clipboard;
 mod clip;
 mod text_field;
+mod typed_past;
 mod component;
 mod embedded;
 mod encrypted;
@@ -32,6 +33,8 @@ mod master;
 mod templates;
 mod platform;
 mod player;
+mod recorder;
+mod movie;
 mod recent;
 mod recovery;
 mod regional;
@@ -46,6 +49,7 @@ mod window;
 #[cfg(all(unix, not(target_os = "macos")))]
 mod x11_clipboard;
 mod sheet_view;
+mod speaker;
 mod word_view;
 #[cfg(feature = "typing")]
 pub use ui::typing;
@@ -143,6 +147,7 @@ fn save_theme(dark: bool) {
 fn saved_theme() -> Option<bool> {
     let t = theme_setting_path().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
     support::read_settings(&t);
+    ui::offer::read_settings(&settings::current());
     t.lines().find_map(|l| match l.trim() {
         "oscuro" => Some(true),
         "claro" => Some(false),
@@ -178,11 +183,11 @@ programa.
 Para desarrollo y paquetes:
   --screenshot ARCHIVO SALIDA.png [--component C] [--size ANxAL] [--scale E]
             [--zoom Z] [--sheet N] [--scroll PX] [--find TEXTO] [--dark]
-            [--script PASOS] [--donation-banner] [--recover]
+            [--script PASOS] [--donation-banner] [--ribbon-offer] [--recover]
             dibuja la ventana en una imagen sin abrirla (ARCHIVO puede ser
             +xlsx, +docx, +pptx u +odg, uno nuevo, o - para ninguno; con --component
             rustyoffice, el lanzador; --donation-banner enseña el aviso de
-            donativos del arranque)
+            donativos del arranque, y --ribbon-offer la pregunta de la cinta)
   --desktop-entry C PROGRAMA
             escribe el .desktop del componente (lo usa install.sh)
   --components
@@ -213,11 +218,11 @@ to its app: RustyWriter (text), RustyCalc (spreadsheets), RustyImpress
 For development and packaging:
   --screenshot FILE OUTPUT.png [--component C] [--size WxH] [--scale S]
             [--zoom Z] [--sheet N] [--scroll PX] [--find TEXT] [--dark]
-            [--script STEPS] [--donation-banner] [--recover]
+            [--script STEPS] [--donation-banner] [--ribbon-offer] [--recover]
             draw the window into an image without opening it (FILE can be
             +xlsx, +docx, +pptx or +odg for a new one, or - for none; with
             --component rustyoffice, the launcher; --donation-banner shows the
-            donation banner)
+            donation banner and --ribbon-offer the question about the ribbon)
   --desktop-entry C PROGRAM
             write the component's .desktop file (used by install.sh)
   --components
@@ -278,7 +283,8 @@ fn help() -> &'static str {
 /// and `a:x,y,x2,y2` drags (`A:` with Shift, `C:` with Ctrl, `L:` with Alt, `M:` with Shift and Alt); `l:x,y` is an Alt click. `o:templates`, `o:preferences` or
 /// `o:save-template` open the common dialogs; `o:compare=FILE` and `o:combine=FILE` do it with a file.
 /// `z:dy` or `z:dx,dy` turns the wheel where the mouse is, in pixels (down is positive; `z:^` with Ctrl, `z:+` with Shift).
-/// `n:NAME` clicks what a screen reader calls so (`N:`, the last one);
+/// `n:NAME` clicks what a screen reader calls so (`N:`, the last one); `n:?` says what there is to
+/// click, and `o:File > ?` the orders of all the menus (a menu that exists, by its Spanish name);
 /// `f:FILE` answers the file dialog that the last step asked for (or opens the file, with none;
 /// several with `;`), `P:FILE`
 /// saves the window as it is now, `h:FILE` leaves in the clipboard a web page as a browser would
@@ -331,6 +337,10 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
             ("o", _) => {
                 let o = app.order(v);
                 if let Some(names) = app.unknown_order() {
+                    if v.ends_with('?') {
+                        names.iter().for_each(|n| say!("order: {n}"));
+                        continue;
+                    }
                     miss(format!("there is no such order here{}", nearest(v, names.into_iter())));
                 }
                 o
@@ -338,6 +348,13 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
             ("n" | "N", _) => {
                 // By the name a screen reader says; `N` is the last one with it.
                 let t = app.access_tree();
+                if v == "?" {
+                    for (_, n) in t.nodes.iter().filter(|n| n.1.bounds().is_some()) {
+                        let b = n.bounds().unwrap_or_default();
+                        say!("control: {:?}\t{}\t{}\t{:.0},{:.0},{:.0},{:.0}", n.role(), n.label().unwrap_or_default(), n.value().unwrap_or_default(), b.x0, b.y0, b.x1, b.y1);
+                    }
+                    continue;
+                }
                 let named = |n: &&(accesskit::NodeId, accesskit::Node)| n.1.label().or(n.1.value()).is_some_and(|l| l.trim_start_matches(['✓', ' ']) == v || l.rsplit_once(": ").is_some_and(|x| x.1 == v));
                 let mut found = t.nodes.iter().filter(named).filter_map(|n| n.1.bounds());
                 match if k.trim() == "N" { found.last() } else { found.next() } {
@@ -643,9 +660,10 @@ fn screenshot(a: &[String]) -> Result<(), String> {
         let _ = tx.lock().map(|t| t.send(e));
     });
     let dark = a.iter().any(|x| x == "--dark");
-    let e = num("--scale").unwrap_or(1.);
+    let e = num("--scale").unwrap_or(1.) * settings::ui_scale();
     // Off by default, so screenshots and click coordinates stay the same.
     support::show_at_start(a.iter().any(|x| x == "--donation-banner"));
+    ui::offer::show_at_start(a.iter().any(|x| x == "--ribbon-offer"));
     if launcher {
         use window::Screen;
         let t = std::time::Instant::now();
@@ -714,7 +732,7 @@ fn screenshot(a: &[String]) -> Result<(), String> {
                 asked = a.handle_event(ev).or(asked);
             }
             // What a dialog asks of the window: a file, or where to leave one.
-            asked = asked.or_else(|| a.show_command().filter(|o| !matches!(o, ui::WindowCommand::Fullscreen(_))));
+            asked = asked.or_else(|| a.show_command().filter(|o| !matches!(o, ui::WindowCommand::Fullscreen(_) | ui::WindowCommand::WindowShow)));
             // Waits for background work (e.g. reading mail merge data) between steps.
             while a.is_loading() {
                 let Ok(x) = rx.recv() else { break };
@@ -849,11 +867,16 @@ pub fn main() {
     let start = std::time::Instant::now();
     platform::at_start();
     let mut own = std::env::args_os().skip(1);
-    if own.next().is_some_and(|s| s == player::OPTION) {
-        player::main(&own.collect::<Vec<_>>());
+    match own.next() {
+        Some(s) if s == player::OPTION => player::main(&own.collect::<Vec<_>>()),
+        Some(s) if s == speaker::OPTION => speaker::main(),
+        Some(s) if s == movie::OPTION => movie::main(&own.collect::<Vec<_>>()),
+        _ => {}
     }
     let _ = presentation::TRANSLATE.set(lang::tr);
     sheet_view::equations::paint_for_others();
+    let _ = document::alt_chunk::RTF.set(|b| binary::rtf::to_docx(b).ok().map(|c| c.bytes));
+    sheet_view::cameras::paint_for_others();
     regional::apply();
     let mut a = std::env::args_os();
     let program = a.next().map(|s| platform::program_name(&s)).unwrap_or_default();

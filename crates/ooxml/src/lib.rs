@@ -1,4 +1,6 @@
 //! Common base: OOXML ZIP package, relationships, XML, theme, number formats and charts.
+mod allowance;
+pub use allowance::Allowance;
 pub mod fast_hash;
 pub mod key;
 pub mod light_sort;
@@ -11,7 +13,9 @@ pub mod tree;
 pub mod parts;
 pub mod format;
 pub mod format_local;
+pub mod cell_pictures;
 pub mod chart;
+pub mod shade;
 pub mod shapes;
 pub mod smartart;
 pub mod stand_in;
@@ -21,16 +25,20 @@ pub mod header_pictures;
 pub mod form_controls;
 pub mod sheet_objects;
 pub mod signature_line;
+pub mod outside;
+pub mod vml;
 pub mod widths;
 pub mod shared_parts;
 pub mod picture;
 pub mod properties;
+pub mod protection;
 pub mod regional;
 pub mod word_art;
 pub mod word_fields;
 pub mod bibliography;
 pub mod condition;
 pub mod connector;
+pub mod contour;
 pub mod custom;
 pub mod dash;
 pub mod decorative;
@@ -41,19 +49,24 @@ pub use pack::{Packed, Packer};
 pub use ::xml;
 pub use xml::Error;
 pub mod text_changes;
+pub mod letter_fx;
 pub mod text_edit;
 mod text_language;
+pub mod remarks;
+pub mod when;
 mod words;
 pub mod diagram;
 pub mod dos;
 pub mod drawing_scale;
 pub mod embedded;
+pub mod font_features;
 pub mod font_table;
 pub mod groups;
 pub mod link;
 pub mod math_run;
 pub mod private;
 pub mod recent;
+pub mod ruby;
 pub mod untyped;
 pub use text_language::{in_text_language, set_text_language, text_language};
 pub use words::{body_levels, numbered, set_words, title_line, word};
@@ -79,7 +92,7 @@ pub fn without_needless_prefix(name: &str) -> Option<&str> {
 }
 
 const MAX_PART: u64 = 512 << 20;
-const MAX_TOTAL: u64 = 1 << 30;
+pub const MAX_TOTAL: u64 = 1 << 30;
 /// Cells of all the sheets of a workbook, those of equal rows too: 45 whole columns. They take 16
 /// bytes each, whatever the file takes. Whoever makes cells stops here, so that what is open can
 /// always be saved and opened again. Fewer in debug builds and in the fuzzer, where they take minutes.
@@ -94,6 +107,8 @@ struct Limited<'a, R> {
     remaining: u64,
     /// What is left for the whole file.
     total: &'a mut u64,
+    /// And for other files too, with the last byte read.
+    shared: Option<(&'a Allowance, u8)>,
 }
 impl<R: Read> Read for Limited<'_, R> {
     fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
@@ -105,6 +120,11 @@ impl<R: Read> Read for Limited<'_, R> {
             .checked_sub(n as u64)
             .ok_or_else(|| std::io::Error::other(TOO_LARGE_MARK))?;
         *self.total = self.total.checked_sub(n as u64).ok_or_else(|| std::io::Error::other(TOO_LARGE_MARK))?;
+        if let Some((a, last)) = &mut self.shared {
+            if !a.take_marks(n as u64, allowance::marks(&b[..n], last)) {
+                return Err(std::io::Error::other(TOO_LARGE_MARK));
+            }
+        }
         Ok(n)
     }
 }
@@ -251,6 +271,9 @@ pub struct Package {
     last_rels: Option<(String, Option<Arc<Vec<u8>>>, Relationships)>,
     /// A part read with `xml` closes more than it opens: what follows has not been read.
     pub cut: bool,
+    /// See [`outside`].
+    linked: outside::Linked,
+    allowance: Option<Arc<Allowance>>,
 }
 
 impl Package {
@@ -293,12 +316,14 @@ impl Package {
         q.max_rows = self.max_rows;
         q.path.clone_from(&self.path);
         q.author.clone_from(&self.author);
+        q.linked.clone_from(&self.linked);
+        q.allowance.clone_from(&self.allowance);
         q.refresh();
         Some(q)
     }
     /// New document, made only of in-memory parts.
     pub fn new(parts: &[(&str, &str)]) -> Package {
-        let mut q = Package { zip: None, file: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false };
+        let mut q = Package { zip: None, file: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false, linked: Default::default(), allowance: None };
         parts.iter().for_each(|(n, b)| q.set(n, b.as_bytes().to_vec()));
         q
     }
@@ -335,7 +360,7 @@ impl Package {
         }
         total = total.saturating_add(rows).min(MAX_TOTAL);
         // Each part may be read once, or a few times more: many sheets pointing at the same part do not get through.
-        Ok(Package { zip: Some(zip), file: None, index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false })
+        Ok(Package { zip: Some(zip), file: None, index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false, linked: Default::default(), allowance: None })
     }
 
     pub fn exists(&self, n: &str) -> bool {
@@ -354,6 +379,13 @@ impl Package {
             r.note(&k, b.len());
         }
         self.changes.insert(k, (n.trim_start_matches('/').into(), Some(b)));
+    }
+    /// Bytes of all its parts, as they are counted when it is opened: more than `MAX_TOTAL` is not.
+    pub fn weight(&mut self) -> u64 {
+        let made: u64 = self.changes.values().filter_map(|c| c.1.as_ref()).map(|b| b.len() as u64).sum();
+        let old: Vec<usize> = self.index.iter().filter(|(n, _)| !self.changes.contains_key(*n)).map(|x| *x.1).collect();
+        let Some(z) = &mut self.zip else { return made };
+        old.into_iter().filter_map(|i| z.by_index_raw(i).ok().map(|e| believed(e.size(), e.compressed_size()))).fold(made, u64::saturating_add)
     }
     pub fn delete(&mut self, n: &str) {
         self.changes.insert(normal(n), (n.into(), None));
@@ -453,15 +485,16 @@ impl Package {
             .index
             .get(&normal(n))
             .ok_or_else(|| Error::Corrupt(format!("falta {n}")))?;
+        let shared = self.allowance.as_deref().map(|a| (a, 0));
         let zip = self.zip.as_mut().ok_or_else(|| Error::Corrupt(format!("falta {n}")))?;
         let e = zip.by_index(i).map_err(|e| Error::Corrupt(e.to_string()))?;
         if self.max_rows > self.max_part && has_rows(&normal(n)) {
-            return f(&mut Limited { r: e, remaining: self.max_rows, total: &mut self.max_rows.clone() });
+            return f(&mut Limited { r: e, remaining: self.max_rows, total: &mut self.max_rows.clone(), shared });
         }
         if believed(e.size(), e.compressed_size()) > self.max_part {
             return Err(Error::Large);
         }
-        f(&mut Limited { r: e, remaining: self.max_part, total: &mut self.remaining })
+        f(&mut Limited { r: e, remaining: self.max_part, total: &mut self.remaining, shared })
     }
     /// The same for a part with rows, which `f` goes over without keeping its text: how long it is has no
     /// limit of its own, but the one that all of them have for what is not cells.
@@ -479,7 +512,7 @@ impl Package {
     /// All its rows have been read, here or in another package with the same file: from now on a part
     /// with rows may be read whole, up to these bytes.
     pub fn rows_known(&mut self, bytes: u64) {
-        self.max_rows = bytes;
+        self.max_rows = self.max_rows.max(bytes);
     }
 
     /// Checksum and size of a part, without decompressing it: to tell whether two are the same.
@@ -515,6 +548,16 @@ impl Package {
         })
     }
 
+    /// A part as it is in the file, whatever it has been changed to.
+    pub fn original(&mut self, n: &str) -> Result<Vec<u8>, Error> {
+        let k = normal(n);
+        let changed = self.changes.remove(&k);
+        let b = self.part(n);
+        if let Some(c) = changed {
+            self.changes.insert(k, c);
+        }
+        b
+    }
     /// What it has been changed to, if it has.
     pub fn changed(&self, n: &str) -> Option<Arc<Vec<u8>>> {
         self.changes.get(&normal(n))?.1.clone()
@@ -695,7 +738,6 @@ pub fn local_utc_offset(s: i64) -> i64 {
     days * 86400 + t.tm_hour as i64 * 3600 + t.tm_min as i64 * 60 + t.tm_sec as i64 - s
 }
 /// Days since 1970-01-01 for a date (month 1 to 12). Howard Hinnant's algorithm.
-#[cfg_attr(not(any(windows, test)), allow(dead_code))]
 fn days_since_1970(a: i64, m: i64, d: i64) -> i64 {
     let a = a - i64::from(m <= 2);
     let era = a.div_euclid(400);

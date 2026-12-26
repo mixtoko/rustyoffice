@@ -28,12 +28,18 @@ pub struct Overlay {
     pub dragged: Option<(bool, u32, u32)>,
     /// Arrows by sheet.
     pub arrows: Vec<(usize, Arrow)>,
+    /// Those of the sheet in view, if it is seen by pages, and whether it has changed since.
+    pub(super) pages: Option<Arc<page_view::Pages>>,
+    pub(super) stale: bool,
+    /// The name of the file, for the headers and footers.
+    pub file: String,
 }
 impl Overlay {
     /// The sheet has changed or is another one.
     pub fn invalidate(&mut self) {
         self.layout = None;
         self.dragged = None;
+        self.stale = true;
     }
 }
 
@@ -50,6 +56,9 @@ impl SheetView {
         }
     }
     pub fn show_breaks(&mut self, on: bool) {
+        if on {
+            self.set_paged(false);
+        }
         self.overlay.breaks = on;
         self.overlay.invalidate();
     }
@@ -88,7 +97,7 @@ impl SheetView {
                     if !hit {
                         continue;
                     }
-                    let b = self.bbox(if rows { Range { f0: i, c0: 0, f1: i, c1: 0 } } else { Range { f0: 0, c0: i, f1: 0, c1: i } });
+                    let b = self.bbox_in(if rows { Range { f0: i, c0: 0, f1: i, c1: 0 } } else { Range { f0: 0, c0: i, f1: 0, c1: i } }, self.pane_at(x, y));
                     if (if rows { b[1] - y } else { b[0] - x }).abs() <= 4. {
                         return Some((rows, i));
                     }
@@ -103,7 +112,7 @@ impl SheetView {
         let to = (|| {
             let (f, c) = self.place(x, y)?;
             let i = if rows { f? } else { c? };
-            let b = self.bbox(if rows { Range { f0: i, c0: 0, f1: i, c1: 0 } } else { Range { f0: 0, c0: i, f1: 0, c1: i } });
+            let b = self.bbox_in(if rows { Range { f0: i, c0: 0, f1: i, c1: 0 } } else { Range { f0: 0, c0: i, f1: 0, c1: i } }, self.pane_at(x, y));
             Some(i + if rows { y > b[1] + b[3] / 2. } else { x > b[0] + b[2] / 2. } as u32)
         })();
         self.overlay.dragged = Some((rows, from, to.unwrap_or(0)));

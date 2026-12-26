@@ -5,6 +5,7 @@
 //! Tab positions count from the page margin, as in Word.
 use ooxml::light_sort::LightSort as _;
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 pub use super::deletions::DeletedBreak;
 pub use super::kept::Kept;
 pub use super::typography::{DropCap, LineNumbering};
@@ -52,6 +53,12 @@ pub struct PropC {
     pub font: Option<String>,
     pub font_east_asia: Option<String>,
     pub font_complex: Option<String>,
+    /// What the font is asked for, as `ooxml::font_features`: with a `!` before it, and nothing else.
+    pub features: Option<String>,
+    /// How little is seen through them, in per cent.
+    pub opacity: Option<u8>,
+    /// Degrees they are turned, anticlockwise, and whether they are fitted to the line.
+    pub turn: Option<(u16, bool)>,
     pub size: Option<f32>,
     pub bold: Option<bool>,
     pub italic: Option<bool>,
@@ -67,6 +74,8 @@ pub struct PropC {
     pub raise: Option<f32>,
     /// `RRGGBB` or `auto`.
     pub color: Option<String>,
+    /// What it is of the theme, if it is one of its colours (`ooxml::theme::picked`). Goes with `color`.
+    pub color_theme: Option<u8>,
     /// Background colour of the text (highlight).
     pub highlight: Option<String>,
     pub small_caps: Option<bool>,
@@ -97,13 +106,22 @@ impl PropC {
     /// Overlays what `o` defines.
     pub fn over(&mut self, o: &PropC) {
         self.kept.over(super::kept::LETTERS, &o.kept, || super::odt_write::letter_attrs(o));
+        if self.features.is_some() || o.features.is_some() {
+            super::letter_features::over(&mut self.features, o.font.is_some(), &o.features);
+        }
+        if o.color.is_some() {
+            self.color_theme = o.color_theme;
+        }
         macro_rules! m { ($($c:ident),*) => { $( if o.$c.is_some() { self.$c = o.$c.clone(); } )* } }
-        m!(font, font_east_asia, font_complex, size, bold, italic, underline, underline_color, overline, overline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, kern, scale, lang, shape_outline, shadow, size_complex, bold_complex, italic_complex, lang_complex, relief, emphasis, border);
+        m!(font, font_east_asia, font_complex, size, bold, italic, underline, underline_color, overline, overline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, kern, scale, lang, shape_outline, shadow, size_complex, bold_complex, italic_complex, lang_complex, relief, emphasis, border, opacity, turn);
     }
     /// Takes from `o` what neither this nor any of `said` defines.
     pub fn under(&mut self, o: &PropC, said: &[&PropC]) {
+        if self.color.is_none() && said.iter().all(|s| s.color.is_none()) {
+            self.color_theme = o.color_theme;
+        }
         macro_rules! m { ($($c:ident),*) => { $( if self.$c.is_none() && said.iter().all(|s| s.$c.is_none()) { self.$c = o.$c.clone(); } )* } }
-        m!(font, font_east_asia, font_complex, size, bold, italic, underline, underline_color, overline, overline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, kern, scale, lang, shape_outline, shadow, size_complex, bold_complex, italic_complex, lang_complex, relief, emphasis, border);
+        m!(font, font_east_asia, font_complex, features, size, bold, italic, underline, underline_color, overline, overline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, kern, scale, lang, shape_outline, shadow, size_complex, bold_complex, italic_complex, lang_complex, relief, emphasis, border, opacity, turn);
     }
     pub fn empty(&self) -> bool {
         *self == PropC::default()
@@ -116,6 +134,12 @@ pub enum Align {
     Center,
     Right,
     Just,
+    /// The last line too.
+    JustAll,
+    /// The same as `Just`, as Word has it for Thai.
+    JustThai,
+    /// The last line in the centre.
+    JustCenter,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum LineRule {
@@ -185,6 +209,8 @@ pub struct PropP {
     pub contextual: Option<bool>,
     pub page_break_before: Option<bool>,
     pub background: Option<String>,
+    /// The gradient whose mean is `background`: they go together.
+    pub gradient: Option<Arc<ooxml::shade::Gradient>>,
     pub borders: Option<Borders>,
     /// Between paragraphs with the same borders.
     pub between: Option<Option<Border>>,
@@ -198,6 +224,10 @@ pub struct PropP {
     pub frame: Option<Box<super::frames::Frame>>,
     pub hyphenate: Option<bool>,
     pub line_numbers: Option<bool>,
+    /// Whether its lines follow the grid of the page.
+    pub grid: Option<bool>,
+    /// Least, wanted and greatest space between the words of a justified line, in per cent; zero, not said.
+    pub word_spaces: Option<[u16; 3]>,
     /// What an ODT says and is not in the others, and the same of its hyphenation and its drop cap.
     pub kept: Kept,
     pub breaks: Kept,
@@ -211,13 +241,24 @@ impl PropP {
         if o.drop_cap.is_some() {
             self.cap.clone_from(&o.cap);
         }
+        if o.background.is_some() {
+            self.gradient.clone_from(&o.gradient);
+        }
+        if let Some(v) = o.word_spaces {
+            let mut now = self.word_spaces.unwrap_or_default();
+            now.iter_mut().zip(v).filter(|x| x.1 > 0).for_each(|x| *x.0 = x.1);
+            self.word_spaces = Some(now);
+        }
         macro_rules! m { ($($c:ident),*) => { $( if o.$c.is_some() { self.$c = o.$c.clone(); } )* } }
-        m!(align, left, right, first_line, before, after, line_spacing, tabs, keep_next, keep_lines, widow_control, contextual, page_break_before, background, borders, between, box_shadow, outline, rtl, drop_cap, hyphenate, line_numbers);
+        m!(align, left, right, first_line, before, after, line_spacing, tabs, keep_next, keep_lines, widow_control, contextual, grid, page_break_before, background, borders, between, box_shadow, outline, rtl, drop_cap, hyphenate, line_numbers);
     }
     /// Takes from `o` what neither this nor any of `said` defines.
     pub fn under(&mut self, o: &PropP, said: &[&PropP]) {
+        if self.background.is_none() && said.iter().all(|s| s.background.is_none()) {
+            self.gradient.clone_from(&o.gradient);
+        }
         macro_rules! m { ($($c:ident),*) => { $( if self.$c.is_none() && said.iter().all(|s| s.$c.is_none()) { self.$c = o.$c.clone(); } )* } }
-        m!(align, left, right, first_line, before, after, line_spacing, tabs, keep_next, keep_lines, widow_control, contextual, page_break_before, background, borders, between, box_shadow, outline, rtl, drop_cap, hyphenate, line_numbers);
+        m!(align, left, right, first_line, before, after, line_spacing, tabs, keep_next, keep_lines, widow_control, contextual, grid, page_break_before, background, borders, between, box_shadow, outline, rtl, drop_cap, hyphenate, line_numbers, word_spaces);
     }
 }
 
@@ -405,6 +446,37 @@ pub enum RelH {
     Margin,
     Column,
     Character,
+    /// The room of the left margin and that of the right one.
+    StartMargin,
+    EndMargin,
+    /// The left margin of the odd pages and the right one of the even ones, and the other way round.
+    Inside,
+    Outside,
+}
+impl RelH {
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Page => "page",
+            Self::Margin => "margin",
+            Self::Column => "column",
+            Self::Character => "character",
+            Self::StartMargin => "leftMargin",
+            Self::EndMargin => "rightMargin",
+            Self::Inside => "insideMargin",
+            Self::Outside => "outsideMargin",
+        }
+    }
+    pub fn vml(self) -> &'static str {
+        match self {
+            Self::Page => "page",
+            Self::Margin => "margin",
+            Self::Column | Self::Character => "text",
+            Self::StartMargin => "left-margin-area",
+            Self::EndMargin => "right-margin-area",
+            Self::Inside => "inner-margin-area",
+            Self::Outside => "outer-margin-area",
+        }
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum RelV {
@@ -412,6 +484,29 @@ pub enum RelV {
     Margin,
     Paragraph,
     Line,
+    TopMargin,
+    BottomMargin,
+}
+impl RelV {
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Page => "page",
+            Self::Margin => "margin",
+            Self::Paragraph => "paragraph",
+            Self::Line => "line",
+            Self::TopMargin => "topMargin",
+            Self::BottomMargin => "bottomMargin",
+        }
+    }
+    pub fn vml(self) -> &'static str {
+        match self {
+            Self::Page => "page",
+            Self::Margin => "margin",
+            Self::Paragraph | Self::Line => "text",
+            Self::TopMargin => "top-margin-area",
+            Self::BottomMargin => "bottom-margin-area",
+        }
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum HAlign {
@@ -447,6 +542,48 @@ pub struct Anchor {
     pub margin: [f32; 4],
     /// The higher, the closer: Word's `relativeHeight`, LibreOffice's `draw:z-index`.
     pub depth: Option<u32>,
+    /// For `Square`: the text goes round this and not round the box. That of a whole box, for a shape
+    /// or a picture that is not one, is still to be found.
+    pub contour: Option<Arc<ooxml::contour::Contour>>,
+}
+impl Anchor {
+    /// The same place from the edge of the paper, if it is in one of its margins, for the formats that
+    /// do not have them: that of an odd page.
+    pub(super) fn on_paper(mut self, p: &Page, (w, h): (f32, f32)) -> Anchor {
+        let left = (0., p.margin[3] + p.gutter);
+        let right = (p.width - p.margin[1], p.margin[1]);
+        let across = match self.rel_h {
+            RelH::StartMargin | RelH::Inside => Some(left),
+            RelH::EndMargin | RelH::Outside => Some(right),
+            _ => None,
+        };
+        if let Some((from, room)) = across {
+            self.x = from
+                + match self.h_align.take() {
+                    None => self.x,
+                    Some(HAlign::Left) => 0.,
+                    Some(HAlign::Center) => (room - w) / 2.,
+                    Some(HAlign::Right) => room - w,
+                };
+            self.rel_h = RelH::Page;
+        }
+        let down = match self.rel_v {
+            RelV::TopMargin => Some((0., p.margin[0])),
+            RelV::BottomMargin => Some((p.height - p.margin[2], p.margin[2])),
+            _ => None,
+        };
+        if let Some((from, room)) = down {
+            self.y = from
+                + match self.v_align.take() {
+                    None => self.y,
+                    Some(VAlign::Top) => 0.,
+                    Some(VAlign::Center) => (room - h) / 2.,
+                    Some(VAlign::Bottom) => room - h,
+                };
+            self.rel_v = RelV::Page;
+        }
+        self
+    }
 }
 /// Word's `wrapText`, LibreOffice's `style:wrap` `parallel`, `left`, `right` and `dynamic`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -628,6 +765,9 @@ pub enum Ins {
     /// A form field, whose content goes until `FormEnd`.
     FormStart(Box<Form>),
     FormEnd,
+    /// The text that goes until `RubyEnd` has a phonetic guide: `ruby::under` makes them.
+    RubyStart(Box<super::ruby::Ruby>),
+    RubyEnd,
     BookmarkStart(String),
     BookmarkEnd(String),
     Note {
@@ -832,6 +972,8 @@ pub struct Table {
     pub space: [f32; 2],
     /// Between its cells, which ODF's do not have.
     pub cell_spacing: Option<f32>,
+    /// What is typed in its cells is taken for a number if it is one.
+    pub numbers: bool,
     /// With text around it.
     pub float: Option<super::floating_tables::Float>,
     /// The first column on the right (`w:bidiVisual`, ODF `style:writing-mode="rl-tb"`).
@@ -913,6 +1055,8 @@ pub struct Page {
     pub column_gap: f32,
     /// A line between the columns.
     pub col_separator: bool,
+    /// The height of its grid of lines (`w:docGrid`, `style:layout-grid-mode`); 0, without it.
+    pub grid: f32,
     /// Its columns go from right to left (`w:bidi`, `style:writing-mode="rl-tb"`).
     pub rtl: bool,
     pub background: Option<String>,
@@ -927,6 +1071,8 @@ pub struct Page {
     /// Its first page was of another style: `layout` is that of the ones that follow.
     pub first: Option<std::sync::Arc<super::page_layout::First>>,
 }
+/// How high a grid may be.
+pub const GRID: std::ops::RangeInclusive<f32> = 1. ..=1584.;
 impl Page {
     /// The width of the text, without its margins.
     pub fn text_width(&self) -> f32 {
@@ -952,6 +1098,7 @@ impl Default for Page {
             columns: 1,
             column_gap: 36.,
             col_separator: false,
+            grid: 0.,
             rtl: false,
             background: None,
             page_num_format: None,
@@ -990,6 +1137,10 @@ pub struct Doc {
     pub default_rp: PropC,
     pub lists: Vec<List>,
     pub sections: Vec<Section>,
+    /// The colours of the theme, in the order of `ooxml::theme::COLOR_NAMES`.
+    pub theme: Option<[u32; 12]>,
+    /// What the shapes drawn from now on look like.
+    pub new_shapes: Option<crate::slides::NewShapes>,
     pub comments: Vec<Comment>,
     /// Name (with extension) and contents.
     pub media: Vec<(String, Vec<u8>)>,
@@ -999,6 +1150,8 @@ pub struct Doc {
     pub core: Vec<(&'static str, String)>,
     /// The margins of the even pages are those of the odd ones in a mirror.
     pub mirrored: bool,
+    /// What some line is glued to.
+    pub glued: super::joints::Glued,
     /// Changes are being recorded.
     pub recording: bool,
     pub default_tab: Option<f32>,
@@ -1009,6 +1162,8 @@ pub struct Doc {
     pub add_spacing: bool,
     /// Justified lines that end in a line break are not stretched.
     pub no_expand_break: bool,
+    /// The lines of the tables follow the grid of the page too.
+    pub grid_in_tables: bool,
     /// The endnotes start a page of their own (LibreOffice's `ContinuousEndnotes` off).
     pub endnotes_apart: bool,
     /// Room for the line above the footnotes, with its spaces.
@@ -1031,8 +1186,8 @@ pub struct Doc {
     /// The user fields, and the properties the document makes up.
     pub variables: Vec<ooxml::custom::Variable>,
     pub properties: Vec<ooxml::custom::Property>,
-    /// Only its form fields can be changed.
-    pub forms_only: bool,
+    /// What may be done to it, and its password.
+    pub protection: Option<ooxml::protection::Protection>,
     /// Of the footnotes and of the endnotes.
     pub note_numbers: [NoteNumbers; 2],
     /// Bibliographic sources, and whether they are cited by number.
@@ -1138,6 +1293,9 @@ impl Doc {
                 _ => {}
             }, &alone);
         };
+        // A reference to a note that is not there has nothing to point at.
+        let notes = super::references::pointed_notes(self);
+        let mut stray = false;
         // The number of a chapter is only in the caption it goes with.
         let mut declared = Default::default();
         for s in &mut self.sections {
@@ -1146,6 +1304,14 @@ impl Doc {
                 each_block(b, true, &mut |b, _| {
                     if let Block::P(p) = b {
                         super::references::settle_chapters(&mut p.ins, &mut declared);
+                        for i in &mut p.ins {
+                            if let Ins::Field { field: Field::NoteRef(n), text, pc } = i {
+                                if !notes.contains_key(n) {
+                                    *i = Ins::Text { t: std::mem::take(text), style: None, pc: pc.clone() };
+                                    stray = true;
+                                }
+                            }
+                        }
                     }
                 }, &alone);
             }
@@ -1158,11 +1324,41 @@ impl Doc {
                 }
             }
         }
+        use ooxml::protection::Allows;
+        match self.protection.as_ref().map(|p| (p.allows, p.has_password())) {
+            Some((Allows::Comments | Allows::Tracked, _)) => self.warn("En ODT el documento no queda protegido: con otros programas cualquiera puede cambiarlo."),
+            Some((_, true)) => self.warn("En ODT la protección del documento va sin su contraseña: con otros programas cualquiera puede quitarla."),
+            _ => {}
+        }
+        if stray {
+            self.warn("Las referencias a notas que no existen se guardan en ODT como texto.");
+        }
         if unknown {
             self.warn("Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.");
         }
         if lost {
             self.warn("Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.");
+        }
+    }
+    /// The letters of each text and paragraph mark, after the styles they have: of the paragraph and of the text.
+    pub fn each_letters(&mut self, f: &mut dyn FnMut(Option<&str>, Option<&str>, &mut PropC)) {
+        for s in &mut self.sections {
+            let stories = [&mut s.page.header, &mut s.page.footer].into_iter().flat_map(|h| [&mut h.normal, &mut h.first_line, &mut h.even_pages]).flatten();
+            for b in std::iter::once(&mut s.blocks).chain(stories) {
+                each_block(b, true, &mut |b, _| {
+                    let Block::P(p) = b else { return };
+                    let of = p.style.as_deref();
+                    f(of, None, &mut p.pc);
+                    for i in &mut p.ins {
+                        match i {
+                            Ins::Text { style, pc, .. } => f(of, style.as_deref(), pc),
+                            Ins::Tab { pc } | Ins::Field { pc, .. } | Ins::Note { pc, .. } => f(of, None, pc),
+                            Ins::RubyStart(r) => f(of, r.style.as_deref(), &mut r.pc),
+                            _ => {}
+                        }
+                    }
+                }, &|_| false);
+            }
         }
     }
     pub fn warn(&mut self, s: &str) {
@@ -1279,7 +1475,7 @@ fn deleted_breaks(b: &[Block]) -> usize {
         .sum()
 }
 /// Every block, also those inside others. `free` is false for what is `alone` in its cell.
-fn each_block(b: &mut [Block], free: bool, f: &mut dyn FnMut(&mut Block, bool), alone: &dyn Fn(&Cell) -> bool) {
+pub(super) fn each_block(b: &mut [Block], free: bool, f: &mut dyn FnMut(&mut Block, bool), alone: &dyn Fn(&Cell) -> bool) {
     for x in b {
         f(x, free);
         match x {
@@ -1358,10 +1554,12 @@ pub fn pt(v: f32) -> String {
 /// By it LibreOffice measures the indents of a paragraph with borders to its text, as Word, and not to
 /// the border, as ODF does and we write them.
 pub const TO_THE_TEXT: &str = "InvertBorderSpacing";
+/// Whether the grid of the page is that of its tables too (`Doc::grid_in_tables`).
+pub const GRID_IN_TABLES: &str = "AdjustTableLineHeightsToGridHeight";
 /// Settings of an ODT that change how it is laid out, with what LibreOffice gives them in a text
 /// from Word and in one of its own.
 #[rustfmt::skip]
-pub const RULES: [(&str, bool, bool); 49] = [
+pub const RULES: [(&str, bool, bool); 48] = [
     ("PropLineSpacingShrinksFirstLine", true, true),
     ("AddParaSpacingToTableCells", true, true),
     ("AddParaLineSpacingToTableCells", true, true),
@@ -1407,7 +1605,6 @@ pub const RULES: [(&str, bool, bool); 49] = [
     ("IgnoreFirstLineIndentInNumbering", false, false),
     ("OutlineLevelYieldsNumbering", false, false),
     ("UseOldNumbering", false, false),
-    ("AdjustTableLineHeightsToGridHeight", false, true),
     ("DoNotCaptureDrawObjsOnPage", false, false),
     ("SmallCapsPercentage66", false, false),
     ("DoNotResetParaAttrsForNumFont", false, false),

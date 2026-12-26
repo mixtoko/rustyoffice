@@ -1,5 +1,6 @@
 //! Compact model of an Excel workbook, read-only.
 pub mod accessibility;
+mod apart;
 pub mod parse;
 use ooxml::light_sort::LightSort as _;
 pub use ooxml::key;
@@ -16,6 +17,7 @@ mod controls_move;
 mod embedded_edit;
 pub mod signature_line;
 pub mod catalog;
+pub mod r1c1;
 mod help;
 pub mod wizard;
 pub mod autoinput;
@@ -29,6 +31,7 @@ mod sheet_span;
 pub mod shape_copy;
 pub mod equations;
 mod sheet_import;
+mod sheet_shell;
 pub mod sheet_extras;
 pub mod conditional;
 pub mod rules;
@@ -40,10 +43,15 @@ mod chart_names;
 mod chart_place;
 pub use chart_place::ChartAt;
 pub mod edit_chart;
+pub mod chart_advice;
 pub mod rich;
 pub mod records;
 pub mod calculation;
 pub mod books;
+pub mod brought;
+pub mod brought_edit;
+#[cfg(test)]
+mod brought_tests;
 #[cfg(test)]
 mod modern_charts_tests;
 #[cfg(test)]
@@ -53,6 +61,7 @@ mod sheet_group_tests;
 pub use rich::Run;
 pub mod joints;
 pub mod notes;
+pub mod threads;
 pub mod links;
 pub mod paste;
 pub mod tabs;
@@ -71,14 +80,18 @@ pub mod merging;
 pub mod goal;
 mod painted;
 mod pivot_edit;
+mod pivot_kept;
 mod pivot_details;
 mod pivot_layout;
+mod pivot_points;
 mod pivot_styles;
 mod places;
 mod plain;
 pub use pivot_edit::Target;
 mod in_place;
+mod bulk;
 mod later;
+mod marks;
 mod order_rows;
 mod along;
 #[cfg(test)]
@@ -95,6 +108,8 @@ mod formula_steps;
 pub mod functions;
 mod reader;
 mod row;
+mod shared;
+use shared::Shared;
 pub(crate) use row::Row;
 pub mod arrays;
 mod arrays_edit;
@@ -123,6 +138,7 @@ mod locale_more_tests;
 mod stylize;
 mod structure;
 pub mod filter;
+pub mod filter_dates;
 pub mod filter_more;
 pub mod standard_filter;
 pub mod shape_text;
@@ -142,21 +158,30 @@ pub mod autoformat;
 pub mod table_styles;
 pub mod tables;
 mod tables_edit;
+pub mod theme_edit;
 mod tables_ods;
 mod tables_rows;
 pub mod pivot_charts;
 pub mod slicers;
 mod slicers_edit;
 mod own_styles;
+pub mod pivot_look;
 pub mod slicer_styles;
 pub mod timelines;
 pub use tables_edit::Settings as TableSettings;
 pub use tables_ods::{for_ods, for_ods_and};
 pub use slicers_edit::Of;
 pub mod trace;
+pub mod views;
+mod rest;
 pub mod areas;
 pub mod blank;
+pub mod cameras;
 pub mod cells;
+pub mod allowed_ranges;
+pub mod cell_pictures;
+mod cell_pictures_put;
+mod checkboxes;
 pub mod chunks;
 pub use stylize::{Restyle, BorderSide};
 pub use stylize::cell_styles;
@@ -318,6 +343,11 @@ impl Axis {
         let v = self.list().flat_map(|(x, y, t)| [(x, y.min(a), t), (x.max(b + 1), y, t)]).filter(|t| t.0 < t.1).collect();
         *self = Axis::new(self.default, v);
     }
+    /// A number that says whether its sizes are the same.
+    pub fn stamp(&self) -> u64 {
+        let one = |k: u64, x: u64| (k ^ x).wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_left(29);
+        self.runs.iter().fold(self.default.to_bits(), |k, t| one(one(k, (t.0 as u64) << 32 | t.1 as u64), t.2.to_bits() as u64))
+    }
     pub fn pos(&self, i: u32) -> f64 {
         let k = self.runs.partition_point(|t| t.0 <= i);
         match k.checked_sub(1).map(|k| self.runs[k]) {
@@ -454,8 +484,24 @@ pub struct Picture {
     pub flip: (bool, bool),
     pub turn: f32,
     pub link: Option<Arc<ObjectLink>>,
+    /// The cells it shows, if it is a live picture of some.
+    pub camera: Option<Arc<cameras::Camera>>,
+    /// Its background and its border, as those of a rectangle, if it has any.
+    pub frame: Option<Arc<shapes::Shape>>,
 }
 impl Picture {
+    /// What is painted before it, and what is painted after.
+    pub fn behind(&self) -> Option<shapes::Shape> {
+        let s = self.frame.as_ref().filter(|s| s.fill.is_some())?;
+        Some(shapes::Shape { border: None, ..self.stands(s) })
+    }
+    pub fn around(&self) -> Option<shapes::Shape> {
+        let s = self.frame.as_ref().filter(|s| s.border.is_some())?;
+        Some(shapes::Shape { fill: None, ..self.stands(s) })
+    }
+    fn stands(&self, s: &shapes::Shape) -> shapes::Shape {
+        shapes::Shape { flip: self.flip, rotation: self.turn, ..s.clone() }
+    }
     pub fn new(data: Arc<Vec<u8>>) -> Picture {
         Picture { data, ..Picture::default() }
     }
@@ -531,9 +577,11 @@ pub struct Sheet {
     pub name: String,
     pub hidden: bool,
     pub loaded: bool,
-    pub(crate) rows: Vec<Row>,
-    pub(crate) cells: Vec<Cell>,
-    pub(crate) texts: String,
+    pub(crate) rows: Shared<Vec<Row>>,
+    pub(crate) cells: Shared<Vec<Cell>>,
+    pub(crate) texts: Shared<String>,
+    /// What is around its rows in the part it was read from, if they are many.
+    pub(crate) shell: Option<Arc<later::Shell>>,
     /// Formulas that cannot be computed: they show their text.
     pub(crate) no_value: std::collections::BTreeSet<(u32, u32)>,
     /// Formulas that fill several cells at once.
@@ -541,7 +589,7 @@ pub struct Sheet {
     /// Multiple operations.
     pub data_tables: Vec<data_table::DataTable>,
     pub scenarios: Vec<scenarios::Scenario>,
-    pub(crate) formulas: Vec<(u32, u16, Formula)>,
+    pub(crate) formulas: Shared<Vec<(u32, u16, Formula)>>,
     pub(crate) bases: std::collections::HashMap<u32, (u32, u16, Box<str>)>,
     pub(crate) col_styles: Vec<(u32, u32, u16)>,
     pub height: Axis,
@@ -560,14 +608,20 @@ pub struct Sheet {
     pub links: Vec<Link>,
     /// Comments by cell, in order.
     pub comments: std::collections::BTreeMap<(u32, u32), String>,
+    /// Those with answers; what they say is in `comments` too.
+    pub threads: std::collections::BTreeMap<(u32, u32), Arc<threads::Thread>>,
     /// Notes that are always visible, not only on hover.
     pub visible_notes: std::collections::BTreeSet<(u32, u32)>,
     pub objects: Vec<Object>,
+    /// Some live picture is written as Excel does: see `cameras`.
+    pub(crate) old_cameras: bool,
     pub tables: Vec<Table>,
     /// Frozen rows and columns.
     pub frozen: (u32, u32),
     /// Split window: height of the top panes and width of the left ones, in sheet pixels.
     pub division: (f32, f32),
+    pub panes: split::Panes,
+    /// The first cell in view: that of the top left pane, if the window is split.
     pub origin: (u32, u32),
     /// The cell that was active when it was saved, if the file says it.
     pub cursor: Option<(u32, u32)>,
@@ -581,6 +635,8 @@ pub struct Sheet {
     /// Column A on the right (`sheetView rightToLeft`).
     pub rtl: bool,
     pub zoom: f32,
+    /// Seen by pages, as it is printed (`sheetView view="pageLayout"`).
+    pub page_layout: bool,
     pub tab_color: Option<Color>,
     pub filter: Option<filter::Filter>,
     /// Height the hidden rows had.
@@ -597,6 +653,8 @@ pub struct Sheet {
     pub keys: key::Keys,
     /// Where the protection lets anyone write, without a password (`protectedRanges`).
     pub(crate) open_ranges: Vec<Range>,
+    /// All of those ranges, also the ones that ask for a password.
+    pub allowed_ranges: Arc<[allowed_ranges::Allowed]>,
     /// Those the file keeps in the list of watched ones, as it was read.
     pub(crate) watches: Vec<(u32, u32)>,
     pub print: Print,
@@ -610,6 +668,8 @@ pub struct Sheet {
     pub(crate) pivot_layouts: Vec<Arc<pivot_layout::Layout>>,
     /// How each pivot table is painted, in the same order; nothing if it has no built-in style.
     pub(crate) pivot_looks: Vec<Option<Arc<pivot_styles::PivotLook>>>,
+    /// What the charts of each pivot table draw of it, in the same order.
+    pub(crate) pivot_points: Vec<Option<Arc<pivot_points::Points>>>,
     /// Part, name and field buttons of each pivot table, for its charts.
     pub(crate) pivot_buttons: Vec<(String, String, Vec<String>)>,
     /// Grouped rows and columns.
@@ -623,15 +683,16 @@ impl Default for Sheet {
             name: String::new(),
             hidden: false,
             loaded: false,
-            rows: vec![],
-            cells: vec![],
-            texts: String::new(),
+            rows: Default::default(),
+            cells: Default::default(),
+            texts: Default::default(),
+            shell: None,
             no_value: Default::default(),
             arrays: Default::default(),
             data_tables: vec![],
             controls: Default::default(),
             scenarios: vec![],
-            formulas: vec![],
+            formulas: Default::default(),
             bases: Default::default(),
             col_styles: vec![],
             height: Axis::new(20., vec![]),
@@ -644,11 +705,14 @@ impl Default for Sheet {
             validations: vec![],
             links: vec![],
             comments: Default::default(),
+            threads: Default::default(),
             visible_notes: Default::default(),
             objects: vec![],
+            old_cameras: false,
             tables: vec![],
             frozen: (0, 0),
             division: (0., 0.),
+            panes: Default::default(),
             origin: (0, 0),
             cursor: None,
             gridlines: true,
@@ -657,6 +721,7 @@ impl Default for Sheet {
             show_formulas: false,
             rtl: false,
             zoom: 1.,
+            page_layout: false,
             tab_color: None,
             filter: None,
             previous_heights: Default::default(),
@@ -666,6 +731,7 @@ impl Default for Sheet {
             protected: false,
             permissions: Default::default(),
             open_ranges: vec![],
+            allowed_ranges: Default::default(),
             watches: vec![],
             keys: Default::default(),
             print: Print::default(),
@@ -674,6 +740,7 @@ impl Default for Sheet {
             pivot_parts: vec![],
             pivot_layouts: vec![],
             pivot_looks: vec![],
+            pivot_points: vec![],
             pivot_buttons: vec![],
             outline: Default::default(),
             warnings: vec![],
@@ -790,6 +857,16 @@ impl Sheet {
     /// The bytes it takes, more or less.
     pub(crate) fn weight(&self) -> usize {
         self.cells.len() * std::mem::size_of::<Cell>() + self.rows.len() * std::mem::size_of::<Row>() + self.fixed_heights.len() * 4 + self.texts.len() + self.formulas.len() * 40
+    }
+    /// Those that `o` does not have too.
+    pub(crate) fn weight_without(&self, o: &Sheet) -> usize {
+        let shared = [
+            (self.cells.is(&o.cells), self.cells.len() * std::mem::size_of::<Cell>()),
+            (self.rows.is(&o.rows), self.rows.len() * std::mem::size_of::<Row>()),
+            (self.texts.is(&o.texts), self.texts.len()),
+            (self.formulas.is(&o.formulas), self.formulas.len() * 40),
+        ];
+        self.weight() - shared.iter().filter(|x| x.0).map(|x| x.1).sum::<usize>()
     }
     /// The bytes it may take in a file, at most.
     pub(crate) fn longest(&self) -> u64 {
@@ -940,6 +1017,8 @@ pub struct Workbook {
     pub measured: bool,
     /// Changes that are waiting for somebody to accept them, if any.
     pub changes: Option<Arc<changes::Track>>,
+    /// The pictures that are the content of cells.
+    pub pictures: Arc<cell_pictures::Pictures>,
 }
 
 /// The warning of a workbook that an earlier version left with something that others do not read.
@@ -1030,6 +1109,8 @@ fn levels((h, r): (usize, Range), (_, values): (usize, Range)) -> Option<Vec<(us
     Some(if down { (r.c0..=r.c1).rev().take(6).map(|c| (h, Range { c0: c, c1: c, ..r })).collect() } else { (r.f0..=r.f1).rev().take(6).map(|f| (h, Range { f0: f, f1: f, ..r })).collect() })
 }
 
+/// Where the sheets that some references name are; nothing for those that are not there.
+pub(crate) type SheetsSeen = std::collections::HashMap<String, Option<usize>>;
 impl Workbook {
     /// The chart with the values its cells have now.
     /// Some programs save charts without a copy of their data, and others an old one.
@@ -1085,6 +1166,9 @@ impl Workbook {
                 s.label_cells = txt(v);
             }
         }
+        if g.pivot.is_some() {
+            self.name_pivot_points(&mut g, sheet, false);
+        }
         g
     }
     /// The dates of some cells that are categories, and how they are written, if all are dates and the
@@ -1128,18 +1212,32 @@ impl Workbook {
     /// The format that the X, Y and second Y axes take from their cells, and the cell it is of:
     /// only for those that leave it to them.
     pub(crate) fn axis_formats(&self, g: &Chart, sheet: usize) -> [Option<((usize, u32, u32), String)>; 3] {
-        let of = |axis: &ooxml::chart::Axis, groups: &dyn Fn(&ooxml::chart::Group) -> bool, k: usize| {
+        self.axis_formats_seen(g, sheet, &mut SheetsSeen::new())
+    }
+    /// The same for many charts, that look for each sheet once.
+    pub(crate) fn axis_formats_seen(&self, g: &Chart, sheet: usize, seen: &mut SheetsSeen) -> [Option<((usize, u32, u32), String)>; 3] {
+        let mut of = |axis: &ooxml::chart::Axis, groups: &dyn Fn(&ooxml::chart::Group) -> bool, k: usize| {
             let refs = g.groups.iter().filter(|q| groups(q)).flat_map(|q| &q.series).filter_map(|s| s.refs[k].as_deref());
-            is_linked(axis).then(|| self.source_format(refs, sheet)).flatten()
+            is_linked(axis).then(|| self.source_format(refs, sheet, seen)).flatten()
         };
         let y = |second: bool| move |q: &ooxml::chart::Group| q.secondary == second && q.grouping != ooxml::chart::Grouping::Pct;
         // That of the dates goes with them.
         [of(&g.x, &|_| g.groups.iter().any(|q| q.kind.is_xy()), 1), of(&g.y, &y(false), 2), of(&g.y2, &y(true), 2)]
     }
     /// The first cell there is that begins one of those references, and its format.
-    fn source_format<'a>(&self, mut refs: impl Iterator<Item = &'a str>, sheet: usize) -> Option<((usize, u32, u32), String)> {
+    fn source_format<'a>(&self, mut refs: impl Iterator<Item = &'a str>, sheet: usize, seen: &mut SheetsSeen) -> Option<((usize, u32, u32), String)> {
         refs.find_map(|r| {
-            let h = r.rsplit_once('!').map_or(Some(sheet), |(n, _)| self.sheet_index(&parse::sheet_name(&format!("{n}!"))))?;
+            let h = match r.rsplit_once('!') {
+                None => sheet,
+                Some((n, _)) => match seen.get(n) {
+                    Some(h) => (*h)?,
+                    None => {
+                        let h = self.sheet_index(&parse::sheet_name(&format!("{n}!")));
+                        seen.insert(n.to_string(), h);
+                        h?
+                    }
+                },
+            };
             let r = Range::read(r)?;
             let code = self.sheets[h].cell(r.f0, r.c0).map(|c| self.styles.format(c.style).code().to_string())?;
             Some(((h, r.f0, r.c0), if code == "@" { "General".into() } else { code }))
@@ -1148,7 +1246,8 @@ impl Workbook {
     pub fn sheet_index(&self, n: &str) -> Option<usize> {
         self.sheets.iter().position(|h| h.name == n).or_else(|| {
             let n = n.to_lowercase();
-            self.sheets.iter().position(|h| h.name.to_lowercase() == n)
+            // Nearly all are ASCII, and there may be hundreds of them for each reference of a chart.
+            self.sheets.iter().position(|h| if h.name.is_ascii() { h.name.eq_ignore_ascii_case(&n) } else { h.name.to_lowercase() == n })
         })
     }
     /// Whether some sheet has that name defined.
@@ -1186,7 +1285,7 @@ impl Workbook {
                 let (a, n) = ((c.datum >> 24) as usize, (c.datum & 0xFF_FFFF) as usize);
                 h.texts.get(a..a + n).unwrap_or("")
             }
-            Kind::Error => functions::error_local(c.datum as usize),
+            Kind::Error => functions::error_local(c.fault()),
             _ => "",
         }
     }

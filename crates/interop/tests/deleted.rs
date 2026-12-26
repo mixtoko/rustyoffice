@@ -578,6 +578,7 @@ mod sheets {
             put(b, &[("A1", "1")])?;
             b.1.save_scenario(&mut b.0, 0, WORD, "", &[r("A1")])
         }, remove: |b| b.1.remove_scenario(&mut b.0, 0, 0) },
+        Case { name: "custom view", put: |b| b.1.save_view(&mut b.0, WORD, true, 0, &[]), remove: |b| b.1.remove_view(&mut b.0, 0) },
         Case { name: "pivot table and its data", put: put_pivot, remove: |b| {
             b.1.remove_pivot(&mut b.0, 0, 0)?;
             b.1.delete(&mut b.0, 1, r("A1:B2"))
