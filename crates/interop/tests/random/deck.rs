@@ -300,7 +300,7 @@ impl Desk {
             }
             18 => {
                 let c = self.words.clone().ok_or("no text copied")?;
-                e.paste_text(i, id, body, a, b, &c)?;
+                e.paste_text(i, id, body, a, b, &c, false)?;
                 format!("paste text {at}")
             }
             _ => {

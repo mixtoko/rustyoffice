@@ -1,6 +1,7 @@
 //! What copying hands the clipboard besides text (HTML tables, PNG images, shapes), made only
 //! when another program asks, and pasting that takes the best format the place understands:
 //! tables into RustyCalc cells, shapes and images onto slides, images into documents.
+use super::paste_look::Took;
 use super::writer_clip::for_others;
 use super::*;
 use crate::clip::{self, Render, Source};
@@ -138,9 +139,8 @@ impl App {
     fn pastes_on_document(&mut self) -> bool {
         self.nothing_over() && self.focus.is_none() && self.sheet_name.is_none() && !self.is_editing() && !self.writes_in_shape() && self.common_field().is_none()
     }
-    /// Pastes what is on the clipboard: the formats the place understands best, else the text.
     /// Whatever another program put there, a bug reading it never ends the program.
-    pub fn paste_from(&mut self, c: &mut dyn Source) {
+    pub(super) fn paste_guarded(&mut self, c: &mut dyn Source) {
         let objects = |a: &App| if let Some(View::Sheet(v)) = a.view() { v.sheet().map_or(0, |h| h.objects.len()) } else { 0 };
         let before = objects(self);
         if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.paste_from_unguarded(c))).is_err() {
@@ -186,6 +186,11 @@ impl App {
         match text {
             Some(s) => {
                 let h = if self.wants_html() { c.html().or_else(|| c.rtf_as_html()) } else { None };
+                // As here, its letters alone; but a table goes on being one.
+                let h = h.filter(|h| !self.takes_look_here() || h.contains("<table"));
+                if h.is_some() {
+                    self.pasting.took = Some(Took::Fixed);
+                }
                 self.paste_with(&s, h);
             }
             None => match c.image() {
@@ -211,9 +216,10 @@ impl App {
             return false;
         }
         let here = matches!(self.view(), Some(View::Word(_) | View::Sheet(_)));
-        if shapes && here && c.read(clip::SHAPES).and_then(for_others).is_some_and(|b| self.paste_object(&b) || self.paste_picks(&b) || self.paste_chart(&b) || self.paste_sheet_drawing(&b) || self.paste_drawing(&b)) {
+        if shapes && here && c.read(clip::SHAPES).and_then(for_others).is_some_and(|b| self.paste_loose(b, true)) {
             return true;
         }
+        self.pasting.took = None;
         match c.image() {
             Some(b) => {
                 self.values_only = false;
@@ -222,6 +228,14 @@ impl App {
             }
             None => false,
         }
+    }
+    /// Objects, charts or shapes copied in any of the programs, in a document or a sheet.
+    fn paste_loose(&mut self, b: Vec<u8>, any: bool) -> bool {
+        if any && self.paste_object(&b) || self.paste_picks(&b) {
+            return true;
+        }
+        let b = self.looking(b);
+        self.paste_chart(&b) || self.paste_sheet_drawing(&b) || any && self.paste_drawing(&b)
     }
     /// Shapes copied in RustyImpress or RustyDraw, as shapes in the line of the text. False if some
     /// of them cannot be: then they go as a picture, whole.
@@ -258,7 +272,7 @@ impl App {
         if !c.has(clip::HTML) {
             // Copied from a slide, a chart has some text to tell it apart.
             if text.is_some() && !self.values_only && c.has(clip::SHAPES) {
-                return c.read(clip::SHAPES).and_then(for_others).is_some_and(|b| self.paste_picks(&b) || self.paste_chart(&b) || self.paste_sheet_drawing(&b));
+                return c.read(clip::SHAPES).and_then(for_others).is_some_and(|b| self.paste_loose(b, false));
             }
             return text.is_none() && self.paste_picture_from(None, c);
         }
@@ -269,7 +283,8 @@ impl App {
             return true;
         }
         let Some(t) = c.html().and_then(|h| clip::guarded(|| ::spreadsheet::clip_table::read_html_page(&h))) else { return false };
-        let values = std::mem::take(&mut self.values_only);
+        self.pasting.took = Some(Took::Fixed);
+        let values = std::mem::take(&mut self.values_only) || self.takes_look_here();
         if !self.can_edit() {
             return true;
         }
@@ -309,9 +324,14 @@ impl App {
         }
         if c.has(clip::SHAPES) {
             if let Some(b) = c.read(clip::SHAPES).and_then(for_others) {
-                if self.paste_object(&b) || self.paste_foreign_shapes(&b) {
+                if self.paste_object(&b) {
                     return true;
                 }
+                let b = self.looking(b);
+                if self.paste_foreign_shapes(&b) {
+                    return true;
+                }
+                self.pasting.took = None;
             }
         }
         // In a box of its size, as one made here.

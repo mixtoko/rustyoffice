@@ -135,6 +135,9 @@ mod many_tests;
 mod paragraph_tools;
 pub use paragraph_tools::{SortBy, SORT_KEYS};
 mod object_tools;
+mod keep_look;
+#[cfg(test)]
+mod keep_look_tests;
 mod object_clip;
 pub use object_clip::{Carried, Parts};
 mod mend;

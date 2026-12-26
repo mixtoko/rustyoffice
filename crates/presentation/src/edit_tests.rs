@@ -220,7 +220,7 @@ fn copied_text_goes_with_its_format() {
     e.duplicate(0).unwrap();
     let r = e.insert_text_box(1, [100., 300., 300., 80.]).unwrap();
     let (c2, _) = e.write(1, r, 0, P0, P0, "AB", &[]).unwrap();
-    let (c2, end) = e.paste_text(1, r, c2, at(0, 1), at(0, 1), &clip).unwrap();
+    let (c2, end) = e.paste_text(1, r, c2, at(0, 1), at(0, 1), &clip, false).unwrap();
     assert_eq!((e.lines_of(1, c2).unwrap(), end), (vec!["Ando".to_string(), "segunda".into(), "tercB".into()], at(2, 4)));
     assert_eq!(e.link_range(1, c2, at(2, 2)).map(|l| (l.0, l.1, l.2)), Some((crate::ClickAction::Web("https://example.org/a".into()), at(2, 0), at(2, 4))));
     let bytes = e.bytes().unwrap();
@@ -232,7 +232,7 @@ fn copied_text_goes_with_its_format() {
     assert_eq!(part(&bytes, "ppt/slides/slide1.xml"), before, "copying changes nothing");
     // Over a whole text, as when it is cut and pasted back.
     let all = e.copy_text(0, c, P0, at(2, 7)).unwrap();
-    let (c, end) = e.paste_text(0, f, c, P0, at(2, 7), &all).unwrap();
+    let (c, end) = e.paste_text(0, f, c, P0, at(2, 7), &all, false).unwrap();
     assert_eq!(end, at(2, 7));
     assert_eq!(e.copy_text(0, c, P0, at(2, 7)).unwrap().text, all.text);
     let again = part(&e.bytes().unwrap(), "ppt/slides/slide1.xml");

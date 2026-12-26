@@ -27,7 +27,7 @@ impl App {
     /// or if the page and the text do not say the same: then it goes as text.
     pub(in crate::ui) fn paste_prose(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
         let Some(text) = text else { return false };
-        if self.values_only || !self.nothing_over() || self.focus.is_some() || !c.has(clip::HTML) || !self.can_edit() {
+        if self.values_only || self.takes_look_here() || !self.nothing_over() || self.focus.is_some() || !c.has(clip::HTML) || !self.can_edit() {
             return false;
         }
         // What was copied here goes its own way, which keeps everything.
@@ -40,6 +40,7 @@ impl App {
             return false;
         }
         let Some(v) = read_prose(text, c) else { return false };
+        self.pasting.took = Some(crate::ui::paste_look::Took::Fixed);
         if self.slides().is_some_and(|v| v.text.is_none()) {
             self.impress_op(Op::TextBox);
         }

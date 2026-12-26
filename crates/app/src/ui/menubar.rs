@@ -203,7 +203,7 @@ pub fn standard(o: Order) -> Option<&'static CStr> {
         Action::Redo => Some(c"redo:"),
         Action::Cut => Some(c"cut:"),
         Action::Copy => Some(c"copy:"),
-        Action::Paste | Action::PasteValues => Some(c"paste:"),
+        Action::Paste | Action::PasteValues | Action::PasteAs(_) => Some(c"paste:"),
         Action::All => Some(c"selectAll:"),
         _ => None,
     }

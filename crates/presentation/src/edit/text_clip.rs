@@ -10,6 +10,8 @@ pub struct TextClip {
     /// Those of the text and of the relationships.
     prefix: String,
     prefix_rels: String,
+    /// What they had from around them, to keep it where they go.
+    look: Option<Arc<(Vec<Elem>, ooxml::theme::Theme)>>,
     /// The same as plain text.
     pub text: String,
 }
@@ -75,10 +77,17 @@ impl Editor {
         let prefix_rels = x.root.namespace(RNS).unwrap_or_default();
         let tx = x.root.find(body).ok_or("el texto ya no está")?;
         let (paragraphs, prefix) = text_edit::chosen(tx, from, until);
-        Ok(TextClip { paragraphs, rels, prefix, prefix_rels, text: crate::equation::told(tx, from, until) })
+        let text = crate::equation::told(tx, from, until);
+        let look = self.look_of_text(i, body, &paragraphs, &prefix).map(Arc::new);
+        Ok(TextClip { paragraphs, rels, prefix, prefix_rels, look, text })
     }
-    /// Pastes them over a range. What they do not say themselves is as in the place they go to.
-    pub fn paste_text(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, c: &TextClip) -> R<(u32, BodyPos)> {
+    /// Pastes them over a range. What they do not say themselves is as in the place they go to, or as it
+    /// was where they come from with `keep`.
+    pub fn paste_text(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, c: &TextClip, keep: bool) -> R<(u32, BodyPos)> {
+        let mut paragraphs = c.paragraphs.clone();
+        if let Some(l) = c.look.as_deref().filter(|_| keep) {
+            super::own_look::with_look(&mut paragraphs, l);
+        }
         let part = self.d(i).ok_or("no existe esa diapositiva")?.part.clone();
         self.text_with(i, shape, body, false, |a, here, t, p| {
             // A master has no equations.
@@ -87,7 +96,7 @@ impl Editor {
             }
             let rp = prefix(&mut a.root, RNS, "r");
             let mut many = ManyRels::of(here, dir_of(&part));
-            let v = c.paragraphs.iter().map(|x| {
+            let v = paragraphs.iter().map(|x| {
                 let mut x = a.copy(x);
                 relate(&mut x, c, here, &mut many, dir_of(&part), &rp);
                 x

@@ -72,7 +72,11 @@ pub use insert::{AlbumPicture, TextField};
 pub(crate) use glue::points as glue_points;
 pub use glue::{glue_site, Guide, FIXED};
 mod transfer;
-pub use transfer::ClippedChart;
+mod own_look;
+#[cfg(test)]
+mod own_look_tests;
+pub use own_look::with_its_look;
+pub use transfer::{is_clip, ClippedChart};
 mod transfer_sheet;
 pub use transfer_sheet::{shapes_of_a_text, SheetShape};
 mod image_map;

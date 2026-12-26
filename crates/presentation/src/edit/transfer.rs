@@ -122,6 +122,14 @@ impl ClippedChart {
         chart_record(&mut o, "rId1", &self.xml, &self.book);
         o
     }
+    /// With the colours and the letters of where it was copied, to be able to keep them.
+    pub fn bytes_with(&self, theme: &ooxml::theme::Theme) -> Vec<u8> {
+        let mut o = self.bytes();
+        let mut own = theme.colors;
+        own.iter_mut().zip(theme.unmapped.iter().flatten()).for_each(|(c, was)| *c = *was);
+        record(&mut o, 4, ooxml::theme::xml("", &own, &theme.major, &theme.minor).as_bytes());
+        o
+    }
     /// If it is one that comes from a sheet or a document, with no place of its own in a slide.
     pub fn without_place(b: &[u8]) -> bool {
         let centred = || Tree::read(find(b, 1)?).ok()?.root.attr("centred");
@@ -280,7 +288,7 @@ pub(super) fn rename_prefixes(xml: &str, map: &[(String, String)]) -> String {
 }
 
 /// Whether it was made by `clip_bytes`.
-pub(super) fn is_clip(b: &[u8]) -> bool {
+pub fn is_clip(b: &[u8]) -> bool {
     b.starts_with(MAGIC)
 }
 
@@ -347,6 +355,9 @@ impl Editor {
             record(&mut o, 4, &theme);
             record(&mut o, 5, map.as_bytes());
         }
+        if let Some(l) = self.looks_of(i, &shapes, &a) {
+            record(&mut o, 7, l.as_bytes());
+        }
         Ok(o)
     }
     /// A chart to take it somewhere else: its part and its workbook, made now if it has none.
@@ -360,7 +371,7 @@ impl Editor {
         carry::detached(Some(&xml), &g, &theme).ok()
     }
     /// Theme of a slide, and the attributes of the colour map of its master.
-    fn theme_and_map(&mut self, i: usize) -> Option<(Vec<u8>, String)> {
+    pub(super) fn theme_and_map(&mut self, i: usize) -> Option<(Vec<u8>, String)> {
         // With what was changed in them.
         self.synchronize();
         let layout = self.layout_of(i).and_then(|k| self.layouts.get(k))?.part.clone();
