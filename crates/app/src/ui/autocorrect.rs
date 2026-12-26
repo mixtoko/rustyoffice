@@ -69,7 +69,7 @@ fn in_field(c: &mut TextField, x: &Change, base: usize) {
 }
 /// A separator or a quote was typed: the only keys that can correct anything.
 fn fires(written: &str) -> bool {
-    written.chars().next_back().is_some_and(|c| ac::separator(c) || c == '"' || c == '\'')
+    written.chars().next_back().is_some_and(|c| ac::separator(c) || c == '"' || c == '\'' || c == '>')
 }
 
 pub(super) fn format_of(x: &ac::Change) -> Vec<ooxml::text_edit::TextFormat> {

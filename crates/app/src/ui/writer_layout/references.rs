@@ -26,6 +26,7 @@ fn kinds(v: &[RefTarget]) -> Vec<(RefKind, String)> {
             RefKind::Numbered => crate::lang::tr("Párrafos numerados").to_string(),
             RefKind::Footnote => crate::lang::tr("Notas al pie").to_string(),
             RefKind::Endnote => crate::lang::tr("Notas al final").to_string(),
+            RefKind::Bookmark => crate::lang::tr("Marcadores").to_string(),
             RefKind::Caption(n) => n.replace('_', " "),
         };
         o.push((t.kind.clone(), name));
@@ -37,6 +38,7 @@ fn shows(k: &RefKind) -> &'static [(&'static str, RefShow)] {
     match k {
         RefKind::Caption(_) => &[("Etiqueta y número", RefShow::Label), ("Número", RefShow::Number), ("Texto de la leyenda", RefShow::CaptionText), ("Leyenda completa", RefShow::Text), ("Página", RefShow::Page)],
         RefKind::Footnote | RefKind::Endnote => &[("Número", RefShow::Number), ("Página", RefShow::Page)],
+        RefKind::Bookmark => &[("Texto", RefShow::Text), ("Página", RefShow::Page)],
         RefKind::Heading => &[("Texto", RefShow::Text), ("Página", RefShow::Page), ("Número", RefShow::Number), ("Número completo", RefShow::FullNumber)],
         RefKind::Numbered => &[("Número", RefShow::Number), ("Número completo", RefShow::FullNumber), ("Texto", RefShow::Text), ("Página", RefShow::Page)],
     }
@@ -153,7 +155,7 @@ impl App {
         let Some(v) = self.vw_layout().and_then(|v| v.editor()).map(|e| e.reference_targets()) else { return };
         let k = kinds(&v);
         let Some((first, _)) = k.first().cloned() else {
-            return self.notify("No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar");
+            return self.notify("No hay títulos, leyendas, notas, párrafos numerados ni marcadores a los que apuntar");
         };
         let fields = vec![
             ("Tipo", Value::Choose(0, k.into_iter().map(|x| x.1).collect())),

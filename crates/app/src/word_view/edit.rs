@@ -294,15 +294,32 @@ impl WordView {
     pub fn mend(&mut self) -> bool {
         self.editing.as_mut().is_some_and(|e| e.ed.mend())
     }
+    /// The boxes that grow with their text, written as they are seen now (`Editor::settle_boxes`).
+    fn settle_boxes(&mut self) {
+        let Some(e) = self.editing.as_ref().map(|e| &e.ed) else { return };
+        let mut v = vec![];
+        for o in self.pages.iter().flat_map(|p| &p.objects) {
+            let Some(c) = e.paragraph(o.source.p).and_then(|p| object_in(p, o.source.begin)).filter(|c| matches!(c.drawing, document::Drawing::Grows(_))) else { continue };
+            if let Some(id) = e.object_at(TextPos { p: o.source.p, i: o.source.begin }) {
+                v.push((id, o.bbox[3] > c.height + 0.2));
+            }
+        }
+        if let Some(e) = self.editing.as_mut().filter(|_| !v.is_empty()) {
+            e.ed.settle_boxes(&v);
+        }
+    }
     pub fn bytes(&mut self) -> Result<Vec<u8>, String> {
+        self.settle_boxes();
         self.editing.as_mut().ok_or("sin cambios")?.ed.bytes()
     }
     /// See `Editor::held`.
     pub fn held(&mut self) -> Option<document::edit::Held> {
+        self.settle_boxes();
         self.editing.as_mut()?.ed.held()
     }
     /// See `Editor::held_bytes`.
     pub fn held_bytes(&mut self) -> Result<Vec<u8>, String> {
+        self.settle_boxes();
         self.editing.as_mut().ok_or("sin cambios")?.ed.held_bytes()
     }
     /// The first paragraph styles to choose, without making a list of all.
@@ -1225,4 +1242,17 @@ mod tests {
         v.write(&mut f, "y").unwrap();
         assert_eq!(v.sel.unwrap().1.page_idx, 0);
     }
+}
+
+/// The object at a place of a paragraph.
+fn object_in(p: &document::Paragraph, at: u32) -> Option<&document::Object> {
+    let mut i = 0;
+    for c in &p.chunks {
+        match &c.content {
+            RunContent::Object(o) if i == at => return Some(o),
+            _ if i > at => return None,
+            x => i += x.len() as u32,
+        }
+    }
+    None
 }

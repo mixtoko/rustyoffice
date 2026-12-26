@@ -1037,9 +1037,9 @@ fn links_bookmarks_and_references() {
     e.set_bookmark((pos_at(&e, 0, 0), pos_at(&e, 0, 3)), "inicio del texto").unwrap();
     assert_eq!(e.bookmarks().iter().map(|m| m.0.as_str()).collect::<Vec<_>>(), ["inicio_del_texto"]);
     assert!(e.set_bookmark((pos_at(&e, 0, 0), pos_at(&e, 0, 0)), "inicio del texto").is_err());
-    e.insert_reference((pos_at(&e, 1, 0), pos_at(&e, 1, 0)), "inicio_del_texto", None).unwrap();
+    e.insert_reference((pos_at(&e, 1, 0), pos_at(&e, 1, 0)), "inicio_del_texto", None, true).unwrap();
     assert!(texts(&e)[1].starts_with("VerAquí"), "{:?}", texts(&e));
-    e.insert_reference((pos_at(&e, 1, 0), pos_at(&e, 1, 0)), "inicio_del_texto", Some(7)).unwrap();
+    e.insert_reference((pos_at(&e, 1, 0), pos_at(&e, 1, 0)), "inicio_del_texto", Some(7), true).unwrap();
     assert!(texts(&e)[1].starts_with("7Ver"));
     let x = xml(&mut e);
     assert!(x.contains("PAGEREF inicio_del_texto") && x.contains("REF inicio_del_texto"));
@@ -2153,4 +2153,49 @@ fn typing_over_with_the_changes_tracked() {
     let of = |kind| changes(&e).into_iter().filter(|c| c.1 == kind).map(|c| c.0).collect::<String>();
     assert_eq!((of(RevisionKind::Inserted), of(RevisionKind::Deleted)), ("pero".to_string(), "casa".to_string()));
     assert_eq!(e.paragraph(s.1.p).unwrap().logical().len(), 14);
+}
+
+/// Words cut, pasted or dragged do not leave two spaces, nor get stuck to those beside.
+#[test]
+fn words_with_their_spaces() {
+    let with = |t: &str| {
+        let mut e = Editor::blank();
+        let s = e.start();
+        e.write((s, s), t, &[]).unwrap();
+        e
+    };
+    // The one between bars goes where the `|` is.
+    let moved = |t: &str, copies: bool| {
+        let (a, b) = (t.find('<').unwrap(), t.find('>').unwrap());
+        let plain = t.replace(['<', '>', '|'], "");
+        let less = |i: usize| t[..i].matches(['<', '>', '|']).count();
+        let mut e = with(&plain);
+        let p = e.start().p;
+        let at = |i: usize| TextPos { p, i: (i - less(i)) as u32 };
+        let s = (at(a), at(b));
+        assert!(e.whole_words(s), "{t}");
+        let r = e.move_words(s, at(t.find('|').unwrap()), copies).unwrap();
+        let word = &e.logical(p)[r.0.i as usize..r.1.i as usize];
+        assert_eq!(word, &t[a + 1..b], "{t}");
+        let now = e.logical(p);
+        e.undo(false).unwrap();
+        assert_eq!(e.logical(p), plain, "in one step: {t}");
+        now
+    };
+    assert_eq!(moved("<uno> dos tres|", false), "dos tres uno");
+    assert_eq!(moved("<uno> dos| tres", false), "dos uno tres");
+    assert_eq!(moved("|uno <dos> tres", false), "dos uno tres");
+    assert_eq!(moved("|uno dos <tres>", true), "tres uno dos tres");
+    assert_eq!(moved("a |uno <dos>, tres", false), "a dos uno, tres");
+    assert_eq!(moved("uno (<dos> tres) x|", false), "uno (tres) x dos");
+    assert_eq!(moved("<uno> do|s", true), "uno dounos");
+    let mut e = with("uno dos tres, pan");
+    let p = e.start().p;
+    let s = |a, b| (TextPos { p, i: a }, TextPos { p, i: b });
+    assert!(!e.whole_words(s(0, 2)) && !e.whole_words(s(0, 4)) && !e.whole_words(s(3, 7)));
+    let c = e.copy(s(8, 12)).unwrap();
+    e.cut_words(s(8, 12)).unwrap();
+    assert_eq!(e.logical(p), "uno dos, pan");
+    let r = e.paste_words(s(0, 0), &c).unwrap();
+    assert_eq!((e.logical(p).as_str(), r.1.i), ("tres uno dos, pan", 4));
 }

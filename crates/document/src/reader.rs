@@ -2172,7 +2172,7 @@ impl Document {
 
 /// Whether a box is as high as its text asks for.
 fn fits_text(body: Option<&Node>) -> bool {
-    body.is_some_and(|b| b.child("spAutoFit").is_some())
+    body.is_some_and(|b| b.child("spAutoFit").is_some() || b.child("extLst").is_some_and(|l| l.all_items("ext").any(|e| e.attr("uri") == Some(ooxml::GROWS))))
 }
 /// Vertical alignment of the text inside a shape.
 fn box_vertical(body: Option<&Node>) -> Vertical {

@@ -29,6 +29,8 @@ pub enum RefKind {
     Caption(String),
     Footnote,
     Endnote,
+    /// A bookmark that somebody put: its name is the text.
+    Bookmark,
 }
 /// Something a cross-reference can point at.
 #[derive(Clone, Debug, PartialEq)]
@@ -209,6 +211,8 @@ impl Editor {
                 v.push(RefTarget { kind: if final_ { RefKind::Endnote } else { RefKind::Footnote }, p: p.id, level: 0, text: one_line(t.trim_start().strip_prefix(n.mark.as_str()).unwrap_or(&t)), number: n.mark.clone(), note: y.id });
             });
         }
+        let room = MAX_TARGETS.saturating_sub(v.len());
+        v.extend(self.bookmarks().into_iter().take(room).map(|(text, at)| RefTarget { kind: RefKind::Bookmark, p: at.p, level: 0, text, number: String::new(), note: 0 }));
         v
     }
 
@@ -277,6 +281,9 @@ impl Editor {
     }
     /// Cross-reference at the cursor; `link` makes it lead to its target.
     pub fn insert_cross_reference(&mut self, sel: Selection, t: &RefTarget, show: RefShow, link: bool, page: &dyn Fn(u32) -> Option<usize>) -> R<Selection> {
+        if t.kind == RefKind::Bookmark {
+            return self.insert_reference(sel, &t.text, (show == RefShow::Page).then(|| page(t.p).unwrap_or(1)), link);
+        }
         let (a, b) = self.target_span(t, show)?;
         let note = matches!(t.kind, RefKind::Footnote | RefKind::Endnote);
         let caption = matches!(t.kind, RefKind::Caption(_));

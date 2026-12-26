@@ -1852,7 +1852,7 @@ impl L<'_, '_> {
                 let inset = |k: &str, d: f32| w.child("wps:bodyPr").and_then(|b| b.attr(k)).and_then(emu).unwrap_or(d).clamp(0., 1000.);
                 let padding = [inset("tIns", 3.6), inset("rIns", 7.2), inset("bIns", 3.6), inset("lIns", 7.2)];
                 let fill = if shapes::has_rich_fill(w) { self.fill_of(w, (width, height)) } else { None };
-                return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, rise: 0., background, fill, border, padding, blocks, grows: w.path(&["wps:bodyPr", "a:spAutoFit"]).is_some(), link, name: super::model::picture_name(name), kept })));
+                return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, rise: 0., background, fill, border, padding, blocks, grows: w.path(&["wps:bodyPr", "a:spAutoFit"]).is_some() || w.path(&["wps:bodyPr", "a:extLst"]).is_some_and(|l| l.elems().any(|e| e.attr("uri") == Some(ooxml::GROWS))), link, name: super::model::picture_name(name), kept })));
             }
             if w.child("wps:linkedTxbx").is_some() {
                 self.doc.warn("Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.");

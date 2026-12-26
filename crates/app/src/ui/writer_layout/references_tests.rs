@@ -661,3 +661,24 @@ fn another_table_of_contents_of_its_chapter() {
     b.app.make(Action::Undo);
     assert_eq!(count(&mut b), 1);
 }
+/// The bookmarks are among what is referred to, also when there is nothing else.
+#[test]
+fn a_bookmark_is_referred_to() {
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.app.prepare_word().unwrap();
+    b.app.edit_word(|e, s| {
+        e.write(s, "Hola", &[])?;
+        let a = e.start();
+        e.set_bookmark((a, document::edit::TextPos { i: 4, ..a }), "sitio")?;
+        e.split((document::edit::TextPos { i: 4, ..a }, document::edit::TextPos { i: 4, ..a }))
+    });
+    b.app.writer_layout_cmd(Am::Reference);
+    assert_eq!(b.app.writer_layout.dialog.as_ref().unwrap().selected(0), 0);
+    accept(&mut b);
+    assert_eq!(texts(&mut b), ["Hola", "Hola"]);
+    b.app.writer_layout_cmd(Am::Reference);
+    change(&mut b, 2);
+    accept(&mut b);
+    assert_eq!(texts(&mut b), ["Hola", "Hola1"]);
+}

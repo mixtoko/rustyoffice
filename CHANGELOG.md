@@ -9,6 +9,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: a web page is pasted with all of its look if "Keep source formatting" is chosen**: fonts, sizes, colors and alignment. Pasted as usual it keeps the emphasis and takes the letters of
   the document, as in Word.
 - RustyWriter: Page Number, in the ribbon, has Top of Page, Bottom of Page and Current Position. Clicked from the text it goes to the footer; it was put in the middle of the text.
+- RustyWriter: "-->", "==>", "<--" and "<==" become arrows as they are typed. Undo gives them back, and it can be turned off in AutoCorrect.
+- RustyWriter: the spaces are put right around a word that is cut, pasted or dragged, with its option in AutoCorrect.
+- RustyWriter: a cross-reference can point at a bookmark, by its text or its page.
+- RustyWriter: Text Highlight Color, in Home, has its name and its sign, and Repeat Header Rows is in the layout tab of the tables.
 - RustyCalc: Lock Cell, beside Protect Sheet, says which cells can be written once the sheet is protected.
 - **RustyImpress: the empty placeholders have their buttons**, as in PowerPoint: a table, a chart, a diagram, a picture or a video, which takes the place of the placeholder.
 - **RustyImpress and RustyDraw: a pencil and a marker** (Insert > Draw by Hand). The marker highlights the letters of a text, also those of a PDF opened in RustyDraw, and takes the highlight
@@ -76,6 +80,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in a table, Formula proposes to add up what is on its left when there is nothing above, as Word does.
 
 ### Fixed
+- RustyWriter: a text box drawn higher than its text keeps its height when the DOCX is opened in LibreOffice, which shrank it.
+- RustyWriter: More Borders, in the list of the borders, opens the dialog in its page.
 - **What is copied from Excel or from a web page whose look is in the rules of a style sheet comes with it** in the four programs: bold, colors, fills, borders, alignment, fonts and widths.
   A web page is opened with it too, and it is saved with it.
 - RustyWriter: a hanging indent on a paragraph without indent went out of the margin. As in Word, it is counted from where the first line starts.

@@ -800,6 +800,11 @@ fn normal(n: &str) -> String {
 /// Excel has no words for. The conversions from and to ODS use it too.
 pub const FILTER_ANY: &str = "urn:rustyoffice:filter";
 
+/// The extension of the body of a text box that says that it grows with its text and is never lower than
+/// it was drawn. Word and LibreOffice only have boxes as high as their text (`spAutoFit`), that shrink to
+/// it, or of a fixed height (`noAutofit`): one or the other is written, as it looks when it is saved.
+pub const GROWS: &str = "urn:rustyoffice:grows";
+
 pub fn resolve(dir: &str, target: &str) -> String {
     let d = target.split('#').next().unwrap_or("").replace('\\', "/");
     let mut v: Vec<&str> = if d.starts_with('/') { vec![] } else { dir.split('/').collect() };

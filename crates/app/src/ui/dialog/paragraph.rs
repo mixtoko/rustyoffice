@@ -568,4 +568,15 @@ mod tests {
         assert_eq!((read_measure("", Units::Cm), read_measure("x", Units::Cm), read_measure("99999", Units::Cm)), (None, None, None));
         assert_eq!((measure(72., Units::Cm), measure(-0.001, Units::Inches)), ("2,54".to_string(), "0".to_string()));
     }
+    /// «Más bordes…» of the ribbon goes to where they are.
+    #[test]
+    fn more_borders_opens_their_page() {
+        use crate::ui::ribbon::parts::{part, Part};
+        let mut b = crate::ui::tests::Bench::new();
+        b.app.make(crate::ui::Action::NewDocument);
+        b.app.make(part(Part::MoreBorders));
+        b.paint();
+        let seen = &b.app.dialog.as_ref().unwrap().bboxes;
+        assert!(seen.contains_key(&ALL) && !seen.contains_key(&LEFT));
+    }
 }

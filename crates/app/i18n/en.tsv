@@ -3276,7 +3276,6 @@ Guiones	Dashes
 Leyenda completa	Whole Caption
 Modificar la fuente	Edit the Source
 Niveles de título	Heading Levels
-No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar	There are no headings, captions, notes or numbered paragraphs to refer to
 Notas al final	Endnotes
 Notas al pie	Footnotes
 Numeración de las notas…	Note Numbering…
@@ -6305,3 +6304,7 @@ Bloquear celda	Lock Cell
 Principio de página	Top of Page
 Final de página	Bottom of Page
 Posición actual	Current Position
+Repetir filas de título	Repeat Header Rows
+Cambiar --> , ==> , <-- y <== por flechas	Change --> , ==> , <-- and <== into arrows
+Ajustar los espacios al cortar, pegar o arrastrar palabras	Adjust spaces when words are cut, pasted or dragged
+No hay títulos, leyendas, notas, párrafos numerados ni marcadores a los que apuntar	There are no headings, captions, notes, numbered paragraphs or bookmarks to refer to

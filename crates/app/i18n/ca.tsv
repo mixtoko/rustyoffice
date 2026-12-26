@@ -3277,7 +3277,6 @@ Guiones	Guions
 Leyenda completa	Llegenda sencera
 Modificar la fuente	Modifica la font
 Niveles de título	Nivells de títol
-No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar	No hi ha títols, llegendes, notes ni paràgrafs numerats als quals apuntar
 Notas al final	Notes al final
 Notas al pie	Notes al peu
 Numeración de las notas…	Numeració de les notes…
@@ -6303,3 +6302,7 @@ Bloquear celda	Bloca la cel·la
 Principio de página	Principi de pàgina
 Final de página	Final de pàgina
 Posición actual	Posició actual
+Repetir filas de título	Repetir files de títol
+Cambiar --> , ==> , <-- y <== por flechas	Canviar --> , ==> , <-- i <== per fletxes
+Ajustar los espacios al cortar, pegar o arrastrar palabras	Ajustar els espais en retallar, enganxar o arrossegar paraules
+No hay títulos, leyendas, notas, párrafos numerados ni marcadores a los que apuntar	No hi ha títols, llegendes, notes, paràgrafs numerats ni marcadors als quals apuntar

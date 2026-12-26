@@ -932,6 +932,9 @@ mod tests {
         for l in Lang::ALL {
             set_global(l);
             let of = |b: &Bench, k: Key, m: Mods| b.app.key_document(k, m);
+            // The dialog of the letters: in Spanish that key aligns to the right, and this is its own.
+            let font = if l == Lang::Es { 'm' } else { 'd' };
+            assert_eq!(of(&b, Key::Char(font), CTRL), Some(Action::Letters(letters::Op::Dialog)), "{l:?}");
             assert_eq!(of(&b, Key::F12, Mods::default()), Some(Action::SaveAs), "{l:?}");
             assert_eq!(of(&b, Key::F12, shift), Some(Action::Save), "{l:?}");
             // The usual ones are where they were.
