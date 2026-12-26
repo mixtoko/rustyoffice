@@ -434,6 +434,32 @@ mod tests {
         assert_eq!(t.paragraphs.len(), 2);
         assert!(t.checkpoints.iter().all(|h| h.letter.color == 0xC00000 && h.letter.size == 20.), "{:?}", c.html());
     }
+    /// The columns of a sheet, copied here, have in a text the margins of the cells besides their width.
+    #[test]
+    fn dates_of_a_sheet_are_whole_in_a_text() {
+        let mut b = Bench::new();
+        b.app.new_workbook();
+        b.wait();
+        b.paint();
+        for t in ["03/02/2026", "14/02/2026"] {
+            types(&mut b, t);
+            b.key(Key::Right, false);
+            types(&mut b, "12");
+            b.key(Key::Enter, false);
+            b.key(Key::Home, false);
+        }
+        let mut c = copied(&mut b);
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        b.app.paste_from(&mut c);
+        b.paint();
+        let Some(View::Word(v)) = b.app.view() else { panic!() };
+        let (grid, dates) = v.with_editor(|e| {
+            let t = e.doc.sections[0].blocks.iter().find_map(|b| if let document::Block::Table(t) = b { Some(t) } else { None }).unwrap();
+            (t.grid.clone(), t.rows.len())
+        }).unwrap();
+        assert!(dates == 2 && grid.len() == 2 && grid[0] - 10.8 > 58., "{grid:?} {:?}", c.html());
+    }
     #[test]
     fn lists_and_sides_go_into_a_shape_of_a_sheet() {
         let mut b = sheet(&[""]);
