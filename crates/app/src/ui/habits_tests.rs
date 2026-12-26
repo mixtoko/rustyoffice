@@ -81,7 +81,7 @@ fn old_keys_cut_copy_and_paste() {
     assert_eq!(text(&mut b), "uno ");
     press(&mut b, Key::Backspace, ALT);
     assert_eq!(text(&mut b), "uno dos");
-    // Insert alone types nothing over.
+    // Insert alone changes nothing yet.
     press(&mut b, Key::Insert, NONE);
     assert_eq!(text(&mut b), "uno dos");
     let n = b.app.tabs.len();

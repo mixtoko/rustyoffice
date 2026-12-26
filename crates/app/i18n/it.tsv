@@ -5825,6 +5825,15 @@ Ninguno de esos archivos es una imagen que se pueda enseñar	Nessuno di questi f
 1 imagen cargada	1 immagine caricata
 {} imágenes cargadas	{} immagini caricate
 No se han podido cargar: {}	Non è stato possibile caricarne: {}
+Elementos del gráfico	Elementi del grafico
+Fondo del gráfico	Sfondo del grafico
+Formato de «{}»…	Formato di «{}»…
+Formato de la selección…	Formato selezione…
+Línea de tendencia	Linea di tendenza
+Quitar «{}»	Rimuovi «{}»
+Selección actual	Selezione corrente
+Tabla de datos	Tabella dati
+Título del gráfico	Titolo del grafico
 Modificar patrón	Modifica schema
 cinta::Fondo	Sfondo
 Duplicar diapositiva	Duplica diapositiva
@@ -5837,3 +5846,6 @@ En segundos, o en minutos y segundos: 1:30	In secondi, o in minuti e secondi: 1:
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice non legge il ritaglio né le dissolvenze: lì viene riprodotto per intero.
 Se ha insertado «{}» en la diapositiva {}	«{}» è stato inserito nella diapositiva {}
 No se cargan, por seguridad o porque no están: {}	Non vengono caricate, per sicurezza o perché mancano: {}
+Aún no se ha cambiado nada en este documento	In questo documento non è ancora stato modificato nulla
+Escribir encima de lo que hay	Scrivere sopra il testo esistente
+Ir al último cambio	Vai all'ultima modifica

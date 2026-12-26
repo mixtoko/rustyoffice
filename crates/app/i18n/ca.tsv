@@ -5825,6 +5825,15 @@ Ninguno de esos archivos es una imagen que se pueda enseñar	Cap d'aquests fitxe
 1 imagen cargada	1 imatge carregada
 {} imágenes cargadas	{} imatges carregades
 No se han podido cargar: {}	No s'han pogut carregar: {}
+Elementos del gráfico	Elements del gràfic
+Fondo del gráfico	Fons del gràfic
+Formato de «{}»…	Format de «{}»…
+Formato de la selección…	Format de la selecció…
+Línea de tendencia	Línia de tendència
+Quitar «{}»	Treu «{}»
+Selección actual	Selecció actual
+Tabla de datos	Taula de dades
+Título del gráfico	Títol del gràfic
 Modificar patrón	Modifica el patró
 cinta::Fondo	Fons
 Duplicar diapositiva	Duplica la diapositiva
@@ -5837,3 +5846,6 @@ En segundos, o en minutos y segundos: 1:30	En segons, o en minuts i segons: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	El LibreOffice no llegeix el retall ni les foses: allà es reprodueix sencer.
 Se ha insertado «{}» en la diapositiva {}	S'ha inserit «{}» a la diapositiva {}
 No se cargan, por seguridad o porque no están: {}	No es carreguen, per seguretat o perquè no hi són: {}
+Aún no se ha cambiado nada en este documento	Encara no s'ha canviat res en aquest document
+Escribir encima de lo que hay	Escriure damunt del que hi ha
+Ir al último cambio	Ves a l'últim canvi

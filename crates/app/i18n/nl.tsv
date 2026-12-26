@@ -5761,6 +5761,15 @@ Ninguno de esos archivos es una imagen que se pueda enseñar	Geen van die bestan
 1 imagen cargada	1 afbeelding geladen
 {} imágenes cargadas	{} afbeeldingen geladen
 No se han podido cargar: {}	Kon niet worden geladen: {}
+Elementos del gráfico	Grafiekelementen
+Fondo del gráfico	Grafiekachtergrond
+Formato de «{}»…	‘{}’ opmaken…
+Formato de la selección…	Selectie opmaken…
+Línea de tendencia	Trendlijn
+Quitar «{}»	‘{}’ verwijderen
+Selección actual	Huidige selectie
+Tabla de datos	Gegevenstabel
+Título del gráfico	Grafiektitel
 Modificar patrón	Model bewerken
 cinta::Fondo	Achtergrond
 Duplicar diapositiva	Dia dupliceren
@@ -5773,3 +5782,6 @@ En segundos, o en minutos y segundos: 1:30	In seconden, of in minuten en seconde
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice leest het bijsnijden en de fades niet: daar wordt alles afgespeeld.
 Se ha insertado «{}» en la diapositiva {}	‘{}’ is ingevoegd op dia {}
 No se cargan, por seguridad o porque no están: {}	Niet geladen, om veiligheidsredenen of omdat ze ontbreken: {}
+Aún no se ha cambiado nada en este documento	Er is nog niets gewijzigd in dit document
+Escribir encima de lo que hay	Over bestaande tekst heen typen
+Ir al último cambio	Naar de laatste wijziging

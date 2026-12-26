@@ -5827,6 +5827,15 @@ Ninguno de esos archivos es una imagen que se pueda enseñar	None of those files
 1 imagen cargada	1 picture loaded
 {} imágenes cargadas	{} pictures loaded
 No se han podido cargar: {}	Could not be loaded: {}
+Elementos del gráfico	Chart Elements
+Fondo del gráfico	Chart Area
+Formato de «{}»…	Format “{}”…
+Formato de la selección…	Format Selection…
+Línea de tendencia	Trendline
+Quitar «{}»	Remove “{}”
+Selección actual	Current Selection
+Tabla de datos	Data Table
+Título del gráfico	Chart Title
 Modificar patrón	Edit Master
 cinta::Fondo	Background
 Duplicar diapositiva	Duplicate Slide
@@ -5839,3 +5848,6 @@ En segundos, o en minutos y segundos: 1:30	In seconds, or in minutes and seconds
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice does not read the trimming or the fades: it plays all of it.
 Se ha insertado «{}» en la diapositiva {}	“{}” has been inserted on slide {}
 No se cargan, por seguridad o porque no están: {}	Not loaded, for security or because they are missing: {}
+Aún no se ha cambiado nada en este documento	Nothing has been changed in this document yet
+Escribir encima de lo que hay	Type over what is there
+Ir al último cambio	Go to Last Change
