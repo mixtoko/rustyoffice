@@ -93,6 +93,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyImpress: the part of a video or a sound that plays is chosen in its options** (Audio or Video Playback…): from when to when, and how long it takes to come and to go. It is saved in PPTX as
+  PowerPoint does, and what comes after it waits for the part that is left. An ODP keeps it too, but LibreOffice plays all of it.
 - **RustyImpress: a video that is inserted shows its first frame**, with its own proportions, where the system can play videos. It is asked of a separate process, with a limit of
   time and of size, and the window goes on meanwhile. Without it there is a card with a strip of film and its name.
 - **RustyWriter: Read Aloud** (View, the Review tab of the ribbon or Ctrl+Alt+Space) reads what is selected, or from the cursor on, with the voices of the system: speech-dispatcher on Linux, and those of
@@ -167,6 +169,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- RustyImpress: a sound that is cut, fades or is not at its loudest plays so in the show, as videos did; and the narration of an exported video is as loud as it says. It was played whole and loud.
+- RustyImpress: a video that is still being read when one goes on with something else is put in the slide it was asked for, and nobody is moved from their slide, their document or
+  the text being typed.
+- ODP: a video or a sound that comes without its picture has a card in its place, plays, and is still there when it is saved. It was lost.
+- RustyDraw: the list of the pages to export as a picture is called Pages. It said What.
 - RustyImpress: a video hidden while it does not play leaves its poster in the animated GIF and in the pictures of a show. There was nothing in its place.
 - The color of the grid of a chart that already had one is saved when it changes. It kept the old one in the file.
 - The help of a button goes away when it is clicked or when something is typed; it stayed over the text.

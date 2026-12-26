@@ -3569,7 +3569,6 @@ PNG, sin pérdidas	PNG, senza perdita
 Por el alto (píxeles)	Per altezza (pixel)
 Por el ancho (píxeles)	Per larghezza (pixel)
 Por la resolución (ppp)	Per risoluzione (dpi)
-Qué	Cosa
 SVG, vectorial	SVG, vettoriale
 no se puede exportar	impossibile esportare
 {} × {} píxeles	{} × {} pixel
@@ -5758,3 +5757,10 @@ Cortar tras las letras:	Taglia dopo le lettere:
 Pon algún corte entre las letras	Metti un taglio tra le lettere
 Cortes sobre las primeras líneas	Tagli sulle prime righe
 De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Dei video delle diapositive resta la prima immagine, ferma e senza audio.
+Dura {}	Dura {}
+Quitar del final	Togli dalla fine
+Aparece en	Appare in
+Desaparece en	Scompare in
+En segundos, o en minutos y segundos: 1:30	In secondi, o in minuti e secondi: 1:30
+LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice non legge il ritaglio né le dissolvenze: lì viene riprodotto per intero.
+Se ha insertado «{}» en la diapositiva {}	«{}» è stato inserito nella diapositiva {}

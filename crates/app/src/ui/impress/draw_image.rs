@@ -235,7 +235,7 @@ impl Content for ImageDialog {
             What::Selection => "Lo elegido",
         }).collect();
         let mut v = vec![
-            vec![tag("Qué"), Control::Dropdown { id: WHAT, width: 210., options: list(&whats), selected: self.what }],
+            vec![tag("Páginas"), Control::Dropdown { id: WHAT, width: 210., options: list(&whats), selected: self.what }],
             vec![tag("Formato"), Control::Dropdown { id: FORMAT, width: 210., options: list(&["PNG, sin pérdidas", "JPG, para fotos", "SVG, vectorial"]), selected: self.format }],
         ];
         if self.format < 2 {

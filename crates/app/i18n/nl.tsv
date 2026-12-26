@@ -3505,7 +3505,6 @@ PNG, sin pérdidas	PNG, zonder verlies
 Por el alto (píxeles)	Op hoogte (pixels)
 Por el ancho (píxeles)	Op breedte (pixels)
 Por la resolución (ppp)	Op resolutie (dpi)
-Qué	Wat
 SVG, vectorial	SVG, vectorieel
 no se puede exportar	het kan niet worden geëxporteerd
 {} × {} píxeles	{} × {} pixels
@@ -5694,3 +5693,10 @@ Cortar tras las letras:	Knippen na letters:
 Pon algún corte entre las letras	Plaats een snede tussen de letters
 Cortes sobre las primeras líneas	Sneden over de eerste regels
 De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Van de video’s in de dia’s verschijnt het eerste beeld, stilstaand en zonder geluid.
+Dura {}	Duurt {}
+Quitar del final	Aan het eind weglaten
+Aparece en	Infaden
+Desaparece en	Uitfaden
+En segundos, o en minutos y segundos: 1:30	In seconden, of in minuten en seconden: 1:30
+LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice leest het bijsnijden en de fades niet: daar wordt alles afgespeeld.
+Se ha insertado «{}» en la diapositiva {}	‘{}’ is ingevoegd op dia {}
