@@ -86,7 +86,9 @@ fn styles(root: Option<&E>, name: &str) -> El {
     r
 }
 pub(super) fn copy(e: &E) -> El {
-    El { n: e.n.as_str().into(), a: e.a.iter().map(|(k, v)| (k.as_str().into(), v.clone())).collect(), h: e.h.iter().map(|h| match h { H::E(c) => Node::E(copy(c)), H::T(t) => Node::T(t.clone()) }).collect() }
+    let mut r = El { n: e.n.as_str().into(), a: e.a.iter().map(|(k, v)| (k.as_str().into(), v.clone())).collect(), h: e.h.iter().map(|h| match h { H::E(c) => Node::E(copy(c)), H::T(t) => Node::T(t.clone()) }).collect() };
+    crate::slides::dom::join_theme(&mut r);
+    r
 }
 
 /// Calls `g` with a shape and all those inside it.

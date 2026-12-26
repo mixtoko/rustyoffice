@@ -660,10 +660,9 @@ fn xfrm(x: &mut Xml, c: &Rect, tag: &str) {
 fn srgb(x: &mut Xml, c: &Color) {
     if c.auto {
         let _ = write!(x.0, "<a:sysClr val=\"{}\" lastClr=\"{:06X}\"/>", if c.rgb == 0 { "windowText" } else { "window" }, c.rgb & 0xFFFFFF);
-    } else if c.alpha < 1. {
-        let _ = write!(x.0, "<a:srgbClr val=\"{:06X}\"><a:alpha val=\"{}\"/></a:srgbClr>", c.rgb & 0xFFFFFF, (c.alpha * 100_000.).round() as i64);
     } else {
-        let _ = write!(x.0, "<a:srgbClr val=\"{:06X}\"/>", c.rgb & 0xFFFFFF);
+        let see = if c.alpha < 1. { format!("<a:alpha val=\"{}\"/>", (c.alpha * 100_000.).round() as i64) } else { String::new() };
+        x.raw(&ooxml::theme::picked::dml("a:", c.rgb, &see));
     }
 }
 
