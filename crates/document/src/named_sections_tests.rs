@@ -231,4 +231,23 @@ fn filled_from_its_file() {
         e.undo(false);
         assert_eq!(body(&mut e), before);
     }
+    // What it brings has sections of its own, one with the same name: no two are the same, and none leads to another file.
+    let mut other = five();
+    for (n, a) in [("Uno", "b"), ("Dos", "d")] {
+        let on = over(&other, a, a);
+        other.insert_named_section(on, &NamedSection { link: crate::SectionLink::read(Some("../y.docx"), None, None), condition: Some("1 == 2".into()), ..named(n, false, false) }).unwrap();
+    }
+    let other = other.bytes().unwrap();
+    let mut e = five();
+    let on = over(&e, "b", "c");
+    let s = NamedSection { link: crate::SectionLink::read(Some("../x.docx"), None, None), ..named("Uno", false, false) };
+    let mut at = e.insert_named_section(on, &s).unwrap();
+    for _ in 0..3 {
+        let patch = run(e.snapshot(), ooxml::Package::from_bytes(other.clone()).unwrap(), Task::Insert).unwrap();
+        at = e.fill_section(at, "Uno", patch).unwrap();
+        let v = e.named_sections();
+        let names: std::collections::HashSet<_> = v.iter().map(|s| &s.name).collect();
+        assert_eq!((v.len(), names.len(), v.iter().filter(|s| s.link.is_some()).count(), v.iter().filter(|s| s.condition.is_some()).count()), (3, 3, 1, 2), "{v:?}");
+    }
+    Editor::new(e.bytes().unwrap()).unwrap();
 }

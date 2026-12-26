@@ -308,7 +308,7 @@ fn a_section_with_a_file_and_a_condition() {
     };
     open(&mut b, 0, "");
     assert!(b.app.dialog.is_none());
-    for bad in ["notes.csv", "no.docx"] {
+    for bad in ["notes.csv", "no.docx", "own.docx"] {
         open(&mut b, 5, bad);
         assert!(b.app.dialog.is_none(), "{bad}");
         b.app.make(Action::Undo);

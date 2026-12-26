@@ -57,14 +57,17 @@ pub(super) fn typed(condition: &str, file: &str, was: &NamedSection) -> Result<(
     };
     Ok((condition, link))
 }
-/// The file a link leads to, checked, if it is a text.
-fn text_file(l: &SectionLink, base: Option<&Path>) -> Result<PathBuf, String> {
+/// The file a link leads to, checked, if it is a text and not the document itself (`own`).
+fn text_file(l: &SectionLink, base: Option<&Path>, own: Option<&Path>) -> Result<PathBuf, String> {
     let bad = |s: &str| crate::lang::tr(s).to_string();
     if !l.part.is_empty() {
         return Err(bad("El vínculo es a una sección de ese archivo, no a todo: no se puede traer"));
     }
     // Written from inside the package, that counts as a folder.
     let f = file_to_ask(l.href.strip_prefix("../").unwrap_or(&l.href), base).map_err(|e| bad(e.message()))?;
+    if own.and_then(|p| p.canonicalize().ok()).is_some_and(|p| f.canonicalize().is_ok_and(|f| f == p)) {
+        return Err(bad("Ese archivo es este mismo documento"));
+    }
     if class(&f) == Class::Word { Ok(f) } else { Err(bad("Ese archivo no es un documento de texto")) }
 }
 
@@ -73,6 +76,7 @@ struct Ask {
     link: SectionLink,
     file: PathBuf,
     base: Option<PathBuf>,
+    own: Option<PathBuf>,
 }
 impl Content for Ask {
     fn title(&self) -> String {
@@ -94,7 +98,7 @@ impl Content for Ask {
     }
     fn accept(&mut self, app: &mut App, _: &mut Dialog) -> Result<(), String> {
         // It could have been changed while the question was there.
-        if text_file(&self.link, self.base.as_deref())? != self.file {
+        if text_file(&self.link, self.base.as_deref(), self.own.as_deref())? != self.file {
             return Err(Refusal::Name.message().into());
         }
         let Some(id) = app.tabs.get(app.current).map(|t| t.id) else { return Ok(()) };
@@ -108,8 +112,9 @@ impl App {
         let link = self.vw_layout().and_then(|v| v.with_editor(|e| e.named_sections())).unwrap_or_default().into_iter().find(|s| s.name == name).and_then(|s| s.link);
         let Some(link) = link else { return };
         let base = self.folder();
-        match text_file(&link, base.as_deref()) {
-            Ok(file) => self.open_dialog(Box::new(Ask { section: name.into(), link, file, base }), vec![], 0),
+        let own = self.tabs.get(self.current).map(|t| t.path.clone());
+        match text_file(&link, base.as_deref(), own.as_deref()) {
+            Ok(file) => self.open_dialog(Box::new(Ask { section: name.into(), link, file, base, own }), vec![], 0),
             Err(e) => self.notify(e),
         }
     }

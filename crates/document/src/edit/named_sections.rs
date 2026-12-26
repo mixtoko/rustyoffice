@@ -351,10 +351,28 @@ impl Editor {
         self.not_recorded();
         let r = self.put_patch(sel, p, |e, mut new| {
             let (content, n) = e.tree.root.find(id).and_then(|x| x.child("sdtContent")).map(|c| (c.id, c.children.len())).ok_or("esa sección ya no está")?;
+            let mut used: std::collections::HashSet<String> = e.doc.named_sections.iter().map(|s| s.section.name.clone()).collect();
+            let (mut control, mut count) = (e.free_control_id(), 1);
             for h in &mut new {
                 let Child::E(x) = h else { continue };
-                // The pages are those of this document.
-                x.walk_mut(&mut |x| if x.is("pPr") { x.remove("sectPr"); });
+                x.walk_mut(&mut |x| {
+                    // The pages are those of this document.
+                    if x.is("pPr") {
+                        x.remove("sectPr");
+                    }
+                    // Its own sections have other names, and no files: one link does not lead to another.
+                    let Some(mut s) = NamedSection::of(x) else { return };
+                    s.link = None;
+                    let base = s.name.clone();
+                    while !used.insert(s.name.clone()) {
+                        count += 1;
+                        s.name = format!("{base} ({count})");
+                    }
+                    if let Some(p) = x.child_mut("sdtPr") {
+                        *p = e.section_properties(&s, control);
+                        control += 1;
+                    }
+                });
                 if hidden {
                     hide_text(x, true);
                     e.number_new(x);
