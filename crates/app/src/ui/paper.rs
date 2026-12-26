@@ -105,6 +105,13 @@ impl App {
         let p = self.tabs.get_mut(self.current)?;
         let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0).to_string();
         let mut op = pdf::Options::with_title(&base);
+        if !prints {
+            let about = super::tools::properties::for_pdf(p);
+            if !about.title.trim().is_empty() {
+                op.title = about.title.trim().into();
+            }
+            (op.author, op.subject, op.keywords) = (about.author.trim().into(), about.subject.trim().into(), about.words.trim().into());
+        }
         // A PDF saved again keeps what was noted on it.
         let noted = !prints && crate::formats::pdf(&p.path);
         let mut comments = Comments::No;
