@@ -3659,6 +3659,12 @@ impl App {
         if self.query.is_some() {
             match k {
                 Key::Esc => {
+                    // What was found while it was typed is in sight: the cursor stays there.
+                    if self.focus == Some(FieldId::Search) {
+                        if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+                            v.select_match();
+                        }
+                    }
                     self.close_search();
                     return None;
                 }

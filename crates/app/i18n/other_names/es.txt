@@ -118,6 +118,7 @@ Writer(Compare(Combine))	combinar revisiones; fusionar documentos; combinar docu
 WriterLayout(Protect)	restringir edición; solo lectura; bloquear documento
 MailMerge(Open)	cartas; carta modelo; correspondencia; enviar a varias personas; asistente para combinar correspondencia
 WriterLayout(PageFormat)	configurar página; estilo de página; margen de encuadernación; tamaño del papel
+WriterLayout(PageNumbers)	empezar la numeración en otra página; primera página de la numeración; iniciar en; números romanos
 Ribbon(Part(Turned))	horizontal; apaisado; vertical; orientación de la página
 WriterLayout(TurnPage)	una página horizontal; girar solo una página
 Writer(DifferentFirst)	primera página diferente; quitar el número de la portada

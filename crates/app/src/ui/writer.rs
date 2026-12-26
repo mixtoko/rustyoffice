@@ -372,6 +372,7 @@ impl App {
                 v.extend(super::writer_layout::MORE_FIELDS.iter().enumerate().map(|(i, k)| op(k.0, "", f(Extra::TextField(i as u8 + 3)))));
                 v.extend([
                     op("Página X de Y", "", Action::WriterLayout(super::writer_layout::Am::PageXOfY)),
+                    op("Formato de los números de página…", "", Action::WriterLayout(super::writer_layout::Am::PageNumbers)),
                     rule(),
                     op(format!("{}{}", if first_line { "✓ " } else { "     " }, crate::lang::tr("Primera página distinta")), "", f(Extra::DifferentFirst)),
                     op(format!("{}{}", if even_pages { "✓ " } else { "     " }, crate::lang::tr("Pares e impares distintos")), "", Action::WriterLayout(super::writer_layout::Am::EvenOdd)),

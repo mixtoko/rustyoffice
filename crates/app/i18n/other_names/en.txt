@@ -118,6 +118,7 @@ Writer(Compare(Combine))	merge documents; combine revisions
 WriterLayout(Protect)	restrict editing; read only; lock document
 MailMerge(Open)	mail merge wizard; form letters; letters; mailings
 WriterLayout(PageFormat)	page setup; page style; gutter; paper size
+WriterLayout(PageNumbers)	start page numbering later; start at; roman numerals; first page number
 Ribbon(Part(Turned))	landscape; portrait; page orientation
 WriterLayout(TurnPage)	one landscape page; rotate one page
 Writer(DifferentFirst)	different first page; no number on the cover

@@ -118,6 +118,7 @@ Writer(Compare(Combine))	Dokumente zusammenführen; Überarbeitungen kombinieren
 WriterLayout(Protect)	Bearbeitung einschränken; schreibgeschützt
 MailMerge(Open)	Seriendruck; Serienbrief; Sendungen; Briefe
 WriterLayout(PageFormat)	Seite einrichten; Seitenvorlage; Bundsteg; Papierformat
+WriterLayout(PageNumbers)	Seitennummerierung beginnen bei; römische Zahlen
 Ribbon(Part(Turned))	Querformat; Hochformat; Ausrichtung
 WriterLayout(TurnPage)	eine Seite im Querformat
 Writer(DifferentFirst)	erste Seite anders

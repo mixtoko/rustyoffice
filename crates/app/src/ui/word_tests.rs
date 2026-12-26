@@ -178,6 +178,13 @@ fn a_search_leaves_a_cursor() {
     b.key(Key::Esc, false);
     b.typed("Y");
     assert!(b.text().starts_with("four Y four\n"), "{:?}", b.text());
+    // Also without going on to the next one: it was already in sight.
+    b.key_with(Key::Home, true, false);
+    b.key_with(Key::Char('f'), true, false);
+    b.typed("last");
+    b.key(Key::Esc, false);
+    b.typed("Z");
+    assert!(b.text().contains("Z four"), "{:?}", b.text());
 }
 
 /// The arrows and the page keys go from page to page, not through the footers and the notes.

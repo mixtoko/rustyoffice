@@ -60,6 +60,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: the right button on a style of the ribbon modifies it or updates it from the selection. "Moderate" margins, and "Line spacing options" at the end of that list.
 - RustyWriter: Split Cell asks for the columns and rows, and also splits a cell that was not merged.
 - RustyWriter: Find a Command knows what Word and LibreOffice Writer call our orders.
+- RustyWriter: Format Page Numbers, next to Page Number: how they are written and where they start, as for a paper that counts from its third page. It was only in Page Format.
+- RustyWriter: closing the search with Esc leaves the cursor at the match in sight, and not where it was before.
+- RustyWriter: the title of a bibliography is a heading, so the table of contents has it.
+- RustyWriter: Tab with a picture of a cell chosen goes to the next cell.
 
 ### Changed
 - RustyWriter: Enter in an empty item of a sublist goes up one level, as in Word and LibreOffice; at the first level it leaves the list, as before.
