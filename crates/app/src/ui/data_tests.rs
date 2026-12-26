@@ -428,7 +428,8 @@ fn subtotals_of_two_groups() {
     b.paint();
     b.key(Key::Enter, false);
     assert!(b.app.data.panel.is_none(), "{:?}", b.app.tabs[0].note);
-    assert_eq!((b.cell("B3"), b.cell("B5"), b.cell("A6"), b.cell("C6"), b.cell("A10"), b.cell("C10")), ("Total a".into(), "Total b".into(), "Total Norte".into(), "6".into(), "Total general".into(), "7".into()));
+    // They already come together, so the order stays: Sur, and Norte with its two.
+    assert_eq!(["B3", "A4", "B6", "B8", "A9", "C9", "A10", "C10"].map(|c| b.cell(c)), ["Total a", "Total Sur", "Total b", "Total a", "Total Norte", "6", "Total general", "7"]);
 }
 
 #[test]
