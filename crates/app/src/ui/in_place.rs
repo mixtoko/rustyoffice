@@ -145,7 +145,7 @@ impl App {
         self.tabs.get(self.current).map(|p| p.id)
     }
     /// The chart where it is in the window, and what a point measures there.
-    fn chart_on_screen(&mut self, place: ChartPlace) -> Option<(Rect, f32)> {
+    pub(super) fn chart_on_screen(&mut self, place: ChartPlace) -> Option<(Rect, f32)> {
         let near = self.selected_object_id();
         match (place, self.tabs.get_mut(self.current).map(|p| &mut p.view)?) {
             (ChartPlace::Sheet { sheet, object, member }, View::Sheet(v)) if v.idx == sheet => v.chart_box(::spreadsheet::ChartAt { object, member }),
@@ -164,7 +164,7 @@ impl App {
         }
     }
     /// What the field buttons of a pivot chart leave between its top and its title.
-    fn title_room(&self, place: ChartPlace, g: &ooxml::chart::Chart) -> f32 {
+    pub(super) fn title_room(&self, place: ChartPlace, g: &ooxml::chart::Chart) -> f32 {
         match (place, self.tabs.get(self.current).map(|p| &p.view)) {
             (ChartPlace::Sheet { object, member: None, .. }, Some(View::Sheet(v))) => v.buttons_room(g, object),
             _ => 0.,

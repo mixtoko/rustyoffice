@@ -340,7 +340,7 @@ fn two_lines(s: &str) -> (String, Option<String>) {
 }
 /// It opens something under it.
 fn drops(a: Action) -> bool {
-    menus::opens_menu(a) || matches!(a, Action::MenuColor(_) | Action::TableMenu | Action::Ribbon(Op::ListMenu(..) | Op::Chart(dialog::OfChart::Kinds | dialog::OfChart::Elements | dialog::OfChart::Styles | dialog::OfChart::Palettes))) || matches!(a, Action::Ribbon(Op::Part(p)) if parts::drops(p))
+    menus::opens_menu(a) || matches!(a, Action::MenuColor(_) | Action::TableMenu | Action::Ribbon(Op::ListMenu(..) | Op::Chart(dialog::OfChart::Kinds | dialog::OfChart::Elements | dialog::OfChart::Styles | dialog::OfChart::Palettes | dialog::OfChart::Parts))) || matches!(a, Action::Ribbon(Op::Part(p)) if parts::drops(p))
 }
 
 impl App {

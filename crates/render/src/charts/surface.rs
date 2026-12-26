@@ -99,6 +99,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, q: &Group, a: Area) {
             d.o.push(Command::Polygon { points: w.map(|p| seen.at(p)).to_vec(), color });
         }
     }
+    let from = d.o.len();
     if !above {
         for h in heights.iter().filter(|_| g.y.grid) {
             d.path(vec![(vec![seen.at([front, *h, far]), seen.at([back, *h, far]), seen.at([back, *h, 1. - far])], false)], 1., grid, Dash::Solid);
@@ -106,6 +107,8 @@ pub(super) fn draw(d: &mut D, g: &Chart, q: &Group, a: Area) {
         let floor = [[0., 0., 0.], [1., 0., 0.], [1., 0., 1.], [0., 0., 1.]].map(|p| seen.at(p)).to_vec();
         d.path(vec![(floor, true)], 1., GRID_COLOR, Dash::Solid);
     }
+    d.tag(from, Part::Grid(1));
+    d.region(Part::Wall, [m.x, m.y, m.w, m.h]);
 
     // The sheet, from the back to the front.
     let along = |i: usize, n: usize| if n > 1 { i as f32 / (n - 1) as f32 } else { 0.5 };
@@ -181,6 +184,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, q: &Group, a: Area) {
     }
 
     // What is written: the numbers at the back, the names at the front.
+    let from = d.o.len();
     if shown_y {
         let (p, q) = (seen.at([back, 0., 1. - far]).0, seen.at([front, 0., far]).0);
         let (x, z) = if p <= q { (back, 1. - far) } else { (front, far) };
@@ -193,6 +197,8 @@ pub(super) fn draw(d: &mut D, g: &Chart, q: &Group, a: Area) {
             }
         }
     }
+    d.tag(from, Part::Axis(1));
+    let from = d.o.len();
     if shown_x {
         let (a, b) = (seen.at([0., 0., 1. - far]), seen.at([1., 0., 1. - far]));
         let room = ((b.0 - a.0).abs() / (n - 1).max(1) as f32).max(0.01);
@@ -211,6 +217,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, q: &Group, a: Area) {
             d.text(&name, p.0 + if to_right { t * 0.5 } else { -t * 0.5 }, p.1 + t * 0.35, &across, if to_right { 0. } else { 1. });
         }
     }
+    d.tag(from, Part::Axis(0));
 }
 /// Which of `n` points are drawn, the first and the last one among them, for `most` squares.
 fn places(n: usize, most: usize) -> Vec<usize> {

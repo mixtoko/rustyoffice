@@ -157,13 +157,8 @@ impl Chart {
     /// The same chart with its points from the first date to the last one, as Office draws it
     /// however its cells are, and without those that have none. `None`: it already is so.
     pub fn by_date(&self) -> Option<Chart> {
+        let order = self.date_order()?;
         let dates = &self.dates()?.dates;
-        if dates.iter().all(Option::is_some) && dates.windows(2).all(|w| w[0] <= w[1]) && self.series().all(|s| s.values.len() <= dates.len()) {
-            return None;
-        }
-        let mut order: Vec<usize> = (0..dates.len()).filter(|i| dates[*i].is_some()).collect();
-        // Those of the same day stay as they come.
-        sort_positions(&mut order, &mut |a, b| dates[a].unwrap_or(0.).total_cmp(&dates[b].unwrap_or(0.)).then(a.cmp(&b)));
         let sorted: Vec<Option<f64>> = order.iter().map(|i| dates[*i]).collect();
         let mut g = self.clone();
         for s in g.series_mut() {
@@ -171,5 +166,16 @@ impl Chart {
             s.dates = sorted.clone();
         }
         Some(g)
+    }
+    /// Which point goes in each place in `by_date`.
+    pub fn date_order(&self) -> Option<Vec<usize>> {
+        let dates = &self.dates()?.dates;
+        if dates.iter().all(Option::is_some) && dates.windows(2).all(|w| w[0] <= w[1]) && self.series().all(|s| s.values.len() <= dates.len()) {
+            return None;
+        }
+        let mut order: Vec<usize> = (0..dates.len()).filter(|i| dates[*i].is_some()).collect();
+        // Those of the same day stay as they come.
+        sort_positions(&mut order, &mut |a, b| dates[a].unwrap_or(0.).total_cmp(&dates[b].unwrap_or(0.)).then(a.cmp(&b)));
+        Some(order)
     }
 }
