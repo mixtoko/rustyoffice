@@ -58,7 +58,7 @@ impl SlidesView {
     fn touches(&self, f: &ShapeView, p: (f32, f32), tol: f32) -> bool {
         // A callout points out of its box.
         let points_out = f.adjust.as_ref().is_some_and(|a| a.0.contains("allout"));
-        if f.line || !f.track.is_empty() || !f.cells.is_empty() {
+        if f.line || f.framed || !f.track.is_empty() || !f.cells.is_empty() {
             return over(f, p.0, p.1, tol);
         }
         (points_out || over(f, p.0, p.1, tol)) && self.drawn(f).iter().any(|c| on(c, p, tol))

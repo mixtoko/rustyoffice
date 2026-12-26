@@ -52,7 +52,7 @@ pub fn titles(g: &Chart, size: (f32, f32), unit: f32, f: &mut Fonts) -> Vec<Titl
 }
 /// The same, with that room at the top, as `draw_under`.
 pub fn titles_under(g: &Chart, (w, h): (f32, f32), unit: f32, room: f32, f: &mut Fonts) -> Vec<TitleAt> {
-    super::make(g, [0., 0., w, h], unit, room, f).1
+    super::make(g, [0., 0., w, h], unit, room, false, f).titles
 }
 
 impl D<'_> {
