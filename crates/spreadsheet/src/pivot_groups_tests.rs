@@ -412,3 +412,15 @@ fn the_same_table_many_times() {
     let o = (0..l.sheets[0].objects.len()).find(|o| l.slicer(0, *o).is_some()).unwrap();
     assert!(matches!(&l.slicer(0, o).unwrap().source, crate::slicers::Source::Pivot { parts, .. } if parts.len() == 1));
 }
+
+/// Without groups, the subtotal of a day says the day, not its serial number.
+#[test]
+fn the_subtotal_of_a_date() {
+    let (mut l, mut e) = workbook(BANK);
+    let mut d = def("A1:C7");
+    d.rows = vec![0, 1];
+    e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5)).unwrap();
+    assert_eq!(shown(&l, 0)[1..4], ["07/01/2024|Sur|60", "07/01/2024 Total||60", "05/11/2024|Norte|10"]);
+    let dated = d.dated(&l, 0);
+    assert_eq!((d.item_shown(dated.as_ref(), 0, &super::super::Item::Num(45298.)), d.dated(&l, 1).is_none()), ("07/01/2024".into(), true));
+}

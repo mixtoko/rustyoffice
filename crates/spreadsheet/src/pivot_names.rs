@@ -53,6 +53,23 @@ impl Definition {
     pub fn item_text(&self, field: usize, i: &Item) -> String {
         self.item_name(field, i).map_or_else(|| i.text(), String::from)
     }
+    /// The format of the dates of a field, if it has them.
+    pub fn dated(&self, l: &crate::Workbook, field: usize) -> Option<(ooxml::format::Format, bool)> {
+        if field >= self.width() || self.by(field).is_some() {
+            return None;
+        }
+        let (h, c) = (l.sheets.get(self.sheet)?, self.origin.c0 + field as u32);
+        let first = (self.origin.f0 + 1..=self.origin.f1).filter_map(|f| h.cell(f, c)).find(|x| x.kind == crate::Kind::Num)?;
+        let f = l.styles.format(first.style);
+        f.is_date().then(|| (f.clone(), l.f1904))
+    }
+    /// The same as [`Definition::item_text`], with the dates as such.
+    pub fn item_shown(&self, dated: Option<&(ooxml::format::Format, bool)>, field: usize, i: &Item) -> String {
+        match (dated, i) {
+            (Some((f, f1904)), Item::Num(v)) if self.item_name(field, i).is_none() => f.number(*v, *f1904).text,
+            _ => self.item_text(field, i),
+        }
+    }
     /// The items of a field, in the order somebody gave them, and which one each code is now.
     pub(super) fn sorted_by_hand(&self, field: usize, items: Vec<Item>, mut rank: Vec<u32>) -> (Vec<Item>, Vec<u32>) {
         let Some(list) = self.by_hand.get(&field).filter(|_| self.by(field).is_none()) else { return (items, rank) };

@@ -129,7 +129,7 @@ impl App {
             DataAction::Behind => {
                 self.pivot_details(true);
             }
-            DataAction::DField(_) | DataAction::DToggle(_) | DataAction::DBox(_) | DataAction::DRemove(..) | DataAction::DFunction(_) | DataAction::DValues | DataAction::DItem(_) | DataAction::DBack | DataAction::DOption(_) => self.pivot_action(a),
+            DataAction::DField(_) | DataAction::DToggle(_) | DataAction::DBox(_) | DataAction::DRemove(..) | DataAction::DFunction(_) | DataAction::DValues | DataAction::DItem(_) | DataAction::DBack | DataAction::DOption(_) => self.placing(|s| s.pivot_action(a)),
             DataAction::DGroups(on) => self.pivot_groups(on),
             DataAction::DOrder => self.pivot_order(),
             DataAction::DFormula(true) => self.pivot_formula(),
@@ -265,7 +265,7 @@ impl App {
             return Some(WindowCommand::Paste);
         }
         match &self.data.panel {
-            Some(Panel::Pivot(_)) => self.pivot_key(k, m, text),
+            Some(Panel::Pivot(_)) => self.placing(|s| s.pivot_key(k, m, text)),
             Some(Panel::Subtotals(_)) => self.subtotals_key(k),
             Some(Panel::Csv(_)) => self.csv_key(k, m, text),
             Some(Panel::GoalSeek(_)) => self.goal_seek_key(k, m, text),
@@ -297,6 +297,9 @@ impl App {
     }
     /// Mouse released after grabbing something in a panel. Tells whether it was handled.
     pub(super) fn data_release(&mut self, x: f32, y: f32) -> bool {
+        self.placing(|s| s.drop_field(x, y))
+    }
+    fn drop_field(&mut self, x: f32, y: f32) -> bool {
         let target = self.area(x, y);
         let Some(Panel::Pivot(p)) = &mut self.data.panel else { return false };
         let Some(c) = p.grabbed.take() else { return false };

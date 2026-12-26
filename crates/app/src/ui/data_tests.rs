@@ -693,3 +693,29 @@ fn fields_put_with_two_clicks() {
     b.app.release(x, y);
     assert_eq!(of(&b), (vec![], vec![0], vec![1]));
 }
+
+/// A column of dates goes to the rows by months and years, and the panel can leave its days; one of a
+/// single month stays as it is.
+#[test]
+fn dates_go_to_a_pivot_table_by_months() {
+    let mut b = Bench::table();
+    b.app.edit(|e, v| e.write(&mut v.workbook, 0, [(0, 3, "Fecha"), (0, 4, "Zona"), (0, 5, "Pago"), (1, 3, "5/11/2024"), (1, 4, "3/2/2025"), (1, 5, "7"), (2, 3, "3/1/2025"), (2, 4, "9/2/2025"), (2, 5, "8")].map(|(f, c, t)| (f, c, t.to_string())).into()));
+    b.a("E2");
+    b.action(Action::Data(DataAction::Pivot));
+    let rows = |b: &Bench| match &b.app.data.panel {
+        Some(Panel::Pivot(p)) => p.def.rows.iter().map(|c| p.name(*c).to_string()).collect::<Vec<_>>(),
+        _ => panic!("no panel"),
+    };
+    b.action(Action::Data(DataAction::DToggle(1)));
+    assert_eq!(rows(&b), ["Zona"]);
+    b.action(Action::Data(DataAction::DToggle(1)));
+    b.action(Action::Data(DataAction::DToggle(0)));
+    b.action(Action::Data(DataAction::DToggle(2)));
+    assert_eq!(rows(&b), ["Años", "Fecha"]);
+    b.action(Action::Data(DataAction::DGroups(false)));
+    assert_eq!(rows(&b), ["Fecha"]);
+    b.action(Action::Data(DataAction::DGroups(true)));
+    b.key(Key::Enter, false);
+    b.action(Action::Data(DataAction::Accept));
+    assert_eq!((b.cell("A2"), b.cell("B2"), b.cell("C2")), ("2024".into(), "nov".into(), "7".into()));
+}
