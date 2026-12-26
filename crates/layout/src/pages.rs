@@ -200,6 +200,7 @@ pub(crate) struct Engine<'a> {
     pub uses_total: bool,
     /// The number of pages is written somewhere, headers included.
     pub shows_total: bool,
+    /// What is laid out is of the body, its cells, its boxes and its notes, and not of a header.
     pub in_body: bool,
     page_list: Vec<PageState>,
     sec: usize,
@@ -704,7 +705,6 @@ impl<'a> Engine<'a> {
         let mut v: Vec<Piece> = vec![];
         let mut beside: Vec<Excluded> = vec![];
         if self.depth < 60 {
-            let en = std::mem::replace(&mut self.in_body, false);
             let mut ant: Option<&Paragraph> = None;
             for (i, x) in b.iter().enumerate() {
                 used += v[counted..].iter().map(|p| p.height).sum::<f32>();
@@ -749,7 +749,6 @@ impl<'a> Engine<'a> {
                     }
                 }
             }
-            self.in_body = en;
         }
         // Those of a header may end below it, over the text of the page.
         if paper.is_some() {
