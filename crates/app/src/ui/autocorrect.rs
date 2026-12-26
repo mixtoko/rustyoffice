@@ -85,6 +85,16 @@ impl App {
         let l = ac::language(lang);
         self.spell.auto.tables.entry(l.clone()).or_insert_with(|| Arc::new(read_table(&l))).clone()
     }
+    /// A word is another one from now on, in its language, as it is written.
+    pub(super) fn always_correct(&mut self, lang: &str, from: &str, to: &str) -> Result<(), String> {
+        let l = ac::language(lang);
+        let mut t = (*self.auto_table(lang)).clone();
+        t.set(from, to)?;
+        save_table(&l, &t)?;
+        self.spell.auto.tables.insert(l, Arc::new(t));
+        self.program.ask(windows::Ask::Settings(self.window));
+        Ok(())
+    }
     /// Spelling language of the tab (the one chosen, or the default).
     fn autocorrect_lang(&self) -> String {
         let selected = match self.view() {

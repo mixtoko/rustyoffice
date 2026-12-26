@@ -686,7 +686,10 @@ const INSERT_IN_CALC: &[Set] = &[
     set("Comentarios", ic::COMMENT, 4, &[BigList(ic::COMMENT, "Comentario", &[on(opens(Open::Thread)), on(opens(Open::Note)), Entry::Rest("Insertar")])]),
     set("Texto", ic::HEADER, 3, &[Small(ic::HEADER, "", Action::OpenHeaderFooter(false)), Small(ic::FOOTER, "Pie y número", Action::OpenHeaderFooter(true)), ART, SIGNATURE_LINE]),
     set("Símbolos", ic::OMEGA, 3, &[Big(ic::EQUATION, "", Action::Equation), FIELD_SIGNS]),
-    set("Controles", ic::CONTROLS, 1, &[Big(ic::CONTROLS, "Controles", dt(Dt::Menu(Group::Controls)))]),
+    set("Controles", ic::CONTROLS, 1, &[
+        Big(ic::CONTROLS, "Controles", dt(Dt::Menu(Group::Controls))),
+        Both(ic::CHECK, "Casillas", more(More::Checkboxes(true)), &[on(more(More::Checkboxes(true))), on(more(More::Checkboxes(false)))]),
+    ]),
 ];
 const LAYOUT_CALC: &[Set] = &[
     cornered(
@@ -782,7 +785,7 @@ const REVIEW_CALC: &[Set] = &[
         ic::LOCK,
         6,
         &[
-            BigList(ic::LOCK, "Proteger hoja", &[on(opens(Open::Protect(Some(0)))), on(opens(Open::Unprotect(Some(0))))]),
+            BigList(ic::LOCK, "Proteger hoja", &[on(opens(Open::Protect(Some(0)))), on(opens(Open::Unprotect(Some(0)))), Bar, on(opens(Open::AllowedRanges))]),
             BigList(ic::BOOKS, "Proteger libro", &[on(opens(Open::Protect(None))), on(opens(Open::Unprotect(None))), Bar, on(Action::Password(password::Op::SaveAs)), Entry::Rest("Herramientas")]),
         ],
     ),

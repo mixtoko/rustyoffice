@@ -15,7 +15,7 @@ use std::sync::Arc;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Content {
     pub value: Value,
-    /// Shared string, which may have letters in several formats.
+    /// Shared string, which may have letters in several formats; with an error, the picture of the cell.
     pub(crate) shared: Option<u64>,
     /// In English and without the equals sign.
     pub formula: Option<String>,
@@ -897,6 +897,7 @@ impl Editor {
                         }
                         let (kind, datum) = match (&x.formula, x.shared, x.value) {
                             (Some(t), ..) => (Kind::Inline, h.save_text(&format!("={}", l.books.local(t)))),
+                            (_, Some(d), Value::Error(_)) => (Kind::Error, d),
                             (_, Some(d), _) => (Kind::SharedStr, d),
                             (_, _, Value::Num(n)) => (Kind::Num, n.to_bits()),
                             (_, _, Value::Log(b)) => (Kind::Bool, b as u64),
@@ -1146,6 +1147,10 @@ impl Editor {
         let mut last: Option<(String, u16, Content, Option<u16>)> = None;
         for (f, c, t) in v {
             crate::apart::go_on_at(f)?;
+            // A picture says the error it is for the formulas: leaving that as it was keeps it.
+            if l.sheets[i].cell(f, c).is_some_and(|x| x.vm().is_some() && l.raw(&l.sheets[i], x) == t) {
+                continue;
+            }
             let style = l.sheets[i].style(f, c);
             if let Some((_, _, x, e)) = last.as_ref().filter(|u| u.1 == style && u.0 == t) {
                 r.push((f, c, Some(x.clone()), *e));
@@ -1159,6 +1164,9 @@ impl Editor {
             // A formula says something else in each cell.
             last = (!t.starts_with('=')).then(|| (t, style, x.clone(), e));
             r.push((f, c, Some(x), e));
+        }
+        if r.is_empty() {
+            return Ok(());
         }
         let rows: Vec<u32> = r.iter().map(|x| x.0).collect();
         self.change(l, i, r, focus)?;
@@ -1229,7 +1237,7 @@ impl Editor {
             array,
             covered: false,
             value: if x.formula { Value::Empty } else { crate::eval::cell_value(l, h, f, c) },
-            shared: (x.kind == Kind::SharedStr && !x.formula).then_some(x.datum),
+            shared: x.kept(),
             formula: if x.formula { h.formula(f, c) } else { None },
         }
     }
@@ -1580,7 +1588,7 @@ impl Editor {
         #[cfg(test)]
         STYLES_READ.set(STYLES_READ.get() + 1);
         let (p, b) = (t.part.clone(), t.tree.write());
-        l.styles = Arc::new(crate::styles::Styles::read(&t.tree.root.to_node(), l.styles.theme.clone()));
+        l.styles = Arc::new(l.styles.again(&t.tree.root.to_node()));
         self.package.set(&p, b);
     }
     /// Changes the format of a range. `what` says what to change in each cell.

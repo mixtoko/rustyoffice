@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- The question before opening the file of a link shows the whole path, in as many lines as it takes. A very long one was cut in the middle; if it does not fit now, it is not opened.
 - **RustyWriter: typing in a table of thousands of rows is as quick as in a short one**: only the page of the cell is laid out again, and what follows if the row is taller.
 - **RustyImpress and RustyDraw: the masters have a tab in the ribbon while they are changed**, with a new one, its copy, its name, the designs, the colors, the background and the way out. The menu of a master opens where the pointer is, not at the foot of the window, and the list of New Slide duplicates the one in view.
 - RustyDraw: Dimension Line in the Design tab takes the tool, with the options of the chosen one in its list; it only opened the options. The gallery is in view in the Insert tab.
@@ -110,6 +111,22 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyWriter: links to a heading, a bookmark or a file.** Insert > Hyperlink says where it leads: a page of the web or an address of mail, a heading or a bookmark of the document, chosen
+  from a list, or a file. A file is never opened without asking.
+- **Spelling:** the F7 panel changes a word in the whole text at once, and the menu of a word can have it corrected always from now on. In RustyWriter a word written twice in a row («the the») is
+  underlined too, to take the second one away. Words in capitals and words with numbers can be checked: it is chosen in the preferences.
+- **RustyWriter:** two clicks on a picture open its properties.
+- **RustyCalc: dates are filtered by year, month and day**, in a tree with a box for each one, and with the filters for today, this week, last month, this year and the like. Those
+  are kept in the file as Excel does, and Reapply Filter brings them up to date. The status bar says how many of the rows are shown.
+- **RustyCalc: checkboxes in the cells, as those of Excel 365** (Insert > Checkboxes in Cells): a click or the space bar ticks them, one or all the selected ones; for the formulas they
+  are TRUE and FALSE. In ODS, which has none, those values are what stays, and it is said.
+- **RustyCalc: the pictures that are the content of a cell are seen**, and go with it when it is copied, sorted or moved. They were a `#VALUE!`. In ODS they go over their cell. To another workbook they do not go yet, and it says so.
+- **RustyCalc: patterns and gradients in the cells**: they are seen as they are, and the Fill page of Format Cells makes them. In ODS they are still one similar color.
+- **RustyCalc: links to files**, typed or chosen, in cells and in the text of shapes. Only documents, pictures, sound and video of this computer are opened, and always after asking; a
+  link to a program is not even made. The relative ones are right in ODS too.
+- **RustyCalc: in Text to Columns each column can be text, a date with its parts in some order, or left out**, and the result can go to another place.
+- **RustyCalc: editable ranges of a protected sheet** (Tools > Editable Ranges): made, changed and removed, with a password of their own or without it. Writing in one with a password asks
+  for it.
 - **RustyWriter: a shape is filled with a gradient, a pattern or a picture, its line has everything, and it has shadow, glow, soft edges, a reflection and transparency**, with
   the same dialogs as in RustyImpress. All of it is drawn, also in PDF, and kept in DOCX and ODT; a pattern was seen as a plain colour and the effects were not seen.
 - **RustyCalc: comments with replies, as in Excel.** Ctrl+Alt+C starts one or opens the conversation of the cell: replying, changing or deleting each thing that was said, and resolving
@@ -220,6 +237,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- **ODT:** a link to a file beside the document is written as LibreOffice does; it did not find the file.
+- **RustyWriter, with the changes tracked:** the bookmarks of a text that is turned into a table, moved, sorted, dragged elsewhere or given a link go with it when that is accepted; they were lost, and the
+  references to them with them. So do the comments of a text given a link, and those that ended in a paragraph that goes. And a form field put in the middle of struck out text is no longer struck out too.
 - **A touchpad moves things by as much as the fingers do**: a small gesture passes one slide and not several, the zoom with Ctrl goes little by little, and lists, sheets, panels and
   dialogs follow the fingers. Each tiny movement counted as a whole notch of a wheel. The wheel of a mouse does what it did, and turning one that is also pushed sideways no longer scrolls down.
 - RustyImpress: the wheel moves speaker notes that are longer than their box, and in the slide sorter Ctrl and the wheel change the size of the slides in it. They changed the slide, and the zoom of the view behind.

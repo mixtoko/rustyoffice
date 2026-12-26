@@ -11,6 +11,8 @@ use spreadsheet::shape_words::InShape;
 use std::sync::Arc;
 
 mod decorations;
+mod in_cell;
+pub use in_cell::paint_fancy;
 mod shapes;
 pub mod shape_links;
 pub mod hits;
@@ -865,12 +867,12 @@ impl SheetView {
         // Backgrounds.
         let paint_fill = |fi: u32, c: u32, b: Rect, o: &mut Vec<Command>, force: bool| {
             let ef = effect(fi, c);
-            let color = ef
-                .as_ref()
-                .and_then(|e| e.dxf.fill)
-                .or(l.styles.style(h.style(fi, c)).fill)
-                .or_else(|| table(&l, h, fi, c).and_then(|t| t.fill));
-            if let Some(color) = color.or(force.then_some(0xFFFFFF)) {
+            let ruled = ef.as_ref().and_then(|e| e.dxf.fill);
+            let style = l.styles.style(h.style(fi, c));
+            let color = ruled.or(style.fill).or_else(|| table(&l, h, fi, c).and_then(|t| t.fill));
+            let fancy = style.fancy.as_deref().filter(|_| ruled.is_none());
+            if fancy.is_some_and(|f| paint_fancy(o, f, [b[0] - px, b[1] - px, b[2] + px, b[3] + px], z, (xd(0.), yd(0.)))) {
+            } else if let Some(color) = color.or(force.then_some(0xFFFFFF)) {
                 o.push(Command::Rect { x: b[0] - px, y: b[1] - px, w: b[2] + px, h: b[3] + px, color });
             }
             if let Some(m) = ef.as_ref().and_then(|e| e.bar) {
@@ -1119,6 +1121,9 @@ impl SheetView {
     #[allow(clippy::too_many_arguments)]
     fn cell(&self, h: &Sheet, fi: u32, c: &Cell, b: Rect, mut lim: (f32, f32), button: f32, z: f32, ef: Option<spreadsheet::conditional::Effect>, f: &mut Fonts, o: &mut Vec<Command>) {
         if !self.paper && self.under_field == Some((self.idx, fi, c.col as u32)) {
+            return;
+        }
+        if matches!(c.kind, Kind::Bool | Kind::Error) && self.in_cell(h, c, b, z, ef.as_ref().and_then(|e| e.dxf.color), o) {
             return;
         }
         let l = &self.workbook;
@@ -1846,6 +1851,12 @@ impl SheetView {
         s.others.clear();
     }
 
+    /// How many rows of the list under the cursor, or of the first one, its filter shows.
+    pub fn rows_shown(&self) -> Option<String> {
+        let cur = self.est.get(self.idx)?.cur;
+        let (n, all) = self.workbook.sheets.get(self.idx)?.rows_filtered(cur)?;
+        Some(trf!("{} de {} filas", n, all))
+    }
     /// What is asked for of the selection: a bit for each of average, count, count of numbers,
     /// minimum, maximum and sum.
     pub fn summary(&self, wanted: u8) -> Option<String> {

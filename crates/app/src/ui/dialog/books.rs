@@ -102,7 +102,7 @@ impl Content for Links {
         let state = |k: usize| crate::lang::tr(if self.waiting.contains(&k) { "sin leer" } else { "valores guardados" });
         // Where it leads is said whole: the name alone could be of any file.
         let options = self.list.iter().map(|(k, p, n)| {
-            let (name, _) = crate::ui::shared::file_link_lines(Path::new(p));
+            let (name, _) = crate::ui::shared::file_link_brief(Path::new(p));
             format!("{name}   ·   {}   ·   {}", if *n == 1 { crate::lang::tr("1 fórmula").to_string() } else { trf!("{} fórmulas", n) }, state(*k))
         });
         let mut v = vec![vec![Control::List { id: LIST, width: 580., rows: 6, options: options.collect(), selected: self.selected }]];
@@ -110,8 +110,8 @@ impl Content for Links {
             v.push(vec![Control::Muted(match ::spreadsheet::books::is_network(p) {
                 true => crate::lang::tr("Está en otro equipo de la red: no se lee. Se conservan sus valores.").to_string(),
                 false => {
-                    let (name, folder) = crate::ui::shared::file_link_lines(Path::new(p));
-                    folder.concat() + if folder.is_empty() { "" } else { "/" } + &name
+                    let (name, folder) = crate::ui::shared::file_link_brief(Path::new(p));
+                    format!("{folder}{}{name}", if folder.is_empty() { "" } else { "/" })
                 }
             })]);
         }
@@ -327,7 +327,7 @@ impl App {
             return Err("El vínculo ha cambiado mientras se leía".into());
         }
         let path = r.source.clone().unwrap_or_else(|| l.books.path_text(r.k));
-        let name = crate::ui::shared::file_link_lines(Path::new(&path)).0;
+        let name = crate::ui::shared::file_link_brief(Path::new(&path)).0;
         let fail = |e: &str| trf!("No se ha podido leer «{}»: {}", name, crate::lang::tr(e));
         let taken = r.book.and_then(|b| l.asked_of(r.k).take(&b)).map_err(|e| fail(&e))?;
         Ok(Got { k: r.k, target: r.target, source: r.source, name, taken })

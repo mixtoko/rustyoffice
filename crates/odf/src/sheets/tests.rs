@@ -908,6 +908,115 @@ fn filters_with_conditions() {
     assert_eq!(views(&m), [3]);
 }
 
+/// Years, months and days that are shown go as from one day to another, and the same rows are seen.
+#[test]
+fn filters_by_date() {
+    use spreadsheet::filter::Criterion;
+    use spreadsheet::filter_dates::{DateGroup, Dynamic};
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+    let data = ["Fecha", "2023-12-31", "2024-01-05", "2024-02-29", "2024-03-01", "2025-07-09", "nada", "=TODAY()"];
+    e.write(&mut l, 0, data.iter().enumerate().map(|(f, t)| (f as u32, 0, t.to_string())).collect()).unwrap();
+    e.filter_values(&mut l, 0, Some(spreadsheet::Range { f0: 0, c0: 0, f1: 7, c1: 0 })).unwrap();
+    let mut trip = |k: Criterion| {
+        e.filter_by(&mut l, 0, 0, Some(k), None).unwrap();
+        let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+        let m = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+        let seen = |l: &Workbook| (1..8).filter(|f| l.sheets[0].height.size(*f) > 0.).collect::<Vec<u32>>();
+        assert_eq!(seen(&m), seen(&l));
+        let b = e.bytes(&l).unwrap();
+        // The conditions say so themselves, applied again.
+        let mut m = m;
+        let mut d = spreadsheet::edit::Editor::new(to_xlsx(&o.bytes).unwrap().bytes, false).unwrap();
+        let g = m.sheets[0].filter.clone().unwrap();
+        assert!(g.active(), "{}", String::from_utf8_lossy(&b[..2]));
+        d.reapply_filters(&mut m, 0).unwrap();
+        assert_eq!(seen(&m), seen(&l));
+        (seen(&l), o.warnings)
+    };
+    let g = |p, level| DateGroup::of(p, level);
+    let dates = |v: &[DateGroup], t: &[&str]| Criterion::Dates { groups: v.iter().copied().collect(), texts: t.iter().map(|t| t.to_string()).collect() };
+    assert_eq!(trip(dates(&[g([2024, 0, 0, 0, 0, 0], 1)], &[])), (vec![2, 3, 4], vec![]));
+    assert_eq!(trip(dates(&[g([2024, 2, 0, 0, 0, 0], 2), g([2025, 7, 9, 0, 0, 0], 3)], &["nada"])).0, [3, 5, 6]);
+    let (seen, w) = trip(Criterion::Dynamic { kind: Dynamic::Today, limits: (None, None) });
+    assert!(seen == [7] && w.len() == 1 && w[0].contains("con las fechas"), "{w:?}");
+}
+
+/// The same picture in many cells is looked at once.
+#[test]
+fn a_picture_in_many_cells() {
+    let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+    png.resize(4 << 20, 0);
+    let b = cell_picture::put(spreadsheet::blank::template("H"), &png, "<rv s=\"0\"><v>0</v><v>5</v><v>x</v></rv>");
+    let mut q = Package::from_bytes(b).unwrap();
+    let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+    let rows: String = (10..4910).map(|f| format!("<row r=\"{f}\"><c r=\"B{f}\" t=\"e\" vm=\"2\"><v>#VALUE!</v></c></row>")).collect();
+    q.set("xl/worksheets/sheet1.xml", s.replace("</sheetData>", &(rows + "</sheetData>")).into_bytes());
+    let b = q.write().unwrap();
+    let t = testdir::CpuTimer::start();
+    let o = from_xlsx(&b).unwrap();
+    assert!(t.elapsed().as_secs() < 3, "{:?}", t.elapsed());
+    let q = Package::from_bytes(o.bytes).unwrap();
+    assert_eq!(q.names().filter(|n| n.to_lowercase().starts_with("pictures/")).count(), 1);
+}
+
+/// ODS has one colour in a cell: the one halfway.
+#[test]
+fn gradients_are_one_colour() {
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+    let f = spreadsheet::styles::Fancy::Gradient { degrees: 90., from: None, stops: vec![(0., 0xFFFFFF), (1., 0x204060)] };
+    e.style(&mut l, 0, spreadsheet::Range::single(0, 0), &|_, _| vec![spreadsheet::Restyle::Fancy(f.clone())]).unwrap();
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    assert!(o.warnings.iter().any(|w| w.contains("degradados")));
+    let m = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+    assert_eq!(m.styles.style(m.sheets[0].style(0, 0)).fill, Some(0x90A0B0));
+}
+
+/// In ODF the document counts as a folder: what is beside it is one step up.
+#[test]
+fn links_to_files() {
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+    let links = ["a%20b/x.pdf", "../y.ods", "file:///casa/z.pdf", "https://example.org/a"];
+    for (f, t) in links.iter().enumerate() {
+        e.link(&mut l, 0, (f as u32, 0), Some(t.to_string()), Some("x".into())).unwrap();
+    }
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    let x = String::from_utf8(Package::from_bytes(o.bytes.clone()).unwrap().part("content.xml").unwrap()).unwrap();
+    for t in ["../a%20b/x.pdf", "../../y.ods", "file:///casa/z.pdf", "https://example.org/a"] {
+        assert!(x.contains(&format!("xlink:href=\"{t}\"")), "{t}: {x}");
+    }
+    let m = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+    assert_eq!((0..4).map(|f| m.sheets[0].link_at(f, 0).unwrap().target.clone()).collect::<Vec<_>>(), links);
+}
+
+#[path = "../../../spreadsheet/src/cell_pictures_example.rs"]
+mod cell_picture;
+
+/// A checkbox is its value, and the picture of a cell goes over it.
+#[test]
+fn checkboxes_and_pictures_in_cells() {
+    let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
+    png.extend([0, 0, 0, 200, 0, 0, 0, 100, 8, 2, 0, 0, 0]);
+    let b = cell_picture::put(spreadsheet::blank::template("H"), &png, "<rv s=\"0\"><v>0</v><v>5</v><v>un gato</v></rv>");
+    let mut l = workbook(&b);
+    let mut e = spreadsheet::edit::Editor::new(b, false).unwrap();
+    let r = spreadsheet::Range { f0: 5, c0: 0, f1: 5, c1: 0 };
+    e.set_checkboxes(&mut l, 0, &[r], true).unwrap();
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    assert_eq!(o.warnings, ["Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.", "Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO."]);
+    let m = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+    let h = &m.sheets[0];
+    assert_eq!([(1, 1), (2, 1), (5, 0)].map(|(f, c)| m.visible(h, f, c)), ["", "#¡VALOR!", "FALSO"]);
+    let [x] = &h.objects[..] else { panic!("{:?}", h.objects.len()) };
+    let spreadsheet::Anchor::TwoCell(a, z) = &x.anchor else { panic!("{:?}", x.anchor) };
+    assert_eq!((a.row, a.col, z.row, z.col), (1, 1, 1, 1));
+}
+
 /// Conditions of several columns joined by OR, which a filter of Excel cannot say, in a sheet and in a table.
 #[test]
 fn filters_joined_by_or() {

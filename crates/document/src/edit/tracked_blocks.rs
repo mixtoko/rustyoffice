@@ -45,11 +45,12 @@ impl Editor {
             _ => whole_text::struck_table(e),
         }
     }
-    /// Copies of some blocks to be put at `at`, with their own notes, comments and names; and which
+    /// Copies of some blocks that go to another place, to be put at `at`, with their own notes, comments and names; and which
     /// paragraph of the copy is each one of theirs.
     pub(super) fn copies(&mut self, v: &[Elem], at: u32) -> R<(Vec<Elem>, HashMap<u32, u32>)> {
         let mut new: Vec<Elem> = v.iter().map(|x| self.tree.copy(x)).collect();
         let ids = paragraphs(v).into_iter().zip(paragraphs(&new)).collect();
+        self.names_to_move(&mut new, false);
         self.make_own(&mut new, at)?;
         Ok((new, ids))
     }
@@ -210,6 +211,7 @@ impl Editor {
             return Ok(());
         }
         let mut new = elems(new);
+        self.names_to_move(&mut new, false);
         self.make_own(&mut new, at)?;
         self.put_struck(parent, i, n, new);
         Ok(())
@@ -422,7 +424,7 @@ impl Editor {
                 match h {
                     // No links inside links.
                     Child::E(e) if matches!(e.local(), "hyperlink" | "ins" | "moveTo") => take(e.children, o),
-                    Child::E(e) if matches!(e.local(), "r" | "sdt" | "fldSimple" | "smartTag" | "oMath") && e.child("commentReference").is_none() => o.push(Child::E(e)),
+                    Child::E(e) if matches!(e.local(), "r" | "sdt" | "fldSimple" | "smartTag" | "oMath" | "bookmarkStart" | "bookmarkEnd" | "commentRangeStart" | "commentRangeEnd") => o.push(Child::E(e)),
                     _ => {}
                 }
             }
@@ -431,6 +433,7 @@ impl Editor {
         clear_changes(&mut inside);
         whole_text::whole_fields(std::slice::from_mut(&mut inside));
         let mut inside = self.tree.copy(&inside);
+        self.names_to_move(std::slice::from_mut(&mut inside), false);
         self.make_own(std::slice::from_mut(&mut inside), p)?;
         let end = b - self.strike_at(x, &mut f, a, b);
         if inside.is("p") {

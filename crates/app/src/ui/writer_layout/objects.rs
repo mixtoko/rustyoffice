@@ -393,8 +393,15 @@ impl App {
                 Then::Nothing
             }
         };
-        if times >= 2 && !m.shift && self.write_in_chosen(Some((x, y))) {
-            return true;
+        if times >= 2 && !m.shift {
+            if self.write_in_chosen(Some((x, y))) {
+                return true;
+            }
+            if self.can_edit() && self.chosen_picture() {
+                self.dnd = Drag::No;
+                self.make(Action::Dialog(crate::ui::dialog::Act::Open(crate::ui::dialog::Open::Picture)));
+                return true;
+            }
         }
         self.writer_layout.drag_obj = Some(ObjectDrag { handle: None, from: (x, y), until: (x, y), then });
         self.writer_layout.pressed = Some(ov.id);
@@ -565,6 +572,11 @@ impl App {
             self.object_cmd(Am::ShapeText);
         }
         shape
+    }
+    /// What is chosen is a picture, alone.
+    fn chosen_picture(&mut self) -> bool {
+        let Some(id) = self.selected_object_id().filter(|_| self.all_chosen().len() < 2) else { return false };
+        self.vw_layout().and_then(|v| v.with_editor(|e| e.object_info(id))).flatten().is_some_and(|i| i.image && !i.shape)
     }
     /// The same, only if it can be written in on the page.
     pub(super) fn enter_chosen(&mut self, at: Option<(f32, f32)>) -> bool {

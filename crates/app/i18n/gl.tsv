@@ -214,7 +214,6 @@ Quitar el hipervínculo	Retirar a hiperligazón
 Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Intro comeza outra liña e Ctrl+Intro acepta. Sen texto, bórrase.
 Intro empieza otra línea y Ctrl+Intro acepta.	Intro comeza outra liña e Ctrl+Intro acepta.
 Texto       	Texto       
-Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Unha web (https://…), un correo (ana@…) ou un sitio do libro (#Folla2!A1).
 2 colores	2 cores
 3 banderas	3 bandeiras
 3 colores	3 cores
@@ -5772,6 +5771,85 @@ PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en Li
 Raya (veces el grosor)	Raia (veces o grosor)
 Hueco	Oco
 Propio	Propio
+{} de {} filas	{} de {} filas
+Volver a aplicar el filtro	Volver aplicar o filtro
+Filtros de fecha	Filtros de data
+Filtros de número	Filtros de número
+Ordenar de más antiguo a más reciente	Ordenar do máis antigo ao máis recente
+Ordenar de más reciente a más antiguo	Ordenar do máis recente ao máis antigo
+Volver a los valores	Volver aos valores
+Ayer	Onte
+Mañana	Mañá
+Desde principio de año	Desde principio de ano
+El año pasado	O ano pasado
+El año que viene	O ano que vén
+El mes pasado	O mes pasado
+El mes que viene	O mes que vén
+El trimestre pasado	O trimestre pasado
+El trimestre que viene	O trimestre que vén
+Esta semana	Esta semana
+Este año	Este ano
+Este mes	Este mes
+Este trimestre	Este trimestre
+La semana pasada	A semana pasada
+La semana que viene	A semana que vén
+Por debajo de la media	Por debaixo da media
+Por encima de la media	Por riba da media
+Trimestre {} de cualquier año	Trimestre {} de calquera ano
+{} de cualquier año	{} de calquera ano
+Color de la trama	Cor da trama
+Cruces finas	Cruces finas
+Cruces gruesas	Cruces grosas
+Cuadros	Cadros
+De abajo arriba	De abaixo a arriba
+De arriba abajo	De arriba a abaixo
+Desde el centro	Desde o centro
+Desde la esquina inferior derecha	Desde a esquina inferior dereita
+Desde la esquina superior derecha	Desde a esquina superior dereita
+Desde la esquina superior izquierda	Desde a esquina superior esquerda
+Diagonal hacia abajo	Diagonal cara abaixo
+Diagonal hacia arriba	Diagonal cara arriba
+El que tiene	O que ten
+Franjas hacia abajo	Franxas cara abaixo
+Franjas hacia arriba	Franxas cara arriba
+Franjas horizontales	Franxas horizontais
+Franjas verticales	Franxas verticais
+Gris al 12,5 %	Gris ao 12,5 %
+Gris al 25 %	Gris ao 25 %
+Gris al 50 %	Gris ao 50 %
+Gris al 6,25 %	Gris ao 6,25 %
+Gris al 75 %	Gris ao 75 %
+Líneas hacia abajo	Liñas cara abaixo
+Líneas hacia arriba	Liñas cara arriba
+Sentido	Sentido
+Un solo color	Unha soa cor
+Último color	Última cor
+Casillas en las celdas	Caixas de verificación nas celas
+Quitar las casillas	Retirar as caixas de verificación
+Casillas	Caixas
+Este enlace no se abre por seguridad: la ruta es demasiado larga para enseñarla entera	Esta ligazón non se abre por seguridade: a ruta é longa de máis para amosala enteira
+Archivo…	Ficheiro…
+Una web (https://…), un correo (ana@…), un archivo o un sitio del libro (#Hoja2!A1).	Unha web (https://…), un correo (ana@…), un ficheiro ou un lugar do libro (#Folla2!A1).
+Escribe la celda donde empieza el resultado, como C1	Escribe a cela onde comeza o resultado, como C1
+Fecha (año, mes, día)	Data (ano, mes, día)
+Fecha (día, mes, año)	Data (día, mes, ano)
+Fecha (mes, día, año)	Data (mes, día, ano)
+No importar	Non importar
+Poner el resultado en	Poñer o resultado en
+¿Sobrescribir lo que hay ahí?	Sobrescribir o que hai aí?
+Cambiar rango	Cambiar intervalo
+Con la hoja protegida, aquí se podrá seguir escribiendo.	Coa folla protexida, aquí poderase seguir escribindo.
+Contraseña (opcional)	Contrasinal (opcional)
+Desprotege antes la hoja: sus rangos editables no se cambian mientras está protegida	Desprotexe antes a folla: os intervalos editables non se cambian mentres está protexida
+Escribe un rango, como A1:C10	Escribe un intervalo, como A1:C10
+Este rango pide una contraseña	Este intervalo pide un contrasinal
+Rangos editables de la hoja	Intervalos editables da folla
+Rango{}	Intervalo{}
+Ya hay un rango con ese nombre	Xa hai un intervalo con ese nome
+Ya se puede escribir en este rango	Xa se pode escribir neste intervalo
+con contraseña	con contrasinal
+solo para algunos usuarios	só para algúns usuarios
+Rangos editables…	Intervalos editables…
 Dura {}	Dura {}
 Quitar del final	Quitar do final
 Aparece en	Aparece en
@@ -5784,6 +5862,22 @@ Esta forma no admite efectos	Esta forma non admite efectos
 Esa parte del gráfico no se puede quitar	Esa parte do gráfico non se pode quitar
 Las series de un gráfico dinámico se quitan en su tabla	As series dun gráfico dinámico quítanse na súa táboa
 Este tipo de gráfico necesita todas sus series	Este tipo de gráfico necesita todas as súas series
+Desde la esquina inferior izquierda	Desde a esquina inferior esquerda
+Las imágenes que son el contenido de una celda no pasan a otro libro	As imaxes que son o contido dunha cela non pasan a outro libro
 Aún no se ha cambiado nada en este documento	Aínda non se cambiou nada neste documento
 Escribir encima de lo que hay	Escribir enriba do que hai
 Ir al último cambio	Ir ao último cambio
+Un título del documento	Un título do documento
+Un marcador	Un marcador
+El documento no tiene títulos	O documento non ten títulos
+El documento no tiene marcadores	O documento non ten marcadores
+ese no es el nombre de un archivo	ese non é o nome dun ficheiro
+Quitar la repetida	Quitar a repetida
+Corregir siempre ▸	Corrixir sempre ▸
+Cambiar todo	Cambiar todo
+{} palabras cambiadas	Palabras cambiadas: {}
+Palabra repetida:	Palabra repetida:
+Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Gardado, pero agora non se corrixe ao escribir: está desactivado nas opcións de autocorrección
+Desde ahora, «{}» se corrige a «{}» al escribir	Desde agora, «{}» corríxese a «{}» ao escribir
+Revisar también las palabras en MAYÚSCULAS	Revisar tamén as palabras en MAIÚSCULAS
+Revisar también las palabras con números	Revisar tamén as palabras con números
