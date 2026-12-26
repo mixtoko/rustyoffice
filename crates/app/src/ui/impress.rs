@@ -1485,12 +1485,16 @@ impl App {
         if own.is_none() && self.paste_over_cells(&s) {
             return;
         }
+        let keep = self.keeps_look();
+        if own.is_some() {
+            self.pasting.took = Some(super::paste_look::Took::Themed);
+        }
         let Some(v) = self.slides() else { return };
         if v.text.is_some() {
             if let Some(c) = own {
                 self.in_text(|e, i, t| {
                     let (a, b) = t.range();
-                    e.paste_text(i, t.shape, t.body, a, b, &c)
+                    e.paste_text(i, t.shape, t.body, a, b, &c, keep)
                 });
                 return;
             }
@@ -1514,7 +1518,7 @@ impl App {
                 self.impress_op(Op::TextBox);
                 let s2 = s.clone();
                 self.in_text(|e, i, t| match &own {
-                    Some(c) => e.paste_text(i, t.shape, t.body, t.cur, t.cur, c),
+                    Some(c) => e.paste_text(i, t.shape, t.body, t.cur, t.cur, c, keep),
                     None => e.write(i, t.shape, t.body, t.cur, t.cur, &s2, &[]),
                 });
             }

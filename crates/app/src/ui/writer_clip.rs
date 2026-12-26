@@ -234,7 +234,8 @@ impl App {
             self.paste_lacks = true;
             return false;
         }
-        let (data, partial) = (r.data.to_vec(), r.partial);
+        let (data, partial, keep) = (r.data.to_vec(), r.partial, self.keeps_look());
+        self.pasting.took = Some(if here { super::paste_look::Took::Own } else { super::paste_look::Took::Themed });
         self.edit_word(|e, s| {
             let (s, ids) = match &own {
                 Some(c) if here => e.paste_objects(s, &c.clip)?,
@@ -243,7 +244,7 @@ impl App {
                         Some(q) => q,
                         None => Package::from_bytes(data).map_err(|_| "lo copiado no se puede leer")?,
                     };
-                    let (s, ids, l) = clip::guarded(|| Some(e.paste_carried(s, q, partial))).ok_or("no se ha podido hacer")??;
+                    let (s, ids, l) = clip::guarded(|| Some(e.paste_carried(s, q, partial, keep))).ok_or("no se ha podido hacer")??;
                     lost = l;
                     (s, ids)
                 }

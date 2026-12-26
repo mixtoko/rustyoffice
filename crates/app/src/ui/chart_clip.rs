@@ -28,7 +28,7 @@ impl ChartOut {
                 (Some(p), Some(b)) => Ok((p.clone(), b.clone())),
                 (p, _) => carry::detached(p.as_deref(), &self.chart, &self.theme),
             };
-            both.map(|(xml, book)| ClippedChart { xml, book, size: self.size, description: self.description.clone() }.bytes()).unwrap_or_default()
+            both.map(|(xml, book)| ClippedChart { xml, book, size: self.size, description: self.description.clone() }.bytes_with(&self.theme)).unwrap_or_default()
         })
     }
 }
@@ -86,9 +86,9 @@ impl App {
         let Some([_, _, w, h]) = self.chosen_box() else { return false };
         let fonts = &mut self.fonts;
         let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return false };
-        let Some((chart, (part, book), description)) = v.with_editor_mut(|e| Some((e.chart(id)?.0, e.copy_chart(id)?, e.alt_text(id)))).flatten() else { return false };
+        let Some((chart, (part, book), description, theme)) = v.with_editor_mut(|e| Some((e.chart(id)?.0, e.copy_chart(id)?, e.alt_text(id), e.theme()))).flatten() else { return false };
         let commands = render::charts::draw(&chart, 0., 0., w, h, fonts);
-        self.outgoing = Some(Arc::new(ChartOut { part: Some(part), book: Some(book), chart, theme: Default::default(), size: (w, h), description, picture: Picture { commands, area: [0., 0., w, h], ppi: 72. }, made: OnceLock::new() }));
+        self.outgoing = Some(Arc::new(ChartOut { part: Some(part), book: Some(book), chart, theme, size: (w, h), description, picture: Picture { commands, area: [0., 0., w, h], ppi: 72. }, made: OnceLock::new() }));
         true
     }
     /// A chart copied in any of the programs, in the document or the sheet. False if that is not

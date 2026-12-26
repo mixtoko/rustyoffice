@@ -9,6 +9,7 @@ use crate::ui::common::Op as Common;
 use crate::ui::data::DataAction as Da;
 use crate::ui::data_tools::{Group, Tool as Dt};
 use crate::ui::objects::Ask;
+use crate::ui::paste_look::Look;
 use ::spreadsheet::objects_many::Order;
 use crate::ui::dialog::{Act, Open};
 use crate::ui::impress::object_pane::ObjectCmd;
@@ -284,6 +285,8 @@ const REPEAT: Row = Always("Repetir la última orden", "Ctrl+Mayús+Y", Action::
 const CUT: Row = Always("Cortar", "Ctrl+X", Action::Cut);
 const COPY: Row = Always("Copiar", "Ctrl+C", Action::Copy);
 const PASTE: Row = Always("Pegar", "Ctrl+V", Action::Paste);
+const PASTE_SOURCE: Row = Always("Conservar formato de origen", "", Action::PasteAs(Look::Source));
+const PASTE_HERE: Row = Always("Usar el formato del destino", "", Action::PasteAs(Look::Here));
 /// The cells that were copied, as a sheet inside of the document.
 const PASTE_SHEET: Row = Always("Pegar como hoja incrustada", "", object(crate::ui::embedded::Op::Paste));
 const ALL: Row = Always("Seleccionar todo", "Ctrl+A", Action::All);
@@ -292,7 +295,7 @@ const REPLACE: Row = Always("Reemplazar", "Ctrl+H", Action::Keys(Do::Replace));
 
 const EDIT_WRITER: &[Row] = &[
     UNDO, REDO, REPEAT, Line,
-    CUT, COPY, PASTE, Always("Pegar sin formato", "Ctrl+Mayús+V", Action::PasteValues), PASTE_SHEET, Line,
+    CUT, COPY, PASTE, PASTE_SOURCE, PASTE_HERE, Always("Pegar sin formato", "Ctrl+Mayús+V", Action::PasteValues), PASTE_SHEET, Line,
     ALL, Line,
     FIND, REPLACE, Always("Ir a la página…", "Ctrl+G", wt(Wt::GoToPage)), Always("Ir al último cambio", "Mayús+F5", crate::ui::habits::habit(crate::ui::habits::Habit::LastChange)), Line,
     Sub("Control de cambios", &[
@@ -307,7 +310,7 @@ const EDIT_WRITER: &[Row] = &[
 const REVIEW: &[Source] = &[Menu(wr(Wr::ReviewMenu))];
 const EDIT_CALC: &[Row] = &[
     UNDO, REDO, REPEAT, Line,
-    CUT, COPY, PASTE, Always("Pegado especial…", "Ctrl+Mayús+V", Action::PasteValues), Line,
+    CUT, COPY, PASTE, PASTE_SOURCE, PASTE_HERE, Always("Pegado especial…", "Ctrl+Mayús+V", Action::PasteValues), Line,
     ALL, Line,
     FIND, REPLACE, Always("Ir a celdas especiales…", "", more(More::Special)), Line,
     Always("Borrar contenido", "Supr", Action::Backspace), Always("Borrar parte del contenido…", "", more(More::Clear)), Always("Convertir fórmulas en valores", "", more(More::ToValues)), Line,
@@ -321,7 +324,7 @@ const EDIT_CALC: &[Row] = &[
 ];
 const EDIT_IMPRESS: &[Row] = &[
     UNDO, REDO, REPEAT, Line,
-    CUT, COPY, PASTE, Always("Pegar con el diseño de aquí", "Ctrl+Mayús+V", Action::PasteValues), Always("Pegado especial…", "", deck(DeckCmd::PasteSpecial)), PASTE_SHEET, Do("Duplicar…", obj(OpO::DuplicateDialog)), Line,
+    CUT, COPY, PASTE, PASTE_SOURCE, PASTE_HERE, Always("Pegar con el diseño de aquí", "Ctrl+Mayús+V", Action::PasteValues), Always("Pegado especial…", "", deck(DeckCmd::PasteSpecial)), PASTE_SHEET, Do("Duplicar…", obj(OpO::DuplicateDialog)), Line,
     ALL, Line,
     FIND, REPLACE, Line,
     Do("Eliminar", im(Im::DeleteShapes)),

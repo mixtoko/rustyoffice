@@ -2,6 +2,7 @@
 use crate::xml::Node;
 
 pub mod change;
+pub mod values;
 pub mod next;
 pub mod picked;
 

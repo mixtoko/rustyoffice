@@ -118,6 +118,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyWriter: named sections can come from a file and be hidden by a condition** (Insert > Named Sections). The file is only read when it is asked for, after its whole path is shown, and never because the document names it. The condition, as `Kind EQ "draft"`, looks at the variables of the document each time they change or with F9. Both are kept in ODT and DOCX: the link was lost, and the condition could not be changed.
+- **What is pasted from another file keeps its look, takes that of where it goes, or is only text**, as is chosen in the Paste menu or, once it is pasted, in a small button
+  next to it that goes away when typing goes on. With the look of the source, the colors and the letters of its theme stay as they were there, and in a text so do the styles
+  that are called the same and are not. Choosing again is one step to undo.
 - **RustyCalc: Format > Colors and Fonts changes those of the whole workbook at once**, as in the texts and the presentations, from the same sets or by hand: the cells, the
   borders, the charts, the shapes, the styles, the conditional formats and the sparklines that are painted with a color of the theme follow it, and what has a color of its
   own stays. It is also in the Page Layout tab. The letters of a new workbook are those of its theme, as in Excel.
@@ -287,6 +291,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- RustyWriter: a small DOCX with a style of thousands of properties, used by many tables, no longer blocks the program for many seconds.
 - RustyImpress and RustyDraw: words with the automatic color in a paragraph, or in a graphic style, that has another were read from ODP and ODG with that other one. And a fixed color that LibreOffice
   saves as one of the theme, because the style of its shape has one, is fixed.
 - RustyCalc: a scrolled sheet that was not split opened at its first row in LibreOffice when it was saved as ODS from XLSX.

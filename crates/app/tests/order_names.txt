@@ -221,6 +221,8 @@ Calc OpenHeaderFooter(true)
 Calc PageMenu
 Calc Password(SaveAs)
 Calc Paste
+Calc PasteAs(Here)
+Calc PasteAs(Source)
 Calc PasteValues
 Calc Print
 Calc RecentMenu(false)
@@ -497,6 +499,8 @@ Draw NewCustom
 Draw Open
 Draw Password(SaveAs)
 Draw Paste
+Draw PasteAs(Here)
+Draw PasteAs(Source)
 Draw PasteValues
 Draw PdfForm
 Draw Print
@@ -786,6 +790,8 @@ Impress Notes
 Impress Open
 Impress Password(SaveAs)
 Impress Paste
+Impress PasteAs(Here)
+Impress PasteAs(Source)
 Impress PasteValues
 Impress Present
 Impress PresentHere
@@ -944,6 +950,8 @@ Writer PageBreak
 Writer PageMenu
 Writer Password(SaveAs)
 Writer Paste
+Writer PasteAs(Here)
+Writer PasteAs(Source)
 Writer PasteValues
 Writer Print
 Writer RecentMenu(false)

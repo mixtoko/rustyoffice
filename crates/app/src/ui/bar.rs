@@ -1065,6 +1065,8 @@ pub(super) fn help(a: Action) -> &'static str {
         Action::WriterLayout(super::writer_layout::Am::Direction(false)) => "De izquierda a derecha",
         Action::WriterLayout(super::writer_layout::Am::Direction(true)) => "De derecha a izquierda",
         Action::Undo => "Deshacer",
+        Action::PastedMenu => "Opciones de pegado",
+        Action::PasteAs(l) | Action::PastedAs(l) => super::paste_look::name(l),
         Action::Redo => "Rehacer",
         Action::Bold => "Negrita",
         Action::Italic => "Cursiva",

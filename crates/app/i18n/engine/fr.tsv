@@ -865,7 +865,6 @@ ya hay una sección con ese nombre	une section porte déjà ce nom
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	un saut de section ne tient pas dans une section nommée : placez-le avant ou après
 lo que hay en las secciones ocultas no se guarda	le contenu des sections masquées n’est pas enregistré
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Les sections liées à un autre fichier sont enregistrées avec leur contenu, sans le lien.
-Las secciones que se ocultan con una condición se quedan como están ahora.	Les sections masquées par une condition restent telles qu’elles sont maintenant.
 Las notas que se numeran por capítulo se cuentan por sección.	Les notes numérotées par chapitre sont comptées par section.
 no es un estilo de Fontwork	ce n’est pas un style Fontwork
 esta forma no tiene texto	cette forme n’a pas de texte
@@ -1417,6 +1416,7 @@ los comentarios de esta diapositiva no admiten respuestas	les commentaires de ce
 ese comentario no se puede resolver	ce commentaire ne peut pas être résolu
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	ce commentaire est lié à un objet ou à un texte de la diapositive : il ne peut pas être déplacé
 alguna imagen recortada que rellena una forma se ve entera	une image rognée qui remplit une forme apparaît entière
+esa sección pasa de una página a otra distinta: no se puede cambiar entera	cette section passe d'une mise en page à une autre : elle ne peut pas être changée en entier
 de esto no se puede sacar un estilo	impossible de créer un style à partir de cela
 ese estilo ya no está	ce style n’existe plus
 ese nombre no vale para un estilo	ce nom ne convient pas pour un style
@@ -1425,3 +1425,4 @@ no caben más estilos	il n’y a plus de place pour d’autres styles
 un estilo no puede llevar una imagen de relleno	un style ne peut pas avoir une image de remplissage
 los sonidos de las acciones al hacer clic no se guardan en ODP	les sons des actions au clic ne sont pas enregistrés en ODP
 los márgenes no dejan sitio en la página	les marges ne laissent pas de place sur la page
+lo copiado es demasiado grande para conservar su formato	ce qui a été copié est trop grand pour conserver sa mise en forme

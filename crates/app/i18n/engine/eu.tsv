@@ -848,7 +848,6 @@ ya hay una sección con ese nombre	badago lehendik izen hori duen sekzio bat
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	izendun sekzio baten barruan ez da sekzio-jauzirik sartzen: jarri aurretik edo ondoren
 lo que hay en las secciones ocultas no se guarda	ezkutuko sekzioetan dagoena ez da gordetzen
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Beste fitxategi bati estekatutako sekzioak beren edukiarekin gordetzen dira, estekarik gabe.
-Las secciones que se ocultan con una condición se quedan como están ahora.	Baldintza batekin ezkutatzen diren sekzioak orain dauden bezala geratzen dira.
 Las notas que se numeran por capítulo se cuentan por sección.	Kapituluka zenbakitzen diren oharrak sekzioka zenbatzen dira.
 no es un estilo de Fontwork	ez da Fontwork estilo bat
 esta forma no tiene texto	forma honek ez du testurik
@@ -1397,6 +1396,7 @@ los comentarios de esta diapositiva no admiten respuestas	diapositiba honetako i
 ese comentario no se puede resolver	iruzkin hori ezin da ebatzi
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	iruzkin hori diapositibako objektu edo testu batekin doa: ezin da mugitu
 alguna imagen recortada que rellena una forma se ve entera	forma bat betetzen duen irudi moztu bat osorik ikusten da
+esa sección pasa de una página a otra distinta: no se puede cambiar entera	atal hori orrialde mota batetik bestera doa: ezin da osorik aldatu
 de esto no se puede sacar un estilo	honetatik ezin da estilorik atera
 ese estilo ya no está	estilo hori jada ez dago
 ese nombre no vale para un estilo	izen horrek ez du balio estilo baterako
@@ -1405,3 +1405,4 @@ no caben más estilos	ez da estilo gehiagorik sartzen
 un estilo no puede llevar una imagen de relleno	estilo batek ezin du irudirik izan betegarri gisa
 los sonidos de las acciones al hacer clic no se guardan en ODP	klik egiteko ekintzen soinuak ez dira ODPn gordetzen
 los márgenes no dejan sitio en la página	marjinek ez dute lekurik uzten orrian
+lo copiado es demasiado grande para conservar su formato	kopiatutakoa handiegia da bere formatua gordetzeko

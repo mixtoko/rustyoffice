@@ -1253,7 +1253,7 @@ impl Block {
     }
 }
 
-pub use ooxml::named_section::{NamedSection, SectionKey};
+pub use ooxml::named_section::{condition as section_condition, NamedSection, SectionKey, SectionLink};
 /// A named section, or a part of one that a page section cuts.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SectionPart {

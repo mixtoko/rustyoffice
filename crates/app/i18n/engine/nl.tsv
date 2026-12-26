@@ -848,7 +848,6 @@ ya hay una sección con ese nombre	er is al een sectie met die naam
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	binnen een benoemde sectie past geen sectie-einde: plaats het ervoor of erna
 lo que hay en las secciones ocultas no se guarda	de inhoud van verborgen secties wordt niet opgeslagen
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Secties die aan een ander bestand zijn gekoppeld, worden met hun inhoud opgeslagen, zonder de koppeling.
-Las secciones que se ocultan con una condición se quedan como están ahora.	Secties die door een voorwaarde worden verborgen, blijven zoals ze nu zijn.
 Las notas que se numeran por capítulo se cuentan por sección.	Noten die per hoofdstuk zijn genummerd, worden per sectie geteld.
 no es un estilo de Fontwork	het is geen Fontwork-stijl
 esta forma no tiene texto	deze vorm heeft geen tekst
@@ -1397,6 +1396,7 @@ los comentarios de esta diapositiva no admiten respuestas	op de opmerkingen van 
 ese comentario no se puede resolver	die opmerking kan niet worden opgelost
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	die opmerking hoort bij een object of tekst van de dia: ze kan niet worden verplaatst
 alguna imagen recortada que rellena una forma se ve entera	een bijgesneden afbeelding die een vorm vult, is in haar geheel te zien
+esa sección pasa de una página a otra distinta: no se puede cambiar entera	die sectie loopt over verschillende pagina-instellingen: ze kan niet in haar geheel worden gewijzigd
 de esto no se puede sacar un estilo	hiervan kan geen stijl worden gemaakt
 ese estilo ya no está	die stijl is er niet meer
 ese nombre no vale para un estilo	die naam is niet geschikt voor een stijl
@@ -1405,3 +1405,4 @@ no caben más estilos	er is geen plaats voor meer stijlen
 un estilo no puede llevar una imagen de relleno	een stijl kan geen afbeelding als opvulling hebben
 los sonidos de las acciones al hacer clic no se guardan en ODP	de geluiden van klikacties worden niet in ODP opgeslagen
 los márgenes no dejan sitio en la página	de marges laten geen ruimte over op de pagina
+lo copiado es demasiado grande para conservar su formato	het gekopieerde is te groot om de opmaak te behouden

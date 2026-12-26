@@ -866,7 +866,6 @@ ya hay una sección con ese nombre	there is already a section with that name
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	a section break cannot go inside a named section: put it before or after
 lo que hay en las secciones ocultas no se guarda	what the hidden sections hold is not saved
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Sections linked to another file are saved with their contents, without the link.
-Las secciones que se ocultan con una condición se quedan como están ahora.	Sections hidden by a condition stay as they are now.
 Las notas que se numeran por capítulo se cuentan por sección.	Notes numbered by chapter are counted by section.
 no es un estilo de Fontwork	it is not a Fontwork style
 esta forma no tiene texto	this shape has no text
@@ -1418,6 +1417,7 @@ los comentarios de esta diapositiva no admiten respuestas	the comments on this s
 ese comentario no se puede resolver	that comment cannot be resolved
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	that comment goes with an object or a text of the slide: it cannot be moved
 alguna imagen recortada que rellena una forma se ve entera	a cropped picture that fills a shape is seen whole
+esa sección pasa de una página a otra distinta: no se puede cambiar entera	that section goes from one page setup to another: it cannot be changed as a whole
 de esto no se puede sacar un estilo	a style cannot be made from this
 ese estilo ya no está	that style is no longer there
 ese nombre no vale para un estilo	that name cannot be used for a style
@@ -1426,3 +1426,4 @@ no caben más estilos	there is no room for more styles
 un estilo no puede llevar una imagen de relleno	a style cannot have a picture as its fill
 los sonidos de las acciones al hacer clic no se guardan en ODP	the sounds of click actions are not saved in ODP
 los márgenes no dejan sitio en la página	the margins leave no room on the page
+lo copiado es demasiado grande para conservar su formato	what was copied is too large to keep its formatting

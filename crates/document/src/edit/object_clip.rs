@@ -413,12 +413,17 @@ impl Editor {
         (0..k).rev().find_map(|k| root.at_path(&c[..k]).filter(|x| x.is("p"))).map(|x| x.id).filter(|p| self.exists(TextPos { p: *p, i: 0 }))
     }
     /// Pastes what another document, or another window, gave as the parts of [`Carried`]. `partial`: what was
-    /// copied stops inside its last paragraph. Also says whether something could not come.
-    pub fn paste_carried(&mut self, sel: Selection, mut q: Package, partial: bool) -> R<(Selection, Vec<u32>, bool)> {
+    /// copied stops inside its last paragraph. `keep`: it looks as it did there, and not with the theme and the
+    /// styles of here. Also says whether something could not come.
+    pub fn paste_carried(&mut self, sel: Selection, mut q: Package, partial: bool, keep: bool) -> R<(Selection, Vec<u32>, bool)> {
         let main = q.primary().map_err(err)?;
         // It comes from outside, and is going to be written.
         if !Tree::read(&q.part(&main).map_err(err)?).map_err(err)?.can_go_inside() {
             return Err("lo copiado no se puede leer".into());
+        }
+        if keep {
+            let (here, target) = self.looks_here(sel.0.p);
+            super::keep_look::keep(&mut q, &here, &target)?;
         }
         let p = compare::run(self.snapshot(), q, Task::Insert)?;
         let lost = p.report.lost > 0;
@@ -563,7 +568,7 @@ mod tests {
             // In another one, that has other pictures and says nothing of shapes.
             let mut o = open(&doc(&[p(&r("other")), p(&picture(5))].concat(), b"\x89PNG another"));
             o.doc.track_changes = tracked;
-            let (_, ids, lost) = o.paste_carried(end(&o), parts.fork().unwrap(), true).unwrap();
+            let (_, ids, lost) = o.paste_carried(end(&o), parts.fork().unwrap(), true, false).unwrap();
             assert!(!lost);
             let now: Vec<String> = ids.iter().map(|x| said(&mut o, *x)).collect();
             assert_eq!(now, was);
@@ -571,7 +576,7 @@ mod tests {
             assert_eq!((all(&o).len(), numbers(&o)), (4, 4));
             assert!(o.image_data(all(&o)[1]).unwrap().0 == PNG);
             let s = end(&o);
-            o.paste_carried(s, Package::from_bytes(parts.write().unwrap()).unwrap(), true).unwrap();
+            o.paste_carried(s, Package::from_bytes(parts.write().unwrap()).unwrap(), true, false).unwrap();
             // The picture is not kept twice.
             assert_eq!(o.q.names().filter(|n| n.contains("media/")).count(), 2);
             assert_eq!(numbers(&o), 7);
@@ -666,7 +671,7 @@ mod tests {
         let mut parts = e.carry(&c, &[]).unwrap().parts.unwrap().whole().unwrap();
         let mut o = open(&doc(&[p(&r("other")), p("")].concat(), b"\x89PNG another"));
         let q = Package::from_bytes(parts.write().unwrap()).unwrap();
-        o.paste_carried(end(&o), q, false).unwrap();
+        o.paste_carried(end(&o), q, false, false).unwrap();
         assert!(gradients(&o).contains(&g));
         let there = gradients(&o);
         o.undo(false).unwrap();
@@ -728,7 +733,7 @@ mod tests {
         let before = e.bytes().unwrap();
         for n in (0..b.len()).step_by(97) {
             if let Ok(q) = Package::from_bytes(b[..n].to_vec()) {
-                let _ = e.paste_carried(end(e), q, true);
+                let _ = e.paste_carried(end(e), q, true, false);
             }
         }
         assert!(e.bytes().unwrap() == before);

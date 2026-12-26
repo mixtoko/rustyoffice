@@ -761,6 +761,13 @@ impl Runner {
 
     /// Shapes and charts copied by another program: on a slide, in a sheet and as a drawing.
     fn clipboard(&mut self, b: &[u8]) -> bool {
+        let as_there = presentation::edit::with_its_look(b);
+        if as_there != b {
+            self.pasted(&as_there);
+        }
+        self.pasted(b)
+    }
+    fn pasted(&mut self, b: &[u8]) -> bool {
         use presentation::edit::{ClippedChart, Editor};
         let mut e = Editor::blank();
         let ok = e.paste_bytes(0, b).is_ok();
@@ -935,6 +942,7 @@ impl Runner {
             if let Ok(mut e) = document::edit::Editor::new(b.to_vec()) {
                 // Shown, each one can be taken away, and what is left is still read.
                 let at = (e.start(), e.start());
+                let _ = e.work_out_sections(at);
                 for s in e.named_sections().into_iter().take(20) {
                     let _ = e.change_named_section(at, &s.name, &document::NamedSection { hidden: false, protected: false, ..s.clone() });
                     let _ = e.remove_named_section(at, &s.name);

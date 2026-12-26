@@ -14,7 +14,7 @@ fn content(b: &[u8]) -> String {
     part(b, "content.xml")
 }
 fn named(name: &str, hidden: bool, protected: bool) -> NamedSection {
-    NamedSection { name: name.into(), hidden, protected, key: None, look: None }
+    NamedSection { name: name.into(), hidden, protected, ..Default::default() }
 }
 fn texts(e: &Editor) -> Vec<String> {
     let mut v = vec![];
@@ -113,9 +113,9 @@ fn hidden_at_the_start_or_everything() {
 
 #[test]
 fn what_cannot_be_kept_is_said() {
-    let body = r##"<text:section text:name="C" text:display="condition" text:condition="ooow:1==1" text:is-hidden="true"><text:p>con</text:p></text:section><text:section text:name="C" text:protected="true" text:protection-key="abc"><text:section-source xlink:href="../otro.odt"/><text:p>enlazada</text:p></text:section><text:p>x</text:p>"##;
+    let body = r##"<text:section text:name="C" text:display="condition" text:condition="ooow:1==1" text:is-hidden="true"><text:p>con</text:p></text:section><text:section text:name="C" text:protected="true" text:protection-key="abc"><office:dde-source office:dde-item="x"/><text:p>enlazada</text:p></text:section><text:p>x</text:p>"##;
     let r = to_docx(&odt("", AUTOS, body, MASTER_PAGES)).unwrap();
-    assert_eq!(r.warnings.len(), 2, "{:?}", r.warnings);
+    assert_eq!(r.warnings.len(), 1, "{:?}", r.warnings);
     let mut e = Editor::new(r.bytes).unwrap();
     assert_eq!(texts(&e), ["enlazada", "x"]);
     // ODF does not take two with the same name.
@@ -209,8 +209,8 @@ fn sections_keep_their_looks() {
     let body = [("A", ""), ("B", ""), ("C", ""), ("D", condition), ("D", "")].iter().enumerate().map(|(i, (s, more))| format!("<text:section text:style-name=\"{s}\" text:name=\"S{i}\" {more}><text:p>t{i}</text:p></text:section><text:p>fuera</text:p>")).collect::<String>();
     let docx = to_docx(&odt("", &autos, &body, "")).unwrap().bytes;
     well_formed(&docx);
-    // One with nothing special says nothing.
-    assert_eq!(part(&docx, "word/document.xml").matches("ro:sectionLook=").count(), 4);
+    // One with nothing special, or a condition, says nothing.
+    assert_eq!(part(&docx, "word/document.xml").matches("ro:sectionLook=").count(), 3);
     let of = |b: &[u8], n: usize| {
         let x = content(b);
         let i = x.find(&format!("text:name=\"S{n}\"")).unwrap();
@@ -235,9 +235,28 @@ fn sections_keep_their_looks() {
     for n in [3, 0] {
         let s = e.start();
         let old = e.named_sections().into_iter().find(|s| s.name == format!("S{n}")).unwrap();
-        e.change_named_section((s, s), &old.name.clone(), &NamedSection { hidden: true, ..old }).unwrap();
+        e.change_named_section((s, s), &old.name.clone(), &NamedSection { hidden: true, condition: None, ..old }).unwrap();
     }
     let b = from_docx(&e.bytes().unwrap()).unwrap().bytes;
     let (x, y) = (of(&b, 0), of(&b, 3));
     assert!(x.contains(back) && x.contains("text:display=\"none\"") && y.contains("text:display=\"none\"") && !y.contains("condition"), "{x} {y}");
+}
+
+/// The file a section comes from and the condition that hides it go through a DOCX, and are not read nor lost.
+#[test]
+fn links_and_conditions_are_kept() {
+    let source = r#"<text:section-source xlink:type="simple" xlink:href="../a%20b.odt" text:section-name="Uno" text:filter-name="writer8"/>"#;
+    let body = format!(r##"<text:section text:name="A" text:protected="true">{source}<text:p>linked</text:p></text:section><text:section text:name="B" text:condition="ooow:x EQ &quot;1&quot;" text:display="condition" text:is-hidden="true"><text:p>gone</text:p></text:section><text:section text:name="C" text:condition="ooow:x EQ 2" text:display="condition"><text:p>seen</text:p></text:section><text:p>x</text:p>"##);
+    let r = to_docx(&odt("", AUTOS, &body, MASTER_PAGES)).unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    let mut e = Editor::new(r.bytes).unwrap();
+    assert_eq!(texts(&e), ["linked", "seen", "x"]);
+    let x = content(&from_docx(&e.bytes().unwrap()).unwrap().bytes);
+    assert!(section(&x, "A").contains(source), "{x}");
+    let of = |n: &str| section(&x, n).split_once('>').unwrap().0.to_string();
+    assert!(of("B").contains("text:condition=\"ooow:x EQ &quot;1&quot;\" text:display=\"condition\" text:is-hidden=\"true\""), "{x}");
+    assert!(of("C").contains("text:condition=\"ooow:x EQ 2\" text:display=\"condition\"") && !of("C").contains("is-hidden"), "{x}");
+    for k in ["text:condition=", "text:display="] {
+        assert_eq!(x.matches(k).count(), 2, "{x}");
+    }
 }

@@ -265,6 +265,11 @@ impl App {
         let b = self.vw_layout()?.to_screen(o.page_idx, o.bbox);
         Some((b[0] + b[2] / 2., b[1] + b[3] / 2.))
     }
+    /// Its box in the window.
+    pub(in crate::ui) fn chosen_on_screen(&mut self) -> Option<Rect> {
+        let o = self.refreshed_selection()?;
+        Some(self.vw_layout()?.to_screen(o.page_idx, o.bbox))
+    }
     /// The chosen object, with its place brought up to date.
     pub(super) fn refreshed_selection(&mut self) -> Option<ObjectView> {
         let id = self.layout_tab();

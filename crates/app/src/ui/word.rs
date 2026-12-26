@@ -461,6 +461,9 @@ impl App {
         let id = self.tabs.get(self.current).map(|p| p.id);
         // What is copied right here keeps its format.
         let custom = self.copy.as_ref().filter(|c| !values && Some(c.tab) == id && c.text.trim_end() == s.replace("\r\n", "\n").trim_end()).map(|c| c.clip.clone());
+        if custom.is_some() {
+            self.pasting.took = Some(super::paste_look::Took::Own);
+        }
         let html = self.writer.html.take().filter(|_| !values && custom.is_none());
         self.edit_word(|e, sel| match (custom, html) {
             (Some(r), _) => e.paste(sel, &r),
