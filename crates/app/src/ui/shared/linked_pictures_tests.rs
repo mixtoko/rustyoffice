@@ -1,5 +1,6 @@
 use super::super::super::tests::Bench;
 use super::*;
+use crate::ui::dialog::Act;
 use ::image::{Rgba, RgbaImage};
 use ooxml::Package;
 
@@ -57,6 +58,7 @@ fn open(dir: &Path, name: &str, bytes: &[u8]) -> Bench {
     b
 }
 fn red(b: &mut Bench) -> usize {
+    b.paint();
     (0..600).flat_map(|y| (0..900).map(move |x| (x, y))).filter(|p| b.pixel(p.0, p.1) & 0xFF_FFFF == RED).count()
 }
 fn ask(b: &mut Bench) {
@@ -152,8 +154,10 @@ fn many_are_asked_about_little_by_little() {
         asked += 1;
     }
     b.wait_for(|e| matches!(e, Event::Brought(m) if matches!(*m.2, Read::Pictures(_))));
-    assert!(asked >= 5 && red(&mut b) > 200, "{asked}");
+    assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().and_then(|d| d.note.clone()));
     assert_eq!(note(&b), "30 imágenes cargadas");
+    let seen = red(&mut b);
+    assert!(asked >= 5 && seen > 200, "{asked} {seen}");
 }
 #[test]
 fn without_any_it_says_so() {
