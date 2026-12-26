@@ -115,13 +115,42 @@ struct Open {
 }
 
 struct Table {
+    /// What it says of its columns before the first row, as it is written.
+    head: String,
     rows: Vec<Vec<Cell>>,
     cell: Option<Cell>,
     quote: u8,
     float: Option<crate::html::HtmlFloat>,
 }
 
+/// What a table of the file says of its columns: they are not seen, and go back to it when saving.
+struct Head {
+    columns: usize,
+    /// The letters of its first row, to know it again.
+    first: String,
+    source: String,
+}
+/// Tables of the file that are looked at for each one that is written.
+const NEAR_TABLES: usize = 64;
+fn first_row(t: &[Vec<Cell>]) -> (usize, String) {
+    let r = t.first().map_or(&[][..], |r| r);
+    (r.iter().map(|c| c.cols).sum(), r.iter().flat_map(|c| &c.runs).flat_map(|r| r.text.chars()).filter(|c| !c.is_whitespace()).take(200).collect())
+}
+/// Those of a page, if some says something.
+fn heads(old: &str) -> Vec<Head> {
+    let (a, b) = body(old);
+    let s = &old[a..b.max(a)];
+    if find(s, "<col", 0).is_none() {
+        return vec![];
+    }
+    let mut r = Reader::of(old);
+    r.content(s);
+    r.close("table");
+    r.heads
+}
+
 struct Reader {
+    heads: Vec<Head>,
     out: Vec<Node>,
     runs: Vec<Run>,
     style: Style,
@@ -143,7 +172,7 @@ struct Reader {
 
 pub(super) fn read(s: &str, warnings: &mut Vec<String>, pictures: &mut Vec<Picture>) -> Vec<Node> {
     let (a, b) = body(s);
-    let mut r = Reader { out: vec![], runs: vec![], style: Style::default(), open: vec![], heading: None, quote: 0, lists: vec![], item: None, count: 0, table: None, attributes: false, flattened: false, pictures: vec![], ruby: Default::default(), css: Css::of(s) };
+    let mut r = Reader::of(s);
     r.content(&s[a..b.max(a)]);
     r.end_paragraph();
     r.close("table");
@@ -158,6 +187,13 @@ pub(super) fn read(s: &str, warnings: &mut Vec<String>, pictures: &mut Vec<Pictu
 }
 
 impl Reader {
+    fn of(s: &str) -> Reader {
+        Reader { heads: vec![], out: vec![], runs: vec![], style: Style::default(), open: vec![], heading: None, quote: 0, lists: vec![], item: None, count: 0, table: None, attributes: false, flattened: false, pictures: vec![], ruby: Default::default(), css: Css::of(s) }
+    }
+    /// What a table says before its first row.
+    fn head(&mut self) -> Option<&mut String> {
+        self.table.as_mut().filter(|t| t.cell.is_none() && t.rows.is_empty()).map(|t| &mut t.head)
+    }
     fn content(&mut self, s: &str) {
         let mut i = 0;
         // Ends that are not there: they are not looked for again.
@@ -172,8 +208,13 @@ impl Reader {
             let r = &s[i..];
             if r.starts_with("<!--") {
                 let end = r.find("-->").map_or(r.len(), |k| k + 3);
-                // Those of the clipboard and those of old Internet Explorer say nothing.
-                self.source(&r[..end], true);
+                if matches!(&r[..end], "<!--StartFragment-->" | "<!--EndFragment-->") {
+                    // Where what was copied began and ended.
+                } else if let Some(h) = self.head() {
+                    h.push_str(&r[..end]);
+                } else {
+                    self.source(&r[..end], true);
+                }
                 i += end;
                 continue;
             }
@@ -213,6 +254,12 @@ impl Reader {
                 continue;
             }
             i += end;
+            if matches!(name.as_str(), "col" | "colgroup") {
+                if let Some(h) = self.head() {
+                    h.push_str(&r[..end]);
+                    continue;
+                }
+            }
             if VOID.contains(&name.as_str()) {
                 if !closes && !(name == "img" && self.picture(tag)) {
                     self.source(&r[..end], false);
@@ -402,6 +449,8 @@ impl Reader {
                     if let Some(t) = self.table.take() {
                         let rows: Vec<Vec<Cell>> = t.rows.into_iter().filter(|r| !r.is_empty()).collect();
                         if !rows.is_empty() {
+                            let (columns, first) = first_row(&rows);
+                            self.heads.push(Head { columns, first, source: t.head });
                             self.out.push(Node::Table(rows, t.quote, t.float));
                         }
                     }
@@ -514,7 +563,7 @@ impl Reader {
                 };
                 self.item = Some(Item { list, ordered, level, number });
             }
-            "table" => self.table = Some(Table { rows: vec![], cell: None, quote: self.quote, float: crate::html::float(tag) }),
+            "table" => self.table = Some(Table { head: String::new(), rows: vec![], cell: None, quote: self.quote, float: crate::html::float(tag) }),
             "tr" => {
                 if let Some(t) = &mut self.table {
                     t.rows.push(vec![]);
@@ -743,6 +792,8 @@ pub(super) fn write(v: &[Node], old: &str, title: &str) -> String {
         let s = rules.said(tag, "", "");
         (letters(&s, false), alignment("", &s).unwrap_or_default())
     };
+    let heads = heads(old);
+    let mut seen = 0;
     let mut quote = 0u8;
     // Open lists, each with an item open.
     let mut lists: Vec<(u32, bool)> = vec![];
@@ -797,7 +848,13 @@ pub(super) fn write(v: &[Node], old: &str, title: &str) -> String {
             }
         }
         match &v[i] {
-            Node::Table(t, _, float) => table(&mut o, t, *float, &there),
+            Node::Table(t, _, float) => {
+                let (columns, first) = first_row(t);
+                let near = heads.iter().enumerate().skip(seen).take(NEAR_TABLES).filter(|h| h.1.columns == columns);
+                let found = near.clone().find(|h| h.1.first == first).or_else(|| near.clone().next());
+                seen = found.map_or(seen, |h| h.0 + 1);
+                table(&mut o, t, *float, &there, found.map_or("", |h| &h.1.source));
+            },
             Node::Para(p) => match &p.kind {
                 Kind::Code(_) | Kind::Raw => {
                     let mut text = String::new();
@@ -862,11 +919,15 @@ pub(super) fn write(v: &[Node], old: &str, title: &str) -> String {
     format!("{head}{gap}{o}{}", &old[b.max(a)..]).replace("\r\n", "\n")
 }
 
-fn table(o: &mut String, t: &[Vec<Cell>], float: Option<crate::html::HtmlFloat>, there: &dyn Fn(&str) -> (Letters, Align)) {
+fn table(o: &mut String, t: &[Vec<Cell>], float: Option<crate::html::HtmlFloat>, there: &dyn Fn(&str) -> (Letters, Align), head: &str) {
     let known = [there("td"), there("th")];
     match float {
         Some(f) => o.push_str(&format!("<table style=\"{}\">\n", f.css())),
         None => o.push_str("<table>\n"),
+    }
+    if !head.is_empty() {
+        o.push_str(head);
+        o.push('\n');
     }
     for r in t {
         o.push_str("<tr>");

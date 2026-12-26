@@ -15,7 +15,7 @@ pub(super) enum Look {
 pub(super) enum Took {
     /// It names the colours, the letters or the styles of its document: those of this one, usually.
     Themed,
-    /// A page in a document: its emphasis, its lists and what somebody chose for its letters, unless all of
+    /// A page in a document or in the text of a slide: its emphasis, its lists and what somebody chose for its letters, unless all of
     /// its look is asked for.
     Page,
     /// It says itself how it looks (a page of another program, cells).

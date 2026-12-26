@@ -204,3 +204,23 @@ fn the_look_that_the_rules_of_a_page_give() {
     let (b, _) = from_document(&document(&e.bytes().unwrap()), Format::Html, Some(s.as_bytes()), "");
     assert!(String::from_utf8(b).unwrap().contains("<h1><span style=\"color:#000000\">T</span></h1>"));
 }
+
+/// What a table says of its columns and the marks of the clipboard are not letters of the page, and the
+/// columns go back to their table.
+#[test]
+fn the_columns_of_a_table_are_not_seen() {
+    let cols = "<!--[if x]>y<![endif]--><colgroup span=2><col class=xl65 width=93 style='mso-width-source:userset;width:70pt'><col width=20></colgroup>";
+    let page = format!("<html><body><!--StartFragment--><p>one</p><table><tr><td>first</td><td>x</td></tr></table><table border=0>{cols}<tr><td>a</td><td>b</td></tr></table><!--EndFragment--></body></html>");
+    let (docx, _) = to_docx(page.as_bytes(), Format::Html).unwrap();
+    let mut d = Document::from_package(&mut Package::from_bytes(docx).unwrap()).unwrap();
+    let said = |d: &Document| crate::export::text(d).0;
+    assert!(!said(&d).contains('<') && !said(&d).contains("if x"), "{}", said(&d));
+    let saved = |d: &Document| String::from_utf8(from_document(d, Format::Html, Some(page.as_bytes()), "t").0).unwrap();
+    let o = saved(&d);
+    assert!(o.contains(&format!("<table>\n{cols}\n<tr><td>a</td>")) && o.matches("<colgroup").count() == 1, "{o}");
+    // Without the other table they are still of this one.
+    let blocks = &mut d.sections[0].blocks;
+    let k = blocks.iter().position(|b| matches!(b, crate::Block::Table(_))).unwrap();
+    blocks.remove(k);
+    assert!(saved(&d).contains(&format!("{cols}\n<tr><td>a</td>")));
+}
