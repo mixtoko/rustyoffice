@@ -5803,6 +5803,15 @@ Los datos se quedan en la hoja y ya no se actualizan	Die Daten bleiben im Blatt 
 Está en otro equipo de la red: no se puede leer desde el libro	Sie liegt auf einem anderen Rechner im Netz: Die Mappe kann sie nicht lesen
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	die Pfade der verknüpften Dateien oder der Datenquellen bleiben: Sie können Ordnernamen dieses Rechners enthalten
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Es war nicht möglich: Das Blatt ist, wie es war, aber Früheres lässt sich nicht mehr rückgängig machen
+Elementos del gráfico	Diagrammelemente
+Fondo del gráfico	Diagrammhintergrund
+Formato de «{}»…	„{}“ formatieren…
+Formato de la selección…	Auswahl formatieren…
+Línea de tendencia	Trendlinie
+Quitar «{}»	„{}“ entfernen
+Selección actual	Aktuelle Auswahl
+Tabla de datos	Datentabelle
+Título del gráfico	Diagrammtitel
 Modificar patrón	Master bearbeiten
 cinta::Fondo	Hintergrund
 Duplicar diapositiva	Folie duplizieren

@@ -5,10 +5,12 @@ use ooxml::chart::modern::{tree, Branch};
 pub(super) fn draw(d: &mut D, g: &Chart, a: Area) {
     let Some(s) = g.groups.first().and_then(|q| q.series.first()) else { return };
     let all = tree(s);
+    let from = d.o.len();
     for ((i, b), r) in all.iter().enumerate().zip(squares(&all, [a.x, a.y, a.w, a.h])) {
         let c = b.own_color(s).unwrap_or_else(|| g.palette(i));
         branch(d, g, s, b, r, c, true);
     }
+    d.tag(from, Part::Series(0));
 }
 fn branch(d: &mut D, g: &Chart, s: &Series, b: &Branch, [x, y, w, h]: [f32; 4], c: Color, first: bool) {
     let ink = Ink { color: contrast(c), ..d.ink(&s.labels.font, &g.font, 1., false) };

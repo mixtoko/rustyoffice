@@ -26,12 +26,15 @@ pub(super) fn draw(d: &mut D, g: &Chart, a: Area) {
     };
     let marks = s.marks();
     let color = g.y.grid_color.unwrap_or(GRID_COLOR);
+    let from = d.o.len();
     if g.y.grid {
         for v in &marks {
             let k = s.at(*v);
             d.path(vec![((0..n).map(|i| at(i, k)).collect(), true)], 1., color, Dash::Solid);
         }
     }
+    d.tag(from, Part::Grid(1));
+    let from = d.o.len();
     let every = (n as f32 * t * 1.2 / (TAU * r)).ceil().max(1.) as usize;
     for (i, name) in names.iter().enumerate() {
         let p = at(i, 1.);
@@ -43,11 +46,14 @@ pub(super) fn draw(d: &mut D, g: &Chart, a: Area) {
             d.text(&name, q.0, q.1 + t * 0.35, &across, side);
         }
     }
+    d.tag(from, Part::Axis(0));
+    let from = d.o.len();
     if !g.y.hidden && g.y.ticks != Ticks::None {
         for (v, text) in marks.iter().zip(s.texts(g.y.format.as_deref(), false, 1.)) {
             d.text(&text, cx - up.t * 0.4, cy - r * s.at(*v) + up.t * 0.35, &up, 1.);
         }
     }
+    d.tag(from, Part::Axis(1));
     let mut i = 0;
     for q in g.groups.iter().filter(|q| matches!(q.kind, Kind::Radar { .. })) {
         let filled = q.kind == Kind::Radar { filled: true };
@@ -57,6 +63,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, a: Area) {
             i += 1;
             let value = |i: usize| x.values.get(i).copied().flatten();
             let points: Vec<Option<(f32, f32)>> = (0..n).map(|i| value(i).or((g.blanks == Blanks::Zero || filled).then_some(0.)).map(|v| at(i, s.at(v)))).collect();
+            let from = d.o.len();
             if filled {
                 let c = vec![(points.iter().flatten().copied().collect(), true)];
                 let stroke = Some(crate::Stroke { thickness: 1.5, color: color_of(g, x, i - 1), alpha: 1., dash: Dash::Solid, cap: Default::default(), join: Default::default() });
@@ -80,16 +87,24 @@ pub(super) fn draw(d: &mut D, g: &Chart, a: Area) {
                 let w = d.stroke_of(x);
                 d.path(runs, w, c, if x.dashed { Dash::Dashed } else { Dash::Solid });
             }
+            d.tag(from, Part::Series(nth));
+            if !filled {
+                d.dots(nth, points.iter().enumerate().filter_map(|(i, p)| Some((i, (*p)?))));
+            }
             let inks = Inks::new(d, x, &g.font);
             let writer = (x.labels.any() || !x.point_labels.is_empty()).then(|| Writer::new(x, g.y.format.as_deref()));
             for (i, p) in points.iter().enumerate() {
                 let Some(p) = p else { continue };
+                let from = d.o.len();
                 if !filled {
                     d.mark((x, nth), q.markers, i, *p, c);
+                    d.tag(from, Part::Series(nth));
                 }
+                let from = d.o.len();
                 if let Some(w) = &writer {
                     let ink = inks.of(i);
                     d.block(&w.text(x, i, value(i), None), p.0, p.1 - ink.t * 0.85, ink, 0.5);
+                    d.tag(from, Part::Label(nth, i));
                 }
             }
         }
