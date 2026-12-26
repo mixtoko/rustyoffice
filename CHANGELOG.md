@@ -14,6 +14,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   Ctrl+Shift+E to track changes, Ctrl+Shift+G to count words, Ctrl+Alt+V to paste without format, Shift+F2, Shift+F3 and Ctrl+9 in sheets, Ctrl+G to group in slides. F4
   does the last command again where it has nothing else to do.
 - **RustyImpress and RustyDraw: the masters have a tab in the ribbon while they are changed**, with a new one, its copy, its name, the designs, the colors, the background and the way out. The menu of a master opens where the pointer is, not at the foot of the window, and the list of New Slide duplicates the one in view.
+- RustyDraw: Dimension Line in the Design tab takes the tool, with the options of the chosen one in its list; it only opened the options. The gallery is in view in the Insert tab.
 - **RustyCalc: the ribbon has the rules of conditional formatting in view**, from Greater Than to the icon sets: each opens the dialog with its rule half made and the
   cursor where the value goes. The rules of the selection, or of the sheet, are cleared from there too. AutoSum has a list with the average, the count, the highest
   and the lowest, and Format Table makes a table, with its filters and its tab. New data bars are blue; they were red.

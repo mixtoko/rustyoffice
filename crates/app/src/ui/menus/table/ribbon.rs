@@ -967,7 +967,7 @@ const INSERT_IN_DRAW: &[Set] = &[
         ],
     ),
     set("Tablas", ic::TABLE, 7, &[Big(ic::TABLE, "", Action::TableMenu)]),
-    set("Ilustraciones", ic::PICTURE, 8, &[PICTURE_OR_GALLERY, Big(ic::SHAPES, "Formas", od(OpD::ShapesMenu)), Small(ic::CHART, "", opens(Open::NewChart)), SMALL_DIAGRAM, SMALL_QR]),
+    set("Ilustraciones", ic::PICTURE, 8, &[Big(ic::PICTURE, "", Action::Image), Big(ic::ALBUM, "", deck(DeckCmd::Gallery)), Big(ic::SHAPES, "Formas", od(OpD::ShapesMenu)), Small(ic::CHART, "", opens(Open::NewChart)), SMALL_DIAGRAM, SMALL_QR]),
     LINKS_SLIDES,
     COMMENTS_SLIDES,
     set("Texto", ic::TEXT_BOX, 6, &[Big(ic::TEXT_BOX, "", od(OpD::Herr(TOOL_TEXT))), TEXT_SLIDES_REST[0], TEXT_SLIDES_REST[1], TEXT_SLIDES_REST[2], TEXT_SLIDES_REST[3]]),
@@ -977,7 +977,7 @@ const INSERT_IN_DRAW: &[Set] = &[
 const DESIGN_DRAW: &[Set] = &[
     set("Página", ic::PAGE_SETUP, 6, &[Big(ic::PAGE_SETUP, "", dr(DrawCmd::PageDialog)), Big(ic::LAYOUT, "", im(Im::LayoutMenu)), Big(ic::BACKGROUND, "", master(OpP::BackgroundMenu)), Big(ic::COLORS, "", master(OpP::Colors))]),
     set("Capas", ic::LAYERS, 5, &[Big(ic::LAYERS, "", dr(DrawCmd::LayersDialog)), Big(ic::MASTER, "", im(Im::Mode(2)))]),
-    set("Cotas", ic::MEASURE, 3, &[Big(ic::MEASURE, "", dr(DrawCmd::MeasureDialog)), Big(ic::PICTURE, "Rellenar con una imagen", dr(DrawCmd::PictureFill))]),
+    set("Herramientas", ic::MEASURE, 3, &[Both(ic::MEASURE, "", dr(DrawCmd::MeasureTool), &[on(dr(DrawCmd::MeasureTool)), Named("Opciones de la línea de cota…", dr(DrawCmd::MeasureDialog))]), Big(ic::PICTURE, "Rellenar con una imagen", dr(DrawCmd::PictureFill))]),
 ];
 const REVIEW_DRAW: &[Set] = &[SPELL_SLIDES, ACCESSIBLE, LANGUAGE, COMMENTS_SLIDES, set("Proteger", ic::LOCK, 1, &[Big(ic::LOCK, "Guardar con contraseña", Action::Password(password::Op::SaveAs)), BigList(ic::REDACT, "Censurar", &[Inside("Herramientas/Censurar")])])];
 const LOOK_DRAW: &[Set] = &[
