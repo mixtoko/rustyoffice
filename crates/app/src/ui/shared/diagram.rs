@@ -38,6 +38,11 @@ impl To {
         }
     }
 }
+/// An error on its own, and not after what could not be done.
+fn sentence(s: &str) -> String {
+    let mut c = s.chars();
+    c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
+}
 struct Maker {
     to: To,
     /// In points; in a sheet and in a slide, also where.
@@ -264,7 +269,7 @@ impl Content for Maker {
         id == TEXTS
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        let options = NAMES.iter().map(|n| crate::lang::tr(n).to_string()).collect();
+        let options = NAMES.iter().map(|n| crate::ui::menus::named(n).to_string()).collect();
         let left = vec![
             vec![Control::Label("Tipo".into())],
             vec![Control::Dropdown { id: KIND, width: 270., options, selected: self.kind as usize }],
@@ -273,7 +278,7 @@ impl Content for Maker {
             vec![Control::Button { id: DOWN, text: "Bajar de nivel".into() }, Control::Button { id: UP, text: "Subir de nivel".into() }],
         ];
         let said = match &self.letter {
-            Err(e) => crate::lang::tr(e).to_string(),
+            Err(e) => sentence(crate::lang::tr(e)),
             Ok(l) if *l < SMALL => trf!("Con tanto texto, la letra queda en {} puntos", crate::regional::decimal(l.to_string())),
             _ => crate::lang::tr("Tab y Mayús+Tab cambian el nivel; Ctrl+Tab pasa a lo siguiente").to_string(),
         };

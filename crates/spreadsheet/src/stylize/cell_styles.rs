@@ -85,6 +85,47 @@ fn preset_format(name: &str, theme: &Theme) -> Vec<Restyle> {
     }
 }
 
+/// What a style has of the format of a cell, and it gives to the cells it is applied to: the attribute
+/// that says it in its `xf`, and what it goes with.
+const PARTS: [(&str, Option<&str>, Option<&str>); 6] = [
+    ("applyNumberFormat", Some("numFmtId"), None),
+    ("applyFont", Some("fontId"), None),
+    ("applyFill", Some("fillId"), None),
+    ("applyBorder", Some("borderId"), None),
+    ("applyAlignment", None, Some("alignment")),
+    ("applyProtection", None, Some("protection")),
+];
+/// Which of `PARTS` the built-in styles of Excel have, by their ids; all if it is not one of those.
+fn built_in_parts(id: u32) -> [bool; 6] {
+    match id {
+        // The formats of the numbers.
+        3..=7 => [true, false, false, false, false, false],
+        10 => [false, false, true, true, false, false],
+        11 | 15 => [false, true, false, false, false, false],
+        16..=19 | 25 => [false, true, false, true, false, false],
+        20..=22 => [false, true, true, true, false, false],
+        23 | 24 => [false, true, false, true, false, false],
+        26..=52 => [false, true, true, false, false, false],
+        _ => [true; 6],
+    }
+}
+/// Puts a part of a format as another one has it.
+fn copy_part(x: &mut Elem, from: &Elem, (_, id, child): (&str, Option<&str>, Option<&str>)) {
+    if let Some(a) = id {
+        x.set_attr(a, &from.attr(a).unwrap_or_else(|| "0".into()));
+    }
+    if let Some(c) = child {
+        x.remove(c);
+        if let Some(n) = from.child(c) {
+            insert(x, n.clone(), XF_CHILDREN);
+        }
+    }
+}
+fn same_part(x: &Elem, y: &Elem, (_, id, child): (&str, Option<&str>, Option<&str>)) -> bool {
+    let v = |e: &Elem, a: &str| e.attr(a).unwrap_or_else(|| "0".into());
+    id.is_none_or(|a| v(x, a) == v(y, a)) && child.is_none_or(|c| text(x.child(c)) == text(y.child(c)))
+}
+
 /// The named styles of a `styleSheet`.
 pub(crate) fn read(n: &Node) -> Vec<NamedStyle> {
     let Some(l) = n.child("cellStyles") else { return vec![] };
@@ -193,11 +234,26 @@ impl Sheets {
         self.push("cellStyles", s)?;
         Ok(k as u16)
     }
-    /// A cell style as a style xf: without the link to its own named style.
-    fn as_style_xf(&self, cell: u16) -> R<Elem> {
+    /// A cell style as a style xf with those of its parts: without the link to its own named style.
+    fn as_style_xf(&self, cell: u16, parts: [bool; 6]) -> R<Elem> {
         let mut x = self.elem("cellXfs", cell as usize).or_else(|| self.elem("cellXfs", 0)).ok_or("estilos dañados")?;
         x.remove_attr("xfId");
+        for (p, on) in PARTS.iter().zip(parts) {
+            // Said or not, it has it unless it says no.
+            if on { x.remove_attr(p.0) } else { x.set_attr(p.0, "0") }
+        }
         Ok(x)
+    }
+    /// The parts of a format that the named style `k` has.
+    fn parts_of(&self, k: u16, xf: &Elem) -> [bool; 6] {
+        let said = PARTS.map(|p| !matches!(xf.attr(p.0).as_deref(), Some("0" | "false")));
+        if said != [true; 6] {
+            return said;
+        }
+        // Excel always says what its own ones do not have; other programs, not always.
+        let entry = self.tree.root.child("cellStyles").and_then(|l| l.elems().find(|s| s.attr("xfId").and_then(|x| x.parse().ok()) == Some(k)));
+        let own = entry.filter(|s| !matches!(s.attr("customBuiltin").as_deref(), Some("1" | "true"))).and_then(|s| s.attr("builtinId")?.parse().ok());
+        own.map_or(said, built_in_parts)
     }
     /// The `cellStyleXfs` position of a style; a preset is created the first time.
     pub(crate) fn find_style(&mut self, name: &str, theme: &Theme) -> R<u16> {
@@ -212,12 +268,25 @@ impl Sheets {
         for c in preset_format(p, theme) {
             xf = self.derive(xf, &c)?;
         }
-        let x = self.as_style_xf(xf)?;
+        let x = self.as_style_xf(xf, built_in_parts(*id))?;
         self.add_named(p, x, Some(*id))
     }
-    /// The cell style of the named style `k`, without anything of its own.
-    pub(crate) fn named_xf(&mut self, k: u16) -> R<usize> {
-        let mut x = self.elem("cellStyleXfs", k as usize).ok_or("estilos dañados")?;
+    /// Whether the named style `k` has a letter for its cells.
+    pub(crate) fn has_letters(&self, k: u16) -> bool {
+        self.elem("cellStyleXfs", k as usize).is_none_or(|x| self.parts_of(k, &x)[1])
+    }
+    /// The cell style `base` with the named style `k`: what the style does not have stays as it was.
+    pub(crate) fn named_xf(&mut self, base: u16, k: u16) -> R<usize> {
+        let style = self.elem("cellStyleXfs", k as usize).ok_or("estilos dañados")?;
+        let mut x = self.elem("cellXfs", base as usize).or_else(|| self.elem("cellXfs", 0)).ok_or("estilos dañados")?;
+        for (p, on) in PARTS.into_iter().zip(self.parts_of(k, &style)) {
+            if on {
+                copy_part(&mut x, &style, p);
+                x.remove_attr(p.0);
+            } else if !same_part(&x, &style, p) {
+                x.set_attr(p.0, "1");
+            }
+        }
         x.set_attr("xfId", &k.to_string());
         self.put("cellXfs", x)
     }
@@ -227,34 +296,34 @@ impl Sheets {
         if taken {
             return Err("Ya hay un estilo con ese nombre".into());
         }
-        let x = self.as_style_xf(from)?;
+        let x = self.as_style_xf(from, [true; 6])?;
         self.add_named(name, x, None)
     }
     /// The style `k` takes the format of the cell style `from`. Cells based on it change what
     /// they did not change themselves.
     fn update_style(&mut self, k: u16, from: u16) -> R<()> {
         self.style_lists()?;
-        let new = self.as_style_xf(from)?;
         let old = self.elem("cellStyleXfs", k as usize).ok_or("estilos dañados")?;
+        // It goes on having the same parts.
+        let parts = self.parts_of(k, &old);
+        let mut new = self.as_style_xf(from, parts)?;
+        for (p, _) in PARTS.into_iter().zip(parts).filter(|x| !x.1) {
+            copy_part(&mut new, &old, p);
+        }
         let l = self.tree.root.child_mut("cellStyleXfs").ok_or("estilos dañados")?;
         *nth_mut(l, k as usize).ok_or("estilos dañados")? = new.clone();
         let l = self.tree.root.child_mut("cellXfs").ok_or("estilos dañados")?;
         let id = |x: &Elem| x.attr("xfId").and_then(|v| v.parse::<u16>().ok()).unwrap_or(0);
         for x in l.elems_mut().filter(|x| id(x) == k) {
-            for a in ["numFmtId", "fontId", "fillId", "borderId"] {
-                let v = |e: &Elem| e.attr(a).unwrap_or_else(|| "0".into());
-                if v(x) == v(&old) {
-                    x.set_attr(a, &v(&new));
+            for (p, _) in PARTS.into_iter().zip(parts).filter(|x| x.1) {
+                if same_part(x, &old, p) {
+                    copy_part(x, &new, p);
                 }
             }
-            for c in ["alignment", "protection"] {
-                if text(x.child(c)) == text(old.child(c)) {
-                    x.remove(c);
-                    if let Some(n) = new.child(c) {
-                        insert(x, n.clone(), XF_CHILDREN);
-                    }
-                }
-            }
+        }
+        if let Some(l) = self.tree.root.child_mut("cellStyles") {
+            let of = |s: &&mut Elem| s.attr("xfId").and_then(|x| x.parse().ok()) == Some(k) && s.attr("builtinId").is_some();
+            l.elems_mut().filter(of).for_each(|s| s.set_attr("customBuiltin", "1"));
         }
         self.forget_said();
         self.is_modified = true;
@@ -371,6 +440,62 @@ mod tests {
         // Applying it again does not add it twice.
         e.apply_cell_style(&mut l, 0, Range::read("D4").unwrap(), "good").unwrap();
         assert_eq!(l.styles.cell_styles.iter().filter(|s| s.name == "Good").count(), 1);
+    }
+
+    /// As in Excel: each style gives what it has, and the rest of the format stays, also out of an ODS.
+    #[test]
+    fn a_style_only_changes_what_it_has() {
+        let b = crate::blank::template("Hoja1").write().unwrap();
+        let (mut l, mut e) = open(&b);
+        let own = [Restyle::Format("#,##0.00 [$€-C0A]".into()), Restyle::Border(BorderSide::Down, Some((Stroke::Medium, 0x123456))), Restyle::HAlign(crate::styles::HAlign::Center), Restyle::Locked(false), Restyle::Fill(Some(0x112233)), Restyle::Italic(true)];
+        let look = |l: &Workbook, f: u32| {
+            let (n, s) = (l.sheets[0].style(f, 0), l.styles.style(l.sheets[0].style(f, 0)));
+            let bottom = l.styles.border(s).bottom.map(|b| b.1);
+            (l.styles.format(n).code().to_string(), bottom, s.h, s.unlocked, s.fill, l.styles.font(s).italic)
+        };
+        let all = Range::read("A1:A30").unwrap();
+        e.style(&mut l, 0, all, &|_, _| own.to_vec()).unwrap();
+        let was = look(&l, 0);
+        let check = |l: &mut Workbook, e: &mut Editor| {
+            for (k, (name, _)) in PRESETS.iter().enumerate().skip(1) {
+                let f = k as u32;
+                e.apply_cell_style(l, 0, Range::single(f, 0), name).unwrap();
+                let now = look(l, f);
+                assert_eq!(style_at(l, f, 0).as_deref(), Some(*name));
+                assert_eq!((&now.0, now.2, now.3), (&was.0, was.2, was.3), "{name}");
+                assert_eq!(now.1 == was.1, matches!(*name, "Title" | "Good" | "Neutral" | "Bad" | "Warning Text" | "Accent1" | "Accent2" | "Accent3"), "{name}");
+                assert_eq!(now.4 == was.4, matches!(*name, "Title" | "Heading 1" | "Heading 2" | "Warning Text" | "Total"), "{name}");
+                assert_eq!(now.5, *name == "Note", "{name}");
+            }
+            // The default one is all of it.
+            e.apply_cell_style(l, 0, Range::single(20, 0), "Normal").unwrap();
+            assert_eq!(look(l, 20), look(l, 40));
+        };
+        check(&mut l, &mut e);
+        let saved = |e: &mut Editor, l: &Workbook| e.bytes(l).unwrap();
+        // Saved and read, in both formats: they look the same, and the styles go on having the same.
+        let xlsx = saved(&mut e, &l);
+        let through = odf::sheets::to_xlsx(&odf::sheets::from_xlsx(&xlsx).unwrap().bytes).unwrap().bytes;
+        for b in [xlsx, through] {
+            let (mut m, mut e) = open(&b);
+            assert!((0..PRESETS.len() as u32).all(|f| look(&m, f) == look(&l, f) && style_at(&m, f, 0) == style_at(&l, f, 0)));
+            e.style(&mut m, 0, all, &|_, _| [vec![Restyle::Clear], own.to_vec()].concat()).unwrap();
+            check(&mut m, &mut e);
+        }
+        // A style that does not say what it leaves is that of Excel, unless somebody changed it.
+        let mut q = Package::from_bytes(saved(&mut e, &l)).unwrap();
+        let x = String::from_utf8(q.part("xl/styles.xml").unwrap()).unwrap();
+        let (a, b) = (x.find("<cellStyleXfs").unwrap(), x.find("</cellStyleXfs>").unwrap());
+        assert!(x[a..b].contains("applyNumberFormat=\"0\""));
+        let plain = ["NumberFormat", "Font", "Border", "Fill", "Alignment", "Protection"].iter().fold(x[a..b].to_string(), |t, k| t.replace(&format!(" apply{k}=\"0\""), ""));
+        let x = x.replace(&x[a..b], &plain);
+        for (custom, kept) in [(false, true), (true, false)] {
+            let x = if custom { x.replace("<cellStyle ", "<cellStyle customBuiltin=\"1\" ") } else { x.clone() };
+            q.set("xl/styles.xml", x.into_bytes());
+            let (mut m, mut e) = open(&q.write().unwrap());
+            e.apply_cell_style(&mut m, 0, Range::single(25, 0), "Good").unwrap();
+            assert_eq!(look(&m, 25).0 == was.0, kept);
+        }
     }
 
     #[test]

@@ -198,6 +198,7 @@ impl App {
         let cells = self.cells_in(&[s.range]);
         self.edit_apart(cells, move |e, l| e.subtotals(l, sheet, &s), |app, r| {
             app.data.panel = None;
+            app.grow_columns(&[r]);
             if let Some(v) = app.sheet_view() {
                 v.go_to_cell(r.f0, r.c0);
             }

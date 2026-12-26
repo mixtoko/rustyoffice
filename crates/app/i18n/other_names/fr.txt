@@ -27,7 +27,7 @@ Spell(Check)	grammaire et orthographe; vérificateur d'orthographe; révision
 Spell(AutocorrectOptions)	correction automatique; guillemets typographiques; mise en forme lors de la frappe
 Spell(LangMenu)	langue de vérification; définir la langue
 Spell(Dictionaries)	installer un dictionnaire
-Find	recherche; volet de navigation
+Find	recherche
 Keys(Replace)	rechercher et remplacer
 Shared(Repeat)	répéter la dernière action
 Windows(New)	afficher côte à côte; deux fenêtres
@@ -36,8 +36,11 @@ Shared(FullScreen)	masquer les barres; masquer le ruban
 Ribbon(Use(true))	interface à onglets; afficher le ruban
 Help(Guide)	manuel; guide d'utilisation; tutoriel
 Help(About)	version; informations sur le produit
-Dialog(Open(Picture))	insérer une image; image à partir d'un fichier
+Image	insérer une image; image à partir d'un fichier; images
 Signing(ExportSigned)	signature numérique; signer le document; certificat
+~Quitar formato	effacer la mise en forme; effacer le formatage direct; effacer toute la mise en forme
+~Tamaño de la letra	taille de police
+~Color de la letra	couleur de police; couleur de caractères
 =calc
 Dialog(Calc(More(Quick(Merge { rows: true }))))	fusionner horizontalement; fusionner par ligne
 Habit(PasteOnly(0))	coller les valeurs; coller sans formules
@@ -45,7 +48,7 @@ Indent(1)	augmenter le retrait; ajouter un retrait
 Indent(-1)	diminuer le retrait; réduire le retrait
 Dialog(Calc(More(Quick(Turn(45)))))	rotation dans le sens inverse; texte en diagonale
 Data(Tool(AllRows))	effacer le filtre; afficher tout; supprimer le filtre
-Freeze	figer les volets; fixer lignes et colonnes
+Freeze	figer les volets; fixer lignes et colonnes; figer les lignes et les colonnes
 Dialog(Calc(Cells(FreezeFirst(true))))	figer la ligne supérieure; figer les en-têtes
 Merge	fusionner et centrer; fusionner les cellules; annuler la fusion; scinder les cellules
 WrapText	renvoyer à la ligne automatiquement; retour à la ligne
@@ -74,7 +77,8 @@ Dialog(Open(Duplicates))	supprimer les doublons; doublons
 Data(ImportCsv)	obtenir des données; à partir d'un fichier texte ou csv; données externes
 Data(FromFile)	à partir du web; tableau html; lien vers des données externes
 Data(GoalSeek)	valeur cible; analyse de scénarios; recherche de valeur cible
-Data(Tool(Menu(Compute)))	solveur; table de données; gestionnaire de scénarios; opérations multiples; consolider
+Data(Tool(Menu(Compute)))	solveur; gestionnaire de scénarios; consolider
+~Tabla de datos (operaciones múltiples)…	!table de données; !opérations multiples
 Data(Tool(Menu(Trace)))	audit de formules; vérification des erreurs; fenêtre espion; évaluer la formule; audit
 Dialog(Open(Names))	gestionnaire de noms; définir un nom; plages nommées
 Dialog(Calc(More(Titles)))	créer à partir de la sélection
@@ -101,6 +105,12 @@ Dialog(Calc(Changes(Record)))	suivi des modifications; afficher les modification
 Data(Group(true))	grouper les lignes; plan; grouper
 BordersMenu	bordures de cellule; quadrillage des cellules
 Dialog(Calc(More(Show(Gridlines))))	supprimer le quadrillage; masquer le quadrillage
+Decimals(1)	ajouter une décimale; augmenter les décimales
+Decimals(-1)	réduire les décimales; supprimer une décimale
+MenuColor(true)	couleur de remplissage
+RenameSheet(0)	renommer la feuille
+Data(Tool(Menu(Breaks)))	insérer un saut de page; saut de page
+StylesMenu	styles de cellules; style de cellule
 =writer
 MenuColor(true)	surligner; surlignage; surligneur
 Writer(Paragraph)	retrait; retrait négatif; retrait de première ligne; alinéa; espacement; paragraphes solidaires
@@ -134,11 +144,20 @@ WriterLayout(Marks)	caractères non imprimables; afficher tout; marques de parag
 WriterLayout(PageColorMenu)	arrière-plan de la page
 WriterLayout(Fill)	trame de fond; remplissage
 Ribbon(Part(Borders))	bordures et trame; encadré
-TableMenu	grille; nouveau tableau
+TableMenu	grille; nouveau tableau; !tableau
 WriterLayout(TextToTable)	convertir le texte en tableau
 WriterLayout(WrapMenu)	habillage; devant le texte; derrière le texte; aligné sur le texte
 StylesMenu	galerie de styles; titre 1
 Letters(Caps)	modifier la casse; majuscules
+PasteValues	collage spécial
+Dialog(Open(Envelope))	enveloppes
+WriterLayout(UpdateAll)	mettre à jour les champs; mettre à jour le champ; mettre à jour la table
+Ribbon(Part(Paper))	taille de page; format du papier
+PageMenu	mise en page
+WriterLayout(Divide)	fractionner les cellules; scinder les cellules
+Herr(SpecialChars)	trait d'union conditionnel; tiret conditionnel; espace insécable
+WriterLayout(Tool(WordCount))	statistiques; nombre de mots; compter les mots
+Lists(Menu)	liste à plusieurs niveaux
 =impress
 Ribbon(Part(Slides(Show(0))))	mode présentateur; deux écrans
 Print	documents; prospectus; imprimer les commentaires; diapositives par page
@@ -164,7 +183,7 @@ Impress(Extra(Obj(Crop)))	rogner à la forme; rapport hauteur-largeur
 Impress(Extra(AnimationPane))	volet animation; animation personnalisée; supprimer une animation
 Impress(TransitionMenu)	transition de diapositive; effet entre les diapositives
 Impress(Extra(ShowSettings))	configurer le diaporama; exécuter en continu; kiosque
-Present	à partir du début; lancer le diaporama
+Present	à partir du début; lancer le diaporama; pointeur laser
 Impress(Mode(3))	mode plan
 LineSpacingMenu	interligne; espace entre paragraphes
 Ribbon(Part(Slides(Pen(1))))	surligneur; surligner un pdf; annoter
@@ -172,6 +191,13 @@ Ribbon(Part(Slides(Pen(0))))	stylo; encre; griffonner; dessiner; annoter
 Ribbon(Part(Slides(Looks(false))))	styles rapides; galerie de styles
 Ribbon(Part(Slides(Looks(true))))	cadre d'image; effets d'image
 Ribbon(Part(Slides(SwapFont)))	remplacer des polices; changer toutes les polices
+Notes	commentaires du présentateur; notes
+Impress(DeleteSlide)	supprimer la diapositive
+Impress(Drawing(Tool(AreaDialog)))	remplissage; remplissage de forme; transparence
+Impress(OutlineMenu)	contour de forme; contour; couleur de ligne
+Impress(Extra(Obj(Step(true))))	avancer; avancer d'un plan
+Impress(Extra(Obj(Step(false))))	reculer; reculer d'un plan
+Impress(Extra(Obj(Snap(Menu))))	quadrillage; aligner sur la grille; grille
 =draw
 Shared(ToDiagram)	convertir en smartart
 Impress(Master(BackgroundMenu))	mise en forme de l'arrière-plan; styles d'arrière-plan; couleur de fond; image de fond
@@ -194,3 +220,6 @@ Ribbon(Part(Slides(Pen(0))))	stylo; encre; griffonner; dessiner; annoter
 Ribbon(Part(Slides(Looks(false))))	styles rapides; galerie de styles
 Ribbon(Part(Slides(Looks(true))))	cadre d'image; effets d'image
 Ribbon(Part(Slides(SwapFont)))	remplacer des polices; changer toutes les polices
+Impress(Extra(Obj(Snap(Menu))))	grille; aligner sur la grille
+Impress(Extra(Obj(Step(true))))	avancer d'un plan
+Impress(Extra(Obj(Step(false))))	reculer d'un plan

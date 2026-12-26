@@ -6301,6 +6301,18 @@ Todos los comentarios	All Comments
 Imprimir títulos y cuadrícula…	Print Titles and Gridlines…
 Los que usa el libro y los más usados	Those of the workbook and the usual ones
 Bloquear celda	Lock Cell
+No hay números que sumar en la selección ni junto a ella	There are no numbers to add in the selection or beside it
+Ancho de columna (cm)	Column Width (cm)
+Alto de fila (cm)	Row Height (cm)
+Una fila no baja de lo que ocupa su texto	A row is never lower than its text
+Ajustar las columnas al texto	Fit Columns to Text
+Copia antes un formato	Copy a format first
+Formato de hora	Time Format
+Interlineado de 1,5	1.5 Line Spacing
+Interlineado doble	Double Line Spacing
+Interlineado sencillo	Single Line Spacing
+Pegar formato	Paste Formatting
+Una capa oculta no se imprime ni sale en el PDF	A hidden layer is not printed and is not in the PDF
 Principio de página	Top of Page
 Final de página	Bottom of Page
 Posición actual	Current Position

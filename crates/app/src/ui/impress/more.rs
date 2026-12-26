@@ -95,7 +95,9 @@ pub(in crate::ui) struct Extra {
     pub elsewhere: bool,
     /// Shift, Alt and Ctrl during a drag.
     pub mods: Mods,
-    /// A shape clicked with Shift that was already chosen: if it is not dragged, it is left out.
+    /// A shape just added with Ctrl: if it is dragged, it is the one copied.
+    pub added: Option<u32>,
+    /// A shape clicked with Shift or Ctrl that was already chosen: if it is not dragged, it is left out.
     pub unpick: Option<u32>,
     /// A text box just drawn, its slide and the step it was: left empty, it goes away.
     pub fresh: Option<(usize, u32, Option<u64>)>,

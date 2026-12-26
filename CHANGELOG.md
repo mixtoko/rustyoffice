@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyImpress and RustyDraw: the columns and the rows of a table are resized by dragging their line**, and the others move without changing, as in PowerPoint. A double click fits a column to its text.
+  The width and the height are also in the properties, in the ribbon and in a dialog, with numbers.
 - **A workbook named .xls that is a web page inside**, as many programs and banks give theirs, opens in RustyCalc with its numbers, colors, borders and widths; it is saved as another kind of file.
 - **RustyWriter: a web page is pasted with all of its look if "Keep source formatting" is chosen**: fonts, sizes, colors and alignment. Pasted as usual it keeps the emphasis and takes the letters of
   the document, as in Word.
@@ -65,6 +67,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: Find a Command knows what Word and LibreOffice Writer call our orders.
 
 ### Changed
+- PDF, in the four programs: the title, the author, the subject and the keywords of the document go in the PDF by themselves, and the export dialog comes with them written. The author does not if personal data is taken out when saving.
 - **RustyWriter: what a DOCX has and an ODT has no place for is kept in the ODT, and comes back when it is saved as a DOCX again.** Effects, animations and spacing to the grid of letters, mirrored indents, bar tabs, uncommon
   borders and numbers, cell diagonals, hidden rows, the look of tables, text direction of a section, paper tray, options of the document and where a frame may go. LibreOffice does not show them, and it is said; it drops them if it saves the file.
 - **Fields that ODF does not have go to an ODT as they were, with their result** (FILENAME with its path, ADVANCE, INCLUDETEXT, a formula that is not alone in its cell, fields with a format of their own…). They were only text. LibreOffice opens them as fields it does not know.
@@ -83,11 +86,45 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - RustyWriter: a text box drawn higher than its text keeps its height when the DOCX is opened in LibreOffice, which shrank it.
 - RustyWriter: More Borders, in the list of the borders, opens the dialog in its page.
+- A file whose main font has a `&` in its name is no longer saved with a broken theme when it goes from one format to another.
+- **Find a Command knows some hundreds more names of Office and LibreOffice**, in the twelve languages: "Paste Special", "Increase Decimal", "Envelopes", "Update Field", "Clear Formatting", "Speaker Notes",
+  "Shape Fill"… and what each one means comes first: "table" inserts one. It also finds the orders that only the ribbon has.
+- RustyImpress and RustyDraw: the shadow of a picture with transparent parts, such as a logo without its background, follows its outline, on screen and in PDF. It was a gray box.
+- RustyImpress and RustyDraw: Ctrl+click adds a shape to the selection or takes it out, as Shift+click does. Dragging with Ctrl still makes a copy.
+- **RustyDraw: a hidden layer is not printed and does not go to the PDF**, whatever its *Printed* box says, as in LibreOffice.
+- **RustyImpress: a spelling correction in a table is written in its own cell.** F7 and the right button changed the first cell instead, and so did a synonym. The words inside a group, and in a group of
+  another group, are corrected too; before it said that the text had changed.
+- **RustyImpress: a text in two or more columns uses all of them.** The letters shrank as if there were only one, and the second was left empty. A box that grows is as high as its columns need.
+- RustyImpress and RustyDraw: a connector glued to a shape of a group, and that is out of the group, follows it when the group is turned, flipped or resized.
+- RustyImpress: Apply to All also takes the seconds after which a slide goes on by itself, and whether a click goes on, as PowerPoint does.
+- Two kinds of diagram, and a box of Clear Part of the Content in RustyCalc, showed an internal name in Spanish.
+- **RustyCalc: a pivot chart kept in an ODS draws only the data when it is opened again.** The subtotals and the grand total came in as more bars.
+- **RustyCalc: the cell styles Good, Bad, Neutral and the others change only what they have in Excel.** They took away the number format and the borders: an amount lost its currency and a date became a number.
+- **RustyCalc: AutoSum with blank cells chosen beside the numbers adds each row**, as it did with a blank row under them; and if there is nothing to add, it says so.
+- **Charts: "Chart Title…" and "Axis Titles…" open with the keyboard in the title.** What was typed was lost. Sorting, removing duplicates, going to special cells and other dialogs of RustyCalc have it from the start in their first box.
+- RustyCalc: Remove Hyperlink, in the menu of the cell and in its dialog, also takes away the blue and the underline, in all the cells chosen.
+- **RustyWriter: a shape with text that goes from DOCX to ODT or OTT keeps its text inside in LibreOffice**; it came out in one line across the page. So do those of headers, tables and groups.
+- RustyWriter: the white text of a new filled shape, saved as ODT, is white in LibreOffice too, and not black.
+- RustyWriter: coloured bullets and numbers keep their colour and size in LibreOffice, in ODT and RTF; and in RTF a rectangle with round corners no longer shrinks there until it cuts its text.
+- **With the shortcuts of Microsoft Office, Ctrl+Shift+C copies the format and Ctrl+Shift+V gives it to what is selected**, in RustyWriter, RustyImpress and RustyDraw. Ctrl+Shift+C turned the
+  recording of changes off. Paste Formatting is in the Format menu and under Paste in the ribbon too.
+- With those shortcuts, others that did something else, and could do harm, do what Office does or nothing: Ctrl+1, 2 and 5 are the line spacing, Shift+F7 the synonyms, Ctrl+Shift+A capitals,
+  Ctrl+Shift+- in RustyCalc takes the borders off instead of deleting cells, and Ctrl+Q no longer leaves the program.
+- Alt+Q opens Find a Command with the ribbon or with the shortcuts of Office. What was typed next went into the document.
 - **What is copied from Excel or from a web page whose look is in the rules of a style sheet comes with it** in the four programs: bold, colors, fills, borders, alignment, fonts and widths.
   A web page is opened with it too, and it is saved with it.
 - RustyWriter: a hanging indent on a paragraph without indent went out of the margin. As in Word, it is counted from where the first line starts.
 - RustyWriter: "Link to Previous Section" closed the footer if the section before had none, and what was put next went to the text. The button is now seen pressed while it is linked.
+- **RustyCalc: a column widens for what the program writes in it**: today's date, the totals of Subtotals, the computed column of a table… They were seen as `########`. A width given by hand stays as it is, as in Excel, and is known when
+  the file is opened again, in XLSX and ODS.
+- RustyCalc: the buttons of a pivot chart can be read with the dark theme.
+- RustyCalc: the total of a table has the number format of its column.
+- RustyCalc: Fill Series goes on with the months and the days of the week, and month by month with a date that shows no day. "Fill Series…" and "Arrange" are no longer inside the Comment and More Tools buttons.
+- RustyCalc: the colors of a number format are shown in the language of the rest of the code: `[Rojo]` in Spanish.
+- RustyCalc: with the shortcuts of Microsoft Office, Ctrl+R fills to the right in Spanish too.
+- **Find a Command: an order goes before the menu that it is in.** "Data table" opened a menu. The dialog is now called Data Table, and is found by Multiple Operations too.
 - **RustyCalc:** copying a whole sheet that has a cell lost in its far corner no longer takes gigabytes of memory.
+- Opening or pasting a web page of more than 4 MB could close the program, depending on the letter that was there.
 - **RustyWriter, DOCX to ODT:** signs put with *Insert symbol* keep their font; tabs to a side of the page, line breaks that go under a picture and text with a direction of its own stay; the bookmarks and comments that start between two
   paragraphs are not lost, nor is a content control around a whole paragraph; bullets with a picture have it, and not a dot; a displayed equation goes in the middle; frames keep their title, their size as a part of the page
   and whether they may cover others.

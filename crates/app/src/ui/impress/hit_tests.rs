@@ -392,6 +392,42 @@ fn dragged_copied_and_let_go() {
         assert!(v(&mut b).sel.len() == 1 && v(&mut b).sel[0] != now, "{slides}");
     }
 }
+#[test]
+fn ctrl_adds_and_takes_out_and_still_copies() {
+    const CTRL: Mods = Mods { shift: false, ctrl: true, alt: false };
+    let mut b = bench();
+    let ids = [0., 150., 300.].map(|x| put(&mut b, 0, [50. + x, 100., 80., 40.]));
+    let at = |k: usize| (90. + 150. * k as f32, 120.);
+    click(&mut b, at(0), NONE);
+    click(&mut b, at(1), CTRL);
+    assert_eq!(v(&mut b).sel, ids[..2]);
+    click(&mut b, at(2), CTRL);
+    click(&mut b, at(0), CTRL);
+    assert_eq!(v(&mut b).sel, ids[1..]);
+    // Where there is nothing, what was chosen stays.
+    click(&mut b, (300., 400.), CTRL);
+    assert_eq!(v(&mut b).sel, ids[1..]);
+    let mut copy = |k: usize, n: usize| {
+        let before = v(&mut b).shapes().len();
+        let (a, z) = (screen(&mut b, at(k)), screen(&mut b, (at(k).0, 300.)));
+        b.app.move_to(a.0, a.1);
+        b.app.press(a.0, a.1, CTRL, 1);
+        b.app.move_to(a.0, a.1 + 30.);
+        b.app.move_to(z.0, z.1);
+        b.app.modifiers(CTRL);
+        b.app.release(z.0, z.1);
+        b.app.modifiers(NONE);
+        b.paint();
+        assert_eq!((v(&mut b).shapes().len() - before, v(&mut b).sel.len()), (n, n));
+        b.app.make(Action::Undo);
+        b.paint();
+        assert!(ids.iter().all(|i| boxed(&mut b, *i)[1] == 100.));
+        v(&mut b).sel = ids[1..].to_vec();
+    };
+    // One that was not chosen is copied alone, and those chosen together.
+    copy(0, 1);
+    copy(1, 2);
+}
 /// A line that goes straight is taken from nearby.
 #[test]
 fn a_straight_line_is_taken() {

@@ -380,6 +380,40 @@ impl Axis {
     }
 }
 
+impl Sheet {
+    /// Whether somebody gave its width to a column.
+    pub fn holds_width(&self, c: u32) -> bool {
+        self.held_widths.get(self.held_widths.partition_point(|x| x.1 < c)).is_some_and(|x| x.0 <= c)
+    }
+    /// From `a` to `b`, both included, the width is by hand, or no longer.
+    pub(crate) fn hold_widths(&mut self, a: u32, b: u32, held: bool) {
+        let mut v: Vec<(u32, u32)> = vec![];
+        for (x, y) in std::mem::take(&mut self.held_widths) {
+            if y < a || x > b {
+                v.push((x, y));
+                continue;
+            }
+            if x < a {
+                v.push((x, a - 1));
+            }
+            if y > b {
+                v.push((b + 1, y));
+            }
+        }
+        if held {
+            v.push((a, b));
+        }
+        v.light_sort();
+        // Those side by side are one.
+        for x in v {
+            match self.held_widths.last_mut() {
+                Some(u) if u.1 + 1 == x.0 => u.1 = x.1,
+                _ => self.held_widths.push(x),
+            }
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Formula {
     Own(Box<str>),
@@ -645,6 +679,8 @@ pub struct Sheet {
     pub(crate) previous_heights: std::collections::BTreeMap<u32, f32>,
     /// The list, with its titles, whose rows an advanced filter hides.
     pub(crate) advanced: Option<Range>,
+    /// Columns, both ends included, whose width was given by hand: the program does not change it.
+    pub(crate) held_widths: Vec<(u32, u32)>,
     /// Width the hidden columns had.
     pub(crate) previous_widths: std::collections::BTreeMap<u32, f32>,
     /// Rows and columns with something to show.
@@ -730,6 +766,7 @@ impl Default for Sheet {
             filter: None,
             previous_heights: Default::default(),
             advanced: None,
+            held_widths: vec![],
             previous_widths: Default::default(),
             used: (0, 0),
             protected: false,

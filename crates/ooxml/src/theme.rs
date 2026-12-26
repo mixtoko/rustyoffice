@@ -65,7 +65,7 @@ pub fn xml(name: &str, colors: &[u32; 12], heading: &str, body: &str) -> String 
     let colors: String = COLOR_NAMES.iter().zip(colors).map(|(k, v)| format!("<a:{k}><a:srgbClr val=\"{v:06X}\"/></a:{k}>")).collect();
     let plain = "<a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>";
     let ln = |w: u32| format!("<a:ln w=\"{w}\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:prstDash val=\"solid\"/><a:miter lim=\"800000\"/></a:ln>");
-    let font = |f: &str| format!("<a:latin typeface=\"{f}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/>");
+    let font = |f: &str| format!("<a:latin typeface=\"{}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/>", crate::tree::escape(f));
     format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"{name}\"><a:themeElements><a:clrScheme name=\"RustyOffice\">{colors}</a:clrScheme><a:fontScheme name=\"RustyOffice\"><a:majorFont>{}</a:majorFont><a:minorFont>{}</a:minorFont></a:fontScheme><a:fmtScheme name=\"RustyOffice\"><a:fillStyleLst>{plain}{plain}{plain}</a:fillStyleLst><a:lnStyleLst>{}{}{}</a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst>{plain}{plain}{plain}</a:bgFillStyleLst></a:fmtScheme></a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>",
         font(heading),
@@ -288,6 +288,14 @@ fn from_hsl(h: f64, s: f64, l: f64) -> Color {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A letter may be called anything.
+    #[test]
+    fn the_name_of_a_letter_does_not_break_the_theme() {
+        let x = xml("x", &[0; 12], "A & <B>", "\"C\"");
+        assert!(crate::tree::Tree::read(x.as_bytes()).is_ok());
+        assert!(x.contains("typeface=\"A &amp; &lt;B") && x.contains("typeface=\"&quot;C&quot;\""), "{x}");
+    }
     /// Found by the fuzzer: a theme font of a megabyte was copied into every style of the ODP
     /// written from the presentation (320 MB for a 28 KB file).
     #[test]

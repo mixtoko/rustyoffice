@@ -27,7 +27,7 @@ Spell(Check)	pisownia i gramatyka; sprawdzanie pisowni; recenzja
 Spell(AutocorrectOptions)	autokorekta; cudzysłowy drukarskie; autoformatowanie podczas pisania
 Spell(LangMenu)	język sprawdzania; ustaw język
 Spell(Dictionaries)	zainstaluj słownik
-Find	wyszukaj; znajdź tekst; okienko nawigacji
+Find	wyszukaj; znajdź tekst
 Keys(Replace)	znajdź i zamień
 Shared(Repeat)	powtórz ostatnią czynność
 Windows(New)	wyświetl obok siebie; dwa okna
@@ -36,8 +36,11 @@ Shared(FullScreen)	ukryj paski; ukryj wstążkę
 Ribbon(Use(true))	interfejs w kartach; pokaż wstążkę
 Help(Guide)	podręcznik; instrukcja; samouczek
 Help(About)	wersja; informacje o produkcie
-Dialog(Open(Picture))	wstaw obraz; obraz z pliku
+Image	wstaw obraz; obraz z pliku; obrazy
 Signing(ExportSigned)	podpis cyfrowy; podpisz dokument; certyfikat
+~Quitar formato	wyczyść formatowanie; wyczyść formatowanie bezpośrednie; wyczyść całe formatowanie
+~Tamaño de la letra	rozmiar czcionki
+~Color de la letra	kolor czcionki
 =calc
 Dialog(Calc(More(Quick(Merge { rows: true }))))	scal wzdłuż; scal wierszami
 Habit(PasteOnly(0))	wklej wartości; wklej bez formuł
@@ -45,7 +48,7 @@ Indent(1)	zwiększ wcięcie; wcięcie
 Indent(-1)	zmniejsz wcięcie; mniejsze wcięcie
 Dialog(Calc(More(Quick(Turn(45)))))	kąt w lewo; tekst po przekątnej
 Data(Tool(AllRows))	wyczyść filtr; pokaż wszystko; usuń filtr
-Freeze	zablokuj okienka; przymocuj wiersze i kolumny
+Freeze	zablokuj okienka; przymocuj wiersze i kolumny; zablokuj wiersze i kolumny
 Dialog(Calc(Cells(FreezeFirst(true))))	zablokuj górny wiersz; zablokuj nagłówki
 Merge	scal i wyśrodkuj; scal komórki; rozdziel komórki; podziel komórki
 WrapText	zawijaj tekst; zawijanie tekstu
@@ -74,7 +77,8 @@ Dialog(Open(Duplicates))	usuń duplikaty; usuwanie powtórzeń
 Data(ImportCsv)	pobierz dane; z tekstu lub csv; dane zewnętrzne
 Data(FromFile)	z sieci web; tabela html; łącze do danych zewnętrznych
 Data(GoalSeek)	szukaj wyniku; szukanie wyniku; analiza warunkowa
-Data(Tool(Menu(Compute)))	solver; tabela danych; menedżer scenariuszy; operacje wielokrotne; konsoliduj
+Data(Tool(Menu(Compute)))	solver; menedżer scenariuszy; konsoliduj
+~Tabla de datos (operaciones múltiples)…	!tabela danych; !operacje wielokrotne
 Data(Tool(Menu(Trace)))	inspekcja formuł; sprawdzanie błędów; okno czujki; szacuj formułę; detektyw
 Dialog(Open(Names))	menedżer nazw; definiuj nazwę; zakresy nazwane
 Dialog(Calc(More(Titles)))	utwórz z zaznaczenia
@@ -101,6 +105,12 @@ Dialog(Calc(Changes(Record)))	śledzenie zmian; wyróżnij zmiany
 Data(Group(true))	grupuj wiersze; konspekt; grupuj
 BordersMenu	obramowanie komórek; linie komórek
 Dialog(Calc(More(Show(Gridlines))))	ukryj linie siatki; linie siatki
+Decimals(1)	zwiększ dziesiętne; dodaj miejsce dziesiętne
+Decimals(-1)	zmniejsz dziesiętne; usuń miejsce dziesiętne
+MenuColor(true)	kolor wypełnienia
+RenameSheet(0)	zmień nazwę arkusza
+Data(Tool(Menu(Breaks)))	wstaw podział strony; podział strony
+StylesMenu	style komórki; style komórek
 =writer
 MenuColor(true)	wyróżnij; zakreślacz; kolor wyróżnienia tekstu
 Writer(Paragraph)	wcięcie; wysunięcie; wcięcie pierwszego wiersza; odstępy; razem z następnym
@@ -134,11 +144,20 @@ WriterLayout(Marks)	znaki niedrukowane; pokaż wszystko; znaczniki akapitu
 WriterLayout(PageColorMenu)	tło strony
 WriterLayout(Fill)	cieniowanie; wypełnienie
 Ribbon(Part(Borders))	obramowanie i cieniowanie; ramka
-TableMenu	siatka; nowa tabela
+TableMenu	siatka; nowa tabela; !tabela
 WriterLayout(TextToTable)	konwertuj tekst na tabelę
 WriterLayout(WrapMenu)	zawijaj tekst; przed tekstem; za tekstem; równo z tekstem
 StylesMenu	galeria stylów; nagłówek 1
 Letters(Caps)	zmień wielkość liter; wersaliki
+PasteValues	wklej specjalnie
+Dialog(Open(Envelope))	koperty
+WriterLayout(UpdateAll)	aktualizuj pole; aktualizuj pola; aktualizuj spis treści
+Ribbon(Part(Paper))	rozmiar strony; rozmiar papieru
+PageMenu	układ strony; ustawienia strony
+WriterLayout(Divide)	podziel komórki
+Herr(SpecialChars)	łącznik opcjonalny; spacja nierozdzielająca; twarda spacja
+WriterLayout(Tool(WordCount))	liczba słów; statystyka wyrazów
+Lists(Menu)	lista wielopoziomowa
 =impress
 Ribbon(Part(Slides(Show(0))))	widok prezentera; dwa ekrany
 Print	materiały informacyjne; drukuj notatki; slajdy na stronie
@@ -164,7 +183,7 @@ Impress(Extra(Obj(Crop)))	przytnij do kształtu; współczynnik proporcji
 Impress(Extra(AnimationPane))	okienko animacji; animacja niestandardowa; usuń animację
 Impress(TransitionMenu)	przejście slajdu; efekt między slajdami
 Impress(Extra(ShowSettings))	przygotuj pokaz slajdów; pokaz w pętli; kiosk
-Present	od początku; rozpocznij pokaz slajdów
+Present	od początku; rozpocznij pokaz slajdów; wskaźnik laserowy
 Impress(Mode(3))	widok konspektu
 LineSpacingMenu	interlinia; odstęp między akapitami
 Ribbon(Part(Slides(Pen(1))))	zakreślacz; zaznaczanie pdf; adnotacje
@@ -172,6 +191,13 @@ Ribbon(Part(Slides(Pen(0))))	pióro; atrament; bazgroły; rysuj; adnotacje
 Ribbon(Part(Slides(Looks(false))))	szybkie style; galeria stylów
 Ribbon(Part(Slides(Looks(true))))	ramka obrazu; efekty obrazu
 Ribbon(Part(Slides(SwapFont)))	zamień czcionki; zmień wszystkie czcionki
+Notes	notatki prelegenta; notatki
+Impress(DeleteSlide)	usuń slajd
+Impress(Drawing(Tool(AreaDialog)))	wypełnienie; wypełnienie kształtu; przezroczystość
+Impress(OutlineMenu)	kontury kształtu; kontur; kolor linii
+Impress(Extra(Obj(Step(true))))	przesuń do przodu; przenieś do przodu
+Impress(Extra(Obj(Step(false))))	przesuń do tyłu; przenieś do tyłu
+Impress(Extra(Obj(Snap(Menu))))	siatka; przyciągaj do siatki
 =draw
 Shared(ToDiagram)	konwertuj na smartart
 Impress(Master(BackgroundMenu))	formatuj tło; style tła; kolor tła; obraz tła
@@ -194,3 +220,6 @@ Ribbon(Part(Slides(Pen(0))))	pióro; atrament; bazgroły; rysuj; adnotacje
 Ribbon(Part(Slides(Looks(false))))	szybkie style; galeria stylów
 Ribbon(Part(Slides(Looks(true))))	ramka obrazu; efekty obrazu
 Ribbon(Part(Slides(SwapFont)))	zamień czcionki; zmień wszystkie czcionki
+Impress(Extra(Obj(Snap(Menu))))	siatka; przyciągaj do siatki
+Impress(Extra(Obj(Step(true))))	przenieś do przodu; przesuń do przodu
+Impress(Extra(Obj(Step(false))))	przenieś do tyłu; przesuń do tyłu

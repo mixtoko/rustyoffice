@@ -2,6 +2,7 @@
 use ooxml::light_sort::LightSort as _;
 use super::*;
 use crate::ui::dialog::{Act, Content, Control, Dialog};
+use crate::ui::my_bars::other_names::Whose;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -59,8 +60,8 @@ pub(in crate::ui) fn stem(w: &str) -> &str {
 /// How well an order fits, by its name or by another one it has; less is better.
 fn rank(i: &Item, words: &[String]) -> Option<usize> {
     let whole = words.join(" ");
-    let other = i.others.iter().filter_map(|n| match n {
-        n if *n == whole => Some(1),
+    let other = i.others.iter().map(|n| n.strip_prefix('!').unwrap_or(n)).filter_map(|n| match n {
+        n if n == whole => Some(1),
         n if n.starts_with(&whole) => Some(3),
         n if words.iter().all(|w| n.split(' ').any(|p| p.starts_with(w.as_str()))) => Some(5),
         _ => None,
@@ -78,7 +79,7 @@ fn own_rank(i: &Item, words: &[String]) -> Option<usize> {
         0
     } else if i.name.starts_with(&whole) {
         2
-    } else if i.name.split(' ').any(|p| p.starts_with(first.as_str())) && words.iter().all(|w| i.name.contains(w.as_str())) {
+    } else if i.name.split([' ', '(']).any(|p| p.starts_with(first.as_str())) && words.iter().all(|w| i.name.contains(w.as_str())) {
         4
     } else if words.iter().all(|w| i.name.contains(w.as_str())) {
         6
@@ -94,8 +95,11 @@ impl Palette {
         let words: Vec<String> = folded(text).split_whitespace().map(String::from).collect();
         let mut v: Vec<(usize, usize)> = match words.is_empty() {
             true => (0..self.items.len()).map(|i| (0, i)).collect(),
-            false => self.items.iter().enumerate().filter_map(|(i, x)| Some((rank(x, &words)?, i))).collect(),
+            false => self.items.iter().enumerate().filter_map(|(i, x)| Some((rank(x, &words)? + 1, i))).collect(),
         };
+        // The one that people mean with that name, though another order is called just so.
+        let meant = format!("!{}", words.join(" "));
+        v.iter_mut().filter(|x| self.items[x.1].others.contains(&meant)).for_each(|x| x.0 = 0);
         v.light_sort();
         *self.found.borrow_mut() = v.into_iter().map(|x| x.1).collect();
         *self.text.borrow_mut() = Some(text.into());
@@ -177,15 +181,23 @@ impl App {
             let shown = if from.is_empty() { name.clone() } else { format!("{name}   ({from})") };
             out.push(Item { text: format!("{shown}\t{keys}"), all: folded(&format!("{from} {name}")), name: folded(&name), others: vec![], order });
         }
-        for (known, others) in crate::ui::my_bars::other_names::others(self.menus_kind()) {
+        let kind = self.menus_kind();
+        let others = crate::ui::my_bars::other_names::others(kind);
+        for known in crate::ui::my_bars::catalog(kind) {
+            let others = others.iter().find(|o| o.0 == Whose::Order(known.order)).map(|o| o.1.clone()).unwrap_or_default();
             match out.iter_mut().find(|i| crate::ui::menus::whole(i.order) == known.order) {
-                Some(i) => i.others = others,
+                Some(i) => i.others.extend(others),
                 // One that only the ribbon has.
                 None => {
                     let (name, from) = (plain(known.title()), crate::ui::menus::named(known.menu));
                     let keys = crate::lang::shortcut(self.keys_of(known.order)).into_owned();
                     out.push(Item { text: format!("{name}   ({from})\t{keys}"), all: folded(&format!("{from} {name}")), name: folded(&name), others, order: known.order });
                 }
+            }
+        }
+        for (whose, names) in others {
+            if let Whose::Named(n) = whose {
+                out.iter_mut().filter(|i| i.name == n).for_each(|i| i.others.extend(names.iter().cloned()));
             }
         }
         out
@@ -354,10 +366,25 @@ mod tests {
         assert!(matches!(b.action(Action::Dialog(Act::Choose(2, 0))), Some(WindowCommand::SaveAs { .. })));
         assert!(b.app.dialog.is_none());
     }
+    /// An order goes before the menu that it is in.
+    #[test]
+    fn an_order_goes_before_a_menu() {
+        for asked in ["tabla de datos", "operaciones múltiples"] {
+            let mut b = Bench::new();
+            b.app.make(Action::New);
+            b.app.key(Key::Esc, SHIFT, None);
+            b.paint();
+            write(&mut b, asked);
+            b.key(Key::Enter, false);
+            b.paint();
+            assert!(b.app.menu.is_none(), "{asked}");
+            assert_eq!(b.app.dialog.as_ref().expect(asked).title_text(), "Tabla de datos");
+        }
+    }
     /// By what Excel, Word or LibreOffice call it, with our name and its menu in the list.
     #[test]
     fn finds_by_the_name_of_other_programs() {
-        for l in [crate::lang::Lang::Es, crate::lang::Lang::Pl] {
+        for l in crate::lang::Lang::ALL {
             crate::lang::set_global(l);
             for new in [Action::New, Action::NewDocument, Action::Impress(crate::ui::impress::Op::NewPresentation)] {
                 let mut b = Bench::new();
@@ -367,7 +394,7 @@ mod tests {
                 let mut bad = vec![];
                 for i in &p.items {
                     for n in &i.others {
-                        p.find(n);
+                        p.find(n.trim_start_matches('!'));
                         let first: Vec<&Item> = p.found.borrow().iter().take(5).map(|i| &p.items[*i]).collect();
                         if !first.iter().any(|x| x.order == i.order) {
                             bad.push(format!("{n}: {} not among {:?}", i.name, first.iter().map(|x| &x.name).collect::<Vec<_>>()));
@@ -385,6 +412,50 @@ mod tests {
         write(&mut b, "Autoajustar");
         let p = b.app.shared.palette.clone().unwrap();
         assert!(p.items[p.found.borrow()[0]].text.starts_with("Ancho óptimo   (Columnas)"), "{}", p.items[p.found.borrow()[0]].text);
+    }
+    /// What people that come from Office or LibreOffice look for, and what has to be the first one:
+    /// `tests/asked_orders.txt`. With `ASKED=1` it writes what comes out for each.
+    #[test]
+    fn what_is_asked_for_comes_first() {
+        let list = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/asked_orders.txt")).unwrap();
+        let (mut p, mut kind, mut bad, mut n) = (Palette::default(), menus::Kind::Writer, vec![], 0);
+        for l in list.lines().filter(|l| !l.is_empty() && !l.starts_with('#')) {
+            if let Some(s) = l.strip_prefix('=') {
+                let (lang, program) = s.split_once(' ').unwrap();
+                crate::lang::set_global(crate::lang::Lang::ALL.into_iter().find(|l| l.code() == lang).unwrap());
+                let mut b = Bench::new();
+                let new = match program {
+                    "writer" => Action::NewDocument,
+                    "calc" => Action::New,
+                    "impress" => Action::Impress(crate::ui::impress::Op::NewPresentation),
+                    "draw" => {
+                        b.app.new_drawing();
+                        Action::NewDocument
+                    }
+                    _ => panic!("{program}"),
+                };
+                if program != "draw" {
+                    b.app.make(new);
+                }
+                b.paint();
+                kind = b.app.menus_kind();
+                p = Palette { items: b.app.every_order(), ..Default::default() };
+                continue;
+            }
+            n += 1;
+            let (name, wanted) = l.split_once('\t').unwrap_or((l, ""));
+            p.find(name);
+            let found = p.found.borrow();
+            let key = |i: &usize| crate::ui::my_bars::other_names::key_of(kind, p.items[*i].order).unwrap_or_else(|| format!("{:?}", p.items[*i].order));
+            let first = found.first().map_or("-".to_string(), key);
+            if std::env::var_os("ASKED").is_some() {
+                eprintln!("{kind:?}\t{name}\t{first}\t{}", found.iter().take(3).map(|i| p.items[*i].text.split('\t').next().unwrap().to_string()).collect::<Vec<_>>().join(" / "));
+            } else if !wanted.split('|').any(|w| w == first) {
+                bad.push(format!("{kind:?} {name}: {first} and not {wanted}"));
+            }
+        }
+        crate::lang::set_global(crate::lang::Lang::Es);
+        assert!(n > 0 && bad.is_empty(), "{} of {n} names of tests/asked_orders.txt give something else first:\n{}", bad.len(), bad.join("\n"));
     }
     #[test]
     fn every_application_has_its_own() {

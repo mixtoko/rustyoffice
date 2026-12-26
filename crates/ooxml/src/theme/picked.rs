@@ -117,7 +117,7 @@ pub fn from_dml(n: &Node) -> Option<Color> {
     let c = n.child("schemeClr")?;
     let val = c.attr("val")?;
     let slot = ["tx1", "bg1", "tx2", "bg2"].iter().position(|x| *x == val).or_else(|| (4..COLOR_NAMES.len()).find(|k| COLOR_NAMES[*k] == val))?;
-    let (mut keeps, mut adds) = (100_000, 0);
+    let (mut keeps, mut adds) = (100_000i32, 0i32);
     for x in &c.children {
         match &*x.name {
             "lumMod" => keeps = x.num("val")?,
@@ -126,7 +126,7 @@ pub fn from_dml(n: &Node) -> Option<Color> {
             _ => return None,
         }
     }
-    known(slot, if adds == 0 { keeps - 100_000 } else if keeps + adds == 100_000 { adds } else { return None } as f64 / 1000.)
+    known(slot, if adds == 0 { keeps.saturating_sub(100_000) } else if keeps.saturating_add(adds) == 100_000 { adds } else { return None } as f64 / 1000.)
 }
 /// The same with an element of a workbook.
 pub fn from_sml(n: &Node) -> Option<Color> {
@@ -154,6 +154,13 @@ mod tests {
 
     const DARK: [Color; 12] = [0xF0F0F0, 0x101820, 0xFFFFFF, 0x1F3864, 0xFFC000, 0x44546A, 0xE7E6E6, 0x00FF00, 0x7F7F7F, 0x800000, 0x0563C1, 0x954F72];
 
+    #[test]
+    fn numbers_that_do_not_fit() {
+        for (a, b) in [(i32::MIN, 0), (i32::MAX, 1), (i32::MIN, -1), (100_000, i32::MAX)] {
+            let n = Node::read(format!("<a><schemeClr val=\"accent1\"><lumMod val=\"{a}\"/><lumOff val=\"{b}\"/></schemeClr></a>").as_bytes()).unwrap();
+            assert_eq!(from_dml(&n), None);
+        }
+    }
     /// Each format says the same colour, as its reader sees it.
     #[test]
     fn what_is_written_is_what_was_seen() {

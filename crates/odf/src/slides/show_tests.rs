@@ -93,3 +93,15 @@ fn what_only_libreoffice_asks_of_a_show() {
     assert!(part(&x, "ppt/presProps.xml").contains(" showAnimation=\"0\""));
     assert!(part(&from_pptx(&x).unwrap().bytes, "content.xml").contains(all));
 }
+
+#[test]
+fn when_all_the_slides_go_on_is_kept() {
+    let mut e = Editor::blank();
+    e.new_slide(Some(0), 1).unwrap();
+    e.new_slide(Some(1), 1).unwrap();
+    e.set_advance(&[0], Some(3000)).unwrap();
+    e.set_by_click(&[0], false).unwrap();
+    e.transition_to_all(0).unwrap();
+    let mut f = Editor::new(to_pptx(&from_pptx(&e.bytes().unwrap()).unwrap().bytes).unwrap().bytes).unwrap();
+    assert_eq!([0, 1, 2].map(|i| (f.advance(i), f.by_click(i))), [(Some(3000), false); 3]);
+}

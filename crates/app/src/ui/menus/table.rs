@@ -463,6 +463,7 @@ const ITALIC: Row = Always("Cursiva", "Ctrl+I", Action::Italic);
 const UNDERLINE: Row = Always("Subrayado", "Ctrl+U", Action::Underline);
 const STRIKE: Row = Always("Tachado", "Ctrl+5", Action::Strike);
 const BRUSH: Row = Always("Copiar formato", "", letter(Le::Brush));
+const PASTE_LOOK: Row = Always("Pegar formato", "", letter(Le::PasteLook));
 const CLEAR: Row = Always("Quitar formato", "Ctrl+M", Action::ClearFormat);
 const LEFT: Row = Always("Alinear a la izquierda", "", Action::HAlign(0));
 const CENTER: Row = Always("Centrar", "", Action::HAlign(1));
@@ -499,7 +500,7 @@ const FORMAT_WRITER: &[Row] = &[
         Always("Lista de varios niveles y otros estilos", "", Action::Lists(Li::Menu)), Always("Lista a medida…", "", Action::Lists(Li::Custom)), Line,
         MORE_INDENT, LESS_INDENT,
     ], &[]), Line,
-    BRUSH, CLEAR, Line,
+    BRUSH, PASTE_LOOK, CLEAR, Line,
     LETTERS, Always("Párrafo…", "", wr(Wr::Paragraph)), Always("Tabulaciones…", "", wl(Am::TabStops)), Always("Letra capital…", "", wl(Am::DropCap)), Always("Guía fonética…", "", wl(Am::Ruby)), Always("Color de resaltado del texto", "", Action::MenuColor(true)), Always("Estilo del párrafo", "", Action::StylesMenu), PICTURE, RECOLOR, FILTER, IMAGE_MAP, Line,
     Always("Formato de página…", "", wl(Am::PageFormat)), Always("Configurar página…", "", Action::PageMenu), Always("Columnas…", "", wr(Wr::ColumnsMenu)), Always("Marca de agua…", "", wl(Am::Watermark)), Always("Colores y fuentes…", "", wt(Wt::Colors)),
 ];
@@ -515,7 +516,7 @@ const FORMAT_CALC: &[Row] = &[
         Always("Texto horizontal", "", quick(Quick::Turn(0))),
     ], &[]),
     Always("Párrafo…", "", obj(OpO::Paragraph)), Always("Formato de número", "", Action::FormatMenu), Always("Más decimales", "", Action::Decimals(1)), Always("Menos decimales", "", Action::Decimals(-1)), Line,
-    BRUSH, CLEAR, Line,
+    BRUSH, PASTE_LOOK, CLEAR, Line,
     Do("Formato de celdas…", opens(Open::Format)), Always("Bordes", "", Action::BordersMenu), Always("Color de fondo", "", Action::MenuColor(true)), 
     Sub("Combinar celdas", &[Always("Combinar o separar celdas", "", Action::Merge), Always("Combinar cada fila", "", quick(Quick::Merge { rows: true })), Always("Combinar sin centrar", "", quick(Quick::Merge { rows: false })), Always("Separar celdas", "", quick(Quick::Unmerge))], &[]), Line,
     Sub("Filas", &[Always("Alto de fila…", "", cells(CellsOp::Size(true))), Always("Alto óptimo", "", cells(CellsOp::Optimal(true))), Line, Always("Ocultar filas", "", Action::Hide(true, true)), Always("Mostrar filas", "", Action::Hide(true, false))], &[]),
@@ -552,14 +553,14 @@ const SLIDE_LISTS: Row = Sub("Listas", &[BULLETS, NUMBERS, Always("Lista de vari
 
 const FORMAT_IMPRESS: &[Row] = &[
     TEXT, ALIGN_TEXT, SLIDE_LISTS, Line,
-    BRUSH, Do("Estilo de objeto…", thing(ObjectCmd::Style)), Do("Guardar como estilo…", thing(ObjectCmd::NewStyle)), Line,
+    BRUSH, PASTE_LOOK, Do("Estilo de objeto…", thing(ObjectCmd::Style)), Do("Guardar como estilo…", thing(ObjectCmd::NewStyle)), Line,
     LETTERS, Always("Párrafo…", "", obj(OpO::Paragraph)), SWAP_FONT, Line,
     PLACE, PROTECT, Always("Color de fondo", "", Action::MenuColor(true)), Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Línea…", "", dr(DrawCmd::LineDialog)), CROP, PICTURE, RECOLOR, FILTER, IMAGE_MAP, Always("Reproducción del audio o vídeo…", "", show(OpX::MediaOptions)), CLICK, Line,
     ORDER, ALIGN_SHAPES, TURN, GROUP, CURVES, COMBINE, Rest,
 ];
 const FORMAT_DRAW: &[Row] = &[
     TEXT, ALIGN_TEXT, Sub("Listas", &[BULLETS, NUMBERS], &[]), Line,
-    BRUSH, Do("Estilo de objeto…", thing(ObjectCmd::Style)), Do("Guardar como estilo…", thing(ObjectCmd::NewStyle)), Line,
+    BRUSH, PASTE_LOOK, Do("Estilo de objeto…", thing(ObjectCmd::Style)), Do("Guardar como estilo…", thing(ObjectCmd::NewStyle)), Line,
     LETTERS, Always("Párrafo…", "", obj(OpO::Paragraph)), SWAP_FONT, Line,
     PLACE, PROTECT,
     Sub("Área", &[Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color de fondo", "", Action::MenuColor(true)), Always("Estilo de relleno…", "", dr(DrawCmd::FillMenu)), Always("Rellenar con una imagen…", "", dr(DrawCmd::PictureFill))], &[]),

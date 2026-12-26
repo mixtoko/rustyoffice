@@ -27,7 +27,7 @@ Spell(Check)	ortografia eta gramatika; zuzentzaile ortografikoa
 Spell(AutocorrectOptions)	autozuzenketa; komatxo tipografikoak; formatu automatikoa
 Spell(LangMenu)	zuzenketa-hizkuntza; ezarri hizkuntza
 Spell(Dictionaries)	instalatu hiztegia
-Find	bilatu testua; nabigazio-panela
+Find	bilatu testua
 Keys(Replace)	bilatu eta ordeztu
 Shared(Repeat)	errepikatu azken ekintza
 Windows(New)	ikusi alboz albo; bi leiho
@@ -36,8 +36,11 @@ Shared(FullScreen)	ezkutatu barrak; ezkutatu zinta
 Ribbon(Use(true))	fitxadun interfazea; erakutsi zinta
 Help(Guide)	eskuliburua; erabiltzailearen gida; tutoriala
 Help(About)	bertsioa; produktuaren informazioa
-Dialog(Open(Picture))	txertatu irudia; irudia fitxategitik
+Image	txertatu irudia; irudia fitxategitik; irudiak
 Signing(ExportSigned)	sinadura digitala; sinatu dokumentua; ziurtagiria
+~Quitar formato	garbitu formatua; garbitu formatu zuzena
+~Tamaño de la letra	letra-tamaina
+~Color de la letra	letra-kolorea
 =calc
 Dialog(Calc(More(Quick(Merge { rows: true }))))	batu horizontalki; batu errenkadaka
 Habit(PasteOnly(0))	itsatsi balioak; itsatsi formularik gabe
@@ -45,7 +48,7 @@ Indent(1)	handitu koska; koska
 Indent(-1)	txikitu koska; gutxitu koska
 Dialog(Calc(More(Quick(Turn(45)))))	goranzko angelua; testu diagonala
 Data(Tool(AllRows))	garbitu iragazkia; erakutsi dena; kendu iragazkia
-Freeze	izoztu panelak; finkatu errenkadak
+Freeze	izoztu panelak; finkatu errenkadak; finkatu errenkadak eta zutabeak
 Dialog(Calc(Cells(FreezeFirst(true))))	izoztu goiko errenkada; finkatu goiburuak
 Merge	konbinatu eta zentratu; batu gelaxkak; zatitu gelaxkak
 WrapText	doitu testua; lerro-jauzi automatikoa
@@ -74,7 +77,8 @@ Dialog(Open(Duplicates))	kendu bikoiztuak; ezabatu errepikatuak
 Data(ImportCsv)	lortu datuak; testutik edo csvtik; kanpoko datuak
 Data(FromFile)	webetik; html taula; kanpoko datuen esteka
 Data(GoalSeek)	helburu-bilaketa; hipotesi-analisia
-Data(Tool(Menu(Compute)))	solver; datu-taula; agertokien kudeatzailea; hainbat eragiketa; bateratu
+Data(Tool(Menu(Compute)))	solver; agertokien kudeatzailea; bateratu
+~Tabla de datos (operaciones múltiples)…	!datu-taula; !hainbat eragiketa
 Data(Tool(Menu(Trace)))	formulen ikuskaritza; erroreen egiaztapena; ebaluatu formula; detektibea
 Dialog(Open(Names))	izen-kudeatzailea; definitu izena; izendun areak
 Dialog(Calc(More(Titles)))	sortu hautapenetik
@@ -101,6 +105,12 @@ Dialog(Calc(Changes(Record)))	aldaketen kontrola; nabarmendu aldaketak
 Data(Group(true))	taldekatu errenkadak; eskema; taldekatu
 BordersMenu	gelaxken ertzak; gelaxken marrak
 Dialog(Calc(More(Show(Gridlines))))	ezkutatu sareta; sareta-marrak
+Decimals(1)	gehitu dezimala
+Decimals(-1)	kendu dezimala
+MenuColor(true)	betetze-kolorea
+RenameSheet(0)	aldatu orriaren izena
+Data(Tool(Menu(Breaks)))	txertatu orri-jauzia; orri-jauzia
+StylesMenu	gelaxka-estiloak
 =writer
 MenuColor(true)	nabarmendu; nabarmentzeko kolorea
 Writer(Paragraph)	koska; lehen lerroaren koska; tartea; lerroarteko aukerak
@@ -134,11 +144,20 @@ WriterLayout(Marks)	inprimatzen ez diren karaktereak; paragrafo-markak
 WriterLayout(PageColorMenu)	orriaren atzeko planoa
 WriterLayout(Fill)	itzaldura; betegarria
 Ribbon(Part(Borders))	ertzak eta itzaldura; laukia
-TableMenu	sareta; taula berria
+TableMenu	sareta; taula berria; !taula
 WriterLayout(TextToTable)	bihurtu testua taula
 WriterLayout(WrapMenu)	doitu testua; testuaren aurrean; testuaren atzean
 StylesMenu	estiloen galeria; 1. izenburua
 Letters(Caps)	aldatu maiuskulak eta minuskulak
+PasteValues	itsatsi berezia
+Dialog(Open(Envelope))	gutun-azalak
+WriterLayout(UpdateAll)	eguneratu eremua; eguneratu eremuak
+Ribbon(Part(Paper))	orriaren tamaina; paperaren tamaina
+PageMenu	orriaren diseinua; orriaren konfigurazioa
+WriterLayout(Divide)	zatitu gelaxkak
+Herr(SpecialChars)	aukerako marratxoa
+WriterLayout(Tool(WordCount))	hitz kopurua; zenbatu hitzak
+Lists(Menu)	maila anitzeko zerrenda
 =impress
 Ribbon(Part(Slides(Show(0))))	aurkezlearen ikuspegia; bi pantaila
 Print	esku-orriak; inprimatu oharrak; diapositibak orriko
@@ -164,7 +183,7 @@ Impress(Extra(Obj(Crop)))	moztu formara; aspektu-erlazioa
 Impress(Extra(AnimationPane))	animazio-panela; animazio pertsonalizatua; kendu animazioa
 Impress(TransitionMenu)	diapositiba-trantsizioa; diapositiben arteko efektua
 Impress(Extra(ShowSettings))	konfiguratu aurkezpena; begiztan errepikatu; kioskoa
-Present	hasieratik; hasi aurkezpena
+Present	hasieratik; hasi aurkezpena; laser erakuslea
 Impress(Mode(3))	eskema-ikuspegia
 LineSpacingMenu	lerroartea; paragrafoen arteko tartea
 Ribbon(Part(Slides(Pen(1))))	nabarmentzailea; azpimarratzailea; idatzoharrak
@@ -172,6 +191,13 @@ Ribbon(Part(Slides(Pen(0))))	boligrafoa; tinta; marraztu; idatzoharrak
 Ribbon(Part(Slides(Looks(false))))	estilo azkarrak; estiloen galeria
 Ribbon(Part(Slides(Looks(true))))	irudiaren markoa; irudi-efektuak
 Ribbon(Part(Slides(SwapFont)))	ordeztu letra-tipoak; aldatu letra-tipo guztiak
+Notes	hizlariaren oharrak; oharrak
+Impress(DeleteSlide)	ezabatu diapositiba
+Impress(Drawing(Tool(AreaDialog)))	betegarria; gardentasuna
+Impress(OutlineMenu)	eskema; lerroaren kolorea
+Impress(Extra(Obj(Step(true))))	ekarri aurrera
+Impress(Extra(Obj(Step(false))))	eraman atzera
+Impress(Extra(Obj(Snap(Menu))))	sareta; atxiki saretari
 =draw
 Shared(ToDiagram)	bihurtu smartart
 Impress(Master(BackgroundMenu))	atzeko planoaren formatua; atzeko planoaren kolorea; atzeko planoko irudia
@@ -194,3 +220,6 @@ Ribbon(Part(Slides(Pen(0))))	boligrafoa; tinta; marraztu; idatzoharrak
 Ribbon(Part(Slides(Looks(false))))	estilo azkarrak; estiloen galeria
 Ribbon(Part(Slides(Looks(true))))	irudiaren markoa; irudi-efektuak
 Ribbon(Part(Slides(SwapFont)))	ordeztu letra-tipoak; aldatu letra-tipo guztiak
+Impress(Extra(Obj(Snap(Menu))))	sareta; atxiki saretari
+Impress(Extra(Obj(Step(true))))	ekarri aurrera
+Impress(Extra(Obj(Step(false))))	eraman atzera

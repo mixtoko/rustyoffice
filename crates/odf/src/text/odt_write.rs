@@ -704,7 +704,10 @@ impl OdtWriter<'_> {
         let (pa, ph) = self.para_props(&dp, None);
         let tab = d.default_tab.map(|t| format!(" style:tab-stop-distance=\"{}\"", pt(t))).unwrap_or_default();
         let (hp, ht) = super::typography::odt_hyphen_attrs(d);
-        let mut tp = self.text_props(&d.default_rp) + super::typography::odt_default_hyphens(d) + &ht;
+        // Without saying it LibreOffice has it black, even over what is dark.
+        let mut letters = d.default_rp.clone();
+        letters.color.get_or_insert_with(|| "auto".into());
+        let mut tp = self.text_props(&letters) + super::typography::odt_default_hyphens(d) + &ht;
         d.default_pp.breaks.put(super::kept::BREAKS, &mut tp);
         let _ = write!(o, "<style:default-style style:family=\"paragraph\"><style:paragraph-properties{pa}{tab}{hp}>{ph}</style:paragraph-properties><style:text-properties{tp}/></style:default-style>");
         if !d.styles.iter().any(|s| self.name(&s.id) == "Standard") {
@@ -825,9 +828,9 @@ impl OdtWriter<'_> {
             };
             let tp = self.text_props(&n.pc);
             let tp = if tp.is_empty() { String::new() } else { format!("<style:text-properties{tp}/>") };
-            // LibreOffice only heeds the format of a number through a style.
+            // LibreOffice only heeds the format of a number, or the colour and size of a bullet, through a style.
             let mut style = String::new();
-            if !tp.is_empty() && n.format != NumFormat::Bullet {
+            if !tp.is_empty() && n.picture.is_none() {
                 self.labels += 1;
                 style = format!(" text:style-name=\"{LABEL}{}\"", self.labels);
                 let _ = write!(self.label_styles, "<style:style style:name=\"{LABEL}{}\" style:family=\"text\">{tp}</style:style>", self.labels);
@@ -839,7 +842,7 @@ impl OdtWriter<'_> {
             }
             if n.format == NumFormat::Bullet && !outline {
                 let c: String = n.text.chars().next().map_or("•".into(), |c| c.to_string());
-                let _ = write!(o, "<text:list-level-style-bullet text:level=\"{level}\" text:bullet-char=\"{}\"{word}>{props}{tp}</text:list-level-style-bullet>", xml_escape(&c));
+                let _ = write!(o, "<text:list-level-style-bullet text:level=\"{level}\"{style} text:bullet-char=\"{}\"{word}>{props}{tp}</text:list-level-style-bullet>", xml_escape(&c));
                 continue;
             }
             // `%1.%2.` → prefix, displayed levels and suffix.

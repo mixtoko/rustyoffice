@@ -180,6 +180,9 @@ impl Content for LayersDialog {
             v.push(vec![Control::Dropdown { id: WHICH, width: 170., options: names, selected: self.which }, Control::TextField { id: NAME, width: 170. }, Control::Button { id: RENAME, text: "Cambiar nombre".into() }, Control::Button { id: REMOVE, text: "Eliminar".into() }]);
             v.push(vec![Control::Muted("Las formas de una capa eliminada pasan a la capa por defecto".into())]);
         }
+        if !self.layers.is_empty() {
+            v.push(vec![Control::Muted("Una capa oculta no se imprime ni sale en el PDF".into())]);
+        }
         if !move_to {
             v.push(vec![Control::Muted("Para mover formas a una capa, elígelas antes de abrir esto".into())]);
         }

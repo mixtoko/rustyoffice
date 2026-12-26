@@ -36,8 +36,11 @@ Shared(FullScreen)	symbolleisten ausblenden; menüband ausblenden
 Ribbon(Use(true))	oberfläche in registern; menüband anzeigen
 Help(Guide)	handbuch; bedienungsanleitung; tutorial
 Help(About)	version; produktinformationen
-Dialog(Open(Picture))	bild einfügen; bild aus datei
+Image	bild einfügen; bild aus datei; bilder; grafik einfügen
 Signing(ExportSigned)	digitale signatur; dokument signieren; zertifikat
+~Quitar formato	formatierung löschen; direkte formatierung löschen; alle formatierungen löschen
+~Tamaño de la letra	schriftgrad; schriftgröße
+~Color de la letra	schriftfarbe
 =calc
 Dialog(Calc(More(Quick(Merge { rows: true }))))	verbinden über; zeilenweise verbinden
 Habit(PasteOnly(0))	werte einfügen; ohne formeln einfügen
@@ -74,7 +77,8 @@ Dialog(Open(Duplicates))	duplikate entfernen; doppelte werte löschen
 Data(ImportCsv)	daten abrufen; aus text oder csv; externe daten; text importieren
 Data(FromFile)	aus dem web; html-tabelle; verknüpfung zu externen daten
 Data(GoalSeek)	zielwertsuche; was-wäre-wenn-analyse
-Data(Tool(Menu(Compute)))	solver; datentabelle; szenario-manager; mehrfachoperationen; konsolidieren; analyse-funktionen
+Data(Tool(Menu(Compute)))	solver; szenario-manager; konsolidieren; analyse-funktionen
+~Tabla de datos (operaciones múltiples)…	!datentabelle; !mehrfachoperationen
 Data(Tool(Menu(Trace)))	formelüberwachung; fehlerüberprüfung; überwachungsfenster; formelauswertung; detektiv
 Dialog(Open(Names))	namensmanager; namen definieren; benannte bereiche
 Dialog(Calc(More(Titles)))	aus auswahl erstellen
@@ -101,6 +105,12 @@ Dialog(Calc(Changes(Record)))	änderungen nachverfolgen; änderungen hervorheben
 Data(Group(true))	gliederung; gruppieren; zeilen gruppieren
 BordersMenu	zellrahmen; rahmenlinien
 Dialog(Calc(More(Show(Gridlines))))	gitternetzlinien ausblenden; gitternetzlinien
+Decimals(1)	dezimalstelle hinzufügen; nachkommastelle hinzufügen
+Decimals(-1)	dezimalstelle löschen; nachkommastelle entfernen
+MenuColor(true)	füllfarbe
+RenameSheet(0)	blatt umbenennen; tabelle umbenennen
+Data(Tool(Menu(Breaks)))	seitenumbruch einfügen; seitenumbruch
+StylesMenu	zellenformatvorlagen; zellvorlagen
 =writer
 MenuColor(true)	Texthervorhebungsfarbe; hervorheben; Textmarker
 Writer(Paragraph)	Einzug; hängender Einzug; Erstzeileneinzug; Abstand; Zeilenabstandsoptionen; nicht vom nächsten Absatz trennen
@@ -134,11 +144,20 @@ WriterLayout(Marks)	nicht druckbare Zeichen; alle anzeigen; Absatzmarken; Format
 WriterLayout(PageColorMenu)	Seitenhintergrund
 WriterLayout(Fill)	Schattierung; Füllung
 Ribbon(Part(Borders))	Rahmen und Schattierung; Linie unter dem Absatz
-TableMenu	Raster; neue Tabelle
+TableMenu	Raster; neue Tabelle; !tabelle
 WriterLayout(TextToTable)	Text in Tabelle umwandeln
 WriterLayout(WrapMenu)	Zeilenumbruch; vor den Text; hinter den Text; mit Text in Zeile; Umlauf
 StylesMenu	Formatvorlagen; Überschrift 1
 Letters(Caps)	Groß-/Kleinschreibung; Großbuchstaben
+PasteValues	inhalte einfügen
+Dialog(Open(Envelope))	umschläge; briefumschlag
+WriterLayout(UpdateAll)	feld aktualisieren; felder aktualisieren; inhaltsverzeichnis aktualisieren
+Ribbon(Part(Paper))	papierformat; seitengröße; seitenformat
+PageMenu	seitenlayout; seite einrichten
+WriterLayout(Divide)	zellen teilen
+Herr(SpecialChars)	bedingter trennstrich; geschütztes leerzeichen; weiches trennzeichen
+WriterLayout(Tool(WordCount))	wörter zählen; wortanzahl
+Lists(Menu)	liste mit mehreren ebenen
 =impress
 Ribbon(Part(Slides(Show(0))))	referentenansicht; zwei bildschirme
 Print	handzettel; notizen drucken; folien pro seite
@@ -164,7 +183,7 @@ Impress(Extra(Obj(Crop)))	auf form zuschneiden; seitenverhältnis
 Impress(Extra(AnimationPane))	animationsbereich; benutzerdefinierte animation; animation entfernen
 Impress(TransitionMenu)	folienübergang; effekt zwischen folien
 Impress(Extra(ShowSettings))	bildschirmpräsentation einrichten; endlosschleife; kiosk
-Present	von beginn an; bildschirmpräsentation starten; vorführen
+Present	von beginn an; bildschirmpräsentation starten; vorführen; laserpointer
 Impress(Mode(3))	gliederungsansicht
 LineSpacingMenu	zeilenabstand; abstand zwischen absätzen
 Ribbon(Part(Slides(Pen(1))))	textmarker; pdf markieren; anmerken
@@ -172,6 +191,13 @@ Ribbon(Part(Slides(Pen(0))))	stift; freihand; zeichnen; anmerken
 Ribbon(Part(Slides(Looks(false))))	schnellformatvorlagen; formenarten
 Ribbon(Part(Slides(Looks(true))))	bildrahmen; bildeffekte; bildformatvorlagen
 Ribbon(Part(Slides(SwapFont)))	schriftarten ersetzen; alle schriftarten ändern
+Notes	notizen; sprechernotizen; referentennotizen
+Impress(DeleteSlide)	folie löschen
+Impress(Drawing(Tool(AreaDialog)))	fülleffekt; fülleffekte; füllfarbe; transparenz
+Impress(OutlineMenu)	formkontur; umriss; linienfarbe
+Impress(Extra(Obj(Step(true))))	ebene nach vorne; weiter nach vorn
+Impress(Extra(Obj(Step(false))))	ebene nach hinten; weiter nach hinten
+Impress(Extra(Obj(Snap(Menu))))	raster; gitternetzlinien; am raster fangen
 =draw
 Shared(ToDiagram)	in smartart konvertieren
 Impress(Master(BackgroundMenu))	hintergrund formatieren; hintergrundformate; hintergrundfarbe; hintergrundbild
@@ -194,3 +220,6 @@ Ribbon(Part(Slides(Pen(0))))	stift; freihand; zeichnen; anmerken
 Ribbon(Part(Slides(Looks(false))))	schnellformatvorlagen; formenarten
 Ribbon(Part(Slides(Looks(true))))	bildrahmen; bildeffekte; bildformatvorlagen
 Ribbon(Part(Slides(SwapFont)))	schriftarten ersetzen; alle schriftarten ändern
+Impress(Extra(Obj(Snap(Menu))))	raster; am raster fangen
+Impress(Extra(Obj(Step(true))))	weiter nach vorn
+Impress(Extra(Obj(Step(false))))	weiter nach hinten
