@@ -170,6 +170,36 @@ fn an_object_in_an_old_format_says_what_it_will_be() {
 }
 
 #[test]
+fn what_is_first_written_in_a_new_one_is_undone_with_it() {
+    let mut b = Bench::new();
+    b.app.suite.component = Component::Impress;
+    b.app.open(NEW_DOC.into());
+    b.paint();
+    b.app.make(cmd(Op::New(Kind::Text)));
+    b.paint();
+    let path = b.app.program.objects.borrow()[0].path.clone();
+    let id = b.app.slides().unwrap().sel[0];
+    let save = |b: &mut Bench, text: &str| {
+        let mut e = document::edit::Editor::new(std::fs::read(&path).unwrap()).unwrap();
+        let s = (e.start(), e.start());
+        e.write(s, text, &[]).unwrap();
+        let docx = e.bytes().unwrap();
+        std::fs::write(&path, &docx).unwrap();
+        b.app.open(embedded::message(&path));
+        docx
+    };
+    let one = save(&mut b, "uno");
+    save(&mut b, "dos ");
+    let inside = |b: &mut Bench| b.app.slides().unwrap().editor.as_mut().unwrap().embedded_data(0, id);
+    // The second time is another step.
+    b.app.make(Action::Undo);
+    assert!(inside(&mut b).unwrap() == one);
+    b.app.make(Action::Undo);
+    assert!(inside(&mut b).is_none() && b.app.slides().unwrap().editor.as_ref().unwrap().undo_steps() == 0);
+    b.app.make(Action::Redo);
+    assert!(inside(&mut b).unwrap() == one);
+}
+#[test]
 fn a_text_in_a_slide_goes_to_its_own_program() {
     let mut b = Bench::new();
     b.app.suite.component = Component::Impress;
