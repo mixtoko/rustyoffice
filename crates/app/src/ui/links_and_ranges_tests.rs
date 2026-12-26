@@ -180,8 +180,7 @@ fn pictures_of_cells_to_another_workbook() {
     b.open("a.xlsx", &example::put(::spreadsheet::blank::template("H"), b"\x89PNG\r\n\x1a\nx", "<rv s=\"0\"><v>0</v><v>5</v><v>x</v></rv>"));
     view(&mut b).choose(r("A2:B2"));
     let Some(WindowCommand::Copy(text)) = b.key(Key::Char('c'), true) else { panic!("copies") };
-    let html = b.app.outgoing.clone().unwrap().html().unwrap();
-    let mut from = Clip(text, html);
+    let mut from = crate::clip::Memory(Some(crate::clip::Offer::new(text, b.app.take_extra())));
     let mut paste = |b: &mut Bench, a: &str| {
         view(b).choose(r(a));
         b.app.paste_from(&mut from);

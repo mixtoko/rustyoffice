@@ -259,7 +259,7 @@ mod tests {
         let mut q = crate::blank::template("H");
         let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
         let slow = |k: usize| format!("<protectedRange sqref=\"A1\" name=\"r{k}\" algorithmName=\"SHA-1\" hashValue=\"AAAA\" saltValue=\"{}\" spinCount=\"500000\"/>", ooxml::key::base64(&k.to_le_bytes()));
-        let many: String = (0..1000).map(slow).collect();
+        let many: String = (0..999).map(slow).collect();
         let mut own = Allowed::new("own".into(), r("A1"));
         own.set_key("clave");
         let Lock::Key(k) = &own.lock else { panic!() };
@@ -273,7 +273,7 @@ mod tests {
         assert!(wrong.starts_with("Demasiados"), "{wrong}");
         // The one that takes less is tried, although it is behind all the others.
         l.open_range(0, 0, 0, "clave").unwrap();
-        assert!(t.elapsed().as_secs() < 60, "{:?}", t.elapsed());
+        assert!(t.elapsed().as_secs() < 30, "{:?}", t.elapsed());
     }
     #[test]
     fn names_and_areas() {

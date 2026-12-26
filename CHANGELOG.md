@@ -115,7 +115,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are kept in the file as Excel does, and Reapply Filter brings them up to date. The status bar says how many of the rows are shown.
 - **RustyCalc: checkboxes in the cells, as those of Excel 365** (Insert > Checkboxes in Cells): a click or the space bar ticks them, one or all the selected ones; for the formulas they
   are TRUE and FALSE. In ODS, which has none, those values are what stays, and it is said.
-- **RustyCalc: the pictures that are the content of a cell are seen**, and go with it when it is copied, sorted or moved. They were a `#VALUE!`. In ODS they go over their cell.
+- **RustyCalc: the pictures that are the content of a cell are seen**, and go with it when it is copied, sorted or moved. They were a `#VALUE!`. In ODS they go over their cell. To another workbook they do not go yet, and it says so.
 - **RustyCalc: patterns and gradients in the cells**: they are seen as they are, and the Fill page of Format Cells makes them. In ODS they are still one similar color.
 - **RustyCalc: links to files**, typed or chosen, in cells and in the text of shapes. Only documents, pictures, sound and video of this computer are opened, and always after asking; a
   link to a program is not even made. The relative ones are right in ODS too.
