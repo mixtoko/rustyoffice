@@ -6062,3 +6062,7 @@ preferencias::Hojas de cálculo	Spreadsheets
 Aspecto	Appearance
 Escritura	Writing
 Documentos nuevos	New Documents
+Ir a la siguiente zona editable	Go to Next Editable Region
+Siguiente zona editable	Next editable region
+Documento protegido: solo se puede cambiar lo que está marcado	Protected document: only what is marked can be changed
+No hay ninguna zona editable: las hay en documentos protegidos que las marcan	There are no editable regions: they are in protected documents that mark them

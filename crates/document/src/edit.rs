@@ -96,6 +96,9 @@ mod theme_edit;
 pub use theme_edit::ColorsAndFonts;
 mod alpha_index;
 mod guard;
+mod open_zones;
+#[cfg(test)]
+mod open_zones_tests;
 #[cfg(test)]
 mod guard_tests;
 mod hyphen_options;
@@ -387,6 +390,9 @@ pub struct Editor {
     guard: Option<ooxml::protection::Protection>,
     /// What is being done is what the protection allows.
     let_through: bool,
+    /// What may be changed of it, once it has been looked for, and the numbers of the zones while something is done.
+    zones: Option<open_zones::Zones>,
+    checking: Option<HashSet<String>>,
     /// What an empty form field shows, in the language of the program.
     pub form_hint: String,
     /// The same in a list and in a date, where something is chosen.
@@ -1413,6 +1419,8 @@ impl Editor {
             forms_only: false,
             guard: None,
             let_through: false,
+            zones: None,
+            checking: None,
             form_hint: "Escribe aquí".into(),
             pick_hints: ["Elige una opción".into(), "Elige una fecha".into()],
             filling: false,
@@ -2602,9 +2610,11 @@ impl Editor {
         if !self.exists(sel.0) || !self.exists(sel.1) {
             return Err("el cursor no está en un texto que se pueda editar".into());
         }
-        if let Some(why) = self.shut() {
+        let mut zones = self.shut().and_then(|_| self.take_zones());
+        if let Some(why) = self.shut().filter(|_| zones.is_none()) {
             return Err(why.into());
         }
+        self.checking = zones.as_ref().map(Self::zone_numbers);
         let told = std::mem::take(&mut self.unrecorded);
         self.refused = None;
         self.links_touched = !self.doc.linked_boxes;
@@ -2622,6 +2632,10 @@ impl Editor {
             }
             Ok(d)
         });
+        self.checking = None;
+        let r = r.and_then(|d| zones.as_mut().map_or(Ok(()), |z| self.within_zones(z)).map(|_| d));
+        // After what could not be they are looked for again: another step inside of it may have read them half done.
+        self.zones = if r.is_ok() { zones.or(self.zones.take()) } else { None };
         match r {
             Ok(d) => {
                 if self.in_progress.is_empty() {
@@ -2684,6 +2698,7 @@ impl Editor {
     pub fn undo(&mut self, redo: bool) -> Option<Selection> {
         let p = if redo { self.undone.pop() } else { self.done.pop() }?;
         self.typed_in = None;
+        self.zones = None;
         let mut other_ones = vec![];
         for s in p.changes.into_iter().rev() {
             other_ones.extend(self.apply(s));
@@ -2771,6 +2786,9 @@ impl Editor {
     /// With `how`, always in a separate run with that format.
     fn insert_as(&mut self, p: &mut Elem, f: &[Font], i: u32, s: &str, how: Look) -> u32 {
         if s.is_empty() {
+            return i;
+        }
+        if let Some(i) = self.insert_in_zone(p, f, i, s, &how) {
             return i;
         }
         // With track changes, or next to deleted text, typing goes outside the changes.
@@ -2903,6 +2921,7 @@ impl Editor {
     }
     /// Splits a single paragraph in two.
     fn split_at_pos(&mut self, p: &mut Elem, f: &[Font], i: u32) -> Elem {
+        let was = self.checking.as_ref().map(|_| p.child("pPr").cloned());
         open_at(p, f, i);
         let rpr = links::format_typed(p, f, i);
         let end = i >= len(f);
@@ -2936,6 +2955,14 @@ impl Editor {
                 e.children.insert(0, Child::E(pp));
             }
             set_mark(e, rpr);
+        }
+        // The mark of the second is the one there was, that may be out of what can be changed.
+        if let Some(was) = was {
+            d.remove("pPr");
+            if let Some(pr) = was {
+                d.children.insert(0, Child::E(self.tree.copy(&pr)));
+            }
+            self.cut_in_zone(p, &mut d);
         }
         d
     }
@@ -4611,6 +4638,8 @@ impl Editor {
             forms_only: _,
             guard: _,
             let_through: _,
+            zones: _,
+            checking: _,
             // What the file has says it again.
             linked: _,
             images: _,

@@ -1406,3 +1406,5 @@ un estilo no puede llevar una imagen de relleno	een stijl kan geen afbeelding al
 los sonidos de las acciones al hacer clic no se guardan en ODP	de geluiden van klikacties worden niet in ODP opgeslagen
 los márgenes no dejan sitio en la página	de marges laten geen ruimte over op de pagina
 lo copiado es demasiado grande para conservar su formato	het gekopieerde is te groot om de opmaak te behouden
+el documento está protegido: solo se puede cambiar lo que está marcado	het document is beveiligd: alleen wat gemarkeerd is kan worden gewijzigd
+Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	De bewerkbare gebieden van een beveiligd document worden niet in ODT opgeslagen: het blijft helemaal beveiligd.

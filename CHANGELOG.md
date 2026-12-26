@@ -144,6 +144,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: Format > Colors and Fonts changes those of the whole workbook at once**, as in the texts and the presentations, from the same sets or by hand: the cells, the
   borders, the charts, the shapes, the styles, the conditional formats and the sparklines that are painted with a color of the theme follow it, and what has a color of its
   own stays. It is also in the Page Layout tab. The letters of a new workbook are those of its theme, as in Excel.
+- **RustyWriter: a protected DOCX lets its parts for everyone be changed**, those that Word calls editable regions: they are seen with a soft background, and Tools > Go to Next
+  Editable Region goes from one to the next. Outside of them nothing changes, whatever the order. What is for someone by name, or is not understood, stays closed. In ODT there is
+  no such thing, and it is said.
 - **What is pasted from another file keeps its look, takes that of where it goes, or is only text**, as is chosen in the Paste menu or, once it is pasted, in a small button
   next to it that goes away when typing goes on. With the look of the source, the colors and the letters of its theme stay as they were there, and in a text so do the styles
   that are called the same and are not. Choosing again is one step to undo.

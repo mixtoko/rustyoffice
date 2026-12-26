@@ -1426,3 +1426,5 @@ un estilo no puede llevar una imagen de relleno	eine Vorlage kann kein Bild als 
 los sonidos de las acciones al hacer clic no se guardan en ODP	die Klänge der Klickaktionen werden in ODP nicht gespeichert
 los márgenes no dejan sitio en la página	die Ränder lassen keinen Platz auf der Seite
 lo copiado es demasiado grande para conservar su formato	das Kopierte ist zu groß, um seine Formatierung beizubehalten
+el documento está protegido: solo se puede cambiar lo que está marcado	das Dokument ist geschützt: Nur das Markierte kann geändert werden
+Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	Die bearbeitbaren Bereiche eines geschützten Dokuments werden nicht in ODT gespeichert: Es bleibt ganz geschützt.
