@@ -3569,7 +3569,6 @@ PNG, sin pérdidas	PNG, sense pèrdues
 Por el alto (píxeles)	Per l'alçada (píxels)
 Por el ancho (píxeles)	Per l'amplada (píxels)
 Por la resolución (ppp)	Per la resolució (ppp)
-Qué	Què
 SVG, vectorial	SVG, vectorial
 no se puede exportar	no es pot exportar
 {} × {} píxeles	{} × {} píxels
@@ -5817,3 +5816,10 @@ PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en Li
 Raya (veces el grosor)	Ratlla (vegades el gruix)
 Hueco	Buit
 Propio	Propi
+Dura {}	Dura {}
+Quitar del final	Treu del final
+Aparece en	Apareix en
+Desaparece en	Desapareix en
+En segundos, o en minutos y segundos: 1:30	En segons, o en minuts i segons: 1:30
+LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	El LibreOffice no llegeix el retall ni les foses: allà es reprodueix sencer.
+Se ha insertado «{}» en la diapositiva {}	S'ha inserit «{}» a la diapositiva {}

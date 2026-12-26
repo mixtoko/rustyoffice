@@ -1005,6 +1005,18 @@ impl<'a, 'b> Odp<'a, 'b> {
             }
         }
     }
+    /// The video or sound of a frame: LibreOffice puts a plugin in it, next to its picture.
+    fn film(&self, e: &El, p: &mut Pres) -> Option<Box<super::media::Clip>> {
+        let x = e.child("draw:plugin")?;
+        let part = |h: &str| internal_part(h, &self.zip.borrow().names);
+        let Some(c) = x.attr("xlink:href").and_then(part) else {
+            p.warnings.insert("los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija".into());
+            return None;
+        };
+        let middle = p.middle(&c);
+        let more = super::media::More::from_odp(x, &mut |h| part(h).filter(|h| h.to_ascii_lowercase().ends_with(".vtt")).map(|h| p.middle(&h)));
+        Some(Box::new(super::media::Clip { middle, video: super::media::is_video(&p.media[middle].ext), play: super::media::Play::from_odp(x), more }))
+    }
 
     fn shape(&self, e: &El, style_scope: Scope, p: &mut Pres) -> Option<Shape> {
         let class = e.attr("presentation:class").and_then(class_of);
@@ -1143,7 +1155,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     p.charts.push(c);
                     f.fill = None;
                     f.line = None;
-                } else if let Some(img) = image_of(e, &mut |h| self.zip.borrow_mut().read(h).is_some_and(|b| render::svg::readable(&b))) {
+                } else if let Some(img) = image_of(e, &mut |h| self.zip.borrow_mut().read(h).is_some_and(|b| render::svg::readable(&b))).filter(|i| e.child("draw:plugin").is_none() || i.attr("xlink:href").is_some_and(|h| internal_part(h, &self.zip.borrow().names).is_some())) {
                     let Some(h) = img.attr("xlink:href").and_then(|h| internal_part(h, &self.zip.borrow().names)) else {
                         p.warnings.insert("las imágenes enlazadas fuera del archivo no se convierten".into());
                         return None;
@@ -1163,12 +1175,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                         None if has_object => drop(p.warnings.insert("los objetos incrustados se convierten en imágenes".into())),
                         None => {}
                     }
-                    // A video or sound: LibreOffice's plugin next to its poster frame.
-                    if let Some((x, c)) = e.child("draw:plugin").and_then(|x| Some((x, internal_part(x.attr("xlink:href")?, &self.zip.borrow().names)?))) {
-                        let middle = p.middle(&c);
-                        let more = super::media::More::from_odp(x, &mut |h| internal_part(h, &self.zip.borrow().names).filter(|h| h.to_ascii_lowercase().ends_with(".vtt")).map(|h| p.middle(&h)));
-                        f.clip = Some(Box::new(super::media::Clip { middle, video: super::media::is_video(&p.media[middle].ext), play: super::media::Play::from_odp(x), more }));
-                    }
+                    f.clip = self.film(e, p);
                     if e.child("draw:image-map").is_some() {
                         let own = self.zip.borrow_mut().natural_size(&h).map(|(w, h)| (w as f64 / 12_700., h as f64 / 12_700.));
                         let (map, lost) = crate::image_map::of_slide(e, own);
@@ -1192,7 +1199,16 @@ impl<'a, 'b> Odp<'a, 'b> {
                     let h = self.zip.borrow_mut().of_object(&k, None);
                     f.kind = Kind::Image { middle: p.middle(&h), clip: [0.; 4] };
                     p.set_object(&mut f, o);
-                } else if e.child("draw:object").is_some() || e.child("draw:object-ole").is_some() || e.child("draw:plugin").is_some() {
+                } else if e.child("draw:plugin").is_some() && !has_object {
+                    // One that comes without its frame, or whose frame is not there, is seen as a card.
+                    f.clip = self.film(e, p);
+                    let video = f.clip.as_ref().is_none_or(|c| c.video);
+                    let (name, png) = super::media::card(f.bbox.w, f.bbox.h, video);
+                    let h = self.zip.borrow_mut().drawn_once(&name, png)?;
+                    f.kind = Kind::Image { middle: p.middle(&h), clip: [0.; 4] };
+                    // LibreOffice draws neither for them, though their style may say so.
+                    (f.fill, f.line) = (None, None);
+                } else if e.child("draw:object").is_some() || e.child("draw:object-ole").is_some() {
                     p.warnings.insert("los objetos y vídeos sin imagen de muestra no se convierten".into());
                     return None;
                 } else if placeholder.is_some() {

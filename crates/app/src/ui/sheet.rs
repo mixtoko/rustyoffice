@@ -642,15 +642,14 @@ impl App {
         }
     }
     /// Changes the format of all the ranges; `what` also gets which one it is.
-    pub(super) fn stylize(&mut self, what: &dyn Fn(usize, u32, u32) -> Vec<Restyle>) {
+    pub(super) fn stylize(&mut self, what: impl Fn(usize, u32, u32) -> Vec<Restyle> + Send + 'static) {
         if !self.picks().is_empty() {
             // It would go to a cell that nobody is looking at.
             return self.notify("Hay un objeto elegido: pulsa Esc para dar formato a las celdas");
         }
         let v = self.ranges();
-        if self.edit_group(|e, l, i| e.style_many(l, i, &v, what)).is_some() {
-            self.grow_columns(&v);
-        }
+        let (cells, all) = (self.cells_in(&v), v.clone());
+        self.edit_group_apart(cells, move |e, l, i| e.style_many(l, i, &v, &what), move |app, ()| app.grow_columns(&all));
     }
     /// Numbers that no longer fit widen their column, if nobody gave it a width, in the chosen sheets.
     pub(super) fn grow_columns(&mut self, r: &[Range]) {
@@ -713,13 +712,13 @@ impl App {
             _ => None,
         };
         if let Some(x) = what {
-            self.stylize(&|_, _, _| vec![x.clone()]);
+            self.stylize(move |_, _, _| vec![x.clone()]);
             return None;
         }
         match a {
             Action::Borders(k) => {
                 let v = self.ranges();
-                self.stylize(&|n, f, c| {
+                self.stylize(move |n, f, c| {
                 let r = v[n];
                 let (i, d, a, b) = (c == r.c0, c == r.c1, f == r.f0, f == r.f1);
                 let on = |x: bool| x.then_some(true);
@@ -745,14 +744,17 @@ impl App {
                     return None;
                 }
                 let on = h.merged.iter().any(|m| ::spreadsheet::areas::inside(*m, r));
-                self.edit_group(|e, l, i| if on { e.merge(l, i, r) } else { e.merge_keeping(l, i, r, Keep::First) });
+                let cells = self.cells_in(&[r]);
+                self.edit_group_apart(cells, move |e, l, i| if on { e.merge(l, i, r) } else { e.merge_keeping(l, i, r, Keep::First) }, |_, _| ());
             }
             Action::MergeNow(all) => {
-                self.edit_group(|e, l, i| e.merge_keeping(l, i, r, if all { Keep::Joined } else { Keep::First }));
+                let cells = self.cells_in(&[r]);
+                self.edit_group_apart(cells, move |e, l, i| e.merge_keeping(l, i, r, if all { Keep::Joined } else { Keep::First }), |_, _| ());
             }
             Action::Backspace => {
                 let ranges = self.ranges();
-                self.edit_group(|e, l, i| if ranges.len() > 1 { e.delete_many(l, i, &ranges) } else { e.delete(l, i, r) });
+                let cells = self.cells_in(&ranges);
+                self.edit_group_apart(cells, move |e, l, i| if ranges.len() > 1 { e.delete_many(l, i, &ranges) } else { e.delete(l, i, r) }, |_, _| ());
             }
             Action::Rows(d) | Action::Columns(d) => {
                 let rows = matches!(a, Action::Rows(_));

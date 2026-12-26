@@ -38,6 +38,13 @@ fn is_text(f: &ShapeView) -> bool {
     f.text.is_some() && f.placeholder.as_deref().is_some_and(|k| !matches!(k, "dt" | "ftr" | "sldNum" | "hdr"))
 }
 
+/// One that takes an object.
+fn takes(f: &ShapeView) -> bool {
+    let kind = f.placeholder.as_deref().unwrap_or_default();
+    // A `body` can be a line under a picture: only when it is large.
+    is_empty(f) && f.rotation == 0. && (matches!(kind, "obj" | "pic" | "tbl" | "chart" | "media" | "clipArt" | "dgm") || kind == "body" && f.bbox[3] > 150.)
+}
+
 /// The box with its centre on a point, without leaving the page if it fits in it.
 pub(in crate::ui) fn centred([_, _, w, h]: [f32; 4], (x, y): (f32, f32), (pw, ph): (f32, f32)) -> [f32; 4] {
     let within = |p: f32, side: f32, page: f32| if side <= page { (p - side / 2.).clamp(0., page - side) } else { p - side / 2. };
@@ -62,16 +69,11 @@ impl SlidesView {
         if self.in_master() || self.in_group() {
             return None;
         }
-        let takes = |f: &&ShapeView| {
-            let kind = f.placeholder.as_deref().unwrap_or_default();
-            // A `body` can be a line under a picture: only when it is large.
-            is_empty(f) && f.rotation == 0. && (matches!(kind, "obj" | "pic" | "tbl" | "chart" | "media" | "clipArt" | "dgm") || kind == "body" && f.bbox[3] > 150.)
-        };
         let v = self.shapes();
         if let Some((x, y)) = at {
-            return v.iter().rev().filter(takes).find(|f| inside(f.bbox, x, y)).map(|f| (f.id, f.bbox));
+            return v.iter().rev().filter(|f| takes(f)).find(|f| inside(f.bbox, x, y)).map(|f| (f.id, f.bbox));
         }
-        v.iter().filter(takes).find(|f| self.sel.contains(&f.id)).or_else(|| v.iter().find(takes)).map(|f| (f.id, f.bbox))
+        v.iter().filter(|f| takes(f)).find(|f| self.sel.contains(&f.id)).or_else(|| v.iter().find(|f| takes(f))).map(|f| (f.id, f.bbox))
     }
     /// Inserts what `put` makes, in an empty placeholder if there is one, as one step to undo, and selects it.
     pub(in crate::ui) fn insert_object(&mut self, f: &mut Fonts, fit: Fit, put: impl FnOnce(&mut Editor, usize, &mut Fonts) -> Result<u32, String>) -> Result<u32, String> {
@@ -84,38 +86,63 @@ impl SlidesView {
         let (place, i) = (self.object_place(at), self.current);
         let page = self.sizes();
         let e = self.editor.as_mut().ok_or("no se puede editar")?;
-        let id = e.group(|e| {
-            let id = put(e, i, f)?;
-            let Some((old, [x, y, w, h])) = place else {
-                if at.is_none() && matches!(fit, Fit::Natural(..)) {
-                    return Ok(id);
-                }
-                let shapes = e.draw(i, f)?.1;
-                let c = shapes.iter().find(|s| s.id == id).map(|s| s.bbox).ok_or("no se puede editar")?;
-                let to = match at {
-                    Some(at) => Some(centred(c, at, page)),
-                    None => shapes.iter().find(|s| s.placeholder.as_deref() == Some("title")).and_then(|t| below(c, t.bbox, page)),
-                };
-                if let Some(c) = to {
-                    e.set_boxes(i, &[(id, c)])?;
-                }
-                return Ok(id);
-            };
-            let c = match fit {
-                Fit::Natural(a, b) => {
-                    let k = (w / a).min(h / b).min(1.);
-                    [x + (w - a * k) / 2., y + (h - b * k) / 2., a * k, b * k]
-                }
-                Fit::Width(h) => [x, y, w, h],
-                Fit::Fill => [x, y, w, h],
-            };
-            e.set_boxes(i, &[(id, c)])?;
-            e.take_out(i, &[old])?;
-            Ok(id)
-        })?;
+        let id = put_in_place(e, f, (i, page), place, (fit, at), put)?;
         self.sel = vec![id];
         Ok(id)
     }
+    /// Inserts what `put` makes in slide `i` while the user goes on with something else, there or in another
+    /// one: what is chosen and the text being typed stay as they are.
+    pub(in crate::ui) fn insert_apart(&mut self, f: &mut Fonts, i: usize, fit: Fit, put: impl FnOnce(&mut Editor, usize, &mut Fonts) -> Result<u32, String>) -> Result<u32, String> {
+        let page = self.size_of(i);
+        let mut used = if i == self.current { self.sel.clone() } else { vec![] };
+        used.extend(self.text.as_ref().map(|t| t.shape));
+        let e = self.editor.as_mut().ok_or("no se puede editar")?;
+        // In the slide, and not in a group of it that was entered meanwhile.
+        let groups = e.inside_of().filter(|d| d.0 == i).map_or(vec![], |d| d.1.to_vec());
+        if !groups.is_empty() {
+            e.leave_groups();
+        }
+        let r = e.draw(i, f).and_then(|(_, shapes)| {
+            let place = shapes.iter().find(|s| takes(s) && !used.contains(&s.id)).map(|s| (s.id, s.bbox));
+            put_in_place(e, f, (i, page), place, (fit, None), put)
+        });
+        for g in groups {
+            e.enter_group(i, g)?;
+        }
+        r
+    }
+}
+/// Puts an object in slide `i`, in the place of an empty placeholder if there is one, as one step to undo.
+fn put_in_place(e: &mut Editor, f: &mut Fonts, (i, page): (usize, (f32, f32)), place: Option<(u32, [f32; 4])>, (fit, at): (Fit, Option<(f32, f32)>), put: impl FnOnce(&mut Editor, usize, &mut Fonts) -> Result<u32, String>) -> Result<u32, String> {
+    e.group(|e| {
+        let id = put(e, i, f)?;
+        let Some((old, [x, y, w, h])) = place else {
+            if at.is_none() && matches!(fit, Fit::Natural(..)) {
+                return Ok(id);
+            }
+            let shapes = e.draw(i, f)?.1;
+            let c = shapes.iter().find(|s| s.id == id).map(|s| s.bbox).ok_or("no se puede editar")?;
+            let to = match at {
+                Some(at) => Some(centred(c, at, page)),
+                None => shapes.iter().find(|s| s.placeholder.as_deref() == Some("title")).and_then(|t| below(c, t.bbox, page)),
+            };
+            if let Some(c) = to {
+                e.set_boxes(i, &[(id, c)])?;
+            }
+            return Ok(id);
+        };
+        let c = match fit {
+            Fit::Natural(a, b) => {
+                let k = (w / a).min(h / b).min(1.);
+                [x + (w - a * k) / 2., y + (h - b * k) / 2., a * k, b * k]
+            }
+            Fit::Width(h) => [x, y, w, h],
+            Fit::Fill => [x, y, w, h],
+        };
+        e.set_boxes(i, &[(id, c)])?;
+        e.take_out(i, &[old])?;
+        Ok(id)
+    })
 }
 
 impl App {
