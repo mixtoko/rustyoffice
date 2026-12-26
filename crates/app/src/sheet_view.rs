@@ -1076,6 +1076,16 @@ impl SheetView {
             o.push(Command::Overlay { x, y, w, h: hh, color: t.accent, alpha: 0.12 });
             o.extend(frame(x, y, w, hh, 1.5, t.accent));
         }
+        // The numbers kept as texts, in green and at the other end.
+        for (fi, _, _) in vf {
+            let v = h.row(*fi);
+            let v = &v[v.partition_point(|x| (x.col as u32) < vis.c0)..];
+            for x in v.iter().take_while(|x| x.col as u32 <= vis.c1).filter(|x| l.number_as_text(h, *fi, x)) {
+                let b = bbox(&in_merge(*fi, x.col as u32).unwrap_or(Range::single(*fi, x.col as u32)));
+                let (x, y, k) = (b[0], b[1], (6. * z).min(b[2]).min(b[3]));
+                o.push(Command::Polygon { points: vec![(x, y), (x + k, y), (x, y + k)], color: 0x1E8E3E });
+            }
+        }
         for (p, _) in h.comments.range((vis.f0, 0)..=(vis.f1, u32::MAX)).filter(|x| x.0.1 >= vis.c0 && x.0.1 <= vis.c1) {
             let b = bbox(&in_merge(p.0, p.1).unwrap_or(Range::single(p.0, p.1)));
             let (x, y, k) = (b[0] + b[2] - px, b[1], (7. * z).min(b[2]).min(b[3]));

@@ -1341,7 +1341,8 @@ impl App {
         }
         for (i, (s, x)) in b.text.iter().enumerate().filter(|_| b.look != Look::Letter).filter_map(|(i, x)| Some((i, x.as_ref()?))) {
             let y = if b.look == Look::Small { middle } else { oy + TOP + 48. + i as f32 * 14. };
-            self.raw_label(o, s, ox + x, y, LABEL, color, false);
+            let sorts = if let Action::Sort(descending) = b.a { self.sort_name_short(descending) } else { None };
+            self.raw_label(o, sorts.map_or(s, |s| crate::lang::tr(s)), ox + x, y, LABEL, color, false);
         }
         if let Some((x, y)) = b.arrow {
             let (x, y) = (x + ox, y + oy);

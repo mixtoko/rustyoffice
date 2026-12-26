@@ -202,8 +202,9 @@ impl SheetMisspellings {
                     x => *views.entry(h).or_insert(x == Verdict::Wrong),
                 },
             };
-            // Alone in the cell, as the heading of a month, nobody writes its full stop.
-            let alone = bad && (a, b) == (0, s.len()) && ::spellcheck::abbreviated(&format!("{s}."), (a, b), code);
+            // Alone in the cell, as the heading of a month, nobody writes its full stop; and those that a series fills are right.
+            let filled = || ooxml::regional::current().months_short.iter().any(|m| m.trim_end_matches('.').eq_ignore_ascii_case(s));
+            let alone = bad && (a, b) == (0, s.len()) && (filled() || ::spellcheck::abbreviated(&format!("{s}."), (a, b), code));
             if bad && !alone && !::spellcheck::abbreviated(s, (a, b), code) {
                 v.push((a as u32, b as u32));
             }

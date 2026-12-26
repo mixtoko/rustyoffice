@@ -180,6 +180,7 @@ pub mod blank;
 pub mod cameras;
 pub mod cells;
 pub mod allowed_ranges;
+mod text_numbers;
 pub mod cell_pictures;
 mod cell_pictures_put;
 mod checkboxes;
@@ -656,6 +657,8 @@ pub struct Sheet {
     pub(crate) open_ranges: Vec<Range>,
     /// All of those ranges, also the ones that ask for a password.
     pub allowed_ranges: Arc<[allowed_ranges::Allowed]>,
+    /// Where a number kept as a text is meant.
+    pub(crate) meant_texts: Arc<[Range]>,
     /// Those the file keeps in the list of watched ones, as it was read.
     pub(crate) watches: Vec<(u32, u32)>,
     pub print: Print,
@@ -733,6 +736,7 @@ impl Default for Sheet {
             permissions: Default::default(),
             open_ranges: vec![],
             allowed_ranges: Default::default(),
+            meant_texts: Default::default(),
             watches: vec![],
             keys: Default::default(),
             print: Print::default(),
@@ -1372,7 +1376,7 @@ impl Workbook {
                     || s.eq_ignore_ascii_case(cv.true_word)
                     || s.eq_ignore_ascii_case(cv.fake)
                     || error_index(s).is_some()
-                    || input::number(s, 45_000., self.f1904).is_some();
+                    || input::typed(s, 45_000., self.f1904).is_some();
                 if looks_like && !fm.is_text() && !self.csv { format!("'{t}") } else { t.to_string() }
             }
             _ => self.text(h, x).formatted.text,

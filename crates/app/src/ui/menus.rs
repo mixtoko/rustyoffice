@@ -590,6 +590,9 @@ impl App {
         }
         // Those that open another menu say so with an arrow, and not with dots.
         for c in &mut v {
+            if let Some(Action::Sort(descending)) = c.order {
+                c.text = crate::lang::tr(self.sort_name(descending)).to_string();
+            }
             if c.order.is_some_and(|a| opens_menu(a) || a == Action::TableMenu) {
                 c.shortcut = "›";
                 c.text = crate::lang::tr(&c.text).trim_end_matches(['▸', '…', ' ']).to_string();

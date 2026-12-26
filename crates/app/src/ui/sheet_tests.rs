@@ -768,6 +768,36 @@ fn sum_finds_what_to_add() {
     assert_eq!(["B4", "D2", "D3"].map(|c| b.value(c)), ["", "22", ""]);
 }
 
+/// A second block adds only what is its own, and what goes right under a subtotal adds the subtotals.
+#[test]
+fn sum_does_not_add_twice_what_a_subtotal_has() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    for t in ["Ventas", "10", "20", "=SUM(A2:A3)", "1", "2"] {
+        b.enter(t);
+    }
+    let sum = |b: &mut Bench, c: &str| {
+        b.go_to(c);
+        b.action(Action::Sum);
+        b.key(Key::Enter, false);
+        b.value(c)
+    };
+    assert_eq!(sum(&mut b, "A7"), "3");
+    assert_eq!(sum(&mut b, "A8"), "33");
+    // A total of its row is one more number of its column.
+    b.go_to("C1");
+    for t in ["1", "2", "=SUM(C1:D1)"] {
+        b.write(t);
+        b.key(Key::Tab, false);
+    }
+    b.go_to("C2");
+    for t in ["4", "5", "=SUM(C2:D2)"] {
+        b.write(t);
+        b.key(Key::Tab, false);
+    }
+    assert_eq!((sum(&mut b, "E3"), sum(&mut b, "F1")), ("12".into(), "3".into()));
+}
+
 #[test]
 fn merging_asks_what_stays() {
     let mut b = Bench::new();
