@@ -199,6 +199,11 @@ fn the_largest() {
     let part = q.names().find(|n| n.contains("media")).unwrap().to_string();
     let im = image::load_from_memory(&q.part(&part).unwrap()).unwrap();
     assert!(im.height() == 2000 && im.width() < 2000, "{}x{}", im.width(), im.height());
+    // One of more cells than can be drawn: the picture of the file.
+    let (l, _) = crowded((6000, 60), false, 200, &["$A$1:$BH$6000".to_string()]);
+    let mut v = SheetView::fresh(l);
+    frames(&mut v, 0);
+    assert!(v.cameras.times == 0 && v.cameras.drawn < 10_000 && v.cameras.shots.values().all(|s| s.2.is_none()), "{}", v.cameras.drawn);
 }
 fn cost<T>(what: &str, f: impl FnOnce() -> T) -> T {
     let (start, clock) = (testdir::CpuTimer::start(), std::time::Instant::now());

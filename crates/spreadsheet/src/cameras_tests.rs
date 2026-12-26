@@ -299,7 +299,7 @@ fn hidden_rows_do_not_count() {
         let mut left = 100_000_000;
         l.pay_for_cells(0, r, &mut left).then_some(100_000_000 - left)
     };
-    assert_eq!(cost(&l), Some(EACH + 10_000_000 / 4 + 18));
+    assert_eq!(cost(&l), None);
     Arc::make_mut(&mut l.sheets[0]).height.set(5, 999_989, 0.);
     assert_eq!(cost(&l), Some(EACH + 15 * 10 / 4 + 18));
     let mut left = 100;

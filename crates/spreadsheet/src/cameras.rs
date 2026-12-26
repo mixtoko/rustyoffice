@@ -38,8 +38,8 @@ const SPILL: u32 = 60;
 const MAX_MADE: usize = 32 << 20;
 /// What a camera costs besides its cells, in cells.
 const EACH: usize = 1000;
-/// The most that one may cost for it to be put.
-const MOST_EACH: usize = 500_000;
+/// The most that one may cost: more is not drawn, and the picture of the file is seen.
+const MOST_EACH: usize = 250_000;
 /// What is painted in a save, with all of them, in cells: past it, those left keep the picture they had.
 const MOST_SAVED: usize = if cfg!(test) { 60_000 } else { 1_500_000 };
 /// One transparent pixel, until somebody paints it.
@@ -249,14 +249,16 @@ impl Workbook {
         let (w, t) = (h.width.pos(r.c1 + 1) - h.width.pos(r.c0), h.height.pos(r.f1 + 1) - h.height.pos(r.f0));
         (w > 0. && t > 0. && w <= MAX_SIDE && t <= MAX_SIDE).then_some((w, t))
     }
-    /// Takes from `left` what drawing some cells costs. If there is not enough, `false`: only that it was looked at.
+    /// Takes from `left` what drawing some cells costs. If there is not enough, or it is too much for
+    /// one, `false`: only that it was looked at.
     pub fn pay_for_cells(&self, i: usize, r: Range, left: &mut usize) -> bool {
         let Some(h) = self.sheets.get(i) else { return false };
         // Where there is nothing the lines and the backgrounds are looked at all the same.
         let grid = shown(&h.height, r.f0, r.f1).saturating_mul(shown(&h.width, r.c0, r.c1)) / 4;
         let n = grid.saturating_add(EACH + self.sheets.len() / 8);
-        let n = n + if n > *left { 0 } else { h.in_range(r).take(*left).count() };
-        let enough = n <= *left;
+        let most = MOST_EACH.min(*left);
+        let n = n + if n > most { 0 } else { h.in_range(r).take(most).count() };
+        let enough = n <= most;
         *left = left.saturating_sub(if enough { n } else { EACH });
         enough
     }
