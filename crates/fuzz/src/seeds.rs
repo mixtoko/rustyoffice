@@ -1503,7 +1503,30 @@ pub fn docx() -> Vec<Vec<u8>> {
     let docx = q.write().expect("the seed of the fields");
     let sections = sections().expect("the seed of the named sections");
     let foreign = foreign().expect("the seed of what other programs leave");
-    vec![foreign, sections, linked_boxes().expect("the seed of the linked boxes"), frames().expect("the seed of the frames"), docx, fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
+    vec![foreign, zones().expect("the seed of the protected document"), sections, linked_boxes().expect("the seed of the linked boxes"), frames().expect("the seed of the frames"), docx, fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
+}
+
+/// Protected, with parts that everybody may change: in a line, of whole paragraphs, in a cell, one inside another.
+fn zones() -> Option<Vec<u8>> {
+    let mut e = document::edit::Editor::blank();
+    let at = (e.start(), e.start());
+    e.protect(at, ooxml::protection::Allows::Nothing, "").ok()?;
+    let mut q = ooxml::Package::from_bytes(e.bytes().ok()?).ok()?;
+    let from = |id: u32, who: &str| format!("<w:permStart w:id=\"{id}\" {who}/>");
+    let all = "w:edGrp=\"everyone\"";
+    let run = |s: &str| format!("<w:r><w:t xml:space=\"preserve\">{s}</w:t></w:r>");
+    let to = |id: u32| format!("<w:permEnd w:id=\"{id}\"/>");
+    let body = format!(
+        "<w:p>{}{}{}{}{}{}{}{}</w:p>{}<w:p>{}</w:p><w:p><w:pPr><w:jc w:val=\"right\"/></w:pPr>{}</w:p>{}<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid><w:tr><w:tc><w:p>{}{}{}</w:p></w:tc></w:tr></w:tbl><w:p>{}{}{}</w:p>",
+        run("a "), from(1, all), run("b "), from(2, all), run("c"), to(2), to(1), run(" d"),
+        from(3, all), run("e"), run("f"), to(3),
+        from(4, all), run("g"), to(4),
+        from(5, "w:ed=\"someone\" w:colFirst=\"0\" w:colLast=\"1\""), run("h"), to(5),
+    );
+    let x = String::from_utf8(q.part("word/document.xml").ok()?).ok()?;
+    let at = x.find("<w:sectPr").or_else(|| x.find("</w:body>"))?;
+    q.set("word/document.xml", format!("{}{body}{}", &x[..at], &x[at..]).into_bytes());
+    q.write().ok()
 }
 
 /// The old drawings, the border of letters and embedded content of each kind, one with more inside.

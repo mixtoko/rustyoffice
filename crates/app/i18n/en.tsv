@@ -5966,6 +5966,7 @@ Esta forma no admite efectos	This shape cannot have effects
 Esa parte del gráfico no se puede quitar	That part of the chart cannot be removed
 Las series de un gráfico dinámico se quitan en su tabla	The series of a pivot chart are removed in its table
 Este tipo de gráfico necesita todas sus series	This type of chart needs all its series
+Algunas imágenes de las celdas no han venido: ocupan demasiado o son de un formato que no se copia	Some pictures in cells have not come: they are too big or of a kind that is not copied
 Colores del tema	Theme Colors
 Texto 1	Text 1
 Texto 2	Text 2
@@ -6073,4 +6074,8 @@ preferencias::Hojas de cálculo	Spreadsheets
 Aspecto	Appearance
 Escritura	Writing
 Documentos nuevos	New Documents
+Ir a la siguiente zona editable	Go to Next Editable Region
+Siguiente zona editable	Next editable region
+Documento protegido: solo se puede cambiar lo que está marcado	Protected document: only what is marked can be changed
+No hay ninguna zona editable: las hay en documentos protegidos que las marcan	There are no editable regions: they are in protected documents that mark them
 Ese archivo es este mismo documento	That file is this same document

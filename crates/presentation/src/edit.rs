@@ -35,6 +35,7 @@ mod master;
 mod master_text;
 mod readable;
 mod show;
+mod slide_names;
 mod notes;
 mod notes_master;
 pub use show::{KIOSK_RESTART, MAX_PAUSE, MAX_RESTART, CustomShow, Pointer, ShowRange, ShowSettings};
@@ -2110,6 +2111,9 @@ impl Editor {
         self.restore_charts(had);
         let b = Arc::new(b?);
         self.check(&b)?;
+        if let Some(b) = slide_names::in_order(&b) {
+            return Ok(b);
+        }
         Ok(Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()))
     }
     /// Reads back what was written: the slide list must come out the same and each slide must read.

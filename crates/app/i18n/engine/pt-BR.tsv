@@ -119,7 +119,6 @@ Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	Há fór
 Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	Uma senha de proteção do Excel não pode ser salva em ODS: a estrutura da pasta de trabalho fica protegida sem senha.
 Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Uma senha de proteção do Excel não pode ser salva em ODS: a planilha fica protegida sem senha.
 Las hojas de gráfico y de macros no se guardan en ODS.	As planilhas de gráfico e de macros não são salvas em ODS.
-Los comentarios con respuestas se guardan como una nota con todo lo que se dijo.	Os comentários com respostas são salvos como uma única nota com tudo o que foi dito.
 Las tablas de Excel se guardan como rangos normales.	As tabelas do Excel são salvas como intervalos normais.
 Las tablas de datos de Excel se guardan como valores.	As tabelas de dados do Excel são salvas como valores.
 Algún formato condicional no se pudo guardar en ODS.	Alguma formatação condicional não pôde ser salva em ODS.
@@ -765,3 +764,5 @@ no caben más estilos	não cabem mais estilos
 un estilo no puede llevar una imagen de relleno	um estilo não pode ter uma imagem de preenchimento
 los sonidos de las acciones al hacer clic no se guardan en ODP	os sons das ações ao clicar não são salvos em ODP
 lo copiado es demasiado grande para conservar su formato	o que foi copiado é grande demais para manter sua formatação
+el documento está protegido: solo se puede cambiar lo que está marcado	o documento está protegido: só é possível alterar o que está marcado
+Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	As áreas editáveis de um documento protegido não são salvas em ODT: ele fica totalmente protegido.

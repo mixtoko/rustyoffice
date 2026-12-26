@@ -751,7 +751,7 @@ impl App {
         let over: Vec<String> = v
             .iter()
             .filter(|(k, r)| r.as_ref().is_ok_and(|b| Editor::brought_over(l, k.sheet, (k.range.f0, k.range.c0), b, Some(k.range))))
-            .map(|(k, _)| format!("{}!{}", l.sheets.get(k.sheet).map_or("", |h| &h.name), k.range.a1()))
+            .map(|(k, _)| format!("{}!{}", l.sheets.get(k.sheet).map_or("", |h| &h.name), ::spreadsheet::r1c1::cells(k.range)))
             .collect();
         if !over.is_empty() && !sure {
             self.prompt = Some(super::super::file::Prompt {

@@ -24,6 +24,7 @@ impl Editor {
     pub(super) fn set_guard(&mut self, p: Option<Protection>) {
         self.forms_only = p.as_ref().is_some_and(|p| p.allows == Allows::Forms);
         self.guard = p;
+        self.zones = None;
         self.doc.track_changes |= self.guarded(Allows::Tracked);
     }
     /// Why nothing can be changed now, if so.
@@ -40,6 +41,7 @@ impl Editor {
         let was = std::mem::replace(&mut self.let_through, true);
         let r = self.step(sel, false, f);
         self.let_through = was;
+        self.zones = None;
         r
     }
     /// A step on the comments.

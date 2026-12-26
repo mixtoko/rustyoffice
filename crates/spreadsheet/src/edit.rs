@@ -185,7 +185,7 @@ pub struct Editor {
     pub(crate) done: Vec<Step>,
     pub(crate) undone: Vec<Step>,
     /// Whole changes being made, one inside another.
-    within: usize,
+    pub(crate) within: usize,
     id: u64,
     next: u64,
     saved: u64,

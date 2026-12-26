@@ -10,7 +10,7 @@ const MOST: usize = 100_000;
 
 /// A picture, or `None` if that `vm` is of something else.
 pub type Pictures = Vec<Option<Arc<CellPicture>>>;
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq, Hash)]
 pub struct CellPicture {
     pub data: Arc<Vec<u8>>,
     /// For who cannot see it.
@@ -65,6 +65,18 @@ pub fn read(q: &mut Package, rels: &Relationships, metadata: &str, files: &mut S
     v
 }
 
+/// What the bytes of a picture are: how its file ends and its content type.
+pub fn kind(b: &[u8]) -> Option<(&'static str, &'static str)> {
+    Some(match b {
+        [0x89, b'P', b'N', b'G', ..] => ("png", "image/png"),
+        [0xFF, 0xD8, 0xFF, ..] => ("jpeg", "image/jpeg"),
+        [b'G', b'I', b'F', b'8', ..] => ("gif", "image/gif"),
+        [b'B', b'M', ..] => ("bmp", "image/bmp"),
+        [b'I', b'I', 42, 0, ..] | [b'M', b'M', 0, 42, ..] => ("tiff", "image/tiff"),
+        b if b.get(40..44) == Some(b" EMF") => ("emf", "image/x-emf"),
+        _ => return None,
+    })
+}
 /// How wide and high a PNG, GIF, BMP or JPEG says it is.
 pub fn pixels(b: &[u8]) -> Option<(u32, u32)> {
     let big = |i: usize| Some(u32::from_be_bytes(b.get(i..i + 4)?.try_into().ok()?));

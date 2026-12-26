@@ -87,18 +87,25 @@ pub fn first<T>(v: &[T], parent: impl Fn(&T) -> bool) -> usize {
 /// The threads of a part, by their cells, which `place` reads: whom each remark answers matters only to
 /// know which is the first.
 pub fn read(n: &Node, people: &People, place: impl Fn(&str) -> Option<(u32, u32)>, o: &mut BTreeMap<(u32, u32), Arc<Thread>>) {
-    let mut v: BTreeMap<(u32, u32), Vec<&Node>> = BTreeMap::new();
+    for (p, v) in groups(n, place) {
+        o.entry(p).or_insert_with(|| Arc::new(Thread { done: is_done(v[0]), said: v.into_iter().map(|n| of_node(n, people)).collect() }));
+    }
+}
+/// The remarks of each cell of a part, the one that starts the thread first.
+pub fn groups(n: &Node, place: impl Fn(&str) -> Option<(u32, u32)>) -> BTreeMap<(u32, u32), Vec<&Node>> {
+    let mut o: BTreeMap<(u32, u32), Vec<&Node>> = BTreeMap::new();
     for c in n.all_items("threadedComment").take(MAX_READ) {
-        if let Some(p) = c.attr("ref").and_then(&place).filter(|p| !o.contains_key(p)) {
-            v.entry(p).or_default().push(c);
+        if let Some(p) = c.attr("ref").and_then(&place) {
+            o.entry(p).or_default().push(c);
         }
     }
-    for (p, mut v) in v {
-        let k = first(&v, |n| n.attr("parentId").is_some_and(|i| !i.is_empty()));
+    for v in o.values_mut() {
+        let k = first(v, |n| n.attr("parentId").is_some_and(|i| !i.is_empty()));
         let root = v.remove(k);
         v.insert(0, root);
-        o.insert(p, Arc::new(Thread { done: is_done(root), said: v.into_iter().take(MAX_SAID).map(|n| of_node(n, people)).collect() }));
+        v.truncate(MAX_SAID);
     }
+    o
 }
 /// The part with the persons of the workbook.
 pub fn people_part(q: &mut Package) -> Option<String> {

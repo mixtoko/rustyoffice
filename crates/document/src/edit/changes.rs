@@ -146,7 +146,10 @@ impl Editor {
     }
     /// Puts some new elements at a position between two runs: with the changes tracked, as inserted
     /// by the author. Returns where they are.
-    pub(super) fn put_new(&mut self, p: &mut Elem, f: &mut Vec<Font>, i: u32, v: Vec<Elem>) -> u32 {
+    pub(super) fn put_new(&mut self, p: &mut Elem, f: &mut Vec<Font>, i: u32, mut v: Vec<Elem>) -> u32 {
+        if self.put_in_zone(p, f, i, &mut v) {
+            return i;
+        }
         // In a box to tick, or in a field with a value, there is no place for them.
         if let Some((parent, k, at)) = super::forms::beside_value(p, f, i) {
             let v = if self.doc.track_changes { vec![self.as_inserted(v)] } else { v };

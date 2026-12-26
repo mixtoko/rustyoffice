@@ -2156,6 +2156,7 @@ Esta forma no admite efectos	Esta forma não pode ter efeitos
 Esa parte del gráfico no se puede quitar	Essa parte do gráfico não pode ser removida
 Las series de un gráfico dinámico se quitan en su tabla	As séries de um gráfico dinâmico são removidas na tabela dele
 Este tipo de gráfico necesita todas sus series	Este tipo de gráfico precisa de todas as suas séries
+Algunas imágenes de las celdas no han venido: ocupan demasiado o son de un formato que no se copia	Algumas imagens das células não vieram: ocupam espaço demais ou são de um formato que não é copiado
 Colores del tema	Cores do Tema
 Texto 1	Texto 1
 Texto 2	Texto 2
@@ -2234,4 +2235,8 @@ preferencias::Hojas de cálculo	Planilhas
 Aspecto	Aparência
 Escritura	Escrita
 Documentos nuevos	Novos documentos
+Ir a la siguiente zona editable	Ir para a próxima área editável
+Siguiente zona editable	Próxima área editável
+Documento protegido: solo se puede cambiar lo que está marcado	Documento protegido: só é possível alterar o que está marcado
+No hay ninguna zona editable: las hay en documentos protegidos que las marcan	Não há nenhuma área editável: elas existem em documentos protegidos que as marcam
 Ese archivo es este mismo documento	Esse arquivo é este mesmo documento

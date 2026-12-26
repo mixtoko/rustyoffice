@@ -172,7 +172,7 @@ fn ranges_of_a_protected_sheet() {
     assert!(b.app.dialog.is_none());
 }
 
-/// To another workbook the pictures of the cells do not go, and it is said.
+/// The pictures of the cells also go to another workbook.
 #[test]
 fn pictures_of_cells_to_another_workbook() {
     let told = |b: &Bench| b.app.tabs[b.app.current].note.as_deref() == Some(super::calc_more::NO_PICTURES);
@@ -192,5 +192,7 @@ fn pictures_of_cells_to_another_workbook() {
     assert!(!told(&b));
     b.action(Action::New);
     paste(&mut b, "A1");
-    assert!(told(&b), "{:?}", b.app.tabs[b.app.current].note);
+    let v = view(&mut b);
+    assert!(v.workbook.cell_picture(v.sheet().unwrap().cell(0, 1).unwrap()).is_some_and(|p| p.description == "x"));
+    assert!(!told(&b), "{:?}", b.app.tabs[b.app.current].note);
 }

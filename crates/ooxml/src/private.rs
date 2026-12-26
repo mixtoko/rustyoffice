@@ -483,7 +483,7 @@ impl Root {
     fn marks(self) -> &'static [&'static str] {
         match self {
             Root::Word => &["uthor", "presenceInfo", "dateUtc", "userName", "userId"],
-            Root::Odf => &["annotation", "change-info", "scenario"],
+            Root::Odf => &["annotation", "change-info", "scenario", "person-id"],
             Root::Sheet => &["scenario"],
             Root::Rels => &["attachedTemplate"],
             _ => &[],
@@ -544,13 +544,13 @@ fn what(root: Root, up: &[&str], name: &str, attrs: &[Attr], text: &str, held: b
     let mut v: Vec<(usize, Option<String>)> = vec![];
     // An attribute that says who, and the account that goes with it.
     let person = |v: &mut Vec<(usize, Option<String>)>, who: &mut People, key: &str| {
-        let Some(old) = value(key).filter(|t| !t.trim().is_empty()).or(value("userId")) else { return };
+        let Some(old) = value(key).filter(|t| !t.trim().is_empty()).or(value("userId")).or(value("user-id")) else { return };
         let new = who.of(old).unwrap_or_else(|| old.to_string());
         for (k, a) in attrs.iter().enumerate() {
             let to = match local(a.name) {
                 "initials" if !a.value.is_empty() => new.replace("Author", "A"),
-                "userId" => new.clone(),
-                "providerId" | "userProvider" => "None".into(),
+                "userId" | "user-id" => new.clone(),
+                "providerId" | "userProvider" | "provider-id" => "None".into(),
                 x if x == key && !a.value.trim().is_empty() => new.clone(),
                 _ => continue,
             };
@@ -586,6 +586,9 @@ fn what(root: Root, up: &[&str], name: &str, attrs: &[Attr], text: &str, held: b
         Root::Odf | Root::Meta => match (parent, n) {
             ("annotation" | "change-info", "creator") => return text_of(who),
             ("annotation" | "change-info", "date") if dates && !matches!(leaf(text).trim(), "" | NO_DATE) => return Do::Text(NO_DATE.into()),
+            // The threads of LibreOffice.
+            ("persons", "person") => person(&mut v, who, "display-name"),
+            (_, "threaded-comment" | "reply") => set(&mut v, "date-time", None),
             ("annotation", "creator-initials" | "sender-initials") if !leaf(text).trim().is_empty() => return Do::Drop,
             // What each one said in a thread, that here is all in one note: `Thread::as_note`.
             ("annotation", "p") => {
@@ -846,6 +849,11 @@ mod tests {
         let named = thread.replace("Ana<", "Author1<").replace("Ana (", "Author1 (").replace("Eva &amp; co", "Author2");
         assert_eq!(one(thread, false), named);
         assert_eq!(one(thread, true), named.replace(" (2026-01-01 11:00)", "").replace(" (2026-01-02 11:00)", ""));
+        // And as LibreOffice has it.
+        let thread = "<office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\"><office:annotation><dc:creator>Ana</dc:creator><loext:threaded-comment loext:id=\"{1}\" loext:date-time=\"2026-01-01T10:00:00\" loext:person-id=\"{2}\"><loext:text>Hola</loext:text><loext:reply loext:id=\"{3}\" loext:date-time=\"2026-01-01T10:00:00\" loext:person-id=\"{2}\"><loext:text>x</loext:text></loext:reply></loext:threaded-comment></office:annotation><loext:persons><loext:person loext:person-id=\"{2}\" loext:display-name=\"Ana\" loext:user-id=\"ana@x\" loext:provider-id=\"AD\"/></loext:persons></office:document-content>";
+        let named = thread.replace(">Ana<", ">Author1<").replace("\"Ana\"", "\"Author1\"").replace("ana@x", "Author1").replace("\"AD\"", "\"None\"");
+        assert_eq!(one(thread, false), named);
+        assert_eq!(one(thread, true), named.replace(" loext:date-time=\"2026-01-01T10:00:00\"", ""));
         // One of somebody else is not touched, whatever it says.
         let own = "<mine author=\"Ana\"><creator>Ana</creator></mine>";
         assert_eq!(one(own, true), own);

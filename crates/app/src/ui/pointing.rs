@@ -6,7 +6,7 @@ use super::dialog::form::range_text;
 use super::dialog::Act;
 use super::*;
 use ::spreadsheet::names::absolute_ref;
-use ::spreadsheet::{Range, MAX_COLS, MAX_ROWS};
+use ::spreadsheet::{r1c1, Range, MAX_COLS, MAX_ROWS};
 
 /// What a field takes from the cells that are pointed at.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -163,10 +163,10 @@ impl App {
         // A merged cell is one.
         let whole = v.sheet().and_then(|h| h.merged_at(r.f0, r.c0)).filter(|m| *m == r || r.is_single());
         let r = if how == Points::Cell { Range::single(r.f0, r.c0) } else { whole.map_or(r, |m| Range::single(m.f0, m.c0)) };
-        let columns = |r: Range| format!("{}:{}", ::spreadsheet::letters(r.c0), ::spreadsheet::letters(r.c1));
-        let rows = |r: Range| format!("{}:{}", r.f0 + 1, r.f1 + 1);
+        let columns = |r: Range| r1c1::columns(r.c0, r.c1);
+        let rows = |r: Range| r1c1::rows(r.f0, r.f1);
         let absolute = |r| {
-            let t = absolute_ref(&v.workbook, i, r);
+            let t = r1c1::shown_reference(&absolute_ref(&v.workbook, i, r));
             if i == here { t.rsplit_once('!').map(|x| x.1.to_string()).unwrap_or(t) } else { t }
         };
         let t = match how {
@@ -175,7 +175,7 @@ impl App {
             Points::Argument if r.f0 == 0 && r.f1 == MAX_ROWS - 1 && i == here => columns(r),
             Points::Argument if r.c0 == 0 && r.c1 == MAX_COLS - 1 && i == here => rows(r),
             Points::Argument => range_text(&v.workbook, here, (i, r)),
-            Points::Name => format!("={}", absolute_ref(&v.workbook, i, r)),
+            Points::Name => format!("={}", r1c1::shown_reference(&absolute_ref(&v.workbook, i, r))),
             Points::Formula if base.text.is_empty() || base.selected() == base.text => format!("={}", absolute(r)),
             Points::Formula => absolute(r),
             Points::Rows => rows(r),

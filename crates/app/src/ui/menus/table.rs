@@ -637,7 +637,7 @@ const TOOLS_WRITER: &[Row] = &[
     Do("Contar palabras…", wt(Wt::WordCount)), Always("Comprobar la accesibilidad", "", wl(Am::Check(CheckOp::Toggle))), Line,
     AUTOCORRECT, AUTOCORRECT_OPTIONS, Always("Texto automático…", "Ctrl+F3", wl(Am::AutoText)), Line,
     Always("Numerar los títulos…", "", Action::Lists(Li::Chapters)), Do("Numeración de líneas…", wl(Am::LineNumbering)), Always("Numeración de las notas…", "", wl(Am::NotesDialog)), Always("Actualizar índices y referencias", "F9", wl(Am::UpdateAll)), Do("Ordenar párrafos…", wt(Wt::SortText)), Line,
-    Do("Combinar correspondencia…", Action::MailMerge(mail_merge::Oc::Open)), Always("Proteger el documento…", "", wl(Am::Protect)), Always("Censurar…", "", wl(Am::Redact(RedactOp::Menu))), Rest, Line,
+    Do("Combinar correspondencia…", Action::MailMerge(mail_merge::Oc::Open)), Always("Proteger el documento…", "", wl(Am::Protect)), Always("Ir a la siguiente zona editable", "", wl(Am::NextZone)), Always("Censurar…", "", wl(Am::Redact(RedactOp::Menu))), Rest, Line,
     BARS, KEYS, PREFERENCES,
 ];
 const TOOLS_CALC: &[Row] = &[

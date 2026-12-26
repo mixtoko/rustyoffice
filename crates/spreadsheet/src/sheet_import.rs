@@ -118,8 +118,22 @@ impl Editor {
         if !missing.is_empty() {
             self.adopt_styles(l, other, missing, trip, styles)?;
         }
+        let error = |x: &Content| matches!(x.value, crate::eval::Value::Error(_));
+        let pictures = self.bring_pictures(l, what.cells.iter().filter(|c| error(&c.3)).filter_map(|c| from.picture_of(c.3.shared?)))?;
         for (_, _, style, x, value) in &mut what.cells {
             *style = styles.get(style).copied().unwrap_or(0);
+            if error(x) {
+                if let Some(p) = x.shared.and_then(|d| from.picture_of(d)) {
+                    match pictures.content(p) {
+                        Some(c) => *x = c,
+                        None => {
+                            x.shared = None;
+                            lost = true;
+                        }
+                    }
+                    continue;
+                }
+            }
             x.shared = x.shared.filter(|_| matches!(x.value, crate::eval::Value::Txt(_))).and_then(|d| l.bring_rich(from, d));
             let Some(f) = &x.formula else { continue };
             if x.covered {

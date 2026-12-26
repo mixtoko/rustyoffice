@@ -352,6 +352,32 @@ fn each<'a>(c: &'a Content, f: &mut dyn FnMut(&'a crate::Picture)) {
         _ => {}
     }
 }
+/// Changes what the cameras in some content say.
+fn say(c: &mut Content, f: &dyn Fn(&str) -> Option<String>) {
+    match c {
+        Content::Image(p) => {
+            if let Some(source) = p.camera.as_ref().and_then(|c| f(&c.source)) {
+                p.camera = Some(Arc::new(Camera { source }));
+            }
+        }
+        Content::Group(g) => Arc::make_mut(g).members.iter_mut().for_each(|m| say(&mut m.1, f)),
+        _ => {}
+    }
+}
+/// The same source with another name in the place of one. `None` if it does not have it.
+fn with_name(source: &str, old: &str, new: &str) -> Option<String> {
+    use crate::functions::Token;
+    let v = crate::functions::tokens(source);
+    let old = old.to_lowercase();
+    // Not the name of a function, a sheet or a table, nor one of another sheet.
+    let is = |k: usize| matches!(&v[k], Token::Ident(t) if t.to_lowercase() == old) && !matches!(v.get(k + 1), Some(Token::Op("(" | "!" | "["))) && !(k > 0 && v[k - 1] == Token::Op("!"));
+    (0..v.len()).any(is).then(|| (0..v.len()).map(|k| if is(k) { new } else { v[k].text() }).collect())
+}
+/// The sheets with cameras that say a name of the workbook, `was` with its scope.
+pub(crate) fn by_name(l: &Workbook, was: (&str, Option<usize>)) -> Vec<usize> {
+    let own = |j: usize| l.name(was.0, j).is_some_and(|n| n.sheet == was.1);
+    (0..l.sheets.len()).filter(|j| l.sheets[*j].cameras().any(|c| with_name(&c.source, was.0, was.0).is_some()) && own(*j)).collect()
+}
 impl Sheet {
     pub fn has_cameras(&self) -> bool {
         self.cameras().next().is_some()
@@ -581,6 +607,24 @@ impl Editor {
     pub(crate) fn cameras_use(l: &Workbook, i: usize, op: &Op) -> bool {
         let name = &l.sheets[i].name;
         l.sheets.iter().enumerate().any(|(j, h)| h.cameras().any(|c| fix(&c.source, j == i, name, op).is_some()))
+    }
+    /// The cameras of those sheets that said the name `was` say the one it has now, where it is the one they would find.
+    pub(crate) fn name_in_cameras(&mut self, l: &mut Workbook, sheets: &[usize], was: &str, now: &crate::Name) -> R<()> {
+        let f = |s: &str| with_name(s, was, &now.name);
+        for (j, d) in self.drawings_with_cameras() {
+            if !sheets.contains(&j) || l.name(&now.name, j).is_none_or(|n| n.sheet != now.sheet) {
+                continue;
+            }
+            edit(&mut self.package, &d, |t| {
+                rewrite(&mut t.root, &|s| Some(f(s).unwrap_or_else(|| s.to_string())));
+                Ok(())
+            })
+            .map_err(err)?;
+            for o in &mut Arc::make_mut(&mut l.sheets[j]).objects {
+                say(&mut o.content, &f);
+            }
+        }
+        Ok(())
     }
     fn drawings_with_cameras(&mut self) -> Vec<(usize, String)> {
         let mut seen = HashSet::new();

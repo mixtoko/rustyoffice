@@ -283,7 +283,6 @@ Una contraseña de protección de Excel no se puede guardar en ODS: la estructur
 Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Una password di protezione di Excel non può essere salvata in ODS: il foglio resta protetto senza password.
 Algún nombre definido no se pudo traducir.	Un nome definito non è stato convertito.
 Las hojas de gráfico y de macros no se guardan en ODS.	I fogli grafico e macro non vengono salvati in ODS.
-Los comentarios con respuestas se guardan como una nota con todo lo que se dijo.	I commenti con risposte vengono salvati come una sola nota con tutto ciò che è stato detto.
 Las tablas de Excel se guardan como rangos normales.	Le tabelle di Excel vengono salvate come intervalli normali.
 Las tablas de datos de Excel se guardan como valores.	Le tabelle di dati di Excel vengono salvate come valori.
 Algún formato condicional no se pudo guardar en ODS.	Una formattazione condizionale non è stata salvata in ODS.
@@ -1426,3 +1425,5 @@ un estilo no puede llevar una imagen de relleno	uno stile non può avere un’im
 los sonidos de las acciones al hacer clic no se guardan en ODP	i suoni delle azioni al clic non vengono salvati in ODP
 los márgenes no dejan sitio en la página	i margini non lasciano spazio nella pagina
 lo copiado es demasiado grande para conservar su formato	ciò che è stato copiato è troppo grande per mantenerne la formattazione
+el documento está protegido: solo se puede cambiar lo que está marcado	il documento è protetto: si può modificare solo ciò che è evidenziato
+Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	Le aree modificabili di un documento protetto non vengono salvate in ODT: resta protetto per intero.

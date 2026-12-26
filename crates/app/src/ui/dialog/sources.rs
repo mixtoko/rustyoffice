@@ -23,7 +23,7 @@ impl Sources {
     fn read(app: &mut App, selected: usize) -> Sources {
         let (list, others) = app.brought_links();
         let names: Vec<String> = app.sheet_view().map(|v| v.workbook.sheets.iter().map(|h| h.name.to_string()).collect()).unwrap_or_default();
-        let lines = list.iter().map(|k| format!("{}!{}   ·   {}", names.get(k.sheet).map_or("", String::as_str), k.range.a1(), brought::end_of(&k.target))).collect();
+        let lines = list.iter().map(|k| format!("{}!{}   ·   {}", names.get(k.sheet).map_or("", String::as_str), ::spreadsheet::r1c1::cells(k.range), brought::end_of(&k.target))).collect();
         Sources { selected: selected.min(list.len().saturating_sub(1)), list, lines, others }
     }
     /// The field has the address of the one that is chosen, if it has one.

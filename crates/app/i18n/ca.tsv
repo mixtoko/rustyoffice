@@ -5964,6 +5964,7 @@ Esta forma no admite efectos	Aquesta forma no admet efectes
 Esa parte del gráfico no se puede quitar	Aquesta part del gràfic no es pot treure
 Las series de un gráfico dinámico se quitan en su tabla	Les sèries d’un gràfic dinàmic es treuen a la seva taula
 Este tipo de gráfico necesita todas sus series	Aquest tipus de gràfic necessita totes les seves sèries
+Algunas imágenes de las celdas no han venido: ocupan demasiado o son de un formato que no se copia	Algunes imatges de les cel·les no han vingut: ocupen massa o són d'un format que no es copia
 Colores del tema	Colors del tema
 Texto 1	Text 1
 Texto 2	Text 2
@@ -6071,4 +6072,8 @@ preferencias::Hojas de cálculo	Fulls de càlcul
 Aspecto	Aspecte
 Escritura	Escriptura
 Documentos nuevos	Documents nous
+Ir a la siguiente zona editable	Vés a la zona editable següent
+Siguiente zona editable	Zona editable següent
+Documento protegido: solo se puede cambiar lo que está marcado	Document protegit: només es pot canviar el que està marcat
+No hay ninguna zona editable: las hay en documentos protegidos que las marcan	No hi ha cap zona editable: n'hi ha en documents protegits que les marquen
 Ese archivo es este mismo documento	Aquest fitxer és aquest mateix document

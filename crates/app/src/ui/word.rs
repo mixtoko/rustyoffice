@@ -114,9 +114,11 @@ impl App {
                 }
             }))).unwrap_or_else(|_| Err("tiene algo que RustyOffice no sabe cambiar".into()))
         });
-        if let (Ok(()), View::Word(v)) = (&r, &p.view) {
+        if let (Ok(()), View::Word(v)) = (&r, &mut p.view) {
             use ooxml::protection::Allows;
+            let zones = v.editor_mut().is_some_and(|e| e.has_open_zones());
             let said = v.editor().and_then(|e| e.protection()).map(|p| match p.allows {
+                Allows::Nothing | Allows::Comments if zones => "Documento protegido: solo se puede cambiar lo que está marcado",
                 Allows::Forms => "Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente",
                 Allows::Nothing => "Documento protegido, solo de lectura. Se quita en Herramientas > Proteger el documento",
                 Allows::Comments => "Documento protegido: solo se pueden poner comentarios. Se quita en Herramientas > Proteger el documento",

@@ -938,6 +938,26 @@ impl Runner {
                 linked_boxes(e, b);
             }
         }
+        if let Some(mut e) = document::edit::Editor::new(b.to_vec()).ok().filter(|e| e.protection().is_some()) {
+            // Whatever may be changed of what is protected is still what may be changed afterwards.
+            let n = e.open_zones().len();
+            e.open_ranges();
+            for k in 0..n.min(20) {
+                let Some(z) = e.open_zones().get(k).copied() else { break };
+                let _ = e.write(z, "", &[]);
+                let Some(z) = e.open_zones().get(k).copied() else { break };
+                let _ = e.write((z.0, z.0), "a", &[]).and_then(|s| e.split(s)).and_then(|s| e.paste_html(s, "<p><b>b</b></p><p>c</p>"));
+            }
+            if n > 0 {
+                let all = (e.start(), e.final_());
+                let _ = e.write(all, "", &[]);
+                assert_eq!(e.open_zones().len(), n, "none of them goes nor comes");
+                let saved = e.bytes().expect("a protected document is saved");
+                whole("a protected DOCX", Some(b), &saved);
+                let mut e = document::edit::Editor::new(saved).expect("a protected document is read again");
+                assert_eq!(e.open_zones().len(), n, "they are saved");
+            }
+        }
         if !d.named_sections.is_empty() {
             if let Ok(mut e) = document::edit::Editor::new(b.to_vec()) {
                 // Shown, each one can be taken away, and what is left is still read.

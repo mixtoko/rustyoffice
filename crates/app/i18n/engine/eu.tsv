@@ -278,7 +278,6 @@ Una contraseña de protección de Excel no se puede guardar en ODS: la estructur
 Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Excel-en babes-pasahitz bat ezin da ODSn gorde: orria pasahitzik gabe babestuta geratzen da.
 Algún nombre definido no se pudo traducir.	Definitutako izenen bat ezin izan da bihurtu.
 Las hojas de gráfico y de macros no se guardan en ODS.	Diagrama- eta makro-orriak ez dira ODSn gordetzen.
-Los comentarios con respuestas se guardan como una nota con todo lo que se dijo.	Erantzunak dituzten iruzkinak ohar bakar gisa gordetzen dira, esandako guztiarekin.
 Las tablas de Excel se guardan como rangos normales.	Excel-en taulak barruti normal gisa gordetzen dira.
 Las tablas de datos de Excel se guardan como valores.	Excel-en datu-taulak balio gisa gordetzen dira.
 Algún formato condicional no se pudo guardar en ODS.	Baldintzapeko formaturen bat ezin izan da ODSn gorde.
@@ -1406,3 +1405,5 @@ un estilo no puede llevar una imagen de relleno	estilo batek ezin du irudirik iz
 los sonidos de las acciones al hacer clic no se guardan en ODP	klik egiteko ekintzen soinuak ez dira ODPn gordetzen
 los márgenes no dejan sitio en la página	marjinek ez dute lekurik uzten orrian
 lo copiado es demasiado grande para conservar su formato	kopiatutakoa handiegia da bere formatua gordetzeko
+el documento está protegido: solo se puede cambiar lo que está marcado	dokumentua babestuta dago: markatutakoa bakarrik alda daiteke
+Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	Dokumentu babestu baten eremu aldagarriak ez dira ODTn gordetzen: osorik babestuta geratzen da.

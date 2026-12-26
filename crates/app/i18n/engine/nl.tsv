@@ -278,7 +278,6 @@ Una contraseña de protección de Excel no se puede guardar en ODS: la estructur
 Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Een beveiligingswachtwoord van Excel kan niet in ODS worden opgeslagen: het werkblad blijft zonder wachtwoord beveiligd.
 Algún nombre definido no se pudo traducir.	Een gedefinieerde naam kon niet worden omgezet.
 Las hojas de gráfico y de macros no se guardan en ODS.	Diagram- en macrobladen worden niet in ODS opgeslagen.
-Los comentarios con respuestas se guardan como una nota con todo lo que se dijo.	Opmerkingen met antwoorden worden opgeslagen als één notitie met alles wat er is gezegd.
 Las tablas de Excel se guardan como rangos normales.	Excel-tabellen worden als gewone bereiken opgeslagen.
 Las tablas de datos de Excel se guardan como valores.	Gegevenstabellen van Excel worden als waarden opgeslagen.
 Algún formato condicional no se pudo guardar en ODS.	Een voorwaardelijke opmaak kon niet in ODS worden opgeslagen.
@@ -1406,3 +1405,5 @@ un estilo no puede llevar una imagen de relleno	een stijl kan geen afbeelding al
 los sonidos de las acciones al hacer clic no se guardan en ODP	de geluiden van klikacties worden niet in ODP opgeslagen
 los márgenes no dejan sitio en la página	de marges laten geen ruimte over op de pagina
 lo copiado es demasiado grande para conservar su formato	het gekopieerde is te groot om de opmaak te behouden
+el documento está protegido: solo se puede cambiar lo que está marcado	het document is beveiligd: alleen wat gemarkeerd is kan worden gewijzigd
+Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	De bewerkbare gebieden van een beveiligd document worden niet in ODT opgeslagen: het blijft helemaal beveiligd.

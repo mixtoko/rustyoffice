@@ -180,6 +180,7 @@ pub mod cameras;
 pub mod cells;
 pub mod allowed_ranges;
 pub mod cell_pictures;
+mod cell_pictures_put;
 mod checkboxes;
 pub mod chunks;
 pub use stylize::{Restyle, BorderSide};

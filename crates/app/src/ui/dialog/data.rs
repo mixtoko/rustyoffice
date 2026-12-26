@@ -152,7 +152,7 @@ impl App {
             SheetOp::Area(on) => {
                 let r = on.then_some(r);
                 if self.edit(|e, v| e.set_print_area(&mut v.workbook, sheet, r)).is_some() {
-                    self.notify(if on { trf!("Área de impresión: {}", r.map(|r| r.a1()).unwrap_or_default()) } else { "Sin área de impresión: se imprime toda la hoja".into() });
+                    self.notify(if on { trf!("Área de impresión: {}", r.map(::spreadsheet::r1c1::cells).unwrap_or_default()) } else { "Sin área de impresión: se imprime toda la hoja".into() });
                 }
             }
         }
@@ -214,7 +214,7 @@ impl App {
                 // Texts lined up with spaces: several of them are one gap.
                 let join = seps[3] && first.iter().any(|t| t.trim().contains("  "));
                 let d = TextToColumns { sheet, range: r, fixed: false, cuts, seps, join, first, column: 0, kinds: vec![] };
-                (Box::new(d), vec![(1, String::new()), (PLACES, places), (TO, Range::single(r.f0, r.c0).a1())], 11)
+                (Box::new(d), vec![(1, String::new()), (PLACES, places), (TO, ::spreadsheet::r1c1::cells(Range::single(r.f0, r.c0)))], 11)
             }
             Open::MoveSheet(i) => {
                 let names = l.sheets.iter().map(|h| h.name.clone()).collect();
@@ -343,7 +343,7 @@ struct Duplicates {
 }
 impl Content for Duplicates {
     fn title(&self) -> String {
-        trf!("Quitar duplicados de {}", self.range.a1())
+        trf!("Quitar duplicados de {}", ::spreadsheet::r1c1::cells(self.range))
     }
     fn width(&self) -> f32 {
         520.
@@ -523,7 +523,7 @@ impl TextToColumns {
     }
     /// All that has been chosen.
     fn chosen(&self, d: &Dialog) -> Result<Columns, String> {
-        let t = d.text(TO).replace('$', "").trim().to_uppercase();
+        let t = ::spreadsheet::r1c1::reference(d.text(TO), (self.range.f0, self.range.c0)).replace('$', "").trim().to_uppercase();
         let to = if t.is_empty() { None } else { Some(Range::read(&t).ok_or("Escribe la celda donde empieza el resultado, como C1")?) };
         let to = to.map(|r| (r.f0, r.c0)).filter(|p| *p != (self.range.f0, self.range.c0));
         let mut kinds: Vec<ColumnKind> = self.kinds.iter().map(|k| COLUMN_KINDS[*k].1).collect();

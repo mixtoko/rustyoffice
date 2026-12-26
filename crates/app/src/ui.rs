@@ -61,6 +61,8 @@ mod writer;
 mod formulas;
 mod area;
 mod arrays;
+#[cfg(test)]
+mod r1c1_tests;
 mod equation;
 mod embedded;
 mod save_picture;

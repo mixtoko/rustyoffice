@@ -769,7 +769,7 @@ impl App {
         let bboxes: Vec<Vec<String>> = (0..4).map(|k| p.bbox(k)).collect();
         let grabbed = p.grabbed.map(|c| if c == VALUES { crate::lang::trc("menú", BOXES[3]).to_string() } else { p.name(c).to_string() });
         let (x, y) = self.panel_frame(o, aw, ah, width, height, title, t);
-        let origin = trf!("Datos: {}", def.origin.a1());
+        let origin = trf!("Datos: {}", ::spreadsheet::r1c1::cells(def.origin));
         let w = self.width(&origin, 13., false);
         self.label(o, &origin, x + width - 12. - w, y + 22., 13., t.muted, false);
         // Left list: fields, or the items of one.

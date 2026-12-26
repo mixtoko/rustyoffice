@@ -210,6 +210,7 @@ impl Editor {
             return Err("Ese nombre ya no existe".into());
         }
         let old = before.map(|a| a.0.to_string());
+        let seen = before.filter(|a| a.0 != name).map(|a| crate::cameras::by_name(l, a)).unwrap_or_default();
         let new = Name { name: name.into(), sheet, formula };
         let before = before.map(|(n, h)| (n.to_string(), h));
         self.whole(l, (l.active, Range::single(0, 0)), |s, l| {
@@ -217,6 +218,9 @@ impl Editor {
             s.books_dirty |= !far.is_empty();
             l.miss(far);
             s.write_names(l, before.as_ref(), Some(&new))?;
+            if let Some((was, _)) = before.as_ref().filter(|_| !seen.is_empty()) {
+                s.name_in_cameras(l, &seen, was, &new)?;
+            }
             s.recompute_names(l, &[Some(name), old.as_deref()]);
             Ok(())
         })

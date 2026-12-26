@@ -5900,6 +5900,7 @@ Esta forma no admite efectos	Deze vorm kan geen effecten hebben
 Esa parte del gráfico no se puede quitar	Dat deel van de grafiek kan niet worden verwijderd
 Las series de un gráfico dinámico se quitan en su tabla	De reeksen van een draaigrafiek worden in de tabel verwijderd
 Este tipo de gráfico necesita todas sus series	Dit grafiektype heeft al zijn reeksen nodig
+Algunas imágenes de las celdas no han venido: ocupan demasiado o son de un formato que no se copia	Sommige afbeeldingen in cellen zijn niet meegekomen: ze zijn te groot of van een soort die niet wordt gekopieerd
 Colores del tema	Themakleuren
 Texto 1	Tekst 1
 Texto 2	Tekst 2
@@ -6007,4 +6008,8 @@ preferencias::Hojas de cálculo	Werkbladen
 Aspecto	Weergave
 Escritura	Schrijven
 Documentos nuevos	Nieuwe documenten
+Ir a la siguiente zona editable	Naar het volgende bewerkbare gebied
+Siguiente zona editable	Volgend bewerkbaar gebied
+Documento protegido: solo se puede cambiar lo que está marcado	Beveiligd document: alleen wat gemarkeerd is kan worden gewijzigd
+No hay ninguna zona editable: las hay en documentos protegidos que las marcan	Er is geen bewerkbaar gebied: die staan in beveiligde documenten die ze markeren
 Ese archivo es este mismo documento	Dat bestand is dit document zelf
