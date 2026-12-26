@@ -1,6 +1,7 @@
 //! ODT ↔ DOCX.
 //!
 //! Both formats are read into a neutral model (`model`) and written from it.
+mod borders;
 mod charts;
 mod changes;
 mod deletions;
@@ -40,6 +41,7 @@ mod ruby;
 mod odt_read;
 mod typography;
 mod user_fields;
+mod word_kept;
 #[cfg(test)]
 pub(crate) mod tests;
 #[cfg(test)]

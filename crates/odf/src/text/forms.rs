@@ -2,11 +2,14 @@
 //! LibreOffice (`loext:content-control` and `field:fieldmark`).
 use std::borrow::Cow;
 use super::dom::E;
-use super::model::{Form, FormKind};
+use super::model::{Form, FormKind, Ins};
 use super::dom::xml_escape;
 use std::fmt::Write as _;
 
 const MAX_ITEMS: usize = 2000;
+/// Any other field, and where LibreOffice has its instruction.
+const OTHER: &str = "UNHANDLED";
+const CODE: &str = "vnd.oasis.opendocument.field.code";
 const TYPE: &str = "vnd.oasis.opendocument.field.";
 
 fn on(e: Option<&E>, k: &str) -> bool {
@@ -61,8 +64,22 @@ pub fn from_ffdata(x: &E) -> Option<Form> {
     };
     Some(Form { name, kind, old: true, first, max, format, help: val(x, "w:helpText").unwrap_or("").into(), ..Default::default() })
 }
+/// A field that ODF does not have, with its instruction.
+pub fn other(instr: &str) -> Option<Form> {
+    let i = instr.trim();
+    let fits = !i.is_empty() && i.len() < ooxml::condition::MAX_INSTRUCTION && ooxml::condition::unmarked(i) == i;
+    fits.then(|| Form { kind: FormKind::Field(i.into()), old: true, ..Default::default() })
+}
+/// If the field in `ins[at]` is all that there is in one of those, which says more than it.
+pub fn whole_field(ins: &[Ins], at: usize) -> bool {
+    at > 0 && matches!(&ins[at - 1], Ins::FormStart(f) if matches!(f.kind, FormKind::Field(_))) && matches!(ins.get(at + 1), Some(Ins::FormEnd))
+}
 /// What goes before the content, and after it.
 pub fn docx(f: &Form) -> (String, &'static str) {
+    if let FormKind::Field(i) = &f.kind {
+        let begin = format!("<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> {} </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>", xml_escape(i));
+        return (begin, "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>");
+    }
     if f.old {
         let (data, instr) = match &f.kind {
             FormKind::Check(b) => (format!("<w:checkBox><w:sizeAuto/><w:default w:val=\"0\"/><w:checked w:val=\"{}\"/></w:checkBox>", *b as u8), "FORMCHECKBOX"),
@@ -102,7 +119,7 @@ pub fn docx(f: &Form) -> (String, &'static str) {
         o.push_str("<w:showingPlcHdr/>");
     }
     match &f.kind {
-        FormKind::Rich => {}
+        FormKind::Rich | FormKind::Field(_) => {}
         FormKind::Text => o.push_str("<w:text/>"),
         FormKind::Check(b) => {
             let _ = write!(o, "<w14:checkbox><w14:checked w14:val=\"{}\"/><w14:checkedState w14:val=\"2612\" w14:font=\"MS Gothic\"/><w14:uncheckedState w14:val=\"2610\" w14:font=\"MS Gothic\"/></w14:checkbox>", *b as u8);
@@ -159,6 +176,7 @@ pub fn from_mark(x: &E) -> Option<Form> {
     let params = || x.children("field:param").filter_map(|p| Some((p.attr("field:name")?, p.attr("field:value").unwrap_or(""))));
     let one = |k: &str| params().find(|p| p.0 == k).map(|p| p.1);
     let kind = match x.attr("field:type")?.strip_prefix(TYPE)? {
+        OTHER => return other(one(CODE)?),
         "FORMTEXT" => FormKind::Text,
         "FORMCHECKBOX" => FormKind::Check(one("Checkbox_Checked") == Some("true")),
         "FORMDROPDOWN" => FormKind::List {
@@ -201,6 +219,7 @@ pub fn odt(f: &Form) -> (String, &'static str) {
                 v.extend(&more);
                 mark("FORMDROPDOWN", &v)
             }
+            FormKind::Field(i) => (format!("<field:fieldmark-start text:name=\"{name}\" field:type=\"{TYPE}{OTHER}\"><field:param field:name=\"{CODE}\" field:value=\"{}\"/></field:fieldmark-start><field:fieldmark-separator/>", xml_escape(i)), "<field:fieldmark-end/>"),
             _ => {
                 let p: String = more.iter().map(|(n, v)| format!("<field:param field:name=\"{n}\" field:value=\"{}\"/>", xml_escape(v))).collect();
                 (format!("<field:fieldmark-start text:name=\"{name}\" field:type=\"{TYPE}FORMTEXT\">{p}</field:fieldmark-start><field:fieldmark-separator/>"), "<field:fieldmark-end/>")
@@ -218,7 +237,7 @@ pub fn odt(f: &Form) -> (String, &'static str) {
     }
     let mut inside = String::new();
     match &f.kind {
-        FormKind::Rich => {}
+        FormKind::Rich | FormKind::Field(_) => {}
         FormKind::Text => attr("plain-text", "true"),
         FormKind::Check(b) => {
             attr("checkbox", "true");

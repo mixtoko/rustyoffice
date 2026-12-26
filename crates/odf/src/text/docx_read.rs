@@ -5,6 +5,7 @@ use super::dom::{self, E, H};
 use super::marks::add_tabs;
 use super::model::*;
 use super::odt_read::extension;
+use super::word_kept;
 use ooxml::{Package, Relationships};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -33,6 +34,8 @@ struct OpenField {
     kind: Option<Field>,
     link: bool,
     form: Option<super::model::Form>,
+    /// All that it says, if ODF does not have part of it.
+    more: Option<super::model::Form>,
 }
 
 struct L<'b, 'p> {
@@ -303,6 +306,7 @@ impl L<'_, '_> {
         // Said or not, half an inch; LibreOffice takes an ODT that does not say it for 2 cm.
         self.doc.default_tab = Some(36.);
         if let Some(s) = self.of_kind("settings").and_then(|p| self.xml(&p)) {
+            self.doc.word = WordKept::from_word(&word_kept::SETTINGS, &s);
             self.even_pages = s.child("w:evenAndOddHeaders").is_some_and(active);
             self.doc.mirrored = s.child("w:mirrorMargins").is_some_and(active);
             self.gutter_top = s.child("w:gutterAtTop").is_some_and(active);
@@ -453,6 +457,8 @@ impl L<'_, '_> {
                 pp,
                 pc,
                 list,
+                linked: val(e, "w:link").map(String::from),
+                word: WordKept::from_word(&word_kept::STYLE, e),
             });
         }
     }
@@ -598,6 +604,7 @@ impl L<'_, '_> {
                 _ => {}
             }
         }
+        c.word = WordKept::from_word(&word_kept::LETTERS, r);
         (style, c)
     }
 
@@ -621,6 +628,7 @@ impl L<'_, '_> {
                 Some("nothing") => Continue::Nothing,
                 _ => Continue::Tab,
             };
+            v.word = WordKept::from_word(&word_kept::LEVEL, lv);
             v.align = match val(lv, "w:lvlJc") {
                 Some("center") => Align::Center,
                 Some("right" | "end") => Align::Right,
@@ -738,6 +746,7 @@ impl L<'_, '_> {
             p.first = super::page_layout::First::from_word(s).map(std::sync::Arc::new);
             p.layout = p.layout.filter(|_| p.first.is_some());
         }
+        p.word = WordKept::from_word(&word_kept::SECTION, s);
         // Until the one of the document is known.
         p.background = s.attr("ro:fill").filter(|f| f.len() < 20).map(String::from);
         p.style_name = s.attr("ro:page").and_then(super::model::page_style_name);
@@ -1031,7 +1040,30 @@ impl L<'_, '_> {
         self.inline(p, &mut ins);
         r.ins = super::changes::flat(ins, &[]);
         // A field that goes on in the next paragraph stays as its text.
-        self.fields.iter_mut().for_each(|f| f.kind = None);
+        let mut cut = false;
+        for f in self.fields.iter_mut() {
+            f.kind = None;
+            f.more = None;
+            if matches!(&f.form, Some(Form { kind: FormKind::Field(_), .. })) {
+                (f.form, cut) = (None, true);
+            }
+        }
+        if cut {
+            self.doc.warn(FIELDS);
+            let mut ends = 0usize;
+            let mut k = r.ins.len();
+            while k > 0 {
+                k -= 1;
+                match &r.ins[k] {
+                    Ins::FormEnd => ends += 1,
+                    Ins::FormStart(_) if ends > 0 => ends -= 1,
+                    Ins::FormStart(f) if matches!(f.kind, FormKind::Field(_)) => {
+                        r.ins.remove(k);
+                    }
+                    _ => {}
+                }
+            }
+        }
         r
     }
 
@@ -1067,13 +1099,16 @@ impl L<'_, '_> {
                         continue;
                     }
                     if let Some(to) = field_link(instr) {
-                        o.push(Ins::LinkStart(Link::new(to, None, None)));
+                        o.push(Ins::LinkStart(to));
                         o.append(&mut v);
                         end_link(o);
                         continue;
                     }
                     let known = self.kind(instr).is_some();
-                    self.warn_field(instr, known);
+                    let other = if known && !says_more(instr) { None } else { self.other_field(instr) };
+                    self.warn_field(instr, known || other.is_some());
+                    let is = other.is_some();
+                    o.extend(other.map(|f| Ins::FormStart(Box::new(f))));
                     match self.kind(instr).filter(|k| !self.in_index(k)) {
                         Some(mut c) => {
                             if let Field::Property(_, f) | Field::Variable(_, f) = &mut c {
@@ -1090,6 +1125,7 @@ impl L<'_, '_> {
                         }
                         None => o.extend(v),
                     }
+                    o.extend(is.then_some(Ins::FormEnd));
                 }
                 "w:bookmarkStart" => {
                     let n = x.attr("w:name").unwrap_or("");
@@ -1305,7 +1341,7 @@ impl L<'_, '_> {
                     }
                 }
                 "w:fldChar" => match x.attr("w:fldCharType") {
-                    Some("begin") => self.fields.push(OpenField { instr: String::new(), result: false, from: o.len(), kind: None, link: false, form: x.child("w:ffData").and_then(super::forms::from_ffdata) }),
+                    Some("begin") => self.fields.push(OpenField { instr: String::new(), result: false, from: o.len(), kind: None, link: false, more: None, form: x.child("w:ffData").and_then(super::forms::from_ffdata) }),
                     Some("separate") => {
                         if let Some(c) = self.fields.last_mut() {
                             c.result = true;
@@ -1315,15 +1351,20 @@ impl L<'_, '_> {
                             let Some(c) = self.fields.last_mut() else { continue };
                             let known = kind.is_some() || c.form.is_some();
                             c.kind = kind;
-                            self.warn_field(&instr, known);
+                            let link = if known { None } else { field_link(&instr) };
+                            let other = if known && !says_more(&instr) || link.is_some() { None } else { self.other_field(&instr) };
+                            self.warn_field(&instr, known || other.is_some());
                             let Some(c) = self.fields.last_mut() else { continue };
+                            if c.kind.is_some() {
+                                c.more = other;
+                            } else if c.form.is_none() {
+                                c.form = other;
+                            }
                             if let Some(f) = &c.form {
                                 o.push(Ins::FormStart(Box::new(f.clone())));
-                            } else if c.kind.is_none() {
-                                if let Some(u) = field_link(&c.instr) {
-                                    c.link = true;
-                                    o.push(Ins::LinkStart(Link::new(u, None, None)));
-                                }
+                            } else if let Some(u) = link {
+                                c.link = true;
+                                o.push(Ins::LinkStart(u));
                             }
                         }
                     }
@@ -1357,10 +1398,25 @@ impl L<'_, '_> {
                                     });
                                     self.result(&v, open.flatten())
                                 };
+                                // What it says that ODF does not have goes around it.
+                                let more = if c.result { c.more } else { self.other_field(&c.instr).filter(|_| says_more(&c.instr)) };
+                                let is = more.is_some();
+                                o.extend(more.map(|f| Ins::FormStart(Box::new(f))));
                                 o.push(Ins::Field { field: t, text, pc });
+                                o.extend(is.then_some(Ins::FormEnd));
                                 o.extend(rest);
-                            } else if let Some(t) = ooxml::word_fields::button_text(&c.instr).filter(|_| !c.result) {
-                                set_text(o, t, style.clone(), pc.clone());
+                            } else if !c.result {
+                                let shown = ooxml::word_fields::button_text(&c.instr);
+                                let other = if field_link(&c.instr).is_some() { None } else { self.other_field(&c.instr) };
+                                let is = other.is_some();
+                                if shown.is_none() {
+                                    self.warn_field(&c.instr, is);
+                                }
+                                o.extend(other.map(|f| Ins::FormStart(Box::new(f))));
+                                if let Some(t) = shown {
+                                    set_text(o, t, style.clone(), pc.clone());
+                                }
+                                o.extend(is.then_some(Ins::FormEnd));
                             }
                         }
                     }
@@ -1486,26 +1542,20 @@ impl L<'_, '_> {
     }
     /// `known`: the field stays as one, or as a link.
     fn warn_field(&mut self, instr: &str, known: bool) {
-        self.warn_merge(instr);
-        let name = instr.split_whitespace().next().unwrap_or("").to_ascii_uppercase();
-        // The last ones are around an object, or say how it is seen.
-        if !known && !self.in_instr() && super::references::word_index(instr).is_none() && !name.is_empty() && !matches!(name.as_str(), "PAGEREF" | "REF" | "TOC" | "EMBED" | "SHAPE" | "MACROBUTTON" | "QUOTE" | "SYMBOL" | "HYPERLINK" | "IF" | "DOCVARIABLE") {
-            self.doc.warn("Los campos que el formato no tiene se guardan como el texto que enseñan.");
+        if !known && !self.in_instr() && !apart(instr) && field_link(instr).is_none() {
+            self.doc.warn(FIELDS);
         }
     }
-    fn warn_merge(&mut self, instr: &str) {
-        if let Some(Field::If(c)) = super::user_fields::word_field(instr) {
-            if !super::user_fields::fits_odf(&c) {
-                self.doc.warn("Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.");
-            }
+    /// A field that is not one here, or that says more, with all its instruction.
+    fn other_field(&self, instr: &str) -> Option<Form> {
+        if self.in_instr_above() || apart(instr) || self.fields.iter().any(|f| super::references::word_index(&f.instr).is_some()) {
+            return None;
         }
-        let v = ooxml::word_fields::words(instr);
-        if v.first().is_some_and(|f| f.eq_ignore_ascii_case("DOCVARIABLE")) && super::user_fields::with_picture(&v) {
-            self.doc.warn("Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.");
-        }
-        if v.first().is_some_and(|f| f.eq_ignore_ascii_case("MERGEFIELD")) && v.iter().skip(2).any(|w| !w.eq_ignore_ascii_case("\\*") && !w.eq_ignore_ascii_case("MERGEFORMAT") && !w.eq_ignore_ascii_case("\\m")) {
-            self.doc.warn("El formato de los campos de combinación no se guarda en ODT.");
-        }
+        super::forms::other(instr)
+    }
+    /// If what is open is part of the instruction of another field.
+    fn in_instr_above(&self) -> bool {
+        self.fields.iter().any(|c| !c.result)
     }
     fn in_instr(&self) -> bool {
         self.fields.last().is_some_and(|c| !c.result)
@@ -1851,6 +1901,7 @@ impl L<'_, '_> {
             let of = |t, n| p.attr(n).map(|v| Kept::from_word(t, v)).unwrap_or_default();
             (r.kept, r.name) = (of(super::kept::TABLE, "ro:table"), of(super::kept::TABLE_NAME, "ro:name"));
             r.numbers = p.attr("ro:numbers") == Some("1");
+            r.word = WordKept::from_word(&word_kept::TABLE, p);
         }
         let mut bt: [Option<Option<Border>>; 6] = Default::default();
         let chain = self.table_chain(pr.and_then(|p| val(p, "w:tblStyle")));
@@ -1938,6 +1989,7 @@ impl L<'_, '_> {
                 if let Some(h) = p.child("w:trHeight") {
                     row.height = h.attr("w:val").and_then(tw).filter(|v| *v > 0.).map(|v| (v, h.attr("w:hRule") == Some("exact")));
                 }
+                row.word = WordKept::from_word(&word_kept::ROW, p);
                 row.header = p.child("w:tblHeader").is_some_and(active);
                 row.cant_split = p.child("w:cantSplit").is_some_and(active);
                 row.mark = mark_in(p, ["w:del"; 2], ["w:ins"; 2]);
@@ -1960,6 +2012,7 @@ impl L<'_, '_> {
                         cell.vmerge = if v.attr("w:val") == Some("restart") { VMerge::Start } else { VMerge::Continue };
                     }
                     cell.background = pr.child("w:shd").and_then(table_styles::shade);
+                    cell.word = WordKept::from_word(&word_kept::CELL, pr);
                     let of = |t, n| pr.attr(n).map(|v| Kept::from_word(t, v)).unwrap_or_default();
                     (cell.kept, cell.value) = (of(super::kept::CELL, "ro:cell"), of(super::kept::VALUE, "ro:value"));
                     cell.turn = match val(pr, "w:textDirection") {
@@ -2184,6 +2237,32 @@ fn mark_in(x: &E, deleted: [&str; 2], inserted: [&str; 2]) -> Option<Box<Mark>> 
 }
 /// Said once, however many there are.
 pub(super) const FORMAT_CHANGES: &str = "Los cambios de formato registrados se guardan ya aceptados.";
+const FIELDS: &str = "Los campos que el formato no tiene se guardan como el texto que enseñan.";
+/// An index, or one that is only around an object or a reference in the text of an index.
+fn apart(instr: &str) -> bool {
+    let name = instr.split_whitespace().next().unwrap_or("").to_ascii_uppercase();
+    name.is_empty() || super::references::word_index(instr).is_some() || matches!(name.as_str(), "PAGEREF" | "REF" | "TOC" | "EMBED" | "SHAPE")
+}
+/// A `FILENAME` with all the path.
+pub(super) fn with_path(field: &str) -> bool {
+    let mut w = field.split_whitespace();
+    w.next().is_some_and(|n| n.eq_ignore_ascii_case("FILENAME")) && w.any(|x| x.eq_ignore_ascii_case("\\p"))
+}
+/// If a field that ODF has says something else that it has not: how its letters are, for example.
+fn says_more(instr: &str) -> bool {
+    let w = ooxml::word_fields::words(instr);
+    let is = |x: &str, v: &[&str]| v.iter().any(|v| x.eq_ignore_ascii_case(v));
+    let letters = w.windows(2).any(|p| p[0] == "\\*" && is(&p[1], &["upper", "lower", "firstcap", "caps", "charformat", "cardtext", "ordtext", "dollartext", "ordinal", "hex"]));
+    let name = w.first().map_or("", |n| n.as_str());
+    let own: &[&str] = match () {
+        _ if is(name, &["MERGEFIELD"]) => &["\\b", "\\f", "\\v", "\\#", "\\@"],
+        _ if is(name, &["NUMPAGES", "NUMWORDS"]) => &["\\#"],
+        _ if is(name, &["DATE", "TIME", "CREATEDATE", "SAVEDATE"]) => &["\\h", "\\s"],
+        _ if is(name, &["FILENAME"]) => &["\\p"],
+        _ => &[],
+    };
+    letters || w.iter().skip(1).any(|x| is(x, own))
+}
 /// The format of a date.
 fn picture(instr: &str) -> Option<String> {
     let w = ooxml::word_fields::words(instr);
@@ -2197,7 +2276,7 @@ fn field_kind(instr: &str) -> Option<Field> {
     Some(match p.as_str() {
         "PAGE" => super::properties::number_switch(instr).map_or(Field::Page, Field::PageAs),
         "CREATEDATE" | "SAVEDATE" => Field::Made(p == "SAVEDATE", picture(instr)),
-        "NUMPAGES" | "SECTIONPAGES" => super::properties::number_switch(instr).filter(|f| *f != "decimal").map_or(Field::Pages, Field::PagesAs),
+        "NUMPAGES" => super::properties::number_switch(instr).filter(|f| *f != "decimal").map_or(Field::Pages, Field::PagesAs),
         "DATE" | "TIME" => {
             let picture = picture(instr);
             if p == "DATE" { Field::Date(picture) } else { Field::Hour(picture) }
@@ -2222,6 +2301,7 @@ fn field_kind(instr: &str) -> Option<Field> {
         "NUMWORDS" => Field::Words,
         "MERGEFIELD" => Field::Merge(ooxml::word_fields::words(instr).into_iter().nth(1).filter(|n| !n.starts_with('\\') && !n.is_empty())?),
         "NEXT" => Field::Next,
+        "SEQ" if ooxml::word_fields::words(instr).iter().any(|x| x == "\\h") => return None,
         "SEQ" => Field::Sequence(Sequence::from_word(instr)?),
         "REF" | "PAGEREF" | "NOTEREF" | "CITATION" => super::references::word_field(instr)?,
         "XE" => {
@@ -2241,20 +2321,20 @@ pub(super) fn sequence_name(s: &str) -> Option<String> {
     let n: String = s.trim_matches('"').chars().filter(|c| c.is_alphanumeric() || *c == '_').take(40).collect();
     (!n.is_empty()).then_some(n)
 }
-fn field_link(instr: &str) -> Option<String> {
+fn field_link(instr: &str) -> Option<Link> {
     let w = ooxml::word_fields::words(instr);
     let mut w = w.iter();
     if !w.next()?.eq_ignore_ascii_case("HYPERLINK") {
         return None;
     }
     let (mut to, mut inside) = (String::new(), None);
+    let (mut tip, mut window) = (None, None);
     while let Some(x) = w.next() {
         match x.to_ascii_lowercase().as_str() {
+            "\\n" => window = Some("_blank"),
             "\\l" => inside = w.next().filter(|a| !a.is_empty()),
-            // The tip and the window.
-            "\\o" | "\\t" => {
-                w.next();
-            }
+            "\\o" => tip = w.next().map(|t| t.trim_matches('"')),
+            "\\t" => window = w.next().map(|t| t.trim_matches('"')),
             s if s.starts_with('\\') && s.len() == 2 => {}
             _ if to.is_empty() => to = x.trim_matches('"').to_string(),
             _ => {}
@@ -2263,7 +2343,7 @@ fn field_link(instr: &str) -> Option<String> {
     if let Some(a) = inside.filter(|_| !to.contains('#')) {
         to = format!("{to}#{a}");
     }
-    (!to.is_empty()).then_some(to)
+    (!to.is_empty()).then(|| Link::new(to, tip, window))
 }
 
 /// Bullets from symbol fonts (Unicode private use area) to normal characters.
@@ -2377,6 +2457,7 @@ pub fn para_props_of(p: &E) -> PropP {
             _ => super::typography::docx_paragraph(x, &mut r),
         }
     }
+    r.word = WordKept::from_word(&word_kept::PARAGRAPH, p);
     r
 }
 
@@ -2390,18 +2471,18 @@ fn table_borders(b: &E) -> [Option<Option<Border>>; 6] {
     }
     r
 }
-fn border_of(x: &E) -> Option<Border> {
+pub(super) fn border_of(x: &E) -> Option<Border> {
     let v = x.attr("w:val").unwrap_or("single");
     if matches!(v, "nil" | "none") {
         return None;
     }
     Some(Border {
-        width: x.attr("w:sz").and_then(|s| s.parse::<f32>().ok()).map_or(0.5, |s| ooxml::word_fields::compound_border(v, s / 8.).unwrap_or(s / 8.).max(0.25)),
+        width: x.attr("w:sz").and_then(|s| s.parse::<f32>().ok()).map_or(0.5, |s| (s / 8.).max(0.25)),
         style: match v {
-            v if ooxml::word_fields::compound_border(v, 1.).is_some() => BorderStyle::Double,
+            "double" => BorderStyle::Double,
             "dotted" => BorderStyle::Points,
-            "dashed" | "dotDash" | "dashSmallGap" => BorderStyle::Dashed,
-            _ => BorderStyle::Simple,
+            "dashed" => BorderStyle::Dashed,
+            v => super::borders::from_word(v).map_or(BorderStyle::Simple, BorderStyle::Other),
         },
         color: x.attr("w:color").filter(|c| c.len() == 6).unwrap_or("000000").to_ascii_uppercase(),
         space: x.attr("w:space").and_then(|s| s.parse::<f32>().ok()).unwrap_or(0.),

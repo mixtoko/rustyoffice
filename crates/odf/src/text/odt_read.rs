@@ -4,6 +4,7 @@ use ooxml::light_sort::LightSort as _;
 use super::dom::{self, E, H};
 use super::indents::{Indents, To};
 use super::model::*;
+use super::word_kept::{self, WordKept};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -94,6 +95,7 @@ pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, Str
     l.bytes = Some(b);
     l.absolute_tabs = absolute_tabs(&settings);
     compatibility(&mut l.doc, &settings);
+    l.doc.word = word_kept::settings_from_odf(&|n| item(&settings, n));
     l.page_zero = page_zero(&content);
     l.template = template;
     match named_citations(&settings) {
@@ -616,6 +618,8 @@ impl<'a> Reader<'a> {
                 pp,
                 pc,
                 list,
+                linked: e.attr("loext:linked-style-name").map(String::from),
+                word: word_kept::style_from_odf(e),
             });
         }
         self.in_lists = self.doc.styles_in_lists();
@@ -754,6 +758,7 @@ impl<'a> Reader<'a> {
                 None => l.to_string(),
             });
         }
+        c.word = word_kept::letters_from_odf(t);
         c.kept = self.kept.borrow_mut().entry(t as *const E as usize).or_insert_with(|| Kept::new(super::kept::LETTERS, t, &self.telling, || super::odt_write::letter_attrs(&super::kept::word_letters(&c)))).clone();
         c
     }
@@ -928,6 +933,7 @@ impl<'a> Reader<'a> {
         }
         r.rtl = a("style:writing-mode").filter(|w| *w != "page").map(|w| w.starts_with("rl"));
         super::typography::odt_paragraph(p, &mut r);
+        r.word = word_kept::paragraph_from_odf(p);
         r.kept = Kept::new(super::kept::PARAGRAPH, p, &self.telling, || super::odt_write::paragraph_attrs(&super::kept::word_paragraph(&r), None, self.doc.no_shrink));
         if outside {
             r.kept.without(super::kept::BOX);
@@ -958,7 +964,7 @@ impl<'a> Reader<'a> {
         let mut levels: Vec<Level> = (0..10).map(|i| Level { text: format!("%{}.", i + 1), left: 36. * (i + 1) as f32, ..Default::default() }).collect();
         for x in e.elems() {
             let Some(n) = x.attr("text:level").and_then(|n| n.parse::<usize>().ok()).filter(|n| (1..=10).contains(n)) else { continue };
-            let mut v = Level::default();
+            let mut v = Level { word: WordKept::from_odf(&word_kept::LEVEL, x), ..Default::default() };
             match x.n.as_str() {
                 "text:list-level-style-number" | "text:outline-level-style" => {
                     let fmt = x.attr("style:num-format").unwrap_or("");
@@ -970,6 +976,11 @@ impl<'a> Reader<'a> {
                     } else {
                         format!("{}{}{}", x.attr("style:num-prefix").unwrap_or(""), numbers.join("."), x.attr("style:num-suffix").unwrap_or(""))
                     };
+                    let dashed = v.word.get("w:numFmt", "w:val") == Some("numberInDash");
+                    let ends = x.attr("style:num-prefix").zip(x.attr("style:num-suffix")).and_then(|(a, b)| a.strip_suffix(super::odt_write::DASHES.0).zip(b.strip_prefix(super::odt_write::DASHES.1)));
+                    if let Some((pre, suf)) = ends.filter(|_| dashed) {
+                        (v.format, v.text) = (NumFormat::Other("numberInDash"), format!("{pre}{}{suf}", numbers.join(".")));
+                    }
                     // What goes between the numbers, if it is not a point.
                     if let Some(t) = x.attr("loext:num-list-format").filter(|t| t.contains('%') && v.format != NumFormat::Nothing).and_then(|t| super::looks::level_text(t, n)) {
                         v.text = t;
@@ -1079,6 +1090,7 @@ impl<'a> Reader<'a> {
                     }
                 }
             }
+            p.word = word_kept::page_from_odf(x);
             p.background = x.attr("fo:background-color").and_then(hex);
             if let Some(s) = x.child("style:footnote-sep") {
                 let v = |k: &str| s.attr(k).and_then(length).unwrap_or(0.);
@@ -2049,7 +2061,7 @@ impl<'a> Reader<'a> {
                         o.push(Ins::Text { t: c.to_string().into(), style: None, pc: pc() });
                     }
                     let own = chapter.map_or(text.as_str(), |c| c.2 .1).to_string();
-                    o.push(Ins::Field { field: Field::Sequence(Sequence { name: n, format, restart: chapter.map(|c| c.0) }), text: own, pc: pc() });
+                    o.push(Ins::Field { field: Field::Sequence(Sequence { name: n, format, restart: chapter.map(|c| c.0), step: Sequence::step_of(x.attr("text:formula")) }), text: own, pc: pc() });
                 }
                 None => self.inline(x, ctx, o, spacing),
             },
@@ -2463,7 +2475,9 @@ impl<'a> Reader<'a> {
             let dash = match b.style {
                 BorderStyle::Points => DashStyle::Point,
                 BorderStyle::Dashed => DashStyle::Dash,
-                BorderStyle::Simple | BorderStyle::Double => DashStyle::Solid,
+                BorderStyle::Other("dotDash") => DashStyle::DashDot,
+                BorderStyle::Other("dashSmallGap") => DashStyle::Dash,
+                _ => DashStyle::Solid,
             };
             (b.whole(), b.color, dash, 1.)
         };
@@ -2620,6 +2634,7 @@ impl<'a> Reader<'a> {
             r.numbers = p.attr("ro:numbers") == Some("true");
             r.cell_spacing = p.attr("ro:cell-spacing").and_then(length).filter(|v| *v > 0. && *v <= 1000.);
             r.rtl = p.attr("style:writing-mode").is_some_and(|w| w.starts_with("rl"));
+            r.word = WordKept::from_odf(&word_kept::TABLE, p);
         }
         r.name = Kept::of(super::kept::TABLE_NAME, t, "");
         if let Some((f, percent)) = t.attr("ro:float").and_then(super::floating_tables::Float::from_odf) {
@@ -2737,6 +2752,10 @@ impl<'a> Reader<'a> {
         if let Some(p) = f.attr("table:style-name").and_then(|s| self.style_el("table-row", s)).and_then(|s| s.child("style:table-row-properties")) {
             row.height = p.attr("style:row-height").and_then(length).map(|a| (a, true)).or_else(|| p.attr("style:min-row-height").and_then(length).map(|a| (a, false)));
             row.cant_split = p.attr("fo:keep-together") == Some("always");
+            row.word = WordKept::from_odf(&word_kept::ROW, p);
+        }
+        if matches!(f.attr("table:visibility"), Some("collapse" | "filter")) {
+            row.word.add(&word_kept::ROW, "<w:hidden/>");
         }
         let mut col = 0usize;
         let mut skip = 0u32;
@@ -2819,6 +2838,7 @@ impl<'a> Reader<'a> {
     fn cell_format(&self, n: Option<&str>) -> Cell {
         let mut c = Cell::default();
         let Some(p) = n.and_then(|s| self.style_el("table-cell", s)).and_then(|s| s.child("style:table-cell-properties")) else { return c };
+        c.word = word_kept::cell_from_odf(p);
         c.background = p.attr("fo:background-color").and_then(hex);
         c.borders = borders_of(p).unwrap_or_default();
         let r = |k: &str| p.attr(k).or(p.attr("fo:padding")).and_then(length);
@@ -2984,9 +3004,9 @@ pub fn border(s: &str) -> Option<Border> {
                 "thick" => b.width = 3.,
                 "double" | "double-thin" => b.style = BorderStyle::Double,
                 "dotted" => b.style = BorderStyle::Points,
-                "dashed" | "dash-dot" | "dash-dot-dot" => b.style = BorderStyle::Dashed,
+                "dashed" => b.style = BorderStyle::Dashed,
                 "none" | "hidden" => return None,
-                _ => {}
+                p => b.style = super::borders::from_odf(p).map_or(b.style, BorderStyle::Other),
             }
         }
     }
@@ -3010,6 +3030,7 @@ fn borders_of(p: &E) -> Option<Borders> {
             let mut b = border(v);
             let pad = ["fo:padding-top", "fo:padding-bottom", "fo:padding-left", "fo:padding-right"][i];
             if let Some(b) = &mut b {
+                super::borders::read(p.attr(&k.replacen("fo:", "ro:", 1)), b);
                 b.space = p.attr(pad).or(p.attr("fo:padding")).and_then(length).unwrap_or(0.);
             }
             r[i] = Some(b);

@@ -5,6 +5,7 @@ use super::docx_write::KNOWN;
 use super::dom::xml_escape;
 use super::indents::{Indents, To};
 use super::model::*;
+use super::word_kept;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt::Write;
 
@@ -14,6 +15,8 @@ mod shapes;
 
 /// The line between columns.
 const SEPARATOR: &str = "<style:column-sep style:width=\"0.5pt\" style:color=\"#000000\" style:height=\"100%\"/>";
+/// Around a number that Word writes between dashes.
+pub(super) const DASHES: (&str, &str) = ("- ", " -");
 const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
 const NAMESPACES: &str = "xmlns:script=\"urn:oasis:names:tc:opendocument:xmlns:script:1.0\" xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" xmlns:ooow=\"http://openoffice.org/2004/writer\" xmlns:ro=\"urn:rustyoffice:odf\" xmlns:field=\"urn:openoffice:names:experimental:ooo-ms-interop:xmlns:field:1.0\" office:version=\"1.3\"";
 
@@ -465,7 +468,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     });
     let settings = format!(
         "{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:configuration-settings\">{}</config:config-item-set></office:settings></office:document-settings>",
-        settings(d, e.marks) + &protect + &cited
+        settings(d, e.marks) + &protect + &cited + &word_kept::settings_to_odf(&d.word)
     );
     let mut manifest = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"application/vnd.oasis.opendocument.text\"/>");
     let mut parts: Vec<(String, Vec<u8>)> = vec![("mimetype".into(), b"application/vnd.oasis.opendocument.text".to_vec())];
@@ -640,6 +643,7 @@ impl OdtWriter<'_> {
         if let Some(k) = c.color_theme.filter(|_| c.color.is_some()) {
             o.push_str(&said("char", (k as u32) << 24));
         }
+        o.push_str(&c.word.attr());
         o
     }
     /// `x` with the style that comes after `mark` called as it is here: it has the name of the ODT.
@@ -669,6 +673,7 @@ impl OdtWriter<'_> {
             a.push_str(" fo:text-align-last=\"start\"");
         }
         p.kept.put(super::kept::PARAGRAPH, &mut a);
+        a.push_str(&p.word.attr());
         let c = paragraph_children(p);
         let c = self.with_names(c, CAP_STYLE, StyleKind::Character);
         (a, c)
@@ -723,6 +728,13 @@ impl OdtWriter<'_> {
             if let Some(p) = s.parent.as_deref().filter(|p| self.by_id.get(p).is_some_and(|x| x.kind == s.kind)) {
                 let _ = write!(o, " style:parent-style-name=\"{}\"", xml_escape(&self.name(p)));
             }
+            if let Some(p) = s.linked.as_deref().filter(|p| self.by_id.contains_key(p)) {
+                let _ = write!(o, " loext:linked-style-name=\"{}\"", xml_escape(&self.name(p)));
+            }
+            for (_, k) in word_kept::STYLE_MARKS.iter().filter(|m| s.word.on(m.0)) {
+                let _ = write!(o, " {k}=\"true\"");
+            }
+            o.push_str(&s.word.attr());
             // Only a paragraph has another one after it.
             let next = s.next.as_deref().filter(|_| s.kind == StyleKind::Paragraph);
             if let Some(p) = next.filter(|p| self.by_id.get(p).is_some_and(|x| x.kind == StyleKind::Paragraph)) {
@@ -795,6 +807,7 @@ impl OdtWriter<'_> {
         let mut o = String::new();
         for (k, n) in l.levels.iter().take(10).enumerate() {
             let level = k + 1;
+            let word = n.word.attr();
             let props = {
                 let continues = match n.continues {
                     Continue::Tab => "listtab",
@@ -820,7 +833,7 @@ impl OdtWriter<'_> {
             }
             if n.format == NumFormat::Bullet && !outline {
                 let c: String = n.text.chars().next().map_or("•".into(), |c| c.to_string());
-                let _ = write!(o, "<text:list-level-style-bullet text:level=\"{level}\" text:bullet-char=\"{}\">{props}{tp}</text:list-level-style-bullet>", xml_escape(&c));
+                let _ = write!(o, "<text:list-level-style-bullet text:level=\"{level}\" text:bullet-char=\"{}\"{word}>{props}{tp}</text:list-level-style-bullet>", xml_escape(&c));
                 continue;
             }
             // `%1.%2.` → prefix, displayed levels and suffix.
@@ -832,8 +845,10 @@ impl OdtWriter<'_> {
                 }
                 _ => (t.as_str(), "", 1),
             };
+            let dashed = n.format == NumFormat::Other("numberInDash");
+            let (pre, suf) = if dashed { (format!("{pre}{}", DASHES.0), format!("{}{suf}", DASHES.1)) } else { (pre.to_string(), suf.to_string()) };
             let tag = if outline { "text:outline-level-style" } else { "text:list-level-style-number" };
-            let _ = write!(o, "<{tag} text:level=\"{level}\"{style} style:num-prefix=\"{}\" style:num-suffix=\"{}\"{}", xml_escape(pre), xml_escape(suf), super::looks::odf_number_attr(n.format.word()));
+            let _ = write!(o, "<{tag} text:level=\"{level}\"{style}{word} style:num-prefix=\"{}\" style:num-suffix=\"{}\"{}", xml_escape(&pre), xml_escape(&suf), super::looks::odf_number_attr(n.format.word()));
             // ODF only knows points between the numbers.
             if show > 1 {
                 let _ = write!(o, " loext:num-list-format=\"{}\"", xml_escape(&super::looks::list_format(t)));
@@ -865,9 +880,7 @@ impl OdtWriter<'_> {
         if p.gutter > 0. {
             let _ = write!(pages, " loext:margin-gutter=\"{}\"", pt(p.gutter));
         }
-        if p.rtl {
-            pages.push_str(" style:writing-mode=\"rl-tb\"");
-        }
+        pages.push_str(if p.rtl { " style:writing-mode=\"rl-tb\"" } else { word_kept::page_to_odf(&p.word) });
         if p.grid > 0. {
             let rows = ((p.height - m[0] - m[2]) / p.grid).floor().max(1.);
             let _ = write!(pages, " style:layout-grid-mode=\"line\" style:layout-grid-standard-mode=\"true\" style:layout-grid-base-height=\"{}\" style:layout-grid-ruby-height=\"0pt\" style:layout-grid-lines=\"{rows}\" style:layout-grid-snap-to=\"true\" style:layout-grid-print=\"false\" style:layout-grid-display=\"false\"", pt(p.grid));
@@ -877,7 +890,7 @@ impl OdtWriter<'_> {
         }
         for (k, side) in ["top", "bottom", "left", "right"].iter().enumerate() {
             if let Some(b) = &p.borders[k] {
-                let _ = write!(pages, " fo:border-{side}=\"{}\" fo:padding-{side}=\"{}\"", border(b), pt(b.space));
+                let _ = write!(pages, " fo:border-{side}=\"{}\" fo:padding-{side}=\"{}\"{}", border(b), pt(b.space), super::borders::beside(b, &format!("-{side}"), "style"));
             }
         }
         pages.push('>');
@@ -948,6 +961,10 @@ impl OdtWriter<'_> {
             let _ = write!(pages, "<style:page-layout style:name=\"pm{i}\"{usage}>{}", self.with_names(xml, " style:register-truth-ref-style-name=\"", StyleKind::Paragraph));
         } else {
             self.page_layout(&own, i, usage, (header, footer), pages);
+        }
+        // With its own layout too: that is only what an ODT said.
+        if let Some(i) = pages.rfind("<style:page-layout-properties").filter(|_| !own.word.is_empty()) {
+            pages.insert_str(i + "<style:page-layout-properties".len(), &own.word.attr());
         }
         let p = &own;
         pages.push_str("</style:page-layout>");
@@ -1503,7 +1520,7 @@ impl OdtWriter<'_> {
                     let (e, extra) = match field {
                         Field::Sequence(s) => {
                             self.sequences.entry(s.name.clone()).or_default();
-                            seq = format!(" text:name=\"{0}\" text:formula=\"ooow:{0}+1\"{1}", xml_escape(&s.name), super::looks::odf_number_attr(s.format));
+                            seq = format!(" text:name=\"{0}\" text:formula=\"{1}\"{2}", xml_escape(&s.name), xml_escape(&s.odf()), super::looks::odf_number_attr(s.format));
                             ("text:sequence", seq.as_str())
                         }
                         // Those of a caption are in its sequence, and `settle_chapters` leaves no other.
@@ -1549,6 +1566,7 @@ impl OdtWriter<'_> {
                         }
                         Field::Subject => ("text:subject", ""),
                         Field::Author => ("text:initial-creator", ""),
+                        Field::File if with_path(&ins[..i]) => ("text:file-name", " text:display=\"full\""),
                         Field::File => ("text:file-name", " text:display=\"name-and-extension\""),
                         Field::Words => ("text:word-count", ""),
                         Field::IndexEntry { .. } | Field::TocEntry { .. } | Field::Formula(_) | Field::Merge(_) | Field::Next | Field::Ref { .. } | Field::NoteRef(_) | Field::Citation(_) | Field::Property(..) | Field::Variable(..) | Field::If(_) | Field::OdfCondition(_) | Field::Odf(_) => unreachable!(),
@@ -1998,6 +2016,7 @@ impl OdtWriter<'_> {
         self.next_table += 1;
         let mut props = table_attrs(t);
         t.kept.put(super::kept::TABLE, &mut props);
+        props.push_str(&t.word.attr());
         if let Some((last, others)) = t.rows.split_last() {
             let stays = |f: &Row| !f.cells.is_empty() && f.cells.iter().all(|c| matches!(c.blocks.first(), Some(Block::P(p)) if p.pp.keep_next == Some(true)));
             if !others.is_empty() && others.iter().all(stays) {
@@ -2055,11 +2074,13 @@ impl OdtWriter<'_> {
             if f.mark.as_ref().is_some_and(|m| super::deletions::of_row(f).is_some_and(|x| x.kind == m.kind)) {
                 rp.push_str(" loext:text-changes-only=\"false\"");
             }
+            rp.push_str(&f.word.attr());
+            let hidden = if f.word.on("w:hidden") { " table:visibility=\"collapse\"" } else { "" };
             if rp.is_empty() {
-                o.push_str("<table:table-row>");
+                let _ = write!(o, "<table:table-row{hidden}>");
             } else {
                 let r = self.pool().set("table-row", "TF", None, "", &format!("<style:table-row-properties{rp}/>"));
-                let _ = write!(o, "<table:table-row table:style-name=\"{r}\">");
+                let _ = write!(o, "<table:table-row table:style-name=\"{r}\"{hidden}>");
             }
             let mut used = 0usize;
             for (j, c) in f.cells.iter().enumerate() {
@@ -2109,6 +2130,7 @@ impl OdtWriter<'_> {
                     let _ = write!(cp, " style:vertical-align=\"{v}\"");
                 }
                 c.kept.put(super::kept::CELL, &mut cp);
+                cp.push_str(&c.word.attr());
                 let mut own = cell_text(c);
                 c.value.put(super::kept::VALUE, &mut own);
                 super::kept::take(&mut own, "ro:text");
@@ -2259,13 +2281,15 @@ pub(super) fn image_look(im: &Image) -> String {
 }
 /// The borders of a cell and where its text goes.
 pub(super) fn cell_look(c: &Cell) -> String {
-    borders(&c.borders, c.fill.is_none())
-        + match c.turn {
-            0 => "",
-            1 => " style:writing-mode=\"tb-rl\"",
-            // Not in ODF 1.3: LibreOffice reads the second one.
-            _ => " loext:writing-mode=\"bt-lr\"",
-        }
+    let mut o = borders(&c.borders, c.fill.is_none());
+    o.push_str(match c.turn {
+        0 => "",
+        1 => " style:writing-mode=\"tb-rl\"",
+        // Not in ODF 1.3: LibreOffice reads the second one.
+        _ => " loext:writing-mode=\"bt-lr\"",
+    });
+    word_kept::cell_to_odf(&c.word, &mut o);
+    o
 }
 /// The text of a cell, as an attribute.
 pub(super) fn cell_text(c: &Cell) -> String {
@@ -2419,6 +2443,7 @@ pub(super) fn letter_attrs(c: &PropC) -> String {
         let _ = write!(o, " fo:text-shadow=\"{}\"", if v { "1pt 1pt" } else { "none" });
     }
     super::letter_features::to_odf(&mut o, c);
+    word_kept::letters_to_odf(&c.word, &mut o);
     o
 }
 /// Those of `style:paragraph-properties`.
@@ -2511,6 +2536,7 @@ pub(super) fn paragraph_attrs(p: &PropP, page_num: Option<u32>, no_shrink: bool)
         let _ = write!(o, " style:page-number=\"{n}\"");
     }
     o.push_str(&super::typography::odt_paragraph_props(p).0);
+    word_kept::paragraph_to_odf(&p.word, &mut o);
     o
 }
 /// Its tab stops and its drop cap.
@@ -2544,6 +2570,11 @@ fn paragraph_children(p: &PropP) -> String {
     }
     children.push_str(&super::typography::odt_paragraph_props(p).1);
     children
+}
+
+/// If the field that comes next has the path of the file.
+fn with_path(before: &[Ins]) -> bool {
+    matches!(before.last(), Some(Ins::FormStart(f)) if matches!(&f.kind, FormKind::Field(i) if super::docx_read::with_path(i)))
 }
 
 /// The formula of a cell, the text of its result and its language, if the cell is one.
@@ -2669,7 +2700,7 @@ fn borders(b: &Borders, fill: bool) -> String {
     for (i, (k, pad)) in [("fo:border-top", "fo:padding-top"), ("fo:border-bottom", "fo:padding-bottom"), ("fo:border-left", "fo:padding-left"), ("fo:border-right", "fo:padding-right")].iter().enumerate() {
         match &b[i] {
             Some(Some(x)) => {
-                let _ = write!(o, " {k}=\"{}\"", border(x));
+                let _ = write!(o, " {k}=\"{}\"{}", border(x), super::borders::beside(x, &k[9..], "style"));
                 if fill && x.space > 0. {
                     let _ = write!(o, " {pad}=\"{}\"", pt(x.space));
                 }
@@ -2688,9 +2719,9 @@ pub(super) fn border(x: &Border) -> String {
         BorderStyle::Double => "double",
         BorderStyle::Points => "dotted",
         BorderStyle::Dashed => "dashed",
+        BorderStyle::Other(n) => super::borders::odf(n),
     };
-    let width = if x.style == BorderStyle::Double { 3. * x.width } else { x.width };
-    format!("{} {e} #{}", pt(width), x.color)
+    format!("{} {e} #{}", pt(x.whole()), x.color)
 }
 
 fn link_attrs(l: &Link) -> String {

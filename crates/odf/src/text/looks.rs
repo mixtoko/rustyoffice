@@ -104,7 +104,10 @@ pub fn from_odf(t: &E, c: &mut PropC) {
     });
     // LibreOffice says it in its own space; it has one for each side, and Word one for them all.
     let side = |k: &str| ["loext", "fo"].iter().find_map(|s| ["", "-top", "-bottom", "-left", "-right"].iter().find_map(|x| t.attr(&format!("{s}:{k}{x}"))));
-    c.border = side("border").map(|v| super::odt_read::border(v).map(|b| Border { space: side("padding").and_then(length).unwrap_or(0.).clamp(0., 31.), ..b }));
+    c.border = side("border").map(|v| super::odt_read::border(v).map(|mut b| {
+        super::borders::read(t.attr("ro:border"), &mut b);
+        Border { space: side("padding").and_then(length).unwrap_or(0.).clamp(0., 31.), ..b }
+    }));
 }
 pub fn to_odf(c: &PropC, o: &mut String) {
     if let Some(e) = c.emphasis.and_then(|v| EMPHASIS.iter().find(|e| e.0 == v)) {
@@ -124,6 +127,7 @@ pub fn to_odf(c: &PropC, o: &mut String) {
                 let w = pt(b.width);
                 let _ = write!(o, " loext:border-line-width=\"{w} {w} {w}\"");
             }
+            o.push_str(&super::borders::beside(b, "", "loext"));
             let _ = write!(o, " loext:border=\"{}\" loext:padding=\"{}\"", super::odt_write::border(b), pt(b.space));
         }
         Some(None) => o.push_str(" loext:border=\"none\""),

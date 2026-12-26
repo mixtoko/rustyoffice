@@ -1,41 +1,33 @@
-//! What a DOCX has and OpenDocument, or this program when writing it, has not: it goes without it,
-//! and this says so.
+//! What a DOCX has and OpenDocument has not: it is kept in it (`word_kept`), and this says that
+//! others do not see it.
 use super::dom::E;
 use super::model::Doc;
 use std::collections::{HashMap, HashSet};
 
-const LOST: [&str; 15] = [
-    "Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en ODT.",
-    "Las animaciones de las letras no se guardan en ODT.",
-    "El texto ajustado a un ancho se guarda en ODT con su ancho normal.",
-    "Los bordes y las tabulaciones de barra no se guardan en ODT.",
-    "Las sangrías que cambian de lado en las páginas pares se guardan en ODT como las de las impares.",
-    "La alineación vertical de las letras en la línea no se guarda en ODT.",
-    "Las diagonales de las celdas no se guardan en ODT.",
-    "Las filas ocultas de las tablas se ven en ODT.",
-    "La bandeja del papel no se guarda en ODT.",
-    "La dirección del texto de la sección no se guarda en ODT.",
-    "Los bordes de raya y punto, triples, ondulados y con relieve se guardan en ODT como continuos, dobles o de rayas.",
-    "La numeración que pasa a cifras los niveles de encima se guarda en ODT con cada nivel a su manera.",
-    "La numeración con un formato que ODT no tiene se guarda con cifras.",
-    "Las viñetas con imagen se guardan en ODT con un punto.",
-    "El nombre del archivo con su ruta se guarda en ODT sin ella.",
+const LOST: [&str; 11] = [
+    "Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) se guardan en ODT, pero otros programas no los enseñan.",
+    "Las animaciones de las letras se guardan en ODT, pero otros programas las enseñan como un parpadeo.",
+    "El texto ajustado a un ancho se guarda en ODT, pero otros programas lo enseñan con su ancho normal.",
+    "Los bordes y las tabulaciones de barra se guardan en ODT, pero otros programas no los enseñan.",
+    "Las sangrías que cambian de lado en las páginas pares se guardan en ODT, pero otros programas las enseñan como las de las impares.",
+    "Las diagonales de las celdas se guardan en ODT, pero otros programas no las enseñan.",
+    "Las filas ocultas de las tablas se guardan en ODT, pero otros programas las enseñan.",
+    "La bandeja del papel se guarda en ODT, pero otros programas no la usan.",
+    "Los bordes triples y ondulados se guardan en ODT, pero otros programas los enseñan como continuos o dobles.",
+    "La numeración que pasa a cifras los niveles de encima se guarda en ODT, pero otros programas enseñan cada nivel a su manera.",
+    "La numeración con un formato que ODT no tiene se guarda, pero otros programas la enseñan con cifras.",
 ];
 const EFFECTS: usize = 0;
 const ANIMATED: usize = 1;
 const FITTED: usize = 2;
 const BAR: usize = 3;
 const MIRRORED: usize = 4;
-const ALIGNED: usize = 5;
-const DIAGONAL: usize = 6;
-const HIDDEN: usize = 7;
-const TRAY: usize = 8;
-const DIRECTION: usize = 9;
-const BORDERS: usize = 10;
-const LEGAL: usize = 11;
-const NUMBERS: usize = 12;
-const PICTURE: usize = 13;
-const PATH: usize = 14;
+const DIAGONAL: usize = 5;
+const HIDDEN: usize = 6;
+const TRAY: usize = 7;
+const BORDERS: usize = 8;
+const LEGAL: usize = 9;
+const NUMBERS: usize = 10;
 
 #[derive(Default)]
 pub(super) struct Unsaid {
@@ -65,16 +57,11 @@ fn of(x: &E, within: &str) -> Option<usize> {
             "bar" if within == "w:pBdr" && on(x) => BAR,
             "tab" if within == "w:tabs" && val == Some("bar") => BAR,
             "mirrorIndents" if on(x) => MIRRORED,
-            "textAlignment" if !matches!(val, None | Some("auto" | "baseline")) => ALIGNED,
             "tl2br" | "tr2bl" if on(x) => DIAGONAL,
             "hidden" if within == "w:trPr" && on(x) => HIDDEN,
             // Word says always the usual one of the printer: only another for the first page counts.
             "paperSrc" if x.attr("w:first") != x.attr("w:other") => TRAY,
-            "textDirection" if within == "w:sectPr" && !matches!(val, None | Some("lrTb" | "lr")) => DIRECTION,
             "pgNumType" if x.attr("w:fmt").is_some_and(in_figures) => NUMBERS,
-            "instrText" if with_path(&x.text()) => PATH,
-            "fldSimple" if x.attr("w:instr").is_some_and(with_path) => PATH,
-            "lvlPicBulletId" => PICTURE,
             "numFmt" if within == "w:lvl" && val.is_some_and(in_figures) => NUMBERS,
             "top" | "bottom" | "left" | "right" | "start" | "end" | "insideH" | "insideV" | "between" | "bdr" if val.is_some_and(uneven) => BORDERS,
             _ => return None,
@@ -82,15 +69,11 @@ fn of(x: &E, within: &str) -> Option<usize> {
     })
 }
 /// Whether ODF has no such format for numbers, that are written in figures.
-fn in_figures(format: &str) -> bool {
+pub(super) fn in_figures(format: &str) -> bool {
     matches!(format, "numberInDash" | "hex") || super::looks::odf_number(format).is_none()
 }
-fn with_path(field: &str) -> bool {
-    let mut w = field.split_whitespace();
-    w.next().is_some_and(|n| n.eq_ignore_ascii_case("FILENAME")) && w.any(|x| x.eq_ignore_ascii_case("\\p"))
-}
 fn uneven(v: &str) -> bool {
-    v.starts_with("dotD") || v.starts_with("dashDot") || v.starts_with("threeD") || matches!(v, "triple" | "wave" | "doubleWave" | "inset" | "outset")
+    matches!(v, "triple" | "wave" | "doubleWave")
 }
 /// Everything inside an element, without going deeper into the stack.
 fn each<'e>(e: &'e E, f: &mut dyn FnMut(&'e E, &'e str)) {

@@ -9,6 +9,7 @@ use std::sync::Arc;
 pub use super::deletions::DeletedBreak;
 pub use super::kept::Kept;
 pub use super::typography::{DropCap, LineNumbering};
+pub use super::word_kept::WordKept;
 
 /// Language of a text that is not checked, in an ODT (`w:noProof` in a DOCX).
 pub const NOT_CHECKED: &str = "zxx";
@@ -101,11 +102,17 @@ pub struct PropC {
     pub lang_complex: Option<String>,
     /// What an ODT says and is not in the others.
     pub kept: Kept,
+    /// The same of a DOCX.
+    pub word: WordKept,
 }
 impl PropC {
     /// Overlays what `o` defines.
     pub fn over(&mut self, o: &PropC) {
         self.kept.over(super::kept::LETTERS, &o.kept, || super::odt_write::letter_attrs(o));
+        if o.highlight.is_some() {
+            self.word.without("w:shd");
+        }
+        self.word.over(&o.word);
         if self.features.is_some() || o.features.is_some() {
             super::letter_features::over(&mut self.features, o.font.is_some(), &o.features);
         }
@@ -173,6 +180,8 @@ pub enum BorderStyle {
     Double,
     Points,
     Dashed,
+    /// Another one of Word, by its name (`borders`).
+    Other(&'static str),
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Border {
@@ -185,7 +194,11 @@ pub struct Border {
 impl Border {
     /// What it takes: a double one is two lines and the space between them.
     pub fn whole(&self) -> f32 {
-        if self.style == BorderStyle::Double { 3. * self.width } else { self.width }
+        match self.style {
+            BorderStyle::Double => 3. * self.width,
+            BorderStyle::Other(n) => ooxml::word_fields::compound_border(n, self.width).map_or(self.width, |w| 3. * w),
+            _ => self.width,
+        }
     }
 }
 /// Top, bottom, left, right. `Some(None)` is an explicit "no border".
@@ -232,12 +245,21 @@ pub struct PropP {
     pub kept: Kept,
     pub breaks: Kept,
     pub cap: Kept,
+    /// The same of a DOCX.
+    pub word: WordKept,
 }
 impl PropP {
     /// Overlays what `o` defines.
     pub fn over(&mut self, o: &PropP) {
         self.kept.over(super::kept::PARAGRAPH, &o.kept, || super::odt_write::paragraph_attrs(o, None, true));
         self.breaks.over(super::kept::BREAKS, &o.breaks, String::new);
+        if o.background.is_some() {
+            self.word.without("w:shd");
+        }
+        if o.align.is_some() {
+            self.word.without("w:jc");
+        }
+        self.word.over(&o.word);
         if o.drop_cap.is_some() {
             self.cap.clone_from(&o.cap);
         }
@@ -280,6 +302,9 @@ pub struct Style {
     pub pc: PropC,
     /// List and level set by the style (numbered headings).
     pub list: Option<(usize, u8)>,
+    /// The one of letters that goes with one of paragraphs, and the other way round.
+    pub linked: Option<String>,
+    pub word: WordKept,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -314,10 +339,11 @@ pub struct Level {
     pub continues: Continue,
     pub align: Align,
     pub pc: PropC,
+    pub word: WordKept,
 }
 impl Default for Level {
     fn default() -> Level {
-        Level { format: NumFormat::Decimal, text: "%1.".into(), start: 1, left: 36., indent: 18., tab: None, continues: Continue::Tab, align: Align::Left, pc: PropC::default() }
+        Level { format: NumFormat::Decimal, text: "%1.".into(), start: 1, left: 36., indent: 18., tab: None, continues: Continue::Tab, align: Align::Left, pc: PropC::default(), word: WordKept::default() }
     }
 }
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -367,6 +393,15 @@ pub struct Sequence {
     pub format: &'static str,
     /// It starts again at each heading of this level.
     pub restart: Option<u8>,
+    pub step: Step,
+}
+/// What a sequence shows each time: the next number, that one, or the last one again.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Step {
+    #[default]
+    Next,
+    To(u32),
+    Same,
 }
 /// Word's switches for the number of a field, and their names in lists.
 const NUMBER_SWITCHES: [(&str, &str); 5] = [("ARABIC", "decimal"), ("alphabetic", "lowerLetter"), ("ALPHABETIC", "upperLetter"), ("roman", "lowerRoman"), ("ROMAN", "upperRoman")];
@@ -377,11 +412,37 @@ impl Sequence {
         let after = |k: &str| w.iter().position(|x| x == k).and_then(|i| w.get(i + 1));
         let is_upper = |s: &str| s.starts_with(char::is_uppercase);
         let format = w.windows(2).filter(|p| p[0] == "\\*").find_map(|p| NUMBER_SWITCHES.iter().skip(1).find(|f| f.0.eq_ignore_ascii_case(&p[1]) && is_upper(f.0) == is_upper(&p[1])));
-        Some(Sequence { name, format: format.map_or("decimal", |f| f.1), restart: after("\\s").and_then(|n| n.parse().ok()).filter(|n| (1..=9).contains(n)) })
+        let step = match after("\\r").and_then(|n| n.parse().ok()) {
+            Some(n) => Step::To(n),
+            None if w.iter().any(|x| x == "\\c") => Step::Same,
+            None => Step::Next,
+        };
+        Some(Sequence { name, format: format.map_or("decimal", |f| f.1), restart: after("\\s").and_then(|n| n.parse().ok()).filter(|n| (1..=9).contains(n)), step })
     }
     pub fn word(&self) -> String {
         let switch = NUMBER_SWITCHES.iter().find(|f| f.1 == self.format).map_or("ARABIC", |f| f.0);
-        format!(" SEQ {} \\* {switch}{} ", self.name, self.restart.map(|n| format!(" \\s {n}")).unwrap_or_default())
+        let step = match self.step {
+            Step::Next => String::new(),
+            Step::To(n) => format!(" \\r {n}"),
+            Step::Same => " \\c".into(),
+        };
+        format!(" SEQ {} \\* {switch}{}{step} ", self.name, self.restart.map(|n| format!(" \\s {n}")).unwrap_or_default())
+    }
+    /// The `text:formula` of ODF.
+    pub fn odf(&self) -> String {
+        match self.step {
+            Step::Next => format!("ooow:{}+1", self.name),
+            Step::To(n) => format!("ooow:{n}"),
+            Step::Same => format!("ooow:{}", self.name),
+        }
+    }
+    pub fn step_of(formula: Option<&str>) -> Step {
+        let f = formula.map_or("", |f| f.rsplit_once(':').map_or(f, |x| x.1)).trim();
+        match f.parse() {
+            Ok(n) => Step::To(n),
+            Err(_) if !f.is_empty() && f.chars().all(|c| c.is_alphanumeric() || c == '_') => Step::Same,
+            Err(_) => Step::Next,
+        }
     }
 }
 #[derive(Clone, Debug, PartialEq)]
@@ -718,6 +779,8 @@ pub enum FormKind {
     List { items: Vec<(String, String)>, free: bool, chosen: Option<usize> },
     /// Word's date picture, language and date (`2026-12-21T00:00:00Z`).
     Date { format: String, lang: String, day: String },
+    /// Another field of Word, or one that says more than ODF has, with its instruction.
+    Field(String),
 }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Form {
@@ -939,10 +1002,11 @@ pub struct Cell {
     pub blocks: Vec<Block>,
     pub kept: Kept,
     pub value: Kept,
+    pub word: WordKept,
 }
 impl Default for Cell {
     fn default() -> Cell {
-        Cell { span: 1, vmerge: VMerge::No, background: None, borders: Default::default(), fill: None, valign: None, turn: 0, blocks: vec![], kept: Kept::default(), value: Kept::default() }
+        Cell { span: 1, vmerge: VMerge::No, background: None, borders: Default::default(), fill: None, valign: None, turn: 0, blocks: vec![], kept: Kept::default(), value: Kept::default(), word: WordKept::default() }
     }
 }
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -954,6 +1018,7 @@ pub struct Row {
     /// Inserted or deleted with tracking.
     pub mark: Option<Box<Mark>>,
     pub cells: Vec<Cell>,
+    pub word: WordKept,
 }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Table {
@@ -980,6 +1045,7 @@ pub struct Table {
     pub rtl: bool,
     pub kept: Kept,
     pub name: Kept,
+    pub word: WordKept,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1070,6 +1136,8 @@ pub struct Page {
     pub layout: Option<std::sync::Arc<super::page_layout::Layout>>,
     /// Its first page was of another style: `layout` is that of the ones that follow.
     pub first: Option<std::sync::Arc<super::page_layout::First>>,
+    /// What a DOCX says of it and is not in the others.
+    pub word: WordKept,
 }
 /// How high a grid may be.
 pub const GRID: std::ops::RangeInclusive<f32> = 1. ..=1584.;
@@ -1106,6 +1174,7 @@ impl Default for Page {
             col_widths: vec![],
             layout: None,
             first: None,
+            word: WordKept::default(),
         }
     }
 }
@@ -1195,6 +1264,8 @@ pub struct Doc {
     pub citation_style: ooxml::bibliography::Style,
     /// Name and style sheet of a style of Word that is not written here.
     pub foreign_citations: Option<(String, String)>,
+    /// What the settings of a DOCX say and is not in the others.
+    pub word: WordKept,
 }
 impl Doc {
     /// Notes what a bookmark is. If two share their name, both are bookmarks.
