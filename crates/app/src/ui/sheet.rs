@@ -622,15 +622,14 @@ impl App {
         }
     }
     /// Changes the format of all the ranges; `what` also gets which one it is.
-    pub(super) fn stylize(&mut self, what: &dyn Fn(usize, u32, u32) -> Vec<Restyle>) {
+    pub(super) fn stylize(&mut self, what: impl Fn(usize, u32, u32) -> Vec<Restyle> + Send + 'static) {
         if !self.picks().is_empty() {
             // It would go to a cell that nobody is looking at.
             return self.notify("Hay un objeto elegido: pulsa Esc para dar formato a las celdas");
         }
         let v = self.ranges();
-        if self.edit_group(|e, l, i| e.style_many(l, i, &v, what)).is_some() {
-            self.grow_columns(&v);
-        }
+        let (cells, all) = (self.cells_in(&v), v.clone());
+        self.edit_group_apart(cells, move |e, l, i| e.style_many(l, i, &v, &what), move |app, ()| app.grow_columns(&all));
     }
     /// Numbers that no longer fit widen their column, if nobody gave it a width, in the chosen sheets.
     pub(super) fn grow_columns(&mut self, r: &[Range]) {
@@ -693,13 +692,13 @@ impl App {
             _ => None,
         };
         if let Some(x) = what {
-            self.stylize(&|_, _, _| vec![x.clone()]);
+            self.stylize(move |_, _, _| vec![x.clone()]);
             return None;
         }
         match a {
             Action::Borders(k) => {
                 let v = self.ranges();
-                self.stylize(&|n, f, c| {
+                self.stylize(move |n, f, c| {
                 let r = v[n];
                 let (i, d, a, b) = (c == r.c0, c == r.c1, f == r.f0, f == r.f1);
                 let on = |x: bool| x.then_some(true);
@@ -725,14 +724,17 @@ impl App {
                     return None;
                 }
                 let on = h.merged.iter().any(|m| ::spreadsheet::areas::inside(*m, r));
-                self.edit_group(|e, l, i| if on { e.merge(l, i, r) } else { e.merge_keeping(l, i, r, Keep::First) });
+                let cells = self.cells_in(&[r]);
+                self.edit_group_apart(cells, move |e, l, i| if on { e.merge(l, i, r) } else { e.merge_keeping(l, i, r, Keep::First) }, |_, _| ());
             }
             Action::MergeNow(all) => {
-                self.edit_group(|e, l, i| e.merge_keeping(l, i, r, if all { Keep::Joined } else { Keep::First }));
+                let cells = self.cells_in(&[r]);
+                self.edit_group_apart(cells, move |e, l, i| e.merge_keeping(l, i, r, if all { Keep::Joined } else { Keep::First }), |_, _| ());
             }
             Action::Backspace => {
                 let ranges = self.ranges();
-                self.edit_group(|e, l, i| if ranges.len() > 1 { e.delete_many(l, i, &ranges) } else { e.delete(l, i, r) });
+                let cells = self.cells_in(&ranges);
+                self.edit_group_apart(cells, move |e, l, i| if ranges.len() > 1 { e.delete_many(l, i, &ranges) } else { e.delete(l, i, r) }, |_, _| ());
             }
             Action::Rows(d) | Action::Columns(d) => {
                 let rows = matches!(a, Action::Rows(_));
@@ -810,7 +812,7 @@ impl App {
                 }
                 self.tell_pages_left(left);
             }
-            Action::Sum => self.autosum(r, (f, c)),
+            Action::Sum => self.autosum(r, (f, c), "SUM"),
             Action::NewSheet => {
                 if let Some(i) = self.edit(|e, v| e.add_sheet(&mut v.workbook, v.idx)) {
                     if let Some(v) = self.sheet_view() {
@@ -1107,12 +1109,21 @@ impl App {
         let Some((i, c)) = self.sheet_name.take() else { return };
         self.edit(|e, v| e.rename(&mut v.workbook, i, c.text.trim()));
     }
-    fn autosum(&mut self, r: Range, (f, c): (u32, u32)) {
+    /// Under the numbers, or beside them, with a function: SUM, AVERAGE…
+    pub(super) fn sheet_total(&mut self, name: &str) {
+        if !self.can_edit() || !self.confirm_cell(0, 0) {
+            return;
+        }
+        if let Some((_, r, at)) = self.active() {
+            self.autosum(r, at, name);
+        }
+    }
+    fn autosum(&mut self, r: Range, (f, c): (u32, u32), name: &str) {
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
         let num = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| x.kind == Kind::Num);
         let single = (r.f0, r.c0) == (r.f1, r.c1) || h.merged_at(f, c) == Some(r);
         if !single && r.f1 < MAX_ROWS - 1 && r.c1 < MAX_COLS - 1 {
-            let sum = local_sum();
+            let sum = local_name(name);
             let v: Vec<_> = totals(&h, r).into_iter().map(|(f, c, z)| (f, c, format!("={sum}({})", z.a1()))).collect();
             if !v.is_empty() {
                 self.edit_group(|e, l, i| e.write(l, i, v.clone()));
@@ -1132,7 +1143,7 @@ impl App {
             (b < e).then(|| Range { f0: f, c0: b, f1: f, c1: c - 1 })
         });
         let t = t.map_or(String::new(), |t| t.a1());
-        if self.start_cell(Some(&format!("={}({t})", local_sum()))) {
+        if self.start_cell(Some(&format!("={}({t})", local_name(name)))) {
             if let Some(e) = self.tabs.get_mut(self.current).and_then(|p| p.cell.as_mut()) {
                 let n = e.field.text.len() - 1;
                 e.field.set(n, false);
@@ -1309,9 +1320,9 @@ pub(super) fn change(t: &str, de: &str, a: &str) -> String {
     }
     o + &t[end..]
 }
-/// SUM as the locale writes it, for AutoSum.
-fn local_sum() -> &'static str {
-    ::spreadsheet::catalog::by_en_name("SUM").map_or("SUM", |f| f.name())
+/// A function as the locale writes it, for AutoSum.
+fn local_name(name: &str) -> &str {
+    ::spreadsheet::catalog::by_en_name(name).map_or(name, |f| f.name())
 }
 #[cfg(test)]
 mod text_tests {

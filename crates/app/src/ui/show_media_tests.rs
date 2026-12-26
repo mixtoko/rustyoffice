@@ -234,6 +234,27 @@ fn an_empty_sound_does_not_loop() {
     let n = fake.started.load(Relaxed);
     assert_eq!(n, 1, "{n} programs in a second");
 }
+/// What the programs of the system cannot do goes to the player of the videos, which repeats it by itself;
+/// and a kind of sound that it does not know is played whole.
+#[test]
+fn a_sound_that_is_cut_and_fades_goes_to_the_player() {
+    use presentation::edit::MediaCut;
+    let (mut b, fake) = hostile(1, |e, i| {
+        for (n, ext) in ["wav", "mid", "mp3"].into_iter().enumerate() {
+            put(e, i, n, ext, &MediaPlay { looping: true, ..AUTO });
+            let id = e.media(i)[n].shape;
+            if ext != "mp3" {
+                e.set_media_cut(i, id, &MediaCut { start: 100, end: 50, fade: (30, 40) }).unwrap();
+            }
+        }
+    });
+    run(&mut b, Duration::from_millis(300));
+    let v = fake.own.lock().unwrap().clone();
+    assert_eq!(v.len(), 2, "{v:?}");
+    assert!(v.iter().all(|o| (o.from, o.cut, o.fade, o.looping, o.volume, o.mute) == (100, 50, (30, 40), true, 1., false)), "{v:?}");
+    // Those two, the second one again without the player, and the whole one.
+    assert_eq!(fake.started.load(Relaxed), 4);
+}
 /// Whoever clicks on a clip gets it, however many were opened before.
 #[test]
 fn a_clicked_clip_is_always_opened() {

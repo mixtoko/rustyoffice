@@ -190,7 +190,7 @@ fn join_equal(p: &mut Pres, layouts: &mut Vec<String>, masters: &mut Vec<String>
     // The placeholders, by their kind, and the rest in their order.
     let look = |m: &Master| {
         let mut v: Vec<Shape> = m.shapes.iter().filter(|f| !from_odf || !subtitle(f)).map(|f| Shape { id: None, name: Default::default(), ..f.clone() }).collect();
-        v.sort_by_key(|f| f.placeholder.map(|m| m.class as u8));
+        v.light_sort_by_key(|f| f.placeholder.map(|m| m.class as u8));
         Master { name: String::new(), shapes: v, subtitle: if from_odf { Level::default() } else { m.subtitle.clone() }, ..m.clone() }
     };
     let mut looks: Vec<Master> = p.masters.iter().map(look).collect();

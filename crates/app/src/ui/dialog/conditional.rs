@@ -274,6 +274,43 @@ impl App {
             self.dialog_action(Act::Button(2));
         }
     }
+    /// The dialog of a new rule, already of a kind and with its operator.
+    pub(in super::super) fn open_rule(&mut self, kind: u8, how: u8) {
+        self.open_conditional(true);
+        if self.dialog.is_some() {
+            self.dialog_action(Act::Choose(10, kind as u16));
+            self.dialog_action(Act::Choose(11, how as u16));
+            // What is left to say, with the keyboard already there.
+            if let (Some(d), Some(f)) = (&mut self.dialog, [(0, V1), (1, TEXT), (4, COUNT)].iter().find(|x| x.0 == kind)) {
+                d.focus = f.1;
+            }
+        }
+    }
+    /// Takes away the rules of what is selected, which go on in the cells around it, or all.
+    pub(in super::super) fn remove_rules(&mut self, all: bool) {
+        if !self.can_edit() || !self.confirm_cell(0, 0) {
+            return;
+        }
+        let Some((sheet, ..)) = self.active() else { return };
+        let gone = self.ranges();
+        let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
+        if h.protected {
+            return self.warn("La hoja está protegida");
+        }
+        let mut v: Vec<NewRule> = vec![];
+        for r in h.conditional.iter().filter(|_| !all) {
+            let ranges = gone.iter().fold(r.ranges.clone(), |left, g| left.into_iter().flat_map(|x| ::spreadsheet::areas::subtract(x, *g)).collect());
+            if !ranges.is_empty() {
+                v.push(NewRule { ranges, source: RuleSource::Equals(r.order) });
+            }
+        }
+        let same = v.len() == h.conditional.len() && v.iter().zip(&h.conditional).all(|(a, b)| a.ranges == b.ranges);
+        if same {
+            return self.notify("Ahí no hay reglas de formato condicional");
+        }
+        drop(h);
+        self.edit(|e, w| e.conditional(&mut w.workbook, sheet, v));
+    }
     pub(in super::super) fn warn(&mut self, s: &str) {
         if let Some(p) = self.tabs.get_mut(self.current) {
             p.note = Some(s.into());
@@ -728,6 +765,13 @@ impl Content for CfRule {
                     0 => 4,
                     _ => 0,
                 };
+                // Bars are blue until another colour is chosen, and scales begin in red.
+                let (red, blue) = (0xF8696B, 0x638EC6);
+                match self.kind {
+                    9 if self.colors[0] == red => self.colors[0] = blue,
+                    8 if self.colors[0] == blue => self.colors[0] = red,
+                    _ => {}
+                }
                 self.usual_limits(d);
                 // What there is to type, if there is only that.
                 if let Some(f) = [(0, V1), (1, TEXT), (7, FORMULA)].iter().find(|x| x.0 == self.kind && !d.by_key) {
@@ -873,6 +917,44 @@ mod tests {
         b.app.dialog_action(Act::Accept);
         let v = b.app.sheet_view().unwrap();
         assert_eq!(v.sheet().unwrap().conditional[0].def.formulas, ["46037"]);
+    }
+    /// The list of the ribbon opens the dialog half filled, and takes the rules away.
+    #[test]
+    fn rules_from_the_list_and_taken_away() {
+        let mut b = Bench::new();
+        b.app.make(Action::New);
+        b.app.paste("1\n2\n3\n4\n5\n");
+        let choose = |b: &mut Bench, r: &str| b.app.sheet_view().unwrap().choose(Range::read(r).unwrap());
+        let rules = |b: &mut Bench| b.app.sheet_view().unwrap().sheet().unwrap().conditional.iter().map(|r| (r.def.kind.clone(), ranges_text(&r.ranges))).collect::<Vec<_>>();
+        choose(&mut b, "A1:A5");
+        for (kind, how) in [(0, 5), (4, 1), (9, 0)] {
+            b.app.open_rule(kind, how);
+            if let Some(d) = b.app.dialog.as_mut().filter(|_| kind == 0) {
+                d.set(V1, "3");
+            }
+            b.app.dialog_action(Act::Accept);
+            assert!(b.app.dialog.is_none(), "{kind}");
+        }
+        let v = b.app.sheet_view().unwrap().sheet().unwrap().conditional.iter().map(|r| (r.def.operator.clone(), r.def.bottom)).collect::<Vec<_>>();
+        assert!(v.contains(&("lessThan".into(), false)) && v.iter().any(|x| x.1));
+        assert_eq!(rules(&mut b).len(), 3);
+        // Those of the cells around what is selected stay.
+        choose(&mut b, "A2:A3");
+        b.app.remove_rules(false);
+        let left = rules(&mut b);
+        assert!(left.iter().all(|r| r.1 == left[0].1 && r.1.contains("A4:A5") && !r.1.contains("A1:A5")), "{left:?}");
+        b.app.make(Action::Undo);
+        assert!(rules(&mut b).iter().all(|r| r.1 == "A1:A5"));
+        b.app.make(Action::Redo);
+        // Nowhere near them, nothing is done.
+        choose(&mut b, "C1");
+        let undos = rules(&mut b);
+        b.app.remove_rules(false);
+        assert_eq!(rules(&mut b), undos);
+        b.app.remove_rules(true);
+        assert!(rules(&mut b).is_empty());
+        b.app.make(Action::Undo);
+        assert_eq!(rules(&mut b).len(), 3);
     }
     fn fields(v: Vec<(u8, String)>) -> HashMap<u8, TextField> {
         v.into_iter().map(|(k, s)| (k, TextField::new(&s))).collect()

@@ -264,6 +264,7 @@ impl Styles {
                 "emboss" if c.fx.relief > 0 => c.fx.relief = 0,
                 "imprint" if c.fx.relief < 0 => c.fx.relief = 0,
                 "w" => c.fx.stretch = x.attr("val").and_then(|v| v.trim_end_matches('%').parse::<f32>().ok()).filter(|v| *v > 0.).map_or(100, |v| (v.round() as u16).clamp(*STRETCHES.start(), *STRETCHES.end())),
+                "em" => c.fx.emphasis = v.and_then(|v| crate::Emphasis::ALL.iter().find(|e| e.0 == v)).map_or_else(Default::default, |e| e.1),
                 "vanish" => c.hidden = x.active(),
                 // After `noProof` in the same rPr comes `lang`, which does not cancel it.
                 "noProof" if x.active() => c.lang = crate::lang::NO_PROOFING,
@@ -380,6 +381,11 @@ impl Styles {
                 "suppressAutoHyphens" => p.no_hyphenation = x.active(),
                 "suppressLineNumbers" => p.no_line_numbers = x.active(),
                 "snapToGrid" => p.no_grid = !x.active(),
+                "spaces" => {
+                    let n = |k: &str, was: u16| x.num::<u16>(k).filter(|v| (1..=1000).contains(v)).unwrap_or(was);
+                    let was = p.word_spaces.unwrap_or_default();
+                    p.word_spaces = Some(crate::WordSpaces { min: n("min", was.min), wanted: n("wanted", was.wanted), max: n("max", was.max) });
+                }
                 "bidi" => p.rtl = x.active(),
                 "shd" => {
                     p.background = shadow(x, &self.theme);

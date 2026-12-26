@@ -899,6 +899,10 @@ impl<'a> Reader<'a> {
         r.keep_lines = a("fo:keep-together").map(|v| v == "always");
         r.widow_control = a("fo:widows").or(a("fo:orphans")).map(|v| v != "0");
         r.contextual = a("style:contextual-spacing").map(|v| v == "true");
+        let share = |k: &str| a(k).and_then(|v| v.trim().strip_suffix('%')?.trim().parse::<f32>().ok()).filter(|v| *v >= 0.).map_or(0, |v| v.round().clamp(1., 1000.) as u16);
+        let justified = matches!(r.align, Some(Align::Just | Align::JustThai | Align::JustAll | Align::JustCenter));
+        // What is written of a justified paragraph whose spaces may shrink says nothing of its own.
+        r.word_spaces = Some(["loext:word-spacing-minimum", "loext:word-spacing", "loext:word-spacing-maximum"].map(share)).filter(|v| *v != [0; 3] && !(justified && !self.doc.no_shrink && *v == [75, 0, 133]));
         r.grid = a("style:snap-to-layout-grid").map(|v| v == "true");
         r.page_break_before = a("fo:break-before").map(|v| v == "page");
         // Said next to a column break, LibreOffice takes neither from a DOCX.
@@ -2558,6 +2562,7 @@ impl<'a> Reader<'a> {
             r.indent = p.attr("fo:margin-left").and_then(length).filter(|m| *m != 0.);
             r.background = p.attr("fo:background-color").and_then(hex);
             r.space = ["fo:margin-top", "fo:margin-bottom"].map(|k| p.attr(k).or(p.attr("fo:margin")).and_then(length).unwrap_or(0.).clamp(0., 1000.));
+            r.numbers = p.attr("ro:numbers") == Some("true");
             r.cell_spacing = p.attr("ro:cell-spacing").and_then(length).filter(|v| *v > 0. && *v <= 1000.);
             r.rtl = p.attr("style:writing-mode").is_some_and(|w| w.starts_with("rl"));
         }

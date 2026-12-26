@@ -149,12 +149,77 @@ fn closed_meanwhile() {
     }
 }
 
+/// What was typed goes to all of the selection, and with it is one step.
+#[test]
+fn typed_in_many_cells() {
+    for (typed, last) in [("=A1*2", ""), ("same", "same")] {
+        let mut b = big();
+        let last = if typed == "same" { last.to_string() } else { (text(&mut b, "A3000").parse::<u32>().unwrap() * 2).to_string() };
+        choose(&mut b, "E1:E3000");
+        for c in typed.chars() {
+            b.app.key(Key::Char(c.to_ascii_lowercase()), Mods::default(), Some(&c.to_string()));
+        }
+        b.key(Key::Enter, true);
+        assert!(working(&b), "{typed}");
+        b.wait();
+        assert!(b.app.dialog.is_none());
+        assert_eq!((text(&mut b, "E3000"), b.app.active().unwrap().1), (last.clone(), Range::read("E1:E3000").unwrap()));
+        b.key(Key::Char('z'), true);
+        assert_eq!((text(&mut b, "E1"), text(&mut b, "E3000"), text(&mut b, "A2")), (String::new(), String::new(), "7".into()));
+        b.key(Key::Char('y'), true);
+        assert_eq!(text(&mut b, "E3000"), last);
+    }
+    // Cancelled, only the cell that was typed has it.
+    let mut b = big();
+    choose(&mut b, "E1:E3000");
+    b.app.key(Key::Char('x'), Mods::default(), Some("x"));
+    b.key(Key::Enter, true);
+    b.key(Key::Esc, false);
+    b.wait();
+    assert_eq!((text(&mut b, "E1"), text(&mut b, "E2")), ("x".into(), String::new()));
+    b.key(Key::Char('z'), true);
+    assert_eq!((text(&mut b, "E1"), text(&mut b, "A2")), (String::new(), "7".into()));
+}
+/// What is done to all of a big selection goes there too, and is one step.
+#[test]
+fn orders_on_a_big_selection() {
+    let mut b = big();
+    let bold = |b: &mut Bench| b.app.sheet_view().unwrap().sheet().unwrap().style(2999, 1);
+    choose(&mut b, "A1:C3000");
+    let plain = bold(&mut b);
+    b.app.make(Action::Bold);
+    assert!(working(&b));
+    b.wait();
+    assert_ne!(bold(&mut b), plain);
+    b.key(Key::Char('z'), true);
+    assert_eq!(bold(&mut b), plain);
+    b.app.make(Action::Backspace);
+    assert!(working(&b));
+    b.wait();
+    assert_eq!(text(&mut b, "C3000"), "");
+    b.key(Key::Char('z'), true);
+    assert_eq!(text(&mut b, "C3000"), "a;2999");
+    b.app.make(Action::MergeNow(false));
+    assert!(working(&b));
+    b.wait();
+    assert_eq!(b.app.sheet_view().unwrap().sheet().unwrap().merged.len(), 1);
+    b.key(Key::Char('z'), true);
+    assert_eq!((b.app.sheet_view().unwrap().sheet().unwrap().merged.len(), text(&mut b, "C3000")), (0, "a;2999".into()));
+    choose(&mut b, "A1:A1048576");
+    b.app.make(Action::Columns(-1));
+    assert!(working(&b));
+    b.wait();
+    assert_eq!(text(&mut b, "A3000"), "n9");
+    b.key(Key::Char('z'), true);
+    assert_eq!(text(&mut b, "B3000"), "n9");
+}
+
 /// How long the window stops with a million rows, when a change begins and when it is back.
 #[test]
 #[ignore = "takes long: it is only to measure"]
 fn time_of_the_window() {
     let file = testdir::shared_file("a-million.csv");
-    let t: String = (0..1_000_000u64).map(|i| format!("{};n{};{};{};t\n", i * 7919 % 1_000_003, i % 997, i, i % 7)).collect();
+    let t: String = (0..1_000_000u64).map(|i| format!("{};n{};{};{}\n", i * 7919 % 1_000_003, i % 997, i, i % 7)).collect();
     std::fs::write(&file, t).unwrap();
     let mut b = Bench::new();
     b.app.open(file.clone());
@@ -162,9 +227,9 @@ fn time_of_the_window() {
     assert!(b.app.load_editing(), "{:?}", b.app.tabs[0].note);
     choose(&mut b, "A1");
     assert_eq!(b.app.sheet_view().unwrap().sheet().unwrap().used.0, 1_000_000);
-    for (what, action) in [("sort", Action::Sort(true)), ("sort again", Action::Sort(false)), ("undo", Action::Undo)] {
+    let time = |b: &mut Bench, what: &str, make: &dyn Fn(&mut Bench)| {
         let t = std::time::Instant::now();
-        b.app.make(action);
+        make(b);
         let began = t.elapsed();
         let mut back = Duration::ZERO;
         while b.app.apart.job.is_some() {
@@ -175,8 +240,20 @@ fn time_of_the_window() {
         }
         let t = std::time::Instant::now();
         b.paint();
-        let (a2, painted) = (text(&mut b, "A2"), t.elapsed());
-        println!("{what}: begins {began:?}, back {back:?}, painted {painted:?}, {:?}, A2 = {a2}", b.app.tabs[0].note);
+        println!("{what}: begins {began:?}, back {back:?}, painted {:?}, {:?}", t.elapsed(), b.app.tabs[0].note);
+    };
+    time(&mut b, "sort", &|b| _ = b.app.make(Action::Sort(true)));
+    time(&mut b, "sort again", &|b| _ = b.app.make(Action::Sort(false)));
+    for typed in ["word", "=A1*2"] {
+        choose(&mut b, "F1:F1000000");
+        for c in typed.chars() {
+            b.app.key(Key::Char(c.to_ascii_lowercase()), Mods::default(), Some(&c.to_string()));
+        }
+        time(&mut b, typed, &|b| _ = b.key(Key::Enter, true));
+        time(&mut b, "undo", &|b| _ = b.app.make(Action::Undo));
     }
+    choose(&mut b, "A1:D1000000");
+    time(&mut b, "bold", &|b| _ = b.app.make(Action::Bold));
+    time(&mut b, "delete", &|b| _ = b.app.make(Action::Backspace));
     std::fs::remove_file(file).unwrap();
 }

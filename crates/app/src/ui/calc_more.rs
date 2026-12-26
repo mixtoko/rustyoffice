@@ -113,16 +113,17 @@ impl App {
             }
             More::ToValues => {
                 let v = self.ranges();
-                match self.edit(|e, w| e.formulas_to_values(&mut w.workbook, i, &v)) {
-                    Some(0) => self.notify("No hay fórmulas en la selección"),
-                    Some(1) => self.notify("1 fórmula convertida en valor"),
-                    Some(n) => self.notify(trf!("{} fórmulas convertidas en valores", n)),
-                    None => {}
-                }
+                let cells = self.cells_in(&v);
+                self.edit_apart(cells, move |e, l| e.formulas_to_values(l, i, &v), |app, n| match n {
+                    0 => app.notify("No hay fórmulas en la selección"),
+                    1 => app.notify("1 fórmula convertida en valor"),
+                    n => app.notify(trf!("{} fórmulas convertidas en valores", n)),
+                });
             }
             More::Case(c) => {
                 let v = self.ranges();
-                self.edit(|e, w| e.change_texts(&mut w.workbook, i, &v, &|t| c.apply(t, 0, t.len())));
+                let cells = self.cells_in(&v);
+                self.edit_apart(cells, move |e, l| e.change_texts(l, i, &v, &|t| c.apply(t, 0, t.len())), |_, _| ());
             }
             More::Shuffle => {
                 let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
@@ -256,7 +257,8 @@ impl App {
         ];
         let apply = move |app: &mut App, v: &Values| -> Result<(), String> {
             let what = Clear { texts: v.on(1), numbers: v.on(2), dates: v.on(3), formulas: v.on(4), notes: v.on(5), formats: v.on(6) };
-            app.dialog_edit(|e, w| e.clear(&mut w.workbook, i, &ranges, what))
+            let (cells, ranges) = (app.cells_in(&ranges), ranges.clone());
+            app.dialog_apart(cells, move |e, l| e.clear(l, i, &ranges, what), |_, _| ()).map(drop)
         };
         let mut f = Form::new("Borrar contenido", items, Box::new(apply));
         f.width = 360.;
@@ -281,7 +283,9 @@ impl App {
                 _ => Spread::Normal(v.number(4)?, v.number(5)?),
             };
             let decimals = if v.choice(1) == 0 || v.text(6).is_empty() { None } else { Some(v.number(6)?.clamp(0., 15.) as u8) };
-            app.dialog_edit(|e, w| e.fill_random(&mut w.workbook, i, &ranges, spread, decimals, seed()))
+            // Empty ones are written too.
+            let (cells, ranges) = (ranges.iter().map(super::apart::size).sum(), ranges.clone());
+            app.dialog_apart(cells, move |e, l| e.fill_random(l, i, &ranges, spread, decimals, seed()), |_, _| ()).map(drop)
         };
         let mut f = Form::new("Números al azar", items, Box::new(apply));
         f.width = 420.;

@@ -167,12 +167,13 @@ impl App {
             breaks: p.breaks,
         };
         let sheet = p.sheet;
-        if let Some(r) = self.edit(|e, v| e.subtotals(&mut v.workbook, sheet, &s)) {
-            self.data.panel = None;
-            if let Some(v) = self.sheet_view() {
+        let cells = self.cells_in(&[s.range]);
+        self.edit_apart(cells, move |e, l| e.subtotals(l, sheet, &s), |app, r| {
+            app.data.panel = None;
+            if let Some(v) = app.sheet_view() {
                 v.go_to_cell(r.f0, r.c0);
             }
-        }
+        });
     }
     pub(super) fn subtotals_key(&mut self, k: Key) {
         let Some(Panel::Subtotals(p)) = &mut self.data.panel else { return };

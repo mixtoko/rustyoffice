@@ -208,7 +208,7 @@ impl Film {
     }
 }
 /// What the ear takes for half as loud is much less than half.
-fn power(v: f32) -> f32 {
+pub(super) fn power(v: f32) -> f32 {
     v * v * v
 }
 

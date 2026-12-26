@@ -147,7 +147,7 @@ fn slides_are_grouped_by_paragraph() {
         let shape = f.shape_text(&c, w);
         p.commands.push(Command::Text { x: 10. + 40. * i as f32, y: 30., size: 12., color: 0, shape: shape.clone(), rotation: 0. });
         let following = if i == 1 { layout::After::Paragraph } else { layout::After::Nothing };
-        p.texts.push(layout::PageText { x: 10. + 40. * i as f32, y: 20., w: 30., h: 14., size: 12., shape, following, source: Default::default(), turn: 0, angle: 0. });
+        p.texts.push(layout::PageText { x: 10. + 40. * i as f32, y: 20., w: 30., h: 14., size: 12., shape, following, source: Default::default(), turn: 0, angle: layout::Angle::NONE });
     }
     p.commands.push(Command::Rect { x: 0., y: 0., w: 5., h: 5., color: 1 });
     let op = Options { tags: Some(Arc::new(Structure::plain("en-GB"))), ..Default::default() };

@@ -1134,6 +1134,7 @@ impl Editor {
         // The same text over a whole selection is made out once for each style.
         let mut last: Option<(String, u16, Content, Option<u16>)> = None;
         for (f, c, t) in v {
+            crate::apart::go_on_at(f)?;
             let style = l.sheets[i].style(f, c);
             if let Some((_, _, x, e)) = last.as_ref().filter(|u| u.1 == style && u.0 == t) {
                 r.push((f, c, Some(x.clone()), *e));

@@ -1,4 +1,5 @@
 use super::super::{to_pptx, from_pptx};
+use super::card;
 use presentation::edit::Editor;
 use std::io::{Cursor, Read, Write};
 
@@ -211,4 +212,76 @@ fn a_narration_goes_both_ways_with_its_times() {
     assert_eq!((f.advance(0), f.recorded_clicks(0)), (Some(12_345), vec![1500, 4000]));
     let was = e.media(0)[0].shape;
     assert_eq!((f.media_play(0, c[0].shape), f.media_bytes(&c[0].part).unwrap()), (e.media_play(0, was), wav));
+}
+
+/// The ODP of `with_video` with its content changed, and without the parts that `gone` says.
+fn changed(change: &dyn Fn(String) -> String, gone: &dyn Fn(&str) -> bool) -> Vec<u8> {
+    let mut z = zip::ZipArchive::new(Cursor::new(from_pptx(&with_video()).unwrap().bytes)).unwrap();
+    let mut w = zip::ZipWriter::new(Cursor::new(vec![]));
+    for k in 0..z.len() {
+        let mut f = z.by_index(k).unwrap();
+        let n = f.name().unwrap().to_string();
+        let mut b = vec![];
+        f.read_to_end(&mut b).unwrap();
+        if n == "content.xml" {
+            b = change(String::from_utf8(b).unwrap()).into_bytes();
+        }
+        if !gone(&n) {
+            w.start_file(n, zip::write::SimpleFileOptions::default()).unwrap();
+            w.write_all(&b).unwrap();
+        }
+    }
+    w.finish().unwrap().into_inner()
+}
+fn without_image(mut s: String) -> String {
+    let from = s.find("<draw:image").unwrap();
+    let tag = from + s[from..].find('>').unwrap() + 1;
+    let to = if s[..tag].ends_with("/>") { tag } else { tag + s[tag..].find("</draw:image>").unwrap() + 13 };
+    s.replace_range(from..to, "");
+    assert!(s.contains("<draw:plugin"));
+    s
+}
+/// A clip that comes without its picture is seen as a card, plays, and is there when it is saved again.
+#[test]
+fn a_clip_without_its_picture_has_a_card() {
+    let none: &dyn Fn(&str) -> bool = &|_| false;
+    let picture: &dyn Fn(&str) -> bool = &|n| n.ends_with(".png");
+    for (what, odp) in [("no image", changed(&without_image, none)), ("its file is not there", changed(&|s| s, picture))] {
+        let back = to_pptx(&odp).unwrap();
+        assert!(back.warnings.is_empty(), "{what}: {:?}", back.warnings);
+        let mut e = Editor::new(back.bytes.clone()).unwrap();
+        let c = e.media(0);
+        assert!(c.len() == 1 && c[0].video, "{what}: {c:?}");
+        assert!(c[0].bbox.iter().zip([100., 100., 200., 100.]).all(|(a, b)| (a - b).abs() < 0.5), "{what}: {:?}", c[0].bbox);
+        assert_eq!(e.media_bytes(&c[0].part).unwrap(), VIDEO);
+        // It is drawn: something dark in its corner.
+        let page = e.draw(0, &mut render::Fonts::default()).unwrap().0;
+        assert!(page.commands.iter().any(|c| matches!(c, render::Command::Image { .. } | render::Command::Figure(_))), "{what}");
+        let again = from_pptx(&back.bytes).unwrap().bytes;
+        let mut e = Editor::new(to_pptx(&again).unwrap().bytes).unwrap();
+        let c = e.media(0);
+        assert_eq!((c.len(), e.media_bytes(&c[0].part).unwrap()), (1, VIDEO.to_vec()), "{what}");
+    }
+}
+/// One that is not in the file keeps its place, and it is told that it does not come.
+#[test]
+fn a_clip_out_of_the_file_is_told() {
+    let out = |s: String| {
+        let from = s.find("<draw:plugin").unwrap();
+        let h = from + s[from..].find("xlink:href=\"").unwrap() + 12;
+        let to = h + s[h..].find('"').unwrap();
+        format!("{}file:///films/a.mp4{}", &s[..h], &s[to..])
+    };
+    for odp in [changed(&|s| without_image(out(s)), &|_| false), changed(&out, &|_| false)] {
+        let back = to_pptx(&odp).unwrap();
+        assert!(back.warnings.iter().any(|w| w.contains("enlazados fuera")), "{:?}", back.warnings);
+        let x = super::super::drawing_tests::part(&back.bytes, "ppt/slides/slide1.xml");
+        assert!(x.contains("<p:pic>") && !x.contains("videoFile"), "{x}");
+    }
+}
+#[test]
+fn cards_are_of_a_few_sizes() {
+    let sizes: std::collections::HashSet<String> = (1..3000).step_by(59).flat_map(|h| [card(h, 1000, true).0, card(1000, h, true).0]).collect();
+    assert!(sizes.len() <= 60, "{}", sizes.len());
+    assert!(card(0, 0, false).1().is_some() && card(i64::MIN, i64::MAX, true).1().is_some());
 }

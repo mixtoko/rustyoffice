@@ -489,7 +489,9 @@ impl App {
             self.slides().filter(|v| inside(v.position.panel, x, y))?;
             self.press_master(x, y);
             self.menu_pos = (x, y);
-            self.object_op(OpO::Deck(super::deck::DeckCmd::MasterMenu));
+            // At the pointer, and not at the button that has the same menu.
+            let v = self.master_choices();
+            self.open_menu(x, y, v);
             return Some(());
         }
         let v = self.slides()?;

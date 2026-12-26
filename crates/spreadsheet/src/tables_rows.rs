@@ -147,10 +147,12 @@ impl Editor {
             drop(h);
             return self.write(l, i, v);
         };
-        let v: Vec<_> = cells.map(|(f, c)| {
+        let mut v = vec![];
+        for (f, c) in cells {
+            crate::apart::go_on_at(f)?;
             let look = Some(style).filter(|_| l.styles.format(h.style(f, c)).is_general() && h.cell(f, c).is_none_or(|y| y.style == 0));
-            (f, c, Some(Self::formula_at(l, i, f, c, &shift(&x, f as i64 - at.0 as i64, c as i64 - at.1 as i64))), look)
-        }).collect();
+            v.push((f, c, Some(Self::formula_at(l, i, f, c, &shift(&x, f as i64 - at.0 as i64, c as i64 - at.1 as i64))), look));
+        }
         drop(h);
         let Some(focus) = crate::edit::bbox(v.iter().map(|x| (x.0, x.1))) else { return Ok(()) };
         self.change(l, i, v, focus)

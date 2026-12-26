@@ -64,8 +64,8 @@ pub(in crate::ui) fn deck(c: DeckCmd) -> Action {
     obj(OpO::Deck(c))
 }
 /// The end of the New Slide menu.
-pub(super) fn slide_menu() -> [bar::Choice; 5] {
-    [rule(), op("Importar diapositivas…", "", deck(DeckCmd::Import)), op("Álbum de fotos…", "", deck(DeckCmd::Album)), op("Diapositiva resumen", "", deck(DeckCmd::Summary)), op("Expandir la diapositiva", "", deck(DeckCmd::Expand))]
+pub(super) fn slide_menu() -> [bar::Choice; 6] {
+    [rule(), op("Duplicar diapositiva", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Importar diapositivas…", "", deck(DeckCmd::Import)), op("Álbum de fotos…", "", deck(DeckCmd::Album)), op("Diapositiva resumen", "", deck(DeckCmd::Summary)), op("Expandir la diapositiva", "", deck(DeckCmd::Expand))]
 }
 /// What a file that was asked for is for.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -237,19 +237,23 @@ impl App {
                 });
             }
             DeckCmd::MasterMenu => {
-                let class = self.slides().and_then(|v| Some(v.editor.as_ref()?.masters().get(v.current.checked_sub(MASTER)?)?.class));
-                let is_master = class == Some(MasterKind::Master);
-                let v = vec![
-                    op("Patrón nuevo", "", deck(DeckCmd::NewMaster)),
-                    op(if is_master { "Duplicar este patrón" } else { "Duplicar este diseño" }, "", deck(DeckCmd::CopyMaster)),
-                    op("Cambiar el nombre…", "", deck(DeckCmd::RenameMaster)),
-                    op(if is_master { "Eliminar este patrón" } else { "Eliminar este diseño" }, "", deck(DeckCmd::DeleteMaster)),
-                ];
+                let v = self.master_choices();
                 self.menu_op(Op::Extra(OpX::Obj(OpO::Deck(c))), v);
             }
             DeckCmd::NewMaster | DeckCmd::CopyMaster | DeckCmd::DeleteMaster | DeckCmd::RenameMaster => self.master_cmd(c),
         }
         None
+    }
+    /// What the menu of the masters has for the one in view.
+    pub(super) fn master_choices(&mut self) -> Vec<bar::Choice> {
+        let class = self.slides().and_then(|v| Some(v.editor.as_ref()?.masters().get(v.current.checked_sub(MASTER)?)?.class));
+        let is_master = class == Some(MasterKind::Master);
+        vec![
+            op("Patrón nuevo", "", deck(DeckCmd::NewMaster)),
+            op(if is_master { "Duplicar este patrón" } else { "Duplicar este diseño" }, "", deck(DeckCmd::CopyMaster)),
+            op("Cambiar el nombre…", "", deck(DeckCmd::RenameMaster)),
+            op(if is_master { "Eliminar este patrón" } else { "Eliminar este diseño" }, "", deck(DeckCmd::DeleteMaster)),
+        ]
     }
     fn master_cmd(&mut self, c: DeckCmd) {
         if !self.slides().is_some_and(|v| v.in_master()) {
