@@ -1387,7 +1387,7 @@ fn sections() -> Option<Vec<u8>> {
     e.write((s, s), "uno\ndos\ntres\ncuatro\ncinco", &[]).ok()?;
     let ids = std::iter::successors(Some(e.start().p), |p| e.neighbor(*p, 1)).take(5).collect::<Vec<_>>();
     let at = |k: usize| TextPos { p: ids[k.min(ids.len() - 1)], i: 0 };
-    let named = |name: &str, hidden, protected| NamedSection { name: name.into(), hidden, protected, key: None, look: None };
+    let named = |name: &str, hidden, protected| NamedSection { name: name.into(), hidden, protected, ..Default::default() };
     e.insert_note((at(0), at(0)), false).ok()?;
     e.insert_note((at(1), at(1)), false).ok()?;
     e.set_note_numbering((at(0), at(0)), false, &NoteNumbering { restart: NoteRestart::Page, ..Default::default() }).ok()?;

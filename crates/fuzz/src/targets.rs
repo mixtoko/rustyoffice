@@ -962,6 +962,7 @@ impl Runner {
             if let Ok(mut e) = document::edit::Editor::new(b.to_vec()) {
                 // Shown, each one can be taken away, and what is left is still read.
                 let at = (e.start(), e.start());
+                let _ = e.work_out_sections(at);
                 for s in e.named_sections().into_iter().take(20) {
                     let _ = e.change_named_section(at, &s.name, &document::NamedSection { hidden: false, protected: false, ..s.clone() });
                     let _ = e.remove_named_section(at, &s.name);

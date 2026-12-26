@@ -74,8 +74,11 @@ impl App {
     /// A new section around the chosen paragraphs, or another way for the one with that name.
     pub(super) fn put_section(&mut self, before: Option<String>, s: &NamedSection) {
         match before {
-            Some(n) => self.edit_word(|e, sel| e.change_named_section(sel, &n, s)),
-            None => self.edit_word(|e, sel| e.insert_named_section(sel, s)),
+            Some(n) => self.edit_word(|e, sel| e.as_one(|e| e.change_named_section(sel, &n, s).and_then(|x| e.work_out_sections(x)))),
+            None => self.edit_word(|e, sel| e.as_one(|e| e.insert_named_section(sel, s).and_then(|x| e.work_out_sections(x)))),
         };
+        if std::mem::take(&mut self.comparing.bring) {
+            self.ask_section_file(&s.name);
+        }
     }
 }

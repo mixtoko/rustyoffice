@@ -2,6 +2,7 @@
 //! documents inserted, and every shape there is.
 use super::dialog::{length, Dialog, Listing, Target, Value};
 use super::*;
+use super::section_file;
 use crate::ui::impress::SHAPE_LIBRARY as LIBRARY;
 use document::compare::Task;
 use document::{NamedSection, NoteLine, NotePlace, NoteRestart};
@@ -105,7 +106,7 @@ impl App {
                     return None;
                 }
                 let line = |s: &NamedSection| {
-                    let state: Vec<&str> = [(s.hidden, "oculta"), (s.protected, "protegida")].into_iter().filter(|x| x.0).map(|x| crate::lang::tr(x.1)).collect();
+                    let state: Vec<&str> = [(s.hidden, "oculta"), (s.protected, "protegida"), (s.condition.is_some(), "con condición"), (s.link.is_some(), "vinculada")].into_iter().filter(|x| x.0).map(|x| crate::lang::tr(x.1)).collect();
                     if state.is_empty() { s.name.clone() } else { format!("{} ({})", s.name, state.join(", ")) }
                 };
                 let items = std::iter::once((0, crate::lang::tr("Sección nueva…").to_string())).chain(v.iter().enumerate().map(|(i, s)| (i as u32 + 1, line(s)))).collect();
@@ -128,6 +129,9 @@ impl App {
             ..Default::default()
         });
         let mut fields = vec![("Nombre", Value::Text(TextField::new(&s.name))), ("Protegida", Value::Check(s.protected)), ("Oculta", Value::Check(s.hidden)), ("Con contraseña", Value::Check(s.key.is_some()))];
+        fields.push(("Ocultarla si se cumple", Value::Text(TextField::new(section_file::shown_condition(&s)))));
+        fields.push(("Archivo vinculado", Value::Text(TextField::new(&section_file::shown(&s)))));
+        fields.push(("Traer ahora lo que tiene el archivo", Value::Check(false)));
         if before.is_some() {
             fields.push(("Quitar la sección", Value::Check(false)));
         }
@@ -226,7 +230,12 @@ impl App {
                 let old = before.as_ref().and_then(|b| b.key.clone()).filter(|_| with_key);
                 let protected = d.is_checked(1) || with_key && old.is_none();
                 let key = old.filter(|_| protected);
-                let s = NamedSection { name: d.text(0), protected, hidden: d.is_checked(2), key, look: before.as_ref().and_then(|b| b.look.clone()) };
+                let was = before.clone().unwrap_or_default();
+                let (condition, link) = section_file::typed(&d.text(4), &d.text(5), &was)?;
+                // Hidden or shown by hand, it no longer depends on the condition it had.
+                let condition = condition.filter(|c| d.is_checked(2) == was.hidden || was.condition.as_ref() != Some(c));
+                self.comparing.bring = link.is_some() && (d.is_checked(6) || link != was.link);
+                let s = NamedSection { name: d.text(0).trim().to_string(), protected, hidden: d.is_checked(2), key, look: was.look, condition, link };
                 if s.name.trim().is_empty() {
                     return Err(crate::lang::tr("Escribe un nombre").into());
                 }
@@ -237,7 +246,7 @@ impl App {
                 }
                 let before = before.as_ref().map(|b| b.name.clone());
                 match before {
-                    Some(n) if d.is_checked(4) => self.edit_word(|e, sel| e.remove_named_section(sel, &n)),
+                    Some(n) if d.is_checked(7) => self.edit_word(|e, sel| e.remove_named_section(sel, &n)),
                     before if with_key && s.protected && s.key.is_none() => self.ask_new_section_key(before, s),
                     before => self.put_section(before, &s),
                 }

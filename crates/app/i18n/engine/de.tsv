@@ -865,7 +865,6 @@ ya hay una sección con ese nombre	es gibt bereits einen Bereich mit diesem Name
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	ein Abschnittsumbruch passt nicht in einen benannten Bereich: setzen Sie ihn davor oder danach
 lo que hay en las secciones ocultas no se guarda	der Inhalt ausgeblendeter Bereiche wird nicht gespeichert
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Mit einer anderen Datei verknüpfte Bereiche werden mit ihrem Inhalt gespeichert, ohne die Verknüpfung.
-Las secciones que se ocultan con una condición se quedan como están ahora.	Bereiche, die durch eine Bedingung ausgeblendet werden, bleiben, wie sie jetzt sind.
 Las notas que se numeran por capítulo se cuentan por sección.	Kapitelweise nummerierte Fußnoten werden abschnittsweise gezählt.
 no es un estilo de Fontwork	das ist kein Fontwork-Stil
 esta forma no tiene texto	diese Form hat keinen Text
@@ -1417,6 +1416,7 @@ los comentarios de esta diapositiva no admiten respuestas	die Kommentare dieser 
 ese comentario no se puede resolver	dieser Kommentar kann nicht als erledigt markiert werden
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	dieser Kommentar gehört zu einem Objekt oder Text der Folie: er kann nicht verschoben werden
 alguna imagen recortada que rellena una forma se ve entera	ein zugeschnittenes Bild, das eine Form füllt, ist ganz zu sehen
+esa sección pasa de una página a otra distinta: no se puede cambiar entera	dieser Abschnitt reicht über verschiedene Seiteneinstellungen: Er kann nicht als Ganzes geändert werden
 de esto no se puede sacar un estilo	hieraus lässt sich keine Vorlage erstellen
 ese estilo ya no está	diese Vorlage gibt es nicht mehr
 ese nombre no vale para un estilo	dieser Name ist für eine Vorlage nicht zulässig

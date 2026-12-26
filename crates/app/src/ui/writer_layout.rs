@@ -28,6 +28,7 @@ mod table_size;
 mod cell_ui;
 mod named_ui;
 mod screen_ui;
+mod section_file;
 mod section_key;
 mod sections_ui;
 mod frame_ui;

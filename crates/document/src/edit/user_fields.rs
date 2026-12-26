@@ -70,7 +70,7 @@ impl Editor {
             if value.is_some() {
                 e.show_named(sel, what, &name)?;
             }
-            Ok(sel)
+            if what == Named::Field { e.work_out_sections(sel) } else { Ok(sel) }
         })
     }
     /// A field with what is kept under a name. With a value, it is kept first.

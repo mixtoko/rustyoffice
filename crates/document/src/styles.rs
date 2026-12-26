@@ -87,6 +87,25 @@ pub fn align(v: &str) -> Align {
     }
 }
 
+/// Elements of a style that count: those of Word have a few hundreds at most, and all of them are gone over
+/// for each paragraph and each table that has it.
+const MOST: usize = 2_000;
+fn within_reason(n: &Node) -> Node {
+    fn cut(n: &mut Node, left: &mut usize) {
+        n.children.truncate(*left);
+        *left -= n.children.len();
+        n.children.iter_mut().for_each(|c| cut(c, left));
+    }
+    fn count(n: &Node) -> usize {
+        n.children.iter().map(|c| 1 + count(c)).sum()
+    }
+    let mut o = n.clone();
+    if count(n) > MOST {
+        cut(&mut o, &mut { MOST });
+    }
+    o
+}
+
 impl Styles {
     pub fn read(n: Option<&Node>, theme: Theme) -> Styles {
         let mut e = Styles {
@@ -100,8 +119,8 @@ impl Styles {
         };
         let Some(n) = n else { return e };
         let d = n.child("docDefaults");
-        e.def_r = d.and_then(|d| d.path(&["rPrDefault", "rPr"])).cloned();
-        e.def_p = d.and_then(|d| d.path(&["pPrDefault", "pPr"])).cloned();
+        e.def_r = d.and_then(|d| d.path(&["rPrDefault", "rPr"])).map(within_reason);
+        e.def_p = d.and_then(|d| d.path(&["pPrDefault", "pPr"])).map(within_reason);
         for s in n.all_items("style") {
             let Some(id) = s.attr("styleId") else { continue };
             if matches!(s.attr("default"), Some("1" | "true")) {
@@ -111,7 +130,7 @@ impl Styles {
                     _ => {}
                 }
             }
-            e.nodes.insert(id.into(), s.clone());
+            e.nodes.insert(id.into(), within_reason(s));
         }
         e
     }
