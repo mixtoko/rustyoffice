@@ -229,6 +229,10 @@ pub struct Editor {
     pub(crate) computing: bool,
     /// What is seen of the shapes with equations by who does not know them.
     pub(crate) equations: crate::equations::Made,
+    /// The same with the live pictures of cells; whether there is any, and those that have just lost their cells.
+    pub(crate) shots: crate::cameras::Made,
+    pub(crate) cameras: bool,
+    pub(crate) lost_cameras: Vec<(String, Vec<((usize, usize), String)>)>,
     /// Parts of the sheets whose cells have to be read again: the workbook does not have them as
     /// they are in the package.
     pub(crate) unknown: std::collections::BTreeSet<String>,
@@ -375,7 +379,7 @@ impl Editor {
     fn from_parts(mut package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
         package.watch_media();
-        Editor { package, drawn: 0, csv: None, from_csv: None, fresh: false, unselected: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, #[cfg(test)] one_by_one: false, pending_graph: None, done: vec![], undone: vec![], within: 0, id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, were: None, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, watching: vec![], moved: vec![], serial: 0, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), equations: Default::default(), rules_left: false, author: "".into(), untracked: false, grown: None }
+        Editor { package, drawn: 0, csv: None, from_csv: None, fresh: false, unselected: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, #[cfg(test)] one_by_one: false, pending_graph: None, done: vec![], undone: vec![], within: 0, id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, were: None, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, watching: vec![], moved: vec![], serial: 0, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), equations: Default::default(), shots: Default::default(), cameras: false, lost_cameras: vec![], rules_left: false, author: "".into(), untracked: false, grown: None }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -521,6 +525,10 @@ impl Editor {
             self.package.let_go_of_unnamed();
         }
         crate::apart::go_on()?;
+        self.cameras = l.has_cameras();
+        if self.cameras {
+            self.settle_cameras(l);
+        }
         l.share();
         let before = self.state(l);
         self.late.moved();
@@ -531,7 +539,9 @@ impl Editor {
             Some(old) if drawn == self.drawn && l.sheets.get(i).is_some_and(|h| !Arc::ptr_eq(h, old)) => self.follow_cells(l, i, old),
             _ => Ok(()),
         });
-        let done = done.and_then(|_| self.track_sheets(l)).and_then(|_| crate::apart::go_on());
+        let done = done.and_then(|_| self.track_sheets(l));
+        let done = if self.lost_cameras.is_empty() { done } else { done.and_then(|_| self.keep_last_cameras(l, (&before.workbook, &before.parts))) };
+        let done = done.and_then(|_| crate::apart::go_on());
         self.within -= 1;
         match done {
             Ok(()) => {
@@ -541,6 +551,7 @@ impl Editor {
             }
             Err(e) => {
                 self.set_state(l, before);
+                self.lost_cameras.clear();
                 self.watching = watching;
                 self.moved.truncate(moved);
                 Err(e)
@@ -2079,6 +2090,9 @@ impl Editor {
             copied: self.copied.clone(),
             charts: Default::default(),
             equations: self.equations.clone(),
+            shots: self.shots.clone(),
+            cameras: self.cameras,
+            lost_cameras: vec![],
             rules_left: self.rules_left,
             id: self.id,
             next: self.next,
@@ -2174,6 +2188,7 @@ impl Editor {
         // The parts written apart go back to what they said of it: they are looked at again the next time.
         self.unselected = self.open_on(l.active, mend)? && !apart.is_empty();
         self.refresh_charts(l)?;
+        self.refresh_cameras(l)?;
         // If the list cannot be put right, the file is as good as it was.
         let _ = ooxml::untyped::say_types(&mut self.package);
         // What has been deleted stays here, for undo, and not in the file.
