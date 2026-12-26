@@ -1370,6 +1370,13 @@ fn rpr(x: &mut Xml, tag: &str, l: &Char, mut ctx: Option<&mut Ctx>) {
     ppt_kept::put(&ppt_kept::LETTERS, &l.own, begin, &mut x.0, &mut |to| ppt_kept::over(ctx.as_deref_mut()?.click(to), true));
 }
 fn letters(x: &mut Xml, tag: &str, l: &Char, ctx: Option<&mut Ctx>) {
+    let hlink = ctx.as_ref().and_then(|c| c.theme.by_name("hlink"));
+    let link = l.link.as_ref().zip(ctx).and_then(|(l, ctx)| ctx.click(l));
+    // In ODF a link says how it looks. As links look by themselves here, it is not said: it would stay
+    // once the link is taken away.
+    let usual = link.is_some() && l.underline == Some(Under::SIMPLE) && l.color.as_ref().is_some_and(|c| !c.auto && c.alpha >= 1. && Some(c.rgb) == hlink);
+    let plain = usual.then(|| Char { color: None, underline: None, ..l.clone() });
+    let l = plain.as_ref().unwrap_or(l);
     let mut a = x.lang(l.lang);
     if let Some(t) = l.size {
         let _ = write!(a, " sz=\"{}\"", (t * 100.).round().clamp(100., 400_000.) as i64);
@@ -1395,7 +1402,6 @@ fn letters(x: &mut Xml, tag: &str, l: &Char, ctx: Option<&mut Ctx>) {
     if let Some(b) = l.base.filter(|b| *b != 0) {
         let _ = write!(a, " baseline=\"{}\"", b.clamp(-100, 100) * 1000);
     }
-    let link = l.link.as_ref().zip(ctx).and_then(|(l, ctx)| ctx.click(l));
     let under = l.underline.and_then(|u| u.kind.and(u.color));
     let glow = x.2.as_ref().filter(|_| tag == "a:rPr").cloned();
     if l.more.is_none() && glow.is_none() && l.color.is_none() && l.font.is_none() && link.is_none() && l.fill.is_none() && under.is_none() && l.outline != Some(true) && l.shadow != Some(true) && l.asian.is_none() && l.complex.is_none() {

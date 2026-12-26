@@ -90,6 +90,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyDraw: the properties panel has all the paper sizes of the Page dialog; an A1 was called Custom there. A size chosen in it is for the page in view, whose shapes stay as they are.
 - RustyDraw: Move Here, in Layers, no longer closes the dialog and drops the selection: the shapes move when it is accepted, with the rest of the changes.
 - RustyImpress: the copy of a title or of a text placeholder on the same slide keeps its letters, its bullets and its margins, which it lost with Duplicate and with paste.
+- Charts: a click on the cell that is already chosen in the data, and a number typed, replaces what it says; it was added to it. A double click is for writing in the middle.
+- RustyImpress and RustyDraw: the hyperlink dialog starts at the address, as in RustyWriter, and says so when there is a text and no address; it closed without a link.
+- RustyImpress and RustyDraw: a hyperlink taken away from the text of an ODP or an ODG leaves it neither blue nor underlined.
 - Preferences: choosing the language of the interface shows at once the units that come with it, if nobody chose others.
 - RustyWriter: a text box drawn higher than its text keeps its height when the DOCX is opened in LibreOffice, which shrank it.
 - RustyWriter: More Borders, in the list of the borders, opens the dialog in its page.
