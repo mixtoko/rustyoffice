@@ -19,6 +19,7 @@ pub(super) mod deck;
 pub(super) mod previews;
 pub(super) mod object_pane;
 pub(super) mod side_panel;
+mod object_styles;
 pub(super) mod pdf_form;
 mod shape_search;
 pub(super) mod redact;
@@ -1117,6 +1118,8 @@ impl App {
                     op("Posición, tamaño y efectos…", "F4", obj(OpO::Format(objects::PLACE))),
                     op("Recortar imagen", "", obj(OpO::Crop)),
                     op("Copiar formato", "", Action::Letters(letters::Op::Brush)),
+                    op("Estilo de objeto…", "", object_pane::object(object_pane::ObjectCmd::Style)),
+                    op("Guardar como estilo…", "", object_pane::object(object_pane::ObjectCmd::NewStyle)),
                     op("Duplicar…", "Mayús+F3", obj(OpO::DuplicateDialog)),
                     op("Acción al hacer clic…", "", obj(OpO::ClickAction)),
                     rule(),

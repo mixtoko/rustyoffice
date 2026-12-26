@@ -685,6 +685,10 @@ impl App {
                 View::Slides(v) => v.bytes_to_save()?,
                 _ => return Err("no hay nada que guardar".into()),
             };
+            let styled = match &mut p.view {
+                View::Slides(v) => v.editor.as_mut().is_some_and(|e| if e.changed_object_styles() { e.has_object_styles() } else { path != p.path && e.uses_object_styles() }),
+                _ => false,
+            };
             let ooxml = match lighter.take() {
                 Some(l) => l.of(ooxml)?,
                 None => ooxml,
@@ -699,6 +703,9 @@ impl App {
             }
             if matches!(&p.editor, Some(e) if e.cameras_behind()()) {
                 lost.push(::spreadsheet::cameras::BEHIND.into());
+            }
+            if styled && odf::kind(&b).is_none() {
+                lost.push(::presentation::edit::STYLES_UNSEEN.into());
             }
             let b = match &version {
                 Some(c) if odf::kind(&b).is_some() => odf::versions::change(&b, c)?,

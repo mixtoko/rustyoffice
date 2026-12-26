@@ -31,6 +31,10 @@ const KEPT: [(&str, &str); 17] = [
     ("fo:text-transform", "none"),
 ];
 const MARK: usize = 10;
+/// The value with which an attribute of these says nothing.
+pub(super) fn usual(k: &str) -> Option<&'static str> {
+    KEPT.iter().find(|u| u.0 == k).map(|u| u.1)
+}
 
 fn valid(k: usize, v: &str) -> bool {
     if k == MARK {

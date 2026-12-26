@@ -154,6 +154,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **The colors of the theme are on top where a color is chosen**, in the four programs, as in Microsoft Office: the ten of the document with five lighter or darker tones each. Letters,
   fills, lines, borders, shading, tables and charts painted with one keep it as a color of the theme, so they change with Colors and Fonts, and Word, Excel and PowerPoint see it that way too.
   The outline of a shape and the color of the page are chosen there as well, instead of from a short list.
+- **RustyImpress and RustyDraw: styles for shapes.** The fill, the line, the effects and the letters of a shape are saved with a name, and given to others from the properties pane or Format > Object
+  Style. Updating a style changes every shape that has it, and what a shape has of its own stays. In ODP and ODG they are the graphic styles of the file: those it brings are listed, and LibreOffice
+  has ours. A PPTX has no such thing: other programs see the look of the shapes and not the style, and saving says so.
 - **RustyWriter: what other programs leave embedded in a DOCX (web pages, RTF, text or another document) is seen** in its place, with its format. It was not there. It is saved as it
   came, and Insert > Object > Convert Content Embedded from Other Programs to Text makes it part of the document, in one step to undo. All of them
   together have a limit, also when the same one is there many times: past it they are said not to be seen, and stay as they came.
@@ -315,6 +318,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: writing in a cell seen only in part, after scrolling to the right or down, shows the rest of it and no more. The sheet jumped back to its first column or row.
 - **RustyImpress and RustyDraw check the spelling of each text in its own language**, as RustyWriter does, in the slides and in their notes. All of it was checked in one, and a slide in English was underlined whole.
 - What is marked as not to be checked is still so after saving in ODP, ODG or PPTX, and so is a language with a variant, as Valencian.
+- RustyImpress and RustyDraw: words with the automatic color in a paragraph, or in a graphic style, that has another were read from ODP and ODG with that other one. And a fixed color that LibreOffice
+  saves as one of the theme, because the style of its shape has one, is fixed.
 - RustyWriter: the old drawings of Word (VML) are seen as they are: lines, polygons, curves and the preset shapes, with their fill, their line and their arrows, also in a group, and a box
   with text has the color and the thickness of its own border. Before there was nothing, or a rectangle with a black line. They go to ODT as shapes. Handwriting in ink shows the
   picture that the document brings of it, and is kept as it was; and the canvases of Word are seen.

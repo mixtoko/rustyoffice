@@ -68,7 +68,7 @@ fn it_says_what_is_chosen() {
     let (mut b, ids) = bench(false, 2);
     assert_eq!(sections(&b), [Section::Layout, Section::Background, Section::Transition]);
     choose(&mut b, &ids[..1]);
-    assert_eq!(sections(&b), [Section::Place, Section::Fill, Section::Line, Section::Effects, Section::Letters, Section::Paragraph]);
+    assert_eq!(sections(&b), [Section::Place, Section::Fill, Section::Line, Section::Effects, Section::Letters, Section::Paragraph, Section::Style]);
     assert!(!b.app.side_is_open(Section::Effects));
     let table = b.app.with_slides(|v, _| v.editor.as_mut().unwrap().insert_table(0, 2, 2)).unwrap();
     choose(&mut b, &[table]);
@@ -273,4 +273,94 @@ fn closed_it_does_nothing() {
     b.app.side.seen = None;
     choose(&mut b, &ids);
     assert!(b.app.side.seen.is_none() && b.app.side.heads.is_empty());
+}
+/// A style with the look of a shape, put in another one, updated and removed: from the panel and the dialogs.
+#[test]
+fn styles_of_shapes() {
+    use presentation::FillLook::Solid;
+    use super::super::object_pane::{object, ObjectCmd};
+    let (mut b, ids) = bench(true, 3);
+    let paint = |b: &mut Bench, k: usize, c| b.app.with_slides(|v, _| v.editor.as_mut().unwrap().set_fill(v.current, &ids[k..k + 1], &Solid(c), 0.)).unwrap();
+    paint(&mut b, 0, 0xFF0000);
+    let words = |b: &mut Bench| -> Vec<String> {
+        open(b, Section::Style);
+        let d = b.app.side.parts.iter_mut().find(|p| p.0 == Section::Style).unwrap().1.as_mut().unwrap();
+        d.brief().into_iter().flatten().find_map(|c| if let Control::Dropdown { options, selected, .. } = c { Some([vec![options.get(selected).cloned().unwrap_or_default()], options].concat()) } else { None }).unwrap()
+    };
+    let new = |b: &mut Bench, name: &str| {
+        act(b, Section::Style, Act::Button(super::super::object_styles::NEW));
+        assert!(b.app.dialog.is_some());
+        b.app.dialog.as_mut().unwrap().set(10, name);
+        b.app.make(Action::Dialog(Act::Accept));
+        b.paint();
+    };
+    choose(&mut b, &ids[..1]);
+    open(&mut b, Section::Style);
+    let steps = undo_steps(&mut b);
+    new(&mut b, "Aviso");
+    assert!(b.app.dialog.is_none());
+    assert_eq!(undo_steps(&mut b), steps + 1);
+    assert_eq!(words(&mut b)[0], "Aviso");
+    // The name is taken.
+    new(&mut b, "Aviso");
+    assert!(b.app.dialog.is_some());
+    b.app.make(Action::Dialog(Act::Cancel));
+    choose(&mut b, &ids[1..]);
+    act(&mut b, Section::Style, Act::Choose(10, 1));
+    assert_eq!(undo_steps(&mut b), steps + 2);
+    assert_eq!([1, 2].map(|k| shape(&mut b, ids[k]).look.fill), [Solid(0xFF0000), Solid(0xFF0000)]);
+    choose(&mut b, &ids);
+    assert_eq!(words(&mut b)[0], "Aviso");
+    // Updated from one of them, they all change.
+    paint(&mut b, 0, 0x0000FF);
+    choose(&mut b, &ids[..1]);
+    act(&mut b, Section::Style, Act::Button(11));
+    assert_eq!([0, 1, 2].map(|k| shape(&mut b, ids[k]).look.fill), [Solid(0x0000FF), Solid(0x0000FF), Solid(0x0000FF)]);
+    // Without a style in one, the field of all is empty.
+    choose(&mut b, &ids[2..]);
+    act(&mut b, Section::Style, Act::Choose(10, 0));
+    choose(&mut b, &ids);
+    assert_eq!(words(&mut b)[0], "");
+    // From the menu.
+    b.app.make(object(ObjectCmd::Style));
+    assert!(b.app.dialog.is_some());
+    b.app.make(Action::Dialog(Act::Choose(10, 1)));
+    b.app.make(Action::Dialog(Act::Button(12)));
+    b.app.make(Action::Dialog(Act::Accept));
+    b.paint();
+    assert_eq!(words(&mut b).len(), 2);
+    assert_eq!(shape(&mut b, ids[1]).look.fill, Solid(0x0000FF));
+    b.app.make(Action::Undo);
+    b.paint();
+    assert_eq!(words(&mut b).len(), 3);
+    // With nothing chosen there is nothing to say.
+    choose(&mut b, &[]);
+    b.app.make(object(ObjectCmd::NewStyle));
+    assert!(b.app.dialog.is_none());
+}
+/// A PPTX has no styles of shapes: it is said. In ODP they are the ones of the file.
+#[test]
+fn saving_styles_says_who_sees_them() {
+    let d = testdir::TempDir::new("shape-styles");
+    for (name, said) in [("a.pptx", true), ("a.odp", false)] {
+        for with in [true, false] {
+            let (mut b, ids) = bench(false, 1);
+            if with {
+                choose(&mut b, &ids);
+                open(&mut b, Section::Style);
+                act(&mut b, Section::Style, Act::Button(super::super::object_styles::NEW));
+                b.app.dialog.as_mut().unwrap().set(10, "Aviso");
+                b.app.make(Action::Dialog(Act::Accept));
+            }
+            let (id, p) = (b.app.tabs[0].id, d.join(format!("{with}-{name}")));
+            b.app.save_to(id, p.clone());
+            b.wait();
+            assert_eq!(b.app.tabs[0].note.as_ref().is_some_and(|n| n.contains(crate::lang::message(presentation::edit::STYLES_UNSEEN).trim_end_matches('.'))), said && with, "{name}: {:?}", b.app.tabs[0].note);
+            let mut b = Bench::new();
+            b.app.open(p);
+            b.wait();
+            b.app.prepare_slides().unwrap();
+            assert_eq!(b.app.slides().unwrap().editor.as_ref().unwrap().object_styles().len(), with as usize, "{name}");
+        }
+    }
 }

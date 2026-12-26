@@ -6042,6 +6042,13 @@ Desde ahora, «{}» se corrige a «{}» al escribir	From now on, “{}” is cor
 Revisar también las palabras en MAYÚSCULAS	Also check words in UPPERCASE
 Revisar también las palabras con números	Also check words with numbers
 Dos tonos	Two tones
+Estilo de objeto…	Object Style…
+Estilo de objeto	Object Style
+Guardar como estilo	Save as Style
+Guardar como estilo…	Save as Style…
+Al actualizarlo toma el aspecto de la forma elegida, y cambian todas las que lo tienen.	Updating it takes the look of the chosen shape, and changes every shape that has the style.
+Guarda el relleno, la línea, los efectos y la letra de la forma elegida.	Saves the fill, line, effects and font of the chosen shape.
+elige antes un objeto	choose an object first
 preferencias::General	General
 preferencias::Aspecto	Appearance
 preferencias::Escritura	Writing

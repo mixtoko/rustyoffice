@@ -5976,6 +5976,13 @@ Desde ahora, «{}» se corrige a «{}» al escribir	Vanaf nu wordt ‘{}’ tijd
 Revisar también las palabras en MAYÚSCULAS	Ook woorden in HOOFDLETTERS controleren
 Revisar también las palabras con números	Ook woorden met cijfers controleren
 Dos tonos	Twee tinten
+Estilo de objeto…	Objectstijl…
+Estilo de objeto	Objectstijl
+Guardar como estilo	Opslaan als stijl
+Guardar como estilo…	Opslaan als stijl…
+Al actualizarlo toma el aspecto de la forma elegida, y cambian todas las que lo tienen.	Bij het bijwerken neemt de stijl het uiterlijk van de gekozen vorm over en veranderen alle vormen met die stijl.
+Guarda el relleno, la línea, los efectos y la letra de la forma elegida.	Slaat de opvulling, de lijn, de effecten en het lettertype van de gekozen vorm op.
+elige antes un objeto	kies eerst een object
 preferencias::General	Algemeen
 preferencias::Aspecto	Weergave
 preferencias::Escritura	Schrijven

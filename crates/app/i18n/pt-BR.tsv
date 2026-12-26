@@ -2156,6 +2156,7 @@ Esta forma no admite efectos	Esta forma não pode ter efeitos
 Esa parte del gráfico no se puede quitar	Essa parte do gráfico não pode ser removida
 Las series de un gráfico dinámico se quitan en su tabla	As séries de um gráfico dinâmico são removidas na tabela dele
 Este tipo de gráfico necesita todas sus series	Este tipo de gráfico precisa de todas as suas séries
+Las imágenes que son el contenido de una celda no pasan a otro libro	As imagens que são o conteúdo de uma célula não passam para outra pasta de trabalho
 Colores del tema	Cores do Tema
 Texto 1	Texto 1
 Texto 2	Texto 2
@@ -2206,6 +2207,13 @@ Guardado, pero ahora no se corrige al escribir: está desactivado en las opcione
 Desde ahora, «{}» se corrige a «{}» al escribir	A partir de agora, “{}” é corrigido para “{}” ao digitar
 Revisar también las palabras en MAYÚSCULAS	Verificar também as palavras em MAIÚSCULAS
 Revisar también las palabras con números	Verificar também as palavras com números
+Estilo de objeto…	Estilo de objeto…
+Estilo de objeto	Estilo de objeto
+Guardar como estilo	Salvar como estilo
+Guardar como estilo…	Salvar como estilo…
+Al actualizarlo toma el aspecto de la forma elegida, y cambian todas las que lo tienen.	Ao atualizá-lo, ele assume a aparência da forma escolhida e todas as que o têm mudam.
+Guarda el relleno, la línea, los efectos y la letra de la forma elegida.	Salva o preenchimento, a linha, os efeitos e a fonte da forma escolhida.
+elige antes un objeto	escolha antes um objeto
 preferencias::General	Geral
 preferencias::Aspecto	Aparência
 preferencias::Escritura	Escrita
