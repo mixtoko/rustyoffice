@@ -10,6 +10,8 @@ use std::sync::Arc;
 pub const MAX_SAID: usize = 1_000;
 /// Those of a sheet that are read.
 const MAX_READ: usize = 100_000;
+/// Letters of the name of somebody, as many as Excel lets.
+const MAX_NAME: usize = 255;
 /// Letters of each one next to its cell.
 const MAX_SHOWN: usize = 4_000;
 
@@ -112,7 +114,8 @@ pub fn people(q: &mut Package) -> People {
     n.all_items("person").filter_map(|x| {
         let mut name = x.attr("displayName")?.to_string();
         crate::unescape(&mut name);
-        Some((x.attr("id")?.to_string(), name))
+        // It is said with each remark: a long one, many times, would fill the memory.
+        Some((x.attr("id")?.to_string(), name.chars().take(MAX_NAME).collect()))
     }).collect()
 }
 

@@ -79,6 +79,23 @@ fn answer_change_resolve_and_delete() {
     r.add_comment(0, "Eva", "First", (0., 0.)).unwrap();
     assert!(again(&mut r).comments(0)[0].newer);
 }
+/// Saving does not change what is being edited: the second time it is all there too.
+#[test]
+fn saved_twice() {
+    let mut e = Editor::new(deck(&format!("{CM}{TIED}"))).unwrap();
+    e.reply_comment(0, 0, "Luis", "One more").unwrap();
+    again(&mut e);
+    e.delete_comment(0, 1).unwrap();
+    e.edit_comment(0, 1, "Another thing").unwrap();
+    again(&mut e);
+    e.delete_comment(0, 0).unwrap();
+    let mut r = again(&mut e);
+    assert_eq!(say(&mut r, 0), ["ok Ana: Of a shape"]);
+    e.undo(false);
+    let mut r = again(&mut e);
+    assert_eq!(say(&mut r, 0), ["Ana: Change it", "> Luis: Another thing", "ok Ana: Of a shape"]);
+    assert!(part(&mut r, PART).contains("{D1111111-1111-1111-1111-111111111111}"));
+}
 #[test]
 fn copies_of_a_slide() {
     let mut e = Editor::new(deck(&format!("{CM}{TIED}"))).unwrap();
