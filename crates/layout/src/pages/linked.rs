@@ -215,7 +215,8 @@ impl<'a> Engine<'a> {
     fn flow(&mut self, b: &[Block], boxes: Vec<(u32, f32, f32)>, area: bool) -> HashMap<u32, Vec<Piece>> {
         self.depth += 1;
         let cell = std::mem::take(&mut self.in_cell);
-        let body = std::mem::take(&mut self.in_body);
+        let body = self.in_body;
+        self.in_body &= !area;
         let grown = std::mem::take(&mut self.in_grown);
         let grid = std::mem::take(&mut self.grid);
         let mut f = Flow { out: vec![vec![]; boxes.len()], boxes, at: 0, used: 0. };

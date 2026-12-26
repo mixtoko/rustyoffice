@@ -114,7 +114,7 @@ impl Float {
             if let Some(s) = sides.iter().find(|s| Some(s.0) == said(k)) {
                 let _ = write!(o, "\\tpos{axis}{}", s.1);
             } else {
-                let v = said(k + 1).and_then(|v| v.parse::<i32>().ok()).unwrap_or(0) + if axis == 'x' { (margin * 20.).round() as i32 } else { 0 };
+                let v = said(k + 1).and_then(|v| v.parse::<i32>().ok()).unwrap_or(0).saturating_add(if axis == 'x' { (margin * 20.).round() as i32 } else { 0 });
                 if v < 0 {
                     // For Word; some only read the other one.
                     let _ = write!(o, "\\tpos{axis}{v}\\tposneg{axis}{v}");
