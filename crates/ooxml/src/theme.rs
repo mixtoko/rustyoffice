@@ -1,6 +1,7 @@
 //! Theme colours and DrawingML colours.
 use crate::xml::Node;
 
+pub mod next;
 pub mod picked;
 
 /// 0xRRGGBB

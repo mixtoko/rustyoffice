@@ -655,7 +655,7 @@ const PICTURE_WRITER: &[Set] = &[
 ];
 const SHAPE_WRITER: &[Set] = &[
     set("Insertar formas", ic::SHAPES, 4, &[Big(ic::SHAPES, "Formas", wl(Am::ShapesMenu)), Big(ic::TEXT_BOX, "", wl(Am::Draw(0)))]),
-    set("Estilos de forma", ic::AREA, 6, &[Big(ic::AREA, "Relleno", wl(Am::Fill)), Big(ic::PENCIL, "Contorno", wl(Am::Border)), Big(ic::EFFECTS, "Efectos…", wl(Am::Effects)), Big(ic::TEXT_IN, "Texto de la forma…", wl(Am::ShapeText))]),
+    set("Estilos de forma", ic::AREA, 6, &[Big(ic::AREA, "Relleno", wl(Am::Fill)), Big(ic::PENCIL, "Contorno", wl(Am::Border)), Big(ic::EFFECTS, "Efectos…", wl(Am::Effects)), Big(ic::TEXT_IN, "Texto de la forma…", wl(Am::ShapeText)), Small(ic::AREA, "Forma predeterminada", usual::ORDER)]),
     SAID_WRITER,
     PLACED_WRITER,
     set("Tamaño", ic::SIZE, 3, &[Big(ic::SIZE, "Tamaño…", wl(Am::Size))]),
@@ -828,7 +828,7 @@ const PICTURE_CALC: &[Set] = &[
     PLACED_CALC,
     EVERYTHING,
 ];
-const SHAPE_CALC: &[Set] = &[set("Forma", ic::SHAPES, 6, &[Big(ic::AREA, "Editar la forma…", dt(Dt::EditShape)), Big(ic::SHAPES, "Formas", dt(Dt::Menu(Group::Shapes)))]), SAID_CALC, PLACED_CALC, EVERYTHING];
+const SHAPE_CALC: &[Set] = &[set("Forma", ic::SHAPES, 6, &[Big(ic::AREA, "Editar la forma…", dt(Dt::EditShape)), Big(ic::SHAPES, "Formas", dt(Dt::Menu(Group::Shapes))), Small(ic::AREA, "Forma predeterminada", usual::ORDER)]), SAID_CALC, PLACED_CALC, EVERYTHING];
 const CHART_CALC: &[Set] = &[CHART_LAYOUT, CHART_PART, CHART_LOOKS, CHART_PALETTES, CHART_STYLE, CHART_DATA, SAID_CALC, PLACED_CALC, EVERYTHING];
 const SLICER_TAB: &[Set] = &[set("Segmentación", ic::SLICER, 6, &[Big(ic::SLICER, "Configurar la segmentación", dt(Dt::SlicerSettings))]), PLACED_CALC, EVERYTHING];
 const DIAGRAM_CALC: &[Set] = &[EDIT_DIAGRAM, SAID_CALC, PLACED_CALC, EVERYTHING];
@@ -949,7 +949,7 @@ const SHAPE_SLIDES: &[Set] = &[
         ic::AREA,
         6,
         dr(DrawCmd::AreaDialog),
-        &[Big(ic::AREA, "Relleno", Action::MenuColor(true)), Big(ic::PENCIL, "Contorno", im(Im::OutlineMenu)), Small(ic::BACKGROUND, "Área…", dr(DrawCmd::AreaDialog)), Small(ic::DASHES, "Línea…", dr(DrawCmd::LineDialog)), Small(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction))],
+        &[Big(ic::AREA, "Relleno", Action::MenuColor(true)), Big(ic::PENCIL, "Contorno", im(Im::OutlineMenu)), Small(ic::BACKGROUND, "Área…", dr(DrawCmd::AreaDialog)), Small(ic::DASHES, "Línea…", dr(DrawCmd::LineDialog)), Small(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction)), Small(ic::AREA, "Forma predeterminada", usual::ORDER)],
     ),
     PLACED_SLIDES,
     EVERYTHING,

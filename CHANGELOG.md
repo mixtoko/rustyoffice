@@ -178,6 +178,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   axis, the legend, a title, the data labels, a trendline or the background. It is outlined; the arrows go from one to another, Delete takes it away (a series too, with its
   cells as they were, and what cannot go says why), the right button says
   what can be done with it, and a double click opens the chart at the page where it is changed. The list of its parts is in the ribbon.
+- **A shape, a line or a text box can be the default for the next ones of the document**, with its fill, its line and its letters: Set as Default Shape in its menu and in the ribbon, in the four applications. It is kept where Office keeps it, and in OpenDocument the fill and the line of the shapes, where LibreOffice does.
 - **RustyWriter: find and replace goes from one paragraph to the next**: `^p`, `^l` and `^t` as in Word, and with regular expressions `\n`, `$` and `^$` as in LibreOffice. It
   takes out the empty paragraphs and joins the lines pasted from a PDF. The first paragraph gives its format, and with the changes tracked each end is one of them.
 - **RustyImpress: the part of a video or a sound that plays is chosen in its options** (Audio or Video Playback…): from when to when, and how long it takes to come and to go. It is saved in PPTX as

@@ -5961,6 +5961,11 @@ Diseños	Layouts
 Para poner un enlace, elige un sitio de la diapositiva	Um einen Link einzufügen, wähle eine Stelle auf der Folie
 Desde la esquina inferior izquierda	Aus der linken unteren Ecke
 Las imágenes que son el contenido de una celda no pasan a otro libro	Bilder, die der Inhalt einer Zelle sind, gelangen nicht in eine andere Arbeitsmappe
+Forma predeterminada	Standardform
+Usar como forma predeterminada	Als Standardform festlegen
+Las próximas formas de este documento serán como esta	Die nächsten Formen dieses Dokuments sehen wie diese aus
+Las próximas líneas de este documento serán como esta	Die nächsten Linien dieses Dokuments sehen wie diese aus
+Los próximos cuadros de texto de este documento serán como este	Die nächsten Textfelder dieses Dokuments sehen wie dieses aus
 Efectos…	Effekte…
 Esta forma no admite efectos	Diese Form kann keine Effekte haben
 Esa parte del gráfico no se puede quitar	Dieser Teil des Diagramms kann nicht entfernt werden
@@ -5968,9 +5973,6 @@ Las series de un gráfico dinámico se quitan en su tabla	Die Reihen eines Pivot
 Este tipo de gráfico necesita todas sus series	Dieser Diagrammtyp braucht alle seine Reihen
 Desde la esquina inferior izquierda	Aus der linken unteren Ecke
 Las imágenes que son el contenido de una celda no pasan a otro libro	Bilder, die der Inhalt einer Zelle sind, gelangen nicht in eine andere Arbeitsmappe
-Aún no se ha cambiado nada en este documento	In diesem Dokument wurde noch nichts geändert
-Escribir encima de lo que hay	Vorhandenen Text überschreiben
-Ir al último cambio	Zur letzten Änderung
 Un título del documento	Eine Überschrift im Dokument
 Un marcador	Eine Textmarke
 El documento no tiene títulos	Das Dokument hat keine Überschriften

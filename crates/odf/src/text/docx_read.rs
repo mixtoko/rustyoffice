@@ -280,6 +280,7 @@ impl L<'_, '_> {
         if let Some(t) = self.theme_path.clone().and_then(|p| self.xml(&p)) {
             if let Some(n) = super::formulas::node(&t) {
                 self.doc.theme = Some(ooxml::theme::Theme::read(&n).colors);
+                self.doc.new_shapes = crate::slides::NewShapes::from_theme(&n);
             }
             let f = |k: &str| t.find(k).and_then(|x| x.child("a:latin")).and_then(|x| x.attr("typeface")).map(String::from);
             self.theme_fonts = (f("a:majorFont"), f("a:minorFont"));

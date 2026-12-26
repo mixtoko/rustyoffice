@@ -1,5 +1,6 @@
 //! Editing of a presentation on top of its original XML: each slide is a tree changed in
 //! place; saving rewrites only the parts touched and copies the rest.
+use ooxml::theme::next::Kind;
 use crate::text_edit::{self, with_body};
 pub use crate::text::number_sample;
 pub use crate::text_edit::{number_kind, whole, NewParagraph, ParaFormat, TextFormat, BodyPos, MAX_STOPS, NUMBERS, SIGNS};
@@ -54,6 +55,7 @@ pub use outline::{OutlineSlide, MAX_LEVEL as MAX_OUTLINE_LEVEL};
 mod footer;
 mod stroke;
 mod curves;
+mod usual;
 mod designs;
 mod holders;
 pub use holders::Holder;
@@ -1616,10 +1618,10 @@ impl Editor {
     pub fn insert_text_box(&mut self, i: usize, c: [f32; 4]) -> R<u32> {
         let lang = crate::text_language();
         let xf = xfrm_xml(c);
-        self.put(i, |p, a, _, n| {
+        self.put_usual(i, Kind::Text, |e| e.put(i, |p, a, _, n| {
             let called = ooxml::word("Cuadro de texto");
             format!("<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"{called} {n}\"/><{p}:cNvSpPr txBox=\"1\"/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{}<{a}:prstGeom prst=\"rect\"><{a}:avLst/></{a}:prstGeom><{a}:noFill/></{p}:spPr><{p}:txBody><{a}:bodyPr wrap=\"square\" rtlCol=\"0\"><{a}:spAutoFit/></{a}:bodyPr><{a}:lstStyle/><{a}:p><{a}:endParaRPr lang=\"{lang}\" dirty=\"0\"/></{a}:p></{p}:txBody></{p}:sp>", xf.replace("<a:", &format!("<{a}:")).replace("</a:", &format!("</{a}:")))
-        })
+        }))
     }
     /// `k` is the position in `SHAPES`.
     pub fn insert_shape(&mut self, i: usize, k: usize, c: [f32; 4]) -> R<u32> {
@@ -1629,7 +1631,7 @@ impl Editor {
         let line = matches!(geo, "line" | "straightConnector1");
         let c = if line { [c[0], c[1] + c[3] / 2., c[2], 0.] } else { c };
         let xf = xfrm_xml(c);
-        self.put(i, |p, a, _, n| {
+        self.put_usual(i, if line { Kind::Line } else { Kind::Shape }, |e| e.put(i, |p, a, _, n| {
             let xf = xf.replace("<a:", &format!("<{a}:")).replace("</a:", &format!("</{a}:"));
             let style = |ln: u32, fill: u32, letter: &str| format!("<{p}:style><{a}:lnRef idx=\"{ln}\"><{a}:schemeClr val=\"accent1\">{}</{a}:schemeClr></{a}:lnRef><{a}:fillRef idx=\"{fill}\"><{a}:schemeClr val=\"accent1\"/></{a}:fillRef><{a}:effectRef idx=\"0\"><{a}:schemeClr val=\"accent1\"/></{a}:effectRef><{a}:fontRef idx=\"minor\"><{a}:schemeClr val=\"{letter}\"/></{a}:fontRef></{p}:style>", if ln == 2 { format!("<{a}:shade val=\"50000\"/>") } else { String::new() });
             if line {
@@ -1638,7 +1640,7 @@ impl Editor {
             } else {
                 format!("<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{p}:cNvSpPr/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{xf}<{a}:prstGeom prst=\"{geo}\"><{a}:avLst/></{a}:prstGeom></{p}:spPr>{}<{p}:txBody><{a}:bodyPr rtlCol=\"0\" anchor=\"ctr\"/><{a}:lstStyle/><{a}:p><{a}:pPr algn=\"ctr\"/><{a}:endParaRPr lang=\"{lang}\" dirty=\"0\"/></{a}:p></{p}:txBody></{p}:sp>", style(2, 1, "lt1"))
             }
-        })
+        }))
     }
     /// Centred image, no larger than two thirds of the slide.
     pub fn insert_image(&mut self, i: usize, b: Vec<u8>, ext: &str, w: u32, h: u32) -> R<u32> {

@@ -35,7 +35,7 @@ impl Bench {
         assert!(self.app.picker.open.is_none());
         c
     }
-    fn part(&mut self, name: &str) -> String {
+    pub(in crate::ui) fn part(&mut self, name: &str) -> String {
         let b = self.app.tabs[self.app.current].bytes().unwrap();
         ooxml::Package::from_bytes(b).unwrap().part(name).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default()
     }

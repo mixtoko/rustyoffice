@@ -611,13 +611,13 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
     let mut named = [false; AUTO_LAYOUTS.len()];
     p.slides.iter().filter(|_| !drawing).filter_map(auto_layout).for_each(|k| named[k] = true);
     let auto_layouts: String = (0..named.len()).filter(|k| named[*k]).map(|k| auto_layout_def(k, p.width, p.height)).collect();
+    let painted = as_elements(format!("<style:graphic-properties{} fo:padding-top=\"0.127cm\" fo:padding-bottom=\"0.127cm\" fo:padding-left=\"0.254cm\" fo:padding-right=\"0.254cm\"/>", super::new_shapes::to_odf(p.new_shapes)));
     let pm0 = if drawing { String::new() } else { format!("<style:page-layout style:name=\"PM0\"><style:page-layout-properties fo:margin-top=\"0cm\" fo:margin-bottom=\"0cm\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"portrait\"/></style:page-layout>", cm(nw), cm(nh)) };
     format!(
         "{HEADER}<office:document-styles {NS}><office:font-face-decls>{fonts}</office:font-face-decls><office:styles>{objects}\
 {auto_layouts}<style:default-style style:family=\"graphic\"><style:graphic-properties svg:stroke-color=\"#3465a4\" draw:fill-color=\"#729fcf\" fo:wrap-option=\"wrap\"/><style:paragraph-properties style:writing-mode=\"lr-tb\"/><style:text-properties fo:font-size=\"18pt\" style:letter-kerning=\"true\"{lang}/></style:default-style>\
-<style:style style:name=\"standard\" style:family=\"graphic\"><style:graphic-properties{} fo:padding-top=\"0.127cm\" fo:padding-bottom=\"0.127cm\" fo:padding-left=\"0.254cm\" fo:padding-right=\"0.254cm\"/>{standard}</style:style>\
+<style:style style:name=\"standard\" style:family=\"graphic\">{painted}{standard}</style:style>\
 {common}</office:styles><office:automatic-styles>{pm0}{layouts}{}</office:automatic-styles><office:master-styles>{}{handouts}{master_pages}</office:master-styles></office:document-styles>",
-        super::new_shapes::to_odf(p.new_shapes),
         ctx.auto.xml(),
         super::extras::layer_set_xml(&p.layers)
     )

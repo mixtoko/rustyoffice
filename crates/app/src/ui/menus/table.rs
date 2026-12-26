@@ -16,7 +16,7 @@ use crate::ui::impress::{CurveCmd, DeckCmd, DrawCmd, Op as Im, OpD, OpO, OpP, Op
 use crate::ui::keys::Do;
 use crate::ui::letters::Op as Le;
 use crate::ui::lists::Op as Li;
-use crate::ui::shared::{aloud::AloudOp, files::Op as Fi, forms::Op as Fo, reading::ReadOp, zoom::Op as Zo, Cmd};
+use crate::ui::shared::{aloud::AloudOp, files::Op as Fi, forms::Op as Fo, reading::ReadOp, usual, zoom::Op as Zo, Cmd};
 use crate::ui::spelling::Oo;
 use crate::ui::tools::Hr;
 use crate::ui::windows::Win;
@@ -498,7 +498,7 @@ const PROTECT: Row = Always("Proteger posición y tamaño", "", obj(OpO::Protect
 const ORDER: Row = Sub("Organizar", &[
     Do("Traer al frente", im(Im::ToFront(true))), Do("Adelante un puesto", obj(OpO::Step(true))), Do("Atrás un puesto", obj(OpO::Step(false))), Do("Enviar al fondo", im(Im::ToFront(false))), Line,
     Do("Delante de un objeto…", obj(OpO::Beside(true))), Do("Detrás de un objeto…", obj(OpO::Beside(false))), Do("Invertir el orden", dr(DrawCmd::Reverse)), Line,
-    Do("Cambiar la forma…", thing(ObjectCmd::ChangeShape)), Do("Unir los textos en un cuadro", thing(ObjectCmd::JoinTexts)), Do("Convertir en imagen", thing(ObjectCmd::ToPicture)), Do("Convertir en diagrama…", Action::Shared(Cmd::ToDiagram)),
+    Do("Cambiar la forma…", thing(ObjectCmd::ChangeShape)), Do("Unir los textos en un cuadro", thing(ObjectCmd::JoinTexts)), Do("Convertir en imagen", thing(ObjectCmd::ToPicture)), Do("Convertir en diagrama…", Action::Shared(Cmd::ToDiagram)), Do(usual::NAME, usual::ORDER),
 ], ARRANGE);
 const ALIGN_SHAPES: Row = Do("Alinear y distribuir…", od(OpD::AlignMenu));
 const TURN: Row = Sub("Girar y voltear", &[Do("Girar 90° a la derecha", im(Im::Rotate(90))), Do("Girar 90° a la izquierda", im(Im::Rotate(-90))), Line, Do("Voltear horizontalmente", od(OpD::Flip(true))), Do("Voltear verticalmente", od(OpD::Flip(false))), Line, Do("Inclinar…", curve(CurveCmd::Slant))], ARRANGE);

@@ -5897,6 +5897,11 @@ Diseños	Diseinuak
 Para poner un enlace, elige un sitio de la diapositiva	Esteka bat jartzeko, aukeratu diapositibako leku bat
 Desde la esquina inferior izquierda	Beheko ezkerreko izkinatik
 Las imágenes que son el contenido de una celda no pasan a otro libro	Gelaxka baten edukia diren irudiak ez dira beste liburu batera pasatzen
+Forma predeterminada	Forma lehenetsia
+Usar como forma predeterminada	Erabili forma lehenetsi gisa
+Las próximas formas de este documento serán como esta	Dokumentu honetako hurrengo formak honelakoak izango dira
+Las próximas líneas de este documento serán como esta	Dokumentu honetako hurrengo lerroak honelakoak izango dira
+Los próximos cuadros de texto de este documento serán como este	Dokumentu honetako hurrengo testu-koadroak honelakoak izango dira
 Efectos…	Efektuak…
 Esta forma no admite efectos	Forma honek ezin du efekturik izan
 Esa parte del gráfico no se puede quitar	Grafikoaren zati hori ezin da kendu
@@ -5904,9 +5909,6 @@ Las series de un gráfico dinámico se quitan en su tabla	Grafiko dinamiko baten
 Este tipo de gráfico necesita todas sus series	Grafiko mota honek bere serie guztiak behar ditu
 Desde la esquina inferior izquierda	Beheko ezkerreko izkinatik
 Las imágenes que son el contenido de una celda no pasan a otro libro	Gelaxka baten edukia diren irudiak ez dira beste liburu batera pasatzen
-Aún no se ha cambiado nada en este documento	Oraindik ez da ezer aldatu dokumentu honetan
-Escribir encima de lo que hay	Idatzi dagoenaren gainean
-Ir al último cambio	Joan azken aldaketara
 Un título del documento	Dokumentuko izenburu bat
 Un marcador	Laster-marka bat
 El documento no tiene títulos	Dokumentuak ez du izenbururik

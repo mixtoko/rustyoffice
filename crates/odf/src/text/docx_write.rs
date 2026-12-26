@@ -266,11 +266,12 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
         parts.push(("word/numbering.xml".into(), e.numbering().into_bytes()));
         overlay("numbering.xml", &format!("{T}.numbering+xml"), &mut kinds);
     }
-    if let Some(c) = &d.theme {
+    let theme = d.theme.or_else(|| d.new_shapes.map(|_| ooxml::theme::Theme::default().colors));
+    if let Some(c) = &theme {
         rels.set("theme", "theme/theme1.xml", false);
         overlay("theme/theme1.xml", "application/vnd.openxmlformats-officedocument.theme+xml", &mut kinds);
         let t = ooxml::theme::Theme::default();
-        parts.push(("word/theme/theme1.xml".into(), ooxml::theme::xml("Office", c, &t.major, &t.minor).into_bytes()));
+        parts.push(("word/theme/theme1.xml".into(), crate::slides::NewShapes::in_theme(d.new_shapes, ooxml::theme::xml("Office", c, &t.major, &t.minor)).into_bytes()));
     }
     let fonts = super::fonts::to_docx(&d.fonts, NAMESPACES);
     if !fonts.is_empty() {

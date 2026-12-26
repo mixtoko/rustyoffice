@@ -5897,6 +5897,11 @@ Diseños	Układy
 Para poner un enlace, elige un sitio de la diapositiva	Aby wstawić łącze, wybierz miejsce na slajdzie
 Desde la esquina inferior izquierda	Od lewego dolnego rogu
 Las imágenes que son el contenido de una celda no pasan a otro libro	Obrazy będące zawartością komórki nie przechodzą do innego skoroszytu
+Forma predeterminada	Kształt domyślny
+Usar como forma predeterminada	Ustaw jako kształt domyślny
+Las próximas formas de este documento serán como esta	Następne kształty w tym dokumencie będą wyglądać jak ten
+Las próximas líneas de este documento serán como esta	Następne linie w tym dokumencie będą wyglądać jak ta
+Los próximos cuadros de texto de este documento serán como este	Następne pola tekstowe w tym dokumencie będą wyglądać jak to
 Efectos…	Efekty…
 Esta forma no admite efectos	Ten kształt nie może mieć efektów
 Esa parte del gráfico no se puede quitar	Tej części wykresu nie można usunąć
@@ -5904,9 +5909,6 @@ Las series de un gráfico dinámico se quitan en su tabla	Serie wykresu przestaw
 Este tipo de gráfico necesita todas sus series	Ten typ wykresu potrzebuje wszystkich swoich serii
 Desde la esquina inferior izquierda	Od lewego dolnego rogu
 Las imágenes que son el contenido de una celda no pasan a otro libro	Obrazy będące zawartością komórki nie przechodzą do innego skoroszytu
-Aún no se ha cambiado nada en este documento	W tym dokumencie nic jeszcze nie zmieniono
-Escribir encima de lo que hay	Pisanie w miejscu istniejącego tekstu
-Ir al último cambio	Przejdź do ostatniej zmiany
 Un título del documento	Nagłówek w dokumencie
 Un marcador	Zakładka
 El documento no tiene títulos	Dokument nie ma nagłówków

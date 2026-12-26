@@ -205,6 +205,8 @@ struct Xlsx {
     theme: Theme,
     /// The workbook has one of its own.
     themed: bool,
+    /// What the shapes drawn from now on look like.
+    new_shapes: Option<crate::slides::NewShapes>,
     palette: Vec<Color>,
     f1904: bool,
     /// Computed by hand; and `table:iteration`, if it is not the usual one.
@@ -682,7 +684,9 @@ impl Xlsx {
         }
         let rels = q.relationships(&part);
         self.theme = q.theme(&rels);
-        self.themed = rels.values().any(|r| r.kind == "theme");
+        let theme = rels.values().find(|r| r.kind == "theme" && !r.external).map(|r| r.target.clone());
+        self.themed = theme.is_some();
+        self.new_shapes = theme.and_then(|t| crate::slides::NewShapes::from_theme(&q.xml(&t).ok()?));
         self.palette = PALETTE.to_vec();
         self.f1904 = w.child("workbookPr").is_some_and(|p| matches!(p.attr("date1904"), Some("1" | "true")));
         self.settings = super::page_kept::settings_odf(w.child("calcPr"));
@@ -3343,7 +3347,7 @@ impl Xlsx {
             common.push_str("</style:style>");
         }
         common.push_str(&self.named_styles_xml());
-        let common = as_elements(common) + &if self.themed { crate::theme_color::theme(&self.theme.colors) } else { String::new() };
+        let common = self.new_shapes.map(|n| n.default_style()).unwrap_or_default() + &as_elements(common) + &if self.themed { crate::theme_color::theme(&self.theme.colors) } else { String::new() };
         let markers: String = if self.shapes > 0 { std::iter::once(super::shapes::MARKER).chain(self.gradients.values().map(String::as_str)).collect() } else { String::new() };
         let rows = self.row_default.map(|h| format!("<style:default-style style:family=\"table-row\"><style:table-row-properties style:row-height=\"{h}pt\" style:use-optimal-row-height=\"true\"/></style:default-style>")).unwrap_or_default();
         let own0 = as_elements(format!("<style:text-properties{letters0}/>"));

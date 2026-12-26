@@ -658,6 +658,11 @@ impl App {
         }
         None
     }
+    /// The object that is chosen in the text in view.
+    pub(in crate::ui) fn chosen_drawing(&mut self) -> Option<u32> {
+        let tab = self.layout_tab();
+        self.writer_layout.object.as_ref().filter(|s| s.tab == tab).map(|s| s.ov.id)
+    }
     /// The shape waiting to be drawn in this document.
     fn pen_now(&mut self) -> Option<&mut Pen> {
         let tab = self.layout_tab();
@@ -833,7 +838,7 @@ impl App {
             m.push(op(if i.shape { "Contorno…" } else { "Borde…" }, "", Action::WriterLayout(Am::Border)));
         }
         if i.shape {
-            m.extend([op("Relleno…", "", Action::WriterLayout(Am::Fill)), op("Efectos…", "", Action::WriterLayout(Am::Effects)), op("Texto de la forma…", "", Action::WriterLayout(Am::ShapeText))]);
+            m.extend([op("Relleno…", "", Action::WriterLayout(Am::Fill)), op("Efectos…", "", Action::WriterLayout(Am::Effects)), op("Texto de la forma…", "", Action::WriterLayout(Am::ShapeText)), crate::ui::shared::usual::entry()]);
         }
         m.extend(self.link_options(ov.id));
         if !groups.is_empty() {
