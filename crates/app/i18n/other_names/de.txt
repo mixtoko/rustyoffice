@@ -102,6 +102,43 @@ Data(Group(true))	gliederung; gruppieren; zeilen gruppieren
 BordersMenu	zellrahmen; rahmenlinien
 Dialog(Calc(More(Show(Gridlines))))	gitternetzlinien ausblenden; gitternetzlinien
 =writer
+MenuColor(true)	Texthervorhebungsfarbe; hervorheben; Textmarker
+Writer(Paragraph)	Einzug; hängender Einzug; Erstzeileneinzug; Abstand; Zeilenabstandsoptionen; nicht vom nächsten Absatz trennen
+LineSpacingMenu	doppelter Zeilenabstand; Zeilen- und Absatzabstand; einzeilig
+WriterLayout(Navigator)	Navigationsbereich; Gliederung; Dokumentstruktur
+WriterLayout(Tool(Colors))	Design; Designs; Formatvorlagensatz; Dokumentformatierung; Designschriftarten
+WriterLayout(Contents)	Inhaltsverzeichnis; Verzeichnis; Index
+WriterLayout(FiguresIndex)	Abbildungsverzeichnis; Tabellenverzeichnis
+WriterLayout(Reference)	Querverweis
+WriterLayout(Citation)	Literaturverzeichnis; apa; Quellen; Zitat einfügen
+WriterLayout(Legend)	Beschriftung; Beschriftung einfügen; Bildunterschrift
+Writer(Note(false))	Fußnote; Fußnote einfügen
+Writer(Track)	Änderungen nachverfolgen; Überarbeiten; Änderungen aufzeichnen
+Writer(Compare(Combine))	Dokumente zusammenführen; Überarbeitungen kombinieren
+WriterLayout(Protect)	Bearbeitung einschränken; schreibgeschützt
+MailMerge(Open)	Seriendruck; Serienbrief; Sendungen; Briefe
+WriterLayout(PageFormat)	Seite einrichten; Seitenvorlage; Bundsteg; Papierformat
+WriterLayout(PageNumbers)	Seitennummerierung beginnen bei; römische Zahlen
+Ribbon(Part(Turned))	Querformat; Hochformat; Ausrichtung
+WriterLayout(TurnPage)	eine Seite im Querformat
+Writer(DifferentFirst)	erste Seite anders
+Ribbon(Part(PageNumber(true)))	Seitenzahlen; Seiten nummerieren
+Writer(SectionBreak)	neuer Abschnitt; manueller Umbruch
+WriterLayout(AutoText)	AutoText; Schnellbausteine; Bausteine
+WriterLayout(Thesaurus)	Synonyme; Thesaurus
+Shared(Aloud(Read))	laut vorlesen; Sprachausgabe
+WriterLayout(TabStops)	Tabstopps; Tabulatoren; Füllzeichen
+Letters(Dialog)	Schriftart; Zeichenformat; Zeichenabstand; ausgeblendeter Text
+Shared(Form(Menu))	Inhaltssteuerelemente; Entwicklertools; Kontrollkästchen; Formular
+WriterLayout(Marks)	nicht druckbare Zeichen; alle anzeigen; Absatzmarken; Formatierungszeichen
+WriterLayout(PageColorMenu)	Seitenhintergrund
+WriterLayout(Fill)	Schattierung; Füllung
+Ribbon(Part(Borders))	Rahmen und Schattierung; Linie unter dem Absatz
+TableMenu	Raster; neue Tabelle
+WriterLayout(TextToTable)	Text in Tabelle umwandeln
+WriterLayout(WrapMenu)	Zeilenumbruch; vor den Text; hinter den Text; mit Text in Zeile; Umlauf
+StylesMenu	Formatvorlagen; Überschrift 1
+Letters(Caps)	Groß-/Kleinschreibung; Großbuchstaben
 =impress
 Ribbon(Part(Slides(Show(0))))	referentenansicht; zwei bildschirme
 Print	handzettel; notizen drucken; folien pro seite

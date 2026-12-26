@@ -1661,7 +1661,6 @@ no termina en	non remata por
 o bien	ou ben
 y además	e ademais
 Filtro estándar…	Filtro estándar…
-Impresión de la hoja…	Impresión da folla…
 Ajustar a páginas	Axustar a páxinas
 Columnas que se repiten	Columnas que se repiten
 Escala	Escala
@@ -4632,7 +4631,6 @@ Cifras enteras como mínimo	Cifras enteiras como mínimo
 Contable	Contable
 Contable doble	Contable dobre
 Ft	Ft
-Los que ya usa el libro	Os que xa usa o libro
 Muy fino	Moi fino
 Raya y dos puntos	Raia e dous puntos
 Rayas gruesas	Raias grosas
@@ -6133,3 +6131,36 @@ Destello en negrita	Escintileo en negra
 Aparición de la negrita	Aparición da negra
 Subrayado letra a letra	Subliñado letra a letra
 Color de pincel	Cor de pincel
+Salto de sección continuo	Salto de sección continuo
+Salto de sección en página par	Salto de sección en páxina par
+Salto de sección en página impar	Salto de sección en páxina impar
+Encabezado de la primera página	Cabeceira da primeira páxina
+Pie de la primera página	Pé da primeira páxina
+Encabezado de las páginas pares	Cabeceira das páxinas pares
+Pie de las páginas pares	Pé das páxinas pares
+Entra primero en el encabezado o en el pie, con un doble clic	Entra primeiro na cabeceira ou no pé, cun dobre clic
+Es la primera sección: no hay ninguna anterior	É a primeira sección: non hai ningunha anterior
+igual que la anterior	igual que a anterior
+sección {}	sección {}
+Vincular a la sección anterior	Vincular á sección anterior
+Opciones de interlineado…	Opcións de interliñado…
+Estimado/a {}:	Estimado/a {}:
+Las columnas de los datos no dicen cuál es cada una: pon los campos de uno en uno	As columnas dos datos non din cal é cada unha: pon os campos dun en un
+Bloque de direcciones	Bloque de enderezos
+Línea de saludo	Liña de saúdo
+Márgenes moderados (1,9 cm a los lados)	Marxes moderadas (1,9 cm aos lados)
+Modificar el estilo…	Modificar o estilo…
+Todos los estilos	Todos os estilos
+Salto de sección en página siguiente	Salto de sección na páxina seguinte
+Número de columnas	Número de columnas
+Número de filas	Número de filas
+Formato de los números de página	Formato dos números de páxina
+Formato de los números de página…	Formato dos números de páxina…
+Convertir textos en números	Converter textos en números
+No hay textos que digan un número en la selección	Ningún texto da selección é un número
+1 texto convertido en número	1 texto convertido en número
+{} textos convertidos en números	{} textos convertidos en números
+El libro no tiene comentarios	O libro non ten comentarios
+Todos los comentarios	Todos os comentarios
+Imprimir títulos y cuadrícula…	Imprimir títulos e grade…
+Los que usa el libro y los más usados	Os do libro e os máis usados

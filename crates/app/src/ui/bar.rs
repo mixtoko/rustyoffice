@@ -556,7 +556,7 @@ impl App {
                 Some(View::Sheet(_)) => self.cell_style_menu(),
                 _ => return,
             },
-            Action::LineSpacingMenu => super::word::LINE_SPACINGS.iter().enumerate().map(|(i, f)| op(crate::regional::decimal(format!("{f}")), "", Action::LineRule(i as u8))).chain(self.spacing_options()).chain((self.about_shape_text() || matches!(self.view(), Some(View::Slides(_)))).then(|| op("Párrafo…", "", impress::objects::obj(impress::OpO::Paragraph)))).collect(),
+            Action::LineSpacingMenu => super::word::LINE_SPACINGS.iter().enumerate().map(|(i, f)| op(crate::regional::decimal(format!("{f}")), "", Action::LineRule(i as u8))).chain(self.spacing_options()).chain(self.is_writer().then(|| op("Opciones de interlineado…", "", Action::Writer(super::writer::Extra::Spacing)))).chain((self.about_shape_text() || matches!(self.view(), Some(View::Slides(_)))).then(|| op("Párrafo…", "", impress::objects::obj(impress::OpO::Paragraph)))).collect(),
             Action::InsertMenu => {
                 let mut v = vec![op("Tabla…", "", Action::TableMenu), op("Imagen…", "", Action::Image), op("Código QR…", "", Action::Shared(super::shared::Cmd::Qr)), op("Ecuación…", "", Action::Equation), op("Salto de página", "Ctrl+Intro", Action::PageBreak)];
                 v.extend(self.writer_insert_menu());
@@ -983,19 +983,8 @@ impl App {
             if base > y - step && base < y + h + step {
                 let left = x - dx + from_right(f, w, size);
                 let begin = lines[..l].iter().map(|s| s.len() + 1).sum::<usize>();
-                for (p, q, color) in super::formula_refs::pieces(&self.tints, f, begin, begin + lines[l].len(), color) {
-                    let whole = p == f32::NEG_INFINITY && q == f32::INFINITY;
-                    if !whole {
-                        let (p, q) = ((left + p * size).max(x - 1.), (left + q * size).min(x + w + 1.));
-                        if p >= q {
-                            continue;
-                        }
-                        o.push(Command::Clip { x: p, y, w: q - p, h });
-                    }
-                    o.push(Command::Text { x: left, y: base, size, color, shape: f.clone(), rotation: 0. });
-                    if !whole {
-                        o.push(Command::EndClip);
-                    }
+                for (shape, color) in super::formula_refs::pieces(&self.tints, f, begin, ((x - 1. - left) / size, (x + w + 1. - left) / size), color) {
+                    o.push(Command::Text { x: left, y: base, size, color, shape, rotation: 0. });
                 }
             }
         }

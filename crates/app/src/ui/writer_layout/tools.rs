@@ -342,6 +342,10 @@ impl App {
     pub(super) fn accept_tool(&mut self, d: &Dialog) -> Result<(), String> {
         let count = |i: usize, max: usize| d.text(i).trim().parse::<usize>().ok().filter(|n| (1..=max).contains(n)).ok_or_else(|| trf!("Escribe un número de 1 a {}", max));
         match d.para {
+            Target::SplitCell => {
+                let (columns, down) = (count(0, 63)?, count(1, 100)?);
+                self.edit_word(|e, s| e.split_cell_into(s.1, columns, down));
+            }
             Target::InsertMany => {
                 let n = count(1, 500)?;
                 let (column, after) = (d.selected(0) == 1, d.selected(2) == 1);
@@ -361,6 +365,19 @@ impl App {
             }
         }
         Ok(())
+    }
+
+    /// In how many cells the one of the cursor is split; at first, those that were merged in it.
+    pub(super) fn split_dialog(&mut self) {
+        if let Err(e) = self.prepare_word() {
+            return self.notify(e);
+        }
+        let shape = self.vw_layout().and_then(|v| v.with_editor(|e| v.cursor_pos().and_then(|s| e.merged_shape(s.p))).flatten());
+        let Some(shape) = shape else { return self.notify(crate::lang::tr("Pon el cursor en una celda de una tabla")) };
+        let (columns, down) = if shape == (1, 1) { (2, 1) } else { shape };
+        let field = |n: usize| Value::Text(TextField::new(&n.to_string()));
+        let d = Dialog::new("Dividir celda", Target::SplitCell, vec![("Número de columnas", field(columns)), ("Número de filas", field(down))], self.layout_tab());
+        self.open_layout_dialog(d);
     }
 
     fn fit_columns(&mut self) {

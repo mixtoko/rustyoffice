@@ -107,7 +107,7 @@ pub(super) struct EditState {
     /// What all the selection is, of this version of the document.
     every: std::cell::Cell<Option<(u64, Selection, Every)>>,
     /// Page of the cursor, to start looking there for the text that has it now.
-    near: usize,
+    pub(super) near: usize,
     /// For which paragraph, object chosen and version it was last looked at whether a shape is seen straight.
     looked: (u32, u32, u64),
     /// The shape has turned under the mouse since it was pressed.
@@ -415,7 +415,10 @@ impl WordView {
             for (txt, t) in g.texts.iter().enumerate().filter(|x| x.1.source.p == s.p) {
                 let (a, b) = (t.source.begin, t.until());
                 if a <= s.i && (s.i < b || a == b && a == s.i) {
-                    return Some(Pos { page_idx, txt, byte: t.byte_of(s.i) });
+                    // A place that is remembered may be in the middle of a letter written since then.
+                    let byte = t.byte_of(s.i);
+                    let byte = if t.source.fixed { byte } else { t.shape.text.floor_char_boundary(byte) };
+                    return Some(Pos { page_idx, txt, byte });
                 }
                 // Otherwise, the end of the last thing before it.
                 if b <= s.i && best.is_none_or(|m| m.0 <= b) {

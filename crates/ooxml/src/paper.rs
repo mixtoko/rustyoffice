@@ -133,7 +133,7 @@ pub fn for_sheet(width: f32, height: f32) -> [(&'static str, Option<String>); 3]
 }
 
 /// Name and, in twentieths of a point, top and bottom, then left and right.
-pub const MARGINS: [(&str, u32, u32); 3] = [("Márgenes normales (2,5 cm)", 1417, 1417), ("Márgenes estrechos (1,27 cm)", 720, 720), ("Márgenes anchos (5 cm a los lados)", 1417, 2880)];
+pub const MARGINS: [(&str, u32, u32); 4] = [("Márgenes normales (2,5 cm)", 1417, 1417), ("Márgenes estrechos (1,27 cm)", 720, 720), ("Márgenes anchos (5 cm a los lados)", 1417, 2880), ("Márgenes moderados (1,9 cm a los lados)", 1440, 1080)];
 
 /// Paper that matches some measurements in points, in either orientation.
 pub fn paper(width: f32, height: f32) -> Option<u8> {

@@ -1413,3 +1413,6 @@ el índice comparte párrafo con otro texto: sepáralo antes de cambiar lo que l
 ese índice ya no está	ese índice xa non está
 pon el cursor en un capítulo, debajo de un título de primer nivel	pon o cursor nun capítulo, debaixo dun título de primeiro nivel
 El índice limitado a un marcador se guarda en ODT como índice de su capítulo.	O índice limitado a un marcador gárdase en ODT como índice do seu capítulo.
+elige en cuántas columnas o filas se divide	escolle en cantas columnas ou filas se divide
+esa celda no se puede dividir en más filas de las que tiene combinadas	esa cela non se pode dividir en máis filas das que ten combinadas
+esa celda es demasiado estrecha para tantas columnas	esa cela é estreita de máis para tantas columnas

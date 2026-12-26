@@ -1433,3 +1433,6 @@ el índice comparte párrafo con otro texto: sepáralo antes de cambiar lo que l
 ese índice ya no está	dieses Verzeichnis ist nicht mehr vorhanden
 pon el cursor en un capítulo, debajo de un título de primer nivel	setzen Sie den Cursor in ein Kapitel, unter eine Überschrift der ersten Ebene
 El índice limitado a un marcador se guarda en ODT como índice de su capítulo.	Das auf eine Textmarke begrenzte Inhaltsverzeichnis wird in ODT als Verzeichnis seines Kapitels gespeichert.
+elige en cuántas columnas o filas se divide	Wählen Sie, in wie viele Spalten oder Zeilen geteilt wird
+esa celda no se puede dividir en más filas de las que tiene combinadas	diese Zelle kann nicht in mehr Zeilen geteilt werden, als in ihr verbunden sind
+esa celda es demasiado estrecha para tantas columnas	diese Zelle ist zu schmal für so viele Spalten

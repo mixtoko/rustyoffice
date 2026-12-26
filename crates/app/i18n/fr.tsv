@@ -1700,7 +1700,6 @@ no termina en	ne finit pas par
 o bien	ou
 y además	et
 Filtro estándar…	Filtre standard…
-Impresión de la hoja…	Impression de la feuille…
 Ajustar a páginas	Ajuster aux pages
 Columnas que se repiten	Colonnes à répéter
 Escala	Échelle
@@ -4696,7 +4695,6 @@ Cifras enteras como mínimo	Chiffres entiers au minimum
 Contable	Comptable
 Contable doble	Comptable double
 Ft	Ft
-Los que ya usa el libro	Déjà utilisés dans le classeur
 Muy fino	Très fin
 Raya y dos puntos	Tiret point point
 Rayas gruesas	Tirets épais
@@ -6197,3 +6195,36 @@ Destello en negrita	Flash en gras
 Aparición de la negrita	Apparition du gras
 Subrayado letra a letra	Soulignement lettre par lettre
 Color de pincel	Couleur au pinceau
+Salto de sección continuo	Saut de section continu
+Salto de sección en página par	Saut de section page paire
+Salto de sección en página impar	Saut de section page impaire
+Encabezado de la primera página	En-tête de la première page
+Pie de la primera página	Pied de page de la première page
+Encabezado de las páginas pares	En-tête des pages paires
+Pie de las páginas pares	Pied de page des pages paires
+Entra primero en el encabezado o en el pie, con un doble clic	Entrez d'abord dans l'en-tête ou le pied de page, d'un double clic
+Es la primera sección: no hay ninguna anterior	C'est la première section : il n'y en a pas avant
+igual que la anterior	identique à la précédente
+sección {}	section {}
+Vincular a la sección anterior	Lier à la section précédente
+Opciones de interlineado…	Options d'interligne…
+Estimado/a {}:	Cher/Chère {},
+Las columnas de los datos no dicen cuál es cada una: pon los campos de uno en uno	Les noms des colonnes n'indiquent pas leur contenu : insérez les champs un à un
+Bloque de direcciones	Bloc d'adresse
+Línea de saludo	Ligne de salutation
+Márgenes moderados (1,9 cm a los lados)	Marges moyennes (1,9 cm sur les côtés)
+Modificar el estilo…	Modifier le style…
+Todos los estilos	Tous les styles
+Salto de sección en página siguiente	Saut de section page suivante
+Número de columnas	Nombre de colonnes
+Número de filas	Nombre de lignes
+Formato de los números de página	Format des numéros de page
+Formato de los números de página…	Format des numéros de page…
+Convertir textos en números	Convertir le texte en nombres
+No hay textos que digan un número en la selección	Aucun texte de la sélection n'est un nombre
+1 texto convertido en número	1 texte converti en nombre
+{} textos convertidos en números	{} textes convertis en nombres
+El libro no tiene comentarios	Le classeur n'a pas de commentaires
+Todos los comentarios	Tous les commentaires
+Imprimir títulos y cuadrícula…	Imprimer les titres et le quadrillage…
+Los que usa el libro y los más usados	Ceux du classeur et les plus courants

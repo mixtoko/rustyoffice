@@ -500,7 +500,7 @@ const EVERYTHING: Set = set("cinta::Más", ic::DOTS, 1, &[Big(ic::DOTS, "Más op
 
 // ---------- Writer ----------
 
-const PAGE_BREAKS: &[Entry] = &[on(Action::PageBreak), on(wr(Wr::ColumnBreak)), on(wr(Wr::SectionBreak))];
+const PAGE_BREAKS: &[Entry] = &[on(Action::PageBreak), on(wr(Wr::ColumnBreak)), Bar, Inside("Insertar/Salto de sección")];
 const NEW_TABLE: Item = Both(ic::TABLE, "Tabla", Action::TableMenu, &[on(Action::TableMenu), on(opens(Open::NewTable)), Bar, on(wl(Am::TextToTable))]);
 const INSERT_IN_WRITER: &[Set] = &[
     set("Páginas", ic::PAGE, 2, &[SmallBoth(ic::COVER, "", wt(Wt::Cover), &[on(wt(Wt::Cover)), on(wt(Wt::RemoveCover))]), Small(ic::BLANK, "", wt(Wt::BlankPage)), Small(ic::BREAK, "", Action::PageBreak)]),
@@ -517,12 +517,12 @@ const INSERT_IN_WRITER: &[Set] = &[
     ),
     set("Símbolos", ic::OMEGA, 3, &[Big(ic::EQUATION, "", Action::Equation), Big(ic::OMEGA, "Caracteres especiales", wr(Wr::SpecialChars)), BigList(ic::FORM, "Formulario", &[on(Action::Shared(Cmd::Form(Fo::Menu))), Entry::Rest("Insertar")])]),
 ];
-const PAGE_NUMBERS: &[Entry] = &[Named("Encabezado", part(Part::PageNumber(false))), Named("Pie de página", part(Part::PageNumber(true))), Bar, Named("Número de página", wr(Wr::TextField(0))), Named("Página X de Y", wl(Am::PageXOfY))];
+const PAGE_NUMBERS: &[Entry] = &[Named("Encabezado", part(Part::PageNumber(false))), Named("Pie de página", part(Part::PageNumber(true))), Bar, Named("Número de página", wr(Wr::TextField(0))), Named("Página X de Y", wl(Am::PageXOfY)), Bar, Named("Formato de los números de página…", wl(Am::PageNumbers))];
 /// While the header or the footer is written.
 const EDGE_WRITER: &[Set] = &[
     set("Encabezado y pie", ic::HEADER, 6, &[Small(ic::HEADER, "", Action::OpenHeaderFooter(false)), Small(ic::FOOTER, "", Action::OpenHeaderFooter(true)), SmallList(ic::PAGE_NUMBER, "Número de página", PAGE_NUMBERS)]),
     set("Insertar", ic::FIELD, 5, &[Big(ic::DAYS, "Fecha", wr(Wr::TextField(2))), Big(ic::FIELD, "Campos", wr(Wr::FieldsMenu)), Big(ic::PICTURE, "", Action::Image)]),
-    set("Navegación", ic::NAVIGATOR, 4, &[Big(ic::HEADER, "Ir al encabezado", part(Part::Edge(false))), Big(ic::FOOTER, "Ir al pie de página", part(Part::Edge(true)))]),
+    set("Navegación", ic::NAVIGATOR, 4, &[Big(ic::HEADER, "Ir al encabezado", part(Part::Edge(false))), Big(ic::FOOTER, "Ir al pie de página", part(Part::Edge(true))), Big(ic::LINK, "Vincular a la sección anterior", wr(Wr::LinkPrevious))]),
     set("Opciones", ic::GEAR, 3, &[Small(ic::COVER, "Primera página diferente", wr(Wr::DifferentFirst)), Small(ic::READING, "Pares e impares distintos", wl(Am::EvenOdd))]),
     set("Posición", ic::MARGINS, 2, &[Big(ic::MARGINS, "Formato de página", wl(Am::PageFormat))]),
     set("Cerrar", ic::REJECT, 7, &[Big(ic::REJECT, "Cerrar encabezado y pie", wr(Wr::ExitHeaderFooter))]),
@@ -571,7 +571,7 @@ const REFERENCES: &[Set] = &[
 const MAILINGS: &[Set] = &[
     set("Crear", ic::ENVELOPE, 4, &[Big(ic::ENVELOPE, "Sobre", opens(Open::Envelope)), Big(ic::LABELS, "Etiquetas", opens(Open::Labels)), Big(ic::CARD, "Tarjetas de visita", opens(Open::Cards))]),
     set("Iniciar combinación", ic::MERGE_MAIL, 6, &[Big(ic::MERGE_MAIL, "Combinar correspondencia", Action::MailMerge(mail_merge::Oc::Open)), Big(ic::RECIPIENTS, "Seleccionar destinatarios", part(Part::Recipients))]),
-    set("Campos", ic::FIELD, 5, &[Big(ic::ENTRY, "Insertar campo combinado", part(Part::Fields)), Big(ic::FIELD, "Campos", wr(Wr::FieldsMenu))]),
+    set("Campos", ic::FIELD, 5, &[Big(ic::ENTRY, "Insertar campo combinado", part(Part::Fields)), Small(ic::ENVELOPE, "Bloque de direcciones", part(Part::Address)), Small(ic::COMMENT, "Línea de saludo", part(Part::Greeting)), Big(ic::FIELD, "Campos", wr(Wr::FieldsMenu))]),
     set("Vista previa", ic::PREVIEW, 3, &[Big(ic::PREVIEW, "Vista previa", part(Part::Preview)), Small(ic::PREVIOUS, "Registro anterior", part(Part::Record(-1))), Small(ic::NEXT, "Registro siguiente", part(Part::Record(1)))]),
     set("Finalizar", ic::FINISH, 5, &[Big(ic::FINISH, "Finalizar y combinar", part(Part::Finish))]),
 ];
@@ -713,7 +713,7 @@ const LAYOUT_CALC: &[Set] = &[
             Big(ic::PAPER, "Tamaño", part(Part::Paper)),
             BigList(ic::PRINT_AREA, "Área de impresión", &[on(Action::Dialog(Act::DoSheet(SheetOp::Area(true)))), on(Action::Dialog(Act::DoSheet(SheetOp::Area(false))))]),
             Big(ic::BREAK, "", dt(Dt::Menu(Group::Breaks))),
-            Big(ic::PRINTER, "Impresión de la hoja", opens(Open::SheetPrint)),
+            Big(ic::PRINTER, "Imprimir títulos y cuadrícula…", opens(Open::SheetPrint)),
         ],
     ),
     set("Ajustar área de impresión", ic::FIT_PAGES, 5, &[Big(ic::FIT_PAGES, "Ajustar a la página", part(Part::Fit))]),
@@ -767,7 +767,7 @@ const DATA_TAB: &[Set] = &[
             Small(ic::DUPLICATES, "", opens(Open::Duplicates)),
             SmallBoth(ic::VALID, "", opens(Open::Validation), &[on(opens(Open::Validation)), on(more(More::Invalid))]),
             Small(ic::FORM, "", opens(Open::DataForm)),
-            SmallList(ic::DOTS, "Más herramientas", &[on(more(More::Random)), on(more(More::Shuffle)), Bar, Entry::Rest("Datos"), Entry::Rest("Hoja")]),
+            SmallList(ic::DOTS, "Más herramientas", &[on(quick(Quick::ToNumbers)), on(more(More::ToValues)), Bar, on(more(More::Random)), on(more(More::Shuffle)), Bar, Entry::Rest("Datos"), Entry::Rest("Hoja")]),
         ],
     ),
     set("Análisis", ic::WHAT_IF, 5, &[Big(ic::WHAT_IF, "Calcular y analizar", dt(Dt::Menu(Group::Compute))), Small(ic::TARGET, "", data(Da::GoalSeek)), Small(ic::FORECAST, "", dt(Dt::Forecast)), Small(ic::STATISTICS, "Estadísticas", data(Da::Statistics))]),
@@ -777,7 +777,7 @@ const REVIEW_CALC: &[Set] = &[
     set("Revisión", ic::SPELL, 6, &[Big(ic::SPELL, "", spell(Oo::Check)), TYPING, CORRECT, CORRECT_SETUP, Small(ic::FILL_DOWN, "", Action::Dialog(Act::Calc(calc_tools::CalcAct::ToggleAutoInput)))]),
     ACCESSIBLE,
     LANGUAGE,
-    set("Comentarios", ic::COMMENT, 4, &[Big(ic::COMMENT, "Nuevo comentario", opens(Open::Thread)), Small(ic::NOTE, "Insertar nota…", opens(Open::Note))]),
+    set("Comentarios", ic::COMMENT, 4, &[Big(ic::COMMENT, "Nuevo comentario", opens(Open::Thread)), Small(ic::NOTE, "Insertar nota…", opens(Open::Note)), Small(ic::NEXT, "", quick(Quick::Comment(true))), Small(ic::PREVIOUS, "", quick(Quick::Comment(false))), SmallList(ic::COMMENTS, "Todos los comentarios", &[on(more(More::Notes(Some(true)))), on(more(More::Notes(Some(false)))), Bar, on(quick(Quick::ClearNotes)), on(more(More::Notes(None)))])]),
     set("Seguimiento", ic::TRACK, 5, &[Big(ic::TRACK, "", tr(Tr::Record)), Small(ic::CHANGES, "", tr(Tr::Show)), Small(ic::LIST, "", tr(Tr::List)), Small(ic::COMMENT, "Comentario del cambio…", tr(Tr::Note))]),
     set(
         "Cambios",

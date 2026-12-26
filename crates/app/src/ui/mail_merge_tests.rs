@@ -186,3 +186,27 @@ fn the_preview_has_no_line_for_an_empty_field() {
     v.exit_preview();
     assert!(v.pages[0].texts.iter().any(|t| &*t.shape.text == "«Piso»"));
 }
+
+/// The address and the greeting take the columns that look like it, and all the letters go to the printer.
+#[test]
+fn address_greeting_and_print() {
+    let dir = temporal("blocks");
+    let data = dir.join("people.csv");
+    std::fs::write(&data, "Nombre;Apellidos;Calle;CP;Ciudad\nAna;Paz;Real 1;36200;Vigo\nEva;Gil;Sol 2;42001;Soria\n").unwrap();
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.action(c(Oc::Open));
+    let id = b.app.tabs[0].id;
+    b.app.handle_event(Event::Merge(Message::Selected(id, What::Data, data)));
+    b.wait();
+    b.app.make(c(Oc::Address));
+    b.key(Key::Enter, false);
+    b.app.make(c(Oc::Greeting));
+    b.action(c(Oc::Preview));
+    let s = seen(&b);
+    assert!(s.contains("Ana Paz") && s.contains("Real 1") && s.contains("36200 Vigo") && s.contains("Estimado/a Ana Paz:"), "{s}");
+    b.app.make(c(Oc::Print));
+    b.wait();
+    assert_eq!(b.app.tabs.len(), 2);
+    assert!(b.app.tabs[1].title.starts_with("Combinado") && b.app.modal());
+}

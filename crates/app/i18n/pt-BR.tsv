@@ -513,7 +513,6 @@ Libro	Pasta de trabalho
 Ámbito	Escopo
 El filtro necesita una fila de títulos y datos debajo	O filtro precisa de uma linha de títulos com dados abaixo dela
 Escribe cuántos, con un número entero	Digite quantos, como número inteiro
-Impresión de la hoja…	Impressão da planilha…
 Escribe la escala	Digite a escala
 Escribe las columnas así: A:B	Digite as colunas assim: A:B
 Escribe las filas así: 1:2	Digite as linhas assim: 1:2
@@ -1474,7 +1473,6 @@ Cifras enteras como mínimo	Mínimo de dígitos inteiros
 Contable	Contábil
 Contable doble	Contábil duplo
 Ft	Ft
-Los que ya usa el libro	Já usados na pasta de trabalho
 Muy fino	Muito fino
 Raya y punto	Traço e ponto
 Raya y dos puntos	Traço e dois pontos
@@ -2322,3 +2320,21 @@ Destello en negrita	Lampejo em negrito
 Aparición de la negrita	Revelação do negrito
 Subrayado letra a letra	Sublinhado letra por letra
 Color de pincel	Cor do pincel
+Salto de sección continuo	Quebra de seção contínua
+Salto de sección en página par	Quebra de seção em página par
+Salto de sección en página impar	Quebra de seção em página ímpar
+Entra primero en el encabezado o en el pie, con un doble clic	Entre primeiro no cabeçalho ou no rodapé, com um clique duplo
+Es la primera sección: no hay ninguna anterior	É a primeira seção: não há nenhuma anterior
+sección {}	seção {}
+Vincular a la sección anterior	Vincular à seção anterior
+Estimado/a {}:	Prezado(a) {},
+Márgenes moderados (1,9 cm a los lados)	Margens moderadas (1,9 cm nas laterais)
+Salto de sección en página siguiente	Quebra de seção na próxima página
+Convertir textos en números	Converter texto em números
+No hay textos que digan un número en la selección	Nenhum texto da seleção é um número
+1 texto convertido en número	1 texto convertido em número
+{} textos convertidos en números	{} textos convertidos em números
+El libro no tiene comentarios	A pasta de trabalho não tem comentários
+Todos los comentarios	Todos os comentários
+Imprimir títulos y cuadrícula…	Imprimir títulos e linhas de grade…
+Los que usa el libro y los más usados	Os da pasta de trabalho e os mais usados

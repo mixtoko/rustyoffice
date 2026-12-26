@@ -1700,7 +1700,6 @@ no termina en	no acaba en
 o bien	o bé
 y además	i a més
 Filtro estándar…	Filtre estàndard…
-Impresión de la hoja…	Impressió del full…
 Ajustar a páginas	Ajusta a pàgines
 Columnas que se repiten	Columnes que es repeteixen
 Escala	Escala
@@ -4696,7 +4695,6 @@ Cifras enteras como mínimo	Xifres enteres com a mínim
 Contable	Comptable
 Contable doble	Comptable doble
 Ft	Ft
-Los que ya usa el libro	Els que ja fa servir el llibre
 Muy fino	Molt fi
 Raya y dos puntos	Ratlla i dos punts
 Rayas gruesas	Ratlles gruixudes
@@ -6197,3 +6195,36 @@ Destello en negrita	Centelleig en negreta
 Aparición de la negrita	Aparició de la negreta
 Subrayado letra a letra	Subratllat lletra a lletra
 Color de pincel	Color de pinzell
+Salto de sección continuo	Salt de secció continu
+Salto de sección en página par	Salt de secció en pàgina parella
+Salto de sección en página impar	Salt de secció en pàgina senar
+Encabezado de la primera página	Capçalera de la primera pàgina
+Pie de la primera página	Peu de la primera pàgina
+Encabezado de las páginas pares	Capçalera de les pàgines parelles
+Pie de las páginas pares	Peu de les pàgines parelles
+Entra primero en el encabezado o en el pie, con un doble clic	Entra primer a la capçalera o al peu, amb un doble clic
+Es la primera sección: no hay ninguna anterior	És la primera secció: no n'hi ha cap d'anterior
+igual que la anterior	igual que l'anterior
+sección {}	secció {}
+Vincular a la sección anterior	Enllaça amb la secció anterior
+Opciones de interlineado…	Opcions d'interlineat…
+Estimado/a {}:	Benvolgut/uda {}:
+Las columnas de los datos no dicen cuál es cada una: pon los campos de uno en uno	Les columnes de les dades no diuen quina és cadascuna: posa els camps d'un en un
+Bloque de direcciones	Bloc d'adreces
+Línea de saludo	Línia de salutació
+Márgenes moderados (1,9 cm a los lados)	Marges moderades (1,9 cm als costats)
+Modificar el estilo…	Modifica l'estil…
+Todos los estilos	Tots els estils
+Salto de sección en página siguiente	Salt de secció a la pàgina següent
+Número de columnas	Nombre de columnes
+Número de filas	Nombre de files
+Formato de los números de página	Format dels números de pàgina
+Formato de los números de página…	Format dels números de pàgina…
+Convertir textos en números	Converteix els textos en nombres
+No hay textos que digan un número en la selección	Cap text de la selecció és un nombre
+1 texto convertido en número	1 text convertit en nombre
+{} textos convertidos en números	{} textos convertits en nombres
+El libro no tiene comentarios	El llibre no té comentaris
+Todos los comentarios	Tots els comentaris
+Imprimir títulos y cuadrícula…	Imprimeix títols i quadrícula…
+Los que usa el libro y los más usados	Els del llibre i els més usats

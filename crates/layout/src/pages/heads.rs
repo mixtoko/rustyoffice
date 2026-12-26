@@ -38,6 +38,12 @@ pub struct Head {
     first_line: bool,
     counts: [u32; 6],
 }
+impl Head {
+    /// The section of the page, and whether it is its first one and its number is even.
+    pub fn place(&self) -> (usize, bool, bool) {
+        (self.sec as usize, self.first_line, self.num % 2 == 0)
+    }
+}
 impl DrawList {
     fn counts(&self) -> [u32; 6] {
         [self.cmds.len(), self.texts.len(), self.links.len(), self.comments.len(), self.objects.len(), self.tables.len()].map(|n| n as u32)

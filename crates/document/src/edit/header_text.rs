@@ -216,6 +216,10 @@ impl Editor {
                 prop += &format!("<w:tab w:val=\"right\" w:pos=\"{}\"/></w:tabs>{spacing}<w:jc w:val=\"left\"/>", ours[1]);
             } else {
                 let k = used.iter().position(|u| *u).unwrap_or(0);
+                // The tab key goes to the middle and to the right, as in Word and LibreOffice.
+                if k == 0 && style.is_empty() && stops.is_empty() {
+                    prop += &format!("<w:tabs><w:tab w:val=\"center\" w:pos=\"{}\"/><w:tab w:val=\"right\" w:pos=\"{}\"/></w:tabs>", twips(width / 2.), twips(width));
+                }
                 prop += &format!("{spacing}<w:jc w:val=\"{}\"/>", ["left", "center", "right"][k]);
             }
             body += &format!("<w:p><w:pPr>{prop}</w:pPr>");
@@ -237,6 +241,53 @@ impl Editor {
             id
         };
         self.doc.sections.iter().map(|s| first(&s.blocks)).filter(|p| *p != 0).collect()
+    }
+    /// The place of a section in the text, to change it.
+    pub fn at_section(&self, k: usize) -> R<TextPos> {
+        let mut id = 0;
+        crate::paragraphs(&self.doc.sections.get(k).ok_or("no hay sección")?.blocks, &mut |p| if id == 0 { id = p.id });
+        (id != 0).then_some(TextPos { p: id, i: 0 }).ok_or("no hay sección".into())
+    }
+    /// The relation of the header or footer that a section has of its own for a kind of page.
+    fn own_story(&self, k: usize, footer: bool, pages: Pages) -> Option<String> {
+        let body = self.tree.root.child("body")?;
+        let s = body.elems().filter_map(|x| if x.is("sectPr") { Some(x) } else { x.child("pPr")?.child("sectPr") }).nth(k)?;
+        let which = if footer { "footerReference" } else { "headerReference" };
+        s.elems().find(|x| x.is(which) && pages.are(x.attr("type").as_deref()))?.attr("id")
+    }
+    /// Whether a section takes its header or footer from the one before. The first one has none before.
+    pub fn follows_previous(&self, k: usize, footer: bool, pages: Pages) -> Option<bool> {
+        (k > 0 && k < self.doc.sections.len()).then(|| self.own_story(k, footer, pages).is_none())
+    }
+    /// With `on`, a section takes its header or footer from the one before; without it, it starts
+    /// with a copy of what that one has, and each of them is changed apart.
+    pub fn follow_previous(&mut self, k: usize, footer: bool, pages: Pages, on: bool) -> R<()> {
+        let at = self.at_section(k)?;
+        if self.follows_previous(k, footer, pages).is_none_or(|now| now == on) {
+            return Ok(());
+        }
+        if on {
+            return self.inherit_header((at, at), footer, pages).map(|_| ());
+        }
+        let rel = match (0..k).rev().find_map(|j| self.own_story(j, footer, pages)) {
+            Some(r) => self.copied_story(footer, &r)?,
+            None => self.empty_story(footer)?,
+        };
+        self.in_section((at, at), |e, s| {
+            let kind = if footer { "footer" } else { "header" };
+            let x = e.xml(&format!("<w:{kind}Reference xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" w:type=\"{}\" r:id=\"{rel}\"/>", pages.name()));
+            s.children.insert(0, Child::E(x));
+            Ok(())
+        })
+        .map(|_| ())
+    }
+    /// The first paragraph of the header or footer that a section shows.
+    pub fn story_start(&self, k: usize, footer: bool, pages: Pages) -> Option<TextPos> {
+        let s = self.doc.sections.get(k)?;
+        let b = (if footer { &s.footers } else { &s.headers })[pages as usize].as_ref()?;
+        let mut id = 0;
+        crate::paragraphs(b, &mut |p| if id == 0 { id = p.id });
+        (id != 0).then_some(TextPos { p: id, i: 0 })
     }
     /// Whether all the sections, of which there are several, show the same header or footer.
     pub fn same_header_everywhere(&self, footer: bool, pages: Pages) -> Option<bool> {
@@ -393,6 +444,70 @@ mod tests {
         assert!(p.chunks.iter().any(|c| matches!(&c.content, RunContent::Field(f) if matches!(&f.kind, crate::fields::LiveField::Date { picture: Some(x), .. } if x == "d MMMM yyyy"))));
     }
 
+    /// A break leaves the headers where they were, and the new section goes on with them until it has its own.
+    #[test]
+    fn a_new_section_follows_the_one_before() {
+        let mut e = editor();
+        let s = e.start();
+        let s = e.write((s, s), "uno", &[]).unwrap();
+        e.set_header_text(s, false, &text(["a", "", ""])).unwrap();
+        e.title_page(s, true).unwrap();
+        let s = e.section_break(s).unwrap();
+        let s = e.write(s, "dos", &[]).unwrap();
+        e.section_break_to(s, crate::Start::Continuous).unwrap();
+        let of = |e: &Editor| e.section_starts().iter().map(|p| e.header_text(*p, false).zones[0].clone()).collect::<Vec<_>>();
+        assert_eq!(of(&e), ["a"; 3]);
+        assert_eq!([0, 1, 2].map(|k| e.follows_previous(k, false, Pages::Usual)), [None, Some(true), Some(true)]);
+        // The cover is that of the first one.
+        assert_eq!(e.doc.sections.iter().map(|s| s.title_page).collect::<Vec<_>>(), [true, false, false]);
+        assert!(e.doc.sections.iter().map(|s| s.start).eq([crate::Start::Page, crate::Start::Page, crate::Start::Continuous]));
+        let steps = e.undo_step_count();
+        e.follow_previous(1, false, Pages::Usual, false).unwrap();
+        assert!(e.undo_step_count() > steps);
+        assert_eq!(of(&e), ["a"; 3]);
+        let at = e.story_start(1, false, Pages::Usual).unwrap();
+        assert!(Some(at) != e.story_start(0, false, Pages::Usual) && Some(at) == e.story_start(2, false, Pages::Usual));
+        e.write((at, at), "b", &[]).unwrap();
+        assert_eq!(of(&e), ["a", "ba", "ba"]);
+        let mut e = Editor::new(e.bytes().unwrap()).unwrap();
+        assert_eq!(of(&e), ["a", "ba", "ba"]);
+        e.follow_previous(1, false, Pages::Usual, true).unwrap();
+        assert_eq!((of(&e), e.follows_previous(1, false, Pages::Usual)), (vec!["a".to_string(); 3], Some(true)));
+        // One before it without any gives an empty one.
+        e.follow_previous(2, true, Pages::Usual, false).unwrap();
+        assert!(e.story_start(2, true, Pages::Usual).is_some() && e.story_start(1, true, Pages::Usual).is_none());
+        assert!(e.follow_previous(9, true, Pages::Usual, false).is_err());
+        assert!(e.undo(false).is_some() && e.story_start(2, true, Pages::Usual).is_none());
+    }
+    /// Without the break, the text is in a section that starts and is headed as the one that went.
+    #[test]
+    fn taking_a_section_break_away_loses_no_header() {
+        let mut e = editor();
+        let s = e.start();
+        let s = e.write((s, s), "uno", &[]).unwrap();
+        e.set_header_text(s, false, &text(["a", "", ""])).unwrap();
+        e.title_page(s, true).unwrap();
+        let end = s.1;
+        let s = e.section_break_to(s, crate::Start::OddPage).unwrap();
+        let s = e.delete((end, s.1)).unwrap();
+        assert_eq!((e.doc.sections.len(), e.header_text(s.1.p, false).zones[0].as_str(), e.doc.sections[0].title_page), (1, "a", true));
+        assert!(!written(&e).contains("w:type w:val"));
+        // With a header of its own, that is the one that stays.
+        let s = e.section_break(s).unwrap();
+        e.follow_previous(1, false, Pages::Usual, false).unwrap();
+        let at = e.story_start(1, false, Pages::Usual).unwrap();
+        e.write((at, at), "b", &[]).unwrap();
+        let s = e.delete((end, s.1)).unwrap();
+        assert_eq!((e.doc.sections.len(), e.header_text(s.1.p, false).zones[0].as_str()), (1, "ba"));
+        e.undo(false);
+        assert_eq!(e.doc.sections.len(), 2);
+        assert_eq!(e.header_text(e.start().p, false).zones[0], "a");
+    }
+    fn written(e: &Editor) -> String {
+        let mut o = String::new();
+        e.tree.root.write(&mut o);
+        o
+    }
     /// Editing it again keeps the letters it had.
     #[test]
     fn letters_stay() {

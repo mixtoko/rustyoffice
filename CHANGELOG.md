@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyCalc: Convert Text to Numbers** (Edit menu, and More Tools on the Data tab), for the amounts, dates and percentages that came as texts and that nothing adds up.
+- **RustyCalc: Next Comment and Previous Comment**, through all the sheets, beside the order that shows, hides or deletes them all.
+- **RustyCalc: the custom number format has the usual codes to start from**, not only those of the workbook.
 - **RustyImpress, in the ribbon: what the tabs of PowerPoint have at hand.** Transitions has the effect options, the duration, going on after some seconds and by a click; Animations has the
   effect options (direction, by paragraphs), when the effect starts, how long it lasts and waits, and moving it before or after the others, and marks the effect that the shape has; the slide
   show has its times, its narration, the loop and the presenter console as boxes to tick; Home has the line spacing, the vertical alignment, the columns and the highlight of the text, and turning
@@ -19,12 +22,23 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Fixed
 - RustyWriter: updating a document with a table of contents in each chapter reads it once and not once for each: with 200 of them and 5,000 paragraphs, 0.23 s and not 9.
+- RustyWriter: Format Page Numbers, next to Page Number: how they are written and where they start, as for a paper that counts from its third page. It was only in Page Format.
+- RustyWriter: closing the search with Esc leaves the cursor at the match in sight, and not where it was before.
+- RustyWriter: the title of a bibliography is a heading, so the table of contents has it.
+- RustyWriter: Tab with a picture of a cell chosen goes to the next cell.
+- RustyWriter: a section break put before a heading or an item of a list leaves no empty heading or item behind, that took a number and a line of the table of contents.
+- RustyWriter: F3 after the name of an AutoText puts it, as in Word and LibreOffice. It did nothing.
+- RustyWriter: a document that records its changes shows the button pressed as soon as it is opened, not after the first key.
+- RustyWriter and RustyImpress: a table pasted in the data of a new chart takes the place of the sample, names included, wherever the cursor is. Rows and series of the sample stayed below it.
+- RustyWriter and RustyImpress paste what another program copied only as a web page, without its text beside it.
+- In a protected document, a mark that is out of place in the format of a paragraph no longer opens another part of it once it is saved.
 - **RustyImpress: with several slides picked, the layout, the background, the transition and its options are for all of them.** They changed only the one in view.
 - **RustyImpress and RustyDraw: a new column no longer takes a table out of the slide.** The columns get narrower when there is no more room.
 - **Every option of the Print and PDF dialogs can be reached** in a low window or with a large interface: those that did not fit were left out. They scroll with the wheel and follow the keyboard.
 - **A document that somebody has open in Word, Excel or PowerPoint says so** on opening it and before saving over it, as it already did with LibreOffice.
 
 ### Changed
+- RustyCalc: what was called Sheet Printing is now Print Titles and Gridlines, which is what is looked for in it.
 - RustyImpress: an entrance or an exit given to a list of a slide comes paragraph by paragraph, as in PowerPoint. «As one object» is in its options.
   interface and in English; the list says our name and the menu it is in.
 - **RustyCalc: the cells that a formula names have colors while it is edited**, the same on the sheet and in the text, each with its own.
@@ -54,6 +68,27 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress: the sections of the properties panel are open as soon as a presentation is, without a click first (in files of up to 12 MB).
 - RustyImpress: undoing a change of language with the cursor in a text leaves the cursor where it was, and not the whole paragraph chosen.
 - RustyImpress: a new sheet, text or drawing put in a slide and what is first written in it are undone in one step.
+
+- **RustyWriter: a header and a footer of its own for each section.** "Link to Previous Section", in the ribbon while a header is written and in the fields menu, breaks the link or puts it back; the
+  label of the header says its section, and whether it is that of the first page or of the even ones. Continuous, even page and odd page section breaks besides the usual one.
+- RustyWriter, mail merge: Address Block and Greeting Line, made with the columns that look like it by their name, and Finish > Print.
+- RustyWriter: the right button on a style of the ribbon modifies it or updates it from the selection. "Moderate" margins, and "Line spacing options" at the end of that list.
+- RustyWriter: Split Cell asks for the columns and rows, and also splits a cell that was not merged.
+- RustyWriter: Find a Command knows what Word and LibreOffice Writer call our orders.
+
+### Changed
+- RustyWriter: Enter in an empty item of a sublist goes up one level, as in Word and LibreOffice; at the first level it leaves the list, as before.
+- RustyWriter: in a new header or footer, the Tab key goes to the middle and then to the right.
+- RustyWriter: in a table, Formula proposes to add up what is on its left when there is nothing above, as Word does.
+
+### Fixed
+- **RustyWriter: cells copied from a spreadsheet are pasted as a table**, with their widths, borders and colours. Their texts ended up together in one line.
+- **RustyWriter: a section break leaves the header in the section where it was**, and the new one goes on with it. It went to the last section, and the first one was left without any.
+  Deleting a section break no longer loses the header of the text before it.
+- RustyWriter: a double click on the header of a page edits that of its section, not that of the section of the cursor; and "Different First Page" is about the section in sight.
+- RustyWriter: a text box or a shape anchored in the middle of a word no longer cuts it in two at the end of a line, nor marks it as misspelled.
+- RustyWriter: in a protected form that has just been opened, Tab goes to the first field and what is typed is written in it. It asked for a click first.
+- RustyWriter: in a low window, the mail merge panel no longer goes over the status bar.
 
 ## [0.11.0-alpha] - 2026-12-26
 

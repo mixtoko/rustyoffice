@@ -102,6 +102,43 @@ Data(Group(true))	agrupar filas; esquema; agrupar
 BordersMenu	bordos das celas; liñas das celas
 Dialog(Calc(More(Show(Gridlines))))	agochar liñas da grade; liñas da grade
 =writer
+MenuColor(true)	resaltar; realzar; rotulador fluorescente
+Writer(Paragraph)	sangría; sangría francesa; sangría da primeira liña; espazamento; manter co seguinte
+LineSpacingMenu	dobre espazo; espazo e medio; espazamento entre liñas
+WriterLayout(Navigator)	panel de navegación; esquema do documento; mapa do documento
+WriterLayout(Tool(Colors))	tema; temas; conxunto de estilos; formato do documento
+WriterLayout(Contents)	índice; índice de contidos; táboa de contido; sumario
+WriterLayout(FiguresIndex)	táboa de ilustracións; índice de figuras
+WriterLayout(Reference)	referencia cruzada
+WriterLayout(Citation)	bibliografía; apa; fontes bibliográficas
+WriterLayout(Legend)	lenda; título de imaxe; pé de foto
+Writer(Note(false))	nota a pé de páxina
+Writer(Track)	control de cambios; revisión; seguimento de cambios
+Writer(Compare(Combine))	combinar revisións; fusionar documentos
+WriterLayout(Protect)	restrinxir a edición; só lectura
+MailMerge(Open)	combinación de correspondencia; cartas; carta modelo
+WriterLayout(PageFormat)	configurar páxina; estilo de páxina; tamaño do papel
+WriterLayout(PageNumbers)	comezar a numeración noutra páxina; números romanos
+Ribbon(Part(Turned))	horizontal; apaisado; vertical
+WriterLayout(TurnPage)	unha páxina horizontal
+Writer(DifferentFirst)	primeira páxina diferente
+Ribbon(Part(PageNumber(true)))	numerar páxinas; numeración de páxinas
+Writer(SectionBreak)	sección nova; salto manual
+WriterLayout(AutoText)	texto automático; elementos rápidos
+WriterLayout(Thesaurus)	sinónimos; dicionario de sinónimos
+Shared(Aloud(Read))	ler en voz alta
+WriterLayout(TabStops)	tabulador; tabuladores; puntos de recheo
+Letters(Dialog)	fonte; formato de carácter; espazamento entre caracteres
+Shared(Form(Menu))	controis de contido; caixa de verificación; formulario
+WriterLayout(Marks)	caracteres non imprimibles; amosar todo; marcas de parágrafo
+WriterLayout(PageColorMenu)	fondo de páxina
+WriterLayout(Fill)	sombreado; recheo
+Ribbon(Part(Borders))	bordos e sombreado; recadro
+TableMenu	grade; táboa nova
+WriterLayout(TextToTable)	converter texto en táboa
+WriterLayout(WrapMenu)	axustar texto; diante do texto; detrás do texto
+StylesMenu	galería de estilos; título 1
+Letters(Caps)	cambiar maiúsculas e minúsculas
 =impress
 Ribbon(Part(Slides(Show(0))))	vista do moderador; dúas pantallas
 Print	folletos; imprimir notas; diapositivas por páxina

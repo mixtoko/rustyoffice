@@ -190,6 +190,7 @@ const COMMON: &[Entry] = &[
     Entry(All, "Ctrl+Mayús+V", Action::PasteValues, "Pegar sin formato"),
     Entry(All, "Ctrl+A", Action::All, "Seleccionar todo"),
     Entry(All, "Ctrl+F", Action::Find, "Buscar"),
+    Entry(Writer, "F3", habit(Habit::ExpandText), "Poner el texto automático"),
     Entry(All, "F3", ELSEWHERE, "Buscar siguiente"),
     Entry(All, "Ctrl+Mayús+F", habit(Habit::FindAgain), "Repetir la búsqueda"),
     Entry(All, "Ctrl+Mayús+Alt+V", Action::PasteValues, "Pegar sin formato"),
@@ -235,7 +236,6 @@ const COMMON: &[Entry] = &[
     // Text documents.
     Entry(Writer, "F2", Action::WriterLayout(Am::TableFormula), "Fórmula"),
     Entry(Writer, "Ctrl+F2", habit(Habit::Fields), "Campos"),
-    Entry(Writer, "F3", habit(Habit::ExpandText), "Poner el texto automático"),
     Entry(Writer, "F4", habit(Habit::ObjectSize), "Tamaño del objeto"),
     Entry(Writer, "Mayús+F4", habit(Habit::NextObject), "Elegir el objeto siguiente"),
     Entry(Writer, "F8", habit(Habit::Extend), "Ampliar la selección con las flechas"),
@@ -710,6 +710,9 @@ mod tests {
             for (i, a) in t.iter().enumerate() {
                 let again = t[..i].iter().find(|b| b.1 == a.1 && (a.0 as u8 == b.0 as u8));
                 assert!(again.is_none(), "{}: {} and {}", a.1, a.3, again.map_or("", |b| b.3));
+                // The first one is taken: one for all of them before it would leave it out.
+                let hidden = t[..i].iter().find(|b| b.1 == a.1 && b.0 as u8 == All as u8 && a.2 != ELSEWHERE);
+                assert!(hidden.is_none(), "{}: {} is hidden by {}", a.1, a.3, hidden.map_or("", |b| b.3));
             }
         }
         // The same keys do one thing in texts and another one in sheets.

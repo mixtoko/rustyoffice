@@ -172,3 +172,52 @@ fn what_a_chart_may_have_from_the_list() {
     let g = now(&mut b);
     assert!(g.series().all(|s| s.trends.is_empty()) && g.groups.iter().any(|q| q.secondary));
 }
+
+#[test]
+fn a_formula_with_hundreds_of_sheets_is_typed_quickly() {
+    let mut b = book(&[("A1", "1")]);
+    b.app.edit(|e, v| {
+        for k in 0..999 {
+            let n = v.workbook.sheets.len();
+            e.add_sheet(&mut v.workbook, n - 1).and_then(|i| e.rename(&mut v.workbook, i, &format!("Año {k}")))?;
+        }
+        Ok(())
+    });
+    choose(&mut b, "C1");
+    let f = format!("={}", (0..200).map(|k| format!("'año {}'!A{}", 998 - k, k + 1)).collect::<Vec<_>>().join("+"));
+    assert!(b.app.start_cell(Some("")));
+    b.app.type_in_cell(&f);
+    assert_eq!(b.app.tabs[b.app.current].cell.as_ref().unwrap().named.len(), 200);
+    let t = testdir::CpuTimer::start();
+    for _ in 0..20 {
+        let c = b.app.tabs[b.app.current].cell.as_mut().unwrap();
+        c.named.clear();
+        b.app.mark();
+    }
+    let t = t.elapsed().as_secs_f64() / 20.;
+    eprintln!("per key: {:.2} ms", t * 1e3);
+    assert!(t < 0.05, "{t}");
+}
+
+#[test]
+fn from_comment_to_comment() {
+    let mut b = book(&[("A1", "1")]);
+    run(&mut b, Quick::Comment(true));
+    assert_eq!(b.app.sheet_view().unwrap().idx, 0);
+    b.app.edit(|e, v| {
+        e.add_sheet(&mut v.workbook, 0)?;
+        for (i, at) in [(0, (4, 1)), (0, (60, 2)), (1, (2, 0))] {
+            e.set_comment(&mut v.workbook, i, at, Some("x".into()))?;
+        }
+        Ok(())
+    });
+    choose(&mut b, "A1");
+    let mut seen = vec![];
+    for next in [true, true, true, true, false, false] {
+        run(&mut b, Quick::Comment(next));
+        let v = b.app.sheet_view().unwrap();
+        seen.push((v.idx, v.selection().unwrap().1));
+    }
+    let want = [(0, (4, 1)), (0, (60, 2)), (1, (2, 0)), (0, (4, 1)), (1, (2, 0)), (0, (60, 2))];
+    assert_eq!(seen, want);
+}

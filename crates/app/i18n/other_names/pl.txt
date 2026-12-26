@@ -102,6 +102,43 @@ Data(Group(true))	grupuj wiersze; konspekt; grupuj
 BordersMenu	obramowanie komórek; linie komórek
 Dialog(Calc(More(Show(Gridlines))))	ukryj linie siatki; linie siatki
 =writer
+MenuColor(true)	wyróżnij; zakreślacz; kolor wyróżnienia tekstu
+Writer(Paragraph)	wcięcie; wysunięcie; wcięcie pierwszego wiersza; odstępy; razem z następnym
+LineSpacingMenu	podwójny odstęp; odstępy między wierszami i akapitami; pojedyncza interlinia
+WriterLayout(Navigator)	okienko nawigacji; konspekt dokumentu; mapa dokumentu
+WriterLayout(Tool(Colors))	motyw; motywy; zestaw stylów; formatowanie dokumentu
+WriterLayout(Contents)	spis treści; indeks
+WriterLayout(FiguresIndex)	spis ilustracji; spis rysunków; spis tabel
+WriterLayout(Reference)	odsyłacz; odwołanie
+WriterLayout(Citation)	bibliografia; apa; źródła; wstaw cytat
+WriterLayout(Legend)	podpis; wstaw podpis
+Writer(Note(false))	przypis dolny
+Writer(Track)	śledź zmiany; recenzja; rejestruj zmiany
+Writer(Compare(Combine))	scal dokumenty; połącz poprawki
+WriterLayout(Protect)	ogranicz edytowanie; tylko do odczytu
+MailMerge(Open)	korespondencja seryjna; listy seryjne
+WriterLayout(PageFormat)	ustawienia strony; styl strony; rozmiar papieru
+WriterLayout(PageNumbers)	rozpocznij numerację od; cyfry rzymskie
+Ribbon(Part(Turned))	pozioma; pionowa; orientacja strony
+WriterLayout(TurnPage)	jedna strona pozioma
+Writer(DifferentFirst)	inna pierwsza strona
+Ribbon(Part(PageNumber(true)))	numery stron; numerowanie stron
+Writer(SectionBreak)	nowa sekcja; podział ręczny
+WriterLayout(AutoText)	autotekst; szybkie części; bloki konstrukcyjne
+WriterLayout(Thesaurus)	synonimy; słownik wyrazów bliskoznacznych
+Shared(Aloud(Read))	czytaj na głos
+WriterLayout(TabStops)	tabulatory; znaki wiodące
+Letters(Dialog)	czcionka; format znaków; odstępy między znakami
+Shared(Form(Menu))	kontrolki zawartości; deweloper; pole wyboru; formularz
+WriterLayout(Marks)	znaki niedrukowane; pokaż wszystko; znaczniki akapitu
+WriterLayout(PageColorMenu)	tło strony
+WriterLayout(Fill)	cieniowanie; wypełnienie
+Ribbon(Part(Borders))	obramowanie i cieniowanie; ramka
+TableMenu	siatka; nowa tabela
+WriterLayout(TextToTable)	konwertuj tekst na tabelę
+WriterLayout(WrapMenu)	zawijaj tekst; przed tekstem; za tekstem; równo z tekstem
+StylesMenu	galeria stylów; nagłówek 1
+Letters(Caps)	zmień wielkość liter; wersaliki
 =impress
 Ribbon(Part(Slides(Show(0))))	widok prezentera; dwa ekrany
 Print	materiały informacyjne; drukuj notatki; slajdy na stronie

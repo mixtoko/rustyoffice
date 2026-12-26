@@ -133,6 +133,7 @@ pub(crate) use calc_changes::change_said;
 pub(crate) use shared::threads::told;
 mod calc_tables;
 mod my_bars;
+mod page_edges;
 mod ribbon;
 pub use ribbon::offer;
 pub(crate) mod access;
@@ -141,7 +142,7 @@ pub(crate) use tools::contrast::theme as theme_for;
 pub(crate) use tools::properties::outgoing_or_none;
 pub(crate) use mail_merge::dialog as merge_dialog;
 pub(crate) use mail_merge::chosen as merge_file;
-pub(crate) use compare::dialog as compare_dialog;
+pub(crate) use compare::{chosen as compare_file, dialog as compare_dialog};
 use crate::text_field::TextField;
 use crate::sheet_view::SheetView;
 use crate::word_view::WordView;
@@ -988,7 +989,10 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
             let mut f = Fonts::default();
             let look = opening::mark(&mut d);
             let send = |mut p: Vec<Page>| {
-                let at = opening::find(&mut p, &look);
+                let mut at = opening::find(&mut p, &look);
+                if let Some(o) = &mut at {
+                    o.tracks = d.track_changes;
+                }
                 sender(Event::Word(id, p, at))
             };
             let p = layout::layout_with(&d, &mut f, &mut |p| send(p));
@@ -3658,6 +3662,12 @@ impl App {
         if self.query.is_some() {
             match k {
                 Key::Esc => {
+                    // What was found while it was typed is in sight: the cursor stays there.
+                    if self.focus == Some(FieldId::Search) {
+                        if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+                            v.select_match();
+                        }
+                    }
                     self.close_search();
                     return None;
                 }

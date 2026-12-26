@@ -1700,7 +1700,6 @@ no termina en	endet nicht mit
 o bien	oder
 y además	und
 Filtro estándar…	Standardfilter…
-Impresión de la hoja…	Drucken der Tabelle…
 Ajustar a páginas	An Seiten anpassen
 Columnas que se repiten	Wiederholungsspalten
 Escala	Skalierung
@@ -4696,7 +4695,6 @@ Cifras enteras como mínimo	Mindestanzahl Ganzzahlstellen
 Contable	Buchhaltung
 Contable doble	Buchhaltung doppelt
 Ft	Ft
-Los que ya usa el libro	In der Mappe bereits verwendet
 Muy fino	Haarlinie
 Raya y dos puntos	Strich-Punkt-Punkt
 Rayas gruesas	Dicke Striche
@@ -6197,3 +6195,36 @@ Destello en negrita	Fett aufblitzen
 Aparición de la negrita	Fett einblenden
 Subrayado letra a letra	Buchstabenweise unterstreichen
 Color de pincel	Pinselfarbe
+Salto de sección continuo	Fortlaufender Abschnittsumbruch
+Salto de sección en página par	Abschnittsumbruch auf gerader Seite
+Salto de sección en página impar	Abschnittsumbruch auf ungerader Seite
+Encabezado de la primera página	Kopfzeile der ersten Seite
+Pie de la primera página	Fußzeile der ersten Seite
+Encabezado de las páginas pares	Kopfzeile der geraden Seiten
+Pie de las páginas pares	Fußzeile der geraden Seiten
+Entra primero en el encabezado o en el pie, con un doble clic	Gehen Sie zuerst mit einem Doppelklick in die Kopf- oder Fußzeile
+Es la primera sección: no hay ninguna anterior	Das ist der erste Abschnitt: Es gibt keinen davor
+igual que la anterior	wie vorheriger
+sección {}	Abschnitt {}
+Vincular a la sección anterior	Mit vorherigem Abschnitt verknüpfen
+Opciones de interlineado…	Zeilenabstandsoptionen…
+Estimado/a {}:	Sehr geehrte/r {},
+Las columnas de los datos no dicen cuál es cada una: pon los campos de uno en uno	Die Spalten der Daten sagen nicht, was sie enthalten: Fügen Sie die Felder einzeln ein
+Bloque de direcciones	Adressblock
+Línea de saludo	Grußzeile
+Márgenes moderados (1,9 cm a los lados)	Mittlere Ränder (1,9 cm an den Seiten)
+Modificar el estilo…	Formatvorlage ändern…
+Todos los estilos	Alle Formatvorlagen
+Salto de sección en página siguiente	Abschnittsumbruch auf nächster Seite
+Número de columnas	Spaltenanzahl
+Número de filas	Zeilenanzahl
+Formato de los números de página	Seitenzahlen formatieren
+Formato de los números de página…	Seitenzahlen formatieren…
+Convertir textos en números	Text in Zahlen umwandeln
+No hay textos que digan un número en la selección	Kein Text der Auswahl ist eine Zahl
+1 texto convertido en número	1 Text in eine Zahl umgewandelt
+{} textos convertidos en números	{} Texte in Zahlen umgewandelt
+El libro no tiene comentarios	Die Arbeitsmappe enthält keine Kommentare
+Todos los comentarios	Alle Kommentare
+Imprimir títulos y cuadrícula…	Drucktitel und Gitternetzlinien…
+Los que usa el libro y los más usados	Die der Arbeitsmappe und die üblichen

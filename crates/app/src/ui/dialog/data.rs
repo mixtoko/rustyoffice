@@ -127,7 +127,7 @@ impl App {
             v.push(op("Quitar área de impresión", "", cmd(SheetOp::Area(false))));
         }
         v.push(op("Formato de página…", "", opener(Open::SheetPaper)));
-        v.push(op("Impresión de la hoja…", "", opener(Open::SheetPrint)));
+        v.push(op("Imprimir títulos y cuadrícula…", "", opener(Open::SheetPrint)));
         let active = self.sheet_view().map(|v| v.idx);
         v.push(rule());
         v.extend(self.protect_option(active));

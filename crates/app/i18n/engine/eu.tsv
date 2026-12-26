@@ -1413,3 +1413,6 @@ el índice comparte párrafo con otro texto: sepáralo antes de cambiar lo que l
 ese índice ya no está	aurkibide hori ez dago jada
 pon el cursor en un capítulo, debajo de un título de primer nivel	jarri kurtsorea kapitulu batean, lehen mailako izenburu baten azpian
 El índice limitado a un marcador se guarda en ODT como índice de su capítulo.	Laster-marka batera mugatutako aurkibidea bere kapituluaren aurkibide gisa gordetzen da ODTn.
+elige en cuántas columnas o filas se divide	aukeratu zenbat zutabe edo errenkadatan zatituko den
+esa celda no se puede dividir en más filas de las que tiene combinadas	gelaxka hori ezin da zatitu konbinatuta dituen baino errenkada gehiagotan
+esa celda es demasiado estrecha para tantas columnas	gelaxka hori estuegia da hainbeste zutabetarako

@@ -323,7 +323,11 @@ const EDIT_CALC: &[Row] = &[
     Always("Pegado especial…", "Ctrl+Mayús+V", Action::PasteValues), Line,
     ALL, Line,
     FIND, REPLACE, Always("Ir a celdas especiales…", "", more(More::Special)), Line,
-    Always("Borrar contenido", "Supr", Action::Backspace), Always("Borrar todo", "", quick(Quick::ClearAll)), Always("Borrar comentarios y notas", "", quick(Quick::ClearNotes)), Always("Quitar hipervínculos", "", quick(Quick::ClearLinks)), Always("Borrar parte del contenido…", "", more(More::Clear)), Always("Convertir fórmulas en valores", "", more(More::ToValues)), Line,
+    Always("Borrar contenido", "Supr", Action::Backspace), Always("Borrar todo", "", quick(Quick::ClearAll)), Always("Borrar comentarios y notas", "", quick(Quick::ClearNotes)), Always("Quitar hipervínculos", "", quick(Quick::ClearLinks)), Always("Borrar parte del contenido…", "", more(More::Clear)), Always("Convertir fórmulas en valores", "", more(More::ToValues)), Always("Convertir textos en números", "", quick(Quick::ToNumbers)), Line,
+    Sub("Comentarios", &[
+        Always("Comentario siguiente", "", quick(Quick::Comment(true))), Always("Comentario anterior", "", quick(Quick::Comment(false))), Line,
+        Always("Mostrar todos los comentarios", "", more(More::Notes(Some(true)))), Always("Ocultar todos los comentarios", "", more(More::Notes(Some(false)))), Always("Eliminar todos los comentarios", "", more(More::Notes(None))),
+    ], &[]),
     Sub("Control de cambios", &[
         Do("Registrar cambios", tr(Tr::Record)), Do("Ver los cambios", tr(Tr::Show)), Do("Lista de cambios", tr(Tr::List)), Line,
         Do("Aceptar este cambio", tr(Tr::Here(true))), Do("Rechazar este cambio", tr(Tr::Here(false))), Line,
@@ -402,8 +406,13 @@ macro_rules! objects {
 }
 const OBJECT: Row = Sub("Objeto", objects!(), &[]);
 const OBJECT_WRITER: Row = Sub("Objeto", objects!(Always("Convertir en texto lo incrustado de otros programas", "", wl(Am::Dissolve))), &[]);
+const SECTION_BREAKS: Row = Sub(
+    "Salto de sección",
+    &[Do("Salto de sección en página siguiente", wr(Wr::SectionBreak)), Do("Salto de sección continuo", wr(Wr::SectionBreakOf(0))), Do("Salto de sección en página par", wr(Wr::SectionBreakOf(1))), Do("Salto de sección en página impar", wr(Wr::SectionBreakOf(2)))],
+    &[Menu(Action::InsertMenu)],
+);
 const INSERT_WRITER: &[Row] = &[
-    Do("Salto de página", Action::PageBreak), Do("Salto de columna", wr(Wr::ColumnBreak)), Do("Salto de sección", wr(Wr::SectionBreak)), Do("Página en blanco", wt(Wt::BlankPage)), Do("Portada…", wt(Wt::Cover)), Do("Quitar la portada", wt(Wt::RemoveCover)), Line,
+    Do("Salto de página", Action::PageBreak), Do("Salto de columna", wr(Wr::ColumnBreak)), SECTION_BREAKS, Do("Página en blanco", wt(Wt::BlankPage)), Do("Portada…", wt(Wt::Cover)), Do("Quitar la portada", wt(Wt::RemoveCover)), Line,
     Do("Imagen…", Action::Image), Do("Gráfico…", opens(Open::NewChart)), Do("Ecuación…", Action::Equation), Do("Forma…", wl(Am::ShapesMenu)), Do("Cuadro de texto", wl(Am::Draw(0))), DIAGRAM, FONTWORK, QR, Do("Línea horizontal", wt(Wt::Line)), Do("Documento…", wl(Am::InsertDocument)), OBJECT_WRITER, SIGNATURE, Line,
     Do("Hipervínculo…", wr(Wr::Link)), Do("Marcador y referencia…", wr(Wr::Bookmarks)), Do("Comentario…", wr(Wr::Comment)), Do("Nota al pie", wr(Wr::Note(false))), Do("Nota al final", wr(Wr::Note(true))), Do("Leyenda…", wl(Am::Legend)), Do("Índices, referencias y citas…", wl(Am::ReferencesMenu)), Line,
     Do("Caracteres especiales…", wr(Wr::SpecialChars)), Do("Campos y primera página…", wr(Wr::FieldsMenu)), Do("Campos de formulario…", Action::Shared(Cmd::Form(Fo::Menu))), Always("Encabezado…", "", Action::OpenHeaderFooter(false)), Always("Pie y número de página…", "", Action::OpenHeaderFooter(true)), Do("Secciones con nombre…", wl(Am::NamedSections)), Do("Sobre…", opens(Open::Envelope)), Rest,
@@ -509,7 +518,7 @@ const FORMAT_CALC: &[Row] = &[
     Sub("Filas", &[Always("Alto de fila…", "", cells(CellsOp::Size(true))), Always("Alto óptimo", "", cells(CellsOp::Optimal(true))), Line, Always("Ocultar filas", "", Action::Hide(true, true)), Always("Mostrar filas", "", Action::Hide(true, false))], &[]),
     Sub("menú::Columnas", &[Always("Ancho de columna…", "", cells(CellsOp::Size(false))), Always("Ancho óptimo", "", cells(CellsOp::Optimal(false))), Line, Always("Ocultar columnas", "", Action::Hide(false, true)), Always("Mostrar columnas", "", Action::Hide(false, false))], &[]), Line,
     Do("Formato condicional…", opens(Open::Conditional)), Do("Nueva regla condicional…", opens(Open::NewConditional)), Do("Formato de tabla…", dt(Dt::Autoformat)), Always("Estilo de la celda", "", Action::StylesMenu), Always("Colores y fuentes…", "", more(More::Theme)), PICTURE, RECOLOR, FILTER, OBJECTS, Line,
-    Always("Configurar página…", "", Action::PageMenu), Do("Formato de página…", opens(Open::SheetPaper)), Do("Impresión de la hoja…", opens(Open::SheetPrint)), Do("Definir área de impresión", Action::Dialog(Act::DoSheet(SheetOp::Area(true)))), Own("Quitar área de impresión", Action::Dialog(Act::DoSheet(SheetOp::Area(false)))),
+    Always("Configurar página…", "", Action::PageMenu), Do("Formato de página…", opens(Open::SheetPaper)), Do("Imprimir títulos y cuadrícula…", opens(Open::SheetPrint)), Do("Definir área de impresión", Action::Dialog(Act::DoSheet(SheetOp::Area(true)))), Own("Quitar área de impresión", Action::Dialog(Act::DoSheet(SheetOp::Area(false)))),
 ];
 const OBJECTS: Row = Sub("Organizar", &[
     Do("Traer al frente", ob(Ask::Order(Order::Front))), Do("Adelante un puesto", ob(Ask::Order(Order::Forward))), Do("Atrás un puesto", ob(Ask::Order(Order::Backward))), Do("Enviar al fondo", ob(Ask::Order(Order::Back))), Line,
@@ -565,7 +574,7 @@ const TABLE_WRITER: &[Row] = &[
     ], TABLES),
     Sub("Eliminar", &[Do("Eliminar fila", Action::TableCells(false, true)), Do("Eliminar columna", Action::TableCells(true, true)), Do("Eliminar tabla", Action::RemoveTable)], TABLES),
     Do("Seleccionar", wt(Wt::SelectMenu)), Line,
-    Do("Combinar celdas", wl(Am::Merge)), Do("Dividir celda", wl(Am::Divide)), Do("Dividir tabla", wl(Am::SplitTable)), Do("Unir con la tabla siguiente", wl(Am::JoinTables)), Line,
+    Do("Combinar celdas", wl(Am::Merge)), Do("Dividir celda…", wl(Am::Divide)), Do("Dividir tabla", wl(Am::SplitTable)), Do("Unir con la tabla siguiente", wl(Am::JoinTables)), Line,
     Sub("Tamaño", &[Do("Ancho de columna y alto de fila…", wl(Am::TableSize)), Do("Ancho óptimo de las columnas", wt(Wt::FitColumns)), Do("Distribuir columnas", wl(Am::Distribute(true))), Do("Distribuir filas", wl(Am::Distribute(false)))], TABLES), Line,
     Do("Convertir texto en tabla…", wl(Am::TextToTable)), Do("Convertir tabla en texto…", wl(Am::TableToText)), Line,
     Do("Fórmula…", wl(Am::TableFormula)), Do("Actualizar fórmulas", wl(Am::UpdateFormulas)), Do("Ordenar filas…", wl(Am::Sort)), Always("Reconocer números al escribir", "", wl(Am::TableNumbers)), Line,

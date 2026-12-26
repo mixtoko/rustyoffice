@@ -102,6 +102,43 @@ Data(Group(true))	grouper les lignes; plan; grouper
 BordersMenu	bordures de cellule; quadrillage des cellules
 Dialog(Calc(More(Show(Gridlines))))	supprimer le quadrillage; masquer le quadrillage
 =writer
+MenuColor(true)	surligner; surlignage; surligneur
+Writer(Paragraph)	retrait; retrait négatif; retrait de première ligne; alinéa; espacement; paragraphes solidaires
+LineSpacingMenu	double interligne; interligne et espacement; interligne simple
+WriterLayout(Navigator)	volet de navigation; plan du document; explorateur de document
+WriterLayout(Tool(Colors))	thème; thèmes; jeu de styles; mise en forme du document; polices du thème
+WriterLayout(Contents)	table des matières; sommaire; index
+WriterLayout(FiguresIndex)	table des illustrations; liste des figures
+WriterLayout(Reference)	renvoi; référence croisée
+WriterLayout(Citation)	bibliographie; apa; sources; insérer une citation
+WriterLayout(Legend)	légende; insérer une légende
+Writer(Note(false))	note de bas de page
+Writer(Track)	suivi des modifications; révision; enregistrer les modifications
+Writer(Compare(Combine))	fusionner des documents; combiner les révisions
+WriterLayout(Protect)	restreindre la modification; lecture seule
+MailMerge(Open)	publipostage; lettres types; mailing
+WriterLayout(PageFormat)	mise en page; style de page; reliure; format du papier
+WriterLayout(PageNumbers)	commencer la numérotation à; chiffres romains
+Ribbon(Part(Turned))	paysage; portrait; orientation de la page
+WriterLayout(TurnPage)	une seule page en paysage
+Writer(DifferentFirst)	première page différente
+Ribbon(Part(PageNumber(true)))	numéros de page; numéroter les pages
+Writer(SectionBreak)	nouvelle section; saut manuel
+WriterLayout(AutoText)	insertion automatique; quickpart; blocs de construction
+WriterLayout(Thesaurus)	synonymes; dictionnaire des synonymes
+Shared(Aloud(Read))	lire à haute voix
+WriterLayout(TabStops)	tabulations; taquets; points de suite
+Letters(Dialog)	police; format de caractère; espacement des caractères; texte masqué
+Shared(Form(Menu))	contrôles de contenu; développeur; case à cocher; formulaire
+WriterLayout(Marks)	caractères non imprimables; afficher tout; marques de paragraphe
+WriterLayout(PageColorMenu)	arrière-plan de la page
+WriterLayout(Fill)	trame de fond; remplissage
+Ribbon(Part(Borders))	bordures et trame; encadré
+TableMenu	grille; nouveau tableau
+WriterLayout(TextToTable)	convertir le texte en tableau
+WriterLayout(WrapMenu)	habillage; devant le texte; derrière le texte; aligné sur le texte
+StylesMenu	galerie de styles; titre 1
+Letters(Caps)	modifier la casse; majuscules
 =impress
 Ribbon(Part(Slides(Show(0))))	mode présentateur; deux écrans
 Print	documents; prospectus; imprimer les commentaires; diapositives par page

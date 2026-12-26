@@ -102,6 +102,43 @@ Data(Group(true))	rijen groeperen; overzicht; groeperen
 BordersMenu	celranden; lijnen rond cellen
 Dialog(Calc(More(Show(Gridlines))))	rasterlijnen verbergen; rasterlijnen
 =writer
+MenuColor(true)	markeren; markeringsstift; tekstmarkeringskleur
+Writer(Paragraph)	inspringing; verkeerd-om inspringen; eerste regel inspringen; afstand; bij volgende alinea houden
+LineSpacingMenu	dubbele regelafstand; regel- en alinea-afstand; enkele regelafstand
+WriterLayout(Navigator)	navigatiedeelvenster; documentoverzicht; documentstructuur
+WriterLayout(Tool(Colors))	thema; thema's; stijlset; documentopmaak; themalettertypen
+WriterLayout(Contents)	inhoudsopgave; index
+WriterLayout(FiguresIndex)	lijst met afbeeldingen; lijst met tabellen
+WriterLayout(Reference)	kruisverwijzing
+WriterLayout(Citation)	bibliografie; apa; bronnen; citaat invoegen
+WriterLayout(Legend)	bijschrift; bijschrift invoegen
+Writer(Note(false))	voetnoot
+Writer(Track)	wijzigingen bijhouden; revisies
+Writer(Compare(Combine))	documenten samenvoegen; revisies combineren
+WriterLayout(Protect)	bewerken beperken; alleen-lezen
+MailMerge(Open)	afdruk samenvoegen; standaardbrieven; verzendlijsten
+WriterLayout(PageFormat)	pagina-instelling; pagina-opmaakprofiel; papierformaat
+WriterLayout(PageNumbers)	nummering beginnen bij; Romeinse cijfers
+Ribbon(Part(Turned))	liggend; staand; afdrukstand
+WriterLayout(TurnPage)	één liggende pagina
+Writer(DifferentFirst)	eerste pagina afwijkend
+Ribbon(Part(PageNumber(true)))	paginanummers; pagina's nummeren
+Writer(SectionBreak)	nieuwe sectie; handmatig einde
+WriterLayout(AutoText)	autotekst; snelonderdelen; bouwstenen
+WriterLayout(Thesaurus)	synoniemen; synoniemenlijst
+Shared(Aloud(Read))	hardop voorlezen
+WriterLayout(TabStops)	tabs; tabstops; opvulteken
+Letters(Dialog)	lettertype; tekenopmaak; tekenafstand; verborgen tekst
+Shared(Form(Menu))	inhoudsbesturingselementen; ontwikkelaars; selectievakje; formulier
+WriterLayout(Marks)	niet-afdrukbare tekens; alles weergeven; alineamarkeringen
+WriterLayout(PageColorMenu)	pagina-achtergrond
+WriterLayout(Fill)	arcering; opvulling
+Ribbon(Part(Borders))	randen en arcering; kader
+TableMenu	raster; nieuwe tabel
+WriterLayout(TextToTable)	tekst naar tabel converteren
+WriterLayout(WrapMenu)	tekstterugloop; voor tekst; achter tekst; in tekstregel
+StylesMenu	stijlengalerie; kop 1
+Letters(Caps)	hoofdlettergebruik; hoofdletters
 =impress
 Ribbon(Part(Slides(Show(0))))	presentatorweergave; twee schermen
 Print	hand-outs; notities afdrukken; dia's per pagina

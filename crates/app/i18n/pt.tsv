@@ -1700,7 +1700,6 @@ no termina en	não termina com
 o bien	ou
 y además	e
 Filtro estándar…	Filtro padrão…
-Impresión de la hoja…	Impressão da folha…
 Ajustar a páginas	Ajustar a páginas
 Columnas que se repiten	Colunas a repetir
 Escala	Escala
@@ -4696,7 +4695,6 @@ Cifras enteras como mínimo	Mínimo de algarismos inteiros
 Contable	Contabilístico
 Contable doble	Contabilístico duplo
 Ft	Ft
-Los que ya usa el libro	Já usados no livro
 Muy fino	Muito fino
 Raya y dos puntos	Traço e dois pontos
 Rayas gruesas	Traços grossos
@@ -6197,3 +6195,36 @@ Destello en negrita	Clarão a negrito
 Aparición de la negrita	Aparecimento do negrito
 Subrayado letra a letra	Sublinhado letra a letra
 Color de pincel	Cor de pincel
+Salto de sección continuo	Quebra de secção contínua
+Salto de sección en página par	Quebra de secção em página par
+Salto de sección en página impar	Quebra de secção em página ímpar
+Encabezado de la primera página	Cabeçalho da primeira página
+Pie de la primera página	Rodapé da primeira página
+Encabezado de las páginas pares	Cabeçalho das páginas pares
+Pie de las páginas pares	Rodapé das páginas pares
+Entra primero en el encabezado o en el pie, con un doble clic	Entre primeiro no cabeçalho ou no rodapé, com um duplo clique
+Es la primera sección: no hay ninguna anterior	É a primeira secção: não há nenhuma anterior
+igual que la anterior	igual à anterior
+sección {}	secção {}
+Vincular a la sección anterior	Ligar à secção anterior
+Opciones de interlineado…	Opções de espaçamento entre linhas…
+Estimado/a {}:	Exmo.(a) Sr.(a) {},
+Las columnas de los datos no dicen cuál es cada una: pon los campos de uno en uno	As colunas dos dados não dizem o que é cada uma: insira os campos um a um
+Bloque de direcciones	Bloco de endereço
+Línea de saludo	Linha de saudação
+Márgenes moderados (1,9 cm a los lados)	Margens moderadas (1,9 cm nos lados)
+Modificar el estilo…	Modificar o estilo…
+Todos los estilos	Todos os estilos
+Salto de sección en página siguiente	Quebra de secção na página seguinte
+Número de columnas	Número de colunas
+Número de filas	Número de linhas
+Formato de los números de página	Formatar números de página
+Formato de los números de página…	Formatar números de página…
+Convertir textos en números	Converter texto em números
+No hay textos que digan un número en la selección	Nenhum texto da seleção é um número
+1 texto convertido en número	1 texto convertido em número
+{} textos convertidos en números	{} textos convertidos em números
+El libro no tiene comentarios	O livro não tem comentários
+Todos los comentarios	Todos os comentários
+Imprimir títulos y cuadrícula…	Imprimir títulos e grelha…
+Los que usa el libro y los más usados	Os do livro e os mais usados

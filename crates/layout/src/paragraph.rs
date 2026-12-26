@@ -454,7 +454,9 @@ impl Engine<'_> {
                 RunContent::Object(o) => {
                     let c = face(self);
                     let o = &self.grown(o);
-                    let mut a = loose(Kind::Object(o.clone()), &t.prop, c, true);
+                    // What floats takes no room in the line: anchored inside a word, it does not break it.
+                    let cut = o.anchor.is_none() || v.last().is_none_or(|u| u.cut);
+                    let mut a = loose(Kind::Object(o.clone()), &t.prop, c, cut);
                     if o.anchor.is_none() {
                         let [_, right, _, left] = o.room();
                         a.width = o.width + left + right;

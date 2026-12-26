@@ -1661,7 +1661,6 @@ no termina en	nie kończy się na
 o bien	lub
 y además	oraz
 Filtro estándar…	Filtr standardowy…
-Impresión de la hoja…	Drukowanie arkusza…
 Ajustar a páginas	Dopasuj do stron
 Columnas que se repiten	Kolumny do powtórzenia
 Escala	Skala
@@ -4632,7 +4631,6 @@ Cifras enteras como mínimo	Minimalna liczba cyfr całkowitych
 Contable	Księgowe
 Contable doble	Księgowe podwójne
 Ft	Ft
-Los que ya usa el libro	Już używane w skoroszycie
 Muy fino	Bardzo cienka
 Raya y dos puntos	Kreska i dwie kropki
 Rayas gruesas	Grube kreski
@@ -6133,3 +6131,36 @@ Destello en negrita	Błysk pogrubienia
 Aparición de la negrita	Ujawnianie pogrubienia
 Subrayado letra a letra	Podkreślenie litera po literze
 Color de pincel	Kolor pędzla
+Salto de sección continuo	Ciągły podział sekcji
+Salto de sección en página par	Podział sekcji na stronie parzystej
+Salto de sección en página impar	Podział sekcji na stronie nieparzystej
+Encabezado de la primera página	Główka pierwszej strony
+Pie de la primera página	Stopka pierwszej strony
+Encabezado de las páginas pares	Główka stron parzystych
+Pie de las páginas pares	Stopka stron parzystych
+Entra primero en el encabezado o en el pie, con un doble clic	Najpierw przejdź do główki lub stopki, klikając dwukrotnie
+Es la primera sección: no hay ninguna anterior	To pierwsza sekcja: nie ma poprzedniej
+igual que la anterior	taka sama jak poprzednia
+sección {}	sekcja {}
+Vincular a la sección anterior	Połącz z poprzednią sekcją
+Opciones de interlineado…	Opcje interlinii…
+Estimado/a {}:	Szanowna/y {},
+Las columnas de los datos no dicen cuál es cada una: pon los campos de uno en uno	Kolumny danych nie mówią, co zawierają: wstaw pola po kolei
+Bloque de direcciones	Blok adresu
+Línea de saludo	Wiersz pozdrowienia
+Márgenes moderados (1,9 cm a los lados)	Umiarkowane marginesy (1,9 cm po bokach)
+Modificar el estilo…	Modyfikuj styl…
+Todos los estilos	Wszystkie style
+Salto de sección en página siguiente	Podział sekcji na następnej stronie
+Número de columnas	Liczba kolumn
+Número de filas	Liczba wierszy
+Formato de los números de página	Format numerów stron
+Formato de los números de página…	Format numerów stron…
+Convertir textos en números	Konwertuj tekst na liczby
+No hay textos que digan un número en la selección	Żaden tekst w zaznaczeniu nie jest liczbą
+1 texto convertido en número	1 tekst przekonwertowany na liczbę
+{} textos convertidos en números	Teksty przekonwertowane na liczby: {}
+El libro no tiene comentarios	Skoroszyt nie ma komentarzy
+Todos los comentarios	Wszystkie komentarze
+Imprimir títulos y cuadrícula…	Drukuj tytuły i linie siatki…
+Los que usa el libro y los más usados	Z tego skoroszytu i najczęstsze
