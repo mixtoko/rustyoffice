@@ -582,11 +582,9 @@ impl Editor {
             let (z, _, n) = e.work_out_formulas(s)?;
             s = e.valid(z);
             done.fields += n;
-            for k in 0..e.toc_count() {
-                let o = e.toc_options_of(k).unwrap_or_default();
-                s = e.put_toc_of(s, Some(k), &o, page)?;
-                done.indexes += 1;
-            }
+            let (z, n) = e.update_tocs(s, page)?;
+            s = z;
+            done.indexes += n;
             for (name, tag) in e.figure_tables() {
                 s = e.insert_table_of_figures(s, &name, &tag, page)?;
                 s = e.valid(s);
