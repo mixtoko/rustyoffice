@@ -25,6 +25,9 @@ struct Playful {
     node: u32,
     scene: Scene,
     at: (TextPos, u32),
+    /// In the tests it only goes on when they say so, however long a frame takes.
+    #[cfg(test)]
+    clock: f32,
 }
 /// The part of the slide in sight, in pixels: its corner, its size and how the slide goes in it.
 fn seen(p: &TextPos, (sw, sh): (f32, f32), e: f32) -> Option<((usize, usize), Fit)> {
@@ -56,8 +59,16 @@ impl Anim {
     }
 }
 impl Playful {
+    #[cfg(not(test))]
+    fn elapsed(&self) -> f32 {
+        self.scene.elapsed()
+    }
+    #[cfg(test)]
+    fn elapsed(&self) -> f32 {
+        self.clock
+    }
     fn over(&self) -> bool {
-        self.scene.elapsed() >= BEFORE + self.scene.length + AFTER
+        self.elapsed() >= BEFORE + self.scene.length + AFTER
     }
 }
 impl Glance {
@@ -86,18 +97,24 @@ impl Glance {
             if let Some(o) = &old {
                 scene.go_on_from(&o.scene);
             }
-            self.now = Some(Playful { node, scene, at });
+            self.now = Some(Playful {
+                node,
+                scene,
+                at,
+                #[cfg(test)]
+                clock: old.map_or(0., |o| o.clock),
+            });
         }
         let Some(n) = &self.now else { return };
         let (w, h) = (n.scene.base.w, n.scene.base.h);
         self.px.resize(w * h, 0);
-        n.scene.draw(&mut Canvas::new(&mut self.px, w, h), (n.scene.elapsed() - BEFORE).clamp(0., n.scene.length));
+        n.scene.draw(&mut Canvas::new(&mut self.px, w, h), (n.elapsed() - BEFORE).clamp(0., n.scene.length));
         l.dump(corner.0 as i32, corner.1 as i32, w, h, &self.px);
     }
     #[cfg(test)]
     pub(in crate::ui) fn advance(&mut self, ms: u64) {
         if let Some(n) = &mut self.now {
-            n.scene.advance(Duration::from_millis(ms));
+            n.clock += ms as f32;
         }
     }
     #[cfg(test)]

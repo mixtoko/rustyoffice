@@ -62,6 +62,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in a table, Formula proposes to add up what is on its left when there is nothing above, as Word does.
 
 ### Fixed
+- RustyWriter: updating a document with a table of contents in each chapter reads it once and not once for each: with 200 of them and 5,000 paragraphs, a third of a second and not five.
+- **RustyImpress: 34 more animation effects**: 8 entrances with their exits (basic swivel, boomerang, pinwheel, drop, whip, center revolve, curve up and flip), 8 emphases (complementary color 2,
+  contrasting color, color pulse, grow with color, brush color, bold flash, bold reveal and underline) and 18 motion paths, among them the polygons, stars, loop, spring and heartbeat. They play in the show and are kept in PPTX and ODP.
 - RustyImpress: in a layout with a picture and a text, Ctrl+Enter goes from the title to the text, and the picture takes its own place. What was typed went to the place of the picture, and the picture to that of the text.
 - RustyImpress: a picture cropped to a shape, or with round corners, is also seen so by LibreOffice when it is saved as ODP or ODG; it was a rectangle there. One that is also cropped, recoloured, turned or flipped still is, and it is said.
 - RustyImpress: the lists of a comparison, saved as ODP, are no longer bold and without bullets as the headings over them.
@@ -92,7 +95,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: bringing up to date a table of contents of Word that keeps to a bookmark, has levels without page numbers or its own separator no longer undoes that, and all of them are brought up
   to date, not only the first.
 - RustyWriter: a shape filled with a pattern of lines (diagonal, horizontal, vertical or a grid) shows it, also in PDF. Only its background was seen.
-- RustyImpress: the sections of the properties panel are open as soon as a presentation is, without a click first (in files of up to 20 MB).
+- RustyImpress: the sections of the properties panel are open as soon as a presentation is, without a click first (in files of up to 8 MB).
 - RustyImpress: undoing a change of language with the cursor in a text leaves the cursor where it was, and not the whole paragraph chosen.
 - RustyImpress: a new sheet, text or drawing put in a slide and what is first written in it are undone in one step.
 - **RustyWriter: cells copied from a spreadsheet are pasted as a table**, with their widths, borders and colours. Their texts ended up together in one line.

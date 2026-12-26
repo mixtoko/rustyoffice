@@ -61,7 +61,8 @@ fn the_whole_catalogue_reads_back_and_plays() {
         let len = t.length(1).unwrap();
         assert!((1. ..=6000.).contains(&len), "{e:?} {len}");
         let (first, last) = (after(&t, 0.), after(&t, f32::INFINITY));
-        let half = after(&t, len * 0.45);
+        // Bold only for a moment, a little later.
+        let half = after(&t, len * if e == Effect::Emphasis(10, 0) { 0.55 } else { 0.45 });
         for s in [first, half, last] {
             assert!([s.x, s.y, s.w, s.h, s.rot, s.opacity].iter().all(|v| v.is_finite()), "{e:?} {s:?}");
         }

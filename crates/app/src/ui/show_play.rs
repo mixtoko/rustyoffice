@@ -62,14 +62,39 @@ fn most_of(cmds: &[Command]) -> play::Part {
 }
 fn colours(cmds: &[Command], tints: &[(play::Part, Recolor)]) -> Vec<Command> {
     let most = if tints.iter().any(|t| t.0 == play::Part::Most) { most_of(cmds) } else { play::Part::Most };
-    recoloured(cmds, &|role, c| {
+    let v = recoloured(cmds, &|role, c| {
         let part = match role {
             Role::Fill => play::Part::Fill,
             Role::Line => play::Part::Line,
             Role::Text => play::Part::Text,
         };
         tints.iter().filter(|t| t.0 == part || t.0 == play::Part::Most && part == most).fold(c, |c, t| t.1.apply(c))
-    })
+    });
+    let has = |x: Recolor| tints.iter().any(|t| t.1 == x);
+    match (has(Recolor::Bold), has(Recolor::Underlined)) {
+        (false, false) => v,
+        (bold, line) => v.into_iter().flat_map(|c| lettered(c, bold, line)).collect(),
+    }
+}
+/// A text with thicker letters and a line under it, in the place it has: what is around does not move.
+fn lettered(c: Command, bold: bool, line: bool) -> Vec<Command> {
+    let Command::Text { x, y, size, color, shape, rotation } = &c else { return vec![c] };
+    let (sin, cos) = rotation.to_radians().sin_cos();
+    // Along the line and down from it.
+    let at = |u: f32, v: f32| (x + u * cos + v * sin, y - u * sin + v * cos);
+    let mut o = vec![];
+    if line {
+        let ((x0, y0), (x1, y1)) = (at(0., 0.12 * size), at(shape.width * size, 0.12 * size));
+        o.push(Command::Line { x0, y0, x1, y1, thickness: size / 16., color: *color, dash: render::Dash::Solid });
+    }
+    if bold {
+        for u in [-size / 60., size / 60.] {
+            let (x, y) = at(u, 0.);
+            o.push(Command::Text { x, y, size: *size, color: *color, shape: shape.clone(), rotation: *rotation });
+        }
+    }
+    o.push(c);
+    o
 }
 
 impl Anim {

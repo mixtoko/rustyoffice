@@ -49,11 +49,15 @@ pub enum Recolor {
     To(u32),
     /// Added to hue (turns), saturation and lightness (-1 to 1).
     Hsl(f32, f32, f32),
+    /// Of the letters, not of their colour.
+    Bold,
+    Underlined,
 }
 impl Recolor {
     pub fn apply(self, c: u32) -> u32 {
         match self {
             Recolor::To(n) => n,
+            Recolor::Bold | Recolor::Underlined => c,
             Recolor::Hsl(h, s, l) => {
                 let v = [c >> 16 & 255, c >> 8 & 255, c & 255].map(|x| x as f32 / 255.);
                 let (mx, mn) = (v[0].max(v[1]).max(v[2]), v[0].min(v[1]).min(v[2]));
@@ -94,6 +98,8 @@ enum Attr {
     Rot,
     Opacity,
     Visible,
+    /// It has its other look: 1 or 0.
+    Letters,
 }
 #[derive(Clone, Debug, PartialEq)]
 enum What {
@@ -168,7 +174,8 @@ fn value(e: &Elem) -> Option<String> {
 fn formula(s: &str) -> Option<Formula> {
     match s.trim() {
         "visible" | "true" => Some(Formula::number(1.)),
-        "hidden" | "false" => Some(Formula::number(0.)),
+        "hidden" | "false" | "normal" | "none" => Some(Formula::number(0.)),
+        "bold" => Some(Formula::number(1.)),
         s => Formula::parse(s),
     }
 }
@@ -210,12 +217,13 @@ impl Timeline {
                 "ppt_r" | "r" | "style.rotation" => Attr::Rot,
                 "style.opacity" => Attr::Opacity,
                 "style.visibility" => Attr::Visible,
+                "style.fontWeight" | "style.textDecorationUnderline" => Attr::Letters,
                 _ => return None,
             })
         });
         let pair = |n: &str| b.child(n).map(|e| (num(e, "x").unwrap_or(100_000.) / 100_000., num(e, "y").unwrap_or(100_000.) / 100_000.));
         let turn = |k: &str| num(b, k).map(|v| v / 60_000.);
-        let what = match b.local() {
+        let mut what = match b.local() {
             "set" => {
                 let (Some(a), Some(f)) = (attr, b.child("to").and_then(value).and_then(|v| formula(&v))) else { return };
                 What::Keys(a, vec![(0., f, None)], true)
@@ -233,7 +241,7 @@ impl Timeline {
                 match (keys.is_empty(), f("to"), f("by")) {
                     (false, ..) => What::Keys(a, keys, jumps),
                     (true, Some(to), _) => {
-                        let own = ["#ppt_x", "#ppt_y", "#ppt_w", "#ppt_h", "0", "1", "1"][a as usize];
+                        let own = ["#ppt_x", "#ppt_y", "#ppt_w", "#ppt_h", "0", "1", "1", "0"][a as usize];
                         let Some(from) = f("from").or_else(|| Formula::parse(own)) else { return };
                         What::Keys(a, vec![(0., from, None), (1., to, None)], jumps)
                     }
@@ -276,6 +284,17 @@ impl Timeline {
             }
             _ => return,
         };
+        if let What::Keys(Attr::Letters, keys, jumps) = &mut what {
+            // There is nothing between one and the other.
+            *jumps = true;
+            // A weight may be a number.
+            for k in keys {
+                let v = k.1.eval(&Vars { x: 0., y: 0., w: 0., h: 0., t: 0. });
+                k.1 = Formula::number(if v == 1. || v >= 600. { 1. } else { 0. });
+            }
+            let new = if attrs[0] == "style.fontWeight" { Recolor::Bold } else { Recolor::Underlined };
+            self.tints.push((Part::Text, new));
+        }
         let dur = match c.attr("dur").as_deref() {
             Some("indefinite") => None,
             d => Some(d.and_then(|d| d.parse::<f32>().ok()).filter(|d| d.is_finite()).unwrap_or(1.).clamp(1., 600_000.)),
@@ -390,6 +409,7 @@ impl Timeline {
                         Attr::Rot => s.rot = rest_rot + r,
                         Attr::Opacity => s.opacity = rest.opacity * r.clamp(0., 1.),
                         Attr::Visible => s.visible = r >= 0.5,
+                        Attr::Letters => s.tint = s.tint.max(r),
                     }
                 }
                 What::By(a, f) => {
@@ -401,7 +421,7 @@ impl Timeline {
                         Attr::H => s.h += r,
                         Attr::Rot => s.rot += r,
                         Attr::Opacity => s.opacity = (s.opacity + r).clamp(0., 1.),
-                        Attr::Visible => {}
+                        Attr::Visible | Attr::Letters => {}
                     }
                 }
                 What::Mask(Filter::Fade, out) => s.opacity *= if *out { 1. - p } else { p },
