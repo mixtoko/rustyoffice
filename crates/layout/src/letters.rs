@@ -53,7 +53,7 @@ impl Engine<'_> {
         let mut own = v.split_off(from);
         let face = self.face_of(&r.prop);
         let size = r.prop.size;
-        let mut shape = crate::paragraph::spaced(&shaped(self.f, &face, &r.prop, &r.text, false), &r.prop, size);
+        let mut shape = crate::paragraph::spaced(shaped(self.f, &face, &r.prop, &r.text, false), &r.prop, size);
         let wide = shape.width * size;
         let mut x = 0.;
         if wide <= width {

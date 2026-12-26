@@ -113,11 +113,29 @@ fn place_of_mark(s: &str, mark: &str) -> Option<usize> {
     s[at..].starts_with(mark).then_some(at)
 }
 /// With the space between letters of `c` and their look; almost always there is nothing to do.
-pub(crate) fn spaced(f: &Arc<Shape>, c: &PropC, size: f32) -> Arc<Shape> {
+pub(crate) fn spaced(f: Arc<Shape>, c: &PropC, size: f32) -> Arc<Shape> {
     if c.char_spacing == 0. && c.fx == LetterFx::default() {
-        return f.clone();
+        return f;
     }
     Arc::new(f.dressed(look_of(c.fx), c.char_spacing / size))
+}
+/// A word or a space, before it has a place.
+#[allow(clippy::too_many_arguments)]
+#[inline]
+fn piece(f: Arc<Shape>, es: bool, cut: bool, prop: &Arc<PropC>, face: &Arc<Face>, size: f32, rise: f32, source: SourcePos, level: u8) -> Atom {
+    Atom {
+        width: f.width * size,
+        kind: if es { Kind::Space(f) } else { Kind::Text(f) },
+        cut,
+        prop: prop.clone(),
+        face: face.clone(),
+        size,
+        rise,
+        note: None,
+        offset: 0.,
+        source,
+        level,
+    }
 }
 /// How letters with those effects are drawn.
 pub fn look_of(c: LetterFx) -> render::LetterLook {
@@ -142,6 +160,39 @@ pub fn wave(o: &mut Vec<Command>, x: f32, y: f32, w: f32, thickness: f32, color:
 
 fn ideograph(c: char) -> bool {
     matches!(c as u32, 0x2E80..=0x9FFF | 0xAC00..=0xD7AF | 0xF900..=0xFAFF | 0xFF00..=0xFF60 | 0x20000..=0x3FFFF)
+}
+
+/// The words and the spaces of a text: where each one begins and ends, whether it is of spaces and
+/// whether the line can be broken after it.
+fn pieces(s: &str, chunks: &mut Vec<(usize, usize, bool, bool)>) {
+    let mut begin = 0;
+    let b = s.as_bytes();
+    let (mut i, mut spacing) = (0, None);
+    loop {
+        // Inside of a word, a letter of ASCII before another one changes nothing.
+        while spacing == Some(false) && i + 1 < b.len() && b[i].is_ascii() && b[i + 1].is_ascii() && !matches!(b[i], b' ' | b'-') && i + 1 - begin <= 4000 {
+            i += 1;
+        }
+        let Some(c) = s[i..].chars().next() else { break };
+        let end = i + c.len_utf8();
+        let es = c == ' ' || c == '\u{2003}' || c == '\u{2002}' || c == '\u{3000}';
+        if spacing.is_some_and(|e| e != es) && i > begin {
+            chunks.push((begin, i, spacing == Some(true), spacing == Some(true)));
+            begin = i;
+        }
+        spacing = Some(es);
+        let next = s[end..].chars().next();
+        let dash = matches!(c, '-' | '–' | '—') && i > begin && next.is_some_and(|x| x.is_alphabetic());
+        if !es && (dash || ideograph(c) || next.is_some_and(ideograph) || c == '\u{200b}') || end - begin > 4000 {
+            chunks.push((begin, end, es, true));
+            begin = end;
+            spacing = None;
+        }
+        i = end;
+    }
+    if begin < s.len() {
+        chunks.push((begin, s.len(), spacing == Some(true), spacing == Some(true)));
+    }
 }
 
 impl Engine<'_> {
@@ -178,30 +229,12 @@ impl Engine<'_> {
         } else {
             s
         };
-        let mut begin = 0;
-        let mut chunks: Vec<(usize, usize, bool, bool)> = vec![];
-        let mut it = s.char_indices().peekable();
-        let mut spacing = None;
-        while let Some((i, c)) = it.next() {
-            let end = i + c.len_utf8();
-            let es = c == ' ' || c == '\u{2003}' || c == '\u{2002}' || c == '\u{3000}';
-            if spacing.is_some_and(|e| e != es) && i > begin {
-                chunks.push((begin, i, spacing == Some(true), spacing == Some(true)));
-                begin = i;
-            }
-            spacing = Some(es);
-            let next = it.peek().map(|x| x.1);
-            let dash = matches!(c, '-' | '–' | '—') && i > begin && next.is_some_and(|x| x.is_alphabetic());
-            if !es && (dash || ideograph(c) || next.is_some_and(ideograph) || c == '\u{200b}') || end - begin > 4000 {
-                chunks.push((begin, end, es, true));
-                begin = end;
-                spacing = None;
-            }
-        }
-        if begin < s.len() {
-            chunks.push((begin, s.len(), spacing == Some(true), spacing == Some(true)));
-        }
-        for (a, b, es, cut) in chunks {
+        let mut chunks = std::mem::take(&mut self.chunks);
+        pieces(s, &mut chunks);
+        v.reserve(chunks.len());
+        // One of every two is a space, the same as the one before.
+        let mut space: Option<Arc<Shape>> = None;
+        for (a, b, es, cut) in chunks.drain(..) {
             let t = &s[a..b];
             if prop.small_caps && !es && t.chars().any(char::is_lowercase) {
                 // Lower case as small capitals.
@@ -217,28 +250,21 @@ impl Engine<'_> {
                 }
             } else {
                 let s = SourcePos { begin: source.begin + if source.fixed { 0 } else { a as u32 }, ..source };
-                self.set_text(t, es, cut, prop, &face, size, rise, s, level, v);
+                if t != " " {
+                    self.set_text(t, es, cut, prop, &face, size, rise, s, level, v);
+                    continue;
+                }
+                let f = space.get_or_insert_with(|| spaced(shaped(self.f, &face, prop, t, level % 2 == 1), prop, size));
+                v.push(piece(f.clone(), es, cut, prop, &face, size, rise, s, level));
             }
         }
+        self.chunks = chunks;
     }
 
     #[allow(clippy::too_many_arguments)]
     fn set_text(&mut self, t: &str, es: bool, cut: bool, prop: &Arc<PropC>, face: &Arc<Face>, size: f32, rise: f32, source: SourcePos, level: u8, v: &mut Vec<Atom>) {
         let f = shaped(self.f, face, prop, t, level % 2 == 1);
-        let f = spaced(&f, prop, size);
-        v.push(Atom {
-            width: f.width * size,
-            kind: if es { Kind::Space(f) } else { Kind::Text(f) },
-            cut,
-            prop: prop.clone(),
-            face: face.clone(),
-            size,
-            rise,
-            note: None,
-            offset: 0.,
-            source,
-            level,
-        });
+        v.push(piece(spaced(f, prop, size), es, cut, prop, face, size, rise, source, level));
     }
 
     fn mark_of(&self, i: usize) -> String {
@@ -366,7 +392,7 @@ impl Engine<'_> {
                         &s[..]
                     };
                     // Tabs and stray breaks inside the text count as spaces.
-                    if s.contains(['\n', '\r', '\t']) {
+                    if s.bytes().fold(false, |any, b| any | matches!(b, b'\n' | b'\r' | b'\t')) {
                         self.text(&s.replace(['\n', '\r', '\t'], " "), &t.prop, source, &mut v)
                     } else {
                         self.text(s, &t.prop, source, &mut v)
@@ -527,7 +553,7 @@ impl Engine<'_> {
         let begin = if x0 > 0. { begin.max(x0) } else { begin };
         let right = (col_width - pr.right).min(x1);
         let right = if right - begin < 6. { begin + 6f32.max((x1 - begin).min(36.)) } else { right };
-        let mut pos: Vec<f32> = vec![];
+        let mut pos: Vec<f32> = Vec::with_capacity(32);
         let mut x = begin;
         let mut j = i;
         // Last possible break: next atom.
@@ -635,7 +661,7 @@ impl Engine<'_> {
                         let base = v[j].clone();
                         let mut half = |s: &str, from: usize| {
                             let f = shaped(self.f, &base.face, &base.prop, s, base.level % 2 == 1);
-                            let f = spaced(&f, &base.prop, base.size);
+                            let f = spaced(f, &base.prop, base.size);
                             Atom { width: f.width * base.size, kind: Kind::Text(f), cut: true, source: SourcePos { begin: base.source.begin + if base.source.fixed { 0 } else { from as u32 }, ..base.source }, ..base.clone() }
                         };
                         // A long rest is split again on the next lines: its glyphs are taken as
@@ -735,6 +761,8 @@ impl Engine<'_> {
         };
         let lead = if self.grid > 0. && !pr.no_grid { 0. } else if matches!(pr.line_spacing, LineRule::Multiple(m) if m > 1.) || matches!(pr.line_spacing, LineRule::Added(_)) { (height - asc - desc).max(0.) } else { 0. };
         let mut l = Line { height, brk, base, lead, ..Default::default() };
+        l.d.cmds.reserve_exact(at.len());
+        l.d.texts.reserve_exact(at.len());
         let mut shift = moves;
         let mut changed = false;
         let nothing = {
@@ -782,7 +810,7 @@ impl Engine<'_> {
                 l.d.cmds.push(Command::Rect { x, y: base - asc, w, h: asc + desc, color: c });
             }
             // What is not text also takes a place, for the cursor and for copying.
-            let empty = |l: &mut Line, w: f32, following| l.d.texts.push(PageText { turn: 0, angle: 0., x, y: 0., w, h: height, size: a.size, shape: nothing.clone(), following, source: a.source });
+            let empty = |l: &mut Line, w: f32, following| l.d.texts.push(PageText { turn: 0, angle: crate::Angle::NONE, x, y: 0., w, h: height, size: a.size, shape: nothing.clone(), following, source: a.source });
             match &a.kind {
                 Kind::Text(f) | Kind::Space(f) => {
                     if matches!(a.kind, Kind::Text(_)) {
@@ -795,7 +823,7 @@ impl Engine<'_> {
                             rotation: 0.,
                         });
                     }
-                    l.d.texts.push(PageText { turn: 0, angle: 0., x, y: 0., w, h: height, size: a.size, shape: f.clone(), following: After::Nothing, source: a.source });
+                    l.d.texts.push(PageText { turn: 0, angle: crate::Angle::NONE, x, y: 0., w, h: height, size: a.size, shape: f.clone(), following: After::Nothing, source: a.source });
                 }
                 Kind::Object(o) if o.anchor.is_none() => {
                     let mut d = self.object(&o.drawing, o.width, o.height);
@@ -835,7 +863,7 @@ impl Engine<'_> {
                     if *soft {
                         // Two bytes of the text with no width: the cursor can stand after it.
                         let shape = Arc::new(Shape { text: "\u{AD}".into(), faces: f.faces.clone(), glyphs: vec![], width: 0., rtl: false, look: Default::default() });
-                        l.d.texts.push(PageText { turn: 0, angle: 0., x, y: 0., w: 0., h: height, size: a.size, shape, following: After::Nothing, source: a.source });
+                        l.d.texts.push(PageText { turn: 0, angle: crate::Angle::NONE, x, y: 0., w: 0., h: height, size: a.size, shape, following: After::Nothing, source: a.source });
                     }
                 }
                 Kind::Anchor | Kind::LineBreak | Kind::PageBreak | Kind::ColumnBreak => empty(&mut l, 0., After::Nothing),
@@ -1103,5 +1131,56 @@ fn line_height(i: &LineRule, asc: f32, desc: f32) -> (f32, f32) {
         LineRule::AtLeast(v) => (n.max(*v), n.max(*v) - desc),
         LineRule::Added(v) => (n + v, asc),
         LineRule::Exact(v) => (*v, v - (desc + (v - n).min(0.) * 0.2).max(v * 0.15)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// Letter by letter, as it is said.
+    fn slowly(s: &str) -> Vec<(usize, usize, bool, bool)> {
+        let (mut v, mut begin, mut spacing) = (vec![], 0, None);
+        let mut it = s.char_indices().peekable();
+        while let Some((i, c)) = it.next() {
+            let end = i + c.len_utf8();
+            let es = matches!(c, ' ' | '\u{2003}' | '\u{2002}' | '\u{3000}');
+            if spacing.is_some_and(|e| e != es) && i > begin {
+                v.push((begin, i, spacing == Some(true), spacing == Some(true)));
+                begin = i;
+            }
+            spacing = Some(es);
+            let next = it.peek().map(|x| x.1);
+            let dash = matches!(c, '-' | '–' | '—') && i > begin && next.is_some_and(|x| x.is_alphabetic());
+            if !es && (dash || super::ideograph(c) || next.is_some_and(super::ideograph) || c == '\u{200b}') || end - begin > 4000 {
+                v.push((begin, end, es, true));
+                (begin, spacing) = (end, None);
+            }
+        }
+        if begin < s.len() {
+            v.push((begin, s.len(), spacing == Some(true), spacing == Some(true)));
+        }
+        v
+    }
+    #[test]
+    fn the_pieces_of_a_text_are_the_same_in_fewer_steps() {
+        let some = ["a", "word", " ", "  ", "-", "–", "é", "漢", "\u{200b}", "\u{3000}", "\u{2003}", "7", ".", "\u{301}", "—x", "b-", "ñandú"];
+        let mut x = 7u64;
+        let mut random = |n: usize| {
+            x = x.wrapping_mul(0x5851_f42d_4c95_7f2d).wrapping_add(0x1405_7b7e_f767_814f);
+            (x >> 33) as usize % n
+        };
+        let check = |s: &str| {
+            let mut v = vec![];
+            super::pieces(s, &mut v);
+            assert_eq!(v, slowly(s), "{s:?}");
+        };
+        for _ in 0..20_000 {
+            let s: String = (0..random(12)).map(|_| some[random(some.len())]).collect();
+            check(&s);
+        }
+        for n in 3990..4010 {
+            for end in some {
+                check(&format!("{}{end}{}{end}b", "x".repeat(n), "y".repeat(4000)));
+            }
+        }
     }
 }

@@ -116,6 +116,65 @@ fn blend_all(d: &mut [u32], s: u32, a: u32) {
     }
     before.iter_mut().chain(after).for_each(|d| *d = blend(*d, s, a));
 }
+/// `blend` of one colour over some pixels, each one as much as `m` says.
+#[inline]
+fn blend_row(d: &mut [u32], m: &[u8], color: Color) {
+    let n = d.len().min(m.len());
+    let (d, m) = (&mut d[..n], &m[..n]);
+    let done = blend_fours(d, m, color);
+    for (p, a) in d[done..].iter_mut().zip(&m[done..]) {
+        match *a {
+            0 => {}
+            255 => *p = color,
+            a => *p = blend(*p, color, a as u32),
+        }
+    }
+}
+/// The same four at a time, channel by channel in sixteen bits, as many as can be. How many they were.
+#[cfg(target_arch = "x86_64")]
+#[inline]
+fn blend_fours(d: &mut [u32], m: &[u8], color: Color) -> usize {
+    use std::arch::x86_64::*;
+    let (d, _) = d.as_chunks_mut::<4>();
+    let (m, _) = m.as_chunks::<4>();
+    if color >> 24 != 0 {
+        return 0;
+    }
+    // SAFETY: every processor of 64 bits has these instructions, and each group is read and
+    // written whole, wherever it is.
+    unsafe {
+        let zero = _mm_setzero_si128();
+        let color = _mm_unpacklo_epi8(_mm_set1_epi32(color as i32), zero);
+        let all = _mm_set1_epi16(256);
+        let half = |p: __m128i, a: __m128i| {
+            let a = _mm_add_epi16(a, _mm_srli_epi16::<7>(a));
+            _mm_srli_epi16::<8>(_mm_add_epi16(_mm_mullo_epi16(p, _mm_sub_epi16(all, a)), _mm_mullo_epi16(color, a)))
+        };
+        for (k, (d, m)) in d.iter_mut().zip(m).enumerate() {
+            let m = i32::from_ne_bytes(*m);
+            // Most of them are nothing of the letter.
+            if m == 0 {
+                continue;
+            }
+            // What is over the 24 bits of a colour is not blended.
+            if (d[0] | d[1] | d[2] | d[3]) >> 24 != 0 {
+                return k * 4;
+            }
+            let p = _mm_loadu_si128(d.as_ptr().cast());
+            let a = _mm_cvtsi32_si128(m);
+            let a = _mm_unpacklo_epi8(a, a);
+            let a = _mm_unpacklo_epi16(a, a);
+            let low = half(_mm_unpacklo_epi8(p, zero), _mm_unpacklo_epi8(a, zero));
+            let high = half(_mm_unpackhi_epi8(p, zero), _mm_unpackhi_epi8(a, zero));
+            _mm_storeu_si128(d.as_mut_ptr().cast(), _mm_packus_epi16(low, high));
+        }
+    }
+    d.len() * 4
+}
+#[cfg(not(target_arch = "x86_64"))]
+fn blend_fours(_: &mut [u32], _: &[u8], _: Color) -> usize {
+    0
+}
 /// To whole pixels.
 pub fn red(v: f32) -> i32 {
     v.round().clamp(-1e6, 1e6) as i32
@@ -540,13 +599,7 @@ impl<'a> Canvas<'a> {
                     *p = blend(*p, s, q[3] as u32);
                 }
             } else {
-                for (p, a) in d.iter_mut().zip(&m[i..]) {
-                    match *a {
-                        0 => {}
-                        255 => *p = color,
-                        a => *p = blend(*p, color, a as u32),
-                    }
-                }
+                blend_row(d, &m[i..], color);
             }
         }
     }
@@ -647,6 +700,28 @@ pub fn oval_way(m: &[f32; 6]) -> Option<impl Fn(f32, f32) -> f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Four at a time or one by one, every amount over every channel is the same.
+    #[test]
+    fn letters_are_blended_as_one_pixel_is() {
+        for color in [0u32, 0xFFFFFF, 0x123456, 0x80FF01, 0x7F00_1122] {
+            for n in 0..14 {
+                for under in [0u32, 0xFFFFFF, 0xFEDCBA, 0x5500_1234] {
+                    for a in 0..=255u32 {
+                        let was: Vec<u32> = (0..n).map(|k| if k == 6 { under } else { (under & 0xFFFFFF) ^ (k * 0x010305) }).collect();
+                        let m: Vec<u8> = (0..n + 2).map(|k| if k % 5 == 3 { 0 } else { (a + k * k) as u8 }).collect();
+                        let mut now = was.clone();
+                        blend_row(&mut now, &m, color);
+                        let one = |(d, a): (&u32, &u8)| match *a {
+                            0 => *d,
+                            255 => color,
+                            a => blend(*d, color, a as u32),
+                        };
+                        assert_eq!(now, was.iter().zip(&m).map(one).collect::<Vec<_>>());
+                    }
+                }
+            }
+        }
+    }
     /// Each kind of dash is seen, the same from the edge as when the line begins far outside.
     #[test]
     fn dashes_of_straight_lines() {
