@@ -305,12 +305,17 @@ pub fn odp_plugin(href: &str, c: &Clip, address: &dyn Fn(usize) -> Option<String
     )
 }
 /// The card of a clip that comes without a frame, for a box of that size: a strip of film or a dark
-/// ground, with the mark that the program puts over it. A name for it, and its PNG.
-pub fn card(w: i64, h: i64, video: bool) -> Option<(String, Vec<u8>)> {
-    const WIDE: usize = 480;
+/// ground, with the mark that the program puts over it. A name for it, and what makes its PNG.
+pub fn card(w: i64, h: i64, video: bool) -> (String, impl FnOnce() -> Option<Vec<u8>>) {
     // Of a few shapes only, however many clips there are.
     let ratio = (h.max(1) as f64 / w.max(1) as f64).clamp(0.1, 2.);
-    let high = (WIDE as f64 * ratio / 16.).round().max(1.) as usize * 16;
+    let high = (CARD as f64 * ratio / 16.).round().max(1.) as usize * 16;
+    (format!("card {high} {video}"), move || card_png(high, video))
+}
+/// How wide a card is, in pixels.
+const CARD: usize = 480;
+fn card_png(high: usize, video: bool) -> Option<Vec<u8>> {
+    const WIDE: usize = CARD;
     let r = WIDE.min(high) as f64 * 0.18;
     let (t, strip) = (r * 0.45, if video { high / 10 } else { 0 });
     let mut px = Vec::with_capacity(WIDE * high * 4);
@@ -334,8 +339,7 @@ pub fn card(w: i64, h: i64, video: bool) -> Option<(String, Vec<u8>)> {
             px.extend([c, c, c, 0xFF]);
         }
     }
-    let png = render::image_write::fast_png(&px, WIDE as u32, high as u32)?;
-    Some((format!("card {high} {video}"), png))
+    render::image_write::fast_png(&px, WIDE as u32, high as u32)
 }
 /// Whether a media file is a video, by its extension.
 pub fn is_video(ext: &str) -> bool {

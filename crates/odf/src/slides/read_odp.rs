@@ -1199,8 +1199,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                     // One that comes without its frame, or whose frame is not there, is seen as a card.
                     f.clip = self.film(e, p);
                     let video = f.clip.as_ref().is_none_or(|c| c.video);
-                    let Some((name, png)) = super::media::card(f.bbox.w, f.bbox.h, video) else { return None };
-                    let h = self.zip.borrow_mut().drawn(&name, png);
+                    let (name, png) = super::media::card(f.bbox.w, f.bbox.h, video);
+                    let h = self.zip.borrow_mut().drawn_once(&name, png)?;
                     f.kind = Kind::Image { middle: p.middle(&h), clip: [0.; 4] };
                     // LibreOffice draws neither for them, though their style may say so.
                     (f.fill, f.line) = (None, None);

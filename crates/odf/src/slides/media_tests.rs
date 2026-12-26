@@ -281,7 +281,7 @@ fn a_clip_out_of_the_file_is_told() {
 }
 #[test]
 fn cards_are_of_a_few_sizes() {
-    let sizes: std::collections::HashSet<String> = (1..3000).step_by(59).flat_map(|h| [card(h, 1000, true), card(1000, h, true)]).map(|c| c.unwrap().0).collect();
+    let sizes: std::collections::HashSet<String> = (1..3000).step_by(59).flat_map(|h| [card(h, 1000, true).0, card(1000, h, true).0]).collect();
     assert!(sizes.len() <= 60, "{}", sizes.len());
-    assert!(card(0, 0, false).is_some() && card(i64::MIN, i64::MAX, true).is_some());
+    assert!(card(0, 0, false).1().is_some() && card(i64::MIN, i64::MAX, true).1().is_some());
 }
