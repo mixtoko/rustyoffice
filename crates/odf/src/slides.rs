@@ -307,6 +307,14 @@ impl<'b> Zip<'b> {
         self.made.insert(name.clone(), Made::Whole(png));
         name
     }
+    /// The same of one that many may share: it is made only the first time.
+    pub fn drawn_once(&mut self, what: &str, png: impl FnOnce() -> Option<Vec<u8>>) -> Option<String> {
+        let name = format!("\0{what}.png");
+        if !self.made.contains_key(&name) {
+            self.made.insert(name.clone(), Made::Whole(png()?));
+        }
+        Some(name)
+    }
     /// What the picture of an object is.
     pub fn stand(&mut self, part: &str) -> Stand {
         if let Some(s) = self.stands.get(part) {

@@ -3505,7 +3505,6 @@ PNG, sin pérdidas	PNG, galerarik gabe
 Por el alto (píxeles)	Altueraren arabera (pixelak)
 Por el ancho (píxeles)	Zabaleraren arabera (pixelak)
 Por la resolución (ppp)	Bereizmenaren arabera (ppp)
-Qué	Zer
 SVG, vectorial	SVG, bektoriala
 no se puede exportar	ezin da esportatu
 {} × {} píxeles	{} × {} pixel
@@ -5743,3 +5742,10 @@ Modificar patrón	Aldatu maisua
 cinta::Fondo	Atzeko planoa
 Duplicar diapositiva	Bikoiztu diapositiba
 Opciones de la línea de cota…	Kota-lerroaren aukerak…
+Dura {}	Iraupena: {}
+Quitar del final	Kendu amaieratik
+Aparece en	Agertzeko
+Desaparece en	Desagertzeko
+En segundos, o en minutos y segundos: 1:30	Segundotan, edo minutu eta segundotan: 1:30
+LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOfficek ez ditu mozketa eta iraungitzeak irakurtzen: han osorik erreproduzitzen da.
+Se ha insertado «{}» en la diapositiva {}	«{}» {}. diapositiban txertatu da

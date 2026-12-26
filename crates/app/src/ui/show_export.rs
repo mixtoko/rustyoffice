@@ -236,7 +236,7 @@ fn video(e: Editor, f: &Film, (rate, voice, webm): (u32, bool, bool), path: &Pat
     w.finish(path)?;
     Ok(mute)
 }
-/// The part of a sound that is heard, coming and going as it says.
+/// The part of a sound that is heard, as loud as it says, coming and going.
 fn cut_and_faded(mut s: Sound, m: &presentation::edit::MediaSound) -> Sound {
     let at = |ms: u32| (ms as u64 * s.hz as u64 / 1000) as usize;
     let end = m.to.map_or(s.samples.len().saturating_sub(at(m.cut)), at);
@@ -247,6 +247,10 @@ fn cut_and_faded(mut s: Sound, m: &presentation::edit::MediaSound) -> Sound {
     let turn = |x: &mut i16, i: usize, of: usize| *x = (*x as f32 * i as f32 / of as f32) as i16;
     s.samples.iter_mut().take(come).enumerate().for_each(|(i, x)| turn(x, i, come));
     s.samples.iter_mut().rev().take(go.min(n)).enumerate().for_each(|(i, x)| turn(x, i, go));
+    let loud = if m.mute { 0. } else { film::power(m.volume) };
+    if loud < 1. {
+        s.samples.iter_mut().for_each(|x| *x = (*x as f32 * loud) as i16);
+    }
     s
 }
 /// What is told on a slide, and whether something of it could not be read.
