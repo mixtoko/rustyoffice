@@ -312,6 +312,12 @@ fn placeholder_of(s: &Node) -> Option<(Class, Option<u32>, &str)> {
     Some((c, ph.num("idx"), t))
 }
 
+/// The placeholder of a layout or a master from which its style for a kind of text comes.
+fn first_body<'n>(tree: &'n Node, kind: &str) -> Option<&'n Node> {
+    let shapes = tree.path(&["cSld", "spTree"])?;
+    shapes.children.iter().find(|s| placeholder_of(s).is_some_and(|m| m.2 == kind || (kind == "body" && m.2 == "obj" && m.1 == Some(1))))
+}
+
 /// The layout or master placeholder that a slide placeholder inherits from.
 fn inherited<'n>(tree: &'n Node, class: Class, idx: Option<u32>, kind: &str, master: bool) -> Option<&'n Node> {
     let shapes = tree.path(&["cSld", "spTree"])?;
@@ -628,9 +634,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         // Text styles: the master's ones, with what its placeholders and the layout's change.
         let styles = c.master.as_ref().and_then(|p| p.node.child("txStyles")).cloned();
         let lst = |p: Option<&Rc<Part>>, kind: &str| -> Option<Node> {
-            let a = p?.node.path(&["cSld", "spTree"])?;
-            let s = a.children.iter().find(|s| placeholder_of(s).is_some_and(|m| m.2 == kind || (kind == "body" && m.2 == "obj" && m.1 == Some(1))))?;
-            s.path(&["txBody", "lstStyle"]).cloned()
+            first_body(&p?.node, kind)?.path(&["txBody", "lstStyle"]).cloned()
         };
         let levels = |style: Option<&Node>, extra: &[Option<Node>], i: usize, c: &Layers, yo: &mut Self| -> Level {
             let k = format!("lvl{}pPr", i + 1);
@@ -830,9 +834,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         if super::look::loses(s) || s.path(&["blipFill", "blip"]).is_some_and(|b| b.child("duotone").is_some()) {
             self.p.warnings.insert(super::EFFECTS.into());
         }
-        if f.look.outline.is_some() {
-            self.p.warnings.insert(super::SHAPED_PICTURE.into());
-        } else if s.is("pic") && s.path(&["spPr", "custGeom"]).is_some() {
+        if f.look.outline.is_none() && s.is("pic") && s.path(&["spPr", "custGeom"]).is_some() {
             self.p.warnings.insert(super::FREE_PICTURE.into());
         }
         if cnv.is_some_and(|n| n.child("hlinkHover").is_some()) {
@@ -1017,6 +1019,9 @@ impl<'z, 'b> Reader<'z, 'b> {
             let lsts: Vec<Node> = layers.iter().skip(1).filter_map(|x| x.0.path(&["txBody", "lstStyle"]).cloned()).collect();
             let bodys: Vec<Node> = layers.iter().skip(1).filter_map(|x| x.0.path(&["txBody", "bodyPr"]).cloned()).collect();
             let mut cu = self.body(tx, c, style_font_color, f.placeholder.is_none(), f.placeholder.map(|m| m.class), &lsts);
+            if let Some((Class::Body | Class::Object, idx, kind)) = ph {
+                self.unlike_the_first(&mut cu, c, (f.placeholder.map_or(Class::Body, |m| m.class), idx, kind));
+            }
             for b in &bodys {
                 body_props(b, &mut cu, true);
             }
@@ -1313,6 +1318,37 @@ impl<'z, 'b> Reader<'z, 'b> {
             cu.paragraphs.push(para);
         }
         cu
+    }
+
+    /// In ODF all the texts of a slide have the style that its master takes from the first one of the layout.
+    /// Those of another place, as the lists under the headings of a comparison, say what is different.
+    fn unlike_the_first(&mut self, cu: &mut Body, c: &Layers, (class, idx, kind): (Class, Option<u32>, &str)) {
+        let Some(tree) = c.layout.as_ref().map(|d| &d.node) else { return };
+        let Some(first) = first_body(tree, "body") else { return };
+        if inherited(tree, class, idx, kind, false).is_none_or(|x| std::ptr::eq(x, first)) {
+            return;
+        }
+        let Some(list) = first.path(&["txBody", "lstStyle"]).filter(|l| !l.children.is_empty()) else { return };
+        let general = c.master.as_ref().and_then(|p| p.node.path(&["txStyles", "bodyStyle"]));
+        for p in &mut cu.paragraphs {
+            let k = format!("lvl{}pPr", p.level + 1);
+            let Some(x) = list.child(&k) else { continue };
+            let (said, letters) = (self.ppr(x, c), self.letter(x.child("defRPr"), c, None));
+            let mut usual = Level::default();
+            if let Some(x) = general.and_then(|g| g.child(&k)) {
+                usual = self.ppr(x, c);
+                usual.end = self.letter(x.child("defRPr"), c, None);
+            }
+            usual.overlay(&Level { align: Some(Align::Left), bullet: Some(Bullet::Nothing), margin_left: Some(0), indent: Some(0), ..Level::default() });
+            usual.end.overlay(&Char { bold: Some(false), italic: Some(false), ..Char::default() });
+            macro_rules! say {
+                ($to:expr, $said:expr, $usual:expr, $($k:ident),*) => {$( if $said.$k.is_some() && $to.$k.is_none() { $to.$k = $usual.$k.clone(); } )*};
+            }
+            say!(p, said, usual, align, bullet, margin_left, indent, margin_right, line_spacing, before, after);
+            for l in p.runs.iter_mut().map(|(Run::Text(_, l) | Run::Break(l) | Run::Field(_, _, l) | Run::Equation(_, l))| l).chain([&mut p.end]) {
+                say!(l, letters, usual.end, font, size, bold, italic, caps, spacing, color);
+            }
+        }
     }
 
     fn link(&mut self, rels: &HashMap<String, Rel>, h: &Node) -> Option<String> {

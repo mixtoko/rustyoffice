@@ -149,7 +149,7 @@ fn a_themed_table_goes_to_odp() {
 fn objects_go_to_odp_and_back() {
     let a = sample();
     let odp = from_pptx(&a).unwrap();
-    assert!(odp.warnings.iter().all(|w| super::is_shaped_picture(w)) && odp.warnings.len() == 1, "{:?}", odp.warnings);
+    assert!(odp.warnings.is_empty(), "{:?}", odp.warnings);
     let back = to_pptx(&odp.bytes).unwrap();
     assert!(back.warnings.is_empty(), "{:?}", back.warnings);
     let (x, y) = (seen(a.clone()), seen(back.bytes.clone()));

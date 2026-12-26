@@ -1191,6 +1191,10 @@ impl App {
         if mode == Mode::Pdf && d.comment_places().contains(&kept.comments) {
             d.comments = kept.comments;
         }
+        // What was noted on a PDF goes on in the one made of it.
+        if mode == Mode::Pdf && has_comments && crate::formats::pdf(&self.tabs[self.current].path) {
+            d.comments = Comments::Notes;
+        }
         if d.class == Class::Sheet && d.group.len() < 2 && d.workbook.as_ref().is_some_and(|l| l.3.is_some()) && mode == Mode::Print {
             // With several cells selected, LibreOffice offers to print the selection.
             d.what = 1;
