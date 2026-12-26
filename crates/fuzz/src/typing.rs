@@ -11,6 +11,8 @@ const SHEET_ACTIONS: &[&str] = &[
 ];
 const TABLE_ACTIONS: &[&str] = &["table", "table-row", "table-column", "table-no-row", "table-no-column", "no-table", "web", "codes", "date", "date"];
 const PASTED: &[&str] = &["a\tb|1\t2", "7", "x|y|z", "1\t2\t3", "Total\t=1+1|ñ\t", "\t\t|\t5", "\"a b\"\tc|d"];
+/// What is replaced in a document, from one paragraph to another.
+const REPLACED: &[&str] = &["/^$|", "/\\n| ", "/$| ", "/\\n\\n|\\n", "/(\\w)\\n(\\w)|$2\\n$1", "/ |\\n", "^p| ", "^p^p|^p", " |^p", "^l|^p", "^t|", "a|", "/^.|", "/\\s*\\n|-\\n-"];
 const LANGUAGES: &[&str] = &["es", "en", "es", "en", "fr", "de", "it", "pt", "ca", "gl", "eu", "pl"];
 
 const WORDS: &[&str] = &[
@@ -136,6 +138,7 @@ fn step(r: &mut Rng, kind: &str, o: &mut String) {
             (0..r.below(3)).for_each(|_| o.push_str(&format!("k:{}\n", r.pick(&["^z", "^z", "^y"]))));
             return;
         }
+        4 if kind == "docx" && r.one_in(3) => return o.push_str(&format!("f:{}\n", r.pick(REPLACED))),
         4 if kind == "docx" => return o.push_str(&format!("a:{}\n", r.pick(TABLE_ACTIONS))),
         _ => {}
     }
