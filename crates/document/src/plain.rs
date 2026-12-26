@@ -116,6 +116,16 @@ fn line_break(s: &str) -> &'static str {
 
 // ---------- The neutral model ----------
 
+/// What a page says of some letters, besides their emphasis.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Letters {
+    color: Option<u32>,
+    /// Behind them.
+    fill: Option<u32>,
+    font: Option<String>,
+    /// In points.
+    size: Option<f32>,
+}
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Run {
     /// `\n` is a line break inside the paragraph.
@@ -133,10 +143,11 @@ struct Run {
     ruby: Option<std::sync::Arc<crate::ruby::HtmlRuby>>,
     /// On reading, the picture it is, from 1; 0 is text.
     picture: usize,
+    look: Letters,
 }
 impl Run {
     fn same_format(&self, o: &Run) -> bool {
-        self.picture + o.picture == 0 && (self.bold, self.italic, self.underline, self.strike, self.code, self.raw, self.position) == (o.bold, o.italic, o.underline, o.strike, o.code, o.raw, o.position) && self.link == o.link && crate::ruby::HtmlRuby::same(&self.ruby, &o.ruby)
+        self.picture + o.picture == 0 && (self.bold, self.italic, self.underline, self.strike, self.code, self.raw, self.position) == (o.bold, o.italic, o.underline, o.strike, o.code, o.raw, o.position) && self.link == o.link && self.look == o.look && crate::ruby::HtmlRuby::same(&self.ruby, &o.ruby)
     }
 }
 /// Adds a run, joining it to the last one if they look the same.
@@ -188,6 +199,7 @@ struct Cell {
     align: Align,
     cols: usize,
     rows: usize,
+    fill: Option<u32>,
 }
 #[derive(Clone, Debug, PartialEq)]
 enum Node {
@@ -257,6 +269,8 @@ fn run_content(o: &mut String, s: &str) {
     }
 }
 
+/// The colour of the quotes and of the last headings.
+const QUIET: u32 = 0x59_5959;
 const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const DML: &str = "http://schemas.openxmlformats.org/drawingml/2006";
 const WML: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -325,6 +339,8 @@ impl Docx {
             }
             if r.code || r.raw {
                 let _ = write!(p, "<w:rFonts w:ascii=\"{MONO}\" w:hAnsi=\"{MONO}\" w:cs=\"{MONO}\"/>");
+            } else if let Some(f) = r.look.font.as_deref().map(escape) {
+                let _ = write!(p, "<w:rFonts w:ascii=\"{f}\" w:hAnsi=\"{f}\" w:cs=\"{f}\"/>");
             }
             for (on, x) in [(r.bold || bold, "<w:b/>"), (r.italic, "<w:i/>"), (r.strike, "<w:strike/>"), (r.code || r.raw, "<w:noProof/>")] {
                 if on {
@@ -333,9 +349,17 @@ impl Docx {
             }
             if r.raw {
                 let _ = write!(p, "<w:color w:val=\"{RAW:06X}\"/>");
+            } else if let Some(c) = r.look.color {
+                let _ = write!(p, "<w:color w:val=\"{c:06X}\"/>");
+            }
+            if let Some(s) = r.look.size {
+                let _ = write!(p, "<w:sz w:val=\"{}\"/>", (s * 2.).round() as i32);
             }
             if r.underline {
                 p.push_str("<w:u w:val=\"single\"/>");
+            }
+            if let Some(c) = r.look.fill {
+                let _ = write!(p, "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{c:06X}\"/>");
             }
             if r.position != 0 {
                 let _ = write!(p, "<w:vertAlign w:val=\"{}\"/>", if r.position > 0 { "superscript" } else { "subscript" });
@@ -483,6 +507,9 @@ impl Docx {
                     Some(c) if c.rows > 1 => self.body.push_str("<w:vMerge w:val=\"restart\"/>"),
                     _ => {}
                 }
+                if let Some(c) = c.and_then(|c| c.fill) {
+                    let _ = write!(self.body, "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{c:06X}\"/>");
+                }
                 self.body.push_str("</w:tcPr><w:p><w:pPr><w:spacing w:after=\"0\"/>");
                 if quote > 0 {
                     let _ = write!(self.body, "<w:ind w:right=\"{}\"/>", quote.min(MAX_LEVEL) as u32 * 360);
@@ -502,7 +529,7 @@ impl Docx {
     }
 }
 const MAX_COLS: usize = 63;
-static EMPTY: Cell = Cell { runs: vec![], header: false, align: Align::Left, cols: 1, rows: 1 };
+static EMPTY: Cell = Cell { runs: vec![], header: false, align: Align::Left, cols: 1, rows: 1, fill: None };
 
 fn jc(a: Align) -> Option<&'static str> {
     match a {
@@ -652,8 +679,29 @@ struct Reader<'a> {
     /// The text of the boxes and shapes of the paragraph, that goes after it.
     after: Vec<Node>,
     depth: usize,
+    /// It goes back to a page that was opened as such: the styles it has are ours.
+    page: bool,
 }
 impl Reader<'_> {
+    /// What the letters of a paragraph have that their style does not give.
+    fn letters(&self, p: &Paragraph, c: &crate::PropC, kind: &Kind) -> Letters {
+        if self.f != Format::Html {
+            return Letters::default();
+        }
+        let (color, size, font) = match kind {
+            _ if !self.page => (p.end.color, p.end.size, &*p.end.font),
+            Kind::Heading(n) => ((*n > 4).then_some(QUIET), [18., 15., 13.].get(*n as usize - 1).copied().unwrap_or(11.), "Calibri"),
+            _ => ((p.prop.style == "Quote").then_some(QUIET), 11., "Calibri"),
+        };
+        let code = c.font.contains("Mono") || c.font.starts_with("Courier") || c.font.starts_with("Consolas");
+        Letters {
+            // The black that is said where it is already so says nothing.
+            color: c.color.filter(|x| *x != 0).or(color.is_some().then_some(0)).filter(|x| Some(*x) != color && c.link.is_none()),
+            fill: c.background,
+            font: (*c.font != *font && !code).then(|| c.font.to_string()),
+            size: ((c.size - size).abs() > 0.05).then_some(c.size),
+        }
+    }
     fn runs(&mut self, p: &Paragraph, kind: &Kind) -> Vec<Run> {
         let mut v = vec![];
         let whole = matches!(kind, Kind::Code(_) | Kind::Raw);
@@ -697,7 +745,7 @@ impl Reader<'_> {
                 }
             };
             let heading = matches!(kind, Kind::Heading(_));
-            self.lost.format |= c.ruby.is_some() && self.f == Format::Markdown || c.overline.is_some() || c.caps || c.small_caps || c.fx != Default::default() || c.background.is_some() || c.hidden || c.color != own && c.link.is_none() && !raw;
+            self.lost.format |= c.ruby.is_some() && self.f == Format::Markdown || c.overline.is_some() || c.caps || c.small_caps || c.fx != Default::default() || c.hidden || self.f != Format::Html && (c.background.is_some() || c.color != own && c.link.is_none() && !raw);
             push(
                 &mut v,
                 Run {
@@ -713,6 +761,7 @@ impl Reader<'_> {
                     // Its size is said when it is not half of the text.
                     ruby: c.ruby.as_ref().map(|r| crate::ruby::HtmlRuby { size: Some(r.prop.size).filter(|s| (s - c.size / 2.).abs() > 0.3), ..(&**r).into() }.into()),
                     picture: 0,
+                    look: if raw || whole { Letters::default() } else { self.letters(p, c, kind) },
                 },
             );
         }
@@ -829,7 +878,8 @@ impl Reader<'_> {
                 let mut x = Cell { cols: c.columns.max(1), rows: if covered { 0 } else { span }, ..Default::default() };
                 let mut inner = vec![];
                 self.blocks(&c.blocks, &mut inner);
-                self.lost.format |= c.background.is_some();
+                self.lost.format |= c.background.is_some() && self.f != Format::Html;
+                x.fill = c.background;
                 for (k, n) in inner.into_iter().enumerate() {
                     if k > 0 {
                         push(&mut x.runs, Run { text: "\n".into(), ..Default::default() });
@@ -868,7 +918,7 @@ impl Reader<'_> {
 pub fn from_document(d: &Document, f: Format, before: Option<&[u8]>, title: &str) -> (Vec<u8>, Vec<String>) {
     let joined = crate::typography::without_drop_caps(d);
     let d = joined.as_ref().unwrap_or(d);
-    let mut r = Reader { f, lost: Lost::default(), d, room: Default::default(), maps: 0, after: vec![], depth: 0 };
+    let mut r = Reader { f, lost: Lost::default(), d, room: Default::default(), maps: 0, after: vec![], depth: 0, page: f == Format::Html && before.is_some() };
     let before = before.filter(|b| b.len() <= MAX);
     let (enc, old) = match before {
         // A page in an old encoding goes to UTF-8, and its head says so.

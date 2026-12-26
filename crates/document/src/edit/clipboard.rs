@@ -1,6 +1,7 @@
 //! Paste HTML from other applications and copy the selection as HTML.
 use super::*;
-use crate::html::{HtmlBlock, HtmlRun, Merge, PARAGRAPH};
+use crate::html::{HtmlBlock, HtmlCell, HtmlRun, Merge, PARAGRAPH};
+use ooxml::css::{Edge, Line};
 
 /// Numbered lists of a pasted page that start again at one.
 const MAX_LISTS: usize = 500;
@@ -19,6 +20,32 @@ fn paragraphs_of(v: &[HtmlRun]) -> Vec<Vec<HtmlRun>> {
         }
     }
     o
+}
+
+/// How wide the columns are, in points, if the page says it of all of them; no wider than the text all together.
+fn widths(rows: &[Vec<HtmlCell>], cols: usize, room: f32) -> Option<Vec<f32>> {
+    let mut v = vec![0f32; cols];
+    for (k, c) in rows.iter().flat_map(|r| r.iter().enumerate()).filter(|(k, _)| *k < cols) {
+        v[k] = v[k].max(c.width.unwrap_or(0.));
+    }
+    let all: f32 = v.iter().sum();
+    let fit = (room / all).min(1.);
+    v.iter().all(|w| *w > 0.).then(|| v.iter().map(|w| (w * fit).max(3.)).collect())
+}
+/// The lines of a cell: top, right, bottom and left.
+fn lines(b: &[Option<Edge>; 4]) -> String {
+    let side = |name: &str, e: &Option<Edge>| {
+        let Some(e) = e else { return String::new() };
+        let line = match e.line {
+            Line::Solid => "single",
+            Line::Dashed => "dashed",
+            Line::Dotted => "dotted",
+            Line::Double => "double",
+        };
+        format!("<w:{name} w:val=\"{line}\" w:sz=\"{}\" w:space=\"0\" w:color=\"{:06X}\"/>", ((e.width * 8.).round() as i32).clamp(2, 96), e.color)
+    };
+    let s = [("top", 0), ("left", 3), ("bottom", 2), ("right", 1)].map(|(n, k)| side(n, &b[k])).concat();
+    if s.is_empty() { s } else { format!("<w:tcBorders>{s}</w:tcBorders>") }
 }
 
 impl Editor {
@@ -73,11 +100,10 @@ impl Editor {
             if t.code {
                 f.push(CharFormat::Font("Courier New".into()));
             }
-            // Those of a table are as in the document.
-            if let Some(n) = t.font.clone().filter(|_| !cell && !t.code) {
+            if let Some(n) = t.font.clone().filter(|_| !t.code) {
                 f.push(CharFormat::Font(n));
             }
-            if let Some(s) = t.size.filter(|_| !cell) {
+            if let Some(s) = t.size {
                 f.push(CharFormat::Size(s));
             }
             if let Some(c) = t.highlight {
@@ -102,7 +128,7 @@ impl Editor {
             }
             if let Some(x) = ruby {
                 if over.is_none() {
-                    let size = t.size.filter(|_| !cell).or_else(|| Some(base?.child("sz")?.attr("val")?.parse::<f32>().ok()? / 2.));
+                    let size = t.size.or_else(|| Some(base?.child("sz")?.attr("val")?.parse::<f32>().ok()? / 2.));
                     let (a, z) = x.word(size.unwrap_or(usual));
                     over = Some((x.id, self.xml(&format!("<w:r>{a}{z}</w:r>"))));
                 }
@@ -125,7 +151,11 @@ impl Editor {
     }
     /// Pastes HTML with its format: paragraphs, headings, lists and simple tables.
     pub fn paste_html(&mut self, sel: Selection, html: &str) -> R<Selection> {
-        let v = crate::html::read(html);
+        self.paste_html_as(sel, html, false)
+    }
+    /// `keep`: with the look it had where it was copied, all of it, and not only what somebody chose.
+    pub fn paste_html_as(&mut self, sel: Selection, html: &str, keep: bool) -> R<Selection> {
+        let v = crate::html::read_as(html, keep);
         if v.is_empty() {
             return Err("no hay nada que pegar".into());
         }
@@ -190,14 +220,20 @@ impl Editor {
                     let longest = |k: usize| rows.iter().filter_map(|f| f.get(k)).map(|c| c.chunks.iter().map(|r| r.text.chars().take(100).count()).sum()).max().unwrap_or(0);
                     let own = float.map(|f| f.wide(width, (0..cols).map(longest)));
                     let w = (own.unwrap_or(width) * 20. / cols as f32) as i32;
+                    let said = if own.is_none() { widths(rows, cols, width) } else { None };
+                    let columns: Vec<i32> = said.as_ref().map_or_else(|| vec![w; cols], |v| v.iter().map(|w| (w * 20.) as i32).collect());
                     let (place, says) = match float {
                         Some(f) => (f.place(), format!("w:w=\"{}\" w:type=\"dxa\"", w * cols as i32)),
+                        None if said.is_some() => (String::new(), format!("w:w=\"{}\" w:type=\"dxa\"", columns.iter().sum::<i32>())),
                         None => (String::new(), "w:w=\"5000\" w:type=\"pct\"".into()),
                     };
+                    // One that says which of its cells have lines, or that is left as it was, has no others.
+                    let framed = keep || rows.iter().flatten().any(|c| c.borders.is_some_and(|b| b.iter().any(Option::is_some)));
                     let sides: String = ["top", "left", "bottom", "right", "insideH", "insideV"].iter().map(|l| format!("<w:{l} w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"808080\"/>")).collect();
+                    let sides = if framed { String::new() } else { format!("<w:tblBorders>{sides}</w:tblBorders>") };
                     let mut t = self.xml(&format!(
-                        "<w:tbl><w:tblPr>{place}<w:tblW {says}/><w:tblBorders>{sides}</w:tblBorders><w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid>{}</w:tblGrid></w:tbl>",
-                        format!("<w:gridCol w:w=\"{w}\"/>").repeat(cols)
+                        "<w:tbl><w:tblPr>{place}<w:tblW {says}/>{sides}<w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid>{}</w:tblGrid></w:tbl>",
+                        columns.iter().map(|w| format!("<w:gridCol w:w=\"{w}\"/>")).collect::<String>()
                     ));
                     for f in rows {
                         let mut tr = self.e("tr", &[]);
@@ -220,7 +256,8 @@ impl Editor {
                                 Some(crate::Align::Justified) => "<w:jc w:val=\"both\"/>",
                                 _ => "",
                             };
-                            let mut tc = self.xml(&format!("<w:tc><w:tcPr><w:tcW w:w=\"{}\" w:type=\"dxa\"/>{across}{down}{fill}</w:tcPr></w:tc>", w * n as i32));
+                            let lines = cell.and_then(|c| c.borders).map(|b| lines(&b)).unwrap_or_default();
+                            let mut tc = self.xml(&format!("<w:tc><w:tcPr><w:tcW w:w=\"{}\" w:type=\"dxa\"/>{across}{down}{lines}{fill}</w:tcPr></w:tc>", columns[k..(k + n).min(cols)].iter().sum::<i32>()));
                             for c in paragraphs_of(f.get(k).map_or(&[], |c| &c.chunks)) {
                                 let mut p = self.xml(&format!("<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/>{side}</w:pPr></w:p>"));
                                 p.children.extend(self.html_runs(&c, base.as_ref(), true, 11.)?);

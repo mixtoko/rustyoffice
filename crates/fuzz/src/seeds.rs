@@ -66,6 +66,8 @@ pub fn clipboard() -> Vec<Vec<u8>> {
             v.push(ClippedChart { xml, book, size: (300., 200.), description: Some("x".into()) }.bytes());
         }
     }
+    v.push(b"<html xmlns:x='urn:schemas-microsoft-com:office:excel'><head><meta name=ProgId content=Excel.Sheet><style><!--table {mso-x:'\\,';} @page{margin:1in} td, th {font-size:11.0pt; font-family:Calibri; color:windowtext; text-align:general;} .xl65 {font-weight:700; background:yellow; border:.5pt solid windowtext;} td.xl66,.xl67 {border-top:none; border-left:1.0pt dashed red; text-align:right; color:#c00!important;} /* x */ tr.r{background:#ddd}--></style></head><body><table width=192><col width=64 span=2><col style='width:48pt'><!--StartFragment--><tr><td class=xl65 rowspan=2>a</td><td class='xl66 xl67'>1,5</td><td colspan=2>b</td></tr><tr class=r><td class=xl67 style='color:lime;border:2px double'>c</td><td><table><tr><td>d</table></td></tr><!--EndFragment--></table></body></html>".to_vec());
+    v.push(b"<style>body{font:italic bold 12pt/1.5 Arial, serif;color:rgb(51, 51, 51)} h2,p.c{text-align:center;font-size:18pt} .b{font-weight:600;background-color:rgba(255,255,0,.5)} div p{color:red} a:hover{x:y}</style><h2>a</h2><p class=c>b <span class='b x' style='font-family:Georgia'>c</span></p><div align=right class=c><p>d<p>e<ul class=b><li>f<li class=c>g</ul></div><table border=1><tr><th class=c>h<td width=50%>i</table>".to_vec());
     let mut e = Editor::blank();
     let picture = pictures().swap_remove(0);
     if let (Ok(a), Ok(b)) = (e.insert_shape(0, 0, [10., 10., 90., 50.]), e.insert_image(0, picture, "jpg", 40, 24)) {

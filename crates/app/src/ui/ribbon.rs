@@ -1030,6 +1030,19 @@ impl App {
             Action::Ribbon(_) => return (None, true),
             Action::Strike => return has(|e| e.strike),
             Action::Merge => return has(|e| e.merged_at),
+            Action::Writer(writer::Extra::LinkPrevious) => {
+                let linked = if let Some(View::Word(v)) = self.view() { v.edge_here().and_then(|e| e.follows(v)) } else { None };
+                return (Some(linked == Some(true)), linked.is_some());
+            }
+            Action::Writer(writer::Extra::DifferentFirst) => {
+                let Some(View::Word(v)) = self.view() else { return (None, false) };
+                let s = match v.edge_here() {
+                    Some(e) => v.document().and_then(|d| d.sections.get(e.section)),
+                    None => v.section(),
+                };
+                return (Some(s.is_some_and(|s| s.title_page)), true);
+            }
+            Action::WriterLayout(writer_layout::Am::EvenOdd) => return (Some(matches!(self.view(), Some(View::Word(v)) if v.document().is_some_and(|d| d.even_and_odd_headers))), true),
             Action::Letters(letters::Op::Position(p)) => return (Some(e.is_some_and(|e| e.position == p)), true),
             Action::WriterLayout(writer_layout::Am::Direction(left)) => return (Some(e.is_some_and(|e| e.rtl == Some(left))), true),
             Action::Impress(impress::Op::Drawing(d)) => {

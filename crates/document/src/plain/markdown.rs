@@ -448,7 +448,7 @@ impl Reader {
     }
 
     fn table_row(&self, cells: &[String], a: &[Align], header: bool) -> Vec<Cell> {
-        a.iter().enumerate().map(|(i, a)| Cell { runs: cells.get(i).map(|c| self.inline(c, 0)).unwrap_or_default(), header, align: *a, cols: 1, rows: 1 }).collect()
+        a.iter().enumerate().map(|(i, a)| Cell { runs: cells.get(i).map(|c| self.inline(c, 0)).unwrap_or_default(), header, align: *a, cols: 1, rows: 1, fill: None }).collect()
     }
 
     // ---------- Inside a paragraph ----------

@@ -164,7 +164,7 @@ fn as_many_as_a_file_has() {
     let one = |k: usize| CellPicture { data: Arc::new(format!("BM{k}").into_bytes()), description: String::new() };
     // Each one twice, and not the same in memory.
     let cell = |k: usize| Some(PastedCell { picture: Some(Arc::new(one(k))), ..Default::default() });
-    let t = Pasted { rows: (0..N).map(|k| vec![cell(k), cell(N - 1 - k)]).collect(), cut: false, pictures: false };
+    let t = Pasted { rows: (0..N).map(|k| vec![cell(k), cell(N - 1 - k)]).collect(), cut: false, pictures: false, widths: vec![] };
     let (mut l, mut e) = blank();
     let clock = testdir::CpuTimer::start();
     e.paste_table(&mut l, 0, (0, 0), &t, true).unwrap();
