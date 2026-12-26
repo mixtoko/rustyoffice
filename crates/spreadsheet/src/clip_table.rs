@@ -126,6 +126,12 @@ pub struct Table {
 }
 
 const MAX_TEXT: usize = 64 << 20;
+/// With more cells than these, full or not, the empty ones at the end of each row are not written: one lost in
+/// the corner of a sheet would make gigabytes of them.
+const MAX_AREA: u64 = 16 << 20;
+fn is_wide(rows: usize, cols: u32) -> bool {
+    rows as u64 * cols as u64 > MAX_AREA
+}
 /// What the page says when some of its cells are pictures that do not go in it.
 const LOST: &str = "<!--cell-pictures-->";
 /// The pictures of a page, all together: with what they take there, it has to be less than what is read of one.
@@ -149,7 +155,7 @@ impl Table {
         let t = Self::by_rows(l, h, r, &mut |cols, row| push_row(&mut s, &row, cols));
         if t.single { t.tsv() } else { s }
     }
-    /// Gives each row to `each`, with how many columns there are. One cell alone goes in what it returns.
+    /// Gives each row to `each`, with how many columns are written of it at least. One cell alone goes in what it returns.
     fn by_rows(l: &Workbook, h: &Sheet, r: Range, each: &mut dyn FnMut(u32, Vec<CopiedCell>)) -> Table {
         let mut t = Table::default();
         let mut ids: HashMap<(u16, Option<u32>, bool), u16> = HashMap::new();
@@ -197,6 +203,7 @@ impl Table {
         t.widths = (r.c0..=c1.max(r.c0)).map(|c| h.width.size(c) as f32).collect();
         let merges: Vec<Range> = h.merged.iter().filter(|m| m.f0 >= r.f0 && m.c0 >= r.c0 && m.f0 <= f1 && m.c0 <= c1).copied().collect();
         let mut size = 0;
+        let wide = is_wide((f1.max(r.f0) - r.f0 + 1) as usize, t.cols);
         for f in r.f0..=f1.max(r.f0) {
             if f > f1 || size > MAX_TEXT {
                 break;
@@ -225,7 +232,9 @@ impl Table {
                 let k = row.partition_point(|x| x.col < m.c0 - r.c0);
                 row.insert(k, CopiedCell { col: m.c0 - r.c0, span: Some((m.f1.min(f1) - m.f0 + 1, m.c1.min(c1) - m.c0 + 1)), ..Default::default() });
             }
-            each(t.cols, row);
+            // The gaps before a cell are written too.
+            size += if wide { row.last().map_or(0, |x| x.col as usize) } else { 0 };
+            each(if wide { 0 } else { t.cols }, row);
         }
         t
     }
@@ -279,7 +288,8 @@ impl Table {
             return self.rows.first().and_then(|r| r.first()).map(|c| c.text.clone()).unwrap_or_default();
         }
         let mut s = String::new();
-        self.rows.iter().for_each(|row| push_row(&mut s, row, self.cols));
+        let cols = if is_wide(self.rows.len(), self.cols) { 0 } else { self.cols };
+        self.rows.iter().for_each(|row| push_row(&mut s, row, cols));
         s
     }
 
@@ -296,6 +306,7 @@ impl Table {
         o += "</colgroup>\n";
         // Cells a merge covers above, per column: until which row.
         let mut covered: HashMap<u32, (usize, u32)> = HashMap::new();
+        let wide = is_wide(self.rows.len(), self.cols);
         for (fi, row) in self.rows.iter().enumerate() {
             o += "<tr>";
             let mut c = 0;
@@ -340,6 +351,17 @@ impl Table {
                         }
                         o += "</td>";
                         c += x.span.map_or(1, |s| s.1.max(1));
+                    }
+                    // Up to the next one, in one cell; of a row without any there is one too.
+                    next if wide => {
+                        let Some(to) = next.map(|x| x.col).filter(|to| *to > c) else {
+                            o += if c == 0 { "<td></td>" } else { "" };
+                            break;
+                        };
+                        // Browsers do not take wider ones.
+                        let n = (to - c).min(1000);
+                        o += &format!("<td colspan=\"{n}\"></td>");
+                        c += n;
                     }
                     _ => {
                         o += "<td></td>";

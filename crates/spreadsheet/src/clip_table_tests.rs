@@ -279,3 +279,18 @@ fn many_distinct_formats_paste_quickly() {
     let p = read_html(&format!("<table>{rows}</table>")).unwrap();
     quick("distinct formats", || e.paste_table(&mut l, 0, at("A1"), &p, true).unwrap());
 }
+
+/// A cell lost in the corner of a sheet does not make gigabytes of empty ones.
+#[test]
+fn a_lost_cell_far_away() {
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "a"), ("C1", "b"), ("BES3", "c"), ("XFD1048576", "z")]);
+    let r = Range::read("A1:XFD1048576").unwrap();
+    let s = Table::text_of(&l, &l.sheets[0], r);
+    assert!(s.starts_with(&format!("a\t\tb\n\n{}c\n\n", "\t".repeat(at("BES3").1 as usize))) && s.ends_with("\tz\n") && s.len() < 2 << 20);
+    let h = Table::copy(&l, &l.sheets[0], r).html();
+    assert!(h.len() < 32 << 20, "{}", h.len());
+    let t = read_html(&h[..h.find("</tr>\n<tr><td></td></tr>\n<tr><td></td></tr>").unwrap()]).unwrap();
+    let found = |f: usize| t.rows[f].iter().enumerate().filter_map(|(c, x)| Some((c, x.as_ref()?.text.as_str())).filter(|x| !x.1.is_empty())).collect::<Vec<_>>();
+    assert_eq!((found(0), found(1), found(2)), (vec![(0, "a"), (2, "b")], vec![], vec![(at("BES3").1 as usize, "c")]));
+}
