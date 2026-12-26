@@ -15,6 +15,7 @@ pub struct ParaChange {
     /// No space between paragraphs of the same style.
     pub contextual: Option<bool>,
     pub no_grid: Option<bool>,
+    pub word_spaces: Option<Option<crate::WordSpaces>>,
     pub keep_next: Option<bool>,
     pub keep_lines: Option<bool>,
     pub page_break_before: Option<bool>,
@@ -48,6 +49,7 @@ impl ParaChange {
             line_spacing: d(&a.line_spacing, &b.line_spacing),
             contextual: d(&a.contextual, &b.contextual),
             no_grid: d(&a.no_grid, &b.no_grid),
+            word_spaces: d(&a.word_spaces, &b.word_spaces),
             keep_next: d(&a.keep_next, &b.keep_next),
             keep_lines: d(&a.keep_lines, &b.keep_lines),
             page_break_before: d(&a.page_break_before, &b.page_break_before),
@@ -214,6 +216,17 @@ impl Editor {
             q.remove("jc");
             let x = self.aligned(v);
             insert(q, x, PPR_ORDER);
+        }
+        if let Some(v) = d.word_spaces {
+            q.remove("spaces");
+            if let Some(v) = v {
+                let mut x = self.tree.new("ro:spaces");
+                x.set_attr("xmlns:ro", ooxml::chart::ODF_URI);
+                for (k, v) in [("min", v.min), ("wanted", v.wanted), ("max", v.max)] {
+                    x.set_attr(k, &v.to_string());
+                }
+                insert(q, x, PPR_ORDER);
+            }
         }
         let marks = [
             ("contextualSpacing", d.contextual),

@@ -49,7 +49,7 @@ mod versions;
 pub use versions::{Changes, Comparison, Difference};
 pub(crate) mod sections;
 pub use narration::{Recorded, Voice};
-pub use media::{MediaClip, MediaPlay, MediaSound, MediaStart, ALL_SLIDES};
+pub use media::{MediaClip, MediaCut, MediaPlay, MediaSound, MediaStart, ALL_SLIDES};
 pub use outline::{OutlineSlide, MAX_LEVEL as MAX_OUTLINE_LEVEL};
 mod footer;
 mod stroke;

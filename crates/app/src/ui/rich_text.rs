@@ -81,7 +81,7 @@ fn restyle(c: &letters::Change) -> Option<Restyle> {
         Strike(n) => Restyle::Strike(n > 0),
         Color(c) => Restyle::Color(c),
         Position(p) => Restyle::Position(p),
-        Fill(_) | Caps(_) | Spacing(_) | Raise(_) | Hidden(_) | Overline(_) | Language(_) | Stretch(_) | Outline(_) | Shadow(_) | Relief(_) | Border(_) | Features(..) | Opacity(..) | Turn(..) => return None,
+        Fill(_) | Caps(_) | Spacing(_) | Raise(_) | Hidden(_) | Overline(_) | Language(_) | Stretch(_) | Outline(_) | Shadow(_) | Relief(_) | Emphasis(_) | Border(_) | Features(..) | Opacity(..) | Turn(..) => return None,
     })
 }
 
@@ -322,7 +322,7 @@ impl App {
         }
         let v: Vec<Restyle> = v.iter().filter_map(restyle).collect();
         if !v.is_empty() && !self.format_part(&v) && self.confirm_cell(0, 0) {
-            self.stylize(&|_, _, _| v.clone());
+            self.stylize(move |_, _, _| v.clone());
         }
     }
     /// What the rest of the applications do in another way.

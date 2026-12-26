@@ -1,6 +1,7 @@
 //! Writing where it is seen: the titles of a chart, in the four programs, and the notes of a sheet
 //! that are always in view. The field is over the thing while it is written, and whatever is done
 //! elsewhere leaves it, which is one step.
+use ooxml::light_sort::LightSort as _;
 use super::dialog::ChartPlace;
 use super::*;
 use render::Face;
@@ -118,7 +119,7 @@ fn wrapped(s: &str, width: f32, shape: &mut dyn FnMut(&str) -> Arc<render::Shape
         let mut start = from;
         if l.len() <= MOST_WRAPPED {
             let mut wide: Vec<(usize, f32)> = shape(l).glyphs.iter().map(|g| (g.byte as usize, g.advance)).collect();
-            wide.sort_by_key(|x| x.0);
+            wide.light_sort_by_key(|x| x.0);
             let (mut x, mut space) = (0., None::<(usize, f32)>);
             for (b, w) in wide {
                 let at = from + b;

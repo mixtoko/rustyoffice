@@ -438,6 +438,22 @@ fn the_header_brings_its_tab() {
     let p = &v.pages[0];
     assert!(p.commands.iter().any(|c| matches!(c, Command::Text { y, .. } if *y > p.height * 0.8)));
 }
+/// The master has a tab while it is changed, and its menu opens where the pointer is.
+#[test]
+fn the_master_brings_its_tab() {
+    let mut app = of(crate::component::Component::Impress);
+    let a = &mut app;
+    let shown = |a: &mut App| {
+        look(a, 1366, 768);
+        places::tabs(Kind::Impress)[a.ribbon_tab() as usize].name
+    };
+    a.make(ribbon(Op::Tab(7)));
+    let before = shown(a);
+    a.make(Action::Impress(impress::Op::Mode(2)));
+    assert_eq!(shown(a), "Patrón");
+    a.make(Action::Impress(impress::Op::Mode(0)));
+    assert_eq!(shown(a), before);
+}
 /// One side of the paragraph is put and taken away; the others stay.
 #[test]
 fn borders_one_by_one() {

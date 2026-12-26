@@ -1,12 +1,17 @@
 //! Sounds of effects and transitions in the show. They are WAV files from the document, checked by
 //! their content and written to the folder of the show, played by a small program of the
-//! system (on Windows, by the system itself). Only a real window plays them: never a test or a
-//! screenshot.
+//! system (on Windows, by the system itself). Those programs only know how to play a whole file: a
+//! clip that is cut, fades or is not at its loudest goes to the player of the videos. Only a real
+//! window plays them: never a test or a screenshot.
 use super::*;
+use crate::player::{self, Order, Said};
 use crate::ui::impress::clip_files::Clips;
+use presentation::edit::MediaSound;
+use std::io::Write;
 #[cfg(not(windows))]
-use std::process::{Child, Command as Program, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::process::Command as Program;
+use std::process::{Child, Stdio};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 static AUDIBLE: AtomicBool = AtomicBool::new(false);
 /// From here on sounds are played. The window says so when it opens.
@@ -32,8 +37,70 @@ fn start(f: &str) -> Option<Run> {
 fn start(f: &str) -> Option<Run> {
     crate::platform::sound_win::Sound::start(f).map(Run::System)
 }
+/// How the player of the videos plays a sound; nothing if any program does.
+fn options(f: &str, s: &MediaSound, looping: bool) -> Option<player::Options> {
+    let whole = s.from == 0 && s.to.is_none() && s.cut == 0 && s.fade == (0, 0) && s.volume >= 1. && !s.mute;
+    (!whole).then(|| player::Options { file: f.into(), size: (2, 2), from: s.from.into(), to: s.to.map(u64::from), cut: s.cut.into(), fade: (s.fade.0.into(), s.fade.1.into()), volume: film::power(s.volume), mute: s.mute, looping, silent: false, still: false })
+}
+/// A process that plays a sound, which ends when this goes.
+struct Own {
+    child: Child,
+    /// While it is open, it goes on.
+    _orders: Option<std::process::ChildStdin>,
+    told: Arc<AtomicU8>,
+}
+/// What it has told: nothing yet, that it plays, that it is over or that it does not know this file.
+const PLAYS: u8 = 1;
+const OVER: u8 = 2;
+const UNKNOWN: u8 = 3;
+impl Own {
+    fn start(o: &player::Options) -> Option<Own> {
+        let child = player::command(o).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
+        let mut own = Own { child, _orders: None, told: Default::default() };
+        let (mut orders, out, told) = (own.child.stdin.take()?, own.child.stdout.take()?, own.told.clone());
+        // The cover of a song is of no use here.
+        let _ = orders.write_all(Order::Show(false).line().as_bytes());
+        own._orders = Some(orders);
+        std::thread::Builder::new().name("sound".into()).spawn(move || follow(out, &told)).ok()?;
+        Some(own)
+    }
+}
+/// Takes note of what it says until it ends.
+fn follow(mut r: impl std::io::Read, told: &AtomicU8) {
+    let mut px = vec![];
+    loop {
+        let now = match Said::read(&mut r, &mut px) {
+            Ok(Said::Ready { .. }) => PLAYS,
+            Ok(Said::Ended) => OVER,
+            Ok(Said::Unknown) => UNKNOWN,
+            Ok(Said::Frame { .. } | Said::At(_)) => continue,
+            // One that falls while it plays is over.
+            Err(_) => {
+                let _ = told.compare_exchange(0, UNKNOWN, Ordering::AcqRel, Ordering::Acquire);
+                let _ = told.compare_exchange(PLAYS, OVER, Ordering::AcqRel, Ordering::Acquire);
+                return;
+            }
+        };
+        told.store(now, Ordering::Release);
+    }
+}
+/// Whether it has ended, and well, by what it has told.
+fn ended(told: u8) -> Option<bool> {
+    match told {
+        OVER => Some(true),
+        UNKNOWN => Some(false),
+        _ => None,
+    }
+}
+impl Drop for Own {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
 /// What plays a sound.
 enum Run {
+    Own(Own),
     #[cfg(not(windows))]
     Child(Child),
     /// It only answers to the thread that started it, which is also the one that has to drop it.
@@ -47,6 +114,7 @@ impl Run {
     /// If it has ended, whether it did well.
     fn ended(&mut self) -> Option<bool> {
         match self {
+            Run::Own(o) => ended(o.told.load(Ordering::Acquire)),
             #[cfg(not(windows))]
             Run::Child(c) => match c.try_wait() {
                 Ok(None) => None,
@@ -63,7 +131,7 @@ impl Run {
     #[cfg(not(windows))]
     fn stop(&mut self) {
         match self {
-            Run::Child(c) => {
+            Run::Child(c) | Run::Own(Own { child: c, .. }) => {
                 let _ = c.kill();
                 let _ = c.wait();
             }
@@ -79,6 +147,8 @@ pub(super) struct Fake {
     pub started: std::sync::atomic::AtomicUsize,
     /// Those that were closed, and by the thread that started them.
     pub closed: std::sync::atomic::AtomicUsize,
+    /// What the player of the videos was asked for.
+    pub own: std::sync::Mutex<Vec<player::Options>>,
 }
 #[cfg(test)]
 struct Closing(Arc<Fake>, std::thread::ThreadId);
@@ -152,23 +222,30 @@ struct Line {
     over: AtomicBool,
     /// These programs do not know this kind of sound.
     refused: AtomicBool,
+    /// How the player of the videos has to play it, if it is for it.
+    own: Option<player::Options>,
     child: std::sync::Mutex<Option<Run>>,
     #[cfg(test)]
     fake: Option<Arc<Fake>>,
 }
 impl Line {
-    fn start(&self, f: &str) -> Option<Run> {
+    fn start(&self, f: &str, own: Option<&player::Options>) -> Option<Run> {
         #[cfg(test)]
         if let Some(k) = &self.fake {
+            k.own.lock().unwrap().extend(own.cloned());
             k.started.fetch_add(1, Ordering::Relaxed);
             // As the players do: no MIDI, and an empty WAV ends at once.
             return Some(Run::Fake(if f.ends_with(".mid") { Some(false) } else { f.ends_with(".wav").then_some(true) }, Closing(k.clone(), std::thread::current().id())));
         }
-        start(f)
+        match own {
+            Some(o) => Own::start(o).map(Run::Own),
+            None => start(f),
+        }
     }
     /// Plays the file until it ends, or until it is told to stop.
     fn run(&self, f: &str, looping: bool) {
         let mut played = false;
+        let mut own = self.own.as_ref();
         loop {
             let begun_at = std::time::Instant::now();
             // Counted by looks and not by the clock: a machine that stops for a while says nothing
@@ -179,7 +256,7 @@ impl Line {
                 if self.over.load(Ordering::Acquire) {
                     return;
                 }
-                *c = self.start(f);
+                *c = self.start(f, own);
                 c.is_some()
             };
             let good = begun && loop {
@@ -197,6 +274,15 @@ impl Line {
             };
             if self.over.load(Ordering::Acquire) {
                 return;
+            }
+            if let Some(o) = own {
+                // Where it does not know the sound, or there is no library for it, better whole than not at all.
+                if good || o.mute {
+                    self.over.store(true, Ordering::Release);
+                    return;
+                }
+                own = None;
+                continue;
             }
             // The show decides whether the desktop opens it: a file of others may ask for hundreds.
             if !good && !played && LOOK.saturating_mul(looks) < UNSURE {
@@ -253,17 +339,18 @@ impl Player {
         some.then(|| std::time::Instant::now() + std::time::Duration::from_millis(200))
     }
     /// Plays a clip, from its beginning if it already was.
-    pub fn clip(&mut self, files: &mut Clips, part: &str, bytes: &[u8], looping: bool, slides: u32, clicked: bool) -> Result<(), String> {
+    pub fn clip(&mut self, files: &mut Clips, part: &str, bytes: &[u8], how: &MediaSound, (looping, slides): (bool, u32), clicked: bool) -> Result<(), String> {
         self.hush(part);
         // Refused here, before anything else, if it is not what it says.
         let f = files.write(part, bytes)?;
         if self.voices.len() >= MAX_VOICES {
             self.voices.remove(0);
         }
+        let own = options(&f, how, looping);
         #[cfg(not(test))]
-        let (line, heard) = (Line::default(), audible());
+        let (line, heard) = (Line { own, ..Default::default() }, audible());
         #[cfg(test)]
-        let (line, heard) = (Line { fake: self.fake.clone(), ..Default::default() }, self.fake.is_some());
+        let (line, heard) = (Line { own, fake: self.fake.clone(), ..Default::default() }, self.fake.is_some());
         let line = if heard { Playing::begin(line, f.clone(), looping).map_err(|e| e.to_string())? } else { Playing(Arc::new(line)) };
         self.voices.push(Voice {
             part: part.into(),
@@ -306,5 +393,33 @@ impl App {
         if let Some((rel, _)) = self.show_view().and_then(|v| v.editor.as_mut()?.transition_sound(k)) {
             self.effect_sound(k, &rel);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const WHOLE: MediaSound = MediaSound { volume: 1., mute: false, rewind: false, from: 0, to: None, cut: 0, fade: (0, 0) };
+
+    #[test]
+    fn only_what_the_small_programs_cannot_do_goes_to_the_player() {
+        assert_eq!(options("a.mp3", &MediaSound { rewind: true, ..WHOLE }, true), None);
+        let o = options("a.mp3", &MediaSound { from: 5, to: Some(90), fade: (1, 2), volume: 0.5, ..WHOLE }, true).unwrap();
+        assert_eq!((o.from, o.to, o.fade, o.volume, o.looping, o.mute), (5, Some(90), (1, 2), 0.125, true, false));
+        for s in [MediaSound { cut: 3, ..WHOLE }, MediaSound { fade: (0, 1), ..WHOLE }, MediaSound { mute: true, ..WHOLE }] {
+            assert!(options("a", &s, false).is_some(), "{s:?}");
+        }
+    }
+    #[test]
+    fn what_the_player_says_of_a_sound() {
+        let after = |v: &[Said]| {
+            let t = AtomicU8::new(0);
+            follow(&v.iter().flat_map(|s| s.write()).collect::<Vec<_>>()[..], &t);
+            ended(t.load(Ordering::Relaxed))
+        };
+        let ready = Said::Ready { length: 5, picture: false };
+        assert_eq!([after(&[ready, Said::At(3), Said::Ended]), after(&[Said::Unknown]), after(&[ready, Said::At(3)]), after(&[])], [Some(true), Some(false), Some(true), Some(false)]);
+        assert_eq!((ended(0), ended(PLAYS)), (None, None));
     }
 }

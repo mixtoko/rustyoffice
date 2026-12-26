@@ -258,7 +258,7 @@ pub(super) struct Fit {
 impl Fit {
     fn of(p: &Page, w: usize, h: usize) -> Fit {
         let (pw, ph) = (p.width.max(1.), p.height.max(1.));
-        let s = (w as f32 / pw).min(h as f32 / ph);
+        let s = super::impress::scale_to_fit((pw, ph), w, h);
         Fit { s, at: (((w as f32 - pw * s) / 2.).round(), ((h as f32 - ph * s) / 2.).round()), page: (pw, ph), screen: (w, h) }
     }
     fn clip(&self, l: &mut Canvas) {

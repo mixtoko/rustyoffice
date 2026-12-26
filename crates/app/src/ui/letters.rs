@@ -80,6 +80,7 @@ pub(super) enum Change {
     Shadow(bool),
     Relief(i8),
     Border(Option<document::Side>),
+    Emphasis(document::Emphasis),
     Features(Group, String),
     /// How little is seen through them, and their colour.
     Opacity(u8, Option<u32>),
@@ -116,6 +117,7 @@ impl Letters {
             add(a.shadow != b.shadow, Change::Shadow(b.shadow));
             add(a.relief != b.relief, Change::Relief(b.relief));
             add(a.border != b.border, Change::Border(b.border));
+            add(a.emphasis != b.emphasis, Change::Emphasis(b.emphasis));
             add(a.opacity != b.opacity, Change::Opacity(b.opacity, to.color));
             add((a.turn, a.fit) != (b.turn, b.fit), Change::Turn(b.turn, b.fit));
         }
@@ -177,6 +179,7 @@ pub(super) fn for_document(c: &Change) -> CharFormat {
         Change::Shadow(b) => CharFormat::Shadow(b),
         Change::Relief(n) => CharFormat::Relief(n),
         Change::Border(l) => CharFormat::Border(l),
+        Change::Emphasis(k) => CharFormat::Emphasis(k),
         Change::Features(g, f) => CharFormat::Features(g, f),
         Change::Opacity(v, c) => CharFormat::Opacity(v, c),
         Change::Turn(d, fit) => CharFormat::Turn(d, fit),
@@ -345,7 +348,11 @@ impl App {
         let ends = (base - rise - face.ascent * full * small, base - rise + face.descent * full * small);
         let words = v.iter().flat_map(|(dx, size, f)| layout::words(&f.text).map(move |(a, t)| (x + dx + f.x_of(a) * size, x + dx + f.x_of(a + t.len()) * size)));
         let words: Vec<(f32, f32)> = words.collect();
+        let emphasis = l.fx.map(|f| f.emphasis).unwrap_or_default();
         for (dx, size, shape) in v {
+            if emphasis != Default::default() {
+                layout::marks(o, &shape, &face, x + dx, base - rise, size, emphasis, color, 1.);
+            }
             o.push(Command::Text { x: x + dx, y: base - rise, size, color, shape, rotation: 0. });
         }
         if let Some(b) = l.fx.and_then(|x| x.border) {
@@ -430,6 +437,7 @@ mod tests {
             b.app.make(Action::Dialog(Act::Toggle(dialog::LETTERS_OUTLINE)));
             b.app.make(Action::Dialog(Act::Toggle(dialog::LETTERS_SHADOW)));
             b.app.make(Action::Dialog(Act::Choose(dialog::LETTERS_RELIEF, 2)));
+            b.app.make(Action::Dialog(Act::Choose(dialog::LETTERS_EMPHASIS, 3)));
             b.app.dialog.as_mut().unwrap().set(dialog::LETTERS_STRETCH, width);
             b.paint();
             b.app.make(Action::Dialog(Act::Accept));
@@ -437,7 +445,7 @@ mod tests {
             b.app.dialog = None;
         }
         b.paint();
-        assert_eq!(chunks(&b)[0].1.fx, document::LetterFx { stretch: 150, outline: true, shadow: true, relief: -1, ..Default::default() });
+        assert_eq!(chunks(&b)[0].1.fx, document::LetterFx { stretch: 150, outline: true, shadow: true, relief: -1, emphasis: document::Emphasis::Circle, ..Default::default() });
         b.app.make(Action::Undo);
         assert_eq!(chunks(&b)[0].1.fx, Default::default());
     }

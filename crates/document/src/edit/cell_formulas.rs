@@ -204,7 +204,7 @@ fn set_instruction(x: &mut Elem, instr: &str) {
 
 impl Editor {
     /// Table, row and cell of a paragraph.
-    fn around(&self, p: u32) -> Option<(&Elem, &Elem, &Elem)> {
+    pub(super) fn around(&self, p: u32) -> Option<(&Elem, &Elem, &Elem)> {
         let r = self.root(p);
         let path = self.path(p)?;
         let k = (2..path.len()).rev().find(|n| r.at_path(&path[..*n]).is_some_and(|x| x.is("tc")))?;
@@ -226,7 +226,7 @@ impl Editor {
         Some((tbl.id, row, col))
     }
     /// The decimal separator of the language of a paragraph.
-    fn decimal_at(&self, p: u32) -> char {
+    pub(super) fn decimal_at(&self, p: u32) -> char {
         let lang = self.paragraph(p).and_then(|x| x.chunks.first().map(|t| t.prop.lang).or(Some(x.end.lang))).unwrap_or(0);
         decimal_of(crate::lang::name(lang).as_deref().unwrap_or_default())
     }

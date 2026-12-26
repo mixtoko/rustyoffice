@@ -283,6 +283,9 @@ fn a_sound_is_cut_and_fades() {
     assert_eq!(made(presentation::edit::MediaSound { from: 100, cut: 300, ..m }).len(), 600);
     let v = made(presentation::edit::MediaSound { fade: (100, 200), ..m });
     assert_eq!([v[0], v[50], v[100], v[799], v[899], v[999]], [0, 50, 100, 100, 50, 0]);
+    // As loud as a video would be.
+    assert_eq!(made(presentation::edit::MediaSound { volume: 0.5, ..m })[9], 12);
+    assert_eq!(made(presentation::edit::MediaSound { mute: true, ..m }), [0; 1000]);
     // More than there is of it.
     assert!(made(presentation::edit::MediaSound { from: 5000, cut: u32::MAX, fade: (u32::MAX, u32::MAX), ..m }).is_empty());
     assert_eq!(made(presentation::edit::MediaSound { fade: (u32::MAX, u32::MAX), ..m }).len(), 1000);

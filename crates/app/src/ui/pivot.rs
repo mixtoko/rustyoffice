@@ -622,7 +622,7 @@ impl App {
         }
         let Some(v) = self.sheet_view() else { return };
         let names = din::fields(&v.workbook, &d);
-        let values: Vec<String> = d.values.iter().map(|x| x.name.clone().unwrap_or_else(|| value_label(&names, x))).collect();
+        let values: Vec<String> = d.values.iter().map(|x| crate::lang::own(&x.name.clone().unwrap_or_else(|| value_label(&names, x)))).collect();
         let (order, top) = (d.order.get(&field).copied().unwrap_or(Order { descending: false, by: None }), d.top.get(&field).copied());
         let by = std::iter::once(tr("Su nombre").to_string()).chain(values.iter().cloned()).collect();
         let mut items = vec![Row::Choice(1, "Ordenar por", by, order.by.map_or(0, |b| b + 1)), Row::Check(2, "De mayor a menor", order.descending)];
@@ -778,7 +778,7 @@ impl App {
         match &items {
             Some((c, v)) => {
                 let w = self.framed_button(o, "← Campos", lx - 2., ly - 4., 24., Action::Data(DataAction::DBack), t);
-                self.clipped(o, &names[*c], lx + w + 4., ly + 8., lw - w - 4., SIZE, t.text);
+                self.raw_clipped(o, &names[*c], lx + w + 4., ly + 8., lw - w - 4., SIZE, t.text);
                 let all_items = v.iter().all(|x| x.1);
                 self.panel_checkbox(o, lx, ly + 24., "(Todos)", all_items, Action::Data(DataAction::DItem(None)), t);
             }
@@ -801,12 +801,12 @@ impl App {
                 Some((_, v)) => {
                     let (it, on) = &v[i];
                     self.paint_check(o, [lx + 4., yy + 4., 14., 14.], *on, t);
-                    self.clipped(o, &def.item_text(items.as_ref().map_or(0, |x| x.0), it), lx + 24., yy + 11., lw - 28., SIZE, t.text);
+                    self.raw_clipped(o, &def.item_text(items.as_ref().map_or(0, |x| x.0), it), lx + 24., yy + 11., lw - 28., SIZE, t.text);
                 }
                 None => {
                     let in_use = def.on_any(i);
-                    let n = if names[i].is_empty() { "(sin título)" } else { &names[i] };
-                    self.clipped(o, n, lx + 6., yy + 11., lw - 12., SIZE, if in_use && i != selected { t.accent } else { t.text });
+                    let n = if names[i].is_empty() { crate::lang::tr("(sin título)") } else { &names[i] };
+                    self.raw_clipped(o, n, lx + 6., yy + 11., lw - 12., SIZE, if in_use && i != selected { t.accent } else { t.text });
                 }
             }
             self.areas.push((c, Action::Data(DataAction::DField(i as u16))));
@@ -843,8 +843,8 @@ impl App {
                 if inside(e, self.mouse.0, self.mouse.1) {
                     o.push(Command::Rect { x: e[0], y: e[1], w: e[2], h: e[3], color: t.over });
                 }
-                let s = if k == 3 { format!("{s} ▾") } else if filtered { format!("{s}  (filtrado)") } else { s.clone() };
-                self.clipped(o, &s, bx + 8., yy + 11., cw - 34., SIZE, if the_values { t.muted } else { t.text });
+                let s = if k == 3 { format!("{s} ▾") } else if filtered { trf!("{} (filtrado)", s) } else { s.clone() };
+                self.raw_clipped(o, &s, bx + 8., yy + 11., cw - 34., SIZE, if the_values { t.muted } else { t.text });
                 let a = if the_values { DataAction::DValues } else if k == 3 { DataAction::DFunction(i as u16) } else { DataAction::DItem(field.map(|c| *c as u16)) };
                 self.areas.push((e, Action::Data(a)));
                 let q = [bx + cw - 22., yy + 2., 18., 18.];
@@ -931,10 +931,10 @@ impl App {
         }
         // The dragged field follows the mouse.
         if let Some(s) = grabbed.filter(|_| (self.mouse.0 - self.pressed.0).abs() >= 4. || (self.mouse.1 - self.pressed.1).abs() >= 4.) {
-            let w = self.width(&s, SIZE, false) + 16.;
+            let w = self.raw_width(&s, SIZE, false) + 16.;
             let (mx, my) = (self.mouse.0 + 8., self.mouse.1 + 4.);
             o.push(Command::Overlay { x: mx, y: my, w, h: ROW_H, color: t.accent, alpha: 0.25 });
-            self.label(o, &s, mx + 8., my + 11., SIZE, t.text, false);
+            self.raw_label(o, &s, mx + 8., my + 11., SIZE, t.text, false);
         }
     }
 }

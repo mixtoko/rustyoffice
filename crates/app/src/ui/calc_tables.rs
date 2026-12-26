@@ -48,8 +48,14 @@ fn style_names() -> Vec<String> {
 }
 /// The name of one, as the list says it; the file's own if it is not one of them.
 pub(super) fn shown_style(s: &str) -> String {
-    let i = style_place(Some(s));
-    if i == 0 { s.into() } else { style_names().swap_remove(i) }
+    let Some(mut i) = style_place(Some(s)).checked_sub(1) else { return s.into() };
+    for (k, (_, n)) in table_styles::FAMILIES.iter().enumerate() {
+        if i < *n as usize {
+            return format!("{} {}", crate::lang::tr(FAMILY_NAMES[k]), i + 1);
+        }
+        i -= *n as usize;
+    }
+    s.into()
 }
 fn style_place(s: Option<&str>) -> usize {
     s.and_then(table_styles::index).map_or(0, |i| i + 1)

@@ -879,6 +879,7 @@ impl WordView {
                 CharFormat::Shadow(b) => c.fx.shadow = *b,
                 CharFormat::Relief(n) => c.fx.relief = *n,
                 CharFormat::Border(l) => c.fx.border = *l,
+                CharFormat::Emphasis(k) => c.fx.emphasis = *k,
                 CharFormat::Size(t) => c.size = *t,
                 CharFormat::Font(s) => c.name_font(s),
                 CharFormat::Features(g, f) => c.ask(*g, f),

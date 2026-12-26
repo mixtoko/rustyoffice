@@ -1083,7 +1083,7 @@ impl Paragraph {
             let bx = dx + if self.rtl { w - at - shape.width * b.size } else { at };
             o.cmds.push(Command::Text { x: bx, y: base, size: b.size, color: b.color, shape: shape.clone(), rotation: 0. });
             // Copied with the text, but without getting in the way when searching.
-            o.texts.push(PageText { turn: 0, angle: 0., x: bx, y, w: shape.width * b.size, h: al, size: b.size, shape: shape.clone(), following: After::Tab, source: Default::default() });
+            o.texts.push(PageText { turn: 0, angle: layout::Angle::NONE, x: bx, y, w: shape.width * b.size, h: al, size: b.size, shape: shape.clone(), following: After::Tab, source: Default::default() });
         }
         if edit && !l.pieces.iter().any(|q| matches!(self.pieces[q.1], Piece::Word { .. } | Piece::Equation(..))) {
             // Empty line: the cursor must be able to be here too.
@@ -1201,7 +1201,7 @@ impl Paragraph {
                 let log = self.logical.get(begin..end).unwrap_or("").to_string();
                 o.checkpoints.push(Checkpoint { para: self.para, begin, end, line: nl, x: px, y, h: al, size: e.size, shape: shape.clone(), log, letter: e.info() });
             }
-            o.texts.push(PageText { turn: 0, angle: 0., x: px, y, w: an, h: al, size: e.size, shape, following: After::Nothing, source: e.source() });
+            o.texts.push(PageText { turn: 0, angle: layout::Angle::NONE, x: px, y, w: an, h: al, size: e.size, shape, following: After::Nothing, source: e.source() });
         }
     }
     /// An equation at a place of the base of its line, whose top, height and number are `line`.
@@ -1223,7 +1223,7 @@ impl Paragraph {
         // Its letters are not one after another: what is hidden is all of it, as in what is drawn with figures.
         let turn = if no_marks { layout::DRAWN } else { 0 };
         let source = layout::SourcePos { fixed: true, ..l.source() };
-        o.texts.push(PageText { turn, angle: 0., x, y, w, h, size: l.size, shape, following: After::Nothing, source });
+        o.texts.push(PageText { turn, angle: layout::Angle::NONE, x, y, w, h, size: l.size, shape, following: After::Nothing, source });
     }
     /// The text of some pieces, and where each one starts in it.
     fn text_of(&self, pieces: impl Iterator<Item = usize>) -> (String, Vec<usize>) {

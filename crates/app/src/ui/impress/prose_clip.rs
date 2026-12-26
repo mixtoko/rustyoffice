@@ -1,5 +1,6 @@
 //! Text of the slides to the clipboard and from it with what the other programs say of it too:
 //! bold and the like, colours, links, bullets and their levels.
+use ooxml::light_sort::LightSort as _;
 use super::super::prose::{equations, page, read_prose, to_write};
 use super::*;
 use crate::clip::{self, Ready, Source};
@@ -18,7 +19,7 @@ impl App {
             let at = BodyPos { p: h.para, i: h.begin };
             Some((at, document::html::maths::write(&e.equation_at(i, body, at)?)))
         }).collect::<Vec<_>>()).unwrap_or_default();
-        equations.sort_by_key(|e| (e.0.p, e.0.i));
+        equations.light_sort_by_key(|e| (e.0.p, e.0.i));
         let html = page(&t, &lines, &own, &equations, from, until);
         self.offer(Ready(clip::HTML, Arc::new(html.into_bytes())));
     }

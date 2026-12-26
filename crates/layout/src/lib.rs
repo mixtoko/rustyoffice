@@ -9,7 +9,7 @@ mod hyphenation;
 mod letters;
 mod pages;
 mod paragraph;
-pub use letters::{around, words};
+pub use letters::{around, marks, words};
 pub use paragraph::{letter_space, look_of, wave};
 mod table;
 mod turned;
@@ -27,6 +27,20 @@ pub enum After {
     Line,
     Paragraph,
 }
+/// Degrees clockwise, from 0 to 360 and in hundredths: a long document has hundreds of thousands
+/// of texts, and with two bytes more in each they take a sixth more memory.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct Angle(u16);
+impl Angle {
+    pub const NONE: Angle = Angle(0);
+    pub fn new(degrees: f32) -> Angle {
+        // What is not a number is no angle at all.
+        Angle((degrees.rem_euclid(360.) * 100.).round() as u16 % 36000)
+    }
+    pub fn degrees(self) -> f32 {
+        self.0 as f32 / 100.
+    }
+}
 /// Placed text: used to search, select and copy.
 #[derive(Clone, Debug)]
 pub struct PageText {
@@ -41,7 +55,7 @@ pub struct PageText {
     /// Turned a quarter, clockwise (1) or anticlockwise (-1): it reads down or up its box.
     pub turn: i8,
     /// Degrees its box is turned besides over its own centre, clockwise: the text of a turned shape.
-    pub angle: f32,
+    pub angle: Angle,
 }
 /// `PageText::turn` of a text drawn as figures: its box is that of all of them, and not its own. Only
 /// for what looks for where a text is seen to cover it.
