@@ -6,7 +6,7 @@ use crate::text::{compose, Run};
 use crate::{inside, Rect, Theme};
 use render::{frame, Fonts, Canvas, Command, Dash, Painter};
 use spreadsheet::styles::{HAlign, VAlign, Side, Stroke};
-use spreadsheet::{letters, Anchor, Cell, Content, Axis, Sheet, Workbook, Range, Kind, MAX_COLS, MAX_ROWS};
+use spreadsheet::{Anchor, Cell, Content, Axis, Sheet, Workbook, Range, Kind, MAX_COLS, MAX_ROWS};
 use spreadsheet::shape_words::InShape;
 use std::sync::Arc;
 
@@ -792,7 +792,7 @@ impl SheetView {
             o.push(Command::Clip { x: k.pane.0, y: ay, w: k.pane.1, h: ch });
             for (c, p, q) in &k.spans {
                 let (a, b) = (k.to(*p), k.to(p + q));
-                single(o, [a, ay + g.margin.1, b - a, ch - g.margin.1], letters(*c), within(&chosen.1, *c), true);
+                single(o, [a, ay + g.margin.1, b - a, ch - g.margin.1], spreadsheet::r1c1::column(*c), within(&chosen.1, *c), true);
             }
             o.push(Command::EndClip);
         }
@@ -1121,7 +1121,7 @@ impl SheetView {
         let mut tc = l.text(h, c);
         if h.show_formulas && c.formula {
             // As text: at the left and whole.
-            tc = spreadsheet::CellText { formatted: ooxml::format::Formatted { text: l.edit_text(h, fi, c.col as u32), ..Default::default() }, align: HAlign::Left, number: None };
+            tc = spreadsheet::CellText { formatted: ooxml::format::Formatted { text: spreadsheet::r1c1::shown(l.edit_text(h, fi, c.col as u32), (fi, c.col as u32)), ..Default::default() }, align: HAlign::Left, number: None };
         }
         let mut text = tc.formatted.text;
         if text.is_empty() || !h.zeros && tc.number == Some(0.) {

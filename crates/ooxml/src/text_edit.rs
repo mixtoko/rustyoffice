@@ -1,6 +1,6 @@
 //! Text of the shapes of slides and sheets: typing, deleting, splitting and formatting on top of the
 //! original XML. The work is done on a copy of the `txBody`, which is then put back in its place.
-use crate::math_run;
+use crate::{letter_fx, math_run};
 use crate::odf_lines::{stamp, tall, OdfLines};
 use crate::tree::{insert, Tree, Elem, Child};
 
@@ -72,6 +72,13 @@ pub enum TextFormat {
     Size(f32),
     Font(String),
     Color(Option<u32>),
+    /// Only the outline of the letters, with their colour for when they do not say it.
+    Outline(bool, u32),
+    Shadow(bool),
+    /// A line over them and its colour (`None`, that of the text).
+    Overline(letter_fx::Overline),
+    /// In per cent, and the same colour.
+    Opacity(u8, u32),
     /// A link: the attribute (`r:id` with the slide's prefix) and the relationship id;
     /// `None` removes it.
     Link(Option<(String, String, String, Option<String>)>),
@@ -435,7 +442,12 @@ pub fn apply(a: &mut Tree, rpr: &mut Elem, f: &TextFormat, pre: &str) {
             for k in LETTER_PARTS {
                 rpr.remove(k);
             }
+            letter_fx::set_overline(a, rpr, None, pre);
         }
+        TextFormat::Outline(on, c) => letter_fx::set_outline(a, rpr, *on, *c, pre),
+        TextFormat::Shadow(on) => letter_fx::set_shadow(a, rpr, *on, pre),
+        TextFormat::Overline(l) => letter_fx::set_overline(a, rpr, *l, pre),
+        TextFormat::Opacity(v, c) => letter_fx::set_opacity(a, rpr, *v, *c, pre),
         TextFormat::DoubleStrike => rpr.set_attr("strike", "dblStrike"),
         TextFormat::UnderlineKind(u, c) => {
             rpr.set_attr("u", u.map_or("none", |u| u.drawing_name()));
@@ -487,12 +499,18 @@ pub fn apply(a: &mut Tree, rpr: &mut Elem, f: &TextFormat, pre: &str) {
             }
         }
         TextFormat::Color(c) => {
-            for k in FILLS {
-                rpr.remove(k);
+            let alpha = c.and_then(|_| letter_fx::alpha_of(rpr));
+            if !letter_fx::hollow_color(a, rpr, *c, pre) {
+                for k in FILLS {
+                    rpr.remove(k);
+                }
+                if let Some(c) = c {
+                    let s = solid(a, pre, *c);
+                    insert(rpr, s, RPR_ORDER);
+                }
             }
-            if let Some(c) = c {
-                let s = solid(a, pre, *c);
-                insert(rpr, s, RPR_ORDER);
+            if let Some(e) = alpha {
+                letter_fx::put_alpha(rpr, e);
             }
             if let Some(h) = rpr.child_mut("hlinkClick") {
                 link_colour(a, h, pre, c.is_some());

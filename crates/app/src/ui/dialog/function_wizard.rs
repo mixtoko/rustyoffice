@@ -3,7 +3,7 @@
 //! Names and separators follow the engine locale; arguments and help, the interface language.
 use super::*;
 use ::spreadsheet::catalog::Function;
-use ::spreadsheet::wizard;
+use ::spreadsheet::{r1c1, wizard};
 use std::cell::RefCell;
 use std::sync::Mutex;
 
@@ -244,7 +244,9 @@ impl Content for FunctionWizard {
                 if !c.field.text.is_char_boundary(from) || !c.field.text.is_char_boundary(to) {
                     return Err("El texto de la celda ha cambiado".into());
                 }
-                let s = if equals { format!("={call}") } else { call };
+                // Its arguments are typed and shown here as `A1`.
+                let call = r1c1::shown(format!("={call}"), c.pos);
+                let s = if equals { call } else { call[1..].to_string() };
                 c.field.text.replace_range(from..to, &s);
                 c.field.set(from + s.len(), false);
                 c.arrowhead = None;
@@ -294,6 +296,7 @@ impl App {
             Some((t, ..)) => (String::new(), Target::Edit { from: 0, to: t.len(), equals: true }),
             None => (book.edit_text(&h, cell.0, cell.1), Target::Cell),
         };
+        let text = r1c1::typed(&text, cell);
         let found = wizard::split_call(&text);
         let mut fields = vec![(SEARCH, String::new())];
         let (chosen, category) = match &found {

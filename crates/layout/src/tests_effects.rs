@@ -31,6 +31,28 @@ fn fills_that_are_not_a_colour() {
     let f = shape(&format!("<a:ln w='38100' cap='rnd'>{RED}<a:prstDash val='dash'/></a:ln>"), 0);
     assert_eq!(f[0].stroke.as_ref().map(|s| s.cap), Some(LineCap::Round));
 }
+/// A dash with lengths of its own is drawn as it is, and in the shadow too.
+#[test]
+fn dashes_of_its_own() {
+    let line = |dash: &str| format!("<a:ln w='38100'>{RED}{dash}</a:ln>");
+    let own = line("<a:custDash><a:ds d='600000' sp='250000'/></a:custDash>");
+    let of = |f: &Figure| f.stroke.as_ref().map(|s| s.dash);
+    assert_eq!(of(&shape(&own, 0)[0]), Some(render::Dash::Own(600, 250)));
+    let f = shape(&format!("<a:noFill/>{own}<a:effectLst><a:outerShdw dist='127000' rotWithShape='0'><a:srgbClr val='000000'/></a:outerShdw></a:effectLst>"), 0);
+    assert!(f.len() == 2 && f.iter().all(|f| of(f) == Some(render::Dash::Own(600, 250))), "{f:?}");
+    // One with a name, and dots, are the nearest there is.
+    assert_eq!(of(&shape(&line("<a:custDash><a:ds d='800000' sp='300000'/></a:custDash>"), 0)[0]), Some(render::Dash::preset("lgDash")));
+}
+/// A crop that hides the whole picture leaves something of it, on the screen and in PDF alike.
+#[test]
+fn a_crop_of_more_than_there_is() {
+    use ooxml::xml::Node;
+    for (rect, want) in [("l='90000' r='60000' t='50000' b='70000'", [0.9, 0.5, 0.09, 0.49]), ("l='20000' r='30000'", [0.2, 0., 0.3, 0.]), ("l='900000' r='900000' t='-5' b='x'", [0.95, 0., 0.04, 0.])] {
+        let how = Node::read(format!("<a:blipFill xmlns:a='a'><a:srcRect {rect}/></a:blipFill>").as_bytes()).unwrap();
+        let Paint::Image { clip, .. } = art::paint(&document::art::Fill::Picture(Default::default(), Some(how.into())), 100., 50.) else { panic!() };
+        assert!(clip.iter().zip(want).all(|(a, b): (&f32, f32)| (a - b).abs() < 1e-4), "{rect}: {clip:?}");
+    }
+}
 
 #[test]
 fn effects_under_and_over_the_shape() {

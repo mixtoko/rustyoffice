@@ -181,6 +181,28 @@ fn line_and_fill_of_a_shape() {
     assert!(xml(&mut b).contains("123456"));
 }
 
+/// A dash with lengths of its own, asked for, drawn, saved and there again.
+#[test]
+fn a_dash_of_its_own() {
+    let mut b = with_object();
+    let own = presentation::edit::DASHES.len() as u16;
+    let (_, new) = changed(&mut b, Am::Border, |b| {
+        act(b, Act::Choose(14, own));
+        write(b, 21, "6");
+        write(b, 22, "2,5");
+    });
+    assert!(new.contains("a:custDash") && new.contains("d=\"600000") && new.contains("sp=\"250000"), "{new}");
+    b.paint();
+    let drawn = vw(&mut b).pages[0].commands.iter().any(|c| matches!(c, render::Command::Figure(g) if g.stroke.is_some_and(|s| s.dash == render::Dash::Own(600, 250))));
+    assert!(drawn);
+    let (lost, new) = changed(&mut b, Am::Border, |b| {
+        let d = b.app.dialog.as_ref().unwrap();
+        assert_eq!((d.text(21), d.text(22)), ("6", "2,5"));
+    });
+    assert_eq!((lost, new), Default::default());
+    let (lost, new) = changed(&mut b, Am::Border, |b| act(b, Act::Choose(14, 0)));
+    assert!(lost.contains("custDash") && !new.contains("custDash"), "{lost} {new}");
+}
 #[test]
 fn a_pattern_a_picture_and_the_effects_of_a_shape() {
     let mut b = with_object();

@@ -59,7 +59,8 @@ impl Values<'_> {
 }
 pub(in super::super) fn range(app: &mut App, t: &str) -> Result<(usize, Range), String> {
     let v = app.sheet_view().ok_or("No hay ninguna hoja")?;
-    ::spreadsheet::names::range_of(&v.workbook, t, v.idx).ok_or_else(|| trf!("«{}» no es una celda ni un rango", if t.is_empty() { "…" } else { t }))
+    let a1 = ::spreadsheet::r1c1::reference(t, v.selection().map_or((0, 0), |s| s.1));
+    ::spreadsheet::names::range_of(&v.workbook, &a1, v.idx).ok_or_else(|| trf!("«{}» no es una celda ni un rango", if t.is_empty() { "…" } else { t }))
 }
 /// A range as text, with its sheet when it is not the one on screen.
 pub(in super::super) fn range_text(l: &::spreadsheet::Workbook, here: usize, (i, r): (usize, Range)) -> String {

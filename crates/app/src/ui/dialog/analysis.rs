@@ -74,9 +74,9 @@ impl App {
             .iter()
             .map(|x| {
                 let (f, c) = x.cell;
-                let formula = h.formula(f, c).map(|t| format!("={}", v.workbook.books.local(&t))).unwrap_or_default();
+                let formula = h.formula(f, c).map(|t| ::spreadsheet::r1c1::shown(format!("={}", v.workbook.books.local(&t)), (f, c))).unwrap_or_default();
                 let sign = if x.origin { "● " } else { "" };
-                format!("{sign}{}   {}   {}", Range::single(f, c).a1(), v.workbook.visible(&h, f, c), formula.chars().take(70).collect::<String>())
+                format!("{sign}{}   {}   {}", ::spreadsheet::r1c1::name(Range::single(f, c)), v.workbook.visible(&h, f, c), formula.chars().take(70).collect::<String>())
             })
             .collect();
         let first = faults[0].clone();

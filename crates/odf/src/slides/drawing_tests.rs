@@ -190,7 +190,7 @@ fn odg_to_pptx_keeps_shapes() {
     assert!(matches!(&ln.kind, Kind::Connector(p) if p == "line"));
     assert_eq!((ln.bbox.x, ln.bbox.y, ln.bbox.w, ln.bbox.h, ln.bbox.fh, ln.bbox.fv), (cm(2.), cm(12.), cm(8.), cm(1.), false, false));
     let l = ln.line.as_ref().unwrap();
-    assert_eq!((l.begin, l.end, l.dash, l.width, l.color.unwrap().rgb), (Some(ArrowHead::Triangle), Some(ArrowHead::Triangle), DashStyle::ShortDash, cm(0.2), 0x008000));
+    assert_eq!((l.begin, l.end, l.dash, l.width, l.color.unwrap().rgb), (Some(ArrowHead::Triangle), Some(ArrowHead::Triangle), DashStyle::Own(300, 150), cm(0.2), 0x008000));
 
     let cam = |n: &str| match &shape(&m, 0, n).kind {
         Kind::Custom(v) => v[0].clone(),

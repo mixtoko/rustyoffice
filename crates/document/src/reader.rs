@@ -831,6 +831,7 @@ impl DocReader<'_> {
             for (i, k) in ["l", "t", "r", "b"].iter().enumerate() {
                 clip[i] = (s.num::<f32>(k).filter(|x| x.is_finite()).unwrap_or(0.) / 100_000.).clamp(0., 0.95);
             }
+            *clip = ooxml::picture::some_seen(*clip);
         }
         if let (Drawing::Image { look, .. }, Some(b), false) = (&mut d, blip, washout) {
             *look = ooxml::picture::Look::of(b);

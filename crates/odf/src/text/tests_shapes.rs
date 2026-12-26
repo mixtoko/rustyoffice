@@ -366,6 +366,20 @@ fn a_rectangle_nobody_has_written_in_is_still_a_shape() {
     assert!(content(&back).contains("<draw:text-box"));
 }
 
+/// A dash with lengths of its own goes to ODT and comes back the same.
+#[test]
+fn a_dash_of_its_own_goes_and_comes_back() {
+    let part = |b: &[u8], p: &str| String::from_utf8(ooxml::Package::from_bytes(b.to_vec()).unwrap().part(p).unwrap()).unwrap();
+    for (cap, d, sp) in [("", 600_000, 250_000), (" cap=\"rnd\"", 500_000, 200_000), (" cap=\"sq\"", 50_000, 1_250_000)] {
+        let line = format!("<a:ln w=\"25400\"{cap}><a:solidFill><a:srgbClr val=\"112233\"/></a:solidFill><a:custDash><a:ds d=\"{d}\" sp=\"{sp}\"/></a:custDash></a:ln>");
+        let body = format!("<w:p><w:r><w:drawing><wp:inline><wp:extent cx=\"1800000\" cy=\"720000\"/><wp:docPr id=\"1\" name=\"S\"/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"1800000\" cy=\"720000\"/></a:xfrm><a:prstGeom prst=\"ellipse\"><a:avLst/></a:prstGeom>{line}</wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>");
+        let mut q = ooxml::Package::from_bytes(document::edit::Editor::blank().bytes().unwrap()).unwrap();
+        q.set("word/document.xml", format!("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><w:body>{body}</w:body></w:document>").into_bytes());
+        let o = from_docx(&q.write().unwrap()).unwrap().bytes;
+        let back = part(&to_docx(&o).unwrap().bytes, "word/document.xml");
+        assert!(back.contains(&format!("<a:custDash><a:ds d=\"{d}\" sp=\"{sp}\"/></a:custDash>")), "{cap}: {back}\n{}", part(&o, "content.xml"));
+    }
+}
 /// What a shape has besides a colour goes to ODT and comes back, also in a text box.
 #[test]
 fn rich_fills_and_effects_go_and_come_back() {

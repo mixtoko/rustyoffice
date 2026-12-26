@@ -107,8 +107,10 @@ pub struct Line {
     pub thickness: f32,
     pub color: Color,
     pub alpha: f32,
-    /// By its DrawingML name.
+    /// By its DrawingML name, or the nearest one.
     pub dash: String,
+    /// The dash and the gap that are of its own, in hundredths of its thickness.
+    pub own_dash: Option<(u16, u16)>,
     pub join: LineJoin,
     pub cap: Cap,
     /// At the start and at the end.
@@ -235,7 +237,7 @@ pub(crate) fn line(ln: Option<&Node>, theme: &Theme, thickness: f32, color: Opti
         Some("sq") => Cap::Square,
         _ => Cap::Flat,
     };
-    Some(Line { thickness, color, alpha: alpha as f32, dash, cap, join: LineJoin::of_shape(ln, styled), heads: [head("headEnd"), head("tailEnd")] })
+    Some(Line { thickness, color, alpha: alpha as f32, dash, own_dash: ln.and_then(ooxml::dash::own), cap, join: LineJoin::of_shape(ln, styled), heads: [head("headEnd"), head("tailEnd")] })
 }
 
 /// The degrees an `spPr` is turned, clockwise, and how it is mirrored.

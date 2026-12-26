@@ -41,8 +41,7 @@ pub(crate) fn draw(a: &Art, turn: f32, w: f32, h: f32, made: &mut Kept) -> (Vec<
             under.push(Command::Figure(q.into()));
         }
         if let Some(l) = a.line.as_ref().filter(|_| t.line) {
-            let dash = render::Dash::preset(&l.dash);
-            let mut q = Figure { contours: t.contours, fill: None, stroke: Some(Stroke { thickness: l.thickness, color: l.color, alpha: l.alpha, dash, cap: cap(l), join: l.join }) };
+            let mut q = Figure { contours: t.contours, fill: None, stroke: Some(Stroke { thickness: l.thickness, color: l.color, alpha: l.alpha, dash: dash(l), cap: cap(l), join: l.join }) };
             q.transform(&place);
             for (i, c) in [(0, q.contours.first()), (1, q.contours.last())] {
                 if let (Some(e), Some((v, false))) = (l.heads[i], c) {
@@ -64,6 +63,9 @@ pub(crate) fn draw(a: &Art, turn: f32, w: f32, h: f32, made: &mut Kept) -> (Vec<
     }
     (under, over)
 }
+fn dash(l: &Line) -> render::Dash {
+    l.own_dash.map_or_else(|| render::Dash::preset(&l.dash), |(long, gap)| render::Dash::Own(long, gap))
+}
 fn cap(l: &Line) -> LineCap {
     match l.cap {
         Cap::Flat => LineCap::Flat,
@@ -77,7 +79,7 @@ fn fallen(a: &Art, e: &document::art::Effects, paths: &[geometry::GeomPath], tur
     let Some(s) = Shadow::read(&e.list, None, &e.theme, turn).filter(|_| a.fill.is_some() || a.line.is_some()) else { return o };
     let mut paths = paths.to_vec();
     paths.iter_mut().flat_map(|p| &mut p.contours).flat_map(|c| &mut c.0).for_each(|p| *p = place(*p));
-    let stroke = a.line.as_ref().map(|l| Stroke { thickness: l.thickness, color: l.color, alpha: l.alpha, dash: render::Dash::preset(&l.dash), cap: cap(l), join: l.join });
+    let stroke = a.line.as_ref().map(|l| Stroke { thickness: l.thickness, color: l.color, alpha: l.alpha, dash: dash(l), cap: cap(l), join: l.join });
     s.draw(&paths, a.fill.is_some() && paths.iter().any(|t| t.fill), stroke, turn, made, &mut o);
     o
 }
@@ -163,7 +165,7 @@ pub(crate) fn fontwork(a: &Art, w: f32, h: f32, f: &mut render::Fonts) -> Option
     Some(o)
 }
 
-fn paint(f: &Fill, w: f32, h: f32) -> Paint {
+pub(crate) fn paint(f: &Fill, w: f32, h: f32) -> Paint {
     match f {
         Fill::Solid(c, a) => Paint::Solid(*c, *a),
         Fill::Gradient { stops, radial: true, .. } => Paint::Radial { center: (w / 2., h / 2.), radio: w.hypot(h) / 2., stops: stops.clone() },
@@ -185,7 +187,7 @@ fn paint(f: &Fill, w: f32, h: f32) -> Paint {
             let [l, t, r, b] = ["l", "t", "r", "b"].map(|k| num(&["stretch", "fillRect"], k).unwrap_or(0.).clamp(-100., 0.99));
             let m = [w * (1. - l - r).max(0.001), 0., 0., h * (1. - t - b).max(0.001), w * l, h * t];
             let alpha = num(&["blip", "alphaModFix"], "amt").unwrap_or(1.).clamp(0., 1.);
-            let clip = ["l", "t", "r", "b"].map(|k| num(&["srcRect"], k).unwrap_or(0.).clamp(0., 0.95));
+            let clip = ooxml::picture::some_seen(["l", "t", "r", "b"].map(|k| num(&["srcRect"], k).unwrap_or(0.).clamp(0., 0.95)));
             Paint::Image { data: d.clone(), clip, m, alpha, look: Default::default() }
         }
     }
