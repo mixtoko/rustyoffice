@@ -236,6 +236,36 @@ formas	Data(Tool(Menu(Shapes)))
 líneas de cuadrícula	Dialog(Calc(More(Show(Gridlines))))
 traducir	-
 opciones	Common(Preferences)
+autoajustar columnas	Dialog(Calc(Cells(Optimal(false))))
+ancho automático	Dialog(Calc(Cells(Optimal(false))))
+ocultar líneas de cuadrícula	Dialog(Calc(More(Show(Gridlines))))
+bloquear fila de arriba	Dialog(Calc(Cells(FreezeFirst(true))))
+eliminar repetidos	Dialog(Open(Duplicates))
+gráfico de tarta	Chart(4)
+tarta	Chart(4)
+gráfico circular	Chart(4)
+sumar si	Dialog(Open(FunctionWizard))
+buscarv	Dialog(Open(FunctionWizard))
+redondear	Dialog(Open(FunctionWizard))
+concatenar	Dialog(Open(FunctionWizard))
+símbolo del euro	FormatMenu
+poner contraseña	Password(SaveAs)
+texto vertical	Dialog(Calc(More(Quick(Turn(255)))))
+girar texto	>Formato/Orientación del texto
+resaltar duplicados	Ribbon(Part(Rules))
+semáforos	Ribbon(Part(Rules))
+colores según el valor	Ribbon(Part(Rules))
+tabla pivote	Data(Pivot)
+pasar a pdf	ExportPdf
+imprimir en una hoja	Ribbon(Part(Fit))
+encajar en una página	Ribbon(Part(Fit))
+insertar fecha	-
+convertir en tabla	Data(Tool(Table(0)))
+vincular celdas	Habit(PasteOnly(5))
+media	Ribbon(Part(Total(1)))
+borrar fila	Rows(-1)
+separar columnas	Dialog(Open(Columns))
+alfabético	Sort(false)
 =es impress
 cuadrícula	Impress(Extra(Obj(Snap(Menu))))
 puntero láser	Present
@@ -577,6 +607,21 @@ cell styles	StylesMenu
 clear formatting	ClearFormat
 macros	-
 gridlines	Dialog(Calc(More(Show(Gridlines))))
+auto width	Dialog(Calc(Cells(Optimal(false))))
+pie chart	Chart(4)
+sum if	Dialog(Open(FunctionWizard))
+vlookup	Dialog(Open(FunctionWizard))
+round	Dialog(Open(FunctionWizard))
+vertical text	Dialog(Calc(More(Quick(Turn(255)))))
+rotate text	>Formato/Orientación del texto
+highlight duplicates	Ribbon(Part(Rules))
+traffic lights	Ribbon(Part(Rules))
+mean	Ribbon(Part(Total(1)))
+fit on one page	Ribbon(Part(Fit))
+convert to table	Data(Tool(Table(0)))
+delete row	Rows(-1)
+lock top row	Dialog(Calc(Cells(FreezeFirst(true))))
+set password	Password(SaveAs)
 =en impress
 themes	Impress(Master(Designs))
 grid	Impress(Extra(Obj(Snap(Menu))))
