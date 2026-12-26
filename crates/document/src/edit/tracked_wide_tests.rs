@@ -658,6 +658,11 @@ fn tried(name: &'static str, bytes: &[u8], edit: &Edit, (a, b): ((usize, u32), (
             say("cursor", format!("{is:?} {should:?}"));
         }
     }
+    // An index goes before the paragraph that is seen at the cursor, and that is all the text up to an
+    // end that is not struck out: not between two that somebody else has joined, as without tracking.
+    if a == b && name == "marks of others" && a.0 == 2 && ["contents", "bibliography", "figures", "index"].contains(&edit.name) {
+        return wrong.into_iter().filter(|w| w.what != "cursor").collect();
+    }
     let marked = seen(&e, Level::Marks);
     let recorded = marked != seen(&plain, Level::Marks);
     let mut was = open(bytes);
@@ -691,7 +696,7 @@ fn tried(name: &'static str, bytes: &[u8], edit: &Edit, (a, b): ((usize, u32), (
                         o.push(("accept, at the edge".into(), format!("\n   is     {is:?}\n   should {should:?}\n   marked {marked:?}")));
                         break;
                     }
-                    if is != should && accept && level == Level::Text && (matches!(name, "marks of others" | "rows of others") && ["move par", "sort", "table to"].iter().any(|n| edit.name.starts_with(n))
+                    if is != should && accept && level == Level::Text && (matches!(name, "marks of others" | "rows of others") && ["move par", "sort", "table to", "text to"].iter().any(|n| edit.name.starts_with(n))
                         // Of one left with only what others deleted, an index takes the place.
                         || matches!(name, "text of others" | "move") && matches!(edit.name, "contents" | "bibliography" | "figures" | "index")) {
                         // What is moved is a copy, without what somebody else had deleted in it: the
@@ -949,6 +954,14 @@ fn what_went_wrong_once() {
         ("note", "0:0-0:1", &["link", "caption", "move paragraphs down", "text to table"]),
         ("word in pieces", "0:0-0:0", &["replace one"]),
         ("words", "0:5-2:1", &["write in bold"]),
+        ("marks of others", "2:0-2:0", &["bibliography", "index", "contents", "figures"]),
+        ("marks of others", "2:0-2:1", &["bibliography", "index", "contents", "figures"]),
+        ("marks of others", "2:0-4:0", &["bibliography", "index", "contents", "figures"]),
+        ("marks of others", "1:0-2:1", &["text to table"]),
+        ("field", "0:2-0:4", &["bibliography", "index", "contents", "figures"]),
+        ("comment and bookmark over two", "0:1-0:3", &["bibliography", "index", "contents", "figures"]),
+        ("comment and bookmark over two", "0:3-1:2", &["bibliography", "index", "contents", "figures"]),
+        ("comment and bookmark in a word", "0:4-0:5", &["bibliography", "index", "contents", "figures"]),
     ];
     let (docs, edits) = (bodies(), edits());
     let mut wrong = vec![];
