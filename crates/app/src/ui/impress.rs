@@ -192,6 +192,13 @@ const OUTLINE_COLORS: [(&str, Option<u32>); 9] = [
 ];
 
 /// Image already drawn.
+/// How much bigger a page is on a screen where it fits. A size rounded to whole pixels, as
+/// 16:9 on 1366×768, leaves no edge of the background.
+pub(super) fn scale_to_fit((pw, ph): (f32, f32), w: usize, h: usize) -> f32 {
+    let (kw, kh) = (w as f32 / pw, h as f32 / ph);
+    let k = kw.min(kh);
+    if w as f32 - pw * k < 1. && h as f32 - ph * k < 1. { kw.max(kh) } else { k }
+}
 pub(super) struct Map {
     pub w: usize,
     pub h: usize,
@@ -203,10 +210,7 @@ impl Map {
         let (w, h) = (w.clamp(1, 8000), h.clamp(1, 8000));
         let mut px = vec![background; w * h];
         let mut l = Canvas::new(&mut px, w, h);
-        let (kw, kh) = (w as f32 / page_idx.width.max(1.), h as f32 / page_idx.height.max(1.));
-        let k = kw.min(kh);
-        // A size rounded to whole pixels leaves no edge of the background.
-        let k = if w as f32 - page_idx.width * k < 1. && h as f32 - page_idx.height * k < 1. { kw.max(kh) } else { k };
+        let k = scale_to_fit((page_idx.width.max(1.), page_idx.height.max(1.)), w, h);
         let (x, y) = (((w as f32 - page_idx.width * k) / 2.).round(), ((h as f32 - page_idx.height * k) / 2.).round());
         l.push_clip(x, y, page_idx.width * k, page_idx.height * k);
         painter.paint(&mut l, &page_idx.commands, k, x, y);

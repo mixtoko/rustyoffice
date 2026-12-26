@@ -175,6 +175,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- RustyImpress: a slide with animations fills a screen of 1366×768 in the show. It left a black column at the right.
 - RustyImpress: a video hidden while it does not play leaves its poster in the animated GIF and in the pictures of a show. There was nothing in its place.
 - The color of the grid of a chart that already had one is saved when it changes. It kept the old one in the file.
 - The help of a button goes away when it is clicked or when something is typed; it stayed over the text.
