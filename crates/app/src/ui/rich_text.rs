@@ -322,7 +322,7 @@ impl App {
         }
         let v: Vec<Restyle> = v.iter().filter_map(restyle).collect();
         if !v.is_empty() && !self.format_part(&v) && self.confirm_cell(0, 0) {
-            self.stylize(&|_, _, _| v.clone());
+            self.stylize(move |_, _, _| v.clone());
         }
     }
     /// What the rest of the applications do in another way.

@@ -16,6 +16,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: a table made with the whole sheet or whole columns selected takes only what has something. It said that it did not fit.
 - **RustyCalc: the window no longer stops while many cells change.** Sorting, splitting into columns, removing duplicates, filling, pasting, replacing, inserting cells and the
   filters with criteria go on their own from 100,000 cells: if they take a while, a dialog says so and Cancel leaves the sheet as it was. It is still one step to undo.
+  So do Ctrl+Enter over a selection, Delete, the formats, merging, removing rows and columns, subtotals and the tables pasted from another program.
 - **RustyCalc: Text to Columns also splits texts of a fixed width**, with the cuts proposed where every line has a gap: a click puts one, dragging moves it and a double click
   takes it away, or the arrows, Shift and the space bar. Their places can be typed too.
 - **RustyCalc: Data > Data Sources lists where the tables of web pages and XML files came from**: each one can be updated alone, taken from another file or address, or left as
