@@ -705,6 +705,12 @@ quien no conozca las imágenes vinculadas a celdas verá algunas como estaban an
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	faltam dados do CSV que não cabem em uma planilha: o arquivo continua como estava
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Há dados trazidos de outros arquivos de um modo que não se sabe atualizar aqui: ficam os valores.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	A pasta de trabalho já tem mil origens de dados: pare de atualizar alguma, ou traga os dados sem guardar de onde vêm
+Diseño personalizado	Layout personalizado
+ese patrón ya tiene demasiados diseños	esse slide mestre já tem layouts demais
+eso va en los diseños, no en el patrón	isso vai nos layouts, não no slide mestre
+ya tiene demasiados marcadores	já tem marcadores demais
+Son demasiados grupos, unos dentro de otros	São grupos demais, uns dentro dos outros
+los diseños propios que no usa ninguna diapositiva no se guardan en ODP	os layouts próprios que nenhum slide usa não são salvos em ODP
 Esa hoja ya no existe	Essa planilha não existe mais
 Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO.	As caixas de seleção das células são salvas em ODS como VERDADEIRO ou FALSO.
 Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.	As imagens que são o conteúdo de uma célula são salvas em ODS por cima dela.
@@ -727,3 +733,4 @@ ese nombre no vale para un estilo	esse nome não serve para um estilo
 los estilos de objeto solo los ve RustyOffice: en otros programas las formas conservan su aspecto, pero no el estilo	só o RustyOffice vê os estilos de objeto: em outros programas as formas mantêm a aparência, mas não o estilo
 no caben más estilos	não cabem mais estilos
 un estilo no puede llevar una imagen de relleno	um estilo não pode ter uma imagem de preenchimento
+los sonidos de las acciones al hacer clic no se guardan en ODP	os sons das ações ao clicar não são salvos em ODP

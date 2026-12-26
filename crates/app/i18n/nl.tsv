@@ -1215,7 +1215,7 @@ Texto alternativo	Alternatieve tekst
 Texto alternativo…	Alternatieve tekst…
 Texto de la forma (Mayús+Intro: otra línea)	Tekst van de vorm (Shift+Enter: nieuwe regel)
 Texto de la forma…	Tekst van de vorm…
-     Color de página ▸	     Paginakleur ▸
+     Color de página…	     Paginakleur…
 Dos columnas	Twee kolommen
 Tres columnas	Drie kolommen
 Alinear abajo	Onder uitlijnen
@@ -5874,14 +5874,72 @@ Se ha insertado «{}» en la diapositiva {}	‘{}’ is ingevoegd op dia {}
 No se cargan, por seguridad o porque no están: {}	Niet geladen, om veiligheidsredenen of omdat ze ontbreken: {}
 Desde la esquina inferior izquierda	Vanuit de hoek linksonder
 Las imágenes que son el contenido de una celda no pasan a otro libro	Afbeeldingen die de inhoud van een cel zijn, gaan niet mee naar een andere werkmap
+Colores del tema	Themakleuren
+Texto 1	Tekst 1
+Texto 2	Tekst 2
+Fondo 1	Achtergrond 1
+Fondo 2	Achtergrond 2
+{}, más claro {} %	{}, {}% lichter
+{}, más oscuro {} %	{}, {}% donkerder
+Aún no se ha cambiado nada en este documento	Er is nog niets gewijzigd in dit document
+Escribir encima de lo que hay	Over bestaande tekst heen typen
+Ir al último cambio	Naar de laatste wijziging
+Exportar diapositiva como imagen…	Dia exporteren als afbeelding…
+Exportar todas como imágenes…	Alles exporteren als afbeeldingen…
+Grupo {}	Groep {}
+Entre columnas	Tussen kolommen
+Entre filas	Tussen rijen
+Lados sueltos	Losse zijden
+Los lados sin marcar se quedan como están	Niet aangevinkte zijden blijven zoals ze zijn
+Tipo de línea	Lijntype
+Audio o vídeo	Audio of video
+Marcadores…	Tijdelijke aanduidingen…
+Esta diapositiva	Deze dia
+Exportadas {} diapositivas junto a {}	{} dia's geëxporteerd naast {}
+Diapositivas con el diseño de aquí	Dia's met het ontwerp van hier
+Diapositivas con su diseño	Dia's met hun eigen ontwerp
+Elige algo de la lista	Kies iets uit de lijst
+Formas que se pueden cambiar	Bewerkbare vormen
+Hoja de cálculo dentro de la diapositiva	Werkblad in de dia
+Lo copiado ha cambiado: elige otra vez cómo pegarlo	Wat gekopieerd was, is veranderd: kies opnieuw hoe u het plakt
+No hay nada copiado que se pueda pegar aquí	Er is niets gekopieerd dat hier geplakt kan worden
+No se ha podido pegar así: prueba con otra forma de la lista	Zo kon het niet geplakt worden: probeer een andere manier uit de lijst
+Texto con su formato	Tekst met opmaak
+En esta presentación	In deze voorstelling
+Sacar	Eruit halen
+Todavía no hay ninguna. Escribe un nombre, elige sus diapositivas y pulsa «Nueva».	Er zijn er nog geen. Typ een naam, kies de dia's en druk op ‘Nieuw’.
+Diseño nuevo	Nieuwe lay-out
+Diseños	Lay-outs
+Para poner un enlace, elige un sitio de la diapositiva	Kies een plek op de dia om een koppeling te plaatsen
+Forma predeterminada	Standaardvorm
+Usar como forma predeterminada	Instellen als standaardvorm
+Las próximas formas de este documento serán como esta	De volgende vormen van dit document zien eruit als deze
+Las próximas líneas de este documento serán como esta	De volgende lijnen van dit document zien eruit als deze
+Los próximos cuadros de texto de este documento serán como este	De volgende tekstvakken van dit document zien eruit als dit tekstvak
 Efectos…	Effecten…
 Esta forma no admite efectos	Deze vorm kan geen effecten hebben
 Esa parte del gráfico no se puede quitar	Dat deel van de grafiek kan niet worden verwijderd
 Las series de un gráfico dinámico se quitan en su tabla	De reeksen van een draaigrafiek worden in de tabel verwijderd
 Este tipo de gráfico necesita todas sus series	Dit grafiektype heeft al zijn reeksen nodig
-Aún no se ha cambiado nada en este documento	Er is nog niets gewijzigd in dit document
-Escribir encima de lo que hay	Over bestaande tekst heen typen
-Ir al último cambio	Naar de laatste wijziging
+Márgenes de todas las páginas	Marges van alle pagina's
+los márgenes son números, como 1,5	marges zijn getallen, zoals 1,5
+Posición de las guías…	Positie van de hulplijnen…
+Posición (cm)	Positie (cm)
+Se mide desde la izquierda o desde arriba de la página	Gemeten vanaf de linker- of bovenkant van de pagina
+Todavía no hay ninguna: escribe dónde va y pulsa «Añadir».	Er zijn er nog geen: typ waar deze komt en klik op ‘Toevoegen’.
+Repetirlo hasta el siguiente sonido	Herhalen tot het volgende geluid
+Copia guardada en {0}: el archivo pasa de {1} a {2}	Kopie opgeslagen in {0}: het bestand gaat van {1} naar {2}
+El archivo entero	Het hele bestand
+No hay nada que quitar con estas opciones	Met deze opties valt er niets te verwijderen
+Quitar las diapositivas ocultas	Verborgen dia's verwijderen
+Quitar las notas del orador	Sprekersnotities verwijderen
+Quitar los patrones y diseños sin usar	Ongebruikte modellen en lay-outs verwijderen
+Se quitan	Verwijderd worden
+pasa de {0} a {1}	gaat van {0} naar {1}
+{0} patrones y diseños, {1} diapositivas ocultas y las notas de {2}	{0} modellen en lay-outs, {1} verborgen dia's en de notities van {2}
+Ese nombre ya es el de «{}»	Die naam is al van ‘{}’
+Nombre corto (opcional)	Korte naam (optioneel)
+Del borde al texto (cm; vacío: como está)	Van rand tot tekst (cm; leeg: zoals het is)
 Un título del documento	Een kop in het document
 Un marcador	Een bladwijzer
 El documento no tiene títulos	Het document heeft geen koppen
@@ -5903,3 +5961,11 @@ Guardar como estilo…	Opslaan als stijl…
 Al actualizarlo toma el aspecto de la forma elegida, y cambian todas las que lo tienen.	Bij het bijwerken neemt de stijl het uiterlijk van de gekozen vorm over en veranderen alle vormen met die stijl.
 Guarda el relleno, la línea, los efectos y la letra de la forma elegida.	Slaat de opvulling, de lijn, de effecten en het lettertype van de gekozen vorm op.
 elige antes un objeto	kies eerst een object
+preferencias::General	Algemeen
+preferencias::Aspecto	Weergave
+preferencias::Escritura	Schrijven
+preferencias::Documentos nuevos	Nieuwe documenten
+preferencias::Hojas de cálculo	Werkbladen
+Aspecto	Weergave
+Escritura	Schrijven
+Documentos nuevos	Nieuwe documenten

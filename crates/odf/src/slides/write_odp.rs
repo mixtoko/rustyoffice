@@ -1,5 +1,6 @@
 //! Model to ODP.
 use ooxml::drawing_scale::MeasureLook;
+use crate::theme_color::{as_elements, said};
 use super::dom::xml_escape;
 use super::geometry;
 use super::model::*;
@@ -52,7 +53,7 @@ struct Auto {
 }
 impl Auto {
     fn set(&mut self, family: &str, letter: &str, body: String) -> String {
-        let body = if family == "graphic" { super::new_shapes::complete(body) } else { body };
+        let body = as_elements(if family == "graphic" { super::new_shapes::complete(body) } else { body });
         if let Some(n) = self.mapping.get(&(family.to_string(), body.clone())) {
             return n.clone();
         }
@@ -380,6 +381,9 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
                 let _ = write!(dp, " presentation:transition-type=\"automatic\" presentation:duration=\"PT{}S\"", a as f64 / 1000.);
             }
             if let Some((m, _)) = &t.sound {
+                if t.sound_loops {
+                    dp += " ro:sound-loops=\"true\"";
+                }
                 sound = format!("<presentation:sound xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"new\" xlink:actuate=\"onRequest\"/>", address(*m));
             }
             // LibreOffice sees it as a fade.
@@ -646,6 +650,7 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
         None => String::new(),
     };
     let objects = definitions(ctx.com);
+    let (common, standard, own) = (as_elements(common), as_elements(standard), as_elements(own));
     let fonts: String = super::embedded::declarations(&ctx.com.fonts, &p.fonts, false);
     let lang = p.lang.map(|l| l.odf()).unwrap_or_default();
     let layouts = used.layouts(cm, p.margins);
@@ -654,13 +659,13 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
     let mut named = [false; AUTO_LAYOUTS.len()];
     p.slides.iter().filter(|_| !drawing).filter_map(auto_layout).for_each(|k| named[k] = true);
     let auto_layouts: String = (0..named.len()).filter(|k| named[*k]).map(|k| auto_layout_def(k, p.width, p.height)).collect();
+    let painted = as_elements(format!("<style:graphic-properties{} fo:padding-top=\"0.127cm\" fo:padding-bottom=\"0.127cm\" fo:padding-left=\"0.254cm\" fo:padding-right=\"0.254cm\"/>", super::new_shapes::to_odf(p.new_shapes)));
     let pm0 = if drawing { String::new() } else { format!("<style:page-layout style:name=\"PM0\"><style:page-layout-properties fo:margin-top=\"0cm\" fo:margin-bottom=\"0cm\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"portrait\"/></style:page-layout>", cm(nw), cm(nh)) };
     format!(
         "{HEADER}<office:document-styles {NS}><office:font-face-decls>{fonts}</office:font-face-decls><office:styles>{objects}\
 {auto_layouts}<style:default-style style:family=\"graphic\"><style:graphic-properties svg:stroke-color=\"#3465a4\" draw:fill-color=\"#729fcf\" fo:wrap-option=\"wrap\"/><style:paragraph-properties style:writing-mode=\"lr-tb\"/><style:text-properties fo:font-size=\"18pt\" style:letter-kerning=\"true\"{lang}/></style:default-style>\
-<style:style style:name=\"standard\" style:family=\"graphic\"><style:graphic-properties{} fo:padding-top=\"0.127cm\" fo:padding-bottom=\"0.127cm\" fo:padding-left=\"0.254cm\" fo:padding-right=\"0.254cm\"/>{standard}</style:style>{own}\
+<style:style style:name=\"standard\" style:family=\"graphic\">{painted}{standard}</style:style>{own}\
 {common}</office:styles><office:automatic-styles>{pm0}{layouts}{}</office:automatic-styles><office:master-styles>{}{handouts}{master_pages}</office:master-styles></office:document-styles>",
-        super::new_shapes::to_odf(p.new_shapes),
         ctx.auto.xml(),
         super::extras::layer_set_xml(&p.layers)
     )
@@ -843,7 +848,7 @@ fn fill_attrs(f: &Fill, ctx: &mut Ctx) -> String {
     match f {
         Fill::Nothing => " draw:fill=\"none\"".into(),
         Fill::Solid(c) => {
-            let mut s = format!(" draw:fill=\"solid\" draw:fill-color=\"{}\"", hex(c.rgb));
+            let mut s = format!(" draw:fill=\"solid\" draw:fill-color=\"{}\"{}", hex(c.rgb), said("fill", c.rgb));
             if c.alpha < 1. {
                 let _ = write!(s, " draw:opacity=\"{}%\"", (c.alpha * 100.).round());
             }
@@ -856,7 +861,7 @@ fn fill_attrs(f: &Fill, ctx: &mut Ctx) -> String {
             let mut s = format!(" draw:fill=\"hatch\" draw:fill-hatch-name=\"Trama{}\"", i + 1);
             match h.background {
                 Some(c) => {
-                    let _ = write!(s, " draw:fill-hatch-solid=\"true\" draw:fill-color=\"{}\"", hex(c.rgb));
+                    let _ = write!(s, " draw:fill-hatch-solid=\"true\" draw:fill-color=\"{}\"{}", hex(c.rgb), said("fill", c.rgb));
                     if c.alpha < 1. {
                         let _ = write!(s, " draw:opacity=\"{}%\"", (c.alpha * 100.).round());
                     }
@@ -890,7 +895,7 @@ fn line_attrs(l: &Line, ctx: &mut Ctx) -> String {
         }
         let _ = write!(s, " draw:stroke=\"dash\" draw:stroke-dash=\"{}\"", dash_name(l.dash));
     }
-    let _ = write!(s, " svg:stroke-color=\"{}\" svg:stroke-width=\"{}\"", hex(c.rgb), cm(l.width));
+    let _ = write!(s, " svg:stroke-color=\"{}\"{} svg:stroke-width=\"{}\"", hex(c.rgb), said("stroke", c.rgb), cm(l.width));
     if c.alpha < 1. {
         let _ = write!(s, " svg:stroke-opacity=\"{}%\"", (c.alpha * 100.).round());
     }
@@ -1099,7 +1104,7 @@ fn font_attrs(l: &Char, ctx: &mut Ctx) -> String {
         if c.auto {
             s += " style:use-window-font-color=\"true\"";
         } else {
-            let _ = write!(s, " fo:color=\"{}\"", hex(c.rgb));
+            let _ = write!(s, " fo:color=\"{}\"{}", hex(c.rgb), said("char", c.rgb));
         }
         if c.alpha < 0.996 {
             let _ = write!(s, " loext:opacity=\"{}%\"", (c.alpha * 100.).round().max(1.));
@@ -1166,7 +1171,7 @@ fn list_level(k: usize, n: &Paragraph, v: Option<&Bullet>, ctx: &mut Ctx) -> Str
             }
             match color.or(n.end.color) {
                 Some(x) => {
-                    let _ = write!(tp, " fo:color=\"{}\"{}", hex(x.rgb), if color.is_none() { COLOR_OF_TEXT } else { "" });
+                    let _ = write!(tp, " fo:color=\"{}\"{}{}", hex(x.rgb), said("char", x.rgb), if color.is_none() { COLOR_OF_TEXT } else { "" });
                 }
                 None => tp += " style:use-window-font-color=\"true\"",
             }

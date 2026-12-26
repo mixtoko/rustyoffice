@@ -1,12 +1,15 @@
 //! Drop-down with a field to type in, for fonts, sizes and colours, the same in the format bar
 //! and in the dialogs: the list of every installed font (searched while typing, the ones used
-//! lately on top), any size, and any colour as `#RRGGBB`, `r, g, b` or from the spectrum.
+//! lately on top), any size, and any colour as `#RRGGBB`, `r, g, b` or from the spectrum, with
+//! those of the theme of the document above: what takes one of these follows the theme.
 //!
 //! The installed fonts are read in another thread the first time a list of fonts opens.
 use ooxml::light_sort::LightSort as _;
 use super::impress::side_panel::{Section, SideAct};
 use super::*;
+use crate::lang::tr;
 use crate::settings;
+use ooxml::theme::picked::{of_theme, plain};
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -33,6 +36,10 @@ pub(super) enum Target {
     Preference,
     /// The background of the chosen cells of a table in a document.
     Cells,
+    /// The pages of a document.
+    Page,
+    /// The outline of the chosen shapes of a slide.
+    Outline,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Op {
@@ -72,6 +79,8 @@ pub(super) struct Picker {
     samples: HashMap<&'static str, Option<Arc<render::Shape>>>,
     /// Some names are still drawn in the interface font.
     pending: bool,
+    /// The colours of the theme of the document, each with its lighter and darker ones.
+    theme: Option<[[u32; 6]; 10]>,
 }
 #[derive(Default)]
 pub(super) struct State {
@@ -90,6 +99,8 @@ const MAX_RECENT_FONTS: usize = 8;
 const MAX_RECENT_COLORS: usize = 10;
 const FONTS_KEY: &str = "fuentes_recientes";
 const COLORS_KEY: &str = "colores_recientes";
+/// Height of the colours of the theme with their title.
+const THEME_H: f32 = 126.;
 /// Spectrum: columns, rows and side of each cell.
 const SPECTRUM: (usize, usize, f32) = (36, 11, 6.);
 /// Time per frame to open fonts for their samples.
@@ -172,6 +183,24 @@ pub(super) fn read_color(s: &str) -> Option<u32> {
 pub(super) fn color_text(c: u32) -> String {
     format!("#{:06X}", c & 0xFFFFFF)
 }
+/// How a colour of the theme is called, if it was picked as one.
+pub(super) fn theme_name(c: u32) -> Option<String> {
+    let (slot, tone) = of_theme(c)?;
+    let base = match slot {
+        0 => tr("Texto 1").to_string(),
+        1 => tr("Fondo 1").to_string(),
+        2 => tr("Texto 2").to_string(),
+        3 => tr("Fondo 2").to_string(),
+        10 => tr("Hipervínculo").to_string(),
+        11 => tr("Hipervínculo visitado").to_string(),
+        k => trf!("Énfasis {}", k - 3),
+    };
+    Some(match tone {
+        0 => base,
+        1.. => trf!("{}, más claro {} %", base, tone),
+        _ => trf!("{}, más oscuro {} %", base, -tone),
+    })
+}
 /// Colour of a cell of the spectrum: hue across, from light to dark down; the last column is grey.
 fn spectrum(column: usize, row: usize) -> u32 {
     let (cols, rows, _) = SPECTRUM;
@@ -195,6 +224,10 @@ fn spectrum(column: usize, row: usize) -> u32 {
 impl Picker {
     pub(super) fn is_of_colors(&self) -> bool {
         matches!(self.kind, Kind::Color(_))
+    }
+    #[cfg(test)]
+    pub(super) fn theme_offered(&self) -> Option<[[u32; 6]; 10]> {
+        self.theme
     }
     fn fill_rows(&mut self, recent: &[&'static str]) {
         self.rows.clear();
@@ -288,12 +321,36 @@ impl App {
         self.menu = None;
         let mut field = TextField::new(text);
         field.all();
-        let mut p = Picker { kind, target, at, field, typed: false, rows: vec![], recent: 0, which: None, from: 0, waiting: false, wrong: false, fonts: Fonts::default(), samples: HashMap::new(), pending: false };
+        let theme = if matches!(kind, Kind::Color(_)) { self.theme_swatches(target) } else { None };
+        let mut p = Picker { theme, kind, target, at, field, typed: false, rows: vec![], recent: 0, which: None, from: 0, waiting: false, wrong: false, fonts: Fonts::default(), samples: HashMap::new(), pending: false };
         if kind == Kind::Font {
             self.read_families();
         }
         p.fill_rows(&self.recent_fonts());
         self.picker.open = Some(Box::new(p));
+    }
+    /// What it offers of the theme of the document, plain for what cannot follow it.
+    fn theme_swatches(&mut self, target: Target) -> Option<[[u32; 6]; 10]> {
+        if target == Target::Preference {
+            return None;
+        }
+        let follows = !matches!(target, Target::Dialog(_)) || self.dialog.as_ref().is_some_and(|d| d.follows_theme());
+        match self.view()? {
+            View::Word(_) => self.prepare_word().ok()?,
+            View::Slides(_) => self.prepare_slides().ok()?,
+            _ => {}
+        }
+        let fonts = &mut self.fonts;
+        let v = match self.tabs.get_mut(self.current).map(|p| &mut p.view)? {
+            View::Sheet(v) => v.workbook.styles.theme.swatches(),
+            View::Word(v) => v.with_editor_mut(|e| e.theme())?.swatches(),
+            View::Slides(v) => {
+                let i = v.current;
+                v.editor.as_mut()?.chart_theme(i, fonts).ok()?.swatches()
+            }
+            _ => return None,
+        };
+        Some(if follows { v } else { v.map(|c| c.map(plain)) })
     }
     /// Starts reading the installed fonts, if nobody has yet.
     fn read_families(&mut self) {
@@ -318,6 +375,10 @@ impl App {
     fn recent_fonts(&mut self) -> Vec<&'static str> {
         self.picker.fonts.get_or_insert_with(|| settings::current().value(FONTS_KEY).unwrap_or("").split('|').filter(|f| !f.trim().is_empty()).take(MAX_RECENT_FONTS).map(intern).collect()).clone()
     }
+    #[cfg(test)]
+    pub(super) fn picker_recent(&mut self) -> Vec<u32> {
+        self.recent_colors()
+    }
     fn recent_colors(&mut self) -> Vec<u32> {
         self.picker.colors.get_or_insert_with(|| settings::current().value(COLORS_KEY).unwrap_or("").split('|').filter_map(read_color).take(MAX_RECENT_COLORS).collect()).clone()
     }
@@ -336,7 +397,8 @@ impl App {
     }
     fn used_color(&mut self, c: u32) {
         let mut v = self.recent_colors();
-        if bar::COLORS.contains(&c) || v.first() == Some(&c) {
+        // One of the theme is always above.
+        if of_theme(c).is_some() || bar::COLORS.contains(&c) || v.first() == Some(&c) {
             return;
         }
         v.retain(|x| *x != c);
@@ -411,7 +473,7 @@ impl App {
             Target::Dialog(i) => self.dialog_picked(i, &text),
             Target::Side(s, i) => self.side_picked(s, i, &text),
             // Only colours.
-            Target::Form(_) | Target::Cells => {}
+            Target::Form(_) | Target::Cells | Target::Page | Target::Outline => {}
             Target::Preference => match r {
                 Row::Font(f, _) => self.pick_preference(Some(f), None),
                 Row::Size(v) => self.pick_preference(None, Some(v)),
@@ -429,8 +491,11 @@ impl App {
     /// Whether a click goes on; one on anything that is not the list closes it.
     pub(super) fn picker_press(&mut self, a: Option<Action>) {
         if !matches!(a, Some(Action::Picker(_) | Action::TextField(FieldId::Picker))) {
-            if let Some(Action::Color(_, Some(c)) | Action::Dialog(dialog::Act::Color(_, Some(c))) | Action::WriterLayout(writer_layout::Am::Shade(Some(c)))) = a.filter(|_| self.picker.open.is_some()) {
-                self.used_color(c);
+            if let Some(Action::Color(_, Some(c)) | Action::Dialog(dialog::Act::Color(_, Some(c))) | Action::WriterLayout(writer_layout::Am::Shade(Some(c)) | writer_layout::Am::PageColor(Some(c))) | Action::Impress(super::impress::Op::Outline(Some(c)))) = a.filter(|_| self.picker.open.is_some()) {
+                let of_theme = self.picker.open.iter().filter_map(|p| p.theme).flatten().any(|v| v.contains(&c));
+                if !of_theme {
+                    self.used_color(c);
+                }
             }
             self.picker.open = None;
         }
@@ -576,16 +641,49 @@ impl App {
         let own = if recent.is_empty() { 0. } else { 28. };
         let spectrum_h = SPECTRUM.1 as f32 * SPECTRUM.2;
         let drops = p.target == Target::Command && matches!(self.view(), Some(View::Slides(v)) if !v.sel.is_empty());
-        let (w, h) = (234., 26. + 10. + 4. * 22. + own + 6. + spectrum_h + 10. + FIELD_H + 8. + if drops { 30. } else { 0. });
+        let below = drops || p.target == Target::Outline;
+        let themed = if p.theme.is_some() { THEME_H } else { 0. };
+        let (w, h) = (234., 26. + 10. + themed + 4. * 22. + own + 6. + spectrum_h + 10. + FIELD_H + 8. + if below { 30. } else { 0. });
+        // In a low window, without the spectrum: any colour can still be written.
+        let spectrum_h = if h > ah - 4. { 0. } else { spectrum_h };
+        let h = if spectrum_h == 0. { h - SPECTRUM.1 as f32 * SPECTRUM.2 - 10. } else { h };
         let x = p.at[0].min(aw - w - 4.).max(2.);
         let y = (p.at[1] + p.at[3] + 1.).min(ah - h - 2.).max(2.);
         self.picker_frame(o, [x, y, w, h], t);
         let none = match p.target {
             Target::Command if fill => "Sin relleno",
             Target::Command => "Automático",
+            Target::Outline => "Sin contorno",
             _ => "Sin color",
         };
         self.button(o, none, x + 5., y + 5., 26., color_action(p.target, fill, None), t);
+        let mut yy = y + 36.;
+        if let Some(v) = &p.theme {
+            // Its name goes where the title is while the mouse is on one.
+            let mut title = tr("Colores del tema").to_string();
+            let edge = |over: bool| if over { t.accent } else { t.line };
+            for (c, tones) in v.iter().enumerate() {
+                let sx = x + 8. + c as f32 * 22.;
+                // The tones of a colour go together, under it.
+                let at = |r: usize| if r == 0 { [sx, yy + 20., 19., 19.] } else { [sx, yy + 43. + (r - 1) as f32 * 15., 19., 15.] };
+                for (r, k) in tones.iter().enumerate() {
+                    let q = at(r);
+                    o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: plain(*k) });
+                    self.areas.push((q, color_action(p.target, fill, Some(*k))));
+                }
+                let q = at(0);
+                o.extend(render::frame(q[0], q[1], q[2], q[3], 1., edge(false)));
+                let q = [sx, yy + 43., 19., 75.];
+                o.extend(render::frame(q[0], q[1], q[2], q[3], 1., edge(false)));
+                if let Some(r) = (0..tones.len()).find(|r| inside(at(*r), self.mouse.0, self.mouse.1)) {
+                    let q = at(r);
+                    o.extend(render::frame(q[0], q[1], q[2], q[3], 2., edge(true)));
+                    title = theme_name(tones[r]).unwrap_or_else(|| color_text(tones[r]));
+                }
+            }
+            self.raw_clipped(o, &title, x + 8., yy + 8., w - 16., 13., t.muted);
+            yy += themed;
+        }
         let mut swatch = |s: &mut App, k: u32, sx: f32, sy: f32| {
             let q = [sx, sy, 19., 19.];
             let over = inside(q, s.mouse.0, s.mouse.1);
@@ -593,7 +691,6 @@ impl App {
             o.extend(render::frame(q[0], q[1], q[2], q[3], if over { 2. } else { 1. }, if over { t.accent } else { t.line }));
             s.areas.push((q, color_action(p.target, fill, Some(k))));
         };
-        let mut yy = y + 36.;
         for (i, k) in bar::COLORS.iter().enumerate() {
             swatch(self, *k, x + 8. + (i % 10) as f32 * 22., yy + (i / 10) as f32 * 22.);
         }
@@ -603,13 +700,15 @@ impl App {
         }
         yy += own + 6.;
         let sx = x + 9.;
-        for r in 0..SPECTRUM.1 {
+        for r in 0..if spectrum_h > 0. { SPECTRUM.1 } else { 0 } {
             for c in 0..SPECTRUM.0 {
                 o.push(Command::Rect { x: sx + c as f32 * SPECTRUM.2, y: yy + r as f32 * SPECTRUM.2, w: SPECTRUM.2, h: SPECTRUM.2, color: spectrum(c, r) });
             }
         }
-        self.areas.push(([sx, yy, SPECTRUM.0 as f32 * SPECTRUM.2, spectrum_h], Action::Picker(Op::Spectrum)));
-        yy += spectrum_h + 10.;
+        if spectrum_h > 0. {
+            self.areas.push(([sx, yy, SPECTRUM.0 as f32 * SPECTRUM.2, spectrum_h], Action::Picker(Op::Spectrum)));
+            yy += spectrum_h + 10.;
+        }
         let q = [x + 8., yy, 28., FIELD_H];
         match read_color(&p.field.text) {
             Some(k) => o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: k }),
@@ -619,7 +718,9 @@ impl App {
         let bw = self.width("Aplicar", SIZE, false) + 20.;
         self.picker_field(o, p, [x + 42., yy, (w - 54. - bw).max(40.), FIELD_H], t);
         self.button(o, "Aplicar", x + w - bw - 6., yy, FIELD_H, Action::Picker(Op::Accept), t);
-        if drops {
+        if p.target == Target::Outline {
+            self.button(o, "Línea…", x + 5., yy + 32., 26., Action::Impress(super::impress::Op::Drawing(super::impress::OpD::Tool(super::impress::DrawCmd::LineDialog))), t);
+        } else if drops {
             self.button(o, "Cuentagotas", x + 5., yy + 32., 26., super::impress::object_pane::object(super::impress::object_pane::ObjectCmd::Dropper(fill)), t);
         }
     }
@@ -630,6 +731,8 @@ fn color_action(target: Target, fill: bool, c: Option<u32>) -> Action {
         Target::Side(s, i) => Action::Side(SideAct::In(s, dialog::Act::Color(i, c))),
         Target::Form(i) => Action::WriterLayout(writer_layout::Am::Color(i, c)),
         Target::Cells => Action::WriterLayout(writer_layout::Am::Shade(c)),
+        Target::Page => Action::WriterLayout(writer_layout::Am::PageColor(c)),
+        Target::Outline => Action::Impress(super::impress::Op::Outline(c)),
         Target::Command | Target::Preference => Action::Color(fill, c),
     }
 }

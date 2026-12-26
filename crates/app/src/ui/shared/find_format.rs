@@ -36,6 +36,9 @@ impl Ask {
     }
 }
 impl Content for Ask {
+    fn follows_theme(&self) -> bool {
+        false
+    }
     fn title(&self) -> String {
         if self.new { "Formato del texto reemplazado" } else { "Buscar por formato" }.into()
     }

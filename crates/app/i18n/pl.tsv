@@ -1215,7 +1215,7 @@ Texto alternativo	Tekst alternatywny
 Texto alternativo…	Tekst alternatywny…
 Texto de la forma (Mayús+Intro: otra línea)	Tekst kształtu (Shift+Enter: nowy wiersz)
 Texto de la forma…	Tekst kształtu…
-     Color de página ▸	     Kolor strony ▸
+     Color de página…	     Kolor strony…
 Dos columnas	Dwie kolumny
 Tres columnas	Trzy kolumny
 Alinear abajo	Wyrównaj do dołu
@@ -5874,14 +5874,72 @@ Se ha insertado «{}» en la diapositiva {}	Wstawiono „{}” na slajdzie {}
 No se cargan, por seguridad o porque no están: {}	Niewczytane, ze względów bezpieczeństwa lub z powodu braku pliku: {}
 Desde la esquina inferior izquierda	Od lewego dolnego rogu
 Las imágenes que son el contenido de una celda no pasan a otro libro	Obrazy będące zawartością komórki nie przechodzą do innego skoroszytu
+Colores del tema	Kolory motywu
+Texto 1	Tekst 1
+Texto 2	Tekst 2
+Fondo 1	Tło 1
+Fondo 2	Tło 2
+{}, más claro {} %	{}, jaśniejszy o {}%
+{}, más oscuro {} %	{}, ciemniejszy o {}%
+Aún no se ha cambiado nada en este documento	W tym dokumencie nic jeszcze nie zmieniono
+Escribir encima de lo que hay	Pisanie w miejscu istniejącego tekstu
+Ir al último cambio	Przejdź do ostatniej zmiany
+Exportar diapositiva como imagen…	Eksportuj slajd jako obraz…
+Exportar todas como imágenes…	Eksportuj wszystkie jako obrazy…
+Grupo {}	Grupa {}
+Entre columnas	Między kolumnami
+Entre filas	Między wierszami
+Lados sueltos	Wybrane krawędzie
+Los lados sin marcar se quedan como están	Niezaznaczone krawędzie pozostają bez zmian
+Tipo de línea	Rodzaj linii
+Audio o vídeo	Dźwięk lub wideo
+Marcadores…	Symbole zastępcze…
+Esta diapositiva	Ten slajd
+Exportadas {} diapositivas junto a {}	Wyeksportowane slajdy: {}, obok {}
+Diapositivas con el diseño de aquí	Slajdy z tutejszym projektem
+Diapositivas con su diseño	Slajdy z własnym projektem
+Elige algo de la lista	Wybierz coś z listy
+Formas que se pueden cambiar	Kształty, które można edytować
+Hoja de cálculo dentro de la diapositiva	Arkusz wewnątrz slajdu
+Lo copiado ha cambiado: elige otra vez cómo pegarlo	Skopiowana zawartość się zmieniła: wybierz ponownie, jak ją wkleić
+No hay nada copiado que se pueda pegar aquí	Nie skopiowano niczego, co można tu wkleić
+No se ha podido pegar así: prueba con otra forma de la lista	Nie udało się tak wkleić: spróbuj innej pozycji z listy
+Texto con su formato	Tekst z formatowaniem
+En esta presentación	W tym pokazie
+Sacar	Wyjmij
+Todavía no hay ninguna. Escribe un nombre, elige sus diapositivas y pulsa «Nueva».	Nie ma jeszcze żadnego. Wpisz nazwę, wybierz slajdy i naciśnij „Nowy”.
+Diseño nuevo	Nowy układ
+Diseños	Układy
+Para poner un enlace, elige un sitio de la diapositiva	Aby wstawić łącze, wybierz miejsce na slajdzie
+Forma predeterminada	Kształt domyślny
+Usar como forma predeterminada	Ustaw jako kształt domyślny
+Las próximas formas de este documento serán como esta	Następne kształty w tym dokumencie będą wyglądać jak ten
+Las próximas líneas de este documento serán como esta	Następne linie w tym dokumencie będą wyglądać jak ta
+Los próximos cuadros de texto de este documento serán como este	Następne pola tekstowe w tym dokumencie będą wyglądać jak to
 Efectos…	Efekty…
 Esta forma no admite efectos	Ten kształt nie może mieć efektów
 Esa parte del gráfico no se puede quitar	Tej części wykresu nie można usunąć
 Las series de un gráfico dinámico se quitan en su tabla	Serie wykresu przestawnego usuwa się w jego tabeli
 Este tipo de gráfico necesita todas sus series	Ten typ wykresu potrzebuje wszystkich swoich serii
-Aún no se ha cambiado nada en este documento	W tym dokumencie nic jeszcze nie zmieniono
-Escribir encima de lo que hay	Pisanie w miejscu istniejącego tekstu
-Ir al último cambio	Przejdź do ostatniej zmiany
+Márgenes de todas las páginas	Marginesy wszystkich stron
+los márgenes son números, como 1,5	marginesy to liczby, na przykład 1,5
+Posición de las guías…	Położenie prowadnic…
+Posición (cm)	Położenie (cm)
+Se mide desde la izquierda o desde arriba de la página	Mierzone od lewej lub od góry strony
+Todavía no hay ninguna: escribe dónde va y pulsa «Añadir».	Nie ma jeszcze żadnej: wpisz położenie i naciśnij „Dodaj”.
+Repetirlo hasta el siguiente sonido	Powtarzaj do następnego dźwięku
+Copia guardada en {0}: el archivo pasa de {1} a {2}	Kopię zapisano w {0}: plik zmienia się z {1} na {2}
+El archivo entero	Cały plik
+No hay nada que quitar con estas opciones	Przy tych opcjach nie ma czego usunąć
+Quitar las diapositivas ocultas	Usuń ukryte slajdy
+Quitar las notas del orador	Usuń notatki prelegenta
+Quitar los patrones y diseños sin usar	Usuń nieużywane wzorce i układy
+Se quitan	Zostaną usunięte
+pasa de {0} a {1}	zmienia się z {0} na {1}
+{0} patrones y diseños, {1} diapositivas ocultas y las notas de {2}	{0} wzorców i układów, {1} ukrytych slajdów i notatki z {2}
+Ese nombre ya es el de «{}»	Ta nazwa należy już do „{}”
+Nombre corto (opcional)	Krótka nazwa (opcjonalnie)
+Del borde al texto (cm; vacío: como está)	Od krawędzi do tekstu (cm; puste: bez zmian)
 Un título del documento	Nagłówek w dokumencie
 Un marcador	Zakładka
 El documento no tiene títulos	Dokument nie ma nagłówków
@@ -5903,3 +5961,11 @@ Guardar como estilo…	Zapisz jako styl…
 Al actualizarlo toma el aspecto de la forma elegida, y cambian todas las que lo tienen.	Po aktualizacji styl przejmuje wygląd wybranego kształtu i zmieniają się wszystkie kształty z tym stylem.
 Guarda el relleno, la línea, los efectos y la letra de la forma elegida.	Zapisuje wypełnienie, linię, efekty i czcionkę wybranego kształtu.
 elige antes un objeto	najpierw wybierz obiekt
+preferencias::General	Ogólne
+preferencias::Aspecto	Wygląd
+preferencias::Escritura	Pisanie
+preferencias::Documentos nuevos	Nowe dokumenty
+preferencias::Hojas de cálculo	Arkusze
+Aspecto	Wygląd
+Escritura	Pisanie
+Documentos nuevos	Nowe dokumenty

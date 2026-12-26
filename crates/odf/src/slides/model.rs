@@ -801,6 +801,8 @@ pub struct Transition {
     pub clicks: Vec<u32>,
     /// The sound the slide comes in with, among the media, and its name.
     pub sound: Option<(usize, String)>,
+    /// It starts again until another one comes. ODF has no way to say it: a mark of ours.
+    pub sound_loops: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

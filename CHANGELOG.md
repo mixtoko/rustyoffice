@@ -8,6 +8,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress and RustyDraw: in the dialogs of the area, the line, the effects, the letters and the paragraph, what several shapes do not have in common is left blank, and only
   what is touched changes in them. They showed what the first one had, and some of it was given to all.
 - The question before opening the file of a link shows the whole path, in as many lines as it takes. A very long one was cut in the middle; if it does not fit now, it is not opened.
+- **RustyCalc: in a split window one writes in the pane that was clicked.** Typing, the arrows, selecting, filling and the scroll bars were always of the last pane, and a
+  double click in another one scrolled the last one to that cell. F6 goes through the panes. Where each one is and which one is in use are read from XLSX and ODS and saved there.
+- **Preferences are in five tabs**: General, Appearance, Writing, New Documents and Spreadsheets. They were 27 rows, more than fit in a full HD screen; now each tab fits in a window of
+  1024 × 600. The arrows and Ctrl+Page Up and Page Down go through them. The settings that were saved are the same.
+- The question before opening the file of a link shows the whole path, in as many lines as it takes. A very long one was cut in the middle; if it does not fit now, it is not opened.
 - **RustyWriter: typing in a table of thousands of rows is as quick as in a short one**: only the page of the cell is laid out again, and what follows if the row is taller.
 - **RustyImpress and RustyDraw: the masters have a tab in the ribbon while they are changed**, with a new one, its copy, its name, the designs, the colors, the background and the way out. The menu of a master opens where the pointer is, not at the foot of the window, and the list of New Slide duplicates the one in view.
 - RustyDraw: Dimension Line in the Design tab takes the tool, with the options of the chosen one in its list; it only opened the options. The gallery is in view in the Insert tab.
@@ -42,6 +47,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: hidden columns no longer count in the sums of the status bar, as in LibreOffice; hidden rows already did not.
 - RustyCalc: the arguments of a function stay in sight while cells of another sheet are being pointed at.
 - RustyCalc: screen readers call the box of the cell styles by its name; it was that of the paragraphs.
+- Screen readers no longer find, in some dialogs, one more control as large as the window and called as all its texts together.
 - RustyImpress: exporting or printing a range that is not there says so of slides, and not of pages.
 - RustyImpress and RustyDraw: a dimension line drawn along an edge of a shape goes on the side that is free. Its text came out over the shape.
 - RustyImpress: the first letter typed in the notes of a slide, after those of another, is undone with the ones that follow it. It took one more step.
@@ -113,6 +119,18 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyImpress: masters get new empty layouts and placeholders**: in the master view, a layout takes one for text, pictures, tables or charts, and those that were deleted from a
+  master or a layout come back to their place.
+- **RustyImpress and RustyDraw: Paste Special** says what there is in the clipboard and pastes it as one of them: shapes, slides with their look or without it, a table, an embedded sheet,
+  a picture, text with its format or plain.
+- **RustyImpress: slides are exported as pictures with a dialog**, as the pages of a drawing were: PNG, JPG or SVG, with their size and resolution. One, or all of them.
+- RustyImpress and RustyDraw: a link with nothing chosen asks for its text and its address and makes a box with it. It said that something had to be chosen.
+- RustyImpress and RustyDraw: the borders of the cells of a table are chosen side by side, and with their kind of line: dots, dashes and the rest.
+- RustyImpress: custom shows are made from two lists, that of the slides and that of the chosen ones, in any order. The numbers can still be typed.
+- **RustyCalc: subtotals with up to three groups, one inside of another**, each with its function and its columns.
+- **The colors of the theme are on top where a color is chosen**, in the four programs, as in Microsoft Office: the ten of the document with five lighter or darker tones each. Letters,
+  fills, lines, borders, shading, tables and charts painted with one keep it as a color of the theme, so they change with Colors and Fonts, and Word, Excel and PowerPoint see it that way too.
+  The outline of a shape and the color of the page are chosen there as well, instead of from a short list.
 - **RustyImpress and RustyDraw: a pane with the properties of what is chosen, beside the slide** (View > Properties Pane, Ctrl+F5): position and size, fill, line, effects,
   letters, paragraph, picture and table, and with nothing chosen, the layout, the background and the transition of the slide. Changes are seen at once and a run of clicks on
   an arrow is undone in one step. It is there from the start in wide windows, and it remembers whether it was closed and which sections were folded.
@@ -160,6 +178,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyImpress and RustyDraw: letters with outline, shadow, overline and transparency**, in the Character dialog. Transparent letters let through what is really behind them; they
   were mixed with the background of the slide.
 - **The up and down arrows, and the wheel over the field being written, change the number in a field of a dialog**, in steps that go with its unit and within its limits. The wheel never changes a field it only passes over.
+- **The lighter copy of a presentation can also leave out** the masters and layouts that no slide uses, the hidden slides and the notes, and says what the whole file takes before and after.
+- **Printing in black and white, without backgrounds**: black letters and lines, and white fills. Pictures stay grey.
+- RustyImpress: the sound of a transition can repeat until the next one, and a click on a shape can make a sound, with an action or without it. The sound of a click has no place in ODP, and
+  it is said on saving.
+- RustyImpress and RustyDraw: the guides are also placed by typing where they go.
+- RustyDraw: the pages have margins, seen as a thin line. What an ODG had is shown and kept.
+- RustyWriter: an AutoText can have a short name to type instead of the whole one, and the dialog of the borders of a table also has the room from the border to the text.
 - **RustyCalc: live pictures of some cells**, the camera of Excel (Insert > Picture Linked to Cells, and Linked Picture in Paste Special). They show the cells as they are now, with their
   formats, charts and what lies over them, and follow them when rows, columns or sheets are added, moved, renamed or removed. A double click goes to the cells. Those of XLSX files
   are read, also the ones of Excel 2007, and saved with an up-to-date picture for programs that do not know them. In ODS they become plain pictures, and it says so.
@@ -171,6 +196,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   axis, the legend, a title, the data labels, a trendline or the background. It is outlined; the arrows go from one to another, Delete takes it away (a series too, with its
   cells as they were, and what cannot go says why), the right button says
   what can be done with it, and a double click opens the chart at the page where it is changed. The list of its parts is in the ribbon.
+- **A shape, a line or a text box can be the default for the next ones of the document**, with its fill, its line and its letters: Set as Default Shape in its menu and in the ribbon, in the four applications. It is kept where Office keeps it, and in OpenDocument the fill and the line of the shapes, where LibreOffice does.
 - **RustyWriter: find and replace goes from one paragraph to the next**: `^p`, `^l` and `^t` as in Word, and with regular expressions `\n`, `$` and `^$` as in LibreOffice. It
   takes out the empty paragraphs and joins the lines pasted from a PDF. The first paragraph gives its format, and with the changes tracked each end is one of them.
 - **RustyImpress: the part of a video or a sound that plays is chosen in its options** (Audio or Video Playback…): from when to when, and how long it takes to come and to go. It is saved in PPTX as
@@ -257,6 +283,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: the old drawings of Word (VML) are seen as they are: lines, polygons, curves and the preset shapes, with their fill, their line and their arrows, also in a group, and a box
   with text has the color and the thickness of its own border. Before there was nothing, or a rectangle with a black line. They go to ODT as shapes. Handwriting in ink shows the
   picture that the document brings of it, and is kept as it was; and the canvases of Word are seen.
+- RustyCalc: a scrolled sheet that was not split opened at its first row in LibreOffice when it was saved as ODS from XLSX.
 - **ODT:** a link to a file beside the document is written as LibreOffice does; it did not find the file.
 - **RustyWriter, with the changes tracked:** the bookmarks of a text that is turned into a table, moved, sorted, dragged elsewhere or given a link go with it when that is accepted; they were lost, and the
   references to them with them. So do the comments of a text given a link, and those that ended in a paragraph that goes. And a form field put in the middle of struck out text is no longer struck out too.

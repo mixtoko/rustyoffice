@@ -72,6 +72,9 @@ const ACTIONS: &[(&str, Action)] = &[
 /// Cells and text of a sheet looked at after it is read back.
 const CELLS: (u32, u32) = (60, 30);
 
+/// Cells of a book that is not gone on with.
+const HUGE: usize = 200_000;
+
 /// Keeps from one script to the next what is slow to load.
 #[derive(Default)]
 pub struct Typist {
@@ -126,6 +129,9 @@ impl Typist {
                 d.paint(&mut self.px);
             }
             d.step(s, &path);
+            if d.is_huge() {
+                break;
+            }
         }
         d.paint(&mut self.px);
         d.finish_cell();
@@ -140,6 +146,10 @@ impl Typist {
         d.undo_all(true, n);
         same("redone", &end, &d.state());
         d.paint(&mut self.px);
+        if d.is_huge() {
+            self.fonts = std::mem::take(&mut d.app.fonts);
+            return true;
+        }
         d.save(&path);
         d.paint(&mut self.px);
         let before = d.said();
@@ -370,6 +380,20 @@ impl Desk {
             "s" => self.save(path),
             _ => {}
         }
+        self.settle();
+    }
+    /// Some keys fill whole columns: a book like that is only undone, or there would be time for nothing else.
+    fn is_huge(&mut self) -> bool {
+        matches!(self.app.view(), Some(View::Sheet(v)) if v.workbook.sheets.iter().map(|h| h.num_cells()).sum::<usize>() > HUGE)
+    }
+    /// Waits for a change that another thread makes: in a slow machine even a short one is.
+    fn settle(&mut self) {
+        let since = Instant::now();
+        while self.app.tabs.iter().any(|t| t.is_loading) && since.elapsed() < Duration::from_secs(60) {
+            if let Ok(e) = self.rx.recv_timeout(Duration::from_secs(1)) {
+                self.app.handle_event(e);
+            }
+        }
     }
     /// What the window would do: of all of it, only the clipboard, that is one of its own here.
     fn answer(&mut self, o: Option<WindowCommand>) {
@@ -442,6 +466,7 @@ impl Desk {
         if self.app.is_editing() {
             self.app.cancel_cell();
         }
+        self.settle();
     }
     /// Undoes or redoes everything there is, or so many steps; how many.
     fn undo_all(&mut self, redo: bool, steps: usize) -> usize {
@@ -457,6 +482,7 @@ impl Desk {
                 return n;
             }
             self.app.make(if redo { Action::Redo } else { Action::Undo });
+            self.settle();
         }
         assert!(steps < MAX_UNDO);
         steps

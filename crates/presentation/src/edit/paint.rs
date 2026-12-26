@@ -46,10 +46,10 @@ pub const CORNERS: [&str; 9] = ["tl", "t", "tr", "l", "ctr", "r", "bl", "b", "br
 
 const FILLS: [&str; 6] = ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"];
 
-fn color_xml(pa: &str, c: u32, transparency: f32) -> String {
+pub(super) fn color_xml(pa: &str, c: u32, transparency: f32) -> String {
     let alpha = ((1. - transparency.clamp(0., 1.)) * 100_000.).round() as u32;
     let a = if alpha < 100_000 { format!("<{pa}:alpha val=\"{alpha}\"/>") } else { String::new() };
-    format!("<{pa}:srgbClr val=\"{:06X}\">{a}</{pa}:srgbClr>", c & 0xFF_FFFF)
+    ooxml::theme::picked::dml(&format!("{pa}:"), c, &a)
 }
 /// The element of a fill; of a hatch, the preset that looks most like it.
 pub(super) fn fill_xml(pa: &str, fill: &FillLook, transparency: f32) -> R<String> {

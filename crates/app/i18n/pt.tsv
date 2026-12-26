@@ -1241,7 +1241,7 @@ Texto alternativo	Texto alternativo
 Texto alternativo…	Texto alternativo…
 Texto de la forma (Mayús+Intro: otra línea)	Texto da forma (Shift+Enter: nova linha)
 Texto de la forma…	Texto da forma…
-     Color de página ▸	     Cor da página ▸
+     Color de página…	     Cor da página…
 Dos columnas	Duas colunas
 Tres columnas	Três colunas
 Alinear abajo	Alinhar à base
@@ -5938,14 +5938,72 @@ Se ha insertado «{}» en la diapositiva {}	«{}» foi inserido no diapositivo {
 No se cargan, por seguridad o porque no están: {}	Não se carregam, por segurança ou porque não existem: {}
 Desde la esquina inferior izquierda	Do canto inferior esquerdo
 Las imágenes que son el contenido de una celda no pasan a otro libro	As imagens que são o conteúdo de uma célula não passam para outro livro
+Colores del tema	Cores do Tema
+Texto 1	Texto 1
+Texto 2	Texto 2
+Fondo 1	Fundo 1
+Fondo 2	Fundo 2
+{}, más claro {} %	{}, mais claro {}%
+{}, más oscuro {} %	{}, mais escuro {}%
+Aún no se ha cambiado nada en este documento	Ainda não se alterou nada neste documento
+Escribir encima de lo que hay	Escrever por cima do que existe
+Ir al último cambio	Ir para a última alteração
+Exportar diapositiva como imagen…	Exportar diapositivo como imagem…
+Exportar todas como imágenes…	Exportar todos como imagens…
+Grupo {}	Grupo {}
+Entre columnas	Entre colunas
+Entre filas	Entre linhas
+Lados sueltos	Lados avulsos
+Los lados sin marcar se quedan como están	Os lados não marcados ficam como estão
+Tipo de línea	Tipo de linha
+Audio o vídeo	Áudio ou vídeo
+Marcadores…	Marcadores de posição…
+Esta diapositiva	Este diapositivo
+Exportadas {} diapositivas junto a {}	{} diapositivos exportados junto a {}
+Diapositivas con el diseño de aquí	Diapositivos com o design daqui
+Diapositivas con su diseño	Diapositivos com o seu design
+Elige algo de la lista	Escolha algo da lista
+Formas que se pueden cambiar	Formas que se podem alterar
+Hoja de cálculo dentro de la diapositiva	Folha de cálculo dentro do diapositivo
+Lo copiado ha cambiado: elige otra vez cómo pegarlo	O que foi copiado mudou: escolha outra vez como colar
+No hay nada copiado que se pueda pegar aquí	Não há nada copiado que se possa colar aqui
+No se ha podido pegar así: prueba con otra forma de la lista	Não foi possível colar assim: experimente outra forma da lista
+Texto con su formato	Texto com a sua formatação
+En esta presentación	Nesta apresentação
+Sacar	Retirar
+Todavía no hay ninguna. Escribe un nombre, elige sus diapositivas y pulsa «Nueva».	Ainda não há nenhuma. Escreva um nome, escolha os diapositivos e prima «Nova».
+Diseño nuevo	Esquema novo
+Diseños	Esquemas
+Para poner un enlace, elige un sitio de la diapositiva	Para pôr uma ligação, escolha um sítio do diapositivo
+Forma predeterminada	Forma predefinida
+Usar como forma predeterminada	Definir como forma predefinida
+Las próximas formas de este documento serán como esta	As próximas formas deste documento serão como esta
+Las próximas líneas de este documento serán como esta	As próximas linhas deste documento serão como esta
+Los próximos cuadros de texto de este documento serán como este	As próximas caixas de texto deste documento serão como esta
 Efectos…	Efeitos…
 Esta forma no admite efectos	Esta forma não pode ter efeitos
 Esa parte del gráfico no se puede quitar	Essa parte do gráfico não pode ser removida
 Las series de un gráfico dinámico se quitan en su tabla	As séries de um gráfico dinâmico removem-se na sua tabela
 Este tipo de gráfico necesita todas sus series	Este tipo de gráfico precisa de todas as suas séries
-Aún no se ha cambiado nada en este documento	Ainda não se alterou nada neste documento
-Escribir encima de lo que hay	Escrever por cima do que existe
-Ir al último cambio	Ir para a última alteração
+Márgenes de todas las páginas	Margens de todas as páginas
+los márgenes son números, como 1,5	as margens são números, como 1,5
+Posición de las guías…	Posição das guias…
+Posición (cm)	Posição (cm)
+Se mide desde la izquierda o desde arriba de la página	Mede-se a partir da esquerda ou do topo da página
+Todavía no hay ninguna: escribe dónde va y pulsa «Añadir».	Ainda não há nenhuma: escreva onde fica e carregue em «Adicionar».
+Repetirlo hasta el siguiente sonido	Repetir até ao som seguinte
+Copia guardada en {0}: el archivo pasa de {1} a {2}	Cópia guardada em {0}: o ficheiro passa de {1} para {2}
+El archivo entero	O ficheiro inteiro
+No hay nada que quitar con estas opciones	Não há nada a remover com estas opções
+Quitar las diapositivas ocultas	Remover os diapositivos ocultos
+Quitar las notas del orador	Remover as notas do orador
+Quitar los patrones y diseños sin usar	Remover os modelos globais e esquemas não usados
+Se quitan	São removidos
+pasa de {0} a {1}	passa de {0} para {1}
+{0} patrones y diseños, {1} diapositivas ocultas y las notas de {2}	{0} modelos globais e esquemas, {1} diapositivos ocultos e as notas de {2}
+Ese nombre ya es el de «{}»	Esse nome já é o de «{}»
+Nombre corto (opcional)	Nome curto (opcional)
+Del borde al texto (cm; vacío: como está)	Do limite ao texto (cm; vazio: como está)
 Un título del documento	Um título do documento
 Un marcador	Um marcador
 El documento no tiene títulos	O documento não tem títulos
@@ -5967,3 +6025,11 @@ Guardar como estilo…	Guardar como estilo…
 Al actualizarlo toma el aspecto de la forma elegida, y cambian todas las que lo tienen.	Ao atualizá-lo, assume o aspeto da forma escolhida e mudam todas as que o têm.
 Guarda el relleno, la línea, los efectos y la letra de la forma elegida.	Guarda o preenchimento, a linha, os efeitos e o tipo de letra da forma escolhida.
 elige antes un objeto	escolha antes um objeto
+preferencias::General	Geral
+preferencias::Aspecto	Aspeto
+preferencias::Escritura	Escrita
+preferencias::Documentos nuevos	Documentos novos
+preferencias::Hojas de cálculo	Folhas de cálculo
+Aspecto	Aspeto
+Escritura	Escrita
+Documentos nuevos	Documentos novos

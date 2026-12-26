@@ -1241,7 +1241,7 @@ Texto alternativo	Text alternatiu
 Texto alternativo…	Text alternatiu…
 Texto de la forma (Mayús+Intro: otra línea)	Text de la forma (Maj+Retorn: línia nova)
 Texto de la forma…	Text de la forma…
-     Color de página ▸	     Color de la pàgina ▸
+     Color de página…	     Color de la pàgina…
 Dos columnas	Dues columnes
 Tres columnas	Tres columnes
 Alinear abajo	Alinea a la part inferior
@@ -5938,14 +5938,72 @@ Se ha insertado «{}» en la diapositiva {}	S'ha inserit «{}» a la diapositiva
 No se cargan, por seguridad o porque no están: {}	No es carreguen, per seguretat o perquè no hi són: {}
 Desde la esquina inferior izquierda	Des de la cantonada inferior esquerra
 Las imágenes que son el contenido de una celda no pasan a otro libro	Les imatges que són el contingut d'una cel·la no passen a un altre llibre
+Colores del tema	Colors del tema
+Texto 1	Text 1
+Texto 2	Text 2
+Fondo 1	Fons 1
+Fondo 2	Fons 2
+{}, más claro {} %	{}, més clar {} %
+{}, más oscuro {} %	{}, més fosc {} %
+Aún no se ha cambiado nada en este documento	Encara no s'ha canviat res en aquest document
+Escribir encima de lo que hay	Escriure damunt del que hi ha
+Ir al último cambio	Ves a l'últim canvi
+Exportar diapositiva como imagen…	Exporta la diapositiva com a imatge…
+Exportar todas como imágenes…	Exporta-les totes com a imatges…
+Grupo {}	Grup {}
+Entre columnas	Entre columnes
+Entre filas	Entre files
+Lados sueltos	Costats solts
+Los lados sin marcar se quedan como están	Els costats sense marcar es queden com estan
+Tipo de línea	Tipus de línia
+Audio o vídeo	Àudio o vídeo
+Marcadores…	Marcadors de posició…
+Esta diapositiva	Aquesta diapositiva
+Exportadas {} diapositivas junto a {}	S'han exportat {} diapositives al costat de {}
+Diapositivas con el diseño de aquí	Diapositives amb el disseny d'aquí
+Diapositivas con su diseño	Diapositives amb el seu disseny
+Elige algo de la lista	Tria alguna cosa de la llista
+Formas que se pueden cambiar	Formes que es poden canviar
+Hoja de cálculo dentro de la diapositiva	Full de càlcul dins de la diapositiva
+Lo copiado ha cambiado: elige otra vez cómo pegarlo	El que s'havia copiat ha canviat: torna a triar com enganxar-ho
+No hay nada copiado que se pueda pegar aquí	No hi ha res copiat que es pugui enganxar aquí
+No se ha podido pegar así: prueba con otra forma de la lista	No s'ha pogut enganxar així: prova una altra manera de la llista
+Texto con su formato	Text amb el seu format
+En esta presentación	En aquesta presentació
+Sacar	Treu
+Todavía no hay ninguna. Escribe un nombre, elige sus diapositivas y pulsa «Nueva».	Encara no n'hi ha cap. Escriu un nom, tria les diapositives i prem «Nova».
+Diseño nuevo	Disseny nou
+Diseños	Dissenys
+Para poner un enlace, elige un sitio de la diapositiva	Per posar un enllaç, tria un lloc de la diapositiva
+Forma predeterminada	Forma predeterminada
+Usar como forma predeterminada	Fes servir com a forma predeterminada
+Las próximas formas de este documento serán como esta	Les pròximes formes d'aquest document seran com aquesta
+Las próximas líneas de este documento serán como esta	Les pròximes línies d'aquest document seran com aquesta
+Los próximos cuadros de texto de este documento serán como este	Els pròxims quadres de text d'aquest document seran com aquest
 Efectos…	Efectes…
 Esta forma no admite efectos	Aquesta forma no admet efectes
 Esa parte del gráfico no se puede quitar	Aquesta part del gràfic no es pot treure
 Las series de un gráfico dinámico se quitan en su tabla	Les sèries d’un gràfic dinàmic es treuen a la seva taula
 Este tipo de gráfico necesita todas sus series	Aquest tipus de gràfic necessita totes les seves sèries
-Aún no se ha cambiado nada en este documento	Encara no s'ha canviat res en aquest document
-Escribir encima de lo que hay	Escriure damunt del que hi ha
-Ir al último cambio	Ves a l'últim canvi
+Márgenes de todas las páginas	Marges de totes les pàgines
+los márgenes son números, como 1,5	els marges són nombres, com 1,5
+Posición de las guías…	Posició de les guies…
+Posición (cm)	Posició (cm)
+Se mide desde la izquierda o desde arriba de la página	Es mesura des de l'esquerra o des de dalt de la pàgina
+Todavía no hay ninguna: escribe dónde va y pulsa «Añadir».	Encara no n'hi ha cap: escriu on va i prem «Afegeix».
+Repetirlo hasta el siguiente sonido	Repeteix-lo fins al so següent
+Copia guardada en {0}: el archivo pasa de {1} a {2}	Còpia desada a {0}: el fitxer passa de {1} a {2}
+El archivo entero	El fitxer sencer
+No hay nada que quitar con estas opciones	No hi ha res per treure amb aquestes opcions
+Quitar las diapositivas ocultas	Treu les diapositives amagades
+Quitar las notas del orador	Treu les notes de l'orador
+Quitar los patrones y diseños sin usar	Treu els patrons i dissenys sense usar
+Se quitan	Es treuen
+pasa de {0} a {1}	passa de {0} a {1}
+{0} patrones y diseños, {1} diapositivas ocultas y las notas de {2}	{0} patrons i dissenys, {1} diapositives amagades i les notes de {2}
+Ese nombre ya es el de «{}»	Aquest nom ja és el de «{}»
+Nombre corto (opcional)	Nom curt (opcional)
+Del borde al texto (cm; vacío: como está)	De la vora al text (cm; buit: com està)
 Un título del documento	Un títol del document
 Un marcador	Un marcador
 El documento no tiene títulos	El document no té títols
@@ -5967,3 +6025,11 @@ Guardar como estilo…	Desa com a estil…
 Al actualizarlo toma el aspecto de la forma elegida, y cambian todas las que lo tienen.	En actualitzar-lo pren l’aspecte de la forma triada, i canvien totes les que el tenen.
 Guarda el relleno, la línea, los efectos y la letra de la forma elegida.	Desa l’emplenament, la línia, els efectes i la lletra de la forma triada.
 elige antes un objeto	trieu abans un objecte
+preferencias::General	General
+preferencias::Aspecto	Aspecte
+preferencias::Escritura	Escriptura
+preferencias::Documentos nuevos	Documents nous
+preferencias::Hojas de cálculo	Fulls de càlcul
+Aspecto	Aspecte
+Escritura	Escriptura
+Documentos nuevos	Documents nous

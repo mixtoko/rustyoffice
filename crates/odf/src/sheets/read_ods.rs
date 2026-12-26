@@ -4,7 +4,7 @@
 //! parts (styles, settings, validations, comments) are read as a tree.
 use ooxml::form_controls as fc;
 use ooxml::light_sort::LightSort as _;
-use super::{cell, col_letters, color_hex, short, days, xml_escape, escaped, formulas, numbers, push_num, points};
+use super::{cell, col_letters, color_hex, color_said, short, days, xml_escape, escaped, formulas, numbers, push_num, points};
 use crate::{Converted, ConvResult};
 use ooxml::xml::{unescape, unescape_into, local, Ev, Reader, Node};
 use ooxml::Error;
@@ -278,6 +278,8 @@ struct View {
     /// That of the view of pages, and where the panes after a split are.
     pages_zoom: Option<u32>,
     panes: (u32, u32),
+    /// The pane in use is one of the top ones, and one of the left ones.
+    first: (bool, bool),
     kind: super::print_options::View,
     gridlines: Option<bool>,
     zeros: Option<bool>,
@@ -287,6 +289,8 @@ struct View {
 
 #[derive(Default)]
 struct Ods {
+    /// The colours of the theme.
+    theme: Option<[u32; 12]>,
     /// What the default style says.
     default_raw: Option<super::cell_kept::Raw>,
     own: bool,
@@ -1032,11 +1036,35 @@ impl Props {
                         self.p.insert(k, v.to_string());
                     }
                 }
+                self.theme_of(x);
             }
         }
         self.raw.apply(n);
         if let Some(d) = n.attr("data-style-name") {
             self.data = Some(d.into());
+        }
+    }
+    /// The colours that say beside them that they are of the theme.
+    fn theme_of(&mut self, x: &Node) {
+        let mut sides = [None; 4];
+        for (what, m) in themes(x) {
+            let k = match &*what {
+                "char" => "color",
+                "background" => "background-color",
+                k => {
+                    if let Some(i) = ["border-left", "border-right", "border-top", "border-bottom"].iter().position(|b| *b == k) {
+                        sides[i] = Some(m);
+                    }
+                    k
+                }
+            };
+            if let (Some(_), Some(v)) = (x.attr(k), self.p.get_mut(k)) {
+                v.push_str(&format!("@{}", m >> 24));
+            }
+        }
+        // The same all around.
+        if let (Some(m), Some(v)) = (sides[0].filter(|_| x.attr("border").is_some() && sides.iter().all(|s| *s == sides[0])), self.p.get_mut("border")) {
+            v.push_str(&format!("@{}", m >> 24));
         }
     }
     fn get(&self, k: &str) -> Option<&str> {
@@ -1045,12 +1073,20 @@ impl Props {
 }
 
 /// `0.06pt solid #000000` to an Excel border style and colour.
+/// The colours that some properties say to be of the theme: whose they are, and which.
+fn themes(x: &Node) -> impl Iterator<Item = (String, u32)> + '_ {
+    x.children.iter().filter(|c| c.name.ends_with("-complex-color")).filter_map(|c| {
+        let changes = c.all_items("transformation").filter_map(|t| Some((t.attr("type")?, t.attr("value")?)));
+        let name = format!("loext:{}", c.name);
+        crate::theme_color::of(&name, &|k| c.attr(k.strip_prefix("loext:").unwrap_or(k)), changes).map(|(w, m)| (w.to_string(), m))
+    })
+}
 fn border(s: &str) -> Option<(&'static str, Option<String>)> {
     let mut width = 0.75;
     let mut style = "solid";
     let mut color = None;
     for p in s.split_whitespace() {
-        if let Some(c) = color_hex(p) {
+        if let Some(c) = color_said(p) {
             color = Some(c);
         } else if let Some(w) = points(p) {
             width = w;
@@ -1115,6 +1151,8 @@ impl Ods {
                         }
                         b"styles" => {
                             let t = l.node()?;
+                            let theme = t.path(&["theme", "theme-colors"]).map(|c| crate::theme_color::colors(c.children.iter().filter_map(|x| Some((x.attr("name")?, x.attr("color")?)))));
+                            self.theme = theme.or(self.theme);
                             self.index_styles(t, 0);
                         }
                         b"automatic-styles" => {
@@ -1225,9 +1263,12 @@ impl Ods {
             let (left, right) = (n("PositionLeft"), n("PositionRight"));
             let (up, bottom) = (n("PositionTop"), n("PositionBottom"));
             x.origin = (if rows > 0 { bottom.max(rows) } else { up }, if cols > 0 { right.max(cols) } else { left }.min(MAX_COLS - 1));
+            // 0 and 1 are the top panes; 0 and 2, the left ones. What is not split is at the bottom left.
+            let active = n("ActiveSplitRange");
+            x.first = (x.division.0 > 0 && active < 2, x.division.1 > 0 && active % 2 == 0);
             x.zoom = item(e, "ZoomValue").and_then(|s| s.parse().ok()).filter(|z| (10..=400).contains(z));
             x.pages_zoom = item(e, "PageViewZoomValue").and_then(|s| s.parse().ok()).filter(|z| (10..=400).contains(z));
-            x.panes = (if x.division.0 > 0 { bottom } else { 0 }, if x.division.1 > 0 { right.min(MAX_COLS - 1) } else { 0 });
+            x.panes = (if x.division.0 > 0 { bottom } else { up }, if x.division.1 > 0 { right } else { left }.min(MAX_COLS - 1));
             x.kind = [K::Breaks, K::Pages].into_iter().find(|k| k.item().and_then(|k| item(e, k)).is_some_and(|s| s == "true")).unwrap_or(kind);
             x.formulas = item(e, "ShowFormulas").is_some_and(|s| s == "true");
             x.gridlines = item(e, "ShowGrid").map(|s| s == "true");
@@ -1389,8 +1430,8 @@ impl Ods {
             let sz = p.get("font-size").and_then(points).filter(|s| *s > 0. && *s < 410.).unwrap_or(10.);
             o.push_str(&format!("<sz val=\"{}\"/>", short(sz)));
         }
-        if let Some(c) = p.get("color").and_then(color_hex) {
-            o.push_str(&format!("<color rgb=\"FF{c}\"/>"));
+        if let Some(c) = p.get("color").and_then(color_said) {
+            o.push_str(&format!("<color{c}/>"));
         }
         if !dxf {
             let name = p
@@ -1407,11 +1448,11 @@ impl Ods {
     }
 
     fn fill_xml(p: &Props, dxf: bool) -> Option<String> {
-        let c = p.get("background-color").and_then(color_hex)?;
+        let c = p.get("background-color").and_then(color_said)?;
         Some(if dxf {
-            format!("<fill><patternFill patternType=\"solid\"><bgColor rgb=\"FF{c}\"/></patternFill></fill>")
+            format!("<fill><patternFill patternType=\"solid\"><bgColor{c}/></patternFill></fill>")
         } else {
-            format!("<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF{c}\"/><bgColor indexed=\"64\"/></patternFill></fill>")
+            format!("<fill><patternFill patternType=\"solid\"><fgColor{c}/><bgColor indexed=\"64\"/></patternFill></fill>")
         })
     }
 
@@ -1438,7 +1479,7 @@ impl Ods {
             match x {
                 Some((e, c)) => {
                     o.push_str(&format!("<{n} style=\"{e}\">"));
-                    o.push_str(&format!("<color rgb=\"FF{}\"/>", c.unwrap_or_else(|| "000000".into())));
+                    o.push_str(&format!("<color{}/>", c.unwrap_or_else(|| " rgb=\"FF000000\"".into())));
                     o.push_str(&format!("</{n}>"));
                 }
                 None => o.push_str(&format!("<{n}/>")),
@@ -3664,12 +3705,21 @@ impl Ods {
             self.custom_views.workbook(),
             if caches_xml.is_empty() { String::new() } else { format!("<pivotCaches>{caches_xml}</pivotCaches>") }
         );
+        self.import_named_styles();
+        let styles = self.styles_xml();
+        // Without one of its own, that of LibreOffice, which is the usual one.
+        let shapes = self.shape_default.as_ref().and_then(|h| h.child("graphic-properties")).and_then(|p| crate::slides::NewShapes::from_default(&|k| p.attr(k), &|w| themes(p).find(|m| m.0 == w).map(|m| m.1)));
+        if let Some(c) = self.theme.or_else(|| (shapes.is_some() || styles.contains(" theme=\"")).then(|| ooxml::theme::Theme::default().colors)) {
+            let t = ooxml::theme::Theme::default();
+            set(&mut z, "xl/theme/theme1.xml", crate::slides::NewShapes::in_theme(shapes, ooxml::theme::xml("Office", &c, &t.major, &t.minor)).as_bytes(), true)?;
+            kinds = kinds.replacen("<Override ", &format!("<Override PartName=\"/xl/theme/theme1.xml\" ContentType=\"{T}.theme+xml\"/><Override "), 1);
+            workbook_rels = workbook_rels.replacen("<Relationship ", &format!("<Relationship Id=\"rIdTheme\" Type=\"{R}/theme\" Target=\"theme/theme1.xml\"/><Relationship "), 1);
+        }
         set(&mut z, "[Content_Types].xml", kinds.as_bytes(), true)?;
         set(&mut z, "_rels/.rels", format!("{X}<Relationships xmlns=\"{P}\"><Relationship Id=\"rId1\" Type=\"{R}/officeDocument\" Target=\"xl/workbook.xml\"/>{root}</Relationships>").as_bytes(), true)?;
         set(&mut z, "xl/workbook.xml", workbook.as_bytes(), true)?;
         set(&mut z, "xl/_rels/workbook.xml.rels", workbook_rels.as_bytes(), true)?;
-        self.import_named_styles();
-        set(&mut z, "xl/styles.xml", self.styles_xml().as_bytes(), true)?;
+        set(&mut z, "xl/styles.xml", styles.as_bytes(), true)?;
         let ours = if self.sst.ours { super::protection::NS_XLSX } else { "" };
         let sst = format!("{X}<sst xmlns=\"{M}\"{ours} count=\"{}\" uniqueCount=\"{}\">", self.sst.uses, self.sst.mapping.len());
         z.start_file("xl/sharedStrings.xml", fast).map_err(|e| bad(&e))?;
@@ -3789,10 +3839,11 @@ impl Ods {
         }
         if v.frozen == (0, 0) && v.division != (0, 0) {
             let (f, c) = v.division;
-            panel = match (f > 0, c > 0) {
+            panel = match (f > 0 && !v.first.0, c > 0 && !v.first.1) {
                 (true, true) => "bottomRight",
                 (true, false) => "bottomLeft",
-                _ => "topRight",
+                (false, true) => "topRight",
+                (false, false) => "topLeft",
             };
             o.push_str("<pane");
             if c > 0 {
@@ -4886,7 +4937,7 @@ mod tests {
     }
     #[test]
     fn borders() {
-        assert_eq!(border("0.06pt solid #000000"), Some(("thin", Some("000000".into()))));
+        assert_eq!(border("0.06pt solid #000000"), Some(("thin", Some(" rgb=\"FF000000\"".into()))));
         assert_eq!(border("2.5pt dashed #ff0000").map(|b| b.0), Some("mediumDashed"));
         assert_eq!(border("none"), None);
     }

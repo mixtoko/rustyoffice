@@ -350,14 +350,22 @@ fn keys_and_panes_of_a_sheet() {
         b.cell_at("C4");
         b.app.make(if split { Action::Dialog(dialog::Act::Calc(calc_tools::CalcAct::Split)) } else { Action::Freeze });
         b.paint();
+        // Where it is seen in the first pane, and the wheel in the last one.
+        b.app.sheet_view().unwrap().end_pane(false);
         let top = b.sheet_box("B2");
         let top = (top[0] + 5., top[1] + top[3] / 2.);
+        b.app.sheet_view().unwrap().end_pane(true);
         b.app.move_to(400., 450.);
         b.app.wheel(0., 1500., Mods::default());
         b.paint();
-        let before = seen(&mut b);
+        let places = |b: &mut Bench| {
+            let l = b.a_sheet().looks()[0];
+            (l.origin, l.panes.second)
+        };
+        let before = places(&mut b);
         gesture(&mut b, "click", top);
-        assert!(moved(&before, &seen(&mut b)) < 1., "{split}");
+        assert_eq!(before, places(&mut b), "{split}");
+        assert_eq!(b.a_sheet().active_pane(), (split, split));
         assert_eq!(b.sheet_selection().1, (1, 1), "{split}");
     }
 }

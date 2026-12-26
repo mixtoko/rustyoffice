@@ -145,7 +145,7 @@ mod tests {
     use spreadsheet::Range;
 
     fn look() -> Look {
-        Look { zoom: 1.5, paged: true, origin: (2, 0), selected: Range::single(4, 1) }
+        Look { zoom: 1.5, paged: true, origin: (2, 0), panes: Default::default(), selected: Range::single(4, 1) }
     }
     fn hidden(l: &spreadsheet::Workbook) -> (Vec<u32>, Vec<u32>) {
         ((0..12).filter(|f| l.sheets[1].height.size(*f) == 0.).collect(), (0..12).filter(|c| l.sheets[1].width.size(*c) == 0.).collect())

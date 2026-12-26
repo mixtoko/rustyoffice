@@ -92,6 +92,17 @@ impl Editor {
             };
             Some((e.child("pPr").cloned().map(clean), format_at(e, &p.fonts, i)))
         });
+        // What it says of the theme goes as it is said.
+        if let Some(r) = self.root(a.p).find(a.p).and_then(|e| format_at(e, &p.fonts, i)) {
+            let named = |c: Option<Color>, n: &str, own: &str| {
+                let e = r.child(n)?;
+                let k = |s: &str| e.attr(&format!("theme{own}{s}"));
+                Some(ooxml::theme::picked::from_wml(&k(if own.is_empty() { "Color" } else { "" })?, k("Tint").as_deref(), k("Shade").as_deref())? | c?)
+            };
+            c.color = named(c.color, "color", "").or(c.color);
+            c.background = named(c.background, "shd", "Fill").or(c.background);
+            c.underline_color = named(c.underline_color, "u", "").or(c.underline_color);
+        }
         Some(Brush { character: look(&c), paragraph: paragraph.flatten() })
     }
     /// Gives the picked format to the selection. Without one, to the whole paragraph if the

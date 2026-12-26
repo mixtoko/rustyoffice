@@ -52,12 +52,11 @@ impl Editor {
             }
             if let Some(d) = shadow {
                 let n = x.from_text(&format!(
-                    "<{pa}:outerShdw blurRad=\"{}\" dist=\"{}\" dir=\"{}\" algn=\"ctr\" rotWithShape=\"0\"><{pa}:srgbClr val=\"{:06X}\"><{pa}:alpha val=\"{}\"/></{pa}:srgbClr></{pa}:outerShdw>",
+                    "<{pa}:outerShdw blurRad=\"{}\" dist=\"{}\" dir=\"{}\" algn=\"ctr\" rotWithShape=\"0\">{}</{pa}:outerShdw>",
                     emu(d.blur.clamp(0., 100.)),
                     emu(d.distance.clamp(0., 1000.)),
                     (d.angle.rem_euclid(360.) as f64 * 60_000.).round() as i64 % 21_600_000,
-                    d.color & 0xFFFFFF,
-                    (d.opacity.clamp(0., 1.) * 100_000.).round() as i64
+                    paint::color_xml(pa, d.color, 1. - d.opacity)
                 ));
                 insert(l, n, EFFECT_ORDER);
             }
@@ -84,7 +83,7 @@ impl Editor {
                 }
                 let l = sp.child_mut("effectLst").expect("effectLst");
                 let made = [
-                    now.glow.map(|(c, a, r)| format!("<{pa}:glow rad=\"{}\"><{pa}:srgbClr val=\"{:06X}\"><{pa}:alpha val=\"{}\"/></{pa}:srgbClr></{pa}:glow>", emu(r.clamp(0., 500.)), c & 0xFFFFFF, (a.clamp(0., 1.) * 100_000.).round() as i64)),
+                    now.glow.map(|(c, a, r)| format!("<{pa}:glow rad=\"{}\">{}</{pa}:glow>", emu(r.clamp(0., 500.)), paint::color_xml(pa, c, 1. - a))),
                     now.soft.map(|r| format!("<{pa}:softEdge rad=\"{}\"/>", emu(r.clamp(0., 500.)))),
                     now.mirror.then(|| format!("<{pa}:reflection stA=\"50000\" endA=\"0\" endPos=\"50000\" dir=\"5400000\" sy=\"-100000\" algn=\"bl\"/>")),
                 ];

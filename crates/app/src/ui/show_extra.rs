@@ -11,6 +11,8 @@ const PREVIEW_PAUSE: Duration = Duration::from_millis(350);
 
 #[derive(Default)]
 pub(in crate::ui) struct ShowExtra {
+    /// Shapes of a slide that make a sound with a click: the slide, its size, and where each is.
+    pub spots: Option<(usize, (f32, f32), Vec<(u32, [f32; 4], String)>)>,
     /// Plays the effects of one slide by themselves, then leaves the show.
     pub preview: bool,
     /// For the window, at the next chance: full screen on or off (off also ends the show).

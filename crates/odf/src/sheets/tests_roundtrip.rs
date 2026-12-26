@@ -176,6 +176,37 @@ fn how_a_sheet_is_printed_and_seen() {
     assert!(!x.contains("draft") && !x.contains("cellComments") && !x.contains(" view="), "{x}");
 }
 
+/// Each pane where it was, and the one in use with its own cell.
+#[test]
+fn the_panes_of_a_split_window() {
+    let cases = [
+        ("<pane xSplit=\"3000\" ySplit=\"1500\" topLeftCell=\"F40\"", "topLeft", 0, (4, 1, 39, 5)),
+        ("<pane xSplit=\"3000\" ySplit=\"1500\" topLeftCell=\"F40\"", "topRight", 1, (4, 1, 39, 5)),
+        ("<pane xSplit=\"3000\" ySplit=\"1500\" topLeftCell=\"F40\"", "bottomLeft", 2, (4, 1, 39, 5)),
+        ("<pane xSplit=\"3000\" ySplit=\"1500\" topLeftCell=\"F40\"", "bottomRight", 3, (4, 1, 39, 5)),
+        ("<pane ySplit=\"1500\" topLeftCell=\"B40\"", "topLeft", 0, (4, 1, 39, 1)),
+        ("<pane ySplit=\"1500\" topLeftCell=\"B40\"", "bottomLeft", 2, (4, 1, 39, 1)),
+        ("<pane xSplit=\"3000\" topLeftCell=\"F5\"", "topLeft", 2, (4, 1, 4, 5)),
+        ("<pane xSplit=\"3000\" topLeftCell=\"F5\"", "topRight", 3, (4, 1, 4, 5)),
+        // Not split: the bottom is the only one there is.
+        ("", "", 2, (4, 1, 4, 1)),
+    ];
+    for (pane, active, range, (top, left, bottom, right)) in cases {
+        let (pane, own) = if pane.is_empty() { (String::new(), String::new()) } else { (format!("{pane} activePane=\"{active}\" state=\"split\"/>"), format!("<selection pane=\"{active}\" activeCell=\"G7\" sqref=\"G7\"/>")) };
+        let other = if active == "topLeft" { "" } else { "<selection activeCell=\"B6\" sqref=\"B6\"/>" };
+        let (o, x, _) = sheet(&format!("<sheetViews><sheetView topLeftCell=\"B5\" workbookViewId=\"0\">{pane}{other}{own}</sheetView></sheetViews><sheetData/>"));
+        let s = part(&o, "settings.xml");
+        for (k, v) in [("ActiveSplitRange", range), ("PositionTop", top), ("PositionLeft", left), ("PositionBottom", bottom), ("PositionRight", right), ("CursorPositionY", if pane.is_empty() { 5 } else { 6 })] {
+            let i = s.find(&format!("config:name=\"{k}\"")).unwrap();
+            assert!(s[i..].split_once('>').unwrap().1.starts_with(&format!("{v}<")), "{active} {k}: {}", &s[i..i + 90]);
+        }
+        has(&x, &[" topLeftCell=\"B5\""]);
+        if !pane.is_empty() {
+            has(&x, &[&pane, &own]);
+        }
+    }
+}
+
 #[test]
 fn a_validation_with_only_a_message_and_lists_with_any_text() {
     let (_, x, w) = sheet(

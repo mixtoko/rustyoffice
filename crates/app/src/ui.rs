@@ -997,7 +997,7 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
                 sender(Event::Slides(id, p));
             }
             let (mut q, conv) = crate::formats::package_to_show(path, (id, closed))?;
-            let first_line = |p: Vec<Page>| presentation::Presentation { scale: Default::default(), sections: vec![], hidden_items: vec![false; p.len()], notes: vec![Default::default(); p.len()], notes_page: Default::default(), comments: vec![], transitions: vec![Default::default(); p.len()], advances: vec![], pages: p, warnings: vec![] };
+            let first_line = |p: Vec<Page>| presentation::Presentation { scale: Default::default(), margins: Default::default(), sections: vec![], hidden_items: vec![false; p.len()], notes: vec![Default::default(); p.len()], notes_page: Default::default(), comments: vec![], transitions: vec![Default::default(); p.len()], advances: vec![], pages: p, warnings: vec![] };
             let mut p = presentation::read(&mut q, &mut f, &mut |p| sender(Event::Slides(id, first_line(p)))).map_err(e)?;
             if p.pages.is_empty() {
                 return Err("La presentación no tiene diapositivas.".into());
@@ -2594,6 +2594,7 @@ impl App {
             Action::Replace(all) => self.replace(all),
             Action::Paste | Action::PasteValues => {
                 self.values_only = a == Action::PasteValues;
+                self.shared.special = None;
                 return Some(WindowCommand::Paste);
             }
             Action::Undo | Action::Redo if matches!(self.view(), Some(View::Sheet(_))) => {
@@ -2725,6 +2726,9 @@ impl App {
                 return (true, Cursor::Cell);
             }
             Drag::Fill(de) => {
+                if let Some(v) = self.sheet_view() {
+                    v.pull(x, y);
+                }
                 let r = self.fill_target(de, x, y);
                 if let Some(v) = self.sheet_view() {
                     v.fill = r;
@@ -2978,6 +2982,7 @@ impl App {
             self.dnd = Drag::Board;
             return None;
         }
+        self.press_sheet_pane(a, x, y);
         if self.prompt.is_none() && self.draw_over_press(a, x, y) {
             return None;
         }
@@ -3049,6 +3054,7 @@ impl App {
                 if !self.confirm_cell(0, 0) {
                     return None;
                 }
+                self.press_sheet_pane(None, self.mouse.0, y);
                 if self.press_margin(x, y, times) {
                     return None;
                 }
@@ -3253,6 +3259,7 @@ impl App {
             return;
         }
         self.menu = None;
+        self.press_sheet_pane(self.area(x, y), x, y);
         self.sheet_name = None;
         if self.over_bar(y) {
             self.buttons_menu_at(x, y);
@@ -3802,6 +3809,8 @@ mod data_tools_tests;
 #[cfg(test)]
 mod page_view_tests;
 #[cfg(test)]
+mod split_tests;
+#[cfg(test)]
 mod books_tests;
 #[cfg(test)]
 mod brought_tests;
@@ -3853,6 +3862,8 @@ mod legacy_tests;
 mod language_tests;
 #[cfg(test)]
 mod regional_tests;
+#[cfg(test)]
+mod theme_colors_tests;
 
 #[cfg(test)]
 mod tests {

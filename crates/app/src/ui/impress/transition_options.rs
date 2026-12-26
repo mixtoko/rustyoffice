@@ -12,6 +12,7 @@ const ALL: u8 = 13;
 const ALONE: u8 = 14;
 const AFTER: u8 = 15;
 const CLICK: u8 = 16;
+const LOOP: u8 = 17;
 const SPOKES: [(u8, &str); 5] = [(1, "1 radio"), (2, "2 radios"), (3, "3 radios"), (4, "4 radios"), (8, "8 radios")];
 /// Longest transition, in seconds.
 const MAX: f64 = 60.;
@@ -19,6 +20,8 @@ const MAX: f64 = 60.;
 struct TransitionOptions {
     t: Transition,
     sound: Sound,
+    /// It starts again until another one comes, now and at first.
+    loops: [bool; 2],
     all: bool,
     /// Goes on by itself after some time, now and at first (in milliseconds).
     alone: bool,
@@ -42,13 +45,14 @@ impl App {
         let i = v.current;
         let mut t = v.transition(i);
         let sound = v.editor.as_mut().and_then(|e| e.transition_sound(i)).map(|s| s.1);
+        let loops = v.editor.as_mut().is_some_and(|e| e.transition_sound_loops(i));
         if t.kind == Kind::Nothing {
             t.ms = 700;
         }
         let length = animation_pane::seconds(t.ms);
         let after = v.editor.as_mut().and_then(|e| e.advance(i));
         let click = v.editor.as_mut().map_or(true, |e| e.by_click(i));
-        self.open_dialog(Box::new(TransitionOptions { t, sound: Sound::of(sound), all: false, alone: after.is_some(), after, click: [click; 2] }), vec![(LENGTH, length), (AFTER, animation_pane::seconds(after.unwrap_or(5000)))], KIND);
+        self.open_dialog(Box::new(TransitionOptions { t, sound: Sound::of(sound), loops: [loops; 2], all: false, alone: after.is_some(), after, click: [click; 2] }), vec![(LENGTH, length), (AFTER, animation_pane::seconds(after.unwrap_or(5000)))], KIND);
     }
 }
 impl Content for TransitionOptions {
@@ -84,6 +88,9 @@ impl Content for TransitionOptions {
             v.push(vec![Control::Label("Duración (s)".into()), Control::TextField { id: LENGTH, width: 70. }]);
         }
         v.push(self.sound.row());
+        if self.sound.is_some() {
+            v.push(vec![Control::Checkbox { id: LOOP, text: "Repetirlo hasta el siguiente sonido".into(), on: self.loops[0] }]);
+        }
         v.push(vec![Control::Checkbox { id: CLICK, text: "Pasar al hacer clic".into(), on: self.click[0] }]);
         let mut alone = vec![Control::Checkbox { id: ALONE, text: "Pasar sola a los segundos:".into(), on: self.alone }];
         if self.alone {
@@ -117,6 +124,7 @@ impl Content for TransitionOptions {
             },
             Act::Button(ALL) => self.all = true,
             Act::Toggle(ALL) => self.all = !self.all,
+            Act::Toggle(LOOP) => self.loops[0] = !self.loops[0],
             Act::Toggle(CLICK) => self.click[0] = !self.click[0],
             Act::Toggle(ALONE) => self.alone = !self.alone,
             a => self.sound.touch(app, a),
@@ -132,7 +140,7 @@ impl Content for TransitionOptions {
         }
         let after = if self.alone { Some(number(d.text(AFTER)).filter(|x| (0.0..=STAY).contains(x)).map(|x| (x * 1000.).round() as u32).ok_or("el tiempo tiene que ser un número de segundos")?) } else { None };
         let timed = after != self.after;
-        let (sound, all, click) = (self.sound.change(), self.all, self.click);
+        let (sound, all, click, loops) = (self.sound.change(), self.all, self.click, self.loops);
         app.with_slides(|v, _| {
             let i = v.current;
             let now = v.transition(i);
@@ -143,8 +151,12 @@ impl Content for TransitionOptions {
                 if changed {
                     e.set_transition(i, t)?;
                 }
+                let new = sound.is_some();
                 if let Some(s) = sound {
                     e.set_transition_sound(&[i], s)?;
+                }
+                if new || loops[0] != loops[1] {
+                    e.set_transition_sound_loops(&[i], loops[0])?;
                 }
                 if timed || all {
                     e.set_advance(&if all { (0..e.num()).collect() } else { vec![i] }, after)?;

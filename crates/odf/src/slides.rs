@@ -45,6 +45,7 @@ pub mod to_sheet;
 pub mod to_writer;
 mod new_shapes;
 mod object_styles;
+pub(crate) use new_shapes::NewShapes;
 mod notes_master;
 mod media;
 mod dates;

@@ -304,7 +304,7 @@ fn step(d: &mut Dice, l: &mut Workbook, e: &mut Editor) -> String {
             if d.roll(3) == 0 {
                 ("remove subtotals".into(), e.remove_subtotals(l, i, x).map(drop))
             } else {
-                (format!("subtotals of {}", x.a1()), e.subtotals(l, i, &Subtotals { range: x, by: x.c0 + 1, function: 9, columns: vec![x.c1], sort: true, breaks: false }).map(drop))
+                (format!("subtotals of {}", x.a1()), e.subtotals(l, i, &Subtotals { range: x, by: x.c0 + 1, function: 9, columns: vec![x.c1], sort: true, breaks: false, more: vec![] }).map(drop))
             }
         }
         52 => (format!("group rows from {}", f + 1), e.group(l, i, true, f, f + n as u32, d.roll(4) > 0)),

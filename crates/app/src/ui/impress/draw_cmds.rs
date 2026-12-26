@@ -146,7 +146,7 @@ impl App {
                     None => v.extra.rulers = !v.extra.rulers,
                 }
             }
-            DrawCmd::ImageDialog => self.open_image_dialog(),
+            DrawCmd::ImageDialog => self.open_image_dialog(false),
             DrawCmd::NamesDialog => self.open_names_dialog(),
             DrawCmd::Reverse => {
                 self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.reverse_order(v.current, &ids));

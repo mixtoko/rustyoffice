@@ -51,6 +51,10 @@ impl Sound {
     pub fn of(name: Option<String>) -> Sound {
         name.map_or(Sound::None, |n| Sound::Kept(if n.is_empty() { "WAV".into() } else { n }))
     }
+    /// Whether there is one now.
+    pub fn is_some(&self) -> bool {
+        matches!(self, Sound::Kept(_) | Sound::New(..))
+    }
     /// The row with its name and buttons.
     pub fn row(&self) -> Vec<Control> {
         let name = match self {
@@ -165,6 +169,9 @@ impl EffectOptions {
     }
 }
 impl Content for EffectOptions {
+    fn follows_theme(&self) -> bool {
+        false
+    }
     fn title(&self) -> String {
         "Opciones del efecto".into()
     }

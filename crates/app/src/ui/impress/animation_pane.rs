@@ -191,6 +191,9 @@ impl AnimationPane {
 }
 
 impl Content for AnimationPane {
+    fn follows_theme(&self) -> bool {
+        false
+    }
     fn title(&self) -> String {
         "Panel de animación".into()
     }

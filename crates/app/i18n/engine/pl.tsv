@@ -1330,6 +1330,16 @@ quien no conozca las imágenes vinculadas a celdas verá algunas como estaban an
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	brakuje danych z pliku CSV, które nie mieszczą się w arkuszu: plik pozostaje bez zmian
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Są dane pobrane z innych plików w sposób, którego nie da się tu zaktualizować: pozostają ich wartości.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	Skoroszyt ma już tysiąc źródeł danych: przestań aktualizować niektóre lub pobierz dane bez zapisywania ich pochodzenia
+Diseño personalizado	Układ niestandardowy
+ese patrón ya tiene demasiados diseños	ten wzorzec ma już za dużo układów
+eso va en los diseños, no en el patrón	to należy do układów, nie do wzorca
+no existe ese marcador	taki symbol zastępczy nie istnieje
+ya lo tiene	już to ma
+ya tiene demasiados marcadores	ma już za dużo symboli zastępczych
+Cada grupo tiene que ser de una columna distinta	Każda grupa musi dotyczyć innej kolumny
+Para contar, elige una columna que no agrupe a otro nivel	Aby liczyć, wybierz kolumnę, która nie grupuje innego poziomu
+Son demasiados grupos, unos dentro de otros	Za dużo grup zagnieżdżonych
+los diseños propios que no usa ninguna diapositiva no se guardan en ODP	własne układy, których nie używa żaden slajd, nie są zapisywane w ODP
 Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Inna kolumna ma specjalny filtr (według ikony…), którego nie można tu zastosować
 Esa hoja ya no existe	Ten arkusz już nie istnieje
 Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Filtry takie jak „ten miesiąc” lub „powyżej średniej” są zapisywane w ODS z obecnymi datami lub średnią.
@@ -1358,3 +1368,5 @@ ese nombre no vale para un estilo	ta nazwa nie nadaje się dla stylu
 los estilos de objeto solo los ve RustyOffice: en otros programas las formas conservan su aspecto, pero no el estilo	style obiektów widzi tylko RustyOffice: w innych programach kształty zachowują wygląd, ale nie styl
 no caben más estilos	nie ma miejsca na więcej stylów
 un estilo no puede llevar una imagen de relleno	styl nie może mieć obrazu jako wypełnienia
+los sonidos de las acciones al hacer clic no se guardan en ODP	dźwięki akcji kliknięcia nie są zapisywane w ODP
+los márgenes no dejan sitio en la página	marginesy nie zostawiają miejsca na stronie

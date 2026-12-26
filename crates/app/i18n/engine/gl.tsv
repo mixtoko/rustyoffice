@@ -1330,6 +1330,16 @@ quien no conozca las imágenes vinculadas a celdas verá algunas como estaban an
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	faltan datos do CSV que non caben nunha folla: o ficheiro segue como estaba
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Hai datos traídos doutros ficheiros dun modo que aquí non se sabe actualizar: quedan os seus valores.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	O libro xa ten mil orixes de datos: deixa de actualizar algunha, ou trae os datos sen gardar de onde veñen
+Diseño personalizado	Disposición personalizada
+ese patrón ya tiene demasiados diseños	esa principal xa ten demasiadas disposicións
+eso va en los diseños, no en el patrón	iso vai nas disposicións, non na principal
+no existe ese marcador	non existe ese marcador
+ya lo tiene	xa o ten
+ya tiene demasiados marcadores	xa ten demasiados marcadores
+Cada grupo tiene que ser de una columna distinta	Cada grupo ten que ser dunha columna distinta
+Para contar, elige una columna que no agrupe a otro nivel	Para contar, escolle unha columna que non agrupe outro nivel
+Son demasiados grupos, unos dentro de otros	Son demasiados grupos, uns dentro doutros
+los diseños propios que no usa ninguna diapositiva no se guardan en ODP	as disposicións propias que non usa ningunha diapositiva non se gardan en ODP
 Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Hai outra columna cun filtro especial (por icona…) que aquí non se sabe aplicar
 Esa hoja ya no existe	Esa folla xa non existe
 Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Os filtros como «este mes» ou «por riba da media» gárdanse en ODS coas datas ou a media de agora.
@@ -1358,3 +1368,5 @@ ese nombre no vale para un estilo	ese nome non vale para un estilo
 los estilos de objeto solo los ve RustyOffice: en otros programas las formas conservan su aspecto, pero no el estilo	os estilos de obxecto só os ve RustyOffice: noutros programas as formas conservan o seu aspecto, pero non o estilo
 no caben más estilos	non caben máis estilos
 un estilo no puede llevar una imagen de relleno	un estilo non pode levar unha imaxe de recheo
+los sonidos de las acciones al hacer clic no se guardan en ODP	os sons das accións ao facer clic non se gardan en ODP
+los márgenes no dejan sitio en la página	as marxes non deixan sitio na páxina

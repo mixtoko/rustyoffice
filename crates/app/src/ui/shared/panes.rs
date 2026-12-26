@@ -121,6 +121,9 @@ impl App {
     }
     /// F6 goes from one pane to the other, before or after going round the bars.
     pub(in crate::ui) fn key_to_pane(&mut self, back: bool) -> bool {
+        if self.access.pane.is_none() && !self.is_editing() && self.sheet_view().is_some_and(|v| v.next_pane(back)) {
+            return true;
+        }
         let below = matches!(self.view(), Some(View::Word(v)) if v.is_below());
         if self.shared.panes.now.is_none() || self.access.pane.is_some() || below != back {
             return false;
@@ -130,6 +133,9 @@ impl App {
     }
     /// Once round the bars, the document begins again by its first pane, or by its last.
     pub(in crate::ui) fn first_pane(&mut self, back: bool) {
+        if let Some(v) = self.sheet_view() {
+            return v.end_pane(back);
+        }
         if matches!(self.view(), Some(View::Word(v)) if v.is_split() && v.is_below() != back) {
             self.swap_pane(true);
         }

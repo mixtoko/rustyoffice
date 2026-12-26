@@ -583,7 +583,8 @@ impl Editor {
             }
             if now.is_none_or(|n| n.1 != c) {
                 ln.children.retain(|h| !matches!(h, Child::E(x) if FILLS.contains(&x.local())));
-                let x = e.tree.from_text(&format!("<{a}:solidFill><{a}:srgbClr val=\"{c:06X}\"/></{a}:solidFill>"));
+                let c = e.named(c, &format!("{a}:"));
+                let x = e.tree.from_text(&format!("<{a}:solidFill>{c}</{a}:solidFill>"));
                 ln.children.insert(0, Child::E(x));
             }
             if let Some(dash) = dash {
@@ -654,7 +655,7 @@ impl Editor {
                 s.remove(k);
             }
             let x = match color {
-                Some(c) => format!("<{a}:solidFill><{a}:srgbClr val=\"{c:06X}\"/></{a}:solidFill>"),
+                Some(c) => format!("<{a}:solidFill>{}</{a}:solidFill>", e.named(c, &format!("{a}:"))),
                 None => format!("<{a}:noFill/>"),
             };
             let x = e.tree.from_text(&x);
@@ -761,10 +762,10 @@ impl Editor {
         };
         let fill = match (f.kind, f.fill) {
             (ShapeKind::Line, _) | (_, None) => "<a:noFill/>".to_string(),
-            (_, Some(c)) => format!("<a:solidFill><a:srgbClr val=\"{c:06X}\"/></a:solidFill>"),
+            (_, Some(c)) => format!("<a:solidFill>{}</a:solidFill>", self.named(c, "a:")),
         };
         let ln = match f.shape_outline {
-            Some((g, c)) => format!("<a:ln w=\"{}\"><a:solidFill><a:srgbClr val=\"{c:06X}\"/></a:solidFill></a:ln>", emu(g.clamp(0.25, 20.))),
+            Some((g, c)) => format!("<a:ln w=\"{}\"><a:solidFill>{}</a:solidFill></a:ln>", emu(g.clamp(0.25, 20.)), self.named(c, "a:")),
             None => "<a:ln><a:noFill/></a:ln>".into(),
         };
         let paragraphs: String = if f.kind == ShapeKind::Line {
@@ -784,13 +785,18 @@ impl Editor {
         let xml = format!(
             "<w:drawing xmlns:wp=\"{WP}\" xmlns:a=\"{A}\" xmlns:wps=\"{WPS}\"><wp:anchor distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\" simplePos=\"0\" relativeHeight=\"{}\" behindDoc=\"{behind}\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"{rel_x}\"><wp:posOffset>{pos_x}</wp:posOffset></wp:positionH><wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>{pos_y}</wp:posOffset></wp:positionV><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{fitting}<wp:docPr id=\"{n}\" name=\"{name} {n}\"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri=\"{WPS}\"><wps:wsp>{}<wps:spPr><a:xfrm{flip}><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"{geo}\"><a:avLst/></a:prstGeom>{fill}{ln}</wps:spPr>{paragraphs}{body}</wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing>",
             251_658_240 + n,
-            if f.kind == ShapeKind::Line { "<wps:cNvCnPr/>" } else { "<wps:cNvSpPr/>" },
+            match f.kind {
+                ShapeKind::Line => "<wps:cNvCnPr/>",
+                ShapeKind::TextBox => "<wps:cNvSpPr txBox=\"1\"/>",
+                _ => "<wps:cNvSpPr/>",
+            },
             cx = emu(w),
             cy = emu(h),
             rel_x = if f.x.is_some() { self.placed_from(sel.1.p) } else { "column" },
             pos_x = emu(f.x.unwrap_or(0.).clamp(-2000., 4000.)),
             pos_y = emu(f.y.clamp(-4000., 4000.)),
         );
+        let xml = self.as_usual(xml);
         self.insert_drawing(sel, &xml)
     }
     /// Room for something put in the line, in points: that of the text of the first section.

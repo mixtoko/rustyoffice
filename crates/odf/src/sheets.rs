@@ -232,8 +232,14 @@ pub(crate) fn short(v: f64) -> String {
 }
 
 /// `#RRGGBB` (or `RRGGBB`) to upper-case `RRGGBB`.
+/// The attributes of a colour of a workbook: by its name if it is one of the theme.
+pub(crate) fn color_said(s: &str) -> Option<String> {
+    let c = crate::theme_color::parse(s).filter(|c| *c >> 24 > 0);
+    c.map(ooxml::theme::picked::sml_text).filter(|x| !x.is_empty()).or_else(|| color_hex(s).map(|c| format!(" rgb=\"FF{c}\"")))
+}
 pub(crate) fn color_hex(s: &str) -> Option<String> {
     let s = s.trim().trim_start_matches('#');
+    let s = s.split_once('@').map_or(s, |s| s.0);
     (s.len() == 6 && s.bytes().all(|b| b.is_ascii_hexdigit())).then(|| s.to_ascii_uppercase())
 }
 
