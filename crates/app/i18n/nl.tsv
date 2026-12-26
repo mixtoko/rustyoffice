@@ -2041,7 +2041,7 @@ Hojas siguientes	Volgende werkbladen
 Nombre de la hoja	Naam van werkblad
 Fórmula {}	Formule {}
 Hoja {} de {}	Werkblad {} van {}
-Selección {}{}:{}{}	Selectie {}{}:{}{}
+Selección {}	Selectie {}
 {} y {} más	{} en nog {}
 Letra más pequeña	Tekengrootte verkleinen
 Francés (Francia)	Frans (Frankrijk)
@@ -4861,8 +4861,6 @@ Escala a lo ancho (%)	Schaal breedte (%)
 Tamaño original	Oorspronkelijke grootte
 Formato de los nuevos	Indeling van nieuwe
 Copia de seguridad (.bak) al guardar	Reservekopie (.bak) bij opslaan
-Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
-OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
 El título del documento en la ventana	Documenttitel in het venster
 Notas del orador como notas del PDF	Sprekersnotities als pdf-notities
 Ocultar el menú del visor	Menubalk van de viewer verbergen
@@ -5743,3 +5741,15 @@ Modificar patrón	Model bewerken
 cinta::Fondo	Achtergrond
 Duplicar diapositiva	Dia dupliceren
 Opciones de la línea de cota…	Opties van de maatlijn…
+Elegir una carpeta…	Een map kiezen…
+Esa carpeta no se puede usar: tiene un nombre que no se puede guardar	Die map kan niet worden gebruikt: de naam kan niet worden opgeslagen
+Hojas de un libro nuevo	Bladen in een nieuwe werkmap
+La última que se usó	De laatst gebruikte
+Tamaño de la interfaz	Grootte van de interface
+Carpeta de documentos	Documentenmap
+Nombres de función en inglés	Functienamen in het Engels
+Referencias L1C1: filas y columnas con números (R1C1)	R1K1-verwijzingen: rijen en kolommen met nummers (R1C1)
+PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en LibreOffice.	PowerPoint kent geen bovenstreping en laat die niet zien. In ODP toont LibreOffice die ook.
+Raya (veces el grosor)	Streep (maal de dikte)
+Hueco	Tussenruimte
+Propio	Eigen

@@ -17,6 +17,7 @@ mod controls_move;
 mod embedded_edit;
 pub mod signature_line;
 pub mod catalog;
+pub mod r1c1;
 mod help;
 pub mod wizard;
 pub mod autoinput;

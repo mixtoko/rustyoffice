@@ -108,6 +108,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **Preferences: a size for the interface**, from 75 to 250 %, besides that of the system; the folder where files are opened and saved; and Office or OpenDocument chosen apart for
+  new texts, workbooks and presentations.
+- **RustyCalc: function names in English and `R1C1` references**, each one if it is chosen in Preferences: they are shown and typed so, and files are the same. New workbooks can
+  have several sheets.
+- **RustyImpress and RustyDraw: lines with a dash and a gap of their own**, in times the width of the line. Those that files bring are drawn as they are, not as the nearest usual one.
+- **RustyImpress and RustyDraw: letters with outline, shadow, overline and transparency**, in the Character dialog. Transparent letters let through what is really behind them; they
+  were mixed with the background of the slide.
 - **RustyWriter: numbers are recognized as they are typed in a table**, if it is asked for in that table (Table > Recognize Numbers as You Type): on leaving the cell they go to
   the right and keep their value and format («3» is «3.00 €» in a cell that had euros). They go to ODT as numbers of the table. Dates are not recognized.
 - **RustyWriter: emphasis marks**, a dot, a comma or a circle over each letter or a dot under it: they are drawn, go to PDF, HTML and EPUB, and are chosen in the character

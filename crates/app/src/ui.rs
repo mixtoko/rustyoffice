@@ -1781,6 +1781,7 @@ impl App {
     }
 
     fn formula(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
+        use ::spreadsheet::r1c1;
         let y = TAB_HEIGHT + BAR_HEIGHT + self.format_height();
         o.push(Command::Rect { x: 0., y, w: aw, h: FORMULA_HEIGHT, color: t.field });
         let Some(View::Sheet(v)) = self.view() else { return };
@@ -1788,15 +1789,11 @@ impl App {
         let one = r.f0 == r.f1 && r.c0 == r.c1 || h.merged_at(f, c) == Some(r);
         let (f, c) = h.merged_at(f, c).map_or((f, c), |m| (m.f0, m.c0));
         let name = if one {
-            format!("{}{}", ::spreadsheet::letters(c), f + 1)
+            r1c1::name(::spreadsheet::Range::single(f, c))
         } else if r.f1 - r.f0 == ::spreadsheet::MAX_ROWS - 1 && r.c1 - r.c0 == ::spreadsheet::MAX_COLS - 1 {
             crate::lang::tr("Toda la hoja").into()
-        } else if r.f1 - r.f0 == ::spreadsheet::MAX_ROWS - 1 {
-            format!("{}:{}", ::spreadsheet::letters(r.c0), ::spreadsheet::letters(r.c1))
-        } else if r.c1 - r.c0 == ::spreadsheet::MAX_COLS - 1 {
-            format!("{}:{}", r.f0 + 1, r.f1 + 1)
         } else {
-            format!("{}{}:{}{}", ::spreadsheet::letters(r.c0), r.f0 + 1, ::spreadsheet::letters(r.c1), r.f1 + 1)
+            r1c1::name(r)
         };
         let (s, elsewhere) = arrays::shown(&v.workbook, &h, f, c);
         self.paint_box(o, &name, y, t);

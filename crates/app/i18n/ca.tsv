@@ -2101,7 +2101,7 @@ Hojas siguientes	Fulls següents
 Nombre de la hoja	Nom del full
 Fórmula {}	Fórmula {}
 Hoja {} de {}	Full {} de {}
-Selección {}{}:{}{}	Selecció {}{}:{}{}
+Selección {}	Selecció {}
 {} y {} más	{} i {} més
 Letra más pequeña	Redueix la mida de la lletra
 # Languages and Dictionaries
@@ -4925,8 +4925,6 @@ Escala a lo ancho (%)	Escala d’amplada (%)
 Tamaño original	Mida original
 Formato de los nuevos	Format dels nous
 Copia de seguridad (.bak) al guardar	Còpia de seguretat (.bak) en desar
-Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
-OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
 El título del documento en la ventana	El títol del document a la finestra
 Notas del orador como notas del PDF	Notes de l’orador com a notes del PDF
 Ocultar el menú del visor	Amaga el menú del visor
@@ -5807,3 +5805,15 @@ Modificar patrón	Modifica el patró
 cinta::Fondo	Fons
 Duplicar diapositiva	Duplica la diapositiva
 Opciones de la línea de cota…	Opcions de la línia de cota…
+Elegir una carpeta…	Trieu una carpeta…
+Esa carpeta no se puede usar: tiene un nombre que no se puede guardar	Aquesta carpeta no es pot fer servir: té un nom que no es pot desar
+Hojas de un libro nuevo	Fulls d'un llibre nou
+La última que se usó	L'última que es va fer servir
+Tamaño de la interfaz	Mida de la interfície
+Carpeta de documentos	Carpeta de documents
+Nombres de función en inglés	Noms de funció en anglès
+Referencias L1C1: filas y columnas con números (R1C1)	Referències L1C1: files i columnes amb números (R1C1)
+PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en LibreOffice.	El PowerPoint no té sobreratllat i no el mostrarà. En ODP també es veu al LibreOffice.
+Raya (veces el grosor)	Ratlla (vegades el gruix)
+Hueco	Buit
+Propio	Propi

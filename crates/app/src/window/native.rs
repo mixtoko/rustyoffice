@@ -98,7 +98,7 @@ impl<P: Screen> Frame<P> {
                     Ime::Disabled => self.app.compose(String::new(), None),
                 }
                 if let Some((w, _)) = &self.window {
-                    let [x, y, an, al] = self.app.caret_area();
+                    let [x, y, an, al] = self.app.caret_area().map(|v| v * crate::settings::ui_scale());
                     w.set_ime_cursor_area(winit::dpi::LogicalPosition::new(x, y), winit::dpi::LogicalSize::new(an, al));
                 }
                 self.redraw();
