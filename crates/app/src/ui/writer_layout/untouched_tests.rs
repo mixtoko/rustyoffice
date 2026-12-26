@@ -449,3 +449,16 @@ fn a_hanging_indent_stays_in_the_margins() {
     accept(&mut b);
     assert!(xml(&mut b).contains("w:left=\"360\"") && !xml(&mut b).contains("w:hanging=\"3"), "{}", xml(&mut b));
 }
+
+/// The button of the rows of the titles puts them and takes them away.
+#[test]
+fn the_rows_of_the_titles_from_the_ribbon() {
+    use crate::ui::ribbon::parts::{part, Part};
+    let mut b = opened(&TABLE.replace("<w:tblHeader/>", ""));
+    let p = vw(&mut b).pages[0].texts.iter().find(|t| &*t.shape.text == "a").unwrap().source.p;
+    vw(&mut b).cursor_at(document::edit::TextPos { p, i: 0 });
+    for on in [true, false] {
+        b.app.make(part(Part::HeaderRows));
+        assert_eq!(xml(&mut b).contains("tblHeader"), on);
+    }
+}

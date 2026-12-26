@@ -3216,7 +3216,6 @@ Guiones	Streepjes
 Leyenda completa	Volledig bijschrift
 Modificar la fuente	Bron bewerken
 Niveles de título	Kopniveaus
-No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar	Er zijn geen koppen, bijschriften, noten of genummerde alinea's om naar te verwijzen
 Notas al final	Eindnoten
 Notas al pie	Voetnoten
 Numeración de las notas…	Nootnummering…
@@ -6251,3 +6250,8 @@ Una capa oculta no se imprime ni sale en el PDF	Een verborgen laag wordt niet af
 Principio de página	Bovenaan de pagina
 Final de página	Onderaan de pagina
 Posición actual	Huidige positie
+Repetir filas de título	Veldnamenrijen herhalen
+Cambiar --> , ==> , <-- y <== por flechas	--> , ==> , <-- en <== vervangen door pijlen
+Ajustar los espacios al cortar, pegar o arrastrar palabras	Spaties aanpassen bij knippen, plakken of slepen van woorden
+No hay títulos, leyendas, notas, párrafos numerados ni marcadores a los que apuntar	Er zijn geen koppen, bijschriften, noten, genummerde alinea’s of bladwijzers om naar te verwijzen
+Recortar en %…	Bijsnijden in %…

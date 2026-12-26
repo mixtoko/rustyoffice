@@ -158,7 +158,7 @@ const LETTERS_BELOW: &[Mini] = &[
     button(ic::SUPER, letter(Le::Position(1))),
     Mini::Gap,
     button(ic::LETTER, Action::MenuColor(false)),
-    button(ic::BUCKET, Action::MenuColor(true)),
+    Mini::Named(ic::MARKER, "Color de resaltado del texto", Action::MenuColor(true)),
 ];
 const EDITING: Set = Set {
     name: "cinta::Edición",
@@ -641,7 +641,7 @@ const TABLE_LAYOUT: &[Set] = &[
     ),
     set("Combinar", ic::MERGE, 6, &[Small(ic::MERGE, "", wl(Am::Merge)), Small(ic::DIVIDE, "", wl(Am::Divide)), Small(ic::SPLIT_TABLE, "", wl(Am::SplitTable)), Small(ic::JOIN_TABLES, "", wl(Am::JoinTables))]),
     set("Tamaño", ic::CELLS_SIZE, 4, &[Big(ic::CELLS_SIZE, "Ancho y alto", wl(Am::TableSize)), Small(ic::FIT_COLUMNS, "Ancho óptimo", wt(Wt::FitColumns)), Small(ic::SPREAD, "", wl(Am::Distribute(true))), Small(ic::SPREAD_ROWS, "", wl(Am::Distribute(false)))]),
-    set("Datos", ic::SORT, 3, &[Small(ic::SORT, "", wl(Am::Sort)), Small(ic::TO_TEXT, "Convertir en texto", wl(Am::TableToText)), Small(ic::FX, "", wl(Am::TableFormula)), Small(ic::UPDATE, "", wl(Am::UpdateFormulas)), Small(ic::NUMBER, "", wl(Am::TableNumbers))]),
+    set("Datos", ic::SORT, 3, &[Small(ic::SORT, "", wl(Am::Sort)), Small(ic::TO_TEXT, "Convertir en texto", wl(Am::TableToText)), Small(ic::FX, "", wl(Am::TableFormula)), Small(ic::UPDATE, "", wl(Am::UpdateFormulas)), Small(ic::NUMBER, "", wl(Am::TableNumbers)), Small(ic::HEADERS, "Repetir filas de título", part(Part::HeaderRows))]),
 ];
 const PLACED_WRITER: Set = set(
     "Organizar",
@@ -660,7 +660,7 @@ const PICTURE_WRITER: &[Set] = &[
     set("Ajustar", ic::EFFECTS, 6, &[Big(ic::PICTURE_SETUP, "Formato de imagen", PICTURE_FORM), FILTERS, RECOLORS, Small(ic::REPLACE_PICTURE, "Reemplazar imagen…", wt(Wt::ReplacePicture)), Small(ic::SAVE_PICTURE, "Guardar imagen…", wt(Wt::SavePicture))]),
     SAID_WRITER,
     PLACED_WRITER,
-    set("Tamaño", ic::CROP, 5, &[Big(ic::CROP, "Recortar", wl(Am::Crop)), Small(ic::SIZE, "Tamaño…", wl(Am::Size)), Small(ic::FRAME, "Borde…", wl(Am::Border)), MAP]),
+    set("Tamaño", ic::CROP, 5, &[Big(ic::CROP, "Recortar", wl(Am::Crop)), Small(ic::CROP, "Recortar en %…", wl(Am::CropNumbers)), Small(ic::SIZE, "Tamaño…", wl(Am::Size)), Small(ic::FRAME, "Borde…", wl(Am::Border)), MAP]),
     EVERYTHING,
 ];
 const SHAPE_WRITER: &[Set] = &[

@@ -5,6 +5,7 @@ mod numbered;
 mod help;
 mod guide;
 mod bar;
+mod crop;
 mod note;
 mod paste_look;
 mod menus;

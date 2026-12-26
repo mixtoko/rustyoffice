@@ -3277,7 +3277,6 @@ Guiones	Striche
 Leyenda completa	Ganze Beschriftung
 Modificar la fuente	Quelle bearbeiten
 Niveles de título	Überschriftenebenen
-No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar	Es gibt keine Überschriften, Beschriftungen, Notizen oder nummerierten Absätze zum Verweisen
 Notas al final	Endnoten
 Notas al pie	Fußnoten
 Numeración de las notas…	Nummerierung der Fuß- und Endnoten…
@@ -6315,3 +6314,8 @@ Una capa oculta no se imprime ni sale en el PDF	Eine ausgeblendete Ebene wird we
 Principio de página	Seitenanfang
 Final de página	Seitenende
 Posición actual	Aktuelle Position
+Repetir filas de título	Überschriften wiederholen
+Cambiar --> , ==> , <-- y <== por flechas	--> , ==> , <-- und <== in Pfeile umwandeln
+Ajustar los espacios al cortar, pegar o arrastrar palabras	Leerzeichen beim Ausschneiden, Einfügen oder Ziehen von Wörtern anpassen
+No hay títulos, leyendas, notas, párrafos numerados ni marcadores a los que apuntar	Es gibt keine Überschriften, Beschriftungen, Fußnoten, nummerierten Absätze oder Textmarken, auf die verwiesen werden kann
+Recortar en %…	Zuschneiden in %…

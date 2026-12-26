@@ -3277,7 +3277,6 @@ Guiones	Trattini
 Leyenda completa	Didascalia completa
 Modificar la fuente	Modifica la fonte
 Niveles de título	Livelli dei titoli
-No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar	Non ci sono titoli, didascalie, note o paragrafi numerati a cui fare riferimento
 Notas al final	Note di chiusura
 Notas al pie	Note a piè di pagina
 Numeración de las notas…	Numerazione delle note…
@@ -6315,3 +6314,8 @@ Una capa oculta no se imprime ni sale en el PDF	Un livello nascosto non viene st
 Principio de página	Inizio pagina
 Final de página	Fondo pagina
 Posición actual	Posizione corrente
+Repetir filas de título	Ripeti righe di intestazione
+Cambiar --> , ==> , <-- y <== por flechas	Cambia --> , ==> , <-- e <== in frecce
+Ajustar los espacios al cortar, pegar o arrastrar palabras	Regola gli spazi quando si tagliano, incollano o trascinano parole
+No hay títulos, leyendas, notas, párrafos numerados ni marcadores a los que apuntar	Non ci sono titoli, didascalie, note, paragrafi numerati o segnalibri a cui rimandare
+Recortar en %…	Ritaglia in %…

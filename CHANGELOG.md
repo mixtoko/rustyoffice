@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- RustyWriter: "-->", "==>", "<--" and "<==" become arrows as they are typed. Undo gives them back, and it can be turned off in AutoCorrect.
+- RustyWriter: the spaces are put right around a word that is cut, pasted or dragged, with its option in AutoCorrect.
+- **RustyWriter: a picture is cropped with the mouse**, as in RustyImpress: its handles hide the sides and dragging inside moves the picture behind its frame. Crop by % asks for the numbers.
+- RustyWriter: a cross-reference can point at a bookmark, by its text or its page.
+- RustyWriter: Text Highlight Color, in Home, has its name and its sign, and Repeat Header Rows is in the layout tab of the tables.
 - **RustyImpress and RustyDraw: the columns and the rows of a table are resized by dragging their line**, and the others move without changing, as in PowerPoint. A double click fits a column to its text.
   The width and the height are also in the properties, in the ribbon and in a dialog, with numbers.
 - **A workbook named .xls that is a web page inside**, as many programs and banks give theirs, opens in RustyCalc with its numbers, colors, borders and widths; it is saved as another kind of file.
@@ -79,6 +84,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in a table, Formula proposes to add up what is on its left when there is nothing above, as Word does.
 
 ### Fixed
+- RustyWriter: a text box drawn higher than its text keeps its height when the DOCX is opened in LibreOffice, which shrank it.
+- RustyWriter: More Borders, in the list of the borders, opens the dialog in its page.
 - **RustyImpress and RustyDraw: the texts of an SVG come in with its shapes**, as text boxes that can be written in, with their font, size, colors, bold, italics, alignment and turn. They were left out. An SVG larger than the page is shrunk with its lines and its letters.
 - SVG pictures: a text of several lines, or with words of another color or font, is drawn as it is and not as a single line.
 - Screen readers are told of the strip that offers the ribbon the first time, and of the one of the donations. The buttons that only show a sign, a color or a picture have a name: special characters, pieces of an equation, the colors of the dialogs, the areas of a pivot table and the crosses of the panels.

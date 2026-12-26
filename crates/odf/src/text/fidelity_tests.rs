@@ -439,7 +439,10 @@ fn a_frame_says_whether_it_grows() {
         let b = odt("", "", &format!(r#"<text:p><draw:frame text:anchor-type="as-char" svg:width="5cm"{on}><draw:text-box{inside}><text:p>uno</text:p></draw:text-box></draw:frame></text:p>"#), "");
         let d = to_docx(&b).unwrap().bytes;
         let back = part(&from_docx(&d).unwrap().bytes, "content.xml");
-        (part(&d, "word/document.xml").contains("<a:spAutoFit/>"), back.contains("fo:min-height="), back.contains("svg:height="))
+        let x = part(&d, "word/document.xml");
+        // The mark that it does is not an empty extension, which Word would not take.
+        assert_eq!(x.contains("<ro:grows "), x.contains("<a:spAutoFit/>"));
+        (x.contains("<a:spAutoFit/>"), back.contains("fo:min-height="), back.contains("svg:height="))
     };
     assert_eq!(frame("", r#" fo:min-height="2cm""#), (true, true, false));
     assert_eq!(frame(r#" svg:height="2cm""#, ""), (false, false, true));

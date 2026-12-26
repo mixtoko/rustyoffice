@@ -13,6 +13,7 @@ mod objects;
 pub(crate) use objects::angle_to;
 mod page;
 mod cover_ui;
+mod crop_ui;
 pub(super) mod paragraph_extra;
 mod tables;
 mod typography_ui;
@@ -126,7 +127,10 @@ pub(super) enum Am {
     Wrap(u8),
     Rotate(bool),
     Size,
+    /// Cropping a picture with the mouse.
     Crop,
+    /// The same, saying how much.
+    CropNumbers,
     Border,
     Fill,
     /// Shadow, glow and the rest of a shape.
@@ -272,6 +276,7 @@ pub(super) struct WriterLayout {
     /// Whether an object can be turned: its tab, the version of the document, the object and the answer.
     turns: Option<((u64, u64, u32), bool)>,
     drag_obj: Option<objects::ObjectDrag>,
+    crop: Option<crop_ui::Cropping>,
     /// The one that was pressed.
     pressed: Option<u32>,
     pen: Option<objects::Pen>,
@@ -499,6 +504,7 @@ impl App {
             Key::Delete | Key::Backspace if self.object_selected() => self.object_cmd(Am::DeleteObject),
             Key::Left | Key::Right | Key::Up | Key::Down if !m.ctrl && self.nudge_chosen(k, m) => {}
             Key::Left | Key::Right | Key::Up | Key::Down if !m.ctrl && self.nudge_table(k, m) => {}
+            Key::Esc | Key::Enter if self.leave_crop() => {}
             Key::Esc if self.leave_table() => {}
             // In a cell, as from its text: to the next cell.
             Key::Tab if !m.ctrl && !m.alt && self.leave_for_cell() => return None,

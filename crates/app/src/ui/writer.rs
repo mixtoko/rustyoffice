@@ -258,7 +258,7 @@ impl App {
                 let labels = self.text_view().map(|v| v.page_labels()).unwrap_or_default();
                 self.edit_word(|e, s| {
                     e.lend_page_labels(labels);
-                    e.insert_reference(s, &n, page_idx)
+                    e.insert_reference(s, &n, page_idx, true)
                 });
             }
             Extra::Accept => self.accept_writer_dialog(),

@@ -3277,7 +3277,6 @@ Guiones	Tirets
 Leyenda completa	Légende complète
 Modificar la fuente	Modifier la source
 Niveles de título	Niveaux de titre
-No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar	Aucun titre, légende, note ou paragraphe numéroté vers lequel renvoyer
 Notas al final	Notes de fin
 Notas al pie	Notes de bas de page
 Numeración de las notas…	Numérotation des notes…
@@ -6315,3 +6314,8 @@ Una capa oculta no se imprime ni sale en el PDF	Un calque masqué n’est ni imp
 Principio de página	Haut de page
 Final de página	Bas de page
 Posición actual	Position actuelle
+Repetir filas de título	Répéter les lignes d’en-tête
+Cambiar --> , ==> , <-- y <== por flechas	Remplacer --> , ==> , <-- et <== par des flèches
+Ajustar los espacios al cortar, pegar o arrastrar palabras	Ajuster les espaces en coupant, collant ou faisant glisser des mots
+No hay títulos, leyendas, notas, párrafos numerados ni marcadores a los que apuntar	Il n’y a ni titre, ni légende, ni note, ni paragraphe numéroté, ni signet auquel renvoyer
+Recortar en %…	Rogner en %…

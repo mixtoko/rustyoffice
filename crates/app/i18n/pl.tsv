@@ -3216,7 +3216,6 @@ Guiones	Kreski
 Leyenda completa	Cały podpis
 Modificar la fuente	Edytuj źródło
 Niveles de título	Poziomy nagłówków
-No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar	Brak nagłówków, podpisów, przypisów i numerowanych akapitów, do których można się odwołać
 Notas al final	Przypisy końcowe
 Notas al pie	Przypisy dolne
 Numeración de las notas…	Numeracja przypisów…
@@ -6251,3 +6250,8 @@ Una capa oculta no se imprime ni sale en el PDF	Ukryta warstwa nie jest drukowan
 Principio de página	Góra strony
 Final de página	Dół strony
 Posición actual	Bieżąca pozycja
+Repetir filas de título	Powtórz wiersze nagłówka
+Cambiar --> , ==> , <-- y <== por flechas	Zamieniaj --> , ==> , <-- i <== na strzałki
+Ajustar los espacios al cortar, pegar o arrastrar palabras	Dopasowuj odstępy przy wycinaniu, wklejaniu lub przeciąganiu słów
+No hay títulos, leyendas, notas, párrafos numerados ni marcadores a los que apuntar	Nie ma nagłówków, podpisów, przypisów, numerowanych akapitów ani zakładek, do których można się odwołać
+Recortar en %…	Przytnij w %…

@@ -43,6 +43,10 @@ pub(in crate::ui) enum Part {
     PageNumber(bool),
     /// The number of the page at the foot or, if the header or the footer is being written, at the cursor.
     PageNumberHere,
+    /// The rows of the cursor are seen again at the top of each page of the table.
+    HeaderRows,
+    /// The page of the lines in the dialog of the paragraph.
+    MoreBorders,
     /// The lines around the paragraph: the list, and one of `LINES`.
     Borders,
     Border(u8),
@@ -242,8 +246,13 @@ impl App {
                 }
                 let row = |a| menus::row_of(Kind::Writer, a).and_then(|f| f.row.name()).map_or("", menus::named);
                 let line = Action::WriterLayout(Am::Tool(crate::ui::writer_layout::tools::Tool::Line));
-                v.extend([rule(), op(format!("{}{}", bar::NO_MARK, row(line)), "", line), op(format!("{}{}", bar::NO_MARK, crate::lang::tr("Más bordes…")), "", Action::Writer(writer::Extra::Paragraph))]);
+                v.extend([rule(), op(format!("{}{}", bar::NO_MARK, row(line)), "", line), op(format!("{}{}", bar::NO_MARK, crate::lang::tr("Más bordes…")), "", part(Part::MoreBorders))]);
                 self.open_menu(x, y, v);
+            }
+            Part::MoreBorders => self.open_para_form(3),
+            Part::HeaderRows => {
+                let on = self.part_on(p) == Some(true);
+                return self.make(Action::WriterLayout(Am::Cells(3, !on as u8)));
             }
             Part::Border(i) => {
                 let (Some((_, l)), now) = (LINES.get(i as usize), self.lines_now().unwrap_or_default()) else { return None };
@@ -320,6 +329,7 @@ impl App {
         match p {
             Part::Preview => Some(v.preview_row().is_some()),
             Part::PrintView => Some(!v.is_web()),
+            Part::HeaderRows => Some(v.with_editor(|e| v.cursor_pos().and_then(|s| e.table_row(s.p))).flatten().is_some_and(|r| r.0)),
             Part::Borders => Some(self.lines_now().is_some_and(|l| l.contains(&true))),
             _ => None,
         }

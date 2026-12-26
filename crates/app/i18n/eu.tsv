@@ -3216,7 +3216,6 @@ Guiones	Marratxoak
 Leyenda completa	Epigrafe osoa
 Modificar la fuente	Aldatu iturria
 Niveles de título	Izenburu-mailak
-No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar	Ez dago erreferentzia egiteko izenbururik, epigraferik, oharrik edo zenbakitutako paragraforik
 Notas al final	Amaiera-oharrak
 Notas al pie	Oin-oharrak
 Numeración de las notas…	Oharren zenbakitzea…
@@ -6251,3 +6250,8 @@ Una capa oculta no se imprime ni sale en el PDF	Ezkutuko geruza bat ez da inprim
 Principio de página	Orriaren hasiera
 Final de página	Orriaren amaiera
 Posición actual	Uneko posizioa
+Repetir filas de título	Errepikatu goiburuko errenkadak
+Cambiar --> , ==> , <-- y <== por flechas	Aldatu --> , ==> , <-- eta <== geziekin
+Ajustar los espacios al cortar, pegar o arrastrar palabras	Doitu zuriuneak hitzak ebaki, itsatsi edo arrastatzean
+No hay títulos, leyendas, notas, párrafos numerados ni marcadores a los que apuntar	Ez dago titulurik, epigraferik, oharrik, zenbakitutako paragraforik edo laster-markarik erreferentzia egiteko
+Recortar en %…	Moztu %-tan…
