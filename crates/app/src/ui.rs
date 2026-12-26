@@ -175,6 +175,8 @@ pub enum Event {
     Guess(u64, Option<Arc<str>>),
     /// Its pages, and where the cursor begins.
     Word(u64, Vec<Page>, Option<Box<crate::word_view::opening::Opening>>),
+    /// The first styles of a text, with their letters, for the gallery. After its pages, which do not wait for it.
+    Looks(u64, Vec<(&'static str, document::PropC)>),
     Slides(u64, presentation::Presentation),
     /// Reading finished, with its warnings.
     Ready(u64, Vec<String>),
@@ -1028,6 +1030,11 @@ fn read(id: u64, path: &Path, whole: bool, sender: &EventSender, closed: &Atomic
             }
             set_fonts(&mut warnings, &f);
             send(p);
+            // Their faces are looked for here, and not while the window is drawn. The bold italic one has to be inflated.
+            if ribbon::shows_looks() {
+                d.opening.styles.iter().for_each(|(_, c)| drop(f.find(&c.font, c.bold, c.italic)));
+            }
+            sender(Event::Looks(id, d.opening.styles));
             if !crate::formats::translated(path) && document::edit::damaged(&mut q) {
                 warnings.insert(0, document::edit::DAMAGED.into());
             }
@@ -1431,6 +1438,13 @@ impl App {
                 }
                 if let View::Word(v) = &mut self.tabs[i].view {
                     v.opened(at);
+                }
+            }
+            Event::Looks(id, l) => {
+                let i = de(&mut self.tabs, id)?;
+                if let View::Word(v) = &mut self.tabs[i].view {
+                    v.first_looks = l;
+                    self.forget_looks();
                 }
             }
             Event::Slides(id, p) => {
@@ -3942,6 +3956,8 @@ mod find_lines_tests;
 mod hands_tests;
 #[cfg(test)]
 mod writer_tests;
+#[cfg(test)]
+mod writer_words_tests;
 #[cfg(test)]
 mod odf_tests;
 #[cfg(test)]

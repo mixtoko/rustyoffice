@@ -550,6 +550,16 @@ impl WordView {
         }
     }
 
+    /// The page of the cursor has just begun: it is seen with the end of the one before, and not only its edge.
+    pub(crate) fn reveal_page(&mut self) {
+        let Some((_, b)) = self.sel.filter(|_| self.area[3] > 0.) else { return };
+        let top = self.top(b.page_idx) - self.area[3] as f64 / 3.;
+        if self.y < top {
+            self.scroll_to(true, top);
+        }
+        self.reveal_cursor();
+    }
+
     // ---------- Changes ----------
 
     /// Makes a change and lays out the pages again.

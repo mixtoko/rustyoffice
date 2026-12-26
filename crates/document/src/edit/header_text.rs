@@ -281,6 +281,27 @@ impl Editor {
         })
         .map(|_| ())
     }
+    /// Makes an empty header or footer for a section that shows none. One that says nothing about its own goes
+    /// on with the one before, as in Word: it is made in the first of them.
+    pub fn begin_edge(&mut self, k: usize, footer: bool, pages: Pages) -> R<()> {
+        let from = (0..=k).rev().find(|j| self.follows_previous(*j, footer, pages) != Some(true)).unwrap_or(0);
+        let at = self.at_section(from)?;
+        let none = |s: &Section| (if footer { &s.footers } else { &s.headers }).iter().all(Option::is_none);
+        let after: Vec<usize> = (from + 1..self.doc.sections.len()).take_while(|j| self.doc.sections.get(*j).is_some_and(none)).collect();
+        self.as_one(|e| {
+            let r = e.set_header_text_of((at, at), footer, pages, &HeaderText::default())?;
+            // It is seen in those that go on with it too.
+            for j in after {
+                let at = e.at_section(j)?;
+                e.in_section((at, at), |e, s| {
+                    e.off_the_edge(s, footer);
+                    Ok(())
+                })?;
+            }
+            Ok(r)
+        })
+        .map(|_| ())
+    }
     /// The first paragraph of the header or footer that a section shows.
     pub fn story_start(&self, k: usize, footer: bool, pages: Pages) -> Option<TextPos> {
         let s = self.doc.sections.get(k)?;

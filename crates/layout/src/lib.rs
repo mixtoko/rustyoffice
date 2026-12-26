@@ -78,6 +78,11 @@ pub struct SourcePos {
     pub lang: u16,
 }
 impl PageText {
+    /// It is only where something that floats is anchored, or something deleted without letters: it takes no
+    /// room, and the word that goes on after it is the same.
+    pub fn floats(&self) -> bool {
+        self.source.fixed && !self.source.brk && self.w == 0. && self.source.lang == document::lang::NO_PROOFING && self.shape.text.is_empty()
+    }
     /// Position in the paragraph of each byte of what is shown.
     pub fn position(&self, byte: usize) -> u32 {
         self.source.begin + if self.source.fixed { if byte > 0 { 1 + self.source.more } else { 0 } } else { byte as u32 }

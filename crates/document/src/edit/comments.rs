@@ -207,10 +207,9 @@ impl Editor {
         if a == b {
             let t = self.logical(a.p);
             let i = a.i as usize;
-            a.i = skip(&t, i + t.get(i..).and_then(|s| s.chars().next()).map_or(0, char::len_utf8), -1, true) as u32;
-            b.i = skip(&t, a.i as usize, 1, true) as u32;
-            while b.i > a.i && t[..b.i as usize].ends_with(' ') {
-                b.i -= 1;
+            let word = ooxml::word_ends::word_at(&t, i);
+            if !t[word.0..word.1].trim().is_empty() {
+                (a.i, b.i) = (word.0 as u32, word.1 as u32);
             }
         }
         if a == b {

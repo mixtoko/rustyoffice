@@ -100,8 +100,7 @@ impl App {
                     return Ok(false);
                 }
                 v.edit(f, |e, s| {
-                    let at = e.at_section(edge.section)?;
-                    e.set_header_text_of((at, at), footer, edge.pages, &Default::default()).map(|_| s)
+                    e.begin_edge(edge.section, footer, edge.pages).map(|_| s)
                 })?;
             }
             let at = find(v).ok_or("no se ha podido crear")?;
@@ -121,10 +120,9 @@ impl App {
         self.in_word(|v, f| {
             v.edit(f, |e, _| {
                 e.follow_previous(edge.section, edge.footer, edge.pages, !on)?;
-                // None before has one: they get an empty one, and it goes on being written there.
+                // None before has one, and it goes on being written there.
                 if e.story_start(edge.section, edge.footer, edge.pages).is_none() {
-                    let first = e.at_section(0)?;
-                    e.set_header_text_of((first, first), edge.footer, edge.pages, &Default::default())?;
+                    e.begin_edge(edge.section, edge.footer, edge.pages)?;
                 }
                 let at = e.story_start(edge.section, edge.footer, edge.pages).unwrap_or(e.start());
                 Ok((at, at))

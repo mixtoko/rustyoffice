@@ -232,11 +232,11 @@ impl App {
             Extra::Paragraph | Extra::Spacing => self.open_para_form(0),
             // The same panel in every app.
             Extra::SpecialChars => self.open_special_chars(),
-            Extra::ColumnBreak => self.edit_word(|e, s| e.column_break(s)),
-            Extra::SectionBreak => self.edit_word(|e, s| e.section_break(s)),
+            Extra::ColumnBreak => self.break_page(|e, s| e.column_break(s)),
+            Extra::SectionBreak => self.break_page(|e, s| e.section_break(s)),
             Extra::SectionBreakOf(k) => {
                 let start = super::page_edges::BREAKS[k as usize % 3].1;
-                self.edit_word(|e, s| e.section_break_to(s, start));
+                self.break_page(|e, s| e.section_break_to(s, start));
             }
             Extra::Columns(n) => self.edit_word(|e, s| e.columns(s, n)),
             Extra::Bookmarks => self.open_writer_dialog(What::Bookmarks),

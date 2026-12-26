@@ -118,7 +118,7 @@ fn a_save_that_fails_is_asked_about() {
     std::fs::set_permissions(&p, m).unwrap();
     b.app.make(Action::Save);
     assert_eq!(answers(&b), [Action::SaveAs, Action::Save, Action::Cancelled]);
-    assert_eq!(b.app.prompt.as_ref().unwrap().detail, "el archivo es de solo lectura");
+    assert_eq!(b.app.prompt.as_ref().unwrap().detail, "El archivo es de solo lectura");
     assert!(b.app.tabs[0].is_modified());
     assert_eq!(std::fs::read(&p).unwrap(), before);
     // Told on opening it, too.

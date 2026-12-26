@@ -641,6 +641,10 @@ const TABLE_LAYOUT: &[Set] = &[
     ),
     set("Combinar", ic::MERGE, 6, &[Small(ic::MERGE, "", wl(Am::Merge)), Small(ic::DIVIDE, "", wl(Am::Divide)), Small(ic::SPLIT_TABLE, "", wl(Am::SplitTable)), Small(ic::JOIN_TABLES, "", wl(Am::JoinTables))]),
     set("Tamaño", ic::CELLS_SIZE, 4, &[Big(ic::CELLS_SIZE, "Ancho y alto", wl(Am::TableSize)), Small(ic::FIT_COLUMNS, "Ancho óptimo", wt(Wt::FitColumns)), Small(ic::SPREAD, "", wl(Am::Distribute(true))), Small(ic::SPREAD_ROWS, "", wl(Am::Distribute(false)))]),
+    set("Alineación", ic::MIDDLE, 3, &[Two(
+        &[button(ic::LEFT, Action::HAlign(0)), button(ic::CENTER, Action::HAlign(1)), button(ic::RIGHT, Action::HAlign(2))],
+        &[Mini::Named(ic::TOP, "Alinear arriba", wl(Am::Cells(1, 0))), Mini::Named(ic::MIDDLE, "Alinear en el centro", wl(Am::Cells(1, 1))), Mini::Named(ic::BOTTOM, "Alinear abajo", wl(Am::Cells(1, 2)))],
+    )]),
     set("Datos", ic::SORT, 3, &[Small(ic::SORT, "", wl(Am::Sort)), Small(ic::TO_TEXT, "Convertir en texto", wl(Am::TableToText)), Small(ic::FX, "", wl(Am::TableFormula)), Small(ic::UPDATE, "", wl(Am::UpdateFormulas)), Small(ic::NUMBER, "", wl(Am::TableNumbers)), Small(ic::HEADERS, "Repetir filas de título", part(Part::HeaderRows))]),
 ];
 const PLACED_WRITER: Set = set(

@@ -1,0 +1,212 @@
+//! Words chosen with the mouse and the keyboard, cut and pasted; what is seen after a break, under a
+//! wrong word and in the gallery of styles.
+use super::tests::Bench;
+use super::*;
+use crate::clip::{Memory, Offer};
+use crate::word_view::spelling::misspelling_spans;
+use document::edit::{NewShape, ShapeKind, TextPos};
+use writer_layout::Am;
+
+fn doc(t: &str) -> Bench {
+    let mut b = Bench::new();
+    b.app.spell.rev.lock().unwrap().with_dictionary("es-ES", crate::word_view::spelling::tests::dictionary());
+    b.app.spell.autocorrect = true;
+    b.app.make(Action::NewDocument);
+    b.app.edit_word(|e, s| e.write(s, t, &[]));
+    b.paint();
+    b
+}
+fn vw(b: &mut Bench) -> &mut WordView {
+    b.app.text_view().expect("a document")
+}
+fn text(b: &mut Bench) -> String {
+    let e = vw(b).editor().unwrap();
+    e.logical(e.start().p)
+}
+fn choose(b: &mut Bench, from: u32, to: u32) {
+    b.app.edit_word(|e, _| {
+        let p = e.start().p;
+        Ok((TextPos { p, i: from }, TextPos { p, i: to }))
+    });
+}
+/// Double click on the middle of what the page says first.
+fn double_click(b: &mut Bench, word: &str) {
+    b.paint();
+    let v = vw(b);
+    let (q, i) = v.pages[0].texts.iter().enumerate().find_map(|(q, t)| Some((q, t.shape.text.find(word)?))).expect("the word");
+    let (g, k) = (&v.pages[0], v.k());
+    let t = &g.texts[q];
+    let x = t.x + t.shape.x_of(i + 1) * t.size;
+    let o = v.origin(0);
+    let (x, y) = (o.0 + x * k, o.1 + (t.y + t.h / 2.) * k);
+    b.app.move_to(x, y);
+    b.app.press(x, y, Mods::default(), 2);
+    b.app.release(x, y);
+    b.paint();
+}
+fn take(b: &mut Bench, a: Action) -> Memory {
+    let Some(WindowCommand::Copy(s)) = b.app.make(a) else { panic!("nothing copied") };
+    b.paint();
+    Memory(Some(Offer::new(s, b.app.take_extra())))
+}
+
+#[test]
+fn a_double_click_takes_the_word_alone() {
+    let mut b = doc("El gato, (azul) corre l'aigua.");
+    for w in ["gato", "azul", "corre", "aigua"] {
+        double_click(&mut b, w);
+        let now = vw(&mut b).copy();
+        assert_eq!(now, if w == "aigua" { "l'aigua" } else { w });
+    }
+    // And the arrows.
+    choose(&mut b, 3, 3);
+    b.app.key(Key::Right, Mods { ctrl: true, shift: true, alt: false }, None);
+    b.paint();
+    assert_eq!(vw(&mut b).copy(), "gato");
+}
+
+/// By the way that the window takes, which is the one of the clipboard; in one step each.
+#[test]
+fn a_word_cut_and_pasted_has_its_spaces() {
+    let mut b = doc("Uno dos tres");
+    double_click(&mut b, "dos");
+    let mut m = take(&mut b, Action::Cut);
+    assert_eq!(text(&mut b), "Uno tres");
+    choose(&mut b, 8, 8);
+    b.app.paste_from(&mut m);
+    assert_eq!(text(&mut b), "Uno tres dos");
+    b.app.make(Action::Undo);
+    assert_eq!(text(&mut b), "Uno tres");
+    // Inside a word nothing is put.
+    choose(&mut b, 1, 1);
+    b.app.paste_from(&mut m);
+    assert_eq!(text(&mut b), "Udosno tres");
+    // In another document, too.
+    let mut o = doc("casa");
+    o.app.paste_from(&mut m);
+    assert_eq!(text(&mut o), "casa dos");
+    // Half a word is not a word.
+    choose(&mut b, 0, 2);
+    let mut m = take(&mut b, Action::Copy);
+    let mut o = doc("casa");
+    o.app.paste_from(&mut m);
+    assert_eq!(text(&mut o), "casaUd");
+}
+
+#[test]
+fn a_deleted_word_leaves_one_space() {
+    for k in [Key::Delete, Key::Backspace] {
+        let mut b = doc("Uno dos tres");
+        double_click(&mut b, "dos");
+        b.key(k, false);
+        assert_eq!(text(&mut b), "Uno tres");
+        b.app.make(Action::Undo);
+        assert_eq!(text(&mut b), "Uno dos tres");
+        // Not if it is turned off.
+        b.app.spell.auto.rules.word_spaces = false;
+        double_click(&mut b, "dos");
+        b.key(k, false);
+        assert_eq!(text(&mut b), "Uno  tres");
+    }
+}
+
+/// The words marked as wrong, with the pages as they are.
+fn wrong(b: &mut Bench) -> Vec<String> {
+    let v = vw(b);
+    let g = v.pages[0].clone();
+    v.misspellings.from_page(0, &g).unwrap().iter().map(|e| e.word.clone()).collect()
+}
+#[test]
+fn a_box_anchored_in_a_word_does_not_make_it_wrong() {
+    let mut b = doc("hola mundo camion");
+    assert_eq!(wrong(&mut b), ["camion"]);
+    b.app.edit_word(|e, _| {
+        let at = TextPos { p: e.start().p, i: 7 };
+        e.insert_shape((at, at), &NewShape { kind: ShapeKind::TextBox, fill: None, shape_outline: Some((0.75, 0)), text: "hola".into(), width: 100., height: 50., x: Some(50.), y: 60. })
+    });
+    b.paint();
+    assert!(text(&mut b).contains("mu\u{1}ndo"));
+    assert_eq!(wrong(&mut b), ["camion"]);
+    // And it is one word for the mouse.
+    double_click(&mut b, "ndo");
+    assert_eq!(vw(&mut b).copy().replace('\u{1}', ""), "mundo");
+    let bytes = b.app.tabs[b.app.current].bytes().unwrap();
+    let mut r = Bench::new();
+    r.app.spell.rev.lock().unwrap().with_dictionary("es-ES", crate::word_view::spelling::tests::dictionary());
+    r.open("box.docx", &bytes);
+    assert_eq!(wrong(&mut r), ["camion"]);
+}
+
+/// The page that a break begins is seen, and not only its edge.
+#[test]
+fn a_break_shows_the_new_page() {
+    for a in [Action::PageBreak, Action::Writer(writer::Extra::SectionBreak)] {
+        let mut b = doc("Uno");
+        for page in 1..3 {
+            b.app.make(a);
+            b.paint();
+            let v = vw(&mut b);
+            assert_eq!(v.cursor_page(), page + 1);
+            // In a window of 600.
+            let top = v.origin(page).1;
+            assert!((150.0..350.).contains(&top), "{top}");
+        }
+    }
+}
+
+#[test]
+fn the_wave_is_next_to_the_letters() {
+    let below = |lines: f32| {
+        let mut b = doc("camion");
+        b.app.edit_word(|e, s| e.paragraphs_with(s, &document::edit::ParaFormat::LineSpacing(lines)));
+        b.paint();
+        let v = vw(&mut b);
+        let g = v.pages[0].clone();
+        let e = v.misspellings.from_page(0, &g).unwrap()[0].clone();
+        let t = &g.texts[misspelling_spans(&g, &e)[0].0];
+        let base = g.commands.iter().find_map(|c| if let Command::Text { y, shape, .. } = c { Arc::ptr_eq(shape, &t.shape).then_some(*y) } else { None }).unwrap();
+        let mut wave = None;
+        crate::word_view::spelling::paint_in(&mut v.misspellings, 0, &g, &|_| false, 1., &mut |_, c| {
+            if let Command::Polygon { points, .. } = &c {
+                wave = points.iter().map(|p| p.1).reduce(f32::min);
+            }
+        });
+        wave.expect("a wave") - base
+    };
+    let one = below(1.);
+    for lines in [1.5, 2., 3.] {
+        assert!((below(lines) - one).abs() < 1.5, "{lines}: {} {one}", below(lines));
+    }
+}
+
+/// A document just opened says how its styles look, before anything is changed.
+#[test]
+fn the_gallery_has_its_letters_from_the_start() {
+    let bytes = doc("Uno").app.tabs[0].bytes().unwrap();
+    let mut b = Bench::new();
+    b.open("styles.docx", &bytes);
+    let v = vw(&mut b);
+    assert!(!v.is_editing());
+    let sizes: Vec<f32> = v.first_looks.iter().map(|l| l.1.size).collect();
+    assert!(sizes.len() == 8 && sizes[1] > sizes[0], "{sizes:?}");
+}
+
+#[test]
+fn cells_are_aligned_from_the_ribbon() {
+    let mut b = doc("");
+    b.app.edit_word(|e, s| e.insert_table(s, 2, 2));
+    b.paint();
+    b.app.make(Action::WriterLayout(Am::Cells(1, 1)));
+    let x = b.app.tabs[0].bytes().unwrap();
+    let mut q = ooxml::Package::from_bytes(x).unwrap();
+    let n = q.xml("word/document.xml").unwrap();
+    assert!(format!("{n:?}").contains("vAlign"));
+}
+
+#[test]
+fn what_stands_alone_begins_with_a_capital() {
+    use crate::lang::sentence;
+    assert_eq!(sentence("el documento está protegido"), "El documento está protegido");
+    assert_eq!(sentence("informe.docx no se puede leer"), "informe.docx no se puede leer");
+    assert_eq!(sentence(""), "");
+}

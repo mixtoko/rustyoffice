@@ -74,8 +74,8 @@ fn each_section_break_is_its_own() {
     }
 }
 
-/// Joining the footer of a section to one that is not there leaves the cursor in it, and the number of the
-/// page goes there; from the text, it goes to the footer by itself.
+/// The footer of a section is born linked to the one before, though that one had none, and without the link
+/// the number of the page does not go to the cover; from the text, it goes to the footer by itself.
 #[test]
 fn the_number_of_the_page_goes_to_the_footer() {
     use crate::ui::ribbon::parts::{part, Part};
@@ -91,15 +91,20 @@ fn the_number_of_the_page_goes_to_the_footer() {
     b.app.make(part(Part::Edge(true)));
     let link = Action::Writer(Extra::LinkPrevious);
     let on = |b: &mut Bench| b.app.order_state(link, None, None, &mut None);
-    assert_eq!((foots(&mut b), on(&mut b)), (vec!["-".to_string(), String::new()], (Some(false), true)));
+    assert_eq!((foots(&mut b), on(&mut b)), (vec![String::new(); 2], (Some(true), true)));
     b.app.make(link);
     b.paint();
     assert!(vw(&mut b).editing_story());
-    assert_eq!((foots(&mut b), on(&mut b)), (vec![String::new(); 2], (Some(true), true)));
+    assert_eq!(on(&mut b), (Some(false), true));
     b.app.make(part(Part::PageNumberHere));
     b.paint();
-    let n = foots(&mut b);
-    assert!(!n[0].is_empty() && n[0] == n[1], "{n:?}");
+    let mut n = foots(&mut b);
+    assert!(n[0].is_empty() && !n[1].is_empty(), "{n:?}");
+    n.remove(0);
+    // Linked again, it is that of the one before.
+    b.app.make(link);
+    b.paint();
+    assert_eq!((foots(&mut b), on(&mut b)), (vec![String::new(); 2], (Some(true), true)));
     // From the text.
     let mut b = Bench::new();
     b.app.make(Action::NewDocument);

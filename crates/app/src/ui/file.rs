@@ -107,12 +107,7 @@ fn keep_previous(path: &Path, once: bool) -> std::io::Result<()> {
 
 /// What is lost, each thing in its line. In the bar they go after others, without a capital.
 fn sentences<T: AsRef<str>>(lost: &[T]) -> String {
-    let line = |t: &T| {
-        let s = crate::lang::message(t.as_ref());
-        let mut c = s.chars();
-        c.next().map(|x| x.to_uppercase().chain(c).collect::<String>()).unwrap_or_default()
-    };
-    lost.iter().map(line).collect::<Vec<_>>().join("\n")
+    lost.iter().map(|t| crate::lang::sentence(t.as_ref())).collect::<Vec<_>>().join("\n")
 }
 
 impl App {
@@ -843,7 +838,7 @@ impl App {
             self.shared.files.without_log = Some((p.id, path.to_path_buf()));
         }
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        self.prompt = Some(Prompt { de: Some(p.id), text: trf!("No se ha guardado «{}»", name), detail: crate::lang::message(e).into_owned(), buttons });
+        self.prompt = Some(Prompt { de: Some(p.id), text: trf!("No se ha guardado «{}»", name), detail: crate::lang::sentence(e), buttons });
         self.password.write_failed = Some(p.id);
     }
     /// Carries on with what was being done before saving.
