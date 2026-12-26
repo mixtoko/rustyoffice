@@ -79,3 +79,16 @@ fn warns_about_macros() {
     let c = to_xlsx(&q.write().unwrap()).unwrap();
     assert!(c.warnings.iter().any(|a| a.contains("macros")), "{:?}", c.warnings);
 }
+
+/// As Excel writes it: the letters of the workbook itself are of the theme.
+#[test]
+fn the_usual_letters_of_the_theme() {
+    let mut q = spreadsheet::blank::template("a");
+    let x = String::from_utf8(q.part("xl/styles.xml").unwrap()).unwrap();
+    q.set("xl/styles.xml", x.replacen("<color rgb=\"FF000000\"/>", "<color theme=\"4\"/>", 1).into_bytes());
+    let o = from_xlsx(&q.write().unwrap()).unwrap().bytes;
+    let styles = String::from_utf8(ooxml::Package::from_bytes(o.clone()).unwrap().part("styles.xml").unwrap()).unwrap();
+    assert!(!styles.contains('\u{1}') && styles.contains("<loext:char-complex-color loext:theme-type=\"accent1\" loext:color-type=\"theme\"/>"), "{styles}");
+    let back = String::from_utf8(ooxml::Package::from_bytes(to_xlsx(&o).unwrap().bytes).unwrap().part("xl/styles.xml").unwrap()).unwrap();
+    assert!(back.contains("theme=\"4\""), "{back}");
+}

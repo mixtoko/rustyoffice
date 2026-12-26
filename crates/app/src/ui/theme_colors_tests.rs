@@ -201,3 +201,44 @@ fn in_opendocument() {
     let x = said(&odf::slides::to_pptx(&o).unwrap().bytes, "ppt/slides/slide1.xml", &[]);
     assert_eq!(x.matches("<a:schemeClr val=\"accent1\"><a:lumMod val=\"60000\"/><a:lumOff val=\"40000\"/></a:schemeClr>").count(), 2, "{x}");
 }
+/// Copied to another document it follows the theme there; a web page only takes the colour that is seen.
+#[test]
+fn copied_to_another_document() {
+    use crate::clip::{Memory, Offer, Source};
+    let copy = |b: &mut Bench| {
+        let Some(WindowCommand::Copy(s)) = b.app.make(Action::Copy) else { panic!("nothing copied") };
+        b.paint();
+        Memory(Some(Offer::new(s, b.app.take_extra())))
+    };
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.type_plain("hola");
+    b.app.make(Action::All);
+    b.paint();
+    b.pick_accent(Action::MenuColor(false), 40);
+    let mut c = copy(&mut b);
+    if let Some(h) = c.html() {
+        assert!(h.to_uppercase().contains("8FAADC"), "{h}");
+    }
+    b.app.make(Action::NewDocument);
+    b.paint();
+    b.app.paste_from(&mut c);
+    b.paint();
+    let x = b.part("word/document.xml");
+    assert!(x.contains("w:themeColor=\"accent1\" w:themeTint=\"99\""), "{x}");
+
+    let mut b = Bench::new();
+    b.app.new_presentation();
+    b.app.prepare_slides().unwrap();
+    b.app.make(Action::Impress(Op::Shape(0)));
+    b.paint();
+    b.pick_accent(Action::MenuColor(true), 60);
+    let mut c = copy(&mut b);
+    b.app.new_presentation();
+    b.app.prepare_slides().unwrap();
+    b.paint();
+    b.app.paste_from(&mut c);
+    b.paint();
+    let x = b.part("ppt/slides/slide1.xml");
+    assert!(x.contains("<a:schemeClr val=\"accent1\"><a:lumMod val=\"40000\"/><a:lumOff val=\"60000\"/></a:schemeClr>"), "{x}");
+}
