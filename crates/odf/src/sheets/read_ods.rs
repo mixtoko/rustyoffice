@@ -81,6 +81,9 @@ const MAX_STRETCHES: u32 = 20_000_000;
 /// Links of a sheet.
 const MAX_LINKS: u32 = 10_000;
 pub fn convert(b: &[u8], to_read: bool) -> ConvResult {
+    crate::allowance::whole(|| convert_inside(b, to_read))
+}
+fn convert_inside(b: &[u8], to_read: bool) -> ConvResult {
     // The formulas that name tables only count if all those tables are there: otherwise other
     // programs would say that the file is broken.
     let mut x = read(b, true)?;

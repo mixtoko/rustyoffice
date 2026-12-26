@@ -62,6 +62,8 @@ impl Auto {
         *count += 1;
         let n = format!("{}{letter}{count}", self.prefix);
         self.mapping.insert((family.into(), body.clone()), n.clone());
+        let mut body = body;
+        crate::allowance::style(&mut body);
         self.v.push((family.into(), n.clone(), body));
         n
     }

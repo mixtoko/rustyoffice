@@ -4,6 +4,7 @@
 //! Beside the nearest thing that ODF knows goes what the DOCX said (`ro:word`), and it is put back
 //! where it was. Only what is in these tables is taken, in one direction and in the other: a file can
 //! have anything written in there.
+use crate::allowance;
 use super::dom::{xml_escape, E, H};
 use std::fmt::Write;
 use std::sync::Arc;
@@ -249,14 +250,22 @@ fn copy(x: &E, deep: usize, o: &mut String) -> bool {
     o.len() <= MAX_ONE
 }
 
-#[derive(Clone, Debug, PartialEq)]
-struct Bit {
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct Bit {
     n: &'static str,
-    xml: String,
+    pub xml: String,
 }
 /// What of a place of a DOCX goes with an ODT.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct WordKept(Option<Arc<Vec<Bit>>>);
+#[derive(Clone, Debug, Default)]
+pub struct WordKept(Option<Arc<[Bit]>>);
+impl PartialEq for WordKept {
+    fn eq(&self, o: &WordKept) -> bool {
+        match (&self.0, &o.0) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b) || a == b,
+            (a, b) => a.is_none() && b.is_none(),
+        }
+    }
+}
 
 /// The elements one after another, without what they have inside.
 pub(crate) fn pieces(s: &str) -> Vec<&str> {
@@ -351,7 +360,7 @@ impl WordKept {
         self.0.is_none()
     }
     fn of(v: Vec<Bit>) -> WordKept {
-        WordKept((!v.is_empty()).then(|| Arc::new(v)))
+        WordKept(Some(v).filter(|v| !v.is_empty()).and_then(allowance::share))
     }
     /// Of `w:rPr`, `w:pPr`…
     pub fn from_word(place: &Place, e: &E) -> WordKept {
@@ -459,7 +468,12 @@ impl WordKept {
             self.0.clone_from(&o.0);
             return;
         }
-        let mut v: Vec<Bit> = self.0.iter().flat_map(|v| v.iter()).cloned().collect();
+        if let (Some(a), Some(b)) = (&self.0, &o.0) {
+            self.0 = allowance::both(a, b, || WordKept::laid(self, o).0);
+        }
+    }
+    fn laid(under: &WordKept, o: &WordKept) -> WordKept {
+        let mut v: Vec<Bit> = under.0.iter().flat_map(|v| v.iter()).cloned().collect();
         for b in o.0.iter().flat_map(|v| v.iter()) {
             match v.iter_mut().find(|x| x.n == b.n) {
                 // Only attributes: those that both say are of the one above.
@@ -468,11 +482,11 @@ impl WordKept {
                 None => v.push(b.clone()),
             }
         }
-        *self = WordKept::of(v);
+        WordKept::of(v)
     }
     /// Puts it among the elements that are written, where Word wants each one.
     pub fn put(&self, place: &Place, o: &mut String) {
-        let Some(bits) = &self.0 else { return };
+        let Some(bits) = self.0.as_ref().filter(|b| allowance::write(b.iter().map(|b| b.xml.len()).sum())) else { return };
         let mut now: Vec<String> = pieces(o).into_iter().map(String::from).collect();
         for b in bits.iter().filter(|b| !b.n.starts_with("ro:")) {
             let how = place.rows.iter().find(|r| r.0 == b.n).map_or(Whole, |r| r.1);

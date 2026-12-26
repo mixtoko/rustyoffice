@@ -773,3 +773,4 @@ Los filtros por un mes o un trimestre de cualquier año se guardan, pero otros p
 Los filtros como «este mes» o «por encima de la media» se guardan, pero otros programas los enseñan con las fechas o la media de ahora.	Os filtros como «este mês» ou «acima da média» são salvos, mas outros programas os mostram com as datas ou a média de agora.
 Los enlaces de hojas enteras con otro archivo y los enlaces DDE no se guardan: quedan sus últimos valores.	Os vínculos de planilhas inteiras com outro arquivo e os vínculos DDE não são salvos: ficam os últimos valores.
 La consolidación, los subtotales automáticos y los rangos de etiquetas no se guardan: quedan sus resultados.	A consolidação, os subtotais automáticos e os intervalos de rótulos não são salvos: ficam os resultados.
+El documento repite demasiadas veces lo que solo conoce su formato original: una parte no se guarda.	O documento repete vezes demais o que só o seu formato original conhece: uma parte não é salva.

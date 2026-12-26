@@ -43,7 +43,8 @@ impl Pool {
         self.n += 1;
         let n = format!("{prefix}{}", self.n);
         let p = parent.map(|p| format!(" style:parent-style-name=\"{}\"", xml_escape(p))).unwrap_or_default();
-        let body = as_elements(body.into());
+        let mut body = as_elements(body.into());
+        crate::allowance::style(&mut body);
         let _ = write!(self.xml, "<style:style style:name=\"{n}\" style:family=\"{family}\"{p}{rest}>{body}</style:style>");
         self.keys.insert(key, n.clone());
         n

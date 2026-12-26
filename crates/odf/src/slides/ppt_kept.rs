@@ -5,6 +5,7 @@
 //! what is written there. Only what is in these tables is taken, in one direction and in the other: a
 //! file can have anything written in there, and nothing that names another part goes with it.
 use super::dom::xml_escape;
+use crate::allowance;
 use crate::text::word_kept::{content, name, pieces, tag_end};
 use ooxml::xml::Node;
 use std::fmt::Write as _;
@@ -348,7 +349,7 @@ pub type Own = Option<Arc<str>>;
 
 pub(super) fn from_pptx(rule: &Rule, x: &Node, leads: Leads) -> Own {
     let mut o = String::new();
-    (take(rule, rule.name, x, leads, &mut o) && o.len() <= MAX_ALL).then(|| o.into())
+    (take(rule, rule.name, x, leads, &mut o) && o.len() <= MAX_ALL).then(|| allowance::share(o))?
 }
 /// The same without links inside.
 pub(crate) fn of(rule: &Rule, x: Option<&Node>) -> Own {
@@ -360,7 +361,7 @@ pub(super) fn of_object(x: &Node, leads: Leads) -> Own {
     let own = from_pptx(rule, x, leads)?;
     let place = x.children.iter().find(|c| c.name.starts_with("nv")).is_some_and(|n| n.path(&["nvPr", "ph"]).is_some());
     let own = if place { own.replace("<a:spLocks noGrp=\"1\"/>", "").replace("<a:spLocks noGrp=\"1\" ", "<a:spLocks ").replace("<p:cNvSpPr></p:cNvSpPr>", "").replace("<p:nvSpPr></p:nvSpPr>", "") } else { return Some(own) };
-    (own != "<p:sp></p:sp>").then(|| own.into())
+    (own != "<p:sp></p:sp>").then(|| allowance::share(own))?
 }
 fn read(s: &str) -> Option<Node> {
     if s.len() > MAX_ALL {
@@ -370,8 +371,11 @@ fn read(s: &str) -> Option<Node> {
     Node::read(whole.as_bytes()).ok()?.children.into_iter().next()
 }
 /// Of the attribute of an ODP, which can say anything.
-pub(crate) fn from_odf(rule: &Rule, s: Option<&str>) -> Own {
-    let x = read(s?)?;
+pub(crate) fn from_odf(rule: &'static Rule, s: Option<&str>) -> Own {
+    allowance::once(rule, s?, || from_said(rule, s?))
+}
+fn from_said(rule: &Rule, s: &str) -> Own {
+    let x = read(s)?;
     (&*x.name == local(rule.name)).then(|| from_pptx(rule, &x, &mut |h| h.attributes().find(|a| a.0 == TO).map(|a| a.1.to_string())))?
 }
 pub(super) fn object_from_odf(s: Option<&str>) -> Own {
@@ -386,7 +390,7 @@ pub(super) fn attr(own: &Own) -> String {
 pub(super) fn join(rule: &Rule, own: &mut Own, under: &Own) {
     match (&*own, under) {
         (None, _) => own.clone_from(under),
-        (Some(a), Some(b)) if a != b => *own = Some(merge(b, a, rule, true, &mut |_| None).into()),
+        (Some(a), Some(b)) if !Arc::ptr_eq(a, b) && a != b => *own = allowance::both(a, b, || allowance::share(merge(b, a, rule, true, &mut |_| None))),
         _ => {}
     }
 }
@@ -400,7 +404,7 @@ pub(super) fn with_field(own: &Own, kind: Option<&str>) -> Own {
     let Some(k) = kind.filter(|k| plain(k) && k.len() <= 40) else { return own.clone() };
     let mut s = own.as_ref().map_or_else(|| "<a:rPr/>".to_string(), |s| s.to_string());
     s.insert_str(tag_end(&s), &format!(" {FIELD}=\"{k}\""));
-    Some(s.into())
+    allowance::share(s)
 }
 
 fn value<'a>(tag: &'a str, n: &str) -> Option<(usize, &'a str)> {
@@ -471,7 +475,7 @@ fn merge(piece: &str, more: &str, rule: &Rule, kept: bool, link: Link) -> String
 }
 /// Puts it over the element that is written from there on. `link` makes the element of a link, with its relationship.
 pub(crate) fn put(rule: &Rule, own: &Own, start: usize, o: &mut String, link: Link) {
-    let Some(own) = own else { return };
+    let Some(own) = own.as_ref().filter(|s| allowance::write(s.len())) else { return };
     let written = o.split_off(start);
     let mut s = merge(&written, own, rule, false, link);
     if let Some((i, v)) = value(&s[..tag_end(&s)], FIELD) {

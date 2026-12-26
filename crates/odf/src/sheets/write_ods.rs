@@ -62,6 +62,9 @@ impl Default for Previews {
 }
 
 pub fn convert(b: &[u8]) -> ConvResult {
+    crate::allowance::whole(|| convert_inside(b))
+}
+fn convert_inside(b: &[u8]) -> ConvResult {
     let mut q = Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
     let mut x = Xlsx { chart_budget: crate::chart::Budget::of_office(), ..Default::default() };
     x.read(&mut q).map_err(|e| e.to_string())?;
@@ -1279,6 +1282,7 @@ impl Xlsx {
         let fill = self.fills.get(x.fill).copied().flatten();
         let (mut c, p) = self.cell_props(fill, self.borders.get(x.border), x.align.as_ref(), x.protect.as_ref());
         c.push_str(self.paints.get(x.fill).map_or("", |p| p));
+        crate::allowance::style(&mut c);
         if x.quoted {
             c.push_str(" ro:quoted=\"true\"");
         }

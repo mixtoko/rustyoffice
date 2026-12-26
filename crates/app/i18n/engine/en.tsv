@@ -1431,3 +1431,4 @@ Los filtros por un mes o un trimestre de cualquier año se guardan, pero otros p
 Los filtros como «este mes» o «por encima de la media» se guardan, pero otros programas los enseñan con las fechas o la media de ahora.	Filters such as “this month” or “above average” are saved, but other programs show them with the dates or the average of now.
 Los enlaces de hojas enteras con otro archivo y los enlaces DDE no se guardan: quedan sus últimos valores.	The links of whole sheets to another file and the DDE links are not saved: their last values stay.
 La consolidación, los subtotales automáticos y los rangos de etiquetas no se guardan: quedan sus resultados.	The consolidation, the automatic subtotals and the label ranges are not saved: their results stay.
+El documento repite demasiadas veces lo que solo conoce su formato original: una parte no se guarda.	The document repeats too many times what only its original format knows: a part is not saved.

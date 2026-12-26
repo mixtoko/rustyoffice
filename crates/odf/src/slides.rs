@@ -90,6 +90,9 @@ const MAX_XML: u64 = 256 << 20;
 
 /// ODP (or its template) to PPTX, in memory.
 pub fn to_pptx(odf: &[u8]) -> ConvResult {
+    crate::allowance::whole(|| to_pptx_inside(odf))
+}
+fn to_pptx_inside(odf: &[u8]) -> ConvResult {
     if is_flat(odf) {
         return flat_to_pptx(odf);
     }
@@ -128,6 +131,9 @@ const UPRIGHT: &str = "los gráficos y las tablas de un grupo girado se quedan d
 
 /// PPTX to ODP, in memory.
 pub fn from_pptx(ooxml: &[u8]) -> ConvResult {
+    crate::allowance::whole(|| from_pptx_inside(ooxml))
+}
+fn from_pptx_inside(ooxml: &[u8]) -> ConvResult {
     let work = crate::objects::Work::begin();
     let mut z = Zip::from_bytes(ooxml)?;
     let mut p = read_pptx::read(&mut z)?;
@@ -139,6 +145,9 @@ pub fn from_pptx(ooxml: &[u8]) -> ConvResult {
 
 /// PPTX to ODG (OpenDocument Drawing), in memory: the slides become drawing pages.
 pub fn from_pptx_drawing(ooxml: &[u8]) -> ConvResult {
+    crate::allowance::whole(|| from_pptx_drawing_inside(ooxml))
+}
+fn from_pptx_drawing_inside(ooxml: &[u8]) -> ConvResult {
     let work = crate::objects::Work::begin();
     let mut z = Zip::from_bytes(ooxml)?;
     let mut p = read_pptx::read(&mut z)?;

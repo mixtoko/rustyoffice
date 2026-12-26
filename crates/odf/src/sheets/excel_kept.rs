@@ -130,7 +130,7 @@ fn without(s: &str, tag: &str) -> String {
     }
     o + left
 }
-pub(super) fn read(rule: &Rule, s: Option<&str>) -> Own {
+pub(super) fn read(rule: &'static Rule, s: Option<&str>) -> Own {
     ppt_kept::from_odf(rule, s)
 }
 pub(super) fn of(rule: &Rule, x: &Node) -> Own {

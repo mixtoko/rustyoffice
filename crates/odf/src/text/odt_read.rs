@@ -204,6 +204,8 @@ struct Reader<'a> {
     telling: Vec<&'static str>,
     /// What each format of letters says and Word cannot, by its element.
     kept: std::cell::RefCell<HashMap<usize, Kept>>,
+    /// What only Word says in each properties element.
+    words: std::cell::RefCell<HashMap<usize, WordKept>>,
     /// The layouts already copied, by their element.
     layouts: HashMap<usize, Option<std::sync::Arc<super::page_layout::Layout>>>,
     default_style_el: Option<&'a E>,
@@ -359,6 +361,7 @@ impl<'a> Reader<'a> {
             in_styles: false,
             telling: vec![],
             kept: Default::default(),
+            words: Default::default(),
             layouts: Default::default(),
             default_style_el: None,
             master_pages: vec![],
@@ -767,7 +770,7 @@ impl<'a> Reader<'a> {
                 None => l.to_string(),
             });
         }
-        c.word = word_kept::letters_from_odf(t);
+        c.word = self.words.borrow_mut().entry(t as *const E as usize).or_insert_with(|| word_kept::letters_from_odf(t)).clone();
         c.kept = self.kept.borrow_mut().entry(t as *const E as usize).or_insert_with(|| Kept::new(super::kept::LETTERS, t, &self.telling, || super::odt_write::letter_attrs(&super::kept::word_letters(&c)))).clone();
         c
     }
@@ -942,7 +945,7 @@ impl<'a> Reader<'a> {
         }
         r.rtl = a("style:writing-mode").filter(|w| *w != "page").map(|w| w.starts_with("rl"));
         super::typography::odt_paragraph(p, &mut r);
-        r.word = word_kept::paragraph_from_odf(p);
+        r.word = self.words.borrow_mut().entry(p as *const E as usize).or_insert_with(|| word_kept::paragraph_from_odf(p)).clone();
         r.kept = Kept::new(super::kept::PARAGRAPH, p, &self.telling, || super::odt_write::paragraph_attrs(&super::kept::word_paragraph(&r), None, self.doc.no_shrink));
         if outside {
             r.kept.without(super::kept::BOX);

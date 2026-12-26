@@ -897,10 +897,17 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
     });
     super::equations::pair(x, &s, &written, picture);
 }
+const GROUP_ENDS: &str = "</p:grpSp>";
 fn as_it_is(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
     let begin = x.0.len();
     without_own(x, f, ctx, role);
-    if let Some(own) = super::extras::get(&f.extras, super::extras::OWN).filter(|_| x.0.len() > begin) {
+    if x.0.len() > begin && !matches!(f.kind, Kind::Group(_)) {
+        with_own(x, f, ctx, begin);
+    }
+}
+/// What only a PPTX says of it, over what is written from there on.
+fn with_own(x: &mut Xml, f: &Shape, ctx: &mut Ctx, begin: usize) {
+    if let Some(own) = super::extras::get(&f.extras, super::extras::OWN) {
         ppt_kept::put_object(&Some(own.into()), begin, &mut x.0, &mut |to| ppt_kept::over(ctx.click(to), false));
     }
 }
@@ -1009,15 +1016,20 @@ fn without_own(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
             x.raw(&crate::chart::drawn(i + 1, modern, |k, t| ctx.rels.set(k, &format!("../{t}"), false), frame));
         }
         Kind::Group(v) => {
+            let begin = x.0.len();
             let ratio = super::look::pptx_ratio(&f.look);
             let locks = if held.is_empty() && ratio.is_empty() { "<p:cNvGrpSpPr/>".into() } else { format!("<p:cNvGrpSpPr><a:grpSpLocks{ratio}{held}/></p:cNvGrpSpPr>") };
             let _ = write!(x.0, "<p:grpSp><p:nvGrpSpPr>{cnv}{locks}{nvpr}</p:nvGrpSpPr><p:grpSpPr>");
             let c = &f.bbox;
             let _ = write!(x.0, "<a:xfrm><a:off x=\"{0}\" y=\"{1}\"/><a:ext cx=\"{2}\" cy=\"{3}\"/><a:chOff x=\"{0}\" y=\"{1}\"/><a:chExt cx=\"{2}\" cy=\"{3}\"/></a:xfrm></p:grpSpPr>", c.x, c.y, c.w.max(0), c.h.max(0));
+            // Before what is in it, that would be gone through again in each group.
+            x.raw(GROUP_ENDS);
+            with_own(x, f, ctx, begin);
+            x.0.truncate(x.0.len() - GROUP_ENDS.len());
             for h in v {
                 shape(x, h, ctx, Role::Normal);
             }
-            x.raw("</p:grpSp>");
+            x.raw(GROUP_ENDS);
         }
         Kind::Connector(_) if f.text.is_none() => {
             let _ = write!(x.0, "<p:cxnSp><p:nvCxnSpPr>{cnv}{}{nvpr}</p:nvCxnSpPr><p:spPr>", cxn(f, ctx));

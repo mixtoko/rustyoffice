@@ -219,7 +219,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             }
         }
     }
-    let own = |rule: &Rule, k: &str| ppt_kept::from_odf(rule, pres_el.attr(k));
+    let own = |rule: &'static Rule, k: &str| ppt_kept::from_odf(rule, pres_el.attr(k));
     p.own = [own(&ppt_kept::PRESENTATION, "ro:ppt"), own(&ppt_kept::PROPERTIES, "ro:ppt-show"), own(&ppt_kept::VIEW, "ro:ppt-view")];
     let all: Vec<&El> = styles.all_items("office:styles").flat_map(|s| s.elems()).collect();
     p.object_styles = super::object_styles::from_odf(all.into_iter(), &|n| o.common.get(&("graphic", n)).copied(), |e| o.shape(e, Scope::Styles, &mut p));
@@ -722,7 +722,7 @@ impl<'a, 'b> Odp<'a, 'b> {
     }
 
     /// What only PowerPoint says, in the nearest of the styles that says something. Not in those of a master.
-    fn own(&self, rule: &Rule, c: &[&'a El], kind: &str, common: bool) -> Own {
+    fn own(&self, rule: &'static Rule, c: &[&'a El], kind: &str, common: bool) -> Own {
         let masters = |e: &El| e.attr("style:family").and_then(|f| Some((f, e.attr("style:name")?))).is_some_and(|(f, n)| (f == "presentation" || n == "standard") && self.named(f, e));
         let s = c.iter().filter(|e| common || !masters(e)).find_map(|e| e.child(kind)?.attr("ro:ppt"))?;
         self.owns.borrow_mut().entry(s).or_insert_with(|| ppt_kept::from_odf(rule, Some(s))).clone()
