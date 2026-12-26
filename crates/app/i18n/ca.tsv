@@ -1700,7 +1700,6 @@ no termina en	no acaba en
 o bien	o bé
 y además	i a més
 Filtro estándar…	Filtre estàndard…
-Impresión de la hoja…	Impressió del full…
 Ajustar a páginas	Ajusta a pàgines
 Columnas que se repiten	Columnes que es repeteixen
 Escala	Escala
@@ -4696,7 +4695,6 @@ Cifras enteras como mínimo	Xifres enteres com a mínim
 Contable	Comptable
 Contable doble	Comptable doble
 Ft	Ft
-Los que ya usa el libro	Els que ja fa servir el llibre
 Muy fino	Molt fi
 Raya y dos puntos	Ratlla i dos punts
 Rayas gruesas	Ratlles gruixudes
@@ -6119,3 +6117,11 @@ Borrar el filtro	Esborra el filtre
 Volver a aplicar	Torna a aplicar
 Científico  1,23E+03	Científic  1,23E+03
 Fracción  1/2	Fracció  1/2
+Convertir textos en números	Converteix els textos en nombres
+No hay textos que digan un número en la selección	Cap text de la selecció és un nombre
+1 texto convertido en número	1 text convertit en nombre
+{} textos convertidos en números	{} textos convertits en nombres
+El libro no tiene comentarios	El llibre no té comentaris
+Todos los comentarios	Tots els comentaris
+Imprimir títulos y cuadrícula…	Imprimeix títols i quadrícula…
+Los que usa el libro y los más usados	Els del llibre i els més usats

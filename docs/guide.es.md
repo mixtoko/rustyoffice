@@ -116,13 +116,13 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 
 ### Imprimir en una página
 
-1. **Formato > Impresión de la hoja…**
+1. **Formato > Imprimir títulos y cuadrícula…**
 2. Elige «Ajustar a páginas» y escribe 1 en «Páginas de ancho».
 3. Deja «Páginas de alto» vacío si la lista es larga.
 
 ### Repetir los títulos al imprimir
 
-1. **Formato > Impresión de la hoja…**
+1. **Formato > Imprimir títulos y cuadrícula…**
 2. En «Filas que se repiten» escribe 1:1.
 
 ### Imprimir solo una parte

@@ -1700,7 +1700,6 @@ no termina en	non termina con
 o bien	oppure
 y además	e
 Filtro estándar…	Filtro standard…
-Impresión de la hoja…	Stampa del foglio…
 Ajustar a páginas	Adatta alle pagine
 Columnas que se repiten	Colonne da ripetere
 Escala	Scala
@@ -4696,7 +4695,6 @@ Cifras enteras como mínimo	Cifre intere minime
 Contable	Contabilità
 Contable doble	Contabilità doppio
 Ft	Ft
-Los que ya usa el libro	Già usati nella cartella di lavoro
 Muy fino	Molto sottile
 Raya y dos puntos	Tratto e due punti
 Rayas gruesas	Tratti spessi
@@ -6119,3 +6117,11 @@ Borrar el filtro	Cancella filtro
 Volver a aplicar	Riapplica
 Científico  1,23E+03	Scientifico  1,23E+03
 Fracción  1/2	Frazione  1/2
+Convertir textos en números	Converti testo in numeri
+No hay textos que digan un número en la selección	Nessun testo della selezione è un numero
+1 texto convertido en número	1 testo convertito in numero
+{} textos convertidos en números	{} testi convertiti in numeri
+El libro no tiene comentarios	La cartella non ha commenti
+Todos los comentarios	Tutti i commenti
+Imprimir títulos y cuadrícula…	Stampa titoli e griglia…
+Los que usa el libro y los más usados	Quelli della cartella e i più usati

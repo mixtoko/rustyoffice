@@ -1700,7 +1700,6 @@ no termina en	endet nicht mit
 o bien	oder
 y además	und
 Filtro estándar…	Standardfilter…
-Impresión de la hoja…	Drucken der Tabelle…
 Ajustar a páginas	An Seiten anpassen
 Columnas que se repiten	Wiederholungsspalten
 Escala	Skalierung
@@ -4696,7 +4695,6 @@ Cifras enteras como mínimo	Mindestanzahl Ganzzahlstellen
 Contable	Buchhaltung
 Contable doble	Buchhaltung doppelt
 Ft	Ft
-Los que ya usa el libro	In der Mappe bereits verwendet
 Muy fino	Haarlinie
 Raya y dos puntos	Strich-Punkt-Punkt
 Rayas gruesas	Dicke Striche
@@ -6119,3 +6117,11 @@ Borrar el filtro	Filter löschen
 Volver a aplicar	Erneut anwenden
 Científico  1,23E+03	Wissenschaftlich  1,23E+03
 Fracción  1/2	Bruch  1/2
+Convertir textos en números	Text in Zahlen umwandeln
+No hay textos que digan un número en la selección	Kein Text der Auswahl ist eine Zahl
+1 texto convertido en número	1 Text in eine Zahl umgewandelt
+{} textos convertidos en números	{} Texte in Zahlen umgewandelt
+El libro no tiene comentarios	Die Arbeitsmappe enthält keine Kommentare
+Todos los comentarios	Alle Kommentare
+Imprimir títulos y cuadrícula…	Drucktitel und Gitternetzlinien…
+Los que usa el libro y los más usados	Die der Arbeitsmappe und die üblichen

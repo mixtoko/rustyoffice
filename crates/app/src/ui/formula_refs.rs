@@ -2,7 +2,8 @@
 //! the text, as in the other spreadsheets.
 use super::sheet::{CellEdit, POINTED};
 use crate::sheet_view::SheetView;
-use ::spreadsheet::{cell_ref, r1c1, Range, Workbook, MAX_COLS, MAX_ROWS};
+use ::spreadsheet::{cell_ref, r1c1, Range, MAX_COLS, MAX_ROWS};
+use std::collections::HashMap;
 
 /// A piece of the text and its colour.
 #[derive(Clone, PartialEq, Debug)]
@@ -113,13 +114,6 @@ pub(super) fn references(t: &str) -> Vec<Named<'_>> {
     o
 }
 
-/// The sheet that a reference is of: that of the cell if it does not say it.
-fn sheet_of(l: &Workbook, own: usize, name: Option<&str>) -> Option<usize> {
-    let Some(name) = name else { return Some(own) };
-    let name = name.to_lowercase();
-    l.sheets.iter().position(|h| h.name.to_lowercase() == name)
-}
-
 /// Gives a colour to what the formula of `c` names, and to its cells in the sheet that is seen.
 pub(super) fn mark(c: &mut CellEdit, v: &mut SheetView) {
     c.named.clear();
@@ -127,8 +121,13 @@ pub(super) fn mark(c: &mut CellEdit, v: &mut SheetView) {
         return;
     }
     let mut known: Vec<(Option<usize>, Range)> = vec![];
+    // Each name is looked for once: there may be hundreds of sheets.
+    let mut sheets: HashMap<std::borrow::Cow<str>, Option<usize>> = HashMap::new();
     for r in references(&c.field.text) {
-        let i = sheet_of(&v.workbook, c.sheet, r.sheet.as_deref());
+        let i = match r.sheet {
+            None => Some(c.sheet),
+            Some(n) => *sheets.entry(n).or_insert_with_key(|n| v.workbook.sheet_index(n)),
+        };
         if i.is_none() {
             continue;
         }

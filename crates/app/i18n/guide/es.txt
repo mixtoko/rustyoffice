@@ -75,11 +75,11 @@ En el mismo menú, elige {Exportar un PDF censurado…}.
 	Ver > Inmovilizar la primera fila
 Para fijar más, ponte en la primera celda que se mueve.	Ver > Inmovilizar hasta aquí
 * Imprimir en una página | ajustar, escala, reducir
-	Formato > Impresión de la hoja…
+	Formato > Imprimir títulos y cuadrícula…
 Elige {Ajustar a páginas} y escribe 1 en {Páginas de ancho}.
 Deja {Páginas de alto} vacío si la lista es larga.
 * Repetir los títulos al imprimir | filas que repetir, imprimir títulos
-	Formato > Impresión de la hoja…
+	Formato > Imprimir títulos y cuadrícula…
 En {Filas que se repiten} escribe 1:1.
 * Imprimir solo una parte | área, rango de impresión
 Selecciona las celdas.	Formato > Definir área de impresión

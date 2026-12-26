@@ -513,7 +513,6 @@ Libro	Pasta de trabalho
 Ámbito	Escopo
 El filtro necesita una fila de títulos y datos debajo	O filtro precisa de uma linha de títulos com dados abaixo dela
 Escribe cuántos, con un número entero	Digite quantos, como número inteiro
-Impresión de la hoja…	Impressão da planilha…
 Escribe la escala	Digite a escala
 Escribe las columnas así: A:B	Digite as colunas assim: A:B
 Escribe las filas así: 1:2	Digite as linhas assim: 1:2
@@ -1474,7 +1473,6 @@ Cifras enteras como mínimo	Mínimo de dígitos inteiros
 Contable	Contábil
 Contable doble	Contábil duplo
 Ft	Ft
-Los que ya usa el libro	Já usados na pasta de trabalho
 Muy fino	Muito fino
 Raya y punto	Traço e ponto
 Raya y dos puntos	Traço e dois pontos
@@ -2282,3 +2280,11 @@ Borrar el filtro	Limpar filtro
 Volver a aplicar	Reaplicar
 Científico  1,23E+03	Científico  1,23E+03
 Fracción  1/2	Fração  1/2
+Convertir textos en números	Converter texto em números
+No hay textos que digan un número en la selección	Nenhum texto da seleção é um número
+1 texto convertido en número	1 texto convertido em número
+{} textos convertidos en números	{} textos convertidos em números
+El libro no tiene comentarios	A pasta de trabalho não tem comentários
+Todos los comentarios	Todos os comentários
+Imprimir títulos y cuadrícula…	Imprimir títulos e linhas de grade…
+Los que usa el libro y los más usados	Os da pasta de trabalho e os mais usados

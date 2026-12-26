@@ -1700,7 +1700,6 @@ no termina en	ne finit pas par
 o bien	ou
 y además	et
 Filtro estándar…	Filtre standard…
-Impresión de la hoja…	Impression de la feuille…
 Ajustar a páginas	Ajuster aux pages
 Columnas que se repiten	Colonnes à répéter
 Escala	Échelle
@@ -4696,7 +4695,6 @@ Cifras enteras como mínimo	Chiffres entiers au minimum
 Contable	Comptable
 Contable doble	Comptable double
 Ft	Ft
-Los que ya usa el libro	Déjà utilisés dans le classeur
 Muy fino	Très fin
 Raya y dos puntos	Tiret point point
 Rayas gruesas	Tirets épais
@@ -6119,3 +6117,11 @@ Borrar el filtro	Effacer le filtre
 Volver a aplicar	Réappliquer
 Científico  1,23E+03	Scientifique  1,23E+03
 Fracción  1/2	Fraction  1/2
+Convertir textos en números	Convertir le texte en nombres
+No hay textos que digan un número en la selección	Aucun texte de la sélection n'est un nombre
+1 texto convertido en número	1 texte converti en nombre
+{} textos convertidos en números	{} textes convertis en nombres
+El libro no tiene comentarios	Le classeur n'a pas de commentaires
+Todos los comentarios	Tous les commentaires
+Imprimir títulos y cuadrícula…	Imprimer les titres et le quadrillage…
+Los que usa el libro y los más usados	Ceux du classeur et les plus courants

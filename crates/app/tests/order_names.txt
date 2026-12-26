@@ -1,5 +1,6 @@
 Calc >Datos/Agrupar y esquema
 Calc >Datos/Tabla dinámica
+Calc >Editar/Comentarios
 Calc >Editar/Control de cambios
 Calc >Editar/Pegar solo
 Calc >Formato/Alinear
@@ -138,11 +139,17 @@ Calc Dialog(Calc(More(FlashFill)))
 Calc Dialog(Calc(More(FromFile)))
 Calc Dialog(Calc(More(Invalid)))
 Calc Dialog(Calc(More(Names)))
+Calc Dialog(Calc(More(Notes(None))))
+Calc Dialog(Calc(More(Notes(Some(false)))))
+Calc Dialog(Calc(More(Notes(Some(true)))))
 Calc Dialog(Calc(More(Quick(ClearAll))))
 Calc Dialog(Calc(More(Quick(ClearLinks))))
 Calc Dialog(Calc(More(Quick(ClearNotes))))
+Calc Dialog(Calc(More(Quick(Comment(false)))))
+Calc Dialog(Calc(More(Quick(Comment(true)))))
 Calc Dialog(Calc(More(Quick(Merge { rows: false }))))
 Calc Dialog(Calc(More(Quick(Merge { rows: true }))))
+Calc Dialog(Calc(More(Quick(ToNumbers))))
 Calc Dialog(Calc(More(Quick(Turn(-45)))))
 Calc Dialog(Calc(More(Quick(Turn(-90)))))
 Calc Dialog(Calc(More(Quick(Turn(0)))))

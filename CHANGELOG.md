@@ -13,9 +13,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: more at hand on the Home tab**: Paste only the values, the formulas or the formats, transposed or as a link; Merge Across, Merge Without Centering and Unmerge;
   indents; text at an angle, vertical or turned; the comma style; scientific and fraction formats; left, right, thick and double borders; and Clear All, only the comments or
   only the hyperlinks. They are in the Edit and Format menus too.
+- **RustyCalc: Convert Text to Numbers** (Edit menu, and More Tools on the Data tab), for the amounts, dates and percentages that came as texts and that nothing adds up.
+- **RustyCalc: Next Comment and Previous Comment**, through all the sheets, beside the order that shows, hides or deletes them all.
+- **RustyCalc: the custom number format has the usual codes to start from**, not only those of the workbook.
 - **Charts: trend lines, error bars, a secondary axis and the table of the data are in Add Chart Element**, for the series that is chosen; Change Chart Type and Select Data are
   the first buttons of their group.
 - **RustyCalc: a web or e-mail address that is typed becomes a link.** Undo once and it is plain text.
+
+### Changed
+- RustyCalc: what was called Sheet Printing is now Print Titles and Gridlines, which is what is looked for in it.
 
 ### Fixed
 - **RustyCalc: a line break typed in a cell (Alt+Enter) is seen as two lines.** It was kept, but shown in one line until text wrapping was turned on by hand.

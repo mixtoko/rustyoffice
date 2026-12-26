@@ -108,6 +108,7 @@ The complete list, app by app. The [README](../README.md) has the short version,
 - Trace precedents, dependents and errors with arrows, and a list of the errors of the sheet.
 - Evaluate a formula step by step, and a list of watched cells that is seen from any sheet.
 - Flash Fill from examples: the first name, the initials, the domain of an address… If the examples can be understood in more than one way, it asks for another instead of guessing.
+- Convert to numbers the texts that say an amount, a date or a percentage (Edit menu), and go from one comment to another through the whole workbook.
 - Go to special cells: empty, with formulas, with errors, visible, not protected, with a comment, with validation…
 
 ## RustyImpress

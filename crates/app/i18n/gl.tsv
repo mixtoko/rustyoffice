@@ -1661,7 +1661,6 @@ no termina en	non remata por
 o bien	ou ben
 y además	e ademais
 Filtro estándar…	Filtro estándar…
-Impresión de la hoja…	Impresión da folla…
 Ajustar a páginas	Axustar a páxinas
 Columnas que se repiten	Columnas que se repiten
 Escala	Escala
@@ -4632,7 +4631,6 @@ Cifras enteras como mínimo	Cifras enteiras como mínimo
 Contable	Contable
 Contable doble	Contable dobre
 Ft	Ft
-Los que ya usa el libro	Os que xa usa o libro
 Muy fino	Moi fino
 Raya y dos puntos	Raia e dous puntos
 Rayas gruesas	Raias grosas
@@ -6055,3 +6053,11 @@ Borrar el filtro	Borrar o filtro
 Volver a aplicar	Volver aplicar
 Científico  1,23E+03	Científico  1,23E+03
 Fracción  1/2	Fracción  1/2
+Convertir textos en números	Converter textos en números
+No hay textos que digan un número en la selección	Ningún texto da selección é un número
+1 texto convertido en número	1 texto convertido en número
+{} textos convertidos en números	{} textos convertidos en números
+El libro no tiene comentarios	O libro non ten comentarios
+Todos los comentarios	Todos os comentarios
+Imprimir títulos y cuadrícula…	Imprimir títulos e grade…
+Los que usa el libro y los más usados	Os do libro e os máis usados

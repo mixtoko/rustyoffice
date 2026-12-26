@@ -1,10 +1,12 @@
 //! What a single click or key does to the cells in other spreadsheets: merging without centring or
 //! row by row, the indent one step more or less, everything out of the cells at once, and what typing
 //! a text with several lines or an address brings with it.
-use crate::edit::{Editor, R};
-use crate::merging::{at_stake, Keep};
+use crate::edit::{Content, Editor, R};
+use crate::eval::Value;
+use crate::merging::{at_stake, Keep, MAX_TEXT};
 use crate::sheet_extras::Clear;
-use crate::{Range, Restyle, Sheet, Workbook};
+use crate::{Kind, Range, Restyle, Sheet, Workbook};
+use std::collections::HashMap;
 
 /// Rows merged one by one at most: more would leave a file that takes long to open.
 const MOST_ROWS: u32 = 10_000;
@@ -58,15 +60,59 @@ impl Editor {
         if across && r.f1 - r.f0 >= MOST_ROWS {
             return Err("Son demasiadas filas de una vez".into());
         }
+        if (r.f0, r.c0) == (r.f1, r.c1) {
+            return Err("Selecciona varias celdas para combinarlas".into());
+        }
+        self.may_merge(&l.sheets[i], r)?;
         self.joined(l, |e, l| {
             // What there was merged inside gives way.
             e.unmerge(l, i, &[r])?;
+            let h = l.sheets[i].clone();
+            let (mut change, mut moves) = (vec![], Vec::<Range>::new());
             for p in pieces(r, across) {
-                let was = l.styles.style(l.sheets[i].style(p.f0, p.c0)).h;
-                e.merge_keeping(l, i, p, keep)?;
-                e.style(l, i, Range::single(p.f0, p.c0), &|_, _| vec![Restyle::HAlign(was)])?;
+                let mut full = h.in_range(p).filter(|(_, c)| c.kind != Kind::Blank || c.formula).map(|(f, c)| (f, c.col as u32)).peekable();
+                let Some(&first) = full.peek() else { continue };
+                let corner = (p.f0, p.c0);
+                let mut text = String::new();
+                let mut n = 0;
+                let joined = keep == Keep::Joined;
+                for (f, c) in full {
+                    n += 1;
+                    if joined && text.len() <= 4 * MAX_TEXT {
+                        let x = l.visible(&h, f, c);
+                        if !text.is_empty() && !x.is_empty() {
+                            text.push(' ');
+                        }
+                        text.push_str(&x);
+                    }
+                    if (f, c) != first {
+                        change.push((f, c, Some(Content::empty()), None));
+                    }
+                }
+                if joined && n > 1 {
+                    change.retain(|x| (x.0, x.1) != corner);
+                    if first != corner {
+                        change.push((first.0, first.1, Some(Content::empty()), None));
+                    }
+                    let text: String = text.chars().take(MAX_TEXT).collect();
+                    change.push((corner.0, corner.1, Some(Content::from_value(Value::Txt(text))), None));
+                } else if first != corner {
+                    // Those of the same column in rows that follow one another go together.
+                    match moves.last_mut().filter(|m| across && m.f1 + 1 == first.0 && m.c0 == first.1) {
+                        Some(m) => m.f1 = first.0,
+                        None => moves.push(Range::single(first.0, first.1)),
+                    }
+                }
             }
-            Ok(())
+            if !change.is_empty() {
+                e.change(l, i, change, r)?;
+            }
+            for m in moves {
+                // Moved, so the formulas that use it follow it.
+                let what = Editor::copy(l, i, m, String::new(), true);
+                e.paste(l, i, Range::single(if across { m.f0 } else { r.f0 }, r.c0), &what, false)?;
+            }
+            e.put_merged(l, i, r, pieces(r, across).collect())
         })
     }
     /// Unmerges what is merged in the ranges. Returns how many there were.
@@ -119,6 +165,53 @@ impl Editor {
             }
             Ok(had.len())
         })
+    }
+    /// The texts that say a number, a date or a percentage become what they say, as if they were typed
+    /// again: with them as texts nothing adds them up. Returns how many there were.
+    pub fn texts_to_numbers(&mut self, l: &mut Workbook, i: usize, v: &[Range]) -> R<usize> {
+        if self.is_csv() {
+            return Ok(0);
+        }
+        let h = l.sheets[i].clone();
+        let mut change = vec![];
+        // The style of each one without the format of the texts.
+        let mut plain: HashMap<u16, u16> = HashMap::new();
+        for r in crate::areas::disjoint(v) {
+            for (f, x) in h.in_range(r) {
+                if x.formula || !matches!(x.kind, Kind::SharedStr | Kind::Inline) || h.array(f, x.col as u32).is_some() {
+                    continue;
+                }
+                let t = l.raw(&h, x).to_string();
+                let t = t.trim();
+                // Nothing longer is a number; and what is typed as a formula goes on as a text.
+                if t.is_empty() || t.len() > 60 || t.starts_with('=') || !t.bytes().any(|b| b.is_ascii_digit()) {
+                    continue;
+                }
+                let own = h.style(f, x.col as u32);
+                let style = match plain.get(&own) {
+                    Some(s) => *s,
+                    None => {
+                        let s = if l.styles.format(own).is_text() { self.derive(l, own, &Restyle::Format("General".into()))? } else { own };
+                        plain.insert(own, s);
+                        s
+                    }
+                };
+                let (said, code) = self.read_as(l, i, (f, x.col as u32), style, t)?;
+                if !matches!(said.value, Value::Num(_)) {
+                    continue;
+                }
+                let style = match code {
+                    Some(k) => self.derive(l, style, &Restyle::Format(k.into()))?,
+                    None => style,
+                };
+                change.push((f, x.col as u32, Some(said), (style != own).then_some(style)));
+            }
+        }
+        let n = change.len();
+        if let Some(focus) = v.first().filter(|_| n > 0) {
+            self.change(l, i, change, *focus)?;
+        }
+        Ok(n)
     }
     /// Writes in a cell what was typed. A text with several lines is seen in several lines.
     pub fn write_typed(&mut self, l: &mut Workbook, i: usize, (f, c): (u32, u32), t: String) -> R<()> {

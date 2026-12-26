@@ -1702,7 +1702,6 @@ no termina en	does not end with
 o bien	or
 y además	and
 Filtro estándar…	Standard Filter…
-Impresión de la hoja…	Sheet Printing…
 Ajustar a páginas	Fit to pages
 Columnas que se repiten	Columns to repeat
 Escala	Scale
@@ -4697,7 +4696,6 @@ Cifras enteras como mínimo	Minimum integer digits
 Contable	Accounting
 Contable doble	Double accounting
 Ft	Ft
-Los que ya usa el libro	Already used in the workbook
 Muy fino	Hairline
 Raya y dos puntos	Dash dot dot
 Rayas gruesas	Medium dashes
@@ -6121,3 +6119,11 @@ Borrar el filtro	Clear Filter
 Volver a aplicar	Reapply
 Científico  1,23E+03	Scientific  1.23E+03
 Fracción  1/2	Fraction  1/2
+Convertir textos en números	Convert Text to Numbers
+No hay textos que digan un número en la selección	No text in the selection says a number
+1 texto convertido en número	1 text converted to a number
+{} textos convertidos en números	{} texts converted to numbers
+El libro no tiene comentarios	The workbook has no comments
+Todos los comentarios	All Comments
+Imprimir títulos y cuadrícula…	Print Titles and Gridlines…
+Los que usa el libro y los más usados	Those of the workbook and the usual ones
