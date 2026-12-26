@@ -111,6 +111,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyWriter: named sections can come from a file and be hidden by a condition** (Insert > Named Sections). The file is only read when it is asked for, after its whole path is shown, and never because the document names it. The condition, as `Kind EQ "draft"`, looks at the variables of the document each time they change or with F9. Both are kept in ODT and DOCX: the link was lost, and the condition could not be changed.
 - **RustyWriter: pictures of a DOCX cut to a shape, with a shadow, a glow, soft edges, a reflection or in two tones look as in Word**, on screen, on paper and in PDF. They were seen as plain rectangles. In ODT they are saved as shapes filled with the picture, as LibreOffice has them; the reflection, that ODT does not have, is kept for this suite and told on saving.
 - **RustyWriter: text goes close round the outline of a picture or a shape**, not round its box, with the tight and through wrapping of Word and the contour of LibreOffice.
   Choosing Tight takes the outline of the shape, or what is seen of a picture with something clear; the one that a file brings is kept. It was read as a square.

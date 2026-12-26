@@ -865,7 +865,6 @@ ya hay una sección con ese nombre	já existe uma secção com esse nome
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	uma quebra de secção não cabe dentro de uma secção com nome: ponha-a antes ou depois
 lo que hay en las secciones ocultas no se guarda	o conteúdo das secções ocultas não é guardado
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	As secções ligadas a outro ficheiro são guardadas com o seu conteúdo, sem a ligação.
-Las secciones que se ocultan con una condición se quedan como están ahora.	As secções que se ocultam com uma condição ficam como estão agora.
 Las notas que se numeran por capítulo se cuentan por sección.	As notas numeradas por capítulo contam-se por secção.
 no es un estilo de Fontwork	não é um estilo de Fontwork
 esta forma no tiene texto	esta forma não tem texto
@@ -1407,3 +1406,4 @@ los comentarios de esta diapositiva no admiten respuestas	os comentários deste 
 ese comentario no se puede resolver	esse comentário não pode ser resolvido
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	esse comentário pertence a um objeto ou texto do diapositivo: não pode ser movido
 alguna imagen recortada que rellena una forma se ve entera	alguma imagem recortada que preenche uma forma vê-se inteira
+esa sección pasa de una página a otra distinta: no se puede cambiar entera	essa secção passa de uma página para outra diferente: não se pode mudar inteira

@@ -437,7 +437,6 @@ ya hay una sección con ese nombre	já existe uma seção com esse nome
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	uma quebra de seção não cabe dentro de uma seção com nome: coloque-a antes ou depois
 lo que hay en las secciones ocultas no se guarda	o conteúdo das seções ocultas não é salvo
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	As seções vinculadas a outro arquivo são salvas com o seu conteúdo, sem o vínculo.
-Las secciones que se ocultan con una condición se quedan como están ahora.	As seções que são ocultadas por uma condição ficam como estão agora.
 Las notas que se numeran por capítulo se cuentan por sección.	As notas numeradas por capítulo são contadas por seção.
 # PDF import
 el PDF es demasiado grande	o PDF é grande demais
@@ -751,3 +750,4 @@ los comentarios de esta diapositiva no admiten respuestas	os comentários deste 
 ese comentario no se puede resolver	esse comentário não pode ser resolvido
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	esse comentário pertence a um objeto ou texto do slide: não pode ser movido
 alguna imagen recortada que rellena una forma se ve entera	alguma imagem recortada que preenche uma forma aparece inteira
+esa sección pasa de una página a otra distinta: no se puede cambiar entera	essa seção passa de uma página para outra diferente: não é possível mudá-la inteira

@@ -1,6 +1,9 @@
 //! Named sections: put around some paragraphs, renamed, protected, hidden and taken away. A
 //! section cut in parts by a change of page is several elements with the same name.
 use super::*;
+use crate::compare::Patch;
+use crate::fields::FieldData;
+use ooxml::condition::Condition;
 use std::collections::HashMap;
 use ooxml::named_section::{clean_name, hide_text};
 
@@ -297,5 +300,75 @@ impl Editor {
             })?;
             e.near(sel.1, None)
         })
+    }
+
+    /// Whether a condition holds now: the names in it are the variables of the document. `None` if it
+    /// is of something else, that only the program that wrote it knows.
+    fn holds(&self, condition: &str, d: &FieldData) -> Option<bool> {
+        let bare = condition.trim();
+        let bare = bare.strip_prefix("ooow:").unwrap_or(bare).trim();
+        match bare.to_ascii_lowercase().as_str() {
+            "true" => return Some(true),
+            "false" => return Some(false),
+            b => {
+                if let Ok(n) = b.parse::<f64>() {
+                    return Some(n != 0.);
+                }
+            }
+        }
+        let known = |n: &str| ooxml::custom::find(&d.custom.variables, n).is_some();
+        let c = Condition::from_odf(condition, "1", "", None, &known)?;
+        let mut all = true;
+        c.each_field(&mut |i| all &= matches!(crate::fields::parse(i), Some(crate::fields::LiveField::Variable { .. })));
+        all.then(|| c.evaluate(&|i| d.of(i, "")) == "1")
+    }
+    /// Hides the sections whose condition holds, and shows the others that have one.
+    pub fn work_out_sections(&mut self, sel: Selection) -> R<Selection> {
+        if self.doc.named_sections.iter().all(|s| s.section.condition.is_none()) {
+            return Ok(sel);
+        }
+        let d = FieldData { custom: self.custom_data().into(), ..Default::default() };
+        let wrong: Vec<NamedSection> = self.named_sections().into_iter().filter_map(|s| {
+            let hidden = self.holds(s.condition.as_deref()?, &d)?;
+            (hidden != s.hidden).then_some(NamedSection { hidden, ..s })
+        }).collect();
+        self.as_one(|e| wrong.into_iter().try_fold(sel, |at, s| e.change_named_section(at, &s.name.clone(), &s)))
+    }
+    /// Puts in a linked section what its file has, read by `compare::run`: what it had goes away.
+    pub fn fill_section(&mut self, sel: Selection, name: &str, p: Patch) -> R<Selection> {
+        if p.version != self.version() {
+            return Err("el documento ha cambiado mientras se leía el otro: repítelo".into());
+        }
+        let mut parts = self.doc.named_sections.iter().filter(|x| x.section.name == name);
+        let (id, hidden) = parts.next().map(|x| (x.id, x.section.hidden)).ok_or("esa sección ya no está")?;
+        if parts.next().is_some() {
+            return Err("esa sección pasa de una página a otra distinta: no se puede cambiar entera".into());
+        }
+        if self.tree.root.find(id).is_none() {
+            return Err("esto va en el texto del documento".into());
+        }
+        self.on_sections = true;
+        self.not_recorded();
+        let r = self.put_patch(sel, p, |e, mut new| {
+            let (content, n) = e.tree.root.find(id).and_then(|x| x.child("sdtContent")).map(|c| (c.id, c.children.len())).ok_or("esa sección ya no está")?;
+            for h in &mut new {
+                let Child::E(x) = h else { continue };
+                // The pages are those of this document.
+                x.walk_mut(&mut |x| if x.is("pPr") { x.remove("sectPr"); });
+                if hidden {
+                    hide_text(x, true);
+                    e.number_new(x);
+                }
+            }
+            if !matches!(new.last(), Some(Child::E(x)) if x.is("p")) {
+                new.push(Child::E(e.e("p", &[])));
+            }
+            let first = new.iter().find_map(|h| if let Child::E(x) = h { x.is("p").then_some(x.id) } else { None });
+            e.subst(content, 0, n, new);
+            Ok(first.filter(|_| !hidden))
+        });
+        self.on_sections = false;
+        let s = r?;
+        Ok(self.valid(s))
     }
 }

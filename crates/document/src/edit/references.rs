@@ -597,6 +597,7 @@ impl Editor {
                 s = e.valid(s);
                 done.indexes += 1;
             }
+            s = e.work_out_sections(s)?;
             Ok((e.valid(s), done))
         })
     }

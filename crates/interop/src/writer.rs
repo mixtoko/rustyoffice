@@ -472,9 +472,9 @@ const FEATURES: &[Feature] = &[
     }),
     ("named-section", &[("<text:section ", 2), ("text:protected=\"true\"", 1)], &["protegido"], |e| {
         let s = line(e, "Texto protegido")?;
-        e.insert_named_section(s, &NamedSection { name: "Legal & más".into(), hidden: false, protected: true, key: None, look: None })?;
+        e.insert_named_section(s, &NamedSection { name: "Legal & más".into(), hidden: false, protected: true, ..Default::default() })?;
         let s = line(e, "Texto escondido")?;
-        e.insert_named_section(s, &NamedSection { name: "Oculta".into(), hidden: true, protected: false, key: None, look: None }).map(drop)
+        e.insert_named_section(s, &NamedSection { name: "Oculta".into(), hidden: true, protected: false, ..Default::default() }).map(drop)
     }),
     ("forms", &[("<loext:content-control |<field:fieldmark|<form:", 4)], &["Ana", "Dos"], |e| {
         let list = |free| FormKind::List { items: vec!["Uno".into(), "Dos".into()], free };
