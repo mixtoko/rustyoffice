@@ -67,6 +67,10 @@ pub(in crate::ui) fn languages(installed: &[String]) -> Vec<String> {
     v.truncate(200);
     v
 }
+/// The order for the language of the text, in the Tools menu.
+pub(super) fn text_language(mark: &dyn Fn(bool, &str) -> String) -> bar::Choice {
+    op(mark(false, "Idioma del texto elegido…"), "", tool(Tool::LanguageMenu))
+}
 /// Taken back, the dashes are there and writing goes on after them.
 fn dashes_to_line(e: &mut document::edit::Editor, s: document::edit::Selection) -> Result<document::edit::Selection, String> {
     let mark = e.step_mark();
@@ -124,7 +128,7 @@ impl App {
     /// In the Tools menu.
     pub(super) fn text_tools(mark: &dyn Fn(bool, &str) -> String) -> Vec<bar::Choice> {
         vec![
-            op(mark(false, "Idioma del texto elegido…"), "", tool(Tool::LanguageMenu)),
+            text_language(mark),
             op(mark(false, "Ordenar párrafos…"), "", tool(Tool::SortText)),
             op(mark(false, "Contar palabras…"), "", tool(Tool::WordCount)),
         ]
@@ -204,6 +208,10 @@ impl App {
                     1 => NOT_CHECKED.into(),
                     i => languages(&::spellcheck::available()).get(i as usize - 2)?.clone(),
                 };
+                if matches!(self.view(), Some(View::Slides(_))) {
+                    self.set_slide_language(l);
+                    return None;
+                }
                 self.edit_word(|e, s| {
                     // Nothing chosen: the paragraph.
                     let all = if s.0 == s.1 { (document::edit::TextPos { i: 0, ..s.1 }, document::edit::TextPos { i: e.len(s.1.p), ..s.1 }) } else { s };
@@ -334,21 +342,15 @@ impl App {
         }
     }
     fn language_menu(&mut self) {
-        if let Err(e) = self.prepare_word() {
+        let slides = matches!(self.view(), Some(View::Slides(_)));
+        if slides {
+            if self.slide_language().is_none() {
+                return self.notify("Elige antes un texto o una forma con texto");
+            }
+        } else if let Err(e) = self.prepare_word() {
             return self.notify(e);
         }
-        let now = self.vw_layout().and_then(|v| {
-            let p = v.cursor_pos()?;
-            v.with_editor(|e| {
-                let mut q = 0;
-                let x = e.paragraph(p.p)?;
-                let here = x.chunks.iter().find(|c| {
-                    q += c.content.len() as u32;
-                    q >= p.i
-                });
-                Some(here.map_or(x.end.lang, |c| c.prop.lang))
-            })?
-        });
+        let now = if slides { self.slide_language() } else { self.language_of_text() };
         let mark = |on: bool, s: String| format!("{}{s}", if on { "✓ " } else { "     " });
         let name = now.and_then(document::lang::name);
         let off = now == Some(document::lang::NO_PROOFING);
@@ -361,6 +363,20 @@ impl App {
         let own = self.areas.iter().find(|z| z.1 == tool(Tool::LanguageMenu)).map(|z| z.0);
         let (x, y) = own.filter(|c| c[1] > self.content[1]).map_or(self.menu_pos, |c| (c[0], c[1]));
         self.open_menu(x, y, v);
+    }
+    fn language_of_text(&mut self) -> Option<u16> {
+        self.vw_layout().and_then(|v| {
+            let p = v.cursor_pos()?;
+            v.with_editor(|e| {
+                let mut q = 0;
+                let x = e.paragraph(p.p)?;
+                let here = x.chunks.iter().find(|c| {
+                    q += c.content.len() as u32;
+                    q >= p.i
+                });
+                Some(here.map_or(x.end.lang, |c| c.prop.lang))
+            })?
+        })
     }
     fn flip(&mut self, upside_down: bool) {
         let Some(id) = self.refreshed_selection().map(|o| o.id) else { return };

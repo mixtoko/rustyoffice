@@ -110,6 +110,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyImpress and RustyDraw: Language of Selected Text and Thesaurus (Ctrl+F7)**, as in RustyWriter: in Tools, in the Review tab of the ribbon and, the language, in Character too. They are for the texts of the slides and for the speaker notes.
 - **The up and down arrows, and the wheel over the field being written, change the number in a field of a dialog**, in steps that go with its unit and within its limits. The wheel never changes a field it only passes over.
 - **RustyWriter: find and replace goes from one paragraph to the next**: `^p`, `^l` and `^t` as in Word, and with regular expressions `\n`, `$` and `^$` as in LibreOffice. It
   takes out the empty paragraphs and joins the lines pasted from a PDF. The first paragraph gives its format, and with the changes tracked each end is one of them.
@@ -194,6 +195,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- RustyCalc: writing in a cell seen only in part, after scrolling to the right or down, shows the rest of it and no more. The sheet jumped back to its first column or row.
+- **RustyImpress and RustyDraw check the spelling of each text in its own language**, as RustyWriter does, in the slides and in their notes. All of it was checked in one, and a slide in English was underlined whole.
+- What is marked as not to be checked is still so after saving in ODP, ODG or PPTX, and so is a language with a variant, as Valencian.
 - **A touchpad moves things by as much as the fingers do**: a small gesture passes one slide and not several, the zoom with Ctrl goes little by little, and lists, sheets, panels and
   dialogs follow the fingers. Each tiny movement counted as a whole notch of a wheel. The wheel of a mouse does what it did, and turning one that is also pushed sideways no longer scrolls down.
 - RustyImpress: the wheel moves speaker notes that are longer than their box, and in the slide sorter Ctrl and the wheel change the size of the slides in it. They changed the slide, and the zoom of the view behind.

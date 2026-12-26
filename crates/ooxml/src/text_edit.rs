@@ -72,6 +72,8 @@ pub enum TextFormat {
     Size(f32),
     Font(String),
     Color(Option<u32>),
+    /// A tag as `es-ES`; empty, that of the document, and `zxx`, none: it is not checked.
+    Language(String),
     /// A link: the attribute (`r:id` with the slide's prefix) and the relationship id;
     /// `None` removes it.
     Link(Option<(String, String, String, Option<String>)>),
@@ -456,6 +458,17 @@ pub fn apply(a: &mut Tree, rpr: &mut Elem, f: &TextFormat, pre: &str) {
                 let mut h = solid(a, pre, *c);
                 h.name = name(pre, "highlight").into();
                 insert(rpr, h, RPR_ORDER);
+            }
+        }
+        TextFormat::Language(l) => {
+            rpr.remove_attr("noProof");
+            match l.as_str() {
+                "" => {
+                    rpr.remove_attr("lang");
+                    rpr.remove_attr("altLang");
+                }
+                "zxx" => rpr.set_attr("noProof", "1"),
+                l => rpr.set_attr("lang", l),
             }
         }
         TextFormat::Baseline(0) => rpr.remove_attr("baseline"),
@@ -1509,6 +1522,24 @@ mod tests {
         in_body(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 1 }, BodyPos { p: 1, i: 0 }, p));
         assert_eq!(text(&a.root), "H");
         assert_eq!(para_count(&a.root), 1);
+    }
+    #[test]
+    fn the_language_of_a_stretch() {
+        let mut a = body(P);
+        let mut to = |l: &str| {
+            in_body(&mut a, |a, t, p| {
+                format_value(a, t, BodyPos { p: 0, i: 0 }, BodyPos { p: 0, i: 10 }, &TextFormat::Language(l.into()), p);
+                BodyPos::default()
+            });
+            xml(&a).replace('"', "'")
+        };
+        let x = to("en-GB");
+        assert!(x.contains("lang='en-GB'") && !x.contains("<a:rPr lang='es-ES'"), "{x}");
+        // Not checked, it still says which one it is.
+        let x = to("zxx");
+        assert!(x.contains("lang='en-GB' noProof='1'"), "{x}");
+        let x = to("");
+        assert!(!x.contains("noProof") && !x.contains("en-GB"), "{x}");
     }
     #[test]
     fn format_by_range() {

@@ -8,6 +8,7 @@ use std::time::Duration;
 
 mod dictionaries;
 mod others;
+mod slide_words;
 mod own_words;
 #[cfg(test)]
 mod shapes_tests;
@@ -46,7 +47,7 @@ pub(super) enum Oo {
 
 /// Where a misspelled word is, in each kind of document.
 #[derive(Clone, Debug, PartialEq)]
-pub(super) enum Place {
+pub(in crate::ui) enum Place {
     Word { page_idx: usize, misspelling: Misspelling },
     /// Bytes of a cell's text.
     Cell { sheet: usize, f: u32, c: u32, a: usize, b: usize },

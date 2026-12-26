@@ -35,6 +35,21 @@ pub(super) fn gesture(b: &mut Bench, how: &str, (x, y): (f32, f32)) {
     }
     b.paint();
 }
+/// What the wheel sends with Ctrl: whole notches of a mouse, or a touchpad, that leaves the zoom between two steps.
+const AS_IT_IS: &[f64] = &[];
+const NEAR: &[f64] = &[-60.; 3];
+const FAR: &[f64] = &[60.; 5];
+/// 113 %.
+const A_BIT_NEAR: &[f64] = &[-11., -20., -10.];
+/// 225 %.
+const VERY_NEAR: &[f64] = &[-90.; 3];
+const ZOOMS: [&[f64]; 5] = [AS_IT_IS, NEAR, FAR, A_BIT_NEAR, VERY_NEAR];
+fn zoomed(b: &mut Bench, zoom: &[f64]) {
+    for d in zoom {
+        b.app.wheel(0., *d, Mods { ctrl: true, ..Default::default() });
+        b.paint();
+    }
+}
 /// Where what is seen is, to tell whether it has moved.
 pub(super) fn seen(b: &mut Bench) -> Vec<f32> {
     match b.app.view() {
@@ -156,36 +171,71 @@ fn in_other_texts() {
         let path = d.join(format!("o.{ext}"));
         from.app.convert_to(&path).unwrap();
         let file = std::fs::read(&path).unwrap();
-        for zoom in [0, 3, -5] {
+        for zoom in ZOOMS {
             for how in HOWS {
                 let mut b = Bench::new();
                 b.open(&format!("o.{ext}"), &file);
                 b.app.move_to(450., 400.);
-                for _ in 0..(zoom as i32).abs() {
-                    b.app.wheel(0., if zoom > 0 { -60. } else { 60. }, Mods { ctrl: true, ..Default::default() });
-                    b.paint();
-                }
+                zoomed(&mut b, zoom);
                 for _ in 0..4 {
                     b.app.wheel(0., 330., Mods::default());
                     b.paint();
                 }
                 let Some((i, at)) = (20..150).find_map(|i| Some((i, place_of(&b, &format!("{i}")).filter(|p| p.1 > 300. && p.0 < 860.)?))) else {
-                    bad.push(format!("{ext} {zoom}: nothing seen"));
+                    bad.push(format!("{ext} {zoom:?}: nothing seen"));
                     continue;
                 };
+                // Seen from so near the lines start to the left of the window: there is nothing to click on.
+                let [x0, y0, w, h] = b.app.content;
+                let mut at = at;
+                if at.0 < x0 + 20. {
+                    b.app.wheel((at.0 - x0 - 60.) as f64, 0., Mods::default());
+                    b.paint();
+                    at = place_of(&b, &format!("{i}")).unwrap();
+                }
+                assert!(at.0 > x0 && at.0 < x0 + w && at.1 > y0 && at.1 < y0 + h, "{ext} {zoom:?}: {at:?} of {:?}", b.app.content);
                 let before = seen(&mut b);
                 gesture(&mut b, how, at);
                 let m = moved(&before, &seen(&mut b));
                 let Some(View::Word(v)) = b.app.view() else { panic!() };
                 let said = v.current_selection().map(|s| (v.editor().unwrap().logical(s.1.p), s.0 != s.1)).unwrap_or_default();
-                println!("{ext} {zoom} {how} on {i}: moved {m} {said:?}");
+                println!("{ext} {zoom:?} {how} on {i}: moved {m} {said:?}");
                 if m > 1. || how != "menu" && !said.0.contains(&i.to_string()) {
-                    bad.push(format!("{ext} {zoom} {how} on {i}: {m} {said:?}"));
+                    bad.push(format!("{ext} {zoom:?} {how} on {i}: {m} {said:?} at {at:?} of {:?}", b.app.content));
                 }
             }
         }
     }
     assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// A cell half under the headers: a click leaves the sheet where it is, and writing in it shows the rest of
+/// the cell and no more.
+#[test]
+fn in_a_cell_seen_in_part() {
+    for zoom in ZOOMS {
+        let mut b = Bench::new();
+        b.app.new_workbook();
+        b.wait();
+        b.app.move_to(300., 450.);
+        zoomed(&mut b, zoom);
+        b.app.wheel(-9000., 0., Mods::default());
+        b.paint();
+        let [x, y, w, h] = b.sheet_box("C4");
+        let start = b.sheet_box("A4")[0];
+        let hidden = w * 0.6;
+        b.app.wheel((x - start + hidden) as f64, 0., Mods::default());
+        b.paint();
+        let place = (start + w * 0.2, y + h / 2.);
+        assert_eq!(b.a_sheet().place(place.0, place.1), Some((Some(3), Some(2))), "{zoom:?}");
+        let before = seen(&mut b);
+        gesture(&mut b, "click", place);
+        assert!(moved(&before, &seen(&mut b)) < 1., "{zoom:?}");
+        assert_eq!(b.sheet_selection(), ((3, 3), (3, 2)), "{zoom:?}");
+        gesture(&mut b, "double", place);
+        let m = moved(&before, &seen(&mut b));
+        assert!((m - hidden).abs() < 1.5, "{zoom:?}: {m} and {hidden} were hidden");
+    }
 }
 
 /// A picture dropped after scrolling goes in the paragraph it falls on, without moving the page.
@@ -218,11 +268,13 @@ fn a_picture_dropped() {
 
 #[test]
 fn in_a_sheet() {
-    in_sheets("xlsx", 0);
-    in_sheets("ods", 3);
-    in_sheets("csv", -4);
+    in_sheets("xlsx", AS_IT_IS);
+    in_sheets("ods", NEAR);
+    in_sheets("csv", &FAR[..4]);
+    in_sheets("xlsx", A_BIT_NEAR);
+    in_sheets("ods", VERY_NEAR);
 }
-fn in_sheets(ext: &str, zoom: i32) {
+fn in_sheets(ext: &str, zoom: &[f64]) {
     let mut e = Bench::new();
     e.app.new_workbook();
     e.wait();
@@ -260,12 +312,13 @@ fn in_sheets(ext: &str, zoom: i32) {
                 b.cell_at("A1");
                 b.paint();
                 b.app.move_to(300., 450.);
-                for _ in 0..zoom.abs() {
-                    b.app.wheel(0., if zoom > 0 { -60. } else { 60. }, Mods { ctrl: true, ..Default::default() });
-                    b.paint();
-                }
+                zoomed(&mut b, zoom);
                 b.app.wheel(0., 1200., Mods::default());
                 b.app.wheel(0., 37., Mods::default());
+                // The zoom keeps what is under the mouse, so from near the first columns go under what is frozen
+                // or the pane on the left.
+                b.app.move_to(600., 450.);
+                b.app.wheel(-9000., 0., Mods::default());
                 b.paint();
                 let before = seen(&mut b);
                 let row = b.row_under(400.);
@@ -273,13 +326,16 @@ fn in_sheets(ext: &str, zoom: i32) {
                     let c = b.sheet_box(&format!("B{row}"));
                     (c[0] + 20., c[1] + c[3] / 2.)
                 };
+                assert!(b.a_sheet().place(place.0, place.1) == Some((Some(row - 1), Some(1))), "{ext} {how_is} {zoom:?}: B{row} is not at {place:?}");
                 gesture(&mut b, how, place);
                 let m = moved(&before, &seen(&mut b));
                 let sel = b.sheet_selection();
                 println!("{ext} {changed} {how_is} {how} row {row}: moved {m} {sel:?}");
                 let there = how == "menu" || sel == ((row - 1, row - 1), (row - 1, 1));
                 if m > 1. || !there && how != "shift" {
-                    bad.push(format!("{ext} {changed} {how_is} {how} {row}: {m} {sel:?}"));
+                    let after = seen(&mut b);
+                    let (c, a) = (b.sheet_box(&format!("B{row}")), b.sheet_box(&format!("A{row}")));
+                    bad.push(format!("{ext} {changed} {how_is} {how} {row}: {m} {sel:?} at {place:?} of {:?}, A {a:?} B {c:?} before {before:?} after {after:?}", b.app.content));
                 }
             }
         }

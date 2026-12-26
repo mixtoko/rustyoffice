@@ -238,6 +238,8 @@ pub struct GlyphInfo {
     /// Points added after each letter.
     pub spacing: f32,
     pub fill: Option<Color>,
+    /// As `document::lang` counts them.
+    pub lang: u16,
 }
 /// How the text sits in its shape, with what it inherits already worked out.
 #[derive(Clone, Copy, Debug, PartialEq)]

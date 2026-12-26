@@ -286,6 +286,10 @@ fn rpr(c: &Char, k: f64, lang: Option<Lang>) -> String {
     }
     o += ["", "<w:caps/>", "<w:smallCaps/>"][c.caps.unwrap_or(0) as usize % 3];
     o += ["", "<w:strike/>", "<w:dstrike/>"][c.strike.unwrap_or(0) as usize % 3];
+    let checked = c.lang != Some(super::language::Lang::NONE);
+    if !checked {
+        o += "<w:noProof/>";
+    }
     let _ = write!(o, "<w:color w:val=\"{:06X}\"/>", c.color.as_ref().map_or(0, |c| c.rgb & 0xFF_FFFF));
     if let Some(s) = c.spacing.filter(|s| *s != 0.) {
         let _ = write!(o, "<w:spacing w:val=\"{}\"/>", twips(s as f64 * 20. * k));
@@ -311,7 +315,7 @@ fn rpr(c: &Char, k: f64, lang: Option<Lang>) -> String {
         0 => {}
         b => o += if b > 0 { "<w:vertAlign w:val=\"superscript\"/>" } else { "<w:vertAlign w:val=\"subscript\"/>" },
     }
-    if let Some(l) = c.lang.or(lang) {
+    if let Some(l) = c.lang.or(lang).filter(|_| checked) {
         let _ = write!(o, "<w:lang w:val=\"{}\"/>", l.as_str());
     }
     o + "</w:rPr>"

@@ -23,7 +23,7 @@ mod shape_search;
 pub(super) mod redact;
 mod slide_page;
 pub(super) mod rich;
-mod notes_text;
+pub(super) mod notes_text;
 mod notes_master;
 pub(super) mod names;
 pub(super) use stroke::draw_shapes::preview as preview_shape;
@@ -911,7 +911,7 @@ impl App {
         self.text_formats(vec![x]);
     }
     /// Several formats of the same letters, as one step to undo.
-    fn text_formats(&mut self, xs: Vec<TextFormat>) {
+    pub(super) fn text_formats(&mut self, xs: Vec<TextFormat>) {
         if xs.is_empty() {
             return;
         }
@@ -1588,6 +1588,9 @@ impl App {
                         o.push(rule());
                     }
                     o.extend(App::shape_entries(writing));
+                    if writing {
+                        o.push(op("Sinónimos…", "Ctrl+F7", Action::WriterLayout(super::writer_layout::Am::Thesaurus)));
+                    }
                     o.extend(self.shape_options(id));
                     if multiline {
                         o.push(op("Agrupar", "", Action::Impress(Op::Group)));

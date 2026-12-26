@@ -20,6 +20,7 @@ fn apply(l: &mut Letters, f: &TextFormat) {
         TextFormat::Size(s) => l.size = *s,
         TextFormat::Font(f) => l.font = f.clone(),
         TextFormat::Color(c) => l.color = *c,
+        TextFormat::Language(s) => l.lang = l.lang.map(|_| document::lang::number(s)),
         TextFormat::Link(_) | TextFormat::Clear => {}
     }
 }
@@ -41,8 +42,9 @@ pub(in crate::ui) fn for_slides(c: &Change) -> Option<TextFormat> {
         }),
         Change::Caps(n) => TextFormat::Caps(n),
         Change::Spacing(p) => TextFormat::Spacing(p),
+        Change::Language(n) => TextFormat::Language(super::super::letters::language_tag(n)),
         // They do not exist here, and are not offered.
-        Change::Raise(_) | Change::Hidden(_) | Change::Language(_) | Change::Stretch(_) | Change::Outline(_) | Change::Shadow(_) | Change::Relief(_) | Change::Emphasis(_) | Change::Features(..) | Change::Opacity(..) | Change::Turn(..) | Change::Overline(_) => return None,
+        Change::Raise(_) | Change::Hidden(_) | Change::Stretch(_) | Change::Outline(_) | Change::Shadow(_) | Change::Relief(_) | Change::Emphasis(_) | Change::Features(..) | Change::Opacity(..) | Change::Turn(..) | Change::Overline(_) => return None,
     })
 }
 
@@ -76,7 +78,9 @@ impl SlidesView {
     /// The letters at the cursor or of what is chosen, with what the next ones will have.
     pub(in crate::ui) fn letters(&self) -> Option<Letters> {
         let g = self.current_letter()?;
-        Some(letters_of(g, self.text.as_ref().map_or(&[], |t| &t.pending)))
+        let pending: &[TextFormat] = self.text.as_ref().map_or(&[], |t| &t.pending);
+        let lang = pending.iter().rev().find_map(|f| if let TextFormat::Language(s) = f { Some(document::lang::number(s)) } else { None }).unwrap_or(g.lang);
+        Some(Letters { lang: Some(lang), ..letters_of(g, pending) })
     }
 }
 

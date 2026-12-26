@@ -882,7 +882,7 @@ const SHOWING: &[Set] = &[
     set("Grabar", ic::MICROPHONE, 4, &[BigList(ic::MICROPHONE, "Grabar", &[on(show(OpX::Record(false))), on(show(OpX::Record(true))), Bar, on(show(OpX::ClearRecorded(false))), on(show(OpX::ClearRecorded(true)))])]),
     set("Configurar", ic::SHOW_SETUP, 5, &[Big(ic::SHOW_SETUP, "Configurar presentación", show(OpX::ShowSettings)), Big(ic::HIDE_SLIDE, "Ocultar diapositiva", im(Im::Hide)), Big(ic::CLOCK, "", show(OpX::Rehearse))]),
 ];
-const SPELL_SLIDES: Set = set("Revisión", ic::SPELL, 6, &[Big(ic::SPELL, "", spell(Oo::Check)), TYPING, CORRECT, CORRECT_SETUP]);
+const SPELL_SLIDES: Set = set("Revisión", ic::SPELL, 6, &[Big(ic::SPELL, "", spell(Oo::Check)), TYPING, Small(ic::BOOK, "", wl(Am::Thesaurus)), CORRECT, CORRECT_SETUP]);
 const COMPARE_SLIDES: Set = set("Comparar", ic::COMPARE, 2, &[Big(ic::COMPARE, "Comparar", deck(DeckCmd::Versus))]);
 const PASSWORDS: Set = set("Proteger", ic::LOCK, 1, &[Big(ic::LOCK, "Guardar con contraseña", Action::Password(password::Op::SaveAs))]);
 const REVIEW_IMPRESS: &[Set] = &[SPELL_SLIDES, ACCESSIBLE, LANGUAGE, COMMENTS_SLIDES, COMPARE_SLIDES, PASSWORDS];

@@ -97,15 +97,17 @@ struct Char {
     run: u32,
     /// What a field says: nobody wrote it here.
     computed: bool,
+    /// Language, as `document::lang` counts them.
+    lang: u16,
 }
 impl Char {
     /// Fields are not spell checked.
     fn source(&self) -> layout::SourcePos {
-        layout::SourcePos { lang: if self.computed { document::lang::NO_PROOFING } else { document::lang::UNSPECIFIED }, ..Default::default() }
+        layout::SourcePos { lang: if self.computed { document::lang::NO_PROOFING } else { self.lang }, ..Default::default() }
     }
     fn info(&self) -> GlyphInfo {
         let size = if self.rise != 0. { self.size / self.kept.raised } else { self.size } / if self.small { SMALL } else { 1. };
-        GlyphInfo { font: self.family.to_string(), size: (size / self.scale * 10.).round() / 10., bold: self.bold, italic: self.italic, underline: self.underline.is_some(), strike: self.strike > 0, color: self.color, rise: (self.base * 100.).round().clamp(-100., 100.) as i8, line: self.underline, line_color: self.underline_color, double_strike: self.strike == 2, caps: self.caps, spacing: (self.spacing / self.scale * 100.).round() / 100., fill: self.background }
+        GlyphInfo { font: self.family.to_string(), size: (size / self.scale * 10.).round() / 10., bold: self.bold, italic: self.italic, underline: self.underline.is_some(), strike: self.strike > 0, color: self.color, rise: (self.base * 100.).round().clamp(-100., 100.) as i8, line: self.underline, line_color: self.underline_color, double_strike: self.strike == 2, caps: self.caps, spacing: (self.spacing / self.scale * 100.).round() / 100., fill: self.background, lang: self.lang }
     }
 }
 enum Piece {
@@ -298,6 +300,10 @@ fn fit_scale(bodies: &[&Node]) -> ((f32, f32), bool) {
     }
 }
 
+/// The language some letters are in, from what `rPr` says.
+pub(crate) fn language(lang: Option<&str>, no_proof: Option<&str>) -> u16 {
+    if crate::is_true(no_proof) { document::lang::NO_PROOFING } else { lang.map_or(document::lang::UNSPECIFIED, document::lang::number) }
+}
 impl Slide<'_, '_> {
     /// `own_items` are the levels that come ahead of the style's colour.
     fn letter(&mut self, r: Option<&Node>, h: &Inheritance, lvl: &[&Node], own_items: usize, scale: f32) -> Char {
@@ -364,6 +370,7 @@ impl Slide<'_, '_> {
             link,
             run: 0,
             computed: false,
+            lang: language(attr("lang"), attr("noProof")),
         }
     }
 

@@ -371,7 +371,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     super::sections::read(pres_el, &names, &mut p.slides);
     p.show = super::show::from_odp(pres_el, &names, o.ours);
     // What the placeholders do not say is in the styles of their master, which take it from here.
-    p.lang = ["graphic", "presentation"].iter().filter_map(|k| o.default.get(k)?.child("style:text-properties")).find_map(|t| Lang::from_odf(t.attr("fo:language"), t.attr("fo:country")));
+    p.lang = ["graphic", "presentation"].iter().filter_map(|k| o.default.get(k)?.child("style:text-properties")).find_map(|t| Lang::from_odf(t.attr("fo:language"), t.attr("fo:country"), t.attr("style:rfc-language-tag")));
     super::language::settle(&mut p);
     super::auto_color::settle(&mut p, &mut |h| o.zip.borrow_mut().read(h));
     p.scale.unit = o.unit.get().unwrap_or_default();
@@ -921,7 +921,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             color: col,
             base: a("style:text-position").map(rise),
             link: None,
-            lang: Lang::from_odf(a("fo:language"), a("fo:country")),
+            lang: Lang::from_odf(a("fo:language"), a("fo:country"), a("style:rfc-language-tag")),
             outline: a("style:text-outline").map(|v| v == "true").filter(|v| *v),
             shadow: a("fo:text-shadow").map(|v| v != "none").filter(|v| *v),
             asian: None,

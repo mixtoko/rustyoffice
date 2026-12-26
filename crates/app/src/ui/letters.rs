@@ -132,6 +132,10 @@ impl Letters {
     }
 }
 
+/// What is written for a language: `zxx` is none, and nothing, that of the document.
+pub(super) fn language_tag(l: u16) -> String {
+    if l == document::lang::NO_PROOFING { "zxx".into() } else { document::lang::name(l).map_or_else(String::new, |n| n.to_string()) }
+}
 pub(super) fn of_document(c: &document::PropC) -> Letters {
     Letters {
         font: c.font.to_string(),
@@ -180,8 +184,7 @@ pub(super) fn for_document(c: &Change) -> CharFormat {
         Change::Features(g, f) => CharFormat::Features(g, f),
         Change::Opacity(v, c) => CharFormat::Opacity(v, c),
         Change::Turn(d, fit) => CharFormat::Turn(d, fit),
-        Change::Language(document::lang::NO_PROOFING) => CharFormat::Language("zxx".into()),
-        Change::Language(l) => CharFormat::Language(document::lang::name(l).map_or_else(String::new, |n| n.to_string())),
+        Change::Language(l) => CharFormat::Language(language_tag(l)),
     }
 }
 

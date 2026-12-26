@@ -33,7 +33,7 @@ pub(in crate::ui) struct ChosenCells {
 
 impl SlidesView {
     /// Cells chosen in the table being written in, grown to hold the merged ones whole.
-    pub(super) fn chosen_cells(&self) -> Option<(u32, CellRange)> {
+    pub(in crate::ui) fn chosen_cells(&self) -> Option<(u32, CellRange)> {
         let t = self.text.as_ref()?;
         let c = self.extra.cells.filter(|c| c.shape == t.shape)?;
         let mut g = CellRange::new(c.from, c.to);

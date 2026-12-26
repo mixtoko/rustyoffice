@@ -4,6 +4,7 @@
 use crate::text::{Line, Run};
 use crate::word_view::spelling::{default_lang, wavy, SharedStr, Verdict};
 use ::spellcheck::FastBuildHasher;
+use document::lang;
 use render::Command;
 use spreadsheet::shape_words::InShape;
 use std::cell::{Cell, RefCell};
@@ -57,7 +58,21 @@ fn fingerprint(s: &str) -> u64 {
     h.finish()
 }
 
+fn fingerprint_in(s: &str, langs: &[(usize, u16)]) -> u64 {
+    let mut h = ::spellcheck::FastHasher::default();
+    (s, langs).hash(&mut h);
+    h.finish()
+}
+
 impl SheetMisspellings {
+    /// The language of the letter `i` of a text, unless one was chosen for all.
+    fn own_language(&self, i: usize, langs: &[(usize, u16)]) -> Option<u16> {
+        langs.iter().find(|l| i < l.0).map(|l| l.1).filter(|_| self.lang.is_none())
+    }
+    /// The dictionary for the letter `i` of a text with several languages.
+    pub fn code_at(&self, i: usize, langs: &[(usize, u16)]) -> String {
+        self.own_language(i, langs).and_then(lang::name).map_or_else(|| self.code(), |l| l.to_string())
+    }
     pub fn code(&self) -> String {
         self.lang.clone().unwrap_or_else(|| default_lang().to_string())
     }
@@ -118,17 +133,21 @@ impl SheetMisspellings {
     }
     /// Misspelled words of a cell's text, if it was checked already or there is time.
     pub fn marks(&self, s: &str) -> Option<Marks> {
+        self.marks_in(s, &[])
+    }
+    /// The same with the language of each stretch, by where it ends (none: all in the usual one).
+    pub fn marks_in(&self, s: &str, langs: &[(usize, u16)]) -> Option<Marks> {
         if !self.active.get() || s.len() > MAX_TEXT || !s.chars().any(char::is_alphabetic) {
             return None;
         }
-        let h = fingerprint(s);
+        let h = if langs.is_empty() { fingerprint(s) } else { fingerprint_in(s, langs) };
         if let Some(m) = self.memo.borrow().get(&h) {
             return (!m.is_empty()).then(|| m.clone());
         }
         if self.is_late() {
             return None;
         }
-        let (m, full) = self.check(s)?;
+        let (m, full) = self.check_in(s, langs)?;
         let mut memo = self.memo.borrow_mut();
         if memo.len() > 100_000 {
             memo.clear();
@@ -143,6 +162,9 @@ impl SheetMisspellings {
     }
     /// Checks a text now, whatever the time. False if a dictionary is still loading.
     pub fn check(&self, s: &str) -> Option<(Marks, bool)> {
+        self.check_in(s, &[])
+    }
+    pub fn check_in(&self, s: &str, langs: &[(usize, u16)]) -> Option<(Marks, bool)> {
         let rev = self.rev.as_ref()?;
         let mut r = rev.lock().ok()?;
         self.sync_version(r.version);
@@ -162,7 +184,13 @@ impl SheetMisspellings {
         let mut full = true;
         for (a, b) in ::spellcheck::words(s) {
             let w = &s[a..b];
-            let h = fingerprint(w);
+            let own = self.own_language(a, langs);
+            if own == Some(lang::NO_PROOFING) {
+                continue;
+            }
+            let own = own.and_then(|n| Some((n, lang::name(n)?)));
+            let h = own.as_ref().map_or_else(|| fingerprint(w), |o| fingerprint_in(w, &[(0, o.0)]));
+            let code = own.as_ref().map_or(code, |o| &*o.1);
             let bad = match views.get(&h) {
                 Some(&m) => m,
                 None => match r.inspect(code, w) {

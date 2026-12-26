@@ -248,7 +248,7 @@ pub(super) struct WriterLayout {
     changes: Option<changes_ui::Panel>,
     check: Option<check_ui::Panel>,
     redaction: redact_ui::State,
-    dialog: Option<dialog::Dialog>,
+    pub(super) dialog: Option<dialog::Dialog>,
     object: Option<objects::Selected>,
     /// Whether an object can be turned: its tab, the version of the document, the object and the answer.
     turns: Option<((u64, u64, u32), bool)>,
