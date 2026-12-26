@@ -39,8 +39,8 @@ fn guid(s: &str) -> Option<String> {
     let ok = s.len() == 36 && s.bytes().enumerate().all(|(i, b)| if matches!(i, 8 | 13 | 18 | 23) { b == b'-' } else { b.is_ascii_hexdigit() });
     ok.then(|| format!("{{{}}}", s.to_ascii_uppercase()))
 }
-/// A name that no other line has.
-fn new_id() -> String {
+/// A name that nothing else has, as `{8-4-4-4-12}`.
+pub fn new_id() -> String {
     use std::hash::{BuildHasher, RandomState};
     let [a, b] = [0u8, 1].map(|n| RandomState::new().hash_one(n));
     format!("{{{:08X}-{:04X}-4{:03X}-{:04X}-{:012X}}}", a >> 32, a >> 16 & 0xFFFF, a & 0xFFF, b >> 48 & 0x3FFF | 0x8000, b & 0xFFFF_FFFF_FFFF)

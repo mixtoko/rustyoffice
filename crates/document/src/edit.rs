@@ -386,6 +386,9 @@ pub struct Editor {
     in_progress: Vec<Subst>,
     /// The file had notes or comments marked where they cannot be.
     moved_marks: bool,
+    /// Some bookmark may have to go back to its name ([`Editor::names_back`]): the numbers of those
+    /// of what had been moved before.
+    names_moved: Option<HashSet<String>>,
     /// It put or took away some linked text box.
     links_touched: bool,
     done: Vec<Step>,
@@ -1405,6 +1408,7 @@ impl Editor {
             in_progress: vec![],
             links_touched: false,
             moved_marks: false,
+            names_moved: None,
             done: vec![],
             gathering: 0,
             undone: vec![],
@@ -2590,6 +2594,9 @@ impl Editor {
         let revived = self.struck_rows_at(sel);
         let r = f(self);
         let r = if revived.is_empty() { r } else { r.and_then(|d| self.revive_rows(revived).map(|_| d)) };
+        if let Some(were) = self.names_moved.take().filter(|_| r.is_ok()) {
+            self.names_back(were);
+        }
         let r = self.refused.take().map_or(r, |e| Err(e.into())).and_then(|d| self.reread().map(|_| d));
         let r = r.and_then(|d| {
             if self.links_touched && self.doc.linked_boxes && self.mend_links()? {
@@ -4603,6 +4610,7 @@ impl Editor {
             refused: _,
             in_progress: _,
             moved_marks: _,
+            names_moved: _,
             links_touched: _,
             done: _,
             gathering: _,

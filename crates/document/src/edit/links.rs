@@ -151,6 +151,30 @@ impl Editor {
     /// Hyperlink on the selection; with nothing selected, changes the one at the cursor or types `text` linked.
     pub fn set_link(&mut self, sel: Selection, target: &str, text: &str) -> R<Selection> {
         let d = is_valid_target(target).ok_or("esa dirección no vale: pon una web (https://…), un correo o un marcador")?;
+        self.link_to(sel, d, text)
+    }
+    /// The same, to a file. It is only written: who opens it is who asks.
+    pub fn set_file_link(&mut self, sel: Selection, target: &str, text: &str) -> R<Selection> {
+        let d = target.trim().replace(' ', "%20");
+        if !ooxml::is_file_link(&d) {
+            return Err("ese no es el nombre de un archivo".into());
+        }
+        self.link_to(sel, d, text)
+    }
+    /// The same, to the paragraph of a heading, whatever is written in it later.
+    pub fn set_heading_link(&mut self, sel: Selection, heading: u32, text: &str) -> R<Selection> {
+        let n = len(&self.fonts(heading));
+        self.as_one(|e| {
+            let mut name = String::new();
+            e.step(sel, false, |e| {
+                name = e.hidden_bookmark(heading, 0, n)?;
+                e.reread()?;
+                Ok(sel)
+            })?;
+            e.link_to(sel, format!("#{name}"), text)
+        })
+    }
+    fn link_to(&mut self, sel: Selection, d: String, text: &str) -> R<Selection> {
         let (a, b) = self.normalized(sel);
         if a.p != b.p {
             return Err("el enlace tiene que estar dentro de un párrafo".into());

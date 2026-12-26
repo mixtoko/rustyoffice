@@ -10,11 +10,11 @@ use std::collections::{HashMap, HashSet};
 
 /// Parts that belong to a single one, by the kind of the relationship.
 const OWN: &[&str] = &[
-    "drawing", "vmlDrawing", "comments", "chart", "chartEx", "chartStyle", "chartColorStyle", "themeOverride", "chartUserShapes", "package", "oleObject", "printerSettings",
+    "drawing", "vmlDrawing", "comments", "threadedComment", "chart", "chartEx", "chartStyle", "chartColorStyle", "themeOverride", "chartUserShapes", "package", "oleObject", "printerSettings",
     "diagramData", "diagramLayout", "diagramQuickStyle", "diagramColors", "diagramDrawing",
 ];
 /// Relationships of the sheet that its copy keeps.
-pub(crate) const OF_SHEET: &[&str] = &["drawing", "vmlDrawing", "comments", "image", "package", "oleObject", "printerSettings"];
+pub(crate) const OF_SHEET: &[&str] = &["drawing", "vmlDrawing", "comments", "threadedComment", "image", "package", "oleObject", "printerSettings"];
 /// A chart hangs from a drawing, and its data from the chart: no more is needed.
 const DEPTH: usize = 6;
 /// What the copies of one operation may add to the file: a hundred sheets may show the same huge drawing.
@@ -111,6 +111,8 @@ pub(crate) struct Known {
     here: Option<HashMap<String, String>>,
     /// The types of the copies, that are written at the end.
     new: Vec<(String, String)>,
+    /// What the remarks of the threads are called in the copy: their notes say it too.
+    remarks: HashMap<String, String>,
     /// The first number that may be free for each kind of name.
     free: HashMap<String, usize>,
 }
@@ -229,6 +231,11 @@ impl Copier<'_> {
             }
             b = a.write();
         }
+        if matches!(kind, "comments" | "threadedComment") && memchr::memmem::find(&b, if kind == "comments" { b"tc=" } else { b"id=" }).is_some() {
+            let mut a = Tree::read(&b)?;
+            crate::threads::renamed(&mut a.root, &mut self.known.remarks);
+            b = a.write();
+        }
         // And its controls change the cells of the copy.
         if from.ends_with(".vml") && has_controls(&b) {
             if let Ok(mut a) = Tree::read(&well_formed(b.clone())) {
@@ -293,6 +300,14 @@ impl Copier<'_> {
                 self.lost |= !trip.controls(&mut a.root);
                 b = a.write();
             }
+        }
+        if matches!(kind, "comments" | "threadedComment") {
+            let mut a = Tree::read(&b)?;
+            crate::threads::renamed(&mut a.root, &mut self.known.remarks);
+            if kind == "threadedComment" {
+                crate::threads::bring_people(f.q, self.q, &mut a.root)?;
+            }
+            b = a.write();
         }
         let new = free_name_after(self.q, from, &mut self.known.free);
         let size = b.len();

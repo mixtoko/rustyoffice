@@ -838,7 +838,7 @@ impl Slide<'_, '_> {
                 let mut rec = [r(s, "l"), r(s, "t"), r(s, "r"), r(s, "b")];
                 // A negative crop leaves space around.
                 let padding = rec.map(|v| (-v).clamp(0., 10.));
-                rec = rec.map(|v| v.clamp(0., 0.95));
+                rec = ooxml::picture::some_seen(rec.map(|v| v.clamp(0., 0.95)));
                 let e = f.path(&["stretch", "fillRect"]);
                 let d = [r(e, "l"), r(e, "t"), r(e, "r"), r(e, "b")].map(|v| v.clamp(-10., 0.95));
                 let (x, y, w, h) = (x + w * d[0], y + h * d[1], w * (1. - d[0] - d[2]).max(0.01), h * (1. - d[1] - d[3]).max(0.01));
@@ -1253,7 +1253,7 @@ impl Slide<'_, '_> {
         if effects != effects::Effects::default() && d.cmds.len() > body {
             effects.inner(body, &mut self.m.effects, &mut d.cmds);
             effects.soften(body, &mut self.m.effects, &mut d.cmds);
-            effects.glow(body, &mut self.m.effects, &mut d);
+            effects::glow(&effects, body, &mut self.m.effects, &mut d);
         }
         if let Some(target) = s.children.first().and_then(|n| n.child("cNvPr")).and_then(|c| c.child("hlinkClick")).and_then(|h| link::target(h, rels)) {
             d.links.push(PageLink { turn: 0., bbox, target });
@@ -1351,15 +1351,15 @@ impl Slide<'_, '_> {
             };
             // Without fill or line, the letters are what casts it.
             if let Some(q) = shadow.filter(|_| fill.is_none() && stroke.is_none()) {
-                q.of_text(begin, self.background, rotation, &mut d);
+                shadow::of_text(&q, begin, self.background, rotation, &mut d);
             }
             if fill.is_none() && stroke.is_none() && d.cmds.len() > begin {
                 effects::Effects { bevel: None, ..effects }.inner(begin, &mut self.m.effects, &mut d.cmds);
-                effects.glow(begin, &mut self.m.effects, &mut d);
+                effects::glow(&effects, begin, &mut self.m.effects, &mut d);
             }
             // Blurred letters can be told: not in what is going to be redacted.
             if warp.is_none() && !self.m.layers.no_marks && d.cmds.len() > begin {
-                self.letters(tx).glow(begin, &mut self.m.effects, &mut d);
+                effects::glow(&self.letters(tx), begin, &mut self.m.effects, &mut d);
             }
             if editable {
                 recorded = Some(TextView { body: real.map_or(0, |t| t.id), bbox, frame: text::frame(&h.bodies), height, scale: self.m.text_scale.0, reduction: self.m.text_scale.1, upright, ..Default::default() });
@@ -2041,6 +2041,13 @@ mod tile_tests {
             assert_eq!(pictures(&e.page(0, &mut f).unwrap()), 1, "only that once");
         }
     }
+    /// Its width, its height and its pixels, drawn over black and over white as the screen does.
+    fn pixels_of(d: &Arc<Vec<u8>>) -> (usize, usize, Vec<u32>) {
+        let (w, h, _) = render::canvas::image_size(d).unwrap();
+        let c = [Command::Image { x: 0., y: 0., w: w as f32, h: h as f32, data: d.clone(), clip: [0.; 4] }];
+        let s = render::sprite::sprite(&mut Default::default(), &c, 1., 0., 0., [0, 0, w as i32, h as i32]).unwrap();
+        (s.w, s.h, s.px)
+    }
     /// The edge of a bevel is lighter on the side of the light and darker on the other, also when the shape turns.
     #[test]
     fn a_bevel_has_a_light_side_and_a_dark_one() {
@@ -2049,7 +2056,7 @@ mod tile_tests {
             let c = drawn(&figure(91, 0, &geo, "<a:p/>")).0;
             c.iter().filter_map(|c| match c {
                 Command::Figure(f) => match &f.fill {
-                    Some(Paint::Image { data, .. }) => Some(crate::effects::tests::image_of::read(data)),
+                    Some(Paint::Image { data, .. }) => Some(pixels_of(data)),
                     _ => None,
                 },
                 _ => None,

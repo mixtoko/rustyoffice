@@ -660,9 +660,11 @@ fn tried(name: &'static str, bytes: &[u8], edit: &Edit, (a, b): ((usize, u32), (
     }
     // An index goes before the paragraph that is seen at the cursor, and that is all the text up to an
     // end that is not struck out: not between two that somebody else has joined, as without tracking.
-    if a == b && name == "marks of others" && a.0 == 2 && ["contents", "bibliography", "figures", "index"].contains(&edit.name) {
-        return wrong.into_iter().filter(|w| w.what != "cursor").collect();
+    let before_both = a == b && name == "marks of others" && a.0 == 2 && ["contents", "bibliography", "figures", "index"].contains(&edit.name);
+    if before_both {
+        wrong.retain(|w| w.what != "cursor");
     }
+    let mut say = |what: &str, said: String| wrong.push(Wrong { what: what.into(), edit: edit.name, body: name, said: format!("{place} {said}") });
     let marked = seen(&e, Level::Marks);
     let recorded = marked != seen(&plain, Level::Marks);
     let mut was = open(bytes);
@@ -697,6 +699,7 @@ fn tried(name: &'static str, bytes: &[u8], edit: &Edit, (a, b): ((usize, u32), (
                         break;
                     }
                     if is != should && accept && level == Level::Text && (matches!(name, "marks of others" | "rows of others") && ["move par", "sort", "table to", "text to"].iter().any(|n| edit.name.starts_with(n))
+                        || before_both
                         // Of one left with only what others deleted, an index takes the place.
                         || matches!(name, "text of others" | "move") && matches!(edit.name, "contents" | "bibliography" | "figures" | "index")) {
                         // What is moved is a copy, without what somebody else had deleted in it: the
@@ -848,7 +851,10 @@ fn save_edited() {
 /// What must never happen. The rest has its reason: see [`tried`].
 fn grave(w: &Wrong) -> bool {
     const LEFT: [&str; 6] = ["column across a cell", "not recorded", "accept, what others deleted", "accept, at the edge", "accept, format of what follows", "cursor nowhere without tracking"];
-    !w.what.ends_with(" Marks") && !LEFT.iter().any(|x| w.what.starts_with(x))
+    // What is moved whole keeps its bookmarks and its comments.
+    const MOVED: [&str; 5] = ["text to table", "table to text", "sort", "move paragraphs", "drag to the"];
+    let whole = w.edit == "text to table" || w.body == "comment and bookmark in a word" && MOVED.iter().any(|x| w.edit.starts_with(x));
+    (whole || !w.what.ends_with(" Marks")) && !LEFT.iter().any(|x| w.what.starts_with(x))
 }
 /// A few of all of them, always the same.
 #[test]
@@ -950,7 +956,7 @@ fn what_went_wrong_once() {
         ("link", "0:2-0:2", &["link", "no link"]),
         ("own changes", "0:2-0:6", &["link", "style of letters", "more spacing", "move paragraphs down"]),
         ("sections", "1:1-1:1", &["caption", "table"]),
-        ("text of others", "0:4-0:4", &["link"]),
+        ("text of others", "0:4-0:4", &["link", "form text", "form box"]),
         ("note", "0:0-0:1", &["link", "caption", "move paragraphs down", "text to table"]),
         ("word in pieces", "0:0-0:0", &["replace one"]),
         ("words", "0:5-2:1", &["write in bold"]),
@@ -961,6 +967,9 @@ fn what_went_wrong_once() {
         ("field", "0:2-0:4", &["bibliography", "index", "contents", "figures"]),
         ("comment and bookmark over two", "0:1-0:3", &["bibliography", "index", "contents", "figures"]),
         ("comment and bookmark over two", "0:3-1:2", &["bibliography", "index", "contents", "figures"]),
+        ("comment and bookmark over two", "0:0-1:1", &["text to table", "move paragraphs down"]),
+        ("comment and bookmark in a word", "0:3-0:4", &["text to table", "move paragraphs down", "move paragraphs down and up", "sort", "drag to the end", "drag to the start"]),
+        ("marks of others", "2:0-2:0", &["index"]),
         ("comment and bookmark in a word", "0:4-0:5", &["bibliography", "index", "contents", "figures"]),
     ];
     let (docs, edits) = (bodies(), edits());

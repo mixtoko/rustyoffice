@@ -252,6 +252,25 @@ fn pictures_and_objects() {
     run(&mut b, Tool::Order(Depth::Front));
 }
 
+/// Two clicks on a picture open its properties; one only chooses it.
+#[test]
+fn two_clicks_on_a_picture() {
+    let d = testdir::TempDir::new("two_clicks");
+    let one = d.join("one.png");
+    image::RgbImage::from_pixel(40, 20, image::Rgb([0, 0, 255])).save(&one).unwrap();
+    let mut b = bench("");
+    let tab = b.app.tabs[0].id;
+    b.app.set_image(tab, one);
+    b.paint();
+    let r = vw(&mut b).object_places()[0];
+    for n in 1..=2 {
+        b.app.press(r[0] + r[2] / 2., r[1] + r[3] / 2., Mods::default(), n);
+        b.app.release(r[0] + r[2] / 2., r[1] + r[3] / 2.);
+        b.paint();
+        assert_eq!((b.app.object_selected(), b.app.dialog.is_some()), (true, n == 2));
+    }
+}
+
 #[test]
 fn comments_and_changes() {
     let mut b = bench("uno dos tres");

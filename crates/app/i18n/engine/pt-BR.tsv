@@ -119,7 +119,7 @@ Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	Há fór
 Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	Uma senha de proteção do Excel não pode ser salva em ODS: a estrutura da pasta de trabalho fica protegida sem senha.
 Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Uma senha de proteção do Excel não pode ser salva em ODS: a planilha fica protegida sem senha.
 Las hojas de gráfico y de macros no se guardan en ODS.	As planilhas de gráfico e de macros não são salvas em ODS.
-Los hilos de comentarios se guardan como notas simples.	Os tópicos de comentários são salvos como notas simples.
+Los comentarios con respuestas se guardan como una nota con todo lo que se dijo.	Os comentários com respostas são salvos como uma única nota com tudo o que foi dito.
 Las tablas de Excel se guardan como rangos normales.	As tabelas do Excel são salvas como intervalos normais.
 Las tablas de datos de Excel se guardan como valores.	As tabelas de dados do Excel são salvas como valores.
 Algún formato condicional no se pudo guardar en ODS.	Alguma formatação condicional não pôde ser salva em ODS.
@@ -257,7 +257,6 @@ No se ha llegado a una solución tras muchos intentos	Não foi possível chegar 
 No se ha encontrado ningún valor que dé ese resultado	Não foi encontrado nenhum valor que dê esse resultado
 Escribe a dónde lleva el enlace	Digite para onde o link leva
 Escribe la celda o el nombre al que lleva	Digite a célula ou o nome para onde ele leva
-Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Só são admitidos links da web (http, https), de e-mail (mailto) ou para um local da pasta de trabalho (#Planilha!A1)
 Un CSV no guarda enlaces: guárdalo como Excel	Um CSV não salva links: salve-o como Excel
 Escribe un nombre	Digite um nome
 Un nombre admite como mucho 255 caracteres	Um nome admite no máximo 255 caracteres
@@ -343,7 +342,6 @@ Son demasiados comentarios o validaciones de una vez: pega solo las fórmulas o 
 # Slides: objects, tables, links and comments
 la tabla sería demasiado grande	a tabela ficaria grande demais
 la diapositiva ya tiene demasiados comentarios	o slide já tem comentários demais
-los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	os comentários deste slide são conversas do PowerPoint: aqui só podem ser lidos
 solo se admiten direcciones web y de correo	só são aceitos endereços web e de e-mail
 # Charts
 No hay esa hoja	Essa planilha não existe
@@ -707,3 +705,19 @@ quien no conozca las imágenes vinculadas a celdas verá algunas como estaban an
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	faltam dados do CSV que não cabem em uma planilha: o arquivo continua como estava
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Há dados trazidos de outros arquivos de um modo que não se sabe atualizar aqui: ficam os valores.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	A pasta de trabalho já tem mil origens de dados: pare de atualizar alguma, ou traga os dados sem guardar de onde vêm
+Esa hoja ya no existe	Essa planilha não existe mais
+Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO.	As caixas de seleção das células são salvas em ODS como VERDADEIRO ou FALSO.
+Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.	As imagens que são o conteúdo de uma célula são salvas em ODS por cima dela.
+No hay casillas	Não há caixas de seleção
+Un CSV no guarda casillas: guárdalo como Excel	Um CSV não guarda caixas de seleção: salve-o como Excel
+casillas no válidas	caixas de seleção inválidas
+Son demasiados rangos	São intervalos demais
+Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Só são admitidos links da web (http, https), de e-mail (mailto), para um arquivo ou para um local da pasta de trabalho (#Planilha!A1)
+Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Intervalos demais desta célula têm senha: nem todos foram tentados
+Esa celda ya tiene un comentario	Essa célula já tem um comentário
+Escribe algo en el comentario	Escreva algo no comentário
+Ese comentario ya tiene demasiadas respuestas	Esse comentário já tem respostas demais
+las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	as respostas aos comentários são salvas como comentários separados, um após o outro
+los comentarios de esta diapositiva no admiten respuestas	os comentários deste slide não aceitam respostas
+ese comentario no se puede resolver	esse comentário não pode ser resolvido
+ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	esse comentário pertence a um objeto ou texto do slide: não pode ser movido

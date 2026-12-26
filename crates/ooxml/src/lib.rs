@@ -13,6 +13,7 @@ pub mod tree;
 pub mod parts;
 pub mod format;
 pub mod format_local;
+pub mod cell_pictures;
 pub mod chart;
 pub mod shade;
 pub mod shapes;
@@ -49,6 +50,8 @@ pub mod text_changes;
 pub mod letter_fx;
 pub mod text_edit;
 mod text_language;
+pub mod remarks;
+pub mod when;
 mod words;
 pub mod diagram;
 pub mod dos;
@@ -733,7 +736,6 @@ pub fn local_utc_offset(s: i64) -> i64 {
     days * 86400 + t.tm_hour as i64 * 3600 + t.tm_min as i64 * 60 + t.tm_sec as i64 - s
 }
 /// Days since 1970-01-01 for a date (month 1 to 12). Howard Hinnant's algorithm.
-#[cfg_attr(not(any(windows, test)), allow(dead_code))]
 fn days_since_1970(a: i64, m: i64, d: i64) -> i64 {
     let a = a - i64::from(m <= 2);
     let era = a.div_euclid(400);

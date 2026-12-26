@@ -129,6 +129,80 @@ impl Split {
     }
 }
 
+/// What the texts of a column are, once split.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub enum ColumnKind {
+    /// As if they were typed.
+    #[default]
+    General,
+    Text,
+    /// Dates with their day, month and year in that order: `"DMY"`, `"MDY"`, `"YMD"`…
+    Date(&'static str),
+    /// It is left out.
+    Skip,
+}
+/// How a column of texts is split, what each piece is and where it goes.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Columns {
+    pub by: Split,
+    /// Those that are missing are `General`.
+    pub kinds: Vec<ColumnKind>,
+    /// The first cell of the result, if it is not where the texts are.
+    pub to: Option<(u32, u32)>,
+}
+impl From<Split> for Columns {
+    fn from(by: Split) -> Columns {
+        Columns { by, kinds: vec![], to: None }
+    }
+}
+impl Columns {
+    /// It does something even with a text that is not split.
+    fn converts(&self) -> bool {
+        self.to.is_some() || self.kinds.iter().any(|k| *k != ColumnKind::General)
+    }
+}
+/// A date with its parts in that order, as it is typed anywhere, with what goes after it.
+fn dated(t: &str, order: &str) -> Option<String> {
+    let mut rest = t.trim();
+    let mut v = [0u32; 3];
+    let start = rest.bytes().take_while(|b| b.is_ascii_digit()).count();
+    if matches!(start, 6 | 8) {
+        // 20240305
+        for (x, k) in v.iter_mut().zip(order.bytes()) {
+            let n = if k == b'Y' { start - 4 } else { 2 };
+            *x = rest[..n].parse().ok()?;
+            rest = &rest[n..];
+        }
+    } else {
+        for (i, x) in v.iter_mut().enumerate() {
+            let n = rest.bytes().take_while(|b| b.is_ascii_digit()).count();
+            *x = rest.get(..n).filter(|n| (1..=4).contains(&n.len()))?.parse().ok()?;
+            rest = &rest[n..];
+            if i < 2 {
+                rest = rest.trim_start().strip_prefix(['/', '-', '.']).unwrap_or(rest).trim_start();
+            }
+        }
+    }
+    if !rest.is_empty() && !rest.starts_with([' ', 'T']) {
+        return None;
+    }
+    let part = |k: u8| order.bytes().position(|x| x == k).map(|i| v[i]);
+    let (d, m, y) = (part(b'D')?, part(b'M')?, part(b'Y')?);
+    // Of two figures, as Excel takes them.
+    let y = match y {
+        0..=29 => y + 2000,
+        30..=99 => y + 1900,
+        _ => y,
+    };
+    let days = match m {
+        2 => 28 + (y % 4 == 0 && y % 100 != 0 || y % 400 == 0) as u32,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    };
+    let fine = (1900..=9999).contains(&y) && (1..=12).contains(&m) && (1..=days).contains(&d);
+    fine.then(|| format!("{y:04}-{m:02}-{d:02}{}", rest.replacen('T', " ", 1)))
+}
+
 impl Editor {
     /// Fills the range with a series that starts in its first row (or column).
     pub fn fill_series(&mut self, l: &mut Workbook, i: usize, r: Range, in_rows: bool, kind: Series, step: f64, limit: Option<f64>) -> R<Range> {
@@ -308,10 +382,10 @@ impl Editor {
     }
 
     /// Splits the text of a column into the columns on its right.
-    pub fn text_to_columns(&mut self, l: &mut Workbook, i: usize, r: Range, by: &Split) -> R<Range> {
-        if r.c0 == r.c1 && l.sheets[i].tables.is_empty() && self.in_bulk(l, i, r, true) {
+    pub fn text_to_columns(&mut self, l: &mut Workbook, i: usize, r: Range, by: &Columns) -> R<Range> {
+        if by.to.is_none() && r.c0 == r.c1 && l.sheets[i].tables.is_empty() && self.in_bulk(l, i, r, true) {
             let used = Range { f1: r.f1.min(l.sheets[i].used.0.max(1) - 1).max(r.f0), ..r };
-            let pieces = |l: &Workbook, h: &Sheet, f: u32| Self::pieces(l, h, f, r.c0, by);
+            let pieces = |l: &Workbook, h: &Sheet, f: u32| Self::pieces(l, h, f, r.c0, by, (f, r.c0));
             let h = &l.sheets[i];
             let mut width = 0;
             for f in used.f0..=used.f1 {
@@ -335,46 +409,63 @@ impl Editor {
         Ok(r)
     }
     /// Whether that would write over something that is not in the column itself.
-    pub fn columns_taken(l: &Workbook, i: usize, r: Range, by: &Split) -> bool {
+    pub fn columns_taken(l: &Workbook, i: usize, r: Range, by: &Columns) -> bool {
         let h = &l.sheets[i];
         let taken = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| x.formula || !l.raw(h, x).is_empty());
+        if by.to.is_some() {
+            return Self::in_columns(l, i, r, by).is_ok_and(|(v, _)| v.iter().any(|x| !(x.1 == r.c0 && (r.f0..=r.f1).contains(&x.0)) && taken(x.0, x.1)));
+        }
         // Nearly always there is nothing on its right, and what each text is cut in is of no use.
         let any = |f: u32| h.row(f).iter().any(|x| x.col as u32 > r.c0 && (x.formula || x.kind != crate::Kind::Blank));
-        r.c0 == r.c1 && (r.f0..=r.f1.min(h.used.0.max(1) - 1)).any(|f| any(f) && (1..Self::pieces(l, h, f, r.c0, by).len() as u32).any(|k| taken(f, r.c0 + k)))
+        r.c0 == r.c1 && (r.f0..=r.f1.min(h.used.0.max(1) - 1)).any(|f| any(f) && (1..Self::pieces(l, h, f, r.c0, by, (f, r.c0)).len() as u32).any(|k| taken(f, r.c0 + k)))
     }
     /// What a cell is cut in. Nothing: it stays as it is.
-    fn pieces(l: &Workbook, h: &Sheet, f: u32, c: u32, by: &Split) -> Vec<String> {
+    fn pieces(l: &Workbook, h: &Sheet, f: u32, c: u32, by: &Columns, to: (u32, u32)) -> Vec<String> {
         if h.cell(f, c).is_none_or(|x| x.formula) {
             return vec![];
         }
         let t = l.visible(h, f, c);
-        let chunks = by.pieces(&t);
+        let chunks = by.by.pieces(&t);
         // One in quotes is left without them even if there is nothing else.
-        if chunks.len() < 2 && chunks.first().is_none_or(|s| *s == t) {
+        if chunks.len() < 2 && chunks.first().is_none_or(|s| *s == t && (!by.converts() || t.is_empty())) {
             return vec![];
         }
-        let piece = |(c, s): (u32, std::borrow::Cow<str>)| {
+        let kind = |k: usize| by.kinds.get(k).copied().unwrap_or_default();
+        let (tf, tc) = to;
+        let piece = |(c, (k, s)): (u32, (usize, std::borrow::Cow<str>))| {
             let s = s.trim();
+            let kind = kind(k);
+            let date = match kind {
+                ColumnKind::Date(order) => dated(s, order),
+                _ => None,
+            };
+            if let Some(d) = date {
+                return d;
+            }
             // Codes that would lose zeros or figures as numbers stay as texts, as when a CSV is read.
-            let code = (s.len() > 15 || s.len() > 1 && s.starts_with('0')) && s.bytes().all(|b| b.is_ascii_digit());
-            if code && !l.csv && !l.styles.format(h.style(f, c)).is_text() { format!("'{s}") } else { s.to_string() }
+            let code = (s.len() > 15 || s.len() > 1 && s.starts_with('0')) && s.bytes().all(|b| b.is_ascii_digit()) || kind == ColumnKind::Text && !s.is_empty();
+            if code && !l.csv && !l.styles.format(h.style(tf, c)).is_text() { format!("'{s}") } else { s.to_string() }
         };
-        (c..).zip(chunks).map(piece).collect()
+        (tc..).zip(chunks.into_iter().enumerate().filter(|x| kind(x.0) != ColumnKind::Skip)).map(piece).collect()
     }
     /// What goes in each cell, and the range they take.
-    fn in_columns(l: &Workbook, i: usize, r: Range, by: &Split) -> R<(Vec<(u32, u32, String)>, Range)> {
+    fn in_columns(l: &Workbook, i: usize, r: Range, by: &Columns) -> R<(Vec<(u32, u32, String)>, Range)> {
         if r.c0 != r.c1 {
             return Err("Elige una sola columna".into());
         }
         let h = &l.sheets[i];
         let r = Range { f1: r.f1.min(h.used.0.max(1) - 1).max(r.f0), ..r };
+        let to = by.to.unwrap_or((r.f0, r.c0));
+        if to.0 as u64 + (r.f1 - r.f0) as u64 >= crate::MAX_ROWS as u64 {
+            return Err("No cabe en la hoja".into());
+        }
         let mut v = vec![];
         let mut width = 0;
         for f in r.f0..=r.f1 {
             crate::apart::go_on_at(f)?;
-            let chunks = Self::pieces(l, h, f, r.c0, by);
+            let chunks = Self::pieces(l, h, f, r.c0, by, (f - r.f0 + to.0, to.1));
             width = width.max(chunks.len() as u32);
-            v.extend((r.c0..).zip(chunks).map(|(c, s)| (f, c, s)));
+            v.extend((to.1..).zip(chunks).map(|(c, s)| (f - r.f0 + to.0, c, s)));
             if v.len() as u64 > MAX_CELLS {
                 return Err("Son demasiadas celdas de una vez".into());
             }
@@ -382,10 +473,10 @@ impl Editor {
         if v.is_empty() {
             return Err("No hay nada que separar con eso".into());
         }
-        if r.c0 as u64 + width as u64 > crate::MAX_COLS as u64 {
+        if to.1 as u64 + width as u64 > crate::MAX_COLS as u64 {
             return Err("No cabe en la hoja".into());
         }
-        Ok((v, Range { c1: r.c0 + width - 1, ..r }))
+        Ok((v, Range { f0: to.0, c0: to.1, f1: to.0 + r.f1 - r.f0, c1: to.1 + width - 1 }))
     }
 }
 
@@ -448,14 +539,45 @@ mod tests {
         assert_eq!(Split::At(vec![0, 2, 2]).pieces("abc"), ["ab", "c"]);
         let (mut l, mut e) = workbook(&[("A1", "Ana  0012 3,5"), ("A2", "Eva  7"), ("A3", "Luz"), ("C2", "there")]);
         let r = Range::read("A1:A3").unwrap();
-        assert!(!Editor::columns_taken(&l, 0, r, &by));
-        assert!(Editor::columns_taken(&l, 0, r, &Split::At(vec![1, 3])));
-        assert_eq!(e.text_to_columns(&mut l, 0, r, &by).unwrap().a1(), "A1:C3");
+        assert!(!Editor::columns_taken(&l, 0, r, &by.clone().into()));
+        assert!(Editor::columns_taken(&l, 0, r, &Split::At(vec![1, 3]).into()));
+        assert_eq!(e.text_to_columns(&mut l, 0, r, &by.clone().into()).unwrap().a1(), "A1:C3");
         assert_eq!(col(&l, "A1:C3"), ["Ana", "0012", "3,5", "Eva", "7", "there", "Luz", "", ""]);
         assert_eq!(l.number(l.sheets[0].cell(0, 2).unwrap()), Some(3.5));
         e.undo(&mut l, false);
         assert_eq!(col(&l, "A1:C1"), ["Ana  0012 3,5", "", ""]);
-        assert!(e.text_to_columns(&mut l, 0, r, &Split::At(vec![40])).is_err());
+        assert!(e.text_to_columns(&mut l, 0, r, &Split::At(vec![40]).into()).is_err());
+    }
+    #[test]
+    fn columns_of_a_kind_somewhere_else() {
+        use ColumnKind::*;
+        let (mut l, mut e) = workbook(&[("A1", "12;Ana;03/04/2024;1"), ("A2", "013;Eva;31/12/99 10:30;2"), ("A3", "x;Luz;30/02/2024;3"), ("F2", "algo")]);
+        let r = Range::read("A1:A3").unwrap();
+        let mut by = Columns { by: Split::By(vec![';'], false), kinds: vec![Text, Skip, Date("MDY")], to: Some((1, 2)) };
+        assert!(!Editor::columns_taken(&l, 0, r, &by));
+        assert_eq!(e.text_to_columns(&mut l, 0, r, &by).unwrap().a1(), "C2:E4");
+        let day = |l: &Workbook, a: &str| crate::cell_ref(a).and_then(|(f, c)| l.sheets[0].cell(f, c).and_then(|x| l.number(x)));
+        assert_eq!((col(&l, "A1:A3")[0].as_str(), col(&l, "C2:C4"), day(&l, "C2")), ("12;Ana;03/04/2024;1", vec!["12".to_string(), "013".into(), "x".into()], None));
+        // The third of April or the fourth of March.
+        assert_eq!((day(&l, "D2"), day(&l, "E4")), (Some(45355.), Some(3.)));
+        e.undo(&mut l, false).unwrap();
+        by.kinds[2] = Date("DMY");
+        by.to = Some((1, 3));
+        assert!(Editor::columns_taken(&l, 0, r, &by));
+        e.text_to_columns(&mut l, 0, r, &by).unwrap();
+        assert_eq!((day(&l, "E2"), day(&l, "E3"), col(&l, "E4")), (Some(45385.), Some(36525.4375), vec!["30/02/2024".to_string()]));
+        // Only one column, where it is, and the end of the sheet.
+        let (mut l, mut e) = workbook(&[("A1", "'20240305"), ("A2", "'5.3.24")]);
+        by = Columns { by: Split::At(vec![]), kinds: vec![Date("YMD")], to: None };
+        e.text_to_columns(&mut l, 0, Range::read("A1").unwrap(), &by).unwrap();
+        by.kinds[0] = Date("DMY");
+        e.text_to_columns(&mut l, 0, Range::read("A2").unwrap(), &by).unwrap();
+        assert_eq!([day(&l, "A1"), day(&l, "A2")], [Some(45356.); 2]);
+        by.to = Some((crate::MAX_ROWS - 1, 0));
+        assert!(e.text_to_columns(&mut l, 0, Range::read("A1:A2").unwrap(), &by).is_err());
+        for (t, o) in [("", "DMY"), ("1/2", "DMY"), ("1/2/3/4", "DMY"), ("99999999", "YMD"), ("1é/2/2024", "DMY"), ("29/2/2023", "DMY"), ("1/2/99999", "DMY")] {
+            assert_eq!(dated(t, o), None, "{t}");
+        }
     }
     #[test]
     fn duplicates_and_text_to_columns() {
@@ -466,27 +588,30 @@ mod tests {
         assert_eq!(e.remove_duplicates(&mut l, 0, Range::read("A1:B5").unwrap(), &[0, 1], true).unwrap(), 1);
         assert_eq!(col(&l, "A2:B5"), ["Ana", "1", "Eva", "2", "Ana", "3", "", ""]);
         let (mut l, mut e) = workbook(&[("A1", "García;Ana;30"), ("A2", "Pérez;;7")]);
-        assert!(!Editor::columns_taken(&l, 0, Range::read("A1:A2").unwrap(), &Split::By(vec![';'], false)));
-        let r = e.text_to_columns(&mut l, 0, Range::read("A1:A2").unwrap(), &Split::By(vec![';'], false)).unwrap();
+        assert!(!Editor::columns_taken(&l, 0, Range::read("A1:A2").unwrap(), &Split::By(vec![';'], false).into()));
+        let r = e.text_to_columns(&mut l, 0, Range::read("A1:A2").unwrap(), &Split::By(vec![';'], false).into()).unwrap();
         assert_eq!(r, Range::read("A1:C2").unwrap());
         assert_eq!(col(&l, "A1:C2"), ["García", "Ana", "30", "Pérez", "", "7"]);
         assert_eq!(l.sheets[0].cell(0, 2).map(|c| c.kind), Some(crate::Kind::Num));
         // Postal codes and long numbers are left as they are.
         let (mut l, mut e) = workbook(&[("A1", "Ana;08002;0;0,5"), ("A2", "Eva;28001;1234567890123456789;7")]);
-        e.text_to_columns(&mut l, 0, Range::read("A1:A2").unwrap(), &Split::By(vec![';'], false)).unwrap();
+        e.text_to_columns(&mut l, 0, Range::read("A1:A2").unwrap(), &Split::By(vec![';'], false).into()).unwrap();
         assert_eq!(col(&l, "A1:D2"), ["Ana", "08002", "0", "0,5", "Eva", "28001", "1234567890123456789", "7"]);
         assert_eq!([1, 2].map(|c| l.sheets[0].cell(0, c).unwrap().kind == crate::Kind::Num), [false, true]);
         // The same when they are many, and are not written one by one.
         let v: Vec<(String, String)> = (1..=60).map(|f| (format!("A{f}"), format!("0800{f};{f};12345678901234567{f:02}"))).collect();
         let v: Vec<(&str, &str)> = v.iter().map(|x| (&*x.0, &*x.1)).collect();
-        let seen = |one_by_one: bool| {
+        let seen = |one_by_one: bool, kinds_too: bool| {
             let (mut l, mut e) = workbook(&v);
             e.one_by_one = one_by_one;
-            e.text_to_columns(&mut l, 0, Range::read("A1:A60").unwrap(), &Split::By(vec![';'], false)).unwrap();
+            let kinds = vec![ColumnKind::Text, ColumnKind::General, ColumnKind::Skip];
+            let by = Split::By(vec![';'], false);
+            e.text_to_columns(&mut l, 0, Range::read("A1:A60").unwrap(), &if kinds_too { Columns { by, kinds, to: None } } else { by.into() }).unwrap();
             (col(&l, "A1:C60"), l.sheets[0].cells.iter().map(|c| (c.kind, l.styles.style(c.style).clone())).map(|x| format!("{x:?}")).collect::<Vec<_>>())
         };
-        assert_eq!(seen(false), seen(true));
-        assert_eq!(seen(false).0[..3], ["08001", "1", "1234567890123456701"]);
+        assert_eq!(seen(false, false), seen(true, false));
+        assert_eq!(seen(false, true), seen(true, true));
+        assert_eq!(seen(false, false).0[..3], ["08001", "1", "1234567890123456701"]);
     }
 
     /// As LibreOffice and Excel do.
@@ -497,7 +622,7 @@ mod tests {
         assert_eq!(comma("\"a\"\"b\",\"\",,\"c\"d,"), ["a\"b", "", "", "cd", ""]);
         assert_eq!(comma("5\" x,\"sin cerrar,\"\"y"), ["5\" x", "\"sin cerrar", "y"]);
         let (mut l, mut e) = workbook(&[("A1", "Ana,\"Vigo, Lugo\",7"), ("A2", "\"solo, uno\""), ("A3", "nada")]);
-        e.text_to_columns(&mut l, 0, Range::read("A1:A3").unwrap(), &Split::By(vec![','], false)).unwrap();
+        e.text_to_columns(&mut l, 0, Range::read("A1:A3").unwrap(), &Split::By(vec![','], false).into()).unwrap();
         assert_eq!(col(&l, "A1:C3"), ["Ana", "Vigo, Lugo", "7", "solo, uno", "", "", "nada", "", ""]);
     }
 }

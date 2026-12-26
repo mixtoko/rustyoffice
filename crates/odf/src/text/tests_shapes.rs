@@ -385,3 +385,45 @@ fn the_old_drawings_go_as_shapes() {
         content(x);
     }
 }
+/// A dash with lengths of its own goes to ODT and comes back the same.
+#[test]
+fn a_dash_of_its_own_goes_and_comes_back() {
+    let part = |b: &[u8], p: &str| String::from_utf8(ooxml::Package::from_bytes(b.to_vec()).unwrap().part(p).unwrap()).unwrap();
+    for (cap, d, sp) in [("", 600_000, 250_000), (" cap=\"rnd\"", 500_000, 200_000), (" cap=\"sq\"", 50_000, 1_250_000)] {
+        let line = format!("<a:ln w=\"25400\"{cap}><a:solidFill><a:srgbClr val=\"112233\"/></a:solidFill><a:custDash><a:ds d=\"{d}\" sp=\"{sp}\"/></a:custDash></a:ln>");
+        let body = format!("<w:p><w:r><w:drawing><wp:inline><wp:extent cx=\"1800000\" cy=\"720000\"/><wp:docPr id=\"1\" name=\"S\"/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"1800000\" cy=\"720000\"/></a:xfrm><a:prstGeom prst=\"ellipse\"><a:avLst/></a:prstGeom>{line}</wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>");
+        let mut q = ooxml::Package::from_bytes(document::edit::Editor::blank().bytes().unwrap()).unwrap();
+        q.set("word/document.xml", format!("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><w:body>{body}</w:body></w:document>").into_bytes());
+        let o = from_docx(&q.write().unwrap()).unwrap().bytes;
+        let back = part(&to_docx(&o).unwrap().bytes, "word/document.xml");
+        assert!(back.contains(&format!("<a:custDash><a:ds d=\"{d}\" sp=\"{sp}\"/></a:custDash>")), "{cap}: {back}\n{}", part(&o, "content.xml"));
+    }
+}
+/// What a shape has besides a colour goes to ODT and comes back, also in a text box.
+#[test]
+fn rich_fills_and_effects_go_and_come_back() {
+    let part = |b: &[u8], p: &str| String::from_utf8(ooxml::Package::from_bytes(b.to_vec()).unwrap().part(p).unwrap()).unwrap();
+    let color = |c: &str| format!("<a:srgbClr val=\"{c}\"/>");
+    let gradient = format!("<a:gradFill rotWithShape=\"1\"><a:gsLst><a:gs pos=\"0\"><a:srgbClr val=\"FF0000\"><a:alpha val=\"40000\"/></a:srgbClr></a:gs><a:gs pos=\"100000\">{}</a:gs></a:gsLst><a:lin ang=\"5400000\" scaled=\"0\"/></a:gradFill>", color("0000FF"));
+    let pattern = format!("<a:pattFill prst=\"ltUpDiag\"><a:fgClr>{}</a:fgClr><a:bgClr>{}</a:bgClr></a:pattFill>", color("112233"), color("DDEEFF"));
+    let shadow = "<a:outerShdw blurRad=\"50800\" dist=\"38100\" dir=\"2700000\" algn=\"tl\" rotWithShape=\"0\"><a:srgbClr val=\"445566\"><a:alpha val=\"40000\"/></a:srgbClr></a:outerShdw>";
+    let glow = "<a:glow rad=\"101600\"><a:srgbClr val=\"778899\"><a:alpha val=\"60000\"/></a:srgbClr></a:glow>";
+    let soft = "<a:softEdge rad=\"63500\"/>";
+    for boxed in [false, true] {
+        for (fill, effect, said) in [(&gradient, shadow, ["FF0000", "outerShdw", "445566"]), (&pattern, glow, ["112233", "a:glow", "778899"]), (&gradient, soft, ["0000FF", "gradFill", "softEdge"]),
+            // One that ODF has not goes as a picture.
+            (&pattern.replace("ltUpDiag", "horzBrick"), shadow, ["112233", "prst=\"horzBrick\"", "DDEEFF"])] {
+            let text = if boxed { "<wps:txbx><w:txbxContent><w:p><w:r><w:t>within</w:t></w:r></w:p></w:txbxContent></wps:txbx>" } else { "" };
+            let nv = if boxed { "<wps:cNvSpPr txBox=\"1\"/>" } else { "<wps:cNvSpPr/>" };
+            let body = format!("<w:p><w:r><w:drawing><wp:inline><wp:extent cx=\"1800000\" cy=\"720000\"/><wp:docPr id=\"1\" name=\"S\"/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp>{nv}<wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"1800000\" cy=\"720000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{fill}<a:ln w=\"12700\"><a:solidFill><a:srgbClr val=\"000000\"/></a:solidFill></a:ln><a:effectLst>{effect}</a:effectLst></wps:spPr>{text}<wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>");
+            let mut q = ooxml::Package::from_bytes(document::edit::Editor::blank().bytes().unwrap()).unwrap();
+            q.set("word/document.xml", format!("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><w:body>{body}</w:body></w:document>").into_bytes());
+            let o = from_docx(&q.write().unwrap()).unwrap().bytes;
+            let back = part(&to_docx(&o).unwrap().bytes, "word/document.xml");
+            for s in said {
+                assert!(back.contains(s), "{boxed} {s}: {back}\n{}", part(&o, "content.xml"));
+            }
+            assert_eq!(back.contains("within"), boxed);
+        }
+    }
+}

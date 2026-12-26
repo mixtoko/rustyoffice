@@ -145,6 +145,20 @@ fn properties_and_the_fields_that_show_them() {
     body(&f(&"INFO ".repeat(20_000)));
 }
 
+/// In an ODF the document counts as a folder: a file beside it is one step up.
+#[test]
+fn links_to_files() {
+    for (to, href) in [("sub/mis%20cuentas.ods", "../sub/mis%20cuentas.ods"), ("../up.odt#here", "../../up.odt#here"), ("file:///a/b.ods", "file:///a/b.ods"), ("https://a.org/x", "https://a.org/x")] {
+        let b = format!(r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> HYPERLINK "{to}" </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>b</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#);
+        let (odt, back, _) = round(&docx(&b, "", "", "", ""));
+        assert!(odt.contains(&format!("xlink:href=\"{href}\"")), "{to}: {odt}");
+        let d = super::tests::open_docx(&back);
+        let mut links = vec![];
+        document::paragraphs(&d.sections[0].blocks, &mut |p| links.extend(p.chunks.iter().filter_map(|c| c.prop.link.as_deref().map(String::from))));
+        assert_eq!(links, [to]);
+    }
+}
+
 #[test]
 fn links_with_a_place_inside() {
     let b = r#"<w:p><w:hyperlink r:id="l" w:anchor="here"><w:r><w:t>a</w:t></w:r></w:hyperlink><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> HYPERLINK "https://b.org/x" \l "there" \o "The tip" </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>b</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#;

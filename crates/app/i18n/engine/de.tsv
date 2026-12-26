@@ -250,7 +250,7 @@ Una contraseña de protección de Excel no se puede guardar en ODS: la estructur
 Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Ein Excel-Schutzkennwort lässt sich nicht in ODS speichern: Das Blatt bleibt ohne Kennwort geschützt.
 Algún nombre definido no se pudo traducir.	Ein definierter Name konnte nicht umgewandelt werden.
 Las hojas de gráfico y de macros no se guardan en ODS.	Diagramm- und Makroblätter werden nicht in ODS gespeichert.
-Los hilos de comentarios se guardan como notas simples.	Kommentarverläufe werden als einfache Notizen gespeichert.
+Los comentarios con respuestas se guardan como una nota con todo lo que se dijo.	Kommentare mit Antworten werden als eine Notiz mit allem Gesagten gespeichert.
 Las tablas de Excel se guardan como rangos normales.	Excel-Tabellen werden als einfache Bereiche gespeichert.
 Las tablas de datos de Excel se guardan como valores.	Excel-Datentabellen werden als Werte gespeichert.
 Algún formato condicional no se pudo guardar en ODS.	Eine bedingte Formatierung konnte nicht in ODS gespeichert werden.
@@ -499,7 +499,6 @@ No se ha llegado a una solución tras muchos intentos	Nach vielen Versuchen wurd
 No se ha encontrado ningún valor que dé ese resultado	Es wurde kein Wert gefunden, der dieses Ergebnis liefert
 Escribe a dónde lleva el enlace	Geben Sie das Ziel des Links ein
 Escribe la celda o el nombre al que lleva	Geben Sie die Zelle oder den Namen ein, auf die bzw. den der Link zeigt
-Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Nur Weblinks (http, https), E-Mail-Links (mailto) oder Links auf eine Stelle der Arbeitsmappe (#Tabelle!A1) sind erlaubt
 Un CSV no guarda enlaces: guárdalo como Excel	Eine CSV-Datei speichert keine Links: Speichern Sie sie als Excel-Datei
 Escribe un nombre	Geben Sie einen Namen ein
 Un nombre admite como mucho 255 caracteres	Ein Name darf höchstens 255 Zeichen lang sein
@@ -637,7 +636,6 @@ esta tabla no tiene celdas	diese Tabelle hat keine Zellen
 la tabla sería demasiado grande	die Tabelle würde zu groß
 no existe esa celda	diese Zelle existiert nicht
 la diapositiva ya tiene demasiados comentarios	die Folie hat bereits zu viele Kommentare
-los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	die Kommentare dieser Folie sind PowerPoint-Unterhaltungen: hier können sie nur gelesen werden
 ese recorte no vale	dieser Zuschnitt ist ungültig
 esto no se puede cambiar en lo elegido	das kann in der Auswahl nicht geändert werden
 elige antes una forma con texto	wählen Sie zuerst eine Form mit Text aus
@@ -781,7 +779,6 @@ Las fórmulas tienen que estar en la primera columna	Die Formeln müssen in der 
 Las fórmulas tienen que estar en la primera fila	Die Formeln müssen in der ersten Zeile stehen
 No hay operaciones múltiples en esas celdas	In diesen Zellen gibt es keine Mehrfachoperationen
 Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	Eine CSV speichert keine Mehrfachoperationen: Speichern Sie sie als Excel oder ODS
-Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Eine andere Spalte hat einen besonderen Filter (nach Datum, über dem Durchschnitt…), der hier nicht anwendbar ist
 Debajo de los títulos de los criterios tiene que haber condiciones	Unter den Kriterienüberschriften müssen Bedingungen stehen
 La copia no puede caer encima de los datos	Die Kopie darf nicht auf den Daten liegen
 Los títulos de los criterios tienen que ser los de los datos	Die Kriterienüberschriften müssen denen der Daten entsprechen
@@ -1353,3 +1350,25 @@ quien no conozca las imágenes vinculadas a celdas verá algunas como estaban an
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	Daten der CSV-Datei, die nicht in ein Blatt passen, fehlen: Die Datei bleibt, wie sie war
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Es gibt Daten aus anderen Dateien, die hier so nicht aktualisiert werden können: Ihre Werte bleiben.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	Die Mappe hat bereits tausend Datenquellen: Aktualisieren Sie einige nicht mehr, oder holen Sie die Daten, ohne ihre Herkunft zu speichern
+Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Eine andere Spalte hat einen besonderen Filter (nach Symbol …), der hier nicht angewendet werden kann
+Esa hoja ya no existe	Dieses Blatt gibt es nicht mehr
+Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Filter wie „dieser Monat“ oder „über dem Durchschnitt“ werden in ODS mit den jetzigen Daten oder dem jetzigen Durchschnitt gespeichert.
+Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	Filter nach einem Monat oder Quartal eines beliebigen Jahres werden in ODS nicht gespeichert: die Zeilen bleiben ausgeblendet.
+Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO.	Die Kontrollkästchen in Zellen werden in ODS als WAHR oder FALSCH gespeichert.
+Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.	Bilder, die der Inhalt einer Zelle sind, werden in ODS über ihr gespeichert.
+No hay casillas	Es gibt keine Kontrollkästchen
+Un CSV no guarda casillas: guárdalo como Excel	Eine CSV-Datei speichert keine Kontrollkästchen: Speichern Sie sie als Excel
+casillas no válidas	ungültige Kontrollkästchen
+Escribe un rango, como A1:C10	Geben Sie einen Bereich ein, z. B. A1:C10
+Ese nombre no vale	Dieser Name ist ungültig
+Son demasiados rangos	Es sind zu viele Bereiche
+Ya hay un rango con ese nombre	Es gibt bereits einen Bereich mit diesem Namen
+Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Nur Links ins Web (http, https), zu E-Mails (mailto), zu einer Datei oder zu einer Stelle der Arbeitsmappe (#Tabelle!A1) sind erlaubt
+Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Zu viele Bereiche dieser Zelle haben ein Passwort: Es wurden nicht alle ausprobiert
+Esa celda ya tiene un comentario	Diese Zelle hat bereits einen Kommentar
+Escribe algo en el comentario	Schreiben Sie etwas in den Kommentar
+Ese comentario ya tiene demasiadas respuestas	Dieser Kommentar hat bereits zu viele Antworten
+las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	Antworten auf Kommentare werden als einzelne Kommentare nacheinander gespeichert
+los comentarios de esta diapositiva no admiten respuestas	die Kommentare dieser Folie lassen keine Antworten zu
+ese comentario no se puede resolver	dieser Kommentar kann nicht als erledigt markiert werden
+ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	dieser Kommentar gehört zu einem Objekt oder Text der Folie: er kann nicht verschoben werden

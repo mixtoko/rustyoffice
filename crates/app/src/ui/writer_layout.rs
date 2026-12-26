@@ -33,6 +33,7 @@ mod sections_ui;
 mod frame_ui;
 mod groups_ui;
 mod linked_ui;
+pub(super) mod restyle;
 #[cfg(test)]
 mod linked_tests;
 pub(super) mod changes_ui;
@@ -119,6 +120,8 @@ pub(super) enum Am {
     Crop,
     Border,
     Fill,
+    /// Shadow, glow and the rest of a shape.
+    Effects,
     AltText,
     ObjectLink,
     ShapeText,
@@ -269,6 +272,8 @@ pub(super) struct WriterLayout {
     /// Tab and picture that a file being asked for will replace, or be written to.
     replacing: Option<(u64, u32)>,
     saving: Option<(u64, u32)>,
+    /// The tab of the shape a dialog wants a picture for, and whether it has been asked for.
+    area_picture: Option<(u64, bool)>,
     pub(super) ruler: ruler::Ruler,
 }
 const MARKS_KEY: &str = "marcas_de_formato";

@@ -21,6 +21,10 @@ pub enum Restyle {
     /// Without a color, the automatic one.
     Color(Option<u32>),
     Fill(Option<u32>),
+    /// A pattern or a gradient.
+    Fancy(crate::styles::Fancy),
+    /// TRUE and FALSE are seen as a box.
+    Checkbox(bool),
     HAlign(HAlign),
     VAlign(VAlign),
     Fit(bool),
@@ -90,6 +94,8 @@ pub(crate) struct Sheets {
     pub is_modified: bool,
     /// What there is, by what it says, to add thousands one after another.
     said: Said,
+    /// The number that a format has to say to be a checkbox, once there is one.
+    pub checkbox: Option<u32>,
 }
 /// The elements of each list, as written, with their positions.
 #[derive(Clone, Default)]
@@ -131,7 +137,7 @@ impl Sheets {
                 insert(&mut tree.root, e, ORDER);
             }
         }
-        Ok(Sheets { part, tree, is_modified: false, said: Said::default() })
+        Ok(Sheets { part, tree, is_modified: false, said: Said::default(), checkbox: None })
     }
     fn pre(&self) -> String {
         let p = self.tree.root.prefix();
@@ -304,6 +310,8 @@ impl Sheets {
         let pre = (from.pre(), self.pre());
         let mut x = from.elem("cellXfs", s as usize).ok_or("estilos dañados")?;
         ours(&mut x, &pre.0, &pre.1);
+        // Its number is of the other book.
+        not_a_checkbox(&mut x);
         let num = |x: &Elem, k: &str| x.attr(k).and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
         for (list, k) in [("fonts", "fontId"), ("fills", "fillId"), ("borders", "borderId")] {
             let mut e = from.elem(list, num(&x, k) as usize).or_else(|| from.elem(list, 0)).ok_or("estilos dañados")?;
@@ -398,6 +406,24 @@ impl Sheets {
                 };
                 x.set_attr("fillId", &i.to_string());
                 x.set_attr("applyFill", "1");
+            }
+            Fancy(f) => {
+                let e = self.tree.from_text(&fancy_text(&pre, f));
+                let i = self.put("fills", e)?;
+                x.set_attr("fillId", &i.to_string());
+                x.set_attr("applyFill", "1");
+            }
+            Checkbox(on) => {
+                not_a_checkbox(&mut x);
+                if *on {
+                    let i = self.checkbox.ok_or("estilos dañados")?;
+                    let e = self.tree.from_text(&format!("<{pre}ext uri=\"{}\" xmlns:xfpb=\"{}\"><xfpb:xfComplement i=\"{i}\"/></{pre}ext>", crate::checkboxes::URI, crate::checkboxes::NS));
+                    if x.child("extLst").is_none() {
+                        let l = self.tree.new(&format!("{pre}extLst"));
+                        x.children.push(Child::E(l));
+                    }
+                    x.child_mut("extLst").ok_or("estilos dañados")?.children.push(Child::E(e));
+                }
             }
             Borders(l) => {
                 let mut b = self.elem("borders", num(&x, "borderId")).or_else(|| self.elem("borders", 0)).ok_or("estilos dañados")?;
@@ -526,6 +552,34 @@ impl Sheets {
         }
         self.put("cellXfs", x).map(|i| i as u16)
     }
+}
+
+/// Takes from a format what makes it a checkbox; what else it has there stays.
+fn not_a_checkbox(x: &mut Elem) {
+    if let Some(l) = x.child_mut("extLst") {
+        l.children.retain(|c| !matches!(c, Child::E(e) if e.attr("uri").as_deref() == Some(crate::checkboxes::URI)));
+        if l.elems().next().is_none() {
+            x.remove("extLst");
+        }
+    }
+}
+/// A `fill` with a pattern or a gradient.
+fn fancy_text(pre: &str, f: &crate::styles::Fancy) -> String {
+    use crate::styles::Fancy;
+    let rgb = |c: u32| format!("rgb=\"FF{:06X}\"", c & 0xFFFFFF);
+    let inside = match f {
+        Fancy::Pattern { kind, front, back } => format!("<{pre}patternFill patternType=\"{kind}\"><{pre}fgColor {}/><{pre}bgColor {}/></{pre}patternFill>", rgb(*front), rgb(*back)),
+        Fancy::Gradient { degrees, from, stops } => {
+            let how = match from {
+                Some([l, t, r, b]) => format!(" type=\"path\" left=\"{l}\" right=\"{r}\" top=\"{t}\" bottom=\"{b}\""),
+                None if *degrees != 0. => format!(" degree=\"{degrees}\""),
+                None => String::new(),
+            };
+            let stops: String = stops.iter().map(|(p, c)| format!("<{pre}stop position=\"{p}\"><{pre}color {}/></{pre}stop>", rgb(*c))).collect();
+            format!("<{pre}gradientFill{how}>{stops}</{pre}gradientFill>")
+        }
+    };
+    format!("<{pre}fill>{inside}</{pre}fill>")
 }
 
 /// One decimal more or less in every section of the format.

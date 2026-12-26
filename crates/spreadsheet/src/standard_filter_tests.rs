@@ -249,7 +249,7 @@ fn columns_of_a_filter_of_another_program() {
     let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
     let part = "xl/worksheets/sheet1.xml";
     let x = String::from_utf8(q.part(part).unwrap()).unwrap();
-    let more = r#"<filterColumn colId="2"><dynamicFilter type="aboveAverage"/></filterColumn><sortState ref="A2:C7"><sortCondition ref="C2:C7"/></sortState></autoFilter>"#;
+    let more = r#"<filterColumn colId="2"><iconFilter iconSet="3Arrows" iconId="0"/></filterColumn><sortState ref="A2:C7"><sortCondition ref="C2:C7"/></sortState></autoFilter>"#;
     q.set(part, x.replace("</autoFilter>", more).into_bytes());
     let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
     let mut e = Editor::from_package(q).unwrap();
@@ -259,7 +259,7 @@ fn columns_of_a_filter_of_another_program() {
         x[x.find("<autoFilter").unwrap()..x.find("</autoFilter>").unwrap()].to_string()
     };
     let x = said(&l);
-    assert!(x.contains(r#"<filterColumn colId="3"><dynamicFilter"#) && x.contains(r#"<sortState ref="A2:D7"><sortCondition ref="D2:D7"/>"#), "{x}");
+    assert!(x.contains(r#"<filterColumn colId="3"><iconFilter"#) && x.contains(r#"<sortState ref="A2:D7"><sortCondition ref="D2:D7"/>"#), "{x}");
     // Which rows it hides is not known here.
     assert!(e.insert(&mut l, 0, Axis2::Columns, 0, -1).is_err());
     e.insert(&mut l, 0, Axis2::Columns, 3, -1).unwrap();

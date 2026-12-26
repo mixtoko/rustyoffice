@@ -287,7 +287,7 @@ impl Editor {
             t.is_modified = false;
             t.forget_said();
             let (p, b) = (t.part.clone(), t.tree.write());
-            l.styles = Arc::new(Styles::read(&t.tree.root.to_node(), l.styles.theme.clone()));
+            l.styles = Arc::new(l.styles.again(&t.tree.root.to_node()));
             self.package.set(&p, b);
         }
         Ok(())

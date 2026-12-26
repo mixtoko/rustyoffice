@@ -53,7 +53,9 @@ mod habits;
 mod import;
 mod goal;
 mod filter;
+mod filter_tree;
 mod ring;
+mod link_dialog;
 mod writer;
 mod formulas;
 mod area;
@@ -123,6 +125,7 @@ mod cameras;
 mod calc_audit;
 mod calc_changes;
 pub(crate) use calc_changes::change_said;
+pub(crate) use shared::threads::told;
 mod calc_tables;
 mod my_bars;
 mod ribbon;
@@ -558,6 +561,7 @@ enum Action {
     Filter,
     FilterMenu(u32),
     FilterMark(Option<usize>),
+    FilterDates(filter_tree::DateOp),
     FilterSort(bool),
     FilterAccept,
     /// Header, or footer, of the pages.
@@ -820,6 +824,8 @@ pub struct App {
     first_sheet_tab: usize,
     wheel: wheel::Wheel,
     summary: Option<((u64, usize, (::spreadsheet::Range, u64)), Option<String>)>,
+    /// How many rows the filter of a sheet shows, while nothing changes in it.
+    rows_shown: Option<((u64, usize), Option<String>)>,
     /// Scale the interface is prepared for.
     e: f32,
     writer: writer::Writer,
@@ -1098,6 +1104,7 @@ impl App {
             first_sheet_tab: 0,
             wheel: Default::default(),
             summary: None,
+            rows_shown: None,
             e: 1.,
             writer: writer::Writer::default(),
             suite: Default::default(),
@@ -1966,10 +1973,18 @@ impl App {
             let k = (self.tabs[self.current].id, v.idx, v.selection_key());
             if self.summary.as_ref().is_none_or(|x| x.0 != k) {
                 let s = v.summary(sums);
+                // Moving around does not change it, but from one table to another.
+                let same = self.summary.is_some() && self.rows_shown.as_ref().is_some_and(|x| x.0 == (k.0, k.1));
+                let shown = if same && v.workbook.sheets.get(v.idx).is_some_and(|h| h.tables.len() < 2) { None } else { Some(((k.0, k.1), v.rows_shown())) };
                 self.summary = Some((k, s));
+                if shown.is_some() {
+                    self.rows_shown = shown;
+                }
             }
         }
-        if let Some(s) = self.summary.as_ref().and_then(|r| r.1.clone()) {
+        let rows = self.rows_shown.as_ref().filter(|x| self.summary.as_ref().is_some_and(|y| x.0 == (y.0.0, y.0.1))).and_then(|x| x.1.clone());
+        let both = [rows, self.summary.as_ref().and_then(|r| r.1.clone())].into_iter().flatten().collect::<Vec<_>>().join("    ");
+        if let Some(s) = Some(both).filter(|s| !s.is_empty()) {
             let w = self.width(&s, SIZE, false);
             if w < right * 0.7 {
                 right -= w + 10.;
@@ -2412,7 +2427,7 @@ impl App {
             self.menu = None;
             return r;
         }
-        if !matches!(a, Action::FilterMark(_) | Action::FilterSort(_) | Action::FilterAccept) {
+        if !matches!(a, Action::FilterMark(_) | Action::FilterDates(_) | Action::FilterSort(_) | Action::FilterAccept) {
             self.filter = None;
         }
         match a {
@@ -2441,6 +2456,7 @@ impl App {
                 }
             }
             Action::FilterMark(i) => self.mark_filter(i),
+            Action::FilterDates(o) => self.filter_date_op(o),
             Action::FilterSort(d) => self.sort_filter(d),
             Action::FilterAccept => self.accept_filter(),
             Action::FilterClose => {}
@@ -2770,7 +2786,7 @@ impl App {
                         c
                     } else if v.on_handle(x, y) {
                         Cursor::Crosshair
-                    } else if v.link_at(x, y).is_some() || v.on_edge(x, y) {
+                    } else if v.link_at(x, y).is_some() || v.on_edge(x, y) || v.checkbox_at(x, y).is_some() {
                         Cursor::Hand
                     } else {
                         Cursor::Cell
@@ -3022,6 +3038,9 @@ impl App {
                 }
                 if let Some(a) = self.grab(x, y, times) {
                     self.dnd = a;
+                    return None;
+                }
+                if m == Mods::default() && self.press_checkbox(x, y) {
                     return None;
                 }
                 if let Some(a) = self.grab_cells(x, y, m, times) {
@@ -3770,6 +3789,10 @@ mod draw_over_tests;
 mod calc_tests;
 #[cfg(test)]
 mod cells_tests;
+#[cfg(test)]
+mod in_cell_tests;
+#[cfg(test)]
+mod links_and_ranges_tests;
 #[cfg(test)]
 mod calc_more_tests;
 #[cfg(test)]

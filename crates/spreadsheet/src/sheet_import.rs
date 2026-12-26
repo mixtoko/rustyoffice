@@ -120,7 +120,7 @@ impl Editor {
         }
         for (_, _, style, x, value) in &mut what.cells {
             *style = styles.get(style).copied().unwrap_or(0);
-            x.shared = x.shared.and_then(|d| l.bring_rich(from, d));
+            x.shared = x.shared.filter(|_| matches!(x.value, crate::eval::Value::Txt(_))).and_then(|d| l.bring_rich(from, d));
             let Some(f) = &x.formula else { continue };
             if x.covered {
                 continue;
@@ -175,13 +175,18 @@ impl Editor {
     /// The formats of another workbook in this one: `map` says which one is each.
     fn adopt_styles(&mut self, l: &mut Workbook, other: &mut Editor, which: Vec<u16>, trip: &Trip, map: &mut HashMap<u16, u16>) -> R<()> {
         let from: Sheets = other.table_styles()?.clone();
+        let boxes = |s: u16| trip.from.styles.style(s).checkbox;
+        if which.iter().any(|s| boxes(*s)) {
+            self.ready_for_checkboxes(l)?;
+        }
         let to = self.table_styles()?;
         for s in which {
             if let std::collections::hash_map::Entry::Vacant(e) = map.entry(s) {
-                e.insert(to.adopt(&from, s, |e, x, y| {
+                let new = to.adopt(&from, s, |e, x, y| {
                     adopt(e, x, y);
                     trip.dress_cells(e);
-                })?);
+                })?;
+                e.insert(if boxes(s) { to.derive(new, &crate::Restyle::Checkbox(true))? } else { new });
             }
         }
         self.styles_written(l);
