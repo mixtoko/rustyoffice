@@ -508,7 +508,7 @@ impl App {
     /// Range the fill reaches depending on where the mouse is.
     pub(super) fn fill_target(&mut self, de: Range, x: f32, y: f32) -> Option<Range> {
         let v = self.sheet_view()?;
-        let c = v.body();
+        let c = v.cells_area();
         let (f, c) = match v.place(x.clamp(c[0], c[0] + c[2] - 2.), y.clamp(c[1], c[1] + c[3] - 2.))? {
             (Some(f), Some(c)) => (f, c),
             _ => return None,
@@ -942,7 +942,7 @@ impl App {
         let Some(h) = v.sheet().filter(|_| v.idx == c.sheet) else { return self.paint_formula_help(o, t, None) };
         let (f, col) = c.pos;
         let b = v.seen(v.bbox(h.merged_at(f, col).unwrap_or(Range::single(f, col))));
-        let z = v.body();
+        let z = if v.is_split() { v.seen(v.cells_area()) } else { v.body() };
         if b[0] >= z[0] + z[2] || b[1] >= z[1] + z[3] || b[0] + b[2] <= z[0] || b[1] + b[3] <= z[1] {
             return self.paint_formula_help(o, t, None);
         }

@@ -2708,6 +2708,9 @@ impl App {
                 return (true, Cursor::Cell);
             }
             Drag::Fill(de) => {
+                if let Some(v) = self.sheet_view() {
+                    v.pull(x, y);
+                }
                 let r = self.fill_target(de, x, y);
                 if let Some(v) = self.sheet_view() {
                     v.fill = r;
@@ -2958,6 +2961,7 @@ impl App {
             self.dnd = Drag::Board;
             return None;
         }
+        self.press_sheet_pane(a, x, y);
         if self.prompt.is_none() && self.draw_over_press(a, x, y) {
             return None;
         }
@@ -3029,6 +3033,7 @@ impl App {
                 if !self.confirm_cell(0, 0) {
                     return None;
                 }
+                self.press_sheet_pane(None, self.mouse.0, y);
                 if self.press_margin(x, y, times) {
                     return None;
                 }
@@ -3233,6 +3238,7 @@ impl App {
             return;
         }
         self.menu = None;
+        self.press_sheet_pane(self.area(x, y), x, y);
         self.sheet_name = None;
         if self.over_bar(y) {
             self.buttons_menu_at(x, y);
@@ -3285,9 +3291,8 @@ impl App {
         }
         if self.over_pointed(self.mouse.0, self.mouse.1) {
             let (dx, dy) = if m.shift && dx == 0. { (dy, 0.) } else { (dx, dy) };
-            let mouse = self.mouse;
             if let Some(v) = self.sheet_view() {
-                v.scroll_at(mouse, dx, dy);
+                v.shift(dx, dy);
             }
             return;
         }
@@ -3324,7 +3329,7 @@ impl App {
             return;
         }
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            Some(View::Sheet(v)) => v.scroll_at(self.mouse, dx, dy),
+            Some(View::Sheet(v)) => v.shift(dx, dy),
             Some(View::Word(v)) => v.shift(dx, dy),
             Some(View::Slides(_)) => self.slides_wheel(dx, dy),
             _ => {}
@@ -3777,6 +3782,8 @@ mod data_tests;
 mod data_tools_tests;
 #[cfg(test)]
 mod page_view_tests;
+#[cfg(test)]
+mod split_tests;
 #[cfg(test)]
 mod books_tests;
 #[cfg(test)]

@@ -147,9 +147,10 @@ impl SheetView {
             return;
         }
         let Some(h) = self.sheet() else { return };
-        let origin = self.origin(self.idx);
+        let (origin, panes) = (self.origin(self.idx), self.panes(self.idx));
         self.overlay.pages = None;
         let s = &mut self.est[self.idx];
+        s.panes = panes;
         s.paged = on;
         s.place(&h, origin);
         if on {
@@ -164,11 +165,14 @@ impl SheetView {
             self.est[self.idx].to = Some(at);
         }
     }
-    /// The first cell in view of a sheet, of those that scroll.
+    /// The first cell in view of a sheet, of those that scroll; of the top left pane, if there are several.
     pub(super) fn origin(&self, i: usize) -> (u32, u32) {
         let (h, s) = (&self.workbook.sheets[i], &self.est[i]);
         match self.pages().filter(|_| i == self.idx) {
-            _ if !s.paged => (h.height.index(s.y + h.height.pos(h.frozen.0), MAX_ROWS), h.width.index(s.x + h.width.pos(h.frozen.1), MAX_COLS)),
+            _ if !s.paged => {
+                let (y, x) = s.first(h);
+                (h.height.index(y + h.height.pos(h.frozen.0), MAX_ROWS), h.width.index(x + h.width.pos(h.frozen.1), MAX_COLS))
+            }
             Some(p) if s.to.is_none() => (h.height.index(p.rows.sheet(s.y), MAX_ROWS), h.width.index(p.cols.sheet(s.x), MAX_COLS)),
             _ => s.to.unwrap_or((0, 0)),
         }

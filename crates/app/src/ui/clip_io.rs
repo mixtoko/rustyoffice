@@ -152,7 +152,7 @@ impl App {
         // What goes in a cell scrolled out of sight is seen when it is pasted.
         if objects(self) > before {
             if let Some(v) = self.sheet_view() {
-                let (cell, body) = (v.selection().map(|s| v.bbox(::spreadsheet::Range::single(s.1 .0, s.1 .1))), v.body());
+                let (cell, body) = (v.selection().map(|s| v.bbox(::spreadsheet::Range::single(s.1 .0, s.1 .1))), v.cells_area());
                 if let (Some(k), Some(false)) = (v.selected, cell.map(|c| inside(body, c[0] + 1., c[1] + 1.))) {
                     v.reveal_object(k);
                 }

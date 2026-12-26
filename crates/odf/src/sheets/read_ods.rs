@@ -278,6 +278,8 @@ struct View {
     /// That of the view of pages, and where the panes after a split are.
     pages_zoom: Option<u32>,
     panes: (u32, u32),
+    /// The pane in use is one of the top ones, and one of the left ones.
+    first: (bool, bool),
     kind: super::print_options::View,
     gridlines: Option<bool>,
     zeros: Option<bool>,
@@ -1225,9 +1227,12 @@ impl Ods {
             let (left, right) = (n("PositionLeft"), n("PositionRight"));
             let (up, bottom) = (n("PositionTop"), n("PositionBottom"));
             x.origin = (if rows > 0 { bottom.max(rows) } else { up }, if cols > 0 { right.max(cols) } else { left }.min(MAX_COLS - 1));
+            // 0 and 1 are the top panes; 0 and 2, the left ones. What is not split is at the bottom left.
+            let active = n("ActiveSplitRange");
+            x.first = (x.division.0 > 0 && active < 2, x.division.1 > 0 && active % 2 == 0);
             x.zoom = item(e, "ZoomValue").and_then(|s| s.parse().ok()).filter(|z| (10..=400).contains(z));
             x.pages_zoom = item(e, "PageViewZoomValue").and_then(|s| s.parse().ok()).filter(|z| (10..=400).contains(z));
-            x.panes = (if x.division.0 > 0 { bottom } else { 0 }, if x.division.1 > 0 { right.min(MAX_COLS - 1) } else { 0 });
+            x.panes = (if x.division.0 > 0 { bottom } else { up }, if x.division.1 > 0 { right } else { left }.min(MAX_COLS - 1));
             x.kind = [K::Breaks, K::Pages].into_iter().find(|k| k.item().and_then(|k| item(e, k)).is_some_and(|s| s == "true")).unwrap_or(kind);
             x.formulas = item(e, "ShowFormulas").is_some_and(|s| s == "true");
             x.gridlines = item(e, "ShowGrid").map(|s| s == "true");
@@ -3789,10 +3794,11 @@ impl Ods {
         }
         if v.frozen == (0, 0) && v.division != (0, 0) {
             let (f, c) = v.division;
-            panel = match (f > 0, c > 0) {
+            panel = match (f > 0 && !v.first.0, c > 0 && !v.first.1) {
                 (true, true) => "bottomRight",
                 (true, false) => "bottomLeft",
-                _ => "topRight",
+                (false, true) => "topRight",
+                (false, false) => "topLeft",
             };
             o.push_str("<pane");
             if c > 0 {
