@@ -44,8 +44,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: what each entry of a table of contents is made of**, level by level: the number, the text, tabs, the page and any words between them, in any order. It is kept in ODT and DOCX;
   Word keeps what its field can say (levels without a page, and what goes before the page).
 - **RustyWriter: several tables of contents in a document, also one for each chapter**, that lists only its headings. LibreOffice and Word bring them up to date the same way.
-- **RustyImpress: 30 more animation effects**: 8 entrances with their exits (basic swivel, boomerang, pinwheel, drop, whip, center revolve, curve up and flip), 4 emphases (complementary color 2,
-  contrasting color, color pulse and grow with color) and 18 motion paths, among them the polygons, stars, loop, spring and heartbeat. They play in the show and are kept in PPTX and ODP.
+- **RustyImpress: 34 more animation effects**: 8 entrances with their exits (basic swivel, boomerang, pinwheel, drop, whip, center revolve, curve up and flip), 8 emphases (complementary color 2,
+  contrasting color, color pulse, grow with color, brush color, bold flash, bold reveal and underline) and 18 motion paths, among them the polygons, stars, loop, spring and heartbeat. They play in the show and are kept in PPTX and ODP.
 - **RustyImpress: View > Handout Master**: the pages with several slides may have a header, footer, date and number that are not those of the notes. They are read from PPTX and ODP and kept there;
   until now they were printed with those of the notes.
 - **RustyWriter: a header and a footer of its own for each section.** "Link to Previous Section", in the ribbon while a header is written and in the fields menu, breaks the link or puts it back; the
@@ -64,8 +64,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Fixed
 - RustyWriter: updating a document with a table of contents in each chapter reads it once and not once for each: with 200 of them and 5,000 paragraphs, a third of a second and not five.
-- **RustyImpress: 34 more animation effects**: 8 entrances with their exits (basic swivel, boomerang, pinwheel, drop, whip, center revolve, curve up and flip), 8 emphases (complementary color 2,
-  contrasting color, color pulse, grow with color, brush color, bold flash, bold reveal and underline) and 18 motion paths, among them the polygons, stars, loop, spring and heartbeat. They play in the show and are kept in PPTX and ODP.
 - RustyImpress: in a layout with a picture and a text, Ctrl+Enter goes from the title to the text, and the picture takes its own place. What was typed went to the place of the picture, and the picture to that of the text.
 - RustyImpress: a picture cropped to a shape, or with round corners, is also seen so by LibreOffice when it is saved as ODP or ODG; it was a rectangle there. One that is also cropped, recoloured, turned or flipped still is, and it is said.
 - RustyImpress: the lists of a comparison, saved as ODP, are no longer bold and without bullets as the headings over them.

@@ -783,6 +783,10 @@ impl Editor {
         // The names of the styles listed, by their identifier.
         let styles = known.styles.iter().filter_map(|(name, id)| Some((id.clone(), o.styles.iter().find(|x| x.0.eq_ignore_ascii_case(name))?.1))).collect();
         let v = Rc::new(self.toc_entries(o.levels.min(9), &styles, o.marks.as_ref()));
+        // Nearly always they are one or two kinds: a file with hundreds does not hold all their lists at once.
+        if known.listed.len() >= 8 {
+            known.listed.remove(0);
+        }
         known.listed.push((o.clone(), v.clone()));
         v
     }
