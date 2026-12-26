@@ -81,6 +81,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Fixed: RustyImpress and RustyDraw
 - RustyImpress: on Windows, the process that plays a video closed when the system had nothing more to give it.
+- RustyImpress: on Windows, going back in a video that had ended could leave it without a picture.
 - **RustyImpress and RustyDraw check the spelling of each text in its own language**, as RustyWriter does, in the slides and in their notes. All of it was checked in one, and a slide in English was underlined whole.
 - **RustyImpress: the text is read on a dark background.** Choosing one for a slide, a layout or the master left the letters black on it; now text and background change places, as in the
   background styles of PowerPoint, and slides with a background of their own stay as they were.

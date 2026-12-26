@@ -341,6 +341,12 @@ fn run<E: Engine>(o: &Options, orders: &Receiver<Order>, out: &mut impl Write) -
                 Err(RecvTimeoutError::Disconnected) => return Ok(()),
             }
         };
+        if !playing && awaited.is_some_and(|t| t <= Instant::now()) {
+            awaited = None;
+            if own.is_some() {
+                complain("no frame after a jump");
+            }
+        }
         let mut jump = None;
         let mut size = None;
         for x in first.into_iter().chain(orders.try_iter()) {

@@ -173,6 +173,8 @@ pub struct System {
     picture: Option<(u32, u32)>,
     playing: bool,
     loud: (f32, bool),
+    /// Since when the frame of a jump is awaited.
+    jumped: Option<Instant>,
 }
 /// The part of a frame that is seen, from 0 to 1, and a rectangle in pixels.
 type Part = [f32; 4];
@@ -218,7 +220,7 @@ impl System {
         let name = wide(o.file.as_os_str());
         let mut p = null_mut();
         let bytes = Own::new(open_file(1, 0, 0, name.as_ptr(), &mut p), p).ok_or("the file cannot be read")?;
-        let mut s = System { engine, wic, target: None, events, picture: None, playing: false, loud: (-1., false) };
+        let mut s = System { engine, wic, target: None, events, picture: None, playing: false, loud: (-1., false), jumped: None };
         s.volume(o.volume, o.mute);
         // AUTOMATIC: its first frame is read without waiting for `Play`.
         call!(s.engine.0, 10, 4 => i32; i32);
@@ -246,6 +248,13 @@ impl System {
         let mut p = null_mut();
         let Some(e) = Own::new(call!(self.engine.0, 3, &mut p => *mut Object; i32), p) else { return "it fails and does not say why".into() };
         format!("the engine fails: {} {:#x}", call!(e.0, 3; u16), call!(e.0, 4; i32))
+    }
+    /// Paused, the engine does not always tell that the frame of a jump is there, above all after the
+    /// end: it is asked for when it has had time to come.
+    fn unannounced(&self) -> bool {
+        let Some(t) = self.jumped.map(|t| t.elapsed()) else { return false };
+        // SAFETY: the engine is alive while this is.
+        t > Duration::from_secs(2) || t > Duration::from_millis(400) && unsafe { call!(self.engine.0, 15; i32) } == 0
     }
     /// Draws the frame of now and copies its pixels.
     unsafe fn frame(&self, out: &mut Vec<u8>) -> Option<(u32, u32)> {
@@ -299,6 +308,7 @@ impl Engine for System {
                 call!(self.engine.0, 32; i32);
             }
         }
+        self.jumped = Some(Instant::now());
         // An end from before the jump is not one.
         while self.events.try_recv().is_ok_and(|e| e != ERROR) {}
     }
@@ -323,7 +333,17 @@ impl Engine for System {
             // SAFETY: as above; S_OK is a new frame, and S_FALSE none.
             if self.picture.is_some() && unsafe { call!(self.engine.0, 44, &mut at => *mut i64; i32) } == 0 {
                 // SAFETY: as above.
-                return unsafe { self.frame(out) }.map_or(Next::Nothing, |(w, h)| Next::Frame(w, h));
+                if let Some((w, h)) = unsafe { self.frame(out) } {
+                    self.jumped = None;
+                    return Next::Frame(w, h);
+                }
+            }
+            if self.picture.is_some() && !self.playing && self.unannounced() {
+                // SAFETY: as above.
+                if let Some((w, h)) = unsafe { self.frame(out) } {
+                    self.jumped = None;
+                    return Next::Frame(w, h);
+                }
             }
             let left = until.saturating_duration_since(Instant::now());
             match self.events.recv_timeout(left.min(Duration::from_millis(3))) {

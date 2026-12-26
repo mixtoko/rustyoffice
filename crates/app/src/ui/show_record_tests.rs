@@ -45,10 +45,22 @@ fn key(b: &mut Bench, k: Key) {
     b.app.key(k, Mods::default(), None);
     b.paint();
 }
-/// Paints until it counts.
+/// Paints until it counts, and is heard.
 fn heard(b: &mut Bench) {
     let begun = Instant::now();
     while rec(b).running.as_ref().is_some_and(|r| r.since.is_none()) {
+        assert!(begun.elapsed().as_secs() < 60);
+        std::thread::sleep(Duration::from_millis(2));
+        b.paint();
+    }
+    if rec(b).running.as_ref().is_some_and(|r| r.microphone.is_some()) {
+        spoken(b);
+    }
+}
+/// Paints until the slide in hand has voice at its end: a sleep of a millisecond is much longer in some systems.
+fn spoken(b: &mut Bench) {
+    let begun = Instant::now();
+    while rec(b).runs() && rec(b).current.as_ref().is_none_or(|c| c.1.sound.last().is_none_or(|x| *x == 0)) {
         assert!(begun.elapsed().as_secs() < 60);
         std::thread::sleep(Duration::from_millis(2));
         b.paint();
@@ -82,6 +94,7 @@ fn voice_times_and_clicks_go_to_their_slides_and_play_again() {
     assert_eq!(at(&b), (0, 2));
     wait(&mut b, 1000);
     key(&mut b, Key::Right);
+    spoken(&mut b);
     wait(&mut b, 500);
     key(&mut b, Key::Esc);
     assert!(b.app.show.is_none());
