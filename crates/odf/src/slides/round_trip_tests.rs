@@ -427,10 +427,13 @@ fn a_kiosk_and_closed_conversations_are_kept() {
     assert_eq!(back, s, "{odf}");
     assert!(show::pptx_show_pr(&back, 1).contains("<p:kiosk restart=\"60000\"/><p:sldAll/>"));
 
-    let cm = Node::read(b"<cmLst><cm id=\"1\" authorId=\"A\" status=\"resolved\"><txBody><p><r><t>done</t></r></p></txBody><replyLst><reply id=\"2\"><txBody><p><r><t>ok</t></r></p></txBody></reply></replyLst></cm><cm id=\"3\" status=\"active\"/></cmLst>").unwrap();
+    let cm = Node::read(b"<cmLst><cm id=\"1\" authorId=\"A\" status=\"resolved\" created=\"2026-05-04T10:00:00.000\"><pos x=\"360000\" y=\"720000\"/><txBody><p><r><t>done</t></r></p></txBody><replyLst><reply id=\"2\"><txBody><p><r><t>ok</t></r></p></txBody></reply></replyLst></cm><cm id=\"3\" status=\"active\"/></cmLst>").unwrap();
     let v = comments::from_pptx(&cm, &vec![]);
     let states = |v: &[comments::Comment]| v.iter().map(|c| c.resolved).collect::<Vec<_>>();
     assert_eq!(states(&v), [true, true, false]);
+    // Where the first one is, and by the clock of the place.
+    assert!(v[0].at == (360_000, 720_000) && v[1].at == v[0].at && v[1].answer && !v[2].answer);
+    assert_eq!(v[0].date, ooxml::when::to_local("2026-05-04T10:00:00"));
     assert_eq!(comments::to_odf(&v).matches("loext:resolved=\"true\"").count(), 2);
     let part = comments::to_pptx([&v[..]].into_iter()).1.remove(0).unwrap();
     assert_eq!(states(&comments::from_pptx(&Node::read(part.as_bytes()).unwrap(), &vec![])), [true, true, false]);
