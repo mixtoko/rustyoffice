@@ -239,6 +239,8 @@ pub(super) enum Am {
     Redact(redact_ui::RedactOp),
     /// Protects the document, or lifts its protection.
     Protect,
+    /// To the next part that may be changed of a document that is protected.
+    NextZone,
     /// The selected paragraphs right to left (`true`) or left to right.
     Direction(bool),
     // Dialog.
@@ -454,6 +456,7 @@ impl App {
             Am::Check(c) => return self.check_cmd(c),
             Am::Redact(r) => return self.redact_cmd(r),
             Am::Protect => self.protect_dialog(),
+            Am::NextZone => self.next_zone(),
             Am::FramePosition => self.frame_position_dialog(),
             Am::InsertDocument | Am::Dissolve | Am::TurnPage | Am::ColumnsDialog | Am::NotesDialog | Am::NoteLineDialog | Am::NamedSections | Am::MoreShapes => return self.sections_cmd(a),
             Am::Group | Am::Ungroup => self.group_cmd(a == Am::Group),

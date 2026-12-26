@@ -131,6 +131,18 @@ fn a_protection_goes_and_comes_back() {
     assert!(!part(&c.bytes, "settings.xml").contains("LoadReadonly") && c.warnings.is_empty());
 }
 
+/// What may be changed of a protected document is not in ODT, and it is said; without protection it says nothing.
+#[test]
+fn the_zones_of_a_protection_are_lost_and_said() {
+    let lock = "<w:documentProtection w:edit=\"readOnly\" w:enforcement=\"1\"/>";
+    let (a, b) = ("<w:permStart w:id=\"1\" w:edGrp=\"everyone\"/>", "<w:permEnd w:id=\"1\"/>");
+    let run = "<w:r><w:t>uno</w:t></w:r>";
+    for body in [format!("<w:p>{a}{run}{b}</w:p>"), format!("{a}<w:p>{run}</w:p>{b}")] {
+        assert_eq!(from_docx(&docx(&body, "", lock, "", "")).unwrap().warnings.len(), 1);
+        assert!(from_docx(&docx(&body, "", "", "", "")).unwrap().warnings.is_empty());
+    }
+}
+
 #[test]
 fn a_protection_goes_to_rtf() {
     for (edit, said) in [("forms", "\\formprot"), ("readOnly", "\\readprot"), ("comments", "\\annotprot"), ("trackedChanges", "\\revprot")] {

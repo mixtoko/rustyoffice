@@ -950,6 +950,12 @@ impl L<'_, '_> {
         }
     }
 
+    /// A part that may be changed while the rest is protected: there is no such thing in ODT.
+    fn open_zone(&mut self) {
+        if self.doc.protection.is_some() {
+            self.doc.warn("Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.");
+        }
+    }
     fn blocks(&mut self, e: &E) -> Vec<Block> {
         let mut v = vec![];
         for c in e.elems() {
@@ -976,6 +982,10 @@ impl L<'_, '_> {
                 std::iter::once(Block::Open(Box::new(s))).chain(inside).chain([Block::Close(name)]).collect()
             }
             "w:customXml" => self.blocks(c),
+            "w:permStart" => {
+                self.open_zone();
+                vec![]
+            }
             "w:altChunk" => {
                 self.doc.warn("Hay contenido incrustado de otro formato que no se ve.");
                 vec![]
@@ -1032,7 +1042,8 @@ impl L<'_, '_> {
     fn inline(&mut self, e: &E, o: &mut Vec<Ins>) {
         for x in e.elems() {
             match x.n.as_str() {
-                "w:pPr" | "w:proofErr" | "w:permStart" | "w:permEnd" | "w:rPr" => {}
+                "w:permStart" => self.open_zone(),
+                "w:pPr" | "w:proofErr" | "w:permEnd" | "w:rPr" => {}
                 "w:r" => self.run(x, o),
                 "w:hyperlink" => {
                     let mut d = x.attr("r:id").and_then(|id| self.rels.get(id)).map(|r| r.target.clone()).unwrap_or_default();

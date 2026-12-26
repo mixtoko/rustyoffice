@@ -88,6 +88,21 @@ impl App {
             None => Err(self.tabs.get_mut(self.current).and_then(|p| p.note.take()).unwrap_or_default()),
         }
     }
+    pub(super) fn next_zone(&mut self) {
+        if let Err(e) = self.prepare_word() {
+            return self.notify(e);
+        }
+        let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
+        let from = v.current_selection();
+        let to = v.editor_mut().and_then(|e| {
+            let start = e.start();
+            e.next_open_zone(from.unwrap_or((start, start)))
+        });
+        match to {
+            Some(s) => v.go_to_pos(s),
+            None => self.notify("No hay ninguna zona editable: las hay en documentos protegidos que las marcan"),
+        }
+    }
     pub(super) fn protect_dialog(&mut self) {
         if let Err(e) = self.prepare_word() {
             return self.notify(e);

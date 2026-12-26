@@ -1425,3 +1425,5 @@ un estilo no puede llevar una imagen de relleno	un estil no pot dur una imatge d
 los sonidos de las acciones al hacer clic no se guardan en ODP	els sons de les accions en fer clic no es desen en ODP
 los márgenes no dejan sitio en la página	els marges no deixen lloc a la pàgina
 lo copiado es demasiado grande para conservar su formato	el que s'ha copiat és massa gran per conservar-ne el format
+el documento está protegido: solo se puede cambiar lo que está marcado	el document està protegit: només es pot canviar el que està marcat
+Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	Les zones que es poden canviar d'un document protegit no es guarden en ODT: queda protegit sencer.

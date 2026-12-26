@@ -1405,3 +1405,5 @@ un estilo no puede llevar una imagen de relleno	styl nie może mieć obrazu jako
 los sonidos de las acciones al hacer clic no se guardan en ODP	dźwięki akcji kliknięcia nie są zapisywane w ODP
 los márgenes no dejan sitio en la página	marginesy nie zostawiają miejsca na stronie
 lo copiado es demasiado grande para conservar su formato	skopiowana zawartość jest zbyt duża, aby zachować jej formatowanie
+el documento está protegido: solo se puede cambiar lo que está marcado	dokument jest chroniony: można zmieniać tylko to, co zaznaczone
+Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	Edytowalne obszary chronionego dokumentu nie są zapisywane w ODT: pozostaje on chroniony w całości.
