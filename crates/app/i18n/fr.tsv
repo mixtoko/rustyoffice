@@ -3076,7 +3076,7 @@ Minigráficos	Sparklines
 Mostrar todas las filas	Afficher toutes les lignes
 Más filtros	Plus de filtres
 Ocultar los saltos de página	Masquer les sauts de page
-Operaciones múltiples…	Opérations multiples…
+Tabla de datos (operaciones múltiples)…	Table de données (opérations multiples)…
 Quitar las flechas	Supprimer les flèches
 Quitar los minigráficos	Supprimer les sparklines
 Quitar todos los saltos de página	Supprimer tous les sauts de page
@@ -6282,6 +6282,13 @@ Todos los estilos	Tous les styles
 Salto de sección en página siguiente	Saut de section page suivante
 Número de columnas	Nombre de colonnes
 Número de filas	Nombre de lignes
+Convertir en número	Convertir en nombre
+Dejarlo como texto	Laisser en texte
+Número guardado como texto	Nombre stocké sous forme de texte
+De A a Z	De A à Z
+De Z a A	De Z à A
+Ordenar de A a Z	Trier de A à Z
+Ordenar de Z a A	Trier de Z à A
 Formato de los números de página	Format des numéros de page
 Formato de los números de página…	Format des numéros de page…
 Convertir textos en números	Convertir le texte en nombres
@@ -6292,3 +6299,4 @@ El libro no tiene comentarios	Le classeur n'a pas de commentaires
 Todos los comentarios	Tous les commentaires
 Imprimir títulos y cuadrícula…	Imprimer les titres et le quadrillage…
 Los que usa el libro y los más usados	Ceux du classeur et les plus courants
+Bloquear celda	Verrouiller la cellule

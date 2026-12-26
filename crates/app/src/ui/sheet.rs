@@ -1132,8 +1132,8 @@ impl App {
         }
         let filtered = self.filtered_here();
         v.extend([
-            op("Ordenar de menor a mayor", "", Action::Sort(false)),
-            op("Ordenar de mayor a menor", "", Action::Sort(true)),
+            op(self.sort_name(false), "", Action::Sort(false)),
+            op(self.sort_name(true), "", Action::Sort(true)),
             op(if filtered { "Quitar el filtro" } else { "Filtrar" }, "Ctrl+Mayús+L", Action::Filter),
             op("Insertar gráfico…", "", Action::ChartMenu),
             op("Combinar o separar celdas", "", Action::Merge),
@@ -1178,30 +1178,20 @@ impl App {
     }
     fn autosum(&mut self, r: Range, (f, c): (u32, u32), name: &str) {
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
-        let num = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| x.kind == Kind::Num);
         let single = (r.f0, r.c0) == (r.f1, r.c1) || h.merged_at(f, c) == Some(r);
         if !single && r.f1 < MAX_ROWS - 1 && r.c1 < MAX_COLS - 1 {
-            let sum = local_name(name);
-            let v: Vec<_> = totals(&h, r).into_iter().map(|(f, c, z)| (f, c, format!("={sum}({})", z.a1()))).collect();
+            let v: Vec<_> = totals(&h, r).into_iter().map(|(f, c, z)| (f, c, adding(name, &z))).collect();
             if !v.is_empty() {
                 self.edit_group(|e, l, i| e.write(l, i, v.clone()));
             }
             return;
         }
-        let blank = |f: u32, c: u32| h.cell(f, c).is_none_or(|x| x.kind == Kind::Blank);
-        let t = above(&h, f, c).or_else(|| {
-            let mut e = c;
-            while e > 0 && blank(f, e - 1) {
-                e -= 1;
-            }
-            let mut b = e;
-            while b > 0 && num(f, b - 1) {
-                b -= 1;
-            }
-            (b < e).then(|| Range { f0: f, c0: b, f1: f, c1: c - 1 })
-        });
-        let t = t.map_or(String::new(), |t| t.a1());
-        if self.start_cell(Some(&format!("={}({t})", local_name(name)))) {
+        let left = || {
+            let v = numbers_before(c, |k| h.cell(f, k), |k| subtotal(&h, f, k, true))?;
+            Some(v.into_iter().map(|(a, b)| Range { f0: f, c0: a, f1: f, c1: b }).collect::<Vec<_>>())
+        };
+        let t = above(&h, f, c).or_else(left).unwrap_or_default();
+        if self.start_cell(Some(&adding(name, &t))) {
             if let Some(e) = self.tabs.get_mut(self.current).and_then(|p| p.cell.as_mut()) {
                 let n = e.field.text.len() - 1;
                 e.field.set(n, false);
@@ -1210,30 +1200,60 @@ impl App {
     }
 }
 
-/// The numbers over a cell, down to it: blank cells between them and the cell are skipped.
-fn above(h: &::spreadsheet::Sheet, f: u32, c: u32) -> Option<Range> {
-    let kind = |f: u32| h.cell(f, c).map_or(Kind::Blank, |x| x.kind);
-    let mut e = f;
+/// The numbers before a place of a column or of a row, up to it: the blank cells between them and the
+/// place are skipped. After a subtotal only what it does not add yet, and right after one, the subtotals.
+fn numbers_before<'a>(to: u32, cell: impl Fn(u32) -> Option<&'a ::spreadsheet::Cell>, subtotal: impl Fn(u32) -> bool) -> Option<Vec<(u32, u32)>> {
+    let kind = |k: u32| cell(k).map_or(Kind::Blank, |x| x.kind);
+    let mut e = to;
     while e > 0 && kind(e - 1) == Kind::Blank {
         e -= 1;
     }
     let mut a = e;
-    while a > 0 && kind(a - 1) == Kind::Num {
+    let adds = |k: u32| cell(k).is_some_and(|x| x.formula) && subtotal(k);
+    let last = e > 0 && adds(e - 1);
+    let mut found = vec![];
+    while a > 0 && kind(a - 1) == Kind::Num && found.len() < 60 {
+        if adds(a - 1) {
+            if !last {
+                break;
+            }
+            found.push((a - 1, a - 1));
+        }
         a -= 1;
     }
-    (a < e).then(|| Range { f0: a, c0: c, f1: f - 1, c1: c })
+    if last {
+        found.reverse();
+        return Some(found);
+    }
+    (a < e).then(|| vec![(a, to - 1)])
+}
+/// The numbers over a cell that its total takes.
+fn above(h: &::spreadsheet::Sheet, f: u32, c: u32) -> Option<Vec<Range>> {
+    let v = numbers_before(f, |k| h.cell(k, c), |k| subtotal(h, k, c, false))?;
+    Some(v.into_iter().map(|(a, b)| Range { f0: a, c0: c, f1: b, c1: c }).collect())
+}
+/// A formula with a function of those cells, as the locale writes it.
+fn adding(name: &str, v: &[Range]) -> String {
+    let v: Vec<String> = v.iter().map(|r| r.a1()).collect();
+    format!("={}", ::spreadsheet::functions::to_local(&format!("{name}({})", v.join(","))))
+}
+/// Whether a cell adds others of its column over it, or of its row on its left.
+fn subtotal(h: &::spreadsheet::Sheet, f: u32, c: u32, across: bool) -> bool {
+    let Some(t) = h.formula(f, c) else { return false };
+    let own = |r: Range| if across { r.f0 == f && r.f1 == f && r.c1 < c } else { r.c0 == c && r.c1 == c && r.f1 < f };
+    t.strip_prefix("SUM(").and_then(|t| t.strip_suffix(')')).is_some_and(|t| t.split(',').all(|r| Range::read(r).is_some_and(own)))
 }
 /// Where the totals of a selection go and what each one adds: in the last row if it is blank,
 /// and otherwise in the first blank one below. Columns without numbers have none. If the last
 /// column is blank, the rows are added there, and with both blank, everything.
-fn totals(h: &::spreadsheet::Sheet, r: Range) -> Vec<(u32, u32, Range)> {
+fn totals(h: &::spreadsheet::Sheet, r: Range) -> Vec<(u32, u32, Vec<Range>)> {
     let blank = |f: u32| h.in_range(Range { f0: f, f1: f, ..r }).all(|x| x.1.kind == Kind::Blank);
     if r.c0 < r.c1 && h.in_range(Range { c0: r.c1, ..r }).all(|x| x.1.kind == Kind::Blank) {
         let data = Range { c1: r.c1 - 1, ..r };
         let mut rows: Vec<u32> = h.in_range(data).filter(|x| x.1.kind == Kind::Num).map(|x| x.0).collect();
         rows.dedup();
         if !rows.is_empty() {
-            let across = |f: u32| (f, r.c1, Range { f0: f, f1: f, ..data });
+            let across = |f: u32| (f, r.c1, vec![Range { f0: f, f1: f, ..data }]);
             let mut v: Vec<_> = rows.into_iter().map(across).collect();
             if r.f0 < r.f1 && blank(r.f1) {
                 v.extend(totals(h, data));
@@ -1250,7 +1270,7 @@ fn totals(h: &::spreadsheet::Sheet, r: Range) -> Vec<(u32, u32, Range)> {
     let mut with: Vec<u32> = h.in_range(Range { f1: end, ..r }).filter(|x| x.1.kind == Kind::Num).map(|x| x.1.col as u32).collect();
     with.light_sort();
     with.dedup();
-    with.into_iter().map(|c| (at, c, Range { f0: r.f0, c0: c, f1: end, c1: c })).collect()
+    with.into_iter().map(|c| (at, c, vec![Range { f0: r.f0, c0: c, f1: end, c1: c }])).collect()
 }
 
 pub(super) const SIZES: [f32; 18] = [6., 8., 9., 10., 11., 12., 14., 16., 18., 20., 22., 24., 28., 32., 36., 48., 60., 72.];
@@ -1377,10 +1397,6 @@ pub(super) fn change(t: &str, de: &str, a: &str) -> String {
         }
     }
     o + &t[end..]
-}
-/// A function as the locale writes it, for AutoSum.
-fn local_name(name: &str) -> &str {
-    ::spreadsheet::catalog::by_en_name(name).map_or(name, |f| f.name())
 }
 #[cfg(test)]
 mod text_tests {

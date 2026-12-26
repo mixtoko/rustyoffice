@@ -10,6 +10,8 @@ pub enum Class {
     Percent(u8),
     /// Decimals, the symbol typed and whether it goes before the number.
     Currency(u8, char, bool),
+    /// The same with the code of the currency: «12,50 EUR».
+    Code(u8, &'static str, bool),
     Thousands(u8),
     Date,
     /// Day and month, without a year.
@@ -176,6 +178,30 @@ pub(crate) fn fraction(t: &str) -> Option<(f64, &'static str)> {
     let (w, a, b) = (n(whole, 9)?, n(a, 3)?, n(b, 3).filter(|b| *b > 0.)?);
     let v = w + a / b;
     Some((if neg { -v } else { v }, if b < 10. { "# ?/?" } else if b < 100. { "# ??/??" } else { "# ???/???" }))
+}
+
+/// The currencies whose code after a figure, or before it, makes an amount of it.
+pub(crate) const CODES: [&str; 4] = ["EUR", "USD", "GBP", "CHF"];
+/// What an amount with the code of its currency leaves without it, and whether the code goes first.
+/// `any_case` is for what a person types.
+pub(crate) fn currency_code(t: &str, any_case: bool) -> Option<(&str, &'static str, bool)> {
+    let is = |x: &str| CODES.into_iter().find(|c| if any_case { c.eq_ignore_ascii_case(x) } else { *c == x });
+    let figure = |x: &str| x.bytes().any(|b| b.is_ascii_digit()) && !x.bytes().any(|b| b.is_ascii_alphabetic());
+    let n = t.len().checked_sub(3)?;
+    if let Some((r, c)) = t.get(n..).and_then(is).and_then(|c| Some((t.get(..n)?.trim_end(), c))).filter(|x| figure(x.0)) {
+        return Some((r, c, false));
+    }
+    let (c, r) = (is(t.get(..3)?)?, t.get(3..)?.trim_start());
+    figure(r).then_some((r, c, true))
+}
+/// [`number`], and also what only a cell takes as one: «12,50 EUR».
+pub fn typed(t: &str, today: f64, f1904: bool) -> Option<(f64, Class)> {
+    let t = t.trim();
+    number(t, today, f1904).or_else(|| {
+        let (r, code, before) = currency_code(t, true).filter(|_| t.len() <= 60)?;
+        let (v, _, d) = decimal(r, current())?;
+        Some((v, Class::Code(if d > 0 { 2 } else { 0 }, code, before)))
+    })
 }
 
 /// Number that the text represents, and how to show it, according to the locale.

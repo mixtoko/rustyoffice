@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- RustyCalc: Lock Cell, beside Protect Sheet, says which cells can be written once the sheet is protected.
 - **RustyImpress: the empty placeholders have their buttons**, as in PowerPoint: a table, a chart, a diagram, a picture or a video, which takes the place of the placeholder.
 - **RustyImpress and RustyDraw: a pencil and a marker** (Insert > Draw by Hand). The marker highlights the letters of a text, also those of a PDF opened in RustyDraw, and takes the highlight
   off if it goes over them again; elsewhere it leaves a wide see-through stroke.

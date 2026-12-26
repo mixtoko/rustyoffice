@@ -3016,7 +3016,7 @@ Minigráficos	Minidiagramaak
 Mostrar todas las filas	Erakutsi errenkada guztiak
 Más filtros	Iragazki gehiago
 Ocultar los saltos de página	Ezkutatu orri-jauziak
-Operaciones múltiples…	Eragiketa anizkoitzak…
+Tabla de datos (operaciones múltiples)…	Datu-taula (eragiketa anizkoitzak)…
 Quitar las flechas	Kendu geziak
 Quitar los minigráficos	Kendu minidiagramaak
 Quitar todos los saltos de página	Kendu orri-jauzi guztiak
@@ -6218,6 +6218,13 @@ Todos los estilos	Estilo guztiak
 Salto de sección en página siguiente	Atal-jauzia hurrengo orrian
 Número de columnas	Zutabe kopurua
 Número de filas	Errenkada kopurua
+Convertir en número	Bihurtu zenbaki
+Dejarlo como texto	Utzi testu gisa
+Número guardado como texto	Testu gisa gordetako zenbakia
+De A a Z	A-tik Z-ra
+De Z a A	Z-tik A-ra
+Ordenar de A a Z	Ordenatu A-tik Z-ra
+Ordenar de Z a A	Ordenatu Z-tik A-ra
 Formato de los números de página	Orri-zenbakien formatua
 Formato de los números de página…	Orri-zenbakien formatua…
 Convertir textos en números	Bihurtu testuak zenbaki
@@ -6228,3 +6235,4 @@ El libro no tiene comentarios	Liburuak ez du iruzkinik
 Todos los comentarios	Iruzkin guztiak
 Imprimir títulos y cuadrícula…	Inprimatu tituluak eta sareta…
 Los que usa el libro y los más usados	Liburukoak eta ohikoenak
+Bloquear celda	Blokeatu gelaxka

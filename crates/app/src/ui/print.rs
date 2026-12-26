@@ -1090,6 +1090,8 @@ impl App {
             Some(View::Sheet(v)) => v.chosen_sheets().into_iter().collect::<std::collections::BTreeSet<_>>().into_iter().collect(),
             _ => vec![],
         };
+        // The rest are often lists behind it: an invoice does not go out with all the customers.
+        let has_area = matches!(self.view(), Some(View::Sheet(v)) if !v.workbook.print_area(v.idx).0.is_empty());
         let mut d = Dialog {
             mode,
             class,
@@ -1107,8 +1109,8 @@ impl App {
             copies: 1,
             typed_copies: false,
             interleaved: true,
-            // Printing: the sheet in view; exporting: the whole workbook, as before.
-            what: if mode == Mode::Print || group.len() > 1 { 0 } else { 2 },
+            // Printing: the sheet in view; exporting: the whole workbook, unless the sheet says what is printed of it.
+            what: if mode == Mode::Print || group.len() > 1 || has_area { 0 } else { 2 },
             content: Content::Pages,
             scopes,
             scope: Scope::All,

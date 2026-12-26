@@ -1719,6 +1719,7 @@ impl App {
         self.paint_pinned_comments(&mut o, t);
         self.paint_in_place(&mut o, t);
         self.paint_validation(&mut o, aw, ah, t);
+        self.paint_text_number(&mut o, t);
         self.paint_comment(&mut o, aw, ah, t);
         self.paint_note_over(&mut o, t);
         self.paint_fly(&mut o, aw, ah, t);

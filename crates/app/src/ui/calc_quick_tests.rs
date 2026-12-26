@@ -23,6 +23,10 @@ fn run(b: &mut Bench, q: Quick) {
     b.app.make(order(More::Quick(q)));
     b.paint();
 }
+fn value(b: &mut Bench, at: &str) -> String {
+    let v = b.app.sheet_view().unwrap();
+    v.workbook.visible(&v.sheet().unwrap(), r(at).f0, r(at).c0)
+}
 fn choose(b: &mut Bench, r: &str) {
     b.app.sheet_view().unwrap().choose(Range::read(r).unwrap());
 }
@@ -220,4 +224,62 @@ fn from_comment_to_comment() {
     }
     let want = [(0, (4, 1)), (0, (60, 2)), (1, (2, 0)), (0, (4, 1)), (1, (2, 0)), (0, (60, 2))];
     assert_eq!(seen, want);
+}
+
+/// The sign beside a number kept as a text, and what its menu does.
+#[test]
+fn a_number_kept_as_a_text_says_so() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.app.edit(|e, v| e.write(&mut v.workbook, 0, vec![(1, 1, "'12,5".into()), (2, 1, "'7".into()), (3, 1, "'0012".into())]));
+    let sign = order(More::Quick(Quick::AsText));
+    let has = |b: &mut Bench| {
+        b.paint();
+        b.app.areas.iter().any(|z| z.1 == sign)
+    };
+    b.go_to("B4");
+    assert!(!has(&mut b));
+    b.go_to("B3");
+    assert!(has(&mut b));
+    b.action(sign);
+    let said = |b: &Bench| b.app.menu.as_ref().is_some_and(|m| matches!(&m.what, bar::List::Options(v) if v.iter().any(|c| c.order == Some(order(More::Quick(Quick::ToNumbers))))));
+    assert!(said(&b));
+    b.app.menu = None;
+    run(&mut b, Quick::KeepTexts);
+    assert!(!has(&mut b));
+    b.go_to("B2");
+    assert!(has(&mut b));
+    run(&mut b, Quick::ToNumbers);
+    put(&mut b, "C2", "=B2*2");
+    assert_eq!((value(&mut b, "C2"), has(&mut b)), ("25".into(), false));
+}
+/// Sorting says what it does with what there is in the column.
+#[test]
+fn sorting_is_said_as_the_column_is() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.app.edit(|e, v| e.write(&mut v.workbook, 0, ["Nombre\tImporte\tFecha", "Ana\t3 EUR\t5/3/2026", "Luis\t4\t6/3/2026"].iter().enumerate().flat_map(|(f, t)| t.split('\t').enumerate().map(move |(c, x)| (f as u32, c as u32, x.to_string()))).collect()));
+    let mut said = |c: &str| {
+        b.go_to(c);
+        b.app.sort_name(false)
+    };
+    assert_eq!([said("A1"), said("A2"), said("B1"), said("B3"), said("C1"), said("D9")], ["Ordenar de A a Z", "Ordenar de A a Z", "Ordenar de menor a mayor", "Ordenar de menor a mayor", "Ordenar de más antiguo a más reciente", "Ordenar de menor a mayor"]);
+    assert_eq!(value(&mut b, "B2"), "3 EUR");
+}
+/// Lock Cell leaves the cells to be written in a protected sheet, and says how they are.
+#[test]
+fn the_cells_to_write_are_unlocked_from_the_menu() {
+    let mut b = book(&[("A1", "Nota"), ("B1", "5")]);
+    choose(&mut b, "B1:B3");
+    assert!(b.app.locked_here());
+    run(&mut b, Quick::Lock);
+    assert!(!b.app.locked_here());
+    assert_eq!(b.app.menus_state(order(More::Quick(Quick::Lock)), &mut None), (Some(false), true));
+    choose(&mut b, "A1");
+    assert!(b.app.locked_here());
+    choose(&mut b, "B2");
+    run(&mut b, Quick::Lock);
+    assert!(b.app.locked_here());
+    b.app.key(Key::Char('z'), Mods { ctrl: true, ..Default::default() }, None);
+    assert!(!b.app.locked_here());
 }

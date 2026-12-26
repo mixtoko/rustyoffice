@@ -3076,7 +3076,7 @@ Minigráficos	Minigráficos
 Mostrar todas las filas	Mostrar todas as linhas
 Más filtros	Mais filtros
 Ocultar los saltos de página	Ocultar as quebras de página
-Operaciones múltiples…	Operações múltiplas…
+Tabla de datos (operaciones múltiples)…	Tabela de dados (operações múltiplas)…
 Quitar las flechas	Remover as setas
 Quitar los minigráficos	Remover os minigráficos
 Quitar todos los saltos de página	Remover todas as quebras de página
@@ -6282,6 +6282,13 @@ Todos los estilos	Todos os estilos
 Salto de sección en página siguiente	Quebra de secção na página seguinte
 Número de columnas	Número de colunas
 Número de filas	Número de linhas
+Convertir en número	Converter em número
+Dejarlo como texto	Deixar como texto
+Número guardado como texto	Número guardado como texto
+De A a Z	De A a Z
+De Z a A	De Z a A
+Ordenar de A a Z	Ordenar de A a Z
+Ordenar de Z a A	Ordenar de Z a A
 Formato de los números de página	Formatar números de página
 Formato de los números de página…	Formatar números de página…
 Convertir textos en números	Converter texto em números
@@ -6292,3 +6299,4 @@ El libro no tiene comentarios	O livro não tem comentários
 Todos los comentarios	Todos os comentários
 Imprimir títulos y cuadrícula…	Imprimir títulos e grelha…
 Los que usa el libro y los más usados	Os do livro e os mais usados
+Bloquear celda	Bloquear célula
