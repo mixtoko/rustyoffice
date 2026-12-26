@@ -67,6 +67,8 @@ mod protect;
 mod validation;
 #[cfg(test)]
 mod untouched_tests;
+#[cfg(test)]
+mod focus_tests;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Act {
@@ -522,6 +524,13 @@ impl Dialog {
             c.all();
         }
         d
+    }
+    /// The keyboard goes to that control; in a field, what is typed replaces what it says.
+    pub fn focus_on(&mut self, id: u8) {
+        self.focus = id;
+        if let Some(c) = self.fields.get_mut(&id) {
+            c.all();
+        }
     }
     /// Another dialog on top of this one, from the same tab.
     pub fn over(&mut self, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) {

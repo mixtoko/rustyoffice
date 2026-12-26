@@ -16,6 +16,7 @@ use std::hash::{BuildHasherDefault, Hasher};
 use std::io::{Cursor, Read, Write};
 
 mod cell_styles;
+mod pivot_lines;
 mod pivots;
 mod repeats;
 

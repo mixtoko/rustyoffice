@@ -26,6 +26,8 @@ pub(crate) fn encode(name: &str) -> String {
 pub(super) struct NamedStyles {
     /// Display name, ODF name and format, in workbook order.
     list: Vec<(String, String, Xf)>,
+    /// Which parts of a format each one gives to its cells, for `ro:parts`.
+    parts: Vec<String>,
     /// `xfId` → position in `list`.
     by_id: std::collections::HashMap<u32, usize>,
     /// The one that each of them is based on.
@@ -79,6 +81,8 @@ impl Xlsx {
             taken.push(odf.clone());
             self.named.by_id.insert(k, self.named.list.len());
             self.named.list.push((name.to_string(), odf, read_xf(x)));
+            let has = super::super::PARTS.iter().filter(|p| !matches!(x.attr(p.0), Some("0" | "false"))).map(|p| p.1);
+            self.named.parts.push(has.collect::<Vec<_>>().join(" "));
             parents.push(s.plain_attr("ro:parent").map(String::from));
         }
         // Those that go round and round are based on the default one.
@@ -112,6 +116,7 @@ impl Xlsx {
                 n
             });
             o.push_str(&format!("<style:style style:name=\"{odf}\" style:display-name=\"{}\" style:family=\"table-cell\" style:parent-style-name=\"{}\"", escaped(&name), on.map_or("Default", |k| &self.named.list[k].1)));
+            o.push_str(&format!(" ro:parts=\"{}\"", self.named.parts[i]));
             if let Some(d) = data {
                 o.push_str(&format!(" style:data-style-name=\"{d}\""));
             }

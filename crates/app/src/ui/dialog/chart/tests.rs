@@ -63,6 +63,32 @@ fn doc_chart(b: &mut Bench) -> Option<(Chart, Option<Vec<u8>>)> {
     }
 }
 
+/// What is typed goes to what the dialog was opened for.
+#[test]
+fn a_title_is_written_at_once() {
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.paint();
+    b.app.paste("mes\ta\tb\nene\t1\t5\nfeb\t2\t6\n");
+    b.paint();
+    b.app.make(Action::Chart(0));
+    b.paint();
+    for (order, text) in [(OfChart::Page(2), "Ventas"), (OfChart::Page(2), "Otra"), (OfChart::AxisTitles, "Meses")] {
+        b.app.of_chart(order);
+        b.paint();
+        types(&mut b, text);
+        b.key(Key::Enter, false);
+        assert!(b.app.dialog.is_none());
+        let g = drawings(&mut b).pop().unwrap();
+        assert_eq!(if order == OfChart::AxisTitles { g.x.title } else { g.title }.as_deref(), Some(text));
+    }
+    b.app.of_chart(OfChart::Page(1));
+    b.paint();
+    types(&mut b, "A1:B3");
+    b.key(Key::Enter, false);
+    assert_eq!(drawings(&mut b)[0].series().count(), 1);
+}
+
 #[test]
 fn every_page_of_every_kind() {
     let mut b = Bench::new();

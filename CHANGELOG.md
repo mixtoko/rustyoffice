@@ -72,6 +72,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in a table, Formula proposes to add up what is on its left when there is nothing above, as Word does.
 
 ### Fixed
+- **RustyCalc: a pivot chart kept in an ODS draws only the data when it is opened again.** The subtotals and the grand total came in as more bars.
+- **RustyCalc: the cell styles Good, Bad, Neutral and the others change only what they have in Excel.** They took away the number format and the borders: an amount lost its currency and a date became a number.
+- **RustyCalc: AutoSum with blank cells chosen beside the numbers adds each row**, as it did with a blank row under them; and if there is nothing to add, it says so.
+- **Charts: "Chart Title…" and "Axis Titles…" open with the keyboard in the title.** What was typed was lost. Sorting, removing duplicates, going to special cells and other dialogs of RustyCalc have it from the start in their first box.
+- RustyCalc: Remove Hyperlink, in the menu of the cell and in its dialog, also takes away the blue and the underline, in all the cells chosen.
 - **RustyCalc:** copying a whole sheet that has a cell lost in its far corner no longer takes gigabytes of memory.
 - Opening or pasting a web page of more than 4 MB could close the program, depending on the letter that was there.
 - **RustyWriter, DOCX to ODT:** signs put with *Insert symbol* keep their font; tabs to a side of the page, line breaks that go under a picture and text with a direction of its own stay; the bookmarks and comments that start between two

@@ -8,6 +8,8 @@ use ooxml::chart::looks;
 pub(in crate::ui) enum OfChart {
     /// The dialog at a page, by its place in [`TABS`].
     Page(u8),
+    /// The same, with the title of the axis ready to be written.
+    AxisTitles,
     /// The list of kinds, and one of them.
     Kinds,
     Kind(u8),
@@ -83,10 +85,22 @@ impl App {
         let entry = |on: bool, s: &str, o: OfChart| op(format!("{}{}", if on { "✓ " } else { bar::NO_MARK }, crate::lang::tr(s)), "", of(o));
         let (left, y) = self.menu_pos;
         match o {
-            OfChart::Page(i) => {
+            OfChart::Page(_) | OfChart::AxisTitles => {
+                let (page, on): (u16, &[u8]) = match o {
+                    OfChart::Page(1) => (1, &[RANGE, CELLS]),
+                    OfChart::Page(2) => (2, &[TITLE]),
+                    OfChart::Page(i) => (i as u16, &[]),
+                    _ => (3, &[A_TITLE]),
+                };
                 self.open_chart();
                 if self.dialog.is_some() {
-                    self.dialog_action(Act::Choose(TAB, i as u16));
+                    self.dialog_action(Act::Choose(TAB, page));
+                }
+                // What it was opened for is what the keyboard writes.
+                if let Some(d) = &mut self.dialog {
+                    if let Some(id) = on.iter().find(|i| d.fields.contains_key(i)) {
+                        d.focus_on(*id);
+                    }
                 }
             }
             OfChart::Kinds => {
@@ -98,7 +112,7 @@ impl App {
             }
             OfChart::Elements => {
                 let Some(g) = self.chosen_chart_now() else { return };
-                let mut v = vec![entry(false, "Título del gráfico…", OfChart::Page(2)), entry(false, "Títulos de los ejes…", OfChart::Page(3)), bar::rule()];
+                let mut v = vec![entry(false, "Título del gráfico…", OfChart::Page(2)), entry(false, "Títulos de los ejes…", OfChart::AxisTitles), bar::rule()];
                 v.extend(LEGENDS.iter().enumerate().map(|(i, l)| {
                     let s = if l.1.is_none() { crate::lang::tr(l.0).to_string() } else { format!("{}: {}", crate::lang::tr("Leyenda"), crate::lang::tr(l.0).to_lowercase()) };
                     entry(g.legend == l.1, &s, OfChart::Legend(i as u8))

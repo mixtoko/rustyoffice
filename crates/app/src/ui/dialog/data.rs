@@ -184,7 +184,7 @@ impl App {
                 let rows = [sort_dialog::row_names(l, &h, r, false), sort_dialog::row_names(l, &h, r, true)];
                 let mut d = sort_dialog::Sort::new(sheet, r, header, [column_names(l, &h, r, false), column_names(l, &h, r, true)], rows, col);
                 d.look(l);
-                (Box::new(d), vec![(sort_dialog::TO, String::new())], 10)
+                (Box::new(d), vec![(sort_dialog::TO, String::new())], sort_dialog::SORT_KEY)
             }
             Open::DataForm => {
                 let r = data_range(&h, r, cell);
@@ -200,7 +200,7 @@ impl App {
                 let header = has_header(&h, r);
                 let n = ((r.c1 - r.c0 + 1) as usize).min(MAX_COLUMNS);
                 let d = Duplicates { sheet, range: r, header, names: [column_names(l, &h, r, false), column_names(l, &h, r, true)], marked: vec![true; n] };
-                (Box::new(d), vec![], 10)
+                (Box::new(d), vec![], 20)
             }
             Open::Columns => {
                 if r.c0 != r.c1 {
