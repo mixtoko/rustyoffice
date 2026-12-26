@@ -21,6 +21,21 @@ pub struct NotesMaster {
     pub handout: Option<Box<NotesMaster>>,
 }
 impl NotesMaster {
+    /// What a page of handouts shows without saying it is as in the notes: LibreOffice does not read
+    /// what it says, and saves it like that.
+    pub fn or_of(mut self, notes: &NotesMaster, shown: Option<&El>) -> NotesMaster {
+        let on = |k: &str| shown.and_then(|p| p.attr(k)) == Some("true");
+        if self.header.is_empty() && on("presentation:display-header") {
+            self.header.clone_from(&notes.header);
+        }
+        if self.footer.is_empty() && on("presentation:display-footer") {
+            self.footer.clone_from(&notes.footer);
+        }
+        if self.date.is_none() && on("presentation:display-date-time") {
+            self.date.clone_from(&notes.date);
+        }
+        self
+    }
     pub fn with_handout(self, h: Option<NotesMaster>) -> NotesMaster {
         let handout = h.filter(|h| (&h.header, &h.footer, &h.date, h.number) != (&self.header, &self.footer, &self.date, self.number)).map(Box::new);
         NotesMaster { handout, ..self }
@@ -289,5 +304,22 @@ mod tests {
         let odp = crate::slides::from_pptx(&e.bytes().unwrap()).unwrap().bytes;
         let y = Editor::new(crate::slides::to_pptx(&odp).unwrap().bytes).unwrap().notes_page();
         assert_eq!((&y.header, &y.handout), (&x.header, &x.handout));
+    }
+
+    /// As LibreOffice saves them again: the header is seen, and which one is not said.
+    #[test]
+    fn handouts_that_do_not_say_their_header() {
+        let mut e = Editor::blank();
+        let mut x = e.notes_page();
+        x.header = "Course".into();
+        e.set_notes_page(&x).unwrap();
+        let odp = crate::slides::from_pptx(&e.bytes().unwrap()).unwrap().bytes;
+        let mut q = ooxml::Package::from_bytes(odp).unwrap();
+        let s = String::from_utf8(q.part("styles.xml").unwrap()).unwrap();
+        let bare = s.replacen(" presentation:use-header-name=\"notes-header\"", "", 1);
+        assert_ne!(s, bare);
+        q.set("styles.xml", bare.into_bytes());
+        let y = Editor::new(crate::slides::to_pptx(&q.write().unwrap()).unwrap().bytes).unwrap().notes_page();
+        assert_eq!((y.header.as_str(), y.handout), ("Course", None));
     }
 }

@@ -241,12 +241,13 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             },
         };
         let size = (side("fo:page-width"), side("fo:page-height"));
+        let first = pres_el.child("draw:page").and_then(|p| p.child("presentation:notes"));
+        let notes = super::notes_master::from_odf(n, size, shown, text, font, declared(first, o.ours));
         let handout = styles.path(&["office:master-styles"]).and_then(|m| m.child("style:handout-master")).map(|h| {
             let shown = h.attr("draw:style-name").and_then(|n| o.auto_e.get(&("drawing-page", n))).and_then(|e| e.child("style:drawing-page-properties"));
-            super::notes_master::from_odf(h, size, shown, None, None, declared(Some(h), false))
+            super::notes_master::from_odf(h, size, shown, None, None, declared(Some(h), false)).or_of(&notes, shown)
         });
-        let first = pres_el.child("draw:page").and_then(|p| p.child("presentation:notes"));
-        p.notes_master = Some(super::notes_master::from_odf(n, size, shown, text, font, declared(first, o.ours)).with_handout(handout));
+        p.notes_master = Some(notes.with_handout(handout));
     }
     for (i, pg) in pres_el.all_items("draw:page").enumerate() {
         if i >= 5000 {
