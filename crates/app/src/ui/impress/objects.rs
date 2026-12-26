@@ -145,6 +145,7 @@ impl App {
             "duplicar" => OpO::DuplicateDialog,
             "delante-de" => OpO::Beside(true),
             "detras-de" => OpO::Beside(false),
+            "posicion-guias" => OpO::Snap(SnapCmd::Places),
             "paso-rejilla" => OpO::Snap(SnapCmd::Step),
             "dividir-lineas" => OpO::Curve(CurveCmd::Apart),
             "conectar-lineas" => OpO::Curve(CurveCmd::Together),

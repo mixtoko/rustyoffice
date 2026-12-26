@@ -5873,3 +5873,22 @@ Todavía no hay ninguna. Escribe un nombre, elige sus diapositivas y pulsa «Nue
 Diseño nuevo	Nouvelle disposition
 Diseños	Dispositions
 Para poner un enlace, elige un sitio de la diapositiva	Pour mettre un lien, choisissez un endroit de la diapo
+Márgenes de todas las páginas	Marges de toutes les pages
+los márgenes son números, como 1,5	les marges sont des nombres, comme 1,5
+Posición de las guías…	Position des repères…
+Posición (cm)	Position (cm)
+Se mide desde la izquierda o desde arriba de la página	Mesurée depuis la gauche ou le haut de la page
+Todavía no hay ninguna: escribe dónde va y pulsa «Añadir».	Il n'y en a pas encore : saisissez sa position et cliquez sur « Ajouter ».
+Repetirlo hasta el siguiente sonido	Répéter jusqu'au prochain son
+Copia guardada en {0}: el archivo pasa de {1} a {2}	Copie enregistrée dans {0} : le fichier passe de {1} à {2}
+El archivo entero	Le fichier entier
+No hay nada que quitar con estas opciones	Il n'y a rien à retirer avec ces options
+Quitar las diapositivas ocultas	Retirer les diapos masquées
+Quitar las notas del orador	Retirer les notes de l'orateur
+Quitar los patrones y diseños sin usar	Retirer les masques et dispositions inutilisés
+Se quitan	Retirés
+pasa de {0} a {1}	passe de {0} à {1}
+{0} patrones y diseños, {1} diapositivas ocultas y las notas de {2}	{0} masques et dispositions, {1} diapos masquées et les notes de {2}
+Ese nombre ya es el de «{}»	Ce nom est déjà celui de « {} »
+Nombre corto (opcional)	Nom court (facultatif)
+Del borde al texto (cm; vacío: como está)	De la bordure au texte (cm ; vide : tel quel)

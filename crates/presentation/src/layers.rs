@@ -15,6 +15,15 @@ pub(crate) fn layer_of(shape: &Node) -> Option<&str> {
     odf_ext(shape)?.attr("layer")
 }
 
+/// Extension of `p:presentation` with the margins of the pages: OOXML has none (`odf::slides::extras`).
+pub(crate) const MARGINS_URI: &str = "urn:rustyoffice:margins";
+/// Its four lengths, in points.
+pub(crate) fn margins_of(said: Option<&str>) -> [f32; 4] {
+    let mut m = [0f32; 4];
+    said.into_iter().flat_map(str::split_whitespace).zip(&mut m).for_each(|(v, m)| *m = v.parse::<i64>().map_or(0., |v| v.clamp(0, 100_000_000) as f32 / 12_700.));
+    m
+}
+
 /// Layers that change how shapes are shown.
 #[derive(Clone, Debug, Default)]
 pub struct LayerState {
@@ -22,6 +31,8 @@ pub struct LayerState {
     pub locked: Vec<String>,
     /// Not of the layers, but it is kept with them: what the dimension lines say.
     pub scale: ooxml::drawing_scale::Scale,
+    /// Nor these: the margins of the pages, in points: left, top, right and bottom.
+    pub margins: [f32; 4],
     /// Without the redaction marks: the page that is redacted.
     pub(crate) no_marks: bool,
     /// For the printer: with the shapes that are only for it, and without those only for the screen.
@@ -61,7 +72,7 @@ impl LayerState {
 impl LayerState {
     /// From the layer set `p:presentation` carries.
     pub(crate) fn of_presentation(pres: &Node) -> LayerState {
-        let mut s = LayerState::default();
+        let mut s = LayerState { margins: margins_of(pres.child("extLst").and_then(|l| l.all_items("ext").find(|e| e.attr("uri") == Some(MARGINS_URI))?.child("margins")?.attr("of"))), ..Default::default() };
         let Some(l) = pres.child("extLst").and_then(|l| l.all_items("ext").find(|e| e.attr("uri") == Some("urn:rustyoffice:odf"))).and_then(|e| e.child("layers")) else { return s };
         s.scale = l.attr("scale").and_then(ooxml::drawing_scale::Scale::read).unwrap_or_default();
         for c in l.all_items("layer").take(256) {

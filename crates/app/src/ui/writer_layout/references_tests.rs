@@ -212,8 +212,20 @@ fn table_size_borders_and_sharing_out() {
     b.app.writer_layout_cmd(Am::TableBorders);
     b.paint();
     b.app.writer_layout_cmd(Am::Change(1, -1));
+    // The room to the text too, in the same step.
+    let room = |b: &mut Bench| {
+        let v = vw(b);
+        let p = v.current_selection().unwrap().1.p;
+        v.editor().unwrap().cell_text(p).unwrap().margin
+    };
+    let was = room(&mut b);
+    set(&mut b, 5, "0,4");
     accept(&mut b);
     assert_eq!(bare(&mut b), 4 * 2 + 3 * 3);
+    assert!(room(&mut b).iter().all(|m| (m - 0.4 * CM).abs() < 0.1), "{:?}", room(&mut b));
+    b.app.make(Action::Undo);
+    assert_eq!((bare(&mut b), room(&mut b)), (0, was));
+    b.app.make(Action::Redo);
     // Out of a table it says so.
     b.app.edit_word(|e, s| e.remove_table(s.1));
     b.app.writer_layout_cmd(Am::TableBorders);
@@ -430,7 +442,8 @@ fn autotext_kept_and_written() {
     b.app.make(Action::Bold);
     ctrl_f3(&mut b);
     b.paint();
-    set(&mut b, 0, "sal");
+    set(&mut b, 0, "El saludo");
+    set(&mut b, 1, "sal");
     accept(&mut b);
     let _ = b.app.in_word(|v, _| {
         let s = document::edit::TextPos { i: 9, ..v.editor().unwrap().start() };

@@ -5875,3 +5875,22 @@ Todavía no hay ninguna. Escribe un nombre, elige sus diapositivas y pulsa «Nue
 Diseño nuevo	New Layout
 Diseños	Layouts
 Para poner un enlace, elige un sitio de la diapositiva	To add a link, choose a place on the slide
+Márgenes de todas las páginas	Margins of all pages
+los márgenes son números, como 1,5	margins are numbers, like 1.5
+Posición de las guías…	Guide positions…
+Posición (cm)	Position (cm)
+Se mide desde la izquierda o desde arriba de la página	Measured from the left or the top of the page
+Todavía no hay ninguna: escribe dónde va y pulsa «Añadir».	There are none yet: type where it goes and press “Add”.
+Repetirlo hasta el siguiente sonido	Repeat it until the next sound
+Copia guardada en {0}: el archivo pasa de {1} a {2}	Copy saved to {0}: the file goes from {1} to {2}
+El archivo entero	The whole file
+No hay nada que quitar con estas opciones	There is nothing to remove with these options
+Quitar las diapositivas ocultas	Remove hidden slides
+Quitar las notas del orador	Remove speaker notes
+Quitar los patrones y diseños sin usar	Remove unused masters and layouts
+Se quitan	Removed
+pasa de {0} a {1}	goes from {0} to {1}
+{0} patrones y diseños, {1} diapositivas ocultas y las notas de {2}	{0} masters and layouts, {1} hidden slides and the notes of {2}
+Ese nombre ya es el de «{}»	That name is already used by “{}”
+Nombre corto (opcional)	Short name (optional)
+Del borde al texto (cm; vacío: como está)	From border to text (cm; empty: as it is)

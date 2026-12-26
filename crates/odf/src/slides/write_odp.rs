@@ -335,6 +335,9 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
                 let _ = write!(dp, " presentation:transition-type=\"automatic\" presentation:duration=\"PT{}S\"", a as f64 / 1000.);
             }
             if let Some((m, _)) = &t.sound {
+                if t.sound_loops {
+                    dp += " ro:sound-loops=\"true\"";
+                }
                 sound = format!("<presentation:sound xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"new\" xlink:actuate=\"onRequest\"/>", address(*m));
             }
             // LibreOffice sees it as a fade.

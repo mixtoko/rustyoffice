@@ -285,3 +285,23 @@ fn cards_are_of_a_few_sizes() {
     assert!(sizes.len() <= 60, "{}", sizes.len());
     assert!(card(0, 0, false).1().is_some() && card(i64::MIN, i64::MAX, true).1().is_some());
 }
+
+#[test]
+fn a_transition_sound_that_goes_on_goes_both_ways() {
+    let mut wav = b"RIFF\x64\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x40\x1f\0\0\x01\0\x08\0data\x40\0\0\0".to_vec();
+    wav.extend([128; 64]);
+    let mut e = Editor::blank();
+    e.duplicate(0).unwrap();
+    for i in 0..2 {
+        e.set_transition_sound(&[i], Some((wav.clone(), "in.wav".into()))).unwrap();
+    }
+    e.set_transition_sound_loops(&[0], true).unwrap();
+    let id = e.insert_shape(0, 0, [0., 0., 50., 50.]).unwrap();
+    let odp = from_pptx(&e.bytes().unwrap()).unwrap();
+    assert!(!odp.warnings.iter().any(|a| a.contains("sonidos")), "{:?}", odp.warnings);
+    let mut f = Editor::new(to_pptx(&odp.bytes).unwrap().bytes).unwrap();
+    assert_eq!([0, 1].map(|i| (f.transition_sound(i).is_some(), f.transition_sound_loops(i))), [(true, true), (true, false)]);
+    // The sound of a click is lost, and it is said.
+    e.set_click_sound(0, &[id], Some((wav, "a.wav".into()))).unwrap();
+    assert!(from_pptx(&e.bytes().unwrap()).unwrap().warnings.iter().any(|a| a.contains("sonidos")));
+}

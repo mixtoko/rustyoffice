@@ -244,7 +244,10 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             if let Some(h) = dp.and_then(|d| d.child("presentation:sound")).and_then(|s| s.attr("xlink:href")) {
                 let name = super::media::file_name(h);
                 match internal_part(&super::media::unhref(h), &o.zip.borrow().names) {
-                    Some(x) => l.transition.get_or_insert_with(Default::default).sound = Some((p.sound(&x, &name), name)),
+                    Some(x) => {
+                        let t = l.transition.get_or_insert_with(Default::default);
+                        (t.sound, t.sound_loops) = (Some((p.sound(&x, &name), name)), a("ro:sound-loops") == Some("true"));
+                    }
                     None => _ = p.warnings.insert("los sonidos que están fuera del archivo no se convierten".into()),
                 }
             }

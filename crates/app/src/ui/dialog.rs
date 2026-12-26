@@ -592,7 +592,7 @@ impl Dialog {
         if self.followed.insert(id, now) != Some(now) && now.1 || !self.from.contains_key(&id) {
             if selected < from {
                 from = selected;
-            } else if selected >= from + rows {
+            } else if selected < n && selected >= from + rows {
                 from = selected + 1 - rows;
             }
         }

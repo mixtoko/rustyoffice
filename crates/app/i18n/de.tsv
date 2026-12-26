@@ -5873,3 +5873,22 @@ Todavía no hay ninguna. Escribe un nombre, elige sus diapositivas y pulsa «Nue
 Diseño nuevo	Neues Layout
 Diseños	Layouts
 Para poner un enlace, elige un sitio de la diapositiva	Um einen Link einzufügen, wähle eine Stelle auf der Folie
+Márgenes de todas las páginas	Ränder aller Seiten
+los márgenes son números, como 1,5	Ränder sind Zahlen, zum Beispiel 1,5
+Posición de las guías…	Position der Hilfslinien…
+Posición (cm)	Position (cm)
+Se mide desde la izquierda o desde arriba de la página	Gemessen vom linken oder oberen Seitenrand
+Todavía no hay ninguna: escribe dónde va y pulsa «Añadir».	Noch keine vorhanden: Position eingeben und auf „Hinzufügen“ klicken.
+Repetirlo hasta el siguiente sonido	Bis zum nächsten Klang wiederholen
+Copia guardada en {0}: el archivo pasa de {1} a {2}	Kopie in {0} gespeichert: Die Datei schrumpft von {1} auf {2}
+El archivo entero	Die ganze Datei
+No hay nada que quitar con estas opciones	Mit diesen Optionen gibt es nichts zu entfernen
+Quitar las diapositivas ocultas	Ausgeblendete Folien entfernen
+Quitar las notas del orador	Referentennotizen entfernen
+Quitar los patrones y diseños sin usar	Nicht verwendete Master und Layouts entfernen
+Se quitan	Entfernt werden
+pasa de {0} a {1}	von {0} auf {1}
+{0} patrones y diseños, {1} diapositivas ocultas y las notas de {2}	{0} Master und Layouts, {1} ausgeblendete Folien und die Notizen von {2}
+Ese nombre ya es el de «{}»	Dieser Name gehört schon zu „{}“
+Nombre corto (opcional)	Kurzname (optional)
+Del borde al texto (cm; vacío: como está)	Vom Rand zum Text (cm; leer: unverändert)

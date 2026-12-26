@@ -4,6 +4,9 @@
 use super::*;
 use presentation::edit::Guide;
 
+#[path = "guides_dialog.rs"]
+mod guides_dialog;
+
 /// Distance, in pixels, at which an edge snaps.
 const SNAP_PX: f32 = 6.;
 /// Width of the rulers, in pixels.
@@ -38,6 +41,8 @@ pub(in crate::ui) enum SnapCmd {
     /// Two vertical ones that make three equal columns, for a leaflet folded in three.
     Thirds,
     Clear,
+    /// All of them, with their places in figures.
+    Places,
     /// How far apart the dots of the grid are.
     Step,
 }
@@ -68,6 +73,7 @@ pub(in crate::ui) fn items(v: &SlidesView) -> Vec<bar::Choice> {
         op("Guía vertical nueva", "", order(SnapCmd::Add(true))),
         op("Guía horizontal nueva", "", order(SnapCmd::Add(false))),
         op("Guías para un tríptico", "", order(SnapCmd::Thirds)),
+        op("Posición de las guías…", "", order(SnapCmd::Places)),
     ];
     if !v.guides().is_empty() {
         o.push(op("Quitar las guías", "", order(SnapCmd::Clear)));
@@ -77,7 +83,7 @@ pub(in crate::ui) fn items(v: &SlidesView) -> Vec<bar::Choice> {
 
 impl App {
     pub(in crate::ui) fn snap_cmd(&mut self, c: SnapCmd) {
-        if let SnapCmd::Add(_) | SnapCmd::Thirds | SnapCmd::Clear = c {
+        if let SnapCmd::Add(_) | SnapCmd::Thirds | SnapCmd::Clear | SnapCmd::Places = c {
             if let Err(e) = self.prepare_slides() {
                 return self.notify(e);
             }
@@ -115,6 +121,7 @@ impl App {
             }
             SnapCmd::Clear => self.put_guides(vec![]),
             SnapCmd::Step => self.open_grid_step(),
+            SnapCmd::Places => self.open_guides(),
         }
     }
     fn put_guides(&mut self, g: Vec<Guide>) {
@@ -271,6 +278,7 @@ impl SlidesView {
             }
             _ => None,
         };
+        self.margin_lines(o);
         for (_, g) in self.shown_guides().iter().enumerate().filter(|g| Some(g.0) != moving) {
             line(o, g.vertical, g.at, 0x4FA3A5);
         }
@@ -284,6 +292,18 @@ impl SlidesView {
         }
     }
 
+    /// The margins of the pages of a drawing, if it has any.
+    fn margin_lines(&self, o: &mut Vec<Command>) {
+        let m = self.editor.as_ref().map_or(self.read_margins, |e| e.margins());
+        if self.drawing.is_none() || m == [0.; 4] {
+            return;
+        }
+        let (s, (w, h)) = (self.position, self.sizes());
+        let (x0, y0, x1, y1) = (s.ox + m[0] * s.k, s.oy + m[1] * s.k, s.ox + (w - m[2]) * s.k, s.oy + (h - m[3]) * s.k);
+        if x1 > x0 && y1 > y0 {
+            o.extend(render::frame(x0, y0, x1 - x0, y1 - y0, 1., 0xC8CDD3));
+        }
+    }
     fn scale(&self) -> ooxml::drawing_scale::Scale {
         self.editor.as_ref().map_or(self.read_scale, |e| e.scale())
     }
