@@ -618,6 +618,8 @@ pub struct Sheet {
     pub frozen: (u32, u32),
     /// Split window: height of the top panes and width of the left ones, in sheet pixels.
     pub division: (f32, f32),
+    pub panes: split::Panes,
+    /// The first cell in view: that of the top left pane, if the window is split.
     pub origin: (u32, u32),
     /// The cell that was active when it was saved, if the file says it.
     pub cursor: Option<(u32, u32)>,
@@ -708,6 +710,7 @@ impl Default for Sheet {
             tables: vec![],
             frozen: (0, 0),
             division: (0., 0.),
+            panes: Default::default(),
             origin: (0, 0),
             cursor: None,
             gridlines: true,

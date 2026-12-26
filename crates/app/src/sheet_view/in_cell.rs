@@ -88,7 +88,7 @@ impl SheetView {
         let cell = h.cell(r.f0, r.c0).filter(|c| !c.formula)?;
         let e = self.workbook.styles.style(cell.style);
         let z = self.geo(&h).z;
-        let [bx, by, w, high] = place_of_box(e, self.workbook.styles.font(e).size * 96. / 72. * z, self.bbox(r), z, h.rtl);
+        let [bx, by, w, high] = place_of_box(e, self.workbook.styles.font(e).size * 96. / 72. * z, self.bbox_in(r, self.pane_at(x, y)), z, h.rtl);
         let near = 2.;
         inside([bx - near, by - near, w + 2. * near, high + 2. * near], x, y).then_some((r.f0, r.c0))
     }

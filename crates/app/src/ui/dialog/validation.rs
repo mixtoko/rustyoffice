@@ -440,7 +440,7 @@ impl App {
         let Some((_, (f, c))) = v.selection() else { return };
         let Some(x) = h.validation(f, c) else { return };
         let bbox = v.bbox(h.merged_at(f, c).unwrap_or(Range::single(f, c)));
-        let body = v.body();
+        let body = v.cells_area();
         let outside = bbox[0] + bbox[2] < body[0] || bbox[1] + bbox[3] < body[1] || bbox[0] > body[0] + body[2] || bbox[1] > body[1] + body[3];
         if outside {
             return;

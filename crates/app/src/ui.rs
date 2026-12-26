@@ -2726,6 +2726,9 @@ impl App {
                 return (true, Cursor::Cell);
             }
             Drag::Fill(de) => {
+                if let Some(v) = self.sheet_view() {
+                    v.pull(x, y);
+                }
                 let r = self.fill_target(de, x, y);
                 if let Some(v) = self.sheet_view() {
                     v.fill = r;
@@ -2979,6 +2982,7 @@ impl App {
             self.dnd = Drag::Board;
             return None;
         }
+        self.press_sheet_pane(a, x, y);
         if self.prompt.is_none() && self.draw_over_press(a, x, y) {
             return None;
         }
@@ -3050,6 +3054,7 @@ impl App {
                 if !self.confirm_cell(0, 0) {
                     return None;
                 }
+                self.press_sheet_pane(None, self.mouse.0, y);
                 if self.press_margin(x, y, times) {
                     return None;
                 }
@@ -3254,6 +3259,7 @@ impl App {
             return;
         }
         self.menu = None;
+        self.press_sheet_pane(self.area(x, y), x, y);
         self.sheet_name = None;
         if self.over_bar(y) {
             self.buttons_menu_at(x, y);
@@ -3802,6 +3808,8 @@ mod data_tests;
 mod data_tools_tests;
 #[cfg(test)]
 mod page_view_tests;
+#[cfg(test)]
+mod split_tests;
 #[cfg(test)]
 mod books_tests;
 #[cfg(test)]

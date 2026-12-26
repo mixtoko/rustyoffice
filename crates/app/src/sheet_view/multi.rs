@@ -89,7 +89,7 @@ impl SheetView {
         if !inside(self.body(), x, y) || r.f1 - r.f0 == MAX_ROWS - 1 && r.c1 - r.c0 == MAX_COLS - 1 {
             return false;
         }
-        let b = self.bbox(r);
+        let b = self.bbox_in(r, self.pane_at(x, y));
         let near = |p: f32, a: f32, len: f32| (p - a).abs() <= 3. || (p - a - len).abs() <= 3.;
         let within = |p: f32, a: f32, len: f32| p >= a - 3. && p <= a + len + 3.;
         near(x, b[0], b[2]) && within(y, b[1], b[3]) || near(y, b[1], b[3]) && within(x, b[0], b[2])

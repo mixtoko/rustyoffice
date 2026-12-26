@@ -8,6 +8,38 @@ use ooxml::tree::{Tree, Child};
 use ooxml::xml::Node;
 use std::sync::Arc;
 
+/// Where the panes of a split window are, and which one is in use.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Panes {
+    /// First cell of the bottom right pane; if it is not known, the one that follows the first pane.
+    pub second: Option<(u32, u32)>,
+    /// The pane in use is one of the top ones, and one of the left ones.
+    pub top: bool,
+    pub left: bool,
+}
+impl Panes {
+    /// Those of a `sheetView`. An axis that is not split has only its second part.
+    pub(crate) fn read(view: &Node) -> Panes {
+        let Some(p) = view.child("pane") else { return Panes::default() };
+        let split = |k: &str| p.num::<f32>(k).is_some_and(|x| x > 0.);
+        let active = p.attr("activePane").unwrap_or("topLeft");
+        Panes {
+            second: p.attr("topLeftCell").and_then(crate::cell_ref).filter(|c| c.0 < crate::MAX_ROWS && c.1 < crate::MAX_COLS),
+            top: split("ySplit") && active.starts_with("top"),
+            left: split("xSplit") && active.ends_with("Left"),
+        }
+    }
+    /// The name of the one in use, in a window split like that.
+    pub(crate) fn name(&self, division: (f32, f32)) -> &'static str {
+        match (division.0 > 0. && !self.top, division.1 > 0. && !self.left) {
+            (true, true) => "bottomRight",
+            (true, false) => "bottomLeft",
+            (false, true) => "topRight",
+            (false, false) => "topLeft",
+        }
+    }
+}
+
 /// Twips per pixel at 96 dpi.
 pub const TWIPS: f32 = 15.;
 /// Largest split position kept, in pixels.
@@ -44,11 +76,7 @@ pub(crate) fn write_pane(a: &mut Tree, pre: &str, h: &Sheet) {
     }
     let (f, c) = (h.height.index(rows as f64, crate::MAX_ROWS), h.width.index(cols as f64, crate::MAX_COLS));
     pane.set_attr("topLeftCell", &format!("{}{}", crate::letters(c), f + 1));
-    let zone = match (rows > 0., cols > 0.) {
-        (true, true) => "bottomRight",
-        (true, false) => "bottomLeft",
-        _ => "topRight",
-    };
+    let zone = Panes::default().name(h.division);
     pane.set_attr("activePane", zone);
     pane.set_attr("state", "split");
     let mut sel = a.new(&format!("{pre}selection"));
