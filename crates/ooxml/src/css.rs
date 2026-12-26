@@ -1,5 +1,5 @@
-//! The simple rules of the `<style>` of a page: `td`, `.xl65`, `p.note` and lists of them, with their
-//! order and their priority. Excel and Word say there how their cells and paragraphs look, and so do
+//! The simple rules of the `<style>` of a page: `td`, `.xl65`, `p.note`, `table.t td` and lists of them,
+//! with their order and their priority. Excel and Word say there how their cells and paragraphs look, and so do
 //! most web pages. It is untrusted data: what does not fit in the limits is left out, and what is
 //! asked for each element is worked out once.
 use crate::light_sort::LightSort;
@@ -17,6 +17,11 @@ const VALUE: usize = 200;
 const TOTAL: usize = 1 << 20;
 /// Classes of one element that are looked at.
 const CLASSES: usize = 8;
+/// Elements that a rule may ask to be around its own, all of them together, and the rules that ask for some of a tag.
+const AROUND: usize = Around::BITS as usize;
+const DEEP: usize = 200;
+/// Names in `div.a table.t tr td`.
+const PARTS: usize = 6;
 /// What is copied from the rules to the elements of a page, in bytes: past that, they say nothing.
 const WORK: usize = 256 << 20;
 
@@ -77,6 +82,10 @@ pub fn is_italic(v: &str) -> bool {
 
 /// What a name gives, with the place where each thing was said.
 type Rule = Vec<(&'static str, String, u32, bool)>;
+/// Which of the elements that some rule asks for are around another: see [`Css::inside`].
+pub type Around = u128;
+/// What is said of a tag when some elements are around it: which, how much it weighs, and what.
+type Deep = (Around, u8, Rule);
 struct Found {
     usual: Said,
     /// What is said with `!important`: it goes over the `style` of the element.
@@ -86,6 +95,10 @@ struct Found {
 #[derive(Default)]
 pub struct Css {
     rules: HashMap<String, Rule>,
+    /// Those of a tag inside of others, and all that they ask for.
+    deep: HashMap<String, (Around, Vec<Deep>)>,
+    /// The place in `Around` of each element that they ask for, by its name.
+    around: HashMap<String, u32>,
     order: u32,
     total: usize,
     found: RefCell<HashMap<String, Rc<Found>>>,
@@ -107,7 +120,7 @@ impl Css {
         o
     }
     pub fn is_empty(&self) -> bool {
-        self.rules.is_empty()
+        self.rules.is_empty() && self.deep.is_empty()
     }
     fn read(&mut self, css: &str) {
         let clean = without_comments(css);
@@ -141,7 +154,16 @@ impl Css {
             if seen.len() >= NAMES {
                 break;
             }
-            let Some(name) = key(name) else { continue };
+            let Some(name) = key(name) else {
+                if let Some((out, last)) = deep(name) {
+                    let name = format!("{} {last}", out.join(" "));
+                    if !seen.contains(&name) {
+                        seen.push(name);
+                        self.deep_rule(&out, last, &said);
+                    }
+                }
+                continue;
+            };
             // `.a,.a` is one rule, and not two.
             if seen.contains(&name) {
                 continue;
@@ -150,24 +172,61 @@ impl Css {
             if self.rules.len() >= KEYS && !self.rules.contains_key(&name) {
                 continue;
             }
-            let rule = self.rules.entry(name).or_default();
-            for (k, v, important) in &said {
-                match rule.iter_mut().find(|x| (x.0, x.3) == (*k, *important)) {
-                    Some(x) => (x.1, x.2) = (v.clone(), self.order),
-                    None if self.total + v.len() < TOTAL => {
-                        self.total += v.len();
-                        rule.push((k, v.clone(), self.order, *important));
-                    }
-                    None => {}
-                }
-            }
+            put(self.rules.entry(name).or_default(), &said, self.order, &mut self.total);
         }
     }
-    fn found(&self, tag: &str, class: &str) -> Rc<Found> {
+    /// One that is only for the elements with others around.
+    fn deep_rule(&mut self, out: &[String], last: String, said: &[(&'static str, String, bool)]) {
+        let mut asks = 0;
+        for name in out {
+            let next = self.around.len();
+            let bit = match self.around.get(name) {
+                Some(b) => *b,
+                None if next < AROUND => {
+                    self.around.insert(name.clone(), next as u32);
+                    next as u32
+                }
+                None => return,
+            };
+            asks |= 1 << bit;
+        }
+        if self.deep.len() >= DEEP && !self.deep.contains_key(&last) {
+            return;
+        }
+        // Each class counts more than all the tags.
+        let weight = out.iter().map(|n| 16 * n.contains('.') as u8 + !n.starts_with('.') as u8).sum::<u8>() + 1;
+        let (all, v) = self.deep.entry(last).or_default();
+        let k = match v.iter().position(|d| (d.0, d.1) == (asks, weight)) {
+            Some(k) => k,
+            None if v.len() < DEEP => {
+                v.push((asks, weight, vec![]));
+                v.len() - 1
+            }
+            None => return,
+        };
+        *all |= asks;
+        put(&mut v[k].2, said, self.order, &mut self.total);
+    }
+    /// What is around the elements inside of one, given what is around it.
+    pub fn inside(&self, around: Around, tag: &str, class: &str) -> Around {
+        if self.around.is_empty() {
+            return around;
+        }
+        let bit = |name: &str| self.around.get(name).map_or(0, |b| 1 << b);
+        let class = class[..class.floor_char_boundary(512)].to_lowercase();
+        class.split_whitespace().take(CLASSES).fold(around | bit(tag), |o, c| o | bit(&format!(".{c}")) | bit(&format!("{tag}.{c}")))
+    }
+    fn found(&self, around: Around, tag: &str, class: &str) -> Rc<Found> {
         let class = &class[..class.floor_char_boundary(512)];
-        let name = format!("{tag}.{class}");
+        let deep = self.deep.get(tag);
+        // Only what is asked for this tag tells one from another.
+        let around = deep.map_or(0, |d| d.0 & around);
+        let name = if around == 0 { format!("{tag}.{class}") } else { format!("{tag}.{class}\n{around:x}") };
         if let Some(f) = self.found.borrow().get(&name) {
             return f.clone();
+        }
+        if self.work.get() == 0 {
+            return Rc::new(Found { usual: Said::default(), strong: Said::default(), size: 1 });
         }
         // How much each one weighs, and its place.
         let mut all: Vec<(u8, u32, bool, &'static str, &str)> = vec![];
@@ -177,11 +236,16 @@ impl Css {
         let mut before: Vec<&str> = vec![];
         for c in low.split_whitespace().take(CLASSES) {
             if !before.contains(&c) {
-                add(&format!(".{c}"), 2);
-                add(&format!("{tag}.{c}"), 3);
+                add(&format!(".{c}"), 16);
+                add(&format!("{tag}.{c}"), 17);
                 before.push(c);
             }
         }
+        for (_, weight, rule) in deep.into_iter().flat_map(|d| &d.1).filter(|d| d.0 & around == d.0) {
+            all.extend(rule.iter().map(|x| (*weight, x.2, x.3, x.0, x.1.as_str())));
+        }
+        // A page may have another name for each element: working it out counts too.
+        self.work.set(self.work.get().saturating_sub(all.len() * 40));
         // There are few, and in order those that say the same.
         all.light_sort_by_key(|x| (x.0, x.1));
         let mut f = Found { usual: Said::default(), strong: Said::default(), size: 0 };
@@ -198,10 +262,14 @@ impl Css {
     }
     /// What is said of an element: its tag (in lower case), its `class` and its `style`.
     pub fn said(&self, tag: &str, class: &str, style: &str) -> Said {
-        if self.rules.is_empty() {
+        self.said_in(0, tag, class, style)
+    }
+    /// The same of one inside of others.
+    pub fn said_in(&self, around: Around, tag: &str, class: &str, style: &str) -> Said {
+        if self.is_empty() {
             return Said::of(style);
         }
-        let f = self.found(tag, class);
+        let f = self.found(around, tag, class);
         let left = self.work.get();
         if f.size > left {
             return Said::of(style);
@@ -290,6 +358,29 @@ fn key(name: &str) -> Option<String> {
     (good(tag, &[]) && class.map_or(!tag.is_empty(), |c| !c.is_empty() && good(c, &['-', '_']))).then(|| last.to_lowercase())
 }
 
+/// `table.t td`: the names of those around, and the tag inside of all of them. One that has to be right inside
+/// of another (`>`) may be deeper too.
+fn deep(name: &str) -> Option<(Vec<String>, String)> {
+    let mut v = name.split([' ', '\t', '\n', '\r', '>']).filter(|s| !s.is_empty()).take(PARTS + 1).map(key).collect::<Option<Vec<_>>>()?;
+    let last = v.pop()?;
+    v.light_sort();
+    v.dedup();
+    (!v.is_empty() && v.len() < PARTS && !last.contains('.')).then_some((v, last))
+}
+/// Adds what a rule says to what others said with the same name.
+fn put(rule: &mut Rule, said: &[(&'static str, String, bool)], order: u32, total: &mut usize) {
+    for (k, v, important) in said {
+        match rule.iter_mut().find(|x| (x.0, x.3) == (*k, *important)) {
+            Some(x) => (x.1, x.2) = (v.clone(), order),
+            None if *total + v.len() < TOTAL => {
+                *total += v.len();
+                rule.push((k, v.clone(), order, *important));
+            }
+            None => {}
+        }
+    }
+}
+
 /// Gives each thing that is said (`a:b;c:d`) and is known, and whether it goes over the others.
 fn declarations(s: &str, each: &mut dyn FnMut(&'static str, String, bool)) {
     let mut from = 0;
@@ -346,8 +437,8 @@ fn declaration(s: &str, each: &mut dyn FnMut(&'static str, String, bool)) {
         each(k, v, important);
     }
 }
-/// `italic bold 12pt/1.5 Arial, sans-serif`.
-fn shorthand(v: &str, each: &mut dyn FnMut(&'static str, String)) {
+/// What `font` says at once: `italic bold 12pt/1.5 Arial, sans-serif`.
+pub fn shorthand(v: &str, each: &mut dyn FnMut(&'static str, String)) {
     let mut at = 0;
     let (mut bold, mut italic) = ("normal", "normal");
     for w in v.split(' ') {
@@ -508,6 +599,23 @@ mod tests {
         assert_eq!(color("td", "f").as_deref(), Some("lime"));
     }
     #[test]
+    fn what_is_inside_of_others() {
+        let c = css("td{color:black} table.t td{color:red;border:1px solid #999} table.t>thead>tr>th{background:navy} .a .b p, .b p{color:lime} td.y{color:blue} table td{font-weight:700} ul~p i, #x td, .t:hover td, p + p b{color:red}");
+        let color = |around: Around, tag: &str, class: &str| c.said_in(around, tag, class, "").get("color").map(String::from);
+        let table = c.inside(c.inside(0, "table", "x T"), "tr", "");
+        assert_eq!(color(table, "td", "").as_deref(), Some("red"));
+        assert_eq!(color(table, "td", "y").as_deref(), Some("red"), "it has a class and two tags");
+        assert_eq!(color(c.inside(0, "table", ""), "td", "").as_deref(), Some("black"));
+        assert!(c.said_in(c.inside(0, "table", ""), "td", "", "").bold() == Some(true) && c.said("td", "", "").bold().is_none());
+        assert!(c.said_in(table, "td", "", "").borders().is_some() && c.said_in(table, "td", "", "border:none").borders() == Some([None; 4]));
+        assert!(c.said_in(table, "th", "", "").is_empty(), "there is no thead");
+        assert_eq!(c.said_in(c.inside(table, "thead", ""), "th", "", "").get("background-color"), Some("#000080"));
+        assert_eq!(color(c.inside(0, "div", "b"), "p", "").as_deref(), Some("lime"));
+        for (tag, around) in [("i", "p"), ("b", "p"), ("p", "ul")] {
+            assert_eq!(color(c.inside(0, around, ""), tag, ""), None, "{tag}");
+        }
+    }
+    #[test]
     fn values() {
         let s = Said::of("background: url(x.png) RGB(1, 2, 3) none; font: Bold 12pt/1.5 \"My Font\", serif; border:.5pt solid windowtext; border-left:none; color: inherit; text-decoration-line:Underline");
         assert_eq!(s.get("background-color"), Some("#010203"));
@@ -541,7 +649,14 @@ mod tests {
                 c.said("td", &format!("c{i}"), "");
             }
         }
-        for bad in [".a,".repeat(300_000), "{".repeat(1 << 20), "@media{".repeat(200_000), "/*".repeat(500_000), "\"".repeat(1 << 20), "<style>".repeat(100_000)] {
+        // One for each of a thousand tables, and cells that are in all of them, each with its name.
+        let c = css(&(0..60_000).map(|i| format!(".c{} .c{} td{{color:red;font-family:{}{i}}}", i % 1000, i % 7, "x".repeat(100))).collect::<String>());
+        assert!(c.around.len() <= AROUND && c.deep["td"].1.len() <= DEEP && c.total <= TOTAL);
+        let all = (0..1000).fold(0, |o, i| c.inside(o, "table", &format!("c{i}")));
+        for i in 0..1_000_000 {
+            c.said_in(all, "td", &format!("c{i}"), "");
+        }
+        for bad in ["a ".repeat(500_000) + "td{color:red}", "a td{color:red}".repeat(100_000), "a b,".repeat(300_000) + "a b{color:red}", ".a,".repeat(300_000), "{".repeat(1 << 20), "@media{".repeat(200_000), "/*".repeat(500_000), "\"".repeat(1 << 20), "<style>".repeat(100_000)] {
             css(&bad);
             Css::of(&bad);
         }
