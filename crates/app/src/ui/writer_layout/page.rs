@@ -1,6 +1,6 @@
 //! Page layout options of RustyWriter: the page dialog, columns and their line, page borders,
 //! page colour, watermark, and odd and even headers.
-use super::dialog::{length, chosen_color, pick_color, Dialog, Line, Target, Value, COLORS};
+use super::dialog::{length, chosen_color, pick_color, Dialog, Line, Target, Value};
 use super::super::dialog::mailings::Sketch;
 use super::*;
 use document::edit::{NewField, PageSetup, Watermark, NUMBER_FORMATS};
@@ -92,7 +92,7 @@ impl App {
             rule(),
             op("     Bordes de página…", "", Action::WriterLayout(Am::PageBorders)),
             op("     Línea de las notas al pie…", "", Action::WriterLayout(Am::NoteLineDialog)),
-            op("     Color de página ▸", "", Action::WriterLayout(Am::PageColorMenu)),
+            op("     Color de página…", "", Action::WriterLayout(Am::PageColorMenu)),
             op("     Marca de agua…", "", Action::WriterLayout(Am::Watermark)),
             op("     Marca de agua con imagen…", "", Action::WriterLayout(Am::PictureWatermark)),
         ]);
@@ -106,13 +106,10 @@ impl App {
                     Some(View::Word(v)) => v.with_editor(|e| e.doc.background).flatten(),
                     _ => None,
                 };
-                let v = COLORS.iter().enumerate().filter(|c| c.1 .1 != Some(0x000000)).map(|(i, c)| op(format!("{}{}", if c.1 == current { "✓ " } else { "     " }, crate::lang::tr(c.0)), "", Action::WriterLayout(Am::PageColor(i as u8)))).collect();
-                self.open_menu(self.mouse.0, self.mouse.1, v);
+                let at = [self.mouse.0, self.mouse.1, 0., 0.];
+                self.open_picker(picker::Kind::Color(true), picker::Target::Page, at, &current.map(picker::color_text).unwrap_or_default());
             }
-            Am::PageColor(i) => {
-                let c = COLORS.get(i as usize).and_then(|c| c.1);
-                self.edit_word(|e, s| e.page_color(s, c));
-            }
+            Am::PageColor(c) => self.edit_word(|e, s| e.page_color(s, c)),
             Am::ColumnLine => {
                 let on = matches!(self.view(), Some(View::Word(v)) if v.section().is_some_and(|s| s.column_line));
                 self.edit_word(|e, s| e.column_line(s, !on));

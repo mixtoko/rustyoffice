@@ -1215,7 +1215,7 @@ Texto alternativo	Alternatieve tekst
 Texto alternativo…	Alternatieve tekst…
 Texto de la forma (Mayús+Intro: otra línea)	Tekst van de vorm (Shift+Enter: nieuwe regel)
 Texto de la forma…	Tekst van de vorm…
-     Color de página ▸	     Paginakleur ▸
+     Color de página…	     Paginakleur…
 Dos columnas	Twee kolommen
 Tres columnas	Drie kolommen
 Alinear abajo	Onder uitlijnen
@@ -5878,6 +5878,13 @@ Esta forma no admite efectos	Deze vorm kan geen effecten hebben
 Esa parte del gráfico no se puede quitar	Dat deel van de grafiek kan niet worden verwijderd
 Las series de un gráfico dinámico se quitan en su tabla	De reeksen van een draaigrafiek worden in de tabel verwijderd
 Este tipo de gráfico necesita todas sus series	Dit grafiektype heeft al zijn reeksen nodig
+Colores del tema	Themakleuren
+Texto 1	Tekst 1
+Texto 2	Tekst 2
+Fondo 1	Achtergrond 1
+Fondo 2	Achtergrond 2
+{}, más claro {} %	{}, {}% lichter
+{}, más oscuro {} %	{}, {}% donkerder
 Aún no se ha cambiado nada en este documento	Er is nog niets gewijzigd in dit document
 Escribir encima de lo que hay	Over bestaande tekst heen typen
 Ir al último cambio	Naar de laatste wijziging

@@ -35,7 +35,11 @@ impl Editor {
             let r = &e.tree.root;
             let id = r.id;
             let i = r.children.iter().position(|h| matches!(h, Child::E(x) if x.is("background")));
-            let new: Vec<Child> = color.map(|c| Child::E(e.e("background", &[("color", &format!("{c:06X}"))]))).into_iter().collect();
+            let new: Vec<Child> = color.map(|c| {
+                let mut x = e.e("background", &[]);
+                e.paint(&mut x, "color", Some(c));
+                Child::E(x)
+            }).into_iter().collect();
             match i {
                 Some(i) => e.subst(id, i, 1, new),
                 None => {

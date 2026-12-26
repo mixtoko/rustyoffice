@@ -165,6 +165,9 @@ impl EffectOptions {
     }
 }
 impl Content for EffectOptions {
+    fn follows_theme(&self) -> bool {
+        false
+    }
     fn title(&self) -> String {
         "Opciones del efecto".into()
     }

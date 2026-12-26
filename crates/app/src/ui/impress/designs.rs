@@ -212,6 +212,9 @@ impl Content for Designs {
     }
 }
 impl Content for Colors {
+    fn follows_theme(&self) -> bool {
+        false
+    }
     fn title(&self) -> String {
         "Colores y fuentes".into()
     }

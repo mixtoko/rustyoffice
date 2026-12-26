@@ -206,6 +206,10 @@ impl Editor {
         }
         Ok(())
     }
+    /// What is written with the name of a colour of the theme needs one.
+    pub(crate) fn theme_for(&mut self, mut colors: impl Iterator<Item = ooxml::theme::Color>) -> R<()> {
+        if colors.any(|c| ooxml::theme::picked::of_theme(c).is_some()) { self.with_theme() } else { Ok(()) }
+    }
     /// Makes a table of `r`. With `header`, its first row has the names of the columns;
     /// otherwise a row with names is put on top. Returns its name.
     pub fn create_table(&mut self, l: &mut Workbook, i: usize, r: Range, header: bool, style: Option<&str>) -> R<String> {

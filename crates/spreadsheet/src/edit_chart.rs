@@ -373,7 +373,11 @@ impl Editor {
             s.package.refresh();
             // Other frames may show the same part: they stay as they are.
             let part = s.own_chart(l, i, k)?;
-            let (b, new) = l.update_chart(&s.package.part(&part).map_err(err)?, g)?;
+            let was = s.package.part(&part).map_err(err)?;
+            let (b, new) = l.update_chart(&was, g)?;
+            if !ooxml::chart::names_theme(&was) && ooxml::chart::names_theme(&b) {
+                s.with_theme()?;
+            }
             s.package.set(&part, b);
             Arc::make_mut(&mut l.sheets[i]).put_chart(k, new.into());
             Ok(())

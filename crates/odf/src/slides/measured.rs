@@ -32,7 +32,7 @@ pub(super) fn letters_from_odf(c: &Char, line: u32) -> Option<String> {
         capitals: c.caps == Some(1),
         outline: has(c.outline),
         shadow: has(c.shadow),
-        color: c.color.as_ref().map(|c| c.rgb),
+        color: c.color.as_ref().map(|c| c.rgb & 0xFF_FFFF),
         background: c.fill,
         font: c.font.clone().unwrap_or_default(),
     };
@@ -40,7 +40,7 @@ pub(super) fn letters_from_odf(c: &Char, line: u32) -> Option<String> {
 }
 /// The letters to write it with: as they are drawn here if nothing is said.
 pub(super) fn letters(f: &Shape) -> Char {
-    let line = f.line.as_ref().and_then(|l| l.color.as_ref()).map_or(0, |c| c.rgb);
+    let line = f.line.as_ref().and_then(|l| l.color.as_ref()).map_or(0, |c| c.rgb & 0xFF_FFFF);
     let l = super::extras::get(&f.extras, FIGURES).and_then(MeasureLetters::read).unwrap_or_else(|| MeasureLetters::usual(line));
     Char {
         size: Some(l.size),

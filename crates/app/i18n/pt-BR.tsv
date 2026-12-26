@@ -2135,6 +2135,16 @@ Esta forma no admite efectos	Esta forma não pode ter efeitos
 Esa parte del gráfico no se puede quitar	Essa parte do gráfico não pode ser removida
 Las series de un gráfico dinámico se quitan en su tabla	As séries de um gráfico dinâmico são removidas na tabela dele
 Este tipo de gráfico necesita todas sus series	Este tipo de gráfico precisa de todas as suas séries
+Quitar del final	Remover do final
+LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	O LibreOffice não lê o recorte nem os esmaecimentos: lá ele é reproduzido por inteiro.
+Se ha insertado «{}» en la diapositiva {}	“{}” foi inserido no slide {}
+Colores del tema	Cores do Tema
+Texto 1	Texto 1
+Texto 2	Texto 2
+Fondo 1	Plano de Fundo 1
+Fondo 2	Plano de Fundo 2
+{}, más claro {} %	{}, mais claro {}%
+{}, más oscuro {} %	{}, mais escuro {}%
 Aún no se ha cambiado nada en este documento	Nada foi alterado neste documento ainda
 Escribir encima de lo que hay	Digitar sobre o que já existe
 Ir al último cambio	Ir para a última alteração

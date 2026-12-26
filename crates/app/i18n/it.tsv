@@ -1241,7 +1241,7 @@ Texto alternativo	Testo alternativo
 Texto alternativo…	Testo alternativo…
 Texto de la forma (Mayús+Intro: otra línea)	Testo della forma (Maiusc+Invio: nuova riga)
 Texto de la forma…	Testo della forma…
-     Color de página ▸	     Colore pagina ▸
+     Color de página…	     Colore pagina…
 Dos columnas	Due colonne
 Tres columnas	Tre colonne
 Alinear abajo	Allinea in basso
@@ -5942,6 +5942,13 @@ Esta forma no admite efectos	Questa forma non può avere effetti
 Esa parte del gráfico no se puede quitar	Quella parte del grafico non si può togliere
 Las series de un gráfico dinámico se quitan en su tabla	Le serie di un grafico pivot si tolgono nella sua tabella
 Este tipo de gráfico necesita todas sus series	Questo tipo di grafico ha bisogno di tutte le sue serie
+Colores del tema	Colori del tema
+Texto 1	Testo 1
+Texto 2	Testo 2
+Fondo 1	Sfondo 1
+Fondo 2	Sfondo 2
+{}, más claro {} %	{}, più chiaro {}%
+{}, más oscuro {} %	{}, più scuro {}%
 Aún no se ha cambiado nada en este documento	In questo documento non è ancora stato modificato nulla
 Escribir encima de lo que hay	Scrivere sopra il testo esistente
 Ir al último cambio	Vai all'ultima modifica

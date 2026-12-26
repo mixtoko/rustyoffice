@@ -40,7 +40,7 @@ impl NewShapes {
         (self.fill.is_some() || self.line.is_some()).then_some(self)
     }
     pub fn to_pptx(self) -> String {
-        let paint = |c: u32| format!("<a:solidFill><a:srgbClr val=\"{:06X}\"/></a:solidFill>", c & 0xFF_FFFF);
+        let paint = |c: u32| format!("<a:solidFill>{}</a:solidFill>", ooxml::theme::picked::dml("a:", c, ""));
         let none = || "<a:noFill/>".to_string();
         let (width, line) = self.line.map_or((0, none()), |(c, w)| (w, paint(c)));
         format!("<a:objectDefaults><a:spDef><a:spPr>{}<a:ln w=\"{width}\">{line}</a:ln></a:spPr><a:bodyPr/><a:lstStyle/></a:spDef></a:objectDefaults>", self.fill.map_or_else(none, paint))

@@ -1241,7 +1241,7 @@ Texto alternativo	Texto alternativo
 Texto alternativo…	Texto alternativo…
 Texto de la forma (Mayús+Intro: otra línea)	Texto da forma (Shift+Enter: nova linha)
 Texto de la forma…	Texto da forma…
-     Color de página ▸	     Cor da página ▸
+     Color de página…	     Cor da página…
 Dos columnas	Duas colunas
 Tres columnas	Três colunas
 Alinear abajo	Alinhar à base
@@ -5942,6 +5942,13 @@ Esta forma no admite efectos	Esta forma não pode ter efeitos
 Esa parte del gráfico no se puede quitar	Essa parte do gráfico não pode ser removida
 Las series de un gráfico dinámico se quitan en su tabla	As séries de um gráfico dinâmico removem-se na sua tabela
 Este tipo de gráfico necesita todas sus series	Este tipo de gráfico precisa de todas as suas séries
+Colores del tema	Cores do Tema
+Texto 1	Texto 1
+Texto 2	Texto 2
+Fondo 1	Fundo 1
+Fondo 2	Fundo 2
+{}, más claro {} %	{}, mais claro {}%
+{}, más oscuro {} %	{}, mais escuro {}%
 Aún no se ha cambiado nada en este documento	Ainda não se alterou nada neste documento
 Escribir encima de lo que hay	Escrever por cima do que existe
 Ir al último cambio	Ir para a última alteração
