@@ -131,7 +131,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are kept in the file as Excel does, and Reapply Filter brings them up to date. The status bar says how many of the rows are shown.
 - **RustyCalc: checkboxes in the cells, as those of Excel 365** (Insert > Checkboxes in Cells): a click or the space bar ticks them, one or all the selected ones; for the formulas they
   are TRUE and FALSE. In ODS, which has none, those values are what stays, and it is said.
-- **RustyCalc: the pictures that are the content of a cell are seen**, and go with it when it is copied, sorted or moved. They were a `#VALUE!`. In ODS they go over their cell. To another workbook they do not go yet, and it says so.
+- **RustyCalc: the pictures that are the content of a cell are seen**, and go with it when it is copied, sorted or moved. They were a `#VALUE!`. In ODS they go over their cell. They also go to another workbook, copied or with their sheet, and are saved there as Excel does.
 - **RustyCalc: patterns and gradients in the cells**: they are seen as they are, and the Fill page of Format Cells makes them. In ODS they are still one similar color.
 - **RustyCalc: links to files**, typed or chosen, in cells and in the text of shapes. Only documents, pictures, sound and video of this computer are opened, and always after asking; a
   link to a program is not even made. The relative ones are right in ODS too.
@@ -142,13 +142,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   the same dialogs as in RustyImpress. All of it is drawn, also in PDF, and kept in DOCX and ODT; a pattern was seen as a plain colour and the effects were not seen.
 - **RustyCalc: comments with replies, as in Excel.** Ctrl+Alt+C starts one or opens the conversation of the cell: replying, changing or deleting each thing that was said, and resolving
   it or opening it again. They go with their cells when these are copied, moved, sorted or taken to another workbook, and Excel opens them as its own. Programs without them see a note that
-  says the same, always up to date. Before, they were only read. Notes are still there, with Shift+F2. In ODS a comment with replies is saved as one note with everything that was said, by
-  whom and when; only what an outdated note said was saved.
+  says the same, always up to date. Before, they were only read. Notes are still there, with Shift+F2. In ODS they are saved and
+  read as LibreOffice 26.8 does, who opens them with their replies; for older versions there is a note with everything that was said, by whom and when.
 - **RustyImpress: the conversations of the newer versions of PowerPoint can be answered**, changed, deleted, resolved and opened again, and slides that have them take new ones. They go with
   the slides that are duplicated or taken to another presentation. Before, they were only read. In ODP each answer is a comment of its own, with its author and its date, and it is said.
 - **Preferences: a size for the interface**, from 75 to 250 %, besides that of the system; the folder where files are opened and saved; and Office or OpenDocument chosen apart for
   new texts, workbooks and presentations.
-- **RustyCalc: function names in English and `R1C1` references**, each one if it is chosen in Preferences: they are shown and typed so, and files are the same. New workbooks can
+- **RustyCalc: function names in English and `R1C1` references**, each one if it is chosen in Preferences: they are shown and typed so, also in the dialogs, and files are the same. New workbooks can
   have several sheets.
 - **RustyImpress and RustyDraw: lines with a dash and a gap of their own**, in times the width of the line. Those that files bring are drawn as they are, not as the nearest usual one.
 - **RustyImpress and RustyDraw: letters with outline, shadow, overline and transparency**, in the Character dialog. Transparent letters let through what is really behind them; they
@@ -156,7 +156,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **The up and down arrows, and the wheel over the field being written, change the number in a field of a dialog**, in steps that go with its unit and within its limits. The wheel never changes a field it only passes over.
 - **RustyCalc: live pictures of some cells**, the camera of Excel (Insert > Picture Linked to Cells, and Linked Picture in Paste Special). They show the cells as they are now, with their
   formats, charts and what lies over them, and follow them when rows, columns or sheets are added, moved, renamed or removed. A double click goes to the cells. Those of XLSX files
-  are read, also the ones of Excel 2007, and saved with an up-to-date picture for programs that do not know them. In ODS they become plain pictures, and it says so.
+  are read, also the ones of Excel 2007, and those that show a named range go on when the name is changed. They are saved with an up-to-date picture for programs that do not know them. In ODS they become plain pictures, and it says so.
 - RustyCalc: the border and the background of a picture are seen, and changed in Format Picture.
 - **RustyWriter: what the hands expect while writing.** A list starts with the sign that is typed: `1)`, `a)`, `a.`, `i.` or `(1)`. A click in the left margin selects the
   line, two the paragraph and three everything, and dragging along it goes on; beside a table, its row. Shift+F5 goes back to the last changes, and Insert types over what is
@@ -249,6 +249,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Fixed
 - RustyCalc: a scrolled sheet that was not split opened at its first row in LibreOffice when it was saved as ODS from XLSX.
+- "Remove personal data on saving" also takes out who says each comment with replies of an ODS, and when. LibreOffice 26.8 writes their names and accounts there.
 - RustyWriter: the old drawings of Word (VML) are seen as they are: lines, polygons, curves and the preset shapes, with their fill, their line and their arrows, also in a group, and a box
   with text has the color and the thickness of its own border. Before there was nothing, or a rectangle with a black line. They go to ODT as shapes. Handwriting in ink shows the
   picture that the document brings of it, and is kept as it was; and the canvases of Word are seen.
