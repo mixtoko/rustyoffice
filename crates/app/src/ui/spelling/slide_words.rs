@@ -77,7 +77,7 @@ impl App {
         }
         let w = s[a..b].to_string();
         // It is found by its place in the text, not in the page.
-        let misspelling = Misspelling { a: (0, 0), b: (0, 0), word: w.clone(), lang: String::new() };
+        let misspelling = Misspelling { a: (0, 0), b: (0, 0), word: w.clone(), lang: String::new(), repeated: false };
         let pos = Some((t.shape, t.body, BodyPos { p: at.p, i: a }, BodyPos { p: at.p, i: b }));
         Some((Place::Slide { i, misspelling, pos }, w))
     }
