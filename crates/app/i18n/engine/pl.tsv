@@ -1407,3 +1407,7 @@ los márgenes no dejan sitio en la página	marginesy nie zostawiają miejsca na 
 lo copiado es demasiado grande para conservar su formato	skopiowana zawartość jest zbyt duża, aby zachować jej formatowanie
 el documento está protegido: solo se puede cambiar lo que está marcado	dokument jest chroniony: można zmieniać tylko to, co zaznaczone
 Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	Edytowalne obszary chronionego dokumentu nie są zapisywane w ODT: pozostaje on chroniony w całości.
+el índice comparte párrafo con otro texto: sepáralo antes de cambiar lo que lleva cada entrada	spis treści jest w jednym akapicie z innym tekstem: rozdziel je, zanim zmienisz budowę wpisów
+ese índice ya no está	tego spisu już nie ma
+pon el cursor en un capítulo, debajo de un título de primer nivel	umieść kursor w rozdziale, pod nagłówkiem pierwszego poziomu
+El índice limitado a un marcador se guarda en ODT como índice de su capítulo.	Spis treści ograniczony do zakładki jest zapisywany w ODT jako spis swojego rozdziału.

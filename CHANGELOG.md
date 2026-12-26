@@ -4,6 +4,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Added
+- **RustyWriter: what each entry of a table of contents is made of**, level by level: the number, the text, tabs, the page and any words between them, in any order. It is kept in ODT and DOCX;
+  Word keeps what its field can say (levels without a page, and what goes before the page).
+- **RustyWriter: several tables of contents in a document, also one for each chapter**, that lists only its headings. LibreOffice and Word bring them up to date the same way.
+
+### Fixed
+- RustyWriter: bringing up to date a table of contents of Word that keeps to a bookmark, has levels without page numbers or its own separator no longer undoes that, and all of them are brought up
+  to date, not only the first.
+
 ## [0.11.0-alpha] - 2026-12-26
 
 ### Fixed first

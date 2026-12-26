@@ -6014,3 +6014,17 @@ Siguiente zona editable	Volgend bewerkbaar gebied
 Documento protegido: solo se puede cambiar lo que está marcado	Beveiligd document: alleen wat gemarkeerd is kan worden gewijzigd
 No hay ninguna zona editable: las hay en documentos protegidos que las marcan	Er is geen bewerkbaar gebied: die staan in beveiligde documenten die ze markeren
 Ese archivo es este mismo documento	Dat bestand is dit document zelf
+Añadir una parte	Onderdeel toevoegen
+Partes de la entrada	Onderdelen van de vermelding
+Cada entrada	Elke vermelding
+Cada entrada necesita al menos el texto, el número o la página	Elke vermelding heeft minstens de tekst, het nummer of de pagina nodig
+El marcador «{}»	De bladwijzer “{}”
+Nivel que se cambia	Te wijzigen niveau
+No se entiende «{}». Entre llaves van solo: {}	“{}” is niet bekend. Tussen accolades staan alleen: {}
+Otro nuevo, donde está el cursor	Een nieuwe, bij de cursor
+Qué recorre	Bereik
+Solo el capítulo en que está	Alleen het hoofdstuk waarin het staat
+entrada::número	nummer
+entrada::texto	tekst
+tabulación	tab
+página	pagina

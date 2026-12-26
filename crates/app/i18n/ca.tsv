@@ -6078,3 +6078,17 @@ Siguiente zona editable	Zona editable següent
 Documento protegido: solo se puede cambiar lo que está marcado	Document protegit: només es pot canviar el que està marcat
 No hay ninguna zona editable: las hay en documentos protegidos que las marcan	No hi ha cap zona editable: n'hi ha en documents protegits que les marquen
 Ese archivo es este mismo documento	Aquest fitxer és aquest mateix document
+Añadir una parte	Afegeix una part
+Partes de la entrada	Parts de l'entrada
+Cada entrada	Cada entrada
+Cada entrada necesita al menos el texto, el número o la página	Cada entrada necessita almenys el text, el número o la pàgina
+El marcador «{}»	L'adreça d'interès «{}»
+Nivel que se cambia	Nivell que es canvia
+No se entiende «{}». Entre llaves van solo: {}	No s'entén «{}». Entre claus només hi van: {}
+Otro nuevo, donde está el cursor	Un altre de nou, on és el cursor
+Qué recorre	Què recorre
+Solo el capítulo en que está	Només el capítol on és
+entrada::número	número
+entrada::texto	text
+tabulación	tabulació
+página	pàgina

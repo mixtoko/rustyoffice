@@ -6078,3 +6078,17 @@ Siguiente zona editable	Prossima area modificabile
 Documento protegido: solo se puede cambiar lo que está marcado	Documento protetto: si può modificare solo ciò che è evidenziato
 No hay ninguna zona editable: las hay en documentos protegidos que las marcan	Non c'è nessuna area modificabile: si trovano nei documenti protetti che le contrassegnano
 Ese archivo es este mismo documento	Quel file è questo stesso documento
+Añadir una parte	Aggiungi una parte
+Partes de la entrada	Parti della voce
+Cada entrada	Ogni voce
+Cada entrada necesita al menos el texto, el número o la página	Ogni voce deve avere almeno il testo, il numero o la pagina
+El marcador «{}»	Il segnalibro «{}»
+Nivel que se cambia	Livello da modificare
+No se entiende «{}». Entre llaves van solo: {}	«{}» non è riconosciuto. Tra parentesi graffe vanno solo: {}
+Otro nuevo, donde está el cursor	Uno nuovo, dove si trova il cursore
+Qué recorre	Che cosa comprende
+Solo el capítulo en que está	Solo il capitolo in cui si trova
+entrada::número	numero
+entrada::texto	testo
+tabulación	tabulazione
+página	pagina

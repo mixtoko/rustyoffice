@@ -1427,3 +1427,7 @@ los márgenes no dejan sitio en la página	els marges no deixen lloc a la pàgin
 lo copiado es demasiado grande para conservar su formato	el que s'ha copiat és massa gran per conservar-ne el format
 el documento está protegido: solo se puede cambiar lo que está marcado	el document està protegit: només es pot canviar el que està marcat
 Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	Les zones que es poden canviar d'un document protegit no es guarden en ODT: queda protegit sencer.
+el índice comparte párrafo con otro texto: sepáralo antes de cambiar lo que lleva cada entrada	l'índex comparteix paràgraf amb un altre text: separeu-lo abans de canviar què porta cada entrada
+ese índice ya no está	aquest índex ja no hi és
+pon el cursor en un capítulo, debajo de un título de primer nivel	poseu el cursor en un capítol, sota un títol de primer nivell
+El índice limitado a un marcador se guarda en ODT como índice de su capítulo.	L'índex limitat a una adreça d'interès es desa en ODT com a índex del seu capítol.
