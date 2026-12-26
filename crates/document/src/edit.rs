@@ -3528,6 +3528,7 @@ impl Editor {
             let f = e.fonts(a.p);
             let (pp, i, mut x) = e.place(a.p)?;
             let mut v: Vec<Elem> = r.0.iter().map(|y| e.tree.copy(y)).flat_map(named_sections::without_sections).collect();
+            e.names_to_move(&mut v, true);
             e.make_own(&mut v, a.p)?;
             if e.doc.track_changes {
                 let open = v.len() == 1 || v.last().is_some_and(|x| x.is("p"));
