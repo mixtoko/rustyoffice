@@ -894,7 +894,7 @@ const ZOOM_SLIDES: Set = set("Zoom", ic::ZOOM, 4, &[Big(ic::ZOOM, "", ZOOM_MENU)
 const LOOK_IMPRESS: &[Set] = &[
     set("Vistas de presentación", ic::NORMAL, 6, &[Big(ic::NORMAL, "", im(Im::Mode(0))), Small(ic::OUTLINE, "", im(Im::Mode(3))), Small(ic::SORTER, "Clasificador", im(Im::Mode(1))), Small(ic::NOTES_PAGE, "", im(Im::Mode(4)))]),
     set("Vistas de patrón", ic::MASTER, 5, &[Big(ic::MASTER, "Patrón de diapositivas", im(Im::Mode(2))), Big(ic::NOTES_PAGE, "Patrón de notas", deck(DeckCmd::NotesMaster))]),
-    set("cinta::Mostrar", ic::RULER, 5, &[Small(ic::RULER, "", dr(DrawCmd::Rulers)), Small(ic::GRID, "", obj(OpO::Snap(SnapCmd::Menu))), Small(ic::NOTES_PAGE, "", Action::Notes), Small(ic::OBJECTS, "", thing(ObjectCmd::Pane))]),
+    set("cinta::Mostrar", ic::RULER, 5, &[Small(ic::RULER, "", dr(DrawCmd::Rulers)), Small(ic::GRID, "", obj(OpO::Snap(SnapCmd::Menu))), Small(ic::NOTES_PAGE, "", Action::Notes), Small(ic::PROPERTIES, "", thing(ObjectCmd::Properties)), Small(ic::OBJECTS, "", thing(ObjectCmd::Pane))]),
     ZOOM_SLIDES,
     WINDOWS_SET,
     SCREEN,
@@ -986,7 +986,7 @@ const DESIGN_DRAW: &[Set] = &[
 const REVIEW_DRAW: &[Set] = &[SPELL_SLIDES, ACCESSIBLE, LANGUAGE, COMMENTS_SLIDES, set("Proteger", ic::LOCK, 1, &[Big(ic::LOCK, "Guardar con contraseña", Action::Password(password::Op::SaveAs)), BigList(ic::REDACT, "Censurar", &[Inside("Herramientas/Censurar")])])];
 const LOOK_DRAW: &[Set] = &[
     set("Vistas", ic::NORMAL, 6, &[Big(ic::NORMAL, "", im(Im::Mode(0))), Big(ic::MASTER, "", im(Im::Mode(2)))]),
-    set("cinta::Mostrar", ic::RULER, 5, &[Small(ic::RULER, "", dr(DrawCmd::Rulers)), Small(ic::GRID, "", obj(OpO::Snap(SnapCmd::Menu))), Small(ic::OBJECTS, "", thing(ObjectCmd::Pane))]),
+    set("cinta::Mostrar", ic::RULER, 5, &[Small(ic::RULER, "", dr(DrawCmd::Rulers)), Small(ic::GRID, "", obj(OpO::Snap(SnapCmd::Menu))), Small(ic::PROPERTIES, "", thing(ObjectCmd::Properties)), Small(ic::OBJECTS, "", thing(ObjectCmd::Pane))]),
     ZOOM_SLIDES,
     WINDOWS_SET,
     SCREEN,

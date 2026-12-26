@@ -1,4 +1,5 @@
 //! Transition options: kind, direction, length, sound and when it goes on, for the slide in view or for all.
+use super::super::dialog::docked::narrow_rows;
 use super::super::dialog::{number, Act, Content, Control, Dialog};
 use super::effect_options::Sound;
 use super::*;
@@ -54,6 +55,16 @@ impl Content for TransitionOptions {
     fn title(&self) -> String {
         "Transición".into()
     }
+    /// All but the sound, which needs its file.
+    fn brief(&self, d: &Dialog) -> Vec<Vec<Control>> {
+        let mut v = self.rows(d);
+        let sound = v.len() - 4;
+        v.remove(sound);
+        v.pop();
+        let mut v = narrow_rows(v);
+        v.push(vec![Control::Button { id: ALL, text: "Aplicar a todas".into() }]);
+        v
+    }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let names = |v: Vec<&'static str>| v.into_iter().map(|n| crate::lang::tr(n).to_string()).collect::<Vec<_>>();
         let mut v = vec![vec![Control::Label("Efecto".into()), Control::Dropdown { id: KIND, width: 280., options: names(KINDS.iter().map(|k| k.1).collect()), selected: self.t.kind.index() }]];
@@ -104,6 +115,7 @@ impl Content for TransitionOptions {
                 Kind::Wheel(_) => self.t.kind = Kind::Wheel(SPOKES.get(c as usize).map_or(4, |s| s.0)),
                 k => self.t.dir = k.directions().get(c as usize).map_or(self.t.dir, |w| w.0),
             },
+            Act::Button(ALL) => self.all = true,
             Act::Toggle(ALL) => self.all = !self.all,
             Act::Toggle(CLICK) => self.click[0] = !self.click[0],
             Act::Toggle(ALONE) => self.alone = !self.alone,

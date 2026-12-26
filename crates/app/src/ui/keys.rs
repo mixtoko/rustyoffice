@@ -341,6 +341,7 @@ const COMMON: &[Entry] = &[
     Entry(Slides, "Mayús+Alt+Inicio", object(OpO::Deck(DeckCmd::MoveTo(true))), "Mover la diapositiva al principio"),
     Entry(Slides, "Mayús+Alt+Fin", object(OpO::Deck(DeckCmd::MoveTo(false))), "Mover la diapositiva al final"),
     Entry(Slides, "Ctrl+Mayús+R", Action::Impress(Im::Drawing(OpD::Tool(DrawCmd::Rulers))), "Reglas"),
+    Entry(Slides, "Ctrl+F5", object(OpO::Object(ObjectCmd::Properties)), "Panel de propiedades"),
     Entry(Slides, "Alt+F10", object(OpO::Object(ObjectCmd::Pane)), "Panel de objetos"),
     Entry(Slides, "Alt+=", ELSEWHERE, "Ecuación"),
     Entry(Slides, "Ctrl+M", ELSEWHERE, "Diapositiva nueva"),
