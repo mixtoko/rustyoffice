@@ -73,4 +73,47 @@ BordersMenu	celranden; lijnen rond cellen
 Dialog(Calc(More(Show(Gridlines))))	rasterlijnen verbergen; rasterlijnen
 =writer
 =impress
+Ribbon(Part(Slides(Show(0))))	presentatorweergave; twee schermen
+Print	hand-outs; notities afdrukken; dia's per pagina
+Shared(ToDiagram)	converteren naar smartart
+Impress(Master(BackgroundMenu))	achtergrond opmaken; achtergrondstijlen; achtergrondkleur; achtergrondafbeelding
+Ribbon(Part(SlideSizes))	breedbeeld; 16:9; 4:3; dia-indeling; pagina-instelling
+Impress(Master(Designs))	thema's; thema; ontwerpsjablonen; modellen
+Impress(Master(Colors))	varianten; themakleuren; themalettertypen
+Impress(Extra(Obj(Object(Pane))))	selectiedeelvenster; navigator; object verbergen
+Impress(Extra(Obj(Object(Properties))))	vorm opmaken; vormeffecten; schaduw; weerspiegeling; gloed; alternatieve tekst; hoogte en breedte
+Impress(Extra(Obj(Object(Style))))	vormstijlen; snelle stijlen
+Shared(Recolor)	achtergrond verwijderen; doorzichtige kleur instellen
+Shared(File(Lighter))	afbeeldingen comprimeren; bestandsgrootte verkleinen
+Impress(Extra(Obj(Deck(Import))))	dia's opnieuw gebruiken; dia's uit bestand invoegen; presentaties samenvoegen
+Impress(Extra(Obj(ClickAction)))	actieknoppen; interactie; koppeling naar een dia
+Impress(Extra(InsertMedia))	video invoegen; muziek invoegen; geluid; film
+Impress(Extra(Rehearse))	tijdsinstellingen voor try-out; proefpresentatie
+Impress(Master(Video))	een video maken; opslaan als video; mp4
+Impress(ExportPng)	opslaan als afbeelding; opslaan als jpg
+Impress(Master(Footer))	dianummer; koptekst en voettekst; datum en tijd
+Ribbon(Part(Slides(Anchors)))	tekst uitlijnen; tekstverankering
+Impress(Extra(Obj(Crop)))	bijsnijden naar vorm; hoogte-breedteverhouding
+Impress(Extra(AnimationPane))	animatiedeelvenster; aangepaste animatie; animatie verwijderen
+Impress(TransitionMenu)	diaovergang; effect tussen dia's
+Impress(Extra(ShowSettings))	diavoorstelling instellen; doorlopende lus; kiosk
+Present	vanaf begin; diavoorstelling starten
+Impress(Mode(3))	overzichtsweergave
+LineSpacingMenu	regelafstand; ruimte tussen alinea's
 =draw
+Shared(ToDiagram)	converteren naar smartart
+Impress(Master(BackgroundMenu))	achtergrond opmaken; achtergrondstijlen; achtergrondkleur; achtergrondafbeelding
+Impress(Master(Colors))	varianten; themakleuren; themalettertypen
+Impress(Extra(Obj(Object(Pane))))	selectiedeelvenster; navigator; object verbergen
+Impress(Extra(Obj(Object(Properties))))	vorm opmaken; vormeffecten; schaduw; weerspiegeling; gloed; alternatieve tekst; hoogte en breedte
+Impress(Extra(Obj(Object(Style))))	vormstijlen; snelle stijlen
+Shared(Recolor)	achtergrond verwijderen; doorzichtige kleur instellen
+Shared(File(Lighter))	afbeeldingen comprimeren; bestandsgrootte verkleinen
+Impress(Extra(Obj(ClickAction)))	actieknoppen; interactie; koppeling naar een dia
+Impress(Extra(InsertMedia))	video invoegen; muziek invoegen; geluid; film
+Ribbon(Part(Slides(Anchors)))	tekst uitlijnen; tekstverankering
+Impress(Extra(Obj(Crop)))	bijsnijden naar vorm; hoogte-breedteverhouding
+LineSpacingMenu	regelafstand; ruimte tussen alinea's
+>Insertar/Conector	verbindingslijnen; stroomdiagram
+Impress(Drawing(Tool(PageDialog)))	paginaformaat; papierformaat; afdrukstand; marges; poster; a3
+WriterLayout(Redact(Drag))	zwart maken; gegevens onleesbaar maken

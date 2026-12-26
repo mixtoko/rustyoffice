@@ -73,4 +73,47 @@ BordersMenu	obramowanie komórek; linie komórek
 Dialog(Calc(More(Show(Gridlines))))	ukryj linie siatki; linie siatki
 =writer
 =impress
+Ribbon(Part(Slides(Show(0))))	widok prezentera; dwa ekrany
+Print	materiały informacyjne; drukuj notatki; slajdy na stronie
+Shared(ToDiagram)	konwertuj na smartart
+Impress(Master(BackgroundMenu))	formatuj tło; style tła; kolor tła; obraz tła
+Ribbon(Part(SlideSizes))	panoramiczny; 16:9; 4:3; format slajdu; ustawienia strony
+Impress(Master(Designs))	motywy; motyw; szablony projektów; wzorce
+Impress(Master(Colors))	warianty; kolory motywu; czcionki motywu
+Impress(Extra(Obj(Object(Pane))))	okienko zaznaczenia; nawigator; ukryj obiekt
+Impress(Extra(Obj(Object(Properties))))	formatuj kształt; efekty kształtów; cień; odbicie; poświata; tekst alternatywny; wysokość i szerokość
+Impress(Extra(Obj(Object(Style))))	style kształtów; szybkie style
+Shared(Recolor)	usuń tło; ustaw kolor przezroczysty
+Shared(File(Lighter))	kompresuj obrazy; zmniejsz rozmiar pliku
+Impress(Extra(Obj(Deck(Import))))	użyj ponownie slajdów; wstaw slajdy z pliku; scal prezentacje
+Impress(Extra(Obj(ClickAction)))	przyciski akcji; interakcja; łącze do slajdu
+Impress(Extra(InsertMedia))	wstaw wideo; wstaw muzykę; dźwięk; film
+Impress(Extra(Rehearse))	próba tempa; pomiar czasu
+Impress(Master(Video))	utwórz klip wideo; zapisz jako wideo; mp4
+Impress(ExportPng)	zapisz jako obraz; zapisz jako jpg
+Impress(Master(Footer))	numer slajdu; nagłówek i stopka; data i godzina
+Ribbon(Part(Slides(Anchors)))	wyrównaj tekst; zakotwiczenie tekstu
+Impress(Extra(Obj(Crop)))	przytnij do kształtu; współczynnik proporcji
+Impress(Extra(AnimationPane))	okienko animacji; animacja niestandardowa; usuń animację
+Impress(TransitionMenu)	przejście slajdu; efekt między slajdami
+Impress(Extra(ShowSettings))	przygotuj pokaz slajdów; pokaz w pętli; kiosk
+Present	od początku; rozpocznij pokaz slajdów
+Impress(Mode(3))	widok konspektu
+LineSpacingMenu	interlinia; odstęp między akapitami
 =draw
+Shared(ToDiagram)	konwertuj na smartart
+Impress(Master(BackgroundMenu))	formatuj tło; style tła; kolor tła; obraz tła
+Impress(Master(Colors))	warianty; kolory motywu; czcionki motywu
+Impress(Extra(Obj(Object(Pane))))	okienko zaznaczenia; nawigator; ukryj obiekt
+Impress(Extra(Obj(Object(Properties))))	formatuj kształt; efekty kształtów; cień; odbicie; poświata; tekst alternatywny; wysokość i szerokość
+Impress(Extra(Obj(Object(Style))))	style kształtów; szybkie style
+Shared(Recolor)	usuń tło; ustaw kolor przezroczysty
+Shared(File(Lighter))	kompresuj obrazy; zmniejsz rozmiar pliku
+Impress(Extra(Obj(ClickAction)))	przyciski akcji; interakcja; łącze do slajdu
+Impress(Extra(InsertMedia))	wstaw wideo; wstaw muzykę; dźwięk; film
+Ribbon(Part(Slides(Anchors)))	wyrównaj tekst; zakotwiczenie tekstu
+Impress(Extra(Obj(Crop)))	przytnij do kształtu; współczynnik proporcji
+LineSpacingMenu	interlinia; odstęp między akapitami
+>Insertar/Conector	łączniki; linia między kształtami; schemat blokowy
+Impress(Drawing(Tool(PageDialog)))	rozmiar strony; rozmiar papieru; orientacja; marginesy; plakat; a3
+WriterLayout(Redact(Drag))	zaczernij; ukryj dane

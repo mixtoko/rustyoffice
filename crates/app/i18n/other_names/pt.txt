@@ -73,4 +73,47 @@ BordersMenu	limites das células; contornos
 Dialog(Calc(More(Show(Gridlines))))	ocultar linhas de grelha; linhas de grelha
 =writer
 =impress
+Ribbon(Part(Slides(Show(0))))	vista do apresentador; dois ecrãs
+Print	folhetos; imprimir notas; diapositivos por página
+Shared(ToDiagram)	converter em smartart
+Impress(Master(BackgroundMenu))	formatar fundo; estilos de fundo; cor de fundo; imagem de fundo
+Ribbon(Part(SlideSizes))	ecrã panorâmico; 16:9; 4:3; formato do diapositivo; configurar página
+Impress(Master(Designs))	temas; tema; modelos de apresentação
+Impress(Master(Colors))	variantes; cores do tema; tipos de letra do tema
+Impress(Extra(Obj(Object(Pane))))	painel de seleção; navegador; ocultar objeto
+Impress(Extra(Obj(Object(Properties))))	formatar forma; efeitos de forma; sombra; reflexo; brilho; texto alternativo; altura e largura
+Impress(Extra(Obj(Object(Style))))	estilos de forma; estilos rápidos
+Shared(Recolor)	remover fundo; definir cor transparente
+Shared(File(Lighter))	comprimir imagens; reduzir tamanho do ficheiro
+Impress(Extra(Obj(Deck(Import))))	reutilizar diapositivos; inserir diapositivos de ficheiro; unir apresentações
+Impress(Extra(Obj(ClickAction)))	botões de ação; interação; ligação a um diapositivo
+Impress(Extra(InsertMedia))	inserir vídeo; inserir música; som; filme
+Impress(Extra(Rehearse))	testar intervalos; cronometrar
+Impress(Master(Video))	criar um vídeo; guardar como vídeo; mp4
+Impress(ExportPng)	guardar como imagem; guardar como jpg
+Impress(Master(Footer))	número do diapositivo; cabeçalho e rodapé; data e hora
+Ribbon(Part(Slides(Anchors)))	alinhar texto; ancoragem do texto
+Impress(Extra(Obj(Crop)))	recortar para forma; proporção
+Impress(Extra(AnimationPane))	painel de animação; animação personalizada; remover animação
+Impress(TransitionMenu)	transição de diapositivos; efeito entre diapositivos
+Impress(Extra(ShowSettings))	configurar apresentação de diapositivos; repetição contínua; quiosque
+Present	do início; iniciar apresentação
+Impress(Mode(3))	vista de destaques
+LineSpacingMenu	espaçamento entre linhas; espaço entre parágrafos
 =draw
+Shared(ToDiagram)	converter em smartart
+Impress(Master(BackgroundMenu))	formatar fundo; estilos de fundo; cor de fundo; imagem de fundo
+Impress(Master(Colors))	variantes; cores do tema; tipos de letra do tema
+Impress(Extra(Obj(Object(Pane))))	painel de seleção; navegador; ocultar objeto
+Impress(Extra(Obj(Object(Properties))))	formatar forma; efeitos de forma; sombra; reflexo; brilho; texto alternativo; altura e largura
+Impress(Extra(Obj(Object(Style))))	estilos de forma; estilos rápidos
+Shared(Recolor)	remover fundo; definir cor transparente
+Shared(File(Lighter))	comprimir imagens; reduzir tamanho do ficheiro
+Impress(Extra(Obj(ClickAction)))	botões de ação; interação; ligação a um diapositivo
+Impress(Extra(InsertMedia))	inserir vídeo; inserir música; som; filme
+Ribbon(Part(Slides(Anchors)))	alinhar texto; ancoragem do texto
+Impress(Extra(Obj(Crop)))	recortar para forma; proporção
+LineSpacingMenu	espaçamento entre linhas; espaço entre parágrafos
+>Insertar/Conector	conectores; linha entre formas; fluxograma
+Impress(Drawing(Tool(PageDialog)))	tamanho da página; tamanho do papel; orientação; margens; cartaz; a3
+WriterLayout(Redact(Drag))	ocultar dados; rasurar

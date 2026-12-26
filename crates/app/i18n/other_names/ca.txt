@@ -73,4 +73,47 @@ BordersMenu	vores de les cel·les; línies de les cel·les
 Dialog(Calc(More(Show(Gridlines))))	amaga les línies de graella; línies de la graella
 =writer
 =impress
+Ribbon(Part(Slides(Show(0))))	visualització del moderador; dues pantalles
+Print	documents; prospectes; imprimir les notes; diapositives per pàgina
+Shared(ToDiagram)	convertir en smartart
+Impress(Master(BackgroundMenu))	format del fons; estils de fons; color de fons; imatge de fons
+Ribbon(Part(SlideSizes))	panoràmica; 16:9; 4:3; format de diapositiva; configurar pàgina
+Impress(Master(Designs))	temes; tema; plantilles de disseny; patrons
+Impress(Master(Colors))	variants; colors del tema; lletres del tema
+Impress(Extra(Obj(Object(Pane))))	subfinestra de selecció; navegador; amagar un objecte
+Impress(Extra(Obj(Object(Properties))))	format de la forma; efectes de forma; ombra; reflex; resplendor; text alternatiu; alçada i amplada
+Impress(Extra(Obj(Object(Style))))	estils de forma; estils ràpids
+Shared(Recolor)	suprimir el fons; definir un color transparent
+Shared(File(Lighter))	comprimir les imatges; reduir la mida del fitxer
+Impress(Extra(Obj(Deck(Import))))	reutilitzar diapositives; inserir diapositives d'un fitxer; combinar presentacions
+Impress(Extra(Obj(ClickAction)))	botons d'acció; interacció; enllaç a una diapositiva
+Impress(Extra(InsertMedia))	inserir un vídeo; inserir música; so; pel·lícula
+Impress(Extra(Rehearse))	assajar els intervals; cronometrar
+Impress(Master(Video))	crear un vídeo; desar com a vídeo; mp4
+Impress(ExportPng)	desar com a imatge; desar com a jpg
+Impress(Master(Footer))	número de diapositiva; capçalera i peu de pàgina; data i hora
+Ribbon(Part(Slides(Anchors)))	alinear text; ancoratge del text
+Impress(Extra(Obj(Crop)))	escapçar a la forma; relació d'aspecte
+Impress(Extra(AnimationPane))	subfinestra d'animació; animació personalitzada; treure una animació
+Impress(TransitionMenu)	transició de diapositives; efecte entre diapositives
+Impress(Extra(ShowSettings))	configurar la presentació; repetir en bucle; quiosc
+Present	des del principi; iniciar la presentació
+Impress(Mode(3))	visualització d'esquema
+LineSpacingMenu	interlineat; espai entre paràgrafs
 =draw
+Shared(ToDiagram)	convertir en smartart
+Impress(Master(BackgroundMenu))	format del fons; estils de fons; color de fons; imatge de fons
+Impress(Master(Colors))	variants; colors del tema; lletres del tema
+Impress(Extra(Obj(Object(Pane))))	subfinestra de selecció; navegador; amagar un objecte
+Impress(Extra(Obj(Object(Properties))))	format de la forma; efectes de forma; ombra; reflex; resplendor; text alternatiu; alçada i amplada
+Impress(Extra(Obj(Object(Style))))	estils de forma; estils ràpids
+Shared(Recolor)	suprimir el fons; definir un color transparent
+Shared(File(Lighter))	comprimir les imatges; reduir la mida del fitxer
+Impress(Extra(Obj(ClickAction)))	botons d'acció; interacció; enllaç a una diapositiva
+Impress(Extra(InsertMedia))	inserir un vídeo; inserir música; so; pel·lícula
+Ribbon(Part(Slides(Anchors)))	alinear text; ancoratge del text
+Impress(Extra(Obj(Crop)))	escapçar a la forma; relació d'aspecte
+LineSpacingMenu	interlineat; espai entre paràgrafs
+>Insertar/Conector	connectors; línia entre formes; diagrama de flux
+Impress(Drawing(Tool(PageDialog)))	mida de la pàgina; mida del paper; orientació; marges; cartell; a3
+WriterLayout(Redact(Drag))	tapar dades; amagar dades
