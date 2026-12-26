@@ -569,8 +569,11 @@ impl Ods {
             }
         });
         let grand = n.attr("grand-total").unwrap_or("both");
+        // Unless it says its own, which goes with its words.
+        let words = super::super::tables_kept::pivot_words(n);
+        let indent = if words.contains(" indent=\"") { "" } else { " indent=\"0\"" };
         let mut o = format!(
-            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<pivotTableDefinition xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" name=\"{}\" cacheId=\"\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"Values\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" compact=\"0\" {layout_form} outline=\"1\" multipleFieldFilters=\"0\"",
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<pivotTableDefinition xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" name=\"{}\" cacheId=\"\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"Values\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\"{indent} compact=\"0\" {layout_form} outline=\"1\" multipleFieldFilters=\"0\"",
             escaped(n.attr("name").unwrap_or("Pivot"))
         );
         if !yes(n, "show-drill-down-buttons") {
@@ -588,7 +591,7 @@ impl Ods {
         if let Some(t) = n.attr("grand-total-name").or_else(|| n.child("data-pilot-grand-total").and_then(|g| g.attr("display-name"))) {
             let _ = write!(o, " grandTotalCaption=\"{}\"", escaped(t));
         }
-        o += &super::super::tables_kept::pivot_words(n);
+        o += &words;
         let above = |i: &usize| if *i == usize::MAX { layout_compact } else { fields[*i].axis.is_some_and(compact_form) };
         let label_columns = rows.len() - rows.iter().rev().skip(1).filter(|i| above(i)).count();
         // The names of the values can be in the first row.
