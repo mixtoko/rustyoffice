@@ -1435,7 +1435,7 @@ impl DocxWriter<'_> {
             Some(l) if l.seq > 0 => format!("<wps:linkedTxbx id=\"{}\" seq=\"{}\"/>", l.chain, l.seq),
             _ => format!("<wps:txbx{}><w:txbxContent>{b}</w:txbxContent></wps:txbx>", link.map_or(String::new(), |l| format!(" id=\"{}\"", l.chain))),
         };
-        let fit = if c.grows && link.is_none() { format!("<a:spAutoFit/><a:extLst><a:ext uri=\"{}\"/></a:extLst>", ooxml::GROWS) } else { "<a:noAutofit/>".into() };
+        let fit = if c.grows && link.is_none() { format!("<a:spAutoFit/>{}", ooxml::grows_mark()) } else { "<a:noAutofit/>".into() };
         let [top, right, bottom, left] = c.padding.map(emu);
         let g = format!("<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr txBox=\"1\"/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{fill}{line}</wps:spPr>{text}<wps:bodyPr lIns=\"{left}\" tIns=\"{top}\" rIns=\"{right}\" bIns=\"{bottom}\">{fit}</wps:bodyPr></wps:wsp></a:graphicData></a:graphic>");
         let n = self.docpr;

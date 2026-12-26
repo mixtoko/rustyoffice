@@ -804,6 +804,10 @@ pub const FILTER_ANY: &str = "urn:rustyoffice:filter";
 /// it was drawn. Word and LibreOffice only have boxes as high as their text (`spAutoFit`), that shrink to
 /// it, or of a fixed height (`noAutofit`): one or the other is written, as it looks when it is saved.
 pub const GROWS: &str = "urn:rustyoffice:grows";
+/// The body properties, after their fit, that say so. An extension has to have an element inside.
+pub fn grows_mark() -> String {
+    format!("<a:extLst><a:ext uri=\"{GROWS}\"><ro:grows xmlns:ro=\"{GROWS}\"/></a:ext></a:extLst>")
+}
 
 pub fn resolve(dir: &str, target: &str) -> String {
     let d = target.split('#').next().unwrap_or("").replace('\\', "/");

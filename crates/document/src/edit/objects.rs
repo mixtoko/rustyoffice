@@ -822,7 +822,7 @@ impl Editor {
             let v: Vec<String> = t.split('\n').map(|l| format!("<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/>{}</w:pPr>{}</w:p>", if f.kind == ShapeKind::TextBox { "" } else { "<w:jc w:val=\"center\"/>" }, if l.is_empty() { String::new() } else { format!("<w:r><w:rPr><w:color w:val=\"000000\"/></w:rPr><w:t xml:space=\"preserve\">{}</w:t></w:r>", ooxml::tree::escape(l)) })).collect();
             format!("<wps:txbx><w:txbxContent>{}</w:txbxContent></wps:txbx>", v.join(""))
         };
-        let body = format!("<wps:bodyPr rot=\"0\" vert=\"horz\" wrap=\"square\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" bIns=\"45720\" anchor=\"{}\" anchorCtr=\"0\">{}</wps:bodyPr>", if f.kind == ShapeKind::TextBox { "t" } else { "ctr" }, if f.kind == ShapeKind::TextBox { format!("<a:spAutoFit/><a:extLst><a:ext uri=\"{}\"/></a:extLst>", ooxml::GROWS) } else { "<a:noAutofit/>".into() });
+        let body = format!("<wps:bodyPr rot=\"0\" vert=\"horz\" wrap=\"square\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" bIns=\"45720\" anchor=\"{}\" anchorCtr=\"0\">{}</wps:bodyPr>", if f.kind == ShapeKind::TextBox { "t" } else { "ctr" }, if f.kind == ShapeKind::TextBox { format!("<a:spAutoFit/>{}", ooxml::grows_mark()) } else { "<a:noAutofit/>".into() });
         let (fitting, behind) = if f.kind == ShapeKind::TextBox { ("<wp:wrapSquare wrapText=\"bothSides\"/>", 0) } else { ("<wp:wrapNone/>", 0) };
         let name = match f.kind {
             ShapeKind::TextBox => ooxml::word("Cuadro de texto"),

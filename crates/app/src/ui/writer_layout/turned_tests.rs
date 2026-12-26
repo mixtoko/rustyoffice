@@ -167,6 +167,8 @@ fn a_drawn_box_is_saved_as_high_as_it_is_seen() {
     let fit = |x: &str| (x.contains("<a:noAutofit"), x.contains("<a:spAutoFit"));
     let x = xml(&mut b);
     assert!(fit(&x) == (true, false), "{x}");
+    // The mark is not an empty extension, that Word does not take as valid.
+    assert!(x.contains(&format!("<a:ext uri=\"{0}\"><ro:grows xmlns:ro=\"{0}\"/></a:ext>", ooxml::GROWS)), "{x}");
     let grows = |b: &mut Bench| {
         let v = vw(b);
         let e = v.editor().unwrap();
