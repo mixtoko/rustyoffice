@@ -191,7 +191,6 @@ const OUTLINE_COLORS: [(&str, Option<u32>); 9] = [
     ("Amarillo", Some(0xFFC000)),
 ];
 
-/// Image already drawn.
 /// How much bigger a page is on a screen where it fits. A size rounded to whole pixels, as
 /// 16:9 on 1366×768, leaves no edge of the background.
 pub(super) fn scale_to_fit((pw, ph): (f32, f32), w: usize, h: usize) -> f32 {
@@ -199,6 +198,7 @@ pub(super) fn scale_to_fit((pw, ph): (f32, f32), w: usize, h: usize) -> f32 {
     let k = kw.min(kh);
     if w as f32 - pw * k < 1. && h as f32 - ph * k < 1. { kw.max(kh) } else { k }
 }
+/// Image already drawn.
 pub(super) struct Map {
     pub w: usize,
     pub h: usize,
