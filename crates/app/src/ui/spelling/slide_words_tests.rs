@@ -158,3 +158,36 @@ fn synonyms_in_a_slide_and_its_notes() {
     assert_eq!(second(&mut b), ["orbe", "planeta"]);
     assert_eq!(b.app.slides().unwrap().notes_of(0), "el planeta");
 }
+
+/// The language and what is done to the letters go in the same place of the file: one does not take the other out.
+#[test]
+fn with_the_other_formats_of_the_letters() {
+    use crate::ui::letters::Change;
+    let mut b = bench("hola house ");
+    let at = |i| BodyPos { p: 0, i };
+    choose(&mut b, at(5), at(10));
+    let n = document::lang::number;
+    b.app.change_letters(&[Change::Outline(true), Change::Language(n(ENGLISH)), Change::Shadow(true), Change::Opacity(40, None)]);
+    let look = |b: &mut Bench| {
+        let l = b.app.letters_now().unwrap();
+        (l.lang, l.fx.map(|x| (x.outline, x.shadow, x.opacity)))
+    };
+    assert_eq!(look(&mut b), (Some(n(ENGLISH)), Some((true, true, 40))));
+    assert_eq!(wrong(&mut b), []);
+    let x = xml(&mut b, "ppt/slides/slide1.xml");
+    assert_eq!(x.matches("lang=\"en-US\"").count(), 1, "{x}");
+    b.app.change_letters(&[Change::Outline(false), Change::Opacity(100, None)]);
+    assert_eq!(look(&mut b), (Some(n(ENGLISH)), Some((false, true, 100))));
+    speak(&mut b, "zxx");
+    assert_eq!(look(&mut b), (Some(document::lang::NO_PROOFING), Some((false, true, 100))));
+}
+
+/// Where a stretch ends the next one starts, and past the last one it is the language of all.
+#[test]
+fn each_letter_in_its_stretch() {
+    let s = crate::sheet_view::spelling::SheetMisspellings::default();
+    let n = document::lang::number;
+    let v = [(3, n("en-US")), (3, n("fr-FR")), (7, n("de-DE"))];
+    let codes: Vec<String> = [0, 2, 3, 6, 7].iter().map(|i| s.code_at(*i, &v)).collect();
+    assert_eq!(codes, ["en-US", "en-US", "de-DE", "de-DE", &*s.code()]);
+}

@@ -173,7 +173,7 @@ impl SheetView {
             for c in *c0..=*c1 {
                 let w = h.width.size(c) * zw;
                 if w > 0. {
-                    put([x + (h.width.pos(c) - h.width.pos(*c0)) * zw, top, w, hh], letters(c), f);
+                    put([x + (h.width.pos(c) - h.width.pos(*c0)) * zw, top, w, hh], spreadsheet::r1c1::column(c), f);
                 }
             }
         }

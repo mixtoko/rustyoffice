@@ -21,10 +21,15 @@ fn apply(l: &mut Letters, f: &TextFormat) {
         TextFormat::Font(f) => l.font = f.clone(),
         TextFormat::Color(c) => l.color = *c,
         TextFormat::Language(s) => l.lang = l.lang.map(|_| document::lang::number(s)),
+        TextFormat::Overline(o) => l.overline = Some(*o),
+        TextFormat::Outline(b, _) => l.fx.iter_mut().for_each(|x| x.outline = *b),
+        TextFormat::Shadow(b) => l.fx.iter_mut().for_each(|x| x.shadow = *b),
+        TextFormat::Opacity(v, _) => l.fx.iter_mut().for_each(|x| x.opacity = *v),
         TextFormat::Link(_) | TextFormat::Clear => {}
     }
 }
-pub(in crate::ui) fn for_slides(c: &Change) -> Option<TextFormat> {
+/// `color` is that of the letters now, for those that do not say it.
+pub(in crate::ui) fn for_slides(c: &Change, color: u32) -> Option<TextFormat> {
     Some(match c.clone() {
         Change::Font(f) => TextFormat::Font(f),
         Change::Size(s) => TextFormat::Size(s),
@@ -43,8 +48,12 @@ pub(in crate::ui) fn for_slides(c: &Change) -> Option<TextFormat> {
         Change::Caps(n) => TextFormat::Caps(n),
         Change::Spacing(p) => TextFormat::Spacing(p),
         Change::Language(n) => TextFormat::Language(super::super::letters::language_tag(n)),
+        Change::Outline(b) => TextFormat::Outline(b, color),
+        Change::Shadow(b) => TextFormat::Shadow(b),
+        Change::Overline(l) => TextFormat::Overline(l),
+        Change::Opacity(v, c) => TextFormat::Opacity(v, c.unwrap_or(color)),
         // They do not exist here, and are not offered.
-        Change::Raise(_) | Change::Hidden(_) | Change::Stretch(_) | Change::Outline(_) | Change::Shadow(_) | Change::Relief(_) | Change::Emphasis(_) | Change::Features(..) | Change::Opacity(..) | Change::Turn(..) | Change::Overline(_) => return None,
+        Change::Raise(_) | Change::Hidden(_) | Change::Stretch(_) | Change::Relief(_) | Change::Emphasis(_) | Change::Features(..) | Change::Turn(..) => return None,
     })
 }
 
@@ -57,7 +66,7 @@ pub(in crate::ui) fn letters_of(g: presentation::GlyphInfo, pending: &[TextForma
         italic: g.italic,
         underline: g.line,
         underline_color: g.line_color,
-        overline: None,
+        overline: Some(g.overline),
         strike: if g.double_strike { 2 } else { g.strike as u8 },
         color: Some(g.color),
         fill: g.fill,
@@ -66,7 +75,8 @@ pub(in crate::ui) fn letters_of(g: presentation::GlyphInfo, pending: &[TextForma
         spacing: g.spacing,
         raise: None,
         hidden: None,
-        fx: None,
+        fx: Some(document::LetterFx { outline: g.outline, shadow: g.shadow, opacity: g.opacity, ..Default::default() }),
+        few_fx: true,
         features: None,
     lang: None,
     };
@@ -94,7 +104,12 @@ impl brush::Paint for Painter {
 
 impl App {
     pub(in crate::ui) fn change_slide_letters(&mut self, v: &[Change]) {
-        self.text_formats(v.iter().filter_map(for_slides).collect());
+        let color = self.letters_now().and_then(|l| l.color).unwrap_or(0);
+        self.text_formats(v.iter().filter_map(|c| for_slides(c, color)).collect());
+        let odf = self.tabs.get(self.current).and_then(|p| p.path.extension()).is_some_and(|e| ["odp", "otp", "odg", "otg"].iter().any(|x| e.eq_ignore_ascii_case(x)));
+        if !odf && !self.is_current_drawing() && v.iter().any(|c| matches!(c, Change::Overline(Some(_)))) {
+            self.notify("PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en LibreOffice.");
+        }
     }
     pub(in crate::ui) fn slide_brush(&mut self) -> Option<std::rc::Rc<dyn brush::Paint>> {
         self.copy_look().map(|l| std::rc::Rc::new(Painter(l)) as _)
@@ -192,6 +207,30 @@ mod tests {
         assert_eq!(now(&mut b).position, 1);
         b.app.make(Action::Letters(OpL::Position(1)));
         assert_eq!(now(&mut b).position, 0);
+    }
+    /// Only their outline, a shadow, a line over them and what is seen through them: painted, saved
+    /// and as they were when it is taken away.
+    #[test]
+    fn effects_of_the_letters() {
+        let (mut b, id) = bench("Agua");
+        let before = now(&mut b);
+        let fx = document::LetterFx { outline: true, shadow: true, opacity: 40, ..Default::default() };
+        let want = Letters { fx: Some(fx), overline: Some(Some((Underline::Double, Some(0x00AA00)))), color: Some(0x112233), ..before.clone() };
+        b.app.change_letters(&before.changes(&want));
+        assert_eq!(now(&mut b), want);
+        let v = b.app.slides().unwrap();
+        let page = v.editor.as_mut().unwrap().page(0, &mut Fonts::default()).unwrap();
+        let look = page.commands.iter().find_map(|c| if let Command::Text { shape, color, .. } = c { Some((shape.look, *color)) } else { None }).unwrap();
+        assert!(look.0.outline && look.0.shadow && look.0.opacity == 40 && look.1 == 0x112233, "{look:?}");
+        assert_eq!(page.commands.iter().filter(|c| matches!(c, Command::Overlay { color: 0x00AA00, .. })).count(), 2);
+        // One at a time, without touching the others, and also what is typed next.
+        let less = Letters { fx: Some(document::LetterFx { outline: false, ..fx }), ..want.clone() };
+        b.app.change_letters(&want.changes(&less));
+        assert_eq!(now(&mut b), less);
+        b.app.slides().unwrap().write_to(id, None, BodyPos { p: 0, i: 4 });
+        b.app.change_letters(&less.changes(&before));
+        b.write("x");
+        assert_eq!((now(&mut b).fx, now(&mut b).overline), (before.fx, before.overline));
     }
     #[test]
     fn case_of_shapes_and_words() {

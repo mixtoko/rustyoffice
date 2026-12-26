@@ -65,9 +65,10 @@ fn fingerprint_in(s: &str, langs: &[(usize, u16)]) -> u64 {
 }
 
 impl SheetMisspellings {
-    /// The language of the letter `i` of a text, unless one was chosen for all.
+    /// The language of the letter `i` of a text, unless one was chosen for all. `langs` says where each
+    /// one ends, in order.
     fn own_language(&self, i: usize, langs: &[(usize, u16)]) -> Option<u16> {
-        langs.iter().find(|l| i < l.0).map(|l| l.1).filter(|_| self.lang.is_none())
+        langs.get(langs.partition_point(|l| l.0 <= i)).map(|l| l.1).filter(|_| self.lang.is_none())
     }
     /// The dictionary for the letter `i` of a text with several languages.
     pub fn code_at(&self, i: usize, langs: &[(usize, u16)]) -> String {

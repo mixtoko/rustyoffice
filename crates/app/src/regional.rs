@@ -19,6 +19,7 @@ pub fn apply() {
     in_europe();
     let a = crate::settings::current();
     regional::set_global(decide(&a));
+    formulas(&a);
     let chosen = std::env::var("RUSTYOFFICE_LOCALE").is_ok_and(|v| Regional::from_code(&v).is_some()) || saved(&a).is_some();
     ooxml::paper::set_machine(if chosen || cfg!(test) { None } else { paper_locale() }.as_deref());
     if let Some(v) = a.lines(LISTS) {
@@ -28,6 +29,16 @@ pub fn apply() {
     ooxml::set_text_language(&lang);
     ::spellcheck::hyphen::set_default_language(&lang);
     ooxml::set_words(crate::lang::tr);
+}
+
+/// How formulas are written on the screen; files are the same.
+pub fn formulas(a: &crate::settings::Settings) {
+    use crate::settings::{ENGLISH, REFERENCES};
+    // The tests share the process.
+    if !cfg!(test) {
+        ::spreadsheet::catalog::set_english_names(a.value(ENGLISH) == Some("si"));
+        ::spreadsheet::r1c1::set(a.value(REFERENCES) == Some("r1c1"));
+    }
 }
 
 pub fn decide(a: &crate::settings::Settings) -> Regional {
