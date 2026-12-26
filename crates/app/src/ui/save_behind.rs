@@ -101,6 +101,7 @@ impl App {
         }
         let (at, mut wanted, props) = (Moment::of(p), p.modify.for_save(None), p.props.as_ref().map(|x| x.0.clone()));
         let (to, seal) = (path.clone(), key.clone());
+        let behind = p.editor.as_ref().map(|e| e.cameras_behind());
         let keep = super::file::Keep::now(!(key.is_some() && p.password.is_none()), alone);
         let write = move || -> Result<Written, String> {
             let (ooxml, without) = work()?;
@@ -110,6 +111,9 @@ impl App {
             let (b, mut lost) = super::tools::properties::for_saving(&to, &to, props.as_ref(), ooxml)?;
             if without {
                 lost.push(::spreadsheet::changes::LEFT_OUT.into());
+            }
+            if behind.is_some_and(|b| b()) {
+                lost.push(::spreadsheet::cameras::BEHIND.into());
             }
             let b = super::modify::write(b, &mut wanted, &mut lost)?;
             let b = super::signing::strip(b)?;
