@@ -14,6 +14,7 @@ mod reading;
 mod screen;
 mod ruler;
 pub mod spelling;
+mod find_across;
 mod find_format;
 mod forms;
 pub mod habits;
@@ -294,14 +295,17 @@ impl WordView {
                 marks::paint(g, ((ay - y) / k, (ay + ah - y) / k), &mut overlays);
             }
             self.paint_aloud(g, &mut overlays);
-            let mut mark = |t: &PageText, a: usize, b: usize, color, alpha| {
+            let mut mark = |t: &PageText, (a, b): (usize, usize), least: f32, color, alpha| {
                 let (xa, xb) = (edit::x_of(t, a), edit::x_of(t, b));
-                overlays.push(layout::turned_box(t.part(xa, xb), t.angle, color, alpha));
+                overlays.push(layout::turned_box(t.part(xa, xb.max(xa + least)), t.angle, color, alpha));
             };
             let n = self.matches.partition_point(|h| h.0 < i);
             for (j, (_, v)) in self.matches[n..].iter().enumerate().take_while(|(_, h)| h.0 == i) {
+                let color = if n + j == self.which { 0xFF8C00 } else { 0xFFE000 };
+                // The end of a paragraph or an empty one: there is nothing, but it is seen.
+                let least = if v.iter().all(|x| x.1 == x.2) { 4. } else { 0. };
                 for (q, a, b) in v {
-                    mark(&g.texts[*q], *a, *b, if n + j == self.which { 0xFF8C00 } else { 0xFFE000 }, 0.45);
+                    mark(&g.texts[*q], (*a, *b), least, color, 0.45);
                 }
             }
             for (a, b) in self.ordered_sel().filter(|_| cells.is_none()).into_iter().chain(self.more().iter().copied()) {
@@ -313,7 +317,7 @@ impl WordView {
                         let t2 = &g.texts[q];
                         let begin = if a.page_idx == i && q == a.txt { a.byte } else { 0 };
                         let end = if b.page_idx == i && q == b.txt { b.byte } else { usize::MAX };
-                        mark(t2, begin, end, t.accent, 0.3);
+                        mark(t2, (begin, end), 0., t.accent, 0.3);
                     }
                 }
             }
@@ -601,7 +605,10 @@ impl WordView {
     fn find_matches(&mut self, what: &str) {
         self.matches.clear();
         self.which = 0;
-        let Ok(master) = search::Pattern::new(what, self.search) else { return };
+        let Ok(master) = search::Pattern::lines(what, self.search) else { return };
+        if (master.across() || master.blank()) && self.find_across(&master) {
+            return;
+        }
         // Where the text has the format being looked for.
         let ok = match &self.editing {
             _ if self.format.empty() => None,
@@ -623,7 +630,12 @@ impl WordView {
                 s.push_str(&t.shape.text);
                 // The letters of a drop cap are of the first word of the text beside them.
                 if t.following != After::Nothing && !p.texts.get(q + 1).is_some_and(|n| spelling::is_drop_cap(t, n)) {
-                    s.push('\n');
+                    s.push(match t.following {
+                        // After the mark of a list there is none in its text.
+                        After::Tab if t.source.p != 0 => '\t',
+                        After::Paragraph => search::PARAGRAPH,
+                        _ => '\n',
+                    });
                 }
             }
             let first = self.matches.len();
@@ -631,7 +643,12 @@ impl WordView {
             for (a, b) in master.find_matches_up_to(&s, remaining) {
                 let (k0, k1) = (begins.partition_point(|x| *x <= a).saturating_sub(1), begins.partition_point(|x| *x < b));
                 let part = |q: usize| (q, a.saturating_sub(begins[q]), (b - begins[q]).min(p.texts[q].shape.text.len()));
-                let r: Vec<(usize, usize, usize)> = (k0..k1).map(part).filter(|x| x.1 < x.2).collect();
+                let mut r: Vec<(usize, usize, usize)> = (k0..k1).map(part).filter(|x| x.1 < x.2).collect();
+                if r.is_empty() && !p.texts.is_empty() {
+                    // A tab or a line break alone is seen where the text before it ends.
+                    let n = p.texts[k0].shape.text.len();
+                    r.push((k0, n, n));
+                }
                 if [ok.as_ref(), self.within()].into_iter().flatten().any(|ok| !Self::in_ranges(p, &r, ok)) {
                     continue;
                 }

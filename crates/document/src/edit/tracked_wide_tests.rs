@@ -489,6 +489,13 @@ pub(super) fn edits() -> Vec<Edit> {
     add("replace all", Caret, |e, s| find(e, s, "ab", "xyz", false, false));
     add("replace all with nothing", Caret, |e, s| find(e, s, "ab", "", false, false));
     add("replace letters", Caret, |e, s| find(e, s, "[a-d]", "<$0>", true, false));
+    add("join the lines", Caret, |e, s| find(e, s, "\\n", " ", true, false));
+    add("join what ends in a letter", Caret, |e, s| find(e, s, "([a-z])\\n([a-z])", "$1$2", true, false));
+    add("remove the empty lines", Caret, |e, s| find(e, s, "^\\s*$", "", true, false));
+    add("two ends are one", Caret, |e, s| find(e, s, "\\n\\n+", "\\n", true, false));
+    add("one line of each letter", Caret, |e, s| find(e, s, "([a-c])", "$1\\n", true, false));
+    add("lines the other way round", Caret, |e, s| find(e, s, "(\\w*)\\n(\\w*)", "$2\\n$1", true, false));
+    add("spaces are lines", Caret, |e, s| find(e, s, " ", "^p^px", false, false));
     add("replace one", Caret, |e, s| find(e, s, "[a-z]+", "x", true, true));
     add("replace with format", Caret, |e, s| {
         e.new_format = search::Format { italic: Some(true), ..Default::default() };

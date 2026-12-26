@@ -100,6 +100,7 @@ pub use field_code::FieldCode;
 mod frames;
 mod float_table;
 mod find_format;
+mod find_lines;
 mod cell_block;
 mod tracked_blocks;
 mod tracked_drawings;
@@ -3567,7 +3568,11 @@ impl Editor {
     /// Replaces each occurrence of a text. With `only`, the one that starts there.
     pub fn replace(&mut self, de: &str, a: &str, only: Option<TextPos>, sel: Selection) -> R<(usize, Selection)> {
         let mut n = 0;
-        let pattern = search::Pattern::new(de, self.search).map_err(|_| "la expresión regular no es válida")?;
+        let pattern = search::Pattern::lines(de, self.search).map_err(|_| "la expresión regular no es válida")?;
+        let a = &*search::replacement(a, self.search.regex);
+        if pattern.across() || pattern.blank() || a.contains(search::PARAGRAPH) {
+            return self.replace_across(&pattern, a, only, sel);
+        }
         let look = self.new_look()?;
         let s = self.step(sel, false, |e| {
             let mut end = sel;
