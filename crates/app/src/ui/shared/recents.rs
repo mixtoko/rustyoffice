@@ -165,7 +165,7 @@ impl App {
     }
     pub(super) fn recent_wheel(&mut self, dy: f64) {
         if let Some(p) = &mut self.shared.recent {
-            p.from = (p.from as i64 + dy.signum() as i64 * 2).clamp(0, p.rows.len().saturating_sub(p.shown) as i64) as usize;
+            p.from = (p.from as i64 + self.wheel.rows(("recent", 0), dy, 2)).clamp(0, p.rows.len().saturating_sub(p.shown) as i64) as usize;
         }
     }
     pub(super) fn paint_recent(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {

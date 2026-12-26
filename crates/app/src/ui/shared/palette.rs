@@ -213,7 +213,10 @@ impl App {
     pub(super) fn palette_wheel(&mut self, dy: f64) -> bool {
         self.forget_palette();
         let Some(p) = &self.shared.palette else { return false };
-        p.step(dy.signum() as i64 * 3);
+        let n = self.wheel.rows(("palette", 0), dy, 3);
+        if n != 0 {
+            p.step(n);
+        }
         true
     }
     /// What was chosen in the palette, once its dialog is gone.

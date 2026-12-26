@@ -265,6 +265,16 @@ fn field(id: u8) -> Control {
 }
 
 impl Content for ObjectFormat {
+    fn limits(&self, id: u8) -> Option<(f64, f64)> {
+        Some(match id {
+            X..WIDTH | LEG | CROP..WHOLE => (f64::MIN, f64::MAX),
+            COLUMNS => (1., 16.),
+            SEE | BLUR | TRANSPARENCY => (0., 100.),
+            GLOW_SEE => (0., 99.),
+            PERCENT..ORIGINAL => (1., 10_000.),
+            _ => return None,
+        })
+    }
     fn title(&self) -> String {
         "Formato de objeto".into()
     }

@@ -158,14 +158,15 @@ impl App {
     }
     /// Mouse wheel over a common dialog.
     pub(super) fn common_wheel(&mut self, dy: f64) -> bool {
+        let dy = self.wheel.pixels(dy);
         match &mut self.common.dialog {
             Some(Dialog::Templates(g)) => {
-                g.shift(dy as f32);
+                g.shift(dy);
                 true
             }
             Some(Dialog::Preferences(p)) => {
                 // Painting keeps it within what there is.
-                p.scroll += dy.signum() as f32 * 60.;
+                p.scroll += dy;
                 true
             }
             Some(_) => true,

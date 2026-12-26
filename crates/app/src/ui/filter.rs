@@ -59,9 +59,11 @@ impl Panel {
             self.now = Some(*kind);
         }
     }
-    pub fn scroll(&mut self, d: f64) {
-        let max = self.lines().len().saturating_sub(ROWS + 1) as i64;
-        self.from = (self.from as i64 + d.signum() as i64 * 3).clamp(0, max) as usize;
+    pub fn scroll(&mut self, rows: i64) {
+        // The line that stays, or the one more that the quick filters have.
+        let max = self.lines().len().saturating_sub(ROWS + 1);
+        // Closing a year can leave fewer lines than those already passed.
+        self.from = (self.from.min(max) as i64 + rows).clamp(0, max as i64) as usize;
     }
 }
 
@@ -228,8 +230,8 @@ impl App {
         match k {
             Key::Esc => self.filter = None,
             Key::Enter => self.accept_filter(),
-            Key::Down => p.scroll(1.),
-            Key::Up => p.scroll(-1.),
+            Key::Down => p.scroll(3),
+            Key::Up => p.scroll(-3),
             Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
             _ => {
                 p.field.key(k, m, text);

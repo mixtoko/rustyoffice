@@ -77,3 +77,40 @@ fn quick_filters() {
     assert_eq!(seen(&b).len(), 8);
     assert_eq!(sheet(&b).rows_shown(), None);
 }
+
+/// The wheel gets to the last line, and no further, in the tree and in the quick filters.
+#[test]
+fn the_wheel_gets_to_the_end() {
+    let mut b = dated();
+    b.app.edit(|e, v| e.write(&mut v.workbook, 0, (0..40).map(|k| (6 + k, 0, format!("{}-02-03", 1980 + k))).collect()));
+    b.action(Action::FilterMenu(0));
+    let last_seen = |b: &Bench, n: usize| {
+        let v = b.app.filter.as_ref().unwrap().lines();
+        let on = |k: usize| b.app.areas.iter().any(|a| a.1 == v[k].action);
+        // The one that is `n` from the end, and those that are seen of the last ones.
+        (on(v.len() - 1), on(v.len() - n), on(v.len() - n - 1))
+    };
+    let wheel = |b: &mut Bench, dy: f64| {
+        let a = b.app.areas.iter().find(|a| matches!(a.1, Action::TextField(FieldId::Filter))).unwrap().0;
+        b.app.move_to(a[0] + 20., a[1] + 100.);
+        for _ in 0..60 {
+            b.app.wheel(0., dy, Mods::default());
+        }
+        b.paint();
+    };
+    let year = DateGroup::of([1990, 0, 0, 0, 0, 0], 1);
+    b.app.filter.as_mut().unwrap().folded.insert(year);
+    assert!(!last_seen(&b, 10).0);
+    wheel(&mut b, 100.);
+    assert_eq!(last_seen(&b, 10), (true, true, false));
+    // With fewer lines than those passed, it still answers at once.
+    let from = b.app.filter.as_ref().unwrap().from;
+    b.app.filter.as_mut().unwrap().from = from + 50;
+    b.app.filter.as_mut().unwrap().scroll(-1);
+    assert_eq!(b.app.filter.as_ref().unwrap().from, from - 1);
+    b.action(Action::FilterDates(DateOp::Quick(true)));
+    wheel(&mut b, 100.);
+    assert_eq!(last_seen(&b, 11), (true, true, false));
+    wheel(&mut b, -100.);
+    assert_eq!(b.app.filter.as_ref().unwrap().from, 0);
+}

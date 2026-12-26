@@ -44,12 +44,12 @@ const PREVIEW_ROWS: usize = 12;
 const SEPARATORS: [(u8, &str); 4] = [(b',', "Coma"), (b';', "Punto y coma"), (b'\t', "Tabulador"), (b' ', "Espacio")];
 
 impl PanelCsv {
-    pub fn scroll(&mut self, d: f64) {
-        let (n, d) = match self.o.cuts {
-            Some(_) => (self.lines.iter().map(|l| l.chars().count()).max().unwrap_or(0), d.signum() * 8.),
-            None => (self.view.iter().map(Vec::len).max().unwrap_or(0), d.signum()),
+    pub fn scroll(&mut self, w: &mut wheel::Wheel, d: f64) {
+        let (n, per) = match self.o.cuts {
+            Some(_) => (self.lines.iter().map(|l| l.chars().count()).max().unwrap_or(0), 8),
+            None => (self.view.iter().map(Vec::len).max().unwrap_or(0), 1),
         };
-        self.from_col = (self.from_col as i64 + d as i64).clamp(0, n.saturating_sub(1) as i64) as usize;
+        self.from_col = (self.from_col as i64 + w.rows(("csv", per as usize), d, per)).clamp(0, n.saturating_sub(1) as i64) as usize;
     }
     fn redo(&mut self, decode: bool) {
         if decode {

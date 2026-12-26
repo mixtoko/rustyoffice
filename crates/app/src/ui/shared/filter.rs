@@ -58,6 +58,9 @@ impl Effects {
     }
 }
 impl Content for Effects {
+    fn limits(&self, _: u8) -> Option<(f64, f64)> {
+        Some((0., 100.))
+    }
     fn title(&self) -> String {
         "Efectos de la imagen".into()
     }

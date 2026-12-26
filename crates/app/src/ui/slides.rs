@@ -683,7 +683,10 @@ impl App {
         // The wheel does not exit.
         let end = self.show.as_ref().is_some_and(|p| p.at_end());
         if dy < 0. || !end {
-            self.move_show(dy.signum() as i32);
+            let n = self.wheel.turn(("show", 0), dy);
+            if n != 0 {
+                self.move_show(n);
+            }
         }
     }
     /// The pointer should be hidden over the show.
