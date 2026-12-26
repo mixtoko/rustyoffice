@@ -58,8 +58,8 @@ impl App {
         let Some(v) = self.slides() else { return };
         let (target, address) = Target::new(v, target.as_ref(), false);
         let target = target.beside(self.tabs.get(self.current));
-        let focus = if new { 1 } else { ADDRESS };
-        self.open_dialog(Box::new(LinkDialog { shape: Some(shape), from, until, new, target }), vec![(1, text), (ADDRESS, address), (TIP, tip)], focus);
+        // Where it leads is what has to be said: without a text, the address is read.
+        self.open_dialog(Box::new(LinkDialog { shape: Some(shape), from, until, new, target }), vec![(1, text), (ADDRESS, address), (TIP, tip)], ADDRESS);
     }
     /// With no text being written: what a click on the chosen object does or, with nothing chosen,
     /// a link in a box of its own.
@@ -77,7 +77,7 @@ impl App {
         let (target, address) = Target::new(v, None, false);
         let target = target.beside(self.tabs.get(self.current));
         let at = BodyPos::default();
-        self.open_dialog(Box::new(LinkDialog { shape: None, from: at, until: at, new: true, target }), vec![(1, String::new()), (ADDRESS, address), (TIP, String::new())], 1);
+        self.open_dialog(Box::new(LinkDialog { shape: None, from: at, until: at, new: true, target }), vec![(1, String::new()), (ADDRESS, address), (TIP, String::new())], ADDRESS);
     }
     pub(in crate::ui) fn go_to_slide_link(&mut self) -> Option<WindowCommand> {
         let (d, _, _) = self.slide_link()?;
@@ -164,7 +164,14 @@ impl Content for LinkDialog {
         let (shape, from, until) = (self.shape, self.from, self.until);
         let tip = d.text(TIP).to_string();
         if self.new {
-            let Some(target) = target else { return Ok(()) };
+            let Some(target) = target else {
+                // What was written is not lost without a word.
+                if d.text(1).trim().is_empty() {
+                    return Ok(());
+                }
+                d.focus = ADDRESS;
+                return Err(crate::lang::tr("Falta la dirección del enlace").to_string());
+            };
             let t: String = d.text(1).chars().filter(|c| !c.is_control()).take(2000).collect();
             let t = if t.trim().is_empty() {
                 match &target {
@@ -240,6 +247,8 @@ mod tests {
             b.app.key(Key::Char('k'), Mods { ctrl: true, alt: true, ..Default::default() }, Some("k"));
             b.paint();
             let d = b.app.dialog.as_mut().expect("asks");
+            // What is typed at once is where it leads, as in the texts.
+            assert_eq!(d.focus, ADDRESS);
             d.set(1, "La web");
             d.set(ADDRESS, "ejemplo.org");
             b.app.dialog_action(Act::Accept);
@@ -276,11 +285,16 @@ mod tests {
         b.app.key(Key::Char('k'), ctrl, Some("k"));
         b.paint();
         assert!(b.app.dialog.is_some());
-        write(&mut b, "La web");
-        // Over the kind of target.
-        b.app.key(Key::Tab, Mods::default(), None);
-        b.app.key(Key::Tab, Mods::default(), None);
+        // The text first, over the kind of target.
+        let back = Mods { shift: true, ..Default::default() };
+        b.app.key(Key::Tab, back, None);
+        b.app.key(Key::Tab, back, None);
         b.paint();
+        write(&mut b, "La web");
+        // Without an address it says so, and it goes on there.
+        b.app.key(Key::Enter, Mods::default(), None);
+        b.paint();
+        assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.is_some()));
         write(&mut b, "ejemplo.org");
         b.app.key(Key::Enter, Mods::default(), None);
         assert!(b.app.dialog.is_none());
