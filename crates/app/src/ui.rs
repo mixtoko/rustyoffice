@@ -1006,7 +1006,7 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
                 sender(Event::Slides(id, p));
             }
             let (mut q, conv) = crate::formats::package_to_show(path, (id, closed))?;
-            let first_line = |p: Vec<Page>| presentation::Presentation { scale: Default::default(), margins: Default::default(), sections: vec![], hidden_items: vec![false; p.len()], notes: vec![Default::default(); p.len()], notes_page: Default::default(), comments: vec![], transitions: vec![Default::default(); p.len()], advances: vec![], pages: p, warnings: vec![] };
+            let first_line = |p: Vec<Page>| presentation::Presentation { scale: Default::default(), margins: Default::default(), sections: vec![], hidden_items: vec![false; p.len()], notes: vec![Default::default(); p.len()], notes_page: Default::default(), comments: vec![], transitions: vec![Default::default(); p.len()], advances: vec![], unfilled: vec![], pages: p, warnings: vec![] };
             let mut p = presentation::read(&mut q, &mut f, &mut |p| sender(Event::Slides(id, first_line(p)))).map_err(e)?;
             if p.pages.is_empty() {
                 return Err("La presentación no tiene diapositivas.".into());
@@ -1565,6 +1565,7 @@ impl App {
         let (area, other) = (self.content, self.other_pane());
         // A drawing failure only affects its own tab.
         self.tell_locked();
+        self.say_prompts();
         self.straighten();
         let elsewhere = self.focus.is_some() || self.covered();
         let chosen = self.object_selected();

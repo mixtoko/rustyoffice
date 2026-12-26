@@ -51,6 +51,11 @@ pub(in crate::ui) enum AtHand {
     /// The colour behind the letters, as a marker leaves it: the list, and one of `MARKS`.
     Marks,
     Mark(u8),
+    /// Draws by hand: with the pencil, or with the marker.
+    Pen(u8),
+    /// The colour of the one in the hand: the list, and one.
+    PenColors,
+    PenColor(u8),
     /// The borders of the cells: the list, and one of `LINES`.
     Lines,
     Line(u8),
@@ -95,7 +100,7 @@ pub(in crate::ui) const fn at_hand(a: AtHand) -> Action {
 }
 /// It opens a list under it.
 pub(in crate::ui) fn drops(a: AtHand) -> bool {
-    matches!(a, AtHand::Looks(_) | AtHand::Ways | AtHand::Lengths | AtHand::Stays | AtHand::Choices | AtHand::Starts | AtHand::EffectLengths | AtHand::Delays | AtHand::Anchors | AtHand::Columns | AtHand::Marks | AtHand::Lines)
+    matches!(a, AtHand::Looks(_) | AtHand::Ways | AtHand::Lengths | AtHand::Stays | AtHand::Choices | AtHand::Starts | AtHand::EffectLengths | AtHand::Delays | AtHand::Anchors | AtHand::Columns | AtHand::Marks | AtHand::PenColors | AtHand::Lines)
 }
 /// It says whether it is on with a box.
 pub(in crate::ui) fn ticks(a: AtHand) -> bool {
@@ -353,6 +358,9 @@ impl App {
                 self.open_menu(x, y, v);
             }
             AtHand::Mark(k) => self.text_formats(vec![TextFormat::Highlight(MARKS.get(k as usize).map(|m| m.1))]),
+            AtHand::Pen(k) => self.hold_pen(k == 1),
+            AtHand::PenColors => self.pen_colors((x, y)),
+            AtHand::PenColor(k) => self.pen_color(k),
             AtHand::Lines => {
                 let mut v: Vec<_> = LINES.iter().enumerate().map(|(k, l)| op(l.0, "", at_hand(AtHand::Line(k as u8)))).collect();
                 v.extend([rule(), op("Más bordes…", "", super::objects::obj(OpO::TableDialog(1)))]);
@@ -461,6 +469,7 @@ impl App {
                 let s = self.slides().and_then(|v| Some(v.editor.as_mut()?.show_ticks())).unwrap_or([true, true, false]);
                 (Some(s[(k as usize - 1).min(2)]), true)
             }
+            AtHand::Pen(k) => (Some(self.slides().is_some_and(|v| v.extra.pens.marker == Some(k == 1))), true),
             AtHand::Anchors | AtHand::Columns => (None, self.frame_at_hand().is_some()),
             AtHand::Anchor(k) => (self.frame_at_hand().map(|f| f.anchor == k), true),
             _ => (None, true),

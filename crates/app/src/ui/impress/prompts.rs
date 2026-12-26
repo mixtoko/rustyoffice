@@ -57,6 +57,22 @@ pub(super) fn stretches<'a>(cmds: &'a [Command], a: usize, moved: &[(usize, usiz
     v
 }
 
+impl App {
+    /// A slide just read with an empty placeholder: the editor says what goes there, without waiting for a click.
+    pub(in crate::ui) fn say_prompts(&mut self) {
+        let Some(p) = self.tabs.get(self.current).filter(|p| !p.is_loading) else { return };
+        let View::Slides(v) = &p.view else { return };
+        if v.editor.is_none() && v.read_only.is_none() && v.unfilled.contains(&v.current) {
+            // If it cannot be edited there is nothing to say, and trying it does not repeat.
+            if self.load_slides().is_err() {
+                if let Some(v) = self.slides() {
+                    v.unfilled.clear();
+                }
+            }
+        }
+    }
+}
+
 impl SlidesView {
     /// The prompts of the empty placeholders, but for the one that is written in.
     pub(super) fn prompts(&self, page: &Page, moves: bool) -> Prompts {
@@ -144,5 +160,29 @@ mod tests {
         b.app.with_slides(|v, _| v.editor.as_mut().unwrap().insert_geometry(0, "x", "rect", title).map(|_| ()));
         b.app.slides().unwrap().sel.clear();
         assert!(!dark(&mut b));
+    }
+    /// A file with empty placeholders says what goes in them as it is opened, without being changed.
+    #[test]
+    fn they_are_there_without_a_click() {
+        let tmp = testdir::TempDir::new("prompts");
+        let mut b = Bench::new();
+        for (name, empty) in [("empty.pptx", true), ("full.pptx", false)] {
+            let mut e = ::presentation::edit::Editor::blank();
+            if !empty {
+                let ids: Vec<u32> = e.draw(0, &mut b.app.fonts).unwrap().1.iter().map(|f| f.id).collect();
+                e.take_out(0, &ids).unwrap();
+            }
+            let p = tmp.join(name);
+            std::fs::write(&p, e.bytes().unwrap()).unwrap();
+            b.app.open(p);
+            b.wait();
+            b.paint();
+            b.paint();
+            let v = b.app.slides().unwrap();
+            assert_eq!(v.shapes().iter().any(|f| !f.track.is_empty()), empty, "{name}");
+            // Nothing is made for one that has none.
+            assert_eq!(v.editor.is_some(), empty, "{name}");
+            assert!(!b.app.tabs[b.app.current].is_modified());
+        }
     }
 }

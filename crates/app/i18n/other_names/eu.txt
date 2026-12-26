@@ -100,6 +100,10 @@ Impress(Extra(ShowSettings))	konfiguratu aurkezpena; begiztan errepikatu; kiosko
 Present	hasieratik; hasi aurkezpena
 Impress(Mode(3))	eskema-ikuspegia
 LineSpacingMenu	lerroartea; paragrafoen arteko tartea
+Ribbon(Part(Slides(Pen(1))))	nabarmentzailea; azpimarratzailea; idatzoharrak
+Ribbon(Part(Slides(Pen(0))))	boligrafoa; tinta; marraztu; idatzoharrak
+Ribbon(Part(Slides(Looks(false))))	estilo azkarrak; estiloen galeria
+Ribbon(Part(Slides(Looks(true))))	irudiaren markoa; irudi-efektuak
 =draw
 Shared(ToDiagram)	bihurtu smartart
 Impress(Master(BackgroundMenu))	atzeko planoaren formatua; atzeko planoaren kolorea; atzeko planoko irudia
@@ -117,3 +121,7 @@ LineSpacingMenu	lerroartea; paragrafoen arteko tartea
 >Insertar/Conector	konektoreak; formen arteko lerroa; fluxu-diagrama
 Impress(Drawing(Tool(PageDialog)))	orriaren tamaina; paper-tamaina; orientazioa; marjinak; kartela; a3
 WriterLayout(Redact(Drag))	estali datuak; ezkutatu datuak
+Ribbon(Part(Slides(Pen(1))))	nabarmentzailea; azpimarratzailea; idatzoharrak
+Ribbon(Part(Slides(Pen(0))))	boligrafoa; tinta; marraztu; idatzoharrak
+Ribbon(Part(Slides(Looks(false))))	estilo azkarrak; estiloen galeria
+Ribbon(Part(Slides(Looks(true))))	irudiaren markoa; irudi-efektuak

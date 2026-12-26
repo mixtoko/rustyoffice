@@ -12,6 +12,7 @@ pub(super) mod access;
 mod animation_pane;
 mod effect_options;
 mod motion_path;
+pub(super) mod pen_tool;
 mod transition_options;
 pub(super) mod at_hand;
 mod sections;
@@ -317,6 +318,8 @@ pub struct SlidesView {
     read_notes_page: presentation::NotesPage,
     read_comments: Vec<Arc<Vec<presentation::edit::Comment>>>,
     transitions: Vec<Transition>,
+    /// Slides whose empty placeholders are not said yet: only the editor knows them.
+    unfilled: Vec<usize>,
     advances: Vec<Option<u32>>,
     pub(super) editor: Option<Editor>,
     pub(super) read_only: Option<String>,
@@ -361,6 +364,7 @@ impl SlidesView {
             read_notes_page: p.notes_page,
             read_comments: p.comments,
             transitions: p.transitions,
+            unfilled: p.unfilled,
             advances: p.advances,
             editor: None,
             read_only: None,
@@ -387,7 +391,7 @@ impl SlidesView {
         }
     }
     pub fn fresh(e: Editor) -> SlidesView {
-        let mut v = Self::from_read(presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] });
+        let mut v = Self::from_read(presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![], unfilled: vec![] });
         v.editor = Some(e);
         v
     }

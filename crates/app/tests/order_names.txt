@@ -339,6 +339,7 @@ Draw >Formato/Área
 Draw >Herramientas/Censurar
 Draw >Herramientas/Idioma
 Draw >Insertar/Conector
+Draw >Insertar/Dibujar a mano
 Draw >Insertar/Forma
 Draw >Insertar/Líneas
 Draw >Insertar/Objeto
@@ -438,6 +439,7 @@ Draw Impress(Extra(Obj(EnterGroup)))
 Draw Impress(Extra(Obj(Even(false))))
 Draw Impress(Extra(Obj(Even(true))))
 Draw Impress(Extra(Obj(Format(0))))
+Draw Impress(Extra(Obj(Format(3))))
 Draw Impress(Extra(Obj(LeaveGroup)))
 Draw Impress(Extra(Obj(Merge)))
 Draw Impress(Extra(Obj(NewComment)))
@@ -523,7 +525,12 @@ Draw Ribbon(Part(Slides(Anchor(2))))
 Draw Ribbon(Part(Slides(Anchors)))
 Draw Ribbon(Part(Slides(Columns)))
 Draw Ribbon(Part(Slides(Lines)))
+Draw Ribbon(Part(Slides(Looks(false))))
+Draw Ribbon(Part(Slides(Looks(true))))
 Draw Ribbon(Part(Slides(Marks)))
+Draw Ribbon(Part(Slides(Pen(0))))
+Draw Ribbon(Part(Slides(Pen(1))))
+Draw Ribbon(Part(Slides(PenColors)))
 Draw Ribbon(Part(Slides(Pick(0))))
 Draw Ribbon(Part(Slides(Pick(1))))
 Draw Ribbon(Part(Slides(Pick(2))))
@@ -606,6 +613,7 @@ Impress >Formato/Listas
 Impress >Formato/Organizar
 Impress >Formato/Texto
 Impress >Herramientas/Idioma
+Impress >Insertar/Dibujar a mano
 Impress >Insertar/Forma
 Impress >Insertar/Objeto
 Impress >Presentación/Grabar
@@ -712,6 +720,7 @@ Impress Impress(Extra(Obj(EnterGroup)))
 Impress Impress(Extra(Obj(Even(false))))
 Impress Impress(Extra(Obj(Even(true))))
 Impress Impress(Extra(Obj(Format(0))))
+Impress Impress(Extra(Obj(Format(3))))
 Impress Impress(Extra(Obj(LeaveGroup)))
 Impress Impress(Extra(Obj(ListMenu)))
 Impress Impress(Extra(Obj(Merge)))
@@ -833,7 +842,12 @@ Impress Ribbon(Part(Slides(Delays)))
 Impress Ribbon(Part(Slides(EffectLengths)))
 Impress Ribbon(Part(Slides(Lengths)))
 Impress Ribbon(Part(Slides(Lines)))
+Impress Ribbon(Part(Slides(Looks(false))))
+Impress Ribbon(Part(Slides(Looks(true))))
 Impress Ribbon(Part(Slides(Marks)))
+Impress Ribbon(Part(Slides(Pen(0))))
+Impress Ribbon(Part(Slides(Pen(1))))
+Impress Ribbon(Part(Slides(PenColors)))
 Impress Ribbon(Part(Slides(Pick(0))))
 Impress Ribbon(Part(Slides(Pick(1))))
 Impress Ribbon(Part(Slides(Pick(2))))

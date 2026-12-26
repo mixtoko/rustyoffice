@@ -238,7 +238,7 @@ fn slides_with_notes_and_handouts() {
         p.commands.push(Command::Rect { x: 0., y: 0., w: 720., h: 405., color: i });
         p
     };
-    let p = presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: (0..7).map(page_idx).collect(), hidden_items: vec![false; 7], notes: (0..7).map(|i| format!("Nota {i}").as_str().into()).collect(), notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
+    let p = presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: (0..7).map(page_idx).collect(), hidden_items: vec![false; 7], notes: (0..7).map(|i| format!("Nota {i}").as_str().into()).collect(), notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![], unfilled: vec![] };
     b.app.handle_event(Event::Slides(id, p));
     b.paint();
     let (cups, prog) = fake_programs("laminas-lp", "Laser\\n", "Laser");
@@ -390,7 +390,7 @@ fn hidden_slides_are_left_out_of_the_pdf() {
         p
     };
     let hidden = vec![false, true, false, false, true];
-    let p = presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: (0..5).map(page).collect(), hidden_items: hidden, notes: (0..5).map(|i| format!("Nota {i}").as_str().into()).collect(), notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
+    let p = presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: (0..5).map(page).collect(), hidden_items: hidden, notes: (0..5).map(|i| format!("Nota {i}").as_str().into()).collect(), notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![], unfilled: vec![] };
     b.app.handle_event(Event::Slides(id, p));
     b.paint();
     let out = d.join("a.pdf");
@@ -491,7 +491,7 @@ fn the_paper_is_laid_out_here_and_the_preview_shows_it() {
         p.commands.push(Command::Rect { x: 0., y: 0., w: 720., h: 405., color: 0xFF0000 + i });
         p
     };
-    let p = presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: (0..7).map(page).collect(), hidden_items: vec![false; 7], notes: vec![Default::default(); 7], notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
+    let p = presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: (0..7).map(page).collect(), hidden_items: vec![false; 7], notes: vec![Default::default(); 7], notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![], unfilled: vec![] };
     b.app.handle_event(Event::Slides(id, p));
     b.paint();
     let (cups, prog) = fake_programs("folleto-lp", "Laser\\n", "Laser");

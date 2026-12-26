@@ -62,6 +62,7 @@ impl App {
         }
         v.leave_text();
         v.sel.clear();
+        v.extra.pens.marker = None;
         v.extra.place = Some(k);
         self.notify("Arrastra en la diapositiva para dibujarla, o pulsa Intro para ponerla en el centro");
         None

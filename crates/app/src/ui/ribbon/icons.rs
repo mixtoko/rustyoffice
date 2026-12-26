@@ -207,6 +207,8 @@ pub(in crate::ui) const PROPERTIES: Icon = "r 1.5 2 13 12 a 9 2 9 14 w 10.5 5 13
 pub(in crate::ui) const OBJECTS: Icon = "r 1.5 1.5 13 13 g 3.5 4 3 3 o 5 11 1.5 m 8.5 5.5 12.5 5.5 m 8.5 11 12.5 11";
 pub(in crate::ui) const ZERO: Icon = "r 1.5 3 13 10 u 8 8 10 0";
 pub(in crate::ui) const HIGHLIGHT: Icon = "r 1.5 1.5 13 13 g 1.5 1.5 6.5 6.5 k 8 8 6.5 6.5";
+pub(in crate::ui) const MARKER: Icon = "m 10 1.5 14.5 6 8.5 11 5 7.5 10 1.5 p 4.6 8.3 7.7 11.4 6 12.5 2.5 12.5 q 1 13.7 15 13.7 15 15.5 1 15.5";
+pub(in crate::ui) const CRAYON: Icon = "m 11 1.5 14.5 5 5.5 14 2 14 2 10.5 11 1.5 m 9 3.5 12.5 7 q 2 11.7 4.3 14 2 14";
 
 // Help.
 pub(in crate::ui) const HELP: Icon = "i 8 8 6.5 t 8 8 11 ?";

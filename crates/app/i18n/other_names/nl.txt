@@ -100,6 +100,10 @@ Impress(Extra(ShowSettings))	diavoorstelling instellen; doorlopende lus; kiosk
 Present	vanaf begin; diavoorstelling starten
 Impress(Mode(3))	overzichtsweergave
 LineSpacingMenu	regelafstand; ruimte tussen alinea's
+Ribbon(Part(Slides(Pen(1))))	markeerstift; pdf markeren; annoteren
+Ribbon(Part(Slides(Pen(0))))	pen; inkt; krabbel; tekenen; annoteren
+Ribbon(Part(Slides(Looks(false))))	snelle stijlen; stijlengalerie
+Ribbon(Part(Slides(Looks(true))))	afbeeldingskader; afbeeldingseffecten
 =draw
 Shared(ToDiagram)	converteren naar smartart
 Impress(Master(BackgroundMenu))	achtergrond opmaken; achtergrondstijlen; achtergrondkleur; achtergrondafbeelding
@@ -117,3 +121,7 @@ LineSpacingMenu	regelafstand; ruimte tussen alinea's
 >Insertar/Conector	verbindingslijnen; stroomdiagram
 Impress(Drawing(Tool(PageDialog)))	paginaformaat; papierformaat; afdrukstand; marges; poster; a3
 WriterLayout(Redact(Drag))	zwart maken; gegevens onleesbaar maken
+Ribbon(Part(Slides(Pen(1))))	markeerstift; pdf markeren; annoteren
+Ribbon(Part(Slides(Pen(0))))	pen; inkt; krabbel; tekenen; annoteren
+Ribbon(Part(Slides(Looks(false))))	snelle stijlen; stijlengalerie
+Ribbon(Part(Slides(Looks(true))))	afbeeldingskader; afbeeldingseffecten

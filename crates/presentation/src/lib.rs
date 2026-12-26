@@ -81,6 +81,8 @@ pub struct Presentation {
     pub transitions: Vec<transition::Transition>,
     /// Milliseconds after which each one goes on by itself, if it does.
     pub advances: Vec<Option<u32>>,
+    /// The slides with a placeholder that nobody has filled, which while editing says what goes there.
+    pub unfilled: Vec<usize>,
 }
 
 /// Top-level shape of a slide, as it was drawn. Only when editing.
@@ -527,6 +529,8 @@ pub(crate) struct Engine<'a> {
     /// Slides there are, and whether some text said it.
     pub total: usize,
     pub counted: bool,
+    /// A placeholder with nothing written has been met.
+    unfilled: bool,
     named: bool,
     /// The slide being drawn, for the field with its title.
     slide: Option<Arc<Part>>,
@@ -547,7 +551,7 @@ pub(crate) struct Engine<'a> {
 impl<'a> Engine<'a> {
     fn with_cache(q: &'a mut Package, fonts: &'a mut Fonts, c: &mut Cache, edit: bool) -> Engine<'a> {
         let (parts, images) = (std::mem::take(&mut c.parts), std::mem::take(&mut c.images));
-        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), known_charts: Default::default(), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, diagrams: Default::default(), shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: (1., 0.), block: None, even_lines: false, finds_size: false, font_lines: c.font_lines, greatest_gap: c.greatest_gap, warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), known: std::mem::take(&mut c.known), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false, effects: std::mem::take(&mut c.effects).again() }
+        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), known_charts: Default::default(), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, diagrams: Default::default(), shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: (1., 0.), block: None, even_lines: false, finds_size: false, font_lines: c.font_lines, greatest_gap: c.greatest_gap, warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), known: std::mem::take(&mut c.known), total: 0, counted: false, unfilled: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false, effects: std::mem::take(&mut c.effects).again() }
     }
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
         (c.parts, c.images, c.charts, c.own_fonts, c.effects, c.known) = (self.parts, self.images, self.charts, self.own_fonts, self.effects, self.known);
@@ -1271,6 +1275,7 @@ impl Slide<'_, '_> {
         // When editing, every shape accepts text even if it has none.
         let editable = self.m.edit && (s.is("sp") || s.is("cxnSp") && !measure::is_measure(s));
         let fake = (editable && real.is_none()).then(|| Node::read(b"<txBody><bodyPr anchor='ctr'/><p><pPr algn='ctr'/></p></txBody>").unwrap_or_default());
+        self.m.unfilled |= !self.m.edit && !with_text && real.is_some() && ph.as_ref().is_some_and(|p| sample_text_es(p.0).is_some());
         let mut recorded = None;
         let mut track = vec![];
         // Already, before its text, which stays level.
@@ -1672,7 +1677,7 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
     if macros {
         m.warnings.insert("las macros no se ejecutan; se conservan al guardar en este formato".into());
     }
-    let mut r = Presentation { scale: l.layers.scale, margins: l.layers.margins, pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
+    let mut r = Presentation { scale: l.layers.scale, margins: l.layers.margins, pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![], unfilled: vec![] };
     let ids: Vec<(String, (f32, f32))> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter_map(|s| Some((rels.get(s.rel("id")?)?.target.clone(), edit::page_size::of_sld_id(s).unwrap_or(document)))).take(5000).collect();
     let sids: Vec<Option<&str>> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter(|s| s.rel("id").is_some_and(|i| rels.contains_key(i))).take(5000).map(|s| s.attr("id")).collect();
     r.sections = edit::sections::starts(&x, &sids);
@@ -1699,7 +1704,11 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
         r.transitions.push(transition::read(&p.node));
         damaged |= edit::mend::out_of_order(&p.node);
         r.advances.push(transition::advance(&p.node));
+        m.unfilled = false;
         single(&mut m, &p, l.first + i as i64, &mut page_idx);
+        if m.unfilled {
+            r.unfilled.push(i);
+        }
         r.pages.push(page_idx);
         // Something to see as soon as possible.
         if i == 0 && ids.len() > 1 {

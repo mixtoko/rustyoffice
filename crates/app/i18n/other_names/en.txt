@@ -100,6 +100,10 @@ Impress(Extra(ShowSettings))	set up slide show; loop until esc; kiosk
 Present	from beginning; start slide show; play presentation
 Impress(Mode(3))	outline view
 LineSpacingMenu	line spacing; space between paragraphs
+Ribbon(Part(Slides(Pen(1))))	highlighter; highlight pdf; annotate; felt pen
+Ribbon(Part(Slides(Pen(0))))	pen; ink; scribble; draw; annotate
+Ribbon(Part(Slides(Looks(false))))	quick styles; style gallery; text box styles
+Ribbon(Part(Slides(Looks(true))))	picture frame; picture effects
 =draw
 Shared(ToDiagram)	convert to smartart
 Impress(Master(BackgroundMenu))	format background; background styles; background color; background picture
@@ -117,3 +121,7 @@ LineSpacingMenu	line spacing; space between paragraphs
 >Insertar/Conector	connectors; line between shapes; flowchart
 Impress(Drawing(Tool(PageDialog)))	page size; paper size; orientation; margins; poster; a3
 WriterLayout(Redact(Drag))	black out; hide data; redact; auto-redact
+Ribbon(Part(Slides(Pen(1))))	highlighter; highlight pdf; annotate; felt pen
+Ribbon(Part(Slides(Pen(0))))	pen; ink; scribble; draw; annotate
+Ribbon(Part(Slides(Looks(false))))	quick styles; style gallery; text box styles
+Ribbon(Part(Slides(Looks(true))))	picture frame; picture effects

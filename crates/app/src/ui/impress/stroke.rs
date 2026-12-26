@@ -245,7 +245,7 @@ impl SlidesView {
     /// The drawing tool in use, if it is not the selection one.
     pub(super) fn tool(&self) -> Option<Herr> {
         // A motion path is drawn like any freehand line.
-        self.extra.path.map(|_| Herr::Freehand).or(self.extra.place.map(|s| s.tool())).or(self.drawing.as_ref().map(|d| d.herr).filter(|h| *h != Herr::Choose))
+        self.extra.path.map(|_| Herr::Freehand).or(self.extra.pens.marker.map(|_| Herr::Freehand)).or(self.extra.place.map(|s| s.tool())).or(self.drawing.as_ref().map(|d| d.herr).filter(|h| *h != Herr::Choose))
     }
     /// Where Enter puts what the tool in the hand draws, so that it is in the middle of the page.
     /// One that stays is for the mouse.
@@ -336,6 +336,9 @@ impl SlidesView {
     pub(super) fn drawing_layer(&self, o: &mut Vec<Command>, t: &Theme) {
         self.path_layer(o, t);
         self.grid_layer(o);
+        if self.extra.pens.marker.is_some() {
+            return self.pen_layer(o);
+        }
         let Some(herr) = self.extra.place.map(|s| s.tool()).or(self.drawing.as_ref().map(|d| d.herr)) else { return };
         let s = self.position;
         let p = |q: (f32, f32)| (s.ox + q.0 * s.k, s.oy + q.1 * s.k);
@@ -475,6 +478,7 @@ impl App {
                 }
                 let v = self.slides()?;
                 v.leave_text();
+                v.extra.pens.marker = None;
                 let drawing = v.drawing.as_mut()?;
                 drawing.herr = TOOLS.get(k as usize).copied().unwrap_or_default();
                 drawing.measure = false;
@@ -572,7 +576,7 @@ impl App {
         if k != Key::Esc || v.tool().is_none() {
             return false;
         }
-        if v.extra.path.take().is_none() {
+        if v.extra.path.take().is_none() && v.extra.pens.marker.take().is_none() {
             if let Some(d) = v.drawing.as_mut() {
                 d.herr = Herr::Choose;
                 d.locked = false;
@@ -722,6 +726,7 @@ impl App {
                 }
             }
             Gesture::Freehand { points } if v.extra.path.is_some() => self.finish_path(&points),
+            Gesture::Freehand { points } if v.extra.pens.marker.is_some() => self.finish_stroke(&points),
             Gesture::Freehand { points } => {
                 if points.len() < 2 {
                     return;

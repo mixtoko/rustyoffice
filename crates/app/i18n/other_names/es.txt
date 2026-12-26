@@ -100,6 +100,10 @@ Impress(Extra(ShowSettings))	configurar presentación con diapositivas; repetir 
 Present	desde el principio; pantalla completa; iniciar presentación; diaporama
 Impress(Mode(3))	vista esquema
 LineSpacingMenu	espaciado entre líneas; espacio entre párrafos
+Ribbon(Part(Slides(Pen(1))))	resaltador; rotulador; subrayador; fluorescente; subrayar un pdf; anotar
+Ribbon(Part(Slides(Pen(0))))	bolígrafo; pluma; entrada de lápiz; garabato; anotar
+Ribbon(Part(Slides(Looks(false))))	estilos rápidos; galería de estilos; estilos de cuadro de texto
+Ribbon(Part(Slides(Looks(true))))	marco de imagen; efectos de imagen
 =draw
 Shared(ToDiagram)	convertir a smartart; convertir en smartart
 Impress(Master(BackgroundMenu))	formato del fondo; estilos de fondo; color de fondo; imagen de fondo
@@ -117,3 +121,7 @@ LineSpacingMenu	espaciado entre líneas; espacio entre párrafos
 >Insertar/Conector	conectores; línea que une formas; flecha de conexión; diagrama de flujo
 Impress(Drawing(Tool(PageDialog)))	tamaño de página; tamaño del papel; orientación; márgenes; cartel; póster; a3
 WriterLayout(Redact(Drag))	tachar datos; ocultar datos; tapar texto; censura automática
+Ribbon(Part(Slides(Pen(1))))	resaltador; rotulador; subrayador; fluorescente; subrayar un pdf; anotar
+Ribbon(Part(Slides(Pen(0))))	bolígrafo; pluma; entrada de lápiz; garabato; anotar
+Ribbon(Part(Slides(Looks(false))))	estilos rápidos; galería de estilos; estilos de cuadro de texto
+Ribbon(Part(Slides(Looks(true))))	marco de imagen; efectos de imagen
