@@ -5,7 +5,7 @@
 Letters(Brush)	malarz formatów; pędzel; klonuj formatowanie
 PasteValues	wklej wartości; transpozycja; opcje wklejania
 Print	podgląd wydruku; drukarka; drukuj zaznaczenie; drukuj dwustronnie
-ExportPdf	zapisz jako pdf; utwórz pdf; konwertuj na pdf
+ExportPdf	zapisz jako pdf; utwórz pdf; konwertuj na pdf; zapisz do pdf
 Password(SaveAs)	szyfruj przy użyciu hasła; ochrona hasłem
 Common(Preferences)	opcje; ustawienia; język interfejsu; nazwa użytkownika; autozapis; czcionka domyślna; jednostki miary
 MyBars(Open(Quick))	dostosowywanie wstążki; pasek szybki dostęp; paski narzędzi
@@ -23,9 +23,9 @@ RecentMenu(false)	ostatnie pliki; otwórz ostatnie
 Common(Templates)	nowy z szablonu; menedżer szablonów
 Keys(Change)	dostosuj klawiaturę; dostosuj skróty
 Keys(Help)	skróty klawiaturowe; klawisze skrótów
-Spell(Check)	pisownia i gramatyka; sprawdzanie pisowni; recenzja
+Spell(Check)	pisownia i gramatyka; sprawdzanie pisowni; recenzja; popraw; błędy
 Spell(AutocorrectOptions)	autokorekta; cudzysłowy drukarskie; autoformatowanie podczas pisania
-Spell(LangMenu)	język sprawdzania; ustaw język
+Spell(LangMenu)	język sprawdzania; ustaw język; zmień język
 Spell(Dictionaries)	zainstaluj słownik
 Find	wyszukaj; znajdź tekst
 Keys(Replace)	znajdź i zamień
@@ -41,6 +41,8 @@ Signing(ExportSigned)	podpis cyfrowy; podpisz dokument; certyfikat
 ~Quitar formato	wyczyść formatowanie; wyczyść formatowanie bezpośrednie; wyczyść całe formatowanie
 ~Tamaño de la letra	rozmiar czcionki
 ~Color de la letra	kolor czcionki
+Size(-1)	zmniejsz czcionkę
+Size(1)	powiększ czcionkę
 =calc
 Dialog(Calc(More(Quick(Merge { rows: true }))))	scal wzdłuż; scal wierszami
 Habit(PasteOnly(0))	wklej wartości; wklej bez formuł
@@ -138,10 +140,10 @@ WriterLayout(Protect)	ogranicz edytowanie; tylko do odczytu
 MailMerge(Open)	korespondencja seryjna; listy seryjne
 WriterLayout(PageFormat)	ustawienia strony; styl strony; rozmiar papieru
 WriterLayout(PageNumbers)	rozpocznij numerację od; cyfry rzymskie
-Ribbon(Part(Turned))	pozioma; pionowa; orientacja strony
+Ribbon(Part(Turned))	pozioma; pionowa; orientacja strony; pozioma strona
 WriterLayout(TurnPage)	jedna strona pozioma
 Writer(DifferentFirst)	inna pierwsza strona
-Ribbon(Part(PageNumber(true)))	numery stron; numerowanie stron
+Ribbon(Part(PageNumber(true)))	numery stron; numerowanie stron; dodaj numer strony
 Writer(SectionBreak)	nowa sekcja; podział ręczny
 WriterLayout(AutoText)	autotekst; szybkie części; bloki konstrukcyjne
 WriterLayout(Thesaurus)	synonimy; słownik wyrazów bliskoznacznych
@@ -163,10 +165,19 @@ Dialog(Open(Envelope))	koperty
 WriterLayout(UpdateAll)	aktualizuj pole; aktualizuj pola; aktualizuj spis treści
 Ribbon(Part(Paper))	rozmiar strony; rozmiar papieru
 PageMenu	układ strony; ustawienia strony
-WriterLayout(Divide)	podziel komórki
+WriterLayout(Divide)	podziel komórki; rozdziel komórkę
 Herr(SpecialChars)	łącznik opcjonalny; spacja nierozdzielająca; twarda spacja
 WriterLayout(Tool(WordCount))	liczba słów; statystyka wyrazów
 Lists(Menu)	lista wielopoziomowa
+RemoveTable	skasuj tabelę
+WriterLayout(Merge)	scal komórki
+TableCells(false, false)	nowy wiersz; dodaj wiersz
+WriterLayout(TableBorders)	bez obramowania; usuń obramowanie
+Equation	pierwiastek kwadratowy
+WriterLayout(Crop)	przytnij zdjęcie
+WriterLayout(Tool(FitColumns))	autodopasowanie
+WriterLayout(TableFormula)	suma; sumowanie
+WriterLayout(ShadeMenu)	kolor komórki
 =impress
 Ribbon(Part(Slides(Show(0))))	widok prezentera; dwa ekrany
 Print	materiały informacyjne; drukuj notatki; slajdy na stronie

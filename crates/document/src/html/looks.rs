@@ -39,9 +39,9 @@ impl Page {
         let pages = (!self.office && !self.keep).then(|| (most(v, |r| r.color.filter(|_| r.link.is_none())), most(v, |r| r.highlight)));
         for b in v {
             match b {
-                HtmlBlock::Paragraph { chunks, align, .. } => {
+                HtmlBlock::Paragraph { chunks, align, fill, lines, .. } => {
                     if pages.is_some() {
-                        *align = None;
+                        (*align, *fill, *lines) = (None, None, None);
                     }
                     chunks.iter_mut().for_each(|r| self.sift_run(r, pages, false));
                     chunks.dedup_by(|b, a| {

@@ -5,7 +5,7 @@
 Letters(Brush)	reproduire la mise en forme; pinceau; cloner le formatage
 PasteValues	collage spécial; coller les valeurs; transposer; options de collage
 Print	aperçu avant impression; imprimante; imprimer la sélection; imprimer recto verso
-ExportPdf	enregistrer au format pdf; créer un pdf; convertir en pdf
+ExportPdf	enregistrer au format pdf; créer un pdf; convertir en pdf; enregistrer en pdf
 Password(SaveAs)	chiffrer avec mot de passe; protéger par mot de passe
 Common(Preferences)	options; paramètres; langue de l'interface; nom d'utilisateur; enregistrement automatique; récupération automatique; police par défaut; unités de mesure
 MyBars(Open(Quick))	personnaliser le ruban; barre d'outils accès rapide; barres d'outils
@@ -23,9 +23,9 @@ RecentMenu(false)	fichiers récents; ouvrir un fichier récent
 Common(Templates)	nouveau à partir d'un modèle; gestionnaire de modèles
 Keys(Change)	personnaliser le clavier; personnaliser les raccourcis
 Keys(Help)	raccourcis clavier; touches de raccourci
-Spell(Check)	grammaire et orthographe; vérificateur d'orthographe; révision
+Spell(Check)	grammaire et orthographe; vérificateur d'orthographe; révision; corriger; fautes
 Spell(AutocorrectOptions)	correction automatique; guillemets typographiques; mise en forme lors de la frappe
-Spell(LangMenu)	langue de vérification; définir la langue
+Spell(LangMenu)	langue de vérification; définir la langue; changer de langue
 Spell(Dictionaries)	installer un dictionnaire
 Find	recherche
 Keys(Replace)	rechercher et remplacer
@@ -41,6 +41,8 @@ Signing(ExportSigned)	signature numérique; signer le document; certificat
 ~Quitar formato	effacer la mise en forme; effacer le formatage direct; effacer toute la mise en forme
 ~Tamaño de la letra	taille de police
 ~Color de la letra	couleur de police; couleur de caractères
+Size(-1)	réduire la police
+Size(1)	agrandir la police
 =calc
 Dialog(Calc(More(Quick(Merge { rows: true }))))	fusionner horizontalement; fusionner par ligne
 Habit(PasteOnly(0))	coller les valeurs; coller sans formules
@@ -138,10 +140,10 @@ WriterLayout(Protect)	restreindre la modification; lecture seule
 MailMerge(Open)	publipostage; lettres types; mailing
 WriterLayout(PageFormat)	mise en page; style de page; reliure; format du papier
 WriterLayout(PageNumbers)	commencer la numérotation à; chiffres romains
-Ribbon(Part(Turned))	paysage; portrait; orientation de la page
+Ribbon(Part(Turned))	paysage; portrait; orientation de la page; page en paysage
 WriterLayout(TurnPage)	une seule page en paysage
 Writer(DifferentFirst)	première page différente
-Ribbon(Part(PageNumber(true)))	numéros de page; numéroter les pages
+Ribbon(Part(PageNumber(true)))	numéros de page; numéroter les pages; ajouter un numéro de page
 Writer(SectionBreak)	nouvelle section; saut manuel
 WriterLayout(AutoText)	insertion automatique; quickpart; blocs de construction
 WriterLayout(Thesaurus)	synonymes; dictionnaire des synonymes
@@ -163,10 +165,19 @@ Dialog(Open(Envelope))	enveloppes
 WriterLayout(UpdateAll)	mettre à jour les champs; mettre à jour le champ; mettre à jour la table
 Ribbon(Part(Paper))	taille de page; format du papier
 PageMenu	mise en page
-WriterLayout(Divide)	fractionner les cellules; scinder les cellules
+WriterLayout(Divide)	fractionner les cellules; scinder les cellules; couper la cellule
 Herr(SpecialChars)	trait d'union conditionnel; tiret conditionnel; espace insécable
 WriterLayout(Tool(WordCount))	statistiques; nombre de mots; compter les mots
 Lists(Menu)	liste à plusieurs niveaux
+RemoveTable	enlever le tableau
+WriterLayout(Merge)	joindre les cellules
+TableCells(false, false)	nouvelle ligne; ajouter une ligne
+WriterLayout(TableBorders)	sans bordures; supprimer les bordures
+Equation	racine carrée
+WriterLayout(Crop)	rogner la photo
+WriterLayout(Tool(FitColumns))	ajustement automatique
+WriterLayout(TableFormula)	somme
+WriterLayout(ShadeMenu)	couleur de cellule
 =impress
 Ribbon(Part(Slides(Show(0))))	mode présentateur; deux écrans
 Print	documents; prospectus; imprimer les commentaires; diapositives par page

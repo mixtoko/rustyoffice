@@ -333,7 +333,11 @@ impl<'a> Reader<'a> {
         }
         let mut list = |d: &str| {
             for (k, v) in d.split(';').filter_map(|d| d.split_once(':')) {
-                set(k.trim(), v.trim().trim_end_matches("!important").trim());
+                let (k, v) = (k.trim(), v.trim().trim_end_matches("!important").trim());
+                match k {
+                    "font" if v.len() < 1000 => ooxml::css::shorthand(&v.split_whitespace().collect::<Vec<_>>().join(" "), &mut |k, v| set(k, &v)),
+                    _ => set(k, v),
+                }
             }
         };
         if !self.rules.is_empty() {
@@ -1320,6 +1324,16 @@ mod tests {
         // One after another.
         let c = commands("<svg viewBox='0 0 100 100'><text x='10' y='20' font-size='10'>One <tspan fill='red'>two</tspan></text></svg>");
         assert!(matches!(&c[..], [Command::Text { x: 10., .. }, Command::Text { x, color: 0xFF0000, .. }] if *x > 25.), "{c:?}");
+    }
+    /// All that `font` says at once, in a rule and in the element, under what is said after it.
+    #[test]
+    fn the_font_said_at_once() {
+        let d = read("<svg viewBox='0 0 100 100'><style>.t{font:bold 36px Georgia;fill:#0b5394}</style><text class='t'>a<tspan style='font:italic 12pt/1.5 \"My Font\", serif;font-size:20px'>b</tspan></text><text style='font:nonsense'>c</text></svg>".as_bytes()).unwrap();
+        let texts: Vec<_> = d.items.iter().filter_map(|i| if let Item::Text { lines, .. } = i { Some(lines) } else { None }).collect();
+        let of = |s: &Style| (s.font.family.to_string(), s.font.size, s.font.bold, s.font.italic);
+        assert_eq!(of(&texts[0][0].runs[0].1), ("Georgia".into(), 36., true, false));
+        assert_eq!(of(&texts[0][0].runs[1].1), ("My Font".into(), 20., false, true));
+        assert_eq!(of(&texts[1][0].runs[0].1), of(&Style::default()));
     }
     #[test]
     fn hostile_files_end() {

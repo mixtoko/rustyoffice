@@ -106,6 +106,8 @@ fn attributes(tag: &str) -> Option<Vec<(&str, &str)>> {
 struct Style {
     run: Run,
     align: Align,
+    /// What it is inside of, for the rules that ask for it.
+    around: css::Around,
 }
 struct Open {
     name: String,
@@ -115,13 +117,42 @@ struct Open {
 }
 
 struct Table {
+    /// What it says of its columns before the first row, as it is written.
+    head: String,
     rows: Vec<Vec<Cell>>,
     cell: Option<Cell>,
     quote: u8,
     float: Option<crate::html::HtmlFloat>,
 }
 
+/// What a table of the file says of its columns: they are not seen, and go back to it when saving.
+struct Head {
+    columns: usize,
+    /// The letters of its first row, to know it again.
+    first: String,
+    source: String,
+}
+/// Tables of the file that are looked at for each one that is written.
+const NEAR_TABLES: usize = 64;
+fn first_row(t: &[Vec<Cell>]) -> (usize, String) {
+    let r = t.first().map_or(&[][..], |r| r);
+    (r.iter().map(|c| c.cols).sum(), r.iter().flat_map(|c| &c.runs).flat_map(|r| r.text.chars()).filter(|c| !c.is_whitespace()).take(200).collect())
+}
+/// Those of a page, if some says something.
+fn heads(old: &str) -> Vec<Head> {
+    let (a, b) = body(old);
+    let s = &old[a..b.max(a)];
+    if find(s, "<col", 0).is_none() {
+        return vec![];
+    }
+    let mut r = Reader::of(old);
+    r.content(s);
+    r.close("table");
+    r.heads
+}
+
 struct Reader {
+    heads: Vec<Head>,
     out: Vec<Node>,
     runs: Vec<Run>,
     style: Style,
@@ -143,7 +174,7 @@ struct Reader {
 
 pub(super) fn read(s: &str, warnings: &mut Vec<String>, pictures: &mut Vec<Picture>) -> Vec<Node> {
     let (a, b) = body(s);
-    let mut r = Reader { out: vec![], runs: vec![], style: Style::default(), open: vec![], heading: None, quote: 0, lists: vec![], item: None, count: 0, table: None, attributes: false, flattened: false, pictures: vec![], ruby: Default::default(), css: Css::of(s) };
+    let mut r = Reader::of(s);
     r.content(&s[a..b.max(a)]);
     r.end_paragraph();
     r.close("table");
@@ -158,6 +189,15 @@ pub(super) fn read(s: &str, warnings: &mut Vec<String>, pictures: &mut Vec<Pictu
 }
 
 impl Reader {
+    fn of(s: &str) -> Reader {
+        let mut r = Reader { heads: vec![], out: vec![], runs: vec![], style: Style::default(), open: vec![], heading: None, quote: 0, lists: vec![], item: None, count: 0, table: None, attributes: false, flattened: false, pictures: vec![], ruby: Default::default(), css: Css::of(s) };
+        r.style.around = r.css.inside(0, "body", "");
+        r
+    }
+    /// What a table says before its first row.
+    fn head(&mut self) -> Option<&mut String> {
+        self.table.as_mut().filter(|t| t.cell.is_none() && t.rows.is_empty()).map(|t| &mut t.head)
+    }
     fn content(&mut self, s: &str) {
         let mut i = 0;
         // Ends that are not there: they are not looked for again.
@@ -172,8 +212,13 @@ impl Reader {
             let r = &s[i..];
             if r.starts_with("<!--") {
                 let end = r.find("-->").map_or(r.len(), |k| k + 3);
-                // Those of the clipboard and those of old Internet Explorer say nothing.
-                self.source(&r[..end], true);
+                if matches!(&r[..end], "<!--StartFragment-->" | "<!--EndFragment-->") {
+                    // Where what was copied began and ended.
+                } else if let Some(h) = self.head() {
+                    h.push_str(&r[..end]);
+                } else {
+                    self.source(&r[..end], true);
+                }
                 i += end;
                 continue;
             }
@@ -213,6 +258,12 @@ impl Reader {
                 continue;
             }
             i += end;
+            if matches!(name.as_str(), "col" | "colgroup") {
+                if let Some(h) = self.head() {
+                    h.push_str(&r[..end]);
+                    continue;
+                }
+            }
             if VOID.contains(&name.as_str()) {
                 if !closes && !(name == "img" && self.picture(tag)) {
                     self.source(&r[..end], false);
@@ -402,6 +453,8 @@ impl Reader {
                     if let Some(t) = self.table.take() {
                         let rows: Vec<Vec<Cell>> = t.rows.into_iter().filter(|r| !r.is_empty()).collect();
                         if !rows.is_empty() {
+                            let (columns, first) = first_row(&rows);
+                            self.heads.push(Head { columns, first, source: t.head });
                             self.out.push(Node::Table(rows, t.quote, t.float));
                         }
                     }
@@ -465,8 +518,10 @@ impl Reader {
         self.open.push(Open { name: n.into(), style: self.style.clone(), quote: self.quote });
         let in_cell = self.table.as_ref().is_some_and(|t| t.cell.is_some());
         let class = if self.css.is_empty() { None } else { attribute(tag, "class") };
-        let said = self.css.said(n, class.as_deref().unwrap_or(""), &attribute(tag, "style").unwrap_or_default());
+        let class = class.as_deref().unwrap_or("");
+        let said = self.css.said_in(self.style.around, n, class, &attribute(tag, "style").unwrap_or_default());
         let e = &mut self.style;
+        e.around = self.css.inside(e.around, n, class);
         match n {
             "b" | "strong" => e.run.bold = true,
             "i" | "em" | "cite" | "var" | "dfn" => e.run.italic = true,
@@ -514,7 +569,7 @@ impl Reader {
                 };
                 self.item = Some(Item { list, ordered, level, number });
             }
-            "table" => self.table = Some(Table { rows: vec![], cell: None, quote: self.quote, float: crate::html::float(tag) }),
+            "table" => self.table = Some(Table { head: String::new(), rows: vec![], cell: None, quote: self.quote, float: crate::html::float(tag) }),
             "tr" => {
                 if let Some(t) = &mut self.table {
                     t.rows.push(vec![]);
@@ -534,11 +589,17 @@ impl Reader {
         if block {
             if let Some(a) = alignment(tag, &said) {
                 self.style.align = a;
+                // A cell goes as its first paragraph: this is how other programs, and the pages of the exports, say it.
+                if let Some(c) = self.table.as_mut().and_then(|t| t.cell.as_mut()).filter(|c| in_cell && c.runs.is_empty()) {
+                    c.align = a;
+                }
             }
         }
         let e = &mut self.style.run;
         // `th` and the headings are bold by themselves.
-        e.bold = said.bold().filter(|_| n != "th" && self.heading.is_none()).unwrap_or(e.bold);
+        let strong = self.heading.is_some() || self.table.as_ref().and_then(|t| t.cell.as_ref()).is_some_and(|c| c.header);
+        e.look.light = said.bold().map_or(e.look.light, |b| strong && !b) && !matches!(n, "b" | "strong");
+        e.bold = said.bold().filter(|_| !strong).unwrap_or(e.bold);
         e.italic = said.italic().unwrap_or(e.italic);
         if let Some(d) = said.get("text-decoration") {
             e.underline |= d.contains("underline");
@@ -562,7 +623,7 @@ impl Reader {
 /// What is said of the letters; `inside`: what is behind it is behind them.
 fn letters(s: &Said, inside: bool) -> Letters {
     let color = |k: &str| s.get(k).and_then(css::color);
-    Letters { color: color("color"), fill: if inside { color("background-color") } else { None }, font: s.get("font-family").and_then(css::family), size: s.get("font-size").and_then(css::points) }
+    Letters { color: color("color"), fill: if inside { color("background-color") } else { None }, font: s.get("font-family").and_then(css::family), size: s.get("font-size").and_then(css::points), light: s.bold() == Some(false) }
 }
 fn alignment(tag: &str, s: &Said) -> Option<Align> {
     let v = s.get("text-align").map(String::from).or_else(|| attribute(tag, "align").map(|a| a.to_lowercase()))?;
@@ -639,8 +700,8 @@ fn closing(s: &str, name: &str, from: usize) -> Option<usize> {
 
 // ---------- Writing ----------
 
-/// `there`: what the rules of the page already say of it.
-fn inline(v: &[Run], there: &Letters) -> String {
+/// `there`: what the rules of the page already say of it; `usual`: what it is seen with if they say nothing.
+fn inline(v: &[Run], there: &Letters, usual: &Letters) -> String {
     let mut o = String::new();
     let mut link: Option<&str> = None;
     let mut ruby: Option<&crate::ruby::HtmlRuby> = None;
@@ -677,7 +738,8 @@ fn inline(v: &[Run], there: &Letters) -> String {
                 closes.insert_str(0, &format!("</{t}>"));
             }
         }
-        let st = look(&r.look, there, r.link.is_some());
+        // A line break alone has no letters.
+        let st = if r.text.trim_matches('\n').is_empty() { String::new() } else { look(r, there, usual) };
         if !st.is_empty() {
             o.push_str(&format!("<span style=\"{st}\">"));
             closes.insert_str(0, "</span>");
@@ -706,22 +768,97 @@ fn inline(v: &[Run], there: &Letters) -> String {
     }
     o
 }
-fn look(l: &Letters, there: &Letters, link: bool) -> String {
+fn look(r: &Run, there: &Letters, usual: &Letters) -> String {
+    let l = &r.look;
     let mut v = vec![];
-    if l.color != there.color && !link {
-        v.push(format!("color:#{:06x}", l.color.unwrap_or(0)));
+    // What each one says, or what is seen without it.
+    let color = |x: &Letters| x.color.or(usual.color).unwrap_or(0);
+    if color(l) != color(there) && r.link.is_none() {
+        v.push(format!("color:#{:06x}", color(l)));
     }
     v.extend(l.fill.map(|c| format!("background-color:#{c:06x}")));
-    if let Some(f) = l.font.as_ref().filter(|_| l.font != there.font) {
-        v.push(format!("font-family:'{}'", escape(&f.replace(['\'', '"', ';', '\\'], ""))));
+    let font = |x: &Letters| x.font.clone().or(usual.font.clone());
+    if let Some(f) = font(l).filter(|f| !r.code && Some(f) != font(there).as_ref()) {
+        v.push(format!("font-family:'{}'", escape(&bare_name(&f))));
     }
-    if l.size != there.size {
-        v.push(format!("font-size:{}pt", l.size.unwrap_or(11.)));
+    if let Some(s) = l.size.or(usual.size).filter(|s| there.size.or(usual.size).is_none_or(|t| (s - t).abs() > 0.05)) {
+        v.push(format!("font-size:{s}pt"));
+    }
+    if l.light != there.light {
+        v.push(if l.light { "font-weight:normal" } else { "font-weight:bold" }.into());
     }
     v.join(";")
 }
+/// The name of a font, without what would end it.
+fn bare_name(font: &str) -> String {
+    font.replace(['\'', '"', ';', '\\', '<', '{', '}'], "")
+}
+/// The elements of a page of ours that have letters, with what these are usually seen with.
+const WITH_LETTERS: [(&str, Kind); 10] = [("p", Kind::Normal), ("li", Kind::Normal), ("td", Kind::Normal), ("th", Kind::Normal), ("h1", Kind::Heading(1)), ("h2", Kind::Heading(2)), ("h3", Kind::Heading(3)), ("h4", Kind::Heading(4)), ("h5", Kind::Heading(5)), ("h6", Kind::Heading(6))];
+/// Whether an item goes alone in its `li`.
+fn is_bare(p: &Para) -> bool {
+    p.item.is_some() && p.align == Align::Left && !matches!(p.kind, Kind::Heading(_))
+}
+/// The rules of a new page: for each element, the letters that most of its text has. `grid`: the lines of its tables.
+fn rules(v: &[Node], grid: Option<(f32, u32)>) -> String {
+    let mut o = String::new();
+    // Letters of each font, size, colour and weight.
+    let mut found: Vec<Vec<(Letters, usize)>> = vec![vec![]; WITH_LETTERS.len()];
+    let mut count = |tag: usize, runs: &[Run]| {
+        for r in runs.iter().filter(|r| !r.raw) {
+            let of = &mut found[tag];
+            let n = r.text.chars().filter(|c| !c.is_whitespace()).count();
+            // Neither code nor a link says it of the others.
+            if n == 0 || r.code || r.link.is_some() {
+                continue;
+            }
+            let l = Letters { fill: None, ..r.look.clone() };
+            match of.iter().position(|x| x.0 == l) {
+                Some(k) => of[k].1 += n,
+                None if of.len() < 100 => of.push((l, n)),
+                None => {}
+            }
+        }
+    };
+    for n in v {
+        match n {
+            Node::Para(p) => match p.kind {
+                Kind::Heading(n) => count(3 + n.clamp(1, 6) as usize, &p.runs),
+                // A quote has a colour of its own.
+                Kind::Normal if p.quote == 0 => count(is_bare(p) as usize, &p.runs),
+                _ => {}
+            },
+            Node::Table(t, ..) => t.iter().flatten().for_each(|c| count(2 + c.header as usize, &c.runs)),
+        }
+    }
+    let mut same: Vec<(String, Vec<&str>)> = vec![];
+    for ((tag, kind), of) in WITH_LETTERS.iter().zip(&found) {
+        let Some((l, _)) = of.iter().max_by_key(|x| x.1) else { continue };
+        let usual = Letters::usual(kind, false);
+        let mut s = format!("font-family:'{}';font-size:{}pt", bare_name(l.font.as_ref().or(usual.font.as_ref()).map_or("", |f| f)), l.size.or(usual.size).unwrap_or(11.));
+        if let Some(c) = l.color.or(usual.color) {
+            s += &format!(";color:#{c:06x}");
+        }
+        if l.light {
+            s += ";font-weight:normal";
+        }
+        match same.iter_mut().find(|x| x.0 == s) {
+            Some(x) => x.1.push(tag),
+            None => same.push((s, vec![tag])),
+        }
+    }
+    for (s, tags) in same {
+        o += &format!("{}{{{s}}}\n", tags.join(","));
+    }
+    if v.iter().any(|n| matches!(n, Node::Table(..))) {
+        if let Some((w, c)) = grid {
+            o += &format!("table{{border-collapse:collapse}}\ntd,th{{border:{w}pt solid #{c:06x};padding:0 5pt}}\n");
+        }
+    }
+    if o.is_empty() { o } else { format!("<style>\n{o}</style>\n") }
+}
 /// `there`: how the rules of the page align it.
-fn style(a: Align, there: Align, fill: Option<u32>) -> String {
+fn styled(a: Align, there: Align, fill: Option<u32>) -> String {
     let side = match a {
         Align::Center => "center",
         Align::Right => "right",
@@ -735,14 +872,22 @@ fn style(a: Align, there: Align, fill: Option<u32>) -> String {
     if v.is_empty() { String::new() } else { format!(" style=\"{}\"", v.join(";")) }
 }
 
-/// The page, with the head and the end it had (`old`).
-pub(super) fn write(v: &[Node], old: &str, title: &str) -> String {
+/// The page, with the head and the end it had (`old`). `grid`: the lines of the tables of a new one.
+pub(super) fn write(v: &[Node], old: &str, title: &str, grid: Option<(f32, u32)>) -> String {
     let mut o = String::new();
-    let rules = Css::of(&old[..body(old).0]);
+    let style = if old.trim().is_empty() { rules(v, grid) } else { String::new() };
+    let rules = Css::of(if style.is_empty() { &old[..body(old).0] } else { &style });
     let there = |tag: &str| {
-        let s = rules.said(tag, "", "");
+        // Without its class, that is not written.
+        let out = match tag {
+            "td" | "th" => &["body", "table", "tr"][..],
+            _ => &["body"],
+        };
+        let s = rules.said_in(out.iter().fold(0, |a, t| rules.inside(a, t, "")), tag, "", "");
         (letters(&s, false), alignment("", &s).unwrap_or_default())
     };
+    let heads = heads(old);
+    let mut seen = 0;
     let mut quote = 0u8;
     // Open lists, each with an item open.
     let mut lists: Vec<(u32, bool)> = vec![];
@@ -797,7 +942,13 @@ pub(super) fn write(v: &[Node], old: &str, title: &str) -> String {
             }
         }
         match &v[i] {
-            Node::Table(t, _, float) => table(&mut o, t, *float, &there),
+            Node::Table(t, _, float) => {
+                let (columns, first) = first_row(t);
+                let near = heads.iter().enumerate().skip(seen).take(NEAR_TABLES).filter(|h| h.1.columns == columns);
+                let found = near.clone().find(|h| h.1.first == first).or_else(|| near.clone().next());
+                seen = found.map_or(seen, |h| h.0 + 1);
+                table(&mut o, t, *float, &there, found.map_or("", |h| &h.1.source));
+            },
             Node::Para(p) => match &p.kind {
                 Kind::Code(_) | Kind::Raw => {
                     let mut text = String::new();
@@ -826,9 +977,9 @@ pub(super) fn write(v: &[Node], old: &str, title: &str) -> String {
                 Kind::Rule => o.push_str("<hr>\n"),
                 kind => {
                     let tag = if let Kind::Heading(n) = kind { format!("h{n}") } else { "p".into() };
-                    let bare = item.is_some() && tag == "p" && p.align == Align::Left;
+                    let bare = is_bare(p);
                     let (letters, align) = there(if bare { "li" } else { &tag });
-                    let x = inline(&p.runs, &letters);
+                    let x = inline(&p.runs, &letters, &Letters::usual(kind, tag == "p" && q > 0 && item.is_none() && inside == 0));
                     let code = |n: Option<&Node>| matches!(n, Some(Node::Para(Para { kind: Kind::Code(_), .. })));
                     if x.is_empty() && item.is_none() && i > 0 && code(v.get(i - 1)) && code(v.get(i + 1)) {
                         // Only separates two blocks of code.
@@ -836,7 +987,7 @@ pub(super) fn write(v: &[Node], old: &str, title: &str) -> String {
                         o.push_str(&x);
                     } else {
                         let x = if x.is_empty() { "<br>" } else { &x };
-                        o.push_str(&format!("<{tag}{}>{x}</{tag}>", style(p.align, align, None)));
+                        o.push_str(&format!("<{tag}{}>{x}</{tag}>", styled(p.align, align, None)));
                         if item.is_none() {
                             o.push('\n');
                         }
@@ -849,7 +1000,7 @@ pub(super) fn write(v: &[Node], old: &str, title: &str) -> String {
     close_lists(&mut o, &mut lists, 0);
     o.push_str(&"</blockquote>\n".repeat(quote as usize));
     if old.trim().is_empty() {
-        return format!("<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>{}</title>\n</head>\n<body>\n{o}</body>\n</html>\n", escape(title));
+        return format!("<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>{}</title>\n{style}</head>\n<body>\n{o}</body>\n</html>\n", escape(title));
     }
     let (a, b) = body(old);
     let mut head = old[..a].to_string();
@@ -862,11 +1013,16 @@ pub(super) fn write(v: &[Node], old: &str, title: &str) -> String {
     format!("{head}{gap}{o}{}", &old[b.max(a)..]).replace("\r\n", "\n")
 }
 
-fn table(o: &mut String, t: &[Vec<Cell>], float: Option<crate::html::HtmlFloat>, there: &dyn Fn(&str) -> (Letters, Align)) {
+fn table(o: &mut String, t: &[Vec<Cell>], float: Option<crate::html::HtmlFloat>, there: &dyn Fn(&str) -> (Letters, Align), head: &str) {
     let known = [there("td"), there("th")];
+    let usual = Letters::usual(&Kind::Normal, false);
     match float {
         Some(f) => o.push_str(&format!("<table style=\"{}\">\n", f.css())),
         None => o.push_str("<table>\n"),
+    }
+    if !head.is_empty() {
+        o.push_str(head);
+        o.push('\n');
     }
     for r in t {
         o.push_str("<tr>");
@@ -879,7 +1035,7 @@ fn table(o: &mut String, t: &[Vec<Cell>], float: Option<crate::html::HtmlFloat>,
                 }
             }
             let (letters, align) = &known[c.header as usize];
-            o.push_str(&format!("<{tag}{a}{}>{}</{tag}>", style(c.align, *align, c.fill), inline(&c.runs, letters)));
+            o.push_str(&format!("<{tag}{a}{}>{}</{tag}>", styled(c.align, *align, c.fill), inline(&c.runs, letters, &usual)));
         }
         o.push_str("</tr>\n");
     }

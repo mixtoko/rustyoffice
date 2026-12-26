@@ -154,6 +154,10 @@ struct Whole<'a> {
     in_cell: bool,
     /// Those of the document it comes from: with them, it says what letters are not like that.
     usual: Option<&'a crate::UsualLetters>,
+    /// The letters of a document that is a page of its own, that says them in its rules and in the letters that are
+    /// not as those, and what the headings of each level have.
+    page: Option<&'a crate::UsualLetters>,
+    levels: [Option<&'a crate::PropC>; 6],
 }
 impl Whole<'_> {
     /// What an object leaves in the line; the text it has inside goes to `after`.
@@ -192,6 +196,11 @@ fn paragraph_html(p: &Paragraph, w: &mut Whole, after: &mut String) -> String {
     let mut o = String::new();
     let mut link: Option<&str> = None;
     let (mut ruby, mut ends) = (None, String::new());
+    let usual = w.page.map(|u| {
+        let of = u.of(&p.prop);
+        let level = p.prop.outline.filter(|n| *n < 6);
+        level.map_or(of, |n| w.levels[n as usize].get_or_insert(of))
+    });
     for t in p.chunks.iter().filter(|t| !deleted(t)) {
         let x = match &t.content {
             RunContent::Text(x) => escape(x),
@@ -245,12 +254,16 @@ fn paragraph_html(p: &Paragraph, w: &mut Whole, after: &mut String) -> String {
             }
         }
         // White on the dark background of its cell; elsewhere the page has its own.
-        if let Some(c) = t.prop.color.filter(|_| w.in_cell && e.is_none()) {
+        if let Some(c) = t.prop.color.filter(|_| w.in_cell && e.is_none() && usual.is_none()) {
             opener.push_str(&format!("<span style=\"color:#{:06X}\">", c & 0xFF_FFFF));
             closes.push_str("</span>");
         }
-        if let Some(u) = w.usual.filter(|_| !w.in_cell && !note).map(|u| u.of(&p.prop)) {
-            let css = own_look(&t.prop, u, e.is_some());
+        if let Some(u) = usual.or(w.usual.filter(|_| !w.in_cell).map(|u| u.of(&p.prop))).filter(|_| !note) {
+            let mut css = own_look(&t.prop, u, e.is_some(), usual.is_some());
+            if usual.is_some() {
+                // A page has nothing else that says what its headings are.
+                css += if u.bold && !t.prop.bold && p.prop.outline.is_some_and(|n| n < 6) { "font-weight:normal;" } else { "" };
+            }
             if !css.is_empty() {
                 opener.push_str(&format!("<span style=\"{css}\">"));
                 closes.push_str("</span>");
@@ -272,8 +285,9 @@ fn paragraph_html(p: &Paragraph, w: &mut Whole, after: &mut String) -> String {
     }
     o
 }
-/// The font, size and colours of some letters that are not the usual ones, in CSS.
-fn own_look(c: &crate::PropC, usual: &crate::PropC, link: bool) -> String {
+/// The font, size and colours of some letters that are not the usual ones, in CSS. `page`: over the rules of
+/// one, that say the usual ones, black is said too if those are not.
+fn own_look(c: &crate::PropC, usual: &crate::PropC, link: bool, page: bool) -> String {
     let mut o = String::new();
     if c.font != usual.font {
         o += &format!("font-family:'{}';", escape(&c.font.replace(['\'', '"', ';'], "")));
@@ -281,7 +295,8 @@ fn own_look(c: &crate::PropC, usual: &crate::PropC, link: bool) -> String {
     if c.size != usual.size {
         o += &format!("font-size:{}pt;", (c.size * 10.).round() / 10.);
     }
-    if let Some(k) = c.color.filter(|k| Some(*k) != usual.color && !link) {
+    let own = if page { Some(c.color.unwrap_or(0)).filter(|k| *k != usual.color.unwrap_or(0)) } else { c.color.filter(|k| Some(*k) != usual.color) };
+    if let Some(k) = own.filter(|_| !link) {
         o += &format!("color:#{:06X};", k & 0xFF_FFFF);
     }
     if let Some(k) = c.background.filter(|k| Some(*k) != usual.background) {
@@ -440,12 +455,15 @@ pub fn html(d: &Document, title: &str) -> String {
 pub fn page(d: &Document, title: &str) -> (String, Vec<String>) {
     let joined = crate::typography::without_drop_caps(d);
     let d = joined.as_ref().unwrap_or(d);
-    let (o, lost) = whole(d, title, Some(Default::default()));
+    let (o, mut lost) = whole(d, title, Some(Default::default()));
+    lost.looks = crate::unsaid::by_an_export(d);
     (o, losses(d, lost))
 }
 fn whole(d: &Document, title: &str, room: Option<carried::Room>) -> (String, Lost) {
-    let mut o = format!("<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>{}</title>\n<style>body{{max-width:46em;margin:2em auto;font-family:sans-serif;line-height:1.4}}table{{border-collapse:collapse}}img{{max-width:100%;height:auto}}</style>\n</head>\n<body>\n", escape(title));
-    let mut w = Whole { data: d.field_data.clone(), notes: &d.notes, room, ..Default::default() };
+    let mut o = String::new();
+    // A page that takes its pictures with it takes its letters too; a message has those of who reads it.
+    let page = room.is_some().then_some(&*d.usual);
+    let mut w = Whole { data: d.field_data.clone(), notes: &d.notes, room, page, ..Default::default() };
     for s in &d.sections {
         blocks_html(&s.blocks, &mut w, &mut o);
     }
@@ -455,6 +473,26 @@ fn whole(d: &Document, title: &str, room: Option<carried::Room>) -> (String, Los
             blocks_html(&n.blocks, &mut w, &mut o);
         }
     }
-    o.push_str("</body>\n</html>\n");
-    (o, w.lost)
+    let fonts = page.map_or("body{font-family:sans-serif}".into(), |u| {
+        let mut o = format!("body,p,li,td{{{}}}", rule(&u.text, false));
+        for (n, c) in w.levels.iter().enumerate() {
+            if let Some(c) = c {
+                o += &format!("h{}{{{}}}", n + 1, rule(c, true));
+            }
+        }
+        o
+    });
+    let head = format!("<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>{}</title>\n<style>body{{max-width:46em;margin:2em auto;line-height:1.4}}{fonts}table{{border-collapse:collapse}}img{{max-width:100%;height:auto}}</style>\n</head>\n<body>\n", escape(title));
+    (head + &o + "</body>\n</html>\n", w.lost)
+}
+/// What the letters of the text or of a heading are, for the rules of a page.
+fn rule(c: &crate::PropC, heading: bool) -> String {
+    let mut o = format!("font-family:'{}',sans-serif;font-size:{}pt", c.font.replace(['\'', '"', ';', '\\', '<', '{', '}'], ""), (c.size * 10.).round() / 10.);
+    if let Some(k) = c.color {
+        o += &format!(";color:#{:06X}", k & 0xFF_FFFF);
+    }
+    if heading && !c.bold {
+        o += ";font-weight:normal";
+    }
+    o
 }

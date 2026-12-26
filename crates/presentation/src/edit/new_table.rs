@@ -8,7 +8,7 @@ pub const ROW_HEIGHT: f32 = 29.2;
 pub const MAX_TABLE: (usize, usize) = (100, 40);
 
 /// Cell of a table that comes from elsewhere. The colours of the text are those of the table's
-/// style unless the cell brings its own background.
+/// style unless the cell brings its own background, or they stand out by themselves.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct NewCell {
     pub text: String,
@@ -20,13 +20,23 @@ pub struct NewCell {
     pub align: &'static str,
 }
 
-fn cell_xml(c: &NewCell, a: &str) -> String {
+/// A colour, and not a grey, that is seen over the light rows of the style of the table.
+fn stands_out(c: u32) -> bool {
+    let p = [16, 8, 0].map(|k| c >> k & 255);
+    let (a, z) = (p[0].max(p[1]).max(p[2]), p[0].min(p[1]).min(p[2]));
+    a - z >= 80 && p[0] * 3 + p[1] * 6 + p[2] < 1900
+}
+/// `first`: of the first row, that has a dark background in the style.
+fn cell_xml(c: &NewCell, first: bool, a: &str) -> String {
     let lang = crate::text_language();
     let ppr = if matches!(c.align, "" | "l") { String::new() } else { format!("<{a}:pPr algn=\"{}\"/>", c.align) };
     let solid = |c: u32| format!("<{a}:solidFill>{}</{a}:solidFill>", ooxml::theme::picked::dml(&format!("{a}:"), c, ""));
     let on = |b: bool, n: &str| if b { format!(" {n}=\"1\"") } else { String::new() };
     let look = format!("{}{}", on(c.bold, "b"), on(c.italic, "i"));
-    let color = c.fill.map_or(String::new(), |_| solid(c.color.unwrap_or(0)));
+    let own = c.color.filter(|k| stands_out(*k));
+    // The letters somebody coloured were on the white of the sheet.
+    let fill = c.fill.or(own.filter(|_| first).map(|_| 0xFF_FFFF));
+    let color = fill.map(|_| c.color.unwrap_or(0)).or(own).map_or(String::new(), solid);
     let p: String = c
         .text
         .split('\n')
@@ -39,7 +49,7 @@ fn cell_xml(c: &NewCell, a: &str) -> String {
             }
         })
         .collect();
-    let fill = c.fill.map_or(String::new(), solid);
+    let fill = fill.map_or(String::new(), solid);
     format!("<{a}:tc><{a}:txBody><{a}:bodyPr/><{a}:lstStyle/>{p}</{a}:txBody><{a}:tcPr>{fill}</{a}:tcPr></{a}:tc>")
 }
 
@@ -65,8 +75,9 @@ impl Editor {
             let grid: String = long.iter().map(|l| format!("<{a}:gridCol w=\"{}\"/>", emu(w * l / all))).collect();
             let rows: String = cells
                 .iter()
-                .map(|r| {
-                    let v: String = (0..cols).map(|k| cell_xml(r.get(k).unwrap_or(&empty), a)).collect();
+                .enumerate()
+                .map(|(n, r)| {
+                    let v: String = (0..cols).map(|k| cell_xml(r.get(k).unwrap_or(&empty), n == 0, a)).collect();
                     format!("<{a}:tr h=\"{}\">{v}</{a}:tr>", emu(ROW_HEIGHT))
                 })
                 .collect();
@@ -97,6 +108,11 @@ mod tests {
         let text = |k: usize| t.cells[k].text.checkpoints.iter().map(|h| h.log.as_str()).collect::<Vec<_>>().join("|");
         assert_eq!(t.cells.len(), 6);
         assert_eq!((text(1).as_str(), text(2).as_str(), text(3).as_str()), ("Ventas & más", "Norte|Sur", "1.200,50"));
+        // The red of a sheet is still red, and black is that of the style.
+        let ink = |color: u32, first: bool| cell_xml(&NewCell { color: Some(color), ..c("x") }, first, "a");
+        assert!(ink(0xFF0000, false).contains("FF0000") && !ink(0xFF0000, false).contains("FFFFFF"));
+        assert!(ink(0xFF0000, true).contains("FF0000") && ink(0xFF0000, true).contains("FFFFFF"), "over the dark first row");
+        assert!([0, 0x222222, 0xFFFFFF, 0xFFFF00].iter().all(|k| !ink(*k, false).contains("solidFill")));
         assert!(e.insert_cells(0, &[]).is_err());
         assert!(e.insert_cells(0, &vec![vec![c("x")]; 101]).is_err());
     }

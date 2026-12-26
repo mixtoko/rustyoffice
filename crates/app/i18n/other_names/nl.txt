@@ -5,7 +5,7 @@
 Letters(Brush)	opmaak kopiëren; kwast; opmaak klonen
 PasteValues	waarden plakken; transponeren; plakopties
 Print	afdrukvoorbeeld; printer; selectie afdrukken; dubbelzijdig afdrukken
-ExportPdf	opslaan als pdf; pdf maken; converteren naar pdf
+ExportPdf	opslaan als pdf; pdf maken; converteren naar pdf; opslaan in pdf
 Password(SaveAs)	versleutelen met wachtwoord; beveiligen met wachtwoord
 Common(Preferences)	opties; instellingen; taal van de interface; gebruikersnaam; automatisch opslaan; standaardlettertype; maateenheden
 MyBars(Open(Quick))	lint aanpassen; werkbalk snelle toegang; werkbalken
@@ -23,9 +23,9 @@ RecentMenu(false)	recente bestanden; recent openen
 Common(Templates)	nieuw van sjabloon; sjabloonbeheer
 Keys(Change)	toetsenbord aanpassen; sneltoetsen aanpassen
 Keys(Help)	sneltoetsen; toetscombinaties
-Spell(Check)	spelling en grammatica; spellingcontrole; controle
+Spell(Check)	spelling en grammatica; spellingcontrole; controle; corrigeren; fouten
 Spell(AutocorrectOptions)	autocorrectie; typografische aanhalingstekens; automatische opmaak
-Spell(LangMenu)	controletaal; taal instellen
+Spell(LangMenu)	controletaal; taal instellen; taal wijzigen
 Spell(Dictionaries)	woordenboek installeren
 Find	tekst zoeken
 Keys(Replace)	zoeken en vervangen
@@ -41,6 +41,8 @@ Signing(ExportSigned)	digitale handtekening; document ondertekenen; certificaat
 ~Quitar formato	opmaak wissen; directe opmaak wissen; alle opmaak wissen
 ~Tamaño de la letra	tekengrootte; lettergrootte
 ~Color de la letra	tekstkleur; letterkleur
+Size(-1)	lettertype verkleinen
+Size(1)	lettertype vergroten
 =calc
 Dialog(Calc(More(Quick(Merge { rows: true }))))	samenvoegen per rij; cellen horizontaal samenvoegen
 Habit(PasteOnly(0))	waarden plakken; plakken zonder formules
@@ -138,10 +140,10 @@ WriterLayout(Protect)	bewerken beperken; alleen-lezen
 MailMerge(Open)	afdruk samenvoegen; standaardbrieven; verzendlijsten
 WriterLayout(PageFormat)	pagina-instelling; pagina-opmaakprofiel; papierformaat
 WriterLayout(PageNumbers)	nummering beginnen bij; Romeinse cijfers
-Ribbon(Part(Turned))	liggend; staand; afdrukstand
+Ribbon(Part(Turned))	liggend; staand; afdrukstand; liggende pagina
 WriterLayout(TurnPage)	één liggende pagina
 Writer(DifferentFirst)	eerste pagina afwijkend
-Ribbon(Part(PageNumber(true)))	paginanummers; pagina's nummeren
+Ribbon(Part(PageNumber(true)))	paginanummers; pagina's nummeren; paginanummer toevoegen
 Writer(SectionBreak)	nieuwe sectie; handmatig einde
 WriterLayout(AutoText)	autotekst; snelonderdelen; bouwstenen
 WriterLayout(Thesaurus)	synoniemen; synoniemenlijst
@@ -163,10 +165,19 @@ Dialog(Open(Envelope))	enveloppen
 WriterLayout(UpdateAll)	veld bijwerken; velden bijwerken; inhoudsopgave bijwerken
 Ribbon(Part(Paper))	paginaformaat; papierformaat
 PageMenu	pagina-indeling; pagina-instelling
-WriterLayout(Divide)	cellen splitsen
+WriterLayout(Divide)	cellen splitsen; cel opdelen
 Herr(SpecialChars)	tijdelijk afbreekstreepje; vaste spatie
 WriterLayout(Tool(WordCount))	woorden tellen; aantal woorden
 Lists(Menu)	lijst met meerdere niveaus
+RemoveTable	tabel weghalen
+WriterLayout(Merge)	cellen verenigen
+TableCells(false, false)	nieuwe rij; rij toevoegen
+WriterLayout(TableBorders)	geen randen; randen verwijderen
+Equation	vierkantswortel
+WriterLayout(Crop)	foto bijsnijden
+WriterLayout(Tool(FitColumns))	automatisch aanpassen
+WriterLayout(TableFormula)	som; optellen
+WriterLayout(ShadeMenu)	celkleur
 =impress
 Ribbon(Part(Slides(Show(0))))	presentatorweergave; twee schermen
 Print	hand-outs; notities afdrukken; dia's per pagina

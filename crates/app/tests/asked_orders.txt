@@ -128,6 +128,26 @@ ordenar	WriterLayout(Sort)
 alinear al centro	WriterLayout(Cells(1, 1))
 centrar	HAlign(1)
 justificar	HAlign(3)
+guardar en pdf	ExportPdf
+quitar tabla	RemoveTable
+fusionar celdas	WriterLayout(Merge)
+fila nueva	TableCells(false, false)
+sin bordes	WriterLayout(TableBorders)
+quitar bordes	WriterLayout(TableBorders)
+cambiar idioma	Spell(LangMenu)
+hoja apaisada	Ribbon(Part(Turned))
+borrar página	-
+faltas	Spell(Check)
+emoji	-
+raíz cuadrada	Equation
+recortar foto	WriterLayout(Crop)
+poner número a las páginas	Ribbon(Part(PageNumber(true)))
+header	OpenHeaderFooter(false)
+ajuste automático	WriterLayout(Tool(FitColumns))
+corregir	Spell(Check)
+sumar	WriterLayout(TableFormula)
+partir celda	WriterLayout(Divide)
+color de celda	WriterLayout(ShadeMenu)
 =es calc
 fijar filas y columnas	Freeze
 inmovilizar paneles	Freeze
@@ -549,6 +569,19 @@ merge cells	WriterLayout(Merge)
 insert row	WriterLayout(TableBefore(false))
 delete row	TableCells(false, true)
 sort	WriterLayout(Sort)
+double space	LineSpacingMenu
+shrink font	Size(-1)
+grow font	Size(1)
+remove table	RemoveTable
+join cells	WriterLayout(Merge)
+new row	TableCells(false, false)
+no borders	WriterLayout(TableBorders)
+change language	Spell(LangMenu)
+typos	Spell(Check)
+square root	Equation
+autofit	WriterLayout(Tool(FitColumns))
+sum	WriterLayout(TableFormula)
+cell color	WriterLayout(ShadeMenu)
 =en calc
 decrease decimal	Decimals(-1)
 increase decimal	Decimals(1)

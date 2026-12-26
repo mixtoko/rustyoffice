@@ -5,7 +5,7 @@
 Letters(Brush)	format übertragen; pinsel; format kopieren
 PasteValues	inhalte einfügen; werte einfügen; transponieren; einfügeoptionen
 Print	seitenansicht; druckvorschau; drucker; auswahl drucken; beidseitig drucken
-ExportPdf	als pdf speichern; pdf erstellen; in pdf umwandeln
+ExportPdf	als pdf speichern; pdf erstellen; in pdf umwandeln; in pdf speichern
 Password(SaveAs)	mit kennwort verschlüsseln; kennwortschutz; passwort
 Common(Preferences)	optionen; einstellungen; sprache der oberfläche; benutzername; automatisch speichern; autowiederherstellen; standardschriftart; maßeinheiten
 MyBars(Open(Quick))	menüband anpassen; symbolleiste für den schnellzugriff; symbolleisten
@@ -23,9 +23,9 @@ RecentMenu(false)	zuletzt verwendet; zuletzt verwendete dateien
 Common(Templates)	neu aus vorlage; vorlagenverwaltung
 Keys(Change)	tastatur anpassen; tastenkombinationen anpassen
 Keys(Help)	tastenkombinationen; tastenkürzel
-Spell(Check)	rechtschreibung und grammatik; rechtschreibprüfung; korrekturhilfen
+Spell(Check)	rechtschreibung und grammatik; rechtschreibprüfung; korrekturhilfen; korrigieren; fehler
 Spell(AutocorrectOptions)	autokorrektur; typografische anführungszeichen; während der eingabe ersetzen
-Spell(LangMenu)	korrektursprache; sprache festlegen
+Spell(LangMenu)	korrektursprache; sprache festlegen; sprache ändern
 Spell(Dictionaries)	wörterbuch installieren
 Find	suche; text suchen; navigationsbereich
 Keys(Replace)	suchen und ersetzen
@@ -41,6 +41,8 @@ Signing(ExportSigned)	digitale signatur; dokument signieren; zertifikat
 ~Quitar formato	formatierung löschen; direkte formatierung löschen; alle formatierungen löschen
 ~Tamaño de la letra	schriftgrad; schriftgröße
 ~Color de la letra	schriftfarbe
+Size(-1)	schrift verkleinern
+Size(1)	schrift vergrößern
 =calc
 Dialog(Calc(More(Quick(Merge { rows: true }))))	verbinden über; zeilenweise verbinden
 Habit(PasteOnly(0))	werte einfügen; ohne formeln einfügen
@@ -138,10 +140,10 @@ WriterLayout(Protect)	Bearbeitung einschränken; schreibgeschützt
 MailMerge(Open)	Seriendruck; Serienbrief; Sendungen; Briefe
 WriterLayout(PageFormat)	Seite einrichten; Seitenvorlage; Bundsteg; Papierformat
 WriterLayout(PageNumbers)	Seitennummerierung beginnen bei; römische Zahlen
-Ribbon(Part(Turned))	Querformat; Hochformat; Ausrichtung
+Ribbon(Part(Turned))	Querformat; Hochformat; Ausrichtung; seite im querformat
 WriterLayout(TurnPage)	eine Seite im Querformat
 Writer(DifferentFirst)	erste Seite anders
-Ribbon(Part(PageNumber(true)))	Seitenzahlen; Seiten nummerieren
+Ribbon(Part(PageNumber(true)))	Seitenzahlen; Seiten nummerieren; seitenzahl einfügen
 Writer(SectionBreak)	neuer Abschnitt; manueller Umbruch
 WriterLayout(AutoText)	AutoText; Schnellbausteine; Bausteine
 WriterLayout(Thesaurus)	Synonyme; Thesaurus
@@ -163,10 +165,19 @@ Dialog(Open(Envelope))	umschläge; briefumschlag
 WriterLayout(UpdateAll)	feld aktualisieren; felder aktualisieren; inhaltsverzeichnis aktualisieren
 Ribbon(Part(Paper))	papierformat; seitengröße; seitenformat
 PageMenu	seitenlayout; seite einrichten
-WriterLayout(Divide)	zellen teilen
+WriterLayout(Divide)	zellen teilen; zelle aufteilen
 Herr(SpecialChars)	bedingter trennstrich; geschütztes leerzeichen; weiches trennzeichen
 WriterLayout(Tool(WordCount))	wörter zählen; wortanzahl
 Lists(Menu)	liste mit mehreren ebenen
+RemoveTable	tabelle entfernen
+WriterLayout(Merge)	zellen zusammenführen
+TableCells(false, false)	neue zeile
+WriterLayout(TableBorders)	ohne rahmen; rahmen entfernen
+Equation	quadratwurzel
+WriterLayout(Crop)	foto zuschneiden
+WriterLayout(Tool(FitColumns))	automatisch anpassen
+WriterLayout(TableFormula)	summe
+WriterLayout(ShadeMenu)	zellenfarbe
 =impress
 Ribbon(Part(Slides(Show(0))))	referentenansicht; zwei bildschirme
 Print	handzettel; notizen drucken; folien pro seite

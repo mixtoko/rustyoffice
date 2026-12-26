@@ -5,7 +5,7 @@
 Letters(Brush)	format painter; paintbrush; clone formatting
 PasteValues	paste values; paste without formatting; transpose; paste options; paste unformatted text
 Print	print preview; printer; print layout preview; page preview; print selection; print on both sides
-ExportPdf	save as pdf; create pdf; convert to pdf
+ExportPdf	save as pdf; create pdf; convert to pdf; print to pdf; save to pdf
 Password(SaveAs)	encrypt with password; password protect
 Common(Preferences)	options; settings; interface language; user name; autosave; autorecover; default font; units of measurement
 MyBars(Open(Quick))	customize ribbon; quick access toolbar; toolbars
@@ -23,9 +23,9 @@ RecentMenu(false)	recent files; open recent
 Common(Templates)	new from template; template manager
 Keys(Change)	customize keyboard; customize shortcuts
 Keys(Help)	shortcut keys; keyboard shortcuts
-Spell(Check)	spelling and grammar; spell checker; proofing; spelling; check spelling
+Spell(Check)	spelling and grammar; spell checker; proofing; spelling; check spelling; typos; mistakes; correct
 Spell(AutocorrectOptions)	autocorrect; smart quotes; replace text as you type; autoformat as you type
-Spell(LangMenu)	proofing language; set language
+Spell(LangMenu)	proofing language; set language; change language
 Spell(Dictionaries)	install dictionary; add proofing language
 Find	search; find text; navigation
 Keys(Replace)	find and replace; search and replace
@@ -42,6 +42,8 @@ Signing(ExportSigned)	digital signature; sign document; certificate
 ~Tamaño de la letra	font size
 ~Color de la letra	font color; text color
 ~Tipo de letra	font name; typeface
+Size(-1)	shrink font
+Size(1)	grow font
 =calc
 Dialog(Calc(More(Quick(Merge { rows: true }))))	merge across; merge rows
 Habit(PasteOnly(0))	paste values; paste without formulas; values and number
@@ -131,7 +133,7 @@ Herr(SpecialChars)	optional hyphen; soft hyphen; nonbreaking space; non-breaking
 WriterLayout(HyphenOptions)	hyphenation
 MenuColor(true)	highlight; highlighter; text highlight color
 Writer(Paragraph)	indent; hanging indent; first line indent; spacing; line spacing options; keep with next; widow control
-LineSpacingMenu	double spacing; line and paragraph spacing; single spacing
+LineSpacingMenu	double spacing; line and paragraph spacing; single spacing; double space
 WriterLayout(Navigator)	navigation pane; document outline; document map; go to heading
 WriterLayout(Tool(Colors))	theme; themes; style set; document formatting; theme fonts
 WriterLayout(Contents)	index; table of contents; contents; toc
@@ -146,10 +148,10 @@ WriterLayout(Protect)	restrict editing; read only; lock document; !protect docum
 MailMerge(Open)	mail merge wizard; form letters; letters; mailings
 WriterLayout(PageFormat)	page setup; page style; gutter; paper size
 WriterLayout(PageNumbers)	start page numbering later; start at; roman numerals; first page number
-Ribbon(Part(Turned))	landscape; portrait; page orientation
+Ribbon(Part(Turned))	landscape; portrait; page orientation; landscape page
 WriterLayout(TurnPage)	one landscape page; rotate one page
 Writer(DifferentFirst)	different first page; no number on the cover
-Ribbon(Part(PageNumber(true)))	page numbers; number pages; bottom of page
+Ribbon(Part(PageNumber(true)))	page numbers; number pages; bottom of page; add page numbers
 Writer(SectionBreak)	new section; manual break; insert break
 WriterLayout(AutoText)	autotext; quick parts; building blocks
 WriterLayout(Thesaurus)	synonyms; thesaurus
@@ -178,14 +180,23 @@ Lists(Menu)	multilevel list
 ListText(true)	numbering
 WriterLayout(Styles)	modify style; new style; styles pane; styles
 Writer(Link)	insert link; link
-WriterLayout(Divide)	split cells
+WriterLayout(Divide)	split cells; divide cell
 TableCells(false, true)	delete rows
 TableCells(true, true)	delete columns
 ~Más formas…	shapes; insert shapes
-Equation	equation; math; insert equation
+Equation	equation; math; insert equation; square root
 PasteValues	paste special
 Writer(Decide(true))	accept change; accept changes
 Writer(Decide(false))	reject change; reject changes
+RemoveTable	remove table
+WriterLayout(Merge)	join cells; combine cells
+TableCells(false, false)	new row; add row
+WriterLayout(TableBorders)	no borders; no border; remove borders
+WriterLayout(Crop)	crop photo; trim picture
+OpenHeaderFooter(false)	header; page header
+WriterLayout(Tool(FitColumns))	autofit; auto fit
+WriterLayout(TableFormula)	sum; add up
+WriterLayout(ShadeMenu)	cell color; cell colour
 =impress
 Ribbon(Part(Slides(Show(0))))	presenter view; use presenter view; two screens
 Print	handouts; print handouts; print notes; slides per page

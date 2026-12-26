@@ -5,7 +5,7 @@
 Letters(Brush)	formatu-pintzela; klonatu formatua
 PasteValues	itsatsi balioak; irauli; itsatsi formaturik gabe
 Print	inprimatzeko aurrebista; inprimagailua; inprimatu hautapena; inprimatu bi aldeetan
-ExportPdf	gorde pdf gisa; sortu pdfa; bihurtu pdf
+ExportPdf	gorde pdf gisa; sortu pdfa; bihurtu pdf; gorde pdf-n
 Password(SaveAs)	enkriptatu pasahitzarekin; babestu pasahitzarekin
 Common(Preferences)	aukerak; ezarpenak; interfazearen hizkuntza; erabiltzaile-izena; gordetze automatikoa; letra-tipo lehenetsia; neurri-unitateak
 MyBars(Open(Quick))	pertsonalizatu zinta; sarbide bizkorreko barra; tresna-barrak
@@ -23,9 +23,9 @@ RecentMenu(false)	azken fitxategiak; ireki azkenak
 Common(Templates)	berria txantiloitik; txantiloi-kudeatzailea
 Keys(Change)	pertsonalizatu teklatua; pertsonalizatu lasterbideak
 Keys(Help)	laster-teklak; teklatuko lasterbideak
-Spell(Check)	ortografia eta gramatika; zuzentzaile ortografikoa
+Spell(Check)	ortografia eta gramatika; zuzentzaile ortografikoa; zuzendu; akatsak
 Spell(AutocorrectOptions)	autozuzenketa; komatxo tipografikoak; formatu automatikoa
-Spell(LangMenu)	zuzenketa-hizkuntza; ezarri hizkuntza
+Spell(LangMenu)	zuzenketa-hizkuntza; ezarri hizkuntza; aldatu hizkuntza
 Spell(Dictionaries)	instalatu hiztegia
 Find	bilatu testua
 Keys(Replace)	bilatu eta ordeztu
@@ -41,6 +41,8 @@ Signing(ExportSigned)	sinadura digitala; sinatu dokumentua; ziurtagiria
 ~Quitar formato	garbitu formatua; garbitu formatu zuzena
 ~Tamaño de la letra	letra-tamaina
 ~Color de la letra	letra-kolorea
+Size(-1)	txikitu letra
+Size(1)	handitu letra
 =calc
 Dialog(Calc(More(Quick(Merge { rows: true }))))	batu horizontalki; batu errenkadaka
 Habit(PasteOnly(0))	itsatsi balioak; itsatsi formularik gabe
@@ -138,10 +140,10 @@ WriterLayout(Protect)	mugatu edizioa; irakurtzeko soilik
 MailMerge(Open)	gutun-konbinazioa; gutunak
 WriterLayout(PageFormat)	orriaren konfigurazioa; orri-estiloa
 WriterLayout(PageNumbers)	zenbakitzea beste orri batean hasi; zenbaki erromatarrak
-Ribbon(Part(Turned))	horizontala; bertikala; orriaren orientazioa
+Ribbon(Part(Turned))	horizontala; bertikala; orriaren orientazioa; orri horizontala
 WriterLayout(TurnPage)	orri horizontal bakarra
 Writer(DifferentFirst)	lehen orri desberdina
-Ribbon(Part(PageNumber(true)))	orri-zenbakiak; orriak zenbakitu
+Ribbon(Part(PageNumber(true)))	orri-zenbakiak; orriak zenbakitu; jarri zenbakia orriei
 Writer(SectionBreak)	atal berria; eskuzko jauzia
 WriterLayout(AutoText)	testu automatikoa; pieza azkarrak
 WriterLayout(Thesaurus)	sinonimoak; thesaurusa
@@ -163,10 +165,19 @@ Dialog(Open(Envelope))	gutun-azalak
 WriterLayout(UpdateAll)	eguneratu eremua; eguneratu eremuak
 Ribbon(Part(Paper))	orriaren tamaina; paperaren tamaina
 PageMenu	orriaren diseinua; orriaren konfigurazioa
-WriterLayout(Divide)	zatitu gelaxkak
+WriterLayout(Divide)	zatitu gelaxkak; banatu gelaxka
 Herr(SpecialChars)	aukerako marratxoa
 WriterLayout(Tool(WordCount))	hitz kopurua; zenbatu hitzak
 Lists(Menu)	maila anitzeko zerrenda
+RemoveTable	kendu taula
+WriterLayout(Merge)	batu gelaxkak
+TableCells(false, false)	errenkada berria
+WriterLayout(TableBorders)	ertzik gabe; kendu ertzak
+Equation	erro karratua
+WriterLayout(Crop)	moztu argazkia
+WriterLayout(Tool(FitColumns))	doitze automatikoa
+WriterLayout(TableFormula)	batura; batu
+WriterLayout(ShadeMenu)	gelaxkaren kolorea
 =impress
 Ribbon(Part(Slides(Show(0))))	aurkezlearen ikuspegia; bi pantaila
 Print	esku-orriak; inprimatu oharrak; diapositibak orriko
