@@ -164,7 +164,7 @@ impl App {
             }
             return true;
         }
-        if self.double_click_chart(x, y) {
+        if self.double_click_chart(x, y) || self.go_to_seen(item) {
             return true;
         }
         self.choose_items(vec![item]);

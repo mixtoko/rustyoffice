@@ -2087,7 +2087,7 @@ Hojas siguientes	Next Sheets
 Nombre de la hoja	Sheet Name
 Fórmula {}	Formula {}
 Hoja {} de {}	Sheet {} of {}
-Selección {}{}:{}{}	Selection {}{}:{}{}
+Selección {}	Selection {}
 {} y {} más	{} and {} more
 Letra más pequeña	Decrease Font Size
 # Interface language and more spreadsheet locales
@@ -4927,8 +4927,6 @@ Escala a lo ancho (%)	Width scale (%)
 Tamaño original	Original Size
 Formato de los nuevos	Format of new files
 Copia de seguridad (.bak) al guardar	Backup copy (.bak) when saving
-Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
-OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
 El título del documento en la ventana	Document title in the window
 Notas del orador como notas del PDF	Speaker notes as PDF notes
 Ocultar el menú del visor	Hide the viewer’s menu bar
@@ -5595,6 +5593,16 @@ Inclinar…	Slant…
 La parte de arriba hacia la derecha (°)	The top to the right (°)
 El lado derecho hacia abajo (°)	The right side down (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Also with the mouse: drag the handle in the middle of a side with Ctrl
+Celdas que se ven	Cells shown
+Copia antes las celdas que se verán	Copy the cells to show first
+Es una imagen de esas celdas que cambia con ellas.	It is a picture of those cells that changes with them.
+Esas celdas están en una hoja oculta	Those cells are in a hidden sheet
+Imagen vinculada a celdas	Picture Linked to Cells
+Las celdas que enseñaba esta imagen ya no están	The cells this picture showed are gone
+Se pone en la celda	Placed at cell
+Grosor del borde	Border width
+Imagen vinculada	Linked Picture
+Imagen vinculada a celdas…	Picture Linked to Cells…
 Acepta solo si lo reconoces y te fías del libro.	Accept only if you recognise it and trust the workbook.
 Se van a descargar estas direcciones de internet:	These internet addresses are going to be downloaded:
 Guardar en el libro la dirección, para poder actualizar los datos	Keep the address in the workbook, so the data can be refreshed
@@ -5819,6 +5827,18 @@ Modificar patrón	Edit Master
 cinta::Fondo	Background
 Duplicar diapositiva	Duplicate Slide
 Opciones de la línea de cota…	Dimension Line Options…
+Elegir una carpeta…	Choose a folder…
+Esa carpeta no se puede usar: tiene un nombre que no se puede guardar	That folder cannot be used: its name cannot be saved
+Hojas de un libro nuevo	Sheets in a new workbook
+La última que se usó	The last one used
+Tamaño de la interfaz	Size of the interface
+Carpeta de documentos	Documents folder
+Nombres de función en inglés	Function names in English
+Referencias L1C1: filas y columnas con números (R1C1)	R1C1 references: rows and columns by number
+PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en LibreOffice.	PowerPoint has no overline and will not show it. In ODP, LibreOffice shows it too.
+Raya (veces el grosor)	Dash (times the width)
+Hueco	Gap
+Propio	Custom
 Dura {}	Lasts {}
 Quitar del final	Remove from the end
 Aparece en	Fade in
@@ -5826,3 +5846,6 @@ Desaparece en	Fade out
 En segundos, o en minutos y segundos: 1:30	In seconds, or in minutes and seconds: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice does not read the trimming or the fades: it plays all of it.
 Se ha insertado «{}» en la diapositiva {}	“{}” has been inserted on slide {}
+Aún no se ha cambiado nada en este documento	Nothing has been changed in this document yet
+Escribir encima de lo que hay	Type over what is there
+Ir al último cambio	Go to Last Change

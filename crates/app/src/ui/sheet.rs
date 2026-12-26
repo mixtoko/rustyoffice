@@ -5,7 +5,7 @@ use super::calc_cells::CellsOp;
 use ::spreadsheet::edit::{Editor, Axis2};
 use ::spreadsheet::merging::{at_stake, Keep};
 use ::spreadsheet::styles::{HAlign, VAlign};
-use ::spreadsheet::{letters, Restyle, Range, Kind, MAX_COLS, MAX_ROWS};
+use ::spreadsheet::{letters, r1c1, Restyle, Range, Kind, MAX_COLS, MAX_ROWS};
 
 /// Cell being typed.
 pub(super) struct CellEdit {
@@ -25,6 +25,16 @@ pub(super) struct CellEdit {
     /// Where it will be written.
     pub sheets: Vec<usize>,
     pub past: super::cell_undo::Past,
+}
+impl CellEdit {
+    /// What is typed, with its references as everything but the screen has them.
+    pub fn text(&self, l: &Workbook) -> String {
+        if r1c1::on() && !text_format(l, self.sheet, self.pos) { r1c1::typed(&self.field.text, self.pos) } else { self.field.text.clone() }
+    }
+}
+/// What is typed there is a text whatever it looks like.
+fn text_format(l: &Workbook, i: usize, (f, c): (u32, u32)) -> bool {
+    l.csv || l.sheets.get(i).is_some_and(|h| l.styles.format(h.style(f, c)).is_text())
 }
 
 pub(super) const FORMATS: [(&str, &str); 10] = [
@@ -149,6 +159,7 @@ impl App {
 
     /// Starts typing. With no text, what is there is edited.
     pub(super) fn start_cell(&mut self, text: Option<&str>) -> bool {
+        let direct = text.is_some();
         if !self.can_edit() {
             return false;
         }
@@ -164,6 +175,10 @@ impl App {
             self.notify("El contenido de esta celda es demasiado largo para editarlo aquí");
             return false;
         }
+        let mut text = text.map_or(previous, str::to_string);
+        if direct && !text_format(&v.workbook, sheet, pos) || h.formula(pos.0, pos.1).is_some() && !direct {
+            text = r1c1::shown(text, pos);
+        }
         let over = self.typed_over(pos);
         let sheets = self.sheet_view().map(|v| v.chosen_sheets()).unwrap_or_default();
         if let Some(v) = self.sheet_view() {
@@ -172,11 +187,11 @@ impl App {
         }
         let p = &mut self.tabs[self.current];
         p.note = None;
-        p.cell = Some(CellEdit { field: TextField::new(text.unwrap_or(&previous)), sheet, pos, over, direct: text.is_some(), arrowhead: None, help: Default::default(), rich: None, sheets, past: Default::default() });
-        if text.is_none() {
+        p.cell = Some(CellEdit { field: TextField::new(&text), sheet, pos, over, direct, arrowhead: None, help: Default::default(), rich: None, sheets, past: Default::default() });
+        if !direct {
             self.start_letters();
         }
-        self.start_past(text.is_some());
+        self.start_past(direct);
         self.internal = None;
         self.mark();
         true
@@ -209,7 +224,6 @@ impl App {
         }
         let Some(c) = self.tabs.get_mut(self.current).and_then(|p| p.cell.take()) else { return true };
         let (f, col) = c.pos;
-        let mut text = c.field.text.clone();
         let letters = super::rich_text::typed(&c);
         if let Some(v) = self.sheet_view() {
             if v.idx != c.sheet {
@@ -217,9 +231,12 @@ impl App {
             }
             v.restore_group(&c.sheets);
             v.go_to_cell(f, col);
+            let mut text = c.text(&v.workbook);
+            // As a formula would be read: it says below if it is one.
+            let signed = if r1c1::on() && text.trim_start().starts_with(['+', '-']) { r1c1::to_a1(&text, c.pos) } else { text.clone() };
             // `+A1*2` is a formula too, as in the other programs.
-            if letters.is_none() && Editor::is_signed_formula(&v.workbook, c.sheet, c.pos, &text) {
-                text.insert(0, '=');
+            if letters.is_none() && Editor::is_signed_formula(&v.workbook, c.sheet, c.pos, &signed) {
+                text = format!("={signed}");
             }
             let same = letters.is_none() && c.sheets.iter().all(|i| v.workbook.sheets.get(*i).is_some_and(|h| super::arrays::edited(&v.workbook, h, f, col) == text));
             self.note_cell(&text);
@@ -310,6 +327,9 @@ impl App {
         } else if v.idx != c.sheet {
             t = format!("{}!{t}", ::spreadsheet::functions::quote_sheet(name(Some(&v.idx))));
         }
+        if r1c1::on() {
+            t = r1c1::from_a1(&t, c.pos);
+        }
         let (x, y) = c.arrowhead.map_or(c.field.range(), |p| p.0);
         c.field.text.replace_range(x..y, &t);
         c.field.set(x + t.len(), false);
@@ -369,7 +389,7 @@ impl App {
                     // What has just been pointed at changes whole, and so does what is chosen, which stays so.
                     let chosen = c.field.cur != c.field.anchor;
                     let at = c.arrowhead.map_or(c.field.range(), |p| p.0);
-                    if let Some((t, a, b)) = set_global(&c.field.text, at) {
+                    if let Some((t, a, b)) = if r1c1::on() { r1c1::cycle(&c.field.text, at, c.pos) } else { set_global(&c.field.text, at) } {
                         c.field.text = t;
                         (c.field.anchor, c.field.cur) = (if chosen { a } else { b }, b);
                         c.arrowhead = c.arrowhead.map(|p| ((a, b), p.1, p.2));
@@ -564,9 +584,9 @@ impl App {
         let id = self.tabs[self.current].id;
         let own = self.internal.take().filter(|c| c.0 == id && clean(&c.1.text) == clean(s));
         // Ctrl+Shift+V with something copied here: paste special.
-        if let Some(c) = own.as_ref().filter(|_| values).map(|c| c.1.clone()) {
+        if let Some((c, sheet)) = own.as_ref().filter(|_| values).map(|c| (c.1.clone(), c.2)) {
             self.internal = own;
-            return self.open_paste_special(c);
+            return self.open_paste_special(c, sheet);
         }
         // What was copied can be pasted again, once it is; not what was cut.
         let copied = own.map(|(id, c, sheet)| (id, Arc::new(c), sheet));

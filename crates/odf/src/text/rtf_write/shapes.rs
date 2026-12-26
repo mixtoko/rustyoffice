@@ -423,6 +423,7 @@ fn line(l: Option<&drawing::Line>) -> String {
         o += &property("lineOpacity", fixed(c.alpha as f64));
     }
     let dash = match l.dash {
+        DashStyle::Own(a, b) => return line(Some(&drawing::Line { dash: drawing::nearest_dash(0, a as f64 / 100., b as f64 / 100.), ..l.clone() })),
         DashStyle::Solid => 0,
         DashStyle::Point => 2,
         DashStyle::Dash => 6,

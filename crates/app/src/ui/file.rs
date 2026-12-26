@@ -28,7 +28,16 @@ pub(super) struct Prompt {
 
 /// Suggested name and folder for the save dialog.
 pub(super) fn suggestion(p: &Tab) -> (String, Option<PathBuf>) {
-    suggested(p, crate::settings::opendocument())
+    suggested(p, opendocument(p))
+}
+/// Whether one like this that is new is saved in the formats of OpenDocument.
+fn opendocument(p: &Tab) -> bool {
+    use crate::settings::NewOf;
+    crate::settings::opendocument(match p.view {
+        View::Sheet(_) => NewOf::Sheets,
+        View::Slides(_) => NewOf::Slides,
+        _ => NewOf::Text,
+    })
 }
 pub(super) fn suggested(p: &Tab, opendocument: bool) -> (String, Option<PathBuf>) {
     let dir = p.path.parent().filter(|d| d.is_absolute() && !crate::embedded::is_child(&p.path)).map(Path::to_path_buf);
@@ -688,6 +697,9 @@ impl App {
             if left_out {
                 lost.push(::spreadsheet::changes::LEFT_OUT.into());
             }
+            if matches!(&p.editor, Some(e) if e.cameras_behind()()) {
+                lost.push(::spreadsheet::cameras::BEHIND.into());
+            }
             let b = match &version {
                 Some(c) if odf::kind(&b).is_some() => odf::versions::change(&b, c)?,
                 _ => b,
@@ -1080,7 +1092,7 @@ fn named(p: &Tab, asked: &Path) -> PathBuf {
         return asked.to_path_buf();
     }
     let legacy = custom == "rtf" || crate::formats::read_only(Path::new(&format!("x.{custom}")));
-    let first = || match crate::settings::opendocument().then(|| crate::formats::odf_of(valid[0])) {
+    let first = || match opendocument(p).then(|| crate::formats::odf_of(valid[0])) {
         Some(Some(e)) if custom.is_empty() => e,
         _ => valid[0],
     };

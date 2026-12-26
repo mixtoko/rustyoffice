@@ -67,12 +67,13 @@ impl App {
     }
 
     fn access_calc(&mut self, b: &mut Builder) -> Option<(NodeId, Option<NodeId>)> {
+        use ::spreadsheet::r1c1;
         let tab = self.tabs.get(self.current)?;
         let tab_id = tab.id;
         let View::Sheet(v) = &tab.view else { return None };
         let (h, (r, (f, c))) = (v.sheet()?, v.selection()?);
         let (f, c) = h.merged_at(f, c).map_or((f, c), |m| (m.f0, m.c0));
-        let address = format!("{}{}", ::spreadsheet::letters(c), f + 1);
+        let address = r1c1::name(::spreadsheet::Range::single(f, c));
         let shown = v.workbook.visible(&h, f, c);
         let formula = super::super::arrays::shown(&v.workbook, &h, f, c).0;
         let single = r.f0 == r.f1 && r.c0 == r.c1 || h.merged_at(f, c) == Some(r);
@@ -88,7 +89,7 @@ impl App {
         n.set_row_index(f as usize);
         n.set_column_index(c as usize);
         n.set_row_index_text((f + 1).to_string());
-        n.set_column_index_text(::spreadsheet::letters(c));
+        n.set_column_index_text(r1c1::column(c));
         n.set_bounds(bounds(cell_rect));
         n.add_action(Ax::Focus);
         n.add_action(Ax::ShowContextMenu);
@@ -98,7 +99,7 @@ impl App {
             about.push(trf!("Fórmula {}", formula));
         }
         if !single {
-            about.push(trf!("Selección {}{}:{}{}", ::spreadsheet::letters(r.c0), r.f0 + 1, ::spreadsheet::letters(r.c1), r.f1 + 1));
+            about.push(trf!("Selección {}", r1c1::name(r)));
         }
         if !about.is_empty() {
             n.set_description(about.join(". "));

@@ -2043,7 +2043,7 @@ Hojas siguientes	Hurrengo orriak
 Nombre de la hoja	Orriaren izena
 Fórmula {}	Formula: {}
 Hoja {} de {}	Orria: {} / {}
-Selección {}{}:{}{}	Hautapena: {}{}:{}{}
+Selección {}	Hautapena: {}
 {} y {} más	{} eta {} gehiago
 Letra más pequeña	Txikitu letra
 Francés (Francia)	Frantsesa (Frantzia)
@@ -4862,8 +4862,6 @@ Escala a lo ancho (%)	Zabaleraren eskala (%)
 Tamaño original	Jatorrizko tamaina
 Formato de los nuevos	Berrien formatua
 Copia de seguridad (.bak) al guardar	Babeskopia (.bak) gordetzean
-Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
-OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
 El título del documento en la ventana	Dokumentuaren titulua leihoan
 Notas del orador como notas del PDF	Hizlariaren oharrak PDFaren ohar gisa
 Ocultar el menú del visor	Ezkutatu ikustailearen menua
@@ -5530,6 +5528,16 @@ Inclinar…	Okertu…
 La parte de arriba hacia la derecha (°)	Goiko aldea eskuinera (°)
 El lado derecho hacia abajo (°)	Eskuineko aldea behera (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Saguarekin ere bai: arrastatu alde baten erdiko heldulekua Ktrl sakatuta
+Celdas que se ven	Ikusten diren gelaxkak
+Copia antes las celdas que se verán	Kopiatu lehenik ikusiko diren gelaxkak
+Es una imagen de esas celdas que cambia con ellas.	Gelaxka horien irudi bat da, haiekin batera aldatzen dena.
+Esas celdas están en una hoja oculta	Gelaxka horiek ezkutuko orri batean daude
+Imagen vinculada a celdas	Gelaxkei estekatutako irudia
+Las celdas que enseñaba esta imagen ya no están	Irudi honek erakusten zituen gelaxkak ez daude jada
+Se pone en la celda	Jartzeko gelaxka
+Grosor del borde	Ertzaren lodiera
+Imagen vinculada	Estekatutako irudia
+Imagen vinculada a celdas…	Gelaxkei estekatutako irudia…
 Acepta solo si lo reconoces y te fías del libro.	Onartu ezagutzen baduzu eta liburuaz fidatzen bazara soilik.
 Se van a descargar estas direcciones de internet:	Interneteko helbide hauek deskargatuko dira:
 Guardar en el libro la dirección, para poder actualizar los datos	Gorde liburuan helbidea, datuak eguneratu ahal izateko
@@ -5753,6 +5761,18 @@ Modificar patrón	Aldatu maisua
 cinta::Fondo	Atzeko planoa
 Duplicar diapositiva	Bikoiztu diapositiba
 Opciones de la línea de cota…	Kota-lerroaren aukerak…
+Elegir una carpeta…	Aukeratu karpeta bat…
+Esa carpeta no se puede usar: tiene un nombre que no se puede guardar	Karpeta hori ezin da erabili: ezin den gordetako izen bat du
+Hojas de un libro nuevo	Liburu berri baten orriak
+La última que se usó	Erabilitako azkena
+Tamaño de la interfaz	Interfazearen tamaina
+Carpeta de documentos	Dokumentuen karpeta
+Nombres de función en inglés	Funtzio-izenak ingelesez
+Referencias L1C1: filas y columnas con números (R1C1)	R1C1 erreferentziak: errenkadak eta zutabeak zenbakiekin
+PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en LibreOffice.	PowerPoint-ek ez du gainmarrarik eta ez du erakutsiko. ODPn LibreOffice-n ere ikusten da.
+Raya (veces el grosor)	Marra (lodieraren aldiak)
+Hueco	Tartea
+Propio	Norberarena
 Dura {}	Iraupena: {}
 Quitar del final	Kendu amaieratik
 Aparece en	Agertzeko
@@ -5760,3 +5780,6 @@ Desaparece en	Desagertzeko
 En segundos, o en minutos y segundos: 1:30	Segundotan, edo minutu eta segundotan: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOfficek ez ditu mozketa eta iraungitzeak irakurtzen: han osorik erreproduzitzen da.
 Se ha insertado «{}» en la diapositiva {}	«{}» {}. diapositiban txertatu da
+Aún no se ha cambiado nada en este documento	Oraindik ez da ezer aldatu dokumentu honetan
+Escribir encima de lo que hay	Idatzi dagoenaren gainean
+Ir al último cambio	Joan azken aldaketara

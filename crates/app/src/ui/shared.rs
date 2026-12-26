@@ -104,9 +104,8 @@ pub(super) struct State {
     pub full: bool,
     pub(super) panes: panes::State,
     pub(super) buttons: buttons::State,
-    /// How the last document that was read was seen, and what the wheel has gone since the last page.
+    /// How the last document that was read was seen.
     reads_wide: bool,
-    read_wheel: f64,
     pub(super) aloud: aloud::State,
     pub files: files::State,
     recent: Option<recents::Panel>,

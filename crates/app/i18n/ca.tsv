@@ -2103,7 +2103,7 @@ Hojas siguientes	Fulls següents
 Nombre de la hoja	Nom del full
 Fórmula {}	Fórmula {}
 Hoja {} de {}	Full {} de {}
-Selección {}{}:{}{}	Selecció {}{}:{}{}
+Selección {}	Selecció {}
 {} y {} más	{} i {} més
 Letra más pequeña	Redueix la mida de la lletra
 # Languages and Dictionaries
@@ -4926,8 +4926,6 @@ Escala a lo ancho (%)	Escala d’amplada (%)
 Tamaño original	Mida original
 Formato de los nuevos	Format dels nous
 Copia de seguridad (.bak) al guardar	Còpia de seguretat (.bak) en desar
-Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
-OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
 El título del documento en la ventana	El títol del document a la finestra
 Notas del orador como notas del PDF	Notes de l’orador com a notes del PDF
 Ocultar el menú del visor	Amaga el menú del visor
@@ -5594,6 +5592,16 @@ Inclinar…	Inclina…
 La parte de arriba hacia la derecha (°)	La part de dalt cap a la dreta (°)
 El lado derecho hacia abajo (°)	El costat dret cap avall (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	També amb el ratolí: arrossegueu amb Ctrl la nansa del mig d'un costat
+Celdas que se ven	Cel·les que es veuen
+Copia antes las celdas que se verán	Copia abans les cel·les que es veuran
+Es una imagen de esas celdas que cambia con ellas.	És una imatge d’aquestes cel·les que canvia amb elles.
+Esas celdas están en una hoja oculta	Aquestes cel·les són en un full amagat
+Imagen vinculada a celdas	Imatge vinculada a cel·les
+Las celdas que enseñaba esta imagen ya no están	Les cel·les que mostrava aquesta imatge ja no hi són
+Se pone en la celda	Es posa a la cel·la
+Grosor del borde	Gruix de la vora
+Imagen vinculada	Imatge vinculada
+Imagen vinculada a celdas…	Imatge vinculada a cel·les…
 Acepta solo si lo reconoces y te fías del libro.	Accepta-ho només si ho reconeixes i et refies del llibre.
 Se van a descargar estas direcciones de internet:	Es baixaran aquestes adreces d’internet:
 Guardar en el libro la dirección, para poder actualizar los datos	Desa al llibre l’adreça, per poder actualitzar les dades
@@ -5817,6 +5825,18 @@ Modificar patrón	Modifica el patró
 cinta::Fondo	Fons
 Duplicar diapositiva	Duplica la diapositiva
 Opciones de la línea de cota…	Opcions de la línia de cota…
+Elegir una carpeta…	Trieu una carpeta…
+Esa carpeta no se puede usar: tiene un nombre que no se puede guardar	Aquesta carpeta no es pot fer servir: té un nom que no es pot desar
+Hojas de un libro nuevo	Fulls d'un llibre nou
+La última que se usó	L'última que es va fer servir
+Tamaño de la interfaz	Mida de la interfície
+Carpeta de documentos	Carpeta de documents
+Nombres de función en inglés	Noms de funció en anglès
+Referencias L1C1: filas y columnas con números (R1C1)	Referències L1C1: files i columnes amb números (R1C1)
+PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en LibreOffice.	El PowerPoint no té sobreratllat i no el mostrarà. En ODP també es veu al LibreOffice.
+Raya (veces el grosor)	Ratlla (vegades el gruix)
+Hueco	Buit
+Propio	Propi
 Dura {}	Dura {}
 Quitar del final	Treu del final
 Aparece en	Apareix en
@@ -5824,3 +5844,6 @@ Desaparece en	Desapareix en
 En segundos, o en minutos y segundos: 1:30	En segons, o en minuts i segons: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	El LibreOffice no llegeix el retall ni les foses: allà es reprodueix sencer.
 Se ha insertado «{}» en la diapositiva {}	S'ha inserit «{}» a la diapositiva {}
+Aún no se ha cambiado nada en este documento	Encara no s'ha canviat res en aquest document
+Escribir encima de lo que hay	Escriure damunt del que hi ha
+Ir al último cambio	Ves a l'últim canvi

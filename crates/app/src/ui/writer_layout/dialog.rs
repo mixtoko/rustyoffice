@@ -457,6 +457,9 @@ impl App {
                         return None;
                     }
                 }
+                if shared::numbers::way(k, m).is_some_and(|n| self.step_form(n)) {
+                    return None;
+                }
                 let d = self.writer_layout.dialog.as_mut()?;
                 match d.fields.get_mut(i).map(|c| &mut c.1) {
                     Some(Value::Color(_)) if matches!(k, Key::Down | Key::Char(' ')) => self.pick_in_form(i as u8),
@@ -491,6 +494,28 @@ impl App {
         }
         self.form_changed();
         None
+    }
+    /// The number in the field with the keyboard, `n` steps further. Whether there was one.
+    fn step_form(&mut self, n: i64) -> bool {
+        let Some(d) = &mut self.writer_layout.dialog else { return false };
+        let (Some((_, Value::Text(c) | Value::Length(c, ..))), Some(s)) = (d.fields.get_mut(d.focus), &d.shown) else { return false };
+        // From what it says now, also between two frames.
+        let Some(s) = s.number_after(d.focus as u8, &c.text, n) else { return false };
+        *c = TextField::new(&s);
+        c.all();
+        self.form_changed();
+        true
+    }
+    /// The wheel over the field with the keyboard. Whether it was there and is a number.
+    pub(super) fn form_wheel(&mut self, dy: f64) -> bool {
+        let mouse = self.mouse;
+        let Some(d) = &self.writer_layout.dialog else { return false };
+        let Some(id) = d.shown.as_ref().filter(|_| self.wheel.moved_at != Some(mouse)).and_then(|s| s.number_under(mouse)).filter(|id| *id as usize == d.focus) else { return false };
+        let n = self.wheel.rows(("number", id as usize), dy, 1);
+        if n != 0 {
+            self.step_form(-n);
+        }
+        true
     }
     pub(in crate::ui) fn paint_layout_dialog(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let Some(mut d) = self.writer_layout.dialog.take() else { return };

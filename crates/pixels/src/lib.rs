@@ -19,6 +19,9 @@ pub enum Dash {
     Dashed,
     /// Any other: how long each dash and each gap are, in widths of the line.
     Pattern(&'static [u8]),
+    /// One dash and one gap of any length, in hundredths of the width of the line. Only in the outline
+    /// of a figure: a line on its own has the usual dashes.
+    Own(u16, u16),
 }
 impl Dash {
     /// By its DrawingML name (`prstDash`).
@@ -41,7 +44,7 @@ impl Dash {
         match self {
             Dash::Solid => None,
             Dash::Points => Some(&[1, 1]),
-            Dash::Dashed => Some(&[3, 3]),
+            Dash::Dashed | Dash::Own(..) => Some(&[3, 3]),
             Dash::Pattern(v) => Some(v).filter(|v| v.iter().any(|k| *k > 0)),
         }
     }

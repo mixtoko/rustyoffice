@@ -259,6 +259,14 @@ fn pattern_name(prst: &str) -> String {
 }
 
 impl Content for AreaDialog {
+    fn limits(&self, id: u8) -> Option<(f64, f64)> {
+        Some(match id {
+            TRANSPARENCY | CENTER | 28 | AT..DROP => (0., 100.),
+            SIZE | 90 => (1., 1000.),
+            91 | 92 => (f64::MIN, f64::MAX),
+            _ => return None,
+        })
+    }
     fn title(&self) -> String {
         match self.page {
             Some(true) => "Fondo de la página",

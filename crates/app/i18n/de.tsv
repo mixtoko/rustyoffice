@@ -2103,7 +2103,7 @@ Hojas siguientes	Nächste Tabellen
 Nombre de la hoja	Tabellenname
 Fórmula {}	Formel {}
 Hoja {} de {}	Tabelle {} von {}
-Selección {}{}:{}{}	Auswahl {}{}:{}{}
+Selección {}	Auswahl {}
 {} y {} más	{} und {} weitere
 Letra más pequeña	Schrift verkleinern
 # Languages and Dictionaries
@@ -4926,8 +4926,6 @@ Escala a lo ancho (%)	Skalierung Breite (%)
 Tamaño original	Originalgröße
 Formato de los nuevos	Format neuer Dateien
 Copia de seguridad (.bak) al guardar	Sicherungskopie (.bak) beim Speichern
-Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
-OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
 El título del documento en la ventana	Dokumenttitel im Fenster
 Notas del orador como notas del PDF	Vortragsnotizen als PDF-Notizen
 Ocultar el menú del visor	Menüleiste des Betrachters ausblenden
@@ -5594,6 +5592,16 @@ Inclinar…	Schrägstellen…
 La parte de arriba hacia la derecha (°)	Die Oberseite nach rechts (°)
 El lado derecho hacia abajo (°)	Die rechte Seite nach unten (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Auch mit der Maus: Ziehen Sie den Griff in der Mitte einer Seite mit Strg
+Celdas que se ven	Angezeigte Zellen
+Copia antes las celdas que se verán	Kopieren Sie zuerst die anzuzeigenden Zellen
+Es una imagen de esas celdas que cambia con ellas.	Ein Bild dieser Zellen, das sich mit ihnen ändert.
+Esas celdas están en una hoja oculta	Diese Zellen sind in einer ausgeblendeten Tabelle
+Imagen vinculada a celdas	Mit Zellen verknüpftes Bild
+Las celdas que enseñaba esta imagen ya no están	Die Zellen, die dieses Bild zeigte, gibt es nicht mehr
+Se pone en la celda	Einfügen in Zelle
+Grosor del borde	Rahmenstärke
+Imagen vinculada	Verknüpftes Bild
+Imagen vinculada a celdas…	Mit Zellen verknüpftes Bild…
 Acepta solo si lo reconoces y te fías del libro.	Nur zustimmen, wenn du es kennst und der Arbeitsmappe vertraust.
 Se van a descargar estas direcciones de internet:	Diese Internetadressen werden heruntergeladen:
 Guardar en el libro la dirección, para poder actualizar los datos	Adresse in der Arbeitsmappe speichern, um die Daten aktualisieren zu können
@@ -5817,6 +5825,18 @@ Modificar patrón	Master bearbeiten
 cinta::Fondo	Hintergrund
 Duplicar diapositiva	Folie duplizieren
 Opciones de la línea de cota…	Optionen der Maßlinie…
+Elegir una carpeta…	Ordner wählen…
+Esa carpeta no se puede usar: tiene un nombre que no se puede guardar	Dieser Ordner kann nicht verwendet werden: Sein Name lässt sich nicht speichern
+Hojas de un libro nuevo	Blätter in neuer Arbeitsmappe
+La última que se usó	Der zuletzt verwendete
+Tamaño de la interfaz	Größe der Oberfläche
+Carpeta de documentos	Dokumentenordner
+Nombres de función en inglés	Funktionsnamen auf Englisch
+Referencias L1C1: filas y columnas con números (R1C1)	Z1S1-Bezüge: Zeilen und Spalten mit Zahlen (R1C1)
+PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en LibreOffice.	PowerPoint kennt keine Überstreichung und zeigt sie nicht an. In ODP zeigt sie auch LibreOffice.
+Raya (veces el grosor)	Strich (mal Breite)
+Hueco	Lücke
+Propio	Eigener
 Dura {}	Dauert {}
 Quitar del final	Am Ende entfernen
 Aparece en	Einblenden
@@ -5824,3 +5844,6 @@ Desaparece en	Ausblenden
 En segundos, o en minutos y segundos: 1:30	In Sekunden oder in Minuten und Sekunden: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice liest weder den Zuschnitt noch die Blenden: Dort wird alles abgespielt.
 Se ha insertado «{}» en la diapositiva {}	„{}“ wurde auf Folie {} eingefügt
+Aún no se ha cambiado nada en este documento	In diesem Dokument wurde noch nichts geändert
+Escribir encima de lo que hay	Vorhandenen Text überschreiben
+Ir al último cambio	Zur letzten Änderung

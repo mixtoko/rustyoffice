@@ -206,12 +206,12 @@ impl Cache {
 }
 
 impl App {
-    /// The notes being typed, with their selection and the cursor's row in sight.
-    pub(super) fn paint_rich_field(&mut self, o: &mut Vec<Command>, c: &TextField, bbox: Rect, r: &Arc<Rich>, size: f32, color: u32, t: &Theme) -> bar::DrawnField {
+    /// The notes being typed, from `down` on, with their selection.
+    pub(super) fn paint_rich_field(&mut self, o: &mut Vec<Command>, c: &TextField, bbox: Rect, r: &Arc<Rich>, down: f32, size: f32, color: u32, t: &Theme) -> bar::DrawnField {
         let [x, y, w, h] = bbox;
         let (step, starts) = (r.step, r.starts());
         let lc = wrap::row_of(&starts, c.cur);
-        let y0 = y + 1. - ((lc + 1) as f32 * step - h + 2.).max(0.);
+        let y0 = y + 1. - down;
         let first = (((y - y0) / step).floor().max(0.) as usize).min(r.len());
         let last = ((((y + h - y0) / step).ceil().max(0.)) as usize + 1).min(r.len());
         o.push(Command::Clip { x: x - 1., y, w: w + 2., h });

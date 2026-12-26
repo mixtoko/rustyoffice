@@ -450,6 +450,15 @@ impl Editor {
             }
         })
     }
+    /// A dash and a gap of its own, in hundredths of the width of the line.
+    pub(super) fn set_own_dash(&mut self, i: usize, ids: &[u32], (long, gap): (u16, u16)) -> R<()> {
+        let part = |v: u16| v.clamp(5, (ooxml::dash::LONGEST * 100.) as u16);
+        self.change_ln(i, ids, |a, ln, pa| {
+            ln.remove("prstDash");
+            ln.remove("custDash");
+            insert(ln, a.from_text(&ooxml::dash::own_xml(pa, (part(long), part(gap)))), LN_ORDER);
+        })
+    }
     /// Arrowheads at the start and the end of lines (`ARROWHEADS` types), each only if given.
     pub fn set_arrowheads(&mut self, i: usize, ids: &[u32], begin: Option<&str>, end: Option<&str>) -> R<()> {
         let t = |p: Option<&str>| p.map(|p| ARROWHEADS.iter().find(|x| x.1 == p).map_or("none", |x| x.1));

@@ -52,7 +52,7 @@ impl App {
         self.internal.as_ref().filter(|c| c.0 == id && !c.1.cut).map(|c| &c.1)
     }
     pub(super) fn pastes_menu(&mut self) {
-        let v = PASTES.iter().enumerate().map(|(i, p)| op(p.0, "", habit(Habit::PasteOnly(i as u8)))).chain([rule(), op("Pegado especial…", "Ctrl+Mayús+V", Action::PasteValues)]).collect();
+        let v = PASTES.iter().enumerate().map(|(i, p)| op(p.0, "", habit(Habit::PasteOnly(i as u8)))).chain([op(dialog::LINKED_PICTURE, "", Action::Dialog(Act::Open(Open::PasteCamera))), rule(), op("Pegado especial…", "Ctrl+Mayús+V", Action::PasteValues)]).collect();
         self.open_menu(self.menu_pos.0, self.menu_pos.1, v);
     }
     pub(super) fn paste_only(&mut self, i: u8) {

@@ -415,7 +415,8 @@ pub(super) fn notes_byte_at(v: &mut SlidesView, n: Rect, x: f32, y: f32, f: &mut
     let face = f.find(&font, false, false);
     let c = notes_box(n, &face, size);
     let r = v.notes_laid_out(c[2], &font, size, f);
-    r.byte_at(x - c[0], y - c[1] - 1.)
+    let down = v.notes_down(r.len(), r.step, c[3], None);
+    r.byte_at(x - c[0], y - c[1] - 1. + down)
 }
 
 impl App {
@@ -441,10 +442,12 @@ impl App {
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
         o.extend(v.notes_page_edges(&mut self.fonts, t));
         let rich = v.notes_laid_out(c[2], &font, size, &mut self.fonts);
+        let caret = field.as_ref().map(|k| (k, wrap::row_of(&rich.starts(), k.cur)));
+        let down = v.notes_down(rich.len(), rich.step, c[3], caret);
         match field {
             Some(k) => {
                 o.extend(render::frame(n[0] + 2., n[1] + 2., n[2] - 4., n[3] - 4., 1.5, t.accent));
-                let e = self.paint_rich_field(o, &k, c, &rich, size, t.text, t);
+                let e = self.paint_rich_field(o, &k, c, &rich, down, size, t.text, t);
                 self.underline_field(o, &k.text, &e, Some(k.cur), Some(i));
                 self.drawn_fields.push((FieldId::Notes, e));
                 self.areas.push((n, Action::TextField(FieldId::Notes)));
@@ -453,9 +456,9 @@ impl App {
                 if text.is_empty() {
                     self.label(o, "Haga clic para añadir notas", c[0], c[1] + c[3].min(face.height() * size) / 2., size, t.muted, false);
                 } else {
-                    let (step, y0) = (rich.step, c[1] + 1.);
+                    let (step, y0) = (rich.step, c[1] + 1. - down);
                     o.push(Command::Clip { x: n[0], y: n[1] + 1., w: n[2], h: n[3] - 1. });
-                    rich.paint(o, c[0], y0, t.text, 0..((n[3] / step).ceil() as usize + 1).min(rich.len()));
+                    rich.paint(o, c[0], y0, t.text, (down / step) as usize..(((n[3] + down) / step).ceil() as usize + 1).min(rich.len()));
                     let e = bar::DrawnField { bbox: [c[0], n[1] + 1., n[2], n[3] - 1.], dx: 0., y0, step, size: size, face: face.clone(), wrap: rich.starts(), rich: Some(rich) };
                     self.underline_field(o, &text, &e, None, Some(i));
                     o.push(Command::EndClip);

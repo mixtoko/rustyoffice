@@ -644,6 +644,12 @@ impl CfRule {
 }
 
 impl Content for CfRule {
+    fn limits(&self, id: u8) -> Option<(f64, f64)> {
+        Some(match id {
+            LIMIT..=u8::MAX if id < LIMIT + 3 => (f64::MIN, f64::MAX),
+            _ => return None,
+        })
+    }
     fn title(&self) -> String {
         if self.index.is_some() { "Editar regla" } else { "Nueva regla" }.into()
     }

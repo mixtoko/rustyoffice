@@ -1298,6 +1298,9 @@ elige dos formas	escolle dúas formas
 tienen que ser dos formas cerradas o dos líneas	teñen que ser dúas formas pechadas ou dúas liñas
 ese ángulo no vale	ese ángulo non vale
 solo se pueden inclinar formas, no imágenes ni tablas	só se poden inclinar formas, non imaxes nin táboas
+Escribe las celdas que se verán, como A1:D8	Escribe as celas que se verán, como A1:D8
+Son demasiadas celdas para una imagen	Son demasiadas celas para unha imaxe
+las imágenes vinculadas a celdas se guardan como imágenes, que ya no cambian con ellas	as imaxes vinculadas a celas gárdanse como imaxes, que xa non cambian con elas
 Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Os datos traídos doutros ficheiros gárdanse en ODS sen dicir de onde veñen: non se poderán actualizar.
 Sin cuadrícula	Sen grade
 Cuadrícula completa	Grade completa
@@ -1327,6 +1330,7 @@ selecciona una palabra o unas letras de un párrafo para ponerles una guía fon�
 una guía fonética solo va sobre texto	unha guía fonética só vai sobre texto
 Las guías fonéticas que van debajo del texto se ponen encima.	As guías fonéticas que van debaixo do texto póñense enriba.
 se ha cancelado	cancelouse
+quien no conozca las imágenes vinculadas a celdas verá algunas como estaban antes	quen non coñeza as imaxes vinculadas a celas verá algunhas como estaban antes
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	faltan datos do CSV que non caben nunha folla: o ficheiro segue como estaba
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Hai datos traídos doutros ficheiros dun modo que aquí non se sabe actualizar: quedan os seus valores.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	O libro xa ten mil orixes de datos: deixa de actualizar algunha, ou trae os datos sen gardar de onde veñen

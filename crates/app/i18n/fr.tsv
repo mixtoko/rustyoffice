@@ -2103,7 +2103,7 @@ Hojas siguientes	Feuilles suivantes
 Nombre de la hoja	Nom de la feuille
 Fórmula {}	Formule {}
 Hoja {} de {}	Feuille {} sur {}
-Selección {}{}:{}{}	Sélection {}{}:{}{}
+Selección {}	Sélection {}
 {} y {} más	{} et {} de plus
 Letra más pequeña	Diminuer la taille de police
 # Languages and Dictionaries
@@ -4926,8 +4926,6 @@ Escala a lo ancho (%)	Échelle en largeur (%)
 Tamaño original	Taille d’origine
 Formato de los nuevos	Format des nouveaux
 Copia de seguridad (.bak) al guardar	Copie de sauvegarde (.bak) à l’enregistrement
-Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
-OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
 El título del documento en la ventana	Le titre du document dans la fenêtre
 Notas del orador como notas del PDF	Notes de l’orateur en notes du PDF
 Ocultar el menú del visor	Masquer le menu du lecteur
@@ -5594,6 +5592,16 @@ Inclinar…	Incliner…
 La parte de arriba hacia la derecha (°)	Le haut vers la droite (°)
 El lado derecho hacia abajo (°)	Le côté droit vers le bas (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Aussi à la souris : faites glisser avec Ctrl la poignée du milieu d'un côté
+Celdas que se ven	Cellules affichées
+Copia antes las celdas que se verán	Copiez d’abord les cellules à afficher
+Es una imagen de esas celdas que cambia con ellas.	Une image de ces cellules qui change avec elles.
+Esas celdas están en una hoja oculta	Ces cellules sont dans une feuille masquée
+Imagen vinculada a celdas	Image liée à des cellules
+Las celdas que enseñaba esta imagen ya no están	Les cellules que montrait cette image n’existent plus
+Se pone en la celda	Placée dans la cellule
+Grosor del borde	Épaisseur de la bordure
+Imagen vinculada	Image liée
+Imagen vinculada a celdas…	Image liée à des cellules…
 Acepta solo si lo reconoces y te fías del libro.	N’acceptez que si vous le reconnaissez et faites confiance au classeur.
 Se van a descargar estas direcciones de internet:	Ces adresses Internet vont être téléchargées :
 Guardar en el libro la dirección, para poder actualizar los datos	Enregistrer l’adresse dans le classeur, pour pouvoir actualiser les données
@@ -5817,6 +5825,18 @@ Modificar patrón	Modifier le masque
 cinta::Fondo	Arrière-plan
 Duplicar diapositiva	Dupliquer la diapositive
 Opciones de la línea de cota…	Options de la ligne de cote…
+Elegir una carpeta…	Choisir un dossier…
+Esa carpeta no se puede usar: tiene un nombre que no se puede guardar	Ce dossier ne peut pas être utilisé : son nom ne peut pas être enregistré
+Hojas de un libro nuevo	Feuilles d'un nouveau classeur
+La última que se usó	Le dernier utilisé
+Tamaño de la interfaz	Taille de l'interface
+Carpeta de documentos	Dossier des documents
+Nombres de función en inglés	Noms de fonctions en anglais
+Referencias L1C1: filas y columnas con números (R1C1)	Références L1C1 : lignes et colonnes avec des numéros (R1C1)
+PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en LibreOffice.	PowerPoint n'a pas de trait au-dessus du texte et ne l'affichera pas. En ODP, LibreOffice l'affiche aussi.
+Raya (veces el grosor)	Tiret (fois l'épaisseur)
+Hueco	Espace
+Propio	Personnalisé
 Dura {}	Durée : {}
 Quitar del final	Retirer de la fin
 Aparece en	Apparition en
@@ -5824,3 +5844,6 @@ Desaparece en	Disparition en
 En segundos, o en minutos y segundos: 1:30	En secondes, ou en minutes et secondes : 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice ne lit ni le découpage ni les fondus : tout y est lu en entier.
 Se ha insertado «{}» en la diapositiva {}	« {} » a été inséré dans la diapositive {}
+Aún no se ha cambiado nada en este documento	Rien n'a encore été modifié dans ce document
+Escribir encima de lo que hay	Écrire par-dessus le texte existant
+Ir al último cambio	Aller à la dernière modification

@@ -660,7 +660,7 @@ fn screenshot(a: &[String]) -> Result<(), String> {
         let _ = tx.lock().map(|t| t.send(e));
     });
     let dark = a.iter().any(|x| x == "--dark");
-    let e = num("--scale").unwrap_or(1.);
+    let e = num("--scale").unwrap_or(1.) * settings::ui_scale();
     // Off by default, so screenshots and click coordinates stay the same.
     support::show_at_start(a.iter().any(|x| x == "--donation-banner"));
     ui::offer::show_at_start(a.iter().any(|x| x == "--ribbon-offer"));
@@ -875,6 +875,7 @@ pub fn main() {
     }
     let _ = presentation::TRANSLATE.set(lang::tr);
     sheet_view::equations::paint_for_others();
+    sheet_view::cameras::paint_for_others();
     regional::apply();
     let mut a = std::env::args_os();
     let program = a.next().map(|s| platform::program_name(&s)).unwrap_or_default();

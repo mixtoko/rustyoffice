@@ -1298,6 +1298,9 @@ elige dos formas	zaznacz dwa kształty
 tienen que ser dos formas cerradas o dos líneas	muszą to być dwa zamknięte kształty albo dwie linie
 ese ángulo no vale	ten kąt jest nieprawidłowy
 solo se pueden inclinar formas, no imágenes ni tablas	można pochylać tylko kształty, nie obrazy ani tabele
+Escribe las celdas que se verán, como A1:D8	Wpisz komórki do pokazania, np. A1:D8
+Son demasiadas celdas para una imagen	Za dużo komórek na jeden obraz
+las imágenes vinculadas a celdas se guardan como imágenes, que ya no cambian con ellas	obrazy połączone z komórkami są zapisywane jako obrazy, które już się z nimi nie zmieniają
 Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Dane zaimportowane z innych plików są zapisywane w ODS bez informacji o pochodzeniu: nie będzie można ich odświeżyć.
 Sin cuadrícula	Bez siatki
 Cuadrícula completa	Pełna siatka
@@ -1327,6 +1330,7 @@ selecciona una palabra o unas letras de un párrafo para ponerles una guía fon�
 una guía fonética solo va sobre texto	przewodnik fonetyczny może być tylko nad tekstem
 Las guías fonéticas que van debajo del texto se ponen encima.	Przewodniki fonetyczne pod tekstem są umieszczane nad nim.
 se ha cancelado	anulowano
+quien no conozca las imágenes vinculadas a celdas verá algunas como estaban antes	programy, które nie znają obrazów połączonych z komórkami, pokażą niektóre w poprzednim stanie
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	brakuje danych z pliku CSV, które nie mieszczą się w arkuszu: plik pozostaje bez zmian
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Są dane pobrane z innych plików w sposób, którego nie da się tu zaktualizować: pozostają ich wartości.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	Skoroszyt ma już tysiąc źródeł danych: przestań aktualizować niektóre lub pobierz dane bez zapisywania ich pochodzenia

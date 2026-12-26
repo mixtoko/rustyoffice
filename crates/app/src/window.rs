@@ -137,6 +137,8 @@ pub trait Screen {
         None
     }
     fn wheel_separate(&mut self, _dy: f64) {}
+    /// Each step of the wheel that comes now is a notch, whatever its size.
+    fn wheel_by_notches(&mut self, _: bool) {}
     fn release_separate(&mut self) {}
     fn finish_show(&mut self) -> Option<WindowCommand> {
         None
@@ -363,6 +365,9 @@ impl Screen for App {
     fn wheel_separate(&mut self, dy: f64) {
         App::wheel_separate(self, dy)
     }
+    fn wheel_by_notches(&mut self, on: bool) {
+        App::wheel_by_notches(self, on)
+    }
     fn finish_show(&mut self) -> Option<WindowCommand> {
         App::finish_show(self)
     }
@@ -458,6 +463,18 @@ struct Frame<P: Screen> {
     /// here is about to paste it.
     primary: Rc<Cell<u64>>,
     primary_there: Option<String>,
+    /// The scale of the preferences its least size is for.
+    min_for: f32,
+}
+
+/// Pixels per unit of the interface: the scale of the system and that of the preferences.
+fn scale_of(w: &Window) -> f32 {
+    w.scale_factor() as f32 * crate::settings::ui_scale()
+}
+/// The least size of a window: what fits less when everything is drawn larger.
+fn least((w, h): (f64, f64)) -> winit::dpi::LogicalSize<f64> {
+    let k = (crate::settings::ui_scale() as f64).clamp(1., 1.5);
+    winit::dpi::LogicalSize::new(w * k, h * k)
 }
 
 impl<P: Screen> Frame<P> {
@@ -469,7 +486,8 @@ impl<P: Screen> Frame<P> {
             return;
         }
         let Ok(mut b) = s.buffer_mut() else { return };
-        self.app.paint(&mut b, z.width as usize, z.height as usize, w.scale_factor() as f32);
+        let scale = scale_of(w);
+        self.app.paint(&mut b, z.width as usize, z.height as usize, scale);
         w.pre_present_notify();
         let _ = b.present();
         if self.app.partial() {
@@ -479,6 +497,11 @@ impl<P: Screen> Frame<P> {
         if t != self.title {
             w.set_title(&t);
             self.title = t;
+        }
+        let ui = crate::settings::ui_scale();
+        if ui != self.min_for {
+            self.min_for = ui;
+            w.set_min_inner_size(Some(least(self.app.size().1)));
         }
         self.access_frame();
         self.native_frame();
@@ -585,6 +608,9 @@ impl<P: Screen> Frame<P> {
                     if c != Component::Office {
                         d = d.add_filter(crate::lang::tr(c.token().kinds), c.token().extensions);
                     }
+                    if let Some(f) = crate::settings::documents() {
+                        d = d.set_directory(f);
+                    }
                     let d = d.add_filter(crate::lang::tr("Todos los documentos"), &crate::component::open_extensions()).add_filter(crate::lang::tr("Todos los archivos"), &["*"]).pick_files();
                     if let Some(v) = d {
                         em(Event::Open(v))
@@ -612,7 +638,7 @@ impl<P: Screen> Frame<P> {
                         d = d.add_filter(crate::lang::tr("Mismo formato"), &[ext]);
                     }
                     d = filters.into_iter().fold(d, |d, (name, exts)| d.add_filter(crate::lang::tr(name), exts));
-                    if let Some(c) = folder {
+                    if let Some(c) = folder.or_else(crate::settings::documents) {
                         d = d.set_directory(c);
                     }
                     em(purpose.answer(id, d.save_file()));
@@ -653,6 +679,7 @@ impl<P: Screen> Frame<P> {
                         }
                         crate::ui::FilesFor::Object => d.set_title(crate::lang::tr("Elegir un archivo")).add_filter(crate::lang::tr("Todos los documentos"), &crate::component::open_extensions()).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Link => d.set_title(crate::lang::tr("Elegir un archivo")).pick_file().map(|f| vec![f]),
+                        crate::ui::FilesFor::Documents => crate::settings::documents().map_or(d.clone(), |f| d.set_directory(f)).set_title(crate::lang::tr("Carpeta de documentos")).pick_folder().map(|f| vec![f]),
                         crate::ui::FilesFor::Gallery => d.set_title(crate::lang::tr("Elegir una carpeta para la galería")).pick_folder().map(|f| vec![f]),
                         crate::ui::FilesFor::Album => d.set_title(crate::lang::tr("Álbum de fotos")).add_filter(crate::lang::tr("Imágenes"), crate::ui::IMAGE_EXTENSIONS).pick_files(),
                     };
@@ -774,10 +801,7 @@ impl<P: Screen> Frame<P> {
                 self.redraw();
             }
             WindowEvent::MouseWheel { delta, .. } => {
-                let dy = match delta {
-                    MouseScrollDelta::LineDelta(_, y) => -*y as f64 * 60.,
-                    MouseScrollDelta::PixelDelta(p) => -p.y / scale as f64,
-                };
+                let (_, dy) = self.scrolled(delta, scale);
                 self.app.wheel_separate(dy);
                 self.run_request(e, None);
             }
@@ -794,12 +818,13 @@ impl<P: Screen> Frame<P> {
         if self.window.is_some() {
             return Ok(());
         }
-        let ((w, h), (mw, mh)) = self.app.size();
+        let ((w, h), least_size) = self.app.size();
+        self.min_for = crate::settings::ui_scale();
         let id = self.app.id();
         let a = Window::default_attributes()
             .with_title(self.app.title())
             .with_inner_size(winit::dpi::LogicalSize::new(w, h))
-            .with_min_inner_size(winit::dpi::LogicalSize::new(mw, mh));
+            .with_min_inner_size(least(least_size));
         // Window name and the launcher's token, depending on the system.
         let a = crate::a11y::attributes(crate::platform::attributes(a, e, id));
         let s = e.create_window(a).map_err(|e| e.to_string()).and_then(|w| {
@@ -841,6 +866,14 @@ impl<P: Screen> Frame<P> {
         if matches!(&ev, Event::Dropped(..)) || matches!(&ev, Event::Open(v) if !crate::embedded::only_returned(v)) {
             self.come_forward(true);
         }
+        // Said in the points of the window (Wayland); the interface may be drawn larger.
+        let ev = match ev {
+            Event::Dropped(v, Some((x, y))) => {
+                let k = crate::settings::ui_scale();
+                Event::Dropped(v, Some((x / k, y / k)))
+            }
+            ev => ev,
+        };
         let o = self.app.handle_event(ev);
         self.run_request(e, o);
     }
@@ -887,7 +920,7 @@ impl<P: Screen> Frame<P> {
         if let (Some(a), Some((w, _))) = (&mut self.access, &self.window) {
             a.process_event(w, &ev);
         }
-        let scale = self.window.as_ref().map_or(1., |v| v.0.scale_factor() as f32);
+        let scale = self.window.as_ref().map_or(1., |v| scale_of(&v.0));
         let Some(ev) = self.native_event(e, ev) else { return };
         match ev {
             WindowEvent::CloseRequested => {
@@ -988,10 +1021,7 @@ impl<P: Screen> Frame<P> {
                 }
             }
             WindowEvent::MouseWheel { delta, .. } => {
-                let (dx, dy) = match delta {
-                    MouseScrollDelta::LineDelta(x, y) => (-x as f64 * 60., -y as f64 * 60.),
-                    MouseScrollDelta::PixelDelta(p) => (-p.x / scale as f64, -p.y / scale as f64),
-                };
+                let (dx, dy) = self.scrolled(&delta, scale);
                 self.app.wheel(dx, dy, self.mods);
                 self.redraw();
             }

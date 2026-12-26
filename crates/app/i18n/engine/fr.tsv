@@ -1318,6 +1318,9 @@ elige dos formas	sélectionnez deux formes
 tienen que ser dos formas cerradas o dos líneas	il faut deux formes fermées ou deux lignes
 ese ángulo no vale	cet angle n'est pas valide
 solo se pueden inclinar formas, no imágenes ni tablas	seules les formes peuvent être inclinées, pas les images ni les tableaux
+Escribe las celdas que se verán, como A1:D8	Saisissez les cellules à afficher, par exemple A1:D8
+Son demasiadas celdas para una imagen	Trop de cellules pour une image
+las imágenes vinculadas a celdas se guardan como imágenes, que ya no cambian con ellas	les images liées à des cellules sont enregistrées comme des images qui ne changent plus avec elles
 Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Les données importées d’autres fichiers sont enregistrées en ODS sans leur provenance : elles ne pourront pas être actualisées.
 Sin cuadrícula	Sans quadrillage
 Cuadrícula completa	Quadrillage complet
@@ -1347,6 +1350,7 @@ selecciona una palabra o unas letras de un párrafo para ponerles una guía fon�
 una guía fonética solo va sobre texto	un guide phonétique ne va que sur du texte
 Las guías fonéticas que van debajo del texto se ponen encima.	Les guides phonétiques placés sous le texte sont mis au-dessus.
 se ha cancelado	cela a été annulé
+quien no conozca las imágenes vinculadas a celdas verá algunas como estaban antes	les programmes qui ne connaissent pas les images liées à des cellules en montreront certaines dans leur état précédent
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	il manque des données du CSV qui ne tiennent pas dans une feuille : le fichier reste comme il était
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Des données viennent d'autres fichiers d'une façon qui ne peut pas être actualisée ici : leurs valeurs restent.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	Le classeur a déjà mille sources de données : cessez d'en actualiser une, ou apportez les données sans garder leur provenance

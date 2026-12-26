@@ -533,6 +533,50 @@ fn dashes_are_drawn_as_they_are() {
 }
 
 #[test]
+fn a_dash_of_its_own() {
+    use crate::ui::dialog::Act;
+    use crate::ui::impress::stroke::DrawCmd as T;
+    use render::Dash;
+    let mut b = drawing();
+    let l = draw_stroke(&mut b, 1, (100., 300.), (300., 300.));
+    let open = |b: &mut Bench| {
+        b.app.make(Action::Impress(Op::Drawing(OpD::Tool(T::LineDialog))));
+        b.paint();
+    };
+    let dashes = |b: &mut Bench| {
+        let page = vd(b).editor.as_mut().unwrap().page(0, &mut Fonts::default()).unwrap();
+        page.commands.iter().find_map(|c| if let Command::Figure(f) = c { f.stroke.map(|s| s.dash) } else { None })
+    };
+    open(&mut b);
+    b.app.dialog_action(Act::Choose(14, 5));
+    b.paint();
+    b.app.dialog.as_mut().unwrap().set(21, "6");
+    b.app.dialog.as_mut().unwrap().set(22, "0");
+    b.app.dialog_action(Act::Accept);
+    // Without a gap there would be no dashes.
+    assert!(b.app.dialog.is_some());
+    b.app.dialog.as_mut().unwrap().set(22, "2,5");
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.is_none());
+    assert!(slide(&mut b).contains("<a:custDash><a:ds d=\"600000\" sp=\"250000\"/></a:custDash>"));
+    assert_eq!(dashes(&mut b), Some(Dash::Own(600, 250)));
+    // It is still there when only something else changes, and one with a name takes its place.
+    let id = vd(&mut b).editor.as_mut().unwrap().line_own_dash(0, l);
+    assert_eq!(id, Some((600, 250)));
+    open(&mut b);
+    assert_eq!(b.app.dialog.as_ref().unwrap().text(21), "6");
+    b.app.dialog.as_mut().unwrap().set(12, "3");
+    b.app.dialog_action(Act::Accept);
+    assert_eq!(dashes(&mut b), Some(Dash::Own(600, 250)));
+    open(&mut b);
+    b.app.dialog_action(Act::Choose(14, 2));
+    b.app.dialog_action(Act::Accept);
+    assert!(!slide(&mut b).contains("custDash"));
+    b.key(Key::Char('z'), true);
+    assert_eq!(dashes(&mut b), Some(Dash::Own(600, 250)));
+}
+
+#[test]
 fn the_area_dialog_leaves_a_picture_as_it_is() {
     let mut b = drawing();
     let r = draw_stroke(&mut b, 5, (100., 100.), (300., 200.));

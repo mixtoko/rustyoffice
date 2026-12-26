@@ -2,7 +2,7 @@ use super::*;
 use crate::ui::tests::Bench;
 
 impl Bench {
-    pub(super) fn presentation() -> Bench {
+    pub(in crate::ui) fn presentation() -> Bench {
         let mut b = Bench::new();
         b.app.new_presentation();
         b.paint();

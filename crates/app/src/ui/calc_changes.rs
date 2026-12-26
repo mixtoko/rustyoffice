@@ -127,7 +127,7 @@ fn what_said(l: &Workbook, t: &Track, k: usize, left: Option<Was>) -> String {
     let lost = || crate::lang::tr("en algo que ya no está").to_string();
     match &c.what {
         What::Cell { at, was, .. } => {
-            let place = at.now().map_or_else(lost, |(i, f, c)| on_sheet(l, i, &Range::single(f, c).a1()));
+            let place = at.now().map_or_else(lost, |(i, f, c)| on_sheet(l, i, &::spreadsheet::r1c1::name(Range::single(f, c))));
             let now = left.map(|w| w.said(l)).unwrap_or_default();
             format!("{place}: {} → {}", line(was.said(l)), line(now))
         }
@@ -540,7 +540,7 @@ impl App {
         if !self.has_changes_panel() || !inside(self.changes_box(height), self.mouse.0, self.mouse.1) {
             return self.watch_wheel(dy);
         }
-        let n = (dy.signum() * (dy.abs() / 20.).ceil().max(1.)) as i64;
+        let n = self.wheel.rows(("cell changes", 0), dy, 3);
         if let Some(p) = &mut self.calc.changes {
             p.from = (p.from as i64 + n).max(0) as usize;
         }
