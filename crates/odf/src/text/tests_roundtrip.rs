@@ -426,6 +426,7 @@ fn tables_with_text_around_and_spaced_cells() {
     let (c, d, w) = round(&docx(&b, "", "", LIST, ""));
     assert!(w.is_empty() && c.matches("ro:float").count() == 2);
     assert_eq!(part(&d, "word/document.xml").matches(now).count(), 2);
+    assert!(floating_tables::Float::from_odf("tblpX:2147483647").unwrap().0.rtf(72.).contains("2147483647"));
     assert!(floating_tables::Float::from_odf("tblpX:1\"/><x> tblpY:9 percent:NaN").is_some_and(|f| f.0.word() == "<w:tblpPr w:tblpY=\"9\"/>" && f.1.is_none()));
 }
 /// Word makes the columns even only when something goes on after them on the same page.
