@@ -63,6 +63,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Fixed
 - RustyImpress: in a layout with a picture and a text, Ctrl+Enter goes from the title to the text, and the picture takes its own place. What was typed went to the place of the picture, and the picture to that of the text.
+- RustyImpress: a picture cropped to a shape, or with round corners, is also seen so by LibreOffice when it is saved as ODP or ODG; it was a rectangle there. One that is also cropped, recoloured, turned or flipped still is, and it is said.
 - RustyImpress: the lists of a comparison, saved as ODP, are no longer bold and without bullets as the headings over them.
 - RustyImpress: a shape is drawn with the mouse in the slide master too; it was put in the middle.
 - **RustyDraw: the comments written on a PDF are kept when it is saved as another PDF**, as notes. They were left out without a word.

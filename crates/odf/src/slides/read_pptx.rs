@@ -834,9 +834,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         if super::look::loses(s) || s.path(&["blipFill", "blip"]).is_some_and(|b| b.child("duotone").is_some()) {
             self.p.warnings.insert(super::EFFECTS.into());
         }
-        if f.look.outline.is_some() {
-            self.p.warnings.insert(super::SHAPED_PICTURE.into());
-        } else if s.is("pic") && s.path(&["spPr", "custGeom"]).is_some() {
+        if f.look.outline.is_none() && s.is("pic") && s.path(&["spPr", "custGeom"]).is_some() {
             self.p.warnings.insert(super::FREE_PICTURE.into());
         }
         if cnv.is_some_and(|n| n.child("hlinkHover").is_some()) {

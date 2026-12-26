@@ -453,8 +453,13 @@ fn a_picture_with_round_corners_keeps_them_and_it_is_said() {
     assert_eq!(said(&e.bytes().unwrap()), 0);
     e.set_corner(0, &[(id, [0., 0., 100., 100.])], 20.).unwrap();
     let b = e.bytes().unwrap();
-    assert_eq!(said(&b), 1);
+    // Other programs see it cut too: it is a shape filled with the picture. One that is mirrored is not.
+    assert_eq!(said(&b), 0);
+    e.flip_shapes(0, &[id], true).unwrap();
+    assert_eq!(said(&e.bytes().unwrap()), 1);
     let odp = super::from_pptx(&b).unwrap().bytes;
+    let there = part(&odp, "content.xml");
+    assert!(there.contains("<draw:custom-shape") && there.contains("draw:fill=\"bitmap\"") && !there.contains("<draw:image"), "{there}");
     let back = part(&super::to_pptx(&odp).unwrap().bytes, "ppt/slides/slide1.xml");
     assert!(back.contains("<a:prstGeom prst=\"roundRect\"><a:avLst><a:gd name=\"adj\" fmla=\"val 20000\"/>"), "{back}");
 }
