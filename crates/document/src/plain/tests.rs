@@ -224,3 +224,103 @@ fn the_columns_of_a_table_are_not_seen() {
     blocks.remove(k);
     assert!(saved(&d).contains(&format!("{cols}\n<tr><td>a</td>")));
 }
+
+fn new_page(e: &mut Editor) -> (String, Vec<String>) {
+    let (b, w) = from_document(&document(&e.bytes().unwrap()), Format::Html, None, "t");
+    (String::from_utf8(b).unwrap(), w)
+}
+fn letters_of(page: &str) -> Vec<(String, Option<u32>, f32, String, bool)> {
+    let d = document(&to_docx(page.as_bytes(), Format::Html).unwrap().0);
+    let mut v = vec![];
+    crate::all_paragraphs(&d, &mut |p| p.chunks.iter().for_each(|r| if let crate::RunContent::Text(t) = &r.content { v.push((t.clone(), r.prop.color, r.prop.size, r.prop.font.to_string(), r.prop.bold)) }));
+    v
+}
+/// Of a new document, what all of a paragraph has is said too, and it comes back.
+#[test]
+fn a_new_page_says_its_letters() {
+    use crate::edit::CharFormat;
+    let mut e = Editor::from_package(crate::blank::template()).unwrap();
+    let a = e.start();
+    let next = e.write((a, a), "Rojo y grande\nnormal\notro", &[]).unwrap();
+    let end = |p: crate::edit::TextPos, i: u32| crate::edit::TextPos { i, ..p };
+    // With the mark of the paragraph, as when all of it is chosen.
+    e.format_value((a, end(a, 13)), &[CharFormat::Color(Some(0xFF0000)), CharFormat::Size(24.), CharFormat::Font("Georgia".into())]).unwrap();
+    let (h, w) = new_page(&mut e);
+    assert!(w.is_empty(), "{w:?}\n{h}");
+    let v = letters_of(&h);
+    assert_eq!(v[0], ("Rojo y grande".into(), Some(0xFF0000), 24., "Georgia".into(), false), "{h}");
+    assert_eq!((v[1].1, v[1].2, v[1].3.as_str()), (None, 11., "Calibri"), "{h}");
+    // All of it: its rules say it, and no letter has to.
+    e.format_value((a, next.1), &[CharFormat::Color(Some(0xC0)), CharFormat::Size(14.), CharFormat::Font("Arial".into())]).unwrap();
+    let (h, w) = new_page(&mut e);
+    assert!(w.is_empty() && h.contains("p{font-family:'Arial';font-size:14pt;color:#0000c0}") && !h.contains("<span"), "{w:?}\n{h}");
+    assert!(letters_of(&h).iter().all(|x| (x.1, x.2, x.3.as_str()) == (Some(0xC0), 14., "Arial")), "{h}");
+    // Saved again it is the same.
+    assert_eq!(html(&h), h);
+    // The usual letters are not a format of their own once it is open.
+    let (docx, _) = to_docx(new_page(&mut Editor::from_package(crate::blank::template()).unwrap()).0.as_bytes(), Format::Html).unwrap();
+    assert!(!String::from_utf8(Package::from_bytes(docx).unwrap().part("word/document.xml").unwrap()).unwrap().contains("w:rFonts"));
+}
+/// What it does not say is told before it is lost, once.
+#[test]
+fn a_new_page_tells_what_it_does_not_say() {
+    let page = |body: &str, styles: &str| {
+        let mut q = crate::blank::template();
+        let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+        q.set("word/document.xml", x.replace("<w:p/>", body).into_bytes());
+        let s = String::from_utf8(q.part("word/styles.xml").unwrap()).unwrap();
+        q.set("word/styles.xml", s.replace("</w:styles>", &format!("{styles}</w:styles>")).into_bytes());
+        let d = document(&q.write().unwrap());
+        let (b, w) = from_document(&d, Format::Html, None, "t");
+        (String::from_utf8(b).unwrap(), w.len(), crate::export::page(&d, "t"))
+    };
+    let p = |ppr: &str, rpr: &str| format!("<w:p><w:r><w:t>a</w:t></w:r></w:p><w:p><w:pPr>{ppr}</w:pPr><w:r><w:rPr>{rpr}</w:rPr><w:t>b</w:t></w:r></w:p>");
+    for (ppr, rpr, saved, exported) in [
+        ("<w:jc w:val=\"center\"/>", "<w:b/><w:color w:val=\"FF0000\"/><w:shd w:val=\"clear\" w:fill=\"FFFF00\"/><w:u w:val=\"single\"/>", 0, 0),
+        ("<w:ind w:firstLine=\"400\"/>", "", 1, 1),
+        ("<w:ind w:left=\"800\"/>", "", 1, 1),
+        ("<w:spacing w:before=\"400\"/>", "", 1, 1),
+        ("<w:pBdr><w:top w:val=\"single\" w:sz=\"8\" w:color=\"FF0000\"/></w:pBdr>", "", 1, 1),
+        ("<w:shd w:val=\"clear\" w:fill=\"FFFF00\"/>", "", 1, 0),
+        ("", "<w:caps/>", 1, 0),
+        ("", "<w:u w:val=\"wave\"/>", 1, 1),
+        ("", "<w:spacing w:val=\"60\"/>", 1, 1),
+    ] {
+        let (h, n, (x, w)) = page(&p(ppr, rpr), "");
+        assert_eq!((n, w.len()), (saved, exported), "{ppr}{rpr}\n{h}\n{x}\n{w:?}");
+    }
+    // The lines of a table that are the same all over are said, and others are not.
+    let table = |edge: &str, first: &str, grid: [u32; 2]| format!("<w:tbl><w:tblPr><w:tblBorders>{}</w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w=\"{}\"/><w:gridCol w:w=\"{}\"/></w:tblGrid><w:tr><w:tc><w:tcPr>{first}</w:tcPr><w:p/></w:tc><w:tc><w:p/></w:tc></w:tr></w:tbl><w:p/>", ["top", "left", "bottom", "right", "insideH", "insideV"].map(|s| format!("<w:{s} w:val=\"{edge}\" w:sz=\"8\" w:color=\"0000FF\"/>")).concat(), grid[0], grid[1]);
+    let (h, n, _) = page(&table("single", "", [2000, 2000]), "");
+    assert!(n == 0 && h.contains("td,th{border:1pt solid #0000ff;padding:0 5pt}"), "{h}");
+    let (h, n, _) = page(&table("none", "", [2000, 2000]), "");
+    assert!(n == 0 && !h.contains("border:"), "{h}");
+    for t in [table("single", "<w:tcBorders><w:top w:val=\"nil\"/></w:tcBorders>", [2000, 2000]), table("dashed", "", [2000, 2000]), table("single", "<w:vAlign w:val=\"center\"/>", [2000, 2000]), table("single", "", [1000, 3000])] {
+        assert_eq!(page(&t, "").1, 1, "{t}");
+    }
+    // A heading that is not bold, of another colour and font.
+    let style = "<w:style w:type=\"paragraph\" w:styleId=\"H1\"><w:name w:val=\"heading 1\"/><w:pPr><w:outlineLvl w:val=\"0\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Arial\" w:hAnsi=\"Arial\"/><w:color w:val=\"2F5496\"/><w:sz w:val=\"40\"/></w:rPr></w:style>";
+    let (h, n, (x, _)) = page("<w:p><w:pPr><w:pStyle w:val=\"H1\"/></w:pPr><w:r><w:t>T</w:t></w:r><w:r><w:rPr><w:b/><w:color w:val=\"FF0000\"/></w:rPr><w:t>x</w:t></w:r></w:p><w:p><w:r><w:t>one two</w:t></w:r></w:p>", style);
+    assert_eq!(n, 0);
+    for h in [&h, &x] {
+        let v = letters_of(h);
+        assert_eq!(v[..2], [("T".into(), Some(0x2F5496), 20., "Arial".into(), false), ("x".into(), Some(0xFF0000), 20., "Arial".into(), true)], "{h}");
+        assert_eq!((v[2].1, v[2].2, v[2].3.as_str()), (None, 11., "Calibri"), "{h}");
+    }
+    assert_eq!(html(&h), h);
+}
+/// A cell goes to the side that its paragraph says, as the pages that are exported write it.
+#[test]
+fn a_cell_goes_as_its_paragraph() {
+    let h = html("<table><tr><td><p style=\"text-align:right\">1</p></td><td><p>2</p><p align=center>3</p></td><td align=center><div>4</div></td></tr></table>");
+    assert!(h.contains("<td style=\"text-align:right\">1</td>") && h.contains("<td>2<br>3</td>") && h.contains("<td style=\"text-align:center\">4</td>"), "{h}");
+}
+/// The rules for the cells of a table with a class are read, and those of another are not.
+#[test]
+fn the_rules_of_a_table_with_a_class() {
+    let s = "<html><head><style>table.t td{color:#cc0000;background:#eeeeee} table.t th{font-weight:normal;background:navy;color:white}</style></head><body><table class=t><tr><th>a</th></tr><tr><td>b</td></tr></table><table><tr><td>c</td></tr></table></body></html>";
+    let v = letters_of(s);
+    assert_eq!(v.iter().map(|x| (x.0.as_str(), x.1, x.4)).collect::<Vec<_>>(), [("a", Some(0xFF_FFFF), false), ("b", Some(0xCC_0000), false), ("c", None, false)]);
+    let h = html(s);
+    assert_eq!(letters_of(&h), v, "{h}");
+}

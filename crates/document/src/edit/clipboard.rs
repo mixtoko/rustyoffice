@@ -22,18 +22,67 @@ fn paragraphs_of(v: &[HtmlRun]) -> Vec<Vec<HtmlRun>> {
     o
 }
 
-/// How wide the columns are, in points, if the page says it of all of them; no wider than the text all together.
-fn widths(rows: &[Vec<HtmlCell>], cols: usize, room: f32) -> Option<Vec<f32>> {
-    let mut v = vec![0f32; cols];
-    for (k, c) in rows.iter().flat_map(|r| r.iter().enumerate()).filter(|(k, _)| *k < cols) {
-        v[k] = v[k].max(c.width.unwrap_or(0.));
+/// The room that a cell leaves at each side of its text, in points.
+const MARGIN: f32 = 5.4;
+/// What the longest piece of a cell that has to be in one line takes, more or less, in points: a word, or all of a number.
+fn unbroken(c: &HtmlCell, size: f32) -> f32 {
+    let one = |t: char| match t {
+        'i' | 'j' | 'l' | 't' | 'f' | 'I' | '.' | ',' | ':' | ';' | '\'' | '(' | ')' | ' ' => 0.3,
+        // As in the widest of the usual fonts: where there is no Calibri another one takes its place, and a date is not broken there either.
+        '/' | '-' => 0.38,
+        '0'..='9' => 0.58,
+        'm' | 'w' | 'M' | 'W' | '%' | '@' => 0.85,
+        t if t.is_uppercase() => 0.7,
+        _ => 0.56,
+    };
+    let first = c.chunks.iter().flat_map(|r| r.text.chars()).find(|t| !t.is_whitespace() && !matches!(t, '-' | '+' | '(' | '$' | '€' | '£'));
+    let number = first.is_some_and(|t| t.is_ascii_digit()) && c.chunks.iter().map(|r| r.text.len()).sum::<usize>() <= 20;
+    let (mut most, mut now, mut letters) = (0f32, 0., 0);
+    for r in &c.chunks {
+        let em = r.size.unwrap_or(size) * if r.bold { 1.06 } else { 1. };
+        for t in r.text.chars() {
+            if t == PARAGRAPH || t == '\n' || t.is_whitespace() && !number {
+                (now, letters) = (0., 0);
+            } else if letters < 24 {
+                // One that is longer goes in several lines anyway.
+                (now, letters) = (now + one(t) * em, letters + 1);
+                most = most.max(now);
+            }
+        }
     }
-    let all: f32 = v.iter().sum();
-    let fit = (room / all).min(1.);
-    v.iter().all(|w| *w > 0.).then(|| v.iter().map(|w| (w * fit).max(3.)).collect())
+    most
 }
-/// The lines of a cell: top, right, bottom and left.
-fn lines(b: &[Option<Edge>; 4]) -> String {
+/// How wide the columns are, in points, if the page says it of all of them, and the room at the sides of the text of a cell. What a
+/// spreadsheet says is for the text alone; all together they are no wider than the text of the page. `size`: that of the letters that say none.
+fn widths(rows: &[Vec<HtmlCell>], cols: usize, room: f32, size: f32) -> Option<(Vec<f32>, f32)> {
+    let (mut said, mut least) = (vec![0f32; cols], vec![0f32; cols]);
+    for (k, c) in rows.iter().flat_map(|r| r.iter().enumerate()).filter(|(k, _)| *k < cols) {
+        said[k] = said[k].max(c.width.unwrap_or(0.));
+        if matches!(c.merge, Merge::Alone | Merge::First(1, _)) {
+            least[k] = least[k].max(unbroken(c, size));
+        }
+    }
+    if said.iter().any(|w| *w <= 0.) {
+        return None;
+    }
+    // A table that fills the page has less room at the sides of its text before its columns are made smaller.
+    let margin = ((room - said.iter().sum::<f32>()) / (2. * cols as f32)).clamp(1., MARGIN);
+    least.iter_mut().for_each(|w| *w += 2. * margin);
+    let mut v: Vec<f32> = said.iter().zip(&least).map(|(w, l)| (w + 2. * margin).max(*l)).collect();
+    let over = v.iter().sum::<f32>() - room;
+    if over > 0. {
+        // Those with more than their text needs give it first.
+        let spare: f32 = v.iter().zip(&least).map(|(w, l)| w - l).sum();
+        if spare >= over {
+            v.iter_mut().zip(&least).for_each(|(w, l)| *w -= (*w - l) * over / spare);
+        } else {
+            v.iter_mut().for_each(|w| *w *= room / (room + over));
+        }
+    }
+    Some((v.into_iter().map(|w| w.max(3.)).collect(), margin))
+}
+/// The lines of a cell or of a paragraph (`what`), given top, right, bottom and left. `space`: between them and the text.
+fn lines(b: &[Option<Edge>; 4], what: &str, space: u32) -> String {
     let side = |name: &str, e: &Option<Edge>| {
         let Some(e) = e else { return String::new() };
         let line = match e.line {
@@ -42,10 +91,10 @@ fn lines(b: &[Option<Edge>; 4]) -> String {
             Line::Dotted => "dotted",
             Line::Double => "double",
         };
-        format!("<w:{name} w:val=\"{line}\" w:sz=\"{}\" w:space=\"0\" w:color=\"{:06X}\"/>", ((e.width * 8.).round() as i32).clamp(2, 96), e.color)
+        format!("<w:{name} w:val=\"{line}\" w:sz=\"{}\" w:space=\"{space}\" w:color=\"{:06X}\"/>", ((e.width * 8.).round() as i32).clamp(2, 96), e.color)
     };
     let s = [("top", 0), ("left", 3), ("bottom", 2), ("right", 1)].map(|(n, k)| side(n, &b[k])).concat();
-    if s.is_empty() { s } else { format!("<w:tcBorders>{s}</w:tcBorders>") }
+    if s.is_empty() { s } else { format!("<w:{what}>{s}</w:{what}>") }
 }
 
 impl Editor {
@@ -169,6 +218,7 @@ impl Editor {
             b.children.retain(|h| !matches!(h, Child::E(x) if matches!(x.local(), "b" | "bCs" | "i" | "iCs" | "u" | "overline" | "strike" | "dstrike" | "color" | "highlight" | "shd" | "rStyle" | "vertAlign")));
             b
         });
+        let size = base.as_ref().and_then(|b| b.child("sz")?.attr("val")?.parse::<f32>().ok()).map_or(self.doc.usual.text.size, |s| s / 2.);
         let mut titles: [Option<String>; 3] = Default::default();
         let mut lists: HashMap<_, Option<i64>> = HashMap::new();
         let mut last = None;
@@ -176,7 +226,7 @@ impl Editor {
         let mut elems = vec![];
         for b in &v {
             match b {
-                HtmlBlock::Paragraph { title, list, align, chunks } => {
+                HtmlBlock::Paragraph { title, list, align, fill, lines: around, chunks } => {
                     let mut p = self.e("p", &[]);
                     let mut q = self.e("pPr", &[]);
                     if let Some(n) = title {
@@ -191,6 +241,10 @@ impl Editor {
                     }
                     if let Some(k) = align.filter(|a| *a != crate::Align::Left) {
                         let x = self.xml(&format!("<w:jc w:val=\"{}\"/>", match k { crate::Align::Center => "center", crate::Align::Right => "right", _ => "both" }));
+                        insert(&mut q, x, PPR_ORDER);
+                    }
+                    for x in [around.map(|b| lines(&b, "pBdr", 4)), fill.map(|c| format!("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{:06X}\"/>", c & 0xFF_FFFF))].into_iter().flatten().filter(|x| !x.is_empty()) {
+                        let x = self.xml(&x);
                         insert(&mut q, x, PPR_ORDER);
                     }
                     if let Some(l) = list {
@@ -220,7 +274,10 @@ impl Editor {
                     let longest = |k: usize| rows.iter().filter_map(|f| f.get(k)).map(|c| c.chunks.iter().map(|r| r.text.chars().take(100).count()).sum()).max().unwrap_or(0);
                     let own = float.map(|f| f.wide(width, (0..cols).map(longest)));
                     let w = (own.unwrap_or(width) * 20. / cols as f32) as i32;
-                    let said = if own.is_none() { widths(rows, cols, width) } else { None };
+                    let said = if own.is_none() { widths(rows, cols, width, size) } else { None };
+                    let (said, margin) = said.map_or((None, MARGIN), |x| (Some(x.0), x.1));
+                    let margin = if margin < MARGIN { ["left", "right"].map(|n| format!("<w:{n} w:w=\"{}\" w:type=\"dxa\"/>", (margin * 20.) as i32)).concat() } else { String::new() };
+                    let margin = if margin.is_empty() { margin } else { format!("<w:tblCellMar>{margin}</w:tblCellMar>") };
                     let columns: Vec<i32> = said.as_ref().map_or_else(|| vec![w; cols], |v| v.iter().map(|w| (w * 20.) as i32).collect());
                     let (place, says) = match float {
                         Some(f) => (f.place(), format!("w:w=\"{}\" w:type=\"dxa\"", w * cols as i32)),
@@ -232,7 +289,7 @@ impl Editor {
                     let sides: String = ["top", "left", "bottom", "right", "insideH", "insideV"].iter().map(|l| format!("<w:{l} w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"808080\"/>")).collect();
                     let sides = if framed { String::new() } else { format!("<w:tblBorders>{sides}</w:tblBorders>") };
                     let mut t = self.xml(&format!(
-                        "<w:tbl><w:tblPr>{place}<w:tblW {says}/>{sides}<w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid>{}</w:tblGrid></w:tbl>",
+                        "<w:tbl><w:tblPr>{place}<w:tblW {says}/>{sides}<w:tblLayout w:type=\"fixed\"/>{margin}</w:tblPr><w:tblGrid>{}</w:tblGrid></w:tbl>",
                         columns.iter().map(|w| format!("<w:gridCol w:w=\"{w}\"/>")).collect::<String>()
                     ));
                     for f in rows {
@@ -256,7 +313,7 @@ impl Editor {
                                 Some(crate::Align::Justified) => "<w:jc w:val=\"both\"/>",
                                 _ => "",
                             };
-                            let lines = cell.and_then(|c| c.borders).map(|b| lines(&b)).unwrap_or_default();
+                            let lines = cell.and_then(|c| c.borders).map(|b| lines(&b, "tcBorders", 0)).unwrap_or_default();
                             let mut tc = self.xml(&format!("<w:tc><w:tcPr><w:tcW w:w=\"{}\" w:type=\"dxa\"/>{across}{down}{lines}{fill}</w:tcPr></w:tc>", columns[k..(k + n).min(cols)].iter().sum::<i32>()));
                             for c in paragraphs_of(f.get(k).map_or(&[], |c| &c.chunks)) {
                                 let mut p = self.xml(&format!("<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/>{side}</w:pPr></w:p>"));

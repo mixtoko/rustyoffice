@@ -172,8 +172,8 @@ fn same_text(v: &[Paragraph], text: &str, tabs: usize) -> bool {
         let Some(r) = near.filter(|_| x.list.is_some()) else { return false };
         (rest, signs) = (r, signs + 1);
     }
-    // A tab of the text itself is not in the page.
-    rest.len() <= free && text.trim_end().matches('\t').count() <= signs + tabs
+    // A tab of the text itself is not in the page. Some programs write one after the last cell of each row.
+    rest.len() <= free && text.lines().map(|l| l.trim_end().matches('\t').count()).sum::<usize>() <= signs + tabs
 }
 
 /// The cells of a column of a spreadsheet, as paragraphs. Their background stays there, and with it the
@@ -236,7 +236,7 @@ pub(super) fn read_prose(text: &str, c: &mut dyn Source, keep: bool) -> Option<V
     let among = blocks.iter().any(|b| matches!(b, HtmlBlock::Paragraph { chunks, .. } if chunks.iter().any(|r| !r.text.trim().is_empty())));
     for b in blocks {
         match b {
-            HtmlBlock::Paragraph { title, list, align, mut chunks } => {
+            HtmlBlock::Paragraph { title, list, align, mut chunks, .. } => {
                 // The text of a shape has no styles: a heading is seen in its letters.
                 chunks.iter_mut().for_each(|r| r.bold |= title.is_some());
                 v.push(Paragraph { list, align, chunks });
@@ -380,6 +380,16 @@ mod tests {
         b.app.paste_from(&mut c);
         let again = copied(&mut b).html().unwrap();
         assert!(again.contains("Plan <span style=\"font-family:'Liberation Serif';font-size:30pt;color:#C00000;\">rojo</span>"), "{again}");
+    }
+    /// Chrome ends each row with a tab in the text it copies: a page with a table keeps its letters.
+    #[test]
+    fn a_page_with_text_and_a_table_goes_into_a_slide() {
+        let mut c = offered("Tarifas\nPrecios sin IVA\nPlan\tPrecio\t\nTotal\t25 €\t\nFin", "<h2>Tarifas</h2><p>Precios <b style='color:#c00000'>sin IVA</b></p><table><tr><th>Plan</th><th>Precio</th></tr><tr><td>Total</td><td>25 €</td></tr></table><p>Fin</p>");
+        let mut b = slides();
+        b.app.paste_from(&mut c);
+        let t = seen(&mut b);
+        assert_eq!(with(&t, |g| g.color, 0xC00000), "sin IVA");
+        assert_eq!(with(&t, |g| g.bold, true).replace(['\t', ' '], ""), "TarifassinIVAPlanPrecio");
     }
     #[test]
     fn line_breaks_are_not_spaces() {

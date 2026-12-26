@@ -121,7 +121,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   Ctrl+Shift+- in RustyCalc takes the borders off instead of deleting cells, and Ctrl+Q no longer leaves the program.
 - Alt+Q opens Find a Command with the ribbon or with the shortcuts of Office. What was typed next went into the document.
 - **What is copied from Excel or from a web page whose look is in the rules of a style sheet comes with it** in the four programs: bold, colors, fills, borders, alignment, fonts and widths.
-  A web page is opened with it too, and it is saved with it.
+  A web page is opened with its letters, alignment and fills too. Saving it as a web page again leaves out its classes, borders and measures, and says so.
 - A web page made by Excel shows no code above its tables when it is opened, and the widths of its columns are still in the file when it is saved.
 - RustyWriter: a hanging indent on a paragraph without indent went out of the margin. As in Word, it is counted from where the first line starts.
 - RustyWriter: "Link to Previous Section" closed the footer if the section before had none, and what was put next went to the text. The button is now seen pressed while it is linked.
@@ -186,6 +186,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: a text box or a shape anchored in the middle of a word no longer cuts it in two at the end of a line, nor marks it as misspelled.
 - RustyWriter: in a protected form that has just been opened, Tab goes to the first field and what is typed is written in it. It asked for a click first.
 - RustyWriter: in a low window, the mail merge panel no longer goes over the status bar.
+- **RustyWriter: a text saved as a web page keeps the color, the size and the font of its letters**, and one that has more than a page can say (indents, spacing, borders, effects…) is told so before saving, and when a DOCX is exported. They were lost without a word.
+- **RustyWriter: the dates of a table pasted from Excel or RustyCalc are no longer split in two lines.** The columns have the margins of the cells besides their width, without going past that of the page.
+- RustyWriter: "Keep source formatting" brings the background and the borders of the paragraphs, and what a style sheet says of what is inside something else, such as `table.t td`.
+- RustyImpress and RustyDraw: a page copied in Chrome with text and a table keeps its letters; and red letters in a table of Excel, or of another strong color, stay when it is pasted in a slide.
+- RustyWriter: a cell aligned to the right by its paragraph, as in the web pages that RustyWriter exports, is opened so.
+- An SVG that gives the font of its texts in one go (`font: bold 36px Georgia`) has them with their size, font and bold.
+- **RustyWriter: Find a Command in a table takes what is typed.** It opened a panel of colors that took it.
+- RustyWriter: Find a Command knows more names, in the twelve languages: "save to PDF", "remove table", "join cells", "no borders", "autofit", "sum", "square root", "double space"…
 
 ## [0.11.0-alpha] - 2026-12-26
 
