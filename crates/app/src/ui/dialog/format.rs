@@ -672,8 +672,8 @@ fn accept(app: &mut App, f: &Format, d: &Dialog) -> Result<(), String> {
         y
     };
     let sheet = f.sheet;
-    app.edit(|e, w| e.style_many(&mut w.workbook, sheet, &ranges, &what)).ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_else(|| "No se ha podido aplicar".into()))?;
-    Ok(())
+    let cells = app.cells_in(&ranges);
+    app.dialog_apart(cells, move |e, l| e.style_many(l, sheet, &ranges, &what), |_, _| ()).map(drop)
 }
 
 #[cfg(test)]

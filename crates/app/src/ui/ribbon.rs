@@ -63,6 +63,8 @@ pub(super) enum When {
     Table,
     /// Writing in the header or the footer of a page.
     Edge,
+    /// The master of the slides in view.
+    Master,
     /// In a table of a sheet, or in a pivot table.
     SheetTable,
     Pivot,
@@ -399,7 +401,7 @@ impl App {
             }
         }
         let inserting = changed && tabs.get(here as usize).is_some_and(|t| t.name == "Insertar");
-        let new = now.iter().find(|w| !self.ribbon.now.contains(w) && (inserting || **w == When::Edge)).copied();
+        let new = now.iter().find(|w| !self.ribbon.now.contains(w) && (inserting || matches!(w, When::Edge | When::Master))).copied();
         if let Some((w, i)) = new.and_then(|w| Some((w, place(w)?))) {
             self.ribbon.came = Some((k, w, here));
             self.ribbon.tab[k as usize] = i;
@@ -427,6 +429,9 @@ impl App {
                 }
             }
             Some(View::Slides(w)) => {
+                if w.in_master() {
+                    v.push(When::Master);
+                }
                 let Some(&id) = w.sel.first().or(w.text.as_ref().map(|t| &t.shape)) else { return v };
                 if w.shape(id).is_some_and(|s| !s.cells.is_empty()) {
                     v.push(When::Table);

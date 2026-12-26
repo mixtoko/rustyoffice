@@ -1,4 +1,5 @@
 //! The text of what moves: whole, or each word or letter to its own place.
+use ooxml::light_sort::LightSort as _;
 use super::between::{self, Frame, Pair};
 use super::{Item, Layer, Object, Seen};
 use crate::transition::By;
@@ -140,7 +141,7 @@ pub(super) fn flights<'a, 'b: 'a>(items: impl Iterator<Item = &'a Item<'b>>, by:
         goes.entry(p.from).or_default().push(p.cmd);
     }
     let mut together: Vec<_> = together.into_iter().collect();
-    together.sort_by_key(|t| t.0);
+    together.light_sort_by_key(|t| t.0);
     for n in 0..items.len() {
         for (set, last, seen) in [(&mut goes, false, Seen::Going), (&mut comes, true, Seen::Coming)] {
             if let Some(cmds) = set.remove(&n) {

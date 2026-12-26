@@ -51,6 +51,22 @@ fn count(px: &[u32], red: bool) -> usize {
     px.iter().filter(|p| if red { **p & 0xFFFFFF == 0xFF0000 } else { **p & 0xFFFFFF == 0x0000FF }).count()
 }
 
+/// A slide with effects fills the screen like one without them: at 1366×768 it left a column.
+#[test]
+fn no_edge_of_the_background() {
+    for effect in [false, true] {
+        let mut b = show(|e, red, _| {
+            if effect {
+                e.set_effect(0, &[red], Some((Effect::Fade, false))).unwrap();
+            }
+        });
+        let (w, h) = (1366, 768);
+        let mut px = vec![0u32; w * h];
+        b.app.paint_show(&mut Canvas::new(&mut px, w, h), w, h, 1.);
+        assert!((0..h).all(|y| px[y * w + w - 1] & 0xFFFFFF == 0xFFFFFF), "{effect}");
+        assert!(px[(h - 1) * w..].iter().all(|p| p & 0xFFFFFF == 0xFFFFFF), "{effect}");
+    }
+}
 #[test]
 fn letters_come_in_one_by_one() {
     let b = show(|e, red, _| {

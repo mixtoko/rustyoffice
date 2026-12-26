@@ -1,4 +1,5 @@
 //! What a slide has, object by object, with its orders.
+use ooxml::light_sort::LightSort as _;
 use crate::edit::Editor;
 use crate::ShapeView;
 use layout::Page;
@@ -105,7 +106,7 @@ impl Side {
         let of: HashMap<u32, usize> = shapes.iter().enumerate().map(|(n, s)| (s.id, n)).collect();
         // What each order belongs to: the innermost object, that is written over its group.
         let mut order: Vec<usize> = (0..shapes.len()).collect();
-        order.sort_by_key(|n| std::cmp::Reverse(shapes[*n].commands.1.saturating_sub(shapes[*n].commands.0)));
+        order.light_sort_by_key(|n| std::cmp::Reverse(shapes[*n].commands.1.saturating_sub(shapes[*n].commands.0)));
         let mut owner = vec![usize::MAX; total];
         for n in order {
             let (a, b) = shapes[n].commands;
