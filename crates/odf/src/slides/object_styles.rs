@@ -100,13 +100,22 @@ pub(super) struct Written {
 }
 pub(super) type All = HashMap<String, Rc<Written>>;
 
-/// The attributes of a tag, each after a space.
+/// The attributes of a tag, each after a space. A colour of the theme goes with what says so: both are of the
+/// style, or both of the shape.
 fn attrs(s: &str) -> Attrs {
     let mut v = vec![];
     let mut r = s;
     while let Some((k, rest)) = r.split_once("=\"") {
         let Some((x, rest)) = rest.split_once('"') else { break };
-        v.push((k.trim().to_string(), x.to_string()));
+        let k = k.trim();
+        match crate::theme_color::colour_of(k) {
+            Some(c) => {
+                if let Some((_, was)) = v.iter_mut().rev().find(|a: &&mut (String, String)| a.0 == c) {
+                    let _ = write!(was, "\" {k}=\"{x}");
+                }
+            }
+            None => v.push((k.to_string(), x.to_string())),
+        }
         r = rest;
     }
     v
@@ -130,11 +139,18 @@ fn without(k: &str) -> Option<&'static str> {
         "draw:stroke-linejoin" => "round",
         "draw:fill-hatch-solid" | "style:text-outline" => "false",
         "fo:font-variant" | "fo:letter-spacing" => "normal",
-        "style:text-underline-style" | "style:text-line-through-style" | "fo:text-transform" | "fo:text-shadow" => "none",
+        "style:text-underline-style" | "style:text-line-through-style" | "fo:text-shadow" => "none",
+        "style:text-line-through-type" => "single",
         "fo:background-color" => "transparent",
         k if k.starts_with("fo:font-weight") || k.starts_with("fo:font-style") || k.starts_with("style:font-weight") || k.starts_with("style:font-style") => "normal",
-        _ => return None,
+        _ => return super::letters::usual(k),
     })
+}
+const COLOR: &str = "fo:color";
+const BLACK: &str = "style:use-window-font-color";
+/// If they say the same thing of the letters.
+fn same(a: &(String, String), b: &(String, String)) -> bool {
+    a.0 == b.0 || [&a.0, &b.0].iter().all(|k| [COLOR, BLACK].contains(&k.as_str()))
 }
 /// `v` over a style: only what is not the same, and what it does not have.
 fn over(v: &Attrs, style: &Attrs, usual: &Attrs) -> Attrs {
@@ -142,6 +158,16 @@ fn over(v: &Attrs, style: &Attrs, usual: &Attrs) -> Attrs {
     for (k, x) in style.iter().filter(|a| !v.iter().any(|b| b.0 == a.0)) {
         let none = usual.iter().find(|u| u.0 == *k).map(|u| u.1.as_str()).or_else(|| without(k));
         o.extend(none.filter(|n| n != x).map(|n| (k.clone(), n.to_string())));
+    }
+    // The colour of the letters is one thing said in two ways.
+    let [of_v, of_style, of_usual] = [v, style, usual].map(|x| x.iter().find(|a| [COLOR, BLACK].contains(&a.0.as_str())));
+    if of_style.is_some() && of_v.or(of_usual) != of_style {
+        o.retain(|a| a.0 != COLOR && a.0 != BLACK);
+        let one = of_v.or(of_usual).cloned().unwrap_or_else(|| (BLACK.into(), "true".into()));
+        if one.0 == COLOR && of_style.is_some_and(|s| s.0 == BLACK) {
+            o.push((BLACK.into(), "false".into()));
+        }
+        o.push(one);
     }
     o
 }
@@ -206,8 +232,13 @@ impl Written {
         let runs: Vec<Attrs> = runs.iter().map(|r| attrs(r)).collect();
         // What all the runs say needs nothing in the paragraph.
         let mut kept = over(&own, &self.letters, usual);
-        kept.retain(|a| own.iter().any(|b| b.0 == a.0) || !(!runs.is_empty() && runs.iter().all(|r| r.iter().any(|b| b.0 == a.0))));
-        let runs = runs.iter().map(|r| put(&r.iter().filter(|a| kept.iter().any(|b| b.0 == a.0) || !self.letters.contains(a)).cloned().collect())).collect();
+        kept.retain(|a| own.iter().any(|b| same(b, a)) || !(!runs.is_empty() && runs.iter().all(|r| r.iter().any(|b| same(b, a)))));
+        let own = |a: &(String, String)| kept.iter().any(|b| same(b, a)) || !self.letters.contains(a);
+        // Those of `letters` are read together: a run that says one says them all.
+        let runs = runs.iter().map(|r| {
+            let all = r.iter().any(|a| own(a) && super::letters::usual(&a.0).is_some());
+            put(&r.iter().filter(|a| own(a) || all && super::letters::usual(&a.0).is_some()).cloned().collect())
+        }).collect();
         (put(&kept), runs)
     }
 }

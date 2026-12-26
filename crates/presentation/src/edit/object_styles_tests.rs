@@ -109,3 +109,64 @@ fn what_makes_no_sense() {
     let s = e.object_styles();
     assert_eq!(said(s[0].sample.child("spPr"), &FILLS), said(s[1].sample.child("spPr"), &FILLS));
 }
+/// A style with colours of the theme changes with them, and so does what has it.
+#[test]
+fn it_follows_the_theme() {
+    let (mut e, v) = squares(4);
+    let accent = |k: u32, rgb: u32| (81 + 20 * k) << 24 | rgb;
+    e.write(0, v[0], 0, BodyPos::default(), BodyPos::default(), "uno", &[]).unwrap();
+    e.write(0, v[1], 0, BodyPos::default(), BodyPos::default(), "dos", &[]).unwrap();
+    e.set_color(0, &v[..1], false, Some(accent(1, 0xED7D31))).unwrap();
+    e.format_value(0, v[0], 0, BodyPos::default(), BodyPos { p: 0, i: 3 }, &TextFormat::Color(Some(accent(3, 0xFFC000)))).unwrap();
+    save(&mut e, "Tema", v[0]);
+    e.put_object_style(0, &v[1..3], Some("Tema")).unwrap();
+    // Seen the same, but it is not of the theme: it is its own.
+    e.set_color(0, &v[2..3], false, Some(0xED7D31)).unwrap();
+    let mut colors = e.colors_and_fonts(0).unwrap();
+    colors.0[5] = 0x00AA00;
+    colors.0[7] = 0x0000AA;
+    e.set_colors_and_fonts("Otros", colors.0, &colors.1, &colors.2).unwrap();
+    let seen = |e: &mut Editor| [0, 1, 2, 3].map(|k| if let FillLook::Solid(c) = fill(e, v[k]) { c & 0xFF_FFFF } else { 0 });
+    let now = seen(&mut e);
+    assert_eq!(now[..3], [0x00AA00, 0x00AA00, 0xED7D31]);
+    e.put_object_style(0, &v[3..], Some("Tema")).unwrap();
+    assert_eq!(seen(&mut e)[3], 0x00AA00);
+    // Another colour of the theme in the style, and what follows it.
+    e.set_color(0, &v[..1], false, Some(accent(0, 0x4472C4))).unwrap();
+    save(&mut e, "Tema", v[0]);
+    let now = seen(&mut e);
+    assert_eq!((now[1], now[2], now[3]), (now[0], 0xED7D31, now[0]));
+    let mut o = String::new();
+    e.xml(0).unwrap().0.root.find(v[1]).unwrap().write(&mut o);
+    assert!(o.contains("schemeClr val=\"accent1\"") && o.contains("schemeClr val=\"accent4\"") && !o.contains("accent2"), "{o}");
+    let b = String::from_utf8(ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap().part("ppt/presentation.xml").unwrap().to_vec()).unwrap();
+    let own = b.split_once("<ro:styles").unwrap().1;
+    assert!(own.contains("accent1") && own.contains("accent4") && !own.contains("srgbClr"), "{own}");
+}
+/// With a usual look for the new shapes: one of them is kept as a style, and a style goes over it.
+#[test]
+fn over_the_usual_look() {
+    let (mut e, v) = squares(2);
+    let plain = look(&mut e, v[1]);
+    let bare = shape_look(&mut e, v[1]);
+    e.set_object_style("Llana", 0, v[1], &plain).unwrap();
+    e.set_color(0, &v[..1], false, Some(101 << 24 | 0xED7D31)).unwrap();
+    e.set_line(0, &v[..1], Some(6.), None).unwrap();
+    e.make_usual(0, v[0]).unwrap();
+    let usual = shape_look(&mut e, v[0]);
+    let new = [0, 1, 2].map(|k| e.insert_shape(0, 0, [20. + 90. * k as f32, 120., 80., 60.]).unwrap());
+    assert_eq!(shape_look(&mut e, new[0]), usual);
+    save(&mut e, "De serie", new[0]);
+    e.put_object_style(0, &new[1..2], Some("Llana")).unwrap();
+    assert_eq!(shape_look(&mut e, new[1]), bare);
+    e.put_object_style(0, &v[1..], Some("De serie")).unwrap();
+    assert_eq!(shape_look(&mut e, v[1]), usual);
+    // Another usual one does not touch who has the style.
+    e.set_color(0, &new[2..], false, Some(0x112233)).unwrap();
+    e.make_usual(0, new[2]).unwrap();
+    assert_eq!(shape_look(&mut e, v[1]), usual);
+}
+fn shape_look(e: &mut Editor, id: u32) -> (FillLook, Option<(u32, f32)>) {
+    let l = e.draw(0, &mut Fonts::default()).unwrap().1.iter().find(|s| s.id == id).unwrap().look.clone();
+    (l.fill.clone(), l.line.as_ref().map(|l| (l.color, l.width)))
+}

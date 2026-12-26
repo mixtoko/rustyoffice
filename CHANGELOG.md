@@ -280,6 +280,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- RustyImpress and RustyDraw: words with the automatic color in a paragraph, or in a graphic style, that has another were read from ODP and ODG with that other one. And a fixed color that LibreOffice
+  saves as one of the theme, because the style of its shape has one, is fixed.
 - RustyWriter: the old drawings of Word (VML) are seen as they are: lines, polygons, curves and the preset shapes, with their fill, their line and their arrows, also in a group, and a box
   with text has the color and the thickness of its own border. Before there was nothing, or a rectangle with a black line. They go to ODT as shapes. Handwriting in ink shows the
   picture that the document brings of it, and is kept as it was; and the canvases of Word are seen.

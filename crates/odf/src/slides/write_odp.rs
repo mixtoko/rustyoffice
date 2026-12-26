@@ -322,7 +322,7 @@ fn named_styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &Hash
             }
             None => g += " draw:stroke=\"none\"",
         }
-        (g, s.letters().map(|c| font_attrs(&Char { link: None, lang: None, base: None, ..c.clone() }, &mut ctx)).unwrap_or_default())
+        (g, s.letters().map(|c| font_attrs(&Char { link: None, lang: None, ..c.clone() }, &mut ctx)).unwrap_or_default())
     });
     Named { all, usual }
 }

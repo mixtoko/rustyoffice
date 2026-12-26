@@ -226,6 +226,21 @@ pub fn join_theme(e: &mut El) {
     }
 }
 
+/// A fixed colour that LibreOffice says to be of the theme: it gives it what its style says of its own one, so
+/// the colour that is seen is not the one of the theme. `ok` tells those that are.
+pub fn only_theme(e: &mut El, ok: &dyn Fn(u32) -> bool) {
+    for (_, v) in e.a.iter_mut().filter(|a| a.1.starts_with('#') && a.1.contains('@')) {
+        if crate::theme_color::parse(v).is_some_and(|c| !ok(c)) {
+            v.truncate(v.find('@').unwrap_or(v.len()));
+        }
+    }
+    for h in &mut e.h {
+        if let Node::E(x) = h {
+            only_theme(x, ok);
+        }
+    }
+}
+
 fn normal(n: &str, prefixes: &[(String, String)], element: bool) -> String {
     let (p, l) = n.split_once(':').unwrap_or(("", n));
     if p.is_empty() && !element {

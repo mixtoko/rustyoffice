@@ -184,6 +184,8 @@ fn flat_to_pptx(odf: &[u8]) -> ConvResult {
     }
     let package = w.finish().map_err(|e| e.to_string())?.into_inner();
     let mut z = Zip::from_bytes(&package)?;
+    let themes = read_odp::themes(&root);
+    read_odp::settle_theme(&mut root, &themes);
     let mut p = read_odp::read_trees(&root, &root, Some(&root), &mut z)?;
     p.about = crate::text::properties::Data::of_flat(odf);
     if cut {
