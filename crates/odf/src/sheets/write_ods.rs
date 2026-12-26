@@ -303,6 +303,8 @@ struct Xlsx {
     placed_objects: usize,
     /// The name of each picture already written, by what it has.
     known_pictures: HashMap<u128, String>,
+    /// Who says the comments with answers, if there is any.
+    persons: String,
     /// Those that are inside cells, by their `vm`.
     in_cells: ooxml::cell_pictures::Pictures,
     /// What tells apart those already looked at, by where they are in memory.
@@ -546,6 +548,8 @@ struct Deco {
     comments: BTreeMap<(u32, u32), (String, String)>,
     /// When those with answers were started.
     dates: HashMap<(u32, u32), String>,
+    /// The same with each answer apart, as LibreOffice writes them.
+    threads: HashMap<(u32, u32), String>,
     /// Those that are always seen.
     seen_comments: std::collections::HashSet<(u32, u32)>,
     /// The attributes with the box of each one that has a place of its own.
@@ -1416,15 +1420,18 @@ impl Xlsx {
             parts.light_sort();
             parts.dedup();
             let people = ooxml::remarks::people(q);
+            if self.persons.is_empty() {
+                self.persons = super::threads::persons(q);
+            }
             let mut threads = BTreeMap::new();
             for p in parts {
                 match q.xml(p) {
-                    Ok(n) => ooxml::remarks::read(&n, &people, pos, &mut threads),
+                    Ok(n) => {
+                        super::threads::to_odf(&n, pos, &mut d.threads);
+                        ooxml::remarks::read(&n, &people, pos, &mut threads);
+                    }
                     Err(_) => self.warning("Algunas notas no se han podido leer: no están en el ODS."),
                 }
-            }
-            if !threads.is_empty() {
-                self.warning("Los comentarios con respuestas se guardan como una nota con todo lo que se dijo.");
             }
             for (p, t) in threads {
                 let Some(r) = t.said.first() else { continue };
@@ -2511,6 +2518,7 @@ impl Xlsx {
                 xml_escape(t, w);
                 t.push_str("</dc:date>");
             }
+            t.push_str(d.threads.get(&(f, col)).map_or("", String::as_str));
             paragraphs(t, x, None);
             t.push_str("</office:annotation>");
         }
@@ -3265,8 +3273,9 @@ impl Xlsx {
         }
         let tables = std::mem::take(&mut self.tables).0;
         let end = format!(
-            "{}{}{}{}</office:spreadsheet></office:body></office:document-content>",
+            "{}{}{}{}{}</office:spreadsheet></office:body></office:document-content>",
             self.books.tables,
+            self.persons,
             if self.names.is_empty() { String::new() } else { format!("<table:named-expressions>{}</table:named-expressions>", self.names) },
             if self.bases.is_empty() { String::new() } else { format!("<table:database-ranges>{}</table:database-ranges>", self.bases) },
             if self.pivots.is_empty() { String::new() } else { format!("<table:data-pilot-tables>{}</table:data-pilot-tables>", self.pivots) }

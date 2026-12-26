@@ -58,13 +58,17 @@ impl Values<'_> {
     }
 }
 pub(in super::super) fn range(app: &mut App, t: &str) -> Result<(usize, Range), String> {
+    let a1 = typed(app, t);
     let v = app.sheet_view().ok_or("No hay ninguna hoja")?;
-    let a1 = ::spreadsheet::r1c1::reference(t, v.selection().map_or((0, 0), |s| s.1));
     ::spreadsheet::names::range_of(&v.workbook, &a1, v.idx).ok_or_else(|| trf!("«{}» no es una celda ni un rango", if t.is_empty() { "…" } else { t }))
+}
+/// What was typed, with its cells as `A1`: from the cursor, if they are relative.
+pub(in super::super) fn typed(app: &mut App, t: &str) -> String {
+    ::spreadsheet::r1c1::reference(t, app.active().map_or((0, 0), |a| a.2))
 }
 /// A range as text, with its sheet when it is not the one on screen.
 pub(in super::super) fn range_text(l: &::spreadsheet::Workbook, here: usize, (i, r): (usize, Range)) -> String {
-    if i == here { r.a1() } else { format!("{}!{}", ::spreadsheet::functions::quote_sheet(&l.sheets[i].name), r.a1()) }
+    if i == here { ::spreadsheet::r1c1::cells(r) } else { format!("{}!{}", ::spreadsheet::functions::quote_sheet(&l.sheets[i].name), ::spreadsheet::r1c1::cells(r)) }
 }
 
 type Apply = Box<dyn FnMut(&mut App, &Values) -> Result<(), String>>;

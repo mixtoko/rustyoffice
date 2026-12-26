@@ -166,7 +166,7 @@ impl Sort {
 }
 impl Content for Sort {
     fn title(&self) -> String {
-        trf!("Ordenar {}", self.range.a1())
+        trf!("Ordenar {}", ::spreadsheet::r1c1::cells(self.range))
     }
     fn width(&self) -> f32 {
         500.

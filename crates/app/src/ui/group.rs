@@ -237,7 +237,7 @@ impl App {
         let (sort, breaks, done) = (p.sort, p.breaks, p.done);
         let height = 46. + 3. * 34. + 24. + LIST as f32 * ROW_H + 8. + 78. + ROW_H;
         let (x, y) = self.panel_frame(o, aw, ah, WIDTH, height, "Subtotales", t);
-        let r = trf!("Datos: {}", range.a1());
+        let r = trf!("Datos: {}", ::spreadsheet::r1c1::cells(range));
         let w = self.width(&r, 13., false);
         self.label(o, &r, x + WIDTH - 12. - w, y + 18., 13., t.muted, false);
         let mut yy = y + 44.;

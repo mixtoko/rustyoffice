@@ -2,7 +2,7 @@
 use super::*;
 use ::spreadsheet::functions::{to_spanish, to_english};
 use ::spreadsheet::rules::{has_value, AxisPlace, Bar, Definition, Format as RuleFormat, Limit, NewRule, RuleSource, ICONS};
-use ::spreadsheet::Range;
+use ::spreadsheet::{r1c1, Range};
 
 const KINDS: [&str; 11] = [
     "Valor de la celda",
@@ -121,10 +121,10 @@ fn dates_in(l: &::spreadsheet::Workbook, h: &::spreadsheet::Sheet, ranges: &[Ran
 fn as_date(n: f64, dates: Option<bool>) -> Option<String> {
     // Up to the end of 9999, which with the other calendar comes four years before: the rest is only a number.
     let f1904 = dates.filter(|d| (1. ..if *d { 2_957_004. } else { 2_958_466. }).contains(&n))?;
-    Some(validation::show(&n.to_string(), ::spreadsheet::validation::Class::Date, f1904))
+    Some(validation::show(&n.to_string(), ::spreadsheet::validation::Class::Date, f1904, (0, 0)))
 }
-/// Value of a comparison as the user types it.
-fn from_formula(f: &str, dates: Option<bool>) -> String {
+/// Value of a comparison as the user types it; `at` is the first cell of the rule.
+fn from_formula(f: &str, dates: Option<bool>, at: (u32, u32)) -> String {
     if let Ok(n) = f.trim().parse::<f64>() {
         if let Some(t) = as_date(n, dates) {
             return t;
@@ -134,11 +134,11 @@ fn from_formula(f: &str, dates: Option<bool>) -> String {
     if let Some(t) = f.strip_prefix('"').and_then(|t| t.strip_suffix('"')) {
         return t.replace("\"\"", "\"");
     }
-    format!("={}", to_spanish(f))
+    r1c1::shown(format!("={}", to_spanish(f)), at)
 }
 /// And the other way round: number, quoted text or formula in English.
-fn to_formula(s: &str, f1904: bool) -> Result<String, String> {
-    let t = s.trim();
+fn to_formula(s: &str, f1904: bool, at: (u32, u32)) -> Result<String, String> {
+    let t = &r1c1::typed(s.trim(), at);
     if t.is_empty() {
         return Err("Falta un valor".into());
     }
@@ -153,7 +153,7 @@ fn to_formula(s: &str, f1904: bool) -> Result<String, String> {
     Ok(format!("\"{}\"", t.replace('"', "\"\"")))
 }
 /// A limit from what is chosen and typed.
-fn to_limit(l: &Limit, typed: &str, f1904: bool) -> Result<Limit, String> {
+fn to_limit(l: &Limit, typed: &str, f1904: bool, at: (u32, u32)) -> Result<Limit, String> {
     let of = |kind: &str, value: String| Ok(Limit { kind: kind.into(), value, past: l.past });
     if !has_value(&l.kind) {
         return of(&l.kind, String::new());
@@ -164,7 +164,7 @@ fn to_limit(l: &Limit, typed: &str, f1904: bool) -> Result<Limit, String> {
     }
     // The number may be calculated: it is still a percentage, if it was one.
     if l.kind == "formula" || t.starts_with('=') {
-        let f = to_english(t.trim_start_matches('='))?;
+        let f = to_english(&r1c1::reference(t.trim_start_matches('='), at))?;
         ::spreadsheet::eval::compile(&f).ok_or("Esa fórmula no se entiende")?;
         return of(&l.kind, f);
     }
@@ -174,27 +174,32 @@ fn to_limit(l: &Limit, typed: &str, f1904: bool) -> Result<Limit, String> {
     }
     of(&l.kind, n.to_string())
 }
-fn limit_text(l: &Limit, dates: Option<bool>) -> String {
+fn limit_text(l: &Limit, dates: Option<bool>, at: (u32, u32)) -> String {
     match l.value.parse::<f64>() {
         _ if l.value.is_empty() => String::new(),
         Ok(n) if l.kind == "num" && as_date(n, dates).is_some() => as_date(n, dates).unwrap_or_default(),
         Ok(n) => crate::regional::decimal(n.to_string()),
-        Err(_) => format!("={}", to_spanish(&l.value)),
+        Err(_) => r1c1::shown(format!("={}", to_spanish(&l.value)), at),
     }
 }
-pub(super) fn read_ranges(s: &str) -> Result<Vec<Range>, String> {
-    let t = s.replace(['$'], "").replace([';', ','], " ").to_uppercase();
+/// The first cell of a rule, which its formulas are of.
+fn first(v: &[Range]) -> (u32, u32) {
+    v.first().map_or((0, 0), |r| (r.f0, r.c0))
+}
+/// Some ranges as they are typed; `at` is the cursor.
+pub(super) fn read_ranges(s: &str, at: (u32, u32)) -> Result<Vec<Range>, String> {
+    let t = r1c1::reference(s, at).replace(['$'], "").replace([';', ','], " ").to_uppercase();
     let v: Option<Vec<Range>> = t.split_whitespace().map(Range::read).collect();
     v.filter(|v| !v.is_empty() && v.len() <= 1000).ok_or_else(|| "Ese rango no vale: escríbelo como A1:B10".into())
 }
 pub(super) fn ranges_text(v: &[Range]) -> String {
-    v.iter().map(|r| r.a1()).collect::<Vec<_>>().join(" ")
+    v.iter().map(|r| ::spreadsheet::r1c1::cells(*r)).collect::<Vec<_>>().join(" ")
 }
 
 /// How the rule reads in the list.
-fn describe(d: &Definition, dates: Option<bool>) -> String {
+fn describe(d: &Definition, dates: Option<bool>, at: (u32, u32)) -> String {
     let query = |v: &[(&str, &str)], k: &str| v.iter().find(|x| x.1 == k).map_or(k.to_string(), |x| crate::lang::tr(x.0).to_string());
-    let f = |i: usize| d.formulas.get(i).map(|x| from_formula(x, dates)).unwrap_or_default();
+    let f = |i: usize| d.formulas.get(i).map(|x| from_formula(x, dates, at)).unwrap_or_default();
     match d.kind.as_str() {
         "cellIs" if matches!(d.operator.as_str(), "between" | "notBetween") => trf!("Valor {} {} y {}", query(&OPERATORS, &d.operator), f(0), f(1)),
         "cellIs" => trf!("Valor {} {}", query(&OPERATORS, &d.operator), f(0)),
@@ -326,7 +331,7 @@ impl Content for Manager {
         600.
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        let ops: Vec<String> = self.items.iter().map(|x| format!("{}  —  {}", describe(&x.def, x.dates), ranges_text(&x.ranges))).collect();
+        let ops: Vec<String> = self.items.iter().map(|x| format!("{}  —  {}", describe(&x.def, x.dates, first(&x.ranges)), ranges_text(&x.ranges))).collect();
         let mut f = vec![];
         if ops.is_empty() {
             f.push(vec![Control::Muted("Esta hoja no tiene reglas. Pulsa «Nueva» para crear una.".into())]);
@@ -446,6 +451,8 @@ struct CfRule {
     format: RuleFormat,
     /// As it was on opening, so a rule that does not change is not rewritten.
     initial: Option<(Definition, Option<RuleFormat>)>,
+    /// Where the cursor is, for the cells that are typed from it.
+    cursor: (u32, u32),
 }
 
 impl CfRule {
@@ -470,10 +477,11 @@ impl CfRule {
             style: 0,
             format: RuleFormat { fill: STYLES[0].1, color: STYLES[0].2, ..Default::default() },
             initial: None,
+            cursor: (0, 0),
         }
     }
     fn fresh(r: Range) -> (CfRule, Vec<(u8, String)>) {
-        (CfRule::base(), vec![(RANGE, r.a1()), (COUNT, "10".into())])
+        (CfRule::base(), vec![(RANGE, ::spreadsheet::r1c1::cells(r)), (COUNT, "10".into())])
     }
     fn edit(i: usize, x: Item) -> (CfRule, Vec<(u8, String)>) {
         let d = &x.def;
@@ -514,7 +522,8 @@ impl CfRule {
         r.limits = d.limits(r.count());
         r.format = x.format.clone().unwrap_or_default();
         r.style = STYLES.iter().position(|e| e.1 == r.format.fill && e.2 == r.format.color && e.3 == r.format.bold && !r.format.italic && !r.format.underline && !r.format.strike).unwrap_or(STYLES.len() - 1);
-        let f = |k: usize| d.formulas.get(k).map(|x| from_formula(x, r.dates)).unwrap_or_default();
+        let at = first(&x.ranges);
+        let f = |k: usize| d.formulas.get(k).map(|x| from_formula(x, r.dates, at)).unwrap_or_default();
         let mut fields = vec![
             (RANGE, ranges_text(&x.ranges)),
             (V1, if r.kind == 0 { f(0) } else { String::new() }),
@@ -523,7 +532,7 @@ impl CfRule {
             (COUNT, crate::regional::decimal(d.range.to_string())),
             (FORMULA, if r.kind == 7 { f(0) } else { String::new() }),
         ];
-        fields.extend(r.limits.iter().enumerate().map(|(i, l)| (LIMIT + i as u8, limit_text(l, r.dates))));
+        fields.extend(r.limits.iter().enumerate().map(|(i, l)| (LIMIT + i as u8, limit_text(l, r.dates, at))));
         // What would come out without touching anything: if it is the same on accepting, the original is copied.
         let c: HashMap<u8, TextField> = fields.iter().map(|(k, s)| (*k, TextField::new(s))).collect();
         r.initial = r.definition(&c).ok().map(|d| (d, r.with_format()));
@@ -545,8 +554,9 @@ impl CfRule {
     fn usual_limits(&mut self, d: &mut Dialog) {
         let kind = ["colorScale", "dataBar", "iconSet"].get(self.kind.wrapping_sub(8)).copied().unwrap_or("");
         self.limits = Definition { kind: kind.into(), bar: self.bar.clone(), ..Default::default() }.limits(self.count());
+        let at = read_ranges(d.text(RANGE), self.cursor).map_or((0, 0), |v| first(&v));
         for (i, l) in self.limits.iter().enumerate() {
-            d.fields.insert(LIMIT + i as u8, TextField::new(&limit_text(l, self.dates)));
+            d.fields.insert(LIMIT + i as u8, TextField::new(&limit_text(l, self.dates, at)));
         }
     }
     /// The bar with everything it can have. One of Excel 2007 has no axis and never fills the cell.
@@ -574,15 +584,16 @@ impl CfRule {
     }
     fn definition(&self, c: &HashMap<u8, TextField>) -> Result<Definition, String> {
         let t = |k: u8| c.get(&k).map_or("", |x| x.text.as_str());
+        let at = read_ranges(t(RANGE), self.cursor).map_or((0, 0), |v| first(&v));
         let mut d = Definition { stop: self.stop, ..Default::default() };
         match self.kind {
             0 => {
                 let (_, op) = OPERATORS[self.op % OPERATORS.len()];
                 d.kind = "cellIs".into();
                 d.operator = op.into();
-                d.formulas.push(to_formula(t(V1), self.f1904)?);
+                d.formulas.push(to_formula(t(V1), self.f1904, at)?);
                 if self.op < 2 {
-                    d.formulas.push(to_formula(t(V2), self.f1904)?);
+                    d.formulas.push(to_formula(t(V2), self.f1904, at)?);
                 }
             }
             1 => {
@@ -614,7 +625,7 @@ impl CfRule {
                 if f.is_empty() {
                     return Err("Escribe una fórmula que dé VERDADERO o FALSO".into());
                 }
-                let f = to_english(f.trim_start_matches('='))?;
+                let f = to_english(&r1c1::reference(f.trim_start_matches('='), at))?;
                 ::spreadsheet::eval::compile(&f).ok_or("Esa fórmula no se entiende")?;
                 d.formulas.push(f);
             }
@@ -634,7 +645,7 @@ impl CfRule {
             }
         }
         for (i, l) in self.limits.iter().enumerate().take(self.count()) {
-            d.limits.push(to_limit(l, t(LIMIT + i as u8), self.f1904)?);
+            d.limits.push(to_limit(l, t(LIMIT + i as u8), self.f1904, at)?);
         }
         if self.kind == 9 {
             (d.icon_only, d.bar) = (self.only, self.bar.clone());
@@ -865,7 +876,8 @@ impl Content for CfRule {
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
-        let ranges = read_ranges(d.text(RANGE))?;
+        self.cursor = app.active().map_or((0, 0), |a| a.2);
+        let ranges = read_ranges(d.text(RANGE), self.cursor)?;
         self.f1904 = app.sheet_view().is_some_and(|v| v.workbook.f1904);
         let def = self.definition(&d.fields)?;
         let format = self.with_format();
@@ -883,26 +895,26 @@ mod tests {
     use crate::ui::tests::Bench;
     #[test]
     fn values_and_ranges() {
-        assert_eq!(to_formula("1,5", false).unwrap(), "1.5");
-        assert_eq!(to_formula("hola", false).unwrap(), "\"hola\"");
-        assert_eq!(to_formula("=SUMA(A1:A3)", false).unwrap(), "SUM(A1:A3)");
-        assert!(to_formula("", false).is_err());
+        assert_eq!(to_formula("1,5", false, (0, 0)).unwrap(), "1.5");
+        assert_eq!(to_formula("hola", false, (0, 0)).unwrap(), "\"hola\"");
+        assert_eq!(to_formula("=SUMA(A1:A3)", false, (0, 0)).unwrap(), "SUM(A1:A3)");
+        assert!(to_formula("", false, (0, 0)).is_err());
         // As in a cell, dates and percentages too.
-        assert_eq!(["1.000", "1.5", "10%", "1.200,50 €", "1/1/2026"].map(|s| to_formula(s, false).unwrap()), ["1000", "1.5", "0.1", "1200.5", "46023"]);
-        assert_eq!(to_formula("1/1/2026", true).unwrap(), "44561");
-        assert_eq!(to_limit(&Limit::new("percent", ""), "50 %", false).unwrap(), Limit::new("percent", "50"));
-        assert_eq!(from_formula("1.5", None), "1,5");
-        assert_eq!(from_formula("\"hola\"", None), "hola");
-        assert_eq!(from_formula("SUM(A1:A3)", None), "=SUMA(A1:A3)");
-        assert_eq!(read_ranges("a1:b2; $C$3").unwrap().len(), 2);
-        assert!(read_ranges("hola").is_err());
+        assert_eq!(["1.000", "1.5", "10%", "1.200,50 €", "1/1/2026"].map(|s| to_formula(s, false, (0, 0)).unwrap()), ["1000", "1.5", "0.1", "1200.5", "46023"]);
+        assert_eq!(to_formula("1/1/2026", true, (0, 0)).unwrap(), "44561");
+        assert_eq!(to_limit(&Limit::new("percent", ""), "50 %", false, (0, 0)).unwrap(), Limit::new("percent", "50"));
+        assert_eq!(from_formula("1.5", None, (0, 0)), "1,5");
+        assert_eq!(from_formula("\"hola\"", None, (0, 0)), "hola");
+        assert_eq!(from_formula("SUM(A1:A3)", None, (0, 0)), "=SUMA(A1:A3)");
+        assert_eq!(read_ranges("a1:b2; $C$3", (0, 0)).unwrap().len(), 2);
+        assert!(read_ranges("hola", (0, 0)).is_err());
     }
     #[test]
     fn dates_come_back_as_dates() {
-        assert_eq!(["46023", "0.5", "-3", "1e9", "46023.25"].map(|f| from_formula(f, Some(false))), ["01/01/2026", "0,5", "-3", "1000000000", "01/01/2026 06:00:00"]);
+        assert_eq!(["46023", "0.5", "-3", "1e9", "46023.25"].map(|f| from_formula(f, Some(false), (0, 0))), ["01/01/2026", "0,5", "-3", "1000000000", "01/01/2026 06:00:00"]);
         for f1904 in [false, true] {
             for n in ["1", "46023", "46023.25", "2957003", "2958465", "2958466"] {
-                assert_eq!(to_formula(&from_formula(n, Some(f1904)), f1904).unwrap(), n);
+                assert_eq!(to_formula(&from_formula(n, Some(f1904), (0, 0)), f1904, (0, 0)).unwrap(), n);
             }
         }
         let mut b = Bench::new();
@@ -984,11 +996,11 @@ mod tests {
         }
         let l = |kind: &str| Limit::new(kind, "");
         for kind in ["num", "percent", "percentile", "formula"] {
-            assert_eq!(to_limit(&l(kind), "=A1*2", false).unwrap(), Limit::new(kind, "A1*2"));
+            assert_eq!(to_limit(&l(kind), "=A1*2", false, (0, 0)).unwrap(), Limit::new(kind, "A1*2"));
         }
-        assert_eq!(to_limit(&l("max"), "tonterías", false).unwrap(), l("max"));
+        assert_eq!(to_limit(&l("max"), "tonterías", false, (0, 0)).unwrap(), l("max"));
         for (kind, bad) in [("num", "hola"), ("percent", "101"), ("percentile", "-1"), ("formula", "=)("), ("num", "")] {
-            assert!(to_limit(&l(kind), bad, false).is_err(), "{kind} {bad}");
+            assert!(to_limit(&l(kind), bad, false, (0, 0)).is_err(), "{kind} {bad}");
         }
     }
     #[test]

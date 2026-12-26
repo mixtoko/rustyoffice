@@ -5,9 +5,11 @@ use ooxml::xml::Node;
 use ooxml::{Error, Package};
 
 const HEAD: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<metadata xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"/>";
+pub(crate) const ROOT: &str = "<metadata xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"/>";
+pub(crate) const CONTENT: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheetMetadata+xml";
 const TYPE: &str = "<metadataType name=\"XLDAPR\" minSupportedVersion=\"120000\" copy=\"1\" pasteAll=\"1\" pasteValues=\"1\" merge=\"1\" splitFirst=\"1\" rowColShift=\"1\" clearFormats=\"1\" clearComments=\"1\" assign=\"1\" coerce=\"1\" cellMeta=\"1\"/>";
 const FUTURE: &str = "<futureMetadata name=\"XLDAPR\" count=\"1\"><bk><extLst><ext uri=\"{bdbb8cdc-fa1e-496e-a857-3c3f30c029c3}\"><xda:dynamicArrayProperties xmlns:xda=\"http://schemas.microsoft.com/office/spreadsheetml/2017/dynamicarray\" fDynamic=\"1\" fCollapsed=\"0\"/></ext></extLst></bk></futureMetadata>";
-const ORDER: &[&str] = &["metadataTypes", "metadataStrings", "mdxMetadata", "futureMetadata", "cellMetadata", "valueMetadata", "extLst"];
+pub(crate) const ORDER: &[&str] = &["metadataTypes", "metadataStrings", "mdxMetadata", "futureMetadata", "cellMetadata", "valueMetadata", "extLst"];
 
 /// For each value of `cm`, from 1, whether it marks a dynamic array.
 pub(crate) fn dynamic_marks(n: &Node) -> Vec<bool> {
@@ -32,7 +34,7 @@ pub(crate) fn dynamic_marks(n: &Node) -> Vec<bool> {
 }
 
 /// A copy of a piece of XML with identifiers of this tree.
-fn graft(a: &mut Tree, pre: &str, xml: &str) -> Result<Elem, Error> {
+pub(crate) fn graft(a: &mut Tree, pre: &str, xml: &str) -> Result<Elem, Error> {
     fn copy(a: &mut Tree, pre: &str, e: &Elem) -> Elem {
         let mut n = a.new(&if e.name.contains(':') { e.name.to_string() } else { format!("{pre}{}", e.name) });
         for (k, v) in e.list() {
@@ -53,7 +55,7 @@ pub(crate) fn dynamic_index(q: &mut Package, workbook: &str) -> Result<u32, Erro
         Some(p) => p,
         None => {
             let p = "xl/metadata.xml".to_string();
-            add_part(q, workbook, &p, HEAD.into(), "sheetMetadata", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheetMetadata+xml")?;
+            add_part(q, workbook, &p, HEAD.into(), "sheetMetadata", CONTENT)?;
             p
         }
     };

@@ -192,7 +192,7 @@ impl App {
         let v = self.sheet_view().ok_or("")?;
         let cell_ref = names::absolute_ref(&v.workbook, i, r);
         self.edit(|e, v| e.define_name(&mut v.workbook, None, t, None, &cell_ref)).ok_or_else(|| conditional::note(self))?;
-        Ok(trf!("Nombre «{}» definido para {}", t, cell_ref))
+        Ok(trf!("Nombre «{}» definido para {}", t, ::spreadsheet::r1c1::shown_reference(&cell_ref)))
     }
     /// Opens Manage Names, ready to define one for the selection.
     pub(in super::super) fn open_names(&mut self) {
@@ -204,7 +204,7 @@ impl App {
         let cell_ref = format!("={}", names::absolute_ref(&v.workbook, i, r));
         let mut g = Manager { list: vec![], selected: usize::MAX, scope: 0, sheets: v.workbook.sheets.iter().map(|h| h.name.clone()).collect() };
         g.reread(&v.workbook);
-        self.open_dialog(Box::new(g), vec![(NAME, String::new()), (REF, cell_ref)], NAME);
+        self.open_dialog(Box::new(g), vec![(NAME, String::new()), (REF, ::spreadsheet::r1c1::shown(cell_ref, (0, 0)))], NAME);
     }
 }
 
@@ -219,7 +219,7 @@ struct Manager {
 }
 impl Manager {
     fn reread(&mut self, l: &::spreadsheet::Workbook) {
-        self.list = names::visible(l).iter().map(|n| (n.name.clone(), n.sheet, format!("={}", l.books.local(&n.formula)))).collect();
+        self.list = names::visible(l).iter().map(|n| (n.name.clone(), n.sheet, ::spreadsheet::r1c1::shown(format!("={}", l.books.local(&n.formula)), (0, 0)))).collect();
     }
     fn scope(&self, h: Option<usize>) -> String {
         match h {
@@ -228,7 +228,7 @@ impl Manager {
         }
     }
     fn make(&mut self, app: &mut App, d: &mut Dialog, b: u8) -> Result<(), String> {
-        let (name, cell_ref) = (d.text(NAME).trim().to_string(), d.text(REF).to_string());
+        let (name, cell_ref) = (d.text(NAME).trim().to_string(), ::spreadsheet::r1c1::reference(d.text(REF), (0, 0)));
         let sheet = self.scope.checked_sub(1);
         let before = self.list.get(self.selected).map(|x| (x.0.clone(), x.1));
         let r = match b {

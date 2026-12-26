@@ -343,8 +343,8 @@ struct ChartDialog {
 /// `Sheet!A1:B2`, or `A1:B2` if it is the same sheet.
 fn data_text(d: &Option<(Option<String>, Range)>) -> String {
     match d {
-        Some((Some(h), r)) => format!("{}!{}", ::spreadsheet::functions::quote_sheet(h), r.a1()),
-        Some((None, r)) => r.a1(),
+        Some((Some(h), r)) => format!("{}!{}", ::spreadsheet::functions::quote_sheet(h), ::spreadsheet::r1c1::cells(*r)),
+        Some((None, r)) => ::spreadsheet::r1c1::cells(*r),
         None => String::new(),
     }
 }
@@ -356,6 +356,10 @@ fn read_data(s: &str) -> Result<(Option<String>, Range), String> {
     };
     let r = Range::read(&r.to_uppercase()).ok_or("Escribe los datos como A1:C10 o Hoja2!A1:C10")?;
     Ok((h, r))
+}
+/// The same, as it was typed in the dialog.
+fn typed_data(app: &mut App, s: &str) -> Result<(Option<String>, Range), String> {
+    read_data(&form::typed(app, s))
 }
 /// The same, as the files write it. Without a name, it is of the sheet of the chart.
 fn absolute(app: &mut App, sheet: usize, (h, r): (Option<String>, Range)) -> Result<String, String> {
@@ -1214,7 +1218,7 @@ impl ChartDialog {
             let r = if t.is_empty() {
                 None
             } else {
-                match read_data(&t) {
+                match typed_data(app, &t) {
                     Ok(x) => Some(absolute(app, sheet, x)?),
                     // The name may be written as it is.
                     Err(_) if i == 0 => {
@@ -1250,7 +1254,7 @@ impl ChartDialog {
     /// The labels of a series take their texts from the cells that are typed.
     fn read_label_cells(&mut self, app: &mut App, d: &Dialog) -> Result<(), String> {
         let (Place::Sheet { sheet, .. }, Some(t), Some(k)) = (self.place, self.changed(d, L_CELLS), self.cells_of()) else { return Ok(()) };
-        let r = text(t).map(|t| read_data(&t).and_then(|x| absolute(app, sheet, x))).transpose()?;
+        let r = text(t).map(|t| typed_data(app, &t).and_then(|x| absolute(app, sheet, x))).transpose()?;
         let mut g = self.g.clone();
         let on = r.is_some();
         Self::set_labels(&mut g, k + 1, |l| l.cells = on);
@@ -1263,7 +1267,7 @@ impl ChartDialog {
     /// The chart takes its data from the range that is typed.
     fn read_range(&mut self, app: &mut App, d: &Dialog) -> Result<(), String> {
         let Place::Sheet { sheet, .. } = self.place else { return Ok(()) };
-        let (h, r) = read_data(d.text(RANGE))?;
+        let (h, r) = typed_data(app, d.text(RANGE))?;
         let v = app.sheet_view().ok_or("No hay esa hoja")?;
         let i = match h {
             Some(h) => v.workbook.sheet_index(&h).ok_or("No hay esa hoja")?,

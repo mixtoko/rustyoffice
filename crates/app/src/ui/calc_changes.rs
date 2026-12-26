@@ -151,7 +151,7 @@ fn what_said(l: &Workbook, t: &Track, k: usize, left: Option<Was>) -> String {
         What::Move(m) => {
             // The sheet, once if it is the same.
             let same = m.from.now().zip(m.to.now()).filter(|(a, b)| a.0 == b.0).map(|x| x.0.0);
-            let at = |r: Option<(usize, Range)>| r.map_or_else(lost, |(i, r)| if same.is_some() { r.a1() } else { on_sheet(l, i, &r.a1()) });
+            let at = |r: Option<(usize, Range)>| r.map_or_else(lost, |(i, r)| if same.is_some() { ::spreadsheet::r1c1::cells(r) } else { on_sheet(l, i, &::spreadsheet::r1c1::cells(r)) });
             let whole = |s: String| same.map_or_else(|| s.clone(), |i| in_sheet(l, i, s.clone()));
             match (c.what.shown(), m.to.now()) {
                 (Some(_), _) => whole(format!("{} → {}", at(m.from.now()), at(m.to.now()))),

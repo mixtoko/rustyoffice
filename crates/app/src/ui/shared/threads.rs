@@ -87,7 +87,7 @@ impl Place {
     }
     fn title(self, new: bool) -> String {
         match self {
-            Place::Cell(_, c) if new => trf!("Comentario de {}", ::spreadsheet::Range::single(c.0, c.1).a1()),
+            Place::Cell(_, c) if new => trf!("Comentario de {}", ::spreadsheet::r1c1::cells(::spreadsheet::Range::single(c.0, c.1))),
             Place::Slide(..) if new => crate::lang::tr("Comentario").to_string(),
             _ => crate::lang::tr("Responder al comentario").to_string(),
         }

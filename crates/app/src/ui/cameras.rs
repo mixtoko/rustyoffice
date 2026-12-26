@@ -17,11 +17,12 @@ impl App {
         let used = v.workbook.sheets[i].used;
         let end = if r.c1 >= MAX_COLS - 1 { used.1.max(r.c0) } else { r.c1 };
         let at = Range::single(if r.f1 >= ::spreadsheet::MAX_ROWS - 1 { 0 } else { r.f0 }, (end + 2).min(MAX_COLS - 1));
-        let texts = vec![(1, format!("={}", names::absolute_ref(&v.workbook, i, r))), (2, at.a1())];
+        let texts = vec![(1, format!("={}", ::spreadsheet::r1c1::shown_reference(&names::absolute_ref(&v.workbook, i, r)))), (2, ::spreadsheet::r1c1::cells(at))];
         let items = vec![Field::Text(1, "Celdas que se ven", 200., ""), Field::Text(2, "Se pone en la celda", 200., ""), Field::Note("Es una imagen de esas celdas que cambia con ellas.")];
         let apply = |app: &mut App, v: &Values| -> Result<(), String> {
             let (i, to) = range(app, v.text(2))?;
-            app.put_camera(i, (to.f0, to.c0), v.text(1).to_string())
+            let source = dialog::form::typed(app, v.text(1));
+            app.put_camera(i, (to.f0, to.c0), source)
         };
         let mut f = Form::new("Imagen vinculada a celdas", items, Box::new(apply));
         f.cells = &[(1, Points::Name), (2, Points::Cell)];
