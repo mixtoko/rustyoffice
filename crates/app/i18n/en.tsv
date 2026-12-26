@@ -5806,6 +5806,15 @@ Los datos se quedan en la hoja y ya no se actualizan	The data stays in the sheet
 Está en otro equipo de la red: no se puede leer desde el libro	It is on another computer of the network: the workbook cannot read it
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	the paths of the files it links to or brings data from stay: they may say names of folders of this computer
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	It could not be done: the sheet is as it was, but what was done before can no longer be undone
+Elementos del gráfico	Chart Elements
+Fondo del gráfico	Chart Area
+Formato de «{}»…	Format “{}”…
+Formato de la selección…	Format Selection…
+Línea de tendencia	Trendline
+Quitar «{}»	Remove “{}”
+Selección actual	Current Selection
+Tabla de datos	Data Table
+Título del gráfico	Chart Title
 Modificar patrón	Edit Master
 cinta::Fondo	Background
 Duplicar diapositiva	Duplicate Slide

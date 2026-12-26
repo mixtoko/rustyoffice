@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- **RustyWriter: typing in a table of thousands of rows is as quick as in a short one**: only the page of the cell is laid out again, and what follows if the row is taller.
 - **RustyImpress and RustyDraw: the masters have a tab in the ribbon while they are changed**, with a new one, its copy, its name, the designs, the colors, the background and the way out. The menu of a master opens where the pointer is, not at the foot of the window, and the list of New Slide duplicates the one in view.
 - RustyDraw: Dimension Line in the Design tab takes the tool, with the options of the chosen one in its list; it only opened the options. The gallery is in view in the Insert tab.
 - RustyWriter: opening a long document and typing in it take a fifth fewer processor instructions, and exporting it to PDF a tenth.
@@ -109,6 +110,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **One part of a chart can be chosen in the four programs**: a click chooses the chart and another one what is under the mouse, first a series and then one of its points, or an
+  axis, the legend, a title, the data labels, a trendline or the background. It is outlined; the arrows go from one to another, Delete takes it away, the right button says
+  what can be done with it, and a double click opens the chart at the page where it is changed. The list of its parts is in the ribbon.
 - **RustyWriter: find and replace goes from one paragraph to the next**: `^p`, `^l` and `^t` as in Word, and with regular expressions `\n`, `$` and `^$` as in LibreOffice. It
   takes out the empty paragraphs and joins the lines pasted from a PDF. The first paragraph gives its format, and with the changes tracked each end is one of them.
 - **RustyImpress: the part of a video or a sound that plays is chosen in its options** (Audio or Video Playback…): from when to when, and how long it takes to come and to go. It is saved in PPTX as
@@ -197,6 +201,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   dialog of the position has those margins too.
 - RustyWriter: a document with a reference to a note that is gone can be saved as ODT: the number stays as text, and it is said.
 - RustyWriter: text of the automatic color is white over the same colors as in Word and LibreOffice, also over a gradient; over a medium blue or gray it was black.
+- RustyWriter: the number of pages of the document, written in a table or a text box, was always 1.
 - RustyImpress: a sound that is cut, fades or is not at its loudest plays so in the show, as videos did; and the narration of an exported video is as loud as it says. It was played whole and loud.
 - RustyImpress: a video that is still being read when one goes on with something else is put in the slide it was asked for, and nobody is moved from their slide, their document or
   the text being typed.

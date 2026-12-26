@@ -24,6 +24,14 @@ pub(in crate::ui) enum OfChart {
     /// The same for the colours of the data.
     Palettes,
     Palette(u8),
+    /// The list of the parts there are, one of them, and what is done with the one that is chosen.
+    Parts,
+    Part(u16),
+    FormatPart,
+    RemovePart,
+    LabelsOfPart,
+    TrendOfPart,
+    GridOfPart,
 }
 const fn of(o: OfChart) -> Action {
     Action::Ribbon(crate::ui::ribbon::Op::Chart(o))
@@ -72,6 +80,11 @@ impl App {
                 }
                 self.open_menu(x, y, v);
             }
+            OfChart::Parts => self.parts_menu(),
+            OfChart::Part(i) => self.choose_listed(i as usize),
+            OfChart::FormatPart => self.format_chart_part(),
+            OfChart::RemovePart => _ = self.can_edit() && self.remove_part(),
+            OfChart::LabelsOfPart | OfChart::TrendOfPart | OfChart::GridOfPart => self.add_to_part(o),
             OfChart::Styles | OfChart::Palettes => {
                 let Some(d) = self.chart_dress() else { return };
                 let styles = o == OfChart::Styles;
@@ -101,20 +114,17 @@ impl App {
     }
     /// Changes how the chosen chart looks, in one step.
     fn dress_chart(&mut self, f: impl FnOnce(&mut Chart)) {
+        let place = self.picked_chart();
+        self.change_chart(place, f);
+    }
+    /// The same with a chart that is there.
+    pub(in crate::ui) fn change_chart(&mut self, place: Option<Place>, f: impl FnOnce(&mut Chart)) {
         if !self.can_edit() {
             return;
         }
-        let place = match self.sheet_view() {
-            Some(v) => {
-                let Some(h) = v.sheet() else { return };
-                if h.forbids(::spreadsheet::protection::Permission::Objects) {
-                    return self.warn("La hoja está protegida");
-                }
-                let i = v.idx;
-                v.selected.and_then(|k| h.only_chart(k)).map(|at| Place::Sheet { sheet: i, object: at.object, member: at.member })
-            }
-            None => self.chart_place(),
-        };
+        if self.sheet_view().and_then(|v| v.sheet()).is_some_and(|h| h.forbids(::spreadsheet::protection::Permission::Objects)) {
+            return self.warn("La hoja está protegida");
+        }
         let Some((place, was)) = place.and_then(|p| Some((p, self.chart_of(p)?))) else { return self.warn("Elige antes un gráfico pulsando en él") };
         let mut g = was.clone();
         f(&mut g);

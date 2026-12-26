@@ -14,6 +14,7 @@ mod frames;
 pub(crate) mod heads;
 mod letterhead;
 mod line_numbers;
+mod rows;
 pub(crate) mod linked;
 
 /// Indivisible piece of a content stack.
@@ -102,6 +103,8 @@ impl PageState {
 pub(crate) struct Checkpoint {
     sec: usize,
     block: usize,
+    /// In the middle of that block, which is a table.
+    row: Option<rows::AtRow>,
     /// Open pages, counting the current one.
     pub(crate) page_list: usize,
     page_idx: PageState,
@@ -113,6 +116,17 @@ pub(crate) struct Checkpoint {
     is_blank: bool,
 }
 impl Checkpoint {
+    fn set_prints(&mut self, now: &Arc<rows::Prints>) {
+        if let Some(r) = &mut self.row {
+            r.prints = now.clone();
+        }
+    }
+    /// What comes after `o`, which was laid out later: both see the same table.
+    pub(crate) fn follows(&mut self, o: &Checkpoint) {
+        if let Some(r) = o.row.as_ref().filter(|_| o.at(self.sec, self.block)) {
+            self.set_prints(&r.prints);
+        }
+    }
     pub(crate) fn at(&self, sec: usize, block: usize) -> bool {
         self.sec == sec && self.block == block
     }
@@ -127,7 +141,11 @@ impl Checkpoint {
         let a = |h: &Checkpoint| (h.sec, h.block, h.page_list, h.y.to_bits(), h.y_max.to_bits(), h.ceiling.to_bits(), h.floor.to_bits(), h.col, h.is_blank);
         let p = |h: &Checkpoint| (h.page_idx.sec, h.page_idx.num, h.page_idx.first_line, h.page_idx.body.cmds.len(), h.page_idx.body.texts.len());
         let t = |(x, y): (&crate::PageText, &crate::PageText)| (x.x.to_bits(), x.y.to_bits(), x.source) == (y.x.to_bits(), y.y.to_bits(), y.source) && x.shape.text == y.shape.text;
-        a(self) == a(o) && p(self) == p(o) && self.page_idx.earlier == o.page_idx.earlier && self.page_idx.body.texts.iter().zip(&o.page_idx.body.texts).all(t)
+        let row = match (&self.row, &o.row) {
+            (Some(a), Some(b)) => a.same(b),
+            (a, b) => a.is_none() && b.is_none(),
+        };
+        row && a(self) == a(o) && p(self) == p(o) && self.page_idx.earlier == o.page_idx.earlier && self.page_idx.body.texts.iter().zip(&o.page_idx.body.texts).all(t)
     }
 }
 struct Query {
@@ -139,6 +157,9 @@ struct Query {
     fresh: usize,
     /// Pages that were right before this change.
     valid: usize,
+    /// If what changes is a table with pages of its own, what it is now and its last row that is another.
+    prints: Option<Arc<rows::Prints>>,
+    last_row: Option<usize>,
 }
 /// Whether a block (with its section) is far enough after another for nothing of it to matter:
 /// the previous and the next block affect spacing and borders.
@@ -179,6 +200,7 @@ pub(crate) struct Engine<'a> {
     pub uses_total: bool,
     /// The number of pages is written somewhere, headers included.
     pub shows_total: bool,
+    /// What is laid out is of the body, its cells, its boxes and its notes, and not of a header.
     pub in_body: bool,
     page_list: Vec<PageState>,
     sec: usize,
@@ -229,6 +251,10 @@ pub(crate) struct Engine<'a> {
     enough: Option<usize>,
     /// It stopped there.
     cut: bool,
+    /// What was to be the same as before is not: everything has to be laid out.
+    pub broken: bool,
+    /// The row to go on from.
+    start_row: Option<rows::AtRow>,
     pub stop: Option<&'a std::sync::atomic::AtomicBool>,
     /// While a section with balanced columns is laid out: the state at the first block of the last page.
     last_page: Option<Option<ColumnStart>>,
@@ -428,6 +454,8 @@ impl<'a> Engine<'a> {
             more: None,
             enough: None,
             cut: false,
+            broken: false,
+            start_row: None,
             stop: None,
             last_page: None,
             drop: None,
@@ -685,7 +713,6 @@ impl<'a> Engine<'a> {
         let mut v: Vec<Piece> = vec![];
         let mut beside: Vec<Excluded> = vec![];
         if self.depth < 60 {
-            let en = std::mem::replace(&mut self.in_body, false);
             let mut ant: Option<&Paragraph> = None;
             for (i, x) in b.iter().enumerate() {
                 used += v[counted..].iter().map(|p| p.height).sum::<f32>();
@@ -730,7 +757,6 @@ impl<'a> Engine<'a> {
                     }
                 }
             }
-            self.in_body = en;
         }
         // Those of a header may end below it, over the text of the page.
         if paper.is_some() {
@@ -1533,7 +1559,7 @@ impl<'a> Engine<'a> {
 
     /// `follows`: it is under a paragraph that stays with it, which has already looked for the page
     /// where both fit.
-    fn table(&mut self, t: &Table, follows: bool, rest: &[Block]) {
+    fn table(&mut self, t: &'a Table, (block, points): (usize, bool), follows: bool, rest: &[Block]) {
         // A page break in the first paragraph of the table goes before the table, as in Word
         // and LibreOffice.
         let first = t.rows.first().and_then(|r| r.cells.first()).and_then(|c| c.blocks.first());
@@ -1541,30 +1567,48 @@ impl<'a> Engine<'a> {
             self.new_page();
         }
         let w = self.col_width();
-        let t = self.measure_table(t, w);
+        let (t, mut how) = self.rows_of(t, block, w, points);
         let (y, a, b) = self.band(self.y, t.rows.first().map_or(10., |f| f.height));
         self.y = y;
         let mut t = t;
         if a > 0. || b < w {
             self.beside_or_under(&mut t, (a, b), w);
         }
-        self.place_rows(t, None, follows, rest);
+        self.place_rows(t, &mut how, None, follows, rest);
         self.y_max = self.y_max.max(self.y);
     }
     /// The rows of a table from here on, through the columns and pages it needs. `float`: across, how
     /// one with a place of its own says it and its size. Says where it begins in the last of them.
-    fn place_rows(&mut self, mut t: crate::table::LaidTable, float: Option<(f32, &document::typography::TableFloat, (f32, f32))>, follows: bool, rest: &[Block]) -> f32 {
+    fn place_rows(&mut self, mut t: crate::table::LaidTable, how: &mut rows::Rows<'a>, float: Option<(f32, &document::typography::TableFloat, (f32, f32))>, follows: bool, rest: &[Block]) -> f32 {
         let across = |e: &Self| float.map_or_else(|| e.x_col(), |f| e.place_of(f.1, f.2, 0.).0);
         let mut x = float.map_or_else(|| self.x_col(), |f| f.0);
         let mut from = self.y;
-        let header = t.rows.iter().take_while(|f| f.header).count();
-        let header = if header < t.rows.len() { header } else { 0 };
+        let start = how.starts(&mut t);
+        let header = how.measuring.header();
+        self.measure_rows(&mut t, &mut how.measuring, header);
         let header_height: f32 = t.rows[..header].iter().map(|f| f.height).sum();
         let repeat_header = header > 0 && header_height < (self.floor - self.ceiling) * 0.5;
         let mut borders: Vec<Command> = vec![];
         let mut i = 0;
+        // The last row that has a part in another page.
+        let mut parted = None;
+        if let Some(row) = start {
+            i = row;
+            parted = how.is_split().then_some(i);
+            if self.record_row(&t, how, i, parted.is_some()) {
+                return from;
+            }
+            for k in (0..header).filter(|_| repeat_header) {
+                self.row(&mut t, x, k, &mut borders, true);
+            }
+            self.is_blank = true;
+        }
         // Safety net: each new page places at least something.
         while i < t.rows.len() {
+            self.measure_rows(&mut t, &mut how.measuring, i);
+            if self.broken {
+                return from;
+            }
             let mut stub = self.background() - self.y;
             let notes = t.rows[i].notes();
             if !notes.is_empty() && !self.is_blank {
@@ -1578,6 +1622,11 @@ impl<'a> Engine<'a> {
             let mut height = t.rows[i].height;
             // Looked at once for all those that stay together.
             if t.rows[i].keep && (i == 0 && !follows || i > 0 && !t.rows[i - 1].keep) && !self.is_blank {
+                let (mut k, mut h) = (i, 0.);
+                while let Some(f) = t.rows.get(k).filter(|f| f.keep && h <= self.floor - self.ceiling) {
+                    (h, k) = (h + f.height, k + 1);
+                    self.measure_rows(&mut t, &mut how.measuring, k);
+                }
                 let h = self.rows_together(&t, i, rest);
                 if h > stub + 0.1 {
                     self.page_idx().body.cmds.append(&mut borders);
@@ -1586,6 +1635,9 @@ impl<'a> Engine<'a> {
                     }
                     self.next_column();
                     (x, from) = (across(self), self.y);
+                    if self.leaves(&t, how, i, parted == Some(i), float.is_some()) {
+                        return from;
+                    }
                     if repeat_header && i >= header {
                         for k in 0..header {
                             self.row(&mut t, x, k, &mut borders, true);
@@ -1614,6 +1666,7 @@ impl<'a> Engine<'a> {
                     self.row(&mut t, x, i, &mut borders, false);
                     t.rows.remove(i);
                     Engine::fit_merges(&mut t, i);
+                    parted = Some(i);
                 } else if forced {
                     self.row(&mut t, x, i, &mut borders, i < header && repeat_header);
                     i += 1;
@@ -1628,6 +1681,9 @@ impl<'a> Engine<'a> {
             }
             self.next_column();
             (x, from) = (across(self), self.y);
+            if self.leaves(&t, how, i, parted == Some(i), float.is_some()) {
+                return from;
+            }
             if repeat_header && i >= header {
                 for k in 0..header {
                     self.row(&mut t, x, k, &mut borders, true);
@@ -1639,6 +1695,17 @@ impl<'a> Engine<'a> {
         from
     }
 
+    /// A page has just been opened for row `i`: whether what is left of the table is not needed.
+    fn leaves(&mut self, t: &crate::table::LaidTable, how: &mut rows::Rows<'a>, i: usize, split: bool, floats: bool) -> bool {
+        if floats {
+            return false;
+        }
+        if self.page_list.len() >= self.until || self.stopped() {
+            self.cut |= self.until < MAX_PAGES;
+            return true;
+        }
+        self.record_row(t, how, i, split)
+    }
     fn row(&mut self, t: &mut crate::table::LaidTable, x: f32, i: usize, borders: &mut Vec<Command>, repeat: bool) {
         let mut d = DrawList::default();
         let (mut b, mut notes) = (vec![], vec![]);
@@ -1678,8 +1745,8 @@ impl<'a> Engine<'a> {
         let page = whole.map_or(self.page_list.last(), |(b, _)| b.1.as_ref());
         let Some(p) = page.filter(|p| p.notes.is_empty() && p.exclusions.len() == p.of_story && p.behind.cmds.is_empty() && p.in_front.cmds.is_empty()) else { return false };
         let (block, h) = match whole {
-            Some((b, k)) => (k, Checkpoint { sec: self.sec, block: k, page_list: n, page_idx: p.clone(), y: b.2, y_max: b.2, ceiling: b.3, floor: b.4, col: 0, is_blank: b.5 }),
-            None => (block, Checkpoint { sec: self.sec, block, page_list: n, page_idx: p.clone(), y: self.y, y_max: self.y_max, ceiling: self.ceiling, floor: self.floor, col: self.col, is_blank: self.is_blank }),
+            Some((b, k)) => (k, Checkpoint { sec: self.sec, block: k, row: None, page_list: n, page_idx: p.clone(), y: b.2, y_max: b.2, ceiling: b.3, floor: b.4, col: 0, is_blank: b.5 }),
+            None => (block, Checkpoint { sec: self.sec, block, row: None, page_list: n, page_idx: p.clone(), y: self.y, y_max: self.y_max, ceiling: self.ceiling, floor: self.floor, col: self.col, is_blank: self.is_blank }),
         };
         if let Some(q) = self.query.as_ref().filter(|q| past((self.sec, block), q.at)) {
             let i = q.old.binary_search_by_key(&n, |v| v.page_list).ok();
@@ -1726,20 +1793,13 @@ impl<'a> Engine<'a> {
                 self.cut |= self.until < MAX_PAGES;
                 return;
             }
-            if points && self.record(i, last) {
+            let row = self.start_row.take();
+            if points && row.is_none() && self.record(i, last) {
                 return;
             }
             // Not while trying heights for balanced columns.
-            if let (Some(n), Some(q), None) = (self.more, &self.query, self.limit) {
-                if past((self.sec, i), q.at) {
-                    // If the pages from before are close, up to them: this change may undo the last one.
-                    let last = self.page_list.len() + n;
-                    let last = *self.enough.get_or_insert(if (last..last + 3).contains(&q.valid) { q.valid + 1 } else { last });
-                    if self.page_list.len() > last {
-                        self.cut = true;
-                        return;
-                    }
-                }
+            if self.query.as_ref().is_some_and(|q| past((self.sec, i), q.at)) && self.is_enough() {
+                return;
             }
             // Where the last page starts, to balance its columns.
             if let Some(a) = &mut again {
@@ -1775,16 +1835,30 @@ impl<'a> Engine<'a> {
                     }
                 }
                 Block::Table(t) => {
+                    let rest = row.is_some();
                     // Like the space of two paragraphs, it is added or only the larger one stays.
                     let [mut above, mut below] = t.space;
                     if !self.doc.add_spacing {
                         above = (above - ant.map_or(0., |p| p.prop.after)).max(0.);
                         below = (below - if let Some(Block::Paragraph(q)) = self.next_text(b, i) { q.prop.before } else { 0. }).max(0.);
                     }
-                    if !self.is_blank {
+                    if !self.is_blank && !rest {
                         self.y += above;
                     }
-                    self.table(t, matches!(i.checked_sub(1).map(|k| &b[k]), Some(Block::Paragraph(p)) if p.prop.keep_next), &b[i + 1..]);
+                    if let Some(row) = row {
+                        match self.rows_from(row, i, points) {
+                            Some((t, mut how)) if again.is_none() => {
+                                self.place_rows(t, &mut how, None, false, &b[i + 1..]);
+                                self.y_max = self.y_max.max(self.y);
+                            }
+                            _ => self.broken = true,
+                        }
+                    } else {
+                        self.table(t, (i, points), matches!(i.checked_sub(1).map(|k| &b[k]), Some(Block::Paragraph(p)) if p.prop.keep_next), &b[i + 1..]);
+                    }
+                    if self.found.is_some() || self.cut || self.broken {
+                        return;
+                    }
                     self.y += below;
                     ant = None;
                 }
@@ -1792,6 +1866,16 @@ impl<'a> Engine<'a> {
         }
     }
 
+    /// Already past the change, whether there are as many pages as were asked for.
+    fn is_enough(&mut self) -> bool {
+        let (Some(n), Some(q), None) = (self.more, &self.query, self.limit) else { return false };
+        // If the pages from before are close, up to them: this change may undo the last one.
+        let last = self.page_list.len() + n;
+        let last = *self.enough.get_or_insert(if (last..last + 3).contains(&q.valid) { q.valid + 1 } else { last });
+        let enough = self.page_list.len() > last;
+        self.cut |= enough;
+        enough
+    }
     /// Whether `p`, the last block of `b`, is only there to end the section, as LibreOffice sees it.
     fn is_section_mark(&self, p: &Paragraph, b: &[Block]) -> bool {
         self.sec + 1 < self.doc.sections.len() && std::ptr::eq(b, &*self.doc.sections[self.sec].blocks) && p.chunks.is_empty() && p.prop.num.is_none() && !p.prop.page_break_before && p.prop.borders.iter().all(Option::is_none)
@@ -1906,6 +1990,7 @@ impl<'a> Engine<'a> {
         self.story_height(false);
         self.story_height(true);
         self.in_body = true;
+        self.start_row = h.row;
     }
     /// From the milestone it was left at to the end, or until it finds one that did not change or
     /// there are enough pages.
@@ -1913,7 +1998,7 @@ impl<'a> Engine<'a> {
         let doc = self.doc;
         self.body_from(&doc.sections[sec].blocks, block, true);
         for i in sec + 1..doc.sections.len() {
-            if self.found.is_some() || self.cut {
+            if self.found.is_some() || self.cut || self.broken {
                 return;
             }
             self.section(i);
@@ -1938,7 +2023,8 @@ impl<'a> Engine<'a> {
     /// after the one where it ends. If the rest cannot be reused, the pages stay as they were.
     pub fn relayout(mut self, sec: usize, block: usize, more: Option<usize>, pages: &mut Vec<Page>, c: &mut Checkpoints) -> Relaid {
         // A new paragraph can change what the earlier headings decide.
-        let Some(k) = c.points[..c.fresh].iter().rposition(|h| h.sec == sec && h.block + CHAIN_LEN <= block || h.sec == sec && h.block == 0) else { return Relaid::No };
+        let (Some(k), prints) = self.start_for(&c.points[..c.fresh], sec, block) else { return Relaid::No };
+        let last_row = prints.as_ref().and_then(|p| Self::last_changed(&c.points[..c.fresh], sec, block, p));
         let h = c.points[k].clone();
         let (base, from) = (h.page_list - 1, h.block);
         let touched = (sec, block).max(c.touched.unwrap_or((0, 0)));
@@ -1946,7 +2032,7 @@ impl<'a> Engine<'a> {
         self.resume_at(h);
         let old = std::mem::take(&mut c.points);
         self.checkpoints = Some(old[..k].to_vec());
-        self.query = Some(Query { at: (sec, block), touched, old, fresh: c.fresh, valid: c.valid });
+        self.query = Some(Query { at: (sec, block), touched, old, fresh: c.fresh, valid: c.valid, prints: prints.clone(), last_row });
         self.cells = c.cells.take();
         if let Some(x) = &mut self.cells {
             x.turn();
@@ -1954,6 +2040,10 @@ impl<'a> Engine<'a> {
         self.go_on(sec, from);
         c.cells = self.cells.take();
         let old = self.query.take().map(|q| q.old).unwrap_or_default();
+        if self.broken {
+            c.points = old;
+            return Relaid::No;
+        }
         // The page left halfway is of no use.
         let end = match self.found {
             Some(j) => old[j].page_list - 1,
@@ -1965,8 +2055,13 @@ impl<'a> Engine<'a> {
             let mut here = false;
             for (s, b) in [(sec, block), touched] {
                 let blocks = self.doc.sections.get(s).map_or(&[][..], |s| &s.blocks[..]);
-                for b in blocks.iter().take(b + 2).skip(b.saturating_sub(1)) {
-                    document::paragraphs(std::slice::from_ref(b), &mut |q| here |= q.id != 0 && p.texts.iter().any(|t| t.source.p == q.id));
+                for (i, x) in blocks.iter().enumerate().take(b + 2).skip(b.saturating_sub(1)) {
+                    // Of a table, only the rows that are not as in the old pages.
+                    let then = prints.as_ref().filter(|_| (s, i) == (sec, block)).zip(old.iter().rfind(|h| h.at(s, i)));
+                    let v = then.and_then(|(now, h)| self.changed_blocks(h, now)).unwrap_or_else(|| vec![x]);
+                    for b in v {
+                        document::paragraphs(std::slice::from_ref(b), &mut |q| here |= q.id != 0 && p.texts.iter().any(|t| t.source.p == q.id));
+                    }
                 }
             }
             here
@@ -2007,6 +2102,10 @@ impl<'a> Engine<'a> {
             }
             c.fresh = new;
         }
+        // Their pages are right with the table as it is now.
+        if let Some(now) = &prints {
+            c.points[..c.fresh].iter_mut().filter(|h| h.at(sec, block)).for_each(|h| h.set_prints(now));
+        }
         if whole {
             (c.valid, c.touched) = (usize::MAX, None);
             return Relaid::Whole;
@@ -2020,14 +2119,30 @@ impl<'a> Engine<'a> {
 
     /// The pages from the one that starts at milestone `h` to the end. Nothing if they do not go
     /// with the earlier ones.
-    pub fn rest(mut self, h: Checkpoint, count: usize, shows_total: bool) -> Option<(Vec<Page>, Vec<Checkpoint>, bool, Vec<heads::Room>)> {
+    /// And the cells it had, with those of now.
+    #[allow(clippy::type_complexity)]
+    pub fn rest(mut self, h: Checkpoint, count: usize, shows_total: bool) -> (Option<(Vec<Page>, Vec<Checkpoint>, bool, Vec<heads::Room>)>, Option<crate::cells::Cells>) {
+        if let Some(x) = &mut self.cells {
+            x.turn();
+        }
+        let done = self.rest_of(h, count, shows_total);
+        if let Some(x) = self.cells.as_mut().filter(|_| done.is_none()) {
+            x.unused();
+        }
+        (done, self.cells)
+    }
+    #[allow(clippy::type_complexity)]
+    fn rest_of(&mut self, h: Checkpoint, count: usize, shows_total: bool) -> Option<(Vec<Page>, Vec<Checkpoint>, bool, Vec<heads::Room>)> {
         let (sec, from, base) = (h.sec, h.block, h.page_list - 1);
+        if !self.is_there(&h, &mut None) {
+            return None;
+        }
         self.total = count;
         self.checkpoints = Some(vec![]);
         self.resume_at(h);
         self.go_on(sec, from);
         let end = self.page_list.len();
-        if self.stopped() || !self.ends(count, shows_total) || !self.same_marks(base, end) {
+        if self.stopped() || self.broken || !self.ends(count, shows_total) || !self.same_marks(base, end) {
             return None;
         }
         let shows = shows_total || self.shows_total;
@@ -2035,7 +2150,7 @@ impl<'a> Engine<'a> {
         self.total = end;
         let points = self.checkpoints.take().unwrap_or_default();
         let pages = v.into_iter().map(|p| self.close(p, false)).collect();
-        Some((pages, points, shows, self.rooms))
+        Some((pages, points, shows, std::mem::take(&mut self.rooms)))
     }
     /// The first `n` pages, in a document known to have `count`. Nothing if it ends before.
     pub fn first(mut self, n: usize, count: usize) -> Option<(Vec<Page>, Vec<Checkpoint>, bool, Vec<heads::Room>)> {
@@ -2068,7 +2183,8 @@ impl<'a> Engine<'a> {
     /// They are an approximation (numbers and fields that count pages may be off), to show
     /// the visible pages at once while the whole document is laid out elsewhere.
     pub fn preview(mut self, from: usize, n: usize, checkpoints: &[Checkpoint]) -> Option<(usize, Vec<Page>)> {
-        let h = checkpoints.iter().rfind(|h| h.page_list <= from + 1)?.clone();
+        let mut looked = None;
+        let h = checkpoints.iter().rev().filter(|h| h.page_list <= from + 1).find(|h| self.is_there(h, &mut looked))?.clone();
         let (sec, block) = (h.sec, h.block);
         let s = self.doc.sections.get(sec)?;
         self.resume_at(h);
