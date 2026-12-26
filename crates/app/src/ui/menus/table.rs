@@ -490,7 +490,7 @@ const FORMAT_CALC: &[Row] = &[
     Do("Formato de celdas…", opens(Open::Format)), Always("Bordes", "", Action::BordersMenu), Always("Color de fondo", "", Action::MenuColor(true)), Always("Combinar o separar celdas", "", Action::Merge), Line,
     Sub("Filas", &[Always("Alto de fila…", "", cells(CellsOp::Size(true))), Always("Alto óptimo", "", cells(CellsOp::Optimal(true))), Line, Always("Ocultar filas", "", Action::Hide(true, true)), Always("Mostrar filas", "", Action::Hide(true, false))], &[]),
     Sub("menú::Columnas", &[Always("Ancho de columna…", "", cells(CellsOp::Size(false))), Always("Ancho óptimo", "", cells(CellsOp::Optimal(false))), Line, Always("Ocultar columnas", "", Action::Hide(false, true)), Always("Mostrar columnas", "", Action::Hide(false, false))], &[]), Line,
-    Do("Formato condicional…", opens(Open::Conditional)), Do("Nueva regla condicional…", opens(Open::NewConditional)), Do("Formato de tabla…", dt(Dt::Autoformat)), Always("Estilo de la celda", "", Action::StylesMenu), PICTURE, RECOLOR, FILTER, OBJECTS, Line,
+    Do("Formato condicional…", opens(Open::Conditional)), Do("Nueva regla condicional…", opens(Open::NewConditional)), Do("Formato de tabla…", dt(Dt::Autoformat)), Always("Estilo de la celda", "", Action::StylesMenu), Always("Colores y fuentes…", "", more(More::Theme)), PICTURE, RECOLOR, FILTER, OBJECTS, Line,
     Always("Configurar página…", "", Action::PageMenu), Do("Formato de página…", opens(Open::SheetPaper)), Do("Impresión de la hoja…", opens(Open::SheetPrint)), Do("Definir área de impresión", Action::Dialog(Act::DoSheet(SheetOp::Area(true)))), Own("Quitar área de impresión", Action::Dialog(Act::DoSheet(SheetOp::Area(false)))),
 ];
 const OBJECTS: Row = Sub("Organizar", &[

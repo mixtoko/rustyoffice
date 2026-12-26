@@ -31,8 +31,14 @@ struct Colors {
     set: usize,
     colors: [u32; 12],
     was: ([u32; 12], String, String),
-    /// Those of a text, not of a presentation.
-    text: bool,
+    of: Of,
+}
+/// Whose they are.
+#[derive(Clone, Copy, PartialEq)]
+enum Of {
+    Slides,
+    Text,
+    Sheet,
 }
 
 /// The name of a built-in design.
@@ -148,7 +154,7 @@ impl App {
             v.editor.as_mut()?.colors_and_fonts(i)
         });
         let Some(now) = now else { return self.notify("la presentación no tiene tema") };
-        self.ask_colors(now, false);
+        self.ask_colors(now, Of::Slides);
     }
     pub(in crate::ui) fn open_word_colors(&mut self) {
         if let Err(e) = self.prepare_word() {
@@ -156,13 +162,23 @@ impl App {
         }
         let now = self.vw_layout().and_then(|v| v.with_editor_mut(|e| e.colors_and_fonts()));
         if let Some(now) = now {
-            self.ask_colors(now, true);
+            self.ask_colors(now, Of::Text);
         }
     }
-    fn ask_colors(&mut self, now: ([u32; 12], String, String), text: bool) {
+    /// Those of the workbook.
+    pub(in crate::ui) fn open_sheet_colors(&mut self) {
+        if !self.can_edit() {
+            return;
+        }
+        let Some(p) = self.tabs.get_mut(self.current) else { return };
+        let (View::Sheet(v), Some(e)) = (&p.view, &mut p.editor) else { return };
+        let now = e.colors_and_fonts(&v.workbook);
+        self.ask_colors(now, Of::Sheet);
+    }
+    fn ask_colors(&mut self, now: ([u32; 12], String, String), of: Of) {
         let set = THEMES.iter().position(|t| t.1 == now.0 && t.2 == now.1 && t.3 == now.2).map_or(0, |k| k + 1);
         let fields = vec![(HEADING, now.1.clone()), (BODY, now.2.clone())];
-        self.open_dialog(Box::new(Colors { set, colors: now.0, was: now, text }), fields, SET);
+        self.open_dialog(Box::new(Colors { set, colors: now.0, was: now, of }), fields, SET);
     }
 }
 fn read(path: &Path) -> Result<Editor, String> {
@@ -263,9 +279,16 @@ impl Content for Colors {
         }
         let name = self.set.checked_sub(1).map_or("Personalizado", |k| THEMES[k].0);
         let colors = self.colors;
-        if self.text {
-            app.edit_word(|e, s| e.set_colors_and_fonts(s, name, colors, &heading, &body));
-            return Ok(());
+        match self.of {
+            Of::Slides => {}
+            Of::Text => {
+                app.edit_word(|e, s| e.set_colors_and_fonts(s, name, colors, &heading, &body));
+                return Ok(());
+            }
+            Of::Sheet => {
+                app.edit(|e, v| e.set_colors_and_fonts(&mut v.workbook, name, colors, &heading, &body));
+                return Ok(());
+            }
         }
         app.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_colors_and_fonts(name, colors, &heading, &body)).ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())
     }

@@ -32,7 +32,11 @@ impl Editor {
             }
             let mut what = vec![];
             if let Some(s) = &look.style {
-                let k = e.table_styles()?.find_style(s)?;
+                let theme = l.styles.theme.clone();
+                let k = e.table_styles()?.find_style(s, &theme)?;
+                if crate::cell_styles::preset_index(s).is_some() {
+                    e.with_theme()?;
+                }
                 e.refresh_styles(l)?;
                 what.push(Restyle::NamedStyle(k));
             }

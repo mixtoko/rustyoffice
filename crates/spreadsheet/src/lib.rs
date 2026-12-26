@@ -158,6 +158,7 @@ pub mod autoformat;
 pub mod table_styles;
 pub mod tables;
 mod tables_edit;
+pub mod theme_edit;
 mod tables_ods;
 mod tables_rows;
 pub mod pivot_charts;

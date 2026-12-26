@@ -692,6 +692,7 @@ const INSERT_IN_CALC: &[Set] = &[
     ]),
 ];
 const LAYOUT_CALC: &[Set] = &[
+    set("Temas", ic::COLORS, 4, &[Big(ic::COLORS, "", more(More::Theme))]),
     cornered(
         "Configurar página",
         ic::PAGE_SETUP,

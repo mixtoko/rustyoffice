@@ -40,6 +40,8 @@ pub(in super::super) enum More {
     Special,
     Steps,
     Watch(super::calc_audit::Look),
+    /// The colours and the letters of the workbook.
+    Theme,
 }
 pub(super) const fn order(a: More) -> Action {
     Action::Dialog(Act::Calc(CalcAct::More(a)))
@@ -148,6 +150,7 @@ impl App {
             More::Clear => self.open_clear(i),
             More::Random => self.open_random(i),
             More::Titles => self.open_titles(i, r),
+            More::Theme => self.open_sheet_colors(),
         }
     }
     /// The names that this sheet can use.

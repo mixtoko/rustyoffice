@@ -3903,6 +3903,10 @@ mod tests {
         pub fn paint(&mut self) {
             self.app.paint(&mut self.px, 900, 600, 1.);
         }
+        /// How many points of the window have that colour.
+        pub fn pixels_of(&self, color: u32) -> usize {
+            self.px.iter().filter(|p| **p & 0xFF_FFFF == color).count()
+        }
         pub fn pixel(&self, x: usize, y: usize) -> u32 {
             self.px[y * 900 + x]
         }

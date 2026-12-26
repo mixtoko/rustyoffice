@@ -111,6 +111,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyCalc: Format > Colors and Fonts changes those of the whole workbook at once**, as in the texts and the presentations, from the same sets or by hand: the cells, the
+  borders, the charts, the shapes, the styles, the conditional formats and the sparklines that are painted with a color of the theme follow it, and what has a color of its
+  own stays. It is also in the Page Layout tab. The letters of a new workbook are those of its theme, as in Excel.
 - **The colors of the theme are on top where a color is chosen**, in the four programs, as in Microsoft Office: the ten of the document with five lighter or darker tones each. Letters,
   fills, lines, borders, shading, tables and charts painted with one keep it as a color of the theme, so they change with Colors and Fonts, and Word, Excel and PowerPoint see it that way too.
   The outline of a shape and the color of the page are chosen there as well, instead of from a short list.
