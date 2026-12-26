@@ -5,6 +5,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- **RustyCalc: the ribbon has the rules of conditional formatting in view**, from Greater Than to the icon sets: each opens the dialog with its rule half made and the
+  cursor where the value goes. The rules of the selection, or of the sheet, are cleared from there too. AutoSum has a list with the average, the count, the highest
+  and the lowest, and Format Table makes a table, with its filters and its tab. New data bars are blue; they were red.
+- RustyCalc: showing a custom view closes the dialog, that was over what it showed.
+- RustyCalc: Text to Columns takes several spaces together as one when the texts are lined up with them.
+- RustyWriter: typing inside a very long table no longer costs more with the tab of its design in view.
 - **RustyCalc: Data > Data Sources lists where the tables of web pages and XML files came from**: each one can be updated alone, taken from another file or address, or left as
   it is, with its data and without its path. In ODS the source is kept too, as a link to external data that LibreOffice also has.
 - **RustyCalc: a CSV with more rows than a sheet goes on in other sheets**, or keeps only what fits, as is chosen over it. It is a new workbook, and the file is never written over

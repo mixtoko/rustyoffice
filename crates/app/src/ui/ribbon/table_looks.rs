@@ -19,6 +19,8 @@ pub(super) struct Shelf {
     parts: [bool; 6],
     /// What the drawings were made for.
     of: Option<(u64, Kind, [bool; 6], u32)>,
+    /// Where the cursor of a text was then, and in which version.
+    at: Option<(u32, u32)>,
 }
 struct One {
     style: String,
@@ -70,7 +72,7 @@ impl App {
         let was = std::mem::take(&mut self.ribbon.tables);
         let id = self.tabs.get(self.current).map_or(0, |p| p.id);
         self.ribbon.tables = match l.key.0 {
-            Kind::Calc => self.sheet_looks(id),
+            Kind::Calc => self.sheet_looks(id, was),
             Kind::Writer => self.text_looks(id, was),
             // Nothing of a slide is asked for again until something is done.
             _ if !self.ribbon.ask && was.of.is_some_and(|o| (o.0, o.3) == (id, self.version_now())) => Some(was),
@@ -81,22 +83,31 @@ impl App {
     fn version_now(&self) -> u32 {
         self.ribbon.version.unwrap_or(0) as u32
     }
-    fn sheet_looks(&mut self, id: u64) -> Option<Shelf> {
+    fn sheet_looks(&mut self, id: u64, was: Shelf) -> Option<Shelf> {
         let (style, parts) = self.sheet_table_look()?;
+        let of = Some((id, Kind::Calc, parts, crate::lang::lang() as u32));
+        if was.of == of && was.now.and_then(|i| was.items.get(i)).is_some_and(|x| x.style.eq_ignore_ascii_case(&style)) {
+            return Some(was);
+        }
         let mut items: Vec<One> = ["Medium2", "Medium3", "Medium4", "Medium6", "Medium7", "Light1", "Light9", "Dark2"].map(|s| format!("TableStyle{s}")).into_iter().map(|s| One { name: calc_tables::shown_style(&s), style: s, sample: Sample::Sheet }).collect();
         let now = place_of(&mut items, &style, |s| Some(One { style: s.into(), name: calc_tables::shown_style(s), sample: Sample::Sheet }));
-        Some(Shelf { items, now, parts, of: Some((id, Kind::Calc, parts, 0)) })
+        Some(Shelf { items, now, parts, of, at: None })
     }
     fn text_looks(&mut self, id: u64, was: Shelf) -> Option<Shelf> {
         let Some(View::Word(v)) = self.view() else { return None };
         let at = v.current_selection()?.1.p;
+        let here = Some((at, self.version_now()));
+        // Nothing has been done since: neither has the table been changed.
+        if !self.ribbon.ask && was.at == here && was.of.is_some_and(|o| (o.0, o.1, o.3) == (id, Kind::Writer, self.ribbon.tables_at)) {
+            return Some(was);
+        }
         let look = v.with_editor(|e| e.table_look(at)).flatten()?;
         let of = Some((id, Kind::Writer, look.parts, self.ribbon.tables_at));
         // The one it has is among them unless it came from somewhere else.
         if was.of == of {
             let now = was.items.iter().position(|x| x.style == look.style);
             if now.is_some() || look.style.is_empty() {
-                return Some(Shelf { now, ..was });
+                return Some(Shelf { now, at: here, ..was });
             }
         }
         let v = self.vw_layout()?;
@@ -115,7 +126,7 @@ impl App {
         };
         let mut items: Vec<One> = list.iter().take(MOST).map(|x| make(&x.style, name(x))).collect();
         let now = place_of(&mut items, &look.style, |s| Some(make(s, s.to_string())));
-        Some(Shelf { items, now, parts: look.parts, of })
+        Some(Shelf { items, now, parts: look.parts, of, at: here })
     }
     fn slide_looks(&mut self, id: u64) -> Option<Shelf> {
         let (look, colors) = self.slide_table_look()?;
@@ -133,7 +144,7 @@ impl App {
         let first = [(Family::Medium, 0), (Family::Medium, 1), (Family::Medium, 2), (Family::Light, 0), (Family::Grid, 0), (Family::Dark, 0), (Family::Lines, 0), (Family::Plain, 0)];
         let mut items: Vec<One> = first.iter().filter_map(|(f, a)| make(&table_styles::id(*f, *a))).collect();
         let now = place_of(&mut items, &look.style, make);
-        Some(Shelf { items, now, parts, of: Some((id, Kind::Impress, parts, self.version_now())) })
+        Some(Shelf { items, now, parts, of: Some((id, Kind::Impress, parts, self.version_now())), at: None })
     }
     /// One of the styles in view, or one of its parts turned on or off.
     pub(super) fn put_table_look(&mut self, p: Part) {
