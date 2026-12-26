@@ -2109,7 +2109,20 @@ impl<'a> Engine<'a> {
 
     /// The pages from the one that starts at milestone `h` to the end. Nothing if they do not go
     /// with the earlier ones.
-    pub fn rest(mut self, h: Checkpoint, count: usize, shows_total: bool) -> Option<(Vec<Page>, Vec<Checkpoint>, bool, Vec<heads::Room>)> {
+    /// And the cells it had, with those of now.
+    #[allow(clippy::type_complexity)]
+    pub fn rest(mut self, h: Checkpoint, count: usize, shows_total: bool) -> (Option<(Vec<Page>, Vec<Checkpoint>, bool, Vec<heads::Room>)>, Option<crate::cells::Cells>) {
+        if let Some(x) = &mut self.cells {
+            x.turn();
+        }
+        let done = self.rest_of(h, count, shows_total);
+        if let Some(x) = self.cells.as_mut().filter(|_| done.is_none()) {
+            x.unused();
+        }
+        (done, self.cells)
+    }
+    #[allow(clippy::type_complexity)]
+    fn rest_of(&mut self, h: Checkpoint, count: usize, shows_total: bool) -> Option<(Vec<Page>, Vec<Checkpoint>, bool, Vec<heads::Room>)> {
         let (sec, from, base) = (h.sec, h.block, h.page_list - 1);
         if !self.is_there(&h, &mut None) {
             return None;
@@ -2127,7 +2140,7 @@ impl<'a> Engine<'a> {
         self.total = end;
         let points = self.checkpoints.take().unwrap_or_default();
         let pages = v.into_iter().map(|p| self.close(p, false)).collect();
-        Some((pages, points, shows, self.rooms))
+        Some((pages, points, shows, std::mem::take(&mut self.rooms)))
     }
     /// The first `n` pages, in a document known to have `count`. Nothing if it ends before.
     pub fn first(mut self, n: usize, count: usize) -> Option<(Vec<Page>, Vec<Checkpoint>, bool, Vec<heads::Room>)> {
