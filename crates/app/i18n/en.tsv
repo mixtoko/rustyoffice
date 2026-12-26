@@ -3075,7 +3075,7 @@ Minigráficos	Sparklines
 Mostrar todas las filas	Show All Rows
 Más filtros	More Filters
 Ocultar los saltos de página	Hide Page Breaks
-Operaciones múltiples…	Multiple Operations…
+Tabla de datos (operaciones múltiples)…	Data Table (Multiple Operations)…
 Quitar las flechas	Remove Arrows
 Quitar los minigráficos	Remove Sparklines
 Quitar todos los saltos de página	Remove All Page Breaks
@@ -6297,3 +6297,4 @@ El libro no tiene comentarios	The workbook has no comments
 Todos los comentarios	All Comments
 Imprimir títulos y cuadrícula…	Print Titles and Gridlines…
 Los que usa el libro y los más usados	Those of the workbook and the usual ones
+Bloquear celda	Lock Cell

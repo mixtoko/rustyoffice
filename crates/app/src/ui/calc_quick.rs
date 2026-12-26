@@ -22,6 +22,8 @@ pub(in super::super) enum Quick {
     /// What to do with them, from the sign beside the cell; and leaving them without it.
     AsText,
     KeepTexts,
+    /// The cells can be written, or not, when the sheet is protected.
+    Lock,
     /// Goes to the next comment of the book, or to the one before.
     Comment(bool),
 }
@@ -112,6 +114,10 @@ impl App {
             Quick::KeepTexts => {
                 self.edit_group_apart(cells, move |e, l, i| e.keep_text_numbers(l, i, &v), |_, _| ());
             }
+            Quick::Lock => {
+                let on = !self.locked_here();
+                self.stylize(move |_, _, _| vec![Restyle::Locked(on)]);
+            }
             Quick::ClearLinks => {
                 self.edit_group_apart(cells, move |e, l, i| e.clear_links(l, i, &v), |app, n| {
                     if n == 0 {
@@ -120,6 +126,11 @@ impl App {
                 });
             }
         }
+    }
+    /// Whether the active cell cannot be written when the sheet is protected.
+    pub(super) fn locked_here(&mut self) -> bool {
+        let Some((_, _, (f, c))) = self.active() else { return true };
+        self.sheet_view().and_then(|v| Some(!v.workbook.styles.style(v.sheet()?.style(f, c)).unlocked)).unwrap_or(true)
     }
     /// The sign beside the active cell, if it has a number kept as a text.
     pub(super) fn paint_text_number(&mut self, o: &mut Vec<Command>, t: &Theme) {

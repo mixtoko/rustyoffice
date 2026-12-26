@@ -1278,7 +1278,7 @@ impl SheetView {
             lim = (b[0], b[0] + b[2]);
         }
         let wraps = tc.number.is_none() && (est.wrap_text || align == HAlign::Justify);
-        let marks = (est.rotation == 0 && !self.paper && !c.formula && matches!(c.kind, Kind::SharedStr | Kind::Inline)).then(|| self.spell.marks(l.raw(h, c))).flatten();
+        let marks = (est.rotation == 0 && !self.paper && !c.formula && matches!(c.kind, Kind::SharedStr | Kind::Inline) && !h.pivots().iter().any(|r| r.contains(fi, c.col as u32))).then(|| self.spell.marks(l.raw(h, c))).flatten();
         // Nearly every cell of a sheet: one line of one run with nothing else, drawn as the general way
         // below would, without making the lines and runs that it needs.
         let simple = est.rotation == 0 && b[2] == whole[2] && !h.rtl && !wraps && !est.shrink && align != HAlign::CenterContinuous && marks.is_none()

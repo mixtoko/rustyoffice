@@ -52,8 +52,8 @@ impl Workbook {
     }
     #[cold]
     fn not_meant(&self, h: &Sheet, f: u32, c: u32) -> bool {
-        // The titles of a table are always texts.
-        !h.meant_texts.iter().any(|r| r.contains(f, c)) && !h.tables.iter().any(|t| t.header && t.range.f0 == f && t.range.contains(f, c))
+        // The titles of a table are always texts, and nobody writes those of a pivot table.
+        !h.pivots().iter().chain(h.meant_texts.iter()).any(|r| r.contains(f, c)) && !h.tables.iter().any(|t| t.header && t.range.f0 == f && t.range.contains(f, c))
     }
 }
 

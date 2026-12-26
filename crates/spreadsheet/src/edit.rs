@@ -1083,7 +1083,9 @@ impl Editor {
             if crate::tables_edit::no_table(l, &x) {
                 return Err("La fórmula lee una tabla que no existe".into());
             }
-            let suits = (fmt.is_general() && !crate::inherit::is_days(l, i, &x)).then(|| functions::returns_date(&x).map(Into::into).or_else(|| crate::inherit::code(l, i, &x).map(Into::into))).flatten();
+            let plain = crate::inherit::without_tables(l, i, (f, c), &x);
+            let y = plain.as_deref().unwrap_or(&x);
+            let suits = (fmt.is_general() && !crate::inherit::is_days(l, i, y)).then(|| functions::returns_date(&x).map(Into::into).or_else(|| crate::inherit::code(l, i, y).map(Into::into))).flatten();
             return Ok((Self::typed_formula(l, i, f, c, x), suits));
         }
         let s = t.trim();

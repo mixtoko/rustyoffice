@@ -706,11 +706,15 @@ fn dates_go_to_a_pivot_table_by_months() {
         Some(Panel::Pivot(p)) => p.def.rows.iter().map(|c| p.name(*c).to_string()).collect::<Vec<_>>(),
         _ => panic!("no panel"),
     };
-    b.action(Action::Data(DataAction::DToggle(1)));
+    b.app.make(Action::Data(DataAction::DToggle(1)));
+    b.paint();
     assert_eq!(rows(&b), ["Zona"]);
-    b.action(Action::Data(DataAction::DToggle(1)));
-    b.action(Action::Data(DataAction::DToggle(0)));
-    b.action(Action::Data(DataAction::DToggle(2)));
+    b.app.make(Action::Data(DataAction::DToggle(1)));
+    b.paint();
+    b.app.make(Action::Data(DataAction::DToggle(2)));
+    b.paint();
+    b.app.make(Action::Data(DataAction::DToggle(0)));
+    b.paint();
     assert_eq!(rows(&b), ["Años", "Fecha"]);
     b.action(Action::Data(DataAction::DGroups(false)));
     assert_eq!(rows(&b), ["Fecha"]);

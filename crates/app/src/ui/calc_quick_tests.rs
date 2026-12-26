@@ -266,3 +266,20 @@ fn sorting_is_said_as_the_column_is() {
     assert_eq!([said("A1"), said("A2"), said("B1"), said("B3"), said("C1"), said("D9")], ["Ordenar de A a Z", "Ordenar de A a Z", "Ordenar de menor a mayor", "Ordenar de menor a mayor", "Ordenar de más antiguo a más reciente", "Ordenar de menor a mayor"]);
     assert_eq!(value(&mut b, "B2"), "3 EUR");
 }
+/// Lock Cell leaves the cells to be written in a protected sheet, and says how they are.
+#[test]
+fn the_cells_to_write_are_unlocked_from_the_menu() {
+    let mut b = book(&[("A1", "Nota"), ("B1", "5")]);
+    choose(&mut b, "B1:B3");
+    assert!(b.app.locked_here());
+    run(&mut b, Quick::Lock);
+    assert!(!b.app.locked_here());
+    assert_eq!(b.app.menus_state(order(More::Quick(Quick::Lock)), &mut None), (Some(false), true));
+    choose(&mut b, "A1");
+    assert!(b.app.locked_here());
+    choose(&mut b, "B2");
+    run(&mut b, Quick::Lock);
+    assert!(b.app.locked_here());
+    b.app.key(Key::Char('z'), Mods { ctrl: true, ..Default::default() }, None);
+    assert!(!b.app.locked_here());
+}

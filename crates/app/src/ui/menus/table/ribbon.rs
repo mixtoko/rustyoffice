@@ -301,7 +301,8 @@ const HOME_CALC: &[Set] = &[
                     on(opens(Open::Format)), Named("Formato automático…", dt(Dt::Autoformat)), Bar,
                     Inside("Formato/Filas"), Bar,
                     Inside("Formato/Columnas"), Bar,
-                    on(Action::RenameSheet(0)), on(crate::ui::habits::habit(crate::ui::habits::Habit::DuplicateSheet)), on(opens(Open::MoveSheet(0))), on(opens(Open::SheetColor(0))), on(Action::Dialog(Act::DoSheet(SheetOp::Hide(0)))), on(opens(Open::ShowSheets)),
+                    on(Action::RenameSheet(0)), on(crate::ui::habits::habit(crate::ui::habits::Habit::DuplicateSheet)), on(opens(Open::MoveSheet(0))), on(opens(Open::SheetColor(0))), on(Action::Dialog(Act::DoSheet(SheetOp::Hide(0)))), on(opens(Open::ShowSheets)), Bar,
+                    on(opens(Open::Protect(Some(0)))), on(opens(Open::Unprotect(Some(0)))), on(quick(Quick::Lock)),
                 ],
             ),
         ],
@@ -795,7 +796,7 @@ const REVIEW_CALC: &[Set] = &[
         ic::LOCK,
         6,
         &[
-            BigList(ic::LOCK, "Proteger hoja", &[on(opens(Open::Protect(Some(0)))), on(opens(Open::Unprotect(Some(0)))), Bar, on(opens(Open::AllowedRanges))]),
+            BigList(ic::LOCK, "Proteger hoja", &[on(opens(Open::Protect(Some(0)))), on(opens(Open::Unprotect(Some(0)))), Bar, on(quick(Quick::Lock)), on(opens(Open::AllowedRanges))]),
             BigList(ic::BOOKS, "Proteger libro", &[on(opens(Open::Protect(None))), on(opens(Open::Unprotect(None))), Bar, on(Action::Password(password::Op::SaveAs)), Entry::Rest("Herramientas")]),
         ],
     ),

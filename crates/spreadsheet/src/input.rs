@@ -181,7 +181,7 @@ pub(crate) fn fraction(t: &str) -> Option<(f64, &'static str)> {
 }
 
 /// The currencies whose code after a figure, or before it, makes an amount of it.
-const CODES: [&str; 4] = ["EUR", "USD", "GBP", "CHF"];
+pub(crate) const CODES: [&str; 4] = ["EUR", "USD", "GBP", "CHF"];
 /// What an amount with the code of its currency leaves without it, and whether the code goes first.
 /// `any_case` is for what a person types.
 pub(crate) fn currency_code(t: &str, any_case: bool) -> Option<(&str, &'static str, bool)> {
