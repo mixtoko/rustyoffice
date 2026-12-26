@@ -512,6 +512,7 @@ thread_local! {
 #[cfg(test)]
 pub fn drawn(s: &str) {
     assert!(!s.contains(OWN), "the mark of a name is drawn: {s:?}");
+    assert!(!s.contains("::") || !tests::has_context(s), "the context of a text is drawn: {s:?}");
     DRAWN.with(|d| d.borrow_mut().push(s.to_string()));
 }
 #[cfg(test)]
@@ -529,6 +530,12 @@ mod tests {
     fn unescape(s: &str) -> String {
         s.replace("\\\\", "\0").replace("\\n", "\n").replace("\\t", "\t").replace('\0', "\\")
     }
+    /// Whether a text still has in front what says where its translation goes (`papel::Vertical`).
+    pub(super) fn has_context(s: &str) -> bool {
+        static CONTEXTS: OnceLock<std::collections::HashSet<&str>> = OnceLock::new();
+        let known = CONTEXTS.get_or_init(|| entries(EN_SOURCE).filter_map(|e| Some(e.0.split_once("::")?.0)).filter(|c| c.chars().all(char::is_alphabetic)).chain(["propio"]).collect());
+        s.match_indices("::").any(|(i, _)| known.contains(s[..i].rsplit(|c: char| !c.is_alphabetic()).next().unwrap_or("")))
+    }
     /// Lines of a table: `(Spanish, translation, line number)`, without comments or blanks.
     fn entries(s: &str) -> impl Iterator<Item = (&str, &str, usize)> {
         s.lines().enumerate().filter(|(_, l)| !l.is_empty() && !l.starts_with('#')).map(|(i, l)| {
@@ -537,6 +544,48 @@ mod tests {
         })
     }
 
+    /// In Spanish a text is drawn as it is in the code, so one with its context in front (`papel::Vertical`)
+    /// has to go through `menus::named`: the tables of the menus and of the ribbon do.
+    #[test]
+    fn a_context_is_never_seen() {
+        fn sources(d: &std::path::Path, v: &mut Vec<std::path::PathBuf>) {
+            for e in std::fs::read_dir(d).unwrap().map(|e| e.unwrap().path()) {
+                if e.is_dir() {
+                    sources(&e, v);
+                } else if e.extension().is_some_and(|x| x == "rs") {
+                    v.push(e);
+                }
+            }
+        }
+        let mut files = vec![];
+        let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        ["app", "spreadsheet", "ooxml", "presentation", "document", "odf"].iter().for_each(|c| sources(&crates.join(c).join("src"), &mut files));
+        assert!(files.len() > 500);
+        for f in files {
+            let name = f.to_string_lossy().replace('\\', "/");
+            if ["/menus/table.rs", "/menus/table/ribbon.rs", "/app/src/lang.rs", "/ui/guide.rs", "/my_bars/own.rs"].iter().any(|t| name.ends_with(t)) || name.contains("tests") {
+                continue;
+            }
+            for l in std::fs::read_to_string(&f).unwrap().lines() {
+                // Where a list has them, what draws it names them.
+                if l.starts_with("const NAMES") && name.ends_with("shared/diagram.rs") {
+                    continue;
+                }
+                for (i, _) in l.match_indices('"') {
+                    let rest = &l[i + 1..];
+                    let text = &rest[..rest.find('"').unwrap_or(0)];
+                    let key = text.find("::").is_some_and(|k| has_context(&text[..k + 2]) && text[..k].chars().all(char::is_alphabetic));
+                    assert!(!key || l[..i].ends_with("named("), "{name}: {text}");
+                }
+            }
+        }
+        for l in Lang::ALL {
+            for (es, _, _) in entries(EN_SOURCE).filter(|e| has_context(e.0)) {
+                assert!(!in_language(l, es).contains("::") || l == Lang::Es, "{} {es}", l.code());
+            }
+        }
+        assert!(has_context("Tipo: papel::Vertical") && !has_context("std::fmt") && !has_context("a :: b"));
+    }
     #[test]
     fn spanish_returns_same() {
         set_global(Lang::Es);

@@ -38,6 +38,10 @@ pub(in crate::ui) enum OpO {
     Protect,
     /// Same size for the rows (or columns) chosen.
     Even(bool),
+    /// The height of the rows chosen, or the width of the columns, with numbers.
+    LineSize(bool),
+    /// The columns chosen as wide as what they say.
+    FitColumns,
     ClickAction,
     NewComment,
     /// The list of all the comments.
@@ -94,6 +98,8 @@ impl App {
             OpO::SplitDialog => self.open_split(),
             OpO::Protect => self.protect_objects(),
             OpO::Even(rows) => self.even_lines(rows),
+            OpO::LineSize(rows) => self.open_line_sizes(rows),
+            OpO::FitColumns => self.fit_table_line(None),
             OpO::EnterGroup => self.group_order(true),
             OpO::LeaveGroup => self.group_order(false),
             OpO::ClickAction => self.open_click_action(),

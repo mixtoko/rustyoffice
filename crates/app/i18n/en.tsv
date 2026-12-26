@@ -6303,3 +6303,7 @@ Imprimir títulos y cuadrícula…	Print Titles and Gridlines…
 Los que usa el libro y los más usados	Those of the workbook and the usual ones
 Bloquear celda	Lock Cell
 No hay números que sumar en la selección ni junto a ella	There are no numbers to add in the selection or beside it
+Ancho de columna (cm)	Column Width (cm)
+Alto de fila (cm)	Row Height (cm)
+Una fila no baja de lo que ocupa su texto	A row is never lower than its text
+Ajustar las columnas al texto	Fit Columns to Text

@@ -71,6 +71,7 @@ mod arrange;
 pub(super) mod letter_format;
 mod cells;
 mod cells_clip;
+mod table_lines;
 mod prose_clip;
 mod equations;
 pub(super) mod action;
@@ -296,6 +297,8 @@ pub(super) enum Gesture {
     TurnAll { box0: [f32; 4], g: f32 },
     /// Making what is chosen lean, by the middle of a side.
     Slant { handle: u8, box0: [f32; 4], from: (f32, f32), s: presentation::edit::Slant },
+    /// Moving the line after a column or a row of a table.
+    Line(table_lines::TableLine),
 }
 /// Where each thing ended up in the last drawing.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

@@ -942,7 +942,7 @@ const TABLE_SLIDES_LAYOUT: &[Set] = &[
         ],
     ),
     set("Combinar", ic::MERGE, 5, &[Small(ic::MERGE, "Combinar celdas", obj(OpO::Merge)), Small(ic::BOX, "Separar celdas", obj(OpO::Split)), Small(ic::DIVIDE, "Dividir celda…", obj(OpO::SplitDialog))]),
-    set("Tamaño", ic::SPREAD, 4, &[Small(ic::SPREAD_ROWS, "Distribuir filas", obj(OpO::Even(true))), Small(ic::SPREAD, "Distribuir columnas", obj(OpO::Even(false))), Small(ic::PLACE, "Posición y tamaño", obj(OpO::Format(0)))]),
+    set("Tamaño", ic::SPREAD, 5, &[Two(&[Mini::Value(126., "Alto", at_hand(Hand::LineSize(true)))], &[Mini::Value(126., "Ancho", at_hand(Hand::LineSize(false)))]), Small(ic::FIT_COLUMNS, "Ajustar las columnas al texto", obj(OpO::FitColumns)), Small(ic::SPREAD_ROWS, "Distribuir filas", obj(OpO::Even(true))), Small(ic::SPREAD, "Distribuir columnas", obj(OpO::Even(false))), Small(ic::PLACE, "Posición y tamaño", obj(OpO::Format(0)))]),
     set("Alineación", ic::MIDDLE, 4, &[Two(
         &[button(ic::LEFT, Action::HAlign(0)), button(ic::CENTER, Action::HAlign(1)), button(ic::RIGHT, Action::HAlign(2))],
         &[Mini::Named(ic::TOP, "Alinear arriba", at_hand(Hand::Anchor(0))), Mini::Named(ic::MIDDLE, "Alinear en el centro", at_hand(Hand::Anchor(1))), Mini::Named(ic::BOTTOM, "Alinear abajo", at_hand(Hand::Anchor(2)))],

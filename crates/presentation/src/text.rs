@@ -837,7 +837,9 @@ impl Slide<'_, '_> {
                     total += before + al;
                 }
             }
-            if !search || total <= a * cols as f32 + 0.5 {
+            // In columns, what counts is how high the columns have to be.
+            let total = if cols > 1 { column_height(&rows, cols, total) } else { total };
+            if !search || total <= a + 0.5 {
                 break (ps, rows, total);
             }
             let Some(next) = sizes.next() else { break (ps, rows, total) };
@@ -913,6 +915,30 @@ impl Slide<'_, '_> {
         o.put(d);
         total + mt + mb
     }
+}
+/// The least height with which some lines fit in columns: for each one, its paragraph, its place in it,
+/// what goes before and its height. A column is filled before going on to the next one.
+fn column_height(rows: &[(usize, usize, f32, f32)], cols: usize, total: f32) -> f32 {
+    let fits = |high: f32| {
+        let (mut col, mut y) = (0, 0.);
+        rows.iter().all(|(.., before, al)| {
+            y += before;
+            if col + 1 < cols && y + al > high + 0.5 {
+                (col, y) = (col + 1, 0.);
+            }
+            y += al;
+            y <= high + 0.5
+        })
+    };
+    let (mut short, mut enough) = (total / cols as f32 * 0.9, total);
+    if !enough.is_finite() {
+        return total;
+    }
+    while enough - short > 0.25 {
+        let k = (short + enough) / 2.;
+        if fits(k) { enough = k } else { short = k }
+    }
+    enough
 }
 /// Where LibreOffice puts the whole of a text that does not wrap, which goes along with its shape as it was in ODF
 /// (`odf::slides::frame`): the alignment of its paragraphs is then inside the width of the longest line.

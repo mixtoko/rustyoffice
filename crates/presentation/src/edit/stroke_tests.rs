@@ -85,6 +85,54 @@ fn connectors_follow_their_shapes() {
     assert!(xml(&mut another, 0).contains("stCxn"));
 }
 
+/// A connector out of a group stays glued to a shape in it, whatever is done to the group.
+#[test]
+fn a_connector_follows_a_group_that_turns() {
+    let mut e = Editor::blank_drawing();
+    let boxes = [[100., 100., 100., 50.], [230., 260., 80., 40.], [330., 100., 60., 60.], [600., 400., 90., 50.]];
+    let [a, b, c, out] = boxes.map(|b| e.insert_geometry(0, "Rectángulo", "rect", b).unwrap());
+    let inner = e.group_shapes(0, &[(a, boxes[0]), (b, boxes[1])]).unwrap();
+    let group = e.group_shapes(0, &[(inner, [100., 100., 210., 200.]), (c, boxes[2])]).unwrap();
+    // The number of a shape in a group is looked for as the slide's: it is glued before going in.
+    let line = e.insert_line(0, (100., 125.), (600., 425.), ["none", "none"], [None, Some(Union { shape: out, position: 1 })]).unwrap();
+    let n = cnv(tree_of(&e.xml(0).unwrap().0.root).unwrap().elems().find(|x| x.id == group).unwrap().elems().find(|x| x.id == inner).unwrap().elems().find(|x| x.id == a).unwrap()).unwrap();
+    e.make(None, |e| {
+        let x = e.touch(0)?;
+        let mut l = Editor::shape_mut(&mut x.0, line)?.clone();
+        let end = x.0.from_text(&format!("<a:stCxn id=\"{n}\" idx=\"1\"/>"));
+        l.child_mut("nvCxnSpPr").unwrap().child_mut("cNvCxnSpPr").unwrap().children.insert(0, Child::E(end));
+        *Editor::shape_mut(&mut x.0, line)? = l;
+        Ok(())
+    })
+    .unwrap();
+    let on_it = |e: &mut Editor, what: &str| {
+        let [p, q] = ends(e, 0, line);
+        // Entering the groups says where the shape is on the slide.
+        e.reach(0, a).unwrap();
+        let (b, rot, fh, fv) = e.site_of(0, a).unwrap();
+        e.leave_groups();
+        let g = Xf { x: b[0], y: b[1], w: b[2], h: b[3], rot, fh, fv };
+        let sides = [(0.5, 0.), (0., 0.5), (0.5, 1.), (1., 0.5)].map(|(x, y)| g.rotated((g.x + x * g.w, g.y + y * g.h)));
+        assert!(sides.iter().any(|s| (s.0 - p.0).abs() + (s.1 - p.1).abs() < 0.2), "{what}: {p:?} {sides:?}");
+        assert!((q.0 - 600.).abs() < 60. && (q.1 - 425.).abs() < 30., "{what}: {q:?}");
+    };
+    let whole = [100., 100., 290., 200.];
+    e.rotate_shapes(0, &[(group, whole, 90.)]).unwrap();
+    on_it(&mut e, "turned");
+    e.flip_shapes(0, &[group], true).unwrap();
+    on_it(&mut e, "flipped");
+    e.rotate_shapes(0, &[(group, whole, 35.)]).unwrap();
+    on_it(&mut e, "turned and flipped");
+    e.set_boxes(0, &[(group, [80., 60., 400., 120.])]).unwrap();
+    on_it(&mut e, "sized");
+    e.flip_shapes(0, &[group], false).unwrap();
+    on_it(&mut e, "flipped both ways");
+    e.reach(0, inner).unwrap();
+    let (b, ..) = e.site_of(0, inner).unwrap();
+    e.rotate_shapes(0, &[(inner, b, 60.)]).unwrap();
+    e.leave_groups();
+    on_it(&mut e, "the inner one turned");
+}
 #[test]
 fn a_side_chosen_by_hand_is_kept() {
     let mut e = Editor::blank_drawing();
