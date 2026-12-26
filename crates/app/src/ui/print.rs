@@ -1966,11 +1966,14 @@ impl App {
         let Some(plan) = d.plan.clone().filter(|_| n > 0) else { return };
         let (hw, hh) = plan.sheets.size();
         // Below, which one it is and the way to see many.
-        let c = [c[0], c[1], c[2], c[3] - 34.];
-        let by = c[1] + c[3] + 5.;
         let many = "Varias a la vez";
         let w = self.width(many, 13., false) + 18.;
-        self.pill(o, many, c[0] + c[2] - w - 10., by, d.many, false, Action::PrintDialog(Press::Many), t);
+        let turns = self.width(&trf!("{} de {}", n, n), 13., false) + 90.;
+        // In a narrow window, one over the other.
+        let low = if w + turns > c[2] - 20. { 62. } else { 34. };
+        let c = [c[0], c[1], c[2], c[3] - low];
+        let by = c[1] + c[3] + 5.;
+        self.pill(o, many, c[0] + c[2] - w - 10., by + low - 34., d.many, false, Action::PrintDialog(Press::Many), t);
         if !d.many {
             let mut x = c[0] + 10.;
             x += self.pill(o, "‹", x, by, false, false, Action::PrintDialog(Press::Sheet(d.sheet.saturating_sub(1))), t) + 8.;
