@@ -180,7 +180,7 @@ fn all_the_kinds_are_within_reach() {
     let c = dialog(&b).place_of(KIND).unwrap();
     b.app.mouse = (c[0] + 9., c[1] + 9.);
     for _ in 0..2 {
-        b.app.dialog_wheel(1.);
+        b.app.dialog_wheel(60.);
         b.paint();
     }
     assert!(seen(&b, CHARTS.len() + MODERN.len() - 1) && !seen(&b, 0));

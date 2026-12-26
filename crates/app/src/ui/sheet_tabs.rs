@@ -15,6 +15,16 @@ impl App {
             self.dnd = Drag::SheetTab(i);
         }
     }
+    /// The wheel over the tabs moves them, and not the sheet.
+    pub(super) fn sheet_tabs_wheel(&mut self, d: f64) -> bool {
+        let ((y, _, right), (mx, my)) = (self.habits.footer, self.mouse);
+        if !matches!(self.view(), Some(View::Sheet(_))) || !inside([0., y, right, FOOTER_HEIGHT], mx, my) {
+            return false;
+        }
+        // Painting keeps it within what there is.
+        self.first_sheet_tab = (self.first_sheet_tab as i64 + self.wheel.rows(("sheets", 0), d, 1)).max(0) as usize;
+        true
+    }
     /// Before which sheet it would go if it was let go here, and where that is seen.
     fn sheet_tab_gap(&self) -> Option<(usize, f32)> {
         let (x, y) = self.mouse;

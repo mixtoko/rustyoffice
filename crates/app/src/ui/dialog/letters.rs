@@ -202,6 +202,14 @@ impl Character {
 }
 
 impl Content for Character {
+    fn limits(&self, id: u8) -> Option<(f64, f64)> {
+        Some(match id {
+            RAISE | SPACING => (-200., 200.),
+            STRETCH => (1., 600.),
+            SEEN_THROUGH => (0., 100.),
+            _ => return None,
+        })
+    }
     fn example(&self, id: u8) -> Option<String> {
         let s = match id {
             SETS => "1, 3",

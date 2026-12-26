@@ -255,7 +255,7 @@ fn zoom_wheel_and_pages() {
     b.app.move_to(m.0, m.1);
     let ctrl = Mods { ctrl: true, ..Default::default() };
     for _ in 0..3 {
-        b.app.wheel(0., -1., ctrl);
+        b.app.wheel(0., -60., ctrl);
     }
     b.paint();
     let k1 = vd(&mut b).position.k;

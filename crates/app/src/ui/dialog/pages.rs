@@ -102,6 +102,13 @@ impl Print {
     }
 }
 impl Content for Print {
+    fn limits(&self, id: u8) -> Option<(f64, f64)> {
+        Some(match id {
+            SCALE => (10., 400.),
+            WIDTH | HEIGHT | FIRST => (1., 32_767.),
+            _ => return None,
+        })
+    }
     fn title(&self) -> String {
         trf!("Impresión de «{}»", self.name)
     }
