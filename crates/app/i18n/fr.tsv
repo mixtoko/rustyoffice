@@ -5973,6 +5973,25 @@ Las series de un gráfico dinámico se quitan en su tabla	Les séries d’un gra
 Este tipo de gráfico necesita todas sus series	Ce type de graphique a besoin de toutes ses séries
 Desde la esquina inferior izquierda	Depuis l'angle inférieur gauche
 Las imágenes que son el contenido de una celda no pasan a otro libro	Les images qui sont le contenu d'une cellule ne passent pas dans un autre classeur
+Márgenes de todas las páginas	Marges de toutes les pages
+los márgenes son números, como 1,5	les marges sont des nombres, comme 1,5
+Posición de las guías…	Position des repères…
+Posición (cm)	Position (cm)
+Se mide desde la izquierda o desde arriba de la página	Mesurée depuis la gauche ou le haut de la page
+Todavía no hay ninguna: escribe dónde va y pulsa «Añadir».	Il n'y en a pas encore : saisissez sa position et cliquez sur « Ajouter ».
+Repetirlo hasta el siguiente sonido	Répéter jusqu'au prochain son
+Copia guardada en {0}: el archivo pasa de {1} a {2}	Copie enregistrée dans {0} : le fichier passe de {1} à {2}
+El archivo entero	Le fichier entier
+No hay nada que quitar con estas opciones	Il n'y a rien à retirer avec ces options
+Quitar las diapositivas ocultas	Retirer les diapos masquées
+Quitar las notas del orador	Retirer les notes de l'orateur
+Quitar los patrones y diseños sin usar	Retirer les masques et dispositions inutilisés
+Se quitan	Retirés
+pasa de {0} a {1}	passe de {0} à {1}
+{0} patrones y diseños, {1} diapositivas ocultas y las notas de {2}	{0} masques et dispositions, {1} diapos masquées et les notes de {2}
+Ese nombre ya es el de «{}»	Ce nom est déjà celui de « {} »
+Nombre corto (opcional)	Nom court (facultatif)
+Del borde al texto (cm; vacío: como está)	De la bordure au texte (cm ; vide : tel quel)
 Un título del documento	Un titre du document
 Un marcador	Un signet
 El documento no tiene títulos	Le document n'a pas de titres

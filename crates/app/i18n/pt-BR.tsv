@@ -2147,6 +2147,16 @@ Esa parte del gráfico no se puede quitar	Essa parte do gráfico não pode ser r
 Las series de un gráfico dinámico se quitan en su tabla	As séries de um gráfico dinâmico são removidas na tabela dele
 Este tipo de gráfico necesita todas sus series	Este tipo de gráfico precisa de todas as suas séries
 Las imágenes que son el contenido de una celda no pasan a otro libro	As imagens que são o conteúdo de uma célula não passam para outra pasta de trabalho
+Todavía no hay ninguna: escribe dónde va y pulsa «Añadir».	Ainda não há nenhuma: digite onde fica e clique em “Adicionar”.
+Repetirlo hasta el siguiente sonido	Repetir até o próximo som
+Copia guardada en {0}: el archivo pasa de {1} a {2}	Cópia salva em {0}: o arquivo passa de {1} para {2}
+El archivo entero	O arquivo inteiro
+Quitar las diapositivas ocultas	Remover os slides ocultos
+Quitar las notas del orador	Remover as anotações do orador
+Quitar los patrones y diseños sin usar	Remover os mestres e layouts não usados
+{0} patrones y diseños, {1} diapositivas ocultas y las notas de {2}	{0} mestres e layouts, {1} slides ocultos e as anotações de {2}
+Ese nombre ya es el de «{}»	Esse nome já é o de “{}”
+Del borde al texto (cm; vacío: como está)	Da borda ao texto (cm; vazio: como está)
 Un título del documento	Um título do documento
 Un marcador	Um marcador
 El documento no tiene títulos	O documento não tem títulos

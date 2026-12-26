@@ -167,6 +167,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyImpress and RustyDraw: letters with outline, shadow, overline and transparency**, in the Character dialog. Transparent letters let through what is really behind them; they
   were mixed with the background of the slide.
 - **The up and down arrows, and the wheel over the field being written, change the number in a field of a dialog**, in steps that go with its unit and within its limits. The wheel never changes a field it only passes over.
+- **The lighter copy of a presentation can also leave out** the masters and layouts that no slide uses, the hidden slides and the notes, and says what the whole file takes before and after.
+- **Printing in black and white, without backgrounds**: black letters and lines, and white fills. Pictures stay grey.
+- RustyImpress: the sound of a transition can repeat until the next one, and a click on a shape can make a sound, with an action or without it. The sound of a click has no place in ODP, and
+  it is said on saving.
+- RustyImpress and RustyDraw: the guides are also placed by typing where they go.
+- RustyDraw: the pages have margins, seen as a thin line. What an ODG had is shown and kept.
+- RustyWriter: an AutoText can have a short name to type instead of the whole one, and the dialog of the borders of a table also has the room from the border to the text.
 - **RustyCalc: live pictures of some cells**, the camera of Excel (Insert > Picture Linked to Cells, and Linked Picture in Paste Special). They show the cells as they are now, with their
   formats, charts and what lies over them, and follow them when rows, columns or sheets are added, moved, renamed or removed. A double click goes to the cells. Those of XLSX files
   are read, also the ones of Excel 2007, and saved with an up-to-date picture for programs that do not know them. In ODS they become plain pictures, and it says so.

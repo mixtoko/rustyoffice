@@ -198,6 +198,8 @@ pub(super) struct Dialog {
     by_hand: Option<bool>,
     brochure: bool,
     grey: bool,
+    /// Only black and white.
+    ink: bool,
     reverse: bool,
     landscape: bool,
     natural: bool,
@@ -569,6 +571,8 @@ impl Dialog {
                 (v, self.poster.map_or(0, |p| if p.wide == 0 { 1 } else { p.wide as usize }))
             }
             Row::Overlap => (OVERLAPS.iter().map(|n| format!("{n} mm")).collect(), self.poster.and_then(|p| OVERLAPS.iter().position(|n| *n == p.overlap)).unwrap_or(0)),
+            // Without greys: black letters and lines, and white fills.
+            Row::Grey => (v(&["Con sus colores", "Escala de grises", "Blanco y negro"]), if self.ink { 2 } else { self.grey as usize }),
             Row::Images => (QUALITIES.iter().map(|c| c.map_or("Sin pérdidas".into(), |q| format!("JPEG {}", crate::regional::percent(q)))).collect(), self.quality),
             Row::Resolution => (RESOLUTIONS.iter().map(|d| trf!("{} ppp", d)).collect(), RESOLUTIONS.iter().position(|d| *d == self.dpi).unwrap_or(1)),
             _ => return None,
@@ -641,6 +645,7 @@ impl Dialog {
                     p.overlap = OVERLAPS[i];
                 }
             }
+            Row::Grey => (self.grey, self.ink) = (i == 1, i == 2),
             Row::Images => self.quality = i,
             Row::Panel => self.panel = i,
             Row::Zoom => self.zoom = i,
@@ -700,7 +705,6 @@ impl Dialog {
         match f {
             Row::Bookmarks => Some(&mut self.bookmarks),
             Row::Links => Some(&mut self.links),
-            Row::Grey => Some(&mut self.grey),
             Row::Reverse => Some(&mut self.reverse),
             Row::Archive => Some(&mut self.archive),
             Row::Tagged => Some(&mut self.tagged),
@@ -806,6 +810,7 @@ impl Dialog {
             only: self.by_hand,
             poster: self.poster,
             scale: self.scale,
+            ink: self.ink,
         }
     }
     /// Rebuilds what the preview shows after an option changes.
@@ -824,7 +829,7 @@ impl Dialog {
                 let sheets = self.paper_layout();
                 source.for_paper(&sheets);
                 let sides = sheets.sides(source.count());
-                self.plan = Some(Arc::new(Plan { generation: self.generation, source, sheets, sides, grey: self.grey }));
+                self.plan = Some(Arc::new(Plan { generation: self.generation, source, sheets, sides, grey: self.grey || self.ink }));
             }
             Err(e) => self.error = Some(e),
         }
@@ -905,8 +910,9 @@ fn tag(d: &Dialog, f: Row) -> &'static str {
         Row::Images => "Imágenes",
         Row::Resolution => "Resolución",
         Row::Subset => "Incluir",
+        Row::Grey => "Color",
         Row::Comments => "Comentarios",
-        Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::Hidden | Row::Caption | Row::MayModify | Row::MayAnnotate | Row::MayCopy | Row::NoMenu | Row::NoTools | Row::ShowTitle | Row::Speech | Row::FullScreen | Row::Transitions | Row::ShowIt => "",
+        Row::Bookmarks | Row::Links | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::Hidden | Row::Caption | Row::MayModify | Row::MayAnnotate | Row::MayCopy | Row::NoMenu | Row::NoTools | Row::ShowTitle | Row::Speech | Row::FullScreen | Row::Transitions | Row::ShowIt => "",
         Row::Watermark => "Marca de agua",
         Row::Panel => "Al abrirlo",
         Row::OpenAt => "En la página",
@@ -1068,6 +1074,7 @@ impl App {
             by_hand: None,
             brochure: false,
             grey: false,
+            ink: false,
             reverse: false,
             landscape: natural,
             natural,
@@ -1334,7 +1341,7 @@ impl App {
                     self.reread_slides();
                     return None;
                 }
-                if matches!(row, Row::Grey | Row::Reverse) {
+                if matches!(row, Row::Reverse) {
                     d.redo();
                 }
             }
@@ -1430,7 +1437,7 @@ impl App {
                     faces: d.faces,
                     paper: d.paper,
                     tray: d.tray.checked_sub(1).and_then(|i| d.trays.get(i)).map(|t| t.id.clone()),
-                    grey: d.grey,
+                    grey: d.grey || d.ink,
                     title: self.tabs[self.current].title.clone(),
                 },
                 self.imp.programs.clone(),
@@ -1523,7 +1530,7 @@ impl App {
             op.show = if d.transitions { d.shows.clone() } else { vec![] };
             op.images = pdf::Images { quality: QUALITIES[d.quality].map_or(pdf::Quality::Lossless, pdf::Quality::Jpeg), dpi: d.dpi };
         }
-        op.grey = d.grey;
+        op.grey = d.grey || d.ink;
         let sheets = (!pdf_).then(|| d.paper_layout());
         Some(Job { origin, choice, odd: d.odd, content: d.content, notes: d.notes.clone(), notes_page: d.notes_page.clone(), topics: d.topics.clone(), marks, comments: d.comments, bookmarks: pdf_ && d.bookmarks, op, sheets, target, protected: p.password.is_some(), sign: None, redacted: None, show_it: pdf_ && d.show_it, speech: pdf_ && d.speech && d.rows_have(Row::Speech) })
     }
@@ -1776,14 +1783,13 @@ impl App {
                     self.label(o, "Intercaladas", xx + 20., oy + 12., 13., if d.copies > 1 { t.text } else { t.muted }, false);
                     self.areas.push(([xx - 4., oy, 120., 24.], Action::PrintDialog(Press::Interleaved)));
                 }
-                Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::Hidden | Row::Caption | Row::MayModify | Row::MayAnnotate | Row::MayCopy | Row::NoMenu | Row::NoTools | Row::ShowTitle | Row::Speech | Row::FullScreen | Row::Transitions | Row::ShowIt => {
+                Row::Bookmarks | Row::Links | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::Hidden | Row::Caption | Row::MayModify | Row::MayAnnotate | Row::MayCopy | Row::NoMenu | Row::NoTools | Row::ShowTitle | Row::Speech | Row::FullScreen | Row::Transitions | Row::ShowIt => {
                     let s = match (f, d.class) {
                         (Row::Bookmarks, _) if d.drawing => "Marcadores con las páginas",
                         (Row::Bookmarks, Class::Text) => "Marcadores con los títulos",
                         (Row::Bookmarks, Class::Sheet) => "Marcadores con las hojas",
                         (Row::Bookmarks, _) => "Marcadores con las diapositivas",
                         (Row::Links, _) => "Enlaces activos (web e índice)",
-                        (Row::Grey, _) => "Escala de grises",
                         (Row::Reverse, _) => "Orden inverso",
                         (Row::Archive, _) => "Archivo de larga duración (PDF/A-2b)",
                         (Row::Tagged, _) => "Accesibilidad universal (PDF/UA)",

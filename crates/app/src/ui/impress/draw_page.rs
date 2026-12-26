@@ -59,9 +59,11 @@ impl App {
         let (a, b) = (w.min(h) / PT_MM, w.max(h) / PT_MM);
         let size = SIZES.iter().position(|s| (s.1 - a).abs() < 1. && (s.2 - b).abs() < 1.).unwrap_or(SIZES.len());
         let several = v_num > 1 && i < presentation::edit::MASTER;
-        let scale = e.scale();
-        let d = PageDialog { unit: scale.unit, size, landscape: w > h, was: (size, w > h, w, h), scope: several.then_some(Scope::This) };
-        self.open_dialog(Box::new(d), vec![(NAME, name), (WIDTH, cm(w)), (HEIGHT, cm(h)), (PAPER, scale.paper.to_string()), (REAL, scale.real.to_string())], NAME);
+        let (scale, margins) = (e.scale(), e.margins());
+        let d = PageDialog { unit: scale.unit, size, landscape: w > h, was: (size, w > h, w, h), margins, scope: several.then_some(Scope::This) };
+        let mut texts = vec![(NAME, name), (WIDTH, cm(w)), (HEIGHT, cm(h)), (PAPER, scale.paper.to_string()), (REAL, scale.real.to_string())];
+        texts.extend((MARGIN..).zip(margins.map(cm)));
+        self.open_dialog(Box::new(d), texts, NAME);
     }
 }
 
@@ -74,6 +76,8 @@ const SCOPE: u8 = 15;
 const PAPER: u8 = 16;
 const REAL: u8 = 17;
 const UNIT: u8 = 18;
+/// The margins, from here on: left, top, right and bottom.
+const MARGIN: u8 = 19;
 
 /// The pages the size is for.
 #[derive(Clone, Copy, PartialEq)]
@@ -88,6 +92,7 @@ struct PageDialog {
     landscape: bool,
     /// Both as the dialog opened, and the size the page had.
     was: (usize, bool, f32, f32),
+    margins: [f32; 4],
     /// Of the dimension lines.
     unit: Unit,
     /// Nothing to choose with only one page, or on a master.
@@ -135,6 +140,10 @@ impl Content for PageDialog {
         if let Some(s) = self.scope {
             v.push(vec![Control::Label("Aplicar a".into()), Control::Dropdown { id: SCOPE, width: 180., options: vec!["Esta página".into(), "Todas las páginas".into()], selected: s as usize }]);
         }
+        let margin = |k: u8, t: &str| [Control::Column(130., vec![vec![Control::Label(units::label(t))]]), Control::TextField { id: MARGIN + k, width: 60. }];
+        v.push(vec![Control::Label("Márgenes de todas las páginas".into())]);
+        v.push(margin(0, "Izquierda (cm)").into_iter().chain(margin(2, "Derecha (cm)")).collect());
+        v.push(margin(1, "Arriba (cm)").into_iter().chain(margin(3, "Abajo (cm)")).collect());
         let units = Unit::ALL.iter().map(|u| u.name().to_string()).collect();
         v.push(vec![Control::Label("Escala".into()), Control::TextField { id: PAPER, width: 60. }, Control::Label(":".into()), Control::TextField { id: REAL, width: 80. }, Control::Label("Unidad de las cotas".into()), Control::Dropdown { id: UNIT, width: 70., options: units, selected: self.unit as usize }]);
         v.push(vec![Control::Muted("Las formas se quedan donde están".into())]);
@@ -153,6 +162,10 @@ impl Content for PageDialog {
         let (w, h) = self.size(d)?;
         let name = d.text(NAME).to_string();
         let scope = self.scope;
+        let mut margins = [0f32; 4];
+        for ((m, was), id) in margins.iter_mut().zip(self.margins).zip(MARGIN..) {
+            *m = if d.text(id).trim().is_empty() { 0. } else { measures::kept(d.text(id), was).filter(|v| *v >= 0.).ok_or("los márgenes son números, como 1,5")? };
+        }
         let whole = |id| d.text(id).trim().parse::<u32>().ok();
         let scale = whole(PAPER).zip(whole(REAL)).and_then(|(a, b)| Scale::new(a, b, self.unit)).ok_or("la escala son dos números enteros, como 1 : 100")?;
         app.with_slides(|v, _| {
@@ -166,6 +179,7 @@ impl Content for PageDialog {
                     Some(Scope::This) => e.set_page_size(&[i], w, h)?,
                     _ => e.poner_tamano(w, h)?,
                 }
+                e.set_margins(margins)?;
                 e.set_scale(scale)?;
                 e.poner_nombre_pagina(i, &name)
             });

@@ -5909,6 +5909,25 @@ Las series de un gráfico dinámico se quitan en su tabla	De reeksen van een dra
 Este tipo de gráfico necesita todas sus series	Dit grafiektype heeft al zijn reeksen nodig
 Desde la esquina inferior izquierda	Vanuit de hoek linksonder
 Las imágenes que son el contenido de una celda no pasan a otro libro	Afbeeldingen die de inhoud van een cel zijn, gaan niet mee naar een andere werkmap
+Márgenes de todas las páginas	Marges van alle pagina's
+los márgenes son números, como 1,5	marges zijn getallen, zoals 1,5
+Posición de las guías…	Positie van de hulplijnen…
+Posición (cm)	Positie (cm)
+Se mide desde la izquierda o desde arriba de la página	Gemeten vanaf de linker- of bovenkant van de pagina
+Todavía no hay ninguna: escribe dónde va y pulsa «Añadir».	Er zijn er nog geen: typ waar deze komt en klik op ‘Toevoegen’.
+Repetirlo hasta el siguiente sonido	Herhalen tot het volgende geluid
+Copia guardada en {0}: el archivo pasa de {1} a {2}	Kopie opgeslagen in {0}: het bestand gaat van {1} naar {2}
+El archivo entero	Het hele bestand
+No hay nada que quitar con estas opciones	Met deze opties valt er niets te verwijderen
+Quitar las diapositivas ocultas	Verborgen dia's verwijderen
+Quitar las notas del orador	Sprekersnotities verwijderen
+Quitar los patrones y diseños sin usar	Ongebruikte modellen en lay-outs verwijderen
+Se quitan	Verwijderd worden
+pasa de {0} a {1}	gaat van {0} naar {1}
+{0} patrones y diseños, {1} diapositivas ocultas y las notas de {2}	{0} modellen en lay-outs, {1} verborgen dia's en de notities van {2}
+Ese nombre ya es el de «{}»	Die naam is al van ‘{}’
+Nombre corto (opcional)	Korte naam (optioneel)
+Del borde al texto (cm; vacío: como está)	Van rand tot tekst (cm; leeg: zoals het is)
 Un título del documento	Een kop in het document
 Un marcador	Een bladwijzer
 El documento no tiene títulos	Het document heeft geen koppen

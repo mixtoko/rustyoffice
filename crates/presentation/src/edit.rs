@@ -59,6 +59,8 @@ mod usual;
 mod designs;
 mod holders;
 pub use holders::Holder;
+mod strip;
+pub use strip::Strip;
 mod glue;
 mod redact;
 mod alone;

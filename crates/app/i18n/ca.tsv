@@ -5973,6 +5973,25 @@ Las series de un gráfico dinámico se quitan en su tabla	Les sèries d’un gr�
 Este tipo de gráfico necesita todas sus series	Aquest tipus de gràfic necessita totes les seves sèries
 Desde la esquina inferior izquierda	Des de la cantonada inferior esquerra
 Las imágenes que son el contenido de una celda no pasan a otro libro	Les imatges que són el contingut d'una cel·la no passen a un altre llibre
+Márgenes de todas las páginas	Marges de totes les pàgines
+los márgenes son números, como 1,5	els marges són nombres, com 1,5
+Posición de las guías…	Posició de les guies…
+Posición (cm)	Posició (cm)
+Se mide desde la izquierda o desde arriba de la página	Es mesura des de l'esquerra o des de dalt de la pàgina
+Todavía no hay ninguna: escribe dónde va y pulsa «Añadir».	Encara no n'hi ha cap: escriu on va i prem «Afegeix».
+Repetirlo hasta el siguiente sonido	Repeteix-lo fins al so següent
+Copia guardada en {0}: el archivo pasa de {1} a {2}	Còpia desada a {0}: el fitxer passa de {1} a {2}
+El archivo entero	El fitxer sencer
+No hay nada que quitar con estas opciones	No hi ha res per treure amb aquestes opcions
+Quitar las diapositivas ocultas	Treu les diapositives amagades
+Quitar las notas del orador	Treu les notes de l'orador
+Quitar los patrones y diseños sin usar	Treu els patrons i dissenys sense usar
+Se quitan	Es treuen
+pasa de {0} a {1}	passa de {0} a {1}
+{0} patrones y diseños, {1} diapositivas ocultas y las notas de {2}	{0} patrons i dissenys, {1} diapositives amagades i les notes de {2}
+Ese nombre ya es el de «{}»	Aquest nom ja és el de «{}»
+Nombre corto (opcional)	Nom curt (opcional)
+Del borde al texto (cm; vacío: como está)	De la vora al text (cm; buit: com està)
 Un título del documento	Un títol del document
 Un marcador	Un marcador
 El documento no tiene títulos	El document no té títols

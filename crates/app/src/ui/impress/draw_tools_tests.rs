@@ -656,6 +656,33 @@ fn a_connector_is_written_on_and_the_drawing_has_a_scale() {
 }
 
 #[test]
+fn margins_are_seen_and_kept() {
+    let mut b = drawing();
+    let open = |b: &mut Bench| b.app.make(Action::Impress(Op::Drawing(OpD::Tool(super::super::stroke::DrawCmd::PageDialog))));
+    open(&mut b);
+    // Without room for anything, or not a number: it stays open.
+    for (id, t) in [(19, "90"), (19, "x")] {
+        b.app.dialog.as_mut().unwrap().set(id, t);
+        b.key(Key::Enter, false);
+        assert!(b.app.dialog.is_some(), "{t}");
+    }
+    for (id, t) in [(19, "2"), (20, "1,5"), (21, "1"), (22, "0")] {
+        b.app.dialog.as_mut().unwrap().set(id, t);
+    }
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none());
+    b.paint();
+    let of = |b: &mut Bench| vd(b).editor.as_mut().unwrap().margins().map(|m| (m / 72. * 254.).round() as i32);
+    assert_eq!(of(&mut b), [200, 150, 100, 0]);
+    let bytes = b.app.tabs[b.app.current].bytes().unwrap();
+    let odg = odf::slides::from_pptx_drawing(&bytes).unwrap().bytes;
+    let e = presentation::edit::Editor::new(odf::slides::to_pptx(&odg).unwrap().bytes).unwrap();
+    assert_eq!(e.margins().map(|m| (m / 72. * 254.).round() as i32), [200, 150, 100, 0]);
+    b.key(Key::Char('z'), true);
+    assert_eq!(of(&mut b), [0; 4]);
+}
+
+#[test]
 fn the_right_button_ungroups_only_a_group() {
     let mut b = drawing();
     let r = draw_stroke(&mut b, 5, (100., 100.), (300., 200.));

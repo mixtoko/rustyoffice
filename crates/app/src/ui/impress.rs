@@ -308,6 +308,7 @@ pub struct SlidesView {
     hidden_items: Vec<bool>,
     read_sections: Vec<(usize, String)>,
     read_scale: ooxml::drawing_scale::Scale,
+    read_margins: [f32; 4],
     notes: Vec<presentation::Notes>,
     read_notes_page: presentation::NotesPage,
     read_comments: Vec<Arc<Vec<presentation::edit::Comment>>>,
@@ -351,6 +352,7 @@ impl SlidesView {
             hidden_items: p.hidden_items,
             read_sections: p.sections,
             read_scale: p.scale,
+            read_margins: p.margins,
             notes: p.notes,
             read_notes_page: p.notes_page,
             read_comments: p.comments,
@@ -381,7 +383,7 @@ impl SlidesView {
         }
     }
     pub fn fresh(e: Editor) -> SlidesView {
-        let mut v = Self::from_read(presentation::Presentation { scale: Default::default(), pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] });
+        let mut v = Self::from_read(presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] });
         v.editor = Some(e);
         v
     }
