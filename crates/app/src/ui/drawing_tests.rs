@@ -495,7 +495,7 @@ fn the_label_of_a_vertical_connector_is_level() {
     let x = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
     let i = x.find("<draw:connector").unwrap();
     let tag = &x[i..i + x[i..].find('>').unwrap()];
-    assert!(x.contains("No way!") && !tag.contains("transform") && !x.contains("writing-mode") && !x.contains("upright"), "{x}");
+    assert!(x.contains("No way!") && !tag.contains("transform") && !x.contains("writing-mode") && !x.contains("text-rotate"), "{x}");
     let before = std::fs::read_dir(&d).unwrap().count();
     for ext in ["pptx", "docx", "ppt", "nothing"] {
         let e = b.app.convert_to(&d.join(format!("label.{ext}"))).unwrap_err();

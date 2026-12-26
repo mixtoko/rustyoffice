@@ -81,7 +81,7 @@ static BOTTOM: Rule = Rule { name: "a:lnB", ..SIDE };
 
 static PATH: Rule = Rule { name: "a:path", attrs: &["path"], whole: &["a:fillToRect"], there: true, ..NONE };
 static LINEAR: Rule = Rule { name: "a:lin", attrs: &["scaled"], there: true, ..NONE };
-static GRADIENT: Rule = Rule { name: "a:gradFill", attrs: &["flip", "rotWithShape"], whole: &["a:tileRect"], inside: &[&PATH, &LINEAR], there: true, order: &["a:gsLst", "a:lin", "a:path", "a:tileRect"], ..NONE };
+static GRADIENT: Rule = Rule { name: "a:gradFill", attrs: &["flip"], whole: &["a:tileRect"], inside: &[&PATH, &LINEAR], there: true, order: &["a:gsLst", "a:lin", "a:path", "a:tileRect"], ..NONE };
 const IN_BLIP: &[&str] = &[
     "a:alphaBiLevel", "a:alphaCeiling", "a:alphaFloor", "a:alphaInv", "a:alphaMod", "a:alphaModFix", "a:alphaRepl", "a:biLevel", "a:blur", "a:clrChange", "a:clrRepl", "a:duotone", "a:fillOverlay", "a:grayscl", "a:hsl", "a:lum",
     "a:tint", "a:extLst",

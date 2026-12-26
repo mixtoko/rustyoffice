@@ -206,8 +206,9 @@ fn with_track(changes: &str) -> Bench {
     let (o, _) = crate::formats::for_saving(path("a.ods"), path("a.xlsx"), x).unwrap();
     let mut q = ooxml::Package::from_bytes(o).unwrap();
     let s = String::from_utf8(q.part("content.xml").unwrap().to_vec()).unwrap();
-    assert!(s.contains("<office:spreadsheet>"));
-    let s = s.replace("<office:spreadsheet>", &format!("<office:spreadsheet><table:tracked-changes>{changes}</table:tracked-changes>"));
+    let i = s.find("<office:spreadsheet").unwrap();
+    let i = i + s[i..].find('>').unwrap() + 1;
+    let s = format!("{}<table:tracked-changes>{changes}</table:tracked-changes>{}", &s[..i], &s[i..]);
     q.set("content.xml", s.into_bytes());
     b.open("b.ods", &q.write().unwrap());
     b.wait();

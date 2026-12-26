@@ -605,7 +605,8 @@ fn what_is_lost_is_said_again_in_another_format() {
         e.write((s, s), "hola", &[]).unwrap();
         let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
         let x = String::from_utf8(q.part("word/document.xml").unwrap().to_vec()).unwrap();
-        q.set("word/document.xml", x.replacen("</w:p>", "<w:fldSimple w:instr=\" BARCODE 123 \"><w:r><w:t>ayer</w:t></w:r></w:fldSimple></w:p>", 1).into_bytes());
+        // One of two paragraphs: neither of them has it.
+        q.set("word/document.xml", x.replacen("</w:p>", "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> BARCODE 123 </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>ayer</w:t></w:r></w:p><w:p><w:r><w:t>y hoy</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p>", 1).into_bytes());
         q.write().unwrap()
     };
     let mut b = Bench::new();
