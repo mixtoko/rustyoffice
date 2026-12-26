@@ -76,8 +76,9 @@ mod tests {
         assert!(shape(&mut e, again).contains("w=\"19050\""));
         let b = e.bytes().unwrap();
         let mut q = ooxml::Package::from_bytes(b).unwrap();
-        let t = q.names().find(|n| n.starts_with("ppt/theme/")).unwrap().to_string();
-        let t = String::from_utf8(q.part(&t).unwrap().to_vec()).unwrap();
+        // The notes have a theme too.
+        let names: Vec<String> = q.names().filter(|n| n.starts_with("ppt/theme/") && n.ends_with(".xml")).map(String::from).collect();
+        let t: String = names.iter().map(|n| String::from_utf8(q.part(n).unwrap().to_vec()).unwrap()).collect();
         assert!(t.contains("<a:spDef><a:spPr><a:solidFill>") && !t.contains("lnDef"), "{t}");
     }
 }
