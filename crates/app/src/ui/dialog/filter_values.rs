@@ -252,7 +252,7 @@ impl Standard {
             };
             g.is_some_and(|g| !g.any.is_empty())
         });
-        let mut said = trf!("{} filas cumplen las condiciones", n);
+        let mut said = if n == 1 { crate::lang::tr("1 fila cumple las condiciones").to_string() } else { trf!("{} filas cumplen las condiciones", n) };
         if excel && any && !copy {
             said = format!("{said}. {}", crate::lang::tr("Excel verá estas filas, pero no las condiciones: no sabe unir así varias columnas"));
         }

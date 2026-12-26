@@ -192,7 +192,6 @@ Tamaño real	Dimensione reale
 Tipo de letra	Tipo di carattere
 Todos los bordes	Tutti i bordi
 Vertical	Verticale
-{} filas × {} columnas	{} righe × {} colonne
 las páginas empiezan en 1	le pagine iniziano da 1
 no hay páginas	non ci sono pagine
 Aceptar	OK
@@ -4606,7 +4605,6 @@ parada	ferma
 Raya ______	Linea ______
 {} copias	{} copie
 {} combinado.pdf	{} unione.pdf
-{} registros, {} elegidos	{} record, {} selezionati
 ele	elle
 grado	grado
 euro	euro
@@ -5155,7 +5153,6 @@ Añadido a cada línea	Aggiunto a ogni riga
 En francés, espacios de no separación ante : ; ! ? y en « »	In francese, spazi unificatori prima di : ; ! ? e dentro « »
 1 celda rellena. Con Ctrl+Z se quita	1 cella riempita. Ctrl+Z la annulla
 {} celdas rellenas. Con Ctrl+Z se quitan	{} celle riempite. Ctrl+Z le annulla
-{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} celle riempite; {} restano vuote perché manca ciò che chiedono gli esempi
 Aquí se ve su valor desde cualquier hoja	Qui si vede il loro valore da ogni foglio
 Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Ogni riga è la formula con una parte in più già calcolata. Scegline una per vedere quale.
 Celdas vigiladas	Celle controllate
@@ -5554,7 +5551,6 @@ Traer datos de {}	Importa dati da {}
 Traer datos de HTML o XML	Importa dati da HTML o XML
 Traer datos de HTML o XML…	Importa dati da HTML o XML…
 Ya se está leyendo otro archivo	Si sta già leggendo un altro file
-{}: {} filas y {} columnas	{}: {} righe e {} colonne
 ¿Sobrescribir las celdas que hay al lado?	Sovrascrivere le celle accanto?
 ¿Sobrescribir las celdas que ya están escritas?	Sovrascrivere le celle già scritte?
 Se tarda demasiado en leer todos los archivos	Ci vuole troppo tempo per leggere tutti i file
@@ -6045,6 +6041,30 @@ Quitar la repetida	Rimuovi la ripetizione
 Corregir siempre ▸	Correggi sempre in ▸
 Cambiar todo	Cambia tutto
 {} palabras cambiadas	Parole modificate: {}
+{}, 1 carácter	{}, 1 carattere
+[1 forma]	[1 forma]
+1 forma	1 forma
+1 palabra cambiada	Parole modificate: 1
+1 cambio sigue sin rechazar: {}	1 modifica non è stata rifiutata: {}
+Celdas rellenas: {}. Se quedan vacías porque les falta lo que piden los ejemplos: {}	Celle riempite: {}. Rimaste vuote perché manca ciò che chiedono gli esempi: {}
+Grabación guardada en 1 diapositiva	Registrazione salvata in 1 diapositiva
+Grabación guardada en 1 diapositiva, pero no en estas: {} ({})	Registrazione salvata in 1 diapositiva, ma non in queste: {} ({})
+Grabación borrada de 1 diapositiva	Registrazione cancellata da 1 diapositiva
+Tiempos guardados en 1 diapositiva	Tempi salvati in 1 diapositiva
+1 celda con datos en esta	1 cella con dati in questo
+Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Inserito; 1 elemento dell'SVG (testi, immagini…) non si vede qui, ma resta nel file
+Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar	Inserito; 1 elemento dell'SVG (testi, immagini…) non è stato importato
+1 fila cumple las condiciones	1 riga soddisfa le condizioni
+1 fila cumple los criterios	1 riga soddisfa i criteri
+PDF de 1 página guardado en {}	PDF di 1 pagina salvato in {}
+Registros: {}, elegidos: {}	Record: {}, selezionati: {}
+Exportado el vídeo {}, sin la voz de 1 diapositiva: no se ha podido leer	Video {} esportato, senza la voce di 1 diapositiva: non è stato possibile leggerla
+Y 1 firma más	E un'altra firma
+Y 1 firma más que no se comprueba	E un'altra firma che non viene verificata
+Exportada 1 diapositiva junto a {}	1 diapositiva esportata accanto a {}
+Exportada 1 página junto a {}	1 pagina esportata accanto a {}
+Marcado en 1 párrafo	Contrassegnato in 1 paragrafo
+1 archivo no se ha podido leer	Non è stato possibile leggere 1 file
 Palabra repetida:	Parola ripetuta:
 Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Salvato, ma ora non si corregge durante la digitazione: è disattivato nelle opzioni di correzione automatica
 Desde ahora, «{}» se corrige a «{}» al escribir	D'ora in poi, «{}» si corregge in «{}» durante la digitazione

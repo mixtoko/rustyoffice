@@ -1419,7 +1419,7 @@ impl App {
         match r {
             Ok(r) => {
                 // What goes to the system clipboard also serves to recognise it when pasting.
-                let s = if r.text.is_empty() { trf!("[{} formas]", bboxes.len()) } else { r.text.clone() };
+                let s = if !r.text.is_empty() { r.text.clone() } else if bboxes.len() == 1 { crate::lang::tr("[1 forma]").to_string() } else { trf!("[{} formas]", bboxes.len()) };
                 let ids: Vec<u32> = bboxes.iter().map(|b| b.0).collect();
                 self.outgoing = self.shapes_out(&r, &ids);
                 // A table is one in the other programs too.

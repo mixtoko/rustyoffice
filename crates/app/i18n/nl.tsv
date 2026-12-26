@@ -187,7 +187,6 @@ Tamaño real	Ware grootte
 Tipo de letra	Lettertype
 Todos los bordes	Alle randen
 Vertical	Verticaal
-{} filas × {} columnas	{} rijen × {} kolommen
 las páginas empiezan en 1	de pagina's beginnen bij 1
 no hay páginas	er zijn geen pagina's
 Aceptar	OK
@@ -4542,7 +4541,6 @@ parada	gestopt
 Raya ______	Lijn ______
 {} copias	{} exemplaren
 {} combinado.pdf	{} samengevoegd.pdf
-{} registros, {} elegidos	{} records, {} gekozen
 ele	letter l
 grado	graad
 euro	euro
@@ -5091,7 +5089,6 @@ Añadido a cada línea	Aan elke regel toegevoegd
 En francés, espacios de no separación ante : ; ! ? y en « »	In het Frans vaste spaties voor : ; ! ? en binnen « »
 1 celda rellena. Con Ctrl+Z se quita	1 cel gevuld. Ctrl+Z maakt het ongedaan
 {} celdas rellenas. Con Ctrl+Z se quitan	{} cellen gevuld. Ctrl+Z maakt het ongedaan
-{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} cellen gevuld; {} blijven leeg omdat ze missen wat de voorbeelden vragen
 Aquí se ve su valor desde cualquier hoja	Hier ziet u hun waarde vanuit elk werkblad
 Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Elke regel is de formule met één deel meer berekend. Kies er een om te zien welk.
 Celdas vigiladas	Gevolgde cellen
@@ -5490,7 +5487,6 @@ Traer datos de {}	Gegevens uit {} importeren
 Traer datos de HTML o XML	Gegevens uit HTML of XML importeren
 Traer datos de HTML o XML…	Gegevens uit HTML of XML importeren…
 Ya se está leyendo otro archivo	Er wordt al een ander bestand gelezen
-{}: {} filas y {} columnas	{}: {} rijen en {} kolommen
 ¿Sobrescribir las celdas que hay al lado?	De cellen ernaast overschrijven?
 ¿Sobrescribir las celdas que ya están escritas?	De al ingevulde cellen overschrijven?
 Se tarda demasiado en leer todos los archivos	Het lezen van alle bestanden duurt te lang
@@ -5981,6 +5977,30 @@ Quitar la repetida	Herhaling verwijderen
 Corregir siempre ▸	Altijd corrigeren naar ▸
 Cambiar todo	Alles wijzigen
 {} palabras cambiadas	Gewijzigde woorden: {}
+{}, 1 carácter	{}, 1 teken
+[1 forma]	[1 vorm]
+1 forma	1 vorm
+1 palabra cambiada	Gewijzigde woorden: 1
+1 cambio sigue sin rechazar: {}	1 wijziging is nog niet verworpen: {}
+Celdas rellenas: {}. Se quedan vacías porque les falta lo que piden los ejemplos: {}	Gevulde cellen: {}. Leeg gebleven omdat ontbreekt wat de voorbeelden vragen: {}
+Grabación guardada en 1 diapositiva	Opname bewaard op 1 dia
+Grabación guardada en 1 diapositiva, pero no en estas: {} ({})	Opname bewaard op 1 dia, maar niet op deze: {} ({})
+Grabación borrada de 1 diapositiva	Opname gewist van 1 dia
+Tiempos guardados en 1 diapositiva	Tijden opgeslagen op 1 dia
+1 celda con datos en esta	1 cel met gegevens op dit werkblad
+Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Ingevoegd; 1 element van de SVG (teksten, afbeeldingen…) wordt hier niet weergegeven, maar blijft in het bestand behouden
+Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar	Ingevoegd; 1 element van de SVG (teksten, afbeeldingen…) kon niet worden geïmporteerd
+1 fila cumple las condiciones	1 rij voldoet aan de voorwaarden
+1 fila cumple los criterios	1 rij voldoet aan de criteria
+PDF de 1 página guardado en {}	PDF van 1 pagina opgeslagen in {}
+Registros: {}, elegidos: {}	Records: {}, gekozen: {}
+Exportado el vídeo {}, sin la voz de 1 diapositiva: no se ha podido leer	Video {} geëxporteerd, zonder de stem van 1 dia: die kon niet worden gelezen
+Y 1 firma más	En nog 1 handtekening
+Y 1 firma más que no se comprueba	En nog 1 handtekening die niet wordt gecontroleerd
+Exportada 1 diapositiva junto a {}	1 dia geëxporteerd naast {}
+Exportada 1 página junto a {}	1 pagina geëxporteerd naast {}
+Marcado en 1 párrafo	Gemarkeerd in 1 alinea
+1 archivo no se ha podido leer	1 bestand kon niet worden gelezen
 Palabra repetida:	Herhaald woord:
 Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Opgeslagen, maar tijdens het typen wordt nu niets gecorrigeerd: het staat uit in de opties van AutoCorrectie
 Desde ahora, «{}» se corrige a «{}» al escribir	Vanaf nu wordt ‘{}’ tijdens het typen gecorrigeerd naar ‘{}’

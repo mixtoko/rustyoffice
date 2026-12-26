@@ -194,7 +194,6 @@ Tamaño real	Actual Size
 Tipo de letra	Font Name
 Todos los bordes	All Borders
 Vertical	Vertical
-{} filas × {} columnas	{} rows × {} columns
 las páginas empiezan en 1	pages start at 1
 no hay páginas	there are no pages
 Aceptar	OK
@@ -4607,7 +4606,6 @@ parada	stopped
 Raya ______	Line ______
 {} copias	{} copies
 {} combinado.pdf	{} merged.pdf
-{} registros, {} elegidos	{} records, {} selected
 ele	letter l
 grado	degree
 euro	euro
@@ -5156,7 +5154,6 @@ Añadido a cada línea	Added to each line
 En francés, espacios de no separación ante : ; ! ? y en « »	In French, no-break spaces before : ; ! ? and inside « »
 1 celda rellena. Con Ctrl+Z se quita	1 cell filled. Ctrl+Z takes it away
 {} celdas rellenas. Con Ctrl+Z se quitan	{} cells filled. Ctrl+Z takes them away
-{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} cells filled; {} left empty because they lack what the examples ask for
 Aquí se ve su valor desde cualquier hoja	Their values are seen here from any sheet
 Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Each line is the formula with one more part worked out. Choose one to see which.
 Celdas vigiladas	Watched Cells
@@ -5555,7 +5552,6 @@ Traer datos de {}	Import Data from {}
 Traer datos de HTML o XML	Import Data from HTML or XML
 Traer datos de HTML o XML…	From HTML or XML…
 Ya se está leyendo otro archivo	Another file is already being read
-{}: {} filas y {} columnas	{}: {} rows and {} columns
 ¿Sobrescribir las celdas que hay al lado?	Write over the cells next to it?
 ¿Sobrescribir las celdas que ya están escritas?	Write over the cells that already have content?
 Se tarda demasiado en leer todos los archivos	Reading all the files takes too long
@@ -6047,6 +6043,30 @@ Quitar la repetida	Remove the Repeated One
 Corregir siempre ▸	Always Correct To ▸
 Cambiar todo	Change All
 {} palabras cambiadas	Words changed: {}
+{}, 1 carácter	{}, 1 character
+[1 forma]	[1 shape]
+1 forma	1 shape
+1 palabra cambiada	Words changed: 1
+1 cambio sigue sin rechazar: {}	1 change is still not rejected: {}
+Celdas rellenas: {}. Se quedan vacías porque les falta lo que piden los ejemplos: {}	Cells filled: {}. Left empty because they lack what the examples ask for: {}
+Grabación guardada en 1 diapositiva	Recording kept on 1 slide
+Grabación guardada en 1 diapositiva, pero no en estas: {} ({})	Recording kept on 1 slide, but not on these: {} ({})
+Grabación borrada de 1 diapositiva	Recording cleared on 1 slide
+Tiempos guardados en 1 diapositiva	Timings saved on 1 slide
+1 celda con datos en esta	1 cell with data in this one
+Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Inserted; 1 SVG element (text, images…) is not shown here, but it is kept in the file
+Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar	Inserted; 1 SVG element (texts, images…) could not be imported
+1 fila cumple las condiciones	1 row meets the conditions
+1 fila cumple los criterios	1 row matches the criteria
+PDF de 1 página guardado en {}	1-page PDF saved to {}
+Registros: {}, elegidos: {}	Records: {}, selected: {}
+Exportado el vídeo {}, sin la voz de 1 diapositiva: no se ha podido leer	Video {} exported, without the voice of 1 slide: it could not be read
+Y 1 firma más	And 1 more signature
+Y 1 firma más que no se comprueba	And 1 more signature that is not checked
+Exportada 1 diapositiva junto a {}	1 slide exported next to {}
+Exportada 1 página junto a {}	1 page exported next to {}
+Marcado en 1 párrafo	Marked in 1 paragraph
+1 archivo no se ha podido leer	1 file could not be read
 Palabra repetida:	Repeated word:
 Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Saved, but nothing is corrected while typing now: it is off in the AutoCorrect options
 Desde ahora, «{}» se corrige a «{}» al escribir	From now on, “{}” is corrected to “{}” while typing

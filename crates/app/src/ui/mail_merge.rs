@@ -522,6 +522,7 @@ impl App {
                         self.notify(trf!("Documento combinado con {}: guárdalo donde quieras", s));
                         self.merge_note(trf!("Hecho: «Combinado {}», {}", k, s));
                     }
+                    Ok(threads::Done::Pdf(r, 1)) => self.merge_note(trf!("PDF de 1 página guardado en {}", name(&r))),
                     Ok(threads::Done::Pdf(r, n)) => self.merge_note(trf!("PDF de {} páginas guardado en {}", n, name(&r))),
                     Ok(threads::Done::Folder(d, n)) => self.merge_note(trf!("{} PDF guardados en {}", n, name(&d))),
                     Ok(threads::Done::Mail(d, w)) => self.merge_note(mail::note(&d, &w)),
@@ -638,7 +639,7 @@ impl App {
         }
         let state = match (&data, loading) {
             (_, true) => "Leyendo los datos…".to_string(),
-            (Some(d), _) => trf!("{} registros, {} elegidos", d.rows(), n_selected),
+            (Some(d), _) => trf!("Registros: {}, elegidos: {}", d.rows(), n_selected),
             (None, _) => "La primera fila da los nombres de los campos".to_string(),
         };
         let lines = self.lines(crate::lang::tr(&state), wi, 13., 2);

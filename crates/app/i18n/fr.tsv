@@ -192,7 +192,6 @@ Tamaño real	Taille réelle
 Tipo de letra	Police
 Todos los bordes	Toutes les bordures
 Vertical	Vertical
-{} filas × {} columnas	{} lignes × {} colonnes
 las páginas empiezan en 1	les pages commencent à 1
 no hay páginas	il n'y a aucune page
 Aceptar	OK
@@ -4606,7 +4605,6 @@ parada	arrêtée
 Raya ______	Trait ______
 {} copias	{} copies
 {} combinado.pdf	{} fusionné.pdf
-{} registros, {} elegidos	{} enregistrements, {} choisis
 ele	lettre l
 grado	degré
 euro	euro
@@ -5155,7 +5153,6 @@ Añadido a cada línea	Ajouté à chaque ligne
 En francés, espacios de no separación ante : ; ! ? y en « »	En français, espaces insécables avant : ; ! ? et dans « »
 1 celda rellena. Con Ctrl+Z se quita	1 cellule remplie. Ctrl+Z l'annule
 {} celdas rellenas. Con Ctrl+Z se quitan	{} cellules remplies. Ctrl+Z les annule
-{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} cellules remplies ; {} restent vides, car il leur manque ce que demandent les exemples
 Aquí se ve su valor desde cualquier hoja	Leur valeur se voit ici depuis toute feuille
 Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Chaque ligne est la formule avec une partie de plus calculée. Choisissez-en une pour voir laquelle.
 Celdas vigiladas	Cellules surveillées
@@ -5554,7 +5551,6 @@ Traer datos de {}	Importer des données de {}
 Traer datos de HTML o XML	Importer des données HTML ou XML
 Traer datos de HTML o XML…	Importer des données HTML ou XML…
 Ya se está leyendo otro archivo	Un autre fichier est déjà en cours de lecture
-{}: {} filas y {} columnas	{} : {} lignes et {} colonnes
 ¿Sobrescribir las celdas que hay al lado?	Écraser les cellules voisines ?
 ¿Sobrescribir las celdas que ya están escritas?	Écraser les cellules déjà remplies ?
 Se tarda demasiado en leer todos los archivos	La lecture de tous les fichiers prend trop de temps
@@ -6045,6 +6041,30 @@ Quitar la repetida	Supprimer la répétition
 Corregir siempre ▸	Toujours corriger en ▸
 Cambiar todo	Tout remplacer
 {} palabras cambiadas	Mots modifiés : {}
+{}, 1 carácter	{}, 1 caractère
+[1 forma]	[1 forme]
+1 forma	1 forme
+1 palabra cambiada	Mots modifiés : 1
+1 cambio sigue sin rechazar: {}	1 modification n’a pas été rejetée : {}
+Celdas rellenas: {}. Se quedan vacías porque les falta lo que piden los ejemplos: {}	Cellules remplies : {}. Restées vides, faute de ce que demandent les exemples : {}
+Grabación guardada en 1 diapositiva	Enregistrement gardé dans 1 diapositive
+Grabación guardada en 1 diapositiva, pero no en estas: {} ({})	Enregistrement gardé dans 1 diapositive, mais pas dans celles-ci : {} ({})
+Grabación borrada de 1 diapositiva	Enregistrement effacé de 1 diapositive
+Tiempos guardados en 1 diapositiva	Minutages enregistrés sur 1 diapo
+1 celda con datos en esta	1 cellule avec des données dans celle-ci
+Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Inséré ; 1 élément du SVG (textes, images…) n’est pas affiché ici, mais il est conservé dans le fichier
+Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar	Inséré ; 1 élément SVG (textes, images…) n'a pas pu être importé
+1 fila cumple las condiciones	1 ligne remplit les conditions
+1 fila cumple los criterios	1 ligne remplit les critères
+PDF de 1 página guardado en {}	PDF de 1 page enregistré dans {}
+Registros: {}, elegidos: {}	Enregistrements : {}, choisis : {}
+Exportado el vídeo {}, sin la voz de 1 diapositiva: no se ha podido leer	Vidéo {} exportée, sans la voix de 1 diapositive : elle n’a pas pu être lue
+Y 1 firma más	Et 1 signature de plus
+Y 1 firma más que no se comprueba	Et 1 signature de plus qui n’est pas vérifiée
+Exportada 1 diapositiva junto a {}	1 diapo exportée à côté de {}
+Exportada 1 página junto a {}	1 page exportée à côté de {}
+Marcado en 1 párrafo	Marqué dans 1 paragraphe
+1 archivo no se ha podido leer	1 fichier n’a pas pu être lu
 Palabra repetida:	Mot répété :
 Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Enregistré, mais rien n'est corrigé pendant la frappe pour l'instant : c'est désactivé dans les options d'autocorrection
 Desde ahora, «{}» se corrige a «{}» al escribir	Désormais, « {} » est corrigé en « {} » pendant la frappe

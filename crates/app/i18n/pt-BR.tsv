@@ -1419,7 +1419,6 @@ Imagen externa	Imagem vinculada
 no se han guardado las preferencias: {}	as preferências não foram salvas: {}
 imprimiendo	imprimindo
 {} combinado.pdf	{} mala direta.pdf
-{} registros, {} elegidos	{} registros, {} escolhidos
 centavo	centavo
 Organizar los objetos	Organizar os objetos
 Ajustar a la celda	Ajustar à célula
@@ -1767,7 +1766,6 @@ Añadido a cada línea	Adicionado a cada linha
 En francés, espacios de no separación ante : ; ! ? y en « »	Em francês, espaços não separáveis antes de : ; ! ? e dentro de « »
 1 celda rellena. Con Ctrl+Z se quita	1 célula preenchida. Ctrl+Z desfaz
 {} celdas rellenas. Con Ctrl+Z se quitan	{} células preenchidas. Ctrl+Z desfaz
-{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} células preenchidas; {} ficam vazias porque falta o que os exemplos pedem
 Aquí se ve su valor desde cualquier hoja	Aqui se vê o valor delas de qualquer planilha
 Con datos escritos	Com dados digitados
 Con una sola celda elegida se busca en toda la hoja; con más, solo entre ellas.	Com uma só célula escolhida, procura-se em toda a planilha; com mais, só entre elas.
@@ -1932,7 +1930,6 @@ Traer datos de {}	Importar dados de {}
 Traer datos de HTML o XML	Importar dados de HTML ou XML
 Traer datos de HTML o XML…	Importar dados de HTML ou XML…
 Ya se está leyendo otro archivo	Outro arquivo já está sendo lido
-{}: {} filas y {} columnas	{}: {} linhas e {} colunas
 ¿Sobrescribir las celdas que hay al lado?	Substituir as células que estão ao lado?
 ¿Sobrescribir las celdas que ya están escritas?	Substituir as células que já estão preenchidas?
 Se tarda demasiado en leer todos los archivos	Ler todos os arquivos demora demais
@@ -2206,6 +2203,20 @@ Quitar la repetida	Remover a repetida
 Corregir siempre ▸	Corrigir sempre ▸
 Cambiar todo	Alterar tudo
 {} palabras cambiadas	Palavras alteradas: {}
+{}, 1 carácter	{}, 1 caractere
+1 cambio sigue sin rechazar: {}	1 alteração continua sem rejeitar: {}
+Grabación guardada en 1 diapositiva	Gravação salva em 1 slide
+Grabación guardada en 1 diapositiva, pero no en estas: {} ({})	Gravação salva em 1 slide, mas não nestes: {} ({})
+Grabación borrada de 1 diapositiva	Gravação apagada de 1 slide
+Tiempos guardados en 1 diapositiva	Tempos salvos em 1 slide
+Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Inserido; 1 elemento do SVG (textos, imagens…) não é mostrado aqui, mas é mantido no arquivo
+1 fila cumple las condiciones	1 linha atende às condições
+1 fila cumple los criterios	1 linha atende aos critérios
+PDF de 1 página guardado en {}	PDF de 1 página salvo em {}
+Registros: {}, elegidos: {}	Registros: {}, escolhidos: {}
+Exportado el vídeo {}, sin la voz de 1 diapositiva: no se ha podido leer	Vídeo {} exportado, sem a voz de 1 slide: não foi possível lê-la
+Exportada 1 diapositiva junto a {}	1 slide exportado junto a {}
+1 archivo no se ha podido leer	Não foi possível ler 1 arquivo
 Palabra repetida:	Palavra repetida:
 Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Salvo, mas agora nada é corrigido ao digitar: está desativado nas opções de autocorreção
 Desde ahora, «{}» se corrige a «{}» al escribir	A partir de agora, “{}” é corrigido para “{}” ao digitar

@@ -160,6 +160,8 @@ impl App {
         };
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         match r {
+            Ok(1) if j.what == What::All && slides => self.notify(trf!("Exportada 1 diapositiva junto a {}", name)),
+            Ok(1) if j.what == What::All => self.notify(trf!("Exportada 1 página junto a {}", name)),
             Ok(n) if j.what == What::All && slides => self.notify(trf!("Exportadas {} diapositivas junto a {}", n, name)),
             Ok(n) if j.what == What::All => self.notify(trf!("Exportadas {} páginas junto a {}", n, name)),
             Ok(_) => self.notify(trf!("Exportada la imagen {}", name)),

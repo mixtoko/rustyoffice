@@ -187,7 +187,6 @@ Tamaño real	Tamaño real
 Tipo de letra	Tipo de letra
 Todos los bordes	Todos os bordos
 Vertical	Vertical
-{} filas × {} columnas	{} filas × {} columnas
 las páginas empiezan en 1	as páxinas comezan en 1
 no hay páginas	non hai páxinas
 Aceptar	Aceptar
@@ -4542,7 +4541,6 @@ parada	parada
 Raya ______	Raia ______
 {} copias	{} copias
 {} combinado.pdf	{} combinado.pdf
-{} registros, {} elegidos	{} rexistros, {} escollidos
 ele	ele
 grado	grao
 euro	euro
@@ -5091,7 +5089,6 @@ Añadido a cada línea	Engadido a cada liña
 En francés, espacios de no separación ante : ; ! ? y en « »	En francés, espazos de non separación ante : ; ! ? e en « »
 1 celda rellena. Con Ctrl+Z se quita	1 cela enchida. Con Ctrl+Z quítase
 {} celdas rellenas. Con Ctrl+Z se quitan	{} celas enchidas. Con Ctrl+Z quítanse
-{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} celas enchidas; {} quedan baleiras porque lles falta o que piden os exemplos
 Aquí se ve su valor desde cualquier hoja	Aquí vese o seu valor desde calquera folla
 Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Cada liña é a fórmula cunha parte máis xa calculada. Escolle unha para ver cal.
 Celdas vigiladas	Celas vixiadas
@@ -5490,7 +5487,6 @@ Traer datos de {}	Traer datos de {}
 Traer datos de HTML o XML	Traer datos de HTML ou XML
 Traer datos de HTML o XML…	Traer datos de HTML ou XML…
 Ya se está leyendo otro archivo	Xa se está lendo outro ficheiro
-{}: {} filas y {} columnas	{}: {} filas e {} columnas
 ¿Sobrescribir las celdas que hay al lado?	Sobrescribir as celas que hai ao lado?
 ¿Sobrescribir las celdas que ya están escritas?	Sobrescribir as celas que xa están escritas?
 Se tarda demasiado en leer todos los archivos	Tárdase demasiado en ler todos os ficheiros
@@ -5981,6 +5977,30 @@ Quitar la repetida	Quitar a repetida
 Corregir siempre ▸	Corrixir sempre ▸
 Cambiar todo	Cambiar todo
 {} palabras cambiadas	Palabras cambiadas: {}
+{}, 1 carácter	{}, 1 carácter
+[1 forma]	[1 forma]
+1 forma	1 forma
+1 palabra cambiada	Palabras cambiadas: 1
+1 cambio sigue sin rechazar: {}	1 cambio segue sen rexeitar: {}
+Celdas rellenas: {}. Se quedan vacías porque les falta lo que piden los ejemplos: {}	Celas enchidas: {}. Quedan baleiras porque lles falta o que piden os exemplos: {}
+Grabación guardada en 1 diapositiva	Gravación gardada en 1 diapositiva
+Grabación guardada en 1 diapositiva, pero no en estas: {} ({})	Gravación gardada en 1 diapositiva, pero non nestas: {} ({})
+Grabación borrada de 1 diapositiva	Gravación borrada de 1 diapositiva
+Tiempos guardados en 1 diapositiva	Tempos gardados en 1 diapositiva
+1 celda con datos en esta	1 cela con datos nesta
+Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Inserido; aquí non se ve 1 elemento do SVG (textos, imaxes…), que se conserva no ficheiro
+Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar	Inserido; 1 elemento do SVG (textos, imaxes…) non se puido importar
+1 fila cumple las condiciones	1 fila cumpre as condicións
+1 fila cumple los criterios	1 fila cumpre os criterios
+PDF de 1 página guardado en {}	PDF de 1 páxina gardado en {}
+Registros: {}, elegidos: {}	Rexistros: {}, escollidos: {}
+Exportado el vídeo {}, sin la voz de 1 diapositiva: no se ha podido leer	Exportado o vídeo {}, sen a voz de 1 diapositiva: non se puido ler
+Y 1 firma más	E 1 sinatura máis
+Y 1 firma más que no se comprueba	E 1 sinatura máis que non se comproba
+Exportada 1 diapositiva junto a {}	Exportada 1 diapositiva a carón de {}
+Exportada 1 página junto a {}	Exportada 1 páxina a carón de {}
+Marcado en 1 párrafo	Marcado en 1 parágrafo
+1 archivo no se ha podido leer	1 ficheiro non se puido ler
 Palabra repetida:	Palabra repetida:
 Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Gardado, pero agora non se corrixe ao escribir: está desactivado nas opcións de autocorrección
 Desde ahora, «{}» se corrige a «{}» al escribir	Desde agora, «{}» corríxese a «{}» ao escribir

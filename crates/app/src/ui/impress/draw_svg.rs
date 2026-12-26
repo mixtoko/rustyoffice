@@ -58,7 +58,10 @@ impl App {
             Ok(())
         });
         if done.is_some() && skipped > 0 {
-            self.notify(trf!("Insertado; {} elementos del SVG (textos, imágenes…) no se han podido importar", skipped));
+            self.notify(match skipped {
+                1 => "Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar".into(),
+                n => trf!("Insertado; {} elementos del SVG (textos, imágenes…) no se han podido importar", n),
+            });
         }
     }
 }

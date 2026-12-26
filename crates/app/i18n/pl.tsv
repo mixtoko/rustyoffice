@@ -187,7 +187,6 @@ Tamaño real	Rozmiar rzeczywisty
 Tipo de letra	Nazwa czcionki
 Todos los bordes	Wszystkie krawędzie
 Vertical	Pionowo
-{} filas × {} columnas	Wiersze: {} × kolumny: {}
 las páginas empiezan en 1	numeracja stron zaczyna się od 1
 no hay páginas	brak stron
 Aceptar	OK
@@ -4542,7 +4541,6 @@ parada	zatrzymana
 Raya ______	Linia ______
 {} copias	kopie: {}
 {} combinado.pdf	{} korespondencja.pdf
-{} registros, {} elegidos	rekordy: {}, wybrane: {}
 ele	litera l
 grado	stopień
 euro	euro
@@ -5091,7 +5089,6 @@ Añadido a cada línea	Dodane do każdego wiersza
 En francés, espacios de no separación ante : ; ! ? y en « »	W języku francuskim twarde spacje przed : ; ! ? oraz wewnątrz « »
 1 celda rellena. Con Ctrl+Z se quita	Wypełniono 1 komórkę. Ctrl+Z to cofa
 {} celdas rellenas. Con Ctrl+Z se quitan	Wypełnione komórki: {}. Ctrl+Z to cofa
-{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	Wypełnione komórki: {}; puste pozostają: {}, bo brakuje w nich tego, czego wymagają przykłady
 Aquí se ve su valor desde cualquier hoja	Tu widać ich wartość z każdego arkusza
 Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Każdy wiersz to formuła z kolejną obliczoną częścią. Wybierz wiersz, aby zobaczyć którą.
 Celdas vigiladas	Obserwowane komórki
@@ -5490,7 +5487,6 @@ Traer datos de {}	Importuj dane z {}
 Traer datos de HTML o XML	Importuj dane z HTML lub XML
 Traer datos de HTML o XML…	Importuj dane z HTML lub XML…
 Ya se está leyendo otro archivo	Trwa już odczyt innego pliku
-{}: {} filas y {} columnas	{}: wiersze: {}, kolumny: {}
 ¿Sobrescribir las celdas que hay al lado?	Nadpisać sąsiednie komórki?
 ¿Sobrescribir las celdas que ya están escritas?	Nadpisać zapisane już komórki?
 Se tarda demasiado en leer todos los archivos	Odczyt wszystkich plików trwa zbyt długo
@@ -5981,6 +5977,30 @@ Quitar la repetida	Usuń powtórzenie
 Corregir siempre ▸	Zawsze poprawiaj na ▸
 Cambiar todo	Zmień wszystkie
 {} palabras cambiadas	Zmienione słowa: {}
+{}, 1 carácter	{}, znaki: 1
+[1 forma]	[kształty: 1]
+1 forma	Kształty: 1
+1 palabra cambiada	Zmienione słowa: 1
+1 cambio sigue sin rechazar: {}	Zmiany nadal nieodrzucone: 1. {}
+Celdas rellenas: {}. Se quedan vacías porque les falta lo que piden los ejemplos: {}	Wypełnione komórki: {}. Puste, bo brakuje w nich tego, czego wymagają przykłady: {}
+Grabación guardada en 1 diapositiva	Nagranie zapisane na slajdach: 1
+Grabación guardada en 1 diapositiva, pero no en estas: {} ({})	Nagranie zapisane na slajdach: 1, ale nie na tych: {} ({})
+Grabación borrada de 1 diapositiva	Nagranie usunięte ze slajdów: 1
+Tiempos guardados en 1 diapositiva	Slajdy z zapisanymi czasami: 1
+1 celda con datos en esta	komórki z danymi w tym arkuszu: 1
+Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo	Wstawiono; niewidoczne tutaj elementy SVG (teksty, obrazy…): 1, są one zachowane w pliku
+Insertado; 1 elemento del SVG (textos, imágenes…) no se ha podido importar	Wstawiono; elementy SVG (teksty, obrazy…), których nie udało się zaimportować: 1
+1 fila cumple las condiciones	Liczba wierszy spełniających warunki: 1
+1 fila cumple los criterios	Wiersze spełniające kryteria: 1
+PDF de 1 página guardado en {}	Plik PDF (strony: 1) zapisano w {}
+Registros: {}, elegidos: {}	Rekordy: {}, wybrane: {}
+Exportado el vídeo {}, sin la voz de 1 diapositiva: no se ha podido leer	Wyeksportowano film {}, bez głosu z 1 slajdu: nie udało się go odczytać
+Y 1 firma más	Pozostałe podpisy: 1
+Y 1 firma más que no se comprueba	Pozostałe podpisy, które nie są sprawdzane: 1
+Exportada 1 diapositiva junto a {}	Wyeksportowane slajdy: 1, obok {}
+Exportada 1 página junto a {}	Wyeksportowane strony: 1, obok {}
+Marcado en 1 párrafo	Oznaczono akapity: 1
+1 archivo no se ha podido leer	Pliki, których nie udało się odczytać: 1
 Palabra repetida:	Powtórzone słowo:
 Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Zapisano, ale teraz nic nie jest poprawiane podczas pisania: jest to wyłączone w opcjach autokorekty
 Desde ahora, «{}» se corrige a «{}» al escribir	Od teraz „{}” jest podczas pisania poprawiane na „{}”

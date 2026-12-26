@@ -607,6 +607,7 @@ impl App {
             _ => Ok(0),
         });
         match r {
+            Ok(1) => self.notify("1 palabra cambiada"),
             Ok(n) => self.notify(trf!("{} palabras cambiadas", n)),
             Err(e) => self.notify(e),
         }

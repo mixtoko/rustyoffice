@@ -705,7 +705,7 @@ impl Content for Album {
         })
         .ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())?;
         if bad > 0 {
-            app.notify(trf!("{} archivos no se han podido leer", bad));
+            app.notify(if bad == 1 { "1 archivo no se ha podido leer".into() } else { trf!("{} archivos no se han podido leer", bad) });
         }
         Ok(())
     }

@@ -258,6 +258,12 @@ pub enum Event {
 }
 pub type EventSender = Arc<dyn Fn(Event) + Send + Sync>;
 
+/// The size of a table, in words.
+fn rows_and_columns(rows: usize, columns: usize) -> String {
+    let rows = if rows == 1 { crate::lang::tr("1 fila").to_string() } else { trf!("{} filas", rows) };
+    let columns = if columns == 1 { crate::lang::tr("1 columna").to_string() } else { trf!("{} columnas", columns) };
+    format!("{rows} × {columns}")
+}
 /// What the window must do after an input.
 /// Lower case and without accents, to look for names.
 pub(crate) fn fold(s: &str) -> String {
