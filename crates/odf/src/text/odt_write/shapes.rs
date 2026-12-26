@@ -1,5 +1,6 @@
 //! Drawing shapes in an ODT, written by the writer of ODF drawings.
 use super::*;
+use std::sync::Arc;
 use crate::slides::model::{Emu, Fill, Kind, Shape, PT};
 use crate::slides::write_odp::in_text::{self, Definitions, Media};
 
@@ -131,7 +132,11 @@ pub(super) fn plain_picture(f: &Figure, media: &[(String, Vec<u8>)]) -> Option<(
         let _ = write!(more, " fo:margin-top=\"{t}\" fo:margin-right=\"{r}\" fo:margin-bottom=\"{b}\" fo:margin-left=\"{l}\"");
     }
     let (width, height) = f.size();
-    let im = Image { middle: *middle, width, height, anchor: f.anchor.clone(), name: s.name.clone(), rise: 0., description: s.description.clone().unwrap_or_default(), washout: false, look: k.seen.clone(), signature: None, map: s.map.clone(), kept };
+    let mut anchor = f.anchor.clone();
+    if let Some(c) = anchor.as_mut().and_then(|a| a.contour.as_mut()) {
+        *c = Arc::new(c.uncropped(clip.map(|v| v as f32)));
+    }
+    let im = Image { middle: *middle, width, height, anchor, name: s.name.clone(), rise: 0., description: s.description.clone().unwrap_or_default(), washout: false, look: k.seen.clone(), signature: None, map: s.map.clone(), kept };
     Some((im, more, if straight(turn) { 0. } else { turn }))
 }
 
@@ -200,7 +205,12 @@ impl OdtWriter<'_> {
         let to = |v: f32| (v as f64 * PT).round() as Emu;
         let (dx, dy) = (to(x).saturating_sub(shape.bbox.x), to(y).saturating_sub(shape.bbox.y));
         move_by(&mut shape, dx, dy);
-        let (mut around, mut attrs) = super::placement(f.anchor.as_ref());
+        let mut anchor = f.anchor.clone();
+        // LibreOffice always finds the outline of a shape again: one that said its box keeps it.
+        if let Some(a) = anchor.as_mut().filter(|a| a.contour.as_ref().is_some_and(|c| c.is_whole())) {
+            a.contour = None;
+        }
+        let (mut around, mut attrs) = super::placement(anchor.as_ref());
         if f.anchor.is_none() && f.room != [0.; 4] {
             let [t, r, b, l] = f.room.map(pt);
             let _ = write!(around, " fo:margin-top=\"{t}\" fo:margin-right=\"{r}\" fo:margin-bottom=\"{b}\" fo:margin-left=\"{l}\"");

@@ -58,7 +58,7 @@ fn justified_line_with_a_line_break_reaches_the_margin() {
 fn text_goes_round_both_sides_of_a_centred_object() {
     let text = "palabra ".repeat(120);
     let mut a = para(&text);
-    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(0.5)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(0.5)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4], contour: None };
     a.chunks.insert(0, Run { prop: a.end.clone(), content: RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), drawing: Drawing::Stub("x".into()), width: 100., height: 60., anchor: Some(anchor) })) });
     let p = build(&doc(vec![Block::Paragraph(a)]));
     let first: Vec<_> = p[0].texts.iter().filter(|t| &*t.shape.text == "palabra" && (t.y - 20.).abs() < 0.1).collect();
@@ -123,7 +123,7 @@ fn a_heading_does_not_count_the_height_of_floating_objects() {
     let mut h = para("título");
     h.prop.keep_next = true;
     v.push(Block::Paragraph(h));
-    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(1.)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(1.)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4], contour: None };
     let mut a = para("texto");
     a.chunks.insert(0, Run { prop: a.end.clone(), content: RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), drawing: Drawing::Stub("x".into()), width: 100., height: 100., anchor: Some(anchor) })) });
     v.push(Block::Paragraph(a));
@@ -322,7 +322,7 @@ fn text_for_the_screen_keeps_its_gap_on_paper() {
 #[test]
 fn an_object_on_its_own_goes_with_the_text_under_it() {
     let mut v: Vec<Block> = (0..18).map(|i| Block::Paragraph(para(&format!("l{i}")))).collect();
-    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(0.5)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::TopAndBottom, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(0.5)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::TopAndBottom, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4], contour: None };
     let mut a = para("texto");
     a.chunks.insert(0, Run { prop: a.end.clone(), content: RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), drawing: Drawing::Stub("x".into()), width: 100., height: 150., anchor: Some(anchor) })) });
     v.push(Block::Paragraph(a));
@@ -538,7 +538,7 @@ fn a_long_inner_row_takes_time_by_its_length() {
 }
 
 fn floating(w: f32, h: f32, k: f32, fitting: Wrap) -> RunContent {
-    let anchor = Anchor { h: (RelativeTo::Text, Place::Aligned(k)), v: (RelativeTo::Text, Place::Offset(0.)), fitting, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+    let anchor = Anchor { h: (RelativeTo::Text, Place::Aligned(k)), v: (RelativeTo::Text, Place::Offset(0.)), fitting, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4], contour: None };
     RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), drawing: Drawing::Stub("x".into()), width: w, height: h, anchor: Some(anchor) }))
 }
 
@@ -599,7 +599,7 @@ fn the_text_of_a_cell_goes_round_its_objects() {
 
 fn story(w: f32, h: f32, at: (f32, f32), side: WrapSide) -> Option<Arc<Vec<Block>>> {
     let mut p = para("cabecera");
-    let anchor = Anchor { h: (RelativeTo::Page, Place::Offset(at.0)), v: (RelativeTo::Page, Place::Offset(at.1)), fitting: Wrap::Square, side, behind: false, depth: 0, distance: [0.; 4] };
+    let anchor = Anchor { h: (RelativeTo::Page, Place::Offset(at.0)), v: (RelativeTo::Page, Place::Offset(at.1)), fitting: Wrap::Square, side, behind: false, depth: 0, distance: [0.; 4], contour: None };
     push_run(&mut p, RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), drawing: Drawing::Stub("x".into()), width: w, height: h, anchor: Some(anchor) })));
     Some(Arc::new(vec![Block::Paragraph(p)]))
 }
@@ -733,7 +733,7 @@ fn a_heading_needs_one_line_where_loose_lines_are_allowed() {
 fn a_heading_does_not_stay_over_an_object_without_its_text() {
     let page = |tall: f32| {
         let mut a = para("ancla");
-        let anchor = Anchor { h: (RelativeTo::Page, Place::Offset(0.)), v: (RelativeTo::Page, Place::Offset(300.)), fitting: Wrap::TopAndBottom, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+        let anchor = Anchor { h: (RelativeTo::Page, Place::Offset(0.)), v: (RelativeTo::Page, Place::Offset(300.)), fitting: Wrap::TopAndBottom, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4], contour: None };
         push_run(&mut a, RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), drawing: Drawing::Stub("x".into()), width: 400., height: tall, anchor: Some(anchor) })));
         let mut b = vec![Block::Paragraph(a)];
         b.extend((0..17).map(|i| Block::Paragraph(para(&format!("l{i}")))));
@@ -765,7 +765,7 @@ fn the_border_of_a_page_is_over_its_background() {
     let line = Side { thickness: 2., color: 0xE6E6FF, style: BorderStyle::Simple, space: 0. };
     (d.sections[0].borders, d.sections[0].text_borders) = ([Some(line); 4], true);
     let mut head = para("cabecera");
-    let anchor = Anchor { h: (RelativeTo::Page, Place::Offset(0.)), v: (RelativeTo::Page, Place::Offset(0.)), fitting: Wrap::Nothing, side: WrapSide::Both, behind: true, depth: 0, distance: [0.; 4] };
+    let anchor = Anchor { h: (RelativeTo::Page, Place::Offset(0.)), v: (RelativeTo::Page, Place::Offset(0.)), fitting: Wrap::Nothing, side: WrapSide::Both, behind: true, depth: 0, distance: [0.; 4], contour: None };
     let drawing = Drawing::Rect { blocks: vec![], background: Some(0x123456), border: None, margin: [0.; 4], vertical: Vertical::Top, ellipse: false, linked: None };
     push_run(&mut head, RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), drawing, width: 400., height: 400., anchor: Some(anchor) })));
     d.sections[0].headers[0] = Some(Arc::new(vec![Block::Paragraph(head)]));
@@ -808,7 +808,7 @@ fn what_is_higher_in_its_line_makes_it_as_tall_as_it_needs() {
 /// The two parts of a line that goes on past an object are one line, not two.
 #[test]
 fn a_line_cut_by_an_object_is_not_left_alone() {
-    let anchor = |h| Anchor { h, v: (RelativeTo::Page, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+    let anchor = |h| Anchor { h, v: (RelativeTo::Page, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4], contour: None };
     let post = |h, height| Object { around: [0.; 4], map: None, alt: String::new(), drawing: Drawing::Stub("x".into()), width: 100., height, anchor: Some(anchor(h)) };
     let page = |fill: usize, words: usize, loose: bool| {
         let mut b: Vec<Block> = (0..fill).map(|i| Block::Paragraph(para(&format!("l{i}")))).collect();
@@ -840,7 +840,7 @@ fn a_line_cut_by_an_object_is_not_left_alone() {
 /// In a cell too, when what is between two lines is the room of an object.
 #[test]
 fn in_a_cell_the_first_line_goes_with_the_one_under_an_object() {
-    let anchor = Anchor { h: (RelativeTo::Text, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(18.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+    let anchor = Anchor { h: (RelativeTo::Text, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(18.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4], contour: None };
     let mut split = false;
     for before in 5..26 {
         let mut b: Vec<Block> = (0..before).map(|_| Block::Paragraph(para("a"))).collect();

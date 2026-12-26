@@ -480,6 +480,9 @@ pub struct Anchor {
     pub margin: [f32; 4],
     /// The higher, the closer: Word's `relativeHeight`, LibreOffice's `draw:z-index`.
     pub depth: Option<u32>,
+    /// For `Square`: the text goes round this and not round the box. That of a whole box, for a shape
+    /// or a picture that is not one, is still to be found.
+    pub contour: Option<Arc<ooxml::contour::Contour>>,
 }
 /// Word's `wrapText`, LibreOffice's `style:wrap` `parallel`, `left`, `right` and `dynamic`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

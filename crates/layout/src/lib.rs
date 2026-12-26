@@ -2,6 +2,7 @@
 mod cells;
 mod art;
 pub use art::shade;
+mod contour;
 mod depth;
 mod bidi_line;
 mod formula;
@@ -618,6 +619,8 @@ mod tests_letters;
 mod tests_typography;
 #[cfg(test)]
 mod tests_tools;
+#[cfg(test)]
+mod tests_contour;
 #[cfg(test)]
 mod tests_fidelity;
 #[cfg(test)]

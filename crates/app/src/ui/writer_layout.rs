@@ -31,6 +31,7 @@ mod screen_ui;
 mod section_key;
 mod sections_ui;
 mod frame_ui;
+pub(super) mod outline_wrap;
 mod groups_ui;
 mod linked_ui;
 pub(super) mod restyle;

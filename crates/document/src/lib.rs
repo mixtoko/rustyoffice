@@ -730,6 +730,8 @@ pub struct Anchor {
     pub depth: u32,
     /// Top, right, bottom, left.
     pub distance: [f32; 4],
+    /// For `Square`: what the text goes round, if it is not the box.
+    pub contour: Option<Arc<ooxml::contour::Contour>>,
 }
 #[derive(Clone, Debug)]
 pub struct Object {

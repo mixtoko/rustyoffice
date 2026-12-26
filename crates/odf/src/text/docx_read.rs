@@ -1,4 +1,5 @@
 //! DOCX to the neutral model.
+use ooxml::contour::Contour;
 use ooxml::light_sort::LightSort as _;
 use super::dom::{self, E, H};
 use super::marks::add_tabs;
@@ -1566,7 +1567,12 @@ impl L<'_, '_> {
                 "largest" => WrapSide::Largest,
                 _ => WrapSide::Both,
             });
-            Some(Anchor { x, y, rel_h, rel_v, h_align, v_align, fitting, side, margin, depth })
+            let followed = [("wp:wrapTight", false), ("wp:wrapThrough", true)].iter().find_map(|(k, through)| {
+                let p = frame.child(k)?.child("wp:wrapPolygon");
+                let points = p.iter().flat_map(|p| p.elems()).filter(|c| c.is("wp:start") || c.is("wp:lineTo")).map(|c| (c.attr("x"), c.attr("y")));
+                Contour::of_word(points, *through, p.is_some_and(|p| matches!(p.attr("edited"), Some("1" | "true")))).or(Some(Contour { through: *through, ..Contour::whole() }))
+            });
+            Some(Anchor { x, y, rel_h, rel_v, h_align, v_align, fitting, side, margin, depth, contour: followed.map(Arc::new) })
         } else {
             None
         };
@@ -1976,6 +1982,10 @@ fn vml_anchor(shape: &E, style: &str) -> Option<Anchor> {
             side: WrapSide::Both,
             margin: [0.; 4],
             depth: None,
+            contour: shape.child("w10:wrap").and_then(|w| w.attr("type")).filter(|t| matches!(*t, "tight" | "through")).map(|t| {
+                let through = t == "through";
+                Arc::new(shape.attr("wrapcoords").and_then(|c| Contour::of_vml(c, through)).unwrap_or(Contour { through, ..Contour::whole() }))
+            }),
         }
     })
 }

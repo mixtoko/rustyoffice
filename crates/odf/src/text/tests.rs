@@ -403,3 +403,58 @@ fn endless_numbers_in_a_style() {
     let document = ooxml::Package::from_bytes(docx).unwrap().part("word/document.xml").unwrap().to_vec();
     assert_eq!(String::from_utf8_lossy(&document).matches("<wps:wsp>").count(), 2000);
 }
+
+/// A picture of 40 × 20 that is only seen in its left half.
+fn half() -> Vec<u8> {
+    render::image_write::png_of(&image::RgbaImage::from_fn(40, 20, |x, _| image::Rgba([200, 0, 0, if x < 20 { 255 } else { 0 }])).into()).unwrap()
+}
+fn first_object(e: &document::edit::Editor) -> u32 {
+    let s = e.start();
+    (0..9).find_map(|i| e.object_at(document::edit::TextPos { p: s.p, i })).expect("an object")
+}
+#[test]
+fn the_outline_the_text_follows_goes_and_comes_back() {
+    use document::edit::{Editor, NewShape, ShapeKind, Wrapper};
+    let peak = vec![[0.5, 0.], [0.1, 0.9], [0.9, 0.9]];
+    let near = |a: &[[f32; 2]], b: &[[f32; 2]]| a.len() == b.len() && a.iter().flatten().zip(b.iter().flatten()).all(|(a, b)| (a - b).abs() < 2e-3);
+    let shape = NewShape { kind: ShapeKind::Ellipse, fill: Some(0xFF), shape_outline: None, text: String::new(), width: 80., height: 60., x: Some(50.), y: 0. };
+    for (what, clip) in [("picture", [0.; 4]), ("picture", [0.25, 0., 0.25, 0.]), ("shape", [0.; 4])] {
+        let mut e = Editor::blank();
+        let s = (e.start(), e.start());
+        if what == "shape" {
+            e.insert_shape(s, &shape).unwrap();
+        } else {
+            e.insert_image(s, half(), "png", 40, 20).unwrap();
+        }
+        let id = first_object(&e);
+        if clip != [0.; 4] {
+            e.crop_object(s, id, clip).unwrap();
+        }
+        e.wrap(s, id, Wrapper::Narrow).unwrap();
+        e.wrap_round(s, id, Some(peak.clone())).unwrap();
+        assert!(near(&e.contour(id).unwrap().points, &peak), "{what} {clip:?}");
+        let odt = super::from_docx(&e.bytes().unwrap()).unwrap();
+        let x = String::from_utf8(ooxml::Package::from_bytes(odt.bytes.clone()).unwrap().part("content.xml").unwrap()).unwrap();
+        assert!(what == "shape" || x.contains("style:wrap-contour=\"true\"") && x.contains("draw:contour-polygon"), "{x}");
+        let e = Editor::new(super::to_docx(&odt.bytes).unwrap().bytes).unwrap();
+        let c = e.contour(first_object(&e)).unwrap_or_else(|| panic!("{what} {clip:?}: no outline"));
+        assert!(what == "shape" || near(&c.points, &peak), "{what} {clip:?}: {c:?}");
+        assert!(!c.is_whole());
+    }
+}
+/// As LibreOffice writes it, in pixels; and without one, that LibreOffice finds in the picture.
+#[test]
+fn the_outline_of_other_programs() {
+    let read = |own: &str, mode: &str| {
+        let style = format!(r#"<style:style style:name="fr1" style:family="graphic"><style:graphic-properties style:wrap="parallel" style:wrap-contour="true" style:wrap-contour-mode="{mode}" style:horizontal-pos="from-left" style:horizontal-rel="paragraph" style:vertical-pos="from-top" style:vertical-rel="paragraph"/></style:style>"#);
+        let body = format!(r#"<text:p>uno <draw:frame draw:style-name="fr1" text:anchor-type="paragraph" svg:width="4cm" svg:height="2cm"><draw:image xlink:href="Pictures/m.png"/>{own}</draw:frame></text:p>"#);
+        let mut q = ooxml::Package::from_bytes(odt("", &style, &body, "")).unwrap();
+        q.set("Pictures/m.png", half());
+        let e = document::edit::Editor::new(super::to_docx(&q.write().unwrap()).unwrap().bytes).unwrap();
+        e.contour(first_object(&e)).unwrap()
+    };
+    let c = read(r#"<draw:contour-polygon svg:width="1.058cm" svg:height="0.529cm" svg:viewBox="0 0 40 20" draw:points="20,0 0,20 40,20 20,0" draw:recreate-on-edit="false"/>"#, "full");
+    assert_eq!((c.points, c.through, c.edited), (vec![[0.5, 0.], [0., 1.], [1., 1.]], true, true));
+    let c = read("", "outside");
+    assert!(!c.through && c.points.iter().all(|p| p[0] <= 0.501), "{c:?}");
+}

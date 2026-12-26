@@ -178,6 +178,10 @@ fn color_of(x: Option<&Elem>) -> Option<u32> {
     s.child("srgbClr").and_then(|c| u32::from_str_radix(&c.attr("val")?, 16).ok())
 }
 pub(super) const ANCHOR_ORDER: &[&str] = &["simplePos", "positionH", "positionV", "extent", "effectExtent", "wrapNone", "wrapSquare", "wrapTight", "wrapThrough", "wrapTopAndBottom", "docPr", "cNvGraphicFramePr", "graphic"];
+/// Puts how the text goes round an object where it has to be in its `wp:anchor`.
+pub(super) fn insert_wrap(m: &mut Elem, x: Elem) {
+    insert(m, x, ANCHOR_ORDER);
+}
 const FILLS: [&str; 6] = ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"];
 const LINE_ORDER: &[&str] = &["noFill", "solidFill", "gradFill", "pattFill", "prstDash", "custDash", "round", "bevel", "miter", "headEnd", "tailEnd", "extLst"];
 const SPPR_ORDER: &[&str] = &["xfrm", "custGeom", "prstGeom", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "ln", "effectLst", "effectDag", "scene3d", "sp3d", "extLst"];
@@ -451,6 +455,10 @@ impl Editor {
         let n = self.max_docpr() + 1;
         self.with_drawing(sel, id, |e, d| {
             let m = frame(d).ok_or("dibujo no válido")?.clone();
+            // One that already follows an outline keeps it.
+            if how == Wrapper::Narrow && wrapper_of(&m) == how {
+                return Ok(());
+            }
             let mut new = if how == Wrapper::Inline {
                 if m.is("inline") {
                     return Ok(());
@@ -680,6 +688,14 @@ impl Editor {
         let (w, h) = (before.width * kx, before.height * ky);
         self.with_drawing(sel, id, |e, d| {
             let m = frame_mut(d).ok_or("dibujo no válido")?;
+            // What the text goes round stays on the same part of the picture.
+            let followed = ooxml::contour::Contour::of_anchor(&m.to_node()).filter(|c| !c.is_whole());
+            if let (Some(c), Some(w)) = (followed.and_then(|c| c.uncropped(a).cropped(r)), ["wrapTight", "wrapThrough"].into_iter().find(|k| m.child(k).is_some())) {
+                let side = m.child(w).and_then(|w| w.attr("wrapText")).unwrap_or_else(|| "bothSides".into());
+                let x = e.tree.from_text(&c.word(&m.prefix().to_string(), &ooxml::tree::escape(&side)));
+                m.remove(w);
+                insert(m, x, ANCHOR_ORDER);
+            }
             for x in [m.child_mut("extent")].into_iter().flatten() {
                 x.set_attr("cx", &emu(w));
                 x.set_attr("cy", &emu(h));

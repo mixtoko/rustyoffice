@@ -32,6 +32,7 @@ pub mod pattern;
 pub mod presets;
 pub mod filters;
 pub mod recolor;
+pub mod silhouette;
 pub mod sprite;
 
 pub use letter_look::LetterLook;

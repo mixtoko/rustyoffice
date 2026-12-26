@@ -1,5 +1,7 @@
 //! Drawing shapes in a DOCX: `wps:wsp`, and `wpg:wgp` for the groups.
 use super::*;
+use ooxml::contour::Contour;
+use std::sync::Arc;
 use crate::slides::model::Kind;
 use crate::slides::write_pptx::in_text;
 
@@ -70,7 +72,13 @@ impl DocxWriter<'_> {
         self.own_number = s.id.and_then(|i| self.glued_number(i));
         self.map = s.map.clone();
         self.kept = f.kept.word();
-        let d = self.drawing(s.bbox.w.max(0), s.bbox.h.max(0), f.anchor.as_ref(), &name, s.description.as_deref().unwrap_or(""), &g);
+        let mut anchor = f.anchor.clone();
+        if let Some(c) = anchor.as_mut().and_then(|a| a.contour.as_mut()).filter(|c| c.is_whole()) {
+            if let Some(found) = outline(&g, f.size()).and_then(|p| Contour::new(p, c.through, false)) {
+                *c = Arc::new(found);
+            }
+        }
+        let d = self.drawing(s.bbox.w.max(0), s.bbox.h.max(0), anchor.as_ref(), &name, s.description.as_deref().unwrap_or(""), &g);
         let asked = f.room.map(emu);
         let d = if f.anchor.is_none() && asked != [0; 4] {
             let [t, r, b, l] = asked;
@@ -80,4 +88,13 @@ impl DocxWriter<'_> {
         };
         format!("<mc:AlternateContent><mc:Choice Requires=\"{}\">{d}</mc:Choice></mc:AlternateContent>", if group { "wpg" } else { "wps" })
     }
+}
+
+/// What the text goes round of the shape that some DrawingML has first, if it is not a box.
+pub(in crate::text) fn outline(g: &str, size: (f32, f32)) -> Option<Vec<[f32; 2]>> {
+    let (from, name) = ["prstGeom", "custGeom"].iter().filter_map(|n| Some((g.find(&format!("<a:{n}"))?, n))).min()?;
+    let end = format!("</a:{name}>");
+    let to = from + g[from..].find(&end)? + end.len();
+    let x = format!("<x xmlns:a=\"a\" xmlns:r=\"r\">{}</x>", &g[from..to]);
+    render::silhouette::of_geometry(ooxml::xml::Node::read(x.as_bytes()).ok()?.children.first()?, size.0, size.1)
 }

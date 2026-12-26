@@ -142,7 +142,7 @@ impl<'a> Engine<'a> {
         a.times += 1;
         a.fixed.retain(|f| f.0 != block);
         a.fixed.push((block, at));
-        page.exclusions.extend(a.fixed.iter().filter_map(|f| Some(f.1?.1)));
+        page.exclusions.extend(a.fixed.iter().filter_map(|f| Some(f.1.as_ref()?.1.clone())));
         let (num, sec) = (page.num, page.sec);
         self.page_list.truncate(a.page);
         // Those taken of what is laid out again.
@@ -201,9 +201,9 @@ impl<'a> Engine<'a> {
         }
         t.x = 0.;
         let (wide, high) = (t.borders.last().copied().unwrap_or(0.), t.rows.iter().map(|r| r.height).sum::<f32>());
-        let known = if again.page == self.page_list.len() { again.fixed.iter().rev().find(|x| x.0 == i).map(|x| x.1) } else { None };
+        let known = if again.page == self.page_list.len() { again.fixed.iter().rev().find(|x| x.0 == i).map(|x| x.1.as_ref().map(|k| k.0)) } else { None };
         let (x, mut y) = match known {
-            Some(Some((at, _))) => at,
+            Some(Some(at)) => at,
             _ => self.place_of(f, (wide, high), self.y + before),
         };
         let (s, floor) = (self.s(), self.background());
@@ -310,7 +310,7 @@ impl<'a> Engine<'a> {
 /// What the text leaves free for a table at `[x, y, w, h]`.
 fn kept_free(f: &TableFloat, [x, y, w, h]: [f32; 4]) -> Excluded {
     let d = f.distance;
-    Excluded { bbox: [x - d[3], y - d[0], w + d[1] + d[3], h + d[0] + d[2]], whole: false, side: WrapSide::Both }
+    Excluded { bbox: [x - d[3], y - d[0], w + d[1] + d[3], h + d[0] + d[2]], whole: false, side: WrapSide::Both, contour: None }
 }
 /// The first height from that of `bbox` on where it is not over any other.
 fn below(others: &[Excluded], [x, mut y, w, h]: [f32; 4]) -> f32 {

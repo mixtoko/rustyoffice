@@ -2,6 +2,7 @@ use crate::ruby::{Ruby, RubyAlign, LONGEST};
 use crate::styles::{align, side, shadow, twips, Styles};
 use crate::numbering::{number, symbol, Numbering};
 use crate::*;
+use ooxml::contour::Contour;
 use ooxml::xml::Node;
 use ooxml::{Package, Relationships};
 use std::collections::{BTreeSet, HashMap};
@@ -65,6 +66,10 @@ impl<'a> VmlStyle<'a> {
         Some((x * k).clamp(-4000., 4000.))
     }
 }
+/// One that is only the box is not looked at in each line.
+fn followed(c: Option<Contour>) -> Option<Arc<Contour>> {
+    c.filter(|c| !c.is_whole()).map(Arc::new)
+}
 /// Where a VML shape goes, if it is not in the line of the text.
 fn vml_anchor(s: &Node, style: &VmlStyle) -> Option<Anchor> {
     style.has("position", "absolute").then(|| {
@@ -94,6 +99,7 @@ fn vml_anchor(s: &Node, style: &VmlStyle) -> Option<Anchor> {
             behind: style.0.get("z-index").is_some_and(|z| z.starts_with('-')),
             depth: style.0.get("z-index").and_then(|z| z.trim().parse::<i32>().ok()).map_or(0, |z| z as u32 & 0x7FFF_FFFF),
             distance: [0., 9., 0., 9.],
+            contour: s.child("wrap").and_then(|w| w.attr("type")).filter(|t| matches!(*t, "tight" | "through")).and_then(|t| followed(Contour::of_vml(s.attr("wrapcoords")?, t == "through"))),
         }
     })
 }
@@ -1118,6 +1124,7 @@ impl DocReader<'_> {
                 behind: matches!(a.attr("behindDoc"), Some("1" | "true")),
                 depth: a.num("relativeHeight").unwrap_or(0),
                 distance: [d("distT"), d("distR"), d("distB"), d("distL")],
+                contour: followed(Contour::of_anchor(a)),
             }
         });
         // For a picture it only counts with an effect, as LibreOffice does; and between 45 and 135

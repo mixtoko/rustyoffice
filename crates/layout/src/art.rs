@@ -17,16 +17,7 @@ pub(crate) fn placed(turn: f32, flip: (bool, bool), w: f32, h: f32) -> impl Fn(P
 
 /// The shape in a box of `w` × `h`, turned those degrees: what goes under its contents and what goes over them.
 pub(crate) fn draw(a: &Art, turn: f32, w: f32, h: f32, made: &mut Kept) -> (Vec<Command>, Vec<Command>) {
-    let paths = if &*a.geometry.name == "custGeom" {
-        geometry::custom(&a.geometry, w, h)
-    } else {
-        let adjust = |k: &str| {
-            let v = a.geometry.child("avLst")?.children.iter().find(|g| g.attr("name") == Some(k))?;
-            v.attr("fmla")?.strip_prefix("val ")?.trim().parse::<f32>().ok().filter(|v| v.is_finite())
-        };
-        let name = a.geometry.attr("prst").unwrap_or("rect");
-        geometry::preset(name, &adjust, w, h).or_else(|| geometry::preset("rect", &|_| None, w, h)).unwrap_or_default()
-    };
+    let paths = geometry::of_node(&a.geometry, w, h).or_else(|| geometry::preset("rect", &|_| None, w, h)).unwrap_or_default();
     // What shines is made first, before it turns.
     let place = placed(if a.effects.is_some() { 0. } else { turn }, a.flip, w, h);
     let mut shadow = vec![];

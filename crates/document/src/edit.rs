@@ -9,6 +9,8 @@ mod merge;
 mod mailings;
 
 mod changes;
+mod contour;
+pub use contour::Figured;
 mod change_list;
 mod letter_case;
 pub use letter_case::LetterCase;

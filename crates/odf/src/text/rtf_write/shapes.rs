@@ -104,7 +104,7 @@ impl RtfWriter<'_> {
         self.shapes += 1;
         // A tall one leaves nothing at its sides, as in a line of its own.
         let fitting = if h > 40. { Wrap::TopAndBottom } else { Wrap::Square };
-        let inline = Anchor { x: 0., y: 0., rel_h: RelH::Character, rel_v: RelV::Line, h_align: None, v_align: None, fitting, side: WrapSide::Both, margin: [0.; 4], depth: None };
+        let inline = Anchor { x: 0., y: 0., rel_h: RelH::Character, rel_v: RelV::Line, h_align: None, v_align: None, fitting, side: WrapSide::Both, margin: [0.; 4], depth: None, contour: None };
         let a = a.unwrap_or(&inline);
         // One on its side says the place it takes, around the same centre.
         let (x, y) = if turned { (a.x + (w - h) / 2., a.y + (h - w) / 2.) } else { (a.x, a.y) };

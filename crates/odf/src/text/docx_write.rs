@@ -1476,6 +1476,15 @@ impl DocxWriter<'_> {
         };
         let fitting = match a.fitting {
             Wrap::Behind | Wrap::InFront => "<wp:wrapNone/>",
+            Wrap::Square if a.contour.is_some() => {
+                let side = match a.side {
+                    WrapSide::Both => "bothSides",
+                    WrapSide::Left => "left",
+                    WrapSide::Right => "right",
+                    WrapSide::Largest => "largest",
+                };
+                &a.contour.as_ref().map(|c| c.word("wp", side)).unwrap_or_default()
+            }
             Wrap::Square => match a.side {
                 WrapSide::Both => "<wp:wrapSquare wrapText=\"bothSides\"/>",
                 WrapSide::Left => "<wp:wrapSquare wrapText=\"left\"/>",

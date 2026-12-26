@@ -160,7 +160,7 @@ impl Float {
             fitting: Wrap::Square,
             side: WrapSide::Both,
             margin: ["topFromText", "bottomFromText", "leftFromText", "rightFromText"].map(|n| twips(n).max(0.)),
-            depth: None,
+            depth: None, contour: None,
         }
     }
 }
