@@ -60,6 +60,11 @@ impl Editor {
                 let last = s.touch_drawn(l, i, false, |t, h| {
                     let bad = "este objeto no se puede cambiar";
                     let old: Vec<Object> = v.iter().filter_map(|k| h.objects.get(*k).cloned()).collect();
+                    // A damaged file can have two in one anchor, that would go with it.
+                    let places: std::collections::HashSet<usize> = old.iter().map(|o| o.n).collect();
+                    if places.len() != old.len() {
+                        return Err(bad.into());
+                    }
                     let all = around(old.iter().map(|o| bbox(h, &o.anchor))).ok_or(bad)?;
                     let front = old.last().ok_or(bad)?.clone();
                     let mut inside = vec![];
@@ -85,7 +90,7 @@ impl Editor {
                     *anchor(t, front.n).ok_or(bad)? = e;
                     let gone: Vec<usize> = old[..old.len() - 1].iter().map(|o| o.n).collect();
                     take_out(t, h, &gone);
-                    let n = front.n - gone.len();
+                    let n = front.n - gone.iter().filter(|x| **x < front.n).count();
                     h.objects.iter().position(|o| o.n == n).ok_or_else(|| bad.to_string())
                 })?;
                 s.read_again(l, i, last, 1)?;
