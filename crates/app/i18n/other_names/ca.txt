@@ -5,7 +5,7 @@
 Letters(Brush)	copia el format; pinzell; clona la formatació
 PasteValues	enganxa els valors; transposa; opcions d'enganxament
 Print	previsualització de la impressió; impressora; imprimeix la selecció; imprimeix a doble cara
-ExportPdf	desa com a pdf; crea un pdf; converteix a pdf
+ExportPdf	desa com a pdf; crea un pdf; converteix a pdf; desa en pdf
 Password(SaveAs)	xifra amb contrasenya; protegeix amb contrasenya
 Common(Preferences)	opcions; configuració; idioma de la interfície; nom d'usuari; desament automàtic; tipus de lletra per defecte; unitats de mesura
 MyBars(Open(Quick))	personalitza la cinta; barra d'accés ràpid; barres d'eines
@@ -23,9 +23,9 @@ RecentMenu(false)	fitxers recents; obre recents
 Common(Templates)	nou des de plantilla; gestor de plantilles
 Keys(Change)	personalitza el teclat; personalitza les dreceres
 Keys(Help)	dreceres de teclat; tecles de drecera
-Spell(Check)	ortografia i gramàtica; corrector ortogràfic; revisió
+Spell(Check)	ortografia i gramàtica; corrector ortogràfic; revisió; corregeix; faltes
 Spell(AutocorrectOptions)	correcció automàtica; cometes tipogràfiques; format automàtic
-Spell(LangMenu)	llengua de correcció; defineix la llengua
+Spell(LangMenu)	llengua de correcció; defineix la llengua; canvia la llengua
 Spell(Dictionaries)	instal·la un diccionari
 Find	cerca text; subfinestra de navegació
 Keys(Replace)	cerca i reemplaça
@@ -41,6 +41,8 @@ Signing(ExportSigned)	signatura digital; signa el document; certificat
 ~Quitar formato	esborra el format; neteja el format directe; esborra tot el format
 ~Tamaño de la letra	mida de la lletra; mida del tipus de lletra
 ~Color de la letra	color de la lletra; color del tipus de lletra
+Size(-1)	redueix la lletra
+Size(1)	augmenta la lletra
 =calc
 Dialog(Calc(More(Quick(Merge { rows: true }))))	combina horitzontalment; uneix per files
 Habit(PasteOnly(0))	enganxa valors; enganxa sense fórmules
@@ -129,10 +131,10 @@ WriterLayout(Protect)	restringir l'edició; només lectura
 MailMerge(Open)	combinació de correspondència; cartes; carta model
 WriterLayout(PageFormat)	configuració de pàgina; estil de pàgina
 WriterLayout(PageNumbers)	començar la numeració en una altra pàgina; números romans
-Ribbon(Part(Turned))	horitzontal; apaïsat; vertical
+Ribbon(Part(Turned))	horitzontal; apaïsat; vertical; full apaïsat; pàgina apaïsada
 WriterLayout(TurnPage)	una pàgina horitzontal
 Writer(DifferentFirst)	primera pàgina diferent
-Ribbon(Part(PageNumber(true)))	numerar pàgines; numeració de pàgines
+Ribbon(Part(PageNumber(true)))	numerar pàgines; numeració de pàgines; posa número a les pàgines
 Writer(SectionBreak)	secció nova; salt manual
 WriterLayout(AutoText)	text automàtic; elements ràpids
 WriterLayout(Thesaurus)	sinònims; tesaurus
@@ -154,10 +156,19 @@ Dialog(Open(Envelope))	sobres
 WriterLayout(UpdateAll)	actualitza el camp; actualitza els camps; actualitza l'índex
 Ribbon(Part(Paper))	mida de la pàgina; mida del paper
 PageMenu	disposició de pàgina; configuració de pàgina
-WriterLayout(Divide)	divideix les cel·les
+WriterLayout(Divide)	divideix les cel·les; parteix la cel·la
 Herr(SpecialChars)	guionet opcional; espai sense salt
 WriterLayout(Tool(WordCount))	recompte de paraules; compta paraules
 Lists(Menu)	llista de diversos nivells
+RemoveTable	treu la taula
+WriterLayout(Merge)	fusiona les cel·les; uneix les cel·les
+TableCells(false, false)	fila nova; afegeix una fila
+WriterLayout(TableBorders)	sense vores; treu les vores
+Equation	arrel quadrada
+WriterLayout(Crop)	retalla la foto
+WriterLayout(Tool(FitColumns))	ajust automàtic
+WriterLayout(TableFormula)	suma; sumar
+WriterLayout(ShadeMenu)	color de la cel·la
 =impress
 Ribbon(Part(Slides(Show(0))))	visualització del moderador; dues pantalles
 Print	documents; prospectes; imprimir les notes; diapositives per pàgina

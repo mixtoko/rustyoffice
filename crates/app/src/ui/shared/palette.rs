@@ -214,6 +214,8 @@ impl App {
         }
         self.menu = None;
         self.make(a);
+        // That of the colour of a cell is a panel, which took what was typed next.
+        self.picker.open = None;
         self.areas.truncate(n);
         let Some(bar::Menu { what: bar::List::Options(ops), .. }) = self.menu.take() else { return };
         for o in ops {
@@ -365,6 +367,20 @@ mod tests {
         write(&mut b, "guardar como");
         assert!(matches!(b.action(Action::Dialog(Act::Choose(2, 0))), Some(WindowCommand::SaveAs { .. })));
         assert!(b.app.dialog.is_none());
+    }
+    /// In a table there are orders that open a panel of colours: looking for them does not leave it open.
+    #[test]
+    fn what_is_typed_in_a_table_goes_to_the_box() {
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        b.app.paste_from(&mut crate::clip::Memory(Some(crate::clip::Offer::new("a\tb".into(), Some(std::sync::Arc::new(crate::clip::Ready(crate::clip::HTML, std::sync::Arc::new(b"<table><tr><td>a</td><td>b</td></tr></table>".to_vec()))))))));
+        b.key(Key::Up, false);
+        b.paint();
+        b.app.key(Key::Esc, SHIFT, None);
+        assert!(b.app.picker.open.is_none());
+        b.paint();
+        write(&mut b, "quitar tabla");
+        assert_eq!(b.app.shared.palette.as_ref().unwrap().chosen(), Some(Action::RemoveTable));
     }
     /// An order goes before the menu that it is in.
     #[test]
