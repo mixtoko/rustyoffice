@@ -584,3 +584,35 @@ fn the_box_of_an_empty_placeholder_is_kept() {
         }
     }
 }
+
+/// The master of an ODP has one style for texts, the first of the layout: that of the headings of a comparison
+/// is not that of the lists under them.
+#[test]
+fn the_lists_of_a_comparison_are_not_as_their_headings() {
+    let mut e = presentation::edit::Editor::blank();
+    let k = e.layouts().iter().position(|n| n.contains("Comparación")).unwrap();
+    e.new_slide(Some(0), k).unwrap();
+    let b = relayout(&e.bytes().unwrap(), &|f, x| {
+        if f != "ppt/slides/slide2.xml" {
+            return x;
+        }
+        let mut parts = x.split("<p:txBody>");
+        let mut o = parts.next().unwrap().to_string();
+        for (i, p) in parts.enumerate() {
+            let rest = &p[p.find("</p:txBody>").unwrap()..];
+            o += &format!("<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>Text{i}</a:t></a:r></a:p>{rest}");
+        }
+        o
+    });
+    let odp = super::from_pptx(&b).unwrap().bytes;
+    let c = part(&odp, "content.xml");
+    let style = |t: &str| {
+        let before = &c[..c.find(t).unwrap()];
+        let p = &before[before.rfind("<text:p").unwrap()..];
+        let list = before.rfind("<text:list ").is_some_and(|l| l > before.rfind("<draw:text-box").unwrap());
+        let names: Vec<&str> = p.split("text:style-name=\"").skip(1).map(|x| x.split('"').next().unwrap()).collect();
+        let light = names.iter().any(|n| c.split(&format!("style:name=\"{n}\"")).nth(1).unwrap().split("</style:style>").next().unwrap().contains("fo:font-weight=\"normal\""));
+        (list, light)
+    };
+    assert_eq!([style("Text1<"), style("Text2<"), style("Text3<"), style("Text4<")], [(false, false), (true, true), (false, false), (true, true)], "{c}");
+}

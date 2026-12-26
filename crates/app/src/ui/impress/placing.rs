@@ -34,9 +34,10 @@ pub(super) fn asks_for(kind: &str) -> Option<Action> {
 fn is_empty(f: &ShapeView) -> bool {
     f.placeholder.is_some() && !f.track.is_empty()
 }
-/// Those of the date, the footer and the slide number are not filled in by hand.
+/// Those of the date, the footer and the slide number are not filled in by hand, and the empty one of
+/// a picture or a chart waits for it.
 fn is_text(f: &ShapeView) -> bool {
-    f.text.is_some() && f.placeholder.as_deref().is_some_and(|k| !matches!(k, "dt" | "ftr" | "sldNum" | "hdr"))
+    f.text.is_some() && f.placeholder.as_deref().is_some_and(|k| !matches!(k, "dt" | "ftr" | "sldNum" | "hdr") && !(is_empty(f) && asks_for(k).is_some()))
 }
 
 /// One that takes an object.
@@ -74,7 +75,11 @@ impl SlidesView {
         if let Some((x, y)) = at {
             return v.iter().rev().filter(|f| takes(f)).find(|f| inside(f.bbox, x, y)).map(|f| (f.id, f.bbox));
         }
-        v.iter().filter(|f| takes(f)).find(|f| self.sel.contains(&f.id)).or_else(|| v.iter().find(|f| takes(f))).map(|f| (f.id, f.bbox))
+        v.iter().filter(|f| takes(f)).find(|f| self.sel.contains(&f.id)).or_else(|| {
+            // One made for objects before the text next to it.
+            let mut all = v.iter().filter(|f| takes(f));
+            all.clone().find(|f| f.placeholder.as_deref() != Some("body")).or_else(|| all.next())
+        }).map(|f| (f.id, f.bbox))
     }
     /// Inserts what `put` makes, in an empty placeholder if there is one, as one step to undo, and selects it.
     pub(in crate::ui) fn insert_object(&mut self, f: &mut Fonts, fit: Fit, put: impl FnOnce(&mut Editor, usize, &mut Fonts) -> Result<u32, String>) -> Result<u32, String> {
@@ -236,6 +241,23 @@ mod tests {
         let c = (s.ox + (f.bbox[0] + f.bbox[2] / 2.) * s.k, s.oy + (f.bbox[1] + f.bbox[3] / 2.) * s.k);
         assert!(matches!(b.app.press(c.0, c.1, Mods::default(), 1), Some(WindowCommand::Image(_))));
         assert!(v(&mut b).text.is_none() && v(&mut b).sel == [f.id], "it is not written in");
+    }
+    /// Ctrl+Enter writes in the text beside a picture, and the picture goes to its own place.
+    #[test]
+    fn the_place_of_a_picture_is_not_written_in() {
+        let mut b = deck();
+        let k = v(&mut b).editor.as_ref().unwrap().layouts().iter().position(|n| n.contains("Imagen con texto")).unwrap();
+        b.app.impress_op(Op::New(k as u8));
+        b.paint();
+        let pic = v(&mut b).shapes().iter().find(|f| f.placeholder.as_deref() == Some("pic")).unwrap().id;
+        assert_eq!(v(&mut b).object_place(None).map(|p| p.0), Some(pic));
+        key(&mut b, Key::Enter, true, false);
+        key(&mut b, Key::Enter, true, false);
+        let w = v(&mut b).text.as_ref().unwrap().shape;
+        assert_eq!(v(&mut b).shape(w).unwrap().placeholder.as_deref(), Some("body"));
+        let slides = v(&mut b).editor.as_ref().unwrap().num();
+        key(&mut b, Key::Enter, true, false);
+        assert_eq!(v(&mut b).editor.as_ref().unwrap().num(), slides + 1);
     }
     #[test]
     fn objects_take_the_empty_placeholder() {
