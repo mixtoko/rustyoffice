@@ -1130,10 +1130,12 @@ impl Pictures {
 const MAX_PICTURES: usize = 1 << 30;
 fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pictures, theme: &ooxml::theme::Theme) -> Content {
     // Without its PNG, the SVG it was made from.
+    let r = x.find("blip").and_then(|b| b.rel("embed").or(ooxml::parts::svg_blip(b)).or(b.rel("link"))).and_then(|i| rels.get(i));
+    let outside = r.filter(|r| r.external).and_then(|r| p.linked(&r.target));
     let camera = crate::cameras::of(x);
-    match x.find("blip").and_then(|b| b.rel("embed").or(ooxml::parts::svg_blip(b))).and_then(|i| rels.get(i)) {
-        Some(r) if !r.external => {
-            let Some(data) = cache.files.get(p, &r.target).or_else(|| camera.is_some().then(Default::default)) else { return Content::Other("Imagen dañada".into()) };
+    match r {
+        Some(r) if !r.external || outside.is_some() => {
+            let Some(data) = outside.or_else(|| cache.files.get(p, &r.target)).or_else(|| camera.is_some().then(Default::default)) else { return Content::Other("Imagen dañada".into()) };
             let fill = x.child("blipFill");
             let frame = x.path(&["spPr", "xfrm"]);
             let over = |k: &str| frame.is_some_and(|f| matches!(f.attr(k), Some("1" | "true")));

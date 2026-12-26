@@ -2484,6 +2484,7 @@ La altura va de -200 a 200 puntos	A altura vai de -200 a 200 puntos
 Mayúsculas	Maiúsculas
 Oculto	Agochado
 Ondulado	Ondulado
+Solo las palabras	Só as palabras
 Simple	Simple
 Antes	Antes
 Capítulo	Capítulo
@@ -5746,6 +5747,18 @@ Los datos se quedan en la hoja y ya no se actualizan	Os datos quedan na folla e 
 Está en otro equipo de la red: no se puede leer desde el libro	Está noutro equipo da rede: non se pode ler desde o libro
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	as rutas dos ficheiros que liga ou dos que trae datos quedan: poden dicir nomes de cartafoles deste equipo
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Non se puido facer: a folla segue como estaba, pero o anterior xa non se pode desfacer
+Convertir en texto lo incrustado de otros programas	Converter en texto o incrustado doutros programas
+no hay contenido incrustado que se entienda	non hai contido incrustado que se entenda
+Cargar las imágenes enlazadas…	Cargar as imaxes ligadas…
+Cargar las imágenes enlazadas	Cargar as imaxes ligadas
+Este documento enseña imágenes que no lleva dentro, sino en estos archivos de tu equipo:	Este documento mostra imaxes que non leva dentro, senón nestes ficheiros do teu equipo:
+Cárgalas solo si te fías de quien te ha dado el documento.	Cárgaas só se te fías de quen che deu o documento.
+Se ven hasta que lo cierres: no se guardan en él, y la próxima vez se vuelve a preguntar.	Vense ata que o peches: non se gardan nel, e a próxima vez vólvese preguntar.
+Este documento no tiene imágenes enlazadas	Este documento non ten imaxes ligadas
+Ninguno de esos archivos es una imagen que se pueda enseñar	Ningún deses ficheiros é unha imaxe que se poida mostrar
+1 imagen cargada	1 imaxe cargada
+{} imágenes cargadas	{} imaxes cargadas
+No se han podido cargar: {}	Non se puideron cargar: {}
 Elementos del gráfico	Elementos da gráfica
 Fondo del gráfico	Fondo da gráfica
 Formato de «{}»…	Formato de «{}»…
@@ -5857,13 +5870,14 @@ Desaparece en	Desaparece en
 En segundos, o en minutos y segundos: 1:30	En segundos, ou en minutos e segundos: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice non le o recorte nin os fundidos: alí reprodúcese enteiro.
 Se ha insertado «{}» en la diapositiva {}	Inseriuse «{}» na diapositiva {}
+No se cargan, por seguridad o porque no están: {}	Non se cargan, por seguridade ou porque non están: {}
+Desde la esquina inferior izquierda	Desde a esquina inferior esquerda
+Las imágenes que son el contenido de una celda no pasan a otro libro	As imaxes que son o contido dunha cela non pasan a outro libro
 Efectos…	Efectos…
 Esta forma no admite efectos	Esta forma non admite efectos
 Esa parte del gráfico no se puede quitar	Esa parte do gráfico non se pode quitar
 Las series de un gráfico dinámico se quitan en su tabla	As series dun gráfico dinámico quítanse na súa táboa
 Este tipo de gráfico necesita todas sus series	Este tipo de gráfico necesita todas as súas series
-Desde la esquina inferior izquierda	Desde a esquina inferior esquerda
-Las imágenes que son el contenido de una celda no pasan a otro libro	As imaxes que son o contido dunha cela non pasan a outro libro
 Aún no se ha cambiado nada en este documento	Aínda non se cambiou nada neste documento
 Escribir encima de lo que hay	Escribir enriba do que hai
 Ir al último cambio	Ir ao último cambio

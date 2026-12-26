@@ -168,3 +168,36 @@ fn comparing_keeps_the_comments() {
     let c: Vec<_> = v.editor().unwrap().doc.comments.iter().map(|c| (c.text.clone(), c.parent, c.resolved)).collect();
     assert_eq!(c, e.doc.comments.iter().map(|c| (c.text.clone(), c.parent, c.resolved)).collect::<Vec<_>>());
 }
+
+/// A document whose text is all of another program: it is seen, saved in other formats, and made its own.
+#[test]
+fn what_is_inside_becomes_text() {
+    let _ = document::alt_chunk::RTF.set(|b| binary::rtf::to_docx(b).ok().map(|c| c.bytes));
+    let dir = testdir::TempDir::new("alt-chunks");
+    let mut q = ooxml::Package::from_bytes(docx(&["Uno"]).bytes().unwrap()).unwrap();
+    let mut change = |part: &str, f: &dyn Fn(String) -> String| {
+        let x = String::from_utf8(q.part(part).unwrap()).unwrap();
+        q.set(part, f(x).into_bytes());
+    };
+    change("word/document.xml", &|x| x.replace("</w:p>", "</w:p><w:altChunk xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"a\"/>"));
+    change("word/_rels/document.xml.rels", &|x| x.replace("</Relationships>", "<Relationship Id=\"a\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/aFChunk\" Target=\"a.rtf\"/></Relationships>"));
+    change("[Content_Types].xml", &|x| x.replace("</Types>", "<Default Extension=\"rtf\" ContentType=\"application/rtf\"/></Types>"));
+    q.set("word/a.rtf", b"{\\rtf1 {\\b Dos}\\par Tres}".to_vec());
+    let own = dir.join("own.docx");
+    std::fs::write(&own, q.write().unwrap()).unwrap();
+    // In a format that has no such thing, it is text.
+    let odt = crate::formats::for_saving(&dir.join("own.odt"), &own, std::fs::read(&own).unwrap()).unwrap().0;
+    let content = String::from_utf8(ooxml::Package::from_bytes(odt).unwrap().part("content.xml").unwrap()).unwrap();
+    assert!(content.contains("Dos") && content.contains("Tres"), "{content}");
+    let mut b = Bench::new();
+    b.app.open(own);
+    b.wait();
+    b.paint();
+    b.app.make(Action::WriterLayout(writer_layout::Am::Dissolve));
+    let v: Vec<String> = text(&b).into_iter().filter(|s| !s.is_empty()).collect();
+    assert_eq!(v, ["Uno", "Dos", "Tres"]);
+    let Some(View::Word(v)) = b.app.view() else { panic!() };
+    assert!(!v.document().unwrap().alt_chunks);
+    b.app.make(Action::Undo);
+    assert!(b.app.vw_layout().unwrap().document().unwrap().alt_chunks);
+}

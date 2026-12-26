@@ -21,7 +21,9 @@ fn read(path: &Path) -> Result<Vec<u8>, String> {
     if m.len() > MAX_FILE {
         return Err("la imagen es demasiado grande".into());
     }
-    std::fs::read(path).map_err(|e| e.to_string())
+    let mut v = vec![];
+    std::fs::File::open(path).and_then(|f| std::io::Read::read_to_end(&mut std::io::Read::take(f, MAX_FILE), &mut v)).map_err(|e| e.to_string())?;
+    Ok(v)
 }
 fn image(b: Vec<u8>) -> Result<(Vec<u8>, u32, u32, &'static str), String> {
     // A damaged file must not bring the application down.

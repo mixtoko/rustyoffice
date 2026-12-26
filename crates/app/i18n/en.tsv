@@ -2538,6 +2538,7 @@ La altura va de -200 a 200 puntos	The height goes from -200 to 200 points
 Mayúsculas	Capitals
 Oculto	Hidden
 Ondulado	Wave
+Solo las palabras	Words only
 Simple	Single
 Antes	Before
 Capítulo	Chapter
@@ -5812,6 +5813,18 @@ Los datos se quedan en la hoja y ya no se actualizan	The data stays in the sheet
 Está en otro equipo de la red: no se puede leer desde el libro	It is on another computer of the network: the workbook cannot read it
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	the paths of the files it links to or brings data from stay: they may say names of folders of this computer
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	It could not be done: the sheet is as it was, but what was done before can no longer be undone
+Convertir en texto lo incrustado de otros programas	Convert Content Embedded from Other Programs to Text
+no hay contenido incrustado que se entienda	there is no embedded content that can be read
+Cargar las imágenes enlazadas…	Load Linked Pictures…
+Cargar las imágenes enlazadas	Load Linked Pictures
+Este documento enseña imágenes que no lleva dentro, sino en estos archivos de tu equipo:	This document shows pictures that are not inside it, but in these files on your computer:
+Cárgalas solo si te fías de quien te ha dado el documento.	Load them only if you trust whoever gave you the document.
+Se ven hasta que lo cierres: no se guardan en él, y la próxima vez se vuelve a preguntar.	They are shown until you close it: they are not saved in it, and next time you are asked again.
+Este documento no tiene imágenes enlazadas	This document has no linked pictures
+Ninguno de esos archivos es una imagen que se pueda enseñar	None of those files is a picture that can be shown
+1 imagen cargada	1 picture loaded
+{} imágenes cargadas	{} pictures loaded
+No se han podido cargar: {}	Could not be loaded: {}
 Elementos del gráfico	Chart Elements
 Fondo del gráfico	Chart Area
 Formato de «{}»…	Format “{}”…
@@ -5923,13 +5936,14 @@ Desaparece en	Fade out
 En segundos, o en minutos y segundos: 1:30	In seconds, or in minutes and seconds: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice does not read the trimming or the fades: it plays all of it.
 Se ha insertado «{}» en la diapositiva {}	“{}” has been inserted on slide {}
+No se cargan, por seguridad o porque no están: {}	Not loaded, for security or because they are missing: {}
+Desde la esquina inferior izquierda	From bottom left corner
+Las imágenes que son el contenido de una celda no pasan a otro libro	Pictures that are the content of a cell do not go to another workbook
 Efectos…	Effects…
 Esta forma no admite efectos	This shape cannot have effects
 Esa parte del gráfico no se puede quitar	That part of the chart cannot be removed
 Las series de un gráfico dinámico se quitan en su tabla	The series of a pivot chart are removed in its table
 Este tipo de gráfico necesita todas sus series	This type of chart needs all its series
-Desde la esquina inferior izquierda	From bottom left corner
-Las imágenes que son el contenido de una celda no pasan a otro libro	Pictures that are the content of a cell do not go to another workbook
 Aún no se ha cambiado nada en este documento	Nothing has been changed in this document yet
 Escribir encima de lo que hay	Type over what is there
 Ir al último cambio	Go to Last Change
