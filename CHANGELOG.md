@@ -74,6 +74,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in a table, Formula proposes to add up what is on its left when there is nothing above, as Word does.
 
 ### Fixed
+- RustyImpress and RustyDraw: the shadow of a picture with transparent parts, such as a logo without its background, follows its outline, on screen and in PDF. It was a gray box.
+- RustyImpress and RustyDraw: Ctrl+click adds a shape to the selection or takes it out, as Shift+click does. Dragging with Ctrl still makes a copy.
+- **RustyDraw: a hidden layer is not printed and does not go to the PDF**, whatever its *Printed* box says, as in LibreOffice.
 - **RustyImpress: a spelling correction in a table is written in its own cell.** F7 and the right button changed the first cell instead, and so did a synonym. The words inside a group, and in a group of
   another group, are corrected too; before it said that the text had changed.
 - **RustyImpress: a text in two or more columns uses all of them.** The letters shrank as if there were only one, and the second was left empty. A box that grows is as high as its columns need.

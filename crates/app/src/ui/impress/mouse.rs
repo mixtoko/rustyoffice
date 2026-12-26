@@ -349,15 +349,19 @@ impl App {
         let behind = v.sel.first().copied().filter(|_| m.alt && v.sel.len() == 1).filter(|id| v.shape(*id).is_some_and(|f| over(f, sx, sy, 2.)));
         match behind.and_then(|id| v.shape_below(sx, sy, Some(id))).or_else(|| v.shape_at(sx, sy)) {
             Some(id) => {
-                if m.shift {
+                // With Ctrl too, that dragged takes a copy.
+                if m.shift || m.ctrl {
                     // One already chosen is left out when it is let go without having been moved.
                     v.extra.unpick = v.sel.contains(&id).then_some(id);
+                    v.extra.added = None;
                     if v.extra.unpick.is_none() {
+                        v.extra.added = (m.ctrl && !m.shift).then_some(id);
                         v.sel.push(id);
                     }
-                    v.gesture = Gesture::Move { from: (sx, sy), d: (0., 0.), shift: true, write: None };
+                    v.gesture = Gesture::Move { from: (sx, sy), d: (0., 0.), shift: m.shift, write: None };
                     return None;
                 }
+                v.extra.added = None;
                 let f = v.shape(id)?;
                 let empty = !f.track.is_empty();
                 let already = v.sel == [id];
@@ -388,8 +392,8 @@ impl App {
                 v.gesture = Gesture::Move { from: (sx, sy), d: (0., 0.), shift: false, write };
             }
             None => {
-                // With Shift, what the frame takes is added to what was chosen.
-                if !m.shift {
+                // With Shift or Ctrl, what the frame takes is added to what was chosen.
+                if !m.shift && !m.ctrl {
                     v.sel.clear();
                 }
                 v.gesture = Gesture::Frame { from: (sx, sy), until: (sx, sy) };
@@ -412,6 +416,9 @@ impl App {
                 return (true, Cursor::Arrow);
             }
             Gesture::Move { from, write, .. } => {
+                if let Some(id) = v.extra.added.take_if(|_| !still) {
+                    v.sel = vec![id];
+                }
                 let shift = v.extra.mods.shift;
                 let d = if still { (0., 0.) } else { (sx - from.0, sy - from.1) };
                 // With Shift, only horizontally or vertically.
