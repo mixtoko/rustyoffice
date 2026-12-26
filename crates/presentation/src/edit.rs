@@ -4,7 +4,7 @@ use ooxml::theme::next::Kind;
 use crate::text_edit::{self, with_body};
 pub use crate::text::number_sample;
 pub use crate::text_edit::{number_kind, whole, NewParagraph, ParaFormat, TextFormat, BodyPos, MAX_STOPS, NUMBERS, SIGNS};
-use crate::template::{self, CT_SLIDE, CT_NOTES, CT_NOTES_MASTER, CT_THEME, NS, REL};
+use crate::template::{self, CT_SLIDE, CT_NOTES, CT_HANDOUT_MASTER, CT_NOTES_MASTER, CT_THEME, NS, REL};
 use crate::transition::{self, Transition};
 use crate::{ShapeView, Reader};
 use render::{Fonts, Command};
@@ -49,6 +49,7 @@ mod embedded;
 pub mod sounds;
 mod label;
 mod sorter;
+mod several;
 mod versions;
 pub use versions::{Changes, Comparison, Difference};
 pub(crate) mod sections;
@@ -187,6 +188,7 @@ struct State {
     show: Option<Arc<show::Stored>>,
     /// The notes master, once changed.
     notes_master: Option<Arc<Tree>>,
+    handout_master: Option<Arc<Tree>>,
     /// The embedded fonts brought with slides of other files (`carry_fonts`).
     fonts: Arc<Vec<Arc<carry_fonts::Family>>>,
 }
@@ -230,6 +232,7 @@ impl State {
             && kept(&self.doc, &o.doc)
             && kept(&self.show, &o.show)
             && kept(&self.notes_master, &o.notes_master)
+            && kept(&self.handout_master, &o.handout_master)
             && Arc::ptr_eq(&self.infos, &o.infos)
             && Arc::ptr_eq(&self.fonts, &o.fonts)
             && all(&self.masters, &o.masters)
@@ -280,7 +283,7 @@ pub struct Editor {
     /// The same of the SmartArts.
     art_said: std::collections::HashMap<String, Arc<Vec<ooxml::smartart::Text>>>,
     /// What the notes master says, and the one it was read from.
-    notes_look: Option<(Option<Arc<Tree>>, NotesPage)>,
+    notes_look: Option<([Option<Arc<Tree>>; 2], NotesPage)>,
     reader: Reader,
     /// Layer the new shapes of a drawing go to; `None` is the default one.
     pub active_layer: Option<String>,
@@ -2015,6 +2018,21 @@ impl Editor {
         }
         if let (Some(t), Some(p)) = (&self.state.notes_master, &notes_master) {
             put(&mut self.q, &mut written, p, t.write());
+        }
+        if let Some(t) = self.state.handout_master.clone() {
+            let part = rels_p.values().find(|r| r.kind == "handoutMaster").map(|r| r.target.clone()).unwrap_or_else(|| {
+                let pn = self.saved_part("", "ppt/handoutMasters", "handoutMaster", "xml");
+                let tn = self.saved_part("", "ppt/theme", "theme", "xml");
+                put(&mut self.q, &mut written, &tn, template::notes_theme().into_bytes());
+                put(&mut self.q, &mut written, &rels_path(&pn), template::rels(&[("rId1", "theme", &relative(dir_of(&pn), &tn))]).into_bytes());
+                new_ct.push((pn.clone(), CT_HANDOUT_MASTER.into()));
+                new_ct.push((tn, CT_THEME.into()));
+                let rid = add_rel(&mut pres_rels, &pdir, "handoutMaster", &pn, false);
+                let l = pres.from_text(&format!("<{pp}:handoutMasterIdLst><{pp}:handoutMasterId {rp}:id=\"{rid}\"/></{pp}:handoutMasterIdLst>"));
+                insert(&mut pres.root, l, &["sldMasterIdLst", "notesMasterIdLst", "handoutMasterIdLst", "sldIdLst", "sldSz", "notesSz", "smartTags", "embeddedFontLst", "custShowLst", "photoAlbum", "custDataLst", "kinsoku", "defaultTextStyle", "modifyVerifier", "extLst"]);
+                pn
+            });
+            put(&mut self.q, &mut written, &part, t.write());
         }
         // The list of slides, in order.
         let mut list = pres.new(&format!("{pp}:sldIdLst"));

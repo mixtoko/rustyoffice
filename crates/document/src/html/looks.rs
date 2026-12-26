@@ -79,6 +79,38 @@ impl Page {
         r.color = r.color.filter(|c| r.link.is_none() && seen(*c) && pages.is_none_or(|p| vivid(*c) && p.0 != Some(*c)));
     }
 }
+/// Most of the rules that are read of a page, and most of what one says that is kept.
+const RULES: usize = 5000;
+const RULE: usize = 1000;
+/// What the `style` of the head of a page says of each class: `.xl65 {…}`, `td.x {…}`. In lower case and
+/// without spaces, as that of a tag.
+pub(super) fn classes(head: &str) -> HashMap<String, String> {
+    let (mut all, mut left) = (HashMap::<String, String>::new(), RULES);
+    let low = head.to_ascii_lowercase();
+    for css in low.split("<style").skip(1) {
+        let css = css.split_once('>').map_or("", |x| x.1);
+        for rule in css.split("</style").next().unwrap_or("").split('}').take(left) {
+            left -= 1;
+            let Some((names, says)) = rule.rsplit_once('{') else { continue };
+            let says: String = says.chars().filter(|c| !c.is_whitespace()).collect();
+            if says.is_empty() || says.len() > RULE {
+                continue;
+            }
+            for name in names.split(',').take(20) {
+                let name = name.trim().rsplit_once('.').map_or("", |x| x.1);
+                if name.is_empty() || name.len() > 60 || !name.chars().all(|c| c.is_alphanumeric() || matches!(c, '-' | '_')) {
+                    continue;
+                }
+                let of = all.entry(name.to_string()).or_default();
+                if of.len() + says.len() < RULE * 4 {
+                    of.push_str(&says);
+                    of.push(';');
+                }
+            }
+        }
+    }
+    all
+}
 /// The colour that most of the letters have.
 fn most(v: &[HtmlBlock], of: impl Fn(&HtmlRun) -> Option<u32>) -> Option<u32> {
     let (mut all, mut n) = (0, HashMap::new());
@@ -124,6 +156,22 @@ mod tests {
 
     fn runs(html: &str) -> Vec<HtmlRun> {
         read(html).into_iter().flat_map(|b| if let HtmlBlock::Paragraph { chunks, .. } = b { chunks } else { vec![] }).collect()
+    }
+    #[test]
+    fn cells_of_excel_are_a_table() {
+        // What was copied starts and ends inside the table, and the classes are in the head.
+        let page = "<html xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><head><meta name=Generator content=\"Microsoft Excel 15\"><style>\n<!--table\n\t{mso-displayed-decimal-separator:\"\\,\";}\ntd\n\t{color:black;\n\ttext-align:general;}\n.xl65\n\t{font-weight:700;\n\tbackground:#D9E1F2;\n\ttext-align:center;}\n.xl66\n\t{mso-number-format:\"\\#\\,\\#\\#0\\.00\";\n\ttext-align:general;}\n-->\n</style></head><body><table border=0 width=192>\n<!--StartFragment-->\n <col width=64 span=2>\n <tr height=20>\n  <td class=xl65>Mes</td>\n  <td class=xl65>Ventas</td>\n </tr>\n <tr height=20>\n  <td>Enero</td>\n  <td class=xl66 align=right>1.200,50</td>\n </tr>\n<!--EndFragment-->\n</table></body></html>";
+        let v = read(page);
+        let [HtmlBlock::Table(t, _)] = &v[..] else { panic!("{v:?}") };
+        let text = |c: &crate::html::HtmlCell| c.chunks.iter().map(|r| r.text.as_str()).collect::<String>();
+        assert_eq!(t.iter().map(|f| f.iter().map(text).collect::<Vec<_>>().join("|")).collect::<Vec<_>>(), ["Mes|Ventas", "Enero|1.200,50"]);
+        assert!(t[0][1].chunks[0].bold && t[0][1].fill == Some(0xD9E1F2) && t[0][1].align == Some(crate::Align::Center));
+        assert!(!t[1][1].chunks[0].bold && t[1][1].fill.is_none() && t[1][1].align == Some(crate::Align::Right));
+        // One cut in the middle of a cell keeps what there is.
+        let v = read("<table><tr><td>a</td><td>b");
+        assert!(matches!(&v[..], [HtmlBlock::Table(t, _)] if t[0].len() == 2 && text(&t[0][1]) == "b"), "{v:?}");
+        // After a table that ended, what was copied is not in it.
+        assert!(matches!(&read("<table><tr><td>a</td></tr></table><!--StartFragment--><p>b</p><!--EndFragment-->")[..], [HtmlBlock::Paragraph { .. }]));
     }
     #[test]
     fn a_page_gives_only_the_colours_somebody_chose() {

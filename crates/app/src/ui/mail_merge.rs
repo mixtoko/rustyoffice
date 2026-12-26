@@ -1,5 +1,6 @@
 //! Mail merge: a panel to the right of a document to pick the data, insert fields, preview each
 //! record and generate the letters.
+mod blocks;
 mod mail;
 mod threads;
 use super::*;
@@ -18,6 +19,11 @@ pub enum Oc {
     Choose,
     Sheet(i8),
     Insert(u16),
+    /// The address of who a letter is for, and how it starts.
+    Address,
+    Greeting,
+    /// All the copies in a document, and the dialog to print it.
+    Print,
     /// Copies the first label of the sheet to the others.
     CopyLabel,
     FilterMenu,
@@ -100,6 +106,8 @@ pub(super) struct Panel {
     work: Option<Job>,
     note: Option<String>,
     list: Rect,
+    /// The document that is being made is to be printed.
+    print: bool,
 }
 impl Panel {
     #[cfg(test)]
@@ -126,6 +134,7 @@ impl Panel {
             work: None,
             note: None,
             list: [0.; 4],
+            print: false,
         }
     }
     /// Reapplies the filter and ticks. Only after a change, never while drawing.
@@ -211,6 +220,11 @@ impl App {
             Oc::Insert(i) => {
                 let n = self.merge.as_ref()?.data.as_ref()?.fields.get(i as usize)?.clone();
                 self.edit_word(|e, s| e.insert_merge_field(s, &n));
+            }
+            Oc::Address | Oc::Greeting => self.merge_block(o == Oc::Greeting),
+            Oc::Print => {
+                self.merge.as_mut()?.print = true;
+                return self.request_merge(What::Document);
             }
             Oc::CopyLabel => {
                 self.edit_word(|e, s| e.copy_first_label(s));
@@ -510,6 +524,7 @@ impl App {
             Message::Done(id, r) => {
                 let what = self.merge.as_mut().filter(|p| p.tab == id).and_then(|p| p.work.take()).map(|t| t.what);
                 let done = r.is_ok();
+                let print = self.merge.as_mut().is_some_and(|p| std::mem::take(&mut p.print)) && matches!(r, Ok(threads::Done::Document(..)));
                 match r {
                     Ok(threads::Done::Document(ed, n)) => {
                         let k = (1..).find(|k| !self.tabs.iter().any(|p| p.title == trf!("Combinado {}", k))).unwrap_or(1);
@@ -530,6 +545,9 @@ impl App {
                         let e = crate::lang::message(&e).into_owned();
                         self.merge_note(if matches!(what, Some(What::Document | What::Mail)) { trf!("No se ha podido combinar: {}", e) } else { trf!("No se ha podido hacer el PDF: {}", e) })
                     },
+                }
+                if print {
+                    return self.make(Action::Print);
                 }
                 return self.print_ended(id, done);
             }
@@ -709,7 +727,9 @@ impl App {
         // Fixed at the bottom: preview and generate, and what there is to say.
         let foot = self.merge_foot(note, wi);
         let bottom = 182. + if work.is_some() { 28. } else { 0. } + foot.len() as f32 * 18. + if foot.is_empty() { 0. } else { 4. };
-        let list_end = (y0 + height - bottom).max(y + 3. * ROW_H + 28.);
+        // Three rows at least, if that only leaves out the last two lines.
+        let end = y0 + height - bottom;
+        let list_end = end.max((y + 3. * ROW_H + 28.).min(end + 62.)).max(y + ROW_H + 28.);
         let rows = ((list_end - 28. - y) / ROW_H).floor().max(1.) as usize;
         let list = [xi, y, wi, rows as f32 * ROW_H];
         o.push(Command::Rect { x: list[0], y: list[1], w: list[2], h: list[3], color: t.field });
@@ -771,17 +791,21 @@ impl App {
             x += bw + 5.;
         }
         y += 32.;
-        self.label(o, "Nombre de cada PDF:", xi, y + 12., 13., t.muted, false);
-        let nx = xi + self.width("Nombre de cada PDF:", 13., false) + 8.;
-        let c = [nx, y, (xi + wi - nx).max(40.), 24.];
-        o.extend(render::frame(c[0], c[1], c[2], c[3], 1. / self.e, t.line));
-        self.clipped(o, d.fields.get(field_name).map_or("", |s| s.as_str()), c[0] + 6., y + 12., c[2] - 22., 13., t.text);
-        self.label(o, "▾", c[0] + c[2] - 12., y + 12., 11., t.muted, false);
-        self.areas.push((c, Action::MailMerge(Oc::NameMenu)));
-        y += 32.;
-        let bw = self.button(o, "Borradores de correo…", xi, y, 26., Action::MailMerge(Oc::Generate(What::Mail)), t);
-        o.extend(render::frame(xi, y, bw, 26., 1. / self.e, t.line));
-        y += 30.;
+        // In a low window, what comes next is only in the ribbon.
+        let fits = y + 58. <= y0 + height;
+        if fits {
+            self.label(o, "Nombre de cada PDF:", xi, y + 12., 13., t.muted, false);
+            let nx = xi + self.width("Nombre de cada PDF:", 13., false) + 8.;
+            let c = [nx, y, (xi + wi - nx).max(40.), 24.];
+            o.extend(render::frame(c[0], c[1], c[2], c[3], 1. / self.e, t.line));
+            self.clipped(o, d.fields.get(field_name).map_or("", |s| s.as_str()), c[0] + 6., y + 12., c[2] - 22., 13., t.text);
+            self.label(o, "▾", c[0] + c[2] - 12., y + 12., 11., t.muted, false);
+            self.areas.push((c, Action::MailMerge(Oc::NameMenu)));
+            y += 32.;
+            let bw = self.button(o, "Borradores de correo…", xi, y, 26., Action::MailMerge(Oc::Generate(What::Mail)), t);
+            o.extend(render::frame(xi, y, bw, 26., 1. / self.e, t.line));
+            y += 30.;
+        }
         if let Some((h, total, _)) = work {
             let bw = self.width("Cancelar", SIZE, false) + 20.;
             let bx = [xi, y + 8., wi - bw - 8., 8.];

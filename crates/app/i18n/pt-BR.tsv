@@ -1496,6 +1496,10 @@ LibreOffice tiene abierto este archivo ({})	O LibreOffice está com este arquivo
 Imprimir los comentarios al final	Imprimir os comentários no final
 RustyOffice tiene abierto este archivo ({})	O RustyOffice está com este arquivo aberto ({})
 RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	O RustyOffice está com este arquivo aberto ({}): enquanto isso, ele não é salvo automaticamente
+Microsoft Office tiene abierto este archivo ({})	O Microsoft Office está com este arquivo aberto ({})
+Microsoft Office tiene abierto este archivo ({}): mientras tanto no se guarda solo	O Microsoft Office está com este arquivo aberto ({}): enquanto isso, ele não é salvo automaticamente
+Escribe para buscar	Digite para pesquisar
+Varias a la vez	Várias de uma vez
 Guardar como imagen…	Salvar como imagem…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Há formatações condicionais ou validações em pedaços demais: elas não foram com as células.
 menú::Sección	Seção
@@ -2239,6 +2243,32 @@ Documento protegido: solo se puede cambiar lo que está marcado	Documento proteg
 No hay ninguna zona editable: las hay en documentos protegidos que las marcan	Não há nenhuma área editável: elas existem em documentos protegidos que as marcam
 Ese archivo es este mismo documento	Esse arquivo é este mesmo documento
 Fondo	Plano de fundo
+Alinear el texto en vertical	Alinhar o texto na vertical
+Alinear en el centro	Alinhar ao meio
+Bordes interiores	Bordas internas
+Color de resaltado del texto	Cor de realce do texto
+Columnas de texto	Colunas de texto
+Consola del presentador	Console do apresentador
+Duración	Duração
+Elige una forma con animación	Escolha uma forma com animação
+Esta transición no tiene opciones	Esta transição não tem opções
+Monitores	Monitores
+Mover antes	Mover para antes
+Mover después	Mover para depois
+No pasa sola	Não avança sozinho
+Opciones de efectos	Opções de efeito
+Pasar sola	Avançar após
+Reproducir la narración	Reproduzir a narração
+Restablecer	Redefinir
+Restablecer la diapositiva	Redefinir o slide
+Rosa	Rosa
+Seleccionar columna	Selecionar coluna
+Seleccionar fila	Selecionar linha
+Seleccionar tabla	Selecionar tabela
+Sin resaltado	Sem realce
+Sonido…	Som…
+Turquesa	Turquesa
+Usar los tiempos	Usar os intervalos
 Estilo millares	Separador de milhares
 Más formatos de número…	Mais formatos de número…
 Al combinarlas queda una sola celda en cada fila.	Ao mesclá-las, fica uma só célula em cada linha.
@@ -2288,3 +2318,19 @@ El libro no tiene comentarios	A pasta de trabalho não tem comentários
 Todos los comentarios	Todos os comentários
 Imprimir títulos y cuadrícula…	Imprimir títulos e linhas de grade…
 Los que usa el libro y los más usados	Os da pasta de trabalho e os mais usados
+El marcador «{}»	O indicador “{}”
+No se entiende «{}». Entre llaves van solo: {}	Não se entende “{}”. Entre chaves vão só: {}
+Patrón de documentos…	Folheto mestre…
+Patrón de documentos	Folheto mestre
+Lo mismo que en las páginas de notas	O mesmo que nas páginas de anotações
+Se ve al imprimir varias diapositivas en cada hoja.	Aparece ao imprimir vários slides em cada folha.
+Salto de sección continuo	Quebra de seção contínua
+Salto de sección en página par	Quebra de seção em página par
+Salto de sección en página impar	Quebra de seção em página ímpar
+Entra primero en el encabezado o en el pie, con un doble clic	Entre primeiro no cabeçalho ou no rodapé, com um clique duplo
+Es la primera sección: no hay ninguna anterior	É a primeira seção: não há nenhuma anterior
+sección {}	seção {}
+Vincular a la sección anterior	Vincular à seção anterior
+Estimado/a {}:	Prezado(a) {},
+Márgenes moderados (1,9 cm a los lados)	Margens moderadas (1,9 cm nas laterais)
+Salto de sección en página siguiente	Quebra de seção na próxima página

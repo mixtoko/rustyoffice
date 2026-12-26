@@ -4,6 +4,14 @@ use crate::edit::FooterDate;
 use crate::{emu, placeholder};
 use ooxml::xml::Node;
 
+/// What is written in the corners of a page.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Edges {
+    pub header: String,
+    pub footer: String,
+    pub date: Option<FooterDate>,
+    pub number: bool,
+}
 #[derive(Clone, Debug, PartialEq)]
 pub struct NotesPage {
     /// Page size, and the boxes of the slide and of the notes in it, in points.
@@ -21,10 +29,28 @@ pub struct NotesPage {
     pub first: i64,
     /// Which slide each page is of, when some are left out.
     pub numbers: Vec<usize>,
+    /// What the handouts have, if it is not the same.
+    pub handout: Option<Box<Edges>>,
 }
 impl Default for NotesPage {
     fn default() -> Self {
-        NotesPage { size: (540., 720.), slide: [54., 90., 432., 243.], body: [54., 346.5, 432., 283.5], font: None, letters: 12., header: String::new(), footer: String::new(), date: None, number: false, first: 1, numbers: vec![] }
+        NotesPage { size: (540., 720.), slide: [54., 90., 432., 243.], body: [54., 346.5, 432., 283.5], font: None, letters: 12., header: String::new(), footer: String::new(), date: None, number: false, first: 1, numbers: vec![], handout: None }
+    }
+}
+impl NotesPage {
+    pub fn edges(&self) -> Edges {
+        Edges { header: self.header.clone(), footer: self.footer.clone(), date: self.date.clone(), number: self.number }
+    }
+    pub fn with_edges(self, e: Edges) -> NotesPage {
+        NotesPage { header: e.header, footer: e.footer, date: e.date, number: e.number, ..self }
+    }
+    /// The same for the handouts.
+    pub fn of_handouts(&self) -> NotesPage {
+        self.clone().with_edges(self.handout.as_deref().cloned().unwrap_or_else(|| self.edges()))
+    }
+    pub(crate) fn with_handout(self, master: Option<&Node>) -> NotesPage {
+        let handout = master.map(|n| read(n, None).edges()).filter(|h| *h != self.edges()).map(Box::new);
+        NotesPage { handout, ..self }
     }
 }
 
@@ -75,10 +101,14 @@ fn date_of(s: &Node) -> Option<FooterDate> {
 pub(crate) fn of_package(q: &mut ooxml::Package) -> NotesPage {
     let mut get = || {
         let main = q.primary().ok()?;
-        let target = q.relationships(&main).values().find(|r| r.kind == "notesMaster").map(|r| r.target.clone())?;
+        let rels = q.relationships(&main);
+        let of = |kind: &str| rels.values().find(|r| r.kind == kind).map(|r| r.target.clone());
+        let (target, handout) = (of("notesMaster"), of("handoutMaster"));
         let x = q.xml(&main).ok()?;
         let size = x.child("notesSz").map(|s| (emu(s, "cx"), emu(s, "cy")));
-        Some(NotesPage { first: x.num("firstSlideNum").unwrap_or(1), ..read(&q.xml(&target).ok()?, size) })
+        let page = target.and_then(|t| Some(read(&q.xml(&t).ok()?, size))).unwrap_or_default();
+        let handout = handout.and_then(|t| q.xml(&t).ok());
+        Some(NotesPage { first: x.num("firstSlideNum").unwrap_or(1), ..page.with_handout(handout.as_ref()) })
     };
     get().unwrap_or_default()
 }

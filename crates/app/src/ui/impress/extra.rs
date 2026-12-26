@@ -41,6 +41,7 @@ pub(super) fn help(o: OpX) -> &'static str {
     match o {
         OpX::AnimationPane => "Efectos de la diapositiva en orden",
         OpX::SeeEffects => "Ver los efectos de la forma elegida, o todos los de la diapositiva, sin presentarla",
+        OpX::TransitionOptions => "Opciones de la transición",
         OpX::MenuShow => "Presentar, ensayar los tiempos y configurar la presentación",
         OpX::Obj(o) => super::objects::help(o),
         _ => "",

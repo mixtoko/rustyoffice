@@ -50,6 +50,38 @@ fn points(prst: &str) -> Option<[u8; 8]> {
     })
 }
 
+/// Points of those made of lines, for who has no `hatch` to draw them with.
+fn ruled(prst: &str) -> Option<[u8; 8]> {
+    const RISES: [u8; 8] = [0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80];
+    const FALLS: [u8; 8] = [0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01];
+    Some(match prst {
+        "horz" => [0xFF, 0, 0, 0, 0, 0, 0, 0],
+        "ltHorz" => [0xFF, 0, 0, 0, 0xFF, 0, 0, 0],
+        "narHorz" => [0xFF, 0, 0xFF, 0, 0xFF, 0, 0xFF, 0],
+        "dkHorz" => [0xFF, 0xFF, 0, 0, 0xFF, 0xFF, 0, 0],
+        "dashHorz" => [0xF0, 0, 0, 0, 0x0F, 0, 0, 0],
+        "vert" => [0x80; 8],
+        "ltVert" => [0x88; 8],
+        "narVert" => [0xAA; 8],
+        "dkVert" => [0xCC; 8],
+        "dashVert" => [0x80, 0x80, 0x80, 0x80, 0x08, 0x08, 0x08, 0x08],
+        "upDiag" => RISES,
+        "ltUpDiag" => RISES.map(|r| r | r.rotate_left(4)),
+        "dkUpDiag" => RISES.map(|r| r | r.rotate_left(1) | r.rotate_left(4) | r.rotate_left(5)),
+        "wdUpDiag" => RISES.map(|r| r | r.rotate_left(1) | r.rotate_left(2)),
+        "dashUpDiag" => [0, 0, 0x11, 0x22, 0x44, 0x88, 0, 0],
+        "dnDiag" => FALLS,
+        "ltDnDiag" => FALLS.map(|r| r | r.rotate_left(4)),
+        "dkDnDiag" => FALLS.map(|r| r | r.rotate_left(1) | r.rotate_left(4) | r.rotate_left(5)),
+        "wdDnDiag" => FALLS.map(|r| r | r.rotate_left(1) | r.rotate_left(2)),
+        "dashDnDiag" => [0, 0, 0x88, 0x44, 0x22, 0x11, 0, 0],
+        "cross" | "lgGrid" => [0xFF, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80],
+        "smGrid" => [0xFF, 0x88, 0x88, 0x88, 0xFF, 0x88, 0x88, 0x88],
+        "diagCross" => std::array::from_fn(|i| RISES[i] | FALLS[i]),
+        _ => return None,
+    })
+}
+
 /// `n` of the 64 points, as far as they can be from each other.
 fn shaded(n: u32) -> [u8; 8] {
     std::array::from_fn(|y| {
@@ -82,7 +114,13 @@ pub const TILE: &str = "<tile sx='50000' sy='50000' algn='tl'/>";
 
 /// The pattern as a picture; `None` if it is not one of these.
 pub fn picture(prst: &str, front: Color, behind: Option<Color>) -> Option<Arc<Vec<u8>>> {
-    let rows = points(prst)?;
+    drawn(points(prst)?, front, behind)
+}
+/// The same, also of those made of lines.
+pub fn picture_of_any(prst: &str, front: Color, behind: Option<Color>) -> Option<Arc<Vec<u8>>> {
+    drawn(points(prst).or_else(|| ruled(prst))?, front, behind)
+}
+fn drawn(rows: [u8; 8], front: Color, behind: Option<Color>) -> Option<Arc<Vec<u8>>> {
     let side = 8 * TIMES * SCALE;
     let color = |c: Color| [(c >> 16) as u8, (c >> 8) as u8, c as u8, 255];
     let (on, off) = (color(front), behind.map_or([0; 4], color));
@@ -144,6 +182,21 @@ mod tests {
         for p in ["pct", "pct0", "pct900", "horz", "", "pct-5"] {
             assert!(points(p).is_none(), "{p}");
         }
+    }
+
+    #[test]
+    fn those_of_lines_go_where_they_say() {
+        let names = "horz ltHorz narHorz dkHorz dashHorz vert ltVert narVert dkVert dashVert upDiag ltUpDiag dkUpDiag wdUpDiag dashUpDiag dnDiag ltDnDiag dkDnDiag wdDnDiag dashDnDiag cross lgGrid smGrid diagCross";
+        for p in names.split(' ') {
+            assert!(picture_of_any(p, 0, None).is_some() && picture(p, 0, None).is_none(), "{p}");
+        }
+        // Going up, a row is the one above moved to the left.
+        for p in ["upDiag", "ltUpDiag", "dkUpDiag", "wdUpDiag"] {
+            let r = ruled(p).unwrap();
+            assert!((0..8).all(|i| r[(i + 1) % 8] == r[i].rotate_left(1)), "{p}");
+        }
+        assert_eq!(ruled("wdDnDiag").unwrap().map(|r| r.count_ones()), [3; 8]);
+        assert!(picture_of_any("none", 0, None).is_none());
     }
 
     #[test]

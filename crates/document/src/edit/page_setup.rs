@@ -393,7 +393,7 @@ impl Editor {
         s.elems().find(|x| x.is(which) && matches!(x.attr("type").as_deref(), None | Some("default")))?.attr("id")
     }
     /// A new header or footer part with all that another one has; returns its relation.
-    fn copied_story(&mut self, footer: bool, rel: &str) -> R<String> {
+    pub(super) fn copied_story(&mut self, footer: bool, rel: &str) -> R<String> {
         let part = self.part.clone();
         let from = self.q.relationships(&part).get(rel).filter(|r| !r.external).map(|r| r.target.clone()).ok_or("no se encuentra el encabezado")?;
         let i = self.load_part(&from).ok_or("no se puede leer el encabezado")?;

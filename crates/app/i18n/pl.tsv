@@ -4667,6 +4667,15 @@ No se ha guardado: elige otra vez la contraseña	Nie zapisano: wybierz hasło po
 Imprimir los comentarios al final	Drukuj komentarze na końcu
 RustyOffice tiene abierto este archivo ({})	RustyOffice ma otwarty ten plik ({})
 RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	RustyOffice ma otwarty ten plik ({}): w tym czasie nie jest on zapisywany automatycznie
+Microsoft Office tiene abierto este archivo ({})	Microsoft Office ma otwarty ten plik ({})
+Microsoft Office tiene abierto este archivo ({}): mientras tanto no se guarda solo	Microsoft Office ma otwarty ten plik ({}): w tym czasie nie jest on zapisywany automatycznie
+Escribe para buscar	Pisz, aby wyszukać
+Fijar en la lista	Przypnij do listy
+Ningún documento reciente se llama así	Żaden ostatni dokument nie ma takiej nazwy
+Varias a la vez	Kilka naraz
+Abrir la carpeta que lo contiene	Otwórz folder zawierający
+Cerrar las demás	Zamknij pozostałe
+Copiar la ruta	Kopiuj ścieżkę
 Guardar como imagen…	Zapisz jako obraz…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Niektóre formaty warunkowe lub reguły sprawdzania poprawności są w zbyt wielu częściach: nie przeszły razem z komórkami.
 {} con fórmula	z formułą: {}
@@ -6012,6 +6021,32 @@ Siguiente zona editable	Następny obszar edytowalny
 Documento protegido: solo se puede cambiar lo que está marcado	Dokument chroniony: można zmieniać tylko to, co zaznaczone
 No hay ninguna zona editable: las hay en documentos protegidos que las marcan	Nie ma obszaru edytowalnego: występują w chronionych dokumentach, które je oznaczają
 Ese archivo es este mismo documento	Ten plik to ten sam dokument
+Alinear el texto en vertical	Wyrównaj tekst w pionie
+Alinear en el centro	Wyrównaj do środka
+Bordes interiores	Krawędzie wewnętrzne
+Color de resaltado del texto	Kolor wyróżnienia tekstu
+Columnas de texto	Kolumny tekstu
+Consola del presentador	Konsola prezentera
+Duración	Czas trwania
+Elige una forma con animación	Wybierz kształt z animacją
+Esta transición no tiene opciones	To przejście nie ma opcji
+Monitores	Monitory
+Mover antes	Przenieś wcześniej
+Mover después	Przenieś później
+No pasa sola	Nie przechodzi sam
+Opciones de efectos	Opcje efektu
+Pasar sola	Przejdź po
+Reproducir la narración	Odtwarzaj narrację
+Restablecer	Resetuj
+Restablecer la diapositiva	Resetuj slajd
+Rosa	Różowy
+Seleccionar columna	Zaznacz kolumnę
+Seleccionar fila	Zaznacz wiersz
+Seleccionar tabla	Zaznacz tabelę
+Sin resaltado	Bez wyróżnienia
+Sonido…	Dźwięk…
+Turquesa	Turkusowy
+Usar los tiempos	Użyj chronometrażu
 Estilo millares	Zapis dziesiętny z separatorem
 Más formatos de número…	Więcej formatów liczb…
 Al combinarlas queda una sola celda en cada fila.	Po scaleniu w każdym wierszu zostaje jedna komórka.
@@ -6061,3 +6096,65 @@ El libro no tiene comentarios	Skoroszyt nie ma komentarzy
 Todos los comentarios	Wszystkie komentarze
 Imprimir títulos y cuadrícula…	Drukuj tytuły i linie siatki…
 Los que usa el libro y los más usados	Z tego skoroszytu i najczęstsze
+Añadir una parte	Dodaj element
+Partes de la entrada	Elementy wpisu
+Cada entrada	Każdy wpis
+Cada entrada necesita al menos el texto, el número o la página	Każdy wpis musi mieć przynajmniej tekst, numer lub stronę
+El marcador «{}»	Zakładka „{}”
+Nivel que se cambia	Zmieniany poziom
+No se entiende «{}». Entre llaves van solo: {}	Nie rozpoznano „{}”. W nawiasach klamrowych mogą być tylko: {}
+Otro nuevo, donde está el cursor	Nowy, w miejscu kursora
+Qué recorre	Zakres
+Solo el capítulo en que está	Tylko rozdział, w którym się znajduje
+entrada::número	numer
+entrada::texto	tekst
+tabulación	tabulator
+página	strona
+Giro básico	Prosty obrót
+Bumerán	Bumerang
+Molinete	Wiatraczek
+Caer	Upadek
+Latigazo	Bicz
+Giro alrededor del centro	Obieg wokół środka
+Curva hacia abajo	Łuk w dół
+Voltereta	Salto
+Color complementario 2	Kolor dopełniający 2
+Color de contraste	Kolor kontrastowy
+Pulso de color	Impuls koloru
+Crecer con color	Powiększenie z kolorem
+Óvalo	Owal
+Triángulo invertido	Odwrócony trójkąt
+Cuadrado invertido	Odwrócony kwadrat
+Luna creciente	Półksiężyc
+Rizo	Pętla
+Muelle	Sprężyna
+Onda que se apaga	Gasnąca fala
+Latido	Bicie serca
+Botes a la izquierda	Odbicia w lewo
+Patrón de documentos…	Wzorzec materiałów informacyjnych…
+Patrón de documentos	Wzorzec materiałów informacyjnych
+Lo mismo que en las páginas de notas	To samo co na stronach notatek
+Se ve al imprimir varias diapositivas en cada hoja.	Widoczne przy drukowaniu kilku slajdów na arkuszu.
+Salto de sección continuo	Ciągły podział sekcji
+Salto de sección en página par	Podział sekcji na stronie parzystej
+Salto de sección en página impar	Podział sekcji na stronie nieparzystej
+Encabezado de la primera página	Główka pierwszej strony
+Pie de la primera página	Stopka pierwszej strony
+Encabezado de las páginas pares	Główka stron parzystych
+Pie de las páginas pares	Stopka stron parzystych
+Entra primero en el encabezado o en el pie, con un doble clic	Najpierw przejdź do główki lub stopki, klikając dwukrotnie
+Es la primera sección: no hay ninguna anterior	To pierwsza sekcja: nie ma poprzedniej
+igual que la anterior	taka sama jak poprzednia
+sección {}	sekcja {}
+Vincular a la sección anterior	Połącz z poprzednią sekcją
+Opciones de interlineado…	Opcje interlinii…
+Estimado/a {}:	Szanowna/y {},
+Las columnas de los datos no dicen cuál es cada una: pon los campos de uno en uno	Kolumny danych nie mówią, co zawierają: wstaw pola po kolei
+Bloque de direcciones	Blok adresu
+Línea de saludo	Wiersz pozdrowienia
+Márgenes moderados (1,9 cm a los lados)	Umiarkowane marginesy (1,9 cm po bokach)
+Modificar el estilo…	Modyfikuj styl…
+Todos los estilos	Wszystkie style
+Salto de sección en página siguiente	Podział sekcji na następnej stronie
+Número de columnas	Liczba kolumn
+Número de filas	Liczba wierszy

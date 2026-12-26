@@ -366,7 +366,7 @@ const VIEW_CALC: &[Row] = &[
 ];
 const VIEW_IMPRESS: &[Row] = &[
     Do("Normal", im(Im::Mode(0))), Do("Esquema", im(Im::Mode(3))), Do("Clasificador de diapositivas", im(Im::Mode(1))), Do("Página de notas", im(Im::Mode(4))), Line,
-    Do("Patrón de diapositivas", im(Im::Mode(2))), Do("Patrón de notas…", deck(DeckCmd::NotesMaster)), Line,
+    Do("Patrón de diapositivas", im(Im::Mode(2))), Do("Patrón de notas…", deck(DeckCmd::NotesMaster)), Do("Patrón de documentos…", deck(DeckCmd::HandoutMaster)), Line,
     Always("Notas", "", Action::Notes), Do("Panel de propiedades", thing(ObjectCmd::Properties)), Do("Panel de objetos", thing(ObjectCmd::Pane)), Do("Reglas", dr(DrawCmd::Rulers)), GRID, Rest, Line,
     DARK, INTERFACE, Line, BUTTONS, FULL, ZOOM, ZOOM_IN, ZOOM_OUT, ZOOM_FIT, ZOOM_CHOSEN,
 ];
@@ -406,8 +406,13 @@ macro_rules! objects {
 }
 const OBJECT: Row = Sub("Objeto", objects!(), &[]);
 const OBJECT_WRITER: Row = Sub("Objeto", objects!(Always("Convertir en texto lo incrustado de otros programas", "", wl(Am::Dissolve))), &[]);
+const SECTION_BREAKS: Row = Sub(
+    "Salto de sección",
+    &[Do("Salto de sección en página siguiente", wr(Wr::SectionBreak)), Do("Salto de sección continuo", wr(Wr::SectionBreakOf(0))), Do("Salto de sección en página par", wr(Wr::SectionBreakOf(1))), Do("Salto de sección en página impar", wr(Wr::SectionBreakOf(2)))],
+    &[Menu(Action::InsertMenu)],
+);
 const INSERT_WRITER: &[Row] = &[
-    Do("Salto de página", Action::PageBreak), Do("Salto de columna", wr(Wr::ColumnBreak)), Do("Salto de sección", wr(Wr::SectionBreak)), Do("Página en blanco", wt(Wt::BlankPage)), Do("Portada…", wt(Wt::Cover)), Do("Quitar la portada", wt(Wt::RemoveCover)), Line,
+    Do("Salto de página", Action::PageBreak), Do("Salto de columna", wr(Wr::ColumnBreak)), SECTION_BREAKS, Do("Página en blanco", wt(Wt::BlankPage)), Do("Portada…", wt(Wt::Cover)), Do("Quitar la portada", wt(Wt::RemoveCover)), Line,
     Do("Imagen…", Action::Image), Do("Gráfico…", opens(Open::NewChart)), Do("Ecuación…", Action::Equation), Do("Forma…", wl(Am::ShapesMenu)), Do("Cuadro de texto", wl(Am::Draw(0))), DIAGRAM, FONTWORK, QR, Do("Línea horizontal", wt(Wt::Line)), Do("Documento…", wl(Am::InsertDocument)), OBJECT_WRITER, SIGNATURE, Line,
     Do("Hipervínculo…", wr(Wr::Link)), Do("Marcador y referencia…", wr(Wr::Bookmarks)), Do("Comentario…", wr(Wr::Comment)), Do("Nota al pie", wr(Wr::Note(false))), Do("Nota al final", wr(Wr::Note(true))), Do("Leyenda…", wl(Am::Legend)), Do("Índices, referencias y citas…", wl(Am::ReferencesMenu)), Line,
     Do("Caracteres especiales…", wr(Wr::SpecialChars)), Do("Campos y primera página…", wr(Wr::FieldsMenu)), Do("Campos de formulario…", Action::Shared(Cmd::Form(Fo::Menu))), Always("Encabezado…", "", Action::OpenHeaderFooter(false)), Always("Pie y número de página…", "", Action::OpenHeaderFooter(true)), Do("Secciones con nombre…", wl(Am::NamedSections)), Do("Sobre…", opens(Open::Envelope)), Rest,
@@ -569,7 +574,7 @@ const TABLE_WRITER: &[Row] = &[
     ], TABLES),
     Sub("Eliminar", &[Do("Eliminar fila", Action::TableCells(false, true)), Do("Eliminar columna", Action::TableCells(true, true)), Do("Eliminar tabla", Action::RemoveTable)], TABLES),
     Do("Seleccionar", wt(Wt::SelectMenu)), Line,
-    Do("Combinar celdas", wl(Am::Merge)), Do("Dividir celda", wl(Am::Divide)), Do("Dividir tabla", wl(Am::SplitTable)), Do("Unir con la tabla siguiente", wl(Am::JoinTables)), Line,
+    Do("Combinar celdas", wl(Am::Merge)), Do("Dividir celda…", wl(Am::Divide)), Do("Dividir tabla", wl(Am::SplitTable)), Do("Unir con la tabla siguiente", wl(Am::JoinTables)), Line,
     Sub("Tamaño", &[Do("Ancho de columna y alto de fila…", wl(Am::TableSize)), Do("Ancho óptimo de las columnas", wt(Wt::FitColumns)), Do("Distribuir columnas", wl(Am::Distribute(true))), Do("Distribuir filas", wl(Am::Distribute(false)))], TABLES), Line,
     Do("Convertir texto en tabla…", wl(Am::TextToTable)), Do("Convertir tabla en texto…", wl(Am::TableToText)), Line,
     Do("Fórmula…", wl(Am::TableFormula)), Do("Actualizar fórmulas", wl(Am::UpdateFormulas)), Do("Ordenar filas…", wl(Am::Sort)), Always("Reconocer números al escribir", "", wl(Am::TableNumbers)), Line,
@@ -617,7 +622,7 @@ const SLIDE_IMPRESS: &[Row] = &[
         Always("Plegar o desplegar la sección", "", deck(DeckCmd::Section(SectionCmd::Fold))), Always("Plegar todas las secciones", "", deck(DeckCmd::Section(SectionCmd::FoldAll(true)))), Always("Desplegar todas las secciones", "", deck(DeckCmd::Section(SectionCmd::FoldAll(false)))), Line,
         Always("Quitar la sección sin sus diapositivas", "", deck(DeckCmd::Section(SectionCmd::Remove))), Always("Eliminar la sección y sus diapositivas", "", deck(DeckCmd::Section(SectionCmd::Delete))),
     ], &[]), Line,
-    Always("Diseño de esta diapositiva", "", im(Im::LayoutMenu)), Always("Diseños de diapositiva…", "", master(OpP::Designs)), Always("Fondo…", "", master(OpP::BackgroundMenu)), Always("Colores y fuentes…", "", master(OpP::Colors)), Always("Propiedades de la diapositiva…", "", deck(DeckCmd::Properties)), Line,
+    Always("Diseño de esta diapositiva", "", im(Im::LayoutMenu)), Always("Restablecer la diapositiva", "", deck(DeckCmd::Reset)), Always("Diseños de diapositiva…", "", master(OpP::Designs)), Always("Fondo…", "", master(OpP::BackgroundMenu)), Always("Colores y fuentes…", "", master(OpP::Colors)), Always("Propiedades de la diapositiva…", "", deck(DeckCmd::Properties)), Line,
     Always("Transición", "", im(Im::TransitionMenu)), Always("Animación", "", im(Im::AnimationMenu)),
 ];
 const SHOW_IMPRESS: &[Row] = &[

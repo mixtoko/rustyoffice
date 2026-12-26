@@ -1,8 +1,8 @@
-//! Cross-references, the options of the table of contents, citations with their sources, and
+//! Cross-references, citations with their sources, and
 //! bringing it all up to date (F9).
 use super::dialog::{Dialog, Listing, Target, Value};
 use super::*;
-use document::edit::{CITATION_STYLES, Citation, RefKind, RefShow, RefTarget, Source, TocOptions, Updated};
+use document::edit::{CITATION_STYLES, Citation, RefKind, RefShow, RefTarget, Source, Updated};
 
 /// Fields of the reference dialog.
 const KIND: usize = 0;
@@ -10,7 +10,6 @@ const LIST: usize = 1;
 const SHOW: usize = 2;
 const LINK: usize = 3;
 
-const LEADERS: [(&str, Option<char>); 4] = [("Puntos", Some('.')), ("Guiones", Some('-')), ("Línea", Some('_')), ("Nada", None)];
 const SOURCE_KINDS: [&str; 8] = ["Libro", "Capítulo de un libro", "Artículo de revista", "Página web", "Ponencia de un congreso", "Informe", "Artículo de prensa", "Otro"];
 
 type Pages<'a> = &'a dyn Fn(u32) -> Option<usize>;
@@ -53,30 +52,6 @@ fn targets_of(v: &[RefTarget], k: &RefKind) -> Vec<(u32, String)> {
 fn source_line(s: &Source) -> String {
     let who = ooxml::bibliography::authors_text(s);
     [who.as_str(), &s.year, &s.title].iter().filter(|x| !x.is_empty()).copied().collect::<Vec<_>>().join(", ")
-}
-/// The styles that a table of contents lists besides the headings, as they are typed.
-fn said_styles(v: &[(String, u8)], names: &[(String, String)]) -> String {
-    let shown = |n: &str| names.iter().find(|x| x.0.eq_ignore_ascii_case(n)).map_or(n.to_string(), |x| x.1.clone());
-    v.iter().map(|(n, l)| format!("{}: {l}", shown(n))).collect::<Vec<_>>().join("; ")
-}
-/// `Subtítulo: 1; Anexo: 2`. Without a level, the first.
-fn read_styles(s: &str, names: &[(String, String)]) -> Result<Vec<(String, u8)>, String> {
-    let mut v = vec![];
-    for p in s.split(';').map(str::trim).filter(|p| !p.is_empty()).take(50) {
-        let (name, level) = match p.rsplit_once(':').map(|(n, l)| (n.trim(), l.trim().parse::<u8>())) {
-            Some((n, Ok(l @ 1..=9))) => (n, l),
-            Some((_, Ok(_))) => return Err(crate::lang::tr("El nivel va de 1 a 9").into()),
-            _ => (p, 1),
-        };
-        let same = |a: &str| a.to_lowercase() == name.to_lowercase();
-        let of = names.iter().find(|n| same(&n.1)).or_else(|| names.iter().find(|n| same(&n.0))).ok_or(trf!("No hay ningún estilo «{}»", name))?;
-        v.push((of.0.clone(), level));
-    }
-    Ok(v)
-}
-/// Whether an index may list no heading at all: it has other things to list.
-fn others(o: &TocOptions) -> bool {
-    o.levels == 0 || o.marks.is_some() || !o.styles.is_empty()
 }
 /// A short name nobody has: the surname and the year.
 fn new_tag(s: &Source, v: &[Source]) -> String {
@@ -215,46 +190,6 @@ impl App {
         }
         let link = d.is_checked(LINK);
         self.edit_with_pages(|e, s, page| Ok((e.insert_cross_reference(s, t, show, link, page)?, ()))).map_or(Ok(()), Ok)
-    }
-
-    // ---------- Table of contents ----------
-
-    fn contents_dialog(&mut self) {
-        let Some(e) = self.vw_layout().and_then(|v| v.editor_mut()) else { return };
-        let names = e.styles_to_list();
-        let o = e.toc_options().unwrap_or_else(|| TocOptions { title: crate::lang::tr("Índice").into(), ..Default::default() });
-        let leader = LEADERS.iter().position(|l| l.1 == o.leader).unwrap_or(0);
-        let none = others(&o).then(|| crate::lang::tr("Ninguno").to_string());
-        let levels = none.into_iter().chain((1..=9).map(|n| n.to_string())).collect();
-        let fields = vec![
-            ("Título", Value::Text(TextField::new(&o.title))),
-            ("Niveles de título", Value::Choose(o.levels.min(9) as usize - usize::from(!others(&o)), levels)),
-            ("Números de página", Value::Check(o.pages)),
-            ("Relleno hasta el número", Value::Choose(leader, LEADERS.iter().map(|l| l.0.to_string()).collect())),
-            ("Con enlace a cada título", Value::Check(o.links)),
-            ("También los estilos (nombre: nivel)", Value::Text(TextField::new(&said_styles(&o.styles, &names)))),
-            ("Añadir un estilo", Value::Choose(0, std::iter::once(String::new()).chain(names.iter().map(|n| n.1.clone())).collect())),
-        ];
-        let tab = self.layout_tab();
-        self.open_layout_dialog(Dialog::new("Índice", Target::Contents(Box::new(o), names), fields, tab));
-    }
-    /// The style chosen goes to the list of them.
-    pub(super) fn refresh_contents_dialog(&mut self) {
-        let Some(d) = self.writer_layout.dialog.as_mut().filter(|d| matches!(d.para, Target::Contents(..))) else { return };
-        let Some((_, Value::Choose(k @ 1.., names))) = d.fields.get_mut(6) else { return };
-        let name = names[*k].clone();
-        *k = 0;
-        let now = d.text(5);
-        let now = now.trim().trim_end_matches(';').trim_end();
-        d.fields[5].1 = Value::Text(TextField::new(&format!("{now}{}{name}: 1", if now.is_empty() { "" } else { "; " })));
-        d.focus = 5;
-    }
-    pub(super) fn accept_contents(&mut self, d: &Dialog) -> Result<(), String> {
-        let Target::Contents(before, names) = &d.para else { return Ok(()) };
-        let styles = if d.is_same(5) { before.styles.clone() } else { read_styles(&d.text(5), names)? };
-        let o = TocOptions { title: d.text(0).trim().into(), levels: d.selected(1) as u8 + u8::from(!others(before)), pages: d.is_checked(2), leader: LEADERS[d.selected(3).min(3)].1, links: d.is_checked(4), styles, marks: before.marks.clone() };
-        self.edit_with_pages(|e, s, page| Ok((e.put_toc(s, &o, page)?, ())));
-        Ok(())
     }
 
     // ---------- Citations ----------

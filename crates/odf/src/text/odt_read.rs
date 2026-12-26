@@ -498,6 +498,7 @@ impl<'a> Reader<'a> {
         }
         self.doc.sections = std::mem::take(&mut self.sections);
         super::index_source::unmarked(&mut self.doc.sections);
+        super::index_source::chapters(&mut self.doc);
         super::typography::settle_hyphenation(&mut self.doc);
         if !super::named_sections::any_visible(self.doc.sections.iter().flat_map(|s| &s.blocks)) {
             self.doc.sections.last_mut().unwrap().blocks.push(Block::P(Paragraph::default()));

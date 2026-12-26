@@ -5,6 +5,7 @@
 use super::dom::{xml_escape, E};
 use super::model::*;
 use super::references::{index_instruction, odf_index};
+use ooxml::toc_entry::{CHAPTER, Entries};
 use std::fmt::Write;
 use std::sync::Arc;
 
@@ -43,7 +44,11 @@ pub fn other(sdt: &E) -> Option<(Index, usize)> {
 /// The instruction of an index, without what is marked for it, which depends on the document.
 fn made(x: &Index) -> String {
     match &x.kind {
-        IndexKind::Contents { levels, links, pages, styles, .. } => index_instruction(&Index { kind: IndexKind::Contents { levels: *levels, links: *links, pages: *pages, styles: styles.clone(), marks: None }, ..Default::default() }).0,
+        IndexKind::Contents { levels, links, pages, styles, entries, within, .. } => {
+            let within = within.as_ref().map(|_| CHAPTER.to_string());
+            let kind = IndexKind::Contents { levels: *levels, links: *links, pages: *pages, styles: styles.clone(), marks: None, entries: entries.clone(), within };
+            index_instruction(&Index { kind, ..Default::default() }).0 + &entries.code()
+        }
         _ => index_instruction(x).0,
     }
 }
@@ -68,6 +73,91 @@ pub fn unmarked(sections: &mut [Section]) {
     }
     if !marked(sections) {
         sections.iter_mut().for_each(|s| each(&mut s.blocks));
+    }
+}
+/// Those of a chapter keep to a bookmark in Word: it goes from the heading of the first level before the
+/// index to the next one, or over the whole document if there is none before, as in LibreOffice.
+pub fn chapters(d: &mut Doc) {
+    let of_styles = d.outlines();
+    // Where the headings are, and the indexes with the number of headings before them.
+    let (mut headings, mut wanted) = (vec![], vec![]);
+    for (i, s) in d.sections.iter().enumerate() {
+        for (k, b) in s.blocks.iter().enumerate() {
+            match b {
+                Block::P(p) => {
+                    let level = p.pp.outline.or_else(|| of_styles.get(p.style.as_deref()?).copied());
+                    if level == Some(1) && !p.text().trim().is_empty() {
+                        headings.push((i, k));
+                    }
+                }
+                Block::Index(Index { kind: IndexKind::Contents { within: Some(_), .. }, .. }) => wanted.push((i, k, headings.len())),
+                _ => {}
+            }
+        }
+    }
+    if wanted.is_empty() {
+        return;
+    }
+    let edge = |d: &Doc, last: bool| {
+        let mut all = d.sections.iter().enumerate().flat_map(|(i, s)| s.blocks.iter().enumerate().filter(|b| matches!(b.1, Block::P(_))).map(move |b| (i, b.0)));
+        if last { all.last() } else { all.next() }
+    };
+    let (Some(first), Some(last)) = (edge(d, false), edge(d, true)) else { return };
+    let mut put = |(i, k): (usize, usize), end: bool, x: Ins| {
+        if let Block::P(p) = &mut d.sections[i].blocks[k] {
+            let at = if end { p.ins.len() } else { 0 };
+            p.ins.insert(at, x);
+        }
+    };
+    // Those of the same chapter keep to the same bookmark.
+    let mut names = vec![];
+    let mut last_one: Option<(usize, String)> = None;
+    for (i, k, before) in wanted {
+        if let Some((_, name)) = last_one.as_ref().filter(|x| x.0 == before) {
+            names.push((i, k, name.clone()));
+            continue;
+        }
+        let name = format!("{CHAPTER}{}", names.len() + 1);
+        match before.checked_sub(1) {
+            Some(own) => {
+                put(headings[own], false, Ins::BookmarkStart(name.clone()));
+                let next = headings.get(before);
+                put(*next.unwrap_or(&last), next.is_none(), Ins::BookmarkEnd(name.clone()));
+            }
+            None => {
+                put(first, false, Ins::BookmarkStart(name.clone()));
+                put(last, true, Ins::BookmarkEnd(name.clone()));
+            }
+        }
+        last_one = Some((before, name.clone()));
+        names.push((i, k, name));
+    }
+    for (i, k, name) in names {
+        if let Block::Index(Index { kind: IndexKind::Contents { within, .. }, .. }) = &mut d.sections[i].blocks[k] {
+            *within = Some(name);
+        }
+    }
+}
+/// ODF only has those of a chapter: that of any other bookmark becomes one.
+pub fn warn_within(d: &mut Doc) {
+    let mut on = false;
+    let own = |b: &Block| matches!(b, Block::Index(Index { kind: IndexKind::Contents { within: Some(n), .. }, .. }) if !n.starts_with(CHAPTER));
+    d.sections.iter().for_each(|s| on |= s.blocks.iter().any(own));
+    if on {
+        d.warn("El índice limitado a un marcador se guarda en ODT como índice de su capítulo.");
+    }
+}
+/// What the control of a table of contents says of its entries, that its field cannot (`ro:entry`).
+pub fn entry(x: &Index) -> String {
+    match &x.kind {
+        IndexKind::Contents { entries, pages, .. } if !entries.in_word(*pages) => format!(" ro:entry=\"{}\"", xml_escape(&entries.code())),
+        _ => String::new(),
+    }
+}
+pub fn read_entry(c: &E, x: &mut Index) {
+    if let (IndexKind::Contents { entries, pages, .. }, Some(e)) = (&mut x.kind, c.attr("ro:entry").and_then(Entries::read_code)) {
+        *pages = e.pages(*pages);
+        *entries = e;
     }
 }
 /// Its title goes before its section, if it is only of paragraphs.

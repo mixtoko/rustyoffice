@@ -990,7 +990,7 @@ pub struct Note {
 pub enum Start {
     Continuous,
     Page,
-    ParaProps,
+    EvenPage,
     OddPage,
 }
 pub type Story = Option<Arc<Vec<Block>>>;
@@ -1218,7 +1218,7 @@ impl UsualLetters {
 /// What is known of the start of a document without an editor.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Opening {
-    /// The document does not say that it cannot be changed.
+    /// The document does not say that it cannot be changed, or it is a form to fill in.
     pub editable: bool,
     /// Name of the style of the first paragraph, as `edit::StyleName` has it, and whether it is the document's own.
     pub style: (String, bool),

@@ -67,6 +67,27 @@ fn text_goes_round_both_sides_of_a_centred_object() {
     assert_eq!(p[0].texts.iter().filter(|t| &*t.shape.text == "palabra").count(), 120);
 }
 
+/// What floats beside a word that is in the middle of it does not cut it.
+#[test]
+fn an_anchor_inside_a_word_does_not_cut_it() {
+    let run = |floats: bool| {
+        let mut a = para(&format!("{}dura", "palabra ".repeat(5)));
+        let anchor = Anchor { h: (RelativeTo::Margin, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(200.)), fitting: Wrap::Nothing, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4], contour: None };
+        if floats {
+            push_run(&mut a, RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), drawing: Drawing::Stub("x".into()), width: 50., height: 20., anchor: Some(anchor) })));
+        }
+        push_run(&mut a, RunContent::Text("nte mucho tiempo".into()));
+        let mut d = doc(vec![Block::Paragraph(a)]);
+        // As wide as the line with half of the word.
+        d.sections[0].width = 300.;
+        build(&d)[0].texts.iter().filter(|t| t.source.p == 0).map(|t| (t.shape.text.to_string(), (t.y * 10.) as i32)).collect::<Vec<_>>()
+    };
+    let y = |v: &[(String, i32)], t: &str| v.iter().find(|x| x.0.starts_with(t)).map(|x| x.1);
+    let (without, with) = (run(false), run(true));
+    assert_eq!(y(&with, "dura"), y(&without, "dura"));
+    assert_eq!(y(&with, "nte").or(y(&with, "durante")), y(&with, "dura"), "{with:?}");
+}
+
 #[test]
 fn borders_push_the_next_paragraph() {
     let mut a = para("uno");

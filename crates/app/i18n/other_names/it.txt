@@ -4,16 +4,40 @@
 =all
 Letters(Brush)	copia formato; pennello; clona formattazione
 PasteValues	incolla valori; trasponi; opzioni incolla
-Print	anteprima di stampa; stampante
+Print	anteprima di stampa; stampante; stampa selezione; stampa fronte retro
 ExportPdf	salva come pdf; crea pdf; converti in pdf
 Password(SaveAs)	crittografa con password; proteggi con password
-Common(Preferences)	opzioni; impostazioni; lingua dell'interfaccia
+Common(Preferences)	opzioni; impostazioni; lingua dell'interfaccia; nome utente; salvataggio automatico; carattere predefinito; unità di misura
 MyBars(Open(Quick))	personalizza barra multifunzione; barra di accesso rapido; barre degli strumenti
 Herr(SpecialChars)	inserisci simbolo; simboli
 Shared(Diagram)	smartart; organigramma
 Shared(Fontwork)	wordart; effetti testo
 Shared(File(Versions))	cronologia versioni; versioni precedenti
 Herr(Properties)	informazioni sul documento; autore; metadati
+SaveAs	rinomina; cambia tipo di file; salva in un altro formato; esporta
+Shared(File(SaveCopy))	salva una copia; duplica file
+Shared(File(Lighter))	comprimi immagini; riduci dimensione file
+Shared(File(Reload))	ripristina; ignora modifiche
+Shared(Mail)	condividi; invia come allegato; posta elettronica
+RecentMenu(false)	file recenti; apri recenti
+Common(Templates)	nuovo da modello; gestione modelli
+Keys(Change)	personalizza tastiera; personalizza scorciatoie
+Keys(Help)	tasti di scelta rapida; scorciatoie da tastiera
+Spell(Check)	controllo ortografia e grammatica; correttore ortografico; revisione
+Spell(AutocorrectOptions)	correzione automatica; virgolette tipografiche; formattazione automatica
+Spell(LangMenu)	lingua di correzione; imposta lingua
+Spell(Dictionaries)	installa dizionario
+Find	ricerca; trova testo; riquadro di spostamento
+Keys(Replace)	trova e sostituisci
+Shared(Repeat)	ripeti ultima azione
+Windows(New)	affianca; due finestre
+Theme	modalità scura; modalità chiara; tema nero
+Shared(FullScreen)	nascondi barre; nascondi barra multifunzione
+Ribbon(Use(true))	interfaccia a schede; mostra barra multifunzione
+Help(Guide)	manuale; guida utente; esercitazione
+Help(About)	versione; informazioni sul prodotto
+Dialog(Open(Picture))	inserisci immagine; immagine da file
+Signing(ExportSigned)	firma digitale; firma documento; certificato
 =calc
 Dialog(Calc(More(Quick(Merge { rows: true }))))	unisci attraverso; unisci righe
 Habit(PasteOnly(0))	incolla valori; incolla senza formule
@@ -78,5 +102,84 @@ Data(Group(true))	raggruppa righe; struttura; raggruppa
 BordersMenu	bordi celle; linee delle celle
 Dialog(Calc(More(Show(Gridlines))))	togli griglia; nascondi griglia
 =writer
+MenuColor(true)	evidenziare; evidenziatore; colore evidenziatore testo
+Writer(Paragraph)	rientro; rientro sporgente; rientro prima riga; spaziatura; mantieni con il successivo
+LineSpacingMenu	interlinea doppia; spaziatura linee e paragrafi; interlinea singola
+WriterLayout(Navigator)	riquadro di spostamento; struttura del documento; mappa documento
+WriterLayout(Tool(Colors))	tema; temi; set di stili; formattazione documento; tipi di carattere del tema
+WriterLayout(Contents)	sommario; indice; indice generale
+WriterLayout(FiguresIndex)	indice delle figure; indice delle tabelle
+WriterLayout(Reference)	riferimento incrociato
+WriterLayout(Citation)	bibliografia; apa; fonti; inserisci citazione
+WriterLayout(Legend)	didascalia; inserisci didascalia
+Writer(Note(false))	nota a piè di pagina
+Writer(Track)	revisioni; rileva modifiche; registra modifiche
+Writer(Compare(Combine))	unisci documenti; combina revisioni
+WriterLayout(Protect)	limita modifica; sola lettura
+MailMerge(Open)	stampa unione; lettere tipo; lettere
+WriterLayout(PageFormat)	imposta pagina; stile di pagina; rilegatura; formato carta
+Ribbon(Part(Turned))	orizzontale; verticale; orientamento pagina
+WriterLayout(TurnPage)	una sola pagina orizzontale
+Writer(DifferentFirst)	diversi per la prima pagina
+Ribbon(Part(PageNumber(true)))	numeri di pagina; numerare le pagine
+Writer(SectionBreak)	nuova sezione; interruzione manuale
+WriterLayout(AutoText)	glossario; parti rapide; blocchi predefiniti
+WriterLayout(Thesaurus)	sinonimi; thesaurus
+Shared(Aloud(Read))	leggi ad alta voce
+WriterLayout(TabStops)	tabulazioni; punti di riempimento
+Letters(Dialog)	tipo di carattere; formato carattere; spaziatura caratteri
+Shared(Form(Menu))	controlli contenuto; sviluppo; casella di controllo; modulo
+WriterLayout(Marks)	caratteri non stampabili; mostra tutto; segni di paragrafo
+WriterLayout(PageColorMenu)	sfondo pagina
+WriterLayout(Fill)	sfondo; riempimento
+Ribbon(Part(Borders))	bordi e sfondo; riquadro
+TableMenu	griglia; nuova tabella
+WriterLayout(TextToTable)	converti testo in tabella
+WriterLayout(WrapMenu)	disponi testo; davanti al testo; dietro al testo; in linea con il testo
+StylesMenu	raccolta stili; titolo 1
+Letters(Caps)	maiuscole/minuscole; tutto maiuscolo
 =impress
+Ribbon(Part(Slides(Show(0))))	visualizzazione relatore; due schermi
+Print	stampati; stampare le note; diapositive per pagina
+Shared(ToDiagram)	converti in smartart
+Impress(Master(BackgroundMenu))	formato sfondo; stili sfondo; colore di sfondo; immagine di sfondo
+Ribbon(Part(SlideSizes))	widescreen; 16:9; 4:3; formato diapositiva; imposta pagina
+Impress(Master(Designs))	temi; tema; modelli struttura; schemi
+Impress(Master(Colors))	varianti; colori tema; tipi di carattere tema
+Impress(Extra(Obj(Object(Pane))))	riquadro di selezione; navigatore; nascondere oggetto
+Impress(Extra(Obj(Object(Properties))))	formato forma; effetti forma; ombreggiatura; riflesso; alone; testo alternativo; altezza e larghezza
+Impress(Extra(Obj(Object(Style))))	stili forma; stili veloci
+Shared(Recolor)	rimuovi sfondo; imposta colore trasparente
+Shared(File(Lighter))	comprimi immagini; ridurre dimensioni file
+Impress(Extra(Obj(Deck(Import))))	riutilizza diapositive; inserire diapositive da file; unire presentazioni
+Impress(Extra(Obj(ClickAction)))	pulsanti di azione; interazione; collegamento a una diapositiva
+Impress(Extra(InsertMedia))	inserire video; inserire musica; suono; filmato
+Impress(Extra(Rehearse))	prova intervalli; presentazione cronometrata
+Impress(Master(Video))	crea un video; salva come video; mp4
+Impress(ExportPng)	salva come immagine; salva come jpg
+Impress(Master(Footer))	numero diapositiva; intestazione e piè di pagina; data e ora
+Ribbon(Part(Slides(Anchors)))	allinea testo; ancoraggio del testo
+Impress(Extra(Obj(Crop)))	ritaglia in base a forma; proporzioni
+Impress(Extra(AnimationPane))	riquadro animazione; animazione personalizzata; rimuovere animazione
+Impress(TransitionMenu)	cambio diapositiva; effetto tra diapositive
+Impress(Extra(ShowSettings))	imposta presentazione; ciclo continuo; chiosco
+Present	dall'inizio; avvia presentazione
+Impress(Mode(3))	visualizzazione struttura
+LineSpacingMenu	interlinea; spazio tra paragrafi
 =draw
+Shared(ToDiagram)	converti in smartart
+Impress(Master(BackgroundMenu))	formato sfondo; stili sfondo; colore di sfondo; immagine di sfondo
+Impress(Master(Colors))	varianti; colori tema; tipi di carattere tema
+Impress(Extra(Obj(Object(Pane))))	riquadro di selezione; navigatore; nascondere oggetto
+Impress(Extra(Obj(Object(Properties))))	formato forma; effetti forma; ombreggiatura; riflesso; alone; testo alternativo; altezza e larghezza
+Impress(Extra(Obj(Object(Style))))	stili forma; stili veloci
+Shared(Recolor)	rimuovi sfondo; imposta colore trasparente
+Shared(File(Lighter))	comprimi immagini; ridurre dimensioni file
+Impress(Extra(Obj(ClickAction)))	pulsanti di azione; interazione; collegamento a una diapositiva
+Impress(Extra(InsertMedia))	inserire video; inserire musica; suono; filmato
+Ribbon(Part(Slides(Anchors)))	allinea testo; ancoraggio del testo
+Impress(Extra(Obj(Crop)))	ritaglia in base a forma; proporzioni
+LineSpacingMenu	interlinea; spazio tra paragrafi
+>Insertar/Conector	connettori; linea tra forme; diagramma di flusso
+Impress(Drawing(Tool(PageDialog)))	dimensioni pagina; formato carta; orientamento; margini; manifesto; a3
+WriterLayout(Redact(Drag))	oscurare dati; oscuramento

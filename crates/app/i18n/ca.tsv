@@ -4731,6 +4731,15 @@ No se ha guardado: elige otra vez la contraseña	No s’ha desat: torneu a triar
 Imprimir los comentarios al final	Imprimeix els comentaris al final
 RustyOffice tiene abierto este archivo ({})	El RustyOffice té obert aquest fitxer ({})
 RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	El RustyOffice té obert aquest fitxer ({}): mentrestant no es desa automàticament
+Microsoft Office tiene abierto este archivo ({})	El Microsoft Office té obert aquest fitxer ({})
+Microsoft Office tiene abierto este archivo ({}): mientras tanto no se guarda solo	El Microsoft Office té obert aquest fitxer ({}): mentrestant no es desa automàticament
+Escribe para buscar	Escriviu per cercar
+Fijar en la lista	Fixa a la llista
+Ningún documento reciente se llama así	Cap document recent no es diu així
+Varias a la vez	Diverses alhora
+Abrir la carpeta que lo contiene	Obre la carpeta que el conté
+Cerrar las demás	Tanca les altres
+Copiar la ruta	Copia el camí
 Guardar como imagen…	Desa com a imatge…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Hi ha formats condicionals o validacions en massa trossos: no han anat amb les cel·les.
 {} con fórmula	{} amb fórmula
@@ -6076,6 +6085,32 @@ Siguiente zona editable	Zona editable següent
 Documento protegido: solo se puede cambiar lo que está marcado	Document protegit: només es pot canviar el que està marcat
 No hay ninguna zona editable: las hay en documentos protegidos que las marcan	No hi ha cap zona editable: n'hi ha en documents protegits que les marquen
 Ese archivo es este mismo documento	Aquest fitxer és aquest mateix document
+Alinear el texto en vertical	Alinea el text en vertical
+Alinear en el centro	Alinea al mig
+Bordes interiores	Vores interiors
+Color de resaltado del texto	Color de ressaltat del text
+Columnas de texto	Columnes de text
+Consola del presentador	Consola del presentador
+Duración	Durada
+Elige una forma con animación	Trieu una forma amb animació
+Esta transición no tiene opciones	Aquesta transició no té opcions
+Monitores	Monitors
+Mover antes	Mou abans
+Mover después	Mou després
+No pasa sola	No passa sola
+Opciones de efectos	Opcions d’efectes
+Pasar sola	Passa sola
+Reproducir la narración	Reprodueix la narració
+Restablecer	Restableix
+Restablecer la diapositiva	Restableix la diapositiva
+Rosa	Rosa
+Seleccionar columna	Selecciona la columna
+Seleccionar fila	Selecciona la fila
+Seleccionar tabla	Selecciona la taula
+Sin resaltado	Sense ressaltat
+Sonido…	So…
+Turquesa	Turquesa
+Usar los tiempos	Utilitza els temps
 Estilo millares	Estil de milers
 Más formatos de número…	Més formats de nombre…
 Al combinarlas queda una sola celda en cada fila.	En combinar-les queda una sola cel·la a cada fila.
@@ -6125,3 +6160,65 @@ El libro no tiene comentarios	El llibre no té comentaris
 Todos los comentarios	Tots els comentaris
 Imprimir títulos y cuadrícula…	Imprimeix títols i quadrícula…
 Los que usa el libro y los más usados	Els del llibre i els més usats
+Añadir una parte	Afegeix una part
+Partes de la entrada	Parts de l'entrada
+Cada entrada	Cada entrada
+Cada entrada necesita al menos el texto, el número o la página	Cada entrada necessita almenys el text, el número o la pàgina
+El marcador «{}»	L'adreça d'interès «{}»
+Nivel que se cambia	Nivell que es canvia
+No se entiende «{}». Entre llaves van solo: {}	No s'entén «{}». Entre claus només hi van: {}
+Otro nuevo, donde está el cursor	Un altre de nou, on és el cursor
+Qué recorre	Què recorre
+Solo el capítulo en que está	Només el capítol on és
+entrada::número	número
+entrada::texto	text
+tabulación	tabulació
+página	pàgina
+Giro básico	Gir bàsic
+Bumerán	Bumerang
+Molinete	Molinet
+Caer	Cau
+Latigazo	Fuetada
+Giro alrededor del centro	Gir al voltant del centre
+Curva hacia abajo	Corba cap avall
+Voltereta	Tombarella
+Color complementario 2	Color complementari 2
+Color de contraste	Color de contrast
+Pulso de color	Pols de color
+Crecer con color	Creix amb color
+Óvalo	Oval
+Triángulo invertido	Triangle invertit
+Cuadrado invertido	Quadrat invertit
+Luna creciente	Lluna creixent
+Rizo	Ris
+Muelle	Molla
+Onda que se apaga	Ona que s'apaga
+Latido	Batec
+Botes a la izquierda	Bots a l'esquerra
+Patrón de documentos…	Patró de documents…
+Patrón de documentos	Patró de documents
+Lo mismo que en las páginas de notas	El mateix que a les pàgines de notes
+Se ve al imprimir varias diapositivas en cada hoja.	Es veu en imprimir diverses diapositives a cada full.
+Salto de sección continuo	Salt de secció continu
+Salto de sección en página par	Salt de secció en pàgina parella
+Salto de sección en página impar	Salt de secció en pàgina senar
+Encabezado de la primera página	Capçalera de la primera pàgina
+Pie de la primera página	Peu de la primera pàgina
+Encabezado de las páginas pares	Capçalera de les pàgines parelles
+Pie de las páginas pares	Peu de les pàgines parelles
+Entra primero en el encabezado o en el pie, con un doble clic	Entra primer a la capçalera o al peu, amb un doble clic
+Es la primera sección: no hay ninguna anterior	És la primera secció: no n'hi ha cap d'anterior
+igual que la anterior	igual que l'anterior
+sección {}	secció {}
+Vincular a la sección anterior	Enllaça amb la secció anterior
+Opciones de interlineado…	Opcions d'interlineat…
+Estimado/a {}:	Benvolgut/uda {}:
+Las columnas de los datos no dicen cuál es cada una: pon los campos de uno en uno	Les columnes de les dades no diuen quina és cadascuna: posa els camps d'un en un
+Bloque de direcciones	Bloc d'adreces
+Línea de saludo	Línia de salutació
+Márgenes moderados (1,9 cm a los lados)	Marges moderades (1,9 cm als costats)
+Modificar el estilo…	Modifica l'estil…
+Todos los estilos	Tots els estils
+Salto de sección en página siguiente	Salt de secció a la pàgina següent
+Número de columnas	Nombre de columnes
+Número de filas	Nombre de files

@@ -18,6 +18,8 @@ const LABEL_W: f32 = 116.;
 const LEFT_W: f32 = 520.;
 /// Side of each thumbnail, in logical pixels.
 const SIDE: f32 = 150.;
+/// How much wider than the options the dialog gets for the preview, at most.
+const PREVIEW_W: f32 = 640.;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Mode {
@@ -118,6 +120,12 @@ pub(super) enum Press {
     Interleaved,
     /// The marks to cut a poster.
     Marks,
+    /// This sheet of the preview, large.
+    Sheet(usize),
+    /// One sheet of the preview, or many.
+    Many,
+    /// The sheet that is seen, from nearer.
+    Nearer,
     Accept,
     Visor,
     Cancel,
@@ -269,6 +277,18 @@ pub(super) struct Dialog {
     requested: HashSet<(usize, (u32, u32))>,
     from: f32,
     preview_height: f32,
+    /// The preview is of all the sheets, small, and not of one.
+    many: bool,
+    /// The one that is seen large.
+    sheet: usize,
+    /// It is seen from near: the point of it that is in the middle, from 0 to 1.
+    near: Option<(f32, f32)>,
+    /// Where it was painted, and where the preview begins.
+    seen: Rect,
+    preview_x: f32,
+    /// The first row in sight, when they do not all fit, and the row of the keyboard when last painted.
+    top: usize,
+    shown_focus: usize,
 }
 /// Dialog state and what is remembered between uses.
 #[derive(Default)]
@@ -402,7 +422,7 @@ impl Dialog {
     fn show_pane(&mut self, i: usize) {
         let i = i.min(self.panes.len() - 1);
         if i != self.pane {
-            (self.pane, self.focus, self.rows) = (i, 0, self.panes[i].1.clone());
+            (self.pane, self.focus, self.top, self.rows) = (i, 0, 0, self.panes[i].1.clone());
         }
     }
     /// Goes to a row, wherever it is.
@@ -834,6 +854,11 @@ impl Dialog {
             Err(e) => self.error = Some(e),
         }
         self.from = self.from.min(self.preview_height);
+        self.see(self.sheet);
+    }
+    /// Goes to a sheet of the preview.
+    fn see(&mut self, i: usize) {
+        self.sheet = i.min(self.paper_sheets().saturating_sub(1));
     }
     /// Sides of paper that come out.
     fn paper_sheets(&self) -> usize {
@@ -1135,6 +1160,13 @@ impl App {
             requested: HashSet::new(),
             from: 0.,
             preview_height: 0.,
+            many: false,
+            sheet: 0,
+            near: None,
+            seen: [0.; 4],
+            preview_x: 0.,
+            top: 0,
+            shown_focus: 0,
         };
         if mode == Mode::Pdf && d.comment_places().contains(&kept.comments) {
             d.comments = kept.comments;
@@ -1297,8 +1329,18 @@ impl App {
         true
     }
     pub(super) fn print_wheel(&mut self, dy: f64) {
-        if let Some(d) = self.imp.dialog.as_mut() {
+        let Some(d) = self.imp.dialog.as_mut() else { return };
+        let options = d.mode == Mode::Pdf || self.mouse.0 < d.preview_x;
+        if options {
+            // Painting keeps it within what there is.
+            d.top = (d.top as i64 + self.wheel.rows(("print", 0), dy, 1)).max(0) as usize;
+        } else if d.many {
             d.from = (d.from + dy as f32 * 0.6).clamp(0., d.preview_height.max(0.));
+        } else if let Some((_, y)) = &mut d.near {
+            *y = (*y + dy as f32 * 0.6 / d.seen[3].max(1.)).clamp(0., 1.);
+        } else {
+            let i = d.sheet as i64 + self.wheel.rows(("print", 1), dy, 1).signum();
+            d.see(i.max(0) as usize);
         }
     }
     fn close_print(&mut self) {
@@ -1376,6 +1418,16 @@ impl App {
                     p.marks = !p.marks;
                 }
                 d.redo();
+            }
+            Press::Sheet(i) => {
+                (d.many, d.near) = (false, None);
+                d.see(i);
+            }
+            Press::Many => (d.many, d.near) = (!d.many, None),
+            Press::Nearer => {
+                let [x, y, w, h] = d.seen;
+                let (mx, my) = self.mouse;
+                d.near = d.near.is_none().then_some((((mx - x) / w.max(1.)).clamp(0., 1.), ((my - y) / h.max(1.)).clamp(0., 1.)));
             }
             Press::Accept => return self.accept_print(false),
             Press::Visor => return self.accept_print(true),
@@ -1565,8 +1617,10 @@ impl App {
             Key::Tab if m.shift => d.focus = (d.focus + n - 1) % n,
             Key::Tab | Key::Down => d.focus = (d.focus + 1) % n,
             Key::Up => d.focus = (d.focus + n - 1) % n,
-            Key::PageDown => d.from = (d.from + 300.).min(d.preview_height),
-            Key::PageUp => d.from = (d.from - 300.).max(0.),
+            Key::PageDown if d.many => d.from = (d.from + 300.).min(d.preview_height),
+            Key::PageUp if d.many => d.from = (d.from - 300.).max(0.),
+            Key::PageDown => d.see(d.sheet + 1),
+            Key::PageUp => d.see(d.sheet.saturating_sub(1)),
             Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
             _ => {
                 // On the pages row, arrows change the option and typing goes to the range.
@@ -1653,10 +1707,12 @@ impl App {
     pub(super) fn paint_print(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let Some(mut d) = self.imp.dialog.take() else { return };
         let preview = d.mode == Mode::Print;
-        let width = if preview { (LEFT_W + 360.).min(aw - 16.) } else { LEFT_W.min(aw - 16.) };
+        let width = if preview { (LEFT_W + PREVIEW_W).min(aw - 16.) } else { LEFT_W.min(aw - 16.) };
         // All the pages of the dialog are as tall as the tallest: it does not jump.
         let (most, tabs) = (d.panes.iter().map(|p| p.1.len()).max().unwrap_or(0), if d.panes.len() > 1 { 34. } else { 0. });
-        let height = (58. + tabs + most as f32 * ROW_H + 96.).min(ah - 16.).max(200.);
+        // With a sheet of paper beside them, as tall as it needs to be read.
+        let least = if preview { 780. } else { 0. };
+        let height = (58. + tabs + most as f32 * ROW_H + 96.).max(least).min(ah - 16.).max(200.);
         let (x, y) = (((aw - width) / 2.).max(4.).round(), ((ah - height) / 2.).max(4.).round());
         // Modal: nothing outside can be clicked.
         self.areas.push(([0., 0., aw, ah], Action::PrintDialog(Press::Nothing)));
@@ -1688,11 +1744,42 @@ impl App {
             }
             o.push(Command::Rect { x: x + 12., y: y + 72., w: width - 24., h: 1. / self.e, color: t.line });
         }
-        for (i, f) in d.rows.clone().into_iter().enumerate() {
-            let fy = y + 48. + tabs + i as f32 * ROW_H;
-            if fy + ROW_H > y + height - 56. {
-                break;
+        // The notice over the buttons: the rows end where it begins.
+        let mut end = y + height - 52.;
+        let yb = y + height - 44.;
+        let no_printer = preview && d.printers.as_ref().is_some_and(|i| i.list.is_empty());
+        let warning = match (&d.error, no_printer) {
+            (Some(e), _) if !e.is_empty() => Some((e.clone(), true)),
+            _ if d.panes[d.pane].0 == "Seguridad" => Some(("Los permisos se aplican si hay contraseña de permisos.".to_string(), false)),
+            (_, true) => Some(("No hay impresoras: puedes abrirlo en el visor de PDF e imprimir desde ahí.".to_string(), false)),
+            _ => None,
+        };
+        if let Some((s, error)) = warning {
+            let lines = self.lines(crate::lang::tr(&s), left - 36., 13., 2);
+            let more = (lines.len() - 1) as f32 * 15.;
+            end = yb - 30. - more;
+            if error {
+                o.push(Command::Rect { x: x + 12., y: yb - 28. - more, w: left - 24., h: 22. + more, color: t.warning });
             }
+            for (i, l) in lines.iter().enumerate() {
+                self.raw_clipped(o, l, x + 18., yb - 17. - more + i as f32 * 15., left - 36., 13., t.text);
+            }
+        }
+        // Those that do not fit are reached with the wheel, or with the keyboard.
+        let (first_y, n) = (y + 48. + tabs, d.rows.len());
+        let fit = (((end - first_y) / ROW_H) as usize).max(1);
+        if d.shown_focus != d.focus {
+            d.top = d.top.min(d.focus).max((d.focus + 1).saturating_sub(fit));
+            d.shown_focus = d.focus;
+        }
+        d.top = d.top.min(n.saturating_sub(fit));
+        if n > fit {
+            let h = fit as f32 * ROW_H - 2.;
+            let g = (h * fit as f32 / n as f32).max(20.);
+            o.push(Command::Rect { x: x + left - 5., y: first_y + d.top as f32 / (n - fit) as f32 * (h - g), w: 4., h: g, color: t.handle });
+        }
+        for (i, f) in d.rows.clone().into_iter().enumerate().skip(d.top).take(fit) {
+            let fy = first_y + (i - d.top) as f32 * ROW_H;
             let focus = d.focus == i && !self.ring_shown;
             if focus {
                 o.push(Command::Rect { x: x + 6., y: fy, w: left - 12., h: ROW_H - 2., color: t.over });
@@ -1838,25 +1925,7 @@ impl App {
                 _ => {}
             }
         }
-        // Notice, and the buttons at the bottom.
-        let yb = y + height - 44.;
-        let no_printer = preview && d.printers.as_ref().is_some_and(|i| i.list.is_empty());
-        let warning = match (&d.error, no_printer) {
-            (Some(e), _) if !e.is_empty() => Some((e.clone(), true)),
-            _ if d.panes[d.pane].0 == "Seguridad" => Some(("Los permisos se aplican si hay contraseña de permisos.".to_string(), false)),
-            (_, true) => Some(("No hay impresoras: puedes abrirlo en el visor de PDF e imprimir desde ahí.".to_string(), false)),
-            _ => None,
-        };
-        if let Some((s, error)) = warning {
-            let lines = self.lines(crate::lang::tr(&s), left - 36., 13., 2);
-            let more = (lines.len() - 1) as f32 * 15.;
-            if error {
-                o.push(Command::Rect { x: x + 12., y: yb - 28. - more, w: left - 24., h: 22. + more, color: t.warning });
-            }
-            for (i, l) in lines.iter().enumerate() {
-                self.raw_clipped(o, l, x + 18., yb - 17. - more + i as f32 * 15., left - 36., 13., t.text);
-            }
-        }
+        // The buttons at the bottom.
         let primary = match d.mode {
             Mode::Pdf => "Exportar…",
             Mode::Print if no_printer => "Abrir en el visor de PDF",
@@ -1880,6 +1949,7 @@ impl App {
     /// Thumbnails of the visible paper sheets; missing ones are requested from the thread.
     fn paint_preview_pane(&mut self, o: &mut Vec<Command>, d: &mut Dialog, c: Rect, t: &Theme) {
         o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.workspace });
+        d.preview_x = c[0];
         let n = d.paper_sheets();
         let title = match (&d.plan, d.font.is_some()) {
             (_, false) => crate::lang::tr("Preparando la vista previa…").to_string(),
@@ -1893,8 +1963,24 @@ impl App {
         };
         let copies = if d.copies > 1 { trf!(" × {} copias", d.copies) } else { String::new() };
         self.raw_clipped(o, &format!("{title}{copies}"), c[0] + 10., c[1] + 14., c[2] - 14., 13., t.muted);
-        let Some(plan) = d.plan.clone() else { return };
+        let Some(plan) = d.plan.clone().filter(|_| n > 0) else { return };
         let (hw, hh) = plan.sheets.size();
+        // Below, which one it is and the way to see many.
+        let many = "Varias a la vez";
+        let w = self.width(many, 13., false) + 18.;
+        let turns = self.width(&trf!("{} de {}", n, n), 13., false) + 90.;
+        // In a narrow window, one over the other.
+        let low = if w + turns > c[2] - 20. { 62. } else { 34. };
+        let c = [c[0], c[1], c[2], c[3] - low];
+        let by = c[1] + c[3] + 5.;
+        self.pill(o, many, c[0] + c[2] - w - 10., by + low - 34., d.many, false, Action::PrintDialog(Press::Many), t);
+        if !d.many {
+            let mut x = c[0] + 10.;
+            x += self.pill(o, "‹", x, by, false, false, Action::PrintDialog(Press::Sheet(d.sheet.saturating_sub(1))), t) + 8.;
+            x += self.label(o, &trf!("{} de {}", d.sheet + 1, n), x, by + 12., 13., t.text, false) + 8.;
+            self.pill(o, "›", x, by, false, false, Action::PrintDialog(Press::Sheet((d.sheet + 1).min(n - 1))), t);
+            return self.paint_large_sheet(o, d, &plan, [c[0] + 10., c[1] + 28., c[2] - 20., c[3] - 34.], t);
+        }
         let k = (SIDE / hw).min(SIDE / hh);
         let (tw, th) = ((hw * k).round(), (hh * k).round());
         let (step_x, step_y) = (SIDE + 14., SIDE + 26.);
@@ -1917,6 +2003,9 @@ impl App {
                 }
                 let bx = c[0] + margin + col as f32 * step_x + (step_x - tw) / 2.;
                 let by = top + f as f32 * step_y - d.from + (SIDE - th) / 2. + 4.;
+                if let Some((from, h)) = Some((by.max(top), (by + th).min(top + seen))).filter(|v| v.1 > v.0) {
+                    self.areas.push(([bx, from, tw, h - from], Action::PrintDialog(Press::Sheet(i))));
+                }
                 o.push(Command::Overlay { x: bx + 2., y: by + 2., w: tw, h: th, color: 0, alpha: 0.2 });
                 o.push(Command::Rect { x: bx, y: by, w: tw, h: th, color: 0xFFFFFF });
                 match d.finished.get(&i).filter(|h| h.0 == px) {
@@ -1940,6 +2029,41 @@ impl App {
             let (a, b) = (first_line.saturating_sub(2) * cols, (last + 2) * cols);
             d.finished.retain(|i, _| (a..b).contains(i));
         }
+    }
+    /// One sheet, as large as it fits in `c`, or from near.
+    fn paint_large_sheet(&mut self, o: &mut Vec<Command>, d: &mut Dialog, plan: &Arc<Plan>, c: Rect, t: &Theme) {
+        let (hw, hh) = plan.sheets.size();
+        let whole = (c[2] / hw).min(c[3] / hh);
+        // From near, at the size of the paper on the screen or twice what fits.
+        let k = if d.near.is_some() { (whole * 2.).max(96. / 72.) } else { whole };
+        let (w, h) = ((hw * k).round().max(1.), (hh * k).round().max(1.));
+        let at = |from: f32, room: f32, side: f32, near: f32| if side <= room { from + (room - side) / 2. } else { (from + room / 2. - side * near).clamp(from + room - side, from) };
+        let (nx, ny) = d.near.unwrap_or((0.5, 0.5));
+        let (x, y) = (at(c[0], c[2], w, nx).round(), at(c[1], c[3], h, ny).round());
+        d.seen = [x, y, w, h];
+        o.push(Command::Clip { x: c[0] - 4., y: c[1] - 4., w: c[2] + 8., h: c[3] + 8. });
+        o.push(Command::Overlay { x: x + 2., y: y + 2., w, h, color: 0, alpha: 0.2 });
+        o.push(Command::Rect { x, y, w, h, color: 0xFFFFFF });
+        let px = ((w * self.e).round().max(1.) as u32, (h * self.e).round().max(1.) as u32);
+        // Until it arrives, the one there is of another size.
+        let there = d.finished.get(&d.sheet);
+        match there {
+            Some((_, b)) => o.push(Command::Image { x, y, w, h, data: b.clone(), clip: [0.; 4] }),
+            None => {
+                self.label(o, "…", x + w / 2., y + h / 2., 14., 0x909090, true);
+            }
+        }
+        if there.is_none_or(|v| v.0 != px) && d.requested.insert((d.sheet, px)) {
+            if let Some(tx) = &d.worker {
+                let _ = tx.send(Request { plan: plan.clone(), sheet: d.sheet, px });
+            }
+        }
+        o.extend(render::frame(x, y, w, h, 1., t.sheet_border));
+        o.push(Command::EndClip);
+        self.areas.push((c, Action::PrintDialog(Press::Nearer)));
+        // Large ones take room: only the last ones seen stay.
+        let now = d.sheet;
+        d.finished.retain(|i, _| i.abs_diff(now) <= 2);
     }
 }
 

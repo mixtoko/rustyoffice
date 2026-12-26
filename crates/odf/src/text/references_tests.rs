@@ -429,7 +429,7 @@ fn indexes_keep_their_source() {
     let s = (e.start(), e.start());
     e.put_toc(s, &o, &|_| Some(1)).unwrap();
     let now = &sources(&e.bytes().unwrap())[0][0];
-    assert!(now.contains("text:name=\"Sumario1\"") && now.contains("text:outline-level=\"2\"") && !now.contains("index-scope"), "{now}");
+    assert!(now.contains("text:name=\"Sumario1\"") && now.contains("text:outline-level=\"2\"") && !now.contains("Mi nivel") && now.contains("text:index-scope=\"chapter\""), "{now}");
     // What is not known, or not XML, does not come in.
     let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
     let x = part(&e.bytes().unwrap(), "word/document.xml");
@@ -556,4 +556,33 @@ fn marked_entries_are_in_the_table_of_contents() {
         let now = source(&e.bytes().unwrap());
         assert!(now.starts_with(r#" text:outline-level="2""#) && now.contains(no) == (more == no) && now.contains("use-outline-level") != headings, "{more}: {now}");
     }
+}
+
+/// What each entry of a table of contents is made of, and that it is only of its chapter, go there and back
+/// and are followed when it is brought up to date.
+#[test]
+fn tables_of_contents_of_a_chapter_with_their_own_entries() {
+    let h = |l: u8, t: &str| format!("<text:h text:outline-level=\"{l}\">{t}</text:h>");
+    let entry = |l: u8, parts: &str| format!("<text:table-of-content-entry-template text:outline-level=\"{l}\" text:style-name=\"Contents_20_{l}\">{parts}</text:table-of-content-entry-template>");
+    let first = r#"<text:index-entry-page-number/><text:index-entry-tab-stop style:type="left" style:position="1.5cm" style:leader-char=" "/><text:index-entry-text/>"#;
+    let second = r#"<text:index-entry-span>– </text:index-entry-span><text:index-entry-text/>"#;
+    let toc = |n: u8| format!(r#"<text:table-of-content text:name="T{n}"><text:table-of-content-source text:outline-level="2" text:index-scope="chapter"><text:index-title-template/>{}{}</text:table-of-content-source><text:index-body><text:p>viejo</text:p></text:index-body></text:table-of-content>"#, entry(1, first), entry(2, second));
+    let body = [h(1, "A"), toc(1), h(2, "a1"), h(1, "B"), toc(2), h(2, "b1"), h(2, "b2")].concat();
+    let mut e = Editor::new(to_docx(&odt("", "", &body, MASTER)).unwrap().bytes).unwrap();
+    for _ in 0..2 {
+        let s = e.start();
+        e.update_all((s, s), &|_| Some(7)).unwrap();
+        assert_eq!(texts(&e), ["A", "7\tA", "– a1", "a1", "B", "7\tB", "– b1", "– b2", "b1", "b2"]);
+        let c = part(&from_docx(&e.bytes().unwrap()).unwrap().bytes, "content.xml");
+        assert!(c.matches("text:index-scope=\"chapter\"").count() == 2 && c.contains(second) && c.contains("style:position=\"1.5cm\"") && !c.contains("_Chapter"), "{c}");
+    }
+    // With other options it is written again, and says the same of the rest.
+    let mut o = e.toc_options_of(1).unwrap();
+    o.links = true;
+    let s = e.start();
+    e.put_toc_of((s, s), Some(1), &o, &|_| Some(8)).unwrap();
+    let odt = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+    let c = part(&odt, "content.xml");
+    assert!(c.contains(&format!("<text:index-entry-link-start/>{second}<text:index-entry-link-end/>")) && c.contains("style:type=\"left\" style:position=\"42.5pt\""), "{c}");
+    assert_eq!(Editor::new(to_docx(&odt).unwrap().bytes).unwrap().toc_options_of(1).unwrap(), o);
 }

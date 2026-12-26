@@ -135,6 +135,17 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         let r = pres_rels.set("notesMaster", "notesMasters/notesMaster1.xml", false);
         notes_ids = format!("<p:notesMasterIdLst><p:notesMasterId r:id=\"{r}\"/></p:notesMasterIdLst>");
     }
+    let mut handout_ids = String::new();
+    if let Some(h) = p.notes_master.as_ref().and_then(|m| m.handout.as_deref()) {
+        let k = n_master + 2;
+        s.part("ppt/handoutMasters/handoutMaster1.xml", Some(&format!("{CT}.handoutMaster+xml")), &handout_master(h, p))?;
+        let mut r = Rels::default();
+        r.set("theme", &format!("../theme/theme{k}.xml"), false);
+        s.part("ppt/handoutMasters/_rels/handoutMaster1.xml.rels", None, &r.xml())?;
+        s.part(&format!("ppt/theme/theme{k}.xml"), Some("application/vnd.openxmlformats-officedocument.theme+xml"), &theme(p.masters.first().unwrap_or(&Master::default()), p))?;
+        let r = pres_rels.set("handoutMaster", "handoutMasters/handoutMaster1.xml", false);
+        handout_ids = format!("<p:handoutMasterIdLst><p:handoutMasterId r:id=\"{r}\"/></p:handoutMasterIdLst>");
+    }
     let (authors, comments) = super::comments::to_pptx(p.slides.iter().map(|l| &l.comments[..]));
     if !authors.is_empty() {
         pres_rels.set("commentAuthors", "commentAuthors.xml", false);
@@ -204,7 +215,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     let ext = styles(super::extras::with_marks(super::extras::layers_ext(&p.layers, p.scale), [p.font_lines, p.greatest_gap, p.from_odf]), &mut pres_rels);
     let fonts = super::embedded::to_pptx(&p.fonts, |i| pres_rels.set("font", &format!("fonts/font{}.fntdata", i + 1), false));
     let x = format!(
-        "{HEADER}<p:presentation {NS} saveSubsetFonts=\"1\"{}><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{notes_ids}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"{nw}\" cy=\"{nh}\"/>{fonts}{}<p:defaultTextStyle>{}</p:defaultTextStyle>{}</p:presentation>",
+        "{HEADER}<p:presentation {NS} saveSubsetFonts=\"1\"{}><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{notes_ids}{handout_ids}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"{nw}\" cy=\"{nh}\"/>{fonts}{}<p:defaultTextStyle>{}</p:defaultTextStyle>{}</p:presentation>",
         p.first.map_or(String::new(), |n| format!(" firstSlideNum=\"{n}\"")), p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, sections(p, super::guides::with_ext(super::extras::with_margins(ext, p.margins), &p.guides))
     );
     s.part("ppt/presentation.xml", Some(&format!("{CT}.presentation.main+xml")), &x)?;
@@ -575,6 +586,17 @@ fn slide(l: &Slide, d: usize, ctx: &mut Ctx, p: &Pres) -> String {
     ctx.ids = ids;
     x.0 += &l.transition.as_ref().map_or(String::new(), |t| super::media::clicks_ext(&t.clicks));
     x.raw("</p:sld>");
+    x.0
+}
+
+fn handout_master(h: &super::notes_master::NotesMaster, p: &Pres) -> String {
+    let mut x = Xml(format!("{HEADER}<p:handoutMaster {NS}><p:cSld>"), p.lang, None);
+    tree_start(&mut x);
+    let (shapes, hf) = super::notes_master::to_pptx(h, &x.lang(None));
+    x.raw(&shapes);
+    x.raw("</p:spTree></p:cSld><p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/>");
+    x.raw(&hf);
+    x.raw("</p:handoutMaster>");
     x.0
 }
 
