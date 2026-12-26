@@ -60,11 +60,11 @@ fn origins_of_the_data() {
     b.app.open(dir.join("x.xlsx"));
     b.wait();
     act(&mut b, open.clone());
-    let texts = |b: &Bench| format!("{:?}", b.app.dialog.as_ref().unwrap().content().rows(b.app.dialog.as_ref().unwrap()).iter().flatten().filter_map(|c| match c {
+    let texts = |b: &Bench| b.app.dialog.as_ref().unwrap().content().rows(b.app.dialog.as_ref().unwrap()).iter().flatten().filter_map(|c| match c {
         super::dialog::Control::Text(t) => Some(t.clone()),
         super::dialog::Control::List { options, .. } => Some(options.join("|")),
         _ => None,
-    }).collect::<Vec<_>>());
+    }).collect::<Vec<_>>().join("\n");
     assert!(texts(&b).contains("A1:B2") && texts(&b).contains(&*one.to_string_lossy()), "{}", texts(&b));
     // Not read yet: its path is seen and accepted, and the list is there again.
     act(&mut b, Action::Dialog(Act::Button(3)));
@@ -96,7 +96,7 @@ fn origins_of_the_data() {
     assert!(b.app.brought.busy.is_none());
     b.key(Key::Esc, false);
     act(&mut b, Action::Dialog(Act::Button(6)));
-    assert!(texts(&b) == "[]" && see(&mut b, 0, 1, 0) == "2002");
+    assert!(texts(&b).is_empty() && see(&mut b, 0, 1, 0) == "2002");
     b.key(Key::Esc, false);
     b.key(Key::Char('z'), true);
     b.key(Key::Char('z'), true);
@@ -124,10 +124,10 @@ fn a_page_beside_the_workbook() {
     b.app.open(dir.join("x.ods"));
     b.wait();
     refresh(&mut b);
-    let said = format!("{:?}", b.app.dialog.as_ref().unwrap().content().rows(b.app.dialog.as_ref().unwrap()).iter().flatten().filter_map(|c| match c {
+    let said = b.app.dialog.as_ref().unwrap().content().rows(b.app.dialog.as_ref().unwrap()).iter().flatten().filter_map(|c| match c {
         super::dialog::Control::Text(t) => Some(t.clone()),
         _ => None,
-    }).collect::<Vec<_>>());
+    }).collect::<Vec<_>>().join("\n");
     assert!(said.contains(&*dir.join("one.html").to_string_lossy()), "{said}");
     act(&mut b, Action::Dialog(Act::Accept));
     done(&mut b);
@@ -163,10 +163,10 @@ fn brought_and_read_again() {
     b.wait();
     assert_eq!(see(&mut b, 0, 1, 0), "007");
     refresh(&mut b);
-    let said = format!("{:?}", b.app.dialog.as_ref().unwrap().content().rows(b.app.dialog.as_ref().unwrap()).iter().flatten().filter_map(|c| match c {
+    let said = b.app.dialog.as_ref().unwrap().content().rows(b.app.dialog.as_ref().unwrap()).iter().flatten().filter_map(|c| match c {
         super::dialog::Control::Text(t) => Some(t.clone()),
         _ => None,
-    }).collect::<Vec<_>>());
+    }).collect::<Vec<_>>().join("\n");
     assert!(said.contains("la página.html") && said.contains(&dir.path().file_name().unwrap().to_string_lossy().into_owned()), "{said}");
     b.key(Key::Esc, false);
     assert!(b.app.dialog.is_none() && b.app.brought.busy.is_none());
@@ -380,7 +380,7 @@ fn what_a_workbook_cannot_read() {
     #[cfg(unix)]
     all.extend([at("cero.html"), at("enlace.html")]);
     // One too long to be seen whole is not asked about, nor read.
-    let long = format!("file:///{}secreto.html", "carpeta/".repeat(60));
+    let long = format!("file:///{}{}secreto.html", if cfg!(windows) { "C:/" } else { "" }, "carpeta/".repeat(60));
     for t in all {
         let mut q = ooxml::Package::from_bytes(good.clone()).unwrap();
         let x = String::from_utf8(q.part("xl/connections.xml").unwrap()).unwrap();

@@ -373,7 +373,9 @@ fn names(k: Kind) -> Vec<&'static str> {
 #[test]
 fn the_ribbon_as_one_wants() {
     put(All::default());
-    assert!(std::ptr::eq(tabs(Kind::Writer), places::tabs(Kind::Writer)), "nothing is made without changes");
+    // Those of the program, one by one: their address can be another in each part of the program.
+    let (now, usual) = (tabs(Kind::Writer), places::tabs(Kind::Writer));
+    assert!(now.len() == usual.len() && now.iter().zip(usual).all(|(a, b)| a.name == b.name && a.groups.len() == b.groups.len()));
     put(All::parse("[writer]\nribbon-without=Insertar\nribbon-without=cinta::Inicio/Portapapeles\ntab=Mis cosas\ngroup=propio::Mis cosas/Uno\norder=Writer(Link)\norder=>Formato/Texto\norder=Tomorrow\ngroup=cinta::Inicio/Dos\norder=Print\ngroup=Tomorrow/Tres\norder=Save\n"));
     let k = Kind::Writer;
     let v = names(k);

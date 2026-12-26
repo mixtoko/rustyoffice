@@ -134,7 +134,9 @@ impl Open {
     fn new(name: &[u16]) -> Option<Open> {
         let mut h = std::ptr::null_mut();
         // SAFETY: NUL-terminated name; the handle is only kept if the call succeeds.
-        (unsafe { OpenPrinterW(name.as_ptr(), &mut h, std::ptr::null()) } != 0 && !h.is_null()).then_some(Open(h))
+        let good = unsafe { OpenPrinterW(name.as_ptr(), &mut h, std::ptr::null()) } != 0 && !h.is_null();
+        // Only made when it is good: dropping it closes it.
+        good.then(|| Open(h))
     }
 }
 impl Drop for Open {
