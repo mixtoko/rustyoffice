@@ -133,6 +133,16 @@ impl Editor {
     pub fn changed_object_styles(&self) -> bool {
         self.state.doc.as_ref().is_some_and(|d| d.styles.is_some())
     }
+    /// If some shape of the slides has one: LibreOffice puts a good number of them in every file.
+    pub fn uses_object_styles(&mut self) -> bool {
+        self.has_object_styles() && (0..self.num()).any(|i| {
+            let mut found = false;
+            if let Ok(x) = self.xml(i) {
+                x.0.root.walk(&mut |c| found |= matches!(c.local(), "sp" | "cxnSp" | "pic") && style_of(c).is_some());
+            }
+            found
+        })
+    }
     /// The styles there are, in order.
     pub fn object_styles(&self) -> Vec<ObjectStyle> {
         if let Some(v) = self.state.doc.as_ref().and_then(|d| d.styles.as_ref()) {

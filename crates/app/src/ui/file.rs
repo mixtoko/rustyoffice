@@ -685,7 +685,10 @@ impl App {
                 View::Slides(v) => v.bytes_to_save()?,
                 _ => return Err("no hay nada que guardar".into()),
             };
-            let styled = matches!(&p.view, View::Slides(v) if v.editor.as_ref().is_some_and(|e| e.has_object_styles() && (path != p.path || e.changed_object_styles())));
+            let styled = match &mut p.view {
+                View::Slides(v) => v.editor.as_mut().is_some_and(|e| if e.changed_object_styles() { e.has_object_styles() } else { path != p.path && e.uses_object_styles() }),
+                _ => false,
+            };
             let ooxml = match lighter.take() {
                 Some(l) => l.of(ooxml)?,
                 None => ooxml,

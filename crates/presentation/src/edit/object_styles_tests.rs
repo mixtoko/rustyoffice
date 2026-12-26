@@ -78,6 +78,7 @@ fn they_are_saved_with_the_presentation() {
     let b = e.bytes().unwrap();
     let mut e = Editor::new(b).unwrap();
     assert_eq!(names(&e), ["Con \"comillas\" & más"]);
+    assert!(e.uses_object_styles() && !e.changed_object_styles());
     let ids: Vec<u32> = e.draw(0, &mut Fonts::default()).unwrap().1.iter().map(|s| s.id).collect();
     assert_eq!(e.object_style_of(0, ids[0]).as_deref(), Some("Con \"comillas\" & más"));
     e.put_object_style(0, &ids[1..], Some("Con \"comillas\" & más")).unwrap();

@@ -1118,6 +1118,7 @@ impl App {
                     op("Recortar imagen", "", obj(OpO::Crop)),
                     op("Copiar formato", "", Action::Letters(letters::Op::Brush)),
                     op("Estilo de objeto…", "", object_pane::object(object_pane::ObjectCmd::Style)),
+                    op("Guardar como estilo…", "", object_pane::object(object_pane::ObjectCmd::NewStyle)),
                     op("Duplicar…", "Mayús+F3", obj(OpO::DuplicateDialog)),
                     op("Acción al hacer clic…", "", obj(OpO::ClickAction)),
                     rule(),
