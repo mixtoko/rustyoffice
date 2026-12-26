@@ -1437,7 +1437,7 @@ fn letters(x: &mut Xml, tag: &str, l: &Char, ctx: Option<&mut Ctx>) {
     }
     let link = link.unwrap_or_default();
     // PowerPoint would paint it with the colour of the theme for links.
-    let own = if l.color.is_some() { ooxml::link::keeps_colour("a") } else { Default::default() };
+    let own = if l.color.is_some() && !link.is_empty() { ooxml::link::keeps_colour("a") } else { Default::default() };
     match (link.strip_suffix("</a:hlinkClick>"), link.strip_suffix("/>")) {
         (Some(l), _) => x.raw(&format!("{l}{own}</a:hlinkClick>")),
         (_, Some(l)) if !own.is_empty() => x.raw(&format!("{l}>{own}</a:hlinkClick>")),

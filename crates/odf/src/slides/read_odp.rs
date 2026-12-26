@@ -47,6 +47,8 @@ struct Odp<'a, 'b> {
     bullets: HashMap<&'a str, usize>,
     /// Those of the sounds of the links, the same way.
     sounds: HashMap<&'a str, usize>,
+    /// Whether some style says something that only PowerPoint does.
+    kept: bool,
     /// What only PowerPoint says, already read.
     owns: RefCell<HashMap<&'a str, Own>>,
     /// The name of each page, for the links to them.
@@ -127,7 +129,7 @@ pub(super) fn settle_theme(root: &mut El, themes: &[[u32; 12]]) {
 
 /// The styles and definitions that the shapes use.
 fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 'b> {
-    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), data: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), author: None, zip: RefCell::new(z), charts: Default::default(), objects_inside: Default::default(), formulas: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), bullets: HashMap::new(), sounds: HashMap::new(), owns: Default::default(), pages: vec![], unit: Default::default(), exact_borders: false, ours: false };
+    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), data: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), author: None, zip: RefCell::new(z), charts: Default::default(), objects_inside: Default::default(), formulas: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), bullets: HashMap::new(), sounds: HashMap::new(), kept: false, owns: Default::default(), pages: vec![], unit: Default::default(), exact_borders: false, ours: false };
     for (root, style_scope) in [(styles, 1u8), (content, 0u8)] {
         for f in root.all_items("office:font-face-decls").flat_map(|d| d.all_items("style:font-face")) {
             if let (Some(n), Some(family)) = (f.attr("style:name"), f.attr("svg:font-family")) {
@@ -137,6 +139,7 @@ fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 
         for (sec, mapping) in [("office:automatic-styles", style_scope), ("office:styles", 2)] {
             for e in root.all_items(sec).flat_map(|s| s.elems()) {
                 let name = e.attr("style:name").or(e.attr("draw:name")).or_else(|| e.attr("table:name").filter(|_| e.is("table:table-template")));
+                o.kept |= e.n.starts_with("style:") && e.elems().any(|x| x.attr("ro:ppt").is_some());
                 match (&*e.n, name) {
                     ("style:style", Some(n)) => {
                         let k = (e.attr("style:family").unwrap_or(""), n);
@@ -730,7 +733,10 @@ impl<'a, 'b> Odp<'a, 'b> {
     /// What only PowerPoint says, in the nearest of the styles that says something. Not in those of a master.
     fn own(&self, rule: &'static Rule, c: &[&'a El], kind: &str, common: bool) -> Own {
         let masters = |e: &El| e.attr("style:family").and_then(|f| Some((f, e.attr("style:name")?))).is_some_and(|(f, n)| (f == "presentation" || n == "standard") && self.named(f, e));
-        let s = c.iter().filter(|e| common || !masters(e)).find_map(|e| e.child(kind)?.attr("ro:ppt"))?;
+        if !self.kept {
+            return None;
+        }
+        let s = c.iter().find_map(|e| Some((e, e.child(kind)?.attr("ro:ppt")?)).filter(|x| common || !masters(x.0)))?.1;
         self.owns.borrow_mut().entry(s).or_insert_with(|| ppt_kept::from_odf(rule, Some(s))).clone()
     }
     /// What a click on something with this link does, with how it is.

@@ -692,6 +692,13 @@ impl<'a> Reader<'a> {
     fn breaks_of(&self, style: &E) -> Kept {
         style.child("style:text-properties").map(|t| Kept::new(super::kept::BREAKS, t, &self.telling, String::new)).unwrap_or_default()
     }
+    /// What only Word says in those properties, read once.
+    fn word_of(&self, x: &E, read: fn(&E) -> WordKept) -> WordKept {
+        if x.attr("ro:word").is_none() {
+            return read(x);
+        }
+        self.words.borrow_mut().entry(x as *const E as usize).or_insert_with(|| read(x)).clone()
+    }
     fn rp_of(&self, t: &E, base: f32) -> PropC {
         let mut c = PropC::default();
         let a = |k: &str| t.attr(k);
@@ -771,7 +778,7 @@ impl<'a> Reader<'a> {
                 None => l.to_string(),
             });
         }
-        c.word = self.words.borrow_mut().entry(t as *const E as usize).or_insert_with(|| word_kept::letters_from_odf(t)).clone();
+        c.word = self.word_of(t, word_kept::letters_from_odf);
         c.kept = self.kept.borrow_mut().entry(t as *const E as usize).or_insert_with(|| Kept::new(super::kept::LETTERS, t, &self.telling, || super::odt_write::letter_attrs(&super::kept::word_letters(&c)))).clone();
         c
     }
@@ -946,7 +953,7 @@ impl<'a> Reader<'a> {
         }
         r.rtl = a("style:writing-mode").filter(|w| *w != "page").map(|w| w.starts_with("rl"));
         super::typography::odt_paragraph(p, &mut r);
-        r.word = self.words.borrow_mut().entry(p as *const E as usize).or_insert_with(|| word_kept::paragraph_from_odf(p)).clone();
+        r.word = self.word_of(p, word_kept::paragraph_from_odf);
         r.kept = Kept::new(super::kept::PARAGRAPH, p, &self.telling, || super::odt_write::paragraph_attrs(&super::kept::word_paragraph(&r), None, self.doc.no_shrink));
         if outside {
             r.kept.without(super::kept::BOX);

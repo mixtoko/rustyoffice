@@ -643,8 +643,8 @@ impl<'z, 'b> Reader<'z, 'b> {
             // Most specific first: layout, master placeholder and master styles.
             for x in extra.iter().rev().flatten().chain(style) {
                 if let Some(p) = x.child(&k) {
-                    let q = yo.ppr(p, c);
-                    let l = yo.letter(p.child("defRPr"), c, None);
+                    let q = Paragraph { own: ppt_kept::of(&ppt_kept::PARAGRAPH, Some(p)), ..yo.ppr(p, c) };
+                    let l = yo.letter_own(p.child("defRPr"), c);
                     n.overlay(&q);
                     n.end.overlay(&l);
                 }
@@ -1243,7 +1243,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             let ppr = p.child("pPr");
             let level = num::<u8>(ppr, "lvl").unwrap_or(0).min(8);
             let k = format!("lvl{}pPr", level + 1);
-            let mut para = ppr.map(|x| self.ppr(x, c)).unwrap_or_default();
+            let mut para = ppr.map(|x| Paragraph { own: ppt_kept::of(&ppt_kept::PARAGRAPH, Some(x)), ..self.ppr(x, c) }).unwrap_or_default();
             para.level = level;
             let mut base = Char::default();
             for (i, l) in lists.iter().chain(general.iter()).enumerate() {
@@ -1252,12 +1252,11 @@ impl<'z, 'b> Reader<'z, 'b> {
                     base.color = shape_color;
                 }
                 if let Some(x) = l.child(&k) {
-                    let mut q = self.ppr(x, c);
+                    let q = self.ppr(x, c);
                     let mut l = self.letter(x.child("defRPr"), c, None);
                     if i < of_shape {
-                        ppt_kept::join(&ppt_kept::PARAGRAPH, &mut para.own, &q.own);
-                    } else {
-                        (q.own, l.own) = (None, None);
+                        ppt_kept::join(&ppt_kept::PARAGRAPH, &mut para.own, &ppt_kept::of(&ppt_kept::PARAGRAPH, Some(x)));
+                        l.own = ppt_kept::of(&ppt_kept::LETTERS, x.child("defRPr"));
                     }
                     para.overlay(&q);
                     base.overlay(&l);
@@ -1266,7 +1265,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             if base.color.is_none() {
                 base.color = shape_color;
             }
-            para.end = self.letter(p.child("endParaRPr"), c, None);
+            para.end = self.letter_own(p.child("endParaRPr"), c);
             ppt_kept::join(&ppt_kept::LETTERS, &mut para.end.own, &base.own);
             para.end.overlay(&base);
             for r in &p.children {
@@ -1300,13 +1299,13 @@ impl<'z, 'b> Reader<'z, 'b> {
                         para.runs.push(Run::Text(t, l));
                     }
                     "br" => {
-                        let mut l = self.letter(r.child("rPr"), c, None);
+                        let mut l = self.letter_own(r.child("rPr"), c);
                         ppt_kept::join(&ppt_kept::LETTERS, &mut l.own, &base.own);
                         l.overlay(&base);
                         para.runs.push(Run::Break(l));
                     }
                     "fld" => {
-                        let mut l = self.letter(r.child("rPr"), c, None);
+                        let mut l = self.letter_own(r.child("rPr"), c);
                         ppt_kept::join(&ppt_kept::LETTERS, &mut l.own, &base.own);
                         l.overlay(&base);
                         let t = r.child("t").map(|t| t.text.clone()).unwrap_or_default();
@@ -1330,7 +1329,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                     }
                     _ => {
                         let Some((e, look, side)) = super::equations::from_pptx(r) else { continue };
-                        let own = self.letter(look, c, None);
+                        let own = self.letter_own(look, c);
                         // Its font is that of equations.
                         let mut l = Char { size: own.size, color: own.color, ..Default::default() };
                         l.overlay(&base);
@@ -1438,7 +1437,8 @@ impl<'z, 'b> Reader<'z, 'b> {
                 };
                 l.all_items("tab").take(MAX_TABS).filter_map(|t| Some((t.num::<Emu>("pos")?, kind(t)))).collect()
             }),
-            own: ppt_kept::of(&ppt_kept::PARAGRAPH, Some(p)),
+            // Only who asks for it needs it: almost all are of a master.
+            own: None,
             ..Default::default()
         }
     }
@@ -1451,6 +1451,10 @@ impl<'z, 'b> Reader<'z, 'b> {
         }
     }
 
+    /// With what only PowerPoint says of them.
+    fn letter_own(&self, r: Option<&Node>, c: &Layers) -> Char {
+        Char { own: ppt_kept::of(&ppt_kept::LETTERS, r), ..self.letter(r, c, None) }
+    }
     fn letter(&self, r: Option<&Node>, c: &Layers, link: Option<String>) -> Char {
         let Some(r) = r else { return Char { link, ..Default::default() } };
         let on = |k: &str| r.attr(k).map(|v| matches!(v, "1" | "true"));
@@ -1489,7 +1493,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             asian: other("ea"),
             complex: other("cs"),
             more: super::letters::from_pptx(r),
-            own: ppt_kept::of(&ppt_kept::LETTERS, Some(r)),
+            own: None,
         }
     }
 }

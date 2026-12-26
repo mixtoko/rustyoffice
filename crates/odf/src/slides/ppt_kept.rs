@@ -291,13 +291,28 @@ fn local(n: &str) -> &str {
     n.split_once(':').map_or(n, |x| x.1)
 }
 
+/// Whether that is its name, with or without what goes before the colon.
+fn is(n: &str, plain: &str) -> bool {
+    n.len().checked_sub(plain.len()).is_some_and(|k| n.ends_with(plain) && (k == 0 || n.as_bytes()[k - 1] == b':'))
+}
+
 /// Where a link inside one of these leads (`links`).
 pub(super) type Leads<'f> = &'f mut dyn FnMut(&Node) -> Option<String>;
 
+/// Whether it has something that `rule` may keep: almost none has.
+fn has(rule: &Rule, x: &Node) -> bool {
+    rule.attrs.contains(&TO)
+        || x.attributes().any(|(n, v)| rule.attrs.iter().find(|k| **k == n).is_some_and(|k| attr_wanted(rule, x, k, v)))
+        || x.children.iter().any(|c| match rule.inside.iter().find(|r| is(r.name, &c.name)) {
+            Some(r) => has(r, c),
+            None => rule.whole.iter().any(|n| is(n, &c.name)) && wanted(x, c),
+        })
+}
 /// What `rule` keeps of an element, after `tag`; nothing if there is nothing.
 fn take(rule: &Rule, tag: &str, x: &Node, leads: Leads, o: &mut String) -> bool {
     let begin = o.len();
-    let _ = write!(o, "<{tag}");
+    o.push('<');
+    o.push_str(tag);
     let bare = o.len();
     for k in rule.attrs {
         if *k == TO {
@@ -320,11 +335,11 @@ fn take(rule: &Rule, tag: &str, x: &Node, leads: Leads, o: &mut String) -> bool 
         if seen.contains(&&*c.name) {
             continue;
         }
-        if let Some(r) = rule.inside.iter().find(|r| local(r.name) == &*c.name) {
+        if let Some(r) = rule.inside.iter().find(|r| is(r.name, &c.name)) {
             if take(r, r.name, c, leads, o) {
                 seen.push(&c.name);
             }
-        } else if let Some(n) = rule.whole.iter().find(|n| local(n) == &*c.name).filter(|_| wanted(x, c)) {
+        } else if let Some(n) = rule.whole.iter().find(|n| is(n, &c.name)).filter(|_| wanted(x, c)) {
             let mut one = String::new();
             if copy(n, c, 0, &mut one) {
                 o.push_str(&one);
@@ -348,6 +363,9 @@ fn take(rule: &Rule, tag: &str, x: &Node, leads: Leads, o: &mut String) -> bool 
 pub type Own = Option<Arc<str>>;
 
 pub(super) fn from_pptx(rule: &Rule, x: &Node, leads: Leads) -> Own {
+    if !has(rule, x) {
+        return None;
+    }
     let mut o = String::new();
     (take(rule, rule.name, x, leads, &mut o) && o.len() <= MAX_ALL).then(|| allowance::share(o))?
 }
@@ -357,7 +375,7 @@ pub(crate) fn of(rule: &Rule, x: Option<&Node>) -> Own {
 }
 /// Of any object of a slide. One that is the place of a text cannot be grouped, and that is not said.
 pub(super) fn of_object(x: &Node, leads: Leads) -> Own {
-    let rule = OBJECTS.iter().find(|r| local(r.name) == &*x.name)?;
+    let rule = OBJECTS.iter().find(|r| is(r.name, &x.name))?;
     let own = from_pptx(rule, x, leads)?;
     let place = x.children.iter().find(|c| c.name.starts_with("nv")).is_some_and(|n| n.path(&["nvPr", "ph"]).is_some());
     let own = if place { own.replace("<a:spLocks noGrp=\"1\"/>", "").replace("<a:spLocks noGrp=\"1\" ", "<a:spLocks ").replace("<p:cNvSpPr></p:cNvSpPr>", "").replace("<p:nvSpPr></p:nvSpPr>", "") } else { return Some(own) };
