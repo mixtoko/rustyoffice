@@ -180,3 +180,29 @@ fn the_first_styles_are_known_when_it_is_read() {
     let was = same(&mut e);
     assert!(was.iter().any(|(n, c)| n.starts_with("Título") && c.size > was[0].1.size));
 }
+/// A merged letter has a section for each person: going through all of them is done once.
+#[test]
+fn a_footer_of_many_sections() {
+    let mut e = with("letter");
+    let last = |e: &Editor| {
+        let p = *e.ids.last().unwrap();
+        TextPos { p, i: e.len(p) }
+    };
+    let s = last(&e);
+    e.in_section((s, s), |e, s| {
+        s.child_mut("pgMar").unwrap().set_attr(&format!("{}:footer", e.pre), "0");
+        Ok(())
+    })
+    .unwrap();
+    for _ in 0..400 {
+        let s = last(&e);
+        e.section_break((s, s)).unwrap();
+    }
+    e.begin_edge(3, true, Pages::Usual).unwrap();
+    let mut x = String::new();
+    e.tree.root.write(&mut x);
+    assert!(x.matches("w:footer=").count() >= 400 && !x.contains("w:footer=\"0\""));
+    assert!(foots(&e).iter().all(|f| f.is_empty()));
+    e.undo(false).unwrap();
+    assert!(foots(&e).iter().all(|f| f == "-"));
+}

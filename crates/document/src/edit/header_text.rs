@@ -286,19 +286,32 @@ impl Editor {
     pub fn begin_edge(&mut self, k: usize, footer: bool, pages: Pages) -> R<()> {
         let from = (0..=k).rev().find(|j| self.follows_previous(*j, footer, pages) != Some(true)).unwrap_or(0);
         let at = self.at_section(from)?;
-        let none = |s: &Section| (if footer { &s.footers } else { &s.headers }).iter().all(Option::is_none);
-        let after: Vec<usize> = (from + 1..self.doc.sections.len()).take_while(|j| self.doc.sections.get(*j).is_some_and(none)).collect();
         self.as_one(|e| {
             let r = e.set_header_text_of((at, at), footer, pages, &HeaderText::default())?;
-            // It is seen in those that go on with it too.
-            for j in after {
-                let at = e.at_section(j)?;
-                e.in_section((at, at), |e, s| {
-                    e.off_the_edge(s, footer);
-                    Ok(())
-                })?;
-            }
-            Ok(r)
+            // It is seen in those that go on with it too: a merged letter has a section for each person.
+            e.step(r, false, |e| {
+                e.not_recorded();
+                let from = e.tree.root.path(e.of_body(at.p)).and_then(|c| c.get(1).copied()).unwrap_or(0);
+                let body = e.tree.root.child("body").ok_or("el documento no tiene cuerpo")?;
+                let own = if footer { "footerReference" } else { "headerReference" };
+                let kind = if footer { "footer" } else { "header" };
+                let of = |h: &Child| match h {
+                    Child::E(x) if x.is("sectPr") => Some((x.child(own).is_some(), x.child("pgMar").is_some_and(|m| m.attr(kind).as_deref() == Some("0")))),
+                    Child::E(x) if x.is("p") => x.child("pPr")?.child("sectPr").map(|x| (x.child(own).is_some(), x.child("pgMar").is_some_and(|m| m.attr(kind).as_deref() == Some("0")))),
+                    _ => None,
+                };
+                let ends = body.children.iter().enumerate().skip(from).filter_map(|(i, h)| Some((i, of(h)?))).skip(1);
+                let edge: Vec<usize> = ends.take_while(|x| !x.1 .0).filter(|x| x.1 .1).map(|x| x.0).collect();
+                let id = body.id;
+                for i in edge {
+                    let Some(Child::E(mut x)) = e.tree.root.child("body").and_then(|b| b.children.get(i)).cloned() else { continue };
+                    if let Some(s) = if x.is("sectPr") { Some(&mut x) } else { x.child_mut("pPr").and_then(|q| q.child_mut("sectPr")) } {
+                        e.off_the_edge(s, footer);
+                    }
+                    e.subst(id, i, 1, vec![Child::E(x)]);
+                }
+                Ok(r)
+            })
         })
         .map(|_| ())
     }
