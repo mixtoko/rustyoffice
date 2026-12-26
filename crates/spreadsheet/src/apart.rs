@@ -68,7 +68,7 @@ mod tests {
     #[test]
     fn stopped_leaves_everything_as_it_was() {
         type Change = fn(&mut Editor, &mut Workbook) -> R<()>;
-        let changes: [(&str, Change); 8] = [
+        let changes: [(&str, Change); 10] = [
             ("sort", |e, l| e.sort_by(l, 0, Range::read("A1:C200").unwrap(), &[(0, true)], false)),
             ("split", |e, l| e.text_to_columns(l, 0, Range::read("C1:C200").unwrap(), &crate::data::Split::By(vec![';'], false)).map(drop)),
             ("duplicates", |e, l| e.remove_duplicates(l, 0, Range::read("A1:C200").unwrap(), &[1], false).map(drop)),
@@ -78,6 +78,8 @@ mod tests {
                 let c = Editor::copy_later(&Arc::new(l.clone()), 0, Range::read("A1:B200").unwrap(), String::new(), true);
                 e.paste(l, 0, Range::read("G1").unwrap(), &c, false).map(drop)
             }),
+            ("repeat", |e, l| e.repeat(l, 0, (0, 3), &[Range::read("F1:F200").unwrap()])),
+            ("delete", |e, l| e.delete_many(l, 0, &[Range::read("A1:A200").unwrap(), Range::read("C1:C200").unwrap()])),
             ("insert", |e, l| e.insert_cells(l, 0, Range::read("B5:B6").unwrap(), crate::edit::Axis2::Rows)),
             ("two", |e, l| {
                 e.write(l, 0, vec![(0, 0, "7".into())])?;

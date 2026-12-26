@@ -15,7 +15,7 @@ use std::time::Duration;
 /// Fewer cells than these are nothing to wait for.
 const MANY: u64 = if cfg!(test) { 2_000 } else { 100_000 };
 /// The window waits this long before it says anything.
-const SOON: Duration = Duration::from_millis(if cfg!(test) { 0 } else { 150 });
+const SOON: Duration = Duration::from_millis(150);
 /// What is cancelled usually stops within this time.
 const STOPS: Duration = Duration::from_millis(100);
 
@@ -215,7 +215,9 @@ impl App {
         p.is_loading = true;
         p.note = None;
         let job = Job { num, tab: p.id, stop, back, then, before, texts };
-        match job.back.recv_timeout(SOON) {
+        // In the tests it is never there so soon, however fast the thread is: it is told when they wait for it.
+        let soon = if cfg!(test) { Err(std::sync::mpsc::RecvTimeoutError::Timeout) } else { job.back.recv_timeout(SOON) };
+        match soon {
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
                 self.apart.job = Some(job);
                 Went::Apart
