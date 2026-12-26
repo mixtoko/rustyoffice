@@ -382,7 +382,7 @@ macro_rules! objects {
     ($($more:expr),*) => {
         &[
         Always("Hoja de cálculo", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Sheet))), Always("Texto", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Text))), Always("objeto::Presentación", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Slides))), Always("Dibujo", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Drawing))), Line,
-        Always("Desde un archivo…", "", object(crate::ui::embedded::Op::File)), $($more),*
+        Always("Desde un archivo…", "", object(crate::ui::embedded::Op::File)), Always("Cargar las imágenes enlazadas…", "", Action::Shared(Cmd::LinkedPictures)), $($more),*
         ]
     };
 }

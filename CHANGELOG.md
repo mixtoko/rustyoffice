@@ -100,6 +100,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Added
 - **RustyWriter: what other programs leave embedded in a DOCX (web pages, RTF, text or another document) is seen** in its place, with its format. It was not there. It is saved as it
   came, and Insert > Object > Convert Content Embedded from Other Programs to Text makes it part of the document, in one step to undo.
+- **RustyWriter, RustyImpress and RustyCalc: linked pictures can be seen.** They are still never loaded by opening a document: Insert > Object > Load Linked Pictures shows the whole
+  path of each one and asks first. Only pictures in files of this computer, never of the network, and only until the document is closed.
 - RustyWriter: a border around some letters (Format > Character > Advanced), with its style, thickness and color, and underline only for the words. They are seen, printed and saved in
   DOCX, ODT and RTF.
 - **RustyImpress: a video that is inserted shows its first frame**, with its own proportions, where the system can play videos. It is asked of a separate process, with a limit of

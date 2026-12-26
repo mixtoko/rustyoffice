@@ -1127,9 +1127,11 @@ impl Pictures {
 const MAX_PICTURES: usize = 1 << 30;
 fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pictures) -> Content {
     // Without its PNG, the SVG it was made from.
-    match x.find("blip").and_then(|b| b.rel("embed").or(ooxml::parts::svg_blip(b))).and_then(|i| rels.get(i)) {
-        Some(r) if !r.external => {
-            let Some(data) = cache.files.get(p, &r.target) else { return Content::Other("Imagen dañada".into()) };
+    let r = x.find("blip").and_then(|b| b.rel("embed").or(ooxml::parts::svg_blip(b)).or(b.rel("link"))).and_then(|i| rels.get(i));
+    let outside = r.filter(|r| r.external).and_then(|r| p.linked(&r.target));
+    match r {
+        Some(r) if !r.external || outside.is_some() => {
+            let Some(data) = outside.or_else(|| cache.files.get(p, &r.target)) else { return Content::Other("Imagen dañada".into()) };
             let fill = x.child("blipFill");
             let frame = x.path(&["spPr", "xfrm"]);
             let over = |k: &str| frame.is_some_and(|f| matches!(f.attr(k), Some("1" | "true")));

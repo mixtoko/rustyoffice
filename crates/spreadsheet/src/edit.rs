@@ -377,6 +377,22 @@ impl Editor {
         package.watch_media();
         Editor { package, drawn: 0, csv: None, from_csv: None, fresh: false, unselected: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, #[cfg(test)] one_by_one: false, pending_graph: None, done: vec![], undone: vec![], within: 0, id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, were: None, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, watching: vec![], moved: vec![], serial: 0, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), equations: Default::default(), rules_left: false, author: "".into(), untracked: false, grown: None }
     }
+    /// The pictures outside of the workbook that it names.
+    pub fn linked_names(&mut self) -> Vec<String> {
+        self.package.linked_names()
+    }
+    /// Shows those that have been read. The workbook is the same as it was.
+    pub fn show_linked(&mut self, l: &mut Workbook, linked: ooxml::outside::Linked) -> Result<(), String> {
+        self.package.set_linked(linked);
+        for i in 0..l.sheets.len() {
+            let Some(d) = self.drawing(i) else { continue };
+            if self.package.relationships(&d).values().any(|r| r.external && r.kind == "image") {
+                let all: Vec<usize> = (0..l.sheets[i].objects.len()).collect();
+                self.read_those_again(l, i, &all)?;
+            }
+        }
+        Ok(())
+    }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
     }

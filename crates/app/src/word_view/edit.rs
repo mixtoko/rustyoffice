@@ -539,6 +539,15 @@ impl WordView {
         }
         Ok(())
     }
+    /// Shows the pictures of other files that have been read: the document is the same.
+    pub fn show_linked(&mut self, f: &mut Fonts, l: ooxml::outside::Linked) -> Result<(), String> {
+        let s = self.selection();
+        let e = self.editing.as_mut().ok_or("sin editor")?;
+        e.ed.show_linked(l)?;
+        let s = s.unwrap_or_else(|_| (e.ed.start(), e.ed.start()));
+        self.redo(f, s);
+        Ok(())
+    }
     pub(super) fn redo(&mut self, f: &mut Fonts, s: Selection) {
         let Some(e) = &mut self.editing else { return };
         if let Some(s) = self.sel {

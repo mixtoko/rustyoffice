@@ -1429,6 +1429,18 @@ impl Editor {
     pub fn force_full(&mut self) {
         self.change = Change::All;
     }
+    /// The pictures outside of the document that it names.
+    pub fn linked_names(&mut self) -> Vec<String> {
+        self.q.linked_names()
+    }
+    /// Shows those that have been read. The document is the same as it was.
+    pub fn show_linked(&mut self, l: ooxml::outside::Linked) -> R<()> {
+        self.q.set_linked(l);
+        self.pending.all = true;
+        self.reread()?;
+        self.force_full();
+        Ok(())
+    }
     pub fn take_change(&mut self) -> Change {
         std::mem::replace(&mut self.change, Change::Nothing)
     }

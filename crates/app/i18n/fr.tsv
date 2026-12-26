@@ -2539,6 +2539,7 @@ La altura va de -200 a 200 puntos	La hauteur va de -200 à 200 points
 Mayúsculas	Majuscules
 Oculto	Masqué
 Ondulado	Ondulé
+Solo las palabras	Mots uniquement
 Simple	Simple
 Antes	Avant
 Capítulo	Chapitre
@@ -5775,6 +5776,15 @@ Los datos se quedan en la hoja y ya no se actualizan	Les données restent dans l
 Está en otro equipo de la red: no se puede leer desde el libro	Il est sur un autre ordinateur du réseau : le classeur ne peut pas le lire
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	les chemins des fichiers liés ou d'où viennent des données restent : ils peuvent dire des noms de dossiers de cet ordinateur
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Impossible de le faire : la feuille reste comme elle était, mais ce qui précède ne peut plus être annulé
-Solo las palabras	Mots uniquement
 Convertir en texto lo incrustado de otros programas	Convertir en texte le contenu incorporé d’autres programmes
 no hay contenido incrustado que se entienda	il n’y a pas de contenu incorporé lisible
+Cargar las imágenes enlazadas…	Charger les images liées…
+Cargar las imágenes enlazadas	Charger les images liées
+Este documento enseña imágenes que no lleva dentro, sino en estos archivos de tu equipo:	Ce document affiche des images qui ne sont pas dans le document, mais dans ces fichiers de votre ordinateur :
+Cárgalas solo si te fías de quien te ha dado el documento.	Ne les chargez que si vous faites confiance à la personne qui vous a donné le document.
+Se ven hasta que lo cierres: no se guardan en él, y la próxima vez se vuelve a preguntar.	Elles restent visibles jusqu’à sa fermeture : elles n’y sont pas enregistrées et la question sera posée à nouveau la prochaine fois.
+Este documento no tiene imágenes enlazadas	Ce document ne contient pas d’images liées
+Ninguno de esos archivos es una imagen que se pueda enseñar	Aucun de ces fichiers n’est une image affichable
+1 imagen cargada	1 image chargée
+{} imágenes cargadas	{} images chargées
+No se han podido cargar: {}	N’ont pas pu être chargées : {}

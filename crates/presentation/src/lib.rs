@@ -567,6 +567,9 @@ impl Engine<'_> {
     fn image(&mut self, rels: &Relationships, id: &str) -> Option<Arc<Vec<u8>>> {
         let r = rels.get(id)?;
         if r.external {
+            if let Some(b) = self.q.linked(&r.target).filter(|b| render::canvas::is_supported_image(b)) {
+                return Some(b);
+            }
             self.warnings.insert("imagen externa no descargada".into());
             return None;
         }

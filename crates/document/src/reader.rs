@@ -863,6 +863,9 @@ impl DocReader<'_> {
     fn image(&mut self, id: &str) -> Drawing {
         let Some(r) = self.rels.get(id).cloned() else { return Drawing::Stub(ooxml::word("Imagen no encontrada").into()) };
         if r.external {
+            if let Some(data) = self.q.linked(&r.target).filter(|b| compatible(b)) {
+                return Drawing::Image { data, clip: [0.; 4], look: Default::default() };
+            }
             self.warn("imagen externa no descargada");
             return Drawing::Stub(ooxml::word("Imagen externa").into());
         }

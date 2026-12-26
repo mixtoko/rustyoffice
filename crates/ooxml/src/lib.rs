@@ -22,6 +22,7 @@ pub mod header_pictures;
 pub mod form_controls;
 pub mod sheet_objects;
 pub mod signature_line;
+pub mod outside;
 pub mod vml;
 pub mod widths;
 pub mod shared_parts;
@@ -255,6 +256,8 @@ pub struct Package {
     last_rels: Option<(String, Option<Arc<Vec<u8>>>, Relationships)>,
     /// A part read with `xml` closes more than it opens: what follows has not been read.
     pub cut: bool,
+    /// See [`outside`].
+    linked: outside::Linked,
 }
 
 impl Package {
@@ -297,12 +300,13 @@ impl Package {
         q.max_rows = self.max_rows;
         q.path.clone_from(&self.path);
         q.author.clone_from(&self.author);
+        q.linked.clone_from(&self.linked);
         q.refresh();
         Some(q)
     }
     /// New document, made only of in-memory parts.
     pub fn new(parts: &[(&str, &str)]) -> Package {
-        let mut q = Package { zip: None, file: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false };
+        let mut q = Package { zip: None, file: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false, linked: Default::default() };
         parts.iter().for_each(|(n, b)| q.set(n, b.as_bytes().to_vec()));
         q
     }
@@ -339,7 +343,7 @@ impl Package {
         }
         total = total.saturating_add(rows).min(MAX_TOTAL);
         // Each part may be read once, or a few times more: many sheets pointing at the same part do not get through.
-        Ok(Package { zip: Some(zip), file: None, index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false })
+        Ok(Package { zip: Some(zip), file: None, index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false, linked: Default::default() })
     }
 
     pub fn exists(&self, n: &str) -> bool {

@@ -13,6 +13,8 @@ pub(crate) use find_format::looks_of;
 pub(super) mod lighter;
 pub(super) mod buttons;
 pub(super) mod image_map;
+mod linked_pictures;
+pub(crate) use linked_pictures::LinkedRead;
 mod mail;
 mod page_image;
 pub(super) mod panes;
@@ -49,6 +51,8 @@ pub(super) enum Cmd {
     /// The look that replaced text gets.
     NewFormat,
     Qr,
+    /// Shows the pictures that are in other files, once asked.
+    LinkedPictures,
     Fontwork,
     /// A new diagram, or the chosen one.
     Diagram,
@@ -165,6 +169,7 @@ impl App {
             Cmd::FindFormat => self.ask_find_format(),
             Cmd::NewFormat => self.ask_new_format(),
             Cmd::Qr => self.ask_qr(),
+            Cmd::LinkedPictures => self.ask_linked_pictures(),
             Cmd::Fontwork => self.ask_fontwork(),
             Cmd::Diagram => self.open_diagram(),
             Cmd::ToDiagram => self.open_to_diagram(),

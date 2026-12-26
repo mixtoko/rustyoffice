@@ -2484,6 +2484,7 @@ La altura va de -200 a 200 puntos	A altura vai de -200 a 200 puntos
 Mayúsculas	Maiúsculas
 Oculto	Agochado
 Ondulado	Ondulado
+Solo las palabras	Só as palabras
 Simple	Simple
 Antes	Antes
 Capítulo	Capítulo
@@ -5711,6 +5712,15 @@ Los datos se quedan en la hoja y ya no se actualizan	Os datos quedan na folla e 
 Está en otro equipo de la red: no se puede leer desde el libro	Está noutro equipo da rede: non se pode ler desde o libro
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	as rutas dos ficheiros que liga ou dos que trae datos quedan: poden dicir nomes de cartafoles deste equipo
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Non se puido facer: a folla segue como estaba, pero o anterior xa non se pode desfacer
-Solo las palabras	Só as palabras
 Convertir en texto lo incrustado de otros programas	Converter en texto o incrustado doutros programas
 no hay contenido incrustado que se entienda	non hai contido incrustado que se entenda
+Cargar las imágenes enlazadas…	Cargar as imaxes ligadas…
+Cargar las imágenes enlazadas	Cargar as imaxes ligadas
+Este documento enseña imágenes que no lleva dentro, sino en estos archivos de tu equipo:	Este documento mostra imaxes que non leva dentro, senón nestes ficheiros do teu equipo:
+Cárgalas solo si te fías de quien te ha dado el documento.	Cárgaas só se te fías de quen che deu o documento.
+Se ven hasta que lo cierres: no se guardan en él, y la próxima vez se vuelve a preguntar.	Vense ata que o peches: non se gardan nel, e a próxima vez vólvese preguntar.
+Este documento no tiene imágenes enlazadas	Este documento non ten imaxes ligadas
+Ninguno de esos archivos es una imagen que se pueda enseñar	Ningún deses ficheiros é unha imaxe que se poida mostrar
+1 imagen cargada	1 imaxe cargada
+{} imágenes cargadas	{} imaxes cargadas
+No se han podido cargar: {}	Non se puideron cargar: {}

@@ -30,6 +30,10 @@ pub(in crate::ui) fn lines(p: &Path) -> (String, Vec<String>) {
     let folder = clean(p.parent().map(|d| d.display().to_string()).unwrap_or_default(), LINE * LINES);
     (name.into_iter().collect(), folder.chunks(LINE).map(|c| c.iter().collect()).collect())
 }
+/// Where the links of a document that are relative begin.
+pub(super) fn folder(document: &Path) -> Option<PathBuf> {
+    (!document.as_os_str().is_empty()).then(|| std::path::absolute(document).ok()).flatten().and_then(|p| p.parent().map(Path::to_path_buf))
+}
 impl Content for Ask {
     fn title(&self) -> String {
         "¿Abrir este archivo?".into()
@@ -63,7 +67,7 @@ impl App {
     /// A link that is not to the web: if it leads to a file that can be opened, asks.
     pub(in crate::ui) fn ask_file_link(&mut self, target: &str) {
         let Some(t) = self.tabs.get(self.current) else { return };
-        let base = (!t.path.as_os_str().is_empty()).then(|| std::path::absolute(&t.path).ok()).flatten().and_then(|p| p.parent().map(Path::to_path_buf));
+        let base = folder(&t.path);
         match file_link::check(target, base.as_deref()) {
             Ok(file) => self.open_dialog(Box::new(Ask { file, target: target.into(), base }), vec![], 0),
             Err(e) => self.notify(e.message()),
