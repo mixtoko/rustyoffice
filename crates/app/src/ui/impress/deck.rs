@@ -537,7 +537,8 @@ impl App {
     pub(super) fn paste_slides_from(&mut self, b: &[u8]) -> Option<bool> {
         let b = b.strip_prefix(MAGIC)?;
         // "Without format": with the design of this presentation.
-        let design = !std::mem::take(&mut self.values_only);
+        let design = !std::mem::take(&mut self.values_only) && !self.takes_look_here();
+        self.pasting.took = Some(crate::ui::paste_look::Took::Slides);
         let r = self.with_slides(|v, _| {
             let at = if v.in_master() { v.num() } else { v.current + 1 };
             let e = v.editor_for_import().ok_or("no se puede editar")?;

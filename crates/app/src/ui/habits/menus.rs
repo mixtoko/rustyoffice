@@ -1,6 +1,7 @@
 //! What the right button offers besides what each part has: the text fields, and the common orders
 //! that LibreOffice has at hand in its menus.
 use super::*;
+use crate::ui::paste_look::{self, Look};
 use crate::ui::dialog::{Act, Open};
 use crate::ui::impress::{DeckCmd, Op as Im, OpD, OpO, OpX, SnapCmd};
 use ::spreadsheet::paste::{Paste, Special};
@@ -73,7 +74,7 @@ impl App {
     pub(in crate::ui) fn paste_entries(&self) -> Vec<bar::Choice> {
         match self.copied_cells() {
             Some(_) => vec![op("Pegar solo ▸", "", habit(Habit::PastesMenu))],
-            None => vec![op("Pegado especial…", "Ctrl+Mayús+V", Action::PasteValues)],
+            None => vec![op(paste_look::name(Look::Source), "", Action::PasteAs(Look::Source)), op(paste_look::name(Look::Here), "", Action::PasteAs(Look::Here)), op("Pegado especial…", "Ctrl+Mayús+V", Action::PasteValues)],
         }
     }
     /// In the menu of the cells, what is asked of their data.

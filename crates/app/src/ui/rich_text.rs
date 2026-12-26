@@ -270,7 +270,7 @@ impl App {
     }
     /// Text with formats from this or another program, into the cell being edited.
     pub(super) fn paste_letters(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
-        if text.is_none() || self.values_only || !self.editing_letters() || !self.nothing_over() || self.focus.is_some() || !c.has(clip::HTML) {
+        if text.is_none() || self.values_only || self.takes_look_here() || !self.editing_letters() || !self.nothing_over() || self.focus.is_some() || !c.has(clip::HTML) {
             return false;
         }
         let Some((t, v)) = pieces_of(text, c).filter(|x| x.0.len() <= 32_767) else { return false };

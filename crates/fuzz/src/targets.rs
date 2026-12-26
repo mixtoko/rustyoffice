@@ -761,6 +761,13 @@ impl Runner {
 
     /// Shapes and charts copied by another program: on a slide, in a sheet and as a drawing.
     fn clipboard(&mut self, b: &[u8]) -> bool {
+        let as_there = presentation::edit::with_its_look(b);
+        if as_there != b {
+            self.pasted(&as_there);
+        }
+        self.pasted(b)
+    }
+    fn pasted(&mut self, b: &[u8]) -> bool {
         use presentation::edit::{ClippedChart, Editor};
         let mut e = Editor::blank();
         let ok = e.paste_bytes(0, b).is_ok();

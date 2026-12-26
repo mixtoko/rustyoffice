@@ -272,7 +272,7 @@ pub(super) fn equations(v: &[Paragraph], from: BodyPos) -> Vec<(BodyPos, usize, 
 impl App {
     /// The same into the text of a shape over the cells that is being written.
     pub(super) fn paste_in_shape_with_look(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
-        if self.values_only || !self.writes_in_shape() || !self.nothing_over() || self.focus.is_some() {
+        if self.values_only || self.takes_look_here() || !self.writes_in_shape() || !self.nothing_over() || self.focus.is_some() {
             return false;
         }
         // What was copied here has more than its letters.

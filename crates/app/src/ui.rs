@@ -6,6 +6,7 @@ mod help;
 mod guide;
 mod bar;
 mod note;
+mod paste_look;
 mod menus;
 mod objects;
 mod draw_over;
@@ -516,6 +517,11 @@ enum Action {
     Cut,
     Paste,
     PasteValues,
+    /// With that look, whatever is usual.
+    PasteAs(paste_look::Look),
+    /// The button beside what was pasted, and one of its choices.
+    PastedMenu,
+    PastedAs(paste_look::Look),
     All,
     /// Shows or hides the replace line.
     ReplaceField,
@@ -808,6 +814,7 @@ pub struct App {
     /// Where the last menu was opened.
     menu_pos: (f32, f32),
     values_only: bool,
+    pasting: paste_look::Pasting,
     /// The last letters copied in a slide, with their format.
     copied_text: Option<Box<presentation::edit::TextClip>>,
     /// Number of the last search, and the one still running in another thread.
@@ -1096,6 +1103,7 @@ impl App {
             menu_pos: (0., 0.),
             menu_levels: vec![],
             values_only: false,
+            pasting: Default::default(),
             copied_text: None,
             search_seq: 0,
             searching: None,
@@ -1659,6 +1667,7 @@ impl App {
             o.extend(render::frame(0., y, aw, ah - y, 3., t.accent));
             self.label(&mut o, self.drop_hint(), aw / 2., y + (ah - y) / 2., 20., t.text, true);
         }
+        self.paint_pasted(&mut o, t);
         self.paint_pinned_comments(&mut o, t);
         self.paint_in_place(&mut o, t);
         self.paint_validation(&mut o, aw, ah, t);
@@ -2597,6 +2606,15 @@ impl App {
                 self.shared.special = None;
                 return Some(WindowCommand::Paste);
             }
+            Action::PasteAs(l) => {
+                (self.pasting.how, self.values_only) = (Some(l), false);
+                return Some(WindowCommand::Paste);
+            }
+            Action::PastedAs(l) => {
+                self.menu = None;
+                return self.paste_again(l);
+            }
+            Action::PastedMenu => self.pasted_menu(),
             Action::Undo | Action::Redo if matches!(self.view(), Some(View::Sheet(_))) => {
                 if self.is_editing() {
                     let redo = a == Action::Redo;

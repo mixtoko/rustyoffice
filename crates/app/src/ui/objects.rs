@@ -761,6 +761,14 @@ impl App {
         if !matches!(self.view(), Some(View::Sheet(_))) || self.calc.several.as_ref().is_none_or(|s| s.mark != b) {
             return false;
         }
+        // With the look of the other workbook, what the clipboard says; there may be more than it can.
+        let elsewhere = self.calc.several.as_ref().map(|s| s.tab) != self.tabs.get(self.current).map(|p| p.id);
+        if elsewhere && self.keeps_look() && presentation::edit::is_clip(b) {
+            return false;
+        }
+        if elsewhere && presentation::edit::is_clip(b) {
+            self.pasting.took = Some(super::paste_look::Took::Themed);
+        }
         if !self.can_edit() {
             return true;
         }

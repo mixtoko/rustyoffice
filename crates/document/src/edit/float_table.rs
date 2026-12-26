@@ -325,7 +325,7 @@ mod tests {
         let parts = e.carry(&clip, &[]).unwrap().parts.unwrap().whole().unwrap();
         let mut o = with(&format!("{}{}", p("x"), p("y")));
         let y = id(&o, "y");
-        o.paste_carried(at(y), parts, false).unwrap();
+        o.paste_carried(at(y), parts, false, false).unwrap();
         assert_eq!(order(&o), ["x", "(t1)", "y"]);
         assert_eq!(o.table_float(id(&o, "t1")), Some(place));
         o.undo(false).unwrap();

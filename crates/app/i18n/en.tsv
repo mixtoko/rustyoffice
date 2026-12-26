@@ -6041,6 +6041,11 @@ Guardado, pero ahora no se corrige al escribir: está desactivado en las opcione
 Desde ahora, «{}» se corrige a «{}» al escribir	From now on, “{}” is corrected to “{}” while typing
 Revisar también las palabras en MAYÚSCULAS	Also check words in UPPERCASE
 Revisar también las palabras con números	Also check words with numbers
+Opciones de pegado	Paste Options
+Conservar formato de origen	Keep Source Formatting
+Usar el formato del destino	Use Destination Formatting
+Solo texto	Text Only
+Lo copiado ya no está en el portapapeles	What was copied is no longer on the clipboard
 Dos tonos	Two tones
 Estilo de objeto…	Object Style…
 Estilo de objeto	Object Style
