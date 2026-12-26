@@ -56,6 +56,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: Find a Command knows what Word and LibreOffice Writer call our orders.
 
 ### Changed
+- **RustyWriter: what a DOCX has and an ODT has no place for is kept in the ODT, and comes back when it is saved as a DOCX again.** Effects, animations and spacing to the grid of letters, mirrored indents, bar tabs, uncommon
+  borders and numbers, cell diagonals, hidden rows, the look of tables, text direction of a section, paper tray, options of the document and where a frame may go. LibreOffice does not show them, and it is said; it drops them if it saves the file.
+- **Fields that ODF does not have go to an ODT as they were, with their result** (FILENAME with its path, ADVANCE, INCLUDETEXT, a formula that is not alone in its cell, fields with a format of their own…). They were only text. LibreOffice opens them as fields it does not know.
+- **RustyImpress: what a PPTX has and an ODP has no place for is kept in the ODP too**: gradients, patterns and compound lines, effects (reflection, bevels, inner shadows), fonts of other scripts, distributed paragraphs and numbers of other
+  countries, actions on hover and of macros, programs or custom shows, the sound of a click, locks, the pen of the show and the rest of its settings. What other programs do not show is said; a program is never run from an ODP.
+- **RustyCalc: what an XLSX has and an ODS has no place for is kept in the ODS as well**: patterns and gradients of cells, filters by icon, by dates or as *this month*, how a table is sorted, the workbook's own table styles, ranges with
+  permission, icons chosen one by one, border and direction of data bars, which rules of a conditional format stop, theme colours of scales and tabs, cells typed as text, errors to ignore, consolidation, what is said of names and macros and the
+  rest of the settings of sheets and workbook. What other programs do not show is said, and so are phonetic guides, which are lost.
+- **Company, manager and when it was printed go with DOCX, XLSX and PPTX to OpenDocument and back.**
 - RustyCalc: what was called Sheet Printing is now Print Titles and Gridlines, which is what is looked for in it.
 - RustyImpress: an entrance or an exit given to a list of a slide comes paragraph by paragraph, as in PowerPoint. «As one object» is in its options.
 - RustyWriter: Enter in an empty item of a sublist goes up one level, as in Word and LibreOffice; at the first level it leaves the list, as before.
@@ -63,6 +72,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in a table, Formula proposes to add up what is on its left when there is nothing above, as Word does.
 
 ### Fixed
+- **RustyWriter, DOCX to ODT:** signs put with *Insert symbol* keep their font; tabs to a side of the page, line breaks that go under a picture and text with a direction of its own stay; the bookmarks and comments that start between two
+  paragraphs are not lost, nor is a content control around a whole paragraph; bullets with a picture have it, and not a dot; a displayed equation goes in the middle; frames keep their title, their size as a part of the page
+  and whether they may cover others.
+- **RustyWriter: a picture placed in parts of the page (*relative position* in Word) is where Word puts it.** It was at the edge, and could not be moved. Changing its size by hand takes away the relative one.
+- **RustyWriter: shapes inside another shape keep their gradients in an ODT.** They named one that was not in the file, or that of another shape. Text boxes keep their columns, their text without wrapping and their double line.
+- **RustyCalc, XLSX to ODS:** notes keep their letters and their colour, headers their outline, their shadow and their theme colours, and *precision as displayed* and *open as read-only* go as LibreOffice says them. Overlapping conditional formats
+  keep their order.
+- **ODP and ODS opened here and saved again** keep that nothing is animated, that the show stays on top, draws with the pointer or starts with its navigator, and that a sheet is not printed. Links of whole sheets, DDE, consolidation and
+  automatic subtotals, which are lost, are said.
+- **A document that repeats thousands of times what only its original format says no longer grows without end**: past 32 MB of that the rest is left out, and it is said. Big effects of letters came back cut from an ODT.
 - RustyWriter: updating a document with a table of contents in each chapter reads it once and not once for each: with 200 of them and 5,000 paragraphs, a third of a second and not five.
 - RustyImpress: in a layout with a picture and a text, Ctrl+Enter goes from the title to the text, and the picture takes its own place. What was typed went to the place of the picture, and the picture to that of the text.
 - RustyImpress: a picture cropped to a shape, or with round corners, is also seen so by LibreOffice when it is saved as ODP or ODG; it was a rectangle there. One that is also cropped, recoloured, turned or flipped still is, and it is said.

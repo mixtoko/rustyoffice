@@ -3,6 +3,7 @@
 //! Measurements in EMU (360000 per centimetre), angles in degrees clockwise and colours
 //! already resolved (no themes). `None` means "inherited" from its master or style.
 
+use super::ppt_kept::Own;
 use super::language::Lang;
 
 pub type Emu = i64;
@@ -630,6 +631,8 @@ pub struct Char {
     pub complex: Option<String>,
     /// What only ODF says of them (`letters::from_odf`).
     pub more: Option<Box<str>>,
+    /// And what only PowerPoint does.
+    pub own: Own,
 }
 impl Char {
     /// Fills in what is missing from `o`.
@@ -637,7 +640,7 @@ impl Char {
         macro_rules! c {
             ($($k:ident),*) => {$( if self.$k.is_none() { self.$k = o.$k.clone(); } )*};
         }
-        c!(font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link, lang, outline, shadow, asian, complex, more);
+        c!(font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link, lang, outline, shadow, asian, complex, more, own);
     }
     /// Only what each of these letters says too: the others would inherit the rest.
     pub fn shared(mut self, runs: &[Run]) -> Char {
@@ -646,7 +649,7 @@ impl Char {
             macro_rules! c {
                 ($($k:ident),*) => {$( if c.$k.is_none() { self.$k = None; } )*};
             }
-            c!(font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link, lang, outline, shadow, asian, complex, more);
+            c!(font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link, lang, outline, shadow, asian, complex, more, own);
         }
         self
     }
@@ -703,6 +706,8 @@ pub struct Paragraph {
     pub runs: Vec<Run>,
     /// Font at the end of the paragraph (gives empty paragraphs their height).
     pub end: Char,
+    /// What only PowerPoint says of it.
+    pub own: Own,
 }
 impl Paragraph {
     pub fn text(&self) -> String {
@@ -720,7 +725,7 @@ impl Paragraph {
         macro_rules! c {
             ($($k:ident),*) => {$( if self.$k.is_none() { self.$k = o.$k.clone(); } )*};
         }
-        c!(align, bullet, margin_left, indent, margin_right, line_spacing, before, after, rtl, tabs);
+        c!(align, bullet, margin_left, indent, margin_right, line_spacing, before, after, rtl, tabs, own);
         self.end.overlay(&o.end);
     }
 }
@@ -735,6 +740,8 @@ pub struct Cell {
     pub rows: u32,
     /// Covered by another merged cell.
     pub covered: bool,
+    /// What only PowerPoint says of it.
+    pub own: Own,
 }
 impl Cell {
     /// Its hatch as it is, if it has one (`hatch::spec`).
@@ -768,6 +775,8 @@ pub struct Master {
     pub other: Level,
     /// Colours of its theme, in the order of the files (`THEME`).
     pub colors: Option<[u32; 12]>,
+    /// What only PowerPoint says of it.
+    pub own: Own,
 }
 /// Names of the colours of a theme in PPTX and in ODF, and what they are if nobody says.
 pub const THEME: [(&str, &str, u32); 12] = [
@@ -803,6 +812,8 @@ pub struct Transition {
     pub sound: Option<(usize, String)>,
     /// It starts again until another one comes. ODF has no way to say it: a mark of ours.
     pub sound_loops: bool,
+    /// The sound that there was stops. ODF does not say it either.
+    pub sound_ends: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -825,6 +836,8 @@ pub struct Slide {
     /// Object animations: the main sequence and then the ones of the triggers.
     pub animations: Vec<super::animations::Anim>,
     pub comments: Vec<super::comments::Comment>,
+    /// What only PowerPoint says of it.
+    pub own: Own,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -897,6 +910,8 @@ pub struct Pres {
     pub new_shapes: Option<super::new_shapes::NewShapes>,
     /// The styles of shapes that have a name.
     pub object_styles: Vec<super::object_styles::ObjectStyle>,
+    /// What only PowerPoint says of it: in the document, in the settings of its show and in those of its window.
+    pub own: [Own; 3],
 }
 
 /// A chart, already translated for the format it goes to.

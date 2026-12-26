@@ -300,7 +300,9 @@ impl Editor {
     pub(super) fn change_drawing(&mut self, d: &mut Elem, f: impl FnOnce(&mut Editor, &mut Elem) -> R<()>) -> R<()> {
         if d.is("drawing") {
             let was = turned_box(d);
+            let said = super::relative::plain(d);
             f(self, d)?;
+            super::relative::back(d, said);
             if turned_box(d) != was {
                 keep_effect(&mut self.tree, d, was);
             }

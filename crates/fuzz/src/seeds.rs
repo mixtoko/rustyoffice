@@ -342,6 +342,9 @@ pub fn slides() -> Vec<Vec<u8>> {
     }
     v.extend(pdf_import::hostile::drawings(16).into_iter().map(|d| d.1));
     v.extend(fontwork_slides());
+    let own = point_only();
+    v.extend(own.iter().filter_map(|b| odf::slides::from_pptx(b).ok()).map(|c| c.bytes));
+    v.extend(own);
     v.extend(conversations());
     v.push(include_bytes!("../../odf/tests/fixtures/slides.odp").to_vec());
     v.push(include_bytes!("../../odf/tests/fixtures/slides.pptx").to_vec());
@@ -428,6 +431,7 @@ pub fn sheets() -> Vec<Vec<u8>> {
     if let Ok(ods) = odf::sheets::from_xlsx(&xlsx) {
         v.push(ods.bytes);
     }
+    v.extend(only_of_excel(&xlsx));
     v.push(xlsx);
     v.extend(arrays());
     v.extend(tables());
@@ -448,6 +452,43 @@ pub fn sheets() -> Vec<Vec<u8>> {
     v.push(include_bytes!("../../binary/tests/fixtures/mixed.xlsx").to_vec());
     v.extend(of_libreoffice());
     v
+}
+/// The same workbook with what only Excel says, that its ODS keeps, and that ODS.
+fn only_of_excel(b: &[u8]) -> Vec<Vec<u8>> {
+    let make = || {
+        let mut q = ooxml::Package::from_bytes(b.to_vec()).ok()?;
+        let changes: [(&str, &[(&str, &str)]); 3] = [
+            (
+                "xl/worksheets/sheet1.xml",
+                &[
+                    ("<dimension", "<sheetPr codeName=\"H\"><tabColor theme=\"4\" tint=\"0.4\"/></sheetPr><dimension"),
+                    ("<mergeCells", "<protectedRanges><protectedRange sqref=\"A1\" name=\"P\"/></protectedRanges><autoFilter ref=\"A1:C9\"><filterColumn colId=\"0\" hiddenButton=\"1\"><filters><dateGroupItem year=\"2024\" dateTimeGrouping=\"year\"/></filters></filterColumn><filterColumn colId=\"1\"><iconFilter iconSet=\"3Arrows\" iconId=\"0\"/></filterColumn><sortState ref=\"A2:C9\"><sortCondition ref=\"B2:B9\"/></sortState></autoFilter><mergeCells"),
+                    ("</worksheet>", "<conditionalFormatting sqref=\"A1:A9\"><cfRule type=\"colorScale\" priority=\"1\"><colorScale><cfvo type=\"min\"/><cfvo type=\"max\"/><color theme=\"5\"/><color rgb=\"FF00FF00\"/></colorScale></cfRule></conditionalFormatting><headerFooter scaleWithDoc=\"0\"><oddHeader>&amp;C&amp;O&amp;K04+040a</oddHeader></headerFooter><ignoredErrors><ignoredError sqref=\"A1\" evalError=\"1\"/></ignoredErrors></worksheet>"),
+                ],
+            ),
+            ("xl/workbook.xml", &[("<bookViews>", "<fileSharing readOnlyRecommended=\"1\"/><workbookPr codeName=\"L\"/><bookViews>"), ("</workbook>", "<definedNames><definedName name=\"M\" function=\"1\" description=\"d\">1</definedName></definedNames><calcPr refMode=\"R1C1\"/></workbook>")]),
+            (
+                "xl/styles.xml",
+                &[
+                    ("<name val=\"Calibri\"/></font><font>", "<name val=\"Calibri\"/><family val=\"2\"/><scheme val=\"minor\"/></font><font>"),
+                    ("patternType=\"solid\"><fgColor rgb=\"FFC6EFCE\"/>", "patternType=\"darkUp\"><fgColor theme=\"4\"/><bgColor rgb=\"FFC6EFCE\"/>"),
+                    ("</styleSheet>", "<tableStyles count=\"1\" defaultTableStyle=\"T\"><tableStyle name=\"T\" count=\"1\"><tableStyleElement type=\"wholeTable\" dxfId=\"0\"/></tableStyle></tableStyles></styleSheet>"),
+                ],
+            ),
+        ];
+        for (n, all) in changes {
+            let mut x = String::from_utf8(q.part(n).ok()?).ok()?;
+            for (from, to) in all {
+                debug_assert!(x.contains(from), "{from}");
+                x = x.replacen(from, to, 1);
+            }
+            q.set(n, x.into_bytes());
+        }
+        q.write().ok()
+    };
+    let Some(xlsx) = make() else { return vec![] };
+    let ods = odf::sheets::from_xlsx(&xlsx).ok().map(|o| o.bytes);
+    ods.into_iter().chain([xlsx]).collect()
 }
 /// Three sheets as LibreOffice writes them, with every attribute there is, also the false ones; and
 /// the same with all of them selected.
@@ -1128,6 +1169,8 @@ pub fn charts() -> Vec<Vec<u8>> {
     v.extend(odf::text::from_docx(&boxes).map(|c| c.bytes));
     v.push(boxes);
     v.push(object_that_lacks_another());
+    v.extend(word_only().and_then(|b| odf::text::from_docx(&b).ok()).map(|c| c.bytes));
+    v.extend(point_only().and_then(|b| odf::slides::from_pptx(&b).ok()).map(|c| c.bytes));
     v
 }
 /// A text and a slide with a surface and one of each kind of Office 2016, as they are inserted here, and both in ODF.
@@ -1533,7 +1576,43 @@ pub fn docx() -> Vec<Vec<u8>> {
     let docx = q.write().expect("the seed of the fields");
     let sections = sections().expect("the seed of the named sections");
     let foreign = foreign().expect("the seed of what other programs leave");
-    vec![foreign, zones().expect("the seed of the protected document"), sections, linked_boxes().expect("the seed of the linked boxes"), frames().expect("the seed of the frames"), docx, contents().expect("the seed of the tables of contents"), fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
+    vec![foreign, word_only().expect("the seed of what only a DOCX says"), zones().expect("the seed of the protected document"), sections, linked_boxes().expect("the seed of the linked boxes"), frames().expect("the seed of the frames"), docx, contents().expect("the seed of the tables of contents"), fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
+}
+
+/// What only a PPTX says and its ODP carries along: letters, lines, effects, clicks, places and settings.
+fn point_only() -> Option<Vec<u8>> {
+    let mut q = ooxml::Package::from_bytes(presentation::edit::Editor::blank().bytes().ok()?).ok()?;
+    let stops = "<a:gsLst><a:gs pos=\"0\"><a:srgbClr val=\"FF0000\"/></a:gs><a:gs pos=\"100000\"><a:srgbClr val=\"0000FF\"/></a:gs></a:gsLst><a:lin ang=\"0\" scaled=\"0\"/>";
+    let shape = format!("<p:sp><p:nvSpPr><p:cNvPr id=\"90\" name=\"F\"><a:hlinkClick r:id=\"rId77\" action=\"ppaction://program\" highlightClick=\"1\"/><a:hlinkHover r:id=\"\" action=\"ppaction://macro?name=m\"/></p:cNvPr><p:cNvSpPr><a:spLocks noTextEdit=\"1\"/></p:cNvSpPr><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"900000\" cy=\"900000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val=\"accent1\"><a:shade val=\"50000\"/></a:schemeClr></a:solidFill><a:ln w=\"50000\" cmpd=\"tri\"><a:gradFill>{stops}</a:gradFill><a:headEnd type=\"triangle\" w=\"lg\" len=\"sm\"/></a:ln><a:effectLst><a:innerShdw blurRad=\"63500\"><a:srgbClr val=\"000000\"/></a:innerShdw></a:effectLst><a:sp3d prstMaterial=\"metal\"><a:bevelT w=\"63500\"/></a:sp3d></p:spPr><p:txBody><a:bodyPr vertOverflow=\"clip\"/><a:lstStyle/><a:p><a:pPr algn=\"dist\" fontAlgn=\"ctr\"><a:buAutoNum type=\"hebrew2Minus\"/></a:pPr><a:r><a:rPr kern=\"1200\" altLang=\"en-US\"><a:gradFill>{stops}</a:gradFill><a:sym typeface=\"Wingdings\"/><a:hlinkMouseOver r:id=\"\" action=\"ppaction://hlinkshowjump?jump=nextslide\"/></a:rPr><a:t>a</a:t></a:r><a:fld id=\"{{0C1E7B52-6D0A-4B7E-9C5B-3A0D6E2F9B14}}\" type=\"footer\"><a:rPr/><a:t>b</a:t></a:fld></a:p></p:txBody></p:sp>");
+    let mut change = |n: &str, from: &str, to: &str| {
+        let x = String::from_utf8(q.part(n).ok()?).ok()?;
+        q.set(n, x.replacen(from, to, 1).into_bytes());
+        Some(())
+    };
+    change("ppt/slides/slide1.xml", "</p:spTree>", &format!("{shape}</p:spTree>"))?;
+    change("ppt/slides/_rels/slide1.xml.rels", "</Relationships>", "<Relationship Id=\"rId77\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink\" Target=\"calc\" TargetMode=\"External\"/></Relationships>")?;
+    change("ppt/presentation.xml", "<p:presentation ", "<p:presentation showSpecialPlsOnTitleSld=\"0\" ")?;
+    change("ppt/slideMasters/slideMaster1.xml", "<p:txStyles>", "<p:hf hdr=\"0\"/><p:txStyles>")?;
+    q.write().ok()
+}
+
+/// What only a DOCX says and its ODT carries along: fields that ODF lacks, tabs to a side of the page, places in
+/// parts of it, controls around a paragraph, borders and lines of its own.
+fn word_only() -> Option<Vec<u8>> {
+    let mut q = ooxml::Package::from_bytes(document::edit::Editor::blank().bytes().ok()?).ok()?;
+    let field = |i: &str| format!("<w:p><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText>{i}</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p>");
+    let body = [
+        field("ADVANCE \\u 6"),
+        "<w:bookmarkStart w:id=\"7\" w:name=\"m\"/><w:p><w:pPr><w:mirrorIndents/><w:pBdr><w:top w:val=\"wave\" w:sz=\"6\" w:space=\"1\" w:color=\"FF0000\"/></w:pBdr></w:pPr><w:r><w:rPr><w:effect w:val=\"shimmer\"/><w:snapToGrid w:val=\"0\"/></w:rPr><w:t>a</w:t><w:sym w:font=\"Wingdings\" w:char=\"F04A\"/><w:ptab w:relativeTo=\"margin\" w:alignment=\"right\" w:leader=\"dot\"/><w:br w:clear=\"all\"/></w:r></w:p><w:bookmarkEnd w:id=\"7\"/>".into(),
+        "<w:p><w:r><w:drawing><wp:anchor xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:wp14=\"http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing\" distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" simplePos=\"0\" relativeHeight=\"1\" behindDoc=\"0\" locked=\"1\" layoutInCell=\"0\" allowOverlap=\"0\"><wp:simplePos x=\"0\" y=\"0\"/><mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice Requires=\"wp14\"><wp:positionH relativeFrom=\"page\"><wp14:pctPosHOffset>20000</wp14:pctPosHOffset></wp:positionH></mc:Choice><mc:Fallback><wp:positionH relativeFrom=\"page\"><wp:posOffset>1524000</wp:posOffset></wp:positionH></mc:Fallback></mc:AlternateContent><wp:positionV relativeFrom=\"page\"><wp:posOffset>9</wp:posOffset></wp:positionV><wp:extent cx=\"900000\" cy=\"900000\"/><wp:wrapNone/><wp:docPr id=\"5\" name=\"s\" title=\"t\"/><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"900000\" cy=\"900000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic><wp14:sizeRelH relativeFrom=\"margin\"><wp14:pctWidth>50000</wp14:pctWidth></wp14:sizeRelH></wp:anchor></w:drawing></w:r></w:p>".into(),
+        "<w:sdt><w:sdtPr><w:alias w:val=\"n\"/><w:temporary/><w:text w:multiLine=\"1\"/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>c</w:t></w:r></w:p></w:sdtContent></w:sdt>".into(),
+        "<w:tbl><w:tblPr><w:tblCaption w:val=\"T\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid><w:tr><w:trPr><w:hidden/><w:jc w:val=\"right\"/></w:trPr><w:tc><w:tcPr><w:tcBorders><w:tl2br w:val=\"single\" w:sz=\"4\"/></w:tcBorders><w:noWrap/></w:tcPr><w:p/></w:tc></w:tr></w:tbl>".into(),
+    ]
+    .concat();
+    let x = String::from_utf8(q.part("word/document.xml").ok()?).ok()?;
+    let at = x.find("<w:sectPr").or_else(|| x.find("</w:body>"))?;
+    q.set("word/document.xml", format!("{}{body}{}", &x[..at], &x[at..]).into_bytes());
+    q.write().ok()
 }
 
 /// Protected, with parts that everybody may change: in a line, of whole paragraphs, in a cell, one inside another.
@@ -2039,6 +2118,10 @@ mod tests {
         assert_eq!(f.len(), 2);
         assert!(has(&f[0], "fontwork-") && has(&f[1], "prstTxWarp") && has(&f[1], "<a:gd"));
         assert!(has(&fontwork_text().unwrap(), "prstTxWarp"));
+        let p = odf::slides::from_pptx(&point_only().unwrap()).unwrap().bytes;
+        assert!(["ro:ppt=", "ro:click=", "innerShdw", "hebrew2Minus", "&lt;p:hf"].iter().all(|x| has(&p, x)));
+        let w = odf::text::from_docx(&word_only().unwrap()).unwrap().bytes;
+        assert!(["ro:word", "fieldmark-start", "content-control", "loext:clear", "posh="].iter().all(|x| has(&w, x)));
         let o = odd_workbooks();
         assert_eq!(o.len(), 2);
         assert!(has(&o[1], "409") && has(&o[1], "textRotation") && has(&o[1], "Dos"));

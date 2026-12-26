@@ -1204,7 +1204,9 @@ impl DocReader<'_> {
         };
         let anchor = anchored.then(|| {
             let pos = |k: &str, d: RelativeTo| {
-                let Some(p) = a.child(k) else { return (d, Place::Offset(0.)) };
+                // One in parts of the page has beside it the distance.
+                let beside = || a.children.iter().filter(|c| c.is("AlternateContent")).find_map(|c| c.child("Fallback")?.child(k));
+                let Some(p) = a.child(k).filter(|p| !p.children.is_empty()).or_else(beside) else { return (d, Place::Offset(0.)) };
                 let r = RelativeTo::of_word(p.attr("relativeFrom").unwrap_or(""));
                 let x = if let Some(al) = p.child("align") {
                     Place::Aligned(match al.text.trim() {

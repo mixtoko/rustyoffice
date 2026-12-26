@@ -66,21 +66,6 @@ El libro de Excel no tiene hojas de cálculo que se puedan abrir.	O livro do Exc
 algunos nombres definidos no se pudieron traducir	alguns nomes definidos não puderam ser convertidos
 # Text documents
 este documento usa una variante de formato que aquí solo se puede ver	este documento usa uma variante de formato que aqui só se pode ver
-Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en ODT.	Os efeitos das letras (brilho, sombra colorida, reflexo, contorno e gradiente) não são guardados em ODT.
-Los bordes y las tabulaciones de barra no se guardan en ODT.	Os contornos e as tabulações de barra não são guardados em ODT.
-Los bordes de raya y punto, triples, ondulados y con relieve se guardan en ODT como continuos, dobles o de rayas.	Os contornos de traço e ponto, triplos, ondulados e em relevo são guardados em ODT como contínuos, duplos ou tracejados.
-Las viñetas con imagen se guardan en ODT con un punto.	As marcas com imagem são guardadas em ODT com um ponto.
-Las sangrías que cambian de lado en las páginas pares se guardan en ODT como las de las impares.	Os avanços que mudam de lado nas páginas pares são guardados em ODT como os das ímpares.
-Las filas ocultas de las tablas se ven en ODT.	As linhas ocultas das tabelas veem-se em ODT.
-Las diagonales de las celdas no se guardan en ODT.	As diagonais das células não são guardadas em ODT.
-Las animaciones de las letras no se guardan en ODT.	As animações das letras não são guardadas em ODT.
-La numeración que pasa a cifras los niveles de encima se guarda en ODT con cada nivel a su manera.	A numeração que passa a algarismos os níveis de cima é guardada em ODT com cada nível à sua maneira.
-La numeración con un formato que ODT no tiene se guarda con cifras.	A numeração com um formato que o ODT não tem é guardada com algarismos.
-La dirección del texto de la sección no se guarda en ODT.	A direção do texto da secção não é guardada em ODT.
-La bandeja del papel no se guarda en ODT.	O tabuleiro do papel não é guardado em ODT.
-La alineación vertical de las letras en la línea no se guarda en ODT.	O alinhamento vertical das letras na linha não é guardado em ODT.
-El texto ajustado a un ancho se guarda en ODT con su ancho normal.	O texto ajustado a uma largura é guardado em ODT com a largura normal.
-El nombre del archivo con su ruta se guarda en ODT sin ella.	O nome do ficheiro com o seu caminho é guardado em ODT sem ele.
 En ODT la numeración de líneas es la misma en todo el documento: la de cada sección se guarda como la de la primera.	Em ODT a numeração de linhas é a mesma em todo o documento: a de cada secção é guardada como a da primeira.
 En RTF la protección del documento va sin su contraseña: cualquiera puede quitarla.	Em RTF a proteção do documento vai sem a palavra-passe: qualquer pessoa pode removê-la.
 En ODT la protección del documento va sin su contraseña: con otros programas cualquiera puede quitarla.	Em ODT a proteção do documento vai sem a palavra-passe: com outros programas qualquer pessoa pode removê-la.
@@ -89,11 +74,6 @@ Los bordes que solo están en la primera página de una sección, o en todas men
 los sonidos al hacer clic se pierden	os sons ao clicar perdem-se
 los párrafos distribuidos de lado a lado quedan justificados	os parágrafos distribuídos de lado a lado ficam justificados
 los degradados que no salen del centro cambian un poco	os gradientes que não saem do centro mudam um pouco
-las líneas y las letras en degradado quedan de un solo color	as linhas e as letras em gradiente ficam de uma só cor
-las líneas dobles o triples quedan sencillas	as linhas duplas ou triplas ficam simples
-la opción de no poner fecha, pie y número en las diapositivas de título nuevas se pierde	a opção de não pôr data, rodapé e número nos novos diapositivos de título perde-se
-el color del subrayado se pierde	a cor do sublinhado perde-se
-el color del lápiz de la presentación se pierde	a cor da caneta da apresentação perde-se
 el documento ya está protegido	o documento já está protegido
 el documento no está protegido	o documento não está protegido
 el documento está protegido: solo se pueden poner comentarios	o documento está protegido: só se podem pôr comentários
@@ -646,7 +626,6 @@ Conector con flecha	Conector com seta
 Sin transición	Sem transição
 la celda {}{} de «{}»	a célula {}{} de «{}»
 no se encuentra la fila	a linha não foi encontrada
-El formato de los campos de combinación no se guarda en ODT.	O formato dos campos de correspondência em série não é guardado em ODT.
 ese efecto no es una trayectoria	esse efeito não é um caminho de movimento
 los sonidos que están fuera del archivo no se convierten	os sons que estão fora do ficheiro não são convertidos
 Cortaría celdas combinadas: sepáralas antes o elige todo su ancho	Cortaria células unidas: separe-as antes ou selecione toda a largura
@@ -1069,8 +1048,6 @@ Un ODS solo guarda una imagen en cada encabezado o pie de página.	Um ODS só gu
 escribe el texto que tiene que salir	escreva o texto a mostrar
 no hay nada con ese nombre	não há nada com esse nome
 no se pueden leer las propiedades	não é possível ler as propriedades
-Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Os textos condicionais com outros campos dentro passam a texto simples em ODT.
-Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	Os campos de utilizador com formato de número ou de data ficam como texto em ODT.
 Los datos XML propios del documento (customXml) no se guardan en ODT.	Os dados XML próprios do documento (customXml) não são guardados em ODT.
 elige un vídeo o un sonido	escolha um vídeo ou um som
 enseña los valores como diferencias, acumulados o porcentajes de otro elemento	mostra os valores como diferenças, acumulados ou percentagens de outro elemento
@@ -1087,13 +1064,10 @@ El espacio entre las celdas de una tabla no se guarda en ODT.	O espaço entre as
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	As tabelas com texto à volta são guardadas no seu lugar do texto, sem texto à volta.
 Los cambios de formato registrados se guardan ya aceptados.	As alterações de formatação registadas são guardadas já aceites.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Os campos que o formato não tem são guardados como o texto que mostram.
-Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	As fórmulas que o LibreOffice não tem são guardadas em ODT como o seu resultado.
 Las referencias a notas que no existen se guardan en ODT como texto.	As referências a notas que não existem são guardadas em ODT como texto.
-Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	As fórmulas que não estão sozinhas numa célula são guardadas em ODT como o seu resultado.
 El espacio entre las celdas de una tabla no se guarda en RTF.	O espaço entre as células de uma tabela não é guardado em RTF.
 algunas transiciones se cambian por un fundido	algumas transições são trocadas por um esbatimento
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	alguns efeitos perdem-se (reflexos, relevos, sombras interiores ou imagens em dois tons)
-las líneas diagonales de las celdas se pierden	as linhas diagonais das células perdem-se
 hay imágenes que no se muestran: entre todas ocupan demasiado	há imagens que não são mostradas: em conjunto ocupam demasiado
 El mínimo es mayor que el máximo	O mínimo é maior do que o máximo
 Los controles de esta hoja no se pueden cambiar aquí	Os controlos desta folha não podem ser alterados aqui
@@ -1103,8 +1077,6 @@ ese control ya no está	esse controlo já não existe
 La hoja tiene controles que RustyOffice no sabe mover	A folha tem controlos que o RustyOffice não sabe mover
 las animaciones no se leen	as animações não são lidas
 algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	algumas ações das ligações perdem-se (ao passar o rato, macros, programas ou apresentações personalizadas)
-Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	As tramas e os gradientes das células são guardados em ODS como uma cor lisa.
-Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Os ícones escolhidos um a um num formato condicional são guardados em ODS como os do seu conjunto.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Os intervalos com permissão de uma folha protegida não são guardados em ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	O que se pode fazer numa folha protegida é guardado em ODS só em parte: ordenar, formatar e os intervalos com permissão não.
 algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	algumas letras do PDF veem-se, mas o ficheiro não diz quais são: não se podem procurar nem corrigir
@@ -1422,11 +1394,43 @@ ese nombre no vale para un estilo	esse nome não serve para um estilo
 los estilos de objeto solo los ve RustyOffice: en otros programas las formas conservan su aspecto, pero no el estilo	só o RustyOffice vê os estilos de objeto: noutros programas as formas mantêm o aspeto, mas não o estilo
 no caben más estilos	não cabem mais estilos
 un estilo no puede llevar una imagen de relleno	um estilo não pode ter uma imagem de preenchimento
-los sonidos de las acciones al hacer clic no se guardan en ODP	os sons das ações ao clicar não são guardados em ODP
 los márgenes no dejan sitio en la página	as margens não deixam espaço na página
 lo copiado es demasiado grande para conservar su formato	o que foi copiado é demasiado grande para manter a sua formatação
 el documento está protegido: solo se puede cambiar lo que está marcado	o documento está protegido: só se pode alterar o que está marcado
 Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	As zonas editáveis de um documento protegido não são guardadas em ODT: fica todo protegido.
+Los controles de contenido que abarcan varios párrafos o se repiten se guardan en ODT como lo que tienen dentro.	Os controlos de conteúdo que abrangem vários parágrafos ou se repetem são guardados em ODT como o que têm dentro.
+El texto ajustado a un ancho se guarda en ODT, pero otros programas lo enseñan con su ancho normal.	O texto ajustado a uma largura é guardado em ODT, mas outros programas mostram-no com a largura normal.
+La bandeja del papel se guarda en ODT, pero otros programas no la usan.	A bandeja do papel é guardada em ODT, mas outros programas não a usam.
+La numeración con un formato que ODT no tiene se guarda, pero otros programas la enseñan con cifras.	A numeração num formato que o ODT não tem é guardada, mas outros programas mostram-na em algarismos.
+La numeración que pasa a cifras los niveles de encima se guarda en ODT, pero otros programas enseñan cada nivel a su manera.	A numeração que passa para algarismos os níveis acima é guardada em ODT, mas outros programas mostram cada nível à sua maneira.
+Las animaciones de las letras se guardan en ODT, pero otros programas las enseñan como un parpadeo.	As animações das letras são guardadas em ODT, mas outros programas mostram-nas como um piscar.
+Las diagonales de las celdas se guardan en ODT, pero otros programas no las enseñan.	As diagonais das células são guardadas em ODT, mas outros programas não as mostram.
+Las filas ocultas de las tablas se guardan en ODT, pero otros programas las enseñan.	As linhas ocultas das tabelas são guardadas em ODT, mas outros programas mostram-nas.
+Las sangrías que cambian de lado en las páginas pares se guardan en ODT, pero otros programas las enseñan como las de las impares.	Os avanços que mudam de lado nas páginas pares são guardados em ODT, mas outros programas mostram-nos como os das ímpares.
+Los bordes triples y ondulados se guardan en ODT, pero otros programas los enseñan como continuos o dobles.	Os contornos triplos e ondulados são guardados em ODT, mas outros programas mostram-nos como contínuos ou duplos.
+Los bordes y las tabulaciones de barra se guardan en ODT, pero otros programas no los enseñan.	Os contornos e as tabulações de barra são guardados em ODT, mas outros programas não os mostram.
+Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) se guardan en ODT, pero otros programas no los enseñan.	Os efeitos das letras (brilho, sombra colorida, reflexo, contorno e gradiente) são guardados em ODT, mas outros programas não os mostram.
+Los estilos de tabla se guardan en ODT como el formato de cada celda.	Os estilos de tabela são guardados em ODT como o formato de cada célula.
+algunos efectos se guardan, pero otros programas no los enseñan (reflejos, relieves, sombras interiores o imágenes en dos tonos)	alguns efeitos são guardados, mas outros programas não os mostram (reflexos, relevos, sombras interiores ou imagens em dois tons)
+algunos enlaces que no se entienden se pierden	algumas ligações que não são reconhecidas perdem-se
+las acciones al pasar el ratón y las de macros, programas o pases personalizados se guardan, pero otros programas no las hacen	as ações ao passar o rato e as de macros, programas ou apresentações personalizadas são guardadas, mas outros programas não as executam
+las líneas diagonales de las celdas se guardan, pero otros programas no las enseñan	as linhas diagonais das células são guardadas, mas outros programas não as mostram
+las letras rellenas con una imagen quedan de un solo color	as letras preenchidas com uma imagem ficam de uma só cor
+las líneas dobles o triples se guardan, pero otros programas las enseñan sencillas	as linhas duplas ou triplas são guardadas, mas outros programas mostram-nas simples
+las líneas y las letras en degradado o con trama se guardan, pero otros programas las enseñan de un solo color	as linhas e as letras com gradiente ou padrão são guardadas, mas outros programas mostram-nas de uma só cor
+los párrafos distribuidos de lado a lado se guardan, pero otros programas los enseñan justificados	os parágrafos distribuídos de um lado ao outro são guardados, mas outros programas mostram-nos justificados
+Las guías fonéticas de las celdas no se guardan en ODS.	Os guias fonéticos das células não são guardados em ODS.
+Las tramas y los degradados de las celdas se guardan, pero otros programas los enseñan como un color liso.	As tramas e os gradientes das células são guardados, mas outros programas mostram-nos como uma cor lisa.
+Los estilos de tabla propios del libro se guardan, pero otros programas enseñan la tabla sin estilo.	Os estilos de tabela próprios do livro são guardados, mas outros programas mostram a tabela sem estilo.
+Los iconos elegidos uno a uno en un formato condicional se guardan, pero otros programas enseñan los de su juego.	Os ícones escolhidos um a um num formato condicional são guardados, mas outros programas mostram os do seu conjunto.
+Los rangos con permiso de una hoja protegida se guardan, pero otros programas no los enseñan.	Os intervalos com permissão de uma folha protegida são guardados, mas outros programas não os mostram.
+Los filtros por icono se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Os filtros por ícone são guardados, mas outros programas não os mostram: as linhas continuam ocultas.
+Los filtros por icono no se guardan en ODS: las filas siguen ocultas.	Os filtros por ícone não são guardados em ODS: as linhas continuam ocultas.
+Los filtros por un mes o un trimestre de cualquier año se guardan, pero otros programas no los enseñan: las filas siguen ocultas.	Os filtros por um mês ou um trimestre de qualquer ano são guardados, mas outros programas não os mostram: as linhas continuam ocultas.
+Los filtros como «este mes» o «por encima de la media» se guardan, pero otros programas los enseñan con las fechas o la media de ahora.	Os filtros como «este mês» ou «acima da média» são guardados, mas outros programas mostram-nos com as datas ou a média de agora.
+Los enlaces de hojas enteras con otro archivo y los enlaces DDE no se guardan: quedan sus últimos valores.	As ligações de folhas inteiras a outro ficheiro e as ligações DDE não são guardadas: ficam os últimos valores.
+La consolidación, los subtotales automáticos y los rangos de etiquetas no se guardan: quedan sus resultados.	A consolidação, os subtotais automáticos e os intervalos de etiquetas não são guardados: ficam os resultados.
+El documento repite demasiadas veces lo que solo conoce su formato original: una parte no se guarda.	O documento repete demasiadas vezes o que só o seu formato original conhece: uma parte não é guardada.
 la diapositiva no tiene diseño	o diapositivo não tem esquema
 ese estilo no existe	esse estilo não existe
 Esa fuente no está en la presentación	Esse tipo de letra não está na apresentação

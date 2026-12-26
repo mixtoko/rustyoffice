@@ -4,6 +4,7 @@ use crate::theme_color::{as_elements, said};
 use super::dom::xml_escape;
 use super::geometry;
 use super::model::*;
+use super::ppt_kept;
 use super::{smil_from_transition, Zip};
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -50,8 +51,22 @@ struct Auto {
     count: HashMap<String, usize>,
     /// Formats of dates and times in use.
     dates: std::collections::BTreeSet<u8>,
+    /// The styles of letters that keep a lot of a PPTX, by where that is and by the rest: many have the same.
+    letters: HashMap<(usize, String), (ppt_kept::Own, String)>,
 }
 impl Auto {
+    /// The style of some letters, with what they keep apart from what they say.
+    fn letters(&mut self, said: String, own: &ppt_kept::Own) -> String {
+        let set = |a: &mut Self, tp: &str| a.set("text", "T", format!("><style:text-properties{tp}/>"));
+        let Some(k) = own.as_ref() else { return set(self, &said) };
+        let k = (k.as_ptr() as usize, said);
+        if let Some(n) = self.letters.get(&k) {
+            return n.1.clone();
+        }
+        let n = set(self, &(k.1.clone() + &ppt_kept::attr(own)));
+        self.letters.insert(k, (own.clone(), n.clone()));
+        n
+    }
     fn set(&mut self, family: &str, letter: &str, body: String) -> String {
         let body = as_elements(if family == "graphic" { super::new_shapes::complete(body) } else { body });
         if let Some(n) = self.mapping.get(&(family.to_string(), body.clone())) {
@@ -61,6 +76,8 @@ impl Auto {
         *count += 1;
         let n = format!("{}{letter}{count}", self.prefix);
         self.mapping.insert((family.into(), body.clone()), n.clone());
+        let mut body = body;
+        crate::allowance::style(&mut body);
         self.v.push((family.into(), n.clone(), body));
         n
     }
@@ -384,6 +401,9 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
             if let Some(a) = t.auto_ms {
                 let _ = write!(dp, " presentation:transition-type=\"automatic\" presentation:duration=\"PT{}S\"", a as f64 / 1000.);
             }
+            if t.sound_ends {
+                dp += " ro:sound-ends=\"true\"";
+            }
             if let Some((m, _)) = &t.sound {
                 if t.sound_loops {
                     dp += " ro:sound-loops=\"true\"";
@@ -458,7 +478,7 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
             }
         }
         let name = l.name.clone().unwrap_or_else(|| format!("page{}", i + 1));
-        let _ = write!(body, "<draw:page draw:name=\"{}\" draw:style-name=\"{style}\" draw:master-page-name=\"{}\" xml:id=\"{id}\" draw:id=\"{id}\"{footer}{}{}{}>", xml_escape(&name), ctx.master_name, auto_layout(l).filter(|_| !drawing).map_or(String::new(), |k| format!(" presentation:presentation-page-layout-name=\"{}\"", AUTO_LAYOUTS[k].0)), l.section.as_ref().map_or(String::new(), |s| format!(" ro:section=\"{}\"", xml_escape(s))), if l.titled { format!(" ro:title=\"{}\"", xml_escape(&name)) } else { String::new() });
+        let _ = write!(body, "<draw:page draw:name=\"{}\" draw:style-name=\"{style}\" draw:master-page-name=\"{}\" xml:id=\"{id}\" draw:id=\"{id}\"{footer}{}{}{}{}>", xml_escape(&name), ctx.master_name, auto_layout(l).filter(|_| !drawing).map_or(String::new(), |k| format!(" presentation:presentation-page-layout-name=\"{}\"", AUTO_LAYOUTS[k].0)), l.section.as_ref().map_or(String::new(), |s| format!(" ro:section=\"{}\"", xml_escape(s))), if l.titled { format!(" ro:title=\"{}\"", xml_escape(&name)) } else { String::new() }, ppt_kept::attr(&l.own));
         let master_def = p.masters.get(ctx.master);
         for f in &l.shapes {
             let foot = f.placeholder.is_some_and(|m| matches!(m.class, Class::Footer | Class::Number | Class::Date));
@@ -510,7 +530,10 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
         body += "</presentation:notes></draw:page>";
     }
     let fonts: String = super::embedded::declarations(&ctx.com.fonts, &p.fonts, true);
-    let lines = if p.font_lines { "" } else { " ro:lines=\"even\"" };
+    let mut lines = if p.font_lines { String::new() } else { " ro:lines=\"even\"".to_string() };
+    for (k, own) in ["", "-show", "-view"].iter().zip(&p.own) {
+        lines += &ppt_kept::attr(own).replacen(" ro:ppt=", &format!(" ro:ppt{k}="), 1);
+    }
     let (open, close) = if drawing {
         (format!("<office:drawing{lines}>"), "</office:drawing>".to_string())
     } else {
@@ -579,7 +602,7 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
         dp += &fill_in(master_def.background.as_ref().unwrap_or(&Fill::Solid(Color::from_rgb(0xFFFFFF))), p.width, p.height, &mut ctx);
         dp += "/>";
         let style = ctx.auto.set("drawing-page", "dp", format!(">{dp}"));
-        let _ = write!(master_pages, "<style:master-page style:name=\"{n}\" style:display-name=\"{shown}\" style:page-layout-name=\"PM{}\" draw:style-name=\"{style}\"{}>", u.layout + 1, u.repeats.as_ref().map_or(String::new(), |r| format!(" ro:repeats=\"{r}\"")));
+        let _ = write!(master_pages, "<style:master-page style:name=\"{n}\" style:display-name=\"{shown}\" style:page-layout-name=\"PM{}\" draw:style-name=\"{style}\"{}{}>", u.layout + 1, u.repeats.as_ref().map_or(String::new(), |r| format!(" ro:repeats=\"{r}\"")), ppt_kept::attr(&master_def.own));
         if let Some(c) = &master_def.colors {
             let v: String = THEME.iter().zip(c).map(|(n, c)| format!("<loext:color loext:name=\"{}\" loext:color=\"{}\"/>", n.1, hex(*c))).collect();
             let _ = write!(master_pages, "<loext:theme loext:name=\"{0}\"><loext:theme-colors loext:name=\"{0}\">{v}</loext:theme-colors></loext:theme>", xml_escape(&master_def.name));
@@ -1033,7 +1056,10 @@ fn para_attrs(p: &Paragraph, with_margin: bool) -> String {
     if let Some(e) = &p.after {
         let _ = write!(s, " fo:margin-bottom=\"{}\"", dist(e));
     }
-    s
+    if p.align == Some(Align::Just) && p.own.as_ref().is_some_and(|o| o.contains(" algn=\"dist\"")) {
+        s += " fo:text-align-last=\"justify\"";
+    }
+    s + &ppt_kept::attr(&p.own)
 }
 
 /// Those of ODF are measured from the left margin of the paragraph, not from the edge.
@@ -1128,7 +1154,7 @@ fn font_attrs(l: &Char, ctx: &mut Ctx) -> String {
         s += &l.odf();
     }
     super::letters::to_odf(&mut s, l);
-    s
+    s + &ppt_kept::attr(&l.own)
 }
 
 /// The size of a bullet or a number, next to that of the letters of its paragraph.
@@ -1303,6 +1329,9 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
     let title = super::extras::get(&f.extras, "title").map(|t| format!("<svg:title>{}</svg:title>", xml_escape(t))).unwrap_or_default();
     let description = title + &f.description.as_ref().map(|d| format!("<svg:desc>{}</svg:desc>", xml_escape(d))).unwrap_or_default();
     name += &super::look::odf_own(&f.look);
+    if let Some(own) = super::extras::get(&f.extras, super::extras::OWN) {
+        name += &ppt_kept::attr(&Some(own.into()));
+    }
     if let Some(c) = super::extras::get(&f.extras, PLACE) {
         let _ = write!(name, " ro:place=\"{c}\"");
     }
@@ -1314,9 +1343,9 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
     }
     let click = f.click.as_ref().filter(|_| f.clip.is_none());
     // A drawing has no show: there a click only follows links.
-    let (listener, address) = if ctx.drawing { (String::new(), click.and_then(|c| super::links::odf_href(c, ctx.p))) } else { (super::links::odf_listener(click, ctx.p), None) };
+    let (listener, address) = if ctx.drawing { (String::new(), click.and_then(|c| super::links::odf_href(c, ctx.p))) } else { (super::links::odf_listener(click, ctx.p, ctx.media), None) };
     if let Some(a) = &address {
-        let tip = click.map_or(String::new(), |c| super::links::odf_tip(c, "office:title"));
+        let tip = click.map_or(String::new(), |c| super::links::odf_tip(c, "office:title") + &super::links::odf_text_ways(c, ctx.media));
         let _ = write!(o, "<draw:a xlink:type=\"simple\" xlink:href=\"{}\"{tip}>", xml_escape(a));
     }
     let listener = listener + &super::glue::write(f) + &map_of(f, ctx);
@@ -2035,7 +2064,7 @@ fn table(o: &mut String, t: &Table, extras: &[(String, String)], ctx: &mut Ctx) 
             if ce.rows > 1 {
                 let _ = write!(span, " table:number-rows-spanned=\"{}\"", ce.rows);
             }
-            let _ = write!(o, "<table:table-cell{est}{span}>");
+            let _ = write!(o, "<table:table-cell{est}{span}{}>", ppt_kept::attr(&ce.own));
             paragraphs(o, &ce.body.paragraphs, ctx, false, &[]);
             o.push_str("</table:table-cell>");
         }
@@ -2148,14 +2177,15 @@ fn runs(o: &mut String, v: &[Run], said: &[String], ctx: &mut Ctx) {
                 (l, x)
             }
         };
-        let tp = said.get(k).cloned().unwrap_or_else(|| font_attrs(&Char { link: None, ..l.clone() }, ctx));
+        let own = l.own.clone().filter(|_| said.get(k).is_none());
+        let tp = said.get(k).cloned().unwrap_or_else(|| font_attrs(&Char { link: None, own: None, ..l.clone() }, ctx));
         let mut x = content;
-        if let Some((e, tip)) = l.link.as_ref().and_then(|e| Some((super::links::odf_href(e, ctx.p)?, super::links::odf_tip(e, "office:title")))) {
+        if let Some((e, tip)) = l.link.as_ref().and_then(|e| Some((super::links::odf_href(e, ctx.p)?, super::links::odf_tip(e, "office:title") + &super::links::odf_text_ways(e, ctx.media)))) {
             x = format!("<text:a xlink:type=\"simple\" xlink:href=\"{}\"{tip}>{x}</text:a>", xml_escape(&e));
         }
         // The style goes around the link: LibreOffice only keeps the bare text inside one.
-        if !tp.is_empty() {
-            x = format!("<text:span text:style-name=\"{}\">{x}</text:span>", ctx.auto.set("text", "T", format!("><style:text-properties{tp}/>")));
+        if !tp.is_empty() || own.is_some() {
+            x = format!("<text:span text:style-name=\"{}\">{x}</text:span>", ctx.auto.letters(tp, &own));
         }
         o.push_str(&x);
     }

@@ -4,6 +4,7 @@ use ooxml::light_sort::LightSort as _;
 use super::dom::{self, E, H};
 use super::indents::{Indents, To};
 use super::model::*;
+use super::word_kept::{self, WordKept};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -94,6 +95,7 @@ pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, Str
     l.bytes = Some(b);
     l.absolute_tabs = absolute_tabs(&settings);
     compatibility(&mut l.doc, &settings);
+    l.doc.word = word_kept::settings_from_odf(&|n| item(&settings, n));
     l.page_zero = page_zero(&content);
     l.template = template;
     match named_citations(&settings) {
@@ -202,6 +204,8 @@ struct Reader<'a> {
     telling: Vec<&'static str>,
     /// What each format of letters says and Word cannot, by its element.
     kept: std::cell::RefCell<HashMap<usize, Kept>>,
+    /// What only Word says in each properties element.
+    words: std::cell::RefCell<HashMap<usize, WordKept>>,
     /// The layouts already copied, by their element.
     layouts: HashMap<usize, Option<std::sync::Arc<super::page_layout::Layout>>>,
     default_style_el: Option<&'a E>,
@@ -321,6 +325,15 @@ fn right_to_left(x: &E) -> bool {
     x.attr("style:writing-mode").is_some_and(|w| w.starts_with("rl"))
 }
 
+/// The attributes of a frame, and its title and description as two more.
+fn said_of(f: &E) -> E {
+    let mut own = E { a: f.a.clone(), ..Default::default() };
+    for k in ["svg:title", "svg:desc"] {
+        own.a.extend(f.child(k).map(|d| (k.to_string(), d.text())));
+    }
+    own
+}
+
 impl<'a> Reader<'a> {
     fn new(content: &'a E, styles: &'a E, meta: &'a E, q: Option<ooxml::Package>) -> Reader<'a> {
         let mut l = Reader {
@@ -348,6 +361,7 @@ impl<'a> Reader<'a> {
             in_styles: false,
             telling: vec![],
             kept: Default::default(),
+            words: Default::default(),
             layouts: Default::default(),
             default_style_el: None,
             master_pages: vec![],
@@ -617,6 +631,8 @@ impl<'a> Reader<'a> {
                 pp,
                 pc,
                 list,
+                linked: e.attr("loext:linked-style-name").map(String::from),
+                word: word_kept::style_from_odf(e),
             });
         }
         self.in_lists = self.doc.styles_in_lists();
@@ -675,6 +691,13 @@ impl<'a> Reader<'a> {
     /// How the words of a style break, besides whether they do.
     fn breaks_of(&self, style: &E) -> Kept {
         style.child("style:text-properties").map(|t| Kept::new(super::kept::BREAKS, t, &self.telling, String::new)).unwrap_or_default()
+    }
+    /// What only Word says in those properties, read once.
+    fn word_of(&self, x: &E, read: fn(&E) -> WordKept) -> WordKept {
+        if x.attr("ro:word").is_none() {
+            return read(x);
+        }
+        self.words.borrow_mut().entry(x as *const E as usize).or_insert_with(|| read(x)).clone()
     }
     fn rp_of(&self, t: &E, base: f32) -> PropC {
         let mut c = PropC::default();
@@ -755,6 +778,7 @@ impl<'a> Reader<'a> {
                 None => l.to_string(),
             });
         }
+        c.word = self.word_of(t, word_kept::letters_from_odf);
         c.kept = self.kept.borrow_mut().entry(t as *const E as usize).or_insert_with(|| Kept::new(super::kept::LETTERS, t, &self.telling, || super::odt_write::letter_attrs(&super::kept::word_letters(&c)))).clone();
         c
     }
@@ -929,6 +953,7 @@ impl<'a> Reader<'a> {
         }
         r.rtl = a("style:writing-mode").filter(|w| *w != "page").map(|w| w.starts_with("rl"));
         super::typography::odt_paragraph(p, &mut r);
+        r.word = self.word_of(p, word_kept::paragraph_from_odf);
         r.kept = Kept::new(super::kept::PARAGRAPH, p, &self.telling, || super::odt_write::paragraph_attrs(&super::kept::word_paragraph(&r), None, self.doc.no_shrink));
         if outside {
             r.kept.without(super::kept::BOX);
@@ -955,11 +980,11 @@ impl<'a> Reader<'a> {
         Some(i)
     }
 
-    fn list_of(&self, e: &E) -> List {
+    fn list_of(&mut self, e: &E) -> List {
         let mut levels: Vec<Level> = (0..10).map(|i| Level { text: format!("%{}.", i + 1), left: 36. * (i + 1) as f32, ..Default::default() }).collect();
         for x in e.elems() {
             let Some(n) = x.attr("text:level").and_then(|n| n.parse::<usize>().ok()).filter(|n| (1..=10).contains(n)) else { continue };
-            let mut v = Level::default();
+            let mut v = Level { word: WordKept::from_odf(&word_kept::LEVEL, x), ..Default::default() };
             match x.n.as_str() {
                 "text:list-level-style-number" | "text:outline-level-style" => {
                     let fmt = x.attr("style:num-format").unwrap_or("");
@@ -971,6 +996,11 @@ impl<'a> Reader<'a> {
                     } else {
                         format!("{}{}{}", x.attr("style:num-prefix").unwrap_or(""), numbers.join("."), x.attr("style:num-suffix").unwrap_or(""))
                     };
+                    let dashed = v.word.get("w:numFmt", "w:val") == Some("numberInDash");
+                    let ends = x.attr("style:num-prefix").zip(x.attr("style:num-suffix")).and_then(|(a, b)| a.strip_suffix(super::odt_write::DASHES.0).zip(b.strip_prefix(super::odt_write::DASHES.1)));
+                    if let Some((pre, suf)) = ends.filter(|_| dashed) {
+                        (v.format, v.text) = (NumFormat::Other("numberInDash"), format!("{pre}{}{suf}", numbers.join(".")));
+                    }
                     // What goes between the numbers, if it is not a point.
                     if let Some(t) = x.attr("loext:num-list-format").filter(|t| t.contains('%') && v.format != NumFormat::Nothing).and_then(|t| super::looks::level_text(t, n)) {
                         v.text = t;
@@ -984,6 +1014,9 @@ impl<'a> Reader<'a> {
                 "text:list-level-style-image" => {
                     v.format = NumFormat::Bullet;
                     v.text = "•".into();
+                    let size = x.child("style:list-level-properties").and_then(|p| p.attr("fo:width").and_then(length).zip(p.attr("fo:height").and_then(length)));
+                    let size = size.filter(|(w, h)| *w >= 1. && *h >= 1.).map_or((9., 9.), |(w, h)| (w.min(200.), h.min(200.)));
+                    v.picture = self.middle(x).map(|m| (m, size));
                 }
                 _ => continue,
             }
@@ -1080,6 +1113,7 @@ impl<'a> Reader<'a> {
                     }
                 }
             }
+            p.word = word_kept::page_from_odf(x);
             p.background = x.attr("fo:background-color").and_then(hex);
             if let Some(s) = x.child("style:footnote-sep") {
                 let v = |k: &str| s.attr(k).and_then(length).unwrap_or(0.);
@@ -1792,11 +1826,19 @@ impl<'a> Reader<'a> {
                 *spacing = false;
             }
             "text:tab" => {
-                o.push(Ins::Tab { pc: ctx.pc.clone() });
+                let mut pc = ctx.pc.clone();
+                if let Some(w) = x.attr("ro:word") {
+                    pc.word.add(&word_kept::LETTERS, w);
+                }
+                o.push(Ins::Tab { pc });
                 *spacing = false;
             }
             "text:line-break" => {
-                o.push(Ins::Break(Break::Line, Some(Box::new((ctx.style.clone(), ctx.pc.clone())))));
+                let mut pc = ctx.pc.clone();
+                if let Some(c) = x.attr("loext:clear").filter(|c| matches!(*c, "all" | "left" | "right")) {
+                    pc.word.add(&word_kept::LETTERS, &format!("<{} w:clear=\"{c}\"/>", word_kept::CLEARED));
+                }
+                o.push(Ins::Break(Break::Line, Some(Box::new((ctx.style.clone(), pc)))));
                 *spacing = false;
             }
             "text:soft-page-break" | "office:binary-data" | "text:bookmark-ref-start" => {}
@@ -2050,7 +2092,7 @@ impl<'a> Reader<'a> {
                         o.push(Ins::Text { t: c.to_string().into(), style: None, pc: pc() });
                     }
                     let own = chapter.map_or(text.as_str(), |c| c.2 .1).to_string();
-                    o.push(Ins::Field { field: Field::Sequence(Sequence { name: n, format, restart: chapter.map(|c| c.0) }), text: own, pc: pc() });
+                    o.push(Ins::Field { field: Field::Sequence(Sequence { name: n, format, restart: chapter.map(|c| c.0), step: Sequence::step_of(x.attr("text:formula")) }), text: own, pc: pc() });
                 }
                 None => self.inline(x, ctx, o, spacing),
             },
@@ -2167,7 +2209,18 @@ impl<'a> Reader<'a> {
 
     // ---------- Frames ----------
 
-    /// Where a frame or shape goes, from its anchor and its graphic style.
+    /// What the styles of a frame say, those known.
+    fn frame_says(&self, f: &'a E) -> E {
+        let mut all = E::default();
+        for s in self.graphic(f) {
+            for (n, v) in s.child("style:graphic-properties").iter().flat_map(|p| &p.a).filter(|(n, _)| super::kept::knows(super::kept::GRAPHIC, n)) {
+                if !all.a.iter().any(|a| a.0 == *n) {
+                    all.a.push((n.clone(), v.clone()));
+                }
+            }
+        }
+        all
+    }
     /// What `f` says and a DOCX does not, that is `i` for the rest.
     fn keep_frame(&self, f: &'a E, i: &mut Ins) {
         use super::kept::{FrameKept, FRAME, GRAPHIC};
@@ -2181,22 +2234,12 @@ impl<'a> Reader<'a> {
             }
             _ => return,
         };
-        let mut all = E::default();
-        for s in self.graphic(f) {
-            for (n, v) in s.child("style:graphic-properties").iter().flat_map(|p| &p.a).filter(|(n, _)| super::kept::knows(GRAPHIC, n)) {
-                if !all.a.iter().any(|a| a.0 == *n) {
-                    all.a.push((n.clone(), v.clone()));
-                }
-            }
-        }
+        let mut all = self.frame_says(f);
         // The other fills are apart: only their colour is known.
         if all.attr("draw:fill").is_some_and(|f| !matches!(f, "solid" | "none")) {
             all.a.retain(|a| !matches!(a.0.as_str(), "draw:fill" | "draw:fill-color" | "draw:opacity" | "fo:background-color"));
         }
-        let mut own = E { a: f.a.clone(), ..Default::default() };
-        for k in ["svg:title", "svg:desc"] {
-            own.a.extend(f.child(k).map(|d| (k.to_string(), d.text())));
-        }
+        let own = said_of(f);
         let (_, attrs) = placed(anchor.as_ref(), rise, height);
         let mut seen = format!("{attrs} svg:width=\"{}\" svg:height=\"{}\"", pt(width), pt(height));
         if !description.is_empty() {
@@ -2206,7 +2249,12 @@ impl<'a> Reader<'a> {
         if f.child("draw:text-box").is_some_and(|t| t.attr("fo:min-height").is_some()) && own.attr("style:rel-width").is_none() {
             frame.without(1);
         }
-        let kept = FrameKept { look: Kept::of(GRAPHIC, &all, &look), frame };
+        let word = word_kept::frame_from_odf(&own, &all);
+        let mut look = Kept::of(GRAPHIC, &all, &look);
+        for n in [("allowOverlap", 12), ("decorative", 13)].iter().filter(|n| word.get(word_kept::FRAMED, n.0).is_some()) {
+            look.without(n.1);
+        }
+        let kept = FrameKept { look, frame, word };
         match i {
             Ins::Image(m) => m.kept = kept,
             Ins::TextBox(b) => b.kept = kept,
@@ -2464,7 +2512,9 @@ impl<'a> Reader<'a> {
             let dash = match b.style {
                 BorderStyle::Points => DashStyle::Point,
                 BorderStyle::Dashed => DashStyle::Dash,
-                BorderStyle::Simple | BorderStyle::Double => DashStyle::Solid,
+                BorderStyle::Other("dotDash") => DashStyle::DashDot,
+                BorderStyle::Other("dashSmallGap") => DashStyle::Dash,
+                _ => DashStyle::Solid,
             };
             (b.whole(), b.color, dash, 1.)
         };
@@ -2621,6 +2671,7 @@ impl<'a> Reader<'a> {
             r.numbers = p.attr("ro:numbers") == Some("true");
             r.cell_spacing = p.attr("ro:cell-spacing").and_then(length).filter(|v| *v > 0. && *v <= 1000.);
             r.rtl = p.attr("style:writing-mode").is_some_and(|w| w.starts_with("rl"));
+            r.word = WordKept::from_odf(&word_kept::TABLE, p);
         }
         r.name = Kept::of(super::kept::TABLE_NAME, t, "");
         if let Some((f, percent)) = t.attr("ro:float").and_then(super::floating_tables::Float::from_odf) {
@@ -2738,6 +2789,10 @@ impl<'a> Reader<'a> {
         if let Some(p) = f.attr("table:style-name").and_then(|s| self.style_el("table-row", s)).and_then(|s| s.child("style:table-row-properties")) {
             row.height = p.attr("style:row-height").and_then(length).map(|a| (a, true)).or_else(|| p.attr("style:min-row-height").and_then(length).map(|a| (a, false)));
             row.cant_split = p.attr("fo:keep-together") == Some("always");
+            row.word = WordKept::from_odf(&word_kept::ROW, p);
+        }
+        if matches!(f.attr("table:visibility"), Some("collapse" | "filter")) {
+            row.word.add(&word_kept::ROW, "<w:hidden/>");
         }
         let mut col = 0usize;
         let mut skip = 0u32;
@@ -2820,6 +2875,7 @@ impl<'a> Reader<'a> {
     fn cell_format(&self, n: Option<&str>) -> Cell {
         let mut c = Cell::default();
         let Some(p) = n.and_then(|s| self.style_el("table-cell", s)).and_then(|s| s.child("style:table-cell-properties")) else { return c };
+        c.word = word_kept::cell_from_odf(p);
         c.background = p.attr("fo:background-color").and_then(hex);
         c.borders = borders_of(p).unwrap_or_default();
         let r = |k: &str| p.attr(k).or(p.attr("fo:padding")).and_then(length);
@@ -2985,9 +3041,9 @@ pub fn border(s: &str) -> Option<Border> {
                 "thick" => b.width = 3.,
                 "double" | "double-thin" => b.style = BorderStyle::Double,
                 "dotted" => b.style = BorderStyle::Points,
-                "dashed" | "dash-dot" | "dash-dot-dot" => b.style = BorderStyle::Dashed,
+                "dashed" => b.style = BorderStyle::Dashed,
                 "none" | "hidden" => return None,
-                _ => {}
+                p => b.style = super::borders::from_odf(p).map_or(b.style, BorderStyle::Other),
             }
         }
     }
@@ -3011,6 +3067,7 @@ fn borders_of(p: &E) -> Option<Borders> {
             let mut b = border(v);
             let pad = ["fo:padding-top", "fo:padding-bottom", "fo:padding-left", "fo:padding-right"][i];
             if let Some(b) = &mut b {
+                super::borders::read(p.attr(&k.replacen("fo:", "ro:", 1)), b);
                 b.space = p.attr(pad).or(p.attr("fo:padding")).and_then(length).unwrap_or(0.);
             }
             r[i] = Some(b);

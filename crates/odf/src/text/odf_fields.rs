@@ -8,7 +8,7 @@ use std::fmt::Write;
 const MAX: usize = 16 << 10;
 
 /// The elements, and whether the text inside is not what is seen.
-const ELEMENTS: [(&str, bool); 45] = [
+const ELEMENTS: [(&str, bool); 46] = [
     ("text:date", false),
     ("text:time", false),
     ("text:page-number", false),
@@ -36,6 +36,7 @@ const ELEMENTS: [(&str, bool); 45] = [
     ("text:expression", false),
     ("text:page-variable-set", false),
     ("text:page-variable-get", false),
+    ("text:page-continuation", false),
     ("text:database-name", false),
     ("text:database-row-number", false),
     ("text:bookmark-ref", false),

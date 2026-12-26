@@ -1,6 +1,7 @@
 //! Neutral model to DOCX.
 use super::dom::xml_escape;
 use super::model::*;
+use super::word_kept::{self, put_from};
 use std::collections::HashMap;
 use std::fmt::Write;
 
@@ -11,7 +12,7 @@ const T: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml"
 /// Where Word starts to count what goes over what.
 const BASE_DEPTH: u32 = 251_658_240;
 const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
-const NAMESPACES: &str = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" xmlns:ro=\"urn:rustyoffice:odf\" mc:Ignorable=\"w14 ro\"";
+const NAMESPACES: &str = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" xmlns:wp14=\"http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing\" xmlns:ro=\"urn:rustyoffice:odf\" mc:Ignorable=\"w14 wp14 ro\"";
 
 /// Known style names: ODF, Word identifier and Word name.
 pub const KNOWN: &[(&str, &str, &str)] = &[
@@ -121,8 +122,9 @@ struct DocxWriter<'a> {
     own_number: Option<u32>,
     /// The areas of the picture that goes next in a drawing.
     map: Option<Box<ooxml::image_map::ImageMap>>,
-    /// What the ODT said of it.
+    /// What the ODT said of it, and what a DOCX did.
     kept: String,
+    framed: WordKept,
     marks: HashMap<String, u32>,
     next_bookmark: u32,
     change: Option<(usize, Mark)>,
@@ -186,6 +188,7 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
         own_number: None,
         map: None,
         kept: String::new(),
+        framed: Default::default(),
         marks: HashMap::new(),
         next_bookmark: 1,
         change: None,
@@ -266,7 +269,11 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
     }
     if !e.nums.is_empty() || !d.lists.is_empty() {
         rels.set("numbering", "numbering.xml", false);
-        parts.push(("word/numbering.xml".into(), e.numbering().into_bytes()));
+        let mut own = Rels::default();
+        parts.push(("word/numbering.xml".into(), e.numbering(&mut own).into_bytes()));
+        if !own.v.is_empty() {
+            parts.push(("word/_rels/numbering.xml.rels".into(), own.xml().into_bytes()));
+        }
         overlay("numbering.xml", &format!("{T}.numbering+xml"), &mut kinds);
     }
     let theme = d.theme.or_else(|| d.new_shapes.map(|_| ooxml::theme::Theme::default().colors));
@@ -380,6 +387,12 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
     parts.push(("word/_rels/document.xml.rels".into(), rels.xml().into_bytes()));
     parts.push(("word/document.xml".into(), document.into_bytes()));
     parts.push(("docProps/core.xml".into(), super::properties::core(d).into_bytes()));
+    let app = super::properties::app(d);
+    if !app.is_empty() {
+        use super::properties::{app_xml, APP, APP_TYPE};
+        parts.push((APP.into(), app_xml(&app).into_bytes()));
+        let _ = write!(kinds, "<Override PartName=\"/{APP}\" ContentType=\"{APP_TYPE}\"/>");
+    }
     if !d.properties.is_empty() {
         use ooxml::custom;
         parts.push((custom::PART.into(), custom::to_xml(&d.properties).into_bytes()));
@@ -405,7 +418,8 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
     }
     ct.push_str(&kinds);
     ct.push_str("<Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/></Types>");
-    let own = if d.properties.is_empty() { String::new() } else { format!("<Relationship Id=\"rId3\" Type=\"{}\" Target=\"{}\"/>", ooxml::custom::REL, ooxml::custom::PART) };
+    let mut own = if app.is_empty() { String::new() } else { format!("<Relationship Id=\"rId4\" Type=\"{}\" Target=\"{}\"/>", super::properties::APP_REL, super::properties::APP) };
+    own += &if d.properties.is_empty() { String::new() } else { format!("<Relationship Id=\"rId3\" Type=\"{}\" Target=\"{}\"/>", ooxml::custom::REL, ooxml::custom::PART) };
     let root = format!("{X}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{R}/officeDocument\" Target=\"word/document.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/>{own}</Relationships>");
     parts.insert(0, ("_rels/.rels".into(), root.into_bytes()));
     parts.insert(0, ("[Content_Types].xml".into(), ct.into_bytes()));
@@ -455,12 +469,17 @@ impl DocxWriter<'_> {
             let name = KNOWN.iter().find(|c| c.1 == id).map_or(s.name.as_str(), |c| c.2);
             let kind = if s.kind == StyleKind::Paragraph { "paragraph" } else { "character" };
             let def = if id == "Normal" { " w:default=\"1\"" } else { "" };
-            let _ = write!(o, "<w:style w:type=\"{kind}\"{def} w:styleId=\"{}\"><w:name w:val=\"{}\"/>", xml_escape(&id), xml_escape(name));
+            let _ = write!(o, "<w:style w:type=\"{kind}\"{def} w:styleId=\"{}\">", xml_escape(&id));
+            let start = o.len();
+            let _ = write!(o, "<w:name w:val=\"{}\"/>", xml_escape(name));
             if let Some(p) = s.parent.as_deref().filter(|p| self.by_id.get(p).is_some_and(|x| x.kind == s.kind)) {
                 let _ = write!(o, "<w:basedOn w:val=\"{}\"/>", xml_escape(&self.id(p)));
             }
             if let Some(p) = s.next.as_deref().filter(|p| self.by_id.contains_key(p)) {
                 let _ = write!(o, "<w:next w:val=\"{}\"/>", xml_escape(&self.id(p)));
+            }
+            if let Some(p) = s.linked.as_deref().filter(|p| self.by_id.contains_key(p)) {
+                let _ = write!(o, "<w:link w:val=\"{}\"/>", xml_escape(&self.id(p)));
             }
             o.push_str("<w:qFormat/>");
             if s.kind == StyleKind::Paragraph {
@@ -476,6 +495,7 @@ impl DocxWriter<'_> {
             if !r.is_empty() {
                 let _ = write!(o, "<w:rPr>{r}</w:rPr>");
             }
+            put_from(&s.word, &word_kept::STYLE, start, &mut o);
             o.push_str("</w:style>");
         }
         o + "</w:styles>"
@@ -487,6 +507,7 @@ impl DocxWriter<'_> {
             _ => String::new(),
         };
         let mut o = format!("{X}<w:settings {NAMESPACES}{database}>");
+        let start = o.len();
         if page_color(self.d).is_some() {
             o.push_str("<w:displayBackgroundShape/>");
         }
@@ -549,11 +570,25 @@ impl DocxWriter<'_> {
         for (k, v) in &self.d.rules {
             let _ = write!(o, "<w:compatSetting w:name=\"{k}\" w:uri=\"urn:rustyoffice\" w:val=\"{}\"/>", *v as u8);
         }
-        o + "<w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"/></w:compat>" + &super::user_fields::doc_vars(self.d) + "</w:settings>"
+        o.push_str("<w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"/></w:compat>");
+        o.push_str(&super::user_fields::doc_vars(self.d));
+        put_from(&self.d.word, &word_kept::SETTINGS, start, &mut o);
+        o + "</w:settings>"
     }
 
-    fn numbering(&self) -> String {
+    fn numbering(&mut self, rels: &mut Rels) -> String {
         let mut o = format!("{X}<w:numbering {NAMESPACES}>");
+        // Each picture of a bullet, once.
+        let mut pictures: Vec<(usize, (f32, f32))> = vec![];
+        let d = self.d;
+        for p in d.lists.iter().flat_map(|l| l.levels.iter().take(9)).filter_map(|n| n.picture) {
+            if pictures.contains(&p) {
+                continue;
+            }
+            let Some(id) = self.middle(p.0, rels) else { continue };
+            let _ = write!(o, "<w:numPicBullet w:numPicBulletId=\"{0}\"><w:pict><v:shape id=\"bullet{0}\" style=\"width:{1:.1}pt;height:{2:.1}pt\" o:bullet=\"t\"><v:imagedata r:id=\"{id}\" o:title=\"\"/></v:shape></w:pict></w:numPicBullet>", pictures.len(), p.1 .0, p.1 .1);
+            pictures.push(p);
+        }
         for (i, l) in self.d.lists.iter().enumerate() {
             let _ = write!(o, "<w:abstractNum w:abstractNumId=\"{i}\"><w:multiLevelType w:val=\"{}\"/>", if l.levels.len() > 1 { "multilevel" } else { "singleLevel" });
             if let Some(n) = l.name.as_deref().filter(|n| !n.is_empty()) {
@@ -565,7 +600,9 @@ impl DocxWriter<'_> {
                     Some(_) => format!("<mc:AlternateContent><mc:Choice Requires=\"w14\"><w:numFmt w:val=\"custom\" w:format=\"{fmt}\"/></mc:Choice><mc:Fallback><w:numFmt w:val=\"decimal\"/></mc:Fallback></mc:AlternateContent>"),
                     None => format!("<w:numFmt w:val=\"{fmt}\"/>"),
                 };
-                let _ = write!(o, "<w:lvl w:ilvl=\"{k}\"><w:start w:val=\"{}\"/>{fmt}", n.start);
+                let _ = write!(o, "<w:lvl w:ilvl=\"{k}\">");
+                let start = o.len();
+                let _ = write!(o, "<w:start w:val=\"{}\"/>{fmt}", n.start);
                 match n.continues {
                     Continue::Tab => {}
                     Continue::Space => o.push_str("<w:suff w:val=\"space\"/>"),
@@ -576,7 +613,8 @@ impl DocxWriter<'_> {
                     Align::Right => "right",
                     _ => "left",
                 };
-                let _ = write!(o, "<w:lvlText w:val=\"{}\"/><w:lvlJc w:val=\"{jc}\"/><w:pPr>", xml_escape(&n.text));
+                let picture = n.picture.and_then(|p| pictures.iter().position(|x| *x == p)).map(|k| format!("<w:lvlPicBulletId w:val=\"{k}\"/>")).unwrap_or_default();
+                let _ = write!(o, "<w:lvlText w:val=\"{}\"/>{picture}<w:lvlJc w:val=\"{jc}\"/><w:pPr>", xml_escape(&n.text));
                 if let Some(t) = n.tab.filter(|_| n.continues == Continue::Tab) {
                     let _ = write!(o, "<w:tabs><w:tab w:val=\"num\" w:pos=\"{}\"/></w:tabs>", tw(t));
                 }
@@ -589,6 +627,7 @@ impl DocxWriter<'_> {
                 if !r.is_empty() {
                     let _ = write!(o, "<w:rPr>{r}</w:rPr>");
                 }
+                put_from(&n.word, &word_kept::LEVEL, start, &mut o);
                 o.push_str("</w:lvl>");
             }
             o.push_str("</w:abstractNum>");
@@ -826,6 +865,7 @@ impl DocxWriter<'_> {
         if !kept.is_empty() {
             let _ = write!(o, "<ro:odf xmlns:ro=\"{}\"{kept}/>", ooxml::chart::ODF_URI);
         }
+        p.word.put(&word_kept::PARAGRAPH, &mut o);
         if let Some(m) = mark {
             let r = std::mem::take(&mut self.end) + &rpr(m, None);
             if !r.is_empty() {
@@ -994,11 +1034,17 @@ impl DocxWriter<'_> {
                 }
                 Ins::Tab { pc } => {
                     let r = rpr(pc, None);
-                    self.run(o, &r, "<w:tab/>");
+                    let x = pc.word.one(word_kept::PLACED_TAB).map_or("<w:tab/>".into(), |x| x.replacen(word_kept::PLACED_TAB, "w:ptab", 1));
+                    self.run(o, &r, &x);
                 }
                 Ins::Break(s, letters) => {
                     let x = match s {
-                        Break::Line => "<w:br/>",
+                        Break::Line => match letters.as_ref().and_then(|l| l.1.word.get(word_kept::CLEARED, "w:clear")) {
+                            Some("left") => "<w:br w:type=\"textWrapping\" w:clear=\"left\"/>",
+                            Some("right") => "<w:br w:type=\"textWrapping\" w:clear=\"right\"/>",
+                            Some(_) => "<w:br w:type=\"textWrapping\" w:clear=\"all\"/>",
+                            None => "<w:br/>",
+                        },
                         Break::Page => "<w:br w:type=\"page\"/>",
                         Break::Column => "<w:br w:type=\"column\"/>",
                     };
@@ -1017,6 +1063,8 @@ impl DocxWriter<'_> {
                     self.run(o, &r, &format!("<w:instrText xml:space=\"preserve\"> {instr} </w:instrText>"));
                     self.run(o, &r, "<w:fldChar w:fldCharType=\"end\"/>");
                 }
+                // Inside one that says all of it.
+                Ins::Field { text, pc, .. } if super::forms::whole_field(&p.ins, n) => self.run(o, &rpr(pc, None), &format!("<w:t xml:space=\"preserve\">{}</w:t>", xml_escape(text))),
                 Ins::Field { field: Field::Formula(f), text, pc } => {
                     let r = rpr(pc, None);
                     let _ = write!(o, "<w:fldSimple w:instr=\" ={} \">", xml_escape(f));
@@ -1236,7 +1284,7 @@ impl DocxWriter<'_> {
                 }
                 Ins::Formula(e) => {
                     let (begin, end) = self.around();
-                    o.extend([begin, super::formulas::to_omml(e), end]);
+                    o.extend([begin, super::formulas::aligned(super::formulas::to_omml(e), &p.pp), end]);
                 }
                 Ins::CommentStart(i) => {
                     self.anywhere |= self.inside == Inside::Apart;
@@ -1358,6 +1406,7 @@ impl DocxWriter<'_> {
         let g = format!("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr><pic:cNvPr id=\"{n}\" name=\"{}\" descr=\"{}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"{rid}\">{}</a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>", xml_escape(&called), xml_escape(&im.description), if im.washout { super::typography::DML_WASHOUT.into() } else { im.look.xml() });
         self.map = im.map.clone();
         self.kept = im.kept.word();
+        self.framed = im.kept.word.clone();
         self.drawing(cx, cy, im.anchor.as_ref(), &called, &im.description, &g)
     }
 
@@ -1391,6 +1440,7 @@ impl DocxWriter<'_> {
         let g = format!("<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr txBox=\"1\"/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{fill}{line}</wps:spPr>{text}<wps:bodyPr lIns=\"{left}\" tIns=\"{top}\" rIns=\"{right}\" bIns=\"{bottom}\">{fit}</wps:bodyPr></wps:wsp></a:graphicData></a:graphic>");
         let n = self.docpr;
         self.kept = c.kept.word();
+        self.framed = c.kept.word.clone();
         let called = if c.name.is_empty() { ooxml::numbered("Cuadro", n) } else { c.name.clone() };
         let d = self.drawing(cx, cy, c.anchor.as_ref(), &called, "", &g);
         format!("<mc:AlternateContent><mc:Choice Requires=\"wps\">{d}</mc:Choice></mc:AlternateContent>")
@@ -1447,24 +1497,39 @@ impl DocxWriter<'_> {
             self.docpr += 1;
             self.docpr - 1
         });
-        let pr = format!("<wp:docPr id=\"{n}\" name=\"{}\" descr=\"{}\"{}{}", xml_escape(name), xml_escape(description), std::mem::take(&mut self.kept), match self.map.take() {
-            Some(m) => format!(">{}</wp:docPr>", m.ext_list()),
-            None => "/>".into(),
-        });
+        let framed = std::mem::take(&mut self.framed);
+        let g = word_kept::box_to_word(&framed, g.to_string());
+        let say = |k: &str| framed.get(word_kept::FRAMED, k);
+        let flag = |k: &str, usual: u8| if say(k).is_some_and(|v| matches!(v, "0" | "1")) { 1 - usual } else { usual };
+        let mut inside = self.map.take().map(|m| m.ext_list()).unwrap_or_default();
+        if say("decorative").is_some() {
+            const DECORATIVE: &str = "<a:ext uri=\"{C183D7F6-B498-43B3-948B-1728B52AA6E4}\"><adec:decorative xmlns:adec=\"http://schemas.microsoft.com/office/drawing/2017/decorative\" val=\"1\"/></a:ext></a:extLst>";
+            inside = match inside.strip_suffix("</a:extLst>") {
+                Some(x) => format!("{x}{DECORATIVE}"),
+                None => format!("{inside}<a:extLst>{DECORATIVE}"),
+            };
+        }
+        let more: String = ["title", "hidden"].iter().filter_map(|k| Some(format!(" {k}=\"{}\"", say(k)?))).collect();
+        let inside = if inside.is_empty() { "/>".to_string() } else { format!(">{inside}</wp:docPr>") };
+        let pr = format!("<wp:docPr id=\"{n}\" name=\"{}\" descr=\"{}\"{more}{}{inside}", xml_escape(name), xml_escape(description), std::mem::take(&mut self.kept));
+        let locks: String = say("locks").map(|v| v.split(' ').filter(|l| word_kept::LOCKS.contains(l)).map(|l| format!(" {l}=\"1\"")).collect()).unwrap_or_default();
+        let locks = if locks.is_empty() { "<wp:cNvGraphicFramePr/>".to_string() } else { format!("<wp:cNvGraphicFramePr><a:graphicFrameLocks{locks}/></wp:cNvGraphicFramePr>") };
         let Some(a) = anchor else {
-            return format!("<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{pr}<wp:cNvGraphicFramePr/>{g}</wp:inline></w:drawing>");
+            return format!("<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{pr}{locks}{g}</wp:inline></w:drawing>");
         };
         let [above, below, left, right] = a.margin.map(emu);
         let behind = a.fitting == Wrap::Behind;
         let rh = a.rel_h.word();
         let rv = a.rel_v.word();
         let ph = match a.h_align {
+            Some(_) if say("halign").is_some_and(|v| matches!(v, "inside" | "outside")) => format!("<wp:align>{}</wp:align>", say("halign").unwrap_or("inside")),
             Some(HAlign::Left) => "<wp:align>left</wp:align>".to_string(),
             Some(HAlign::Center) => "<wp:align>center</wp:align>".to_string(),
             Some(HAlign::Right) => "<wp:align>right</wp:align>".to_string(),
             None => format!("<wp:posOffset>{}</wp:posOffset>", emu(a.x)),
         };
         let pv = match a.v_align {
+            Some(_) if say("valign").is_some_and(|v| matches!(v, "inside" | "outside")) => format!("<wp:align>{}</wp:align>", say("valign").unwrap_or("inside")),
             Some(VAlign::Top) => "<wp:align>top</wp:align>".to_string(),
             Some(VAlign::Center) => "<wp:align>center</wp:align>".to_string(),
             Some(VAlign::Bottom) => "<wp:align>bottom</wp:align>".to_string(),
@@ -1489,7 +1554,20 @@ impl DocxWriter<'_> {
             },
             Wrap::TopAndBottom => "<wp:wrapTopAndBottom/>",
         };
-        format!("<w:drawing><wp:anchor distT=\"{above}\" distB=\"{below}\" distL=\"{left}\" distR=\"{right}\" simplePos=\"0\" relativeHeight=\"{}\" behindDoc=\"{}\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"{rh}\">{ph}</wp:positionH><wp:positionV relativeFrom=\"{rv}\">{pv}</wp:positionV><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{fitting}{pr}<wp:cNvGraphicFramePr/>{g}</wp:anchor></w:drawing>", BASE_DEPTH + a.depth.filter(|z| *z < BASE_DEPTH).unwrap_or(n), behind as u8)
+        // Where and how big in parts of something: those that do not know it have it beside.
+        let part = |k: &str| {
+            let (of, n) = say(k)?.split_once(' ')?;
+            Some((of.chars().all(|c| c.is_ascii_alphabetic()).then_some(of)?.to_string(), n.parse::<i32>().ok()?))
+        };
+        let place = |axis: char, plain: String| match part(if axis == 'H' { "posh" } else { "posv" }) {
+            Some((of, n)) => format!("<mc:AlternateContent><mc:Choice Requires=\"wp14\"><wp:position{axis} relativeFrom=\"{of}\"><wp14:pctPos{axis}Offset>{n}</wp14:pctPos{axis}Offset></wp:position{axis}></mc:Choice><mc:Fallback>{plain}</mc:Fallback></mc:AlternateContent>"),
+            None => plain,
+        };
+        let across = place('H', format!("<wp:positionH relativeFrom=\"{rh}\">{ph}</wp:positionH>"));
+        let down = place('V', format!("<wp:positionV relativeFrom=\"{rv}\">{pv}</wp:positionV>"));
+        let size: String = [("relw", 'H', "Width"), ("relh", 'V', "Height")].iter().filter_map(|(k, axis, side)| Some((part(k)?, axis, side))).map(|((of, n), axis, side)| format!("<wp14:sizeRel{axis} relativeFrom=\"{of}\"><wp14:pct{side}>{n}</wp14:pct{side}></wp14:sizeRel{axis}>")).collect();
+        let (locked, in_cell, over) = (flag("locked", 0), flag("layoutInCell", 1), flag("allowOverlap", 1));
+        format!("<w:drawing><wp:anchor distT=\"{above}\" distB=\"{below}\" distL=\"{left}\" distR=\"{right}\" simplePos=\"0\" relativeHeight=\"{}\" behindDoc=\"{}\" locked=\"{locked}\" layoutInCell=\"{in_cell}\" allowOverlap=\"{over}\"><wp:simplePos x=\"0\" y=\"0\"/>{across}{down}<wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{fitting}{pr}{locks}{g}{size}</wp:anchor></w:drawing>", BASE_DEPTH + a.depth.filter(|z| *z < BASE_DEPTH).unwrap_or(n), behind as u8)
     }
 
     fn table(&mut self, t: &Table, space: [f32; 2], o: &mut String, rels: &mut Rels) {
@@ -1505,6 +1583,7 @@ impl DocxWriter<'_> {
             }
         }
         o.push('>');
+        let start = o.len();
         if let Some(f) = &t.float {
             o.push_str(&f.word());
         }
@@ -1546,6 +1625,7 @@ impl DocxWriter<'_> {
                 let _ = write!(o, "<w:tbl{k} w:val=\"{}\"/>", xml_escape(v));
             }
         }
+        put_from(&t.word, &word_kept::TABLE, start, o);
         o.push_str("</w:tblPr><w:tblGrid>");
         for c in &t.columns {
             let _ = write!(o, "<w:gridCol w:w=\"{}\"/>", tw(*c));
@@ -1555,8 +1635,17 @@ impl DocxWriter<'_> {
         let mut top: HashMap<usize, &Cell> = HashMap::new();
         for f in &t.rows {
             o.push_str("<w:tr>");
-            if f.cant_split || f.height.is_some() || f.header || f.mark.is_some() {
+            // The room that a row leaves at its start is a cell with nothing in it.
+            let mut word = f.word.clone();
+            let room = word.get("w:gridBefore", "w:val").and_then(|v| v.parse::<u32>().ok());
+            let room = room.filter(|n| matches!(f.cells.first(), Some(c) if c.span == *n && c.vmerge == VMerge::No && f.cells.len() > 1 && matches!(&c.blocks[..], [Block::P(p)] if p.ins.is_empty())));
+            if room.is_none() {
+                word.without("w:gridBefore");
+                word.without("w:wBefore");
+            }
+            if f.cant_split || f.height.is_some() || f.header || f.mark.is_some() || !word.is_empty() {
                 o.push_str("<w:trPr>");
+                let start = o.len();
                 if f.cant_split {
                     o.push_str("<w:cantSplit/>");
                 }
@@ -1570,10 +1659,11 @@ impl DocxWriter<'_> {
                     let m = self.mark(m);
                     o.push_str(&m);
                 }
+                put_from(&word, &word_kept::ROW, start, o);
                 o.push_str("</w:trPr>");
             }
-            let mut col = 0usize;
-            for c in &f.cells {
+            let mut col = room.unwrap_or(0) as usize;
+            for c in f.cells.iter().skip(usize::from(room.is_some())) {
                 let span = c.span.max(1) as usize;
                 let width: f32 = t.columns.iter().skip(col).take(span).sum();
                 let base = match c.vmerge {
@@ -1584,7 +1674,9 @@ impl DocxWriter<'_> {
                     }
                     VMerge::No => c,
                 };
-                let _ = write!(o, "<w:tc><w:tcPr{}{}><w:tcW w:w=\"{}\" w:type=\"dxa\"/>", base.kept.attr("cell"), c.value.attr("value"), tw(width));
+                let _ = write!(o, "<w:tc><w:tcPr{}{}>", base.kept.attr("cell"), c.value.attr("value"));
+                let start = o.len();
+                let _ = write!(o, "<w:tcW w:w=\"{}\" w:type=\"dxa\"/>", tw(width));
                 if span > 1 {
                     let _ = write!(o, "<w:gridSpan w:val=\"{span}\"/>");
                 }
@@ -1619,6 +1711,7 @@ impl DocxWriter<'_> {
                     };
                     let _ = write!(o, "<w:vAlign w:val=\"{v}\"/>");
                 }
+                put_from(&base.word, &word_kept::CELL, start, o);
                 o.push_str("</w:tcPr>");
                 let mut b = String::new();
                 if c.vmerge != VMerge::Continue {
@@ -1681,6 +1774,7 @@ impl DocxWriter<'_> {
             let _ = write!(o, " ro:fill=\"{} {all}\"", p.background.as_deref().unwrap_or("none"));
         }
         o.push('>');
+        let start = o.len();
         let has_header = self.d.sections.iter().any(|s| s.page.header.normal.is_some() || s.page.header.first_line.is_some());
         let has_footer = self.d.sections.iter().any(|s| s.page.footer.normal.is_some() || s.page.footer.first_line.is_some());
         for (footer, c, any) in [(false, &p.header, has_header), (true, &p.footer, has_footer)] {
@@ -1764,11 +1858,12 @@ impl DocxWriter<'_> {
         if p.grid > 0. {
             let _ = write!(o, "<w:docGrid w:type=\"lines\" w:linePitch=\"{}\"/>", tw(p.grid));
         }
+        put_from(&p.word, &word_kept::SECTION, start, &mut o);
         o + "</w:sectPr>"
     }
 }
 
-fn border(n: &str, b: Option<&Border>) -> String {
+pub(super) fn border(n: &str, b: Option<&Border>) -> String {
     match b {
         None => format!("<w:{n} w:val=\"nil\"/>"),
         Some(b) => {
@@ -1777,6 +1872,7 @@ fn border(n: &str, b: Option<&Border>) -> String {
                 BorderStyle::Double => "double",
                 BorderStyle::Points => "dotted",
                 BorderStyle::Dashed => "dashed",
+                BorderStyle::Other(n) => n,
             };
             format!("<w:{n} w:val=\"{v}\" w:sz=\"{}\" w:space=\"{}\" w:color=\"{}\"/>", ((b.width * 8.).round() as i64).clamp(2, 96), b.space.round().clamp(0., 31.) as i64, b.color)
         }
@@ -1946,6 +2042,7 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
         let _ = write!(o, "<w:eastAsianLayout w:vert=\"{word}\"{}{}/>", if d > 0 && !fit { " w:vertCompress=\"1\"" } else { "" }, if d == 270 { " ro:turn=\"270\"" } else { "" });
     }
     super::letter_features::write(&mut o, c);
+    c.word.put(&word_kept::LETTERS, &mut o);
     o
 }
 

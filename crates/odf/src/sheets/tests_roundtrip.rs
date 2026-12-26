@@ -5,7 +5,7 @@ use ooxml::Package;
 const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 
 /// An XLSX of one sheet: the inside of `styleSheet`, of `worksheet` and of `cp:coreProperties`.
-fn xlsx(styles: &str, sheet: &str, core: &str) -> Vec<u8> {
+pub(super) fn xlsx(styles: &str, sheet: &str, core: &str) -> Vec<u8> {
     let x = |s: String| format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>{s}");
     let main = "xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"";
     let rels = |r: String| x(format!("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">{r}</Relationships>"));
@@ -20,23 +20,23 @@ fn xlsx(styles: &str, sheet: &str, core: &str) -> Vec<u8> {
     ];
     Package::new(&parts.each_ref().map(|(n, x)| (*n, x.as_str()))).write().unwrap()
 }
-fn part(b: &[u8], n: &str) -> String {
+pub(super) fn part(b: &[u8], n: &str) -> String {
     String::from_utf8(Package::from_bytes(b.to_vec()).unwrap().part(n).unwrap().to_vec()).unwrap()
 }
 /// The ODS, the XLSX that comes back and what was said.
-fn round(b: &[u8]) -> (Vec<u8>, Vec<u8>, Vec<String>) {
+pub(super) fn round(b: &[u8]) -> (Vec<u8>, Vec<u8>, Vec<String>) {
     let ods = from_xlsx(b).unwrap();
     testdir::package::check("the ODS", &ods.bytes);
     let back = to_xlsx(&ods.bytes).unwrap();
     testdir::package::check("the XLSX", &back.bytes);
     (ods.bytes, back.bytes, ods.warnings)
 }
-fn sheet(x: &str) -> (Vec<u8>, String, Vec<String>) {
+pub(super) fn sheet(x: &str) -> (Vec<u8>, String, Vec<String>) {
     let (o, b, w) = round(&xlsx("", x, ""));
     (o, part(&b, "xl/worksheets/sheet1.xml"), w)
 }
 #[track_caller]
-fn has(s: &str, all: &[&str]) {
+pub(super) fn has(s: &str, all: &[&str]) {
     for x in all {
         assert!(s.contains(x), "without {x}:\n{s}");
     }
@@ -73,7 +73,7 @@ fn hairlines_repeated_text_and_patterns() {
     let styles = "<fonts count=\"1\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font></fonts><fills count=\"3\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill><fill><patternFill patternType=\"mediumGray\"><fgColor rgb=\"FF000000\"/><bgColor rgb=\"FFFFFFFF\"/></patternFill></fill></fills>\
         <borders count=\"2\"><border/><border><left style=\"hair\"><color rgb=\"FF112233\"/></left></border></borders><cellXfs count=\"2\"><xf/><xf fillId=\"2\" borderId=\"1\"><alignment horizontal=\"fill\"/></xf></cellXfs>";
     let (_, b, w) = round(&xlsx(styles, "<sheetData><row r=\"1\"><c r=\"A1\" s=\"1\"><v>1</v></c></row></sheetData>", ""));
-    has(&part(&b, "xl/styles.xml"), &["<left style=\"hair\"><color rgb=\"FF112233\"/>", "horizontal=\"fill\"", "FF808080"]);
+    has(&part(&b, "xl/styles.xml"), &["<left style=\"hair\"><color rgb=\"FF112233\"/>", "horizontal=\"fill\"", "<patternFill patternType=\"mediumGray\"><fgColor rgb=\"FF000000\"/>"]);
     assert_eq!(w.len(), 1, "{w:?}");
 }
 
@@ -246,7 +246,7 @@ fn links_protection_and_totals() {
     );
     has(&x, &["<outlinePr summaryBelow=\"0\" summaryRight=\"0\"/>", "tooltip=\"Go &amp; see\"", " sort=\"0\"", "autoFilter=\"0\"", "pivotTables=\"0\"", "formatCells=\"0\""]);
     has(&part(&o, "content.xml"), &["office:title=\"Go &amp; see\"", "loext:use-autofilter=\"true\""]);
-    assert_eq!(w, ["Los rangos con permiso de una hoja protegida no se guardan en ODS."]);
+    assert_eq!(w, ["Los rangos con permiso de una hoja protegida se guardan, pero otros programas no los enseñan."]);
 }
 
 /// What Excel writes as `_x000a_` in a message is a line break, there and back.

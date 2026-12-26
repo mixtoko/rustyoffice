@@ -66,7 +66,8 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
         None => name,
     };
     let ends = f.link.map_or([None; 2], |l| [l.begin, l.end]).map(|e| e.filter(|e| glued(&e.0)));
-    let description = f.description.as_ref().map(|d| format!("<svg:desc>{}</svg:desc>", xml_escape(d))).unwrap_or_default();
+    let title = super::super::extras::get(&f.extras, "title").map(|t| format!("<svg:title>{}</svg:title>", xml_escape(t))).unwrap_or_default();
+    let description = title + &f.description.as_ref().map(|d| format!("<svg:desc>{}</svg:desc>", xml_escape(d))).unwrap_or_default();
     let mut g = match &f.fill {
         Some(r) => fill_of(r, f, ctx),
         None => " draw:fill=\"none\"".into(),

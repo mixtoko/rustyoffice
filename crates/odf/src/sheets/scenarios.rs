@@ -38,11 +38,12 @@ pub(super) fn odf(n: &Node, sheet: &str, taken: &mut crate::names::Names) -> Str
         }).collect();
         let _ = write!(
             o,
-            "<table:table table:name=\"{}\" table:style-name=\"ta_scenario\"><table:scenario table:scenario-ranges=\"{}\" table:is-active=\"false\" table:protected=\"{}\" table:comment=\"{}\"/><table:table-column table:number-columns-repeated=\"{}\"/>",
+            "<table:table table:name=\"{}\" table:style-name=\"ta_scenario\"><table:scenario table:scenario-ranges=\"{}\" table:is-active=\"false\" table:protected=\"{}\" table:comment=\"{}\"{}/><table:table-column table:number-columns-repeated=\"{}\"/>",
             escape(&name),
             escape(&list.join(" ")),
             on(s.attr("locked")),
             escape(s.attr("comment").unwrap_or("")),
+            if on(s.attr("hidden")) { " ro:hidden=\"true\"" } else { "" },
             cells.iter().map(|c| c.1 + 1).max().unwrap_or(1)
         );
         let mut next = 0;
@@ -87,6 +88,7 @@ pub(super) struct Scenario {
     ranges: Vec<(u32, u32, u32, u32)>,
     comment: String,
     locked: bool,
+    hidden: bool,
     cells: Vec<(u32, u32, String)>,
 }
 impl Scenario {
@@ -97,7 +99,7 @@ impl Scenario {
             let b = r.b.unwrap_or(r.a);
             Some((r.a.row?.0, r.a.col?.0, b.row?.0, b.col?.0))
         });
-        Scenario { ranges: ranges.collect(), comment: attr("table:comment").unwrap_or_default(), locked: attr("table:protected").as_deref() == Some("true"), cells: vec![] }
+        Scenario { ranges: ranges.collect(), comment: attr("table:comment").unwrap_or_default(), locked: attr("table:protected").as_deref() == Some("true"), hidden: attr("ro:hidden").as_deref() == Some("true"), cells: vec![] }
     }
     pub fn value(&mut self, f: u32, c: u32, v: &str) {
         if self.cells.len() < 1000 && self.ranges.iter().any(|r| (r.0..=r.2).contains(&f) && (r.1..=r.3).contains(&c)) {
@@ -117,7 +119,7 @@ impl Scenario {
         if cells.is_empty() {
             return String::new();
         }
-        let mut o = format!("<scenario name=\"{}\"{} count=\"{}\"", escape(name), if self.locked { " locked=\"1\"" } else { "" }, cells.len());
+        let mut o = format!("<scenario name=\"{}\"{}{} count=\"{}\"", escape(name), if self.locked { " locked=\"1\"" } else { "" }, if self.hidden { " hidden=\"1\"" } else { "" }, cells.len());
         if !self.comment.is_empty() {
             let _ = write!(o, " comment=\"{}\"", escape(&self.comment));
         }

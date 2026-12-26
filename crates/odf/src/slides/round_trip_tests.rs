@@ -275,9 +275,11 @@ fn connectors_join_a_round_shape_where_they_did() {
 fn a_group_gradient_goes_across_its_shapes() {
     let half = |x: u32| format!(r#"<p:sp><p:nvSpPr><p:cNvPr id="{0}" name="H"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="{x}" y="0"/><a:ext cx="1000000" cy="1000000"/></a:xfrm>{RECT}<a:grpFill/></p:spPr></p:sp>"#, x / 1000 + 5);
     let g = format!(r#"<p:grpSp><p:nvGrpSpPr><p:cNvPr id="4" name="G"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="2000000" cy="1000000"/><a:chOff x="0" y="0"/><a:chExt cx="2000000" cy="1000000"/></a:xfrm><a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="000000"/></a:gs><a:gs pos="100000"><a:srgbClr val="FEFEFE"/></a:gs></a:gsLst><a:lin ang="0" scaled="0"/></a:gradFill></p:grpSpPr>{}{}</p:grpSp>"#, half(0), half(1_000_000));
-    let (_, p) = both(&g);
+    let (o, p) = both(&g);
+    assert!(o.contains("#7f7f7f"), "{o}");
+    // Coming back it is that of the group again.
     let stops: Vec<&str> = p.split("<a:gs pos=").skip(1).map(|x| x.split("val=\"").nth(1).unwrap().get(..6).unwrap()).collect();
-    assert_eq!(stops, ["000000", "7F7F7F", "7F7F7F", "FEFEFE"]);
+    assert_eq!((stops, p.matches("<a:grpFill/>").count()), (vec!["000000", "FEFEFE"], 2));
 }
 
 #[test]
@@ -324,12 +326,12 @@ fn a_caption_keeps_what_it_points_at() {
     assert!(p.contains(r#"<a:prstGeom prst="borderCallout2"><a:avLst><a:gd name="adj1" fmla="val 50000"/><a:gd name="adj2" fmla="val 0"/><a:gd name="adj3" fmla="val 50000"/><a:gd name="adj4" fmla="val -25000"/><a:gd name="adj5" fmla="val 50000"/><a:gd name="adj6" fmla="val -50000"/>"#), "{p}");
 }
 
-/// What a link does that no other format has is said, and playing a video is not lost.
+/// What a link does that no other program does from an ODP is kept and said, and playing a video is not lost.
 #[test]
-fn actions_that_are_lost_are_said() {
+fn actions_of_powerpoint_are_said() {
     let lost = |cnv: &str| {
         let s = shape("", RECT, "", "").replace("name=\"S\"/>", &format!("name=\"S\">{cnv}</p:cNvPr>"));
-        super::from_pptx(&deck(&s)).unwrap().warnings.iter().any(|w| w.contains("acciones de los enlaces"))
+        super::from_pptx(&deck(&s)).unwrap().warnings.iter().any(|w| w.contains("acciones al pasar"))
     };
     assert!(lost(r#"<a:hlinkClick r:id="" action="ppaction://macro?name=Go"/>"#));
     assert!(lost(r#"<a:hlinkHover r:id="" action="ppaction://hlinkshowjump?jump=nextslide"/>"#));

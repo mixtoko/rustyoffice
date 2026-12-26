@@ -56,6 +56,7 @@ pub(super) fn read_xf(x: &Node) -> Xf {
         plain: None,
         kept: super::super::cell_kept::Looks::from_xlsx(x),
         checkbox: false,
+        quoted: matches!(x.attr("quotePrefix"), Some("1" | "true")),
     }
 }
 

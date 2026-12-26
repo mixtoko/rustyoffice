@@ -28,6 +28,7 @@ pub(crate) mod links;
 mod curved;
 mod frame;
 mod letters;
+pub(crate) mod ppt_kept;
 mod caption;
 mod measured;
 mod tips;
@@ -89,6 +90,9 @@ const MAX_XML: u64 = 256 << 20;
 
 /// ODP (or its template) to PPTX, in memory.
 pub fn to_pptx(odf: &[u8]) -> ConvResult {
+    crate::allowance::whole(|| to_pptx_inside(odf))
+}
+fn to_pptx_inside(odf: &[u8]) -> ConvResult {
     if is_flat(odf) {
         return flat_to_pptx(odf);
     }
@@ -108,6 +112,8 @@ pub fn is_shaped_picture(w: &str) -> bool {
 
 /// Said of a picture cut with a path of its own.
 const FREE_PICTURE: &str = "las imágenes recortadas con una forma libre quedan rectangulares";
+/// The same of a slide, that goes with them for this program.
+const KEPT_EFFECTS: &str = "algunos efectos se guardan, pero otros programas no los enseñan (reflejos, relieves, sombras interiores o imágenes en dos tonos)";
 const EFFECTS: &str = "algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)";
 pub(crate) fn effects_lost() -> String {
     capitalize(EFFECTS.into())
@@ -125,6 +131,9 @@ const UPRIGHT: &str = "los gráficos y las tablas de un grupo girado se quedan d
 
 /// PPTX to ODP, in memory.
 pub fn from_pptx(ooxml: &[u8]) -> ConvResult {
+    crate::allowance::whole(|| from_pptx_inside(ooxml))
+}
+fn from_pptx_inside(ooxml: &[u8]) -> ConvResult {
     let work = crate::objects::Work::begin();
     let mut z = Zip::from_bytes(ooxml)?;
     let mut p = read_pptx::read(&mut z)?;
@@ -139,6 +148,9 @@ pub fn from_pptx(ooxml: &[u8]) -> ConvResult {
 
 /// PPTX to ODG (OpenDocument Drawing), in memory: the slides become drawing pages.
 pub fn from_pptx_drawing(ooxml: &[u8]) -> ConvResult {
+    crate::allowance::whole(|| from_pptx_drawing_inside(ooxml))
+}
+fn from_pptx_drawing_inside(ooxml: &[u8]) -> ConvResult {
     let work = crate::objects::Work::begin();
     let mut z = Zip::from_bytes(ooxml)?;
     let mut p = read_pptx::read(&mut z)?;

@@ -461,6 +461,7 @@ impl<'a> RtfWriter<'a> {
             BorderStyle::Double => "\\brdrdb",
             BorderStyle::Points => "\\brdrdot",
             BorderStyle::Dashed => "\\brdrdash",
+            BorderStyle::Other(n) => super::borders::rtf(n),
         };
         let _ = write!(o, "{kind}\\brdrw{}", tw(b.width).clamp(2, 255));
         if b.space > 0. {
@@ -945,6 +946,11 @@ impl<'a> RtfWriter<'a> {
                     // Outside, on rejecting it LibreOffice takes all that comes next.
                     let _ = write!(self.o, "{{\\xe{{{c}\\v {t}}}}}");
                 }
+                Ins::Field { text, pc, .. } if super::forms::whole_field(ins, at) => {
+                    let mut t = String::new();
+                    escape(text, &mut t);
+                    self.run(base, None, pc, &t);
+                }
                 Ins::Field { field, text, pc } => {
                     let instr = instruction(field);
                     let mut t = String::new();
@@ -1092,6 +1098,11 @@ impl<'a> RtfWriter<'a> {
 
     /// The beginning of a form field, whose result goes on: `shown` is its text and `change` who inserted or deleted it.
     fn form(&mut self, f: &Form, shown: &str, change: &str) -> String {
+        if let FormKind::Field(i) = &f.kind {
+            let mut t = String::new();
+            escape(i, &mut t);
+            return format!("{{\\field{{\\*\\fldinst{{{change} {t} }}}}{{\\fldrslt ");
+        }
         if !f.old {
             self.warn("Los controles de contenido se guardan en RTF como campos de formulario.");
         }

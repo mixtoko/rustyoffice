@@ -1896,7 +1896,8 @@ impl<'a> Reader<'a> {
                 self.change_border(|_| {});
             }
             "brdrbtw" | "brdrbar" | "cldglu" | "cldgll" => self.edge = Edge::None,
-            "brdrs" | "brdrth" | "brdrhair" | "brdrsh" | "brdrdb" | "brdrdot" | "brdrdash" | "brdrdashsm" | "brdrdashd" | "brdrdashdd" | "brdrtriple" | "brdrwavy" | "brdrwavydb" | "brdremboss" | "brdrengrave" | "brdroutset" | "brdrinset" | "brdrnone" | "brdrnil" => {
+            "brdrs" | "brdrth" | "brdrhair" | "brdrsh" | "brdrdb" | "brdrdot" | "brdrdash" | "brdrdashsm" | "brdrdashd" | "brdrdashdd" | "brdrtriple" | "brdrwavy" | "brdrwavydb" | "brdremboss" | "brdrengrave" | "brdroutset" | "brdrinset" | "brdrnone" | "brdrnil"
+            | "brdrtnthsg" | "brdrthtnsg" | "brdrtnthtnsg" | "brdrtnthmg" | "brdrthtnmg" | "brdrtnthtnmg" | "brdrtnthlg" | "brdrthtnlg" | "brdrtnthtnlg" | "brdrdashdotstr" => {
                 let kind = match w {
                     "brdrth" => "thick",
                     "brdrdb" => "double",
@@ -1912,6 +1913,16 @@ impl<'a> Reader<'a> {
                     "brdrengrave" => "threeDEngrave",
                     "brdroutset" => "outset",
                     "brdrinset" => "inset",
+                    "brdrtnthsg" => "thinThickSmallGap",
+                    "brdrthtnsg" => "thickThinSmallGap",
+                    "brdrtnthtnsg" => "thinThickThinSmallGap",
+                    "brdrtnthmg" => "thinThickMediumGap",
+                    "brdrthtnmg" => "thickThinMediumGap",
+                    "brdrtnthtnmg" => "thinThickThinMediumGap",
+                    "brdrtnthlg" => "thinThickLargeGap",
+                    "brdrthtnlg" => "thickThinLargeGap",
+                    "brdrtnthtnlg" => "thinThickThinLargeGap",
+                    "brdrdashdotstr" => "dashDotStroked",
                     "brdrnone" | "brdrnil" => "nil",
                     _ => "single",
                 };
