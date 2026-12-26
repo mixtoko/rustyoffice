@@ -364,3 +364,22 @@ fn saving_styles_says_who_sees_them() {
         }
     }
 }
+
+/// The first style can be made from the dialog that has them, and it goes back to it.
+#[test]
+fn a_style_is_made_from_the_dialog() {
+    use super::super::object_pane::{object, ObjectCmd};
+    let (mut b, ids) = bench(true, 1);
+    choose(&mut b, &ids[..1]);
+    b.app.make(object(ObjectCmd::Style));
+    b.app.make(Action::Dialog(Act::Button(super::super::object_styles::NEW)));
+    b.app.dialog.as_mut().unwrap().set(10, "Aviso");
+    b.app.make(Action::Dialog(Act::Accept));
+    let d = b.app.dialog.as_mut().expect("the one before");
+    let mut now = None;
+    d.with_content(|q, d| now = q.rows(d).into_iter().flatten().find_map(|c| if let Control::Dropdown { options, selected, .. } = c { options.get(selected).cloned() } else { None }));
+    assert_eq!(now.as_deref(), Some("Aviso"));
+    b.app.make(Action::Dialog(Act::Accept));
+    assert!(b.app.dialog.is_none());
+    assert_eq!(b.app.slides().unwrap().editor.as_ref().unwrap().object_styles().len(), 1);
+}
