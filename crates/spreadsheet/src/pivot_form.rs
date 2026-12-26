@@ -239,6 +239,8 @@ pub(crate) fn put_lines(a: &mut Tree, d: &Definition, calc: &Calc, place: &dyn F
     for n in ["rowItems", "colItems"] {
         while a.root.remove(n) {}
     }
+    // Nor are those of the ODS it came from true any more.
+    a.root.child_mut("extLst").into_iter().flat_map(|e| e.elems_mut()).filter_map(|e| e.child_mut("odf")).for_each(|o| o.remove_attr("lines"));
     let pre = match a.root.prefix() {
         "" => String::new(),
         p => format!("{p}:"),

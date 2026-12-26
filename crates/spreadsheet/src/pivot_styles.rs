@@ -179,6 +179,18 @@ impl PivotLook {
             if list.len() as u32 == n {
                 return list;
             }
+            // Those of an ODS are told apart.
+            let told = if items == "rowItems" { crate::pivot_points::told_lines(t) } else { vec![] };
+            if n > 0 && told.len() as u32 == n {
+                let line = |&(levels, _, kind): &(u8, u8, Option<char>)| match kind {
+                    Some('g') => Line::Total,
+                    Some('b') => Line::Blank,
+                    Some(_) => Line::Subtotal(levels.saturating_sub(1).min(9)),
+                    None if levels > 0 && (levels as usize) < fields.len() => Line::Group((levels - 1).min(9)),
+                    None => Line::Plain,
+                };
+                return told.iter().map(line).collect();
+            }
             // One that has not been computed by Excel does not say it. The totals are the last ones.
             let has = !matches!(t.attr(totals), Some("0" | "false")) && fields.iter().any(|x| *x >= 0);
             let k = if !has { 0 } else if fields.contains(&-2) { values as u32 } else { 1 };

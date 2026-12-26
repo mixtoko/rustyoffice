@@ -278,6 +278,36 @@ fn paste_special_links_and_makes_room() {
     assert_eq!((shown(&mut b, "C1"), shown(&mut b, "C2")), ("7".into(), "x".into()));
 }
 
+/// Out of the menu of a cell, a link goes with how it looks, in all that is chosen.
+#[test]
+fn a_link_is_removed_with_its_look() {
+    let mut b = book(&[("A1", "web"), ("A2", "otra"), ("A3", "x")]);
+    for f in 0..2 {
+        b.app.edit(|e, v| e.link(&mut v.workbook, 0, (f, 0), Some("https://example.org/".into()), None));
+    }
+    let look = |b: &mut Bench, f: u32| {
+        let v = b.app.sheet_view().unwrap();
+        let (h, e) = (v.sheet().unwrap(), &v.workbook.styles);
+        let l = e.font(e.style(h.style(f, 0)));
+        (h.link(f, 0).is_some(), l.underline, l.color.is_some_and(|c| c & 0xFFFFFF != 0))
+    };
+    assert_eq!((look(&mut b, 0), look(&mut b, 1)), ((true, true, true), (true, true, true)));
+    let remove = |b: &mut Bench| {
+        let mut v = vec![];
+        b.app.note_options(&mut v);
+        let a = v.into_iter().find(|o| o.text.ends_with("Quitar hipervínculo")).and_then(|o| o.order).unwrap();
+        b.app.make(a);
+    };
+    select(&mut b, "A1");
+    remove(&mut b);
+    assert_eq!((look(&mut b, 0), look(&mut b, 1)), ((false, false, false), (true, true, true)));
+    b.key(Key::Char('z'), true);
+    assert_eq!(look(&mut b, 0), (true, true, true));
+    select(&mut b, "A1:A3");
+    remove(&mut b);
+    assert_eq!((look(&mut b, 0), look(&mut b, 1)), ((false, false, false), (false, false, false)));
+}
+
 #[test]
 fn the_address_of_a_link_is_copied() {
     let mut b = book(&[("A1", "web"), ("A2", "x")]);

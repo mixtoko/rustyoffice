@@ -84,6 +84,10 @@ mod tests_modern_charts;
 #[cfg(test)]
 mod tests_steady;
 
+/// The parts of the format of a cell that a style may have: the attribute of its `xf`, and the word for it
+/// in `ro:parts`.
+const PARTS: [(&str, &str); 6] = [("applyNumberFormat", "number"), ("applyFont", "font"), ("applyFill", "fill"), ("applyBorder", "border"), ("applyAlignment", "alignment"), ("applyProtection", "protection")];
+
 /// ODS, OTS or FODS (flat ODF) to XLSX, in memory.
 pub fn to_xlsx(odf: &[u8]) -> ConvResult {
     read_ods::convert(odf, false)
