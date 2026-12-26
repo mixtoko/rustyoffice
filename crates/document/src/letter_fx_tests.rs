@@ -17,9 +17,9 @@ fn they_are_put_taken_away_and_kept() {
     e.write((e.start(), e.start()), "one two", &[]).unwrap();
     let p = e.start().p;
     let at = |a, b| (TextPos { p, i: a }, TextPos { p, i: b });
-    let all = LetterFx { stretch: 150, outline: true, shadow: true, relief: -1, ..Default::default() };
+    let all = LetterFx { stretch: 150, outline: true, shadow: true, relief: -1, emphasis: crate::Emphasis::Comma, ..Default::default() };
     e.format_value(at(0, 3), &[CharFormat::Relief(1)]).unwrap();
-    e.format_value(at(0, 3), &[CharFormat::Stretch(150), CharFormat::Outline(true), CharFormat::Shadow(true), CharFormat::Relief(-1)]).unwrap();
+    e.format_value(at(0, 3), &[CharFormat::Stretch(150), CharFormat::Outline(true), CharFormat::Shadow(true), CharFormat::Relief(-1), CharFormat::Emphasis(crate::Emphasis::Comma)]).unwrap();
     let want = vec![("one".to_string(), all), (" two".to_string(), LetterFx::default())];
     assert_eq!(looks(&e.doc), want);
     assert_eq!(looks(&open(e.bytes().unwrap())), want);
@@ -35,6 +35,19 @@ fn they_are_put_taken_away_and_kept() {
     // Out of what Word takes.
     e.format_value(at(0, 3), &[CharFormat::Stretch(0)]).unwrap();
     assert_eq!(looks(&e.doc)[0].1.stretch, 1);
+}
+#[test]
+fn marks_of_emphasis_by_their_names() {
+    for (name, want) in crate::Emphasis::ALL.into_iter().chain([("sesame", crate::Emphasis::None)]) {
+        let mut e = Editor::blank();
+        e.write((e.start(), e.start()), "one", &[]).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+        let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+        q.set("word/document.xml", x.replacen("<w:t", &format!("<w:rPr><w:em w:val=\"{name}\"/></w:rPr><w:t"), 1).into_bytes());
+        let d = Document::from_package(&mut q).unwrap();
+        assert_eq!(looks(&d)[0].1.emphasis, want, "{name}");
+        assert_eq!(crate::export::html(&d, "").contains("text-emphasis"), want != crate::Emphasis::None);
+    }
 }
 #[test]
 fn absurd_widths_have_a_limit() {

@@ -1753,6 +1753,7 @@ impl L<'_, '_> {
         if let Some(p) = pr {
             let of = |t, n| p.attr(n).map(|v| Kept::from_word(t, v)).unwrap_or_default();
             (r.kept, r.name) = (of(super::kept::TABLE, "ro:table"), of(super::kept::TABLE_NAME, "ro:name"));
+            r.numbers = p.attr("ro:numbers") == Some("1");
         }
         let mut bt: [Option<Option<Border>>; 6] = Default::default();
         let chain = self.table_chain(pr.and_then(|p| val(p, "w:tblStyle")));
@@ -2268,6 +2269,7 @@ pub fn para_props_of(p: &E) -> PropP {
             "w:widowControl" => r.widow_control = Some(active(x)),
             "w:contextualSpacing" => r.contextual = Some(active(x)),
             "w:snapToGrid" => r.grid = Some(active(x)),
+            "ro:spaces" => r.word_spaces = Some(["min", "wanted", "max"].map(|k| x.attr(k).and_then(|v| v.parse::<u16>().ok()).unwrap_or(0).min(1000))).filter(|v| *v != [0; 3]),
             "w:pageBreakBefore" => r.page_break_before = Some(active(x)),
             "w:bidi" => r.rtl = Some(active(x)),
             "w:shd" => {

@@ -180,3 +180,40 @@ fn text_box_position_and_side() {
     let (l, o) = (&v.pages[0].links, &v.pages[0].objects);
     assert!(l.iter().any(|l| &*l.target == "https://example.com" && l.bbox == o[0].bbox), "{:?}", l.len());
 }
+
+/// Typed in a cell and left with Tab, with an arrow or by saving: with the option on, a number goes to the right.
+#[test]
+fn numbers_are_recognized_on_leaving_a_cell() {
+    let mut b = bench("");
+    b.app.edit_word(|e, s| e.insert_table(s, 2, 2));
+    b.paint();
+    let aligns = |b: &Bench| {
+        let Some(View::Word(v)) = b.app.view() else { panic!() };
+        v.with_editor(|e| {
+            let mut o = vec![];
+            document::all_paragraphs(&e.doc, &mut |p| if e.in_cell(p.id) { o.push((p.logical().to_string(), p.prop.align == document::Align::Right)) });
+            o
+        })
+        .unwrap()
+    };
+    let typed = |b: &mut Bench, t: &str| t.chars().for_each(|c| drop(b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()))));
+    let own = |t: &str, r: bool| (t.to_string(), r);
+    typed(&mut b, "12");
+    b.app.key(Key::Tab, Mods::default(), None);
+    assert_eq!(aligns(&b)[0], own("12", false));
+    assert_eq!(b.app.recognizes_numbers(), Some(false));
+    b.app.writer_layout_cmd(Am::TableNumbers);
+    assert_eq!(b.app.recognizes_numbers(), Some(true));
+    typed(&mut b, "34");
+    assert!(!aligns(&b)[1].1);
+    b.app.key(Key::Tab, Mods::default(), None);
+    assert_eq!(aligns(&b)[1], own("34", true));
+    typed(&mut b, "dos");
+    b.app.key(Key::Tab, Mods::default(), None);
+    typed(&mut b, "56");
+    b.app.number_left(true);
+    assert_eq!(aligns(&b)[2..], [own("dos", false), own("56", true)]);
+    // One step back is what was typed.
+    b.app.key(Key::Char('z'), Mods { ctrl: true, ..Default::default() }, None);
+    assert_eq!(aligns(&b)[3], own("56", false));
+}

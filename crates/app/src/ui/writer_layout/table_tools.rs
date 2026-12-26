@@ -56,11 +56,35 @@ impl App {
                     self.notify(crate::lang::tr("No hay fórmulas en las tablas"));
                 }
             }
+            Am::TableNumbers => {
+                let on = self.recognizes_numbers() != Some(true);
+                self.edit_word(|e, s| e.recognize_numbers(s, on));
+            }
             Am::TableProps => self.table_props_dialog(),
             Am::TableAutoFormat => self.open_table_look(),
             Am::SplitTable => self.edit_word(|e, s| e.split_table(s)),
             Am::JoinTables => self.edit_word(|e, s| e.join_tables(s)),
             _ => {}
+        }
+    }
+
+    /// Whether the table of the cursor recognizes numbers, if it is in one.
+    pub(in crate::ui) fn recognizes_numbers(&mut self) -> Option<bool> {
+        let Some(View::Word(v)) = self.view() else { return None };
+        let p = v.current_selection()?.1.p;
+        v.with_editor(|e| e.recognizes_numbers(p)).flatten()
+    }
+    /// The number typed in a cell that was left; with `all`, also in the one the cursor is in.
+    pub(in crate::ui) fn number_left(&mut self, all: bool) {
+        let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
+        let Some(now) = v.cursor_pos() else { return };
+        let left = v.editor_mut().and_then(|e| e.left_after_typing(if all { 0 } else { now.p }));
+        if let Some(p) = left {
+            self.edit_word(|e, s| {
+                let s = e.recognize_number(s, p)?;
+                let end = |t: document::edit::TextPos| document::edit::TextPos { i: t.i.min(e.len(t.p)), ..t };
+                Ok((end(s.0), end(s.1)))
+            });
         }
     }
 

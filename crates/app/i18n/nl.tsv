@@ -5473,6 +5473,14 @@ Seguir con los menús	Menu's houden
 Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Nu zijn het die van LibreOffice. Bij een lint horen meestal Ctrl+G of Ctrl+S om op te slaan, Ctrl+N voor vet en Ctrl+K voor cursief.
 Cambiarlos	Wijzigen
 Dejar los que hay	Behouden
+Signos de énfasis	Nadruktekens
+Punto debajo	Punt eronder
+Reconocer números al escribir	Getallen herkennen tijdens het typen
+Espacio entre palabras al justificar (%)	Ruimte tussen woorden bij uitvullen (%)
+Deseado	Gewenst
+El espacio mínimo va de 1 a 100 %, y el deseado hasta 1000 %	De minimale ruimte ligt tussen 1 en 100%, de gewenste is hoogstens 1000%
+El espacio deseado no puede ser menor que el mínimo	De gewenste ruimte mag niet kleiner zijn dan de minimale
+{} (filtrado)	{} (gefilterd)
 Título del gráfico…	Grafiektitel…
 Títulos de los ejes…	Astitels…
 Valores en los puntos	Waarden bij de punten

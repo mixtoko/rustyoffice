@@ -5538,6 +5538,14 @@ Seguir con los menús	Keep the menus
 Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	They are LibreOffice's now. The ones that usually go with a ribbon are Ctrl+G or Ctrl+S to save, Ctrl+N for bold and Ctrl+K for italics.
 Cambiarlos	Change Them
 Dejar los que hay	Leave Them
+Signos de énfasis	Emphasis marks
+Punto debajo	Dot below
+Reconocer números al escribir	Recognize Numbers as You Type
+Espacio entre palabras al justificar (%)	Space between words when justified (%)
+Deseado	Desired
+El espacio mínimo va de 1 a 100 %, y el deseado hasta 1000 %	The minimum space goes from 1 to 100%, and the desired one up to 1000%
+El espacio deseado no puede ser menor que el mínimo	The desired space cannot be less than the minimum
+{} (filtrado)	{} (filtered)
 Título del gráfico…	Chart Title…
 Títulos de los ejes…	Axis Titles…
 Valores en los puntos	Values on the Points
