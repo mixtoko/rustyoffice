@@ -42,6 +42,7 @@ pub use pack::{Packed, Packer};
 pub use ::xml;
 pub use xml::Error;
 pub mod text_changes;
+pub mod letter_fx;
 pub mod text_edit;
 mod text_language;
 mod words;

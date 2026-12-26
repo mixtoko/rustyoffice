@@ -349,7 +349,8 @@ impl App {
     pub(super) fn written_letters(&self) -> Option<Letters> {
         let Some(View::Sheet(v)) = self.view() else { return None };
         let w = v.writing.as_ref()?;
-        Some(letters_of(w.letter()?, &w.pending))
+        // The sheet does not paint the rest.
+        Some(Letters { fx: None, overline: None, ..letters_of(w.letter()?, &w.pending) })
     }
     /// The same for the bar, with the side of the paragraph.
     pub(super) fn show_written_letters(&self, a: &mut bar::Appearance) -> bool {
@@ -365,7 +366,7 @@ impl App {
         if !self.writes_in_shape() {
             return false;
         }
-        let v: Vec<TextFormat> = v.iter().filter_map(for_slides).collect();
+        let v: Vec<TextFormat> = v.iter().filter_map(|c| for_slides(c, 0)).collect();
         self.on_writing(|w| w.format(&v));
         true
     }

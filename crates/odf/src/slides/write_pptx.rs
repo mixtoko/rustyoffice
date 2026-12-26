@@ -732,6 +732,8 @@ fn line(x: &mut Xml, l: &Line, tag: &str) {
     x.raw("</a:solidFill>");
     if let Some(d) = DASHES.iter().find(|d| d.0 == l.dash) {
         let _ = write!(x.0, "<a:prstDash val=\"{}\"/>", d.1);
+    } else if let DashStyle::Own(a, b) = l.dash {
+        x.raw(&ooxml::dash::own_xml("a", (a, b)));
     }
     match l.join {
         Some(2) => x.raw("<a:miter lim=\"800000\"/>"),
@@ -1331,7 +1333,7 @@ fn rpr(x: &mut Xml, tag: &str, l: &Char, ctx: Option<&mut Ctx>) {
         x.raw("<a:effectLst>");
         x.raw(glow.as_deref().unwrap_or(""));
         if l.shadow == Some(true) {
-            x.raw("<a:outerShdw blurRad=\"38100\" dist=\"38100\" dir=\"2700000\" algn=\"tl\"><a:srgbClr val=\"000000\"><a:alpha val=\"43000\"/></a:srgbClr></a:outerShdw>");
+            x.raw(ooxml::letter_fx::SHADOW);
         }
         x.raw("</a:effectLst>");
     }

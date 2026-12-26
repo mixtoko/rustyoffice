@@ -18,6 +18,8 @@ const BEGIN_SIZE: u8 = 17;
 const END_SIZE: u8 = 18;
 const CAP: u8 = 19;
 const JOIN: u8 = 20;
+const LONG: u8 = 21;
+const GAP: u8 = 22;
 
 pub(super) fn tag(s: &str) -> Control {
     Control::Column(170., vec![vec![Control::Label(units::label(s))]])
@@ -37,6 +39,9 @@ pub(super) fn changed(d: &Dialog, was: &[(u8, String)], id: u8, lo: f64, hi: f64
     number(s).filter(|v| (lo..=hi).contains(v)).map(|v| Some(v as f32)).ok_or_else(|| trf!("«{}» no es un valor posible: va de {} a {}", s, trim(lo as f32), trim(hi as f32)))
 }
 
+/// After those of `DASHES`: with lengths of its own.
+const OWN: usize = DASHES.len();
+
 struct LineDialog {
     ids: Vec<u32>,
     /// What each one shows.
@@ -45,6 +50,8 @@ struct LineDialog {
     /// Now and at first: with a line, its colour, its dashes and its ends.
     now: (bool, Option<u32>, usize, [usize; 2]),
     first: (bool, Option<u32>, usize, [usize; 2]),
+    /// The dash and the gap it has of its own.
+    own: Option<(u16, u16)>,
     /// Its ends, its corners and the sizes of its heads.
     finish: (usize, usize, [usize; 2]),
     finish0: (usize, usize, [usize; 2]),
@@ -81,9 +88,14 @@ impl App {
         let one = |f: &dyn Fn(&LineLook) -> f32| s.iter().filter_map(|x| x.look.line.as_ref()).all(|l| (f(l) - f(&look)).abs() < 0.01);
         let text = |same: bool, x: f32| if same { trim(x) } else { String::new() };
         let was = vec![(WIDTH, text(one(&|l| l.width), look.width)), (TRANSPARENCY, text(one(&|l| l.transparency), look.transparency * 100.))];
-        let now = (s[0].look.line.is_some(), Some(look.color), index(&DASHES, dash), ends.map(|e| index(&ARROWHEADS, e)));
+        let own = v.editor.as_mut().and_then(|e| e.line_own_dash(i, s[0].id));
+        // What a dash of its own starts from.
+        let parts = own.unwrap_or((400, 300));
+        let mut was = was;
+        was.extend([(LONG, trim(parts.0 as f32 / 100.)), (GAP, trim(parts.1 as f32 / 100.))]);
+        let now = (s[0].look.line.is_some(), Some(look.color), if own.is_some() { OWN } else { index(&DASHES, dash) }, ends.map(|e| index(&ARROWHEADS, e)));
         let looks = s.iter().map(|x| x.look.line.map_or((look.color, look.transparency), |l| (l.color, l.transparency))).collect();
-        let d = LineDialog { ids: s.iter().map(|f| f.id).collect(), looks, was: was.clone(), now, first: now, finish, finish0: finish, open: s.iter().any(|f| f.line || f.look.fill == FillLook::Nothing) };
+        let d = LineDialog { ids: s.iter().map(|f| f.id).collect(), looks, was: was.clone(), now, first: now, own, finish, finish0: finish, open: s.iter().any(|f| f.line || f.look.fill == FillLook::Nothing) };
         self.open_dialog(Box::new(d), was, WIDTH);
     }
     /// Asks for the picture that will fill what is chosen.
@@ -134,7 +146,10 @@ impl Content for LineDialog {
         v.push(vec![tag("Color"), Control::Color { id: COLOR, color: self.now.1 }]);
         v.push(vec![tag("Grosor (pt)"), Control::TextField { id: WIDTH, width: 80. }]);
         v.push(vec![tag("Transparencia (%)"), Control::TextField { id: TRANSPARENCY, width: 80. }]);
-        v.push(vec![tag("Trazo"), Control::Dropdown { id: DASH, width: 190., options: names(&DASHES), selected: self.now.2 }]);
+        v.push(vec![tag("Trazo"), Control::Dropdown { id: DASH, width: 190., options: names(&DASHES).into_iter().chain([crate::lang::tr("Propio").to_string()]).collect(), selected: self.now.2 }]);
+        if self.now.2 == OWN {
+            v.push(vec![tag("Raya (veces el grosor)"), Control::TextField { id: LONG, width: 60. }, Control::Label("Hueco".into()), Control::TextField { id: GAP, width: 60. }]);
+        }
         if self.open {
             for (k, name) in ["Principio", "Final"].into_iter().enumerate() {
                 let mut row = vec![tag(name), Control::Dropdown { id: BEGIN + k as u8, width: 190., options: names(&ARROWHEADS), selected: self.now.3[k] }];
@@ -155,7 +170,7 @@ impl Content for LineDialog {
         match a {
             Act::Toggle(ON) => self.now.0 = !self.now.0,
             Act::Color(COLOR, c) => self.now.1 = c.or(self.now.1),
-            Act::Choose(DASH, k) => self.now.2 = k as usize % DASHES.len(),
+            Act::Choose(DASH, k) => self.now.2 = k as usize % (OWN + 1),
             Act::Choose(k @ (BEGIN | END), x) => self.now.3[(k - BEGIN) as usize] = x as usize % ARROWHEADS.len(),
             Act::Choose(k @ (BEGIN_SIZE | END_SIZE), x) => self.finish.2[(k - BEGIN_SIZE) as usize] = x as usize % HEAD_SIZES.len(),
             Act::Choose(CAP, x) => self.finish.0 = x as usize % LINE_CAPS.len(),
@@ -176,7 +191,14 @@ impl Content for LineDialog {
             c.color = now.1.filter(|_| now.1 != first.1);
             c.width = changed(d, &self.was, WIDTH, 0., 200.)?;
             c.transparency = changed(d, &self.was, TRANSPARENCY, 0., 100.)?.map(|t| t / 100.);
-            c.dash = (now.2 != first.2).then(|| DASHES[now.2].1);
+            c.dash = DASHES.get(now.2).filter(|_| now.2 != first.2).map(|d| d.1);
+            if now.2 == OWN {
+                let most = ooxml::dash::LONGEST;
+                let part = |id: u8, was: u16| changed(d, &self.was, id, 0.05, most).map(|v| v.map_or(was, |v| (v * 100.).round() as u16));
+                let was = self.own.unwrap_or((400, 300));
+                let new = (part(LONG, was.0)?, part(GAP, was.1)?);
+                c.own_dash = Some(new).filter(|n| Some(*n) != self.own);
+            }
             c.ends = [0, 1].map(|k| (now.3[k] != first.3[k]).then(|| ARROWHEADS[now.3[k]].1));
             let (f, f0) = (&self.finish, &self.finish0);
             c.sizes = [0, 1].map(|k| (now.3[k] > 0 && f.2[k] != f0.2[k]).then(|| HEAD_SIZES[f.2[k]].1));

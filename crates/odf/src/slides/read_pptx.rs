@@ -448,7 +448,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             return Some(Line::default());
         }
         let col = ln.child("solidFill").and_then(|f| color(&c.theme, f, ph)).or_else(|| ln.path(&["gradFill", "gsLst", "gs"]).and_then(|g| color(&c.theme, g, ph)));
-        let dash = ooxml::dash::of(ln).map_or(DashStyle::Solid, dash_called);
+        let dash = ooxml::dash::own(ln).map(|(a, b)| DashStyle::Own(a, b)).or_else(|| ooxml::dash::of(ln).map(dash_called)).unwrap_or_default();
         let size = |k: &str| {
             let one = |a: &str| match ln.child(k).and_then(|e| e.attr(a)) {
                 Some("sm") => -1,
