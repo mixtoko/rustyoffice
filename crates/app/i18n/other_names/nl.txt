@@ -49,31 +49,31 @@ Indent(-1)	inspringing verkleinen; minder inspringen
 Dialog(Calc(More(Quick(Turn(45)))))	linksom draaien; diagonale tekst
 Data(Tool(AllRows))	filter wissen; alles weergeven; filter verwijderen
 Freeze	titels blokkeren; deelvensters blokkeren; rijen vastzetten; rijen en kolommen vastzetten
-Dialog(Calc(Cells(FreezeFirst(true))))	bovenste rij blokkeren; koppen vastzetten
+Dialog(Calc(Cells(FreezeFirst(true))))	bovenste rij blokkeren; koppen vastzetten; eerste rij blokkeren
 Merge	samenvoegen en centreren; cellen samenvoegen; celsamenvoeging opheffen; cellen splitsen
 WrapText	terugloop; tekstterugloop; meerdere regels in een cel
-Dialog(Calc(Cells(Optimal(false))))	kolombreedte autoaanpassen; optimale kolombreedte
+Dialog(Calc(Cells(Optimal(false))))	kolombreedte autoaanpassen; optimale kolombreedte; kolommen aanpassen; automatische breedte
 Dialog(Calc(Cells(Optimal(true))))	rijhoogte autoaanpassen; optimale rijhoogte
 Hide(true, false)	verborgen rijen zichtbaar maken; rijen zichtbaar maken
 Hide(false, false)	verborgen kolommen zichtbaar maken; kolommen zichtbaar maken
 Dialog(Open(ShowSheets))	blad zichtbaar maken; werkblad weergeven
 Dialog(Open(SheetPrint))	titels afdrukken; rijen bovenaan op elke pagina; rijen herhalen; schaal
 Dialog(DoSheet(Area(true)))	afdrukbereik bepalen; afdrukbereik instellen; selectie afdrukken
-Ribbon(Part(Fit))	aanpassen aan pagina; alle kolommen op één pagina
+Ribbon(Part(Fit))	aanpassen aan pagina; alle kolommen op één pagina; op één pagina afdrukken
 Ribbon(Part(Turned))	liggend; staand; afdrukstand
 Data(Tool(BreakView))	pagina-eindevoorbeeld
 Dialog(Open(Format))	inspringing; inspringing vergroten; afdrukstand van tekst; tekst draaien; aangepaste getalnotatie; duizendtalnotatie
-FormatMenu	valutanotatie; datumnotatie; tekstnotatie; financiële notatie
+FormatMenu	valutanotatie; datumnotatie; tekstnotatie; financiële notatie; euroteken; euro
 Dialog(Open(Conditional))	regels beheren; regels voor voorwaardelijke opmaak beheren
-Ribbon(Part(Rules))	markeringsregels voor cellen; gegevensbalken; kleurenschalen; pictogramseries; dubbele waarden
-Data(Tool(Table(0)))	tabel maken; opmaken als tabel; tabel invoegen; databasebereik
+Ribbon(Part(Rules))	markeringsregels voor cellen; gegevensbalken; kleurenschalen; pictogramseries; dubbele waarden; dubbele markeren; verkeerslichten; kleuren op waarde
+Data(Tool(Table(0)))	tabel maken; opmaken als tabel; tabel invoegen; databasebereik; omzetten in tabel
 Filter	automatisch filter; filter toevoegen; filter wissen
 Data(Tool(Menu(Filter)))	filter wissen; filter opnieuw toepassen; geavanceerd filter; speciaal filter; filter herstellen
 Dialog(Open(Sort))	aangepast sorteren; sorteren op meerdere kolommen; sorteren op kleur
-Sort(false)	sorteren van a naar z; oplopend sorteren; alfabetisch sorteren
+Sort(false)	sorteren van a naar z; oplopend sorteren; alfabetisch sorteren; alfabetisch
 Sort(true)	sorteren van z naar a; aflopend sorteren
 Dialog(Open(Validation))	gegevensvalidatie; vervolgkeuzelijst; keuzelijst; geldigheid
-Dialog(Open(Duplicates))	duplicaten verwijderen; dubbele waarden verwijderen
+Dialog(Open(Duplicates))	duplicaten verwijderen; dubbele waarden verwijderen; dubbele verwijderen
 Data(ImportCsv)	gegevens ophalen; uit tekst of csv; externe gegevens
 Data(FromFile)	van internet; html-tabel; koppeling naar externe gegevens
 Data(GoalSeek)	doelzoeken; wat-als-analyse
@@ -82,11 +82,11 @@ Data(Tool(Menu(Compute)))	oplosser; scenariobeheer; samenvoegen van gegevens
 Data(Tool(Menu(Trace)))	formules controleren; foutcontrole; controlevenster; formule evalueren; detective
 Dialog(Open(Names))	namen beheren; naam definiëren; benoemde bereiken
 Dialog(Calc(More(Titles)))	maken o.b.v. selectie; maken van selectie
-Dialog(Open(FunctionWizard))	functie invoegen; formules; lijst met functies
+Dialog(Open(FunctionWizard))	functie invoegen; formules; lijst met functies; som als; verticaal zoeken; afronden; tekst samenvoegen
 Data(Advised)	grafiek invoegen; aanbevolen grafieken; cirkeldiagram; staafdiagram; lijndiagram; histogram
 Ribbon(Chart(Elements))	trendlijn; gegevenslabels; grafiektitel; legenda; foutbalken
 Ribbon(Chart(Page(3)))	secundaire as; asschaal; opties voor as
-Data(Pivot)	draaitabel; draaitabel invoegen; kruistabel
+Data(Pivot)	draaitabel; draaitabel invoegen; kruistabel; pivottabel
 Data(Refresh)	draaitabel vernieuwen; vernieuwen
 Sum	autosom; automatische som; totaal
 Dialog(Calc(Cells(Formulas)))	formules weergeven; formules tonen
@@ -100,17 +100,26 @@ OpenHeaderFooter(false)	koptekst en voettekst; paginanummer
 NewSheet	nieuw blad; werkblad invoegen
 Data(Tool(Slicers))	slicer; slicer invoegen
 Data(Tool(Menu(Sparklines)))	sparkline; grafiek in een cel
-Dialog(Open(Columns))	tekst naar kolommen; tekst splitsen; kolom splitsen
+Dialog(Open(Columns))	tekst naar kolommen; tekst splitsen; kolom splitsen; kolommen scheiden
 Dialog(Calc(Changes(Record)))	wijzigingen bijhouden; wijzigingen markeren
 Data(Group(true))	rijen groeperen; overzicht; groeperen
 BordersMenu	celranden; lijnen rond cellen
-Dialog(Calc(More(Show(Gridlines))))	rasterlijnen verbergen; rasterlijnen
+Dialog(Calc(More(Show(Gridlines))))	rasterlijnen verbergen; rasterlijnen; rasterlijnen uitzetten
 Decimals(1)	meer decimalen; decimaal toevoegen
 Decimals(-1)	minder decimalen; decimaal verwijderen
 MenuColor(true)	opvulkleur
 RenameSheet(0)	naam van blad wijzigen; werkblad hernoemen
 Data(Tool(Menu(Breaks)))	pagina-einde invoegen; pagina-einde
 StylesMenu	celstijlen
+Dialog(Calc(More(Quick(Turn(255)))))	verticale tekst
+>Formato/Orientación del texto	!tekst draaien
+Ribbon(Part(Total(1)))	gemiddelde
+~Circular	!cirkeldiagram; taartdiagram
+Rows(-1)	rij verwijderen
+Columns(-1)	kolom verwijderen
+ExportPdf	omzetten naar pdf
+Password(SaveAs)	wachtwoord instellen
+Habit(PasteOnly(5))	cellen koppelen
 =writer
 MenuColor(true)	markeren; markeringsstift; tekstmarkeringskleur
 Writer(Paragraph)	inspringing; verkeerd-om inspringen; eerste regel inspringen; afstand; bij volgende alinea houden

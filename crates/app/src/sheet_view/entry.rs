@@ -212,4 +212,31 @@ impl SheetView {
         self.grown.extend(v.iter().map(|x| (i, x.0)));
         v
     }
+    /// Widths for the columns whose texts in those cells are cut by what the next one has, up to [`MAX_TITLE`].
+    pub fn grow_texts(&mut self, i: usize, cells: &[(u32, u32)], f: &mut Fonts) -> Vec<(u32, u32, f32)> {
+        let Some(h) = self.workbook.sheets.get(i) else { return vec![] };
+        let l = &self.workbook;
+        let mut v: Vec<(u32, u32, f32)> = vec![];
+        for (fi, c) in cells.iter().copied().take(MAX_MEASURED) {
+            let Some(x) = h.cell(fi, c) else { continue };
+            let (e, now) = (l.styles.style(x.style), h.width.size(c) as f32);
+            let next = h.cell(fi, c + 1).is_some_and(|x| x.kind != Kind::Blank);
+            if now == 0. || !next || h.holds_width(c) || e.shrink || e.wrap_text || e.rotation != 0 || h.merged_at(fi, c).is_some() {
+                continue;
+            }
+            let fu = l.styles.font(e);
+            let face = f.find(&fu.name, fu.bold, fu.italic);
+            let text = f.width(&face, &l.text(h, x).formatted.text) * fu.size * 96. / 72.;
+            let w = (text * super::OTHER_LETTERS + 7. + e.indent as f32 * 9.).ceil().min(MAX_TITLE);
+            if w <= now {
+                continue;
+            }
+            match v.iter_mut().find(|x| x.0 == c) {
+                Some(x) => x.2 = x.2.max(w),
+                None => v.push((c, c, w)),
+            }
+        }
+        self.grown.extend(v.iter().map(|x| (i, x.0)));
+        v
+    }
 }

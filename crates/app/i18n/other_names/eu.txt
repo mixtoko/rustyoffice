@@ -49,31 +49,31 @@ Indent(-1)	txikitu koska; gutxitu koska
 Dialog(Calc(More(Quick(Turn(45)))))	goranzko angelua; testu diagonala
 Data(Tool(AllRows))	garbitu iragazkia; erakutsi dena; kendu iragazkia
 Freeze	izoztu panelak; finkatu errenkadak; finkatu errenkadak eta zutabeak
-Dialog(Calc(Cells(FreezeFirst(true))))	izoztu goiko errenkada; finkatu goiburuak
+Dialog(Calc(Cells(FreezeFirst(true))))	izoztu goiko errenkada; finkatu goiburuak; blokeatu lehen errenkada
 Merge	konbinatu eta zentratu; batu gelaxkak; zatitu gelaxkak
 WrapText	doitu testua; lerro-jauzi automatikoa
-Dialog(Calc(Cells(Optimal(false))))	doitu zutabe-zabalera automatikoki; zabalera optimoa
+Dialog(Calc(Cells(Optimal(false))))	doitu zutabe-zabalera automatikoki; zabalera optimoa; doitu zutabeak; zabalera automatikoa
 Dialog(Calc(Cells(Optimal(true))))	doitu errenkada-altuera automatikoki; altuera optimoa
 Hide(true, false)	erakutsi ezkutuko errenkadak
 Hide(false, false)	erakutsi ezkutuko zutabeak
 Dialog(Open(ShowSheets))	erakutsi orria
 Dialog(Open(SheetPrint))	inprimatu tituluak; errepikatu errenkadak
 Dialog(DoSheet(Area(true)))	ezarri inprimatze-area; inprimatu hautapena
-Ribbon(Part(Fit))	doitu orri batera; zutabe guztiak orri batean
+Ribbon(Part(Fit))	doitu orri batera; zutabe guztiak orri batean; inprimatu orri batean
 Ribbon(Part(Turned))	horizontala; bertikala; orriaren orientazioa
 Data(Tool(BreakView))	orri-jauzien aurrebista
 Dialog(Open(Format))	koska; handitu koska; testuaren orientazioa; biratu testua; formatu pertsonalizatua; milakoen bereizlea
-FormatMenu	moneta-formatua; data-formatua; testu-formatua
+FormatMenu	moneta-formatua; data-formatua; testu-formatua; euro ikurra; euro
 Dialog(Open(Conditional))	kudeatu arauak; baldintzapeko formatuaren arauak
-Ribbon(Part(Rules))	nabarmendu gelaxkak; datu-barrak; kolore-eskalak; ikono-multzoak; balio bikoiztuak
-Data(Tool(Table(0)))	sortu taula; eman taula-formatua; txertatu taula; datu-basearen area
+Ribbon(Part(Rules))	nabarmendu gelaxkak; datu-barrak; kolore-eskalak; ikono-multzoak; balio bikoiztuak; nabarmendu bikoiztuak; semaforoak; koloreak balioaren arabera
+Data(Tool(Table(0)))	sortu taula; eman taula-formatua; txertatu taula; datu-basearen area; bihurtu taula
 Filter	iragazki automatikoa; gehitu iragazkia; kendu iragazkia
 Data(Tool(Menu(Filter)))	garbitu iragazkia; aplikatu berriro iragazkia; iragazki aurreratua; berrezarri iragazkia
 Dialog(Open(Sort))	ordena pertsonalizatua; ordenatu hainbat zutaberen arabera; ordenatu kolorearen arabera
-Sort(false)	ordenatu a-tik z-ra; gorantz ordenatu; ordena alfabetikoa
+Sort(false)	ordenatu a-tik z-ra; gorantz ordenatu; ordena alfabetikoa; alfabetikoa
 Sort(true)	ordenatu z-tik a-ra; beherantz ordenatu
 Dialog(Open(Validation))	datu-balidazioa; goitibeherako zerrenda; baliotasuna
-Dialog(Open(Duplicates))	kendu bikoiztuak; ezabatu errepikatuak
+Dialog(Open(Duplicates))	kendu bikoiztuak; ezabatu errepikatuak; kendu errepikatuak
 Data(ImportCsv)	lortu datuak; testutik edo csvtik; kanpoko datuak
 Data(FromFile)	webetik; html taula; kanpoko datuen esteka
 Data(GoalSeek)	helburu-bilaketa; hipotesi-analisia
@@ -82,11 +82,11 @@ Data(Tool(Menu(Compute)))	solver; agertokien kudeatzailea; bateratu
 Data(Tool(Menu(Trace)))	formulen ikuskaritza; erroreen egiaztapena; ebaluatu formula; detektibea
 Dialog(Open(Names))	izen-kudeatzailea; definitu izena; izendun areak
 Dialog(Calc(More(Titles)))	sortu hautapenetik
-Dialog(Open(FunctionWizard))	txertatu funtzioa; formulak; funtzioen zerrenda
+Dialog(Open(FunctionWizard))	txertatu funtzioa; formulak; funtzioen zerrenda; batu baldin; biribildu; kateatu
 Data(Advised)	txertatu diagrama; sektore-diagrama; barra-diagrama; lerro-diagrama; histograma
 Ribbon(Chart(Elements))	joera-lerroa; datu-etiketak; diagramaren titulua; legenda; errore-barrak
 Ribbon(Chart(Page(3)))	bigarren ardatza; ardatzaren eskala
-Data(Pivot)	taula dinamikoa; txertatu taula dinamikoa; taula gurutzatua
+Data(Pivot)	taula dinamikoa; txertatu taula dinamikoa; taula gurutzatua; pibote-taula
 Data(Refresh)	freskatu taula dinamikoa
 Sum	batura automatikoa; guztira
 Dialog(Calc(Cells(Formulas)))	ikusi formulak; erakutsi formulak
@@ -100,17 +100,26 @@ OpenHeaderFooter(false)	goiburua eta oina; orrialde-zenbakia
 NewSheet	orri berria; txertatu orria
 Data(Tool(Slicers))	datuen segmentazioa; txertatu datu-zatitzailea
 Data(Tool(Menu(Sparklines)))	sparkline; diagrama gelaxka batean
-Dialog(Open(Columns))	testua zutabeetan; zatitu testua; zatitu zutabea
+Dialog(Open(Columns))	testua zutabeetan; zatitu testua; zatitu zutabea; bereizi zutabeak
 Dialog(Calc(Changes(Record)))	aldaketen kontrola; nabarmendu aldaketak
 Data(Group(true))	taldekatu errenkadak; eskema; taldekatu
 BordersMenu	gelaxken ertzak; gelaxken marrak
-Dialog(Calc(More(Show(Gridlines))))	ezkutatu sareta; sareta-marrak
+Dialog(Calc(More(Show(Gridlines))))	ezkutatu sareta; sareta-marrak; kendu sareta-marrak
 Decimals(1)	gehitu dezimala
 Decimals(-1)	kendu dezimala
 MenuColor(true)	betetze-kolorea
 RenameSheet(0)	aldatu orriaren izena
 Data(Tool(Menu(Breaks)))	txertatu orri-jauzia; orri-jauzia
 StylesMenu	gelaxka-estiloak
+Dialog(Calc(More(Quick(Turn(255)))))	testu bertikala
+>Formato/Orientación del texto	!biratu testua
+Ribbon(Part(Total(1)))	batezbestekoa; batez besteko aritmetikoa
+~Circular	!sektore-diagrama; tarta-grafikoa
+Rows(-1)	ezabatu errenkada
+Columns(-1)	ezabatu zutabea
+ExportPdf	bihurtu pdf
+Password(SaveAs)	jarri pasahitza
+Habit(PasteOnly(5))	estekatu gelaxkak
 =writer
 MenuColor(true)	nabarmendu; nabarmentzeko kolorea
 Writer(Paragraph)	koska; lehen lerroaren koska; tartea; lerroarteko aukerak

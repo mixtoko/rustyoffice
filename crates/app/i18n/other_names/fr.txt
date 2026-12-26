@@ -49,31 +49,31 @@ Indent(-1)	diminuer le retrait; réduire le retrait
 Dialog(Calc(More(Quick(Turn(45)))))	rotation dans le sens inverse; texte en diagonale
 Data(Tool(AllRows))	effacer le filtre; afficher tout; supprimer le filtre
 Freeze	figer les volets; fixer lignes et colonnes; figer les lignes et les colonnes
-Dialog(Calc(Cells(FreezeFirst(true))))	figer la ligne supérieure; figer les en-têtes
+Dialog(Calc(Cells(FreezeFirst(true))))	figer la ligne supérieure; figer les en-têtes; bloquer la première ligne
 Merge	fusionner et centrer; fusionner les cellules; annuler la fusion; scinder les cellules
 WrapText	renvoyer à la ligne automatiquement; retour à la ligne
-Dialog(Calc(Cells(Optimal(false))))	ajuster la largeur de colonne; largeur optimale
+Dialog(Calc(Cells(Optimal(false))))	ajuster la largeur de colonne; largeur optimale; ajuster les colonnes; largeur automatique
 Dialog(Calc(Cells(Optimal(true))))	ajuster la hauteur de ligne; hauteur optimale
 Hide(true, false)	afficher les lignes masquées
 Hide(false, false)	afficher les colonnes masquées
 Dialog(Open(ShowSheets))	afficher la feuille masquée
 Dialog(Open(SheetPrint))	imprimer les titres; lignes à répéter en haut; répéter les lignes; échelle
 Dialog(DoSheet(Area(true)))	définir la zone d'impression; imprimer la sélection
-Ribbon(Part(Fit))	mettre à l'échelle; ajuster à une page; toutes les colonnes sur une page
+Ribbon(Part(Fit))	mettre à l'échelle; ajuster à une page; toutes les colonnes sur une page; tenir sur une page; imprimer sur une feuille
 Ribbon(Part(Turned))	paysage; portrait; orientation de la page
 Data(Tool(BreakView))	aperçu des sauts de page
 Dialog(Open(Format))	retrait; augmenter le retrait; orientation du texte; format personnalisé; séparateur de milliers
-FormatMenu	format monétaire; format date; format texte; format comptabilité
+FormatMenu	format monétaire; format date; format texte; format comptabilité; symbole euro; euro
 Dialog(Open(Conditional))	gérer les règles; gestionnaire des règles de mise en forme conditionnelle; mise en forme conditionnelle
-Ribbon(Part(Rules))	règles de mise en surbrillance; barres de données; nuances de couleurs; jeux d'icônes; valeurs en double
-Data(Tool(Table(0)))	créer un tableau; mettre sous forme de tableau; insérer un tableau; plage de base de données
+Ribbon(Part(Rules))	règles de mise en surbrillance; barres de données; nuances de couleurs; jeux d'icônes; valeurs en double; surligner les doublons; feux tricolores; couleurs selon la valeur
+Data(Tool(Table(0)))	créer un tableau; mettre sous forme de tableau; insérer un tableau; plage de base de données; convertir en tableau
 Filter	filtre automatique; autofiltre; filtrer
 Data(Tool(Menu(Filter)))	effacer le filtre; réappliquer le filtre; filtre avancé; filtre spécial; réinitialiser le filtre
 Dialog(Open(Sort))	tri personnalisé; trier; trier par couleur
-Sort(false)	trier de a à z; tri croissant; ordre alphabétique
+Sort(false)	trier de a à z; tri croissant; ordre alphabétique; alphabétique
 Sort(true)	trier de z à a; tri décroissant
 Dialog(Open(Validation))	validation des données; liste déroulante; validité
-Dialog(Open(Duplicates))	supprimer les doublons; doublons
+Dialog(Open(Duplicates))	supprimer les doublons; doublons; supprimer les répétitions
 Data(ImportCsv)	obtenir des données; à partir d'un fichier texte ou csv; données externes
 Data(FromFile)	à partir du web; tableau html; lien vers des données externes
 Data(GoalSeek)	valeur cible; analyse de scénarios; recherche de valeur cible
@@ -82,11 +82,11 @@ Data(Tool(Menu(Compute)))	solveur; gestionnaire de scénarios; consolider
 Data(Tool(Menu(Trace)))	audit de formules; vérification des erreurs; fenêtre espion; évaluer la formule; audit
 Dialog(Open(Names))	gestionnaire de noms; définir un nom; plages nommées
 Dialog(Calc(More(Titles)))	créer à partir de la sélection
-Dialog(Open(FunctionWizard))	insérer une fonction; formules; liste des fonctions
+Dialog(Open(FunctionWizard))	insérer une fonction; formules; liste des fonctions; somme si; recherchev; arrondir; concaténer
 Data(Advised)	insérer un graphique; graphiques recommandés; secteurs; graphique en courbes; histogramme
 Ribbon(Chart(Elements))	courbe de tendance; étiquettes de données; titre du graphique; légende; barres d'erreur
 Ribbon(Chart(Page(3)))	axe secondaire; échelle de l'axe; options d'axe
-Data(Pivot)	tableau croisé dynamique; tcd; table de pilote
+Data(Pivot)	tableau croisé dynamique; tcd; table de pilote; tableau pivot
 Data(Refresh)	actualiser le tableau croisé dynamique; actualiser
 Sum	somme automatique; total
 Dialog(Calc(Cells(Formulas)))	afficher les formules
@@ -100,17 +100,26 @@ OpenHeaderFooter(false)	en-tête et pied de page; numéro de page
 NewSheet	nouvelle feuille; insérer une feuille
 Data(Tool(Slicers))	segment; segments; insérer un segment
 Data(Tool(Menu(Sparklines)))	sparkline; graphique dans une cellule
-Dialog(Open(Columns))	convertir; fractionner le texte; données en colonnes
+Dialog(Open(Columns))	convertir; fractionner le texte; données en colonnes; séparer les colonnes
 Dialog(Calc(Changes(Record)))	suivi des modifications; afficher les modifications
 Data(Group(true))	grouper les lignes; plan; grouper
 BordersMenu	bordures de cellule; quadrillage des cellules
-Dialog(Calc(More(Show(Gridlines))))	supprimer le quadrillage; masquer le quadrillage
+Dialog(Calc(More(Show(Gridlines))))	supprimer le quadrillage; masquer le quadrillage; enlever le quadrillage
 Decimals(1)	ajouter une décimale; augmenter les décimales
 Decimals(-1)	réduire les décimales; supprimer une décimale
 MenuColor(true)	couleur de remplissage
 RenameSheet(0)	renommer la feuille
 Data(Tool(Menu(Breaks)))	insérer un saut de page; saut de page
 StylesMenu	styles de cellules; style de cellule
+Dialog(Calc(More(Quick(Turn(255)))))	texte vertical
+>Formato/Orientación del texto	!pivoter le texte
+Ribbon(Part(Total(1)))	moyenne; moyenne arithmétique
+~Circular	graphique en secteurs; !camembert
+Rows(-1)	effacer la ligne
+Columns(-1)	effacer la colonne
+ExportPdf	mettre en pdf
+Password(SaveAs)	mettre un mot de passe
+Habit(PasteOnly(5))	lier les cellules
 =writer
 MenuColor(true)	surligner; surlignage; surligneur
 Writer(Paragraph)	retrait; retrait négatif; retrait de première ligne; alinéa; espacement; paragraphes solidaires

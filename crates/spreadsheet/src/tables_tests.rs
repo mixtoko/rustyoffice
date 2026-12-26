@@ -217,6 +217,29 @@ fn a_total_has_the_format_of_its_column() {
     assert_eq!((shown(&l, "C5"), l.sheets[0].tables[0].totals), (String::new(), false));
 }
 
+/// An amount typed without cents, the last one, does not take them from the total; nor a cell without a format, the currency.
+#[test]
+fn a_total_has_the_decimals_of_its_column() {
+    let euros = |cents: bool| if cents { "#,##0.00\\ \"€\"" } else { "#,##0\\ \"€\"" };
+    for (codes, total) in [
+        ([euros(true), euros(true), euros(false)], "5,00 €"),
+        ([euros(true), euros(false), "General"], "5,00 €"),
+        ([euros(false); 3], "5 €"),
+        // Of another kind, the last one says it.
+        (["0.000", "0.00%", euros(false)], "5 €"),
+    ] {
+        let (mut l, mut e) = sales();
+        for (f, c) in codes.iter().enumerate() {
+            e.style(&mut l, 0, Range::single(f as u32 + 1, 2), &|_, _| vec![crate::stylize::Restyle::Format(c.to_string())]).unwrap();
+        }
+        let mut s = Settings::of(&l.sheets[0].tables[0]);
+        s.totals = true;
+        e.set_table(&mut l, 0, 0, &s).unwrap();
+        assert_eq!(shown(&l, "C5"), total, "{codes:?}");
+        e.set_total(&mut l, 0, 0, 2, Total::Function(Function::Count)).unwrap();
+        assert_eq!(shown(&l, "C5"), "3", "{codes:?}");
+    }
+}
 #[test]
 fn back_to_a_range() {
     let (mut l, mut e) = sales();

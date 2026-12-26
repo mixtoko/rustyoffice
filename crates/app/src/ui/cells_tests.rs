@@ -403,6 +403,102 @@ fn a_column_grows_for_totals_and_computed_ones() {
     assert_eq!(shown(&mut b, "B4"), "10.000.000,00 €");
     assert!(width(&mut b, 1) > before);
 }
+/// The total of a table does not fit where its amounts do, nor in the column that is by hand.
+#[test]
+fn a_column_grows_for_the_total_of_its_table() {
+    for held in [false, true] {
+        let mut b = book(&[("A1", "Mes"), ("B1", "Imp"), ("A2", "Ene"), ("A3", "Feb"), ("A4", "Mar"), ("B2", "950,50 €"), ("B3", "980,25 €"), ("B4", "970,15 €")]);
+        b.app.edit(|e, v| e.create_table(&mut v.workbook, 0, r("A1:B4"), true, None));
+        if held {
+            b.app.edit(|e, v| e.widths_of(&mut v.workbook, 0, &[(1, 1, 60.)]));
+        } else {
+            b.app.edit(|e, v| e.fitted_widths(&mut v.workbook, 0, &[(1, 1, 60.)]));
+        }
+        select(&mut b, "A2");
+        b.app.open_table_design();
+        b.paint();
+        // The box of the totals row.
+        b.action(Action::Dialog(Act::Toggle(5)));
+        b.key(Key::Enter, false);
+        assert!(b.app.dialog.is_none());
+        assert_eq!(shown(&mut b, "B5"), "2.900,90 €");
+        assert_eq!(width(&mut b, 1) > 60., !held);
+        undo(&mut b);
+        assert_eq!((width(&mut b, 1), shown(&mut b, "B5").as_str()), (60., ""));
+    }
+    // Every other change that is undone as a whole: here, the rows that a filter copies.
+    let mut b = book(&[("A1", "N"), ("A2", "4000000,5 €")]);
+    let before = width(&mut b, 3);
+    b.app.edit(|e, v| e.advanced_filter(&mut v.workbook, 0, r("A1:A2"), None, ::spreadsheet::filter_more::Destination::Copy(0, 0, 3), false));
+    assert_eq!(shown(&mut b, "D2"), shown(&mut b, "A2"));
+    assert!(width(&mut b, 3) > before);
+}
+/// The title of the total of all, beside its amount, is read whole.
+#[test]
+fn the_titles_of_the_subtotals_are_read() {
+    let mut b = book(&[("A1", "Zona"), ("B1", "N"), ("A2", "Este"), ("A3", "Oeste"), ("B2", "1"), ("B3", "2")]);
+    let before = width(&mut b, 0);
+    let ask = |b: &mut Bench| {
+        select(b, "A1:B3");
+        b.app.make(Action::Data(data::DataAction::Subtotals));
+        b.key(Key::Enter, false);
+        assert_eq!(shown(b, "A6"), "Total general");
+    };
+    ask(&mut b);
+    assert!(width(&mut b, 0) > before);
+    undo(&mut b);
+    assert_eq!(width(&mut b, 0), before);
+    b.app.edit(|e, v| e.widths_of(&mut v.workbook, 0, &[(0, 0, 50.)]));
+    ask(&mut b);
+    assert_eq!(width(&mut b, 0), 50.);
+}
+/// A series goes on with what the first cells begin, and does not change them.
+#[test]
+fn a_series_goes_on_with_its_first_cells() {
+    let cells = [
+        ("A1", "3"), ("A2", "5"), ("B1", "0,5"), ("B2", "0,75"), ("B3", "1"), ("C1", "2"), ("C2", "6"), ("C3", "18"), ("D1", "3"), ("D2", "4"), ("D3", "9"),
+        ("E1", "01/03/2026"), ("E2", "08/03/2026"), ("F1", "31/01/2026"), ("F2", "28/02/2026"), ("G1", "01/03/2024"), ("G2", "01/03/2026"),
+        ("A9", "4"), ("B9", "1"), ("H1", "9"), ("H2", "7"), ("H3", "2"),
+    ];
+    let mut b = book(&cells);
+    let ask = |b: &mut Bench, what: &str| {
+        select(b, what);
+        b.app.dialog_action(Act::Open(Open::Series));
+        b.paint();
+        let step = b.app.dialog.as_ref().unwrap().text(1).to_string();
+        b.key(Key::Enter, false);
+        assert!(b.app.dialog.is_none(), "{what}");
+        step
+    };
+    for (what, step, last) in [("A1:A6", "2", "13"), ("B1:B5", "0,25", "1,5"), ("C1:C4", "3", "54"), ("D1:D5", "1", "4"), ("E1:E4", "7", "22/03/2026"), ("F1:F3", "1", "31/03/2026"), ("G1:G3", "2", "01/03/2028"), ("A9:D9", "-3", "-5")] {
+        assert_eq!(ask(&mut b, what), step, "{what}");
+        assert_eq!(shown(&mut b, &what[3..]), last, "{what}");
+    }
+    // What was written stays.
+    for (a, t) in cells {
+        assert_eq!(shown(&mut b, a), t, "{a}");
+    }
+    // With all of them written there is nothing to go on with: they are numbered.
+    assert_eq!(ask(&mut b, "H1:H3"), "1");
+    assert_eq!(shown(&mut b, "H3"), "11");
+    // The other way it begins at the other end, unless the increment is already written.
+    let mut b = book(&[("A5", "3"), ("A4", "5")]);
+    for (typed, last) in [(None, "11"), (Some("1"), "7")] {
+        select(&mut b, "A1:A5");
+        b.app.dialog_action(Act::Open(Open::Series));
+        if let Some(t) = typed {
+            b.app.dialog.as_mut().unwrap().fields.insert(1, crate::text_field::TextField::new("10"));
+            b.app.dialog_action(Act::Choose(10, 2));
+            assert_eq!(b.app.dialog.as_ref().unwrap().text(1), "10");
+            b.app.dialog.as_mut().unwrap().fields.insert(1, crate::text_field::TextField::new(t));
+        } else {
+            b.app.dialog_action(Act::Choose(10, 2));
+            assert_eq!(b.app.dialog.as_ref().unwrap().text(1), "2");
+        }
+        b.key(Key::Enter, false);
+        assert_eq!(shown(&mut b, "A1"), last);
+    }
+}
 /// A text goes on as with the handle, and a month with the next one.
 #[test]
 fn a_series_begins_as_its_first_cell() {

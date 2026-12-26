@@ -84,6 +84,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in a table, Formula proposes to add up what is on its left when there is nothing above, as Word does.
 
 ### Fixed
+- RustyCalc: "Grand Total" of Subtotals, and the names of its groups, are read whole beside their totals.
+- **RustyCalc: "Fill Series…" proposes the increment that the first cells have**, also between dates or if each is so many times the one before: with 3 and 5 it goes on with 7. It proposed 1 and changed the 5.
+- RustyCalc: Find a Command knows more common names, in the twelve languages: "pie chart", "traffic lights", "vertical text", "VLOOKUP", "print on one page"…
 - Preferences: choosing the language of the interface shows at once the units that come with it, if nobody chose others.
 - RustyWriter: a text box drawn higher than its text keeps its height when the DOCX is opened in LibreOffice, which shrank it.
 - RustyWriter: More Borders, in the list of the borders, opens the dialog in its page.
@@ -125,7 +128,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: a column widens for what the program writes in it**: today's date, the totals of Subtotals, the computed column of a table… They were seen as `########`. A width given by hand stays as it is, as in Excel, and is known when
   the file is opened again, in XLSX and ODS.
 - RustyCalc: the buttons of a pivot chart can be read with the dark theme.
-- RustyCalc: the total of a table has the number format of its column.
+- RustyCalc: the total of a table has the number format of its column, with its decimals: a last amount without cents took them from the total. The column widens if the total does not fit, and so it does
+  after anything else that leaves amounts, such as the rows that an advanced filter copies.
 - RustyCalc: Fill Series goes on with the months and the days of the week, and month by month with a date that shows no day. "Fill Series…" and "Arrange" are no longer inside the Comment and More Tools buttons.
 - RustyCalc: the colors of a number format are shown in the language of the rest of the code: `[Rojo]` in Spanish.
 - RustyCalc: with the shortcuts of Microsoft Office, Ctrl+R fills to the right in Spanish too.

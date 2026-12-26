@@ -3,6 +3,7 @@
 use super::super::apart::size;
 use super::*;
 use ::spreadsheet::cells::Side;
+use ::spreadsheet::fill::{self, Begun};
 use ::spreadsheet::data::{ColumnKind, Columns, Split, Series, Unit};
 use ::spreadsheet::{letters, Sheet, Range, Workbook, Kind as CellKind, MAX_COLS, MAX_ROWS};
 
@@ -178,8 +179,13 @@ impl App {
                 // «ene-26» goes on with the next month, and a text with what the handle would put.
                 let month = date && first.is_some_and(|x| l.styles.format(x.style).is_month());
                 let text = first.is_some_and(|x| matches!(x.kind, CellKind::SharedStr | CellKind::Inline));
-                let d = FillSeries { sheet, range: r, way: in_rows as usize, kind: if text { 3 } else if date { 2 } else { 0 }, unit: if month { 2 } else { 0 }, f1904: l.f1904 };
-                (Box::new(d), vec![(1, "1".into()), (2, String::new()), (3, String::new())], if text { 11 } else { 1 })
+                let mut d = FillSeries { sheet, range: r, way: in_rows as usize, kind: if text { 3 } else if date { 2 } else { 0 }, unit: if month { 2 } else { 0 }, f1904: l.f1904, step: "1".into() };
+                if !text {
+                    d.propose(l, &h, false);
+                }
+                let step = d.step.clone();
+                let first = if d.kind == 3 { 11 } else { 1 };
+                (Box::new(d), vec![(1, step), (2, String::new()), (3, String::new())], first)
             }
             Open::Sort => {
                 let r = data_range(&h, r, cell);
@@ -251,6 +257,28 @@ struct FillSeries {
     kind: usize,
     unit: usize,
     f1904: bool,
+    /// The increment it proposes.
+    step: String,
+}
+impl FillSeries {
+    /// What the first cells begin: going on with it leaves them as they are. `kept`: the kind was chosen.
+    fn propose(&mut self, l: &Workbook, h: &Sheet, kept: bool) {
+        let begun = fill::begun(l, h, self.range, WAYS[self.way].1, kept && self.kind == 1);
+        let (kind, unit, step) = match begun {
+            Some(Begun::Step(d)) => (0, self.unit, d),
+            Some(Begun::Times(q)) => (1, self.unit, q),
+            Some(Begun::Days(d)) => (2, 0, d as f64),
+            Some(Begun::Months(m)) if m % 12 == 0 => (2, 3, (m / 12) as f64),
+            Some(Begun::Months(m)) => (2, 2, m as f64),
+            Some(Begun::Other) => (3, self.unit, 1.),
+            None => (self.kind, self.unit, 1.),
+        };
+        if kept && kind != self.kind {
+            self.step = "1".into();
+            return;
+        }
+        (self.kind, self.unit, self.step) = (kind, unit, ooxml::format::general(step, 12));
+    }
 }
 impl Content for FillSeries {
     fn title(&self) -> String {
@@ -280,12 +308,20 @@ impl Content for FillSeries {
         f.push(vec![Control::Muted("Sin límite, llena lo elegido.".into())]);
         f
     }
-    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
+    fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
         match a {
             Act::Choose(10, i) => self.way = i as usize % WAYS.len(),
             Act::Choose(11, i) => self.kind = i as usize % KINDS.len(),
-            Act::Choose(12, i) => self.unit = i as usize % UNITS.len(),
-            _ => {}
+            Act::Choose(12, i) => return self.unit = i as usize % UNITS.len(),
+            _ => return,
+        }
+        // One that somebody wrote stays.
+        if self.kind == 3 || d.text(1) != self.step {
+            return;
+        }
+        if let Some((l, h)) = app.sheet_view().and_then(|v| Some((&v.workbook, v.workbook.sheets.get(self.sheet)?))) {
+            self.propose(l, h, true);
+            d.fields.insert(1, TextField::new(&self.step));
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {

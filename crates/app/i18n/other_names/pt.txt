@@ -49,31 +49,31 @@ Indent(-1)	diminuir avanço; reduzir avanço
 Dialog(Calc(More(Quick(Turn(45)))))	ângulo ascendente; texto na diagonal
 Data(Tool(AllRows))	limpar filtro; mostrar tudo; remover filtro
 Freeze	fixar painéis; congelar; bloquear linhas; fixar linhas e colunas
-Dialog(Calc(Cells(FreezeFirst(true))))	fixar linha superior; fixar cabeçalhos
+Dialog(Calc(Cells(FreezeFirst(true))))	fixar linha superior; fixar cabeçalhos; bloquear primeira linha
 Merge	unir e centrar; unir células; anular união; dividir células
 WrapText	moldar texto; quebra automática de texto
-Dialog(Calc(Cells(Optimal(false))))	ajustar automaticamente a largura da coluna; largura ideal
+Dialog(Calc(Cells(Optimal(false))))	ajustar automaticamente a largura da coluna; largura ideal; ajustar colunas; largura automática
 Dialog(Calc(Cells(Optimal(true))))	ajustar automaticamente a altura da linha; altura ideal
 Hide(true, false)	mostrar linhas ocultas
 Hide(false, false)	mostrar colunas ocultas
 Dialog(Open(ShowSheets))	mostrar folha
 Dialog(Open(SheetPrint))	imprimir títulos; linhas a repetir no início; repetir linhas; escala
 Dialog(DoSheet(Area(true)))	definir área de impressão; imprimir seleção
-Ribbon(Part(Fit))	ajustar à página; ajustar todas as colunas numa página
+Ribbon(Part(Fit))	ajustar à página; ajustar todas as colunas numa página; encaixar numa página; imprimir numa folha
 Ribbon(Part(Turned))	horizontal; vertical; orientação da página
 Data(Tool(BreakView))	pré-visualização de quebras de página
 Dialog(Open(Format))	avanço; aumentar avanço; orientação do texto; rodar texto; formato personalizado; separador de milhares
-FormatMenu	formato moeda; formato data; formato texto; formato contabilidade
+FormatMenu	formato moeda; formato data; formato texto; formato contabilidade; símbolo do euro; euro
 Dialog(Open(Conditional))	gerir regras; gestor de regras de formatação condicional
-Ribbon(Part(Rules))	regras de realce de células; barras de dados; escalas de cor; conjuntos de ícones; valores duplicados
-Data(Tool(Table(0)))	criar tabela; formatar como tabela; inserir tabela; intervalo de base de dados
+Ribbon(Part(Rules))	regras de realce de células; barras de dados; escalas de cor; conjuntos de ícones; valores duplicados; realçar duplicados; semáforos; cores segundo o valor
+Data(Tool(Table(0)))	criar tabela; formatar como tabela; inserir tabela; intervalo de base de dados; converter em tabela
 Filter	filtro automático; adicionar filtro; remover filtro
 Data(Tool(Menu(Filter)))	limpar filtro; reaplicar filtro; filtro avançado; repor filtro
 Dialog(Open(Sort))	ordenação personalizada; ordenar por várias colunas; ordenar por cor
-Sort(false)	ordenar de a a z; ordem ascendente; ordem alfabética
+Sort(false)	ordenar de a a z; ordem ascendente; ordem alfabética; alfabético
 Sort(true)	ordenar de z a a; ordem descendente
 Dialog(Open(Validation))	validação de dados; lista pendente; validade
-Dialog(Open(Duplicates))	remover duplicados; eliminar repetidos
+Dialog(Open(Duplicates))	remover duplicados; eliminar repetidos; remover repetidos
 Data(ImportCsv)	obter dados; de texto ou csv; dados externos
 Data(FromFile)	da web; tabela html; ligação a dados externos
 Data(GoalSeek)	atingir objetivo; análise de hipóteses
@@ -82,11 +82,11 @@ Data(Tool(Menu(Compute)))	solver; gestor de cenários; consolidar
 Data(Tool(Menu(Trace)))	auditoria de fórmulas; verificação de erros; janela de monitorização; avaliar fórmula
 Dialog(Open(Names))	gestor de nomes; definir nome; intervalos com nome
 Dialog(Calc(More(Titles)))	criar a partir da seleção
-Dialog(Open(FunctionWizard))	inserir função; fórmulas; lista de funções
+Dialog(Open(FunctionWizard))	inserir função; fórmulas; lista de funções; somar se; procv; arredondar; concatenar
 Data(Advised)	inserir gráfico; gráfico circular; gráfico de barras; gráfico de linhas; histograma
 Ribbon(Chart(Elements))	linha de tendência; etiquetas de dados; título do gráfico; legenda; barras de erro
 Ribbon(Chart(Page(3)))	eixo secundário; escala do eixo; opções do eixo
-Data(Pivot)	tabela dinâmica; inserir tabela dinâmica; tabela cruzada
+Data(Pivot)	tabela dinâmica; inserir tabela dinâmica; tabela cruzada; tabela pivô
 Data(Refresh)	atualizar tabela dinâmica
 Sum	soma automática; total
 Dialog(Calc(Cells(Formulas)))	mostrar fórmulas; ver fórmulas
@@ -100,17 +100,26 @@ OpenHeaderFooter(false)	cabeçalho e rodapé; número de página
 NewSheet	nova folha; inserir folha
 Data(Tool(Slicers))	segmentação de dados; inserir segmentação
 Data(Tool(Menu(Sparklines)))	gráfico sparkline; gráfico numa célula
-Dialog(Open(Columns))	texto para colunas; dividir texto; dividir coluna
+Dialog(Open(Columns))	texto para colunas; dividir texto; dividir coluna; separar colunas
 Dialog(Calc(Changes(Record)))	registo de alterações; realçar alterações
 Data(Group(true))	agrupar linhas; destaques; agrupar
 BordersMenu	limites das células; contornos
-Dialog(Calc(More(Show(Gridlines))))	ocultar linhas de grelha; linhas de grelha
+Dialog(Calc(More(Show(Gridlines))))	ocultar linhas de grelha; linhas de grelha; tirar linhas de grelha
 Decimals(1)	aumentar casas decimais; adicionar casa decimal
 Decimals(-1)	diminuir casas decimais; eliminar casa decimal
 MenuColor(true)	cor de preenchimento
 RenameSheet(0)	mudar o nome da folha
 Data(Tool(Menu(Breaks)))	inserir quebra de página; quebra de página
 StylesMenu	estilos de célula; estilos de células
+Dialog(Calc(More(Quick(Turn(255)))))	texto vertical
+>Formato/Orientación del texto	!rodar texto
+Ribbon(Part(Total(1)))	média; média aritmética
+~Circular	!gráfico circular; gráfico de setores; tarte
+Rows(-1)	apagar linha; remover linha
+Columns(-1)	apagar coluna; remover coluna
+ExportPdf	passar para pdf
+Password(SaveAs)	pôr palavra-passe
+Habit(PasteOnly(5))	ligar células
 =writer
 MenuColor(true)	realçar; marcador fluorescente; cor de realce
 Writer(Paragraph)	avanço; avanço pendente; avanço da primeira linha; espaçamento; manter com o seguinte
