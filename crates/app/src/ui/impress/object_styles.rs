@@ -41,6 +41,9 @@ impl Styles {
     fn buttons(&self) -> Vec<Control> {
         [(UPDATE, "Actualizar"), (REMOVE, "Eliminar")].into_iter().map(|(id, s)| if self.name().is_some() { Control::Button { id, text: s.into() } } else { Control::Idle(s.into()) }).collect()
     }
+    fn save_as(&self) -> Control {
+        Control::Button { id: NEW, text: "Guardar como estilo…".into() }
+    }
     fn put(&mut self, app: &mut App) {
         if self.now == self.was || self.now == SEVERAL {
             return;
@@ -58,13 +61,14 @@ impl Content for Styles {
         "Estilo de objeto".into()
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        vec![vec![Control::Label("Estilo".into()), self.list(260.)], self.buttons(), vec![Control::Muted("Al actualizarlo toma el aspecto de la forma elegida, y cambian todas las que lo tienen.".into())]]
+        vec![vec![Control::Label("Estilo".into()), self.list(260.)], self.buttons().into_iter().chain([self.save_as()]).collect(), vec![Control::Muted("Al actualizarlo toma el aspecto de la forma elegida, y cambian todas las que lo tienen.".into())]]
     }
     fn brief(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        vec![vec![self.list(docked::ROOM)], self.buttons(), vec![Control::Button { id: NEW, text: "Guardar como estilo…".into() }]]
+        vec![vec![self.list(docked::ROOM)], self.buttons(), vec![self.save_as()]]
     }
-    fn touch(&mut self, app: &mut App, _: &mut Dialog, a: Act) {
+    fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
         match a {
+            Act::Button(NEW) => d.over(Box::new(NewStyle), vec![(NAME, String::new())], NAME),
             Act::Choose(LIST, k) => self.now = k as usize,
             Act::Button(UPDATE) => {
                 let Some(name) = self.name().cloned() else { return };
@@ -88,6 +92,12 @@ impl Content for Styles {
         self.put(app);
         Ok(())
     }
+    /// There is a new one, and the shapes have it.
+    fn receive(&mut self, app: &mut App, _: &mut Dialog, _: Box<dyn std::any::Any>) {
+        if let Some(s) = Styles::of(app) {
+            *self = s;
+        }
+    }
 }
 /// The name of a new one.
 struct NewStyle;
@@ -108,6 +118,7 @@ impl Content for NewStyle {
             return Err("Ya hay un estilo con ese nombre".into());
         }
         app.save_object_style(&name);
+        d.returns = Some(Box::new(()));
         Ok(())
     }
 }
