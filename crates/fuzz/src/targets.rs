@@ -525,12 +525,16 @@ pub struct Runner {
 const MAX_EACH: usize = 16;
 
 /// What is written must open in other programs. With `from`, only if what it was made from did:
-/// an edited file keeps the parts it brought, good or bad.
+/// an edited file keeps the parts it brought, good or bad, and the documents inside them.
 #[track_caller]
 pub(crate) fn whole(what: &str, from: Option<&[u8]>, b: &[u8]) {
-    if from.is_none_or(|f| testdir::package::problems(f).is_empty()) {
+    if from.is_none_or(sound) {
         testdir::package::check(what, b);
     }
+}
+fn sound(b: &[u8]) -> bool {
+    let inside = |v: Vec<(String, Vec<u8>)>| v.iter().all(|(_, d)| !d.starts_with(b"PK") || testdir::package::problems(d).is_empty());
+    testdir::package::problems(b).is_empty() && testdir::package::parts(b).is_ok_and(inside)
 }
 
 /// What a document has inside is taken out, one of it is changed, and the rest is saved with it.

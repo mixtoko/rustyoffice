@@ -1317,6 +1317,9 @@ elige dos formas	seleziona due forme
 tienen que ser dos formas cerradas o dos líneas	devono essere due forme chiuse o due linee
 ese ángulo no vale	quell'angolo non è valido
 solo se pueden inclinar formas, no imágenes ni tablas	si possono inclinare solo le forme, non le immagini né le tabelle
+Escribe las celdas que se verán, como A1:D8	Scrivi le celle da mostrare, ad esempio A1:D8
+Son demasiadas celdas para una imagen	Troppe celle per un’immagine
+las imágenes vinculadas a celdas se guardan como imágenes, que ya no cambian con ellas	le immagini collegate a celle si salvano come immagini, che non cambiano più con esse
 Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	I dati importati da altri file si salvano in ODS senza dire da dove vengono: non si potranno aggiornare.
 Sin cuadrícula	Senza griglia
 Cuadrícula completa	Griglia completa
@@ -1346,6 +1349,7 @@ selecciona una palabra o unas letras de un párrafo para ponerles una guía fon�
 una guía fonética solo va sobre texto	una guida fonetica va solo sopra il testo
 Las guías fonéticas que van debajo del texto se ponen encima.	Le guide fonetiche che stanno sotto il testo vengono messe sopra.
 se ha cancelado	è stato annullato
+quien no conozca las imágenes vinculadas a celdas verá algunas como estaban antes	chi non conosce le immagini collegate a celle ne vedrà alcune com’erano prima
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	mancano dati del CSV che non stanno in un foglio: il file resta com'era
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Ci sono dati portati da altri file in un modo che qui non si sa aggiornare: restano i loro valori.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	La cartella ha già mille origini di dati: smetti di aggiornarne qualcuna, o porta i dati senza conservare da dove vengono
