@@ -51,8 +51,22 @@ struct Auto {
     count: HashMap<String, usize>,
     /// Formats of dates and times in use.
     dates: std::collections::BTreeSet<u8>,
+    /// The styles of letters that keep a lot of a PPTX, by where that is and by the rest: many have the same.
+    letters: HashMap<(usize, String), (ppt_kept::Own, String)>,
 }
 impl Auto {
+    /// The style of some letters, with what they keep apart from what they say.
+    fn letters(&mut self, said: String, own: &ppt_kept::Own) -> String {
+        let set = |a: &mut Self, tp: &str| a.set("text", "T", format!("><style:text-properties{tp}/>"));
+        let Some(k) = own.as_ref() else { return set(self, &said) };
+        let k = (k.as_ptr() as usize, said);
+        if let Some(n) = self.letters.get(&k) {
+            return n.1.clone();
+        }
+        let n = set(self, &(k.1.clone() + &ppt_kept::attr(own)));
+        self.letters.insert(k, (own.clone(), n.clone()));
+        n
+    }
     fn set(&mut self, family: &str, letter: &str, body: String) -> String {
         let body = as_elements(if family == "graphic" { super::new_shapes::complete(body) } else { body });
         if let Some(n) = self.mapping.get(&(family.to_string(), body.clone())) {
@@ -2160,14 +2174,15 @@ fn runs(o: &mut String, v: &[Run], said: &[String], ctx: &mut Ctx) {
                 (l, x)
             }
         };
-        let tp = said.get(k).cloned().unwrap_or_else(|| font_attrs(&Char { link: None, ..l.clone() }, ctx));
+        let own = l.own.clone().filter(|_| said.get(k).is_none());
+        let tp = said.get(k).cloned().unwrap_or_else(|| font_attrs(&Char { link: None, own: None, ..l.clone() }, ctx));
         let mut x = content;
         if let Some((e, tip)) = l.link.as_ref().and_then(|e| Some((super::links::odf_href(e, ctx.p)?, super::links::odf_tip(e, "office:title") + &super::links::odf_text_ways(e, ctx.media)))) {
             x = format!("<text:a xlink:type=\"simple\" xlink:href=\"{}\"{tip}>{x}</text:a>", xml_escape(&e));
         }
         // The style goes around the link: LibreOffice only keeps the bare text inside one.
-        if !tp.is_empty() {
-            x = format!("<text:span text:style-name=\"{}\">{x}</text:span>", ctx.auto.set("text", "T", format!("><style:text-properties{tp}/>")));
+        if !tp.is_empty() || own.is_some() {
+            x = format!("<text:span text:style-name=\"{}\">{x}</text:span>", ctx.auto.letters(tp, &own));
         }
         o.push_str(&x);
     }
