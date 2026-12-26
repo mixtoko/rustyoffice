@@ -232,7 +232,7 @@ fn table(s: &str, which: &Which) -> Option<Brought> {
         if found {
             let (t, end) = clip_table::table_from(html, &lower, k);
             let cut = end >= html.len() && html.len() < s.len();
-            let Pasted { rows, cut: more } = t?;
+            let Pasted { rows, cut: more, .. } = t?;
             let rows = rows.into_iter().map(|r| r.into_iter().map(|x| x.map(|x| Field { text: x.text, number: x.number })).collect()).collect();
             return Some(Brought { rows, cut: cut || more, xml: false });
         }

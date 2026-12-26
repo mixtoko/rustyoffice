@@ -129,8 +129,8 @@ impl Editor {
                 }
             }
             // In order of rows and columns, as Excel leaves them; those of a thread, as they were.
-            list.children.light_sort_by_key(|x| if let Child::E(e) = x { at(e).unwrap_or_default() } else { (0, 0) });
-            q.set(&p, a.write());
+            list.children.light_sort_by_key(|x| if let Child::E(e) = x { at(e).unwrap_or((u32::MAX, 0)) } else { (0, 0) });
+            crate::threads::put(q, &part, &p, &a)?;
         }
         for p in dangling(q, &part, "vmlDrawing") {
             let Ok(mut a) = Tree::read(&ooxml::form_controls::well_formed(q.part(&p).map_err(err)?)) else { return Err("Esta hoja tiene notas que RustyOffice no sabe mover".into()) };
@@ -175,6 +175,7 @@ impl Editor {
         }
         let h = Arc::make_mut(&mut l.sheets[i]);
         h.comments = std::mem::take(&mut h.comments).into_iter().filter_map(|(p, t)| Some((to(p.0, p.1)?, t))).collect();
+        h.threads = std::mem::take(&mut h.threads).into_iter().filter_map(|(p, t)| Some((to(p.0, p.1)?, t))).collect();
         h.visible_notes = std::mem::take(&mut h.visible_notes).into_iter().filter_map(|p| to(p.0, p.1)).collect();
         h.links = std::mem::take(&mut h.links)
             .into_iter()

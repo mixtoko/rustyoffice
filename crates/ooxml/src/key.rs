@@ -8,7 +8,7 @@
 /// Spins Excel uses for new hashes.
 pub const TURNS: u32 = 100_000;
 /// Spins accepted when checking: more would freeze the window on a crafted file.
-const MAX_SPINS: u32 = 10_000_000;
+pub const MAX_SPINS: u32 = 10_000_000;
 
 pub const ODF_SHA256: &str = "http://www.w3.org/2001/04/xmlenc#sha256";
 pub const ODF_SHA1: &str = "http://www.w3.org/2000/09/xmldsig#sha1";
@@ -307,6 +307,11 @@ impl Keys {
     }
     /// Whether `key` opens it. `None` if no hash can be checked (unknown algorithm).
     pub fn opener(&self, key: &str) -> Option<bool> {
+        self.opener_with(key, &mut |a, s, n| xlsx(a, key, s, n))
+    }
+    /// The same, with the hash that takes long worked out by `spun`, from the algorithm, the salt and the spins:
+    /// for who tries the password in many places.
+    pub fn opener_with(&self, key: &str, spun: &mut dyn FnMut(&str, &[u8], u32) -> Option<Vec<u8>>) -> Option<bool> {
         if !self.any() {
             return Some(true);
         }
@@ -319,7 +324,7 @@ impl Keys {
         }
         if let Some((a, h, s, n)) = &self.xlsx {
             if let (Some(s), Some(h)) = (from_base64(s), from_base64(h)) {
-                if let Some(x) = xlsx(a, key, &s, *n) {
+                if let Some(x) = spun(a, &s, *n) {
                     knows = true;
                     if x == h {
                         return Some(true);

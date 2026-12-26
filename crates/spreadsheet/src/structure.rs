@@ -1287,7 +1287,7 @@ impl Editor {
             for p in dangling(q, &self.parts[i], "comments").into_iter().chain(dangling(q, &self.parts[i], "threadedComment")) {
                 let mut a = Tree::read(&q.part(&p).map_err(err)?).map_err(err)?;
                 fix_tree(&mut a.root, true, name, op)?;
-                q.set(&p, a.write());
+                crate::threads::put(q, &self.parts[i], &p, &a)?;
             }
             let rows = *axis == Axis2::Rows;
             let move_to = |x: u32| {

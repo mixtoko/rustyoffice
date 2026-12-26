@@ -100,7 +100,7 @@ impl Content for ShapeLink {
             v.push(row("Texto", TEXT));
         }
         v.extend([row("Dirección", ADDRESS), row("Ayuda al pasar el ratón", TIP)]);
-        v.push(vec![Control::Muted("Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).".into())]);
+        v.push(vec![Control::Muted("Una web (https://…), un correo (ana@…), un archivo o un sitio del libro (#Hoja2!A1).".into())]);
         v.push(vec![Control::Muted("En la hoja se abre con Ctrl+clic.".into())]);
         if self.there {
             v.push(vec![Control::Button { id: REMOVE, text: "Quitar el hipervínculo".into() }]);
@@ -117,7 +117,7 @@ impl Content for ShapeLink {
         // One to a file, that was already there, can stay.
         let to = d.text(ADDRESS).trim().to_string();
         let same = self.there && app.sheet_view().and_then(|v| v.writing.as_ref()?.link()).is_some_and(|l| *l.0 == *to);
-        let to = if same { to } else { ::spreadsheet::links::is_valid_target(&to)? };
+        let to = if same { to } else { app.link_target(&to)? };
         let tip: String = d.text(TIP).trim().chars().filter(|c| !c.is_control()).take(255).collect();
         let said: String = d.text(TEXT).chars().filter(|c| !c.is_control()).take(2000).collect();
         let (from, mut until) = (self.from, self.until);

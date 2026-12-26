@@ -53,6 +53,7 @@ mod habits;
 mod import;
 mod goal;
 mod filter;
+mod filter_tree;
 mod ring;
 mod link_dialog;
 mod writer;
@@ -68,6 +69,7 @@ mod rich_text;
 mod csv_band;
 mod object_clip;
 mod writer_clip;
+mod wheel;
 mod shape_clip;
 mod shape_letters;
 mod shape_links;
@@ -123,6 +125,7 @@ mod cameras;
 mod calc_audit;
 mod calc_changes;
 pub(crate) use calc_changes::change_said;
+pub(crate) use shared::threads::told;
 mod calc_tables;
 mod my_bars;
 mod ribbon;
@@ -558,6 +561,7 @@ enum Action {
     Filter,
     FilterMenu(u32),
     FilterMark(Option<usize>),
+    FilterDates(filter_tree::DateOp),
     FilterSort(bool),
     FilterAccept,
     /// Header, or footer, of the pages.
@@ -818,7 +822,10 @@ pub struct App {
     /// A PDF being written that counts as saving its tab (`pdf_save`).
     pdf_saves: Option<pdf_save::Saving>,
     first_sheet_tab: usize,
+    wheel: wheel::Wheel,
     summary: Option<((u64, usize, (::spreadsheet::Range, u64)), Option<String>)>,
+    /// How many rows the filter of a sheet shows, while nothing changes in it.
+    rows_shown: Option<((u64, usize), Option<String>)>,
     /// Scale the interface is prepared for.
     e: f32,
     writer: writer::Writer,
@@ -1095,7 +1102,9 @@ impl App {
             wants_pdf: false,
             pdf_saves: None,
             first_sheet_tab: 0,
+            wheel: Default::default(),
             summary: None,
+            rows_shown: None,
             e: 1.,
             writer: writer::Writer::default(),
             suite: Default::default(),
@@ -1964,10 +1973,18 @@ impl App {
             let k = (self.tabs[self.current].id, v.idx, v.selection_key());
             if self.summary.as_ref().is_none_or(|x| x.0 != k) {
                 let s = v.summary(sums);
+                // Moving around does not change it, but from one table to another.
+                let same = self.summary.is_some() && self.rows_shown.as_ref().is_some_and(|x| x.0 == (k.0, k.1));
+                let shown = if same && v.workbook.sheets.get(v.idx).is_some_and(|h| h.tables.len() < 2) { None } else { Some(((k.0, k.1), v.rows_shown())) };
                 self.summary = Some((k, s));
+                if shown.is_some() {
+                    self.rows_shown = shown;
+                }
             }
         }
-        if let Some(s) = self.summary.as_ref().and_then(|r| r.1.clone()) {
+        let rows = self.rows_shown.as_ref().filter(|x| self.summary.as_ref().is_some_and(|y| x.0 == (y.0.0, y.0.1))).and_then(|x| x.1.clone());
+        let both = [rows, self.summary.as_ref().and_then(|r| r.1.clone())].into_iter().flatten().collect::<Vec<_>>().join("    ");
+        if let Some(s) = Some(both).filter(|s| !s.is_empty()) {
             let w = self.width(&s, SIZE, false);
             if w < right * 0.7 {
                 right -= w + 10.;
@@ -1998,7 +2015,13 @@ impl App {
             for (s, d) in [("‹", -1), ("›", 1)] {
                 x += self.button(o, s, x, y + 1., FOOTER_HEIGHT - 2., Action::ScrollSheetTabs(d), t);
             }
-            self.first_sheet_tab = self.first_sheet_tab.min(sheets.len().saturating_sub(1));
+            // No further than the last ones, in sight.
+            let mut room = right - x;
+            let last = widths.iter().rev().take_while(|w| {
+                room -= **w;
+                room >= 0.
+            }).count().max(1);
+            self.first_sheet_tab = self.first_sheet_tab.min(sheets.len().saturating_sub(last));
         }
         for (k, (i, n, c)) in sheets.iter().enumerate().skip(self.first_sheet_tab) {
             let w = widths[k];
@@ -2342,6 +2365,12 @@ impl App {
             d if d > 0 => ZOOM_STEPS.iter().copied().find(|p| *p > z + 0.01).unwrap_or(4.),
             _ => ZOOM_STEPS.iter().rev().copied().find(|p| *p < z - 0.01).unwrap_or(0.25),
         };
+        if self.sorter_zoom(d) {
+            return;
+        }
+        self.zoom_with(new);
+    }
+    fn zoom_with(&mut self, new: impl Fn(f32) -> f32) {
         let mouse = self.mouse;
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Sheet(v)) => v.set_zoom_at(new(v.zoom()), mouse),
@@ -2398,7 +2427,7 @@ impl App {
             self.menu = None;
             return r;
         }
-        if !matches!(a, Action::FilterMark(_) | Action::FilterSort(_) | Action::FilterAccept) {
+        if !matches!(a, Action::FilterMark(_) | Action::FilterDates(_) | Action::FilterSort(_) | Action::FilterAccept) {
             self.filter = None;
         }
         match a {
@@ -2427,6 +2456,7 @@ impl App {
                 }
             }
             Action::FilterMark(i) => self.mark_filter(i),
+            Action::FilterDates(o) => self.filter_date_op(o),
             Action::FilterSort(d) => self.sort_filter(d),
             Action::FilterAccept => self.accept_filter(),
             Action::FilterClose => {}
@@ -2756,7 +2786,7 @@ impl App {
                         c
                     } else if v.on_handle(x, y) {
                         Cursor::Crosshair
-                    } else if v.link_at(x, y).is_some() || v.on_edge(x, y) {
+                    } else if v.link_at(x, y).is_some() || v.on_edge(x, y) || v.checkbox_at(x, y).is_some() {
                         Cursor::Hand
                     } else {
                         Cursor::Cell
@@ -3008,6 +3038,9 @@ impl App {
                 }
                 if let Some(a) = self.grab(x, y, times) {
                     self.dnd = a;
+                    return None;
+                }
+                if m == Mods::default() && self.press_checkbox(x, y) {
                     return None;
                 }
                 if let Some(a) = self.grab_cells(x, y, m, times) {
@@ -3265,7 +3298,7 @@ impl App {
             return;
         }
         if let Some(p) = &mut self.filter {
-            p.scroll(dy);
+            p.scroll(self.wheel.rows(("filter", 0), dy, 3));
             return;
         }
         if self.dialog.is_some() {
@@ -3280,16 +3313,14 @@ impl App {
     }
     fn wheel_in_pane(&mut self, dx: f64, dy: f64, m: Mods) {
         if m.ctrl {
-            if dy != 0. {
-                self.zoom(if dy < 0. { 1 } else { -1 });
-            }
-            return;
+            return self.wheel_zooms(dy);
         }
         if self.slicer_wheel(dy) || self.reading_wheel(dy) {
             return;
         }
         let (dx, dy) = if m.shift && dx == 0. { (dy, 0.) } else { (if self.sheet_rtl() { -dx } else { dx }, dy) };
-        if self.tabs_wheel(if dy == 0. { dx } else { dy }) {
+        let along = if dy.abs() < dx.abs() { dx } else { dy };
+        if self.tabs_wheel(along) || self.sheet_tabs_wheel(along) {
             return;
         }
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
@@ -3758,6 +3789,10 @@ mod draw_over_tests;
 mod calc_tests;
 #[cfg(test)]
 mod cells_tests;
+#[cfg(test)]
+mod in_cell_tests;
+#[cfg(test)]
+mod links_and_ranges_tests;
 #[cfg(test)]
 mod calc_more_tests;
 #[cfg(test)]

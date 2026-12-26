@@ -90,15 +90,9 @@ impl App {
         if !v.is_reading() || v.reads_wide() || v.fitted().is_none() || dy == 0. {
             return false;
         }
-        // Those of a touchpad come in many small steps.
-        let sum = &mut self.shared.read_wheel;
-        if sum.signum() != dy.signum() {
-            *sum = 0.;
-        }
-        *sum += dy;
-        if sum.abs() >= 40. {
-            *sum = 0.;
-            v.turn_over(dy < 0.);
+        let n = self.wheel.turn(("reading", 0), dy);
+        if n != 0 {
+            v.turn_over(n < 0);
         }
         true
     }

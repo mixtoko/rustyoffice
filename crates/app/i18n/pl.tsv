@@ -205,14 +205,15 @@ Editar comentario…	Edytuj komentarz…
 En la hoja se abre con Ctrl+clic.	W arkuszu otwiera się przez Ctrl+kliknięcie.
 Hipervínculo de {}	Hiperłącze w {}
 Insertar comentario…	Wstaw komentarz…
+Insertar nota…	Wstaw notatkę…
 Insertar hipervínculo…	Wstaw hiperłącze…
 La hoja está protegida	Arkusz jest chroniony
 Mostrar comentario	Pokaż komentarz
 Ocultar comentario	Ukryj komentarz
 Quitar el hipervínculo	Usuń hiperłącze
 Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Enter zaczyna nowy wiersz, a Ctrl+Enter zatwierdza. Bez tekstu zostanie usunięty.
+Intro empieza otra línea y Ctrl+Intro acepta.	Enter zaczyna nowy wiersz, a Ctrl+Enter zatwierdza.
 Texto       	Tekst      
-Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Strona internetowa (https://…), e-mail (ana@…) lub miejsce w arkuszu kalkulacyjnym (#Arkusz2!A1).
 2 colores	2 kolory
 3 banderas	3 flagi
 3 colores	3 kolory
@@ -2418,7 +2419,6 @@ Comentario nuevo	Nowy komentarz
 Comentario nuevo…	Nowy komentarz…
 Comentarios…	Komentarze…
 Ir al comentario	Przejdź do komentarza
-Los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	Komentarze tego slajdu to wątki programu PowerPoint: tutaj można je tylko czytać
 No hay comentarios	Brak komentarzy
 ese comentario ya no está	tego komentarza już nie ma
 Elige antes una imagen para recortarla	Najpierw zaznacz obraz, aby go przyciąć
@@ -5771,6 +5771,85 @@ PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en Li
 Raya (veces el grosor)	Kreska (razy grubość)
 Hueco	Przerwa
 Propio	Własna
+{} de {} filas	{} z {} wierszy
+Volver a aplicar el filtro	Zastosuj filtr ponownie
+Filtros de fecha	Filtry dat
+Filtros de número	Filtry liczb
+Ordenar de más antiguo a más reciente	Sortuj od najstarszych do najnowszych
+Ordenar de más reciente a más antiguo	Sortuj od najnowszych do najstarszych
+Volver a los valores	Wróć do wartości
+Ayer	Wczoraj
+Mañana	Jutro
+Desde principio de año	Od początku roku
+El año pasado	Zeszły rok
+El año que viene	Przyszły rok
+El mes pasado	Zeszły miesiąc
+El mes que viene	Przyszły miesiąc
+El trimestre pasado	Zeszły kwartał
+El trimestre que viene	Przyszły kwartał
+Esta semana	Ten tydzień
+Este año	Ten rok
+Este mes	Ten miesiąc
+Este trimestre	Ten kwartał
+La semana pasada	Zeszły tydzień
+La semana que viene	Przyszły tydzień
+Por debajo de la media	Poniżej średniej
+Por encima de la media	Powyżej średniej
+Trimestre {} de cualquier año	Kwartał {} dowolnego roku
+{} de cualquier año	{} dowolnego roku
+Color de la trama	Kolor deseniu
+Cruces finas	Cienka krata ukośna
+Cruces gruesas	Gruba krata ukośna
+Cuadros	Kratka
+De abajo arriba	Z dołu do góry
+De arriba abajo	Z góry na dół
+Desde el centro	Od środka
+Desde la esquina inferior derecha	Od prawego dolnego rogu
+Desde la esquina superior derecha	Od prawego górnego rogu
+Desde la esquina superior izquierda	Od lewego górnego rogu
+Diagonal hacia abajo	Po skosie w dół
+Diagonal hacia arriba	Po skosie w górę
+El que tiene	Bez zmian
+Franjas hacia abajo	Pasy w dół
+Franjas hacia arriba	Pasy w górę
+Franjas horizontales	Pasy poziome
+Franjas verticales	Pasy pionowe
+Gris al 12,5 %	Szary 12,5%
+Gris al 25 %	Szary 25%
+Gris al 50 %	Szary 50%
+Gris al 6,25 %	Szary 6,25%
+Gris al 75 %	Szary 75%
+Líneas hacia abajo	Linie w dół
+Líneas hacia arriba	Linie w górę
+Sentido	Kierunek
+Un solo color	Jeden kolor
+Último color	Ostatni kolor
+Casillas en las celdas	Pola wyboru w komórkach
+Quitar las casillas	Usuń pola wyboru
+Casillas	Pola wyboru
+Este enlace no se abre por seguridad: la ruta es demasiado larga para enseñarla entera	Ten link nie jest otwierany ze względów bezpieczeństwa: ścieżka jest zbyt długa, aby pokazać ją w całości
+Archivo…	Plik…
+Una web (https://…), un correo (ana@…), un archivo o un sitio del libro (#Hoja2!A1).	Strona (https://…), e-mail (ana@…), plik lub miejsce w skoroszycie (#Arkusz2!A1).
+Escribe la celda donde empieza el resultado, como C1	Wpisz komórkę, od której zaczyna się wynik, np. C1
+Fecha (año, mes, día)	Data (rok, miesiąc, dzień)
+Fecha (día, mes, año)	Data (dzień, miesiąc, rok)
+Fecha (mes, día, año)	Data (miesiąc, dzień, rok)
+No importar	Nie importuj
+Poner el resultado en	Umieść wynik w
+¿Sobrescribir lo que hay ahí?	Zastąpić to, co tam jest?
+Cambiar rango	Zmień zakres
+Con la hoja protegida, aquí se podrá seguir escribiendo.	Gdy arkusz jest chroniony, tutaj nadal można pisać.
+Contraseña (opcional)	Hasło (opcjonalne)
+Desprotege antes la hoja: sus rangos editables no se cambian mientras está protegida	Najpierw wyłącz ochronę arkusza: zakresów do edycji nie można zmieniać, gdy jest chroniony
+Escribe un rango, como A1:C10	Wpisz zakres, np. A1:C10
+Este rango pide una contraseña	Ten zakres wymaga hasła
+Rangos editables de la hoja	Zakresy arkusza do edycji
+Rango{}	Zakres{}
+Ya hay un rango con ese nombre	Zakres o tej nazwie już istnieje
+Ya se puede escribir en este rango	W tym zakresie można już pisać
+con contraseña	z hasłem
+solo para algunos usuarios	tylko dla niektórych użytkowników
+Rangos editables…	Zakresy do edycji…
 Dura {}	Trwa {}
 Quitar del final	Usuń z końca
 Aparece en	Pojawianie
@@ -5778,6 +5857,8 @@ Desaparece en	Zanikanie
 En segundos, o en minutos y segundos: 1:30	W sekundach albo w minutach i sekundach: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice nie odczytuje przycięcia ani zanikania: tam odtwarzana jest całość.
 Se ha insertado «{}» en la diapositiva {}	Wstawiono „{}” na slajdzie {}
+Desde la esquina inferior izquierda	Od lewego dolnego rogu
+Las imágenes que son el contenido de una celda no pasan a otro libro	Obrazy będące zawartością komórki nie przechodzą do innego skoroszytu
 Aún no se ha cambiado nada en este documento	W tym dokumencie nic jeszcze nie zmieniono
 Escribir encima de lo que hay	Pisanie w miejscu istniejącego tekstu
 Ir al último cambio	Przejdź do ostatniej zmiany

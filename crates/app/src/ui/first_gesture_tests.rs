@@ -162,7 +162,7 @@ fn in_other_texts() {
                 b.open(&format!("o.{ext}"), &file);
                 b.app.move_to(450., 400.);
                 for _ in 0..(zoom as i32).abs() {
-                    b.app.wheel(0., if zoom > 0 { -90. } else { 90. }, Mods { ctrl: true, ..Default::default() });
+                    b.app.wheel(0., if zoom > 0 { -60. } else { 60. }, Mods { ctrl: true, ..Default::default() });
                     b.paint();
                 }
                 for _ in 0..4 {
@@ -261,7 +261,7 @@ fn in_sheets(ext: &str, zoom: i32) {
                 b.paint();
                 b.app.move_to(300., 450.);
                 for _ in 0..zoom.abs() {
-                    b.app.wheel(0., if zoom > 0 { -90. } else { 90. }, Mods { ctrl: true, ..Default::default() });
+                    b.app.wheel(0., if zoom > 0 { -60. } else { 60. }, Mods { ctrl: true, ..Default::default() });
                     b.paint();
                 }
                 b.app.wheel(0., 1200., Mods::default());

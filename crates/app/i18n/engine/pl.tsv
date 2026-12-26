@@ -245,7 +245,7 @@ Una contraseña de protección de Excel no se puede guardar en ODS: la estructur
 Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Hasła ochrony programu Excel nie można zapisać w ODS: arkusz pozostaje chroniony bez hasła.
 Algún nombre definido no se pudo traducir.	Nie udało się przekształcić jednej ze zdefiniowanych nazw.
 Las hojas de gráfico y de macros no se guardan en ODS.	Arkusze wykresów i makr nie są zapisywane w ODS.
-Los hilos de comentarios se guardan como notas simples.	Wątki komentarzy są zapisywane jako zwykłe notatki.
+Los comentarios con respuestas se guardan como una nota con todo lo que se dijo.	Komentarze z odpowiedziami są zapisywane jako jedna notatka ze wszystkim, co powiedziano.
 Las tablas de Excel se guardan como rangos normales.	Tabele programu Excel są zapisywane jako zwykłe zakresy.
 Las tablas de datos de Excel se guardan como valores.	Tabele danych programu Excel są zapisywane jako wartości.
 Algún formato condicional no se pudo guardar en ODS.	Nie udało się zapisać w ODS części formatowania warunkowego.
@@ -488,7 +488,6 @@ No se ha llegado a una solución tras muchos intentos	Mimo wielu prób nie osią
 No se ha encontrado ningún valor que dé ese resultado	Nie znaleziono wartości dającej ten wynik
 Escribe a dónde lleva el enlace	Podaj, dokąd prowadzi łącze
 Escribe la celda o el nombre al que lleva	Podaj docelową komórkę lub nazwę
-Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Dozwolone są tylko łącza internetowe (http, https), e-mail (mailto) lub do miejsca w skoroszycie (#Arkusz!A1)
 Un CSV no guarda enlaces: guárdalo como Excel	Plik CSV nie przechowuje łączy: zapisz go jako Excel
 Escribe un nombre	Wpisz nazwę
 Un nombre admite como mucho 255 caracteres	Nazwa może mieć najwyżej 255 znaków
@@ -625,7 +624,6 @@ esta tabla no tiene celdas	ta tabela nie ma komórek
 la tabla sería demasiado grande	tabela byłaby za duża
 no existe esa celda	taka komórka nie istnieje
 la diapositiva ya tiene demasiados comentarios	slajd ma już za dużo komentarzy
-los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	komentarze tego slajdu to wątki programu PowerPoint: tutaj można je tylko czytać
 ese recorte no vale	to przycięcie jest nieprawidłowe
 esto no se puede cambiar en lo elegido	nie można tego zmienić w zaznaczeniu
 elige antes una forma con texto	najpierw zaznacz kształt z tekstem
@@ -764,7 +762,6 @@ Las fórmulas tienen que estar en la primera columna	Formuły muszą znajdować 
 Las fórmulas tienen que estar en la primera fila	Formuły muszą znajdować się w pierwszym wierszu
 No hay operaciones múltiples en esas celdas	W tych komórkach nie ma operacji wielokrotnych
 Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	Plik CSV nie przechowuje operacji wielokrotnych: zapisz go jako Excel lub ODS
-Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Inna kolumna ma specjalny filtr (według daty, powyżej średniej…), którego nie można tutaj zastosować
 Debajo de los títulos de los criterios tiene que haber condiciones	Pod nagłówkami kryteriów muszą znajdować się warunki
 La copia no puede caer encima de los datos	Kopia nie może zakrywać danych
 Los títulos de los criterios tienen que ser los de los datos	Nagłówki kryteriów muszą być takie same jak nagłówki danych
@@ -1333,3 +1330,25 @@ quien no conozca las imágenes vinculadas a celdas verá algunas como estaban an
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	brakuje danych z pliku CSV, które nie mieszczą się w arkuszu: plik pozostaje bez zmian
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Są dane pobrane z innych plików w sposób, którego nie da się tu zaktualizować: pozostają ich wartości.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	Skoroszyt ma już tysiąc źródeł danych: przestań aktualizować niektóre lub pobierz dane bez zapisywania ich pochodzenia
+Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Inna kolumna ma specjalny filtr (według ikony…), którego nie można tu zastosować
+Esa hoja ya no existe	Ten arkusz już nie istnieje
+Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Filtry takie jak „ten miesiąc” lub „powyżej średniej” są zapisywane w ODS z obecnymi datami lub średnią.
+Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	Filtry według miesiąca lub kwartału dowolnego roku nie są zapisywane w ODS: wiersze pozostają ukryte.
+Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO.	Pola wyboru w komórkach są zapisywane w ODS jako PRAWDA lub FAŁSZ.
+Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.	Obrazy będące zawartością komórki są zapisywane w ODS na niej.
+No hay casillas	Nie ma pól wyboru
+Un CSV no guarda casillas: guárdalo como Excel	Plik CSV nie przechowuje pól wyboru: zapisz go jako Excel
+casillas no válidas	nieprawidłowe pola wyboru
+Escribe un rango, como A1:C10	Wpisz zakres, np. A1:C10
+Ese nombre no vale	Ta nazwa jest nieprawidłowa
+Son demasiados rangos	Za dużo zakresów
+Ya hay un rango con ese nombre	Zakres o tej nazwie już istnieje
+Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Dozwolone są tylko linki do stron (http, https), e-mail (mailto), pliku lub miejsca w skoroszycie (#Arkusz!A1)
+Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Zbyt wiele zakresów tej komórki ma hasło: nie wypróbowano wszystkich
+Esa celda ya tiene un comentario	Ta komórka ma już komentarz
+Escribe algo en el comentario	Napisz coś w komentarzu
+Ese comentario ya tiene demasiadas respuestas	Ten komentarz ma już za dużo odpowiedzi
+las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	odpowiedzi na komentarze są zapisywane jako osobne komentarze, jeden po drugim
+los comentarios de esta diapositiva no admiten respuestas	komentarze tego slajdu nie przyjmują odpowiedzi
+ese comentario no se puede resolver	tego komentarza nie można rozwiązać
+ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	ten komentarz należy do obiektu lub tekstu slajdu: nie można go przenieść

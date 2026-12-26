@@ -86,12 +86,17 @@ fn odf_file(file: &str) -> String {
     }
 }
 
-/// The address that a link of a text has in an ODF, and the one it has here from that.
-pub(crate) fn text_href(to: &str) -> String {
-    if !ooxml::is_safe_link(to) && ooxml::is_file_link(to) { odf_file(to) } else { to.to_string() }
+/// A link of a cell to a file, as ODF says it, if it is one.
+pub fn file_to_odf(link: &str) -> Option<String> {
+    (!ooxml::is_safe_link(link) && ooxml::is_file_link(link)).then(|| odf_file(link))
 }
-pub(crate) fn from_text_href(h: &str) -> &str {
-    h.strip_prefix("../").filter(|f| ooxml::is_file_link(f)).unwrap_or(h)
+/// And back. What has no step up is something inside the document: it stays as it is.
+pub fn file_from_odf(href: &str) -> &str {
+    href.strip_prefix("../").filter(|f| ooxml::is_file_link(f)).unwrap_or(href)
+}
+/// The address that a link of a text has in an ODF.
+pub(crate) fn text_href(to: &str) -> String {
+    file_to_odf(to).unwrap_or_else(|| to.to_string())
 }
 
 /// Name of a page in the file.

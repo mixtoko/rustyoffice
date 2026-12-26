@@ -97,6 +97,9 @@ impl SlidesView {
 }
 
 impl Content for Blend {
+    fn limits(&self, _: u8) -> Option<(f64, f64)> {
+        Some((1., presentation::blend::MAX_STEPS as f64))
+    }
     fn title(&self) -> String {
         "Disolvencia".into()
     }

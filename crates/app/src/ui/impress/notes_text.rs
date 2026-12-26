@@ -14,6 +14,17 @@ fn word(s: &str, i: usize) -> (usize, usize) {
     (a, b)
 }
 
+/// What is seen of notes that do not fit.
+#[derive(Default)]
+pub(in crate::ui) struct NotesSight {
+    slide: usize,
+    /// Pixels above what is seen, and the most there can be.
+    pub down: f32,
+    most: f32,
+    /// Where the cursor was, and how long the text.
+    caret: Option<(usize, usize)>,
+}
+
 impl SlidesView {
     /// Notes of a slide, including whatever is being typed.
     pub fn notes_of(&mut self, i: usize) -> String {
@@ -129,6 +140,32 @@ impl SlidesView {
     pub(super) fn notes_laid_out(&mut self, w: f32, font: &str, size: f32, f: &mut Fonts) -> Arc<Rich> {
         let n = self.rich_notes_of(self.current);
         self.extra.notes_rows.of(f, &n, font, w, size)
+    }
+    /// How far down the notes are, with `rows` of that height in a box that high. While they are
+    /// typed the row of the cursor is brought into sight, but only when it moves: the wheel can take it out.
+    pub(super) fn notes_down(&mut self, rows: usize, step: f32, height: f32, caret: Option<(&TextField, usize)>) -> f32 {
+        let s = &mut self.extra.notes_sight;
+        if s.slide != self.current {
+            *s = NotesSight { slide: self.current, ..Default::default() };
+        }
+        let now = caret.map(|(c, _)| (c.cur, c.text.len()));
+        if let Some((_, row)) = caret.filter(|_| s.caret != now) {
+            s.down = s.down.min(row as f32 * step).max((row + 1) as f32 * step - height + 2.);
+        }
+        s.caret = now;
+        s.most = (rows as f32 * step - height + 2.).max(0.);
+        s.down = s.down.clamp(0., s.most);
+        s.down
+    }
+    /// The wheel over the notes. Whether it was, and there are more than what is seen.
+    pub(super) fn notes_wheel(&mut self, x: f32, y: f32, dy: f32) -> bool {
+        let s = &mut self.extra.notes_sight;
+        if s.slide != self.current || s.most <= 0. || self.in_master() || !inside(self.position.notes, x, y) {
+            return false;
+        }
+        let s = &mut self.extra.notes_sight;
+        s.down = (s.down + dy).clamp(0., s.most);
+        true
     }
     /// What the format bar shows while the notes are typed.
     pub(super) fn notes_appearance(&self, c: &TextField, mut a: bar::Appearance) -> bar::Appearance {

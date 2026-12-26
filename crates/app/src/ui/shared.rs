@@ -5,7 +5,7 @@ use super::*;
 
 pub(super) mod aloud;
 mod file_links;
-pub(super) use file_links::lines as file_link_lines;
+pub(super) use file_links::{brief as file_link_brief, lines as file_link_lines, to_ask as file_to_ask};
 mod diagram;
 mod fontwork;
 mod find_format;
@@ -22,6 +22,7 @@ mod filter;
 mod points;
 mod recolor;
 mod signature_line;
+pub(super) mod threads;
 mod versions;
 pub(super) mod files;
 pub(super) mod forms;
@@ -104,9 +105,8 @@ pub(super) struct State {
     pub full: bool,
     pub(super) panes: panes::State,
     pub(super) buttons: buttons::State,
-    /// How the last document that was read was seen, and what the wheel has gone since the last page.
+    /// How the last document that was read was seen.
     reads_wide: bool,
-    read_wheel: f64,
     pub(super) aloud: aloud::State,
     pub files: files::State,
     recent: Option<recents::Panel>,

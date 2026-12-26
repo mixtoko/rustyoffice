@@ -30,9 +30,9 @@ const REMOVE: u8 = 2;
 const BREAKS: u8 = 3;
 
 impl SubtotalsPanel {
-    pub fn scroll(&mut self, d: f64) {
+    pub fn scroll(&mut self, w: &mut wheel::Wheel, d: f64) {
         let max = self.names.len().saturating_sub(LIST) as i64;
-        self.from = (self.from as i64 + d.signum() as i64).clamp(0, max) as usize;
+        self.from = (self.from as i64 + w.rows(("subtotals", 0), d, 1)).clamp(0, max) as usize;
     }
     fn show(&mut self) {
         self.selected = self.selected.min(self.names.len().saturating_sub(1));
