@@ -107,6 +107,9 @@ impl Sound {
 impl App {
     /// The sound chooser a dialog asked for, once.
     pub(in crate::ui) fn ask_sound(&mut self) -> Option<WindowCommand> {
+        if let Some(c) = self.area_picture_asked() {
+            return Some(c);
+        }
         let p = self.tabs.get_mut(self.current)?;
         let View::Slides(v) = &mut p.view else { return None };
         if std::mem::take(&mut v.extra.link_file) {

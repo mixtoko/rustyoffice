@@ -24,7 +24,7 @@ mod guides;
 mod hatch;
 mod native;
 pub(crate) mod language;
-mod links;
+pub(crate) mod links;
 mod curved;
 mod frame;
 mod letters;
@@ -264,6 +264,10 @@ pub(crate) struct Stand {
 /// Most patterns drawn as pictures.
 const MAX_MADE: usize = 200;
 
+/// How the picture of a pattern is called (`Medium::pattern` reads it): no entry of a file can be called so.
+pub fn pattern_name(prst: &str, front: render::Color, behind: Option<render::Color>) -> String {
+    format!("\0{prst} {front:06x} {behind:06x?}.png")
+}
 impl<'b> Zip<'b> {
     pub(crate) fn from_bytes(b: &'b [u8]) -> Result<Zip<'b>, String> {
         let z = ooxml::archive(b).map_err(|_| "El archivo está dañado o no es una presentación.".to_string())?;
@@ -277,8 +281,7 @@ impl<'b> Zip<'b> {
     }
     /// The pattern as a picture to repeat, and the name it goes by from here on.
     pub fn pattern(&mut self, prst: &str, front: render::Color, behind: Option<render::Color>) -> Option<String> {
-        // No entry of a file can be called so.
-        let name = format!("\0{prst} {front:06x} {behind:06x?}.png");
+        let name = pattern_name(prst, front, behind);
         if !self.made.contains_key(&name) {
             let b = render::pattern::picture(prst, front, behind).filter(|_| self.patterns < MAX_MADE)?;
             self.patterns += 1;

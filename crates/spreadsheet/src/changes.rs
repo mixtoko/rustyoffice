@@ -144,7 +144,7 @@ impl Was {
         }
         // Without a result, what the cell has is the text of the formula.
         let value = if x.formula && h.no_value.contains(&(f, c)) { Value::Empty } else { crate::eval::cell_value(l, h, f, c) };
-        Some(Was { value, shared: (x.kind == crate::Kind::SharedStr && !x.formula).then_some(x.datum), formula: if x.formula { h.formula(f, c).map(Into::into) } else { None }, array, style: x.style })
+        Some(Was { value, shared: x.kept(), formula: if x.formula { h.formula(f, c).map(Into::into) } else { None }, array, style: x.style })
     }
     /// The same for what a deletion or a move takes: of a result of an array, only its format.
     pub(crate) fn taken(l: &Workbook, h: &Sheet, f: u32, c: u32) -> Was {
@@ -327,7 +327,7 @@ pub fn in_file(b: &[u8]) -> bool {
 /// The texts with letters of several formats that the changes keep, among those of the workbook read again.
 pub(crate) fn rebind(l: &mut Workbook, from: &Arc<crate::SharedStrings>) {
     let Some(t) = &mut l.changes else { return };
-    let rich = |w: &Was| w.shared.is_some();
+    let rich = |w: &Was| w.shared.is_some() && matches!(w.value, Value::Txt(_));
     let some = t.ghosts.iter().any(|g| rich(&g.was)) || t.list.iter().any(|c| matches!(&c.what, What::Cell { was, .. } if rich(was)));
     if !some || from.is_plain() || Arc::ptr_eq(from, &l.texts) {
         return;

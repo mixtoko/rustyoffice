@@ -488,7 +488,6 @@ No se ha llegado a una solución tras muchos intentos	Ez da soluziorik lortu sai
 No se ha encontrado ningún valor que dé ese resultado	Ez da emaitza hori ematen duen baliorik aurkitu
 Escribe a dónde lleva el enlace	Idatzi nora daraman estekak
 Escribe la celda o el nombre al que lleva	Idatzi zein gelaxka edo izenetara daraman
-Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Web-estekak (http, https), posta-estekak (mailto) edo lan-liburuko leku baterakoak (#Orria!A1) soilik onartzen dira
 Un CSV no guarda enlaces: guárdalo como Excel	CSV batek ez du estekarik gordetzen: gorde Excel gisa
 Escribe un nombre	Idatzi izen bat
 Un nombre admite como mucho 255 caracteres	Izen batek 255 karaktere onartzen ditu gehienez
@@ -763,7 +762,6 @@ Las fórmulas tienen que estar en la primera columna	Formulek lehen zutabean ego
 Las fórmulas tienen que estar en la primera fila	Formulek lehen errenkadan egon behar dute
 No hay operaciones múltiples en esas celdas	Ez dago eragiketa anizkoitzik gelaxka horietan
 Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	CSV batek ez du eragiketa anizkoitzik gordetzen: gorde Excel edo ODS gisa
-Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Badago hemen aplikatzen ez dakigun iragazki berezi bat (dataren arabera, batez bestekoaren gainetik…) duen beste zutabe bat
 Debajo de los títulos de los criterios tiene que haber condiciones	Irizpideen izenburuen azpian baldintzak egon behar dira
 La copia no puede caer encima de los datos	Kopia ezin da datuen gainean jarri
 Los títulos de los criterios tienen que ser los de los datos	Irizpideen izenburuek datuenak izan behar dute
@@ -1332,6 +1330,21 @@ quien no conozca las imágenes vinculadas a celdas verá algunas como estaban an
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	orri batean sartzen ez diren CSVko datuak falta dira: fitxategia zegoen bezala dago
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Beste fitxategi batzuetatik hemen eguneratzen ez dakigun modu batean ekarritako datuak daude: balioak geratzen dira.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	Liburuak mila datu-jatorri ditu jada: utzi baten bat eguneratzeari, edo ekarri datuak nondik datozen gorde gabe
+Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Beste zutabe batek iragazki berezi bat du (ikonoaren arabera…), eta hemen ezin da aplikatu
+Esa hoja ya no existe	Orri hori ez da jada existitzen
+Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	«Hilabete hau» edo «batezbestekoaren gainetik» bezalako iragazkiak ODSn gordetzen dira oraingo datekin edo batezbestekoarekin.
+Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	Edozein urtetako hilabete edo hiruhileko baten araberako iragazkiak ez dira ODSn gordetzen: errenkadak ezkutuan geratzen dira.
+Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO.	Gelaxketako kontrol-laukiak EGIA edo FALTSUA gisa gordetzen dira ODSn.
+Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.	Gelaxka baten edukia diren irudiak haren gainean gordetzen dira ODSn.
+No hay casillas	Ez dago kontrol-laukirik
+Un CSV no guarda casillas: guárdalo como Excel	CSV batek ez du kontrol-laukirik gordetzen: gorde Excel gisa
+casillas no válidas	kontrol-lauki baliogabeak
+Escribe un rango, como A1:C10	Idatzi barruti bat, adibidez A1:C10
+Ese nombre no vale	Izen horrek ez du balio
+Son demasiados rangos	Barruti gehiegi dira
+Ya hay un rango con ese nombre	Badago izen hori duen barruti bat
+Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Web (http, https), posta (mailto), fitxategi edo liburuko toki baterako (#Orria!A1) estekak soilik onartzen dira
+Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Gelaxka honen barruti gehiegik dute pasahitza: ez dira denak probatu
 Esa celda ya tiene un comentario	Gelaxka horrek badu iruzkin bat
 Escribe algo en el comentario	Idatzi zerbait iruzkinean
 Ese comentario ya tiene demasiadas respuestas	Iruzkin horrek erantzun gehiegi ditu dagoeneko

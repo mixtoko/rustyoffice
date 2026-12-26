@@ -499,7 +499,6 @@ No se ha llegado a una solución tras muchos intentos	No s'ha arribat a una solu
 No se ha encontrado ningún valor que dé ese resultado	No s'ha trobat cap valor que done aquest resultat
 Escribe a dónde lleva el enlace	Escriviu a on porta l'enllaç
 Escribe la celda o el nombre al que lleva	Escriviu la cel·la o el nom a què porta
-Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Només s'admeten enllaços web (http, https), de correu (mailto) o a un lloc del llibre (#Full!A1)
 Un CSV no guarda enlaces: guárdalo como Excel	Un CSV no guarda enllaços: deseu-lo com a Excel
 Escribe un nombre	Escriviu un nom
 Un nombre admite como mucho 255 caracteres	Un nom admet com a màxim 255 caràcters
@@ -780,7 +779,6 @@ Las fórmulas tienen que estar en la primera columna	Les fórmules han de ser a 
 Las fórmulas tienen que estar en la primera fila	Les fórmules han de ser a la primera fila
 No hay operaciones múltiples en esas celdas	No hi ha operacions múltiples en aquestes cel·les
 Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	Un CSV no desa operacions múltiples: desa’l com a Excel o ODS
-Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Hi ha una altra columna amb un filtre especial (per data, per sobre de la mitjana…) que aquí no se sap aplicar
 Debajo de los títulos de los criterios tiene que haber condiciones	A sota dels títols dels criteris hi ha d’haver condicions
 La copia no puede caer encima de los datos	La còpia no pot caure a sobre de les dades
 Los títulos de los criterios tienen que ser los de los datos	Els títols dels criteris han de ser els de les dades
@@ -1352,6 +1350,21 @@ quien no conozca las imágenes vinculadas a celdas verá algunas como estaban an
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	falten dades del CSV que no caben en un full: el fitxer continua com estava
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Hi ha dades portades d'altres fitxers d'una manera que aquí no se sap actualitzar: es queden els seus valors.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	El llibre ja té mil orígens de dades: deixeu d'actualitzar-ne algun, o porteu les dades sense desar d'on vénen
+Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Hi ha una altra columna amb un filtre especial (per icona…) que aquí no es pot aplicar
+Esa hoja ya no existe	Aquest full ja no existeix
+Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Els filtres com «aquest mes» o «per sobre de la mitjana» es desen en ODS amb les dates o la mitjana d’ara.
+Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	Els filtres per un mes o un trimestre de qualsevol any no es desen en ODS: les files continuen amagades.
+Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO.	Les caselles de les cel·les es desen en ODS com a CERT o FALS.
+Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.	Les imatges que són el contingut d'una cel·la es desen en ODS a sobre d'ella.
+No hay casillas	No hi ha caselles
+Un CSV no guarda casillas: guárdalo como Excel	Un CSV no desa caselles: desa'l com a Excel
+casillas no válidas	caselles no vàlides
+Escribe un rango, como A1:C10	Escriu un interval, com A1:C10
+Ese nombre no vale	Aquest nom no és vàlid
+Son demasiados rangos	Són massa intervals
+Ya hay un rango con ese nombre	Ja hi ha un interval amb aquest nom
+Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Només s'admeten enllaços web (http, https), de correu (mailto), a un fitxer o a un lloc del llibre (#Full!A1)
+Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Massa intervals d'aquesta cel·la tenen contrasenya: no s'han provat tots
 Esa celda ya tiene un comentario	Aquesta cel·la ja té un comentari
 Escribe algo en el comentario	Escriviu alguna cosa al comentari
 Ese comentario ya tiene demasiadas respuestas	Aquest comentari ja té massa respostes

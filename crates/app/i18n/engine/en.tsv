@@ -500,7 +500,6 @@ No se ha llegado a una solución tras muchos intentos	No solution was reached af
 No se ha encontrado ningún valor que dé ese resultado	No value was found that gives that result
 Escribe a dónde lleva el enlace	Type where the link goes
 Escribe la celda o el nombre al que lleva	Type the cell or name it goes to
-Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Only web (http, https), email (mailto) or workbook (#Sheet!A1) links are allowed
 Un CSV no guarda enlaces: guárdalo como Excel	A CSV does not keep links: save it as Excel
 Escribe un nombre	Type a name
 Un nombre admite como mucho 255 caracteres	A name holds at most 255 characters
@@ -781,7 +780,6 @@ Las fórmulas tienen que estar en la primera columna	The formulas must be in the
 Las fórmulas tienen que estar en la primera fila	The formulas must be in the first row
 No hay operaciones múltiples en esas celdas	There are no multiple operations in those cells
 Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	A CSV does not keep multiple operations: save it as Excel or ODS
-Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Another column has a special filter (by date, above average…) that cannot be applied here
 Debajo de los títulos de los criterios tiene que haber condiciones	There must be conditions below the criteria titles
 La copia no puede caer encima de los datos	The copy cannot fall on the data
 Los títulos de los criterios tienen que ser los de los datos	The criteria titles must be those of the data
@@ -1353,6 +1351,21 @@ quien no conozca las imágenes vinculadas a celdas verá algunas como estaban an
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	some data of the CSV that does not fit in a sheet is missing: the file is as it was
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	There is data brought from other files in a way that cannot be updated here: its values stay.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	The workbook already has a thousand data sources: stop updating some, or bring the data without keeping where it comes from
+Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Another column has a special filter (by icon…) that cannot be applied here
+Esa hoja ya no existe	That sheet no longer exists
+Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Filters such as “this month” or “above average” are saved in ODS with the dates or the average of now.
+Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	Filters by a month or quarter of any year are not saved in ODS: the rows stay hidden.
+Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO.	The checkboxes in cells are saved in ODS as TRUE or FALSE.
+Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.	Pictures that are the content of a cell are saved in ODS on top of it.
+No hay casillas	There are no checkboxes
+Un CSV no guarda casillas: guárdalo como Excel	A CSV does not keep checkboxes: save it as Excel
+casillas no válidas	invalid checkboxes
+Escribe un rango, como A1:C10	Type a range, such as A1:C10
+Ese nombre no vale	That name is not valid
+Son demasiados rangos	There are too many ranges
+Ya hay un rango con ese nombre	There is already a range with that name
+Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Only web (http, https), email (mailto), file or workbook (#Sheet!A1) links are allowed
+Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Too many ranges of this cell have a password: not all of them have been tried
 Esa celda ya tiene un comentario	That cell already has a comment
 Escribe algo en el comentario	Write something in the comment
 Ese comentario ya tiene demasiadas respuestas	That comment already has too many replies

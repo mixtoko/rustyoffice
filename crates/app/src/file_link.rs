@@ -28,6 +28,8 @@ pub enum Refusal {
     Missing,
     /// What it has inside is a program, whatever it is called.
     Program,
+    /// Its path does not fit in the question.
+    Long,
 }
 impl Refusal {
     pub fn message(&self) -> &'static str {
@@ -39,6 +41,7 @@ impl Refusal {
             Refusal::NoFolder => "Guarda antes el documento: el enlace depende de su carpeta",
             Refusal::Missing => "El archivo del enlace no existe",
             Refusal::Program => "Este enlace no se abre por seguridad: el archivo es un programa",
+            Refusal::Long => "Este enlace no se abre por seguridad: la ruta es demasiado larga para enseñarla entera",
         }
     }
 }

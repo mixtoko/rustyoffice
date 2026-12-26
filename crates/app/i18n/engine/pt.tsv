@@ -499,7 +499,6 @@ No se ha llegado a una solución tras muchos intentos	Não se chegou a uma solu�
 No se ha encontrado ningún valor que dé ese resultado	Não se encontrou nenhum valor que dê esse resultado
 Escribe a dónde lleva el enlace	Escreva para onde leva a ligação
 Escribe la celda o el nombre al que lleva	Escreva a célula ou o nome para onde leva
-Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Só são admitidas ligações web (http, https), de e-mail (mailto) ou a um sítio do livro (#Folha!A1)
 Un CSV no guarda enlaces: guárdalo como Excel	Um CSV não guarda ligações: guarde-o como Excel
 Escribe un nombre	Escreva um nome
 Un nombre admite como mucho 255 caracteres	Um nome admite no máximo 255 carateres
@@ -780,7 +779,6 @@ Las fórmulas tienen que estar en la primera columna	As fórmulas têm de estar 
 Las fórmulas tienen que estar en la primera fila	As fórmulas têm de estar na primeira linha
 No hay operaciones múltiples en esas celdas	Não há operações múltiplas nessas células
 Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	Um CSV não guarda operações múltiplas: guarde-o como Excel ou ODS
-Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Há outra coluna com um filtro especial (por data, acima da média…) que aqui não se sabe aplicar
 Debajo de los títulos de los criterios tiene que haber condiciones	Por baixo dos títulos dos critérios tem de haver condições
 La copia no puede caer encima de los datos	A cópia não pode cair em cima dos dados
 Los títulos de los criterios tienen que ser los de los datos	Os títulos dos critérios têm de ser os dos dados
@@ -1352,6 +1350,21 @@ quien no conozca las imágenes vinculadas a celdas verá algunas como estaban an
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	faltam dados do CSV que não cabem numa folha: o ficheiro continua como estava
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Há dados trazidos de outros ficheiros de um modo que aqui não se sabe atualizar: ficam os seus valores.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	O livro já tem mil origens de dados: deixe de atualizar alguma, ou traga os dados sem guardar de onde vêm
+Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Outra coluna tem um filtro especial (por ícone…) que aqui não se pode aplicar
+Esa hoja ya no existe	Essa folha já não existe
+Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Os filtros como «este mês» ou «acima da média» são guardados em ODS com as datas ou a média de agora.
+Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	Os filtros por um mês ou um trimestre de qualquer ano não são guardados em ODS: as linhas continuam ocultas.
+Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO.	As caixas de verificação das células são guardadas em ODS como VERDADEIRO ou FALSO.
+Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.	As imagens que são o conteúdo de uma célula são guardadas em ODS por cima dela.
+No hay casillas	Não há caixas de verificação
+Un CSV no guarda casillas: guárdalo como Excel	Um CSV não guarda caixas de verificação: guarde-o como Excel
+casillas no válidas	caixas de verificação inválidas
+Escribe un rango, como A1:C10	Escreva um intervalo, como A1:C10
+Ese nombre no vale	Esse nome não é válido
+Son demasiados rangos	São demasiados intervalos
+Ya hay un rango con ese nombre	Já existe um intervalo com esse nome
+Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Só são admitidas ligações web (http, https), de e-mail (mailto), para um ficheiro ou para um local do livro (#Folha!A1)
+Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Demasiados intervalos desta célula têm palavra-passe: não foram todos experimentados
 Esa celda ya tiene un comentario	Essa célula já tem um comentário
 Escribe algo en el comentario	Escreva algo no comentário
 Ese comentario ya tiene demasiadas respuestas	Esse comentário já tem demasiadas respostas

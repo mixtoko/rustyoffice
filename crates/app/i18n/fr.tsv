@@ -221,7 +221,6 @@ Quitar el hipervínculo	Supprimer l'hyperlien
 Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Entrée commence une autre ligne et Ctrl+Entrée valide. Sans texte, il est supprimé.
 Intro empieza otra línea y Ctrl+Intro acepta.	Entrée commence une autre ligne et Ctrl+Entrée valide.
 Texto       	Texte        
-Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Un site web (https://…), un e-mail (ana@…) ou un emplacement du classeur (#Feuille2!A1).
 # Conditional formatting
 2 colores	2 couleurs
 3 banderas	3 drapeaux
@@ -5836,6 +5835,85 @@ PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en Li
 Raya (veces el grosor)	Tiret (fois l'épaisseur)
 Hueco	Espace
 Propio	Personnalisé
+{} de {} filas	{} lignes sur {}
+Volver a aplicar el filtro	Réappliquer le filtre
+Filtros de fecha	Filtres chronologiques
+Filtros de número	Filtres numériques
+Ordenar de más antiguo a más reciente	Trier du plus ancien au plus récent
+Ordenar de más reciente a más antiguo	Trier du plus récent au plus ancien
+Volver a los valores	Revenir aux valeurs
+Ayer	Hier
+Mañana	Demain
+Desde principio de año	Depuis le début de l’année
+El año pasado	L’année dernière
+El año que viene	L’année prochaine
+El mes pasado	Le mois dernier
+El mes que viene	Le mois prochain
+El trimestre pasado	Le trimestre dernier
+El trimestre que viene	Le trimestre prochain
+Esta semana	Cette semaine
+Este año	Cette année
+Este mes	Ce mois-ci
+Este trimestre	Ce trimestre
+La semana pasada	La semaine dernière
+La semana que viene	La semaine prochaine
+Por debajo de la media	En dessous de la moyenne
+Por encima de la media	Au-dessus de la moyenne
+Trimestre {} de cualquier año	Trimestre {} de n’importe quelle année
+{} de cualquier año	{} de n’importe quelle année
+Color de la trama	Couleur du motif
+Cruces finas	Hachures croisées fines
+Cruces gruesas	Hachures croisées épaisses
+Cuadros	Carreaux
+De abajo arriba	De bas en haut
+De arriba abajo	De haut en bas
+Desde el centro	Depuis le centre
+Desde la esquina inferior derecha	Depuis l'angle inférieur droit
+Desde la esquina superior derecha	Depuis l'angle supérieur droit
+Desde la esquina superior izquierda	Depuis l'angle supérieur gauche
+Diagonal hacia abajo	Diagonale vers le bas
+Diagonal hacia arriba	Diagonale vers le haut
+El que tiene	Tel quel
+Franjas hacia abajo	Bandes vers le bas
+Franjas hacia arriba	Bandes vers le haut
+Franjas horizontales	Bandes horizontales
+Franjas verticales	Bandes verticales
+Gris al 12,5 %	Gris 12,5 %
+Gris al 25 %	Gris 25 %
+Gris al 50 %	Gris 50 %
+Gris al 6,25 %	Gris 6,25 %
+Gris al 75 %	Gris 75 %
+Líneas hacia abajo	Lignes vers le bas
+Líneas hacia arriba	Lignes vers le haut
+Sentido	Sens
+Un solo color	Une seule couleur
+Último color	Dernière couleur
+Casillas en las celdas	Cases à cocher dans les cellules
+Quitar las casillas	Supprimer les cases à cocher
+Casillas	Cases à cocher
+Este enlace no se abre por seguridad: la ruta es demasiado larga para enseñarla entera	Ce lien n’est pas ouvert par sécurité : le chemin est trop long pour être affiché en entier
+Archivo…	Fichier…
+Una web (https://…), un correo (ana@…), un archivo o un sitio del libro (#Hoja2!A1).	Un site web (https://…), un e-mail (ana@…), un fichier ou un emplacement du classeur (#Feuille2!A1).
+Escribe la celda donde empieza el resultado, como C1	Saisissez la cellule où commence le résultat, comme C1
+Fecha (año, mes, día)	Date (année, mois, jour)
+Fecha (día, mes, año)	Date (jour, mois, année)
+Fecha (mes, día, año)	Date (mois, jour, année)
+No importar	Ne pas importer
+Poner el resultado en	Placer le résultat en
+¿Sobrescribir lo que hay ahí?	Remplacer ce qui s'y trouve ?
+Cambiar rango	Modifier la plage
+Con la hoja protegida, aquí se podrá seguir escribiendo.	Une fois la feuille protégée, il sera toujours possible d'écrire ici.
+Contraseña (opcional)	Mot de passe (facultatif)
+Desprotege antes la hoja: sus rangos editables no se cambian mientras está protegida	Ôtez d'abord la protection de la feuille : ses plages modifiables ne changent pas tant qu'elle est protégée
+Escribe un rango, como A1:C10	Saisissez une plage, comme A1:C10
+Este rango pide una contraseña	Cette plage demande un mot de passe
+Rangos editables de la hoja	Plages modifiables de la feuille
+Rango{}	Plage{}
+Ya hay un rango con ese nombre	Il existe déjà une plage de ce nom
+Ya se puede escribir en este rango	Vous pouvez maintenant écrire dans cette plage
+con contraseña	avec mot de passe
+solo para algunos usuarios	réservé à certains utilisateurs
+Rangos editables…	Plages modifiables…
 Dura {}	Durée : {}
 Quitar del final	Retirer de la fin
 Aparece en	Apparition en
@@ -5858,3 +5936,27 @@ Usar como forma predeterminada	Définir comme forme par défaut
 Las próximas formas de este documento serán como esta	Les prochaines formes de ce document seront comme celle-ci
 Las próximas líneas de este documento serán como esta	Les prochaines lignes de ce document seront comme celle-ci
 Los próximos cuadros de texto de este documento serán como este	Les prochaines zones de texte de ce document seront comme celle-ci
+Efectos…	Effets…
+Esta forma no admite efectos	Cette forme ne peut pas avoir d’effets
+Esa parte del gráfico no se puede quitar	Cette partie du graphique ne peut pas être supprimée
+Las series de un gráfico dinámico se quitan en su tabla	Les séries d’un graphique croisé dynamique se retirent dans son tableau
+Este tipo de gráfico necesita todas sus series	Ce type de graphique a besoin de toutes ses séries
+Desde la esquina inferior izquierda	Depuis l'angle inférieur gauche
+Las imágenes que son el contenido de una celda no pasan a otro libro	Les images qui sont le contenu d'une cellule ne passent pas dans un autre classeur
+Aún no se ha cambiado nada en este documento	Rien n'a encore été modifié dans ce document
+Escribir encima de lo que hay	Écrire par-dessus le texte existant
+Ir al último cambio	Aller à la dernière modification
+Un título del documento	Un titre du document
+Un marcador	Un signet
+El documento no tiene títulos	Le document n'a pas de titres
+El documento no tiene marcadores	Le document n'a pas de signets
+ese no es el nombre de un archivo	ce n'est pas le nom d'un fichier
+Quitar la repetida	Supprimer la répétition
+Corregir siempre ▸	Toujours corriger en ▸
+Cambiar todo	Tout remplacer
+{} palabras cambiadas	Mots modifiés : {}
+Palabra repetida:	Mot répété :
+Guardado, pero ahora no se corrige al escribir: está desactivado en las opciones de autocorrección	Enregistré, mais rien n'est corrigé pendant la frappe pour l'instant : c'est désactivé dans les options d'autocorrection
+Desde ahora, «{}» se corrige a «{}» al escribir	Désormais, « {} » est corrigé en « {} » pendant la frappe
+Revisar también las palabras en MAYÚSCULAS	Vérifier aussi les mots en MAJUSCULES
+Revisar también las palabras con números	Vérifier aussi les mots contenant des chiffres

@@ -655,7 +655,7 @@ const PICTURE_WRITER: &[Set] = &[
 ];
 const SHAPE_WRITER: &[Set] = &[
     set("Insertar formas", ic::SHAPES, 4, &[Big(ic::SHAPES, "Formas", wl(Am::ShapesMenu)), Big(ic::TEXT_BOX, "", wl(Am::Draw(0)))]),
-    set("Estilos de forma", ic::AREA, 6, &[Big(ic::AREA, "Relleno", wl(Am::Fill)), Big(ic::PENCIL, "Contorno", wl(Am::Border)), Big(ic::TEXT_IN, "Texto de la forma…", wl(Am::ShapeText)), Small(ic::AREA, "Forma predeterminada", usual::ORDER)]),
+    set("Estilos de forma", ic::AREA, 6, &[Big(ic::AREA, "Relleno", wl(Am::Fill)), Big(ic::PENCIL, "Contorno", wl(Am::Border)), Big(ic::EFFECTS, "Efectos…", wl(Am::Effects)), Big(ic::TEXT_IN, "Texto de la forma…", wl(Am::ShapeText)), Small(ic::AREA, "Forma predeterminada", usual::ORDER)]),
     SAID_WRITER,
     PLACED_WRITER,
     set("Tamaño", ic::SIZE, 3, &[Big(ic::SIZE, "Tamaño…", wl(Am::Size))]),
@@ -686,7 +686,10 @@ const INSERT_IN_CALC: &[Set] = &[
     set("Comentarios", ic::COMMENT, 4, &[BigList(ic::COMMENT, "Comentario", &[on(opens(Open::Thread)), on(opens(Open::Note)), Entry::Rest("Insertar")])]),
     set("Texto", ic::HEADER, 3, &[Small(ic::HEADER, "", Action::OpenHeaderFooter(false)), Small(ic::FOOTER, "Pie y número", Action::OpenHeaderFooter(true)), ART, SIGNATURE_LINE]),
     set("Símbolos", ic::OMEGA, 3, &[Big(ic::EQUATION, "", Action::Equation), FIELD_SIGNS]),
-    set("Controles", ic::CONTROLS, 1, &[Big(ic::CONTROLS, "Controles", dt(Dt::Menu(Group::Controls)))]),
+    set("Controles", ic::CONTROLS, 1, &[
+        Big(ic::CONTROLS, "Controles", dt(Dt::Menu(Group::Controls))),
+        Both(ic::CHECK, "Casillas", more(More::Checkboxes(true)), &[on(more(More::Checkboxes(true))), on(more(More::Checkboxes(false)))]),
+    ]),
 ];
 const LAYOUT_CALC: &[Set] = &[
     cornered(
@@ -782,7 +785,7 @@ const REVIEW_CALC: &[Set] = &[
         ic::LOCK,
         6,
         &[
-            BigList(ic::LOCK, "Proteger hoja", &[on(opens(Open::Protect(Some(0)))), on(opens(Open::Unprotect(Some(0))))]),
+            BigList(ic::LOCK, "Proteger hoja", &[on(opens(Open::Protect(Some(0)))), on(opens(Open::Unprotect(Some(0)))), Bar, on(opens(Open::AllowedRanges))]),
             BigList(ic::BOOKS, "Proteger libro", &[on(opens(Open::Protect(None))), on(opens(Open::Unprotect(None))), Bar, on(Action::Password(password::Op::SaveAs)), Entry::Rest("Herramientas")]),
         ],
     ),

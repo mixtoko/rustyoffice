@@ -1,7 +1,9 @@
 use ooxml::format::Format;
 use ooxml::theme::{hex, mix, tint, Color, Theme};
+use ooxml::light_sort::LightSort as _;
 use ooxml::xml::Node;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub enum HAlign {
@@ -103,7 +105,26 @@ pub struct Style {
     pub hidden: bool,
     /// Its named style (`xfId`, position in `cellStyleXfs`).
     pub named: u16,
+    /// TRUE and FALSE are seen as a box, ticked or not.
+    pub checkbox: bool,
+    /// The background when it is not of one colour; `fill` is then about how it looks.
+    pub fancy: Option<Arc<Fancy>>,
 }
+/// Backgrounds of cells that are not of one colour.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Fancy {
+    /// One of `PATTERNS`, with the colour of its points and the one behind.
+    Pattern { kind: &'static str, front: Color, back: Color },
+    /// Straight, at those degrees clockwise, or from a rectangle inside the cell (left, top, right and bottom,
+    /// as parts of it) out to its sides. Of each colour, where it is.
+    Gradient { degrees: f32, from: Option<[f32; 4]>, stops: Vec<(f32, Color)> },
+}
+/// The patterns of Excel, and how much of the colour in front each one has.
+pub const PATTERNS: [(&str, f64); 17] = [
+    ("darkGray", 0.75), ("mediumGray", 0.5), ("lightGray", 0.25), ("gray125", 0.125), ("gray0625", 0.0625),
+    ("darkHorizontal", 0.5), ("darkVertical", 0.5), ("darkDown", 0.5), ("darkUp", 0.5), ("darkGrid", 0.5), ("darkTrellis", 0.75),
+    ("lightHorizontal", 0.25), ("lightVertical", 0.25), ("lightDown", 0.25), ("lightUp", 0.25), ("lightGrid", 0.4375), ("lightTrellis", 0.375),
+];
 #[derive(Clone, Debug, Default)]
 pub struct Dxf {
     /// The colour of a filter by colour, of cells or of letters: the front one of a solid fill.
@@ -129,6 +150,8 @@ pub struct Styles {
     pub own_styles: Vec<crate::own_styles::OwnStyle>,
     pub indexed: Vec<Color>,
     pub unknown: usize,
+    /// Of the items a format can have (`featurePropertyBag`), those that are checkboxes.
+    pub(crate) checks: Arc<[bool]>,
     /// Named cell styles.
     pub cell_styles: Vec<crate::cell_styles::NamedStyle>,
     empty: Style,
@@ -282,8 +305,41 @@ impl Styles {
             diag_up: on("diagonalUp"),
         }
     }
+    /// Whether the book may have checkboxes in its cells.
+    pub fn any_checkbox(&self) -> bool {
+        self.checks.contains(&true)
+    }
+    /// Those of the same book, that have changed.
+    pub(crate) fn again(&self, n: &Node) -> Styles {
+        Styles::read_with(n, self.theme.clone(), self.checks.clone())
+    }
+    /// The background, if it is not of one colour.
+    fn fancy(&self, n: &Node) -> Option<Fancy> {
+        const MOST: usize = 32;
+        if let Some(g) = n.child("gradientFill") {
+            let part = |v: Option<f32>| v.filter(|v| v.is_finite()).unwrap_or(0.).clamp(0., 1.);
+            let mut stops: Vec<(f32, Color)> = g.all_items("stop").filter_map(|s| Some((part(s.num("position")), self.color(s.child("color")?)?))).take(MOST).collect();
+            stops.light_sort_by(|a, b| a.0.total_cmp(&b.0));
+            if stops.len() < 2 {
+                return None;
+            }
+            let from = (g.attr("type") == Some("path")).then(|| {
+                let [l, t, r, b] = ["left", "top", "right", "bottom"].map(|k| part(g.num(k)));
+                [l.min(r), t.min(b), l.max(r), t.max(b)]
+            });
+            return Some(Fancy::Gradient { degrees: g.num::<f32>("degree").filter(|d| d.is_finite()).unwrap_or(0.).rem_euclid(360.), from, stops });
+        }
+        let p = n.child("patternFill")?;
+        let kind = PATTERNS.iter().find(|k| Some(k.0) == p.attr("patternType"))?.0;
+        let color = |k: &str| p.child(k).and_then(|c| self.color(c));
+        Some(Fancy::Pattern { kind, front: color("fgColor").unwrap_or(0), back: color("bgColor").unwrap_or(0xFFFFFF) })
+    }
     pub fn read(n: &Node, theme: Theme) -> Styles {
+        Styles::read_with(n, theme, Default::default())
+    }
+    pub(crate) fn read_with(n: &Node, theme: Theme, checks: Arc<[bool]>) -> Styles {
         let mut e = Styles::basic(theme);
+        e.checks = checks;
         if let Some(c) = n.path(&["colors", "indexedColors"]) {
             for (i, x) in c.all_items("rgbColor").enumerate().take(64) {
                 if let Some(h) = x.attr("rgb").and_then(hex) {
@@ -294,7 +350,7 @@ impl Styles {
         let list = |k: &str| n.child(k).map(|x| x.children.as_slice()).unwrap_or(&[]);
         e.fonts = list("fonts").iter().map(|f| e.read_font(f)).collect();
         e.borders = list("borders").iter().map(|b| e.read_border(b)).collect();
-        let fills: Vec<_> = list("fills").iter().map(|f| e.fill(f, false)).collect();
+        let fills: Vec<_> = list("fills").iter().map(|f| (e.fill(f, false), e.fancy(f).map(Arc::new))).collect();
         let own_items: HashMap<u32, &str> = list("numFmts")
             .iter()
             .filter_map(|f| Some((f.num("numFmtId")?, f.attr("formatCode")?)))
@@ -315,9 +371,12 @@ impl Styles {
             let at = |k: &str| a.and_then(|a| a.attr(k));
             let is_set = |k: &str| matches!(at(k), Some("1" | "true"));
             let rotation = a.and_then(|a| a.num::<i16>("textRotation")).unwrap_or(0);
+            let fill = x.num::<usize>("fillId").and_then(|i| fills.get(i));
             e.styles.push(Style {
                 font: x.num("fontId").unwrap_or(0),
-                fill: x.num::<usize>("fillId").and_then(|i| fills.get(i).copied().flatten()),
+                fill: fill.and_then(|f| f.0),
+                fancy: fill.and_then(|f| f.1.clone()),
+                checkbox: !e.checks.is_empty() && x.child("extLst").and_then(|x| x.find("xfComplement")).and_then(|x| x.num::<usize>("i")).is_some_and(|i| e.checks.get(i) == Some(&true)),
                 border: x.num("borderId").unwrap_or(0),
                 format,
                 h: match at("horizontal") {

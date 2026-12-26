@@ -138,6 +138,7 @@ mod locale_more_tests;
 mod stylize;
 mod structure;
 pub mod filter;
+pub mod filter_dates;
 pub mod filter_more;
 pub mod standard_filter;
 pub mod shape_text;
@@ -176,6 +177,9 @@ pub mod areas;
 pub mod blank;
 pub mod cameras;
 pub mod cells;
+pub mod allowed_ranges;
+pub mod cell_pictures;
+mod checkboxes;
 pub mod chunks;
 pub use stylize::{Restyle, BorderSide};
 pub use stylize::cell_styles;
@@ -645,6 +649,8 @@ pub struct Sheet {
     pub keys: key::Keys,
     /// Where the protection lets anyone write, without a password (`protectedRanges`).
     pub(crate) open_ranges: Vec<Range>,
+    /// All of those ranges, also the ones that ask for a password.
+    pub allowed_ranges: Arc<[allowed_ranges::Allowed]>,
     /// Those the file keeps in the list of watched ones, as it was read.
     pub(crate) watches: Vec<(u32, u32)>,
     pub print: Print,
@@ -720,6 +726,7 @@ impl Default for Sheet {
             protected: false,
             permissions: Default::default(),
             open_ranges: vec![],
+            allowed_ranges: Default::default(),
             watches: vec![],
             keys: Default::default(),
             print: Print::default(),
@@ -1005,6 +1012,8 @@ pub struct Workbook {
     pub measured: bool,
     /// Changes that are waiting for somebody to accept them, if any.
     pub changes: Option<Arc<changes::Track>>,
+    /// The pictures that are the content of cells.
+    pub pictures: Arc<cell_pictures::Pictures>,
 }
 
 /// The warning of a workbook that an earlier version left with something that others do not read.
@@ -1271,7 +1280,7 @@ impl Workbook {
                 let (a, n) = ((c.datum >> 24) as usize, (c.datum & 0xFF_FFFF) as usize);
                 h.texts.get(a..a + n).unwrap_or("")
             }
-            Kind::Error => functions::error_local(c.datum as usize),
+            Kind::Error => functions::error_local(c.fault()),
             _ => "",
         }
     }

@@ -34,6 +34,7 @@ mod protection;
 mod print_options;
 mod header_footer;
 mod color_filter;
+mod date_filter;
 mod shape_letters;
 mod connectors;
 mod notes;

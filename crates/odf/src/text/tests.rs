@@ -60,7 +60,7 @@ fn doc_texts(d: &Document) -> Vec<String> {
     }
     v
 }
-fn open_docx(b: &[u8]) -> Document {
+pub(super) fn open_docx(b: &[u8]) -> Document {
     let mut q = ooxml::Package::from_bytes(b.to_vec()).unwrap();
     let part = q.primary().unwrap();
     let n = q.xml(&part).unwrap();

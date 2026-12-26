@@ -288,7 +288,7 @@ fn inside(l: &Workbook, b: &Book, pre: &str) -> (String, String) {
             let (kind, v) = match c.kind {
                 Kind::Num => ("", f64::from_bits(c.datum).to_string()),
                 Kind::Bool => (" t=\"b\"", c.datum.to_string()),
-                Kind::Error => (" t=\"e\"", crate::error_name(c.datum as usize).unwrap_or("#N/A").to_string()),
+                Kind::Error => (" t=\"e\"", crate::error_name(c.fault()).unwrap_or("#N/A").to_string()),
                 Kind::Blank => continue,
                 _ => (" t=\"str\"", l.raw(&h.cells, c).to_string()),
             };
