@@ -219,6 +219,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   dialogs follow the fingers. Each tiny movement counted as a whole notch of a wheel. The wheel of a mouse does what it did, and turning one that is also pushed sideways no longer scrolls down.
 - RustyImpress: the wheel moves speaker notes that are longer than their box, and in the slide sorter Ctrl and the wheel change the size of the slides in it. They changed the slide, and the zoom of the view behind.
 - RustyCalc: the wheel moves the tabs of the sheets when they do not fit.
+- **RustyWriter, with the changes tracked:** an index, a bibliography or a table of contents put in place of what is selected goes after what is struck out, and not before text
+  that is joined to it or inside a field, a comment or a bookmark that ended there; and typing over goes on to the next letter instead of stopping at those already struck out.
 - RustyWriter: the number of pages of the document, written in a table or a text box, was always 1.
 - RustyImpress: a sound that is cut, fades or is not at its loudest plays so in the show, as videos did; and the narration of an exported video is as loud as it says. It was played whole and loud.
 - RustyImpress: a video that is still being read when one goes on with something else is put in the slide it was asked for, and nobody is moved from their slide, their document or

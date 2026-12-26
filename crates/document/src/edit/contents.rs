@@ -355,11 +355,34 @@ impl Editor {
         let (a, b) = self.normalized(sel);
         self.index_place((a, a))?;
         self.index_place((b, b))?;
-        let mut s = if a == b { sel } else { self.delete((a, b))? };
-        if a != b && s.1.i > 0 {
-            s = self.split(s)?;
+        if a == b {
+            return Ok(sel);
         }
-        Ok(s)
+        let rest = self.len(b.p) - b.i;
+        let (from, to) = (self.order.get(&a.p).copied().unwrap_or(0), self.order.get(&b.p).copied().unwrap_or(0));
+        let chosen: Vec<u32> = self.ids.get(from..=to).unwrap_or_default().to_vec();
+        let s = self.delete((a, b))?;
+        if !self.doc.track_changes {
+            return if s.1.i > 0 { self.split(s) } else { Ok(s) };
+        }
+        if s.1.i == 0 && !self.goes_on_from_above(s.1)? {
+            return Ok(s);
+        }
+        // What is struck out stays above the index: the end of a field, of a comment or of a bookmark
+        // that is there goes on being where it was, and not after the index.
+        let p = chosen.into_iter().rev().find(|p| self.order.contains_key(p)).unwrap_or(s.1.p);
+        let at = TextPos { p, i: self.len(p).saturating_sub(rest) };
+        self.split_into((at, at), false)
+    }
+    /// A paragraph is seen as one with those before it, whose ends are struck out, and there is text in them.
+    fn goes_on_from_above(&self, s: TextPos) -> R<bool> {
+        let (body, i) = self.index_place((s, s))?;
+        let Some(all) = self.tree.root.find(body).map(|b| &b.children) else { return Ok(false) };
+        let joined = all[..i].iter().rev().map_while(|h| match h {
+            Child::E(x) if x.is("p") && resolve::mark_change(x).is_some_and(resolve::deletes) => Some(x.id),
+            _ => None,
+        });
+        Ok(joined.into_iter().any(|p| runs(&self.fonts(p)).any(|(_, x)| !x.deleted && x.len > 0)))
     }
     /// Puts a new index at its place. An empty paragraph at the cursor was there for it: the index
     /// takes its place, unless there is no other paragraph after it to go on writing.

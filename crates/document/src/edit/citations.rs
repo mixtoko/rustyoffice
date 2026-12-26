@@ -254,7 +254,16 @@ impl Editor {
         }
         let (body, i) = self.index_place(sel)?;
         // A heading right above it is its title.
-        let above = self.tree.root.find(body).and_then(|b| b.children[..i.min(b.children.len())].iter().rev().find_map(|h| if let Child::E(x) = h { Some(x.id) } else { None }));
+        let above = self.tree.root.find(body).and_then(|b| {
+            let mut v = b.children[..i.min(b.children.len())].iter().rev().filter_map(|h| if let Child::E(x) = h { Some(x) } else { None }).peekable();
+            let mut x = v.next()?;
+            // One with nothing to be seen goes on from that whose end is struck out.
+            while self.struck(x.id, 0) {
+                let Some(y) = v.next_if(|y| resolve::mark_change(y).is_some_and(resolve::deletes)) else { break };
+                x = y;
+            }
+            Some(x.id)
+        });
         let titled = above.and_then(|p| self.paragraph(p)).is_some_and(|p| !p.text().trim().is_empty() && (p.prop.outline.is_some_and(|n| n < 9) || p.text().trim().to_lowercase() == title.trim().to_lowercase()));
         let title = if titled { "" } else { title };
         let title: String = title.chars().filter(|c| !c.is_control()).take(200).collect();
