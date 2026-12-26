@@ -1,7 +1,7 @@
 //! One of the two versions: its trees and what identifies each piece of content.
 use ooxml::light_sort::LightSort as _;
 use super::resolve;
-use ooxml::tree::{Elem, Tree};
+use ooxml::tree::{Child, Elem, Tree};
 use ooxml::Package;
 use std::collections::HashMap;
 
@@ -151,8 +151,8 @@ impl Side {
             if !end && !p.root.is("footnotes") {
                 continue;
             }
-            for (i, x) in p.root.elems().enumerate() {
-                if let Some(id) = x.attr("id") {
+            for (i, x) in p.root.children.iter().enumerate() {
+                if let Some(id) = if let Child::E(x) = x { x.attr("id") } else { None } {
                     self.notes[end as usize].insert(id, (k, i));
                 }
             }
@@ -171,7 +171,7 @@ impl Side {
     /// Note a reference leads to, with the part it is in.
     pub fn note(&self, reference: &Elem) -> Option<(usize, &Elem)> {
         let (k, i) = *self.notes[reference.is("endnoteReference") as usize].get(&reference.attr("id")?)?;
-        Some((k, self.parts[k].root.elems().nth(i)?))
+        Some((k, super::child(&self.parts[k].root, i)?))
     }
     pub fn part_named(&self, n: &str) -> Option<usize> {
         self.parts.iter().position(|p| p.name == n)

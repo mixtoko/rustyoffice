@@ -684,6 +684,14 @@ impl SlidesView {
         }
     }
     /// After any change in the editor.
+    /// All the slides, though they are the same.
+    pub(super) fn drawn_again(&mut self) {
+        self.sheet = None;
+        self.read_cells.clear();
+        self.finished.clear();
+        self.thumbnails.clear();
+        self.touched();
+    }
     fn touched(&mut self) {
         self.shown_notes = None;
         if self.notes_field.is_some() {

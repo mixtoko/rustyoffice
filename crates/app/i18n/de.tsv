@@ -2539,6 +2539,7 @@ La altura va de -200 a 200 puntos	Die Höhe reicht von -200 bis 200 Punkt
 Mayúsculas	Großbuchstaben
 Oculto	Ausgeblendet
 Ondulado	Gewellt
+Solo las palabras	Nur Wörter
 Simple	Einfach
 Antes	Davor
 Capítulo	Kapitel
@@ -5811,6 +5812,18 @@ Los datos se quedan en la hoja y ya no se actualizan	Die Daten bleiben im Blatt 
 Está en otro equipo de la red: no se puede leer desde el libro	Sie liegt auf einem anderen Rechner im Netz: Die Mappe kann sie nicht lesen
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	die Pfade der verknüpften Dateien oder der Datenquellen bleiben: Sie können Ordnernamen dieses Rechners enthalten
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Es war nicht möglich: Das Blatt ist, wie es war, aber Früheres lässt sich nicht mehr rückgängig machen
+Convertir en texto lo incrustado de otros programas	Eingebettete Inhalte anderer Programme in Text umwandeln
+no hay contenido incrustado que se entienda	es gibt keinen eingebetteten Inhalt, der gelesen werden kann
+Cargar las imágenes enlazadas…	Verknüpfte Bilder laden …
+Cargar las imágenes enlazadas	Verknüpfte Bilder laden
+Este documento enseña imágenes que no lleva dentro, sino en estos archivos de tu equipo:	Dieses Dokument zeigt Bilder, die nicht in ihm, sondern in diesen Dateien auf deinem Computer liegen:
+Cárgalas solo si te fías de quien te ha dado el documento.	Lade sie nur, wenn du der Person vertraust, von der das Dokument stammt.
+Se ven hasta que lo cierres: no se guardan en él, y la próxima vez se vuelve a preguntar.	Sie sind bis zum Schließen zu sehen: Sie werden nicht darin gespeichert, und beim nächsten Mal wird wieder gefragt.
+Este documento no tiene imágenes enlazadas	Dieses Dokument hat keine verknüpften Bilder
+Ninguno de esos archivos es una imagen que se pueda enseñar	Keine dieser Dateien ist ein Bild, das angezeigt werden kann
+1 imagen cargada	1 Bild geladen
+{} imágenes cargadas	{} Bilder geladen
+No se han podido cargar: {}	Nicht geladen werden konnten: {}
 Elementos del gráfico	Diagrammelemente
 Fondo del gráfico	Diagrammhintergrund
 Formato de «{}»…	„{}“ formatieren…
@@ -5922,6 +5935,9 @@ Desaparece en	Ausblenden
 En segundos, o en minutos y segundos: 1:30	In Sekunden oder in Minuten und Sekunden: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice liest weder den Zuschnitt noch die Blenden: Dort wird alles abgespielt.
 Se ha insertado «{}» en la diapositiva {}	„{}“ wurde auf Folie {} eingefügt
+No se cargan, por seguridad o porque no están: {}	Nicht geladen, aus Sicherheitsgründen oder weil sie fehlen: {}
+Desde la esquina inferior izquierda	Aus der linken unteren Ecke
+Las imágenes que son el contenido de una celda no pasan a otro libro	Bilder, die der Inhalt einer Zelle sind, gelangen nicht in eine andere Arbeitsmappe
 Efectos…	Effekte…
 Esta forma no admite efectos	Diese Form kann keine Effekte haben
 Esa parte del gráfico no se puede quitar	Dieser Teil des Diagramms kann nicht entfernt werden

@@ -584,6 +584,11 @@ fn defaults(font: &str, size: u32, paragraph: &str) -> String {
     format!("<w:rPrDefault><w:rPr><w:rFonts w:ascii=\"{font}\" w:hAnsi=\"{font}\" w:eastAsia=\"{font}\" w:cs=\"{font}\"/><w:sz w:val=\"{size}\"/><w:szCs w:val=\"{size}\"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr>{paragraph}</w:pPr></w:pPrDefault>")
 }
 
+/// The text of a web page.
+pub(crate) fn web_text(b: &[u8]) -> String {
+    web::decode(b)
+}
+
 /// The file as a DOCX, and what will be lost if it is saved in its own format.
 pub fn to_docx(b: &[u8], f: Format) -> Result<(Vec<u8>, Vec<String>), String> {
     if b.len() > MAX {

@@ -12,6 +12,8 @@ pub enum Underline {
     Dashed,
     Thick,
     Wave,
+    /// Under the words, and not under the spaces.
+    Words,
 }
 impl Underline {
     /// From the names DrawingML uses in slides; the ones without a match look like the closest.
@@ -19,6 +21,7 @@ impl Underline {
         Some(match s {
             "none" => return None,
             "dbl" | "wavyDbl" => Underline::Double,
+            "words" => Underline::Words,
             "heavy" => Underline::Thick,
             "dotted" | "dottedHeavy" => Underline::Points,
             s if s.starts_with("dash") || s.starts_with("dot") => Underline::Dashed,
@@ -34,6 +37,7 @@ impl Underline {
             Underline::Dashed => "dash",
             Underline::Thick => "heavy",
             Underline::Wave => "wavy",
+            Underline::Words => "words",
         }
     }
 }

@@ -265,3 +265,30 @@ fn multiple_lines_with_an_object_and_on_a_grid() {
         near(gap(20., plus, 1.5, 50.) - gap(20., plus, 1., 50.), if plus { letters / 2. } else { 10. });
     }
 }
+
+#[test]
+fn a_border_goes_around_all_its_letters_and_a_line_only_under_the_words() {
+    let lines = |v: Vec<Run>| {
+        let p = lay(&doc(v, Align::Left)).remove(0);
+        let v: Vec<[f32; 4]> = p.commands.iter().filter_map(|c| if let render::Command::Line { x0, y0, x1, y1, .. } = c { Some([*x0, *y0, *x1, *y1]) } else { None }).collect();
+        (v, p.texts.into_iter().filter(|t| !t.shape.text.trim().is_empty()).collect::<Vec<_>>())
+    };
+    let side = Side { thickness: 1., color: 0xFF0000, style: BorderStyle::Simple, space: 1. };
+    let boxed = |c: &mut PropC| c.fx.border = Some(side);
+    // One box, though the letters change in the middle.
+    let bold = with(|c| {
+        boxed(c);
+        c.bold = true;
+    });
+    let (v, t) = lines(vec![run("a ", prop()), run("one two", with(boxed)), run("three", bold), run(" b", prop())]);
+    assert_eq!(v.len(), 4, "{v:?}");
+    let (first, last) = (&t[1], t.iter().find(|x| &*x.shape.text == "three").unwrap());
+    assert!((v[0][0] - (first.x - 1.5)).abs() < 0.01 && (v[0][2] - (last.x + last.w + 1.5)).abs() < 0.01, "{v:?}");
+    assert!(v[0][1] < first.y + first.h * 0.3 && v[2][1] > first.y + first.h * 0.8);
+    // Another line around them, another box; and one in each line of the text.
+    let other = with(|c| c.fx.border = Some(Side { color: 0, ..side }));
+    assert_eq!(lines(vec![run("one", with(boxed)), run("two", other)]).0.len(), 8);
+    assert_eq!(lines(vec![run(&"word ".repeat(90), with(boxed))]).0.len() % 4, 0);
+    let (v, t) = lines(vec![run("one two", with(|c| c.underline = Some(Underline::Words)))]);
+    assert_eq!(v.iter().map(|l| (l[0], l[2])).collect::<Vec<_>>(), t.iter().map(|t| (t.x, t.x + t.w)).collect::<Vec<_>>());
+}

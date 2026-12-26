@@ -379,13 +379,19 @@ const SIGNATURE: Row = Always("Espacio de firma…", "", Action::Shared(Cmd::Sig
 const CHARACTERS: Row = Always("Caracteres especiales…", "", Action::Herr(Hr::SpecialChars));
 
 /// A document inside another.
-const OBJECT: Row = Sub("Objeto", &[
-    Always("Hoja de cálculo", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Sheet))), Always("Texto", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Text))), Always("objeto::Presentación", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Slides))), Always("Dibujo", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Drawing))), Line,
-    Always("Desde un archivo…", "", object(crate::ui::embedded::Op::File)),
-], &[]);
+macro_rules! objects {
+    ($($more:expr),*) => {
+        &[
+        Always("Hoja de cálculo", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Sheet))), Always("Texto", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Text))), Always("objeto::Presentación", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Slides))), Always("Dibujo", "", object(crate::ui::embedded::Op::New(ooxml::embedded::Kind::Drawing))), Line,
+        Always("Desde un archivo…", "", object(crate::ui::embedded::Op::File)), Always("Cargar las imágenes enlazadas…", "", Action::Shared(Cmd::LinkedPictures)), $($more),*
+        ]
+    };
+}
+const OBJECT: Row = Sub("Objeto", objects!(), &[]);
+const OBJECT_WRITER: Row = Sub("Objeto", objects!(Always("Convertir en texto lo incrustado de otros programas", "", wl(Am::Dissolve))), &[]);
 const INSERT_WRITER: &[Row] = &[
     Do("Salto de página", Action::PageBreak), Do("Salto de columna", wr(Wr::ColumnBreak)), Do("Salto de sección", wr(Wr::SectionBreak)), Do("Página en blanco", wt(Wt::BlankPage)), Do("Portada…", wt(Wt::Cover)), Do("Quitar la portada", wt(Wt::RemoveCover)), Line,
-    Do("Imagen…", Action::Image), Do("Gráfico…", opens(Open::NewChart)), Do("Ecuación…", Action::Equation), Do("Forma…", wl(Am::ShapesMenu)), Do("Cuadro de texto", wl(Am::Draw(0))), DIAGRAM, FONTWORK, QR, Do("Línea horizontal", wt(Wt::Line)), Do("Documento…", wl(Am::InsertDocument)), OBJECT, SIGNATURE, Line,
+    Do("Imagen…", Action::Image), Do("Gráfico…", opens(Open::NewChart)), Do("Ecuación…", Action::Equation), Do("Forma…", wl(Am::ShapesMenu)), Do("Cuadro de texto", wl(Am::Draw(0))), DIAGRAM, FONTWORK, QR, Do("Línea horizontal", wt(Wt::Line)), Do("Documento…", wl(Am::InsertDocument)), OBJECT_WRITER, SIGNATURE, Line,
     Do("Hipervínculo…", wr(Wr::Link)), Do("Marcador y referencia…", wr(Wr::Bookmarks)), Do("Comentario…", wr(Wr::Comment)), Do("Nota al pie", wr(Wr::Note(false))), Do("Nota al final", wr(Wr::Note(true))), Do("Leyenda…", wl(Am::Legend)), Do("Índices, referencias y citas…", wl(Am::ReferencesMenu)), Line,
     Do("Caracteres especiales…", wr(Wr::SpecialChars)), Do("Campos y primera página…", wr(Wr::FieldsMenu)), Do("Campos de formulario…", Action::Shared(Cmd::Form(Fo::Menu))), Always("Encabezado…", "", Action::OpenHeaderFooter(false)), Always("Pie y número de página…", "", Action::OpenHeaderFooter(true)), Do("Secciones con nombre…", wl(Am::NamedSections)), Do("Sobre…", opens(Open::Envelope)), Rest,
 ];

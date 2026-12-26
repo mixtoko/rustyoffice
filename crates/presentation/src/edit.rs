@@ -672,6 +672,18 @@ impl Editor {
         let l = self.long(i, body);
         BodyPos { p: l.len().saturating_sub(1), i: l.last().copied().unwrap_or(0) }
     }
+    /// The pictures outside of the document that it names.
+    pub fn linked_names(&mut self) -> Vec<String> {
+        self.q.linked_names()
+    }
+    /// Shows those that have been read: everything is drawn again, and nothing has changed.
+    pub fn show_linked(&mut self, l: ooxml::outside::Linked) {
+        self.q.set_linked(l);
+        for d in self.state.slides.iter_mut().chain(&mut self.state.masters) {
+            Arc::make_mut(d).show = self.next_version;
+            self.next_version += 1;
+        }
+    }
     pub fn versions(&self) -> Vec<u64> {
         self.state.slides.iter().chain(&self.state.masters).map(|d| self.version_of(d)).collect()
     }

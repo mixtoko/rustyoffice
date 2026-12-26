@@ -51,7 +51,7 @@ pub(in crate::ui) fn for_slides(c: &Change, color: u32) -> Option<TextFormat> {
         Change::Overline(l) => TextFormat::Overline(l),
         Change::Opacity(v, c) => TextFormat::Opacity(v, c.unwrap_or(color)),
         // They do not exist here, and are not offered.
-        Change::Raise(_) | Change::Hidden(_) | Change::Language(_) | Change::Stretch(_) | Change::Relief(_) | Change::Emphasis(_) | Change::Features(..) | Change::Turn(..) => return None,
+        Change::Raise(_) | Change::Hidden(_) | Change::Language(_) | Change::Stretch(_) | Change::Relief(_) | Change::Emphasis(_) | Change::Border(_) | Change::Features(..) | Change::Turn(..) => return None,
     })
 }
 

@@ -366,6 +366,25 @@ fn a_rectangle_nobody_has_written_in_is_still_a_shape() {
     assert!(content(&back).contains("<draw:text-box"));
 }
 
+#[test]
+fn the_old_drawings_go_as_shapes() {
+    let content = |x: &str| {
+        let d = super::tests_roundtrip::body(&format!("<w:p><w:r><w:pict>{x}</w:pict></w:r></w:p>"));
+        d.0
+    };
+    let c = content("<v:shape style=\"width:80pt;height:40pt\" coordsize=\"100,100\" path=\"m0,0l100,50,0,100xe\" fillcolor=\"green\" strokecolor=\"#800000\"/>");
+    assert!(c.contains("<draw:custom-shape") && c.contains("draw:fill-color=\"#008000\"") && c.contains("svg:stroke-color=\"#800000\""), "{c}");
+    let c = content("<v:line style=\"position:absolute;margin-left:3pt\" from=\"10pt,5pt\" to=\"60pt,5pt\" strokecolor=\"blue\"/>");
+    assert!(c.contains("#0000ff") && (c.contains("<draw:line") || c.contains("<draw:custom-shape") || c.contains("<draw:path")), "{c}");
+    let c = content("<v:roundrect style=\"width:90pt;height:40pt\"><v:textbox><w:txbxContent><w:p><w:r><w:t>Within</w:t></w:r></w:p></w:txbxContent></v:textbox></v:roundrect>");
+    assert!(c.contains("preset-roundRect") && c.contains("Within"), "{c}");
+    let c = content("<v:group style=\"width:100pt;height:50pt\" coordsize=\"200,100\"><v:oval style=\"left:100;top:50;width:100;height:50\"/><v:rect style=\"left:0;top:0;width:50;height:50\" fillcolor=\"red\"/></v:group>");
+    assert!(c.contains("<draw:g") && c.contains("#ff0000") && c.contains("svg:x=\"1.7639cm\""), "{c}");
+    // Nothing breaks with what is damaged.
+    for x in ["<v:shape/>", "<v:line from=\"x\" to=\"1e99,2\"/>", "<v:group coordsize=\"0,-1\"><v:group><v:rect/></v:group></v:group>", "<v:polyline points=\"\"/>"] {
+        content(x);
+    }
+}
 /// A dash with lengths of its own goes to ODT and comes back the same.
 #[test]
 fn a_dash_of_its_own_goes_and_comes_back() {

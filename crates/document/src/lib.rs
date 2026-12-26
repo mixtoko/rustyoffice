@@ -1,5 +1,6 @@
 //! Model of a Word document with all properties already resolved. Measurements in points.
 pub mod accessibility;
+pub mod alt_chunk;
 pub mod aloud;
 pub mod redact;
 pub mod art;
@@ -27,6 +28,10 @@ pub mod watermark;
 pub mod ruby;
 pub mod typography;
 pub mod table_formula;
+#[cfg(test)]
+mod vml_tests;
+#[cfg(test)]
+mod alt_chunk_tests;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
@@ -113,10 +118,12 @@ pub struct LetterFx {
     /// Those turned are fitted to the height of the line, as other programs may do.
     pub fit: bool,
     pub emphasis: Emphasis,
+    /// Around the letters: next to others with the same one, it goes around them all.
+    pub border: Option<Side>,
 }
 impl Default for LetterFx {
     fn default() -> Self {
-        LetterFx { stretch: 100, outline: false, shadow: false, relief: 0, opacity: 100, turn: 0, fit: false, emphasis: Emphasis::None }
+        LetterFx { stretch: 100, outline: false, shadow: false, relief: 0, opacity: 100, turn: 0, fit: false, emphasis: Emphasis::None, border: None }
     }
 }
 /// Widths of letters Word takes, in per cent.
@@ -1013,6 +1020,10 @@ pub struct Document {
     /// What each paragraph has open of those that span several.
     #[doc(hidden)]
     pub spans: reader::Spans,
+    /// What the old drawings are made from, for when a paragraph is read alone.
+    pub vml_types: ooxml::vml::Types,
+    /// There are documents inside its text (`w:altChunk`).
+    pub alt_chunks: bool,
     /// There are tracked changes.
     pub has_changes: bool,
     /// There are form fields to fill in.

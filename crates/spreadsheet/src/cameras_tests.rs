@@ -305,3 +305,23 @@ fn hidden_rows_do_not_count() {
     let mut left = 100;
     assert!(!l.pay_for_cells(0, r, &mut left) && left == 0);
 }
+
+/// The picture that a camera shows may be in a file outside: it is one all the same, before and after that
+/// file is read.
+#[test]
+fn with_its_picture_outside() {
+    let mut q = Package::from_bytes(of_excel()).unwrap();
+    let d = String::from_utf8(q.part("xl/drawings/drawing1.xml").unwrap()).unwrap();
+    q.set("xl/drawings/drawing1.xml", d.replace("r:embed=", "r:link=").into_bytes());
+    let rels = "xl/drawings/_rels/drawing1.xml.rels";
+    let r = String::from_utf8(q.part(rels).unwrap()).unwrap();
+    q.set(rels, r.replace("Target=\"../media/image1.png\"", "Target=\"file:///p.png\" TargetMode=\"External\"").into_bytes());
+    let (mut l, mut e) = open(q.write().unwrap());
+    let all = ["Uno!$A$1:$B$2", "Uno!$B$3:$C$4", "Uno!$A$5:$C$6"];
+    assert_eq!(sources(&l), all);
+    assert_eq!(e.linked_names(), ["file:///p.png"]);
+    let read = std::sync::Arc::new([EMPTY, b"outside"].concat());
+    e.show_linked(&mut l, std::sync::Arc::new([("file:///p.png".to_string(), read)].into_iter().collect())).unwrap();
+    assert_eq!(cameras(&l).iter().map(|c| (&*c.1, &*c.2)).collect::<Vec<_>>(), [(all[0], "outside"), (all[1], "outside"), (all[2], "old")]);
+    saved(&l, &mut e);
+}

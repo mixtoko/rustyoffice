@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 mod shapes;
+mod vml;
 mod table_styles;
 
 fn tw(s: &str) -> Option<f32> {
@@ -74,6 +75,7 @@ struct L<'b, 'p> {
     known_charts: ooxml::chart::modern::Known,
     objects: crate::objects::Objects,
     signatures: ooxml::signature_line::Pictures<usize>,
+    vml_types: ooxml::vml::Types,
     diagrams: ooxml::smartart::Budget,
     /// Where the theme is, and its colours, read with the first chart.
     theme_path: Option<String>,
@@ -149,6 +151,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         known_charts: Default::default(),
         objects: Default::default(),
         signatures: Default::default(),
+        vml_types: Default::default(),
         diagrams: Default::default(),
         theme_path: None,
         numbers: HashMap::new(),
@@ -1713,23 +1716,40 @@ impl L<'_, '_> {
         let shape = p.elems().find(|x| x.n.starts_with("v:") && x.n != "v:shapetype")?;
         let style = shape.attr("style").unwrap_or("");
         let datum = |k: &str| style.split(';').find_map(|p| p.split_once(':').filter(|x| x.0.trim() == k)).and_then(|x| length(x.1.trim()));
-        let width = datum("width").unwrap_or(72.).clamp(1., 5000.);
-        let height = datum("height").unwrap_or(72.).clamp(1., 5000.);
+        self.learn_vml(p);
+        let own = vml::own_box(shape);
+        let width = own.map(|b| b[2] as f32).or(datum("width")).unwrap_or(72.).clamp(1., 5000.);
+        let height = own.map(|b| b[3] as f32).or(datum("height")).unwrap_or(72.).clamp(1., 5000.);
+        let anchor = vml_anchor(shape, style).map(|a| {
+            // Lines say where they are by their ends.
+            let (x, y) = own.map_or((0., 0.), |b| (b[0] as f32, b[1] as f32));
+            Anchor { x: a.x + x, y: a.y + y, ..a }
+        });
+        if shape.is("v:group") {
+            return self.vml_drawing(shape, (width, height), anchor);
+        }
         if let Some(t) = shape.child("v:textpath").filter(|t| t.attr("string").is_some()) {
             return Some(Ins::Label(Box::new(vml_label(shape, t, style, width, height))));
         }
-        if let Some(t) = shape.find("w:txbxContent") {
+        let text = shape.find("w:txbxContent");
+        let object = p.n == "w:object";
+        if !object && shape.child("v:imagedata").is_none() && shape.child("o:signatureline").is_none() {
+            let e = self.vml_shape(shape, (0., 0.), (width as f64, height as f64))?;
+            if text.is_none() || !shapes::is_text_box(&e) {
+                return self.figure(&e, (width, height), anchor, "", shape.attr("alt").unwrap_or("").into());
+            }
+        }
+        if let Some(t) = text {
             let fields = std::mem::take(&mut self.fields);
             let blocks = self.blocks(t);
             self.fields = fields;
             let on = |k: &str| !matches!(shape.attr(k), Some("f" | "false"));
             let background = on("filled").then(|| shape.attr("fillcolor").map_or("FFFFFF".into(), |c| vml_color(c).unwrap_or_else(|| "FFFFFF".into())));
+            let fits = shape.find("v:textbox").and_then(|b| b.attr("style")).is_some_and(|b| ooxml::vml::styled_text(b, "mso-fit-shape-to-text") == Some("t"));
             let border = on("stroked").then(|| Border { width: shape.attr("strokeweight").and_then(length).unwrap_or(0.75).clamp(0., 100.), style: BorderStyle::Simple, color: shape.attr("strokecolor").and_then(vml_color).unwrap_or_else(|| "000000".into()), space: 0. });
-            // Left, top, right and bottom, where the empty ones are as always.
-            let inset: Vec<_> = shape.find("v:textbox").and_then(|b| b.attr("inset")).unwrap_or("").split(',').map(length).collect();
-            let side = |i: usize, d: f32| inset.get(i).copied().flatten().unwrap_or(d).clamp(0., 1000.);
-            let padding = [side(1, 3.6), side(2, 7.2), side(3, 3.6), side(0, 7.2)];
-            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: vml_anchor(shape, style), rise: 0., background, fill: None, border, padding, blocks, grows: false, link: None, name: String::new(), kept: Default::default() })));
+            let [left, top, right, bottom] = vml::padding(shape);
+            let padding = [top, right, bottom, left];
+            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, rise: 0., background, fill: None, border, padding, blocks, grows: fits, link: None, name: String::new(), kept: Default::default() })));
         }
         let signature = shape.child("o:signatureline").and_then(|e| ooxml::signature_line::SignatureLine::from_vml(|k| e.attr(k).or_else(|| e.attr(&format!("o:{k}"))).map(String::from))).map(Box::new);
         let rid = shape.find("v:imagedata").and_then(|i| i.attr("r:id")).unwrap_or_default();
@@ -1745,7 +1765,7 @@ impl L<'_, '_> {
             }
             _ => return None,
         };
-        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: if p.n == "w:object" || signature.is_some() { vml_anchor(shape, style) } else { None }, rise: 0., name: String::new(), description: shape.attr("alt").unwrap_or("").into(), washout: false, look: Default::default(), signature, map: None, kept: Default::default() })))
+        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: if object || signature.is_some() { anchor } else { None }, rise: 0., name: String::new(), description: shape.attr("alt").unwrap_or("").into(), washout: false, look: Default::default(), signature, map: None, kept: Default::default() })))
     }
 
     // ---------- Tables ----------
@@ -1919,27 +1939,7 @@ impl L<'_, '_> {
 
 /// `#rrggbb`, `#rgb` or one of the usual names, as `RRGGBB`.
 pub(super) fn vml_color(c: &str) -> Option<String> {
-    // A theme colour says its number after it: `#4472c4 [3204]`.
-    let c = c.split_whitespace().next()?;
-    Some(match c.strip_prefix('#') {
-        Some(h) if h.bytes().all(|b| b.is_ascii_hexdigit()) && h.len() == 6 => h.to_ascii_uppercase(),
-        Some(h) if h.bytes().all(|b| b.is_ascii_hexdigit()) && h.len() == 3 => h.chars().flat_map(|x| [x, x]).collect::<String>().to_ascii_uppercase(),
-        Some(_) => return None,
-        None => match c {
-            "black" => "000000",
-            "white" => "FFFFFF",
-            "gray" | "grey" => "808080",
-            "silver" => "C0C0C0",
-            "red" => "FF0000",
-            "green" => "008000",
-            "lime" => "00FF00",
-            "blue" => "0000FF",
-            "navy" => "000080",
-            "yellow" => "FFFF00",
-            _ => return None,
-        }
-        .into(),
-    })
+    ooxml::vml::color(c).map(|c| format!("{c:06X}"))
 }
 /// Where a floating VML shape is; `None` if it goes in the line.
 fn vml_anchor(shape: &E, style: &str) -> Option<Anchor> {

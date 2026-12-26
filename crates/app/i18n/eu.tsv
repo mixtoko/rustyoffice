@@ -2484,6 +2484,7 @@ La altura va de -200 a 200 puntos	Altuera -200 eta 200 puntu artekoa da
 Mayúsculas	Maiuskulak
 Oculto	Ezkutua
 Ondulado	Uhindua
+Solo las palabras	Hitzak bakarrik
 Simple	Bakuna
 Antes	Aurretik
 Capítulo	Kapitulua
@@ -5747,6 +5748,18 @@ Los datos se quedan en la hoja y ya no se actualizan	Datuak orrian geratzen dira
 Está en otro equipo de la red: no se puede leer desde el libro	Sareko beste ordenagailu batean dago: ezin da liburutik irakurri
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	estekatzen dituen edo datuak ekartzen dituen fitxategien bideak geratu egiten dira: ordenagailu honetako karpeten izenak esan ditzakete
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Ezin izan da egin: orria zegoen bezala dago, baina aurrekoa ezin da jada desegin
+Convertir en texto lo incrustado de otros programas	Bihurtu testu beste programetatik kapsulatutakoa
+no hay contenido incrustado que se entienda	ez dago irakur daitekeen eduki kapsulaturik
+Cargar las imágenes enlazadas…	Kargatu estekatutako irudiak…
+Cargar las imágenes enlazadas	Kargatu estekatutako irudiak
+Este documento enseña imágenes que no lleva dentro, sino en estos archivos de tu equipo:	Dokumentu honek barruan ez dituen irudiak erakusten ditu; zure ordenagailuko fitxategi hauetan daude:
+Cárgalas solo si te fías de quien te ha dado el documento.	Kargatu dokumentua eman dizunaz fidatzen bazara bakarrik.
+Se ven hasta que lo cierres: no se guardan en él, y la próxima vez se vuelve a preguntar.	Itxi arte ikusten dira: ez dira bertan gordetzen, eta hurrengoan berriro galdetuko da.
+Este documento no tiene imágenes enlazadas	Dokumentu honek ez du estekatutako irudirik
+Ninguno de esos archivos es una imagen que se pueda enseñar	Fitxategi horietako bat ere ez da erakuts daitekeen irudia
+1 imagen cargada	Irudi 1 kargatuta
+{} imágenes cargadas	{} irudi kargatuta
+No se han podido cargar: {}	Ezin izan dira kargatu: {}
 Elementos del gráfico	Diagramaren elementuak
 Fondo del gráfico	Diagramaren atzeko planoa
 Formato de «{}»…	«{}» formatua…
@@ -5858,6 +5871,9 @@ Desaparece en	Desagertzeko
 En segundos, o en minutos y segundos: 1:30	Segundotan, edo minutu eta segundotan: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOfficek ez ditu mozketa eta iraungitzeak irakurtzen: han osorik erreproduzitzen da.
 Se ha insertado «{}» en la diapositiva {}	«{}» {}. diapositiban txertatu da
+No se cargan, por seguridad o porque no están: {}	Ez dira kargatzen, segurtasunagatik edo falta direlako: {}
+Desde la esquina inferior izquierda	Beheko ezkerreko izkinatik
+Las imágenes que son el contenido de una celda no pasan a otro libro	Gelaxka baten edukia diren irudiak ez dira beste liburu batera pasatzen
 Efectos…	Efektuak…
 Esta forma no admite efectos	Forma honek ezin du efekturik izan
 Esa parte del gráfico no se puede quitar	Grafikoaren zati hori ezin da kendu
