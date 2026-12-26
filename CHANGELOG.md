@@ -119,6 +119,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress and RustyDraw: the borders of the cells of a table are chosen side by side, and with their kind of line: dots, dashes and the rest.
 - RustyImpress: custom shows are made from two lists, that of the slides and that of the chosen ones, in any order. The numbers can still be typed.
 - **RustyCalc: subtotals with up to three groups, one inside of another**, each with its function and its columns.
+- **RustyCalc: live pictures of some cells**, the camera of Excel (Insert > Picture Linked to Cells, and Linked Picture in Paste Special). They show the cells as they are now, with their
+  formats, charts and what lies over them, and follow them when rows, columns or sheets are added, moved, renamed or removed. A double click goes to the cells. Those of XLSX files
+  are read, also the ones of Excel 2007, and saved with an up-to-date picture for programs that do not know them. In ODS they become plain pictures, and it says so.
+- RustyCalc: the border and the background of a picture are seen, and changed in Format Picture.
 - **RustyWriter: what the hands expect while writing.** A list starts with the sign that is typed: `1)`, `a)`, `a.`, `i.` or `(1)`. A click in the left margin selects the
   line, two the paragraph and three everything, and dragging along it goes on; beside a table, its row. Shift+F5 goes back to the last changes, and Insert types over what is
   there, with a sign in the status bar.
@@ -208,6 +212,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- **RustyWriter, with the changes tracked:** an index, a bibliography or a table of contents put in place of what is selected goes after what is struck out, and not before text
+  that is joined to it or inside a field, a comment or a bookmark that ended there; and typing over goes on to the next letter instead of stopping at those already struck out.
 - RustyWriter: the number of pages of the document, written in a table or a text box, was always 1.
 - RustyImpress: a sound that is cut, fades or is not at its loudest plays so in the show, as videos did; and the narration of an exported video is as loud as it says. It was played whole and loud.
 - RustyImpress: a video that is still being read when one goes on with something else is put in the slide it was asked for, and nobody is moved from their slide, their document or

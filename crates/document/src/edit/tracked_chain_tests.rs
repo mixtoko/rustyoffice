@@ -133,6 +133,18 @@ fn solid(v: &[String]) -> Vec<String> {
     };
     v.iter().filter(|x| x.trim() != "P").map(one).collect()
 }
+/// The prompt of a field of a form is at so many letters, or fewer.
+fn by_prompt(e: &Editor, q: TextPos, reach: u32) -> bool {
+    let mut prompt = HashSet::new();
+    e.root(q.p).find(q.p).unwrap().walk(&mut |x| {
+        if x.is("sdt") && x.child("sdtPr").is_some_and(|r| r.child("showingPlcHdr").is_some()) {
+            x.walk(&mut |y| {
+                prompt.insert(y.id);
+            });
+        }
+    });
+    runs(&e.fonts(q.p)).any(|(i, x)| x.id != 0 && prompt.contains(&x.id) && i <= q.i + reach && q.i <= i + x.len + reach)
+}
 /// What went wrong with a chain, and the edits up to there.
 fn chain(name: &str, bytes: &[u8], all: &[Edit], seed: u64, steps: usize) -> Option<(String, String)> {
     let mut dice = Dice(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1);
@@ -201,6 +213,12 @@ fn chain(name: &str, bytes: &[u8], all: &[Edit], seed: u64, steps: usize) -> Opt
             // A few letters more, or the word, may be beyond something struck out.
             let several = ["three", "word", "and letter", "and go on"].iter().any(|n| x.name.contains(n)) && !x.name.starts_with("paste");
             if several && (from.saturating_sub(8)..(from + 9).min(theirs.len())).any(|k| ours.iter().filter(|o| o.0 == theirs[k].0).count() > 1) {
+                continue;
+            }
+            // What is typed in the prompt of a field of a form, or beside it, takes its place; after something
+            // struck out it is no longer beside it, and it goes there.
+            let reach = if several { 8 } else { 0 };
+            if [from, to].iter().any(|k| by_prompt(&plain, theirs[*k].1, reach)) {
                 continue;
             }
             // What is done to whole paragraphs is done to those that are seen, although their end is struck

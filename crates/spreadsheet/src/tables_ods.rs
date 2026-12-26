@@ -26,6 +26,11 @@ pub fn for_ods(b: &[u8]) -> R<Option<Vec<u8>>> {
 /// The same, and what is left of its tracked changes on the way.
 pub fn for_ods_and(b: &[u8]) -> R<(Option<Vec<u8>>, Vec<String>)> {
     let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(err)?;
+    if let Some(b) = crate::cameras::as_pictures(&mut q)? {
+        let (more, mut lost) = for_ods_and(&b)?;
+        lost.push(crate::cameras::STILL.into());
+        return Ok((Some(more.unwrap_or(b)), lost));
+    }
     let tracked = crate::changes::any(&mut q);
     let bare = crate::chart_caches::any_bare(&mut q);
     if !tracked && !bare && !q.names().any(|n| n.starts_with("xl/tables/") || n.starts_with("xl/pivottables/")) {

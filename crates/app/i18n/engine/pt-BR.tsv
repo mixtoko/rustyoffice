@@ -662,6 +662,9 @@ la tabla no puede ir ahí	a tabela não pode ficar aí
 Algunos formatos de la tabla dinámica eran de campos que ya no están donde estaban, y se han quitado	Alguns formatos da tabela dinâmica eram de campos que não estão mais onde estavam e foram removidos
 Otro campo de la tabla dinámica ya se llama así	Outro campo da tabela dinâmica já tem esse nome
 Otro elemento del campo ya se llama así	Outro item do campo já tem esse nome
+Escribe las celdas que se verán, como A1:D8	Digite as células a mostrar, como A1:D8
+Son demasiadas celdas para una imagen	São células demais para uma imagem
+las imágenes vinculadas a celdas se guardan como imágenes, que ya no cambian con ellas	as imagens vinculadas a células são salvas como imagens, que não mudam mais com elas
 El XML no tiene datos que traer	O XML não tem dados para importar
 El XML trae declaraciones propias (DOCTYPE): por seguridad no se lee	O XML traz declarações próprias (DOCTYPE): por segurança não é lido
 El archivo tiene una codificación que RustyCalc no sabe leer: guárdalo antes en UTF-8	O arquivo tem uma codificação que o RustyCalc não sabe ler: salve-o antes em UTF-8
@@ -700,6 +703,7 @@ selecciona una palabra o unas letras de un párrafo para ponerles una guía fon�
 una guía fonética solo va sobre texto	um guia fonético só fica sobre texto
 Las guías fonéticas que van debajo del texto se ponen encima.	Os guias fonéticos que ficam abaixo do texto são colocados acima.
 se ha cancelado	foi cancelado
+quien no conozca las imágenes vinculadas a celdas verá algunas como estaban antes	quem não conhece as imagens vinculadas a células verá algumas como estavam antes
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	faltam dados do CSV que não cabem em uma planilha: o arquivo continua como estava
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Há dados trazidos de outros arquivos de um modo que não se sabe atualizar aqui: ficam os valores.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	A pasta de trabalho já tem mil origens de dados: pare de atualizar alguma, ou traga os dados sem guardar de onde vêm
