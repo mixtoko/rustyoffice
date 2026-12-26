@@ -203,8 +203,17 @@ impl Editor {
             }));
         }
         let replies = |e: &Elem| e.child("replyLst").into_iter().flat_map(|l| l.elems()).filter(|r| r.is("reply")).cloned().collect::<Vec<Elem>>();
+        let answers: Vec<Vec<Elem>> = old.iter().map(replies).collect();
         // Of each one that there was, its comment and which answer it is.
-        let known: Vec<(usize, Option<usize>)> = old.iter().enumerate().flat_map(|(n, e)| std::iter::once((n, None)).chain((0..replies(e).len()).map(move |k| (n, Some(k))))).collect();
+        let known: Vec<(usize, Option<usize>)> = answers.iter().enumerate().flat_map(|(n, v)| std::iter::once((n, None)).chain((0..v.len()).map(move |k| (n, Some(k))))).collect();
+        // The first answer of each one that was not read.
+        let mut before = 0;
+        let unread: Vec<usize> = answers.iter().map(|v| {
+            before += 1;
+            let k = MAX_COMMENTS.saturating_sub(before).min(v.len());
+            before += v.len();
+            k
+        }).collect();
         if people.is_none() {
             let pdir = dir_of(&self.pres_part).to_string();
             let p = list_rels(pres_rels, &pdir).into_values().find(|r| r.kind == "authors" && !r.external).map(|r| r.target).filter(|p| self.q.exists(p));
@@ -283,12 +292,11 @@ impl Editor {
             // Its answers, and those that were too many to be read.
             let mut said = vec![];
             for r in &list[k + 1..end] {
-                let had = r.from.and_then(|f| known.get(f)).and_then(|x| Some(replies(old.get(x.0)?).get(x.1?)?.clone()));
+                let had = r.from.and_then(|f| known.get(f)).and_then(|x| answers.get(x.0)?.get(x.1?).cloned());
                 said.push(write(&mut a, r, had));
             }
             if let Some(n) = there {
-                let unread = known.iter().skip(MAX_COMMENTS).filter(|x| x.0 == n).filter_map(|x| x.1).collect::<HashSet<_>>();
-                said.extend(replies(&old[n]).into_iter().enumerate().filter(|(k, _)| unread.contains(k)).map(|x| x.1));
+                said.extend_from_slice(&answers[n][unread[n]..]);
             }
             set_replies(&mut a, &mut e, said);
             out.push(e);

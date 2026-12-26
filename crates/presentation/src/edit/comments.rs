@@ -80,10 +80,8 @@ pub(crate) fn read(q: &mut Package, rels: &Relationships, pres_rels: &Relationsh
             let answers = c.child("replyLst").into_iter().flat_map(|l| l.all_items("reply"));
             let all = std::iter::once(one).chain(answers.map(|r| Comment { text: newer_text(r), newer: true, reply: true, ..of(r, "created") }));
             // Those that are not read keep their number: they are written again as they are.
-            for c in all {
-                if seen < MAX_COMMENTS {
-                    v.push(Comment { from: Some(seen), ..c });
-                }
+            for c in all.take(MAX_COMMENTS - seen) {
+                v.push(Comment { from: Some(seen), ..c });
                 seen += 1;
             }
         }

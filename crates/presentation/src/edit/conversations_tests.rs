@@ -90,7 +90,7 @@ fn copies_of_a_slide() {
     assert_eq!(say(&mut r, 0), ["Ana: Change it", "> Eva: An & answer\nof two", "> Eva: Before", "ok Ana: Of a shape"]);
     assert_eq!(say(&mut r, 1), ["Ana: Change it", "> Eva: Before", "> Eva: In the copy", "ok Ana: Of a shape"]);
     // With names and a slide of its own.
-    let p = r.q.names().find(|n| n.starts_with("ppt/comments/") && *n != PART).unwrap().to_string();
+    let p = r.q.names().find(|n| n.starts_with("ppt/comments/") && !n.eq_ignore_ascii_case(PART)).unwrap().to_string();
     let (a, b) = (part(&mut r, PART), part(&mut r, &p));
     let ids = |s: &str| s.split(" id=\"{").skip(1).map(|x| x[..x.find('"').unwrap()].to_string()).collect::<HashSet<String>>();
     assert!(ids(&a).len() >= 4 && ids(&a).is_disjoint(&ids(&b)), "{a}\n{b}");
