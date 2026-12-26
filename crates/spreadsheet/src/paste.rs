@@ -1,5 +1,5 @@
 //! Paste special: only values, formats or formulas, transposed or operating with what is there.
-use crate::edit::{Axis2, Content, Clipboard, Editor, R, MAX_CELLS};
+use crate::edit::{Axis2, Content, Clipboard, CopiedNote, Editor, R, MAX_CELLS};
 use crate::eval::{Value, DIV0, NUM};
 use crate::{functions, Workbook, Range, Kind, MAX_COLS, MAX_ROWS};
 use std::collections::HashMap;
@@ -240,7 +240,10 @@ impl Editor {
         }
         self.unrecorded(|s| {
             for (r, t) in texts {
-                s.set_comment(l, i, (r.f0, r.c0), Some(t))?;
+                match t {
+                    CopiedNote::Note(t) => s.set_comment(l, i, (r.f0, r.c0), Some(t))?,
+                    CopiedNote::Thread(t) => s.put_thread(l, i, (r.f0, r.c0), &t)?,
+                }
             }
             items.into_iter().try_for_each(|(r, v)| s.validate(l, i, r, Some(v)))
         })

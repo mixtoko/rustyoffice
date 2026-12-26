@@ -236,6 +236,8 @@ fn change(d: &mut Dice, l: &mut Workbook, e: &mut Editor) -> String {
             e.conditional(l, i, v)
         }
         // Notes and links go along with what is sorted, and away with what is repeated.
+        20 if l.sheets[i].threads.contains_key(&(f, c)) => e.talk(l, i, (f, c), "Eva", crate::threads::Talk::Reply(format!("respuesta {n}"))),
+        20 if !l.sheets[i].comments.contains_key(&(f, c)) => e.talk(l, i, (f, c), "Ana", crate::threads::Talk::New(format!("hilo {n}"))),
         19 | 20 => e.set_comment(l, i, (f, c), Some(format!("nota {n}"))),
         21 => e.link(l, i, (f, c), Some("#Dos!A3".into()), None),
         22 => e.remove_duplicates(l, i, Range { f0: 1, c0: 0, f1: 8, c1: 6 }, &[c.min(6)], n > 0).map(|_| ()),
@@ -311,6 +313,24 @@ fn as_reading_it_again() {
 fn parts_of(e: &mut Editor, l: &Workbook) -> std::collections::BTreeMap<String, String> {
     let mut q = Package::from_bytes(saved(e, l)).unwrap();
     let mut v = std::collections::BTreeMap::new();
+    // The identifiers of the threads are new each time: each one is told by its order.
+    let mut ids: Vec<String> = vec![];
+    let mut plain = |s: String| {
+        let mut o = String::new();
+        for (k, x) in s.split('{').enumerate() {
+            match x.get(..37).filter(|i| k > 0 && i.ends_with('}') && i.matches('-').count() == 4) {
+                Some(i) => {
+                    let n = ids.iter().position(|y| y == i).unwrap_or_else(|| {
+                        ids.push(i.into());
+                        ids.len() - 1
+                    });
+                    o += &format!("{{{n}}}{}", &x[37..]);
+                }
+                None => o += &if k > 0 { format!("{{{x}") } else { x.to_string() },
+            }
+        }
+        o
+    };
     for n in q.names().map(String::from).collect::<Vec<_>>() {
         let b = q.part(&n).unwrap();
         // An empty row may be written in two ways.
@@ -326,6 +346,9 @@ fn parts_of(e: &mut Editor, l: &Workbook) -> std::collections::BTreeMap<String, 
         // A row that says nothing may not be there.
         let nothing = |x: &str| x.strip_prefix("<row r=\"").and_then(|x| x.strip_suffix("\"/>")).is_some_and(|x| !x.contains('"'));
         s = s.lines().filter(|x| !nothing(x)).map(|x| sorted(x).unwrap_or_else(|| x.into()) + "\n").collect();
+        if s.contains("tc={") || s.contains("hreadedcomments") {
+            s = plain(s).split(' ').filter(|x| !x.starts_with("dT=")).collect::<Vec<_>>().join(" ");
+        }
         // Neither the second they are made at nor the sum of the parts are of the changes.
         if n.to_lowercase().starts_with("customxml/") {
             s = s.split(' ').filter(|x| !x.starts_with("t=\"") && !x.starts_with("sum=\"")).collect::<Vec<_>>().join(" ");

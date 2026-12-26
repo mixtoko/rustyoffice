@@ -282,7 +282,7 @@ pub struct Clipboard {
     /// Merged cells, counted from the corner of the range.
     pub(crate) merged: Vec<Range>,
     /// Notes, counted from the corner, and validations with the cell their formulas are seen from.
-    pub(crate) notes: Vec<(u32, u32, String)>,
+    pub(crate) notes: Vec<(u32, u32, CopiedNote)>,
     /// Links, counted from the corner.
     pub(crate) links: Vec<crate::Link>,
     pub(crate) rules: Vec<(Range, (u32, u32), crate::validation::Validation)>,
@@ -293,6 +293,16 @@ pub struct Clipboard {
     pub(crate) apart: Option<(Vec<u32>, Vec<u32>)>,
     /// The styles of the rows and columns, which are seen where there is no cell.
     pub(crate) under: Under,
+}
+#[derive(Clone, Debug)]
+pub(crate) enum CopiedNote {
+    Note(String),
+    Thread(Arc<crate::threads::Thread>),
+}
+impl CopiedNote {
+    fn of(h: &crate::Sheet, (p, t): (&(u32, u32), &String)) -> CopiedNote {
+        h.threads.get(p).map_or_else(|| CopiedNote::Note(t.clone()), |t| CopiedNote::Thread(t.clone()))
+    }
 }
 pub(crate) type CopiedCell = (u32, u32, u16, Content, Value);
 #[derive(Clone, Debug, Default)]
@@ -1263,7 +1273,7 @@ impl Editor {
             let spans = runs;
             let runs: Vec<_> = spans.iter().map(|&(a, b, k)| crate::carried_rules::Spread { from: Range { f0: a, f1: b, ..r }, to: Range { f0: r.f0 + k, f1: r.f0 + k + b - a, ..r }, transpose: false }).collect();
             let carries = crate::carried_rules::CellRules::gathered(h, &runs);
-            let notes = h.comments.range((r.f0, 0)..=(r.f1, u32::MAX)).filter(|x| r.contains(x.0 .0, x.0 .1)).filter_map(|(p, t)| Some((*view.get(&p.0)?, p.1 - r.c0, t.clone()))).collect();
+            let notes = h.comments.range((r.f0, 0)..=(r.f1, u32::MAX)).filter(|x| r.contains(x.0 .0, x.0 .1)).filter_map(|x| Some((*view.get(&x.0 .0)?, x.0 .1 - r.c0, CopiedNote::of(h, x)))).collect();
             let links = crate::links::copied_rows(h, r, &|a, b| {
                 let some = spans.get(spans.partition_point(|s| s.1 < a)..spans.partition_point(|s| s.0 <= b))?;
                 let (x, y) = (some.first()?, some.last()?);
@@ -1272,7 +1282,7 @@ impl Editor {
             return Clipboard { text, cut, sheet: i, range: Range { f1: r.f0 + n - 1, ..r }, mark: r, cells: vec![], later: None, merged: vec![], links, notes, rules: vec![], carries, apart, under: Under::of(h, r.f0, r.f1) };
         }
         let merged = h.merged.iter().filter(|m| crate::areas::inside(**m, r)).map(|m| Range { f0: m.f0 - r.f0, f1: m.f1 - r.f0, c0: m.c0 - r.c0, c1: m.c1 - r.c0 }).collect();
-        let notes = h.comments.range((r.f0, 0)..=(r.f1, u32::MAX)).filter(|x| r.contains(x.0.0, x.0.1)).map(|(p, t)| (p.0 - r.f0, p.1 - r.c0, t.clone())).collect();
+        let notes = h.comments.range((r.f0, 0)..=(r.f1, u32::MAX)).filter(|x| r.contains(x.0.0, x.0.1)).map(|x| (x.0 .0 - r.f0, x.0 .1 - r.c0, CopiedNote::of(h, x))).collect();
         let mut rules = vec![];
         for v in &h.validations {
             let corner = (v.ranges.iter().map(|g| g.f0).min().unwrap_or(0), v.ranges.iter().map(|g| g.c0).min().unwrap_or(0));
