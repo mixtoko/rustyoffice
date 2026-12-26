@@ -380,6 +380,15 @@ fn styles_through_ods() {
     let back = to_xlsx(&o.bytes).unwrap().bytes;
     testdir::package::check("styles through ods", &back);
     assert_eq!(look(&workbook(&back)), before);
+    // How far in its labels go is said once, its own or that of all.
+    for (own, said) in [("0", "0"), ("3", "3"), ("many", "0")] {
+        let mut q = Package::from_bytes(o.bytes.clone()).unwrap();
+        let x = part(&o.bytes, "content.xml").replace(" ro:show=\"row-headers", &format!(" ro:indent=\"{own}\" ro:show=\"row-headers"));
+        q.set("content.xml", x.into_bytes());
+        let back = to_xlsx(&q.write().unwrap()).unwrap().bytes;
+        testdir::package::check("indent through ods", &back);
+        assert!(part(&back, "xl/pivotTables/pivotTable1.xml").contains(&format!(" indent=\"{said}\"")), "{own}");
+    }
     // The cells of a file of another program already have the look it gives them.
     let other = to_xlsx(ODS).unwrap().bytes;
     assert!(part(&other, "xl/pivotTables/pivotTable1.xml").contains("<pivotTableStyleInfo showRowHeaders=\"1\""));

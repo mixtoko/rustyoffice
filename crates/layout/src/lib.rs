@@ -371,6 +371,8 @@ pub struct Checkpoints {
     /// The last change did not reach the pages that are not right, nor what `pending` gave for them.
     apart: bool,
     cells: Option<cells::Cells>,
+    /// Those of the pages laid out apart, which are nearly all.
+    far: Arc<std::sync::Mutex<cells::Cells>>,
     /// What the headers and footers of the pages laid out leave for the text.
     rooms: Vec<pages::heads::Room>,
 }
@@ -396,18 +398,22 @@ impl Checkpoints {
     }
     /// What another thread needs to lay out the pages that are not right.
     pub fn pending(&self) -> Pending {
-        Pending { from: self.fresh.checked_sub(1).map(|i| self.points[i].clone()), marks: self.marks.clone(), count: self.count, shows_total: self.shows_total }
+        Pending { far: self.cells.as_ref().map(|_| self.far.clone()), from: self.fresh.checked_sub(1).map(|i| self.points[i].clone()), marks: self.marks.clone(), count: self.count, shows_total: self.shows_total }
     }
     /// Puts in its place what `Pending::layout` made. Nothing that matters can have changed since.
     pub fn complete(&mut self, pages: &mut Vec<Page>, r: Rest) {
         let Rest { from, pages: new, points: h } = r;
         let at = from.and_then(|n| self.points[..self.fresh].iter().position(|h| h.page_list == n).zip(Some(n)));
         let Some((i, n)) = at else {
+            let far = std::mem::take(&mut self.far);
             (*pages, *self) = (new, h);
+            self.far = far;
             return;
         };
         pages.truncate(n - 1);
         pages.extend(new);
+        let mut h = h;
+        h.points.iter_mut().for_each(|h| h.follows(&self.points[i]));
         self.points.truncate(i);
         self.points.extend(h.points);
         pages::heads::add_rooms(&mut self.rooms, h.rooms);
@@ -416,6 +422,7 @@ impl Checkpoints {
 }
 /// The part of a document that is still to be laid out.
 pub struct Pending {
+    far: Option<Arc<std::sync::Mutex<cells::Cells>>>,
     from: Option<pages::Checkpoint>,
     marks: Option<Vec<String>>,
     count: usize,
@@ -442,7 +449,14 @@ impl Pending {
             let mut f = f.of_document(d.fonts.as_ref());
             let mut m = pages::Engine::new(d, &mut f, None);
             (m.marks, m.stop) = (self.marks, Some(stop));
-            if let Some((pages, points, shows_total, rooms)) = m.rest(h, self.count, self.shows_total) {
+            // If another one has them, without them.
+            let mut kept = self.far.as_ref().and_then(|x| x.try_lock().ok());
+            m.cells = kept.as_mut().map(|x| std::mem::take(&mut **x));
+            let (done, cells) = m.rest(h, self.count, self.shows_total);
+            if let (Some(k), Some(x)) = (&mut kept, cells) {
+                **k = x;
+            }
+            if let Some((pages, points, shows_total, rooms)) = done {
                 return Some(Rest { from: Some(n), pages, points: Checkpoints { points, shows_total, rooms, ..Default::default() } });
             }
         }
