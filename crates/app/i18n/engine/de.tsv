@@ -1315,6 +1315,9 @@ elige dos formas	wählen Sie zwei Formen
 tienen que ser dos formas cerradas o dos líneas	es müssen zwei geschlossene Formen oder zwei Linien sein
 ese ángulo no vale	dieser Winkel ist nicht gültig
 solo se pueden inclinar formas, no imágenes ni tablas	nur Formen können schräggestellt werden, keine Bilder oder Tabellen
+Escribe las celdas que se verán, como A1:D8	Geben Sie die anzuzeigenden Zellen ein, z. B. A1:D8
+Son demasiadas celdas para una imagen	Zu viele Zellen für ein Bild
+las imágenes vinculadas a celdas se guardan como imágenes, que ya no cambian con ellas	mit Zellen verknüpfte Bilder werden als Bilder gespeichert, die sich nicht mehr mit ihnen ändern
 Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Aus anderen Dateien importierte Daten werden in ODS ohne ihre Herkunft gespeichert: Sie können nicht aktualisiert werden.
 Sin cuadrícula	Ohne Gitternetz
 Cuadrícula completa	Volles Gitternetz
@@ -1344,6 +1347,7 @@ selecciona una palabra o unas letras de un párrafo para ponerles una guía fon�
 una guía fonética solo va sobre texto	phonetische Leitzeichen stehen nur über Text
 Las guías fonéticas que van debajo del texto se ponen encima.	Die phonetischen Leitzeichen unter dem Text werden darüber gesetzt.
 se ha cancelado	es wurde abgebrochen
+quien no conozca las imágenes vinculadas a celdas verá algunas como estaban antes	Programme, die mit Zellen verknüpfte Bilder nicht kennen, zeigen einige in ihrem früheren Zustand
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	Daten der CSV-Datei, die nicht in ein Blatt passen, fehlen: Die Datei bleibt, wie sie war
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Es gibt Daten aus anderen Dateien, die hier so nicht aktualisiert werden können: Ihre Werte bleiben.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	Die Mappe hat bereits tausend Datenquellen: Aktualisieren Sie einige nicht mehr, oder holen Sie die Daten, ohne ihre Herkunft zu speichern

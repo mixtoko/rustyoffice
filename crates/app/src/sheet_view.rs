@@ -114,6 +114,7 @@ pub struct SheetView {
     /// How many times the sheet has been drawn: by the last one that used them, charts are forgotten.
     turn: u32,
     pub letters: shapes::Letters,
+    cameras: cameras::Cameras,
     /// What is drawn is for the window, where the misspelled words are underlined.
     marking: bool,
     slicers: slicers::Slicers,
@@ -175,6 +176,7 @@ const HANDLE_SIZE: f32 = 9.;
 mod paper;
 pub mod changes;
 mod as_object;
+pub mod cameras;
 pub mod pages;
 pub mod picked;
 mod group;
@@ -279,7 +281,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { writing: None, workbook, idx, group: vec![], est, matches: vec![], in_shapes: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), turn: 0, letters: Default::default(), marking: false, slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), places: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], under_field: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { writing: None, workbook, idx, group: vec![], est, matches: vec![], in_shapes: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), turn: 0, letters: Default::default(), cameras: Default::default(), marking: false, slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), places: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], under_field: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -341,6 +343,7 @@ impl SheetView {
             }
         }
         self.charts.clear();
+        self.cameras.changed();
         self.letters.clear();
         self.slicers.changed();
         self.timelines.changed();
@@ -362,6 +365,7 @@ impl SheetView {
         self.overlay.arrows.clear();
         self.forget_effects();
         self.charts.clear();
+        self.cameras.changed();
         self.letters.clear();
         self.slicers.changed();
         self.timelines.changed();
@@ -826,7 +830,7 @@ impl SheetView {
         let (x0, y0) = (xd(vc[0].1), yd(vf[0].1));
         let (x1, y1) = (xd(vc[vc.len() - 1].1 + vc[vc.len() - 1].2), yd(vf[vf.len() - 1].1 + vf[vf.len() - 1].2));
         let paper = self.paper;
-        let gridlines = if paper { h.print.gridlines } else { h.gridlines };
+        let gridlines = if paper && !self.cameras.alone { h.print.gridlines } else { h.gridlines };
         if gridlines {
             for (_, p, q) in vf {
                 o.push(Command::Rect { x: x0, y: yd(p + q) - px, w: x1 - x0, h: px, color: 0xE1E1E1 });
@@ -1518,8 +1522,22 @@ impl SheetView {
         let [x, y, w, h] = b;
         match c {
             Content::Image(d) => {
-                let c = render::look::command(b, d.data.clone(), d.crop, render::look::Filter::of(&d.data, &d.look));
-                o.push(if d.turn == 0. && d.flip == (false, false) { c } else { leaning(c, b, d.turn, d.flip) });
+                let theme = &self.workbook.styles.theme;
+                if let Some(s) = d.behind() {
+                    shapes::draw(&s, b, z, &mut self.letters, None, theme, f, o);
+                }
+                let data = match &d.camera {
+                    Some(c) => self.camera(c, d, b, f, o),
+                    None => cameras::Seen::Picture(d.data.clone()),
+                };
+                if let cameras::Seen::Picture(data) = data {
+                    let look = render::look::Filter::of(&data, &d.look);
+                    let c = render::look::command(b, data, d.crop, look);
+                    o.push(if d.turn == 0. && d.flip == (false, false) { c } else { leaning(c, b, d.turn, d.flip) });
+                }
+                if let Some(s) = d.around() {
+                    shapes::draw(&s, b, z, &mut self.letters, None, &self.workbook.styles.theme, f, o);
+                }
             }
             Content::Chart(g) => self.chart(i, 0, g, b, z, f, o),
             Content::Shape(_) if self.draw_writing(i, 0, b, z, f, o) => {}

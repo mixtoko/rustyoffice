@@ -173,6 +173,7 @@ pub mod views;
 mod rest;
 pub mod areas;
 pub mod blank;
+pub mod cameras;
 pub mod cells;
 pub mod allowed_ranges;
 pub mod cell_pictures;
@@ -479,8 +480,24 @@ pub struct Picture {
     pub flip: (bool, bool),
     pub turn: f32,
     pub link: Option<Arc<ObjectLink>>,
+    /// The cells it shows, if it is a live picture of some.
+    pub camera: Option<Arc<cameras::Camera>>,
+    /// Its background and its border, as those of a rectangle, if it has any.
+    pub frame: Option<Arc<shapes::Shape>>,
 }
 impl Picture {
+    /// What is painted before it, and what is painted after.
+    pub fn behind(&self) -> Option<shapes::Shape> {
+        let s = self.frame.as_ref().filter(|s| s.fill.is_some())?;
+        Some(shapes::Shape { border: None, ..self.stands(s) })
+    }
+    pub fn around(&self) -> Option<shapes::Shape> {
+        let s = self.frame.as_ref().filter(|s| s.border.is_some())?;
+        Some(shapes::Shape { fill: None, ..self.stands(s) })
+    }
+    fn stands(&self, s: &shapes::Shape) -> shapes::Shape {
+        shapes::Shape { flip: self.flip, rotation: self.turn, ..s.clone() }
+    }
     pub fn new(data: Arc<Vec<u8>>) -> Picture {
         Picture { data, ..Picture::default() }
     }
@@ -590,6 +607,8 @@ pub struct Sheet {
     /// Notes that are always visible, not only on hover.
     pub visible_notes: std::collections::BTreeSet<(u32, u32)>,
     pub objects: Vec<Object>,
+    /// Some live picture is written as Excel does: see `cameras`.
+    pub(crate) old_cameras: bool,
     pub tables: Vec<Table>,
     /// Frozen rows and columns.
     pub frozen: (u32, u32),
@@ -680,6 +699,7 @@ impl Default for Sheet {
             comments: Default::default(),
             visible_notes: Default::default(),
             objects: vec![],
+            old_cameras: false,
             tables: vec![],
             frozen: (0, 0),
             division: (0., 0.),
