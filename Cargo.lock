@@ -1221,6 +1221,7 @@ dependencies = [
  "render",
  "search",
  "signatures",
+ "spellcheck",
  "spreadsheet",
  "testdir",
  "zip",

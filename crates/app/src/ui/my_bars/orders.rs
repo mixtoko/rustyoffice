@@ -1,6 +1,7 @@
 //! The orders that can go in a bar: those of the menus of a program, the submenus, and those that
 //! only the ribbon has. Each has a name that does not depend on where it is nor on the language.
 use super::*;
+use crate::ui::impress::at_hand::{at_hand, AtHand};
 use ribbon::icons as ic;
 use ribbon::{Entry, Item, Mini, Op as Rib};
 
@@ -74,7 +75,7 @@ fn icons() -> Vec<(Result<Action, &'static str>, Icon)> {
                         }
                     }
                 }
-                Item::Styles | Item::Gallery(..) | Item::Tables(..) => {}
+                Item::Styles | Item::Gallery(..) | Item::Tables(..) | Item::Quick(_) => {}
             }
         }
     }
@@ -127,6 +128,7 @@ fn in_ribbon(k: Kind) -> Vec<(&'static str, &'static str, Action)> {
                 Item::Styles => v.push(("", Action::StylesMenu)),
                 Item::Gallery(a, _) => v.push(("", a)),
                 Item::Tables(a) => v.push(("Estilo de tabla…", a)),
+                Item::Quick(p) => v.push((if p { "Estilos de imagen" } else { "Estilos de forma" }, at_hand(AtHand::Looks(p)))),
             }
         }
         all.extend(v.into_iter().map(|(s, a)| (s, tab, a)));

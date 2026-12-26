@@ -330,7 +330,8 @@ impl App {
                 let n = v.workbook.sheets.len();
                 let cells = v.sheet().map_or(0, |h| h.num_cells());
                 let sheets = if n == 1 { crate::lang::tr("1 hoja").to_string() } else { trf!("{} hojas", n) };
-                format!("{sheets}, {}", trf!("{} celdas con datos en esta", cells))
+                let cells = if cells == 1 { crate::lang::tr("1 celda con datos en esta").to_string() } else { trf!("{} celdas con datos en esta", cells) };
+                format!("{sheets}, {cells}")
             }
             Some(View::Slides(v)) => {
                 let n = v.num();

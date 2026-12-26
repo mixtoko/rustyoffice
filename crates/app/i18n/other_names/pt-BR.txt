@@ -167,6 +167,11 @@ Impress(Extra(ShowSettings))	configurar apresentação de slides; repetir contin
 Present	do começo; iniciar apresentação de slides
 Impress(Mode(3))	modo de exibição de estrutura de tópicos
 LineSpacingMenu	espaçamento entre linhas; espaço entre parágrafos
+Ribbon(Part(Slides(Pen(1))))	marca-texto; realçar um pdf; anotar
+Ribbon(Part(Slides(Pen(0))))	caneta; tinta; rabisco; desenhar; anotar
+Ribbon(Part(Slides(Looks(false))))	estilos rápidos; galeria de estilos
+Ribbon(Part(Slides(Looks(true))))	moldura da imagem; efeitos da imagem
+Ribbon(Part(Slides(SwapFont)))	substituir fontes; mudar todas as fontes
 =draw
 Shared(ToDiagram)	converter em smartart
 Impress(Master(BackgroundMenu))	formatar plano de fundo; estilos de plano de fundo; cor de fundo; imagem de fundo
@@ -184,3 +189,8 @@ LineSpacingMenu	espaçamento entre linhas; espaço entre parágrafos
 >Insertar/Conector	conectores; linha entre formas; fluxograma
 Impress(Drawing(Tool(PageDialog)))	tamanho da página; tamanho do papel; orientação; margens; pôster; a3
 WriterLayout(Redact(Drag))	tarjar; ocultar dados
+Ribbon(Part(Slides(Pen(1))))	marca-texto; realçar um pdf; anotar
+Ribbon(Part(Slides(Pen(0))))	caneta; tinta; rabisco; desenhar; anotar
+Ribbon(Part(Slides(Looks(false))))	estilos rápidos; galeria de estilos
+Ribbon(Part(Slides(Looks(true))))	moldura da imagem; efeitos da imagem
+Ribbon(Part(Slides(SwapFont)))	substituir fontes; mudar todas as fontes

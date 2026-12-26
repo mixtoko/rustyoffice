@@ -170,6 +170,8 @@ pub enum Event {
     Reading(u64, Box<::spreadsheet::csv_reading::Reading>),
     /// A CSV read with the options that were chosen.
     Imported(u64, Result<Box<(Workbook, ::spreadsheet::edit::Editor)>, String>),
+    /// The language of the text that does not say it, if it is not the usual one.
+    Guess(u64, Option<Arc<str>>),
     /// Its pages, and where the cursor begins.
     Word(u64, Vec<Page>, Option<Box<crate::word_view::opening::Opening>>),
     Slides(u64, presentation::Presentation),
@@ -261,6 +263,12 @@ pub enum Event {
 }
 pub type EventSender = Arc<dyn Fn(Event) + Send + Sync>;
 
+/// The size of a table, in words.
+fn rows_and_columns(rows: usize, columns: usize) -> String {
+    let rows = if rows == 1 { crate::lang::tr("1 fila").to_string() } else { trf!("{} filas", rows) };
+    let columns = if columns == 1 { crate::lang::tr("1 columna").to_string() } else { trf!("{} columnas", columns) };
+    format!("{rows} × {columns}")
+}
 /// What the window must do after an input.
 /// Lower case and without accents, to look for names.
 pub(crate) fn fold(s: &str) -> String {
@@ -449,6 +457,8 @@ pub struct Tab {
     told: Told,
     /// How the CSV it comes from was read, until its band is closed.
     csv: Option<Box<csv_band::Band>>,
+    /// The language its text seems to be in, where it says none and it is not the usual one.
+    guess: Option<Arc<str>>,
     /// The file it has only a part of, or in another way: it is never written over it.
     part_of: Option<PathBuf>,
     /// Its file is being written in another thread.
@@ -801,7 +811,7 @@ pub struct App {
     /// Shortcut of what `help` explains.
     help_keys: &'static str,
     /// Spanish with LibreOffice's shortcuts; `None` until the settings are read.
-    libre_keys: std::cell::Cell<Option<bool>>,
+    key_set: std::cell::Cell<Option<keys::Set>>,
     /// Where Enter goes in a sheet, once it has been read.
     enter_goes: std::cell::Cell<Option<crate::settings::EnterGoes>>,
     /// The user's own, and the dialog that waits for one.
@@ -927,7 +937,8 @@ pub fn class(p: &Path) -> Class {
     }
 }
 
-fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Result<Option<Vec<String>>, String> {
+/// `whole`: it takes the place of what is in view, and a file that is cut is not good for that.
+fn read(id: u64, path: &Path, whole: bool, sender: &EventSender, closed: &AtomicBool) -> Result<Option<Vec<String>>, String> {
     let m = std::fs::metadata(path).map_err(|e| match e.kind() {
         std::io::ErrorKind::NotFound => "El archivo no existe.".to_string(),
         std::io::ErrorKind::PermissionDenied => "No tienes permiso para leer este archivo.".to_string(),
@@ -942,6 +953,11 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
         return Err("El archivo está vacío.".into());
     }
     let e = |e: ooxml::Error| e.to_string();
+    use crate::word_view::spelling::guessed;
+    let package = || match crate::formats::package_to_show(path, (id, closed))? {
+        (_, w) if whole && w.iter().any(|w| w == crate::formats::CUT) => Err("El archivo está cortado: le falta el final.".to_string()),
+        r => Ok(r),
+    };
     let set_fonts = |warnings: &mut Vec<String>, f: &Fonts| {
         // LibreOffice names its own symbol fonts for every bullet: another one draws them the same.
         let bullets = |n: &str| ["starsymbol", "starbats", "opensymbol"].iter().any(|s| n.eq_ignore_ascii_case(s));
@@ -949,7 +965,7 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
     };
     match class {
         Class::Sheet => {
-            let (mut q, conv) = crate::formats::package_to_show(path, (id, closed))?;
+            let (mut q, conv) = package()?;
             let mut l = Workbook::from_package(&mut q, &mut |l| {
                 if !closed.load(Relaxed) {
                     sender(Event::Workbook(id, l.clone()))
@@ -971,6 +987,7 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
                 f.find(&x.name, x.bold, x.italic);
             }
             set_fonts(&mut warnings, &f);
+            sender(Event::Guess(id, guessed(l.written())));
             sender(Event::Workbook(id, l));
             Ok(Some(warnings))
         }
@@ -978,14 +995,16 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
             let (l, r) = ::spreadsheet::csv::open_reading(path).map_err(e)?;
             let warnings = l.warnings.clone();
             sender(Event::Reading(id, Box::new(r)));
+            sender(Event::Guess(id, guessed(l.written())));
             sender(Event::Workbook(id, l));
             Ok(Some(warnings))
         }
         Class::Word => {
             use crate::word_view::opening;
-            let (mut q, conv) = crate::formats::package_to_show(path, (id, closed))?;
+            let (mut q, conv) = package()?;
             let mut d = document::Document::from_package(&mut q).map_err(e)?;
             d.field_data.path = Some(path.to_string_lossy().into());
+            sender(Event::Guess(id, guessed(document::lang::undeclared(&d).into_iter())));
             let mut f = Fonts::default();
             let look = opening::mark(&mut d);
             let send = |mut p: Vec<Page>| {
@@ -1017,15 +1036,20 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
             if let Some(p) = crate::pdf_open::first_page(path).and_then(|mut q| presentation::read(&mut q, &mut f, &mut |_| {}).ok()) {
                 sender(Event::Slides(id, p));
             }
-            let (mut q, conv) = crate::formats::package_to_show(path, (id, closed))?;
-            let first_line = |p: Vec<Page>| presentation::Presentation { scale: Default::default(), margins: Default::default(), sections: vec![], hidden_items: vec![false; p.len()], notes: vec![Default::default(); p.len()], notes_page: Default::default(), comments: vec![], transitions: vec![Default::default(); p.len()], advances: vec![], pages: p, warnings: vec![] };
+            let (mut q, conv) = package()?;
+            let first_line = |p: Vec<Page>| presentation::Presentation { scale: Default::default(), margins: Default::default(), sections: vec![], hidden_items: vec![false; p.len()], notes: vec![Default::default(); p.len()], notes_page: Default::default(), comments: vec![], transitions: vec![Default::default(); p.len()], advances: vec![], unfilled: vec![], pages: p, warnings: vec![] };
             let mut p = presentation::read(&mut q, &mut f, &mut |p| sender(Event::Slides(id, first_line(p)))).map_err(e)?;
+            if p.pages.is_empty() && conv.iter().any(|w| w == crate::formats::CUT) {
+                return Err("El archivo está cortado: le falta el final.".into());
+            }
             if p.pages.is_empty() {
                 return Err("La presentación no tiene diapositivas.".into());
             }
             let mut warnings = conv;
             warnings.append(&mut p.warnings);
             set_fonts(&mut warnings, &f);
+            let undeclared = p.pages.iter().flat_map(|g| &g.texts).filter(|t| t.source.lang == document::lang::UNSPECIFIED).map(|t| &*t.shape.text);
+            sender(Event::Guess(id, guessed(undeclared)));
             sender(Event::Slides(id, p));
             Ok(Some(warnings))
         }
@@ -1102,7 +1126,7 @@ impl App {
             help_box: None,
             help_keys: "",
             still: None,
-            libre_keys: Default::default(),
+            key_set: Default::default(),
             enter_goes: Default::default(),
             own_keys: Default::default(),
             compose: Default::default(),
@@ -1219,6 +1243,7 @@ impl App {
             modify: Default::default(),
             told: Told::default(),
             csv: None,
+            guess: None,
             part_of: None,
             saving: None,
         });
@@ -1286,10 +1311,11 @@ impl App {
     }
     fn launch(&mut self, id: u64, path: PathBuf, closed: Arc<AtomicBool>) {
         self.signing.expect(id);
+        let whole = self.tabs.iter().any(|p| p.id == id && p.reloading && !p.is_cut());
         let em = self.sender.clone();
         let thread = move || {
             // A strange file must never bring the application down.
-            let (r, m) = crate::modify::watch(|| catch_unwind(AssertUnwindSafe(|| crate::pdf_open::stopped_by(closed.clone(), || read(id, &path, &em, &closed)))));
+            let (r, m) = crate::modify::watch(|| catch_unwind(AssertUnwindSafe(|| crate::pdf_open::stopped_by(closed.clone(), || read(id, &path, whole, &em, &closed)))));
             if matches!(r, Ok(Ok(Some(_)))) {
                 em(Event::Modify(id, m));
             }
@@ -1386,6 +1412,10 @@ impl App {
                 self.summary = None;
             }
             Event::Reading(id, r) => self.csv_read(id, *r),
+            Event::Guess(id, l) => {
+                let i = de(&mut self.tabs, id)?;
+                self.tabs[i].guess = l;
+            }
             Event::Imported(id, r) => self.imported(id, r),
             Event::Word(id, p, at) => {
                 let Some(i) = de(&mut self.tabs, id) else { return None };
@@ -1409,6 +1439,9 @@ impl App {
                 let mut seen = std::collections::HashSet::new();
                 self.tabs[i].warnings = a.into_iter().filter(|x| seen.insert(x.clone())).collect();
                 self.tabs[i].is_loading = false;
+                if self.tabs[i].is_cut() {
+                    self.tabs[i].note = Some("El archivo está cortado y falta el final. Se guarda con otro nombre: el original no se cambia".into());
+                }
                 csv_band::name_sheet(&mut self.tabs[i]);
                 self.password_read(i);
                 let p = &mut self.tabs[i];

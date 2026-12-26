@@ -36,6 +36,22 @@ pub fn name(n: u16) -> Option<Arc<str>> {
     TABLE.lock().ok()?.get(i).cloned()
 }
 
+/// The text of the body that says no language, until there is enough to tell which one it is.
+pub fn undeclared(d: &crate::Document) -> Vec<&str> {
+    let (mut v, mut long) = (vec![], 0);
+    for s in &d.sections {
+        crate::paragraphs(&s.blocks, &mut |p| {
+            for t in &p.chunks {
+                if let (crate::RunContent::Text(x), UNSPECIFIED, true) = (&t.content, t.prop.lang, long < 40_000) {
+                    long += x.len();
+                    v.push(&**x);
+                }
+            }
+        });
+    }
+    v
+}
+
 /// Language tag most used in the text of the body.
 pub fn main_language(d: &crate::Document) -> Option<String> {
     let mut count: std::collections::HashMap<u16, usize> = Default::default();

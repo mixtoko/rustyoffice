@@ -26,6 +26,10 @@ pub(in crate::ui) enum Mode {
 pub(in crate::ui) struct Extra {
     /// The effect that the tab of the animations says things of.
     pub one_effect: super::at_hand::Effects,
+    /// The transition of the slide in view, as last read.
+    pub coming: Option<super::at_hand::Read>,
+    /// The layouts, as the menu last opened shows them.
+    pub(super) layouts: Vec<super::layout_menu::Sample>,
     /// Another view was painted last, without the panel of the normal one.
     pub panel_away: bool,
     /// Zoom over "fit to window"; `None` is fit.
@@ -63,6 +67,9 @@ pub(in crate::ui) struct Extra {
     pub design_only: Option<Vec<usize>>,
     /// The motion path being drawn is for this shape, and for this effect if it already has one.
     pub path: Option<(u32, Option<usize>)>,
+    pub pens: super::pen_tool::Pens,
+    /// Several shapes are aligned with the page, and not one with another.
+    pub to_page: bool,
     pub outline: super::outline::OutlineView,
     pub media: super::media_view::MediaCache,
     /// Videos being read in another thread, to be inserted.
@@ -320,6 +327,7 @@ impl App {
                     self.notify(e);
                     return true;
                 }
+                self.draw_layouts();
                 let Some(v) = self.slides() else { return true };
                 let i = v.current;
                 let Some(e) = v.editor.as_mut() else { return true };

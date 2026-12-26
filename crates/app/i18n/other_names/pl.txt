@@ -167,6 +167,11 @@ Impress(Extra(ShowSettings))	przygotuj pokaz slajdów; pokaz w pętli; kiosk
 Present	od początku; rozpocznij pokaz slajdów
 Impress(Mode(3))	widok konspektu
 LineSpacingMenu	interlinia; odstęp między akapitami
+Ribbon(Part(Slides(Pen(1))))	zakreślacz; zaznaczanie pdf; adnotacje
+Ribbon(Part(Slides(Pen(0))))	pióro; atrament; bazgroły; rysuj; adnotacje
+Ribbon(Part(Slides(Looks(false))))	szybkie style; galeria stylów
+Ribbon(Part(Slides(Looks(true))))	ramka obrazu; efekty obrazu
+Ribbon(Part(Slides(SwapFont)))	zamień czcionki; zmień wszystkie czcionki
 =draw
 Shared(ToDiagram)	konwertuj na smartart
 Impress(Master(BackgroundMenu))	formatuj tło; style tła; kolor tła; obraz tła
@@ -184,3 +189,8 @@ LineSpacingMenu	interlinia; odstęp między akapitami
 >Insertar/Conector	łączniki; linia między kształtami; schemat blokowy
 Impress(Drawing(Tool(PageDialog)))	rozmiar strony; rozmiar papieru; orientacja; marginesy; plakat; a3
 WriterLayout(Redact(Drag))	zaczernij; ukryj dane
+Ribbon(Part(Slides(Pen(1))))	zakreślacz; zaznaczanie pdf; adnotacje
+Ribbon(Part(Slides(Pen(0))))	pióro; atrament; bazgroły; rysuj; adnotacje
+Ribbon(Part(Slides(Looks(false))))	szybkie style; galeria stylów
+Ribbon(Part(Slides(Looks(true))))	ramka obrazu; efekty obrazu
+Ribbon(Part(Slides(SwapFont)))	zamień czcionki; zmień wszystkie czcionki

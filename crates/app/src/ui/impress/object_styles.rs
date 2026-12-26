@@ -124,6 +124,11 @@ impl Content for NewStyle {
 }
 impl SlidesView {
     /// Those chosen that can have a style.
+    /// The shapes chosen, also those of the layout.
+    pub(super) fn dressed(&self) -> Vec<u32> {
+        let writing = self.text.as_ref().map(|t| t.shape);
+        self.shapes().iter().filter(|f| (self.sel.contains(&f.id) || writing == Some(f.id)) && !f.framed).map(|f| f.id).collect()
+    }
     fn styled(&self) -> Vec<u32> {
         let writing = self.text.as_ref().map(|t| t.shape);
         self.shapes().iter().filter(|f| (self.sel.contains(&f.id) || writing == Some(f.id)) && !f.framed && !f.group && f.placeholder.is_none()).map(|f| f.id).collect()

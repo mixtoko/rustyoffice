@@ -15,6 +15,7 @@ mod chart_looks;
 pub(super) use chart_looks::Dress;
 mod kept;
 pub(super) mod table_looks;
+pub(super) mod quick_looks;
 mod tips;
 pub(super) mod parts;
 pub mod offer;
@@ -103,6 +104,8 @@ pub(super) enum Item {
     Gallery(Action, u8),
     /// The styles of a table, and the dialog with all of them.
     Tables(Action),
+    /// The looks of the shapes or, with `true`, those of the pictures.
+    Quick(bool),
 }
 #[derive(Clone, Copy)]
 pub(super) enum Mini {
@@ -219,6 +222,8 @@ pub(super) fn write(a: &mut crate::settings::Settings, ribbon: bool) {
 /// How a button looks.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Look {
+    /// A look for a shape or a picture (`quick_looks`).
+    Quick(u16),
     Big,
     /// The lower half of a big one, with its text.
     BigList,
@@ -304,6 +309,7 @@ pub(super) struct State {
     /// The styles of the table of the cursor, and a count that grows when they may look different.
     tables: table_looks::Shelf,
     tables_at: u32,
+    quick: quick_looks::Colors,
     /// The version of the document in the last frame.
     version: Option<u64>,
     /// The tab that came by itself with what was inserted, and the one there was before.
@@ -756,6 +762,11 @@ impl App {
                 Item::Tables(a) => {
                     x = self.lay_pile(&mut v, &mut pile, x, level);
                     x = lay_tables(&mut v, x, [table_looks::MOST as u16, 5, 3][level as usize], a, crate::lang::tr("Estilos de tabla"));
+                    continue;
+                }
+                Item::Quick(pictures) => {
+                    x = self.lay_pile(&mut v, &mut pile, x, level);
+                    x = quick_looks::lay(&mut v, x, [quick_looks::MOST as u16, 5, 3][level as usize], pictures);
                     continue;
                 }
                 Item::Gallery(a, n) => {
@@ -1220,6 +1231,7 @@ impl App {
         self.lay_ribbon(aw);
         let Some(l) = self.ribbon.laid.take() else { return };
         self.ask_tables(&l);
+        self.ask_look_colors(&l);
         self.ask_states(&l);
         self.paint_laid(o, &l, 0., TAB_HEIGHT + BAR_HEIGHT, aw, t);
         self.ribbon.laid = Some(l);
@@ -1275,10 +1287,13 @@ impl App {
             let Some(now) = self.paint_table_look(o, i as usize, c, t) else { return };
             on = Some(now);
         }
+        if let (Look::Quick(_), Action::Ribbon(Op::Part(parts::Part::Slides(impress::at_hand::AtHand::Look(k))))) = (b.look, b.a) {
+            self.paint_look_sample(o, k, c, t);
+        }
         // These say what they are with a box, as in a dialog.
         let ticked = matches!(b.a, Action::Ribbon(Op::Part(p)) if parts::ticks(p)).then_some(on == Some(true));
         let over = inside(c, self.mouse.0, self.mouse.1);
-        let lit = if matches!(b.look, Look::Table(_)) {
+        let lit = if matches!(b.look, Look::Table(_) | Look::Quick(_)) {
             None
         } else if on == Some(true) && ticked.is_none() { Some(t.active_header) } else { (over && can).then_some(t.over) };
         if let Some(color) = lit {
@@ -1329,13 +1344,13 @@ impl App {
                 }
                 self.raw_clipped(o, &s, c[0] + 6. + icon, middle, c[2] - 20. - icon, SIZE, color);
             }
-            Look::Style(_) | Look::Pick(_) | Look::Design(_) | Look::ChartStyle(_) | Look::ChartColors(_) | Look::Table(_) => {
+            Look::Style(_) | Look::Pick(_) | Look::Design(_) | Look::ChartStyle(_) | Look::ChartColors(_) | Look::Table(_) | Look::Quick(_) => {
                 let current = on == Some(true);
                 if let Look::Design(i) = b.look {
                     self.paint_design_slide(o, i as usize, c);
                 }
                 self.paint_chart_look(o, b.look, c);
-                let edge = if current || over && matches!(b.look, Look::Design(_) | Look::ChartStyle(_) | Look::ChartColors(_) | Look::Table(_)) { t.accent } else { t.line };
+                let edge = if current || over && matches!(b.look, Look::Design(_) | Look::ChartStyle(_) | Look::ChartColors(_) | Look::Table(_) | Look::Quick(_)) { t.accent } else { t.line };
                 o.extend(render::frame(c[0], c[1], c[2], c[3], if current { 1.5 } else { 1. / self.e }, edge));
                 if let (Look::Style(i), Some(s)) = (b.look, style) {
                     self.paint_style(o, s, i as usize, c, t);
@@ -1671,6 +1686,7 @@ fn without_place(k: Kind) -> Vec<(u8, u8)> {
                 }
                 Item::Styles => orders.push(Action::StylesMenu),
                 Item::Gallery(a, _) | Item::Tables(a) => orders.push(a),
+                Item::Quick(_) => {}
             }
         }
     }
