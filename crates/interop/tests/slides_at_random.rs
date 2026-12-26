@@ -471,6 +471,12 @@ fn libreoffice_opens_what_is_left() {
         std::fs::write(d.join(format!("odf/{seed}.{}", if t.drawing { "odg" } else { "odp" })), &t.files[1]).unwrap();
         seeds.push((seed, t.drawing));
     }
+    // Before too, to have those that it does not open.
+    if let Ok(p) = std::env::var("SLIDES_KEEP") {
+        for (k, f) in ["pptx", "odf"].iter().flat_map(|k| std::fs::read_dir(d.join(k)).unwrap().map(move |f| (k, f.unwrap().path()))) {
+            std::fs::copy(&f, format!("{p}/{k}-{}", f.file_name().unwrap().to_string_lossy())).unwrap();
+        }
+    }
     for k in ["pptx", "odf"] {
         let mut files: Vec<_> = std::fs::read_dir(d.join(k)).unwrap().map(|f| f.unwrap().path()).collect();
         // It may fall when it closes one that it has already written: it goes on with the rest.

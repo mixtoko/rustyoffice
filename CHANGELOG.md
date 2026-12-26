@@ -303,6 +303,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- **RustyImpress: a PPTX that starts with a custom show opens in LibreOffice after deleting or moving slides.** LibreOffice closed, or showed other slides: it looks for them by the number of their file, and now they are numbered in their order.
 - **RustyCalc: a workbook with a broken link to another file is saved as an ODS that opens.** What was kept of the other workbook was left without its end, and no program could read the file.
 - RustyWriter: a small DOCX with a style of thousands of properties, used by many tables, no longer blocks the program for many seconds.
 - RustyImpress and RustyDraw: words with the automatic color in a paragraph, or in a graphic style, that has another were read from ODP and ODG with that other one. And a fixed color that LibreOffice
