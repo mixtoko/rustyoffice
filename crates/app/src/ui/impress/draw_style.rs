@@ -41,6 +41,8 @@ pub(super) fn changed(d: &Dialog, was: &[(u8, String)], id: u8, lo: f64, hi: f64
 
 /// After those of `DASHES`: with lengths of its own.
 const OWN: usize = DASHES.len();
+/// The one it starts from, which is like none of those.
+const FRESH: (u16, u16) = (500, 200);
 
 struct LineDialog {
     ids: Vec<u32>,
@@ -90,7 +92,7 @@ impl App {
         let was = vec![(WIDTH, text(one(&|l| l.width), look.width)), (TRANSPARENCY, text(one(&|l| l.transparency), look.transparency * 100.))];
         let own = v.editor.as_mut().and_then(|e| e.line_own_dash(i, s[0].id));
         // What a dash of its own starts from.
-        let parts = own.unwrap_or((400, 300));
+        let parts = own.unwrap_or(FRESH);
         let mut was = was;
         was.extend([(LONG, trim(parts.0 as f32 / 100.)), (GAP, trim(parts.1 as f32 / 100.))]);
         let now = (s[0].look.line.is_some(), Some(look.color), if own.is_some() { OWN } else { index(&DASHES, dash) }, ends.map(|e| index(&ARROWHEADS, e)));
@@ -195,7 +197,7 @@ impl Content for LineDialog {
             if now.2 == OWN {
                 let most = ooxml::dash::LONGEST;
                 let part = |id: u8, was: u16| changed(d, &self.was, id, 0.05, most).map(|v| v.map_or(was, |v| (v * 100.).round() as u16));
-                let was = self.own.unwrap_or((400, 300));
+                let was = self.own.unwrap_or(FRESH);
                 let new = (part(LONG, was.0)?, part(GAP, was.1)?);
                 c.own_dash = Some(new).filter(|n| Some(*n) != self.own);
             }

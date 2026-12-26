@@ -50,8 +50,8 @@ fn own_lengths(v: &[(f64, f64)], round: bool) -> Option<(u16, u16)> {
     if v.iter().any(|x| (x.0 - long).abs() > 0.01 || (x.1 - gap).abs() > 0.01) {
         return None;
     }
-    // One with a name as LibreOffice writes it with round ends.
-    if round && own_of(long - 0.99, gap + 0.99).is_none() && long > 1.03 {
+    // One with a name as LibreOffice writes it with round ends: 4.99 and 2.01, not 5 and 2.
+    if round && DASHES.iter().any(|d| d.1 == 0 && (d.2 + 0.99 - long).abs() < 0.005 && (d.3 - 0.99 - gap).abs() < 0.005) {
         return None;
     }
     own_of(long, gap)
@@ -129,6 +129,7 @@ mod tests {
         for (cap, v, want) in [
             ("", "<a:ds d=\"600000\" sp=\"250000\"/>", Some((600, 250))),
             (" cap=\"rnd\"", "<a:ds d=\"600000\" sp=\"250000\"/>", Some((600, 250))),
+            (" cap=\"rnd\"", "<a:ds d=\"500000\" sp=\"200000\"/>", Some((500, 200))),
             ("", "<a:ds d=\"50%\" sp=\"1250%\"/><a:ds d=\"50000\" sp=\"1250000\"/>", Some((50, 1250))),
             // With a name, with dots, without a gap, and out of all measure.
             ("", "<a:ds d=\"400000\" sp=\"300000\"/>", None),

@@ -339,6 +339,10 @@ impl App {
             }
         }
         settings::set_ui_scale(p.scale);
+        if p.r1c1 != ::spreadsheet::r1c1::on() && !cfg!(test) {
+            // What is being typed is read as it was written.
+            self.confirm_cell(0, 0);
+        }
         crate::regional::formulas(&settings::current());
         impress::units::forget();
         measures::forget();

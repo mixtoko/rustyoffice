@@ -6,7 +6,7 @@ use crate::text::{compose, Run};
 use crate::{inside, Rect, Theme};
 use render::{frame, Fonts, Canvas, Command, Dash, Painter};
 use spreadsheet::styles::{HAlign, VAlign, Side, Stroke};
-use spreadsheet::{letters, Anchor, Cell, Content, Axis, Sheet, Workbook, Range, Kind, MAX_COLS, MAX_ROWS};
+use spreadsheet::{Anchor, Cell, Content, Axis, Sheet, Workbook, Range, Kind, MAX_COLS, MAX_ROWS};
 use spreadsheet::shape_words::InShape;
 use std::sync::Arc;
 

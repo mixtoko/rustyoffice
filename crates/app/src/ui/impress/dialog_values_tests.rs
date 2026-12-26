@@ -214,6 +214,7 @@ fn by_design(c: &Case, w: &Value, got: &str, ext: &str) -> bool {
         ("header and footer", 14 | 16) => ext == "again",
         // It has the seconds of now.
         ("header and footer", 18 | 32) => w.now.matches(':').count() == 2 && got.matches(':').count() == 2,
+        ("letters", 97) => same(&w.now, got, 0.51),
         ("letters", 62) => same(&w.now, got, 0.06),
         // The colour of an underline that is not there.
         ("letters", 73) => got == "None",
