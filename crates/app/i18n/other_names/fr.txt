@@ -104,6 +104,7 @@ Ribbon(Part(Slides(Pen(1))))	surligneur; surligner un pdf; annoter
 Ribbon(Part(Slides(Pen(0))))	stylo; encre; griffonner; dessiner; annoter
 Ribbon(Part(Slides(Looks(false))))	styles rapides; galerie de styles
 Ribbon(Part(Slides(Looks(true))))	cadre d'image; effets d'image
+Ribbon(Part(Slides(SwapFont)))	remplacer des polices; changer toutes les polices
 =draw
 Shared(ToDiagram)	convertir en smartart
 Impress(Master(BackgroundMenu))	mise en forme de l'arrière-plan; styles d'arrière-plan; couleur de fond; image de fond
@@ -125,3 +126,4 @@ Ribbon(Part(Slides(Pen(1))))	surligneur; surligner un pdf; annoter
 Ribbon(Part(Slides(Pen(0))))	stylo; encre; griffonner; dessiner; annoter
 Ribbon(Part(Slides(Looks(false))))	styles rapides; galerie de styles
 Ribbon(Part(Slides(Looks(true))))	cadre d'image; effets d'image
+Ribbon(Part(Slides(SwapFont)))	remplacer des polices; changer toutes les polices

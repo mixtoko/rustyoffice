@@ -183,13 +183,12 @@ pub(in crate::ui) fn ends(f: &ShapeView) -> [(f32, f32); 2] {
     [a, b].map(|p| if f.rotation != 0. { paint::rotate(p, f, f.rotation) } else { p })
 }
 
-/// New boxes to align (`mode` 0..6 as in `ALIGNMENTS`) or distribute shapes. With one shape, it
-/// aligns to the page.
-pub(in crate::ui) fn align(bboxes: &[(u32, [f32; 4])], mode: u8, page: (f32, f32)) -> Vec<(u32, [f32; 4])> {
+/// New boxes to align (`mode` 0..6 as in `ALIGNMENTS`) shapes: one with another, or with the page. One alone, with the page.
+pub(in crate::ui) fn align(bboxes: &[(u32, [f32; 4])], mode: u8, page: (f32, f32), to_page: bool) -> Vec<(u32, [f32; 4])> {
     if bboxes.is_empty() {
         return vec![];
     }
-    let (x0, y0, x1, y1) = if bboxes.len() == 1 {
+    let (x0, y0, x1, y1) = if to_page || bboxes.len() == 1 {
         (0., 0., page.0, page.1)
     } else {
         bboxes.iter().fold((f32::MAX, f32::MAX, f32::MIN, f32::MIN), |m, (_, c)| (m.0.min(c[0]), m.1.min(c[1]), m.2.max(c[0] + c[2]), m.3.max(c[1] + c[3])))
@@ -210,19 +209,22 @@ pub(in crate::ui) fn align(bboxes: &[(u32, [f32; 4])], mode: u8, page: (f32, f32
         })
         .collect()
 }
-/// Equal gaps between shapes, keeping the first and the last where they are.
-pub(in crate::ui) fn distribute(bboxes: &[(u32, [f32; 4])], horizontal: bool) -> Vec<(u32, [f32; 4])> {
-    if bboxes.len() < 3 {
+/// Equal gaps between shapes, keeping the first and the last where they are; in a page of that size, also between them and its sides.
+pub(in crate::ui) fn distribute(bboxes: &[(u32, [f32; 4])], horizontal: bool, page: Option<(f32, f32)>) -> Vec<(u32, [f32; 4])> {
+    if bboxes.len() < if page.is_some() { 1 } else { 3 } {
         return vec![];
     }
     let (a, l) = if horizontal { (0, 2) } else { (1, 3) };
     let mut v = bboxes.to_vec();
     v.light_sort_by(|p, q| (p.1[a] + p.1[l] / 2.).total_cmp(&(q.1[a] + q.1[l] / 2.)));
-    let begin = v[0].1[a];
-    let end = v[v.len() - 1].1[a] + v[v.len() - 1].1[l];
+    let (begin, end) = match page {
+        Some(p) => (0., if horizontal { p.0 } else { p.1 }),
+        None => (v[0].1[a], v[v.len() - 1].1[a] + v[v.len() - 1].1[l]),
+    };
     let busy: f32 = v.iter().map(|c| c.1[l]).sum();
-    let stub = (end - begin - busy) / (v.len() - 1) as f32;
-    let mut pos = begin;
+    let gaps = if page.is_some() { v.len() + 1 } else { v.len() - 1 };
+    let stub = (end - begin - busy) / gaps as f32;
+    let mut pos = begin + if page.is_some() { stub } else { 0. };
     for c in &mut v {
         c.1[a] = pos;
         pos += c.1[l] + stub;
@@ -523,16 +525,19 @@ impl App {
                 let mut v: Vec<bar::Choice> = ALIGNMENTS.iter().enumerate().map(|(k, n)| op(crate::lang::trc("vertical", n), "", od(OpD::Align(k as u8)))).collect();
                 v.extend([rule(), op("Distribuir en horizontal", "", od(OpD::Distribute(true))), op("Distribuir en vertical", "", od(OpD::Distribute(false)))]);
                 v.extend(curve_edit::size_items());
+                let (to_page, drawing) = self.slides().map(|v| (v.extra.to_page, v.drawing.is_some()))?;
+                v.push(rule());
+                v.extend([(if drawing { "Alinear con la página" } else { "Alinear con la diapositiva" }, true), ("Alinear entre sí", false)].map(|(n, on)| op(format!("{}{}", if on == to_page { "✓ " } else { bar::NO_MARK }, crate::lang::tr(n)), "", at_hand::at_hand(at_hand::AtHand::ToPage(on)))));
                 self.menu_op(Op::Drawing(d), v);
             }
             OpD::Align(_) | OpD::Distribute(_) => {
                 let bboxes = self.selected();
-                let page = self.slides()?.sizes();
+                let (page, to_page) = self.slides().map(|v| (v.sizes(), v.extra.to_page))?;
                 // Turned ones, by the room they take up.
                 let taken: Vec<(u32, [f32; 4])> = self.slides().map(|v| bboxes.iter().map(|(id, c)| (*id, transform::extent(*c, v.shape(*id).map_or(0., |f| f.rotation)))).collect()).unwrap_or_default();
                 let new_items = match d {
-                    OpD::Align(k) => align(&taken, k, page),
-                    OpD::Distribute(h) => distribute(&taken, h),
+                    OpD::Align(k) => align(&taken, k, page, to_page),
+                    OpD::Distribute(h) => distribute(&taken, h, to_page.then_some(page)),
                     _ => vec![],
                 };
                 let of = |v: &[(u32, [f32; 4])], id: u32| v.iter().find(|x| x.0 == id).map_or([0.; 4], |x| x.1);
@@ -1155,18 +1160,18 @@ mod tests {
     #[test]
     fn align_and_distribute() {
         let c = [(1, [10., 10., 20., 20.]), (2, [50., 30., 10., 40.]), (3, [100., 0., 30., 10.])];
-        let a = align(&c, 0, (500., 400.));
+        let a = align(&c, 0, (500., 400.), false);
         assert!(a.iter().all(|x| x.1[0] == 10.));
-        let a = align(&c, 2, (500., 400.));
+        let a = align(&c, 2, (500., 400.), false);
         assert!(a.iter().all(|x| x.1[0] + x.1[2] == 130.));
-        let a = align(&c, 4, (500., 400.));
+        let a = align(&c, 4, (500., 400.), false);
         assert!(a.iter().all(|x| x.1[1] + x.1[3] / 2. == 35.));
         // One shape goes to the page.
-        assert_eq!(align(&c[..1], 1, (500., 400.))[0].1, [240., 10., 20., 20.]);
-        let d = distribute(&c, true);
+        assert_eq!(align(&c[..1], 1, (500., 400.), false)[0].1, [240., 10., 20., 20.]);
+        let d = distribute(&c, true, None);
         let gaps: Vec<f32> = d.windows(2).map(|w| w[1].1[0] - (w[0].1[0] + w[0].1[2])).collect();
         assert!((gaps[0] - gaps[1]).abs() < 1e-4 && d[0].1[0] == 10. && d[2].1[0] == 100.);
-        assert!(distribute(&c[..2], false).is_empty());
+        assert!(distribute(&c[..2], false, None).is_empty());
     }
     #[test]
     fn freehand_without_extra_points() {

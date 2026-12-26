@@ -60,6 +60,7 @@ pub use outline::{OutlineSlide, MAX_LEVEL as MAX_OUTLINE_LEVEL};
 mod footer;
 mod stroke;
 mod curves;
+mod typefaces;
 mod usual;
 mod designs;
 mod holders;

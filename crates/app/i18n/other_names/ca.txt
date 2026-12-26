@@ -104,6 +104,7 @@ Ribbon(Part(Slides(Pen(1))))	ressaltador; subratllador; anotar
 Ribbon(Part(Slides(Pen(0))))	bolígraf; tinta; gargot; dibuixar; anotar
 Ribbon(Part(Slides(Looks(false))))	estils ràpids; galeria d'estils
 Ribbon(Part(Slides(Looks(true))))	marc de la imatge; efectes d'imatge
+Ribbon(Part(Slides(SwapFont)))	substitueix les fonts; canviar totes les fonts
 =draw
 Shared(ToDiagram)	convertir en smartart
 Impress(Master(BackgroundMenu))	format del fons; estils de fons; color de fons; imatge de fons
@@ -125,3 +126,4 @@ Ribbon(Part(Slides(Pen(1))))	ressaltador; subratllador; anotar
 Ribbon(Part(Slides(Pen(0))))	bolígraf; tinta; gargot; dibuixar; anotar
 Ribbon(Part(Slides(Looks(false))))	estils ràpids; galeria d'estils
 Ribbon(Part(Slides(Looks(true))))	marc de la imatge; efectes d'imatge
+Ribbon(Part(Slides(SwapFont)))	substitueix les fonts; canviar totes les fonts

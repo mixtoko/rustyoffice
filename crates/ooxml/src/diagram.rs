@@ -1,11 +1,13 @@
-//! Diagrams made from a list of texts with levels: a list, a process, a cycle, a hierarchy or a
-//! pyramid. What comes out is a group of ordinary shapes with the colours of the theme, so any
+//! Diagrams made from a list of texts with levels: a list, a process, a cycle, a hierarchy, a
+//! pyramid, a timeline, a matrix, a Venn diagram or a funnel. What comes out is a group of ordinary shapes with the colours of the theme, so any
 //! program shows it as it is; the names of the shapes say how to take the list out of them again.
 use crate::connector::{route, ConnectorKind, Xf};
 use crate::theme::Theme;
 use crate::tree::{escape, Elem};
 use crate::light_sort::LightSort as _;
 use std::fmt::Write as _;
+
+mod more;
 
 pub const MAX_ITEMS: usize = 60;
 pub const MAX_LEVELS: u8 = 5;
@@ -29,16 +31,20 @@ pub enum Kind {
     Cycle,
     Hierarchy,
     Pyramid,
+    Timeline,
+    Matrix,
+    Venn,
+    Funnel,
 }
 impl Kind {
-    pub const ALL: [Kind; 5] = [Kind::List, Kind::Process, Kind::Cycle, Kind::Hierarchy, Kind::Pyramid];
+    pub const ALL: [Kind; 9] = [Kind::List, Kind::Process, Kind::Cycle, Kind::Hierarchy, Kind::Pyramid, Kind::Timeline, Kind::Matrix, Kind::Venn, Kind::Funnel];
     /// As the names of the shapes have it.
     fn code(self) -> &'static str {
-        ["list", "process", "cycle", "hierarchy", "pyramid"][self as usize]
+        ["list", "process", "cycle", "hierarchy", "pyramid", "timeline", "matrix", "venn", "funnel"][self as usize]
     }
     /// What the group is called, in Spanish.
     pub fn title(self) -> &'static str {
-        ["Diagrama de lista", "Diagrama de proceso", "Diagrama de ciclo", "Organigrama", "Diagrama de pirámide"][self as usize]
+        ["Diagrama de lista", "Diagrama de proceso", "Diagrama de ciclo", "Organigrama", "Diagrama de pirámide", "Diagrama de cronología", "Diagrama de matriz", "Diagrama de Venn", "Diagrama de embudo"][self as usize]
     }
 }
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -94,6 +100,12 @@ enum Look {
     Solid,
     /// The same one, faint.
     Soft,
+    /// The same one, with what is behind seen through it.
+    Through,
+    /// Only letters, for one of those.
+    Bare,
+    /// Only letters, over the first colour.
+    On,
 }
 #[derive(Clone, Debug)]
 struct Part {
@@ -104,10 +116,12 @@ struct Part {
     /// The items in it.
     items: Vec<usize>,
     left: bool,
+    /// Upside down.
+    turned: bool,
 }
 impl Part {
     fn new(bbox: [f32; 4], look: Look, items: Vec<usize>) -> Part {
-        Part { bbox, preset: "roundRect", adjust: Some(10_000), look, left: items.len() > 1, items }
+        Part { bbox, preset: "roundRect", adjust: Some(10_000), look, left: items.len() > 1, items, turned: false }
     }
     /// The room for its text: its width and its height, without the margins.
     fn room(&self) -> (f32, f32) {
@@ -226,6 +240,10 @@ impl Diagram {
             Kind::Cycle => self.cycle(w, h),
             Kind::Hierarchy => self.hierarchy(w, h),
             Kind::Pyramid => self.pyramid(w, h),
+            Kind::Timeline => self.timeline(w, h),
+            Kind::Matrix => self.matrix(w, h),
+            Kind::Venn => self.venn(w, h),
+            Kind::Funnel => self.funnel(w, h),
         };
         let mut best: Option<(f32, Plan)> = None;
         // The first one that is read well, or the one that is read best.
@@ -539,7 +557,11 @@ impl Look {
     /// The colour it fills with, and that of its letters: its place in the theme.
     fn colors(self, t: &Theme) -> (u32, usize) {
         let accent = t.colors[ACCENT];
-        let fill = if self == Look::Solid { accent } else { crate::theme::tint(accent, 0.8) };
+        let fill = match self {
+            Look::Solid | Look::On => accent,
+            Look::Soft => crate::theme::tint(accent, 0.8),
+            Look::Through | Look::Bare => crate::theme::tint(accent, 0.5),
+        };
         let base = |k: usize| t.unmapped.map_or(t.colors[k], |c| c[k]);
         // White on the colour while it can be read, as Office does.
         let light = contrast(base(1), fill);
@@ -620,13 +642,19 @@ impl Drawn<'_> {
             };
             let (_, letters) = part.look.colors(t);
             let adjust = part.adjust.map_or(String::new(), |v| format!("<{a}:gd name=\"adj\" fmla=\"val {v}\"/>"));
-            let line = if part.look == Look::Solid { format!("<{a}:ln><{a}:noFill/></{a}:ln>") } else { format!("<{a}:ln w=\"9525\"><{a}:solidFill>{accent}</{a}:solidFill></{a}:ln>") };
-            let fill = if part.look == Look::Solid { &accent } else { &soft };
+            let line = if part.look != Look::Soft { format!("<{a}:ln><{a}:noFill/></{a}:ln>") } else { format!("<{a}:ln w=\"9525\"><{a}:solidFill>{accent}</{a}:solidFill></{a}:ln>") };
+            let fill = match part.look {
+                Look::Solid => format!("<{a}:solidFill>{accent}</{a}:solidFill>"),
+                Look::Soft => format!("<{a}:solidFill>{soft}</{a}:solidFill>"),
+                Look::Through => format!("<{a}:solidFill>{}</{a}:solidFill>", color(ACCENT, &format!("<{a}:alpha val=\"50000\"/>"))),
+                Look::Bare | Look::On => format!("<{a}:noFill/>"),
+            };
+            let place_of = Xf { fv: part.turned, ..xf(part.bbox) };
             let [mx, my] = part.margins().map(emu);
             let body = format!("bodyPr wrap=\"square\" lIns=\"{mx}\" tIns=\"{my}\" rIns=\"{mx}\" bIns=\"{my}\" rtlCol=\"0\" anchor=\"ctr\"><{a}:noAutofit/>");
             let owned = own("nvSpPr", first + k as u32, &named, &format!("<{p}:cNvSpPr/>"));
             let tag = if word { "wsp" } else { "sp" };
-            let _ = write!(o, "<{p}:{tag}{}>{owned}<{p}:spPr>{}<{a}:prstGeom prst=\"{}\"><{a}:avLst>{adjust}</{a}:avLst></{a}:prstGeom><{a}:solidFill>{fill}</{a}:solidFill>{line}</{p}:spPr>", if place == Place::Sheet { " macro=\"\" textlink=\"\"" } else { "" }, frame(&xf(part.bbox)), part.preset);
+            let _ = write!(o, "<{p}:{tag}{}>{owned}<{p}:spPr>{}<{a}:prstGeom prst=\"{}\"><{a}:avLst>{adjust}</{a}:avLst></{a}:prstGeom>{fill}{line}</{p}:spPr>", if place == Place::Sheet { " macro=\"\" textlink=\"\"" } else { "" }, frame(&place_of), part.preset);
             let texts = if word { self.word_texts(part, letters, t, literal) } else { self.texts(part, a, &color(letters, "")) };
             let _ = match (word, part.items.is_empty()) {
                 (true, true) => write!(o, "<{p}:{body}</{p}:bodyPr></{p}:{tag}>"),

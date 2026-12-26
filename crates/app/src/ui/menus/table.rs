@@ -323,6 +323,7 @@ const EDIT_CALC: &[Row] = &[
     ], &[Menu(tr(Tr::Menu))]),
     Always("Vínculos con otros libros…", "", opens(Open::Books)),
 ];
+const SWAP_FONT: Row = Always("Reemplazar fuente…", "", at_hand(AtHand::SwapFont));
 const EDIT_IMPRESS: &[Row] = &[
     UNDO, REDO, REPEAT, Line,
     CUT, COPY, PASTE, PASTE_SOURCE, PASTE_HERE, Always("Pegar con el diseño de aquí", "Ctrl+Mayús+V", Action::PasteValues), Always("Pegado especial…", "", deck(DeckCmd::PasteSpecial)), PASTE_SHEET, Do("Duplicar…", obj(OpO::DuplicateDialog)), Line,
@@ -528,14 +529,14 @@ const SLIDE_LISTS: Row = Sub("Listas", &[BULLETS, NUMBERS, Always("Lista de vari
 const FORMAT_IMPRESS: &[Row] = &[
     TEXT, ALIGN_TEXT, SLIDE_LISTS, Line,
     BRUSH, Do("Estilo de objeto…", thing(ObjectCmd::Style)), Do("Guardar como estilo…", thing(ObjectCmd::NewStyle)), Line,
-    LETTERS, Always("Párrafo…", "", obj(OpO::Paragraph)), Line,
+    LETTERS, Always("Párrafo…", "", obj(OpO::Paragraph)), SWAP_FONT, Line,
     PLACE, PROTECT, Always("Color de fondo", "", Action::MenuColor(true)), Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Línea…", "", dr(DrawCmd::LineDialog)), CROP, PICTURE, RECOLOR, FILTER, IMAGE_MAP, Always("Reproducción del audio o vídeo…", "", show(OpX::MediaOptions)), CLICK, Line,
     ORDER, ALIGN_SHAPES, TURN, GROUP, CURVES, COMBINE, Rest,
 ];
 const FORMAT_DRAW: &[Row] = &[
     TEXT, ALIGN_TEXT, Sub("Listas", &[BULLETS, NUMBERS], &[]), Line,
     BRUSH, Do("Estilo de objeto…", thing(ObjectCmd::Style)), Do("Guardar como estilo…", thing(ObjectCmd::NewStyle)), Line,
-    LETTERS, Always("Párrafo…", "", obj(OpO::Paragraph)), Line,
+    LETTERS, Always("Párrafo…", "", obj(OpO::Paragraph)), SWAP_FONT, Line,
     PLACE, PROTECT,
     Sub("Área", &[Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color de fondo", "", Action::MenuColor(true)), Always("Estilo de relleno…", "", dr(DrawCmd::FillMenu)), Always("Rellenar con una imagen…", "", dr(DrawCmd::PictureFill))], &[]),
     Sub("Línea", &[Always("Línea…", "", dr(DrawCmd::LineDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Grosor de la línea", "", od(OpD::WidthMenu)), Always("Estilo de la línea", "", od(OpD::DashMenu)), Always("Puntas de flecha", "", od(OpD::ArrowheadsMenu)), Always("Línea de cota…", "", dr(DrawCmd::MeasureDialog))], &[]), CROP, PICTURE, RECOLOR, FILTER, IMAGE_MAP, CLICK, Line,

@@ -104,6 +104,7 @@ Ribbon(Part(Slides(Pen(1))))	evidenziatore; evidenziare un pdf; annotare
 Ribbon(Part(Slides(Pen(0))))	penna; input penna; scarabocchio; disegnare; annotare
 Ribbon(Part(Slides(Looks(false))))	stili veloci; raccolta stili
 Ribbon(Part(Slides(Looks(true))))	cornice immagine; effetti immagine
+Ribbon(Part(Slides(SwapFont)))	sostituisci tipi di carattere; cambiare tutti i caratteri
 =draw
 Shared(ToDiagram)	converti in smartart
 Impress(Master(BackgroundMenu))	formato sfondo; stili sfondo; colore di sfondo; immagine di sfondo
@@ -125,3 +126,4 @@ Ribbon(Part(Slides(Pen(1))))	evidenziatore; evidenziare un pdf; annotare
 Ribbon(Part(Slides(Pen(0))))	penna; input penna; scarabocchio; disegnare; annotare
 Ribbon(Part(Slides(Looks(false))))	stili veloci; raccolta stili
 Ribbon(Part(Slides(Looks(true))))	cornice immagine; effetti immagine
+Ribbon(Part(Slides(SwapFont)))	sostituisci tipi di carattere; cambiare tutti i caratteri

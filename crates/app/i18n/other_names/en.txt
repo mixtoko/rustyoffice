@@ -104,6 +104,7 @@ Ribbon(Part(Slides(Pen(1))))	highlighter; highlight pdf; annotate; felt pen
 Ribbon(Part(Slides(Pen(0))))	pen; ink; scribble; draw; annotate
 Ribbon(Part(Slides(Looks(false))))	quick styles; style gallery; text box styles
 Ribbon(Part(Slides(Looks(true))))	picture frame; picture effects
+Ribbon(Part(Slides(SwapFont)))	replace fonts; substitute font; change all fonts
 =draw
 Shared(ToDiagram)	convert to smartart
 Impress(Master(BackgroundMenu))	format background; background styles; background color; background picture
@@ -125,3 +126,4 @@ Ribbon(Part(Slides(Pen(1))))	highlighter; highlight pdf; annotate; felt pen
 Ribbon(Part(Slides(Pen(0))))	pen; ink; scribble; draw; annotate
 Ribbon(Part(Slides(Looks(false))))	quick styles; style gallery; text box styles
 Ribbon(Part(Slides(Looks(true))))	picture frame; picture effects
+Ribbon(Part(Slides(SwapFont)))	replace fonts; substitute font; change all fonts

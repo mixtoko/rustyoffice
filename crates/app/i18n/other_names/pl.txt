@@ -104,6 +104,7 @@ Ribbon(Part(Slides(Pen(1))))	zakreślacz; zaznaczanie pdf; adnotacje
 Ribbon(Part(Slides(Pen(0))))	pióro; atrament; bazgroły; rysuj; adnotacje
 Ribbon(Part(Slides(Looks(false))))	szybkie style; galeria stylów
 Ribbon(Part(Slides(Looks(true))))	ramka obrazu; efekty obrazu
+Ribbon(Part(Slides(SwapFont)))	zamień czcionki; zmień wszystkie czcionki
 =draw
 Shared(ToDiagram)	konwertuj na smartart
 Impress(Master(BackgroundMenu))	formatuj tło; style tła; kolor tła; obraz tła
@@ -125,3 +126,4 @@ Ribbon(Part(Slides(Pen(1))))	zakreślacz; zaznaczanie pdf; adnotacje
 Ribbon(Part(Slides(Pen(0))))	pióro; atrament; bazgroły; rysuj; adnotacje
 Ribbon(Part(Slides(Looks(false))))	szybkie style; galeria stylów
 Ribbon(Part(Slides(Looks(true))))	ramka obrazu; efekty obrazu
+Ribbon(Part(Slides(SwapFont)))	zamień czcionki; zmień wszystkie czcionki

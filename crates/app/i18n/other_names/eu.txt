@@ -104,6 +104,7 @@ Ribbon(Part(Slides(Pen(1))))	nabarmentzailea; azpimarratzailea; idatzoharrak
 Ribbon(Part(Slides(Pen(0))))	boligrafoa; tinta; marraztu; idatzoharrak
 Ribbon(Part(Slides(Looks(false))))	estilo azkarrak; estiloen galeria
 Ribbon(Part(Slides(Looks(true))))	irudiaren markoa; irudi-efektuak
+Ribbon(Part(Slides(SwapFont)))	ordeztu letra-tipoak; aldatu letra-tipo guztiak
 =draw
 Shared(ToDiagram)	bihurtu smartart
 Impress(Master(BackgroundMenu))	atzeko planoaren formatua; atzeko planoaren kolorea; atzeko planoko irudia
@@ -125,3 +126,4 @@ Ribbon(Part(Slides(Pen(1))))	nabarmentzailea; azpimarratzailea; idatzoharrak
 Ribbon(Part(Slides(Pen(0))))	boligrafoa; tinta; marraztu; idatzoharrak
 Ribbon(Part(Slides(Looks(false))))	estilo azkarrak; estiloen galeria
 Ribbon(Part(Slides(Looks(true))))	irudiaren markoa; irudi-efektuak
+Ribbon(Part(Slides(SwapFont)))	ordeztu letra-tipoak; aldatu letra-tipo guztiak

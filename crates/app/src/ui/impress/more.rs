@@ -68,6 +68,8 @@ pub(in crate::ui) struct Extra {
     /// The motion path being drawn is for this shape, and for this effect if it already has one.
     pub path: Option<(u32, Option<usize>)>,
     pub pens: super::pen_tool::Pens,
+    /// Several shapes are aligned with the page, and not one with another.
+    pub to_page: bool,
     pub outline: super::outline::OutlineView,
     pub media: super::media_view::MediaCache,
     /// Videos being read in another thread, to be inserted.

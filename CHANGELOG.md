@@ -13,6 +13,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyImpress and RustyDraw: a pencil and a marker** (Insert > Draw by Hand). The marker highlights the letters of a text, also those of a PDF opened in RustyDraw, and takes the highlight
   off if it goes over them again; elsewhere it leaves a wide see-through stroke.
 - **RustyImpress and RustyDraw: styles for shapes and for pictures**, drawn in small with the colors of the theme, in the ribbon; next to them, the border of a picture, and shadow and effects.
+- **RustyImpress and RustyDraw: Format > Replace Font…** puts a font where another one is on every slide or page, and in their masters and the theme.
+- **Diagrams: a timeline, a matrix, a Venn diagram and a funnel**, besides the five kinds there were, in the four programs.
+- RustyImpress and RustyDraw: several shapes are aligned and distributed with the slide or the page, or with each other, as chosen in the Align menu.
 - RustyImpress: the layouts are seen in small in the menus of New Slide and Layout.
 - RustyImpress: Slide > Reset Slide puts the placeholders back where the layout says and with its look, with the ones that were deleted. What is written stays.
 

@@ -59,6 +59,7 @@ mod hit;
 mod mouse;
 mod svg;
 mod stroke;
+mod swap_font;
 mod clip;
 pub(super) mod paste_special;
 pub(super) mod objects;

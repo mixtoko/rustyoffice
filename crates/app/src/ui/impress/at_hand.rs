@@ -56,6 +56,10 @@ pub(in crate::ui) enum AtHand {
     /// The colour of the one in the hand: the list, and one.
     PenColors,
     PenColor(u8),
+    /// Puts a font where another one is, in all of it.
+    SwapFont,
+    /// Whether shapes are aligned with the page, or one with another.
+    ToPage(bool),
     /// The borders of the cells: the list, and one of `LINES`.
     Lines,
     Line(u8),
@@ -361,6 +365,13 @@ impl App {
             AtHand::Pen(k) => self.hold_pen(k == 1),
             AtHand::PenColors => self.pen_colors((x, y)),
             AtHand::PenColor(k) => self.pen_color(k),
+            AtHand::SwapFont => self.open_swap_font(),
+            AtHand::ToPage(on) => {
+                if let Some(v) = self.slides() {
+                    v.extra.to_page = on;
+                }
+                self.drawing_op(super::stroke::OpD::AlignMenu);
+            }
             AtHand::Lines => {
                 let mut v: Vec<_> = LINES.iter().enumerate().map(|(k, l)| op(l.0, "", at_hand(AtHand::Line(k as u8)))).collect();
                 v.extend([rule(), op("Más bordes…", "", super::objects::obj(OpO::TableDialog(1)))]);

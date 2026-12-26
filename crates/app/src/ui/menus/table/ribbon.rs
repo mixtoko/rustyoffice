@@ -161,7 +161,7 @@ const EDITING: Set = Set {
     icon: ic::FIND,
     keep: 1,
     corner: None,
-    items: &[SmallBoth(ic::FIND, "", Action::Find, &[on(Action::Find), on(Action::Keys(Do::Replace)), Bar, on(AGAIN)]), Small(ic::REPLACE, "", Action::Keys(Do::Replace)), Small(ic::POINTER, "", Action::All)],
+    items: &[SmallBoth(ic::FIND, "", Action::Find, &[on(Action::Find), on(Action::Keys(Do::Replace)), Bar, on(AGAIN)]), SmallBoth(ic::REPLACE, "", Action::Keys(Do::Replace), &[on(Action::Keys(Do::Replace)), on(at_hand(Hand::SwapFont))]), Small(ic::POINTER, "", Action::All)],
 };
 
 const HOME_WRITER: &[Set] = &[

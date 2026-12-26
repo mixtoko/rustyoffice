@@ -104,6 +104,7 @@ Ribbon(Part(Slides(Pen(1))))	textmarker; pdf markieren; anmerken
 Ribbon(Part(Slides(Pen(0))))	stift; freihand; zeichnen; anmerken
 Ribbon(Part(Slides(Looks(false))))	schnellformatvorlagen; formenarten
 Ribbon(Part(Slides(Looks(true))))	bildrahmen; bildeffekte; bildformatvorlagen
+Ribbon(Part(Slides(SwapFont)))	schriftarten ersetzen; alle schriftarten ändern
 =draw
 Shared(ToDiagram)	in smartart konvertieren
 Impress(Master(BackgroundMenu))	hintergrund formatieren; hintergrundformate; hintergrundfarbe; hintergrundbild
@@ -125,3 +126,4 @@ Ribbon(Part(Slides(Pen(1))))	textmarker; pdf markieren; anmerken
 Ribbon(Part(Slides(Pen(0))))	stift; freihand; zeichnen; anmerken
 Ribbon(Part(Slides(Looks(false))))	schnellformatvorlagen; formenarten
 Ribbon(Part(Slides(Looks(true))))	bildrahmen; bildeffekte; bildformatvorlagen
+Ribbon(Part(Slides(SwapFont)))	schriftarten ersetzen; alle schriftarten ändern

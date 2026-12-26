@@ -104,6 +104,7 @@ Ribbon(Part(Slides(Pen(1))))	realçador; realçar um pdf; anotar
 Ribbon(Part(Slides(Pen(0))))	caneta; tinta; rabisco; desenhar; anotar
 Ribbon(Part(Slides(Looks(false))))	estilos rápidos; galeria de estilos
 Ribbon(Part(Slides(Looks(true))))	moldura da imagem; efeitos da imagem
+Ribbon(Part(Slides(SwapFont)))	substituir tipos de letra; mudar todas as fontes
 =draw
 Shared(ToDiagram)	converter em smartart
 Impress(Master(BackgroundMenu))	formatar fundo; estilos de fundo; cor de fundo; imagem de fundo
@@ -125,3 +126,4 @@ Ribbon(Part(Slides(Pen(1))))	realçador; realçar um pdf; anotar
 Ribbon(Part(Slides(Pen(0))))	caneta; tinta; rabisco; desenhar; anotar
 Ribbon(Part(Slides(Looks(false))))	estilos rápidos; galeria de estilos
 Ribbon(Part(Slides(Looks(true))))	moldura da imagem; efeitos da imagem
+Ribbon(Part(Slides(SwapFont)))	substituir tipos de letra; mudar todas as fontes
