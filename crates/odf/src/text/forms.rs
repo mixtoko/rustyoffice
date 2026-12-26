@@ -4,6 +4,7 @@ use std::borrow::Cow;
 use super::dom::E;
 use super::model::{Form, FormKind, Ins};
 use super::dom::xml_escape;
+use super::word_kept::{put_from, WordKept, CONTROL};
 use std::fmt::Write as _;
 
 const MAX_ITEMS: usize = 2000;
@@ -27,7 +28,7 @@ fn list<'a>(v: impl Iterator<Item = (Option<&'a str>, Option<&'a str>)>) -> Vec<
 /// The field in a `w:sdt`, unless it is one that Word fills in by itself (an index, a picture).
 pub fn from_sdt(x: &E) -> Option<Form> {
     let p = x.child("w:sdtPr")?;
-    if p.elems().any(|h| matches!(h.n.as_str(), "w:docPartObj" | "w:docPartList" | "w:picture" | "w:group" | "w:equation" | "w:citation" | "w:bibliography" | "w15:repeatingSection" | "w15:repeatingSectionItem")) {
+    if p.elems().any(|h| matches!(h.n.as_str(), "w:docPartObj" | "w:docPartList" | "w:picture" | "w:equation" | "w:citation" | "w:bibliography" | "w15:repeatingSection" | "w15:repeatingSectionItem")) {
         return None;
     }
     let items = |l: &E| list(l.children("w:listItem").map(|i| (i.attr("w:displayText"), i.attr("w:value"))));
@@ -44,7 +45,14 @@ pub fn from_sdt(x: &E) -> Option<Form> {
     } else {
         FormKind::Rich
     };
-    Some(Form { name: val(p, "w:alias").unwrap_or("").into(), tag: val(p, "w:tag").unwrap_or("").into(), lock: val(p, "w:lock").unwrap_or("").into(), hint: on(p.child("w:showingPlcHdr"), "w:val"), kind, ..Default::default() })
+    Some(Form { name: val(p, "w:alias").unwrap_or("").into(), tag: val(p, "w:tag").unwrap_or("").into(), lock: val(p, "w:lock").unwrap_or("").into(), hint: on(p.child("w:showingPlcHdr"), "w:val"), kind, word: WordKept::from_word(&CONTROL, p), ..Default::default() })
+}
+/// The field in `ins[i]` becomes one of those that ODF does not have, with what it shows.
+pub fn as_other(ins: &mut Vec<Ins>, i: usize, instr: String) {
+    let Some(Ins::Field { text, pc, .. }) = ins.get(i) else { return };
+    let shown = Ins::Text { t: text.as_str().into(), style: None, pc: pc.clone() };
+    let form = Form { kind: FormKind::Field(instr), old: true, ..Default::default() };
+    ins.splice(i..=i, [Ins::FormStart(Box::new(form)), shown, Ins::FormEnd]);
 }
 /// The field in the `w:ffData` of an old one.
 pub fn from_ffdata(x: &E) -> Option<Form> {
@@ -110,6 +118,7 @@ pub fn docx(f: &Form) -> (String, &'static str) {
         return (begin + if text { "<w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>" } else { "" }, "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>");
     }
     let mut o = String::from("<w:sdt><w:sdtPr>");
+    let start = o.len();
     for (n, v) in [("alias", &f.name), ("tag", &f.tag), ("lock", &f.lock)] {
         if !v.is_empty() {
             let _ = write!(o, "<w:{n} w:val=\"{}\"/>", xml_escape(v));
@@ -146,6 +155,7 @@ pub fn docx(f: &Form) -> (String, &'static str) {
             o.push_str("<w:storeMappedDataAs w:val=\"dateTime\"/><w:calendar w:val=\"gregorian\"/></w:date>");
         }
     }
+    put_from(&f.word, &CONTROL, start, &mut o);
     (o + "</w:sdtPr><w:sdtContent>", "</w:sdtContent></w:sdt>")
 }
 
@@ -169,7 +179,7 @@ pub fn from_control(x: &E) -> Option<Form> {
     } else {
         FormKind::Rich
     };
-    Some(Form { name: a("loext:alias"), tag: a("loext:tag"), lock: a("loext:lock"), hint: is("loext:showing-place-holder"), kind, ..Default::default() })
+    Some(Form { name: a("loext:alias"), tag: a("loext:tag"), lock: a("loext:lock"), hint: is("loext:showing-place-holder"), kind, word: super::word_kept::control_from_odf(x), ..Default::default() })
 }
 /// The field in a `field:fieldmark` or in where one starts.
 pub fn from_mark(x: &E) -> Option<Form> {
@@ -261,6 +271,7 @@ pub fn odt(f: &Form) -> (String, &'static str) {
     attr("alias", &f.name);
     attr("tag", &f.tag);
     attr("lock", &f.lock);
+    super::word_kept::control_to_odf(&f.word, &mut o);
     (format!("{o}>{inside}"), "</loext:content-control>")
 }
 

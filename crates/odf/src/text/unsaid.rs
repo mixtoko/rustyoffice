@@ -4,7 +4,7 @@ use super::dom::E;
 use super::model::Doc;
 use std::collections::{HashMap, HashSet};
 
-const LOST: [&str; 11] = [
+const LOST: [&str; 12] = [
     "Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) se guardan en ODT, pero otros programas no los enseñan.",
     "Las animaciones de las letras se guardan en ODT, pero otros programas las enseñan como un parpadeo.",
     "El texto ajustado a un ancho se guarda en ODT, pero otros programas lo enseñan con su ancho normal.",
@@ -16,6 +16,7 @@ const LOST: [&str; 11] = [
     "Los bordes triples y ondulados se guardan en ODT, pero otros programas los enseñan como continuos o dobles.",
     "La numeración que pasa a cifras los niveles de encima se guarda en ODT, pero otros programas enseñan cada nivel a su manera.",
     "La numeración con un formato que ODT no tiene se guarda, pero otros programas la enseñan con cifras.",
+    "Los estilos de tabla se guardan en ODT como el formato de cada celda.",
 ];
 const EFFECTS: usize = 0;
 const ANIMATED: usize = 1;
@@ -28,6 +29,7 @@ const TRAY: usize = 7;
 const BORDERS: usize = 8;
 const LEGAL: usize = 9;
 const NUMBERS: usize = 10;
+const TABLES: usize = 11;
 
 #[derive(Default)]
 pub(super) struct Unsaid {
@@ -110,7 +112,8 @@ impl Unsaid {
     pub(super) fn styles(&mut self, e: &E) {
         for s in e.children("w:style") {
             let Some(id) = s.attr("w:styleId") else { continue };
-            let lost = all(s);
+            // One that dresses the first row, or one of every two.
+            let lost = all(s) | if s.child("w:tblStylePr").is_some() { 1 << TABLES } else { 0 };
             // One that every paragraph has counts always.
             if matches!(s.attr("w:default"), Some("1" | "true" | "on")) {
                 self.lost |= lost;

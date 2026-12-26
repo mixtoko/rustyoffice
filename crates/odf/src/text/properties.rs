@@ -14,8 +14,8 @@ const CORE: [(&str, &str); 8] = [
     ("cp:revision", "meta:editing-cycles"),
     ("dc:language", "dc:language"),
 ];
-/// Not in ODF: LibreOffice keeps it as one of the user.
-const CATEGORY: &str = "cp:category";
+/// Not in ODF: LibreOffice keeps the first one among those of the user, with that name.
+const OTHERS: [(&str, &str); 2] = [("cp:category", "Category"), ("cp:contentStatus", "ContentStatus")];
 const MAX: usize = 32_000;
 
 fn put(d: &mut Doc, k: &'static str, v: &str) {
@@ -39,7 +39,7 @@ fn date(v: &str) -> Option<&str> {
     if ok { v.get(..v.len().min(19)).filter(|v| matches!(v.len(), 10 | 19)) } else { None }
 }
 fn read_docx(core: &E, d: &mut Doc) {
-    for k in CORE.iter().map(|x| x.0).chain([CATEGORY]) {
+    for k in CORE.iter().map(|x| x.0).chain(OTHERS.iter().map(|x| x.0)) {
         if let Some(x) = core.child(k) {
             put(d, k, &x.text());
         }
@@ -63,17 +63,20 @@ fn read_odt(meta: &E, d: &mut Doc) {
         put(d, k, &v.join(", "));
     }
     // A number or a date called like that is a property of the user.
-    let text = meta.children("meta:user-defined").any(|p| p.attr("meta:name") == Some("Category") && matches!(p.attr("meta:value-type"), None | Some("string")));
-    if let Some(i) = d.properties.iter().position(|p| text && p.name == "Category" && p.kind == ooxml::custom::Kind::Text) {
-        let v = d.properties.remove(i).value;
-        put(d, CATEGORY, &v);
+    for (k, name) in OTHERS {
+        let text = meta.children("meta:user-defined").any(|p| p.attr("meta:name") == Some(name) && matches!(p.attr("meta:value-type"), None | Some("string")));
+        if let Some(i) = d.properties.iter().position(|p| text && p.name == name && p.kind == ooxml::custom::Kind::Text) {
+            let v = d.properties.remove(i).value;
+            put(d, k, &v);
+        }
     }
 }
 fn odt(d: &Doc) -> String {
     let mut o = String::new();
     for (k, v) in &d.core {
         let Some(odf) = CORE.iter().find(|x| x.0 == *k).map(|x| x.1) else {
-            let _ = write!(o, "<meta:user-defined meta:name=\"Category\">{}</meta:user-defined>", xml_escape(v));
+            let name = OTHERS.iter().find(|x| x.0 == *k).map_or("Category", |x| x.1);
+            let _ = write!(o, "<meta:user-defined meta:name=\"{name}\">{}</meta:user-defined>", xml_escape(v));
             continue;
         };
         if *k == "cp:keywords" {

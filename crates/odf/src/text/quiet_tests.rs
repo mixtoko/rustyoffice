@@ -206,18 +206,15 @@ fn what_does_not_fit_is_told() {
         (run("<w14:textFill><w14:gradFill/></w14:textFill>"), "efectos de las letras"),
         (run("<w:effect w:val=\"shimmer\"/>"), "animaciones"),
         (run("<w:fitText w:val=\"900\"/>"), "ajustado a un ancho"),
-        (run("<w:bdr w:val=\"wave\" w:sz=\"4\" w:color=\"auto\"/>"), "raya y punto"),
+        (run("<w:bdr w:val=\"wave\" w:sz=\"4\" w:color=\"auto\"/>"), "triples y ondulados"),
         (par("<w:tabs><w:tab w:val=\"bar\" w:pos=\"900\"/></w:tabs>"), "barra"),
         (par("<w:pBdr><w:bar w:val=\"single\" w:sz=\"4\"/></w:pBdr>"), "barra"),
         (par("<w:mirrorIndents/>"), "cambian de lado"),
-        (par("<w:textAlignment w:val=\"top\"/>"), "alineación vertical de las letras"),
         (row("<w:hidden/>", ""), "filas ocultas"),
         (row("", "<w:tcBorders><w:tl2br w:val=\"single\" w:sz=\"4\"/></w:tcBorders>"), "diagonales"),
         (end("<w:paperSrc w:first=\"2\" w:other=\"1\"/>"), "bandeja"),
-        (end("<w:textDirection w:val=\"tbRl\"/>"), "dirección del texto"),
         (end("<w:pgNumType w:fmt=\"numberInDash\"/>"), "formato que ODT no tiene"),
         (end("<w:pgBorders w:display=\"firstPage\"><w:top w:val=\"single\" w:sz=\"4\"/></w:pgBorders>"), "primera página"),
-        ("<w:p><w:fldSimple w:instr=\"FILENAME \\p\"><w:r><w:t>/a/b.docx</w:t></w:r></w:fldSimple></w:p>".into(), "ruta"),
     ] {
         let w = saved(&body).1.warnings;
         assert!(w.len() == 1 && w[0].contains(told), "{told}: {w:?}");

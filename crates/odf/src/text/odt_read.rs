@@ -323,6 +323,15 @@ fn right_to_left(x: &E) -> bool {
     x.attr("style:writing-mode").is_some_and(|w| w.starts_with("rl"))
 }
 
+/// The attributes of a frame, and its title and description as two more.
+fn said_of(f: &E) -> E {
+    let mut own = E { a: f.a.clone(), ..Default::default() };
+    for k in ["svg:title", "svg:desc"] {
+        own.a.extend(f.child(k).map(|d| (k.to_string(), d.text())));
+    }
+    own
+}
+
 impl<'a> Reader<'a> {
     fn new(content: &'a E, styles: &'a E, meta: &'a E, q: Option<ooxml::Package>) -> Reader<'a> {
         let mut l = Reader {
@@ -960,7 +969,7 @@ impl<'a> Reader<'a> {
         Some(i)
     }
 
-    fn list_of(&self, e: &E) -> List {
+    fn list_of(&mut self, e: &E) -> List {
         let mut levels: Vec<Level> = (0..10).map(|i| Level { text: format!("%{}.", i + 1), left: 36. * (i + 1) as f32, ..Default::default() }).collect();
         for x in e.elems() {
             let Some(n) = x.attr("text:level").and_then(|n| n.parse::<usize>().ok()).filter(|n| (1..=10).contains(n)) else { continue };
@@ -994,6 +1003,9 @@ impl<'a> Reader<'a> {
                 "text:list-level-style-image" => {
                     v.format = NumFormat::Bullet;
                     v.text = "•".into();
+                    let size = x.child("style:list-level-properties").and_then(|p| p.attr("fo:width").and_then(length).zip(p.attr("fo:height").and_then(length)));
+                    let size = size.filter(|(w, h)| *w >= 1. && *h >= 1.).map_or((9., 9.), |(w, h)| (w.min(200.), h.min(200.)));
+                    v.picture = self.middle(x).map(|m| (m, size));
                 }
                 _ => continue,
             }
@@ -1803,11 +1815,19 @@ impl<'a> Reader<'a> {
                 *spacing = false;
             }
             "text:tab" => {
-                o.push(Ins::Tab { pc: ctx.pc.clone() });
+                let mut pc = ctx.pc.clone();
+                if let Some(w) = x.attr("ro:word") {
+                    pc.word.add(&word_kept::LETTERS, w);
+                }
+                o.push(Ins::Tab { pc });
                 *spacing = false;
             }
             "text:line-break" => {
-                o.push(Ins::Break(Break::Line, Some(Box::new((ctx.style.clone(), ctx.pc.clone())))));
+                let mut pc = ctx.pc.clone();
+                if let Some(c) = x.attr("loext:clear").filter(|c| matches!(*c, "all" | "left" | "right")) {
+                    pc.word.add(&word_kept::LETTERS, &format!("<{} w:clear=\"{c}\"/>", word_kept::CLEARED));
+                }
+                o.push(Ins::Break(Break::Line, Some(Box::new((ctx.style.clone(), pc)))));
                 *spacing = false;
             }
             "text:soft-page-break" | "office:binary-data" | "text:bookmark-ref-start" => {}
@@ -2178,7 +2198,18 @@ impl<'a> Reader<'a> {
 
     // ---------- Frames ----------
 
-    /// Where a frame or shape goes, from its anchor and its graphic style.
+    /// What the styles of a frame say, those known.
+    fn frame_says(&self, f: &'a E) -> E {
+        let mut all = E::default();
+        for s in self.graphic(f) {
+            for (n, v) in s.child("style:graphic-properties").iter().flat_map(|p| &p.a).filter(|(n, _)| super::kept::knows(super::kept::GRAPHIC, n)) {
+                if !all.a.iter().any(|a| a.0 == *n) {
+                    all.a.push((n.clone(), v.clone()));
+                }
+            }
+        }
+        all
+    }
     /// What `f` says and a DOCX does not, that is `i` for the rest.
     fn keep_frame(&self, f: &'a E, i: &mut Ins) {
         use super::kept::{FrameKept, FRAME, GRAPHIC};
@@ -2192,22 +2223,12 @@ impl<'a> Reader<'a> {
             }
             _ => return,
         };
-        let mut all = E::default();
-        for s in self.graphic(f) {
-            for (n, v) in s.child("style:graphic-properties").iter().flat_map(|p| &p.a).filter(|(n, _)| super::kept::knows(GRAPHIC, n)) {
-                if !all.a.iter().any(|a| a.0 == *n) {
-                    all.a.push((n.clone(), v.clone()));
-                }
-            }
-        }
+        let mut all = self.frame_says(f);
         // The other fills are apart: only their colour is known.
         if all.attr("draw:fill").is_some_and(|f| !matches!(f, "solid" | "none")) {
             all.a.retain(|a| !matches!(a.0.as_str(), "draw:fill" | "draw:fill-color" | "draw:opacity" | "fo:background-color"));
         }
-        let mut own = E { a: f.a.clone(), ..Default::default() };
-        for k in ["svg:title", "svg:desc"] {
-            own.a.extend(f.child(k).map(|d| (k.to_string(), d.text())));
-        }
+        let own = said_of(f);
         let (_, attrs) = placed(anchor.as_ref(), rise, height);
         let mut seen = format!("{attrs} svg:width=\"{}\" svg:height=\"{}\"", pt(width), pt(height));
         if !description.is_empty() {
@@ -2217,7 +2238,12 @@ impl<'a> Reader<'a> {
         if f.child("draw:text-box").is_some_and(|t| t.attr("fo:min-height").is_some()) && own.attr("style:rel-width").is_none() {
             frame.without(1);
         }
-        let kept = FrameKept { look: Kept::of(GRAPHIC, &all, &look), frame };
+        let word = word_kept::frame_from_odf(&own, &all);
+        let mut look = Kept::of(GRAPHIC, &all, &look);
+        for n in [("allowOverlap", 12), ("decorative", 13)].iter().filter(|n| word.get(word_kept::FRAMED, n.0).is_some()) {
+            look.without(n.1);
+        }
+        let kept = FrameKept { look, frame, word };
         match i {
             Ins::Image(m) => m.kept = kept,
             Ins::TextBox(b) => b.kept = kept,

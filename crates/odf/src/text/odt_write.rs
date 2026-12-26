@@ -831,6 +831,11 @@ impl OdtWriter<'_> {
                 style = format!(" text:style-name=\"{LABEL}{}\"", self.labels);
                 let _ = write!(self.label_styles, "<style:style style:name=\"{LABEL}{}\" style:family=\"text\">{tp}</style:style>", self.labels);
             }
+            if let Some((path, (w, h))) = n.picture.filter(|_| !outline).and_then(|p| Some((self.media_path(p.0)?, p.1))) {
+                let props = props.replacen("<style:list-level-properties", &format!("<style:list-level-properties fo:width=\"{}\" fo:height=\"{}\" style:vertical-pos=\"middle\" style:vertical-rel=\"line\"", pt(w), pt(h)), 1);
+                let _ = write!(o, "<text:list-level-style-image text:level=\"{level}\"{word} xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\">{props}</text:list-level-style-image>", xml_escape(&path));
+                continue;
+            }
             if n.format == NumFormat::Bullet && !outline {
                 let c: String = n.text.chars().next().map_or("•".into(), |c| c.to_string());
                 let _ = write!(o, "<text:list-level-style-bullet text:level=\"{level}\" text:bullet-char=\"{}\"{word}>{props}{tp}</text:list-level-style-bullet>", xml_escape(&c));
@@ -1195,6 +1200,7 @@ impl OdtWriter<'_> {
         if column {
             pp.page_break_before = None;
         }
+        self.placed_tabs(ins, &mut pp, p.style.as_deref());
         self.indents.paragraph(self.d, &mut pp, p.style.as_deref().or(self.standard.as_deref()), p.list.as_ref());
         let pp = &pp;
         let (mut a, h) = self.para_props(pp, master_page.as_ref().and_then(|m| m.1));
@@ -1429,16 +1435,20 @@ impl OdtWriter<'_> {
                         None => text(o, t, &mut spacing),
                     }
                 }
-                Ins::Tab { .. } => {
-                    o.push_str("<text:tab/>");
+                Ins::Tab { pc } => {
+                    let _ = write!(o, "<text:tab{}/>", pc.word.attr_of(word_kept::PLACED_TAB));
                     spacing = false;
                 }
                 Ins::Break(Break::Line, letters) => {
+                    // After what it has beside it.
+                    let clear = letters.as_ref().and_then(|l| l.1.word.get(word_kept::CLEARED, "w:clear")).map(|c| format!(" loext:clear=\"{c}\"")).unwrap_or_default();
                     match letters.as_ref().and_then(|l| self.text_style_name(l.0.as_deref(), &l.1)) {
                         Some(n) => {
-                            let _ = write!(o, "<text:span text:style-name=\"{}\"><text:line-break/></text:span>", xml_escape(&n));
+                            let _ = write!(o, "<text:span text:style-name=\"{}\"><text:line-break{clear}/></text:span>", xml_escape(&n));
                         }
-                        None => o.push_str("<text:line-break/>"),
+                        None => {
+                            let _ = write!(o, "<text:line-break{clear}/>");
+                        }
                     }
                     spacing = false;
                 }
@@ -1819,6 +1829,31 @@ impl OdtWriter<'_> {
 }
 
 impl OdtWriter<'_> {
+    /// Where Word puts what goes after a tab to a side of the text, which ODF does with one of its own.
+    fn placed_tabs(&self, ins: &[Ins], pp: &mut PropP, style: Option<&str>) {
+        for i in ins {
+            let Ins::Tab { pc } = i else { continue };
+            let say = |k: &str| pc.word.get(word_kept::PLACED_TAB, k);
+            let (at, kind) = match say("w:alignment") {
+                Some("right") => (self.area.0, TabKind::Right),
+                Some("center") => (self.area.0 / 2., TabKind::Center),
+                _ => continue,
+            };
+            let fill = match say("w:leader") {
+                Some("dot") => Some('.'),
+                Some("middleDot") => Some('·'),
+                Some("hyphen") => Some('-'),
+                Some("underscore") => Some('_'),
+                _ => None,
+            };
+            let of_style = || style.and_then(|s| self.by_id.get(s)).and_then(|s| s.pp.tabs.clone()).unwrap_or_default();
+            let tabs = pp.tabs.get_or_insert_with(of_style);
+            if !tabs.iter().any(|t| (t.pos - at).abs() < 1.) {
+                tabs.push(Tab { pos: at, kind, fill, sign: None });
+                tabs.sort_by(|a, b| a.pos.total_cmp(&b.pos));
+            }
+        }
+    }
     fn media_path(&mut self, m: usize) -> Option<String> {
         let (n, _) = self.d.media.get(m)?;
         Some(self.media.entry(m).or_insert_with(|| format!("Pictures/{n}")).clone())
@@ -1842,6 +1877,7 @@ impl OdtWriter<'_> {
         let (props, attrs) = placed(im.anchor.as_ref(), im.rise, im.height);
         let mut look = props + &picture_look(im) + more;
         im.kept.look.put(super::kept::GRAPHIC, &mut look);
+        word_kept::frame_look_to_odf(&im.kept.word, &mut look);
         // Without `Graphics` behind it LibreOffice takes it for a drawing: it has no caption, no crop
         // and no text around it as a picture has.
         // A line to sign on has to be one, or it is only a picture there.
@@ -1860,6 +1896,7 @@ impl OdtWriter<'_> {
             let _ = write!(attrs, " svg:desc=\"{}\"", xml_escape(&im.description));
         }
         im.kept.frame.put(super::kept::FRAME, &mut attrs);
+        word_kept::frame_to_odf(&im.kept.word, &mut attrs);
         if turn != 0. {
             let (x, y) = (im.width / 2., im.height / 2.);
             if drawing {
@@ -1896,6 +1933,7 @@ impl OdtWriter<'_> {
         let (props, attrs) = placed(c.anchor.as_ref(), c.rise, c.height);
         let mut look = props + &frame_look(c, c.border.as_ref());
         c.kept.look.put(super::kept::GRAPHIC, &mut look);
+        word_kept::frame_look_to_odf(&c.kept.word, &mut look);
         if let Some(s) = &c.fill {
             let fill = self.fill_of(s, c.width, c.height);
             look = look.replacen(" fo:background-color=\"transparent\" draw:fill=\"none\"", &fill, 1);
@@ -1912,6 +1950,7 @@ impl OdtWriter<'_> {
         let next = next.map_or(String::new(), |n| format!(" draw:chain-next-name=\"{n}\""));
         let mut attrs = format!("{attrs} svg:width=\"{}\" svg:height=\"{}\"", pt(c.width), pt(c.height));
         c.kept.frame.put(super::kept::FRAME, &mut attrs);
+        word_kept::frame_to_odf(&c.kept.word, &mut attrs);
         if grows {
             super::kept::take(&mut attrs, "svg:height");
         }
@@ -2430,6 +2469,7 @@ pub(super) fn letter_attrs(c: &PropC) -> String {
         let _ = write!(o, " style:text-scale=\"{v}%\"");
     }
     if let Some(l) = &c.lang {
+        let l = if l == "x-none" { NOT_CHECKED } else { l };
         let (a, b) = l.split_once('-').unwrap_or((l, if l == NOT_CHECKED { "none" } else { "" }));
         let _ = write!(o, " fo:language=\"{}\"", xml_escape(a));
         if !b.is_empty() {

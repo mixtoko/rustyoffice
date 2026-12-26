@@ -329,7 +329,6 @@ Un CSV no guarda el área de impresión	Um CSV não salva a área de impressão
 Son demasiados trozos de validación	São pedaços de validação demais
 la hoja «{}»	a planilha «{}»
 los ajustes	as configurações
-El formato de los campos de combinación no se guarda en ODT.	O formato dos campos de mala direta não é salvo em ODT.
 los sonidos que están fuera del archivo no se convierten	os sons que estão fora do arquivo não são convertidos
 Cortaría celdas combinadas: sepáralas antes o elige todo su ancho	Cortaria células mescladas: separe-as antes ou selecione toda a largura
 Quita antes el filtro: con filas filtradas no se pueden mover celdas	Remova antes o filtro: com linhas filtradas não é possível mover células
@@ -527,9 +526,7 @@ El espacio entre las celdas de una tabla no se guarda en ODT.	O espaço entre as
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	As tabelas com texto ao redor são salvas no seu lugar do texto, sem texto ao redor.
 Los cambios de formato registrados se guardan ya aceptados.	As alterações de formatação registradas são salvas já aceitas.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Os campos que o formato não tem são salvos como o texto que mostram.
-Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	As fórmulas que o LibreOffice não tem são salvas em ODT como o seu resultado.
 Las referencias a notas que no existen se guardan en ODT como texto.	As referências a notas que não existem são salvas em ODT como texto.
-Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	As fórmulas que não estão sozinhas em uma célula são salvas em ODT como o seu resultado.
 El espacio entre las celdas de una tabla no se guarda en RTF.	O espaço entre as células de uma tabela não é salvo em RTF.
 algunas transiciones se cambian por un fundido	algumas transições são trocadas por um esmaecimento
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	alguns efeitos se perdem (reflexos, relevos, sombras internas ou imagens em dois tons)
@@ -717,21 +714,6 @@ En ODT el documento no queda protegido: con otros programas cualquiera puede cam
 En ODT la protección del documento va sin su contraseña: con otros programas cualquiera puede quitarla.	Em ODT a proteção do documento vai sem a senha: com outros programas qualquer pessoa pode removê-la.
 En RTF la protección del documento va sin su contraseña: cualquiera puede quitarla.	Em RTF a proteção do documento vai sem a senha: qualquer pessoa pode removê-la.
 En ODT la numeración de líneas es la misma en todo el documento: la de cada sección se guarda como la de la primera.	Em ODT a numeração de linhas é a mesma em todo o documento: a de cada seção é salva como a da primeira.
-El nombre del archivo con su ruta se guarda en ODT sin ella.	O nome do arquivo com seu caminho é salvo em ODT sem ele.
-El texto ajustado a un ancho se guarda en ODT con su ancho normal.	O texto ajustado a uma largura é salvo em ODT com a largura normal.
-La alineación vertical de las letras en la línea no se guarda en ODT.	O alinhamento vertical das letras na linha não é salvo em ODT.
-La bandeja del papel no se guarda en ODT.	A bandeja de papel não é salva em ODT.
-La dirección del texto de la sección no se guarda en ODT.	A direção do texto da seção não é salva em ODT.
-La numeración con un formato que ODT no tiene se guarda con cifras.	A numeração com um formato que o ODT não tem é salva com algarismos.
-La numeración que pasa a cifras los niveles de encima se guarda en ODT con cada nivel a su manera.	A numeração que passa a algarismos os níveis de cima é salva em ODT com cada nível à sua maneira.
-Las animaciones de las letras no se guardan en ODT.	As animações das letras não são salvas em ODT.
-Las diagonales de las celdas no se guardan en ODT.	As diagonais das células não são salvas em ODT.
-Las filas ocultas de las tablas se ven en ODT.	As linhas ocultas das tabelas aparecem em ODT.
-Las sangrías que cambian de lado en las páginas pares se guardan en ODT como las de las impares.	Os recuos que mudam de lado nas páginas pares são salvos em ODT como os das ímpares.
-Las viñetas con imagen se guardan en ODT con un punto.	Os marcadores com imagem são salvos em ODT com um ponto.
-Los bordes de raya y punto, triples, ondulados y con relieve se guardan en ODT como continuos, dobles o de rayas.	As bordas de traço e ponto, triplas, onduladas e em relevo são salvas em ODT como contínuas, duplas ou tracejadas.
-Los bordes y las tabulaciones de barra no se guardan en ODT.	As bordas e as tabulações de barra não são salvas em ODT.
-Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en ODT.	Os efeitos das letras (brilho, sombra colorida, reflexo, contorno e gradiente) não são salvos em ODT.
 Diseño personalizado	Layout personalizado
 ese patrón ya tiene demasiados diseños	esse slide mestre já tem layouts demais
 eso va en los diseños, no en el patrón	isso vai nos layouts, não no slide mestre
@@ -766,3 +748,16 @@ los sonidos de las acciones al hacer clic no se guardan en ODP	os sons das açõ
 lo copiado es demasiado grande para conservar su formato	o que foi copiado é grande demais para manter sua formatação
 el documento está protegido: solo se puede cambiar lo que está marcado	o documento está protegido: só é possível alterar o que está marcado
 Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	As áreas editáveis de um documento protegido não são salvas em ODT: ele fica totalmente protegido.
+Los controles de contenido que abarcan varios párrafos o se repiten se guardan en ODT como lo que tienen dentro.	Os controles de conteúdo que abrangem vários parágrafos ou se repetem são salvos em ODT como o que têm dentro.
+El texto ajustado a un ancho se guarda en ODT, pero otros programas lo enseñan con su ancho normal.	O texto ajustado a uma largura é salvo em ODT, mas outros programas o mostram com a largura normal.
+La bandeja del papel se guarda en ODT, pero otros programas no la usan.	A bandeja do papel é salva em ODT, mas outros programas não a usam.
+La numeración con un formato que ODT no tiene se guarda, pero otros programas la enseñan con cifras.	A numeração em um formato que o ODT não tem é salva, mas outros programas a mostram em algarismos.
+La numeración que pasa a cifras los niveles de encima se guarda en ODT, pero otros programas enseñan cada nivel a su manera.	A numeração que passa para algarismos os níveis acima é salva em ODT, mas outros programas mostram cada nível à sua maneira.
+Las animaciones de las letras se guardan en ODT, pero otros programas las enseñan como un parpadeo.	As animações das letras são salvas em ODT, mas outros programas as mostram como um piscar.
+Las diagonales de las celdas se guardan en ODT, pero otros programas no las enseñan.	As diagonais das células são salvas em ODT, mas outros programas não as mostram.
+Las filas ocultas de las tablas se guardan en ODT, pero otros programas las enseñan.	As linhas ocultas das tabelas são salvas em ODT, mas outros programas as mostram.
+Las sangrías que cambian de lado en las páginas pares se guardan en ODT, pero otros programas las enseñan como las de las impares.	Os recuos que mudam de lado nas páginas pares são salvos em ODT, mas outros programas os mostram como os das ímpares.
+Los bordes triples y ondulados se guardan en ODT, pero otros programas los enseñan como continuos o dobles.	As bordas triplas e onduladas são salvas em ODT, mas outros programas as mostram como contínuas ou duplas.
+Los bordes y las tabulaciones de barra se guardan en ODT, pero otros programas no los enseñan.	As bordas e as tabulações de barra são salvas em ODT, mas outros programas não as mostram.
+Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) se guardan en ODT, pero otros programas no los enseñan.	Os efeitos das letras (brilho, sombra colorida, reflexo, contorno e gradiente) são salvos em ODT, mas outros programas não os mostram.
+Los estilos de tabla se guardan en ODT como el formato de cada celda.	Os estilos de tabela são salvos em ODT como o formato de cada célula.

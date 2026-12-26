@@ -26,6 +26,26 @@ pub struct Place {
     order: &'static [&'static str],
 }
 
+/// Of something that goes with the letters, and not of how they are: a tab to a side of the page, and
+/// a break that goes on under what is beside it.
+pub const PLACED_TAB: &str = "ro:ptab";
+pub const CLEARED: &str = "ro:clear";
+/// All of a frame in only one element, which is ours.
+pub const FRAMED: &str = "ro:framed";
+pub const LOCKS: [&str; 9] = ["noGrp", "noDrilldown", "noSelect", "noChangeAspect", "noMove", "noResize", "noRot", "noCrop", "noAdjustHandles"];
+static FRAME: Place = Place {
+    rows: &[(FRAMED, Attrs(&["locked", "layoutInCell", "allowOverlap", "title", "hidden", "decorative", "locks", "relw", "relh", "posh", "posv", "halign", "valign"]))],
+    order: &[],
+};
+pub static CONTROL: Place = Place {
+    rows: &[("w:temporary", Whole), ("w:dataBinding", Whole), ("w15:dataBinding", Whole), ("w15:color", Whole), ("w15:appearance", Whole), ("w:text", Attrs(&["w:multiLine"])), ("w:group", Whole)],
+    #[rustfmt::skip]
+    order: &[
+        "w:rPr", "w:alias", "w:tag", "w:lock", "w:placeholder", "w:temporary", "w:showingPlcHdr", "w15:dataBinding", "w:dataBinding", "w15:color", "w15:appearance",
+        "w:comboBox", "w:date", "w:dropDownList", "w:text", "w:group", "w14:checkbox",
+    ],
+};
+
 pub static LETTERS: Place = Place {
     rows: &[
         ("w:snapToGrid", Whole),
@@ -46,6 +66,8 @@ pub static LETTERS: Place = Place {
         ("w14:props3d", Whole),
         ("w14:ligatures", Whole),
         ("w14:cntxtAlts", Whole),
+        (PLACED_TAB, Attrs(&["w:relativeTo", "w:alignment", "w:leader"])),
+        (CLEARED, Attrs(&["w:clear"])),
     ],
     #[rustfmt::skip]
     order: &[
@@ -164,13 +186,13 @@ fn on(x: &E) -> bool {
     !matches!(x.attr("w:val"), Some("0" | "false" | "off"))
 }
 /// Whether the model has not this already.
-fn wanted(x: &E) -> bool {
+fn wanted(place: &Place, x: &E) -> bool {
     let val = x.attr("w:val");
     match x.n.as_str() {
         "w:shd" => !matches!(val, None | Some("clear" | "nil" | "solid")),
         "w14:textFill" => x.child("w14:solidFill").is_none(),
         "w14:textOutline" => x.elems().any(|f| !f.is("w14:noFill")),
-        "w:jc" => val.is_some_and(|v| v.ends_with("Kashida")),
+        "w:jc" => val.is_some_and(|v| v.ends_with("Kashida") || !std::ptr::eq(place, &PARAGRAPH)),
         "w:numFmt" => val.is_some_and(super::unsaid::in_figures) && x.attr("w:format").is_none(),
         "w:tblLayout" => x.attr("w:type") == Some("autofit"),
         "w:vAlign" => val.is_some_and(|v| v != "top"),
@@ -200,7 +222,8 @@ fn child_wanted(x: &E) -> bool {
     }
 }
 fn own(n: &str) -> bool {
-    ["w:", "w14:", "w15:"].iter().any(|p| n.strip_prefix(p).is_some_and(|r| !r.is_empty() && r.bytes().all(|b| b.is_ascii_alphanumeric())))
+    let plain = |r: &str| !r.is_empty() && r.bytes().all(|b| b.is_ascii_alphanumeric());
+    n != "xmlns" && plain(n) || ["w:", "w14:", "w15:", "ro:"].iter().any(|p| n.strip_prefix(p).is_some_and(plain))
 }
 fn attributes<'e>(o: &mut String, a: impl Iterator<Item = &'e (String, String)>) {
     for (n, v) in a.filter(|(n, v)| own(n) && v.len() <= MAX_VALUE).take(40) {
@@ -336,7 +359,7 @@ impl WordKept {
         let mut all = 0;
         for x in e.elems() {
             let Some((n, how)) = place.rows.iter().find(|r| r.0 == x.n) else { continue };
-            if !wanted(x) || v.iter().any(|b| b.n == *n) {
+            if !wanted(place, x) || v.iter().any(|b| b.n == *n) {
                 continue;
             }
             let mut xml = String::new();
@@ -380,6 +403,18 @@ impl WordKept {
     /// The attribute of an ODT.
     pub fn attr(&self) -> String {
         if self.is_empty() { String::new() } else { format!(" ro:word=\"{}\"", xml_escape(&self.xml())) }
+    }
+    /// The attribute with only one of its elements, and that one as it is.
+    pub fn attr_of(&self, n: &str) -> String {
+        self.one(n).map(|x| format!(" ro:word=\"{}\"", xml_escape(x))).unwrap_or_default()
+    }
+    pub fn one(&self, n: &str) -> Option<&str> {
+        self.0.as_ref()?.iter().find(|b| b.n == n).map(|b| b.xml.as_str())
+    }
+    /// Adds an element that is there with another name.
+    pub fn add_like(&mut self, place: &Place, n: &str, x: &E) {
+        let one = E { n: n.into(), a: x.a.clone(), h: vec![] };
+        self.over(&WordKept::from_word(place, &E { h: vec![H::E(one)], ..Default::default() }));
     }
     pub fn has(&self, n: &str) -> bool {
         self.0.iter().flat_map(|v| v.iter()).any(|b| b.n == n)
@@ -439,7 +474,7 @@ impl WordKept {
     pub fn put(&self, place: &Place, o: &mut String) {
         let Some(bits) = &self.0 else { return };
         let mut now: Vec<String> = pieces(o).into_iter().map(String::from).collect();
-        for b in bits.iter() {
+        for b in bits.iter().filter(|b| !b.n.starts_with("ro:")) {
             let how = place.rows.iter().find(|r| r.0 == b.n).map_or(Whole, |r| r.1);
             let mut xml = b.xml.clone();
             for (p, space) in [("<w14:", W14), ("<w15:", W15)] {
@@ -479,6 +514,162 @@ pub fn style_from_odf(e: &E) -> WordKept {
             w.add(&STYLE, &format!("<{n}/>"));
         }
     }
+    w
+}
+
+/// Of a control: what LibreOffice has too.
+const CONTROLS: [(&str, &str, &str); 5] = [
+    ("w15:color", "w:val", "loext:color"),
+    ("w15:appearance", "w15:val", "loext:appearance"),
+    ("w:dataBinding", "w:prefixMappings", "loext:data-binding-prefix-mappings"),
+    ("w:dataBinding", "w:xpath", "loext:data-binding-xpath"),
+    ("w:dataBinding", "w:storeItemID", "loext:data-binding-store-item-id"),
+];
+pub fn control_to_odf(w: &WordKept, o: &mut String) {
+    for (n, k, odf) in CONTROLS {
+        // It is already escaped.
+        if let Some(v) = w.get(n, k).filter(|v| !v.is_empty()) {
+            let _ = write!(o, " {odf}=\"{v}\"");
+        }
+    }
+    o.push_str(&w.attr());
+}
+pub fn control_from_odf(x: &E) -> WordKept {
+    let mut w = WordKept::from_odf(&CONTROL, x);
+    for n in ["w15:color", "w15:appearance", "w:dataBinding"] {
+        let a: String = CONTROLS.iter().filter(|c| c.0 == n).filter_map(|(_, k, odf)| Some(format!(" {k}=\"{}\"", xml_escape(x.attr(odf)?)))).collect();
+        if !a.is_empty() {
+            w.add(&CONTROL, &format!("<{n}{a}/>"));
+        }
+    }
+    w
+}
+
+/// Longest title of a frame.
+const MAX_TITLE: usize = 100;
+/// Of a `wp:anchor` or a `wp:inline`, with its `a:graphicData`.
+pub fn frame_from_word(frame: &E, data: &E) -> WordKept {
+    let mut a: Vec<(String, String)> = vec![];
+    let mut say = |k: &str, v: &str| a.push((k.into(), v.into()));
+    if frame.is("wp:anchor") {
+        for (k, usual) in [("locked", false), ("layoutInCell", true), ("allowOverlap", true)] {
+            let v = frame.attr(k).map_or(usual, |v| !matches!(v, "0" | "false" | "off"));
+            if v != usual {
+                say(k, if v { "1" } else { "0" });
+            }
+        }
+        // In parts of something, there or in the choice of those that know it.
+        let find = |k: &str, child: &str| {
+            let choices = frame.children("mc:AlternateContent").filter_map(|c| c.child("mc:Choice")?.child(k));
+            let v = frame.child(k).into_iter().chain(choices).find_map(|p| Some((p.attr("relativeFrom")?, p.child(child)?.text().trim().parse::<i32>().ok()?)));
+            v.filter(|v| v.1 != 0 && v.0.len() < 40)
+        };
+        for (k, n, child) in [("posh", "wp:positionH", "wp14:pctPosHOffset"), ("posv", "wp:positionV", "wp14:pctPosVOffset"), ("relw", "wp14:sizeRelH", "wp14:pctWidth"), ("relh", "wp14:sizeRelV", "wp14:pctHeight")] {
+            if let Some((of, n)) = find(n, child) {
+                say(k, &format!("{of} {n}"));
+            }
+        }
+        for (k, n) in [("halign", "wp:positionH"), ("valign", "wp:positionV")] {
+            if let Some(v) = frame.path(&[n, "wp:align"]).map(|x| x.text()).filter(|v| matches!(v.trim(), "inside" | "outside")) {
+                say(k, v.trim());
+            }
+        }
+    }
+    if let Some(p) = frame.child("wp:docPr") {
+        if let Some(t) = p.attr("title").filter(|t| !t.is_empty()) {
+            say("title", &t.chars().take(MAX_TITLE).collect::<String>());
+        }
+        if matches!(p.attr("hidden"), Some("1" | "true")) {
+            say("hidden", "1");
+        }
+        let exts = p.elems().flat_map(|l| l.elems()).flat_map(|e| e.elems());
+        if exts.filter(|d| d.n.ends_with(":decorative")).any(|d| !matches!(d.attr("val"), Some("0" | "false"))) {
+            say("decorative", "1");
+        }
+    }
+    let locks = [frame.path(&["wp:cNvGraphicFramePr", "a:graphicFrameLocks"]), data.path(&["pic:pic", "pic:nvPicPr", "pic:cNvPicPr", "a:picLocks"])];
+    let on: Vec<&str> = LOCKS.iter().filter(|l| locks.iter().flatten().any(|e| matches!(e.attr(l), Some("1" | "true")))).copied().collect();
+    if !on.is_empty() {
+        say("locks", &on.join(" "));
+    }
+    if a.is_empty() {
+        return WordKept(None);
+    }
+    WordKept::from_word(&FRAME, &E { h: vec![H::E(E { n: FRAMED.into(), a, h: vec![] })], ..Default::default() })
+}
+/// In the style of a frame, after what the ODT said of it.
+pub fn frame_look_to_odf(w: &WordKept, o: &mut String) {
+    let say = |k: &str| w.get(FRAMED, k);
+    for (k, n, v) in [("allowOverlap", "loext:allow-overlap", "false"), ("layoutInCell", "style:flow-with-text", "false"), ("decorative", "loext:decorative", "true")] {
+        if say(k).is_some() && !o.contains(n) {
+            let _ = write!(o, " {n}=\"{v}\"");
+        }
+    }
+    for (k, n) in [("relw", "width"), ("relh", "height")] {
+        if say(k).is_some_and(|v| v.starts_with("page ")) && !o.contains(&format!("loext:rel-{n}-rel")) {
+            let _ = write!(o, " loext:rel-{n}-rel=\"page\"");
+        }
+    }
+    if let Some(v) = say("halign").filter(|v| matches!(*v, "inside" | "outside")) {
+        for side in ["left", "right"] {
+            *o = o.replacen(&format!("style:horizontal-pos=\"{side}\""), &format!("style:horizontal-pos=\"{v}\""), 1);
+        }
+    }
+}
+/// The title of a frame.
+pub fn title(w: &WordKept) -> Option<String> {
+    w.get(FRAMED, "title").map(|t| ooxml::xml::unescape(t.as_bytes()).into_owned())
+}
+/// In the frame.
+pub fn frame_to_odf(w: &WordKept, o: &mut String) {
+    if w.is_empty() {
+        return;
+    }
+    let say = |k: &str| w.get(FRAMED, k);
+    if let Some(t) = say("title").filter(|_| !o.contains("svg:title=")) {
+        let _ = write!(o, " svg:title=\"{t}\"");
+    }
+    for (k, n) in [("relw", "width"), ("relh", "height")] {
+        let part = say(k).and_then(|v| v.split_once(' ')).filter(|v| matches!(v.0, "page" | "margin")).and_then(|v| v.1.parse::<i32>().ok()).filter(|v| (1000..=100_000).contains(v));
+        if let Some(v) = part.filter(|_| !o.contains(&format!("style:rel-{n}="))) {
+            let _ = write!(o, " style:rel-{n}=\"{}%\"", v / 1000);
+        }
+    }
+    o.push_str(&w.attr());
+}
+/// `own` is the frame, and `look` what its styles say.
+pub fn frame_from_odf(own: &E, look: &E) -> WordKept {
+    let said = WordKept::from_odf(&FRAME, own);
+    let mut a = String::new();
+    let mut say = |k: &str, v: &str| {
+        let _ = write!(a, " {k}=\"{}\"", xml_escape(v));
+    };
+    if look.attr("loext:allow-overlap") == Some("false") {
+        say("allowOverlap", "0");
+    }
+    if look.attr("loext:decorative") == Some("true") {
+        say("decorative", "1");
+    }
+    if let Some(t) = own.attr("svg:title").filter(|t| !t.is_empty()) {
+        say("title", &t.chars().take(MAX_TITLE).collect::<String>());
+    }
+    let inside = !matches!(look.attr("style:horizontal-rel"), Some("page-start-margin" | "page-end-margin"));
+    if let Some(v) = look.attr("style:horizontal-pos").filter(|v| inside && matches!(*v, "inside" | "outside")) {
+        say("halign", v);
+    }
+    for (k, n) in [("relw", "width"), ("relh", "height")] {
+        let part = own.attr(&format!("style:rel-{n}")).and_then(|v| v.strip_suffix('%')?.trim().parse::<f32>().ok()).filter(|v| (1.0..=100.).contains(v));
+        if let Some(v) = part {
+            let of = if look.attr(&format!("loext:rel-{n}-rel")) == Some("page") { "page" } else { "margin" };
+            say(k, &format!("{of} {}", (v * 1000.).round() as i32));
+        }
+    }
+    if a.is_empty() {
+        return said;
+    }
+    // What the DOCX said counts more: it is more exact.
+    let mut w = WordKept::parse(&FRAME, &format!("<{FRAMED}{a}/>"));
+    w.over(&said);
     w
 }
 

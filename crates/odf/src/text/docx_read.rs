@@ -39,6 +39,9 @@ struct OpenField {
 }
 
 struct L<'b, 'p> {
+    /// Marks between two paragraphs, which go at the start of the next one.
+    loose: Vec<Ins>,
+    bullets: HashMap<String, (usize, (f32, f32))>,
     /// The whole file, for the reader of shapes.
     bytes: &'b [u8],
     shapes: Option<crate::slides::read_pptx::in_text::Shapes<'b>>,
@@ -138,6 +141,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         indent_of_text: true,
         last_format: None,
         tables: 0,
+        bullets: HashMap::new(),
         abstract_nums: HashMap::new(),
         nums: HashMap::new(),
         last_inst: HashMap::new(),
@@ -171,6 +175,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         theme: None,
         theme_fonts: (None, None),
         fields: vec![],
+        loose: vec![],
         next_change: 1,
         headers: HashMap::new(),
         default_style: None,
@@ -205,6 +210,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         l.in_body(c, &mut blocks, &mut headers);
     }
     blocks.extend(l.index.take().map(Block::Index));
+    l.no_more(&mut blocks);
     let end = body.child("w:sectPr");
     let nothing = end.is_none() && blocks.is_empty() && !l.doc.sections.is_empty();
     let s = l.section(end, std::mem::take(&mut blocks), &mut headers);
@@ -349,6 +355,10 @@ impl L<'_, '_> {
         }
         if let Some(n) = self.of_kind("numbering").and_then(|p| self.xml(&p)) {
             self.unsaid.numbering(&n);
+            let own = self.of_kind("numbering").map(|p| self.q.relationships(&p)).unwrap_or_default();
+            let document = std::mem::replace(&mut self.rels, own);
+            self.picture_bullets(&n);
+            self.rels = document;
             self.numbering(&n);
         }
         if let Some(s) = self.of_kind("styles").and_then(|p| self.xml(&p)) {
@@ -629,6 +639,7 @@ impl L<'_, '_> {
                 _ => Continue::Tab,
             };
             v.word = WordKept::from_word(&word_kept::LEVEL, lv);
+            v.picture = val(lv, "w:lvlPicBulletId").and_then(|i| self.bullets.get(i)).copied();
             v.align = match val(lv, "w:lvlJc") {
                 Some("center") => Align::Center,
                 Some("right" | "end") => Align::Right,
@@ -648,6 +659,19 @@ impl L<'_, '_> {
             }
         }
         v
+    }
+    /// The pictures that the bullets of the lists may be.
+    fn picture_bullets(&mut self, n: &E) {
+        for b in n.children("w:numPicBullet").take(1000) {
+            let Some(id) = b.attr("w:numPicBulletId") else { continue };
+            let shape = b.find("v:imagedata").and_then(|i| i.attr("r:id")).or_else(|| b.find("a:blip")?.attr("r:embed"));
+            let Some(m) = shape.and_then(|r| self.middle(r)) else { continue };
+            let of = |s: &str, k: &str| s.split(';').find_map(|p| p.split_once(':').filter(|x| x.0.trim() == k)).and_then(|x| super::model::length(x.1.trim()));
+            let size = b.find("v:shape").and_then(|s| s.attr("style")).and_then(|s| of(s, "width").zip(of(s, "height")));
+            let size = size.or_else(|| b.find("wp:extent").and_then(|e| e.attr("cx").and_then(emu).zip(e.attr("cy").and_then(emu))));
+            let size = size.filter(|(w, h)| (1.0..=500.).contains(w) && (1.0..=500.).contains(h)).unwrap_or((9., 9.));
+            self.bullets.insert(id.to_string(), (m, size));
+        }
     }
     fn numbering(&mut self, n: &E) {
         for a in n.children("w:abstractNum") {
@@ -944,8 +968,12 @@ impl L<'_, '_> {
                         }
                     }
                 } else if let Some(x) = c.child("w:sdtContent").or(if c.is("w:customXml") { Some(c) } else { None }) {
+                    let (from, sections) = (blocks.len(), self.doc.sections.len());
                     for y in x.elems() {
                         self.in_body(y, blocks, headers);
+                    }
+                    if c.is("w:sdt") && sections == self.doc.sections.len() && self.index.is_none() {
+                        self.controlled(c, blocks.get_mut(from..).unwrap_or_default());
                     }
                 }
             }
@@ -965,6 +993,34 @@ impl L<'_, '_> {
             self.doc.warn("Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.");
         }
     }
+    /// A mark that is not in any paragraph.
+    fn between(&mut self, c: &E) {
+        let mut v = vec![];
+        self.inline(&E { h: vec![H::E(c.clone())], ..Default::default() }, &mut v);
+        self.loose.append(&mut v);
+    }
+    /// The marks that wait and have no next paragraph go in the last one.
+    fn no_more(&mut self, v: &mut [Block]) {
+        if let Some(Block::P(p)) = v.last_mut().filter(|_| !self.loose.is_empty()) {
+            p.ins.append(&mut self.loose);
+        }
+    }
+    /// The control `c` around some blocks: around the text of the only one, if it is a paragraph.
+    fn controlled(&mut self, c: &E, v: &mut [Block]) {
+        let Some(f) = super::forms::from_sdt(c) else {
+            if c.child("w:sdtPr").is_some_and(|p| p.child("w15:repeatingSection").is_some()) {
+                self.doc.warn(CONTROLS);
+            }
+            return;
+        };
+        match v {
+            [Block::P(p)] => {
+                p.ins.insert(0, Ins::FormStart(Box::new(f)));
+                p.ins.push(Ins::FormEnd);
+            }
+            _ => self.doc.warn(CONTROLS),
+        }
+    }
     fn blocks(&mut self, e: &E) -> Vec<Block> {
         let mut v = vec![];
         for c in e.elems() {
@@ -972,6 +1028,7 @@ impl L<'_, '_> {
                 v.extend(self.block(c));
             }
         }
+        self.no_more(&mut v);
         v
     }
     fn block(&mut self, c: &E) -> Vec<Block> {
@@ -985,12 +1042,20 @@ impl L<'_, '_> {
             }
             "w:sdt" => {
                 let Some(x) = c.child("w:sdtContent") else { return vec![] };
-                let Some(s) = super::named_sections::from_sdt(c) else { return self.blocks(x) };
+                let Some(s) = super::named_sections::from_sdt(c) else {
+                    let mut v = self.blocks(x);
+                    self.controlled(c, &mut v);
+                    return v;
+                };
                 let name = s.name.clone();
                 let inside = if s.hidden { self.blocks(&super::named_sections::shown(x)) } else { self.blocks(x) };
                 std::iter::once(Block::Open(Box::new(s))).chain(inside).chain([Block::Close(name)]).collect()
             }
             "w:customXml" => self.blocks(c),
+            "w:bookmarkStart" | "w:bookmarkEnd" | "w:commentRangeStart" | "w:commentRangeEnd" => {
+                self.between(c);
+                vec![]
+            }
             "w:permStart" => {
                 self.open_zone();
                 vec![]
@@ -1036,9 +1101,10 @@ impl L<'_, '_> {
             let of_style = r.style.as_ref().and_then(|s| self.tabs.get(s)).or(self.doc.default_pp.tabs.as_ref());
             add_tabs(&mut r.pp.tabs, of_style.map_or(&[], |t| t));
         }
-        let mut ins = vec![];
+        let mut ins = std::mem::take(&mut self.loose);
         self.inline(p, &mut ins);
         r.ins = super::changes::flat(ins, &[]);
+        super::formulas::align(p, &mut r);
         // A field that goes on in the next paragraph stays as its text.
         let mut cut = false;
         for f in self.fields.iter_mut() {
@@ -1163,7 +1229,19 @@ impl L<'_, '_> {
                     self.inline(x, o);
                     o.push(Ins::ChangeEnd(id));
                 }
-                "w:smartTag" | "w:customXml" | "w:dir" | "w:bdo" => self.inline(x, o),
+                "w:smartTag" | "w:customXml" => self.inline(x, o),
+                // As the characters that say it.
+                "w:dir" | "w:bdo" => {
+                    let c = match (x.n.as_str(), x.attr("w:val")) {
+                        ("w:dir", Some("rtl")) => '\u{202B}',
+                        ("w:dir", _) => '\u{202A}',
+                        (_, Some("rtl")) => '\u{202E}',
+                        _ => '\u{202D}',
+                    };
+                    set_text(o, c.into(), None, PropC::default());
+                    self.inline(x, o);
+                    set_text(o, "\u{202C}".into(), None, PropC::default());
+                }
                 "w:sdt" => {
                     if let Some(c) = x.child("w:sdtContent") {
                         let form = super::forms::from_sdt(x);
@@ -1326,18 +1404,35 @@ impl L<'_, '_> {
                     }
                 }
                 "w:tab" if !self.in_instr() => o.push(Ins::Tab { pc: pc.clone() }),
-                "w:ptab" if !self.in_instr() => o.push(Ins::Tab { pc: pc.clone() }),
-                "w:br" | "w:cr" if !self.in_instr() => o.push(Ins::Break(match x.attr("w:type") {
-                    Some("page") => Break::Page,
-                    Some("column") => Break::Column,
-                    _ => Break::Line,
-                }, Some(Box::new((style.clone(), pc.clone()))))),
+                "w:ptab" if !self.in_instr() => {
+                    let mut pc = pc.clone();
+                    pc.word.add_like(&word_kept::LETTERS, word_kept::PLACED_TAB, x);
+                    o.push(Ins::Tab { pc });
+                }
+                "w:br" | "w:cr" if !self.in_instr() => {
+                    let b = match x.attr("w:type") {
+                        Some("page") => Break::Page,
+                        Some("column") => Break::Column,
+                        _ => Break::Line,
+                    };
+                    let mut pc = pc.clone();
+                    if b == Break::Line && x.attr("w:clear").is_some_and(|c| matches!(c, "all" | "left" | "right")) {
+                        pc.word.add_like(&word_kept::LETTERS, word_kept::CLEARED, x);
+                    }
+                    o.push(Ins::Break(b, Some(Box::new((style.clone(), pc)))));
+                }
                 "w:noBreakHyphen" => set_text(o, "\u{2011}".into(), style.clone(), pc.clone()),
                 "w:softHyphen" => set_text(o, "\u{AD}".into(), style.clone(), pc.clone()),
                 "w:sym" => {
-                    let c = x.attr("w:char").and_then(|h| u32::from_str_radix(h, 16).ok()).and_then(char::from_u32).map(|c| bullet(&c.to_string()));
-                    if let Some(c) = c {
-                        set_text(o, c, style.clone(), pc.clone());
+                    if let Some(c) = x.attr("w:char").and_then(|h| u32::from_str_radix(h, 16).ok()).and_then(char::from_u32) {
+                        // The signs of these fonts are known by their place in them.
+                        match x.attr("w:font").filter(|f| !f.is_empty() && f.len() <= 100) {
+                            Some(f) => {
+                                let c = if (0x20..0x100).contains(&(c as u32)) { char::from_u32(0xF000 + c as u32).unwrap_or(c) } else { c };
+                                set_text(o, c.to_string(), style.clone(), PropC { font: Some(f.into()), ..pc.clone() });
+                            }
+                            None => set_text(o, bullet(&c.to_string()), style.clone(), pc.clone()),
+                        }
                     }
                 }
                 "w:fldChar" => match x.attr("w:fldCharType") {
@@ -1618,10 +1713,12 @@ impl L<'_, '_> {
         let ext = frame.child("wp:extent");
         let width = ext.and_then(|e| e.attr("cx")).and_then(emu).unwrap_or(72.).clamp(1., 5000.);
         let height = ext.and_then(|e| e.attr("cy")).and_then(emu).unwrap_or(72.).clamp(1., 5000.);
-        let description = frame.child("wp:docPr").and_then(|p| p.attr("descr").filter(|d| !d.is_empty()).or(p.attr("title"))).unwrap_or("").to_string();
+        let description = frame.child("wp:docPr").and_then(|p| p.attr("descr").filter(|d| !d.is_empty()).or(p.attr("title").filter(|_| self.paint.is_some()))).unwrap_or("").to_string();
         let name = frame.child("wp:docPr").and_then(|p| p.attr("name")).unwrap_or("");
         let anchor = if frame.is("wp:anchor") {
-            let pos = |k: &str| frame.child(k);
+            // One in parts of the page is beside another for those that do not know them.
+            let beside = |k: &str| frame.children("mc:AlternateContent").find_map(|a| a.child("mc:Fallback")?.child(k));
+            let pos = |k: &str| frame.child(k).filter(|p| p.child("wp:posOffset").or(p.child("wp:align")).is_some()).or_else(|| beside(k)).or(frame.child(k));
             let (ph, pv) = (pos("wp:positionH"), pos("wp:positionV"));
             let rel_h = match ph.and_then(|p| p.attr("relativeFrom")) {
                 Some("page") => RelH::Page,
@@ -1682,7 +1779,8 @@ impl L<'_, '_> {
             None
         };
         let gd = frame.path(&["a:graphic", "a:graphicData"])?;
-        let kept = super::kept::FrameKept::from_word(frame.child("wp:docPr"));
+        let mut kept = super::kept::FrameKept::from_word(frame.child("wp:docPr"));
+        kept.word = word_kept::frame_from_word(frame, gd);
         if let Some(b) = gd.find("a:blip").filter(|_| gd.child("pic:pic").is_some()) {
             let svg = b.elems().find_map(|x| x.find("asvg:svgBlip")).and_then(|x| x.attr("r:embed")).and_then(|r| self.rels.get(r)).filter(|r| !r.external).map(|r| r.target.clone());
             let mut look = super::typography::dml_look(b);
@@ -1752,11 +1850,11 @@ impl L<'_, '_> {
                 self.doc.warn("Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.");
             }
             self.number = frame.child("wp:docPr").and_then(|d| d.attr("id")?.parse().ok());
-            return self.figure(w, (width, height), anchor, name, description);
+            return framed(self.figure(w, (width, height), anchor, name, description), kept);
         }
         if let Some(g) = gd.child("wpg:wgp") {
             self.number = frame.child("wp:docPr").and_then(|d| d.attr("id")?.parse().ok());
-            return self.figure(g, (width, height), anchor, name, description);
+            return framed(self.figure(g, (width, height), anchor, name, description), kept);
         }
         if gd.find("c:chart").is_some() || gd.attr("uri").is_some_and(|u| u.contains("chart")) {
             if self.paint.is_some() {
@@ -1978,6 +2076,9 @@ impl L<'_, '_> {
         }
         if let Some(g) = t.child("w:tblGrid") {
             r.columns = g.children("w:gridCol").take(1000).map(|c| c.attr("w:w").and_then(tw).unwrap_or(0.).max(0.)).collect();
+        }
+        for c in t.elems().filter(|c| c.n.starts_with("w:bookmark") || c.n.starts_with("w:commentRange")) {
+            self.between(c);
         }
         let mut rows: Vec<&E> = vec![];
         collect_rows(t, &mut rows);
@@ -2344,6 +2445,17 @@ fn field_link(instr: &str) -> Option<Link> {
         to = format!("{to}#{a}");
     }
     (!to.is_empty()).then(|| Link::new(to, tip, window))
+}
+
+const CONTROLS: &str = "Los controles de contenido que abarcan varios párrafos o se repiten se guardan en ODT como lo que tienen dentro.";
+/// A shape with what is said of where it is.
+fn framed(i: Option<Ins>, kept: super::kept::FrameKept) -> Option<Ins> {
+    i.map(|mut i| {
+        if let Ins::Figure(f) = &mut i {
+            f.kept = kept;
+        }
+        i
+    })
 }
 
 /// Bullets from symbol fonts (Unicode private use area) to normal characters.

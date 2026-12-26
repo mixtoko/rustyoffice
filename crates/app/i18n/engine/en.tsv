@@ -66,21 +66,6 @@ El libro de Excel no tiene hojas de cálculo que se puedan abrir.	The Excel work
 algunos nombres definidos no se pudieron traducir	some defined names could not be converted
 # Text documents
 este documento usa una variante de formato que aquí solo se puede ver	this document uses a format variant that can only be viewed here
-Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en ODT.	The effects of the letters (glow, colored shadow, reflection, outline and gradient) are not saved in ODT.
-Los bordes y las tabulaciones de barra no se guardan en ODT.	Bar borders and bar tabs are not saved in ODT.
-Los bordes de raya y punto, triples, ondulados y con relieve se guardan en ODT como continuos, dobles o de rayas.	Dash-dot, triple, wavy and embossed borders are saved in ODT as solid, double or dashed.
-Las viñetas con imagen se guardan en ODT con un punto.	Picture bullets are saved in ODT as a dot.
-Las sangrías que cambian de lado en las páginas pares se guardan en ODT como las de las impares.	Indents that change sides on even pages are saved in ODT as those of the odd ones.
-Las filas ocultas de las tablas se ven en ODT.	The hidden rows of tables are seen in ODT.
-Las diagonales de las celdas no se guardan en ODT.	The diagonals of cells are not saved in ODT.
-Las animaciones de las letras no se guardan en ODT.	The animations of the letters are not saved in ODT.
-La numeración que pasa a cifras los niveles de encima se guarda en ODT con cada nivel a su manera.	Numbering that turns the levels above into figures is saved in ODT with each level in its own way.
-La numeración con un formato que ODT no tiene se guarda con cifras.	Numbering with a format that ODT does not have is saved with figures.
-La dirección del texto de la sección no se guarda en ODT.	The text direction of the section is not saved in ODT.
-La bandeja del papel no se guarda en ODT.	The paper tray is not saved in ODT.
-La alineación vertical de las letras en la línea no se guarda en ODT.	The vertical alignment of letters in the line is not saved in ODT.
-El texto ajustado a un ancho se guarda en ODT con su ancho normal.	Text fitted to a width is saved in ODT with its normal width.
-El nombre del archivo con su ruta se guarda en ODT sin ella.	The file name with its path is saved in ODT without the path.
 En ODT la numeración de líneas es la misma en todo el documento: la de cada sección se guarda como la de la primera.	In ODT the line numbering is the same in the whole document: that of each section is saved as that of the first one.
 En RTF la protección del documento va sin su contraseña: cualquiera puede quitarla.	In RTF the protection of the document goes without its password: anyone can lift it.
 En ODT la protección del documento va sin su contraseña: con otros programas cualquiera puede quitarla.	In ODT the protection of the document goes without its password: with other programs anyone can lift it.
@@ -647,7 +632,6 @@ Conector con flecha	Arrow connector
 Sin transición	No transition
 la celda {}{} de «{}»	cell {}{} of “{}”
 no se encuentra la fila	the row was not found
-El formato de los campos de combinación no se guarda en ODT.	The format of merge fields is not saved in ODT.
 los sonidos que están fuera del archivo no se convierten	sounds outside the file are not converted
 ese efecto no es una trayectoria	that effect is not a motion path
 Cortaría celdas combinadas: sepáralas antes o elige todo su ancho	It would split merged cells: unmerge them first or select their whole width
@@ -1070,8 +1054,6 @@ Un ODS solo guarda una imagen en cada encabezado o pie de página.	An ODS only k
 escribe el texto que tiene que salir	type the text to show
 no hay nada con ese nombre	there is nothing with that name
 no se pueden leer las propiedades	the properties cannot be read
-Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Conditional texts with other fields inside become plain text in ODT.
-Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	User fields with a number or date format become plain text in ODT.
 Los datos XML propios del documento (customXml) no se guardan en ODT.	The document's own XML data (customXml) is not saved in ODT.
 elige un vídeo o un sonido	choose a video or a sound
 enseña los valores como diferencias, acumulados o porcentajes de otro elemento	shows its values as differences, running totals or percentages of another item
@@ -1088,9 +1070,7 @@ El espacio entre las celdas de una tabla no se guarda en ODT.	The space between 
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Tables with text around them are saved in their place in the text, without text around.
 Los cambios de formato registrados se guardan ya aceptados.	Tracked formatting changes are saved as already accepted.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Fields that the format does not have are saved as the text they show.
-Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	Formulas that LibreOffice does not have are saved in ODT as their result.
 Las referencias a notas que no existen se guardan en ODT como texto.	References to notes that do not exist are saved in ODT as text.
-Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Formulas that are not alone in a cell are saved in ODT as their result.
 El espacio entre las celdas de una tabla no se guarda en RTF.	The space between the cells of a table is not saved in RTF.
 algunas transiciones se cambian por un fundido	some transitions are replaced with a fade
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	some effects are lost (reflections, bevels, inner shadows or two-tone pictures)
@@ -1428,3 +1408,16 @@ los márgenes no dejan sitio en la página	the margins leave no room on the page
 lo copiado es demasiado grande para conservar su formato	what was copied is too large to keep its formatting
 el documento está protegido: solo se puede cambiar lo que está marcado	the document is protected: only what is marked can be changed
 Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	The parts of a protected document that can be changed are not saved in ODT: all of it stays protected.
+Los controles de contenido que abarcan varios párrafos o se repiten se guardan en ODT como lo que tienen dentro.	Content controls that cover several paragraphs or repeat are saved in ODT as what they contain.
+El texto ajustado a un ancho se guarda en ODT, pero otros programas lo enseñan con su ancho normal.	Text fitted to a width is saved in ODT, but other programs show it at its normal width.
+La bandeja del papel se guarda en ODT, pero otros programas no la usan.	The paper tray is saved in ODT, but other programs do not use it.
+La numeración con un formato que ODT no tiene se guarda, pero otros programas la enseñan con cifras.	Numbering in a format that ODT does not have is saved, but other programs show it in figures.
+La numeración que pasa a cifras los niveles de encima se guarda en ODT, pero otros programas enseñan cada nivel a su manera.	Numbering that turns the levels above into figures is saved in ODT, but other programs show each level in its own way.
+Las animaciones de las letras se guardan en ODT, pero otros programas las enseñan como un parpadeo.	Letter animations are saved in ODT, but other programs show them as blinking.
+Las diagonales de las celdas se guardan en ODT, pero otros programas no las enseñan.	Cell diagonals are saved in ODT, but other programs do not show them.
+Las filas ocultas de las tablas se guardan en ODT, pero otros programas las enseñan.	Hidden table rows are saved in ODT, but other programs show them.
+Las sangrías que cambian de lado en las páginas pares se guardan en ODT, pero otros programas las enseñan como las de las impares.	Indents that change sides on even pages are saved in ODT, but other programs show them as on odd ones.
+Los bordes triples y ondulados se guardan en ODT, pero otros programas los enseñan como continuos o dobles.	Triple and wavy borders are saved in ODT, but other programs show them as solid or double.
+Los bordes y las tabulaciones de barra se guardan en ODT, pero otros programas no los enseñan.	Bar borders and bar tabs are saved in ODT, but other programs do not show them.
+Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) se guardan en ODT, pero otros programas no los enseñan.	Letter effects (glow, colored shadow, reflection, outline and gradient) are saved in ODT, but other programs do not show them.
+Los estilos de tabla se guardan en ODT como el formato de cada celda.	Table styles are saved in ODT as the format of each cell.

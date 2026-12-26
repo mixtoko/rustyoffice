@@ -71,6 +71,8 @@ mod tests_roundtrip;
 #[cfg(test)]
 mod quiet_tests;
 #[cfg(test)]
+mod word_kept_tests;
+#[cfg(test)]
 mod tests_sections;
 #[cfg(test)]
 mod tests_tools;

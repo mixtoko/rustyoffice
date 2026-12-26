@@ -339,11 +339,13 @@ pub struct Level {
     pub continues: Continue,
     pub align: Align,
     pub pc: PropC,
+    /// The one of its bullet, in `Doc::media`, and its size.
+    pub picture: Option<(usize, (f32, f32))>,
     pub word: WordKept,
 }
 impl Default for Level {
     fn default() -> Level {
-        Level { format: NumFormat::Decimal, text: "%1.".into(), start: 1, left: 36., indent: 18., tab: None, continues: Continue::Tab, align: Align::Left, pc: PropC::default(), word: WordKept::default() }
+        Level { format: NumFormat::Decimal, text: "%1.".into(), start: 1, left: 36., indent: 18., tab: None, continues: Continue::Tab, align: Align::Left, pc: PropC::default(), picture: None, word: WordKept::default() }
     }
 }
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -799,6 +801,8 @@ pub struct Form {
     /// What it asks for (`number`, `date`…) and how it is written once filled in.
     pub format: [String; 2],
     pub help: String,
+    /// What a DOCX says of it and is not in the others.
+    pub word: WordKept,
 }
 
 /// Where a link goes, what is read when pointing at it and the window that it asks for.
@@ -1314,13 +1318,12 @@ impl Doc {
     }
     /// What ODF does not have, made with what it has.
     pub fn fit_odf(&mut self) {
-        let (mut lost, mut unknown) = (false, false);
-        // The formula is of a cell: anywhere else, only its result stays.
+        // The formula is of a cell: anywhere else, it is a field that ODF does not have.
         let mut settle = |p: &mut Paragraph| {
-            for i in &mut p.ins {
-                if let Ins::Field { field: Field::Formula(_), text, pc } = i {
-                    *i = Ins::Text { t: std::mem::take(text), style: None, pc: pc.clone() };
-                    lost = true;
+            for i in (0..p.ins.len()).rev() {
+                if let Ins::Field { field: Field::Formula(f), .. } = &p.ins[i] {
+                    let instr = format!("={f}");
+                    super::forms::as_other(&mut p.ins, i, instr);
                 }
             }
         };
@@ -1328,7 +1331,7 @@ impl Doc {
             let seen = |i: &&Ins| !matches!(i, Ins::BookmarkStart(_) | Ins::BookmarkEnd(_) | Ins::FormatStart(_) | Ins::FormatEnd) && !matches!(i, Ins::Text { t, .. } if t.is_empty());
             matches!(&c.blocks[..], [Block::P(p)] if p.ins.iter().filter(seen).count() == 1)
         }
-        let mut all = |b: &mut [Block], settle: &mut dyn FnMut(&mut Paragraph)| {
+        let all = |b: &mut [Block], settle: &mut dyn FnMut(&mut Paragraph)| {
             each_block(b, true, &mut |b, free| match b {
                 Block::P(p) if free => settle(p),
                 Block::T(t) => {
@@ -1348,11 +1351,11 @@ impl Doc {
                         for c in &mut r.cells {
                             for b in &mut c.blocks {
                                 let Block::P(p) = b else { continue };
-                                for x in &mut p.ins {
-                                    if let Ins::Field { field: Field::Formula(f), text, pc } = x {
+                                for k in (0..p.ins.len()).rev() {
+                                    if let Ins::Field { field: Field::Formula(f), .. } = &p.ins[k] {
                                         if ooxml::word_fields::word_to_lo(f, i, col, rows, n as usize).and_then(|f| ooxml::word_fields::lo_to_word(&f)).is_none() {
-                                            *x = Ins::Text { t: std::mem::take(text), style: None, pc: pc.clone() };
-                                            unknown = true;
+                                            let instr = format!("={f}");
+                                            super::forms::as_other(&mut p.ins, k, instr);
                                         }
                                     }
                                 }
@@ -1403,12 +1406,6 @@ impl Doc {
         }
         if stray {
             self.warn("Las referencias a notas que no existen se guardan en ODT como texto.");
-        }
-        if unknown {
-            self.warn("Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.");
-        }
-        if lost {
-            self.warn("Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.");
         }
     }
     /// The letters of each text and paragraph mark, after the styles they have: of the paragraph and of the text.

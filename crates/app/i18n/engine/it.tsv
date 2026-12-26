@@ -65,21 +65,6 @@ El libro de Excel no tiene hojas de cálculo que se puedan abrir.	La cartella di
 algunos nombres definidos no se pudieron traducir	alcuni nomi definiti non sono stati convertiti
 # Text documents
 este documento usa una variante de formato que aquí solo se puede ver	questo documento usa una variante di formato che qui si può solo visualizzare
-Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en ODT.	Gli effetti delle lettere (bagliore, ombra colorata, riflesso, contorno e sfumatura) non si salvano in ODT.
-Los bordes y las tabulaciones de barra no se guardan en ODT.	I bordi e le tabulazioni a barra non si salvano in ODT.
-Los bordes de raya y punto, triples, ondulados y con relieve se guardan en ODT como continuos, dobles o de rayas.	I bordi tratto-punto, tripli, ondulati e in rilievo si salvano in ODT come continui, doppi o tratteggiati.
-Las viñetas con imagen se guardan en ODT con un punto.	I punti elenco con immagine si salvano in ODT con un punto.
-Las sangrías que cambian de lado en las páginas pares se guardan en ODT como las de las impares.	I rientri che cambiano lato nelle pagine pari si salvano in ODT come quelli delle dispari.
-Las filas ocultas de las tablas se ven en ODT.	Le righe nascoste delle tabelle si vedono in ODT.
-Las diagonales de las celdas no se guardan en ODT.	Le diagonali delle celle non si salvano in ODT.
-Las animaciones de las letras no se guardan en ODT.	Le animazioni delle lettere non si salvano in ODT.
-La numeración que pasa a cifras los niveles de encima se guarda en ODT con cada nivel a su manera.	La numerazione che mette in cifre i livelli superiori si salva in ODT con ogni livello a modo suo.
-La numeración con un formato que ODT no tiene se guarda con cifras.	La numerazione con un formato che ODT non ha si salva in cifre.
-La dirección del texto de la sección no se guarda en ODT.	La direzione del testo della sezione non si salva in ODT.
-La bandeja del papel no se guarda en ODT.	Il cassetto della carta non si salva in ODT.
-La alineación vertical de las letras en la línea no se guarda en ODT.	L'allineamento verticale delle lettere nella riga non si salva in ODT.
-El texto ajustado a un ancho se guarda en ODT con su ancho normal.	Il testo adattato a una larghezza si salva in ODT con la sua larghezza normale.
-El nombre del archivo con su ruta se guarda en ODT sin ella.	Il nome del file con il percorso si salva in ODT senza di esso.
 En ODT la numeración de líneas es la misma en todo el documento: la de cada sección se guarda como la de la primera.	In ODT la numerazione delle righe è la stessa in tutto il documento: quella di ogni sezione si salva come quella della prima.
 En RTF la protección del documento va sin su contraseña: cualquiera puede quitarla.	In RTF la protezione del documento va senza la sua password: chiunque può toglierla.
 En ODT la protección del documento va sin su contraseña: con otros programas cualquiera puede quitarla.	In ODT la protezione del documento va senza la sua password: con altri programmi chiunque può toglierla.
@@ -646,7 +631,6 @@ Conector con flecha	Connettore con freccia
 Sin transición	Nessuna transizione
 la celda {}{} de «{}»	la cella {}{} di «{}»
 no se encuentra la fila	la riga non è stata trovata
-El formato de los campos de combinación no se guarda en ODT.	Il formato dei campi di stampa unione non viene salvato in ODT.
 ese efecto no es una trayectoria	questo effetto non è un percorso di movimento
 los sonidos que están fuera del archivo no se convierten	i suoni esterni al file non vengono convertiti
 Cortaría celdas combinadas: sepáralas antes o elige todo su ancho	Taglierebbe celle unite: dividile prima o seleziona tutta la loro larghezza
@@ -1069,8 +1053,6 @@ Un ODS solo guarda una imagen en cada encabezado o pie de página.	Un ODS conser
 escribe el texto que tiene que salir	scrivi il testo da mostrare
 no hay nada con ese nombre	non c'è nulla con questo nome
 no se pueden leer las propiedades	impossibile leggere le proprietà
-Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	I testi condizionali con altri campi all'interno diventano testo semplice in ODT.
-Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	I campi utente con un formato numerico o di data diventano testo in ODT.
 Los datos XML propios del documento (customXml) no se guardan en ODT.	I dati XML propri del documento (customXml) non si salvano in ODT.
 elige un vídeo o un sonido	scegli un video o un suono
 enseña los valores como diferencias, acumulados o porcentajes de otro elemento	mostra i valori come differenze, totali parziali o percentuali di un altro elemento
@@ -1087,9 +1069,7 @@ El espacio entre las celdas de una tabla no se guarda en ODT.	Lo spazio tra le c
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Le tabelle con testo intorno vengono salvate al loro posto nel testo, senza testo intorno.
 Los cambios de formato registrados se guardan ya aceptados.	Le modifiche di formato registrate vengono salvate come già accettate.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	I campi che il formato non prevede vengono salvati come il testo che mostrano.
-Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	Le formule che LibreOffice non ha vengono salvate in ODT come il loro risultato.
 Las referencias a notas que no existen se guardan en ODT como texto.	I riferimenti a note che non esistono vengono salvati in ODT come testo.
-Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Le formule che non sono sole in una cella vengono salvate in ODT come il loro risultato.
 El espacio entre las celdas de una tabla no se guarda en RTF.	Lo spazio tra le celle di una tabella non viene salvato in RTF.
 algunas transiciones se cambian por un fundido	alcune transizioni vengono sostituite con una dissolvenza
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	alcuni effetti vanno persi (riflessi, smussi, ombre interne o immagini a due tonalità)
@@ -1427,3 +1407,16 @@ los márgenes no dejan sitio en la página	i margini non lasciano spazio nella p
 lo copiado es demasiado grande para conservar su formato	ciò che è stato copiato è troppo grande per mantenerne la formattazione
 el documento está protegido: solo se puede cambiar lo que está marcado	il documento è protetto: si può modificare solo ciò che è evidenziato
 Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	Le aree modificabili di un documento protetto non vengono salvate in ODT: resta protetto per intero.
+Los controles de contenido que abarcan varios párrafos o se repiten se guardan en ODT como lo que tienen dentro.	I controlli del contenuto che comprendono più paragrafi o si ripetono vengono salvati in ODT come ciò che contengono.
+El texto ajustado a un ancho se guarda en ODT, pero otros programas lo enseñan con su ancho normal.	Il testo adattato a una larghezza viene salvato in ODT, ma altri programmi lo mostrano con la larghezza normale.
+La bandeja del papel se guarda en ODT, pero otros programas no la usan.	Il cassetto della carta viene salvato in ODT, ma altri programmi non lo usano.
+La numeración con un formato que ODT no tiene se guarda, pero otros programas la enseñan con cifras.	La numerazione in un formato che ODT non ha viene salvata, ma altri programmi la mostrano in cifre.
+La numeración que pasa a cifras los niveles de encima se guarda en ODT, pero otros programas enseñan cada nivel a su manera.	La numerazione che mette in cifre i livelli superiori viene salvata in ODT, ma altri programmi mostrano ogni livello a modo suo.
+Las animaciones de las letras se guardan en ODT, pero otros programas las enseñan como un parpadeo.	Le animazioni delle lettere vengono salvate in ODT, ma altri programmi le mostrano come un lampeggio.
+Las diagonales de las celdas se guardan en ODT, pero otros programas no las enseñan.	Le diagonali delle celle vengono salvate in ODT, ma altri programmi non le mostrano.
+Las filas ocultas de las tablas se guardan en ODT, pero otros programas las enseñan.	Le righe nascoste delle tabelle vengono salvate in ODT, ma altri programmi le mostrano.
+Las sangrías que cambian de lado en las páginas pares se guardan en ODT, pero otros programas las enseñan como las de las impares.	I rientri che cambiano lato nelle pagine pari vengono salvati in ODT, ma altri programmi li mostrano come in quelle dispari.
+Los bordes triples y ondulados se guardan en ODT, pero otros programas los enseñan como continuos o dobles.	I bordi tripli e ondulati vengono salvati in ODT, ma altri programmi li mostrano continui o doppi.
+Los bordes y las tabulaciones de barra se guardan en ODT, pero otros programas no los enseñan.	I bordi e le tabulazioni a barra vengono salvati in ODT, ma altri programmi non li mostrano.
+Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) se guardan en ODT, pero otros programas no los enseñan.	Gli effetti delle lettere (bagliore, ombra colorata, riflesso, contorno e sfumatura) vengono salvati in ODT, ma altri programmi non li mostrano.
+Los estilos de tabla se guardan en ODT como el formato de cada celda.	Gli stili di tabella vengono salvati in ODT come formato di ogni cella.

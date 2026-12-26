@@ -12,7 +12,7 @@ const T: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml"
 /// Where Word starts to count what goes over what.
 const BASE_DEPTH: u32 = 251_658_240;
 const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
-const NAMESPACES: &str = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" xmlns:ro=\"urn:rustyoffice:odf\" mc:Ignorable=\"w14 ro\"";
+const NAMESPACES: &str = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" xmlns:wp14=\"http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing\" xmlns:ro=\"urn:rustyoffice:odf\" mc:Ignorable=\"w14 wp14 ro\"";
 
 /// Known style names: ODF, Word identifier and Word name.
 pub const KNOWN: &[(&str, &str, &str)] = &[
@@ -122,8 +122,9 @@ struct DocxWriter<'a> {
     own_number: Option<u32>,
     /// The areas of the picture that goes next in a drawing.
     map: Option<Box<ooxml::image_map::ImageMap>>,
-    /// What the ODT said of it.
+    /// What the ODT said of it, and what a DOCX did.
     kept: String,
+    framed: WordKept,
     marks: HashMap<String, u32>,
     next_bookmark: u32,
     change: Option<(usize, Mark)>,
@@ -187,6 +188,7 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
         own_number: None,
         map: None,
         kept: String::new(),
+        framed: Default::default(),
         marks: HashMap::new(),
         next_bookmark: 1,
         change: None,
@@ -267,7 +269,11 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
     }
     if !e.nums.is_empty() || !d.lists.is_empty() {
         rels.set("numbering", "numbering.xml", false);
-        parts.push(("word/numbering.xml".into(), e.numbering().into_bytes()));
+        let mut own = Rels::default();
+        parts.push(("word/numbering.xml".into(), e.numbering(&mut own).into_bytes()));
+        if !own.v.is_empty() {
+            parts.push(("word/_rels/numbering.xml.rels".into(), own.xml().into_bytes()));
+        }
         overlay("numbering.xml", &format!("{T}.numbering+xml"), &mut kinds);
     }
     let theme = d.theme.or_else(|| d.new_shapes.map(|_| ooxml::theme::Theme::default().colors));
@@ -563,8 +569,19 @@ impl DocxWriter<'_> {
         o + "</w:settings>"
     }
 
-    fn numbering(&self) -> String {
+    fn numbering(&mut self, rels: &mut Rels) -> String {
         let mut o = format!("{X}<w:numbering {NAMESPACES}>");
+        // Each picture of a bullet, once.
+        let mut pictures: Vec<(usize, (f32, f32))> = vec![];
+        let d = self.d;
+        for p in d.lists.iter().flat_map(|l| l.levels.iter().take(9)).filter_map(|n| n.picture) {
+            if pictures.contains(&p) {
+                continue;
+            }
+            let Some(id) = self.middle(p.0, rels) else { continue };
+            let _ = write!(o, "<w:numPicBullet w:numPicBulletId=\"{0}\"><w:pict><v:shape id=\"bullet{0}\" style=\"width:{1:.1}pt;height:{2:.1}pt\" o:bullet=\"t\"><v:imagedata r:id=\"{id}\" o:title=\"\"/></v:shape></w:pict></w:numPicBullet>", pictures.len(), p.1 .0, p.1 .1);
+            pictures.push(p);
+        }
         for (i, l) in self.d.lists.iter().enumerate() {
             let _ = write!(o, "<w:abstractNum w:abstractNumId=\"{i}\"><w:multiLevelType w:val=\"{}\"/>", if l.levels.len() > 1 { "multilevel" } else { "singleLevel" });
             if let Some(n) = l.name.as_deref().filter(|n| !n.is_empty()) {
@@ -589,7 +606,8 @@ impl DocxWriter<'_> {
                     Align::Right => "right",
                     _ => "left",
                 };
-                let _ = write!(o, "<w:lvlText w:val=\"{}\"/><w:lvlJc w:val=\"{jc}\"/><w:pPr>", xml_escape(&n.text));
+                let picture = n.picture.and_then(|p| pictures.iter().position(|x| *x == p)).map(|k| format!("<w:lvlPicBulletId w:val=\"{k}\"/>")).unwrap_or_default();
+                let _ = write!(o, "<w:lvlText w:val=\"{}\"/>{picture}<w:lvlJc w:val=\"{jc}\"/><w:pPr>", xml_escape(&n.text));
                 if let Some(t) = n.tab.filter(|_| n.continues == Continue::Tab) {
                     let _ = write!(o, "<w:tabs><w:tab w:val=\"num\" w:pos=\"{}\"/></w:tabs>", tw(t));
                 }
@@ -1009,11 +1027,17 @@ impl DocxWriter<'_> {
                 }
                 Ins::Tab { pc } => {
                     let r = rpr(pc, None);
-                    self.run(o, &r, "<w:tab/>");
+                    let x = pc.word.one(word_kept::PLACED_TAB).map_or("<w:tab/>".into(), |x| x.replacen(word_kept::PLACED_TAB, "w:ptab", 1));
+                    self.run(o, &r, &x);
                 }
                 Ins::Break(s, letters) => {
                     let x = match s {
-                        Break::Line => "<w:br/>",
+                        Break::Line => match letters.as_ref().and_then(|l| l.1.word.get(word_kept::CLEARED, "w:clear")) {
+                            Some("left") => "<w:br w:type=\"textWrapping\" w:clear=\"left\"/>",
+                            Some("right") => "<w:br w:type=\"textWrapping\" w:clear=\"right\"/>",
+                            Some(_) => "<w:br w:type=\"textWrapping\" w:clear=\"all\"/>",
+                            None => "<w:br/>",
+                        },
                         Break::Page => "<w:br w:type=\"page\"/>",
                         Break::Column => "<w:br w:type=\"column\"/>",
                     };
@@ -1253,7 +1277,7 @@ impl DocxWriter<'_> {
                 }
                 Ins::Formula(e) => {
                     let (begin, end) = self.around();
-                    o.extend([begin, super::formulas::to_omml(e), end]);
+                    o.extend([begin, super::formulas::aligned(super::formulas::to_omml(e), &p.pp), end]);
                 }
                 Ins::CommentStart(i) => {
                     self.anywhere |= self.inside == Inside::Apart;
@@ -1375,6 +1399,7 @@ impl DocxWriter<'_> {
         let g = format!("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr><pic:cNvPr id=\"{n}\" name=\"{}\" descr=\"{}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"{rid}\">{}</a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>", xml_escape(&called), xml_escape(&im.description), if im.washout { super::typography::DML_WASHOUT.into() } else { im.look.xml() });
         self.map = im.map.clone();
         self.kept = im.kept.word();
+        self.framed = im.kept.word.clone();
         self.drawing(cx, cy, im.anchor.as_ref(), &called, &im.description, &g)
     }
 
@@ -1408,6 +1433,7 @@ impl DocxWriter<'_> {
         let g = format!("<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr txBox=\"1\"/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{fill}{line}</wps:spPr>{text}<wps:bodyPr lIns=\"{left}\" tIns=\"{top}\" rIns=\"{right}\" bIns=\"{bottom}\">{fit}</wps:bodyPr></wps:wsp></a:graphicData></a:graphic>");
         let n = self.docpr;
         self.kept = c.kept.word();
+        self.framed = c.kept.word.clone();
         let called = if c.name.is_empty() { ooxml::numbered("Cuadro", n) } else { c.name.clone() };
         let d = self.drawing(cx, cy, c.anchor.as_ref(), &called, "", &g);
         format!("<mc:AlternateContent><mc:Choice Requires=\"wps\">{d}</mc:Choice></mc:AlternateContent>")
@@ -1464,24 +1490,38 @@ impl DocxWriter<'_> {
             self.docpr += 1;
             self.docpr - 1
         });
-        let pr = format!("<wp:docPr id=\"{n}\" name=\"{}\" descr=\"{}\"{}{}", xml_escape(name), xml_escape(description), std::mem::take(&mut self.kept), match self.map.take() {
-            Some(m) => format!(">{}</wp:docPr>", m.ext_list()),
-            None => "/>".into(),
-        });
+        let framed = std::mem::take(&mut self.framed);
+        let say = |k: &str| framed.get(word_kept::FRAMED, k);
+        let flag = |k: &str, usual: u8| if say(k).is_some_and(|v| matches!(v, "0" | "1")) { 1 - usual } else { usual };
+        let mut inside = self.map.take().map(|m| m.ext_list()).unwrap_or_default();
+        if say("decorative").is_some() {
+            const DECORATIVE: &str = "<a:ext uri=\"{C183D7F6-B498-43B3-948B-1728B52AA6E4}\"><adec:decorative xmlns:adec=\"http://schemas.microsoft.com/office/drawing/2017/decorative\" val=\"1\"/></a:ext></a:extLst>";
+            inside = match inside.strip_suffix("</a:extLst>") {
+                Some(x) => format!("{x}{DECORATIVE}"),
+                None => format!("{inside}<a:extLst>{DECORATIVE}"),
+            };
+        }
+        let more: String = ["title", "hidden"].iter().filter_map(|k| Some(format!(" {k}=\"{}\"", say(k)?))).collect();
+        let inside = if inside.is_empty() { "/>".to_string() } else { format!(">{inside}</wp:docPr>") };
+        let pr = format!("<wp:docPr id=\"{n}\" name=\"{}\" descr=\"{}\"{more}{}{inside}", xml_escape(name), xml_escape(description), std::mem::take(&mut self.kept));
+        let locks: String = say("locks").map(|v| v.split(' ').filter(|l| word_kept::LOCKS.contains(l)).map(|l| format!(" {l}=\"1\"")).collect()).unwrap_or_default();
+        let locks = if locks.is_empty() { "<wp:cNvGraphicFramePr/>".to_string() } else { format!("<wp:cNvGraphicFramePr><a:graphicFrameLocks{locks}/></wp:cNvGraphicFramePr>") };
         let Some(a) = anchor else {
-            return format!("<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{pr}<wp:cNvGraphicFramePr/>{g}</wp:inline></w:drawing>");
+            return format!("<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{pr}{locks}{g}</wp:inline></w:drawing>");
         };
         let [above, below, left, right] = a.margin.map(emu);
         let behind = a.fitting == Wrap::Behind;
         let rh = a.rel_h.word();
         let rv = a.rel_v.word();
         let ph = match a.h_align {
+            Some(_) if say("halign").is_some_and(|v| matches!(v, "inside" | "outside")) => format!("<wp:align>{}</wp:align>", say("halign").unwrap_or("inside")),
             Some(HAlign::Left) => "<wp:align>left</wp:align>".to_string(),
             Some(HAlign::Center) => "<wp:align>center</wp:align>".to_string(),
             Some(HAlign::Right) => "<wp:align>right</wp:align>".to_string(),
             None => format!("<wp:posOffset>{}</wp:posOffset>", emu(a.x)),
         };
         let pv = match a.v_align {
+            Some(_) if say("valign").is_some_and(|v| matches!(v, "inside" | "outside")) => format!("<wp:align>{}</wp:align>", say("valign").unwrap_or("inside")),
             Some(VAlign::Top) => "<wp:align>top</wp:align>".to_string(),
             Some(VAlign::Center) => "<wp:align>center</wp:align>".to_string(),
             Some(VAlign::Bottom) => "<wp:align>bottom</wp:align>".to_string(),
@@ -1506,7 +1546,20 @@ impl DocxWriter<'_> {
             },
             Wrap::TopAndBottom => "<wp:wrapTopAndBottom/>",
         };
-        format!("<w:drawing><wp:anchor distT=\"{above}\" distB=\"{below}\" distL=\"{left}\" distR=\"{right}\" simplePos=\"0\" relativeHeight=\"{}\" behindDoc=\"{}\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"{rh}\">{ph}</wp:positionH><wp:positionV relativeFrom=\"{rv}\">{pv}</wp:positionV><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{fitting}{pr}<wp:cNvGraphicFramePr/>{g}</wp:anchor></w:drawing>", BASE_DEPTH + a.depth.filter(|z| *z < BASE_DEPTH).unwrap_or(n), behind as u8)
+        // Where and how big in parts of something: those that do not know it have it beside.
+        let part = |k: &str| {
+            let (of, n) = say(k)?.split_once(' ')?;
+            Some((of.chars().all(|c| c.is_ascii_alphabetic()).then_some(of)?.to_string(), n.parse::<i32>().ok()?))
+        };
+        let place = |axis: char, plain: String| match part(if axis == 'H' { "posh" } else { "posv" }) {
+            Some((of, n)) => format!("<mc:AlternateContent><mc:Choice Requires=\"wp14\"><wp:position{axis} relativeFrom=\"{of}\"><wp14:pctPos{axis}Offset>{n}</wp14:pctPos{axis}Offset></wp:position{axis}></mc:Choice><mc:Fallback>{plain}</mc:Fallback></mc:AlternateContent>"),
+            None => plain,
+        };
+        let across = place('H', format!("<wp:positionH relativeFrom=\"{rh}\">{ph}</wp:positionH>"));
+        let down = place('V', format!("<wp:positionV relativeFrom=\"{rv}\">{pv}</wp:positionV>"));
+        let size: String = [("relw", 'H', "Width"), ("relh", 'V', "Height")].iter().filter_map(|(k, axis, side)| Some((part(k)?, axis, side))).map(|((of, n), axis, side)| format!("<wp14:sizeRel{axis} relativeFrom=\"{of}\"><wp14:pct{side}>{n}</wp14:pct{side}></wp14:sizeRel{axis}>")).collect();
+        let (locked, in_cell, over) = (flag("locked", 0), flag("layoutInCell", 1), flag("allowOverlap", 1));
+        format!("<w:drawing><wp:anchor distT=\"{above}\" distB=\"{below}\" distL=\"{left}\" distR=\"{right}\" simplePos=\"0\" relativeHeight=\"{}\" behindDoc=\"{}\" locked=\"{locked}\" layoutInCell=\"{in_cell}\" allowOverlap=\"{over}\"><wp:simplePos x=\"0\" y=\"0\"/>{across}{down}<wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{fitting}{pr}{locks}{g}{size}</wp:anchor></w:drawing>", BASE_DEPTH + a.depth.filter(|z| *z < BASE_DEPTH).unwrap_or(n), behind as u8)
     }
 
     fn table(&mut self, t: &Table, space: [f32; 2], o: &mut String, rels: &mut Rels) {
