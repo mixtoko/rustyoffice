@@ -124,6 +124,8 @@ mod calc_tools;
 mod calc_cells;
 mod cell_list;
 mod calc_more;
+mod calc_quick;
+mod formula_refs;
 mod cameras;
 mod calc_audit;
 mod calc_changes;
@@ -260,6 +262,10 @@ pub enum Event {
 pub type EventSender = Arc<dyn Fn(Event) + Send + Sync>;
 
 /// What the window must do after an input.
+/// Lower case and without accents, to look for names.
+pub(crate) fn fold(s: &str) -> String {
+    shared::palette::folded(s)
+}
 #[derive(Debug, PartialEq)]
 pub enum WindowCommand {
     Dialog,
@@ -778,6 +784,8 @@ pub struct App {
     pub(crate) no_such_order: Option<Vec<String>>,
     /// What has the keyboard in a panel without controls of its own, and whether it had it when painting began.
     pointer: pointing::Pointer,
+    /// Pieces of the next field with a colour of their own.
+    tints: Vec<formula_refs::Tint>,
     ring: Option<ring::Ring>,
     ring_shown: bool,
     /// It has been said that some change is not recorded: once is enough.
@@ -1080,6 +1088,7 @@ impl App {
             prompt_at: None,
             no_such_order: None,
             pointer: Default::default(),
+            tints: vec![],
             ring: None,
             ring_shown: false,
             told_unrecorded: false,
@@ -1843,7 +1852,9 @@ impl App {
             Some(_) if self.paint_rich_line(o, c, t) => {}
             Some(k) => {
                 let face = self.fonts.find("Carlito", false, false);
+                self.tints = self.tabs[self.current].cell.as_ref().map(|c| c.named.clone()).unwrap_or_default();
                 let e = self.paint_field(o, &k, c, &face, SIZE, t.text, t);
+                self.tints.clear();
                 self.drawn_fields.push((FieldId::Formula, e));
             }
             None => self.raw_clipped(o, &s, c[0], y + FORMULA_HEIGHT / 2., c[2], SIZE, if elsewhere { t.muted } else { t.text }),
@@ -3290,7 +3301,8 @@ impl App {
             Some(Action::Common(common::Op::Own(i))) => self.own_template_menu(i, x, y),
             Some(Action::Tab(i) | Action::Close(i)) => {
                 self.choose(i);
-                self.open_menu(x, y, vec![op("Guardar", "Ctrl+S", Action::Save), op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs), op("Cerrar", "Ctrl+W", Action::Close(i)), rule(), self.move_choice("Mover a otra ventana")]);
+                let v = self.tab_options();
+                self.open_menu(x, y, v);
             }
             Some(Action::Sheet(i)) => {
                 self.make(Action::Sheet(i));
@@ -3853,6 +3865,8 @@ mod in_cell_tests;
 mod links_and_ranges_tests;
 #[cfg(test)]
 mod calc_more_tests;
+#[cfg(test)]
+mod calc_quick_tests;
 #[cfg(test)]
 mod closing_tests;
 #[cfg(test)]

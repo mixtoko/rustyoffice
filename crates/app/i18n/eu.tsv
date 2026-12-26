@@ -4669,6 +4669,15 @@ No se ha guardado: elige otra vez la contraseña	Ez da gorde: aukeratu berriro p
 Imprimir los comentarios al final	Inprimatu iruzkinak amaieran
 RustyOffice tiene abierto este archivo ({})	RustyOfficek irekita dauka fitxategi hau ({})
 RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	RustyOfficek irekita dauka fitxategi hau ({}): bitartean ez da automatikoki gordetzen
+Microsoft Office tiene abierto este archivo ({})	Microsoft Officek irekita dauka fitxategi hau ({})
+Microsoft Office tiene abierto este archivo ({}): mientras tanto no se guarda solo	Microsoft Officek irekita dauka fitxategi hau ({}): bitartean ez da automatikoki gordetzen
+Escribe para buscar	Idatzi bilatzeko
+Fijar en la lista	Finkatu zerrendan
+Ningún documento reciente se llama así	Azken dokumentu batek ere ez du izen hori
+Varias a la vez	Hainbat batera
+Abrir la carpeta que lo contiene	Ireki daukan karpeta
+Cerrar las demás	Itxi besteak
+Copiar la ruta	Kopiatu bidea
 Guardar como imagen…	Gorde irudi gisa…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Baldintzapeko formatu edo balidazio batzuk zati gehiegitan daude: ez dira gelaxkekin joan.
 {} con fórmula	{} formularekin
@@ -6037,3 +6046,109 @@ Todos los estilos	Estilo guztiak
 Salto de sección en página siguiente	Atal-jauzia hurrengo orrian
 Número de columnas	Zutabe kopurua
 Número de filas	Errenkada kopurua
+Alinear el texto en vertical	Lerrokatu testua bertikalean
+Alinear en el centro	Lerrokatu erdian
+Bordes interiores	Barneko ertzak
+Color de resaltado del texto	Testua nabarmentzeko kolorea
+Columnas de texto	Testu-zutabeak
+Consola del presentador	Aurkezlearen kontsola
+Duración	Iraupena
+Elige una forma con animación	Aukeratu animazioa duen forma bat
+Esta transición no tiene opciones	Trantsizio honek ez du aukerarik
+Monitores	Monitoreak
+Mover antes	Eraman lehenago
+Mover después	Eraman geroago
+No pasa sola	Ez du bere kabuz aurrera egiten
+Opciones de efectos	Efektuen aukerak
+Pasar sola	Bere kabuz aurrera
+Reproducir la narración	Erreproduzitu narrazioa
+Restablecer	Berrezarri
+Restablecer la diapositiva	Berrezarri diapositiba
+Rosa	Arrosa
+Seleccionar columna	Hautatu zutabea
+Seleccionar fila	Hautatu errenkada
+Seleccionar tabla	Hautatu taula
+Sin resaltado	Nabarmendu gabe
+Sonido…	Soinua…
+Turquesa	Turkesa
+Usar los tiempos	Erabili denborak
+Estilo millares	Milakoen bereizlea
+Más formatos de número…	Zenbaki-formatu gehiago…
+Al combinarlas queda una sola celda en cada fila.	Batzean gelaxka bakarra geratzen da errenkada bakoitzean.
+Borde exterior grueso	Kanpoko ertz lodia
+Borde inferior doble	Beheko ertz bikoitza
+Borde superior e inferior	Goiko eta beheko ertza
+No hay celdas combinadas en la selección	Ez dago gelaxka baturik hautapenean
+No hay hipervínculos en la selección	Ez dago hiperestekarik hautapenean
+Borrar el filtro de esta columna	Garbitu zutabe honen iragazkia
+Borrar el filtro de «{}»	Garbitu «{}» zutabearen iragazkia
+Filtros de texto	Testu-iragazkiak
+Antes de…	Aurretik…
+Contiene…	Badauka…
+Después de…	Ondoren…
+Empieza por…	Honela hasten da…
+Es igual a…	Berdin…
+Los mayores…	Handienak…
+Mayor o igual que…	Handiagoa edo berdina…
+Menor o igual que…	Txikiagoa edo berdina…
+No contiene…	Ez dauka…
+No es igual a…	Ezberdin…
+Termina en…	Honela amaitzen da…
+Copia antes unas celdas de este libro	Kopiatu lehenik liburu honetako gelaxka batzuk
+Pegar vínculo	Itsatsi esteka
+Borrar comentarios y notas	Garbitu iruzkinak eta oharrak
+Borrar todo	Garbitu dena
+Combinar cada fila	Batu errenkada bakoitza
+Combinar sin centrar	Batu zentratu gabe
+Girar el texto hacia abajo	Biratu testua behera
+Girar el texto hacia arriba	Biratu testua gora
+Inclinado hacia abajo	Behera okertua
+Letras una debajo de otra	Testu bertikala
+Orientación del texto	Testuaren orientazioa
+Pegar solo	Itsatsi soilik
+Quitar hipervínculos	Kendu hiperestekak
+Texto horizontal	Testu horizontala
+Avanzadas	Aurreratuak
+Borrar el filtro	Garbitu iragazkia
+Volver a aplicar	Aplikatu berriro
+Científico  1,23E+03	Zientifikoa  1,23E+03
+Fracción  1/2	Zatikia  1/2
+Añadir una parte	Gehitu zati bat
+Partes de la entrada	Sarreraren zatiak
+Cada entrada	Sarrera bakoitza
+Cada entrada necesita al menos el texto, el número o la página	Sarrera bakoitzak testua, zenbakia edo orrialdea behar du gutxienez
+El marcador «{}»	«{}» laster-marka
+Nivel que se cambia	Aldatu beharreko maila
+No se entiende «{}». Entre llaves van solo: {}	Ez da «{}» ulertzen. Giltza artean hauek bakarrik: {}
+Otro nuevo, donde está el cursor	Beste bat, kurtsorea dagoen lekuan
+Qué recorre	Zer hartzen duen
+Solo el capítulo en que está	Dagoen kapitulua bakarrik
+entrada::número	zenbakia
+entrada::texto	testua
+tabulación	tabulazioa
+página	orrialdea
+Giro básico	Oinarrizko bira
+Bumerán	Bumeranga
+Molinete	Haize-errota
+Caer	Erori
+Latigazo	Zartada
+Giro alrededor del centro	Bira zentroaren inguruan
+Curva hacia abajo	Kurba beherantz
+Voltereta	Itzulipurdia
+Color complementario 2	Kolore osagarria 2
+Color de contraste	Kontraste-kolorea
+Pulso de color	Kolore-pultsua
+Crecer con color	Hazi kolorearekin
+Óvalo	Obaloa
+Triángulo invertido	Alderantzizko triangelua
+Cuadrado invertido	Alderantzizko karratua
+Luna creciente	Ilgora
+Rizo	Kizkurra
+Muelle	Malgukia
+Onda que se apaga	Itzaltzen den uhina
+Latido	Taupada
+Botes a la izquierda	Jauziak ezkerrera
+Patrón de documentos…	Dokumentuen maisua…
+Patrón de documentos	Dokumentuen maisua
+Lo mismo que en las páginas de notas	Ohar-orrietan bezala
+Se ve al imprimir varias diapositivas en cada hoja.	Orri bakoitzean hainbat diapositiba inprimatzean ikusten da.

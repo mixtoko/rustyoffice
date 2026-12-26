@@ -329,6 +329,7 @@ NSDictionary
 numberWithUnsignedInteger:
 a list of other files
 broken while it played
+no frame after a jump
 NSThread
 a name that is no text
 a picture without a size
@@ -360,6 +361,9 @@ Etiquetas de columna
 Formato/Combinar formas
 Formato/Girar y voltear
 Hoja/Rellenar celdas
+Editar/Pegar solo
+Formato/Combinar celdas
+Formato/Orientación del texto
 Datos/Agrupar y esquema
 m 4.5 2 2.5 2 2.5 7 1 8 2.5 9 2.5 14 4.5 14 m 11.5 2 13.5 2 13.5 7 15 8 13.5 9 13.5 14 11.5 14 u 8 8 9 fx
 r 1.5 2.5 13 11 u 8 8 10 ab

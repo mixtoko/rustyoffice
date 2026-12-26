@@ -39,7 +39,7 @@ pub mod header_text;
 pub use header_text::HeaderText;
 mod citations;
 pub use references::{RefKind, RefShow, RefTarget, Updated};
-pub use contents::TocOptions;
+pub use contents::{Scope as TocScope, TocOptions};
 pub use citations::{CITATION_STYLES, Citation, CitationStyle, Source};
 mod formulas;
 mod notes;

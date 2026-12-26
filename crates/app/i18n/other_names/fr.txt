@@ -4,17 +4,47 @@
 =all
 Letters(Brush)	reproduire la mise en forme; pinceau; cloner le formatage
 PasteValues	collage spécial; coller les valeurs; transposer; options de collage
-Print	aperçu avant impression; imprimante
+Print	aperçu avant impression; imprimante; imprimer la sélection; imprimer recto verso
 ExportPdf	enregistrer au format pdf; créer un pdf; convertir en pdf
 Password(SaveAs)	chiffrer avec mot de passe; protéger par mot de passe
-Common(Preferences)	options; paramètres; langue de l'interface
+Common(Preferences)	options; paramètres; langue de l'interface; nom d'utilisateur; enregistrement automatique; récupération automatique; police par défaut; unités de mesure
 MyBars(Open(Quick))	personnaliser le ruban; barre d'outils accès rapide; barres d'outils
 Herr(SpecialChars)	insérer un symbole; symboles
 Shared(Diagram)	smartart; organigramme
 Shared(Fontwork)	wordart; effets de texte
 Shared(File(Versions))	historique des versions; versions précédentes
 Herr(Properties)	informations du document; auteur; métadonnées
+SaveAs	renommer; changer le type de fichier; enregistrer dans un autre format; exporter
+Shared(File(SaveCopy))	enregistrer une copie; dupliquer le fichier
+Shared(File(Lighter))	compresser les images; réduire la taille du fichier
+Shared(File(Reload))	rétablir; abandonner les modifications; version enregistrée
+Shared(Mail)	partager; envoyer en pièce jointe; courriel
+RecentMenu(false)	fichiers récents; ouvrir un fichier récent
+Common(Templates)	nouveau à partir d'un modèle; gestionnaire de modèles
+Keys(Change)	personnaliser le clavier; personnaliser les raccourcis
+Keys(Help)	raccourcis clavier; touches de raccourci
+Spell(Check)	grammaire et orthographe; vérificateur d'orthographe; révision
+Spell(AutocorrectOptions)	correction automatique; guillemets typographiques; mise en forme lors de la frappe
+Spell(LangMenu)	langue de vérification; définir la langue
+Spell(Dictionaries)	installer un dictionnaire
+Find	recherche; volet de navigation
+Keys(Replace)	rechercher et remplacer
+Shared(Repeat)	répéter la dernière action
+Windows(New)	afficher côte à côte; deux fenêtres
+Theme	mode sombre; mode clair; thème noir
+Shared(FullScreen)	masquer les barres; masquer le ruban
+Ribbon(Use(true))	interface à onglets; afficher le ruban
+Help(Guide)	manuel; guide d'utilisation; tutoriel
+Help(About)	version; informations sur le produit
+Dialog(Open(Picture))	insérer une image; image à partir d'un fichier
+Signing(ExportSigned)	signature numérique; signer le document; certificat
 =calc
+Dialog(Calc(More(Quick(Merge { rows: true }))))	fusionner horizontalement; fusionner par ligne
+Habit(PasteOnly(0))	coller les valeurs; coller sans formules
+Indent(1)	augmenter le retrait; ajouter un retrait
+Indent(-1)	diminuer le retrait; réduire le retrait
+Dialog(Calc(More(Quick(Turn(45)))))	rotation dans le sens inverse; texte en diagonale
+Data(Tool(AllRows))	effacer le filtre; afficher tout; supprimer le filtre
 Freeze	figer les volets; fixer lignes et colonnes
 Dialog(Calc(Cells(FreezeFirst(true))))	figer la ligne supérieure; figer les en-têtes
 Merge	fusionner et centrer; fusionner les cellules; annuler la fusion; scinder les cellules
@@ -109,4 +139,47 @@ WriterLayout(WrapMenu)	habillage; devant le texte; derrière le texte; aligné s
 StylesMenu	galerie de styles; titre 1
 Letters(Caps)	modifier la casse; majuscules
 =impress
+Ribbon(Part(Slides(Show(0))))	mode présentateur; deux écrans
+Print	documents; prospectus; imprimer les commentaires; diapositives par page
+Shared(ToDiagram)	convertir en smartart
+Impress(Master(BackgroundMenu))	mise en forme de l'arrière-plan; styles d'arrière-plan; couleur de fond; image de fond
+Ribbon(Part(SlideSizes))	grand écran; 16:9; 4:3; format de diapositive; mise en page
+Impress(Master(Designs))	thèmes; thème; modèles de conception; masques
+Impress(Master(Colors))	variantes; couleurs du thème; polices du thème
+Impress(Extra(Obj(Object(Pane))))	volet sélection; navigateur; masquer un objet
+Impress(Extra(Obj(Object(Properties))))	format de la forme; effets sur la forme; ombre; réflexion; lumière; texte de remplacement; hauteur et largeur
+Impress(Extra(Obj(Object(Style))))	styles de formes; styles rapides
+Shared(Recolor)	supprimer l'arrière-plan; définir une couleur transparente
+Shared(File(Lighter))	compresser les images; réduire la taille du fichier; minimiser la présentation
+Impress(Extra(Obj(Deck(Import))))	réutiliser les diapositives; insérer un fichier; fusionner des présentations
+Impress(Extra(Obj(ClickAction)))	boutons d'action; interaction; lien vers une diapositive
+Impress(Extra(InsertMedia))	insérer une vidéo; insérer de la musique; son; film
+Impress(Extra(Rehearse))	vérification du minutage; présentation minutée
+Impress(Master(Video))	créer une vidéo; enregistrer en vidéo; mp4
+Impress(ExportPng)	enregistrer en image; enregistrer en jpg
+Impress(Master(Footer))	numéro de diapositive; en-tête et pied de page; date et heure
+Ribbon(Part(Slides(Anchors)))	aligner le texte; ancrage du texte
+Impress(Extra(Obj(Crop)))	rogner à la forme; rapport hauteur-largeur
+Impress(Extra(AnimationPane))	volet animation; animation personnalisée; supprimer une animation
+Impress(TransitionMenu)	transition de diapositive; effet entre les diapositives
+Impress(Extra(ShowSettings))	configurer le diaporama; exécuter en continu; kiosque
+Present	à partir du début; lancer le diaporama
+Impress(Mode(3))	mode plan
+LineSpacingMenu	interligne; espace entre paragraphes
 =draw
+Shared(ToDiagram)	convertir en smartart
+Impress(Master(BackgroundMenu))	mise en forme de l'arrière-plan; styles d'arrière-plan; couleur de fond; image de fond
+Impress(Master(Colors))	variantes; couleurs du thème; polices du thème
+Impress(Extra(Obj(Object(Pane))))	volet sélection; navigateur; masquer un objet
+Impress(Extra(Obj(Object(Properties))))	format de la forme; effets sur la forme; ombre; réflexion; lumière; texte de remplacement; hauteur et largeur
+Impress(Extra(Obj(Object(Style))))	styles de formes; styles rapides
+Shared(Recolor)	supprimer l'arrière-plan; définir une couleur transparente
+Shared(File(Lighter))	compresser les images; réduire la taille du fichier; minimiser la présentation
+Impress(Extra(Obj(ClickAction)))	boutons d'action; interaction; lien vers une diapositive
+Impress(Extra(InsertMedia))	insérer une vidéo; insérer de la musique; son; film
+Ribbon(Part(Slides(Anchors)))	aligner le texte; ancrage du texte
+Impress(Extra(Obj(Crop)))	rogner à la forme; rapport hauteur-largeur
+LineSpacingMenu	interligne; espace entre paragraphes
+>Insertar/Conector	connecteurs; ligne entre formes; organigramme de programmation
+Impress(Drawing(Tool(PageDialog)))	taille de page; format de papier; orientation; marges; affiche; a3
+WriterLayout(Redact(Drag))	caviarder; masquer des données; biffer

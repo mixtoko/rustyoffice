@@ -50,7 +50,9 @@ fn understood(root: &Elem) -> HashSet<String> {
             if is_end(x) {
                 let v = x.attributes();
                 let known = |k: &str| matches!(k.rsplit(':').next(), Some("id" | "edGrp" | "displacedByCustomXml"));
-                let everyone = v.iter().all(|a| known(&a.0)) && (x.is("permEnd") || x.attr("edGrp").as_deref() == Some("everyone"));
+                // A name that is broken is not written again as it was.
+                let whole = x.name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b':') && x.name.matches(':').count() < 2;
+                let everyone = whole && v.iter().all(|a| known(&a.0)) && (x.is("permEnd") || x.attr("edGrp").as_deref() == Some("everyone"));
                 all.push((x.attr("id").unwrap_or_default(), End { begins: x.is("permStart"), place: if direct { place } else { 0 }, everyone }));
             } else if x.is("p") {
                 go(x, place, direct && is_block(e), all);

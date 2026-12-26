@@ -58,6 +58,8 @@ pub struct Child {
     known: Vec<u64>,
     /// How big the last one is drawn on its own, in points.
     size: (f32, f32),
+    /// The step that put it in a slide, new and empty: what is first written in it is undone with it.
+    made: Option<u64>,
 }
 
 /// What is known of an object to find it.
@@ -104,7 +106,15 @@ impl App {
             Op::New(k) => {
                 let r = embedded::blank(k).and_then(|(b, f)| self.put_object(b, &f));
                 match r {
-                    Ok(()) => return self.open_object(false),
+                    Ok(()) => {
+                        let made = self.last_slide_step();
+                        let n = self.program.objects.borrow().len();
+                        let o = self.open_object(false);
+                        if let Some(c) = self.program.objects.borrow_mut().get_mut(n) {
+                            c.made = made;
+                        }
+                        return o;
+                    }
                     Err(e) => self.notify(trf!("No se ha insertado: {}", e)),
                 }
             }
@@ -119,6 +129,9 @@ impl App {
             Op::Copy => return self.object_copy(),
         }
         None
+    }
+    fn last_slide_step(&mut self) -> Option<u64> {
+        self.slides()?.editor.as_ref()?.last_step()
     }
     pub(in crate::ui) fn object_from_file(&mut self, p: &Path) {
         if let Err(e) = embedded::from_file(p).and_then(|(b, f)| self.put_object(b, &f)) {
@@ -292,7 +305,7 @@ impl App {
                 let size = embedded::look(&b, &f, None, &mut self.fonts).map(|l| l.size).unwrap_or_default();
                 match embedded::leave(&b, &f, &title, self.suite.component) {
                     Ok(path) => {
-                        self.program.objects.borrow_mut().push(Child { path: path.clone(), tab: id, place, mark, others: marks.into_iter().map(|m| m.1).collect(), known: vec![was], size });
+                        self.program.objects.borrow_mut().push(Child { path: path.clone(), tab: id, place, mark, others: marks.into_iter().map(|m| m.1).collect(), known: vec![was], size, made: None });
                         self.show_object(path);
                     }
                     Err(e) => self.notify(trf!("No se puede abrir: {}", e)),
@@ -509,6 +522,9 @@ impl App {
             None => l.png,
         };
         let to = shown.filter(|_| frame.is_none()).and_then(|s| new_size(s, size, l.size, most));
+        // With something else done in between, it is a step of its own.
+        let made = self.program.objects.borrow_mut().iter_mut().find(|c| c.path == path).and_then(|c| c.made.take());
+        let made = made.filter(|k| matches!(place, Place::Slide(..)) && self.last_slide_step() == Some(*k));
         let done = match place {
             Place::Word(id) => self.in_word(|v, fonts| v.edit(fonts, |e, s| e.set_embedded(s, id, b, &f, png, to))).is_some(),
             Place::Slide(i, id) => self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_embedded(i, id, b, &f, png, to)).is_some(),
@@ -523,6 +539,9 @@ impl App {
         };
         if !done {
             return Err(self.tabs.get(tab).and_then(|p| p.note.clone()).unwrap_or_default());
+        }
+        if let (Some(k), Some(e)) = (made, self.slides().and_then(|v| v.editor.as_mut())) {
+            e.join_to(k);
         }
         let marks = self.object_places(tab);
         let mark = marks.iter().find(|m| m.0 == place).map(|m| m.1.clone());

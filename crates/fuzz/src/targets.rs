@@ -849,6 +849,13 @@ impl Runner {
         if let Ok(mut e) = presentation::edit::Editor::new(pptx.clone()) {
             taken_to_another(&mut e, testdir::package::problems(&pptx).is_empty());
             morph(&mut e, &mut self.fonts, b.len());
+            // The masters of the notes and of the handouts, with one more thing in each.
+            let mut page = e.notes_page();
+            page.footer.push('ñ');
+            let mut own = page.of_handouts().edges();
+            own.header.push('&');
+            page.handout = Some(Box::new(own));
+            let _ = e.set_notes_page(&page);
             for i in 0..e.num().min(MAX_EACH) {
                 let _ = e.effects(i);
                 // Its comments answered, changed and resolved.
@@ -957,6 +964,19 @@ impl Runner {
                 let mut e = document::edit::Editor::new(saved).expect("a protected document is read again");
                 assert_eq!(e.open_zones().len(), n, "they are saved");
             }
+        }
+        if let Some(mut e) = document::edit::Editor::new(b.to_vec()).ok().filter(|e| e.toc_count() > 0) {
+            // Its tables of contents, made again with what they say of their entries.
+            for k in 0..e.toc_count().min(5) {
+                let at = (e.start(), e.start());
+                if let Some(o) = e.toc_options_of(k) {
+                    let _ = e.put_toc_of(at, Some(k), &o, &|p| Some(p as usize % 9));
+                }
+            }
+            let _ = layout::layout_editable(&e.doc, &mut self.fonts);
+            let saved = e.bytes().expect("a document with its indexes made again is saved");
+            whole("a DOCX with its indexes made again", Some(b), &saved);
+            document::edit::Editor::new(saved).expect("and it is read again");
         }
         if !d.named_sections.is_empty() {
             if let Ok(mut e) = document::edit::Editor::new(b.to_vec()) {

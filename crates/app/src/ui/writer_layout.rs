@@ -18,6 +18,7 @@ mod tables;
 mod typography_ui;
 mod index_ui;
 mod references;
+pub(super) mod contents_ui;
 mod hyphen_ui;
 mod table_tools;
 mod float_table;

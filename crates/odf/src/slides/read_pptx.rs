@@ -175,8 +175,10 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     let props = pres.rels.values().find(|r| r.kind == "presProps").map(|r| r.target.clone()).and_then(|d| l.part(&d));
     super::unsaid::presentation(&pres.node, props.as_ref().map(|p| &p.node), &mut l.p.warnings);
     l.p.show = super::show::from_pptx(&pres.node, &rids, props.as_ref().map(|p| &p.node));
-    if let Some(m) = l.of_kind(&pres, "notesMaster") {
-        l.p.notes_master = Some(super::notes_master::from_pptx(&m.node, &pres.node));
+    let [notes, handout] = ["notesMaster", "handoutMaster"].map(|kind| l.of_kind(&pres, kind).map(|m| super::notes_master::from_pptx(&m.node, &pres.node)));
+    if notes.is_some() || handout.is_some() {
+        let notes = notes.unwrap_or_else(|| super::notes_master::from_pptx(&Default::default(), &pres.node));
+        l.p.notes_master = Some(notes.with_handout(handout));
     }
     if super::object_styles::some_in(&pres.node) {
         let c = l.layers(None, layouts.first().map_or("", |x| x));

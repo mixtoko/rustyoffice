@@ -211,7 +211,7 @@ pub fn shade(g: &ooxml::shade::Gradient, [x, y, w, h]: [f32; 4], from: f32, whol
 fn repeated(f: &Fill, w: f32, h: f32) -> Paint {
     let one = paint(f, w, h);
     match f {
-        Fill::Pattern(name, front, back) => render::pattern::picture(name, *front, Some(*back)).and_then(|data| {
+        Fill::Pattern(name, front, back) => render::pattern::picture_of_any(name, *front, Some(*back)).and_then(|data| {
             let one = Paint::Image { data, clip: [0.; 4], m: [1., 0., 0., 1., 0., 0.], alpha: 1., look: Default::default() };
             render::tiles::tiles(&ooxml::xml::Node::read(render::pattern::TILE.as_bytes()).ok()?, &one, [0., 0., w, h])
         }),

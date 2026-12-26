@@ -5,8 +5,54 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyImpress, in the ribbon: what the tabs of PowerPoint have at hand.** Transitions has the effect options, the duration, going on after some seconds and by a click; Animations has the
+  effect options (direction, by paragraphs), when the effect starts, how long it lasts and waits, and moving it before or after the others, and marks the effect that the shape has; the slide
+  show has its times, its narration, the loop and the presenter console as boxes to tick; Home has the line spacing, the vertical alignment, the columns and the highlight of the text, and turning
+  it into a diagram; and the tables have their borders, the alignment of the cells and choosing a row, a column or the whole table.
+- RustyImpress: Slide > Reset Slide puts the placeholders back where the layout says and with its look, with the ones that were deleted. What is written stays.
 - **Find a Command (Shift+Esc) understands what other programs call our orders**: "Freeze Panes", "Merge and Center", "AutoFit", "Print Titles", "Data Validation"… In the language of the
+  interface and in English; the list says our name and the menu it is in. So it does with
+  what the four programs share: "Options", "Rename", "Print Preview", "Compress Pictures", "Dark Mode"…
+- **Print preview that can be read**: a whole sheet, as large as the window lets, with buttons to go to the next one; a click brings it near, and "Several at once" shows them small as before.
+- The start window looks for a recent document while you type, and pins those that have to stay at the top.
+- The menu of a tab opens the folder of the document, copies its path and closes the other ones.
+
+### Fixed
+- **RustyImpress: with several slides picked, the layout, the background, the transition and its options are for all of them.** They changed only the one in view.
+- **RustyImpress and RustyDraw: a new column no longer takes a table out of the slide.** The columns get narrower when there is no more room.
+- **Every option of the Print and PDF dialogs can be reached** in a low window or with a large interface: those that did not fit were left out. They scroll with the wheel and follow the keyboard.
+- **A document that somebody has open in Word, Excel or PowerPoint says so** on opening it and before saving over it, as it already did with LibreOffice.
+
+### Changed
+- RustyImpress: an entrance or an exit given to a list of a slide comes paragraph by paragraph, as in PowerPoint. «As one object» is in its options.
   interface and in English; the list says our name and the menu it is in.
+- **RustyCalc: the cells that a formula names have colors while it is edited**, the same on the sheet and in the text, each with its own.
+- **RustyCalc: text filters** (contains, begins with, ends with…) and those that ask for a number or a date, in the list of the filter button, which also clears the filter of
+  that column by its name. Clear Filter and Reapply have their own buttons.
+- **RustyCalc: more at hand on the Home tab**: Paste only the values, the formulas or the formats, transposed or as a link; Merge Across, Merge Without Centering and Unmerge;
+  indents; text at an angle, vertical or turned; the comma style; scientific and fraction formats; left, right, thick and double borders; and Clear All, only the comments or
+  only the hyperlinks. They are in the Edit and Format menus too.
+- **Charts: trend lines, error bars, a secondary axis and the table of the data are in Add Chart Element**, for the series that is chosen; Change Chart Type and Select Data are
+  the first buttons of their group.
+- **RustyCalc: a web or e-mail address that is typed becomes a link.** Undo once and it is plain text.
+
+### Fixed
+- **RustyCalc: a line break typed in a cell (Alt+Enter) is seen as two lines.** It was kept, but shown in one line until text wrapping was turned on by hand.
+- **RustyWriter: what each entry of a table of contents is made of**, level by level: the number, the text, tabs, the page and any words between them, in any order. It is kept in ODT and DOCX;
+  Word keeps what its field can say (levels without a page, and what goes before the page).
+- **RustyWriter: several tables of contents in a document, also one for each chapter**, that lists only its headings. LibreOffice and Word bring them up to date the same way.
+- **RustyImpress: 30 more animation effects**: 8 entrances with their exits (basic swivel, boomerang, pinwheel, drop, whip, center revolve, curve up and flip), 4 emphases (complementary color 2,
+  contrasting color, color pulse and grow with color) and 18 motion paths, among them the polygons, stars, loop, spring and heartbeat. They play in the show and are kept in PPTX and ODP.
+- **RustyImpress: View > Handout Master**: the pages with several slides may have a header, footer, date and number that are not those of the notes. They are read from PPTX and ODP and kept there;
+  until now they were printed with those of the notes.
+
+### Fixed
+- RustyWriter: bringing up to date a table of contents of Word that keeps to a bookmark, has levels without page numbers or its own separator no longer undoes that, and all of them are brought up
+  to date, not only the first.
+- RustyWriter: a shape filled with a pattern of lines (diagonal, horizontal, vertical or a grid) shows it, also in PDF. Only its background was seen.
+- RustyImpress: the sections of the properties panel are open as soon as a presentation is, without a click first (in files of up to 20 MB).
+- RustyImpress: undoing a change of language with the cursor in a text leaves the cursor where it was, and not the whole paragraph chosen.
+- RustyImpress: a new sheet, text or drawing put in a slide and what is first written in it are undone in one step.
 
 - **RustyWriter: a header and a footer of its own for each section.** "Link to Previous Section", in the ribbon while a header is written and in the fields menu, breaks the link or puts it back; the
   label of the header says its section, and whether it is that of the first page or of the even ones. Continuous, even page and odd page section breaks besides the usual one.

@@ -4,17 +4,47 @@
 =all
 Letters(Brush)	malarz formatów; pędzel; klonuj formatowanie
 PasteValues	wklej wartości; transpozycja; opcje wklejania
-Print	podgląd wydruku; drukarka
+Print	podgląd wydruku; drukarka; drukuj zaznaczenie; drukuj dwustronnie
 ExportPdf	zapisz jako pdf; utwórz pdf; konwertuj na pdf
 Password(SaveAs)	szyfruj przy użyciu hasła; ochrona hasłem
-Common(Preferences)	opcje; ustawienia; język interfejsu
+Common(Preferences)	opcje; ustawienia; język interfejsu; nazwa użytkownika; autozapis; czcionka domyślna; jednostki miary
 MyBars(Open(Quick))	dostosowywanie wstążki; pasek szybki dostęp; paski narzędzi
 Herr(SpecialChars)	wstaw symbol; symbole
 Shared(Diagram)	smartart; schemat organizacyjny
 Shared(Fontwork)	wordart; efekty tekstowe
 Shared(File(Versions))	historia wersji; poprzednie wersje
 Herr(Properties)	informacje o dokumencie; autor; metadane
+SaveAs	zmień nazwę; zmień typ pliku; zapisz w innym formacie; eksportuj
+Shared(File(SaveCopy))	zapisz kopię; duplikuj plik
+Shared(File(Lighter))	kompresuj obrazy; zmniejsz rozmiar pliku
+Shared(File(Reload))	przywróć; odrzuć zmiany; cofnij do zapisanej
+Shared(Mail)	udostępnij; wyślij jako załącznik; e-mail
+RecentMenu(false)	ostatnie pliki; otwórz ostatnie
+Common(Templates)	nowy z szablonu; menedżer szablonów
+Keys(Change)	dostosuj klawiaturę; dostosuj skróty
+Keys(Help)	skróty klawiaturowe; klawisze skrótów
+Spell(Check)	pisownia i gramatyka; sprawdzanie pisowni; recenzja
+Spell(AutocorrectOptions)	autokorekta; cudzysłowy drukarskie; autoformatowanie podczas pisania
+Spell(LangMenu)	język sprawdzania; ustaw język
+Spell(Dictionaries)	zainstaluj słownik
+Find	wyszukaj; znajdź tekst; okienko nawigacji
+Keys(Replace)	znajdź i zamień
+Shared(Repeat)	powtórz ostatnią czynność
+Windows(New)	wyświetl obok siebie; dwa okna
+Theme	tryb ciemny; tryb jasny; czarny motyw
+Shared(FullScreen)	ukryj paski; ukryj wstążkę
+Ribbon(Use(true))	interfejs w kartach; pokaż wstążkę
+Help(Guide)	podręcznik; instrukcja; samouczek
+Help(About)	wersja; informacje o produkcie
+Dialog(Open(Picture))	wstaw obraz; obraz z pliku
+Signing(ExportSigned)	podpis cyfrowy; podpisz dokument; certyfikat
 =calc
+Dialog(Calc(More(Quick(Merge { rows: true }))))	scal wzdłuż; scal wierszami
+Habit(PasteOnly(0))	wklej wartości; wklej bez formuł
+Indent(1)	zwiększ wcięcie; wcięcie
+Indent(-1)	zmniejsz wcięcie; mniejsze wcięcie
+Dialog(Calc(More(Quick(Turn(45)))))	kąt w lewo; tekst po przekątnej
+Data(Tool(AllRows))	wyczyść filtr; pokaż wszystko; usuń filtr
 Freeze	zablokuj okienka; przymocuj wiersze i kolumny
 Dialog(Calc(Cells(FreezeFirst(true))))	zablokuj górny wiersz; zablokuj nagłówki
 Merge	scal i wyśrodkuj; scal komórki; rozdziel komórki; podziel komórki
@@ -109,4 +139,47 @@ WriterLayout(WrapMenu)	zawijaj tekst; przed tekstem; za tekstem; równo z tekste
 StylesMenu	galeria stylów; nagłówek 1
 Letters(Caps)	zmień wielkość liter; wersaliki
 =impress
+Ribbon(Part(Slides(Show(0))))	widok prezentera; dwa ekrany
+Print	materiały informacyjne; drukuj notatki; slajdy na stronie
+Shared(ToDiagram)	konwertuj na smartart
+Impress(Master(BackgroundMenu))	formatuj tło; style tła; kolor tła; obraz tła
+Ribbon(Part(SlideSizes))	panoramiczny; 16:9; 4:3; format slajdu; ustawienia strony
+Impress(Master(Designs))	motywy; motyw; szablony projektów; wzorce
+Impress(Master(Colors))	warianty; kolory motywu; czcionki motywu
+Impress(Extra(Obj(Object(Pane))))	okienko zaznaczenia; nawigator; ukryj obiekt
+Impress(Extra(Obj(Object(Properties))))	formatuj kształt; efekty kształtów; cień; odbicie; poświata; tekst alternatywny; wysokość i szerokość
+Impress(Extra(Obj(Object(Style))))	style kształtów; szybkie style
+Shared(Recolor)	usuń tło; ustaw kolor przezroczysty
+Shared(File(Lighter))	kompresuj obrazy; zmniejsz rozmiar pliku
+Impress(Extra(Obj(Deck(Import))))	użyj ponownie slajdów; wstaw slajdy z pliku; scal prezentacje
+Impress(Extra(Obj(ClickAction)))	przyciski akcji; interakcja; łącze do slajdu
+Impress(Extra(InsertMedia))	wstaw wideo; wstaw muzykę; dźwięk; film
+Impress(Extra(Rehearse))	próba tempa; pomiar czasu
+Impress(Master(Video))	utwórz klip wideo; zapisz jako wideo; mp4
+Impress(ExportPng)	zapisz jako obraz; zapisz jako jpg
+Impress(Master(Footer))	numer slajdu; nagłówek i stopka; data i godzina
+Ribbon(Part(Slides(Anchors)))	wyrównaj tekst; zakotwiczenie tekstu
+Impress(Extra(Obj(Crop)))	przytnij do kształtu; współczynnik proporcji
+Impress(Extra(AnimationPane))	okienko animacji; animacja niestandardowa; usuń animację
+Impress(TransitionMenu)	przejście slajdu; efekt między slajdami
+Impress(Extra(ShowSettings))	przygotuj pokaz slajdów; pokaz w pętli; kiosk
+Present	od początku; rozpocznij pokaz slajdów
+Impress(Mode(3))	widok konspektu
+LineSpacingMenu	interlinia; odstęp między akapitami
 =draw
+Shared(ToDiagram)	konwertuj na smartart
+Impress(Master(BackgroundMenu))	formatuj tło; style tła; kolor tła; obraz tła
+Impress(Master(Colors))	warianty; kolory motywu; czcionki motywu
+Impress(Extra(Obj(Object(Pane))))	okienko zaznaczenia; nawigator; ukryj obiekt
+Impress(Extra(Obj(Object(Properties))))	formatuj kształt; efekty kształtów; cień; odbicie; poświata; tekst alternatywny; wysokość i szerokość
+Impress(Extra(Obj(Object(Style))))	style kształtów; szybkie style
+Shared(Recolor)	usuń tło; ustaw kolor przezroczysty
+Shared(File(Lighter))	kompresuj obrazy; zmniejsz rozmiar pliku
+Impress(Extra(Obj(ClickAction)))	przyciski akcji; interakcja; łącze do slajdu
+Impress(Extra(InsertMedia))	wstaw wideo; wstaw muzykę; dźwięk; film
+Ribbon(Part(Slides(Anchors)))	wyrównaj tekst; zakotwiczenie tekstu
+Impress(Extra(Obj(Crop)))	przytnij do kształtu; współczynnik proporcji
+LineSpacingMenu	interlinia; odstęp między akapitami
+>Insertar/Conector	łączniki; linia między kształtami; schemat blokowy
+Impress(Drawing(Tool(PageDialog)))	rozmiar strony; rozmiar papieru; orientacja; marginesy; plakat; a3
+WriterLayout(Redact(Drag))	zaczernij; ukryj dane

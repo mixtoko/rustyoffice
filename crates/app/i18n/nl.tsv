@@ -4669,6 +4669,15 @@ No se ha guardado: elige otra vez la contraseña	Niet opgeslagen: kies het wacht
 Imprimir los comentarios al final	Opmerkingen aan het einde afdrukken
 RustyOffice tiene abierto este archivo ({})	RustyOffice heeft dit bestand geopend ({})
 RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	RustyOffice heeft dit bestand geopend ({}): zolang wordt het niet automatisch opgeslagen
+Microsoft Office tiene abierto este archivo ({})	Microsoft Office heeft dit bestand geopend ({})
+Microsoft Office tiene abierto este archivo ({}): mientras tanto no se guarda solo	Microsoft Office heeft dit bestand geopend ({}): zolang wordt het niet automatisch opgeslagen
+Escribe para buscar	Typ om te zoeken
+Fijar en la lista	Vastmaken in de lijst
+Ningún documento reciente se llama así	Geen recent document heeft die naam
+Varias a la vez	Meerdere tegelijk
+Abrir la carpeta que lo contiene	Bevattende map openen
+Cerrar las demás	Andere sluiten
+Copiar la ruta	Pad kopiëren
 Guardar como imagen…	Opslaan als afbeelding…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Sommige voorwaardelijke opmaak of validaties bestaan uit te veel stukken: ze zijn niet met de cellen meegegaan.
 {} con fórmula	{} met een formule
@@ -6037,3 +6046,109 @@ Todos los estilos	Alle stijlen
 Salto de sección en página siguiente	Sectie-einde op volgende pagina
 Número de columnas	Aantal kolommen
 Número de filas	Aantal rijen
+Alinear el texto en vertical	Tekst verticaal uitlijnen
+Alinear en el centro	In het midden uitlijnen
+Bordes interiores	Binnenranden
+Color de resaltado del texto	Markeringskleur voor tekst
+Columnas de texto	Tekstkolommen
+Consola del presentador	Presentatorconsole
+Duración	Duur
+Elige una forma con animación	Kies een vorm met animatie
+Esta transición no tiene opciones	Deze overgang heeft geen opties
+Monitores	Beeldschermen
+Mover antes	Eerder
+Mover después	Later
+No pasa sola	Gaat niet vanzelf verder
+Opciones de efectos	Effectopties
+Pasar sola	Verder na
+Reproducir la narración	Gesproken tekst afspelen
+Restablecer	Opnieuw instellen
+Restablecer la diapositiva	Dia opnieuw instellen
+Rosa	Roze
+Seleccionar columna	Kolom selecteren
+Seleccionar fila	Rij selecteren
+Seleccionar tabla	Tabel selecteren
+Sin resaltado	Geen markering
+Sonido…	Geluid…
+Turquesa	Turquoise
+Usar los tiempos	Tijdsinstellingen gebruiken
+Estilo millares	Duizendtalnotatie
+Más formatos de número…	Meer getalnotaties…
+Al combinarlas queda una sola celda en cada fila.	Na het samenvoegen blijft er één cel per rij over.
+Borde exterior grueso	Dikke buitenrand
+Borde inferior doble	Dubbele onderrand
+Borde superior e inferior	Boven- en onderrand
+No hay celdas combinadas en la selección	De selectie bevat geen samengevoegde cellen
+No hay hipervínculos en la selección	De selectie bevat geen hyperlinks
+Borrar el filtro de esta columna	Filter van deze kolom wissen
+Borrar el filtro de «{}»	Filter uit ‘{}’ wissen
+Filtros de texto	Tekstfilters
+Antes de…	Voor…
+Contiene…	Bevat…
+Después de…	Na…
+Empieza por…	Begint met…
+Es igual a…	Is gelijk aan…
+Los mayores…	Hoogste waarden…
+Mayor o igual que…	Groter dan of gelijk aan…
+Menor o igual que…	Kleiner dan of gelijk aan…
+No contiene…	Bevat niet…
+No es igual a…	Is niet gelijk aan…
+Termina en…	Eindigt op…
+Copia antes unas celdas de este libro	Kopieer eerst cellen van deze werkmap
+Pegar vínculo	Koppeling plakken
+Borrar comentarios y notas	Opmerkingen en notities wissen
+Borrar todo	Alles wissen
+Combinar cada fila	Elke rij samenvoegen
+Combinar sin centrar	Samenvoegen zonder centreren
+Girar el texto hacia abajo	Tekst omlaag draaien
+Girar el texto hacia arriba	Tekst omhoog draaien
+Inclinado hacia abajo	Schuin omlaag
+Letras una debajo de otra	Verticale tekst
+Orientación del texto	Tekstrichting
+Pegar solo	Alleen plakken
+Quitar hipervínculos	Hyperlinks verwijderen
+Texto horizontal	Horizontale tekst
+Avanzadas	Geavanceerd
+Borrar el filtro	Filter wissen
+Volver a aplicar	Opnieuw toepassen
+Científico  1,23E+03	Wetenschappelijk  1,23E+03
+Fracción  1/2	Breuk  1/2
+Añadir una parte	Onderdeel toevoegen
+Partes de la entrada	Onderdelen van de vermelding
+Cada entrada	Elke vermelding
+Cada entrada necesita al menos el texto, el número o la página	Elke vermelding heeft minstens de tekst, het nummer of de pagina nodig
+El marcador «{}»	De bladwijzer “{}”
+Nivel que se cambia	Te wijzigen niveau
+No se entiende «{}». Entre llaves van solo: {}	“{}” is niet bekend. Tussen accolades staan alleen: {}
+Otro nuevo, donde está el cursor	Een nieuwe, bij de cursor
+Qué recorre	Bereik
+Solo el capítulo en que está	Alleen het hoofdstuk waarin het staat
+entrada::número	nummer
+entrada::texto	tekst
+tabulación	tab
+página	pagina
+Giro básico	Eenvoudig draaien
+Bumerán	Boemerang
+Molinete	Windmolentje
+Caer	Vallen
+Latigazo	Zweep
+Giro alrededor del centro	Rond het midden draaien
+Curva hacia abajo	Boog omlaag
+Voltereta	Salto
+Color complementario 2	Complementaire kleur 2
+Color de contraste	Contrastkleur
+Pulso de color	Kleurpuls
+Crecer con color	Groeien met kleur
+Óvalo	Ovaal
+Triángulo invertido	Omgekeerde driehoek
+Cuadrado invertido	Omgekeerd vierkant
+Luna creciente	Maansikkel
+Rizo	Lus
+Muelle	Veer
+Onda que se apaga	Uitdovende golf
+Latido	Hartslag
+Botes a la izquierda	Stuiteren naar links
+Patrón de documentos…	Hand-outmodel…
+Patrón de documentos	Hand-outmodel
+Lo mismo que en las páginas de notas	Hetzelfde als op de notitiepagina's
+Se ve al imprimir varias diapositivas en cada hoja.	Zichtbaar als er meerdere dia's per vel worden afgedrukt.

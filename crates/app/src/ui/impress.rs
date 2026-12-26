@@ -13,6 +13,7 @@ mod animation_pane;
 mod effect_options;
 mod motion_path;
 mod transition_options;
+pub(super) mod at_hand;
 mod sections;
 mod sorter;
 pub(super) mod deck;
@@ -27,6 +28,7 @@ mod slide_page;
 pub(super) mod rich;
 pub(super) mod notes_text;
 mod notes_master;
+pub(in crate::ui) mod early_editor;
 pub(super) mod names;
 pub(super) use stroke::draw_shapes::preview as preview_shape;
 mod extra;
@@ -825,14 +827,7 @@ impl App {
         let r = b.and_then(|b| catch_unwind(AssertUnwindSafe(|| Editor::new(b))).unwrap_or_else(|_| Err("tiene algo que no se sabe cambiar".into())));
         match r {
             Ok(e) => {
-                // If what was read does not match the editor, everything is drawn from the editor.
-                if e.num() != v.read_cells.len() {
-                    v.read_cells.clear();
-                    v.thumbnails.clear();
-                }
-                v.editor = Some(e);
-                v.sheet = None;
-                names::tell(p);
+                early_editor::edit_with(p, e);
                 Ok(())
             }
             Err(e) => {
@@ -1260,7 +1255,9 @@ impl App {
             Op::Transition(k) => {
                 self.with_slides(|v, _| {
                     let kind = kind_of(k);
-                    v.editor.as_mut().ok_or("no se puede editar")?.set_transition(v.current, Transition { kind, dir: kind.directions().first().map_or(Direction::Left, |d| d.0), ms: transition_options::length(kind) })
+                    let t = Transition { kind, dir: kind.directions().first().map_or(Direction::Left, |d| d.0), ms: transition_options::length(kind) };
+                    let slides = v.picked();
+                    v.editor.as_mut().ok_or("no se puede editar")?.group(|e| slides.iter().try_for_each(|i| e.set_transition(*i, t)))
                 });
             }
             Op::TransitionAll => {
@@ -1575,7 +1572,7 @@ impl App {
                 v.panel_focus = true;
                 let hidden = v.hidden(i);
                 let [up, down] = App::move_entries();
-                o.extend([op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Duplicar", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar", "Supr", Action::Impress(Op::DeleteSlide)), op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), op("Pegar con el diseño de aquí", "Ctrl+Mayús+V", Action::PasteValues), op("Diseño…", "", Action::Impress(Op::LayoutMenu)), op(if hidden { "Mostrar" } else { "Ocultar" }, "", Action::Impress(Op::Hide)), up, down, op("Mover al principio", "", deck::deck(deck::DeckCmd::MoveTo(true))), op("Mover al final", "", deck::deck(deck::DeckCmd::MoveTo(false))), op("Ir a la diapositiva…", "", deck::deck(deck::DeckCmd::GoTo)), op("Añadir una sección…", "", sections::section(sections::SectionCmd::Add)), rule(), op("Propiedades de la diapositiva…", "", deck::deck(deck::DeckCmd::Properties)), op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
+                o.extend([op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Duplicar", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar", "Supr", Action::Impress(Op::DeleteSlide)), op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), op("Pegar con el diseño de aquí", "Ctrl+Mayús+V", Action::PasteValues), op("Diseño…", "", Action::Impress(Op::LayoutMenu)), op("Restablecer la diapositiva", "", deck::deck(deck::DeckCmd::Reset)), op(if hidden { "Mostrar" } else { "Ocultar" }, "", Action::Impress(Op::Hide)), up, down, op("Mover al principio", "", deck::deck(deck::DeckCmd::MoveTo(true))), op("Mover al final", "", deck::deck(deck::DeckCmd::MoveTo(false))), op("Ir a la diapositiva…", "", deck::deck(deck::DeckCmd::GoTo)), op("Añadir una sección…", "", sections::section(sections::SectionCmd::Add)), rule(), op("Propiedades de la diapositiva…", "", deck::deck(deck::DeckCmd::Properties)), op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
             } else {
                 v.panel_focus = true;
                 o = App::empty_panel_menu(false);

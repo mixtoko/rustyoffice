@@ -254,7 +254,7 @@ impl Editor {
         }
         self.drop_bookmarks(&gone);
     }
-    fn drop_bookmarks(&mut self, gone: &HashSet<String>) {
+    pub(super) fn drop_bookmarks(&mut self, gone: &HashSet<String>) {
         let mut these = vec![];
         for r in [&self.tree.root].into_iter().chain(self.others.iter().map(|p| &p.tree.root)) {
             r.walk(&mut |x| if matches!(end_of_anchor(x), Some((true, _, id)) if gone.contains(&id)) { these.push(x.id) });

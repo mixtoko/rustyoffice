@@ -4733,6 +4733,15 @@ No se ha guardado: elige otra vez la contraseña	Nicht gespeichert: Wählen Sie 
 Imprimir los comentarios al final	Kommentare am Ende drucken
 RustyOffice tiene abierto este archivo ({})	RustyOffice hat diese Datei geöffnet ({})
 RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	RustyOffice hat diese Datei geöffnet ({}): Solange wird sie nicht automatisch gespeichert
+Microsoft Office tiene abierto este archivo ({})	Microsoft Office hat diese Datei geöffnet ({})
+Microsoft Office tiene abierto este archivo ({}): mientras tanto no se guarda solo	Microsoft Office hat diese Datei geöffnet ({}): Solange wird sie nicht automatisch gespeichert
+Escribe para buscar	Zum Suchen tippen
+Fijar en la lista	An die Liste anheften
+Ningún documento reciente se llama así	Kein zuletzt verwendetes Dokument heißt so
+Varias a la vez	Mehrere zugleich
+Abrir la carpeta que lo contiene	Enthaltenden Ordner öffnen
+Cerrar las demás	Andere schließen
+Copiar la ruta	Pfad kopieren
 Guardar como imagen…	Als Bild speichern…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Einige bedingte Formate oder Gültigkeitsregeln bestehen aus zu vielen Teilen: Sie wurden nicht mit den Zellen übernommen.
 {} con fórmula	{} mit Formel
@@ -6101,3 +6110,109 @@ Todos los estilos	Alle Formatvorlagen
 Salto de sección en página siguiente	Abschnittsumbruch auf nächster Seite
 Número de columnas	Spaltenanzahl
 Número de filas	Zeilenanzahl
+Alinear el texto en vertical	Text vertikal ausrichten
+Alinear en el centro	Mittig ausrichten
+Bordes interiores	Rahmenlinien innen
+Color de resaltado del texto	Texthervorhebungsfarbe
+Columnas de texto	Textspalten
+Consola del presentador	Presenter-Konsole
+Duración	Dauer
+Elige una forma con animación	Wählen Sie eine Form mit Animation
+Esta transición no tiene opciones	Dieser Übergang hat keine Optionen
+Monitores	Monitore
+Mover antes	Früher
+Mover después	Später
+No pasa sola	Geht nicht von selbst weiter
+Opciones de efectos	Effektoptionen
+Pasar sola	Weiter nach
+Reproducir la narración	Kommentare wiedergeben
+Restablecer	Zurücksetzen
+Restablecer la diapositiva	Folie zurücksetzen
+Rosa	Rosa
+Seleccionar columna	Spalte auswählen
+Seleccionar fila	Zeile auswählen
+Seleccionar tabla	Tabelle auswählen
+Sin resaltado	Keine Hervorhebung
+Sonido…	Klang…
+Turquesa	Türkis
+Usar los tiempos	Zeiten verwenden
+Estilo millares	Tausendertrennzeichen
+Más formatos de número…	Weitere Zahlenformate…
+Al combinarlas queda una sola celda en cada fila.	Nach dem Verbinden bleibt in jeder Zeile nur eine Zelle.
+Borde exterior grueso	Dicke äußere Umrandung
+Borde inferior doble	Doppelte untere Umrandung
+Borde superior e inferior	Obere und untere Umrandung
+No hay celdas combinadas en la selección	Die Auswahl enthält keine verbundenen Zellen
+No hay hipervínculos en la selección	Die Auswahl enthält keine Hyperlinks
+Borrar el filtro de esta columna	Filter dieser Spalte löschen
+Borrar el filtro de «{}»	Filter löschen aus „{}“
+Filtros de texto	Textfilter
+Antes de…	Vor…
+Contiene…	Enthält…
+Después de…	Nach…
+Empieza por…	Beginnt mit…
+Es igual a…	Ist gleich…
+Los mayores…	Größte Werte…
+Mayor o igual que…	Größer oder gleich…
+Menor o igual que…	Kleiner oder gleich…
+No contiene…	Enthält nicht…
+No es igual a…	Ist nicht gleich…
+Termina en…	Endet mit…
+Copia antes unas celdas de este libro	Kopieren Sie zuerst Zellen dieser Arbeitsmappe
+Pegar vínculo	Verknüpfung einfügen
+Borrar comentarios y notas	Kommentare und Notizen löschen
+Borrar todo	Alle löschen
+Combinar cada fila	Jede Zeile verbinden
+Combinar sin centrar	Verbinden ohne Zentrieren
+Girar el texto hacia abajo	Text nach unten drehen
+Girar el texto hacia arriba	Text nach oben drehen
+Inclinado hacia abajo	Nach unten geneigt
+Letras una debajo de otra	Vertikaler Text
+Orientación del texto	Textausrichtung
+Pegar solo	Nur einfügen
+Quitar hipervínculos	Hyperlinks entfernen
+Texto horizontal	Horizontaler Text
+Avanzadas	Erweitert
+Borrar el filtro	Filter löschen
+Volver a aplicar	Erneut anwenden
+Científico  1,23E+03	Wissenschaftlich  1,23E+03
+Fracción  1/2	Bruch  1/2
+Añadir una parte	Teil hinzufügen
+Partes de la entrada	Teile des Eintrags
+Cada entrada	Jeder Eintrag
+Cada entrada necesita al menos el texto, el número o la página	Jeder Eintrag braucht mindestens den Text, die Nummer oder die Seite
+El marcador «{}»	Die Textmarke „{}“
+Nivel que se cambia	Zu ändernde Ebene
+No se entiende «{}». Entre llaves van solo: {}	„{}“ ist nicht bekannt. In geschweiften Klammern stehen nur: {}
+Otro nuevo, donde está el cursor	Ein neues, an der Cursorposition
+Qué recorre	Umfang
+Solo el capítulo en que está	Nur das Kapitel, in dem es steht
+entrada::número	Nummer
+entrada::texto	Text
+tabulación	Tabulator
+página	Seite
+Giro básico	Einfaches Drehen
+Bumerán	Bumerang
+Molinete	Windrad
+Caer	Fallen
+Latigazo	Peitsche
+Giro alrededor del centro	Um die Mitte kreisen
+Curva hacia abajo	Bogen nach unten
+Voltereta	Überschlag
+Color complementario 2	Komplementärfarbe 2
+Color de contraste	Kontrastfarbe
+Pulso de color	Farbimpuls
+Crecer con color	Mit Farbe wachsen
+Óvalo	Oval
+Triángulo invertido	Umgekehrtes Dreieck
+Cuadrado invertido	Umgekehrtes Quadrat
+Luna creciente	Mondsichel
+Rizo	Schleife
+Muelle	Feder
+Onda que se apaga	Abklingende Welle
+Latido	Herzschlag
+Botes a la izquierda	Nach links hüpfen
+Patrón de documentos…	Handzettelmaster…
+Patrón de documentos	Handzettelmaster
+Lo mismo que en las páginas de notas	Dasselbe wie auf den Notizseiten
+Se ve al imprimir varias diapositivas en cada hoja.	Wird gedruckt, wenn mehrere Folien auf einem Blatt stehen.

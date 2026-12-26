@@ -1410,3 +1410,9 @@ Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: 
 elige en cuántas columnas o filas se divide	kies in hoeveel kolommen of rijen de cel wordt gesplitst
 esa celda no se puede dividir en más filas de las que tiene combinadas	die cel kan niet in meer rijen worden gesplitst dan er zijn samengevoegd
 esa celda es demasiado estrecha para tantas columnas	die cel is te smal voor zoveel kolommen
+la diapositiva no tiene diseño	de dia heeft geen indeling
+Selecciona varias columnas para combinar cada fila	Selecteer meerdere kolommen om elke rij samen te voegen
+el índice comparte párrafo con otro texto: sepáralo antes de cambiar lo que lleva cada entrada	de inhoudsopgave deelt een alinea met andere tekst: scheid ze voordat u de vermeldingen wijzigt
+ese índice ya no está	die inhoudsopgave is er niet meer
+pon el cursor en un capítulo, debajo de un título de primer nivel	zet de cursor in een hoofdstuk, onder een kop van het eerste niveau
+El índice limitado a un marcador se guarda en ODT como índice de su capítulo.	De inhoudsopgave die tot een bladwijzer beperkt is, wordt in ODT bewaard als die van haar hoofdstuk.
