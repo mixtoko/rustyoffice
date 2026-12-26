@@ -86,6 +86,14 @@ fn odf_file(file: &str) -> String {
     }
 }
 
+/// The address that a link of a text has in an ODF, and the one it has here from that.
+pub(crate) fn text_href(to: &str) -> String {
+    if !ooxml::is_safe_link(to) && ooxml::is_file_link(to) { odf_file(to) } else { to.to_string() }
+}
+pub(crate) fn from_text_href(h: &str) -> &str {
+    h.strip_prefix("../").filter(|f| ooxml::is_file_link(f)).unwrap_or(h)
+}
+
 /// Name of a page in the file.
 pub fn page_name(p: &Pres, k: usize) -> Option<String> {
     p.slides.get(k).map(|l| l.name.clone().unwrap_or_else(|| format!("page{}", k + 1)))

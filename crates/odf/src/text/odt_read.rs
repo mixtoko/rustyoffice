@@ -3043,5 +3043,5 @@ fn has_separator(c: &E) -> bool {
 }
 
 fn link_of(x: &E) -> Link {
-    Link::new(x.attr("xlink:href").unwrap_or(""), x.attr("office:title"), x.attr("office:target-frame-name"))
+    Link::new(crate::slides::links::from_text_href(x.attr("xlink:href").unwrap_or("")), x.attr("office:title"), x.attr("office:target-frame-name"))
 }

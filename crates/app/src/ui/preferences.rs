@@ -407,22 +407,22 @@ impl App {
         self.dialog_check(o, NUMBERS, xc, row(11.), extra.numbers, Action::Common(Op::PrefsNumbers), t);
         self.dialog_check(o, "Autocorrección al escribir", xc, row(11.8), autoc, Action::Common(Op::PrefsAutocorrect), t);
         // Units and new documents.
-        tag(self, o, "Unidades", 11.2);
+        tag(self, o, "Unidades", 12.8);
         self.dropdown(o, unit_text(units), xc, row(12.8), 190., Action::Common(Op::MenuUnits), t);
-        tag(self, o, "Letra de los nuevos", 12.2);
+        tag(self, o, "Letra de los nuevos", 13.8);
         self.dropdown(o, &font, xc, row(13.8), 190., Action::Common(Op::FontMenu), t);
         self.dropdown(o, &size_text(size), xc + 198., row(13.8), 70., Action::Common(Op::MenuSize), t);
-        tag(self, o, "Formato de los nuevos", 13.2);
+        tag(self, o, "Formato de los nuevos", 14.8);
         self.dropdown(o, format_text(odf), xc, row(14.8), 300., Action::Common(Op::MenuFormat), t);
         // Language of menus and messages.
-        tag(self, o, "Idioma de la interfaz", 14.2);
+        tag(self, o, "Idioma de la interfaz", 15.8);
         self.dropdown(o, &ui_lang_text(ui_lang), xc, row(15.8), 300., Action::Common(Op::MenuUiLang), t);
         // Numbers, dates and function names in spreadsheets.
-        tag(self, o, "Configuración regional", 15.2);
+        tag(self, o, "Configuración regional", 16.8);
         self.dropdown(o, &regional_text(regional), xc, row(16.8), 300., Action::Common(Op::MenuRegional), t);
-        tag(self, o, "Listas para rellenar", 16.2);
+        tag(self, o, "Listas para rellenar", 17.8);
         self.dialog_button(o, "Editar las listas…", xc, row(17.8) - 1., false, Action::Common(Op::PrefsLists), t);
-        tag(self, o, "Intro en una hoja", 17.2);
+        tag(self, o, "Intro en una hoja", 18.8);
         self.dropdown(o, enter_text(enter), xc, row(18.8), 220., Action::Common(Op::MenuEnter), t);
         if choose_keys {
             self.dialog_check(o, "Los atajos de teclado de LibreOffice", xc, row(19.8), libre_keys, Action::Common(Op::PrefsKeys), t);

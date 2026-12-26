@@ -24,7 +24,7 @@ mod guides;
 mod hatch;
 mod native;
 pub(crate) mod language;
-mod links;
+pub(crate) mod links;
 mod curved;
 mod frame;
 mod letters;
