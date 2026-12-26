@@ -9,11 +9,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   borders and numbers, cell diagonals, hidden rows, the look of tables, text direction of a section, paper tray, options of the document and where a frame may go. LibreOffice does not show them, and it is said; it drops them if it saves the file.
 - **Fields that ODF does not have go to an ODT as they were, with their result** (FILENAME with its path, ADVANCE, INCLUDETEXT, a formula that is not alone in its cell, fields with a format of their own…). They were only text. LibreOffice opens them as fields it does not know.
 
+- **RustyImpress: what a PPTX has and an ODP has no place for is kept in the ODP too**: gradients, patterns and compound lines, effects (reflection, bevels, inner shadows), fonts of other scripts, distributed paragraphs and numbers of other
+  countries, actions on hover and of macros, programs or custom shows, the sound of a click, locks, the pen of the show and the rest of its settings. What other programs do not show is said; a program is never run from an ODP.
+
 ### Fixed
 - **RustyWriter, DOCX to ODT:** signs put with *Insert symbol* keep their font; tabs to a side of the page, line breaks that go under a picture and text with a direction of its own stay; the bookmarks and comments that start between two
   paragraphs are not lost, nor is a content control around a whole paragraph; bullets with a picture have it, and not a dot; a displayed equation goes in the middle; frames keep their title, their size as a part of the page
   and whether they may cover others.
 - **RustyWriter: a picture placed in parts of the page (*relative position* in Word) is where Word puts it.** It was at the edge, and could not be moved. Changing its size by hand takes away the relative one.
+- **RustyWriter: shapes inside another shape keep their gradients in an ODT.** They named one that was not in the file, or that of another shape. Text boxes keep their columns, their text without wrapping and their double line.
 
 ## [0.11.0-alpha] - 2026-12-26
 
