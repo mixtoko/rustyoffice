@@ -192,6 +192,9 @@ impl App {
         if v.sel.len() > 1 {
             o.push(op("Unir los textos en un cuadro", "", object(ObjectCmd::JoinTexts)));
         }
+        if v.sel.len() == 1 && f.look.crop.is_none() && !f.group {
+            o.push(crate::ui::shared::usual::entry());
+        }
         o.push(op("Convertir en imagen", "", object(ObjectCmd::ToPicture)));
         if v.sel.len() < 2 && f.text.is_some() && f.track.is_empty() {
             o.push(op("Convertir en diagrama…", "", Action::Shared(crate::ui::shared::Cmd::ToDiagram)));

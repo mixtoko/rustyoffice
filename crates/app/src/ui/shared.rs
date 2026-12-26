@@ -23,6 +23,7 @@ mod points;
 mod recolor;
 mod signature_line;
 mod versions;
+pub(super) mod usual;
 pub(super) mod files;
 pub(super) mod forms;
 pub(super) mod full;
@@ -54,6 +55,8 @@ pub(super) enum Cmd {
     Diagram,
     /// One with the text of the chosen box.
     ToDiagram,
+    /// The next shapes look like the chosen one.
+    UsualShape,
     /// Asks who has to sign: in a new line, or in the chosen one.
     Signature(bool),
     /// Areas with a link of the chosen picture.
@@ -167,6 +170,7 @@ impl App {
             Cmd::Fontwork => self.ask_fontwork(),
             Cmd::Diagram => self.open_diagram(),
             Cmd::ToDiagram => self.open_to_diagram(),
+            Cmd::UsualShape => self.make_usual_shape(),
             Cmd::Signature(new) => self.ask_signature(new),
             Cmd::Object(o) => return self.embedded_op(o),
             Cmd::ObjectLost => return self.lost_object(),

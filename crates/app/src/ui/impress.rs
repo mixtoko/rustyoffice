@@ -1122,6 +1122,7 @@ impl App {
                     op("Unir los textos en un cuadro", "", object_pane::object(object_pane::ObjectCmd::JoinTexts)),
                     op("Convertir en imagen", "", object_pane::object(object_pane::ObjectCmd::ToPicture)),
                     op("Convertir en diagrama…", "", Action::Shared(super::shared::Cmd::ToDiagram)),
+                    super::shared::usual::entry(),
                     rule(),
                     op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes)),
                 ];
@@ -1129,7 +1130,7 @@ impl App {
                 let can = |a: Option<Action>| match a {
                     Some(Action::Impress(Op::Group)) => n > 1,
                     Some(Action::Impress(Op::Ungroup)) => groups,
-                    Some(Action::Shared(super::shared::Cmd::ToDiagram)) => n == 1 && !groups,
+                    Some(Action::Shared(super::shared::Cmd::ToDiagram | super::shared::Cmd::UsualShape)) => n == 1 && !groups,
                     Some(a) if a == obj(OpO::EnterGroup) => groups,
                     Some(a) if a == obj(OpO::LeaveGroup) => within,
                     Some(a) if a == curve_edit::curve(curve_edit::CurveCmd::Menu) => true,

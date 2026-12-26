@@ -1,6 +1,7 @@
 //! Shapes as curves: reading their points, writing them back, new curves and the operations
 //! that make one shape of several. Points are always those of the page, with the rotation and
 //! the flips of the shape already in them.
+use ooxml::theme::next::Kind;
 use super::stroke::xf_of;
 use super::*;
 use super::paint::LineChange;
@@ -163,7 +164,7 @@ impl Editor {
         let closed = c.contours.iter().any(|c| c.closed);
         let [x0, y0, x1, y1] = c.bounds();
         let g = stroke::Xf { x: x0 as f32, y: y0 as f32, w: (x1 - x0) as f32, h: (y1 - y0) as f32, ..Default::default() };
-        self.insert_with(
+        self.put_usual(i, if closed { Kind::Shape } else { Kind::Line }, |e| e.insert_with(
             i,
             |p, a, n| {
                 let geo = geometry_text(c, a, [x0, y0, x1 - x0, y1 - y0]);
@@ -171,7 +172,7 @@ impl Editor {
                 Ok(format!("<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{p}:cNvSpPr/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{}{geo}{ln}</{p}:spPr>{style}</{p}:sp>", stroke::xfrm_txt(a, g)))
             },
             |_| {},
-        )
+        ))
     }
     /// Makes one shape of several: the one at the back keeps its look and its text and gets the
     /// new outline, at the place of the one at the front.

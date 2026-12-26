@@ -1045,11 +1045,8 @@ impl Props {
     /// The colours that say beside them that they are of the theme.
     fn theme_of(&mut self, x: &Node) {
         let mut sides = [None; 4];
-        for c in x.children.iter().filter(|c| c.name.ends_with("-complex-color")) {
-            let changes = c.all_items("transformation").filter_map(|t| Some((t.attr("type")?, t.attr("value")?)));
-            let name = format!("loext:{}", c.name);
-            let Some((what, m)) = crate::theme_color::of(&name, &|k| c.attr(k.strip_prefix("loext:").unwrap_or(k)), changes) else { continue };
-            let k = match what {
+        for (what, m) in themes(x) {
+            let k = match &*what {
                 "char" => "color",
                 "background" => "background-color",
                 k => {
@@ -1074,6 +1071,14 @@ impl Props {
 }
 
 /// `0.06pt solid #000000` to an Excel border style and colour.
+/// The colours that some properties say to be of the theme: whose they are, and which.
+fn themes(x: &Node) -> impl Iterator<Item = (String, u32)> + '_ {
+    x.children.iter().filter(|c| c.name.ends_with("-complex-color")).filter_map(|c| {
+        let changes = c.all_items("transformation").filter_map(|t| Some((t.attr("type")?, t.attr("value")?)));
+        let name = format!("loext:{}", c.name);
+        crate::theme_color::of(&name, &|k| c.attr(k.strip_prefix("loext:").unwrap_or(k)), changes).map(|(w, m)| (w.to_string(), m))
+    })
+}
 fn border(s: &str) -> Option<(&'static str, Option<String>)> {
     let mut width = 0.75;
     let mut style = "solid";
@@ -3698,9 +3703,10 @@ impl Ods {
         self.import_named_styles();
         let styles = self.styles_xml();
         // Without one of its own, that of LibreOffice, which is the usual one.
-        if let Some(c) = self.theme.or_else(|| styles.contains(" theme=\"").then(|| ooxml::theme::Theme::default().colors)) {
+        let shapes = self.shape_default.as_ref().and_then(|h| h.child("graphic-properties")).and_then(|p| crate::slides::NewShapes::from_default(&|k| p.attr(k), &|w| themes(p).find(|m| m.0 == w).map(|m| m.1)));
+        if let Some(c) = self.theme.or_else(|| (shapes.is_some() || styles.contains(" theme=\"")).then(|| ooxml::theme::Theme::default().colors)) {
             let t = ooxml::theme::Theme::default();
-            set(&mut z, "xl/theme/theme1.xml", ooxml::theme::xml("Office", &c, &t.major, &t.minor).as_bytes(), true)?;
+            set(&mut z, "xl/theme/theme1.xml", crate::slides::NewShapes::in_theme(shapes, ooxml::theme::xml("Office", &c, &t.major, &t.minor)).as_bytes(), true)?;
             kinds = kinds.replacen("<Override ", &format!("<Override PartName=\"/xl/theme/theme1.xml\" ContentType=\"{T}.theme+xml\"/><Override "), 1);
             workbook_rels = workbook_rels.replacen("<Relationship ", &format!("<Relationship Id=\"rIdTheme\" Type=\"{R}/theme\" Target=\"theme/theme1.xml\"/><Relationship "), 1);
         }

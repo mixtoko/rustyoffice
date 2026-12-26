@@ -1056,6 +1056,7 @@ impl App {
             v.extend(self.object_options(i));
             if self.on_shape() {
                 v.push(op("Editar la forma…", "", Action::Data(super::data::DataAction::Tool(super::data_tools::Tool::EditShape))));
+                v.push(super::shared::usual::entry());
             }
             if self.chosen_slicer().is_some() {
                 v.push(super::slicers::settings_entry());
