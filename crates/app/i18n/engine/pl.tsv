@@ -764,7 +764,6 @@ Las fórmulas tienen que estar en la primera columna	Formuły muszą znajdować 
 Las fórmulas tienen que estar en la primera fila	Formuły muszą znajdować się w pierwszym wierszu
 No hay operaciones múltiples en esas celdas	W tych komórkach nie ma operacji wielokrotnych
 Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	Plik CSV nie przechowuje operacji wielokrotnych: zapisz go jako Excel lub ODS
-Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Inna kolumna ma specjalny filtr (według daty, powyżej średniej…), którego nie można tutaj zastosować
 Debajo de los títulos de los criterios tiene que haber condiciones	Pod nagłówkami kryteriów muszą znajdować się warunki
 La copia no puede caer encima de los datos	Kopia nie może zakrywać danych
 Los títulos de los criterios tienen que ser los de los datos	Nagłówki kryteriów muszą być takie same jak nagłówki danych
@@ -1329,3 +1328,7 @@ se ha cancelado	anulowano
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	brakuje danych z pliku CSV, które nie mieszczą się w arkuszu: plik pozostaje bez zmian
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Są dane pobrane z innych plików w sposób, którego nie da się tu zaktualizować: pozostają ich wartości.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	Skoroszyt ma już tysiąc źródeł danych: przestań aktualizować niektóre lub pobierz dane bez zapisywania ich pochodzenia
+Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Inna kolumna ma specjalny filtr (według ikony…), którego nie można tu zastosować
+Esa hoja ya no existe	Ten arkusz już nie istnieje
+Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Filtry takie jak „ten miesiąc” lub „powyżej średniej” są zapisywane w ODS z obecnymi datami lub średnią.
+Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	Filtry według miesiąca lub kwartału dowolnego roku nie są zapisywane w ODS: wiersze pozostają ukryte.

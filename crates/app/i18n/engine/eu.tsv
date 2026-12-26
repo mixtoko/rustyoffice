@@ -764,7 +764,6 @@ Las fórmulas tienen que estar en la primera columna	Formulek lehen zutabean ego
 Las fórmulas tienen que estar en la primera fila	Formulek lehen errenkadan egon behar dute
 No hay operaciones múltiples en esas celdas	Ez dago eragiketa anizkoitzik gelaxka horietan
 Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	CSV batek ez du eragiketa anizkoitzik gordetzen: gorde Excel edo ODS gisa
-Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Badago hemen aplikatzen ez dakigun iragazki berezi bat (dataren arabera, batez bestekoaren gainetik…) duen beste zutabe bat
 Debajo de los títulos de los criterios tiene que haber condiciones	Irizpideen izenburuen azpian baldintzak egon behar dira
 La copia no puede caer encima de los datos	Kopia ezin da datuen gainean jarri
 Los títulos de los criterios tienen que ser los de los datos	Irizpideen izenburuek datuenak izan behar dute
@@ -1329,3 +1328,7 @@ se ha cancelado	bertan behera utzi da
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	orri batean sartzen ez diren CSVko datuak falta dira: fitxategia zegoen bezala dago
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Beste fitxategi batzuetatik hemen eguneratzen ez dakigun modu batean ekarritako datuak daude: balioak geratzen dira.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	Liburuak mila datu-jatorri ditu jada: utzi baten bat eguneratzeari, edo ekarri datuak nondik datozen gorde gabe
+Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Beste zutabe batek iragazki berezi bat du (ikonoaren arabera…), eta hemen ezin da aplikatu
+Esa hoja ya no existe	Orri hori ez da jada existitzen
+Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	«Hilabete hau» edo «batezbestekoaren gainetik» bezalako iragazkiak ODSn gordetzen dira oraingo datekin edo batezbestekoarekin.
+Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	Edozein urtetako hilabete edo hiruhileko baten araberako iragazkiak ez dira ODSn gordetzen: errenkadak ezkutuan geratzen dira.

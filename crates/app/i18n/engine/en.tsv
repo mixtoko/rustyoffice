@@ -782,7 +782,6 @@ Las fórmulas tienen que estar en la primera columna	The formulas must be in the
 Las fórmulas tienen que estar en la primera fila	The formulas must be in the first row
 No hay operaciones múltiples en esas celdas	There are no multiple operations in those cells
 Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	A CSV does not keep multiple operations: save it as Excel or ODS
-Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Another column has a special filter (by date, above average…) that cannot be applied here
 Debajo de los títulos de los criterios tiene que haber condiciones	There must be conditions below the criteria titles
 La copia no puede caer encima de los datos	The copy cannot fall on the data
 Los títulos de los criterios tienen que ser los de los datos	The criteria titles must be those of the data
@@ -1350,3 +1349,7 @@ se ha cancelado	it has been cancelled
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	some data of the CSV that does not fit in a sheet is missing: the file is as it was
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	There is data brought from other files in a way that cannot be updated here: its values stay.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	The workbook already has a thousand data sources: stop updating some, or bring the data without keeping where it comes from
+Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Another column has a special filter (by icon…) that cannot be applied here
+Esa hoja ya no existe	That sheet no longer exists
+Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Filters such as “this month” or “above average” are saved in ODS with the dates or the average of now.
+Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	Filters by a month or quarter of any year are not saved in ODS: the rows stay hidden.

@@ -52,7 +52,7 @@ fn option(a: Action) -> bool {
     if let Action::Common(o) = a {
         return matches!(o, Op::PrefAuto | Op::PrefsCheck | Op::PrefsAutocorrect | Op::PrefsTheme(_) | Op::PrefsContrast | Op::PrefsRibbon(_) | Op::PrefsBackup | Op::PrefsPrivate | Op::PrefsKeys);
     }
-    matches!(a, Action::Data(Da::SOption(_) | Da::DOption(_) | Da::CsvSep(_) | Da::CsvOption(_) | Da::DItem(_)) | Action::FilterMark(_))
+    matches!(a, Action::Data(Da::SOption(_) | Da::DOption(_) | Da::CsvSep(_) | Da::CsvOption(_) | Da::DItem(_)) | Action::FilterMark(_) | Action::FilterDates(super::filter_tree::DateOp::Mark(_)))
 }
 /// From this many, those of a kind in a row are one stop, with the arrows inside.
 const MANY: usize = 5;

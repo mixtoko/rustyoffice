@@ -764,7 +764,6 @@ Las fórmulas tienen que estar en la primera columna	De formules moeten in de ee
 Las fórmulas tienen que estar en la primera fila	De formules moeten in de eerste rij staan
 No hay operaciones múltiples en esas celdas	Er zijn geen meervoudige bewerkingen in die cellen
 Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	Een CSV bewaart geen meervoudige bewerkingen: sla het op als Excel of ODS
-Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Een andere kolom heeft een speciaal filter (op datum, boven het gemiddelde…) dat hier niet wordt ondersteund
 Debajo de los títulos de los criterios tiene que haber condiciones	Onder de koppen van de criteria moeten voorwaarden staan
 La copia no puede caer encima de los datos	De kopie mag niet over de gegevens vallen
 Los títulos de los criterios tienen que ser los de los datos	De koppen van de criteria moeten die van de gegevens zijn
@@ -1329,3 +1328,7 @@ se ha cancelado	het is geannuleerd
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	er ontbreken gegevens van het CSV-bestand die niet in een blad passen: het bestand blijft zoals het was
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Er zijn gegevens uit andere bestanden die hier zo niet kunnen worden bijgewerkt: hun waarden blijven.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	De werkmap heeft al duizend gegevensbronnen: werk er enkele niet meer bij, of haal de gegevens op zonder te bewaren waar ze vandaan komen
+Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Een andere kolom heeft een speciaal filter (op pictogram…) dat hier niet kan worden toegepast
+Esa hoja ya no existe	Dat werkblad bestaat niet meer
+Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Filters als ‘deze maand’ of ‘boven het gemiddelde’ worden in ODS opgeslagen met de datums of het gemiddelde van nu.
+Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	Filters op een maand of kwartaal van elk jaar worden niet in ODS opgeslagen: de rijen blijven verborgen.

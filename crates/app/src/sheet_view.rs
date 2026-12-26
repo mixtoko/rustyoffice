@@ -1822,6 +1822,12 @@ impl SheetView {
         s.others.clear();
     }
 
+    /// How many rows of the list under the cursor, or of the first one, its filter shows.
+    pub fn rows_shown(&self) -> Option<String> {
+        let cur = self.est.get(self.idx)?.cur;
+        let (n, all) = self.workbook.sheets.get(self.idx)?.rows_filtered(cur)?;
+        Some(trf!("{} de {} filas", n, all))
+    }
     /// What is asked for of the selection: a bit for each of average, count, count of numbers,
     /// minimum, maximum and sum.
     pub fn summary(&self, wanted: u8) -> Option<String> {

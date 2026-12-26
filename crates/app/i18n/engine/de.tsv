@@ -781,7 +781,6 @@ Las fórmulas tienen que estar en la primera columna	Die Formeln müssen in der 
 Las fórmulas tienen que estar en la primera fila	Die Formeln müssen in der ersten Zeile stehen
 No hay operaciones múltiples en esas celdas	In diesen Zellen gibt es keine Mehrfachoperationen
 Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	Eine CSV speichert keine Mehrfachoperationen: Speichern Sie sie als Excel oder ODS
-Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Eine andere Spalte hat einen besonderen Filter (nach Datum, über dem Durchschnitt…), der hier nicht anwendbar ist
 Debajo de los títulos de los criterios tiene que haber condiciones	Unter den Kriterienüberschriften müssen Bedingungen stehen
 La copia no puede caer encima de los datos	Die Kopie darf nicht auf den Daten liegen
 Los títulos de los criterios tienen que ser los de los datos	Die Kriterienüberschriften müssen denen der Daten entsprechen
@@ -1349,3 +1348,7 @@ se ha cancelado	es wurde abgebrochen
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	Daten der CSV-Datei, die nicht in ein Blatt passen, fehlen: Die Datei bleibt, wie sie war
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Es gibt Daten aus anderen Dateien, die hier so nicht aktualisiert werden können: Ihre Werte bleiben.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	Die Mappe hat bereits tausend Datenquellen: Aktualisieren Sie einige nicht mehr, oder holen Sie die Daten, ohne ihre Herkunft zu speichern
+Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Eine andere Spalte hat einen besonderen Filter (nach Symbol …), der hier nicht angewendet werden kann
+Esa hoja ya no existe	Dieses Blatt gibt es nicht mehr
+Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Filter wie „dieser Monat“ oder „über dem Durchschnitt“ werden in ODS mit den jetzigen Daten oder dem jetzigen Durchschnitt gespeichert.
+Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	Filter nach einem Monat oder Quartal eines beliebigen Jahres werden in ODS nicht gespeichert: die Zeilen bleiben ausgeblendet.

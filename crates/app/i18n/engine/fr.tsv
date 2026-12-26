@@ -781,7 +781,6 @@ Las fórmulas tienen que estar en la primera columna	Les formules doivent être 
 Las fórmulas tienen que estar en la primera fila	Les formules doivent être dans la première ligne
 No hay operaciones múltiples en esas celdas	Aucune opération multiple dans ces cellules
 Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	Un CSV ne garde pas les opérations multiples : enregistrez-le en Excel ou ODS
-Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Une autre colonne a un filtre spécial (par date, au-dessus de la moyenne…) non applicable ici
 Debajo de los títulos de los criterios tiene que haber condiciones	Il doit y avoir des conditions sous les titres des critères
 La copia no puede caer encima de los datos	La copie ne peut pas recouvrir les données
 Los títulos de los criterios tienen que ser los de los datos	Les titres des critères doivent être ceux des données
@@ -1349,3 +1348,7 @@ se ha cancelado	cela a été annulé
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	il manque des données du CSV qui ne tiennent pas dans une feuille : le fichier reste comme il était
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Des données viennent d'autres fichiers d'une façon qui ne peut pas être actualisée ici : leurs valeurs restent.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	Le classeur a déjà mille sources de données : cessez d'en actualiser une, ou apportez les données sans garder leur provenance
+Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Une autre colonne a un filtre spécial (par icône…) qui ne peut pas être appliqué ici
+Esa hoja ya no existe	Cette feuille n’existe plus
+Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Les filtres comme « ce mois-ci » ou « au-dessus de la moyenne » sont enregistrés en ODS avec les dates ou la moyenne du moment.
+Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.	Les filtres par mois ou trimestre de n’importe quelle année ne sont pas enregistrés en ODS : les lignes restent masquées.

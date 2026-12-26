@@ -908,6 +908,41 @@ fn filters_with_conditions() {
     assert_eq!(views(&m), [3]);
 }
 
+/// Years, months and days that are shown go as from one day to another, and the same rows are seen.
+#[test]
+fn filters_by_date() {
+    use spreadsheet::filter::Criterion;
+    use spreadsheet::filter_dates::{DateGroup, Dynamic};
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+    let data = ["Fecha", "2023-12-31", "2024-01-05", "2024-02-29", "2024-03-01", "2025-07-09", "nada", "=TODAY()"];
+    e.write(&mut l, 0, data.iter().enumerate().map(|(f, t)| (f as u32, 0, t.to_string())).collect()).unwrap();
+    e.filter_values(&mut l, 0, Some(spreadsheet::Range { f0: 0, c0: 0, f1: 7, c1: 0 })).unwrap();
+    let mut trip = |k: Criterion| {
+        e.filter_by(&mut l, 0, 0, Some(k), None).unwrap();
+        let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+        let m = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+        let seen = |l: &Workbook| (1..8).filter(|f| l.sheets[0].height.size(*f) > 0.).collect::<Vec<u32>>();
+        assert_eq!(seen(&m), seen(&l));
+        let b = e.bytes(&l).unwrap();
+        // The conditions say so themselves, applied again.
+        let mut m = m;
+        let mut d = spreadsheet::edit::Editor::new(to_xlsx(&o.bytes).unwrap().bytes, false).unwrap();
+        let g = m.sheets[0].filter.clone().unwrap();
+        assert!(g.active(), "{}", String::from_utf8_lossy(&b[..2]));
+        d.reapply_filters(&mut m, 0).unwrap();
+        assert_eq!(seen(&m), seen(&l));
+        (seen(&l), o.warnings)
+    };
+    let g = |p, level| DateGroup::of(p, level);
+    let dates = |v: &[DateGroup], t: &[&str]| Criterion::Dates { groups: v.iter().copied().collect(), texts: t.iter().map(|t| t.to_string()).collect() };
+    assert_eq!(trip(dates(&[g([2024, 0, 0, 0, 0, 0], 1)], &[])), (vec![2, 3, 4], vec![]));
+    assert_eq!(trip(dates(&[g([2024, 2, 0, 0, 0, 0], 2), g([2025, 7, 9, 0, 0, 0], 3)], &["nada"])).0, [3, 5, 6]);
+    let (seen, w) = trip(Criterion::Dynamic { kind: Dynamic::Today, limits: (None, None) });
+    assert!(seen == [7] && w.len() == 1 && w[0].contains("con las fechas"), "{w:?}");
+}
+
 /// Conditions of several columns joined by OR, which a filter of Excel cannot say, in a sheet and in a table.
 #[test]
 fn filters_joined_by_or() {

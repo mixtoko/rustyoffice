@@ -136,6 +136,7 @@ mod locale_more_tests;
 mod stylize;
 mod structure;
 pub mod filter;
+pub mod filter_dates;
 pub mod filter_more;
 pub mod standard_filter;
 pub mod shape_text;

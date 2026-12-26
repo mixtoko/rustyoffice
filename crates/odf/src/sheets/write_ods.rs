@@ -1448,7 +1448,10 @@ impl Xlsx {
         };
         if let Some((a, r)) = &filter {
             let base = format!("__Anonymous_Sheet_DB__{index}");
-            self.add_base(|x, left| database(&base, "", "", name, *r, (a, w.child("extLst")), &|i| super::color_filter::color(&x.dxfs, i, &|n| x.color(n)), left));
+            if let Some(w) = super::date_filter::warning(a) {
+                self.warning(w);
+            }
+            self.add_base(|x, left| database(&base, "", "", name, *r, (a, w.child("extLst")), &|i| super::color_filter::color(&x.dxfs, i, &|n| x.color(n)), x.f1904, left));
         }
         // Excel tables: named database ranges, as LibreOffice writes them.
         for t in w.child("tableParts").iter().flat_map(|p| p.all_items("tablePart")).take(1000) {
@@ -1486,10 +1489,13 @@ impl Xlsx {
                 let r = a.attr("ref").and_then(range).unwrap_or(r);
                 filters.push((r.0, r.2));
             }
+            if let Some(w) = super::date_filter::warning(a) {
+                self.warning(w);
+            }
             if !buttons {
                 extra.push_str(" table:display-filter-buttons=\"false\"");
             }
-            self.add_base(|x, left| database(n, &extra, &inside, name, r, (a, t.child("extLst")), &|i| super::color_filter::color(&x.dxfs, i, &|n| x.color(n)), left));
+            self.add_base(|x, left| database(n, &extra, &inside, name, r, (a, t.child("extLst")), &|i| super::color_filter::color(&x.dxfs, i, &|n| x.color(n)), x.f1904, left));
         }
 
         // Table header: style, print range, columns.
@@ -3570,10 +3576,10 @@ fn threshold(v: &Node) -> (String, &'static str) {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn database(base: &str, extra: &str, inside: &str, sheet: &str, r: (u32, u32, u32, u32), (a, extensions): (&Node, Option<&Node>), dxf: &dyn Fn(usize) -> Option<Color>, left: &mut usize) -> (String, bool) {
+fn database(base: &str, extra: &str, inside: &str, sheet: &str, r: (u32, u32, u32, u32), (a, extensions): (&Node, Option<&Node>), dxf: &dyn Fn(usize) -> Option<Color>, f1904: bool, left: &mut usize) -> (String, bool) {
     let buttons = if extra.contains("display-filter-buttons") { "" } else { " table:display-filter-buttons=\"true\"" };
     let mut o = format!("<table:database-range table:name=\"{}\" table:target-range-address=\"{}\"{buttons}{extra}", escaped(base), escaped(&range_address(sheet, &r)));
-    let filter = filter_tree(a, extensions, dxf, left);
+    let filter = filter_tree(a, extensions, dxf, f1904, left);
     let inside = filter.as_deref().unwrap_or_default().to_string() + inside;
     if inside.is_empty() { o.push_str("/>") } else { o.push_str(&format!(">{inside}</table:database-range>")) }
     (o, filter.is_some())
@@ -3582,12 +3588,12 @@ fn database(base: &str, extra: &str, inside: &str, sheet: &str, r: (u32, u32, u3
 const MAX_BRANCHES: usize = 64;
 const MAX_FILTERS: usize = 16 << 20;
 /// The conditions of an `autoFilter`, empty without any. `None`: they do not fit.
-fn filter_tree(a: &Node, extensions: Option<&Node>, dxf: &dyn Fn(usize) -> Option<Color>, left: &mut usize) -> Option<String> {
-    let columns = filter_columns(a, dxf);
+fn filter_tree(a: &Node, extensions: Option<&Node>, dxf: &dyn Fn(usize) -> Option<Color>, f1904: bool, left: &mut usize) -> Option<String> {
+    let columns = filter_columns(a, dxf, f1904);
     let mut branches = product(&columns, left)?;
     // The conditions joined by OR, each branch as a filter.
     let any = extensions.and_then(|x| x.all_items("ext").find(|x| x.attr("uri") == Some(ooxml::FILTER_ANY))).and_then(|x| x.child("any"));
-    let any: Vec<_> = any.iter().flat_map(|x| x.all_items("autoFilter")).filter(|x| x.attr("ref") == a.attr("ref")).take(MAX_BRANCHES).map(|x| filter_columns(x, dxf)).collect();
+    let any: Vec<_> = any.iter().flat_map(|x| x.all_items("autoFilter")).filter(|x| x.attr("ref") == a.attr("ref")).take(MAX_BRANCHES).map(|x| filter_columns(x, dxf, f1904)).collect();
     let mut all = vec![];
     for x in &any {
         all.extend(product(x, left)?);
@@ -3631,7 +3637,7 @@ fn product<'a, S: AsRef<str>>(columns: &'a [Vec<Vec<S>>], left: &mut usize) -> O
     Some((0..n).map(branch).collect())
 }
 /// The columns of an `autoFilter`: each one is a list of alternatives (OR), each a list of conditions (AND).
-fn filter_columns(a: &Node, dxf: &dyn Fn(usize) -> Option<Color>) -> Vec<Vec<Vec<String>>> {
+fn filter_columns(a: &Node, dxf: &dyn Fn(usize) -> Option<Color>, f1904: bool) -> Vec<Vec<Vec<String>>> {
     let mut columns: Vec<Vec<Vec<String>>> = vec![];
     let cond = |k: u32, op: &str, v: &str, extra: &str| {
         let number = v.parse::<f64>().is_ok();
@@ -3648,16 +3654,22 @@ fn filter_columns(a: &Node, dxf: &dyn Fn(usize) -> Option<Color>) -> Vec<Vec<Vec
             let vals: Vec<&str> = f.all_items("filter").filter_map(|x| x.attr("val")).collect();
             let blank = matches!(f.attr("blank"), Some("1" | "true"));
             // Blank cells go in the set as an empty value, as LibreOffice does.
+            let mut either: Vec<Vec<String>> = super::date_filter::stretches(f, f1904).iter().map(|(a, b)| vec![cond(k, ">=", &a.to_string(), "/>"), cond(k, "<", &b.to_string(), "/>")]).collect();
             if vals.is_empty() && blank {
-                columns.push(vec![vec![cond(k, "empty", "", "/>")]]);
+                either.push(vec![cond(k, "empty", "", "/>")]);
             } else if !vals.is_empty() {
                 let mut x = cond(k, "=", vals[0], ">");
                 for v in vals.iter().chain(blank.then_some(&"")) {
                     x.push_str(&format!("<table:filter-set-item table:value=\"{}\"/>", escaped(v)));
                 }
                 x.push_str("</table:filter-condition>");
-                columns.push(vec![vec![x]]);
+                either.push(vec![x]);
             }
+            if !either.is_empty() {
+                columns.push(either);
+            }
+        } else if let Some(v) = c.child("dynamicFilter").and_then(super::date_filter::quick) {
+            columns.push(vec![v.into_iter().map(|(op, v)| cond(k, op, &v.to_string(), "/>")).collect()]);
         } else if let Some(cf) = c.child("customFilters") {
             let mut v = vec![];
             for x in cf.all_items("customFilter") {

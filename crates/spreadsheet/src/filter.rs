@@ -1,5 +1,6 @@
 //! Autofilter: which values of each column are shown.
 use crate::edit::Editor;
+use crate::filter_dates::{self, DateGroup, Dynamic, Parts, Quick};
 use crate::{Axis, Sheet, Workbook, Range, MAX_COLS, MAX_ROWS};
 use ooxml::tree::{Tree, Elem, Child};
 use ooxml::xml::Node;
@@ -17,7 +18,12 @@ pub enum Criterion {
     /// By the colour of the cell or of its letters; `None` is no background or the automatic
     /// colour. `dxf` is the format of `styles.xml` that says so.
     Color { background: bool, color: Option<ooxml::theme::Color>, dxf: usize },
-    /// Of another kind (above average…): it is respected, but not changed here.
+    /// Dates that are shown, by years, months, days or times, and the texts of the other cells, as in
+    /// `Values`.
+    Dates { groups: BTreeSet<DateGroup>, texts: BTreeSet<String> },
+    /// One that depends on today or on the average, and from where to where it went when applied.
+    Dynamic { kind: Dynamic, limits: (Option<f64>, Option<f64>) },
+    /// Of another kind (by icon…): it is respected, but not changed here.
     Other,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,6 +83,8 @@ pub(crate) enum Check<'a> {
     Conditions(bool, &'a [Condition]),
     Threshold(bool, f64),
     Color(bool, Option<ooxml::theme::Color>),
+    Dates(&'a BTreeSet<DateGroup>, &'a BTreeSet<String>),
+    Quick(Quick),
     /// Nothing passes: a top filter on a column without numbers.
     Nothing,
     /// All of any of these; of no column in particular.
@@ -103,7 +111,7 @@ pub(crate) use ooxml::FILTER_ANY as ANY;
 pub const MAX_VALUES: usize = 10_000;
 
 /// Why the rows of a filter cannot be worked out here.
-pub(crate) const SPECIAL: &str = "Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar";
+pub(crate) const SPECIAL: &str = "Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar";
 
 fn key(s: &str) -> String {
     s.trim().to_lowercase()
@@ -196,12 +204,16 @@ impl Filter {
         for k in n.all_items("filterColumn") {
             let Some(c) = k.num::<u32>("colId").map(|c| c.saturating_add(range.c0)).filter(|c| *c <= range.c1) else { continue };
             let x = match k.child("filters") {
-                Some(f) if f.children.iter().all(|x| x.is("filter")) => {
-                    let mut v: BTreeSet<String> = f.children.iter().filter_map(|x| x.attr("val")).map(key).collect();
+                Some(f) if f.children.iter().all(|x| x.is("filter") || x.is("dateGroupItem")) => {
+                    let Some(groups) = filter_dates::read_groups(f) else {
+                        criteria.push((c, Criterion::Other));
+                        continue;
+                    };
+                    let mut v: BTreeSet<String> = f.all_items("filter").filter_map(|x| x.attr("val")).map(key).collect();
                     if matches!(f.attr("blank"), Some("1" | "true")) {
                         v.insert(String::new());
                     }
-                    Criterion::Values(v)
+                    if groups.is_empty() { Criterion::Values(v) } else { Criterion::Dates { groups, texts: v } }
                 }
                 None if k.children.is_empty() => continue,
                 _ => match (k.child("customFilters"), k.child("top10")) {
@@ -224,6 +236,14 @@ impl Filter {
                         Some(n) => Criterion::Top { top: !matches!(t.attr("top"), Some("0" | "false")), percent: matches!(t.attr("percent"), Some("1" | "true")), n },
                         None => Criterion::Other,
                     },
+                    _ if k.children.len() == 1 && k.children[0].is("dynamicFilter") => {
+                        let x = &k.children[0];
+                        let limit = |n| x.num::<f64>(n).filter(|v| v.is_finite());
+                        match x.attr("type").and_then(Dynamic::read) {
+                            Some(kind) => Criterion::Dynamic { kind, limits: (limit("val"), limit("maxVal")) },
+                            None => Criterion::Other,
+                        }
+                    }
                     _ => match k.child("colorFilter").filter(|_| k.children.len() == 1).map(|x| (x, x.num::<usize>("dxfId"))) {
                         Some((x, Some(dxf))) if dxf < dxfs.len() => {
                             let background = !matches!(x.attr("cellColor"), Some("0" | "false"));
@@ -257,7 +277,13 @@ impl Filter {
                     let x = old.and_then(|v| v.elems().find(|x| x.is("filterColumn") && x.attr("colId").as_deref() == Some(&id)).cloned());
                     e.children.extend(x.map(Child::E));
                 }
-                Criterion::Values(v) => {
+                Criterion::Values(_) | Criterion::Dates { .. } => {
+                    let none = BTreeSet::new();
+                    let (v, groups) = match k {
+                        Criterion::Values(v) => (v, &none),
+                        Criterion::Dates { groups, texts } => (texts, groups),
+                        _ => continue,
+                    };
                     let mut x = a.new(&format!("{pre}filterColumn"));
                     x.set_attr("colId", &id);
                     let mut f = a.new(&format!("{pre}filters"));
@@ -267,6 +293,11 @@ impl Filter {
                     for t in v.iter().filter(|t| !t.is_empty()) {
                         let mut y = a.new(&format!("{pre}filter"));
                         y.set_attr("val", t);
+                        f.children.push(Child::E(y));
+                    }
+                    for g in groups {
+                        let mut y = a.new(&format!("{pre}dateGroupItem"));
+                        g.attributes().iter().for_each(|(k, v)| y.set_attr(k, v));
                         f.children.push(Child::E(y));
                     }
                     x.children.push(Child::E(f));
@@ -301,6 +332,19 @@ impl Filter {
                     x.children.push(Child::E(t));
                     e.children.push(Child::E(x));
                 }
+                Criterion::Dynamic { kind, limits } => {
+                    let mut x = a.new(&format!("{pre}filterColumn"));
+                    x.set_attr("colId", &id);
+                    let mut t = a.new(&format!("{pre}dynamicFilter"));
+                    t.set_attr("type", &kind.name());
+                    for (k, v) in [("val", limits.0), ("maxVal", limits.1)] {
+                        if let Some(v) = v {
+                            t.set_attr(k, &v.to_string());
+                        }
+                    }
+                    x.children.push(Child::E(t));
+                    e.children.push(Child::E(x));
+                }
                 Criterion::Top { top, percent, n } => {
                     let mut x = a.new(&format!("{pre}filterColumn"));
                     x.set_attr("colId", &id);
@@ -325,6 +369,8 @@ impl Filter {
 pub struct Choice {
     pub text: String,
     pub visible: bool,
+    /// The parts of the date, if it is one.
+    pub date: Option<Parts>,
 }
 
 /// Something worked out once for all the equal cells of a column.
@@ -372,7 +418,7 @@ impl<'a> Sieve<'a> {
         self.tests.iter_mut().all(|(t, memo)| {
             let one = || l.passes(h, f, std::slice::from_ref(&*t));
             match t.1 {
-                Check::Values(_) | Check::Conditions(..) => memo.get(l, h, h.cell(f, t.0), true, one),
+                Check::Values(_) | Check::Conditions(..) | Check::Dates(..) => memo.get(l, h, h.cell(f, t.0), true, one),
                 // A number costs nothing, and a colour may depend on the row.
                 _ => one(),
             }
@@ -384,6 +430,15 @@ impl crate::Sheet {
     /// Row hidden by the filter, not by hand.
     pub fn filtered(&self, f: u32) -> bool {
         self.filtering().any(|r| f > r.f0 && f <= r.f1) && self.height.size(f) == 0.
+    }
+    /// How many rows are seen in the list with a filter where a cell is, or else in the first one,
+    /// and how many there are.
+    pub fn rows_filtered(&self, (f, c): (u32, u32)) -> Option<(u32, u32)> {
+        let r = self.filtering().find(|r| r.contains(f, c)).or_else(|| self.filtering().next())?;
+        let (a, b) = (r.f0 + 1, r.f1 + 1);
+        let hidden: u32 = self.height.list().filter(|t| t.2 == 0.).map(|t| t.1.min(b).saturating_sub(t.0.max(a))).sum();
+        let all = b.saturating_sub(a);
+        Some((all.saturating_sub(hidden), all))
     }
     pub fn has_filtered(&self, f0: u32, f1: u32) -> bool {
         self.filtering().any(|r| (f0.max(r.f0 + 1)..=f1.min(r.f1)).any(|f| self.height.size(f) == 0.))
@@ -408,21 +463,36 @@ impl Workbook {
     /// The same for any filter of the sheet.
     pub(crate) fn options_of(&self, h: &Sheet, g: &Filter, col: u32) -> (Vec<Choice>, bool) {
         let other_ones = self.tests(h, g, Some(col));
-        let own = match g.criteria.get(&col) {
-            Some(Criterion::Values(v)) => Some(v),
-            _ => None,
+        let (own, own_dates) = match g.criteria.get(&col) {
+            Some(Criterion::Values(v)) => (Some(v), None),
+            Some(Criterion::Dates { groups, texts }) => (Some(texts), Some(groups)),
+            _ => (None, None),
         };
-        // First the numbers by value, then the texts and at the end the empty ones.
+        // Before them all the dates, that go by years, months and days. First the numbers by value, then the texts and at the end the empty ones.
         let mut v: BTreeMap<(u8, i128, String), String> = BTreeMap::new();
         let mut seen = std::collections::HashSet::new();
         let mut missing = false;
+        let mut dates: BTreeMap<Parts, bool> = BTreeMap::new();
         for f in g.range.f0 + 1..=self.filter_end(h, g) {
+            if let Some(p) = h.cell(f, col).and_then(|c| self.date_parts(c)) {
+                if dates.contains_key(&p) || !self.passes(h, f, &other_ones) {
+                    continue;
+                }
+                if dates.len() + seen.len() >= MAX_VALUES {
+                    missing = true;
+                    break;
+                }
+                // A file may say the text of the date.
+                let on = own.is_none_or(|v| own_dates.is_some_and(|g| filter_dates::has(g, p)) || v.contains(&key(&self.filter_text(h, f, col))));
+                dates.insert(p, on);
+                continue;
+            }
             let t = self.filter_text(h, f, col);
             let k = key(&t);
             if seen.contains(&k) || !self.passes(h, f, &other_ones) {
                 continue;
             }
-            if seen.len() >= MAX_VALUES {
+            if dates.len() + seen.len() >= MAX_VALUES {
                 missing = true;
                 break;
             }
@@ -435,7 +505,8 @@ impl Workbook {
             };
             v.insert((order, n.map_or(0, |n| (n * 1e6) as i128), k), t.trim().to_string());
         }
-        (v.into_iter().map(|((_, _, k), t)| Choice { visible: own.is_none_or(|p| p.contains(&k)), text: t }).collect(), missing)
+        let dates = dates.into_iter().map(|(p, visible)| Choice { text: String::new(), visible, date: Some(p) });
+        (dates.chain(v.into_iter().map(|((_, _, k), t)| Choice { visible: own.is_none_or(|p| p.contains(&k)), text: t, date: None })).collect(), missing)
     }
     /// The criterion of a column on one side and those of the others on the other.
     #[allow(clippy::type_complexity)]
@@ -463,6 +534,8 @@ impl Workbook {
                         }
                     }
                     Criterion::Color { background, color, .. } => Check::Color(*background, *color),
+                    Criterion::Dates { groups, texts } => Check::Dates(groups, texts),
+                    Criterion::Dynamic { kind, .. } => Check::Quick(self.quick(h, *kind, *c, (g.range.f0 + 1, end))),
                     Criterion::Other => return None,
                 };
                 Some((*c, p))
@@ -482,6 +555,11 @@ impl Workbook {
                 if *y { v.all(|x| x) } else { v.any(|x| x) }
             }
             Check::Threshold(top, u) => h.cell(f, *c).and_then(|x| self.number(x)).is_some_and(|n| if *top { n >= *u } else { n <= *u }),
+            Check::Dates(groups, texts) => {
+                let date = h.cell(f, *c).and_then(|x| self.date_parts(x));
+                date.is_some_and(|p| filter_dates::has(groups, p)) || !texts.is_empty() && texts.contains(&key(&self.filter_text(h, f, *c)))
+            }
+            Check::Quick(q) => q.passes(h.cell(f, *c).and_then(|x| self.number(x)), self.f1904),
             Check::Color(background, k) => self.shown_color(h, f, *c, *background) == *k,
             Check::Nothing => false,
             Check::Any(v) => v.iter().any(|t| self.passes(h, f, t)),
@@ -574,13 +652,36 @@ impl Editor {
             Ok(Some(g))
         })
     }
+    /// Hides and shows the rows again by what the filters of the sheet and of its tables ask: the
+    /// cells, or the day, have changed.
+    pub fn reapply_filters(&mut self, l: &mut Workbook, i: usize) -> Result<(), String> {
+        let h = l.sheets.get(i).ok_or("Esa hoja ya no existe")?;
+        let known = |g: &Filter| if g.criteria.values().any(|k| *k == Criterion::Other) { Err(SPECIAL.to_string()) } else { Ok(g.active()) };
+        let own = h.filter.as_ref().map_or(Ok(false), known)?;
+        let mut tables = vec![];
+        for (k, t) in h.tables.iter().enumerate() {
+            if let Some(g) = &t.filter {
+                if known(g)? {
+                    tables.push((k, g.clone()));
+                }
+            }
+        }
+        self.joined(l, |s, l| {
+            if own {
+                s.with_filter(l, i, Ok)?;
+            }
+            tables.into_iter().try_for_each(|(k, g)| s.set_table_filter(l, i, k, g))
+        })
+    }
     pub(crate) fn with_filter(&mut self, l: &mut Workbook, i: usize, f: impl FnOnce(Option<Filter>) -> Result<Option<Filter>, String>) -> Result<(), String> {
         let h = &l.sheets[i];
         crate::protection::allowed(h, crate::protection::Permission::Filter)?;
         let old = h.filter.clone();
         let mut new = f(old.clone())?;
         if let Some(g) = &mut new {
-            g.range.f1 = l.filter_end(h, g).max(g.range.f1);
+            let end = l.filter_end(h, g);
+            g.range.f1 = end.max(g.range.f1);
+            l.date_quick_filters(h, g, end);
         }
         let Some(r) = new.as_ref().or(old.as_ref()).map(|g| g.range) else { return Ok(()) };
         if self.is_csv() {
