@@ -175,7 +175,7 @@ const HOME_WRITER: &[Set] = &[
         keep: 5,
         corner: None,
         items: &[
-            Both(ic::PASTE, "", Action::Paste, &[on(Action::Paste), on(Action::PasteAs(Look::Source)), on(Action::PasteAs(Look::Here)), on(Action::PasteValues), on(PASTE_SHEET_AS)]),
+            Both(ic::PASTE, "", Action::Paste, &[on(Action::Paste), on(Action::PasteAs(Look::Source)), on(Action::PasteAs(Look::Here)), on(Action::PasteValues), on(PASTE_SHEET_AS), Bar, on(letter(Le::PasteLook))]),
             Small(ic::CUT, "", Action::Cut),
             Small(ic::COPY, "", Action::Copy),
             Small(ic::BRUSH, "", letter(Le::Brush)),
@@ -230,7 +230,7 @@ const HOME_CALC: &[Set] = &[
         keep: 5,
         corner: None,
         items: &[
-            Both(ic::PASTE, "", Action::Paste, &[on(Action::Paste), on(Action::PasteAs(Look::Source)), on(Action::PasteAs(Look::Here)), Bar, Inside("Editar/Pegar solo"), Bar, on(Action::PasteValues)]),
+            Both(ic::PASTE, "", Action::Paste, &[on(Action::Paste), on(Action::PasteAs(Look::Source)), on(Action::PasteAs(Look::Here)), Bar, Inside("Editar/Pegar solo"), Bar, on(Action::PasteValues), Bar, on(letter(Le::PasteLook))]),
             Small(ic::CUT, "", Action::Cut),
             Small(ic::COPY, "", Action::Copy),
             Small(ic::BRUSH, "", letter(Le::Brush)),
@@ -322,7 +322,7 @@ const HOME_CALC: &[Set] = &[
     },
 ];
 
-const PASTE_SLIDES: Item = Both(ic::PASTE, "", Action::Paste, &[on(Action::Paste), on(Action::PasteAs(Look::Source)), on(Action::PasteAs(Look::Here)), on(Action::PasteValues), on(deck(DeckCmd::PasteSpecial)), on(PASTE_SHEET_AS), Bar, on(obj(OpO::DuplicateDialog)), on(im(Im::DeleteShapes))]);
+const PASTE_SLIDES: Item = Both(ic::PASTE, "", Action::Paste, &[on(Action::Paste), on(Action::PasteAs(Look::Source)), on(Action::PasteAs(Look::Here)), on(Action::PasteValues), on(deck(DeckCmd::PasteSpecial)), on(PASTE_SHEET_AS), on(letter(Le::PasteLook)), Bar, on(obj(OpO::DuplicateDialog)), on(im(Im::DeleteShapes))]);
 const CLIPBOARD_SLIDES: Set = Set {
     name: "Portapapeles",
     icon: ic::PASTE,

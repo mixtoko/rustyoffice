@@ -547,6 +547,7 @@ impl<'a> Reader<'a> {
         if let Some(d) = self.default_style_el {
             if let Some(t) = d.child("style:text-properties") {
                 self.doc.default_rp = self.rp_of(t, 12.);
+                self.doc.default_rp.color.take_if(|c| c == "auto");
                 self.doc.default_rp.kept.without(super::kept::NO_BREAKS);
             }
             if let Some(p) = d.child("style:paragraph-properties") {

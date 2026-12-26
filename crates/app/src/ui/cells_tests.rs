@@ -278,6 +278,22 @@ fn paste_special_links_and_makes_room() {
     assert_eq!((shown(&mut b, "C1"), shown(&mut b, "C2")), ("7".into(), "x".into()));
 }
 
+/// With the shortcuts of Office, the signs that are other formats there, and the one that takes
+/// cells away here.
+#[test]
+fn signs_of_office() {
+    let mut b = book(&[("A1", "0,5"), ("A2", "7")]);
+    b.app.key_set.set(Some(keys::Set::Microsoft));
+    select(&mut b, "A1");
+    let mut press = |c: char| {
+        b.app.key(Key::Char(c), BOTH, None);
+        shown(&mut b, "A1")
+    };
+    assert_eq!(press('"'), "12:00");
+    assert_eq!(press('^'), "5,00E-01");
+    assert_eq!(press('-'), "5,00E-01", "the cells stay where they were");
+    assert!(b.app.dialog.is_none());
+}
 #[test]
 fn the_address_of_a_link_is_copied() {
     let mut b = book(&[("A1", "web"), ("A2", "x")]);

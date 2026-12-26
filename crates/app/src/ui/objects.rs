@@ -76,6 +76,8 @@ pub(super) fn shares_key(a: Action) -> Action {
         calc_cells::order(calc_cells::CellsOp::Fill(::spreadsheet::cells::Side::Down))
     } else if a == Action::WriterLayout(writer_layout::Am::Duplicate) {
         keys::DOUBLE
+    } else if a == Action::Letters(letters::Op::Brush) {
+        keys::COPY_LOOK
     } else {
         a
     }

@@ -439,8 +439,17 @@ impl App {
         if !m.ctrl || !m.shift || m.alt || !matches!(self.view(), Some(View::Sheet(_))) || self.is_editing() {
             return false;
         }
+        let office = self.key_set() == keys::Set::Microsoft;
         let code = match k {
             Key::Char('1' | '!') => sheet::quick_format(1),
+            // Where Excel does something else. The sign over the 6 is `&` in some keyboards.
+            Key::Char('2' | '"' | '@') if office => "h:mm",
+            Key::Char('6' | '^') if office => "0.00E+00",
+            Key::Char('~' | '`') if office => "General",
+            Key::Char(c @ ('&' | '7' | '-' | '_')) if office => {
+                self.make(Action::Borders(if matches!(c, '&' | '7') { 1 } else { 4 }));
+                return true;
+            }
             Key::Char('2' | '"' | '@') => "0.00E+00",
             Key::Char('3' | '·' | '#' | '§' | '£') => sheet::quick_format(6),
             Key::Char('4' | '$') => sheet::quick_format(3),

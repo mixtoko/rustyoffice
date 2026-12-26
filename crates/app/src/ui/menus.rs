@@ -524,6 +524,7 @@ impl App {
             Action::Theme => (Some(self.dark), true),
             a if a == calc_more::order(calc_more::More::Quick(calc_quick::Quick::Lock)) => (Some(self.locked_here()), true),
             Action::Letters(letters::Op::Brush) => (Some(self.brush.is_some()), self.can_copy_format()),
+            Action::Letters(letters::Op::PasteLook) => (None, self.look_to_paste().is_some()),
             Action::Dialog(dialog::Act::Open(dialog::Open::Picture)) => (None, self.picture_chosen()),
             Action::Shared(shared::Cmd::ImageMap) => (None, self.look_chosen()),
             Action::Shared(shared::Cmd::Recolor | shared::Cmd::Filter) => (None, self.picture_chosen()),

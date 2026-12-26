@@ -829,6 +829,13 @@ impl<'a> RtfWriter<'a> {
             let _ = writeln!(self.o, "{{{c}{word}}}");
             return;
         }
+        // LibreOffice gives the number the colour of the end of its paragraph, over that of the level.
+        let color = list.and_then(|(n, l)| self.d.lists[self.nums[n - 1].list].levels[l as usize].pc.color.clone()).filter(|c| matches!(end, End::Par) && !p.ins.is_empty() && mark.color.as_ref() != Some(c));
+        if let Some(c) = color {
+            let k = self.color(&c);
+            let _ = writeln!(self.o, "{{\\cf{k}\\par}}");
+            return;
+        }
         self.o.push_str(match end {
             End::Par => "\\par\n",
             // An empty one would not be there without its end.
