@@ -3,6 +3,8 @@
 
 /// With more lines than these it is not said.
 pub(super) const MAX_LINES: u32 = 100_000;
+/// Nor with more levels: each label is looked for in all of them.
+pub(super) const MAX_LEVELS: usize = 32;
 
 /// A row: its levels, those of the row before, and what it is: `t` a subtotal, `b` an empty one,
 /// `g` the total, and nothing if it is of an item.

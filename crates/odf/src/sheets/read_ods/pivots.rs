@@ -669,7 +669,7 @@ impl Ods {
         }
         let mut own = String::new();
         // What each row is, for the charts not to draw the subtotals; without the last ones, that are totals.
-        if !rows.is_empty() {
+        if (1..=super::pivot_lines::MAX_LEVELS).contains(&rows.len()) {
             let from = top + (first + cols.len()) as u32;
             let mut places = vec![];
             let mut at = tr.1;
