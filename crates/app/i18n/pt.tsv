@@ -6045,6 +6045,17 @@ Usar el formato del destino	Usar a formatação do destino
 Solo texto	Só texto
 Lo copiado ya no está en el portapapeles	O que foi copiado já não está na área de transferência
 Dos tonos	Dois tons
+con condición	com condição
+vinculada	ligada
+Ocultarla si se cumple	Ocultá-la se for verdade
+Archivo vinculado	Ficheiro ligado
+Traer ahora lo que tiene el archivo	Trazer agora o que o ficheiro tem
+La condición es demasiado larga	A condição é demasiado longa
+Esa ruta no vale	Esse caminho não é válido
+El vínculo es a una sección de ese archivo, no a todo: no se puede traer	A ligação é a uma secção desse ficheiro, não a tudo: não se pode trazer
+¿Traer lo que tiene este archivo?	Trazer o que este ficheiro tem?
+Lo que hay ahora en la sección «{}» se cambia por lo de este archivo.	O que há agora na secção «{}» é substituído pelo deste ficheiro.
+Hazlo solo si te fías de quien te ha dado el documento.	Faça-o só se confiar em quem lhe deu o documento.
 Estilo de objeto…	Estilo de objeto…
 Estilo de objeto	Estilo de objeto
 Guardar como estilo	Guardar como estilo
@@ -6060,3 +6071,4 @@ preferencias::Hojas de cálculo	Folhas de cálculo
 Aspecto	Aspeto
 Escritura	Escrita
 Documentos nuevos	Documentos novos
+Ese archivo es este mismo documento	Esse ficheiro é este mesmo documento

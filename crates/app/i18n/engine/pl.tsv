@@ -848,7 +848,6 @@ ya hay una sección con ese nombre	istnieje już sekcja o tej nazwie
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	wewnątrz nazwanej sekcji nie może być podziału sekcji: umieść go przed nią lub za nią
 lo que hay en las secciones ocultas no se guarda	zawartość ukrytych sekcji nie jest zapisywana
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Sekcje połączone z innym plikiem są zapisywane z zawartością, bez łącza.
-Las secciones que se ocultan con una condición se quedan como están ahora.	Sekcje ukrywane warunkowo pozostają w obecnym stanie.
 Las notas que se numeran por capítulo se cuentan por sección.	Przypisy numerowane według rozdziałów są liczone według sekcji.
 no es un estilo de Fontwork	to nie jest styl Fontwork
 esta forma no tiene texto	ten kształt nie ma tekstu
@@ -1397,6 +1396,7 @@ los comentarios de esta diapositiva no admiten respuestas	komentarze tego slajdu
 ese comentario no se puede resolver	tego komentarza nie można rozwiązać
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	ten komentarz należy do obiektu lub tekstu slajdu: nie można go przenieść
 alguna imagen recortada que rellena una forma se ve entera	przycięty obraz wypełniający kształt jest widoczny w całości
+esa sección pasa de una página a otra distinta: no se puede cambiar entera	ta sekcja obejmuje różne ustawienia strony: nie można jej zmienić w całości
 de esto no se puede sacar un estilo	z tego nie można utworzyć stylu
 ese estilo ya no está	tego stylu już nie ma
 ese nombre no vale para un estilo	ta nazwa nie nadaje się dla stylu

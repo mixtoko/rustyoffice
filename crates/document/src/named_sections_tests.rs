@@ -18,7 +18,7 @@ fn five() -> Editor {
     editor_with(&["a", "b", "c", "d", "e"].map(p).concat())
 }
 fn named(name: &str, hidden: bool, protected: bool) -> NamedSection {
-    NamedSection { name: name.into(), hidden, protected, key: None, look: None }
+    NamedSection { name: name.into(), hidden, protected, ..Default::default() }
 }
 fn over(e: &Editor, a: &str, b: &str) -> Selection {
     (at(e, a), at(e, b))
@@ -180,4 +180,74 @@ fn a_section_in_many_parts() {
     assert_eq!(texts(&e), shown);
     assert!(e.undo(false).is_some() && e.undo(false).is_some() && e.undo(false).is_none());
     assert_eq!(body(&mut e), before);
+}
+
+#[test]
+fn hidden_while_a_variable_says_so() {
+    let mut e = five();
+    let on = over(&e, "b", "c");
+    let s = NamedSection { condition: Some("ooow:Kind EQ \"draft\"".into()), ..named("Uno", false, false) };
+    let at = e.insert_named_section(on, &s).unwrap();
+    // Nobody knows what it is of: it stays.
+    let at = e.work_out_sections(at).unwrap();
+    assert_eq!(e.named_sections(), [s.clone()]);
+    let at = e.set_named(at, Named::Field, "kind", Some("draft")).unwrap();
+    assert_eq!(texts(&e), ["a", "d", "e"]);
+    assert_eq!(e.named_sections(), [NamedSection { hidden: true, ..s.clone() }]);
+    e.set_named(at, Named::Field, "Kind", Some("final")).unwrap();
+    assert_eq!(texts(&e), ["a", "b", "c", "d", "e"]);
+    e.undo(false);
+    e.undo(false);
+    assert_eq!((texts(&e).len(), e.named_sections()), (5, vec![s]));
+    for (c, hidden) in [("ooow:1", true), ("0", false), ("TRUE", true), ("2 > 10", false), ("10 > 2", true), ("[a.b.c] == 1", false), ("what?", false)] {
+        let now = e.named_sections().remove(0);
+        let at = e.change_named_section((e.start(), e.start()), "Uno", &NamedSection { condition: Some(c.into()), hidden: false, ..now }).unwrap();
+        e.work_out_sections(at).unwrap();
+        assert_eq!(e.named_sections()[0].hidden, hidden, "{c}");
+    }
+}
+
+#[test]
+fn filled_from_its_file() {
+    use crate::compare::{run, Task};
+    let mut other = editor_with(&format!("{}<w:p><w:pPr><w:sectPr/></w:pPr><w:r><w:t>two</w:t></w:r></w:p><w:tbl><w:tr><w:tc>{}</w:tc></w:tr></w:tbl>", p("one"), p("cell")));
+    let other = other.bytes().unwrap();
+    for (hidden, protected) in [(false, true), (true, false)] {
+        let mut e = five();
+        let on = over(&e, "b", "c");
+        let s = NamedSection { link: crate::SectionLink::read(Some("../x.docx"), None, None), ..named("Uno", hidden, protected) };
+        let at = e.insert_named_section(on, &s).unwrap();
+        let before = body(&mut e);
+        let read = |e: &mut Editor| run(e.snapshot(), ooxml::Package::from_bytes(other.clone()).unwrap(), Task::Insert).unwrap();
+        let patch = read(&mut e);
+        assert!(e.fill_section(at, "Dos", patch).is_err());
+        let patch = read(&mut e);
+        e.fill_section(at, "Uno", patch).unwrap();
+        let x = body(&mut e);
+        assert!(!x.contains(">b<") && x.contains(">one<") && x.contains(">cell<") && x.matches("<w:sectPr").count() == before.matches("<w:sectPr").count(), "{x}");
+        assert_eq!(texts(&e).first().unwrap(), "a");
+        assert_eq!(texts(&e).iter().any(|t| t == "one"), !hidden);
+        assert_eq!(e.named_sections(), [s]);
+        e.undo(false);
+        assert_eq!(body(&mut e), before);
+    }
+    // What it brings has sections of its own, one with the same name: no two are the same, and none leads to another file.
+    let mut other = five();
+    for (n, a) in [("Uno", "b"), ("Dos", "d")] {
+        let on = over(&other, a, a);
+        other.insert_named_section(on, &NamedSection { link: crate::SectionLink::read(Some("../y.docx"), None, None), condition: Some("1 == 2".into()), ..named(n, false, false) }).unwrap();
+    }
+    let other = other.bytes().unwrap();
+    let mut e = five();
+    let on = over(&e, "b", "c");
+    let s = NamedSection { link: crate::SectionLink::read(Some("../x.docx"), None, None), ..named("Uno", false, false) };
+    let mut at = e.insert_named_section(on, &s).unwrap();
+    for _ in 0..3 {
+        let patch = run(e.snapshot(), ooxml::Package::from_bytes(other.clone()).unwrap(), Task::Insert).unwrap();
+        at = e.fill_section(at, "Uno", patch).unwrap();
+        let v = e.named_sections();
+        let names: std::collections::HashSet<_> = v.iter().map(|s| &s.name).collect();
+        assert_eq!((v.len(), names.len(), v.iter().filter(|s| s.link.is_some()).count(), v.iter().filter(|s| s.condition.is_some()).count()), (3, 3, 1, 2), "{v:?}");
+    }
+    Editor::new(e.bytes().unwrap()).unwrap();
 }

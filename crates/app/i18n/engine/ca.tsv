@@ -865,7 +865,6 @@ ya hay una sección con ese nombre	ja hi ha una secció amb aquest nom
 dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	dins d’una secció amb nom no hi cap un salt de secció: poseu-lo abans o després
 lo que hay en las secciones ocultas no se guarda	el contingut de les seccions amagades no es desa
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Les seccions enllaçades a un altre fitxer es desen amb el seu contingut, sense l’enllaç.
-Las secciones que se ocultan con una condición se quedan como están ahora.	Les seccions que s’amaguen amb una condició es queden com estan ara.
 Las notas que se numeran por capítulo se cuentan por sección.	Les notes que es numeren per capítol es compten per secció.
 no es un estilo de Fontwork	no és un estil de Fontwork
 esta forma no tiene texto	aquesta forma no té text
@@ -1417,6 +1416,7 @@ los comentarios de esta diapositiva no admiten respuestas	els comentaris d'aques
 ese comentario no se puede resolver	aquest comentari no es pot resoldre
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	aquest comentari va amb un objecte o un text de la diapositiva: no es pot moure
 alguna imagen recortada que rellena una forma se ve entera	alguna imatge retallada que emplena una forma es veu sencera
+esa sección pasa de una página a otra distinta: no se puede cambiar entera	aquesta secció passa d'una pàgina a una altra de diferent: no es pot canviar sencera
 de esto no se puede sacar un estilo	d’això no se’n pot treure un estil
 ese estilo ya no está	aquest estil ja no hi és
 ese nombre no vale para un estilo	aquest nom no val per a un estil

@@ -118,6 +118,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyWriter: named sections can come from a file and be hidden by a condition** (Insert > Named Sections). The file is only read when it is asked for, after its whole path is shown, and never because the document names it. The condition, as `Kind EQ "draft"`, looks at the variables of the document each time they change or with F9. Both are kept in ODT and DOCX: the link was lost, and the condition could not be changed.
 - **RustyCalc: Format > Colors and Fonts changes those of the whole workbook at once**, as in the texts and the presentations, from the same sets or by hand: the cells, the
   borders, the charts, the shapes, the styles, the conditional formats and the sparklines that are painted with a color of the theme follow it, and what has a color of its
   own stays. It is also in the Page Layout tab. The letters of a new workbook are those of its theme, as in Excel.

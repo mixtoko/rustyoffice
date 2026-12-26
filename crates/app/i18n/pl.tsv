@@ -5981,6 +5981,17 @@ Usar el formato del destino	Użyj formatowania docelowego
 Solo texto	Tylko tekst
 Lo copiado ya no está en el portapapeles	Skopiowanej zawartości nie ma już w schowku
 Dos tonos	Dwa odcienie
+con condición	z warunkiem
+vinculada	połączona
+Ocultarla si se cumple	Ukryj, jeśli spełniony
+Archivo vinculado	Połączony plik
+Traer ahora lo que tiene el archivo	Wstaw teraz zawartość pliku
+La condición es demasiado larga	Warunek jest za długi
+Esa ruta no vale	Ta ścieżka jest nieprawidłowa
+El vínculo es a una sección de ese archivo, no a todo: no se puede traer	Łącze prowadzi do jednej sekcji tego pliku, a nie do całości: nie można jej wstawić
+¿Traer lo que tiene este archivo?	Wstawić zawartość tego pliku?
+Lo que hay ahora en la sección «{}» se cambia por lo de este archivo.	Obecna zawartość sekcji „{}” zostanie zastąpiona zawartością tego pliku.
+Hazlo solo si te fías de quien te ha dado el documento.	Zrób to tylko, jeśli ufasz osobie, od której masz ten dokument.
 Estilo de objeto…	Styl obiektu…
 Estilo de objeto	Styl obiektu
 Guardar como estilo	Zapisz jako styl
@@ -5996,3 +6007,4 @@ preferencias::Hojas de cálculo	Arkusze
 Aspecto	Wygląd
 Escritura	Pisanie
 Documentos nuevos	Nowe dokumenty
+Ese archivo es este mismo documento	Ten plik to ten sam dokument

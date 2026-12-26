@@ -266,6 +266,8 @@ fn names_files(n: &str, b: &[u8]) -> bool {
     match n {
         "content.xml" => has("xlink:href=\"file:"),
         "xl/connections.xml" => has("url=\"file:"),
+        // The linked sections of a text.
+        "word/document.xml" => has(" ro:sectionFile=\"file:"),
         _ if n.ends_with(".rels") && has("\"External\"") => {
             let t = String::from_utf8_lossy(b);
             t.split('<').filter(|e| e.contains("\"External\"")).filter_map(|e| Some(e.split_once(" Target=\"")?.1)).any(|t| {

@@ -2,7 +2,7 @@
 //! because in ODF one may go over changes of page, which in Word are sections of their own.
 use super::dom::{E, H};
 use super::model::*;
-use ooxml::named_section::{clean_name, hide_text, NamedSection, SectionKey, ALGORITHM, KEY, LOOK};
+use ooxml::named_section::{clean_name, hide_text, NamedSection, SectionKey, SectionLink};
 use ooxml::tree::Tree;
 use super::kept::{Kept, Row};
 use std::collections::{HashMap, HashSet};
@@ -44,8 +44,8 @@ static SECTION: &[Row] = &[
 pub const UNBALANCED: &str = "text:dont-balance-text-columns";
 
 /// What a `text:section` and its style say that a DOCX cannot.
-fn look(c: &E, props: Option<&E>, hidden: bool) -> Option<String> {
-    let mut attrs: Vec<(String, &str)> = c.a.iter().filter(|a| a.0 != "text:style-name").map(|a| (a.0.clone(), a.1.as_str())).collect();
+fn look(c: &E, props: Option<&E>, hidden: bool, known: bool) -> Option<String> {
+    let mut attrs: Vec<(String, &str)> = c.a.iter().filter(|a| a.0 != "text:style-name" && !(known && CONDITIONS.contains(&&*a.0))).map(|a| (a.0.clone(), a.1.as_str())).collect();
     if let Some(p) = props {
         attrs.extend(p.a.iter().map(|a| (a.0.clone(), a.1.as_str())));
         for n in p.elems().filter(|n| n.is("text:notes-configuration")).take(2) {
@@ -57,6 +57,18 @@ fn look(c: &E, props: Option<&E>, hidden: bool) -> Option<String> {
     Kept::from_attrs(SECTION, attrs.iter().map(|(n, x)| (n.as_str(), *x)), &[], || if hidden { HIDDEN.into() } else { String::new() }).word().map(|w| ooxml::xml::unescape(w.as_bytes()).into_owned())
 }
 const HIDDEN: &str = " text:display=\"none\"";
+/// Those of a condition that is known (`NamedSection::condition`).
+const CONDITIONS: [&str; 3] = ["text:display", "text:condition", "text:is-hidden"];
+
+/// The file it comes from, that goes before what it holds.
+pub fn source(s: &NamedSection) -> String {
+    let Some(l) = &s.link else { return String::new() };
+    let mut o = format!("<text:section-source xlink:type=\"simple\" xlink:href=\"{}\"", super::dom::xml_escape(&l.href));
+    for (k, v) in [("text:section-name", &l.part), ("text:filter-name", &l.filter)].into_iter().filter(|x| !x.1.is_empty()) {
+        let _ = write!(o, " {k}=\"{}\"", super::dom::xml_escape(v));
+    }
+    o + "/>"
+}
 
 /// The attributes of its `text:section`, those of its style and what goes inside it, with what was kept.
 pub fn odt_look(s: &NamedSection, own: &mut String) -> (String, String) {
@@ -90,10 +102,7 @@ pub fn from_odt(c: &E, props: Option<&E>, d: &mut Doc) -> Option<NamedSection> {
     let protected = c.attr("text:protected") == Some("true");
     let hidden = match c.attr("text:display") {
         Some("none") => true,
-        Some("condition") => {
-            d.warn("Las secciones que se ocultan con una condición se quedan como están ahora.");
-            c.attr("text:is-hidden") == Some("true")
-        }
+        Some("condition") => c.attr("text:is-hidden") == Some("true"),
         _ => false,
     };
     let hash = c.attr("text:protection-key").filter(|k| !k.trim().is_empty());
@@ -101,13 +110,17 @@ pub fn from_odt(c: &E, props: Option<&E>, d: &mut Doc) -> Option<NamedSection> {
     if hash.is_some() && key.is_none() {
         d.warn("La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.");
     }
-    if c.child("text:section-source").is_some() || c.child("office:dde-source").is_some() {
+    let condition = c.attr("text:condition").filter(|_| c.attr("text:display") == Some("condition"));
+    let condition = ooxml::named_section::condition(condition);
+    let source = c.child("text:section-source");
+    let link = source.and_then(|s| SectionLink::read(s.attr("xlink:href"), s.attr("text:section-name"), s.attr("text:filter-name")));
+    if source.is_some() && link.is_none() || c.child("office:dde-source").is_some() {
         d.warn("Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.");
     }
     if !hidden && !protected && name.strip_prefix(ONLY_COLUMNS).is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) {
         return None;
     }
-    Some(NamedSection { name: clean_name(name), hidden, protected, key, look: look(c, props, hidden) })
+    Some(NamedSection { name: clean_name(name), hidden, protected, key, look: look(c, props, hidden, condition.is_some()), condition, link })
 }
 /// The attributes of its `text:section`, with a name that is not repeated.
 pub fn odt_attributes(s: &NamedSection, used: &mut HashSet<String>, counts: &mut HashMap<String, u32>) -> String {
@@ -118,12 +131,15 @@ pub fn odt_attributes(s: &NamedSection, used: &mut HashSet<String>, counts: &mut
         *n += 1;
         name = format!("{base} ({n})");
     }
+    let hidden = match &s.condition {
+        Some(c) => format!(" text:condition=\"{}\" text:display=\"condition\"{}", super::dom::xml_escape(c), if s.hidden { " text:is-hidden=\"true\"" } else { "" }),
+        None => if s.hidden { HIDDEN.into() } else { String::new() },
+    };
     format!(
-        " text:name=\"{}\"{}{}{}",
+        " text:name=\"{}\"{}{}{hidden}",
         super::dom::xml_escape(&name),
         if s.protected { " text:protected=\"true\"" } else { "" },
-        s.key.as_ref().map_or(String::new(), |k| k.odt_attributes()),
-        if s.hidden { HIDDEN } else { "" }
+        s.key.as_ref().map_or(String::new(), |k| k.odt_attributes())
     )
 }
 
@@ -189,7 +205,7 @@ pub fn goes_on(before: Option<&mut Section>, blocks: &[Block], s: &NamedSection)
 pub fn from_sdt(x: &E) -> Option<NamedSection> {
     let p = x.child("w:sdtPr").filter(|_| x.is("w:sdt"))?;
     let val = |k: &str| p.child(k).and_then(|x| x.attr("w:val"));
-    NamedSection::read(val("w:tag"), val("w:alias"), val("w:lock"), [KEY, ALGORITHM, LOOK].map(|k| p.attr(&format!("ro:{k}"))))
+    NamedSection::read(val("w:tag"), val("w:alias"), val("w:lock"), |k| p.attr(&format!("ro:{k}")).map(String::from))
 }
 /// The content of a hidden one, as it was before hiding it.
 pub fn shown(e: &E) -> E {

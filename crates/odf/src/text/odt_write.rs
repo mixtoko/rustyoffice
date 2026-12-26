@@ -1001,7 +1001,7 @@ impl OdtWriter<'_> {
             let st = self.autos_c.set("section", "Sect", None, "", &format!("<style:section-properties{look}><style:columns fo:column-count=\"1\" fo:column-gap=\"0cm\"/>{inside}</style:section-properties>"));
             a = format!(" text:style-name=\"{st}\"{a}");
         }
-        let _ = write!(o, "<text:section{a}>");
+        let _ = write!(o, "<text:section{a}>{}", super::named_sections::source(s));
     }
     fn close_section(&mut self, o: &mut String) {
         o.push_str("</text:section>");
