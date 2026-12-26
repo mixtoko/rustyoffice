@@ -38,7 +38,7 @@ fn a_conversation_in_a_cell() {
     act(&mut b, Act::Accept);
     assert_eq!(said(&mut b).len(), 2);
     // The conversation: what is changed stays when another one is chosen, or when one is answered.
-    open(&mut b, Open::Note);
+    open(&mut b, Open::Thread);
     assert_eq!(text(&b), "first");
     b.app.dialog.as_mut().unwrap().set(TEXT, "first, changed");
     act(&mut b, Act::Choose(LIST, 1));
@@ -73,7 +73,7 @@ fn a_note_is_still_a_note() {
     open(&mut b, Open::Note);
     write(&mut b, "a note");
     // With the order for comments too.
-    open(&mut b, Open::Thread);
+    act(&mut b, Act::Open(Open::Thread));
     assert_eq!(text(&b), "a note");
     write(&mut b, "another");
     let h = b.app.sheet_view().unwrap().sheet().unwrap();

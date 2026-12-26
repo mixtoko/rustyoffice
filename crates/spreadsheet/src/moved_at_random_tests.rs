@@ -331,7 +331,9 @@ fn parts_of(e: &mut Editor, l: &Workbook) -> std::collections::BTreeMap<String, 
         }
         o
     };
-    for n in q.names().map(String::from).collect::<Vec<_>>() {
+    let mut names: Vec<String> = q.names().map(String::from).collect();
+    names.sort();
+    for n in names {
         let b = q.part(&n).unwrap();
         // An empty row may be written in two ways.
         let mut s = String::from_utf8_lossy(&b).replace("\"></row>", "\"/>").replace("><", ">\n<");
@@ -406,6 +408,8 @@ fn as_writing_the_rows_each_time() {
                 for h in read.sheets.iter_mut().map(std::sync::Arc::make_mut) {
                     let height = h.height.clone();
                     h.fixed_heights.retain(|f| height.size(*f) > 0.);
+                    // Nor are both said at the same second.
+                    h.threads.values_mut().for_each(|t| std::sync::Arc::make_mut(t).said.iter_mut().for_each(|r| r.date.clear()));
                 }
                 let (cells, rows) = seen(&read);
                 v.push(((cells, if heights { rows } else { String::new() }), (d.roll(4) == 0).then(|| parts_of(&mut e, &l))));
