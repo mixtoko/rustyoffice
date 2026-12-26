@@ -48,7 +48,7 @@ impl App {
                 s
             });
             self.edit_word(&mut mark);
-            self.notify(if n == 0 { crate::lang::tr("Ya estaba marcado en todos").to_string() } else { trf!("Marcado en {} párrafos", n) });
+            self.notify(if n == 0 { crate::lang::tr("Ya estaba marcado en todos").to_string() } else if n == 1 { crate::lang::tr("Marcado en 1 párrafo").to_string() } else { trf!("Marcado en {} párrafos", n) });
             return Ok(());
         }
         let (title, letters) = (d.text(0), d.is_checked(1));

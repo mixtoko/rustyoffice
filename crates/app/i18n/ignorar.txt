@@ -489,5 +489,30 @@ OpenDocument (ODT)
 OpenDocument (ODS)
 OpenDocument (ODP)
 Este programa muestra el comentario con sus respuestas, pero lo que se cambie aquí se perderá al abrir el archivo con uno que las admita.
+Abc
+Insertar/Dibujar a mano
 Insertar/Salto de sección
 no frame after a jump
+Microsoft Office
+the of and to in is are was were that it for on with as at by this be have has had not from or an but they which you we their will would there been its can about when what who into than them these some our your his her she he if all more after before
+el la los las de del y en que es son era fue un una unos unas por para con no se su sus al lo como más pero este esta estos estas ha han hay muy también sin sobre entre cuando porque desde hasta donde nos ser está están todo todos o si
+le la les de des du et en est sont était un une dans que qui pour par sur avec ne pas au aux ce cette ces il elle ils nous vous se sa son ses leur leurs plus mais ou où été être fait comme tout tous sans à
+der die das den dem des und ist sind war ein eine einen einem einer eines in im zu zum zur mit von vom für auf nicht sich auch es an als bei nach aus wie oder aber wird werden wurde hat haben dass wenn nur noch über durch sie wir ich
+il lo la i gli le di del della dei delle degli e è in nel nella che un una uno per con non si da dal dalla al alla sono era come più ma questo questa questi anche sul sulla o ha hanno ci essere stato loro tra se quando
+o a os as de do da dos das e é em no na nos nas que um uma para por com não se ao à pelo pela mais mas como são foi ser está também muito seu sua seus suas ou quando entre sem sobre até isso este esta tem
+el la els les de del dels i és en que un una uns unes per amb no es se al als com més però aquest aquesta aquests aquestes ha han són era va van també molt seu seva sense sobre entre quan perquè fins ser està tot tots o si hi ho pel pels a
+o a os as de do da dos das e é en no na nos nas que un unha uns unhas para por con non se ao á polo pola máis pero como son foi ser está tamén moi seu súa seus súas ou cando entre sen sobre ata isto este esta ten hai
+eta da ez du bat dira dute izan baina ere hau hori den dela duen beste egin zen edo zuen dago daude behar dituzte ditu bere bezala gero oso baino arte bidez gabe duten diren zituen zuten egiten izango
+de het een en van in is zijn was dat die op te voor met niet aan er om ook als bij naar uit maar door of wordt worden werd heeft hebben had dan nog wel wat we ze hij zij deze dit over tot geen kan je meer
+i w z na do nie się jest są był była to że o od po za przez dla jak ale oraz lub który która które tego jego jej ich być przy tak już tylko co może pod czy tym także ze we a
+The committee met on Tuesday to discuss the plans for the new school, and the members agreed that it would be better to wait.
+El comité se reunió el martes para hablar de los planes de la nueva escuela, y los miembros acordaron que era mejor esperar hasta el final del mes.
+Le comité s'est réuni mardi pour discuter des projets de la nouvelle école, et les membres ont décidé qu'il était préférable d'attendre la fin du mois.
+Der Ausschuss hat sich am Dienstag getroffen, um über die Pläne für die neue Schule zu sprechen, und es ist besser, bis zum Ende des Monats zu warten.
+Il comitato si è riunito martedì per parlare dei progetti della nuova scuola, e i membri hanno deciso che era meglio aspettare la fine del mese.
+A comissão reuniu-se na terça-feira para falar dos planos da nova escola, e os membros acordaram que não era bom decidir sem uma reunião com os pais.
+El comitè es va reunir dimarts per parlar dels plans de la nova escola, i els membres van acordar que era millor esperar fins al final del mes amb més dades.
+O comité reuniuse o martes para falar dos plans da nova escola, e os membros acordaron que non era bo decidir sen unha reunión cos pais e con máis datos.
+Batzordea asteartean bildu zen eskola berriaren planez hitz egiteko, eta kideek erabaki zuten hobe dela itxarotea, baina ez dute data bat jarri eta hori ere egin behar da.
+Het comité kwam dinsdag bijeen om over de plannen voor de nieuwe school te praten, en de leden vonden dat het beter is om te wachten tot het einde van de maand.
+Komitet spotkał się we wtorek, aby porozmawiać o planach nowej szkoły, i członkowie uznali, że nie jest to dobry moment i że lepiej poczekać do końca miesiąca na decyzję.

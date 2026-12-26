@@ -1428,6 +1428,8 @@ lo copiado es demasiado grande para conservar su formato	ciò che è stato copia
 el documento está protegido: solo se puede cambiar lo que está marcado	il documento è protetto: si può modificare solo ciò che è evidenziato
 Las zonas que se pueden cambiar de un documento protegido no se guardan en ODT: queda protegido entero.	Le aree modificabili di un documento protetto non vengono salvate in ODT: resta protetto per intero.
 la diapositiva no tiene diseño	la diapositiva non ha un layout
+ese estilo no existe	questo stile non esiste
+Esa fuente no está en la presentación	Quel carattere non è nella presentazione
 Selecciona varias columnas para combinar cada fila	Seleziona più colonne per unire ogni riga
 el índice comparte párrafo con otro texto: sepáralo antes de cambiar lo que lleva cada entrada	l'indice condivide un paragrafo con altro testo: separalo prima di cambiare che cosa contiene ogni voce
 ese índice ya no está	quell'indice non c'è più

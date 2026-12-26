@@ -332,10 +332,15 @@ impl App {
             Ok(())
         });
         x.note = Some(match failed.first() {
+            None if n == 1 => crate::lang::tr("Grabación guardada en 1 diapositiva").to_string(),
             None => trf!("Grabación guardada en {} diapositivas", n),
             Some((_, why)) => {
                 let which: Vec<String> = failed.iter().map(|f| (f.0 + 1).to_string()).collect();
-                trf!("Grabación guardada en {} diapositivas, pero no en estas: {} ({})", n - failed.len(), which.join(", "), crate::lang::message(why))
+                let (which, why) = (which.join(", "), crate::lang::message(why));
+                match n - failed.len() {
+                    1 => trf!("Grabación guardada en 1 diapositiva, pero no en estas: {} ({})", which, why),
+                    n => trf!("Grabación guardada en {} diapositivas, pero no en estas: {} ({})", n, which, why),
+                }
             }
         });
     }
@@ -358,6 +363,7 @@ impl App {
         let n = self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.clear_recorded(&slides));
         match n {
             Some(0) => self.notify("No hay nada grabado"),
+            Some(1) => self.notify("Grabación borrada de 1 diapositiva"),
             Some(n) => self.notify(trf!("Grabación borrada de {} diapositivas", n)),
             None => {}
         }

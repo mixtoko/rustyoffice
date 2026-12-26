@@ -35,6 +35,8 @@ pub struct SheetMisspellings {
     pub rev: Option<SharedStr>,
     /// Language chosen for the workbook; by default, the app's default.
     pub lang: Option<String>,
+    /// The one that the workbook seems to be in, if it is not that one.
+    pub guess: Option<Arc<str>>,
     memo: RefCell<HashMap<u64, Marks, FastBuildHasher>>,
     /// Verdict of each word seen (true: unknown), so a new text only checks new words.
     words: RefCell<HashMap<u64, bool, FastBuildHasher>>,
@@ -74,8 +76,17 @@ impl SheetMisspellings {
     pub fn code_at(&self, i: usize, langs: &[(usize, u16)]) -> String {
         self.own_language(i, langs).and_then(lang::name).map_or_else(|| self.code(), |l| l.to_string())
     }
+    fn usual(&self) -> Arc<str> {
+        self.guess.clone().unwrap_or_else(default_lang)
+    }
+    pub fn suppose(&mut self, guess: &Option<Arc<str>>) {
+        if self.guess != *guess {
+            self.guess.clone_from(guess);
+            self.forget();
+        }
+    }
     pub fn code(&self) -> String {
-        self.lang.clone().unwrap_or_else(|| default_lang().to_string())
+        self.lang.clone().unwrap_or_else(|| self.usual().to_string())
     }
     /// Before a frame: notices dictionaries that arrived and words ignored or added.
     pub fn start(&self) {
@@ -173,7 +184,7 @@ impl SheetMisspellings {
         let code = match &self.lang {
             Some(s) => s.as_str(),
             None => {
-                default = default_lang();
+                default = self.usual();
                 &*default
             }
         };

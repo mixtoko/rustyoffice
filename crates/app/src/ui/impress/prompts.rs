@@ -58,10 +58,17 @@ pub(super) fn stretches<'a>(cmds: &'a [Command], a: usize, moved: &[(usize, usiz
 }
 
 impl SlidesView {
+    /// The shapes of the slide or, while its file has only been read, its empty placeholders and what may be over them.
+    pub(super) fn asking(&self) -> &[ShapeView] {
+        if self.editor.is_some() || self.read_only.is_some() {
+            return self.shapes();
+        }
+        self.unfilled.binary_search_by_key(&self.current, |u| u.0).map_or(&[], |k| &self.unfilled[k].1)
+    }
     /// The prompts of the empty placeholders, but for the one that is written in.
     pub(super) fn prompts(&self, page: &Page, moves: bool) -> Prompts {
         let mut p = Prompts::default();
-        let shapes = self.shapes();
+        let shapes = self.asking();
         let written = self.text.as_ref().map(|t| t.shape);
         for (k, f) in shapes.iter().enumerate().filter(|(_, f)| !f.track.is_empty() && Some(f.id) != written) {
             if hidden(f, &shapes[k + 1..], &page.commands) {
@@ -90,7 +97,7 @@ fn hidden(f: &ShapeView, above: &[ShapeView], cmds: &[Command]) -> bool {
         && above.iter().any(|g| {
             let [x, y, w, h] = g.bbox;
             let over = x <= across.0 && x + w >= across.1 && y <= down.0 && y + h >= down.1;
-            over && (!g.cells.is_empty() || cmds.get(g.commands.0..g.commands.1).is_some_and(|c| c.iter().any(|c| matches!(c, Command::Image { .. }))))
+            over && (g.framed || cmds.get(g.commands.0..g.commands.1).is_some_and(|c| c.iter().any(|c| matches!(c, Command::Image { .. }))))
         })
 }
 
@@ -144,5 +151,29 @@ mod tests {
         b.app.with_slides(|v, _| v.editor.as_mut().unwrap().insert_geometry(0, "x", "rect", title).map(|_| ()));
         b.app.slides().unwrap().sel.clear();
         assert!(!dark(&mut b));
+    }
+    /// A file with empty placeholders says what goes in them as it is opened, without being changed.
+    #[test]
+    fn they_are_there_without_a_click() {
+        let tmp = testdir::TempDir::new("prompts");
+        let mut b = Bench::new();
+        for (name, empty) in [("empty.pptx", true), ("full.pptx", false)] {
+            let mut e = ::presentation::edit::Editor::blank();
+            if !empty {
+                let ids: Vec<u32> = e.draw(0, &mut b.app.fonts).unwrap().1.iter().map(|f| f.id).collect();
+                e.take_out(0, &ids).unwrap();
+            }
+            let p = tmp.join(name);
+            std::fs::write(&p, e.bytes().unwrap()).unwrap();
+            b.app.open(p);
+            b.wait();
+            b.paint();
+            b.paint();
+            let v = b.app.slides().unwrap();
+            assert_eq!(v.asking().iter().any(|f| !f.track.is_empty()), empty, "{name}");
+            // Without making ready to change it.
+            assert!(v.editor.is_none(), "{name}");
+            assert!(!b.app.tabs[b.app.current].is_modified());
+        }
     }
 }

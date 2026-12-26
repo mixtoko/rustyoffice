@@ -172,6 +172,18 @@ struct Request {
     sheet: usize,
     px: (u32, u32),
 }
+/// The first and the last sheet that are seen: those gone by are not painted.
+#[derive(Default)]
+struct Seen(AtomicU64);
+impl Seen {
+    fn set(&self, a: usize, b: usize) {
+        self.0.store((a as u64) << 32 | (b as u64 & 0xFFFF_FFFF), Relaxed);
+    }
+    fn has(&self, i: usize) -> bool {
+        let v = self.0.load(Relaxed);
+        (v >> 32..=v & 0xFFFF_FFFF).contains(&(i as u64))
+    }
+}
 
 pub(super) struct Dialog {
     mode: Mode,
@@ -273,6 +285,8 @@ pub(super) struct Dialog {
     generation: u64,
     current_job: Arc<AtomicU64>,
     worker: Option<Sender<Request>>,
+    /// What the thread has to paint.
+    shown: Arc<Seen>,
     finished: HashMap<usize, ((u32, u32), Arc<Vec<u8>>)>,
     requested: HashSet<(usize, (u32, u32))>,
     from: f32,
@@ -860,6 +874,11 @@ impl Dialog {
     fn see(&mut self, i: usize) {
         self.sheet = i.min(self.paper_sheets().saturating_sub(1));
     }
+    /// The thread leaves the other ones, which are asked for again if they come back.
+    fn show(&mut self, a: usize, b: usize) {
+        self.shown.set(a, b);
+        self.requested.retain(|r| (a..=b).contains(&r.0));
+    }
     /// Sides of paper that come out.
     fn paper_sheets(&self) -> usize {
         self.plan.as_ref().map_or(0, |p| p.sides.len())
@@ -893,7 +912,7 @@ fn thumbnail(p: &Plan, sheet: usize, (w, h): (u32, u32), painter: &mut Painter, 
 }
 
 /// Thread that paints the requested thumbnails, skipping those no longer shown.
-fn worker(em: EventSender, current_job: Arc<AtomicU64>) -> Option<Sender<Request>> {
+fn worker(em: EventSender, current_job: Arc<AtomicU64>, shown: Arc<Seen>) -> Option<Sender<Request>> {
     let (tx, rx) = channel::<Request>();
     let thread = move || {
         let (mut painter, mut f) = (Painter::default(), Fonts::default());
@@ -901,7 +920,7 @@ fn worker(em: EventSender, current_job: Arc<AtomicU64>) -> Option<Sender<Request
             let mut queue = vec![p];
             queue.extend(rx.try_iter());
             for p in queue {
-                if p.plan.generation != current_job.load(Relaxed) {
+                if p.plan.generation != current_job.load(Relaxed) || !shown.has(p.sheet) {
                     continue;
                 }
                 let r = catch_unwind(AssertUnwindSafe(|| thumbnail(&p.plan, p.sheet, p.px, &mut painter, &mut f)));
@@ -1158,6 +1177,7 @@ impl App {
             generation: stamp << 20,
             current_job: Arc::new(AtomicU64::new(stamp << 20)),
             worker: None,
+            shown: Default::default(),
             finished: HashMap::new(),
             requested: HashSet::new(),
             from: 0.,
@@ -1182,7 +1202,7 @@ impl App {
             let prog = self.imp.programs.clone();
             let e = em.clone();
             std::thread::spawn(move || e(Event::Printer(Warning::Printers(stamp, prog.printers()))));
-            d.worker = worker(em.clone(), d.current_job.clone());
+            d.worker = worker(em.clone(), d.current_job.clone(), d.shown.clone());
             self.request_pages(&mut d);
         } else if class == Class::Text && !edited && (d.bookmarks || d.links) {
             // Headings are found while the user picks options.
@@ -1997,6 +2017,7 @@ impl App {
         let last = (((d.from + seen) / step_y).ceil() as usize).min(rows);
         let px = ((tw * self.e).round().max(1.) as u32, (th * self.e).round().max(1.) as u32);
         let margin = (c[2] - cols as f32 * step_x) / 2.;
+        d.show(first_line * cols, last * cols);
         for f in first_line..last {
             for col in 0..cols {
                 let i = f * cols + col;
@@ -2047,6 +2068,7 @@ impl App {
         o.push(Command::Overlay { x: x + 2., y: y + 2., w, h, color: 0, alpha: 0.2 });
         o.push(Command::Rect { x, y, w, h, color: 0xFFFFFF });
         let px = ((w * self.e).round().max(1.) as u32, (h * self.e).round().max(1.) as u32);
+        d.show(d.sheet, d.sheet);
         // Until it arrives, the one there is of another size.
         let there = d.finished.get(&d.sheet);
         match there {

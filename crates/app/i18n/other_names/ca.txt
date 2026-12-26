@@ -118,6 +118,7 @@ Writer(Compare(Combine))	combinar revisions; fusionar documents
 WriterLayout(Protect)	restringir l'edició; només lectura
 MailMerge(Open)	combinació de correspondència; cartes; carta model
 WriterLayout(PageFormat)	configuració de pàgina; estil de pàgina
+WriterLayout(PageNumbers)	començar la numeració en una altra pàgina; números romans
 Ribbon(Part(Turned))	horitzontal; apaïsat; vertical
 WriterLayout(TurnPage)	una pàgina horitzontal
 Writer(DifferentFirst)	primera pàgina diferent
@@ -166,6 +167,11 @@ Impress(Extra(ShowSettings))	configurar la presentació; repetir en bucle; quios
 Present	des del principi; iniciar la presentació
 Impress(Mode(3))	visualització d'esquema
 LineSpacingMenu	interlineat; espai entre paràgrafs
+Ribbon(Part(Slides(Pen(1))))	ressaltador; subratllador; anotar
+Ribbon(Part(Slides(Pen(0))))	bolígraf; tinta; gargot; dibuixar; anotar
+Ribbon(Part(Slides(Looks(false))))	estils ràpids; galeria d'estils
+Ribbon(Part(Slides(Looks(true))))	marc de la imatge; efectes d'imatge
+Ribbon(Part(Slides(SwapFont)))	substitueix les fonts; canviar totes les fonts
 =draw
 Shared(ToDiagram)	convertir en smartart
 Impress(Master(BackgroundMenu))	format del fons; estils de fons; color de fons; imatge de fons
@@ -183,3 +189,8 @@ LineSpacingMenu	interlineat; espai entre paràgrafs
 >Insertar/Conector	connectors; línia entre formes; diagrama de flux
 Impress(Drawing(Tool(PageDialog)))	mida de la pàgina; mida del paper; orientació; marges; cartell; a3
 WriterLayout(Redact(Drag))	tapar dades; amagar dades
+Ribbon(Part(Slides(Pen(1))))	ressaltador; subratllador; anotar
+Ribbon(Part(Slides(Pen(0))))	bolígraf; tinta; gargot; dibuixar; anotar
+Ribbon(Part(Slides(Looks(false))))	estils ràpids; galeria d'estils
+Ribbon(Part(Slides(Looks(true))))	marc de la imatge; efectes d'imatge
+Ribbon(Part(Slides(SwapFont)))	substitueix les fonts; canviar totes les fonts

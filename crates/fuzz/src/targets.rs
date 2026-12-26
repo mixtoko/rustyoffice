@@ -638,6 +638,7 @@ fn plain(b: &[u8]) -> bool {
     pasted_in_cells(&String::from_utf8_lossy(b));
     table(b);
     brought(b);
+    let _ = spellcheck::guess::guess(String::from_utf8_lossy(b).lines());
     ok
 }
 /// A web page pasted in a document.
@@ -645,6 +646,22 @@ fn pasted(html: &str) {
     let mut e = document::edit::Editor::blank();
     let s = e.start();
     let _ = e.paste_html((s, s), html);
+}
+/// A file that did not come whole, cut where its own bytes say: what is made of it is a package,
+/// and reading it does no harm.
+fn cut_short(b: &[u8]) {
+    let at = b.iter().fold(b.len(), |h, c| h.wrapping_mul(31).wrapping_add(*c as usize)) % (b.len() + 1);
+    let Some(x) = ooxml::salvage::salvage(&b[..at]) else { return };
+    let open = || Package::from_bytes(x.clone()).expect("what is left of a cut file is not a package");
+    if open().exists("word/document.xml") {
+        let _ = document::Document::from_package(&mut open());
+    }
+    if open().exists("xl/workbook.xml") {
+        let _ = spreadsheet::Workbook::from_package(&mut open(), &mut |_| {});
+    }
+    if open().exists("content.xml") {
+        let _ = (odf::text::to_docx(&x), odf::sheets::to_xlsx(&x), odf::slides::to_pptx(&x));
+    }
 }
 /// The same page pasted in a sheet: its tables, and the text around them.
 fn pasted_in_cells(html: &str) {
@@ -735,6 +752,7 @@ impl Runner {
         let _ = document::alt_chunk::RTF.set(|b| binary::rtf::to_docx(b).ok().map(|c| c.bytes));
         if matches!(t, Target::Slides | Target::Sheets | Target::Docx | Target::Odf) {
             nobody(b);
+            cut_short(b);
         }
         match t {
             Target::Svg => self.svg(b),

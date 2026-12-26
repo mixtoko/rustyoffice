@@ -111,7 +111,7 @@ impl Content for Shapes {
         let sample = v.get(chosen).and_then(|(g, k)| draw_shapes::entry(*g, *k)).map(|e| Control::Figure { prst: e.1, side: SAMPLE });
         let mut row = vec![Control::Column(350., vec![vec![Control::List { id: LIST, width: 340., rows: ROWS, options, selected: chosen }]])];
         row.extend(sample);
-        vec![vec![Control::Label("Buscar".into()), Control::TextField { id: SEARCH, width: 260. }, Control::Muted(trf!("{} formas", v.len()))], row]
+        vec![vec![Control::Label("Buscar".into()), Control::TextField { id: SEARCH, width: 260. }, Control::Muted(if v.len() == 1 { crate::lang::tr("1 forma").to_string() } else { trf!("{} formas", v.len()) })], row]
     }
     fn touch(&mut self, _: &mut App, d: &mut Dialog, a: Act) {
         if let Act::Choose(LIST, k) = a {

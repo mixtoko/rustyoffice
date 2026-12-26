@@ -118,6 +118,7 @@ Writer(Compare(Combine))	combinar revisiones; fusionar documentos; combinar docu
 WriterLayout(Protect)	restringir edición; solo lectura; bloquear documento
 MailMerge(Open)	cartas; carta modelo; correspondencia; enviar a varias personas; asistente para combinar correspondencia
 WriterLayout(PageFormat)	configurar página; estilo de página; margen de encuadernación; tamaño del papel
+WriterLayout(PageNumbers)	empezar la numeración en otra página; primera página de la numeración; iniciar en; números romanos
 Ribbon(Part(Turned))	horizontal; apaisado; vertical; orientación de la página
 WriterLayout(TurnPage)	una página horizontal; girar solo una página
 Writer(DifferentFirst)	primera página diferente; quitar el número de la portada
@@ -166,6 +167,11 @@ Impress(Extra(ShowSettings))	configurar presentación con diapositivas; repetir 
 Present	desde el principio; pantalla completa; iniciar presentación; diaporama
 Impress(Mode(3))	vista esquema
 LineSpacingMenu	espaciado entre líneas; espacio entre párrafos
+Ribbon(Part(Slides(Pen(1))))	resaltador; rotulador; subrayador; fluorescente; subrayar un pdf; anotar
+Ribbon(Part(Slides(Pen(0))))	bolígrafo; pluma; entrada de lápiz; garabato; anotar
+Ribbon(Part(Slides(Looks(false))))	estilos rápidos; galería de estilos; estilos de cuadro de texto
+Ribbon(Part(Slides(Looks(true))))	marco de imagen; efectos de imagen
+Ribbon(Part(Slides(SwapFont)))	reemplazar fuentes; sustituir una fuente; cambiar todas las fuentes
 =draw
 Shared(ToDiagram)	convertir a smartart; convertir en smartart
 Impress(Master(BackgroundMenu))	formato del fondo; estilos de fondo; color de fondo; imagen de fondo
@@ -183,3 +189,8 @@ LineSpacingMenu	espaciado entre líneas; espacio entre párrafos
 >Insertar/Conector	conectores; línea que une formas; flecha de conexión; diagrama de flujo
 Impress(Drawing(Tool(PageDialog)))	tamaño de página; tamaño del papel; orientación; márgenes; cartel; póster; a3
 WriterLayout(Redact(Drag))	tachar datos; ocultar datos; tapar texto; censura automática
+Ribbon(Part(Slides(Pen(1))))	resaltador; rotulador; subrayador; fluorescente; subrayar un pdf; anotar
+Ribbon(Part(Slides(Pen(0))))	bolígrafo; pluma; entrada de lápiz; garabato; anotar
+Ribbon(Part(Slides(Looks(false))))	estilos rápidos; galería de estilos; estilos de cuadro de texto
+Ribbon(Part(Slides(Looks(true))))	marco de imagen; efectos de imagen
+Ribbon(Part(Slides(SwapFont)))	reemplazar fuentes; sustituir una fuente; cambiar todas las fuentes

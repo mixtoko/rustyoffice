@@ -158,6 +158,8 @@ pub fn plain() -> Vec<Vec<u8>> {
         format!("<r><d a='{}'><b/>{}</d><d/></r>", "x".repeat(3000), "<i/>".repeat(60)).into_bytes(),
         b"<?xml version='1.0' encoding='UTF-8'?><!DOCTYPE shop SYSTEM 'x.dtd'><shop xmlns:x='u' x:a='1'><day date='2026-03-05'><sale id='007'><item>T &amp; c</item><price cur='EUR'>1.5</price><paid>true</paid></sale><sale id='008'><item><![CDATA[<b>]]></item><tag>a</tag><tag>b</tag></sale></day><!-- c --><day date='2026-03-06'><sale id='009'><at>2026-03-06T10:30:00</at></sale></day></shop>".to_vec(),
         b"<html><table><tr><td>a</table><table id='t'><caption>c <b>d</b></caption><tr><th>e<th colspan=2>f<tr><td rowspan=2>01/02/2026<td>1,5<td sdval='2.5'>x<tr><td><table id='t'><tr><td>g</table></table></html>".to_vec(),
+        // Cells copied from a spreadsheet: their looks are in a style sheet, by class.
+        b"<html xmlns:x='urn:schemas-microsoft-com:office:excel'><head><style><!--table {mso-displayed-decimal-separator:'\\,';} .xl65 {border:.5pt solid windowtext; background:#D9E1F2; mso-pattern:black none; font-weight:700; text-align:center;} td {padding-top:1px; font-size:11.0pt; font-family:Calibri, sans-serif;} --></style></head><body><table border=0 width=192 style='border-collapse:collapse;width:144pt'><col width=64 span=2 style='width:48pt'><col width=1e9><!--StartFragment--><tr height=20><td class=xl65 height=20 width=64>a</td><td class=xl65 colspan=2>b</td></tr><tr><td rowspan=2 align=right x:num>1,5</td><td>c</td></tr><tr><td class='xl65 x'>d</td></tr><!--EndFragment--></table></body></html>".to_vec(),
         windows,
         b"\xFF\xFEh\0o\0\n\0".to_vec(),
         "Fecha;Importe;IVA;Hora\n01/02/2026;1.234,50 \u{20ac};21%;8:30\n2026-02-03;-5;\"a;\"\"b\"\"\n\";10:15:20\n".into(),

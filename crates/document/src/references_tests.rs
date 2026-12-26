@@ -259,6 +259,8 @@ fn citations_and_bibliography() {
     assert_eq!(texts(&e)[0], "Según (Ruiz, 2001) y (Alba, 1999)");
     assert_eq!(s.1.i as usize, "Según (Ruiz, 2001)".len());
     e.insert_bibliography(at(b, 0), "Bibliografía").unwrap();
+    // Its title is a heading, for the table of contents.
+    assert_eq!(e.paragraph(nth(&e, 1)).unwrap().prop.outline, Some(0));
     assert_eq!(texts(&e)[1..4], ["Bibliografía", "Alba, A. (1999). Alfa.", "Ruiz, L. (2001). Zeta."]);
     // Another style changes everything, and undoing it too.
     e.set_citation_style(at(a, 0), CitationStyle::Ieee).unwrap();

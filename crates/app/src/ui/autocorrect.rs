@@ -103,7 +103,7 @@ impl App {
             Some(View::Word(v)) => v.misspellings.lang.clone(),
             _ => None,
         };
-        selected.unwrap_or_else(|| crate::word_view::spelling::default_lang().to_string())
+        selected.unwrap_or_else(|| self.usual_lang().to_string())
     }
     pub(super) fn auto_rules(&self, text: bool) -> Option<Options> {
         if !self.spell.autocorrect {

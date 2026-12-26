@@ -118,6 +118,7 @@ Writer(Compare(Combine))	Dokumente zusammenführen; Überarbeitungen kombinieren
 WriterLayout(Protect)	Bearbeitung einschränken; schreibgeschützt
 MailMerge(Open)	Seriendruck; Serienbrief; Sendungen; Briefe
 WriterLayout(PageFormat)	Seite einrichten; Seitenvorlage; Bundsteg; Papierformat
+WriterLayout(PageNumbers)	Seitennummerierung beginnen bei; römische Zahlen
 Ribbon(Part(Turned))	Querformat; Hochformat; Ausrichtung
 WriterLayout(TurnPage)	eine Seite im Querformat
 Writer(DifferentFirst)	erste Seite anders
@@ -166,6 +167,11 @@ Impress(Extra(ShowSettings))	bildschirmpräsentation einrichten; endlosschleife;
 Present	von beginn an; bildschirmpräsentation starten; vorführen
 Impress(Mode(3))	gliederungsansicht
 LineSpacingMenu	zeilenabstand; abstand zwischen absätzen
+Ribbon(Part(Slides(Pen(1))))	textmarker; pdf markieren; anmerken
+Ribbon(Part(Slides(Pen(0))))	stift; freihand; zeichnen; anmerken
+Ribbon(Part(Slides(Looks(false))))	schnellformatvorlagen; formenarten
+Ribbon(Part(Slides(Looks(true))))	bildrahmen; bildeffekte; bildformatvorlagen
+Ribbon(Part(Slides(SwapFont)))	schriftarten ersetzen; alle schriftarten ändern
 =draw
 Shared(ToDiagram)	in smartart konvertieren
 Impress(Master(BackgroundMenu))	hintergrund formatieren; hintergrundformate; hintergrundfarbe; hintergrundbild
@@ -183,3 +189,8 @@ LineSpacingMenu	zeilenabstand; abstand zwischen absätzen
 >Insertar/Conector	verbinder; verbindungslinie; flussdiagramm
 Impress(Drawing(Tool(PageDialog)))	seitengröße; papierformat; ausrichtung; seitenränder; plakat; a3
 WriterLayout(Redact(Drag))	schwärzen; daten unkenntlich machen
+Ribbon(Part(Slides(Pen(1))))	textmarker; pdf markieren; anmerken
+Ribbon(Part(Slides(Pen(0))))	stift; freihand; zeichnen; anmerken
+Ribbon(Part(Slides(Looks(false))))	schnellformatvorlagen; formenarten
+Ribbon(Part(Slides(Looks(true))))	bildrahmen; bildeffekte; bildformatvorlagen
+Ribbon(Part(Slides(SwapFont)))	schriftarten ersetzen; alle schriftarten ändern

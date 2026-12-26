@@ -29,6 +29,45 @@ fn samples(d: &testdir::TempDir) -> Vec<PathBuf> {
         .collect()
 }
 
+/// A download that stopped: what came is seen, and the file stays as it is.
+#[test]
+fn a_file_that_is_cut_is_read_and_not_written_over() {
+    let d = testdir::TempDir::new("file-cut");
+    for p in samples(&d) {
+        let whole = std::fs::read(&p).unwrap();
+        // Without the list of its parts, which is at the end.
+        let cut = whole[..whole.windows(4).position(|w| w == b"PK\x01\x02").unwrap()].to_vec();
+        assert!(cut.len() < whole.len());
+        std::fs::write(&p, &cut).unwrap();
+        let mut b = Bench::new();
+        b.app.open(p.clone());
+        b.wait();
+        assert!(b.app.tabs[0].is_cut(), "{p:?}: {:?}", b.app.tabs[0].warnings);
+        assert!(b.app.tabs[0].note.as_ref().is_some_and(|n| n.contains("cortado")));
+        assert!(!b.app.tabs[0].is_modified() && b.app.load_editing(), "{p:?}: {:?}", b.app.tabs[0].note);
+        if !matches!(b.app.view(), Some(View::Slides(_))) {
+            edited(&mut b);
+        }
+        assert!(matches!(b.app.save(After::Nothing), Some(WindowCommand::SaveAs { .. })), "{p:?}");
+        // Not even choosing it, or saying that yes.
+        let id = b.app.tabs[0].id;
+        b.app.save_to(id, p.clone());
+        b.app.write_to(p.clone());
+        b.app.overwrite();
+        assert_eq!(std::fs::read(&p).unwrap(), cut, "{p:?}");
+        let to = d.join("again").with_extension(p.extension().unwrap());
+        b.app.save_to(id, to.clone());
+        assert!(Package::open(&to).is_ok() && !b.app.tabs[0].is_cut(), "{p:?}: {:?}", b.app.tabs[0].note);
+    }
+    // Nothing of use in it: it is said, as before.
+    let p = d.join("bad.docx");
+    std::fs::write(&p, b"PK\x03\x04 and nothing else that can be read").unwrap();
+    let mut b = Bench::new();
+    b.app.open(p);
+    b.wait();
+    assert!(!matches!(b.app.tabs[0].view, View::Word(_)));
+}
+
 /// An attachment that the mail program deletes, or a file renamed meanwhile.
 #[test]
 #[cfg(unix)]

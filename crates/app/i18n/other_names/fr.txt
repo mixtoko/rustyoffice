@@ -118,6 +118,7 @@ Writer(Compare(Combine))	fusionner des documents; combiner les révisions
 WriterLayout(Protect)	restreindre la modification; lecture seule
 MailMerge(Open)	publipostage; lettres types; mailing
 WriterLayout(PageFormat)	mise en page; style de page; reliure; format du papier
+WriterLayout(PageNumbers)	commencer la numérotation à; chiffres romains
 Ribbon(Part(Turned))	paysage; portrait; orientation de la page
 WriterLayout(TurnPage)	une seule page en paysage
 Writer(DifferentFirst)	première page différente
@@ -166,6 +167,11 @@ Impress(Extra(ShowSettings))	configurer le diaporama; exécuter en continu; kios
 Present	à partir du début; lancer le diaporama
 Impress(Mode(3))	mode plan
 LineSpacingMenu	interligne; espace entre paragraphes
+Ribbon(Part(Slides(Pen(1))))	surligneur; surligner un pdf; annoter
+Ribbon(Part(Slides(Pen(0))))	stylo; encre; griffonner; dessiner; annoter
+Ribbon(Part(Slides(Looks(false))))	styles rapides; galerie de styles
+Ribbon(Part(Slides(Looks(true))))	cadre d'image; effets d'image
+Ribbon(Part(Slides(SwapFont)))	remplacer des polices; changer toutes les polices
 =draw
 Shared(ToDiagram)	convertir en smartart
 Impress(Master(BackgroundMenu))	mise en forme de l'arrière-plan; styles d'arrière-plan; couleur de fond; image de fond
@@ -183,3 +189,8 @@ LineSpacingMenu	interligne; espace entre paragraphes
 >Insertar/Conector	connecteurs; ligne entre formes; organigramme de programmation
 Impress(Drawing(Tool(PageDialog)))	taille de page; format de papier; orientation; marges; affiche; a3
 WriterLayout(Redact(Drag))	caviarder; masquer des données; biffer
+Ribbon(Part(Slides(Pen(1))))	surligneur; surligner un pdf; annoter
+Ribbon(Part(Slides(Pen(0))))	stylo; encre; griffonner; dessiner; annoter
+Ribbon(Part(Slides(Looks(false))))	styles rapides; galerie de styles
+Ribbon(Part(Slides(Looks(true))))	cadre d'image; effets d'image
+Ribbon(Part(Slides(SwapFont)))	remplacer des polices; changer toutes les polices

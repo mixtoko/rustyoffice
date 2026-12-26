@@ -609,6 +609,24 @@ impl App {
         }
         true
     }
+    /// The chosen object is let go if it goes in the line of a cell of a table: Tab is of the cells there.
+    pub(super) fn leave_for_cell(&mut self) -> bool {
+        if !self.object_selected() || self.all_chosen().len() > 1 {
+            return false;
+        }
+        let Some(ov) = self.refreshed_selection().filter(|o| !o.floating) else { return false };
+        let Some(v) = self.vw_layout() else { return false };
+        let before = v.current_selection();
+        v.cursor_at(ov.position);
+        if !v.in_table() {
+            if let Some((_, to)) = before {
+                v.cursor_at(to);
+            }
+            return false;
+        }
+        self.writer_layout.object = None;
+        true
+    }
     /// The one that follows with the keyboard, from the top of the document to its end, and it is seen.
     pub(in crate::ui) fn next_object(&mut self, back: bool) {
         let Some(now) = self.refreshed_selection() else { return };

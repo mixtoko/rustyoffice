@@ -2,6 +2,7 @@
 //! or taken away here and nowhere else: the window's bar, the one of the Mac and their keys come
 //! from these lists.
 use super::*;
+use crate::ui::impress::at_hand::{at_hand, AtHand};
 use crate::ui::calc_cells::CellsOp;
 use crate::ui::calc_changes::Op as Tr;
 use crate::ui::calc_more::More;
@@ -336,6 +337,7 @@ const EDIT_CALC: &[Row] = &[
     ], &[Menu(tr(Tr::Menu))]),
     Always("Vínculos con otros libros…", "", opens(Open::Books)),
 ];
+const SWAP_FONT: Row = Always("Reemplazar fuente…", "", at_hand(AtHand::SwapFont));
 const EDIT_IMPRESS: &[Row] = &[
     UNDO, REDO, REPEAT, Line,
     CUT, COPY, PASTE, PASTE_SOURCE, PASTE_HERE, Always("Pegar con el diseño de aquí", "Ctrl+Mayús+V", Action::PasteValues), Always("Pegado especial…", "", deck(DeckCmd::PasteSpecial)), PASTE_SHEET, Do("Duplicar…", obj(OpO::DuplicateDialog)), Line,
@@ -428,6 +430,7 @@ const INSERT_CALC: &[Row] = &[
 ];
 const PENS: [Row; 3] = [Always("Curva", "", curve(CurveCmd::Pen(0))), Always("Polígono", "", curve(CurveCmd::Pen(1))), Always("Polilínea", "", curve(CurveCmd::Pen(2)))];
 const MORE_SHAPES: Row = Always("Más formas…", "", deck(DeckCmd::Shapes));
+const BY_HAND: Row = Sub("Dibujar a mano", &[Always("Lápiz", "", at_hand(AtHand::Pen(0))), Always("Marcador", "", at_hand(AtHand::Pen(1))), Line, Always("Color del lápiz", "", at_hand(AtHand::PenColors))], &[]);
 const INSERT_IMPRESS: &[Row] = &[
     Do("Imagen…", Action::Image), GALLERY, Do("Audio o vídeo…", show(OpX::InsertMedia)), Do("Gráfico…", opens(Open::NewChart)), Do("Tabla…", Action::TableMenu), Do("Cuadro de texto", show(OpX::Place(crate::ui::impress::TEXT_BOX))), EQUATION, DIAGRAM, FONTWORK, QR, OBJECT, Line,
     Sub("Forma", &[
@@ -435,7 +438,7 @@ const INSERT_IMPRESS: &[Row] = &[
         Do("Rectángulo", show(OpX::Place(0))), Do("Rectángulo redondeado", show(OpX::Place(1))), Do("Elipse", show(OpX::Place(2))), Do("Triángulo", show(OpX::Place(3))), Line,
         PENS[0], PENS[1], PENS[2], Line,
         Rest, MORE_SHAPES,
-    ], &[Menu(im(Im::InsertMenu))]), Line,
+    ], &[Menu(im(Im::InsertMenu))]), BY_HAND, Line,
     Do("Comentario nuevo…", obj(OpO::NewComment)), Do("Comentarios…", obj(OpO::Comments)), Always("Hipervínculo…", "Ctrl+K", Action::Herr(Hr::Link)), CHARACTERS, Line,
     Do("Campo…", deck(DeckCmd::FieldMenu)), Do("Encabezado y pie de página…", master(OpP::Footer)),
 ];
@@ -444,7 +447,7 @@ const INSERT_DRAW: &[Row] = &[
     Sub("menú::Líneas", &[
         Always("Línea", "", od(OpD::Herr(1))), Always("Flecha", "", od(OpD::Herr(2))), Always("Línea de cota", "", dr(DrawCmd::MeasureTool)), Always("Línea a mano alzada", "", od(OpD::Herr(4))), Line,
         PENS[0], PENS[1], PENS[2],
-    ], &[]),
+    ], &[]), BY_HAND,
     Sub("Forma", &[Always("Rectángulo", "", od(OpD::Herr(5))), Always("Elipse", "", od(OpD::Herr(6))), Always("Formas básicas", "", od(OpD::ShapesMenu)), MORE_SHAPES], &[]),
     Sub("menú::Conector", &[Always("menú::Conector", "", od(OpD::Herr(3))), Always("Tipo de conector", "", dr(DrawCmd::ConnectorMenu))], &[]), Line,
     Always("Comentario nuevo…", "Ctrl+Alt+C", obj(OpO::NewComment)), Always("Comentarios…", "", obj(OpO::Comments)), Always("Hipervínculo…", "Ctrl+K", Action::Herr(Hr::Link)), CHARACTERS, Line,
@@ -550,14 +553,14 @@ const SLIDE_LISTS: Row = Sub("Listas", &[BULLETS, NUMBERS, Always("Lista de vari
 const FORMAT_IMPRESS: &[Row] = &[
     TEXT, ALIGN_TEXT, SLIDE_LISTS, Line,
     BRUSH, Do("Estilo de objeto…", thing(ObjectCmd::Style)), Do("Guardar como estilo…", thing(ObjectCmd::NewStyle)), Line,
-    LETTERS, Always("Párrafo…", "", obj(OpO::Paragraph)), Line,
+    LETTERS, Always("Párrafo…", "", obj(OpO::Paragraph)), SWAP_FONT, Line,
     PLACE, PROTECT, Always("Color de fondo", "", Action::MenuColor(true)), Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Línea…", "", dr(DrawCmd::LineDialog)), CROP, PICTURE, RECOLOR, FILTER, IMAGE_MAP, Always("Reproducción del audio o vídeo…", "", show(OpX::MediaOptions)), CLICK, Line,
     ORDER, ALIGN_SHAPES, TURN, GROUP, CURVES, COMBINE, Rest,
 ];
 const FORMAT_DRAW: &[Row] = &[
     TEXT, ALIGN_TEXT, Sub("Listas", &[BULLETS, NUMBERS], &[]), Line,
     BRUSH, Do("Estilo de objeto…", thing(ObjectCmd::Style)), Do("Guardar como estilo…", thing(ObjectCmd::NewStyle)), Line,
-    LETTERS, Always("Párrafo…", "", obj(OpO::Paragraph)), Line,
+    LETTERS, Always("Párrafo…", "", obj(OpO::Paragraph)), SWAP_FONT, Line,
     PLACE, PROTECT,
     Sub("Área", &[Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color de fondo", "", Action::MenuColor(true)), Always("Estilo de relleno…", "", dr(DrawCmd::FillMenu)), Always("Rellenar con una imagen…", "", dr(DrawCmd::PictureFill))], &[]),
     Sub("Línea", &[Always("Línea…", "", dr(DrawCmd::LineDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Grosor de la línea", "", od(OpD::WidthMenu)), Always("Estilo de la línea", "", od(OpD::DashMenu)), Always("Puntas de flecha", "", od(OpD::ArrowheadsMenu)), Always("Línea de cota…", "", dr(DrawCmd::MeasureDialog))], &[]), CROP, PICTURE, RECOLOR, FILTER, IMAGE_MAP, CLICK, Line,
