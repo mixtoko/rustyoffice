@@ -151,3 +151,23 @@ fn what_is_broken_does_not_hang() {
         testdir::package::check("odd styles", &b.bytes().unwrap());
     }
 }
+
+/// Heavy styles under thousands of others and of words: it is said that it is too much, soon.
+#[test]
+fn styles_that_say_too_much() {
+    let tabs: String = (0..2_000).map(|k| format!("<w:tab w:val=\"left\" w:pos=\"{k}\"/>")).collect();
+    let odd: String = (0..2_000).map(|k| format!("<w:odd{k}/>")).collect();
+    let heavy = format!("<w:style w:type=\"paragraph\" w:styleId=\"H\"><w:name w:val=\"H\"/><w:pPr><w:tabs>{tabs}</w:tabs></w:pPr><w:rPr>{odd}</w:rPr></w:style>");
+    let many: String = (0..5_000).map(|k| format!("<w:style w:type=\"paragraph\" w:styleId=\"S{k}\"><w:name w:val=\"S{k}\"/><w:basedOn w:val=\"H\"/></w:style>")).collect();
+    let body: String = (0..5_000).map(|k| pp(&format!("<w:pStyle w:val=\"S{k}\"/>"), &r("a"))).collect();
+    let mut q = Package::from_bytes(doc(&(heavy + &many), None, &body).bytes().unwrap()).unwrap();
+    let t = testdir::CpuTimer::start();
+    let mut e = doc(HERE, None, "<w:p/>");
+    let (here, target) = e.looks_here(e.start().p);
+    assert!(keep_look::keep(&mut q, &here, &target).is_err());
+    assert!(t.elapsed().as_secs_f32() < 20., "{:?}", t.elapsed());
+    assert_eq!(text_of(&e), "");
+}
+fn text_of(e: &Editor) -> String {
+    e.ids.iter().map(|p| e.logical(*p)).collect()
+}

@@ -14,6 +14,9 @@ const LEVEL_ORDER: [&str; 17] = ["lnSpc", "spcBef", "spcAft", "buClrTx", "buClr"
 /// A theme or a chart with more than this is left as it is.
 const MAX_PART: usize = 16 << 20;
 
+/// A list or a format says a few things: more than these are of no program.
+const MOST: usize = 200;
+
 /// Of these there is one of each group.
 fn group(n: &str) -> &str {
     match n {
@@ -32,7 +35,7 @@ fn fill_in(e: &mut Elem, from: &Elem, order: &[&str]) {
             e.set_attr(&k, &v);
         }
     }
-    for x in from.elems().filter(|x| !x.is("extLst")) {
+    for x in from.elems().filter(|x| !x.is("extLst")).take(MOST) {
         if let Some(own) = e.child_mut(x.local()).filter(|_| x.is("defRPr")) {
             fill_in(own, x, RPR_ORDER);
         } else if !e.elems().any(|o| group(o.local()) == group(x.local())) {
@@ -77,8 +80,8 @@ fn with_text_mut(e: &mut Elem, f: &mut dyn FnMut(&mut Elem)) {
 /// What the texts of a slide inherit.
 #[derive(Default)]
 struct Above {
-    layout: Option<Tree>,
-    master: Option<Tree>,
+    layout: Option<(Tree, Node)>,
+    master: Option<(Tree, Node)>,
     /// What the presentation says of all of them.
     usual: Option<Elem>,
 }
@@ -92,9 +95,8 @@ impl Above {
         let mut v: Vec<&Elem> = list(shape).into_iter().collect();
         if let Some((k, idx)) = &kind {
             for (t, master) in [(&self.layout, false), (&self.master, true)] {
-                let Some(t) = t else { continue };
-                let n = t.root.to_node();
-                v.extend(inherited(&n, k, idx.as_deref(), master).and_then(|s| list(t.root.find(s.id)?)));
+                let Some((t, n)) = t else { continue };
+                v.extend(inherited(n, k, idx.as_deref(), master).and_then(|s| list(t.root.find(s.id)?)));
             }
         }
         let which = match kind.as_ref().map(|k| family(&k.0)) {
@@ -102,7 +104,7 @@ impl Above {
             Some("body") => "bodyStyle",
             _ => "otherStyle",
         };
-        let of_master = self.master.as_ref().and_then(|t| t.root.child("txStyles")?.child(which));
+        let of_master = self.master.as_ref().and_then(|t| t.0.root.child("txStyles")?.child(which));
         if kind.is_some() {
             v.extend(of_master);
         }
@@ -145,7 +147,8 @@ impl Editor {
         let main = self.q.primary().ok()?;
         // With another prefix what is taken from it would not be understood.
         let mut tree = |p: &str| Tree::read(&self.q.part(p).ok()?).ok().filter(|t| t.root.namespace(A).as_deref() == Some("a"));
-        Some(Above { layout: tree(&layout), master: tree(&master), usual: tree(&main).and_then(|t| t.root.child("defaultTextStyle").cloned()) })
+        let read = |t: Tree| { let n = t.root.to_node(); (t, n) };
+        Some(Above { layout: tree(&layout).map(read), master: tree(&master).map(read), usual: tree(&main).and_then(|t| t.root.child("defaultTextStyle").cloned()) })
     }
     /// What the texts of these shapes of a slide have from around them, for [`with_its_look`].
     pub(super) fn looks_of(&mut self, i: usize, shapes: &[Elem], pa: &str) -> Option<String> {
@@ -201,7 +204,12 @@ impl Editor {
 pub(super) fn with_look(paragraphs: &mut [Elem], (levels, theme): &(Vec<Elem>, Theme)) {
     for p in paragraphs {
         let n = p.child("pPr").and_then(|x| x.attr("lvl")).and_then(|l| l.parse().ok()).unwrap_or(0usize).min(LEVELS - 1);
-        if let Some(d) = levels.iter().find(|l| l.is(&level_name(n))).and_then(|l| l.child("defRPr")) {
+        let small = |d: &&Elem| {
+            let mut n = 0;
+            d.walk(&mut |_| n += 1);
+            n <= MOST
+        };
+        if let Some(d) = levels.iter().find(|l| l.is(&level_name(n))).and_then(|l| l.child("defRPr")).filter(small) {
             let pre = p.prefix().to_string();
             let name = |l: &str| if pre.is_empty() { l.to_string() } else { format!("{pre}:{l}") };
             for r in p.elems_mut().filter(|r| matches!(r.local(), "r" | "br" | "fld")) {

@@ -4,10 +4,14 @@
 use super::*;
 use ooxml::theme::values::said;
 use ooxml::theme::Theme;
+use std::cell::Cell;
 use std::rc::Rc;
 
 /// Styles one is based on.
 const DEEP: usize = 64;
+/// Elements that may be gone over and written: what comes can have a style with thousands of things under
+/// each of thousands of others, or of its words.
+const MOST: usize = 4_000_000;
 /// These add up: what one does not say is what was there.
 const ADDED: [&str; 5] = ["rFonts", "spacing", "ind", "lang", "pBdr"];
 /// What it is when nobody says it, for the letters and for the paragraph, as `PropC` and `PropP` have it.
@@ -30,6 +34,26 @@ const SIDES: [&str; 5] = ["top", "left", "bottom", "right", "between"];
 
 fn named(pre: &str, n: &str) -> String {
     if pre.is_empty() { n.into() } else { format!("{pre}:{n}") }
+}
+/// What is left of [`MOST`].
+struct Budget(Cell<usize>);
+impl Default for Budget {
+    fn default() -> Budget {
+        Budget(Cell::new(MOST))
+    }
+}
+impl Budget {
+    /// Whether there is enough left to put the children of `x` in `e`.
+    fn takes(&self, x: &Elem, e: &Elem) -> bool {
+        let mut n = 0;
+        x.walk(&mut |_| n += 1);
+        let left = self.0.get().saturating_sub(n + x.children.len().saturating_mul(e.children.len()) / 32);
+        self.0.set(left);
+        left > 0
+    }
+    fn is_spent(&self) -> bool {
+        self.0.get() == 0
+    }
 }
 fn local(k: &str) -> &str {
     k.rsplit(':').next().unwrap_or(k)
@@ -73,7 +97,10 @@ fn same(a: &Elem, b: &Elem) -> bool {
     a.local() == b.local() && list(a) == list(b) && kids(a) == kids(b) && a.elems().zip(b.elems()).all(|(a, b)| same(a, b))
 }
 /// `x` over what there was.
-fn over(e: &mut Elem, x: &Elem) {
+fn over(e: &mut Elem, x: &Elem, left: &Budget) {
+    if !left.takes(x, e) {
+        return;
+    }
     for c in x.elems() {
         let n = c.local();
         if matches!(n, "rPrChange" | "pPrChange" | "sectPr" | "rPr" | "pStyle" | "rStyle") {
@@ -103,8 +130,11 @@ fn over(e: &mut Elem, x: &Elem) {
 }
 /// What there has to be written over `there` for it to be seen as `src`: what is different, and how it is
 /// when nobody says it for what only `there` says.
-fn needed(src: &Elem, there: &[&Elem], usual: &[(&str, &[(&str, &str)])], order: &[&str], pre: &str) -> Elem {
+fn needed(src: &Elem, there: &[&Elem], usual: &[(&str, &[(&str, &str)])], order: &[&str], pre: &str, left: &Budget) -> Elem {
     let mut o = src.childless();
+    if !there.iter().chain([&src]).all(|t| left.takes(t, t)) {
+        return o;
+    }
     let made = |n: &str, a: &[(&str, &str)]| {
         let mut x = Elem::new(0, &named(pre, n));
         a.iter().for_each(|(k, v)| x.set_attr(&named(pre, k), v));
@@ -149,7 +179,8 @@ fn needed(src: &Elem, there: &[&Elem], usual: &[(&str, &[(&str, &str)])], order:
         if n == "tabs" {
             if there.iter().any(|t| !t.child(n).map_or(own.is_none(), |x| own.is_some_and(|o| same(o, x)))) {
                 let mut x = made(n, &[]);
-                let has = |p: &str| own.is_some_and(|o| o.elems().any(|t| t.attr("pos").as_deref() == Some(p)));
+                let all: HashSet<String> = own.iter().flat_map(|o| o.elems()).filter_map(|t| t.attr("pos")).collect();
+                let has = |p: &str| all.contains(p);
                 let gone: std::collections::BTreeSet<String> = there.iter().filter_map(|t| t.child(n)).flat_map(|t| t.elems()).filter_map(|t| t.attr("pos")).filter(|p| !has(p)).collect();
                 x.children.extend(gone.iter().map(|p| Child::E(made("tab", &[("val", "clear"), ("pos", p)]))));
                 x.children.extend(own.into_iter().flat_map(|o| o.children.iter().cloned()));
@@ -179,7 +210,10 @@ fn needed(src: &Elem, there: &[&Elem], usual: &[(&str, &[(&str, &str)])], order:
     o
 }
 /// Puts `more` under what `e` says itself.
-fn under(e: &mut Elem, more: &Elem, order: &[&str]) {
+fn under(e: &mut Elem, more: &Elem, order: &[&str], left: &Budget) {
+    if !left.takes(more, e) {
+        return;
+    }
     for x in more.elems() {
         let n = x.local();
         match e.child_mut(n) {
@@ -217,6 +251,7 @@ pub(super) struct Sheet {
     by_name: HashMap<String, String>,
     /// The style of the paragraphs that do not say one.
     usual: Option<String>,
+    left: Budget,
 }
 impl Sheet {
     pub fn new(mut root: Option<Elem>, theme: &Theme) -> Sheet {
@@ -268,7 +303,7 @@ impl Sheet {
         let mut o = Elem::new(0, of);
         let d = self.root.as_ref().and_then(|r| r.child("docDefaults")?.child(&format!("{of}Default"))?.child(of));
         if let Some(d) = d {
-            over(&mut o, d);
+            over(&mut o, d, &self.left);
         }
         o
     }
@@ -277,7 +312,7 @@ impl Sheet {
         let mut o = self.defaults(of);
         for x in id.map_or(vec![], |id| self.chain(id)) {
             if let Some(p) = x.child(of) {
-                over(&mut o, p);
+                over(&mut o, p, &self.left);
             }
         }
         o
@@ -285,7 +320,7 @@ impl Sheet {
     fn with_letters(&self, mut o: Elem, id: Option<&str>) -> Elem {
         for x in id.map_or(vec![], |id| self.chain(id)) {
             if let Some(p) = x.child("rPr") {
-                over(&mut o, p);
+                over(&mut o, p, &self.left);
             }
         }
         o
@@ -318,7 +353,7 @@ impl Keeper<'_> {
             Some(i) if self.here.like(&self.there, i).is_none() => src.clone(),
             _ => self.here.paragraph(id.and_then(|i| self.here.like(&self.there, i)).or(self.here.usual.as_deref()), "pPr"),
         };
-        let x = Rc::new(needed(&src, &[&there], PARAGRAPH, PPR_ORDER, &self.pre));
+        let x = Rc::new(needed(&src, &[&there], PARAGRAPH, PPR_ORDER, &self.pre, &self.there.left));
         self.paragraphs.insert(key, x.clone());
         x
     }
@@ -344,7 +379,7 @@ impl Keeper<'_> {
         if joins {
             there.push(with(self.target.clone()));
         }
-        let x = Rc::new(needed(&src, &there.iter().collect::<Vec<_>>(), LETTERS, R_ORDER, &self.pre));
+        let x = Rc::new(needed(&src, &there.iter().collect::<Vec<_>>(), LETTERS, R_ORDER, &self.pre, &self.there.left));
         self.letters.insert(key, x.clone());
         x
     }
@@ -384,13 +419,13 @@ impl Keeper<'_> {
                 e.children.insert(0, Child::E(Elem::new(0, &named(&self.pre, "pPr"))));
             }
             if let Some(q) = e.child_mut("pPr") {
-                under(q, &p, PPR_ORDER);
+                under(q, &p, PPR_ORDER, &self.there.left);
                 if mark.elems().next().is_some() {
                     if q.child("rPr").is_none() {
                         insert(q, Elem::new(0, &named(&self.pre, "rPr")), PPR_ORDER);
                     }
                     if let Some(r) = q.child_mut("rPr") {
-                        under(r, &mark, R_ORDER);
+                        under(r, &mark, R_ORDER, &self.there.left);
                     }
                 }
             }
@@ -416,9 +451,9 @@ impl Keeper<'_> {
                         Some(s) => {
                             let mut m = (*more).clone();
                             m.children.retain(|h| !matches!(h, Child::E(c) if s.contains(c.local())));
-                            under(r, &m, R_ORDER);
+                            under(r, &m, R_ORDER, &self.there.left);
                         }
-                        None => under(r, &more, R_ORDER),
+                        None => under(r, &more, R_ORDER, &self.there.left),
                     }
                 }
             }
@@ -461,7 +496,7 @@ impl Keeper<'_> {
                 }
                 Some("paragraph") if !self.here.by_name.contains_key(&name) => {
                     for (of, usual, order) in bases {
-                        let new = needed(&self.there.paragraph(Some(&id), of), &[&self.here.defaults(of)], usual, order, &self.pre);
+                        let new = needed(&self.there.paragraph(Some(&id), of), &[&self.here.defaults(of)], usual, order, &self.pre, &self.there.left);
                         put(x, of, new, &self.pre);
                     }
                     x.remove("basedOn");
@@ -537,6 +572,9 @@ pub(super) fn keep(q: &mut Package, here: &Sheet, target: &Elem) -> R<()> {
             t.root = r;
             out.push((n, t));
         }
+    }
+    if k.there.left.is_spent() || here.left.is_spent() {
+        return Err("lo copiado es demasiado grande para conservar su formato".into());
     }
     for (n, t) in out {
         q.set(&n, t.write());
