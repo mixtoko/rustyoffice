@@ -420,6 +420,9 @@ fn tables_with_text_around_and_spaced_cells() {
     let r = to_rtf(&docx(&format!("{}{p}", t(&format!("{}<w:tblOverlap w:val=\"never\"/>", place.replace("4000", "-400")))), "", "", "", ""), &mut |_, _| None).unwrap();
     assert!(r.warnings.is_empty(), "{:?}", r.warnings);
     has(&String::from_utf8_lossy(&r.bytes), &["\\trowd\\tdfrmtxtLeft141\\tdfrmtxtRight141\\tpvpara\\tphmrg\\tposx-400\\tposnegx-400\\tposy200\\tabsnoovrlp1"]);
+    // As far as there is, though the margin of its cells is still to be added.
+    let far = floating_tables::Float::from_odf("tblpX:2147483647").unwrap().0;
+    has(&far.rtf(5.4), &["\\tposx2147483647"]);
     // In a list and in a cell.
     let item = |t: &str| format!(r#"<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>{t}</w:t></w:r></w:p>"#);
     let b = item("a") + &t(place) + &item("b") + &format!("<w:tbl><w:tblGrid><w:gridCol w:w=\"5000\"/></w:tblGrid><w:tr><w:tc>{}<w:p/></w:tc></w:tr></w:tbl><w:p/>", t(place));
