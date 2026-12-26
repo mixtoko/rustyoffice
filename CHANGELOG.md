@@ -7,6 +7,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Changed
 - **RustyCalc: in a split window one writes in the pane that was clicked.** Typing, the arrows, selecting, filling, the wheel and the scroll bars were always of the last pane, and a
   double click in another one scrolled the last one to that cell. F6 goes through the panes. Where each one is and which one is in use are read from XLSX and ODS and saved there.
+- **Preferences are in five tabs**: General, Appearance, Writing, New Documents and Spreadsheets. They were 27 rows, more than fit in a full HD screen; now each tab fits in a window of
+  1024 × 600. The arrows and Ctrl+Page Up and Page Down go through them. The settings that were saved are the same.
+- The question before opening the file of a link shows the whole path, in as many lines as it takes. A very long one was cut in the middle; if it does not fit now, it is not opened.
 - **RustyWriter: typing in a table of thousands of rows is as quick as in a short one**: only the page of the cell is laid out again, and what follows if the row is taller.
 - **RustyImpress and RustyDraw: the masters have a tab in the ribbon while they are changed**, with a new one, its copy, its name, the designs, the colors, the background and the way out. The menu of a master opens where the pointer is, not at the foot of the window, and the list of New Slide duplicates the one in view.
 - RustyDraw: Dimension Line in the Design tab takes the tool, with the options of the chosen one in its list; it only opened the options. The gallery is in view in the Insert tab.
