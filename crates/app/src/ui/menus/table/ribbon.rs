@@ -491,7 +491,7 @@ const EVERYTHING: Set = set("cinta::Más", ic::DOTS, 1, &[Big(ic::DOTS, "Más op
 
 // ---------- Writer ----------
 
-const PAGE_BREAKS: &[Entry] = &[on(Action::PageBreak), on(wr(Wr::ColumnBreak)), on(wr(Wr::SectionBreak))];
+const PAGE_BREAKS: &[Entry] = &[on(Action::PageBreak), on(wr(Wr::ColumnBreak)), Bar, Named("Salto de sección: página siguiente", wr(Wr::SectionBreak)), Named("Salto de sección continuo", wr(Wr::SectionBreakOf(0))), Named("Salto de sección en página par", wr(Wr::SectionBreakOf(1))), Named("Salto de sección en página impar", wr(Wr::SectionBreakOf(2)))];
 const NEW_TABLE: Item = Both(ic::TABLE, "Tabla", Action::TableMenu, &[on(Action::TableMenu), on(opens(Open::NewTable)), Bar, on(wl(Am::TextToTable))]);
 const INSERT_IN_WRITER: &[Set] = &[
     set("Páginas", ic::PAGE, 2, &[SmallBoth(ic::COVER, "", wt(Wt::Cover), &[on(wt(Wt::Cover)), on(wt(Wt::RemoveCover))]), Small(ic::BLANK, "", wt(Wt::BlankPage)), Small(ic::BREAK, "", Action::PageBreak)]),
@@ -513,7 +513,7 @@ const PAGE_NUMBERS: &[Entry] = &[Named("Encabezado", part(Part::PageNumber(false
 const EDGE_WRITER: &[Set] = &[
     set("Encabezado y pie", ic::HEADER, 6, &[Small(ic::HEADER, "", Action::OpenHeaderFooter(false)), Small(ic::FOOTER, "", Action::OpenHeaderFooter(true)), SmallList(ic::PAGE_NUMBER, "Número de página", PAGE_NUMBERS)]),
     set("Insertar", ic::FIELD, 5, &[Big(ic::DAYS, "Fecha", wr(Wr::TextField(2))), Big(ic::FIELD, "Campos", wr(Wr::FieldsMenu)), Big(ic::PICTURE, "", Action::Image)]),
-    set("Navegación", ic::NAVIGATOR, 4, &[Big(ic::HEADER, "Ir al encabezado", part(Part::Edge(false))), Big(ic::FOOTER, "Ir al pie de página", part(Part::Edge(true)))]),
+    set("Navegación", ic::NAVIGATOR, 4, &[Big(ic::HEADER, "Ir al encabezado", part(Part::Edge(false))), Big(ic::FOOTER, "Ir al pie de página", part(Part::Edge(true))), Big(ic::LINK, "Vincular a la sección anterior", wr(Wr::LinkPrevious))]),
     set("Opciones", ic::GEAR, 3, &[Small(ic::COVER, "Primera página diferente", wr(Wr::DifferentFirst)), Small(ic::READING, "Pares e impares distintos", wl(Am::EvenOdd))]),
     set("Posición", ic::MARGINS, 2, &[Big(ic::MARGINS, "Formato de página", wl(Am::PageFormat))]),
     set("Cerrar", ic::REJECT, 7, &[Big(ic::REJECT, "Cerrar encabezado y pie", wr(Wr::ExitHeaderFooter))]),

@@ -6080,3 +6080,19 @@ Siguiente zona editable	Next editable region
 Documento protegido: solo se puede cambiar lo que está marcado	Protected document: only what is marked can be changed
 No hay ninguna zona editable: las hay en documentos protegidos que las marcan	There are no editable regions: they are in protected documents that mark them
 Ese archivo es este mismo documento	That file is this same document
+Continuo, en la misma página	Continuous, on the same page
+Siguiente página par	Next even page
+Siguiente página impar	Next odd page
+Salto de sección: página siguiente	Section break: next page
+Salto de sección continuo	Continuous section break
+Salto de sección en página par	Even page section break
+Salto de sección en página impar	Odd page section break
+Encabezado de la primera página	First page header
+Pie de la primera página	First page footer
+Encabezado de las páginas pares	Even page header
+Pie de las páginas pares	Even page footer
+Entra primero en el encabezado o en el pie, con un doble clic	Go into the header or the footer first, with a double click
+Es la primera sección: no hay ninguna anterior	This is the first section: there is none before it
+igual que la anterior	same as previous
+sección {}	section {}
+Vincular a la sección anterior	Link to previous section

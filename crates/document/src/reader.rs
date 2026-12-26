@@ -1636,7 +1636,7 @@ impl DocReader<'_> {
         }
         s.start = match n.child("type").and_then(|t| t.attr("val")) {
             Some("continuous") => Start::Continuous,
-            Some("evenPage") => Start::ParaProps,
+            Some("evenPage") => Start::EvenPage,
             Some("oddPage") => Start::OddPage,
             _ => Start::Page,
         };

@@ -2616,6 +2616,7 @@ impl Editor {
         }
         self.checking = zones.as_ref().map(Self::zone_numbers);
         let told = std::mem::take(&mut self.unrecorded);
+        let sections = self.doc.sections.len();
         self.refused = None;
         self.links_touched = !self.doc.linked_boxes;
         let revived = self.struck_rows_at(sel);
@@ -2627,6 +2628,9 @@ impl Editor {
         let r = self.refused.take().map_or(r, |e| Err(e.into())).and_then(|d| self.all_recorded().map(|_| d)).and_then(|d| self.reread().map(|_| d));
         self.unrecorded |= told;
         let r = r.and_then(|d| {
+            if self.doc.sections.len() < sections && self.keep_joined_section() {
+                self.reread()?;
+            }
             if self.links_touched && self.doc.linked_boxes && self.mend_links()? {
                 self.reread()?;
             }

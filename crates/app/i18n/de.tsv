@@ -6078,3 +6078,19 @@ Siguiente zona editable	Nächster bearbeitbarer Bereich
 Documento protegido: solo se puede cambiar lo que está marcado	Geschütztes Dokument: Nur das Markierte kann geändert werden
 No hay ninguna zona editable: las hay en documentos protegidos que las marcan	Es gibt keinen bearbeitbaren Bereich: Es gibt sie in geschützten Dokumenten, die sie markieren
 Ese archivo es este mismo documento	Diese Datei ist dieses Dokument selbst
+Continuo, en la misma página	Fortlaufend, auf derselben Seite
+Siguiente página par	Nächste gerade Seite
+Siguiente página impar	Nächste ungerade Seite
+Salto de sección: página siguiente	Abschnittsumbruch: nächste Seite
+Salto de sección continuo	Fortlaufender Abschnittsumbruch
+Salto de sección en página par	Abschnittsumbruch auf gerader Seite
+Salto de sección en página impar	Abschnittsumbruch auf ungerader Seite
+Encabezado de la primera página	Kopfzeile der ersten Seite
+Pie de la primera página	Fußzeile der ersten Seite
+Encabezado de las páginas pares	Kopfzeile der geraden Seiten
+Pie de las páginas pares	Fußzeile der geraden Seiten
+Entra primero en el encabezado o en el pie, con un doble clic	Gehen Sie zuerst mit einem Doppelklick in die Kopf- oder Fußzeile
+Es la primera sección: no hay ninguna anterior	Das ist der erste Abschnitt: Es gibt keinen davor
+igual que la anterior	wie vorheriger
+sección {}	Abschnitt {}
+Vincular a la sección anterior	Mit vorherigem Abschnitt verknüpfen

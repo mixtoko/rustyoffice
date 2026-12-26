@@ -990,7 +990,7 @@ pub struct Note {
 pub enum Start {
     Continuous,
     Page,
-    ParaProps,
+    EvenPage,
     OddPage,
 }
 pub type Story = Option<Arc<Vec<Block>>>;

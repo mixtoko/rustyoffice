@@ -131,6 +131,7 @@ pub(crate) use calc_changes::change_said;
 pub(crate) use shared::threads::told;
 mod calc_tables;
 mod my_bars;
+mod page_edges;
 mod ribbon;
 pub use ribbon::offer;
 pub(crate) mod access;
