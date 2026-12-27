@@ -861,7 +861,7 @@ fn password_protection() {
     assert!(!c.contains("abc"));
 }
 
-/// An Excel sheet with the new password (SHA-512) cannot carry it to ODS: a warning is given.
+/// The new password of Excel (SHA-512) has no place in ODF: it is kept for this program, and it is said.
 #[test]
 fn excel_protection_to_ods() {
     let mut q = spreadsheet::blank::template("H");
@@ -875,6 +875,32 @@ fn excel_protection_to_ods() {
     q.set("xl/worksheets/sheet1.xml", s2.into_bytes());
     let o = from_xlsx(&q.write().unwrap()).unwrap();
     assert_eq!(o.warnings.len(), 1);
+    // A real one, of the sheet and of the structure of the workbook.
+    let key = |k: &str, workbook| ooxml::key::Keys::new_items(k, false).attributes(workbook).iter().map(|(n, v)| format!(" {n}=\"{v}\"")).collect::<String>();
+    let s3 = s.replace("<sheetData/>", &format!("<sheetData/><sheetProtection{} sheet=\"1\" sort=\"0\"/>", key("de hoja", false)));
+    q.set("xl/worksheets/sheet1.xml", s3.into_bytes());
+    let w = String::from_utf8(q.part("xl/workbook.xml").unwrap().to_vec()).unwrap();
+    q.set("xl/workbook.xml", w.replace("<sheets>", &format!("<workbookProtection{} lockStructure=\"1\"/><sheets>", key("de libro", true))).into_bytes());
+    let mut b = q.write().unwrap();
+    for _ in 0..2 {
+        let o = from_xlsx(&b).unwrap();
+        assert_eq!(o.warnings.len(), 2, "{:?}", o.warnings);
+        let c = String::from_utf8(Package::from_bytes(o.bytes.clone()).unwrap().part("content.xml").unwrap().to_vec()).unwrap();
+        // Protected for anybody, and nothing that would seem a password of theirs.
+        assert!(c.contains(" table:protected=\"true\" ro:excel-key=\"SHA-512 100000 ") && c.contains(" table:structure-protected=\"true\" ro:excel-key=") && !c.contains("protection-key"), "{c}");
+        b = to_xlsx(&o.bytes).unwrap().bytes;
+        let l = workbook(&b);
+        assert!(l.structure && l.sheets[0].protected);
+        assert_eq!(["de hoja", "de libro", ""].map(|k| l.sheets[0].keys.opener(k)), [Some(true), Some(false), Some(false)]);
+        assert_eq!(["de hoja", "de libro"].map(|k| l.workbook_keys.opener(k)), [Some(false), Some(true)]);
+    }
+    // What is not one is none, and the sheet stays protected.
+    let o = from_xlsx(&b).unwrap();
+    let mut q = Package::from_bytes(o.bytes).unwrap();
+    let c = String::from_utf8(q.part("content.xml").unwrap().to_vec()).unwrap();
+    q.set("content.xml", c.replace("SHA-512 100000 ", "SHA-512 -1 ").into_bytes());
+    let l = workbook(&to_xlsx(&q.write().unwrap()).unwrap().bytes);
+    assert!(l.sheets[0].protected && !l.sheets[0].keys.any());
 }
 
 #[test]

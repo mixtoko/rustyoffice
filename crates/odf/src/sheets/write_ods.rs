@@ -726,7 +726,7 @@ impl Xlsx {
         if let Some(p) = w.child("workbookProtection").filter(|p| matches!(p.attr("lockStructure"), Some("1" | "true"))) {
             let (k, lost) = super::protection::odf_keys(p, true);
             if lost {
-                self.warning("Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.");
+                self.warning("La contraseña con la que Excel protege la estructura del libro solo la pide RustyOffice: en otros programas sigue protegida, pero se puede desproteger sin ella.");
             }
             self.structure = Some(format!(" table:structure-protected=\"true\"{k}"));
         }
@@ -1637,7 +1637,7 @@ impl Xlsx {
             let (k, lost) = super::protection::odf_keys(p, false);
             t.push_str(&k);
             if lost {
-                self.warning("Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.");
+                self.warning("La contraseña de una hoja protegida en Excel solo la pide RustyOffice: en otros programas la hoja sigue protegida, pero se puede desproteger sin ella.");
             }
         }
         if let Some(z) = area {

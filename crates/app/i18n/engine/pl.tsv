@@ -254,8 +254,8 @@ no es un libro de Excel	to nie jest skoroszyt programu Excel
 el libro no tiene hojas	skoroszyt nie ma arkuszy
 No se pudo crear el ODS: {}	Nie udało się utworzyć pliku ODS: {}
 Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	Niektórych formuł nie można zapisać w ODS ({}): zapisywana jest ich wartość.
-Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	Hasła ochrony programu Excel nie można zapisać w ODS: struktura skoroszytu pozostaje chroniona bez hasła.
-Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Hasła ochrony programu Excel nie można zapisać w ODS: arkusz pozostaje chroniony bez hasła.
+La contraseña con la que Excel protege la estructura del libro solo la pide RustyOffice: en otros programas sigue protegida, pero se puede desproteger sin ella.	O hasło, którym Excel chroni strukturę skoroszytu, pyta tylko RustyOffice: w innych programach pozostaje ona chroniona, ale ochronę można usunąć bez hasła.
+La contraseña de una hoja protegida en Excel solo la pide RustyOffice: en otros programas la hoja sigue protegida, pero se puede desproteger sin ella.	O hasło arkusza chronionego w programie Excel pyta tylko RustyOffice: w innych programach arkusz pozostaje chroniony, ale ochronę można usunąć bez hasła.
 Algún nombre definido no se pudo traducir.	Nie udało się przekształcić jednej ze zdefiniowanych nazw.
 Las hojas de gráfico y de macros no se guardan en ODS.	Arkusze wykresów i makr nie są zapisywane w ODS.
 Las tablas de Excel se guardan como rangos normales.	Tabele programu Excel są zapisywane jako zwykłe zakresy.

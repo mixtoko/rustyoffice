@@ -116,8 +116,8 @@ La hoja de cálculo no tiene ninguna hoja.	O arquivo não tem nenhuma planilha.
 no es un libro de Excel	não é uma pasta de trabalho do Excel
 el libro no tiene hojas	a pasta de trabalho não tem planilhas
 Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	Há fórmulas que não podem ser salvas em ODS ({}): o seu valor é salvo.
-Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	Uma senha de proteção do Excel não pode ser salva em ODS: a estrutura da pasta de trabalho fica protegida sem senha.
-Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Uma senha de proteção do Excel não pode ser salva em ODS: a planilha fica protegida sem senha.
+La contraseña con la que Excel protege la estructura del libro solo la pide RustyOffice: en otros programas sigue protegida, pero se puede desproteger sin ella.	A senha com que o Excel protege a estrutura da pasta de trabalho só é pedida pelo RustyOffice: em outros programas ela continua protegida, mas pode ser desprotegida sem a senha.
+La contraseña de una hoja protegida en Excel solo la pide RustyOffice: en otros programas la hoja sigue protegida, pero se puede desproteger sin ella.	A senha de uma planilha protegida no Excel só é pedida pelo RustyOffice: em outros programas a planilha continua protegida, mas pode ser desprotegida sem ela.
 Las hojas de gráfico y de macros no se guardan en ODS.	As planilhas de gráfico e de macros não são salvas em ODS.
 Las tablas de Excel se guardan como rangos normales.	As tabelas do Excel são salvas como intervalos normais.
 Las tablas de datos de Excel se guardan como valores.	As tabelas de dados do Excel são salvas como valores.

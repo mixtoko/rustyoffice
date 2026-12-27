@@ -259,8 +259,8 @@ no es un libro de Excel	keine Excel-Arbeitsmappe
 el libro no tiene hojas	die Arbeitsmappe enthält keine Tabellen
 No se pudo crear el ODS: {}	Die ODS-Datei konnte nicht erstellt werden: {}
 Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	Einige Formeln lassen sich nicht in ODS speichern ({}): Ihr Wert wird gespeichert.
-Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	Ein Excel-Schutzkennwort lässt sich nicht in ODS speichern: Die Struktur der Arbeitsmappe bleibt ohne Kennwort geschützt.
-Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Ein Excel-Schutzkennwort lässt sich nicht in ODS speichern: Das Blatt bleibt ohne Kennwort geschützt.
+La contraseña con la que Excel protege la estructura del libro solo la pide RustyOffice: en otros programas sigue protegida, pero se puede desproteger sin ella.	Nach dem Kennwort, mit dem Excel die Struktur der Arbeitsmappe schützt, fragt nur RustyOffice: In anderen Programmen bleibt sie geschützt, der Schutz lässt sich aber ohne Kennwort aufheben.
+La contraseña de una hoja protegida en Excel solo la pide RustyOffice: en otros programas la hoja sigue protegida, pero se puede desproteger sin ella.	Nach dem Kennwort eines in Excel geschützten Blatts fragt nur RustyOffice: In anderen Programmen bleibt das Blatt geschützt, der Schutz lässt sich aber ohne Kennwort aufheben.
 Algún nombre definido no se pudo traducir.	Ein definierter Name konnte nicht umgewandelt werden.
 Las hojas de gráfico y de macros no se guardan en ODS.	Diagramm- und Makroblätter werden nicht in ODS gespeichert.
 Las tablas de Excel se guardan como rangos normales.	Excel-Tabellen werden als einfache Bereiche gespeichert.
