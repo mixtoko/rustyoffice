@@ -173,11 +173,11 @@ pub(super) fn set_play(a: &mut Tree, spid: &str, video: bool, p: &MediaPlay, len
 fn played(length: u32, c: &MediaCut) -> u32 {
     length.saturating_sub(c.start).saturating_sub(c.end).max(1)
 }
-/// Whether a picture has the link to its clip that PowerPoint 2010 brought.
 /// Whether a picture is that of a video.
 pub(super) fn is_video(f: &Elem) -> bool {
     f.child("nvPicPr").and_then(|n| n.child("nvPr")).is_some_and(|n| n.child("videoFile").or_else(|| n.child("quickTimeFile")).is_some())
 }
+/// Whether a picture has the link to its clip that PowerPoint 2010 brought.
 fn has_media(f: &Elem) -> bool {
     f.child("nvPicPr").and_then(|n| n.child("nvPr")).and_then(|n| n.child("extLst")).is_some_and(|l| l.elems().any(|e| e.child("media").is_some()))
 }
