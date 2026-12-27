@@ -6,6 +6,7 @@
 //! messages (`json`), reaches files of the folders given and no others (`folders`), and leaves the documents
 //! to a process that has a copy and nothing else (`job`, and `worker` on its side, which reads with `look`).
 mod actions;
+pub(crate) mod connect;
 mod edit;
 mod folders;
 mod job;
@@ -323,6 +324,12 @@ impl Server {
     fn done(&self, c: &Call) -> Result<Given, Fail> {
         let a = &c.arguments;
         let no = |what: &'static str| move |e: No| Fail::Said(refused(&e, what));
+        if c.tool.name == "help" {
+            let name = a.get("tool").str().unwrap_or_default();
+            let known = |t: &&Tool| !(self.read_only && t.writes);
+            let t = Tool::named(name).filter(known).ok_or_else(|| Fail::Said(format!("There is no such tool. There are: {}.", tools::TOOLS.iter().filter(known).map(|t| t.name).collect::<Vec<_>>().join(", "))))?;
+            return t.help(a.get("action").str()).map(|said| Given { said, picture: None }).map_err(Fail::Said);
+        }
         if self.folders.is_empty() {
             return Err(Fail::Said("No folder has been allowed, so no document can be reached. The user has to add the folder to the arguments with which this server is started: rustyoffice --mcp --folder /path/of/the/folder (it can be repeated; with --read-only nothing can be written). Tell the user so.".into()));
         }

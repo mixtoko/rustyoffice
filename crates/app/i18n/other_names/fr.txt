@@ -37,6 +37,7 @@ Theme	mode sombre; mode clair; thème noir
 Shared(FullScreen)	masquer les barres; masquer le ruban
 Ribbon(Use(true))	interface à onglets; afficher le ruban
 Help(Guide)	manuel; guide d'utilisation; tutoriel
+Help(Agents)	mcp; intelligence artificielle; assistant; copilot; chatgpt; claude
 Help(About)	version; informations sur le produit
 Image	insérer une image; image à partir d'un fichier; images
 Signing(ExportSigned)	signature numérique; signer le document; certificat

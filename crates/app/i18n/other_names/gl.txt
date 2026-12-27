@@ -37,6 +37,7 @@ Theme	modo escuro; modo claro; tema negro
 Shared(FullScreen)	agochar as barras; agochar a cinta
 Ribbon(Use(true))	interface en lapelas; amosar a cinta
 Help(Guide)	manual; guía de usuario; titorial
+Help(Agents)	mcp; intelixencia artificial; asistente; copilot; chatgpt; claude
 Help(About)	versión; información do produto
 Image	inserir imaxe; imaxe desde ficheiro; imaxes
 Signing(ExportSigned)	sinatura dixital; asinar o documento; certificado

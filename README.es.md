@@ -153,6 +153,7 @@ Diagramas y dibujos sobre el motor de RustyImpress, con conectores que siguen pe
 - Una **barra de menús** en el orden de LibreOffice, varias ventanas y atajos que se pueden cambiar.
 - **Copias de recuperación**, guardado automático, plantillas, y buscar y reemplazar con formatos y expresiones regulares.
 - **Texto de derecha a izquierda**, Fontwork, SVG, exportar a EPUB y RTF, códigos QR.
+- **Agentes de IA**, si quieres: un servidor MCP incluido deja que el que ya uses lea y cambie los documentos de las carpetas que elijas. [Cómo conectarlo](docs/mcp.es.md).
 - **Lectores de pantalla**, manejo con el teclado y temas de alto contraste.
 - **[Interfaz en doce idiomas](#idiomas)**: español, inglés, francés, alemán, italiano, portugués (Portugal y Brasil), neerlandés, polaco, catalán, gallego y euskera.
 

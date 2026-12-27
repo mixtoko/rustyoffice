@@ -67,6 +67,10 @@ impl FileDialog {
         through().ok()?;
         self.0.pick_folder()
     }
+    pub fn pick_folders(self) -> Option<Vec<PathBuf>> {
+        through().ok()?;
+        self.0.pick_folders()
+    }
     pub fn save_file(self) -> Option<PathBuf> {
         through().ok()?;
         self.0.save_file()

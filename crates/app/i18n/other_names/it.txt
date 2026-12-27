@@ -37,6 +37,7 @@ Theme	modalità scura; modalità chiara; tema nero
 Shared(FullScreen)	nascondi barre; nascondi barra multifunzione
 Ribbon(Use(true))	interfaccia a schede; mostra barra multifunzione
 Help(Guide)	manuale; guida utente; esercitazione
+Help(Agents)	mcp; intelligenza artificiale; assistente; copilot; chatgpt; claude
 Help(About)	versione; informazioni sul prodotto
 Image	inserisci immagine; immagine da file; immagini
 Signing(ExportSigned)	firma digitale; firma documento; certificato

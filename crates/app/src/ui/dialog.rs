@@ -559,6 +559,14 @@ impl Dialog {
         let tab = self.tab;
         Dialog { previous: Some(Box::new(self)), ..Dialog::new(tab, what, fields, focus) }
     }
+    /// The tab it was opened over, for what is asked outside and comes back to it.
+    pub fn of_tab(&self) -> u64 {
+        self.tab
+    }
+    #[cfg(test)]
+    pub fn rows_now(&self) -> Vec<Vec<Control>> {
+        self.what.rows(self)
+    }
     /// The keyboard goes to the next control, or the previous one, of those numbered from `from`.
     pub fn step(&mut self, d: i64, from: u8) {
         let v: Vec<u8> = self.order.iter().map(|x| x.0).filter(|i| (from..CANCEL).contains(i)).collect();

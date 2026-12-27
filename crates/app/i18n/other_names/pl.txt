@@ -37,6 +37,7 @@ Theme	tryb ciemny; tryb jasny; czarny motyw
 Shared(FullScreen)	ukryj paski; ukryj wstążkę
 Ribbon(Use(true))	interfejs w kartach; pokaż wstążkę
 Help(Guide)	podręcznik; instrukcja; samouczek
+Help(Agents)	mcp; sztuczna inteligencja; asystent; copilot; chatgpt; claude
 Help(About)	wersja; informacje o produkcie
 Image	wstaw obraz; obraz z pliku; obrazy
 Signing(ExportSigned)	podpis cyfrowy; podpisz dokument; certyfikat

@@ -129,7 +129,8 @@ cat > "$A/AppRun" <<'APPRUN'
 # Called through a link named after a component (rustywriter…), open that component.
 HERE=$(dirname "$(readlink -f "$0")")
 n=$(basename "${ARGV0:-rustyoffice}"); n=${n%%.AppImage}; n=${n%%-*}
-case $n in rustywriter|rustycalc|rustyimpress|rustydraw) set -- --component "$n" "$@" ;; esac
+# A server for agents (--mcp) says so in the first place, and has no component.
+[ "${1-}" = --mcp ] || case $n in rustywriter|rustycalc|rustyimpress|rustydraw) set -- --component "$n" "$@" ;; esac
 exec "$HERE/usr/bin/rustyoffice" "$@"
 APPRUN
 chmod 755 "$A/AppRun"
