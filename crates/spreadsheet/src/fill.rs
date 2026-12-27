@@ -253,11 +253,42 @@ impl Counted {
         (n >= 0).then(|| format!("{}{n:0w$}{}", self.before, self.after, w = self.width))
     }
 }
+const SECONDS: f64 = 86_400.;
+/// What several numbers grow each time, if it is always the same. `days`: they are times or dates.
+fn pace(nums: &[f64], days: bool) -> Option<f64> {
+    let n = (nums.len() - 1) as f64;
+    let d = (nums[nums.len() - 1] - nums[0]) / n;
+    if !nums.windows(2).all(|w| ((w[1] - w[0]) - d).abs() <= 1e-9 * d.abs().max(1.)) {
+        return None;
+    }
+    // Taking one from the other leaves digits that nobody wrote, which would add up further down.
+    let seconds = (d * SECONDS).round();
+    if days && seconds != 0. && (d * SECONDS - seconds).abs() <= 2e-6 {
+        return Some(seconds / SECONDS);
+    }
+    let clean: f64 = format!("{d:.11e}").parse().unwrap_or(d);
+    let largest = nums.iter().fold(0f64, |m, x| m.max(x.abs()));
+    Some(if (clean - d).abs() * n <= 2. * f64::EPSILON * largest { clean } else { d })
+}
+/// The number `n` places after the first of a series.
+pub(crate) fn along(first: f64, step: f64, n: f64, days: bool) -> f64 {
+    let x = first + step * n;
+    if x.fract() == 0. && x.abs() < 1e15 {
+        return x;
+    }
+    // A whole second, as if it had been typed.
+    let seconds = (x * SECONDS).round();
+    if days && (x * SECONDS - seconds).abs() <= 1e-5 {
+        return seconds / SECONDS;
+    }
+    // The digits that are seen of a number: with fewer, 11:00 would be 10:59.
+    format!("{x:.14e}").parse().unwrap_or(x)
+}
 /// How the cells of a column, or of a row, go on.
 pub(crate) enum Line {
     Months(Months),
-    /// The first number and what it grows.
-    Step(f64, f64),
+    /// The first number, what it grows and whether they are times or dates.
+    Step(f64, f64, bool),
     Named(Series),
     Counted(Counted),
     /// They are repeated, their formulas moved.
@@ -273,14 +304,12 @@ impl Line {
                 return Line::Months(m);
             }
             // Two or more numbers set the step; a single date advances one day.
+            let days = format.is_date();
             let step = match nums[..] {
                 [_] => format.is_date().then_some(if format.is_time() { 1. / 24. } else { 1. }),
-                _ => {
-                    let d = (nums[nums.len() - 1] - nums[0]) / (nums.len() - 1) as f64;
-                    nums.windows(2).all(|w| ((w[1] - w[0]) - d).abs() <= 1e-9 * d.abs().max(1.)).then_some(d)
-                }
+                _ => pace(&nums, days),
             };
-            return step.map_or(Line::Again, |d| Line::Step(nums[0], d));
+            return step.map_or(Line::Again, |d| Line::Step(nums[0], d, days));
         }
         if origin.iter().any(|o| o.0.formula.is_some()) {
             return Line::Again;
@@ -293,12 +322,7 @@ impl Line {
     pub(crate) fn at(&self, d: i64) -> Option<Value> {
         match self {
             Line::Months(m) => m.at(d).map(Value::Num),
-            Line::Step(first, step) => {
-                let x = first + step * d as f64;
-                // The digits that are seen of a number: with fewer, 11:00 would be 10:59.
-                let whole = x.fract() == 0. && x.abs() < 1e15;
-                Some(Value::Num(if whole { x } else { format!("{x:.14e}").parse().unwrap_or(x) }))
-            }
+            Line::Step(first, step, days) => Some(Value::Num(along(*first, *step, d as f64, *days))),
             Line::Named(s) => Some(Value::Txt(s.at(d))),
             Line::Counted(t) => t.at(d).map(Value::Txt),
             Line::Again => None,
@@ -352,26 +376,25 @@ pub fn begun(l: &Workbook, h: &Sheet, r: Range, side: Side, times: bool) -> Opti
     all.filter(|x| !(full && *x == Begun::Other))
 }
 fn begins(nums: &[f64], format: &format::Format, times: bool, f1904: bool) -> Begun {
-    // Without the digits that only come from taking one from another.
-    let clean = |x: f64| format!("{x:.11e}").parse().unwrap_or(x);
-    let d = (nums[nums.len() - 1] - nums[0]) / (nums.len() - 1) as f64;
-    let even = nums.windows(2).all(|w| ((w[1] - w[0]) - d).abs() <= 1e-9 * d.abs().max(1.));
+    let even = pace(nums, format.is_date());
+    // Without the digits that only come from dividing them.
     let q = nums[1] / nums[0];
+    let q = Some(format!("{q:.11e}").parse().unwrap_or(q)).filter(|c: &f64| (nums[0] * c - nums[1]).abs() <= 2. * f64::EPSILON * nums[1].abs()).unwrap_or(q);
     let grows = q.is_finite() && q != 0. && nums.windows(2).all(|w| (w[0] * q - w[1]).abs() <= 1e-9 * w[1].abs().max(1e-9));
     if format.is_date() {
         if let Some(m) = Months::of(nums, format.is_month(), f1904) {
             return Begun::Months(m.step);
         }
         return match even {
-            true if d.fract() == 0. && d != 0. => Begun::Days(d as i64),
-            true => Begun::Step(clean(d)),
-            false => Begun::Other,
+            Some(d) if d.fract() == 0. && d != 0. => Begun::Days(d as i64),
+            Some(d) => Begun::Step(d),
+            None => Begun::Other,
         };
     }
     match (even, grows) {
-        (_, true) if times => Begun::Times(clean(q)),
-        (true, _) => Begun::Step(clean(d)),
-        (_, true) => Begun::Times(clean(q)),
+        (_, true) if times => Begun::Times(q),
+        (Some(d), _) => Begun::Step(d),
+        (_, true) => Begun::Times(q),
         _ => Begun::Other,
     }
 }

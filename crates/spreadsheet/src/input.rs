@@ -194,6 +194,20 @@ pub(crate) fn currency_code(t: &str, any_case: bool) -> Option<(&str, &'static s
     let (c, r) = (is(t.get(..3)?)?, t.get(3..)?.trim_start());
     figure(r).then_some((r, c, true))
 }
+/// Whether taking it as a number would lose some of its figures, as those of an account: a spreadsheet keeps 15.
+/// Only those before the decimals count: of the others, the last ones are not worth making it a text.
+pub fn loses_digits(t: &str) -> bool {
+    let t = t.trim();
+    if t.len() < 16 || t.len() > 60 {
+        return false;
+    }
+    let whole = t.split(current().decimal).next().unwrap_or(t);
+    if whole.contains(['e', 'E']) && whole.bytes().filter(u8::is_ascii_alphabetic).count() == 1 {
+        return false;
+    }
+    let digits: Vec<u8> = whole.bytes().filter(u8::is_ascii_digit).collect();
+    digits.len() > 15 && (digits[0] == b'0' || digits[15..].iter().any(|b| *b != b'0'))
+}
 /// [`number`], and also what only a cell takes as one: «12,50 EUR».
 pub fn typed(t: &str, today: f64, f1904: bool) -> Option<(f64, Class)> {
     let t = t.trim();
@@ -261,6 +275,15 @@ pub fn number_with(t: &str, today: f64, f1904: bool, cv: &Conventions) -> Option
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn figures_that_a_number_has_no_room_for() {
+        for t in ["00812345670123456789", "1234567890123456", "0000000000001234", "-1.234.567.890.123.456,50", " 12345678901234567 "] {
+            assert!(loses_digits(t), "{t}");
+        }
+        for t in ["08001", "123456789012345", "1234567890123450", "3,14159265358979323846", "1000000000000000000", "1,5E+200", "0,00000000000000000001", ""] {
+            assert!(!loses_digits(t), "{t}");
+        }
+    }
     #[test]
     fn lakhs_and_crores() {
         use ooxml::regional::{with_regional, Regional};

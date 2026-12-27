@@ -97,12 +97,15 @@ Dialog(Calc(Cells(Calculation)))	handmatig berekenen; iteratieve berekening; kri
 Dialog(Calc(More(Special)))	speciaal selecteren; lege cellen; zichtbare cellen
 Dialog(Calc(More(Clear)))	alles wissen; opmaak wissen; opmerkingen wissen; inhoud verwijderen
 Dialog(Calc(Cells(Series)))	reeks doorvoeren; automatisch doorvoeren; rijen nummeren
-Dialog(Open(Protect(Some(0))))	blad beveiligen; cellen vergrendelen
+Dialog(Open(Protect(Some(0))))	blad beveiligen; cellen vergrendelen; alleen-lezen
+Dialog(Calc(More(Checkboxes(true))))	selectievakje
+Data(Tool(Table(2)))	tabel verwijderen
+Dialog(Calc(More(Case(Upper))))	hoofdletters wijzigen
 OpenHeaderFooter(false)	koptekst en voettekst; paginanummer
 NewSheet	nieuw blad; werkblad invoegen
 Data(Tool(Slicers))	slicer; slicer invoegen
 Data(Tool(Menu(Sparklines)))	sparkline; grafiek in een cel
-Dialog(Open(Columns))	tekst naar kolommen; tekst splitsen; kolom splitsen; kolommen scheiden
+Dialog(Open(Columns))	tekst naar kolommen; tekst splitsen; kolom splitsen; kolommen scheiden; voor- en achternamen splitsen
 Dialog(Calc(Changes(Record)))	wijzigingen bijhouden; wijzigingen markeren
 Data(Group(true))	rijen groeperen; overzicht; groeperen
 BordersMenu	celranden; lijnen rond cellen

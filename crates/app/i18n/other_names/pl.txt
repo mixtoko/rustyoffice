@@ -97,12 +97,15 @@ Dialog(Calc(Cells(Calculation)))	obliczanie ręczne; obliczanie iteracyjne; odwo
 Dialog(Calc(More(Special)))	przejdź do specjalnie; puste komórki; widoczne komórki
 Dialog(Calc(More(Clear)))	wyczyść wszystko; wyczyść formaty; wyczyść komentarze; usuń zawartość
 Dialog(Calc(Cells(Series)))	wypełnij serią danych; autowypełnianie; numeruj wiersze
-Dialog(Open(Protect(Some(0))))	chroń arkusz; zablokuj komórki
+Dialog(Open(Protect(Some(0))))	chroń arkusz; zablokuj komórki; tylko do odczytu
+Dialog(Calc(More(Checkboxes(true))))	pole wyboru
+Data(Tool(Table(2)))	usuń tabelę
+Dialog(Calc(More(Case(Upper))))	zmień wielkość liter
 OpenHeaderFooter(false)	nagłówek i stopka; numer strony
 NewSheet	nowy arkusz; wstaw arkusz
 Data(Tool(Slicers))	fragmentator; wstaw fragmentator
 Data(Tool(Menu(Sparklines)))	wykres przebiegu w czasie; wykres w komórce
-Dialog(Open(Columns))	tekst jako kolumny; rozdziel tekst; podziel kolumnę; rozdziel kolumny
+Dialog(Open(Columns))	tekst jako kolumny; rozdziel tekst; podziel kolumnę; rozdziel kolumny; rozdziel imiona i nazwiska
 Dialog(Calc(Changes(Record)))	śledzenie zmian; wyróżnij zmiany
 Data(Group(true))	grupuj wiersze; konspekt; grupuj
 BordersMenu	obramowanie komórek; linie komórek

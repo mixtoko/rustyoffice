@@ -168,7 +168,7 @@ mod own_styles;
 pub mod pivot_look;
 pub mod slicer_styles;
 pub mod timelines;
-pub use tables_edit::Settings as TableSettings;
+pub use tables_edit::{first_totals, Settings as TableSettings};
 pub use tables_ods::{for_ods, for_ods_and};
 pub use slicers_edit::Of;
 pub mod quick;
