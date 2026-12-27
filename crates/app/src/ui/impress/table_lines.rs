@@ -34,8 +34,9 @@ impl SlidesView {
             return None;
         }
         let id = self.a_table()?;
-        let f = self.shape(id).filter(|f| !f.lock.size && f.rotation == 0.)?;
-        let (sx, sy) = self.to_slide(x, y);
+        let f = self.shape(id).filter(|f| !f.lock.size)?;
+        let p = self.to_slide(x, y);
+        let (sx, sy) = paint::rotate(p, f, -f.rotation);
         let near = NEAR / self.position.k.max(1e-6);
         let mut best: Option<(f32, TableLine)> = None;
         for c in &f.cells {
@@ -56,13 +57,21 @@ impl SlidesView {
         Some(l)
     }
     pub(super) fn table_line_cursor(&self, x: f32, y: f32) -> Option<Cursor> {
-        self.table_line_at(x, y).map(|l| if l.rows { Cursor::RowResize } else { Cursor::ColResize })
+        self.table_line_at(x, y).map(|l| self.along(&l))
+    }
+    /// The cursor of the way it goes: that of a table on its side is the other one.
+    fn along(&self, l: &TableLine) -> Cursor {
+        let side = self.shape(l.id).is_some_and(|f| f.rotation.to_radians().sin().abs() > 0.7);
+        if l.rows != side { Cursor::RowResize } else { Cursor::ColResize }
     }
     pub(super) fn table_line_drag(&mut self, sx: f32, sy: f32, still: bool) -> Cursor {
-        let Gesture::Line(l) = &mut self.gesture else { return Cursor::Arrow };
+        let Gesture::Line(l) = self.gesture else { return Cursor::Arrow };
+        let cursor = self.along(&l);
+        let (sx, sy) = self.shape(l.id).map_or((sx, sy), |f| paint::rotate((sx, sy), f, -f.rotation));
+        let Gesture::Line(l) = &mut self.gesture else { return cursor };
         let to = if l.rows { sy } else { sx } + l.off;
         l.at = if still { l.was } else { to.max(l.begin + LEAST_LINE).min(l.begin + MOST_LINE) };
-        if l.rows { Cursor::RowResize } else { Cursor::ColResize }
+        cursor
     }
     /// Where the line would be, over all of the table.
     pub(super) fn table_line_mark(&self, o: &mut Vec<Command>, t: &Theme) {
@@ -70,7 +79,7 @@ impl SlidesView {
         let Some(f) = self.shape(l.id) else { return };
         let [x, y, w, h] = f.bbox;
         let (a, b) = if l.rows { ((x, l.at), (x + w, l.at)) } else { ((l.at, y), (l.at, y + h)) };
-        let (a, b) = (self.to_screen(None, a), self.to_screen(None, b));
+        let (a, b) = (self.to_screen(Some(f), a), self.to_screen(Some(f), b));
         o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 1.5, color: t.accent, dash: Dash::Dashed });
     }
     /// The table chosen, the cells an order on it is for and the width and the height that all of them have.

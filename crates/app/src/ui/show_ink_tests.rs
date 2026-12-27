@@ -93,3 +93,54 @@ fn draws_on_the_console() {
     b.app.press(4., 4., Mods::default(), 1);
     assert!(!b.app.show.as_ref().unwrap().extra.ink.busy());
 }
+
+/// Only the stroke it goes over, also with a quick move across it; Ctrl+Z brings it back to its place.
+#[test]
+fn an_eraser_for_one_stroke() {
+    let mut b = show();
+    let clean = at(&b, 300, 300);
+    b.key(Key::Char('p'), true);
+    for y in [300., 340., 380.] {
+        drag(&mut b, &[(200., y), (300., y), (400., y)]);
+    }
+    let kept = |b: &Bench| b.app.show.as_ref().unwrap().extra.ink.on(0).to_vec();
+    let all = kept(&b);
+    b.key(Key::Char('e'), true);
+    // A press on nothing neither erases nor goes on.
+    b.app.press(300., 360., Mods::default(), 1);
+    b.app.release(300., 360.);
+    assert_eq!((strokes(&b, 0), b.app.show.as_ref().unwrap().i), (3, 0));
+    // From one side of the second to the other, with nothing in between.
+    b.app.press(250., 325., Mods::default(), 1);
+    assert!(b.app.move_to(260., 355.).0);
+    b.paint();
+    b.app.release(260., 355.);
+    b.paint();
+    assert_eq!(kept(&b), [all[0].clone(), all[2].clone()]);
+    assert_eq!((at(&b, 300, 300), at(&b, 300, 340), at(&b, 300, 380)), (COLORS[0].1, clean, COLORS[0].1));
+    // Without the button, it only passes.
+    b.app.move_to(300., 380.);
+    assert_eq!(strokes(&b, 0), 2);
+    b.app.press(400., 302., Mods::default(), 1);
+    b.app.release(400., 302.);
+    assert_eq!(kept(&b), all[2..]);
+    b.key(Key::Char('z'), true);
+    b.key(Key::Char('z'), true);
+    b.paint();
+    assert!(kept(&b) == all && at(&b, 300, 340) == COLORS[0].1);
+    // And before that, what was drawn. A colour takes the pen again.
+    b.key(Key::Char('z'), true);
+    assert_eq!(kept(&b), all[..2]);
+    b.app.show_cmd(ShowCmd::Pen(PenCmd::Color(1)));
+    assert_eq!(b.app.show.as_ref().unwrap().extra.ink.tool, Some(Tool::Pen));
+    // On the console too.
+    b.app.show_cmd(ShowCmd::Console);
+    b.app.show_cmd(ShowCmd::Pen(PenCmd::Tool(Tool::Eraser)));
+    b.paint();
+    let c = b.app.show.as_ref().unwrap().console.slide;
+    let ((pw, ph), p) = (b.app.show_view().unwrap().size_of(0), all[0].points[1]);
+    let (s, ox, oy) = place(pw, ph, c[2], c[3]);
+    b.app.press(c[0] + ox + p.0 * s, c[1] + oy + p.1 * s, Mods::default(), 1);
+    b.app.release(0., 0.);
+    assert_eq!(kept(&b), all[1..2]);
+}

@@ -39,6 +39,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 
 ### Fixed
+- **RustyDraw: tables and charts turn with their page**, with their text, and can still be written in. They stayed upright. In ODG, LibreOffice shows the charts turned and the tables upright, in the same place.
 - **RustyImpress: a video or a sound that is grouped still plays as it did**: when it starts, how loud and how many times. Grouping it left it waiting for a click.
 - RustyImpress: changing the size of the slides changes the pictures of a summary zoom with it, also for PowerPoint.
 - RustyWriter: what is typed over a part of a text that is struck out goes in its order. The first letter was left after the others, and Backspace did not take it away.
@@ -124,6 +125,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyDraw: Extract Pages and Split into Several PDFs** (Page menu): the pages you choose go to a PDF or to another drawing, and all of them to several PDFs, every so many pages or by groups such as 1-3, 4, 5-8. No file is written over, and hidden pages come out too if they are chosen.
 
 ### Added
+- **RustyImpress: an eraser during the show** (Ctrl+E, or Draw in its menu), also on the console: it takes away only the strokes it goes over. Ctrl+Z brings them back.
 - RustyImpress: PowerPoint's Ctrl+L for the laser pointer and Ctrl+A for the arrow again, during the show.
 - **RustyWriter: a + between two rows or two columns of a table puts another one there**; it is seen when the mouse goes along the left side or over the top.
 - **RustyCalc: a button after filling with the handle** changes what was filled: copies, a series, only the format or without it.

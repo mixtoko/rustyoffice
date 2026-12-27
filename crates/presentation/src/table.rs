@@ -103,7 +103,8 @@ impl Needs {
 }
 
 impl Slide<'_, '_> {
-    pub(crate) fn table(&mut self, t: &Node, rels: &Arc<Relationships>, [x, y, width, height]: [f32; 4], o: &mut Batch) {
+    /// Returns how tall it is.
+    pub(crate) fn table(&mut self, t: &Node, rels: &Arc<Relationships>, [x, y, width, height]: [f32; 4], o: &mut Batch) -> f32 {
         let pr = t.child("tblPr");
         let op = |k: &str| is_true(pr.and_then(|p| p.attr(k)));
         let tables = self.m.tables.clone();
@@ -114,7 +115,7 @@ impl Slide<'_, '_> {
         let mut widths: Vec<f32> = t.child("tblGrid").into_iter().flat_map(|g| g.all_items("gridCol")).take(1000).map(|c| emu(c, "w").max(1.)).collect();
         let rows: Vec<&Node> = t.all_items("tr").take(5000).collect();
         if widths.is_empty() || rows.is_empty() {
-            return;
+            return height;
         }
         // Inside a group the table shrinks with it.
         let sum: f32 = widths.iter().sum();
@@ -251,6 +252,7 @@ impl Slide<'_, '_> {
                 }
             }
         }
+        heights.iter().sum()
     }
     /// A style the file does not define, made once.
     fn known_style(&mut self, id: &str) -> Option<Arc<Node>> {

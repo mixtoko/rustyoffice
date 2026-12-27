@@ -205,14 +205,14 @@ impl App {
         if !self.slides().is_some_and(|v| v.is_drawing() && !v.in_master()) {
             return self.notify("Esto se hace en las páginas de un dibujo");
         }
-        let upright = self.with_slides(|v, f| {
+        let tables = self.with_slides(|v, f| {
             v.leave_text();
             v.sel.clear();
             let p = v.picked();
             v.editor.as_mut().ok_or("no se puede editar")?.turn_pages(&p, right, f)
         });
-        if upright == Some(true) {
-            self.notify("Página girada. Las tablas y los gráficos no se pueden girar: se han quedado derechos");
+        if tables == Some(true) {
+            self.notify("Página girada. Otros programas verán derechas las tablas");
         }
     }
     pub(super) fn open_page_files(&mut self, split: bool) {

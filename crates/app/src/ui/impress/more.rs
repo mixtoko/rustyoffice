@@ -276,6 +276,7 @@ impl SlidesView {
     /// Table cell under a point of the slide.
     pub(in crate::ui) fn cell_at(&self, id: u32, sx: f32, sy: f32) -> Option<&CellView> {
         let f = self.shape(id)?;
+        let (sx, sy) = paint::rotate((sx, sy), f, -f.rotation);
         let far = |c: &&CellView| {
             let [x, y, w, h] = c.bbox;
             (x - sx).max(sx - x - w).max(0.) + (y - sy).max(sy - y - h).max(0.)

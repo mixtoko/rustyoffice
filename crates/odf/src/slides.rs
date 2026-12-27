@@ -127,8 +127,10 @@ pub fn only_in_slides(w: &str, loses: bool) -> bool {
 /// In ODF the letters of a fontwork are painted with the fill of its shape.
 const ONE_PAINT: &str = "los rótulos de Fontwork se quedan con un solo color y sin el fondo ni el borde de su recuadro";
 
-/// In ODF neither turns.
-const UPRIGHT: &str = "los gráficos y las tablas de un grupo girado se quedan derechos";
+/// LibreOffice turns their lines and not their text: they are written as upright ones that say their turn.
+const UPRIGHT: &str = "otros programas verán derechas las tablas giradas";
+/// How much a table is turned, in degrees clockwise.
+const TURN: &str = "ro:turn";
 
 /// PPTX to ODP, in memory.
 pub fn from_pptx(ooxml: &[u8]) -> ConvResult {
