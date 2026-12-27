@@ -14,6 +14,42 @@ pub struct Node {
     pub before: Pt,
     pub after: Pt,
 }
+/// Points put one after another, all of them corners, joined by a smooth curve that goes through
+/// them, as the curves of PowerPoint. With a handle of its own in any of them they stay as they are.
+pub fn through(nodes: &mut [Node], closed: bool) {
+    let n = nodes.len();
+    if n < 3 || nodes.iter().any(|x| x.before != x.p || x.after != x.p) {
+        return;
+    }
+    let p: Vec<Pt> = nodes.iter().map(|x| x.p).collect();
+    let far = |a: Pt, b: Pt| (a.0 - b.0).hypot(a.1 - b.1);
+    for i in 0..n {
+        if !closed && (i == 0 || i == n - 1) {
+            continue;
+        }
+        let (a, b) = (p[(i + n - 1) % n], p[(i + 1) % n]);
+        let long = far(a, b);
+        if long < 1e-6 {
+            continue;
+        }
+        // Along the line between its neighbours, a third of the way to each one.
+        let d = ((b.0 - a.0) / long, (b.1 - a.1) / long);
+        let (back, on) = (far(a, p[i]) / 3., far(p[i], b) / 3.);
+        nodes[i].before = (p[i].0 - d.0 * back, p[i].1 - d.1 * back);
+        nodes[i].after = (p[i].0 + d.0 * on, p[i].1 + d.1 * on);
+    }
+    if !closed {
+        // The ends look at the handle of their neighbour, so that the first and the last piece bend too.
+        for (i, h) in [(0, nodes[1].before), (n - 1, nodes[n - 2].after)] {
+            let half = ((p[i].0 + h.0) / 2., (p[i].1 + h.1) / 2.);
+            if i == 0 {
+                nodes[i].after = half;
+            } else {
+                nodes[i].before = half;
+            }
+        }
+    }
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NodeKind {
     Corner,

@@ -1301,7 +1301,8 @@ impl<'a> Engine<'a> {
         }
         let (mut before, mut after) = spaces(p, ant, next, self.doc.add_spacing);
         let mut at = self.atoms(p);
-        if p.prop.keep_next && !self.is_blank {
+        // One with a break inside goes on where that says, and what follows it with it.
+        if p.prop.keep_next && !self.is_blank && !at.iter().any(|a| matches!(a.kind, Kind::PageBreak | Kind::ColumnBreak)) {
             let (h, last) = self.chain_height(p, ant, rest);
             // An object on the way takes the last line down with it.
             let y = self.y + h;

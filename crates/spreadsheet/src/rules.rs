@@ -737,6 +737,28 @@ mod tests {
         assert_eq!(r.sheets[0].conditional.len(), 1);
     }
 
+    /// An empty cell is a 0 to the rules that compare, as in Excel and LibreOffice.
+    #[test]
+    fn an_empty_cell_is_a_zero_to_a_rule() {
+        let rule = |op: &str, f: &str| {
+            let (mut e, mut l) = workbook("");
+            let d = Definition { kind: "cellIs".into(), operator: op.into(), formulas: f.split(' ').map(Into::into).collect(), ..Default::default() };
+            let x = Format { fill: Some(0xFFC7CE), ..Default::default() };
+            e.conditional(&mut l, 0, vec![NewRule { ranges: vec![Range::read("A1:A9").unwrap()], source: RuleSource::New(d, Some(x)) }]).unwrap();
+            fill(&l, 7).is_some()
+        };
+        for (op, f, marked) in [
+            ("lessThan", "5", true),
+            ("greaterThan", "-1", true),
+            ("greaterThan", "5", false),
+            ("equal", "0", true),
+            ("between", "-1 1", true),
+            ("notBetween", "-1 1", false),
+        ] {
+            assert_eq!(rule(op, f), marked, "{op} {f}");
+        }
+    }
+
     /// Stars, triangles, boxes and the icons chosen one by one: Excel has them only in the extension of the sheet.
     #[test]
     fn icons_of_the_extension_are_seen_and_kept() {
