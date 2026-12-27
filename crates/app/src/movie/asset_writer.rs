@@ -51,6 +51,8 @@ pub struct Movie {
     spoken: i64,
     /// Pictures that it has not taken yet: the buffer, the number of the frame and how many are left of it.
     queue: std::collections::VecDeque<(Id, u64, u32)>,
+    /// How many times `AHEAD` the sound has to be ahead: what this writer has shown that it needs.
+    more: f64,
     s: Shape,
 }
 /// It has taken nothing for so long: it will not.
@@ -60,6 +62,9 @@ const AHEAD: f64 = 0.5;
 /// The least of it, when the pictures that wait are many bytes.
 const LEAST_AHEAD: f64 = 0.15;
 const MANY: usize = 256 << 20;
+/// With all the sound that there is, and wanting more, it has taken nothing for so long: it needs it further ahead.
+const SLOW: Duration = Duration::from_millis(500);
+const MOST_MORE: f64 = 8.;
 impl Movie {
     /// Why it fails.
     unsafe fn error(&self) -> String {
@@ -126,11 +131,12 @@ impl Movie {
         let Some(first) = self.queue.front().filter(|_| self.sounds.is_some()) else { return false };
         // What has come of it, taken or not: a slow encoder does not make the queue grow.
         let ahead = (self.spoken as f64 + self.held.len() as f64) / HZ as f64 - first.1 as f64 / self.s.rate as f64;
-        ahead < if self.queue.len() * self.s.bytes() > MANY { LEAST_AHEAD } else { AHEAD }
+        ahead < self.more * if self.queue.len() * self.s.bytes() > MANY { LEAST_AHEAD } else { AHEAD }
     }
     /// Gives them until that is so.
     unsafe fn until(&mut self, enough: impl Fn(&mut Movie) -> bool) -> Result<(), String> {
         let mut last = std::time::Instant::now();
+        let mut slow = last;
         loop {
             let some = self.give()?;
             if enough(self) {
@@ -138,8 +144,15 @@ impl Movie {
             }
             if some {
                 last = std::time::Instant::now();
+                slow = last;
+            } else if slow.elapsed() > SLOW && self.more < MOST_MORE && self.held.is_empty() && self.sounds.is_some_and(|s| Movie::ready(s.0)) {
+                // How much it wants is not said anywhere, and it is not always the same.
+                self.more *= 2.;
+                slow = std::time::Instant::now();
             } else if last.elapsed() > STUCK {
-                return Err(format!("it takes nothing more, with {} pictures and {} samples waiting", self.queue.len(), self.held.len()));
+                let wants = |i: Id| if Movie::ready(i) { "wanted" } else { "not wanted" };
+                let sound = self.sounds.map_or("none", |s| wants(s.0));
+                return Err(format!("it takes nothing more, with {} pictures ({}) and {} samples ({sound}) waiting, and the sound {} times ahead", self.queue.len(), wants(self.pictures), self.held.len(), self.more));
             }
             std::thread::sleep(Duration::from_millis(2));
         }
@@ -227,7 +240,7 @@ impl Movie {
             }
             sounds = Some((i, d));
         }
-        let m = Movie { calls, writer, pictures, adaptor, sounds, held: vec![], spoken: 0, queue: Default::default(), s: *s };
+        let m = Movie { calls, writer, pictures, adaptor, sounds, held: vec![], spoken: 0, queue: Default::default(), more: 1., s: *s };
         if message!(writer, c"startWriting"; i8) == 0 {
             return Err(m.error());
         }
