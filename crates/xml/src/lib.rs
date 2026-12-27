@@ -748,12 +748,13 @@ pub struct PlainCell {
     /// Empty if it does not say it, as `kind`.
     pub style: Range<usize>,
     pub kind: Range<usize>,
+    /// With what it has to unescape.
     pub formula: Option<Range<usize>>,
     pub value: Option<Range<usize>>,
 }
 impl Reader<'_> {
     /// If what comes next is a whole cell of a sheet as nearly every program writes nearly all of them,
-    /// `<c r="B2" s="1" t="s"><f>A1</f><v>0</v></c>` with nothing to unescape, goes past it: reading its five
+    /// `<c r="B2" s="1" t="s"><f>A1</f><v>0</v></c>` with nothing to unescape in the value, goes past it: reading its five
     /// or six tags one by one takes several times longer. `None`, without moving, for anything else.
     pub fn plain_cell(&mut self) -> Option<PlainCell> {
         // What `next` has still to say comes before.
@@ -789,7 +790,7 @@ impl Reader<'_> {
             if skip(&mut i, b"<f>") {
                 let from = i;
                 i += soon(b'<', b.get(i..)?)?;
-                if b[from..i].contains(&b'&') || !skip(&mut i, b"</f>") {
+                if !skip(&mut i, b"</f>") {
                     return None;
                 }
                 formula = Some(self.pos + from..self.pos + i - 4);
@@ -1327,9 +1328,10 @@ mod tests {
         assert_eq!(read("<c r=\"B2\"><v>-1.5</v></c><z/>"), some("B2", "", "", None, Some("-1.5")));
         assert_eq!(read("<c r=\"B2\" s=\"3\"/><z/>"), some("B2", "3", "", None, None));
         assert_eq!(read("<c r=\"B2\" t=\"b\"><f>\u{f1}</f></c><z/>"), some("B2", "", "b", Some("\u{f1}"), None));
+        assert_eq!(read("<c r=\"B2\"><f>A1&amp;A2</f></c><z/>"), some("B2", "", "", Some("A1&amp;A2"), None));
         for x in [
             "", "<c", "<z/>", "<c r=\"B2", "<c r=\"B2\"", "<c r=\"B2\"><v>1", "<c r=\"B2\"><v>1</v>", "<c r='B2'><v>1</v></c>", "<c t=\"s\" r=\"B2\"/>", "<c r=\"B2\" cm=\"1\"/>", "<x:c r=\"B2\"/>",
-            "<c r=\"B2\"><v>1&lt;2</v></c>", "<c r=\"B2\"><v>\u{f1}</v></c>", "<c r=\"B2\"><f t=\"shared\" si=\"0\"/></c>", "<c r=\"B2\"><f>A1&amp;A2</f></c>", "<c r=\"B2\"><v>1<!-- --></v></c>", "<c r=\"B2\"><is/></c>",
+            "<c r=\"B2\"><v>1&lt;2</v></c>", "<c r=\"B2\"><v>\u{f1}</v></c>", "<c r=\"B2\"><f t=\"shared\" si=\"0\"/></c>", "<c r=\"B2\"><v>1<!-- --></v></c>", "<c r=\"B2\"><is/></c>",
         ] {
             assert_eq!(read(x), None, "{x}");
         }
