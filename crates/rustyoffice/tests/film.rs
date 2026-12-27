@@ -45,7 +45,7 @@ fn clip(f: &Path, encoder: Option<&str>) -> Result<(), String> {
     Ok(())
 }
 /// The process that gives the frames of a file by their time.
-struct Reel(Child, ChildStdin, ChildStdout, Vec<u8>);
+struct Reel(Child, ChildStdin, ChildStdout, Vec<u8>, (usize, usize));
 impl Drop for Reel {
     fn drop(&mut self) {
         let _ = self.0.kill();
@@ -56,7 +56,7 @@ impl Reel {
     fn open(f: &Path) -> Reel {
         let mut c = Command::new(PROGRAM).args(["--media-writer", "frames"]).arg(f).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
         let (to, out) = (c.stdin.take().unwrap(), c.stdout.take().unwrap());
-        Reel(c, to, out, vec![])
+        Reel(c, to, out, vec![], SIZE)
     }
     fn ask(&mut self, us: u64) -> (u8, usize) {
         let mut b = us.to_le_bytes().to_vec();
@@ -68,7 +68,7 @@ impl Reel {
         self.2.read_exact(&mut h).unwrap();
         let n = |i: usize| u32::from_le_bytes([h[i], h[i + 1], h[i + 2], h[i + 3]]) as usize;
         if h[0] == b'F' {
-            self.3 = vec![0; n(1) * n(5) * 4];
+            (self.3, self.4) = (vec![0; n(1) * n(5) * 4], (n(1), n(5)));
             self.2.read_exact(&mut self.3).unwrap();
         }
         (h[0], n(1))
@@ -78,7 +78,9 @@ impl Reel {
         if self.ask(ms * 1000).0 == b'E' {
             return None;
         }
-        let i = ((y * SIZE.1 as f32) as usize * SIZE.0 + (x * SIZE.0 as f32) as usize) * 4;
+        // It may be of another size than the one asked for.
+        let (w, h) = self.4;
+        let i = ((y * h as f32) as usize * w + (x * w as f32) as usize) * 4;
         Some([self.3[i], self.3[i + 1], self.3[i + 2]])
     }
 }
