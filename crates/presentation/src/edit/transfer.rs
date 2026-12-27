@@ -122,6 +122,22 @@ impl ClippedChart {
         chart_record(&mut o, "rId1", &self.xml, &self.book);
         o
     }
+    /// Adds where its workbook is, and its part with the references to it.
+    pub fn add_link(b: &mut Vec<u8>, target: &str, xml: &[u8]) {
+        record(b, 8, &[target.as_bytes(), b"\0", xml].concat());
+    }
+    /// If its workbook has no file yet: it could be linked if it did.
+    pub fn lacks_file(b: &[u8]) -> bool {
+        find(b, 8).is_some_and(|r| r.first() == Some(&0))
+    }
+    /// The workbook of a chart alone and its part, to link it. Nobody has looked at where it leads.
+    pub fn link(b: &[u8]) -> Option<(String, Vec<u8>)> {
+        ClippedChart::read(b)?;
+        let r = find(b, 8)?;
+        let n = r.iter().position(|c| *c == 0)?;
+        let target = std::str::from_utf8(&r[..n]).ok().filter(|t| ooxml::chart::link::is_target(t))?;
+        Some((target.into(), r[n + 1..].to_vec()))
+    }
     /// With the colours and the letters of where it was copied, to be able to keep them.
     pub fn bytes_with(&self, theme: &ooxml::theme::Theme) -> Vec<u8> {
         let mut o = self.bytes();
@@ -414,8 +430,16 @@ impl Editor {
     pub fn paste_bytes(&mut self, i: usize, b: &[u8]) -> R<Vec<u32>> {
         self.paste_counting(i, b).map(|r| r.0)
     }
+    /// A chart of a workbook, linked to it instead of with its data.
+    pub fn paste_linked_chart(&mut self, i: usize, b: &[u8]) -> R<Vec<u32>> {
+        let link = ClippedChart::link(b).ok_or("el gráfico copiado no se entiende")?;
+        self.paste_records(i, b, Some(link)).map(|r| r.0)
+    }
     /// The same, and how many there were.
     pub(super) fn paste_counting(&mut self, i: usize, b: &[u8]) -> R<(Vec<u32>, usize)> {
+        self.paste_records(i, b, None)
+    }
+    fn paste_records(&mut self, i: usize, b: &[u8], linked: Option<(String, Vec<u8>)>) -> R<(Vec<u32>, usize)> {
         let bad = || "no se entienden las formas copiadas".to_string();
         let mut r = b.strip_prefix(MAGIC).ok_or_else(bad)?;
         if b.len() > MAX_TOTAL {
@@ -507,8 +531,12 @@ impl Editor {
         if !charts.is_empty() {
             let theme = self.chart_theme(i, &mut render::Fonts::default())?;
             for (id, xml, book) in charts.into_iter().take(MAX_CHARTS) {
-                let Some((xml, g, book)) = carry::received(&ooxml::chart::parts::arriving(&self.q, xml), book, &theme) else { continue };
-                let put = self.put_carried(xml, &g, book, &theme)?;
+                let received = match &linked {
+                    Some((target, xml)) => ooxml::chart::link::received(&parts::arriving(&self.q, xml), &theme).map(|(xml, g)| (xml, g, parts::Data::Link(target.clone()))),
+                    None => carry::received(&parts::arriving(&self.q, xml), book, &theme).map(|(xml, g, book)| (xml, g, parts::Data::Book(book))),
+                };
+                let Some((xml, g, data)) = received else { continue };
+                let put = self.put_carried(xml, &g, data, &theme)?;
                 let kind = if g.modern.is_some() { "chartEx" } else { "chart" };
                 relationships.insert(id.clone(), ooxml::Relationship { kind: kind.into(), target: put.part, external: false });
                 if let Some(target) = put.plain {
@@ -570,6 +598,36 @@ mod tests {
         e.delete_shapes(0, &[r]).unwrap();
         let id = e.paste(0, &clip).unwrap()[0];
         assert_eq!(place(&mut e, 0, id), [100., 100., 200., 100.]);
+    }
+    #[test]
+    fn a_chart_linked_to_its_workbook() {
+        use ooxml::chart::{carry, link, preset};
+        let mut g = preset::sample(0, &["A", "B", "C"], &["a", "b", "c", "d"], &Default::default());
+        let (xml, book) = carry::detached(None, &g, &Default::default()).unwrap();
+        let plain = ClippedChart { xml, book, size: (300., 200.), description: None }.bytes();
+        link::name_book(&mut g, "a.xlsx", "x");
+        let xml = link::part(None, &g, &Default::default());
+        let with = |target: &str, xml: &[u8]| {
+            let mut b = plain.clone();
+            ClippedChart::add_link(&mut b, target, xml);
+            b
+        };
+        assert!(ClippedChart::link(&plain).is_none() && !ClippedChart::lacks_file(&plain));
+        assert!(ClippedChart::lacks_file(&with("", &xml)));
+        let mut e = Editor::blank();
+        for bad in ["", "http://a/b.xlsx", "file://server/b.xlsx", "file:////server/b.xlsx", "b.xlsx"] {
+            assert!(e.paste_linked_chart(0, &with(bad, &xml)).is_err(), "{bad}");
+        }
+        assert!(e.paste_linked_chart(0, &with("file:///a.xlsx", b"<c:chartSpace")).is_err());
+        assert!(e.paste_linked_chart(0, &plain).is_err() && e.linked_charts().is_empty());
+        let id = e.paste_linked_chart(0, &with("file:///a.xlsx", &xml)).unwrap()[0];
+        assert_eq!(e.linked_charts().into_iter().map(|l| (l.0, l.1, l.2.target)).collect::<Vec<_>>(), [(0, id, "file:///a.xlsx".to_string())]);
+        let b = e.bytes().unwrap();
+        testdir::package::check("linked chart", &b);
+        assert!(!String::from_utf8_lossy(&b).contains("embeddings/"));
+        assert_eq!(Editor::new(b).unwrap().linked_charts().len(), 1);
+        // The usual paste keeps on bringing the data.
+        assert!(e.paste_bytes(0, &with("file:///a.xlsx", &xml)).is_ok() && e.linked_charts().len() == 1);
     }
     /// Pasted, it could not be saved any more: what was read again was not the same.
     #[test]

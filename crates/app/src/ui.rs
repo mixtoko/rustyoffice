@@ -38,6 +38,7 @@ mod poster;
 mod sheets;
 mod dialog;
 mod outline;
+mod notes_send;
 mod outline_send;
 pub(crate) mod printer;
 pub(crate) mod strips;
@@ -76,6 +77,7 @@ mod rich_text;
 mod csv_band;
 mod object_clip;
 mod writer_clip;
+mod writer_paste_special;
 mod wheel;
 mod shape_clip;
 mod shape_letters;
@@ -4071,6 +4073,8 @@ mod language_tests;
 mod regional_tests;
 #[cfg(test)]
 mod theme_colors_tests;
+#[cfg(test)]
+mod docs_tests;
 
 #[cfg(test)]
 mod tests {

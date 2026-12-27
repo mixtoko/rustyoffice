@@ -107,8 +107,8 @@ Tema claro	Tema clar
 Tema oscuro	Tema fosc
 Toda la hoja	Tot el full
 Todo	Tot
-Ver con LibreOffice	Obre amb LibreOffice
-Ver con LibreOffice: {}	Obre amb LibreOffice: {}
+Ver con LibreOffice	Mostra amb LibreOffice
+Ver con LibreOffice: {}	Mostra amb LibreOffice: {}
 la fuente {} no está instalada: se usa {}	la lletra tipogràfica {} no està instal·lada: s'utilitza {}
 y {} más	i {} més
 {} de {}	{} de {}
@@ -6427,3 +6427,48 @@ Motivo: {}	Motiu: {}
 Preparando la página…	S'està preparant la pàgina…
 Quitar la imagen	Treu la imatge
 RustyOffice no sabe leer esa imagen: usa una PNG o JPEG	RustyOffice no sap llegir aquesta imatge: fes servir una PNG o JPEG
+Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Canvia-les allà i actualitza l’enllaç. Per escriure-les aquí, trenca’l abans: botó dret al gràfic.
+Los datos están en otro libro: «{}»	Les dades són en un altre llibre: «{}»
+Gráfico con una copia de sus datos	Gràfic amb una còpia de les seves dades
+Gráfico vinculado a su libro	Gràfic enllaçat amb el seu llibre
+Guarda antes el libro del gráfico y vuelve a copiarlo: el vínculo lleva a su archivo	Desa abans el llibre del gràfic i torna’l a copiar: l’enllaç porta al seu fitxer
+Gráficos vinculados a otros libros…	Gràfics enllaçats amb altres llibres…
+Gráficos vinculados…	Gràfics enllaçats…
+1 gráfico	1 gràfic
+1 gráfico actualizado	1 gràfic actualitzat
+1 gráfico con sus datos dentro	1 gràfic amb les seves dades a dins
+Actualizar el vínculo…	Actualitza l’enllaç…
+El gráfico no dice de qué celdas son sus datos	El gràfic no diu de quines cel·les són les seves dades
+El gráfico pide demasiadas celdas	El gràfic demana massa cel·les
+El gráfico tiene ahora sus datos dentro	El gràfic té ara les seves dades a dins
+Elige antes un gráfico vinculado a otro libro	Tria abans un gràfic enllaçat amb un altre llibre
+Este documento no tiene gráficos vinculados.	Aquest document no té gràfics enllaçats.
+Gráficos vinculados a otros libros	Gràfics enllaçats amb altres llibres
+Ninguno de esos libros se puede leer: se queda lo que hay	Cap d’aquests llibres no es pot llegir: es queda el que hi ha
+No se puede vincular a ese archivo: tiene que estar en este equipo	No es pot enllaçar amb aquest fitxer: ha de ser en aquest ordinador
+Se queda lo que hay.	Es queda el que hi ha.
+Se van a leer estos archivos de tu equipo:	Es llegiran aquests fitxers del teu ordinador:
+{} gráficos	{} gràfics
+{} gráficos actualizados	{} gràfics actualitzats
+{} gráficos con sus datos dentro	{} gràfics amb les seves dades a dins
+Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Llibres que no caben a la llista: {}. Per veure’ls, trieu abans un dels seus gràfics.
+Siguen vinculados: {}. Sus datos no caben de una vez	Encara enllaçats: {}. Les seves dades no caben d’una vegada
+Son demasiados datos para actualizarlos de una vez	Són massa dades per actualitzar-les d’una vegada
+Quitar las filas vacías	Suprimeix les files buides
+Quitar los espacios sobrantes	Suprimeix els espais sobrants
+Celdas con espacios de más arregladas: {}	Cel·les amb espais sobrants arreglades: {}
+Filas vacías eliminadas: {}	Files buides suprimides: {}
+No hay espacios que quitar	No hi ha espais per suprimir
+No hay filas vacías que quitar	No hi ha files buides per suprimir
+Se quedan las que tienen encima una imagen, un comentario o celdas combinadas: {}	Es queden les que tenen a sobre una imatge, un comentari o cel·les combinades: {}
+Arreglar las líneas	Arregla les línies
+Unir las líneas cortadas	Uneix les línies tallades
+Unir en un solo párrafo	Uneix en un sol paràgraf
+Quitar las líneas en blanco	Suprimeix les línies en blanc
+Líneas unidas: {}	Línies unides: {}
+Líneas en blanco quitadas: {}	Línies en blanc suprimides: {}
+No hay líneas que unir	No hi ha línies per unir
+No hay líneas en blanco que quitar	No hi ha línies en blanc per suprimir
+Crear un documento con las diapositivas y sus notas	Crea un document amb les diapositives i les seves notes
+Crear un documento solo con las notas	Crea un document només amb les notes
+La presentación no tiene notas	La presentació no té notes

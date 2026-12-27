@@ -27,21 +27,13 @@ BIN=/target/release/rustyoffice; T=$(mktemp -d)
 . tools/packaging/tree.sh
 layout_tree "$T/tree" /usr /usr/bin/
 
-# apk versions: 0.2.0-alpha.1 is 0.2.0_alpha1, and a development build comes before all of them.
-N=${V%%-*}; S=; [ "$V" = "$N" ] || S=${V#*-}
-case $S in
-  '') PV=$N ;;
-  alpha*|beta*|rc*) PV=${N}_$(echo "$S" | cut -d- -f1 | tr -d .) ;;
-  *) PV=${N}_alpha0 ;;
-esac
-case $PV in *_*dev*) PV=${N}_alpha0 ;; esac
 mkdir -p "$T/build" "$T/packages"
 cat > "$T/build/APKBUILD" <<APK
 # Maintainer: RustyOffice contributors <mixtoko@users.noreply.github.com>
 pkgname=$NAME
-pkgver=$PV
+pkgver=$(version_apk "$V")
 pkgrel=0
-pkgdesc="Fast, lightweight office suite (alpha)"
+pkgdesc="Fast, lightweight office suite$(version_mark "$V")"
 url="https://github.com/mixtoko/rustyoffice"
 arch="x86_64 aarch64"
 license="MPL-2.0 AND OFL-1.1"

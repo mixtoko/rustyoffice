@@ -107,8 +107,8 @@ Tema claro	Thème clair
 Tema oscuro	Thème sombre
 Toda la hoja	Toute la feuille
 Todo	Tout
-Ver con LibreOffice	Ouvrir dans LibreOffice
-Ver con LibreOffice: {}	Ouvrir dans LibreOffice : {}
+Ver con LibreOffice	Voir avec LibreOffice
+Ver con LibreOffice: {}	Voir avec LibreOffice : {}
 la fuente {} no está instalada: se usa {}	la police {} n'est pas installée : {} est utilisée
 y {} más	et {} de plus
 {} de {}	{} sur {}
@@ -6427,3 +6427,48 @@ Motivo: {}	Motif : {}
 Preparando la página…	Préparation de la page…
 Quitar la imagen	Retirer l'image
 RustyOffice no sabe leer esa imagen: usa una PNG o JPEG	RustyOffice ne sait pas lire cette image : utilisez un PNG ou un JPEG
+Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Modifiez-les là-bas et mettez à jour le lien. Pour les saisir ici, rompez-le d’abord : clic droit sur le graphique.
+Los datos están en otro libro: «{}»	Les données sont dans un autre classeur : « {} »
+Gráfico con una copia de sus datos	Graphique avec une copie de ses données
+Gráfico vinculado a su libro	Graphique lié à son classeur
+Guarda antes el libro del gráfico y vuelve a copiarlo: el vínculo lleva a su archivo	Enregistrez d’abord le classeur du graphique et copiez-le à nouveau : le lien mène à son fichier
+Gráficos vinculados a otros libros…	Graphiques liés à d’autres classeurs…
+Gráficos vinculados…	Graphiques liés…
+1 gráfico	1 graphique
+1 gráfico actualizado	1 graphique mis à jour
+1 gráfico con sus datos dentro	1 graphique avec ses données à l’intérieur
+Actualizar el vínculo…	Mettre à jour le lien…
+El gráfico no dice de qué celdas son sus datos	Le graphique n’indique pas de quelles cellules viennent ses données
+El gráfico pide demasiadas celdas	Le graphique demande trop de cellules
+El gráfico tiene ahora sus datos dentro	Le graphique contient maintenant ses données
+Elige antes un gráfico vinculado a otro libro	Choisissez d’abord un graphique lié à un autre classeur
+Este documento no tiene gráficos vinculados.	Ce document n’a pas de graphiques liés.
+Gráficos vinculados a otros libros	Graphiques liés à d’autres classeurs
+Ninguno de esos libros se puede leer: se queda lo que hay	Aucun de ces classeurs ne peut être lu : tout reste tel quel
+No se puede vincular a ese archivo: tiene que estar en este equipo	Impossible de créer un lien vers ce fichier : il doit être sur cet ordinateur
+Se queda lo que hay.	Tout reste tel quel.
+Se van a leer estos archivos de tu equipo:	Ces fichiers de votre ordinateur vont être lus :
+{} gráficos	{} graphiques
+{} gráficos actualizados	{} graphiques mis à jour
+{} gráficos con sus datos dentro	{} graphiques avec leurs données à l’intérieur
+Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Classeurs qui ne tiennent pas dans la liste : {}. Pour les voir, choisissez d’abord un de leurs graphiques.
+Siguen vinculados: {}. Sus datos no caben de una vez	Encore liés : {}. Leurs données ne tiennent pas en une fois
+Son demasiados datos para actualizarlos de una vez	Il y a trop de données pour les mettre à jour en une fois
+Quitar las filas vacías	Supprimer les lignes vides
+Quitar los espacios sobrantes	Supprimer les espaces superflus
+Celdas con espacios de más arregladas: {}	Cellules avec des espaces superflus corrigées : {}
+Filas vacías eliminadas: {}	Lignes vides supprimées : {}
+No hay espacios que quitar	Il n’y a pas d’espaces à supprimer
+No hay filas vacías que quitar	Il n’y a pas de lignes vides à supprimer
+Se quedan las que tienen encima una imagen, un comentario o celdas combinadas: {}	Celles qui portent une image, un commentaire ou des cellules fusionnées restent : {}
+Arreglar las líneas	Arranger les lignes
+Unir las líneas cortadas	Réunir les lignes coupées
+Unir en un solo párrafo	Réunir en un seul paragraphe
+Quitar las líneas en blanco	Supprimer les lignes vides
+Líneas unidas: {}	Lignes réunies : {}
+Líneas en blanco quitadas: {}	Lignes vides supprimées : {}
+No hay líneas que unir	Il n’y a pas de lignes à réunir
+No hay líneas en blanco que quitar	Il n’y a pas de lignes vides à supprimer
+Crear un documento con las diapositivas y sus notas	Créer un document avec les diapos et leurs notes
+Crear un documento solo con las notas	Créer un document avec les notes seules
+La presentación no tiene notas	La présentation n’a pas de notes

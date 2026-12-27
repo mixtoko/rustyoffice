@@ -40,6 +40,7 @@ pub(in crate::ui) const LESS: Icon = "m 1 2 15 2 m 8 6 15 6 m 8 10 15 10 m 1 14 
 pub(in crate::ui) const MORE: Icon = "m 1 2 15 2 m 8 6 15 6 m 8 10 15 10 m 1 14 15 14 q 1 5 5 8 1 11";
 pub(in crate::ui) const SORT: Icon = "t 4 3.8 8.5 A t 4 12 8.5 Z a 11.7 2 11.7 14 a 9.2 11.3 11.7 14 14.2 11.3";
 pub(in crate::ui) const MARKS: Icon = "m 8 14.5 8 2 m 11 14.5 11 2 m 13 2 7 2 p 8 2 5.5 2 3.5 3.5 3 5.3 3.5 7 5.5 8.5 8 8.5";
+pub(in crate::ui) const JOIN_LINES: Icon = "m 1 2 9 2 m 1 7 6 7 m 1 13.5 15 13.5 a 12 2 14 2 14 7 9 7 q 10.8 4.6 8 7 10.8 9.4";
 pub(in crate::ui) const LEFT: Icon = "m 1 2 15 2 m 1 6 10 6 m 1 10 15 10 m 1 14 8 14";
 pub(in crate::ui) const CENTER: Icon = "m 1 2 15 2 m 4 6 12 6 m 1 10 15 10 m 5 14 11 14";
 pub(in crate::ui) const RIGHT: Icon = "m 1 2 15 2 m 6 6 15 6 m 1 10 15 10 m 8 14 15 14";

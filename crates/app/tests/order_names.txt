@@ -139,11 +139,13 @@ Calc Dialog(Calc(More(Colors)))
 Calc Dialog(Calc(More(FlashFill)))
 Calc Dialog(Calc(More(FromFile)))
 Calc Dialog(Calc(More(Handy(Cross))))
+Calc Dialog(Calc(More(Handy(EmptyRows))))
 Calc Dialog(Calc(More(Handy(Filter(Background)))))
 Calc Dialog(Calc(More(Handy(Filter(Letters)))))
 Calc Dialog(Calc(More(Handy(Filter(Value)))))
 Calc Dialog(Calc(More(Handy(PastePicture))))
 Calc Dialog(Calc(More(Handy(SheetsMenu))))
+Calc Dialog(Calc(More(Handy(Trim))))
 Calc Dialog(Calc(More(Invalid)))
 Calc Dialog(Calc(More(Names)))
 Calc Dialog(Calc(More(Notes(None))))
@@ -600,6 +602,7 @@ Draw Ribbon(Use(true))
 Draw Save
 Draw SaveAs
 Draw Shared(Buttons)
+Draw Shared(ChartLinks(List))
 Draw Shared(Diagram)
 Draw Shared(File(CloseAll))
 Draw Shared(File(Lighter))
@@ -941,9 +944,12 @@ Impress Ribbon(Use(true))
 Impress Save
 Impress SaveAs
 Impress Shared(Buttons)
+Impress Shared(ChartLinks(List))
 Impress Shared(Diagram)
 Impress Shared(File(CloseAll))
 Impress Shared(File(Lighter))
+Impress Shared(File(NotesToText(false)))
+Impress Shared(File(NotesToText(true)))
 Impress Shared(File(OutlineToText))
 Impress Shared(File(Reload))
 Impress Shared(File(SaveAll))
@@ -999,6 +1005,7 @@ Writer >Editar/Control de cambios
 Writer >Formato/Alinear
 Writer >Formato/Listas
 Writer >Formato/Texto
+Writer >Herramientas/Arreglar las líneas
 Writer >Herramientas/Idioma
 Writer >Insertar/Objeto
 Writer >Insertar/Salto de sección
@@ -1123,6 +1130,7 @@ Writer Save
 Writer SaveAs
 Writer Shared(Aloud(Read))
 Writer Shared(Buttons)
+Writer Shared(ChartLinks(List))
 Writer Shared(Diagram)
 Writer Shared(File(CloseAll))
 Writer Shared(File(ExportEpub))
@@ -1149,6 +1157,7 @@ Writer Shared(Object(New(Slides)))
 Writer Shared(Object(New(Text)))
 Writer Shared(Object(Paste))
 Writer Shared(Palette)
+Writer Shared(PasteSpecial(Ask))
 Writer Shared(Qr)
 Writer Shared(Reading(Toggle))
 Writer Shared(Recolor)
@@ -1259,6 +1268,9 @@ Writer WriterLayout(More(Alike))
 Writer WriterLayout(More(AllNotes(false)))
 Writer WriterLayout(More(AllNotes(true)))
 Writer WriterLayout(More(FitWindow))
+Writer WriterLayout(More(Lines(Blank)))
+Writer WriterLayout(More(Lines(Cut)))
+Writer WriterLayout(More(Lines(One)))
 Writer WriterLayout(More(ShadeMenu))
 Writer WriterLayout(NamedSections)
 Writer WriterLayout(Navigator)

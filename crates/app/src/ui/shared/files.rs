@@ -38,6 +38,8 @@ pub(in crate::ui) enum Op {
     /// The outline of a text document as a new presentation, and the other way round.
     OutlineToSlides,
     OutlineToText,
+    /// The notes of a presentation as a new document, with a picture of each slide or without it.
+    NotesToText(bool),
 }
 #[derive(Default)]
 pub(in crate::ui) struct State {
@@ -102,6 +104,8 @@ impl App {
         }
         if matches!(&p.view, View::Slides(v) if !v.is_drawing()) {
             more.push(op("Enviar el esquema a RustyWriter", "", own(Op::OutlineToText)));
+            more.push(op("Crear un documento con las diapositivas y sus notas", "", own(Op::NotesToText(true))));
+            more.push(op("Crear un documento solo con las notas", "", own(Op::NotesToText(false))));
         }
         more.push(op("Enviar por correo…", "", Action::Shared(Cmd::Mail)));
         v.splice(at..at, more);
@@ -144,6 +148,7 @@ impl App {
             Op::PageImage => return self.request_page_image(),
             Op::OutlineToSlides => self.outline_to_slides(),
             Op::OutlineToText => self.outline_to_text(),
+            Op::NotesToText(pictures) => self.notes_to_text(pictures),
         }
         None
     }

@@ -2472,3 +2472,31 @@ Motivo: {}	Motivo: {}
 Preparando la página…	Preparando a página…
 Quitar la imagen	Remover a imagem
 RustyOffice no sabe leer esa imagen: usa una PNG o JPEG	O RustyOffice não consegue ler essa imagem: use uma PNG ou JPEG
+Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Altere-os lá e atualize o vínculo. Para digitá-los aqui, quebre-o antes: botão direito no gráfico.
+Los datos están en otro libro: «{}»	Os dados estão em outra pasta de trabalho: “{}”
+Gráfico con una copia de sus datos	Gráfico com uma cópia dos dados
+Gráfico vinculado a su libro	Gráfico vinculado à sua pasta de trabalho
+Guarda antes el libro del gráfico y vuelve a copiarlo: el vínculo lleva a su archivo	Salve antes a pasta do gráfico e copie-o de novo: o vínculo leva ao arquivo dela
+Gráficos vinculados a otros libros…	Gráficos vinculados a outras pastas…
+Gráficos vinculados…	Gráficos vinculados…
+1 gráfico con sus datos dentro	1 gráfico com os dados dentro
+Actualizar el vínculo…	Atualizar o vínculo…
+El gráfico no dice de qué celdas son sus datos	O gráfico não diz de quais células são os dados
+El gráfico pide demasiadas celdas	O gráfico pede células demais
+El gráfico tiene ahora sus datos dentro	O gráfico agora tem os dados dentro
+Elige antes un gráfico vinculado a otro libro	Escolha antes um gráfico vinculado a outra pasta
+Este documento no tiene gráficos vinculados.	Este documento não tem gráficos vinculados.
+Gráficos vinculados a otros libros	Gráficos vinculados a outras pastas
+Ninguno de esos libros se puede leer: se queda lo que hay	Nenhuma dessas pastas pode ser lida: fica o que há
+No se puede vincular a ese archivo: tiene que estar en este equipo	Não é possível vincular a esse arquivo: ele precisa estar neste computador
+Se van a leer estos archivos de tu equipo:	Estes arquivos do seu computador serão lidos:
+{} gráficos con sus datos dentro	{} gráficos com os dados dentro
+Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Pastas de trabalho que não cabem na lista: {}. Para vê-las, escolha primeiro um de seus gráficos.
+Siguen vinculados: {}. Sus datos no caben de una vez	Continuam vinculados: {}. Os dados não cabem de uma só vez
+Son demasiados datos para actualizarlos de una vez	São dados demais para atualizar de uma só vez
+Crear un documento con las diapositivas y sus notas	Criar um documento com os slides e suas anotações
+Crear un documento solo con las notas	Criar um documento só com as anotações
+La presentación no tiene notas	A apresentação não tem anotações
+Unir en un solo párrafo	Unir em um só parágrafo
+Arreglar las líneas	Arrumar as linhas
+Se quedan las que tienen encima una imagen, un comentario o celdas combinadas: {}	Ficam as que têm por cima uma imagem, um comentário ou células mescladas: {}

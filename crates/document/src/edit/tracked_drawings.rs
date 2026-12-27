@@ -32,6 +32,10 @@ impl Editor {
     pub fn drawing_is_struck(&self, p: u32, id: u32) -> bool {
         runs(&self.fonts(p)).any(|(_, y)| y.id == id && y.deleted)
     }
+    /// All those of a paragraph.
+    pub(super) fn struck_drawings(&self, p: u32) -> std::collections::HashSet<u32> {
+        runs(&self.fonts(p)).filter(|x| x.1.deleted).map(|x| x.1.id).collect()
+    }
     /// Out of its paragraph, to be in a group or out of it: struck out if the changes are tracked.
     pub(super) fn out_of_its_place(&mut self, p: u32, x: &mut Elem, id: u32) -> R<()> {
         if !self.doc.track_changes {

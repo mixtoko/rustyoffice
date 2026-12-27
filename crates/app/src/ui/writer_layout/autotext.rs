@@ -57,8 +57,7 @@ impl App {
     /// They are read the first time they are needed.
     fn autotexts(&mut self) -> &mut Entries {
         self.writer_layout.autotext.get_or_insert_with(|| {
-            let read = path().filter(|p| std::fs::metadata(p).is_ok_and(|m| m.len() <= MAX_FILE)).and_then(|p| std::fs::read_to_string(p).ok());
-            read.map(|s| from_text(&s)).unwrap_or_default()
+            path().and_then(|p| crate::settings::kept_text(&p, MAX_FILE).ok()).map(|s| from_text(&s)).unwrap_or_default()
         })
     }
     fn keep_autotexts(&mut self, v: Entries) -> Result<(), String> {
@@ -67,7 +66,8 @@ impl App {
             return Err(crate::lang::tr("No caben más textos automáticos").into());
         }
         if let Some(p) = path() {
-            crate::settings::write_atomic(&p, text.as_bytes()).map_err(|e| trf!("No se han podido guardar los textos automáticos: {}", e))?;
+            let now = crate::settings::kept_text(&p, MAX_FILE);
+            now.and_then(|_| crate::settings::write_atomic(&p, text.as_bytes())).map_err(|e| trf!("No se han podido guardar los textos automáticos: {}", e))?;
         }
         self.writer_layout.autotext = Some(v);
         Ok(())

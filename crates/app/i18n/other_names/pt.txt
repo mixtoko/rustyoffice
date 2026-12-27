@@ -2,6 +2,7 @@
 # crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
 # nor accents matter. What is under =all is for the four programs.
 =all
+Shared(ChartLinks(List))	atualizar ligações;editar ligações para ficheiros
 Letters(Brush)	pincel de formatação; clonar formatação
 PasteValues	colar valores; transpor; opções de colagem
 Print	pré-visualizar impressão; pré-visualização; impressora; imprimir seleção; imprimir frente e verso
@@ -44,6 +45,8 @@ Signing(ExportSigned)	assinatura digital; assinar documento; certificado
 Size(-1)	reduzir letra
 Size(1)	aumentar letra
 =calc
+Dialog(Calc(More(Handy(EmptyRows))))	eliminar linhas vazias; excluir linhas em branco
+Dialog(Calc(More(Handy(Trim))))	eliminar espaços
 Dialog(Calc(More(Quick(Merge { rows: true }))))	unir horizontalmente; unir por linhas
 Habit(PasteOnly(0))	colar valores; colar sem fórmulas
 Indent(1)	aumentar avanço; avanço
@@ -130,6 +133,9 @@ Dialog(Calc(More(Theme)))	temas
 Dialog(Open(Books))	editar ligações
 Data(Behind)	alterar origem de dados
 =writer
+WriterLayout(More(Lines(Cut)))	unir parágrafos; remover quebras de linha
+WriterLayout(More(Lines(One)))	juntar linhas
+WriterLayout(More(Lines(Blank)))	eliminar parágrafos vazios
 WriterLayout(Blank)	ocultar espaço em branco; mostrar espaço em branco
 MenuColor(true)	realçar; marcador fluorescente; cor de realce
 Writer(Paragraph)	avanço; avanço pendente; avanço da primeira linha; espaçamento; manter com o seguinte
@@ -168,7 +174,6 @@ WriterLayout(TextToTable)	converter texto em tabela
 WriterLayout(WrapMenu)	moldar texto; à frente do texto; atrás do texto; em linha com o texto
 StylesMenu	galeria de estilos; título 1; cabeçalho 1
 Letters(Caps)	maiúsculas e minúsculas; tudo em maiúsculas
-PasteValues	colar especial
 Dialog(Open(Envelope))	envelopes
 WriterLayout(UpdateAll)	atualizar campo; atualizar campos; atualizar índice
 Ribbon(Part(Paper))	tamanho da página; tamanho do papel
@@ -192,6 +197,8 @@ WriterLayout(More(ShadeMenu))	sombreado
 WriterLayout(Styles)	gerir estilos
 Lists(Chapters)	numeração de capítulos
 =impress
+Shared(File(NotesToText(true)))	criar folhetos
+Shared(File(NotesToText(false)))	exportar notas
 Ribbon(Part(Slides(Show(0))))	vista do apresentador; dois ecrãs; modo apresentador; vista de apresentador
 Print	folhetos; imprimir notas; diapositivos por página; imprimir folhetos; vários diapositivos por página
 Shared(ToDiagram)	converter em smartart

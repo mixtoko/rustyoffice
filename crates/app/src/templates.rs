@@ -393,6 +393,17 @@ pub fn outline_document(v: &[(String, Vec<(u8, String)>)], a: &Settings) -> Pack
     let body: String = v.iter().flat_map(|(t, l)| std::iter::once(para("Heading1", "", "", t)).chain(l.iter().map(|(n, s)| bullet_at(*n, s)))).collect();
     docx(&body, &a.font(), a.size(), &ooxml::text_language())
 }
+/// A document with the styles of the others and only that body.
+pub fn headed_document(a: &Settings, body: &str) -> Package {
+    docx(body, &a.font(), a.size(), &ooxml::text_language())
+}
+pub fn heading(t: &str) -> String {
+    para("Heading1", "", "", t)
+}
+/// The width of the text of these documents, in twentieths of a point.
+pub fn text_width() -> f32 {
+    page().0.saturating_sub(2 * 1417).max(1000) as f32
+}
 /// Table with thin borders; the first row bold and shaded if `with_header`.
 fn table(widths: &[u32], rows: &[Vec<String>], with_header: bool) -> String {
     let b = |n: &str| format!("<w:{n} w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"A6A6A6\"/>");
