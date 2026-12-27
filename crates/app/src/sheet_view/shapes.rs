@@ -81,7 +81,8 @@ pub fn draw(s: &Shape, whole: Rect, z: f32, letters: &mut Letters, spell: Checke
         (x + cx + dx * cos - dy * sin, y + cy + dx * sin + dy * cos)
     };
     let thickness = (s.width * z).max(0.5);
-    for p in outline(s, w, h) {
+    let dressed = letters.dressed(s, whole, z, theme, o);
+    for p in if dressed { vec![] } else { outline(s, w, h) } {
         let shade = GeomPath { contours: vec![], curves: vec![], ..p };
         let contours: Vec<(Vec<(f32, f32)>, bool)> = p.contours.into_iter().map(|(v, closed)| (v.into_iter().map(place).collect(), closed)).collect();
         if let Some(c) = s.border.filter(|_| s.line) {
@@ -121,7 +122,7 @@ pub(super) fn loose<'a>(s: &Shape, written: &'a Written, outline: Option<&'a oox
         major: written.major,
         size: 11.,
         theme,
-        background: s.fill.unwrap_or(0xFFFFFF),
+        background: s.background().unwrap_or(0xFFFFFF),
         rotation: s.rotation,
         upright: s.upright,
         over: s.flip.1,
@@ -158,10 +159,18 @@ struct Kept {
     /// With the version of the checker that said so; nothing if it has not been checked.
     wrong: Option<(u64, Vec<Wrong>)>,
 }
+struct Dressed {
+    /// So that nothing else takes its place in memory.
+    _look: Arc<ooxml::xml::Node>,
+    key: ((f32, f32), f32, (bool, bool)),
+    drawn: Vec<Command>,
+}
 /// The texts of the shapes already laid out, in points from the corner of their shape.
 #[derive(Default)]
 pub struct Letters {
     kept: HashMap<usize, Kept>,
+    /// The shapes with more than a colour and a line, drawn in the same way.
+    dressed: HashMap<usize, Dressed>,
     /// The links in view.
     pub links: Vec<SeenLink>,
 }
@@ -199,6 +208,37 @@ pub fn in_corners(c: &[(f32, f32); 4], (x, y): (f32, f32)) -> bool {
 impl Letters {
     pub fn clear(&mut self) {
         self.kept.clear();
+        self.dressed.clear();
+    }
+    /// Draws a shape that has a gradient, dashes, a shadow or something seen through it. Whether it was one.
+    fn dressed(&mut self, s: &Shape, [x, y, w, h]: Rect, z: f32, theme: &OfficeTheme, o: &mut Vec<Command>) -> bool {
+        let Some(sp) = &s.look else { return false };
+        let k = z * PT;
+        let round = |v: f32| (v / k * 64.).round() / 64.;
+        let key = ((round(w), round(h)), s.rotation, s.flip);
+        let at = Arc::as_ptr(sp) as usize;
+        if self.dressed.get(&at).is_none_or(|d| d.key != key) {
+            let mut a = document::art::alone(sp, theme, (s.fill, s.border), s.width / PT, s.join != ooxml::shapes::LineJoin::SHARP);
+            a.flip = s.flip;
+            if s.line {
+                a.fill = None;
+            }
+            if let Some(l) = &mut a.line {
+                l.join = s.join;
+            }
+            let drawn = layout::alone(&a, s.rotation, key.0.0, key.0.1);
+            if self.dressed.len() >= MAX_KEPT {
+                self.dressed.clear();
+            }
+            self.dressed.insert(at, Dressed { _look: sp.clone(), key, drawn });
+        }
+        o.extend(self.dressed.get(&at).into_iter().flat_map(|d| &d.drawn).map(|c| {
+            let mut c = c.clone();
+            grow(&mut c, k);
+            render::translate(&mut c, x, y);
+            c
+        }));
+        true
     }
     #[allow(clippy::too_many_arguments)]
     fn draw(&mut self, s: &Shape, [x, y, w, h]: Rect, z: f32, spell: Checked, theme: &OfficeTheme, f: &mut Fonts, o: &mut Vec<Command>) {
@@ -206,7 +246,7 @@ impl Letters {
         let k = z * PT;
         // The same at any zoom, and wherever it is scrolled to.
         let round = |v: f32| (v / k * 64.).round() / 64.;
-        let key = Key { size: (round(w), round(h)), rotation: s.rotation, over: s.flip.1, across: s.flip.0, fill: s.fill };
+        let key = Key { size: (round(w), round(h)), rotation: s.rotation, over: s.flip.1, across: s.flip.0, fill: s.background() };
         let at = Arc::as_ptr(&written) as usize;
         if self.kept.get(&at).is_none_or(|x| x.key != key) {
             let (v, links) = loose(s, &written, s.outline_node().as_deref(), theme).draw(key.size, f);
@@ -299,6 +339,32 @@ mod tests {
         let (level, up) = (b(0.), b(90.));
         assert!(near(level, [100, 100, 300, 140]), "{level:?}");
         assert!(near(up, [180, 20, 220, 220]), "{up:?}");
+    }
+    /// What is seen through a shape, its gradient and its dashes are drawn, at any zoom and turned.
+    #[test]
+    fn dressed_shapes() {
+        let xml = "<xdr:sp xmlns:xdr=\"x\" xmlns:a=\"a\"><xdr:spPr><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>FILL<a:ln w=\"25400\"><a:solidFill><a:srgbClr val=\"00FF00\"/></a:solidFill><a:prstDash val=\"dash\"/></a:ln></xdr:spPr></xdr:sp>";
+        let read = |fill: &str| Shape::read(&ooxml::xml::Node::read(xml.replace("FILL", fill).as_bytes()).unwrap(), &OfficeTheme::default());
+        let mut f = Fonts::default();
+        let mut letters = Letters::default();
+        let mut figures = |s: &Shape, z: f32| {
+            let mut o = vec![];
+            draw(s, [100., 100., 200., 40.], z, &mut letters, None, &OfficeTheme::default(), &mut f, &mut o);
+            o.into_iter().filter_map(|c| if let Command::Figure(g) = c { Some(*g) } else { None }).collect::<Vec<_>>()
+        };
+        let clear = read("<a:solidFill><a:srgbClr val=\"0000FF\"><a:alpha val=\"30000\"/></a:srgbClr></a:solidFill>");
+        for z in [1., 2.] {
+            let v = figures(&clear, z);
+            assert!(matches!(v[0].fill, Some(Paint::Solid(0xFF, a)) if (a - 0.3).abs() < 0.01), "{:?}", v[0]);
+            let p = v[0].contours[0].0.iter().fold((f32::MIN, f32::MIN), |m, p| (m.0.max(p.0), m.1.max(p.1)));
+            assert!((p.0 - 300.).abs() < 0.1 && (p.1 - 140.).abs() < 0.1, "{p:?}");
+            let line = v[1].stroke.unwrap();
+            assert!(line.dash != Dash::Solid && (line.thickness - 2. * PT * z).abs() < 0.01, "{line:?}");
+        }
+        let two = "<a:gradFill><a:gsLst><a:gs pos=\"0\"><a:srgbClr val=\"FF0000\"/></a:gs><a:gs pos=\"100000\"><a:srgbClr val=\"0000FF\"/></a:gs></a:gsLst><a:lin ang=\"0\"/></a:gradFill>";
+        assert!(matches!(&figures(&read(two), 1.)[0].fill, Some(Paint::Linear { a, b, .. }) if (a.0 - 100.).abs() < 0.1 && (b.0 - 300.).abs() < 0.1));
+        // A plain one is as it was.
+        assert!(matches!(figures(&Shape::new("rect"), 1.)[0].fill, Some(Paint::Solid(_, a)) if a == 1.));
     }
     #[test]
     fn letters_turn_with_their_shape() {

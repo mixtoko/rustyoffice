@@ -344,6 +344,30 @@ fn the_address_of_a_link_is_copied() {
 fn width(b: &mut Bench, c: u32) -> f64 {
     view(b).sheet().unwrap().width.size(c)
 }
+/// An account that is kept as a text is not cut by what the next column has; other texts are, as always.
+#[test]
+fn an_account_grows_its_column() {
+    let mut b = book(&[("B1", "x"), ("B2", "x"), ("D1", "x")]);
+    let usual = width(&mut b, 0);
+    let write = |b: &mut Bench, a: &str, t: &str| {
+        select(b, a);
+        t.chars().for_each(|c| _ = b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string())));
+        b.key(Key::Enter, false);
+    };
+    write(&mut b, "A2", "'Un texto largo de verdad 123456");
+    assert_eq!(width(&mut b, 0), usual);
+    write(&mut b, "A1", "'21000418401234567891");
+    assert!(width(&mut b, 0) > usual * 1.5, "{}", width(&mut b, 0));
+    write(&mut b, "C1", "'ES91 2100 0418 4502 0005 1332");
+    assert!(width(&mut b, 2) > usual * 1.5);
+    undo(&mut b);
+    assert_eq!(width(&mut b, 2), usual);
+    // With nothing next to it, it is seen whole over the next cells.
+    write(&mut b, "E1", "'21000418401234567891");
+    assert_eq!(width(&mut b, 4), usual);
+    write(&mut b, "F1", "x");
+    assert!(width(&mut b, 4) > usual * 1.5);
+}
 /// What the program writes is seen: the column grows, unless somebody chose its width.
 #[test]
 fn a_column_grows_for_what_is_written() {
