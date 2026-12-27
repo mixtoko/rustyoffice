@@ -238,11 +238,15 @@ impl App {
     pub(super) fn save_spell_settings(&self) {
         self.program.ask(windows::Ask::Settings(self.window));
         if let Some(p) = settings() {
-            let _ = p.parent().map(std::fs::create_dir_all);
             let on = |b: bool| if b { "si" } else { "no" };
             let (active, extra) = { let r = self.rev(); (r.active, r.extra) };
-            let t = format!("revisar={}\nmayusculas={}\ncon_numeros={}\nautocorreccion={}\n{}", on(active), on(extra.capitals), on(extra.numbers), on(self.spell.autocorrect), self.spell.auto.rules.write());
-            let _ = std::fs::write(p, t);
+            let mut t = format!("revisar={}\nmayusculas={}\ncon_numeros={}\nautocorreccion={}\n{}", on(active), on(extra.capitals), on(extra.numbers), on(self.spell.autocorrect), self.spell.auto.rules.write());
+            // The lines that this version does not know are of a later one, and stay for it.
+            let Ok(old) = crate::settings::kept_text(&p, 64 << 10) else { return };
+            let key = |l: &str| l.split('=').next().unwrap_or("").trim().to_string();
+            let own: Vec<String> = t.lines().map(key).collect();
+            old.lines().filter(|l| !l.trim().is_empty() && !own.contains(&key(l))).for_each(|l| t.extend([l, "\n"]));
+            let _ = crate::settings::write_atomic(&p, t.as_bytes());
         }
     }
     fn word_view(&mut self) -> Option<&mut WordView> {
@@ -1205,6 +1209,24 @@ mod tests {
         b.key(Key::F7, false);
         assert_eq!(b.app.spell.word.as_ref().map(|p| p.word.as_str()), Some("Das"));
         assert_eq!((lang_name("sv-SE"), lang_name("ar_EG")), ("Sueco".into(), "Árabe".into()));
+    }
+
+    /// What is only written to another file, without a window, is not looked at for its spelling, nor for the
+    /// gallery of styles.
+    #[test]
+    fn a_conversion_makes_nothing_for_the_window() {
+        let dir = testdir::TempDir::new("spelling-unseen");
+        let p = dir.path().join("a.txt");
+        let t = "The committee met on Tuesday to discuss the plans for the new school, and the members agreed that it would be better to wait.";
+        std::fs::write(&p, t).unwrap();
+        for unseen in [false, true] {
+            let mut b = bench();
+            b.app.unseen = unseen;
+            b.app.open(p.clone());
+            b.wait();
+            let Some(View::Word(v)) = b.app.view() else { panic!() };
+            assert_eq!((b.app.tabs[b.app.current].guess.is_none(), v.first_looks.is_empty()), (unseen, unseen));
+        }
     }
 
     /// A text file says no language: it is checked in the one it is in, and it is not changed for that.

@@ -73,7 +73,6 @@ Cerrar	Close
 Convirtiendo con LibreOffice…	Converting with LibreOffice…
 Datos ▾	Data ▾
 El archivo ha cambiado y no se puede leer: ves la versión anterior	The file has changed and cannot be read: showing the previous version
-El archivo no existe.	The file does not exist.
 El archivo tiene algo que RustyOffice no sabe leer.	The file contains something RustyOffice cannot read.
 Eliminar hoja	Delete Sheet
 Este enlace no se abre por seguridad	This link is not opened for security reasons
@@ -90,7 +89,6 @@ No hay memoria para abrir el archivo.	Not enough memory to open the file.
 No se ha podido abrir	Could not open
 No se puede leer el archivo: {}	Cannot read the file: {}
 No se puede mostrar este archivo.	This file cannot be displayed.
-No tienes permiso para leer este archivo.	You do not have permission to read this file.
 Notas	Notes
 Otro programa ha cambiado el archivo: aquí siguen tus cambios	Another program has changed the file: your changes are still here
 Preparando el PDF…	Preparing the PDF…
@@ -98,19 +96,17 @@ Preparando páginas…	Preparing pages…
 Presentar	Start Slide Show
 Reemplazar	Replace
 Reemplazar por	Replace with
-RustyOffice todavía no tiene vista propia para este formato.	RustyOffice cannot display this format by itself yet.
 Se ha cancelado la conversión	The conversion was cancelled
 Se ha cancelado la conversión para volver a leer el archivo	The conversion was cancelled to reload the file
 Sin resultados	No results
-Sin vista propia	No built-in viewer
 Suelta para abrir	Drop to open
 Suelta para abrir, o una imagen para insertarla aquí	Drop to open, or a picture to insert it here
 Tema claro	Light Theme
 Tema oscuro	Dark Theme
 Toda la hoja	Entire sheet
 Todo	All
-Ver con LibreOffice	Open in LibreOffice
-Ver con LibreOffice: {}	Open in LibreOffice: {}
+Ver con LibreOffice	View with LibreOffice
+Ver con LibreOffice: {}	View with LibreOffice: {}
 la fuente {} no está instalada: se usa {}	the font {} is not installed: using {}
 y {} más	and {} more
 {} de {}	{} of {}
@@ -3427,7 +3423,6 @@ Para firmarlo: Archivo > Firmar digitalmente…	To sign it: File > Sign Digitall
 RustyOffice no sabe leer ese certificado	RustyOffice cannot read that certificate
 RustyOffice no sabe firmar este documento	RustyOffice cannot sign this document
 Sin firmar: {}	Not signed: {}
-Un documento con contraseña no se puede firmar todavía	A password-protected document cannot be signed yet
 Y {} firmas más	And {} more signatures
 Ya se está firmando un documento	A document is already being signed
 alguien sin nombre	someone without a name
@@ -3448,7 +3443,6 @@ Firmar PDF existente…	Sign Existing PDF…
 La contraseña no se guarda. El PDF se firma al exportarlo.	The password is not saved. The PDF is signed when it is exported.
 Para firmarlo tal como está: Firmar PDF existente…	To sign it as it is: Sign Existing PDF…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	These are the signatures of the original PDF file: whatever is changed here is saved as a drawing, without them.
-Un PDF con contraseña no se puede firmar todavía	A password-protected PDF cannot be signed yet
 Acciones o JavaScript que se ejecutan al abrirlo	Actions or JavaScript run when it opens
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Hidden objects, which other programs would show if the index of the file were damaged
 Anotaciones que otros programas dibujan sobre las páginas	Annotations other programs draw over the pages
@@ -3659,8 +3653,9 @@ Has dibujado en una diapositiva durante la presentación.	You drew on one slide 
 Has dibujado en {} diapositivas durante la presentación.	You drew on {} slides during the show.
 Los trazos se quedan como líneas que se pueden cambiar.	The strokes stay as lines that can be changed.
 Marcador (Ctrl+I)	Highlighter (Ctrl+I)
+Goma de borrar (Ctrl+E)	Eraser (Ctrl+E)
 Pluma (Ctrl+P)	Pen (Ctrl+P)
-Quitar el último trazo (Ctrl+Z)	Remove the Last Stroke (Ctrl+Z)
+Deshacer el último trazo (Ctrl+Z)	Undo the Last Stroke (Ctrl+Z)
 ¿Conservar lo dibujado?	Keep the Drawing?
 Dibujar ›	Draw ›
 Ir a la diapositiva {}	Go to slide {}
@@ -4222,13 +4217,7 @@ Usar los controles con el teclado	Use the Controls with the Keyboard
 vacía: ninguna	empty: none
 Insertar control	Insert Control
 Más…	More…
-Codificación: {}	Encoding: {}
-Fechas: {}	Dates: {}
-Hay fechas que parecen {} y se han quedado como texto	Some dates look like {} and were left as text
 Lo que has cambiado en la hoja se pierde.	What you have changed in the sheet will be lost.
-Puede haber acentos mal leídos	Some accented letters may have been misread
-Separador: {}	Separator: {}
-Todo está en una columna: puede que el separador sea otro	Everything is in one column: the separator may be another one
 Volver a leer	Read Again
 ¿Volver a leer «{}»?	Read “{}” again?
 Hay conceptos repetidos, cada uno en su porción.	Some categories are repeated, each in its own slice.
@@ -5882,6 +5871,7 @@ Hojas de un libro nuevo	Sheets in a new workbook
 La última que se usó	The last one used
 Tamaño de la interfaz	Size of the interface
 Carpeta de documentos	Documents folder
+Continuar los formatos y las fórmulas de las listas	Continue the formats and formulas of lists
 Nombres de función en inglés	Function names in English
 Referencias L1C1: filas y columnas con números (R1C1)	R1C1 references: rows and columns by number
 PowerPoint no tiene suprarrayado y no lo enseñará. En ODP se ve también en LibreOffice.	PowerPoint has no overline and will not show it. In ODP, LibreOffice shows it too.
@@ -6341,7 +6331,7 @@ Dividir en PDF	Split into PDFs
 Girar la página a la derecha	Rotate Page Right
 Girar la página a la izquierda	Rotate Page Left
 Esto se hace en las páginas de un dibujo	This is done on the pages of a drawing
-Página girada. Las tablas y los gráficos no se pueden girar: se han quedado derechos	Page rotated. Tables and charts cannot be rotated: they stay upright
+Página girada. Otros programas verán derechas las tablas	Page turned. Other programs will show its tables upright
 Escribe números de página, como 1-3, 5	Type page numbers, such as 1-3, 5
 Escribe cuántas páginas lleva cada archivo	Type how many pages go in each file
 Salen demasiados archivos: como mucho, {}	Too many files: {} at most
@@ -6391,3 +6381,185 @@ Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella.
 Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	The LibreOffice dictionaries that are installed in “Languages and Dictionaries” also bring the synonyms of their language.
 Más sinónimos…	More synonyms…
 No existe la carpeta {}	The folder {} does not exist
+Quitar el fondo	Remove Background
+Así queda. Si algo no está bien, elige un pincel y píntalo por encima.	This is how it will look. If something is wrong, choose a brush and paint over it.
+Buscando lo que hay delante…	Finding what is in front…
+Deshacer el trazo	Undo Stroke
+Empezar de nuevo	Start Again
+La imagen es demasiado grande para quitarle el fondo	The picture is too large to remove its background
+Lo que se quita no se guarda: solo vuelve con Deshacer.	What is removed is not kept: only Undo brings it back.
+Lo que se quita, también lo que está recortado, no se guarda: solo vuelve con Deshacer.	What is removed, and also what is cropped, is not kept: only Undo brings it back.
+Lo que se va a quitar está teñido. Si algo no está bien, elige un pincel y píntalo por encima.	What will be removed is tinted. If something is wrong, choose a brush and paint over it.
+No queda nada: pinta encima de lo que se conserva.	Nothing is left: paint over what is to be kept.
+No se ha podido leer la imagen	The picture could not be read
+No se quita nada: pinta encima de lo que sobra.	Nothing is removed: paint over what is to go.
+Pincel	Brush
+Quitando el fondo…	Removing the background…
+Se guardará con {0} × {1} puntos, los que se ven a su tamaño. Ahora tiene {2} × {3}.	It will be saved with {0} × {1} pixels, those seen at its size. It has {2} × {3} now.
+Ver cómo queda	Show the result
+Quitar el fondo…	Remove Background…
+Un gráfico dinámico no puede ir a otra hoja	A pivot chart cannot go to another sheet
+Resaltar la fila y la columna	Highlight Row and Column
+Ajustar la tabla a la página	Fit Table to Page
+Color de fondo del párrafo	Paragraph Shading
+Convertir las notas al final en notas al pie	Convert Endnotes to Footnotes
+Convertir las notas al pie en notas al final	Convert Footnotes to Endnotes
+Seleccionar el texto con el mismo formato	Select Text with Similar Formatting
+Convertir	Convert
+Convertir en nota al final	Convert to Endnote
+Convertir en nota al pie	Convert to Footnote
+Elige varios objetos, con Mayús y un clic en cada uno	Choose several objects, with Shift and a click on each
+No hay texto así	There is no text like that
+Pon el cursor en una nota	Put the cursor in a note
+Seleccionar todo ({})	Select All ({})
+{} notas convertidas	{} notes converted
+Filtrar por esta celda	Filter by This Cell
+Por el valor de la celda	By Cell Value
+Por el color de la celda	By Cell Color
+Por el color de la letra	By Font Color
+Mover a otra hoja	Move to Another Sheet
+Como imagen	As Picture
+Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Notes converted: {}. Left as they were, because of something that cannot be carried over: {}
+Ocultar el blanco entre páginas	Hide White Space
+Se oculta cuando las páginas se ven una debajo de otra	It is hidden when the pages are seen one below another
+Después se añadieron otras firmas, con un recuadro dibujado sobre las páginas	Other signatures were added later, with a box drawn over the pages
+No hay ninguna página con ese número	There is no page with that number
+{}; después se añadió otra firma con un recuadro a la vista	{}; another signature with a visible box was added later
+Arrastra sobre la página para dibujar el recuadro, o muévelo.	Drag over the page to draw the box, or move it.
+Añadir una imagen…	Add a Picture…
+El recuadro de la firma no tiene nada: elige qué se ve en él	The box of the signature is empty: choose what is seen in it
+Esa página no se puede mostrar	That page cannot be shown
+Espera a que se vea la página	Wait until the page is shown
+Fecha: {}	Date: {}
+Mostrar la firma en una página	Show the signature on a page
+Motivo: {}	Reason: {}
+Preparando la página…	Preparing the page…
+Quitar la imagen	Remove the Picture
+RustyOffice no sabe leer esa imagen: usa una PNG o JPEG	RustyOffice cannot read that picture: use a PNG or JPEG
+Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Change it there and update the link. To type it here, break the link first: right-click the chart.
+Los datos están en otro libro: «{}»	The data is in another workbook: “{}”
+Gráfico con una copia de sus datos	Chart with a copy of its data
+Gráfico vinculado a su libro	Chart linked to its workbook
+Guarda antes el libro del gráfico y vuelve a copiarlo: el vínculo lleva a su archivo	Save the workbook of the chart first and copy it again: the link leads to its file
+Gráficos vinculados a otros libros…	Charts Linked to Workbooks…
+Gráficos vinculados…	Linked Charts…
+1 gráfico	1 chart
+1 gráfico actualizado	1 chart updated
+1 gráfico con sus datos dentro	1 chart with its data inside
+Actualizar el vínculo…	Update Link…
+El gráfico no dice de qué celdas son sus datos	The chart does not say which cells its data comes from
+El gráfico pide demasiadas celdas	The chart asks for too many cells
+El gráfico tiene ahora sus datos dentro	The chart now has its data inside
+Elige antes un gráfico vinculado a otro libro	Choose a chart linked to another workbook first
+Este documento no tiene gráficos vinculados.	This document has no linked charts.
+Gráficos vinculados a otros libros	Charts Linked to Workbooks
+Ninguno de esos libros se puede leer: se queda lo que hay	None of those workbooks can be read: everything stays as it is
+No se puede vincular a ese archivo: tiene que estar en este equipo	That file cannot be linked: it has to be on this computer
+Se queda lo que hay.	Everything stays as it is.
+Se van a leer estos archivos de tu equipo:	These files of your computer are going to be read:
+{} gráficos	{} charts
+{} gráficos actualizados	{} charts updated
+{} gráficos con sus datos dentro	{} charts with their data inside
+Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Workbooks that do not fit in the list: {}. To see them, choose one of their charts first.
+Siguen vinculados: {}. Sus datos no caben de una vez	Still linked: {}. Their data does not fit at once
+Son demasiados datos para actualizarlos de una vez	It is too much data to update at once
+Quitar las filas vacías	Remove Empty Rows
+Quitar los espacios sobrantes	Remove Extra Spaces
+Celdas con espacios de más arregladas: {}	Cells with extra spaces fixed: {}
+Filas vacías eliminadas: {}	Empty rows removed: {}
+No hay espacios que quitar	There are no extra spaces
+No hay filas vacías que quitar	There are no empty rows
+Se quedan las que tienen encima una imagen, un comentario o celdas combinadas: {}	Those with a picture, a comment or merged cells over them stay: {}
+Arreglar las líneas	Tidy Lines
+Unir las líneas cortadas	Join Broken Lines
+Unir en un solo párrafo	Join into One Paragraph
+Quitar las líneas en blanco	Remove Blank Lines
+Líneas unidas: {}	Lines joined: {}
+Líneas en blanco quitadas: {}	Blank lines removed: {}
+No hay líneas que unir	There are no lines to join
+No hay líneas en blanco que quitar	There are no blank lines
+Crear un documento con las diapositivas y sus notas	Create a Document with the Slides and Their Notes
+Crear un documento solo con las notas	Create a Document with Only the Notes
+La presentación no tiene notas	The presentation has no notes
+Ir al principio del documento	Go to Start of Document
+Ir al final del documento	Go to End of Document
+Línea vertical	Vertical Line
+Lo copiado es demasiado largo para una imagen: copia menos	What was copied is too long for a picture: copy less
+Buscar destinatario	Find Recipient
+Buscar destinatario…	Find Recipient…
+Buscar:	Find:
+Buscar…	Find…
+Escribe qué quieres buscar	Type what you want to find
+Ningún registro tiene «{}»	No record has “{}”
+No hay más registros con «{}»	No more records with “{}”
+«{}» solo está en registros que no has elegido	“{}” is only in records that are not selected
+Nombre, dirección…	Name, address…
+Resaltar los campos	Highlight Fields
+Resaltar los campos de combinación	Highlight Merge Fields
+Pegar como imagen	Paste as Picture
+Elige solo un objeto	Select only one object
+Lo que va en la línea del texto no se puede ocultar: cambia antes su ajuste	What is in line with the text cannot be hidden: change its wrapping first
+el archivo está dañado: aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	the file is damaged: this is what could be read. The original is not changed: save it with another name
+un PDF	a PDF
+un archivo de texto	a text file
+un dibujo de OpenDocument	an OpenDocument drawing
+un documento RTF	an RTF document
+un documento de Word	a Word document
+un texto de OpenDocument	an OpenDocument text
+una hoja de cálculo de Excel	an Excel spreadsheet
+una hoja de cálculo de OpenDocument	an OpenDocument spreadsheet
+una imagen	a picture
+una lista de texto (CSV)	a text list (CSV)
+una presentación de OpenDocument	an OpenDocument presentation
+una presentación de PowerPoint	a PowerPoint presentation
+una página web	a web page
+El archivo está dañado y puede faltar algo. Se guarda con otro nombre: el original no se cambia	The file is damaged and something may be missing. It is saved with another name: the original is not changed
+Columnas de ancho fijo	Fixed-width columns
+Columnas separadas por {}	Columns separated by {}
+Fechas leídas como {}	Dates read as {}
+Hay fechas escritas como {} que no se han reconocido	There are dates written as {} that were not recognised
+Otras opciones…	Other Options…
+Puede haber letras con acento mal leídas	Some accented letters may be wrong
+Reconocerlas	Recognise Them
+Separar por los espacios	Split at the Spaces
+Separar por {}	Split by {}
+Todo ha quedado en una sola columna	Everything is in a single column
+punto y coma	semicolon
+coma	comma
+tabulador	tab
+espacio	space
+día/mes/año	day/month/year
+mes/día/año	month/day/year
+año/mes/día	year/month/day
+¿No se ve bien? Cambiar…	Does It Look Wrong? Change…
+No se ha guardado: ese nombre es de otra clase de archivo. Elige otro nombre	Not saved: that name is of another kind of file. Choose another name
+Abrir otro…	Open Another…
+Abrir «{}»	Open “{}”
+El archivo está dañado y no se puede leer. Busca una copia anterior, o consíguelo otra vez.	The file is damaged and cannot be read. Look for an earlier copy, or get it again.
+El archivo está dañado, pero se puede leer una parte. Recupérala y guárdala con otro nombre: el original no se cambia.	The file is damaged, but part of it can be read. Recover it and save it with another name: the original is not changed.
+El archivo ocupa {} y es demasiado grande para abrirlo aquí. Si puedes, divídelo en varios.	The file is {} and too large to open here. If you can, split it into several.
+Es correo de Outlook, que RustyOffice no abre. Ábrelo con Outlook y guarda aparte lo que lleve adjunto.	It is Outlook mail, which RustyOffice does not open. Open it with Outlook and save its attachments separately.
+Es solo un enlace a un documento de Google, sin el documento dentro. Ábrelo en el navegador y descárgalo como Word, Excel o PowerPoint.	It is only a link to a Google document, without the document inside. Open it in the browser and download it as Word, Excel or PowerPoint.
+Es un archivo comprimido, no un documento. Descomprímelo y abre lo que lleve dentro.	It is a compressed file, not a document. Extract it and open what is inside.
+Es un diagrama de Visio, que RustyOffice no abre. En Visio, guárdalo como PDF o SVG.	It is a Visio diagram, which RustyOffice does not open. In Visio, save it as PDF or SVG.
+Es un documento de Microsoft Works, que RustyOffice no abre. Pide que lo guarden como DOCX, XLSX o RTF.	It is a Microsoft Works document, which RustyOffice does not open. Ask for it saved as DOCX, XLSX or RTF.
+Es un documento de Pages, de Apple, que RustyOffice no abre. En Pages, expórtalo a Word o a PDF.	It is an Apple Pages document, which RustyOffice does not open. In Pages, export it to Word or PDF.
+Es un documento de WordPerfect, que RustyOffice no abre. Pide que lo guarden como DOCX o RTF.	It is a WordPerfect document, which RustyOffice does not open. Ask for it saved as DOCX or RTF.
+Es un libro electrónico, que RustyOffice no abre. Ábrelo con un lector de libros.	It is an e-book, which RustyOffice does not open. Open it with an e-book reader.
+Es un plano de CAD, que RustyOffice no abre. Pide que lo guarden como PDF o SVG.	It is a CAD drawing, which RustyOffice does not open. Ask for it saved as PDF or SVG.
+Es un programa, no un documento.	It is a program, not a document.
+Es un proyecto de Microsoft Project, que RustyOffice no abre. En Project, expórtalo a Excel o a PDF.	It is a Microsoft Project file, which RustyOffice does not open. In Project, export it to Excel or PDF.
+Es un vídeo o un sonido, no un documento. Ábrelo con un reproductor.	It is a video or a sound, not a document. Open it with a media player.
+Es una base de datos de Access, que RustyOffice no abre. En Access, exporta a Excel las tablas que necesites.	It is an Access database, which RustyOffice does not open. In Access, export the tables you need to Excel.
+Es una hoja de cálculo de Numbers, de Apple, que RustyOffice no abre. En Numbers, expórtala a Excel.	It is an Apple Numbers spreadsheet, which RustyOffice does not open. In Numbers, export it to Excel.
+Es una imagen de un tipo que RustyOffice no abre. Guárdala como PNG o JPEG desde otro programa.	It is a picture of a kind that RustyOffice does not open. Save it as PNG or JPEG from another program.
+Es una presentación de Keynote, de Apple, que RustyOffice no abre. En Keynote, expórtala a PowerPoint.	It is an Apple Keynote presentation, which RustyOffice does not open. In Keynote, export it to PowerPoint.
+Es una publicación de Publisher, que RustyOffice no abre. En Publisher, guárdala como PDF.	It is a Publisher publication, which RustyOffice does not open. In Publisher, save it as PDF.
+Este archivo solo indica que alguien tiene abierto un documento: no lo lleva dentro. Abre el documento, que está o estaba en la misma carpeta.	This file only says that somebody has a document open: it does not have it inside. Open the document, which is or was in the same folder.
+Este archivo solo indica que alguien tiene abierto «{}»: no lleva el documento dentro.	This file only says that somebody has “{}” open: it does not have the document inside.
+No se ha podido leer: {}	It could not be read: {}
+No tienes permiso para leer este archivo. Pídeselo a su dueño, o cámbialo en las propiedades del archivo si es tuyo.	You do not have permission to read this file. Ask its owner for it, or change it in the properties of the file if it is yours.
+Recuperar lo que se pueda	Recover What Can Be Read
+Son notas de OneNote, que RustyOffice no abre. En OneNote, expórtalas a Word o a PDF.	They are OneNote notes, which RustyOffice does not open. In OneNote, export them to Word or PDF.
+«{}» es en realidad {}, y así se ha abierto. Para guardar cambios, elige otro nombre	“{}” is really {}, and it was opened as such. To save changes, choose another name
+«{}» es una página web. Si la has descargado, puede ser un aviso de la web y no el archivo que querías	“{}” is a web page. If you downloaded it, it may be a notice from the website and not the file you wanted

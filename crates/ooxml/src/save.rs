@@ -203,6 +203,25 @@ mod tests {
         assert_eq!(fits("ñandú", ".bak"), "ñandú.bak");
         assert!(fits(&"ñ".repeat(200), ".bak").len() <= LONGEST);
     }
+    /// A file shared with others of a group is still theirs once saved.
+    #[cfg(unix)]
+    #[test]
+    fn it_stays_with_its_group() {
+        use std::os::unix::fs::{chown, MetadataExt, PermissionsExt};
+        let d = testdir::TempDir::new("save-group");
+        let p = d.join("a.odt");
+        std::fs::write(&p, "old").unwrap();
+        let own = p.metadata().unwrap().gid();
+        let mut all = [0; 64];
+        // SAFETY: it writes at most as many as it is told that there is room for.
+        let n = unsafe { libc::getgroups(all.len() as i32, all.as_mut_ptr()) }.max(0) as usize;
+        // Whoever is in no other group has nothing to try.
+        let Some(other) = all[..n].iter().copied().find(|g| *g != own && chown(&p, None, Some(*g)).is_ok()) else { return };
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o664)).unwrap();
+        save_atomic(&p, b"new").unwrap();
+        let m = p.metadata().unwrap();
+        assert_eq!((m.gid(), m.mode() & 0o777, std::fs::read(&p).unwrap()), (other, 0o664, b"new".to_vec()));
+    }
     #[test]
     fn what_was_left_is_removed() {
         let d = testdir::TempDir::new("save-left");

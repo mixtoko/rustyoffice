@@ -2,7 +2,128 @@
 
 La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In English](guide.md)*
 
+[Todos los programas](#todos-los-programas) · [RustyWriter](#rustywriter) · [RustyCalc](#rustycalc) · [RustyImpress](#rustyimpress) · [RustyDraw](#rustydraw)
+
+- **Archivo > Guardar** es la orden *Guardar* del menú *Archivo*. Con la cinta de opciones, el menú *Archivo* es el mismo y las demás órdenes están en sus pestañas, con los mismos nombres: **Ayuda > Buscar una orden…** te lleva a cualquiera, uses lo que uses.
+- Las teclas entre paréntesis son las que trae el programa. Con los atajos de Microsoft Office, algunas son otras: los menús enseñan siempre las que valen.
+- ¿Vienes de otra suite? [Dónde está cada cosa](coming-from-office.es.md).
+
+## Todos los programas
+
+### Abrir y guardar
+
+1. **Archivo > Abrir…** (Ctrl+O)
+2. **Archivo > Guardar** (Ctrl+S)
+3. Para cambiarle el nombre, la carpeta o el formato: **Archivo > Guardar como…** (Ctrl+Mayús+S)
+
+### Deshacer un error
+
+1. **Editar > Deshacer** (Ctrl+Z)
+2. Si has deshecho de más: **Editar > Rehacer** (Ctrl+Y)
+
+### Recuperar lo que no se guardó
+
+1. Si el programa o el equipo se cierran de golpe, al volver a abrirlo te ofrece lo que no estaba guardado.
+2. En «Copia de recuperación» se elige cada cuánto se hace la copia. **Herramientas > Preferencias…** (Alt+F12)
+
+### Imprimir
+
+1. **Archivo > Imprimir…** (Ctrl+P)
+2. Elige qué páginas y mira a un lado cómo van a quedar.
+
+### Usar los atajos de Microsoft Office
+
+1. En «Atajos de teclado» elige Microsoft Office. **Herramientas > Preferencias…** (Alt+F12)
+2. Para verlos todos: **Ayuda > Atajos de teclado…**
+
+### Cambiar el idioma o el tamaño del programa
+
+1. Están en «Idioma de la interfaz» y «Tamaño de la interfaz». **Herramientas > Preferencias…** (Alt+F12)
+2. Para ver más grande solo el documento: **Ver > Zoom**
+
+### Guardar como PDF
+
+1. **Archivo > Exportar a PDF…**
+2. Elige las páginas y pulsa «Exportar».
+
+### Buscar y reemplazar
+
+1. **Editar > Reemplazar** (Ctrl+L)
+
+### Poner una contraseña
+
+1. **Archivo > Guardar con contraseña…**
+2. Apúntala: si se olvida, el archivo no se puede abrir.
+
+### Revisar la ortografía
+
+1. **Herramientas > Ortografía…** (F7)
+2. Si falta el idioma, descárgalo. **Herramientas > Idioma > Idiomas y diccionarios…**
+
+### Encontrar una orden o cambiar su atajo
+
+1. **Ayuda > Buscar una orden…** (Mayús+Esc)
+2. **Herramientas > Cambiar los atajos de teclado…**
+
+### Cambiar los menús por una cinta con pestañas
+
+1. **Ver > Interfaz > Cinta de opciones**
+2. Con la cinta, Ctrl+F1 o un doble clic en una pestaña la pliega.
+3. Alt enseña la letra de cada pestaña y de cada botón.
+
+### Quitar los datos personales
+
+1. Marca «Quitar los datos personales al guardar». **Herramientas > Preferencias…** (Alt+F12)
+2. Se quitan el autor y los nombres y fechas de comentarios y cambios.
+3. Se quedan las propiedades personalizadas, los nombres escritos dentro de las notas de Excel, los comentarios de un PDF y la copia .bak.
+
 ## RustyWriter
+
+### Empezar con una plantilla
+
+1. **Archivo > Nuevo desde plantilla…**
+2. Para guardar la tuya: **Archivo > Guardar como plantilla…**
+
+### Cambiar la letra
+
+1. Selecciona el texto o, si es todo: **Editar > Seleccionar todo** (Ctrl+A)
+2. **Formato > Carácter…**
+3. Para que los documentos nuevos empiecen con otra, elígela en «Letra de los nuevos». **Herramientas > Preferencias…** (Alt+F12)
+
+### Hacer una lista
+
+1. Escribe un guion o 1. y un espacio al empezar la línea.
+2. Intro pone la entrada siguiente, y otro Intro sin escribir nada acaba la lista.
+3. Tab baja un nivel, y Mayús+Tab lo sube.
+4. Si el texto ya está, selecciónalo. **Formato > Listas > Lista con viñetas** (Mayús+F12)
+
+### Poner una imagen
+
+1. **Insertar > Imagen…**
+2. Púlsala y tira de una esquina para cambiarle el tamaño.
+
+### Poner una tabla
+
+1. **Tabla > Insertar tabla a medida…** (Ctrl+F12)
+2. Tab va a la celda siguiente y, en la última, añade una fila.
+3. Para añadir varias en medio: **Tabla > Insertar > Insertar varias filas o columnas…**
+
+### Cambiar los márgenes o el papel
+
+1. **Formato > Formato de página…** (Mayús+Alt+P)
+
+### Separar las líneas o los párrafos
+
+1. Pon el cursor en el párrafo, o selecciona varios. **Formato > Interlineado**
+2. Para el espacio antes y después y las sangrías: **Formato > Párrafo…**
+
+### Empezar en otra página
+
+1. **Insertar > Salto de página** (Ctrl+Intro)
+
+### Contar las palabras
+
+1. Las del documento están siempre en la barra de abajo. Para las de una parte, selecciónala. **Herramientas > Contar palabras…** (Ctrl+Mayús+G)
 
 ### Poner un membrete
 
@@ -19,13 +140,13 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 
 1. Pon el número en el pie. **Insertar > Pie y número de página…**
 2. Marca «Primera página distinta»: la portada se queda sin número. **Insertar > Campos y primera página…**
-3. Para que la segunda sea la 1, escribe 0 en «Empezar en (vacío: seguir)». **Formato > Formato de página…**
+3. Para que la segunda sea la 1, escribe 0 en «Empezar en (vacío: seguir)». **Formato > Formato de página…** (Mayús+Alt+P)
 
 ### Hacer un índice
 
 1. Da a cada título su estilo: Título 1, Título 2… **Formato > Estilo del párrafo**
 2. Pon el cursor donde va y elige «Índice». **Insertar > Índices, referencias y citas…**
-3. Cuando cambies los títulos, actualízalo. **Herramientas > Actualizar índices y referencias**
+3. Cuando cambies los títulos, actualízalo. **Herramientas > Actualizar índices y referencias** (F9)
 
 ### Numerar los títulos
 
@@ -40,7 +161,7 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 ### Escribir en columnas
 
 1. **Formato > Columnas…**
-2. Para seguir en la columna siguiente: **Insertar > Salto de columna**
+2. Para seguir en la columna siguiente: **Insertar > Salto de columna** (Ctrl+Mayús+Intro)
 
 ### Hacer cartas para muchas personas
 
@@ -56,8 +177,8 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 
 ### Corregir entre varias personas
 
-1. Desde aquí, lo que se cambia queda marcado. **Editar > Control de cambios > Registrar cambios**
-2. Para decir algo sin cambiar el texto: **Editar > Comentarios > Nuevo comentario…**
+1. Desde aquí, lo que se cambia queda marcado. **Editar > Control de cambios > Registrar cambios** (Ctrl+Mayús+C)
+2. Para decir algo sin cambiar el texto: **Editar > Comentarios > Nuevo comentario…** (Ctrl+Alt+C)
 3. Acepta o rechaza cada cambio. **Editar > Control de cambios > Lista de cambios**
 
 ### Comparar dos versiones
@@ -66,7 +187,7 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 
 ### Poner una nota al pie
 
-1. Pon el cursor detrás de la palabra. **Insertar > Nota al pie**
+1. Pon el cursor detrás de la palabra. **Insertar > Nota al pie** (Ctrl+Alt+F)
 2. Para cambiar los números o el sitio: **Herramientas > Numeración de las notas…**
 
 ### Repetir los títulos de una tabla
@@ -92,8 +213,8 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 
 ### Pegar sin colores ni tipos de letra
 
-1. **Editar > Pegar sin formato**
-2. Si ya está pegado, selecciónalo. **Formato > Quitar formato**
+1. **Editar > Pegar sin formato** (Ctrl+Mayús+V)
+2. Si ya está pegado, selecciónalo. **Formato > Quitar formato** (Ctrl+M)
 
 ### Tapar datos antes de enviar
 
@@ -108,6 +229,56 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 4. Para meter una que ya tienes: **Insertar > Objeto > Desde un archivo…**
 
 ## RustyCalc
+
+### Empezar con una plantilla
+
+1. **Archivo > Nuevo desde plantilla…**
+2. Para guardar la tuya: **Archivo > Guardar como plantilla…**
+
+### Escribir una fórmula
+
+1. Escribe = y la cuenta, como =B2*C2, y pulsa Intro.
+2. En vez de escribir el nombre de una celda, puedes pulsarla con el ratón.
+3. F4 la deja fija ($B$2): no cambia al copiar la fórmula.
+
+### Sumar una columna
+
+1. Ve a la celda de debajo de los números. **Insertar > Autosuma** (Alt+=)
+2. Para verla sin escribirla, selecciona los números: sale en la barra de abajo.
+
+### Repetir una fórmula o seguir una serie
+
+1. Escribe la primera, o las dos primeras de una serie, y selecciónalas.
+2. Arrastra el cuadrito de la esquina, o haz doble clic en él para llegar hasta donde acaba la lista.
+
+### Poner euros, porcentajes o fechas
+
+1. Selecciona las celdas. **Formato > Formato de número**
+2. Para ver más o menos cifras: **Formato > Menos decimales**
+
+### Cambiar el ancho de una columna
+
+1. Arrastra el borde derecho de su letra, o haz doble clic en él para ajustarla a lo que tiene.
+2. Para dar una medida exacta: **Formato > Columnas > Ancho de columna…**
+
+### Insertar o eliminar filas y columnas
+
+1. Selecciona tantas como quieras añadir o quitar.
+2. **Hoja > Filas > Insertar filas encima**
+3. **Hoja > Columnas > Insertar columnas a la izquierda**
+4. **Hoja > Filas > Eliminar filas**
+
+### Trabajar con varias hojas
+
+1. **Hoja > Insertar hoja** (Mayús+F11)
+2. Haz doble clic en su pestaña para cambiarle el nombre.
+3. Para usar en una fórmula una celda de otra hoja, escribe =, ve a esa hoja y púlsala.
+
+### Abrir lo que da el banco u otro programa
+
+1. Abre el archivo .csv. **Archivo > Abrir…** (Ctrl+O)
+2. Si las columnas, las fechas o los acentos salen mal, cámbialo en la banda de encima de la hoja.
+3. Un .csv no guarda colores ni fórmulas: para conservarlos, elige otro formato. **Archivo > Guardar como…** (Ctrl+Mayús+S)
 
 ### Fijar la fila de títulos
 
@@ -131,7 +302,7 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 
 ### Ver solo algunas filas
 
-1. Ponte en la lista. **Datos > Filtrar**
+1. Ponte en la lista. **Datos > Filtrar** (Ctrl+Mayús+L)
 2. Pulsa la flecha de una columna y deja marcado lo que quieres ver.
 
 ### Ordenar una lista
@@ -152,7 +323,7 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 
 ### Buscar un dato en otra tabla
 
-1. **Insertar > Asistente de funciones…**
+1. **Insertar > Asistente de funciones…** (Mayús+F3)
 2. Busca BUSCARX: pide el dato, la columna donde buscarlo y la columna del resultado.
 
 ### Resumir una lista
@@ -182,7 +353,7 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 ### Proteger las fórmulas
 
 1. Selecciona las celdas que sí se pueden cambiar.
-2. En «Protección», desmarca «Bloqueada». **Formato > Formato de celdas…**
+2. En «Protección», desmarca «Bloqueada». **Formato > Formato de celdas…** (Ctrl+1)
 3. **Herramientas > Proteger hoja…**
 
 ### Mover varios objetos a la vez
@@ -192,15 +363,37 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 
 ## RustyImpress
 
+### Empezar con una plantilla
+
+1. **Archivo > Nuevo desde plantilla…**
+2. Para guardar la tuya: **Archivo > Guardar como plantilla…**
+
+### Añadir diapositivas
+
+1. **Diapositiva > Diapositiva nueva** (Ctrl+M)
+2. Para cambiar dónde van el título y el contenido: **Diapositiva > Diseño de esta diapositiva**
+3. Para partir de una que ya está: **Diapositiva > Duplicar** (Ctrl+D)
+
+### Presentar
+
+1. **Presentación > Desde el principio** (F5)
+2. Intro o un clic pasa a lo siguiente, Retroceso vuelve atrás y Esc acaba.
+3. Un número e Intro van a esa diapositiva.
+
+### Poner una imagen
+
+1. **Insertar > Imagen…**
+2. Para quitarle lo que sobra, selecciónala. **Formato > Recortar imagen**
+
 ### Escribir notas para quien presenta
 
 1. **Ver > Notas**
 2. Escribe debajo de la diapositiva.
-3. Para imprimirlas, elige «Diapositivas con notas» en «Contenido». **Archivo > Imprimir…**
+3. Para imprimirlas, elige «Diapositivas con notas» en «Contenido». **Archivo > Imprimir…** (Ctrl+P)
 
 ### Leer las notas mientras se presenta
 
-1. **Presentación > Desde el principio**
+1. **Presentación > Desde el principio** (F5)
 2. Pulsa C: se ven las notas, el reloj y la diapositiva que viene.
 
 ### Numerar las diapositivas
@@ -239,7 +432,7 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 
 ### Traer diapositivas de otra presentación
 
-1. Elige «Importar diapositivas». **Diapositiva > Diapositiva nueva**
+1. Elige «Importar diapositivas». **Diapositiva > Diapositiva nueva** (Ctrl+M)
 
 ### Saltar a otra diapositiva
 
@@ -253,7 +446,7 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 
 ### Imprimir varias en cada hoja
 
-1. En «Contenido» elige cuántas van en cada página. **Archivo > Imprimir…**
+1. En «Contenido» elige cuántas van en cada página. **Archivo > Imprimir…** (Ctrl+P)
 
 ### Saltarse algunas diapositivas
 
@@ -273,6 +466,12 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 
 ## RustyDraw
 
+### Dibujar una forma
+
+1. Elige una y arrastra en la página. **Insertar > Forma > Rectángulo**
+2. Con Mayús sale un cuadrado o un círculo.
+3. Para el borde: **Formato > Línea > Línea…**
+
 ### Unir dos formas con una línea
 
 1. **Insertar > Conector > Conector**
@@ -280,12 +479,12 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 
 ### Rellenar un PDF
 
-1. **Archivo > Abrir…**
+1. **Archivo > Abrir…** (Ctrl+O)
 2. **Archivo > Rellenar el formulario del PDF…**
 
 ### Unir varios PDF o quitar páginas
 
-1. Abre el primero. **Archivo > Abrir…**
+1. Abre el primero. **Archivo > Abrir…** (Ctrl+O)
 2. **Página > Insertar páginas de un archivo…**
 3. Para quitar la que se ve: **Página > Eliminar página**
 4. **Archivo > Exportar a PDF…**
@@ -309,7 +508,7 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 
 ### Mover varias formas a la vez
 
-1. Selecciónalas, pulsando con Mayús. **Formato > Grupo > Agrupar**
+1. Selecciónalas, pulsando con Mayús. **Formato > Grupo > Agrupar** (Ctrl+Mayús+G)
 2. Para cambiar una sola: **Formato > Grupo > Entrar en el grupo**
 
 ### Escribir en una forma
@@ -336,46 +535,8 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 ### Colocar con precisión
 
 1. **Ver > Rejilla y guías…**
-2. **Formato > Posición, tamaño y efectos…**
+2. **Formato > Posición, tamaño y efectos…** (F4)
 
 ### Sumar o recortar formas
 
 1. Selecciona dos y elige «Unir» o «Restar». **Formato > Curvas y puntos…**
-
-## Todos los programas
-
-### Guardar como PDF
-
-1. **Archivo > Exportar a PDF…**
-2. Elige las páginas y pulsa «Exportar».
-
-### Buscar y reemplazar
-
-1. **Editar > Reemplazar**
-
-### Poner una contraseña
-
-1. **Archivo > Guardar con contraseña…**
-2. Apúntala: si se olvida, el archivo no se puede abrir.
-
-### Revisar la ortografía
-
-1. **Herramientas > Ortografía…**
-2. Si falta el idioma, descárgalo. **Herramientas > Idioma > Idiomas y diccionarios…**
-
-### Encontrar una orden o cambiar su atajo
-
-1. **Ayuda > Buscar una orden…**
-2. **Herramientas > Cambiar los atajos de teclado…**
-
-### Cambiar los menús por una cinta con pestañas
-
-1. **Ver > Interfaz > Cinta de opciones**
-2. Con la cinta, Ctrl+F1 o un doble clic en una pestaña la pliega.
-3. Alt enseña la letra de cada pestaña y de cada botón.
-
-### Quitar los datos personales
-
-1. Marca «Quitar los datos personales al guardar». **Herramientas > Preferencias…**
-2. Se quitan el autor y los nombres y fechas de comentarios y cambios.
-3. Se quedan las propiedades personalizadas, los nombres escritos dentro de las notas de Excel, los comentarios de un PDF y la copia .bak.

@@ -23,6 +23,7 @@ struct Port {
     cols: u8,
     cap: Vec<f64>,
     extra: f32,
+    blank: blank::Blank,
 }
 pub(super) struct Split {
     port: Port,
@@ -69,7 +70,7 @@ impl WordView {
         if self.split.take().is_some() {
             return;
         }
-        let port = Port { x: self.x, y: self.y, area: self.area, zoom: self.zoom, touched: self.touched, fit: self.fit, cols: self.cols, cap: self.cap.clone(), extra: self.extra };
+        let port = Port { x: self.x, y: self.y, area: self.area, zoom: self.zoom, touched: self.touched, fit: self.fit, cols: self.cols, cap: self.cap.clone(), extra: self.extra, blank: self.blank.clone() };
         // The cursor was in sight, and now it may be under the other pane.
         let seen = self.cursor().is_some_and(|(i, c)| {
             let y = self.origin(i).1 + c[1] * self.k();
@@ -110,6 +111,7 @@ impl WordView {
         std::mem::swap(&mut self.cols, &mut p.cols);
         std::mem::swap(&mut self.cap, &mut p.cap);
         std::mem::swap(&mut self.extra, &mut p.extra);
+        std::mem::swap(&mut self.blank, &mut p.blank);
         s.below = !s.below;
     }
     /// Does something in the other pane, if there is one, and comes back to this one.

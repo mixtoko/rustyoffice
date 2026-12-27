@@ -41,7 +41,7 @@ pub fn rtf_losses(p: &Path, was: Option<crate::kept::Stamp>) -> Vec<String> {
 }
 /// Formats the app opens but does not save its edits to.
 pub fn read_only(p: &Path) -> bool {
-    legacy(p) || extension(p) == "pdf" || extension(p) == "rtf" && !own_rtf(p) || pdf(p) || crate::master::is_master(p)
+    legacy(p) || crate::misnamed::really(p).is_some() || extension(p) == "pdf" || extension(p) == "rtf" && !own_rtf(p) || pdf(p) || crate::master::is_master(p)
 }
 
 /// A PDF, by content: opened in RustyDraw as a drawing, never written over.
@@ -98,7 +98,11 @@ pub fn blank(k: odf::Kind) -> Result<Vec<u8>, String> {
     q.write().map_err(|e| e.to_string())
 }
 
-fn extension(p: &Path) -> String {
+/// The one of its name, unless it is known that it is something else.
+pub fn extension(p: &Path) -> String {
+    if let Some(e) = crate::misnamed::really(p) {
+        return e.into();
+    }
     p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
 }
 
@@ -215,20 +219,41 @@ fn read_unpainted(p: &Path, once: bool) -> Result<(Vec<u8>, Vec<String>), String
 }
 /// The warning of a file that is not whole. It is not written over, in case somebody can get more from it.
 pub const CUT: &str = "el archivo está cortado: falta el final, y aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre";
-/// What can be read of a DOCX, XLSX, PPTX, ODT, ODS or ODP without its end; `None` if it is whole or there is nothing.
-fn cut(b: &[u8]) -> Option<Vec<u8>> {
-    let broken = b.starts_with(b"PK\x03\x04") && ooxml::archive(b).is_err();
-    broken.then(|| ooxml::salvage::salvage(b)).flatten()
+/// The same of one that has its end and is damaged somewhere else.
+pub const DAMAGED: &str = "el archivo está dañado: aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre";
+/// Files larger than this are not salvaged: it takes having them whole in memory.
+pub const MOST_SALVAGED: u64 = 1 << 30;
+/// Damaged files that it has been asked to read as they are.
+static SALVAGED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+/// From now on, of that file what can be read is read, or no longer.
+pub fn salvage(p: &Path, yes: bool) {
+    let mut v = SALVAGED.lock().unwrap_or_else(|e| e.into_inner());
+    v.retain(|x| x != p);
+    if yes {
+        v.push(p.to_path_buf());
+    }
+}
+fn is_salvaged(p: &Path) -> bool {
+    SALVAGED.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|x| x == p)
+}
+/// What can be read of a DOCX, XLSX, PPTX, ODT, ODS or ODP without its end, or damaged if it was asked for, and what is
+/// to be said; `None` if it is whole or there is nothing.
+fn cut(p: &Path, b: &[u8]) -> Option<(Vec<u8>, &'static str)> {
+    if !b.starts_with(b"PK\x03\x04") {
+        return None;
+    }
+    let why = if ooxml::archive(b).is_err() { CUT } else { is_salvaged(p).then_some(DAMAGED)? };
+    Some((ooxml::salvage::salvage(b)?, why))
 }
 /// What the file `p` has, as OOXML. It may not be there any more: only its name and its folder count.
 /// A presentation without slides comes with a blank one.
 fn interpret(p: &Path, b: Vec<u8>, once: bool) -> Result<(Vec<u8>, Vec<String>), String> {
-    let left = cut(&b);
-    let is_cut = left.is_some();
-    let (b, mut warnings) = as_it_is(p, left.unwrap_or(b), once)?;
-    if is_cut {
-        warnings.push(CUT.into());
-    }
+    let (b, why) = match cut(p, &b) {
+        Some((left, why)) => (left, Some(why)),
+        None => (b, None),
+    };
+    let (b, mut warnings) = as_it_is(p, b, once)?;
+    warnings.extend(why.map(String::from));
     let b = std::sync::Arc::new(b);
     let filled = Package::from_shared(b.clone()).ok().and_then(|mut q| presentation::edit::empty::with_a_slide(&mut q));
     Ok((filled.unwrap_or_else(|| std::sync::Arc::unwrap_or_clone(b)), warnings))
@@ -305,10 +330,12 @@ pub fn package_to_show(p: &Path, tab: crate::embedded::Shown) -> Result<(Package
 fn package_for(p: &Path, shown: Option<crate::embedded::Shown>) -> Result<(Package, Vec<String>), String> {
     if !translated(p) {
         let mut warnings = vec![];
-        let mut q = match Package::open(p) {
+        let whole = if is_salvaged(p) { Err(ooxml::Error::Corrupt(String::new())) } else { Package::open(p) };
+        let mut q = match whole {
             Err(e) => {
-                let x = std::fs::read(p).ok().and_then(|b| cut(&b)).ok_or_else(|| e.to_string())?;
-                warnings.push(CUT.into());
+                let fits = std::fs::metadata(p).is_ok_and(|m| m.len() <= MOST_SALVAGED);
+                let (x, why) = fits.then(|| std::fs::read(p).ok()).flatten().and_then(|b| cut(p, &b)).ok_or_else(|| e.to_string())?;
+                warnings.push(why.into());
                 Package::from_bytes(x).map_err(|e| e.to_string())?
             }
             Ok(q) => q,

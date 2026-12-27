@@ -17,23 +17,29 @@
 </p>
 
 <p align="center">
-  <a href="#download">Download</a> · <a href="#features">Features</a> · <a href="#languages">Languages</a> · <a href="#why-rustyoffice">Benchmarks</a> · <a href="#build-from-source">Build</a> · <a href="README.es.md">Leer en español</a>
+  <a href="#download">Download</a> · <a href="#features">Features</a> · <a href="#languages">Languages</a> · <a href="#why-rustyoffice">Benchmarks</a> · <a href="docs/guide.md">Guide</a> · <a href="#build-from-source">Build</a> · <a href="README.es.md">Leer en español</a>
 </p>
 
 ![RustyWriter, RustyCalc, RustyImpress and RustyDraw](docs/images/hero.png)
 
 > **Status: alpha.** v0.13.0-alpha is the latest release. RustyOffice handles everyday documents, but it is young and changing fast: keep backups of anything important, and please [report what breaks](https://github.com/mixtoko/rustyoffice/issues).
 
-## The suite
-| App | For | Opens and saves |
-|---|---|---|
-| **RustyWriter** | text documents | `.docx`, `.docm`, `.dotx`, `.txt`, `.md`, `.html` |
-| **RustyCalc** | spreadsheets | `.xlsx`, `.xlsm`, `.xltx`, `.xlsb`, `.csv`, `.tsv`, `.tab` |
-| **RustyImpress** | presentations | `.pptx`, `.pptm`, `.ppsx`, `.potx`, `.odp` |
-| **RustyDraw** | drawings and diagrams | `.odg` (also opens `.otg`, `.fodg` and `.pdf`) |
-| **RustyOffice** | launcher | new document, open, recent files |
+## In a minute
+- **What it is:** a text processor, a spreadsheet, presentations and drawings in one small program that opens at once. Free software, for Windows, macOS and Linux, without an account and without sending your documents anywhere.
+- **Who it is for:** anyone who opens, writes and prints letters, reports, accounts and slides, also those that come in `.docx`, `.xlsx`, `.pptx` or OpenDocument, and wants it fast or has an old computer.
+- **Who it is not for yet:** those who depend on macros, databases or writing several people at once in the cloud, and those who cannot keep a copy of what matters: it is an alpha. [What does not work](#status-and-roadmap).
+- **To start:** get [the package for your system](#download), press F1 for the [guide](docs/guide.md), and if you come from another suite, see [where everything is](docs/coming-from-office.md).
 
-Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates), `.xlsb` and `.rtf` open in the matching app through an in-memory translation and can be edited; saving one offers the modern format instead of overwriting it. OpenDocument files (`.odt`, `.ods`, `.odp`, `.odg`) open and save through the same in-memory translation; whatever cannot be translated opens through LibreOffice, if it is installed. Shapes, charts and pivot tables cross between both families, and old `.xls` files bring their pictures, shapes, charts, conditional formatting and validation.
+## The suite
+| App | For | Opens and saves | Also opens |
+|---|---|---|---|
+| **RustyWriter** | text documents | `.docx`, `.docm`, `.dotx`, `.dotm`, `.odt`, `.ott`, `.rtf`, `.txt`, `.md`, `.html` | `.doc`, `.dot`, `.fodt`, `.odm` |
+| **RustyCalc** | spreadsheets | `.xlsx`, `.xlsm`, `.xltx`, `.xltm`, `.ods`, `.ots`, `.csv`, `.tsv`, `.tab` | `.xls`, `.xlt`, `.xlsb`, `.fods` |
+| **RustyImpress** | presentations | `.pptx`, `.pptm`, `.ppsx`, `.ppsm`, `.potx`, `.potm`, `.odp`, `.otp` | `.ppt`, `.pps`, `.pot`, `.fodp` |
+| **RustyDraw** | drawings and diagrams | `.odg`, `.otg` | `.fodg`, `.pdf` |
+| **RustyOffice** | launcher | new document, open, recent files | |
+
+What is only opened can be edited too: saving it offers the modern format instead of overwriting it. Before writing over an `.rtf`, RustyWriter says what would be lost. OpenDocument and the old Office formats go through an in-memory translation; a file that cannot be translated can be seen with LibreOffice, if it is installed. Shapes, charts and pivot tables cross between both families, and old `.xls` files bring their pictures, shapes, charts, conditional formatting and validation.
 
 <p align="center"><img src="docs/images/launcher.png" width="640" alt="The RustyOffice launcher with recent files"></p>
 
@@ -152,7 +158,7 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 
 **How do I…?** Press F1 in any app, or [read the guide here](docs/guide.md).
 
-**Coming from Microsoft Office or LibreOffice.** The commands are in menus and toolbars, or in a ribbon with tabs laid out as people who come from Microsoft Office know them: *View > Interface*. The keyboard shortcuts of Microsoft Office are one choice away in *Tools > Preferences*. And *Help > Find a Command* (Shift+Esc) understands the names that those programs use: type "Freeze Panes" or "Merge and Center" and it takes you there, in any of the twelve languages.
+**Coming from Microsoft Office or LibreOffice.** The commands are in menus and toolbars, or in a ribbon with tabs laid out as people who come from Microsoft Office know them: *View > Interface*. The keyboard shortcuts of Microsoft Office are one choice away in *Tools > Preferences*. And *Help > Find a Command* (Shift+Esc) understands the names that those programs use: type "Freeze Panes" or "Merge and Center" and it takes you there, in any of the twelve languages. **[Where everything is, and what there is not](docs/coming-from-office.md)**.
 
 ![RustyWriter with the ribbon in place of the menus](docs/images/writer-ribbon.png)
 
@@ -237,13 +243,29 @@ cd rustyoffice
 On Windows and macOS, `cargo build --release -p rustyoffice` builds `target/release/rustyoffice`; the packages are made by `tools/packaging/` (see `.github/workflows/release.yml`).
 
 ## Status and roadmap
-RustyOffice is an alpha: it handles everyday documents, but expect rough edges. Things that do not work yet:
-- Macros are kept when saving (except those of `.xlsb` and the old binary formats), but never run. The "password to modify" of old `.ppt` files is not read.
-- Digital signatures: revocation is not checked (no OCSP or CRL: nothing goes to the network), signatures carry no timestamp (XAdES-T, PAdES-T), signatures added to a PDF are invisible (no signature box on the page), macro signatures are not read, and password-protected documents cannot be signed yet. Signatures with SHA-1 or RSA keys under 2048 bits are shown as valid with a weak algorithm, and certificates not meant for signing documents (such as those of web servers) as not valid. On Windows, certificates are shown as not verified, since the system's roots are not read.
+RustyOffice is an alpha: it handles everyday documents, but expect rough edges. What it does not do, with what affects most people first:
+
+**Before relying on it**
+- It has not been tested with Microsoft Office itself: what it writes is checked with LibreOffice. Keep a copy of what matters.
 - OpenDocument support is newer than the Office formats and less tested: keep a copy of important `.odt`, `.ods` and `.odp` files.
-- Windows and macOS builds are new and less tested than Linux.
-- Tagged PDFs only claim PDF/UA when every picture has alternative text, and have not been checked with a PDF/UA validator; slides are tagged as paragraphs in drawing order. PDF forms are left out of PDF/A files (their fonts are not embedded) and dates are plain text fields. EPUB books have no embedded fonts, equations as MathML or charts (only their alternative text).
-- PDF import draws the text with the fonts embedded in the PDF, which usually carry only the letters the document uses: other letters typed into it are drawn with the installed font of that name, or a similar one. Type 3 fonts that say which letters they draw, and those of right-to-left and Indic scripts, are replaced by installed ones. Mesh and function shadings, and patterns repeated hundreds of times, become plain colours; and soft masks of whole groups are ignored.
+- Windows and macOS builds are new and less tested than Linux, and are not signed by a publisher known to the system, so that it warns when installing them.
+
+**What there is not**
+- Macros never run. They are kept when saving in the same family of formats, except those of `.xlsb` and the old binary formats.
+- The "password to modify" of old `.ppt` files is not read: they can be changed without it.
+- No databases, no connections to them, and no writing several people at once.
+- In RustyCalc, no chart sheets, no picture behind the cells and no calculated items in pivot tables (calculated fields, yes). Charts on maps and 3D models are not made.
+- [What to do in each case](docs/coming-from-office.md#what-there-is-not).
+
+**PDF and e-books**
+- Opening a PDF draws the text with the fonts embedded in it, which usually carry only the letters the document uses: other letters typed into it are drawn with the installed font of that name, or a similar one. Type 3 fonts that say which letters they draw, and those of right-to-left and Indic scripts, are replaced by installed ones. Mesh and function shadings, and patterns repeated hundreds of times, become plain colours; and soft masks of whole groups are ignored.
+- Tagged PDFs only claim PDF/UA when every picture has alternative text, and have not been checked with a PDF/UA validator; slides are tagged as paragraphs in drawing order. PDF forms are left out of PDF/A files (their fonts are not embedded) and dates are plain text fields.
+- EPUB books have no embedded fonts, no charts (only their alternative text), and equations as plain text.
+
+**Digital signatures**
+- Revocation is not checked (no OCSP or CRL: nothing goes to the network), signatures carry no timestamp (XAdES-T, PAdES-T), and macro signatures are not read.
+- On Windows, certificates are shown as not verified, since the system's roots are not read.
+- Signatures with SHA-1 or RSA keys under 2048 bits are shown as valid with a weak algorithm, and certificates not meant for signing documents (such as those of web servers) as not valid.
 
 ## Contributing
 Contributions are welcome in English or Spanish: see [CONTRIBUTING.md](CONTRIBUTING.md). Development follows git flow: **pull requests go to `develop`**. Code and comments are in English; interface strings are written in Spanish and translated in `crates/app/i18n/<lang>.tsv` (`tools/i18n_extract.py` lists what each language lacks).

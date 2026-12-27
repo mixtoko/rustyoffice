@@ -254,8 +254,8 @@ no es un libro de Excel	het is geen Excel-werkmap
 el libro no tiene hojas	de werkmap heeft geen werkbladen
 No se pudo crear el ODS: {}	De ODS kon niet worden gemaakt: {}
 Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	Sommige formules kunnen niet in ODS worden opgeslagen ({}): de waarde wordt opgeslagen.
-Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	Een beveiligingswachtwoord van Excel kan niet in ODS worden opgeslagen: de werkmapstructuur blijft zonder wachtwoord beveiligd.
-Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Een beveiligingswachtwoord van Excel kan niet in ODS worden opgeslagen: het werkblad blijft zonder wachtwoord beveiligd.
+La contraseña con la que Excel protege la estructura del libro solo la pide RustyOffice: en otros programas sigue protegida, pero se puede desproteger sin ella.	Alleen RustyOffice vraagt om het wachtwoord waarmee Excel de werkmapstructuur beveiligt: in andere programma's blijft die beveiligd, maar de beveiliging kan zonder wachtwoord worden opgeheven.
+La contraseña de una hoja protegida en Excel solo la pide RustyOffice: en otros programas la hoja sigue protegida, pero se puede desproteger sin ella.	Alleen RustyOffice vraagt om het wachtwoord van een in Excel beveiligd werkblad: in andere programma's blijft het werkblad beveiligd, maar de beveiliging kan zonder wachtwoord worden opgeheven.
 Algún nombre definido no se pudo traducir.	Een gedefinieerde naam kon niet worden omgezet.
 Las hojas de gráfico y de macros no se guardan en ODS.	Diagram- en macrobladen worden niet in ODS opgeslagen.
 Las tablas de Excel se guardan como rangos normales.	Excel-tabellen worden als gewone bereiken opgeslagen.
@@ -853,6 +853,7 @@ la tabla de referencias cruzadas está rota	de kruisverwijzingstabel is beschadi
 no hay tabla de referencias cruzadas	er is geen kruisverwijzingstabel
 un PDF cifrado no se puede firmar todavía	een versleutelde PDF kan nog niet worden ondertekend
 firmarlo cambiaría lo que cubren las firmas anteriores	ondertekenen zou wijzigen wat de eerdere handtekeningen dekken
+el recuadro, junto con los de las otras firmas, taparía más de un cuarto de una página ya firmada: hazlo más pequeño, ponlo en otra página o firma sin él	het vak zou samen met die van de andere handtekeningen meer dan een kwart van een al ondertekende pagina bedekken: maak het kleiner, zet het op een andere pagina of onderteken zonder vak
 Es la cabecera de una tabla: escribe un nombre de columna	Dit is de kop van een tabel: voer een kolomnaam in
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Een tabelnaam begint met een letter of “_” en bevat alleen letters, cijfers, “_” en punten
 El nuevo rango tiene que tocar la tabla	Het nieuwe bereik moet de tabel overlappen
@@ -977,7 +978,7 @@ ese título no puede cambiar más de nivel	die kop kan niet verder van niveau ve
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	samengevoegde cellen, validatieregels en voorwaardelijke opmaak worden niet opgeslagen
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	dit bestand is door een eerdere versie geschreven en andere programma's openen het niet: sla het op om het te herstellen
 este archivo lo escribió una versión anterior y puede que otros programas no lo abran: guárdalo para repararlo	dit bestand is door een eerdere versie geschreven en andere programma's openen het misschien niet: sla het op om het te herstellen
-los gráficos y las tablas de un grupo girado se quedan derechos	de grafieken en tabellen van een gedraaide groep blijven rechtop
+otros programas verán derechas las tablas giradas	andere programma’s tonen de gedraaide tabellen rechtop
 los rótulos de Fontwork se quedan con un solo color y sin el fondo ni el borde de su recuadro	Fontwork-teksten houden één kleur over en verliezen de achtergrond en de rand van hun kader
 el gráfico copiado no se entiende	de gekopieerde grafiek kan niet worden gelezen
 algunas anotaciones del PDF no se entienden y no se muestran	sommige aantekeningen van de PDF worden niet begrepen en niet getoond
@@ -1363,7 +1364,7 @@ Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Te v
 Esa celda ya tiene un comentario	Die cel heeft al een opmerking
 Escribe algo en el comentario	Schrijf iets in de opmerking
 Ese comentario ya tiene demasiadas respuestas	Die opmerking heeft al te veel antwoorden
-las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	antwoorden op opmerkingen worden als losse opmerkingen opgeslagen, na elkaar
+otros programas verán las respuestas a los comentarios como comentarios sueltos, uno detrás de otro	andere programma’s tonen de antwoorden op opmerkingen als losse opmerkingen, na elkaar
 ese comentario no se puede resolver	die opmerking kan niet worden opgelost
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	die opmerking hoort bij een object of tekst van de dia: ze kan niet worden verplaatst
 alguna imagen recortada que rellena una forma se ve entera	een bijgesneden afbeelding die een vorm vult, is in haar geheel te zien
@@ -1428,3 +1429,11 @@ los zooms se guardan como imágenes con enlace: al presentar no se acercan ni vu
 Zoom de resumen	Overzichtszoom
 Zoom de sección	Sectiezoom
 Dentro del archivo había otros que este programa no conoce, y no se han conservado.	In het bestand zaten andere bestanden die dit programma niet kent; ze zijn niet bewaard.
+esas notas tienen algo que no se puede llevar	die noten bevatten iets dat niet kan worden meegenomen
+no hay notas al final	er zijn geen eindnoten
+no hay notas al pie	er zijn geen voetnoten
+Elige una celda de los datos, debajo de su título	Kies een cel van de gegevens, onder de titel
+los permisos del PDF no dejan firmarlo	de machtigingen van de PDF staan ondertekenen niet toe
+Los vínculos de los gráficos con su libro se guardan, pero otros programas no los ven: solo el gráfico con los datos que tiene.	De koppelingen van de grafieken met hun werkmap worden bewaard, maar andere programma’s zien ze niet: alleen de grafiek met de gegevens die hij heeft.
+Selecciona las líneas que quieres unir	Selecteer de regels die u wilt samenvoegen
+Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreOffice los enseña.	Verborgen afbeeldingen en tekstvakken worden zo in ODT opgeslagen, maar LibreOffice toont ze.

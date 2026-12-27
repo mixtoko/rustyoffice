@@ -87,10 +87,10 @@ impl SheetView {
     pub fn is_picture(&self, k: usize) -> bool {
         self.workbook.sheets.get(self.idx).and_then(|h| h.controls.get(k)).is_some_and(|c| c.kind.is_picture())
     }
-    /// Everything over the cells, from the back to the front.
+    /// Everything that is seen over the cells, from the back to the front.
     pub fn all_items(&self) -> Vec<Item> {
         let Some(h) = self.workbook.sheets.get(self.idx) else { return vec![] };
-        (0..h.objects.len()).map(Item::Object).chain((0..h.controls.len()).map(Item::Control)).collect()
+        (0..h.objects.len()).filter(|k| !h.objects[*k].hidden).map(Item::Object).chain((0..h.controls.len()).map(Item::Control)).collect()
     }
     /// The box around some, in pixels of the sheet.
     pub fn box_of(&self, v: &[Item]) -> Option<[f64; 4]> {

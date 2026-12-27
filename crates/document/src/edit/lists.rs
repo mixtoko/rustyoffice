@@ -371,24 +371,83 @@ impl Editor {
         self.step(sel, false, |e| {
             for p in v {
                 let level = e.paragraph(p).and_then(|x| x.prop.num).filter(|n| n.0 > 0).map_or(0, |n| n.1);
-                let (pp, i, mut x) = e.place(p)?;
-                if x.child("pPr").is_none() {
-                    let q = e.e("pPr", &[]);
-                    x.children.insert(0, Child::E(q));
-                }
-                let mut k = e.e("numPr", &[]);
-                let l = e.e("ilvl", &[("val", &level.to_string())]);
-                let m = e.e("numId", &[("val", &num.to_string())]);
-                k.children = vec![Child::E(l), Child::E(m)];
-                let Some(q) = x.child_mut("pPr") else { continue };
-                q.remove("numPr");
-                q.remove("ind");
-                if let Some(s) = &style {
-                    s.put(e, q, true);
-                }
-                insert(q, k, PPR_ORDER);
-                e.set_paragraph(pp, i, x);
+                e.put_in_list(p, num, level as usize, &style)?;
             }
+            e.pending.all = true;
+            Ok(sel)
+        })
+    }
+
+    fn put_in_list(&mut self, p: u32, num: i64, level: usize, style: &Option<ListStyle>) -> R<()> {
+        let (pp, i, mut x) = self.place(p)?;
+        if x.child("pPr").is_none() {
+            let q = self.e("pPr", &[]);
+            x.children.insert(0, Child::E(q));
+        }
+        let mut k = self.e("numPr", &[]);
+        let l = self.e("ilvl", &[("val", &level.to_string())]);
+        let m = self.e("numId", &[("val", &num.to_string())]);
+        k.children = vec![Child::E(l), Child::E(m)];
+        if let Some(q) = x.child_mut("pPr") {
+            q.remove("numPr");
+            q.remove("ind");
+            if let Some(s) = style {
+                s.put(self, q, true);
+            }
+            insert(q, k, PPR_ORDER);
+            self.set_paragraph(pp, i, x);
+        }
+        Ok(())
+    }
+    /// The list, and its level, whose next number is what has been typed at the start of a
+    /// paragraph: "4)" when the last item of one above is "3)".
+    pub fn list_that_goes_on(&mut self, p: u32, typed: &str) -> Option<(i64, usize)> {
+        // Only what can be a number of a list: the whole document is not gone through for nothing.
+        if typed.chars().count() > 8 || !typed.ends_with(['.', ')']) || !typed.contains(char::is_alphanumeric) {
+            return None;
+        }
+        let k = *self.order.get(&p)?;
+        let mut seen: Vec<(i64, i64)> = vec![];
+        let mut last: Vec<(i64, i64, String)> = vec![];
+        for q in self.ids[..k].iter().rev() {
+            let Some(x) = self.paragraph(*q) else { continue };
+            let Some((num, level)) = x.prop.num.filter(|n| n.0 > 0).map(|n| (n.0, n.1 as i64)) else { continue };
+            // The last item of each level of each list.
+            if seen.contains(&(num, level)) {
+                continue;
+            }
+            // Those further up are not what is being gone on with.
+            if seen.len() == 32 {
+                break;
+            }
+            seen.push((num, level));
+            if let Some(m) = &x.mark {
+                last.push((num, level, m.text.trim().to_string()));
+            }
+        }
+        if last.is_empty() {
+            return None;
+        }
+        let (_, a) = self.numbering_tree().ok()?;
+        last.into_iter().find_map(|(num, level, mark)| {
+            let (x, n) = abstract_of(&a, num)?;
+            let l = read_levels(x, Some(n)).into_iter().nth(level as usize)?;
+            let own = format!("%{}", level + 1);
+            // With the number of another level ("2.1") it would have to be known where that one goes.
+            if l.format == "bullet" || l.text.matches('%').count() != 1 || !l.text.contains(&own) {
+                return None;
+            }
+            let shown = |n: i64| l.text.replace(&own, &crate::number(n, &l.format)).trim() == typed;
+            let n = (1..=999).find(|n| shown(*n))?;
+            (l.text.replace(&own, &crate::number(n - 1, &l.format)).trim() == mark).then_some((num, level as usize))
+        })
+    }
+    /// The paragraph becomes one more item of a list that there is above.
+    pub fn go_on_with_list(&mut self, sel: Selection, (num, level): (i64, usize)) -> R<Selection> {
+        let p = sel.1.p;
+        let style = self.list_style(Some(p), true)?;
+        self.step(sel, false, |e| {
+            e.put_in_list(p, num, level, &style)?;
             e.pending.all = true;
             Ok(sel)
         })

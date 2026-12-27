@@ -254,8 +254,8 @@ no es un libro de Excel	to nie jest skoroszyt programu Excel
 el libro no tiene hojas	skoroszyt nie ma arkuszy
 No se pudo crear el ODS: {}	Nie udało się utworzyć pliku ODS: {}
 Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	Niektórych formuł nie można zapisać w ODS ({}): zapisywana jest ich wartość.
-Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	Hasła ochrony programu Excel nie można zapisać w ODS: struktura skoroszytu pozostaje chroniona bez hasła.
-Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Hasła ochrony programu Excel nie można zapisać w ODS: arkusz pozostaje chroniony bez hasła.
+La contraseña con la que Excel protege la estructura del libro solo la pide RustyOffice: en otros programas sigue protegida, pero se puede desproteger sin ella.	O hasło, którym Excel chroni strukturę skoroszytu, pyta tylko RustyOffice: w innych programach pozostaje ona chroniona, ale ochronę można usunąć bez hasła.
+La contraseña de una hoja protegida en Excel solo la pide RustyOffice: en otros programas la hoja sigue protegida, pero se puede desproteger sin ella.	O hasło arkusza chronionego w programie Excel pyta tylko RustyOffice: w innych programach arkusz pozostaje chroniony, ale ochronę można usunąć bez hasła.
 Algún nombre definido no se pudo traducir.	Nie udało się przekształcić jednej ze zdefiniowanych nazw.
 Las hojas de gráfico y de macros no se guardan en ODS.	Arkusze wykresów i makr nie są zapisywane w ODS.
 Las tablas de Excel se guardan como rangos normales.	Tabele programu Excel są zapisywane jako zwykłe zakresy.
@@ -853,6 +853,7 @@ la tabla de referencias cruzadas está rota	tablica odsyłaczy jest uszkodzona
 no hay tabla de referencias cruzadas	brak tablicy odsyłaczy
 un PDF cifrado no se puede firmar todavía	zaszyfrowanego pliku PDF nie można jeszcze podpisać
 firmarlo cambiaría lo que cubren las firmas anteriores	podpisanie zmieniłoby to, co obejmują wcześniejsze podpisy
+el recuadro, junto con los de las otras firmas, taparía más de un cuarto de una página ya firmada: hazlo más pequeño, ponlo en otra página o firma sin él	ramka wraz z ramkami innych podpisów zakryłaby ponad jedną czwartą już podpisanej strony: zmniejsz ją, umieść na innej stronie albo podpisz bez niej
 Es la cabecera de una tabla: escribe un nombre de columna	To jest nagłówek tabeli: wpisz nazwę kolumny
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Nazwa tabeli zaczyna się od litery lub „_” i zawiera tylko litery, cyfry, „_” i kropki
 El nuevo rango tiene que tocar la tabla	Nowy zakres musi się pokrywać z tabelą
@@ -977,7 +978,7 @@ ese título no puede cambiar más de nivel	ten nagłówek nie może już zmieni�
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	scalone komórki, reguły poprawności i formaty warunkowe nie są zapisywane
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	ten plik zapisała wcześniejsza wersja i inne programy go nie otwierają: zapisz go, aby go naprawić
 este archivo lo escribió una versión anterior y puede que otros programas no lo abran: guárdalo para repararlo	ten plik zapisała wcześniejsza wersja i inne programy mogą go nie otworzyć: zapisz go, aby go naprawić
-los gráficos y las tablas de un grupo girado se quedan derechos	wykresy i tabele obróconej grupy pozostają proste
+otros programas verán derechas las tablas giradas	inne programy pokażą obrócone tabele prosto
 los rótulos de Fontwork se quedan con un solo color y sin el fondo ni el borde de su recuadro	napisy Fontwork zachowują tylko jeden kolor i tracą tło oraz krawędź swojej ramki
 el gráfico copiado no se entiende	nie można odczytać skopiowanego wykresu
 algunas anotaciones del PDF no se entienden y no se muestran	niektóre adnotacje w pliku PDF są niezrozumiałe i nie są wyświetlane
@@ -1363,7 +1364,7 @@ Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Zbyt
 Esa celda ya tiene un comentario	Ta komórka ma już komentarz
 Escribe algo en el comentario	Napisz coś w komentarzu
 Ese comentario ya tiene demasiadas respuestas	Ten komentarz ma już za dużo odpowiedzi
-las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	odpowiedzi na komentarze są zapisywane jako osobne komentarze, jeden po drugim
+otros programas verán las respuestas a los comentarios como comentarios sueltos, uno detrás de otro	inne programy pokażą odpowiedzi na komentarze jako osobne komentarze, jeden po drugim
 ese comentario no se puede resolver	tego komentarza nie można rozwiązać
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	ten komentarz należy do obiektu lub tekstu slajdu: nie można go przenieść
 alguna imagen recortada que rellena una forma se ve entera	przycięty obraz wypełniający kształt jest widoczny w całości
@@ -1428,3 +1429,11 @@ los zooms se guardan como imágenes con enlace: al presentar no se acercan ni vu
 Zoom de resumen	Powiększenie podsumowania
 Zoom de sección	Powiększenie sekcji
 Dentro del archivo había otros que este programa no conoce, y no se han conservado.	W pliku były inne pliki, których ten program nie zna, i nie zostały zachowane.
+esas notas tienen algo que no se puede llevar	te przypisy zawierają coś, czego nie można przenieść
+no hay notas al final	brak przypisów końcowych
+no hay notas al pie	brak przypisów dolnych
+Elige una celda de los datos, debajo de su título	Wybierz komórkę danych, pod jej tytułem
+los permisos del PDF no dejan firmarlo	uprawnienia pliku PDF nie pozwalają go podpisać
+Los vínculos de los gráficos con su libro se guardan, pero otros programas no los ven: solo el gráfico con los datos que tiene.	Łącza wykresów z ich skoroszytem są zapisywane, ale inne programy ich nie widzą: tylko wykres z danymi, które ma.
+Selecciona las líneas que quieres unir	Zaznacz linie do połączenia
+Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreOffice los enseña.	Ukryte obrazy i pola tekstowe są zapisywane w ODT jako ukryte, ale LibreOffice je pokazuje.

@@ -142,7 +142,7 @@ impl App {
         let next = p.order.get(i + 1).copied();
         let (is_paused, elapsed) = (p.console.is_paused(), p.console.elapsed());
         let notes_size = p.console.size;
-        let pen = p.extra.ink.tool.is_some();
+        let pen = p.extra.ink.tool.is_some_and(|t| t != super::slides::ink::Tool::Eraser);
         let laser = p.laser;
         let typed = p.number.clone();
         let Some((sw, sh)) = self.show_size() else { return false };

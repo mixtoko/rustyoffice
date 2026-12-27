@@ -163,8 +163,11 @@ impl App {
         if std::mem::take(&mut self.shared.as_sheet) {
             return self.paste_as_sheet(c);
         }
+        if std::mem::take(&mut self.shared.as_picture) {
+            return self.paste_as_picture(c);
+        }
         if let Some(s) = self.shared.special.take() {
-            return self.paste_special(s, c);
+            return if matches!(self.view(), Some(View::Word(_))) { self.paste_special_in_text(s, c) } else { self.paste_special(s, c) };
         }
         let mut text = c.text();
         // Only a page, without its text beside it. A sheet takes it as it is, and with a picture that is what was copied.
@@ -253,7 +256,7 @@ impl App {
         if self.prepare_word().is_err() {
             return false;
         }
-        let Some(room) = self.tabs.get(self.current).and_then(|p| if let View::Word(v) = &p.view { v.editor() } else { None }).map(|e| e.room_in_line().map(|v| (v * 12700.) as i64)) else { return false };
+        let Some(room) = self.tabs.get(self.current).and_then(|p| if let View::Word(v) = &p.view { Some(v.editor()?.room_in_line(v.selection().ok()?.1)) } else { None }).map(|r| r.map(|v| (v * 12700.) as i64)) else { return false };
         let Some(d) = clip::guarded(|| odf::slides::to_writer::for_writer(&q, room[0], room[1]).ok()) else { return false };
         let pictures = d.pictures.into_iter().map(|p| (p.data, p.ext, p.kind)).collect();
         let g = NewGraphic { graphic: &d.graphic, name: &d.name, description: d.description.as_deref(), size: (d.width, d.height), pictures, charts: d.charts, names: odf::slides::to_writer::NAME };

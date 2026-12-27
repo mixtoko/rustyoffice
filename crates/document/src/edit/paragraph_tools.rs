@@ -154,8 +154,8 @@ impl Editor {
         let (parent, mut a, mut b) = self.siblings(sel)?;
         let p = self.root(parent).find(parent).ok_or("no se encuentra el párrafo")?;
         let tracks = self.doc.track_changes;
-        // Those whose end this author has struck out are one with the next.
-        let goes_on = |k: usize| matches!(&p.children[k], Child::E(x) if x.is("p") && resolve::mark_change(x).is_some_and(|m| resolve::deletes(m) && self.is_own(m)));
+        // Those whose end is struck out, by whoever it is, are one with the next.
+        let goes_on = |k: usize| matches!(&p.children[k], Child::E(x) if x.is("p") && resolve::mark_change(x).is_some_and(resolve::deletes));
         let beside = |k: usize, up: bool| {
             let is = |j: &usize| matches!(&p.children[*j], Child::E(x) if matches!(x.local(), "p" | "tbl" | "sdt" | "sectPr"));
             let j = if up { (0..k).rev().find(is) } else { (k + 1..p.children.len()).find(is) };
@@ -195,10 +195,17 @@ impl Editor {
         if tracks && moved.is_empty() {
             return Ok(sel);
         }
+        // From what is only there struck out, to the beginning of what follows it, that is what moves.
+        let shown = |s: TextPos| {
+            let gone = p.children[a..=b].iter().position(|h| matches!(h, Child::E(x) if x.id == s.p)).filter(|k| !block(&p.children[a + k]));
+            let next = gone.and_then(|k| p.children[a + k..=b].iter().find_map(|h| if let Child::E(x) = h { (x.is("p") && block(h)).then_some(x.id) } else { None }));
+            next.map_or(s, |p| TextPos { p, i: 0 })
+        };
+        let seen = (shown(sel.0), shown(sel.1));
         self.step(sel, false, |e| {
             e.pending.all = true;
             if tracks {
-                let to = [sel.0, sel.1].map(|s| e.in_line(s, &moved));
+                let to = [seen.0, seen.1].map(|s| e.in_line(s, &moved));
                 let (new, ids) = e.copies(&tracked_blocks::joined(moved), sel.0.p)?;
                 let to = to.map(|s| TextPos { p: ids.get(&s.p).copied().unwrap_or(s.p), i: s.i });
                 let to = (to[0], to[1]);
@@ -208,6 +215,8 @@ impl Editor {
                     e.put_struck(parent, k, 0, new);
                 } else {
                     e.put_struck(parent, k + 1, 0, new);
+                    // The last one may have its end struck out: what is put after it would be joined to it.
+                    e.end_before(parent, k + 1, false);
                     e.put_struck(parent, a, b + 1 - a, vec![]);
                 }
                 return Ok(to);

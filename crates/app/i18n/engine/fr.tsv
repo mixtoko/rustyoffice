@@ -259,8 +259,8 @@ no es un libro de Excel	ce n'est pas un classeur Excel
 el libro no tiene hojas	le classeur ne contient aucune feuille
 No se pudo crear el ODS: {}	Impossible de créer l'ODS : {}
 Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	Certaines formules ne peuvent pas être enregistrées en ODS ({}) : leur valeur est enregistrée.
-Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	Un mot de passe de protection Excel ne peut pas être enregistré en ODS : la structure du classeur reste protégée sans mot de passe.
-Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Un mot de passe de protection Excel ne peut pas être enregistré en ODS : la feuille reste protégée sans mot de passe.
+La contraseña con la que Excel protege la estructura del libro solo la pide RustyOffice: en otros programas sigue protegida, pero se puede desproteger sin ella.	Le mot de passe avec lequel Excel protège la structure du classeur n'est demandé que par RustyOffice : dans les autres programmes, elle reste protégée, mais on peut ôter la protection sans lui.
+La contraseña de una hoja protegida en Excel solo la pide RustyOffice: en otros programas la hoja sigue protegida, pero se puede desproteger sin ella.	Le mot de passe d'une feuille protégée dans Excel n'est demandé que par RustyOffice : dans les autres programmes, la feuille reste protégée, mais on peut ôter la protection sans lui.
 Algún nombre definido no se pudo traducir.	Un nom défini n'a pas pu être converti.
 Las hojas de gráfico y de macros no se guardan en ODS.	Les feuilles de diagramme et de macros ne sont pas enregistrées en ODS.
 Las tablas de Excel se guardan como rangos normales.	Les tableaux Excel sont enregistrés comme des plages simples.
@@ -872,6 +872,7 @@ la tabla de referencias cruzadas está rota	la table de références croisées e
 no hay tabla de referencias cruzadas	il n'y a pas de table de références croisées
 un PDF cifrado no se puede firmar todavía	un PDF chiffré ne peut pas encore être signé
 firmarlo cambiaría lo que cubren las firmas anteriores	le signer modifierait ce que couvrent les signatures précédentes
+el recuadro, junto con los de las otras firmas, taparía más de un cuarto de una página ya firmada: hazlo más pequeño, ponlo en otra página o firma sin él	le cadre, avec ceux des autres signatures, couvrirait plus d'un quart d'une page déjà signée : réduisez-le, placez-le sur une autre page ou signez sans lui
 # Calc tables
 Es la cabecera de una tabla: escribe un nombre de columna	C'est l'en-tête d'un tableau : saisissez un nom de colonne
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Le nom d'un tableau commence par une lettre ou « _ » et ne contient que des lettres, des chiffres, « _ » et des points
@@ -997,7 +998,7 @@ ese título no puede cambiar más de nivel	ce titre ne peut plus changer de nive
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	les cellules fusionnées, les règles de validation et les mises en forme conditionnelles ne sont pas enregistrées
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	ce fichier a été écrit par une version antérieure et d'autres programmes ne l'ouvrent pas : enregistrez-le pour le réparer
 este archivo lo escribió una versión anterior y puede que otros programas no lo abran: guárdalo para repararlo	ce fichier a été écrit par une version antérieure et d'autres programmes ne l'ouvriront peut-être pas : enregistrez-le pour le réparer
-los gráficos y las tablas de un grupo girado se quedan derechos	les graphiques et les tableaux d'un groupe pivoté restent droits
+otros programas verán derechas las tablas giradas	d’autres programmes montreront droits les tableaux pivotés
 los rótulos de Fontwork se quedan con un solo color y sin el fondo ni el borde de su recuadro	les textes Fontwork gardent une seule couleur et perdent le fond et la bordure de leur cadre
 el gráfico copiado no se entiende	le graphique copié est illisible
 algunas anotaciones del PDF no se entienden y no se muestran	certaines annotations du PDF ne sont pas comprises et ne sont pas affichées
@@ -1383,7 +1384,7 @@ Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Trop
 Esa celda ya tiene un comentario	Cette cellule a déjà un commentaire
 Escribe algo en el comentario	Écrivez quelque chose dans le commentaire
 Ese comentario ya tiene demasiadas respuestas	Ce commentaire a déjà trop de réponses
-las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	les réponses aux commentaires sont enregistrées comme des commentaires séparés, l'un après l'autre
+otros programas verán las respuestas a los comentarios como comentarios sueltos, uno detrás de otro	d’autres programmes montreront les réponses aux commentaires comme des commentaires séparés, l’un après l’autre
 ese comentario no se puede resolver	ce commentaire ne peut pas être résolu
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	ce commentaire est lié à un objet ou à un texte de la diapositive : il ne peut pas être déplacé
 alguna imagen recortada que rellena una forma se ve entera	une image rognée qui remplit une forme apparaît entière
@@ -1448,3 +1449,11 @@ los zooms se guardan como imágenes con enlace: al presentar no se acercan ni vu
 Zoom de resumen	Zoom de résumé
 Zoom de sección	Zoom de section
 Dentro del archivo había otros que este programa no conoce, y no se han conservado.	Le fichier en contenait d’autres que ce programme ne connaît pas ; ils n’ont pas été conservés.
+esas notas tienen algo que no se puede llevar	ces notes contiennent un élément qui ne peut pas être transféré
+no hay notas al final	il n'y a aucune note de fin
+no hay notas al pie	il n'y a aucune note de bas de page
+Elige una celda de los datos, debajo de su título	Choisissez une cellule des données, sous son titre
+los permisos del PDF no dejan firmarlo	les autorisations du PDF ne permettent pas de le signer
+Los vínculos de los gráficos con su libro se guardan, pero otros programas no los ven: solo el gráfico con los datos que tiene.	Les liens des graphiques vers leur classeur sont conservés, mais les autres programmes ne les voient pas : seulement le graphique avec ses données.
+Selecciona las líneas que quieres unir	Sélectionnez les lignes à réunir
+Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreOffice los enseña.	Les images et zones de texte masquées sont enregistrées comme telles en ODT, mais LibreOffice les affiche.

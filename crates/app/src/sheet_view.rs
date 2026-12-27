@@ -89,8 +89,19 @@ impl State {
         self.place_second(h);
     }
 }
-/// The cell of a link that a formula makes, what could be spent on finding it out, and the link.
-type LastLink = ((usize, u32, u32), u64, Option<spreadsheet::Link>);
+/// How long the pointer stays on a cell before its link is found out if it takes going through many others.
+const LINK_REST: Duration = Duration::from_millis(250);
+/// The link that a formula makes, the last that was asked for.
+struct LastLink {
+    cell: (usize, u32, u32),
+    /// What could be spent on finding it out.
+    most: u64,
+    link: Option<spreadsheet::Link>,
+    /// It takes more: when it is to be found out all the same, if the pointer is still there.
+    due: Option<Instant>,
+    /// That time has come.
+    rested: bool,
+}
 #[cfg(test)]
 thread_local!(pub static LINKS_WORKED_OUT: StdCell<usize> = const { StdCell::new(0) });
 pub struct SheetView {
@@ -114,6 +125,8 @@ pub struct SheetView {
     pub only: Option<Only>,
     /// Texts, numbers and formulas each in a colour of its own.
     pub colors: bool,
+    /// The row and the column of the active cell are marked.
+    pub cross: bool,
     pub changes: changes::Seen,
     /// The current one, among all of them (`hit`).
     pub which: usize,
@@ -286,6 +299,8 @@ fn whole_frame([x, y, w, h]: Rect, pane: Rect, px: f32) -> Rect {
 }
 /// Room for a number with the letters another program has in place of these, which may be wider:
 /// LibreOffice shows it as `###` if it does not fit.
+/// How much the row and the column of the active cell are tinted.
+pub const CROSS: f32 = 0.09;
 const OTHER_LETTERS: f32 = 1.08;
 
 impl SheetView {
@@ -295,7 +310,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { writing: None, last_link: Default::default(), workbook, idx, group: vec![], est, matches: vec![], in_shapes: vec![], sought: None, everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), turn: 0, letters: Default::default(), cameras: Default::default(), marking: false, slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], named: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), places: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], under_field: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { writing: None, last_link: Default::default(), workbook, idx, group: vec![], est, matches: vec![], in_shapes: vec![], sought: None, everywhere: false, in_formulas: false, only: None, colors: false, cross: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), turn: 0, letters: Default::default(), cameras: Default::default(), marking: false, slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], named: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), places: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], under_field: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -1032,7 +1047,7 @@ impl SheetView {
             o.extend(frame(b[0], b[1], b[2] - px, b[3] - px, 1.5, color));
         }
         // Objects.
-        for (i, ob) in h.objects.iter().enumerate() {
+        for (i, ob) in h.objects.iter().enumerate().filter(|o| !o.1.hidden) {
             let ((a, b), (c, d)) = (ends(ob.anchor, h, false, self.wider), ends(ob.anchor, h, true, 1.));
             let (x, y) = (xd(a), yd(c));
             let (w, hh) = (xd(b) - x, yd(d) - y);
@@ -1132,6 +1147,12 @@ impl SheetView {
         // Selection.
         let s = &self.est[self.idx];
         let r = self.extend(h, range(s));
+        if self.cross {
+            let c = bbox(&in_merge(s.cur.0, s.cur.1).unwrap_or(Range::single(s.cur.0, s.cur.1)));
+            for b in [[x0, c[1], x1 - x0, c[3]], [c[0], y0, c[2], y1 - y0]] {
+                o.push(Command::Overlay { x: b[0], y: b[1], w: b[2], h: b[3], color: t.accent, alpha: CROSS });
+            }
+        }
         let several = !s.others.is_empty();
         if several {
             self.paint_ranges(h, vis, r, &bbox, px, o, t);
@@ -1757,14 +1778,33 @@ impl SheetView {
     /// That of a formula. It is asked for several times each time the pointer moves: it is worked out once for each
     /// cell, until the workbook changes.
     fn formula_link(&self, at: (usize, u32, u32), h: &Sheet, most: u64) -> Option<spreadsheet::Link> {
-        if let Some((_, _, link)) = self.last_link.borrow().as_ref().filter(|x| x.0 == at && (x.1 >= most || x.2.is_some())) {
-            return link.clone();
+        let mut most = most;
+        if let Some(x) = self.last_link.borrow().as_ref().filter(|x| x.cell == at) {
+            if x.rested {
+                most = spreadsheet::eval::LINK_FOLLOWED;
+            }
+            if x.most >= most || x.link.is_some() {
+                return x.link.clone();
+            }
         }
         #[cfg(test)]
         LINKS_WORKED_OUT.with(|n| n.set(n.get() + 1));
-        let link = spreadsheet::eval::formula_link(&self.workbook, h, at.1, at.2, most);
-        self.last_link.replace(Some((at, most, link.clone())));
+        let r = spreadsheet::eval::link_or_cost(&self.workbook, h, at.1, at.2, most);
+        let due = (r.is_err() && most < spreadsheet::eval::LINK_FOLLOWED).then(|| Instant::now() + LINK_REST);
+        let link = r.unwrap_or(None);
+        self.last_link.replace(Some(LastLink { cell: at, most, link: link.clone(), due, rested: false }));
         link
+    }
+    /// When to look for the link that was left because of what it costs.
+    pub fn link_due(&self) -> Option<Instant> {
+        self.last_link.borrow().as_ref()?.due
+    }
+    /// That time has come: it is looked for, once, the next time it is asked for. Says if it was so.
+    pub fn link_rests(&self, now: Instant) -> bool {
+        let mut l = self.last_link.borrow_mut();
+        let Some(l) = l.as_mut().filter(|l| l.due.is_some_and(|t| t <= now)) else { return false };
+        (l.due, l.rested) = (None, true);
+        true
     }
     pub fn go_to_cell(&mut self, f: u32, c: u32) {
         self.leave_entry((f, c));

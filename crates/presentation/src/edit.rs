@@ -337,6 +337,8 @@ pub struct Editor {
     copied_parts: HashSet<String>,
     /// Part names already used, so none is repeated.
     used: HashSet<String>,
+    /// How far those of the charts go: a deck may have thousands.
+    chart_names: ooxml::chart::parts::Names,
     /// The first number that may be free for each kind of part.
     free: crate::HashMap<String, usize>,
     /// Names of the parts that are only made when saving, by what they are for: the same in each save.
@@ -629,6 +631,7 @@ impl Editor {
             charts: vec![],
             copied_parts: Default::default(),
             used,
+            chart_names: Default::default(),
             free: crate::HashMap::new(),
             named: crate::HashMap::new(),
             written: vec![],
@@ -2018,6 +2021,7 @@ impl Editor {
             charts: self.charts.clone(),
             copied_parts: Default::default(),
             used: self.used.clone(),
+            chart_names: self.chart_names.clone(),
             free: self.free.clone(),
             named: self.named.clone(),
             written: self.written.clone(),

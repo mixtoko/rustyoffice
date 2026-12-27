@@ -37,7 +37,7 @@ fn accept(b: &mut Bench) -> Option<String> {
 }
 
 /// The pointer over a cell with a link of a formula works it out once, whatever it is asked for and however it moves
-/// inside, and never when it would cost too much: that is only for the click.
+/// inside, and never when it would cost too much: that is for when it stays there, once, or for the click.
 #[test]
 fn links_of_formulas_are_not_worked_out_at_each_move() {
     use crate::sheet_view::LINKS_WORKED_OUT as TIMES;
@@ -64,6 +64,24 @@ fn links_of_formulas_are_not_worked_out_at_each_move() {
     // Another content of the workbook is another link.
     b.app.edit(|e, v| e.write(&mut v.workbook, 0, vec![(1, 0, "=HYPERLINK(\"#B7\")".into())])).unwrap();
     assert_eq!((times(&mut b, "A2", 3), b.app.target.clone()), (1, Some("#B7".into())));
+    // It stays there: it is found out then, and not again while it moves inside.
+    assert_eq!((times(&mut b, "A4", 3), b.app.target.clone()), (1, None));
+    let due = b.app.next_tick().unwrap();
+    assert_eq!((b.app.rested(), b.app.target.clone()), (None, None));
+    std::thread::sleep(due.saturating_duration_since(std::time::Instant::now()));
+    TIMES.set(0);
+    assert_eq!((b.app.rested(), b.app.target.clone(), b.app.next_tick()), (Some(Cursor::Hand), Some("#C5".into()), None));
+    assert_eq!((times(&mut b, "A4", 20), b.app.target.clone(), b.app.rested()), (0, Some("#C5".into()), None));
+    // If it has gone to another place, nothing is.
+    times(&mut b, "B4", 1);
+    times(&mut b, "A4", 1);
+    times(&mut b, "C4", 1);
+    assert_eq!(b.app.next_tick(), None);
+    times(&mut b, "A4", 1);
+    b.app.move_to(-1., -1.);
+    std::thread::sleep(b.app.next_tick().unwrap().saturating_duration_since(std::time::Instant::now()));
+    TIMES.set(0);
+    assert_eq!((b.app.rested(), b.app.target.clone(), TIMES.get(), b.app.next_tick()), (Some(Cursor::Arrow), None, 0, None));
     // The click finds out what the pointer did not.
     let (x, y) = place(&mut b, "A4");
     let ctrl = Mods { ctrl: true, ..Mods::default() };

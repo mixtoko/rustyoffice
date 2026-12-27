@@ -197,6 +197,25 @@ fn table_kept_on_a_page() {
     let long = pages(5, n * 2, true, true);
     assert!(long[0].0 > 0 && long.iter().map(|p| p.0).sum::<usize>() == n * 2, "{long:?}");
 }
+/// A heading that begins with a break goes to the next page, and not to the one after it when what
+/// it stays with does not fit under the last lines.
+#[test]
+fn a_heading_with_a_break_leaves_no_empty_page() {
+    let doc_with = |lines: usize| {
+        let mut head = para("");
+        push_run(&mut head, RunContent::PageBreak);
+        head.chunks.extend(para("titulo").chunks);
+        head.prop.keep_next = true;
+        let mut under = para(&"texto ".repeat(20));
+        under.prop.keep_lines = true;
+        doc((0..lines).map(|_| Block::Paragraph(para("antes"))).chain([Block::Paragraph(head), Block::Paragraph(under)]).collect())
+    };
+    let full = (1..200).find(|n| build(&doc((0..*n).map(|_| Block::Paragraph(para("antes"))).collect())).len() > 1).unwrap() - 1;
+    for lines in 1..full {
+        let p = build(&doc_with(lines));
+        assert!(p.len() == 2 && p[1].text().trim_start().starts_with("titulo"), "{lines}: {}", p.len());
+    }
+}
 #[test]
 fn huge_and_floating_object() {
     let o = |anchor| {

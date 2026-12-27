@@ -5,6 +5,7 @@ pub mod fast_hash;
 pub mod key;
 pub mod light_sort;
 mod linked;
+pub mod listed;
 pub mod image_map;
 pub mod named_section;
 pub mod note_signs;
@@ -276,6 +277,8 @@ pub struct Package {
     last_rels: Option<(String, Option<Arc<Vec<u8>>>, Relationships)>,
     /// A part read with `xml` closes more than it opens: what follows has not been read.
     pub cut: bool,
+    /// It is read to write another file, and nobody will see it in a window: what only a window shows is not made.
+    pub unseen: bool,
     /// See [`outside`].
     linked: outside::Linked,
     allowance: Option<Arc<Allowance>>,
@@ -328,7 +331,7 @@ impl Package {
     }
     /// New document, made only of in-memory parts.
     pub fn new(parts: &[(&str, &str)]) -> Package {
-        let mut q = Package { zip: None, file: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false, linked: Default::default(), allowance: None };
+        let mut q = Package { zip: None, file: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false, unseen: false, linked: Default::default(), allowance: None };
         parts.iter().for_each(|(n, b)| q.set(n, b.as_bytes().to_vec()));
         q
     }
@@ -365,7 +368,7 @@ impl Package {
         }
         total = total.saturating_add(rows).min(MAX_TOTAL);
         // Each part may be read once, or a few times more: many sheets pointing at the same part do not get through.
-        Ok(Package { zip: Some(zip), file: None, index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false, linked: Default::default(), allowance: None })
+        Ok(Package { zip: Some(zip), file: None, index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false, unseen: false, linked: Default::default(), allowance: None })
     }
 
     pub fn exists(&self, n: &str) -> bool {

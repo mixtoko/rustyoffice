@@ -254,8 +254,8 @@ no es un libro de Excel	non é un libro de Excel
 el libro no tiene hojas	o libro non ten follas
 No se pudo crear el ODS: {}	Non se puido crear o ODS: {}
 Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	Hai fórmulas que non se poden gardar en ODS ({}): gárdase o seu valor.
-Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	Un contrasinal de protección de Excel non se pode gardar en ODS: a estrutura do libro queda protexida sen contrasinal.
-Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Un contrasinal de protección de Excel non se pode gardar en ODS: a folla queda protexida sen contrasinal.
+La contraseña con la que Excel protege la estructura del libro solo la pide RustyOffice: en otros programas sigue protegida, pero se puede desproteger sin ella.	O contrasinal co que Excel protexe a estrutura do libro só o pide RustyOffice: noutros programas segue protexida, pero pódese desprotexer sen el.
+La contraseña de una hoja protegida en Excel solo la pide RustyOffice: en otros programas la hoja sigue protegida, pero se puede desproteger sin ella.	O contrasinal dunha folla protexida en Excel só o pide RustyOffice: noutros programas a folla segue protexida, pero pódese desprotexer sen el.
 Algún nombre definido no se pudo traducir.	Algún nome definido non se puido traducir.
 Las hojas de gráfico y de macros no se guardan en ODS.	As follas de gráfica e de macros non se gardan en ODS.
 Las tablas de Excel se guardan como rangos normales.	As táboas de Excel gárdanse como intervalos normais.
@@ -853,6 +853,7 @@ la tabla de referencias cruzadas está rota	a táboa de referencias cruzadas est
 no hay tabla de referencias cruzadas	non hai táboa de referencias cruzadas
 un PDF cifrado no se puede firmar todavía	un PDF cifrado aínda non se pode asinar
 firmarlo cambiaría lo que cubren las firmas anteriores	asinalo cambiaría o que cobren as sinaturas anteriores
+el recuadro, junto con los de las otras firmas, taparía más de un cuarto de una página ya firmada: hazlo más pequeño, ponlo en otra página o firma sin él	o recadro, xunto cos das outras sinaturas, taparía máis dun cuarto dunha páxina xa asinada: faino máis pequeno, ponno noutra páxina ou asina sen el
 Es la cabecera de una tabla: escribe un nombre de columna	É a cabeceira dunha táboa: escriba un nome de columna
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	O nome dunha táboa comeza por unha letra ou «_» e só leva letras, números, «_» e puntos
 El nuevo rango tiene que tocar la tabla	O novo intervalo ten que tocar a táboa
@@ -977,7 +978,7 @@ ese título no puede cambiar más de nivel	ese título non pode cambiar máis de
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	as celas combinadas, as regras de validación e os formatos condicionais non se gardan
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	este ficheiro escribiuno unha versión anterior e outros programas non o abren: gárdao para reparalo
 este archivo lo escribió una versión anterior y puede que otros programas no lo abran: guárdalo para repararlo	este ficheiro escribiuno unha versión anterior e pode que outros programas non o abran: gárdao para reparalo
-los gráficos y las tablas de un grupo girado se quedan derechos	as gráficas e as táboas dun grupo xirado quedan dereitas
+otros programas verán derechas las tablas giradas	outros programas verán dereitas as táboas xiradas
 los rótulos de Fontwork se quedan con un solo color y sin el fondo ni el borde de su recuadro	os rótulos de Fontwork quedan cunha soa cor e sen o fondo nin o bordo do seu recadro
 el gráfico copiado no se entiende	non se pode ler a gráfica copiada
 algunas anotaciones del PDF no se entienden y no se muestran	algunhas anotacións do PDF non se entenden e non se mostran
@@ -1363,7 +1364,7 @@ Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Dema
 Esa celda ya tiene un comentario	Esa cela xa ten un comentario
 Escribe algo en el comentario	Escriba algo no comentario
 Ese comentario ya tiene demasiadas respuestas	Ese comentario xa ten demasiadas respostas
-las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	as respostas aos comentarios gárdanse como comentarios soltos, un detrás doutro
+otros programas verán las respuestas a los comentarios como comentarios sueltos, uno detrás de otro	outros programas verán as respostas aos comentarios como comentarios soltos, un detrás doutro
 ese comentario no se puede resolver	ese comentario non se pode resolver
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	ese comentario vai cun obxecto ou un texto da diapositiva: non se pode mover
 alguna imagen recortada que rellena una forma se ve entera	algunha imaxe recortada que enche unha forma vese enteira
@@ -1428,3 +1429,11 @@ los zooms se guardan como imágenes con enlace: al presentar no se acercan ni vu
 Zoom de resumen	Zoom de resumo
 Zoom de sección	Zoom de sección
 Dentro del archivo había otros que este programa no conoce, y no se han conservado.	Dentro do ficheiro había outros que este programa non coñece, e non se conservaron.
+esas notas tienen algo que no se puede llevar	esas notas teñen algo que non se pode levar
+no hay notas al final	non hai notas finais
+no hay notas al pie	non hai notas a rodapé
+Elige una celda de los datos, debajo de su título	Escolla unha cela dos datos, debaixo do título
+los permisos del PDF no dejan firmarlo	os permisos do PDF non deixan asinalo
+Los vínculos de los gráficos con su libro se guardan, pero otros programas no los ven: solo el gráfico con los datos que tiene.	As ligazóns das gráficas co seu libro gárdanse, pero outros programas non as ven: só a gráfica cos datos que ten.
+Selecciona las líneas que quieres unir	Seleccione as liñas que quere unir
+Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreOffice los enseña.	As imaxes e os cadros de texto ocultos gárdanse así en ODT, pero LibreOffice amósaos.

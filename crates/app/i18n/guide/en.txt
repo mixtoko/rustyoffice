@@ -1,4 +1,43 @@
+= writer calc impress draw
+* Open and save | file, format, extension, docx, xlsx, pptx, odt
+To change its name, folder or format:
+* Undo a mistake | go back, redo
+If you went back too far:
+* Get back what was not saved | crash, power cut, recovery copy, autosave
+If the program or the computer stops suddenly, the program offers what was not saved when you open it again.
+In {} you choose how often the copy is made.
+* Print | printer, copies, pages, double-sided, preview
+Choose which pages, and see beside it how they will look.
+* Use the shortcuts of Microsoft Office | keys, keyboard, Word, Excel, PowerPoint
+In {} choose Microsoft Office.
+To see them all:
+* Change the language or the size of the program | English, bigger menus, small letters, enlarge
+They are in {} and {}.
+To see only the document bigger:
+= writer calc impress
+* Start from a template | letter, CV, invoice, budget, model
+To save your own:
 = writer
+* Change the font | font, size, colour, bold, italic
+Select the text or, if it is all of it:
+For new documents to start with another one, choose it in {}.
+* Make a list | bullets, numbering, dashes, levels
+Type a hyphen or 1. and a space at the beginning of the line.
+Enter adds the next item, and Enter again without typing anything ends the list.
+Tab goes down a level, and Shift+Tab goes up.
+If the text is already there, select it.
+* Add a picture | photo, logo, size
+Click it and drag a corner to change its size.
+* Add a table | grid, add rows, columns
+Tab goes to the next cell and, in the last one, adds a row.
+To add several in the middle:
+* Change the margins or the paper | A4, letter, page size, orientation
+* Space out the lines or the paragraphs | line spacing, double spacing, space between paragraphs, indent
+Put the cursor in the paragraph, or select several.
+For the space before and after, and the indents:
+* Start on a new page | page break
+* Count the words | word count, characters, how many pages
+Those of the document are always in the bar at the bottom. For those of a part, select it.
 * Add a letterhead | header, logo
 Type the name and the address.
 If it is only for the first page, tick {}.
@@ -52,6 +91,31 @@ If it is already pasted, select it.
 Select it and choose {}.
 In the same menu, choose {}.
 = calc
+* Write a formula | add, subtract, multiply, divide, $
+Type = and the sum, such as =B2*C2, and press Enter.
+Instead of typing the name of a cell, you can click it.
+F4 fixes it ($B$2): it does not change when the formula is copied.
+* Add up a column | sum, total, AutoSum, average
+Go to the cell under the numbers.
+To see it without writing it, select the numbers: it is in the bar at the bottom.
+* Repeat a formula or go on with a series | fill, drag, copy down, months, dates
+Type the first one, or the first two of a series, and select them.
+Drag the small square in the corner, or double-click it to go as far as the list does.
+* Show currency, percentages or dates | number format, decimals, thousands
+Select the cells.
+To see more or fewer digits:
+* Change the width of a column | fit, ###, row height
+Drag the right edge of its letter, or double-click it to fit what it has.
+To give an exact measure:
+* Insert or delete rows and columns | add, remove
+Select as many as you want to add or remove.
+* Work with several sheets | tabs, rename, another sheet
+Double-click its tab to change its name.
+To use a cell of another sheet in a formula, type =, go to that sheet and click it.
+* Open what a bank or another program gives | CSV, separator, semicolon, accents
+Open the .csv file.
+If the columns, the dates or the accents come out wrong, change it in the band above the sheet.
+A .csv keeps neither colours nor formulas: to keep them, choose another format.
 * Keep the headings in view | freeze panes, freeze top row
 To freeze more, go to the first cell that should move.
 * Print on one page | fit to width, scale, shrink
@@ -97,6 +161,14 @@ In {}, untick {}.
 Drag a box around them.
 To keep them together:
 = impress
+* Add slides | new slide, duplicate, layout
+To change where the title and the content go:
+To start from one that is already there:
+* Give the presentation | slide show, full screen, projector, next slide
+Enter or a click goes on, Backspace goes back and Esc ends.
+A number and Enter go to that slide.
+* Add a picture | photo, logo, crop
+To take away what is not needed, select it.
 * Write notes for the speaker | speaker notes, notes page
 Type below the slide.
 To print them, choose {} in {}.
@@ -131,6 +203,10 @@ To keep several versions of it:
 * Change the order | move slides, overview
 Drag them into place.
 = draw
+* Draw a shape | rectangle, ellipse, arrow, colour, border
+Choose one and drag on the page.
+With Shift it is a square or a circle.
+For its border:
 * Join two shapes with a line | connector, organisation chart, flowchart
 Drag from one shape to the other: the line follows them when they move.
 * Fill in a PDF | form

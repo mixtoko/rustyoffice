@@ -698,6 +698,10 @@ pub(crate) fn prune(root: &mut Elem, removed: &BTreeSet<String>) {
         root.children.retain(|h| !matches!(h, Child::E(e) if e.is("timing")));
     }
 }
+/// Of the clips of a slide only what plays them is left: when each one starts, how loud, how many times.
+pub(crate) fn prune_to_playing(root: &mut Elem, clips: &BTreeSet<String>) {
+    ["entr", "exit", "emph", "path", "verb"].into_iter().for_each(|c| remove_class(root, clips, Some(c)));
+}
 /// The list of a slide's sequences, from its `timing`.
 pub(crate) fn root_list(timing: &mut Elem) -> Option<&mut Elem> {
     timing.child_mut("tnLst")?.child_mut("par").and_then(children_of_mut)

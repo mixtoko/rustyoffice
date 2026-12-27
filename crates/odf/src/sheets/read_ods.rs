@@ -628,6 +628,11 @@ fn hidden_start(m: &Node) -> Option<(u32, u32, f64, f64)> {
     Some((f, c, far()?, far()?)).filter(|_| f < MAX_ROWS && c < MAX_COLS)
 }
 
+/// LibreOffice writes it with the prefix of its own, and `draw:` is what others may say.
+fn is_hidden(m: &Node) -> bool {
+    m.attr("display").is_some_and(|d| matches!(d, "none" | "printer"))
+}
+
 /// A picture or a chart over the cells.
 struct Floating {
     /// Cell it is anchored to; its position is then relative to that cell, not to the sheet.
@@ -648,6 +653,7 @@ struct Floating {
     flip: (bool, bool),
     name: String,
     description: String,
+    hidden: bool,
     /// Of a picture: its brightness and colours, and its `fo:clip`.
     seen: ooxml::picture::Look,
     /// Its shadow and other effects, as the XLSX says them.
@@ -1339,7 +1345,7 @@ impl Ods {
     fn workbook(&mut self, l: &mut Reader) -> Result<(), Error> {
         if l.attr("table:structure-protected").as_deref() == Some("true") {
             let k = |n: &str| l.attr(n).map(|x| x.into_owned());
-            let c = super::protection::xlsx_keys(k("table:protection-key").as_deref(), k("table:protection-key-digest-algorithm").as_deref(), k("loext:protection-key-digest-algorithm-2").as_deref(), true);
+            let c = super::protection::xlsx_keys(&k, true);
             self.structure = Some(format!("<workbookProtection{c} lockStructure=\"1\"/>"));
         }
         self.own_book = l.attr("ro:excel").and_then(|s| excel_kept::read(&excel_kept::WORKBOOK, Some(&s)));
@@ -1878,7 +1884,7 @@ impl Ods {
         h.protected = l.attr("table:protected").as_deref() == Some("true");
         if h.protected {
             let k = |n: &str| l.attr(n).map(|x| x.into_owned());
-            h.keys = super::protection::xlsx_keys(k("table:protection-key").as_deref(), k("table:protection-key-digest-algorithm").as_deref(), k("loext:protection-key-digest-algorithm-2").as_deref(), false);
+            h.keys = super::protection::xlsx_keys(&k, false);
         }
         h.unprinted = l.attr_bool(b"table:print") == Some(b"false");
         if let Some(z) = l.attr("table:print-ranges") {
@@ -2818,7 +2824,7 @@ impl Ods {
                 let name = m.attr("name").unwrap_or("").chars().take(250).collect();
                 let text = |k: &str| m.child(k).map(|d| d.text.trim().to_string()).filter(|d| !d.is_empty());
                 let description = text("desc").or(text("title")).unwrap_or_default().chars().take(4_000).collect();
-                h.floating.push(Floating { cell, x: ends[0], y: ends[1], w: ends[2] - ends[0], h: ends[3] - ends[1], start: hidden_start(m), end, turn: None, name, description, seen: Default::default(), effects: String::new(), flip: Default::default(), clip: None, content: Placed::Group(v), z, joint: None, link: None });
+                h.floating.push(Floating { cell, x: ends[0], y: ends[1], w: ends[2] - ends[0], h: ends[3] - ends[1], start: hidden_start(m), end, turn: None, name, description, seen: Default::default(), effects: String::new(), flip: Default::default(), clip: None, content: Placed::Group(v), z, joint: None, link: None, hidden: is_hidden(m) });
             }
             return;
         }
@@ -2913,6 +2919,7 @@ impl Ods {
             z: m.num("z-index").unwrap_or(0),
             joint: super::connectors::read(m, None, None),
             link: None,
+            hidden: is_hidden(m),
         });
     }
     /// A control of a form, where it is seen.
@@ -2924,7 +2931,7 @@ impl Ods {
         let pt = |k: &str| m.attr(k).and_then(points).unwrap_or(0.);
         let end = m.attr("end-cell-address").filter(|_| cell.is_some()).and_then(|d| formulas::read_ref_odf(d).ok());
         let end = end.and_then(|r| Some((r.a.row?.0, r.a.col?.0, pt("end-x").max(0.), pt("end-y").max(0.))));
-        Floating { cell, x: pt("x"), y: pt("y"), w: pt("width").max(0.), h: pt("height").max(0.), start: hidden_start(m), end, turn: None, name: String::new(), description: String::new(), seen: Default::default(), effects: String::new(), flip: Default::default(), clip: None, content: Placed::Shape(String::new()), z: m.num("z-index").unwrap_or(0), joint: None, link: None }
+        Floating { cell, x: pt("x"), y: pt("y"), w: pt("width").max(0.), h: pt("height").max(0.), start: hidden_start(m), end, turn: None, name: String::new(), description: String::new(), seen: Default::default(), effects: String::new(), flip: Default::default(), clip: None, content: Placed::Shape(String::new()), z: m.num("z-index").unwrap_or(0), joint: None, link: None, hidden: is_hidden(m) }
     }
     /// The controls with their corners, as the XLSX has them, and their size in points. Among them
     /// are the objects, which are said by their place in `Ods::charts`.
@@ -3019,6 +3026,7 @@ impl Ods {
             clip: None,
             joint: super::connectors::read(m, Some(&r.xml), r.line),
             link: None,
+            hidden: is_hidden(m),
             content: if r.maths.is_empty() { Placed::Shape(r.xml) } else { Placed::Equation(Box::new(super::equations::Both::of(r.xml, &r.maths))) },
             z: m.num("z-index").unwrap_or(0),
         });
@@ -3154,7 +3162,8 @@ impl Ods {
         }
         let name = if m.name.is_empty() { format!("{} {id}", match m.content { Placed::Chart(_) => ooxml::word("Gráfico"), Placed::Image(_) => ooxml::word("Imagen"), Placed::Shape(_) | Placed::Equation(_) => ooxml::word("Forma"), Placed::Group(_) => ooxml::word("Grupo") }) } else { m.name.clone() };
         let description = if m.description.is_empty() { String::new() } else { format!(" descr=\"{}\"", escaped(&m.description)) };
-        let who = format!("<xdr:cNvPr id=\"{}\" name=\"{}\"{description}", id + 1, escaped(&name));
+        let hidden = if m.hidden { " hidden=\"1\"" } else { "" };
+        let who = format!("<xdr:cNvPr id=\"{}\" name=\"{}\"{description}{hidden}", id + 1, escaped(&name));
         let who = match m.link.as_deref() {
             Some((to, tip)) => {
                 let tip = if tip.is_empty() { String::new() } else { format!(" tooltip=\"{}\"", escaped(tip)) };

@@ -94,13 +94,6 @@ fn identifier(b: &[u8], salt: &str) -> String {
 /// Objects of the update: number, generation and the bytes between `obj` and `endobj`.
 pub type Objects = BTreeMap<u32, (u16, Vec<u8>)>;
 
-pub fn put(objs: &mut Objects, n: u32, g: u16, o: &Obj) -> Result<(), Error> {
-    let mut v = vec![];
-    write(o, &mut v)?;
-    objs.insert(n, (g, v));
-    Ok(())
-}
-
 /// The dictionary of an object, to change it.
 pub fn dict_of(f: &File, n: u32) -> Result<Dict, Error> {
     match f.get(n).as_deref() {
@@ -162,6 +155,11 @@ impl<'a> Update<'a> {
         self.objs.insert(n, (g, v));
         self.sealed.insert(n);
         Ok(())
+    }
+    /// Object `n` already written, with its strings encrypted if the file is (`File::seal`).
+    pub fn set_written(&mut self, n: u32, g: u16, v: Vec<u8>) {
+        self.objs.insert(n, (g, v));
+        self.sealed.insert(n);
     }
     /// Adds a new object, encrypted if the file is, and gives its number.
     pub fn add_sealed(&mut self, o: &Obj) -> Result<u32, Error> {
@@ -273,7 +271,16 @@ impl<'a> Update<'a> {
 /// For the tests and the fuzzer.
 #[doc(hidden)]
 pub fn check_kept(before: &[u8], after: &[u8], password: Option<&str>) -> Result<(), String> {
+    kept(before, after, password, false)
+}
+/// The same for signing, which also adds to the lists of annotations and fields, and to the tags.
+#[doc(hidden)]
+pub fn check_signed(before: &[u8], after: &[u8], password: Option<&str>) -> Result<(), String> {
+    kept(before, after, password, true)
+}
+fn kept(before: &[u8], after: &[u8], password: Option<&str>, signed: bool) -> Result<(), String> {
     const CHANGE: [&[u8]; 13] = [b"V", b"I", b"RV", b"AS", b"AP", b"XFA", b"AcroForm", b"Annots", b"Fields", b"SigFlags", b"StructTreeRoot", b"Extensions", b"Version"];
+    const TAGS: [&[u8]; 5] = [b"K", b"Nums", b"ParentTree", b"ParentTreeNextKey", b"Tabs"];
     let open = |b: &[u8]| File::open(b.to_vec(), password).map_err(|e| format!("{e:?}"));
     let (old, new) = (open(before)?, open(after)?);
     // A string or a dictionary that nobody closes goes on to the end of the file: with something
@@ -296,12 +303,13 @@ pub fn check_kept(before: &[u8], after: &[u8], password: Option<&str>) -> Result
         }
     }
     let rest = |o: &Obj| match o {
-        Obj::Dict(d) => Obj::Dict(Dict(d.0.iter().filter(|(k, _)| !CHANGE.contains(&&k[..])).cloned().collect())),
+        Obj::Dict(d) => Obj::Dict(Dict(d.0.iter().filter(|(k, _)| !CHANGE.contains(&&k[..]) && !(signed && TAGS.contains(&&k[..]))).cloned().collect())),
         o => o.clone(),
     };
     for n in old.entries().keys() {
         let (a, b) = (old.get(*n), new.get(*n));
         let same = match (a.as_deref(), b.as_deref()) {
+            (Some(Obj::Array(a)), Some(Obj::Array(b))) if signed => b.starts_with(a),
             (Some(a), Some(b)) => a == b || rest(a) == rest(b),
             // What could not be read before is nothing to keep.
             (a, _) => a.is_none(),

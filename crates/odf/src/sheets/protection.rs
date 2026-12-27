@@ -2,7 +2,8 @@
 //!
 //! ODS keeps one digest of the password (`table:protection-key`); XLSX keeps its own hashes.
 //! The ODS key travels inside the XLSX in RustyOffice's `ro:` attributes, so it comes back
-//! unchanged; an Excel 16-bit hash becomes the double hash LibreOffice writes, and back.
+//! unchanged; an Excel 16-bit hash becomes the double hash LibreOffice writes, and back. The salted
+//! one of Excel has no place in ODF: it goes in `ro:excel-key`, which other programs pass over.
 use super::escaped;
 use ooxml::key::Keys;
 use ooxml::xml::Node;
@@ -29,12 +30,26 @@ fn xml(v: Vec<(String, String)>) -> String {
     v.into_iter().map(|(k, x)| format!(" {k}=\"{}\"", escaped(&x))).collect()
 }
 
+/// The salted hash of Excel as it goes in `ro:excel-key`: algorithm, spins, salt and hash.
+fn kept((a, h, s, n): &(String, String, String, u32)) -> String {
+    [a, &n.to_string(), s, h].map(|x| x.replace(char::is_whitespace, "")).join(" ")
+}
+/// And back, if it is one.
+fn from_kept(s: &str) -> Option<(String, String, String, u32)> {
+    let mut v = s.split(' ');
+    let (a, n, s, h) = (v.next()?, v.next()?.parse().ok()?, v.next()?, v.next()?);
+    (v.next().is_none() && !a.is_empty() && !h.is_empty()).then(|| (a.into(), h.into(), s.into(), n))
+}
+
 /// XLSX attributes for an ODS key: `password` when it is Excel's hash, plus the key itself.
-pub(super) fn xlsx_keys(key: Option<&str>, alg: Option<&str>, alg2: Option<&str>, workbook: bool) -> String {
-    let Some(k) = key.filter(|k| !k.trim().is_empty()) else { return String::new() };
-    // ODF 1.2: SHA-1 when nothing is said.
-    let a = alg.unwrap_or(ooxml::key::ODF_SHA1);
-    xml(Keys::from_odf(k.trim(), a, alg2).attributes(workbook))
+pub(super) fn xlsx_keys(attr: &dyn Fn(&str) -> Option<String>, workbook: bool) -> String {
+    let mut c = match attr("table:protection-key").filter(|k| !k.trim().is_empty()) {
+        // ODF 1.2: SHA-1 when nothing is said.
+        Some(k) => Keys::from_odf(k.trim(), attr("table:protection-key-digest-algorithm").as_deref().unwrap_or(ooxml::key::ODF_SHA1), attr("loext:protection-key-digest-algorithm-2").as_deref()),
+        None => Keys::default(),
+    };
+    c.xlsx = attr("ro:excel-key").and_then(|s| from_kept(&s));
+    xml(c.attributes(workbook))
 }
 
 /// `sheetProtection` from the table and its `loext:table-protection`, if it is protected.
@@ -64,7 +79,7 @@ pub(super) fn sheet_xlsx(keys: &str, permissions: Option<&Node>) -> String {
     o
 }
 
-/// Key attributes for the ODS table or spreadsheet; `None` in the flag when a password is lost.
+/// Key attributes for the ODS table or spreadsheet; the flag, when only this program will ask for it.
 pub(super) fn odf_keys(p: &Node, workbook: bool) -> (String, bool) {
     let c = Keys::read(&|k: &str| p.attr(k).map(String::from), workbook);
     match c.for_odf() {
@@ -75,7 +90,7 @@ pub(super) fn odf_keys(p: &Node, workbook: bool) -> (String, bool) {
             }
             (o, false)
         }
-        None => (String::new(), c.any()),
+        None => (c.xlsx.as_ref().map_or(String::new(), |x| format!(" ro:excel-key=\"{}\"", escaped(&kept(x)))), c.any()),
     }
 }
 

@@ -220,7 +220,7 @@ pub(crate) fn read_old(p: &mut Package, vml: &str, drawn: Option<&str>, data: &m
     for (k, c) in v.into_iter().enumerate() {
         let part = c.picture.as_ref().and_then(|i| rels.get(i)).filter(|r| !r.external).map(|r| r.target.clone());
         let picture = crate::Picture { camera: Some(Arc::new(Camera { source: c.source.clone() })), frame: frame(c.painted.0, c.painted.1), ..crate::Picture::new(part.and_then(|t| data(p, &t)).unwrap_or_default()) };
-        h.objects.push(Object { anchor: c.place(h), content: Content::Image(picture), n: count + k, art: false });
+        h.objects.push(Object { anchor: c.place(h), content: Content::Image(picture), n: count + k, art: false, hidden: false });
     }
     h.old_cameras = true;
 }
@@ -787,6 +787,18 @@ impl Editor {
                 Ok(k)
             })
         })
+    }
+    /// A picture of some cells as they are now: it does not change with them.
+    pub fn insert_cells_picture(&mut self, l: &mut Workbook, i: usize, at: (u32, u32), (j, r): (usize, Range)) -> R<usize> {
+        if j >= l.sheets.len() {
+            return Err("Esa hoja ya no existe".into());
+        }
+        if !l.pay_for_cells(j, r, &mut MOST_EACH.clone()) {
+            return Err(TOO_MANY.into());
+        }
+        let (w, h) = l.size_seen(j, r).ok_or(TOO_MANY)?;
+        let b = Making::new(l, &self.shots).picture(j, r).ok_or(TOO_MANY)?;
+        self.insert_image(l, i, at, b.to_vec(), "png", ((w as u32).max(1), (h as u32).max(1)))
     }
     /// What somebody has written as the cells of a camera.
     fn looked(l: &Workbook, i: usize, source: &str) -> R<(Camera, usize, Range)> {

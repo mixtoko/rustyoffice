@@ -120,7 +120,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
             if let Some(c) = l.part(&d) {
                 let v = super::comments::from_pptx(&c.node, &who);
                 if v.iter().any(|c| c.answer) {
-                    l.p.warnings.insert("las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro".into());
+                    l.p.warnings.insert("otros programas verán las respuestas a los comentarios como comentarios sueltos, uno detrás de otro".into());
                 }
                 lam.comments.extend(v);
             }
@@ -800,7 +800,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                         continue;
                     }
                     super::groups::turn(&mut children, &all);
-                    if super::groups::any(&children, &|f| f.bbox.rot != 0. && matches!(f.kind, Kind::Chart(_) | Kind::Table(_))) {
+                    if super::groups::any(&children, &|f| f.bbox.rot != 0. && matches!(f.kind, Kind::Table(_))) {
                         self.p.warnings.insert(super::UPRIGHT.into());
                     }
                     let mut f = Shape::fresh(Kind::Group(vec![]));
@@ -1110,13 +1110,17 @@ impl<'z, 'b> Reader<'z, 'b> {
             let tb = self.table(t, c, &part.rels);
             f.look.shadow = t.child("tblPr").and_then(|p| super::look::shadow_of(p, &c.theme));
             f.kind = Kind::Table(tb);
+            if f.bbox.rot != 0. {
+                self.p.warnings.insert(super::UPRIGHT.into());
+            }
             return Some(f);
         }
         // Embedded objects with their preview image.
         if let Some(p) = d.find("pic") {
             let mut g = self.shape(p, part, c, Step::default(), false)?;
             let turned = g.bbox;
-            g.bbox = Rect { rot: turned.rot, fh: turned.fh, fv: turned.fv, ..f.bbox };
+            // The frame may be turned, and its picture in it.
+            g.bbox = Rect { rot: (turned.rot + f.bbox.rot).rem_euclid(360.), fh: turned.fh, fv: turned.fv, ..f.bbox };
             g.look.held = f.look.held;
             let object = d.find("oleObj").filter(|_| matches!(g.kind, Kind::Image { .. })).and_then(|o| {
                 let r = part.rels.get(o.rel("id")?).filter(|r| !r.external)?;
@@ -1137,6 +1141,9 @@ impl<'z, 'b> Reader<'z, 'b> {
         if let Some(g) = d.child("chart") {
             let path = g.rel("id").and_then(|i| part.rels.get(i)).filter(|r| !r.external).map(|r| r.target.clone());
             if let Some(o) = path.and_then(|p| super::charts::from_part(self.z, &p, &c.theme, &mut self.charts, (f.bbox.w, f.bbox.h), !self.of_text)) {
+                if o.link.is_some() && !self.of_text {
+                    self.p.warnings.insert(crate::chart::link::UNSEEN.trim_end_matches('.').into());
+                }
                 f.kind = Kind::Chart(self.p.charts.len());
                 self.p.charts.push(o);
                 return Some(f);
@@ -1151,6 +1158,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                 let mut children = vec![];
                 self.tree(&a.tree, &own, c, &mut children, Step { sx: 1., sy: 1., dx: f.bbox.x as f64, dy: f.bbox.y as f64 }, depth + 1, false);
                 if !children.is_empty() {
+                    super::groups::turn(&mut children, &f.bbox);
                     self.p.warnings.insert("los diagramas SmartArt se convierten en grupos de formas".into());
                     f.bbox = super::read_odp::box_of(&children);
                     f.kind = Kind::Group(children);

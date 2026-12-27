@@ -242,6 +242,23 @@ fn what_a_style_or_a_list_loses_is_told_only_if_used() {
     assert!(w.len() == 1 && w[0].contains("pasa a cifras"), "{w:?}");
 }
 
+/// Letters with the style of a paragraph, and a paragraph with one of letters, have none, as in Word.
+#[test]
+fn a_style_of_the_other_kind_is_not_named() {
+    let styles = "<w:style w:type=\"paragraph\" w:styleId=\"Pe\"><w:name w:val=\"Pe\"/></w:style><w:style w:type=\"character\" w:styleId=\"Ce\"><w:name w:val=\"Ce\"/><w:rPr><w:i/></w:rPr></w:style>";
+    let of = |p: &str, r: &str| {
+        let body = format!("<w:p><w:pPr><w:pStyle w:val=\"{p}\"/></w:pPr><w:r><w:rPr><w:rStyle w:val=\"{r}\"/></w:rPr><w:t>uno</w:t></w:r><w:r><w:rPr><w:rStyle w:val=\"{r}\"/><w:b/></w:rPr><w:t>dos</w:t></w:r></w:p>");
+        let c = from_docx(&docx(&body, styles, "", "", "")).unwrap();
+        testdir::package::check("styles", &c.bytes);
+        part(&c.bytes, "content.xml")
+    };
+    let x = of("Ce", "Pe");
+    assert!(!x.contains("\"Pe\"") && !x.contains("\"Ce\"") && x.contains("uno"), "{x}");
+    // Each one in its place is named.
+    let x = of("Pe", "Ce");
+    assert!(x.contains("\"Pe\"") && x.contains("\"Ce\""), "{x}");
+}
+
 /// Looked at once, however deep or many.
 #[test]
 fn looking_for_what_is_lost_takes_no_time() {

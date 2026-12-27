@@ -18,7 +18,7 @@ const SEPARATOR: &str = "<style:column-sep style:width=\"0.5pt\" style:color=\"#
 /// Around a number that Word writes between dashes.
 pub(super) const DASHES: (&str, &str) = ("- ", " -");
 const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-const NAMESPACES: &str = "xmlns:script=\"urn:oasis:names:tc:opendocument:xmlns:script:1.0\" xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" xmlns:ooow=\"http://openoffice.org/2004/writer\" xmlns:ro=\"urn:rustyoffice:odf\" xmlns:field=\"urn:openoffice:names:experimental:ooo-ms-interop:xmlns:field:1.0\" office:version=\"1.3\"";
+const NAMESPACES: &str = "xmlns:script=\"urn:oasis:names:tc:opendocument:xmlns:script:1.0\" xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" xmlns:ooow=\"http://openoffice.org/2004/writer\" xmlns:drawooo=\"http://openoffice.org/2010/draw\" xmlns:ro=\"urn:rustyoffice:odf\" xmlns:field=\"urn:openoffice:names:experimental:ooo-ms-interop:xmlns:field:1.0\" office:version=\"1.3\"";
 
 fn change_info(author: &str, date: &str) -> String {
     let (date, note) = super::model::date_and_note(date);
@@ -1216,10 +1216,16 @@ impl OdtWriter<'_> {
     }
 
     /// The name of the style of a paragraph that looks so: `own`, always an automatic one.
+    /// The name of a style, if there is one like that for paragraphs, or for letters. Letters with the
+    /// style of a paragraph have none in Word, and here it would be one that is not there.
+    fn name_of(&self, id: &str, paragraph: bool) -> Option<String> {
+        let other = self.by_id.get(id).is_some_and(|s| (s.kind == StyleKind::Paragraph) != paragraph);
+        (!other && self.names.contains_key(id)).then(|| self.name(id))
+    }
     fn look_name(&mut self, style: &Option<String>, pp: &PropP, list: Option<&ListRef>, own: bool) -> String {
         let mut pp = pp.clone();
         self.indents.paragraph(self.d, &mut pp, style.as_deref().or(self.standard.as_deref()), list);
-        let style = style.as_deref().filter(|s| self.names.contains_key(*s)).map(|s| self.name(s)).unwrap_or_else(|| "Standard".into());
+        let style = style.as_deref().and_then(|s| self.name_of(s, true)).unwrap_or_else(|| "Standard".into());
         let ((a, h), tp) = (self.para_props(&pp, None), super::typography::odt_hyphens(&pp));
         if !own && a.is_empty() && h.is_empty() && tp.is_empty() {
             return style;
@@ -1231,7 +1237,7 @@ impl OdtWriter<'_> {
     fn single_para(&mut self, p: &Paragraph, pp: &PropP, ins: &[Ins], o: &mut String, column: bool) {
         let ends_followed = std::mem::take(&mut self.followed);
         // A style that is not there (that of our comments, in a document without one) is the normal one, as in Word.
-        let style = p.style.as_deref().filter(|s| self.names.contains_key(*s)).map(|s| self.name(s)).unwrap_or_else(|| "Standard".into());
+        let style = p.style.as_deref().and_then(|s| self.name_of(s, true)).unwrap_or_else(|| "Standard".into());
         let master_page = self.master_page.take();
         let empty = !ins.iter().any(|i| matches!(i, Ins::Text { .. } | Ins::Tab { .. } | Ins::Field { .. }));
         // A column break takes the place of the page break: the attribute can only appear once.
@@ -1376,7 +1382,7 @@ impl OdtWriter<'_> {
     }
     /// LibreOffice only takes for a phonetic guide the styles with a name.
     fn ruby_style(&mut self, r: &super::ruby::Ruby) -> String {
-        let parent = r.style.as_deref().filter(|s| self.names.contains_key(*s)).map(|s| self.name(s));
+        let parent = r.style.as_deref().and_then(|s| self.name_of(s, false));
         let name = if r.pc.empty() {
             parent
         } else {
@@ -1396,7 +1402,7 @@ impl OdtWriter<'_> {
         format!("Ruby{}", taken + k + 1)
     }
     fn text_style_name(&mut self, style: Option<&str>, pc: &PropC) -> Option<String> {
-        let parent = style.filter(|s| self.names.contains_key(*s)).map(|s| self.name(s));
+        let parent = style.and_then(|s| self.name_of(s, false));
         if pc.empty() {
             return parent;
         }

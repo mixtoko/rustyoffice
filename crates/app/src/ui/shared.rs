@@ -6,6 +6,7 @@ use super::*;
 pub(super) mod aloud;
 mod file_links;
 pub(super) use file_links::{brief as file_link_brief, lines as file_link_lines, to_ask as file_to_ask};
+mod cut_out;
 mod diagram;
 mod fontwork;
 mod find_format;
@@ -13,6 +14,8 @@ pub(crate) use find_format::looks_of;
 pub(super) mod lighter;
 pub(super) mod buttons;
 pub(super) mod image_map;
+pub(super) mod chart_links;
+pub(crate) use chart_links::ChartsRead;
 mod linked_pictures;
 pub(crate) use linked_pictures::LinkedRead;
 mod mail;
@@ -34,6 +37,7 @@ pub(super) mod palette;
 pub(super) mod reading;
 pub(super) mod recents;
 pub(super) mod repeat;
+pub(super) mod loose;
 pub(super) mod zoom;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -55,6 +59,10 @@ pub(super) enum Cmd {
     Qr,
     /// Shows the pictures that are in other files, once asked.
     LinkedPictures,
+    /// The charts that are linked to a workbook.
+    ChartLinks(chart_links::LinkOp),
+    /// Pastes in a text what is chosen of what was copied, or asks as what.
+    PasteSpecial(super::impress::paste_special::Special),
     Fontwork,
     /// A new diagram, or the chosen one.
     Diagram,
@@ -66,6 +74,8 @@ pub(super) enum Cmd {
     Signature(bool),
     /// Areas with a link of the chosen picture.
     ImageMap,
+    /// The chosen picture without what is behind its object.
+    CutOut,
     /// Some colours of the chosen picture turned into others.
     Recolor,
     /// An effect over the pixels of the chosen picture.
@@ -85,6 +95,8 @@ pub(super) enum Cmd {
     Reading(reading::ReadOp),
     /// The document read by the voice of the system.
     Aloud(aloud::AloudOp),
+    /// One that is in no menu.
+    Loose(loose::Loose),
 }
 /// What another thread leaves ready.
 pub enum Message {
@@ -96,6 +108,8 @@ pub enum Message {
     Mail(u64, PathBuf, Result<(), String>),
     /// A copy with lighter pictures, by the number it was asked with.
     Lighter(u64, Box<lighter::Outcome>),
+    /// What came out of removing the background, for a tab and by the number it was asked with.
+    CutOut(u64, u64, cut_out::Reply),
     /// A master document made from the text of a tab, and how many chapters it has.
     Master(u64, master::Made),
     /// The slides of a tab, read to be edited.
@@ -131,6 +145,7 @@ pub(super) struct State {
     /// A lighter copy that waits for its file, and the number of the last one that was asked for.
     lighter: Option<lighter::Ready>,
     lighter_number: u64,
+    cut_out_number: u64,
     /// Levels of headings a master document is cut at.
     master_levels: u8,
     /// The chapter of a master that is going to be opened.
@@ -141,7 +156,9 @@ pub(super) struct State {
     qr: Option<Vec<u8>>,
     /// What is pasted goes as a sheet inside of the document.
     pub(super) as_sheet: bool,
-    /// What is pasted on a slide asks as what, or is pasted as something.
+    /// The same, as a picture.
+    pub(super) as_picture: bool,
+    /// What is pasted asks as what, or is pasted as something.
     pub(super) special: Option<super::impress::paste_special::Special>,
     /// What an object has inside, while it is asked where to save it.
     pub(super) object: Option<embedded::Copy>,
@@ -163,6 +180,7 @@ impl App {
             Cmd::ViewMenu => self.shared_view_menu(),
             Cmd::Zoom(o) => self.zoom_op(o),
             Cmd::ImageMap => self.open_image_map(),
+            Cmd::CutOut => self.open_cut_out(),
             Cmd::Recolor => self.open_recolor(),
             Cmd::Filter => self.open_effects(),
             Cmd::FullScreen => return self.toggle_full(),
@@ -170,6 +188,7 @@ impl App {
             Cmd::Recent(o) => self.recent_op(o),
             Cmd::Repeat => return self.repeat_last(),
             Cmd::Palette => self.open_palette(),
+            Cmd::Loose(l) => self.loose_cmd(l),
             Cmd::Form(o) => self.form_op(o),
             Cmd::Mail => self.send_by_mail(),
             Cmd::Master(o) => return self.master_document(o),
@@ -177,6 +196,8 @@ impl App {
             Cmd::NewFormat => self.ask_new_format(),
             Cmd::Qr => self.ask_qr(),
             Cmd::LinkedPictures => self.ask_linked_pictures(),
+            Cmd::ChartLinks(o) => self.chart_links(o),
+            Cmd::PasteSpecial(s) => return self.paste_in_text_as(s),
             Cmd::Fontwork => self.ask_fontwork(),
             Cmd::Diagram => self.open_diagram(),
             Cmd::ToDiagram => self.open_to_diagram(),
@@ -218,6 +239,7 @@ impl App {
             Message::Preview(path, t) => self.preview_ready(path, t),
             Message::Mail(id, f, r) => self.mail_done(id, f, r),
             Message::Lighter(n, r) => self.lighter_done(n, r),
+            Message::CutOut(tab, n, r) => self.give_dialog(tab, Box::new((n, r))),
             Message::Master(id, r) => self.master_done(id, r),
             Message::Slides(asked, e) => self.read_to_edit_done(asked, *e),
         }

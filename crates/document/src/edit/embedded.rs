@@ -240,7 +240,15 @@ impl Editor {
                 })?;
                 let own = |k| o.attr(k).and_then(|v| v.parse::<f32>().ok()).map(|v| v / 20.).filter(|v| *v > 0. && *v < 1e5);
                 if let (Some((sw, sh)), Some(ow), Some(oh)) = (seen.filter(|s| s.0 > 0. && s.1 > 0.), own("dxaOrig"), own("dyaOrig")) {
-                    let (dx, dy) = embedded::own_size(f.prog, (w * ow / sw, h * oh / sh));
+                    // The one kept is rounded up to whole cells. Growing from it, an object would be a
+                    // cell bigger with each change, and smaller in LibreOffice.
+                    let plain = embedded::own_size(f.prog, (sw, sh));
+                    let twips = |v: f32| (v * 20.).round() as i64;
+                    let side = |new: f32, seen: f32, own: f32, plain: i64| if (twips(own) - plain).abs() < 2 { new } else { new * own / seen };
+                    let (dx, dy) = embedded::own_size(f.prog, (side(w, sw, ow, plain.0), side(h, sh, oh, plain.1)));
+                    // Seen as big as before, it is as big as before.
+                    let dx = if (w - sw).abs() < 0.05 { twips(ow) } else { dx };
+                    let dy = if (h - sh).abs() < 0.05 { twips(oh) } else { dy };
                     let pre = o.prefix().to_string();
                     o.set_attr(&format!("{pre}:dxaOrig"), &dx.to_string());
                     o.set_attr(&format!("{pre}:dyaOrig"), &dy.to_string());
@@ -382,6 +390,23 @@ mod tests {
         assert!(e.object_info(id).unwrap().width < 600.);
         let x = e.root(id).find(id).unwrap();
         assert_eq!(["dxaOrig", "dyaOrig"].map(|k| x.attr(k).unwrap()), ["25600", "5120"]);
+    }
+
+    /// Rounded up to whole cells each time, it grew with every change and LibreOffice showed it smaller.
+    #[test]
+    fn its_own_size_does_not_grow_with_each_change() {
+        let (mut e, s, id) = with_object();
+        let own = |e: &Editor| e.root(id).find(id).map(|x| ["dxaOrig", "dyaOrig"].map(|k| x.attr(k).unwrap())).unwrap();
+        for size in [(192., 75.), (192., 75.), (240., 90.), (192., 75.)] {
+            e.set_embedded(s, id, b"PKdos".to_vec(), &sheet(), b"\x89PNG2".to_vec(), Some(size)).unwrap();
+        }
+        assert_eq!(own(&e), ["3840", "1536"]);
+        // Nor when it is seen at another size than its own.
+        e.object_size(s, id, 96., 37.5).unwrap();
+        for _ in 0..4 {
+            e.set_embedded(s, id, b"PKtres".to_vec(), &sheet(), b"\x89PNG3".to_vec(), Some((96., 37.5))).unwrap();
+        }
+        assert_eq!(own(&e), ["3840", "1536"]);
     }
 
     #[test]

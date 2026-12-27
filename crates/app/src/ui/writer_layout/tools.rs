@@ -158,6 +158,7 @@ impl App {
             op("Seleccionar ▸", "", tool(Tool::SelectMenu)),
             op("Insertar varias filas o columnas…", "", tool(Tool::InsertMany)),
             op("Ancho óptimo de las columnas", "", tool(Tool::FitColumns)),
+            Self::fit_window_option(),
         ]
     }
     /// In the Tools menu.
@@ -202,7 +203,7 @@ impl App {
         }
         if image {
             v.push(op("Formato de imagen…", "", Action::Dialog(crate::ui::dialog::Act::Open(crate::ui::dialog::Open::Picture))));
-            v.extend([App::recolor_choice(), App::filter_choice(), App::image_map_choice()]);
+            v.extend([App::cut_out_choice(), App::recolor_choice(), App::filter_choice(), App::image_map_choice()]);
             v.extend([op("Reemplazar imagen…", "", tool(Tool::ReplacePicture)), op("Guardar imagen…", "", tool(Tool::SavePicture))]);
         }
         v
@@ -484,24 +485,42 @@ impl App {
 
     // ---------- While typing ----------
 
-    /// «- », «1. », «a) » or «i. » at the start of a paragraph starts a list with that sign. A step of
+    /// «- », «1. », «a) » or «i. » at the start of a paragraph starts a list with that sign, and the
+    /// number that follows the last one of a list above goes on with it. A step of
     /// its own to undo.
     pub(in crate::ui) fn auto_list(&mut self, written: &str) -> bool {
         if written != " " || !self.auto_lists() {
             return false;
         }
         let Some(View::Word(v)) = self.view() else { return false };
-        let Some(marked) = v.before_cursor().filter(|a| a.start).and_then(|a| list_mark(&a.text)) else { return false };
-        if v.in_list() {
+        let Some(typed) = v.before_cursor().filter(|a| a.start).map(|a| a.text) else { return false };
+        let marked = list_mark(&typed);
+        if v.in_list() || (marked.is_none() && !typed.trim_end().ends_with(['.', ')'])) {
             return false;
         }
+        // Without a sign that starts one, it may be the next number of a list above: «4) » after a picture.
+        let goes_on = match marked {
+            Some(_) => None,
+            None => {
+                let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return false };
+                let Some(p) = v.current_selection().map(|s| s.1.p) else { return false };
+                match v.editor_mut().and_then(|e| e.list_that_goes_on(p, typed.trim_end())) {
+                    Some(l) => Some(l),
+                    None => return false,
+                }
+            }
+        };
         self.in_word(|v, f| {
             v.edit(f, |e, was| {
                 e.close_group();
                 let mark = e.step_mark();
                 let r = e.as_one(|e| {
                     let s = e.delete((document::edit::TextPos { i: 0, ..was.1 }, was.1))?;
-                    marked.start(e, s)
+                    match (marked, goes_on) {
+                        (Some(m), _) => m.start(e, s),
+                        (_, Some(l)) => e.go_on_with_list(s, l),
+                        _ => Ok(s),
+                    }
                 })?;
                 e.close_group();
                 e.step_leaves_cursor(mark, (was.1, was.1), r);

@@ -238,6 +238,7 @@ dependencies = [
  "wayland-protocols",
  "winit",
  "x11rb",
+ "zip",
 ]
 
 [[package]]
@@ -2707,6 +2708,7 @@ dependencies = [
  "aes",
  "des",
  "digest",
+ "encryption",
  "getrandom",
  "hmac",
  "memchr",

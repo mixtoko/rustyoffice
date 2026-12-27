@@ -7,6 +7,14 @@ fn is_mark(x: &Elem) -> bool {
 fn is_normal(x: &Elem, kind: &str) -> bool {
     x.is(kind) && x.attr("type").is_none_or(|t| t == "normal")
 }
+/// Whether they are endnotes, and their numbers, if all of these are notes.
+pub(super) fn numbers(v: &[Child]) -> Option<Vec<(bool, String)>> {
+    let one = |c: &Child| match c {
+        Child::E(x) if is_normal(x, "footnote") || is_normal(x, "endnote") => Some((x.is("endnote"), x.attr("id")?)),
+        _ => None,
+    };
+    v.iter().map(one).collect()
+}
 /// The run with the number of a note.
 fn run_of_mark(note: &Elem) -> Option<&Elem> {
     note.elems().filter(|x| x.is("p")).flat_map(|p| p.elems()).find(|r| r.is("r") && r.elems().any(is_mark))
@@ -362,11 +370,9 @@ impl Editor {
         }
         let k = self.notes_part(final_)?;
         let mut max = 0i64;
-        self.others[k].tree.root.walk(&mut |x| {
-            if x.is(kind) {
-                max = max.max(x.attr("id").and_then(|v| v.parse().ok()).unwrap_or(0));
-            }
-        });
+        for x in self.others[k].tree.root.elems().filter(|x| x.is(kind)) {
+            max = max.max(x.attr("id").and_then(|v| v.parse().ok()).unwrap_or(0));
+        }
         let id = (max + 1).to_string();
         let like = self.look_of_notes(k, kind);
         let signs = self.note_signs(final_);

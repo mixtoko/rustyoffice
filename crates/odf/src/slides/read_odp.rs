@@ -1219,6 +1219,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                 } else if let Some(t) = e.child("table:table") {
                     let mut t = self.table(t, style_scope, p);
                     fill_frame(&mut t, f.bbox.h);
+                    if let Some(a) = e.attr(super::TURN).and_then(|a| a.parse::<f64>().ok()).filter(|a| a.is_finite()) {
+                        f.bbox.rot = a.rem_euclid(360.);
+                    }
                     if let Some(n) = e.child("table:table").and_then(|t| t.attr("table:template-name")).filter(|n| super::table_style::TEMPLATES.contains(n)) {
                         f.extras.push((super::extras::TEMPLATE.into(), n.into()));
                     }

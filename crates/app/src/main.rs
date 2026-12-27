@@ -25,6 +25,7 @@ mod kept;
 mod ui;
 mod launcher;
 mod libreoffice;
+mod misnamed;
 mod modify;
 mod outside;
 mod package;
@@ -141,9 +142,8 @@ fn theme_setting_path() -> Option<PathBuf> {
 fn save_theme(dark: bool) {
     if let Some(p) = theme_setting_path() {
         // The file also keeps other settings (the donate banner): only this line changes.
-        let old = std::fs::read_to_string(&p).unwrap_or_default();
-        let _ = p.parent().map(std::fs::create_dir_all);
-        let _ = std::fs::write(p, support::replace_setting(&old, |l| l == "oscuro" || l == "claro", if dark { "oscuro" } else { "claro" }));
+        let Ok(old) = settings::kept_text(&p, 64 << 10) else { return };
+        let _ = settings::write_atomic(&p, support::replace_setting(&old, |l| l == "oscuro" || l == "claro", if dark { "oscuro" } else { "claro" }).as_bytes());
     }
 }
 /// Reads the settings file once at startup: the theme, and whether the donate banner shows.
@@ -449,6 +449,8 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
             }
             ("w", _) => {
                 std::thread::sleep(std::time::Duration::from_millis(v.trim().parse().unwrap_or(200).min(10_000)));
+                // As the window does with what waits for the pointer to rest.
+                app.rested();
                 None
             }
             ("t", _) => v.chars().fold(None, |o, c| app.key(Key::Char(c.to_lowercase().next().unwrap_or(c)), n, Some(&c.to_string())).or(o)),
@@ -581,6 +583,7 @@ fn converted(file: &std::path::Path, output: &std::path::Path, pdf: bool, on_scr
         let _ = tx.lock().map(|t| t.send(e));
     });
     let mut app = App::fresh(em, false);
+    app.unseen = true;
     app.open(file.into());
     // Nobody can be asked how to read a CSV that leaves doubts: it is read as it seems to be.
     app.accept_csv();

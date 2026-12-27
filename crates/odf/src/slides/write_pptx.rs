@@ -82,7 +82,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         media.push(format!("../media/imagen{}.{}", i + 1, m.ext));
     }
     for (i, c) in p.charts.iter().enumerate() {
-        for (n, kind, b) in crate::chart::written(i + 1, c.xml.clone(), c.book.clone(), c.modern.clone()) {
+        for (n, kind, b) in crate::chart::written(i + 1, c.xml.clone(), c.book.clone(), c.modern.clone(), c.link.as_deref()) {
             match std::str::from_utf8(&b) {
                 Ok(x) if n.starts_with("charts/") => s.part(&format!("ppt/{n}"), kind, x)?,
                 _ => s.binary(&format!("ppt/{n}"), &b)?,
@@ -1027,7 +1027,7 @@ fn without_own(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
         }
         Kind::Table(t) => {
             let _ = write!(x.0, "<p:graphicFrame><p:nvGraphicFramePr>{cnv}<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"{}{held}/></p:cNvGraphicFramePr>{nvpr}</p:nvGraphicFramePr>", super::look::pptx_ratio(&f.look));
-            xfrm(x, &Rect { rot: 0., fh: false, fv: false, ..f.bbox }, "p:xfrm");
+            xfrm(x, &Rect { fh: false, fv: false, ..f.bbox }, "p:xfrm");
             x.raw("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\">");
             let shadow = super::look::Look { shadow: f.look.shadow.clone(), ..Default::default() };
             table(x, t, &super::look::pptx_effects(&shadow), ctx);
@@ -1035,7 +1035,7 @@ fn without_own(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
         }
         Kind::Chart(i) => {
             let mut at = Xml::default();
-            xfrm(&mut at, &Rect { rot: 0., fh: false, fv: false, ..f.bbox }, "p:xfrm");
+            xfrm(&mut at, &Rect { fh: false, fv: false, ..f.bbox }, "p:xfrm");
             let frame = |g: &str| format!("<p:graphicFrame><p:nvGraphicFramePr>{cnv}<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"{held}/></p:cNvGraphicFramePr>{nvpr}</p:nvGraphicFramePr>{}{g}</p:graphicFrame>", at.0);
             let modern = ctx.charts.get(*i).and_then(|c| c.modern.as_deref());
             x.raw(&crate::chart::drawn(i + 1, modern, |k, t| ctx.rels.set(k, &format!("../{t}"), false), frame));

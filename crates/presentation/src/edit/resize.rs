@@ -55,6 +55,10 @@ impl Fit {
             // A picture as big as the page is its background.
             let whole = design && w >= self.from.0 * 0.95 && h >= self.from.1 * 0.95;
             let [a, b, w, h] = self.bbox([a, b, w, h], design, straight && plain || whole);
+            if s.is("graphicFrame") {
+                zooms::fit_frame(s, [a, b, w, h]);
+            }
+            let Some(x) = xfrm_mut(s) else { continue };
             if let Some(o) = x.child_mut("off") {
                 o.set_attr("x", &emu(a));
                 o.set_attr("y", &emu(b));

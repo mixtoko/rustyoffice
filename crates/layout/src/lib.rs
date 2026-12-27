@@ -403,6 +403,17 @@ impl Checkpoints {
     pub fn distrust(&mut self) {
         (self.fresh, self.valid) = (0, 0);
     }
+    /// The text after a block (section and block) is not what was laid out, though its blocks are the
+    /// same: the notes in it have other numbers. What is there only serves for `preview`.
+    pub fn renumbered(&mut self, at: (usize, usize)) {
+        let n = self.points[..self.fresh].iter().take_while(|h| h.until(at)).count();
+        if let Some(h) = self.points[..self.fresh].get(n) {
+            self.valid = self.valid.min(h.page_list - 1);
+        }
+        self.valid = self.valid.min(self.count);
+        self.fresh = n;
+        self.touched = Some((usize::MAX, 0));
+    }
     /// What another thread needs to lay out the pages that are not right.
     pub fn pending(&self) -> Pending {
         Pending { far: self.cells.as_ref().map(|_| self.far.clone()), from: self.fresh.checked_sub(1).map(|i| self.points[i].clone()), marks: self.marks.clone(), count: self.count, shows_total: self.shows_total }
@@ -552,7 +563,8 @@ pub fn relayout_split(d: &Document, f: &mut Fonts, sec: usize, block: usize, p: 
 pub fn relayout_join(d: &Document, f: &mut Fonts, sec: usize, block: usize, p: &mut Vec<Page>, h: &mut Checkpoints) -> bool {
     relayout_upto(d, f, (sec, block), -1, None, p, h) == Relaid::Whole
 }
-/// Updates the pages after a change in the block at `at` (section and block): only that one, cut
+/// Updates the pages after a change in the block at `at` (section and block; the notes that go at the
+/// end are one more section, with all their blocks in a row): only that one, cut
 /// in two (`blocks` 1) or joined to the next (-1). With `more`, at most that many pages are laid
 /// out after the one where the change ends, so that it takes the same however long the document
 /// is; the rest are done with `Checkpoints::pending` or by the next changes.
@@ -577,7 +589,7 @@ pub fn relayout_upto(d: &Document, f: &mut Fonts, at: (usize, usize), blocks: is
         return Relaid::No;
     }
     // The text of a box that goes on in another, which may be on any page.
-    if pages::linked::reaches_out(d, sec, block.saturating_sub((blocks > 0) as usize), block + 1) {
+    if sec >= d.sections.len() && d.linked_boxes || pages::linked::reaches_out(d, sec, block.saturating_sub((blocks > 0) as usize), block + 1) {
         return Relaid::No;
     }
     let mut f = f.of_document(d.fonts.as_ref());
@@ -617,6 +629,8 @@ mod tests_comments;
 mod tests_float_tables;
 #[cfg(test)]
 mod tests_relayout;
+#[cfg(test)]
+mod tests_many_notes;
 #[cfg(test)]
 mod layout_object_tests;
 #[cfg(test)]

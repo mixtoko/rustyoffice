@@ -398,7 +398,7 @@ impl App {
         // What would lose formulas, formats or pictures is saved when the user says so: a CSV, a text or a page.
         // An RTF, once it has been written from here; whether it loses anything is seen in `copy_tab`.
         let whole = || match (&p.view, &p.editor) {
-            (View::Sheet(v), Some(e)) if matches!(crate::ui::class(&p.path), crate::ui::Class::Csv) => e.csv_losses(&v.workbook).is_empty(),
+            (View::Sheet(v), Some(e)) if matches!(crate::ui::class_when_opened(&p.path), crate::ui::Class::Csv) => e.csv_losses(&v.workbook).is_empty(),
             (View::Word(v), _) => match (crate::formats::plain(&p.path), v.document()) {
                 (Some(f), Some(d)) => crate::formats::plain_losses(d, f, &p.path).is_empty(),
                 _ => true,
@@ -681,6 +681,8 @@ impl App {
         (p.modify, p.password) = (modify, protection);
         if !elsewhere && !h.info.path.as_os_str().is_empty() {
             p.path = h.info.path.clone();
+            // It may be called what it is not, and then it is not written over.
+            crate::misnamed::look(&p.path);
             if let View::Sheet(v) = &mut p.view {
                 v.saved_as(crate::formats::measures_columns(&p.path));
             }

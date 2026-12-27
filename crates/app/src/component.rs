@@ -182,7 +182,8 @@ impl Component {
     /// Which component the file belongs to. `None` if unknown.
     pub fn from_path(p: &Path) -> Option<Component> {
         // Content first: some .xls and .doc files are modern inside.
-        match class(p) {
+        let class = class(p);
+        match class {
             Class::Sheet | Class::Csv => return Some(Component::Calc),
             Class::Word => return Some(Component::Writer),
             // ODG is read with the presentation engine, but it is a drawing.
@@ -190,7 +191,11 @@ impl Component {
             Class::Presentations => return Some(Component::Impress),
             _ => {}
         }
-        Component::from_extension(p)
+        // Of its name, what it should be: a picture with that of a text is a drawing.
+        match crate::misnamed::really(p) {
+            Some(e) if crate::ui::IMAGE_EXTENSIONS.contains(&e) => Some(Component::Draw),
+            _ => Component::from_extension(p),
+        }
     }
     /// By extension only, without reading the file: for lists that are drawn.
     pub fn from_extension(p: &Path) -> Option<Component> {

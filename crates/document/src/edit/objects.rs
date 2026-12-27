@@ -797,7 +797,12 @@ impl Editor {
     /// Inserts a floating shape or text box next to the cursor.
     pub fn insert_shape(&mut self, sel: Selection, f: &NewShape) -> R<Selection> {
         let n = self.max_docpr() + 1;
-        let (w, h) = (f.width.clamp(4., 2000.), if f.kind == ShapeKind::Line { f.height.abs().min(2000.) } else { f.height.clamp(4., 2000.) });
+        let (w, h) = match f.kind {
+            // Flat or upright, but not a point.
+            ShapeKind::Line if f.height.abs() >= 4. => (f.width.clamp(0., 2000.), f.height.abs().min(2000.)),
+            ShapeKind::Line => (f.width.clamp(4., 2000.), f.height.abs()),
+            _ => (f.width.clamp(4., 2000.), f.height.clamp(4., 2000.)),
+        };
         let flip = if f.kind == ShapeKind::Line && f.height < 0. { " flipV=\"1\"" } else { "" };
         let geo = match f.kind {
             ShapeKind::Rectangle | ShapeKind::TextBox => "rect",
@@ -846,9 +851,9 @@ impl Editor {
         let xml = self.as_usual(xml);
         self.insert_drawing(sel, &xml)
     }
-    /// Room for something put in the line, in points: that of the text of the first section.
-    pub fn room_in_line(&self) -> [f32; 2] {
-        [self.doc.sections.first().map_or(451., |s| s.width - s.margin[1] - s.margin[3]).max(36.), 600.]
+    /// Room for something put in the line, in points: that of the text there, of its column or cell if it is in one.
+    pub fn room_in_line(&self, at: TextPos) -> [f32; 2] {
+        [self.text_width(at.p).max(36.), 600.]
     }
     /// Puts a drawing (`a:graphic`) in the line. Its pictures, each with its extension and type,
     /// are named in it with `names` and their number.

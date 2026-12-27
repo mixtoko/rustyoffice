@@ -61,7 +61,7 @@ pub(super) mod layout_menu;
 mod hit;
 mod mouse;
 mod svg;
-mod stroke;
+pub(super) mod stroke;
 mod swap_font;
 pub(super) mod clip;
 pub(super) mod paste_special;
@@ -1641,7 +1641,8 @@ impl App {
         }
         if !o.is_empty() {
             if self.chosen_chart() {
-                o.splice(0..0, [super::dialog::edit_chart(), super::save_picture::chart_entry()]);
+                let links = self.chart_link_choices();
+                o.splice(0..0, [super::dialog::edit_chart(), super::save_picture::chart_entry()].into_iter().chain(links));
             }
             o.splice(0..0, self.diagram_choice());
             o.splice(0..0, self.object_choices());

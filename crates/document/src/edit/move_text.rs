@@ -107,7 +107,24 @@ impl Editor {
         let (t, f) = (self.logical(s.p), self.fonts(s.p));
         let struck = |i: usize| runs(&f).any(|(a, x)| x.deleted && (a as usize) <= i && i < (a + x.len) as usize);
         let at = (s.i as usize).min(t.len());
-        (t[..at].char_indices().rev().find(|c| !struck(c.0)).map(|c| c.1), t[at..].char_indices().find(|c| !struck(at + c.0)).map(|c| c.1))
+        let before = t[..at].char_indices().rev().find(|c| !struck(c.0)).map(|c| c.1);
+        let after = t[at..].char_indices().find(|c| !struck(at + c.0)).map(|c| c.1);
+        if !self.doc.has_changes || before.is_some() && after.is_some() {
+            return (before, after);
+        }
+        // Past a mark that is struck out it is the same line.
+        let on = |d: i32| {
+            let mut p = s.p;
+            loop {
+                let next = self.story_neighbor(p, d).filter(|q| self.mark_is_deleted(if d > 0 { p } else { *q }))?;
+                let shown = self.shown_text(next);
+                if let Some(c) = if d > 0 { shown.chars().next() } else { shown.chars().next_back() } {
+                    return Some(c);
+                }
+                p = next;
+            }
+        };
+        (before.or_else(|| on(-1)), after.or_else(|| on(1)))
     }
     /// Whether whole words of one paragraph are chosen, without the spaces beside them. The signs that end a
     /// sentence may go with the last one.
@@ -116,7 +133,7 @@ impl Editor {
         if a.p != b.p || a == b || self.ranges_of(sel).is_some() {
             return false;
         }
-        let ((before, first), (last, after)) = (self.beside(a), self.beside(b));
+        let ((before, first), (last, after)) = (self.left_beside(a), self.left_beside(b));
         let ends = |c: char| ".,;:!?…".contains(c);
         let signed = last.is_some_and(ends) && !after.is_some_and(ends) && {
             let t = self.logical(a.p);
@@ -126,7 +143,7 @@ impl Editor {
     }
     /// The words of a selection that is only whole words, without the spaces after them.
     pub fn words_of(&self, sel: Selection) -> Option<Selection> {
-        let (a, mut b) = self.normalized(sel);
+        let (a, mut b) = self.shown_ends(sel);
         if a.p != b.p {
             return None;
         }
@@ -134,11 +151,23 @@ impl Editor {
         b.i = t.get(..b.i as usize)?.trim_end_matches(' ').len() as u32;
         (a.i < b.i && self.ranges_of(sel).is_none() && self.whole_words((a, b))).then_some((a, b))
     }
+    /// A selection without what is struck out at its ends, unless there is nothing else in it.
+    fn shown_ends(&self, sel: Selection) -> Selection {
+        let whole = self.normalized(sel);
+        if !self.doc.track_changes || !self.doc.has_changes || whole.0 == whole.1 || whole.0.p != whole.1.p {
+            return whole;
+        }
+        let (mut a, mut b) = whole;
+        let struck = |p: u32| -> Vec<(u32, u32)> { runs(&self.fonts(p)).filter(|(_, x)| x.deleted && x.len > 0).map(|(i, x)| (i, i + x.len)).collect() };
+        struck(a.p).iter().for_each(|r| if r.0 <= a.i && a.i < r.1 { a.i = r.1 });
+        struck(b.p).iter().rev().for_each(|r| if r.0 < b.i && b.i <= r.1 { b.i = r.0 });
+        if a.i >= b.i { whole } else { (a, b) }
+    }
     /// What `s` goes over when it is written on a selection: not the space after some words, if it was chosen with
     /// them, unless it brings its own or is a sign.
     pub fn words_under(&self, sel: Selection, s: &str) -> Selection {
         let apart = !s.ends_with(char::is_whitespace) && !s.starts_with(|c: char| closes(c) || c.is_whitespace()) && !s.is_empty();
-        self.words_of(sel).filter(|w| apart && w.1.i + 1 == self.normalized(sel).1.i).unwrap_or(sel)
+        self.words_of(sel).filter(|w| apart && w.1.i + 1 == self.shown_ends(sel).1.i).unwrap_or(sel)
     }
     /// Writes on a selection as in `words_under`. A space typed after it takes the place of the one that stays.
     pub fn write_on_words(&mut self, sel: Selection, s: &str, format: &[CharFormat]) -> R<Selection> {
@@ -163,23 +192,35 @@ impl Editor {
         if self.typing_form(b, true).is_some() {
             return (a, b);
         }
-        let (before, after) = (self.beside(a).0, self.beside(b).1);
+        let mut ends = (a, b);
+        let (mut before, mut after) = (self.beside(a).0, self.beside(b).1);
+        if self.doc.track_changes && self.doc.has_changes {
+            ends = self.around_struck(a, b);
+            // The one of another paragraph that will be one with this stays.
+            let near = |c: Option<char>, here: Option<char>| if here.is_none() && c == Some(' ') { Some('\u{1}') } else { c };
+            (before, after) = (near(self.left_beside(a).0, self.beside(ends.0).0), near(self.left_beside(b).1, self.beside(ends.1).1));
+        }
         if after == Some(' ') && before.is_none_or(|c| " ([{¿¡«“‘".contains(c)) {
-            b.i += 1;
+            b.i = ends.1.i + 1;
         } else if before == Some(' ') && after.is_none_or(closes) {
-            a.i -= 1;
+            a.i = ends.0.i - 1;
         }
         (a, b)
     }
+    /// Back from `a` and on from `b`, over what is struck out.
+    fn around_struck(&self, mut a: TextPos, mut b: TextPos) -> Selection {
+        let struck = |p: u32| -> Vec<(u32, u32)> { runs(&self.fonts(p)).filter(|(_, x)| x.deleted && x.len > 0).map(|(i, x)| (i, i + x.len)).collect() };
+        struck(b.p).iter().for_each(|r| if r.0 <= b.i && b.i < r.1 { b.i = r.1 });
+        struck(a.p).iter().rev().for_each(|r| if r.0 < a.i && a.i <= r.1 { a.i = r.0 });
+        (a, b)
+    }
+    /// With tracking, on from a place over what is struck out.
+    pub(super) fn past_gone(&self, s: TextPos) -> TextPos {
+        if self.doc.track_changes && self.doc.has_changes { self.around_struck(s, s).1 } else { s }
+    }
     /// Takes away the space that is left over where some words were, or are still struck out.
     fn close_gap(&mut self, at: TextPos) -> R<()> {
-        let (mut a, mut b) = (at, at);
-        if self.doc.track_changes {
-            let f = self.fonts(at.p);
-            let struck: Vec<(u32, u32)> = runs(&f).filter(|(_, x)| x.deleted && x.len > 0).map(|(i, x)| (i, i + x.len)).collect();
-            struck.iter().for_each(|r| if r.0 <= b.i && b.i < r.1 { b.i = r.1 });
-            struck.iter().rev().for_each(|r| if r.0 < a.i && a.i <= r.1 { a.i = r.0 });
-        }
+        let (a, b) = if self.doc.track_changes { self.around_struck(at, at) } else { (at, at) };
         let gap = self.with_gap((a, b));
         if gap.1 != b {
             self.delete((b, gap.1))?;
@@ -207,7 +248,8 @@ impl Editor {
     }
     /// Does `f` with some words and the space that is left over or, if that space cannot be touched, only with them.
     fn without_gap(&mut self, sel: Selection, f: impl Fn(&mut Self, Selection) -> R<Selection>) -> R<Selection> {
-        let whole = self.normalized(sel);
+        let sel = self.shown_ends(sel);
+        let whole = sel;
         let ((mut a, mut b), mut gap) = (whole, self.with_gap(sel));
         if gap == whole {
             // The space may be chosen too, as Ctrl+Shift+Right does.
@@ -259,8 +301,9 @@ impl Editor {
     /// The space that came back after what is being written, if `s` ends in another one: only one is left. After a line
     /// break it stays: what is written there needs it.
     pub(super) fn space_over(&self, g: &Gap, s: &str) -> Option<Selection> {
-        let next = TextPos { i: g.at.i + 1, ..g.at };
-        (g.after && s.ends_with([' ', '\t']) && self.logical(g.at.p).get(g.at.i as usize..next.i as usize) == Some(" ")).then_some((g.at, next))
+        let at = self.past_gone(g.at);
+        let next = TextPos { i: at.i + 1, ..at };
+        (g.after && s.ends_with([' ', '\t']) && self.logical(at.p).get(at.i as usize..next.i as usize) == Some(" ")).then_some((at, next))
     }
     /// What was being written goes on up to `at`, in the last step. Without `back`, a typed space is there instead.
     pub(super) fn gap_goes_on(&mut self, g: Gap, at: TextPos, back: bool) {

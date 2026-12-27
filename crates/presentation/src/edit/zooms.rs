@@ -202,7 +202,12 @@ fn beside_title(title: Option<[f32; 2]>) -> (f32, f32) {
 }
 /// The pictures inside a summary, that have their place in its frame, change with it.
 pub(super) fn fit_summary(shape: &mut Elem, to: [f32; 4]) {
-    let Some(f) = shape.child_mut("Choice").and_then(|c| c.child_mut("graphicFrame")) else { return };
+    if let Some(f) = shape.child_mut("Choice").and_then(|c| c.child_mut("graphicFrame")) {
+        fit_frame(f, to);
+    }
+}
+/// The same of the frame of a summary, before it takes its new size.
+pub(super) fn fit_frame(f: &mut Elem, to: [f32; 4]) {
     let was = |f: &Elem, k: &str| f.child("xfrm")?.child("ext")?.attr(k)?.parse::<f64>().ok().filter(|v| *v > 0.);
     let (Some(w), Some(h)) = (was(f, "cx"), was(f, "cy")) else { return };
     let by = [to[2] as f64 * EMU as f64 / w, to[3] as f64 * EMU as f64 / h];

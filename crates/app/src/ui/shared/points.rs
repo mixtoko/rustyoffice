@@ -4,6 +4,7 @@ use ::image::RgbaImage;
 
 /// Pixels of a side of what is seen in a dialog.
 const SEEN: u32 = 1_040;
+pub(super) const ONLY_PIXELS: &str = "Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG";
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Place {
@@ -21,9 +22,28 @@ pub(super) struct Points {
     pub small: RgbaImage,
 }
 
+impl Points {
+    /// The size of its box in points.
+    pub fn on_paper(&self) -> (f32, f32) {
+        let k = if matches!(self.place, Place::Sheet(..)) { 0.75 } else { 1. };
+        (self.size.0 * k, self.size.1 * k)
+    }
+}
 impl App {
     /// `None` says why, if there is none.
     pub(super) fn picture_points(&mut self) -> Option<Points> {
+        let mut p = self.picture_file()?;
+        let Some(im) = render::image_read::decode(&p.data) else {
+            self.notify(ONLY_PIXELS);
+            return None;
+        };
+        let k = (SEEN as f32 / im.width().max(im.height()).max(1) as f32).min(1.);
+        let [w, h] = [im.width(), im.height()].map(|n| ((n as f32 * k) as u32).max(1));
+        p.small = if k < 1. { render::image_write::resized(im, w, h) } else { im }.into_rgba8();
+        Some(p)
+    }
+    /// The same without looking at its pixels.
+    pub(super) fn picture_file(&mut self) -> Option<Points> {
         let ready = match self.view() {
             Some(View::Slides(_)) => self.prepare_slides(),
             Some(View::Word(_)) => self.prepare_word(),
@@ -40,14 +60,7 @@ impl App {
             self.notify("Elige antes una imagen");
             return None;
         };
-        let Some(im) = render::image_read::decode(&data) else {
-            self.notify("Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG");
-            return None;
-        };
-        let k = (SEEN as f32 / im.width().max(im.height()).max(1) as f32).min(1.);
-        let [w, h] = [im.width(), im.height()].map(|n| ((n as f32 * k) as u32).max(1));
-        let small = if k < 1. { render::image_write::resized(im, w, h) } else { im }.into_rgba8();
-        Some(Points { place, data, clip, size, small })
+        Some(Points { place, data, clip, size, small: RgbaImage::default() })
     }
     #[allow(clippy::type_complexity)]
     fn pixels_of_choice(&mut self) -> Option<(Place, Vec<u8>, [f32; 4], (f32, f32))> {

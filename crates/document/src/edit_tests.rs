@@ -1075,6 +1075,15 @@ fn merged_cells_and_breaks_from_a_web_page() {
     let Some(Block::Table(t)) = e.doc.sections[0].blocks.iter().find(|b| matches!(b, Block::Table(_))) else { panic!() };
     assert_eq!(t.rows.len(), 2);
 }
+#[test]
+fn the_room_for_a_drawing_is_that_of_its_column() {
+    let mut e = editor_with(&p("x"));
+    let whole = e.room_in_line(e.start())[0];
+    let at = (e.start(), e.start());
+    e.columns(at, 3).unwrap();
+    let k = e.room_in_line(e.start())[0];
+    assert!(k < whole / 3. && k > whole / 5., "{whole} {k}");
+}
 /// A date has its room in a column that was as wide as it, also in a table that fills the page.
 #[test]
 fn what_is_pasted_from_a_sheet_is_not_broken() {

@@ -2,6 +2,8 @@
 # crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
 # nor accents matter. What is under =all is for the four programs.
 =all
+Shared(ChartLinks(List))	actualitza els enllaços;edita els enllaços a fitxers
+Shared(CutOut)	suprimir el fons; llevar el fons; retallar la silueta; fons transparent; esborrar el fons
 Letters(Brush)	copia el format; pinzell; clona la formatació
 PasteValues	enganxa els valors; transposa; opcions d'enganxament
 Print	previsualització de la impressió; impressora; imprimeix la selecció; imprimeix a doble cara
@@ -44,6 +46,8 @@ Signing(ExportSigned)	signatura digital; signa el document; certificat
 Size(-1)	redueix la lletra
 Size(1)	augmenta la lletra
 =calc
+Dialog(Calc(More(Handy(EmptyRows))))	elimina files buides
+Dialog(Calc(More(Handy(Trim))))	elimina espais
 Dialog(Calc(More(Quick(Merge { rows: true }))))	combina horitzontalment; uneix per files
 Habit(PasteOnly(0))	enganxa valors; enganxa sense fórmules
 Indent(1)	augmenta el sagnat; sagnat
@@ -93,7 +97,7 @@ Data(Refresh)	actualitza la taula dinàmica
 Sum	suma automàtica; total
 Dialog(Calc(Cells(Formulas)))	mostra les fórmules; veure fórmules
 Dialog(Calc(Cells(Recalculate)))	calcula ara; recalcula
-Dialog(Calc(Cells(Calculation)))	càlcul manual; càlcul iteratiu; referència circular; iteracions
+Dialog(Calc(Cells(Calculation)))	càlcul manual; càlcul iteratiu; referència circular; iteracions; opcions de càlcul
 Dialog(Calc(More(Special)))	vés a especial; cel·les en blanc; cel·les visibles
 Dialog(Calc(More(Clear)))	esborra-ho tot; esborra els formats; esborra els comentaris; suprimeix el contingut
 Dialog(Calc(Cells(Series)))	emplena una sèrie; emplenament automàtic; numera les files
@@ -125,7 +129,13 @@ Columns(-1)	esborra la columna
 ExportPdf	passa a pdf
 Password(SaveAs)	posa una contrasenya
 Habit(PasteOnly(5))	enllaça les cel·les
+Dialog(Calc(More(Theme)))	temes
+ObjectsPane(Toggle)	subfinestra de selecció; navegador; amagar un objecte
 =writer
+WriterLayout(More(Lines(Cut)))	uneix paràgrafs
+WriterLayout(More(Lines(One)))	ajunta línies
+WriterLayout(More(Lines(Blank)))	elimina paràgrafs buits
+WriterLayout(Blank)	amaga els espais en blanc
 MenuColor(true)	ressaltar; ressaltat; retolador fluorescent
 Writer(Paragraph)	sagnia; sagnia francesa; sagnia de primera línia; espaiat; conservar amb el següent
 LineSpacingMenu	doble espai; espai i mig; espaiat entre línies
@@ -163,7 +173,6 @@ WriterLayout(TextToTable)	convertir text en taula
 WriterLayout(WrapMenu)	ajustar text; davant del text; darrere del text; en línia amb el text
 StylesMenu	galeria d'estils; títol 1
 Letters(Caps)	canviar majúscules i minúscules
-PasteValues	enganxament especial; enganxa especial
 Dialog(Open(Envelope))	sobres
 WriterLayout(UpdateAll)	actualitza el camp; actualitza els camps; actualitza l'índex
 Ribbon(Part(Paper))	mida de la pàgina; mida del paper
@@ -181,7 +190,16 @@ WriterLayout(Crop)	retalla la foto
 WriterLayout(Tool(FitColumns))	ajust automàtic
 WriterLayout(TableFormula)	suma; sumar
 WriterLayout(ShadeMenu)	color de la cel·la
+WriterLayout(WebView)	disseny web
+Shared(Zoom(Set(Pages(2))))	diverses pàgines
+WriterLayout(More(ShadeMenu))	ombrejat
+ObjectsPane(Toggle)	subfinestra de selecció; navegador; amagar un objecte
+MailMerge(Find)	cerca un registre; troba un destinatari
+MailMerge(Shade)	ombreig dels camps
+Shared(Object(Picture))	enganxament especial; mapa de bits
 =impress
+Shared(File(NotesToText(true)))	crea documents
+Shared(File(NotesToText(false)))	exporta notes
 Ribbon(Part(Slides(Show(0))))	visualització del moderador; dues pantalles; mode presentador
 Print	documents; prospectes; imprimir les notes; diapositives per pàgina; imprimir els prospectes
 Shared(ToDiagram)	convertir en smartart
@@ -192,7 +210,7 @@ Impress(Master(Colors))	variants; colors del tema; lletres del tema
 Impress(Extra(Obj(Object(Pane))))	subfinestra de selecció; navegador; amagar un objecte
 Impress(Extra(Obj(Object(Properties))))	format de la forma; efectes de forma; ombra; reflex; resplendor; text alternatiu; alçada i amplada
 Impress(Extra(Obj(Object(Style))))	estils de forma; estils ràpids
-Shared(Recolor)	suprimir el fons; definir un color transparent
+Shared(Recolor)	definir un color transparent
 Shared(File(Lighter))	comprimir les imatges; reduir la mida del fitxer
 Impress(Extra(Obj(Deck(Import))))	reutilitzar diapositives; inserir diapositives d'un fitxer; combinar presentacions
 Impress(Extra(Obj(ClickAction)))	botons d'acció; interacció; enllaç a una diapositiva
@@ -257,6 +275,7 @@ Impress(Extra(Obj(Object(Dropper(Fill)))))	agafar color; copiar el color; select
 Impress(Extra(Obj(Deck(Zoom))))	zoom; miniatura de diapositiva
 Impress(Extra(Obj(Deck(SummaryZoom))))	índex amb miniatures; resum amb seccions
 Impress(Extra(Obj(Deck(SectionZoom))))	secció amb miniatura
+Impress(Extra(Obj(Deck(Album))))	àlbum de fotografies
 =draw
 Shared(ToDiagram)	convertir en smartart
 Impress(Master(BackgroundMenu))	format del fons; estils de fons; color de fons; imatge de fons; canviar el fons
@@ -264,7 +283,7 @@ Impress(Master(Colors))	variants; colors del tema; lletres del tema
 Impress(Extra(Obj(Object(Pane))))	subfinestra de selecció; navegador; amagar un objecte
 Impress(Extra(Obj(Object(Properties))))	format de la forma; efectes de forma; ombra; reflex; resplendor; text alternatiu; alçada i amplada
 Impress(Extra(Obj(Object(Style))))	estils de forma; estils ràpids
-Shared(Recolor)	suprimir el fons; definir un color transparent
+Shared(Recolor)	definir un color transparent
 Shared(File(Lighter))	comprimir les imatges; reduir la mida del fitxer
 Impress(Extra(Obj(ClickAction)))	botons d'acció; interacció; enllaç a una diapositiva
 Impress(Extra(InsertMedia))	inserir un vídeo; inserir música; so; pel·lícula; posar música; música de fons

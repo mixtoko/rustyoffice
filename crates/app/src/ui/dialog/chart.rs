@@ -255,7 +255,7 @@ const TITLE_SIZE: f32 = 14.;
 const SLIDE_SIZE: f32 = 14.;
 
 /// Where the chart is, or will be.
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(in crate::ui) enum Place {
     /// The object, or the group it is in with its place there.
     Sheet { sheet: usize, object: usize, member: Option<usize> },
@@ -319,6 +319,8 @@ struct ChartDialog {
     grid: Option<u32>,
     /// In documents and slides. Without it, there is too much data to type it here.
     typed: Option<Typed>,
+    /// The workbook that has the data, if it is not in the document.
+    linked: Option<String>,
     tab: usize,
     axis: usize,
     series: usize,
@@ -717,7 +719,7 @@ impl App {
                 _ => None,
             };
             let (Some(place), Some((g, book))) = (place, found) else { return self.warn("Elige antes un gráfico pulsando en él") };
-            let typed = Typed::new(&g, book);
+            let typed = if self.chart_link(place).is_some() { None } else { Typed::new(&g, book) };
             return self.chart_dialog(place, g, typed, 0);
         }
         let Some(v) = self.sheet_view() else { return };
@@ -781,7 +783,8 @@ impl App {
         };
         // As wide as a new one, more or less.
         let real = real.filter(|w| *w > 1.).unwrap_or(if matches!(place, Place::Slide(..)) { 504. } else { 432. });
-        let d = ChartDialog { place, was: g.clone(), grid: g.y.grid_color, g, typed, tab, axis: 0, series: 0, point: 0, of_labels: 0, more: false, gone: vec![], by_rows: rows, text: 0, real, here, loaded: vec![] };
+        let linked = self.chart_link(place).map(|t| ooxml::chart::link::book_name(&t.replace('\\', "/")));
+        let d = ChartDialog { linked, place, was: g.clone(), grid: g.y.grid_color, g, typed, tab, axis: 0, series: 0, point: 0, of_labels: 0, more: false, gone: vec![], by_rows: rows, text: 0, real, here, loaded: vec![] };
         self.open_dialog(Box::new(d), vec![], KIND);
         self.dialog_action(Act::Choose(TAB, tab as u16));
         if let Some(d) = &mut self.dialog {
@@ -1976,6 +1979,13 @@ impl ChartDialog {
     fn page_data(&self) -> Vec<Vec<Control>> {
         let button = |id, s: &str| Control::Button { id, text: s.into() };
         if !self.sheet() {
+            if let Some(n) = &self.linked {
+                let n = n.chars().take(60).map(|c| if crate::file_link::is_hidden_mark(c) { '?' } else { c }).collect::<String>();
+                return vec![
+                    vec![Control::Label(trf!("Los datos están en otro libro: «{}»", n))],
+                    vec![Control::Muted("Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.".into())],
+                ];
+            }
             let Some(t) = &self.typed else {
                 return vec![vec![Control::Label("Hay demasiados datos para cambiarlos aquí".into())]];
             };

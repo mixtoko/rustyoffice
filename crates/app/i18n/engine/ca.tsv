@@ -259,8 +259,8 @@ no es un libro de Excel	no és un llibre d'Excel
 el libro no tiene hojas	el llibre no té fulls
 No se pudo crear el ODS: {}	No s'ha pogut crear l'ODS: {}
 Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	Hi ha fórmules que no es poden guardar en ODS ({}): es guarda el seu valor.
-Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	Una contrasenya de protecció d'Excel no es pot guardar en ODS: l'estructura del llibre queda protegida sense contrasenya.
-Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Una contrasenya de protecció d'Excel no es pot guardar en ODS: el full queda protegit sense contrasenya.
+La contraseña con la que Excel protege la estructura del libro solo la pide RustyOffice: en otros programas sigue protegida, pero se puede desproteger sin ella.	La contrasenya amb què Excel protegeix l'estructura del llibre només la demana RustyOffice: en altres programes continua protegida, però es pot desprotegir sense ella.
+La contraseña de una hoja protegida en Excel solo la pide RustyOffice: en otros programas la hoja sigue protegida, pero se puede desproteger sin ella.	La contrasenya d'un full protegit a Excel només la demana RustyOffice: en altres programes el full continua protegit, però es pot desprotegir sense ella.
 Algún nombre definido no se pudo traducir.	Algun nom definit no s'ha pogut convertir.
 Las hojas de gráfico y de macros no se guardan en ODS.	Els fulls de diagrama i de macros no es guarden en ODS.
 Las tablas de Excel se guardan como rangos normales.	Les taules d'Excel es guarden com a intervals normals.
@@ -872,6 +872,7 @@ la tabla de referencias cruzadas está rota	la taula de referències creuades es
 no hay tabla de referencias cruzadas	no hi ha taula de referències creuades
 un PDF cifrado no se puede firmar todavía	un PDF xifrat encara no es pot signar
 firmarlo cambiaría lo que cubren las firmas anteriores	signar-lo canviaria el que cobreixen les signatures anteriors
+el recuadro, junto con los de las otras firmas, taparía más de un cuarto de una página ya firmada: hazlo más pequeño, ponlo en otra página o firma sin él	el requadre, juntament amb els de les altres signatures, taparia més d'un quart d'una pàgina ja signada: fes-lo més petit, posa'l en una altra pàgina o signa sense ell
 # Calc tables
 Es la cabecera de una tabla: escribe un nombre de columna	És la capçalera d'una taula: escriu un nom de columna
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	El nom d'una taula comença per una lletra o «_» i només porta lletres, números, «_» i punts
@@ -997,7 +998,7 @@ ese título no puede cambiar más de nivel	aquest títol no pot canviar més de 
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	les cel·les combinades, les regles de validació i els formats condicionals no es desen
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	aquest fitxer el va escriure una versió anterior i altres programes no l'obrin: guarda'l per a reparar-lo
 este archivo lo escribió una versión anterior y puede que otros programas no lo abran: guárdalo para repararlo	aquest fitxer el va escriure una versió anterior i pot ser que altres programes no l'òbriguen: guarda'l per a reparar-lo
-los gráficos y las tablas de un grupo girado se quedan derechos	els gràfics i les taules d'un grup girat es queden drets
+otros programas verán derechas las tablas giradas	altres programes veuran dretes les taules girades
 los rótulos de Fontwork se quedan con un solo color y sin el fondo ni el borde de su recuadro	els rètols de Fontwork es queden amb un sol color i sense el fons ni la vora del seu requadre
 el gráfico copiado no se entiende	el gràfic copiat no es pot llegir
 algunas anotaciones del PDF no se entienden y no se muestran	algunes anotacions del PDF no s'entenen i no es mostren
@@ -1383,7 +1384,7 @@ Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Mass
 Esa celda ya tiene un comentario	Aquesta cel·la ja té un comentari
 Escribe algo en el comentario	Escriviu alguna cosa al comentari
 Ese comentario ya tiene demasiadas respuestas	Aquest comentari ja té massa respostes
-las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	les respostes als comentaris es guarden com a comentaris separats, l'un darrere l'altre
+otros programas verán las respuestas a los comentarios como comentarios sueltos, uno detrás de otro	altres programes veuran les respostes als comentaris com a comentaris solts, un darrere l’altre
 ese comentario no se puede resolver	aquest comentari no es pot resoldre
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	aquest comentari va amb un objecte o un text de la diapositiva: no es pot moure
 alguna imagen recortada que rellena una forma se ve entera	alguna imatge retallada que emplena una forma es veu sencera
@@ -1448,3 +1449,11 @@ los zooms se guardan como imágenes con enlace: al presentar no se acercan ni vu
 Zoom de resumen	Zoom de resum
 Zoom de sección	Zoom de secció
 Dentro del archivo había otros que este programa no conoce, y no se han conservado.	Dins del fitxer n'hi havia d'altres que aquest programa no coneix, i no s'han conservat.
+esas notas tienen algo que no se puede llevar	aquestes notes tenen alguna cosa que no es pot dur
+no hay notas al final	no hi ha notes finals
+no hay notas al pie	no hi ha notes al peu
+Elige una celda de los datos, debajo de su título	Trieu una cel·la de les dades, sota el títol
+los permisos del PDF no dejan firmarlo	els permisos del PDF no deixen signar-lo
+Los vínculos de los gráficos con su libro se guardan, pero otros programas no los ven: solo el gráfico con los datos que tiene.	Els enllaços dels gràfics amb el seu llibre es desen, però altres programes no els veuen: només el gràfic amb les dades que té.
+Selecciona las líneas que quieres unir	Selecciona les línies que vols unir
+Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreOffice los enseña.	Les imatges i els quadres de text amagats es desen així en ODT, però LibreOffice els mostra.

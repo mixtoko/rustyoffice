@@ -49,7 +49,7 @@ pub(in super::super) struct Books {
 }
 
 /// The workbook a link leads to, with the values it was saved with.
-fn load(target: &str, base: Option<&Path>) -> Result<Workbook, String> {
+pub(in super::super) fn load(target: &str, base: Option<&Path>) -> Result<Workbook, String> {
     let tr = |s: &str| crate::lang::tr(s).to_string();
     let f = file_link::check(target, base).map_err(|e| tr(e.message()))?;
     let kind = crate::ui::class(&f);

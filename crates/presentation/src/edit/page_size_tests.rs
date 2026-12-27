@@ -159,16 +159,43 @@ fn a_page_turns_with_all_that_is_in_it() {
     let changed = before.2.iter().zip(&last.2).filter(|(a, b)| (0..3).any(|k| ((*a >> (8 * k)) & 255).abs_diff((*b >> (8 * k)) & 255) > 8)).count();
     assert!(changed < 4, "{changed}");
 }
+/// A table and a chart turn with their page, with their text, also in a group.
 #[test]
-fn what_cannot_be_turned_goes_upright_to_its_place() {
+fn tables_and_charts_turn_with_their_page() {
     let mut f = Fonts::default();
     let mut e = Editor::blank_drawing();
-    e.set_page_size(&[0], 400., 200.).unwrap();
+    e.set_page_size(&[0], 500., 300.).unwrap();
     let t = e.insert_table(0, 2, 2).unwrap();
-    e.set_boxes(0, &[(t, [40., 20., 100., 40.])]).unwrap();
+    e.set_boxes(0, &[(t, [40., 20., 160., 40.])]).unwrap();
+    let cells: Vec<u32> = e.draw(0, &mut f).unwrap().1.iter().find(|s| s.id == t).unwrap().cells.iter().map(|c| c.text.body).collect();
+    e.write_cells(0, t, &[(cells[0], "One"), (cells[3], "Four and\nmore")].into_iter().collect()).unwrap();
+    // Its lines go out of its axis: what is over it is cut.
+    let mut g = ooxml::chart::preset::sample(ooxml::chart::preset::LINES, &["A", "B", "C"], &["a", "b", "c", "d"], &Default::default());
+    g.y.max = Some(1.);
+    let book = ooxml::chart::data::book(&ooxml::chart::data::table(&g).rows).unwrap();
+    let c = e.insert_chart(0, &g, book, &mut f).unwrap();
+    e.set_boxes(0, &[(c, [250., 120., 200., 150.])]).unwrap();
+    let before = seen(&mut e, 0, &mut f);
+    let was = e.draw(0, &mut f).unwrap().1.iter().find(|s| s.id == t).unwrap().bbox;
     assert!(e.turn_pages(&[0, 7], true, &mut f).unwrap());
-    let s = e.draw(0, &mut f).unwrap().1;
-    let b = s.iter().find(|s| s.id == t).unwrap().bbox;
-    // Its centre was at 90, 40.
-    assert!((b[0] + b[2] / 2. - 160.).abs() < 6. && (b[1] + b[3] / 2. - 90.).abs() < 20., "{b:?}");
+    let after = seen(&mut e, 0, &mut f);
+    let (w, h, _) = before;
+    // Letters are smoothed another way: what is compared is each square of 5 points.
+    let square = |v: &dyn Fn(usize, usize) -> u32, x: usize, y: usize| (0..25).map(|k| v(x * 5 + k % 5, y * 5 + k / 5)).map(|c| (c & 255) + (c >> 8 & 255) + (c >> 16 & 255)).sum::<u32>() as f32 / 75.;
+    let far = (0..w / 5 * (h / 5)).filter(|k| {
+        let (x, y) = (k % (w / 5), k / (w / 5));
+        (square(&|x, y| before.2[y * w + x], x, y) - square(&|x, y| after.2[x * h + (h - 1 - y)], x, y)).abs() > 40.
+    });
+    let far = far.count();
+    assert!((after.0, after.1) == (h, w) && far < 12, "{far}");
+    let s = e.draw(0, &mut f).unwrap().1.into_iter().find(|s| s.id == t).unwrap();
+    assert!(s.rotation == 90. && s.cells.len() == 4 && (s.bbox[3] - was[3]).abs() < 0.1, "{s:?}");
+    assert!((s.bbox[0] + s.bbox[2] / 2. - (300. - was[1] - was[3] / 2.)).abs() < 0.1 && (s.bbox[1] + s.bbox[3] / 2. - was[0] - was[2] / 2.).abs() < 0.1, "{:?} {was:?}", s.bbox);
+    // Saved and opened, the same; and back, as it was.
+    let mut again = Editor::new(e.bytes().unwrap()).unwrap();
+    assert!(seen(&mut again, 0, &mut f) == after);
+    e.turn_pages(&[0], false, &mut f).unwrap();
+    assert_eq!(e.draw(0, &mut f).unwrap().1.iter().find(|s| s.id == t).unwrap().rotation, 0.);
+    let last = seen(&mut e, 0, &mut f);
+    assert!(before.2.iter().zip(&last.2).filter(|(a, b)| a != b).count() < 40);
 }

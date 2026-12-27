@@ -1,4 +1,43 @@
+= writer calc impress draw
+* Obrir i desar | fitxer, format, extensió, docx, xlsx, pptx, odt
+Per a canviar-ne el nom, la carpeta o el format:
+* Desfer un error | tornar arrere, refer
+Si has desfet massa:
+* Recuperar el que no s'havia desat | tancament inesperat, apagada, còpia de recuperació, desament automàtic
+Si el programa o l'ordinador es tanquen de colp, en tornar-lo a obrir t'ofereix el que no estava desat.
+A {} es tria cada quant es fa la còpia.
+* Imprimir | impressora, còpies, pàgines, dues cares, previsualització
+Tria quines pàgines i mira al costat com quedaran.
+* Fer servir les dreceres de Microsoft Office | tecles, teclat, Word, Excel, PowerPoint
+A {} tria Microsoft Office.
+Per a veure-les totes:
+* Canviar l'idioma o la mida del programa | català, menús més grans, lletra petita, ampliar
+Són a {} i {}.
+Per a veure més gran només el document:
+= writer calc impress
+* Començar amb una plantilla | carta, currículum, factura, pressupost, model
+Per a desar la teva:
 = writer
+* Canviar la lletra | tipus de lletra, mida, color, negreta, cursiva
+Selecciona el text o, si és tot:
+Perquè els documents nous comencin amb una altra, tria-la a {}.
+* Fer una llista | pics, numeració, guions, nivells
+Escriu un guionet o 1. i un espai en començar la línia.
+Retorn posa l'entrada següent, i un altre Retorn sense escriure res acaba la llista.
+Tab baixa un nivell, i Maj+Tab el puja.
+Si el text ja hi és, selecciona'l.
+* Posar una imatge | foto, logotip, mida
+Fes-hi clic i arrossega un cantó per a canviar-ne la mida.
+* Posar una taula | graella, afegir files, columnes
+Tab va a la cel·la següent i, a l'última, afegeix una fila.
+Per a afegir-ne diverses al mig:
+* Canviar els marges o el paper | A4, carta, mida de pàgina, orientació
+* Separar les línies o els paràgrafs | interlineat, espai doble, espai entre paràgrafs, sagnat
+Posa el cursor al paràgraf, o selecciona'n diversos.
+Per a l'espai abans i després i els sagnats:
+* Començar en una altra pàgina | salt de pàgina, pàgina nova
+* Comptar les paraules | recompte, caràcters, quantes pàgines
+Les del document són sempre a la barra de baix. Per a les d'una part, selecciona-la.
 * Posar una capçalera amb el logotip | paper amb membret, encapçalament
 Escriu el nom i l'adreça.
 Si és només per a la primera pàgina, marca {}.
@@ -52,6 +91,31 @@ Si ja està enganxat, selecciona'l.
 Selecciona la dada i tria {}.
 Al mateix menú, tria {}.
 = calc
+* Escriure una fórmula | sumar, restar, multiplicar, dividir, $
+Escriu = i el compte, com ara =B2*C2, i prem Retorn.
+En comptes d'escriure el nom d'una cel·la, pots fer-hi clic.
+F4 la deixa fixa ($B$2): no canvia en copiar la fórmula.
+* Sumar una columna | suma, total, suma automàtica, mitjana
+Ves a la cel·la de sota dels números.
+Per a veure-la sense escriure-la, selecciona els números: surt a la barra de baix.
+* Repetir una fórmula o seguir una sèrie | emplenar, arrossegar, copiar avall, mesos, dates
+Escriu la primera, o les dues primeres d'una sèrie, i selecciona-les.
+Arrossega el quadradet del cantó, o fes-hi doble clic per a arribar fins on acaba la llista.
+* Posar euros, percentatges o dates | format numèric, moneda, decimals, milers
+Selecciona les cel·les.
+Per a veure més o menys xifres:
+* Canviar l'amplada d'una columna | ajustar, ###, alçada de fila
+Arrossega la vora dreta de la seva lletra, o fes-hi doble clic per a ajustar-la al que té.
+Per a donar una mida exacta:
+* Inserir o suprimir files i columnes | afegir, treure, esborrar
+Selecciona'n tantes com vulguis afegir o treure.
+* Treballar amb diversos fulls | pestanyes, canviar el nom, un altre full
+Fes doble clic a la seva pestanya per a canviar-ne el nom.
+Per a fer servir en una fórmula una cel·la d'un altre full, escriu =, ves a aquell full i fes-hi clic.
+* Obrir el que dona el banc o un altre programa | CSV, separador, punt i coma, accents
+Obre el fitxer .csv.
+Si les columnes, les dates o els accents surten malament, canvia-ho a la banda de sobre del full.
+Un .csv no desa colors ni fórmules: per a conservar-los, tria un altre format.
 * Fixar la fila de títols | immobilitzar subfinestres, congelar
 Per fixar més, ves a la primera cel·la que es mou.
 * Imprimir en una pàgina | ajustar, escala, reduir
@@ -97,6 +161,14 @@ A {}, desmarca {}.
 Arrossega un requadre al seu voltant.
 Perquè vagin sempre junts:
 = impress
+* Afegir diapositives | diapositiva nova, duplicar, disposició
+Per a canviar on van el títol i el contingut:
+Per a partir d'una que ja hi és:
+* Presentar | pantalla completa, projector, passar diapositives
+Retorn o un clic avança, Retrocés torna arrere i Esc acaba.
+Un número i Retorn van a aquella diapositiva.
+* Posar una imatge | foto, logotip, retallar
+Per a treure el que sobra, selecciona-la.
 * Escriure notes per a qui presenta | notes de l'orador, pàgina de notes
 Escriu a sota de la diapositiva.
 Per imprimir-les, tria {} a {}.
@@ -131,6 +203,10 @@ Per tenir diverses versions de la mateixa:
 * Canviar l'ordre | moure diapositives, vista general
 Arrossega-les al seu lloc.
 = draw
+* Dibuixar una forma | rectangle, el·lipse, fletxa, color, vora
+Tria'n una i arrossega a la pàgina.
+Amb Maj surt un quadrat o un cercle.
+Per a la vora:
 * Unir dues formes amb una línia | connector, organigrama, diagrama de flux
 Arrossega d'una forma a l'altra: la línia les segueix quan es mouen.
 * Emplenar un PDF | formulari

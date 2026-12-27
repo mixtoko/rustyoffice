@@ -49,16 +49,15 @@ impl Editor {
         })
     }
     /// Turns some pages a quarter, with all that is in them, also what is protected or hidden.
-    /// Tables and charts have no angle in PPTX: they go to their new place, upright. Returns
-    /// whether there was some.
+    /// Returns whether there was some table: other programs show it upright.
     pub fn turn_pages(&mut self, pages: &[usize], right: bool, f: &mut Fonts) -> R<bool> {
         let v: Vec<usize> = pages.iter().copied().filter(|i| *i < self.num()).collect();
         self.group(|e| {
-            let mut upright = false;
+            let mut tables = false;
             for i in v {
-                upright |= e.turn_page(i, right, f)?;
+                tables |= e.turn_page(i, right, f)?;
             }
-            Ok(upright)
+            Ok(tables)
         })
     }
     fn turn_page(&mut self, i: usize, right: bool, f: &mut Fonts) -> R<bool> {
@@ -66,11 +65,11 @@ impl Editor {
         // Where a point goes.
         let at = |x: f64, y: f64| if right { (h as f64 - y, x) } else { (y, w as f64 - x) };
         // Placeholders may have the place of their layout.
-        let bare = tree_of(&self.xml(i)?.0.root).is_some_and(|t| t.elems().any(|s| matches!(s.local(), "sp" | "pic") && xfrm_of(s).is_none()));
+        let bare = tree_of(&self.xml(i)?.0.root).is_some_and(|t| t.elems().any(|s| matches!(s.local(), "sp" | "pic") && xfrm_of(s).is_none() || is_table(s)));
         let inherited: Vec<(u32, [f32; 4])> = if bare { self.draw(i, f)?.1.iter().map(|s| (s.id, s.bbox)).collect() } else { vec![] };
         let notes: Vec<(f32, f32)> = self.comments(i).iter().map(|c| c.at).collect();
         self.set_page_size(&[i], h, w)?;
-        let mut upright = false;
+        let mut tables = false;
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");
@@ -82,10 +81,15 @@ impl Editor {
                         let Some(b) = inherited.iter().find(|b| b.0 == id) else { continue };
                         set_xfrm(&mut x.0, s, b.1, &pa);
                     }
+                    // A table is as tall as its rows, and that is what turns.
+                    let tall = is_table(s).then(|| inherited.iter().find(|b| b.0 == id)).flatten().map(|b| b.1[3]);
+                    s.walk(&mut |e| tables |= is_table(e));
                     let frame = s.is("graphicFrame");
                     if let Some(xf) = turned_xfrm(s) {
-                        upright |= frame;
-                        turn_xfrm(xf, at, if frame { 0 } else if right { 5_400_000 } else { -5_400_000 });
+                        if let (Some(h), Some(e)) = (tall, xf.child_mut("ext")) {
+                            e.set_attr("cy", &emu(h));
+                        }
+                        turn_xfrm(xf, at, if right { 5_400_000 } else { -5_400_000 });
                     }
                     if !frame {
                         fills_turn(s);
@@ -101,7 +105,7 @@ impl Editor {
             let (x, y) = at(x as f64, y as f64);
             self.move_comment(i, k, (x as f32, y as f32))?;
         }
-        Ok(upright)
+        Ok(tables)
     }
     /// The page about to be drawn is of its size.
     pub(super) fn draw_size(&mut self, i: usize) {
@@ -118,6 +122,9 @@ impl Editor {
     }
 }
 
+fn is_table(s: &Elem) -> bool {
+    s.is("graphicFrame") && s.child("graphic").and_then(|g| g.child("graphicData")).is_some_and(|d| d.child("tbl").is_some())
+}
 fn turned_xfrm(s: &mut Elem) -> Option<&mut Elem> {
     match s.local() {
         "graphicFrame" => s.child_mut("xfrm"),

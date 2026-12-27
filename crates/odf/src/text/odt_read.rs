@@ -75,9 +75,13 @@ pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, Str
     let template = q.exists("mimetype") && q.part("mimetype").is_ok_and(|m| m.trim_ascii().ends_with(b"-template"));
     let part = |q: &mut ooxml::Package, n: &str| if q.exists(n) { q.part(n).ok() } else { None };
     let (bs, bm) = (part(&mut q, "styles.xml"), part(&mut q, "meta.xml"));
-    // A template with only styles is a blank document.
-    let blank = || bs.is_some().then(|| b"<office:document-content><office:body><office:text/></office:body></office:document-content>".to_vec());
-    let bc = part(&mut q, "content.xml").or_else(blank).ok_or("Al documento le falta su contenido (content.xml).")?;
+    // A template with only styles is a blank document. One whose text is damaged is not: it would be saved without it.
+    let there = q.exists("content.xml");
+    let blank = || if there { None } else { bs.is_some().then(|| b"<office:document-content><office:body><office:text/></office:body></office:document-content>".to_vec()) };
+    let bc = match q.part("content.xml") {
+        Err(e) if there => return Err(e.to_string()),
+        r => r.ok().or_else(blank).ok_or("Al documento le falta su contenido (content.xml).")?,
+    };
     // Styles are parsed together with the content: opening is what users notice most.
     let (content, styles, meta) = std::thread::scope(|h| {
         let other_ones = h.spawn(|| {

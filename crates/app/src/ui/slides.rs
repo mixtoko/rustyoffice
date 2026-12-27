@@ -589,6 +589,7 @@ impl App {
             match k {
                 Key::Char('p') => self.pen_cmd(PenCmd::Tool(Tool::Pen)),
                 Key::Char('i') => self.pen_cmd(PenCmd::Tool(Tool::Marker)),
+                Key::Char('e') => self.pen_cmd(PenCmd::Tool(Tool::Eraser)),
                 Key::Char('z') => self.pen_cmd(PenCmd::Undo),
                 // As in PowerPoint: the laser pointer, and the arrow again.
                 Key::Char('l') => return self.show_cmd(ShowCmd::Laser),
@@ -1254,7 +1255,13 @@ impl App {
         self.show_cursor_hidden()
     }
     pub fn next_tick(&self) -> Option<Instant> {
-        self.show_next_tick().into_iter().chain(self.aloud_tick()).min()
+        self.show_next_tick().into_iter().chain(self.aloud_tick()).chain(self.tabs.iter().filter_map(|p| if let View::Sheet(v) = &p.view { v.link_due() } else { None })).min()
+    }
+    /// The pointer has stayed where it was: what was too much to look for while it moved. The pointer that applies.
+    pub fn rested(&mut self) -> Option<Cursor> {
+        let now = Instant::now();
+        let some = self.tabs.iter().filter(|p| matches!(&p.view, View::Sheet(v) if v.link_rests(now))).count() > 0;
+        (some && self.show.is_none() && self.dnd == Drag::No).then(|| self.move_to(self.mouse.0, self.mouse.1).1)
     }
     pub fn take_change(&mut self) -> bool {
         self.take_show_change()

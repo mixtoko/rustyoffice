@@ -4,6 +4,76 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Added
+- **A file that does not open says what happens and what to do**, instead of "damaged or not valid": empty, cut, damaged, too large, without permission, moved, a folder, or of a program that RustyOffice does not read (Pages, Numbers, Keynote, OneNote, Publisher, Access, WordPerfect, Visio…), with how to get it in a format that opens. Below, buttons to open another one, its folder, or see it with LibreOffice, also with the keyboard and for screen readers.
+- **Recover What Can Be Read**, for a DOCX, XLSX, PPTX or OpenDocument damaged in the middle. It is offered only if there is something, and the original is never written over.
+- **A file whose name says one kind and has another inside opens as what it is**, and says so: a workbook, a PDF, a web page or a picture called `.docx`. Saving asks for another name.
+- **The signature of a PDF can be seen**: a box drawn with the mouse on the page, with the name, the date, the comment and a picture of yours, when signing an existing PDF or exporting a signed one. When a signature with a box is added after another, the first one says so.
+- **Documents with a password can be signed**: PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP and ODG. They keep their password, and nothing decrypted is written to the disk. The signatures inside a protected Office document are checked when it opens, and an unchanged copy of a protected signed document keeps them.
+- **Remove Background, in the four programs** (Format menu, first of the picture tab of the ribbon, and the right button), as in Word and PowerPoint: the object of a photo is found on its own, what will go is seen tinted, and two brushes correct it. The result is a PNG seen the same in Office and LibreOffice, one step to undo; a large photo goes down to the pixels that are seen, and the dialog says so.
+- **RustyWriter: the lines of a text copied from a PDF or a mail are joined into paragraphs again** (Tools > Tidy Lines, and in the ribbon), with the words that a hyphen cut. Lists, headings, addresses and tables stay as they are. The selected lines can also be made one paragraph, and the blank lines taken away, in the selection or in the whole text.
+- **RustyCalc: Remove Empty Rows and Remove Extra Spaces** (Data), for the selection or, with only a cell, the whole sheet. A row goes only if it is empty in all its columns and has no picture, comment or merged cell over it; the spaces that do not break the line, usual in what comes from the web, count too.
+- **RustyImpress: a new document with the slides and their notes, or only with the notes** (File), with their bold, colors and lists: something to hand out, or to read while speaking.
+- [A page for those who come from Microsoft Office or LibreOffice](docs/coming-from-office.md): where everything is, with menus and with the ribbon, the shortcuts, what happens to the files and what there is not.
+- **RustyCalc: a row typed below a list goes on with it**, as in Excel: what is typed takes the format that its column has in at least three of the five rows above, the formulas that those rows share are put when the cells they read are typed, and a `SUM` of the numbers above counts the new one. It is one step to undo, it leaves alone what already has content or a format, and Preferences > Spreadsheets turns it off.
+- **RustyImpress: an eraser during the show** (Ctrl+E, or Draw in its menu), also on the console: it takes away only the strokes it goes over. Ctrl+Z brings them back.
+- **RustyWriter: footnotes turn into endnotes, and back**: the one under the cursor from its menu, or all of them from the Tools menu, thousands of them in less than a second. If one has something that cannot go with it, it stays and it is said.
+- **RustyWriter: Select Text with Similar Formatting** (Edit), and in the list of styles, *Select All* with how many paragraphs have it.
+- **RustyWriter: Fit Table to Page**, for a table that is wider than its page or that should take the whole width.
+- RustyWriter: the background of a paragraph is chosen from a palette, in the ribbon and in Format, without opening a dialog.
+- RustyWriter: several pictures or shapes are aligned with each other and distributed.
+- **RustyCalc: Filter by This Cell** in the menu of the cells: the rows with its value, its background or the colour of its letters.
+- **RustyCalc: a chart, a picture or a shape is moved to another sheet**, or to a new one, from its menu.
+- RustyCalc: copied cells are pasted as a picture that does not change with them (Paste Only).
+- RustyCalc: the row and the column of the active cell can be highlighted (View). It is not printed.
+- **RustyWriter and RustyCalc: a list of the objects of the page or the sheet** (View > Selection Pane, Alt+F10), as in the presentations: to choose what is under something else, hide it, change its order and its name. What is hidden is not printed nor exported, and stays in DOCX, ODT, RTF, XLSX and ODS. LibreOffice shows the hidden pictures and text boxes of an ODT, and it is said when saving.
+- RustyWriter: Paste as Picture (Edit). Cells, a table or text are pasted as they look.
+- **RustyWriter: Find Recipient in the mail merge**, to see the letter of somebody without going through all of them, and Highlight Merge Fields, on screen only.
+- RustyWriter: Join Cut Lines also joins the narrow lines of a text when they are selected and their sentence goes on. Without a selection they stay, as lists and addresses always do.
+- Find a Command knows more names from other programs, most of them in the twelve languages.
+- **RustyWriter: the blank between the pages can be hidden**, with their headers and footers, to read the text straight on (View, or a double click between two pages, as in Word). It is only what is seen: the document and what is printed are the same.
+- **A chart of RustyCalc can be pasted linked to its workbook** in RustyWriter, RustyImpress and RustyDraw: *Paste Special > Chart linked to its workbook*. It is saved as Office does, with what it shows inside, and also in ODT, ODP and ODG, where other programs see the chart but not the link. *Edit > Charts Linked to Workbooks* updates it, gives it another workbook or breaks the link, leaving the data inside; so does the right button on the chart. The workbook is only read when that is asked for, with its whole path seen first, and never from the network.
+- RustyWriter: *Paste Special*, with what was copied as a chart with its data, a picture, text with its format or plain text.
+
+### Changed
+- **RustyCalc: the band over a CSV is understood without knowing what a separator is**: "Columns separated by semicolon · Dates read as day/month/year". When something looks wrong, a button puts it right with a click.
+- **RustyWriter: a document with thousands of notes answers at once**: typing in an endnote, and adding, deleting or undoing a note, only work out the page that is touched and the numbers after it. With 20,000 of them each letter of an endnote took a second. So do letters in documents with thousands of comments or of pictures beside the text, and Enter in a paragraph that has any of them.
+- **Find a Command also has what was only in a key, a tab or a box**: the start and the end of a document, a vertical line, the open windows, all the sheets, the date of today, the list of a cell and the Name Box. "Slides from outline" finds the order that brings them.
+- **The guide of F1 covers what is done every day**: opening and saving, printing, recovering what was not saved, lists, pictures, tables, margins, formulas, filling, sheets, a CSV from the bank, slides and presenting. It had only the less usual. It begins with what the four applications share.
+- "Open in LibreOffice" is called "View with LibreOffice" in English and seven other languages, which is what it does: it shows the document as LibreOffice draws it.
+- README: what it is and for whom at the beginning, every format that is opened and saved, and the known limits by how many people they affect.
+- The packages say whether they are an alpha, a beta, a release candidate or a stable release. All of them said alpha, and the software centres of Linux took any version for a pre-release and 1.0.0-rc.1 for newer than 1.0.0.
+- Uninstalling with the Windows installer (`.exe`) leaves no empty keys of the file types in the registry.
+- **RustyWriter: a list goes on after a picture, an equation or a paragraph by typing its next number**, as in Word: `4) ` when the last item above is `3)`. Only `1)` started one.
+- RustyCalc: a conditional format that compares the value of a cell takes an empty one as a 0, as Excel and LibreOffice do: "less than 5" marks it.
+- **RustyImpress and RustyDraw: a curve goes smoothly through the points that are clicked**, as in PowerPoint. With clicks alone it was made of straight lines; dragging still gives each point its own bend.
+- Converting a document to PDF or to another format from the command line no longer does what is only for the window: a small DOCX to PDF takes 2.4% less work.
+
+### Fixed
+- **RustyWriter: an ODT whose text is damaged no longer opens as a blank document**, which saving left without its text.
+- RustyCalc: a CSV in UTF-16 that does not say so, as some programs write them, is read right. It had a blank between every two letters.
+- RustyCalc: a formula written before the sheet that it names gets its result when that sheet is added. It stayed as #REF! until the file was opened again.
+- RustyWriter: a line drawn straight down is upright. It ended a little to the right.
+- **`./install.sh --uninstall` no longer deletes the recovery copies of unsaved documents nor the dictionaries installed from the program**, and says where what stays is. The packages never did.
+- **Settings, bars, automatic texts and AutoCorrect tables that cannot be read whole are not written over** with those from the factory: one wrong letter in the file of settings was enough to lose them all with the next change. A settings file that is a link stays one.
+- The AutoCorrect settings keep what a later version wrote in them, for going back and forth between two versions.
+- RustyWriter: letters that a DOCX gives the style of a paragraph no longer name in ODT a style that is not there.
+- **RustyWriter: a heading after a column or page break goes to the next column or page.** It skipped one, left empty, when what it stays with did not fit under the text before the break.
+- RustyWriter: a drawing pasted from RustyDraw or RustyImpress takes the width of its column or cell, as pictures do. It covered the columns beside it.
+- RustyWriter: a sheet put in a DOCX no longer looks smaller in LibreOffice each time that it is changed.
+- RustyWriter and RustyImpress: typing in the data of a chart that Word or PowerPoint had linked to a workbook no longer breaks the link without a word: the dialog says where the data is.
+- **RustyCalc: the password of a sheet or of the workbook structure protected in Excel is not lost when saving to ODS**: RustyOffice still asks for it, also after going back to XLSX. ODF has no place for it, and the notice says that in other programs the sheet stays protected but can be unprotected without it.
+- RustyCalc: resting the pointer on a cell whose `HYPERLINK` has to look through more than 20,000 cells shows where it leads. It was only known with the click.
+- **RustyWriter: with changes tracked, accepting everything gives what would have been written without tracking** in more long jobs: typing over a table that somebody else added no longer joins the line after it, paragraphs joined by a struck out end move as one and are not joined to the last of the document, and a new table does not cut them.
+- RustyWriter: rejecting everything also removes a section break that was added, with changes tracked, before a heading or an item of a list.
+- RustyWriter: with changes tracked, Enter after a struck out end of a paragraph starts the new one, and cells copied after being replaced have no empty lines more.
+- RustyWriter: deleting or replacing a word beside struck out text leaves one space, and going back over a struck out end does not take the paragraph out of its list.
+- **Exported videos, on Linux: the sound of an MP3, and that of an MKV with AAC, MP3 or AC-3, is on time**. It was up to 25 ms late, the silence that its encoder puts before it, when the file says how much it is.
+- **RustyImpress and RustyDraw: a reply to a comment is still a reply in ODP and ODG**. It came back as a comment on its own. OpenDocument has no way to say it: LibreOffice shows them one after another, and drops it if it saves the file. Comments of drawings can be answered too.
+- **RustyDraw: tables and charts turn with their page**, with their text, and can still be written in. They stayed upright. In ODG, LibreOffice shows the charts turned and the tables upright, in the same place.
+- **RustyImpress: a video or a sound that is grouped still plays as it did**: when it starts, how loud and how many times. Grouping it left it waiting for a click.
+- RustyImpress: changing the size of the slides changes the pictures of a summary zoom with it, also for PowerPoint.
+
 ## [0.13.0-alpha] - 2026-12-27
 
 ### Fixed first
