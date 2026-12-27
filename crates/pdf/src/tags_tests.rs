@@ -241,7 +241,7 @@ fn the_fields_of_dates_say_how_they_are_written() {
 #[test]
 fn other_letters_are_seen_in_the_fields() {
     for archive in [false, true] {
-        let field = |t: &str| forms::FormField { page: 0, bbox: [10., 10., 100., 14.], name: t.into(), kind: FieldKind::Text(t.into()), read_only: false, date: None, size: 10., paragraph: 0 };
+        let field = |t: &str| forms::FormField { page: 0, bbox: [10., 10., 100., 14.], name: t.into(), kind: FieldKind::Text(t.into()), read_only: false, date: None, size: 10., room: 0., paragraph: 0 };
         let op = Options { forms: Arc::new(vec![field("Łódź"), field("“Š” €")]), archive, ..Default::default() };
         let (_, streams) = read(&create_with(&[Page { width: 200., height: 100., ..Default::default() }], &op, &AtomicBool::new(false)).unwrap());
         let looks: Vec<_> = streams.iter().filter(|s| s.starts_with("/Tx BMC")).collect();
@@ -387,4 +387,23 @@ fn a_table_with_its_own_place_is_read_in_its_place() {
         let rows: Vec<Vec<String>> = kids(&t, all[2]).1.iter().map(|r| kids(&t, *r).1.iter().map(|c| kids(&t, *c).0).collect()).collect();
         assert_eq!(rows, [["TH", "TH"], ["TD", "TD"]]);
     }
+}
+
+/// The font of the fields is wider than that of the page: the box grows, or the letters do not fit it.
+#[test]
+fn the_text_of_a_field_is_seen_whole() {
+    use crate::forms::{FieldKind, FormField};
+    let field = |room: f32| FormField { page: 0, bbox: [50., 50., 40., 14.], name: "a".into(), kind: FieldKind::Text("05/03/2026".into()), read_only: false, date: None, size: 11., room, paragraph: 0 };
+    let pages = [Page { width: 200., height: 200., ..Default::default() }];
+    let made = |room: f32| {
+        let b = create_with(&pages, &Options { forms: Arc::new(vec![field(room)]), ..Default::default() }, &Default::default()).unwrap();
+        let s = String::from_utf8_lossy(&b).into_owned();
+        let rect = s.split("/Rect[").nth(1).unwrap().split(']').next().unwrap().split(' ').map(|x| x.parse().unwrap()).collect::<Vec<f32>>();
+        let size: f32 = s.split("/DA(/Helv ").find_map(|x| x.split(' ').next()?.parse().ok().filter(|x| *x > 0.)).unwrap();
+        (rect[2] - rect[0], size)
+    };
+    let (wide, size) = made(100.);
+    assert!(wide > 55. && wide < 65. && size == 11., "{wide} {size}");
+    let (wide, size) = made(40.);
+    assert!((wide - 40.).abs() < 0.1 && size < 8. && size >= 6.6, "{wide} {size}");
 }

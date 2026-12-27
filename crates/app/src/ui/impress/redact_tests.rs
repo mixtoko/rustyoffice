@@ -318,7 +318,7 @@ fn nothing_besides_the_pages_tells_it() {
         t.op.targets = [("Zoraida-target".to_string(), (0, 10.))].into();
         t.op.notes = vec![pdf::Note { page: 0, bbox, author: String::new(), text: w("note") }];
         t.op.tags = Some(Arc::new(pdf::Structure::plain("Zoraida-lang")));
-        t.op.forms = Arc::new(vec![pdf::FormField { page: 0, bbox, name: "Zoraida-name".into(), kind: pdf::FieldKind::Choice { items: vec![w("item")], chosen: Some(0), free: true }, read_only: false, date: None, size: 10., paragraph: 1 }]);
+        t.op.forms = Arc::new(vec![pdf::FormField { page: 0, bbox, name: "Zoraida-name".into(), kind: pdf::FieldKind::Choice { items: vec![w("item")], chosen: Some(0), free: true }, read_only: false, date: None, size: 10., room: 0., paragraph: 1 }]);
         t.op.only_seen = false;
         t.marks = Marks::Slides(true);
         t.bookmarks = true;

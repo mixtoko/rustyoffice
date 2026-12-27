@@ -621,6 +621,7 @@ impl State<'_> {
             let helv = self.typed_in();
             for (f, helv) in op.forms.iter().filter(|f| f.page == num).filter_map(|f| Some((f, helv?))) {
                 let id = self.w.reserve();
+                let f = &self.fitted(f);
                 let other = self.other_letters(f);
                 let mut d = forms::widget(&mut self.w, f, h, self.pages[num].0, helv, other, self.note_drawing.is_some());
                 if let Some(t) = &mut tagger {

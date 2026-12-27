@@ -27,6 +27,8 @@ pub struct FormField {
     pub date: Option<String>,
     /// Size of the letters.
     pub size: f32,
+    /// How wide it can be without touching what follows.
+    pub room: f32,
     /// Paragraph it is in, to tag it.
     pub paragraph: u32,
 }
@@ -76,6 +78,9 @@ fn label(f: &Source, [first, from, until]: [u32; 3], bbox: [f32; 4], pages: &[Pa
 
 /// How many fields without a name get one: looking around each takes a while, and in a form there are a few.
 const MAX_NAMED: usize = 2000;
+
+/// What a field leaves free at the edge of the page.
+const EDGE: f32 = 20.;
 
 /// Where each field is on the pages: the boxes of its text on the page it starts on.
 pub fn from_fields(fields: &[(Source, String)], pages: &[Page]) -> Vec<FormField> {
@@ -141,6 +146,11 @@ pub fn from_fields(fields: &[(Source, String)], pages: &[Page]) -> Vec<FormField
         if bbox[2] < min {
             bbox[2] = min;
         }
+        let right = bbox[0] + bbox[2];
+        let follows = |t: &&layout::PageText| t.y < bbox[1] + bbox[3] && t.y + t.h > bbox[1] && t.x + t.w > right + 0.5;
+        // Only the first ones: each one looks at the whole page.
+        let next = if v.len() < MAX_NAMED { pages[page].texts.iter().filter(follows).map(|t| t.x).min_by(f32::total_cmp) } else { Some(right) };
+        let room = (next.unwrap_or(pages[page].width - EDGE) - 1. - bbox[0]).max(bbox[2]);
         let base = if f.name.trim().is_empty() {
             let near = |k: Option<usize>| k.and_then(|k| sorted.get(k)).filter(|x| x.0.start.p == f.start.p);
             let from = near(at.checked_sub(1)).map_or(0, |x| if x.0.end.p == f.start.p { x.0.end.i } else { 0 });
@@ -154,7 +164,7 @@ pub fn from_fields(fields: &[(Source, String)], pages: &[Page]) -> Vec<FormField
         let k = names.entry(base.clone()).or_insert(0);
         *k += 1;
         let name = if *k == 1 { base } else { format!("{base}_{k}") };
-        v.push(FormField { page, bbox, name, kind, read_only: f.locked, date, size: size.clamp(4., 24.), paragraph: f.start.p });
+        v.push(FormField { page, bbox, name, kind, read_only: f.locked, date, size: size.clamp(4., 24.), room, paragraph: f.start.p });
     }
     // A name made for a repeat may be someone's own name: those get one more number.
     let mut seen: HashMap<String, usize> = HashMap::new();
@@ -245,6 +255,24 @@ impl crate::State<'_> {
             };
         }
         self.helv
+    }
+    /// The field with its text whole, which is not as wide in the font it is typed in as in that of the
+    /// page: wider if there is room, and if not with smaller letters.
+    pub(crate) fn fitted(&mut self, f: &FormField) -> FormField {
+        let mut f = f.clone();
+        let Some(t) = f.kind.text().filter(|t| !t.is_empty()) else { return f };
+        let t: String = t.chars().take(500).collect();
+        let fonts = self.metafile_fonts.get_or_insert_with(Default::default);
+        let face = fonts.find("Liberation Sans", false, false);
+        let ems = fonts.shape_text(&face, &t).width;
+        // What is left at each side.
+        let wanted = ems * letters(&f).0 + 4.5;
+        f.bbox[2] = f.bbox[2].max(wanted.min(f.room));
+        if f.bbox[2] < wanted && ems > 0. {
+            // Not so small that it cannot be read: a text that long is seen by moving along it.
+            f.size = ((f.bbox[2] - 4.5) / ems).clamp(f.size * 0.6, f.size).max(4.);
+        }
+        f
     }
     /// How the text of a field looks if it has letters that font does not: with the fonts that have
     /// them, as the text of the pages.
