@@ -1005,6 +1005,7 @@ Writer >Editar/Control de cambios
 Writer >Formato/Alinear
 Writer >Formato/Listas
 Writer >Formato/Texto
+Writer >Herramientas/Arreglar las líneas
 Writer >Herramientas/Idioma
 Writer >Insertar/Objeto
 Writer >Insertar/Salto de sección
