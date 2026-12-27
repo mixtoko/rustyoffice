@@ -18,6 +18,80 @@ pub struct NewCell {
     pub fill: Option<u32>,
     /// `l`, `ctr` or `r`.
     pub align: &'static str,
+    /// The rows and the columns that it takes, if they are several. Those that it covers say nothing.
+    pub span: (usize, usize),
+}
+/// The size of the letters of a new table, and what a cell leaves at both sides of them, in points.
+const LETTERS: f32 = 18.;
+const MARGINS: f32 = 14.4;
+
+/// What the longest piece of a text that is to be in one line takes, more or less: a word or, if `whole`, all of a
+/// number, with its currency, or of a date.
+fn unbroken(s: &str, bold: bool, whole: bool) -> f32 {
+    let long = |s: &str| s.chars().take(100).map(ooxml::widths::exact).sum::<f32>();
+    let one = |l: &str| {
+        let number = l.len() <= 20 && l.trim_start_matches(|c: char| c.is_whitespace() || "-+($€£".contains(c)).starts_with(|c: char| c.is_ascii_digit());
+        if whole && number { long(l.trim()) } else { l.split_whitespace().map(long).fold(0., f32::max) }
+    };
+    s.split('\n').map(one).fold(0., f32::max) * LETTERS * if bold { 1.08 } else { 1. }
+}
+/// How wide the columns are: as their longest texts ask, but with no word in two lines if there is room for that.
+/// If there is not, it is the longest ones that are broken.
+fn widths(cells: &[Vec<NewCell>], cols: usize, room: f32) -> Vec<f32> {
+    // Those over several columns ask for nothing.
+    let of = |k: usize| cells.iter().enumerate().filter_map(move |(n, r)| Some((n, r.get(k)?))).filter(|c| c.1.span.1 <= 1);
+    let long: Vec<f32> = (0..cols).map(|k| of(k).flat_map(|c| c.1.text.split('\n')).map(|l| l.chars().count()).max().unwrap_or(0).clamp(5, 40) as f32 + 2.).collect();
+    let all: f32 = long.iter().sum();
+    let mut v: Vec<f32> = long.iter().map(|l| room * l / all).collect();
+    // The first row is bold in the style of the table.
+    let least = |whole: bool| -> Vec<f32> { (0..cols).map(|k| of(k).map(|(n, c)| unbroken(&c.text, c.bold || n == 0, whole)).fold(0., f32::max) + MARGINS).collect() };
+    let mut need = least(true);
+    if need.iter().sum::<f32>() > room {
+        need = least(false);
+    }
+    if need.iter().sum::<f32>() > room {
+        // The same for those that do not fit in it, and what they need for the others.
+        let mut order = need.clone();
+        order.sort_by(f32::total_cmp);
+        let (mut left, mut most) = (room, 0.);
+        for (k, w) in order.iter().enumerate() {
+            most = left / (cols - k) as f32;
+            if *w > most {
+                break;
+            }
+            left -= w;
+        }
+        return need.iter().map(|w| w.min(most)).collect();
+    }
+    // What some lack is given by those with more than they need.
+    let lack: f32 = v.iter().zip(&need).map(|(w, n)| (n - w).max(0.)).sum();
+    let spare: f32 = v.iter().zip(&need).map(|(w, n)| (w - n).max(0.)).sum();
+    if lack > 0. && spare > 0. {
+        let part = (lack / spare).min(1.);
+        v.iter_mut().zip(&need).for_each(|(w, n)| *w = if *w < *n { *n } else { *w - (*w - n) * part });
+    }
+    v
+}
+/// What the merged cells say of each place, by rows. They do not go out of the table nor over each other.
+fn merged(cells: &[Vec<NewCell>], cols: usize) -> Vec<Vec<String>> {
+    let rows = cells.len();
+    let mut o = vec![vec![String::new(); cols]; rows];
+    let mut taken = vec![vec![false; cols]; rows];
+    for (r, row) in cells.iter().enumerate() {
+        for (c, x) in row.iter().enumerate().filter(|(_, x)| x.span.0 > 1 || x.span.1 > 1) {
+            let wide = (c..cols).take(x.span.1.max(1)).take_while(|k| !taken[r][*k]).count();
+            let high = (r..rows).take(x.span.0.max(1)).take_while(|k| !taken[*k][c..c + wide].contains(&true)).count();
+            if wide * high <= 1 {
+                continue;
+            }
+            for (i, j) in (0..high).flat_map(|i| (0..wide).map(move |j| (i, j))) {
+                taken[r + i][c + j] = true;
+                let say = |on: bool, s: String| if on { s } else { String::new() };
+                o[r + i][c + j] = say(i == 0 && high > 1, format!(" rowSpan=\"{high}\"")) + &say(j == 0 && wide > 1, format!(" gridSpan=\"{wide}\"")) + &say(j > 0, " hMerge=\"1\"".into()) + &say(i > 0, " vMerge=\"1\"".into());
+            }
+        }
+    }
+    o
 }
 
 /// A colour, and not a grey, that is seen over the light rows of the style of the table.
@@ -26,8 +100,8 @@ fn stands_out(c: u32) -> bool {
     let (a, z) = (p[0].max(p[1]).max(p[2]), p[0].min(p[1]).min(p[2]));
     a - z >= 80 && p[0] * 3 + p[1] * 6 + p[2] < 1900
 }
-/// `first`: of the first row, that has a dark background in the style.
-fn cell_xml(c: &NewCell, first: bool, a: &str) -> String {
+/// `first`: of the first row, that has a dark background in the style. `merged`: how it is with others.
+fn cell_xml(c: &NewCell, first: bool, merged: &str, a: &str) -> String {
     let lang = crate::text_language();
     let ppr = if matches!(c.align, "" | "l") { String::new() } else { format!("<{a}:pPr algn=\"{}\"/>", c.align) };
     let solid = |c: u32| format!("<{a}:solidFill>{}</{a}:solidFill>", ooxml::theme::picked::dml(&format!("{a}:"), c, ""));
@@ -50,7 +124,7 @@ fn cell_xml(c: &NewCell, first: bool, a: &str) -> String {
         })
         .collect();
     let fill = fill.map_or(String::new(), solid);
-    format!("<{a}:tc><{a}:txBody><{a}:bodyPr/><{a}:lstStyle/>{p}</{a}:txBody><{a}:tcPr>{fill}</{a}:tcPr></{a}:tc>")
+    format!("<{a}:tc{merged}><{a}:txBody><{a}:bodyPr/><{a}:lstStyle/>{p}</{a}:txBody><{a}:tcPr>{fill}</{a}:tcPr></{a}:tc>")
 }
 
 impl Editor {
@@ -60,24 +134,27 @@ impl Editor {
     }
     /// The same, with what goes in each cell. The columns are as wide as their longest text asks.
     pub fn insert_cells(&mut self, i: usize, cells: &[Vec<NewCell>]) -> R<u32> {
+        self.insert_cells_in(i, cells, None)
+    }
+    /// The same, that wide in points.
+    pub fn insert_cells_in(&mut self, i: usize, cells: &[Vec<NewCell>], width: Option<f32>) -> R<u32> {
         let cols = cells.iter().map(Vec::len).max().unwrap_or(0);
         if cols == 0 || cells.len() > MAX_TABLE.0 || cols > MAX_TABLE.1 {
             return Err("la tabla no cabe en una diapositiva".into());
         }
         let (sw, sh) = self.size_of(i);
-        let w = sw * 0.8;
+        let w = width.filter(|w| *w > 10.).unwrap_or(sw * 0.8);
         let h = ROW_HEIGHT * cells.len() as f32;
         let c = [(sw - w) / 2., (sh - h).max(0.) / 2., w, h];
-        let long: Vec<f32> = (0..cols).map(|k| cells.iter().filter_map(|r| r.get(k)).flat_map(|c| c.text.split('\n')).map(|l| l.chars().count()).max().unwrap_or(0).clamp(5, 40) as f32 + 2.).collect();
-        let all: f32 = long.iter().sum();
+        let (widths, merged) = (widths(cells, cols, w), merged(cells, cols));
         let empty = NewCell::default();
         self.put(i, |p, a, _, n| {
-            let grid: String = long.iter().map(|l| format!("<{a}:gridCol w=\"{}\"/>", emu(w * l / all))).collect();
+            let grid: String = widths.iter().map(|w| format!("<{a}:gridCol w=\"{}\"/>", emu(*w))).collect();
             let rows: String = cells
                 .iter()
                 .enumerate()
                 .map(|(n, r)| {
-                    let v: String = (0..cols).map(|k| cell_xml(r.get(k).unwrap_or(&empty), n == 0, a)).collect();
+                    let v: String = (0..cols).map(|k| cell_xml(r.get(k).unwrap_or(&empty), n == 0, &merged[n][k], a)).collect();
                     format!("<{a}:tr h=\"{}\">{v}</{a}:tr>", emu(ROW_HEIGHT))
                 })
                 .collect();
@@ -109,11 +186,64 @@ mod tests {
         assert_eq!(t.cells.len(), 6);
         assert_eq!((text(1).as_str(), text(2).as_str(), text(3).as_str()), ("Ventas & más", "Norte|Sur", "1.200,50"));
         // The red of a sheet is still red, and black is that of the style.
-        let ink = |color: u32, first: bool| cell_xml(&NewCell { color: Some(color), ..c("x") }, first, "a");
+        let ink = |color: u32, first: bool| cell_xml(&NewCell { color: Some(color), ..c("x") }, first, "", "a");
         assert!(ink(0xFF0000, false).contains("FF0000") && !ink(0xFF0000, false).contains("FFFFFF"));
         assert!(ink(0xFF0000, true).contains("FF0000") && ink(0xFF0000, true).contains("FFFFFF"), "over the dark first row");
         assert!([0, 0x222222, 0xFFFFFF, 0xFFFF00].iter().all(|k| !ink(*k, false).contains("solidFill")));
         assert!(e.insert_cells(0, &[]).is_err());
         assert!(e.insert_cells(0, &vec![vec![c("x")]; 101]).is_err());
+    }
+    fn row(v: &[&str]) -> Vec<NewCell> {
+        v.iter().map(|s| NewCell { text: s.to_string(), ..Default::default() }).collect()
+    }
+    #[test]
+    fn words_are_not_broken_if_there_is_room() {
+        let v = vec![row(&["Code", "Amount", "A long description of what it is about", "Phone", "Quantity"]), row(&["X1", "1.250,50 €", "something else that is long too", "612345678", "5"])];
+        let need = |v: &[Vec<NewCell>], k: usize, whole: bool| v.iter().enumerate().map(|(n, r)| unbroken(&r[k].text, n == 0, whole)).fold(0., f32::max) + MARGINS;
+        let w = widths(&v, 5, 700.);
+        assert!((w.iter().sum::<f32>() - 700.).abs() < 0.1, "{w:?}");
+        assert!((0..5).all(|k| w[k] > need(&v, k, true) - 0.1), "{w:?}");
+        // As before if nothing is broken.
+        let few = vec![row(&["ab", "abcdefghij"])];
+        let w = widths(&few, 2, 700.);
+        assert!((w[0] / w[1] - 7. / 12.).abs() < 0.001, "{w:?}");
+        // With no room for all, only the longest words are broken, and all of it is in its place.
+        let mut long = v.clone();
+        long[1][2].text = "ES9121000418450200051332".into();
+        let w = widths(&long, 5, 470.);
+        assert!((w.iter().sum::<f32>() - 470.).abs() < 0.1 && [0, 1, 3, 4].iter().all(|k| w[*k] > need(&long, *k, false) - 0.1), "{w:?}");
+        let none = widths(&long, 5, 10.);
+        assert!(none.iter().all(|w| *w >= 0.) && (none.iter().sum::<f32>() - 10.).abs() < 0.1, "{none:?}");
+        // As it is drawn.
+        let mut e = Editor::blank();
+        let id = e.insert_cells(0, &v).unwrap();
+        let (_, shapes) = e.draw(0, &mut render::Fonts::default()).unwrap();
+        let t = shapes.iter().find(|f| f.id == id).unwrap();
+        assert!([0, 1, 3, 4, 5, 6, 8, 9].iter().all(|k| t.cells[*k].text.checkpoints.iter().map(|h| h.line).max() == Some(0)));
+    }
+    #[test]
+    fn merged_cells_stay_merged() {
+        let of = |v: &[(usize, usize, (usize, usize))], n: (usize, usize)| {
+            let mut c = vec![row(&vec!["x"; n.1]); n.0];
+            v.iter().for_each(|(r, k, s)| c[*r][*k].span = *s);
+            c
+        };
+        let mut e = Editor::blank();
+        let id = e.insert_cells(0, &of(&[(0, 0, (1, 3)), (0, 3, (2, 1)), (1, 0, (2, 2))], (3, 4))).unwrap();
+        let (_, shapes) = e.draw(0, &mut render::Fonts::default()).unwrap();
+        let t = shapes.iter().find(|f| f.id == id).unwrap();
+        let seen: Vec<_> = t.cells.iter().map(|c| (c.row, c.col, (c.rows, c.cols))).collect();
+        assert_eq!(seen, [(0, 0, (1, 3)), (0, 3, (2, 1)), (1, 0, (2, 2)), (1, 2, (1, 1)), (2, 2, (1, 1)), (2, 3, (1, 1))]);
+        testdir::package::check("merged cells", &e.bytes().unwrap());
+        // Those that go out of the table or over others are made to fit.
+        let huge = usize::MAX;
+        for v in [vec![(0, 0, (huge, huge)), (1, 1, (huge, huge))], vec![(0, 1, (3, 1)), (1, 0, (huge, huge))], vec![(2, 3, (huge, huge))]] {
+            let mut e = Editor::blank();
+            let id = e.insert_cells(0, &of(&v, (3, 4))).unwrap();
+            let (_, shapes) = e.draw(0, &mut render::Fonts::default()).unwrap();
+            let area: usize = shapes.iter().find(|f| f.id == id).unwrap().cells.iter().map(|c| c.rows * c.cols).sum();
+            assert_eq!(area, 12, "{v:?}");
+            testdir::package::check("merged cells", &e.bytes().unwrap());
+        }
     }
 }
