@@ -44,13 +44,16 @@ const MAX_MANIFEST: u64 = 16 << 20;
 /// the data comes, so a small file cannot make the reader allocate what it claims.
 const INITIAL: u64 = 1 << 20;
 /// Bounds on what a file may ask the key derivation to do.
-const MAX_ITERATIONS: u32 = 10_000_000;
+const MAX_ITERATIONS: u32 = 2_000_000;
 /// Argon2id: at most four times LibreOffice's memory (64 MiB) and a few times its passes (3).
 const MAX_ARGON_MEMORY_KIB: u32 = 256 << 10;
 const MAX_ARGON_PASSES: u32 = 10;
 /// Work a whole file may ask for: SHA-1 blocks of PBKDF2 over all its keys (LibreOffice's
 /// 100,000 rounds of a 32-byte key, two blocks, for a thousand entries with their own salt).
 const MAX_TOTAL_ITERATIONS: u64 = 200_000_000;
+/// Of that, what the keys may ask for beyond what LibreOffice does for each: a small file cannot keep the program at work.
+const MAX_BEYOND: u64 = 20_000_000;
+const USUAL: u64 = 2 * PBKDF2_ITERATIONS as u64;
 /// What LibreOffice writes.
 const PBKDF2_ITERATIONS: u32 = 100_000;
 const ARGON: (u32, u32, u32) = (3, 65_536, 4);
@@ -343,6 +346,7 @@ struct Keys<'a> {
     latin1: Option<Zeroizing<Vec<u8>>>,
     known: std::sync::Mutex<Vec<(KeyParams, Secret)>>,
     iterations: std::sync::atomic::AtomicU64,
+    beyond: std::sync::atomic::AtomicU64,
     argon: std::sync::Mutex<u32>,
     /// The key just used to encrypt, to check the result without deriving it again.
     fixed: Option<Secret>,
@@ -353,7 +357,7 @@ struct Keys<'a> {
 impl<'a> Keys<'a> {
     fn new(password: &'a str) -> Keys<'a> {
         let latin1 = (!password.is_ascii() && password.chars().all(|c| (c as u32) < 256)).then(|| Zeroizing::new(password.chars().map(|c| c as u8).collect()));
-        Keys { password, latin1, known: Default::default(), iterations: Default::default(), argon: Default::default(), fixed: None, room: MAX_SIZE.into() }
+        Keys { password, latin1, known: Default::default(), iterations: Default::default(), beyond: Default::default(), argon: Default::default(), fixed: None, room: MAX_SIZE.into() }
     }
     /// Takes `want` bytes of the room left, or says the file is too large.
     fn reserve(&self, want: usize) -> Result<()> {
@@ -391,7 +395,9 @@ impl<'a> Keys<'a> {
             // PBKDF2 runs its rounds once per block of SHA-1 output (20 bytes) in the key.
             let work = e.iterations as u64 * e.key_size.div_ceil(20) as u64;
             let spent = self.iterations.fetch_add(work, std::sync::atomic::Ordering::Relaxed) + work;
-            if spent > MAX_TOTAL_ITERATIONS {
+            let more = work.saturating_sub(USUAL);
+            let beyond = self.beyond.fetch_add(more, std::sync::atomic::Ordering::Relaxed) + more;
+            if spent > MAX_TOTAL_ITERATIONS || beyond > MAX_BEYOND {
                 return Err(damaged("too much key derivation work"));
             }
             derive_key(e, &start)?
@@ -899,6 +905,13 @@ mod tests {
         let keys = Keys::new("x");
         keys.iterations.store(MAX_TOTAL_ITERATIONS - 1, std::sync::atomic::Ordering::Relaxed);
         assert!(matches!(keys.get(&parsed.entries[0], false), Err(Error::Damaged(_))));
+        // What LibreOffice writes is only in the first count, and the rest has one of its own.
+        let e = |n: u32, salt: u8| EntryCrypto { iterations: n, salt: vec![salt; 16], ..parsed.entries[0].clone() };
+        let keys = Keys::new("x");
+        keys.beyond.store(MAX_BEYOND, std::sync::atomic::Ordering::Relaxed);
+        assert!(keys.get(&e(PBKDF2_ITERATIONS, 1), false).is_ok());
+        assert!(matches!(keys.get(&e(PBKDF2_ITERATIONS + 1, 2), false), Err(Error::Damaged(_))));
+        assert!(matches!(Keys::new("x").get(&e(MAX_ITERATIONS + 1, 3), false), Err(Error::Damaged(_))));
     }
 
     /// `b` again, with another manifest and extra entries in the clear.
