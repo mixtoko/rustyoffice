@@ -435,7 +435,8 @@ impl App {
                     let (anchor, de) = c.arrowhead.map_or((c.pos, c.pos), |p| (p.1, p.2));
                     let n = ((de.0 as i64 + df).clamp(0, MAX_ROWS as i64 - 1) as u32, (de.1 as i64 + dc).clamp(0, MAX_COLS as i64 - 1) as u32);
                     self.señalar(if m.shift { anchor } else { n }, n);
-                } else if !c.field.text.starts_with('=') {
+                // A formula that is being gone over with the cursor stays.
+                } else if !c.field.text.starts_with('=') || c.field.cur == c.field.text.len() {
                     self.confirm_cell(df, dc);
                 } else {
                     c.field.plain_key(k, m, text);
@@ -607,8 +608,9 @@ impl App {
         let own = self.internal.take().filter(|c| c.0 == id && clean(&c.1.text) == clean(s));
         // Ctrl+Shift+V with something copied here: paste special.
         if let Some((c, sheet)) = own.as_ref().filter(|_| values).map(|c| (c.1.clone(), c.2)) {
+            let now = std::mem::take(&mut self.habits.values_now) && !c.cut;
             self.internal = own;
-            return self.open_paste_special(c, sheet);
+            return if now { self.paste_only(0) } else { self.open_paste_special(c, sheet) };
         }
         // What was copied can be pasted again, once it is; not what was cut.
         let copied = own.map(|(id, c, sheet)| (id, Arc::new(c), sheet));

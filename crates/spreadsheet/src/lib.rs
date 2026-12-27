@@ -261,6 +261,14 @@ pub fn cell_ref(s: &str) -> Option<(u32, u32)> {
 }
 /// The same, as it comes in a file.
 pub(crate) fn cell_ref_of(s: &[u8]) -> Option<(u32, u32)> {
+    // As they are written in a file: up to three capital letters and seven figures, which fit in any case.
+    let n = s.iter().take(4).take_while(|b| b.is_ascii_uppercase()).count();
+    let (l, d) = s.split_at(n);
+    if (1..=3).contains(&n) && (1..=7).contains(&d.len()) && d.iter().all(u8::is_ascii_digit) {
+        let c = l.iter().fold(0, |c, b| c * 26 + (b - b'A') as u32 + 1);
+        let f = d.iter().fold(0, |f, b| f * 10 + (b - b'0') as u32);
+        return (f > 0 && c <= MAX_COLS && f <= MAX_ROWS).then(|| (f - 1, c - 1));
+    }
     // Past this they are out of the sheet however they go on.
     const TOO_FAR: u64 = 1 << 40;
     let (mut c, mut f) = (0u64, 0u64);

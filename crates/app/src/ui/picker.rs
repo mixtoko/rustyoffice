@@ -50,6 +50,8 @@ pub(super) enum Op {
     /// A click on the spectrum: the colour under the mouse goes to the field.
     Spectrum,
     Accept,
+    /// The colour of the next click on the slide.
+    Dropper,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Row {
@@ -89,6 +91,8 @@ pub(super) struct State {
     /// Read from the settings when first needed.
     fonts: Option<Vec<&'static str>>,
     colors: Option<Vec<u32>>,
+    /// What was picked last for the letters and for what is behind them; `Some(None)`, none.
+    last: [Option<Option<u32>>; 2],
 }
 
 const ROW_H: f32 = 24.;
@@ -305,9 +309,31 @@ impl State {
     }
 }
 impl App {
+    /// What the button of a colour puts at once: red letters and a yellow background until another
+    /// is picked, as in Office.
+    pub(super) fn last_color(&self, fill: bool) -> Option<u32> {
+        self.picker.last[fill as usize].unwrap_or(Some(if fill { 0xFFFF00 } else { 0xFF0000 }))
+    }
+    /// The colour that stands for the last one, and it remembers the one that is asked for.
+    pub(super) fn with_last_color(&mut self, a: Action) -> Action {
+        match a {
+            Action::LastColor(fill) => Action::Color(fill, self.last_color(fill)),
+            Action::Color(fill, c) => {
+                self.picker.last[fill as usize] = Some(c);
+                a
+            }
+            _ => a,
+        }
+    }
     /// Opens it for the command of a button of the format bar (or a menu entry in its place).
     pub(super) fn pick_for_command(&mut self, a: Action) {
-        let at = self.areas.iter().find(|z| z.1 == a).map_or([self.menu_pos.0, self.menu_pos.1, 120., 0.], |z| z.0);
+        let mut at = self.areas.iter().find(|z| z.1 == a).map_or([self.menu_pos.0, self.menu_pos.1, 120., 0.], |z| z.0);
+        // Under the whole button, and not under its arrow.
+        if let Action::MenuColor(fill) = a {
+            if let Some(b) = self.areas.iter().find(|z| z.1 == Action::LastColor(fill) && z.0[1] == at[1] && (z.0[0] + z.0[2] - at[0]).abs() < 1.) {
+                at = [b.0[0], at[1], b.0[2] + at[2], at[3]];
+            }
+        }
         let Some(e) = self.appearance() else { return };
         let (kind, text) = match a {
             Action::FontsMenu => (Kind::Font, e.font),
@@ -427,6 +453,10 @@ impl App {
                 p.field = TextField::new(&color_text(spectrum(cell(self.mouse.0 - c[0], SPECTRUM.0), cell(self.mouse.1 - c[1], SPECTRUM.1))));
                 p.wrong = false;
             }
+            Op::Dropper => {
+                let p = self.picker.open.take()?;
+                self.start_dropper(p.target, matches!(p.kind, Kind::Color(true)));
+            }
             Op::Accept => {
                 let p = self.picker.open.as_mut()?;
                 let text = p.field.text.trim().to_string();
@@ -480,6 +510,11 @@ impl App {
             },
         }
         None
+    }
+    /// What the dropper took goes where it was to go.
+    pub(super) fn take_color(&mut self, target: Target, fill: bool, c: u32) -> Option<WindowCommand> {
+        self.used_color(c);
+        self.make(color_action(target, fill, Some(c)))
     }
     fn pick_color(&mut self, fill: bool, c: Option<u32>) -> Option<WindowCommand> {
         let p = self.picker.open.take()?;
@@ -640,7 +675,7 @@ impl App {
         let recent = self.recent_colors();
         let own = if recent.is_empty() { 0. } else { 28. };
         let spectrum_h = SPECTRUM.1 as f32 * SPECTRUM.2;
-        let drops = p.target == Target::Command && matches!(self.view(), Some(View::Slides(v)) if !v.sel.is_empty());
+        let drops = self.can_drop(p.target);
         let below = drops || p.target == Target::Outline;
         let themed = if p.theme.is_some() { THEME_H } else { 0. };
         let (w, h) = (234., 26. + 10. + themed + 4. * 22. + own + 6. + spectrum_h + 10. + FIELD_H + 8. + if below { 30. } else { 0. });
@@ -720,8 +755,10 @@ impl App {
         self.button(o, "Aplicar", x + w - bw - 6., yy, FIELD_H, Action::Picker(Op::Accept), t);
         if p.target == Target::Outline {
             self.button(o, "Línea…", x + 5., yy + 32., 26., Action::Impress(super::impress::Op::Drawing(super::impress::OpD::Tool(super::impress::DrawCmd::LineDialog))), t);
-        } else if drops {
-            self.button(o, "Cuentagotas", x + 5., yy + 32., 26., super::impress::object_pane::object(super::impress::object_pane::ObjectCmd::Dropper(fill)), t);
+        }
+        if drops {
+            let side = if p.target == Target::Outline { self.width("Línea…", SIZE, false) + 30. } else { 5. };
+            self.button(o, "Cuentagotas", x + side, yy + 32., 26., Action::Picker(Op::Dropper), t);
         }
     }
 }

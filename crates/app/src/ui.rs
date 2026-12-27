@@ -1,5 +1,6 @@
 //! State of the application and its interface, independent of the window.
 mod file;
+mod proposed_name;
 mod apart;
 mod numbered;
 mod help;
@@ -190,6 +191,8 @@ pub enum Event {
     Converted(u64, Result<PathBuf, String>),
     /// PDF made here, whether it was cut short, and whether it is for printing.
     Pdf(u64, Result<(PathBuf, bool), String>, bool),
+    /// The PDF files a drawing was split into.
+    Parts(u64, impress::page_files::Parts),
     /// Answer from the save dialog.
     Save(u64, Option<PathBuf>),
     /// Answer from the save dialog of a request with its own purpose.
@@ -520,6 +523,8 @@ enum Action {
     FontsMenu,
     MenuSize,
     MenuColor(bool),
+    /// The colour picked last, once more: of the letters, or behind them with `true`.
+    LastColor(bool),
     BordersMenu,
     ChartMenu,
     Chart(u8),
@@ -855,6 +860,7 @@ pub struct App {
     show: Option<slides::SlideShow>,
     /// An effect being seen in its slide.
     glance: Option<slides::glance::Glance>,
+    dropper: Option<Box<impress::dropper::Dropper>>,
     imp: print::State,
     show_notes: bool,
     /// The open save dialog is for a PDF.
@@ -1163,6 +1169,7 @@ impl App {
             dropping: false,
             show: None,
             glance: None,
+            dropper: None,
             imp: Default::default(),
             show_notes: false,
             wants_pdf: false,
@@ -1514,6 +1521,7 @@ impl App {
                 };
             }
             Event::Pdf(id, r, prints) => return self.pdf_done(id, r, prints),
+            Event::Parts(id, r) => self.parts_written(id, r),
             Event::Save(id, r) => {
                 if self.asks_over(id, SavePurpose::Plain, r.as_deref()) {
                     return None;
@@ -1763,6 +1771,7 @@ impl App {
         self.paint_help(&mut o, aw, t);
         self.paint_menu(&mut o, aw, ah, t);
         self.paint_picker(&mut o, aw, ah, t);
+        self.paint_dropper(&mut o, aw, ah, t);
         self.paint_ring(&mut o, t);
         self.paint_prompt(&mut o, aw, ah, t);
         self.paint_access(&mut o, t);
@@ -2341,6 +2350,7 @@ impl App {
         moved
     }
     fn find_again(&mut self) {
+        self.habits.offered = false;
         self.stop_searching();
         if self.selection_moved() {
             return;
@@ -2497,6 +2507,7 @@ impl App {
     }
 
     fn make(&mut self, a: Action) -> Option<WindowCommand> {
+        let a = self.with_last_color(a);
         if matches!(a, Action::Undo | Action::Redo) && self.undo_in_place(a == Action::Redo) {
             self.menu = None;
             return None;
@@ -2569,6 +2580,7 @@ impl App {
                 if matches!(self.view(), Some(View::Sheet(_) | View::Word(_) | View::Slides(_))) && self.confirm_cell(0, 0) {
                     if self.query.is_none() {
                         self.search_what_is_selected();
+                        self.offer_search();
                     }
                     self.query.get_or_insert_default().all();
                     self.focus = Some(FieldId::Search);
@@ -2611,9 +2623,7 @@ impl App {
             Action::WriterLayout(m) => return self.writer_layout_cmd(m),
             Action::Help(a) => return self.help_cmd(a),
             Action::Complete(i) => {
-                if let Some(f) = self.suggested().get(i as usize).cloned() {
-                    self.complete(&f);
-                }
+                self.complete(i as usize);
             }
             Action::New => self.new_workbook(),
             Action::NewDocument => self.new_document(),
@@ -2672,6 +2682,7 @@ impl App {
             Action::Replace(all) => self.replace(all),
             Action::Paste | Action::PasteValues => {
                 self.values_only = a == Action::PasteValues;
+                self.habits.values_now = false;
                 self.shared.special = None;
                 return Some(WindowCommand::Paste);
             }
@@ -2770,6 +2781,9 @@ impl App {
     fn move_in_pane(&mut self, x: f32, y: f32) -> (bool, Cursor) {
         let before = self.area(self.mouse.0, self.mouse.1);
         let was = std::mem::replace(&mut self.mouse, (x, y));
+        if self.is_dropping() {
+            return (true, Cursor::Crosshair);
+        }
         if self.menu_hover(was) {
             return (true, Cursor::Arrow);
         }
@@ -2903,6 +2917,7 @@ impl App {
                 Some(View::Word(v)) if v.is_reading() => if v.link_at(x, y).is_some() { Cursor::Hand } else if v.over_text(x, y) { Cursor::Text } else { Cursor::Arrow },
                 Some(View::Word(_)) if self.draws_shape() || self.links_box() => Cursor::Crosshair,
                 Some(View::Word(v)) if v.column_border(x, y).is_some() => Cursor::ColResize,
+                Some(View::Word(v)) if object.is_none_or(|c| c == Cursor::Arrow) && v.table_side(x, y).is_some() => Cursor::Arrow,
                 Some(View::Word(v)) if object.is_none_or(|c| c == Cursor::Arrow) && v.link_at(x, y).is_some() => Cursor::Hand,
                 Some(View::Word(_)) if object.is_some() => object.unwrap_or(Cursor::Arrow),
                 Some(View::Word(v)) if v.over_text(x, y) => Cursor::Text,
@@ -2971,6 +2986,9 @@ impl App {
         }
         if self.glance_ends() {
             return None;
+        }
+        if self.is_dropping() {
+            return self.dropper_press(x, y);
         }
         self.layout_before(false);
         self.enter_pane(x, y);
@@ -3520,6 +3538,9 @@ impl App {
         if self.glance_ends() {
             return None;
         }
+        if self.is_dropping() {
+            return self.dropper_key(k);
+        }
         self.ribbon_alt_used();
         self.still = Some(self.mouse);
         self.layout_before(self.is_typing(k, m));
@@ -3725,7 +3746,7 @@ impl App {
             match k {
                 Key::Esc => {
                     // What was found while it was typed is in sight: the cursor stays there.
-                    if self.focus == Some(FieldId::Search) {
+                    if self.focus == Some(FieldId::Search) && !self.habits.offered {
                         if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
                             v.select_match();
                         }
@@ -3734,7 +3755,7 @@ impl App {
                     return None;
                 }
                 Key::F3 => {
-                    self.next(if m.shift { -1 } else { 1 });
+                    self.go_to_hit(if m.shift { -1 } else { 1 });
                     return None;
                 }
                 _ => {}
@@ -3743,7 +3764,7 @@ impl App {
         if let Some(f) = self.focus.filter(|f| self.query.is_some() && !matches!(f, FieldId::Side(..))) {
             match k {
                 Key::Enter if f == FieldId::ReplaceField => self.replace(false),
-                Key::Enter => self.next(if m.shift { -1 } else { 1 }),
+                Key::Enter => self.go_to_hit(if m.shift { -1 } else { 1 }),
                 Key::Tab if self.replacement.is_some() => self.focus = Some(if f == FieldId::Search { FieldId::ReplaceField } else { FieldId::Search }),
                 Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
                 Key::Char('c' | 'x') if m.ctrl => {
@@ -3942,6 +3963,8 @@ mod calc_quick_tests;
 mod closing_tests;
 #[cfg(test)]
 mod cut_paste_tests;
+#[cfg(test)]
+mod other_suites_tests;
 #[cfg(test)]
 mod file_tests;
 #[cfg(test)]

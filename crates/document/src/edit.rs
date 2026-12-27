@@ -33,6 +33,7 @@ mod named_sections;
 pub use sections::{ColumnLayout, NoteNumbering, MAX_SECTION_COLUMNS};
 mod cell_numbers;
 mod table_grid;
+mod table_keys;
 pub use table_grid::{CellLine, LineKind, Sides};
 mod contents;
 pub mod header_text;
@@ -4297,6 +4298,7 @@ impl Editor {
             ParaFormat::List(Some(n)) => Some(self.list(*n, v.first().copied())?),
             _ => None,
         };
+        let of_lists = if let ParaFormat::List(n) = f { self.list_style(v.first().copied(), n.is_some())? } else { None };
         self.step(sel, false, |e| {
             for p in v {
                 let level = e.paragraph(p).and_then(|x| x.prop.num).map(|n| n.1 as i32);
@@ -4321,6 +4323,9 @@ impl Editor {
                     ParaFormat::List(_) => {
                         let had = q.remove("numPr");
                         q.remove("ind");
+                        if let Some(s) = &of_lists {
+                            s.put(e, q, num.is_some());
+                        }
                         // Zero cancels the list the style sets.
                         if let Some(n) = num.or((!had && from_style).then_some(0)) {
                             let mut k = e.e("numPr", &[]);

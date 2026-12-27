@@ -286,7 +286,7 @@ Title and Content
 a step is a letter, a colon and what goes with it
 it takes four numbers: from x,y to x,y
 it takes two numbers: x,y
-there is no such step: they are c d r s + l m a A C L M z w t k o n N f h P V
+there is no such step: they are c d T r s + l m a A C L M z w t k o n N f h P V
 External
 PartName
 Target

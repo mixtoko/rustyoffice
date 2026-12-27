@@ -58,7 +58,7 @@ impl App {
         let v = PASTES.iter().enumerate().map(|(i, p)| op(p.0, "", habit(Habit::PasteOnly(i as u8)))).chain([op(dialog::LINKED_PICTURE, "", Action::Dialog(Act::Open(Open::PasteCamera))), rule(), op("Pegado especial…", "Ctrl+Mayús+V", Action::PasteValues)]).collect();
         self.open_menu(self.menu_pos.0, self.menu_pos.1, v);
     }
-    pub(super) fn paste_only(&mut self, i: u8) {
+    pub(in crate::ui) fn paste_only(&mut self, i: u8) {
         let Some(c) = self.copied_cells().cloned() else { return self.notify("Copia antes unas celdas de este libro") };
         let Some((_, what, transpose)) = PASTES.get(i as usize).copied() else { return };
         if self.several() {
@@ -75,7 +75,7 @@ impl App {
     /// After «Paste» in the menu of the cells.
     pub(in crate::ui) fn paste_entries(&self) -> Vec<bar::Choice> {
         match self.copied_cells() {
-            Some(_) => vec![op("Pegar solo ▸", "", habit(Habit::PastesMenu))],
+            Some(_) => vec![op(PASTES[0].0, "", habit(Habit::PasteOnly(0))), op("Pegar solo ▸", "", habit(Habit::PastesMenu))],
             None => vec![op(paste_look::name(Look::Source), "", Action::PasteAs(Look::Source)), op(paste_look::name(Look::Here), "", Action::PasteAs(Look::Here)), op("Pegado especial…", "Ctrl+Mayús+V", Action::PasteValues)],
         }
     }
@@ -98,6 +98,9 @@ impl App {
         let Some(View::Word(v)) = self.view() else { return vec![] };
         let (Some(s), Some(e)) = (v.current_selection(), v.editor()) else { return vec![] };
         let mut o = vec![];
+        if e.toc_at(s.1.p).is_some() {
+            o.push(op("Actualizar índices y referencias", "F9", Action::WriterLayout(Am::UpdateAll)));
+        }
         if e.note_text(s.1, true).is_some() {
             o.push(op("Ir al texto de la nota", "", habit(Habit::Note)));
         } else if e.note_reference(s.1.p).is_some() {

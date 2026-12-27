@@ -445,6 +445,9 @@ impl App {
                 if !self.accept_completion() && !self.auto_line() {
                     self.autocorrect_word("", true);
                     self.edit_word(|e, s| {
+                        if let Some(r) = e.split_over_table(s) {
+                            return r;
+                        }
                         if look.is_empty() {
                             return e.split(s);
                         }
@@ -520,6 +523,8 @@ impl App {
         self.edit_word(|e, s| {
             if s.0 == s.1 {
                 e.delete_forward(s.1, d, word)
+            } else if let Some(r) = if d < 0 { e.delete_whole_cells(s) } else { None } {
+                r
             } else if words && e.words_of(s).is_some() {
                 e.delete_words(s, d < 0)
             } else if d < 0 {

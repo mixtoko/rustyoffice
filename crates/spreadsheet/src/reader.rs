@@ -97,6 +97,12 @@ fn small(b: &[u8]) -> Option<u16> {
         _ => number(b),
     }
 }
+/// The formula of a cell as it is kept, if it has any.
+fn own_formula(x: std::borrow::Cow<str>) -> Option<Formula> {
+    let x = crate::sheet_span::quoted(&x).map_or(x, Into::into);
+    let x = if x.contains('_') { crate::arrays::known_names(x.into_owned()).into() } else { x.into() };
+    Some(x).filter(|x: &Box<str>| !x.is_empty()).map(Formula::Own)
+}
 fn num(b: &[u8]) -> Option<f64> {
     let b = b.trim_ascii();
     usual_num(b).or_else(|| std::str::from_utf8(b).ok()?.parse::<f64>().ok().filter(|x| x.is_finite()))
@@ -357,9 +363,16 @@ impl ReadState<'_> {
                     // Not at all, or until the row ends.
                     #[allow(clippy::while_immutable_condition)]
                     while !repeated {
-                        match l.next()? {
-                            Ev::Open if l.name() == b"c" => {
-                                let [r, s, t_attr, cm] = l.attrs([b"r", b"s", b"t", b"cm"]);
+                        let plain = l.plain_cell();
+                        match if plain.is_some() { Ev::Open } else { l.next()? } {
+                            Ev::Open if plain.is_some() || l.name() == b"c" => {
+                                let [r, s, t_attr, cm] = match &plain {
+                                    Some(x) => {
+                                        let said = |r| Some(l.at(r)).filter(|x| !x.is_empty());
+                                        [Some(l.at(&x.place)), said(&x.style), said(&x.kind), None]
+                                    }
+                                    None => l.attrs([b"r", b"s", b"t", b"cm"]),
+                                };
                                 let c = r.and_then(crate::cell_ref_of).map_or(col, |r| r.1);
                                 let style = s.and_then(small).unwrap_or(0);
                                 let mut t = [0u8; 9];
@@ -367,13 +380,17 @@ impl ReadState<'_> {
                                 let nt = tb.len().min(9);
                                 t[..nt].copy_from_slice(&tb[..nt]);
                                 let dynamic = !self.dynamic.is_empty() && cm.and_then(number::<usize>).is_some_and(|i| i > 0 && self.dynamic.get(i - 1) == Some(&true));
-                                let picture = if tb == b"e" && !self.in_cells.is_empty() { l.attr_bool(b"vm").and_then(number::<usize>).filter(|i| matches!(self.in_cells.get(i.wrapping_sub(1)), Some(Some(_)))) } else { None };
+                                let picture = if tb == b"e" && plain.is_none() && !self.in_cells.is_empty() { l.attr_bool(b"vm").and_then(number::<usize>).filter(|i| matches!(self.in_cells.get(i.wrapping_sub(1)), Some(Some(_)))) } else { None };
                                 let mut array: Option<Box<Array>> = None;
                                 value.clear();
                                 let mut has_v = false;
                                 let mut formula = None;
                                 let mut own: Option<String> = None;
-                                loop {
+                                if let Some(x) = &plain {
+                                    has_v = x.value.is_some();
+                                    formula = x.formula.as_ref().and_then(|r| own_formula(String::from_utf8_lossy(l.at(r))));
+                                }
+                                while plain.is_none() {
                                     match l.next()? {
                                         Ev::Open => match l.name() {
                                             b"v" => {
@@ -407,17 +424,15 @@ impl ReadState<'_> {
                                                 }
                                                 let on = if shared { l.attr_num::<u32>("si") } else { None };
                                                 let x = l.text_until_end()?;
-                                                let x = crate::sheet_span::quoted(&x).unwrap_or(x);
                                                 formula = match on {
                                                     Some(i) => {
+                                                        let x = crate::sheet_span::quoted(&x).unwrap_or(x);
                                                         if !x.is_empty() {
                                                             h.bases.insert(i, (n, c as u16, if x.contains('_') { crate::arrays::known_names(x) } else { x }.into()));
                                                         }
                                                         Some(Formula::Shared(i))
                                                     }
-                                                    None if x.is_empty() => None,
-                                                    None if x.contains('_') => Some(Formula::Own(crate::arrays::known_names(x).into())),
-                                                    None => Some(Formula::Own(x.into())),
+                                                    None => own_formula(x.into()),
                                                 };
                                             }
                                             b"is" => {
@@ -443,8 +458,12 @@ impl ReadState<'_> {
                                     *in_order = false;
                                 }
                                 col = c + 1;
+                                let value = match &plain {
+                                    Some(x) => x.value.as_ref().map_or(&[][..], |r| l.at(r)),
+                                    None => &value,
+                                };
                                 // Numbers have no use for it.
-                                let es = || std::str::from_utf8(&value).unwrap_or("").trim();
+                                let es = || std::str::from_utf8(value).unwrap_or("").trim();
                                 let txt_kind = &t[..nt];
                                 let put = |h: &mut Sheet, s: &str| -> Result<(Kind, u64), Error> {
                                     let a = h.texts.len();
@@ -481,7 +500,7 @@ impl ReadState<'_> {
                                             _ => (Kind::Blank, 0),
                                         },
                                         b"str" | b"inlineStr" => {
-                                            let mut x = String::from_utf8_lossy(&value).into_owned();
+                                            let mut x = String::from_utf8_lossy(value).into_owned();
                                             ooxml::unescape(&mut x);
                                             put(h, &x)?
                                         }
@@ -494,7 +513,7 @@ impl ReadState<'_> {
                                             Some(x) => (Kind::Num, x.to_bits()),
                                             None => put(h, es())?,
                                         },
-                                        _ => match num(&value) {
+                                        _ => match num(value) {
                                             Some(x) => (Kind::Num, x.to_bits()),
                                             None => put(h, es())?,
                                         },
@@ -1535,6 +1554,29 @@ pub(crate) mod tests {
         let l = workbook("<sheetData><row><c><v>1</v></c><c><v>2</v></c></row><row><c t='inlineStr'><is><t>x</t></is></c></row></sheetData>", &[], "");
         let h = &l.sheets[0];
         assert_eq!((l.visible(h, 0, 1), l.visible(h, 1, 0)), ("2".into(), "x".into()));
+    }
+    /// The cells that are read in one go give the same as those read tag by tag, which are the ones with one more space.
+    #[test]
+    fn plain_cells_read_the_same_both_ways() {
+        let row = |n: usize| {
+            format!(
+                "<row r=\"{n}\"><c r=\"A{n}\" s=\"1\"><v>{n}.25</v></c><c r=\"B{n}\" t=\"s\"><v>1</v></c><c r=\"C{n}\" s=\"2\" t=\"str\"><f>A{n}&amp;\"x\"</f><v>{n}.25x</v></c>\
+                 <c r=\"D{n}\" s=\"1\"/><c r=\"E{n}\"><f>A{n}*2</f><v>1e3</v></c><c r=\"F{n}\" t=\"b\"><v>1</v></c><c r=\"G{n}\" t=\"e\"><v>#DIV/0!</v></c><c r=\"H{n}\"><f></f><v></v></c>\
+                 <c r=\"I{n}\"><f>_xlfn.anchorarray(A1)+2026!A1</f><v>3</v></c><c r=\"J{n}\" t=\"str\"><v>\u{f1}_x000A_</v></c><c r=\"K{n}\" t=\"s\"><v> 0 </v></c><c r=\"L{n}\" s=\"\" t=\"\"><v>nada</v></c>\
+                 <c r=\"$m{n}\"><v>5</v></c><c r=\"\"><v>6</v></c><c r=\"P{n}\" t=\"d\"><v>2024-02-03</v></c><c r=\"Q{n}\"><!-- --><v>7</v></c><c r=\"R{n}\"><v>8</v><f>A{n}</f></c><c r=\"S{n}\"><f>A1/0</f></c></row>"
+            )
+        };
+        // Long enough to be read in several pieces.
+        let x = format!("<sheetData>{}</sheetData>", (1..400).map(row).collect::<String>());
+        let read = |x: &str| {
+            let l = workbook(x, &[("xl/styles.xml", STYLES), ("xl/s.xml", "<sst><si><t>uno</t></si><si><t>dos</t></si></sst>")], "");
+            let h = &l.sheets[0];
+            let of = |c: Option<&Cell>| c.map(|c| (c.datum, c.col, c.style, c.kind, c.formula));
+            let cells: Vec<_> = (0..400).flat_map(|f| (0..20).map(move |c| (f, c))).map(|(f, c)| (of(h.cell(f, c)), h.formula(f, c).map(|x| x.to_string()), l.visible(h, f, c))).collect();
+            assert!(!h.truncated && cells.iter().filter(|x| x.0.is_some()).count() > 399 * 14, "{:?}", h.warnings);
+            (cells, h.used, h.texts.to_string())
+        };
+        assert_eq!(read(&x), read(&x.replace("<c r=", "<c  r=")));
     }
     #[test]
     fn sparse_sheet_does_not_exhaust_memory() {

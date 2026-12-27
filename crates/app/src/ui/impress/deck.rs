@@ -70,6 +70,11 @@ pub(in crate::ui) enum DeckCmd {
     /// The picked slides one place back (`true`) or on.
     MoveOne(bool),
     Section(super::sections::SectionCmd),
+    /// The picked pages of a drawing a quarter to the right (`true`) or to the left.
+    TurnPage(bool),
+    /// Some pages in a file of their own, and all of them in several.
+    Extract,
+    Split,
 }
 pub(in crate::ui) fn deck(c: DeckCmd) -> Action {
     obj(OpO::Deck(c))
@@ -117,6 +122,8 @@ pub enum FilesFor {
     Styles,
     /// A document to put inside this one.
     Object,
+    /// The folder for the PDF files a drawing is split into.
+    Parts,
 }
 
 /// `1-3, 5` as positions from 0, in the order written. `None` if it is not understood.
@@ -142,7 +149,7 @@ pub(super) fn parse_range(s: &str, n: usize) -> Option<Vec<usize>> {
     Some(v)
 }
 /// The other way: positions as a range.
-fn write_range(v: &[usize]) -> String {
+pub(super) fn write_range(v: &[usize]) -> String {
     let mut o: Vec<String> = vec![];
     let mut k = 0;
     while k < v.len() {
@@ -264,6 +271,8 @@ impl App {
             }
             DeckCmd::GoTo => self.open_go_to_slide(),
             DeckCmd::Section(c) => self.section_cmd(c),
+            DeckCmd::TurnPage(right) => self.turn_pages(right),
+            DeckCmd::Extract | DeckCmd::Split => self.open_page_files(c == DeckCmd::Split),
             DeckCmd::MoveTo(back) | DeckCmd::MoveOne(back) => {
                 self.with_slides(|v, _| {
                     v.leave_notes()?;
@@ -445,6 +454,7 @@ impl App {
             FilesFor::Sheets | FilesFor::Data | FilesFor::Documents => {}
             FilesFor::Link | FilesFor::Gallery => self.give_dialog(id, Box::new(files[0].clone())),
             FilesFor::Styles | FilesFor::Object => {}
+            FilesFor::Parts => self.write_parts(id, files.into_iter().next().unwrap_or_default()),
             FilesFor::Slides => self.open_import(&files[0]),
             FilesFor::Versus => self.start_versus(id, files.into_iter().next().unwrap_or_default()),
             FilesFor::Pages => self.read_pages(id, files.into_iter().next().unwrap_or_default()),

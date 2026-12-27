@@ -195,6 +195,36 @@ mod tests {
             testdir::package::check("links of shapes", &q);
         }
     }
+    /// What is typed over a link that was chosen is all in the link, also after a correction and going back.
+    #[test]
+    fn typed_over() {
+        let ctrl = Mods { ctrl: true, ..Default::default() };
+        for (typed, whole) in [("Tienda nueva", "Tienda nueva"), ("ab (c) si", "ab © si"), ("ab\u{8}cd ef", "acd ef")] {
+            let mut b = sheet(&["", "Other"]);
+            b.app.spell.autocorrect = true;
+            let p = middle(&mut b, 0);
+            click(&mut b, p, 2);
+            link(&mut b, "web", "www.example.org");
+            b.app.key(Key::Char('a'), ctrl, None);
+            for c in typed.chars() {
+                if c == '\u{8}' {
+                    b.app.key(Key::Backspace, Mods::default(), None);
+                } else {
+                    types(&mut b, &c.to_string());
+                }
+                b.paint();
+            }
+            let w = view(&mut b).writing.as_ref().unwrap();
+            let v: Vec<(String, bool)> = w.body().elems().filter(|e| e.is("p")).flat_map(|p| p.elems()).filter(|r| r.is("r")).map(|r| (r.child("t").map(|t| t.text()).unwrap_or_default(), r.child("rPr").and_then(|p| p.child("hlinkClick")).is_some())).collect();
+            assert!(v.iter().all(|r| r.1), "{v:?}");
+            assert_eq!(v.iter().map(|r| r.0.as_str()).collect::<String>().to_lowercase(), whole.to_lowercase());
+            // Going somewhere else ends it.
+            b.app.key(Key::Home, ctrl, None);
+            b.app.key(Key::End, ctrl, None);
+            types(&mut b, "z");
+            assert!(view(&mut b).writing.as_ref().unwrap().link().is_none_or(|l| l.3.i <= whole.len()));
+        }
+    }
     /// To another sheet, from the text of another shape and taken away.
     #[test]
     fn to_a_cell_copied_and_removed() {
