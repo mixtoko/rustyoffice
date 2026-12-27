@@ -62,13 +62,14 @@ pub(super) fn settle(xml: &Tree, rels: &Tree, dir: &str, sids: &std::collections
     }
     let mut new = xml.clone();
     let links = list_rels(rels, dir);
+    let numbers: HashSet<u32> = sids.values().copied().collect();
     let mut changed = false;
     new.root.walk_mut(&mut |e| {
         if !is_pair(e) {
             return;
         }
         let known = |o: &Elem| match o.local() {
-            "sldZmObj" => o.attr("sldId").and_then(|i| i.parse::<u32>().ok()).is_some_and(|i| sids.values().any(|s| *s == i)),
+            "sldZmObj" => o.attr("sldId").and_then(|i| i.parse::<u32>().ok()).is_some_and(|i| numbers.contains(&i)),
             _ => o.attr("sectionId").is_some_and(|i| sections.contains(&i.to_ascii_uppercase())),
         };
         let mut all = vec![];
