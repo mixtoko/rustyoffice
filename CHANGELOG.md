@@ -18,10 +18,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: the row and the column of the active cell can be highlighted (View). It is not printed.
 - Find a Command knows more names from other programs, most of them in the twelve languages.
 - **RustyWriter: the blank between the pages can be hidden**, with their headers and footers, to read the text straight on (View, or a double click between two pages, as in Word). It is only what is seen: the document and what is printed are the same.
-
-### Added
 - **A chart of RustyCalc can be pasted linked to its workbook** in RustyWriter, RustyImpress and RustyDraw: *Paste Special > Chart linked to its workbook*. It is saved as Office does, with what it shows inside, and also in ODT, ODP and ODG, where other programs see the chart but not the link. *Edit > Charts Linked to Workbooks* updates it, gives it another workbook or breaks the link, leaving the data inside; so does the right button on the chart. The workbook is only read when that is asked for, with its whole path seen first, and never from the network.
 - RustyWriter: *Paste Special*, with what was copied as a chart with its data, a picture, text with its format or plain text.
+
 ### Changed
 - The packages say whether they are an alpha, a beta, a release candidate or a stable release. All of them said alpha, and the software centres of Linux took any version for a pre-release and 1.0.0-rc.1 for newer than 1.0.0.
 - Uninstalling with the Windows installer (`.exe`) leaves no empty keys of the file types in the registry.
