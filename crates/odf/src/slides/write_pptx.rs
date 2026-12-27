@@ -747,8 +747,9 @@ pub(crate) fn gradient(x: &mut Xml, g: &Gradient) {
     }
     x.raw("</a:gradFill>");
 }
-pub(crate) fn pattern(x: &mut Xml, h: &Hatch) {
-    let _ = write!(x.0, "<a:pattFill prst=\"{}\"><a:fgClr>", super::hatch::preset(h));
+/// A hatch as the pattern it is known to be, or as the nearest one.
+pub(crate) fn pattern(x: &mut Xml, h: &Hatch, prst: Option<&str>) {
+    let _ = write!(x.0, "<a:pattFill prst=\"{}\"><a:fgClr>", prst.unwrap_or(super::hatch::preset(h)));
     srgb(x, &h.color);
     x.raw("</a:fgClr><a:bgClr>");
     srgb(x, &h.background.unwrap_or(Color { rgb: 0xFFFFFF, alpha: 0., auto: false }));
@@ -763,7 +764,7 @@ fn fill(x: &mut Xml, f: &Fill, ctx: &mut Ctx) {
             x.raw("</a:solidFill>");
         }
         Fill::Gradient(g) => gradient(x, g),
-        Fill::Trama(h) => pattern(x, h),
+        Fill::Trama(h) => pattern(x, h, None),
         Fill::Image { middle, alpha, .. } if ctx.media.get(*middle).is_some_and(|m| m.starts_with('\0')) => {
             let Some((prst, front, behind)) = Medium::pattern(&ctx.media[*middle]) else { return };
             let c = |rgb, alpha| Color { rgb, alpha, auto: false };
