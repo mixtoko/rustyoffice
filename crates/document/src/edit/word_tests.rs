@@ -477,6 +477,35 @@ fn the_space_that_comes_back_is_only_one() {
     e.write(at, " ", &[]).unwrap();
     assert_eq!(first(&e), "Uno X  tres");
 }
+/// With nothing chosen, a comment goes on the word before it if there is none at the cursor.
+#[test]
+fn a_comment_goes_on_the_word_before() {
+    for (t, on) in [
+        ("Hola mundo.|", Some("mundo")),
+        ("Hola mundo. |", Some("mundo")),
+        ("Hola mundo |", Some("mundo")),
+        ("Hola mundo  |  y más", Some("mundo")),
+        ("Hola mun|do.", Some("mundo")),
+        ("Hola |mundo", Some("mundo")),
+        ("(Hola) — |", Some("Hola")),
+        ("Hola «|", Some("Hola")),
+        ("| Hola", None),
+        ("... |", None),
+        ("|", None),
+    ] {
+        let i = t.find('|').unwrap();
+        let (mut e, _) = from(&format!("{}<>", t.replace('|', "")));
+        let at = TextPos { i: i as u32, ..e.start() };
+        let r = e.set_comment((at, at), "nota");
+        match on {
+            Some(w) => {
+                let (a, b) = r.unwrap();
+                assert_eq!(&first(&e)[a.i as usize..b.i as usize], w, "{t}");
+            }
+            None => assert!(r.is_err() || !first(&e).contains(char::is_alphanumeric) || i == 0, "{t}"),
+        }
+    }
+}
 /// What is not typed where a word was is apart from what follows too.
 #[test]
 fn what_is_inserted_where_a_word_was_has_its_space() {

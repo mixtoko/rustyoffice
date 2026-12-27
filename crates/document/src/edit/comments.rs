@@ -207,7 +207,17 @@ impl Editor {
         if a == b {
             let t = self.logical(a.p);
             let i = a.i as usize;
-            let word = ooxml::word_ends::word_at(&t, i);
+            let has_letters = |w: &(usize, usize)| t[w.0..w.1].contains(char::is_alphanumeric);
+            let mut word = ooxml::word_ends::word_at(&t, i);
+            // After a space or a sign, on the word before.
+            let mut k = i;
+            while k > 0 && !has_letters(&word) {
+                k = ooxml::word_ends::next_word(&t, k, -1);
+                let w = ooxml::word_ends::word_at(&t, k);
+                if has_letters(&w) && w.0 < i {
+                    word = w;
+                }
+            }
             if !t[word.0..word.1].trim().is_empty() {
                 (a.i, b.i) = (word.0 as u32, word.1 as u32);
             }
