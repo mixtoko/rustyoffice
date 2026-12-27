@@ -61,18 +61,22 @@ pub fn shadow_of(pr: &Node, theme: &Theme) -> Option<Shadow> {
     let a = (d.num::<f64>("dir").filter(|v| v.is_finite()).unwrap_or(0.) / 60_000.).to_radians();
     Some(Shadow { color: Color { rgb, alpha: alpha as f32, auto: false }, dx: (n("dist") * a.cos()).round() as Emu, dy: (n("dist") * a.sin()).round() as Emu, blur: n("blurRad") as Emu })
 }
-/// From the properties of a shape (`p:spPr`) and its non-visual ones.
-pub fn from_pptx(s: &Node, nv: &Node, theme: &Theme) -> Look {
-    let picture = s.is("pic");
-    let mut o = Look::default();
-    let pr = s.child("spPr");
-    o.shadow = pr.and_then(|p| shadow_of(p, theme));
-    if let Some(e) = pr.and_then(|p| p.child("effectLst")) {
+/// The shadow, the glow, the soft edge and the reflection of an `spPr`.
+pub fn effects_of(pr: &Node, theme: &Theme) -> Look {
+    let mut o = Look { shadow: shadow_of(pr, theme), ..Look::default() };
+    if let Some(e) = pr.child("effectLst") {
         let radius = |n: &Node| n.num::<f64>("rad").filter(|v| *v >= 1.).map(|v| v.min(MAX_SIZE) as Emu);
         o.glow = e.child("glow").and_then(|g| Some((theme.color_alpha(g, None).map(|(rgb, alpha)| Color { rgb, alpha: alpha as f32, auto: false })?, radius(g)?)));
         o.soft = e.child("softEdge").and_then(radius);
         o.mirror = e.child("reflection").map(|r| MIRROR.iter().filter_map(|k| Some(format!("{k}={}", r.attr(k)?))).collect::<Vec<_>>().join(" ")).map(|m| Box::new(Mirror(m)));
     }
+    o
+}
+/// From the properties of a shape (`p:spPr`) and its non-visual ones.
+pub fn from_pptx(s: &Node, nv: &Node, theme: &Theme) -> Look {
+    let picture = s.is("pic");
+    let pr = s.child("spPr");
+    let mut o = pr.map(|p| effects_of(p, theme)).unwrap_or_default();
     let locks = ratio_of(nv);
     if locks != picture {
         o.ratio = Some(locks);
@@ -240,17 +244,22 @@ pub fn odf_own(l: &Look) -> String {
     }
     o
 }
+/// The shadow, the glow and the soft edge of a style. `prop` as in `from_odf`.
+pub fn effects_from_odf(prop: &dyn Fn(&str) -> Option<String>) -> Look {
+    let length = |k: &str| prop(k).as_deref().and_then(super::read_odp::length).unwrap_or(0).clamp(-(MAX_SIZE as i64), MAX_SIZE as i64);
+    let percent = |k: &str| prop(k).and_then(|v| v.trim().strip_suffix('%')?.trim().parse::<f32>().ok()).filter(|v| v.is_finite()).map(|v| (v / 100.).clamp(0., 1.));
+    let color = |k: &str| prop(k).as_deref().and_then(super::read_odp::color);
+    let mut o = Look::default();
+    if prop("draw:shadow").as_deref() == Some("visible") {
+        o.shadow = Some(Shadow { color: Color { rgb: color("draw:shadow-color").unwrap_or(0x80_8080), alpha: percent("draw:shadow-opacity").unwrap_or(1.), auto: false }, dx: length("draw:shadow-offset-x"), dy: length("draw:shadow-offset-y"), blur: length("loext:shadow-blur").max(0) });
+    }
+    o.glow = Some(length("loext:glow-radius")).filter(|r| *r > 0).map(|r| (Color { rgb: color("loext:glow-color").unwrap_or(0), alpha: 1. - percent("loext:glow-transparency").unwrap_or(0.), auto: false }, r));
+    o.soft = Some(length("loext:softedge-radius")).filter(|r| *r > 0);
+    o
+}
 /// `prop` looks for an attribute of `style:graphic-properties` in the styles of the shape.
 pub fn from_odf<'a>(e: &El, prop: impl Fn(&str) -> Option<&'a str>) -> Look {
-    let length = |k: &str| prop(k).and_then(super::read_odp::length).unwrap_or(0).clamp(-(MAX_SIZE as i64), MAX_SIZE as i64);
-    let percent = |k: &str| prop(k).and_then(|v| v.trim().strip_suffix('%')?.trim().parse::<f32>().ok()).filter(|v| v.is_finite()).map(|v| (v / 100.).clamp(0., 1.));
-    let mut o = Look::default();
-    if prop("draw:shadow") == Some("visible") {
-        let rgb = prop("draw:shadow-color").and_then(super::read_odp::color).unwrap_or(0x80_8080);
-        o.shadow = Some(Shadow { color: Color { rgb, alpha: percent("draw:shadow-opacity").unwrap_or(1.), auto: false }, dx: length("draw:shadow-offset-x"), dy: length("draw:shadow-offset-y"), blur: length("loext:shadow-blur").max(0) });
-    }
-    o.glow = Some(length("loext:glow-radius")).filter(|r| *r > 0).map(|r| (Color { rgb: prop("loext:glow-color").and_then(super::read_odp::color).unwrap_or(0), alpha: 1. - percent("loext:glow-transparency").unwrap_or(0.), auto: false }, r));
-    o.soft = Some(length("loext:softedge-radius")).filter(|r| *r > 0);
+    let mut o = effects_from_odf(&|k| prop(k).map(String::from));
     o.seen = ooxml::picture::Look::from_odf(&prop);
     if let Some((a, b)) = e.attr("ro:two-tones").and_then(|t| t.split_once(' ')).and_then(|(a, b)| Some((ooxml::theme::hex(a)?, ooxml::theme::hex(b)?))) {
         let rgb = |c: u32| [(c >> 16) as u8, (c >> 8) as u8, c as u8];

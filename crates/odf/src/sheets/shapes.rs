@@ -89,6 +89,10 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, named: &mut BTreeMap<S
     if let Some(s) = bent.as_ref().and_then(|w| w.shadow) {
         let _ = write!(g, " draw:shadow=\"visible\" draw:shadow-offset-x=\"{}\" draw:shadow-offset-y=\"{}\" draw:shadow-color=\"{}\" draw:shadow-opacity=\"{}%\"", cm(s.offset.0 as f64 * 0.75), cm(s.offset.1 as f64 * 0.75), hex(s.color), (s.alpha * 100.).round());
     }
+    let (effects, kept) = super::effects::odf(x, theme);
+    if bent.is_none() {
+        g += &effects;
+    }
     let seen = |c: Option<(Color, f64)>| c.map(|c| c.1).filter(|a| *a < 0.999 && bent.is_none()).map(|a| (a * 100.).round());
     match border {
         Some(c) => {
@@ -110,9 +114,6 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, named: &mut BTreeMap<S
         }
     }
     let own = sp.filter(|_| bent.is_none() && !line);
-    if let Some(s) = own {
-        g += &cell_fill::effects_to_odf(s, theme);
-    }
     let rich = own.and_then(|s| {
         let e = |v: f64| (v * EMU).round() as i64;
         let f = s.child("xfrm");
@@ -265,7 +266,7 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, named: &mut BTreeMap<S
     let (fh, fv) = (yes(xfrm, "flipH"), yes(xfrm, "flipV"));
     let ((x0, y0), (w, h)) = (p.at, p.size);
     let (named, points) = p.glued.named(Some(x));
-    let who = format!("draw:z-index=\"{id}\" draw:style-name=\"sh{id}\" draw:name=\"{}\"{named}{}", escaped(name), p.end);
+    let who = format!("draw:z-index=\"{id}\" draw:style-name=\"sh{id}\" draw:name=\"{}\"{named}{}{kept}", escaped(name), p.end);
     let rot = xfrm.and_then(|f| f.num::<f64>("rot")).filter(|r| r.is_finite()).map_or(0., |r| r / 60_000. % 360.);
     if let Some(c) = p.glued.connector(x, &who, p.at, p.size, rot) {
         return (c, styles);
@@ -454,7 +455,7 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
         e(size.0),
         e(size.1),
         if is_line { String::new() } else { fill.map_or("<a:noFill/>".into(), |c| cell_fill::from_odf(&g, &|kind, name| find(kind, name, "", ""), &Rect { x: 0, y: 0, w: e(size.0), h: e(size.1), rot: turn, fh: flip.0, fv: flip.1 }).unwrap_or_else(|| clear(&c, "opacity"))) },
-        effects = if is_line || bent.is_some() { String::new() } else { cell_fill::effects_from_odf(&g) },
+        effects = super::effects::xlsx(m, &g, bent.is_none()),
     );
     if is_line {
         return Some(Read { at, size, turn, line: None, links: vec![], maths: vec![], xml: format!("<xdr:cxnSp macro=\"\"><xdr:nvCxnSpPr>{{who}}<xdr:cNvCxnSpPr/></xdr:nvCxnSpPr>{sp}</xdr:cxnSp>") });

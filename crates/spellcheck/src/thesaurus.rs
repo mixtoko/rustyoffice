@@ -1,7 +1,7 @@
 //! Thesaurus with MyThes files (`th_es_ES_v2.idx` and `.dat`), the ones LibreOffice uses.
 //!
-//! The index is read once per language, when the thesaurus is first opened; each lookup then
-//! reads only its entry from the data file.
+//! The index is read once per language, when the thesaurus is first opened, and kept as it is with
+//! where each line starts; each lookup then reads only its entry from the data file.
 use ooxml::light_sort::LightSort;
 use crate::dictionaries;
 use std::collections::HashMap;
@@ -18,7 +18,10 @@ pub struct Meaning {
 
 pub struct Thesaurus {
     encoding: String,
-    index: HashMap<String, u64>,
+    /// The index file, `word|offset` in each line.
+    index: String,
+    /// Where its lines start, by their words.
+    lines: Vec<u32>,
     data: PathBuf,
 }
 
@@ -26,29 +29,51 @@ pub struct Thesaurus {
 const MAX_ENTRIES: usize = 2_000_000;
 const MAX_MEANINGS: usize = 60;
 
+/// A line of the index: the word and where its entry is.
+fn entry(l: &str) -> Option<(&str, u64)> {
+    let (w, o) = l.rsplit_once('|')?;
+    Some((w, o.trim().parse().ok()?))
+}
+fn word_from(index: &str, at: u32) -> &str {
+    let l = index[at as usize..].split('\n').next().unwrap_or("");
+    l.rsplit_once('|').map_or(l, |x| x.0)
+}
+
 impl Thesaurus {
     /// Reads the index of `idx` and keeps the path of `dat`.
     pub fn open(idx: &Path, dat: &Path) -> Result<Thesaurus, String> {
         let b = dictionaries::read(idx)?;
         let first = b.split(|c| *c == b'\n').next().map(|l| String::from_utf8_lossy(l).trim().to_string()).unwrap_or_default();
         let text = dictionaries::decode(b, &first);
-        let mut index = HashMap::new();
-        for l in text.lines().skip(1).take(MAX_ENTRIES) {
-            let Some((w, o)) = l.rsplit_once('|') else { continue };
-            let Ok(o) = o.trim().parse::<u64>() else { continue };
-            index.insert(w.to_string(), o);
+        let mut lines = vec![];
+        let mut at = 0;
+        for l in text.split_inclusive('\n').take(MAX_ENTRIES) {
+            if at > 0 && entry(l).is_some() {
+                lines.push(at as u32);
+            }
+            at += l.len();
         }
-        if index.is_empty() {
+        if lines.is_empty() {
             return Err("el diccionario de sinónimos está vacío".into());
         }
-        Ok(Thesaurus { encoding: first, index, data: dat.to_path_buf() })
+        // They come sorted, but not always by the bytes that they have here.
+        let word = |i: &u32| word_from(&text, *i);
+        if !lines.is_sorted_by(|a, b| word(a) <= word(b)) {
+            lines.light_sort_by(|a, b| word(a).cmp(word(b)));
+        }
+        Ok(Thesaurus { encoding: first, index: text, lines, data: dat.to_path_buf() })
+    }
+    /// Where the entry of that word is in the data.
+    fn offset(&self, word: &str) -> Option<u64> {
+        let k = self.lines.partition_point(|i| word_from(&self.index, *i) < word);
+        let at = *self.lines.get(k)? as usize;
+        entry(self.index[at..].split('\n').next()?).filter(|x| x.0 == word).map(|x| x.1)
     }
 
     /// The meanings of a word: as written, then in lower case.
     pub fn lookup(&self, word: &str) -> Vec<Meaning> {
         let w = word.trim();
-        let o = self.index.get(w).or_else(|| self.index.get(&w.to_lowercase()));
-        let Some(&o) = o else { return vec![] };
+        let Some(o) = self.offset(w).or_else(|| self.offset(&w.to_lowercase())) else { return vec![] };
         self.read_entry(o).unwrap_or_default()
     }
 
@@ -198,7 +223,12 @@ mod tests {
         assert_eq!(m[0], Meaning { kind: "sustantivo".into(), synonyms: vec!["hogar".into(), "vivienda".into()] });
         assert_eq!(m[1].kind, "");
         assert_eq!(t.lookup("rápido")[0].synonyms, ["veloz"]);
-        assert!(t.lookup("nada").is_empty());
+        assert!(t.lookup("nada").is_empty() && t.lookup("").is_empty() && t.lookup("zz").is_empty());
+        // An index in any order, with lines that say nothing.
+        std::fs::write(&i, std::fs::read_to_string(&i).unwrap().lines().take(2).chain(["rápido|29", "", "rota|x", "casa|6"]).collect::<Vec<_>>().join("\r\n")).unwrap();
+        let odd = Thesaurus::open(&i, &d).unwrap();
+        assert_eq!((odd.offset("casa"), odd.offset("rápido"), odd.offset("rota")), (Some(6), Some(29), None));
+        write_files(&dir, "th_qq_QQ_v2", &[("casa", &[("(sustantivo)", &["hogar", "vivienda"]), ("-", &["morada", "hogar"])]), ("rápido", &[("(adj)", &["veloz"])])]).unwrap();
         // The index LibreOffice builds when packaging, built here from the data alone.
         assert_eq!(build_index(&std::fs::read(&d).unwrap()).unwrap(), std::fs::read(&i).unwrap());
         assert!(build_index(b"").is_err() && build_index(b"UTF-8\nsin entradas\n").is_err());

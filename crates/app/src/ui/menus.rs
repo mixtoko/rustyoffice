@@ -482,7 +482,9 @@ impl App {
     /// What the menu of an order has, without opening it.
     pub(super) fn entries_of(&mut self, a: Action) -> Vec<Choice> {
         let (pos, menu, note) = (self.menu_pos, self.menu.take(), self.tabs.get(self.current).and_then(|p| p.note.clone()));
+        let before = std::mem::replace(&mut self.ribbon.looking, true);
         self.open_without_button(a);
+        self.ribbon.looking = before;
         let v = match self.menu.take() {
             Some(Open { what: List::Options(v), .. }) => v,
             _ => vec![],
@@ -674,6 +676,8 @@ impl App {
     pub(super) fn first_entry(&mut self) {
         if let Some(Open { what: List::Options(v), which, .. }) = &mut self.menu {
             *which = v.iter().position(|o| o.order.is_some() && !o.off);
+        } else if let Some(Open { what: List::Grid, which: which @ None, .. }) = &mut self.menu {
+            *which = Some(0);
         }
     }
     /// Runs an entry of `from`, the menu it was chosen in. If it opens another, `from` stays

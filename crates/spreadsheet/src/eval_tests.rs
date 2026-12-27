@@ -104,7 +104,7 @@ fn chains_cycles_and_growing_text() {
     assert!(t.elapsed().as_secs() < 40);
     let (mut l, sin) = with_formulas(4, |i| ["B2", "B1", "A1", "B1+1"][i as usize].into());
     complete(&mut l, &sin);
-    assert_eq!(remaining(&l), 3);
+    assert_eq!((remaining(&l), b(&l, 3)), (2, Num(1.)));
     let (mut l, sin) = with_formulas(40, |i| if i == 0 { "\"ab\"".into() } else { format!("B{i}&B{i}") });
     complete(&mut l, &sin);
     assert!(l.sheets[0].texts.len() < 100_000);
@@ -303,7 +303,9 @@ fn a_lambda_with_a_name_that_calls_itself() {
     e.write(&mut l, 0, vec![(0, 0, "3".into())]).unwrap();
     e.define_name(&mut l, Some(("Facto", None)), "Facto", None, "=LAMBDA(n;n*100)").unwrap();
     assert_eq!(v(&l, 0), "300");
-    assert!(e.write(&mut l, 0, vec![(4, 1, "=Nada(1)".into())]).is_err());
+    // One that does not exist is left as it is written.
+    e.write(&mut l, 0, vec![(4, 1, "=Nada(1)".into())]).unwrap();
+    assert_eq!(l.visible(&l.sheets[0], 4, 1), "#¿NOMBRE?");
 }
 
 #[test]
@@ -491,4 +493,23 @@ fn texts_in_dictionary_order() {
     let mut v = vec!["zeta", "ñu", "nube", "Ángel", "angel", "2", "-1", "10", "a", "Nz", ""];
     v.sort_by(|a, b| compare_texts(a, b));
     assert_eq!(v, ["", "-1", "10", "2", "a", "angel", "Ángel", "nube", "Nz", "ñu", "zeta"]);
+}
+/// A range whose cells were removed gives its error in every function that only takes ranges, as it does
+/// in the others. Without a result, the cell would show its formula.
+#[test]
+fn ranges_that_were_removed() {
+    let h = sheet(&[Value::Num(1.), Value::Num(2.), Value::Num(3.)]);
+    let lost = [
+        "COUNTIF(#REF!,1)", "COUNTIF(Dos!#REF!,\">1\")", "COUNTIF(#REF!,\"\")", "COUNTIFS(#REF!,1)", "COUNTIFS(A1:A3,1,#REF!,2)", "SUMIF(#REF!,1)", "SUMIF(#REF!,1,A1:A3)", "SUMIF(A1:A3,1,#REF!)",
+        "AVERAGEIF(#REF!,1)", "AVERAGEIF(A1:A3,1,#REF!)", "SUMIFS(#REF!,A1:A3,1)", "SUMIFS(A1:A3,#REF!,1)", "SUMIFS(A1:A3,A1:A3,1,#REF!,1)", "MAXIFS(#REF!,#REF!,1)", "MINIFS(A1:A3,#REF!,1)", "AVERAGEIFS(A1:A3,#REF!,1)",
+        "ROW(#REF!)", "COLUMN(#REF!)", "ISFORMULA(#REF!)", "COUNTBLANK(#REF!)", "OFFSET(#REF!,1,0)", "SUM(OFFSET(#REF!,1,0))", "SUBTOTAL(9,#REF!)", "COUNTIF(#REF!,1)&\"x\"", "SUMIF(#REF!:B2,1)",
+    ];
+    for f in lost {
+        assert_eq!(in_cell(&h, f), Some(Value::Error(REF)), "{f}");
+    }
+    assert_eq!(in_cell(&h, "IFERROR(COUNTIF(#REF!,1),7)"), Some(Value::Num(7.)));
+    assert_eq!(in_cell(&h, "COUNTA(#REF!)"), Some(Value::Num(1.)));
+    // What never was a range is another thing.
+    assert_eq!(in_cell(&h, "COUNTIF(5,1)"), None);
+    assert_eq!(in_cell(&h, "COUNTIF(A1:A3,\">1\")"), Some(Value::Num(2.)));
 }

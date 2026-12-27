@@ -74,6 +74,8 @@ pub enum TextFormat {
     /// Per cent the letters are raised (superscript, 30) or lowered (subscript, -25); 0, neither.
     Baseline(i8),
     Size(f32),
+    /// The next size or, with a negative one, the one before: each letter from its own, or from the one given if it does not say it.
+    Grow(i32, f32),
     Font(String),
     Color(Option<u32>),
     /// A tag as `es-ES`; empty, that of the document, and `zxx`, none: it is not checked.
@@ -548,6 +550,10 @@ pub fn apply(a: &mut Tree, rpr: &mut Elem, f: &TextFormat, pre: &str) {
         TextFormat::Baseline(0) => rpr.remove_attr("baseline"),
         TextFormat::Baseline(b) => rpr.set_attr("baseline", &(*b as i32 * 1000).to_string()),
         TextFormat::Size(t) => rpr.set_attr("sz", &((t.clamp(1., 4000.) * 100.).round() as i64).to_string()),
+        TextFormat::Grow(d, usual) => {
+            let now = rpr.attr("sz").and_then(|s| s.parse::<f32>().ok()).map_or(*usual, |s| s / 100.);
+            apply(a, rpr, &TextFormat::Size(crate::letter_sizes::step(now, *d)), pre);
+        }
         TextFormat::Font(n) => {
             rpr.remove("latin");
             let mut l = a.new(&name(pre, "latin"));

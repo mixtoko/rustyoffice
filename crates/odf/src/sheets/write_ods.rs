@@ -3116,6 +3116,7 @@ impl Xlsx {
                 };
                 let mut style = "grFrame".to_string();
                 let mut turn = 0.;
+                let mut own = String::new();
                 let (content, kind) = if let Some(g) = a.find("graphicFrame") {
                     // The buttons of a slicer: whoever saves says that they are lost.
                     if g.find("slicer").or_else(|| g.find("timeslicer")).is_some() {
@@ -3151,6 +3152,9 @@ impl Xlsx {
                     if img.external {
                         continue;
                     }
+                    if crate::slides::look::loses(pic) {
+                        self.warning(super::effects::SAID);
+                    }
                     let look = blip.map(ooxml::picture::Look::of).unwrap_or_default();
                     let (images, known_pictures, clearing) = (&mut self.images, &mut self.known_pictures, &mut self.clearing);
                     let key = img.target.to_ascii_lowercase() + &look.clear.map_or(String::new(), |c| format!("\0{c:02x?}"));
@@ -3173,7 +3177,9 @@ impl Xlsx {
                         continue;
                     };
                     self.placed += 1;
-                    let mut seen = look.odf();
+                    let effects = super::effects::odf(pic, &self.theme);
+                    let mut seen = look.odf() + &effects.0;
+                    own = effects.1;
                     let crop = pic.child("blipFill").map(ooxml::picture::crop_of).unwrap_or_default();
                     if let Some((w, h)) = Some(crop).filter(|c| *c != [0.; 4]).and_then(|_| super::natural(bytes)) {
                         let v = |i: usize, all: f64| cm(crop[i] as f64 * all);
@@ -3208,6 +3214,9 @@ impl Xlsx {
                     let name = shape.find("cNvPr").and_then(|w| w.attr("name")).unwrap_or("");
                     let (xml, styles) = super::shapes::odf(shape, &self.theme, name, &super::shapes::Spot { at: (x, y), size: (w, h), end, index: self.placed + self.charts.len() + self.shapes, glued, rels }, &mut self.gradients);
                     self.auto.push_str(&styles);
+                    if crate::slides::look::loses(shape) {
+                        self.warning(super::effects::SAID);
+                    }
                     let xml = leading(shape.find("cNvPr"), rels, xml);
                     match (&mut together, cell) {
                         (Some(g), _) => g.push_str(&xml),
@@ -3225,7 +3234,7 @@ impl Xlsx {
                 let description = who.and_then(|w| w.attr("descr")).filter(|d| !d.is_empty()).map(|d| format!("<svg:desc>{}</svg:desc>", escaped(d))).unwrap_or_default();
                 let end = end.filter(|_| turn == 0.).map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
                 let frame = format!(
-                    "<draw:frame draw:z-index=\"{count}\" draw:style-name=\"{style}\" draw:name=\"{}\"{named}{end} svg:width=\"{}\" svg:height=\"{}\" {}>{content}{description}</draw:frame>",
+                    "<draw:frame draw:z-index=\"{count}\" draw:style-name=\"{style}\" draw:name=\"{}\"{named}{own}{end} svg:width=\"{}\" svg:height=\"{}\" {}>{content}{description}</draw:frame>",
                     escaped(&name),
                     cm(w),
                     cm(h),

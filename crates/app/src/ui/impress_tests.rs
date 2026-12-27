@@ -438,6 +438,12 @@ fn show_is_driven_by_keys_menu_and_number() {
     assert_eq!(pos(&b), Some(1));
     b.press_key(Key::Char('l'), false, false);
     assert!(b.app.cursor_hidden());
+    // With PowerPoint's keys too: Ctrl+A is the arrow again, also after the pen.
+    b.press_key(Key::Char('a'), true, false);
+    assert!(!b.app.cursor_hidden());
+    b.press_key(Key::Char('p'), true, false);
+    b.press_key(Key::Char('l'), true, false);
+    assert!(b.app.cursor_hidden() && b.app.show.as_ref().unwrap().extra.ink.tool.is_none());
     assert_eq!(b.press_key(Key::Esc, false, false), Some(WindowCommand::Fullscreen(false)));
     assert_eq!(b.vl().current, 1, "the editor stays on the last slide shown");
 }
@@ -734,6 +740,8 @@ fn find_and_replace_in_all_slides() {
     b.paint();
     assert_eq!(b.vl().extra.matches.len(), 2);
     assert!(b.vl().text.as_ref().is_some_and(|t| t.anchor != t.cur), "the result is selected");
+    b.press_key(Key::F3, false, false);
+    assert_eq!((b.vl().extra.which, b.vl().current), (0, 0));
     b.press_key(Key::F3, false, false);
     assert_eq!((b.vl().extra.which, b.vl().current), (1, 1));
     b.app.make(Action::ReplaceField);

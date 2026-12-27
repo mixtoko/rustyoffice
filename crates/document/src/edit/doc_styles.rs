@@ -274,7 +274,8 @@ impl Editor {
 
     /// Paragraph and character styles with their properties and how many times they are used.
     pub fn list_styles(&mut self) -> Vec<StyleInfo> {
-        let Some(n) = self.styles_node() else { return vec![] };
+        // Without a part of its own the usual ones are there all the same.
+        let n = self.styles_node().unwrap_or_default();
         let rels = self.q.relationships(&self.part);
         let theme = self.q.theme(&rels);
         self.q.refresh();
@@ -336,7 +337,8 @@ impl Editor {
 
     /// The letters of some paragraph styles, by their `id` in `StyleName`.
     pub fn style_letters(&mut self, ids: &[String]) -> Vec<Option<PropC>> {
-        let Some(n) = self.styles_node() else { return vec![] };
+        // Without a part of its own the usual ones are there all the same.
+        let n = self.styles_node().unwrap_or_default();
         let rels = self.q.relationships(&self.part);
         let theme = self.q.theme(&rels);
         self.q.refresh();

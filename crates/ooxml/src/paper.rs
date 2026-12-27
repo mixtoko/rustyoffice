@@ -6,7 +6,7 @@ pub enum Page {
     Rotated(bool),
     /// Index into `PAPERS`.
     Paper(u8),
-    /// Index into `MARGINS`.
+    /// Index into `margin_presets`.
     Margins(u8),
     /// Excel only: pages wide and tall to fit into; zero means no limit.
     Fit(Option<(u32, u32)>),
@@ -132,8 +132,17 @@ pub fn for_sheet(width: f32, height: f32) -> [(&'static str, Option<String>); 3]
     [("paperSize", Some(n.unwrap_or(9).to_string())), ("paperWidth", own(width.min(height))), ("paperHeight", own(width.max(height)))]
 }
 
-/// Name and, in twentieths of a point, top and bottom, then left and right.
-pub const MARGINS: [(&str, u32, u32); 4] = [("Márgenes normales (2,5 cm)", 1417, 1417), ("Márgenes estrechos (1,27 cm)", 720, 720), ("Márgenes anchos (5 cm a los lados)", 1417, 2880), ("Márgenes moderados (1,9 cm a los lados)", 1440, 1080)];
+/// The sets of margins: name and, in twentieths of a point, top and bottom, then left and right. The usual ones are those of a new document, or of a new sheet.
+pub fn margin_presets(sheet: bool) -> [(&'static str, u32, u32); 4] {
+    let mut v = MARGINS;
+    (v[0].1, v[0].2) = match (sheet, is_letter()) {
+        (true, _) => (1080, 1008),
+        (_, true) => (1440, 1440),
+        _ => (1417, 1701),
+    };
+    v
+}
+const MARGINS: [(&str, u32, u32); 4] = [("Márgenes normales", 1417, 1701), ("Márgenes estrechos (1,27 cm)", 720, 720), ("Márgenes anchos (5 cm a los lados)", 1417, 2880), ("Márgenes moderados (1,9 cm a los lados)", 1440, 1080)];
 
 /// Paper that matches some measurements in points, in either orientation.
 pub fn paper(width: f32, height: f32) -> Option<u8> {
@@ -141,9 +150,9 @@ pub fn paper(width: f32, height: f32) -> Option<u8> {
     PAPERS.iter().position(|p| (p.1 as f32 - a).abs() < 30. && (p.2 as f32 - b).abs() < 30.).map(|i| i as u8)
 }
 /// Preset that matches some margins in points: top, right, bottom, left.
-pub fn margins(m: [f32; 4]) -> Option<u8> {
+pub fn margins(m: [f32; 4], sheet: bool) -> Option<u8> {
     let es = |a: f32, b: u32| (a * 20. - b as f32).abs() < 30.;
-    MARGINS.iter().position(|p| es(m[0], p.1) && es(m[2], p.1) && es(m[1], p.2) && es(m[3], p.2)).map(|i| i as u8)
+    margin_presets(sheet).iter().position(|p| es(m[0], p.1) && es(m[2], p.1) && es(m[1], p.2) && es(m[3], p.2)).map(|i| i as u8)
 }
 
 #[cfg(test)]

@@ -165,7 +165,7 @@ const MINI_LISTS: Mini = button(ic::BULLETS, Action::ListText(false));
 const MINI_LETTERS: [Mini; 3] = [Mini::Letter(Action::Bold), Mini::Letter(Action::Italic), Mini::Letter(Action::Underline)];
 const MINI_INK: Mini = button(ic::LETTER, Action::MenuColor(false));
 const MINI_WRITER: &[Mini] = &[MINI_LETTERS[0], MINI_LETTERS[1], MINI_LETTERS[2], Mini::Gap, MINI_INK, Mini::Named(ic::MARKER, "Color de resaltado del texto", Action::MenuColor(true)), Mini::Gap, MINI_LISTS, button(ic::NUMBERS, Action::ListText(true))];
-const MINI_SLIDES: &[Mini] = &[MINI_LETTERS[0], MINI_LETTERS[1], MINI_LETTERS[2], Mini::Gap, MINI_INK, Mini::Named(ic::HIGHLIGHT, "Color de resaltado del texto", at_hand(Hand::Marks)), Mini::Gap, MINI_LISTS, button(ic::NUMBERS, Action::ListText(true))];
+const MINI_SLIDES: &[Mini] = &[MINI_LETTERS[0], MINI_LETTERS[1], MINI_LETTERS[2], Mini::Gap, MINI_INK, Mini::Named(ic::MARKER, "Color de resaltado del texto", at_hand(Hand::Marks)), Mini::Gap, MINI_LISTS, button(ic::NUMBERS, Action::ListText(true))];
 /// What is chosen is part of a cell.
 const MINI_CELL: [&[Mini]; 2] = [&[Mini::Combo(120., Action::FontsMenu), Mini::Combo(46., Action::MenuSize)], &[MINI_LETTERS[0], MINI_LETTERS[1], MINI_LETTERS[2], button(ic::STRIKE, Action::Strike), Mini::Gap, MINI_INK]];
 /// The two rows of the bar by a text chosen with the mouse.
@@ -373,7 +373,7 @@ const LETTERS_SLIDES: Set = Set {
             button(ic::SUB, letter(Le::Position(-1))),
             button(ic::SUPER, letter(Le::Position(1))),
             Mini::Gap,
-            Mini::Named(ic::HIGHLIGHT, "Color de resaltado del texto", at_hand(Hand::Marks)),
+            Mini::Named(ic::MARKER, "Color de resaltado del texto", at_hand(Hand::Marks)),
             button(ic::LETTER, Action::MenuColor(false)),
         ],
     )],
@@ -534,7 +534,7 @@ const INSERT_IN_WRITER: &[Set] = &[
     ),
     set("Símbolos", ic::OMEGA, 3, &[Big(ic::EQUATION, "", Action::Equation), Big(ic::OMEGA, "Caracteres especiales", wr(Wr::SpecialChars)), BigList(ic::FORM, "Formulario", &[on(Action::Shared(Cmd::Form(Fo::Menu))), Entry::Rest("Insertar")])]),
 ];
-const PAGE_NUMBERS: &[Entry] = &[Named("Principio de página", part(Part::PageNumber(false))), Named("Final de página", part(Part::PageNumber(true))), Named("Posición actual", wr(Wr::TextField(0))), Bar, Named("Página X de Y", wl(Am::PageXOfY)), Bar, Named("Formato de los números de página…", wl(Am::PageNumbers))];
+const PAGE_NUMBERS: &[Entry] = &[Named("Principio de página", part(Part::PageNumber(false))), Named("Final de página", part(Part::PageNumber(true))), Named("Posición actual", wr(Wr::TextField(0))), Bar, Named("Página X de Y", part(Part::PageOf)), Bar, Named("Formato de los números de página…", wl(Am::PageNumbers))];
 /// While the header or the footer is written.
 const EDGE_WRITER: &[Set] = &[
     set("Encabezado y pie", ic::HEADER, 6, &[Small(ic::HEADER, "", Action::OpenHeaderFooter(false)), Small(ic::FOOTER, "", Action::OpenHeaderFooter(true)), SmallBoth(ic::PAGE_NUMBER, "Número de página", part(Part::PageNumberHere), PAGE_NUMBERS)]),
@@ -866,7 +866,7 @@ const DIAGRAM_CALC: &[Set] = &[EDIT_DIAGRAM, SAID_CALC, PLACED_CALC, EVERYTHING]
 
 // ---------- Impress ----------
 
-const LINKS_IMPRESS: Set = set("Vínculos", ic::LINK, 5, &[Big(ic::LINK, "", Action::Herr(Hr::Link)), Big(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction)), BigList(ic::ZOOM, "Zoom", &[on(deck(DeckCmd::Zoom)), on(deck(DeckCmd::RenewZooms))])]);
+const LINKS_IMPRESS: Set = set("Vínculos", ic::LINK, 5, &[Big(ic::LINK, "", Action::Herr(Hr::Link)), Big(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction)), BigList(ic::ZOOM, "Zoom", &[on(deck(DeckCmd::SummaryZoom)), on(deck(DeckCmd::SectionZoom)), on(deck(DeckCmd::Zoom)), Bar, on(deck(DeckCmd::RenewZooms))])]);
 const LINKS_SLIDES: Set = set("Vínculos", ic::LINK, 5, &[Big(ic::LINK, "", Action::Herr(Hr::Link)), Big(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction))]);
 const COMMENTS_SLIDES: Set = set("Comentarios", ic::COMMENT, 4, &[Big(ic::COMMENT, "Nuevo comentario", obj(OpO::NewComment)), Big(ic::COMMENTS, "Comentarios", obj(OpO::Comments))]);
 const TEXT_SLIDES_REST: [Item; 4] = [Small(ic::HEADER, "Encabezado y pie", master(OpP::Footer)), ART, OBJECT_LIST, Small(ic::FIELD, "", deck(DeckCmd::FieldMenu))];

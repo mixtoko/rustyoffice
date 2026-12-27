@@ -134,8 +134,9 @@ impl App {
                 self.edit_apart(cells, move |e, l| e.change_texts(l, i, &v, &|t| c.apply(t, 0, t.len())), |_, _| ());
             }
             More::Shuffle => {
-                let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
-                let (r, header) = dialog::block_of(&h, r, (r.f0, r.c0));
+                let Some(v) = self.sheet_view() else { return };
+                let Some(h) = v.sheet() else { return };
+                let (r, header) = dialog::block_of(&v.workbook, &h, r, (r.f0, r.c0));
                 if r.f1 <= r.f0 + header as u32 {
                     return self.notify("Selecciona varias filas con datos");
                 }
@@ -330,8 +331,9 @@ impl App {
         self.open_form(f, vec![(2, "0".into()), (3, "100".into()), (4, "0".into()), (5, "1".into()), (6, "2".into())]);
     }
     fn open_titles(&mut self, i: usize, r: Range) {
-        let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
-        let (r, _) = dialog::block_of(&h, r, (r.f0, r.c0));
+        let Some(v) = self.sheet_view() else { return };
+        let Some(h) = v.sheet() else { return };
+        let (r, _) = dialog::block_of(&v.workbook, &h, r, (r.f0, r.c0));
         let text = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| matches!(x.kind, ::spreadsheet::Kind::SharedStr | ::spreadsheet::Kind::Inline));
         // Where the texts are says which titles there are.
         let top = r.f1 > r.f0 && text(r.f0, r.c1);

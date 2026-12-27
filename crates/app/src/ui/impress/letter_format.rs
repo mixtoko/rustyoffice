@@ -18,6 +18,7 @@ fn apply(l: &mut Letters, f: &TextFormat) {
         TextFormat::Highlight(c) => l.fill = *c,
         TextFormat::Baseline(b) => l.position = b.signum(),
         TextFormat::Size(s) => l.size = *s,
+        TextFormat::Grow(d, _) => l.size = ooxml::letter_sizes::step(l.size, *d),
         TextFormat::Font(f) => l.font = f.clone(),
         TextFormat::Color(c) => l.color = *c,
         TextFormat::Language(s) => l.lang = l.lang.map(|_| document::lang::number(s)),
@@ -103,6 +104,47 @@ impl brush::Paint for Painter {
 }
 
 impl App {
+    /// Makes the letters chosen larger or smaller, each one from its own size. False if there are none and it
+    /// is for the next ones.
+    pub(in crate::ui) fn grow_slide_letters(&mut self, d: i32) -> bool {
+        let ids = self.affected();
+        let Some(v) = self.slides() else { return false };
+        let (t, i) = (v.text.clone(), v.current);
+        let mut written = t.as_ref().filter(|_| v.chosen_cells().is_none()).map(|t| t.range());
+        if let (Some((a, b)), Some(t)) = (written, &t) {
+            if a == b {
+                // In the middle of a word it is for the whole of it.
+                let word = v.editor.as_mut().and_then(|e| ::ooxml::word_ends::inside_word(&e.logical(i, t.body, a.p), a.i));
+                let Some((x, y)) = word else { return false };
+                written = Some((BodyPos { i: x, ..a }, BodyPos { i: y, ..a }));
+            }
+        }
+        const END: BodyPos = BodyPos { p: usize::MAX - 1, i: usize::MAX };
+        let mut places = vec![];
+        for id in &ids {
+            let bodies: Vec<u32> = match (v.table_bodies(*id), &t) {
+                (Some(b), _) => b,
+                (None, Some(t)) if t.shape == *id => vec![t.body],
+                _ => v.shape(*id).and_then(|f| f.text.as_ref()).map(|t| t.body).into_iter().collect(),
+            };
+            for body in bodies {
+                let (a, b) = written.unwrap_or((BodyPos::default(), END));
+                places.extend(v.tv_of(*id, body).map(|tv| (*id, body, text_moves::steps(tv, a, b, d))));
+            }
+        }
+        self.with_slides(|v, f| {
+            let e = v.editor.as_mut().ok_or("no se puede editar")?;
+            let bodies = e.at_once(|e| places.iter().map(|(id, body, x)| e.format_pieces(i, *id, *body, x)).collect::<Result<Vec<_>, _>>())?;
+            for ((id, was, _), now) in places.iter().zip(bodies) {
+                if let Some(t) = v.text.as_mut().filter(|t| t.shape == *id && t.body == *was && now != 0) {
+                    t.body = now;
+                }
+            }
+            v.relayout_all(&ids, f);
+            Ok(())
+        });
+        true
+    }
     pub(in crate::ui) fn change_slide_letters(&mut self, v: &[Change]) {
         let color = self.letters_now().and_then(|l| l.color).unwrap_or(0);
         self.text_formats(v.iter().filter_map(|c| for_slides(c, color)).collect());

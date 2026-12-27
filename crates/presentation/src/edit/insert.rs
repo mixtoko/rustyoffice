@@ -92,7 +92,8 @@ impl Editor {
         }
     }
     /// Another picture in the place of the one of a shape: the same middle, as big as fits in its
-    /// box; the crop goes, and everything else (line, effects, animations) stays.
+    /// box; the crop goes, and everything else (line, effects, animations) stays. A video keeps its box, that is
+    /// of its shape: the picture is only its poster.
     pub fn change_image(&mut self, i: usize, id: u32, b: Vec<u8>, ext: &str, size: (u32, u32)) -> R<()> {
         self.swap_image(i, id, b, ext, Some(size))
     }
@@ -123,7 +124,7 @@ impl Editor {
             blip.set_attr(&format!("{rp}:embed"), &rid);
             // The drawing some pictures carry besides (SVG) was of the other one.
             blip.remove("extLst");
-            if let Some((g, size)) = stroke::xf_of(&f).zip(size) {
+            if let Some((g, size)) = stroke::xf_of(&f).zip(size.filter(|_| !super::media::is_video(&f))) {
                 let k = (g.w / size.0.max(1) as f32).min(g.h / size.1.max(1) as f32);
                 let (w, h) = (size.0.max(1) as f32 * k, size.1.max(1) as f32 * k);
                 if w > 0. && h > 0. {
@@ -155,14 +156,16 @@ impl Editor {
     /// The layout with those placeholders, or the nearest one.
     pub(super) fn layout_with(&self, kinds: &[&str]) -> usize {
         let has = |l: &Layout| kinds.iter().all(|k| l.bookmarks.iter().any(|m| m.0 == *k || (*k == "obj" && m.0 == "body")));
-        (0..self.layouts.len()).filter(|k| has(&self.layouts[*k])).min_by_key(|k| self.layouts[*k].bookmarks.len()).unwrap_or(0)
+        // Each master of an ODP has them all, also that of its first slide, with the title in the middle.
+        let low = |l: &Layout| l.title.is_some_and(|t| t[1] > self.reader.height * 0.4);
+        (0..self.layouts.len()).filter(|k| has(&self.layouts[*k])).min_by_key(|k| (self.layouts[*k].bookmarks.len(), low(&self.layouts[*k]))).unwrap_or(0)
     }
     /// The layout of a slide with a title and a text.
     pub fn content_layout(&self) -> usize {
         self.layout_with(&["title", "obj"])
     }
     /// Writes lines in the first placeholder of one of those kinds.
-    fn fill_placeholder(&mut self, i: usize, kinds: &[&str], lines: &[String]) -> R<()> {
+    pub(super) fn fill_placeholder(&mut self, i: usize, kinds: &[&str], lines: &[String]) -> R<()> {
         let lang = crate::text_language();
         self.make(None, |e| {
             let x = e.touch(i)?;

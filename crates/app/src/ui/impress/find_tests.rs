@@ -40,8 +40,8 @@ fn goes_into_groups_and_notes() {
     assert_eq!(v.extra.matches.len(), 3);
     assert_eq!(v.editor.as_ref().unwrap().inside_of(), Some((0, &[group][..])));
     assert!(v.text.as_ref().is_some_and(|t| v.shape(t.shape).is_some()));
-    b.press_key(Key::F3, false, false);
-    b.press_key(Key::F3, false, false);
+    // The first time, to the first one.
+    (0..3).for_each(|_| drop(b.press_key(Key::F3, false, false)));
     b.paint();
     let v = b.app.slides().unwrap();
     assert!(v.text.is_none() && v.editor.as_ref().unwrap().inside_of().is_none() && !v.without_notes);

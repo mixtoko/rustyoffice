@@ -127,3 +127,114 @@ fn damaged_ones() {
     }
     assert!(e.insert_zooms(0, &[(99, png(1))], true).is_err() && e.insert_zooms(0, &[], true).is_err());
 }
+/// As PowerPoint leaves a section zoom that comes back: it does not say so.
+#[test]
+fn coming_back_goes_without_saying() {
+    let mut e = four();
+    e.insert_zooms(0, &[(2, png(200))], true).unwrap();
+    let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
+    q.set("ppt/slides/slide1.xml", x.replace(" returnToParent=\"1\"", "").into_bytes());
+    assert!(Editor::new(q.write().unwrap()).unwrap().zooms(0)[0].back);
+}
+#[test]
+fn a_section_zoom_follows_its_section() {
+    let mut e = four();
+    assert!(e.insert_section_zooms(0, &[(2, png(200))], true).is_err());
+    e.add_section(2, "Two", "One").unwrap();
+    // Any of its slides will do.
+    e.insert_section_zooms(0, &[(3, png(200))], true).unwrap();
+    assert_eq!(e.zooms(0).iter().map(|z| (z.slides.clone(), z.back)).collect::<Vec<_>>(), [(2..4, true)]);
+    let parts: Vec<String> = e.state.slides.iter().map(|d| d.part.clone()).collect();
+    // Its first slide is another: here, and for the programs that do not know zooms.
+    e.move_slides(&[2], 4).unwrap();
+    let b = e.bytes().unwrap();
+    testdir::package::check("a section zoom", &b);
+    for e in [&mut e, &mut Editor::new(b.clone()).unwrap()] {
+        let page = e.draw(0, &mut Fonts::default()).unwrap().0;
+        assert_eq!(page.links.iter().filter_map(|l| e.action_of(&l.target)).collect::<Vec<_>>(), [ClickAction::Slide(2)]);
+    }
+    let mut q = Package::from_bytes(b.clone()).unwrap();
+    let (x, rels) = (slide(&b, 1), String::from_utf8(q.part("ppt/slides/_rels/slide1.xml.rels").unwrap()).unwrap());
+    let id = x.split("<a:hlinkClick r:id=\"").nth(1).unwrap().split('"').next().unwrap();
+    let rel = rels.split("<Relationship ").find(|r| r.contains(&format!("Id=\"{id}\""))).unwrap();
+    assert!(rel.contains(parts[3].rsplit('/').next().unwrap()), "{rel}");
+}
+#[test]
+fn a_summary_of_the_presentation() {
+    let mut e = four();
+    let to = |v: &[usize]| v.iter().map(|k| (*k, png(*k as u8), format!("Part {k}"))).collect::<Vec<_>>();
+    let names = ["Summary", "Summary section", "Before"];
+    assert!(e.insert_summary_zoom(&[], names).is_err() && e.insert_summary_zoom(&to(&[9]), names).is_err());
+    let at = e.insert_summary_zoom(&to(&[3, 1, 3]), names).unwrap();
+    assert_eq!((at, e.num(), e.title(1)), (1, 5, "Summary".to_string()));
+    let sections = |e: &Editor| e.sections().into_iter().map(|(i, n)| (i, n.to_string())).collect::<Vec<_>>();
+    let want = [(0, "Before".to_string()), (1, "Summary section".into()), (2, "Part 1".into()), (4, "Part 3".into())];
+    assert_eq!(sections(&e), want);
+    let b = e.bytes().unwrap();
+    testdir::package::check("a summary zoom", &b);
+    let mut again = Editor::new(b).unwrap();
+    for e in [&mut e, &mut again] {
+        assert_eq!(sections(e), want);
+        assert_eq!(e.zooms(1).into_iter().map(|z| (z.slides, z.back)).collect::<Vec<_>>(), [(2..4, true), (4..5, true)]);
+        let (page, shapes) = e.draw(1, &mut Fonts::default()).unwrap();
+        assert_eq!(page.links.iter().filter_map(|l| e.action_of(&l.target)).collect::<Vec<_>>(), [ClickAction::Slide(2), ClickAction::Slide(4)]);
+        assert_eq!(page.commands.iter().filter(|c| matches!(c, Command::Image { .. })).count(), 2);
+        // One shape, with both in it.
+        let all = shapes.iter().find(|s| e.zooms(1)[0].shape == s.id).unwrap().bbox;
+        assert!(page.links.iter().all(|l| l.bbox[0] >= all[0] - 0.1 && l.bbox[0] + l.bbox[2] <= all[0] + all[2] + 0.1));
+        assert_eq!(e.renew_zooms(1, &mut |_, _| Some(png(99))).unwrap(), 2);
+        // With one of its sections gone, the other still works.
+        e.delete_slide(4).unwrap();
+        assert_eq!(e.zooms(1).len(), 1);
+        testdir::package::check("a summary with a section less", &e.bytes().unwrap());
+    }
+    // At the very beginning, with sections that are already there: they stay.
+    let mut e = four();
+    e.add_section(2, "Two", "One").unwrap();
+    assert_eq!(e.insert_summary_zoom(&to(&[0, 2]), names).unwrap(), 0);
+    assert_eq!(sections(&e), [(0, "Summary section".to_string()), (1, "One".into()), (3, "Two".into())]);
+    e.undo(false);
+    assert_eq!((e.num(), sections(&e)), (4, vec![(0, "One".to_string()), (2, "Two".into())]));
+}
+#[test]
+fn rows_of_pictures_fit() {
+    for n in [1, 2, 3, 4, 5, 7, 12, 60, 500] {
+        let v = in_rows(n, [10., 20., 300., 150.], 16. / 9.);
+        assert_eq!(v.len(), n);
+        assert!(v.iter().all(|c| c[0] > 9.9 && c[1] > 19.9 && c[0] + c[2] < 310.1 && c[1] + c[3] < 170.1 && c[2] > 1.), "{n}");
+    }
+}
+/// The pictures of a summary change with it, where PowerPoint reads them and where others do.
+#[test]
+fn a_summary_of_another_size() {
+    let mut e = four();
+    let to = [0, 1].map(|i| (i, png(i as u8), format!("S{i}")));
+    let at = e.insert_summary_zoom(&to, ["Summary", "Summary", "Before"]).unwrap();
+    let inner = |e: &mut Editor| {
+        let x = e.xml(at).unwrap();
+        let z = first(&x.0.root, "summaryZmObj").unwrap();
+        let p = first(z, "spPr").unwrap().child("xfrm").unwrap();
+        let of = |k: &str, a: &str| p.child(k).unwrap().attr(a).unwrap().parse::<f64>().unwrap();
+        [of("off", "x"), of("off", "y"), of("ext", "cx"), of("ext", "cy")]
+    };
+    let mut f = Fonts::default();
+    let s = e.draw(at, &mut f).unwrap().1.iter().max_by(|a, b| (a.bbox[2] * a.bbox[3]).total_cmp(&(b.bbox[2] * b.bbox[3]))).map(|s| (s.id, s.bbox)).unwrap();
+    let before = inner(&mut e);
+    e.set_boxes(at, &[(s.0, [10., 10., s.1[2] / 2., s.1[3] / 4.])]).unwrap();
+    let after = inner(&mut e);
+    for (k, by) in [2., 4., 2., 4.].into_iter().enumerate() {
+        assert!((before[k] / by - after[k]).abs() < 60., "{before:?} {after:?}");
+    }
+    // Only moved, they stay as they are.
+    e.set_boxes(at, &[(s.0, [50., 60., s.1[2] / 2., s.1[3] / 4.])]).unwrap();
+    assert_eq!(inner(&mut e), after);
+    testdir::package::check("a summary of another size", &e.bytes().unwrap());
+}
+#[test]
+fn beside_a_title_wherever_it_is() {
+    for (title, area) in [(None, (0.27, 0.92)), (Some([0.05, 0.24]), (0.27, 0.92)), (Some([0.25, 0.55]), (0.57, 0.92)), (Some([0.7, 0.9]), (0.06, 0.68)), (Some([0., 1.]), (0.27, 0.92))] {
+        let (top, end) = beside_title(title);
+        assert!((top - area.0).abs() < 0.001 && (end - area.1).abs() < 0.001, "{title:?}: {top} {end}");
+    }
+}

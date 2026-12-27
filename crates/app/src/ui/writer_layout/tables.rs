@@ -182,6 +182,35 @@ impl App {
         });
         true
     }
+    /// The button to put a row or a column where the mouse is comes or goes.
+    pub(in crate::ui) fn table_gap_move(&mut self, x: f32, y: f32) -> bool {
+        let free = self.is_word_layout() && self.dnd == Drag::No && !self.modal() && self.area(x, y).is_none() && inside(self.content, x, y) && !self.draws_shape() && !self.is_reading();
+        let now = if free { self.vw_layout().and_then(|v| v.table_gap(x, y)) } else { None };
+        std::mem::replace(&mut self.writer_layout.gap, now) != now
+    }
+    pub(in crate::ui) fn over_table_gap(&self) -> bool {
+        self.writer_layout.gap.is_some()
+    }
+    pub(super) fn table_gap_click(&mut self, x: f32, y: f32, m: Mods) -> bool {
+        if m != Mods::default() {
+            return false;
+        }
+        let Some(g) = self.vw_layout().and_then(|v| v.table_gap(x, y)) else { return false };
+        self.writer_layout.gap = None;
+        self.edit_word(|e, _| e.table(document::edit::TextPos { p: g.p, i: 0 }, g.column, false));
+        true
+    }
+    pub(super) fn paint_table_gap(&mut self, o: &mut Vec<Command>, t: &Theme) {
+        let Some(g) = self.writer_layout.gap else { return };
+        let [x, y, w, h] = g.line;
+        o.push(Command::Line { x0: x, y0: y, x1: x + w, y1: y + h, thickness: 2., color: t.accent, dash: render::Dash::Solid });
+        let (cx, cy) = (g.at.0.round(), g.at.1.round());
+        o.push(Command::Rect { x: cx - 8., y: cy - 8., w: 16., h: 16., color: t.accent });
+        o.push(Command::Rect { x: cx - 5., y: cy - 1., w: 10., h: 2., color: 0xFFFFFF });
+        o.push(Command::Rect { x: cx - 1., y: cy - 5., w: 2., h: 10., color: 0xFFFFFF });
+        self.help = Some((if g.column { "Insertar columna a la derecha" } else { "Insertar fila debajo" }, cx + 8., cy + 8.));
+        self.help_keys = "";
+    }
     /// A press on a column edge starts dragging it. `true` if it was one.
     pub(super) fn column_click(&mut self, x: f32, y: f32) -> bool {
         let tab = self.layout_tab();

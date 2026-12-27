@@ -123,6 +123,7 @@ impl App {
                 let shown = v.shown();
                 op.show = super::print::extras::shows(v, &shown);
                 let mut pages = v.every(prints, &mut self.fonts);
+                super::print::extras::link_slides(v, &mut pages, &shown);
                 if noted && super::print::extras::with_comments(v, &mut pages, &shown) {
                     comments = Comments::Notes;
                 }
@@ -313,6 +314,10 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
         Content::Pages if t.comments != Comments::Only => selected.iter().map(|i| op.show.get(*i).copied().unwrap_or_default()).collect(),
         _ => vec![],
     };
+    // The slides that others lead to, by the pages that come out.
+    if t.content == Content::Pages && t.comments != Comments::Only {
+        op.targets = source.iter().map(|(i, k)| (super::print::extras::page_target(*i), (*k, 0.))).collect();
+    }
     match t.marks {
         Marks::Nothing => {}
         Marks::Text(ready, file, edited) => {

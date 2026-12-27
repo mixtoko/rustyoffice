@@ -4,9 +4,16 @@ use crate::{Arc, PropC};
 use ooxml::font_features as ff;
 use ooxml::xml::Node;
 
+/// Bytes of the name of a font. A longer one is of none, and it would be said again in every run of what is
+/// saved in other formats.
+pub(crate) const MAX_NAME: usize = 255;
+
 /// Another font; its name can say what it is asked for, as LibreOffice writes it.
 pub(crate) fn font(c: &mut PropC, name: &str) {
     let (n, f) = if name.contains(':') { ff::split(name) } else { (name, None) };
+    if n.len() > MAX_NAME {
+        return;
+    }
     if f.is_some() || c.features.as_ref().is_some_and(|w| w.starts_with(ff::WHOLE)) {
         c.features = f.and_then(|f| kept(&format!("!{f}")));
     }

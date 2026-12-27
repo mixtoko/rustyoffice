@@ -1053,6 +1053,10 @@ impl Slide<'_, '_> {
                     if let Some(c) = s.child("Choice").filter(known).or(s.child("Fallback").filter(valid)).or(s.child("Choice")) {
                         self.tree(c, rels, step, bookmarks, depth + 1, o);
                     }
+                    let now = zoom.map(zoom::sections).unwrap_or_default();
+                    if !now.is_empty() && o.links.len() - links == now.len() {
+                        o.links[links..].iter_mut().zip(now).for_each(|(l, to)| l.target = to.into());
+                    }
                     // The picture of another slide leads to it, also if only what is for PowerPoint says it.
                     if let Some(f) = zoom.filter(|_| o.links.len() == links) {
                         if let (Some(target), Some(g)) = (zoom::target(f), f.child("xfrm").and_then(position)) {

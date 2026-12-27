@@ -85,6 +85,9 @@ impl App {
         let p = self.tabs.get_mut(self.current).ok_or("no hay nada abierto")?;
         let View::Word(v) = &mut p.view else { return Err("no es un documento".into()) };
         // Edits apply to the real document, not to the mail merge preview.
+        if self.ribbon.looking && v.preview_row().is_some() {
+            return Ok(());
+        }
         v.exit_preview();
         if p.is_loading {
             return Err("Espera a que termine de leerse para editar".into());
@@ -189,7 +192,7 @@ impl App {
             Action::Italic => Some(CharFormat::Italic(!x.italic)),
             Action::Underline => Some(CharFormat::Underline(!x.underline)),
             Action::Strike => Some(CharFormat::Strike(!x.strike)),
-            Action::Size(d) => Some(CharFormat::Size(sheet::other_size(x.size, d))),
+            Action::Size(d) => Some(CharFormat::Grow(d)),
             Action::SetSize(i) => Some(CharFormat::Size(i as f32 / 10.)),
             Action::Font(f) => Some(CharFormat::Font(f.into())),
             Action::Color(false, c) => Some(CharFormat::Color(c)),

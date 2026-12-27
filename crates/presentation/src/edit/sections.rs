@@ -20,6 +20,9 @@ impl Section {
     pub(super) fn called(&self) -> &str {
         &self.id
     }
+    pub(super) fn name(&self) -> &str {
+        &self.name
+    }
     pub(super) fn is_called(&self, id: &str) -> bool {
         self.id.eq_ignore_ascii_case(id)
     }
@@ -137,6 +140,14 @@ impl Editor {
             }
             let s = e.fresh_section(name);
             e.hold(i..all.end, &s);
+            Ok(())
+        })
+    }
+    /// Slide `i` in a section of its own, between those around it.
+    pub(super) fn section_apart(&mut self, i: usize, name: &str) -> R<()> {
+        self.make(None, |e| {
+            let s = e.fresh_section(name);
+            e.hold(i..i + 1, &s);
             Ok(())
         })
     }

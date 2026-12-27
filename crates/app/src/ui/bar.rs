@@ -91,9 +91,9 @@ fn row_height(x: &Choice) -> f32 {
 fn marked(x: &Choice) -> bool {
     x.text.starts_with(NO_MARK) || x.text.starts_with("✓ ")
 }
-/// Menus and boxes whose text comes from the document (style and font names): not translated.
+/// Menus and boxes whose text comes from the document (style and font names, synonyms): not translated.
 pub(super) fn is_document_cmd(a: Option<Action>) -> bool {
-    matches!(a, Some(Action::Style(_) | Action::Font(_) | Action::StylesMenu | Action::FontsMenu))
+    matches!(a, Some(Action::Style(_) | Action::Font(_) | Action::StylesMenu | Action::FontsMenu | Action::WriterLayout(super::writer_layout::Am::Synonym(_))))
 }
 /// N, K, S on the bold, italic and underline buttons: their initials in each language.
 pub(super) fn format_letter(s: &'static str, a: Action) -> &'static str {
@@ -255,6 +255,8 @@ impl App {
             L(String, f32, Action),
             /// Arrow of the button before it.
             More(Action),
+            /// The last colour, and an arrow for another: of what is behind the letters or theirs.
+            C(bool),
             Separator,
         }
         use B::*;
@@ -280,8 +282,8 @@ impl App {
             T("N", e.bold, Action::Bold),
             T("K", e.italic, Action::Italic),
             T("S", e.underline, Action::Underline),
-            I(Icon::Char(e.color), false, Action::MenuColor(false)),
-            I(Icon::Fill(e.fill), false, Action::MenuColor(true)),
+            C(false),
+            C(true),
         ]);
         if self.has_letters_menu() {
             v.push(T("x²", e.position != 0, Action::Letters(letters::Op::Menu)));
@@ -337,6 +339,7 @@ impl App {
             .iter()
             .map(|b| match b {
                 I(..) => 29.,
+                C(_) => picker::COLOR_BUTTON,
                 T(s, _, a) => (self.width(format_letter(s, *a), SIZE, false) + 14.).max(26.) + 1.,
                 L(_, w, _) => w + 2.,
                 More(_) => 14.,
@@ -348,6 +351,7 @@ impl App {
             .map(|b| match b {
                 I(_, on, a) | T(_, on, a) => Some((*a, *on)),
                 L(_, _, a) | More(a) => Some((*a, false)),
+                C(fill) => Some((Action::MenuColor(*fill), false)),
                 Separator => None,
             })
             .collect();
@@ -365,6 +369,10 @@ impl App {
                     let gray = matches!(a, Action::Undo) && !e.can.0 || matches!(a, Action::Redo) && !e.can.1;
                     self.icon(o, i, c[0] + 14., m, if gray { t.line } else { t.text }, t);
                     x += 29.;
+                }
+                C(fill) => {
+                    self.color_button(o, x, fill, t);
+                    x += picker::COLOR_BUTTON;
                 }
                 T(s, active, a) => {
                     let s = format_letter(s, a);
@@ -507,7 +515,9 @@ impl App {
         let Some(c) = self.areas.iter().find(|z| z.1 == a).map(|z| z.0).or(continues.then_some([0.; 4])) else { return };
         // The chart button of the toolbar has its own place.
         let button = c[3] > 0. && a == Action::ChartMenu && c[1] < TAB_HEIGHT + BAR_HEIGHT + FORMAT_BAR_HEIGHT && (inside(c, self.mouse.0, self.mouse.1) || self.menu_pos == (0., 0.));
-        let (x, y) = if continues && !button { self.menu_pos } else { (c[0], c[1] + c[3] + 1.) };
+        // Asked for without the mouse and out of no menu: under its button or, if it is not in view, over the document.
+        let alone = a == Action::TableMenu && self.by_key;
+        let (x, y) = if alone && c[3] <= 0. { (self.content[0] + 12., self.content[1] + 12.) } else if continues && !button && !alone { self.menu_pos } else { (c[0], c[1] + c[3] + 1.) };
         self.menu_pos = (x, y);
         let any = matches!(self.view(), Some(View::Sheet(_) | View::Word(_)));
         // The styles of a text just opened are not known until it is prepared to be changed.
@@ -585,7 +595,7 @@ impl App {
         self.open_menu(x, y, v);
     }
     pub(super) fn page_options(&mut self) -> Vec<Choice> {
-        use ooxml::paper::{self, Page, MARGINS, PAPERS};
+        use ooxml::paper::{self, Page, PAPERS};
         if matches!(self.view(), Some(View::Word(_))) {
             if let Err(e) = self.prepare_word() {
                 self.notify(e);
@@ -608,7 +618,7 @@ impl App {
         let mut v = vec![o(w <= h, crate::lang::trc("papel", "Vertical"), Page::Rotated(false)), o(w > h, crate::lang::trc("papel", "Horizontal"), Page::Rotated(true)), rule()];
         v.extend(PAPERS.iter().enumerate().map(|(i, p)| o(paper::paper(w, h) == Some(i as u8), p.0, Page::Paper(i as u8))));
         v.push(rule());
-        v.extend(MARGINS.iter().enumerate().map(|(i, p)| o(paper::margins(m) == Some(i as u8), p.0, Page::Margins(i as u8))));
+        v.extend(paper::margin_presets(excel.is_some()).iter().enumerate().map(|(i, p)| o(paper::margins(m, excel.is_some()) == Some(i as u8), p.0, Page::Margins(i as u8))));
         v.extend(self.layout_page_options());
         if let Some((a, e, c)) = excel {
             v.push(rule());
@@ -835,7 +845,9 @@ impl App {
         let Some(k) = self.areas.iter().position(|z| Some(z.1) == a) else { return a };
         let Some(&(c, under)) = self.areas[..k].iter().rev().find(|z| inside(z.0, x, y)) else { return a };
         // Its own button only closes it, and so does the document.
-        if (c[0], c[1] + c[3] + 1.) == opener || self.dialog.is_none() && inside(self.content, x, y) {
+        // The arrow of a button is where the whole of it ends.
+        let arrow = a == Some(picker) && matches!(under, Action::MenuColor(_)) && self.picker.is_under(c);
+        if (c[0], c[1] + c[3] + 1.) == opener || arrow || self.dialog.is_none() && inside(self.content, x, y) {
             return a;
         }
         self.menu = None;

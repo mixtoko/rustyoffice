@@ -614,9 +614,7 @@ impl Scene {
     }
     /// The same, when that much of it has been seen, whatever the clock says.
     pub fn carried_at(&self, ms: f32) -> Vec<Playing> {
-        let now = Instant::now();
-        let begun = |p: &Playing| now.checked_sub(Duration::from_secs_f32((ms - p.since).max(0.) / 1000.)).unwrap_or(now);
-        self.carried().into_iter().map(|p| Playing { begun: Some(begun(&p)), ..p }).collect()
+        self.carried().into_iter().map(|p| Playing { begun: None, since: p.since - ms, ..p }).collect()
     }
     /// Sounds whose time has come.
     pub fn due_sounds(&mut self) -> Vec<String> {

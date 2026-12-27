@@ -109,7 +109,7 @@ impl App {
         if e.change_at(s.1) {
             o.extend([op("Siguiente cambio", "", Action::Writer(Extra::NextChange(1))), op("Cambio anterior", "", Action::Writer(Extra::NextChange(-1)))]);
         }
-        o.extend([op("Estilos ▸", "", habit(Habit::Styles)), op("Sinónimos…", "Ctrl+F7", Action::WriterLayout(Am::Thesaurus)), op("Formato de página…", "", Action::WriterLayout(Am::PageFormat))]);
+        o.extend([op("Estilos ▸", "", habit(Habit::Styles)), op("Formato de página…", "", Action::WriterLayout(Am::PageFormat))]);
         o
     }
     /// From the mark of a note to its text, and back.

@@ -71,8 +71,15 @@ impl App {
         if v.is_empty() {
             return None;
         }
-        let i = if c.help.word == p { c.help.selected.min(v.len() - 1) } else { 0 };
+        // A name that is already whole is not another thing that begins the same, unless this is chosen.
+        let i = if c.help.word == p { c.help.selected.min(v.len() - 1) } else if self.is_name(p) { v.len() } else { 0 };
         Some((v, i))
+    }
+    /// A name of the workbook or of one of its tables, written whole.
+    fn is_name(&self, p: &str) -> bool {
+        let Some(View::Sheet(v)) = self.view() else { return false };
+        let p = p.to_lowercase();
+        v.workbook.names.iter().any(|n| n.sheet.is_none_or(|s| s == v.idx) && n.name.to_lowercase() == p) || v.workbook.sheets.iter().flat_map(|h| &h.tables).any(|t| t.name.to_lowercase() == p)
     }
     /// The names of the workbook and of its tables that start so; not the one that is written whole.
     fn names_with(&self, p: &str) -> Vec<Offer> {
@@ -87,7 +94,7 @@ impl App {
         o.dedup();
         o.into_iter().take(NAMES).cloned().map(Offer::Name).collect()
     }
-    /// Functions and names that start with what is being typed.
+    /// Functions and names that start with what is being typed, and which is chosen: none, past the last one.
     #[cfg(test)]
     pub(super) fn suggested(&self) -> Vec<String> {
         self.candidates().map_or(vec![], |(v, _)| v.iter().map(|f| f.name().to_string()).collect())
@@ -119,11 +126,12 @@ impl App {
         let Some((v, i)) = self.candidates() else { return false };
         let n = v.len();
         match k {
+            Key::Tab | Key::Enter if i >= n => return false,
             Key::Tab | Key::Enter => self.complete(i),
             Key::Up | Key::Down => {
                 let Some(c) = self.cell_edit_mut() else { return false };
                 c.help.word = name_word(&c.field.text[..c.field.cur]).to_string();
-                c.help.selected = if k == Key::Down { (i + 1) % n } else { (i + n - 1) % n };
+                c.help.selected = if k == Key::Down { if i >= n { 0 } else { (i + 1) % n } } else { (i + n - 1) % n };
             }
             Key::Esc => {
                 let Some(c) = self.cell_edit_mut() else { return false };
@@ -182,7 +190,7 @@ impl App {
             self.areas.push((c, Action::Complete(i as u8)));
         }
         // Beside it, what the chosen one does.
-        let Offer::Function(f) = v[selected] else { return };
+        let Some(Offer::Function(f)) = v.get(selected) else { return };
         let width = 300f32.min(z[0] + z[2] - x - w - 12.);
         let (cx, width) = if width >= 160. { (x + w + 4., width) } else { (x, w.max(220.).min(z[2] - 4.)) };
         let cy = if width >= 160. && cx > x { y } else if bottom { y + height + 3. } else { y - 3. };

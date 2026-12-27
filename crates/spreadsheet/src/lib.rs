@@ -181,6 +181,7 @@ pub mod cameras;
 pub mod cells;
 pub mod allowed_ranges;
 mod text_numbers;
+mod titles;
 pub mod cell_pictures;
 mod cell_pictures_put;
 mod checkboxes;
@@ -1077,6 +1078,7 @@ pub struct Workbook {
     pub changes: Option<Arc<changes::Track>>,
     /// The pictures that are the content of cells.
     pub pictures: Arc<cell_pictures::Pictures>,
+    pub(crate) misspelt: functions::Misspelt,
 }
 
 /// The warning of a workbook that an earlier version left with something that others do not read.
@@ -1308,6 +1310,10 @@ impl Workbook {
             self.sheets.iter().position(|h| if h.name.is_ascii() { h.name.eq_ignore_ascii_case(&n) } else { h.name.to_lowercase() == n })
         })
     }
+    /// The function that the formula of a cell calls and that does not exist.
+    pub fn unknown_function(&self, i: usize, f: u32, c: u32) -> Option<String> {
+        functions::unknown_function(&self.sheets.get(i)?.formula(f, c)?, &|n| self.defined(n))
+    }
     /// Whether some sheet has that name defined.
     pub(crate) fn defined(&self, n: &str) -> bool {
         self.names.called(n).next().is_some()
@@ -1345,8 +1351,7 @@ impl Workbook {
         match c.kind {
             Kind::SharedStr => self.texts.get(c.datum as usize),
             Kind::Inline => {
-                let (a, n) = ((c.datum >> 24) as usize, (c.datum & 0xFF_FFFF) as usize);
-                h.texts.get(a..a + n).unwrap_or("")
+                h.own_text(c.datum)
             }
             Kind::Error => functions::error_local(c.fault()),
             _ => "",

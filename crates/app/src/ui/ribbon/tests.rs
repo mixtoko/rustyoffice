@@ -442,6 +442,42 @@ fn the_header_brings_its_tab() {
     assert!(!v.editing_story());
     let p = &v.pages[0];
     assert!(p.commands.iter().any(|c| matches!(c, Command::Text { y, .. } if *y > p.height * 0.8)));
+    // «Página 1 de 1» too, and not in the middle of the text.
+    let mut a = writer();
+    a.make(part(Part::PageOf));
+    assert_eq!(shown(&mut a), "Encabezado y pie");
+    a.make(Action::Writer(writer::Extra::ExitHeaderFooter));
+    // Asked for again, or the other way, it takes the place of the one there was.
+    for k in [Part::PageNumber(true), Part::PageOf, Part::PageOf] {
+        a.make(part(k));
+        let Some(View::Word(v)) = a.view() else { panic!() };
+        let s = v.current_selection().unwrap().1;
+        let p = v.editor().unwrap().paragraph(s.p).unwrap();
+        assert_eq!(p.chunks.iter().filter(|c| matches!(c.content, document::RunContent::PageNum | document::RunContent::PageCount)).count(), if k == Part::PageOf { 2 } else { 1 });
+        a.make(Action::Writer(writer::Extra::ExitHeaderFooter));
+    }
+    let Some(View::Word(v)) = a.view() else { panic!() };
+    let p = &v.pages[0];
+    let at = |low: bool| p.commands.iter().filter(|c| matches!(c, Command::Text { y, .. } if (*y > p.height * 0.8) == low)).count();
+    assert!(at(true) > 0 && at(false) == 0);
+}
+/// A list of the ribbon with only another one in it opens that one.
+#[test]
+fn a_list_of_one_list_opens_it() {
+    let mut a = writer();
+    a.make(ribbon(Op::Tab(1)));
+    look(&mut a, 1366, 768);
+    let mut opened = 0;
+    for (g, set) in places::tabs(Kind::Writer)[1].groups.iter().enumerate() {
+        for (i, _) in set.items.iter().enumerate().filter(|(_, x)| matches!(x, Item::BigList(..) | Item::SmallList(..))) {
+            a.menu = None;
+            a.make(ribbon(Op::ListMenu(1, g as u8, i as u8, 0)));
+            let Some(m) = &a.menu else { continue };
+            opened += 1;
+            assert!(!matches!(&m.what, bar::List::Options(v) if v.len() == 1 && v[0].order.is_some_and(drops)), "{g} {i}");
+        }
+    }
+    assert!(opened > 1);
 }
 /// The master has a tab while it is changed, and its menu opens where the pointer is.
 #[test]
@@ -480,6 +516,51 @@ fn borders_one_by_one() {
     assert_eq!(now(&a), [true, false, false, false]);
     a.make(part(Part::Border(4)));
     assert_eq!(now(&a), [false; 4]);
+}
+/// In a table the borders are those of the chosen cells, or of the one with the cursor.
+#[test]
+fn borders_of_the_chosen_cells() {
+    use document::edit::TablePart;
+    use parts::{part, Part};
+    let mut a = writer();
+    a.make(Action::Table(2, 2));
+    let now = |a: &App| {
+        let Some(View::Word(v)) = a.view() else { panic!() };
+        let e = v.editor().unwrap();
+        let first = v.current_selection().unwrap().0.p;
+        let t = e.select_cells(first, TablePart::Table).unwrap();
+        let k = e.cell_block(t.0.p, t.1.p).unwrap();
+        let v: Vec<String> = k.paragraphs().map(|p| e.cell_text(p).unwrap().borders.iter().zip("trbl".chars()).filter(|b| b.0.is_some()).map(|b| b.1).collect()).collect();
+        v.join(" ")
+    };
+    assert_eq!(now(&a), "trbl trbl trbl trbl");
+    // The cursor is in the first cell; its neighbours give up the line they share.
+    a.make(part(Part::Border(4)));
+    assert_eq!(now(&a), " trb rbl trbl");
+    a.make(Action::WriterLayout(super::super::writer_layout::Am::Tool(super::super::writer_layout::tools::Tool::Select(TablePart::Table))));
+    a.make(part(Part::Border(4)));
+    assert_eq!(now(&a), "   ");
+    a.make(part(Part::Border(5)));
+    assert_eq!(now(&a), "tl tr bl rb");
+    a.make(part(Part::Border(0)));
+    assert_eq!(now(&a), "tl tr l r");
+    a.make(part(Part::Border(7)));
+    assert_eq!(now(&a), "trbl trbl trl trl");
+    a.make(part(Part::Border(6)));
+    assert_eq!(now(&a), "trbl trbl trbl trbl");
+    // Text chosen inside of a cell keeps the borders of the paragraph.
+    a.key(Key::Right, Mods::default(), None);
+    for c in "word".chars() {
+        a.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+    }
+    a.key(Key::Left, Mods { shift: true, ..Mods::default() }, None);
+    a.make(part(Part::Border(1)));
+    assert_eq!(now(&a), "trbl trbl trbl trbl");
+    // All of it is the cell.
+    a.make(Action::All);
+    a.make(part(Part::Border(4)));
+    assert_eq!(now(&a).matches(' ').count(), 3);
+    assert_ne!(now(&a), "trbl trbl trbl trbl");
 }
 /// The styles of a table are drawn in its tab, are put with a click and follow what is undone,
 /// in the three kinds of document.

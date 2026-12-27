@@ -54,6 +54,8 @@ pub(super) struct Tools {
     pub failure: Option<RegexError>,
     pub list: Option<List>,
     pub special_chars: Option<special_chars::Panel>,
+    /// What is being typed to go along an open list.
+    spelled: super::dialog::Spelled,
     /// Special characters used lately (read from the settings when first needed).
     pub recent: Option<Vec<char>>,
 }
@@ -213,9 +215,7 @@ impl App {
         if !s.is_empty() && s.len() <= LONGEST && !s.contains(['\n', '\t', '\u{1}']) {
             self.query = Some(TextField::new(s));
             self.find_again();
-            if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-                v.hit_selected();
-            }
+            self.habits.first_hit &= !self.was_on_hit();
         } else if !last.is_empty() {
             self.query = Some(TextField::new(&last));
             self.find_again_here();
@@ -225,14 +225,26 @@ impl App {
     pub(super) fn go_to_hit(&mut self, d: i32) {
         if self.habits.offered {
             self.find_again();
-            if d > 0 {
-                if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-                    v.select_match();
-                }
-                return;
-            }
         }
-        self.next(d);
+        // The first time it is to the first one from the cursor.
+        let first = std::mem::take(&mut self.habits.first_hit);
+        self.next(if first && d > 0 { 0 } else { d });
+    }
+    /// With what was found selected in a document just opened, the ribbon tells how it is: that needs the editor.
+    pub(super) fn write_where_found(&mut self) {
+        if matches!(self.view(), Some(View::Word(v)) if v.found_unread()) {
+            // If it cannot be edited, that is said on writing.
+            let _ = self.load_word();
+        }
+    }
+    /// What has just been found was already selected, so the next one is another.
+    pub(super) fn was_on_hit(&mut self) -> bool {
+        match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+            Some(View::Sheet(v)) => v.was_on_hit(),
+            Some(View::Word(v)) => v.hit_selected(),
+            Some(View::Slides(v)) => v.was_on_match(),
+            _ => false,
+        }
     }
     fn only_selected(&mut self) {
         let Some(p) = self.tabs.get_mut(self.current) else { return };
@@ -290,6 +302,7 @@ impl App {
             Some(View::Slides(v)) if k < v.extra.matches.len() => v.extra.which = k,
             _ => return,
         }
+        self.habits.first_hit = false;
         self.next(0);
         if let Some(l) = &mut self.herr.list {
             // The chosen row stays in view.

@@ -1,9 +1,8 @@
 //! The process that writes a video: the program starts itself with `OPTION`, the file and its shape, and
 //! gives it the frames and the sound through the standard input. The library of the system that encodes them is
 //! loaded only there: it neither fattens the program nor takes it down when it breaks. It is also asked for
-//! the samples of a sound that is not a plain WAV.
+//! the samples of a sound that is not a plain WAV, and for the frames of the videos that go inside (`reel`).
 use crate::player::system as own;
-use std::collections::VecDeque;
 use std::ffi::OsString;
 use std::io::{BufRead, Read, Write};
 use std::path::{Path, PathBuf};
@@ -29,6 +28,10 @@ mod sink_writer;
 #[cfg(all(clip_check, not(target_os = "macos")))]
 #[path = "movie/asset_writer.rs"]
 mod asset_writer;
+
+mod mix;
+pub mod reel;
+pub use mix::Voice;
 
 /// The option that starts it, that is not in the help.
 pub const OPTION: &str = "--media-writer";
@@ -164,18 +167,25 @@ fn say(s: &str) {
 /// The process itself: what goes after `OPTION`.
 pub fn main(a: &[OsString]) -> ! {
     let decode = a.first().is_some_and(|s| s == "decode");
-    let Some(mut out) = own::prepare(!decode) else { std::process::exit(2) };
+    let frames = a.first().is_some_and(|s| s == "frames");
+    let Some(mut out) = own::prepare(!decode && !frames) else { std::process::exit(2) };
+    if frames {
+        reel::main(&a[1..], &mut out)
+    }
     if decode {
         let r = a.get(1).ok_or("no file".to_string()).and_then(|f| {
             // As in the player: a list of other files is none.
             if crate::player::list_in(Path::new(f)) { Err("a list of other files".into()) } else { system::samples(Path::new(f)) }
         });
-        if let Ok((hz, v)) = r {
-            let mut b = hz.to_le_bytes().to_vec();
-            b.extend(v.iter().flat_map(|s| s.to_le_bytes()));
-            own::leave(out.write_all(&b).and_then(|_| out.flush()).is_err() as i32);
-        }
-        own::leave(1)
+        // No samples a second is that it has a sound and nobody here knows it.
+        let (hz, v) = match r {
+            Ok(s) => s,
+            Err(e) if e == UNKNOWN_SOUND => (0, vec![]),
+            Err(_) => own::leave(1),
+        };
+        let mut b = hz.to_le_bytes().to_vec();
+        b.extend(v.iter().flat_map(|s| s.to_le_bytes()));
+        own::leave(out.write_all(&b).and_then(|_| out.flush()).is_err() as i32)
     }
     *ANSWERS.lock().unwrap_or_else(|e| e.into_inner()) = Some(Box::new(out));
     let Some((file, s)) = a.split_first().and_then(|(f, a)| Some((PathBuf::from(f), Shape::read(a)?))) else { std::process::exit(2) };
@@ -192,6 +202,16 @@ pub fn main(a: &[OsString]) -> ! {
     own::leave(0)
 }
 
+/// There is a sound, and the system does not know how it is compressed.
+const UNKNOWN_SOUND: &str = "no decoder for the sound";
+/// Why there is no sound of a file.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Mute {
+    /// It has none, or it cannot be read.
+    Nothing,
+    /// The system does not know how it is compressed.
+    Unknown,
+}
 /// A sound: its samples, of one channel, and how many a second.
 pub struct Sound {
     pub hz: u32,
@@ -226,28 +246,37 @@ impl Sound {
         }
     }
     /// Of a file of any other kind, with the library of the system, in a process of its own.
-    pub fn of_file(file: &Path, stop: &AtomicBool) -> Option<Sound> {
+    pub fn of_file(file: &Path, stop: &AtomicBool) -> Result<Sound, Mute> {
+        #[cfg(test)]
+        if let Some(s) = tests::a_sound(file) {
+            return s;
+        }
+        let no = |_| Mute::Nothing;
         let mut c = command(&["decode".into(), file.into()]);
-        let mut c = c.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
-        let out = c.stdout.take()?;
+        let mut c = c.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(no)?;
+        let out = c.stdout.take().ok_or(Mute::Nothing)?;
         let read = std::thread::spawn(move || {
             let mut b = vec![];
             out.take(LONGEST as u64 * 2 + 4).read_to_end(&mut b).ok().map(|_| b)
         });
         while !read.is_finished() && !stop.load(Relaxed) {
-            std::thread::sleep(Duration::from_millis(20));
+            std::thread::sleep(Duration::from_millis(5));
         }
         if stop.load(Relaxed) {
             let _ = c.kill();
         }
-        let b = read.join().ok()??;
+        let b = read.join().ok().flatten();
         // It may have been left half way.
         let _ = c.kill();
         let _ = c.wait();
-        let (hz, data) = b.split_first_chunk::<4>()?;
+        let b = b.ok_or(Mute::Nothing)?;
+        let (hz, data) = b.split_first_chunk::<4>().ok_or(Mute::Nothing)?;
         let hz = u32::from_le_bytes(*hz);
+        if hz == 0 {
+            return Err(Mute::Unknown);
+        }
         let samples: Vec<i16> = data.as_chunks::<2>().0.iter().map(|b| i16::from_le_bytes(*b)).collect();
-        ((1000..=384_000).contains(&hz) && !samples.is_empty()).then_some(Sound { hz, samples })
+        if (1000..=384_000).contains(&hz) && !samples.is_empty() { Ok(Sound { hz, samples }) } else { Err(Mute::Nothing) }
     }
     pub fn ms(&self) -> u64 {
         self.samples.len() as u64 * 1000 / self.hz as u64
@@ -259,6 +288,15 @@ impl Sound {
         let a = *self.samples.get(i)? as f32;
         let b = self.samples.get(i + 1).map_or(a, |b| *b as f32);
         Some(a + (b - a) * part)
+    }
+}
+/// Silence until a moment, in seconds, if there is a gap before it: a track may begin after the picture, or miss a
+/// part.
+fn quiet_until(v: &mut Vec<i16>, t: f64, hz: u32, channels: usize) {
+    let to = (t * hz as f64).clamp(0., LONGEST as f64) as usize * channels;
+    // Less than this is only the rounding of its times.
+    if to > v.len() + hz as usize / 50 * channels {
+        v.resize(to, 0);
     }
 }
 /// Several channels in one.
@@ -281,12 +319,12 @@ pub struct Writer {
     s: Shape,
     out: Box<dyn Write + Send>,
     said: Receiver<String>,
-    /// What has been given, in frames and in samples, and the time that it all lasts.
+    /// The frames given, and the time that they last.
     frames: u64,
-    samples: u64,
     ms: f64,
-    /// Sounds, and the sample where each one begins.
-    sounds: VecDeque<(u64, Sound)>,
+    mixer: mix::Mixer,
+    /// The last frame as it was given, whose place the next one takes.
+    bytes: Vec<u8>,
     stop: Arc<AtomicBool>,
     _end: End,
 }
@@ -344,7 +382,7 @@ impl Writer {
                 let _ = tx.send(l);
             }
         });
-        let w = Writer { s, out, said: rx, frames: 0, samples: 0, ms: 0., sounds: VecDeque::new(), stop: stop.clone(), _end: end };
+        let w = Writer { s, out, said: rx, frames: 0, ms: 0., mixer: Default::default(), bytes: vec![], stop: stop.clone(), _end: end };
         w.hear("ready").map(|_| w)
     }
     /// Waits until it says that; anything else is why it cannot.
@@ -371,15 +409,44 @@ impl Writer {
     }
     /// A sound from here on.
     pub fn sound(&mut self, s: Sound) {
-        self.sounds.push_back(((self.ms * HZ as f64 / 1000.) as u64, s));
+        self.mixer.add(Voice { sound: Arc::new(s), from: mix::sample(self.ms), until: None, skip: 0, again: false });
+    }
+    /// Everything that is heard of `whose`: when each one begins and ends, how much of it was heard before (in
+    /// milliseconds) and whether it starts again. It takes the place of what it had.
+    pub fn voices(&mut self, whose: u64, v: impl Iterator<Item = (Arc<Sound>, f64, Option<f64>, f64, bool)>) {
+        let at = mix::sample;
+        self.mixer.set(whose, v.map(|(sound, from, until, skip, again)| Voice { sound, from: at(from), until: until.map(at), skip: at(skip), again }).collect());
+    }
+    /// Milliseconds written.
+    pub fn now(&self) -> f64 {
+        self.ms
+    }
+    /// The moment that the next frame shows, if it is before another one.
+    pub fn next(&self, end: f64) -> Option<f64> {
+        (self.count(end) > self.frames).then(|| self.frames as f64 * 1000. / self.s.rate as f64)
+    }
+    fn count(&self, ms: f64) -> u64 {
+        (ms * self.s.rate as f64 / 1000.).round() as u64
+    }
+    /// Only the next frame, that is of that moment or later.
+    pub fn one(&mut self, px: &[u32]) -> Result<(), String> {
+        self.until(px, (self.frames + 1) as f64 * 1000. / self.s.rate as f64)
+    }
+    /// What has been given lasts until there: less than a frame more or less than they do.
+    pub fn close(&mut self, ms: f64) {
+        self.ms = ms;
     }
     /// A picture for a while. What is less than a frame is not lost: the time goes on.
     pub fn put(&mut self, px: &[u32], ms: u32) -> Result<(), String> {
-        self.ms += ms as f64;
+        self.until(px, self.ms + ms as f64)
+    }
+    /// A picture until that moment.
+    pub fn until(&mut self, px: &[u32], ms: f64) -> Result<(), String> {
+        self.ms = ms;
         if self.ms > MAX_LONG as f64 {
             return Err(TOO_LONG.into());
         }
-        let mut n = ((self.ms * self.s.rate as f64 / 1000.).round() as u64).saturating_sub(self.frames);
+        let mut n = self.count(ms).saturating_sub(self.frames);
         let mut new = true;
         while n > 0 {
             if self.stop.load(Relaxed) {
@@ -392,25 +459,22 @@ impl Writer {
                 return Err("el vídeo ocupa más de 8 GB: elige menos diapositivas o un tamaño menor".into());
             }
             if self.s.sound {
-                let to = (self.frames + k) * HZ as u64 / self.s.rate as u64;
-                let v: Vec<u8> = (self.samples..to).flat_map(|t| self.mix(t).to_le_bytes()).collect();
-                self.write(b'S', v.len() as u32 / 2, &v)?;
-                self.samples = to;
-                self.sounds.retain(|(from, s)| to.saturating_sub(*from) * s.hz as u64 / (HZ as u64) < s.samples.len() as u64);
+                let v = self.mixer.take((self.frames + k) * HZ as u64 / self.s.rate as u64);
+                let b: Vec<u8> = v.iter().flat_map(|s| s.to_le_bytes()).collect();
+                self.write(b'S', v.len() as u32, &b)?;
             }
             if new {
-                let v: Vec<u8> = px.iter().flat_map(|p| p.to_le_bytes()).collect();
-                self.write(b'F', k as u32, &v)?;
+                let mut v = std::mem::take(&mut self.bytes);
+                render::film::to_bytes(px, &mut v);
+                let r = self.write(b'F', k as u32, &v);
+                self.bytes = v;
+                r?;
             } else {
                 self.write(b'R', k as u32, &[])?;
             }
             (new, self.frames, n) = (false, self.frames + k, n - k);
         }
         Ok(())
-    }
-    fn mix(&self, t: u64) -> i16 {
-        let v: f32 = self.sounds.iter().filter_map(|(from, s)| s.at(t.checked_sub(*from)?)).sum();
-        v.clamp(i16::MIN as f32, i16::MAX as f32) as i16
     }
     /// The video is whole, and gets its name.
     pub fn finish(mut self, name: &Path) -> Result<(), String> {

@@ -855,7 +855,7 @@ Una cara	Un lato
 Imágenes	Immagini
 Márgenes anchos (5 cm a los lados)	Margini larghi (5 cm ai lati)
 Márgenes estrechos (1,27 cm)	Margini stretti (1,27 cm)
-Márgenes normales (2,5 cm)	Margini normali (2,5 cm)
+Márgenes normales	Margini normali
 Abierto en el visor de PDF: imprime desde ahí{}	Aperto nel visualizzatore PDF: stampa da lì{}
 Espera a que termine el PDF anterior	Attendi che finisca il PDF precedente
 Exportado a {}{}	Esportato in {}{}
@@ -5823,7 +5823,15 @@ Borrar las reglas de la hoja	Cancella regole dal foglio
 Administrar reglas…	Gestisci regole…
 Ahí no hay reglas de formato condicional	Qui non ci sono regole di formattazione condizionale
 Formato automático…	Formattazione automatica…
-De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Dei video delle diapositive resta la prima immagine, ferma e senza audio.
+Los vídeos de las diapositivas se mueven, medio minuto como mucho.	I video delle diapositive si muovono, per mezzo minuto al massimo.
+Los vídeos y sonidos de las diapositivas van dentro. Los que esperan un clic empiezan al final de la suya.	I video e i suoni delle diapositive sono inclusi. Quelli che aspettano un clic iniziano alla fine della loro diapositiva.
+el sistema no sabe descomprimirlo	il sistema non sa decomprimerlo
+falta GStreamer, que es lo que lee los vídeos	manca GStreamer, che legge i video
+hay demasiados a la vez	ce ne sono troppi insieme
+su archivo no se puede leer	il suo file non si può leggere
+su descodificador no responde	il suo decodificatore non risponde
+«{}», de la diapositiva {}, no se mueve: {}	«{}», della diapositiva {}, non si muove: {}
+«{}», de la diapositiva {}, no se oye: {}	«{}», della diapositiva {}, non si sente: {}
 El archivo no cabe entero en una hoja: aquí solo se ve una parte	Il file non sta tutto in un foglio: qui se ne vede solo una parte
 Seguir en otras hojas	Continua in altri fogli
 Quedarse con lo que cabe	Tieni quello che ci sta
@@ -6362,3 +6370,22 @@ Volver aquí después de cada una	Torna qui dopo ciascuna
 Elige otra: el zoom va en esta diapositiva	Scegline un'altra: lo zoom va in questa diapositiva
 Son demasiadas: como mucho, {}	Sono troppe: al massimo {}
 Barra de formato al elegir texto con el ratón	Barra di formattazione quando si seleziona testo con il mouse
+No hay ninguna sección: haz una con Diapositiva > Sección, o pon un zoom de resumen, que las hace	Non ci sono sezioni: creane una con Diapositiva > Sezione, o inserisci uno zoom riepilogo, che le crea
+Se hace una diapositiva con ellas. Cada una empieza una sección	Viene creata una diapositiva con esse. Ognuna inizia una sezione
+Sección de resumen	Sezione di riepilogo
+Sección {}	Sezione {}
+Zoom de resumen	Zoom riepilogo
+Zoom de sección	Zoom sezione
+Zoom de resumen…	Zoom riepilogo…
+Zoom de sección…	Zoom sezione…
+Copiar las celdas	Copia le celle
+Rellenar como serie	Riempi come serie
+Rellenar solo el formato	Riempi solo la formattazione
+Rellenar sin el formato	Riempi senza formattazione
+Opciones de relleno	Opzioni di riempimento
+No existe la función {}: mira cómo está escrita	La funzione {} non esiste: controlla come è scritta
+Lo elegido no se puede calcular: elige una parte entera de la fórmula	La selezione non si può calcolare: seleziona una parte intera della formula
+Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella. Si es a propósito, marca «Repetir las referencias circulares» en las opciones de cálculo.	Cambia la formula perché non legga la propria cella, né un’altra che ne dipende. Se è voluto, seleziona «Itera i riferimenti circolari» nelle opzioni di calcolo.
+Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	I dizionari di LibreOffice che si installano in «Lingue e dizionari» contengono anche i sinonimi della loro lingua.
+Más sinónimos…	Altri sinonimi…
+No existe la carpeta {}	La cartella {} non esiste

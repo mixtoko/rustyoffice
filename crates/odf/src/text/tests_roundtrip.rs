@@ -545,3 +545,15 @@ fn a_tracked_change_of_list() {
         }
     }
 }
+
+/// Without margins Word leaves an inch: the text starts in the same place in the ODT.
+#[test]
+fn a_page_that_does_not_say_its_margins() {
+    for sect in ["", "<w:sectPr/>", r#"<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>"#] {
+        let b = docx(&format!("<w:p><w:r><w:t>x</w:t></w:r></w:p>{sect}"), "", "", "", "");
+        let o = from_docx(&b).unwrap();
+        has(&part(&o.bytes, "styles.xml"), &[r#"fo:page-width="595.3pt""#, r#"fo:margin-top="72pt" fo:margin-bottom="72pt" fo:margin-left="72pt" fo:margin-right="72pt""#]);
+        let x = part(&to_docx(&o.bytes).unwrap().bytes, "word/document.xml");
+        has(&x, &[r#"w:top="1440" w:right="1440" w:bottom="1440" w:left="1440""#]);
+    }
+}

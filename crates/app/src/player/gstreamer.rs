@@ -61,6 +61,7 @@ library! {
         gst_message_get_structure: fn(*mut Message) -> Ptr;
         gst_structure_has_name: fn(Ptr, *const c_char) -> c_int;
         gst_structure_get_int: fn(Ptr, *const c_char, *mut c_int) -> c_int;
+        gst_structure_get_fraction: fn(Ptr, *const c_char, *mut c_int, *mut c_int) -> c_int;
         gst_caps_from_string: fn(*const c_char) -> Ptr;
         gst_caps_get_structure: fn(Ptr, u32) -> Ptr;
         gst_sample_get_buffer: fn(Ptr) -> Ptr;
@@ -88,8 +89,8 @@ pub(crate) struct Message {
 }
 pub(crate) const EOS: c_int = 1 << 0;
 pub(crate) const ERROR: c_int = 1 << 1;
-const ELEMENT: c_int = 1 << 15;
-const ASYNC_DONE: c_int = 1 << 21;
+pub(crate) const ELEMENT: c_int = 1 << 15;
+pub(crate) const ASYNC_DONE: c_int = 1 << 21;
 const NULL: c_int = 1;
 const PAUSED: c_int = 3;
 const PLAYING: c_int = 4;
@@ -252,7 +253,7 @@ impl System {
         }
         Ok(s)
     }
-    /// The size of the picture before it is scaled.
+    /// The size that the picture is seen with before it is scaled.
     fn own_size(&self) -> Option<(u32, u32)> {
         // SAFETY: each object is checked, and freed once.
         unsafe {
@@ -289,7 +290,13 @@ impl System {
             let s = (self.g.gst_caps_get_structure)(caps, 0);
             !s.is_null() && (self.g.gst_structure_get_int)(s, c"width".as_ptr(), &mut w) != 0 && (self.g.gst_structure_get_int)(s, c"height".as_ptr(), &mut h) != 0
         };
-        (both && w > 0 && h > 0).then_some((w as u32, h as u32))
+        // Those of the frames that come out are already square.
+        let (mut x, mut y) = (1, 1);
+        // SAFETY: as above.
+        if both && unsafe { (self.g.gst_structure_get_fraction)((self.g.gst_caps_get_structure)(caps, 0), c"pixel-aspect-ratio".as_ptr(), &mut x, &mut y) } == 0 {
+            (x, y) = (1, 1);
+        }
+        (both && w > 0 && h > 0).then(|| square((w as u32, h as u32), (x.max(0) as u32, y.max(0) as u32)))
     }
 }
 impl Engine for System {

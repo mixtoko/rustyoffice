@@ -206,6 +206,8 @@ pub enum CharFormat {
     Underline(bool),
     Strike(bool),
     Size(f32),
+    /// The next size or, with a negative one, the one before: each letter from its own.
+    Grow(i32),
     Font(String),
     Color(Option<u32>),
     Background(Option<u32>),
@@ -420,6 +422,8 @@ pub struct Editor {
     names_moved: Option<HashSet<String>>,
     /// It put or took away some linked text box.
     links_touched: bool,
+    /// A paragraph with a caption has come or gone in the step under way.
+    captions_touched: bool,
     /// The file has a theme, or has been given one.
     with_theme: bool,
     done: Vec<Step>,
@@ -1470,6 +1474,7 @@ impl Editor {
             refused: None,
             in_progress: vec![],
             links_touched: false,
+            captions_touched: false,
             with_theme: false,
             moved_marks: false,
             names_moved: None,
@@ -2566,8 +2571,11 @@ impl Editor {
     fn subst(&mut self, parent: u32, i: usize, n: usize, new_ones: Vec<Child>) {
         self.guard_sections(parent, i, n, &new_ones);
         self.links_touched |= self.doc.linked_boxes && linked::any(&new_ones);
+        // Also a paragraph in the place of itself: its caption may have been deleted.
+        let news = (!self.captions_touched).then(|| legends::captions_in(&new_ones));
         let Some(c) = self.apply(Subst { parent, i, n, new_ones }) else { return };
         self.links_touched |= self.doc.linked_boxes && linked::any(&c.new_ones);
+        self.captions_touched |= news.is_some_and(|v| v != legends::captions_in(&c.new_ones));
         let more = if self.linked { self.unlink_controls(&c) } else { vec![] };
         self.in_progress.push(c);
         for (sdt, k, pr) in more {
@@ -2664,6 +2672,7 @@ impl Editor {
         let sections = self.doc.sections.len();
         self.refused = None;
         self.links_touched = !self.doc.linked_boxes;
+        self.captions_touched = false;
         let revived = self.struck_rows_at(sel);
         let r = f(self);
         let r = if revived.is_empty() { r } else { r.and_then(|d| self.revive_rows(revived).map(|_| d)) };
@@ -2677,6 +2686,10 @@ impl Editor {
                 self.reread()?;
             }
             if self.links_touched && self.doc.linked_boxes && self.mend_links()? {
+                self.reread()?;
+            }
+            if std::mem::take(&mut self.captions_touched) && self.checking.is_none() && self.shut().is_none() {
+                self.follow_captions()?;
                 self.reread()?;
             }
             Ok(d)
@@ -4042,6 +4055,8 @@ impl Editor {
                     set(&["bdr"], &[("val", kind), ("sz", &thickness), ("space", &space), ("color", &format!("{:06X}", l.color))]);
                 }
                 CharFormat::Emphasis(k) => set(&["em"], &[("val", k.name())]),
+                // `apply_format` has already said which size it is.
+                CharFormat::Grow(_) => {}
                 CharFormat::Size(t) => set(&["sz", "szCs"], &[("val", &((t * 2.).round().clamp(2., 3276.) as i32).to_string())]),
                 CharFormat::Font(f) => {
                     let f = self.font_with_features(r, f);
@@ -4094,10 +4109,28 @@ impl Editor {
         }
     }
     fn apply_format(&mut self, s: Selection, v: &[CharFormat]) -> R<()> {
-        self.each_format(s, &mut |e, k| e.character(k, v))
+        if !v.iter().any(|f| matches!(f, CharFormat::Grow(_))) {
+            return self.each_format(s, &mut |e, k, _| e.character(k, v));
+        }
+        // How far each size of the paragraph goes, and that of its mark.
+        let mut sizes: (u32, Vec<(u32, f32)>, f32) = (0, vec![], 11.);
+        self.each_format(s, &mut |e, k, (p, at)| {
+            if sizes.0 != p {
+                let Some(x) = e.paragraph(p) else { return };
+                let ends = x.chunks.iter().scan(0, |end, c| {
+                    *end += c.content.len() as u32;
+                    Some((*end, c.prop.size))
+                });
+                sizes = (p, ends.collect(), x.end.size);
+            }
+            let now = at.and_then(|at| sizes.1.get(sizes.1.partition_point(|c| c.0 <= at))).map_or(sizes.2, |c| c.1);
+            let own: Vec<CharFormat> = v.iter().map(|f| if let CharFormat::Grow(d) = f { CharFormat::Size(ooxml::letter_sizes::step(now, *d)) } else { f.clone() }).collect();
+            e.character(k, &own);
+        })
     }
-    /// Goes over the character properties (`rPr`) of a selection, creating those missing.
-    fn each_format(&mut self, s: Selection, change: &mut dyn FnMut(&mut Self, &mut Elem)) -> R<()> {
+    /// Goes over the character properties (`rPr`) of a selection, creating those missing. `change` is told
+    /// the paragraph and the place in it, or none for its mark.
+    fn each_format(&mut self, s: Selection, change: &mut dyn FnMut(&mut Self, &mut Elem, (u32, Option<u32>))) -> R<()> {
         for (p, parts) in self.pieces(s) {
             let mut f = self.fonts(p);
             let (pp, i, mut e) = self.place(p)?;
@@ -4124,7 +4157,7 @@ impl Editor {
                         s.rpr(r, &[]);
                         let old = r.child("rPr").filter(|_| records.contains(&r.id)).cloned();
                         if let Some(k) = r.child_mut("rPr") {
-                            change(s, k);
+                            change(s, k, (p, Some(begin + at)));
                             if let Some(old) = old {
                                 s.note_format(k, old);
                             }
@@ -4141,7 +4174,7 @@ impl Editor {
                 if let Some(q) = e.child_mut("pPr") {
                     self.rpr(q, PPR_ORDER);
                     if let Some(k) = q.child_mut("rPr") {
-                        change(self, k);
+                        change(self, k, (p, None));
                     }
                 }
             }
@@ -4186,7 +4219,7 @@ impl Editor {
     }
     /// Changes the paper or the margins of the section at the cursor.
     pub fn page(&mut self, sel: Selection, what: ooxml::paper::Page) -> R<Selection> {
-        use ooxml::paper::{Page, MARGINS, PAPERS};
+        use ooxml::paper::{Page, PAPERS};
         self.in_section(sel, |e, s| {
             let (size, mar) = (e.e("pgSz", &[("w", "11906"), ("h", "16838")]), e.e("pgMar", &[("top", "1440"), ("right", "1440"), ("bottom", "1440"), ("left", "1440"), ("header", "720"), ("footer", "720"), ("gutter", "0")]));
             for (k, following) in [(size, &["headerReference", "footerReference", "footnotePr", "endnotePr", "type"][..]), (mar, &["pgSz"])] {
@@ -4211,7 +4244,7 @@ impl Editor {
                 }
                 Page::Margins(n) => {
                     let t = s.child_mut("pgMar").ok_or("sección no válida")?;
-                    let p = MARGINS[n as usize % MARGINS.len()];
+                    let p = ooxml::paper::margin_presets(false)[n as usize % 4];
                     for (k, v) in [("top", p.1), ("bottom", p.1), ("left", p.2), ("right", p.2)] {
                         t.set_attr(&format!("{}:{k}", t.prefix()), &v.to_string());
                     }
@@ -4838,6 +4871,7 @@ impl Editor {
             moved_marks: _,
             names_moved: _,
             links_touched: _,
+            captions_touched: _,
             with_theme: _,
             done: _,
             gathering: _,

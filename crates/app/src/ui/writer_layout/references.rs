@@ -119,6 +119,8 @@ impl App {
                     out.get_or_insert(x);
                     Ok(s)
                 })?;
+                // In a long one the pages below come later: they were still the ones of before.
+                v.finish_layout();
                 let now = (v.paragraph_pages(), v.page_labels());
                 if now == pages {
                     break;

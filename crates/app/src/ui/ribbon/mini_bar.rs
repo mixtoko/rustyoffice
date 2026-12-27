@@ -68,6 +68,9 @@ impl App {
             self.areas.iter_mut().take(b).skip(a).for_each(|z| z.0 = [0.; 4]);
         }
     }
+    pub(super) fn is_mini_bar_at(&self, x: f32, y: f32) -> bool {
+        self.ribbon.mini.at.is_some_and(|c| inside(c, x, y))
+    }
     /// Something it opened is still over it.
     fn mini_bar_waits(&self) -> bool {
         self.menu.is_some() || self.picker_is_open()
@@ -261,6 +264,79 @@ mod tests {
         assert!(b.app.picker_is_open() && b.app.ribbon.mini.at.is_some());
         let p = b.app.picker_place().unwrap();
         assert!((p[0] - at.0).abs() < 60. && (p[1] - at.1).abs() < 30., "{p:?} {at:?}");
+    }
+    /// Every one of its buttons that opens something, in every application, does it under itself, or beside it
+    /// at the bottom of the window.
+    #[test]
+    fn all_its_lists_open_by_it() {
+        let marks = |b: &mut Bench, ribbon: bool| {
+            super::in_test(ribbon);
+            b.paint();
+            let v = b.app.view().map(|v| matches!(v, View::Sheet(_)));
+            let c = if let Some(View::Word(_)) = b.app.view() { first_line(b) } else { b.app.caret_area() };
+            let y = c[1] + c[3] / 2.;
+            if v == Some(false) && !matches!(b.app.view(), Some(View::Word(_))) {
+                // A word with two clicks, wherever the line is in its box.
+                for down in [0., 20., 40., 60., -20.] {
+                    b.app.press(c[0] - 30., y + down, Mods::default(), 1);
+                    b.app.release(c[0] - 30., y + down);
+                    b.app.press(c[0] - 30., y + down, Mods::default(), 2);
+                    b.app.release(c[0] - 30., y + down);
+                    b.paint();
+                    if b.app.has_text_selection() {
+                        break;
+                    }
+                }
+            } else if v == Some(true) {
+                drag(b, (c[0], y), (c[0] - 25., y));
+            } else {
+                drag(b, (c[0] + 1., y), (c[0] + c[2] - 1., y));
+            }
+            b.app.ribbon.mini.at.expect("it is there")
+        };
+        for what in 0..4 {
+            for ribbon in [false, true] {
+                let mut b = match what {
+                    0 => written(Action::NewDocument, "uno dos tres"),
+                    1 => written(Action::New, "palabra"),
+                    2 => Bench::presentation(),
+                    _ => {
+                        let mut b = Bench::new();
+                        b.app.new_drawing();
+                        b.paint();
+                        b
+                    }
+                };
+                if what == 2 {
+                    b.type_text("Un titulo");
+                } else if what == 3 {
+                    let id = b.app.with_slides(|v, _| v.editor.as_mut().ok_or("")?.insert_text_box(0, [200., 200., 300., 40.])).unwrap();
+                    b.app.type_in(id);
+                    b.type_text("Un titulo");
+                }
+                b.paint();
+                let bar = marks(&mut b, ribbon);
+                let mut n = 0;
+                for a in [Action::FontsMenu, Action::MenuSize, Action::MenuColor(false), Action::MenuColor(true), super::MARKS] {
+                    let here = b.app.areas.iter().rev().find(|z| z.1 == a && inside(bar, z.0[0] + 1., z.0[1] + 1.)).map(|z| z.0);
+                    let Some(z) = here else { continue };
+                    n += 1;
+                    b.app.move_to(z[0] + z[2] / 2., z[1] + z[3] / 2.);
+                    b.click(z[0] + z[2] / 2., z[1] + z[3] / 2.);
+                    let (x, y) = match (b.app.picker_place(), &b.app.menu) {
+                        (Some(p), _) => (p[0], p[1] + p[3]),
+                        (_, Some(m)) => (m.x, m.y),
+                        _ => panic!("{what}: {a:?} opens nothing"),
+                    };
+                    assert!((x - z[0]).abs() < 45. && (y - z[1] - z[3]).abs() < 4., "{what} {ribbon} {a:?}: {x} {y} for {z:?}");
+                    b.app.key(Key::Esc, Mods::default(), None);
+                    b.paint();
+                    assert_eq!(b.app.ribbon.mini.at, Some(bar), "{what}: it is still there");
+                }
+                assert!(n >= if what == 1 { 3 } else { 4 }, "{what}: {n}");
+                super::in_test(false);
+            }
+        }
     }
     #[test]
     fn a_screen_reader_does_not_hear_of_it() {

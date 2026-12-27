@@ -2,6 +2,7 @@
 //! whether it is that of the section before. And the kinds of section break.
 use super::*;
 use document::edit::header_text::Pages;
+use document::edit::{Editor, TextPos};
 use document::Start;
 
 /// The section breaks that are not the usual one, with how each is called.
@@ -117,6 +118,15 @@ impl App {
         let Some(edge) = v.edge_here() else { return self.notify("Entra primero en el encabezado o en el pie, con un doble clic") };
         let Some(on) = edge.follows(v) else { return self.notify("Es la primera sección: no hay ninguna anterior") };
         let page = v.cursor_page().saturating_sub(1);
+        // The cursor stays at the same place of the text that there is now.
+        let was = v.current_selection().zip(v.editor()).and_then(|(s, e)| Some((e.story_paragraphs(edge.section, edge.footer, edge.pages).iter().position(|p| *p == s.1.p)?, s.1.i)));
+        let place = move |e: &Editor| {
+            let all = e.story_paragraphs(edge.section, edge.footer, edge.pages);
+            let (k, i) = was.unwrap_or_default();
+            let k = k.min(all.len().checked_sub(1)?);
+            let text = e.logical(all[k]);
+            Some(TextPos { p: all[k], i: text.floor_char_boundary(i as usize) as u32 })
+        };
         self.in_word(|v, f| {
             v.edit(f, |e, _| {
                 e.follow_previous(edge.section, edge.footer, edge.pages, !on)?;
@@ -124,10 +134,10 @@ impl App {
                 if e.story_start(edge.section, edge.footer, edge.pages).is_none() {
                     e.begin_edge(edge.section, edge.footer, edge.pages)?;
                 }
-                let at = e.story_start(edge.section, edge.footer, edge.pages).unwrap_or(e.start());
+                let at = place(e).unwrap_or(e.start());
                 Ok((at, at))
             })?;
-            match v.editor().and_then(|e| e.story_start(edge.section, edge.footer, edge.pages)) {
+            match v.editor().and_then(place) {
                 Some(at) => v.go_to_page_pos(page, at),
                 // The one before has none.
                 None => v.leave_story(),
@@ -138,7 +148,9 @@ impl App {
     /// The first page of the section that is seen has its own header and footer, or stops having them.
     pub(super) fn different_first(&mut self) {
         let Some(View::Word(v)) = self.view() else { return };
-        let section = v.edge_here().map(|e| e.section);
+        let here = v.edge_here();
+        let page = v.cursor_page().saturating_sub(1);
+        let section = here.map(|e| e.section);
         let on = match section {
             Some(k) => v.document().and_then(|d| d.sections.get(k)).is_some_and(|s| s.title_page),
             None => v.section().is_some_and(|s| s.title_page),
@@ -150,6 +162,29 @@ impl App {
             };
             e.title_page(at, !on).map(|_| s)
         });
+        if let Some(e) = here {
+            self.stay_in_edge(page, e.footer);
+        }
+    }
+    /// The even pages have their own headers and footers, or stop having them.
+    pub(super) fn even_and_odd(&mut self) {
+        let Some(View::Word(v)) = self.view() else { return };
+        let on = v.document().is_some_and(|d| d.even_and_odd_headers);
+        match (v.edge_here(), v.cursor_page().saturating_sub(1)) {
+            (Some(here), page) => {
+                self.edit_word(|e, s| e.even_and_odd_headers(s, !on));
+                self.stay_in_edge(page, here.footer);
+            }
+            _ => _ = self.edit_in_background(|e, s| e.even_and_odd_headers(s, !on)),
+        }
+    }
+    /// What is written goes on in the header or footer that the page shows now: the one that the
+    /// cursor was in may be that of other pages.
+    fn stay_in_edge(&mut self, page: usize, footer: bool) {
+        let shown = matches!(self.view(), Some(View::Word(v)) if v.edge_here().is_some_and(|e| Some(e) == v.edge_of(page, footer) && v.editor().zip(v.current_selection()).is_some_and(|(d, s)| d.story_start(e.section, footer, e.pages).is_some_and(|p| d.same_text(p.p, s.1.p)))));
+        if !shown {
+            self.enter_edge_of(Some(page), footer, true);
+        }
     }
 }
 

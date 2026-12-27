@@ -6,6 +6,7 @@
 use super::media_file::safe_extension;
 use super::*;
 use crate::player::still::Still;
+use presentation::edit::media_length;
 
 /// Largest clip inserted (it is kept in memory and inside the file).
 const MAX_INSERT: u64 = 512 << 20;
@@ -109,26 +110,35 @@ fn read_clip(name: String, path: &std::path::Path, to: Place, stills: Option<Sti
 }
 
 impl App {
-    /// Card for a clip without a frame of its own: PNG bytes and its size in points on the slide.
-    fn poster(&mut self, name: &str, video: bool) -> (Vec<u8>, (f32, f32)) {
-        let (w, h) = if video { (640usize, 360usize) } else { (400, 240) };
+    /// Card for a clip without a frame of its own: PNG bytes and its size in points on the slide. That of a
+    /// video has its shape, if the file says it.
+    fn poster(&mut self, name: &str, video: bool, shape: Option<(f32, f32)>) -> (Vec<u8>, (f32, f32)) {
+        let (w, h) = match shape.unwrap_or((16., 9.)) {
+            _ if !video => (400usize, 240usize),
+            (w, h) => {
+                let k = 640. / w.max(h);
+                ((w * k).round() as usize, (h * k).round() as usize)
+            }
+        };
         let mut px = vec![0x2B2B2Bu32; w * h];
         let mut l = Canvas::new(&mut px, w, h);
         let mut o = vec![];
         let (cx, cy) = (w as f32 / 2., h as f32 / 2.);
         // A strip of film, so that it is seen that there is a video.
-        let edge = if video { 38. } else { 0. };
-        if video {
+        let edge = if video && h >= 160 { 38. } else { 0. };
+        if edge > 0. {
             for y in [0., h as f32 - edge] {
                 o.push(Command::Rect { x: 0., y, w: w as f32, h: edge, color: 0x141414 });
-                o.extend((0..16).map(|k| Command::Rect { x: k as f32 * 40. + 9., y: y + 11., w: 22., h: 16., color: 0x6E6E6E }));
+                o.extend((0..w.div_ceil(40)).map(|k| Command::Rect { x: k as f32 * 40. + 9., y: y + 11., w: 22., h: 16., color: 0x6E6E6E }));
             }
         }
         // Where and as large as the mark drawn over it, which hides it.
         super::media_view::play_mark(&mut o, cx, cy, super::media_view::mark_radius(w as f32, h as f32), video);
         let letter = if video { 26. } else { 22. };
-        let tw = self.raw_width(name, letter, false).min(w as f32 - 40.);
-        self.raw_clipped(&mut o, name, cx - tw / 2., h as f32 - edge - letter - 24., w as f32 - 40., letter, 0xF2F2F2);
+        if w.min(h) >= 160 {
+            let tw = self.raw_width(name, letter, false).min(w as f32 - 40.);
+            self.raw_clipped(&mut o, name, cx - tw / 2., h as f32 - edge - letter - 24., w as f32 - 40., letter, 0xF2F2F2);
+        }
         self.painter.paint(&mut l, &o, 1., 0., 0.);
         let b = render::canvas::rgb8(&px);
         let png = render::image_write::png(&b, w as u32, h as u32, image::ExtendedColorType::Rgb8).unwrap_or_default();
@@ -201,7 +211,7 @@ impl App {
     /// nothing else was chosen meanwhile. If not, the slide it went to is told. `None`: it could not be.
     fn put_clip(&mut self, mut c: Clip, awaited: bool) -> Option<Option<usize>> {
         let video = c.mime.starts_with("video/");
-        let (poster, size) = c.poster.take().unwrap_or_else(|| self.poster(&c.name, video));
+        let (poster, size) = c.poster.take().unwrap_or_else(|| self.poster(&c.name, video, media_length::shape(&c.bytes)));
         // The card has no size of its own: a video takes all the room there is for it.
         let k = if video { 8. } else { 1. };
         let fit = placing::Fit::Natural(size.0.max(1.) * k, size.1.max(1.) * k);
@@ -323,6 +333,38 @@ mod tests {
         b.app.tabs.clear();
         b.app.handle_event(r);
         STILLS.set(None);
+    }
+
+    /// Where the system does not show it, a video has the shape that its file says.
+    #[test]
+    fn a_video_without_a_frame_has_its_shape() {
+        let atom = |kind: &[u8], b: &[u8]| [&(b.len() as u32 + 8).to_be_bytes()[..], kind, b].concat();
+        let film = |w: u32, h: u32| {
+            let mut t = vec![0; 40];
+            t.extend([1i32, 0, 0, 0, 1, 0, 0, 0, 0x4000].iter().flat_map(|n| (n << 16).to_be_bytes()));
+            t.extend([w << 16, h << 16].iter().flat_map(|n| n.to_be_bytes()));
+            let mdia = atom(b"mdia", &atom(b"hdlr", &[&[0; 8], &b"vide"[..], &[0; 12]].concat()));
+            [b"\0\0\0\x10ftypmp42\0\0\0\0".to_vec(), atom(b"moov", &atom(b"trak", &[atom(b"tkhd", &t), mdia].concat()))].concat()
+        };
+        let dir = testdir::TempDir::new("media-shape");
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.paint();
+        let id = b.app.tabs[b.app.current].id;
+        for (i, (w, h)) in [(1080, 1920), (640, 480), (3840, 160), (0, 0)].into_iter().enumerate() {
+            let f = dir.join(format!("{i}.mp4"));
+            std::fs::write(&f, film(w, h)).unwrap();
+            b.app.slides_media(id, f);
+            b.paint();
+            let e = b.app.slides().unwrap().editor.as_mut().unwrap();
+            let c = e.media(0).pop().unwrap();
+            let shape = if w == 0 { 16. / 9. } else { w as f32 / h as f32 };
+            assert!((c.bbox[2] / c.bbox[3] / shape - 1.).abs() < 0.02, "{w} x {h}: {:?}", c.bbox);
+            // Its card is not stretched.
+            let png = e.image_data(0, c.shape).unwrap().0;
+            let n = |i: usize| u32::from_be_bytes(png[i..i + 4].try_into().unwrap()) as f32;
+            assert!((n(16) / n(20) / shape - 1.).abs() < 0.03, "{w} x {h}: {} x {}", n(16), n(20));
+        }
     }
 
     /// Waits for the clip that is being read.

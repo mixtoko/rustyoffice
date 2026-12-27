@@ -49,19 +49,10 @@ pub(super) fn data_range(h: &Sheet, r: Range, a: (u32, u32)) -> Range {
     let (fm, cm) = (h.used.0.max(1) - 1, h.used.1.max(1) - 1);
     Range { f1: r.f1.min(fm).max(r.f0), c1: r.c1.min(cm).max(r.c0), ..r }
 }
-/// A first row of texts over a row that is not all text looks like a header. A title may be
-/// missing, but not over most of the columns: that is the title of the whole list.
-fn has_header(h: &Sheet, r: Range) -> bool {
-    let kind = |f: u32, c: u32| h.cell(f, c).map_or(CellKind::Blank, |x| x.kind);
-    let text = |f: u32, c: u32| matches!(kind(f, c), CellKind::SharedStr | CellKind::Inline);
-    let titles = (r.c0..=r.c1).filter(|c| text(r.f0, *c)).count() as u32;
-    let only = (r.c0..=r.c1).all(|c| text(r.f0, c) || kind(r.f0, c) == CellKind::Blank);
-    r.f1 > r.f0 && only && titles * 2 > r.c1 - r.c0 + 1 && (r.c0..=r.c1).any(|c| text(r.f0, c) && !text(r.f0 + 1, c))
-}
 /// The data a command works on, and whether its first row has titles.
-pub(in super::super) fn block_of(h: &Sheet, r: Range, a: (u32, u32)) -> (Range, bool) {
+pub(in super::super) fn block_of(l: &Workbook, h: &Sheet, r: Range, a: (u32, u32)) -> (Range, bool) {
     let r = data_range(h, r, a);
-    (r, has_header(h, r))
+    (r, l.has_titles(h, r))
 }
 fn column_names(l: &::spreadsheet::Workbook, h: &Sheet, r: Range, header: bool) -> Vec<String> {
     (r.c0..=r.c1)
@@ -189,7 +180,7 @@ impl App {
             }
             Open::Sort => {
                 let r = data_range(&h, r, cell);
-                let header = has_header(&h, r);
+                let header = l.has_titles(&h, r);
                 let col = (cell.1.clamp(r.c0, r.c1) - r.c0) as usize;
                 let rows = [sort_dialog::row_names(l, &h, r, false), sort_dialog::row_names(l, &h, r, true)];
                 let mut d = sort_dialog::Sort::new(sheet, r, header, [column_names(l, &h, r, false), column_names(l, &h, r, true)], rows, col);
@@ -209,7 +200,7 @@ impl App {
                 let r = data_range(&h, r, cell);
                 let of = |r: Range, chosen: Range| {
                     let marked = (r.c0..=r.c1).take(MAX_COLUMNS).map(|c| (chosen.c0..=chosen.c1).contains(&c)).collect();
-                    Extent { range: r, header: has_header(&h, r), names: [column_names(l, &h, r, false), column_names(l, &h, r, true)], marked }
+                    Extent { range: r, header: l.has_titles(&h, r), names: [column_names(l, &h, r, false), column_names(l, &h, r, true)], marked }
                 };
                 // Only some columns of a list: taking cells away from them alone would break its rows apart.
                 let t = region(&h, r.f0, r.c0);
@@ -811,15 +802,15 @@ mod tests {
         let h = l.sheets[0].clone();
         let r = region(&h, 2, 2);
         assert_eq!(r, Range::read("B2:C4").unwrap());
-        assert!(has_header(&h, r));
+        assert!(l.has_titles(&h, r));
         assert_eq!(column_names(&l, &h, r, true), ["Nombre", "Edad"]);
         // A title that is missing, and one line over the whole list, which is not its header.
         e.write(&mut l, 0, [(10, 1, "Nombre"), (10, 3, "Edad"), (11, 1, "Ana"), (11, 2, "7"), (11, 3, "3"), (15, 1, "Socios"), (16, 1, "Ana"), (16, 2, "3")].iter().map(|x| (x.0, x.1, x.2.to_string())).collect()).unwrap();
         let g = l.sheets[0].clone();
         let r = Range::read("B11:D12").unwrap();
-        assert!(has_header(&g, r));
+        assert!(l.has_titles(&g, r));
         assert_eq!(column_names(&l, &g, r, true)[2], "Edad");
-        assert!(!has_header(&g, Range::read("B16:C17").unwrap()));
+        assert!(!l.has_titles(&g, Range::read("B16:C17").unwrap()));
         assert_eq!(data_range(&h, Range { f0: 0, c0: 1, f1: MAX_ROWS - 1, c1: 1 }, (0, 1)), Range::read("B1:B7").unwrap());
     }
 

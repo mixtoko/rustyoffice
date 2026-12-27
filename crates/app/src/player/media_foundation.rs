@@ -237,7 +237,14 @@ impl System {
         if call!(s.engine.0, 38; i32) != 0 {
             let (mut w, mut h) = (0u32, 0u32);
             call!(s.engine.0, 40, &mut w => *mut u32, &mut h => *mut u32; i32);
-            s.picture = (w > 0 && h > 0).then_some((w, h));
+            // Its pixels may not be square: what it says besides is its shape as it is seen.
+            let (mut x, mut y) = (0u32, 0u32);
+            call!(s.engine.0, 41, &mut x => *mut u32, &mut y => *mut u32; i32);
+            let pixel = (x as u64 * h as u64, y as u64 * w as u64);
+            // Where one of the two is turned and the other is not, that of the picture is as it always was.
+            let pixel = if x as u64 * w as u64 == y as u64 * h as u64 { (1, 1) } else { pixel };
+            let k = pixel.0.max(pixel.1).div_ceil(u32::MAX as u64).max(1);
+            s.picture = (w > 0 && h > 0).then(|| square((w, h), ((pixel.0 / k) as u32, (pixel.1 / k) as u32)));
             // A picture without a size is one that cannot be shown.
             s.picture.ok_or("a picture without a size")?;
         }

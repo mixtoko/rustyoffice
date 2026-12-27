@@ -613,6 +613,13 @@ impl App {
             let r = rects.iter().fold(rects.first().copied().unwrap_or_default(), |a, r| union(a, *r));
             n.set_bounds(bounds(r));
             n.set_children(v);
+            if n.role() == Role::ListBox {
+                let own = self.dialog.as_ref().map_or("", |d| d.access_list(c));
+                let name = if own.is_empty() { label_for(notes, &names, r).map(|t| plain(&notes.texts[t].s)) } else { Some(crate::lang::tr(own).to_string()) };
+                if let Some(s) = name.filter(|s| !s.is_empty()) {
+                    n.set_label(s);
+                }
+            }
             let id = b.id(("list", k, c));
             items.push((r, b.add(id, n)));
         }

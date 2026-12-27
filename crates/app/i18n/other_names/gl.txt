@@ -254,7 +254,9 @@ Impress(Drawing(Flip(true)))	espello; efecto espello
 Impress(Rotate(90))	xirar 90 graos
 Impress(Extra(Obj(Protect)))	bloquear; fixar a posición
 Impress(Extra(Obj(Object(Dropper(Fill)))))	coller cor; copiar cor; selector de cor
-Impress(Extra(Obj(Deck(Zoom))))	zoom; zoom de resumo; miniatura de diapositiva
+Impress(Extra(Obj(Deck(Zoom))))	zoom; miniatura de diapositiva
+Impress(Extra(Obj(Deck(SummaryZoom))))	índice con miniaturas
+Impress(Extra(Obj(Deck(SectionZoom))))	miniatura de sección
 =draw
 Shared(ToDiagram)	converter en smartart
 Impress(Master(BackgroundMenu))	formato do fondo; estilos de fondo; cor de fondo; imaxe de fondo; cambiar o fondo

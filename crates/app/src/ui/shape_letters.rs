@@ -128,7 +128,10 @@ impl App {
             _ if self.shape_paragraph_cmd(a) => {}
             Action::VAlign(x) => self.dress_chosen(&[], &[], Some([Place::Start, Place::Middle, Place::End][x as usize % 3])),
             _ => {
-                let Some(f) = super::sheet_text::format_asked(a, &now) else { return false };
+                let Some(mut f) = super::sheet_text::format_asked(a, &now) else { return false };
+                if let Action::Size(d) = a {
+                    f = vec![TextFormat::Grow(d, now.size)];
+                }
                 self.dress_chosen(&f, &[], None);
             }
         }
