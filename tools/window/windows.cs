@@ -99,7 +99,6 @@ public static class Native {
     public static void Place(IntPtr w, int x, int y, int cx, int cy) { Aware(); SetWindowPos(w, IntPtr.Zero, x, y, cx, cy, 0x4); }
     // WM_GETICON: 0 small, 1 large.
     public static bool HasIcon(IntPtr w, int which) { IntPtr r; SendMessageTimeoutW(w, 0x7F, (IntPtr)which, IntPtr.Zero, 2, 5000, out r); return r != IntPtr.Zero; }
-    // It answers its messages.
     // The session ends: every window of the program is asked and then told, also those that are not seen.
     // Without `really`, another program did not let it. Whether all of them agreed.
     public static bool EndSession(uint pid, bool really) {
@@ -109,6 +108,7 @@ public static class Native {
         foreach (var w in all) SendMessageTimeoutW(w, 0x16, (IntPtr)(really ? 1 : 0), IntPtr.Zero, 2, 30000, out r);
         return agreed;
     }
+    // It answers its messages.
     public static bool Answers(IntPtr w) { IntPtr r; return SendMessageTimeoutW(w, 0, IntPtr.Zero, IntPtr.Zero, 2, 5000, out r) != IntPtr.Zero; }
 
     // The programs that may be typed in. The machine opens windows of its own over ours, with
