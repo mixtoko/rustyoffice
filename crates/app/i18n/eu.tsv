@@ -3828,6 +3828,7 @@ Rellenar «{}»	Bete “{}”
 Los permisos del PDF no dejan rellenar el formulario	PDFaren baimenek ez dute inprimakia betetzen uzten
 el archivo ha cambiado mientras se rellenaba	fitxategia aldatu egin da betetzen ari zinela
 «{}» admite {} caracteres como mucho	“{}” eremuak {} karaktere onartzen ditu gehienez
+«{}» es una fecha: escríbela como {}	«{}» data bat da: idatzi honela: {}
 * Hay que rellenarlo	* Nahitaezkoa
 Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Inprimaki honek script bidez kalkulatzen edo egiaztatzen ditu eremu batzuk, eta RustyOfficek ez ditu exekutatzen: egiaztatu zuk balio horiek.
 Tiene campos que no se pueden rellenar aquí: se quedan como están.	Hemen bete ezin diren eremuak ditu: dauden bezala geratzen dira.

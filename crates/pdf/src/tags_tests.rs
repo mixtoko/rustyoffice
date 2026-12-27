@@ -203,13 +203,51 @@ fn fillable_form_fields() {
     for k in ["/FT/Tx", "/FT/Btn/V/Yes/AS/Yes", "/FT/Ch/Opt[", "/Ff 1", "/Ff 131072", "/Subtype/Widget", "/AP<</N "] {
         assert!(t.contains(k), "falta {k}");
     }
-    // With tags each field is a Form element; an archive leaves them out.
+    // With tags each field is a Form element.
     let op = Options { forms: Arc::new(f.clone()), tags: Some(Arc::new(tags::from_document(&e.doc, "es-ES"))), ..Default::default() };
     let (t, _) = read(&create_with(&p, &op, &AtomicBool::new(false)).unwrap());
     assert_eq!(t.matches("/S/Form").count(), 5);
+    // In an archive the font is inside, with all that can be typed.
     let op = Options { forms: Arc::new(f), archive: true, ..Default::default() };
     let (t, _) = read(&create_with(&p, &op, &AtomicBool::new(false)).unwrap());
-    assert!(!t.contains("/AcroForm") && !t.contains("/Widget"));
+    assert!(t.contains("/AcroForm<</Fields[") && t.matches("/Subtype/Widget/F 4").count() == 5);
+    assert!(!t.contains("/BaseFont/Helvetica") && t.contains("/Subtype/TrueType/BaseFont/ROFORM+") && t.contains("/FontFile2"), "{t}");
+}
+
+#[test]
+fn the_fields_of_dates_say_how_they_are_written() {
+    let ns = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
+    let date = |name: &str, picture: &str, lang: &str, t: &str| format!("<w:p><w:sdt><w:sdtPr><w:alias w:val=\"{name}\"/><w:date><w:dateFormat w:val=\"{picture}\"/><w:lid w:val=\"{lang}\"/></w:date></w:sdtPr><w:sdtContent><w:r><w:t>{t}</w:t></w:r></w:sdtContent></w:sdt></w:p>");
+    let body = [date("a", "dd/MM/yyyy", "es-ES", "05/03/2026"), date("b", "MMMM d, yyyy", "en-US", "March 5, 2026"), date("c", "d 'de' MMMM 'de' yyyy", "es-ES", "5 de marzo de 2026"), date("d", "MMMM yyyy d", "es-ES", "x")].concat();
+    let mut q = document::blank::template();
+    q.set("word/document.xml", format!("<w:document {ns}><w:body>{body}<w:sectPr/></w:body></w:document>").into_bytes());
+    let e = document::edit::Editor::from_package(q).unwrap();
+    let p = laid_out(&e.doc);
+    let f = forms::from_fields(&e.all_forms(), &p);
+    let dates: Vec<_> = f.iter().map(|f| f.date.as_deref()).collect();
+    assert_eq!(dates, [Some("dd/mm/yyyy"), Some("mmmm d, yyyy"), None, None]);
+    let hex = |s: &str| s.encode_utf16().map(|u| format!("{u:04X}")).collect::<String>();
+    for archive in [false, true] {
+        let op = Options { forms: Arc::new(f.clone()), archive, ..Default::default() };
+        let (t, _) = read(&create_with(&p, &op, &AtomicBool::new(false)).unwrap());
+        // An archive runs nothing, but it is still said how the date is written.
+        assert_eq!(t.matches("/AA<</K<</S/JavaScript").count(), if archive { 0 } else { 2 });
+        assert_eq!(t.contains(&hex("AFDate_FormatEx(\"dd/mm/yyyy\");")), !archive);
+        assert!(t.contains(&hex("a (dd/mm/yyyy)")) && t.contains(&hex("05/03/2026")));
+    }
+}
+
+/// What the font of the fields lacks is drawn with one that has it, and not with question marks.
+#[test]
+fn other_letters_are_seen_in_the_fields() {
+    for archive in [false, true] {
+        let field = |t: &str| forms::FormField { page: 0, bbox: [10., 10., 100., 14.], name: t.into(), kind: FieldKind::Text(t.into()), read_only: false, date: None, size: 10., paragraph: 0 };
+        let op = Options { forms: Arc::new(vec![field("Łódź"), field("“Š” €")]), archive, ..Default::default() };
+        let (_, streams) = read(&create_with(&[Page { width: 200., height: 100., ..Default::default() }], &op, &AtomicBool::new(false)).unwrap());
+        let looks: Vec<_> = streams.iter().filter(|s| s.starts_with("/Tx BMC")).collect();
+        assert!(looks.len() == 2 && !looks[0].contains("/Helv") && looks[0].contains("TJ"), "{looks:?}");
+        assert!(looks[1].contains("<938A942080> Tj"), "{looks:?}");
+    }
 }
 
 /// A field without a name is called what is written for who fills it in.

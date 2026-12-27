@@ -3828,6 +3828,7 @@ Rellenar «{}»	Wypełnij „{}”
 Los permisos del PDF no dejan rellenar el formulario	Uprawnienia pliku PDF nie pozwalają wypełnić formularza
 el archivo ha cambiado mientras se rellenaba	plik zmienił się podczas wypełniania
 «{}» admite {} caracteres como mucho	„{}” przyjmuje najwyżej {} znaków
+«{}» es una fecha: escríbela como {}	„{}” to data: wpisz ją jak {}
 * Hay que rellenarlo	* Wymagane
 Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Ten formularz oblicza lub sprawdza niektóre pola skryptami, których RustyOffice nie uruchamia: sprawdź te wartości samodzielnie.
 Tiene campos que no se pueden rellenar aquí: se quedan como están.	Ma pola, których nie można tu wypełnić: pozostaną bez zmian.
