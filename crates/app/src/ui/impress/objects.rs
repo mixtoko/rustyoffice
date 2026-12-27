@@ -254,10 +254,6 @@ impl App {
             Key::F3 if some && !text && m.shift && !m.ctrl && !m.alt => OpO::DuplicateDialog,
             Key::F3 if !text && !m.shift && !m.ctrl && !m.alt && v.chosen_group().is_some() => OpO::EnterGroup,
             Key::F3 if m.ctrl && !m.shift && !m.alt && v.in_group() => OpO::LeaveGroup,
-            Key::Esc if v.extra.objects.dropper.is_some() => {
-                v.extra.objects.dropper = None;
-                return Some(None);
-            }
             Key::Esc if v.extra.beside.is_some() => {
                 v.extra.beside = None;
                 return Some(None);

@@ -4,6 +4,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Added
+- **RustyImpress and RustyDraw: an eyedropper** (Format > Eyedropper, and in every list of colours) takes a colour of the slide for the letters, the area, the outline or a field of a dialog. The colour it would take is seen beside the mouse.
+- **RustyDraw: a page is turned with all it has** (Page > Rotate Page Right, and Left), also a page of a PDF. Tables and charts go to their new place, but stay upright.
+- **RustyDraw: Extract Pages and Split into Several PDFs** (Page menu): the pages you choose go to a PDF or to another drawing, and all of them to several PDFs, every so many pages or by groups such as 1-3, 4, 5-8. No file is written over.
+
+### Fixed
+- **RustyImpress and RustyDraw: Replace Font also changes the letters of charts and notes.** They kept the old one.
+- RustyImpress: the bullet of a paragraph that begins with a link has the colour of the text, not that of the link.
+- RustyDraw: *delete slide*, as Office calls it, finds Delete Page in every language.
+
 ## [0.12.0-alpha] - 2026-12-27
 
 ### Fixed first

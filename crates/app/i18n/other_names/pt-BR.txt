@@ -286,7 +286,7 @@ Impress(Extra(Obj(Curve(Combine(0)))))	unir formas; mesclar formas
 Impress(Extra(Obj(Curve(Combine(1)))))	subtrair formas; subtrair
 Impress(Drawing(Tool(MeasureTool)))	medir; medida
 Impress(Drawing(ShapesMenu))	cantos arredondados; arredondar cantos; estrela; coração; balão
-Impress(DeleteSlide)	excluir página; apagar página
+Impress(DeleteSlide)	excluir página; apagar página; excluir slide
 Impress(Extra(Obj(NewComment)))	nota; adicionar uma nota
 Impress(Drawing(Tool(AreaDialog)))	opacidade
 Impress(Drawing(DashMenu))	linha tracejada; linha pontilhada

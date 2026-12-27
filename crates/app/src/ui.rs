@@ -190,6 +190,8 @@ pub enum Event {
     Converted(u64, Result<PathBuf, String>),
     /// PDF made here, whether it was cut short, and whether it is for printing.
     Pdf(u64, Result<(PathBuf, bool), String>, bool),
+    /// The PDF files a drawing was split into.
+    Parts(u64, impress::page_files::Parts),
     /// Answer from the save dialog.
     Save(u64, Option<PathBuf>),
     /// Answer from the save dialog of a request with its own purpose.
@@ -855,6 +857,7 @@ pub struct App {
     show: Option<slides::SlideShow>,
     /// An effect being seen in its slide.
     glance: Option<slides::glance::Glance>,
+    dropper: Option<Box<impress::dropper::Dropper>>,
     imp: print::State,
     show_notes: bool,
     /// The open save dialog is for a PDF.
@@ -1163,6 +1166,7 @@ impl App {
             dropping: false,
             show: None,
             glance: None,
+            dropper: None,
             imp: Default::default(),
             show_notes: false,
             wants_pdf: false,
@@ -1514,6 +1518,7 @@ impl App {
                 };
             }
             Event::Pdf(id, r, prints) => return self.pdf_done(id, r, prints),
+            Event::Parts(id, r) => self.parts_written(id, r),
             Event::Save(id, r) => {
                 if self.asks_over(id, SavePurpose::Plain, r.as_deref()) {
                     return None;
@@ -1763,6 +1768,7 @@ impl App {
         self.paint_help(&mut o, aw, t);
         self.paint_menu(&mut o, aw, ah, t);
         self.paint_picker(&mut o, aw, ah, t);
+        self.paint_dropper(&mut o, aw, ah, t);
         self.paint_ring(&mut o, t);
         self.paint_prompt(&mut o, aw, ah, t);
         self.paint_access(&mut o, t);
@@ -2770,6 +2776,9 @@ impl App {
     fn move_in_pane(&mut self, x: f32, y: f32) -> (bool, Cursor) {
         let before = self.area(self.mouse.0, self.mouse.1);
         let was = std::mem::replace(&mut self.mouse, (x, y));
+        if self.is_dropping() {
+            return (true, Cursor::Crosshair);
+        }
         if self.menu_hover(was) {
             return (true, Cursor::Arrow);
         }
@@ -2971,6 +2980,9 @@ impl App {
         }
         if self.glance_ends() {
             return None;
+        }
+        if self.is_dropping() {
+            return self.dropper_press(x, y);
         }
         self.layout_before(false);
         self.enter_pane(x, y);
@@ -3519,6 +3531,9 @@ impl App {
         }
         if self.glance_ends() {
             return None;
+        }
+        if self.is_dropping() {
+            return self.dropper_key(k);
         }
         self.ribbon_alt_used();
         self.still = Some(self.mouse);
