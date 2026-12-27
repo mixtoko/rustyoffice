@@ -416,6 +416,10 @@ impl Editor {
             if seen.contains(&(num, level)) {
                 continue;
             }
+            // Those further up are not what is being gone on with.
+            if seen.len() == 32 {
+                break;
+            }
             seen.push((num, level));
             if let Some(m) = &x.mark {
                 last.push((num, level, m.text.trim().to_string()));
