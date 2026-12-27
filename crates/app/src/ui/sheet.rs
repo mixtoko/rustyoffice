@@ -1111,6 +1111,7 @@ impl App {
             }
             v.extend(self.writer_context());
             v.extend(self.text_entries());
+            v.extend(self.synonym_entries());
             return self.open_menu(x, y, v);
         }
         if self.control_menu(x, y) {
