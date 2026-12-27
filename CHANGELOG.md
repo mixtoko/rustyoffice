@@ -4,6 +4,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 ### Changed
+- Converting a document to PDF or to another format from the command line no longer does what is only for the window: a small DOCX to PDF takes 2.4% less work.
 - **RustyImpress: the right button on the mark of a comment gives Reply, Edit, Resolve and Delete.** It was the menu of the slide.
 - RustyDraw: the name offered when extracting pages says which ones they are: "report 1,3-5" and not "report 1-5".
 - **RustyCalc: a formula with a function that does not exist is accepted and gives #NAME?**, as in Excel and LibreOffice, and the bar says which one it is. It could not leave the cell until it was right.
@@ -39,6 +40,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 
 ### Fixed
+- **RustyCalc: the password of a sheet or of the workbook structure protected in Excel is not lost when saving to ODS**: RustyOffice still asks for it, also after going back to XLSX. ODF has no place for it, and the notice says that in other programs the sheet stays protected but can be unprotected without it.
+- RustyCalc: resting the pointer on a cell whose `HYPERLINK` has to look through more than 20,000 cells shows where it leads. It was only known with the click.
+- **RustyWriter: with changes tracked, accepting everything gives what would have been written without tracking** in more long jobs: typing over a table that somebody else added no longer joins the line after it, paragraphs joined by a struck out end move as one and are not joined to the last of the document, and a new table does not cut them.
+- RustyWriter: rejecting everything also removes a section break that was added, with changes tracked, before a heading or an item of a list.
+- RustyWriter: with changes tracked, Enter after a struck out end of a paragraph starts the new one, and cells copied after being replaced have no empty lines more.
+- RustyWriter: deleting or replacing a word beside struck out text leaves one space, and going back over a struck out end does not take the paragraph out of its list.
 - **Exported videos, on Linux: the sound of an MP3, and that of an MKV with AAC, MP3 or AC-3, is on time**. It was up to 25 ms late, the silence that its encoder puts before it, when the file says how much it is.
 - **RustyImpress and RustyDraw: a reply to a comment is still a reply in ODP and ODG**. It came back as a comment on its own. OpenDocument has no way to say it: LibreOffice shows them one after another, and drops it if it saves the file. Comments of drawings can be answered too.
 - **RustyDraw: tables and charts turn with their page**, with their text, and can still be written in. They stayed upright. In ODG, LibreOffice shows the charts turned and the tables upright, in the same place.

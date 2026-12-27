@@ -260,8 +260,8 @@ no es un libro de Excel	not an Excel workbook
 el libro no tiene hojas	the workbook has no sheets
 No se pudo crear el ODS: {}	The ODS could not be created: {}
 Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	Some formulas cannot be saved in ODS ({}): their value is saved.
-Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	An Excel protection password cannot be saved in ODS: the workbook structure stays protected without a password.
-Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	An Excel protection password cannot be saved in ODS: the sheet stays protected without a password.
+La contraseña con la que Excel protege la estructura del libro solo la pide RustyOffice: en otros programas sigue protegida, pero se puede desproteger sin ella.	The password with which Excel protects the workbook structure is only asked for by RustyOffice: in other programs it is still protected, but it can be unprotected without it.
+La contraseña de una hoja protegida en Excel solo la pide RustyOffice: en otros programas la hoja sigue protegida, pero se puede desproteger sin ella.	The password of a sheet protected in Excel is only asked for by RustyOffice: in other programs the sheet is still protected, but it can be unprotected without it.
 Algún nombre definido no se pudo traducir.	Some defined name could not be converted.
 Las hojas de gráfico y de macros no se guardan en ODS.	Chart and macro sheets are not saved in ODS.
 Las tablas de Excel se guardan como rangos normales.	Excel tables are saved as plain ranges.

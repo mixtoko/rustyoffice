@@ -89,8 +89,19 @@ impl State {
         self.place_second(h);
     }
 }
-/// The cell of a link that a formula makes, what could be spent on finding it out, and the link.
-type LastLink = ((usize, u32, u32), u64, Option<spreadsheet::Link>);
+/// How long the pointer stays on a cell before its link is found out if it takes going through many others.
+const LINK_REST: Duration = Duration::from_millis(250);
+/// The link that a formula makes, the last that was asked for.
+struct LastLink {
+    cell: (usize, u32, u32),
+    /// What could be spent on finding it out.
+    most: u64,
+    link: Option<spreadsheet::Link>,
+    /// It takes more: when it is to be found out all the same, if the pointer is still there.
+    due: Option<Instant>,
+    /// That time has come.
+    rested: bool,
+}
 #[cfg(test)]
 thread_local!(pub static LINKS_WORKED_OUT: StdCell<usize> = const { StdCell::new(0) });
 pub struct SheetView {
@@ -1757,14 +1768,33 @@ impl SheetView {
     /// That of a formula. It is asked for several times each time the pointer moves: it is worked out once for each
     /// cell, until the workbook changes.
     fn formula_link(&self, at: (usize, u32, u32), h: &Sheet, most: u64) -> Option<spreadsheet::Link> {
-        if let Some((_, _, link)) = self.last_link.borrow().as_ref().filter(|x| x.0 == at && (x.1 >= most || x.2.is_some())) {
-            return link.clone();
+        let mut most = most;
+        if let Some(x) = self.last_link.borrow().as_ref().filter(|x| x.cell == at) {
+            if x.rested {
+                most = spreadsheet::eval::LINK_FOLLOWED;
+            }
+            if x.most >= most || x.link.is_some() {
+                return x.link.clone();
+            }
         }
         #[cfg(test)]
         LINKS_WORKED_OUT.with(|n| n.set(n.get() + 1));
-        let link = spreadsheet::eval::formula_link(&self.workbook, h, at.1, at.2, most);
-        self.last_link.replace(Some((at, most, link.clone())));
+        let r = spreadsheet::eval::link_or_cost(&self.workbook, h, at.1, at.2, most);
+        let due = (r.is_err() && most < spreadsheet::eval::LINK_FOLLOWED).then(|| Instant::now() + LINK_REST);
+        let link = r.unwrap_or(None);
+        self.last_link.replace(Some(LastLink { cell: at, most, link: link.clone(), due, rested: false }));
         link
+    }
+    /// When to look for the link that was left because of what it costs.
+    pub fn link_due(&self) -> Option<Instant> {
+        self.last_link.borrow().as_ref()?.due
+    }
+    /// That time has come: it is looked for, once, the next time it is asked for. Says if it was so.
+    pub fn link_rests(&self, now: Instant) -> bool {
+        let mut l = self.last_link.borrow_mut();
+        let Some(l) = l.as_mut().filter(|l| l.due.is_some_and(|t| t <= now)) else { return false };
+        (l.due, l.rested) = (None, true);
+        true
     }
     pub fn go_to_cell(&mut self, f: u32, c: u32) {
         self.leave_entry((f, c));

@@ -4,9 +4,9 @@
 use super::tracked_wide_tests::*;
 use super::*;
 
-struct Dice(u64);
+pub(super) struct Dice(pub u64);
 impl Dice {
-    fn roll(&mut self, n: usize) -> usize {
+    pub fn roll(&mut self, n: usize) -> usize {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
@@ -19,7 +19,7 @@ fn home(e: &Editor, inside: bool) -> u32 {
     e.ids.iter().copied().find(|p| !inside || !e.same_story(body, *p)).unwrap_or(body)
 }
 /// The places, each with what is seen before it: the same ones are the same place in both copies.
-fn keyed(e: &Editor, inside: bool) -> Vec<(String, TextPos)> {
+pub(super) fn keyed(e: &Editor, inside: bool) -> Vec<(String, TextPos)> {
     let first = home(e, inside);
     let mut o = String::new();
     let mut v = vec![];
@@ -46,10 +46,10 @@ fn keyed(e: &Editor, inside: bool) -> Vec<(String, TextPos)> {
     v
 }
 /// At one side or the other of the end of a field or a link is the same: see `tried`.
-fn text(e: &Editor) -> Vec<String> {
+pub(super) fn text(e: &Editor) -> Vec<String> {
     seen_as(e, Level::Text, true)
 }
-fn decided(e: &mut Editor, accept: bool) -> Vec<String> {
+pub(super) fn decided(e: &mut Editor, accept: bool) -> Vec<String> {
     let steps = e.undo_step_count();
     let s = (e.start(), e.start());
     let _ = e.resolve_all_changes(s, accept);
@@ -59,7 +59,7 @@ fn decided(e: &mut Editor, accept: bool) -> Vec<String> {
     }
     o
 }
-fn struck_row(x: &Elem, any: bool) -> bool {
+pub(super) fn struck_row(x: &Elem, any: bool) -> bool {
     x.is("tcPr") && x.child("cellDel").is_some() || x.is("trPr") && x.child("del").is_some_and(|m| any || m.attr("author").as_deref() == Some(ME)) || x.elems().any(|x| struck_row(x, any))
 }
 /// Decides on all the changes going through them, on some and then on the rest, or on those of this author.
@@ -122,7 +122,7 @@ fn all_bodies() -> Vec<(&'static str, Vec<u8>)> {
     v
 }
 /// A line without anything more or less does not lose any text.
-fn solid(v: &[String]) -> Vec<String> {
+pub(super) fn solid(v: &[String]) -> Vec<String> {
     let one = |x: &String| {
         // Also within a note or a box, that go in one line.
         let mut x = x.replace("<note P /", "<note ").replace("<drawing P /", "<drawing ");

@@ -252,6 +252,8 @@ impl Editor {
             stays = Some(v.len());
             v.push(Child::E(e));
         }
+        // Its end may have been struck out before.
+        let ended = matches!(stays.and_then(|s| v.get(s)), Some(Child::E(x)) if resolve::mark_change(x).is_some_and(resolve::deletes));
         self.strike_list(&mut v, stays, &mut lengths, [&mut a, &mut end]);
         v.iter().for_each(|h| if let Child::E(e) = h {
             self.touched.insert(e.id);
@@ -260,10 +262,10 @@ impl Editor {
         self.subst(k.parent, k.first, k.last - k.first + 1, v);
         // From a paragraph to another they are to be joined; not to what was beyond a table.
         if tables[1] {
-            self.end_before(k.parent, k.first + n);
+            self.end_before(k.parent, k.first + n, ended);
         }
         if tables[0] {
-            self.end_before(k.parent, k.first);
+            self.end_before(k.parent, k.first, false);
         }
         (a, end)
     }

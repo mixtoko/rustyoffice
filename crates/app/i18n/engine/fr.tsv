@@ -259,8 +259,8 @@ no es un libro de Excel	ce n'est pas un classeur Excel
 el libro no tiene hojas	le classeur ne contient aucune feuille
 No se pudo crear el ODS: {}	Impossible de créer l'ODS : {}
 Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	Certaines formules ne peuvent pas être enregistrées en ODS ({}) : leur valeur est enregistrée.
-Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	Un mot de passe de protection Excel ne peut pas être enregistré en ODS : la structure du classeur reste protégée sans mot de passe.
-Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Un mot de passe de protection Excel ne peut pas être enregistré en ODS : la feuille reste protégée sans mot de passe.
+La contraseña con la que Excel protege la estructura del libro solo la pide RustyOffice: en otros programas sigue protegida, pero se puede desproteger sin ella.	Le mot de passe avec lequel Excel protège la structure du classeur n'est demandé que par RustyOffice : dans les autres programmes, elle reste protégée, mais on peut ôter la protection sans lui.
+La contraseña de una hoja protegida en Excel solo la pide RustyOffice: en otros programas la hoja sigue protegida, pero se puede desproteger sin ella.	Le mot de passe d'une feuille protégée dans Excel n'est demandé que par RustyOffice : dans les autres programmes, la feuille reste protégée, mais on peut ôter la protection sans lui.
 Algún nombre definido no se pudo traducir.	Un nom défini n'a pas pu être converti.
 Las hojas de gráfico y de macros no se guardan en ODS.	Les feuilles de diagramme et de macros ne sont pas enregistrées en ODS.
 Las tablas de Excel se guardan como rangos normales.	Les tableaux Excel sont enregistrés comme des plages simples.

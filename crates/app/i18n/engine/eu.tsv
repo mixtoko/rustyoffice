@@ -254,8 +254,8 @@ no es un libro de Excel	ez da Excel lan-liburu bat
 el libro no tiene hojas	lan-liburuak ez du orririk
 No se pudo crear el ODS: {}	Ezin izan da ODSa sortu: {}
 Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	ODS gisa gorde ezin diren formulak daude ({}): haien balioa gordetzen da.
-Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	Excel-en babes-pasahitz bat ezin da ODSn gorde: lan-liburuaren egitura pasahitzik gabe babestuta geratzen da.
-Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Excel-en babes-pasahitz bat ezin da ODSn gorde: orria pasahitzik gabe babestuta geratzen da.
+La contraseña con la que Excel protege la estructura del libro solo la pide RustyOffice: en otros programas sigue protegida, pero se puede desproteger sin ella.	Excelek lan-liburuaren egitura babesteko erabiltzen duen pasahitza RustyOfficek bakarrik eskatzen du: beste programetan babestuta jarraitzen du, baina babesa pasahitzik gabe ken daiteke.
+La contraseña de una hoja protegida en Excel solo la pide RustyOffice: en otros programas la hoja sigue protegida, pero se puede desproteger sin ella.	Excelen babestutako orri baten pasahitza RustyOfficek bakarrik eskatzen du: beste programetan orriak babestuta jarraitzen du, baina babesa pasahitzik gabe ken daiteke.
 Algún nombre definido no se pudo traducir.	Definitutako izenen bat ezin izan da bihurtu.
 Las hojas de gráfico y de macros no se guardan en ODS.	Diagrama- eta makro-orriak ez dira ODSn gordetzen.
 Las tablas de Excel se guardan como rangos normales.	Excel-en taulak barruti normal gisa gordetzen dira.

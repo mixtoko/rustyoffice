@@ -259,8 +259,8 @@ no es un libro de Excel	non è una cartella di lavoro Excel
 el libro no tiene hojas	la cartella di lavoro non ha fogli
 No se pudo crear el ODS: {}	Impossibile creare l'ODS: {}
 Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	Alcune formule non possono essere salvate in ODS ({}): viene salvato il loro valore.
-Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	Una password di protezione di Excel non può essere salvata in ODS: la struttura della cartella resta protetta senza password.
-Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Una password di protezione di Excel non può essere salvata in ODS: il foglio resta protetto senza password.
+La contraseña con la que Excel protege la estructura del libro solo la pide RustyOffice: en otros programas sigue protegida, pero se puede desproteger sin ella.	La password con cui Excel protegge la struttura della cartella viene chiesta solo da RustyOffice: negli altri programmi resta protetta, ma la protezione si può togliere senza di essa.
+La contraseña de una hoja protegida en Excel solo la pide RustyOffice: en otros programas la hoja sigue protegida, pero se puede desproteger sin ella.	La password di un foglio protetto in Excel viene chiesta solo da RustyOffice: negli altri programmi il foglio resta protetto, ma la protezione si può togliere senza di essa.
 Algún nombre definido no se pudo traducir.	Un nome definito non è stato convertito.
 Las hojas de gráfico y de macros no se guardan en ODS.	I fogli grafico e macro non vengono salvati in ODS.
 Las tablas de Excel se guardan como rangos normales.	Le tabelle di Excel vengono salvate come intervalli normali.

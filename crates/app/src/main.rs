@@ -449,6 +449,8 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
             }
             ("w", _) => {
                 std::thread::sleep(std::time::Duration::from_millis(v.trim().parse().unwrap_or(200).min(10_000)));
+                // As the window does with what waits for the pointer to rest.
+                app.rested();
                 None
             }
             ("t", _) => v.chars().fold(None, |o, c| app.key(Key::Char(c.to_lowercase().next().unwrap_or(c)), n, Some(&c.to_string())).or(o)),
@@ -581,6 +583,7 @@ fn converted(file: &std::path::Path, output: &std::path::Path, pdf: bool, on_scr
         let _ = tx.lock().map(|t| t.send(e));
     });
     let mut app = App::fresh(em, false);
+    app.unseen = true;
     app.open(file.into());
     // Nobody can be asked how to read a CSV that leaves doubts: it is read as it seems to be.
     app.accept_csv();

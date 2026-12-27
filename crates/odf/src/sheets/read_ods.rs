@@ -1339,7 +1339,7 @@ impl Ods {
     fn workbook(&mut self, l: &mut Reader) -> Result<(), Error> {
         if l.attr("table:structure-protected").as_deref() == Some("true") {
             let k = |n: &str| l.attr(n).map(|x| x.into_owned());
-            let c = super::protection::xlsx_keys(k("table:protection-key").as_deref(), k("table:protection-key-digest-algorithm").as_deref(), k("loext:protection-key-digest-algorithm-2").as_deref(), true);
+            let c = super::protection::xlsx_keys(&k, true);
             self.structure = Some(format!("<workbookProtection{c} lockStructure=\"1\"/>"));
         }
         self.own_book = l.attr("ro:excel").and_then(|s| excel_kept::read(&excel_kept::WORKBOOK, Some(&s)));
@@ -1878,7 +1878,7 @@ impl Ods {
         h.protected = l.attr("table:protected").as_deref() == Some("true");
         if h.protected {
             let k = |n: &str| l.attr(n).map(|x| x.into_owned());
-            h.keys = super::protection::xlsx_keys(k("table:protection-key").as_deref(), k("table:protection-key-digest-algorithm").as_deref(), k("loext:protection-key-digest-algorithm-2").as_deref(), false);
+            h.keys = super::protection::xlsx_keys(&k, false);
         }
         h.unprinted = l.attr_bool(b"table:print") == Some(b"false");
         if let Some(z) = l.attr("table:print-ranges") {
