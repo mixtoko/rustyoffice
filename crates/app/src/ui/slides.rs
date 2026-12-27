@@ -35,6 +35,8 @@ pub(super) mod ink;
 mod window;
 #[path = "show_export.rs"]
 pub(super) mod export;
+#[path = "show_reels.rs"]
+mod reels;
 #[path = "show_ask.rs"]
 mod ask;
 #[path = "transitions.rs"]
@@ -182,10 +184,15 @@ impl Anim {
     /// What moves on slide `k`, or what may be hidden there; `None` if nothing does. `clips` are its
     /// sounds and videos, and `films` those that play.
     fn of(e: &mut Editor, k: usize, clips: &[u32], fired: &[(u32, usize)], films: Option<&film::Films>, f: &mut Fonts) -> Option<Anim> {
+        let filmed = films.is_some_and(|f| !f.on(k).is_empty());
+        Anim::made(e, k, clips, fired, films, filmed, f)
+    }
+    /// The same, `always` if it is wanted with nothing that moves.
+    fn made(e: &mut Editor, k: usize, clips: &[u32], fired: &[(u32, usize)], films: Option<&film::Films>, always: bool, f: &mut Fonts) -> Option<Anim> {
         let mut steps = e.effects(k);
         let triggers = e.triggers(k);
         let hideable = media::hidden(e, clips, k, &triggers);
-        if steps.is_empty() && triggers.is_empty() && hideable.is_empty() && films.is_none_or(|f| f.on(k).is_empty()) {
+        if steps.is_empty() && triggers.is_empty() && hideable.is_empty() && !always {
             return None;
         }
         let (page, shapes) = e.draw_every(k, f).ok()?;

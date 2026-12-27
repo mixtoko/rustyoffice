@@ -230,3 +230,24 @@ pub fn samples(file: &Path) -> Result<(u32, Vec<i16>), String> {
         if all.is_empty() { Err("nothing to hear".into()) } else { Ok((hz, mixed(all.into_iter(), channels))) }
     }
 }
+
+/// The frames of a film.
+pub struct Reel;
+impl super::reel::Pictures for Reel {
+    fn open(_: &Path, _: (u32, u32)) -> Result<Reel, super::reel::Why> {
+        Err(super::reel::Why::NoLibrary)
+    }
+    fn length(&mut self) -> u64 {
+        0
+    }
+    fn own(&mut self) -> (u32, u32) {
+        (0, 0)
+    }
+    fn size(&mut self, _: u32, _: u32) {}
+    fn seek(&mut self, _: u64) -> Result<(), super::reel::Why> {
+        Ok(())
+    }
+    fn next(&mut self, _: &mut Vec<u8>) -> Result<Option<super::reel::Shot>, super::reel::Why> {
+        Ok(None)
+    }
+}

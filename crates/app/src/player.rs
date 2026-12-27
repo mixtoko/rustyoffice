@@ -238,7 +238,7 @@ trait Engine: Sized {
 }
 
 /// The size to scale to: that on the screen, unless it is only to make the picture bigger.
-fn scaled((w, h): (u32, u32), own: Option<(u32, u32)>) -> (u32, u32) {
+pub(crate) fn scaled((w, h): (u32, u32), own: Option<(u32, u32)>) -> (u32, u32) {
     let area = |w: u32, h: u32| w as f64 * h as f64;
     let most = own.map_or(0., |o| area(o.0, o.1)).clamp(FULL_HD as f64, MAX_PIXELS as f64);
     let k = (most / area(w.max(1), h.max(1))).sqrt().min(1.);
@@ -281,7 +281,7 @@ pub fn end_of(from: u64, to: Option<u64>, cut: u64, length: u64) -> Option<u64> 
     to.or_else(|| (length > 0).then(|| length.saturating_sub(cut))).filter(|t| *t > from)
 }
 /// How much of it is seen and heard at a moment, from 0 to 1, as it comes and as it goes.
-fn faded(at: u64, from: u64, end: Option<u64>, (come, go): (u64, u64)) -> f32 {
+pub(crate) fn faded(at: u64, from: u64, end: Option<u64>, (come, go): (u64, u64)) -> f32 {
     let part = |t: u64, all: u64| if all == 0 { 1. } else { (t as f32 / all as f32).min(1.) };
     part(at.saturating_sub(from), come) * end.map_or(1., |e| part(e.saturating_sub(at), go))
 }

@@ -5759,7 +5759,15 @@ Borrar las reglas de la hoja	Wyczyść reguły z arkusza
 Administrar reglas…	Zarządzaj regułami…
 Ahí no hay reglas de formato condicional	Nie ma tam reguł formatowania warunkowego
 Formato automático…	Autoformatowanie…
-De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Z filmów na slajdach widać pierwszy obraz, nieruchomy i bez dźwięku.
+Los vídeos de las diapositivas se mueven, medio minuto como mucho.	Filmy na slajdach poruszają się, najwyżej przez pół minuty.
+Los vídeos y sonidos de las diapositivas van dentro. Los que esperan un clic empiezan al final de la suya.	Filmy i dźwięki ze slajdów są w środku. Te, które czekają na kliknięcie, zaczynają się pod koniec swojego slajdu.
+el sistema no sabe descomprimirlo	system nie potrafi go zdekompresować
+falta GStreamer, que es lo que lee los vídeos	brakuje GStreamera, który odczytuje filmy
+hay demasiados a la vez	jest ich zbyt wiele naraz
+su archivo no se puede leer	nie można odczytać jego pliku
+su descodificador no responde	jego dekoder nie odpowiada
+«{}», de la diapositiva {}, no se mueve: {}	„{}” na slajdzie {} nie porusza się: {}
+«{}», de la diapositiva {}, no se oye: {}	„{}” na slajdzie {} nie jest słyszalny: {}
 El archivo no cabe entero en una hoja: aquí solo se ve una parte	Plik nie mieści się w całości w arkuszu: tutaj widać tylko część
 Seguir en otras hojas	Kontynuuj w innych arkuszach
 Quedarse con lo que cabe	Zachowaj to, co się mieści

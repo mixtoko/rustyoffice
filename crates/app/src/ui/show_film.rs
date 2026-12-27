@@ -182,6 +182,11 @@ struct Film {
     begun: Instant,
 }
 impl Film {
+    /// Only something to look at.
+    fn shown(k: usize, shape: u32) -> Film {
+        let now = Instant::now();
+        Film { k, shape, part: String::new(), file: String::new(), link: None, frame: None, slides: 1, looping: false, rewind: false, hide: false, clicked: false, from: 0, to: None, cut: 0, volume: 0., mute: true, playing: false, ended: false, ready: true, at: 0, length: 0, size: (0, 0), count: 0, heard: now, begun: now }
+    }
     fn say(&self, o: Order) {
         if let Some(l) = &self.link {
             l.say(o);
@@ -301,6 +306,18 @@ impl Films {
     }
     pub fn frame(&self, k: usize, shape: u32) -> Option<&Frame> {
         self.all.iter().rev().find(|f| (f.k, f.shape) == (k, shape) && f.frame.is_some())?.frame.as_ref()
+    }
+    /// A frame that did not come from a process of the show, or none any more. The one it takes the place of.
+    pub fn put(&mut self, k: usize, shape: u32, hide: bool, frame: Option<(usize, usize, Vec<u32>)>) -> Option<Vec<u32>> {
+        let i = self.all.iter().position(|f| (f.k, f.shape) == (k, shape));
+        let Some((w, h, px)) = frame else { return i.and_then(|i| self.all.swap_remove(i).frame).map(|f| f.px) };
+        self.number += 1;
+        let frame = Some(Frame { w, h, px, number: self.number });
+        let Some(i) = i else {
+            self.all.push(Film { frame, hide, ..Film::shown(k, shape) });
+            return None;
+        };
+        std::mem::replace(&mut self.all[i].frame, frame).map(|f| f.px)
     }
     /// The size a film has on the screen, for its next frames.
     pub fn want(&mut self, k: usize, shape: u32, size: (u32, u32)) {

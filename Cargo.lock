@@ -2564,6 +2564,7 @@ name = "rustyoffice"
 version = "0.12.0"
 dependencies = [
  "app",
+ "presentation",
  "testdir",
 ]
 

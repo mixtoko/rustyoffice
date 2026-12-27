@@ -554,6 +554,9 @@ impl App {
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let (custom, valid) = own_formats(p);
         let image = as_image(p, &ext);
+        if !image && matches!(&p.view, View::Slides(v) if !v.is_drawing()) && ["mp4", "webm", "gif"].contains(&ext.as_str()) {
+            return self.film_to(path, &ext);
+        }
         if !image && !valid.contains(&ext.as_str()) && (ext != custom || crate::formats::legacy(path)) {
             let v: Vec<String> = valid.iter().map(|e| format!(".{e}")).collect();
             return Err(trf!("Este documento no se puede guardar como .{}. Formatos: {}", ext, if v.is_empty() { format!(".{custom}") } else { v.join(", ") }));

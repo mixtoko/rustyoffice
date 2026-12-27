@@ -5823,7 +5823,15 @@ Borrar las reglas de la hoja	Esborra les regles del full
 Administrar reglas…	Gestiona les regles…
 Ahí no hay reglas de formato condicional	Aquí no hi ha regles de format condicional
 Formato automático…	Format automàtic…
-De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Dels vídeos de les diapositives en surt la primera imatge, quieta i sense so.
+Los vídeos de las diapositivas se mueven, medio minuto como mucho.	Els vídeos de les diapositives es mouen, mig minut com a màxim.
+Los vídeos y sonidos de las diapositivas van dentro. Los que esperan un clic empiezan al final de la suya.	Els vídeos i sons de les diapositives hi van inclosos. Els que esperen un clic comencen al final de la seva.
+el sistema no sabe descomprimirlo	el sistema no el sap descomprimir
+falta GStreamer, que es lo que lee los vídeos	falta GStreamer, que és el que llegeix els vídeos
+hay demasiados a la vez	n’hi ha massa alhora
+su archivo no se puede leer	el seu fitxer no es pot llegir
+su descodificador no responde	el seu descodificador no respon
+«{}», de la diapositiva {}, no se mueve: {}	«{}», de la diapositiva {}, no es mou: {}
+«{}», de la diapositiva {}, no se oye: {}	«{}», de la diapositiva {}, no se sent: {}
 El archivo no cabe entero en una hoja: aquí solo se ve una parte	El fitxer no cap sencer en un full: aquí només se'n veu una part
 Seguir en otras hojas	Continuar en altres fulls
 Quedarse con lo que cabe	Quedar-se amb el que hi cap

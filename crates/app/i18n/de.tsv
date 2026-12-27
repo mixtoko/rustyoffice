@@ -5823,7 +5823,15 @@ Borrar las reglas de la hoja	Regeln des Blatts löschen
 Administrar reglas…	Regeln verwalten…
 Ahí no hay reglas de formato condicional	Dort gibt es keine Regeln für bedingte Formatierung
 Formato automático…	AutoFormat…
-De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Von den Videos auf den Folien erscheint ihr erstes Bild, unbewegt und ohne Ton.
+Los vídeos de las diapositivas se mueven, medio minuto como mucho.	Die Videos auf den Folien bewegen sich, höchstens eine halbe Minute.
+Los vídeos y sonidos de las diapositivas van dentro. Los que esperan un clic empiezan al final de la suya.	Die Videos und Klänge der Folien sind enthalten. Was auf einen Klick wartet, beginnt am Ende seiner Folie.
+el sistema no sabe descomprimirlo	das System kann es nicht dekomprimieren
+falta GStreamer, que es lo que lee los vídeos	GStreamer, das die Videos liest, fehlt
+hay demasiados a la vez	es sind zu viele auf einmal
+su archivo no se puede leer	die Datei ist nicht lesbar
+su descodificador no responde	der Decoder antwortet nicht
+«{}», de la diapositiva {}, no se mueve: {}	„{}“ auf Folie {} bewegt sich nicht: {}
+«{}», de la diapositiva {}, no se oye: {}	„{}“ auf Folie {} ist nicht zu hören: {}
 El archivo no cabe entero en una hoja: aquí solo se ve una parte	Die Datei passt nicht ganz in ein Blatt: Hier ist nur ein Teil zu sehen
 Seguir en otras hojas	In weiteren Blättern fortsetzen
 Quedarse con lo que cabe	Behalten, was passt

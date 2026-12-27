@@ -5823,7 +5823,15 @@ Borrar las reglas de la hoja	Effacer les règles de la feuille
 Administrar reglas…	Gérer les règles…
 Ahí no hay reglas de formato condicional	Il n’y a pas de règle de mise en forme conditionnelle à cet endroit
 Formato automático…	Mise en forme automatique…
-De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Les vidéos des diapositives apparaissent avec leur première image, fixe et sans son.
+Los vídeos de las diapositivas se mueven, medio minuto como mucho.	Les vidéos des diapositives bougent, une demi-minute au plus.
+Los vídeos y sonidos de las diapositivas van dentro. Los que esperan un clic empiezan al final de la suya.	Les vidéos et les sons des diapositives sont inclus. Ceux qui attendent un clic commencent à la fin de leur diapositive.
+el sistema no sabe descomprimirlo	le système ne sait pas le décompresser
+falta GStreamer, que es lo que lee los vídeos	il manque GStreamer, qui lit les vidéos
+hay demasiados a la vez	il y en a trop à la fois
+su archivo no se puede leer	son fichier est illisible
+su descodificador no responde	son décodeur ne répond pas
+«{}», de la diapositiva {}, no se mueve: {}	« {} », de la diapositive {}, ne bouge pas : {}
+«{}», de la diapositiva {}, no se oye: {}	« {} », de la diapositive {}, ne s’entend pas : {}
 El archivo no cabe entero en una hoja: aquí solo se ve una parte	Le fichier ne tient pas en entier dans une feuille : on n'en voit ici qu'une partie
 Seguir en otras hojas	Continuer sur d'autres feuilles
 Quedarse con lo que cabe	Garder ce qui tient

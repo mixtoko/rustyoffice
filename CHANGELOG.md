@@ -27,6 +27,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 
 ### Fixed
+- **Linux: in an exported MP4 the voice comes with its picture.** It was 43 thousandths of a second late, because of the silence that the encoder puts before it.
 - **RustyWriter: Delete Rows and Delete Columns take away all the chosen ones**, and not only that of the cursor, in one step to undo. Two thousand rows go in a moment.
 - **RustyCalc: putting the filter buttons, or taking them away, leaves the rows hidden by hand or by the outline as they are.** It showed them all.
 - **RustyCalc: a total with decimals makes its column grow** instead of being seen as 1.17E+09, and a date typed in a protected sheet too, instead of #####.
@@ -58,6 +59,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: automatic hyphenation splits a text that does not say its language by the language it is in, not by the one in the preferences.
 
 ### Added
+- **RustyImpress: the videos and sounds of the slides are in the exported video**, moving in their place and heard with the narration, as in the show: with their part, volume, fades, repetitions and the slides they go on for. The sounds of
+  transitions and effects are there too. A slide waits for the clips that began by themselves, unless it has recorded times, and one that waits for a click on it starts after the last click of its slide. If the system cannot read one,
+  it stays as its picture and it is said which one and why. In a GIF the videos move too, for half a minute at most.
+- `--convert` makes a video or a GIF of a presentation: `rustyoffice --convert deck.pptx show.mp4`.
 - **A small bar with the font, the size, bold, colors and lists comes up beside a text chosen with the mouse**, in RustyWriter, in slides and in a cell being written. It is faint until the mouse goes to it, leaves with the keyboard or by going away, and can be turned off in Preferences > Writing. Screen readers do not hear of it.
 - RustyCalc: VSTACK, HSTACK, TOCOL and TOROW take the same cells of several sheets, `=VSTACK(Jan:Dec!A2:D7)`, as in Excel.
 - RustyCalc: a cell with HYPERLINK is a link that can be followed with Ctrl+click, and one to a sheet can be typed without its `#`: `Sheet2!B3`.
