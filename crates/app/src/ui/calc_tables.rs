@@ -286,8 +286,7 @@ impl App {
         let r = if (r.f0, r.c0) == (r.f1, r.c1) { sheet::whole_block(&h, f, c) } else { r };
         // Of a whole sheet, or of whole columns, what has something.
         let r = if r.f1 + 1 == ::spreadsheet::MAX_ROWS || r.c1 + 1 == ::spreadsheet::MAX_COLS { h.in_use(r) } else { r };
-        let text = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| !matches!(x.kind, ::spreadsheet::Kind::Num | ::spreadsheet::Kind::Blank));
-        let header = r.f1 > r.f0 && (r.c0..=r.c1).all(|c| text(r.f0, c));
+        let header = v.workbook.has_titles(&h, r);
         let style = style_place(Some(table_styles::DEFAULT));
         self.open_dialog(Box::new(NewTable { header, style }), vec![(RANGE, ::spreadsheet::r1c1::cells(r))], RANGE);
     }

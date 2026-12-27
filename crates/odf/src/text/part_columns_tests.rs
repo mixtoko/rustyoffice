@@ -88,3 +88,21 @@ fn write_for_libreoffice() {
         std::fs::write(format!("{dir}/{name}.docx"), docx).unwrap();
     }
 }
+
+/// With endnotes, a page in columns closes LibreOffice: they go in sections. Without them, in the page.
+#[test]
+fn a_page_in_columns_with_endnotes_uses_sections() {
+    for end in [false, true] {
+        let mut e = Editor::blank();
+        let s = e.write((e.start(), e.start()), "One two", &[]).unwrap();
+        e.columns(s, 2).unwrap();
+        let s = (e.start(), e.start());
+        e.insert_note(s, end).unwrap();
+        let before = parts(&e.doc);
+        let o = from_docx(&e.bytes().unwrap()).unwrap();
+        let mut q = ooxml::Package::from_bytes(o.bytes.clone()).unwrap();
+        let mut has = |part: &str, t: &str| String::from_utf8(q.part(part).unwrap().to_vec()).unwrap().contains(t);
+        assert_eq!((has("content.xml", "<text:section "), has("styles.xml", "<style:columns ")), (end, !end));
+        assert_eq!(parts(&open(&to_docx(&o.bytes).unwrap().bytes)), before);
+    }
+}

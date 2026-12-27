@@ -49,8 +49,9 @@ impl App {
             return;
         }
         let Some((i, _, at)) = self.active() else { return };
-        let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
-        let (block, header) = dialog::block_of(&h, Range::single(at.0, at.1), at);
+        let Some(v) = self.sheet_view() else { return };
+        let Some(h) = v.sheet() else { return };
+        let (block, header) = dialog::block_of(&v.workbook, &h, Range::single(at.0, at.1), at);
         let block = Range { c0: block.c0.min(at.1), c1: block.c1.max(at.1), ..block };
         let done = self.edit(|e, v| {
             if h.protected && (block.f0 + header as u32..=block.f1).any(|f| !v.workbook.is_open(&h, f, at.1)) {

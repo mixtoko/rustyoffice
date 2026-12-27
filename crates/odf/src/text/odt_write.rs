@@ -254,6 +254,14 @@ fn settings(d: &Doc, marks: bool) -> String {
     o
 }
 
+/// Whether a note of the text goes at the end.
+fn has_endnotes(d: &Doc) -> bool {
+    let mut any = false;
+    for s in &d.sections {
+        super::references::each_paragraph(&s.blocks, &mut |p| any |= p.ins.iter().any(|x| matches!(x, Ins::Note { final_: true, .. })));
+    }
+    any
+}
 pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     let mut e = OdtWriter {
         d,
@@ -330,8 +338,12 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     // Pages first: their headers use the automatic styles of styles.xml.
     let mut pages = String::new();
     let mut master_pages = String::new();
-    // Columns of only a part of the page go in a section, and not in the page.
-    let part_of_page = |i: usize| d.sections[i].page.columns > 1 && (d.sections[i].continuous || d.sections.get(i + 1).is_some_and(|n| n.continuous));
+    // Columns of only a part of the page go in a section, and not in the page. With endnotes, all of
+    // them do, as LibreOffice writes them: it closes when the notes come after a page in columns.
+    let sections_only = !d.endnotes_apart && d.sections.iter().any(|s| s.page.columns > 1) && has_endnotes(d);
+    // Those notes need something under the last columns, and these even: it closed or lost lines.
+    let ends = sections_only && d.sections.last().is_some_and(|s| s.page.columns > 1);
+    let part_of_page = |i: usize| d.sections[i].page.columns > 1 && (sections_only || d.sections[i].continuous || d.sections.get(i + 1).is_some_and(|n| n.continuous));
     let page_of = |i: usize| {
         let mut p = d.sections[i].page.clone();
         if part_of_page(i) {
@@ -405,7 +417,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         }
         if columns {
             // As in Word: only when something goes on below, on the same page.
-            let balanced = d.sections.get(i + 1).is_some_and(|n| n.continuous);
+            let balanced = d.sections.get(i + 1).map_or(ends, |n| n.continuous);
             // An index has columns of its own.
             let index = matches!(s.blocks[..], [Block::Index(_)]) && b.starts_with("<text:") && !b.starts_with("<text:p ");
             let mut name = match whole {
@@ -436,6 +448,11 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     }
     open.iter().for_each(|_| e.close_section(&mut body));
     let mut common_styles = e.common();
+    if ends {
+        let name = encode(super::named_sections::COLUMNS_END);
+        let _ = write!(body, "<text:p text:style-name=\"{name}\"/>");
+        let _ = write!(common_styles, "<style:style style:name=\"{name}\" style:display-name=\"{}\" style:family=\"paragraph\"><style:paragraph-properties fo:margin-top=\"0cm\" fo:margin-bottom=\"0cm\" fo:line-height=\"100%\"/><style:text-properties fo:font-size=\"2pt\"/></style:style>", super::named_sections::COLUMNS_END);
+    }
     if body.contains(INDEX_LINK) && !common_styles.contains("style:name=\"Index_20_Link\"") {
         common_styles.push_str("<style:style style:name=\"Index_20_Link\" style:display-name=\"Index Link\" style:family=\"text\"/>");
     }
