@@ -359,7 +359,7 @@ pub struct Editor {
     /// The last paragraph written in, until its cell is left: see `cell_numbers`.
     typed_in: Option<u32>,
     /// Where a link that was chosen is being written over: what is typed there next is still in it.
-    over_link: Option<TextPos>,
+    over_link: Option<(TextPos, bool)>,
     /// Find and replace options.
     pub search: Search,
     /// Replaces only where the text has this format.
@@ -2486,6 +2486,7 @@ impl Editor {
         self.saved = u64::MAX;
     }
     pub fn close_group(&mut self) {
+        self.over_link = None;
         if let Some(p) = self.done.last_mut() {
             p.opened = false;
         }
@@ -3362,7 +3363,7 @@ impl Editor {
             self.close_step();
         }
         // A link that was chosen and is being written over goes on being it.
-        let last = Some(sel.0).filter(|at| typed && !over && gap.is_none() && !s.contains(['\n', '\t']) && self.over_link == Some(*at) && self.done.last().is_some_and(|u| u.opened && u.after == sel));
+        let last = Some(sel.0).filter(|at| typed && !over && gap.is_none() && !s.contains(['\n', '\t']) && self.over_link.is_some_and(|(p, fixed)| p == *at && self.done.last().is_some_and(|u| (u.opened || fixed) && u.after == sel)));
         let last = last.and_then(|at| self.logical(at.p).get(..at.i as usize)?.chars().next_back());
         let mark = self.step_mark();
         let r = self.step(sel, typed, |e| {
@@ -3435,7 +3436,7 @@ impl Editor {
         }
         let goes_on = last.is_some() || sel.0 != sel.1 && format.is_empty() && s.chars().count() <= 2;
         let ends = goes_on && self.place(r.1.p).is_ok_and(|(_, _, p)| leaves_link(&p, &self.fonts(r.1.p), r.1.i));
-        self.over_link = ends.then_some(r.1);
+        self.over_link = ends.then_some((r.1, false));
         Ok(r)
     }
     /// Pastes text: each line is a paragraph.

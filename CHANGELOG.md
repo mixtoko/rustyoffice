@@ -93,12 +93,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: the title of a table of a web page (its caption) is no longer lost: it is a paragraph above the table, or below it, and the title again when the page is saved.
 - RustyWriter: a horizontal line of a web page keeps its thickness, its width and its colour when it is saved.
 - RustyWriter: a document with page breaks, columns or notes saved as a web page says the first time that they are not kept, and not the second; and a date in it is not left out from the second time on.
-- RustyCalc: nothing that is pasted stays hidden under a merged cell that was there: it comes apart if it covers something of what arrives.
+- RustyCalc: nothing that is pasted stays hidden under a merged cell that was there: it comes apart if it covers something of what arrives, also with Paste Special.
+- RustyImpress and RustyDraw: a picture or a shape pasted while writing in a text goes in the slide. It was written as "[1 shape]".
 - RustyCalc: "1 234,50 €" with a hard space, "−12,5" with the minus sign of printers and dates with parts of a second are pasted as numbers and dates, and not as texts. A time can be typed with parts of a second too.
 - RustyCalc: the total of a column of hours in a table goes beyond a day: 28:30 and not 4:30.
 - **RustyImpress: a picture copied and pasted in a slide whose content is still empty takes its place**, as an inserted one. It was put over "Click to add text".
 - RustyCalc: columns of an ODS saved by an earlier version also widen for the date or the amount that is typed, if nobody had resized them.
-- RustyWriter, RustyImpress and RustyDraw: typing over a link that is selected keeps the whole new text in the link, and not only its first letter.
+- RustyWriter, RustyImpress and RustyDraw: typing over a link that is selected keeps the whole new text in the link, and not only its first letter, also when autocorrect changes something of it.
 - RustyWriter: typing or pasting right after deleting or cutting a word puts back the space that went with it, so "one two three" with another word instead of "two" is no longer "onenew three". A word with its full stop has its spaces too.
   So it is if the space was selected with the word, as Ctrl+Shift+Right does, or if what comes there is a date, a note or an equation. Typing a space after the new word leaves one and not two, and so does deleting it
   letter by letter.

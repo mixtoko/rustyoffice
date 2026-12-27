@@ -303,7 +303,7 @@ pub struct Editor {
     state: State,
     done: Vec<Step>,
     /// Where a link that was chosen is being written over, and in which text: what is typed there next is still in it.
-    over_link: Option<(u32, BodyPos)>,
+    over_link: Option<(u32, BodyPos, bool)>,
     /// Inside operations made of several steps, one inside another.
     gathering: usize,
     /// Number of the first step of the group being gathered: those after it are not kept.
@@ -1057,7 +1057,19 @@ impl Editor {
         let Some(last) = self.done.drain(k + 1..).next_back() else { return };
         (self.done[k].id, self.done[k].to, self.done[k].opened) = (last.id, last.to, None);
     }
+    /// Corrects what has just been written before the cursor, in a step of its own. A link that was being written over
+    /// goes on being it. Where the cursor is then.
+    pub fn correct(&mut self, i: usize, shape: u32, body: u32, (from, until): (BodyPos, BodyPos), s: &str, format: &[TextFormat], cur: BodyPos) -> R<(u32, BodyPos)> {
+        let over = self.over_link.is_some_and(|l| (l.0, l.1) == (body, cur));
+        self.close_group();
+        let (body, _) = self.write(i, shape, body, from, until, s, format)?;
+        self.close_group();
+        let at = BodyPos { i: (cur.i + s.len()).saturating_sub(until.i - from.i), ..cur };
+        self.over_link = over.then_some((body, at, true));
+        Ok((body, at))
+    }
     pub fn close_group(&mut self) {
+        self.over_link = None;
         if let Some(p) = self.done.last_mut() {
             p.opened = None;
         }
@@ -1794,7 +1806,7 @@ impl Editor {
         let mark = self.next;
         let key = self.d(i).map(|d| (d.sid as u64, body));
         // A link that was chosen and is being written over goes on being it.
-        let over_link = few && from == until && format.is_empty() && self.over_link.is_some_and(|(b, at)| (b, at) == (body, from)) && self.done.last().is_some_and(|u| u.opened.is_some() && u.opened == key);
+        let over_link = few && from == until && format.is_empty() && self.over_link.is_some_and(|(b, at, fixed)| (b, at) == (body, from) && (fixed || self.done.last().is_some_and(|u| u.opened.is_some() && u.opened == key)));
         let (body, (end, in_it)) = self.text(i, shape, body, few && from == until, |a, t, p| {
             let end = if over_link {
                 text_edit::write_in_link(a, t, from, s, p)
@@ -1806,7 +1818,7 @@ impl Editor {
             (end, (over_link || few && from != until) && text_edit::ends_link(t, end))
         })?;
         let r = (body, end);
-        self.over_link = in_it.then_some(r);
+        self.over_link = in_it.then_some((r.0, r.1, false));
         // The letter that takes the place of what was selected is undone with those after it.
         if few && from != until && self.gathering == 0 {
             let key = self.d(i).map(|d| (d.sid as u64, r.0));

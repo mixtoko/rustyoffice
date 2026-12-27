@@ -767,6 +767,7 @@ impl WordView {
         };
         let (text, link) = (c.text.clone(), c.link.clone());
         self.edit(f, |ed, s| {
+            let over_link = ed.is_over_link(s.1);
             ed.close_group();
             let mark = ed.step_mark();
             let before = ed.len(s.1.p) as i64;
@@ -784,6 +785,9 @@ impl WordView {
             let c = document::edit::TextPos { p: s.1.p, i: (s.1.i as i64 + ed.len(s.1.p) as i64 - before).max(0) as u32 };
             // Taken back, writing goes on after it too: what was corrected is not left chosen.
             ed.step_leaves_cursor(mark, (s.1, s.1), (c, c));
+            if over_link {
+                ed.goes_on_over_link(c);
+            }
             Ok((c, c))
         })?;
         Ok(true)
