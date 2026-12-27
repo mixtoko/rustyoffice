@@ -977,7 +977,7 @@ ese título no puede cambiar más de nivel	izenburu horrek ezin du maila gehiago
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	gelaxka konbinatuak, baliozkotze-arauak eta baldintzazko formatuak ez dira gordetzen
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	fitxategi hau aurreko bertsio batek idatzi zuen eta beste programek ez dute irekitzen: gorde ezazu konpontzeko
 este archivo lo escribió una versión anterior y puede que otros programas no lo abran: guárdalo para repararlo	fitxategi hau aurreko bertsio batek idatzi zuen eta baliteke beste programek ez irekitzea: gorde ezazu konpontzeko
-los gráficos y las tablas de un grupo girado se quedan derechos	biratutako talde bateko grafikoak eta taulak zuzen geratzen dira
+otros programas verán derechas las tablas giradas	beste programa batzuek zuzen erakutsiko dituzte biratutako taulak
 los rótulos de Fontwork se quedan con un solo color y sin el fondo ni el borde de su recuadro	Fontwork errotuluak kolore bakarrarekin geratzen dira, eta beren laukiaren atzealderik eta ertzik gabe
 el gráfico copiado no se entiende	kopiatutako grafikoa ezin da irakurri
 algunas anotaciones del PDF no se entienden y no se muestran	PDFaren ohar batzuk ez dira ulertzen eta ez dira erakusten
@@ -1363,7 +1363,7 @@ Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Gela
 Esa celda ya tiene un comentario	Gelaxka horrek badu iruzkin bat
 Escribe algo en el comentario	Idatzi zerbait iruzkinean
 Ese comentario ya tiene demasiadas respuestas	Iruzkin horrek erantzun gehiegi ditu dagoeneko
-las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	iruzkinen erantzunak iruzkin solte gisa gordetzen dira, bata bestearen atzetik
+otros programas verán las respuestas a los comentarios como comentarios sueltos, uno detrás de otro	beste programa batzuek iruzkinen erantzunak iruzkin solte gisa erakutsiko dituzte, bata bestearen atzetik
 ese comentario no se puede resolver	iruzkin hori ezin da ebatzi
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	iruzkin hori diapositibako objektu edo testu batekin doa: ezin da mugitu
 alguna imagen recortada que rellena una forma se ve entera	forma bat betetzen duen irudi moztu bat osorik ikusten da

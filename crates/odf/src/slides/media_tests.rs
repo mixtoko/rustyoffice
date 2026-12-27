@@ -135,6 +135,9 @@ fn what_libreoffice_writes_of_a_clip_is_read() {
 fn a_clip_inside_a_group_goes_both_ways() {
     let mut e = Editor::new(with_video()).unwrap();
     let film = e.media(0)[0].clone();
+    // How it plays goes with it.
+    let how = presentation::edit::MediaPlay { start: presentation::edit::MediaStart::Auto, looping: true, ..Default::default() };
+    e.set_media_play(0, film.shape, &how).unwrap();
     let s = e.insert_shape(0, 0, [10., 10., 50., 50.]).unwrap();
     e.group_shapes(0, &[(film.shape, film.bbox), (s, [10., 10., 50., 50.])]).unwrap();
     let odp = from_pptx(&e.bytes().unwrap()).unwrap();
@@ -143,6 +146,7 @@ fn a_clip_inside_a_group_goes_both_ways() {
     assert!(c.len() == 1 && c[0].video, "{c:?}");
     assert!(c[0].bbox.iter().zip(film.bbox).all(|(a, b)| (a - b).abs() < 0.5), "{:?}", c[0].bbox);
     assert_eq!(f.media_bytes(&c[0].part).unwrap(), VIDEO);
+    assert_eq!(f.media_play(0, c[0].shape), how);
 }
 
 /// What is left out of a film, how it fades, its bookmarks and its subtitles.

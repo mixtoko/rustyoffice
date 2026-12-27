@@ -3595,8 +3595,9 @@ Has dibujado en una diapositiva durante la presentación.	U hebt tijdens de pres
 Has dibujado en {} diapositivas durante la presentación.	U hebt tijdens de presentatie op {} dia's getekend.
 Los trazos se quedan como líneas que se pueden cambiar.	De penstreken blijven behouden als lijnen die u kunt wijzigen.
 Marcador (Ctrl+I)	Markeerstift (Ctrl+I)
+Goma de borrar (Ctrl+E)	Gum (Ctrl+E)
 Pluma (Ctrl+P)	Pen (Ctrl+P)
-Quitar el último trazo (Ctrl+Z)	Laatste penstreek verwijderen (Ctrl+Z)
+Deshacer el último trazo (Ctrl+Z)	Laatste penstreek ongedaan maken (Ctrl+Z)
 ¿Conservar lo dibujado?	Tekeningen behouden?
 Dibujar ›	Tekenen ›
 Ir a la diapositiva {}	Ga naar dia {}
@@ -6275,7 +6276,7 @@ Dividir en PDF	Splitsen in pdf's
 Girar la página a la derecha	Pagina rechtsom draaien
 Girar la página a la izquierda	Pagina linksom draaien
 Esto se hace en las páginas de un dibujo	Dit kan op de pagina's van een tekening
-Página girada. Las tablas y los gráficos no se pueden girar: se han quedado derechos	Pagina gedraaid. Tabellen en grafieken kunnen niet worden gedraaid: ze blijven rechtop
+Página girada. Otros programas verán derechas las tablas	Pagina gedraaid. Andere programma’s tonen de tabellen rechtop
 Escribe números de página, como 1-3, 5	Typ paginanummers, zoals 1-3, 5
 Escribe cuántas páginas lleva cada archivo	Typ hoeveel pagina's elk bestand krijgt
 Salen demasiados archivos: como mucho, {}	Te veel bestanden: hoogstens {}

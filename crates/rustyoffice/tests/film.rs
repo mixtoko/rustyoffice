@@ -154,6 +154,44 @@ fn a_video_inside_a_slide_is_in_the_video() {
     // Elsewhere each encoder puts some silence before, once in the clip and once more here.
     assert!((seen - sound).abs() < if cfg!(target_os = "linux") { 25. } else { 110. }, "{seen} {sound}");
 }
+/// The film is where its group leaves it: here upside down, on the right half, and with a shape of the group over it.
+#[test]
+fn a_video_inside_a_turned_group_is_in_the_video() {
+    let d = testdir::TempDir::new("film-group");
+    std::fs::create_dir_all(d.path()).unwrap();
+    let (video, deck, out) = (d.join("clip.mp4"), d.join("deck.pptx"), d.join("out.mp4"));
+    if let Err(e) = clip(&video, None) {
+        tell(&e);
+        assert!(cfg!(target_os = "linux"), "{e}");
+        return;
+    }
+    let mut e = Editor::blank();
+    e.new_slide(Some(0), 6).unwrap();
+    let id = e.insert_media(1, std::fs::read(&video).unwrap(), "mp4", "video/mp4", "clip", include_bytes!("poster.png").to_vec(), (640., 360.)).unwrap();
+    let (w, h) = e.sizes();
+    let at = [0., h / 4., w / 2., h / 2.];
+    e.set_boxes(1, &[(id, at)]).unwrap();
+    e.set_media_play(1, id, &MediaPlay { start: MediaStart::Auto, ..Default::default() }).unwrap();
+    // Over the left of the film, that then is on the right.
+    let bar = [0., h / 4., w / 10., h / 2.];
+    let shape = e.insert_shape(1, 0, bar).unwrap();
+    e.set_color(1, &[shape], false, Some(0x101010)).unwrap();
+    let g = e.group_shapes(1, &[(id, at), (shape, bar)]).unwrap();
+    e.set_boxes(1, &[(g, [w / 2., h / 4., w / 2., h / 2.])]).unwrap();
+    e.rotate_shapes(1, &[(g, [w / 2., h / 4., w / 2., h / 2.], 180.)]).unwrap();
+    std::fs::write(&deck, e.bytes().unwrap()).unwrap();
+    let r = Command::new(PROGRAM).arg("--convert").arg(&deck).arg(&out).env("XDG_RUNTIME_DIR", d.path()).stdin(Stdio::null()).output().unwrap();
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    let mut reel = Reel::open(&out);
+    assert_eq!(reel.ask(0).0, b'O');
+    let (inside, above, over, left) = ((0.6, 0.6), (0.6, 0.3), (0.95, 0.5), (0.25, 0.5));
+    let begins = (0..20_000).step_by(20).find(|t| reel.at(*t, inside).is_some_and(|c| near(c, COLOURS[0]))).expect("the film plays");
+    for (k, c) in COLOURS.iter().enumerate() {
+        let t = begins + k as u64 * 500 + 250;
+        let seen = [inside, above, over, left].map(|p| reel.at(t, p).unwrap());
+        assert!(near(seen[0], *c) && near(seen[1], [60; 3]) && near(seen[2], [16; 3]) && seen[3].iter().all(|c| *c > 230), "at {t}: {seen:?} and not {c:?}");
+    }
+}
 /// Each encoder puts its own silence before the sound, which is taken into account.
 #[cfg(target_os = "linux")]
 #[test]
@@ -229,4 +267,26 @@ fn a_video_of_an_unknown_kind_says_so() {
     tell(&format!("an unknown kind is answered with {} {why}", tag as char));
     assert_eq!(tag, b'X');
     assert!(why != 0 && (why == 1 || !cfg!(target_os = "linux")), "{why}");
+}
+
+/// Half a second with a tone from its middle on, made by programs that say how much silence is before it.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_sound_is_on_time_whatever_its_encoder_puts_before() {
+    let d = testdir::TempDir::new("late");
+    std::fs::create_dir_all(d.path()).unwrap();
+    for (name, b) in [("late.mp3", &include_bytes!("late.mp3")[..]), ("late.mkv", include_bytes!("late.mkv"))] {
+        let f = d.join(name);
+        std::fs::write(&f, b).unwrap();
+        let out = Command::new(PROGRAM).args(["--media-writer", "decode"]).arg(&f).stdin(Stdio::null()).output().unwrap();
+        // With no samples, there is nothing here that decodes it.
+        if out.stdout.len() <= 4 {
+            tell(&format!("no decoder for {name}"));
+            continue;
+        }
+        let v: Vec<i16> = out.stdout[4..].as_chunks::<2>().0.iter().map(|b| i16::from_le_bytes(*b)).collect();
+        let at = v.iter().position(|s| s.unsigned_abs() > 10_000).unwrap() as f32 * 1000. / HZ as f32;
+        tell(&format!("the tone of {name} begins at {at:.1} ms and it lasts {}", v.len() * 1000 / HZ));
+        assert!((at - 250.).abs() < 2., "{name}: {at}");
+    }
 }

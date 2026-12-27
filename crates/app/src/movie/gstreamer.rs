@@ -1,6 +1,8 @@
 //! Writes a video with GStreamer: frames and sound go in through two `appsrc`, and what encodes them is the
 //! first element there is of the ones known.
 use super::reel::{Pictures, Shot, Why};
+#[path = "silence.rs"]
+mod silence;
 use super::*;
 use crate::player::system::{library, recent, Message, Ptr, ASYNC_DONE, ELEMENT, EOS, ERROR};
 use crate::player::MAX_PIXELS;
@@ -448,6 +450,7 @@ pub fn samples(file: &Path) -> Result<(u32, Vec<i16>), String> {
             (g.gst_mini_object_unref)(s);
         }
     }
+    silence::Silence::of(file).take(&mut v, HZ);
     if v.is_empty() { Err(if missing { UNKNOWN_SOUND } else { "nothing to hear" }.into()) } else { Ok((HZ, v)) }
 }
 

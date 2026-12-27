@@ -211,3 +211,37 @@ fn the_next_shape_is_painted_as_the_file_says() {
     let standard = of(&part(&super::from_pptx(&b).unwrap().bytes, "styles.xml"), "standard");
     assert!(standard.contains("draw:fill-color=\"#729fcf\"") && standard.contains("svg:stroke-color=\"#3465a4\""), "{standard}");
 }
+
+/// A page turned with a table and a chart in it: the chart turns for all, and the table says it.
+#[test]
+fn a_table_and_a_chart_of_a_turned_page() {
+    use presentation::edit::Editor;
+    let mut f = render::Fonts::default();
+    let mut e = Editor::blank_drawing();
+    let t = e.insert_table(0, 2, 3).unwrap();
+    e.set_boxes(0, &[(t, [40., 20., 300., 60.])]).unwrap();
+    let g = ooxml::chart::preset::sample(ooxml::chart::preset::LINES, &["A", "B", "C"], &["a", "b", "c", "d"], &Default::default());
+    let book = ooxml::chart::data::book(&ooxml::chart::data::table(&g).rows).unwrap();
+    let c = e.insert_chart(0, &g, book, &mut f).unwrap();
+    e.set_boxes(0, &[(c, [50., 200., 200., 150.])]).unwrap();
+    let places = |e: &mut Editor| -> Vec<([f32; 4], f32)> { e.draw(0, &mut render::Fonts::default()).unwrap().1.iter().map(|s| (s.bbox, s.rotation)).collect() };
+    for (right, angle) in [(true, 90.), (true, 180.), (false, 90.), (false, 0.), (false, 270.)] {
+        e.turn_pages(&[0], right, &mut f).unwrap();
+        let was = places(&mut e);
+        assert!(was.len() == 2 && was.iter().all(|x| x.1 == angle));
+        let out = super::from_pptx_drawing(&e.bytes().unwrap()).unwrap();
+        assert_eq!(out.warnings.iter().any(|w| w.contains("las tablas giradas")), angle != 0., "{:?}", out.warnings);
+        if let Some(d) = std::env::var_os("ODF_VOLCAR").filter(|_| angle == 90.) {
+            std::fs::write(std::path::Path::new(&d).join("turned.odg"), &out.bytes).unwrap();
+        }
+        let x = part(&out.bytes, "content.xml");
+        assert_eq!(x.matches(super::TURN).count(), (angle != 0.) as usize, "{x}");
+        assert_eq!(x.split("<table:table").next().unwrap().rsplit("<draw:frame").next().unwrap().matches("draw:transform").count(), 0);
+        let b = super::to_pptx(&out.bytes).unwrap().bytes;
+        testdir::package::check("a turned page", &b);
+        let now = places(&mut Editor::new(b).unwrap());
+        for (a, b) in was.iter().zip(&now) {
+            assert!((a.1 - b.1).abs() < 0.01 && a.0.iter().zip(b.0).all(|(a, b)| (a - b).abs() < 0.3), "{angle}: {a:?} {b:?}");
+        }
+    }
+}

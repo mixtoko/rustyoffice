@@ -997,7 +997,7 @@ ese título no puede cambiar más de nivel	ce titre ne peut plus changer de nive
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	les cellules fusionnées, les règles de validation et les mises en forme conditionnelles ne sont pas enregistrées
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	ce fichier a été écrit par une version antérieure et d'autres programmes ne l'ouvrent pas : enregistrez-le pour le réparer
 este archivo lo escribió una versión anterior y puede que otros programas no lo abran: guárdalo para repararlo	ce fichier a été écrit par une version antérieure et d'autres programmes ne l'ouvriront peut-être pas : enregistrez-le pour le réparer
-los gráficos y las tablas de un grupo girado se quedan derechos	les graphiques et les tableaux d'un groupe pivoté restent droits
+otros programas verán derechas las tablas giradas	d’autres programmes montreront droits les tableaux pivotés
 los rótulos de Fontwork se quedan con un solo color y sin el fondo ni el borde de su recuadro	les textes Fontwork gardent une seule couleur et perdent le fond et la bordure de leur cadre
 el gráfico copiado no se entiende	le graphique copié est illisible
 algunas anotaciones del PDF no se entienden y no se muestran	certaines annotations du PDF ne sont pas comprises et ne sont pas affichées
@@ -1383,7 +1383,7 @@ Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Trop
 Esa celda ya tiene un comentario	Cette cellule a déjà un commentaire
 Escribe algo en el comentario	Écrivez quelque chose dans le commentaire
 Ese comentario ya tiene demasiadas respuestas	Ce commentaire a déjà trop de réponses
-las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro	les réponses aux commentaires sont enregistrées comme des commentaires séparés, l'un après l'autre
+otros programas verán las respuestas a los comentarios como comentarios sueltos, uno detrás de otro	d’autres programmes montreront les réponses aux commentaires comme des commentaires séparés, l’un après l’autre
 ese comentario no se puede resolver	ce commentaire ne peut pas être résolu
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	ce commentaire est lié à un objet ou à un texte de la diapositive : il ne peut pas être déplacé
 alguna imagen recortada que rellena una forma se ve entera	une image rognée qui remplit une forme apparaît entière

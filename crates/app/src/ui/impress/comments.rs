@@ -28,8 +28,6 @@ struct Note {
     k: Option<usize>,
     comment: Comment,
     count: usize,
-    /// Whether it can be answered: in a drawing, the file could not say it.
-    answers: bool,
 }
 struct Comments {
     /// Slide, place in it and what is shown.
@@ -156,8 +154,8 @@ impl App {
                 c
             }
         };
-        let (text, answers) = (comment.text.clone(), !v.is_drawing());
-        self.open_dialog(Box::new(Note { slide: i, k, comment, count: list.len(), answers }), vec![(TEXT, text)], TEXT);
+        let text = comment.text.clone();
+        self.open_dialog(Box::new(Note { slide: i, k, comment, count: list.len() }), vec![(TEXT, text)], TEXT);
         // The cursor goes after what is written, not over it.
         if let Some(c) = self.dialog.as_mut().and_then(|d| d.fields.get_mut(&TEXT)) {
             c.set(c.text.len(), false);
@@ -167,15 +165,10 @@ impl App {
     pub(super) fn comment_menu(&mut self, x: f32, y: f32) -> bool {
         let Some(v) = self.slides() else { return false };
         let Some(k) = Some(v.position.canvas).filter(|c| inside(*c, x, y)).and_then(|_| v.comment_at(x, y)) else { return false };
-        let (drawing, i) = (v.is_drawing(), v.current);
+        let i = v.current;
         let Some(c) = v.comments_of(i).get(k).cloned() else { return false };
         let of = |a: CommentCmd| obj(OpO::Comment(a, k as u16));
-        let mut o = vec![];
-        // As in its dialog: the file of a drawing could not say it.
-        if !drawing {
-            o.push(op("Responder…", "", of(CommentCmd::Reply)));
-        }
-        o.push(op("Editar…", "", of(CommentCmd::Edit)));
+        let mut o = vec![op("Responder…", "", of(CommentCmd::Reply)), op("Editar…", "", of(CommentCmd::Edit))];
         if c.newer {
             o.push(op(if c.done { "Reabrir" } else { "Resolver" }, "", of(CommentCmd::Resolve)));
         }
@@ -256,7 +249,7 @@ impl Content for Note {
         }
         v.push(vec![Control::Lines { id: TEXT, width: 400., rows: 6 }]);
         let mut b = vec![];
-        if self.k.is_some() && self.answers {
+        if self.k.is_some() {
             b.push(Control::Button { id: REPLY, text: "Responder…".into() });
         }
         if self.k.is_some() {
@@ -462,19 +455,17 @@ mod tests {
             let v = menu(&mut b);
             let of = |c| obj(OpO::Comment(c, 0));
             let want = [of(CommentCmd::Reply), of(CommentCmd::Edit), of(CommentCmd::Delete)];
-            assert_eq!(v.iter().map(|c| c.1).collect::<Vec<_>>(), want[drawing as usize..]);
-            if !drawing {
-                b.app.make(of(CommentCmd::Reply));
-                b.app.dialog.as_mut().unwrap().set(SAID, "Two");
-                b.app.dialog_action(Act::Accept);
-                assert_eq!(b.app.slides().unwrap().comments_of(0).len(), 2);
-            }
+            assert_eq!(v.iter().map(|c| c.1).collect::<Vec<_>>(), want);
+            b.app.make(of(CommentCmd::Reply));
+            b.app.dialog.as_mut().unwrap().set(SAID, "Two");
+            b.app.dialog_action(Act::Accept);
+            assert_eq!(b.app.slides().unwrap().comments_of(0).len(), 2);
             b.app.make(of(CommentCmd::Edit));
             assert!(b.app.dialog.take().is_some());
             b.app.make(of(CommentCmd::Delete));
             assert!(b.app.slides().unwrap().comments_of(0).is_empty(), "with its answers");
             b.app.make(Action::Undo);
-            assert_eq!(b.app.slides().unwrap().comments_of(0).len(), 2 - drawing as usize);
+            assert_eq!(b.app.slides().unwrap().comments_of(0).len(), 2);
             // Beside the mark, that of always.
             b.paint();
             b.app.right_click(m[0] + 200., m[1] + 60.);

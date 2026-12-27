@@ -3595,8 +3595,9 @@ Has dibujado en una diapositiva durante la presentación.	Podczas pokazu rysowan
 Has dibujado en {} diapositivas durante la presentación.	Liczba slajdów, na których rysowano podczas pokazu: {}.
 Los trazos se quedan como líneas que se pueden cambiar.	Pociągnięcia pozostaną jako linie, które można zmieniać.
 Marcador (Ctrl+I)	Zakreślacz (Ctrl+I)
+Goma de borrar (Ctrl+E)	Gumka (Ctrl+E)
 Pluma (Ctrl+P)	Pióro (Ctrl+P)
-Quitar el último trazo (Ctrl+Z)	Usuń ostatnie pociągnięcie (Ctrl+Z)
+Deshacer el último trazo (Ctrl+Z)	Cofnij ostatnie pociągnięcie (Ctrl+Z)
 ¿Conservar lo dibujado?	Zachować rysunek?
 Dibujar ›	Rysuj ›
 Ir a la diapositiva {}	Przejdź do slajdu {}
@@ -6275,7 +6276,7 @@ Dividir en PDF	Podziel na PDF
 Girar la página a la derecha	Obróć stronę w prawo
 Girar la página a la izquierda	Obróć stronę w lewo
 Esto se hace en las páginas de un dibujo	Robi się to na stronach rysunku
-Página girada. Las tablas y los gráficos no se pueden girar: se han quedado derechos	Strona obrócona. Tabel i wykresów nie można obrócić: pozostały w pionie
+Página girada. Otros programas verán derechas las tablas	Strona obrócona. Inne programy pokażą jej tabele prosto
 Escribe números de página, como 1-3, 5	Wpisz numery stron, na przykład 1-3, 5
 Escribe cuántas páginas lleva cada archivo	Wpisz, ile stron ma mieć każdy plik
 Salen demasiados archivos: como mucho, {}	Za dużo plików: najwyżej {}

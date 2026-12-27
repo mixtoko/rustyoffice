@@ -589,6 +589,7 @@ impl App {
             match k {
                 Key::Char('p') => self.pen_cmd(PenCmd::Tool(Tool::Pen)),
                 Key::Char('i') => self.pen_cmd(PenCmd::Tool(Tool::Marker)),
+                Key::Char('e') => self.pen_cmd(PenCmd::Tool(Tool::Eraser)),
                 Key::Char('z') => self.pen_cmd(PenCmd::Undo),
                 // As in PowerPoint: the laser pointer, and the arrow again.
                 Key::Char('l') => return self.show_cmd(ShowCmd::Laser),

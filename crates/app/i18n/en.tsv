@@ -3659,8 +3659,9 @@ Has dibujado en una diapositiva durante la presentación.	You drew on one slide 
 Has dibujado en {} diapositivas durante la presentación.	You drew on {} slides during the show.
 Los trazos se quedan como líneas que se pueden cambiar.	The strokes stay as lines that can be changed.
 Marcador (Ctrl+I)	Highlighter (Ctrl+I)
+Goma de borrar (Ctrl+E)	Eraser (Ctrl+E)
 Pluma (Ctrl+P)	Pen (Ctrl+P)
-Quitar el último trazo (Ctrl+Z)	Remove the Last Stroke (Ctrl+Z)
+Deshacer el último trazo (Ctrl+Z)	Undo the Last Stroke (Ctrl+Z)
 ¿Conservar lo dibujado?	Keep the Drawing?
 Dibujar ›	Draw ›
 Ir a la diapositiva {}	Go to slide {}
@@ -6341,7 +6342,7 @@ Dividir en PDF	Split into PDFs
 Girar la página a la derecha	Rotate Page Right
 Girar la página a la izquierda	Rotate Page Left
 Esto se hace en las páginas de un dibujo	This is done on the pages of a drawing
-Página girada. Las tablas y los gráficos no se pueden girar: se han quedado derechos	Page rotated. Tables and charts cannot be rotated: they stay upright
+Página girada. Otros programas verán derechas las tablas	Page turned. Other programs will show its tables upright
 Escribe números de página, como 1-3, 5	Type page numbers, such as 1-3, 5
 Escribe cuántas páginas lleva cada archivo	Type how many pages go in each file
 Salen demasiados archivos: como mucho, {}	Too many files: {} at most

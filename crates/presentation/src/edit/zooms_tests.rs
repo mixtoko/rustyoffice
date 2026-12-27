@@ -231,6 +231,40 @@ fn a_summary_of_another_size() {
     assert_eq!(inner(&mut e), after);
     testdir::package::check("a summary of another size", &e.bytes().unwrap());
 }
+/// The same when it is the slide that changes, with all that is on it, or the group that a summary is in.
+#[test]
+fn a_summary_of_a_slide_of_another_size() {
+    let mut e = four();
+    let to = [0, 1].map(|i| (i, png(i as u8), format!("S{i}")));
+    let at = e.insert_summary_zoom(&to, ["Summary", "Summary", "Before"]).unwrap();
+    // The pictures that PowerPoint puts inside the frame, on the slide, and those that others show.
+    let both = |e: &mut Editor| {
+        let x = e.xml(at).unwrap();
+        let of = |p: &Elem, k: &str, a: &str| p.child(k).unwrap().attr(a).unwrap().parse::<f32>().unwrap() / EMU;
+        let frame = first(&x.0.root, "graphicFrame").unwrap().child("xfrm").unwrap();
+        let mut inner = vec![];
+        objects(first(&x.0.root, "summaryZm").unwrap(), &mut inner);
+        let inner: Vec<[f32; 4]> = inner.iter().map(|z| {
+            let p = first(z, "spPr").unwrap().child("xfrm").unwrap();
+            [of(frame, "off", "x") + of(p, "off", "x"), of(frame, "off", "y") + of(p, "off", "y"), of(p, "ext", "cx"), of(p, "ext", "cy")]
+        }).collect();
+        let seen: Vec<[f32; 4]> = e.draw(at, &mut Fonts::default()).unwrap().0.links.iter().map(|l| l.bbox).collect();
+        (inner, seen)
+    };
+    let same = |(a, b): (Vec<[f32; 4]>, Vec<[f32; 4]>)| {
+        assert_eq!((a.len(), b.len()), (2, 2));
+        assert!(a.iter().flatten().zip(b.iter().flatten()).all(|(a, b)| (a - b).abs() < 0.1), "{a:?} {b:?}");
+    };
+    same(both(&mut e));
+    let (w, h) = e.sizes();
+    for (kw, kh) in [(0.5, 0.5), (1., 2.), (0.75, 1.)] {
+        e.set_slide_size(w * kw, h * kh, true).unwrap();
+        same(both(&mut e));
+        testdir::package::check("a summary of a slide of another size", &e.bytes().unwrap());
+        e.undo(false);
+        same(both(&mut e));
+    }
+}
 #[test]
 fn beside_a_title_wherever_it_is() {
     for (title, area) in [(None, (0.27, 0.92)), (Some([0.05, 0.24]), (0.27, 0.92)), (Some([0.25, 0.55]), (0.57, 0.92)), (Some([0.7, 0.9]), (0.06, 0.68)), (Some([0., 1.]), (0.27, 0.92))] {

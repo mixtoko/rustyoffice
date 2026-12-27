@@ -113,10 +113,16 @@ impl SlidesView {
     }
     pub(super) fn cells_layer(&self, o: &mut Vec<Command>, t: &Theme) {
         let Some((id, g)) = self.chosen_cells() else { return };
-        let k = self.position.k;
-        for c in self.shape(id).into_iter().flat_map(|f| &f.cells).filter(|c| g.holds(c.row, c.col)) {
-            let p = self.to_screen(None, (c.bbox[0], c.bbox[1]));
-            o.push(Command::Overlay { x: p.0, y: p.1, w: c.bbox[2] * k, h: c.bbox[3] * k, color: t.accent, alpha: 0.3 });
+        let Some(f) = self.shape(id) else { return };
+        for c in f.cells.iter().filter(|c| g.holds(c.row, c.col)) {
+            let [x, y, w, h] = c.bbox;
+            let corners = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)].map(|p| self.to_screen(Some(f), p));
+            o.push(if f.rotation == 0. {
+                let ((x, y), (to, below)) = (corners[0], corners[2]);
+                Command::Overlay { x, y, w: to - x, h: below - y, color: t.accent, alpha: 0.3 }
+            } else {
+                Command::Figure(Box::new(render::Figure { contours: vec![(corners.to_vec(), true)], fill: Some(render::Paint::Solid(t.accent, 0.3)), stroke: None }))
+            });
         }
     }
 }
@@ -522,6 +528,57 @@ mod tests {
         b.app.make(obj(OpO::SplitDialog));
         b.app.dialog_action(Act::Accept);
         assert_eq!(count(&mut b, id), 14);
+    }
+    /// A table on a page that was turned: its cells, its letters and its lines are where they are seen.
+    #[test]
+    fn a_turned_table_is_worked_in_as_any() {
+        let mut b = Bench::new();
+        b.app.new_drawing();
+        b.app.prepare_slides().unwrap();
+        let v = b.app.slides().unwrap();
+        let id = v.editor.as_mut().unwrap().insert_table(0, 3, 3).unwrap();
+        b.paint();
+        b.app.make(super::super::deck::deck(super::super::deck::DeckCmd::TurnPage(true)));
+        b.paint();
+        let at = |b: &mut Bench, r: usize, c: usize, (kx, ky): (f32, f32)| {
+            let v = b.app.slides().unwrap();
+            let f = v.shape(id).unwrap();
+            let x = f.cells.iter().find(|x| (x.row, x.col) == (r, c)).unwrap().bbox;
+            assert_eq!(f.rotation, 90.);
+            v.to_screen(Some(f), (x[0] + x[2] * kx, x[1] + x[3] * ky))
+        };
+        // The first row is at the right, from top to bottom.
+        let (p, q, r) = (at(&mut b, 0, 0, (0.5, 0.5)), at(&mut b, 0, 2, (0.5, 0.5)), at(&mut b, 2, 0, (0.5, 0.5)));
+        assert!((p.0 - q.0).abs() < 0.1 && q.1 > p.1 + 20. && r.0 < p.0 - 10.);
+        for _ in 0..2 {
+            b.click(q.0, q.1);
+            b.paint();
+        }
+        assert_eq!(b.app.slides().unwrap().current_cell(), Some((0, 2)));
+        "Hi".chars().for_each(|c| drop(b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()))));
+        b.paint();
+        let first = at(&mut b, 0, 0, (0.5, 0.5));
+        b.app.move_to(first.0, first.1);
+        b.app.press(first.0, first.1, Mods::default(), 1);
+        let to = at(&mut b, 1, 1, (0.5, 0.5));
+        b.app.move_to(to.0, to.1);
+        b.paint();
+        b.app.release(to.0, to.1);
+        assert_eq!(b.app.slides().unwrap().chosen_cells(), Some((id, CellRange::new((0, 0), (1, 1)))));
+        b.paint();
+        // The line after a column goes up and down.
+        let line = at(&mut b, 1, 0, (1., 0.5));
+        let v = b.app.slides().unwrap();
+        assert_eq!(v.table_line_cursor(line.0, line.1), Some(Cursor::RowResize));
+        let (k, wide) = (v.position.k, v.shape(id).unwrap().cells[0].bbox[2]);
+        b.app.press(line.0, line.1, Mods::default(), 1);
+        b.app.move_to(line.0, line.1 + 30.);
+        b.paint();
+        b.app.release(line.0, line.1 + 30.);
+        b.paint();
+        let v = b.app.slides().unwrap();
+        assert!((v.shape(id).unwrap().cells[0].bbox[2] - wide - 30. / k).abs() < 0.5);
+        assert!(v.shape(id).unwrap().cells[2].text.checkpoints.iter().any(|h| h.log.contains("Hi")));
     }
     /// The menu asked for over a cell is about that one, not about the one being written in.
     #[test]

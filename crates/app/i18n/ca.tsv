@@ -3659,8 +3659,9 @@ Has dibujado en una diapositiva durante la presentación.	Has dibuixat en una di
 Has dibujado en {} diapositivas durante la presentación.	Has dibuixat en {} diapositives durant la presentació.
 Los trazos se quedan como líneas que se pueden cambiar.	Els traços queden com a línies que es poden canviar.
 Marcador (Ctrl+I)	Marcador (Ctrl+I)
+Goma de borrar (Ctrl+E)	Goma d’esborrar (Ctrl+E)
 Pluma (Ctrl+P)	Ploma (Ctrl+P)
-Quitar el último trazo (Ctrl+Z)	Treu l'últim traç (Ctrl+Z)
+Deshacer el último trazo (Ctrl+Z)	Desfés l’últim traç (Ctrl+Z)
 ¿Conservar lo dibujado?	Vols conservar el que has dibuixat?
 Dibujar ›	Dibuixa ›
 Ir a la diapositiva {}	Ves a la diapositiva {}
@@ -6339,7 +6340,7 @@ Dividir en PDF	Divideix en PDF
 Girar la página a la derecha	Gira la pàgina a la dreta
 Girar la página a la izquierda	Gira la pàgina a l'esquerra
 Esto se hace en las páginas de un dibujo	Això es fa a les pàgines d'un dibuix
-Página girada. Las tablas y los gráficos no se pueden girar: se han quedado derechos	Pàgina girada. Les taules i els gràfics no es poden girar: s'han quedat drets
+Página girada. Otros programas verán derechas las tablas	Pàgina girada. Altres programes en veuran dretes les taules
 Escribe números de página, como 1-3, 5	Escriviu números de pàgina, com ara 1-3, 5
 Escribe cuántas páginas lleva cada archivo	Escriviu quantes pàgines té cada fitxer
 Salen demasiados archivos: como mucho, {}	Surten massa fitxers: com a màxim, {}

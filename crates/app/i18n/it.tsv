@@ -3659,8 +3659,9 @@ Has dibujado en una diapositiva durante la presentación.	Hai disegnato su una d
 Has dibujado en {} diapositivas durante la presentación.	Hai disegnato su {} diapositive durante la presentazione.
 Los trazos se quedan como líneas que se pueden cambiar.	I tratti restano come linee modificabili.
 Marcador (Ctrl+I)	Evidenziatore (Ctrl+I)
+Goma de borrar (Ctrl+E)	Gomma (Ctrl+E)
 Pluma (Ctrl+P)	Penna (Ctrl+P)
-Quitar el último trazo (Ctrl+Z)	Rimuovi l'ultimo tratto (Ctrl+Z)
+Deshacer el último trazo (Ctrl+Z)	Annulla l’ultimo tratto (Ctrl+Z)
 ¿Conservar lo dibujado?	Conservare i disegni?
 Dibujar ›	Disegna ›
 Ir a la diapositiva {}	Vai alla diapositiva {}
@@ -6339,7 +6340,7 @@ Dividir en PDF	Dividi in PDF
 Girar la página a la derecha	Ruota la pagina a destra
 Girar la página a la izquierda	Ruota la pagina a sinistra
 Esto se hace en las páginas de un dibujo	Questo si fa nelle pagine di un disegno
-Página girada. Las tablas y los gráficos no se pueden girar: se han quedado derechos	Pagina ruotata. Le tabelle e i grafici non si possono ruotare: restano dritti
+Página girada. Otros programas verán derechas las tablas	Pagina ruotata. Altri programmi ne mostreranno le tabelle diritte
 Escribe números de página, como 1-3, 5	Scrivi dei numeri di pagina, come 1-3, 5
 Escribe cuántas páginas lleva cada archivo	Scrivi quante pagine ha ogni file
 Salen demasiados archivos: como mucho, {}	Troppi file: al massimo {}
