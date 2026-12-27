@@ -368,6 +368,35 @@ fn an_account_grows_its_column() {
     write(&mut b, "F1", "x");
     assert!(width(&mut b, 4) > usual * 1.5);
 }
+/// Whoever fills in a protected template sees the date that they write.
+#[test]
+fn a_date_is_seen_in_a_protected_sheet() {
+    let mut b = book(&[("A1", "Fecha")]);
+    let usual = width(&mut b, 1);
+    select(&mut b, "B1");
+    b.app.stylize(&|_, _, _| vec![::spreadsheet::Restyle::Locked(false)]);
+    b.app.edit(|e, v| e.protect(&mut v.workbook, 0, true)).unwrap();
+    "20/12/2026".chars().for_each(|c| _ = b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string())));
+    b.key(Key::Enter, false);
+    assert_eq!(shown(&mut b, "B1"), "20/12/2026");
+    assert!(width(&mut b, 1) > usual);
+}
+/// A total with decimals was seen as 5,87E+09; its decimals may go, but no column grows only for them.
+#[test]
+fn a_total_with_decimals_is_not_a_power_of_ten() {
+    let mut b = book(&[("A1", "5866374773,5"), ("B1", "33,3333333333333"), ("C1", "1553867,96")]);
+    let usual = width(&mut b, 3);
+    let edit = |b: &mut Bench, a: &str, t: &str| {
+        select(b, a);
+        t.chars().for_each(|c| _ = b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string())));
+        b.key(Key::Enter, false);
+    };
+    edit(&mut b, "A2", "=A1*1");
+    edit(&mut b, "B2", "=B1*1");
+    edit(&mut b, "C2", "=C1*1");
+    assert!(width(&mut b, 0) > usual, "{}", width(&mut b, 0));
+    assert_eq!((width(&mut b, 1), width(&mut b, 2)), (usual, usual));
+}
 /// What the program writes is seen: the column grows, unless somebody chose its width.
 #[test]
 fn a_column_grows_for_what_is_written() {
