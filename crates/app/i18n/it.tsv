@@ -3884,10 +3884,12 @@ ya existe {}	{} esiste già
 Marcar	Seleziona
 No se puede rellenar: {}	Impossibile compilare: {}
 Quien firmó el PDF no permite cambiarlo	Chi ha firmato il PDF non permette di modificarlo
+Fuentes que no van en el libro, porque no lo permiten o por su tamaño: {}	Tipi di carattere esclusi dal libro, perché non lo consentono o per le dimensioni: {}
 Rellenar «{}»	Compila «{}»
 Los permisos del PDF no dejan rellenar el formulario	Le autorizzazioni del PDF non permettono di compilare il modulo
 el archivo ha cambiado mientras se rellenaba	il file è cambiato durante la compilazione
 «{}» admite {} caracteres como mucho	«{}» accetta al massimo {} caratteri
+«{}» es una fecha: escríbela como {}	«{}» è una data: scrivila come {}
 * Hay que rellenarlo	* Obbligatorio
 Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Questo modulo calcola o controlla alcuni campi con script, che RustyOffice non esegue: controlla tu quei valori.
 Tiene campos que no se pueden rellenar aquí: se quedan como están.	Ha campi che non si possono compilare qui: restano come sono.
@@ -6497,6 +6499,31 @@ Resaltar los campos de combinación	Evidenzia campi unione
 Pegar como imagen	Incolla come immagine
 Elige solo un objeto	Selezionare un solo oggetto
 Lo que va en la línea del texto no se puede ocultar: cambia antes su ajuste	Ciò che è in linea con il testo non può essere nascosto: modificare prima la disposizione
+Celdas con datos	Celle con dati
+Enlaces	Collegamenti
+Esta hoja	Questo foglio
+Estadísticas del libro	Statistiche della cartella di lavoro
+Estadísticas del libro…	Statistiche della cartella di lavoro…
+La tabla dinámica no tiene ningún campo en Filtros	La tabella pivot non ha alcun campo in Filtri
+Otros objetos	Altri oggetti
+Páginas de filtro de informe	Pagine del filtro del rapporto
+Páginas de filtro de informe…	Pagine del filtro del rapporto…
+Páginas de filtro	Pagine del filtro
+Se hace una hoja con la tabla para cada valor de este filtro.	Viene creato un foglio con la tabella per ogni valore di questo filtro.
+Se han hecho {} hojas	Fogli creati: {}
+Se han hecho {} hojas: faltan {} valores, que ya no caben	Fogli creati: {}. Valori esclusi perché non c’è più posto: {}
+Tablas dinámicas	Tabelle pivot
+Ancho predeterminado	Larghezza predefinita
+Ancho predeterminado…	Larghezza predefinita…
+El de las columnas que no tienen uno propio.	Quella delle colonne che non ne hanno una propria.
+Color o escala de grises	Colore o scala di grigi
+En blanco y negro	In bianco e nero
+En color	A colori
+En escala de grises	In scala di grigi
+Goma de borrar	Gomma
+Grosor del lápiz	Spessore della matita
+Arrastra sobre las líneas dibujadas a mano para borrarlas. Esc lo deja	Trascina sulle linee disegnate a mano per cancellarle. Esc per smettere
+Rotulador	Evidenziatore
 el archivo está dañado: aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	il file è danneggiato: ecco quello che si è potuto leggere. L'originale non viene modificato: salvalo con un altro nome
 un PDF	un PDF
 un archivo de texto	un file di testo

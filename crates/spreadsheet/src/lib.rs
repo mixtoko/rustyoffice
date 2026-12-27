@@ -184,6 +184,7 @@ pub mod areas;
 pub mod blank;
 pub mod cameras;
 pub mod cells;
+pub mod census;
 pub mod allowed_ranges;
 mod text_numbers;
 mod titles;

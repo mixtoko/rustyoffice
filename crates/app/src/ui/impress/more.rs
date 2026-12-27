@@ -42,6 +42,7 @@ pub(in crate::ui) struct Extra {
     /// Scale that fits the slide in its area, from the last placing.
     pub fitting: f32,
     pub mode: Mode,
+    pub tone: super::tone::Tone,
     pub matches: Vec<Match>,
     pub which: usize,
     /// While what to look for is typed: the place from where, and the one that shows what was found.
@@ -420,6 +421,7 @@ impl App {
                 v.extend(self.view_options());
                 self.menu_op(o, v);
             }
+            Op::Tone(t) => self.see_in(t),
             Op::Mode(m) => {
                 let mode = [Mode::Normal, Mode::Sorter, Mode::Master, Mode::Outline, Mode::NotesPage][m as usize % 5];
                 if matches!(mode, Mode::Master | Mode::Outline) {

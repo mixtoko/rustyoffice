@@ -375,6 +375,12 @@ impl Shape {
     }
 }
 
+/// The `xdr:sp` of what was drawn by hand.
+fn ink_xml(s: &ooxml::ink::Stroke, id: u32) -> String {
+    let [_, _, w, h] = s.bbox().map(|v| (v as f64 * 12_700.) as i64);
+    let (name, geometry, line) = (ooxml::word("Línea a mano alzada"), s.geometry(), s.line("a"));
+    format!("<xdr:sp xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\" macro=\"\" textlink=\"\"><xdr:nvSpPr><xdr:cNvPr id=\"{id}\" name=\"{name} {id}\"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{w}\" cy=\"{h}\"/></a:xfrm>{geometry}<a:noFill/>{line}</xdr:spPr></xdr:sp>")
+}
 /// What a colour says of how much of it is there.
 fn alpha(seen: f32) -> String {
     if seen >= 1. { String::new() } else { format!("<a:alpha val=\"{}\"/>", (seen.max(0.) * 100_000.).round() as i64) }
@@ -436,7 +442,15 @@ const ORDER: &[&str] = &["xfrm", "custGeom", "prstGeom", "noFill", "solidFill", 
 
 impl Editor {
     /// Puts a shape at those pixels of the sheet: left, top, width and height. Returns its number.
-    pub fn insert_shape(&mut self, l: &mut Workbook, i: usize, [x, y, w, h]: [f64; 4], shape: &Shape) -> R<usize> {
+    pub fn insert_shape(&mut self, l: &mut Workbook, i: usize, at: [f64; 4], shape: &Shape) -> R<usize> {
+        self.put_shape(l, i, at, shape, None)
+    }
+    /// Puts what was drawn by hand, a line in points from the corner of the sheet. Returns its number.
+    pub fn insert_ink(&mut self, l: &mut Workbook, i: usize, s: &ooxml::ink::Stroke) -> R<usize> {
+        let s = s.sound().ok_or("no hay nada dibujado")?;
+        self.put_shape(l, i, s.bbox().map(|v| v as f64 * 4. / 3.), &Shape::new("rect"), Some(&s))
+    }
+    fn put_shape(&mut self, l: &mut Workbook, i: usize, [x, y, w, h]: [f64; 4], shape: &Shape, ink: Option<&ooxml::ink::Stroke>) -> R<usize> {
         if self.is_csv() {
             return Err("Un CSV no guarda formas: guárdalo como Excel u ODS".into());
         }
@@ -448,7 +462,7 @@ impl Editor {
             return Err("Ya hay demasiados objetos en la hoja".into());
         }
         // A line may go straight across or down.
-        let least = if shape.line { 0. } else { 1. };
+        let least = if shape.line || ink.is_some() { 0. } else { 1. };
         let (w, h) = (w.max(least), h.max(least));
         let ends = |[x, y, w, h]: [f64; 4]| (point(&sheet, x, y), point(&sheet, x.max(0.) + w, y.max(0.) + h));
         let (from, to) = ends([x, y, w, h]);
@@ -456,7 +470,7 @@ impl Editor {
         let (from_said, to_said) = if ooxml::on_its_side(shape.rotation as f64) { ends(crate::objects_many::on_its_side([x, y, w, h])) } else { (from, to) };
         self.theme_for(shape.every_color())?;
         // Bent letters bring their own look.
-        let next = if shape.warp.is_none() { self.usual_shape(shape) } else { None };
+        let next = if shape.warp.is_none() && ink.is_none() { self.usual_shape(shape) } else { None };
         let theme = l.styles.theme.clone();
         self.whole(l, (i, Range::single(from.row, from.col)), |s, l| {
             s.package.refresh();
@@ -480,14 +494,14 @@ impl Editor {
                     "<xdr:twoCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\">{}{}{}<xdr:clientData/></xdr:twoCellAnchor>",
                     cell("from", &from_said),
                     cell("to", &to_said),
-                    shape.xml(id, &ooxml::numbered("Forma", id), (w, h))
+                    ink.map_or_else(|| shape.xml(id, &ooxml::numbered("Forma", id), (w, h)), |s| ink_xml(s, id))
                 ));
                 if let (Some(next), Some(x)) = (&next, crate::equations::held_mut(&mut e, |e| e.is("sp") || e.is("cxnSp"))) {
                     next.put(a, x);
                     next.put_letters(a, x);
                     painted = Some(Shape::read(&x.to_node(), &theme));
                 }
-                if painted.is_none() && (shape.opacity != (1., 1.) || shape.dash.is_some()) {
+                if painted.is_none() && (shape.opacity != (1., 1.) || shape.dash.is_some() || ink.is_some()) {
                     painted = crate::equations::held(&e, |e| e.is("sp") || e.is("cxnSp")).map(|x| Shape::read(&x.to_node(), &theme));
                 }
                 a.root.children.push(Child::E(e));

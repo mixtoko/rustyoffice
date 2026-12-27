@@ -3884,10 +3884,12 @@ ya existe {}	{} ja existeix
 Marcar	Marca
 No se puede rellenar: {}	No es pot emplenar: {}
 Quien firmó el PDF no permite cambiarlo	Qui va signar el PDF no permet canviar-lo
+Fuentes que no van en el libro, porque no lo permiten o por su tamaño: {}	Tipus de lletra que no van al llibre, perquè no ho permeten o per la seva mida: {}
 Rellenar «{}»	Emplena «{}»
 Los permisos del PDF no dejan rellenar el formulario	Els permisos del PDF no deixen emplenar el formulari
 el archivo ha cambiado mientras se rellenaba	el fitxer ha canviat mentre s'emplenava
 «{}» admite {} caracteres como mucho	«{}» admet {} caràcters com a màxim
+«{}» es una fecha: escríbela como {}	«{}» és una data: escriu-la com {}
 * Hay que rellenarlo	* Obligatori
 Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Aquest formulari calcula o revisa alguns camps amb scripts, que RustyOffice no executa: comproveu aquests valors.
 Tiene campos que no se pueden rellenar aquí: se quedan como están.	Té camps que no es poden emplenar aquí: es queden com estan.
@@ -6497,6 +6499,31 @@ Resaltar los campos de combinación	Ressalta els camps de combinació
 Pegar como imagen	Enganxa com a imatge
 Elige solo un objeto	Trieu només un objecte
 Lo que va en la línea del texto no se puede ocultar: cambia antes su ajuste	El que va en la línia del text no es pot amagar: canvieu-ne abans l'ajust
+Celdas con datos	Cel·les amb dades
+Enlaces	Enllaços
+Esta hoja	Aquest full
+Estadísticas del libro	Estadístiques del llibre
+Estadísticas del libro…	Estadístiques del llibre…
+La tabla dinámica no tiene ningún campo en Filtros	La taula dinàmica no té cap camp a Filtres
+Otros objetos	Altres objectes
+Páginas de filtro de informe	Pàgines de filtre d’informe
+Páginas de filtro de informe…	Pàgines de filtre d’informe…
+Páginas de filtro	Pàgines de filtre
+Se hace una hoja con la tabla para cada valor de este filtro.	Es fa un full amb la taula per a cada valor d’aquest filtre.
+Se han hecho {} hojas	S’han fet {} fulls
+Se han hecho {} hojas: faltan {} valores, que ya no caben	S’han fet {} fulls: falten {} valors, que ja no hi caben
+Tablas dinámicas	Taules dinàmiques
+Ancho predeterminado	Amplada predeterminada
+Ancho predeterminado…	Amplada predeterminada…
+El de las columnas que no tienen uno propio.	La de les columnes que no en tenen una de pròpia.
+Color o escala de grises	Color o escala de grisos
+En blanco y negro	En blanc i negre
+En color	En color
+En escala de grises	En escala de grisos
+Goma de borrar	Goma d’esborrar
+Grosor del lápiz	Gruix del llapis
+Arrastra sobre las líneas dibujadas a mano para borrarlas. Esc lo deja	Arrossega sobre les línies dibuixades a mà per esborrar-les. Esc ho deixa
+Rotulador	Retolador
 el archivo está dañado: aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	el fitxer està malmès: aquí hi ha el que s'ha pogut llegir. L'original no es canvia: desa'l amb un altre nom
 un PDF	un PDF
 un archivo de texto	un fitxer de text

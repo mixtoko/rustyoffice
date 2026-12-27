@@ -46,6 +46,12 @@ Signing(ExportSigned)	sinatura dixital; asinar o documento; certificado
 Size(-1)	reducir letra
 Size(1)	aumentar letra
 =calc
+Shared(Pencil(Hold(Pencil)))	asinar; sinatura á man; tinta; forma libre
+Shared(Pencil(Hold(Marker)))	rotulador; marcador fluorescente
+Dialog(Calc(More(FormulaBar)))	agochar a barra de fórmulas; liña de entrada
+Dialog(Calc(More(UsualWidth)))	largura estándar
+Dialog(Calc(More(Census)))	contar celas; estatísticas da folla
+Data(FilterPages)	mostrar páxinas de filtro de informes; unha folla por valor
 Dialog(Calc(More(Handy(EmptyRows))))	eliminar filas baleiras
 Dialog(Calc(More(Handy(Trim))))	eliminar espazos
 Dialog(Calc(More(Quick(Merge { rows: true }))))	combinar horizontalmente; unir por filas
@@ -132,6 +138,8 @@ Habit(PasteOnly(5))	ligar celas
 Dialog(Calc(More(Theme)))	temas
 ObjectsPane(Toggle)	panel de selección; navegador; agochar obxecto
 =writer
+Shared(Pencil(Hold(Pencil)))	asinar; sinatura á man; tinta; forma libre
+Shared(Pencil(Hold(Marker)))	rotulador; marcador fluorescente
 WriterLayout(More(Lines(Cut)))	unir parágrafos
 WriterLayout(More(Lines(One)))	xuntar liñas
 WriterLayout(More(Lines(Blank)))	eliminar parágrafos baleiros
@@ -198,6 +206,8 @@ MailMerge(Find)	atopar destinatario; buscar rexistro
 MailMerge(Shade)	sombreado de campos
 Shared(Object(Picture))	pegado especial; mapa de bits
 =impress
+Impress(Tone(Grey))	ver en grises; tons de gris
+Impress(Tone(BlackWhite))	branco e negro puro
 Shared(File(NotesToText(true)))	crear documentos
 Shared(File(NotesToText(false)))	exportar notas
 Ribbon(Part(Slides(Show(0))))	vista do moderador; dúas pantallas; modo presentador
@@ -277,6 +287,8 @@ Impress(Extra(Obj(Deck(SummaryZoom))))	índice con miniaturas
 Impress(Extra(Obj(Deck(SectionZoom))))	miniatura de sección
 Impress(Extra(Obj(Deck(Album))))	álbum de fotografías
 =draw
+Impress(Tone(Grey))	ver en grises; tons de gris
+Impress(Tone(BlackWhite))	branco e negro puro
 Shared(ToDiagram)	converter en smartart
 Impress(Master(BackgroundMenu))	formato do fondo; estilos de fondo; cor de fondo; imaxe de fondo; cambiar o fondo
 Impress(Master(Colors))	variantes; cores do tema; tipos de letra do tema

@@ -46,6 +46,12 @@ Signing(ExportSigned)	digitale signatur; dokument signieren; zertifikat
 Size(-1)	schrift verkleinern
 Size(1)	schrift vergrößern
 =calc
+Shared(Pencil(Hold(Pencil)))	unterschreiben; handschriftliche Unterschrift; Freihand; Freihandlinie; Stift
+Shared(Pencil(Hold(Marker)))	Textmarker; Leuchtstift
+Dialog(Calc(More(FormulaBar)))	Formelleiste ausblenden; Eingabezeile; Bearbeitungsleiste
+Dialog(Calc(More(UsualWidth)))	Standardbreite der Spalten; Spaltenbreite für alle
+Dialog(Calc(More(Census)))	Zellen zählen; Tabellenstatistik; Statistik
+Data(FilterPages)	Berichtsfilterseiten anzeigen; ein Blatt pro Wert
 Dialog(Calc(More(Handy(EmptyRows))))	leerzeilen löschen
 Dialog(Calc(More(Handy(Trim))))	leerzeichen entfernen; glätten
 Dialog(Calc(More(Quick(Merge { rows: true }))))	verbinden über; zeilenweise verbinden
@@ -135,6 +141,8 @@ Dialog(Open(Books))	verknüpfungen bearbeiten
 Data(Behind)	datenquelle ändern
 ObjectsPane(Toggle)	auswahlbereich; navigator; objekt ausblenden
 =writer
+Shared(Pencil(Hold(Pencil)))	unterschreiben; handschriftliche Unterschrift; Freihand; Freihandlinie; Stift
+Shared(Pencil(Hold(Marker)))	Textmarker; Leuchtstift
 WriterLayout(More(Lines(Cut)))	absätze zusammenführen; zeilenumbrüche entfernen
 WriterLayout(More(Lines(One)))	zeilen verbinden
 WriterLayout(More(Lines(Blank)))	leere absätze löschen
@@ -204,6 +212,8 @@ MailMerge(Find)	empfänger suchen; datensatz suchen; eintrag suchen
 MailMerge(Shade)	feldschattierungen; seriendruckfelder hervorheben
 Shared(Object(Picture))	inhalte einfügen; als bitmap einfügen
 =impress
+Impress(Tone(Grey))	Graustufenansicht; Graustufen
+Impress(Tone(BlackWhite))	Schwarzweißansicht; reines Schwarzweiß
 Shared(File(NotesToText(true)))	handzettel erstellen
 Shared(File(NotesToText(false)))	notizen exportieren
 Ribbon(Part(Slides(Show(0))))	referentenansicht; zwei bildschirme; referentenmodus
@@ -287,6 +297,8 @@ Letters(Dialog)	zeichenabstand
 Impress(Extra(InWindow))	leseansicht
 Impress(Extra(MediaOptions))	video kürzen
 =draw
+Impress(Tone(Grey))	Graustufenansicht; Graustufen
+Impress(Tone(BlackWhite))	Schwarzweißansicht; reines Schwarzweiß
 Shared(ToDiagram)	in smartart konvertieren
 Impress(Master(BackgroundMenu))	hintergrund formatieren; hintergrundformate; hintergrundfarbe; hintergrundbild; hintergrund ändern
 Impress(Master(Colors))	varianten; designfarben; designschriftarten

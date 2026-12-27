@@ -46,6 +46,12 @@ Signing(ExportSigned)	assinatura digital; assinar documento; certificado
 Size(-1)	reduzir fonte
 Size(1)	aumentar fonte
 =calc
+Shared(Pencil(Hold(Pencil)))	assinar; assinatura à mão; tinta; linha à mão livre
+Shared(Pencil(Hold(Marker)))	marca-texto; caneta marca-texto; realce
+Dialog(Calc(More(FormulaBar)))	ocultar a barra de fórmulas; linha de entrada
+Dialog(Calc(More(UsualWidth)))	largura padrão das colunas
+Dialog(Calc(More(Census)))	contar células; estatísticas da planilha
+Data(FilterPages)	mostrar páginas do filtro de relatório; uma planilha por valor
 Dialog(Calc(More(Quick(Merge { rows: true }))))	mesclar através; mesclar por linhas
 Habit(PasteOnly(0))	colar valores; colar sem fórmulas
 Indent(1)	aumentar recuo; recuo
@@ -133,6 +139,8 @@ Dialog(Open(Books))	editar links
 Data(Behind)	alterar fonte de dados
 ObjectsPane(Toggle)	painel de seleção; navegador; ocultar objeto
 =writer
+Shared(Pencil(Hold(Pencil)))	assinar; assinatura à mão; tinta; linha à mão livre
+Shared(Pencil(Hold(Marker)))	marca-texto; caneta marca-texto; realce
 MenuColor(true)	realçar; marca-texto; cor do realce
 Writer(Paragraph)	recuo; recuo deslocado; recuo da primeira linha; espaçamento; manter com o próximo
 LineSpacingMenu	espaço duplo; espaçamento de linha e parágrafo
@@ -198,6 +206,8 @@ MailMerge(Find)	encontrar destinatário; localizar registro
 MailMerge(Shade)	sombreamento de campos; realçar campos de mesclagem
 Shared(Object(Picture))	colar especial; bitmap
 =impress
+Impress(Tone(Grey))	ver em tons de cinza; tons de cinza
+Impress(Tone(BlackWhite))	preto e branco puro; ver em preto e branco
 Ribbon(Part(Slides(Show(0))))	modo de exibição do apresentador; duas telas; modo apresentador
 Print	folhetos; imprimir anotações; slides por página; imprimir folhetos; vários slides por página
 Shared(ToDiagram)	converter em smartart
@@ -278,6 +288,8 @@ Letters(Dialog)	espaçamento entre caracteres
 Impress(Extra(InWindow))	modo de exibição de leitura
 Impress(Extra(MediaOptions))	cortar vídeo
 =draw
+Impress(Tone(Grey))	ver em tons de cinza; tons de cinza
+Impress(Tone(BlackWhite))	preto e branco puro; ver em preto e branco
 Shared(ToDiagram)	converter em smartart
 Impress(Master(BackgroundMenu))	formatar plano de fundo; estilos de plano de fundo; cor de fundo; imagem de fundo; mudar o fundo; alterar plano de fundo
 Impress(Master(Colors))	variantes; cores do tema; fontes do tema

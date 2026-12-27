@@ -444,6 +444,14 @@ fn free_beside(boxes: &[Excluded], mut y: f32, height: f32, w: f32) -> (f32, f32
     }
     (y, 0., w)
 }
+/// Whether an atom is a picture, or something else with its own size, in the line.
+fn is_inline(a: &Atom) -> bool {
+    matches!(&a.kind, Kind::Object(o) if o.anchor.is_none())
+}
+/// Free room for a line: where it is, its two ends, and what is left past an object with text on both sides.
+type Band = (f32, f32, f32, Option<(f32, f32)>);
+/// Atoms of a line that may be laid out again: those of longer ones stay as they come.
+const AGAIN: usize = 1000;
 /// Where the part of a paragraph that starts at `i` ends: after its page or column break, or at its end.
 fn until_break(at: &[Atom], i: usize) -> usize {
     at[i..].iter().position(|a| matches!(a.kind, Kind::PageBreak | Kind::ColumnBreak)).map_or(at.len(), |k| i + k + 1)
@@ -869,20 +877,36 @@ impl<'a> Engine<'a> {
         let mut gaps: Vec<f32> = vec![];
         loop {
             let (mut at, complete) = self.atoms_upto(p, budget);
+            let pictures = around.is_some() && at.iter().any(is_inline);
             let mut i = 0;
             let mut height = space.0;
             ls.clear();
             gaps.clear();
             loop {
-                let (mut a, mut b) = (0., w);
-                if let Some((y, boxes)) = &around {
-                    let y = y + height;
-                    let free = free_beside(boxes, y, self.empty_height(p), w);
-                    (a, b) = (free.1, free.2);
-                    gaps.push(free.0 - y);
-                    height += free.0 - y;
-                }
-                let (l, j) = if at.is_empty() { (self.empty_line(p, w), 1) } else { self.line(p, &mut at, i, a, b, w) };
+                let (l, j) = match &around {
+                    _ if at.is_empty() => {
+                        if let Some((y, boxes)) = &around {
+                            let y = y + height;
+                            let gap = free_beside(boxes, y, self.empty_height(p), w).0 - y;
+                            gaps.push(gap);
+                            height += gap;
+                        }
+                        (self.empty_line(p, w), 1)
+                    }
+                    Some((y, boxes)) => {
+                        let y = y + height;
+                        let band = |_: &Self, y: f32, h: f32| {
+                            let (y, a, b) = free_beside(boxes, y, h, w);
+                            (y, a, b, None)
+                        };
+                        let ends = |_: &Self, y: f32, h: f32| boxes.iter().map(|e| [e.bbox[1], e.bbox[1] + e.bbox[3]]).filter(|[a, b]| *a < y + h && *b > y + 0.01).map(|e| e[1]).reduce(f32::min);
+                        let (free, _, l, j) = self.line_around(p, &mut at, i, y, w, 0., pictures, &band, &ends);
+                        gaps.push(free.0 - y);
+                        height += free.0 - y;
+                        (l, j)
+                    }
+                    None => self.line(p, &mut at, i, 0., w, w),
+                };
                 height += l.height;
                 ls.push(l);
                 i = j;
@@ -1242,6 +1266,40 @@ impl<'a> Engine<'a> {
         (y, from, w, None)
     }
 
+    /// A line among floating objects. Its room is looked for with the height of a line of text; with a
+    /// picture in it, it has to be free for all its height, and if the picture does not fit beside
+    /// the objects it goes under them, as in Word and LibreOffice. Returns also the height it was free for.
+    #[allow(clippy::too_many_arguments)]
+    fn line_around(&mut self, p: &Paragraph, at: &mut Vec<Atom>, k: usize, y: f32, w: f32, drop: f32, pictures: bool, band: &dyn Fn(&Self, f32, f32) -> Band, ends: &dyn Fn(&Self, f32, f32) -> Option<f32>) -> (Band, f32, Line, usize) {
+        let guide = self.empty_height(p);
+        let (mut y, mut height) = (y, guide);
+        for turn in 0.. {
+            let mut free = band(self, y, height);
+            free.1 = free.1.max(drop);
+            let (len, was) = (at.len(), if pictures && turn < 8 { at[k..at.len().min(k + AGAIN)].to_vec() } else { vec![] });
+            let (l, j) = self.line(p, at, k, free.1, free.2, w);
+            let widest = at[k..j].iter().filter(|a| is_inline(a)).map(|a| a.width).reduce(f32::max);
+            let Some(widest) = widest.filter(|_| turn < 8 && j < k + was.len().max(1)) else { return (free, height, l, j) };
+            let room = free.2 - free.1;
+            let under = if widest > room + 0.5 && room < w - 0.5 { ends(self, free.0, height.max(l.height)).filter(|e| *e > free.0) } else { None };
+            if let Some(end) = under {
+                (y, height) = (end, guide);
+            } else if l.height > height + 0.5 && band(self, free.0, l.height) != band(self, free.0, height) {
+                (y, height) = (free.0, l.height);
+            } else {
+                return (free, height, l, j);
+            }
+            let n = was.len() + at.len() - len;
+            at.splice(k..k + n, was);
+        }
+        unreachable!()
+    }
+    /// Where the first of the objects that are beside a line ends.
+    fn end_beside(&self, y: f32, height: f32) -> Option<f32> {
+        let g = self.page_list.last()?;
+        g.exclusions.iter().map(|e| [e.bbox[1], e.bbox[1] + e.bbox[3]]).filter(|[a, b]| *a < y + height && *b > y + 0.01).map(|e| e[1]).reduce(f32::min)
+    }
+
     /// Places the floating objects of the paragraph that starts at `y`.
     fn floats(&mut self, at: &[Atom], y: f32) {
         for a in at {
@@ -1387,11 +1445,11 @@ impl<'a> Engine<'a> {
             } else {
                 let mut k = i;
                 let mut yy = y;
-                let guide = self.empty_height(p);
+                let pictures = at[k..].iter().any(is_inline);
+                let rtl = p.prop.rtl;
                 loop {
-                    let (y2, a, b, mut other) = self.band_within(yy, guide, (0., w), p.prop.rtl);
-                    let a = a.max(self.drop_cap_left(p, ls.len()));
-                    let (l, j) = self.line(p, &mut at, k, a, b, w);
+                    let drop = self.drop_cap_left(p, ls.len());
+                    let ((y2, _, _, mut other), guide, l, j) = self.line_around(p, &mut at, k, yy, w, drop, pictures, &|e, y, h| e.band_within(y, h, (0., w), rtl), &|e, y, h| e.end_beside(y, h));
                     let mut h = l.height;
                     let mut short = l.brk.is_some();
                     let mut ends = l.d.texts.last().is_some_and(|t| t.following == After::Line);
@@ -1400,7 +1458,8 @@ impl<'a> Engine<'a> {
                     // The rest of the line, past the object.
                     while let Some(gap) = other.filter(|_| k < at.len() && !short && !ends) {
                         let (y3, a, b, next) = self.band_within(y2, guide, gap, p.prop.rtl);
-                        if y3 != y2 {
+                        // A picture that does not fit there starts the next line.
+                        if y3 != y2 || at[k..].iter().find(|a| a.width > 0.).is_some_and(|x| is_inline(x) && x.width > b - a + 0.5) {
                             break;
                         }
                         let (l, j) = self.line(p, &mut at, k, a, b, w);

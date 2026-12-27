@@ -3884,10 +3884,12 @@ ya existe {}	{} já existe
 Marcar	Marcar
 No se puede rellenar: {}	Não é possível preencher: {}
 Quien firmó el PDF no permite cambiarlo	Quem assinou o PDF não permite alterá-lo
+Fuentes que no van en el libro, porque no lo permiten o por su tamaño: {}	Tipos de letra que não vão no livro, porque não o permitem ou pelo tamanho: {}
 Rellenar «{}»	Preencher «{}»
 Los permisos del PDF no dejan rellenar el formulario	As permissões do PDF não deixam preencher o formulário
 el archivo ha cambiado mientras se rellenaba	o ficheiro mudou enquanto era preenchido
 «{}» admite {} caracteres como mucho	«{}» aceita no máximo {} caracteres
+«{}» es una fecha: escríbela como {}	«{}» é uma data: escreva-a como {}
 * Hay que rellenarlo	* Obrigatório
 Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Este formulário calcula ou verifica alguns campos com scripts, que o RustyOffice não executa: verifique esses valores.
 Tiene campos que no se pueden rellenar aquí: se quedan como están.	Tem campos que não podem ser preenchidos aqui: ficam como estão.
@@ -6497,6 +6499,31 @@ Resaltar los campos de combinación	Realçar os campos de intercalação
 Pegar como imagen	Colar como imagem
 Elige solo un objeto	Selecione apenas um objeto
 Lo que va en la línea del texto no se puede ocultar: cambia antes su ajuste	O que está em linha com o texto não pode ser ocultado: altere primeiro a moldagem
+Celdas con datos	Células com dados
+Enlaces	Ligações
+Esta hoja	Esta folha
+Estadísticas del libro	Estatísticas do livro
+Estadísticas del libro…	Estatísticas do livro…
+La tabla dinámica no tiene ningún campo en Filtros	A tabela dinâmica não tem nenhum campo em Filtros
+Otros objetos	Outros objetos
+Páginas de filtro de informe	Páginas de filtro de relatório
+Páginas de filtro de informe…	Páginas de filtro de relatório…
+Páginas de filtro	Páginas de filtro
+Se hace una hoja con la tabla para cada valor de este filtro.	É criada uma folha com a tabela para cada valor deste filtro.
+Se han hecho {} hojas	Folhas criadas: {}
+Se han hecho {} hojas: faltan {} valores, que ya no caben	Folhas criadas: {}. Valores de fora por já não caberem: {}
+Tablas dinámicas	Tabelas dinâmicas
+Ancho predeterminado	Largura predefinida
+Ancho predeterminado…	Largura predefinida…
+El de las columnas que no tienen uno propio.	A das colunas que não têm uma própria.
+Color o escala de grises	Cor ou escala de cinzentos
+En blanco y negro	A preto e branco
+En color	A cores
+En escala de grises	Em escala de cinzentos
+Goma de borrar	Borracha
+Grosor del lápiz	Espessura do lápis
+Arrastra sobre las líneas dibujadas a mano para borrarlas. Esc lo deja	Arraste sobre as linhas desenhadas à mão para as apagar. Esc termina
+Rotulador	Marcador fluorescente
 el archivo está dañado: aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre	o ficheiro está danificado: aqui está o que foi possível ler. O original não é alterado: guarde-o com outro nome
 un PDF	um PDF
 un archivo de texto	um ficheiro de texto

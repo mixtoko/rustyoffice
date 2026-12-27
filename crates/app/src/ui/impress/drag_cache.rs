@@ -39,7 +39,8 @@ impl SlidesView {
         };
         #[cfg(test)]
         let busy = busy && !self.extra.no_images;
-        if !busy || page.commands.len() < MIN_COMMANDS {
+        // In black and white they are not the commands of the page.
+        if !busy || page.commands.len() < MIN_COMMANDS || self.extra.tone == tone::Tone::BlackWhite {
             self.extra.drag = None;
             return false;
         }

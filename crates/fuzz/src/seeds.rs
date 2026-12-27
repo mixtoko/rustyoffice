@@ -236,6 +236,7 @@ fn legacy_encrypted() -> Vec<Vec<u8>> {
     for scheme in [Scheme::Xor, Scheme::Binary, Scheme::Api(128)] {
         v.extend([doc, xls, ppt].into_iter().filter_map(|b| protect(b, scheme, PASSWORD)));
     }
+    v.extend(encryption::legacy::writer::ppt_to_modify(ppt, PASSWORD));
     v
 }
 

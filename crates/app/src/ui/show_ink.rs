@@ -114,7 +114,7 @@ pub(in crate::ui) fn figure(t: &InkStroke, s: f32, ox: f32, oy: f32) -> Command 
     Command::Figure(Box::new(render::Figure { contours: vec![(points, false)], fill: None, stroke: Some(render::Stroke { thickness: t.width * s, color: t.color, alpha: t.opacity, dash: render::Dash::Solid, cap: Default::default(), join: Default::default() }) }))
 }
 /// The distance between two straight lines.
-fn apart(a: ((f32, f32), (f32, f32)), b: ((f32, f32), (f32, f32))) -> f32 {
+pub(in crate::ui) fn apart(a: ((f32, f32), (f32, f32)), b: ((f32, f32), (f32, f32))) -> f32 {
     let side = |p: (f32, f32), q: (f32, f32), r: (f32, f32)| (q.0 - p.0) * (r.1 - p.1) - (q.1 - p.1) * (r.0 - p.0);
     if side(a.0, a.1, b.0) * side(a.0, a.1, b.1) < 0. && side(b.0, b.1, a.0) * side(b.0, b.1, a.1) < 0. {
         return 0.;

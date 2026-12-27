@@ -341,7 +341,7 @@ impl WordView {
         let (s, lost) = match ext {
             "txt" => document::export::text(&e.doc),
             "md" => return Some(Ok(document::plain::from_document(&e.doc, document::plain::Format::Markdown, None, t))),
-            "epub" => return Some(document::epub::write(&e.doc, &epub_options(&e.doc, t)).map(|b| (b, vec![]))),
+            "epub" => return Some(super::book_fonts::epub(&e.doc, &epub_options(&e.doc, t))),
             _ => document::export::page(&e.doc, t),
         };
         Some(Ok((s.into_bytes(), lost)))

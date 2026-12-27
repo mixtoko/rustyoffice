@@ -78,6 +78,8 @@ pub(crate) fn date(s: &str) -> Option<f64> {
     Some(days as f64 + t / 86400.)
 }
 
+use crate::pivot::MOST_PAGES;
+
 impl Editor {
     /// Pivot table that holds that cell, by its number in the sheet.
     pub fn pivot_at(l: &Workbook, sheet: usize, f: u32, c: u32) -> Option<usize> {
@@ -266,12 +268,22 @@ impl Editor {
                 Target::NewSheet => (s.unrecorded(|s| s.add_sheet(l, d.sheet))?, (0, 0)),
                 Target::Cell(h, f, c) => (h, (f, c)),
             };
-            let location = s.set_cells(l, i, anchor, None, &calc, d)?;
+            s.put_pivot(l, d, &calc, (i, anchor), &mut None)
+        })
+    }
+    /// A table where there is none, with the cache of others of the same source if one is given.
+    fn put_pivot(&mut self, l: &mut Workbook, d: &Definition, calc: &Calc, (i, anchor): (usize, (u32, u32)), cache: &mut Option<(String, u32)>) -> R<(usize, Range)> {
+        let s = self;
+        {
+            let location = s.set_cells(l, i, anchor, None, calc, d)?;
             let base = crate::labels::label("TablaDinámica");
             let name = (1..).map(|n| format!("{base}{n}")).find(|n| !s.pivot_names().contains(n)).unwrap_or_default();
-            let (cache, id) = s.new_cache(l, d, &calc, None)?;
+            let (cache, id) = match cache {
+                Some(c) => c.clone(),
+                None => cache.insert(s.new_cache(l, d, calc, None)?).clone(),
+            };
             let part = free(&s.package, "xl/pivotTables/pivotTable");
-            let x = table_xml(&name, id, d, &fields(l, d), &crate::pivot::titles(l, d), &calc, location);
+            let x = table_xml(&name, id, d, &fields(l, d), &crate::pivot::titles(l, d), calc, location);
             let sheet = s.parts[i].clone();
             add_part(&mut s.package, &sheet, &part, x.into_bytes(), "pivotTable", &format!("{KIND}.pivotTable+xml")).map_err(err)?;
             relate(&mut s.package, &part, &cache, "pivotCacheDefinition")?;
@@ -282,7 +294,7 @@ impl Editor {
                 Ok(())
             })
             .map_err(err)?;
-            s.tell_lines(&part, d, &calc, None)?;
+            s.tell_lines(&part, d, calc, None)?;
             let h = Arc::make_mut(&mut l.sheets[i]);
             h.pivots.push(location);
             h.pivot_parts.push(part);
@@ -291,7 +303,38 @@ impl Editor {
             let k = h.pivots.len() - 1;
             s.paint_pivot(l, i, k);
             Ok((i, location))
-        })
+        }
+    }
+    /// A sheet after the others with the same table for each value of one of its filters, up to
+    /// [`MOST_PAGES`]. Returns the first one, how many there are and how many values were left out.
+    pub fn filter_pages(&mut self, l: &mut Workbook, sheet: usize, k: usize, field: usize) -> R<(usize, usize, usize)> {
+        let mut d = self.read_pivot(l, sheet, k)?;
+        if !d.filters.contains(&field) {
+            return Err("Ese campo no filtra la tabla dinámica".into());
+        }
+        d.drop_lost_values();
+        check(l, &d)?;
+        let all = crate::pivot::all_items(l, &d, field);
+        // Groups without data have no page.
+        let pages = crate::pivot::items(l, &d, field);
+        let left = pages.len().saturating_sub(MOST_PAGES);
+        let last = sheet.max(d.sheet);
+        d.between.remove(&field);
+        let made = self.whole(l, (last + 1, Range::single(0, 0)), |s, l| {
+            let mut cache = None;
+            let mut n = 0;
+            for x in pages.iter().take(MOST_PAGES) {
+                let key = x.key();
+                d.hidden.insert(field, all.iter().map(Item::key).filter(|y| *y != key).collect());
+                let calc = compute(l, &d)?;
+                let name = s.free_name_of(l, page_names(&d.item_text(field, x)));
+                let i = s.unrecorded(|s| s.add_named_sheet(l, last + n, name))?;
+                s.put_pivot(l, &d, &calc, (i, (0, 0)), &mut cache)?;
+                n += 1;
+            }
+            Ok(n)
+        })?;
+        Ok((last + 1, made, left))
     }
     /// Names of all the pivot tables of the workbook.
     fn pivot_names(&mut self) -> BTreeSet<String> {
@@ -1248,6 +1291,18 @@ pub(crate) fn definition(l: &Workbook, t: &Node, c: &Node) -> Result<(Definition
     Ok((d, items))
 }
 
+/// Names for the sheet of a value, from the best one.
+fn page_names(text: &str) -> impl Iterator<Item = String> {
+    let clean: String = text.chars().map(|c| if c.is_control() || "[]:*?/\\".contains(c) { ' ' } else { c }).collect();
+    let clean = clean.trim_matches(|c: char| c == '\'' || c.is_whitespace()).to_string();
+    let base = if clean.is_empty() { crate::labels::label("Hoja").to_string() } else { clean };
+    (1..=1000).map(move |n| {
+        let end = if n == 1 { String::new() } else { format!(" ({n})") };
+        let head: String = base.chars().take(31 - end.len()).collect();
+        format!("{}{end}", head.trim_end_matches(|c: char| c == '\'' || c.is_whitespace()))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1320,6 +1375,53 @@ mod tests {
         assert_eq!(ve(&l, 1, "A2"), "");
         let (l3, _) = reread(&mut e, &l);
         assert!(l3.sheets[1].pivots.is_empty());
+    }
+    #[test]
+    fn a_sheet_for_each_value_of_a_filter() {
+        let (mut l, mut e) = workbook(SALES);
+        let mut d = def();
+        d.filters = vec![1];
+        // What is chosen now does not count.
+        let first = crate::pivot::items(&l, &d, 1)[0].key();
+        d.hidden.insert(1, [first].into());
+        let (i, _) = e.create_pivot(&mut l, &d, Target::NewSheet).unwrap();
+        assert!(e.filter_pages(&mut l, i, 0, 0).is_err(), "not a filter");
+        let values: Vec<String> = crate::pivot::items(&l, &d, 1).iter().map(|x| x.text()).collect();
+        let sheets = l.sheets.len();
+        assert_eq!(e.filter_pages(&mut l, i, 0, 1).unwrap(), (i + 1, values.len(), 0));
+        assert_eq!(l.sheets[i + 1..].iter().map(|h| h.name.clone()).collect::<Vec<_>>(), values);
+        let look = |l: &Workbook, e: &mut Editor| {
+            for (n, v) in values.iter().enumerate() {
+                let h = &l.sheets[i + 1 + n];
+                assert_eq!(h.pivots.len(), 1);
+                let own = e.read_pivot(l, i + 1 + n, 0).unwrap();
+                let shown: Vec<String> = crate::pivot::items(l, &own, 1).iter().filter(|x| !own.hidden[&1].contains(&x.key())).map(|x| x.text()).collect();
+                assert_eq!(shown, [v.clone()]);
+                // Its total is that of the rows of the source with that value.
+                let source = &l.sheets[0];
+                let sum: f64 = (1..7).filter(|f| l.visible(source, *f, 1) == *v).map(|f| l.visible(source, f, 2).parse::<f64>().unwrap()).sum();
+                assert_eq!(l.visible(h, h.pivots[0].f1, 1), sum.to_string(), "{v}");
+            }
+        };
+        look(&l, &mut e);
+        let (mut l2, mut e2) = reread(&mut e, &l);
+        look(&l2, &mut e2);
+        // They share what they read, and one of them can still change on its own.
+        assert_eq!(e2.package.names().filter(|n| n.contains("pivotcachedefinition") && n.ends_with(".xml")).count(), 2);
+        e2.write(&mut l2, 0, vec![(1, 2, "100".into())]).unwrap();
+        e2.refresh_pivot(&mut l2, i + 1, 0).unwrap();
+        e2.change_pivot(&mut l2, i + 2, 0, &def()).unwrap();
+        assert!(e2.read_pivot(&l2, i + 1, 0).is_ok());
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(l.sheets.len(), sheets);
+        assert!(e.bytes(&l).is_ok());
+    }
+    #[test]
+    fn names_for_the_pages() {
+        let first = |s: &str| page_names(s).next().unwrap();
+        assert_eq!(first("a/b: [c]?"), "a b   c");
+        assert_eq!(page_names(&"x".repeat(40)).nth(1).unwrap(), format!("{} (2)", "x".repeat(27)));
+        assert!(!first(" ' ").is_empty());
     }
     /// A title of the source written again is that field with another name; two that change places
     /// are not known to be the same.

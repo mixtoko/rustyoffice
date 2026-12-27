@@ -4084,7 +4084,9 @@ impl Ods {
                 o.push_str(&format!(" {n}=\"{m}\""));
             }
         }
-        o.push_str(&format!(" defaultColWidth=\"{}\"/>", short(excel_width(DEFAULT_WIDTH))));
+        // The one that the last columns have, if they are said: the others without their own have it too.
+        let usual = h.cols.last().filter(|c| c.fits && !c.hidden && c.end == MAX_COLS).and_then(|c| c.width).filter(|w| *w > 0.).unwrap_or(DEFAULT_WIDTH);
+        o.push_str(&format!(" defaultColWidth=\"{}\"/>", short(excel_width(usual))));
         // Columns: consecutive runs with the same width, style and visibility are merged.
         let mut cols = String::new();
         let mut i = 0;
