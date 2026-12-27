@@ -113,6 +113,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyImpress: a picture copied and pasted in a slide whose content is still empty takes its place**, as an inserted one. It was put over "Click to add text".
 - RustyImpress and RustyDraw: an object pasted where it was copied from is seen beside it the first time as well; it covered the other one exactly.
 - **RustyImpress and RustyDraw: a pasted table does not break words in two if there is room for them**, and keeps its merged cells.
+  When there is not, it takes more of the page and breaks as few columns as it can, the longest ones: not every date and amount to spare an account number.
 - RustyImpress and RustyDraw: a link put on a chosen object, and not on its text, begins with its address; it began with "None". One without an address, but with a text for it, is no longer closed without a word.
 - RustyImpress: the header of a new table is bold in LibreOffice too.
 - RustyImpress and RustyDraw: Find a Command finds "watermark" and "compress PDF", which are in Export to PDF, and "number pages".
