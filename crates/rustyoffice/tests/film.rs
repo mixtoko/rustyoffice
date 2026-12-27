@@ -169,6 +169,42 @@ fn the_sound_is_in_its_place_with_every_encoder() {
         assert!((at - 500.).abs() < 5., "{e}: {at}");
     }
 }
+/// A phone held upright writes its videos on their side and says how to turn them: they are turned once, whoever
+/// does it, the library of the system or this program.
+#[test]
+fn a_video_on_its_side_is_turned_once() {
+    let d = testdir::TempDir::new("film-side");
+    std::fs::create_dir_all(d.path()).unwrap();
+    let f = d.join("clip.mp4");
+    if let Err(e) = clip(&f, None) {
+        tell(&e);
+        assert!(cfg!(target_os = "linux"), "{e}");
+        return;
+    }
+    let mut b = std::fs::read(&f).unwrap();
+    // The matrix of the track with a size, which is that of the pictures: a quarter clockwise.
+    let mut turned = 0;
+    for at in 0..b.len() - 100 {
+        if &b[at..at + 4] == b"tkhd" {
+            let m = at + if b[at + 4] == 1 { 56 } else { 44 };
+            if b[m + 36..m + 40] != [0; 4] {
+                let quarter: [u32; 9] = [0, 0x1_0000, 0, 0xFFFF_0000, 0, 0, (SIZE.1 as u32) << 16, 0, 0x4000_0000];
+                b[m..m + 36].copy_from_slice(&quarter.map(u32::to_be_bytes).concat());
+                turned += 1;
+            }
+        }
+    }
+    assert_eq!(turned, 1);
+    std::fs::write(&f, &b).unwrap();
+    let mut reel = Reel::open(&f);
+    assert_eq!(reel.ask(0).0, b'O');
+    // What was below is on the left.
+    let at = |r: &mut Reel, p| r.at(250, p).unwrap();
+    let seen = [(0.1, 0.5), (0.9, 0.5), (0.5, 0.05), (0.5, 0.95)].map(|p| at(&mut reel, p));
+    tell(&format!("on its side: left, right, top and bottom are {seen:?}"));
+    assert!(near(seen[0], [60; 3]), "{seen:?}");
+    assert!(seen[1..].iter().all(|c| near(*c, COLOURS[0])), "{seen:?}");
+}
 /// A video that the system cannot decompress says that, and not that its library is missing.
 #[test]
 fn a_video_of_an_unknown_kind_says_so() {
