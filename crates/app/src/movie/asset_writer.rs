@@ -49,8 +49,17 @@ pub struct Movie {
     /// Samples that the writer has not taken yet, and those it has.
     held: Vec<i16>,
     spoken: i64,
+    /// Pictures that it has not taken yet: the buffer, the number of the frame and how many are left of it.
+    queue: std::collections::VecDeque<(Id, u64, u32)>,
     s: Shape,
 }
+/// It has taken nothing for so long: it will not.
+const STUCK: Duration = Duration::from_secs(90);
+/// How far ahead of the pictures the sound has to be for them to be taken, in seconds.
+const AHEAD: f64 = 0.5;
+/// The least of it, when the pictures that wait are many bytes.
+const LEAST_AHEAD: f64 = 0.15;
+const MANY: usize = 256 << 20;
 impl Movie {
     /// Why it fails.
     unsafe fn error(&self) -> String {
@@ -86,16 +95,51 @@ impl Movie {
         self.held.clear();
         Ok(())
     }
-    /// Until an input wants more, giving the other one what it waits for.
-    unsafe fn wait(&mut self, input: Id) -> Result<(), String> {
+    /// Gives each input what it wants now. Whether something was taken.
+    unsafe fn give(&mut self) -> Result<bool, String> {
         const WRITING: isize = 1;
-        loop {
-            self.speak()?;
-            if message!(self.writer, c"status"; isize) != WRITING {
+        let before = self.spoken;
+        self.speak()?;
+        let mut some = self.spoken != before;
+        while !self.queue.is_empty() && Movie::ready(self.pictures) {
+            let (b, at, n) = self.queue[0];
+            let when = Time { value: at as i64, scale: self.s.rate as i32, flags: 1, epoch: 0 };
+            if message!(self.adaptor, c"appendPixelBuffer:withPresentationTime:", b => Id, when => Time; i8) == 0 {
                 return Err(self.error());
             }
-            if Movie::ready(input) {
+            if n > 1 {
+                self.queue[0] = (b, at + 1, n - 1);
+            } else {
+                self.queue.pop_front();
+                (self.calls.CFRelease)(b);
+            }
+            some = true;
+        }
+        if !some && message!(self.writer, c"status"; isize) != WRITING {
+            return Err(self.error());
+        }
+        Ok(some)
+    }
+    /// The first picture that waits may do it because the writer wants the sound that goes after it, and that one
+    /// has not come yet: nobody would go on if this waited too.
+    fn wants_sound(&self) -> bool {
+        let Some(first) = self.queue.front().filter(|_| self.sounds.is_some()) else { return false };
+        // What has come of it, taken or not: a slow encoder does not make the queue grow.
+        let ahead = (self.spoken as f64 + self.held.len() as f64) / HZ as f64 - first.1 as f64 / self.s.rate as f64;
+        ahead < if self.queue.len() * self.s.bytes() > MANY { LEAST_AHEAD } else { AHEAD }
+    }
+    /// Gives them until that is so.
+    unsafe fn until(&mut self, enough: impl Fn(&mut Movie) -> bool) -> Result<(), String> {
+        let mut last = std::time::Instant::now();
+        loop {
+            let some = self.give()?;
+            if enough(self) {
                 return Ok(());
+            }
+            if some {
+                last = std::time::Instant::now();
+            } else if last.elapsed() > STUCK {
+                return Err(format!("it takes nothing more, with {} pictures and {} samples waiting", self.queue.len(), self.held.len()));
             }
             std::thread::sleep(Duration::from_millis(2));
         }
@@ -183,7 +227,7 @@ impl Movie {
             }
             sounds = Some((i, d));
         }
-        let m = Movie { calls, writer, pictures, adaptor, sounds, held: vec![], spoken: 0, s: *s };
+        let m = Movie { calls, writer, pictures, adaptor, sounds, held: vec![], spoken: 0, queue: Default::default(), s: *s };
         if message!(writer, c"startWriting"; i8) == 0 {
             return Err(m.error());
         }
@@ -199,22 +243,13 @@ impl Encoder for Movie {
     }
     fn frames(&mut self, px: &[u8], at: u64, n: u32) -> Result<(), String> {
         let _pool = Pool::new();
-        // SAFETY: as above; the buffer is released after its last use here, and the writer keeps its own reference.
+        // SAFETY: as above; the buffer is released after its last use, and the writer keeps its own reference.
         unsafe {
-            let b = self.picture(px)?;
-            let mut r = Ok(());
-            for t in at..at + n as u64 {
-                r = self.wait(self.pictures);
-                let when = Time { value: t as i64, scale: self.s.rate as i32, flags: 1, epoch: 0 };
-                if r.is_ok() && message!(self.adaptor, c"appendPixelBuffer:withPresentationTime:", b => Id, when => Time; i8) == 0 {
-                    r = Err(self.error());
-                }
-                if r.is_err() {
-                    break;
-                }
+            if n > 0 {
+                let b = self.picture(px)?;
+                self.queue.push_back((b, at, n));
             }
-            (self.calls.CFRelease)(b);
-            r
+            self.until(|m| m.queue.is_empty() || m.wants_sound())
         }
     }
     fn sound(&mut self, v: &[i16]) -> Result<(), String> {
@@ -225,12 +260,13 @@ impl Encoder for Movie {
         let _pool = Pool::new();
         // SAFETY: as above. It waits until the file is whole.
         unsafe {
-            message!(self.pictures, c"markAsFinished"; ());
+            // Without more sound to come, the pictures do not wait for it.
             if let Some((input, _)) = self.sounds {
-                self.wait(input)?;
-                self.speak()?;
+                self.until(|m| m.held.is_empty())?;
                 message!(input, c"markAsFinished"; ());
             }
+            self.until(|m| m.queue.is_empty())?;
+            message!(self.pictures, c"markAsFinished"; ());
             if message!(self.writer, c"finishWriting"; i8) == 0 { Err(self.error()) } else { Ok(()) }
         }
     }
