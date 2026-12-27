@@ -93,7 +93,18 @@ impl Editor {
                 }
             }
         }
-        if let Some(n) = first.child("pgNumType").and_then(|n| n.attr("start")) {
+        // The pages are counted as the one that stays says, as Word does; but if it is only the rest of the one that
+        // went, cut in two, that is whole again.
+        let cut = {
+            let (mut a, mut b) = (first.clone(), before.clone());
+            goes_on(&mut a);
+            for x in [&mut a, &mut b] {
+                x.remove("type");
+                x.children.retain(|h| !matches!(h, Child::E(y) if y.is("pgNumType") && y.attributes().is_empty()));
+            }
+            written_same(&a, &b)
+        };
+        if let Some(n) = first.child("pgNumType").and_then(|n| n.attr("start")).filter(|_| cut) {
             if s.child("pgNumType").is_none() {
                 let t = self.e("pgNumType", &[]);
                 insert(s, t, SECTPR_ORDER);

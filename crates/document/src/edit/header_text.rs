@@ -537,6 +537,31 @@ mod tests {
         assert_eq!(e.doc.sections.len(), 2);
         assert_eq!(e.header_text(e.start().p, false).zones[0], "a");
     }
+    /// The number that a section began at goes with its break, unless what follows was cut from it.
+    #[test]
+    fn a_section_break_takes_its_first_number_away() {
+        for other in [false, true] {
+            let mut e = editor();
+            let s = e.start();
+            let s = e.write((s, s), "uno", &[]).unwrap();
+            let end = s.1;
+            let set = |e: &mut Editor, s: Selection, change: &dyn Fn(&mut crate::edit::page_setup::PageSetup)| {
+                let mut d = crate::edit::page_setup::PageSetup::from_section(&e.doc.sections[usize::from(s.1.p != e.start().p)]);
+                change(&mut d);
+                e.page_format(s, &d).unwrap();
+            };
+            set(&mut e, s, &|d| d.page_num_start = Some(5));
+            let s = e.section_break(s).unwrap();
+            let s = e.write(s, "dos", &[]).unwrap();
+            if other {
+                set(&mut e, s, &|d| d.page_num_format = "lowerRoman".into());
+            }
+            let start = TextPos { i: 0, ..s.1 };
+            assert_eq!(e.doc.sections.len(), 2);
+            e.delete((end, start)).unwrap();
+            assert_eq!((e.doc.sections.len(), written(&e).contains("w:start=\"5\"")), (1, !other));
+        }
+    }
     fn written(e: &Editor) -> String {
         let mut o = String::new();
         e.tree.root.write(&mut o);
