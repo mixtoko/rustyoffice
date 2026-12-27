@@ -1736,7 +1736,7 @@ impl SheetView {
         if let Some(r) = h.merged_at(f, c) {
             (f, c) = (r.f0, r.c0);
         }
-        h.link_at(f, c).cloned()
+        h.link_at(f, c).cloned().or_else(|| spreadsheet::eval::formula_link(&self.workbook, &h, f, c))
     }
     pub fn go_to_cell(&mut self, f: u32, c: u32) {
         self.leave_entry((f, c));
@@ -1750,6 +1750,9 @@ impl SheetView {
     /// Follows an internal link of the form `#Sheet!A1`.
     pub fn go_to_reference(&mut self, r: &str) {
         let r = r.trim_start_matches('#');
+        // Also the name of some cells, which says where they are.
+        let named = self.workbook.name(r, self.idx).map(|n| n.formula.clone()).filter(|f| f.contains('!'));
+        let r = named.as_deref().unwrap_or(r);
         if let Some((n, _)) = r.rsplit_once('!') {
             let n = n.trim_matches('\'').replace("''", "'");
             match self.workbook.sheets.iter().position(|h| h.name.eq_ignore_ascii_case(&n)) {
@@ -1757,7 +1760,7 @@ impl SheetView {
                 None => return,
             }
         }
-        if let Some(r) = Range::read(r) {
+        if let Some(r) = Range::read(&r.replace('$', "")) {
             self.go_to_cell(r.f0, r.c0);
         }
     }

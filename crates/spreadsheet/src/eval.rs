@@ -100,6 +100,17 @@ pub struct Count {
 }
 const MAX_CELLS: u64 = 5_000_000;
 
+/// Where a cell with `=HYPERLINK(…)` leads: its first argument, if it is something that a link may be.
+pub fn formula_link(l: &Workbook, h: &Sheet, f: u32, c: u32) -> Option<crate::Link> {
+    let t = h.formula(f, c).filter(|t| t.get(..10).is_some_and(|x| x.eq_ignore_ascii_case("HYPERLINK(")))?;
+    let Expr::F(n, a) = crate::parse::compile_cell(&t)? else { return None };
+    if n != "HYPERLINK" {
+        return None;
+    }
+    let Txt(to) = Ctx::new(l, h, (f, c), (f, c)).eval(a.first()?) else { return None };
+    let target = l.place_named(&to).or_else(|| crate::links::is_valid_target(&to).ok())?;
+    Some(crate::Link { range: Range::single(f, c), target, tip: String::new() })
+}
 pub fn cell_value(l: &Workbook, h: &Sheet, f: u32, c: u32) -> Value {
     h.cell(f, c).map_or(Empty, |x| value(l, h, x))
 }
@@ -614,6 +625,29 @@ impl<'a> Ctx<'a> {
             }
             _ => None,
         }
+    }
+    /// The table of an argument, or that of each sheet with `Jan:Dec!A1:B9`: for what puts tables together.
+    fn tables(&self, e: &Expr) -> Result<Vec<Mat>, u8> {
+        let Some(places) = self.several_sheets(e) else { return Ok(vec![self.matrix(e)?]) };
+        let Some(places) = places else {
+            self.doubt();
+            return Err(REF);
+        };
+        let cells = |r: &Range| (r.f1 - r.f0 + 1).min(MAX_ROWS - 1) as u64 * (r.c1 - r.c0 + 1) as u64;
+        if places.iter().map(|x| cells(&x.1)).sum::<u64>() > MAX {
+            self.doubt();
+            return Err(VALUE);
+        }
+        places
+            .into_iter()
+            .map(|(h, r)| {
+                self.reads(h, &r);
+                if !h.loaded {
+                    self.doubt();
+                }
+                self.range_values(h, r)
+            })
+            .collect()
     }
     /// Whether it is, or computes with, the cells of several sheets that are there.
     fn on_several(&self, e: &Expr) -> bool {
