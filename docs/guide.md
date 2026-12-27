@@ -2,7 +2,128 @@
 
 The guide that F1 shows inside the program, to read or search here. *[En español](guide.es.md)*
 
+[Every program](#every-program) · [RustyWriter](#rustywriter) · [RustyCalc](#rustycalc) · [RustyImpress](#rustyimpress) · [RustyDraw](#rustydraw)
+
+- **File > Save** is the order *Save* of the menu *File*. With the ribbon, the menu *File* is the same, and the other orders are in its tabs with the same names: **Help > Find a Command…** goes to any of them, whichever of the two you use.
+- The keys in parentheses are those the program starts with. With the shortcuts of Microsoft Office some are others: the menus always show the ones that work.
+- Coming from another suite? [Where everything is](coming-from-office.md).
+
+## Every program
+
+### Open and save
+
+1. **File > Open…** (Ctrl+O)
+2. **File > Save** (Ctrl+S)
+3. To change its name, folder or format: **File > Save As…** (Ctrl+Shift+S)
+
+### Undo a mistake
+
+1. **Edit > Undo** (Ctrl+Z)
+2. If you went back too far: **Edit > Redo** (Ctrl+Y)
+
+### Get back what was not saved
+
+1. If the program or the computer stops suddenly, the program offers what was not saved when you open it again.
+2. In “Recovery copy” you choose how often the copy is made. **Tools > Preferences…** (Alt+F12)
+
+### Print
+
+1. **File > Print…** (Ctrl+P)
+2. Choose which pages, and see beside it how they will look.
+
+### Use the shortcuts of Microsoft Office
+
+1. In “Keyboard Shortcuts” choose Microsoft Office. **Tools > Preferences…** (Alt+F12)
+2. To see them all: **Help > Keyboard Shortcuts…**
+
+### Change the language or the size of the program
+
+1. They are in “Interface language” and “Size of the interface”. **Tools > Preferences…** (Alt+F12)
+2. To see only the document bigger: **View > Zoom**
+
+### Save as PDF
+
+1. **File > Export as PDF…**
+2. Choose the pages and press “Export”.
+
+### Find and replace
+
+1. **Edit > Replace** (Ctrl+H)
+
+### Set a password
+
+1. **File > Save with Password…**
+2. Write it down: without it the file cannot be opened.
+
+### Check the spelling
+
+1. **Tools > Spelling…** (F7)
+2. If the language is missing, download it. **Tools > Language > Languages and Dictionaries…**
+
+### Find a command or change its shortcut
+
+1. **Help > Find a Command…** (Shift+Esc)
+2. **Tools > Change Keyboard Shortcuts…**
+
+### Change the menus for a ribbon with tabs
+
+1. **View > Interface > Ribbon**
+2. With the ribbon, Ctrl+F1 or a double click on a tab folds it.
+3. Alt shows the letter of each tab and each button.
+
+### Remove personal data
+
+1. Tick “Remove personal data when saving”. **Tools > Preferences…** (Alt+F12)
+2. The author goes, and the names and dates of comments and changes.
+3. What stays: custom properties, names typed inside Excel notes, the comments of a PDF and the .bak copy.
+
 ## RustyWriter
+
+### Start from a template
+
+1. **File > New from Template…**
+2. To save your own: **File > Save as Template…**
+
+### Change the font
+
+1. Select the text or, if it is all of it: **Edit > Select All** (Ctrl+A)
+2. **Format > Character…**
+3. For new documents to start with another one, choose it in “Font of new documents”. **Tools > Preferences…** (Alt+F12)
+
+### Make a list
+
+1. Type a hyphen or 1. and a space at the beginning of the line.
+2. Enter adds the next item, and Enter again without typing anything ends the list.
+3. Tab goes down a level, and Shift+Tab goes up.
+4. If the text is already there, select it. **Format > Lists > Bulleted List** (Shift+F12)
+
+### Add a picture
+
+1. **Insert > Image…**
+2. Click it and drag a corner to change its size.
+
+### Add a table
+
+1. **Table > Insert Table of Any Size…** (Ctrl+F12)
+2. Tab goes to the next cell and, in the last one, adds a row.
+3. To add several in the middle: **Table > Insert > Insert Several Rows or Columns…**
+
+### Change the margins or the paper
+
+1. **Format > Page Style…** (Shift+Alt+P)
+
+### Space out the lines or the paragraphs
+
+1. Put the cursor in the paragraph, or select several. **Format > Line Spacing**
+2. For the space before and after, and the indents: **Format > Paragraph…**
+
+### Start on a new page
+
+1. **Insert > Page Break** (Ctrl+Enter)
+
+### Count the words
+
+1. Those of the document are always in the bar at the bottom. For those of a part, select it. **Tools > Word Count…** (Ctrl+Shift+G)
 
 ### Add a letterhead
 
@@ -19,13 +140,13 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 1. Put the number in the footer. **Insert > Footer and Page Number…**
 2. Tick “Different First Page”: the cover is left without a number. **Insert > Fields and First Page…**
-3. To make the second page number 1, type 0 in “Start at (empty: continue)”. **Format > Page Style…**
+3. To make the second page number 1, type 0 in “Start at (empty: continue)”. **Format > Page Style…** (Shift+Alt+P)
 
 ### Make a table of contents
 
 1. Give each heading its style: Heading 1, Heading 2… **Format > Paragraph Style**
 2. Put the cursor where it goes and choose “Table of Contents”. **Insert > Indexes, References and Citations…**
-3. When you change the headings, update it. **Tools > Update Indexes and References**
+3. When you change the headings, update it. **Tools > Update Indexes and References** (F9)
 
 ### Number the headings
 
@@ -40,7 +161,7 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 ### Write in columns
 
 1. **Format > Columns…**
-2. To go on in the next column: **Insert > Column Break**
+2. To go on in the next column: **Insert > Column Break** (Ctrl+Shift+Enter)
 
 ### Write one letter to many people
 
@@ -56,8 +177,8 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 ### Work on a text with others
 
-1. From here on, whatever changes is marked. **Edit > Track Changes > Record Changes**
-2. To say something without changing the text: **Edit > Comments > New Comment…**
+1. From here on, whatever changes is marked. **Edit > Track Changes > Record Changes** (Ctrl+Shift+C)
+2. To say something without changing the text: **Edit > Comments > New Comment…** (Ctrl+Alt+C)
 3. Accept or reject each change. **Edit > Track Changes > List of Changes**
 
 ### Compare two versions
@@ -66,7 +187,7 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 ### Add a footnote
 
-1. Put the cursor after the word. **Insert > Footnote**
+1. Put the cursor after the word. **Insert > Footnote** (Ctrl+Alt+F)
 2. To change the numbers or where they go: **Tools > Note Numbering…**
 
 ### Repeat the headings of a table
@@ -92,8 +213,8 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 ### Paste without colors or fonts
 
-1. **Edit > Paste Unformatted Text**
-2. If it is already pasted, select it. **Format > Clear Direct Formatting**
+1. **Edit > Paste Unformatted Text** (Ctrl+Shift+V)
+2. If it is already pasted, select it. **Format > Clear Direct Formatting** (Ctrl+M)
 
 ### Black out data before sending
 
@@ -108,6 +229,56 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 4. To put in one you already have: **Insert > Object > From a File…**
 
 ## RustyCalc
+
+### Start from a template
+
+1. **File > New from Template…**
+2. To save your own: **File > Save as Template…**
+
+### Write a formula
+
+1. Type = and the sum, such as =B2*C2, and press Enter.
+2. Instead of typing the name of a cell, you can click it.
+3. F4 fixes it ($B$2): it does not change when the formula is copied.
+
+### Add up a column
+
+1. Go to the cell under the numbers. **Insert > AutoSum** (Alt+=)
+2. To see it without writing it, select the numbers: it is in the bar at the bottom.
+
+### Repeat a formula or go on with a series
+
+1. Type the first one, or the first two of a series, and select them.
+2. Drag the small square in the corner, or double-click it to go as far as the list does.
+
+### Show currency, percentages or dates
+
+1. Select the cells. **Format > Number Format**
+2. To see more or fewer digits: **Format > Delete Decimal Place**
+
+### Change the width of a column
+
+1. Drag the right edge of its letter, or double-click it to fit what it has.
+2. To give an exact measure: **Format > Columns > Column Width…**
+
+### Insert or delete rows and columns
+
+1. Select as many as you want to add or remove.
+2. **Sheet > Rows > Insert Rows Above**
+3. **Sheet > Columns > Insert Columns Before**
+4. **Sheet > Rows > Delete Rows**
+
+### Work with several sheets
+
+1. **Sheet > Insert Sheet** (Shift+F11)
+2. Double-click its tab to change its name.
+3. To use a cell of another sheet in a formula, type =, go to that sheet and click it.
+
+### Open what a bank or another program gives
+
+1. Open the .csv file. **File > Open…** (Ctrl+O)
+2. If the columns, the dates or the accents come out wrong, change it in the band above the sheet.
+3. A .csv keeps neither colours nor formulas: to keep them, choose another format. **File > Save As…** (Ctrl+Shift+S)
 
 ### Keep the headings in view
 
@@ -131,7 +302,7 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 ### See only some rows
 
-1. Go to the list. **Data > AutoFilter**
+1. Go to the list. **Data > AutoFilter** (Ctrl+Shift+L)
 2. Press the arrow of a column and leave ticked what you want to see.
 
 ### Sort a list
@@ -152,7 +323,7 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 ### Look something up in another table
 
-1. **Insert > Function Wizard…**
+1. **Insert > Function Wizard…** (Shift+F3)
 2. Look for XLOOKUP: it asks for the value, the column to find it in and the column with the result.
 
 ### Summarise a list
@@ -182,7 +353,7 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 ### Protect the formulas
 
 1. Select the cells that may be changed.
-2. In “Cell Protection”, untick “Protected”. **Format > Format Cells…**
+2. In “Cell Protection”, untick “Protected”. **Format > Format Cells…** (Ctrl+1)
 3. **Tools > Protect Sheet…**
 
 ### Move several objects together
@@ -192,15 +363,37 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 ## RustyImpress
 
+### Start from a template
+
+1. **File > New from Template…**
+2. To save your own: **File > Save as Template…**
+
+### Add slides
+
+1. **Slide > New Slide** (Ctrl+M)
+2. To change where the title and the content go: **Slide > Layout of This Slide**
+3. To start from one that is already there: **Slide > Duplicate** (Ctrl+D)
+
+### Give the presentation
+
+1. **Slide Show > From Beginning** (F5)
+2. Enter or a click goes on, Backspace goes back and Esc ends.
+3. A number and Enter go to that slide.
+
+### Add a picture
+
+1. **Insert > Image…**
+2. To take away what is not needed, select it. **Format > Crop Image**
+
 ### Write notes for the speaker
 
 1. **View > Notes**
 2. Type below the slide.
-3. To print them, choose “Slides with notes” in “Content”. **File > Print…**
+3. To print them, choose “Slides with notes” in “Content”. **File > Print…** (Ctrl+P)
 
 ### Read the notes while presenting
 
-1. **Slide Show > From Beginning**
+1. **Slide Show > From Beginning** (F5)
 2. Press C: you see the notes, the clock and the next slide.
 
 ### Number the slides
@@ -239,7 +432,7 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 ### Bring slides from another presentation
 
-1. Choose “Import Slides”. **Slide > New Slide**
+1. Choose “Import Slides”. **Slide > New Slide** (Ctrl+M)
 
 ### Jump to another slide
 
@@ -253,7 +446,7 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 ### Print several on each sheet
 
-1. In “Content” choose how many go on each page. **File > Print…**
+1. In “Content” choose how many go on each page. **File > Print…** (Ctrl+P)
 
 ### Skip some slides
 
@@ -273,6 +466,12 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 ## RustyDraw
 
+### Draw a shape
+
+1. Choose one and drag on the page. **Insert > Shape > Rectangle**
+2. With Shift it is a square or a circle.
+3. For its border: **Format > Line > Line…**
+
 ### Join two shapes with a line
 
 1. **Insert > Connector > Connector**
@@ -280,12 +479,12 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 ### Fill in a PDF
 
-1. **File > Open…**
+1. **File > Open…** (Ctrl+O)
 2. **File > Fill In the PDF Form…**
 
 ### Join PDFs or remove pages
 
-1. Open the first one. **File > Open…**
+1. Open the first one. **File > Open…** (Ctrl+O)
 2. **Page > Insert Pages from File…**
 3. To remove the one you see: **Page > Delete Page**
 4. **File > Export as PDF…**
@@ -309,7 +508,7 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 ### Move several shapes together
 
-1. Select them with Shift and a click. **Format > Group > Group**
+1. Select them with Shift and a click. **Format > Group > Group** (Ctrl+Shift+G)
 2. To change only one: **Format > Group > Enter Group**
 
 ### Write in a shape
@@ -336,46 +535,8 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 ### Place things exactly
 
 1. **View > Grid and Guides…**
-2. **Format > Position, Size and Effects…**
+2. **Format > Position, Size and Effects…** (F4)
 
 ### Add or cut out shapes
 
 1. Select two and choose “Merge” or “Subtract”. **Format > Curves and Points…**
-
-## Every program
-
-### Save as PDF
-
-1. **File > Export as PDF…**
-2. Choose the pages and press “Export”.
-
-### Find and replace
-
-1. **Edit > Replace**
-
-### Set a password
-
-1. **File > Save with Password…**
-2. Write it down: without it the file cannot be opened.
-
-### Check the spelling
-
-1. **Tools > Spelling…**
-2. If the language is missing, download it. **Tools > Language > Languages and Dictionaries…**
-
-### Find a command or change its shortcut
-
-1. **Help > Find a Command…**
-2. **Tools > Change Keyboard Shortcuts…**
-
-### Change the menus for a ribbon with tabs
-
-1. **View > Interface > Ribbon**
-2. With the ribbon, Ctrl+F1 or a double click on a tab folds it.
-3. Alt shows the letter of each tab and each button.
-
-### Remove personal data
-
-1. Tick “Remove personal data when saving”. **Tools > Preferences…**
-2. The author goes, and the names and dates of comments and changes.
-3. What stays: custom properties, names typed inside Excel notes, the comments of a PDF and the .bak copy.

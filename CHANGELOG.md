@@ -4,6 +4,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 ### Changed
+- **The guide of F1 covers what is done every day**: opening and saving, printing, recovering what was not saved, lists, pictures, tables, margins, formulas, filling, sheets, a CSV from the bank, slides and presenting. It had only the less usual. It begins with what the four applications share.
+- "Open in LibreOffice" is called "View with LibreOffice" in English and seven other languages, which is what it does: it shows the document as LibreOffice draws it.
+- README: what it is and for whom at the beginning, every format that is opened and saved, and the known limits by how many people they affect.
 - **RustyWriter: a list goes on after a picture, an equation or a paragraph by typing its next number**, as in Word: `4) ` when the last item above is `3)`. Only `1)` started one.
 - RustyCalc: a conditional format that compares the value of a cell takes an empty one as a 0, as Excel and LibreOffice do: "less than 5" marks it.
 - **RustyImpress and RustyDraw: a curve goes smoothly through the points that are clicked**, as in PowerPoint. With clicks alone it was made of straight lines; dragging still gives each point its own bend.
@@ -141,6 +144,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyDraw: Extract Pages and Split into Several PDFs** (Page menu): the pages you choose go to a PDF or to another drawing, and all of them to several PDFs, every so many pages or by groups such as 1-3, 4, 5-8. No file is written over, and hidden pages come out too if they are chosen.
 
 ### Added
+- [A page for those who come from Microsoft Office or LibreOffice](docs/coming-from-office.md): where everything is, with menus and with the ribbon, the shortcuts, what happens to the files and what there is not.
 - **RustyCalc: a row typed below a list goes on with it**, as in Excel: what is typed takes the format that its column has in at least three of the five rows above, the formulas that those rows share are put when the cells they read are typed, and a `SUM` of the numbers above counts the new one. It is one step to undo, it leaves alone what already has content or a format, and Preferences > Spreadsheets turns it off.
 - **RustyImpress: an eraser during the show** (Ctrl+E, or Draw in its menu), also on the console: it takes away only the strokes it goes over. Ctrl+Z brings them back.
 - RustyImpress: PowerPoint's Ctrl+L for the laser pointer and Ctrl+A for the arrow again, during the show.
