@@ -67,7 +67,7 @@ fn the_object_stays_in_every_program_and_it_is_one_step() {
         b.app.make(OPEN);
         b.paint();
         // Too soon.
-        b.app.dialog_action(Act::Accept);
+        b.key(Key::Enter, false);
         assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.is_some()));
         wait(&mut b);
         assert!(seen(&b, 0.5, 0.5)[1] < 80, "the object is as it was");

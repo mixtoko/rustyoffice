@@ -46,6 +46,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Converting a document to PDF or to another format from the command line no longer does what is only for the window: a small DOCX to PDF takes 2.4% less work.
 
 ### Fixed
+- RustyCalc: a formula written before the sheet that it names gets its result when that sheet is added. It stayed as #REF! until the file was opened again.
 - RustyWriter: a line drawn straight down is upright. It ended a little to the right.
 - **`./install.sh --uninstall` no longer deletes the recovery copies of unsaved documents nor the dictionaries installed from the program**, and says where what stays is. The packages never did.
 - **Settings, bars, automatic texts and AutoCorrect tables that cannot be read whole are not written over** with those from the factory: one wrong letter in the file of settings was enough to lose them all with the next change. A settings file that is a link stays one.
