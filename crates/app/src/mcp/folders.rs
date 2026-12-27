@@ -111,6 +111,26 @@ fn inside(base: &Path, p: &Path) -> Option<Vec<String>> {
     }
     names(c.as_path())
 }
+/// The same when what they say is not enough: something above the folder is a link, as `/var` in a Mac. What is
+/// left is only names, and they are walked from the folder that is open: this opens no way out of it.
+#[cfg(unix)]
+fn led(base: &Path, p: &Path) -> Option<Vec<String>> {
+    let mut c = p.components();
+    let mut at = PathBuf::new();
+    while let Some(n) = c.next() {
+        at.push(n);
+        // Beyond something that is not there, there is nothing either.
+        if at.canonicalize().ok()? == base {
+            return names(c.as_path());
+        }
+    }
+    None
+}
+/// Not on Windows: looking at a path of another computer greets it with the name and the key of the user.
+#[cfg(not(unix))]
+fn led(_: &Path, _: &Path) -> Option<Vec<String>> {
+    None
+}
 /// Whether a name can be walked. Those that begin with a dot are not documents but settings, keys and
 /// histories of programs. There are disks (those of a Mac) that do not mind the marks that are not seen.
 fn walkable(n: &str) -> bool {
@@ -149,7 +169,7 @@ impl Folders {
         let p = Path::new(path);
         let v: Vec<_> = if p.is_absolute() {
             // The one it goes deepest into.
-            let fit = self.all.iter().filter_map(|r| Some((r, inside(&r.real, p).or_else(|| inside(&r.given, p))?)));
+            let fit = self.all.iter().filter_map(|r| Some((r, inside(&r.real, p).or_else(|| inside(&r.given, p)).or_else(|| led(&r.real, p))?)));
             fit.min_by_key(|x| x.1.len()).into_iter().collect()
         } else {
             // On Windows, `C:x` and `\x` are neither one thing nor the other.

@@ -462,7 +462,8 @@ fn nothing_is_left_if_it_is_killed() {
 #[test]
 #[cfg(unix)]
 fn nothing_is_left_if_its_group_is_ended() {
-    for signal in ["-TERM", "-INT", "-KILL"] {
+    // Not the one of Ctrl+C: what a shell starts in the background is born ignoring it.
+    for signal in ["-TERM", "-KILL"] {
         let d = place("mcp-group");
         long(&d);
         let mut c = Client::ready(&d, &[]);

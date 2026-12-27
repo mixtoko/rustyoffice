@@ -191,7 +191,7 @@ impl Root {
                     }
                     let to = PathBuf::from(link(e.dir(), &name)?);
                     let to = if to.is_absolute() {
-                        let v = super::inside(at, &to).ok_or(No::Outside)?;
+                        let v = super::inside(at, &to).or_else(|| super::led(at, &to)).ok_or(No::Outside)?;
                         (e.open, e.names) = (vec![], vec![]);
                         v
                     } else {

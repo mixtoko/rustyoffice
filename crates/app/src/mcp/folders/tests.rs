@@ -168,6 +168,39 @@ mod links {
         assert_eq!(bytes(&f, "secret.txt").unwrap_err(), No::Missing);
     }
 
+    /// The folder is reached through a link that is above it, as the temporary ones of a Mac: `/var` leads to
+    /// `/private/var`. Both ways of writing its path are of the same folder, also in the links inside it.
+    #[test]
+    fn what_is_above_may_be_a_link() {
+        let d = some("mcp-above");
+        symlink(&*d, d.join("way")).unwrap();
+        let way = d.join("way");
+        for given in ["in", "way/in"] {
+            let f = folders(&d, &[given]);
+            let at = |p: &str| way.join(p).to_string_lossy().into_owned();
+            assert_eq!(bytes(&f, &at("in/a.txt")).unwrap(), "in/a.txt");
+            assert_eq!(bytes(&f, &at("way/in/below/b.txt")).unwrap(), "in/below/b.txt");
+            assert_eq!(f.list(Some(&at("in/below")), false, 9, text, &|| false).unwrap().files.len(), 1);
+            assert_eq!(f.vacant(&at("in/new.txt"), text), Ok(()));
+            // What is beside it, above it or nowhere is still outside.
+            for p in ["out/secret.txt", "in/../out/secret.txt", "in/below/../../out/secret.txt", "in2/a.txt", "none/in/a.txt"] {
+                assert_eq!(bytes(&f, &at(p)).unwrap_err(), No::Outside, "{p}");
+            }
+            assert_eq!((f.vacant(&at("out/new.txt"), text), f.vacant(&at("new.txt"), text)), (Err(No::Outside), Err(No::Outside)));
+        }
+        let f = folders(&d, &["way/in"]);
+        let to = |to: &std::path::Path, n: &str| symlink(to, d.join("in").join(n)).unwrap();
+        to(&way.join("in/below"), "good");
+        to(&way.join("out"), "bad");
+        to(&way.join("in/../out/secret.txt"), "round.txt");
+        assert_eq!(bytes(&f, "good/b.txt").unwrap(), "in/below/b.txt");
+        assert_eq!((bytes(&f, "bad/secret.txt").unwrap_err(), bytes(&f, "round.txt").unwrap_err()), (No::Outside, No::Outside));
+        // One that is changed for another place later is of nobody: what counts is where it leads.
+        std::fs::remove_file(&way).unwrap();
+        symlink(d.join("out"), &way).unwrap();
+        assert_eq!(bytes(&f, &way.join("secret.txt").to_string_lossy()).unwrap_err(), No::Outside);
+    }
+
     #[test]
     fn what_is_no_file_does_not_wait() {
         let d = some("mcp-fifo");

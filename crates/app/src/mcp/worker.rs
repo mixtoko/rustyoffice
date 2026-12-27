@@ -67,8 +67,21 @@ pub fn main() -> ! {
     let good = std::io::stdin().lock().take(LONGEST).read_line(&mut line).is_ok();
     let ask = Json::read(&line).unwrap_or(Json::Null);
     let dir = ask.get("folder").str().map(PathBuf::from);
+    // Windows does not remove the folder in which a process is.
+    if let Some(p) = here.as_ref().and_then(|d| d.parent()) {
+        let _ = std::env::set_current_dir(p);
+    }
     // Whoever asked may be gone without time to clean. What is being written meanwhile may come back once.
-    let clean = move || (0..20).any(|_| here.as_ref().is_none_or(|d| std::fs::remove_dir_all(d).is_ok() || !d.exists()));
+    // If the system does not let, the next server takes it away.
+    let clean = move || {
+        let Some(d) = &here else { return };
+        for _ in 0..20 {
+            if std::fs::remove_dir_all(d).is_ok() || !d.exists() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        }
+    };
     std::thread::spawn({
         let clean = clean.clone();
         move || {
