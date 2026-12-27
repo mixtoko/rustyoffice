@@ -19,6 +19,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Find a Command knows more names from other programs, most of them in the twelve languages.
 - **RustyWriter: the blank between the pages can be hidden**, with their headers and footers, to read the text straight on (View, or a double click between two pages, as in Word). It is only what is seen: the document and what is printed are the same.
 
+### Added
+- **A chart of RustyCalc can be pasted linked to its workbook** in RustyWriter, RustyImpress and RustyDraw: *Paste Special > Chart linked to its workbook*. It is saved as Office does, with what it shows inside, and also in ODT, ODP and ODG, where other programs see the chart but not the link. *Edit > Charts Linked to Workbooks* updates it, gives it another workbook or breaks the link, leaving the data inside; so does the right button on the chart. The workbook is only read when that is asked for, with its whole path seen first, and never from the network.
+- RustyWriter: *Paste Special*, with what was copied as a chart with its data, a picture, text with its format or plain text.
 ### Changed
 - The packages say whether they are an alpha, a beta, a release candidate or a stable release. All of them said alpha, and the software centres of Linux took any version for a pre-release and 1.0.0-rc.1 for newer than 1.0.0.
 - Uninstalling with the Windows installer (`.exe`) leaves no empty keys of the file types in the registry.
@@ -35,6 +38,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: a heading after a column or page break goes to the next column or page.** It skipped one, left empty, when what it stays with did not fit under the text before the break.
 - RustyWriter: a drawing pasted from RustyDraw or RustyImpress takes the width of its column or cell, as pictures do. It covered the columns beside it.
 - RustyWriter: a sheet put in a DOCX no longer looks smaller in LibreOffice each time that it is changed.
+- RustyWriter and RustyImpress: typing in the data of a chart that Word or PowerPoint had linked to a workbook no longer breaks the link without a word: the dialog says where the data is.
 - **RustyCalc: the password of a sheet or of the workbook structure protected in Excel is not lost when saving to ODS**: RustyOffice still asks for it, also after going back to XLSX. ODF has no place for it, and the notice says that in other programs the sheet stays protected but can be unprotected without it.
 - RustyCalc: resting the pointer on a cell whose `HYPERLINK` has to look through more than 20,000 cells shows where it leads. It was only known with the click.
 - **RustyWriter: with changes tracked, accepting everything gives what would have been written without tracking** in more long jobs: typing over a table that somebody else added no longer joins the line after it, paragraphs joined by a struck out end move as one and are not joined to the last of the document, and a new table does not cut them.

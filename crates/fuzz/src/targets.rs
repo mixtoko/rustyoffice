@@ -831,6 +831,9 @@ impl Runner {
             in_a_sheet(LooseShape { xml: s.xml, references: pictures.chain(links).chain(charts).collect(), size: (s.size.0 as f64, s.size.1 as f64) });
         }
         if let Some(c) = ClippedChart::read(b) {
+            if let Some((target, xml)) = ClippedChart::link(b) {
+                linked_everywhere(b, &target, &xml);
+            }
             chart_everywhere(&c);
         }
         ok
@@ -1169,6 +1172,29 @@ fn shapes_in_a_document(pptx: &[u8]) {
     }
 }
 
+/// A chart linked to a workbook, that is not read: in a document and on a slide, saved as ODF and back.
+fn linked_everywhere(b: &[u8], target: &str, xml: &[u8]) {
+    let mut e = presentation::edit::Editor::blank();
+    if e.paste_linked_chart(0, b).is_ok() {
+        let b = e.bytes().expect("what was pasted is saved");
+        whole("linked chart on a slide", None, &b);
+        if let Ok(c) = odf::slides::from_pptx(&b) {
+            whole("linked chart in an ODP", None, &c.bytes);
+            let _ = odf::slides::to_pptx(&c.bytes);
+        }
+    }
+    let mut e = document::edit::Editor::blank();
+    let s = e.start();
+    if e.paste_linked_chart((s, s), xml, target, (300., 200.), None).is_ok() {
+        assert!(e.linked_charts().iter().all(|l| l.1.target == target));
+        let b = e.bytes().expect("what was pasted is saved");
+        whole("linked chart in a document", None, &b);
+        if let Ok(c) = odf::text::from_docx(&b) {
+            whole("linked chart in an ODT", None, &c.bytes);
+            let _ = odf::text::to_docx(&c.bytes);
+        }
+    }
+}
 /// The chart that arrived, in a sheet and in a document.
 fn chart_everywhere(c: &presentation::edit::ClippedChart) {
     let mut q = spreadsheet::blank::template("A");

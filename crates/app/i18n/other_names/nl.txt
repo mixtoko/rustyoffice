@@ -2,6 +2,7 @@
 # crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
 # nor accents matter. What is under =all is for the four programs.
 =all
+Shared(ChartLinks(List))	koppelingen bijwerken;koppelingen naar bestanden bewerken
 Letters(Brush)	opmaak kopiëren; kwast; opmaak klonen
 PasteValues	waarden plakken; transponeren; plakopties
 Print	afdrukvoorbeeld; printer; selectie afdrukken; dubbelzijdig afdrukken
@@ -168,7 +169,6 @@ WriterLayout(TextToTable)	tekst naar tabel converteren
 WriterLayout(WrapMenu)	tekstterugloop; voor tekst; achter tekst; in tekstregel
 StylesMenu	stijlengalerie; kop 1
 Letters(Caps)	hoofdlettergebruik; hoofdletters
-PasteValues	plakken speciaal
 Dialog(Open(Envelope))	enveloppen
 WriterLayout(UpdateAll)	veld bijwerken; velden bijwerken; inhoudsopgave bijwerken
 Ribbon(Part(Paper))	paginaformaat; papierformaat

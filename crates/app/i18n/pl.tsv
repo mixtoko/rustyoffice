@@ -6351,3 +6351,30 @@ Como imagen	Jako obraz
 Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Przekonwertowane przypisy: {}. Pozostawione bez zmian z powodu czegoś, czego nie można przenieść: {}
 Ocultar el blanco entre páginas	Ukryj puste miejsce między stronami
 Se oculta cuando las páginas se ven una debajo de otra	Jest ukrywane, gdy strony są widoczne jedna pod drugą
+Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Zmień je tam i zaktualizuj łącze. Aby wpisać je tutaj, najpierw je przerwij: prawy przycisk na wykresie.
+Los datos están en otro libro: «{}»	Dane są w innym skoroszycie: „{}”
+Gráfico con una copia de sus datos	Wykres z kopią danych
+Gráfico vinculado a su libro	Wykres połączony ze swoim skoroszytem
+Guarda antes el libro del gráfico y vuelve a copiarlo: el vínculo lleva a su archivo	Najpierw zapisz skoroszyt wykresu i skopiuj go ponownie: łącze prowadzi do jego pliku
+Gráficos vinculados a otros libros…	Wykresy połączone ze skoroszytami…
+Gráficos vinculados…	Połączone wykresy…
+1 gráfico	1 wykres
+1 gráfico actualizado	Zaktualizowano 1 wykres
+1 gráfico con sus datos dentro	1 wykres z danymi w środku
+Actualizar el vínculo…	Aktualizuj łącze…
+El gráfico no dice de qué celdas son sus datos	Wykres nie podaje, z których komórek pochodzą jego dane
+El gráfico pide demasiadas celdas	Wykres wymaga zbyt wielu komórek
+El gráfico tiene ahora sus datos dentro	Wykres ma teraz swoje dane w środku
+Elige antes un gráfico vinculado a otro libro	Najpierw wybierz wykres połączony z innym skoroszytem
+Este documento no tiene gráficos vinculados.	Ten dokument nie ma połączonych wykresów.
+Gráficos vinculados a otros libros	Wykresy połączone ze skoroszytami
+Ninguno de esos libros se puede leer: se queda lo que hay	Żadnego z tych skoroszytów nie można odczytać: wszystko zostaje bez zmian
+No se puede vincular a ese archivo: tiene que estar en este equipo	Nie można połączyć z tym plikiem: musi być na tym komputerze
+Se queda lo que hay.	Wszystko zostaje bez zmian.
+Se van a leer estos archivos de tu equipo:	Zostaną odczytane te pliki z Twojego komputera:
+{} gráficos	Wykresy: {}
+{} gráficos actualizados	Zaktualizowane wykresy: {}
+{} gráficos con sus datos dentro	Wykresy z danymi w środku: {}
+Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Skoroszyty, które nie mieszczą się na liście: {}. Aby je zobaczyć, wybierz najpierw jeden z ich wykresów.
+Siguen vinculados: {}. Sus datos no caben de una vez	Nadal połączone: {}. Ich dane nie mieszczą się naraz
+Son demasiados datos para actualizarlos de una vez	To zbyt wiele danych, aby zaktualizować je naraz

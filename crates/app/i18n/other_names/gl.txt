@@ -2,6 +2,7 @@
 # crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
 # nor accents matter. What is under =all is for the four programs.
 =all
+Shared(ChartLinks(List))	actualizar ligazóns;editar ligazóns a ficheiros
 Letters(Brush)	copiar formato; pincel; clonar formato
 PasteValues	pegar valores; traspor; opcións de pegado
 Print	previsualización da impresión; impresora; imprimir a selección; imprimir a dobre cara
@@ -165,7 +166,6 @@ WriterLayout(TextToTable)	converter texto en táboa
 WriterLayout(WrapMenu)	axustar texto; diante do texto; detrás do texto
 StylesMenu	galería de estilos; título 1
 Letters(Caps)	cambiar maiúsculas e minúsculas
-PasteValues	pegado especial
 Dialog(Open(Envelope))	sobres
 WriterLayout(UpdateAll)	actualizar campo; actualizar campos; actualizar índice
 Ribbon(Part(Paper))	tamaño da páxina; tamaño do papel

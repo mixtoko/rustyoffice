@@ -241,6 +241,13 @@ pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
 /// The same, with what its points may take: it is left in zero if they do not fit.
 pub(super) fn within(doc: &Node, data: Data, room: &mut usize) -> Option<Part> {
     let ch = doc.path(&["body", "chart", "chart"])?;
+    let mut p = as_it_is(doc, ch, data, room)?;
+    if data == Data::Own {
+        super::link::take(ch, &mut p);
+    }
+    Some(p)
+}
+fn as_it_is(doc: &Node, ch: &Node, data: Data, room: &mut usize) -> Option<Part> {
     if let Some(x) = ch.attr("ro:modern") {
         // It comes from outside, like anything else: only if it is one of those, and whole.
         let good = ooxml::chart::carry::clean(x.as_bytes()).and_then(|b| String::from_utf8(b).ok());
@@ -252,7 +259,7 @@ pub(super) fn within(doc: &Node, data: Data, room: &mut usize) -> Option<Part> {
                 let g = ooxml::chart::read(&Node::read_chart(xml.as_bytes()).ok()?, &theme);
                 if let Ok((xml, book)) = ooxml::chart::carry::linked(xml.as_bytes(), &g, &theme, "rId1") {
                     let modern = String::from_utf8(xml).ok().map(|xml| Box::new(super::ModernPart { kind, xml, book }));
-                    return Some(Part { xml: ooxml::chart::write::write(&g.plain(), None), book: None, modern });
+                    return Some(Part { xml: ooxml::chart::write::write(&g.plain(), None), book: None, modern, link: None });
                 }
             }
             _ => {}
@@ -302,7 +309,7 @@ fn as_modern(p: &Part, kind: usize, data: Data) -> Option<Part> {
     }
     let (xml, book) = carry::linked(xml.as_bytes(), &g, &theme, "rId1").ok()?;
     let modern = Box::new(super::ModernPart { kind: g.modern.clone()?, xml: String::from_utf8(xml).ok()?, book });
-    Some(Part { xml: write::write(&g.plain(), None), book: None, modern: Some(modern) })
+    Some(Part { xml: write::write(&g.plain(), None), book: None, modern: Some(modern), link: None })
 }
 fn usual(doc: &Node, ch: &Node, data: Data, room: &mut usize) -> Option<Part> {
     let area = ch.child("plot-area")?;
@@ -461,7 +468,7 @@ fn usual(doc: &Node, ch: &Node, data: Data, room: &mut usize) -> Option<Part> {
         x += "<c:externalData r:id=\"rId1\"><c:autoUpdate val=\"0\"/></c:externalData>";
     }
     x += "</c:chartSpace>";
-    Some(Part { xml: x, book, modern: None })
+    Some(Part { xml: x, book, modern: None, link: None })
 }
 
 fn kind(class: &str) -> Option<Kind> {

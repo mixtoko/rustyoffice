@@ -6415,3 +6415,30 @@ Como imagen	Als Bild
 Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Umgewandelte Noten: {}. Unverändert geblieben, weil etwas nicht übernommen werden kann: {}
 Ocultar el blanco entre páginas	Leerraum zwischen den Seiten ausblenden
 Se oculta cuando las páginas se ven una debajo de otra	Er wird ausgeblendet, wenn die Seiten untereinander angezeigt werden
+Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Ändern Sie sie dort und aktualisieren Sie die Verknüpfung. Um sie hier einzugeben, lösen Sie sie zuerst: Rechtsklick auf das Diagramm.
+Los datos están en otro libro: «{}»	Die Daten sind in einer anderen Arbeitsmappe: „{}“
+Gráfico con una copia de sus datos	Diagramm mit einer Kopie seiner Daten
+Gráfico vinculado a su libro	Diagramm mit Verknüpfung zu seiner Arbeitsmappe
+Guarda antes el libro del gráfico y vuelve a copiarlo: el vínculo lleva a su archivo	Speichern Sie zuerst die Arbeitsmappe des Diagramms und kopieren Sie es erneut: Die Verknüpfung führt zu ihrer Datei
+Gráficos vinculados a otros libros…	Mit Arbeitsmappen verknüpfte Diagramme…
+Gráficos vinculados…	Verknüpfte Diagramme…
+1 gráfico	1 Diagramm
+1 gráfico actualizado	1 Diagramm aktualisiert
+1 gráfico con sus datos dentro	1 Diagramm mit seinen Daten im Dokument
+Actualizar el vínculo…	Verknüpfung aktualisieren…
+El gráfico no dice de qué celdas son sus datos	Das Diagramm gibt nicht an, aus welchen Zellen seine Daten stammen
+El gráfico pide demasiadas celdas	Das Diagramm verlangt zu viele Zellen
+El gráfico tiene ahora sus datos dentro	Das Diagramm enthält jetzt seine Daten
+Elige antes un gráfico vinculado a otro libro	Wählen Sie zuerst ein mit einer anderen Arbeitsmappe verknüpftes Diagramm
+Este documento no tiene gráficos vinculados.	Dieses Dokument hat keine verknüpften Diagramme.
+Gráficos vinculados a otros libros	Mit Arbeitsmappen verknüpfte Diagramme
+Ninguno de esos libros se puede leer: se queda lo que hay	Keine dieser Arbeitsmappen kann gelesen werden: Alles bleibt, wie es ist
+No se puede vincular a ese archivo: tiene que estar en este equipo	Mit dieser Datei kann nicht verknüpft werden: Sie muss auf diesem Computer sein
+Se queda lo que hay.	Alles bleibt, wie es ist.
+Se van a leer estos archivos de tu equipo:	Diese Dateien Ihres Computers werden gelesen:
+{} gráficos	{} Diagramme
+{} gráficos actualizados	{} Diagramme aktualisiert
+{} gráficos con sus datos dentro	{} Diagramme mit ihren Daten im Dokument
+Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Arbeitsmappen, die nicht in die Liste passen: {}. Wählen Sie zuerst eines ihrer Diagramme aus, um sie zu sehen.
+Siguen vinculados: {}. Sus datos no caben de una vez	Noch verknüpft: {}. Ihre Daten passen nicht auf einmal
+Son demasiados datos para actualizarlos de una vez	Das sind zu viele Daten, um sie auf einmal zu aktualisieren

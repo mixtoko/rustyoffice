@@ -2,6 +2,7 @@
 # crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
 # nor accents matter. What is under =all is for the four programs.
 =all
+Shared(ChartLinks(List))	actualizar vínculos;editar vínculos a archivos;vínculos externos
 Letters(Brush)	brocha de formato; pincel; clonar formato
 PasteValues	pegar valores; pegar solo valores; pegar sin formato; trasponer; transponer; opciones de pegado
 Print	vista previa de impresión; vista preliminar; impresora; vista previa de página; imprimir selección; imprimir a doble cara
@@ -153,6 +154,7 @@ Data(CsvOutput)	exportar como csv; guardar como csv
 Data(DDesign)	opciones de tabla dinámica
 =writer
 WriterLayout(Blank)	!ocultar espacios en blanco; ocultar espacio en blanco; mostrar espacio en blanco
+Shared(PasteSpecial(Ask))	pegar especial
 ~Quitar hipervínculo	quitar enlace; eliminar enlace; quitar vínculo; eliminar hipervínculo
 Writer(TextField(2))	insertar fecha; poner la fecha
 Strike	tachar; tachar texto
@@ -214,7 +216,6 @@ TableCells(false, true)	borrar fila; eliminar filas
 TableCells(true, true)	borrar columna; eliminar columnas
 Dialog(Open(Labels))	etiquetas
 ~Más formas…	formas; insertar formas
-PasteValues	pegado especial; pegar especial
 Writer(Decide(true))	aceptar cambio; aceptar cambios
 Writer(Decide(false))	rechazar cambio; rechazar cambios
 RemoveTable	quitar tabla

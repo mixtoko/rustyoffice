@@ -6415,3 +6415,30 @@ Como imagen	Comme image
 Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Notes converties : {}. Laissées telles quelles, à cause d'un élément qui ne peut pas être transféré : {}
 Ocultar el blanco entre páginas	Masquer les espaces blancs entre les pages
 Se oculta cuando las páginas se ven una debajo de otra	Ils sont masqués quand les pages sont affichées l’une sous l’autre
+Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Modifiez-les là-bas et mettez à jour le lien. Pour les saisir ici, rompez-le d’abord : clic droit sur le graphique.
+Los datos están en otro libro: «{}»	Les données sont dans un autre classeur : « {} »
+Gráfico con una copia de sus datos	Graphique avec une copie de ses données
+Gráfico vinculado a su libro	Graphique lié à son classeur
+Guarda antes el libro del gráfico y vuelve a copiarlo: el vínculo lleva a su archivo	Enregistrez d’abord le classeur du graphique et copiez-le à nouveau : le lien mène à son fichier
+Gráficos vinculados a otros libros…	Graphiques liés à d’autres classeurs…
+Gráficos vinculados…	Graphiques liés…
+1 gráfico	1 graphique
+1 gráfico actualizado	1 graphique mis à jour
+1 gráfico con sus datos dentro	1 graphique avec ses données à l’intérieur
+Actualizar el vínculo…	Mettre à jour le lien…
+El gráfico no dice de qué celdas son sus datos	Le graphique n’indique pas de quelles cellules viennent ses données
+El gráfico pide demasiadas celdas	Le graphique demande trop de cellules
+El gráfico tiene ahora sus datos dentro	Le graphique contient maintenant ses données
+Elige antes un gráfico vinculado a otro libro	Choisissez d’abord un graphique lié à un autre classeur
+Este documento no tiene gráficos vinculados.	Ce document n’a pas de graphiques liés.
+Gráficos vinculados a otros libros	Graphiques liés à d’autres classeurs
+Ninguno de esos libros se puede leer: se queda lo que hay	Aucun de ces classeurs ne peut être lu : tout reste tel quel
+No se puede vincular a ese archivo: tiene que estar en este equipo	Impossible de créer un lien vers ce fichier : il doit être sur cet ordinateur
+Se queda lo que hay.	Tout reste tel quel.
+Se van a leer estos archivos de tu equipo:	Ces fichiers de votre ordinateur vont être lus :
+{} gráficos	{} graphiques
+{} gráficos actualizados	{} graphiques mis à jour
+{} gráficos con sus datos dentro	{} graphiques avec leurs données à l’intérieur
+Libros que no caben en la lista: {}. Para verlos, elige antes uno de sus gráficos.	Classeurs qui ne tiennent pas dans la liste : {}. Pour les voir, choisissez d’abord un de leurs graphiques.
+Siguen vinculados: {}. Sus datos no caben de una vez	Encore liés : {}. Leurs données ne tiennent pas en une fois
+Son demasiados datos para actualizarlos de una vez	Il y a trop de données pour les mettre à jour en une fois

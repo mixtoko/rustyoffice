@@ -2,6 +2,7 @@
 # crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
 # nor accents matter. What is under =all is for the four programs.
 =all
+Shared(ChartLinks(List))	update links;edit links to files;external links
 Letters(Brush)	format painter; paintbrush; clone formatting
 PasteValues	paste values; paste without formatting; transpose; paste options; paste unformatted text
 Print	print preview; printer; print layout preview; page preview; print selection; print on both sides
@@ -214,7 +215,6 @@ TableCells(false, true)	delete rows
 TableCells(true, true)	delete columns
 ~Más formas…	shapes; insert shapes
 Equation	equation; math; insert equation; square root
-PasteValues	paste special
 Writer(Decide(true))	accept change; accept changes
 Writer(Decide(false))	reject change; reject changes
 RemoveTable	remove table

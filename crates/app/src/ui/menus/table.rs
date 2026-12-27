@@ -16,11 +16,12 @@ use ::spreadsheet::objects_many::Order;
 use crate::ui::dialog::{Act, Open};
 use crate::ui::impress::dropper::DropTo;
 use crate::ui::impress::object_pane::ObjectCmd;
+use crate::ui::impress::paste_special::Special;
 use crate::ui::impress::{CurveCmd, DeckCmd, DrawCmd, Op as Im, OpD, OpO, OpP, OpX, SectionCmd, SnapCmd};
 use crate::ui::keys::Do;
 use crate::ui::letters::Op as Le;
 use crate::ui::lists::Op as Li;
-use crate::ui::shared::{aloud::AloudOp, files::Op as Fi, forms::Op as Fo, reading::ReadOp, usual, zoom::Op as Zo, Cmd};
+use crate::ui::shared::{aloud::AloudOp, chart_links::LinkOp, files::Op as Fi, forms::Op as Fo, reading::ReadOp, usual, zoom::Op as Zo, Cmd};
 use crate::ui::spelling::Oo;
 use crate::ui::tools::Hr;
 use crate::ui::windows::Win;
@@ -306,7 +307,7 @@ const REPLACE: Row = Always("Reemplazar", "Ctrl+H", Action::Keys(Do::Replace));
 
 const EDIT_WRITER: &[Row] = &[
     UNDO, REDO, REPEAT, Line,
-    CUT, COPY, PASTE, PASTE_SOURCE, PASTE_HERE, Always("Pegar sin formato", "Ctrl+Mayús+V", Action::PasteValues), PASTE_SHEET, Line,
+    CUT, COPY, PASTE, PASTE_SOURCE, PASTE_HERE, Always("Pegar sin formato", "Ctrl+Mayús+V", Action::PasteValues), PASTE_SPECIAL, PASTE_SHEET, Line,
     ALL, Always("Seleccionar el texto con el mismo formato", "", wm(Wm::Alike)), Line,
     FIND, REPLACE, Always("Ir a la página…", "Ctrl+G", wt(Wt::GoToPage)), Always("Ir al último cambio", "Mayús+F5", crate::ui::habits::habit(crate::ui::habits::Habit::LastChange)), Line,
     Sub("Control de cambios", &[
@@ -316,8 +317,12 @@ const EDIT_WRITER: &[Row] = &[
         Do("Aceptar todos", wr(Wr::DecideAll(true))), Do("Rechazar todos", wr(Wr::DecideAll(false))),
     ], REVIEW),
     // Those of the comment at the cursor come with the rest.
-    Sub("Comentarios", &[Do("Nuevo comentario…", wr(Wr::Comment)), Rest], REVIEW),
+    Sub("Comentarios", &[Do("Nuevo comentario…", wr(Wr::Comment)), Rest], REVIEW), Line,
+    CHART_LINKS,
 ];
+/// The kinds that a slide has are asked by its own order.
+const PASTE_SPECIAL: Row = Always("Pegado especial…", "", Action::Shared(Cmd::PasteSpecial(Special::Ask)));
+const CHART_LINKS: Row = Always("Gráficos vinculados a otros libros…", "", Action::Shared(Cmd::ChartLinks(LinkOp::List)));
 const REVIEW: &[Source] = &[Menu(wr(Wr::ReviewMenu))];
 /// One of the parts of what was copied, as `habits` has them.
 const fn pastes(i: u8) -> Action {
@@ -352,7 +357,8 @@ const EDIT_IMPRESS: &[Row] = &[
     CUT, COPY, PASTE, PASTE_SOURCE, PASTE_HERE, Always("Pegar con el diseño de aquí", "Ctrl+Mayús+V", Action::PasteValues), Always("Pegado especial…", "", deck(DeckCmd::PasteSpecial)), PASTE_SHEET, Do("Duplicar…", obj(OpO::DuplicateDialog)), Line,
     ALL, Line,
     FIND, REPLACE, Line,
-    Do("Eliminar", im(Im::DeleteShapes)),
+    Do("Eliminar", im(Im::DeleteShapes)), Line,
+    CHART_LINKS,
 ];
 const EDIT_VIEWER: &[Row] = &[COPY, ALL, Line, FIND];
 

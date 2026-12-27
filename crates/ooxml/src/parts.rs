@@ -84,7 +84,8 @@ pub fn add_parts(q: &mut Package, from: &str, new: Vec<(String, Vec<u8>, &str, &
 pub fn add_relationship(q: &mut Package, from: &str, part: &str, kind: &str) -> Result<String, Error> {
     add_relationships(q, from, &[(part, kind)]).map(|v| v.into_iter().next().unwrap_or_default())
 }
-fn add_relationships(q: &mut Package, from: &str, new: &[(&str, &str)]) -> Result<Vec<String>, Error> {
+/// The same for many, with the list read and written a single time.
+pub fn add_relationships(q: &mut Package, from: &str, new: &[(&str, &str)]) -> Result<Vec<String>, Error> {
     let r = rels_path(from);
     if !q.exists(&r) {
         q.set(&r, b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>".to_vec());

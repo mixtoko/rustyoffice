@@ -600,6 +600,7 @@ Draw Ribbon(Use(true))
 Draw Save
 Draw SaveAs
 Draw Shared(Buttons)
+Draw Shared(ChartLinks(List))
 Draw Shared(Diagram)
 Draw Shared(File(CloseAll))
 Draw Shared(File(Lighter))
@@ -941,6 +942,7 @@ Impress Ribbon(Use(true))
 Impress Save
 Impress SaveAs
 Impress Shared(Buttons)
+Impress Shared(ChartLinks(List))
 Impress Shared(Diagram)
 Impress Shared(File(CloseAll))
 Impress Shared(File(Lighter))
@@ -1123,6 +1125,7 @@ Writer Save
 Writer SaveAs
 Writer Shared(Aloud(Read))
 Writer Shared(Buttons)
+Writer Shared(ChartLinks(List))
 Writer Shared(Diagram)
 Writer Shared(File(CloseAll))
 Writer Shared(File(ExportEpub))
@@ -1149,6 +1152,7 @@ Writer Shared(Object(New(Slides)))
 Writer Shared(Object(New(Text)))
 Writer Shared(Object(Paste))
 Writer Shared(Palette)
+Writer Shared(PasteSpecial(Ask))
 Writer Shared(Qr)
 Writer Shared(Reading(Toggle))
 Writer Shared(Recolor)

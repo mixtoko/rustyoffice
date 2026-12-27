@@ -3,7 +3,7 @@
 use super::clip_io::Picture;
 use super::*;
 use crate::clip::{self, Render};
-use ooxml::chart::{carry, Chart};
+use ooxml::chart::{carry, link, Chart};
 use presentation::edit::ClippedChart;
 use std::sync::OnceLock;
 
@@ -15,6 +15,8 @@ struct ChartOut {
     /// With what it shows now.
     chart: Chart,
     theme: ooxml::theme::Theme,
+    /// Where its workbook is, empty if nowhere yet, and the chart with its references to it.
+    link: Option<(String, Chart)>,
     /// In points.
     size: (f32, f32),
     description: Option<String>,
@@ -28,7 +30,11 @@ impl ChartOut {
                 (Some(p), Some(b)) => Ok((p.clone(), b.clone())),
                 (p, _) => carry::detached(p.as_deref(), &self.chart, &self.theme),
             };
-            both.map(|(xml, book)| ClippedChart { xml, book, size: self.size, description: self.description.clone() }.bytes_with(&self.theme)).unwrap_or_default()
+            let mut b = both.map(|(xml, book)| ClippedChart { xml, book, size: self.size, description: self.description.clone() }.bytes_with(&self.theme)).unwrap_or_default();
+            if let (Some((target, g)), false) = (&self.link, b.is_empty()) {
+                ClippedChart::add_link(&mut b, target, &if target.is_empty() { vec![] } else { link::part(self.part.as_deref(), g, &self.theme) });
+            }
+            b
         })
     }
 }
@@ -71,7 +77,13 @@ impl App {
         let chart = v.workbook.drawn_chart(g, v.idx);
         let commands = render::charts::draw_at(&chart, [0., 0., w, hh], 96. / 72., fonts);
         let (name, part) = p.editor.as_mut().and_then(|e| e.chart_source(&v.workbook, v.idx, k)).unzip();
-        let out = Arc::new(ChartOut { part, book: None, chart, theme: v.workbook.styles.theme.clone(), size: (w * 0.75, hh * 0.75), description: None, picture: Picture { commands, area: [0., 0., w, hh], ppi: 96. }, made: OnceLock::new() });
+        let target = if p.path.as_os_str().is_empty() { Some(String::new()) } else { std::path::absolute(&p.path).ok().and_then(|f| ::spreadsheet::books::target_of(&f)) };
+        let link = target.map(|t| {
+            let mut g = if t.is_empty() { Chart::default() } else { v.workbook.chart_for_link(g, v.idx) };
+            link::name_book(&mut g, &link::book_name(&t), &h.name);
+            (t, g)
+        });
+        let out = Arc::new(ChartOut { part, book: None, link, chart, theme: v.workbook.styles.theme.clone(), size: (w * 0.75, hh * 0.75), description: None, picture: Picture { commands, area: [0., 0., w, hh], ppi: 96. }, made: OnceLock::new() });
         self.chart_copy = Some(Copied { tab: p.id, part: name, out: out.clone() });
         self.outgoing = Some(out);
         Some(())
@@ -88,7 +100,7 @@ impl App {
         let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return false };
         let Some((chart, (part, book), description, theme)) = v.with_editor_mut(|e| Some((e.chart(id)?.0, e.copy_chart(id)?, e.alt_text(id), e.theme()))).flatten() else { return false };
         let commands = render::charts::draw(&chart, 0., 0., w, h, fonts);
-        self.outgoing = Some(Arc::new(ChartOut { part: Some(part), book: Some(book), chart, theme, size: (w, h), description, picture: Picture { commands, area: [0., 0., w, h], ppi: 72. }, made: OnceLock::new() }));
+        self.outgoing = Some(Arc::new(ChartOut { part: Some(part), book: Some(book), link: None, chart, theme, size: (w, h), description, picture: Picture { commands, area: [0., 0., w, h], ppi: 72. }, made: OnceLock::new() }));
         true
     }
     /// A chart copied in any of the programs, in the document or the sheet. False if that is not
