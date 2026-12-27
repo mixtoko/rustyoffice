@@ -40,6 +40,12 @@ pub(super) struct Shot {
     pub w: u32,
     pub h: u32,
 }
+/// A picture as it is seen, if it is not too big: see `pixels`.
+#[cfg_attr(not(any(windows, target_os = "macos", clip_check, test)), allow(dead_code))]
+pub(super) fn upright(from: &[u8], (w, h, row): (usize, usize, usize), flip: bool, degrees: u32, out: &mut Vec<u8>) -> Option<(u32, u32)> {
+    w.checked_mul(h).filter(|n| *n <= MAX_PIXELS)?;
+    render::film::upright(from, (w, h, row), flip, degrees, out)
+}
 /// The library of a system, giving the frames of a file one after the other.
 pub(super) trait Pictures: Sized {
     fn open(file: &Path, size: (u32, u32)) -> Result<Self, Why>;
@@ -107,7 +113,7 @@ impl Answer {
                 while left > 0 {
                     let part = &mut part[..left.min(1 << 18)];
                     r.read_exact(part)?;
-                    px.extend(part.as_chunks::<4>().0.iter().map(|b| u32::from_le_bytes(*b) & 0xFF_FFFF));
+                    render::film::from_bytes(part, px);
                     left -= part.len();
                 }
                 Answer::Frame { w, h }

@@ -290,6 +290,15 @@ impl Sound {
         Some(a + (b - a) * part)
     }
 }
+/// Silence until a moment, in seconds, if there is a gap before it: a track may begin after the picture, or miss a
+/// part.
+fn quiet_until(v: &mut Vec<i16>, t: f64, hz: u32, channels: usize) {
+    let to = (t * hz as f64).clamp(0., LONGEST as f64) as usize * channels;
+    // Less than this is only the rounding of its times.
+    if to > v.len() + hz as usize / 50 * channels {
+        v.resize(to, 0);
+    }
+}
 /// Several channels in one.
 fn mixed(v: impl Iterator<Item = i16>, channels: usize) -> Vec<i16> {
     if channels == 1 {
@@ -314,6 +323,8 @@ pub struct Writer {
     frames: u64,
     ms: f64,
     mixer: mix::Mixer,
+    /// The last frame as it was given, whose place the next one takes.
+    bytes: Vec<u8>,
     stop: Arc<AtomicBool>,
     _end: End,
 }
@@ -371,7 +382,7 @@ impl Writer {
                 let _ = tx.send(l);
             }
         });
-        let w = Writer { s, out, said: rx, frames: 0, ms: 0., mixer: Default::default(), stop: stop.clone(), _end: end };
+        let w = Writer { s, out, said: rx, frames: 0, ms: 0., mixer: Default::default(), bytes: vec![], stop: stop.clone(), _end: end };
         w.hear("ready").map(|_| w)
     }
     /// Waits until it says that; anything else is why it cannot.
@@ -453,8 +464,11 @@ impl Writer {
                 self.write(b'S', v.len() as u32, &b)?;
             }
             if new {
-                let v: Vec<u8> = px.iter().flat_map(|p| p.to_le_bytes()).collect();
-                self.write(b'F', k as u32, &v)?;
+                let mut v = std::mem::take(&mut self.bytes);
+                render::film::to_bytes(px, &mut v);
+                let r = self.write(b'F', k as u32, &v);
+                self.bytes = v;
+                r?;
             } else {
                 self.write(b'R', k as u32, &[])?;
             }

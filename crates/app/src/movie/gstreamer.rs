@@ -438,13 +438,8 @@ pub fn samples(file: &Path) -> Result<(u32, Vec<i16>), String> {
             last = std::time::Instant::now();
             let b = (g.gst_sample_get_buffer)(s);
             if !b.is_null() {
-                // Less than this is only the rounding of its times.
-                const GAP: usize = HZ as usize / 50;
                 if let Some(t) = g.when(s, b).0 {
-                    let to = (t as u128 * HZ as u128 / SECOND as u128).min(LONGEST as u128) as usize;
-                    if to > v.len() + GAP {
-                        v.resize(to, 0);
-                    }
+                    quiet_until(&mut v, t as f64 / SECOND as f64, HZ, 1);
                 }
                 let mut px = vec![0u8; (g.gst_buffer_get_size)(b)];
                 let n = (g.gst_buffer_extract)(b, 0, px.as_mut_ptr().cast(), px.len());

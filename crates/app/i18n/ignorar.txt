@@ -520,3 +520,13 @@ Eye(
 Object(Pane)
 Object(Properties)
 no decoder for the sound
+AVAssetReader
+AVAssetReaderTrackOutput
+AVLinearPCMBitDepthKey
+AVLinearPCMIsBigEndianKey
+AVLinearPCMIsFloatKey
+AVLinearPCMIsNonInterleaved
+canAddOutput:
+no key
+setAlwaysCopiesSampleData:
+setTimeRange:

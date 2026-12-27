@@ -117,3 +117,22 @@ fn an_answer_is_not_believed_beyond_reason() {
     assert_eq!(Answer::read(&mut &b[..], &mut px).unwrap(), Answer::Frame { w: 2, h: 1 });
     assert_eq!(px, [0x030201, 0x060504]);
 }
+#[test]
+fn a_picture_on_its_side_is_turned() {
+    // Three by two, with a pixel to spare in each line.
+    let px = |v: &[u8]| -> Vec<u8> { v.iter().flat_map(|b| [*b; 4]).collect() };
+    let from = px(&[1, 2, 3, 9, 4, 5, 6, 9]);
+    let turned = |flip, d| {
+        let mut o = vec![];
+        let size = upright(&from, (3, 2, 16), flip, d, &mut o).unwrap();
+        (size, o.iter().step_by(4).copied().collect::<Vec<u8>>())
+    };
+    assert_eq!(turned(false, 0), ((3, 2), vec![1, 2, 3, 4, 5, 6]));
+    assert_eq!(turned(true, 0), ((3, 2), vec![4, 5, 6, 1, 2, 3]));
+    assert_eq!(turned(false, 90), ((2, 3), vec![4, 1, 5, 2, 6, 3]));
+    assert_eq!(turned(false, 180), ((3, 2), vec![6, 5, 4, 3, 2, 1]));
+    assert_eq!(turned(false, 270), ((2, 3), vec![3, 6, 2, 5, 1, 4]));
+    for bad in [(3, 3, 16), (5, 2, 16), (0, 2, 16), (usize::MAX, 2, 16), (100_000, 100_000, 400_000)] {
+        assert_eq!(upright(&from, bad, false, 0, &mut vec![]), None);
+    }
+}

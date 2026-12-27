@@ -1,6 +1,5 @@
 //! A presentation with a video inside, made into a video with the libraries of this system: what comes out is
 //! read again, and at each moment it has the colour and the tone that the clip has there.
-#![cfg_attr(not(target_os = "linux"), allow(dead_code))]
 use presentation::edit::{Editor, MediaPlay, MediaStart};
 use std::io::{BufRead, Read, Write};
 use std::path::Path;
@@ -9,7 +8,8 @@ use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 const PROGRAM: &str = env!("CARGO_BIN_EXE_rustyoffice");
 const HZ: usize = 48_000;
 const SIZE: (usize, usize) = (128, 72);
-/// Blue, green and red of each half second of the clip. The tone sounds in the odd ones.
+/// Blue, green and red of each half second of the clip, over a third that is always grey. The tone sounds in the
+/// odd ones.
 const COLOURS: [[u8; 3]; 6] = [[0, 0, 220], [0, 200, 0], [220, 0, 0], [0, 200, 200], [200, 0, 200], [200, 200, 0]];
 
 fn tell(s: &str) {
@@ -35,7 +35,8 @@ fn clip(f: &Path, encoder: Option<&str>) -> Result<(), String> {
         let tone = |i: usize| if k % 2 == 1 { ((i as f32 * 600. * std::f32::consts::TAU / HZ as f32).sin() * 12_000.) as i16 } else { 0 };
         let v: Vec<u8> = (0..HZ / 2).flat_map(|i| tone(i).to_le_bytes()).collect();
         order(b'S', HZ as u32 / 2, &v);
-        order(b'F', 10, &[c[0], c[1], c[2], 0].repeat(SIZE.0 * SIZE.1));
+        let grey = SIZE.0 * SIZE.1 / 3;
+        order(b'F', 10, &[[c[0], c[1], c[2], 0].repeat(SIZE.0 * SIZE.1 - grey), [60, 60, 60, 0].repeat(grey)].concat());
     }
     order(b'E', 0, &[]);
     to.flush().unwrap();
@@ -55,9 +56,7 @@ impl Reel {
     fn open(f: &Path) -> Reel {
         let mut c = Command::new(PROGRAM).args(["--media-writer", "frames"]).arg(f).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
         let (to, out) = (c.stdin.take().unwrap(), c.stdout.take().unwrap());
-        let mut r = Reel(c, to, out, vec![]);
-        assert_eq!(r.ask(0).0, b'O');
-        r
+        Reel(c, to, out, vec![])
     }
     fn ask(&mut self, us: u64) -> (u8, usize) {
         let mut b = us.to_le_bytes().to_vec();
@@ -98,8 +97,6 @@ fn heard(v: &[i16], ms: usize) -> (f32, f32) {
     (loud, v.windows(2).filter(|w| w[0] < 0 && w[1] >= 0).count() as f32 * 10.)
 }
 
-// The other systems do not give the frames yet.
-#[cfg(target_os = "linux")]
 #[test]
 fn a_video_inside_a_slide_is_in_the_video() {
     let d = testdir::TempDir::new("film");
@@ -127,7 +124,8 @@ fn a_video_inside_a_slide_is_in_the_video() {
 
     // A second of the first slide and the three of the film.
     let mut reel = Reel::open(&out);
-    let (inside, outside) = ((0.25, 0.5), (0.75, 0.5));
+    assert_eq!(reel.ask(0).0, b'O');
+    let (inside, below, outside) = ((0.25, 0.45), (0.25, 0.7), (0.75, 0.5));
     let white = |c: [u8; 3]| c.iter().all(|c| *c > 230);
     assert!(white(reel.at(500, inside).unwrap()) && white(reel.at(500, outside).unwrap()));
     for (k, c) in COLOURS.iter().enumerate() {
@@ -135,6 +133,7 @@ fn a_video_inside_a_slide_is_in_the_video() {
             let t = 1000 + k as u64 * 500 + ms;
             let seen = reel.at(t, inside).unwrap();
             assert!(near(seen, *c), "at {t}: {seen:?} and not {c:?}");
+            assert!(near(reel.at(t, below).unwrap(), [60; 3]), "at {t}");
             assert!(white(reel.at(t, outside).unwrap()), "at {t}");
         }
     }
@@ -169,4 +168,27 @@ fn the_sound_is_in_its_place_with_every_encoder() {
         tell(&format!("{e}: the tone of 500 ms is at {at:.1} ms"));
         assert!((at - 500.).abs() < 5., "{e}: {at}");
     }
+}
+/// A video that the system cannot decompress says that, and not that its library is missing.
+#[test]
+fn a_video_of_an_unknown_kind_says_so() {
+    let d = testdir::TempDir::new("film-odd");
+    std::fs::create_dir_all(d.path()).unwrap();
+    let f = d.join("clip.mp4");
+    if let Err(e) = clip(&f, None) {
+        tell(&e);
+        assert!(cfg!(target_os = "linux"), "{e}");
+        return;
+    }
+    let mut b = std::fs::read(&f).unwrap();
+    let at = b.windows(4).position(|w| w == b"avc1").expect("H.264");
+    // The kinds that a file is good for are told before, with the same letters.
+    let at = b[at..].windows(4).rposition(|w| w == b"avc1").map_or(at, |i| at + i);
+    b[at..at + 4].copy_from_slice(b"qqq9");
+    std::fs::write(&f, &b).unwrap();
+    // 0: there is no library; 1: no decoder; 2: the file is broken.
+    let (tag, why) = Reel::open(&f).ask(0);
+    tell(&format!("an unknown kind is answered with {} {why}", tag as char));
+    assert_eq!(tag, b'X');
+    assert!(why != 0 && (why == 1 || !cfg!(target_os = "linux")), "{why}");
 }

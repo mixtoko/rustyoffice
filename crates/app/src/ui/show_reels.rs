@@ -437,8 +437,7 @@ impl Reels {
         if (new || fade != (0, 0) || self.films.frame(k, shape).is_none()) && c.of.0 > 0 {
             let mut px = if fade == (0, 0) { std::mem::take(&mut c.px) } else { c.px.clone() };
             if light < 1. {
-                let n = (light * 256.) as u32;
-                px.iter_mut().for_each(|p| *p = ((*p & 0xFF00FF) * n >> 8 & 0xFF00FF) | ((*p & 0x00FF00) * n >> 8 & 0x00FF00));
+                render::film::darken(&mut px, (light * 256.) as u32);
             }
             if px.is_empty() {
                 return Ok(());
