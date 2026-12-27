@@ -1,9 +1,13 @@
 use super::super::{fill, read as fields};
 use super::*;
-use crate::signed::{unseen, Unseen};
+use crate::signed::Unseen;
 use crate::tests::assemble;
 use crate::write::{dict_of, Update};
 use std::rc::Rc;
+
+fn unseen(b: &[u8]) -> Vec<Unseen> {
+    crate::signed::unseen(b, None).unwrap()
+}
 
 const TEXT: u32 = 4;
 const BOX: u32 = 5;
@@ -271,7 +275,7 @@ fn signing_a_filled_form_only_adds() {
     use crate::signed::{after, fields as signatures, prepare, After, New};
     let new = || New { sub_filter: "ETSI.CAdES.detached".into(), time: "D:20260101000000Z".into(), reserve: 64, ..Default::default() };
     let sign = |b: &[u8]| {
-        let p = prepare(b, &new()).unwrap();
+        let p = prepare(b, None, &new(), None).unwrap();
         let [x, y] = p.ranges();
         let (from, rest) = (x.len(), y.len());
         assert!(from > b.len() && x.starts_with(b), "the file is what is signed first");
@@ -287,11 +291,11 @@ fn signing_a_filled_form_only_adds() {
     assert_eq!(agreed(&once), all(), "and the form still says what it shows");
     // Signed already: the first signature goes on covering what it did.
     let twice = sign(&once);
-    assert_eq!(after(&twice, once.len()), After::Signatures);
-    assert_eq!(signatures(&twice).unwrap().fields.len(), 2);
-    // Encrypted, whatever its permissions: it is not signed, and nothing is said to agree.
-    for p in [-4, -3904] {
+    assert_eq!(after(&twice, None, once.len()), After::Signatures);
+    assert_eq!(signatures(&twice, None).unwrap().fields.len(), 2);
+    // Encrypted, it is signed if its permissions let it, and nothing is said to agree.
+    for (p, may) in [(-4, true), (-3904, false)] {
         let c = protected(&b, WAYS[0], ["", "owner"], p);
-        assert!(prepare(&c, &new()).is_err() && agreed(&c).is_empty());
+        assert!(prepare(&c, None, &new(), None).is_ok() == may && agreed(&c).is_empty());
     }
 }

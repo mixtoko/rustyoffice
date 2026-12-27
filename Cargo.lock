@@ -2707,6 +2707,7 @@ dependencies = [
  "aes",
  "des",
  "digest",
+ "encryption",
  "getrandom",
  "hmac",
  "memchr",

@@ -141,6 +141,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyDraw: Extract Pages and Split into Several PDFs** (Page menu): the pages you choose go to a PDF or to another drawing, and all of them to several PDFs, every so many pages or by groups such as 1-3, 4, 5-8. No file is written over, and hidden pages come out too if they are chosen.
 
 ### Added
+- **The signature of a PDF can be seen**: a box drawn with the mouse on the page, with the name, the date, the comment and a picture of yours, when signing an existing PDF or exporting a signed one. When a signature with a box is added after another, the first one says so.
+- **Documents with a password can be signed**: PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP and ODG. They keep their password, and nothing decrypted is written to the disk. The signatures inside a protected Office document are checked when it opens, and an unchanged copy of a protected signed document keeps them.
 - **RustyCalc: a row typed below a list goes on with it**, as in Excel: what is typed takes the format that its column has in at least three of the five rows above, the formulas that those rows share are put when the cells they read are typed, and a `SUM` of the numbers above counts the new one. It is one step to undo, it leaves alone what already has content or a format, and Preferences > Spreadsheets turns it off.
 - **RustyImpress: an eraser during the show** (Ctrl+E, or Draw in its menu), also on the console: it takes away only the strokes it goes over. Ctrl+Z brings them back.
 - RustyImpress: PowerPoint's Ctrl+L for the laser pointer and Ctrl+A for the arrow again, during the show.

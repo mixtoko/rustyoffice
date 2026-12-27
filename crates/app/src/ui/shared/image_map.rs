@@ -59,8 +59,22 @@ pub(in crate::ui) struct Board {
     before: (bool, bool),
     /// Corners of the polygon that is being drawn.
     draft: Vec<[f32; 2]>,
+    /// There is one area, always: what is drawn takes its place.
+    only: bool,
 }
 impl Board {
+    /// A page, no larger than `room`, and a rectangle in it to draw again or move.
+    pub fn to_place(data: Vec<u8>, size: (f32, f32), room: (f32, f32), place: [f32; 4]) -> Board {
+        let b = Board::to_see(data, size, room);
+        Board { tool: Tool::Choose, map: ImageMap(vec![Area::new(Zone::Rect(place), "")]), chosen: Some(0), only: true, ..b }
+    }
+    /// That rectangle: left, top, width and height.
+    pub fn placed(&self) -> Option<[f32; 4]> {
+        match self.map.0.first()?.zone {
+            Zone::Rect(c) => Some(c),
+            _ => None,
+        }
+    }
     /// Something that is only seen, no larger than `room`.
     pub fn to_see(data: Vec<u8>, size: (f32, f32), room: (f32, f32)) -> Board {
         let k = (room.0 / size.0.max(1.)).min(room.1 / size.1.max(1.));
@@ -72,7 +86,7 @@ impl Board {
     fn new(data: Vec<u8>, clip: [f32; 4], size: (f32, f32), map: ImageMap) -> Board {
         let k = (ROOM.0 / size.0.max(1.)).min(ROOM.1 / size.1.max(1.));
         let size = ((size.0 * k).max(8.), (size.1 * k).max(8.));
-        Board { data: Arc::new(data), picked: None, clip, size, place: [0.; 4], chosen: (!map.0.is_empty()).then_some(0), map, shown: None, tool: Tool::Choose, grip: None, before: (false, false), draft: vec![] }
+        Board { data: Arc::new(data), picked: None, clip, size, place: [0.; 4], chosen: (!map.0.is_empty()).then_some(0), map, shown: None, tool: Tool::Choose, grip: None, before: (false, false), draft: vec![], only: false }
     }
     fn at(&self, x: f32, y: f32) -> [f32; 2] {
         let c = self.place;
@@ -105,6 +119,9 @@ impl Board {
         self.map.0.iter().position(inside)
     }
     fn add(&mut self, z: Zone) {
+        if self.only {
+            self.map.0.clear();
+        }
         // A new one goes over those there were.
         self.map.0.insert(0, Area::new(z, ""));
         self.shown = self.shown.map(|k| k + 1);
@@ -135,7 +152,12 @@ impl Board {
                     self.grip = Some(Grip::Corner(k));
                     return;
                 }
-                self.chosen = self.hit(p);
+                let hit = self.hit(p);
+                if self.only && hit.is_none() {
+                    (self.tool, self.grip) = (Tool::Rect, Some(Grip::New(p)));
+                    return;
+                }
+                self.chosen = hit;
                 self.grip = self.chosen.map(|_| Grip::Move(p));
             }
             _ => self.grip = Some(Grip::New(p)),
@@ -197,6 +219,13 @@ impl Board {
     }
     pub fn release(&mut self) {
         self.grip = None;
+        if self.only {
+            self.tool = Tool::Choose;
+            if let Some(Zone::Rect([x, y, w, h])) = self.map.0.first_mut().map(|a| &mut a.zone) {
+                (*w, *h) = (w.clamp(0.005, 1.), h.clamp(0.005, 1.));
+                (*x, *y) = (x.clamp(0., 1. - *w), y.clamp(0., 1. - *h));
+            }
+        }
         // One flattened to nothing could not be reached again.
         if let Some(Zone::Rect([_, _, w, h])) = self.chosen.and_then(|k| self.map.0.get_mut(k)).map(|a| &mut a.zone) {
             (*w, *h) = (w.max(0.005), h.max(0.005));

@@ -98,8 +98,9 @@ fn xml_parts(pkg: &mut Package) -> Result<Vec<String>, Error> {
     let mut v = vec![];
     for e in d.root.elements().filter(|e| e.is(MANIFEST_NS, "file-entry")) {
         let attr = |n: &str| e.start.attrs.iter().find(|a| a.ns == MANIFEST_NS && a.local() == n).map(|a| a.value.clone());
+        // What is encrypted is signed as it is in the package: only bytes.
         if e.elements().any(|x| x.local() == "encryption-data") {
-            return Err(Error::Unsupported("signing an encrypted document".into()));
+            continue;
         }
         if attr("media-type").as_deref() == Some("text/xml") {
             if let Some(p) = attr("full-path") {

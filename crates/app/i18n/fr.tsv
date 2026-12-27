@@ -3427,7 +3427,6 @@ Para firmarlo: Archivo > Firmar digitalmente…	Pour le signer : Fichier > Signe
 RustyOffice no sabe leer ese certificado	RustyOffice ne sait pas lire ce certificat
 RustyOffice no sabe firmar este documento	RustyOffice ne sait pas signer ce document
 Sin firmar: {}	Non signé : {}
-Un documento con contraseña no se puede firmar todavía	Un document protégé par mot de passe ne peut pas encore être signé
 Y {} firmas más	Et {} signatures de plus
 Ya se está firmando un documento	Un document est déjà en cours de signature
 alguien sin nombre	quelqu'un sans nom
@@ -3448,7 +3447,6 @@ Firmar PDF existente…	Signer le PDF existant…
 La contraseña no se guarda. El PDF se firma al exportarlo.	Le mot de passe n'est pas enregistré. Le PDF est signé lors de l'export.
 Para firmarlo tal como está: Firmar PDF existente…	Pour le signer tel quel : Signer le PDF existant…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Ce sont les signatures du fichier PDF d'origine : ce qui est modifié ici est enregistré comme dessin, sans elles.
-Un PDF con contraseña no se puede firmar todavía	Un PDF protégé par mot de passe ne peut pas encore être signé
 Acciones o JavaScript que se ejecutan al abrirlo	Des actions ou du JavaScript exécutés à l'ouverture
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Des objets cachés, que d'autres programmes afficheraient si l'index du fichier était endommagé
 Anotaciones que otros programas dibujan sobre las páginas	Des annotations que d'autres programmes dessinent sur les pages
@@ -6415,3 +6413,17 @@ Como imagen	Comme image
 Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Notes converties : {}. Laissées telles quelles, à cause d'un élément qui ne peut pas être transféré : {}
 Ocultar el blanco entre páginas	Masquer les espaces blancs entre les pages
 Se oculta cuando las páginas se ven una debajo de otra	Ils sont masqués quand les pages sont affichées l’une sous l’autre
+Después se añadieron otras firmas, con un recuadro dibujado sobre las páginas	D'autres signatures ont été ajoutées ensuite, avec un cadre dessiné sur les pages
+No hay ninguna página con ese número	Aucune page ne porte ce numéro
+{}; después se añadió otra firma con un recuadro a la vista	{} ; une autre signature avec un cadre visible a été ajoutée ensuite
+Arrastra sobre la página para dibujar el recuadro, o muévelo.	Faites glisser sur la page pour dessiner le cadre, ou déplacez-le.
+Añadir una imagen…	Ajouter une image…
+El recuadro de la firma no tiene nada: elige qué se ve en él	Le cadre de la signature est vide : choisissez ce qu'il montre
+Esa página no se puede mostrar	Cette page ne peut pas être affichée
+Espera a que se vea la página	Attendez que la page s'affiche
+Fecha: {}	Date : {}
+Mostrar la firma en una página	Afficher la signature sur une page
+Motivo: {}	Motif : {}
+Preparando la página…	Préparation de la page…
+Quitar la imagen	Retirer l'image
+RustyOffice no sabe leer esa imagen: usa una PNG o JPEG	RustyOffice ne sait pas lire cette image : utilisez un PNG ou un JPEG

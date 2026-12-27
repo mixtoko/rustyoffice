@@ -9,6 +9,7 @@ use layout::PageList;
 use std::collections::HashMap;
 
 /// What is needed to lay out the pages in another thread.
+#[derive(Clone)]
 pub(super) enum Origin {
     /// Ready pages and, for a workbook, each sheet's name and first page.
     Pages(imposition::Pages, Vec<(String, usize)>),
@@ -36,6 +37,8 @@ pub(super) enum Target {
     /// To the system PDF viewer, to print from there.
     Visor,
     Printer(Submission, Programs),
+    /// Nowhere: one of its pages is only looked at, and how many there are.
+    Look(usize, Box<dyn Fn(usize, Option<&Page>) + Send>),
 }
 pub(super) struct Job {
     pub origin: Origin,
@@ -386,6 +389,10 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
         Some(c) => c,
         None => &*font,
     };
+    if let Target::Look(i, f) = &t.target {
+        f(pages.len(), pages.page(*i).as_deref());
+        return Ok((PathBuf::new(), cut, Sent::Nowhere));
+    }
     let mut refused = None;
     if let Target::Printer(e, prog) = &t.target {
         use super::printer::Failure;

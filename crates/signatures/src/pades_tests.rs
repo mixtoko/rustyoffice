@@ -72,7 +72,7 @@ fn changes_after_signing_are_noticed() {
     let r = verify(&x, None, now());
     assert_eq!(r.worst(), Some(Status::Changed), "{r:?}");
     // The signature itself changed.
-    let f = &signed::fields(&b).unwrap().fields[0];
+    let f = &signed::fields(&b, None).unwrap().fields[0];
     let (a, _) = f.gap.unwrap();
     let mut x = b.clone();
     x[a + 700] = if x[a + 700] == b'0' { b'1' } else { b'0' };
@@ -170,7 +170,7 @@ fn a_signature_taken_out_of_the_document_is_told() {
 fn certify(b: &[u8], p: u8) -> Vec<u8> {
     let id = identity("ec.p12");
     let n = signed::New { sub_filter: "ETSI.CAdES.detached".into(), time: date(now(), 0), reason: Some("x".repeat(200)), signer: None, reserve: reserve(&id) };
-    let mut q = signed::prepare(b, &n).unwrap();
+    let mut q = signed::prepare(b, None, &n, None).unwrap();
     let from = format!("/Reason({})", "x".repeat(200));
     let to = format!("/Reference[<</Type/SigRef/TransformMethod/DocMDP/TransformParams<</Type/TransformParams/P {p}/V/1.2>>>>]");
     let to = format!("{to:<w$}", w = from.len());
@@ -209,7 +209,7 @@ fn object(b: &[u8], n: u32) -> Vec<u8> {
 #[test]
 fn hostile_pdfs_never_panic() {
     let b = sign(LIBREOFFICE, &identity("ec.p12"), &options()).unwrap();
-    let f = &signed::fields(&b).unwrap().fields[0];
+    let f = &signed::fields(&b, None).unwrap().fields[0];
     let (a, z) = f.gap.unwrap();
     // A byte range that covers part of the signature, or not all of the rest.
     for (from, to) in [(a + 2, z), (a, z - 2), (a - 1, z)] {
@@ -287,4 +287,49 @@ fn poppler_checks_our_signatures() {
             assert!(r.signatures.iter().all(|s| s.status == Status::Valid && s.added != Added::Other), "{:?}", r.signatures.iter().map(|s| (s.status, s.added, s.detail.clone())).collect::<Vec<_>>());
         }
     }
+}
+
+fn drawing(w: f64, h: f64) -> Option<Drawing> {
+    Some(Drawing { content: format!("0 0 {w} {h} re S"), picture: None })
+}
+fn boxed(b: &[u8], place: [f64; 4]) -> Vec<u8> {
+    sign_with(b, None, &identity("user-aes.p12"), &options(), Some(&Look { page: 0, place, draw: &drawing })).unwrap()
+}
+
+#[test]
+fn a_box_over_a_signed_page_needs_a_signature_that_holds() {
+    let one = boxed(LIBREOFFICE, [0.1, 0.1, 0.3, 0.2]);
+    let two = boxed(&one, [0.5, 0.1, 0.7, 0.2]);
+    let three = boxed(&two, [0.5, 0.5, 0.7, 0.6]);
+    let of = |b: &[u8]| verify(b, None, now()).signatures.iter().map(|s| (s.status, s.added)).collect::<Vec<_>>();
+    use Status::{Changed, Valid};
+    assert_eq!(of(&one), [(Valid, Added::Nothing)]);
+    assert_eq!(of(&two), [(Valid, Added::Boxes), (Valid, Added::Nothing)]);
+    assert_eq!(of(&three), [(Valid, Added::Boxes), (Valid, Added::Boxes), (Valid, Added::Nothing)]);
+    // The last one says something else: its box is only a drawing over what was signed.
+    let mut x = three.clone();
+    let (a, z) = signed::fields(&three, None).unwrap().fields[2].gap.unwrap();
+    // The last digits of what is not zeros at the end: the value of the signature.
+    let i = (a..z).rev().find(|i| x[*i].is_ascii_hexdigit() && x[*i] != b'0').unwrap() - 20;
+    x[i] = if x[i] == b'1' { b'2' } else { b'1' };
+    let v = of(&x);
+    assert!(v[0].0 == Changed && v[1].0 == Changed && v[2].0 != Valid, "{v:?}");
+}
+
+#[test]
+fn encrypted_pdfs_are_checked_with_their_password() {
+    let b = include_bytes!("../../pdf_import/tests/fixtures/libreoffice-password.pdf");
+    let id = identity("ec.p12");
+    assert!(sign(b, &id, &options()).is_err());
+    let look = Look { page: 0, place: [0.1, 0.1, 0.3, 0.2], draw: &drawing };
+    let one = sign_with(b, Some("clave"), &id, &options(), Some(&look)).unwrap();
+    let two = sign_with(&one, Some("clave"), &id, &options(), None).unwrap();
+    let r = verify_with(&two, Some("clave"), None, now());
+    assert_eq!(r.signatures.iter().map(|s| (s.status, s.added)).collect::<Vec<_>>(), [(Status::Valid, Added::Signatures), (Status::Valid, Added::Nothing)]);
+    assert_eq!(r.signatures[0].description.as_deref(), Some("Conforme"));
+    // Without it, nothing is said to be right.
+    assert_ne!(verify(&two, None, now()).worst(), Some(Status::Valid));
+    let mut x = two.clone();
+    x[b.len() / 2] ^= 1;
+    assert_ne!(verify_with(&x, Some("clave"), None, now()).worst(), Some(Status::Valid));
 }

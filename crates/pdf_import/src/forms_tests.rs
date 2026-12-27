@@ -260,8 +260,8 @@ fn encrypted_forms_are_filled_in() {
                 let password = Some(passwords[!user as usize]).filter(|p| !p.is_empty());
                 let form = read(&b, password).unwrap();
                 assert_eq!(form.fields.len(), 5, "{what}");
-                // Without a password it opens, and nobody asks for the owner's.
-                let owner = !user && !passwords[0].is_empty();
+                // That of the owner counts also when none is needed to open it.
+                let owner = !user;
                 let id = |l| field(&form, l).id;
                 let changes = [(id("Your name"), text_of("Grace Hopper")), (id("notes"), text_of("Ελλάδα")), (id("country"), Value::Chosen(vec![0]))];
                 let shapes = |s: &str, _: crate::field_look::Face| Some((0.5 * s.chars().count() as f64, "0 0 m 0.4 0 l 0.4 0.7 l h\n".to_string()));

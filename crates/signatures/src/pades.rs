@@ -13,6 +13,7 @@ use crate::pkcs12::Identity;
 use crate::report::{Added, Report, Signature, Status};
 use crate::trust::Store;
 use crate::{cms, odf, Error};
+pub use pdf_import::signed::{Drawing, Look, Picture};
 use pdf_import::signed::{self, After, Field, Revisions};
 
 /// Signatures of one file checked, at most.
@@ -76,8 +77,9 @@ fn covered(b: &[u8], h: Hash, a: usize, z: usize, end: usize) -> Vec<u8> {
     x.finish()
 }
 
-/// What one field's signature is worth.
-fn check(b: &[u8], later: &Revisions, f: &Field, store: Option<&Store>, now: i64) -> Signature {
+/// What one field's signature is worth. Into `boxes` go the later signatures drawn over a page,
+/// which have to hold too.
+fn check(b: &[u8], later: &Revisions, f: &Field, store: Option<&Store>, now: i64, boxes: &mut Vec<u32>) -> Signature {
     let mut c = Checked { time: f.time.as_deref().and_then(parse_date), ..Default::default() };
     c.description = match (&f.reason, &f.location) {
         (Some(r), Some(l)) if !l.trim().is_empty() => Some(format!("{r} ({l})")),
@@ -94,12 +96,7 @@ fn check(b: &[u8], later: &Revisions, f: &Field, store: Option<&Store>, now: i64
         s
     };
     if let Some(p) = &f.problem {
-        if p == "encrypted PDF" {
-            c.value_ok = true;
-            c.references.push(reference(Err(Problem::Unsupported(p.clone()))));
-        } else {
-            c.problem = Some(p.clone());
-        }
+        c.problem = Some(p.clone());
         return done(c, f);
     }
     let sha1 = match f.sub_filter.as_slice() {
@@ -174,6 +171,10 @@ fn check(b: &[u8], later: &Revisions, f: &Field, store: Option<&Store>, now: i64
             }
             After::Signatures => s.added = Added::Signatures,
             After::Other => s.added = Added::Other,
+            After::Boxes(v) => {
+                s.added = Added::Boxes;
+                *boxes = v;
+            }
             After::Changed(why) => {
                 s.status = Status::Changed;
                 s.detail = Some(why);
@@ -207,8 +208,13 @@ fn lost(b: &[u8]) -> bool {
 
 /// Checks the signatures of a PDF. `store`: the roots to trust (`trust::system()`).
 pub fn verify(b: &[u8], store: Option<&Store>, now: i64) -> Report {
+    verify_with(b, None, store, now)
+}
+
+/// The same for a PDF with a password.
+pub fn verify_with(b: &[u8], password: Option<&str>, store: Option<&Store>, now: i64) -> Report {
     let mut r = Report { pdf: true, ..Default::default() };
-    let s = match signed::fields(b) {
+    let s = match signed::fields(b, password) {
         Ok(s) => s,
         Err(e) => {
             r.problem = Some(e.to_string());
@@ -222,8 +228,19 @@ pub fn verify(b: &[u8], store: Option<&Store>, now: i64) -> Report {
         r.skipped = fields.len() - MAX_SIGNATURES;
         fields.truncate(MAX_SIGNATURES);
     }
-    let later = Revisions::new(b);
-    r.signatures = fields.iter().map(|f| check(b, &later, f, store, now)).collect();
+    let later = Revisions::new(b, password);
+    let mut boxes = vec![vec![]; fields.len()];
+    r.signatures = fields.iter().zip(&mut boxes).map(|(f, v)| check(b, &later, f, store, now, v)).collect();
+    // From the last one, whose own boxes are none: a box of a signature that does not hold is
+    // only something drawn over what was signed.
+    for i in (0..fields.len()).rev() {
+        let holds = |n: &u32| fields.iter().zip(&r.signatures).skip(i + 1).any(|(f, s)| f.object == Some(*n) && s.status == Status::Valid);
+        if !boxes[i].iter().all(holds) {
+            let s = &mut r.signatures[i];
+            (s.status, s.added) = (Status::Changed, Added::Nothing);
+            s.detail = Some("a box was drawn over a page by a signature that is not valid".into());
+        }
+    }
     r.removed = fields.is_empty() && lost(b);
     r
 }
@@ -237,6 +254,12 @@ fn reserve(id: &Identity) -> usize {
 /// Adds a signature by `id` to a PDF: an incremental update, so that what was there (other
 /// signatures included) stays as it was.
 pub fn sign(b: &[u8], id: &Identity, o: &odf::Options) -> Result<Vec<u8>, Error> {
+    sign_with(b, None, id, o, None)
+}
+
+/// The same for a PDF with a password, which goes on being encrypted, or with a box of the
+/// signature that is seen on a page.
+pub fn sign_with(b: &[u8], password: Option<&str>, id: &Identity, o: &odf::Options, look: Option<&Look>) -> Result<Vec<u8>, Error> {
     let fail = |e: pdf_import::Error| match e {
         pdf_import::Error::Unsupported(s) => Error::Unsupported(s),
         e => Error::Malformed(e.to_string()),
@@ -248,7 +271,7 @@ pub fn sign(b: &[u8], id: &Identity, o: &odf::Options) -> Result<Vec<u8>, Error>
         signer: Some(id.cert.subject.display()),
         reserve: reserve(id),
     };
-    let p = signed::prepare(b, &n).map_err(fail)?;
+    let p = signed::prepare(b, password, &n, look).map_err(fail)?;
     let h = id.key.scheme().hash();
     let mut x = h.hasher();
     for r in p.ranges() {

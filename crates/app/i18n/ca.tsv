@@ -3427,7 +3427,6 @@ Para firmarlo: Archivo > Firmar digitalmente…	Per signar-lo: Fitxer > Signa di
 RustyOffice no sabe leer ese certificado	RustyOffice no sap llegir aquest certificat
 RustyOffice no sabe firmar este documento	RustyOffice no sap signar aquest document
 Sin firmar: {}	Sense signar: {}
-Un documento con contraseña no se puede firmar todavía	Un document amb contrasenya encara no es pot signar
 Y {} firmas más	I {} signatures més
 Ya se está firmando un documento	Ja s'està signant un document
 alguien sin nombre	algú sense nom
@@ -3448,7 +3447,6 @@ Firmar PDF existente…	Signa un PDF existent…
 La contraseña no se guarda. El PDF se firma al exportarlo.	La contrasenya no es desa. El PDF se signa en exportar-lo.
 Para firmarlo tal como está: Firmar PDF existente…	Per signar-lo tal com és: Signa un PDF existent…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Són les signatures del fitxer PDF original: el que es canviï aquí es desa com a dibuix, sense elles.
-Un PDF con contraseña no se puede firmar todavía	Un PDF amb contrasenya encara no es pot signar
 Acciones o JavaScript que se ejecutan al abrirlo	Accions o JavaScript que s'executen en obrir-lo
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Objectes ocults, que altres programes mostrarien si l'índex del fitxer es malmetera
 Anotaciones que otros programas dibujan sobre las páginas	Anotacions que altres programes dibuixen sobre les pàgines
@@ -6415,3 +6413,17 @@ Como imagen	Com a imatge
 Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Notes convertides: {}. Es queden com estaven, per alguna cosa que no es pot dur: {}
 Ocultar el blanco entre páginas	Amaga el blanc entre pàgines
 Se oculta cuando las páginas se ven una debajo de otra	S’amaga quan les pàgines es veuen l’una sota l’altra
+Después se añadieron otras firmas, con un recuadro dibujado sobre las páginas	Després s'hi van afegir altres signatures, amb un requadre dibuixat sobre les pàgines
+No hay ninguna página con ese número	No hi ha cap pàgina amb aquest número
+{}; después se añadió otra firma con un recuadro a la vista	{}; després s'hi va afegir una altra signatura amb un requadre a la vista
+Arrastra sobre la página para dibujar el recuadro, o muévelo.	Arrossega sobre la pàgina per dibuixar el requadre, o mou-lo.
+Añadir una imagen…	Afegeix una imatge…
+El recuadro de la firma no tiene nada: elige qué se ve en él	El requadre de la signatura no té res: tria què s'hi veu
+Esa página no se puede mostrar	Aquesta pàgina no es pot mostrar
+Espera a que se vea la página	Espera que es vegi la pàgina
+Fecha: {}	Data: {}
+Mostrar la firma en una página	Mostra la signatura en una pàgina
+Motivo: {}	Motiu: {}
+Preparando la página…	S'està preparant la pàgina…
+Quitar la imagen	Treu la imatge
+RustyOffice no sabe leer esa imagen: usa una PNG o JPEG	RustyOffice no sap llegir aquesta imatge: fes servir una PNG o JPEG

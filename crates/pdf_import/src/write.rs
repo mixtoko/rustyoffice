@@ -94,13 +94,6 @@ fn identifier(b: &[u8], salt: &str) -> String {
 /// Objects of the update: number, generation and the bytes between `obj` and `endobj`.
 pub type Objects = BTreeMap<u32, (u16, Vec<u8>)>;
 
-pub fn put(objs: &mut Objects, n: u32, g: u16, o: &Obj) -> Result<(), Error> {
-    let mut v = vec![];
-    write(o, &mut v)?;
-    objs.insert(n, (g, v));
-    Ok(())
-}
-
 /// The dictionary of an object, to change it.
 pub fn dict_of(f: &File, n: u32) -> Result<Dict, Error> {
     match f.get(n).as_deref() {
@@ -162,6 +155,11 @@ impl<'a> Update<'a> {
         self.objs.insert(n, (g, v));
         self.sealed.insert(n);
         Ok(())
+    }
+    /// Object `n` already written, with its strings encrypted if the file is (`File::seal`).
+    pub fn set_written(&mut self, n: u32, g: u16, v: Vec<u8>) {
+        self.objs.insert(n, (g, v));
+        self.sealed.insert(n);
     }
     /// Adds a new object, encrypted if the file is, and gives its number.
     pub fn add_sealed(&mut self, o: &Obj) -> Result<u32, Error> {

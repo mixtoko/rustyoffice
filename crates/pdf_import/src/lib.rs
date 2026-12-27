@@ -86,6 +86,8 @@ pub fn is_pdf(b: &[u8], named: bool) -> bool {
 }
 
 struct PageRef {
+    /// Its object, if it is one of its own.
+    at: Option<(u32, u16)>,
     resources: Option<Rc<Dict>>,
     contents: Option<Obj>,
     annots: Option<Obj>,
@@ -183,7 +185,8 @@ impl Document {
             if is_page {
                 let media = media.unwrap_or([0., 0., 612., 792.]);
                 let bbox = crop.map(|c| content::intersect(c, media)).filter(|c| c[2] - c[0] >= 1. && c[3] - c[1] >= 1.).unwrap_or(media);
-                pages.push(PageRef { resources: res, contents: d.get(b"Contents").cloned(), annots: d.get(b"Annots").cloned(), bbox, rotate: rotate.rem_euclid(360) / 90 * 90 });
+                let at = if let Obj::Ref(n, g) = node { Some((n, g)) } else { None };
+                pages.push(PageRef { at, resources: res, contents: d.get(b"Contents").cloned(), annots: d.get(b"Annots").cloned(), bbox, rotate: rotate.rem_euclid(360) / 90 * 90 });
             } else if let Some(k) = kids.as_ref().and_then(|k| k.as_array()) {
                 for kid in k.iter().rev().take(MAX_PAGES) {
                     stack.push((kid.clone(), (res.clone(), media, crop, rotate), depth + 1));

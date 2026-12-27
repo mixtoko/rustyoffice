@@ -248,6 +248,25 @@ pub fn open_office(path: &Path, b: &[u8]) -> Option<Result<(Vec<u8>, Vec<String>
     Some(r.map(|(z, integrity)| (z, unchecked(integrity))))
 }
 
+/// The protection of a file that is open with its password.
+pub fn known(path: &Path) -> Option<Protection> {
+    lookup(path)
+}
+
+/// The same with the password of its tab, and what to encrypt it with again: that one, or the
+/// default one of Excel. Without one, a file that needs it is an error.
+pub fn open_office_with(b: &[u8], protection: Option<&Protection>) -> Option<Result<(Vec<u8>, Protection), String>> {
+    if !office::is_encrypted_package(b) {
+        return None;
+    }
+    let key = protection.cloned().unwrap_or_else(|| Protection::new(Password::take(&mut legacy::DEFAULT_PASSWORD.to_string()), false));
+    Some(match office::decrypt(b, key.password.as_str()) {
+        Ok(z) => Ok((z, key)),
+        Err(Error::WrongPassword) => Err(crate::lang::tr(WRONG_TEXT).to_string()),
+        Err(_) => Err(crate::lang::tr("El archivo cifrado está dañado o se ha modificado.").to_string()),
+    })
+}
+
 fn unchecked(i: office::Integrity) -> Vec<String> {
     if i == office::Integrity::Missing { vec![NO_INTEGRITY.to_string()] } else { vec![] }
 }
