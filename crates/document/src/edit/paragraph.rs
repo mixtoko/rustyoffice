@@ -485,29 +485,21 @@ impl Editor {
     pub fn title_page(&mut self, sel: Selection, on: bool) -> R<Selection> {
         let s = self.doc.sections.get(self.section_of(sel.1.p)).ok_or("no hay sección")?;
         let missing: Vec<bool> = [false, true].into_iter().filter(|footer| on && (if *footer { &s.footers } else { &s.headers })[1].is_none()).collect();
-        let mut new_items = vec![];
-        for footer in missing {
-            let (root, name, kind) = if footer { ("ftr", "pie", "footer") } else { ("hdr", "encabezado", "header") };
-            let dir = self.part.rsplit_once('/').map_or("word", |d| d.0).to_string();
-            let n = (1..).find(|n| !self.q.exists(&format!("{dir}/{name}{n}.xml"))).unwrap_or(1);
-            let x = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:{root} xmlns:w=\"{W}\"><w:p/></w:{root}>");
-            self.q.refresh();
-            let part = self.part.clone();
-            let mime = format!("application/vnd.openxmlformats-officedocument.wordprocessingml.{kind}+xml");
-            let name = format!("{dir}/{name}{n}.xml");
-            let rel = ooxml::parts::add_part(&mut self.q, &part, &name, x.into_bytes(), kind, &mime).map_err(err)?;
-            self.load_part(&name);
-            new_items.push((kind, rel));
-        }
+        // As those of the other pages are, with their stops for the tab key.
+        let at = (sel.1, sel.1);
+        self.as_one(|e| {
+            for footer in missing {
+                e.set_header_text_of(at, footer, header_text::Pages::First, &header_text::HeaderText::default())?;
+            }
+            e.put_title_page(sel, on)
+        })
+    }
+    fn put_title_page(&mut self, sel: Selection, on: bool) -> R<Selection> {
         self.in_section(sel, |e, s| {
             s.remove("titlePg");
             if on {
                 let t = e.e("titlePg", &[]);
                 insert(s, t, &["headerReference", "footerReference", "footnotePr", "endnotePr", "type", "pgSz", "pgMar", "paperSrc", "pgBorders", "lnNumType", "pgNumType", "cols", "formProt", "vAlign", "noEndnote", "titlePg"]);
-            }
-            for (kind, rel) in new_items {
-                let x = e.xml(&format!("<w:{kind}Reference xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" w:type=\"first\" r:id=\"{rel}\"/>"));
-                s.children.insert(0, Child::E(x));
             }
             Ok(())
         })
