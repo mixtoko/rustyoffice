@@ -1,6 +1,6 @@
 //! What is seen of each file that does not open, and what its buttons do. None of the tests opens a program.
 use super::tests::Bench;
-use super::trouble::{of, Op};
+use super::trouble::{is_bundle, of, Op};
 use super::*;
 
 /// Opens it and gives what is said, with the buttons there are.
@@ -221,4 +221,8 @@ fn a_hostile_one_is_soon_known() {
         assert!(!of(&p, "x").text.is_empty());
     }
     assert!(t.elapsed().as_secs() < 60, "{:?}", t.elapsed());
+}
+#[test]
+fn a_program_of_a_mac_is_not_a_folder_to_open() {
+    assert!(is_bundle(Path::new("/x/Report.app")) && !is_bundle(Path::new("/x/Reports")));
 }

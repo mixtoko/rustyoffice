@@ -82,7 +82,7 @@ pub(super) fn other_kind(p: &Path, e: &str) -> String {
 
 /// Why the file could not be opened. `e`: what whoever was reading it said, nothing if it is of a kind that is not read here.
 pub(super) fn of(p: &Path, e: &str) -> Trouble {
-    let folder = p.parent().is_some_and(|d| !d.as_os_str().is_empty() && d.is_dir());
+    let folder = p.parent().is_some_and(|d| !d.as_os_str().is_empty() && d.is_dir() && !(cfg!(target_os = "macos") && is_bundle(d)));
     let say = |text: &str| Trouble { text: text.into(), folder, ..Default::default() };
     let m = match std::fs::metadata(p) {
         Ok(m) => m,
@@ -193,6 +193,10 @@ fn has_something(b: Vec<u8>) -> bool {
         let text = x.split(|c| *c == b'>').skip(1).any(|s| s.split(|c| *c == b'<').next().is_some_and(|s| !s.trim_ascii().is_empty()));
         text || [&b"<w:drawing"[..], b"<w:pict", b"<p:pic", b"<draw:image"].iter().any(|t| memchr::memmem::find(x, t).is_some())
     })
+}
+/// A folder of a Mac that is a program or something else of one: opening it would run it.
+pub(super) fn is_bundle(d: &Path) -> bool {
+    d.extension().is_some()
 }
 fn read_head(p: &Path) -> std::io::Result<Vec<u8>> {
     use std::io::Read;
