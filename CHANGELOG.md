@@ -50,6 +50,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: the columns of an ODS that LibreOffice made from an Excel workbook grow for the amounts typed in them.** They were taken as chosen by hand, and ##### was seen.
 - RustyCalc: what is typed over a link that is selected in the text of a shape is all in the link, and not only its first letter.
 - RustyCalc: an account or a card number kept as a text makes its column grow if the next cell has something. It was cut, and looked like another one.
+- **RustyCalc: COUNTIF, SUMIF, AVERAGEIF, SUMIFS and the others that only take ranges say #REF! when the cells they read are deleted**, as in Excel. The cell showed its formula, and was saved without a result.
+- RustyCalc: sorting what is already sorted, or pasting only empty cells, no longer makes a row taller. That could not be undone, or was undone with the change before it.
 - **RustyImpress and RustyDraw: Replace Font also changes the letters of charts and notes.** They kept the old one.
 - RustyImpress: the bullet of a paragraph that begins with a link has the colour of the text, not that of the link.
 - RustyDraw: *delete slide*, as Office calls it, finds Delete Page in every language.
