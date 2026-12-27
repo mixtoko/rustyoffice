@@ -400,3 +400,99 @@ fn a_text_box_after_a_picture_stays_in_its_place_in_rtf() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Columns with and without notes. LibreOffice closed on the page in columns that had endnotes.
+#[test]
+fn columns_and_notes_through_libreoffice() {
+    use document::edit::{Editor, HeaderText, TextPos};
+    use document::{Document, Start};
+    if soffice().is_none() {
+        eprintln!("no LibreOffice: skipped");
+        return;
+    }
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("odf-columns-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    const TWO: &str = r#"<w:cols w:num="2" w:space="708"/>"#;
+    const THREE: &str = r#"<w:cols w:num="3" w:space="400"/>"#;
+    const UNEQUAL: &str = r#"<w:cols w:num="2" w:sep="1" w:equalWidth="0"><w:col w:w="2800" w:space="500"/><w:col w:w="5204"/></w:cols>"#;
+    // Each section: its columns, and whether it starts another page.
+    type Case = (&'static str, Vec<(&'static str, bool)>, Option<bool>, bool);
+    let cases: Vec<Case> = vec![
+        ("plain", vec![(TWO, true)], None, false),
+        ("endnote", vec![(TWO, true)], Some(true), false),
+        ("footnote", vec![(TWO, true)], Some(false), false),
+        ("several", vec![(TWO, true), ("", true), (THREE, true)], Some(true), false),
+        ("one-page", vec![("", true), (TWO, false), (THREE, false)], Some(true), false),
+        ("one-page-plain", vec![("", true), (TWO, false), (THREE, false)], None, false),
+        ("middle", vec![("", true), (TWO, false), ("", true)], Some(true), false),
+        ("header", vec![(TWO, true), (THREE, true)], Some(true), true),
+        ("unequal", vec![(UNEQUAL, true)], Some(true), false),
+        ("unequal-plain", vec![(UNEQUAL, true)], None, false),
+    ];
+    let seen = |d: &Document| -> Vec<_> {
+        d.sections
+            .iter()
+            .map(|s| {
+                let mut v = vec![];
+                document::paragraphs(&s.blocks, &mut |p| v.extend(p.text().split_whitespace().next().map(String::from)));
+                let widths: Vec<_> = s.column_widths.iter().map(|w| (w.0.round() as i32, w.1.round() as i32)).collect();
+                (s.columns, s.column_line, widths, s.start == Start::Continuous, s.headers[0].is_some(), v)
+            })
+            .collect()
+    };
+    let mut files = vec![];
+    for (name, sections, note, header) in &cases {
+        let mut body = String::new();
+        for (i, (cols, page)) in sections.iter().enumerate() {
+            let kind = if *page { "nextPage" } else { "continuous" };
+            let look = format!(r#"<w:sectPr><w:type w:val="{kind}"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1701" w:bottom="1417" w:left="1701" w:header="708" w:footer="708" w:gutter="0"/>{cols}</w:sectPr>"#);
+            let text = format!("<w:r><w:t>S{i} {}</w:t></w:r>", "enough words to fill several lines of a column ".repeat(8));
+            let last = i + 1 == sections.len();
+            body += &format!("<w:p>{text}</w:p><w:p>{}{text}</w:p>", if last { String::new() } else { format!("<w:pPr>{look}</w:pPr>") });
+            if last {
+                body += &look;
+            }
+        }
+        let mut q = document::blank::template();
+        q.set("word/document.xml", format!(r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{body}</w:body></w:document>"#).into_bytes());
+        let mut e = Editor::new(q.write().unwrap()).unwrap();
+        if let Some(end) = note {
+            let at = TextPos { p: e.start().p, i: 2 };
+            let n = e.insert_note((at, at), *end).unwrap();
+            e.write(n, "The note", &[]).unwrap();
+        }
+        if *header {
+            e.set_header_text((e.start(), e.start()), false, &HeaderText { zones: ["Top".into(), String::new(), String::new()], more: false }).unwrap();
+        }
+        let docx = e.bytes().unwrap();
+        let odt = dir.join(format!("{name}.odt"));
+        std::fs::write(&odt, odf::text::from_docx(&docx).unwrap().bytes).unwrap();
+        let read = |b: Vec<u8>| Document::from_package(&mut ooxml::Package::from_bytes(b).unwrap()).unwrap();
+        let wanted = seen(&read(docx));
+        let again = odf::text::to_docx(&std::fs::read(&odt).unwrap()).unwrap().bytes;
+        let styles = ooxml::Package::from_bytes(again.clone()).unwrap().part("word/styles.xml").unwrap().to_vec();
+        assert!(!String::from_utf8(styles).unwrap().contains("Columns End"), "{name}");
+        let again = read(again);
+        assert_eq!(seen(&again), wanted, "{name}, opened here again");
+        files.push((*name, odt, wanted, note.is_some()));
+    }
+    let all: Vec<&Path> = files.iter().map(|x| x.1.as_path()).collect();
+    for (p, (name, _, wanted, note)) in convert(&dir, "fodt:OpenDocument Text Flat XML", &all).iter().zip(&files) {
+        let b = odf::text::to_docx(&std::fs::read(p).unwrap_or_else(|e| panic!("{name}: {e}"))).unwrap().bytes;
+        let d = Document::from_package(&mut ooxml::Package::from_bytes(b).unwrap()).unwrap();
+        assert_eq!(seen(&d), *wanted, "{name}, through LibreOffice");
+        assert_eq!(!d.notes.is_empty(), *note, "{name}");
+    }
+    for (p, f) in convert(&dir, "pdf", &all).iter().zip(&files) {
+        assert!(p.exists(), "{} as PDF", f.0);
+        // Not a line is lost.
+        if let Ok(t) = Command::new("pdftotext").arg(p).arg("-").output() {
+            assert_eq!(String::from_utf8_lossy(&t.stdout).matches("enough").count(), 16 * f.2.len(), "{}", f.0);
+        }
+        if let Ok(k) = std::env::var("KEEP_DIR") {
+            std::fs::copy(p, Path::new(&k).join(p.file_name().unwrap())).unwrap();
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
