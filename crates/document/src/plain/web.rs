@@ -548,7 +548,9 @@ impl Reader {
                         let rows: Vec<Vec<Cell>> = t.rows.into_iter().filter(|r| !r.is_empty()).collect();
                         if !rows.is_empty() {
                             let drawn = t.ruled || !says_no_lines(&t.tag);
-                            let web = Told { drawn, lines: &lines_of(&t.tag), head: &t.head }.write();
+                            // Those that a class gives to its cells, or each one its own, are not written again there.
+                            let lines = if t.ruled && says_no_lines(&t.tag) && !cells_ruled(&self.css) { LINES.into() } else { lines_of(&t.tag) };
+                            let web = Told { drawn, columns: columns_of(&rows), lines: &lines, head: &t.head }.write();
                             self.out.push(Node::Table(rows, t.quote, t.float, Lines { drawn, other: false, web: Some(web.into()) }));
                         }
                         titles(true, &mut self.out);
@@ -975,6 +977,14 @@ fn styled(a: Align, there: Align, fill: Option<u32>, more: Option<&str>) -> Stri
     if v.is_empty() { String::new() } else { format!(" style=\"{}\"", v.join(";")) }
 }
 
+/// Whether the rules of a page say lines for its cells, whatever their class is.
+fn cells_ruled(rules: &Css) -> bool {
+    rules.said_in(["body", "table", "tr"].iter().fold(0, |a, t| rules.inside(a, t, "")), "td", "", "").borders().is_some()
+}
+/// How many columns the first row of a table takes.
+fn columns_of(t: &[Vec<Cell>]) -> usize {
+    t.first().map_or(0, |r| r.iter().map(|c| c.cols).sum())
+}
 /// The page, with the head and the end it had (`old`), and whether some table had other lines there. `grid`: the
 /// lines of the tables of a new one.
 pub(super) fn write(v: &[Node], old: &str, title: &str, grid: Option<(f32, u32)>) -> (String, bool) {
@@ -988,16 +998,19 @@ pub(super) fn write(v: &[Node], old: &str, title: &str, grid: Option<(f32, u32)>
             _ => &["body"],
         };
         let s = rules.said_in(out.iter().fold(0, |a, t| rules.inside(a, t, "")), tag, "", "");
-        (letters(&s, false), alignment("", &s).unwrap_or_default())
+        // Only of what is bold by itself is it said that it is not.
+        let strong = tag == "th" || tag.starts_with('h');
+        let l = letters(&s, false);
+        (Letters { light: l.light && strong, ..l }, alignment("", &s).unwrap_or_default())
     };
-    let ruled = rules.said_in(["body", "table", "tr"].iter().fold(0, |a, t| rules.inside(a, t, "")), "td", "", "").borders().is_some();
+    let ruled = cells_ruled(&rules);
     // The title of a table goes in its tag if it is beside it.
     let caption = |p: &Para, below: bool| {
         let s = rules.said("caption", "", "");
         let side = s.get("caption-side").map(String::from).or_else(|| rules.said("table", "", "").get("caption-side").map(String::from));
         let other = below != side.is_some_and(|v| v == "bottom");
         let at = other.then_some(if below { "caption-side:bottom" } else { "caption-side:top" });
-        let x = inline(&p.runs, &letters(&s, false), &Letters::usual(&p.kind, false));
+        let x = inline(&p.runs, &Letters { light: false, ..letters(&s, false) }, &Letters::usual(&p.kind, false));
         let usual = alignment("", &s).unwrap_or(Align::Center);
         let align = if p.align == usual { String::new() } else { styled(p.align, usual, None, at) };
         let align = if align.is_empty() { at.map_or(align, |a| format!(" style=\"{a}\"")) } else { align };
@@ -1070,7 +1083,7 @@ pub(super) fn write(v: &[Node], old: &str, title: &str, grid: Option<(f32, u32)>
                     _ if ruled => String::new(),
                     _ => LINES.into(),
                 };
-                let mut head = was.map_or(String::new(), |w| if w.head.is_empty() { String::new() } else { safe_head(w.head, known.get_or_insert_with(|| column_tags(old))).to_string() });
+                let mut head = was.map_or(String::new(), |w| if w.head.is_empty() || w.columns != columns_of(t) { String::new() } else { safe_head(w.head, known.get_or_insert_with(|| column_tags(old))).to_string() });
                 if !head.is_empty() {
                     head.push('\n');
                 }

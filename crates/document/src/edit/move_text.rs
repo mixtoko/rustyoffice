@@ -136,6 +136,21 @@ impl Editor {
         let apart = !s.ends_with(char::is_whitespace) && !s.starts_with(|c: char| closes(c) || c.is_whitespace()) && !s.is_empty();
         self.words_of(sel).filter(|w| apart && w.1.i + 1 == self.normalized(sel).1.i).unwrap_or(sel)
     }
+    /// Writes on a selection as in `words_under`. A space typed after it takes the place of the one that stays.
+    pub fn write_on_words(&mut self, sel: Selection, s: &str, format: &[CharFormat]) -> R<Selection> {
+        let words = self.words_under(sel, s);
+        if words == sel {
+            return self.write(sel, s, format);
+        }
+        let look = self.place(words.1.p)?.2;
+        let look = links::format_typed(&look, &self.fonts(words.1.p), words.1.i + 1);
+        let r = self.write(words, s, format)?;
+        if r.0 == r.1 && r.1.p == words.0.p && self.logical(r.1.p).get(r.1.i as usize..).is_some_and(|t| t.starts_with(' ')) {
+            let first = r.1.i.saturating_sub(s.len() as u32);
+            self.gap_left(Gap { at: r.1, after: true, look, back: true, first: Some(first) });
+        }
+        Ok(r)
+    }
     /// Some words with the space that would be left over without them, if there is one: the one after them
     /// or, at the end or before a sign, the one before.
     fn with_gap(&self, sel: Selection) -> Selection {
@@ -228,10 +243,11 @@ impl Editor {
     pub(super) fn gap_back(&self, sel: Selection) -> Option<Box<Gap>> {
         self.last_gap(sel).filter(|g| g.back)
     }
-    /// The space that came back after what is being written, if `s` ends in another one: only one is left.
+    /// The space that came back after what is being written, if `s` ends in another one: only one is left. After a line
+    /// break it stays: what is written there needs it.
     pub(super) fn space_over(&self, g: &Gap, s: &str) -> Option<Selection> {
         let next = TextPos { i: g.at.i + 1, ..g.at };
-        (g.after && s.ends_with([' ', '\t', '\n']) && self.logical(g.at.p).get(g.at.i as usize..next.i as usize) == Some(" ")).then_some((g.at, next))
+        (g.after && s.ends_with([' ', '\t']) && self.logical(g.at.p).get(g.at.i as usize..next.i as usize) == Some(" ")).then_some((g.at, next))
     }
     /// What was being written goes on up to `at`, in the last step. Without `back`, a typed space is there instead.
     pub(super) fn gap_goes_on(&mut self, g: Gap, at: TextPos, back: bool) {

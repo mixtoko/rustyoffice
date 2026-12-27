@@ -237,6 +237,8 @@ struct Lines {
 pub(crate) struct Told<'a> {
     /// It was opened with lines.
     pub drawn: bool,
+    /// How many columns it had: with others, what is said of them goes with the wrong ones.
+    columns: usize,
     /// The attributes, as they are written.
     lines: &'a str,
     head: &'a str,
@@ -244,12 +246,14 @@ pub(crate) struct Told<'a> {
 impl Told<'_> {
     pub fn of(s: &str) -> Told<'_> {
         let (drawn, s) = s.strip_prefix('-').map_or((true, s), |s| (false, s));
+        let digits = s.bytes().take_while(u8::is_ascii_digit).count();
+        let (columns, s) = s.split_at(digits);
         // There is none inside of an attribute that is written here.
         let (lines, head) = s.split_once('>').unwrap_or((s, ""));
-        Told { drawn, lines, head }
+        Told { drawn, columns: columns.parse().unwrap_or(0), lines, head }
     }
     fn write(&self) -> String {
-        format!("{}{}>{}", if self.drawn { "" } else { "-" }, self.lines, self.head)
+        format!("{}{}{}>{}", if self.drawn { "" } else { "-" }, self.columns, self.lines, self.head)
     }
 }
 

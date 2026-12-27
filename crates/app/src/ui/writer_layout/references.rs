@@ -233,7 +233,7 @@ impl App {
                 None => self.source_form(None, v.clone(), true),
                 Some(s) => {
                     let c = Citation { items: vec![(s.tag, d.text(1).trim().into())] };
-                    self.edit_word(|e, s| e.insert_citation(s, &c));
+                    self.edit_word(|e, s| e.paste_in_gap(s, |e| e.insert_citation(s, &c)));
                 }
             }
             return Ok(());

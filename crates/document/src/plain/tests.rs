@@ -562,13 +562,13 @@ fn what_goes_with_a_table_is_not_trusted() {
         String::from_utf8(from_document(&d, Format::Html, Some(old.as_bytes()), "t").0).unwrap()
     };
     for bad in ["<script>x()</script>", "<col onclick=\"x()\">", "<col><img src=x onerror=x()>", "<col a=\"", "x()"] {
-        for web in [format!(" border=\"1\">{bad}"), format!(" border=\"1\" onclick=\"x()\"{bad}"), format!("{bad}>{bad}")] {
+        for web in [format!("1 border=\"1\">{bad}"), format!(" border=\"1\" onclick=\"x()\"{bad}"), format!("{bad}>{bad}")] {
             let o = write(&web, &format!(" width=\"9\" onclick=\"x()\">{bad}"), "<p></p>");
             assert!(!o.contains("x()") && !o.contains("script") && !o.contains("a=\""), "{web}: {o}");
         }
     }
     assert_eq!(html(h), h);
-    assert!(write(" border=\"1\"><colgroup><col width=\"5\"></colgroup>", " width=\"9\"", "").contains("<table border=\"1\">\n<colgroup><col width=\"5\"></colgroup>"));
+    assert!(write("1 border=\"1\"><colgroup><col width=\"5\"></colgroup>", " width=\"9\"", "").contains("<table border=\"1\">\n<colgroup><col width=\"5\"></colgroup>"));
 }
 /// Thousands of different ones take no longer.
 #[test]
@@ -579,4 +579,40 @@ fn many_different_tables_and_lines_across() {
     let o = html(&h);
     assert!(o.contains("data-x=\"39999\"") && o.contains("<hr width=\"9\">"));
     assert!(time.elapsed().as_secs_f32() < 20., "{:?}", time.elapsed());
+}
+/// A rule that says that something is not bold, when it would not be anyway, says nothing of its letters.
+#[test]
+fn what_is_not_bold_does_not_become_it() {
+    for w in ["400", "300", "normal"] {
+        for tag in ["p", "td", "li", "caption", "p,td,h1,th"] {
+            let h = format!("<html><head><style>{tag}{{font-weight:{w}}}</style></head>\n<body>\n<h1>T</h1>\n<p>one</p>\n<ul>\n<li>item</li>\n</ul>\n<table border=\"1\">\n<caption>cap</caption>\n<tr><th>h</th></tr>\n<tr><td>a</td></tr>\n</table>\n<p>end</p>\n</body></html>\n");
+            assert_eq!(html(&h), h, "{tag} {w}");
+        }
+    }
+}
+/// The lines that a table of Excel gives to its cells with classes, that go, are said in its tag.
+#[test]
+fn lines_of_classes_are_kept() {
+    for (rule, tag) in [(".x{border:.5pt solid windowtext}", "<table border=0 cellpadding=0 cellspacing=0>"), ("", "<table border=0>")] {
+        let cell = if rule.is_empty() { "<td style='border:1px solid black'>" } else { "<td class=x>" };
+        let h = format!("<html><head><style>{rule}</style></head>\n<body>\n{tag}<tr>{cell}a</td>{cell}b</td></tr></table>\n</body></html>\n");
+        let o = html(&h);
+        assert!(o.contains("<table border=\"1\""), "{o}");
+        assert_eq!(html(&o), o);
+    }
+}
+/// With another column, what was said of each one is not that of those that are there.
+#[test]
+fn the_widths_of_other_columns_go() {
+    let h = "<html><head></head>\n<body>\n<table border=\"1\">\n<colgroup><col width=\"9\"><col width=\"5\"></colgroup>\n<tr><td>a</td><td>b</td></tr>\n</table>\n<p>end</p>\n</body></html>\n";
+    assert_eq!(html(h), h);
+    let mut d = document(&to_docx(h.as_bytes(), Format::Html).unwrap().0);
+    for b in &mut d.sections[0].blocks {
+        if let crate::Block::Table(t) = b {
+            t.grid.truncate(1);
+            t.rows.iter_mut().for_each(|r| r.cells.truncate(1));
+        }
+    }
+    let o = String::from_utf8(from_document(&d, Format::Html, Some(h.as_bytes()), "t").0).unwrap();
+    assert!(!o.contains("<col") && o.contains("<tr><td>a</td></tr>"), "{o}");
 }

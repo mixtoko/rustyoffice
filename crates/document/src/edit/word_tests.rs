@@ -496,11 +496,23 @@ fn a_comment_goes_on_the_word_before() {
         let i = t.find('|').unwrap();
         let (mut e, _) = from(&format!("{}<>", t.replace('|', "")));
         let at = TextPos { i: i as u32, ..e.start() };
+        let was = first(&e);
         let r = e.set_comment((at, at), "nota");
         match on {
             Some(w) => {
-                let (a, b) = r.unwrap();
-                assert_eq!(&first(&e)[a.i as usize..b.i as usize], w, "{t}");
+                // The cursor stays, and the word with it.
+                assert_eq!(r.unwrap(), (at, at));
+                let (_, _, x) = e.place(at.p).unwrap();
+                let (mut on, mut said) = (false, String::new());
+                x.walk(&mut |h| match h.local() {
+                    "commentRangeStart" => on = true,
+                    "commentRangeEnd" => on = false,
+                    "t" if on => said += &h.text(),
+                    _ => {}
+                });
+                assert_eq!(said, w, "{t}");
+                e.write((at, at), "z", &[]).unwrap();
+                assert_eq!(first(&e).replacen('z', "", 1), was, "{t}");
             }
             None => assert!(r.is_err() || !first(&e).contains(char::is_alphanumeric) || i == 0, "{t}"),
         }
@@ -563,4 +575,26 @@ fn a_paragraph_changes_where_a_word_was() {
         e.undo(false).unwrap();
     }
     assert_eq!(first(&e), "Uno tres");
+}
+/// What goes on being typed after that, letter by letter: a space takes the place of the one that stayed, a line
+/// break does not, and what is taken back or undone leaves one.
+#[test]
+fn writing_goes_on_after_a_word_and_its_space() {
+    let keys = |e: &mut Editor, mut at: Selection, keys: &str| {
+        for c in keys.chars() {
+            at = match c {
+                '<' => e.delete_forward(at.1, -1, false).unwrap(),
+                '^' => e.undo(false).unwrap(),
+                c => e.write_on_words(at, &c.to_string(), &[]).unwrap(),
+            };
+        }
+        first(e)
+    };
+    for (typed, now) in [("nuevo ", "Uno nuevo tres"), ("nuevo y ", "Uno nuevo y tres"), ("ab<<", "Uno tres"), ("ab<<c", "Uno c tres"), ("a\nb", "Uno a\nb tres"), ("a <", "Uno a tres"), ("a, b", "Uno a, b tres")] {
+        for whole in [true, false] {
+            let (mut e, s) = from(if whole { "Uno <dos >tres" } else { "Uno <dos> tres" });
+            let at = if whole { s } else { e.delete_words(s, true).unwrap() };
+            assert_eq!(keys(&mut e, at, typed), now, "{typed:?} {whole}");
+        }
+    }
 }

@@ -147,11 +147,15 @@ impl App {
         };
         let (a, b) = (crate::lang::tr("Página "), crate::lang::tr(" de "));
         self.edit_word(|e, s| {
-            e.as_one(|e| {
-                let s = e.write(s, a, &[])?;
-                let s = e.insert_field(s, NewField::Page, page, total)?;
-                let s = e.write(s, b, &[])?;
-                e.insert_field(s, NewField::Pages, page, total)
+            e.paste_in_gap(s, |e| {
+                e.as_one(|e| {
+                    // Not as what is typed where a word was: all of it goes there.
+                    e.cursor_left();
+                    let s = e.write(s, a, &[])?;
+                    let s = e.insert_field(s, NewField::Page, page, total)?;
+                    let s = e.write(s, b, &[])?;
+                    e.insert_field(s, NewField::Pages, page, total)
+                })
             })
         });
     }

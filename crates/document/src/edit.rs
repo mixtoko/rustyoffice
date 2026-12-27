@@ -3419,7 +3419,7 @@ impl Editor {
         if let Some(g) = gap {
             self.gap_filled(*g, s, mark, r.1, typed);
         } else if let Some(g) = back {
-            if !s.contains('\n') && r.1.p == sel.1.p {
+            if r.1.p == sel.1.p {
                 self.gap_goes_on(*g, r.1, space.is_none());
             }
             if let Some(u) = self.done.last_mut().filter(|u| space.is_some() && u.id >= mark) {

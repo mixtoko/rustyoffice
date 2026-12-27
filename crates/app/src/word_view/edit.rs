@@ -747,7 +747,7 @@ impl WordView {
     /// The same, and the space after some words that was chosen with them stays.
     pub fn write_on_words(&mut self, f: &mut Fonts, s: &str) -> Result<(), String> {
         let v = self.editing.as_mut().map(|e| std::mem::take(&mut e.pending)).unwrap_or_default();
-        self.edit(f, |e, sel| e.write(e.words_under(sel, s), s, &v))
+        self.edit(f, |e, sel| e.write_on_words(sel, s, &v))
     }
     /// The same over what comes next.
     pub fn write_over(&mut self, f: &mut Fonts, s: &str) -> Result<(), String> {

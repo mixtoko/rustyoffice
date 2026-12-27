@@ -201,10 +201,12 @@ impl Editor {
         self.add_to_part(k, c);
         para
     }
-    /// Comment on the selection; with nothing selected, on the word at the cursor.
+    /// Comment on the selection; with nothing selected, on the word at the cursor, that stays where it was: what is typed
+    /// next does not go over the word.
     pub fn set_comment(&mut self, sel: Selection, text: &str) -> R<Selection> {
         let (mut a, mut b) = self.normalized(sel);
-        if a == b {
+        let nothing = a == b;
+        if nothing {
             let t = self.logical(a.p);
             let i = a.i as usize;
             let has_letters = |w: &(usize, usize)| t[w.0..w.1].contains(char::is_alphanumeric);
@@ -249,7 +251,7 @@ impl Editor {
                 e.set_paragraph(pa, ia, y);
             }
             e.new_comment(k, &id, text);
-            Ok((a, b))
+            Ok(if nothing { sel } else { (a, b) })
         })
     }
     /// Elements of the documents that carry a comment identifier.
