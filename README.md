@@ -22,7 +22,7 @@
 
 ![RustyWriter, RustyCalc, RustyImpress and RustyDraw](docs/images/hero.png)
 
-> **Status: alpha.** v0.11.0-alpha is the latest release. RustyOffice handles everyday documents, but it is young and changing fast: keep backups of anything important, and please [report what breaks](https://github.com/mixtoko/rustyoffice/issues).
+> **Status: alpha.** v0.12.0-alpha is the latest release. RustyOffice handles everyday documents, but it is young and changing fast: keep backups of anything important, and please [report what breaks](https://github.com/mixtoko/rustyoffice/issues).
 
 ## The suite
 | App | For | Opens and saves |
@@ -39,7 +39,7 @@ Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates), `.xlsb` and `.
 
 ## Why RustyOffice
 - **Fast.** A document is on screen in tens of milliseconds, and a 100,000-row spreadsheet in about 0.3 seconds. Only what is visible gets drawn, and nothing runs while you are not doing anything.
-- **Light.** One 46 MB program for the whole suite, a 23 MB download, and tens of megabytes of memory with a document open.
+- **Light.** One 48 MB program for the whole suite, a 24 MB download, and tens of megabytes of memory with a document open.
 - **Safe saving.** Edits are applied to the original file: parts RustyOffice does not understand are copied byte for byte, the new file is read back to check it before it replaces the old one, and the swap is atomic. If another program changed the file in the meantime, RustyOffice asks first.
 - **Your files, as they are.** Word, Excel and PowerPoint formats are the native ones, not an import.
 
@@ -60,10 +60,10 @@ Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates), `.xlsb` and `.
 | 50 slides with photos (pptx) | **RustyOffice** | **0.01 s** | **0.07 s** | **48 MB** | 0 |
 | | LibreOffice | 1.27 s | 1.47 s | 555 MB | 1 |
 
-| Size | RustyOffice 0.11.0-alpha | LibreOffice 26.8.3 (Arch package) |
+| Size | RustyOffice 0.12.0-alpha | LibreOffice 26.8.3 (Arch package) |
 |---|---:|---:|
-| Download | 21.8 MiB (`.tar.gz`) | 148.6 MiB |
-| Installed | 44.1 MiB | 424.5 MiB, plus the system libraries it needs |
+| Download | 22.7 MiB (`.tar.gz`) | 148.6 MiB |
+| Installed | 45.7 MiB | 424.5 MiB, plus the system libraries it needs |
 
 <details>
 <summary>How this was measured</summary>
@@ -152,7 +152,7 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 
 **How do I…?** Press F1 in any app, or [read the guide here](docs/guide.md).
 
-**Menus or ribbon.** The commands are in menus and toolbars, or in a ribbon with tabs laid out as people who come from Microsoft Office know them: *View > Interface*.
+**Coming from Microsoft Office or LibreOffice.** The commands are in menus and toolbars, or in a ribbon with tabs laid out as people who come from Microsoft Office know them: *View > Interface*. The keyboard shortcuts of Microsoft Office are one choice away in *Tools > Preferences*. And *Help > Find a Command* (Shift+Esc) understands the names that those programs use: type "Freeze Panes" or "Merge and Center" and it takes you there, in any of the twelve languages.
 
 ![RustyWriter with the ribbon in place of the menus](docs/images/writer-ribbon.png)
 
