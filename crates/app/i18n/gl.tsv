@@ -837,7 +837,7 @@ Una cara	Unha cara
 Imágenes	Imaxes
 Márgenes anchos (5 cm a los lados)	Marxes anchas (5 cm aos lados)
 Márgenes estrechos (1,27 cm)	Marxes estreitas (1,27 cm)
-Márgenes normales (2,5 cm)	Marxes normais (2,5 cm)
+Márgenes normales	Marxes normais
 Abierto en el visor de PDF: imprime desde ahí{}	Aberto no visor de PDF: imprima desde aí{}
 Espera a que termine el PDF anterior	Agarde a que remate o PDF anterior
 Exportado a {}{}	Exportado a {}{}
@@ -6314,3 +6314,12 @@ Zoom de resumen	Zoom de resumo
 Zoom de sección	Zoom de sección
 Zoom de resumen…	Zoom de resumo…
 Zoom de sección…	Zoom de sección…
+Copiar las celdas	Copiar as celas
+Rellenar como serie	Encher como serie
+Rellenar solo el formato	Encher só o formato
+Rellenar sin el formato	Encher sen o formato
+Opciones de relleno	Opcións de recheo
+No existe la función {}: mira cómo está escrita	Non existe a función {}: mira como está escrita
+Lo elegido no se puede calcular: elige una parte entera de la fórmula	O escollido non se pode calcular: escolle unha parte enteira da fórmula
+Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella. Si es a propósito, marca «Repetir las referencias circulares» en las opciones de cálculo.	Cambia a fórmula para que non lea a súa propia cela, nin outra que dependa dela. Se é a propósito, marca «Repetir as referencias circulares» nas opcións de cálculo.
+Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	Os dicionarios de LibreOffice que se instalan en «Idiomas e dicionarios» traen tamén os sinónimos da súa lingua.

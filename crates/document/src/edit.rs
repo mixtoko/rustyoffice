@@ -4197,7 +4197,7 @@ impl Editor {
     }
     /// Changes the paper or the margins of the section at the cursor.
     pub fn page(&mut self, sel: Selection, what: ooxml::paper::Page) -> R<Selection> {
-        use ooxml::paper::{Page, MARGINS, PAPERS};
+        use ooxml::paper::{Page, PAPERS};
         self.in_section(sel, |e, s| {
             let (size, mar) = (e.e("pgSz", &[("w", "11906"), ("h", "16838")]), e.e("pgMar", &[("top", "1440"), ("right", "1440"), ("bottom", "1440"), ("left", "1440"), ("header", "720"), ("footer", "720"), ("gutter", "0")]));
             for (k, following) in [(size, &["headerReference", "footerReference", "footnotePr", "endnotePr", "type"][..]), (mar, &["pgSz"])] {
@@ -4222,7 +4222,7 @@ impl Editor {
                 }
                 Page::Margins(n) => {
                     let t = s.child_mut("pgMar").ok_or("sección no válida")?;
-                    let p = MARGINS[n as usize % MARGINS.len()];
+                    let p = ooxml::paper::margin_presets(false)[n as usize % 4];
                     for (k, v) in [("top", p.1), ("bottom", p.1), ("left", p.2), ("right", p.2)] {
                         t.set_attr(&format!("{}:{k}", t.prefix()), &v.to_string());
                     }

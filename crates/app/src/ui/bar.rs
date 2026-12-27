@@ -587,7 +587,7 @@ impl App {
         self.open_menu(x, y, v);
     }
     pub(super) fn page_options(&mut self) -> Vec<Choice> {
-        use ooxml::paper::{self, Page, MARGINS, PAPERS};
+        use ooxml::paper::{self, Page, PAPERS};
         if matches!(self.view(), Some(View::Word(_))) {
             if let Err(e) = self.prepare_word() {
                 self.notify(e);
@@ -610,7 +610,7 @@ impl App {
         let mut v = vec![o(w <= h, crate::lang::trc("papel", "Vertical"), Page::Rotated(false)), o(w > h, crate::lang::trc("papel", "Horizontal"), Page::Rotated(true)), rule()];
         v.extend(PAPERS.iter().enumerate().map(|(i, p)| o(paper::paper(w, h) == Some(i as u8), p.0, Page::Paper(i as u8))));
         v.push(rule());
-        v.extend(MARGINS.iter().enumerate().map(|(i, p)| o(paper::margins(m) == Some(i as u8), p.0, Page::Margins(i as u8))));
+        v.extend(paper::margin_presets(excel.is_some()).iter().enumerate().map(|(i, p)| o(paper::margins(m, excel.is_some()) == Some(i as u8), p.0, Page::Margins(i as u8))));
         v.extend(self.layout_page_options());
         if let Some((a, e, c)) = excel {
             v.push(rule());

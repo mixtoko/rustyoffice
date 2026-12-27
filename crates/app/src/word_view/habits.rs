@@ -18,6 +18,16 @@ impl WordView {
         let to = TextPos { i: to as u32, ..s.1 };
         Some(if back { (to, s.1) } else { (s.1, to) })
     }
+    /// The sentence that was clicked is chosen, besides what already was. Not if something is, there.
+    pub fn choose_sentence(&mut self) -> bool {
+        let Some((from, at)) = self.current_selection().filter(|_| self.editor().is_some()) else { return false };
+        let Some(t) = self.with_editor(|e| e.logical(at.p)).filter(|t| from == at && !t.trim().is_empty()) else { return false };
+        let (a, b) = sentence_around(&t, at.i as usize);
+        let more = self.more().to_vec();
+        self.go_to_pos((TextPos { i: a as u32, ..at }, TextPos { i: b as u32, ..at }));
+        self.set_ranges(more, None);
+        true
+    }
 }
 /// The full stop, the exclamation and the question mark of Chinese and Japanese, and the Arabic question mark.
 const WIDE: [u32; 3] = [0x3002, 0xFF01, 0xFF1F];
@@ -53,6 +63,12 @@ pub fn sentence_end(t: &str, at: usize) -> usize {
 pub fn sentence_start(t: &str, at: usize) -> usize {
     ends(t).take_while(|e| *e < at).last().unwrap_or(0)
 }
+/// The sentence that has the letter there.
+fn sentence_around(t: &str, at: usize) -> (usize, usize) {
+    let end = sentence_end(t, at);
+    let start = if at >= t.len() { sentence_start(t, at) } else { ends(t).take_while(|e| *e <= at).last().unwrap_or(0) };
+    (start, end)
+}
 /// The code that is written before the cursor becomes its character, and a character its code: how
 /// many bytes go, and what comes instead.
 pub fn swap_code(before: &str) -> Option<(usize, String)> {
@@ -80,6 +96,10 @@ mod tests {
     fn sentences() {
         let t = "Uno dos. ¿Tres? Vale 3.5 euros (o no). Fin";
         assert_eq!(&t[sentence_start(t, 5)..sentence_end(t, 5)], "Uno dos. ");
+        for (at, sentence) in [(0, "Uno dos. "), (5, "Uno dos. "), ("Uno dos. ".len(), "¿Tres? ")] {
+            let (a, b) = sentence_around(t, at);
+            assert_eq!(&t[a..b], sentence);
+        }
         let at = t.find("3.5").unwrap() + 2;
         assert_eq!(&t[sentence_start(t, at)..sentence_end(t, at)], "Vale 3.5 euros (o no). ");
         assert_eq!((sentence_end(t, t.len()), sentence_start("", 0), sentence_end("", 0)), (t.len(), 0, 0));

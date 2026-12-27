@@ -303,7 +303,9 @@ fn a_lambda_with_a_name_that_calls_itself() {
     e.write(&mut l, 0, vec![(0, 0, "3".into())]).unwrap();
     e.define_name(&mut l, Some(("Facto", None)), "Facto", None, "=LAMBDA(n;n*100)").unwrap();
     assert_eq!(v(&l, 0), "300");
-    assert!(e.write(&mut l, 0, vec![(4, 1, "=Nada(1)".into())]).is_err());
+    // One that does not exist is left as it is written.
+    e.write(&mut l, 0, vec![(4, 1, "=Nada(1)".into())]).unwrap();
+    assert_eq!(l.visible(&l.sheets[0], 4, 1), "#¿NOMBRE?");
 }
 
 #[test]

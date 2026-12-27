@@ -1232,6 +1232,8 @@ impl SheetView {
         let align = match est.h {
             HAlign::General if est.rotation != 0 && tc.number.is_none() => HAlign::Left,
             HAlign::General if tc.number.is_none() && render::bidi::starts_rtl(&text) => HAlign::Right,
+            // Of an error that does not fit, how it begins.
+            HAlign::General if c.kind == Kind::Error && f.width(&base.face, &text) * base.size > width => HAlign::Left,
             HAlign::General => tc.align,
             a => a,
         };

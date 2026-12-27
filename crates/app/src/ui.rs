@@ -61,6 +61,8 @@ mod ring;
 mod link_dialog;
 mod writer;
 mod formulas;
+mod formula_value;
+mod fill_options;
 mod area;
 mod arrays;
 #[cfg(test)]
@@ -1748,6 +1750,7 @@ impl App {
             self.label(&mut o, self.drop_hint(), aw / 2., y + (ah - y) / 2., 20., t.text, true);
         }
         self.paint_pasted(&mut o, t);
+        self.paint_filled(&mut o, t);
         self.paint_pinned_comments(&mut o, t);
         self.paint_in_place(&mut o, t);
         self.paint_validation(&mut o, aw, ah, t);
@@ -2780,7 +2783,7 @@ impl App {
             // What is held can be let go in the other pane.
             self.enter_pane(x, y);
         }
-        let changed = self.mini_bar_move(x, y);
+        let changed = self.mini_bar_move(x, y) | self.table_gap_move(x, y);
         let (again, cursor) = match self.over_pane((x, y), |a| a.move_in_pane(x, y)) {
             Some(r) => r,
             None => self.move_in_pane(x, y),
@@ -2925,6 +2928,7 @@ impl App {
                 }
                 Some(View::Word(v)) if v.is_reading() => if v.link_at(x, y).is_some() { Cursor::Hand } else if v.over_text(x, y) { Cursor::Text } else { Cursor::Arrow },
                 Some(View::Word(_)) if self.draws_shape() || self.links_box() => Cursor::Crosshair,
+                Some(View::Word(_)) if self.over_table_gap() => Cursor::Hand,
                 Some(View::Word(v)) if v.column_border(x, y).is_some() => Cursor::ColResize,
                 Some(View::Word(v)) if object.is_none_or(|c| c == Cursor::Arrow) && v.table_side(x, y).is_some() => Cursor::Arrow,
                 Some(View::Word(v)) if object.is_none_or(|c| c == Cursor::Arrow) && v.link_at(x, y).is_some() => Cursor::Hand,
@@ -3342,6 +3346,11 @@ impl App {
             Some(View::Word(v)) if !v.has_selection() || v.editor().is_some() => match v.link_at(x, y) {
                 Some(d) => d,
                 None => {
+                    // In Word a click with Ctrl takes the sentence.
+                    if self.writer.ctrl && v.choose_sentence() {
+                        self.writer.ctrl = false;
+                        return None;
+                    }
                     if !self.is_reading() {
                         self.form_click(x, y);
                     }

@@ -180,7 +180,7 @@ impl App {
         }
     }
     /// The document, how many changes it has and what is in view.
-    fn pasted_at(&self) -> Option<(u64, u64, usize)> {
+    pub(super) fn pasted_at(&self) -> Option<(u64, u64, usize)> {
         let p = self.tabs.get(self.current)?;
         let (version, place) = match &p.view {
             View::Word(v) => (v.version().unwrap_or(0), 0),
@@ -234,9 +234,8 @@ impl App {
         if self.pasted_at() != Some(at) {
             return None;
         }
-        let [x, y, w, h] = self.content;
         let object = self.chosen_on_screen();
-        let [ax, ay, aw, ah] = match self.view()? {
+        let at = match self.view()? {
             View::Word(v) => match object {
                 Some(b) => b,
                 None => v.cursor().map(|(page, c)| v.to_screen(page, c))?,
@@ -248,6 +247,11 @@ impl App {
             View::Slides(v) => v.pasted_box()?,
             _ => return None,
         };
+        self.options_box(at)
+    }
+    /// The place of a button of options at the corner of something.
+    pub(super) fn options_box(&self, [ax, ay, aw, ah]: Rect) -> Option<Rect> {
+        let [x, y, w, h] = self.content;
         // Out of sight, it is not in the way of anything.
         if ax > x + w || ay > y + h || ax + aw < x || ay + ah < y {
             return None;
@@ -261,18 +265,22 @@ impl App {
         if self.show.is_some() || self.is_reading() || self.focus.is_some() || self.is_editing() {
             return;
         }
-        let Some([x, y, w, h]) = self.pasted_box() else { return };
+        if let Some(c) = self.pasted_box() {
+            self.paint_options(o, c, ribbon::icons::PASTE, Action::PastedMenu, bar::help(Action::PastedMenu), t);
+        }
+    }
+    pub(super) fn paint_options(&mut self, o: &mut Vec<Command>, [x, y, w, h]: Rect, icon: ribbon::icons::Icon, a: Action, help: &'static str, t: &Theme) {
         let over = inside([x, y, w, h], self.mouse.0, self.mouse.1);
         o.push(Command::Rect { x, y, w, h, color: if over { t.over } else { t.bar } });
         o.extend(render::frame(x, y, w, h, 1., t.line));
         let paint = ribbon::icons::Paint { main: t.text, accent: t.accent, pale: t.line, paper: t.bar, given: None };
-        self.draw_icon(o, ribbon::icons::PASTE, (x + 13., y + h / 2.), 16., &paint);
+        self.draw_icon(o, icon, (x + 13., y + h / 2.), 16., &paint);
         o.push(Command::Polygon { points: vec![(x + 25., y + h / 2. - 2.), (x + 32., y + h / 2. - 2.), (x + 28.5, y + h / 2. + 2.)], color: t.text });
         if over {
-            self.help = Some((bar::help(Action::PastedMenu), x, y + h));
+            self.help = Some((help, x, y + h));
             self.help_keys = "";
         }
-        self.areas.push(([x, y, w, h], Action::PastedMenu));
+        self.areas.push(([x, y, w, h], a));
     }
 }
 

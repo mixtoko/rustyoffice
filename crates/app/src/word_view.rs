@@ -22,7 +22,7 @@ pub mod habits;
 mod zoom;
 pub use zoom::{Fit, MAX_COLUMNS};
 pub use panes::Panes;
-pub use edit::{ColumnBorder, NavChanges, ObjectView, Operation, TableBox};
+pub use edit::{ColumnBorder, Gap, NavChanges, ObjectView, Operation, TableBox};
 pub use ruler::RuledPage;
 use ooxml::light_sort::LightSort as _;
 use crate::{Rect, Theme};
@@ -758,6 +758,7 @@ impl WordView {
         // Before there is an editor no text says where it comes from.
         if self.editing.is_none() || self.position(s.0).is_some() && self.position(s.1).is_some() {
             self.sel = Some(s);
+            self.found_out_of_story();
         }
     }
     fn show(&mut self) {

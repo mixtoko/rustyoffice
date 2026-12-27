@@ -150,6 +150,13 @@ fn csv_records_keep_their_text() {
     }
     b.action(c(Oc::Preview));
     assert!(seen(&b).contains("Ana1.045,50 €03/02/202608001"), "{}", seen(&b));
+    // The buttons of the ribbon look at what their menus have.
+    ribbon::in_test(true);
+    b.paint();
+    b.paint();
+    let still = seen(&b);
+    ribbon::in_test(false);
+    assert!(still.contains("Ana1.045,50 €03/02/202608001"), "{still}");
     let _ = std::fs::remove_dir_all(dir);
 }
 

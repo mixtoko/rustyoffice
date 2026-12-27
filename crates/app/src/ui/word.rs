@@ -85,6 +85,9 @@ impl App {
         let p = self.tabs.get_mut(self.current).ok_or("no hay nada abierto")?;
         let View::Word(v) = &mut p.view else { return Err("no es un documento".into()) };
         // Edits apply to the real document, not to the mail merge preview.
+        if self.ribbon.looking && v.preview_row().is_some() {
+            return Ok(());
+        }
         v.exit_preview();
         if p.is_loading {
             return Err("Espera a que termine de leerse para editar".into());

@@ -482,7 +482,9 @@ impl App {
     /// What the menu of an order has, without opening it.
     pub(super) fn entries_of(&mut self, a: Action) -> Vec<Choice> {
         let (pos, menu, note) = (self.menu_pos, self.menu.take(), self.tabs.get(self.current).and_then(|p| p.note.clone()));
+        let before = std::mem::replace(&mut self.ribbon.looking, true);
         self.open_without_button(a);
+        self.ribbon.looking = before;
         let v = match self.menu.take() {
             Some(Open { what: List::Options(v), .. }) => v,
             _ => vec![],

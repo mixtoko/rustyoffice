@@ -345,3 +345,143 @@ fn a_cell_of_a_table_begins_with_a_capital() {
     key(&mut b, Key::Tab, Mods { shift: true, ..NONE });
     assert_eq!(text(&mut b)[3], "este");
 }
+#[test]
+fn a_plus_between_rows_and_columns_puts_another_one() {
+    let mut b = new(Action::NewDocument, "");
+    b.app.edit_word(|e, s| e.insert_table(s, 2, 2));
+    typed(&mut b, "a\tb\tc\td");
+    let table = |b: &mut Bench| {
+        let v = word(b);
+        let t = &v.pages[0].tables[0];
+        (v.to_screen(0, t.bbox), v.to_screen(0, t.cells[0].bbox), t.cells.len())
+    };
+    let (t, c, _) = table(&mut b);
+    // Beside the edge below the first row.
+    let (x, y) = (t[0] - 9., c[1] + c[3] + 1.);
+    assert!(b.app.move_to(x, y).0, "it is painted");
+    b.paint();
+    assert!(b.app.over_table_gap());
+    b.click(x, y);
+    b.paint();
+    assert_eq!(table(&mut b).2, 6);
+    let first = |b: &mut Bench| {
+        let v = word(b);
+        let mut t: Vec<_> = v.pages[0].texts.iter().filter(|t| !t.shape.text.trim().is_empty()).map(|t| (t.y as i32, t.x as i32, t.shape.text.to_string())).collect();
+        t.sort();
+        t.into_iter().map(|t| t.2).collect::<String>().to_lowercase()
+    };
+    assert_eq!(first(&mut b), "abcd");
+    // Over the edge after the last column.
+    let (t, ..) = table(&mut b);
+    let (x, y) = (t[0] + t[2] - 1., t[1] - 9.);
+    b.app.move_to(x, y);
+    b.paint();
+    b.click(x, y);
+    b.paint();
+    assert_eq!(table(&mut b).2, 9);
+    // In the middle of a row it still chooses the row, and away there is nothing.
+    let (_, c, _) = table(&mut b);
+    b.app.move_to(t[0] - 9., c[1] + c[3] / 2.);
+    assert!(!b.app.over_table_gap());
+    b.app.move_to(t[0] - 60., c[1] + c[3]);
+    assert!(!b.app.over_table_gap());
+}
+/// The line above a table is still a place to click.
+#[test]
+fn no_plus_over_the_text_above_a_table() {
+    let mut b = new(Action::NewDocument, "");
+    typed(&mut b, &"word ".repeat(28));
+    b.app.edit_word(|e, s| e.paragraphs_with(s, &document::edit::ParaFormat::Change(Box::new(document::edit::ParaChange { after: Some(0.), ..Default::default() }))));
+    b.app.edit_word(|e, s| e.insert_table(s, 2, 2));
+    b.paint();
+    let v = word(&mut b);
+    let g = &v.pages[0];
+    let (t, c) = (&g.tables[0], g.tables[0].cells[0].bbox);
+    let above = g.texts.iter().filter(|x| x.y < t.bbox[1] && x.w > 0. && x.x <= c[0] + c[2] && x.x + x.w >= c[0] + c[2]).last().expect("a text over the edge");
+    let from = v.to_screen(0, [c[0] + c[2], above.y, 0., above.h]);
+    let top = v.to_screen(0, t.bbox)[1];
+    let mut near = 0;
+    for y in from[1].ceil() as i32..top as i32 {
+        b.app.move_to(from[0], y as f32);
+        let over = (y as f32) < from[1] + from[3];
+        assert!(!(over && b.app.over_table_gap()), "{y}");
+        near += (over && top - (y as f32) < 20.) as u32;
+    }
+    assert!(near > 0, "the text is near enough to matter: {from:?} {top}");
+}
+#[test]
+fn ctrl_and_a_click_choose_the_sentence() {
+    let mut b = new(Action::NewDocument, "Uno dos. Tres cuatro. Cinco");
+    let t = word(&mut b).pages[0].texts.iter().find(|t| t.shape.text.contains("cuatro")).unwrap();
+    let at_word = t.shape.text.find("cuatro").unwrap() as f32 / t.shape.text.len() as f32;
+    let at = [t.x, t.y, t.w, t.h];
+    let c = word(&mut b).to_screen(0, at);
+    let (x, y) = (c[0] + c[2] * (at_word + 0.05), c[1] + c[3] / 2.);
+    b.app.press(x, y, CTRL, 1);
+    b.app.release(x, y);
+    b.paint();
+    assert_eq!(word(&mut b).copy(), "Tres cuatro. ");
+    // Not a word with two clicks.
+    b.app.press(x, y, NONE, 2);
+    b.app.release(x, y);
+    assert_eq!(word(&mut b).copy().trim(), "cuatro");
+}
+#[test]
+fn the_usual_margins_are_those_of_a_new_page() {
+    let mut b = new(Action::NewDocument, "");
+    let m = |b: &mut Bench| word(b).section().unwrap().margin;
+    let was = m(&mut b);
+    assert_eq!(::ooxml::paper::margins(was, false), Some(0));
+    b.app.make(Action::Page(::ooxml::paper::Page::Margins(1)));
+    b.paint();
+    assert_ne!(m(&mut b), was);
+    b.app.make(Action::Page(::ooxml::paper::Page::Margins(0)));
+    b.paint();
+    assert!(m(&mut b).iter().zip(was).all(|(a, b)| (a - b).abs() < 0.1));
+}
+#[test]
+fn finding_something_in_the_text_leaves_the_header() {
+    let mut b = new(Action::NewDocument, "uno dos");
+    assert!(b.app.enter_edge_of(None, false, true));
+    b.paint();
+    b.type_text("cabeza");
+    assert!(word(&mut b).editing_story());
+    b.app.make(Action::Find);
+    b.type_text("dos");
+    key(&mut b, Key::Enter, NONE);
+    key(&mut b, Key::Esc, NONE);
+    assert_eq!(word(&mut b).copy(), "dos");
+    assert!(!word(&mut b).editing_story());
+}
+#[test]
+fn the_right_button_updates_a_table_of_contents() {
+    let mut b = new(Action::NewDocument, "Capítulo");
+    b.app.edit_word(|e, s| {
+        let s = (document::edit::TextPos { i: 0, ..s.0 }, document::edit::TextPos { i: 0, ..s.0 });
+        e.insert_toc(s, &|_| Some(1))
+    });
+    b.paint();
+    let place = |b: &mut Bench| {
+        let v = word(b);
+        let e = v.editor().unwrap();
+        let t = v.pages[0].texts.iter().find(|t| t.source.p != 0 && e.toc_at(t.source.p).is_some()).unwrap();
+        let c = v.to_screen(0, [t.x, t.y, t.w, t.h]);
+        (c[0] + 5., c[1] + c[3] / 2.)
+    };
+    let (x, y) = place(&mut b);
+    let update = Action::WriterLayout(writer_layout::Am::UpdateAll);
+    b.app.right_click(x, y);
+    b.paint();
+    assert!(b.app.areas.iter().any(|z| z.1 == update));
+    b.app.menu = None;
+    b.paint();
+    // Out of it, it is not offered.
+    let v = word(&mut b);
+    let e = v.editor().unwrap();
+    let t = v.pages[0].texts.iter().rfind(|t| t.source.p != 0 && e.toc_at(t.source.p).is_none() && !t.shape.text.is_empty()).unwrap();
+    let c = v.to_screen(0, [t.x, t.y, t.w, t.h]);
+    b.app.right_click(c[0] + 5., c[1] + c[3] / 2.);
+    b.paint();
+    assert!(b.app.menu.is_some(), "{c:?}");
+    assert!(!b.app.areas.iter().any(|z| z.1 == update));
+}

@@ -1308,6 +1308,10 @@ impl Workbook {
             self.sheets.iter().position(|h| if h.name.is_ascii() { h.name.eq_ignore_ascii_case(&n) } else { h.name.to_lowercase() == n })
         })
     }
+    /// The function that the formula of a cell calls and that does not exist.
+    pub fn unknown_function(&self, i: usize, f: u32, c: u32) -> Option<String> {
+        functions::unknown_function(&self.sheets.get(i)?.formula(f, c)?, &|n| self.defined(n))
+    }
     /// Whether some sheet has that name defined.
     pub(crate) fn defined(&self, n: &str) -> bool {
         self.names.called(n).next().is_some()

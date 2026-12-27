@@ -283,6 +283,8 @@ pub(super) struct WriterLayout {
     linking: Option<linked_ui::Linking>,
     autotext: Option<autotext::Entries>,
     column: Option<tables::Column>,
+    /// Where a row or a column may be put, beside the mouse.
+    gap: Option<crate::word_view::Gap>,
     table: Option<float_table::Held>,
     /// Formatting marks are shown; `None` until a document is seen.
     marks: Option<bool>,
@@ -394,6 +396,7 @@ impl App {
         }
         self.paint_object(o, t);
         self.paint_column(o, t);
+        self.paint_table_gap(o, t);
         self.paint_table_handle(o, t);
         self.paint_ruler(o, aw, t);
         if self.writer_layout.nav.is_some() && self.content[0] >= PANEL_WIDTH {

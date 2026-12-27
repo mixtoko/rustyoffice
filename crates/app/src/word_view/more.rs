@@ -303,6 +303,17 @@ impl WordView {
     pub fn go_to_pos(&mut self, s: Selection) {
         self.cursor_moved();
         self.set_sel(s);
+        self.out_of_story(s.1.p);
+    }
+    /// The cursor has gone from a header to the text by itself: it is no longer being edited.
+    fn out_of_story(&mut self, p: u32) {
+        self.in_story &= !self.editing.as_ref().is_some_and(|e| e.ed.in_body(p));
+    }
+    /// The same after finding something.
+    pub(super) fn found_out_of_story(&mut self) {
+        if let Ok(s) = self.selection() {
+            self.out_of_story(s.1.p);
+        }
     }
 
     /// The drawing in the line of the text that is all there is in the selection.

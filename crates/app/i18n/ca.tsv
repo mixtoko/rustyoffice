@@ -855,7 +855,7 @@ Una cara	Una cara
 Imágenes	Imatges
 Márgenes anchos (5 cm a los lados)	Marges amples (5 cm als costats)
 Márgenes estrechos (1,27 cm)	Marges estrets (1,27 cm)
-Márgenes normales (2,5 cm)	Marges normals (2,5 cm)
+Márgenes normales	Marges normals
 Abierto en el visor de PDF: imprime desde ahí{}	S'ha obert al visualitzador de PDF: imprimiu des d'allà{}
 Espera a que termine el PDF anterior	Espereu que acabi el PDF anterior
 Exportado a {}{}	S'ha exportat a {}{}
@@ -6378,3 +6378,12 @@ Zoom de resumen	Zoom de resum
 Zoom de sección	Zoom de secció
 Zoom de resumen…	Zoom de resum…
 Zoom de sección…	Zoom de secció…
+Copiar las celdas	Copia les cel·les
+Rellenar como serie	Emplena com a sèrie
+Rellenar solo el formato	Emplena només el format
+Rellenar sin el formato	Emplena sense el format
+Opciones de relleno	Opcions d’emplenament
+No existe la función {}: mira cómo está escrita	No existeix la funció {}: mira com està escrita
+Lo elegido no se puede calcular: elige una parte entera de la fórmula	No es pot calcular el que has triat: tria una part sencera de la fórmula
+Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella. Si es a propósito, marca «Repetir las referencias circulares» en las opciones de cálculo.	Canvia la fórmula perquè no llegeixi la seva pròpia cel·la, ni cap altra que en depengui. Si és a propòsit, marca «Repeteix les referències circulars» a les opcions de càlcul.
+Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	Els diccionaris de LibreOffice que s’instal·len a «Llengües i diccionaris» porten també els sinònims de la seva llengua.

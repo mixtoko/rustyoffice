@@ -5,6 +5,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- **RustyCalc: a formula with a function that does not exist is accepted and gives #NAME?**, as in Excel and LibreOffice, and the bar says which one it is. It could not leave the cell until it was right.
+- **RustyCalc: a formula that depends on its own cell is explained in a dialog the first time**, with what to do and the way to the calculation options. It was only said in the bar.
+- RustyCalc: an error that is wider than its column is read from its beginning.
+- **RustyWriter: Ctrl and a click choose the sentence**, as in Word. On a link they still follow it.
+- RustyWriter: "Normal margins" are those of a new document, and in RustyCalc those of a new sheet.
+- RustyWriter: the ribbon leaves the header or the footer when the search or a jump takes the cursor to the text.
+- RustyWriter: without a dictionary of synonyms, the way to install one is offered.
 - RustyWriter: with the people of a mail merge already chosen, labels and envelopes come with their address, and an envelope in an empty document is the whole document, without a blank page after each one.
 - RustyWriter: protecting a document that has form fields offers first to allow only filling them in.
 - **RustyWriter and RustyImpress: replacing keeps the capitals of what was found**, as Word does: "house" for "home" makes "House" of "Home" and "HOUSE" of "HOME". With "Match case" or a regular expression it is written as it is.
@@ -29,6 +36,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 
 ### Fixed
+- **Mail merge: "Preview with data" works with the ribbon on its Home tab.** It went back to the fields at once.
 - **RustyWriter: a table of contents updated in a long document has the right pages.** Those after the first ones were the pages from before, or a question mark.
 - **RustyWriter: the numbers of the captions and the references to them follow** when a figure comes, goes or changes its place, without having to update.
 - **RustyWriter: a list copied from Word or PowerPoint is pasted as a list**, not as lines with a dot in front.
@@ -81,6 +89,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: automatic hyphenation splits a text that does not say its language by the language it is in, not by the one in the preferences.
 
 ### Added
+- **RustyWriter: a + between two rows or two columns of a table puts another one there**; it is seen when the mouse goes along the left side or over the top.
+- **RustyCalc: a button after filling with the handle** changes what was filled: copies, a series, only the format or without it.
+- RustyCalc: F9 while a formula is typed changes the part that is selected for its value, as in Excel.
 - **RustyImpress: any comment of a slide can be answered**, and not only those of the newest PowerPoint. The answers are kept in the file as PowerPoint 2013 and later read them.
 - **RustyImpress: the videos and sounds of the slides are in the exported video**, moving in their place and heard with the narration, as in the show: with their part, volume, fades, repetitions and the slides they go on for. The sounds of
   transitions and effects are there too. A slide waits for the clips that began by themselves, unless it has recorded times, and one that waits for a click on it starts after the last click of its slide. If the system cannot read one,

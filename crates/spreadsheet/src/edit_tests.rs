@@ -164,8 +164,8 @@ fn copy_move_and_fill() {
     assert_eq!(all(&saved(&mut e, &l)), all(&l));
     e.undo(&mut l, false).unwrap();
     assert_eq!((f(&l, 0, "B1"), ve(&l, 0, "C1"), ve(&l, 0, "A1")), ("A1*10".into(), "11".into(), "1".into()));
-    assert_eq!(e.paste_text(&mut l, 0, (9, 0), "a\t1,5\r\n\"x\ny\"\t=MAL(\r\n").unwrap(), r("A10:B11"));
-    assert_eq!((ve(&l, 0, "B10"), ve(&l, 0, "A11"), ve(&l, 0, "B11")), ("1,5".into(), "x\ny".into(), "=MAL(".into()));
+    assert_eq!(e.paste_text(&mut l, 0, (9, 0), "a\t1,5\r\n\"x\ny\"\t=SUMA(\r\n").unwrap(), r("A10:B11"));
+    assert_eq!((ve(&l, 0, "B10"), ve(&l, 0, "A11"), ve(&l, 0, "B11")), ("1,5".into(), "x\ny".into(), "=SUMA(".into()));
 }
 
 #[test]
@@ -410,7 +410,7 @@ fn paper_saves_and_undoes() {
     }
     let i = open(&e.bytes(&l).unwrap()).0.sheets[0].print.clone();
     assert_eq!((i.paper.0.round(), i.paper.1.round(), i.fit, i.gridlines), (1191., 842., Some((1, 0)), true));
-    assert_eq!(ooxml::paper::margins([i.margin[2], i.margin[1], i.margin[3], i.margin[0]]), Some(2));
+    assert_eq!(ooxml::paper::margins([i.margin[2], i.margin[1], i.margin[3], i.margin[0]], true), Some(2));
     e.page(&mut l, 0, Page::Fit(None)).unwrap();
     assert_eq!(open(&e.bytes(&l).unwrap()).0.sheets[0].print.fit, None);
     for _ in 0..6 {
@@ -1247,4 +1247,30 @@ fn few_cells_put_apart() {
     let is: Vec<_> = (0..60).flat_map(|f| h.row(f).iter().map(move |c| ((f, c.col as u32), c.datum))).collect();
     assert_eq!(is, model.into_iter().collect::<Vec<_>>());
     assert!(apart > 100, "{apart}");
+}
+/// A function that does not exist is left as it is written, and says so wherever it goes.
+#[test]
+fn a_function_that_does_not_exist() {
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "3"), ("A2", "4"), ("B1", "=SUMMA(A1)"), ("C1", "=B1+1"), ("D1", "=SUMA(A1:A2)")]);
+    let bad = "#¿NOMBRE?";
+    assert_eq!((ve(&l, 0, "B1"), ve(&l, 0, "C1"), ve(&l, 0, "D1"), f(&l, 0, "B1")), (bad.into(), bad.into(), "7".into(), "SUMMA(A1)".into()));
+    assert_eq!(l.unknown_function(0, 0, 1).as_deref(), Some("SUMMA"));
+    e.fill_in(&mut l, 0, r("B1"), r("B1:B3")).unwrap();
+    let c = Editor::copy(&l, 0, r("B1"), String::new(), false);
+    e.paste(&mut l, 0, r("F5"), &c, false).unwrap();
+    assert_eq!((ve(&l, 0, "B3"), f(&l, 0, "B3"), ve(&l, 0, "F5")), (bad.into(), "SUMMA(A3)".into(), bad.into()));
+    // What it reads changes, and a row comes above.
+    put(&mut e, &mut l, &[("A1", "5")]);
+    e.insert(&mut l, 0, Axis2::Rows, 0, 1).unwrap();
+    assert_eq!((ve(&l, 0, "B2"), f(&l, 0, "B2")), (bad.into(), "SUMMA(A2)".into()));
+    e.sort(&mut l, 0, r("A2:B3"), 0, false).unwrap();
+    assert_eq!((ve(&l, 0, "B2"), ve(&l, 0, "B3")), (bad.into(), bad.into()));
+    let again = saved(&mut e, &l);
+    assert_eq!(all(&again), all(&l));
+    // Corrected, it is computed.
+    put(&mut e, &mut l, &[("B2", "=SUMA(A2)")]);
+    assert_eq!((ve(&l, 0, "B2"), ve(&l, 0, "C2")), ("4".into(), "5".into()));
+    while e.undo(&mut l, false).is_some() {}
+    assert_eq!(ve(&l, 0, "B1"), "");
 }
