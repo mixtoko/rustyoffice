@@ -220,7 +220,7 @@ pub fn write_atomic(path: &Path, b: &[u8]) -> std::io::Result<()> {
     let dir = path.parent().ok_or_else(|| std::io::Error::other("ruta sin carpeta"))?;
     std::fs::create_dir_all(dir)?;
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let tmp = dir.join(format!(".{name}.{}.tmp", std::process::id()));
+    let tmp = dir.join(format!(".{name}.{}.tmp", ooxml::own_number()));
     let r = (|| {
         let mut f = std::fs::File::create(&tmp)?;
         f.write_all(b)?;

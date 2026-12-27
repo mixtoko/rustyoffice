@@ -9,6 +9,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 
 ### Fixed
+- **What was not saved is offered again after a crash also in the Flatpak.** Every program in a sandbox may have the same process number, which the names of the recovery copies had: the copies of the one that ended badly were
+  not offered, and those of the next one were written over them. Two programs open at once could do the same to each other. Each start has its own names now; the copies left by earlier versions are still offered.
+- Two programs that save the same file at the same moment in different sandboxes no longer share a temporary file, nor the folder of an object that is being edited.
 - **RustyWriter: with the changes tracked, what is typed after a commented word is no longer inside the comment**, nor what is typed after a commented link.
 - **RustyWriter: a word dragged to another place with the changes tracked leaves one space**, not two, once they are accepted.
 - RustyWriter: *Replace All*, and changing a misspelled word everywhere, also reach a word with a box or a picture anchored among its letters.

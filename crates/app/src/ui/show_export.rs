@@ -190,7 +190,7 @@ fn gif(e: Editor, f: &Film, rate: u32, again: bool, path: &Path, stop: &AtomicBo
 /// Where a file goes until it is whole: beside its place, with its extension and a name that nobody has.
 fn beside(path: &Path, ext: &str) -> PathBuf {
     let mut t = path.as_os_str().to_owned();
-    t.push(format!(".{}.tmp.{ext}", std::process::id()));
+    t.push(format!(".{}.tmp.{ext}", ooxml::own_number()));
     t.into()
 }
 /// The same for a sound of it, which may have the extension of the video too.
