@@ -27,6 +27,10 @@ impl WordView {
         let k = self.scale().max(0.01);
         let (reach, near) = (2. * REACH / k, NEAR / k);
         let g = self.pages.get(page_idx)?;
+        // Over a text, such as the line above the table, a click is for that text.
+        if g.texts.iter().any(|t| t.source.p != 0 && px >= t.x && px <= t.x + t.w && py >= t.y && py <= t.y + t.h) {
+            return None;
+        }
         g.tables.iter().filter(|t| self.accepts(t.p)).find_map(|t| {
             let b = t.bbox;
             let side = if t.rtl { px - b[0] - b[2] } else { b[0] - px };

@@ -469,8 +469,6 @@ fn days_in(m: i64) -> u32 {
 }
 
 impl Editor {
-    /// The fill handle dragged with Ctrl, as in Excel: what would be a series is copied (formulas
-    /// with their relative references moved), and a single number counts up by one instead.
     /// Fills from `from` to `to` in one of the ways that are offered once it is done. `series`: how the
     /// contents go when only they do.
     pub fn fill_as(&mut self, l: &mut Workbook, i: usize, from: Range, to: Range, what: Filled, series: bool) -> Result<(), String> {
@@ -510,6 +508,8 @@ impl Editor {
         let rules = if what == Filled::Contents || l.sheets[i].has_filtered(to.f0, to.f1) { Default::default() } else { self.filled_rules(l, i, &[crate::carried_rules::Spread { from, to, transpose: false }]) };
         self.change_with_rules(l, i, v, to, rules)
     }
+    /// The fill handle dragged with Ctrl, as in Excel: what would be a series is copied (formulas
+    /// with their relative references moved), and a single number counts up by one instead.
     pub fn fill_copy(&mut self, l: &mut Workbook, i: usize, from: Range, to: Range) -> Result<(), String> {
         let vertical = to.c0 == from.c0 && to.c1 == from.c1;
         if (to.f1 - to.f0 + 1) as u64 * (to.c1 - to.c0 + 1) as u64 > MAX_CELLS {

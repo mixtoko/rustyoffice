@@ -386,6 +386,29 @@ fn a_plus_between_rows_and_columns_puts_another_one() {
     b.app.move_to(t[0] - 60., c[1] + c[3]);
     assert!(!b.app.over_table_gap());
 }
+/// The line above a table is still a place to click.
+#[test]
+fn no_plus_over_the_text_above_a_table() {
+    let mut b = new(Action::NewDocument, "");
+    typed(&mut b, &"word ".repeat(28));
+    b.app.edit_word(|e, s| e.paragraphs_with(s, &document::edit::ParaFormat::Change(Box::new(document::edit::ParaChange { after: Some(0.), ..Default::default() }))));
+    b.app.edit_word(|e, s| e.insert_table(s, 2, 2));
+    b.paint();
+    let v = word(&mut b);
+    let g = &v.pages[0];
+    let (t, c) = (&g.tables[0], g.tables[0].cells[0].bbox);
+    let above = g.texts.iter().filter(|x| x.y < t.bbox[1] && x.w > 0. && x.x <= c[0] + c[2] && x.x + x.w >= c[0] + c[2]).last().expect("a text over the edge");
+    let from = v.to_screen(0, [c[0] + c[2], above.y, 0., above.h]);
+    let top = v.to_screen(0, t.bbox)[1];
+    let mut near = 0;
+    for y in from[1].ceil() as i32..top as i32 {
+        b.app.move_to(from[0], y as f32);
+        let over = (y as f32) < from[1] + from[3];
+        assert!(!(over && b.app.over_table_gap()), "{y}");
+        near += (over && top - (y as f32) < 20.) as u32;
+    }
+    assert!(near > 0, "the text is near enough to matter: {from:?} {top}");
+}
 #[test]
 fn ctrl_and_a_click_choose_the_sentence() {
     let mut b = new(Action::NewDocument, "Uno dos. Tres cuatro. Cinco");

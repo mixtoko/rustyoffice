@@ -132,8 +132,7 @@ pub fn for_sheet(width: f32, height: f32) -> [(&'static str, Option<String>); 3]
     [("paperSize", Some(n.unwrap_or(9).to_string())), ("paperWidth", own(width.min(height))), ("paperHeight", own(width.max(height)))]
 }
 
-/// Name and, in twentieths of a point, top and bottom, then left and right.
-/// The sets of margins, top and side. The usual ones are those of a new document, or of a new sheet.
+/// The sets of margins: name and, in twentieths of a point, top and bottom, then left and right. The usual ones are those of a new document, or of a new sheet.
 pub fn margin_presets(sheet: bool) -> [(&'static str, u32, u32); 4] {
     let mut v = MARGINS;
     (v[0].1, v[0].2) = match (sheet, is_letter()) {
