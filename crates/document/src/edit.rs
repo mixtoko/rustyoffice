@@ -2624,6 +2624,8 @@ impl Editor {
             return Err(why.into());
         }
         self.checking = zones.as_ref().map(Self::zone_numbers);
+        // Where a word was: it goes on being so if only the look of the paragraph changes.
+        let gap = self.last_gap(sel).map(|g| (g, self.logical(sel.0.p)));
         let told = std::mem::take(&mut self.unrecorded);
         let sections = self.doc.sections.len();
         self.refused = None;
@@ -2659,9 +2661,10 @@ impl Editor {
                 let touched = std::mem::take(&mut self.touched.fresh);
                 self.undone.clear();
                 // Consecutive letters are undone together.
-                if let Some(u) = self.done.last_mut().filter(|u| typed && u.opened && u.after == sel && changes.len() == 1 && (u.changes.len() == 1 || u.id == self.first_words)) {
+                if let Some(u) = self.done.last_mut().filter(|u| typed && u.opened && u.after == sel && (u.changes.len() == 1 || u.id == self.first_words)) {
                     let last = &u.changes[u.changes.len() - 1];
-                    if (last.parent, last.i, last.n) == (changes[0].parent, changes[0].i, changes[0].n) {
+                    // A letter and the space beside it are two changes of the same paragraph.
+                    if changes.iter().all(|c| (last.parent, last.i, last.n) == (c.parent, c.i, c.n)) {
                         if self.first_words == u.id {
                             self.first_words = self.next;
                         }
@@ -2672,9 +2675,10 @@ impl Editor {
                         return Ok(d);
                     }
                 }
+                let gap = gap.filter(|(_, t)| d == sel && self.exists(d.0) && *t == self.logical(d.0.p)).map(|g| g.0);
                 // Undoing it brings back what was selected, though the operation is about something else.
                 let sel = self.came_from.filter(|c| self.steps_since(c.1) == 0).map_or(sel, |c| c.0);
-                self.done.push(Step { id: self.next, weight: weight(&changes), changes, before: sel, after: d, opened: typed, erased: false, within, touched, gap: None });
+                self.done.push(Step { id: self.next, weight: weight(&changes), changes, before: sel, after: d, opened: typed, erased: false, within, touched, gap });
                 self.next += 1;
                 self.forget_old_steps(MAX_WEIGHT);
                 Ok(d)
@@ -3269,7 +3273,12 @@ impl Editor {
             n += 1;
         }
         let other = TextPos { p: s.p, i: n };
-        let (a, b) = if d < 0 { (other, s) } else { (s, other) };
+        let back = if d < 0 { self.gap_going_back(s, other) } else { None };
+        let (a, b) = match &back {
+            Some((x, _)) => *x,
+            None if d < 0 => (other, s),
+            None => (s, other),
+        };
         if runs(&self.fonts(s.p)).any(|(x, f)| f.id == 0 && x < b.i && x + f.len > a.i) {
             return Err("ese campo no se puede borrar aquí".into());
         }
@@ -3286,6 +3295,9 @@ impl Editor {
         let r = self.step((s, s), !word, |e| e.delete_sel((a, b)).map(|x| (x, x)))?;
         if let Some(u) = self.done.last_mut().filter(|u| u.id >= mark) {
             u.erased = !word;
+        }
+        if let Some((_, g)) = back {
+            return Ok(self.gap_left(g));
         }
         if self.doc.track_changes && d > 0 && self.len(s.p) == before {
             return Ok((b, b));
@@ -3332,7 +3344,10 @@ impl Editor {
             return self.as_one(|e| e.emptied(sel)?.map_or(Ok(sel), |d| e.write(d, s, format)));
         }
         let gap = self.gap_at(sel).filter(|_| !s.is_empty());
-        let over = over && gap.is_none();
+        // The space that has come back after what is being written: a typed one takes its place.
+        let back = self.gap_back(sel).filter(|_| !s.is_empty());
+        let space = back.as_ref().and_then(|g| self.space_over(g, s));
+        let over = over && gap.is_none() && back.is_none();
         if let Some((first, rest)) = self.around_floats(sel).as_deref().and_then(<[Selection]>::split_first) {
             return self.as_one(|e| {
                 for r in rest.iter().rev() {
@@ -3393,11 +3408,23 @@ impl Editor {
                 e.reread()?;
                 e.put_gap(d, g)?;
             }
+            if space.is_some() {
+                e.reread()?;
+                e.delete_sel((d, TextPos { i: d.i + 1, ..d }))?;
+            }
             Ok((d, d))
         })?;
         self.typed_in = Some(r.1.p);
         if let Some(g) = gap {
             self.gap_filled(*g, s, mark, r.1, typed);
+        } else if let Some(g) = back {
+            if !s.contains('\n') && r.1.p == sel.1.p {
+                self.gap_goes_on(*g, r.1, space.is_none());
+            }
+            if let Some(u) = self.done.last_mut().filter(|u| space.is_some() && u.id >= mark) {
+                // The next letters are undone with it.
+                self.first_words = u.id;
+            }
         }
         // The letter that takes the place of what was selected is undone with those after it.
         if sel.0 != sel.1 && format.is_empty() && s.chars().count() <= 2 && !s.contains(['\n', '\u{c}', '\u{b}']) {

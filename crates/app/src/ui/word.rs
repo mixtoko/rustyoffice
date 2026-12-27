@@ -471,8 +471,12 @@ impl App {
                 }
                 self.note_typing(&s);
                 self.direction_of_typed(&s);
-                let over = self.habits.overtype;
-                self.in_word(|v, f| if over { v.write_over(f, &s) } else { v.write(f, &s) });
+                let (over, apart) = (self.habits.overtype, self.word_spaces());
+                self.in_word(|v, f| match v.current_selection().is_some_and(|s| s.0 == s.1) {
+                    true if over => v.write_over(f, &s),
+                    false if apart => v.write_on_words(f, &s),
+                    _ => v.write(f, &s),
+                });
                 if !self.auto_list(&s) {
                     self.autocorrect(&s);
                 }
@@ -492,8 +496,9 @@ impl App {
             self.pasting.took = Some(super::paste_look::Took::Own);
         }
         let html = self.writer.html.take().filter(|_| !values && custom.is_none());
-        let keep = self.keeps_look();
+        let (keep, apart) = (self.keeps_look(), self.word_spaces() && !words);
         self.edit_word(|e, sel| {
+            let sel = if apart { e.words_under(sel, s) } else { sel };
             let paste = |e: &mut Editor| match (custom, html) {
                 (Some(r), _) => e.paste(sel, &r),
                 // With format if possible; otherwise, as text.

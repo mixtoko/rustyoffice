@@ -89,6 +89,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - RustyWriter, RustyImpress and RustyDraw: typing over a link that is selected keeps the whole new text in the link, and not only its first letter.
 - RustyWriter: typing or pasting right after deleting or cutting a word puts back the space that went with it, so "one two three" with another word instead of "two" is no longer "onenew three". A word with its full stop has its spaces too.
+  So it is if the space was selected with the word, as Ctrl+Shift+Right does, or if what comes there is a date, a note or an equation. Typing a space after the new word leaves one and not two, and so does deleting it
+  letter by letter.
 - RustyWriter: a word with a text box anchored in it is cut and pasted without a second box.
 - RustyWriter: Ctrl+Backspace after a footnote takes the word before it and not the note.
 - RustyWriter: a web page only warns of what it loses if it loses something: not for a horizontal line, a quote, code, a comment or a form, nor each time that the same file is saved.

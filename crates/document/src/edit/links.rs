@@ -561,8 +561,9 @@ impl Editor {
     /// Where the cursor goes when the step made since the mark is undone and when it is done again,
     /// instead of over what it changed.
     pub fn step_leaves_cursor(&mut self, mark: u64, undone: Selection, done: Selection) {
+        let gap = self.done.iter().rev().find(|u| u.id < mark).and_then(|u| u.gap.as_ref()?.moved(undone.1, done.1));
         if let Some(u) = self.done.last_mut().filter(|u| u.id >= mark) {
-            (u.before, u.after) = (undone, done);
+            (u.before, u.after, u.gap) = (undone, done, gap);
         }
     }
     /// What is typed next is not undone together with what came before.

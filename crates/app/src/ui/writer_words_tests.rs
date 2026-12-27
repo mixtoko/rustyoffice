@@ -165,6 +165,57 @@ fn another_word_in_the_place_of_one() {
     type_in(&mut b, "X");
     assert!(["UnoX tres", "Uno Xtres"].contains(&text(&mut b).as_str()), "{}", text(&mut b));
 }
+/// The space is chosen too with Ctrl+Shift+Right: what comes next is apart, whether the words are deleted, cut or written
+/// over.
+#[test]
+fn words_chosen_with_the_arrows_leave_their_space() {
+    for how in [Some(Key::Delete), Some(Key::Backspace), None] {
+        // Typing over what comes next begins after the first letter if a word is chosen.
+        for over in [false, how.is_some()] {
+            let mut b = doc("Uno dos tres");
+            b.app.habits.overtype = over;
+            choose(&mut b, 4, 4);
+            b.app.key(Key::Right, Mods { ctrl: true, shift: true, alt: false }, None);
+            b.paint();
+            assert_eq!(vw(&mut b).copy(), "dos ");
+            if let Some(k) = how {
+                b.key(k, false);
+            }
+            type_in(&mut b, "pan");
+            assert_eq!(text(&mut b), "Uno pan tres", "{how:?} {over}");
+            if how.is_some() {
+                type_in(&mut b, " y sal ");
+                assert_eq!(text(&mut b), "Uno pan y sal tres", "{how:?} {over}");
+            }
+        }
+    }
+    let mut b = doc("Uno dos tres");
+    choose(&mut b, 4, 8);
+    b.app.paste_word("pan", false);
+    assert_eq!(text(&mut b), "Uno pan tres");
+}
+/// Going back letter by letter over what was written where a word was leaves what there was.
+#[test]
+fn what_was_typed_in_the_place_of_a_word_goes_back() {
+    let mut b = doc("Uno dos tres");
+    double_click(&mut b, "dos");
+    b.key(Key::Delete, false);
+    type_in(&mut b, "nuevo");
+    for _ in 0..5 {
+        b.key(Key::Backspace, false);
+    }
+    assert_eq!(text(&mut b), "Uno tres");
+    type_in(&mut b, "pan ");
+    assert_eq!(text(&mut b), "Uno pan tres");
+    type_in(&mut b, "duro");
+    assert_eq!(text(&mut b), "Uno pan duro tres");
+    // All that is taken back at once.
+    b.app.make(Action::Undo);
+    assert_eq!(text(&mut b), "Uno tres");
+    // What is corrected on the way does not make it forget.
+    type_in(&mut b, "a --> \"b\" c");
+    assert_eq!(text(&mut b), "Uno a → “b” c tres");
+}
 #[test]
 fn a_box_goes_once_with_its_word() {
     let mut b = doc("hola mundo fin");
