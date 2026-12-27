@@ -40,8 +40,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: big workbooks open sooner**: a third fewer instructions for a big XLSX, and a quarter fewer for a big ODS, which is also saved with a quarter fewer. A big CSV no longer costs more than in 0.11.0.
 - RustyWriter: deleting a section break leaves the page numbers as the section that follows says, as in Word. They went on from the first number of the section that was gone.
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
+- **RustyImpress and RustyDraw: a curve goes smoothly through the points that are clicked**, as in PowerPoint. With clicks alone it was made of straight lines; dragging still gives each point its own bend.
 
 ### Fixed
+- **RustyWriter: a heading after a column or page break goes to the next column or page.** It skipped one, left empty, when what it stays with did not fit under the text before the break.
+- RustyWriter: a drawing pasted from RustyDraw or RustyImpress takes the width of its column or cell, as pictures do. It covered the columns beside it.
 - RustyWriter: a sheet put in a DOCX no longer looks smaller in LibreOffice each time that it is changed.
 - **RustyCalc: the password of a sheet or of the workbook structure protected in Excel is not lost when saving to ODS**: RustyOffice still asks for it, also after going back to XLSX. ODF has no place for it, and the notice says that in other programs the sheet stays protected but can be unprotected without it.
 - RustyCalc: resting the pointer on a cell whose `HYPERLINK` has to look through more than 20,000 cells shows where it leads. It was only known with the click.

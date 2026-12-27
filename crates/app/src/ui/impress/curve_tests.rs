@@ -98,6 +98,28 @@ fn drawing_curves_polygons_and_polylines() {
 }
 
 #[test]
+fn a_curve_goes_smoothly_through_the_points_clicked() {
+    let points = [(100., 300.), (200., 200.), (300., 250.), (400., 100.)];
+    let mut b = bench(true);
+    order(&mut b, CurveCmd::Pen(0));
+    for p in points {
+        click(&mut b, p, 1);
+    }
+    b.app.key(Key::Enter, Mods::default(), None);
+    let c = shape(&mut b);
+    let n = &c.contours[0].nodes;
+    assert!(n.len() == 4 && points.iter().zip(n).all(|(p, n)| near(n.p, (p.0 as f64, p.1 as f64))), "{n:?}");
+    assert!(n[1..3].iter().all(|n| n.kind() == NodeKind::Smooth && n.before != n.p && n.after != n.p), "{n:?}");
+    // The lines of a polyline are straight.
+    order(&mut b, CurveCmd::Pen(2));
+    for p in points {
+        click(&mut b, p, 1);
+    }
+    b.app.key(Key::Enter, Mods::default(), None);
+    assert!(shape(&mut b).contours[0].nodes.iter().all(|n| n.kind() == NodeKind::Corner));
+}
+
+#[test]
 fn dragging_draws_the_first_side_of_straight_lines() {
     let mut b = bench(true);
     order(&mut b, CurveCmd::Pen(2));

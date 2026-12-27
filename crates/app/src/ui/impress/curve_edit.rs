@@ -65,7 +65,7 @@ pub(in crate::ui) enum Grab {
     Handle { node: (usize, usize), after: bool, to: (f32, f32), free: bool },
     Frame { from: (f32, f32), until: (f32, f32), add: bool },
 }
-/// A curve being drawn, point by point.
+/// A curve being drawn, point by point. With clicks alone it goes smoothly through them.
 #[derive(Clone, Debug, Default)]
 pub(in crate::ui) struct Pen {
     kind: u8,
@@ -229,6 +229,9 @@ impl SlidesView {
             let mut c = Contour { nodes: p.nodes.clone(), closed: false, part: 0 };
             if self.gesture != Gesture::Curve(Grab::Pen) && !p.nodes.is_empty() {
                 c.nodes.push(Node::corner(p.mouse));
+            }
+            if p.kind == 0 {
+                presentation::curve::through(&mut c.nodes, false);
             }
             self.outline(o, &c, t.accent);
             if let (1, Some(a), Some(b)) = (p.kind, p.nodes.first().filter(|_| c.nodes.len() > 2), c.nodes.last()) {
@@ -558,6 +561,9 @@ impl App {
         let closed = (closed || p.kind == 1) && nodes.len() > 2;
         if nodes.len() < 2 {
             return;
+        }
+        if p.kind == 0 {
+            presentation::curve::through(&mut nodes, closed);
         }
         let c = Curve { contours: vec![Contour { nodes, closed, part: 0 }], parts: vec![(closed, true)] };
         self.with_slides(|v, _| {

@@ -253,7 +253,7 @@ impl App {
         if self.prepare_word().is_err() {
             return false;
         }
-        let Some(room) = self.tabs.get(self.current).and_then(|p| if let View::Word(v) = &p.view { v.editor() } else { None }).map(|e| e.room_in_line().map(|v| (v * 12700.) as i64)) else { return false };
+        let Some(room) = self.tabs.get(self.current).and_then(|p| if let View::Word(v) = &p.view { Some(v.editor()?.room_in_line(v.selection().ok()?.1)) } else { None }).map(|r| r.map(|v| (v * 12700.) as i64)) else { return false };
         let Some(d) = clip::guarded(|| odf::slides::to_writer::for_writer(&q, room[0], room[1]).ok()) else { return false };
         let pictures = d.pictures.into_iter().map(|p| (p.data, p.ext, p.kind)).collect();
         let g = NewGraphic { graphic: &d.graphic, name: &d.name, description: d.description.as_deref(), size: (d.width, d.height), pictures, charts: d.charts, names: odf::slides::to_writer::NAME };

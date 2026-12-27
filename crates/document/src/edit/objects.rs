@@ -846,9 +846,9 @@ impl Editor {
         let xml = self.as_usual(xml);
         self.insert_drawing(sel, &xml)
     }
-    /// Room for something put in the line, in points: that of the text of the first section.
-    pub fn room_in_line(&self) -> [f32; 2] {
-        [self.doc.sections.first().map_or(451., |s| s.width - s.margin[1] - s.margin[3]).max(36.), 600.]
+    /// Room for something put in the line, in points: that of the text there, of its column or cell if it is in one.
+    pub fn room_in_line(&self, at: TextPos) -> [f32; 2] {
+        [self.text_width(at.p).max(36.), 600.]
     }
     /// Puts a drawing (`a:graphic`) in the line. Its pictures, each with its extension and type,
     /// are named in it with `names` and their number.
