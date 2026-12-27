@@ -254,6 +254,7 @@ RustyOffice es una alfa: sirve para los documentos de cada día, pero aún tiene
 
 **Lo que no hay**
 - Las macros nunca se ejecutan. Se conservan al guardar en la misma familia de formatos, salvo las de `.xlsb` y los formatos binarios antiguos.
+- La «contraseña para modificar» de los `.ppt` antiguos no se lee: se pueden cambiar sin ella.
 - No hay bases de datos, ni conexiones a ellas, ni se puede escribir varios a la vez.
 - En RustyCalc no hay hojas de gráfico, ni imagen de fondo en la hoja, ni elementos calculados en las tablas dinámicas (campos calculados, sí). No se hacen gráficos de mapa ni modelos 3D.
 - [Qué hacer en cada caso](docs/coming-from-office.es.md#lo-que-no-hay).

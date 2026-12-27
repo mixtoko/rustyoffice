@@ -252,6 +252,7 @@ RustyOffice is an alpha: it handles everyday documents, but expect rough edges. 
 
 **What there is not**
 - Macros never run. They are kept when saving in the same family of formats, except those of `.xlsb` and the old binary formats.
+- The "password to modify" of old `.ppt` files is not read: they can be changed without it.
 - No databases, no connections to them, and no writing several people at once.
 - In RustyCalc, no chart sheets, no picture behind the cells and no calculated items in pivot tables (calculated fields, yes). Charts on maps and 3D models are not made.
 - [What to do in each case](docs/coming-from-office.md#what-there-is-not).
