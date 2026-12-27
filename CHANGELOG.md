@@ -4,6 +4,27 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Changed
+- **A format asked for with the cursor inside a word is for the whole word**, without selecting it, in RustyWriter and RustyImpress, as in Word, PowerPoint and LibreOffice. It was only for what was typed next.
+- **The colour buttons of the ribbon put the last colour at once**, which is seen in their icon: red letters and yellow behind until another is picked. The arrow beside them opens the palette.
+- **RustyCalc: an arrow ends the formula that is being typed** and goes to the next cell, as it already did with numbers and texts. After a sign or a parenthesis it still points at the cells.
+- **The search opens with the words that are selected**, or with what was looked for last; Enter goes to it.
+- **RustyWriter: the lines of a list go together, with no space between them**: plain text in a list takes the List Paragraph style, as in Word.
+- **A new document is offered to be saved, or exported as a PDF, with its first words as its name**, and a presentation with its title, instead of "Document 1".
+- RustyWriter: Backspace over whole rows, whole columns or a whole table takes them away; Delete still empties them.
+- With Microsoft Office's shortcuts, Ctrl+Shift+V in RustyCalc pastes the values at once, the menus say Ctrl+S, Ctrl+O and Ctrl+P (or those of its language) instead of those with F12, Ctrl+Shift+8 shows the formatting marks
+  and, in Spanish, Ctrl+Alt+O and Ctrl+Alt+L put a footnote and an endnote.
+
+### Added
+- RustyCalc: the names of the workbook and of its tables are offered while a formula is typed, with the functions.
+- **RustyWriter: a click over a column of a table chooses it, and one beside a row, the row**; two clicks on the edge of a column make it as wide as its text needs. Chosen cells are painted whole, also the empty ones, and not only their text.
+- RustyCalc: "Values Only" is in the menu of the cells, without opening Paste Only.
+- RustyWriter: a right click on a table of contents offers updating it.
+
+### Fixed
+- **RustyCalc: Remove Duplicates with only some columns of a list selected takes whole rows away.** It took the cells of those columns alone, and what was left no longer matched the rest. The dialog says so, and it can be turned off.
+- RustyWriter: Enter at the start of a table that begins the document makes room over it; there was no way to write there.
+
 ## [0.12.0-alpha] - 2026-12-27
 
 ### Fixed first

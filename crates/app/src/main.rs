@@ -281,7 +281,7 @@ fn help() -> &'static str {
     if lang::english() { HELP } else { HELP_ES }
 }
 
-/// Input steps for screenshots: `c:x,y` click, `d:` double click, `r:` right click, `m:` move,
+/// Input steps for screenshots: `c:x,y` click, `d:` double click, `T:` triple click, `r:` right click, `m:` move,
 /// `t:text`, `k:Key` or `k:^z` (`+` is Shift; key names in English, the old Spanish ones also work), `w:ms` (wait for background work), separated by `|`; `s:x,y` is a Shift click, `+:x,y` a Ctrl click
 /// and `a:x,y,x2,y2` drags (`A:` with Shift, `C:` with Ctrl, `L:` with Alt, `M:` with Shift and Alt); `l:x,y` is an Alt click. `o:templates`, `o:preferences` or
 /// `o:save-template` open the common dialogs; `o:compare=FILE` and `o:combine=FILE` do it with a file.
@@ -328,9 +328,13 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
         lat.extend(t.map(|t| t.elapsed()));
         t = Some(std::time::Instant::now());
         let o = match (k.trim(), xy) {
-            ("c" | "d", Some((x, y))) => {
+            ("c" | "d" | "T", Some((x, y))) => {
                 app.move_to(x, y);
-                let o = app.press(x, y, n, if k.trim() == "d" { 2 } else { 1 });
+                let o = app.press(x, y, n, match k.trim() {
+                    "T" => 3,
+                    "d" => 2,
+                    _ => 1,
+                });
                 o.or(app.release(x, y))
             }
             ("r", Some((x, y))) => {
@@ -459,12 +463,12 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
                     }
                 }
             }
-            ("c" | "d" | "r" | "s" | "+" | "l" | "m", None) => {
+            ("c" | "d" | "T" | "r" | "s" | "+" | "l" | "m", None) => {
                 miss("it takes two numbers: x,y".into());
                 None
             }
             _ => {
-                miss("there is no such step: they are c d r s + l m a A C L M z w t k o n N f h P V".into());
+                miss("there is no such step: they are c d T r s + l m a A C L M z w t k o n N f h P V".into());
                 None
             }
         };

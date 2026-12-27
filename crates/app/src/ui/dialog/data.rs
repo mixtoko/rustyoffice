@@ -207,9 +207,14 @@ impl App {
             }
             Open::Duplicates => {
                 let r = data_range(&h, r, cell);
-                let header = has_header(&h, r);
-                let n = ((r.c1 - r.c0 + 1) as usize).min(MAX_COLUMNS);
-                let d = Duplicates { sheet, range: r, header, names: [column_names(l, &h, r, false), column_names(l, &h, r, true)], marked: vec![true; n] };
+                let of = |r: Range, chosen: Range| {
+                    let marked = (r.c0..=r.c1).take(MAX_COLUMNS).map(|c| (chosen.c0..=chosen.c1).contains(&c)).collect();
+                    Extent { range: r, header: has_header(&h, r), names: [column_names(l, &h, r, false), column_names(l, &h, r, true)], marked }
+                };
+                // Only some columns of a list: taking cells away from them alone would break its rows apart.
+                let t = region(&h, r.f0, r.c0);
+                let more = (r.f0 <= t.f1 && r.f1 >= t.f0 && (r.c0 > t.c0 || r.c1 < t.c1) && t.c0 <= r.c0 && t.c1 >= r.c1).then(|| of(t, r)).filter(|x| x.marked.contains(&true));
+                let d = Duplicates { sheet, wide: more.is_some(), extent: more, chosen: of(r, r) };
                 (Box::new(d), vec![], 20)
             }
             Open::Columns => {
@@ -393,35 +398,58 @@ impl Content for FillSeries {
 
 struct Duplicates {
     sheet: usize,
+    chosen: Extent,
+    /// The whole list, if only some of its columns were chosen, and whether it is for it.
+    extent: Option<Extent>,
+    wide: bool,
+}
+struct Extent {
     range: Range,
     header: bool,
     names: [Vec<String>; 2],
     marked: Vec<bool>,
 }
+impl Duplicates {
+    fn now(&self) -> &Extent {
+        self.extent.as_ref().filter(|_| self.wide).unwrap_or(&self.chosen)
+    }
+    fn now_mut(&mut self) -> &mut Extent {
+        self.extent.as_mut().filter(|_| self.wide).unwrap_or(&mut self.chosen)
+    }
+}
 impl Content for Duplicates {
     fn title(&self) -> String {
-        trf!("Quitar duplicados de {}", ::spreadsheet::r1c1::cells(self.range))
+        trf!("Quitar duplicados de {}", ::spreadsheet::r1c1::cells(self.now().range))
     }
     fn width(&self) -> f32 {
         520.
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        let mut f = vec![
-            vec![Control::Checkbox { id: 9, text: "La primera fila es el encabezado".into(), on: self.header }],
+        let x = self.now();
+        let mut f = vec![];
+        if self.extent.is_some() {
+            f.push(vec![Control::Checkbox { id: 8, text: "Ampliar la selección a toda la lista".into(), on: self.wide }]);
+        }
+        f.extend([
+            vec![Control::Checkbox { id: 9, text: "La primera fila es el encabezado".into(), on: x.header }],
             vec![Control::Muted("Una fila se repite si coincide en estas columnas:".into())],
-        ];
-        let n = &self.names[self.header as usize];
-        let mut boxes = self.marked.iter().enumerate().map(|(k, on)| vec![Control::Checkbox { id: 20 + k as u8, text: n.get(k).map(|s| crate::lang::own(s)).unwrap_or_default(), on: *on }]);
+        ]);
+        let n = &x.names[x.header as usize];
+        let mut boxes = x.marked.iter().enumerate().map(|(k, on)| vec![Control::Checkbox { id: 20 + k as u8, text: n.get(k).map(|s| crate::lang::own(s)).unwrap_or_default(), on: *on }]);
         // In two columns, down the first one and then the other.
-        let left = boxes.by_ref().take(self.marked.len().div_ceil(2)).collect();
+        let left = boxes.by_ref().take(x.marked.len().div_ceil(2)).collect();
         f.push(vec![Control::Column(240., left), Control::Column(240., boxes.collect())]);
         f
     }
     fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
         match a {
-            Act::Toggle(9) => self.header = !self.header,
+            Act::Toggle(8) => self.wide = !self.wide && self.extent.is_some(),
+            Act::Toggle(9) => {
+                let x = self.now_mut();
+                x.header = !x.header;
+            }
             Act::Toggle(k @ 20..=60) => {
-                if let Some(x) = self.marked.get_mut((k - 20) as usize) {
+                if let Some(x) = self.now_mut().marked.get_mut((k - 20) as usize) {
                     *x = !*x;
                 }
             }
@@ -429,9 +457,10 @@ impl Content for Duplicates {
         }
     }
     fn accept(&mut self, app: &mut App, _: &mut Dialog) -> Result<(), String> {
-        let r = self.range;
-        let cols: Vec<u32> = self.marked.iter().enumerate().filter(|x| *x.1).map(|(k, _)| r.c0 + k as u32).collect();
-        let (sheet, enc) = (self.sheet, self.header);
+        let x = self.now();
+        let r = x.range;
+        let cols: Vec<u32> = x.marked.iter().enumerate().filter(|x| *x.1).map(|(k, _)| r.c0 + k as u32).collect();
+        let (sheet, enc) = (self.sheet, x.header);
         let cells = app.cells_in(&[r]);
         app.dialog_apart(cells, move |e, l| e.remove_duplicates(l, sheet, r, &cols, enc), |app, n| {
             app.notify(match n {
