@@ -181,6 +181,7 @@ pub mod cameras;
 pub mod cells;
 pub mod allowed_ranges;
 mod text_numbers;
+mod titles;
 pub mod cell_pictures;
 mod cell_pictures_put;
 mod checkboxes;

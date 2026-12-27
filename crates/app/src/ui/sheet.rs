@@ -845,8 +845,9 @@ impl App {
             Action::Sort(desc) => {
                 // With a single cell, the block of data around it.
                 let one = (r.f0, r.c0) == (r.f1, r.c1);
-                let t = block(&h, f, c);
-                let z = if one { t } else { r };
+                let v = self.sheet_view()?;
+                let t = block(&v.workbook, &h, f, c);
+                let z = if one { t } else { under_titles(&v.workbook, &h, r) };
                 // Sorting only some columns would break apart the rows of a table.
                 let inside = r.f0 <= t.f1 && r.f1 >= t.f0;
                 if !one && inside && (r.c0 > t.c0 || r.c1 < t.c1) {
@@ -880,7 +881,8 @@ impl App {
                 self.remove_picks();
             }
             Action::SortNow(desc, table) => {
-                let z = if table { block(&h, f, c) } else { r };
+                let v = self.sheet_view()?;
+                let z = if table { block(&v.workbook, &h, f, c) } else { under_titles(&v.workbook, &h, r) };
                 let cells = self.cells_in(&[z]);
                 self.edit_apart(cells, move |e, l| e.sort(l, sheet, z, c, desc), |_, _| ());
             }
@@ -1413,7 +1415,7 @@ fn set_global(t: &str, sel: (usize, usize)) -> Option<(String, usize, usize)> {
     let end = a + n.len();
     Some((format!("{}{n}{}", &t[..a], &t[b..]), a, end))
 }
-/// Block of cells with data around one, without its header if it seems to have one.
+/// Block of cells with data around one.
 pub(super) fn whole_block(h: &::spreadsheet::Sheet, f: u32, c: u32) -> Range {
     let mut r = Range::single(f, c);
     let any = |r: Range| h.in_range(r).any(|x| x.1.kind != Kind::Blank);
@@ -1438,13 +1440,17 @@ pub(super) fn whole_block(h: &::spreadsheet::Sheet, f: u32, c: u32) -> Range {
     }
     r
 }
-/// The same without the title row.
-fn block(h: &::spreadsheet::Sheet, f: u32, c: u32) -> Range {
-    let r = whole_block(h, f, c);
-    let kind = |f: u32, c: u32| h.cell(f, c).map_or(Kind::Blank, |x| x.kind);
-    let text = |t: Kind| matches!(t, Kind::SharedStr | Kind::Inline);
-    let header = r.f1 > r.f0 && (r.c0..=r.c1).all(|c| text(kind(r.f0, c))) && (r.c0..=r.c1).any(|c| !text(kind(r.f0 + 1, c)));
-    Range { f0: r.f0 + header as u32, ..r }
+/// The same without the row of titles, and in a table, only its data.
+fn block(l: &::spreadsheet::Workbook, h: &::spreadsheet::Sheet, f: u32, c: u32) -> Range {
+    if let Some(t) = h.tables.iter().find(|t| t.range.contains(f, c)) {
+        let r = Range { f0: t.range.f0 + t.header as u32, f1: t.range.f1 - (t.totals && t.range.f1 > t.range.f0) as u32, ..t.range };
+        return Range { f1: r.f1.max(r.f0), ..r };
+    }
+    under_titles(l, h, whole_block(h, f, c))
+}
+/// A range without its row of titles, if it has one.
+fn under_titles(l: &::spreadsheet::Workbook, h: &::spreadsheet::Sheet, r: Range) -> Range {
+    Range { f0: r.f0 + l.has_titles(h, r) as u32, ..r }
 }
 /// Replaces case-insensitively, the way the box searches.
 #[cfg(test)]

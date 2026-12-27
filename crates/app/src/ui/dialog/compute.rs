@@ -1,6 +1,5 @@
 //! Dialogs of the tools that compute something: consolidate, scenarios, multiple operations,
 //! solver, statistical analyses, and the look of a table.
-use super::data::data_range;
 use super::form::{nothing_in, range, range_text, Form, Item, Values};
 use super::*;
 use ::spreadsheet::analysis::{Analysis, Tails};
@@ -68,11 +67,8 @@ impl App {
     /// The selection, or the data around the cursor, and whether it has titles.
     fn data_here(&mut self) -> Option<(Range, bool)> {
         let (_, r, cell) = self.active()?;
-        let h = self.sheet_view()?.sheet()?;
-        let r = data_range(&h, r, cell);
-        let text = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| !matches!(x.kind, ::spreadsheet::Kind::Num | ::spreadsheet::Kind::Blank));
-        let titles = r.f1 > r.f0 && (r.c0..=r.c1).any(|c| text(r.f0, c) && !text(r.f0 + 1, c));
-        Some((r, titles))
+        let v = self.sheet_view()?;
+        Some(block_of(&v.workbook, &*v.sheet()?, r, cell))
     }
     pub(in super::super) fn go_to_new_sheet(&mut self, i: usize) {
         if let Some(v) = self.sheet_view() {
