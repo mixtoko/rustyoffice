@@ -4,7 +4,7 @@
 use super::image_map::{Board, BOARD};
 use super::points::{Points, ONLY_PIXELS};
 use super::*;
-use crate::ui::dialog::{Act, Content, Control, Dialog};
+use crate::ui::dialog::{Act, Content, Control, Dialog, ACCEPT};
 use render::cut_out::{Fault, Photo};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -128,7 +128,8 @@ impl App {
             }
         });
         let c = CutOut { points, board, keep: true, width: 1, tinted: true, number, ask, stop, waits: 1, ready: false, finishing: false, lines: 0, sides: (true, true), smaller: None, failed: None };
-        self.open_dialog(Box::new(c), vec![], KEEP);
+        // Enter is for what is seen, and not for the first of the brushes.
+        self.open_dialog(Box::new(c), vec![], ACCEPT);
     }
 }
 
