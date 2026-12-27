@@ -302,6 +302,8 @@ pub struct Editor {
     kinds: Tree,
     state: State,
     done: Vec<Step>,
+    /// Where a link that was chosen is being written over, and in which text: what is typed there next is still in it.
+    over_link: Option<(u32, BodyPos)>,
     /// Inside operations made of several steps, one inside another.
     gathering: usize,
     /// Number of the first step of the group being gathered: those after it are not kept.
@@ -602,6 +604,7 @@ impl Editor {
             kinds,
             state: State { slides, ..Default::default() },
             done: vec![],
+            over_link: None,
             gathering: 0,
             group_from: None,
             whole: false,
@@ -1789,13 +1792,21 @@ impl Editor {
             self.close_group();
         }
         let mark = self.next;
-        let r = self.text(i, shape, body, few && from == until, |a, t, p| {
-            if from != until {
+        let key = self.d(i).map(|d| (d.sid as u64, body));
+        // A link that was chosen and is being written over goes on being it.
+        let over_link = few && from == until && format.is_empty() && self.over_link.is_some_and(|(b, at)| (b, at) == (body, from)) && self.done.last().is_some_and(|u| u.opened.is_some() && u.opened == key);
+        let (body, (end, in_it)) = self.text(i, shape, body, few && from == until, |a, t, p| {
+            let end = if over_link {
+                text_edit::write_in_link(a, t, from, s, p)
+            } else if from != until {
                 text_edit::replace(a, t, from, until, s, format, p)
             } else {
                 text_edit::write(a, t, from, s, format, p)
-            }
+            };
+            (end, (over_link || few && from != until) && text_edit::ends_link(t, end))
         })?;
+        let r = (body, end);
+        self.over_link = in_it.then_some(r);
         // The letter that takes the place of what was selected is undone with those after it.
         if few && from != until && self.gathering == 0 {
             let key = self.d(i).map(|d| (d.sid as u64, r.0));
@@ -1929,6 +1940,7 @@ impl Editor {
             kinds: self.kinds.clone(),
             state: self.state.clone(),
             done: vec![],
+            over_link: None,
             gathering: 0,
             group_from: None,
             whole: self.whole,

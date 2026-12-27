@@ -1526,6 +1526,30 @@ fn nothing_is_typed_into_a_link_just_inserted() {
         assert_eq!((all.as_str(), linked.as_str()), ("ablinkxz", "link"), "{tracks}");
     }
 }
+/// What is typed over a link that was chosen is all in it, and what comes after moving is not.
+#[test]
+fn a_link_written_over_goes_on_being_it() {
+    for tracks in [false, true] {
+        let mut e = open(&bytes_of(&p(&r("ab"))));
+        let s = at(&e, 0, 2);
+        let s = e.set_link((s, s), "http://a.es", "link").unwrap();
+        let id = s.1.p;
+        e.doc.track_changes = tracks;
+        let mut s = (TextPos { p: id, i: 2 }, TextPos { p: id, i: 6 });
+        for c in ["ñ", "u", " ", "v"] {
+            s = e.write(s, c, &[]).unwrap();
+        }
+        e.cursor_left();
+        e.write(s, "z", &[]).unwrap();
+        let x = e.place(id).unwrap().2;
+        let mut linked = String::new();
+        x.walk(&mut |h| if h.is("hyperlink") { h.walk(&mut |t| if t.is("t") { linked += &t.text() }) });
+        assert_eq!(linked, "ñu v", "{tracks}");
+        e.undo(false);
+        e.undo(false);
+        assert!(e.logical(id).starts_with("ablink"), "{tracks}: {}", e.logical(id));
+    }
+}
 /// What follows a link has the letters there were before it, in its paragraph and in the next one.
 #[test]
 fn after_a_link_the_format_goes_on() {

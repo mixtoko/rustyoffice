@@ -241,6 +241,29 @@ fn copied_text_goes_with_its_format() {
     }
 }
 
+/// What is typed over a link that was chosen is all in it, and what comes after moving is not.
+#[test]
+fn a_link_written_over_goes_on_being_it() {
+    let mut e = Editor::blank();
+    let (f, c) = title(&mut e, 0);
+    let (c, _) = e.write(0, f, c, P0, P0, "Ver la web", &[]).unwrap();
+    let at = |i: usize| BodyPos { p: 0, i };
+    let mut c = e.link(0, f, c, at(4), at(10), Some(&crate::ClickAction::Web("https://example.org/a".into()))).unwrap();
+    let mut from = at(4);
+    let mut until = at(10);
+    for l in ["ñ", "u", " ", "v"] {
+        (c, until) = e.write(0, f, c, from, until, l, &[]).unwrap();
+        from = until;
+    }
+    let link = |e: &mut Editor| e.link_range(0, c, at(6)).map(|x| (x.1, x.2));
+    assert_eq!(link(&mut e), Some((at(4), at(9))));
+    e.close_group();
+    e.write(0, f, c, until, until, "z", &[]).unwrap();
+    assert_eq!(link(&mut e), Some((at(4), at(9))));
+    // The letters are undone together.
+    assert!(e.undo(false) && e.undo(false));
+    assert_eq!(link(&mut e), Some((at(4), at(10))));
+}
 #[test]
 fn links_set_read_and_removed() {
     let mut e = Editor::blank();

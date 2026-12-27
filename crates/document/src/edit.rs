@@ -358,6 +358,8 @@ pub struct Editor {
     pub author: String,
     /// The last paragraph written in, until its cell is left: see `cell_numbers`.
     typed_in: Option<u32>,
+    /// Where a link that was chosen is being written over: what is typed there next is still in it.
+    over_link: Option<TextPos>,
     /// Find and replace options.
     pub search: Search,
     /// Replaces only where the text has this format.
@@ -1414,6 +1416,7 @@ impl Editor {
             next_rev: 0,
             unrecorded: false,
             typed_in: None,
+            over_link: None,
             first_words: 0,
             pre,
             images: Default::default(),
@@ -3343,6 +3346,9 @@ impl Editor {
         if self.erasing() {
             self.close_step();
         }
+        // A link that was chosen and is being written over goes on being it.
+        let last = Some(sel.0).filter(|at| typed && !over && gap.is_none() && !s.contains(['\n', '\t']) && self.over_link == Some(*at) && self.done.last().is_some_and(|u| u.opened && u.after == sel));
+        let last = last.and_then(|at| self.logical(at.p).get(..at.i as usize)?.chars().next_back());
         let mark = self.step_mark();
         let r = self.step(sel, typed, |e| {
             let (mut a, mut b) = e.reach(sel);
@@ -3360,9 +3366,11 @@ impl Editor {
                 // With the changes tracked only what the author had just written is really gone.
                 let tracks = e.doc.track_changes;
                 let before = if tracks { anchors::empty_anchors(&x) } else { anchors::emptied_by(&x, &f, a.i, b.i) };
-                let at = match gap.as_ref().and_then(|g| g.look_at(a.i)) {
-                    Some(look) => e.insert_as(&mut x, &f, a.i, s, Some(look)),
-                    None => e.replace_in(&mut x, &f, a.i, b.i, s).1,
+                let at = match (gap.as_ref().and_then(|g| g.look_at(a.i)), last) {
+                    (Some(look), _) => e.insert_as(&mut x, &f, a.i, s, Some(look)),
+                    // With its last letter, that is in it.
+                    (_, Some(c)) => e.replace_in(&mut x, &f, a.i - c.len_utf8() as u32, a.i, &format!("{c}{s}")).1 + c.len_utf8() as u32,
+                    _ => e.replace_in(&mut x, &f, a.i, b.i, s).1,
                 };
                 if tracks { anchors::drop_emptied(&mut x, &before) } else { anchors::drop_anchors(&mut x, &before) }
                 e.set_paragraph(pp, i, x);
@@ -3398,6 +3406,9 @@ impl Editor {
                 self.first_words = u.id;
             }
         }
+        let goes_on = last.is_some() || sel.0 != sel.1 && format.is_empty() && s.chars().count() <= 2;
+        let ends = goes_on && self.place(r.1.p).is_ok_and(|(_, _, p)| leaves_link(&p, &self.fonts(r.1.p), r.1.i));
+        self.over_link = ends.then_some(r.1);
         Ok(r)
     }
     /// Pastes text: each line is a paragraph.
@@ -4747,6 +4758,7 @@ impl Editor {
             last: _,
             wide: _,
             typed_in: _,
+            over_link: _,
         } = self;
         Some(Held { q: q.fork()?, part: part.clone(), charts: charts.clone(), arts_made: arts_made.clone(), embedded: embedded.clone(), comments: doc.comments.clone(), texts })
     }

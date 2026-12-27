@@ -341,6 +341,20 @@ fn in_link(p: &Elem, i: usize) -> bool {
     }
 }
 
+/// Whether a link ends at a place.
+pub fn ends_link(tx: &Elem, pos: BodyPos) -> bool {
+    let Some(p) = para(tx, pos.p) else { return false };
+    let left = runs(p).into_iter().rev().find(|(_, s, e)| *s < pos.i && pos.i <= *e);
+    left.and_then(|(k, ..)| elem(p, k)?.child("rPr")?.child("hlinkClick")).is_some() && !in_link(p, pos.i)
+}
+/// Goes on with a link that is being written over: `s` goes in it, with its last letter.
+pub fn write_in_link(a: &mut Tree, tx: &mut Elem, pos: BodyPos, s: &str, pre: &str) -> BodyPos {
+    let last = para(tx, pos.p).and_then(|p| logical(p).get(..pos.i)?.chars().next_back());
+    match last {
+        Some(c) => replace(a, tx, BodyPos { i: pos.i - c.len_utf8(), ..pos }, pos, &format!("{c}{s}"), &[], pre),
+        None => write(a, tx, pos, s, &[], pre),
+    }
+}
 fn insert_at(a: &mut Tree, p: &mut Elem, i: usize, s: &str, format: &[TextFormat], pre: &str) {
     if s.is_empty() {
         return;
