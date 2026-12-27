@@ -1407,7 +1407,7 @@ impl Editor {
     }
     /// Pastes what was copied with formulas and formats. Returns the cells written.
     pub fn paste(&mut self, l: &mut Workbook, i: usize, en: Range, what: &Clipboard, values: bool) -> R<Range> {
-        let o = what.range;
+        let (o, id) = (what.range, self.id);
         let whole = (o.f1 - o.f0 == MAX_ROWS - 1, o.c1 - o.c0 == MAX_COLS - 1);
         let h = &l.sheets[what.sheet.min(l.sheets.len() - 1)];
         let (mut al, mut an) = (
@@ -1505,7 +1505,7 @@ impl Editor {
                     s.put_rules(l, i, rules)
                 })?;
             }
-            self.heights(l, i, (dest.f0..=dest.f1).collect());
+            self.heights_since(l, i, dest.f0..=dest.f1, id);
             return Ok(dest);
         }
         // Move: the formulas that used those cells follow them to their new place.
@@ -1569,7 +1569,7 @@ impl Editor {
             let photos = self.change_unrecorded(l, all)?;
             self.note_move(l, what.sheet, &op);
             self.record_cells(photos, (i, dest));
-            self.heights(l, i, (dest.f0..=dest.f1.min(dest.f0.saturating_add(5000))).collect());
+            self.heights_since(l, i, dest.f0..=dest.f1.min(dest.f0.saturating_add(5000)), id);
             return Ok(dest);
         }
         self.whole(l, (i, dest), |s, l| {
@@ -1594,7 +1594,7 @@ impl Editor {
             })?;
             if used { s.carry(l, what.sheet, &op, dest) } else { Ok(()) }
         })?;
-        self.heights(l, i, (dest.f0..=dest.f1.min(dest.f0.saturating_add(5000))).collect());
+        self.heights_since(l, i, dest.f0..=dest.f1.min(dest.f0.saturating_add(5000)), id);
         Ok(dest)
     }
     /// Merged cells that arrive with what is pasted: they replace the ones there were.
@@ -1810,8 +1810,9 @@ impl Editor {
             }
             drop(h);
             self.styles_written(l);
+            let id = self.id;
             self.change(l, i, v, r)?;
-            self.heights(l, i, (r.f0..=r.f1.min(r.f0 + 5000)).collect());
+            self.heights_since(l, i, r.f0..=r.f1.min(r.f0 + 5000), id);
             return Ok(());
         }
         self.whole(l, (i, r), |s, l| {
@@ -1967,6 +1968,13 @@ impl Editor {
         if !was.is_empty() {
             let weight = was.len() * 8 + 100;
             self.follows(What::Heights(i, was), weight);
+        }
+    }
+    /// The same after what was done since version `before`. If nothing changed no row grows: it would be
+    /// undone with an older step, or never.
+    pub(crate) fn heights_since(&mut self, l: &mut Workbook, i: usize, rows: impl Iterator<Item = u32>, before: u64) {
+        if self.id != before {
+            self.heights(l, i, rows.collect());
         }
     }
     /// The same inside a step that keeps everything. Returns the heights there were.
