@@ -31,7 +31,8 @@ pub struct Zoom {
 fn is_zoom(e: &Elem) -> bool {
     matches!(e.local(), "sldZmObj" | "sectionZmObj" | "summaryZmObj")
 }
-/// It comes back unless it says that it does not.
+/// It comes back unless it says that it does not: the schema of `CT_ZoomObjectProperties` (MS-PPTX 2.8.3.1) has
+/// `returnToParent` as optional, true by default.
 fn comes_back(v: Option<String>) -> bool {
     !matches!(v.as_deref(), Some("0" | "false"))
 }
@@ -188,6 +189,29 @@ fn in_rows(n: usize, [x, y, w, h]: [f32; 4], shape: f32) -> Vec<[f32; 4]> {
     let ph = pw / shape;
     let (x0, y0) = (x + (w - pw * (across as f32 * 1.1 - 0.1)) / 2., y + (h - ph * (down as f32 * 1.1 - 0.1)) / 2.);
     (0..n).map(|k| [x0 + (k % across) as f32 * pw * 1.1, y0 + (k / across) as f32 * ph * 1.1, pw, ph]).collect()
+}
+
+/// The pictures inside a summary, that have their place in its frame, change with it.
+pub(super) fn fit_summary(shape: &mut Elem, to: [f32; 4]) {
+    let Some(f) = shape.child_mut("Choice").and_then(|c| c.child_mut("graphicFrame")) else { return };
+    let was = |f: &Elem, k: &str| f.child("xfrm")?.child("ext")?.attr(k)?.parse::<f64>().ok().filter(|v| *v > 0.);
+    let (Some(w), Some(h)) = (was(f, "cx"), was(f, "cy")) else { return };
+    let by = [to[2] as f64 * EMU as f64 / w, to[3] as f64 * EMU as f64 / h];
+    if by.iter().any(|k| !k.is_finite() || *k <= 0. || *k > 1e4) || by.iter().all(|k| (k - 1.).abs() < 1e-4) {
+        return;
+    }
+    let Some(all) = f.child_mut("graphic").and_then(|g| g.child_mut("graphicData")).and_then(|d| d.child_mut("summaryZm")) else { return };
+    for z in all.elems_mut().filter(|z| z.is("summaryZmObj")).take(MOST) {
+        let Some(x) = z.child_mut("zmPr").and_then(|p| p.child_mut("spPr")).and_then(|p| p.child_mut("xfrm")) else { continue };
+        for (name, keys) in [("off", ["x", "y"]), ("ext", ["cx", "cy"])] {
+            let Some(e) = x.child_mut(name) else { continue };
+            for (key, by) in keys.iter().zip(by) {
+                if let Some(v) = e.attr(key).and_then(|v| v.parse::<f64>().ok()) {
+                    e.set_attr(key, &format!("{:.0}", (v * by).clamp(-1e12, 1e12)));
+                }
+            }
+        }
+    }
 }
 
 impl Editor {

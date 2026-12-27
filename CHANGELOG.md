@@ -36,6 +36,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 
 ### Fixed
+- RustyImpress: the pictures of a summary zoom that is made larger or smaller are of that size in PowerPoint too.
 - **Mail merge: "Preview with data" works with the ribbon on its Home tab.** It went back to the fields at once.
 - **RustyWriter: a table of contents updated in a long document has the right pages.** Those after the first ones were the pages from before, or a question mark.
 - **RustyWriter: the numbers of the captions and the references to them follow** when a figure comes, goes or changes its place, without having to update.
@@ -89,6 +90,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: automatic hyphenation splits a text that does not say its language by the language it is in, not by the one in the preferences.
 
 ### Added
+- RustyImpress: PowerPoint's Ctrl+L for the laser pointer and Ctrl+A for the arrow again, during the show.
 - **RustyWriter: a + between two rows or two columns of a table puts another one there**; it is seen when the mouse goes along the left side or over the top.
 - **RustyCalc: a button after filling with the handle** changes what was filled: copies, a series, only the format or without it.
 - RustyCalc: F9 while a formula is typed changes the part that is selected for its value, as in Excel.

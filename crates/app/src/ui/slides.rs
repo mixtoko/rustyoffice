@@ -584,6 +584,12 @@ impl App {
                 Key::Char('p') => self.pen_cmd(PenCmd::Tool(Tool::Pen)),
                 Key::Char('i') => self.pen_cmd(PenCmd::Tool(Tool::Marker)),
                 Key::Char('z') => self.pen_cmd(PenCmd::Undo),
+                // As in PowerPoint: the laser pointer, and the arrow again.
+                Key::Char('l') => return self.show_cmd(ShowCmd::Laser),
+                Key::Char('a') => {
+                    p.laser = false;
+                    p.extra.ink.tool = None;
+                }
                 _ => {}
             }
             return None;
