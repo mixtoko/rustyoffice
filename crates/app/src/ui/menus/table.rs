@@ -505,6 +505,7 @@ const TEXT: Row = Sub("Texto", &[
     Do("Versalitas", letter(Le::SmallCaps)), Do("Todo en mayúsculas", letter(Le::Caps)), Rest,
 ], &[Menu(letter(Le::Menu))]);
 const PICTURE: Row = Always("Formato de imagen…", "", opens(Open::Picture));
+const CUT_OUT: Row = Always("Quitar el fondo…", "", Action::Shared(Cmd::CutOut));
 const RECOLOR: Row = Always("Reemplazar colores…", "", Action::Shared(Cmd::Recolor));
 const FILTER: Row = Always("Efectos de la imagen…", "", Action::Shared(Cmd::Filter));
 const IMAGE_MAP: Row = Always("Mapa de imagen…", "", Action::Shared(Cmd::ImageMap));
@@ -518,7 +519,7 @@ const FORMAT_WRITER: &[Row] = &[
         MORE_INDENT, LESS_INDENT,
     ], &[]), Line,
     BRUSH, PASTE_LOOK, CLEAR, Line,
-    LETTERS, Always("Párrafo…", "", wr(Wr::Paragraph)), Always("Tabulaciones…", "", wl(Am::TabStops)), Always("Letra capital…", "", wl(Am::DropCap)), Always("Guía fonética…", "", wl(Am::Ruby)), Always("Color de resaltado del texto", "", Action::MenuColor(true)), Always("Color de fondo del párrafo", "", wm(Wm::ShadeMenu)), Always("Estilo del párrafo", "", Action::StylesMenu), PICTURE, RECOLOR, FILTER, IMAGE_MAP, Always("Alinear y distribuir", "", wm(Wm::AlignMenu)), Line,
+    LETTERS, Always("Párrafo…", "", wr(Wr::Paragraph)), Always("Tabulaciones…", "", wl(Am::TabStops)), Always("Letra capital…", "", wl(Am::DropCap)), Always("Guía fonética…", "", wl(Am::Ruby)), Always("Color de resaltado del texto", "", Action::MenuColor(true)), Always("Color de fondo del párrafo", "", wm(Wm::ShadeMenu)), Always("Estilo del párrafo", "", Action::StylesMenu), PICTURE, CUT_OUT, RECOLOR, FILTER, IMAGE_MAP, Always("Alinear y distribuir", "", wm(Wm::AlignMenu)), Line,
     Always("Formato de página…", "", wl(Am::PageFormat)), Always("Configurar página…", "", Action::PageMenu), Always("Columnas…", "", wr(Wr::ColumnsMenu)), Always("Marca de agua…", "", wl(Am::Watermark)), Always("Colores y fuentes…", "", wt(Wt::Colors)),
 ];
 const FORMAT_CALC: &[Row] = &[
@@ -538,7 +539,7 @@ const FORMAT_CALC: &[Row] = &[
     Sub("Combinar celdas", &[Always("Combinar o separar celdas", "", Action::Merge), Always("Combinar cada fila", "", quick(Quick::Merge { rows: true })), Always("Combinar sin centrar", "", quick(Quick::Merge { rows: false })), Always("Separar celdas", "", quick(Quick::Unmerge))], &[]), Line,
     Sub("Filas", &[Always("Alto de fila…", "", cells(CellsOp::Size(true))), Always("Alto óptimo", "", cells(CellsOp::Optimal(true))), Line, Always("Ocultar filas", "", Action::Hide(true, true)), Always("Mostrar filas", "", Action::Hide(true, false))], &[]),
     Sub("menú::Columnas", &[Always("Ancho de columna…", "", cells(CellsOp::Size(false))), Always("Ancho óptimo", "", cells(CellsOp::Optimal(false))), Line, Always("Ocultar columnas", "", Action::Hide(false, true)), Always("Mostrar columnas", "", Action::Hide(false, false))], &[]), Line,
-    Do("Formato condicional…", opens(Open::Conditional)), Do("Nueva regla condicional…", opens(Open::NewConditional)), Do("Formato de tabla…", dt(Dt::Autoformat)), Always("Estilo de la celda", "", Action::StylesMenu), Always("Colores y fuentes…", "", more(More::Theme)), PICTURE, RECOLOR, FILTER, OBJECTS, Line,
+    Do("Formato condicional…", opens(Open::Conditional)), Do("Nueva regla condicional…", opens(Open::NewConditional)), Do("Formato de tabla…", dt(Dt::Autoformat)), Always("Estilo de la celda", "", Action::StylesMenu), Always("Colores y fuentes…", "", more(More::Theme)), PICTURE, CUT_OUT, RECOLOR, FILTER, OBJECTS, Line,
     Always("Configurar página…", "", Action::PageMenu), Do("Formato de página…", opens(Open::SheetPaper)), Do("Imprimir títulos y cuadrícula…", opens(Open::SheetPrint)), Do("Definir área de impresión", Action::Dialog(Act::DoSheet(SheetOp::Area(true)))), Own("Quitar área de impresión", Action::Dialog(Act::DoSheet(SheetOp::Area(false)))),
 ];
 const OBJECTS: Row = Sub("Organizar", &[
@@ -574,7 +575,7 @@ const FORMAT_IMPRESS: &[Row] = &[
     TEXT, ALIGN_TEXT, SLIDE_LISTS, Line,
     BRUSH, PASTE_LOOK, Do("Estilo de objeto…", thing(ObjectCmd::Style)), Do("Guardar como estilo…", thing(ObjectCmd::NewStyle)), Line,
     LETTERS, Always("Párrafo…", "", obj(OpO::Paragraph)), SWAP_FONT, Line,
-    PLACE, PROTECT, Always("Color de fondo", "", Action::MenuColor(true)), Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Línea…", "", dr(DrawCmd::LineDialog)), DROPPER, CROP, PICTURE, RECOLOR, FILTER, IMAGE_MAP, Always("Reproducción del audio o vídeo…", "", show(OpX::MediaOptions)), CLICK, Line,
+    PLACE, PROTECT, Always("Color de fondo", "", Action::MenuColor(true)), Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Línea…", "", dr(DrawCmd::LineDialog)), DROPPER, CROP, PICTURE, CUT_OUT, RECOLOR, FILTER, IMAGE_MAP, Always("Reproducción del audio o vídeo…", "", show(OpX::MediaOptions)), CLICK, Line,
     ORDER, ALIGN_SHAPES, TURN, GROUP, CURVES, COMBINE, Rest,
 ];
 const FORMAT_DRAW: &[Row] = &[
@@ -583,7 +584,7 @@ const FORMAT_DRAW: &[Row] = &[
     LETTERS, Always("Párrafo…", "", obj(OpO::Paragraph)), SWAP_FONT, Line,
     PLACE, PROTECT,
     Sub("Área", &[Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color de fondo", "", Action::MenuColor(true)), Always("Estilo de relleno…", "", dr(DrawCmd::FillMenu)), Always("Rellenar con una imagen…", "", dr(DrawCmd::PictureFill))], &[]),
-    Sub("Línea", &[Always("Línea…", "", dr(DrawCmd::LineDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Grosor de la línea", "", od(OpD::WidthMenu)), Always("Estilo de la línea", "", od(OpD::DashMenu)), Always("Puntas de flecha", "", od(OpD::ArrowheadsMenu)), Always("Línea de cota…", "", dr(DrawCmd::MeasureDialog))], &[]), DROPPER, CROP, PICTURE, RECOLOR, FILTER, IMAGE_MAP, CLICK, Line,
+    Sub("Línea", &[Always("Línea…", "", dr(DrawCmd::LineDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Grosor de la línea", "", od(OpD::WidthMenu)), Always("Estilo de la línea", "", od(OpD::DashMenu)), Always("Puntas de flecha", "", od(OpD::ArrowheadsMenu)), Always("Línea de cota…", "", dr(DrawCmd::MeasureDialog))], &[]), DROPPER, CROP, PICTURE, CUT_OUT, RECOLOR, FILTER, IMAGE_MAP, CLICK, Line,
     ORDER, ALIGN_SHAPES, TURN, GROUP, CURVES, COMBINE, Rest,
 ];
 

@@ -6391,6 +6391,23 @@ Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella.
 Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	Les dictionnaires de LibreOffice que l’on installe dans « Langues et dictionnaires » contiennent aussi les synonymes de leur langue.
 Más sinónimos…	Plus de synonymes…
 No existe la carpeta {}	Le dossier {} n’existe pas
+Quitar el fondo	Supprimer l’arrière-plan
+Así queda. Si algo no está bien, elige un pincel y píntalo por encima.	Voici le résultat. Si quelque chose ne va pas, choisissez un pinceau et peignez par-dessus.
+Buscando lo que hay delante…	Recherche de ce qui est au premier plan…
+Deshacer el trazo	Annuler le trait
+Empezar de nuevo	Recommencer
+La imagen es demasiado grande para quitarle el fondo	L’image est trop grande pour en supprimer l’arrière-plan
+Lo que se quita no se guarda: solo vuelve con Deshacer.	Ce qui est supprimé n’est pas conservé : seule l’annulation le rétablit.
+Lo que se quita, también lo que está recortado, no se guarda: solo vuelve con Deshacer.	Ce qui est supprimé, ainsi que ce qui est rogné, n’est pas conservé : seule l’annulation le rétablit.
+Lo que se va a quitar está teñido. Si algo no está bien, elige un pincel y píntalo por encima.	Ce qui sera supprimé est teinté. Si quelque chose ne va pas, choisissez un pinceau et peignez par-dessus.
+No queda nada: pinta encima de lo que se conserva.	Il ne reste rien : peignez sur ce qu’il faut conserver.
+No se ha podido leer la imagen	Impossible de lire l’image
+No se quita nada: pinta encima de lo que sobra.	Rien n’est supprimé : peignez sur ce qui est en trop.
+Pincel	Pinceau
+Quitando el fondo…	Suppression de l’arrière-plan…
+Se guardará con {0} × {1} puntos, los que se ven a su tamaño. Ahora tiene {2} × {3}.	Elle sera enregistrée avec {0} × {1} pixels, ceux que l’on voit à sa taille. Elle en a maintenant {2} × {3}.
+Ver cómo queda	Voir le résultat
+Quitar el fondo…	Supprimer l’arrière-plan…
 Un gráfico dinámico no puede ir a otra hoja	Un graphique croisé dynamique ne peut pas aller sur une autre feuille
 Resaltar la fila y la columna	Mettre en évidence la ligne et la colonne
 Ajustar la tabla a la página	Ajuster le tableau à la page

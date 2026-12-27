@@ -1242,6 +1242,16 @@ fn picture(b: &[u8]) -> bool {
         if let Ok(Some((b, _))) = render::recolor::replace(b, &changes) {
             assert_eq!(image_read::dimensions(&b), Some((w, h)), "other colours, the same size");
         }
+        if w as u64 * h as u64 <= 200_000 {
+            if let Ok(mut p) = render::cut_out::Photo::open(b, [0.1, 0., 0.2, 0.3], (90., 60.), &Default::default()) {
+                p.cut().mark(&[[0.2, 0.2], [0.6, 0.7]], 0.02, true);
+                p.cut().mark(&[[0.9, 0.1]], 0.05, false);
+                assert!(p.seen(true).is_some());
+                if let Some(b) = p.done() {
+                    assert_eq!(image_read::dimensions(&b), Some(p.size()), "without its background, the size that was said");
+                }
+            }
+        }
         // Cropped in a slide, and then in a lighter copy.
         let mut e = presentation::edit::Editor::blank();
         let ext = if b.starts_with(b"\x89PNG") { "png" } else { "jpeg" };

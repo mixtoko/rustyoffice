@@ -566,7 +566,7 @@ impl App {
             Action::Letters(letters::Op::PasteLook) => (None, self.look_to_paste().is_some()),
             Action::Dialog(dialog::Act::Open(dialog::Open::Picture)) => (None, self.picture_chosen()),
             Action::Shared(shared::Cmd::ImageMap) => (None, self.look_chosen()),
-            Action::Shared(shared::Cmd::Recolor | shared::Cmd::Filter) => (None, self.picture_chosen()),
+            Action::Shared(shared::Cmd::CutOut | shared::Cmd::Recolor | shared::Cmd::Filter) => (None, self.picture_chosen()),
             Action::Impress(impress::Op::Extra(impress::OpX::Obj(impress::OpO::Paragraph))) => (None, !matches!(self.view(), Some(View::Sheet(_))) || self.about_shape_text()),
             Action::Impress(impress::Op::Extra(impress::OpX::MediaOptions)) => (None, self.clip_chosen()),
             Action::Notes => (Some(matches!(self.view(), Some(View::Slides(v)) if !v.without_notes)), true),

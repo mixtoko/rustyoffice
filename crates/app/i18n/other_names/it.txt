@@ -3,6 +3,7 @@
 # nor accents matter. What is under =all is for the four programs.
 =all
 Shared(ChartLinks(List))	aggiorna collegamenti;modifica collegamenti ai file
+Shared(CutOut)	rimuovere lo sfondo; scontornare; sfondo trasparente; togliere lo sfondo
 Letters(Brush)	copia formato; pennello; clona formattazione
 PasteValues	incolla valori; trasponi; opzioni incolla
 Print	anteprima di stampa; stampante; stampa selezione; stampa fronte retro
@@ -210,7 +211,7 @@ Impress(Master(Colors))	varianti; colori tema; tipi di carattere tema
 Impress(Extra(Obj(Object(Pane))))	riquadro di selezione; navigatore; nascondere oggetto
 Impress(Extra(Obj(Object(Properties))))	formato forma; effetti forma; ombreggiatura; riflesso; alone; testo alternativo; altezza e larghezza
 Impress(Extra(Obj(Object(Style))))	stili forma; stili veloci
-Shared(Recolor)	rimuovi sfondo; imposta colore trasparente; effetti artistici; correzioni
+Shared(Recolor)	imposta colore trasparente; effetti artistici; correzioni
 Shared(File(Lighter))	comprimi immagini; ridurre dimensioni file
 Impress(Extra(Obj(Deck(Import))))	riutilizza diapositive; inserire diapositive da file; unire presentazioni
 Impress(Extra(Obj(ClickAction)))	pulsanti di azione; interazione; collegamento a una diapositiva
@@ -287,7 +288,7 @@ Impress(Master(Colors))	varianti; colori tema; tipi di carattere tema
 Impress(Extra(Obj(Object(Pane))))	riquadro di selezione; navigatore; nascondere oggetto
 Impress(Extra(Obj(Object(Properties))))	formato forma; effetti forma; ombreggiatura; riflesso; alone; testo alternativo; altezza e larghezza
 Impress(Extra(Obj(Object(Style))))	stili forma; stili veloci
-Shared(Recolor)	rimuovi sfondo; imposta colore trasparente
+Shared(Recolor)	imposta colore trasparente
 Shared(File(Lighter))	comprimi immagini; ridurre dimensioni file
 Impress(Extra(Obj(ClickAction)))	pulsanti di azione; interazione; collegamento a una diapositiva
 Impress(Extra(InsertMedia))	inserire video; inserire musica; suono; filmato; aggiungere musica; musica di sottofondo

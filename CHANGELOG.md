@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **Remove Background, in the four programs** (Format menu, first of the picture tab of the ribbon, and the right button), as in Word and PowerPoint: the object of a photo is found on its own, what will go is seen tinted, and two brushes correct it. The result is a PNG seen the same in Office and LibreOffice, one step to undo; a large photo goes down to the pixels that are seen, and the dialog says so.
 - **RustyWriter: the lines of a text copied from a PDF or a mail are joined into paragraphs again** (Tools > Tidy Lines, and in the ribbon), with the words that a hyphen cut. Lists, headings, addresses and tables stay as they are. The selected lines can also be made one paragraph, and the blank lines taken away, in the selection or in the whole text.
 - **RustyCalc: Remove Empty Rows and Remove Extra Spaces** (Data), for the selection or, with only a cell, the whole sheet. A row goes only if it is empty in all its columns and has no picture, comment or merged cell over it; the spaces that do not break the line, usual in what comes from the web, count too.
 - **RustyImpress: a new document with the slides and their notes, or only with the notes** (File), with their bold, colors and lists: something to hand out, or to read while speaking.

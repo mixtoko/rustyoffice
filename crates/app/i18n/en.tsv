@@ -6393,6 +6393,23 @@ Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella.
 Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	The LibreOffice dictionaries that are installed in “Languages and Dictionaries” also bring the synonyms of their language.
 Más sinónimos…	More synonyms…
 No existe la carpeta {}	The folder {} does not exist
+Quitar el fondo	Remove Background
+Así queda. Si algo no está bien, elige un pincel y píntalo por encima.	This is how it will look. If something is wrong, choose a brush and paint over it.
+Buscando lo que hay delante…	Finding what is in front…
+Deshacer el trazo	Undo Stroke
+Empezar de nuevo	Start Again
+La imagen es demasiado grande para quitarle el fondo	The picture is too large to remove its background
+Lo que se quita no se guarda: solo vuelve con Deshacer.	What is removed is not kept: only Undo brings it back.
+Lo que se quita, también lo que está recortado, no se guarda: solo vuelve con Deshacer.	What is removed, and also what is cropped, is not kept: only Undo brings it back.
+Lo que se va a quitar está teñido. Si algo no está bien, elige un pincel y píntalo por encima.	What will be removed is tinted. If something is wrong, choose a brush and paint over it.
+No queda nada: pinta encima de lo que se conserva.	Nothing is left: paint over what is to be kept.
+No se ha podido leer la imagen	The picture could not be read
+No se quita nada: pinta encima de lo que sobra.	Nothing is removed: paint over what is to go.
+Pincel	Brush
+Quitando el fondo…	Removing the background…
+Se guardará con {0} × {1} puntos, los que se ven a su tamaño. Ahora tiene {2} × {3}.	It will be saved with {0} × {1} pixels, those seen at its size. It has {2} × {3} now.
+Ver cómo queda	Show the result
+Quitar el fondo…	Remove Background…
 Un gráfico dinámico no puede ir a otra hoja	A pivot chart cannot go to another sheet
 Resaltar la fila y la columna	Highlight Row and Column
 Ajustar la tabla a la página	Fit Table to Page

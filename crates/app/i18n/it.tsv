@@ -6391,6 +6391,23 @@ Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella.
 Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	I dizionari di LibreOffice che si installano in «Lingue e dizionari» contengono anche i sinonimi della loro lingua.
 Más sinónimos…	Altri sinonimi…
 No existe la carpeta {}	La cartella {} non esiste
+Quitar el fondo	Rimuovi sfondo
+Así queda. Si algo no está bien, elige un pincel y píntalo por encima.	Ecco il risultato. Se qualcosa non va, scegli un pennello e dipingici sopra.
+Buscando lo que hay delante…	Ricerca di ciò che sta davanti…
+Deshacer el trazo	Annulla il tratto
+Empezar de nuevo	Ricomincia
+La imagen es demasiado grande para quitarle el fondo	L’immagine è troppo grande per rimuoverne lo sfondo
+Lo que se quita no se guarda: solo vuelve con Deshacer.	Ciò che viene rimosso non viene conservato: si recupera solo con Annulla.
+Lo que se quita, también lo que está recortado, no se guarda: solo vuelve con Deshacer.	Ciò che viene rimosso, comprese le parti ritagliate, non viene conservato: si recupera solo con Annulla.
+Lo que se va a quitar está teñido. Si algo no está bien, elige un pincel y píntalo por encima.	Ciò che verrà rimosso è colorato. Se qualcosa non va, scegli un pennello e dipingici sopra.
+No queda nada: pinta encima de lo que se conserva.	Non resta nulla: dipingi sopra ciò che va conservato.
+No se ha podido leer la imagen	Impossibile leggere l’immagine
+No se quita nada: pinta encima de lo que sobra.	Non viene rimosso nulla: dipingi sopra ciò che è di troppo.
+Pincel	Pennello
+Quitando el fondo…	Rimozione dello sfondo…
+Se guardará con {0} × {1} puntos, los que se ven a su tamaño. Ahora tiene {2} × {3}.	Verrà salvata con {0} × {1} pixel, quelli visibili alla sua dimensione. Ora ne ha {2} × {3}.
+Ver cómo queda	Mostra il risultato
+Quitar el fondo…	Rimuovi sfondo…
 Un gráfico dinámico no puede ir a otra hoja	Un grafico pivot non può andare in un altro foglio
 Resaltar la fila y la columna	Evidenzia riga e colonna
 Ajustar la tabla a la página	Adatta tabella alla pagina

@@ -14,6 +14,11 @@ pub fn resized(im: DynamicImage, w: u32, h: u32) -> DynamicImage {
     }
 }
 
+/// The same of one that stays, without a copy of it.
+pub fn resized_rgba(im: &image::RgbaImage, w: u32, h: u32) -> image::RgbaImage {
+    if w <= im.width() && h <= im.height() { shrunk::<image::Rgba<u8>, 4>(im, w, h) } else { imageops::resize(im, w, h, imageops::FilterType::Triangle) }
+}
+
 /// The most pixels of a row that are added up for one.
 const MOST: u32 = u32::MAX / 255;
 

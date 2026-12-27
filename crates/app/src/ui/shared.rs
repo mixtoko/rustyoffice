@@ -6,6 +6,7 @@ use super::*;
 pub(super) mod aloud;
 mod file_links;
 pub(super) use file_links::{brief as file_link_brief, lines as file_link_lines, to_ask as file_to_ask};
+mod cut_out;
 mod diagram;
 mod fontwork;
 mod find_format;
@@ -72,6 +73,8 @@ pub(super) enum Cmd {
     Signature(bool),
     /// Areas with a link of the chosen picture.
     ImageMap,
+    /// The chosen picture without what is behind its object.
+    CutOut,
     /// Some colours of the chosen picture turned into others.
     Recolor,
     /// An effect over the pixels of the chosen picture.
@@ -102,6 +105,8 @@ pub enum Message {
     Mail(u64, PathBuf, Result<(), String>),
     /// A copy with lighter pictures, by the number it was asked with.
     Lighter(u64, Box<lighter::Outcome>),
+    /// What came out of removing the background, for a tab and by the number it was asked with.
+    CutOut(u64, u64, cut_out::Reply),
     /// A master document made from the text of a tab, and how many chapters it has.
     Master(u64, master::Made),
     /// The slides of a tab, read to be edited.
@@ -137,6 +142,7 @@ pub(super) struct State {
     /// A lighter copy that waits for its file, and the number of the last one that was asked for.
     lighter: Option<lighter::Ready>,
     lighter_number: u64,
+    cut_out_number: u64,
     /// Levels of headings a master document is cut at.
     master_levels: u8,
     /// The chapter of a master that is going to be opened.
@@ -169,6 +175,7 @@ impl App {
             Cmd::ViewMenu => self.shared_view_menu(),
             Cmd::Zoom(o) => self.zoom_op(o),
             Cmd::ImageMap => self.open_image_map(),
+            Cmd::CutOut => self.open_cut_out(),
             Cmd::Recolor => self.open_recolor(),
             Cmd::Filter => self.open_effects(),
             Cmd::FullScreen => return self.toggle_full(),
@@ -226,6 +233,7 @@ impl App {
             Message::Preview(path, t) => self.preview_ready(path, t),
             Message::Mail(id, f, r) => self.mail_done(id, f, r),
             Message::Lighter(n, r) => self.lighter_done(n, r),
+            Message::CutOut(tab, n, r) => self.give_dialog(tab, Box::new((n, r))),
             Message::Master(id, r) => self.master_done(id, r),
             Message::Slides(asked, e) => self.read_to_edit_done(asked, *e),
         }
