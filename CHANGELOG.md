@@ -9,6 +9,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 
 ### Fixed
+- **RustyImpress and RustyDraw: Replace Font also changes the letters of charts and notes.** They kept the old one.
+- RustyImpress: the bullet of a paragraph that begins with a link has the colour of the text, not that of the link.
+- RustyDraw: *delete slide*, as Office calls it, finds Delete Page in every language.
 - **What was not saved is offered again after a crash also in the Flatpak.** Every program in a sandbox may have the same process number, which the names of the recovery copies had: the copies of the one that ended badly were
   not offered, and those of the next one were written over them. Two programs open at once could do the same to each other. Each start has its own names now; the copies left by earlier versions are still offered.
 - Two programs that save the same file at the same moment in different sandboxes no longer share a temporary file, nor the folder of an object that is being edited.
@@ -18,6 +21,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter, web pages: the color behind a paragraph is read and saved, and `<mark>` stays.
 - RustyWriter and RustyCalc: the ribbon shows pressed the vertical alignment of the cell.
 - RustyWriter: automatic hyphenation splits a text that does not say its language by the language it is in, not by the one in the preferences.
+
+### Added
+- **RustyImpress and RustyDraw: an eyedropper** (Format > Eyedropper, and in every list of colours) takes a colour of the slide for the letters, the area, the outline or a field of a dialog. The colour it would take is seen beside the mouse.
+- **RustyDraw: a page is turned with all it has** (Page > Rotate Page Right, and Left), also a page of a PDF. Tables and charts go to their new place, but stay upright.
+- **RustyDraw: Extract Pages and Split into Several PDFs** (Page menu): the pages you choose go to a PDF or to another drawing, and all of them to several PDFs, every so many pages or by groups such as 1-3, 4, 5-8. No file is written over.
 
 ## [0.12.0-alpha] - 2026-12-27
 

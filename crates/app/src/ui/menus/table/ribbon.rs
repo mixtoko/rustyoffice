@@ -981,7 +981,7 @@ const SHAPE_SLIDES: &[Set] = &[
         ic::AREA,
         6,
         dr(DrawCmd::AreaDialog),
-        &[Quick(false), Big(ic::AREA, "Relleno", Action::MenuColor(true)), Big(ic::PENCIL, "Contorno", im(Im::OutlineMenu)), Small(ic::EFFECTS, "Sombra y efectos", obj(OpO::Format(3))), Small(ic::BACKGROUND, "Área…", dr(DrawCmd::AreaDialog)), Small(ic::DASHES, "Línea…", dr(DrawCmd::LineDialog)), Small(ic::STYLES, "Estilo de objeto…", thing(ObjectCmd::Style)), Small(ic::BRUSH, "Guardar como estilo…", thing(ObjectCmd::NewStyle)), Small(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction)), Small(ic::AREA, "Forma predeterminada", usual::ORDER)],
+        &[Quick(false), Big(ic::AREA, "Relleno", Action::MenuColor(true)), Big(ic::PENCIL, "Contorno", im(Im::OutlineMenu)), SmallList(ic::DROPPER, "Cuentagotas", &[Inside("Formato/Cuentagotas")]), Small(ic::EFFECTS, "Sombra y efectos", obj(OpO::Format(3))), Small(ic::BACKGROUND, "Área…", dr(DrawCmd::AreaDialog)), Small(ic::DASHES, "Línea…", dr(DrawCmd::LineDialog)), Small(ic::STYLES, "Estilo de objeto…", thing(ObjectCmd::Style)), Small(ic::BRUSH, "Guardar como estilo…", thing(ObjectCmd::NewStyle)), Small(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction)), Small(ic::AREA, "Forma predeterminada", usual::ORDER)],
     ),
     PLACED_SLIDES,
     EVERYTHING,
@@ -1000,7 +1000,7 @@ const INSERT_IN_DRAW: &[Set] = &[
             Big(ic::NEW_SLIDE, "", od(OpD::NewPage)),
             Small(ic::COPY, "", im(Im::Duplicate)),
             Small(ic::IMPORT, "De un archivo…", deck(DeckCmd::Pages)),
-            SmallList(ic::MOVE_SLIDE, "Página", &[on(deck(DeckCmd::MoveTo(true))), on(deck(DeckCmd::MoveTo(false))), Bar, on(im(Im::DeleteSlide))]),
+            SmallList(ic::MOVE_SLIDE, "Página", &[on(deck(DeckCmd::MoveTo(true))), on(deck(DeckCmd::MoveTo(false))), Bar, on(deck(DeckCmd::Extract)), on(deck(DeckCmd::Split)), Bar, on(im(Im::DeleteSlide))]),
         ],
     ),
     set("Tablas", ic::TABLE, 7, &[Big(ic::TABLE, "", Action::TableMenu)]),
@@ -1012,7 +1012,7 @@ const INSERT_IN_DRAW: &[Set] = &[
     set("Multimedia", ic::MEDIA, 2, &[Big(ic::MEDIA, "", show(OpX::InsertMedia))]),
 ];
 const DESIGN_DRAW: &[Set] = &[
-    set("Página", ic::PAGE_SETUP, 6, &[Big(ic::PAGE_SETUP, "", dr(DrawCmd::PageDialog)), Big(ic::LAYOUT, "Diseño de esta página", im(Im::LayoutMenu)), Big(ic::BACKGROUND, "", master(OpP::BackgroundMenu)), Big(ic::COLORS, "", master(OpP::Colors))]),
+    set("Página", ic::PAGE_SETUP, 6, &[Big(ic::PAGE_SETUP, "", dr(DrawCmd::PageDialog)), Big(ic::LAYOUT, "Diseño de esta página", im(Im::LayoutMenu)), Big(ic::BACKGROUND, "", master(OpP::BackgroundMenu)), Big(ic::COLORS, "", master(OpP::Colors)), SmallList(ic::TURN, "cinta::Girar", &[on(deck(DeckCmd::TurnPage(true))), on(deck(DeckCmd::TurnPage(false)))]), Small(ic::IMPORT, "Extraer páginas", deck(DeckCmd::Extract)), Small(ic::SPLIT, "Dividir en PDF", deck(DeckCmd::Split))]),
     set("Capas", ic::LAYERS, 5, &[Big(ic::LAYERS, "", dr(DrawCmd::LayersDialog)), Big(ic::MASTER, "", im(Im::Mode(2)))]),
     set("Herramientas", ic::MEASURE, 3, &[Both(ic::MEASURE, "", dr(DrawCmd::MeasureTool), &[on(dr(DrawCmd::MeasureTool)), Named("Opciones de la línea de cota…", dr(DrawCmd::MeasureDialog))]), Big(ic::PICTURE, "Rellenar con una imagen", dr(DrawCmd::PictureFill))]),
 ];

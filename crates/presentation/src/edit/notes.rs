@@ -128,7 +128,7 @@ impl Editor {
         })
     }
     /// The notes part of a slide as it is now, or a new one.
-    fn notes_tree(&mut self, i: usize) -> R<Arc<Tree>> {
+    pub(super) fn notes_tree(&mut self, i: usize) -> R<Arc<Tree>> {
         if let Some(t) = self.state.slides.get(i).ok_or("no existe esa diapositiva")?.notes.clone() {
             return Ok(t);
         }

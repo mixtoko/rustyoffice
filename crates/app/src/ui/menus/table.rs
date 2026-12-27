@@ -14,6 +14,7 @@ use crate::ui::objects::Ask;
 use crate::ui::paste_look::Look;
 use ::spreadsheet::objects_many::Order;
 use crate::ui::dialog::{Act, Open};
+use crate::ui::impress::dropper::DropTo;
 use crate::ui::impress::object_pane::ObjectCmd;
 use crate::ui::impress::{CurveCmd, DeckCmd, DrawCmd, Op as Im, OpD, OpO, OpP, OpX, SectionCmd, SnapCmd};
 use crate::ui::keys::Do;
@@ -545,6 +546,8 @@ const COMBINE: Row = Sub("Combinar formas", &[
     Do("forma::Unir", curve(CurveCmd::Combine(0))), Do("forma::Restar", curve(CurveCmd::Combine(1))), Do("forma::Intersecar", curve(CurveCmd::Combine(2))), Do("forma::Combinar", curve(CurveCmd::Combine(3))), Do("Fragmentar", curve(CurveCmd::Fragment)), Line,
     Do("Disolvencia…", curve(CurveCmd::Blend)),
 ], &[Menu(curve(CurveCmd::CombineMenu))]);
+/// Colours taken from the slide.
+const DROPPER: Row = Sub("Cuentagotas", &[Always("Cuentagotas para el relleno", "", thing(ObjectCmd::Dropper(DropTo::Fill))), Always("Cuentagotas para la letra", "", thing(ObjectCmd::Dropper(DropTo::Letters))), Always("Cuentagotas para el contorno", "", thing(ObjectCmd::Dropper(DropTo::Outline)))], &[]);
 const CROP: Row = Do("Recortar imagen", obj(OpO::Crop));
 const CLICK: Row = Do("Acción al hacer clic…", obj(OpO::ClickAction));
 const ARRANGE: &[Source] = &[Menu(im(Im::ArrangeMenu))];
@@ -555,7 +558,7 @@ const FORMAT_IMPRESS: &[Row] = &[
     TEXT, ALIGN_TEXT, SLIDE_LISTS, Line,
     BRUSH, PASTE_LOOK, Do("Estilo de objeto…", thing(ObjectCmd::Style)), Do("Guardar como estilo…", thing(ObjectCmd::NewStyle)), Line,
     LETTERS, Always("Párrafo…", "", obj(OpO::Paragraph)), SWAP_FONT, Line,
-    PLACE, PROTECT, Always("Color de fondo", "", Action::MenuColor(true)), Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Línea…", "", dr(DrawCmd::LineDialog)), CROP, PICTURE, RECOLOR, FILTER, IMAGE_MAP, Always("Reproducción del audio o vídeo…", "", show(OpX::MediaOptions)), CLICK, Line,
+    PLACE, PROTECT, Always("Color de fondo", "", Action::MenuColor(true)), Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Línea…", "", dr(DrawCmd::LineDialog)), DROPPER, CROP, PICTURE, RECOLOR, FILTER, IMAGE_MAP, Always("Reproducción del audio o vídeo…", "", show(OpX::MediaOptions)), CLICK, Line,
     ORDER, ALIGN_SHAPES, TURN, GROUP, CURVES, COMBINE, Rest,
 ];
 const FORMAT_DRAW: &[Row] = &[
@@ -564,7 +567,7 @@ const FORMAT_DRAW: &[Row] = &[
     LETTERS, Always("Párrafo…", "", obj(OpO::Paragraph)), SWAP_FONT, Line,
     PLACE, PROTECT,
     Sub("Área", &[Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color de fondo", "", Action::MenuColor(true)), Always("Estilo de relleno…", "", dr(DrawCmd::FillMenu)), Always("Rellenar con una imagen…", "", dr(DrawCmd::PictureFill))], &[]),
-    Sub("Línea", &[Always("Línea…", "", dr(DrawCmd::LineDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Grosor de la línea", "", od(OpD::WidthMenu)), Always("Estilo de la línea", "", od(OpD::DashMenu)), Always("Puntas de flecha", "", od(OpD::ArrowheadsMenu)), Always("Línea de cota…", "", dr(DrawCmd::MeasureDialog))], &[]), CROP, PICTURE, RECOLOR, FILTER, IMAGE_MAP, CLICK, Line,
+    Sub("Línea", &[Always("Línea…", "", dr(DrawCmd::LineDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Grosor de la línea", "", od(OpD::WidthMenu)), Always("Estilo de la línea", "", od(OpD::DashMenu)), Always("Puntas de flecha", "", od(OpD::ArrowheadsMenu)), Always("Línea de cota…", "", dr(DrawCmd::MeasureDialog))], &[]), DROPPER, CROP, PICTURE, RECOLOR, FILTER, IMAGE_MAP, CLICK, Line,
     ORDER, ALIGN_SHAPES, TURN, GROUP, CURVES, COMBINE, Rest,
 ];
 
@@ -639,7 +642,8 @@ const SHOW_IMPRESS: &[Row] = &[
     Do("Configuración de la presentación…", show(OpX::ShowSettings)), Do("Presentaciones personalizadas…", show(OpX::CustomShows)), Rest,
 ];
 const PAGE_DRAW: &[Row] = &[
-    Always("Página nueva", "Ctrl+M", od(OpD::NewPage)), Always("Duplicar página", "Ctrl+D", im(Im::Duplicate)), Always("Eliminar página", "", im(Im::DeleteSlide)), Always("Insertar páginas de un archivo…", "", deck(DeckCmd::Pages)), Line,
+    Always("Página nueva", "Ctrl+M", od(OpD::NewPage)), Always("Duplicar página", "Ctrl+D", im(Im::Duplicate)), Always("Eliminar página", "", im(Im::DeleteSlide)), Always("Insertar páginas de un archivo…", "", deck(DeckCmd::Pages)), Always("Extraer páginas…", "", deck(DeckCmd::Extract)), Always("Dividir en varios PDF…", "", deck(DeckCmd::Split)), Line,
+    Always("Girar la página a la derecha", "", deck(DeckCmd::TurnPage(true))), Always("Girar la página a la izquierda", "", deck(DeckCmd::TurnPage(false))),
     Always("Mover al principio", "", deck(DeckCmd::MoveTo(true))), Always("Mover al final", "", deck(DeckCmd::MoveTo(false))), Line,
     Always("Página…", "", dr(DrawCmd::PageDialog)), Always("Fondo…", "", master(OpP::BackgroundMenu)), Always("Colores y fuentes…", "", master(OpP::Colors)), Always("Diseño de esta página", "", im(Im::LayoutMenu)), Always("Capas…", "", dr(DrawCmd::LayersDialog)),
 ];

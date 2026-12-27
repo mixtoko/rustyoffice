@@ -1,6 +1,6 @@
 //! The list of the objects of a slide, to choose, hide and order them, also those under others;
 //! and what is done with them from it or from their menu: another shape, one text of several, a
-//! picture of them, their animation in others, and a colour taken from the slide.
+//! picture of them, and their animation in others.
 use super::super::writer_layout::PANEL_WIDTH;
 use super::stroke::{draw_export, draw_image};
 use super::*;
@@ -30,8 +30,8 @@ pub(in crate::ui) enum ObjectCmd {
     ToPicture,
     CopyAnimation,
     PasteAnimation,
-    /// The next click takes the colour there: for the area, or for the letters.
-    Dropper(bool),
+    /// The next click takes the colour there (`dropper`).
+    Dropper(super::dropper::DropTo),
 }
 pub(in crate::ui) fn object(c: ObjectCmd) -> Action {
     objects::obj(objects::OpO::Object(c))
@@ -43,7 +43,6 @@ pub(in crate::ui) struct Objects {
     from: usize,
     seen: Option<(Seen, Rc<Vec<Object>>)>,
     animation: Option<AnimationCopy>,
-    pub dropper: Option<bool>,
 }
 
 impl App {
@@ -109,16 +108,7 @@ impl App {
                     v.editor.as_mut().ok_or("no se puede editar")?.paste_animation(v.current, &ids, &a)
                 });
             }
-            ObjectCmd::Dropper(fill) => {
-                if self.load_slides().is_err() || self.affected().is_empty() {
-                    return self.notify("Elige antes un objeto");
-                }
-                self.picker.open = None;
-                if let Some(v) = self.slides() {
-                    v.extra.objects.dropper = Some(fill);
-                }
-                self.notify("Pulsa en la diapositiva el color que quieres; Esc para dejarlo");
-            }
+            ObjectCmd::Dropper(to) => self.dropper_cmd(to),
         }
         self.mark();
     }
@@ -195,22 +185,6 @@ impl App {
             v.sel = vec![id];
             Ok(())
         });
-    }
-    /// The click of the dropper, in points of the slide.
-    pub(super) fn drop_color(&mut self, (x, y): (f32, f32)) {
-        let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
-        let Some(fill) = v.extra.objects.dropper.take() else { return };
-        let (i, (sw, sh)) = (v.current, v.sizes());
-        if !(0. ..sw).contains(&x) || !(0. ..sh).contains(&y) {
-            return;
-        }
-        let Some((p, _)) = v.editor.as_mut().and_then(|e| e.draw(i, &mut self.fonts).ok()) else { return };
-        let (w, h) = ((sw.ceil() as usize).max(1), (sh.ceil() as usize).max(1));
-        let m = Map::from_page(&p, w, h, 0xFFFFFF, &mut self.painter);
-        let at = (y * h as f32 / sh) as usize * w + (x * w as f32 / sw) as usize;
-        if let Some(c) = m.px.get(at) {
-            self.make(Action::Color(fill, Some(c & 0xFFFFFF)));
-        }
     }
 
     /// Before laying out the window: the list takes its room from the slide.

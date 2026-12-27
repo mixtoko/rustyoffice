@@ -50,6 +50,8 @@ pub(super) enum Op {
     /// A click on the spectrum: the colour under the mouse goes to the field.
     Spectrum,
     Accept,
+    /// The colour of the next click on the slide.
+    Dropper,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Row {
@@ -427,6 +429,10 @@ impl App {
                 p.field = TextField::new(&color_text(spectrum(cell(self.mouse.0 - c[0], SPECTRUM.0), cell(self.mouse.1 - c[1], SPECTRUM.1))));
                 p.wrong = false;
             }
+            Op::Dropper => {
+                let p = self.picker.open.take()?;
+                self.start_dropper(p.target, matches!(p.kind, Kind::Color(true)));
+            }
             Op::Accept => {
                 let p = self.picker.open.as_mut()?;
                 let text = p.field.text.trim().to_string();
@@ -480,6 +486,11 @@ impl App {
             },
         }
         None
+    }
+    /// What the dropper took goes where it was to go.
+    pub(super) fn take_color(&mut self, target: Target, fill: bool, c: u32) -> Option<WindowCommand> {
+        self.used_color(c);
+        self.make(color_action(target, fill, Some(c)))
     }
     fn pick_color(&mut self, fill: bool, c: Option<u32>) -> Option<WindowCommand> {
         let p = self.picker.open.take()?;
@@ -640,7 +651,7 @@ impl App {
         let recent = self.recent_colors();
         let own = if recent.is_empty() { 0. } else { 28. };
         let spectrum_h = SPECTRUM.1 as f32 * SPECTRUM.2;
-        let drops = p.target == Target::Command && matches!(self.view(), Some(View::Slides(v)) if !v.sel.is_empty());
+        let drops = self.can_drop(p.target);
         let below = drops || p.target == Target::Outline;
         let themed = if p.theme.is_some() { THEME_H } else { 0. };
         let (w, h) = (234., 26. + 10. + themed + 4. * 22. + own + 6. + spectrum_h + 10. + FIELD_H + 8. + if below { 30. } else { 0. });
@@ -720,8 +731,10 @@ impl App {
         self.button(o, "Aplicar", x + w - bw - 6., yy, FIELD_H, Action::Picker(Op::Accept), t);
         if p.target == Target::Outline {
             self.button(o, "Línea…", x + 5., yy + 32., 26., Action::Impress(super::impress::Op::Drawing(super::impress::OpD::Tool(super::impress::DrawCmd::LineDialog))), t);
-        } else if drops {
-            self.button(o, "Cuentagotas", x + 5., yy + 32., 26., super::impress::object_pane::object(super::impress::object_pane::ObjectCmd::Dropper(fill)), t);
+        }
+        if drops {
+            let side = if p.target == Target::Outline { self.width("Línea…", SIZE, false) + 30. } else { 5. };
+            self.button(o, "Cuentagotas", x + side, yy + 32., 26., Action::Picker(Op::Dropper), t);
         }
     }
 }
