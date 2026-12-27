@@ -579,6 +579,13 @@ impl Slide<'_, '_> {
         let own_size = all_items.iter().find_map(|d| d.children.iter().find(|x| x.name.starts_with("buSz")));
         let bullet = text.map(|t| {
             let mut l = letters.first().unwrap_or(&final_).clone();
+            // Of a text that begins with a link, that of its letters without it.
+            if let Some(r) = p.children.get(l.run as usize).and_then(|r| r.child("rPr")).filter(|_| l.link.is_some()) {
+                let mut plain = r.clone();
+                plain.children.retain(|c| !c.is("hlinkClick"));
+                let c = self.letter(Some(&plain), h, &lvl, own_items, scale.0);
+                (l.color, l.kept) = (c.color, c.kept);
+            }
             (l.underline, l.strike, l.link, l.background, l.rise) = (None, 0, None, None, 0.);
             if let Some(c) = own_color {
                 l.color = c;
