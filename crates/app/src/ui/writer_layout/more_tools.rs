@@ -113,14 +113,16 @@ impl App {
         }
     }
     fn turn_notes(&mut self, end: bool, here: bool) {
-        let mut n = 0;
+        let (mut n, mut left) = (0, 0);
         self.edit_word(|e, s| {
             let one = if here { Some(e.note_here(s.1).ok_or_else(|| crate::lang::tr("Pon el cursor en una nota").to_string())?) } else { None };
-            let (s, k) = e.convert_notes(s, one.map_or(end, |x| !x.1), one.map(|x| x.0))?;
-            n = k;
-            Ok(s)
+            let c = e.convert_notes(s, one.map_or(end, |x| !x.1), one.map(|x| x.0))?;
+            (n, left) = (c.done, c.left);
+            Ok(c.sel)
         });
-        if n > 1 {
+        if left > 0 {
+            self.notify(trf!("Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}", n, left));
+        } else if n > 1 {
             self.notify(trf!("{} notas convertidas", n));
         }
     }
