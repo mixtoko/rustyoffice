@@ -322,7 +322,7 @@ impl Reader<'_> {
                         }
                     }
                     // Half a letter is none.
-                    char::from_u32(c).unwrap_or('\u{fffd}')
+                    char::from_u32(c).unwrap_or(char::REPLACEMENT_CHARACTER)
                 }
                 _ => {
                     self.at -= 1;
