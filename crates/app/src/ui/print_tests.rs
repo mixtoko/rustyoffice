@@ -338,6 +338,44 @@ fn the_timings_of_a_file_just_opened_are_exported() {
     let _ = std::fs::remove_dir_all(d);
 }
 
+/// A PDF that is opened and saved again and again has its comments where they were.
+#[test]
+fn the_comments_of_a_pdf_stay_where_they_are() {
+    let d = dir("pdf-notes");
+    let mut b = Bench::new();
+    b.app.new_presentation();
+    b.app.prepare_slides().unwrap();
+    let e = b.app.slides().unwrap().editor.as_mut().unwrap();
+    e.add_comment(0, "Ana", "Arriba", (0., 0.)).unwrap();
+    e.add_comment(0, "Ana", "Falta la fuente", (50.3, 60.7)).unwrap();
+    b.paint();
+    let save = |b: &mut Bench, k: usize| {
+        let out = d.join(format!("{k}.pdf"));
+        b.app.make(Action::ExportPdf);
+        b.app.imp.dialog.as_mut().unwrap().comments = Comments::Notes;
+        let Some(WindowCommand::SaveAs { id, pdf: true, .. }) = key(b, Key::Enter, false, None) else { panic!("pide el archivo") };
+        b.app.handle_event(Event::Save(id, Some(out.clone())));
+        until(b, |a| a.tabs[a.current].conversion.is_none());
+        let t = String::from_utf8_lossy(&std::fs::read(&out).unwrap()).into_owned();
+        let at: Vec<[f32; 2]> = t.split("/Subtype/Text").skip(1).map(|s| {
+            let r = s.split("/Rect[").nth(1).unwrap().split(']').next().unwrap();
+            let v: Vec<f32> = r.split(' ').map(|x| x.parse().unwrap()).collect();
+            [v[0], v[3]]
+        }).collect();
+        (out, at)
+    };
+    let (mut last, first) = save(&mut b, 0);
+    assert!(first.len() == 2 && first[0][0] == 0. && (first[1][0] - 50.3).abs() < 0.2, "{first:?}");
+    for k in 1..5 {
+        open(&mut b, &last);
+        b.app.prepare_slides().unwrap();
+        let (out, at) = save(&mut b, k);
+        last = out;
+        assert!(at.len() == 2 && at.iter().flatten().zip(first.iter().flatten()).all(|(a, b)| (a - b).abs() < 0.2), "{k}: {at:?} {first:?}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
 /// The comments of the slides as notes, a watermark, and how the PDF opens.
 #[test]
 fn slides_with_comments_and_a_first_view() {

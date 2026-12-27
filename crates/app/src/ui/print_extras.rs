@@ -124,10 +124,10 @@ fn put_captions(v: &mut crate::ui::impress::SlidesView, pages: &mut [Page], show
         p.height += tall;
     }
 }
-/// The comments of those slides in their pages, where the notes of a PDF go. `true` if there are any.
+/// The comments of those slides in their pages, each at the point of its mark (so of no height), where the notes of a PDF go. `true` if there are any.
 pub(in crate::ui) fn with_comments(v: &mut crate::ui::impress::SlidesView, pages: &mut [layout::Page], shown: &[usize]) -> bool {
     for (p, i) in pages.iter_mut().zip(shown) {
-        p.balloons.extend(v.comments_of(*i).iter().enumerate().map(|(k, c)| layout::Balloon { x: c.at.0, y: c.at.1, h: 14., comment: k, data: Arc::new(document::Comment { author: c.author.clone(), date: c.date.clone(), text: c.text.clone(), ..Default::default() }) }));
+        p.balloons.extend(v.comments_of(*i).iter().enumerate().map(|(k, c)| layout::Balloon { x: c.at.0, y: c.at.1, h: 0., comment: k, data: Arc::new(document::Comment { author: c.author.clone(), date: c.date.clone(), text: c.text.clone(), ..Default::default() }) }));
     }
     pages.iter().any(|p| !p.balloons.is_empty())
 }
