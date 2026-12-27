@@ -89,8 +89,14 @@ impl State {
         self.place_second(h);
     }
 }
+/// The cell of a link that a formula makes, what could be spent on finding it out, and the link.
+type LastLink = ((usize, u32, u32), u64, Option<spreadsheet::Link>);
+#[cfg(test)]
+thread_local!(pub static LINKS_WORKED_OUT: StdCell<usize> = const { StdCell::new(0) });
 pub struct SheetView {
     pub workbook: Workbook,
+    /// The last one that was asked for; forgotten with any change of the workbook.
+    last_link: RefCell<Option<LastLink>>,
     pub idx: usize,
     /// The other sheets chosen with it, in order.
     group: Vec<usize>,
@@ -287,7 +293,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { writing: None, workbook, idx, group: vec![], est, matches: vec![], in_shapes: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), turn: 0, letters: Default::default(), cameras: Default::default(), marking: false, slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], named: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), places: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], under_field: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { writing: None, last_link: Default::default(), workbook, idx, group: vec![], est, matches: vec![], in_shapes: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), turn: 0, letters: Default::default(), cameras: Default::default(), marking: false, slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], named: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), places: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], under_field: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -340,6 +346,7 @@ impl SheetView {
         self.graph = None;
         self.settle();
         self.workbook = l;
+        self.last_link.take();
         self.overlay = Default::default();
         self.edited = false;
         self.selected = None;
@@ -369,6 +376,7 @@ impl SheetView {
     /// Updates whatever depends on the workbook's content.
     pub fn after_edit(&mut self, before: &[String]) {
         self.edited = true;
+        self.last_link.take();
         self.selected = None;
         self.overlay.invalidate();
         self.overlay.arrows.clear();
@@ -1720,13 +1728,17 @@ impl SheetView {
         h.threads.get(&p).map(|t| crate::ui::told(t)).or_else(|| h.comments.get(&p).cloned())
     }
     pub fn link_at(&self, x: f32, y: f32) -> Option<String> {
-        self.whole_link_at(x, y).map(|k| k.target)
+        self.whole_link_at(x, y, spreadsheet::eval::LINK_OVER).map(|k| k.target)
+    }
+    /// The one that is followed with a click: what it costs to know is paid once.
+    pub fn link_pressed_at(&self, x: f32, y: f32) -> Option<String> {
+        self.whole_link_at(x, y, spreadsheet::eval::LINK_FOLLOWED).map(|k| k.target)
     }
     /// What was written to be read with the pointer over the link there.
     pub fn link_tip_at(&self, x: f32, y: f32) -> Option<String> {
-        self.whole_link_at(x, y).map(|k| k.tip).filter(|t| !t.trim().is_empty())
+        self.whole_link_at(x, y, spreadsheet::eval::LINK_OVER).map(|k| k.tip).filter(|t| !t.trim().is_empty())
     }
-    fn whole_link_at(&self, x: f32, y: f32) -> Option<spreadsheet::Link> {
+    fn whole_link_at(&self, x: f32, y: f32, most: u64) -> Option<spreadsheet::Link> {
         if !inside(self.area, x, y) {
             return None;
         }
@@ -1736,7 +1748,19 @@ impl SheetView {
         if let Some(r) = h.merged_at(f, c) {
             (f, c) = (r.f0, r.c0);
         }
-        h.link_at(f, c).cloned().or_else(|| spreadsheet::eval::formula_link(&self.workbook, &h, f, c))
+        h.link_at(f, c).cloned().or_else(|| self.formula_link((self.idx, f, c), &h, most))
+    }
+    /// That of a formula. It is asked for several times each time the pointer moves: it is worked out once for each
+    /// cell, until the workbook changes.
+    fn formula_link(&self, at: (usize, u32, u32), h: &Sheet, most: u64) -> Option<spreadsheet::Link> {
+        if let Some((_, _, link)) = self.last_link.borrow().as_ref().filter(|x| x.0 == at && (x.1 >= most || x.2.is_some())) {
+            return link.clone();
+        }
+        #[cfg(test)]
+        LINKS_WORKED_OUT.with(|n| n.set(n.get() + 1));
+        let link = spreadsheet::eval::formula_link(&self.workbook, h, at.1, at.2, most);
+        self.last_link.replace(Some((at, most, link.clone())));
+        link
     }
     pub fn go_to_cell(&mut self, f: u32, c: u32) {
         self.leave_entry((f, c));

@@ -379,8 +379,32 @@ mod tests {
         let mut e = Editor::from_package(q).unwrap();
         let v = ["Enero", "=HIPERVINCULO(\"#\"&A1&\"!B3\";\"Ir\")", "=HIPERVINCULO(\"https://a.example\")", "=HIPERVINCULO(\"javascript:x\")", "=1+1"];
         e.write(&mut l, 0, v.iter().enumerate().map(|(k, t)| (k as u32, 0, t.to_string())).collect()).unwrap();
-        let to = |f: u32| crate::eval::formula_link(&l, &l.sheets[0], f, 0).map(|k| k.target);
+        let to = |f: u32| crate::eval::formula_link(&l, &l.sheets[0], f, 0, crate::eval::LINK_OVER).map(|k| k.target);
         assert_eq!([to(0), to(1), to(2), to(3), to(4)], [None, Some("#Enero!B3".into()), Some("https://a.example".into()), None, None]);
+    }
+
+    /// Knowing where one leads does not go through what a file says, however it says it.
+    #[test]
+    fn a_link_that_costs_too_much_is_none() {
+        use crate::eval::{formula_link, LINK_FOLLOWED, LINK_OVER};
+        let mut q = crate::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        e.write(&mut l, 0, (0..30_000).map(|f| (f, 0, "1".to_string())).collect()).unwrap();
+        e.define_name(&mut l, None, "todo", None, "=H!$A$1:$A$30000").unwrap();
+        let mut to = |t: String, most: u64| {
+            e.write(&mut l, 0, vec![(0, 3, format!("=HIPERVINCULO({t})"))]).unwrap();
+            formula_link(&l, &l.sheets[0], 0, 3, most).map(|k| k.target)
+        };
+        for x in ["SUMAPRODUCTO(A1:A30000*1)", "SUMA(A:A)", "SUMA(todo)", "CONTAR.SI(A1:A30000;1)", "CONTAR.BLANCO(A1:A30000)", "COINCIDIR(2;A1:A30000)", "SUMA(INDIRECTO(\"A1:A30000\"))", "SUMA(DESREF(A1;0;0;30000;1))", "FILAS(SECUENCIA(30000))"] {
+            let t = format!("\"#A\"&{x}*0+1");
+            assert_eq!(to(t.clone(), LINK_OVER), None, "{x}");
+            assert_eq!(to(t, LINK_FOLLOWED).as_deref(), Some("#A1"), "{x}");
+        }
+        // Many times a little is a lot too.
+        let many = vec!["SUMA(A1:A3000)"; 9].join("+");
+        assert_eq!(to(format!("\"#A\"&({many})*0+1"), LINK_OVER), None);
+        assert_eq!(to("\"#A\"&SUMA(A1:A3000)*0+1".into(), LINK_OVER).as_deref(), Some("#A1"));
     }
 
     /// Emptying a cell takes its link too: another text written there is not that link.

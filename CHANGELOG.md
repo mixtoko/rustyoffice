@@ -6,7 +6,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Added
 - RustyCalc: VSTACK, HSTACK, TOCOL and TOROW take the same cells of several sheets, `=VSTACK(Jan:Dec!A2:D7)`, as in Excel.
-- RustyCalc: a cell with HYPERLINK is a link that can be followed, and one to a sheet can be typed without its `#`: `Sheet2!B3`.
+- RustyCalc: a cell with HYPERLINK is a link that can be followed with Ctrl+click, and one to a sheet can be typed without its `#`: `Sheet2!B3`.
 
 ### Changed
 - RustyCalc: the message typed for a cell in *Data Validation* is shown when it is chosen, as in Excel. A box had to be ticked too.

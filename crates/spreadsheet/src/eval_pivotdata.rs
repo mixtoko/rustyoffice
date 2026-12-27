@@ -160,6 +160,23 @@ mod tests {
     use super::*;
     use crate::pivot::{tests::{workbook, SALES}, Data, Definition, Function};
 
+    /// The format it takes from the table is not looked for at any price.
+    #[test]
+    fn its_format_does_not_cost_too_much() {
+        let (mut l, mut e) = workbook(SALES);
+        let mut d = Definition::fresh(0, Range::read("A1:D7").unwrap());
+        d.rows = vec![0];
+        let mut v = Data::new(2, Function::Sum);
+        v.format = Some(2);
+        d.values = vec![v];
+        e.create_pivot(&mut l, &d, crate::pivot_edit::Target::Cell(0, 10, 0)).unwrap();
+        e.write(&mut l, 0, (0..300).flat_map(|f| (0..200).map(move |c| (100 + f, 20 + c, "1".to_string()))).collect()).unwrap();
+        let code = |f: &str| crate::inherit::code(&l, 0, &format!("GETPIVOTDATA({f},A11)"));
+        assert_eq!(code("\"Ventas\"").as_deref(), Some("0.00"));
+        assert_eq!(code("IF(SUM(U101:U400)>0,\"Ventas\")").as_deref(), Some("0.00"));
+        assert_eq!(code("IF(SUM(U101:HL400)>0,\"Ventas\")"), None);
+    }
+
     #[test]
     fn columns_fit_their_totals() {
         let (mut l, mut e) = workbook(&["Zona;Mes;Importe", "Sur;a;1234567891", "Sur;b;2", "Norte;b;3"]);
