@@ -128,6 +128,7 @@ fn a_change_of_a_validation_leaves_the_rest() {
     // What was written of a message that is not to be shown is there the next time.
     let (_, new) = changed(&mut b, |b| {
         b.app.open_validation();
+        b.app.dialog_action(Act::Toggle(14));
         set(b, 4, "Help");
         set(b, 6, "Oh");
     });

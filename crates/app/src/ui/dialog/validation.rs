@@ -161,7 +161,8 @@ impl App {
             op,
             blank: x.blank,
             arrow: x.dropdown,
-            input: x.input.is_some(),
+            // As in Excel, whoever writes a message wants it seen; only one that was there and was quiet stays so.
+            input: x.input.is_some() || x.quiet[0].is_none(),
             error: existing.is_none() || x.error.is_some(),
             warning: ALERTS.iter().position(|k| k.1 == x.warning).unwrap_or(0),
             f1904,
@@ -337,7 +338,13 @@ impl Content for ValidationDialog {
         let error = (short(t(TITLE_ERROR)), short(t(MSG_ERROR)));
         // What was typed is kept even if it is not to be shown.
         let some = |x: (String, String)| Some(x).filter(|x| !x.0.is_empty() || !x.1.is_empty());
-        if self.input { v.input = Some(input) } else { v.quiet[0] = some(input) }
+        // Without a text there is nothing to show, unless the file said so.
+        let was = self.existing.as_ref().is_some_and(|x| x.input.is_some());
+        match some(input) {
+            Some(x) if self.input => v.input = Some(x),
+            None if self.input && was => v.input = Some(Default::default()),
+            x => v.quiet[0] = x,
+        }
         if self.error && class != Class::Any { v.error = Some(error) } else { v.quiet[1] = some(error) }
         let (sheet, r) = (self.sheet, self.range);
         let remove = class == Class::Any && v.input.is_none() && v.quiet[0].is_none();

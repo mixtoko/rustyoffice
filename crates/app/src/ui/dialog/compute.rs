@@ -168,7 +168,9 @@ impl App {
                     let results = if t.is_empty() { None } else { Some(range(app, &t)?.1) };
                     let n = app.dialog_edit(|e, v| e.scenario_summary(&mut v.workbook, i, results))?;
                     app.go_to_new_sheet(n);
-                    d.kept();
+                    // It is there to be read.
+                    d.close = true;
+                    return Ok(());
                 }
                 _ => {
                     let (name, comment, t) = (d.text(5).to_string(), d.text(6).to_string(), d.text(7).to_string());
