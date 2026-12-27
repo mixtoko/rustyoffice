@@ -771,3 +771,25 @@ fn a_link_and_its_space_written_over() {
         assert_eq!((first(&e).as_str(), linked.trim_end()), ("Uno tienda mas fin", "tienda mas"), "{back} {t}");
     }
 }
+/// Letters typed over a part of what somebody deleted go together and in their order.
+#[test]
+fn typing_over_a_struck_part_keeps_the_order() {
+    for (from, to) in [(5, 8), (6, 8), (4, 8), (4, 6), (5, 7), (5, 9), (4, 9)] {
+        for whole in [false, true] {
+            let mut e = with("two gone three");
+            e.doc.track_changes = true;
+            let at = |e: &Editor, i| TextPos { i, ..e.start() };
+            let s = (at(&e, 4), at(&e, 9));
+            e.delete(s).unwrap();
+            e.author = "Ana".into();
+            let mut s = (at(&e, from), at(&e, to));
+            for c in ["u", "v", "w"] {
+                s = if whole { e.write_on_words(s, c, &[]) } else { e.write(s, c, &[]) }.unwrap();
+            }
+            let t = first(&e);
+            assert!(t.contains("uvw"), "{from}-{to} {whole}: {t}");
+            let s = e.delete_forward(s.1, -1, false).unwrap();
+            assert!(first(&e).contains("uv") && !first(&e).contains("uvw"), "{from}-{to} {whole}: {} {s:?}", first(&e));
+        }
+    }
+}
