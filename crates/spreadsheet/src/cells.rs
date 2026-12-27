@@ -775,7 +775,7 @@ impl Editor {
             v.iter_mut().for_each(|x| x.2 = x.2.min(1));
         }
         // Those with nothing go with the ones before, for their looks; one that begins with a gap stays as it is.
-        let most = v.iter().map(|x| x.2).filter(|n| *n < len).max().unwrap_or(1);
+        let most = v.iter().map(|x| x.2).filter(|n| (1..len).contains(n)).max().unwrap_or(1);
         let mut used: Vec<u32> = vec![];
         if v.iter().any(|x| x.2 == 0) {
             used = h.in_range(r).filter(|x| x.1.is_written()).map(|(f, x)| if vertical { x.col as u32 } else { f }).collect::<std::collections::HashSet<_>>().into_iter().collect();
@@ -938,6 +938,24 @@ mod tests {
         e.write(&mut l, 0, vec![(9, 7, "a".into()), (9, 10, "k9".into())]).unwrap();
         e.auto_fill(&mut l, 0, r("G10:K10"), Side::Left, true).unwrap();
         assert_eq!((show(&l, "H10"), show(&l, "I10"), show(&l, "G10")), ("a".into(), "k7".into(), "".into()));
+    }
+    /// Some columns are full and another one is empty: there is nothing to go on with, nor to change.
+    #[test]
+    fn an_empty_column_next_to_full_ones() {
+        for (first, range, side) in [(1, "A1:C3", Side::Down), (5, "A5:C7", Side::Down), (5, "A5:C7", Side::Up)] {
+            let v: Vec<(String, String)> = (0..3).flat_map(|k| [(format!("A{}", first + k), format!("n{}", k * k)), (format!("B{}", first + k), format!("{}", 7 - k * k))]).collect();
+            let cells: Vec<(&str, &str)> = v.iter().map(|x| (x.0.as_str(), x.1.as_str())).collect();
+            for keep in [true, false] {
+                let (mut l, mut e) = workbook(&cells, "");
+                e.auto_fill(&mut l, 0, r(range), side, keep).unwrap();
+                assert!(!keep || cells.iter().all(|x| show(&l, x.0) == x.1), "{range}");
+                assert!((first..first + 3).all(|k| show(&l, &format!("C{k}")).is_empty()), "{range}");
+            }
+        }
+        // And a row.
+        let (mut l, mut e) = workbook(&[("A1", "1"), ("B1", "7"), ("A3", "2"), ("B3", "9")], "");
+        e.auto_fill(&mut l, 0, r("A1:B3"), Side::Right, true).unwrap();
+        assert_eq!((show(&l, "B3"), show(&l, "A2")), ("9".into(), "".into()));
     }
     /// Columns with more cells written than others: each one goes on with its own.
     #[test]
