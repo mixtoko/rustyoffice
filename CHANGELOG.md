@@ -41,6 +41,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: big workbooks open sooner**: a third fewer instructions for a big XLSX, and a quarter fewer for a big ODS, which is also saved with a quarter fewer. A big CSV no longer costs more than in 0.11.0.
 - RustyWriter: deleting a section break leaves the page numbers as the section that follows says, as in Word. They went on from the first number of the section that was gone.
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
+- The packages say whether they are an alpha, a beta, a release candidate or a stable release. All of them said alpha, and the software centres of Linux took any version for a pre-release and 1.0.0-rc.1 for newer than 1.0.0.
+- Uninstalling with the Windows installer (`.exe`) leaves no empty keys of the file types in the registry.
 
 ### Fixed
 - RustyWriter: letters that a DOCX gives the style of a paragraph no longer name in ODT a style that is not there.
@@ -139,6 +141,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyImpress and RustyDraw: an eyedropper** (Format > Eyedropper, and in every list of colours) takes a colour of the slide for the letters, the area, the outline or a field of a dialog. The colour it would take is seen beside the mouse.
 - **RustyDraw: a page is turned with all it has** (Page > Rotate Page Right, and Left), also a page of a PDF. Tables and charts go to their new place, but stay upright.
 - **RustyDraw: Extract Pages and Split into Several PDFs** (Page menu): the pages you choose go to a PDF or to another drawing, and all of them to several PDFs, every so many pages or by groups such as 1-3, 4, 5-8. No file is written over, and hidden pages come out too if they are chosen.
+- **`./install.sh --uninstall` no longer deletes the recovery copies of unsaved documents nor the dictionaries installed from the program**, and says where what stays is. The packages never did.
+- **Settings, bars, automatic texts and AutoCorrect tables that cannot be read whole are not written over** with those from the factory: one wrong letter in the file of settings was enough to lose them all with the next change. A settings file that is a link stays one.
+- The AutoCorrect settings keep what a later version wrote in them, for going back and forth between two versions.
 
 ### Added
 - **RustyCalc: a row typed below a list goes on with it**, as in Excel: what is typed takes the format that its column has in at least three of the five rows above, the formulas that those rows share are put when the cells they read are typed, and a `SUM` of the numbers above counts the new one. It is one step to undo, it leaves alone what already has content or a format, and Preferences > Spreadsheets turns it off.

@@ -3,7 +3,8 @@
 # administrator, like every runner): for the current user over an older version, without the
 # optional "Open with" entries, and for the whole machine; each one run and uninstalled.
 # Usage: tools/packaging/msi-test.sh VERSION ARCH DIST_DIR OLD_MSI_DIR SAMPLES_DIR
-#   ARCH: x64 or arm64. OLD_MSI_DIR holds the 0.0.1 package that windows.sh makes.
+#   ARCH: x64 or arm64. OLD_MSI_DIR holds the 0.0.1 package that windows.sh makes. With
+#   PREVIOUS_DIR, the package of an earlier version is installed too and this one over it.
 #   EXPECT_VERSION is passed on to smoke.sh.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -67,6 +68,21 @@ fi
 msi /x "$MSI"
 gone "$USER_DIR" HKCU "$USER_MENU"
 echo "::endgroup::"
+
+if [ -n "${PREVIOUS_DIR:-}" ]; then
+  PREV=("$PREVIOUS_DIR"/rustyoffice-*-windows-"$ARCH".msi)
+  [ -f "${PREV[0]}" ] || fail "no .msi for $ARCH in $PREVIOUS_DIR"
+  echo "::group::Upgrade from $(basename "${PREV[0]}")"
+  msi /i "${PREV[0]}"
+  "$USER_DIR/rustyoffice.exe" --version
+  msi /i "$MSI"
+  [ "$(entries)" = "${V%%-*}" ] || fail "expected only version ${V%%-*} in Settings, found '$(entries)'"
+  "$HERE/smoke.sh" "$S" "$T/smoke-upgrade" "$USER_DIR/rustyoffice.exe"
+  shortcuts "$USER_MENU"
+  msi /x "$MSI"
+  gone "$USER_DIR" HKCU "$USER_MENU"
+  echo "::endgroup::"
+fi
 
 echo "::group::Without the Open with entries"
 msi /i "$MSI" ADDLOCAL=Main
