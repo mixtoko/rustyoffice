@@ -338,6 +338,10 @@ impl Content for FillSeries {
         let (sheet, side) = (self.sheet, WAYS[self.way].1);
         if self.kind == 3 {
             let (r, keep) = (self.range, !self.chosen);
+            let vertical = matches!(side, Side::Down | Side::Up);
+            if vertical && r.f0 == r.f1 || !vertical && r.c0 == r.c1 {
+                return Err("Elige hasta dónde llenar o pon un límite".into());
+            }
             return app.dialog_apart(size(&r), move |e, l| e.auto_fill(l, sheet, r, side, keep), |app, done| {
                 if let Some(v) = app.sheet_view() {
                     v.choose(done);

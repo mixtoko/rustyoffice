@@ -87,6 +87,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in a table, Formula proposes to add up what is on its left when there is nothing above, as Word does.
 
 ### Fixed
+- RustyCalc: columns of an ODS saved by an earlier version also widen for the date or the amount that is typed, if nobody had resized them.
 - RustyWriter, RustyImpress and RustyDraw: typing over a link that is selected keeps the whole new text in the link, and not only its first letter.
 - RustyWriter: typing or pasting right after deleting or cutting a word puts back the space that went with it, so "one two three" with another word instead of "two" is no longer "onenew three". A word with its full stop has its spaces too.
 - RustyWriter: a word with a text box anchored in it is cut and pasted without a second box.

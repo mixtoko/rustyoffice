@@ -1361,7 +1361,7 @@ impl Xlsx {
         let e = self.col_styles.entry(format!("{k}{brk}{held}")).or_insert_with(|| format!("co{n}")).clone();
         if self.col_styles.len() == n {
             let b = if brk { "page" } else { "auto" };
-            let fits = if held { "" } else { " style:use-optimal-column-width=\"true\"" };
+            let fits = format!(" style:use-optimal-column-width=\"{}\"", !held);
             self.auto.push_str(&format!("<style:style style:name=\"{e}\" style:family=\"table-column\"><style:table-column-properties fo:break-before=\"{b}\" style:column-width=\"{k}\"{fits}/></style:style>"));
         }
         e

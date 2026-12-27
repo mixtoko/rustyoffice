@@ -55,6 +55,8 @@ const UPRIGHT: &str = " ro:upright=\"1\"";
 /// Height of a row of LibreOffice, in points, where the file says nothing.
 const DEFAULT_HEIGHT: f64 = 12.8;
 const DEFAULT_WIDTH: f64 = 2.258 * 72. / 2.54;
+/// That of a sheet of Excel, or of ours, saved as ODS.
+const EXCEL_WIDTH: f64 = 48.;
 
 /// FNV-1a: much faster than SipHash for short keys, and no risk here (it is only a cache).
 #[derive(Default)]
@@ -2021,8 +2023,12 @@ impl Ods {
             h.breaks.1.extend((begin.max(1)..end).take(2000));
         }
         let width = props.and_then(|p| p.attr("column-width")).and_then(points);
-        // Other programs say the usual width in every column.
-        let fits = width.is_none_or(|w| (w - DEFAULT_WIDTH).abs() < 0.5) || props.is_some_and(|p| p.attr("use-optimal-column-width") == Some("true"));
+        // Other programs say the usual width in every column. And this one did not say, up to 0.11.0, which were given by hand.
+        let usual = |w: f64| [DEFAULT_WIDTH, EXCEL_WIDTH].iter().any(|d| (w - d).abs() < 0.5);
+        let fits = match props.and_then(|p| p.attr("use-optimal-column-width")) {
+            Some(v) if self.own || v == "true" => v == "true",
+            _ => self.own || width.is_none_or(usual),
+        };
         let xf = default.map_or(0, |d| self.xf(&d));
         let level = h.outline.1.level();
         let mut begin = begin;

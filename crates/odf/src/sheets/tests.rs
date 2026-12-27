@@ -1129,7 +1129,7 @@ fn widths_by_hand_round_trip() {
 /// nothing in ODS. Both stay, as in Excel, which only widens those with `bestFit`.
 #[test]
 fn widths_of_libreoffice_stay() {
-    let col = |n: u32, custom: &str, more: &str| format!("<col collapsed=\"false\" customWidth=\"{custom}\" hidden=\"false\" outlineLevel=\"0\" max=\"{n}\" min=\"{n}\" style=\"0\" width=\"9.22\"{more}/>");
+    let col = |n: u32, custom: &str, more: &str| format!("<col collapsed=\"false\" customWidth=\"{custom}\" hidden=\"false\" outlineLevel=\"0\" max=\"{n}\" min=\"{n}\" style=\"0\" width=\"12.5\"{more}/>");
     let mut q = Package::from_bytes(xlsx()).unwrap();
     let sheet = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
     let (before, rest) = sheet.split_once("<cols>").unwrap();
@@ -1141,6 +1141,21 @@ fn widths_of_libreoffice_stay() {
     assert_eq!(held(&x), [true, false, false]);
     let o = from_xlsx(&x).unwrap().bytes;
     assert_eq!(held(&to_xlsx(&o).unwrap().bytes), [true, false, false]);
+}
+
+/// The usual width of a sheet that was saved without saying that it is, as RustyCalc did, was not given by hand.
+#[test]
+fn the_usual_width_is_not_by_hand() {
+    for (cm, by_hand) in [("1.6933cm", false), ("2.258cm", false), ("0.6665in", false), ("3cm", true), ("1.2cm", true)] {
+        let auto = format!("<style:style style:name=\"co1\" style:family=\"table-column\"><style:table-column-properties style:column-width=\"{cm}\"/></style:style>");
+        let body = "<table:table table:name=\"H\"><table:table-column table:style-name=\"co1\" table:number-columns-repeated=\"3\"/><table:table-row><table:table-cell office:value-type=\"string\"><text:p>a</text:p></table:table-cell></table:table-row></table:table>";
+        let l = workbook(&to_xlsx(&ods(&auto, body, "", "")).unwrap().bytes);
+        assert_eq!(l.sheets[0].holds_width(1), by_hand, "{cm}");
+        // One that was fitted to its text when a CSV was opened, neither.
+        let mut q = Package::from_bytes(ods(&auto, body, "", "")).unwrap();
+        q.set("meta.xml", b"<office:document-meta><meta:generator>RustyOffice/0.11.0</meta:generator></office:document-meta>".to_vec());
+        assert!(!workbook(&to_xlsx(&q.write().unwrap()).unwrap().bytes).sheets[0].holds_width(1), "{cm}");
+    }
 }
 
 /// Cells inserted, moved, resized, hidden and filled are the same after going through ODS.
