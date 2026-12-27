@@ -232,7 +232,7 @@ impl App {
         }
         let mut v = vec![rule()];
         v.extend(list.iter().enumerate().map(|(i, s)| bar::op(s.clone(), "", Action::WriterLayout(Am::Synonym(i as u8)))));
-        v.extend([more("Más sinónimos…"), rule()]);
+        v.push(more("Más sinónimos…"));
         self.writer_layout.synonyms = Some((at, list));
         v
     }

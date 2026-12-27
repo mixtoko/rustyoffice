@@ -6,7 +6,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Changed
 - **A format asked for with the cursor inside a word is for the whole word**, without selecting it, in RustyWriter and RustyImpress, as in Word, PowerPoint and LibreOffice. It was only for what was typed next.
-- **The colour buttons of the ribbon put the last colour at once**, which is seen in their icon: red letters and yellow behind until another is picked. The arrow beside them opens the palette.
+- **The colour buttons of the ribbon put the last colour at once**, which is seen in their icon: red letters and yellow behind until another is picked. The arrow beside them opens the palette. Those of the classic bars do the same, and so does the highlighter of RustyImpress.
+- **RustyCalc: a formula that depends on its own cell shows 0**, as in Excel, and not its text. The message that explains it is the same, and a file with a result for it keeps it while nothing that it reads changes.
+- **RustyCalc: a formula typed with `HYPERLINK` is blue and underlined**, as in Excel, if the cell had no look of its own.
+- RustyCalc: a formula with `GETPIVOTDATA` takes the number format of the pivot table.
 - **RustyCalc: an arrow ends the formula that is being typed** and goes to the next cell, as it already did with numbers and texts. After a sign or a parenthesis it still points at the cells.
 - **The search opens with the words that are selected**, or with what was looked for last; Enter goes to it.
 - **RustyWriter: the lines of a list go together, with no space between them**: plain text in a list takes the List Paragraph style, as in Word.
@@ -27,6 +30,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: without a dictionary of synonyms, the way to install one is offered.
 
 ### Added
+- **RustyWriter: the right button on a word offers its first synonyms**, and the way to the others.
 - **A small bar with the font, the size, bold, colors and lists comes up beside a text chosen with the mouse**, in RustyWriter, in slides and in a cell being written. It is faint until the mouse goes to it, leaves with the keyboard or by going away, and can be turned off in Preferences > Writing. Screen readers do not hear of it.
 - RustyCalc: the names of the workbook and of its tables are offered while a formula is typed, with the functions.
 - **RustyWriter: a click over a column of a table chooses it, and one beside a row, the row**; two clicks on the edge of a column make it as wide as its text needs. Chosen cells are painted whole, also the empty ones, and not only their text.
@@ -37,6 +41,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: F9 while a formula is typed changes the part that is selected for its value, as in Excel.
 
 ### Fixed
+- RustyCalc: `IFERROR` with a function that does not exist inside gives its second value.
+- Screen readers: the fields and the lists of Format Cells are called by their names; that of the code said "Date".
 - **RustyWriter: Delete Rows and Delete Columns take away all the chosen ones**, and not only that of the cursor, in one step to undo. Two thousand rows go in a moment.
 - **RustyCalc: Remove Duplicates with only some columns of a list selected takes whole rows away.** It took the cells of those columns alone, and what was left no longer matched the rest. The dialog says so, and it can be turned off.
 - RustyWriter: Enter at the start of a table that begins the document makes room over it; there was no way to write there.
