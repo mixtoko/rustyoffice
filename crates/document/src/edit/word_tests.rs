@@ -39,6 +39,8 @@ fn a_word_that_goes_leaves_one_space() {
         ("<Uno> dos", "dos"),
         ("Uno (<dos> tres)", "Uno (tres)"),
         ("<Uno>", ""),
+        ("Uno <dos.> Tres", "Uno Tres"),
+        ("Uno <dos.>", "Uno"),
     ] {
         for way in 0..3 {
             let (mut e, s) = from(t);
@@ -57,7 +59,7 @@ fn a_word_that_goes_leaves_one_space() {
         }
     }
     // What is not whole words is not put right.
-    for t in ["Uno d<os> tres", "Uno< >dos", "Uno<, >dos"] {
+    for t in ["Uno d<os> tres", "Uno< >dos", "Uno<, >dos", "Uno <3.>5", "Uno <dos.>..", "Uno <...> dos"] {
         let (e, s) = from(t);
         assert_eq!(e.words_of(s), None, "{t}");
     }
@@ -112,6 +114,180 @@ fn a_box_anchored_in_a_word_stays() {
     assert_eq!(left(first(&e)), (1, "Uno  dos".into()));
     e.undo(false).unwrap();
     assert_eq!(first(&e), was);
+}
+
+/// What is written where some words were has the space that went with them, and undoing goes back by the
+/// same steps.
+#[test]
+fn what_is_written_where_a_word_was_has_its_space() {
+    for (t, by, now) in [
+        ("Uno <dos> tres", "X", "Uno X tres"),
+        ("Uno dos <tres>", "X", "Uno dos X"),
+        ("Uno <dos>, tres", "X", "Uno X, tres"),
+        ("<Uno> dos", "X", "X dos"),
+        ("Uno (<dos> tres)", "X", "Uno (X tres)"),
+        ("Uno <dos >tres", "", "Uno tres"),
+        ("Uno <dos> tres", "(", "Uno ( tres"),
+        // A sign goes next to what is before it, and a space is the one there was.
+        ("Uno dos <tres>", ".", "Uno dos."),
+        ("Uno dos <tres>", " ", "Uno dos "),
+        ("Uno dos <tres>", " X", "Uno dos X"),
+    ] {
+        for (way, tracks) in [(0, false), (1, false), (2, false), (0, true), (1, true), (2, true)] {
+            let (mut e, s) = from(t);
+            e.doc.track_changes = tracks;
+            let was = first(&e);
+            let del = |e: &mut Editor| match way {
+                0 => e.cut_words(s),
+                1 => e.delete_words(s, true),
+                _ => e.delete_words(s, false),
+            }
+            .unwrap();
+            let read = |e: &mut Editor| {
+                let mut e = again(e);
+                let at = e.start();
+                if tracks {
+                    e.resolve_all_changes((at, at), true).unwrap();
+                }
+                first(&e)
+            };
+            let mut at = del(&mut e);
+            let gone = first(&e);
+            for c in by.chars() {
+                at = e.write(at, c.encode_utf8(&mut [0; 4]), &[]).unwrap();
+            }
+            let place = at.1;
+            assert_eq!(read(&mut e), now, "{t} {by} {way} {tracks}");
+            // The letters that follow go with the first one.
+            if by == "X" {
+                at = e.write(at, "Y", &[]).unwrap();
+                assert_eq!(read(&mut e), now.replace('X', "XY"));
+                assert_eq!(at.1.i, place.i + 1);
+                let back = e.undo(false).unwrap();
+                assert_eq!(first(&e), gone, "{t} {way} {tracks}");
+                // And once more.
+                e.write(back, "Z", &[]).unwrap();
+                assert_eq!(read(&mut e), now.replace('X', "Z"));
+                e.undo(false).unwrap();
+            }
+            while first(&e) != gone {
+                e.undo(false).unwrap();
+            }
+            e.undo(false).unwrap();
+            assert_eq!(first(&e), was, "{t} {by} {way} {tracks}");
+        }
+    }
+    // Not once the cursor has been elsewhere.
+    let (mut e, s) = from("Uno dos <tres>");
+    let at = e.delete_words(s, true).unwrap();
+    e.cursor_left();
+    e.write(at, "X", &[]).unwrap();
+    assert_eq!(first(&e), "Uno dosX");
+    // Spaces first, and then the word.
+    let (mut e, s) = from("Uno <dos> tres");
+    let at = e.delete_words(s, true).unwrap();
+    let at = e.write(at, " ", &[]).unwrap();
+    e.write(at, "X", &[]).unwrap();
+    assert_eq!(first(&e), "Uno  X tres");
+}
+/// The space has the letters it had: neither those of the word before it nor those of the one after.
+#[test]
+fn the_space_that_comes_back_has_its_look() {
+    for t in ["<Uno> dos tres", "Uno dos <tres>"] {
+        let (mut e, s) = from("Uno <dos> tres");
+        e.format_value(s, &[CharFormat::Bold(true)]).unwrap();
+        let s = chosen(&e, t);
+        let at = e.delete_words(s, true).unwrap();
+        e.write(at, "pan", &[]).unwrap();
+        let bold: Vec<String> = e.paragraph(e.start().p).unwrap().chunks.iter().filter(|c| c.prop.bold).map(|c| if let RunContent::Text(t) = &c.content { t.clone() } else { String::new() }).collect();
+        assert_eq!(bold, ["dos"], "{t}");
+    }
+}
+#[test]
+fn what_is_pasted_where_a_word_was_has_its_space() {
+    for (t, by, now) in [
+        ("Uno <dos> tres", "pan", "Uno pan tres"),
+        ("Uno dos <tres>", "pan", "Uno dos pan"),
+        ("Uno dos <tres>", " pan", "Uno dos pan"),
+        ("Uno <dos> tres", "pan ", "Uno pan tres"),
+        ("Uno <dos> tres", "(pan)", "Uno (pan) tres"),
+        ("Uno dos <tres>", "; pan", "Uno dos; pan"),
+    ] {
+        for words in [false, by.starts_with(' ') || by.starts_with('p')] {
+            let (mut e, s) = from(t);
+            let clip = with(by);
+            let p = clip.start().p;
+            let clip = clip.copy((TextPos { p, i: 0 }, TextPos { p, i: by.len() as u32 })).unwrap();
+            for text in [false, true] {
+                let at = e.cut_words(s).unwrap();
+                let gone = first(&e);
+                let paste = |e: &mut Editor| if text { e.paste_text(at, by) } else { e.paste(at, &clip) };
+                let end = if words { e.put_words(at, paste) } else { e.paste_in_gap(at, paste) }.unwrap();
+                assert_eq!(first(&e), now, "{t} {by} {words} {text}");
+                assert!(first(&e)[..end.1.i as usize].trim_end().ends_with(by.trim()));
+                e.undo(false).unwrap();
+                assert_eq!(first(&e), gone);
+                e.undo(false).unwrap();
+            }
+        }
+    }
+    // Two paragraphs.
+    let (mut e, s) = from("Uno <dos> tres");
+    let at = e.cut_words(s).unwrap();
+    e.paste_in_gap(at, |e| e.paste_text(at, "a\nb")).unwrap();
+    let v: Vec<String> = e.ids.iter().map(|p| e.logical(*p)).collect();
+    assert_eq!(v, ["Uno a", "b tres"]);
+}
+/// Cut and pasted, a word does not take a copy of the box that stays where it was.
+#[test]
+fn a_box_is_not_copied_with_the_word_it_is_in() {
+    for tracks in [false, true] {
+        let mut e = with("Uno mundo dos");
+        let at = TextPos { p: e.start().p, i: 6 };
+        let f = NewShape { kind: ShapeKind::TextBox, fill: None, shape_outline: Some((0.75, 0)), text: "nota".into(), width: 100., height: 50., x: Some(50.), y: 0. };
+        e.insert_shape((at, at), &f).unwrap();
+        let boxes = |e: &mut Editor| {
+            let mut e = again(e);
+            let at = e.start();
+            if tracks {
+                e.resolve_all_changes((at, at), true).unwrap();
+            }
+            let t = first(&e);
+            (t.matches('\u{1}').count(), t.replace('\u{1}', ""))
+        };
+        e.doc.track_changes = tracks;
+        let was = first(&e);
+        let s = (TextPos { p: e.start().p, i: 4 }, TextPos { p: e.start().p, i: 10 });
+        let clip = e.copy_to_cut(s).unwrap();
+        assert!(!format!("{:?}", e.excerpt_to_cut(s).html()).contains("nota"));
+        let at = e.cut_words(s).unwrap();
+        assert_eq!(boxes(&mut e), (1, "Uno dos".into()), "{tracks}");
+        e.paste_words(at, &clip).unwrap();
+        assert_eq!(boxes(&mut e), (1, "Uno mundo dos".into()), "{tracks}");
+        e.undo(false).unwrap();
+        let end = TextPos { i: e.len(at.0.p), ..at.0 };
+        e.paste_words((end, end), &clip).unwrap();
+        assert_eq!(boxes(&mut e), (1, "Uno dos mundo".into()), "{tracks}");
+        e.undo(false).unwrap();
+        e.undo(false).unwrap();
+        assert_eq!(first(&e), was, "in one step: {tracks}");
+        // At the end, and dragged.
+        e.move_words(s, TextPos { i: e.len(at.0.p), ..at.0 }, false).unwrap();
+        assert_eq!(boxes(&mut e).0, 1, "{tracks}");
+    }
+}
+/// Going back over the space after a note, the note is left.
+#[test]
+fn deleting_back_a_word_leaves_the_note_before_it() {
+    let mut e = with("uno dos fin");
+    let at = TextPos { p: e.start().p, i: 7 };
+    e.insert_note((at, at), false).unwrap();
+    let p = e.start().p;
+    let mut at = TextPos { p, i: e.len(p) };
+    for now in ["uno dos\u{1} ", "uno dos\u{1}", "uno dos", "uno "] {
+        at = e.delete_forward(at, -1, true).unwrap().1;
+        assert_eq!(first(&e), now);
+    }
 }
 
 fn foots(e: &Editor) -> Vec<String> {

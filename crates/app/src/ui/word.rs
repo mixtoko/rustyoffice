@@ -225,12 +225,12 @@ impl App {
             // Whole words go without the space after them: where they are pasted they get those they need.
             let words = v.current_selection().filter(|_| apart && !several).zip(v.editor()).and_then(|(s, e)| e.words_of(s));
             let r = match words {
-                Some(w) => v.editor().and_then(|e| e.copy(w)),
-                None => v.crop(),
+                Some(w) => v.editor().and_then(|e| if a == Action::Cut { e.copy_to_cut(w) } else { e.copy(w) }),
+                None => v.crop(a == Action::Cut),
             };
             // An equation is not among the letters of the page: alone, it is what it says.
             if s.trim().is_empty() {
-                s = v.selection_excerpt().and_then(|x| x.only_equations()).unwrap_or(s);
+                s = v.selection_excerpt(false).and_then(|x| x.only_equations()).unwrap_or(s);
             }
             if s.is_empty() {
                 // Nor is a picture: alone, it goes as when it is chosen.
@@ -243,7 +243,7 @@ impl App {
                 }
             }
             let pictures = r.as_ref().filter(|_| s.is_empty()).map(document::edit::Editor::only_drawings).unwrap_or_default();
-            self.copy_html();
+            self.copy_html(a == Action::Cut);
             self.offer_pictures(&pictures);
             let r = r.map(Arc::new);
             // Not cut if it could not be pasted.
@@ -500,7 +500,7 @@ impl App {
                 (None, Some(h)) => e.paste_html_as(sel, &h, keep).or_else(|_| e.paste_text(sel, s)),
                 (None, None) => e.paste_text(sel, if words { s.trim_end_matches(' ') } else { s }),
             };
-            if words { e.put_words(sel, paste) } else { paste(e) }
+            if words { e.put_words(sel, paste) } else { e.paste_in_gap(sel, paste) }
         });
     }
     /// Whether the spaces around whole words are put right when they are cut, deleted, moved or pasted.

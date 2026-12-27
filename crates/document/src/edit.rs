@@ -277,6 +277,8 @@ struct Step {
     weight: usize,
     /// What nothing before it had touched.
     touched: Vec<u32>,
+    /// It took away some words and a space beside them, that comes back if something is written there next.
+    gap: Option<Box<move_text::Gap>>,
 }
 /// What is no longer as it was in the file.
 #[derive(Default)]
@@ -2669,7 +2671,7 @@ impl Editor {
                 }
                 // Undoing it brings back what was selected, though the operation is about something else.
                 let sel = self.came_from.filter(|c| self.steps_since(c.1) == 0).map_or(sel, |c| c.0);
-                self.done.push(Step { id: self.next, weight: weight(&changes), changes, before: sel, after: d, opened: typed, erased: false, within, touched });
+                self.done.push(Step { id: self.next, weight: weight(&changes), changes, before: sel, after: d, opened: typed, erased: false, within, touched, gap: None });
                 self.next += 1;
                 self.forget_old_steps(MAX_WEIGHT);
                 Ok(d)
@@ -3197,7 +3199,7 @@ impl Editor {
         if !self.doc.track_changes || self.ranges_of(s).is_some() || self.typing_form(s.1, true).is_some() {
             return self.delete(s);
         }
-        self.step(s, false, |e| e.delete_tracked(s).map(|x| (x.1, x.1)))
+        self.step(s, false, |e| e.strike_words(s).map(|x| (x.1, x.1)))
     }
     /// One of several of a paragraph, from the last one to the first.
     fn delete_piece(&mut self, r: Selection) -> R<TextPos> {
@@ -3258,7 +3260,11 @@ impl Editor {
             // Forwards, the cursor passes the mark that stays there struck out.
             return self.step((s, s), false, |e| if d > 0 && e.doc.track_changes { e.delete_tracked(r).map(|x| (x.1, x.1)) } else { e.delete_sel(r).map(|x| (x, x)) });
         }
-        let n = skip(&t, i, d, word) as u32;
+        let mut n = skip(&t, i, d, word) as u32;
+        // Going back over some spaces, a note or a drawing before them is not a word that goes with them.
+        if word && d < 0 && t[n as usize..i].strip_prefix('\u{1}').is_some_and(|r| !r.is_empty()) {
+            n += 1;
+        }
         let other = TextPos { p: s.p, i: n };
         let (a, b) = if d < 0 { (other, s) } else { (s, other) };
         if runs(&self.fonts(s.p)).any(|(x, f)| f.id == 0 && x < b.i && x + f.len > a.i) {
@@ -3322,6 +3328,8 @@ impl Editor {
         if self.ranges_of(sel).is_some() {
             return self.as_one(|e| e.emptied(sel)?.map_or(Ok(sel), |d| e.write(d, s, format)));
         }
+        let gap = self.gap_at(sel).filter(|_| !s.is_empty());
+        let over = over && gap.is_none();
         if let Some((first, rest)) = self.around_floats(sel).as_deref().and_then(<[Selection]>::split_first) {
             return self.as_one(|e| {
                 for r in rest.iter().rev() {
@@ -3338,6 +3346,11 @@ impl Editor {
         let mark = self.step_mark();
         let r = self.step(sel, typed, |e| {
             let (mut a, mut b) = e.reach(sel);
+            // With the format it had, that is that of what is written after it.
+            if let Some(g) = gap.as_ref().filter(|g| g.returns_before(s)) {
+                a.i = e.put_gap(a, g)? + 1;
+                b = a;
+            }
             if over {
                 (a.i, b.i) = e.covered(a, s);
             }
@@ -3347,7 +3360,10 @@ impl Editor {
                 // With the changes tracked only what the author had just written is really gone.
                 let tracks = e.doc.track_changes;
                 let before = if tracks { anchors::empty_anchors(&x) } else { anchors::emptied_by(&x, &f, a.i, b.i) };
-                let (_, at) = e.replace_in(&mut x, &f, a.i, b.i, s);
+                let at = match gap.as_ref().and_then(|g| g.look_at(a.i)) {
+                    Some(look) => e.insert_as(&mut x, &f, a.i, s, Some(look)),
+                    None => e.replace_in(&mut x, &f, a.i, b.i, s).1,
+                };
                 if tracks { anchors::drop_emptied(&mut x, &before) } else { anchors::drop_anchors(&mut x, &before) }
                 e.set_paragraph(pp, i, x);
                 a.i = at;
@@ -3365,9 +3381,16 @@ impl Editor {
                 e.reread()?;
                 e.apply_format((a, d), format)?;
             }
+            if let Some(g) = gap.as_ref().filter(|g| g.returns_after(s)) {
+                e.reread()?;
+                e.put_gap(d, g)?;
+            }
             Ok((d, d))
         })?;
         self.typed_in = Some(r.1.p);
+        if let Some(g) = gap {
+            self.gap_filled(*g, s, mark, r.1, typed);
+        }
         // The letter that takes the place of what was selected is undone with those after it.
         if sel.0 != sel.1 && format.is_empty() && s.chars().count() <= 2 && !s.contains(['\n', '\u{c}', '\u{b}']) {
             if let Some(u) = self.done.last_mut().filter(|u| u.id >= mark) {

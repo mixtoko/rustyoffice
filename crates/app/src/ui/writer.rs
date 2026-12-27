@@ -844,8 +844,8 @@ impl App {
         self.writer.html = None;
     }
     /// The selection, to give it as HTML when another program asks.
-    pub(super) fn copy_html(&mut self) {
-        if let Some(x) = self.text_view().and_then(|v| v.selection_excerpt()) {
+    pub(super) fn copy_html(&mut self, cut: bool) {
+        if let Some(x) = self.text_view().and_then(|v| v.selection_excerpt(cut)) {
             self.offer(super::clip_io::Prose(x));
         }
     }

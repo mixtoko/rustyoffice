@@ -257,7 +257,7 @@ impl App {
                 (new, done) = (ids, true);
                 Ok(s)
             };
-            if words { e.put_words(s, put) } else { put(e) }
+            if words { e.put_words(s, put) } else { e.paste_in_gap(s, put) }
         });
         if own.is_some() {
             self.writer_copy = own;
