@@ -6325,6 +6325,23 @@ Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella.
 Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	Słowniki LibreOffice instalowane w „Języki i słowniki” zawierają też synonimy swojego języka.
 Más sinónimos…	Więcej synonimów…
 No existe la carpeta {}	Folder {} nie istnieje
+Quitar el fondo	Usuń tło
+Así queda. Si algo no está bien, elige un pincel y píntalo por encima.	Tak to będzie wyglądać. Jeśli coś jest nie tak, wybierz pędzel i zamaluj to miejsce.
+Buscando lo que hay delante…	Szukanie tego, co jest na pierwszym planie…
+Deshacer el trazo	Cofnij pociągnięcie
+Empezar de nuevo	Zacznij od nowa
+La imagen es demasiado grande para quitarle el fondo	Obraz jest za duży, aby usunąć z niego tło
+Lo que se quita no se guarda: solo vuelve con Deshacer.	To, co zostanie usunięte, nie jest zachowywane: przywraca je tylko Cofnij.
+Lo que se quita, también lo que está recortado, no se guarda: solo vuelve con Deshacer.	To, co zostanie usunięte, także to, co przycięto, nie jest zachowywane: przywraca je tylko Cofnij.
+Lo que se va a quitar está teñido. Si algo no está bien, elige un pincel y píntalo por encima.	To, co zostanie usunięte, jest zabarwione. Jeśli coś jest nie tak, wybierz pędzel i zamaluj to miejsce.
+No queda nada: pinta encima de lo que se conserva.	Nic nie zostaje: zamaluj to, co ma pozostać.
+No se ha podido leer la imagen	Nie można odczytać obrazu
+No se quita nada: pinta encima de lo que sobra.	Nic nie jest usuwane: zamaluj to, co zbędne.
+Pincel	Pędzel
+Quitando el fondo…	Usuwanie tła…
+Se guardará con {0} × {1} puntos, los que se ven a su tamaño. Ahora tiene {2} × {3}.	Obraz zostanie zapisany w rozmiarze {0} × {1} pikseli, tylu, ile widać przy jego wielkości. Teraz ma {2} × {3}.
+Ver cómo queda	Pokaż wynik
+Quitar el fondo…	Usuń tło…
 Un gráfico dinámico no puede ir a otra hoja	Wykres przestawny nie może trafić do innego arkusza
 Resaltar la fila y la columna	Wyróżnij wiersz i kolumnę
 Ajustar la tabla a la página	Dopasuj tabelę do strony
@@ -6408,3 +6425,6 @@ No hay líneas en blanco que quitar	Nie ma pustych linii
 Crear un documento con las diapositivas y sus notas	Utwórz dokument ze slajdami i ich notatkami
 Crear un documento solo con las notas	Utwórz dokument tylko z notatkami
 La presentación no tiene notas	Prezentacja nie ma notatek
+Ir al principio del documento	Przejdź na początek dokumentu
+Ir al final del documento	Przejdź na koniec dokumentu
+Línea vertical	Linia pionowa

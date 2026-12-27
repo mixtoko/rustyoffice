@@ -3,6 +3,7 @@
 # nor accents matter. What is under =all is for the four programs.
 =all
 Shared(ChartLinks(List))	actualitza els enllaços;edita els enllaços a fitxers
+Shared(CutOut)	suprimir el fons; llevar el fons; retallar la silueta; fons transparent; esborrar el fons
 Letters(Brush)	copia el format; pinzell; clona la formatació
 PasteValues	enganxa els valors; transposa; opcions d'enganxament
 Print	previsualització de la impressió; impressora; imprimeix la selecció; imprimeix a doble cara
@@ -204,7 +205,7 @@ Impress(Master(Colors))	variants; colors del tema; lletres del tema
 Impress(Extra(Obj(Object(Pane))))	subfinestra de selecció; navegador; amagar un objecte
 Impress(Extra(Obj(Object(Properties))))	format de la forma; efectes de forma; ombra; reflex; resplendor; text alternatiu; alçada i amplada
 Impress(Extra(Obj(Object(Style))))	estils de forma; estils ràpids
-Shared(Recolor)	suprimir el fons; definir un color transparent
+Shared(Recolor)	definir un color transparent
 Shared(File(Lighter))	comprimir les imatges; reduir la mida del fitxer
 Impress(Extra(Obj(Deck(Import))))	reutilitzar diapositives; inserir diapositives d'un fitxer; combinar presentacions
 Impress(Extra(Obj(ClickAction)))	botons d'acció; interacció; enllaç a una diapositiva
@@ -277,7 +278,7 @@ Impress(Master(Colors))	variants; colors del tema; lletres del tema
 Impress(Extra(Obj(Object(Pane))))	subfinestra de selecció; navegador; amagar un objecte
 Impress(Extra(Obj(Object(Properties))))	format de la forma; efectes de forma; ombra; reflex; resplendor; text alternatiu; alçada i amplada
 Impress(Extra(Obj(Object(Style))))	estils de forma; estils ràpids
-Shared(Recolor)	suprimir el fons; definir un color transparent
+Shared(Recolor)	definir un color transparent
 Shared(File(Lighter))	comprimir les imatges; reduir la mida del fitxer
 Impress(Extra(Obj(ClickAction)))	botons d'acció; interacció; enllaç a una diapositiva
 Impress(Extra(InsertMedia))	inserir un vídeo; inserir música; so; pel·lícula; posar música; música de fons

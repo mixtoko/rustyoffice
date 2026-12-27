@@ -7,6 +7,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Added
 - **The signature of a PDF can be seen**: a box drawn with the mouse on the page, with the name, the date, the comment and a picture of yours, when signing an existing PDF or exporting a signed one. When a signature with a box is added after another, the first one says so.
 - **Documents with a password can be signed**: PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP and ODG. They keep their password, and nothing decrypted is written to the disk. The signatures inside a protected Office document are checked when it opens, and an unchanged copy of a protected signed document keeps them.
+- **Remove Background, in the four programs** (Format menu, first of the picture tab of the ribbon, and the right button), as in Word and PowerPoint: the object of a photo is found on its own, what will go is seen tinted, and two brushes correct it. The result is a PNG seen the same in Office and LibreOffice, one step to undo; a large photo goes down to the pixels that are seen, and the dialog says so.
 - **RustyWriter: the lines of a text copied from a PDF or a mail are joined into paragraphs again** (Tools > Tidy Lines, and in the ribbon), with the words that a hyphen cut. Lists, headings, addresses and tables stay as they are. The selected lines can also be made one paragraph, and the blank lines taken away, in the selection or in the whole text.
 - **RustyCalc: Remove Empty Rows and Remove Extra Spaces** (Data), for the selection or, with only a cell, the whole sheet. A row goes only if it is empty in all its columns and has no picture, comment or merged cell over it; the spaces that do not break the line, usual in what comes from the web, count too.
 - **RustyImpress: a new document with the slides and their notes, or only with the notes** (File), with their bold, colors and lists: something to hand out, or to read while speaking.
@@ -28,6 +29,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: *Paste Special*, with what was copied as a chart with its data, a picture, text with its format or plain text.
 
 ### Changed
+- **RustyWriter: a document with thousands of notes answers at once**: typing in an endnote, and adding, deleting or undoing a note, only work out the page that is touched and the numbers after it. With 20,000 of them each letter of an endnote took a second. So do letters in documents with thousands of comments or of pictures beside the text, and Enter in a paragraph that has any of them.
+- **Find a Command also has what was only in a key, a tab or a box**: the start and the end of a document, a vertical line, the open windows, all the sheets, the date of today, the list of a cell and the Name Box. "Slides from outline" finds the order that brings them.
 - **The guide of F1 covers what is done every day**: opening and saving, printing, recovering what was not saved, lists, pictures, tables, margins, formulas, filling, sheets, a CSV from the bank, slides and presenting. It had only the less usual. It begins with what the four applications share.
 - "Open in LibreOffice" is called "View with LibreOffice" in English and seven other languages, which is what it does: it shows the document as LibreOffice draws it.
 - README: what it is and for whom at the beginning, every format that is opened and saved, and the known limits by how many people they affect.
@@ -39,6 +42,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Converting a document to PDF or to another format from the command line no longer does what is only for the window: a small DOCX to PDF takes 2.4% less work.
 
 ### Fixed
+- RustyWriter: a line drawn straight down is upright. It ended a little to the right.
 - **`./install.sh --uninstall` no longer deletes the recovery copies of unsaved documents nor the dictionaries installed from the program**, and says where what stays is. The packages never did.
 - **Settings, bars, automatic texts and AutoCorrect tables that cannot be read whole are not written over** with those from the factory: one wrong letter in the file of settings was enough to lose them all with the next change. A settings file that is a link stays one.
 - The AutoCorrect settings keep what a later version wrote in them, for going back and forth between two versions.

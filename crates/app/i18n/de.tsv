@@ -6389,6 +6389,23 @@ Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella.
 Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	Die LibreOffice-Wörterbücher, die unter „Sprachen und Wörterbücher“ installiert werden, enthalten auch die Synonyme ihrer Sprache.
 Más sinónimos…	Weitere Synonyme…
 No existe la carpeta {}	Der Ordner {} existiert nicht
+Quitar el fondo	Hintergrund entfernen
+Así queda. Si algo no está bien, elige un pincel y píntalo por encima.	So sieht es aus. Wenn etwas nicht stimmt, wählen Sie einen Pinsel und malen Sie darüber.
+Buscando lo que hay delante…	Der Vordergrund wird gesucht …
+Deshacer el trazo	Strich rückgängig machen
+Empezar de nuevo	Neu beginnen
+La imagen es demasiado grande para quitarle el fondo	Das Bild ist zu groß, um seinen Hintergrund zu entfernen
+Lo que se quita no se guarda: solo vuelve con Deshacer.	Was entfernt wird, wird nicht aufbewahrt: Nur Rückgängig bringt es zurück.
+Lo que se quita, también lo que está recortado, no se guarda: solo vuelve con Deshacer.	Was entfernt wird, auch das Zugeschnittene, wird nicht aufbewahrt: Nur Rückgängig bringt es zurück.
+Lo que se va a quitar está teñido. Si algo no está bien, elige un pincel y píntalo por encima.	Was entfernt wird, ist eingefärbt. Wenn etwas nicht stimmt, wählen Sie einen Pinsel und malen Sie darüber.
+No queda nada: pinta encima de lo que se conserva.	Es bleibt nichts übrig: Malen Sie über das, was bleiben soll.
+No se ha podido leer la imagen	Das Bild konnte nicht gelesen werden
+No se quita nada: pinta encima de lo que sobra.	Es wird nichts entfernt: Malen Sie über das, was weg soll.
+Pincel	Pinsel
+Quitando el fondo…	Der Hintergrund wird entfernt …
+Se guardará con {0} × {1} puntos, los que se ven a su tamaño. Ahora tiene {2} × {3}.	Es wird mit {0} × {1} Pixeln gespeichert, so vielen, wie in seiner Größe zu sehen sind. Jetzt hat es {2} × {3}.
+Ver cómo queda	Ergebnis anzeigen
+Quitar el fondo…	Hintergrund entfernen…
 Un gráfico dinámico no puede ir a otra hoja	Ein PivotChart kann nicht in ein anderes Blatt verschoben werden
 Resaltar la fila y la columna	Zeile und Spalte hervorheben
 Ajustar la tabla a la página	Tabelle an Seite anpassen
@@ -6472,3 +6489,6 @@ No hay líneas en blanco que quitar	Es gibt keine leeren Zeilen
 Crear un documento con las diapositivas y sus notas	Dokument mit den Folien und ihren Notizen erstellen
 Crear un documento solo con las notas	Dokument nur mit den Notizen erstellen
 La presentación no tiene notas	Die Präsentation hat keine Notizen
+Ir al principio del documento	Zum Anfang des Dokuments
+Ir al final del documento	Zum Ende des Dokuments
+Línea vertical	Vertikale Linie

@@ -1342,6 +1342,19 @@ impl Document {
     pub fn notes_by_page(&self) -> bool {
         self.note_rules[0].restart == NoteRestart::Page && self.note_place != NotePlace::End
     }
+    /// Whether a note goes after all the text, and not at the foot of its page.
+    pub fn goes_at_the_end(&self, n: &Note) -> bool {
+        n.final_ || self.note_place == NotePlace::End || self.is_web()
+    }
+    /// Those notes, in the order they are written there: the footnotes first.
+    pub fn notes_at_the_end(&self) -> impl Iterator<Item = &Note> {
+        [false, true].into_iter().flat_map(move |end| self.notes.iter().filter(move |n| n.final_ == end && self.goes_at_the_end(n)))
+    }
+    /// Which one of all the blocks of those notes is one of a note, if it goes there.
+    pub fn place_at_the_end(&self, note: usize, block: usize) -> Option<usize> {
+        let n = self.notes.get(note).filter(|n| self.goes_at_the_end(n))?;
+        Some(self.notes_at_the_end().take_while(|x| !std::ptr::eq(*x, n)).map(|x| x.blocks.len()).sum::<usize>() + block)
+    }
     /// The marks of the footnotes that restart on each page, given the notes of each one.
     pub fn marks_by_page<'a>(&self, pages: impl Iterator<Item = &'a [usize]>) -> Vec<String> {
         let mut v: Vec<String> = self.notes.iter().map(|n| n.mark.clone()).collect();

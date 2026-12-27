@@ -786,12 +786,12 @@ mod undo_tests {
         // What was read before is kept, or what is read later could take its same place in memory.
         let mut alive = vec![];
         let mut comments = |e: &mut Editor, x: &Elem| {
-            let p = e.parts_apart(x, false).unwrap();
-            let n = p.iter().find(|x| x.0.ends_with("comments.xml")).map(|x| x.1.children.len());
+            let p = e.parts_apart().unwrap();
+            assert!(!p.keys().any(|k| k.contains("comments")));
             alive.push(p);
-            n
+            e.comments_named(x, &HashMap::new()).len()
         };
-        assert_eq!((comments(&mut e, &without), comments(&mut e, &with)), (Some(0), None));
+        assert_eq!((comments(&mut e, &without), comments(&mut e, &with)), (0, 1));
         let b = e.q.part(&styles).unwrap();
         e.q.set(&styles, b);
         e.write(s, "d", &[]).unwrap();

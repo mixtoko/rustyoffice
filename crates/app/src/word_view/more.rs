@@ -162,7 +162,7 @@ impl WordCounts {
         if !matches!(c, Change::Nothing | Change::Comments | Change::Story) {
             self.cells = None;
         }
-        match c {
+        match c.in_text() {
             Change::Nothing | Change::Comments | Change::Story => {}
             Change::Paragraph(s, b) => {
                 let Some(block) = d.sections.get(s).and_then(|x| x.blocks.get(b)) else {
@@ -199,7 +199,7 @@ impl WordCounts {
                     _ => self.total = None,
                 }
             }
-            Change::Block(..) | Change::Join(..) | Change::All => self.total = None,
+            Change::Block(..) | Change::Join(..) | Change::Notes(..) | Change::End { .. } | Change::All => self.total = None,
         }
     }
     /// What was written is in the same table as the last time: only the cells with another text are

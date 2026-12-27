@@ -6325,6 +6325,23 @@ Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella.
 Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	Os dicionarios de LibreOffice que se instalan en «Idiomas e dicionarios» traen tamén os sinónimos da súa lingua.
 Más sinónimos…	Máis sinónimos…
 No existe la carpeta {}	Non existe o cartafol {}
+Quitar el fondo	Retirar o fondo
+Así queda. Si algo no está bien, elige un pincel y píntalo por encima.	Así queda. Se algo non está ben, escolle un pincel e píntao por riba.
+Buscando lo que hay delante…	Buscando o que hai diante…
+Deshacer el trazo	Desfacer o trazo
+Empezar de nuevo	Comezar de novo
+La imagen es demasiado grande para quitarle el fondo	A imaxe é grande de máis para retirarlle o fondo
+Lo que se quita no se guarda: solo vuelve con Deshacer.	O que se retira non se garda: só volve con Desfacer.
+Lo que se quita, también lo que está recortado, no se guarda: solo vuelve con Deshacer.	O que se retira, e tamén o que está recortado, non se garda: só volve con Desfacer.
+Lo que se va a quitar está teñido. Si algo no está bien, elige un pincel y píntalo por encima.	O que se vai retirar está tinguido. Se algo non está ben, escolle un pincel e píntao por riba.
+No queda nada: pinta encima de lo que se conserva.	Non queda nada: pinta por riba do que se conserva.
+No se ha podido leer la imagen	Non se puido ler a imaxe
+No se quita nada: pinta encima de lo que sobra.	Non se retira nada: pinta por riba do que sobra.
+Pincel	Pincel
+Quitando el fondo…	Retirando o fondo…
+Se guardará con {0} × {1} puntos, los que se ven a su tamaño. Ahora tiene {2} × {3}.	Gardarase con {0} × {1} puntos, os que se ven no seu tamaño. Agora ten {2} × {3}.
+Ver cómo queda	Ver como queda
+Quitar el fondo…	Retirar o fondo…
 Un gráfico dinámico no puede ir a otra hoja	Unha gráfica dinámica non pode ir a outra folla
 Resaltar la fila y la columna	Resaltar a fila e a columna
 Ajustar la tabla a la página	Axustar a táboa á páxina
@@ -6408,3 +6425,6 @@ No hay líneas en blanco que quitar	Non hai liñas en branco que retirar
 Crear un documento con las diapositivas y sus notas	Crear un documento coas diapositivas e as súas notas
 Crear un documento solo con las notas	Crear un documento só coas notas
 La presentación no tiene notas	A presentación non ten notas
+Ir al principio del documento	Ir ao principio do documento
+Ir al final del documento	Ir ao final do documento
+Línea vertical	Liña vertical

@@ -726,6 +726,15 @@ impl App {
             self.put_shape_at(None, NewShape { x, y, ..usual(p.kind) });
         }
     }
+    /// A line down from where the cursor is.
+    pub(in crate::ui) fn put_vertical_line(&mut self) {
+        if let Err(e) = self.prepare_word() {
+            return self.notify(e);
+        }
+        let (x, y) = self.vw_layout().and_then(|v| v.cursor_point()).map_or((None, 0.), |p| (Some(p.0), p.1));
+        let line = usual(ShapeKind::Line);
+        self.put_shape_at(None, NewShape { x, y, width: 0., height: line.width, ..line });
+    }
     /// Puts a new shape in the paragraph of that place, on that page, or in that of the cursor. It is left
     /// chosen, and a text box with the cursor inside.
     fn put_shape_at(&mut self, at: Option<(TextPos, usize)>, f: NewShape) {

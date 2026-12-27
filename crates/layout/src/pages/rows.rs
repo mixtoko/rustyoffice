@@ -242,7 +242,12 @@ impl<'a> Engine<'a> {
         let now = points.iter().any(|h| h.at(sec, block) && h.row.is_some()).then(|| self.table_at(sec, block).and_then(|t| Prints::of(self.doc, t)).map(Arc::new)).flatten();
         // Nearly all of them have the same.
         let mut looked: Option<(&Arc<Prints>, Option<usize>)> = None;
+        // Nothing of the text looks at the notes that come after it.
+        let tail = sec == self.doc.sections.len();
         let k = points.iter().rposition(|h| {
+            if tail && h.sec < sec {
+                return h.row.is_none();
+            }
             let Some(r) = h.row.as_ref().filter(|_| h.sec == sec) else {
                 return h.row.is_none() && h.sec == sec && (h.block + super::CHAIN_LEN <= block || h.block == 0);
             };
