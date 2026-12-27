@@ -231,3 +231,10 @@ fn a_summary_of_another_size() {
     assert_eq!(inner(&mut e), after);
     testdir::package::check("a summary of another size", &e.bytes().unwrap());
 }
+#[test]
+fn beside_a_title_wherever_it_is() {
+    for (title, area) in [(None, (0.27, 0.92)), (Some([0.05, 0.24]), (0.27, 0.92)), (Some([0.25, 0.55]), (0.57, 0.92)), (Some([0.7, 0.9]), (0.06, 0.68)), (Some([0., 1.]), (0.27, 0.92))] {
+        let (top, end) = beside_title(title);
+        assert!((top - area.0).abs() < 0.001 && (end - area.1).abs() < 0.001, "{title:?}: {top} {end}");
+    }
+}

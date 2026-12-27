@@ -570,6 +570,10 @@ pub fn pdf_as_on_screen(file: &std::path::Path, output: &std::path::Path) -> Res
 fn converted(file: &std::path::Path, output: &std::path::Path, pdf: bool, on_screen: bool) -> Result<Vec<String>, String> {
     settings::keep_in_memory();
     let output = std::path::absolute(output).map_err(|e| e.to_string())?;
+    // Before a presentation is drawn whole to be a video, and in words that say what happens.
+    if let Some(d) = output.parent().filter(|d| !d.is_dir()) {
+        return Err(trf!("No existe la carpeta {}", d.display()));
+    }
     let pdf = pdf || output.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
     let (tx, rx) = std::sync::mpsc::channel();
     let tx = std::sync::Mutex::new(tx);
@@ -953,6 +957,18 @@ mod tests {
         assert_eq!(settings::current().value("a-test").map(str::to_owned), before);
     }
 
+    #[test]
+    fn nothing_is_made_for_a_folder_that_is_not_there() {
+        let d = testdir::TempDir::new("cli-no-folder");
+        let from = d.join("a.csv");
+        std::fs::write(&from, "1").unwrap();
+        let none = d.join("none");
+        for (name, pdf) in [("a.xlsx", false), ("a.pdf", true), ("a.mp4", false)] {
+            let e = convert(&from, &none.join(name), pdf).unwrap_err();
+            assert!(e.contains(&*none.to_string_lossy()) && e.starts_with("No existe la carpeta"), "{e}");
+        }
+        assert!(!none.exists());
+    }
     #[test]
     fn a_document_is_not_lost_under_its_picture() {
         let d = testdir::TempDir::new("cli-order");

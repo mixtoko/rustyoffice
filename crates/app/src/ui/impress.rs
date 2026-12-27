@@ -1568,6 +1568,9 @@ impl App {
         if self.curve_menu(x, y) {
             return;
         }
+        if self.comment_menu(x, y) {
+            return;
+        }
         if self.is_current_drawing() {
             return self.drawing_menu(x, y);
         }

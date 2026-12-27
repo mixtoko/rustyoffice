@@ -42,7 +42,7 @@ pub use show::{KIOSK_RESTART, MAX_PAUSE, MAX_RESTART, CustomShow, Pointer, ShowR
 mod outline;
 mod media;
 mod narration;
-mod media_length;
+pub mod media_length;
 mod charts;
 mod diagram;
 mod embedded;
@@ -267,6 +267,8 @@ pub struct Layout {
     /// What it is for, if it says it: `title`, `obj`, `secHead`…
     kind: String,
     bookmarks: Vec<(String, Option<String>)>,
+    /// From where to where its title goes down the slide, in points.
+    title: Option<[f32; 2]>,
 }
 /// Copied shapes, with the relationships they use.
 #[derive(Clone)]
@@ -654,11 +656,19 @@ impl Editor {
         Ok(e)
     }
     fn read_layouts(&mut self) -> Vec<Layout> {
+        let title = |x: &ooxml::xml::Node| {
+            let of = |s: &&ooxml::xml::Node| s.path(&["nvSpPr", "nvPr", "ph"]).is_some_and(|p| matches!(p.attr("type"), Some("title" | "ctrTitle")));
+            let f = x.path(&["cSld", "spTree"])?.children.iter().find(of)?.path(&["spPr", "xfrm"])?;
+            let n = |k: &str, a: &str| f.child(k)?.attr(a)?.parse::<f32>().ok().filter(|v| v.is_finite()).map(|v| v / 12700.);
+            let (y, h) = (n("off", "y")?, n("ext", "cy")?);
+            Some([y, y + h])
+        };
         let mut v = vec![];
         for (n, p) in self.entries().into_iter().map(|d| d.part).enumerate() {
             let Ok(x) = self.q.xml(&p) else { continue };
             let master = x.child("cSld").and_then(|c| c.attr("name")).filter(|n| !n.is_empty()).map_or_else(|| (n + 1).to_string(), String::from);
             let rp = self.q.relationships(&p);
+            let above = title(&x);
             for l in x.child("sldLayoutIdLst").into_iter().flat_map(|l| l.all_items("sldLayoutId")).filter_map(|l| rp.get(l.rel("id")?)).take(100) {
                 let Ok(d) = self.q.xml(&l.target) else { continue };
                 let name = d.child("cSld").and_then(|c| c.attr("name")).unwrap_or("Diseño").to_string();
@@ -671,7 +681,7 @@ impl Editor {
                     .filter(|m| !matches!(m.0.as_str(), "dt" | "ftr" | "sldNum" | "hdr"))
                     .collect();
                 let kind = d.attr("type").unwrap_or_default().to_string();
-                v.push(Layout { part: l.target.clone(), name, master: master.clone(), kind, bookmarks });
+                v.push(Layout { part: l.target.clone(), name, master: master.clone(), kind, bookmarks, title: title(&d).or(above) });
             }
         }
         v

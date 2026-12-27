@@ -4,6 +4,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 ### Changed
+- **RustyImpress: the right button on the mark of a comment gives Reply, Edit, Resolve and Delete.** It was the menu of the slide.
+- RustyDraw: the name offered when extracting pages says which ones they are: "report 1,3-5" and not "report 1-5".
 - **RustyCalc: a formula with a function that does not exist is accepted and gives #NAME?**, as in Excel and LibreOffice, and the bar says which one it is. It could not leave the cell until it was right.
 - **RustyCalc: a formula that depends on its own cell is explained in a dialog the first time**, with what to do and the way to the calculation options. It was only said in the bar.
 - RustyCalc: an error that is wider than its column is read from its beginning.
@@ -41,6 +43,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: sorting leaves the row of titles where it is** when one of them is missing, when they are chosen with the rest, when only their bold or their background says that they are titles, and in a table with totals. The titles
   went among the data. What has titles is decided in the same way when sorting, taking out duplicates, making a table and in the statistics, and a list of texts with a gap in its second row no longer loses its first one.
 - **RustyWriter: LibreOffice opens an ODT with the page in columns and endnotes.** It closed. The columns go in a section there, as LibreOffice writes them, and are read here as before.
+- **OpenDocument files keep what other programs put in them.** A file in the package that this program does not know was gone when saving, without a word. They are neither opened nor used, signatures are not carried over, and they go, saying so, when personal data has to be taken out.
+- A screen reader says that a zoom is one, and the names of other objects written in two ways. It called them "Shape".
+- `--convert` and `--pdf` to a folder that does not exist say so before starting.
+- **RustyImpress: a video goes in with its real proportions**, also when its pixels are not square, and when the system cannot read it, by what the file itself says. Another picture for its poster no longer changes its shape.
+- **RustyImpress: the summary zoom of an ODP does not cover its title.**
+- **The lists of the small bar that comes up by the selected text open under their button.** Those of the highlight opened in the corner of the window.
+- **PDF: words with joined letters, as "final" in many documents, are found in what is saved**: the joined letters of another PDF went on as a single sign, that some readers do not find.
 - RustyImpress: the pictures of a summary zoom that is made larger or smaller are of that size in PowerPoint too.
 - **Mail merge: "Preview with data" works with the ribbon on its Home tab.** It went back to the fields at once.
 - **RustyWriter: a table of contents updated in a long document has the right pages.** Those after the first ones were the pages from before, or a question mark.

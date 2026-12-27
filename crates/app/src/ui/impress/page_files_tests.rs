@@ -61,7 +61,7 @@ fn some_pages_to_a_pdf_or_a_drawing() {
     b.app.make(Action::Dialog(Act::Accept));
     assert!(b.app.dialog.is_none());
     let Some(WindowCommand::SaveAs { id, name, .. }) = b.app.show_command() else { panic!("no chooser") };
-    assert!(name.ends_with(" 2-3.pdf"), "{name}");
+    assert!(name.ends_with(" 3-2.pdf"), "{name}");
     let f = dir.join("two.pdf");
     b.app.handle_event(Event::Save(id, Some(f.clone())));
     b.wait_for(|e| matches!(e, Event::Pdf(..)));
@@ -176,4 +176,21 @@ fn what_appears_meanwhile_is_not_written_over() {
     b.wait_for(|e| matches!(e, Event::Parts(..)));
     let note = b.app.tabs[0].note.clone().unwrap();
     assert!(note.contains("Guardados: 1 de 3"), "{note}");
+}
+/// The name of a file says its pages, and not only from the first to the last one.
+#[test]
+fn a_name_says_which_pages_there_are() {
+    let said = |r: &str, n| said(&parse_range(r, n).unwrap(), n);
+    assert_eq!([said("1,3-5", 7), said("2, 6", 7), said("2-4", 7), said("3", 7), said("1-7", 7)], ["1,3-5", "2,6", "2-4", "3", "1-7"]);
+    // In the order they were asked for, and with the digits that put the files in order.
+    assert_eq!([said("5-3, 7", 7), said("1,3-5", 12), said("4,3", 7)], ["5-3,7", "01,03-05", "4-3"]);
+    let odd: Vec<String> = (1..100).step_by(2).map(|k| k.to_string()).collect();
+    let s = said(&odd.join(","), 100);
+    assert!(s.starts_with("001,003,005,") && s.ends_with('…') && s.len() < 45, "{s}");
+    for v in [vec![0, 2, 3], (0..500).step_by(3).collect()] {
+        for base in ["siete", &"ñ".repeat(200)] {
+            let s = name_of(base, &v, 500);
+            assert!(s.contains(" 001,00") && s.len() < 235 && crate::platform::rules::file_name(&s, true) == s, "{s}");
+        }
+    }
 }

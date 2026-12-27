@@ -66,6 +66,7 @@ fn of_sections_and_a_summary() {
     let e = v.editor.as_mut().unwrap();
     assert_eq!(e.sections().iter().map(|s| s.0).collect::<Vec<_>>(), [0, 1, 3]);
     assert_eq!(e.zooms(0).iter().map(|z| z.slides.clone()).collect::<Vec<_>>(), [1..3, 3..5]);
+    let summary = e.zooms(0)[0].shape;
     // The second time, those there are come marked.
     b.app.make(deck(DeckCmd::SummaryZoom));
     b.paint();
@@ -77,8 +78,17 @@ fn of_sections_and_a_summary() {
     assert!(accept(&mut b, "4").is_some() && accept(&mut b, "3").is_none());
     let v = b.app.slides().unwrap();
     let new = v.sel[0];
+    b.paint();
+    let v = b.app.slides().unwrap();
     let z = v.editor.as_mut().unwrap().zooms(0).into_iter().find(|z| z.shape == new).unwrap();
     assert_eq!((z.slides, z.back), (3..5, true));
+    // What a screen reader says of it, and of the summary.
+    let said = v.access_slide().shape.unwrap().name;
+    assert!(said.starts_with(ooxml::word("Zoom de sección")), "{said}");
+    v.sel = vec![summary];
+    let said = v.access_slide().shape.unwrap().name;
+    assert!(said.starts_with(ooxml::word("Zoom de resumen")), "{said}");
+    v.sel = vec![new];
     b.app.make(Action::Undo);
     b.app.make(Action::Undo);
     assert_eq!(b.app.slides().unwrap().num(), 4);

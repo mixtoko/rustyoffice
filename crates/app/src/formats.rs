@@ -470,7 +470,8 @@ fn in_its_format(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>, 
             let mut b = odf::vector::with_png(c.bytes);
             // The macros go on in a file of the same kind.
             warnings.retain(|w| w != odf::macros::NOTICE);
-            if let Some(f) = with_macros(own) {
+            let had = Had::of(own);
+            if let Some(f) = had.with(|f| odf::macros::any(f)) {
                 if odf(own) == Some(t) {
                     match odf::macros::carry(f, &b) {
                         Ok(c) => b = c.bytes,
@@ -484,7 +485,7 @@ fn in_its_format(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>, 
                 warnings.push(odf::macros::LOST.into());
             }
             // And so do the versions it keeps.
-            if let Some(f) = with_versions(own) {
+            if let Some(f) = had.with(|f| odf::versions::any(f)) {
                 if odf(own) == Some(t) {
                     match odf::versions::carry(f, &b) {
                         Ok(c) => b = c,
@@ -492,6 +493,16 @@ fn in_its_format(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>, 
                     }
                 } else {
                     warnings.push(odf::versions::NOTICE.into());
+                }
+            }
+            // And what others put in it.
+            if let Some(f) = had.with(|f| odf::unknown::any(f)).filter(|_| odf(own) == Some(t)) {
+                // Nobody can tell whose names are in them, if those are to go.
+                let nameless = crate::settings::private() || Package::from_bytes(ooxml.clone()).is_ok_and(|mut q| ooxml::private::asked(&mut q).is_some());
+                match odf::unknown::carry(f, &b) {
+                    Ok(Some(_)) if nameless => warnings.push(odf::unknown::LOST.into()),
+                    Ok(c) => b = c.unwrap_or(b),
+                    Err(e) => warnings.push(e),
                 }
             }
             Ok((b, warnings))
@@ -572,25 +583,40 @@ pub fn from_opendocument(b: &[u8]) -> Result<(Vec<u8>, &'static str), String> {
 
 /// The OpenDocument file a tab comes from, without its password, if it has macros.
 pub fn with_macros(own: &Path) -> Option<Box<dyn ooxml::Font>> {
-    with_any(own, |f| odf::macros::any(f))
+    Had::of(own).with(|f| odf::macros::any(f))
 }
 /// The same if it keeps versions of itself.
 pub fn with_versions(own: &Path) -> Option<Box<dyn ooxml::Font>> {
-    with_any(own, |f| odf::versions::any(f))
+    Had::of(own).with(|f| odf::versions::any(f))
 }
-fn with_any(own: &Path, any: fn(Box<dyn ooxml::Font + '_>) -> bool) -> Option<Box<dyn ooxml::Font>> {
-    odf(own)?;
-    if crate::encrypted::is_known(own) {
-        // The password takes long to try: only if its names say so, or do not let themselves be seen.
-        let b = std::fs::read(own).ok()?;
-        if !any(Box::new(std::io::Cursor::new(&b[..]))) && !odf::macros::is_sealed(&b) {
-            return None;
-        }
-        let b = crate::encrypted::open_odf(own, b).ok()?;
-        return any(Box::new(std::io::Cursor::new(&b[..]))).then(|| Box::new(std::io::Cursor::new(b)) as Box<dyn ooxml::Font>);
+/// The OpenDocument file a tab comes from, to look for several things in it.
+struct Had<'a> {
+    own: &'a Path,
+    /// One with a password, without it.
+    clear: std::cell::OnceCell<Option<std::sync::Arc<[u8]>>>,
+}
+impl Had<'_> {
+    fn of(own: &Path) -> Had<'_> {
+        Had { own, clear: Default::default() }
     }
-    let open = || Some(Box::new(std::io::BufReader::new(std::fs::File::open(own).ok()?)) as Box<dyn ooxml::Font>);
-    any(open()?).then(open)?
+    /// The file, if it has that.
+    fn with(&self, any: fn(Box<dyn ooxml::Font + '_>) -> bool) -> Option<Box<dyn ooxml::Font>> {
+        odf(self.own)?;
+        if crate::encrypted::is_known(self.own) {
+            if self.clear.get().is_none() {
+                // The password takes long to try: only if its names say so, or do not let themselves be seen.
+                let b = std::fs::read(self.own).ok()?;
+                if !any(Box::new(std::io::Cursor::new(&b[..]))) && !odf::macros::is_sealed(&b) {
+                    return None;
+                }
+                let _ = self.clear.set(crate::encrypted::open_odf(self.own, b).ok().map(Into::into));
+            }
+            let b = self.clear.get()?.clone()?;
+            return any(Box::new(std::io::Cursor::new(&b[..]))).then(|| Box::new(std::io::Cursor::new(b)) as Box<dyn ooxml::Font>);
+        }
+        let open = || Some(Box::new(std::io::BufReader::new(std::fs::File::open(self.own).ok()?)) as Box<dyn ooxml::Font>);
+        any(open()?).then(open)?
+    }
 }
 
 /// Whether some slides have a size of their own, that only this program reads in a PPTX.
@@ -878,6 +904,42 @@ pub(crate) mod macro_tests {
             let (b, lost) = for_saving(&d.join(format!("c.{office}")), &copy, ooxml).unwrap();
             assert_eq!(lost.iter().filter(|w| *w == odf::macros::NOTICE).count(), 1, "{ext}: {lost:?}");
             assert!(Package::from_bytes(b).unwrap().names().all(|n| !n.contains("basic")));
+        }
+    }
+
+    /// Of every kind, with a password and without it; not in a file of Office.
+    #[test]
+    fn what_others_put_in_a_file_stays_in_it() {
+        let d = testdir::TempDir::new("unknown-parts");
+        for (k, ext, office) in KINDS {
+            for sealed in [false, true] {
+                let p = d.join(format!("{sealed}.{ext}"));
+                let mut q = Package::from_bytes(with_macro(k)).unwrap();
+                q.set("Things/odd.bin", b"\0odd".to_vec());
+                let mut b = q.write().unwrap();
+                if sealed {
+                    b = encryption::odf::encrypt_with_cost(&b, "p", encryption::odf::Scheme::WholePackage, 1000, (1, 64, 1)).unwrap();
+                    crate::encrypted::remember(&p, crate::encrypted::Protection::new(encryption::Password::take(&mut "p".to_string()), false));
+                }
+                std::fs::write(&p, b).unwrap();
+                let (ooxml, _) = read(&p).unwrap();
+                let (b, lost) = for_saving(&d.join(format!("other.{ext}")), &p, ooxml.clone()).unwrap();
+                assert!(lost.is_empty(), "{ext}: {lost:?}");
+                testdir::package::check(ext, &b);
+                let mut q = Package::from_bytes(b).unwrap();
+                assert_eq!(q.part("Things/odd.bin").unwrap(), b"\0odd");
+                assert_eq!(q.part("Basic/Standard/Module1.xml").unwrap(), MODULE);
+                let m = String::from_utf8(q.part("META-INF/manifest.xml").unwrap()).unwrap();
+                assert_eq!(m.matches("\"Things/odd.bin\"").count(), 1, "{m}");
+                let without = |b: Vec<u8>| Package::from_bytes(b).unwrap().names().all(|n| !n.contains("odd.bin"));
+                assert!(without(for_saving(&d.join(format!("c.{office}")), &p, ooxml.clone()).unwrap().0));
+                // Nor when the names of people have to go: who knows what is in it.
+                crate::settings::PRIVATE_HERE.set(true);
+                let (b, lost) = for_saving(&p, &p, ooxml).unwrap();
+                crate::settings::PRIVATE_HERE.set(false);
+                assert!(without(b) && lost.iter().any(|w| w == odf::unknown::LOST), "{lost:?}");
+                crate::encrypted::forget(&p);
+            }
         }
     }
 

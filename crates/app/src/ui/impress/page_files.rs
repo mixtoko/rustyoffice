@@ -138,11 +138,34 @@ impl Content for Split {
     }
 }
 
-/// «2-5» for pages that go one after another, with as many digits as the last page of all.
+/// `1,3-5` for those pages in their order, with as many digits as the last page of all: of many apart from each
+/// other, the first ones. Any system takes it in the name of a file.
 fn said(v: &[usize], n: usize) -> String {
+    const LONG: usize = 40;
     let digits = n.to_string().len();
-    let (a, b) = (v.iter().min().copied().unwrap_or(0) + 1, v.iter().max().copied().unwrap_or(0) + 1);
-    if a == b { format!("{a:0digits$}") } else { format!("{a:0digits$}-{b:0digits$}") }
+    let (mut o, mut k) = (String::new(), 0);
+    while k < v.len() {
+        // Pages that go one after another, forwards or backwards.
+        let run = |up: bool| v[k..].windows(2).take_while(|w| if up { w[1] == w[0] + 1 } else { w[1] + 1 == w[0] }).count();
+        let long = run(true).max(run(false));
+        let (a, b) = (v[k] + 1, v[k + long] + 1);
+        let one = if long == 0 { format!("{a:0digits$}") } else { format!("{a:0digits$}-{b:0digits$}") };
+        if !o.is_empty() {
+            if o.len() + one.len() >= LONG {
+                return o + "…";
+            }
+            o.push(',');
+        }
+        o += &one;
+        k += long + 1;
+    }
+    o
+}
+/// The name of a file with some pages of another: they are said even if that of the other is very long.
+fn name_of(base: &str, v: &[usize], n: usize) -> String {
+    let pages = said(v, n);
+    let end = (0..=base.len().min(230 - pages.len())).rev().find(|i| base.is_char_boundary(*i)).unwrap_or(0);
+    format!("{} {pages}", &base[..end])
 }
 /// Creates a file nobody has, whose name ends so if that one is taken: what appears meanwhile is not touched.
 fn create_free(name: impl Fn(usize) -> PathBuf) -> Result<PathBuf, String> {
@@ -244,7 +267,7 @@ impl App {
                 t.choice = Choice::List(v.clone());
                 let mut r = self.choose_pdf();
                 if let Some(WindowCommand::SaveAs { name, .. }) = &mut r {
-                    *name = format!("{} {}.pdf", name.strip_suffix(".pdf").unwrap_or(name), said(&v, n));
+                    *name = format!("{}.pdf", name_of(name.strip_suffix(".pdf").unwrap_or(name), &v, n));
                     self.imp.pending = Some((id, t));
                 }
                 r
@@ -309,7 +332,7 @@ impl App {
                 show_it: false,
                 speech: false,
                 sign: None,
-            }, format!("{base} {}", said(g, n))))
+            }, name_of(&base, g, n)))
             .collect();
         let stop = Arc::new(AtomicBool::new(false));
         let em = self.sender.clone();

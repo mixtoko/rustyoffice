@@ -231,6 +231,19 @@ fn path(s: &mut String, v: impl Iterator<Item = Command>) {
     }
 }
 
+/// The letters of a character that is several of them together, as the texts of other PDFs have: some viewers
+/// do not find `final` where it is said with one.
+fn apart(c: char) -> &'static str {
+    match c {
+        '\u{FB00}' => "ff",
+        '\u{FB01}' => "fi",
+        '\u{FB02}' => "fl",
+        '\u{FB03}' => "ffi",
+        '\u{FB04}' => "ffl",
+        '\u{FB05}' | '\u{FB06}' => "st",
+        _ => "",
+    }
+}
 /// Which text each code stands for, so it can be searched and copied.
 fn unicode<'a>(v: impl Iterator<Item = (String, &'a str)>, bytes: usize, w: &mut Writer) -> usize {
     let end = "F".repeat(bytes * 2);
@@ -239,6 +252,13 @@ fn unicode<'a>(v: impl Iterator<Item = (String, &'a str)>, bytes: usize, w: &mut
     for g in v.chunks(100) {
         let _ = writeln!(s, "{} beginbfchar", g.len());
         for (c, t) in g {
+            let whole: String;
+            let t = if t.chars().any(|c| !apart(c).is_empty()) {
+                whole = t.chars().map(|c| if apart(c).is_empty() { c.to_string() } else { apart(c).to_string() }).collect();
+                &whole
+            } else {
+                *t
+            };
             let h: String = t.encode_utf16().take(32).map(|u| format!("{u:04X}")).collect();
             let _ = writeln!(s, "<{c}><{h}>");
         }
@@ -346,6 +366,26 @@ mod tests {
     use crate::{create_with, Options, Page};
     use render::Fonts;
 
+    /// What is written with the character of a ligature says its letters: in a font that goes in the file, and in
+    /// one that is drawn.
+    #[test]
+    fn a_ligature_says_its_letters() {
+        let square = fontfile::Outline { contours: vec![[(0., 0.), (500., 0.), (500., 500.), (0., 500.)].map(|(x, y)| fontfile::Point { x, y, on: true }).to_vec()] };
+        let own = |c: u32| {
+            let n = fontfile::NewFont { family: "x".into(), bold: false, italic: false, units: 1000, ascent: 0.8, descent: 0.2, gap: 0., glyphs: vec![(Default::default(), 0.5), (square.clone(), 0.5)], chars: [(c, 1)].into(), ligatures: vec![] };
+            Fonts::embedded(n.build().unwrap(), "x", false, false, None).unwrap()
+        };
+        for (c, said) in [('\u{FB01}', "00660069"), ('\u{FB04}', "00660066006C"), ('\u{E9}', "00E9")] {
+            for only_seen in [false, true] {
+                let mut fonts = Fonts::default();
+                let mut p = Page { width: 200., height: 100., ..Default::default() };
+                p.commands.push(render::Command::Text { x: 10., y: 40., size: 12., color: 0, shape: fonts.shape_text(&own(c as u32), &c.to_string()), rotation: 0. });
+                let (_, streams) = crate::tags_tests::read(&create_with(&[p], &Options { only_seen, ..Default::default() }, &Default::default()).unwrap());
+                let code = if only_seen { "00" } else { "0001" };
+                assert!(streams.iter().any(|s| s.contains(&format!("<{code}><{said}>"))), "{c} {only_seen}: {streams:?}");
+            }
+        }
+    }
     /// A font of which only spaces are used has no outlines: it keeps the table for them, or some
     /// readers do not open it. Its spaces are still text, that is found and copied.
     #[test]
