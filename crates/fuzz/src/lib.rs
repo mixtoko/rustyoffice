@@ -164,9 +164,9 @@ mod tests {
             fn end(&mut self, _: &str) {}
             fn look(&mut self, _: usize, _: &str) {}
         }
-        for ext in ["docx", "odt", "xlsx", "ods", "pptx", "odp", "odg"] {
+        for ext in ["docx", "odt", "rtf", "xlsx", "ods", "csv", "tsv", "pptx", "odp", "odg"] {
             let home = crate::targets::Home::new();
-            let p = rustyoffice::typing::Plan { ext: ext.into(), seed: 5, steps: 60, every: 20, menus: false, only: None };
+            let p = rustyoffice::typing::Plan { ext: ext.into(), seed: 5, steps: 60, every: 20, menus: false, reopen: true, only: None };
             rustyoffice::typing::Typist::default().day(&p, &home.0, &mut Nobody);
             let _ = std::fs::remove_dir_all(&home.0);
         }

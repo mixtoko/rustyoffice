@@ -27,6 +27,10 @@ const TYPING: u64 = 1 << 63;
 /// takes hundreds of MB for a single cell.
 const MOST_READ_AGAIN: usize = 4 << 20;
 
+/// How long the program waits for the last copies when it is told to end. Less than what
+/// `platform::told_to_end` gives it.
+const LAST_COPY: Duration = Duration::from_secs(15);
+
 #[derive(Default)]
 pub(crate) struct Recovery {
     /// Without a store nothing is copied (tests, `--screenshot`, `--pdf`).
@@ -57,6 +61,8 @@ pub(crate) struct Recovery {
     pub autosave: Option<bool>,
     /// Last drawing: someone is using the application.
     pub activity: Option<Instant>,
+    /// The same of each tab: when the program is told to end, the last ones go first.
+    seen: HashMap<u64, Instant>,
     /// How long the last copy took to turn into bytes.
     pub last: Option<Duration>,
 }
@@ -138,7 +144,7 @@ fn with_cell(b: Vec<u8>, csv: bool, sheet: usize, pos: (u32, u32), text: String)
     }
 }
 /// Extension of the copy: it says how to read it back.
-fn copy_ext(p: &Tab) -> String {
+pub(super) fn copy_ext(p: &Tab) -> String {
     if p.editor.as_ref().is_some_and(|e| e.is_csv()) && matches!(p.view, View::Sheet(_)) {
         return "csv".into();
     }
@@ -210,6 +216,16 @@ impl App {
             a.borrow().has(p.id)
         }
     }
+    /// What would be lost if the program ended now, and when it was last in view.
+    pub(crate) fn uncopied(&self) -> Vec<(Option<Instant>, u64)> {
+        let seen = &self.common.recovery.seen;
+        self.tabs.iter().filter(|p| self.pending(p) && self.would_be_lost(p)).map(|p| (seen.get(&p.id).copied(), p.id)).collect()
+    }
+    pub(crate) fn copy_now(&mut self, tab: u64) {
+        if let Some(i) = self.tabs.iter().position(|p| p.id == tab) {
+            self.copy_only(i);
+        }
+    }
     /// Which copy a tab needs: that of its version, or that of what is being typed over it.
     fn copy_version(&self, p: &Tab) -> Option<u64> {
         let v = version(p)?;
@@ -243,7 +259,11 @@ impl App {
             return;
         }
         if !std::mem::take(&mut r.woke) {
-            r.activity = Some(Instant::now());
+            let now = Instant::now();
+            r.activity = Some(now);
+            if let Some(p) = self.tabs.get(self.current) {
+                r.seen.insert(p.id, now);
+            }
         }
         if r.armed {
             return;
@@ -472,7 +492,7 @@ impl App {
                     Some(t) => super::unaccepted::put(b, &t),
                     None => b,
                 };
-                Ok(crate::encrypted::seal(password.as_ref(), restrict(b)).ok().map(|b| (b, without)))
+                crate::encrypted::seal(password.as_ref(), restrict(b)).map(|b| Some((b, without)))
             })),
             (Err(e), _) => self.tabs[i].note = Some(trf!("No se ha podido hacer la copia de recuperación: {}", e)),
             _ => {}
@@ -483,6 +503,7 @@ impl App {
         let r = &mut self.common.recovery;
         r.copied.remove(&id);
         r.derived.remove(&id);
+        r.seen.remove(&id);
         let (gone, rest) = std::mem::take(&mut r.before).into_iter().partition(|x| x.0 == id);
         r.before = rest;
         let gone: Vec<(u64, u64)> = gone;
@@ -510,6 +531,14 @@ impl App {
         // What is being written gets to the disk, or leaves a copy.
         self.finish_saving();
         let Some(a) = self.common.recovery.storage.clone() else { return };
+        if !all {
+            // The others have theirs: see `window::end`.
+            self.leave_apart_soon(LAST_COPY / 2);
+            self.uncopied().into_iter().for_each(|(_, id)| self.copy_now(id));
+            // What has just been saved is not to be offered.
+            let saved: Vec<u64> = self.tabs.iter().filter(|p| !p.is_loading && !self.would_be_lost(p)).map(|p| p.id).collect();
+            saved.into_iter().for_each(|id| self.forget_copy(id));
+        }
         if all {
             a.borrow_mut().finalize();
             self.common.recovery.copied.clear();
@@ -518,7 +547,7 @@ impl App {
             ids.into_iter().for_each(|id| self.forget_copy(id));
         }
         if !all {
-            a.borrow_mut().wait(Duration::from_secs(3));
+            a.borrow_mut().wait(LAST_COPY);
         }
     }
 
@@ -1482,6 +1511,116 @@ mod tests {
         }
         assert!(start("recovers:last").wait().unwrap().success());
         assert_eq!(said("last"), (same, "two".into()));
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    /// The session closes with what has just been typed still not copied: nobody is asked, and it is offered.
+    #[test]
+    fn told_to_end_with_something_new() {
+        let d = folder("fin-de-sesion");
+        let mut a = Bench::new();
+        a.app.start_recovery_with(Store::new(d.clone()));
+        dirty(&mut a, "uno");
+        // The window draws after the timer.
+        a.paint();
+        let mut b = a.beside();
+        a.app.key(Key::Char('h'), Mods::default(), Some(" y dos"));
+        b.app.new_document();
+        b.paint();
+        b.app.key(Key::Char('h'), Mods::default(), Some("tres"));
+        b.paint();
+        // First of all, what was being written.
+        let first = |a: &mut Bench, b: &mut Bench| crate::window::last_seen_first(&[&mut a.app, &mut b.app]).iter().map(|x| x.0).collect::<Vec<_>>();
+        assert_eq!(first(&mut a, &mut b), [1, 0]);
+        a.paint();
+        assert_eq!(first(&mut a, &mut b), [0, 1]);
+        crate::window::end([&mut a.app, &mut b.app].into_iter(), false);
+        drop((a, b));
+        let t = Instant::now();
+        // The threads of the disk end on their own.
+        while Store::new(d.clone()).orphans().len() < 2 {
+            assert!(t.elapsed() < Duration::from_secs(60));
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let mut c = Bench::new();
+        c.app.start_recovery_with(Store::new(d.clone()));
+        c.app.answer_recovery(Op::RecoverAll);
+        c.wait();
+        let mut said: Vec<String> = c.app.tabs.iter().filter_map(|p| if let View::Word(v) = &p.view { v.document() } else { None }).map(|d| String::from_utf8(document::plain::from_document(d, document::plain::Format::Text, None, "").0).unwrap().trim().to_string()).collect();
+        said.sort();
+        assert_eq!(said, ["tres", "uno y dos"]);
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    fn first_cell(b: &mut Bench) -> String {
+        let l = &b.app.sheet_view().unwrap().workbook;
+        super::super::arrays::edited(l, &l.sheets[0], 0, 0)
+    }
+    /// The program is told to end, and what it leaves is recovered by the next one.
+    fn after_the_end(mut b: Bench, d: &Path) -> Bench {
+        crate::window::end([&mut b.app].into_iter(), false);
+        drop(b);
+        let mut c = recovered(d);
+        c.paint();
+        c
+    }
+    /// What was half written when the session closed, wherever it was.
+    #[test]
+    fn told_to_end_in_the_middle_of_something() {
+        let type_in = |b: &mut Bench, s: &str| s.chars().for_each(|c| _ = b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string())));
+        let new = |n: &str| {
+            let d = folder(n);
+            let mut b = Bench::new();
+            b.app.start_recovery_with(Store::new(d.clone()));
+            (d, b)
+        };
+        // A cell.
+        let (d, mut b) = new("fin-celda");
+        b.app.new_workbook();
+        type_in(&mut b, "half");
+        assert!(b.app.tabs[0].cell.is_some());
+        assert_eq!(first_cell(&mut after_the_end(b, &d)), "half");
+        std::fs::remove_dir_all(&d).ok();
+        // A header, and over it a comment that nobody accepted.
+        let (d, mut b) = new("fin-cabecera");
+        b.app.new_document();
+        b.paint();
+        b.app.enter_edge(false, true);
+        type_in(&mut b, "Top");
+        b.app.make(Action::Writer(super::super::writer::Extra::Comment));
+        type_in(&mut b, "why");
+        let c = after_the_end(b, &d);
+        let Some(View::Word(v)) = c.app.view() else { panic!() };
+        let e = v.editor().unwrap();
+        assert_eq!(e.story_start(0, false, document::edit::header_text::Pages::Usual).map(|p| e.logical(p.p)).as_deref(), Some("Top"));
+        let copy = std::fs::read_dir(&d).unwrap().flatten().find(|e| e.path().extension().is_some_and(|x| x == "docx")).unwrap().path();
+        assert_eq!(super::super::unaccepted::take(std::fs::read(copy).unwrap()).1.as_deref(), Some("why"));
+        std::fs::remove_dir_all(&d).ok();
+        // The title of a slide.
+        let (d, mut b) = new("fin-cuadro");
+        b.app.new_presentation();
+        b.app.prepare_slides().unwrap();
+        b.paint();
+        let v = b.app.slides().unwrap();
+        let f = v.shapes().iter().find(|f| f.text.is_some()).unwrap().clone();
+        let at = v.to_screen(Some(&f), (f.bbox[0] + f.bbox[2] / 2., f.bbox[1] + f.bbox[3] / 2.));
+        b.click(at.0, at.1);
+        type_in(&mut b, "Title");
+        assert_eq!(after_the_end(b, &d).app.slides().unwrap().editor.as_mut().unwrap().outline(0).title.as_deref(), Some("Title"));
+        std::fs::remove_dir_all(&d).ok();
+    }
+    /// A change of many cells is still being made in another thread: the workbook as it was.
+    #[test]
+    fn told_to_end_while_the_sheet_is_busy() {
+        let d = folder("fin-ocupada");
+        let mut b = Bench::new();
+        b.app.start_recovery_with(Store::new(d.clone()));
+        b.app.new_workbook();
+        b.app.paste("seven");
+        b.paint();
+        let went = b.app.edit_apart(1 << 40, |_, _| { std::thread::sleep(Duration::from_millis(300)); Ok(()) }, |_, ()| {});
+        assert!(went == super::super::apart::Went::Apart);
+        assert_eq!(first_cell(&mut after_the_end(b, &d)), "seven");
         std::fs::remove_dir_all(&d).ok();
     }
 

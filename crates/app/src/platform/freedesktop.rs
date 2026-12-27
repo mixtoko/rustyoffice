@@ -1,5 +1,6 @@
 //! Linux and the BSDs: XDG folders, glibc, the freedesktop portal, Wayland and X11.
 use crate::ui::{EventSender, Key, Mods};
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use winit::event_loop::ActiveEventLoop;
@@ -41,6 +42,41 @@ pub fn at_start() {
     };
     #[cfg(all(target_os = "linux", target_env = "gnu", target_pointer_width = "64"))]
     relocations::let_go();
+}
+/// When the X server goes away its library ends the program at once. Told not to, it is
+/// ended as the session would, with copies of what is not saved: see `told_to_end`. Old versions of the library
+/// cannot be told, and go on as they were.
+pub fn outlive_x11(e: &ActiveEventLoop) {
+    type Broken = unsafe extern "C" fn(*mut libc::c_void) -> libc::c_int;
+    type Exit = unsafe extern "C" fn(*mut libc::c_void, *mut libc::c_void);
+    static TOLD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    unsafe extern "C" fn broken(_: *mut libc::c_void) -> libc::c_int {
+        0
+    }
+    unsafe extern "C" fn stay(_: *mut libc::c_void, _: *mut libc::c_void) {
+        // It is called again for whatever is still asked of the server; and when the session closes, the program
+        // may be ending already: another signal would leave it no time.
+        if !TOLD.swap(true, std::sync::atomic::Ordering::Relaxed) && !super::unix::is_ending() {
+            // SAFETY: a signal for this process.
+            unsafe { libc::kill(libc::getpid(), libc::SIGTERM) };
+        }
+    }
+    let Ok(RawDisplayHandle::Xlib(h)) = e.display_handle().map(|h| h.as_raw()) else { return };
+    let Some(d) = h.display else { return };
+    // SAFETY: the library is the one already loaded, both functions have had those types since they exist, and
+    // the connection is open. What they call neither unwinds nor touches the connection.
+    unsafe {
+        let lib = libc::dlopen(c"libX11.so.6".as_ptr(), libc::RTLD_NOW | libc::RTLD_NOLOAD);
+        if lib.is_null() {
+            return;
+        }
+        let (on_exit, on_error) = (libc::dlsym(lib, c"XSetIOErrorExitHandler".as_ptr()), libc::dlsym(lib, c"XSetIOErrorHandler".as_ptr()));
+        if !on_exit.is_null() && !on_error.is_null() {
+            std::mem::transmute::<*mut libc::c_void, unsafe extern "C" fn(*mut libc::c_void, Exit, *mut libc::c_void)>(on_exit)(d.as_ptr(), stay, std::ptr::null_mut());
+            // The usual one ends the program before it gets there.
+            std::mem::transmute::<*mut libc::c_void, unsafe extern "C" fn(Broken) -> Option<Broken>>(on_error)(broken);
+        }
+    }
 }
 /// Before the process ends. Inside an AppImage the files live in a mount that disappears
 /// when the first process ends: the windows it opened must end first.
@@ -111,7 +147,13 @@ pub fn soffice() -> Option<PathBuf> {
 
 /// Socket of the component's single window.
 pub fn instance_path(id: &str) -> Option<PathBuf> {
-    std::env::var_os("XDG_RUNTIME_DIR").filter(|d| !d.is_empty()).map(|d| Path::new(&d).join(format!("{id}.sock")))
+    let set = |v| std::env::var_os(v).filter(|d| !d.is_empty());
+    Some(instance_dir(set("XDG_RUNTIME_DIR")?.into(), set("FLATPAK_ID").as_deref()).join(format!("{id}.sock")))
+}
+/// In a Flatpak each start of the program has a folder of its own, and inside it one that all of them share.
+fn instance_dir(own: PathBuf, flatpak: Option<&OsStr>) -> PathBuf {
+    let shared = flatpak.map(|id| own.join("app").join(id)).filter(|d| d.is_dir());
+    shared.unwrap_or(own)
 }
 
 pub fn prepare_event_loop<T: 'static>(b: &mut winit::event_loop::EventLoopBuilder<T>) -> &mut winit::event_loop::EventLoopBuilder<T> {
@@ -296,5 +338,21 @@ impl crate::clip::Source for Clipboard {
             return self.1.read(mime);
         }
         self.0.as_mut()?.read(mime)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_flatpak_has_a_single_window_too() {
+        let d = testdir::TempDir::new("instance");
+        let (own, id) = (d.to_path_buf(), OsStr::new("org.example.App"));
+        assert_eq!(instance_dir(own.clone(), None), own);
+        // An old one, without that folder.
+        assert_eq!(instance_dir(own.clone(), Some(id)), own);
+        std::fs::create_dir_all(own.join("app/org.example.App")).unwrap();
+        assert_eq!(instance_dir(own.clone(), Some(id)), own.join("app/org.example.App"));
     }
 }

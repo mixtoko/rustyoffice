@@ -19,6 +19,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 
 ### Fixed
+- **What is not saved is kept when the session closes.** Told to end (the session closes, the computer goes off, the terminal it was started from is closed) or left without its window server, the program ended at once and what had been written since the last recovery copy was lost. Now it leaves a copy of everything first, also of what is half written in a cell, a header or a comment, and offers it the next time. Not on Windows yet.
 - **RustyCalc: Remove Duplicates with only some columns of a list selected takes whole rows away.** It took the cells of those columns alone, and what was left no longer matched the rest. The dialog says so, and it can be turned off.
 - RustyWriter: Enter at the start of a table that begins the document makes room over it; there was no way to write there.
 - **RustyCalc: shapes over the cells are drawn as they are**: what is behind a half-transparent one is seen, and so are gradients, patterns, dashes and shadows. They were of one solid colour, and an ODS lost them. Changing
@@ -41,6 +42,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: automatic hyphenation splits a text that does not say its language by the language it is in, not by the one in the preferences.
 
 ### Added
+- **A document whose name is almost as long as a disk takes can be saved.** The temporary file beside it had a longer one, and it failed; so did the copy of the previous version.
+- Saving through a symbolic link whose file is not there yet makes the file and leaves the link. It was replaced by the document.
+- Saving keeps the group, the access lists and the tags (`user.*`) of a file, and nobody else can read the new one while it is written.
+- On Linux nothing is left beside a document if the program is killed while it saves; on other systems, and on disks that do not let, what was left is removed when that document is saved a day later.
+- The Flatpak opens a second file in the window that is already open, as the other packages do.
+- A recovery copy that cannot be encrypted is told, as any other that cannot be made.
 - RustyCalc: the names of the workbook and of its tables are offered while a formula is typed, with the functions.
 - **RustyWriter: a click over a column of a table chooses it, and one beside a row, the row**; two clicks on the edge of a column make it as wide as its text needs. Chosen cells are painted whole, also the empty ones, and not only their text.
 - RustyCalc: "Values Only" is in the menu of the cells, without opening Paste Only.
