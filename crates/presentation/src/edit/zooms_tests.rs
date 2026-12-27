@@ -205,3 +205,29 @@ fn rows_of_pictures_fit() {
         assert!(v.iter().all(|c| c[0] > 9.9 && c[1] > 19.9 && c[0] + c[2] < 310.1 && c[1] + c[3] < 170.1 && c[2] > 1.), "{n}");
     }
 }
+/// The pictures of a summary change with it, where PowerPoint reads them and where others do.
+#[test]
+fn a_summary_of_another_size() {
+    let mut e = four();
+    let to = [0, 1].map(|i| (i, png(i as u8), format!("S{i}")));
+    let at = e.insert_summary_zoom(&to, ["Summary", "Summary", "Before"]).unwrap();
+    let inner = |e: &mut Editor| {
+        let x = e.xml(at).unwrap();
+        let z = first(&x.0.root, "summaryZmObj").unwrap();
+        let p = first(z, "spPr").unwrap().child("xfrm").unwrap();
+        let of = |k: &str, a: &str| p.child(k).unwrap().attr(a).unwrap().parse::<f64>().unwrap();
+        [of("off", "x"), of("off", "y"), of("ext", "cx"), of("ext", "cy")]
+    };
+    let mut f = Fonts::default();
+    let s = e.draw(at, &mut f).unwrap().1.iter().max_by(|a, b| (a.bbox[2] * a.bbox[3]).total_cmp(&(b.bbox[2] * b.bbox[3]))).map(|s| (s.id, s.bbox)).unwrap();
+    let before = inner(&mut e);
+    e.set_boxes(at, &[(s.0, [10., 10., s.1[2] / 2., s.1[3] / 4.])]).unwrap();
+    let after = inner(&mut e);
+    for (k, by) in [2., 4., 2., 4.].into_iter().enumerate() {
+        assert!((before[k] / by - after[k]).abs() < 60., "{before:?} {after:?}");
+    }
+    // Only moved, they stay as they are.
+    e.set_boxes(at, &[(s.0, [50., 60., s.1[2] / 2., s.1[3] / 4.])]).unwrap();
+    assert_eq!(inner(&mut e), after);
+    testdir::package::check("a summary of another size", &e.bytes().unwrap());
+}

@@ -19,6 +19,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 
 ### Fixed
+- RustyImpress: the pictures of a summary zoom that is made larger or smaller are of that size in PowerPoint too.
 - RustyImpress: what leads to another slide, zooms included, leads to its page in the PDF. It did nothing.
 - RustyImpress: "Use Destination Theme" pastes slides with the design of the one before them. After pasting some with their own design, it took that one.
 - RustyImpress: slides pasted go after all those chosen, and not after the first of them.
@@ -55,6 +56,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: automatic hyphenation splits a text that does not say its language by the language it is in, not by the one in the preferences.
 
 ### Added
+- RustyImpress: PowerPoint's Ctrl+L for the laser pointer and Ctrl+A for the arrow again, during the show.
 - **RustyImpress: any comment of a slide can be answered**, and not only those of the newest PowerPoint. The answers are kept in the file as PowerPoint 2013 and later read them.
 - **RustyImpress: PowerPoint's zooms of a slide, of a section and of a summary work.** They are seen with their picture and kept when saving; in the show, a click comes near the slide, and after the last one it goes back.
   Insert > Zoom puts them, and makes their pictures again: a summary is a slide with a picture of each part, that become sections. An ODP keeps them as pictures with a link, and says so.

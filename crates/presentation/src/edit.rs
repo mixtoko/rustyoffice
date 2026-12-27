@@ -1414,6 +1414,7 @@ impl Editor {
             let pa = prefix(&mut x.0.root, A, "a");
             for ((id, c), rows) in bboxes.iter().zip(&rows) {
                 let mut f = Self::shape_mut(&mut x.0, *id)?.clone();
+                zooms::fit_summary(&mut f, *c);
                 for s in sites_mut(&mut f) {
                     set_xfrm(&mut x.0, s, *c, &pa);
                     frame::scale_table(s, *c, rows);
