@@ -359,6 +359,7 @@ impl App {
         if let Some(View::Sheet(v)) = self.view() {
             a.can = v.writing.as_ref().map_or(a.can, |w| w.can_go_back());
             (a.align, a.list) = v.writing.as_ref().and_then(|w| w.paragraph()).map_or((0, 0), |p| (p.align, p.bullet));
+            a.v_align = v.writing.as_ref().map(|w| w.stands());
         }
         true
     }

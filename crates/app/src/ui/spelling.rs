@@ -764,6 +764,7 @@ impl App {
     /// After typing a space or a punctuation mark: autocorrection (see `autocorrect`).
     pub(super) fn autocorrect(&mut self, written: &str) {
         self.autocorrect_word(written, false);
+        self.just_typed();
         self.word_completion(written);
     }
     pub(super) fn spell_panel_closed(&self) -> bool {

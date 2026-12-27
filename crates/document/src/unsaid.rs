@@ -94,7 +94,7 @@ impl Look {
         if ours {
             return self.letters(p, true);
         }
-        let framed = q.borders.iter().chain([&q.border_between]).any(Option::is_some) || q.background.is_some() && !self.export || q.frame.is_some() || q.drop_cap.is_some();
+        let framed = q.borders.iter().chain([&q.border_between]).any(Option::is_some) || q.frame.is_some() || q.drop_cap.is_some();
         let placed = !item && (q.first_line.abs() > 0.5 || q.left > 0.5 && !was_listed && q.left > q.right) || q.rtl;
         let own = (q.before, q.after, q.line_spacing);
         let kind = (q.outline, item, q.left > 0.5, q.right > 0.5, cell);

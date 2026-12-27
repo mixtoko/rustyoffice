@@ -105,6 +105,8 @@ pub(in crate::ui) struct Extra {
     pub export: Option<super::stroke::draw_image::Job>,
     /// The same, of the show.
     pub film: Option<super::film_dialog::Chosen>,
+    /// Pages that go to files of their own.
+    pub pages_out: Option<super::page_files::PagesOut>,
     /// Another presentation that is being compared with this one.
     pub comparing: Option<super::versus::Comparing>,
     /// Shapes the next picture chosen will fill.

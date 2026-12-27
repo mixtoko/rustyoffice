@@ -593,7 +593,7 @@ pub fn duration_ms(s: &str) -> Option<u32> {
 }
 
 /// ODF angle in degrees (without a unit, tenths of a degree as LibreOffice used to write).
-fn degrees(s: &str) -> f64 {
+pub(crate) fn degrees(s: &str) -> f64 {
     let s = s.trim();
     let v = |x: &str| x.trim().parse::<f64>().unwrap_or(0.);
     if let Some(x) = s.strip_suffix("deg") {
@@ -755,19 +755,7 @@ impl<'a, 'b> Odp<'a, 'b> {
         Some(match (fill, veil) {
             (Fill::Solid(q), Some(v)) => Fill::Gradient(see_through(v, q.rgb)),
             (Fill::Gradient(mut g), Some(v)) => {
-                let v = see_through(v, 0);
-                if v.radial == g.radial && v.center == g.center && (v.radial || (v.angle - g.angle).abs() < 0.5) {
-                    // Both run the same way: each one has its stops.
-                    let at: Vec<f32> = g.stops.iter().chain(&v.stops).map(|s| s.0).collect();
-                    let mut stops: Vec<(f32, Color)> = at.into_iter().map(|p| (p, Color { rgb: shade_at(&g.stops, p).rgb, alpha: shade_at(&v.stops, p).alpha, auto: false })).collect();
-                    stops.light_sort_by(|a, b| a.0.total_cmp(&b.0));
-                    stops.dedup_by(|a, b| (a.0 - b.0).abs() < 1e-4 && a.1 == b.1);
-                    g.stops = stops;
-                } else {
-                    // Two that cross are not possible: the middle of the transparency.
-                    let mean = v.stops.iter().map(|s| s.1.alpha).sum::<f32>() / v.stops.len().max(1) as f32;
-                    g.stops.iter_mut().for_each(|s| s.1.alpha = mean);
-                }
+                self::veil(&mut g, see_through(v, 0));
                 Fill::Gradient(g)
             }
             (f, _) => f,
@@ -2434,7 +2422,7 @@ fn bullet(l: &El, level: usize, o: &Odp<'_, '_>) -> (Option<Bullet>, Option<Emu>
     (Some(v), margin, sang)
 }
 
-fn gradient(g: &El, alpha: f32) -> Gradient {
+pub(crate) fn gradient(g: &El, alpha: f32) -> Gradient {
     let begin = g.attr("draw:start-color").and_then(color).unwrap_or(0);
     let end = g.attr("draw:end-color").and_then(color).unwrap_or(0xFFFFFF);
     let c = |rgb| Color { rgb, alpha, auto: false };
@@ -2459,8 +2447,24 @@ fn gradient(g: &El, alpha: f32) -> Gradient {
     blend(g, stops)
 }
 
+/// A gradient with the transparency of another one.
+pub(crate) fn veil(g: &mut Gradient, v: Gradient) {
+    if v.radial == g.radial && v.center == g.center && (v.radial || (v.angle - g.angle).abs() < 0.5) {
+        // Both run the same way: each one has its stops.
+        let at: Vec<f32> = g.stops.iter().chain(&v.stops).map(|s| s.0).collect();
+        let mut stops: Vec<(f32, Color)> = at.into_iter().map(|p| (p, Color { rgb: shade_at(&g.stops, p).rgb, alpha: shade_at(&v.stops, p).alpha, auto: false })).collect();
+        stops.light_sort_by(|a, b| a.0.total_cmp(&b.0));
+        stops.dedup_by(|a, b| (a.0 - b.0).abs() < 1e-4 && a.1 == b.1);
+        g.stops = stops;
+    } else {
+        // Two that cross are not possible: the middle of the transparency.
+        let mean = v.stops.iter().map(|s| s.1.alpha).sum::<f32>() / v.stops.len().max(1) as f32;
+        g.stops.iter_mut().for_each(|s| s.1.alpha = mean);
+    }
+}
+
 /// A colour with the transparency of a `draw:opacity`, which runs like a gradient.
-fn see_through(g: &El, rgb: u32) -> Gradient {
+pub(crate) fn see_through(g: &El, rgb: u32) -> Gradient {
     let c = |v: f32| Color { rgb, alpha: v.clamp(0., 1.), auto: false };
     let mut stops: Vec<(f32, Color)> = g
         .all_items("loext:opacity-stop")

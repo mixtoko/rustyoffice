@@ -228,6 +228,10 @@ fn workbook_sheets_as_bookmarks_and_selection() {
         v.choose(::spreadsheet::Range { f0: 0, c0: 0, f1: 3, c1: 0 });
     }
     b.app.make(Action::Print);
+    // The selection is there to be asked for, and the whole sheet is what is printed.
+    assert_eq!(dialog(&b).what, 0);
+    let row = dialog(&b).rows.iter().position(|x| *x == Row::What).unwrap() as u8;
+    press(&mut b, Action::PrintDialog(Press::Choice(row, 1)));
     assert_eq!(dialog(&b).what, 1);
     until(&mut b, |a| a.imp.dialog.as_ref().is_some_and(|d| d.font.is_some()));
     assert!(sheet > 1 && dialog(&b).font.as_ref().unwrap().len() == 1);

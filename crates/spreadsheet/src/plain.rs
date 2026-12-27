@@ -153,7 +153,16 @@ enum Mark {
 }
 /// The letters, digits and signs that go together from there on.
 fn word_end(b: &[u8], i: usize) -> usize {
-    i + b[i..].iter().take_while(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'$' | b'.')).count()
+    const ONE: [bool; 256] = {
+        let (mut t, mut i) = ([false; 256], 0);
+        while i < 256 {
+            let c = i as u8;
+            t[i] = c.is_ascii_alphanumeric() || matches!(c, b'_' | b'$' | b'.');
+            i += 1;
+        }
+        t
+    };
+    i + b[i..].iter().take_while(|c| ONE[**c as usize]).count()
 }
 impl Original {
     /// `None` if there is anything in it that needs a closer look.

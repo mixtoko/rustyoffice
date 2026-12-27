@@ -355,6 +355,16 @@ impl WordView {
         let s = self.ordered_ends()?;
         Some(self.with_tables(s).unwrap_or(s))
     }
+    /// From the top of the first line chosen to the bottom of the last one, on the screen.
+    pub fn selected_span(&self) -> Option<(f32, f32)> {
+        let (a, b) = self.ordered_ends()?;
+        let line = |p: Pos| {
+            let t = self.pages.get(p.page_idx)?.texts.get(p.txt)?;
+            Some(self.to_screen(p.page_idx, [t.x, t.y, t.w, t.h]))
+        };
+        let (a, b) = (line(a)?, line(b)?);
+        Some((a[1].min(b[1]), (a[1] + a[3]).max(b[1] + b[3])))
+    }
     fn ordered_ends(&self) -> Option<(Pos, Pos)> {
         self.sel.map(|(a, b)| if a <= b { (a, b) } else { (b, a) }).filter(|(a, b)| a != b)
     }
@@ -706,6 +716,14 @@ impl WordView {
             self.which = (self.which as i32 + d).rem_euclid(n) as usize;
             self.show();
             self.select_match();
+        }
+    }
+    /// The result in turn is the one that is selected, if one of them is.
+    pub fn hit_selected(&mut self) {
+        let Some((a, _)) = self.ordered_sel() else { return };
+        let at = |h: &(usize, Vec<(usize, usize, usize)>)| h.0 == a.page_idx && h.1.first().is_some_and(|q| (q.0, q.1) == (a.txt, a.byte) || q.1 == 0 && q.0 == a.txt + 1);
+        if let Some(i) = self.matches.iter().position(at) {
+            self.which = i;
         }
     }
     /// The cursor goes to the result it is at, so it stays there once the search is closed.

@@ -56,6 +56,8 @@ pub(super) const FORMATS: [(&str, &str); 12] = [
     ("Científico  1,23E+03", "0.00E+00"),
     ("Fracción  1/2", "# ?/?"),
 ];
+/// The percentage of the list, that says it has two decimals. The button puts those it needs.
+pub(super) const TWO_DECIMALS: u8 = 5 + FORMATS.len() as u8;
 /// Code of the quick format `i`: currency and dates as the locale writes them.
 pub(super) fn quick_format(i: usize) -> &'static str {
     super::locale_ui::quick_format(i)
@@ -71,6 +73,24 @@ impl App {
         if let Some(v) = self.sheet_view() {
             v.saved_as(true);
         }
+    }
+    /// A percentage with the decimals that the chosen numbers need, up to two: none is seen as
+    /// another one. Two with no numbers, as nobody knows what will be typed.
+    fn percent_needed(&mut self) -> &'static str {
+        const KINDS: [&str; 3] = ["0%", "0.0%", "0.00%"];
+        let ranges = self.ranges();
+        let Some(v) = self.sheet_view() else { return KINDS[2] };
+        let Some(h) = v.sheet() else { return KINDS[2] };
+        let mut most = None;
+        for x in ranges.iter().flat_map(|r| h.in_range(*r)).filter_map(|(_, c)| v.workbook.number(c)) {
+            let whole = |x: f64| (x - x.round()).abs() <= 1e-9 * x.abs().max(1.);
+            let n = if whole(x * 100.) { 0 } else if whole(x * 1000.) { 1 } else { 2 };
+            most = most.max(Some(n));
+            if n == 2 {
+                break;
+            }
+        }
+        KINDS[most.unwrap_or(2)]
     }
     pub(super) fn sheet_view(&mut self) -> Option<&mut SheetView> {
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
@@ -435,7 +455,8 @@ impl App {
                     let (anchor, de) = c.arrowhead.map_or((c.pos, c.pos), |p| (p.1, p.2));
                     let n = ((de.0 as i64 + df).clamp(0, MAX_ROWS as i64 - 1) as u32, (de.1 as i64 + dc).clamp(0, MAX_COLS as i64 - 1) as u32);
                     self.señalar(if m.shift { anchor } else { n }, n);
-                } else if !c.field.text.starts_with('=') {
+                // A formula that is being gone over with the cursor stays.
+                } else if !c.field.text.starts_with('=') || c.field.cur == c.field.text.len() {
                     self.confirm_cell(df, dc);
                 } else {
                     c.field.plain_key(k, m, text);
@@ -607,8 +628,9 @@ impl App {
         let own = self.internal.take().filter(|c| c.0 == id && clean(&c.1.text) == clean(s));
         // Ctrl+Shift+V with something copied here: paste special.
         if let Some((c, sheet)) = own.as_ref().filter(|_| values).map(|c| (c.1.clone(), c.2)) {
+            let now = std::mem::take(&mut self.habits.values_now) && !c.cut;
             self.internal = own;
-            return self.open_paste_special(c, sheet);
+            return if now { self.paste_only(0) } else { self.open_paste_special(c, sheet) };
         }
         // What was copied can be pasted again, once it is; not what was cut.
         let copied = own.map(|(id, c, sheet)| (id, Arc::new(c), sheet));
@@ -736,6 +758,7 @@ impl App {
             }
             Action::VAlign(x) => Some(Restyle::VAlign([VAlign::Top, VAlign::Center, VAlign::Bottom][x as usize % 3])),
             Action::WrapText => Some(Restyle::Fit(!est.wrap_text)),
+            Action::Format(5) => Some(Restyle::Format(self.percent_needed().into())),
             Action::Format(i) => Some(Restyle::Format(quick_format(i as usize).into())),
             Action::Decimals(d) => Some(Restyle::Decimals(d)),
             Action::ClearFormat => Some(Restyle::Clear),
@@ -1052,6 +1075,11 @@ impl App {
                 HAlign::Right => 2,
                 _ => 9,
             },
+            v_align: Some(match e.v {
+                VAlign::Top => 0,
+                VAlign::Center => 1,
+                VAlign::Bottom => 2,
+            }),
             wrap_text: e.wrap_text,
             merged_at: h.merged_at(f, c).is_some(),
             format: format.into(),

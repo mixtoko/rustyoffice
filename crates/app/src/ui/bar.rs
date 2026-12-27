@@ -552,7 +552,7 @@ impl App {
                 self.hidden.iter().map(|(a, on)| op(mark(*on, hidden_label(*a, k)), "", *a)).collect()
             }
             // The text goes last, as it does everywhere.
-            Action::FormatMenu => (0..=8).chain([10, 11, 9]).map(|i| op(super::sheet::format_label(i), "", Action::Format(i as u8))).chain([rule(), op("Más formatos de número…", "", Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Format)))]).collect(),
+            Action::FormatMenu => (0..=8).chain([10, 11, 9]).map(|i| op(super::sheet::format_label(i), "", Action::Format(if i == 5 { super::sheet::TWO_DECIMALS } else { i as u8 }))).chain([rule(), op("Más formatos de número…", "", Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Format)))]).collect(),
             Action::BordersMenu => super::calc_quick::BORDERS.iter().map(|(s, k)| op(*s, "", Action::Borders(*k))).chain([rule(), op("Más bordes…", "", Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Borders)))]).collect(),
             Action::ChartMenu => [op("Gráficos recomendados…", "", Action::Data(super::data::DataAction::Advised)), rule()].into_iter().chain(::spreadsheet::objects::CHARTS.iter().chain(&::spreadsheet::objects::MODERN).enumerate().map(|(i, s)| op(*s, "", Action::Chart(i as u8)))).collect(),
             Action::StylesMenu => match self.view() {
@@ -1067,6 +1067,8 @@ pub(crate) struct Appearance {
     pub fill: Option<u32>,
     /// 0 left, 1 centre, 2 right, 3 justified.
     pub align: u8,
+    /// 0 top, 1 middle, 2 bottom, in a cell or in a shape of a sheet.
+    pub v_align: Option<u8>,
     pub wrap_text: bool,
     pub merged_at: bool,
     pub format: String,
@@ -1094,8 +1096,8 @@ pub(super) fn help(a: Action) -> &'static str {
         Action::Bold => "Negrita",
         Action::Italic => "Cursiva",
         Action::Underline => "Subrayado",
-        Action::MenuColor(false) => "Color de la letra",
-        Action::MenuColor(true) => "Color de fondo",
+        Action::MenuColor(false) | Action::LastColor(false) => "Color de la letra",
+        Action::MenuColor(true) | Action::LastColor(true) => "Color de fondo",
         Action::BordersMenu => "Bordes",
         Action::ChartMenu => "Insertar gráfico",
         Action::HAlign(0) => "Alinear a la izquierda",

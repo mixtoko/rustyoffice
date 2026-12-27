@@ -1200,10 +1200,6 @@ impl App {
         if mode == Mode::Pdf && has_comments && crate::formats::pdf(&self.tabs[self.current].path) {
             d.comments = Comments::Notes;
         }
-        if d.class == Class::Sheet && d.group.len() < 2 && d.workbook.as_ref().is_some_and(|l| l.3.is_some()) && mode == Mode::Print {
-            // With several cells selected, LibreOffice offers to print the selection.
-            d.what = 1;
-        }
         let em = self.sender.clone();
         if mode == Mode::Print {
             let prog = self.imp.programs.clone();

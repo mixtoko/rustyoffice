@@ -36,6 +36,42 @@ fn accept(b: &mut Bench) -> Option<String> {
     b.app.dialog.as_ref().and_then(|d| d.note.clone())
 }
 
+/// The pointer over a cell with a link of a formula works it out once, whatever it is asked for and however it moves
+/// inside, and never when it would cost too much: that is only for the click.
+#[test]
+fn links_of_formulas_are_not_worked_out_at_each_move() {
+    use crate::sheet_view::LINKS_WORKED_OUT as TIMES;
+    let mut b = Bench::new();
+    b.action(Action::New);
+    let mut cells: Vec<(u32, u32, String)> = (0..30_000).map(|f| (f, 5, "1".into())).collect();
+    cells.extend([(1, 0, "=HYPERLINK(\"#A\"&5+4)".into()), (3, 0, "=HYPERLINK(\"#C\"&SUM(F1:F30000)-29995)".into())]);
+    b.app.edit(|e, v| e.write(&mut v.workbook, 0, cells)).unwrap();
+    b.paint();
+    let place = |b: &mut Bench, a: &str| {
+        let q = view(b).bbox(r(a));
+        (q[0] + 5., q[1] + q[3] / 2.)
+    };
+    let times = |b: &mut Bench, a: &str, moves: usize| {
+        let (x, y) = place(b, a);
+        TIMES.set(0);
+        for k in 0..moves {
+            b.app.move_to(x + k as f32, y);
+        }
+        TIMES.get()
+    };
+    assert_eq!((times(&mut b, "A2", 20), b.app.target.clone()), (1, Some("#A9".into())));
+    assert_eq!((times(&mut b, "A4", 20), b.app.target.clone()), (1, None));
+    // Another content of the workbook is another link.
+    b.app.edit(|e, v| e.write(&mut v.workbook, 0, vec![(1, 0, "=HYPERLINK(\"#B7\")".into())])).unwrap();
+    assert_eq!((times(&mut b, "A2", 3), b.app.target.clone()), (1, Some("#B7".into())));
+    // The click finds out what the pointer did not.
+    let (x, y) = place(&mut b, "A4");
+    let ctrl = Mods { ctrl: true, ..Mods::default() };
+    b.app.press(x, y, ctrl, 1);
+    b.app.release(x, y);
+    assert_eq!(view(&mut b).selection().unwrap().0.a1(), "C5");
+}
+
 #[test]
 fn a_link_to_a_file() {
     let t = testdir::TempDir::new("cell-file-link");

@@ -6,6 +6,9 @@ use std::sync::Arc;
 
 const SLIDE: &str = "#slide:";
 const SHOW: &str = "#show:";
+/// A slide by its identifier in the file, and the first one of a section by its own.
+pub(crate) const SLIDE_ID: &str = "#sid:";
+pub(crate) const SECTION: &str = "#section:";
 /// Moves of the show a click can make: the name in the file and the one shown.
 pub const JUMPS: [(&str, &str); 6] = [("nextslide", "Diapositiva siguiente"), ("previousslide", "Diapositiva anterior"), ("firstslide", "Primera diapositiva"), ("lastslide", "Última diapositiva"), ("lastslideviewed", "Última diapositiva vista"), ("endshow", "Terminar la presentación")];
 

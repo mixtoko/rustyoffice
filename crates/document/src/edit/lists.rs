@@ -141,6 +141,25 @@ fn tw(p: f32) -> String {
     ((p * 20.).round() as i32).to_string()
 }
 
+/// The style of the paragraphs of the lists, and that of plain text.
+pub(super) struct ListStyle {
+    id: String,
+    normal: String,
+}
+impl ListStyle {
+    /// Gives it to a paragraph of plain text, or takes it away. A style that was chosen stays.
+    pub fn put(&self, e: &mut Editor, q: &mut Elem, on: bool) {
+        let now = q.child("pStyle").and_then(|s| s.attr("val")).unwrap_or_default();
+        if on && (now.is_empty() || now == self.normal) {
+            q.remove("pStyle");
+            let k = e.e("pStyle", &[("val", &self.id)]);
+            insert(q, k, PPR_ORDER);
+        } else if !on && now == self.id {
+            q.remove("pStyle");
+        }
+    }
+}
+
 impl Editor {
     fn numbering_tree(&mut self) -> R<(String, Tree)> {
         let is_blank = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:numbering xmlns:w=\"{W}\"/>");
@@ -287,6 +306,41 @@ impl Editor {
         insert(&mut a.root, x, NUMBERING_ORDER);
         n
     }
+    /// The style that plain text takes in a list, as in Word: with no space between its paragraphs.
+    /// To put one it is made if there is none, except where the list goes on from one without it.
+    pub(super) fn list_style(&mut self, first: Option<u32>, put: bool) -> R<Option<ListStyle>> {
+        const NAME: &str = "List Paragraph";
+        let i = self.styles_part()?;
+        let r = &self.others[i].tree.root;
+        let mut normal = String::new();
+        let mut id = None;
+        for s in r.elems().filter(|s| s.is("style") && s.attr("type").as_deref() == Some("paragraph")) {
+            if s.attr("default").is_some_and(|d| d == "1" || d == "true") {
+                normal = s.attr("styleId").unwrap_or_default();
+            }
+            if val(s, "name").is_some_and(|n| n.eq_ignore_ascii_case(NAME)) {
+                id = s.attr("styleId");
+            }
+        }
+        let plain = |s: &str| s.is_empty() || s == normal;
+        if put && first.and_then(|p| self.neighbor(p, -1)).and_then(|p| self.paragraph(p)).is_some_and(|p| p.prop.num.is_some_and(|n| n.0 > 0) && plain(&p.prop.style)) {
+            return Ok(None);
+        }
+        let id = match id {
+            Some(id) => id,
+            None if !put => return Ok(None),
+            None => {
+                let mut id = "ListParagraph".to_string();
+                while r.elems().any(|s| s.attr("styleId").is_some_and(|x| x.eq_ignore_ascii_case(&id))) {
+                    id.push('x');
+                }
+                let base = if normal.is_empty() { String::new() } else { format!("<w:basedOn w:val=\"{}\"/>", ooxml::tree::escape(&normal)) };
+                self.insert_style(&format!("<w:style xmlns:w=\"{W}\" w:type=\"paragraph\" w:styleId=\"{id}\"><w:name w:val=\"{NAME}\"/>{base}<w:qFormat/><w:pPr><w:contextualSpacing/></w:pPr></w:style>"))?;
+                id
+            }
+        };
+        Ok(Some(ListStyle { id, normal }))
+    }
     /// Puts the selected paragraphs in a list with these levels. With just the cursor in a
     /// list, it is the whole list that changes.
     pub fn set_list(&mut self, sel: Selection, levels: &[ListLevel]) -> R<Selection> {
@@ -313,6 +367,7 @@ impl Editor {
             None => self.define_list(&mut a, levels, now, &[], numbered),
         };
         self.q.set(&part, a.write());
+        let style = self.list_style(v.first().copied(), true)?;
         self.step(sel, false, |e| {
             for p in v {
                 let level = e.paragraph(p).and_then(|x| x.prop.num).filter(|n| n.0 > 0).map_or(0, |n| n.1);
@@ -328,6 +383,9 @@ impl Editor {
                 let Some(q) = x.child_mut("pPr") else { continue };
                 q.remove("numPr");
                 q.remove("ind");
+                if let Some(s) = &style {
+                    s.put(e, q, true);
+                }
                 insert(q, k, PPR_ORDER);
                 e.set_paragraph(pp, i, x);
             }

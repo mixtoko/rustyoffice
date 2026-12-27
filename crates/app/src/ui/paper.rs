@@ -90,7 +90,9 @@ impl App {
             self.notify("Espera a que termine de leerse");
             return None;
         }
-        let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0);
+        let text = self.proposed_name();
+        let p = self.tabs.get(self.current)?;
+        let base = text.as_deref().unwrap_or_else(|| p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0));
         let folder = p.path.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
         // A signed one comes back to be signed.
         let purpose = if self.signing.signs_export(p.id) { SavePurpose::SignedPdf } else { SavePurpose::Plain };

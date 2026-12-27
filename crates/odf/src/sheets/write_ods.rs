@@ -2078,17 +2078,22 @@ impl Xlsx {
                     let mut col_auto = 0u32;
                     let mut depth = 1;
                     while depth > 0 {
-                        match l.next()? {
-                            Ev::Open if l.name() == b"c" && depth == 1 => {
+                        let plain = if depth == 1 { l.plain_cell() } else { None };
+                        match if plain.is_some() { Ev::Open } else { l.next()? } {
+                            Ev::Open if plain.is_some() || l.name() == b"c" && depth == 1 => {
                                 let mut c = C { col: col_auto, ..Default::default() };
-                                let place = l.attr_bool(b"r").and_then(col_of_ref);
+                                let [place, style, kind, cm] = match &plain {
+                                    Some(x) => [Some(l.at(&x.place)), Some(l.at(&x.style)), Some(l.at(&x.kind)), None],
+                                    None => l.attrs([b"r", b"s", b"t", b"cm"]),
+                                };
+                                let place = place.and_then(col_of_ref);
                                 if let Some(k) = place {
                                     c.col = k;
                                 }
                                 col_auto = c.col + 1;
-                                c.s = l.attr_num::<usize>("s").unwrap_or(0);
-                                c.dynamic = !self.arrays.is_empty() && l.attr_bool(b"cm").is_some();
-                                c.t = match l.attr_bool(b"t") {
+                                c.s = style.and_then(ooxml::xml::number).unwrap_or(0);
+                                c.dynamic = !self.arrays.is_empty() && cm.is_some();
+                                c.t = match kind {
                                     Some(b"s") => b's',
                                     Some(b"inlineStr") => b'i',
                                     Some(b"str") => b'r',
@@ -2097,8 +2102,15 @@ impl Xlsx {
                                     Some(b"d") => b'd',
                                     _ => b'n',
                                 };
-                                c.picture = c.t == b'e' && !self.in_cells.is_empty() && picture_of(&self.in_cells, &l).is_some();
-                                let mut p2 = 1;
+                                c.picture = plain.is_none() && c.t == b'e' && !self.in_cells.is_empty() && picture_of(&self.in_cells, &l).is_some();
+                                if let Some(x) = &plain {
+                                    c.f = x.formula.as_ref().map(|r| ooxml::xml::unescape(l.at(r)).into_owned());
+                                    x.value.iter().for_each(|r| ooxml::xml::unescape_into(&mut c.v, l.at(r)));
+                                    if c.t == b'r' {
+                                        ooxml::unescape(&mut c.v);
+                                    }
+                                }
+                                let mut p2 = i32::from(plain.is_none());
                                 while p2 > 0 {
                                     match l.next()? {
                                         Ev::Open => match l.name() {

@@ -171,13 +171,22 @@ impl Editor {
         }
         (a, b)
     }
-    /// Takes away the space that is left over where some words were.
-    fn close_gap(&mut self, at: TextPos) -> R<TextPos> {
-        let gap = self.with_gap((at, at));
-        if gap.0 != gap.1 {
-            self.delete(gap)?;
+    /// Takes away the space that is left over where some words were, or are still struck out.
+    fn close_gap(&mut self, at: TextPos) -> R<()> {
+        let (mut a, mut b) = (at, at);
+        if self.doc.track_changes {
+            let f = self.fonts(at.p);
+            let struck: Vec<(u32, u32)> = runs(&f).filter(|(_, x)| x.deleted && x.len > 0).map(|(i, x)| (i, i + x.len)).collect();
+            struck.iter().for_each(|r| if r.0 <= b.i && b.i < r.1 { b.i = r.1 });
+            struck.iter().rev().for_each(|r| if r.0 < a.i && a.i <= r.1 { a.i = r.0 });
         }
-        Ok(gap.0)
+        let gap = self.with_gap((a, b));
+        if gap.1 != b {
+            self.delete((b, gap.1))?;
+        } else if gap.0 != a {
+            self.delete((gap.0, a))?;
+        }
+        Ok(())
     }
     /// Puts the spaces that some words need where they are now. Where they end up.
     fn set_apart(&mut self, sel: Selection) -> R<Selection> {
@@ -419,14 +428,14 @@ impl Editor {
         }
         let Some(sel) = self.words_of(sel) else { return self.move_text(sel, target, copies) };
         let b = self.normalized(sel).1;
-        let (closes, long) = (!copies && !self.doc.track_changes, self.len(a.p));
+        let long = self.len(a.p);
         self.as_one(|e| {
             let there = e.move_text(sel, target, copies)?;
             if there == sel {
                 return Ok(there);
             }
             let (mut s, mut t) = e.set_apart(there)?;
-            if closes && e.exists(a) {
+            if !copies && e.exists(a) {
                 // Where they were, after what has been put before.
                 let before = target.p == a.p && target.i <= a.i;
                 let i = if before { a.i + (e.len(a.p) + b.i - a.i).saturating_sub(long) } else { a.i };

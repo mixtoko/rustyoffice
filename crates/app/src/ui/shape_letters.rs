@@ -71,6 +71,7 @@ impl App {
             Some("just" | "dist") => 3,
             _ => s.across as u8,
         };
+        a.v_align = Some(s.down as u8);
         a.list = s.written.as_ref().and_then(|w| lists(&w.body).next()).map_or(0, |x| x.1);
     }
     /// Whether the orders of the paragraphs are for the text of a shape.

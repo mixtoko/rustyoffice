@@ -65,6 +65,12 @@ pub(crate) fn draw(a: &Art, turn: f32, w: f32, h: f32, made: &mut Kept) -> (Vec<
     }
     (under, over)
 }
+/// All of a shape that is not in a text, in a box of `w` × `h`, turned those degrees.
+pub fn alone(a: &Art, turn: f32, w: f32, h: f32) -> Vec<Command> {
+    let (mut under, over) = draw(a, turn, w, h, &mut Kept::default());
+    under.extend(over);
+    under
+}
 fn dash(l: &Line) -> render::Dash {
     l.own_dash.map_or_else(|| render::Dash::preset(&l.dash), |(long, gap)| render::Dash::Own(long, gap))
 }

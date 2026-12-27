@@ -1,0 +1,129 @@
+use super::*;
+use crate::ClickAction;
+
+/// A picture that differs in what follows its end.
+fn png(c: u8) -> Vec<u8> {
+    let mut v = vec![0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1F, 0x15, 0xC4, 0x89, 0, 0, 0, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0, 1, 0, 0, 5, 0, 1, 0x0D, 0x0A, 0x2D, 0xB4, 0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82];
+    v.push(c);
+    v
+}
+fn four() -> Editor {
+    let mut e = Editor::blank();
+    for _ in 0..3 {
+        e.new_slide(Some(0), 0).unwrap();
+    }
+    e
+}
+fn slide(b: &[u8], n: usize) -> String {
+    String::from_utf8(Package::from_bytes(b.to_vec()).unwrap().part(&format!("ppt/slides/slide{n}.xml")).unwrap()).unwrap()
+}
+#[test]
+fn zooms_are_put_drawn_and_saved() {
+    let mut f = Fonts::default();
+    let mut e = four();
+    let ids = e.insert_zooms(0, &[(2, png(200)), (3, png(100))], true).unwrap();
+    assert_eq!(ids.len(), 2);
+    let b = e.bytes().unwrap();
+    testdir::package::check("zooms", &b);
+    for mut e in [e, Editor::new(b).unwrap()] {
+        let z = e.zooms(0);
+        assert_eq!(z.iter().map(|z| (z.slides.clone(), z.back, z.ms, z.cover)).collect::<Vec<_>>(), [(2..3, true, 1000, false), (3..4, true, 1000, false)]);
+        let (page, shapes) = e.draw(0, &mut f).unwrap();
+        let there: Vec<_> = page.links.iter().filter_map(|l| e.action_of(&l.target)).collect();
+        assert_eq!(there, [ClickAction::Slide(2), ClickAction::Slide(3)]);
+        assert_eq!(page.commands.iter().filter(|c| matches!(c, Command::Image { .. })).count(), 2);
+        let b: Vec<_> = shapes.iter().filter(|s| z.iter().any(|z| z.shape == s.id)).map(|s| s.bbox).collect();
+        assert!(b.len() == 2 && b[0][0] + b[0][2] < b[1][0] && page.links[0].bbox == b[0], "{b:?}");
+    }
+}
+#[test]
+fn what_they_say_stays_true() {
+    let mut e = four();
+    let id = e.insert_zooms(0, &[(2, png(200))], false).unwrap()[0];
+    let sid = e.state.slides[2].sid;
+    // Of another size: PowerPoint keeps it twice.
+    e.set_boxes(0, &[(id, [10., 10., 100., 50.])]).unwrap();
+    let s = slide(&e.bytes().unwrap(), 1);
+    assert_eq!(s.matches("cx=\"1270000\" cy=\"635000\"").count(), 3, "{s}");
+    // The slide moves: it is the same one.
+    e.state.slides.swap(2, 3);
+    assert_eq!(e.zooms(0)[0].slides, 3..4);
+    e.state.slides.swap(2, 3);
+    // Without its slide it is a picture, and undoing gives it back.
+    e.delete_slide(2).unwrap();
+    assert!(e.zooms(0).is_empty());
+    let b = e.bytes().unwrap();
+    testdir::package::check("a zoom to nowhere", &b);
+    let s = slide(&b, 1);
+    assert!(!s.contains("sldZmObj") && s.contains("<p:pic>") && !s.contains("hlinksldjump"), "{s}");
+    e.undo(false);
+    assert!(slide(&e.bytes().unwrap(), 1).contains(&format!("sldId=\"{sid}\"")));
+}
+#[test]
+fn one_that_only_powerpoint_understands() {
+    let mut e = four();
+    e.insert_zooms(0, &[(2, png(200))], false).unwrap();
+    let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
+    let (a, b) = (x.find("<mc:Fallback>").unwrap(), x.find("</mc:Fallback>").unwrap() + 14);
+    q.set("ppt/slides/slide1.xml", format!("{}{}", &x[..a], &x[b..]).into_bytes());
+    let mut e = Editor::new(q.write().unwrap()).unwrap();
+    let page = e.draw(0, &mut Fonts::default()).unwrap().0;
+    assert_eq!(e.action_of(&page.links[0].target), Some(ClickAction::Slide(2)));
+    assert!(page.commands.iter().any(|c| matches!(c, Command::Image { .. })));
+}
+#[test]
+fn a_section_and_a_summary() {
+    let mut e = four();
+    e.add_section(2, "Two", "One").unwrap();
+    let ids: Vec<String> = e.section_ids().iter().map(|s| s.to_string()).collect();
+    e.insert_zooms(0, &[(2, png(200))], true).unwrap();
+    let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
+    let old = &x[x.find("<pslz:sldZm>").unwrap()..x.find("</pslz:sldZm>").unwrap() + 13];
+    let pr = &old[old.find("<pslz:zmPr").unwrap()..old.find("</pslz:sldZmObj>").unwrap()];
+    let section = |id: &str, kind: &str| format!("<z:{kind}ZmObj xmlns:z=\"urn:z\" sectionId=\"{id}\">{}</z:{kind}ZmObj>", pr.replace("pslz:", "z:"));
+    for (new, want) in [(format!("<z:sectionZm xmlns:z=\"urn:z\">{}</z:sectionZm>", section(&ids[1].to_lowercase(), "section")), vec![2..4]), (format!("<z:summaryZm xmlns:z=\"urn:z\">{}{}</z:summaryZm>", section(&ids[0], "summary"), section(&ids[1], "summary")), vec![0..2, 2..4])] {
+        q.set("ppt/slides/slide1.xml", x.replace(old, &new).into_bytes());
+        let mut e = Editor::new(q.write().unwrap()).unwrap();
+        assert_eq!(e.zooms(0).into_iter().map(|z| z.slides).collect::<Vec<_>>(), want);
+        assert!(e.zooms(0).iter().all(|z| z.back));
+        // It is kept when something else changes.
+        e.insert_text_box(0, [0., 0., 50., 50.]).unwrap();
+        assert!(slide(&e.bytes().unwrap(), 1).contains(&new));
+    }
+}
+#[test]
+fn pictures_made_again() {
+    let mut e = four();
+    e.insert_zooms(0, &[(2, png(200)), (3, png(200))], false).unwrap();
+    let n = e.renew_zooms(0, &mut |_, k| (k == 3).then(|| png(77))).unwrap();
+    assert_eq!(n, 1);
+    let page = e.draw(0, &mut Fonts::default()).unwrap().0;
+    let seen: Vec<bool> = page.commands.iter().filter_map(|c| if let Command::Image { data, .. } = c { Some(***data == *png(77)) } else { None }).collect();
+    assert_eq!(seen, [false, true]);
+    testdir::package::check("zooms with new pictures", &e.bytes().unwrap());
+    e.undo(false);
+    let page = e.draw(0, &mut Fonts::default()).unwrap().0;
+    assert!(page.commands.iter().all(|c| !matches!(c, Command::Image { data, .. } if ***data == *png(77))));
+}
+/// Numbers out of place, thousands of them, or nothing where something should be.
+#[test]
+fn damaged_ones() {
+    let mut e = four();
+    e.insert_zooms(0, &[(2, png(200))], true).unwrap();
+    let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
+    let old = &x[x.find("<pslz:sldZmObj").unwrap()..x.find("</pslz:sldZmObj>").unwrap() + 16];
+    let id = old.split('"').nth(1).unwrap().to_string();
+    for new in [String::new(), "<pslz:sldZmObj/>".into(), old.replace("sldId=\"", "sldId=\"-"), old.replace("sldId=\"", "sldId=\"99999999999"), old.replace("transitionDur=\"1000\"", "transitionDur=\"-4\"").replace("<p166:", "<p166x:").replace("</p166:", "</p166x:").replace("xmlns:p166=", "xmlns:p166x="), old.repeat(3000), format!("<pslz:sldZmObj sldId=\"{id}\"/>").repeat(3000)] {
+        q.set("ppt/slides/slide1.xml", x.replace(old, &new).into_bytes());
+        let mut e = Editor::new(q.write().unwrap()).unwrap();
+        e.draw(0, &mut Fonts::default()).unwrap();
+        assert!(e.zooms(0).len() <= MOST);
+        e.insert_text_box(0, [0., 0., 50., 50.]).unwrap();
+        Editor::new(e.bytes().unwrap()).unwrap().draw(0, &mut Fonts::default()).unwrap();
+        e.renew_zooms(0, &mut |_, _| None).unwrap();
+    }
+    assert!(e.insert_zooms(0, &[(99, png(1))], true).is_err() && e.insert_zooms(0, &[], true).is_err());
+}

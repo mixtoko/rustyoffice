@@ -55,6 +55,8 @@ const UPRIGHT: &str = " ro:upright=\"1\"";
 /// Height of a row of LibreOffice, in points, where the file says nothing.
 const DEFAULT_HEIGHT: f64 = 12.8;
 const DEFAULT_WIDTH: f64 = 2.258 * 72. / 2.54;
+/// Columns of a sheet of LibreOffice, up to 7.4.
+const OLD_MAX_COLS: u32 = 1024;
 /// That of a sheet of Excel, or of ours, saved as ODS.
 const EXCEL_WIDTH: f64 = 48.;
 
@@ -1977,6 +1979,11 @@ impl Ods {
         if h.outline.1.folded && end < MAX_COLS {
             h.cols.push(Col { begin: end, end: end + 1, folded: true, ..Default::default() });
         }
+        // LibreOffice says every column down to the last one: what the last ones have is the usual width of the
+        // sheet, which for one of Excel depends on its letters, and nobody gave it to the others by hand.
+        if let Some(usual) = h.cols.last().filter(|c| !self.own && (c.end == MAX_COLS || c.end == OLD_MAX_COLS)).and_then(|c| c.width) {
+            h.cols.iter_mut().filter(|c| c.width.is_some_and(|w| (w - usual).abs() < 0.05)).for_each(|c| c.fits = true);
+        }
         self.flush_pending(&mut h, &mut st, true);
         // Ours did not write the rows below until 0.5.0. Without rows there is nothing to give it to.
         if !st.whole || !st.measured && !self.own {
@@ -2946,8 +2953,9 @@ impl Ods {
         // It is asked for each thing of each paragraph. No style has as many parts as this.
         const PARTS: usize = 64;
         let find = |family: &str, name: &str, element: &str, k: &str| {
-            if family == "gradient" {
-                return self.common.get(&format!("/{name}")).filter(|n| n.is("gradient"))?.attr(k).map(String::from);
+            if matches!(family, "gradient" | "opacity" | "hatch" | "stroke-dash") {
+                let x = self.common.get(&format!("/{name}")).filter(|n| n.is(family))?;
+                return if k.is_empty() { Some(crate::slides::cell_fill::written(x)) } else { x.attr(k).map(String::from) };
             }
             if family == "font" {
                 return self.fonts.get(name).cloned();

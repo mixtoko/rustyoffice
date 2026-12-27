@@ -16,6 +16,14 @@ pub(super) struct Section {
     id: String,
     name: String,
 }
+impl Section {
+    pub(super) fn called(&self) -> &str {
+        &self.id
+    }
+    pub(super) fn is_called(&self, id: &str) -> bool {
+        self.id.eq_ignore_ascii_case(id)
+    }
+}
 type Held = Option<Arc<Section>>;
 /// Identifier, name and slides of each one, as in the file.
 type Listed = Vec<(String, String, Vec<u32>)>;

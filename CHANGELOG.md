@@ -3,6 +3,75 @@
 All notable changes to RustyOffice are listed here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, minor versions may change behaviour.
 
 ## [Unreleased]
+### Changed
+- **RustyWriter and RustyImpress: replacing keeps the capitals of what was found**, as Word does: "house" for "home" makes "House" of "Home" and "HOUSE" of "HOME". With "Match case" or a regular expression it is written as it is.
+- **RustyCalc: the % button shows the decimals that are needed**, up to two: 0.5 is 50% and 0.125 is 12.5%, and never 13%. "12.50%" in the list still gives two.
+- RustyWriter: the first letter of each cell of a table is made a capital when leaving it with Tab, as that of a sentence. It is one of the options of AutoCorrect.
+- RustyCalc: printing with several cells selected prints the sheet; the selection is one of the choices of the dialog.
+- RustyCalc: the message typed for a cell in *Data Validation* is shown when it is chosen, as in Excel. A box had to be ticked too.
+- RustyCalc: the results of a data table have the format of their formula, and the scenario summary closes its dialog.
+- **RustyImpress: going through slides with photos is faster**: a photo is brought to its size on the screen in two thirds of the time.
+- Every application takes 3 to 6 MB less memory when it starts: the code that runs then is together again.
+- **A format asked for with the cursor inside a word is for the whole word**, without selecting it, in RustyWriter and RustyImpress, as in Word, PowerPoint and LibreOffice. It was only for what was typed next.
+- **The colour buttons of the ribbon put the last colour at once**, which is seen in their icon: red letters and yellow behind until another is picked. The arrow beside them opens the palette.
+- **RustyCalc: an arrow ends the formula that is being typed** and goes to the next cell, as it already did with numbers and texts. After a sign or a parenthesis it still points at the cells.
+- **The search opens with the words that are selected**, or with what was looked for last; Enter goes to it.
+- **RustyWriter: the lines of a list go together, with no space between them**: plain text in a list takes the List Paragraph style, as in Word.
+- **A new document is offered to be saved, or exported as a PDF, with its first words as its name**, and a presentation with its title, instead of "Document 1".
+- RustyWriter: Backspace over whole rows, whole columns or a whole table takes them away; Delete still empties them.
+- With Microsoft Office's shortcuts, Ctrl+Shift+V in RustyCalc pastes the values at once, the menus say Ctrl+S, Ctrl+O and Ctrl+P (or those of its language) instead of those with F12, Ctrl+Shift+8 shows the formatting marks
+  and, in Spanish, Ctrl+Alt+O and Ctrl+Alt+L put a footnote and an endnote.
+- **RustyCalc: big workbooks open sooner**: a third fewer instructions for a big XLSX, and a quarter fewer for a big ODS, which is also saved with a quarter fewer. A big CSV no longer costs more than in 0.11.0.
+- RustyWriter: deleting a section break leaves the page numbers as the section that follows says, as in Word. They went on from the first number of the section that was gone.
+- RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
+
+### Fixed
+- **RustyWriter: Delete Rows and Delete Columns take away all the chosen ones**, and not only that of the cursor, in one step to undo. Two thousand rows go in a moment.
+- **RustyCalc: putting the filter buttons, or taking them away, leaves the rows hidden by hand or by the outline as they are.** It showed them all.
+- **RustyCalc: a total with decimals makes its column grow** instead of being seen as 1.17E+09, and a date typed in a protected sheet too, instead of #####.
+- RustyCalc: dotted and brick patterns are kept in an ODS, as the closest hatch in LibreOffice and exactly when opened again here.
+- RustyCalc: GETPIVOTDATA has the format of the table, and INDIRECT follows a sheet whose name changes.
+- RustyCalc: a screen reader says the name of each field of a dialog. *Code* was read as *Date*, and others as an option of the list beside them.
+- RustyImpress and RustyDraw: in a turned shape, the red line of a word goes under it, and so does the right button on it. A link in one is clicked where it is seen, in the show and in the PDF.
+- **RustyCalc: Remove Duplicates with only some columns of a list selected takes whole rows away.** It took the cells of those columns alone, and what was left no longer matched the rest. The dialog says so, and it can be turned off.
+- RustyWriter: Enter at the start of a table that begins the document makes room over it; there was no way to write there.
+- **RustyCalc: shapes over the cells are drawn as they are**: what is behind a half-transparent one is seen, and so are gradients, patterns, dashes and shadows. They were of one solid colour, and an ODS lost them. Changing
+  the colour or the line of one no longer takes away the rest.
+- **RustyCalc: the total of hours written with AM and PM goes past a day**: 52:30, and not 4:30 AM. So does a sum of them with SUMPRODUCT, or inside IF or IFERROR, which said 14:00 for 38:00, and the time between two is not an hour of the day.
+- **RustyCalc: the columns of an ODS that LibreOffice made from an Excel workbook grow for the amounts typed in them.** They were taken as chosen by hand, and ##### was seen.
+- RustyCalc: what is typed over a link that is selected in the text of a shape is all in the link, and not only its first letter.
+- RustyCalc: an account or a card number kept as a text makes its column grow if the next cell has something. It was cut, and looked like another one.
+- **RustyImpress and RustyDraw: Replace Font also changes the letters of charts and notes.** They kept the old one.
+- RustyImpress: the bullet of a paragraph that begins with a link has the colour of the text, not that of the link.
+- RustyDraw: *delete slide*, as Office calls it, finds Delete Page in every language.
+- **RustyWriter: with the changes tracked, what is typed after a commented word is no longer inside the comment**, nor what is typed after a commented link.
+- **RustyWriter: a word dragged to another place with the changes tracked leaves one space**, not two, once they are accepted.
+- RustyWriter: *Replace All*, and changing a misspelled word everywhere, also reach a word with a box or a picture anchored among its letters.
+- RustyWriter, web pages: the color behind a paragraph is read and saved, and `<mark>` stays.
+- RustyWriter and RustyCalc: the ribbon shows pressed the vertical alignment of the cell.
+- RustyWriter: automatic hyphenation splits a text that does not say its language by the language it is in, not by the one in the preferences.
+
+### Added
+- **A small bar with the font, the size, bold, colors and lists comes up beside a text chosen with the mouse**, in RustyWriter, in slides and in a cell being written. It is faint until the mouse goes to it, leaves with the keyboard or by going away, and can be turned off in Preferences > Writing. Screen readers do not hear of it.
+- RustyCalc: VSTACK, HSTACK, TOCOL and TOROW take the same cells of several sheets, `=VSTACK(Jan:Dec!A2:D7)`, as in Excel.
+- RustyCalc: a cell with HYPERLINK is a link that can be followed with Ctrl+click, and one to a sheet can be typed without its `#`: `Sheet2!B3`.
+- **RustyImpress: PowerPoint's zooms of a slide, of a section and of a summary work.** They are seen with their picture and kept when saving; in the show, a click comes near the slide, and after the last one it goes back.
+  Insert > Slide Zoom… puts them, and Update Zoom Pictures makes their pictures again. An ODP keeps them as pictures with a link, and says so.
+- **A document whose name is almost as long as a disk takes can be saved.** The temporary file beside it had a longer one, and it failed; so did the copy of the previous version.
+- Saving through a symbolic link whose file is not there yet makes the file and leaves the link. It was replaced by the document.
+- Saving keeps the group, the access lists and the tags (`user.*`) of a file, and nobody else can read the new one while it is written.
+- On Linux nothing is left beside a document if the program is killed while it saves; on other systems, and on disks that do not let, what was left is removed when that document is saved a day later.
+- The Flatpak opens a second file in the window that is already open, as the other packages do.
+- A recovery copy that cannot be encrypted is told, as any other that cannot be made.
+- RustyCalc: the names of the workbook and of its tables are offered while a formula is typed, with the functions.
+- **RustyWriter: a click over a column of a table chooses it, and one beside a row, the row**; two clicks on the edge of a column make it as wide as its text needs. Chosen cells are painted whole, also the empty ones, and not only their text.
+- RustyCalc: "Values Only" is in the menu of the cells, without opening Paste Only.
+- RustyWriter: a right click on a table of contents offers updating it.
+- RustyCalc: the cell of a total of a table has an arrow with its functions (Alt+Down too), as in Excel.
+- RustyCalc: how much is seen through a shape and the dashes of its line, in its dialog.
+- **RustyImpress and RustyDraw: an eyedropper** (Format > Eyedropper, and in every list of colours) takes a colour of the slide for the letters, the area, the outline or a field of a dialog. The colour it would take is seen beside the mouse.
+- **RustyDraw: a page is turned with all it has** (Page > Rotate Page Right, and Left), also a page of a PDF. Tables and charts go to their new place, but stay upright.
+- **RustyDraw: Extract Pages and Split into Several PDFs** (Page menu): the pages you choose go to a PDF or to another drawing, and all of them to several PDFs, every so many pages or by groups such as 1-3, 4, 5-8. No file is written over, and hidden pages come out too if they are chosen.
 
 ## [0.12.1-alpha] - 2026-12-27
 

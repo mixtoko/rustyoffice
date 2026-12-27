@@ -46,6 +46,9 @@ impl App {
         if h.validation(f, c).is_some_and(|x| x.class == ::spreadsheet::validation::Class::List && x.dropdown) {
             return self.drop_down_list();
         }
+        if super::calc_tables::total_in(&h, f, c).is_some() && h.validation(f, c).is_none() {
+            return self.open_total_list();
+        }
         let b = v.seen(v.bbox(h.merged_at(f, c).unwrap_or(Range::single(f, c))));
         let inside = |q: &[f32; 4]| {
             let (x, y) = (q[0] + q[2] / 2., q[1] + q[3] / 2.);

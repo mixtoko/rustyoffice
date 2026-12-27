@@ -144,7 +144,7 @@ fn with_cell(b: Vec<u8>, csv: bool, sheet: usize, pos: (u32, u32), text: String)
     }
 }
 /// Extension of the copy: it says how to read it back.
-fn copy_ext(p: &Tab) -> String {
+pub(super) fn copy_ext(p: &Tab) -> String {
     if p.editor.as_ref().is_some_and(|e| e.is_csv()) && matches!(p.view, View::Sheet(_)) {
         return "csv".into();
     }
@@ -492,7 +492,7 @@ impl App {
                     Some(t) => super::unaccepted::put(b, &t),
                     None => b,
                 };
-                Ok(crate::encrypted::seal(password.as_ref(), restrict(b)).ok().map(|b| (b, without)))
+                crate::encrypted::seal(password.as_ref(), restrict(b)).map(|b| Some((b, without)))
             })),
             (Err(e), _) => self.tabs[i].note = Some(trf!("No se ha podido hacer la copia de recuperación: {}", e)),
             _ => {}

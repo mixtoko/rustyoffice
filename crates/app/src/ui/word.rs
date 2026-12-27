@@ -299,6 +299,8 @@ impl App {
             Action::Page(q) => self.edit_word(|e, s| e.page(s, q)),
             Action::PageBreak => self.break_page(|e, s| e.page_break(s)),
             Action::Table(f, c) => self.edit_word(|e, s| e.insert_table(s, f as usize, c as usize)),
+            // All the chosen ones go, and not only the one of the cursor.
+            Action::TableCells(column, true) => self.edit_word(|e, s| if column { e.remove_columns(s) } else { e.remove_rows(s) }),
             Action::TableCells(column, removes) => self.edit_word(|e, s| e.table(s.1, column, removes)),
             Action::RemoveTable => self.edit_word(|e, s| e.remove_table(s.1)),
             _ => {}
@@ -434,7 +436,9 @@ impl App {
                     return true;
                 }
                 let d = if k == Key::Backspace { -1 } else { 1 };
+                self.note_erasing(d, m.ctrl);
                 self.erase(d, m.ctrl);
+                self.note_erased();
             }
             Key::Enter if m.ctrl => self.break_page(|e, s| e.page_break(s)),
             Key::Enter if m.shift => self.edit_word(|e, s| e.write(s, "\n", &[])),
@@ -443,6 +447,9 @@ impl App {
                 if !self.accept_completion() && !self.auto_line() {
                     self.autocorrect_word("", true);
                     self.edit_word(|e, s| {
+                        if let Some(r) = e.split_over_table(s) {
+                            return r;
+                        }
                         if look.is_empty() {
                             return e.split(s);
                         }
@@ -457,7 +464,10 @@ impl App {
                     });
                 }
             }
-            Key::Tab if in_table => self.edit_word(|e, s| e.adjacent_cell(s.1, if m.shift { -1 } else { 1 })),
+            Key::Tab if in_table => {
+                self.autocorrect_cell_left();
+                self.edit_word(|e, s| e.adjacent_cell(s.1, if m.shift { -1 } else { 1 }))
+            }
             Key::Tab if in_list && at_line_start || m.shift => self.edit_word(|e, s| e.paragraphs_with(s, &ParaFormat::Level(if m.shift { -1 } else { 1 }))),
             // Over several items it changes their level.
             Key::Tab if v.over_items() => self.edit_word(|e, s| e.paragraphs_with(s, &ParaFormat::Level(1))),
@@ -513,11 +523,13 @@ impl App {
         self.auto_rules(true).is_some_and(|r| r.word_spaces)
     }
     /// What is chosen, or what is beside the cursor, with Delete or Backspace.
-    fn erase(&mut self, d: i32, word: bool) {
+    pub(super) fn erase(&mut self, d: i32, word: bool) {
         let words = self.word_spaces();
         self.edit_word(|e, s| {
             if s.0 == s.1 {
                 e.delete_forward(s.1, d, word)
+            } else if let Some(r) = if d < 0 { e.delete_whole_cells(s) } else { None } {
+                r
             } else if words && e.words_of(s).is_some() {
                 e.delete_words(s, d < 0)
             } else if d < 0 {

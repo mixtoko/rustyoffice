@@ -189,7 +189,7 @@ impl Store {
         }));
         let _ = rx.recv_timeout(max);
     }
-    fn name(&self, id: u64, ext: &str) -> PathBuf {
+    pub fn name(&self, id: u64, ext: &str) -> PathBuf {
         self.dir.join(format!("{}-{id}.{ext}", self.key))
     }
     fn session_file(&self) -> PathBuf {

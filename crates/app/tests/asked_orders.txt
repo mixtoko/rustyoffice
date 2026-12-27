@@ -452,7 +452,7 @@ redondear esquinas	Impress(Extra(Place(1)))
 espejo	Impress(Drawing(Flip(true)))
 emoji	Herr(SpecialChars)
 nota al pie	-
-zoom de diapositiva	-
+zoom de diapositiva	Impress(Extra(Obj(Deck(Zoom))))
 marca de agua	ExportPdf
 comprimir pdf	ExportPdf
 =es draw
@@ -550,13 +550,13 @@ propiedades	Herr(Properties)
 buscar	Find
 reemplazar	Keys(Replace)
 ortografía	Spell(Check)
-girar página	Impress(Drawing(Tool(PageDialog)))
+girar página	Impress(Extra(Obj(Deck(TurnPage(true)))))
 escala	Impress(Drawing(Tool(PageDialog)))
 tamaño a3	Impress(Drawing(Tool(PageDialog)))
 apaisado	Impress(Drawing(Tool(PageDialog)))
 unir pdf	Impress(Extra(Obj(Deck(Pages))))
 dividir pdf	ExportPdf
-extraer páginas	ExportPdf
+extraer páginas	Impress(Extra(Obj(Deck(Extract))))
 pasar a pdf	ExportPdf
 firmar pdf	Signing(ExportSigned)
 unir formas	Impress(Extra(Obj(Curve(Combine(0)))))
@@ -871,7 +871,7 @@ dimension line	Impress(Drawing(Tool(MeasureTool)))
 redact	>Herramientas/Censurar
 hyperlink	Herr(Link)
 paste special	Impress(Extra(Obj(Deck(PasteSpecial))))
-rotate page	Impress(Drawing(Tool(PageDialog)))
+rotate page	Impress(Extra(Obj(Deck(TurnPage(true)))))
 scale	Impress(Drawing(Tool(PageDialog)))
 landscape	Impress(Drawing(Tool(PageDialog)))
 merge pdf	Impress(Extra(Obj(Deck(Pages))))
