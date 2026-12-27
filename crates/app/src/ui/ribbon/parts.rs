@@ -41,6 +41,8 @@ pub(in crate::ui) enum Part {
     Edge(bool),
     /// The number of the page, there.
     PageNumber(bool),
+    /// «Página 1 de 3», at the foot of the page unless a header is being written.
+    PageOf,
     /// The number of the page at the foot or, if the header or the footer is being written, at the cursor.
     PageNumberHere,
     /// The rows of the cursor are seen again at the top of each page of the table.
@@ -84,6 +86,13 @@ const LINES: [(&str, [bool; 4]); 6] = [
     ("Sin bordes", [false; 4]),
     ("Borde exterior", [true; 4]),
 ];
+/// The other two that the cells of a table have, after those of [`LINES`].
+const CELL_LINES: [&str; 2] = ["Todos los bordes", "Bordes interiores"];
+/// What is chosen of a table, with the lines of its outside and whether it has any inside.
+struct CellLines {
+    now: [Option<document::Side>; 4],
+    inside: bool,
+}
 /// The rules in the list of the ribbon: what they are called, and the kind and the operator that
 /// the dialog begins with.
 const RULES: [(&str, u8, u8); 14] = [
@@ -224,37 +233,52 @@ impl App {
                 let there = matches!(self.view(), Some(View::Word(v)) if v.editing_story());
                 return self.make(if there { Action::Writer(writer::Extra::TextField(0)) } else { part(Part::PageNumber(true)) });
             }
-            Part::PageNumber(footer) => {
-                if self.to_edge(footer) {
+            Part::PageNumber(_) | Part::PageOf => {
+                let there = p == Part::PageOf && matches!(self.view(), Some(View::Word(v)) if v.editing_story());
+                if there || self.to_edge(p != Part::PageNumber(false)) {
                     // Alone in the middle; with something else, where the cursor is.
                     let empty = matches!(self.view(), Some(View::Word(v)) if v.current_selection().zip(v.editor()).is_some_and(|(s, e)| e.paragraph(s.1.p).is_some_and(|p| p.text().is_empty())));
                     if empty {
                         self.make(Action::HAlign(1));
                     }
-                    self.make(Action::Writer(writer::Extra::TextField(0)));
+                    self.drop_page_number();
+                    self.make(if p == Part::PageOf { Action::WriterLayout(Am::PageXOfY) } else { Action::Writer(writer::Extra::TextField(0)) });
                 }
             }
             Part::Borders => {
-                let now = self.lines_now();
+                let cells = self.cell_lines();
+                let now = cells.as_ref().map(|c| c.now.map(|s| s.is_some())).or_else(|| self.lines_now());
                 let mut v = vec![];
                 for (i, (s, l)) in LINES.iter().enumerate() {
                     if i == 4 {
                         v.push(rule());
                     }
-                    let on = now.is_some_and(|n| if l.contains(&true) && *l != [true; 4] { (0..4).all(|j| !l[j] || n[j]) } else { n == *l });
+                    let inside = cells.as_ref().is_some_and(|c| c.inside);
+                    let on = now.is_some_and(|n| if l.contains(&true) && *l != [true; 4] { (0..4).all(|j| !l[j] || n[j]) } else { n == *l && !inside });
                     v.push(entry(on, crate::lang::tr(s).to_string(), Part::Border(i as u8)));
+                }
+                if let Some(c) = &cells {
+                    for (i, s) in CELL_LINES.iter().enumerate() {
+                        let on = c.inside && (i == 1 || now == Some([true; 4]));
+                        v.push(entry(on, crate::lang::tr(s).to_string(), Part::Border((LINES.len() + i) as u8)));
+                    }
                 }
                 let row = |a| menus::row_of(Kind::Writer, a).and_then(|f| f.row.name()).map_or("", menus::named);
                 let line = Action::WriterLayout(Am::Tool(crate::ui::writer_layout::tools::Tool::Line));
                 v.extend([rule(), op(format!("{}{}", bar::NO_MARK, row(line)), "", line), op(format!("{}{}", bar::NO_MARK, crate::lang::tr("Más bordes…")), "", part(Part::MoreBorders))]);
                 self.open_menu(x, y, v);
             }
+            Part::MoreBorders if self.cell_lines().is_some() => return self.make(Action::WriterLayout(Am::TableBorders)),
             Part::MoreBorders => self.open_para_form(3),
             Part::HeaderRows => {
                 let on = self.part_on(p) == Some(true);
                 return self.make(Action::WriterLayout(Am::Cells(3, !on as u8)));
             }
             Part::Border(i) => {
+                if let Some(c) = self.cell_lines() {
+                    self.put_cell_lines(&c, i as usize);
+                    return None;
+                }
                 let (Some((_, l)), now) = (LINES.get(i as usize), self.lines_now().unwrap_or_default()) else { return None };
                 // One side is put or taken away; the others stay.
                 let one = l.contains(&true) && *l != [true; 4];
@@ -319,6 +343,68 @@ impl App {
         let Some(View::Word(v)) = self.view() else { return None };
         let at = v.current_selection()?.1.p;
         v.with_editor(|e| e.paragraph(at).map(|p| p.prop.borders.map(|b| b.is_some()))).flatten()
+    }
+    /// With only the number of the page in the paragraph of the cursor, the new one goes in its place.
+    fn drop_page_number(&mut self) {
+        let Some(View::Word(v)) = self.view() else { return };
+        let Some(p) = v.current_selection().map(|s| s.1.p) else { return };
+        let only = v.editor().and_then(|e| e.paragraph(p)).is_some_and(|q| {
+            use document::RunContent::{PageCount, PageNum, Text};
+            let (mut any, mut rest) = (false, String::new());
+            for c in &q.chunks {
+                match &c.content {
+                    PageNum | PageCount => any = true,
+                    Text(t) => rest += t,
+                    _ => return false,
+                }
+            }
+            any && (rest.trim().is_empty() || rest == format!("{}{}", crate::lang::tr("Página "), crate::lang::tr(" de ")))
+        });
+        if only {
+            self.edit_word(|e, _| {
+                let at = |i| document::edit::TextPos { p, i };
+                e.write((at(0), at(e.len(p))), "", &[])
+            });
+        }
+    }
+    /// The lines of the chosen cells, or of the cell of the cursor: with nothing selected, or all of
+    /// a cell or more, it is them that get the borders, and not their paragraphs.
+    fn cell_lines(&self) -> Option<CellLines> {
+        let Some(View::Word(v)) = self.view() else { return None };
+        let s = v.current_selection()?;
+        v.with_editor(|e| {
+            let one = |p: u32| Some(e.cell_text(p)?.borders);
+            let Some(k) = e.cell_block(s.0.p, s.1.p) else {
+                let whole = || {
+                    let (a, b) = e.normalized(s);
+                    let out = |p, d| e.neighbor(p, d).is_none_or(|q| !e.same_cell(p, q));
+                    e.same_cell(a.p, b.p) && a.i == 0 && b.i == e.len(b.p) && out(a.p, -1) && out(b.p, 1)
+                };
+                return (s.0 == s.1 || whole()).then_some(CellLines { now: one(s.1.p)?, inside: false });
+            };
+            let (first, last) = (k.rows.first()?, k.rows.last()?);
+            let at = |row: &Vec<Vec<u32>>, end: bool| one(*if end { row.last() } else { row.first() }?.first()?);
+            let (a, b) = (at(first, false)?, at(last, true)?);
+            // The corners are enough: a mixed block shows as they are.
+            let inside = if first.len() > 1 { a[1] } else { None }.or(if k.rows.len() > 1 { a[2] } else { None }).is_some();
+            Some(CellLines { now: [a[0], b[1], b[2], a[3]], inside })
+        })
+        .flatten()
+    }
+    fn put_cell_lines(&mut self, c: &CellLines, i: usize) {
+        use document::edit::{CellLine, LineKind, Sides};
+        let all = Sides { top: true, right: true, bottom: true, left: true, rows: true, columns: true };
+        let one = LINES.get(i).filter(|l| l.1.contains(&true) && l.1 != [true; 4]);
+        let (sides, on) = match (one, i) {
+            (Some((_, l)), _) => (Sides { top: l[0], right: l[1], bottom: l[2], left: l[3], ..Sides::default() }, !(0..4).all(|j| !l[j] || c.now[j].is_some())),
+            (_, 4) => (all, false),
+            (_, 5) => (Sides { rows: false, columns: false, ..all }, true),
+            (_, 6) => (all, true),
+            _ => (Sides { rows: true, columns: true, ..Sides::default() }, !c.inside),
+        };
+        // Like the ones that are there.
+        let (width, color) = c.now.iter().flatten().next().map_or((0.5, 0), |s| (s.thickness, s.color));
+        self.edit_word(|e, s| e.cell_borders(s, sides, on.then_some(CellLine { kind: LineKind::Single, width, color })));
     }
     /// Whether what a button does is on, for those that stay on.
     pub(super) fn part_on(&self, p: Part) -> Option<bool> {

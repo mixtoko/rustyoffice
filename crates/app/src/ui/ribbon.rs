@@ -542,6 +542,13 @@ impl App {
             Op::ListMenu(t, g, i, s) => {
                 let v = self.ribbon_list(t, g, i, s);
                 let (x, y) = self.areas.iter().find(|z| z.1 == ribbon(o)).map_or(self.menu_pos, |z| (z.0[0], z.0[1] + z.0[3] + 1.));
+                // A list with only another list in it: that one.
+                if let [one] = &v[..] {
+                    if let Some(a) = one.order.filter(|a| !one.off && drops(*a)) {
+                        self.menu_pos = (x, y);
+                        return self.make(a);
+                    }
+                }
                 self.open_menu(x, y, v);
             }
             Op::Group(g) => self.ribbon.fly = if self.ribbon.fly == Some(Fly::Group(g)) { self.is_folded().then_some(Fly::Tab) } else { Some(Fly::Group(g)) },

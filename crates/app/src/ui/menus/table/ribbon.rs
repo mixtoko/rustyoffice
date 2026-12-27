@@ -518,7 +518,7 @@ const INSERT_IN_WRITER: &[Set] = &[
     ),
     set("Símbolos", ic::OMEGA, 3, &[Big(ic::EQUATION, "", Action::Equation), Big(ic::OMEGA, "Caracteres especiales", wr(Wr::SpecialChars)), BigList(ic::FORM, "Formulario", &[on(Action::Shared(Cmd::Form(Fo::Menu))), Entry::Rest("Insertar")])]),
 ];
-const PAGE_NUMBERS: &[Entry] = &[Named("Principio de página", part(Part::PageNumber(false))), Named("Final de página", part(Part::PageNumber(true))), Named("Posición actual", wr(Wr::TextField(0))), Bar, Named("Página X de Y", wl(Am::PageXOfY)), Bar, Named("Formato de los números de página…", wl(Am::PageNumbers))];
+const PAGE_NUMBERS: &[Entry] = &[Named("Principio de página", part(Part::PageNumber(false))), Named("Final de página", part(Part::PageNumber(true))), Named("Posición actual", wr(Wr::TextField(0))), Bar, Named("Página X de Y", part(Part::PageOf)), Bar, Named("Formato de los números de página…", wl(Am::PageNumbers))];
 /// While the header or the footer is written.
 const EDGE_WRITER: &[Set] = &[
     set("Encabezado y pie", ic::HEADER, 6, &[Small(ic::HEADER, "", Action::OpenHeaderFooter(false)), Small(ic::FOOTER, "", Action::OpenHeaderFooter(true)), SmallBoth(ic::PAGE_NUMBER, "Número de página", part(Part::PageNumberHere), PAGE_NUMBERS)]),

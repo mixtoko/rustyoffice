@@ -519,3 +519,5 @@ Komitet spotkał się we wtorek, aby porozmawiać o planach nowej szkoły, i cz�
 Eye(
 Object(Pane)
 Object(Properties)
+Ribbon(Part(PageOf))
+WriterLayout(PageXOfY)
