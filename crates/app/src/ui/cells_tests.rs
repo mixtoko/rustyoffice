@@ -365,6 +365,8 @@ fn an_account_grows_its_column() {
     // With nothing next to it, it is seen whole over the next cells.
     write(&mut b, "E1", "'21000418401234567891");
     assert_eq!(width(&mut b, 4), usual);
+    write(&mut b, "F1", "x");
+    assert!(width(&mut b, 4) > usual * 1.5);
 }
 /// What the program writes is seen: the column grows, unless somebody chose its width.
 #[test]

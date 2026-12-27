@@ -11,7 +11,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - **RustyCalc: shapes over the cells are drawn as they are**: what is behind a half-transparent one is seen, and so are gradients, patterns, dashes and shadows. They were of one solid colour, and an ODS lost them. Changing
   the colour or the line of one no longer takes away the rest.
-- **RustyCalc: the total of hours written with AM and PM goes past a day**: 52:30, and not 4:30 AM. So does a sum of them, and the time between two is not an hour of the day.
+- **RustyCalc: the total of hours written with AM and PM goes past a day**: 52:30, and not 4:30 AM. So does a sum of them with SUMPRODUCT, or inside IF or IFERROR, which said 14:00 for 38:00, and the time between two is not an hour of the day.
 - **RustyCalc: the columns of an ODS that LibreOffice made from an Excel workbook grow for the amounts typed in them.** They were taken as chosen by hand, and ##### was seen.
 - RustyCalc: what is typed over a link that is selected in the text of a shape is all in the link, and not only its first letter.
 - RustyCalc: an account or a card number kept as a text makes its column grow if the next cell has something. It was cut, and looked like another one.

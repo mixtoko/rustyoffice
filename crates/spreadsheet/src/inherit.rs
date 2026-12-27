@@ -91,7 +91,12 @@ pub(crate) fn sum_code(code: &str) -> String {
 }
 fn is_total(e: &Expr) -> bool {
     match e {
-        Expr::F(n, _) => matches!(n.as_str(), "SUM" | "SUMIF" | "SUMIFS" | "SUBTOTAL"),
+        Expr::F(n, v) => match n.as_str() {
+            "SUM" | "SUMIF" | "SUMIFS" | "SUMPRODUCT" | "SUBTOTAL" => true,
+            "IFERROR" | "IFNA" | "ROUND" | "MROUND" => v.first().is_some_and(is_total),
+            "IF" => v.iter().skip(1).take(2).any(is_total),
+            _ => false,
+        },
         Expr::Bin("+" | "-", a, b) => is_total(a) || is_total(b),
         _ => false,
     }
@@ -295,7 +300,7 @@ mod tests {
         let mut e = Editor::from_package(q).unwrap();
         let v = ["8:30 AM", "9:15 PM", "10:45 PM", "0:30"].iter().enumerate().map(|(f, t)| (f as u32, 0, t.to_string())).collect();
         e.write(&mut l, 0, v).unwrap();
-        for (f, x) in [("=SUMA(A1:A3)", "52:30"), ("=A2-A1", "12:45"), ("=RESIDUO(A1-A2;1)", "11:15"), ("=A2-A1-A4", "12:15"), ("=SI(A1=\"\";\"\";A2-A1)", "12:45"), ("=A1+A4", "9:00 AM"), ("=A2-A4", "8:45 PM"), ("=MAX(A1:A3)", "10:45 PM"), ("=A2", "9:15 PM")] {
+        for (f, x) in [("=SUMA(A1:A3)", "52:30"), ("=A2-A1", "12:45"), ("=RESIDUO(A1-A2;1)", "11:15"), ("=A2-A1-A4", "12:15"), ("=SI(A1=\"\";\"\";A2-A1)", "12:45"), ("=A1+A4", "9:00 AM"), ("=A2-A4", "8:45 PM"), ("=MAX(A1:A3)", "10:45 PM"), ("=A2", "9:15 PM"), ("=SUMAPRODUCTO(SUMAR.SI(A1:A3;A1:A3;A1:A3))", "52:30"), ("=SI(A1=\"\";\"\";SUMA(A1:A3))", "52:30"), ("=SI.ERROR(SUMA(A1:A3);0)", "52:30")] {
             e.write(&mut l, 0, vec![(0, 2, f.into())]).unwrap();
             assert_eq!(l.visible(&l.sheets[0], 0, 2), x, "{f}");
             e.undo(&mut l, false);

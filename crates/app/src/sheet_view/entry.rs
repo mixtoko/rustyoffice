@@ -150,6 +150,14 @@ impl SheetView {
         let mut ends: HashMap<(u16, u16), [(f64, u32, spreadsheet::Cell); 2]> = HashMap::new();
         // Accounts and codes that are kept as texts.
         let (mut codes, mut looked) = (vec![], 0);
+        // What is written may cover the one before, too.
+        for r in ranges.iter().filter(|r| r.c0 > 0) {
+            for (fi, x) in h.in_range(Range { c0: r.c0 - 1, c1: r.c0 - 1, ..*r }).take(MAX_MEASURED) {
+                if matches!(x.kind, Kind::SharedStr | Kind::Inline) && is_code(l.raw(&h, x)) {
+                    codes.push((fi, x.col as u32));
+                }
+            }
+        }
         for r in ranges {
             for (fi, x) in h.in_range(*r) {
                 if x.kind != Kind::Num {
