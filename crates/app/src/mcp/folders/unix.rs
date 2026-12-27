@@ -4,6 +4,7 @@ use super::{Entry, No, MAX_LINKS, MAX_NAMES};
 use std::collections::VecDeque;
 use std::ffi::{CStr, CString};
 use std::fs::File;
+use std::io::Write;
 use std::os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -70,22 +71,85 @@ impl End<'_> {
         self.names.iter().chain(&self.last).cloned().collect()
     }
 }
-/// A file that has just been made.
-pub struct New {
-    pub file: File,
-    pub names: Vec<String>,
-    dir: OwnedFd,
-    name: CString,
+/// A name that nobody else has, for what is not whole yet.
+fn passing() -> Result<CString, No> {
+    c(&format!(".rustyoffice-{}.tmp", crate::platform::new_token()))
 }
-impl New {
-    /// Takes it away: it could not be written whole.
-    pub fn undo(self) {
-        // SAFETY: a folder that is open and a name that ends in zero.
-        unsafe { libc::unlinkat(self.dir.as_raw_fd(), self.name.as_ptr(), 0) };
+/// Takes away a name if what it has is still that file, and not something that somebody has put there.
+fn take_away(dir: &OwnedFd, name: &CStr, f: &File) {
+    use std::os::unix::fs::MetadataExt;
+    if let (Ok(m), Ok(s)) = (f.metadata(), look_at(dir, name)) {
+        if (m.dev(), m.ino()) == (s.st_dev as u64, s.st_ino as u64) {
+            // SAFETY: a folder that is open and a name that ends in zero.
+            unsafe { libc::unlinkat(dir.as_raw_fd(), name.as_ptr(), 0) };
+        }
     }
+}
+/// Gives a file without a name the one it is to have, which nobody has.
+#[cfg(target_os = "linux")]
+fn name_it(f: &File, dir: &OwnedFd, name: &CStr) -> Result<(), No> {
+    let from = c(&format!("/proc/self/fd/{}", f.as_raw_fd()))?;
+    // SAFETY: a folder that is open and names that end in zero.
+    match unsafe { libc::linkat(libc::AT_FDCWD, from.as_ptr(), dir.as_raw_fd(), name.as_ptr(), libc::AT_SYMLINK_FOLLOW) } {
+        0 => Ok(()),
+        _ => fails(),
+    }
+}
+/// Changes the name of a file for another that nobody has. Never takes the place of something.
+fn put(dir: &OwnedFd, from: &CStr, to: &CStr, f: &File) -> Result<(), No> {
+    let d = dir.as_raw_fd();
+    // SAFETY: a folder that is open and names that end in zero.
+    if unsafe { libc::linkat(d, from.as_ptr(), d, to.as_ptr(), 0) } == 0 {
+        take_away(dir, from, f);
+        return Ok(());
+    }
+    if std::io::Error::last_os_error().kind() == std::io::ErrorKind::AlreadyExists {
+        return Err(No::Exists);
+    }
+    // There are disks where a file has only one name.
+    // SAFETY: the same.
+    #[cfg(target_os = "linux")]
+    let r = unsafe { libc::syscall(libc::SYS_renameat2, d, from.as_ptr(), d, to.as_ptr(), libc::RENAME_NOREPLACE) };
+    // SAFETY: the same.
+    #[cfg(target_os = "macos")]
+    let r = unsafe { libc::renameatx_np(d, from.as_ptr(), d, to.as_ptr(), libc::RENAME_EXCL) };
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    let r = -1;
+    if r == 0 { Ok(()) } else { fails() }
+}
+fn fill(f: &mut File, b: &[u8]) -> Result<(), No> {
+    Ok(f.write_all(b).and_then(|()| f.sync_all())?)
+}
+/// Leaves a new file where one without a name cannot be made: with another name until it is whole.
+fn named(dir: &OwnedFd, name: &CStr, b: &[u8]) -> Result<(), No> {
+    let tmp = passing()?;
+    let mut f = File::from(open_at(dir, &tmp, libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW | libc::O_CLOEXEC)?);
+    let r = fill(&mut f, b).and_then(|()| put(dir, &tmp, name, &f));
+    if r.is_err() {
+        take_away(dir, &tmp, &f);
+    }
+    r
+}
+/// What the person or the system keep out of sight, besides what begins with a dot.
+#[cfg(target_os = "macos")]
+fn hidden(s: &libc::stat) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    const UF_HIDDEN: u32 = 0x8000;
+    // Where the programs keep their things, also if the person has chosen to see it.
+    let library = || crate::platform::home_dir().and_then(|h| std::fs::metadata(h.join("Library")).ok());
+    s.st_flags & UF_HIDDEN != 0 || kind(s) == libc::S_IFDIR && library().is_some_and(|m| (m.dev(), m.ino()) == (s.st_dev as u64, s.st_ino))
+}
+#[cfg(not(target_os = "macos"))]
+fn hidden(_: &libc::stat) -> bool {
+    false
 }
 
 impl Root {
+    /// As in the disks that are not of Linux.
+    #[cfg(test)]
+    pub fn create_named(&self, name: &str, b: &[u8]) -> Result<(), No> {
+        named(&self.0, &c(name)?, b)
+    }
     pub fn open(p: &Path) -> std::io::Result<Root> {
         use std::os::unix::fs::OpenOptionsExt;
         std::fs::OpenOptions::new().read(true).custom_flags(FOLDER).open(p).map(|f| Root(f.into()))
@@ -114,7 +178,12 @@ impl Root {
                 }
                 s => s?,
             };
+            if hidden(&s) {
+                return Err(No::Name);
+            }
             match kind(&s) {
+                // Whatever it leads to, the name is taken.
+                libc::S_IFLNK if new && left.is_empty() => return Err(No::Exists),
                 libc::S_IFLNK => {
                     links += 1;
                     if links > MAX_LINKS {
@@ -159,12 +228,23 @@ impl Root {
             Err(e) => Err(e),
         }
     }
-    pub fn create(&self, at: &Path, names: &[String]) -> Result<New, No> {
+    /// Leaves a new file there, whole or not at all.
+    pub fn create(&self, at: &Path, names: &[String], b: &[u8]) -> Result<Vec<String>, No> {
         let e = self.walk(at, names, true)?;
-        let name = c(e.last.as_deref().ok_or(No::Exists)?)?;
-        // It fails if there is anything with that name, also a link.
-        let file = open_at(e.dir(), &name, libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW | libc::O_CLOEXEC)?.into();
-        Ok(New { file, names: e.whole(), dir: e.dir().try_clone()?, name })
+        let (dir, name) = (e.dir(), c(e.last.as_deref().ok_or(No::Exists)?)?);
+        // Without a name until it is whole, if the disk lets: nothing is left if the program is killed.
+        #[cfg(target_os = "linux")]
+        if let Ok(f) = open_at(dir, c".", libc::O_WRONLY | libc::O_TMPFILE | libc::O_CLOEXEC) {
+            let mut f = File::from(f);
+            fill(&mut f, b)?;
+            match name_it(&f, dir, &name) {
+                Ok(()) => return Ok(e.whole()),
+                Err(No::Exists) => return Err(No::Exists),
+                Err(_) => {}
+            }
+        }
+        named(dir, &name, b)?;
+        Ok(e.whole())
     }
     pub fn entries(&self, at: &Path, names: &[String]) -> Result<(Vec<Entry>, Vec<String>), No> {
         let e = self.walk(at, names, false)?;
@@ -195,7 +275,7 @@ impl Root {
                 }
                 // Links are not said: they may lead outside.
                 let Ok(s) = look_at(e.dir(), name) else { continue };
-                if matches!(kind(&s), libc::S_IFREG | libc::S_IFDIR) {
+                if matches!(kind(&s), libc::S_IFREG | libc::S_IFDIR) && !hidden(&s) {
                     let modified = SystemTime::UNIX_EPOCH.checked_add(Duration::from_secs((s.st_mtime as i64).max(0) as u64));
                     v.push(Entry { name: n.to_string(), folder: kind(&s) == libc::S_IFDIR, size: s.st_size as u64, modified });
                 }

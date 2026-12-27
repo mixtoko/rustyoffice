@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **The suite can be used by AI agents**, with a server of the Model Context Protocol in the program itself: `rustyoffice --mcp --folder FOLDER`. An agent lists the documents of the folders given and no others, reads texts, workbooks and slides by parts, searches in them, sees any page as a picture and converts to other formats, PDF included, always in a new file. With `--read-only` it writes nothing. There is no AI in the program, nor does it use the network.
 - **Remove Background, in the four programs** (Format menu, first of the picture tab of the ribbon, and the right button), as in Word and PowerPoint: the object of a photo is found on its own, what will go is seen tinted, and two brushes correct it. The result is a PNG seen the same in Office and LibreOffice, one step to undo; a large photo goes down to the pixels that are seen, and the dialog says so.
 - **RustyWriter: the lines of a text copied from a PDF or a mail are joined into paragraphs again** (Tools > Tidy Lines, and in the ribbon), with the words that a hyphen cut. Lists, headings, addresses and tables stay as they are. The selected lines can also be made one paragraph, and the blank lines taken away, in the selection or in the whole text.
 - **RustyCalc: Remove Empty Rows and Remove Extra Spaces** (Data), for the selection or, with only a cell, the whole sheet. A row goes only if it is empty in all its columns and has no picture, comment or merged cell over it; the spaces that do not break the line, usual in what comes from the web, count too.
@@ -182,10 +183,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   and, in Spanish, Ctrl+Alt+O and Ctrl+Alt+L put a footnote and an endnote.
 
 ### Added
-- **The suite can be used by AI agents**, with a server of the Model Context Protocol in the program itself: `rustyoffice --mcp --folder FOLDER`. An agent lists the documents of the folders given and no others, reads texts, workbooks and slides by parts, searches in them, sees any page as a picture and converts to other formats, PDF included, always in a new file. With `--read-only` it writes nothing. There is no AI in the program, nor does it use the network.
-- **RustyCalc: a row typed below a list goes on with it**, as in Excel: what is typed takes the format that its column has in at least three of the five rows above, the formulas that those rows share are put when the cells they read are typed, and a `SUM` of the numbers above counts the new one. It is one step to undo, it leaves alone what already has content or a format, and Preferences > Spreadsheets turns it off.
-- **RustyImpress: an eraser during the show** (Ctrl+E, or Draw in its menu), also on the console: it takes away only the strokes it goes over. Ctrl+Z brings them back.
-- RustyImpress: PowerPoint's Ctrl+L for the laser pointer and Ctrl+A for the arrow again, during the show.
 - **RustyWriter: a + between two rows or two columns of a table puts another one there**; it is seen when the mouse goes along the left side or over the top.
 - **RustyWriter: the right button on a word offers its first synonyms**, and the way to the others.
 - **RustyWriter: a click over a column of a table chooses it, and one beside a row, the row**; two clicks on the edge of a column make it as wide as its text needs. Chosen cells are painted whole, also the empty ones, and not only their text.

@@ -6,19 +6,51 @@ use std::io::{BufRead, Read, Write};
 use std::path::{Path, PathBuf};
 
 /// Memory that it may ask the system for. It is address space, and what is really used is less.
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 const MEMORY: u64 = 4 << 30;
 const STACK: usize = 64 << 20;
+
+/// The document has a password, and it was not given or it is another one. They are said as they are: there is
+/// nothing of the document in them.
+pub const LOCKED: &str = "This document is protected with a password. Ask the user for it and pass it as password.";
+pub const WRONG: &str = "The password is not the right one for this document. Ask the user for it.";
+pub const TOO_LARGE: &str = "The result is too large: more than 256 MB. Choose another format, or a smaller document.";
+
+/// The largest file that it writes.
+#[cfg(unix)]
+fn largest() -> u64 {
+    // For the tests, which do not fill the disk.
+    #[cfg(debug_assertions)]
+    if let Some(n) = std::env::var("RUSTYOFFICE_MCP_BYTES").ok().and_then(|s| s.parse().ok()) {
+        return n;
+    }
+    super::folders::LARGEST
+}
+/// It has tried to write a file larger than it may.
+#[cfg(unix)]
+static TOO_MUCH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+#[cfg(unix)]
+extern "C" fn too_much(_: i32) {
+    TOO_MUCH.store(true, std::sync::atomic::Ordering::SeqCst);
+}
 
 /// What is asked for, in one line.
 const LONGEST: u64 = 8 << 20;
 
 fn limits() {
-    #[cfg(target_os = "linux")]
-    // SAFETY: two numbers that are read during the call. If it fails there is no limit, as before.
+    #[cfg(unix)]
+    // SAFETY: two numbers that are read during the call, and a function that only leaves a mark. If one fails
+    // there is no limit, as before.
     unsafe {
         let of = |n: u64| libc::rlimit { rlim_cur: n as libc::rlim_t, rlim_max: n as libc::rlim_t };
+        #[cfg(target_os = "linux")]
         libc::setrlimit(libc::RLIMIT_AS, &of(MEMORY));
+        // Macs have much more address space in use from the beginning, and refuse the other one.
+        #[cfg(target_os = "macos")]
+        libc::setrlimit(libc::RLIMIT_DATA, &of(MEMORY));
+        // Without the signal the process would end there, as if the document were wrong.
+        libc::signal(libc::SIGXFSZ, too_much as *const () as libc::sighandler_t);
+        libc::setrlimit(libc::RLIMIT_FSIZE, &of(largest()));
         // Nothing of a document is left in a file for whoever looks into failures.
         libc::setrlimit(libc::RLIMIT_CORE, &of(0));
     }
@@ -28,19 +60,20 @@ fn limits() {
 
 pub fn main() -> ! {
     limits();
+    // It is started in the folder with the copy. It is known before anything is asked: whoever asks could be gone.
+    let here = std::env::current_dir().ok().filter(|d| ours(d));
     crate::settings::keep_in_memory();
     let mut line = String::new();
     let good = std::io::stdin().lock().take(LONGEST).read_line(&mut line).is_ok();
     let ask = Json::read(&line).unwrap_or(Json::Null);
     let dir = ask.get("folder").str().map(PathBuf::from);
+    // Whoever asked may be gone without time to clean. What is being written meanwhile may come back once.
+    let clean = move || (0..20).any(|_| here.as_ref().is_none_or(|d| std::fs::remove_dir_all(d).is_ok() || !d.exists()));
     std::thread::spawn({
-        let dir = dir.clone();
+        let clean = clean.clone();
         move || {
             let _ = std::io::copy(&mut std::io::stdin().lock(), &mut std::io::sink());
-            // Whoever asked is gone, and perhaps without time to clean.
-            if let Some(d) = dir.filter(|d| ours(d)) {
-                let _ = std::fs::remove_dir_all(d);
-            }
+            clean();
             std::process::exit(1);
         }
     });
@@ -54,12 +87,16 @@ pub fn main() -> ! {
         Err(e) => object! {"error": e},
     };
     let mut out = std::io::stdout().lock();
-    let _ = out.write_all(format!("\n{}\n", v.text()).as_bytes()).and_then(|()| out.flush());
+    if out.write_all(format!("\n{}\n", v.text()).as_bytes()).and_then(|()| out.flush()).is_err() {
+        clean();
+    }
     std::process::exit(0)
 }
 /// Whether it is a folder made for this: nothing else is ever deleted.
 fn ours(d: &Path) -> bool {
-    d.parent() == Some(&std::env::temp_dir()) && d.file_name().is_some_and(|n| n.to_string_lossy().starts_with("rustyoffice-mcp-"))
+    // Where the folder of temporary files is a link, one of them says it and the other does not.
+    let temp = std::env::temp_dir();
+    d.parent().is_some_and(|p| p == temp || temp.canonicalize().is_ok_and(|t| p == t)) && d.file_name().is_some_and(|n| n.to_string_lossy().starts_with(super::job::PRIVATE))
 }
 
 pub(super) fn done(ask: &Json, dir: &Path) -> Result<Json, String> {
@@ -105,9 +142,13 @@ pub(super) fn done(ask: &Json, dir: &Path) -> Result<Json, String> {
 }
 /// An error of the program, for a model.
 fn told(e: String) -> String {
+    #[cfg(unix)]
+    if TOO_MUCH.load(std::sync::atomic::Ordering::SeqCst) {
+        return TOO_LARGE.into();
+    }
     match crate::encrypted::prompt(&e) {
-        Some((_, false)) => return "This document is protected with a password. Ask the user for it and pass it as password.".into(),
-        Some((_, true)) => return "The password is not the right one for this document. Ask the user for it.".into(),
+        Some((_, false)) => return LOCKED.into(),
+        Some((_, true)) => return WRONG.into(),
         None => {}
     }
     let e = crate::formats::foreign(&e).unwrap_or(e);

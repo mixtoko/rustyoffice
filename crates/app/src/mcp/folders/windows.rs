@@ -3,15 +3,17 @@
 //! move or replace it meanwhile.
 use super::{Entry, No, MAX_NAMES};
 use std::ffi::OsString;
-use std::fs::{File, OpenOptions};
-use std::os::windows::ffi::OsStringExt;
-use std::os::windows::fs::OpenOptionsExt;
+use std::fs::{File, Metadata, OpenOptions};
+use std::io::Write;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
+use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
 use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
 
 #[link(name = "kernel32")]
 extern "system" {
     fn GetFinalPathNameByHandleW(file: *mut std::ffi::c_void, path: *mut u16, long: u32, flags: u32) -> u32;
+    fn MoveFileExW(from: *const u16, to: *const u16, flags: u32) -> i32;
 }
 /// Needed to open a folder.
 const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
@@ -40,16 +42,21 @@ fn folder(p: &Path, share: u32) -> std::io::Result<File> {
 }
 
 pub struct Root(File);
-pub struct New {
-    pub file: File,
-    pub names: Vec<String>,
-    path: PathBuf,
-    _folder: File,
+/// Those that the system or somebody has put out of sight. The short name of one (`GIT~1`) does not say it.
+fn hidden(m: &Metadata) -> bool {
+    const HIDDEN: u32 = 2;
+    const SYSTEM: u32 = 4;
+    m.file_attributes() & (HIDDEN | SYSTEM) != 0
 }
-impl New {
-    pub fn undo(self) {
-        drop(self.file);
-        let _ = std::fs::remove_file(&self.path);
+/// Changes the name of a file for another that nobody has.
+fn put(from: &Path, to: &Path) -> std::io::Result<()> {
+    let w = |p: &Path| p.as_os_str().encode_wide().chain([0]).collect::<Vec<u16>>();
+    let (from, to) = (w(from), w(to));
+    const WRITE_THROUGH: u32 = 8;
+    // SAFETY: both end in zero and live until it returns. Without the flag that replaces, it fails if there is something.
+    match unsafe { MoveFileExW(from.as_ptr(), to.as_ptr(), WRITE_THROUGH) } {
+        0 => Err(std::io::Error::last_os_error()),
+        _ => Ok(()),
     }
 }
 
@@ -73,55 +80,67 @@ impl Root {
                 Err(e) if new && i + 1 == names.len() && e.kind() == std::io::ErrorKind::NotFound => {}
                 // The files of a cloud that are not here yet also have a mark of this kind: they are not links.
                 Ok(m) if m.file_type().is_symlink() => return Err(No::Outside),
+                Ok(m) if hidden(&m) => return Err(No::Name),
                 Ok(m) if i + 1 < names.len() && !m.is_dir() => return Err(No::Missing),
                 m => drop(m?),
             }
         }
         Ok((v.iter().fold(root, |p, n| p.join(n)), v))
     }
-    fn holds(&self, f: &File) -> Result<PathBuf, No> {
+    /// Where something open is, with its true names: those asked for could be the short ones.
+    fn holds(&self, f: &File) -> Result<(PathBuf, Vec<String>), No> {
         let (root, at) = (place(&self.0)?, place(f)?);
-        if at.starts_with(&root) { Ok(at) } else { Err(No::Outside) }
+        let names = at.strip_prefix(&root).ok().and_then(super::names).ok_or(No::Outside)?;
+        if names.iter().any(|n| n == ".." || !super::walkable(n)) {
+            return Err(No::Name);
+        }
+        Ok((at, names))
     }
     pub fn read(&self, _: &Path, names: &[String]) -> Result<(File, Vec<String>), No> {
-        let (p, v) = self.walk(names, false)?;
+        let (p, _) = self.walk(names, false)?;
         if std::fs::symlink_metadata(&p)?.is_dir() {
             return Err(No::Kind);
         }
         let f = File::open(&p)?;
-        self.holds(&f)?;
-        if f.metadata()?.is_file() { Ok((f, v)) } else { Err(No::Kind) }
+        let (_, names) = self.holds(&f)?;
+        let m = f.metadata()?;
+        if hidden(&m) {
+            return Err(No::Name);
+        }
+        if m.is_file() { Ok((f, names)) } else { Err(No::Kind) }
     }
     pub fn vacant(&self, _: &Path, names: &[String]) -> Result<(), No> {
         let (p, v) = self.walk(names, true)?;
         if v.is_empty() || std::fs::symlink_metadata(p).is_ok() { Err(No::Exists) } else { Ok(()) }
     }
-    pub fn create(&self, _: &Path, names: &[String]) -> Result<New, No> {
+    /// Leaves a new file there, whole or not at all.
+    pub fn create(&self, _: &Path, names: &[String], b: &[u8]) -> Result<Vec<String>, No> {
         let (p, v) = self.walk(names, true)?;
         let (dir, name) = (p.parent().ok_or(No::Outside)?, v.last().ok_or(No::Exists)?);
         let held = folder(dir, SHARE_READ_WRITE)?;
-        let path = self.holds(&held)?.join(name);
-        let file = OpenOptions::new().write(true).create_new(true).open(&path)?;
-        let new = New { file, names: v, path, _folder: held };
-        match self.holds(&new.file) {
-            Ok(_) => Ok(new),
-            Err(e) => {
-                new.undo();
-                Err(e)
-            }
+        let (dir, mut names) = self.holds(&held)?;
+        let (tmp, path) = (dir.join(format!(".rustyoffice-{}.tmp", crate::platform::new_token())), dir.join(name));
+        let mut f = OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+        let done = f.write_all(b).and_then(|()| f.sync_all());
+        drop(f);
+        if let Err(e) = done.and_then(|()| put(&tmp, &path)) {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(e.into());
         }
+        names.push(name.clone());
+        Ok(names)
     }
     pub fn entries(&self, _: &Path, names: &[String]) -> Result<(Vec<Entry>, Vec<String>), No> {
-        let (p, v) = self.walk(names, false)?;
+        let (p, _) = self.walk(names, false)?;
         let held = folder(&p, SHARE_READ_WRITE)?;
-        let at = self.holds(&held)?;
+        let (at, v) = self.holds(&held)?;
         if !held.metadata()?.is_dir() {
             return Err(No::Kind);
         }
         let mut o = vec![];
         for e in std::fs::read_dir(at)?.take(MAX_NAMES).flatten() {
             let (Ok(name), Ok(m)) = (e.file_name().into_string(), e.metadata()) else { continue };
-            if !m.file_type().is_symlink() {
+            if !m.file_type().is_symlink() && !hidden(&m) {
                 o.push(Entry { name, folder: m.is_dir(), size: m.len(), modified: m.modified().ok() });
             }
         }

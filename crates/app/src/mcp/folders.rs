@@ -5,7 +5,7 @@
 //! A path is walked from the folder down, holding each one open and looking at each link before following
 //! it (`unix`), or what has been opened is asked where it really is (`windows`). So nobody gains anything by
 //! changing a folder for a link between a check and its use.
-use std::io::{Read, Write};
+use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 use std::time::SystemTime;
 
@@ -112,9 +112,10 @@ fn inside(base: &Path, p: &Path) -> Option<Vec<String>> {
     names(c.as_path())
 }
 /// Whether a name can be walked. Those that begin with a dot are not documents but settings, keys and
-/// histories of programs.
+/// histories of programs. There are disks (those of a Mac) that do not mind the marks that are not seen.
 fn walkable(n: &str) -> bool {
-    n == ".." || !(n.is_empty() || n.starts_with('.') || n.contains(['/', '\0']) || n.chars().any(char::is_control) || cfg!(windows) && crate::file_link::bad_on_windows(n))
+    let seen = n.trim_start_matches(crate::file_link::is_hidden_mark);
+    n == ".." || !(seen.is_empty() || seen.starts_with('.') || n.contains(['/', '\0']) || n.chars().any(char::is_control) || cfg!(windows) && crate::file_link::bad_on_windows(n))
 }
 
 impl Folders {
@@ -217,16 +218,11 @@ impl Folders {
     /// Writes a file that was not there. What is there is never written over.
     pub fn create(&self, path: &str, good: fn(&str) -> bool, bytes: &[u8]) -> Result<String, No> {
         let (r, n) = self.new_one(path, good)?;
-        let mut new = r.dir.create(&r.real, &n)?;
-        let done = new.file.write_all(bytes).and_then(|()| new.file.sync_all());
-        if let Err(e) = done {
-            new.undo();
-            return Err(e.into());
-        }
-        Ok(shown(&r.real, &new.names))
+        let n = r.dir.create(&r.real, &n, bytes)?;
+        Ok(shown(&r.real, &n))
     }
-    /// The documents of a folder, or of all of them if none is said.
-    pub fn list(&self, path: Option<&str>, below: bool, most: usize, good: fn(&str) -> bool) -> Result<Listed, No> {
+    /// The documents of a folder, or of all of them if none is said. It stops when it is `enough`.
+    pub fn list(&self, path: Option<&str>, below: bool, most: usize, good: fn(&str) -> bool, enough: &dyn Fn() -> bool) -> Result<Listed, No> {
         let mut l = Listed { files: vec![], folders: vec![], cut: false };
         let mut left: Vec<(&Root, Vec<String>)> = match path {
             Some(p) => vec![self.only(p, |r, n| r.dir.entries(&r.real, n).map(|x| x.1))?],
@@ -236,7 +232,7 @@ impl Folders {
         let mut seen = 0;
         while let Some((r, n)) = left.pop() {
             seen += 1;
-            if seen > MAX_FOLDERS {
+            if seen > MAX_FOLDERS || enough() {
                 l.cut = true;
                 break;
             }
