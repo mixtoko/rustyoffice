@@ -217,6 +217,32 @@ fn a_total_has_the_format_of_its_column() {
     assert_eq!((shown(&l, "C5"), l.sheets[0].tables[0].totals), (String::new(), false));
 }
 
+/// Hours that add up to more than a day are not started again; those of a date, and the largest one, are as they were.
+#[test]
+fn a_total_of_hours_goes_beyond_a_day() {
+    let (mut l, mut e) = sales();
+    let put = |l: &mut Workbook, e: &mut Editor| e.write(l, 0, ["8:30", "9:15", "10:45"].iter().enumerate().map(|(k, t)| (k as u32 + 1, 2, t.to_string())).collect()).unwrap();
+    put(&mut l, &mut e);
+    e.style(&mut l, 0, Range::read("C2:C4").unwrap(), &|_, _| vec![crate::stylize::Restyle::Format("h:mm".into())]).unwrap();
+    let mut s = Settings::of(&l.sheets[0].tables[0]);
+    s.totals = true;
+    e.set_table(&mut l, 0, 0, &s).unwrap();
+    let code = |l: &Workbook| l.styles.format(l.sheets[0].style(4, 2)).code().to_string();
+    assert_eq!((shown(&l, "C5"), code(&l)), ("28:30".into(), "[h]:mm".into()));
+    assert_eq!(shown(&reread(&l, &mut e).0, "C5"), "28:30");
+    let total = |l: &mut Workbook, e: &mut Editor, x| {
+        e.set_total(l, 0, 0, 2, Total::Function(x)).unwrap();
+        shown(l, "C5")
+    };
+    assert_eq!(total(&mut l, &mut e, Function::Max), "10:45");
+    assert_eq!(total(&mut l, &mut e, Function::Count), "3");
+    assert_eq!((total(&mut l, &mut e, Function::Average), code(&l)), ("9:30".into(), "h:mm".into()));
+    assert_eq!(total(&mut l, &mut e, Function::Sum), "28:30");
+    // The format that somebody gave it stays.
+    e.style(&mut l, 0, Range::read("C5").unwrap(), &|_, _| vec![crate::stylize::Restyle::Format("h:mm:ss".into())]).unwrap();
+    assert_eq!(total(&mut l, &mut e, Function::Sum), "4:30:00");
+}
+
 /// An amount typed without cents, the last one, does not take them from the total; nor a cell without a format, the currency.
 #[test]
 fn a_total_has_the_decimals_of_its_column() {
