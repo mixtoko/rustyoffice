@@ -514,6 +514,8 @@ fn entity(s: &str) -> Option<char> {
         "quot" => '"',
         "apos" => '\'',
         "nbsp" => ' ',
+        "minus" => '\u{2212}',
+        "thinsp" => '\u{2009}',
         "euro" => '€',
         "ndash" => '–',
         "mdash" => '—',
@@ -1295,8 +1297,9 @@ impl Editor {
         }
         let focus = Range { f0: at.0, c0: at.1, f1: at.0 + rows.max(1) as u32 - 1, c1: at.1 + cols.max(1) as u32 - 1 };
         let merged = if formats && !self.is_csv() { self.merged_there(&l.sheets[i], focus, t) } else { None };
+        let over = if self.is_csv() { vec![] } else { Self::may_hide(&l.sheets[i], focus, merged.is_none()) };
         // A picture, or merged cells, change more than the cells.
-        if merged.is_some() && self.within == 0 {
+        if (merged.is_some() || !over.is_empty()) && self.within == 0 {
             return self.whole(l, (i, focus), |s, l| s.unrecorded(|s| s.paste_table(l, i, at, t, formats)));
         }
         let mut pictures = Default::default();
@@ -1328,7 +1331,11 @@ impl Editor {
                     let text = Content::from_value(Value::Txt(x.text.chars().take(MAX_CELL_TEXT).collect()));
                     (text, (formats && !csv && x.literal == Literal::Format).then(|| "@".into()))
                 } else {
-                    self.read(l, i, f, c, &x.text)?
+                    let figure = crate::input::plain_figure(&x.text, true).map(|t| self.read(l, i, f, c, &t)).transpose()?;
+                    match figure.filter(|r| matches!(r.0.value, Value::Num(_))) {
+                        Some(r) => r,
+                        None => self.read(l, i, f, c, &x.text)?,
+                    }
                 };
                 // Where the text read means something else than the value the program wrote
                 // (another language, fewer decimals shown), the value wins.
@@ -1401,6 +1408,7 @@ impl Editor {
             v.sort_unstable_by_key(|x| (x.0, x.1));
         }
         self.change(l, i, v, r)?;
+        self.unmerge_hiding(l, i, r, &over);
         if let Some(m) = merged {
             self.merge_pasted(l, i, r, m)?;
         }

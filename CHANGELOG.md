@@ -99,6 +99,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   cells. A pasted number of more than 15 figures that nobody says what it is stays as a text, with all of them.
 - **RustyCalc: a column grows to show a whole number of up to 11 figures**, typed or pasted, if nobody has chosen its width: a phone number was read as 6.12E+08.
 - **RustyCalc: the merged cells of a table of a web page or of Excel are still merged when it is pasted.**
+- RustyCalc: nothing that is pasted stays hidden under a merged cell that was there: it comes apart if it covers something of what arrives.
+- RustyCalc: "1 234,50 €" with a hard space, "−12,5" with the minus sign of printers and dates with parts of a second are pasted as numbers and dates, and not as texts. A time can be typed with parts of a second too.
 - RustyCalc: "Fill Series…" with times and decimals goes on exactly, as the fill handle does, and does not write again the cells that were filled in: the second one changed a little and was no longer equal to its time.
   Several columns with a different number of cells written go on each with its own.
 - **RustyCalc: accepting what "Fill Series…" proposes changes no cell with something in it**, be it a number, a time or a text: with two texts, the second became the first. It stops at the next one written.

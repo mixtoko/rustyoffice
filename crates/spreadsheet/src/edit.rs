@@ -1177,6 +1177,13 @@ impl Editor {
                 Hour12(true) => "h:mm:ss AM/PM".into(),
                 DateTime => "dd/mm/yyyy h:mm".into(),
             };
+            let code = match k {
+                Hour(_) | Hour12(_) | DateTime if input::has_parts_of_second(s) => match k {
+                    DateTime => format!("{} h:mm:ss.000", cv.short_date).into(),
+                    _ => code.replace("ss", "ss.000").into(),
+                },
+                _ => code,
+            };
             let v = if k == Number && fmt.is_percent() { v / 100. } else { v };
             return Ok((Content::from_value(Value::Num(v)), (!code.is_empty() && fmt.is_general()).then_some(code)));
         }
@@ -1454,7 +1461,11 @@ impl Editor {
             let notes = !values && !self.is_csv() && !what.notes.is_empty();
             let rules = if values { Default::default() } else { self.pasted_rules(l, i, what, dest, false) };
             let linked = !values && self.links_change(l, i, dest, !what.links.is_empty());
-            if plain.is_none() && brings.is_empty() && !notes && !linked && rules.is_empty() {
+            // One thing repeated in all of a merged cell is seen in it.
+            let mut over = if self.is_csv() { vec![] } else { Self::may_hide(&l.sheets[i], dest, (vf, vc) == (1, 1)) };
+            over.retain(|m| !brings.contains(m));
+            let as_it_comes = plain.is_some() || !brings.is_empty() || notes || linked || !rules.is_empty();
+            if !as_it_comes && over.is_empty() {
                 self.change(l, i, v, dest)?;
             } else {
                 self.whole(l, (i, dest), |s, l| {
@@ -1462,7 +1473,10 @@ impl Editor {
                         Some(h) => s.lay_pasted(l, i, dest, h, what, (al, an), values)?,
                         None => drop(s.change_unrecorded(l, vec![(i, v)])?),
                     }
-                    s.merge_pasted(l, i, dest, brings)?;
+                    s.unmerge_hiding(l, i, dest, &over);
+                    if as_it_comes {
+                        s.merge_pasted(l, i, dest, brings)?;
+                    }
                     if notes {
                         s.bring(l, i, dest, what, false, (true, false))?;
                     }
@@ -1585,6 +1599,8 @@ impl Editor {
         for (f, row) in rows.into_iter().enumerate() {
             for (c, t) in row.into_iter().enumerate() {
                 let (f, c) = (en.0.saturating_add(f as u32), en.1.saturating_add(c as u32));
+                let figure = if self.csv.is_none() && !l.styles.format(l.sheets[i].style(f, c)).is_text() && !input::loses_digits(&t) { input::plain_figure(&t, false) } else { None };
+                let t = figure.unwrap_or(t);
                 let broken = t.starts_with('=') && self.read(l, i, f, c, &t).is_err();
                 // An account is not a number: it would lose its last figures.
                 let long = self.csv.is_none() && input::loses_digits(&t) && !l.styles.format(l.sheets[i].style(f, c)).is_text() && input::typed(&t, 0., false).is_some();
@@ -1592,8 +1608,31 @@ impl Editor {
             }
         }
         let r = bbox(v.iter().map(|x| (x.0, x.1))).unwrap_or(Range::single(en.0, en.1));
-        self.write(l, i, v)?;
-        Ok(r)
+        let over = Self::may_hide(&l.sheets[i], r, true);
+        if over.is_empty() {
+            self.write(l, i, v)?;
+            return Ok(r);
+        }
+        self.whole(l, (i, r), |s, l| {
+            s.unrecorded(|s| s.write(l, i, v))?;
+            s.unmerge_hiding(l, i, r, &over);
+            Ok(r)
+        })
+    }
+    /// Merged cells with more in a range than their first one, which is the only one that is seen: with `inside`,
+    /// also those that are whole in it.
+    pub(crate) fn may_hide(h: &Sheet, r: Range, inside: bool) -> Vec<Range> {
+        h.merged.iter().filter(|m| crate::areas::intersect(**m, r).is_some_and(|x| (x.f1, x.c1) != (m.f0, m.c0)) && (inside || !crate::areas::inside(**m, r))).copied().collect()
+    }
+    /// Takes apart those of them that hide something of what has been written in the range.
+    pub(crate) fn unmerge_hiding(&mut self, l: &mut Workbook, i: usize, r: Range, v: &[Range]) {
+        let h = &l.sheets[i];
+        let hides = |m: &Range| crate::areas::intersect(*m, r).is_some_and(|x| h.in_range(x).any(|(f, c)| (f, c.col as u32) != (m.f0, m.c0) && (c.kind != crate::Kind::Blank || c.formula)));
+        let gone: std::collections::HashSet<(u32, u32)> = v.iter().filter(|m| hides(m)).map(|m| (m.f0, m.c0)).collect();
+        if !gone.is_empty() {
+            Arc::make_mut(&mut l.sheets[i]).merged.retain(|m| !gone.contains(&(m.f0, m.c0)));
+            self.k[i].merged = true;
+        }
     }
     /// Extends a block up to `until`, which contains it and grows in a single direction.
     pub fn fill_in(&mut self, l: &mut Workbook, i: usize, de: Range, until: Range) -> R<()> {
