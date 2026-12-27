@@ -1,5 +1,6 @@
 //! A presentation with a video inside, made into a video with the libraries of this system: what comes out is
 //! read again, and at each moment it has the colour and the tone that the clip has there.
+#![cfg_attr(not(target_os = "linux"), allow(dead_code))]
 use presentation::edit::{Editor, MediaPlay, MediaStart};
 use std::io::{BufRead, Read, Write};
 use std::path::Path;
@@ -95,6 +96,8 @@ fn heard(v: &[i16], ms: usize) -> (f32, f32) {
     (loud, v.windows(2).filter(|w| w[0] < 0 && w[1] >= 0).count() as f32 * 10.)
 }
 
+// The other systems do not give the frames yet.
+#[cfg(target_os = "linux")]
 #[test]
 fn a_video_inside_a_slide_is_in_the_video() {
     let d = testdir::TempDir::new("film");
