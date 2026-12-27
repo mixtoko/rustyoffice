@@ -57,6 +57,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Converting a document to PDF or to another format from the command line no longer does what is only for the window: a small DOCX to PDF takes 2.4% less work.
 
 ### Fixed
+- **RustyWriter: a section in columns that takes whole pages, or the whole document, keeps its columns when an ODT is saved.** They were left in one if the page itself had none, as LibreOffice writes them.
 - RustyWriter: a picture in the line that does not fit beside a floating object goes under it, as in LibreOffice. It ran over the object or out of the page.
 - **RustyWriter: an ODT whose text is damaged no longer opens as a blank document**, which saving left without its text.
 - RustyCalc: a CSV in UTF-16 that does not say so, as some programs write them, is read right. It had a blank between every two letters.

@@ -293,3 +293,37 @@ fn every_section_has_its_first_page() {
     let again = from_docx(&to_docx(&b).unwrap().bytes).unwrap().bytes;
     assert_eq!(part(&again, "styles.xml").matches("<style:master-page ").count(), part(&b, "styles.xml").matches("<style:master-page ").count());
 }
+
+/// A section in columns that takes whole pages, or all the text, keeps them after an edit: they are not
+/// of the page, whose own layout goes back as it was.
+#[test]
+fn columns_of_whole_pages_are_kept() {
+    let autos = format!("{AUTOS}<style:style style:name=\"PS\" style:family=\"paragraph\" style:master-page-name=\"Standard\"/>");
+    let two = |inside: &str| format!("<text:section text:style-name=\"S2\" text:name=\"Two\">{inside}</text:section>");
+    let page = two("<text:p text:style-name=\"PO\">b</text:p><text:p>c</text:p>");
+    let cases = [
+        ("a page", format!("<text:p>a</text:p>{page}<text:p text:style-name=\"PS\">d</text:p>"), vec![1, 2, 1]),
+        ("the last page", format!("<text:p>a</text:p>{page}"), vec![1, 2]),
+        ("everything", two("<text:p>a</text:p><text:p>b</text:p>"), vec![2]),
+        ("everything on the other page", page, vec![2]),
+    ];
+    for (what, body, wanted) in cases {
+        let mut bytes = odt("", &autos, &body, MASTER_PAGES);
+        for turn in 0..3 {
+            let mut e = Editor::new(to_docx(&bytes).unwrap().bytes).unwrap();
+            let seen: Vec<_> = e.doc.sections.iter().filter(|s| !s.blocks.is_empty() && !texts_of(s).is_empty()).map(|s| s.columns).collect();
+            assert_eq!(seen, wanted, "{what}, turn {turn}");
+            let s = e.start();
+            e.write((s, s), "x", &[]).unwrap();
+            bytes = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+            let (x, styles) = (content(&bytes), part(&bytes, "styles.xml"));
+            assert_eq!((x.matches("fo:column-count=\"2\"").count(), x.matches("<text:section ").count()), (1, 1), "{what}: {x}");
+            assert!(section(&x, "Two").contains("b<") && !styles.contains("<style:columns"), "{what}: {x}\n{styles}");
+        }
+    }
+}
+fn texts_of(s: &document::Section) -> String {
+    let mut o = String::new();
+    document::paragraphs(&s.blocks, &mut |p| o.push_str(&p.text()));
+    o
+}
