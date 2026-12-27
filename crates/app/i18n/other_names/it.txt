@@ -65,7 +65,7 @@ Ribbon(Part(Fit))	adatta alla pagina; adatta tutte le colonne in una pagina; sta
 Ribbon(Part(Turned))	orizzontale; verticale; orientamento pagina
 Data(Tool(BreakView))	anteprima interruzioni di pagina
 Dialog(Open(Format))	rientro; aumenta rientro; orientamento testo; ruota testo; formato personalizzato; separatore migliaia
-FormatMenu	formato valuta; formato data; formato testo; formato contabilità; simbolo euro; euro
+FormatMenu	formato valuta; formato data; formato testo; formato contabilità; simbolo euro; euro; formato numerico contabilità
 Dialog(Open(Conditional))	gestisci regole; gestione regole formattazione condizionale
 Ribbon(Part(Rules))	regole evidenziazione celle; barre dei dati; scale di colori; set di icone; valori duplicati; evidenzia duplicati; semafori; colori in base al valore
 Data(Tool(Table(0)))	crea tabella; formatta come tabella; inserisci tabella; area di database; converti in tabella
@@ -93,7 +93,7 @@ Data(Refresh)	aggiorna tabella pivot
 Sum	somma automatica; totale
 Dialog(Calc(Cells(Formulas)))	mostra formule
 Dialog(Calc(Cells(Recalculate)))	calcola ora; ricalcola
-Dialog(Calc(Cells(Calculation)))	calcolo manuale; calcolo iterativo; riferimento circolare; iterazioni
+Dialog(Calc(Cells(Calculation)))	calcolo manuale; calcolo iterativo; riferimento circolare; iterazioni; opzioni di calcolo
 Dialog(Calc(More(Special)))	vai a formato speciale; celle vuote; celle visibili
 Dialog(Calc(More(Clear)))	cancella tutto; cancella formati; cancella commenti; elimina contenuti
 Dialog(Calc(Cells(Series)))	serie di riempimento; riempimento automatico; numera righe
@@ -125,7 +125,12 @@ Columns(-1)	cancella colonna; togli colonna
 ExportPdf	trasforma in pdf
 Password(SaveAs)	imposta password
 Habit(PasteOnly(5))	collega celle
+Find	trova e seleziona
+Dialog(Calc(More(Theme)))	temi
+Dialog(Open(Books))	modifica collegamenti
+Data(Behind)	cambia origine dati
 =writer
+WriterLayout(Blank)	nascondi spazi bianchi; nascondi spazio vuoto
 MenuColor(true)	evidenziare; evidenziatore; colore evidenziatore testo
 Writer(Paragraph)	rientro; rientro sporgente; rientro prima riga; spaziatura; mantieni con il successivo
 LineSpacingMenu	interlinea doppia; spaziatura linee e paragrafi; interlinea singola
@@ -140,7 +145,7 @@ Writer(Note(false))	nota a piè di pagina
 Writer(Track)	revisioni; rileva modifiche; registra modifiche
 Writer(Compare(Combine))	unisci documenti; combina revisioni
 WriterLayout(Protect)	limita modifica; sola lettura
-MailMerge(Open)	stampa unione; lettere tipo; lettere
+MailMerge(Open)	stampa unione; lettere tipo; lettere; inizia stampa unione
 WriterLayout(PageFormat)	imposta pagina; stile di pagina; rilegatura; formato carta
 WriterLayout(PageNumbers)	inizia numerazione da; numeri romani
 Ribbon(Part(Turned))	orizzontale; verticale; orientamento pagina; pagina orizzontale
@@ -178,9 +183,15 @@ TableCells(false, false)	nuova riga; aggiungi riga
 WriterLayout(TableBorders)	senza bordi; togli bordi
 Equation	radice quadrata
 WriterLayout(Crop)	ritaglia foto
-WriterLayout(Tool(FitColumns))	adatta automaticamente
+WriterLayout(Tool(FitColumns))	adatta automaticamente; adatta al contenuto
 WriterLayout(TableFormula)	somma
 WriterLayout(ShadeMenu)	colore cella
+WriterLayout(WebView)	layout web
+Shared(Zoom(Set(Pages(2))))	più pagine
+WriterLayout(More(FitWindow))	adatta alla finestra
+WriterLayout(More(ShadeMenu))	sfondo
+WriterLayout(Styles)	gestisci stili
+Lists(Chapters)	numerazione capitoli
 =impress
 Ribbon(Part(Slides(Show(0))))	visualizzazione relatore; due schermi; modalità presentatore; modalità relatore
 Print	stampati; stampare le note; diapositive per pagina; stampare gli stampati; più diapositive per pagina
@@ -192,7 +203,7 @@ Impress(Master(Colors))	varianti; colori tema; tipi di carattere tema
 Impress(Extra(Obj(Object(Pane))))	riquadro di selezione; navigatore; nascondere oggetto
 Impress(Extra(Obj(Object(Properties))))	formato forma; effetti forma; ombreggiatura; riflesso; alone; testo alternativo; altezza e larghezza
 Impress(Extra(Obj(Object(Style))))	stili forma; stili veloci
-Shared(Recolor)	rimuovi sfondo; imposta colore trasparente
+Shared(Recolor)	rimuovi sfondo; imposta colore trasparente; effetti artistici; correzioni
 Shared(File(Lighter))	comprimi immagini; ridurre dimensioni file
 Impress(Extra(Obj(Deck(Import))))	riutilizza diapositive; inserire diapositive da file; unire presentazioni
 Impress(Extra(Obj(ClickAction)))	pulsanti di azione; interazione; collegamento a una diapositiva
@@ -257,6 +268,11 @@ Impress(Extra(Obj(Object(Dropper(Fill)))))	preleva colore; copia colore; seletto
 Impress(Extra(Obj(Deck(Zoom))))	zoom; miniatura della diapositiva
 Impress(Extra(Obj(Deck(SummaryZoom))))	indice con miniature
 Impress(Extra(Obj(Deck(SectionZoom))))	miniatura della sezione
+Impress(Extra(Obj(Deck(Album))))	album foto
+Impress(TransitionAll)	applica a tutte
+Letters(Dialog)	spaziatura caratteri
+Impress(Extra(InWindow))	visualizzazione di lettura
+Impress(Extra(MediaOptions))	taglia video
 =draw
 Shared(ToDiagram)	converti in smartart
 Impress(Master(BackgroundMenu))	formato sfondo; stili sfondo; colore di sfondo; immagine di sfondo; cambiare lo sfondo

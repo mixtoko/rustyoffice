@@ -11,6 +11,8 @@ pub struct RuledPage {
     pub k: f32,
     pub width: f32,
     pub height: f32,
+    /// Where what is seen of it begins and how much it is, from its corner on the screen.
+    pub seen: [f32; 2],
     /// Top, right, bottom, left.
     pub margin: [f32; 4],
     /// Paragraph with the cursor and where its line is, if it is on this page.
@@ -22,15 +24,16 @@ impl WordView {
     pub fn ruled_page(&self) -> Option<RuledPage> {
         let k = self.k();
         let seen = |i: usize| {
-            let (_, y) = self.origin(i);
-            y < self.area[1] + self.area[3] && y + self.pages[i].height * k > self.area[1]
+            let [from, h] = self.blank.seen(i, self.pages[i].height).map(|v| v * k);
+            let y = self.origin(i).1 + from;
+            y < self.area[1] + self.area[3] && y + h > self.area[1]
         };
         let at = self.sel.map(|s| s.1).filter(|p| p.page_idx < self.pages.len() && seen(p.page_idx));
         let page_idx = at.map_or_else(|| self.page_at(self.y + self.area[3] as f64 / 2.), |p| p.page_idx);
         let g = self.pages.get(page_idx)?;
         let (x, y) = self.origin(page_idx);
         let cursor = at.and_then(|p| g.texts.get(p.txt)).filter(|t| t.source.p != 0).map(|t| (t.source.p, t.x + t.w / 2., t.y + t.h / 2.));
-        Some(RuledPage { page_idx, x, y, k, width: g.width, height: g.height, margin: g.margin, cursor })
+        Some(RuledPage { page_idx, x, y, k, width: g.width, height: g.height, seen: self.blank.seen(page_idx, g.height).map(|v| v * k), margin: g.margin, cursor })
     }
     /// Sides, in points of the page, of what the indents of the paragraph with the cursor count
     /// from: a cell of a table or a column of the text (`n`, their gap and their widths).

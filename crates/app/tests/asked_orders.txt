@@ -74,7 +74,7 @@ viñetas	ListText(false)
 numeración	ListText(true)
 lista multinivel	Lists(Menu)
 bordes	WriterLayout(TableBorders)
-sombreado	WriterLayout(Fill)
+sombreado	WriterLayout(More(ShadeMenu))
 negrita	Bold
 cursiva	Italic
 subrayado	Underline
@@ -380,7 +380,7 @@ viñetas	ListText(false)
 numeración	ListText(true)
 interlineado	LineSpacingMenu
 columnas	Ribbon(Part(Slides(Columns)))
-dirección del texto	-
+dirección del texto	Impress(Extra(Obj(Object(Properties))))
 color de fuente	MenuColor(false)
 tamaño de fuente	MenuSize
 negrita	Bold

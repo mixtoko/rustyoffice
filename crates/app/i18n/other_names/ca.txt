@@ -93,7 +93,7 @@ Data(Refresh)	actualitza la taula dinàmica
 Sum	suma automàtica; total
 Dialog(Calc(Cells(Formulas)))	mostra les fórmules; veure fórmules
 Dialog(Calc(Cells(Recalculate)))	calcula ara; recalcula
-Dialog(Calc(Cells(Calculation)))	càlcul manual; càlcul iteratiu; referència circular; iteracions
+Dialog(Calc(Cells(Calculation)))	càlcul manual; càlcul iteratiu; referència circular; iteracions; opcions de càlcul
 Dialog(Calc(More(Special)))	vés a especial; cel·les en blanc; cel·les visibles
 Dialog(Calc(More(Clear)))	esborra-ho tot; esborra els formats; esborra els comentaris; suprimeix el contingut
 Dialog(Calc(Cells(Series)))	emplena una sèrie; emplenament automàtic; numera les files
@@ -125,7 +125,9 @@ Columns(-1)	esborra la columna
 ExportPdf	passa a pdf
 Password(SaveAs)	posa una contrasenya
 Habit(PasteOnly(5))	enllaça les cel·les
+Dialog(Calc(More(Theme)))	temes
 =writer
+WriterLayout(Blank)	amaga els espais en blanc
 MenuColor(true)	ressaltar; ressaltat; retolador fluorescent
 Writer(Paragraph)	sagnia; sagnia francesa; sagnia de primera línia; espaiat; conservar amb el següent
 LineSpacingMenu	doble espai; espai i mig; espaiat entre línies
@@ -181,6 +183,9 @@ WriterLayout(Crop)	retalla la foto
 WriterLayout(Tool(FitColumns))	ajust automàtic
 WriterLayout(TableFormula)	suma; sumar
 WriterLayout(ShadeMenu)	color de la cel·la
+WriterLayout(WebView)	disseny web
+Shared(Zoom(Set(Pages(2))))	diverses pàgines
+WriterLayout(More(ShadeMenu))	ombrejat
 =impress
 Ribbon(Part(Slides(Show(0))))	visualització del moderador; dues pantalles; mode presentador
 Print	documents; prospectes; imprimir les notes; diapositives per pàgina; imprimir els prospectes
@@ -257,6 +262,7 @@ Impress(Extra(Obj(Object(Dropper(Fill)))))	agafar color; copiar el color; select
 Impress(Extra(Obj(Deck(Zoom))))	zoom; miniatura de diapositiva
 Impress(Extra(Obj(Deck(SummaryZoom))))	índex amb miniatures; resum amb seccions
 Impress(Extra(Obj(Deck(SectionZoom))))	secció amb miniatura
+Impress(Extra(Obj(Deck(Album))))	àlbum de fotografies
 =draw
 Shared(ToDiagram)	convertir en smartart
 Impress(Master(BackgroundMenu))	format del fons; estils de fons; color de fons; imatge de fons; canviar el fons

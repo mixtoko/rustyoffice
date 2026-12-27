@@ -125,6 +125,8 @@ pub struct SheetView {
     pub only: Option<Only>,
     /// Texts, numbers and formulas each in a colour of its own.
     pub colors: bool,
+    /// The row and the column of the active cell are marked.
+    pub cross: bool,
     pub changes: changes::Seen,
     /// The current one, among all of them (`hit`).
     pub which: usize,
@@ -297,6 +299,8 @@ fn whole_frame([x, y, w, h]: Rect, pane: Rect, px: f32) -> Rect {
 }
 /// Room for a number with the letters another program has in place of these, which may be wider:
 /// LibreOffice shows it as `###` if it does not fit.
+/// How much the row and the column of the active cell are tinted.
+pub const CROSS: f32 = 0.09;
 const OTHER_LETTERS: f32 = 1.08;
 
 impl SheetView {
@@ -306,7 +310,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { writing: None, last_link: Default::default(), workbook, idx, group: vec![], est, matches: vec![], in_shapes: vec![], sought: None, everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), turn: 0, letters: Default::default(), cameras: Default::default(), marking: false, slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], named: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), places: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], under_field: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { writing: None, last_link: Default::default(), workbook, idx, group: vec![], est, matches: vec![], in_shapes: vec![], sought: None, everywhere: false, in_formulas: false, only: None, colors: false, cross: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), turn: 0, letters: Default::default(), cameras: Default::default(), marking: false, slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], named: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), places: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], under_field: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -1143,6 +1147,12 @@ impl SheetView {
         // Selection.
         let s = &self.est[self.idx];
         let r = self.extend(h, range(s));
+        if self.cross {
+            let c = bbox(&in_merge(s.cur.0, s.cur.1).unwrap_or(Range::single(s.cur.0, s.cur.1)));
+            for b in [[x0, c[1], x1 - x0, c[3]], [c[0], y0, c[2], y1 - y0]] {
+                o.push(Command::Overlay { x: b[0], y: b[1], w: b[2], h: b[3], color: t.accent, alpha: CROSS });
+            }
+        }
         let several = !s.others.is_empty();
         if several {
             self.paint_ranges(h, vis, r, &bbox, px, o, t);

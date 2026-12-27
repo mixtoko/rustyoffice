@@ -93,7 +93,7 @@ Data(Refresh)	actualizar táboa dinámica
 Sum	suma automática; total
 Dialog(Calc(Cells(Formulas)))	amosar fórmulas; ver fórmulas
 Dialog(Calc(Cells(Recalculate)))	calcular agora; recalcular
-Dialog(Calc(Cells(Calculation)))	cálculo manual; cálculo iterativo; referencia circular; iteracións
+Dialog(Calc(Cells(Calculation)))	cálculo manual; cálculo iterativo; referencia circular; iteracións; opcións de cálculo
 Dialog(Calc(More(Special)))	ir a especial; celas en branco; celas visibles
 Dialog(Calc(More(Clear)))	limpar todo; limpar formatos; limpar comentarios; eliminar contido
 Dialog(Calc(Cells(Series)))	encher serie; enchemento automático; numerar filas
@@ -125,7 +125,9 @@ Columns(-1)	borrar columna
 ExportPdf	pasar a pdf
 Password(SaveAs)	poñer contrasinal
 Habit(PasteOnly(5))	ligar celas
+Dialog(Calc(More(Theme)))	temas
 =writer
+WriterLayout(Blank)	agochar espazos en branco
 MenuColor(true)	resaltar; realzar; rotulador fluorescente
 Writer(Paragraph)	sangría; sangría francesa; sangría da primeira liña; espazamento; manter co seguinte
 LineSpacingMenu	dobre espazo; espazo e medio; espazamento entre liñas
@@ -181,6 +183,9 @@ WriterLayout(Crop)	recortar foto
 WriterLayout(Tool(FitColumns))	axuste automático
 WriterLayout(TableFormula)	suma; sumar
 WriterLayout(ShadeMenu)	cor da cela
+WriterLayout(WebView)	deseño web
+Shared(Zoom(Set(Pages(2))))	varias páxinas
+WriterLayout(More(ShadeMenu))	sombreado
 =impress
 Ribbon(Part(Slides(Show(0))))	vista do moderador; dúas pantallas; modo presentador
 Print	folletos; imprimir notas; diapositivas por páxina; imprimir os folletos
@@ -257,6 +262,7 @@ Impress(Extra(Obj(Object(Dropper(Fill)))))	coller cor; copiar cor; selector de c
 Impress(Extra(Obj(Deck(Zoom))))	zoom; miniatura de diapositiva
 Impress(Extra(Obj(Deck(SummaryZoom))))	índice con miniaturas
 Impress(Extra(Obj(Deck(SectionZoom))))	miniatura de sección
+Impress(Extra(Obj(Deck(Album))))	álbum de fotografías
 =draw
 Shared(ToDiagram)	converter en smartart
 Impress(Master(BackgroundMenu))	formato do fondo; estilos de fondo; cor de fondo; imaxe de fondo; cambiar o fondo

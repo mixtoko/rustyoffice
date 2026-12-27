@@ -106,7 +106,7 @@ impl Editor {
         pos
     }
     /// New external relationship of a part.
-    fn relationship(&mut self, part: &str, target: &str) -> R<String> {
+    pub(super) fn relationship(&mut self, part: &str, target: &str) -> R<String> {
         let r = ooxml::parts::rels_path(part);
         if !self.q.exists(&r) {
             self.q.set(&r, b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>".to_vec());

@@ -169,6 +169,17 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: a click over a column of a table chooses it, and one beside a row, the row**; two clicks on the edge of a column make it as wide as its text needs. Chosen cells are painted whole, also the empty ones, and not only their text.
 - RustyCalc: "Values Only" is in the menu of the cells, without opening Paste Only.
 - RustyWriter: a right click on a table of contents offers updating it.
+- **RustyWriter: footnotes turn into endnotes, and back**: the one under the cursor from its menu, or all of them from the Tools menu, thousands of them in less than a second. If one has something that cannot go with it, it stays and it is said.
+- **RustyWriter: Select Text with Similar Formatting** (Edit), and in the list of styles, *Select All* with how many paragraphs have it.
+- **RustyWriter: Fit Table to Page**, for a table that is wider than its page or that should take the whole width.
+- RustyWriter: the background of a paragraph is chosen from a palette, in the ribbon and in Format, without opening a dialog.
+- RustyWriter: several pictures or shapes are aligned with each other and distributed.
+- **RustyCalc: Filter by This Cell** in the menu of the cells: the rows with its value, its background or the colour of its letters.
+- **RustyCalc: a chart, a picture or a shape is moved to another sheet**, or to a new one, from its menu.
+- RustyCalc: copied cells are pasted as a picture that does not change with them (Paste Only).
+- RustyCalc: the row and the column of the active cell can be highlighted (View). It is not printed.
+- Find a Command knows more names from other programs, most of them in the twelve languages.
+- **RustyWriter: the blank between the pages can be hidden**, with their headers and footers, to read the text straight on (View, or a double click between two pages, as in Word). It is only what is seen: the document and what is printed are the same.
 
 ## [0.12.1-alpha] - 2026-12-27
 

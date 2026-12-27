@@ -457,6 +457,7 @@ impl WordView {
                     *x = p;
                 }
             }
+            self.blank_again();
         }
     }
     /// Before going to an end of the text (`edge`) with pages still being made: what will be seen

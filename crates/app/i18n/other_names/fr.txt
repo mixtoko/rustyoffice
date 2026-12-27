@@ -65,7 +65,7 @@ Ribbon(Part(Fit))	mettre à l'échelle; ajuster à une page; toutes les colonnes
 Ribbon(Part(Turned))	paysage; portrait; orientation de la page
 Data(Tool(BreakView))	aperçu des sauts de page
 Dialog(Open(Format))	retrait; augmenter le retrait; orientation du texte; format personnalisé; séparateur de milliers
-FormatMenu	format monétaire; format date; format texte; format comptabilité; symbole euro; euro
+FormatMenu	format monétaire; format date; format texte; format comptabilité; symbole euro; euro; format nombre comptabilité
 Dialog(Open(Conditional))	gérer les règles; gestionnaire des règles de mise en forme conditionnelle; mise en forme conditionnelle
 Ribbon(Part(Rules))	règles de mise en surbrillance; barres de données; nuances de couleurs; jeux d'icônes; valeurs en double; surligner les doublons; feux tricolores; couleurs selon la valeur
 Data(Tool(Table(0)))	créer un tableau; mettre sous forme de tableau; insérer un tableau; plage de base de données; convertir en tableau
@@ -93,7 +93,7 @@ Data(Refresh)	actualiser le tableau croisé dynamique; actualiser
 Sum	somme automatique; total
 Dialog(Calc(Cells(Formulas)))	afficher les formules
 Dialog(Calc(Cells(Recalculate)))	calculer maintenant; recalculer
-Dialog(Calc(Cells(Calculation)))	calcul manuel; calcul itératif; référence circulaire; itérations
+Dialog(Calc(Cells(Calculation)))	calcul manuel; calcul itératif; référence circulaire; itérations; options de calcul
 Dialog(Calc(More(Special)))	sélectionner les cellules; atteindre; cellules vides; cellules visibles
 Dialog(Calc(More(Clear)))	effacer tout; effacer les formats; effacer les commentaires; supprimer du contenu
 Dialog(Calc(Cells(Series)))	remplissage; série; recopie incrémentée; incrémenter
@@ -125,7 +125,12 @@ Columns(-1)	effacer la colonne
 ExportPdf	mettre en pdf
 Password(SaveAs)	mettre un mot de passe
 Habit(PasteOnly(5))	lier les cellules
+Find	rechercher et sélectionner
+Dialog(Calc(More(Theme)))	thèmes
+Dialog(Open(Books))	modifier les liens
+Data(Behind)	changer la source de données
 =writer
+WriterLayout(Blank)	masquer les espaces blancs; afficher les espaces blancs
 MenuColor(true)	surligner; surlignage; surligneur
 Writer(Paragraph)	retrait; retrait négatif; retrait de première ligne; alinéa; espacement; paragraphes solidaires
 LineSpacingMenu	double interligne; interligne et espacement; interligne simple
@@ -140,7 +145,7 @@ Writer(Note(false))	note de bas de page
 Writer(Track)	suivi des modifications; révision; enregistrer les modifications
 Writer(Compare(Combine))	fusionner des documents; combiner les révisions
 WriterLayout(Protect)	restreindre la modification; lecture seule
-MailMerge(Open)	publipostage; lettres types; mailing
+MailMerge(Open)	publipostage; lettres types; mailing; démarrer la fusion et le publipostage
 WriterLayout(PageFormat)	mise en page; style de page; reliure; format du papier
 WriterLayout(PageNumbers)	commencer la numérotation à; chiffres romains
 Ribbon(Part(Turned))	paysage; portrait; orientation de la page; page en paysage
@@ -178,9 +183,15 @@ TableCells(false, false)	nouvelle ligne; ajouter une ligne
 WriterLayout(TableBorders)	sans bordures; supprimer les bordures
 Equation	racine carrée
 WriterLayout(Crop)	rogner la photo
-WriterLayout(Tool(FitColumns))	ajustement automatique
+WriterLayout(Tool(FitColumns))	ajustement automatique; ajustement automatique du contenu; ajuster au contenu
 WriterLayout(TableFormula)	somme
 WriterLayout(ShadeMenu)	couleur de cellule
+WriterLayout(WebView)	affichage web; web
+Shared(Zoom(Set(Pages(2))))	plusieurs pages
+WriterLayout(More(FitWindow))	ajustement automatique de la fenêtre; ajuster à la fenêtre
+WriterLayout(More(ShadeMenu))	trame de fond
+WriterLayout(Styles)	gérer les styles
+Lists(Chapters)	numérotation des chapitres
 =impress
 Ribbon(Part(Slides(Show(0))))	mode présentateur; deux écrans
 Print	documents; prospectus; imprimer les commentaires; diapositives par page; imprimer les documents; plusieurs diapositives par page
@@ -192,7 +203,7 @@ Impress(Master(Colors))	variantes; couleurs du thème; polices du thème
 Impress(Extra(Obj(Object(Pane))))	volet sélection; navigateur; masquer un objet
 Impress(Extra(Obj(Object(Properties))))	format de la forme; effets sur la forme; ombre; réflexion; lumière; texte de remplacement; hauteur et largeur
 Impress(Extra(Obj(Object(Style))))	styles de formes; styles rapides
-Shared(Recolor)	supprimer l'arrière-plan; définir une couleur transparente
+Shared(Recolor)	supprimer l'arrière-plan; définir une couleur transparente; effets artistiques; corrections
 Shared(File(Lighter))	compresser les images; réduire la taille du fichier; minimiser la présentation
 Impress(Extra(Obj(Deck(Import))))	réutiliser les diapositives; insérer un fichier; fusionner des présentations
 Impress(Extra(Obj(ClickAction)))	boutons d'action; interaction; lien vers une diapositive
@@ -257,6 +268,11 @@ Impress(Extra(Obj(Object(Dropper(Fill)))))	prélever une couleur; copier la coul
 Impress(Extra(Obj(Deck(Zoom))))	zoom; miniature de diapositive
 Impress(Extra(Obj(Deck(SummaryZoom))))	sommaire avec miniatures; zoom sommaire
 Impress(Extra(Obj(Deck(SectionZoom))))	miniature de section
+Impress(Extra(Obj(Deck(Album))))	album photo
+Impress(TransitionAll)	appliquer partout
+Letters(Dialog)	espacement des caractères
+Impress(Extra(InWindow))	mode lecture
+Impress(Extra(MediaOptions))	découper la vidéo
 =draw
 Shared(ToDiagram)	convertir en smartart
 Impress(Master(BackgroundMenu))	mise en forme de l'arrière-plan; styles d'arrière-plan; couleur de fond; image de fond; changer l'arrière-plan; changer le fond

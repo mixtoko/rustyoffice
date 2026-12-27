@@ -65,7 +65,7 @@ Ribbon(Part(Fit))	an format anpassen; auf eine seite; alle spalten auf einer sei
 Ribbon(Part(Turned))	querformat; hochformat; seitenausrichtung
 Data(Tool(BreakView))	umbruchvorschau; seitenumbruchvorschau
 Dialog(Open(Format))	einzug; einzug vergrößern; textausrichtung; text drehen; benutzerdefiniertes zahlenformat; tausendertrennzeichen
-FormatMenu	währungsformat; datumsformat; textformat; buchhaltungsformat; eurozeichen; euro
+FormatMenu	währungsformat; datumsformat; textformat; buchhaltungsformat; eurozeichen; euro; buchhaltungszahlenformat
 Dialog(Open(Conditional))	regeln verwalten; manager für regeln zur bedingten formatierung; bedingte formatierung verwalten
 Ribbon(Part(Rules))	regeln zum hervorheben von zellen; datenbalken; farbskalen; symbolsätze; doppelte werte; duplikate hervorheben; ampeln; farben nach wert
 Data(Tool(Table(0)))	tabelle erstellen; als tabelle formatieren; intelligente tabelle; datenbankbereich; in tabelle umwandeln
@@ -93,7 +93,7 @@ Data(Refresh)	pivottable aktualisieren; daten aktualisieren
 Sum	autosumme; summe automatisch; gesamtsumme
 Dialog(Calc(Cells(Formulas)))	formeln anzeigen; formeln einblenden
 Dialog(Calc(Cells(Recalculate)))	neu berechnen; jetzt berechnen
-Dialog(Calc(Cells(Calculation)))	manuelle berechnung; iterative berechnung; zirkelbezug; iterationen
+Dialog(Calc(Cells(Calculation)))	manuelle berechnung; iterative berechnung; zirkelbezug; iterationen; berechnungsoptionen
 Dialog(Calc(More(Special)))	gehe zu; inhalte auswählen; leere zellen; sichtbare zellen
 Dialog(Calc(More(Clear)))	alles löschen; formate löschen; kommentare löschen; inhalte löschen
 Dialog(Calc(Cells(Series)))	datenreihe ausfüllen; reihe ausfüllen; ausfüllen; zeilen nummerieren
@@ -125,7 +125,12 @@ Columns(-1)	spalte entfernen
 ExportPdf	in pdf umwandeln
 Password(SaveAs)	kennwort festlegen
 Habit(PasteOnly(5))	zellen verknüpfen
+Find	suchen und auswählen
+Dialog(Calc(More(Theme)))	designs
+Dialog(Open(Books))	verknüpfungen bearbeiten
+Data(Behind)	datenquelle ändern
 =writer
+WriterLayout(Blank)	leerraum ausblenden; leerraum einblenden
 MenuColor(true)	Texthervorhebungsfarbe; hervorheben; Textmarker
 Writer(Paragraph)	Einzug; hängender Einzug; Erstzeileneinzug; Abstand; Zeilenabstandsoptionen; nicht vom nächsten Absatz trennen
 LineSpacingMenu	doppelter Zeilenabstand; Zeilen- und Absatzabstand; einzeilig
@@ -140,7 +145,7 @@ Writer(Note(false))	Fußnote; Fußnote einfügen
 Writer(Track)	Änderungen nachverfolgen; Überarbeiten; Änderungen aufzeichnen
 Writer(Compare(Combine))	Dokumente zusammenführen; Überarbeitungen kombinieren
 WriterLayout(Protect)	Bearbeitung einschränken; schreibgeschützt
-MailMerge(Open)	Seriendruck; Serienbrief; Sendungen; Briefe
+MailMerge(Open)	Seriendruck; Serienbrief; Sendungen; Briefe; seriendruck starten
 WriterLayout(PageFormat)	Seite einrichten; Seitenvorlage; Bundsteg; Papierformat
 WriterLayout(PageNumbers)	Seitennummerierung beginnen bei; römische Zahlen
 Ribbon(Part(Turned))	Querformat; Hochformat; Ausrichtung; seite im querformat
@@ -178,9 +183,15 @@ TableCells(false, false)	neue zeile
 WriterLayout(TableBorders)	ohne rahmen; rahmen entfernen
 Equation	quadratwurzel
 WriterLayout(Crop)	foto zuschneiden
-WriterLayout(Tool(FitColumns))	automatisch anpassen
+WriterLayout(Tool(FitColumns))	automatisch anpassen; inhalt automatisch anpassen
 WriterLayout(TableFormula)	summe
 WriterLayout(ShadeMenu)	zellenfarbe
+WriterLayout(WebView)	weblayout
+Shared(Zoom(Set(Pages(2))))	mehrere seiten
+WriterLayout(More(FitWindow))	fenster automatisch anpassen
+WriterLayout(More(ShadeMenu))	schattierung
+WriterLayout(Styles)	formatvorlagen verwalten
+Lists(Chapters)	kapitelnummerierung
 =impress
 Ribbon(Part(Slides(Show(0))))	referentenansicht; zwei bildschirme; referentenmodus
 Print	handzettel; notizen drucken; folien pro seite; handzettel drucken; mehrere folien pro seite
@@ -192,7 +203,7 @@ Impress(Master(Colors))	varianten; designfarben; designschriftarten
 Impress(Extra(Obj(Object(Pane))))	auswahlbereich; navigator; objekt ausblenden
 Impress(Extra(Obj(Object(Properties))))	form formatieren; formeffekte; schatten; spiegelung; leuchten; alternativtext; höhe und breite
 Impress(Extra(Obj(Object(Style))))	formenarten; schnellformatvorlagen
-Shared(Recolor)	freistellen; hintergrund entfernen; transparente farbe bestimmen
+Shared(Recolor)	freistellen; hintergrund entfernen; transparente farbe bestimmen; künstlerische effekte; korrekturen
 Shared(File(Lighter))	bilder komprimieren; dateigröße verringern; präsentation verkleinern
 Impress(Extra(Obj(Deck(Import))))	folien wiederverwenden; folien aus datei einfügen; präsentationen zusammenführen
 Impress(Extra(Obj(ClickAction)))	interaktive schaltflächen; interaktion; link zu einer folie
@@ -226,7 +237,7 @@ Impress(Mode(2))	master; masterfolie
 Impress(Mode(1))	folien sortieren
 Ribbon(Part(Slides(Show(3))))	endlosschleife; endlos wiederholen; schleife
 Impress(LayoutMenu)	layout ändern
-Impress(AnimationMenu)	animieren; eingangseffekt
+Impress(AnimationMenu)	animieren; eingangseffekt; animation übertragen
 ~Desvanecer	überblenden
 ~Transformación	morphen
 Impress(Extra(Obj(Deck(Shapes))))	stern; herz; sprechblase
@@ -257,6 +268,11 @@ Impress(Extra(Obj(Object(Dropper(Fill)))))	farbpipette; farbe aufnehmen; farbaus
 Impress(Extra(Obj(Deck(Zoom))))	zoom; folienminiatur
 Impress(Extra(Obj(Deck(SummaryZoom))))	übersicht mit miniaturen; inhaltsfolie
 Impress(Extra(Obj(Deck(SectionZoom))))	abschnittsminiatur
+Impress(Extra(Obj(Deck(Album))))	fotoalbum
+Impress(TransitionAll)	für alle übernehmen; auf alle anwenden
+Letters(Dialog)	zeichenabstand
+Impress(Extra(InWindow))	leseansicht
+Impress(Extra(MediaOptions))	video kürzen
 =draw
 Shared(ToDiagram)	in smartart konvertieren
 Impress(Master(BackgroundMenu))	hintergrund formatieren; hintergrundformate; hintergrundfarbe; hintergrundbild; hintergrund ändern

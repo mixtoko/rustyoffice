@@ -6327,3 +6327,27 @@ Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella.
 Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	«Hizkuntzak eta hiztegiak» atalean instalatzen diren LibreOffice-ren hiztegiek beren hizkuntzako sinonimoak ere badakartzate.
 Más sinónimos…	Sinonimo gehiago…
 No existe la carpeta {}	{} karpeta ez da existitzen
+Un gráfico dinámico no puede ir a otra hoja	Diagrama dinamiko bat ezin da beste orri batera joan
+Resaltar la fila y la columna	Nabarmendu errenkada eta zutabea
+Ajustar la tabla a la página	Doitu taula orrira
+Color de fondo del párrafo	Paragrafoaren atzeko planoaren kolorea
+Convertir las notas al final en notas al pie	Bihurtu amaiera-oharrak oin-ohar
+Convertir las notas al pie en notas al final	Bihurtu oin-oharrak amaiera-ohar
+Seleccionar el texto con el mismo formato	Hautatu formatu bera duen testua
+Convertir	Bihurtu
+Convertir en nota al final	Bihurtu amaiera-ohar
+Convertir en nota al pie	Bihurtu oin-ohar
+Elige varios objetos, con Mayús y un clic en cada uno	Aukeratu hainbat objektu: Maius eta klik bakoitzean
+No hay texto así	Ez dago horrelako testurik
+Pon el cursor en una nota	Jarri kurtsorea ohar batean
+Seleccionar todo ({})	Hautatu dena ({})
+{} notas convertidas	{} ohar bihurtuta
+Filtrar por esta celda	Iragazi gelaxka honen arabera
+Por el valor de la celda	Gelaxkaren balioaren arabera
+Por el color de la celda	Gelaxkaren kolorearen arabera
+Por el color de la letra	Letra-kolorearen arabera
+Mover a otra hoja	Eraman beste orri batera
+Como imagen	Irudi gisa
+Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Bihurtutako oharrak: {}. Zeuden bezala geratu dira, eraman ezin den zerbaitengatik: {}
+Ocultar el blanco entre páginas	Ezkutatu orrien arteko zuriunea
+Se oculta cuando las páginas se ven una debajo de otra	Orriak bata bestearen azpian ikusten direnean ezkutatzen da

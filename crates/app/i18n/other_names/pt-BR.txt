@@ -65,7 +65,7 @@ Ribbon(Part(Fit))	dimensionar para ajustar; ajustar todas as colunas em uma pág
 Ribbon(Part(Turned))	paisagem; retrato; orientação da página
 Data(Tool(BreakView))	visualização da quebra de página
 Dialog(Open(Format))	recuo; aumentar recuo; orientação do texto; girar texto; formato personalizado; separador de milhares
-FormatMenu	formato moeda; formato data; formato texto; formato contábil; símbolo do euro; símbolo do real
+FormatMenu	formato moeda; formato data; formato texto; formato contábil; símbolo do euro; símbolo do real; formato de número de contabilização
 Dialog(Open(Conditional))	gerenciar regras; gerenciador de regras de formatação condicional
 Ribbon(Part(Rules))	realçar regras das células; barras de dados; escalas de cor; conjuntos de ícones; valores duplicados; realçar duplicados; semáforos; cores conforme o valor
 Data(Tool(Table(0)))	criar tabela; formatar como tabela; inserir tabela; intervalo de banco de dados; converter em tabela
@@ -93,7 +93,7 @@ Data(Refresh)	atualizar tabela dinâmica
 Sum	autosoma; soma automática; total
 Dialog(Calc(Cells(Formulas)))	mostrar fórmulas; exibir fórmulas
 Dialog(Calc(Cells(Recalculate)))	calcular agora; recalcular
-Dialog(Calc(Cells(Calculation)))	cálculo manual; cálculo iterativo; referência circular; iterações
+Dialog(Calc(Cells(Calculation)))	cálculo manual; cálculo iterativo; referência circular; iterações; opções de cálculo
 Dialog(Calc(More(Special)))	ir para especial; células em branco; células visíveis
 Dialog(Calc(More(Clear)))	limpar tudo; limpar formatos; limpar comentários; excluir conteúdo
 Dialog(Calc(Cells(Series)))	preencher série; autopreenchimento; numerar linhas
@@ -125,6 +125,10 @@ Columns(-1)	apagar coluna; remover coluna
 ExportPdf	passar para pdf
 Password(SaveAs)	colocar senha
 Habit(PasteOnly(5))	vincular células
+Find	localizar e selecionar
+Dialog(Calc(More(Theme)))	temas
+Dialog(Open(Books))	editar links
+Data(Behind)	alterar fonte de dados
 =writer
 MenuColor(true)	realçar; marca-texto; cor do realce
 Writer(Paragraph)	recuo; recuo deslocado; recuo da primeira linha; espaçamento; manter com o próximo
@@ -140,7 +144,7 @@ Writer(Note(false))	nota de rodapé
 Writer(Track)	controlar alterações; revisão; registrar alterações
 Writer(Compare(Combine))	mesclar documentos; combinar revisões
 WriterLayout(Protect)	restringir edição; somente leitura
-MailMerge(Open)	mala direta; cartas modelo; correspondências
+MailMerge(Open)	mala direta; cartas modelo; correspondências; iniciar mala direta
 WriterLayout(PageFormat)	configurar página; estilo de página; tamanho do papel
 WriterLayout(PageNumbers)	iniciar numeração em; algarismos romanos
 Ribbon(Part(Turned))	paisagem; retrato; orientação da página; página em paisagem
@@ -178,21 +182,27 @@ TableCells(false, false)	nova linha
 WriterLayout(TableBorders)	sem bordas; remover bordas
 Equation	raiz quadrada
 WriterLayout(Crop)	cortar foto
-WriterLayout(Tool(FitColumns))	ajuste automático
+WriterLayout(Tool(FitColumns))	ajuste automático; autoajuste de conteúdo; ajustar automaticamente ao conteúdo
 WriterLayout(TableFormula)	soma; somar
 WriterLayout(ShadeMenu)	cor da célula
+WriterLayout(WebView)	layout da web
+Shared(Zoom(Set(Pages(2))))	várias páginas
+WriterLayout(More(FitWindow))	autoajuste de janela; ajustar automaticamente à janela
+WriterLayout(More(ShadeMenu))	sombreamento
+WriterLayout(Styles)	gerenciar estilos
+Lists(Chapters)	numeração de capítulos
 =impress
 Ribbon(Part(Slides(Show(0))))	modo de exibição do apresentador; duas telas; modo apresentador
 Print	folhetos; imprimir anotações; slides por página; imprimir folhetos; vários slides por página
 Shared(ToDiagram)	converter em smartart
-Impress(Master(BackgroundMenu))	formatar plano de fundo; estilos de plano de fundo; cor de fundo; imagem de fundo; mudar o fundo; alterar plano de fundo
+Impress(Master(BackgroundMenu))	formatar plano de fundo; estilos de plano de fundo; cor de fundo; imagem de fundo; mudar o fundo; alterar plano de fundo; formatar tela de fundo
 Ribbon(Part(SlideSizes))	widescreen; 16:9; 4:3; formato do slide; configurar página; formato 16:9; alterar o tamanho do slide
 Impress(Master(Designs))	temas; tema; modelos de design; mestres; mudar o modelo; mudar o tema
 Impress(Master(Colors))	variantes; cores do tema; fontes do tema
 Impress(Extra(Obj(Object(Pane))))	painel de seleção; navegador; ocultar objeto
 Impress(Extra(Obj(Object(Properties))))	formatar forma; efeitos de forma; sombra; reflexo; brilho; texto alternativo; altura e largura
 Impress(Extra(Obj(Object(Style))))	estilos de forma; estilos rápidos
-Shared(Recolor)	remover plano de fundo; definir cor transparente
+Shared(Recolor)	remover plano de fundo; definir cor transparente; efeitos artísticos; correções
 Shared(File(Lighter))	compactar imagens; reduzir tamanho do arquivo
 Impress(Extra(Obj(Deck(Import))))	reutilizar slides; inserir slides de arquivo; mesclar apresentações
 Impress(Extra(Obj(ClickAction)))	botões de ação; interação; link para um slide
@@ -226,7 +236,7 @@ Impress(Mode(2))	mestre; slide mestre
 Impress(Mode(1))	classificar os slides
 Ribbon(Part(Slides(Show(3))))	reproduzir em loop; loop
 Impress(LayoutMenu)	mudar o layout
-Impress(AnimationMenu)	animar; efeito de entrada
+Impress(AnimationMenu)	animar; efeito de entrada; pincel de animação
 ~Desvanecer	esmaecer; desbotar
 ~Transformación	metamorfose
 Impress(Extra(Obj(Deck(Shapes))))	estrela; coração; balão
@@ -256,6 +266,11 @@ Impress(Extra(Obj(Protect)))	bloquear; travar a posição
 Impress(Extra(Obj(Deck(Zoom))))	zoom; miniatura do slide
 Impress(Extra(Obj(Deck(SummaryZoom))))	índice com miniaturas
 Impress(Extra(Obj(Deck(SectionZoom))))	miniatura da seção
+Impress(Extra(Obj(Deck(Album))))	álbum de fotografias
+Impress(TransitionAll)	aplicar a tudo
+Letters(Dialog)	espaçamento entre caracteres
+Impress(Extra(InWindow))	modo de exibição de leitura
+Impress(Extra(MediaOptions))	cortar vídeo
 =draw
 Shared(ToDiagram)	converter em smartart
 Impress(Master(BackgroundMenu))	formatar plano de fundo; estilos de plano de fundo; cor de fundo; imagem de fundo; mudar o fundo; alterar plano de fundo

@@ -62,6 +62,7 @@ mod float_table_tests;
 #[cfg(test)]
 mod redact_tests;
 pub(super) mod tools;
+pub(super) mod more_tools;
 #[cfg(test)]
 mod protect_tests;
 #[cfg(test)]
@@ -105,6 +106,8 @@ pub(super) enum Am {
     /// Shows or hides spaces, tabs and ends of paragraph.
     Marks,
     CellEdges,
+    /// Hides or shows the blank between the pages.
+    Blank,
     Navigator,
     Styles,
     // Styles panel.
@@ -162,6 +165,7 @@ pub(super) enum Am {
     Columns(u8),
     PageColorMenu,
     PageColor(Option<u32>),
+    More(more_tools::More),
     ColumnLine,
     EvenOdd,
     PageXOfY,
@@ -294,6 +298,8 @@ pub(super) struct WriterLayout {
     marks: Option<bool>,
     /// The edges of the cells without lines are hinted.
     cell_edges: Option<bool>,
+    /// The blank between the pages is hidden.
+    no_blank: Option<bool>,
     /// Tab and picture that a file being asked for will replace, or be written to.
     replacing: Option<(u64, u32)>,
     saving: Option<(u64, u32)>,
@@ -303,6 +309,7 @@ pub(super) struct WriterLayout {
 }
 const MARKS_KEY: &str = "marcas_de_formato";
 const EDGES_KEY: &str = "limites_de_las_tablas";
+const BLANK_KEY: &str = "ocultar_blanco_entre_paginas";
 impl WriterLayout {
     pub(super) fn deselect(&mut self) {
         self.object = None;
@@ -312,6 +319,9 @@ impl WriterLayout {
     }
     pub(super) fn cell_edges(&mut self) -> bool {
         *self.cell_edges.get_or_insert_with(|| crate::settings::current().value(EDGES_KEY) != Some("no"))
+    }
+    pub(super) fn no_blank(&mut self) -> bool {
+        *self.no_blank.get_or_insert_with(|| crate::settings::current().value(BLANK_KEY) == Some("si"))
     }
     /// What the files being chosen for a picture are for.
     pub(super) fn files_asked(&mut self) -> (&mut Option<(u64, u32)>, &mut Option<(u64, u32)>) {
@@ -442,7 +452,7 @@ impl App {
                 let c = self.areas.iter().find(|z| z.1 == Action::WriterLayout(Am::ViewMenu)).map(|z| z.0).unwrap_or([self.menu_pos.0, self.menu_pos.1, 0., 0.]);
                 self.menu_pos = (c[0], c[1] + c[3] + 1.);
                 let mark = |on: bool, s: &str| format!("{}{}", if on { "✓ " } else { "     " }, crate::lang::tr(s));
-                let mut v = vec![op(mark(self.writer_layout.nav.is_some(), "Navegador"), "F5", Action::WriterLayout(Am::Navigator)), op(mark(self.writer_layout.styles.is_some(), "Estilos"), "F11", Action::WriterLayout(Am::Styles)), op(mark(self.writer_layout.marks(), "Marcas de formato"), "Ctrl+F10", Action::WriterLayout(Am::Marks)), op(mark(self.writer_layout.cell_edges(), "Límites de las tablas"), "", Action::WriterLayout(Am::CellEdges)), op(mark(self.writer_layout.ruler.on(), "Reglas"), "Ctrl+Mayús+R", Action::WriterLayout(Am::Rulers))];
+                let mut v = vec![op(mark(self.writer_layout.nav.is_some(), "Navegador"), "F5", Action::WriterLayout(Am::Navigator)), op(mark(self.writer_layout.styles.is_some(), "Estilos"), "F11", Action::WriterLayout(Am::Styles)), op(mark(self.writer_layout.marks(), "Marcas de formato"), "Ctrl+F10", Action::WriterLayout(Am::Marks)), op(mark(self.writer_layout.cell_edges(), "Límites de las tablas"), "", Action::WriterLayout(Am::CellEdges)), op(mark(self.writer_layout.no_blank(), "Ocultar el blanco entre páginas"), "", Action::WriterLayout(Am::Blank)), op(mark(self.writer_layout.ruler.on(), "Reglas"), "Ctrl+Mayús+R", Action::WriterLayout(Am::Rulers))];
                 v.extend(self.screen_entries());
                 v.extend(self.view_tools());
                 v.extend(self.pane_entries());
@@ -454,6 +464,7 @@ impl App {
             Am::Styles => self.toggle_styles(),
             Am::Marks => self.writer_layout.toggle_marks(),
             Am::CellEdges => self.writer_layout.toggle_cell_edges(),
+            Am::Blank => self.toggle_blank(),
             Am::Rulers => self.writer_layout.ruler.toggle(),
             Am::Ruler(vertical) => self.ruler_press(vertical),
             Am::RulerTab => self.writer_layout.ruler.next_kind(),
@@ -470,6 +481,7 @@ impl App {
             Am::ReferencesMenu | Am::Reference | Am::Contents | Am::Citation | Am::Sources | Am::Bibliography | Am::UpdateAll => self.reference_cmd(a),
             Am::HyphenOptions => self.hyphen_options_dialog(),
             Am::Tool(t) => return self.tool_cmd(t),
+            Am::More(m) => self.more_cmd(m),
             Am::Changes(c) => self.changes_cmd(c),
             Am::Check(c) => return self.check_cmd(c),
             Am::Redact(r) => return self.redact_cmd(r),

@@ -412,6 +412,13 @@ impl App {
         let m = page.margin;
         let origin = para.as_ref().map_or(m[3], |(p, s)| p.place(*s, 0.));
         self.paint_scale(o, across, false, (page.x, page.k), page.width, (m[3], page.width - m[1]), origin, u, t);
+        // Beside what is seen of the page.
+        let down = if page.seen[0] > 0. {
+            let from = down[1].max(page.y + page.seen[0]);
+            [down[0], from, down[2], ((down[1] + down[3]).min(page.y + page.seen[0] + page.seen[1]) - from).max(0.)]
+        } else {
+            down
+        };
         self.paint_scale(o, down, true, (page.y, page.k), page.height, (m[0], page.height - m[2]), m[0], u, t);
         if let Some((p, sides)) = &para {
             let at = |v: f32| page.x + v * page.k;
@@ -516,7 +523,7 @@ mod tests {
     use super::*;
 
     fn page() -> RuledPage {
-        RuledPage { page_idx: 0, x: 100., y: 50., k: 1., width: 600., height: 800., margin: [72., 72., 72., 72.], cursor: Some((1, 100., 100.)) }
+        RuledPage { page_idx: 0, x: 100., y: 50., k: 1., width: 600., height: 800., seen: [0., 800.], margin: [72., 72., 72., 72.], cursor: Some((1, 100., 100.)) }
     }
     fn drag(grab: Grab, dx: f32, dy: f32) -> Dragging {
         let stop = |pos| TabStop { pos, kind: Align::Left, decimal: false, leader: Some('.') };

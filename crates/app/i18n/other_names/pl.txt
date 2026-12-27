@@ -65,7 +65,7 @@ Ribbon(Part(Fit))	skaluj, aby zmieścić; dopasuj do jednej strony; wszystkie ko
 Ribbon(Part(Turned))	orientacja pozioma; orientacja pionowa; orientacja strony
 Data(Tool(BreakView))	podgląd podziału stron
 Dialog(Open(Format))	wcięcie; zwiększ wcięcie; orientacja tekstu; obróć tekst; format niestandardowy; zapis dziesiętny; separator tysięcy
-FormatMenu	format walutowy; format daty; format tekstowy; format księgowy; symbol euro; euro
+FormatMenu	format walutowy; format daty; format tekstowy; format księgowy; symbol euro; euro; format liczb księgowych
 Dialog(Open(Conditional))	zarządzaj regułami; menedżer reguł formatowania warunkowego
 Ribbon(Part(Rules))	reguły wyróżniania komórek; paski danych; skale kolorów; zestawy ikon; zduplikowane wartości; wyróżnij duplikaty; sygnalizacja świetlna; kolory według wartości
 Data(Tool(Table(0)))	utwórz tabelę; formatuj jako tabelę; wstaw tabelę; zakres bazy danych; konwertuj na tabelę
@@ -93,7 +93,7 @@ Data(Refresh)	odśwież tabelę przestawną; odśwież
 Sum	autosumowanie; suma automatyczna; suma razem
 Dialog(Calc(Cells(Formulas)))	pokaż formuły; wyświetl formuły
 Dialog(Calc(Cells(Recalculate)))	oblicz teraz; przelicz
-Dialog(Calc(Cells(Calculation)))	obliczanie ręczne; obliczanie iteracyjne; odwołanie cykliczne; iteracje
+Dialog(Calc(Cells(Calculation)))	obliczanie ręczne; obliczanie iteracyjne; odwołanie cykliczne; iteracje; opcje obliczania
 Dialog(Calc(More(Special)))	przejdź do specjalnie; puste komórki; widoczne komórki
 Dialog(Calc(More(Clear)))	wyczyść wszystko; wyczyść formaty; wyczyść komentarze; usuń zawartość
 Dialog(Calc(Cells(Series)))	wypełnij serią danych; autowypełnianie; numeruj wiersze
@@ -125,6 +125,10 @@ Columns(-1)	skasuj kolumnę
 ExportPdf	zamień na pdf
 Password(SaveAs)	ustaw hasło
 Habit(PasteOnly(5))	łącze do komórek
+Find	znajdź i zaznacz
+Dialog(Calc(More(Theme)))	motywy
+Dialog(Open(Books))	edytuj łącza
+Data(Behind)	zmień źródło danych
 =writer
 MenuColor(true)	wyróżnij; zakreślacz; kolor wyróżnienia tekstu
 Writer(Paragraph)	wcięcie; wysunięcie; wcięcie pierwszego wiersza; odstępy; razem z następnym
@@ -140,7 +144,7 @@ Writer(Note(false))	przypis dolny
 Writer(Track)	śledź zmiany; recenzja; rejestruj zmiany
 Writer(Compare(Combine))	scal dokumenty; połącz poprawki
 WriterLayout(Protect)	ogranicz edytowanie; tylko do odczytu
-MailMerge(Open)	korespondencja seryjna; listy seryjne
+MailMerge(Open)	korespondencja seryjna; listy seryjne; rozpocznij korespondencję seryjną
 WriterLayout(PageFormat)	ustawienia strony; styl strony; rozmiar papieru
 WriterLayout(PageNumbers)	rozpocznij numerację od; cyfry rzymskie
 Ribbon(Part(Turned))	pozioma; pionowa; orientacja strony; pozioma strona
@@ -178,9 +182,15 @@ TableCells(false, false)	nowy wiersz; dodaj wiersz
 WriterLayout(TableBorders)	bez obramowania; usuń obramowanie
 Equation	pierwiastek kwadratowy
 WriterLayout(Crop)	przytnij zdjęcie
-WriterLayout(Tool(FitColumns))	autodopasowanie
+WriterLayout(Tool(FitColumns))	autodopasowanie; autodopasowanie do zawartości
 WriterLayout(TableFormula)	suma; sumowanie
 WriterLayout(ShadeMenu)	kolor komórki
+WriterLayout(WebView)	układ sieci web
+Shared(Zoom(Set(Pages(2))))	wiele stron
+WriterLayout(More(FitWindow))	autodopasowanie do okna
+WriterLayout(More(ShadeMenu))	cieniowanie
+WriterLayout(Styles)	zarządzaj stylami
+Lists(Chapters)	numeracja rozdziałów
 =impress
 Ribbon(Part(Slides(Show(0))))	widok prezentera; dwa ekrany; tryb prezentera
 Print	materiały informacyjne; drukuj notatki; slajdy na stronie; drukuj materiały informacyjne; kilka slajdów na stronie
@@ -192,7 +202,7 @@ Impress(Master(Colors))	warianty; kolory motywu; czcionki motywu
 Impress(Extra(Obj(Object(Pane))))	okienko zaznaczenia; nawigator; ukryj obiekt
 Impress(Extra(Obj(Object(Properties))))	formatuj kształt; efekty kształtów; cień; odbicie; poświata; tekst alternatywny; wysokość i szerokość
 Impress(Extra(Obj(Object(Style))))	style kształtów; szybkie style
-Shared(Recolor)	usuń tło; ustaw kolor przezroczysty
+Shared(Recolor)	usuń tło; ustaw kolor przezroczysty; efekty artystyczne
 Shared(File(Lighter))	kompresuj obrazy; zmniejsz rozmiar pliku
 Impress(Extra(Obj(Deck(Import))))	użyj ponownie slajdów; wstaw slajdy z pliku; scal prezentacje
 Impress(Extra(Obj(ClickAction)))	przyciski akcji; interakcja; łącze do slajdu
@@ -226,7 +236,7 @@ Impress(Mode(2))	wzorzec; slajd wzorcowy
 Impress(Mode(1))	sortowanie slajdów
 Ribbon(Part(Slides(Show(3))))	odtwarzaj w pętli; pętla
 Impress(LayoutMenu)	zmień układ
-Impress(AnimationMenu)	animuj; efekt wejścia
+Impress(AnimationMenu)	animuj; efekt wejścia; malarz animacji
 ~Desvanecer	zanikanie
 ~Transformación	przekształcenie
 Impress(Extra(Obj(Deck(Shapes))))	gwiazda; serce; dymek
@@ -257,6 +267,11 @@ Impress(Extra(Obj(Object(Dropper(Fill)))))	pobierz kolor; próbnik kolorów; kop
 Impress(Extra(Obj(Deck(Zoom))))	powiększenie; zoom; miniatura slajdu
 Impress(Extra(Obj(Deck(SummaryZoom))))	spis z miniaturami
 Impress(Extra(Obj(Deck(SectionZoom))))	miniatura sekcji
+Impress(Extra(Obj(Deck(Album))))	album fotograficzny
+Impress(TransitionAll)	zastosuj do wszystkich
+Letters(Dialog)	odstępy między znakami
+Impress(Extra(InWindow))	widok do czytania
+Impress(Extra(MediaOptions))	przytnij wideo
 =draw
 Shared(ToDiagram)	konwertuj na smartart
 Impress(Master(BackgroundMenu))	formatuj tło; style tła; kolor tła; obraz tła; zmień tło

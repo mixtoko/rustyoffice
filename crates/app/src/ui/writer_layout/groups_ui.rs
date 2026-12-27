@@ -91,7 +91,7 @@ impl App {
         let group = self.selected_object_id().is_some_and(|id| self.vw_layout().and_then(|v| v.with_editor(|e| e.is_group(id))).unwrap_or(false));
         let mut v = vec![];
         if several {
-            v.push(op("Agrupar", "", Action::WriterLayout(Am::Group)));
+            v.extend([Self::align_option(), op("Agrupar", "", Action::WriterLayout(Am::Group))]);
         }
         if group {
             v.push(op("Desagrupar", "", Action::WriterLayout(Am::Ungroup)));

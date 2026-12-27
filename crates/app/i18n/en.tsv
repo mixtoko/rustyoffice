@@ -6393,3 +6393,27 @@ Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella.
 Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	The LibreOffice dictionaries that are installed in “Languages and Dictionaries” also bring the synonyms of their language.
 Más sinónimos…	More synonyms…
 No existe la carpeta {}	The folder {} does not exist
+Un gráfico dinámico no puede ir a otra hoja	A pivot chart cannot go to another sheet
+Resaltar la fila y la columna	Highlight Row and Column
+Ajustar la tabla a la página	Fit Table to Page
+Color de fondo del párrafo	Paragraph Shading
+Convertir las notas al final en notas al pie	Convert Endnotes to Footnotes
+Convertir las notas al pie en notas al final	Convert Footnotes to Endnotes
+Seleccionar el texto con el mismo formato	Select Text with Similar Formatting
+Convertir	Convert
+Convertir en nota al final	Convert to Endnote
+Convertir en nota al pie	Convert to Footnote
+Elige varios objetos, con Mayús y un clic en cada uno	Choose several objects, with Shift and a click on each
+No hay texto así	There is no text like that
+Pon el cursor en una nota	Put the cursor in a note
+Seleccionar todo ({})	Select All ({})
+{} notas convertidas	{} notes converted
+Filtrar por esta celda	Filter by This Cell
+Por el valor de la celda	By Cell Value
+Por el color de la celda	By Cell Color
+Por el color de la letra	By Font Color
+Mover a otra hoja	Move to Another Sheet
+Como imagen	As Picture
+Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Notes converted: {}. Left as they were, because of something that cannot be carried over: {}
+Ocultar el blanco entre páginas	Hide White Space
+Se oculta cuando las páginas se ven una debajo de otra	It is hidden when the pages are seen one below another
