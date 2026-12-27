@@ -85,34 +85,55 @@ const LONGEST: usize = 12;
 pub fn guess<'a>(texts: impl Iterator<Item = &'a str>) -> Option<&'static str> {
     let (mut found, mut words, mut different) = ([0usize; WORDS.len()], 0, [0usize; WORDS.len()]);
     let mut seen = [0u64; PLACES / 64];
-    let letter = |c: char| c.is_ascii_alphabetic() || !c.is_ascii() && c.is_alphabetic();
-    let split = |s: &'a str| s.split(move |c: char| !letter(c)).filter(|w| !w.is_empty());
-    for w in texts.flat_map(split).take(MOST) {
-        words += 1;
-        // Those of the list are short: there is no need to put the rest in lower case.
-        if w.len() > LONGEST {
-            continue;
-        }
-        // One gives three at most, of four bytes each.
-        let (mut lower, mut n) = ([0u8; LONGEST * 12], 0);
-        for c in w.chars() {
-            if c.is_ascii() {
-                lower[n] = c.to_ascii_lowercase() as u8;
-                n += 1;
-            } else {
-                c.to_lowercase().for_each(|c| n += c.encode_utf8(&mut lower[n..]).len());
+    let mut lower = [0u8; LONGEST * 12];
+    'all: for s in texts {
+        let (b, mut i) = (s.as_bytes(), 0);
+        while i < b.len() {
+            // A word, in lower case while it is no longer than those of the list: of twelve bytes, each
+            // letter gives three at most, of four bytes each.
+            let (mut n, begin) = (0, i);
+            while let Some(&x) = b.get(i) {
+                let known = i - begin < LONGEST;
+                if x.is_ascii_alphabetic() {
+                    if known {
+                        lower[n] = x | 0x20;
+                        n += 1;
+                    }
+                    i += 1;
+                } else if let Some(c) = (x >= 0x80).then(|| s[i..].chars().next()).flatten().filter(|c| c.is_alphabetic()) {
+                    if known {
+                        c.to_lowercase().for_each(|c| n += c.encode_utf8(&mut lower[n..]).len());
+                    }
+                    i += c.len_utf8();
+                } else {
+                    break;
+                }
             }
-        }
-        let k = find(&INDEX, &lower, 0, n);
-        let of = INDEX[k].of;
-        if of == 0 {
-            continue;
-        }
-        let new = seen[k / 64] >> (k % 64) & 1 == 0;
-        seen[k / 64] |= 1 << (k % 64);
-        for i in (0..WORDS.len()).filter(|i| of >> i & 1 == 1) {
-            found[i] += 1;
-            different[i] += usize::from(new);
+            let len = i - begin;
+            if len == 0 {
+                i += 1;
+                while !s.is_char_boundary(i) {
+                    i += 1;
+                }
+                continue;
+            }
+            words += 1;
+            // Those of the list are short.
+            if len <= LONGEST {
+                let k = find(&INDEX, &lower, 0, n);
+                let mut of = INDEX[k].of;
+                let new = usize::from(of != 0 && seen[k / 64] >> (k % 64) & 1 == 0);
+                seen[k / 64] |= 1 << (k % 64);
+                while of != 0 {
+                    let i = of.trailing_zeros() as usize;
+                    found[i] += 1;
+                    different[i] += new;
+                    of &= of - 1;
+                }
+            }
+            if words == MOST {
+                break 'all;
+            }
         }
     }
     let best = (0..WORDS.len()).max_by_key(|i| found[*i])?;
