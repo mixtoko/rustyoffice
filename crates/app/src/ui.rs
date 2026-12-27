@@ -76,6 +76,7 @@ mod rich_text;
 mod csv_band;
 mod object_clip;
 mod writer_clip;
+mod writer_paste_special;
 mod wheel;
 mod shape_clip;
 mod shape_letters;

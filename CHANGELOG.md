@@ -3,6 +3,9 @@
 All notable changes to RustyOffice are listed here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, minor versions may change behaviour.
 
 ## [Unreleased]
+### Added
+- **A chart of RustyCalc can be pasted linked to its workbook** in RustyWriter, RustyImpress and RustyDraw: *Paste Special > Chart linked to its workbook*. It is saved as Office does, with what it shows inside, and also in ODT, ODP and ODG, where other programs see the chart but not the link. *Edit > Charts Linked to Workbooks* updates it, gives it another workbook or breaks the link, leaving the data inside; so does the right button on the chart. The workbook is only read when that is asked for, with its whole path seen first, and never from the network.
+- RustyWriter: *Paste Special*, with what was copied as a chart with its data, a picture, text with its format or plain text.
 ### Changed
 - Converting a document to PDF or to another format from the command line no longer does what is only for the window: a small DOCX to PDF takes 2.4% less work.
 - **RustyImpress: the right button on the mark of a comment gives Reply, Edit, Resolve and Delete.** It was the menu of the slide.
@@ -40,6 +43,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 
 ### Fixed
+- RustyWriter and RustyImpress: typing in the data of a chart that Word or PowerPoint had linked to a workbook no longer breaks the link without a word: the dialog says where the data is.
 - **RustyCalc: the password of a sheet or of the workbook structure protected in Excel is not lost when saving to ODS**: RustyOffice still asks for it, also after going back to XLSX. ODF has no place for it, and the notice says that in other programs the sheet stays protected but can be unprotected without it.
 - RustyCalc: resting the pointer on a cell whose `HYPERLINK` has to look through more than 20,000 cells shows where it leads. It was only known with the click.
 - **RustyWriter: with changes tracked, accepting everything gives what would have been written without tracking** in more long jobs: typing over a table that somebody else added no longer joins the line after it, paragraphs joined by a struck out end move as one and are not joined to the last of the document, and a new table does not cut them.

@@ -59,6 +59,8 @@ pub enum Read {
     Again(Got),
     /// The pictures that a document only names, for the dialog that asked about them.
     Pictures(crate::ui::shared::LinkedRead),
+    /// The workbooks of some linked charts, for the dialog that asked about them.
+    Charts(crate::ui::shared::ChartsRead),
     /// It is taking its time, and goes on.
     Slow,
 }
@@ -733,6 +735,11 @@ impl App {
                 self.current = here;
             }
             Read::Pictures(r) => {
+                let here = std::mem::replace(&mut self.current, i);
+                self.give_dialog(tab, Box::new(r));
+                self.current = here;
+            }
+            Read::Charts(r) => {
                 let here = std::mem::replace(&mut self.current, i);
                 self.give_dialog(tab, Box::new(r));
                 self.current = here;

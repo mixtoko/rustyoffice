@@ -13,6 +13,8 @@ pub(crate) use find_format::looks_of;
 pub(super) mod lighter;
 pub(super) mod buttons;
 pub(super) mod image_map;
+pub(super) mod chart_links;
+pub(crate) use chart_links::ChartsRead;
 mod linked_pictures;
 pub(crate) use linked_pictures::LinkedRead;
 mod mail;
@@ -55,6 +57,10 @@ pub(super) enum Cmd {
     Qr,
     /// Shows the pictures that are in other files, once asked.
     LinkedPictures,
+    /// The charts that are linked to a workbook.
+    ChartLinks(chart_links::LinkOp),
+    /// Pastes in a text what is chosen of what was copied, or asks as what.
+    PasteSpecial(super::impress::paste_special::Special),
     Fontwork,
     /// A new diagram, or the chosen one.
     Diagram,
@@ -141,7 +147,7 @@ pub(super) struct State {
     qr: Option<Vec<u8>>,
     /// What is pasted goes as a sheet inside of the document.
     pub(super) as_sheet: bool,
-    /// What is pasted on a slide asks as what, or is pasted as something.
+    /// What is pasted asks as what, or is pasted as something.
     pub(super) special: Option<super::impress::paste_special::Special>,
     /// What an object has inside, while it is asked where to save it.
     pub(super) object: Option<embedded::Copy>,
@@ -177,6 +183,8 @@ impl App {
             Cmd::NewFormat => self.ask_new_format(),
             Cmd::Qr => self.ask_qr(),
             Cmd::LinkedPictures => self.ask_linked_pictures(),
+            Cmd::ChartLinks(o) => self.chart_links(o),
+            Cmd::PasteSpecial(s) => return self.paste_in_text_as(s),
             Cmd::Fontwork => self.ask_fontwork(),
             Cmd::Diagram => self.open_diagram(),
             Cmd::ToDiagram => self.open_to_diagram(),

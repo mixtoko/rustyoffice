@@ -6326,3 +6326,27 @@ Cambia la fórmula para que no lea su propia celda, ni otra que dependa de ella.
 Los diccionarios de LibreOffice que se instalan en «Idiomas y diccionarios» traen también los sinónimos de su idioma.	«Hizkuntzak eta hiztegiak» atalean instalatzen diren LibreOffice-ren hiztegiek beren hizkuntzako sinonimoak ere badakartzate.
 Más sinónimos…	Sinonimo gehiago…
 No existe la carpeta {}	{} karpeta ez da existitzen
+Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Aldatu han eta eguneratu esteka. Hemen idazteko, hautsi lehenago: eskuineko botoia diagraman.
+Los datos están en otro libro: «{}»	Datuak beste liburu batean daude: «{}»
+Gráfico con una copia de sus datos	Diagrama, bere datuen kopiarekin
+Gráfico vinculado a su libro	Bere liburuari estekatutako diagrama
+Guarda antes el libro del gráfico y vuelve a copiarlo: el vínculo lleva a su archivo	Gorde lehenago diagramaren liburua eta kopiatu berriro: estekak haren fitxategira eramaten du
+Gráficos vinculados a otros libros…	Beste liburuei estekatutako diagramak…
+Gráficos vinculados…	Estekatutako diagramak…
+1 gráfico	Diagrama 1
+1 gráfico actualizado	Diagrama 1 eguneratuta
+1 gráfico con sus datos dentro	Diagrama 1, bere datuak barruan dituela
+Actualizar el vínculo…	Eguneratu esteka…
+El gráfico no dice de qué celdas son sus datos	Diagramak ez du esaten bere datuak zein gelaxkatakoak diren
+El gráfico pide demasiadas celdas	Diagramak gelaxka gehiegi eskatzen ditu
+El gráfico tiene ahora sus datos dentro	Diagramak orain barruan ditu bere datuak
+Elige antes un gráfico vinculado a otro libro	Aukeratu lehenago beste liburu bati estekatutako diagrama bat
+Este documento no tiene gráficos vinculados.	Dokumentu honek ez du estekatutako diagramarik.
+Gráficos vinculados a otros libros	Beste liburuei estekatutako diagramak
+Ninguno de esos libros se puede leer: se queda lo que hay	Liburu horietako bat ere ezin da irakurri: dagoena geratzen da
+No se puede vincular a ese archivo: tiene que estar en este equipo	Ezin da fitxategi horri estekatu: ordenagailu honetan egon behar du
+Se queda lo que hay.	Dagoena geratzen da.
+Se van a leer estos archivos de tu equipo:	Zure ordenagailuko fitxategi hauek irakurriko dira:
+{} gráficos	{} diagrama
+{} gráficos actualizados	{} diagrama eguneratuta
+{} gráficos con sus datos dentro	{} diagrama, beren datuak barruan dituztela

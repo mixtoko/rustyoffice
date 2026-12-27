@@ -164,7 +164,7 @@ impl App {
             return self.paste_as_sheet(c);
         }
         if let Some(s) = self.shared.special.take() {
-            return self.paste_special(s, c);
+            return if matches!(self.view(), Some(View::Word(_))) { self.paste_special_in_text(s, c) } else { self.paste_special(s, c) };
         }
         let mut text = c.text();
         // Only a page, without its text beside it. A sheet takes it as it is, and with a picture that is what was copied.
