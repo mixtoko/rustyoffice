@@ -278,10 +278,12 @@ impl App {
             }
             let same = letters.is_none() && c.sheets.iter().all(|i| v.workbook.sheets.get(*i).is_some_and(|h| super::arrays::edited(&v.workbook, h, f, col) == text));
             self.note_cell(&text);
-            if !same && (self.edit_group(|e, l, i| match &letters {
+            let list = !same && self.extends_lists();
+            let write = |e: &mut Editor, l: &mut ::spreadsheet::Workbook, i: usize| match &letters {
                 Some(r) => e.write_rich(l, i, vec![(f, col, r.clone())]),
                 None => e.write_typed(l, i, (f, col), text.clone()),
-            }).is_none() || !self.validate_typed(c.sheet, f, col)) {
+            };
+            if !same && (self.edit_group(|e, l, i| if list { e.write_in_list(l, i, (f, col), &text, |e, l| write(e, l, i)) } else { write(e, l, i) }).is_none() || !self.validate_typed(c.sheet, f, col)) {
                 // Stays open so it can be fixed.
                 if let Some(p) = self.tabs.get_mut(self.current) {
                     p.cell = Some(CellEdit { arrowhead: None, direct: false, ..c });

@@ -160,6 +160,7 @@ pub mod tables;
 mod tables_edit;
 pub mod theme_edit;
 mod tables_ods;
+mod lists_grow;
 mod tables_rows;
 pub mod pivot_charts;
 pub mod slicers;
