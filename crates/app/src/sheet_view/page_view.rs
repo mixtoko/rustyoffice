@@ -188,7 +188,7 @@ impl SheetView {
             sheet: self.idx,
             axes: (h.height.stamp(), h.width.stamp()),
             used: h.used,
-            objects: h.objects.iter().fold((h.objects.len() + h.controls.len(), 0., 0.), |k, o| (k.0, ends(o.anchor, h, false, 1.).1.max(k.1), ends(o.anchor, h, true, 1.).1.max(k.2))),
+            objects: h.objects.iter().filter(|o| !o.hidden).fold((h.objects.iter().filter(|o| !o.hidden).count() + h.controls.len(), 0., 0.), |k, o| (k.0, ends(o.anchor, h, false, 1.).1.max(k.1), ends(o.anchor, h, true, 1.).1.max(k.2))),
             print: h.print.clone(),
             areas,
             titles: [rows, self.workbook.repeated_columns(self.idx)],
@@ -202,7 +202,7 @@ impl SheetView {
         }
         let wider = self.on_print(f);
         let mut on_paper = h.clone();
-        if h.print.without != [false; 4] {
+        if h.leaves_out() {
             Arc::make_mut(&mut on_paper).on_paper();
         }
         // One with more rows, or columns, goes on to there: the rest was already looked at.

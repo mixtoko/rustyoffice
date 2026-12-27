@@ -4,7 +4,7 @@ use super::dom::E;
 use super::model::Doc;
 use std::collections::{HashMap, HashSet};
 
-const LOST: [&str; 12] = [
+const LOST: [&str; 13] = [
     "Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) se guardan en ODT, pero otros programas no los enseñan.",
     "Las animaciones de las letras se guardan en ODT, pero otros programas las enseñan como un parpadeo.",
     "El texto ajustado a un ancho se guarda en ODT, pero otros programas lo enseñan con su ancho normal.",
@@ -17,6 +17,7 @@ const LOST: [&str; 12] = [
     "La numeración que pasa a cifras los niveles de encima se guarda en ODT, pero otros programas enseñan cada nivel a su manera.",
     "La numeración con un formato que ODT no tiene se guarda, pero otros programas la enseñan con cifras.",
     "Los estilos de tabla se guardan en ODT como el formato de cada celda.",
+    "Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreOffice los enseña.",
 ];
 const EFFECTS: usize = 0;
 const ANIMATED: usize = 1;
@@ -30,6 +31,7 @@ const BORDERS: usize = 8;
 const LEGAL: usize = 9;
 const NUMBERS: usize = 10;
 const TABLES: usize = 11;
+const UNSEEN: usize = 12;
 
 #[derive(Default)]
 pub(super) struct Unsaid {
@@ -51,6 +53,7 @@ fn of(x: &E, within: &str) -> Option<usize> {
             "w14:glow" | "w14:shadow" | "w14:reflection" | "w14:props3d" | "w14:scene3d" => EFFECTS,
             "w14:textOutline" if something(x) => EFFECTS,
             "w14:textFill" if x.child("w14:gradFill").is_some() => EFFECTS,
+            "wp:anchor" if veiled(x) => UNSEEN,
             _ => return None,
         },
         Some(n) => match n {
@@ -69,6 +72,14 @@ fn of(x: &E, within: &str) -> Option<usize> {
             _ => return None,
         },
     })
+}
+/// A hidden picture or box of text: what LibreOffice has as a frame, and not as a shape.
+fn veiled(x: &E) -> bool {
+    let mut frame = false;
+    if x.child("wp:docPr").is_some_and(|d| matches!(d.attr("hidden"), Some("1" | "true"))) {
+        each(x, &mut |y, _| frame |= matches!(y.n.as_str(), "pic:pic" | "wps:txbx" | "c:chart"));
+    }
+    frame
 }
 /// Whether ODF has no such format for numbers, that are written in figures.
 pub(super) fn in_figures(format: &str) -> bool {

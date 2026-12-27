@@ -131,6 +131,7 @@ Find	suchen und auswählen
 Dialog(Calc(More(Theme)))	designs
 Dialog(Open(Books))	verknüpfungen bearbeiten
 Data(Behind)	datenquelle ändern
+ObjectsPane(Toggle)	auswahlbereich; navigator; objekt ausblenden
 =writer
 WriterLayout(More(Lines(Cut)))	absätze zusammenführen; zeilenumbrüche entfernen
 WriterLayout(More(Lines(One)))	zeilen verbinden
@@ -197,6 +198,10 @@ WriterLayout(More(FitWindow))	fenster automatisch anpassen
 WriterLayout(More(ShadeMenu))	schattierung
 WriterLayout(Styles)	formatvorlagen verwalten
 Lists(Chapters)	kapitelnummerierung
+ObjectsPane(Toggle)	auswahlbereich; navigator; objekt ausblenden
+MailMerge(Find)	empfänger suchen; datensatz suchen; eintrag suchen
+MailMerge(Shade)	feldschattierungen; seriendruckfelder hervorheben
+Shared(Object(Picture))	inhalte einfügen; als bitmap einfügen
 =impress
 Shared(File(NotesToText(true)))	handzettel erstellen
 Shared(File(NotesToText(false)))	notizen exportieren

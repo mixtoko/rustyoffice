@@ -141,6 +141,8 @@ pub(super) struct State {
     qr: Option<Vec<u8>>,
     /// What is pasted goes as a sheet inside of the document.
     pub(super) as_sheet: bool,
+    /// The same, as a picture.
+    pub(super) as_picture: bool,
     /// What is pasted on a slide asks as what, or is pasted as something.
     pub(super) special: Option<super::impress::paste_special::Special>,
     /// What an object has inside, while it is asked where to save it.

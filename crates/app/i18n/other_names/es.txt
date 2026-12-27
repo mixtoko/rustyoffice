@@ -153,6 +153,7 @@ Dialog(Calc(Cells(Fill(Down))))	copiar de la celda de arriba
 PageMenu	estilos de página
 Data(CsvOutput)	exportar como csv; guardar como csv
 Data(DDesign)	opciones de tabla dinámica
+ObjectsPane(Toggle)	panel de selección; navegador; ocultar objeto; panel de navegación; seleccionar objetos
 =writer
 WriterLayout(More(Lines(Cut)))	unir párrafos; quitar saltos de línea; combinar párrafos de una línea; texto copiado de un pdf
 WriterLayout(More(Lines(One)))	unir líneas; juntar párrafos
@@ -263,6 +264,10 @@ Lists(Chapters)	numeración de esquema
 Lists(Custom)	definir nuevo formato de número; definir nueva lista multinivel
 Shared(File(Reload))	deshacer todo
 Spell(Check)	editor
+ObjectsPane(Toggle)	panel de selección; navegador; ocultar objeto; panel de navegación; seleccionar objetos
+MailMerge(Find)	encontrar destinatario; buscar registro; buscar en la lista de destinatarios
+MailMerge(Shade)	resaltar campos de combinación; sombreado de campos
+Shared(Object(Picture))	pegado especial; pegar como mapa de bits; copiar como imagen
 =impress
 Shared(File(NotesToText(true)))	crear documentos; exportar notas; páginas de notas a word
 Shared(File(NotesToText(false)))	exportar notas a texto; guion

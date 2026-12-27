@@ -53,22 +53,26 @@ pub const WITHOUT: [&str; 4] = ["zeros", "charts", "images", "drawings"];
 impl Workbook {
     /// Takes out of each sheet what it is printed without. The workbook is a copy, to be printed.
     pub fn on_paper(&mut self) {
-        for h in self.sheets.iter_mut().filter(|h| h.print.without != [false; 4]) {
+        for h in self.sheets.iter_mut().filter(|h| h.leaves_out()) {
             Arc::make_mut(h).on_paper();
         }
     }
 }
 impl crate::Sheet {
+    /// Whether something that it has is not printed.
+    pub fn leaves_out(&self) -> bool {
+        self.print.without != [false; 4] || self.objects.iter().any(|o| o.hidden)
+    }
     pub fn on_paper(&mut self) {
         use crate::Content;
         let [zeros, charts, images, drawings] = self.print.without;
         self.zeros &= !zeros;
         self.objects.retain(|o| {
-            !match o.content {
+            !(o.hidden || match o.content {
                 Content::Chart(_) => charts,
                 Content::Image(_) => images,
                 _ => drawings,
-            }
+            })
         });
     }
 }

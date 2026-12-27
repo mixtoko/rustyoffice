@@ -118,6 +118,7 @@ pub mod changes;
 pub mod objects;
 pub mod objects_copy;
 pub mod objects_group;
+pub mod objects_listed;
 pub mod objects_many;
 pub mod recalc;
 pub mod edit;
@@ -593,6 +594,8 @@ pub struct Object {
     pub(crate) n: usize,
     /// A SmartArt: what is in it is not in the drawing.
     pub(crate) art: bool,
+    /// It is neither seen nor printed, and stays in its place.
+    pub hidden: bool,
 }
 
 /// An Excel table (ListObject): a range with a name, named columns and a style.

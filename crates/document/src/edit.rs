@@ -148,6 +148,7 @@ mod letters_tests;
 mod many_tests;
 mod paragraph_tools;
 pub use paragraph_tools::{SortBy, SORT_KEYS};
+mod object_list;
 mod object_tools;
 mod keep_look;
 #[cfg(test)]
@@ -162,6 +163,7 @@ pub use mend::{damaged, DAMAGED};
 pub use own_copies::for_word;
 #[cfg(test)]
 pub(crate) mod mend_tests;
+pub use object_list::Listed;
 pub use object_tools::Depth;
 pub use cell_block::{CellBlock, TablePart};
 pub mod forms;

@@ -153,6 +153,7 @@ Dialog(Calc(Cells(Fill(Down))))	copy from cell above
 PageMenu	page style; page styles
 Data(CsvOutput)	export as csv; save as csv
 Data(DDesign)	pivottable options
+ObjectsPane(Toggle)	selection pane; navigator; hide object; navigation pane; select objects
 =writer
 WriterLayout(More(Lines(Cut)))	merge paragraphs; remove line breaks; combine single line paragraphs; unwrap text
 WriterLayout(More(Lines(One)))	join lines; join paragraphs
@@ -262,6 +263,10 @@ Lists(Chapters)	outline numbering; chapter numbering
 Lists(Custom)	define new number format; define new multilevel list
 Shared(File(Reload))	undo all
 Spell(Check)	editor
+ObjectsPane(Toggle)	selection pane; navigator; hide object; navigation pane; select objects
+MailMerge(Find)	find entry; search recipients; find record
+MailMerge(Shade)	highlight merge fields; field shadings
+Shared(Object(Picture))	paste special; paste as bitmap; copy as picture
 =impress
 Shared(File(NotesToText(true)))	create handouts; send to word; export notes
 Shared(File(NotesToText(false)))	notes to text; script

@@ -129,6 +129,7 @@ Find	localizar e selecionar
 Dialog(Calc(More(Theme)))	temas
 Dialog(Open(Books))	editar links
 Data(Behind)	alterar fonte de dados
+ObjectsPane(Toggle)	painel de seleção; navegador; ocultar objeto
 =writer
 MenuColor(true)	realçar; marca-texto; cor do realce
 Writer(Paragraph)	recuo; recuo deslocado; recuo da primeira linha; espaçamento; manter com o próximo
@@ -191,6 +192,10 @@ WriterLayout(More(FitWindow))	autoajuste de janela; ajustar automaticamente à j
 WriterLayout(More(ShadeMenu))	sombreamento
 WriterLayout(Styles)	gerenciar estilos
 Lists(Chapters)	numeração de capítulos
+ObjectsPane(Toggle)	painel de seleção; navegador; ocultar objeto
+MailMerge(Find)	encontrar destinatário; localizar registro
+MailMerge(Shade)	sombreamento de campos; realçar campos de mesclagem
+Shared(Object(Picture))	colar especial; bitmap
 =impress
 Ribbon(Part(Slides(Show(0))))	modo de exibição do apresentador; duas telas; modo apresentador
 Print	folhetos; imprimir anotações; slides por página; imprimir folhetos; vários slides por página

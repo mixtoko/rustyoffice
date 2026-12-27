@@ -247,7 +247,7 @@ fn chains_in(d: &Drawing, o: &mut HashSet<u32>) {
         Drawing::Group(v) => v.iter().for_each(|x| chains_in(&x.1, o)),
         Drawing::Figure { inside: Some(d), .. } | Drawing::Washout(d) | Drawing::Turned(d, _) | Drawing::Grows(d) | Drawing::Placed(d, ..) => chains_in(d, o),
         Drawing::Art(a) => a.inside.iter().for_each(|d| chains_in(d, o)),
-        Drawing::Image { .. } | Drawing::Figure { inside: None, .. } | Drawing::Chart(_) | Drawing::Label(_) | Drawing::Stub(_) | Drawing::Line { .. } => {}
+        Drawing::Image { .. } | Drawing::Figure { inside: None, .. } | Drawing::Chart(_) | Drawing::Label(_) | Drawing::Stub(_) | Drawing::Line { .. } | Drawing::Hidden => {}
     }
 }
 fn chains_in_blocks(v: &[Block], o: &mut HashSet<u32>) {
@@ -462,7 +462,7 @@ impl Walk {
                 }
             }
             // One by one: a new kind of drawing has to be thought about here.
-            Drawing::Figure { inside: None, .. } | Drawing::Chart(_) | Drawing::Label(_) | Drawing::Stub(_) | Drawing::Line { .. } => {}
+            Drawing::Figure { inside: None, .. } | Drawing::Chart(_) | Drawing::Label(_) | Drawing::Stub(_) | Drawing::Line { .. } | Drawing::Hidden => {}
         }
     }
 }

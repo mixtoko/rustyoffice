@@ -271,7 +271,7 @@ impl App {
         Some(self.vw_layout()?.to_screen(o.page_idx, o.bbox))
     }
     /// The chosen object, with its place brought up to date.
-    pub(super) fn refreshed_selection(&mut self) -> Option<ObjectView> {
+    pub(in crate::ui) fn refreshed_selection(&mut self) -> Option<ObjectView> {
         let id = self.layout_tab();
         let e = self.writer_layout.object.as_ref().filter(|o| o.tab == id)?.ov;
         let ov = self.vw_layout()?.object_now(e);

@@ -131,6 +131,7 @@ Find	znajdź i zaznacz
 Dialog(Calc(More(Theme)))	motywy
 Dialog(Open(Books))	edytuj łącza
 Data(Behind)	zmień źródło danych
+ObjectsPane(Toggle)	okienko zaznaczenia; nawigator; ukryj obiekt
 =writer
 WriterLayout(More(Lines(Cut)))	scal akapity; usuń podziały wierszy
 WriterLayout(More(Lines(One)))	złącz linie
@@ -196,6 +197,10 @@ WriterLayout(More(FitWindow))	autodopasowanie do okna
 WriterLayout(More(ShadeMenu))	cieniowanie
 WriterLayout(Styles)	zarządzaj stylami
 Lists(Chapters)	numeracja rozdziałów
+ObjectsPane(Toggle)	okienko zaznaczenia; nawigator; ukryj obiekt
+MailMerge(Find)	znajdź wpis; szukaj rekordu
+MailMerge(Shade)	wyróżnij pola korespondencji seryjnej; cieniowanie pól
+Shared(Object(Picture))	wklej specjalnie; mapa bitowa
 =impress
 Shared(File(NotesToText(true)))	utwórz materiały informacyjne
 Shared(File(NotesToText(false)))	eksportuj notatki

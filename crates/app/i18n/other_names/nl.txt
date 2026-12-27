@@ -131,6 +131,7 @@ Find	zoeken en selecteren
 Dialog(Calc(More(Theme)))	thema's
 Dialog(Open(Books))	koppelingen bewerken
 Data(Behind)	andere gegevensbron
+ObjectsPane(Toggle)	selectiedeelvenster; navigator; object verbergen
 =writer
 WriterLayout(More(Lines(Cut)))	alinea's samenvoegen; regeleinden verwijderen
 WriterLayout(More(Lines(One)))	regels verbinden
@@ -197,6 +198,10 @@ WriterLayout(More(FitWindow))	autoaanpassen aan venster
 WriterLayout(More(ShadeMenu))	arcering
 WriterLayout(Styles)	stijlen beheren
 Lists(Chapters)	hoofdstuknummering
+ObjectsPane(Toggle)	selectiedeelvenster; navigator; object verbergen
+MailMerge(Find)	adres zoeken; record zoeken
+MailMerge(Shade)	samenvoegvelden markeren; veldarcering
+Shared(Object(Picture))	plakken speciaal; bitmap
 =impress
 Shared(File(NotesToText(true)))	hand-outs maken
 Shared(File(NotesToText(false)))	notities exporteren

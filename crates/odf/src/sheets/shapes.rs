@@ -30,6 +30,11 @@ pub fn yes(n: Option<&Node>, k: &str) -> bool {
     n.and_then(|n| n.attr(k)).is_some_and(|v| v == "1" || v == "true")
 }
 
+/// What says of an object that it is hidden, by what names it in the XLSX.
+pub(super) fn veiled(names: Option<&Node>) -> &'static str {
+    if names.and_then(|n| n.attr("hidden")).is_some_and(|v| matches!(v, "1" | "true")) { " drawooo:display=\"none\"" } else { "" }
+}
+
 /// Where a shape goes, in points from its cell or from the corner of the sheet.
 pub struct Spot<'a> {
     pub at: (f64, f64),
@@ -266,7 +271,7 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, named: &mut BTreeMap<S
     let (fh, fv) = (yes(xfrm, "flipH"), yes(xfrm, "flipV"));
     let ((x0, y0), (w, h)) = (p.at, p.size);
     let (named, points) = p.glued.named(Some(x));
-    let who = format!("draw:z-index=\"{id}\" draw:style-name=\"sh{id}\" draw:name=\"{}\"{named}{}{kept}", escaped(name), p.end);
+    let who = format!("draw:z-index=\"{id}\" draw:style-name=\"sh{id}\" draw:name=\"{}\"{named}{}{kept}{}", escaped(name), p.end, veiled(x.find("cNvPr")));
     let rot = xfrm.and_then(|f| f.num::<f64>("rot")).filter(|r| r.is_finite()).map_or(0., |r| r / 60_000. % 360.);
     if let Some(c) = p.glued.connector(x, &who, p.at, p.size, rot) {
         return (c, styles);

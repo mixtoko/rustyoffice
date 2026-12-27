@@ -16,6 +16,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: a chart, a picture or a shape is moved to another sheet**, or to a new one, from its menu.
 - RustyCalc: copied cells are pasted as a picture that does not change with them (Paste Only).
 - RustyCalc: the row and the column of the active cell can be highlighted (View). It is not printed.
+- **RustyWriter and RustyCalc: a list of the objects of the page or the sheet** (View > Selection Pane, Alt+F10), as in the presentations: to choose what is under something else, hide it, change its order and its name. What is hidden is not printed nor exported, and stays in DOCX, ODT, RTF, XLSX and ODS. LibreOffice shows the hidden pictures and text boxes of an ODT, and it is said when saving.
+- RustyWriter: Paste as Picture (Edit). Cells, a table or text are pasted as they look.
+- **RustyWriter: Find Recipient in the mail merge**, to see the letter of somebody without going through all of them, and Highlight Merge Fields, on screen only.
+- RustyWriter: Join Cut Lines also joins the narrow lines of a text when they are selected and their sentence goes on. Without a selection they stay, as lists and addresses always do.
 - Find a Command knows more names from other programs, most of them in the twelve languages.
 - **RustyWriter: the blank between the pages can be hidden**, with their headers and footers, to read the text straight on (View, or a double click between two pages, as in Word). It is only what is seen: the document and what is printed are the same.
 - **RustyWriter: the lines of a text copied from a PDF or a mail are joined into paragraphs again** (Tools > Tidy Lines, and in the ribbon), with the words that a hyphen cut. Lists, headings, addresses and tables stay as they are. The selected lines can also be made one paragraph, and the blank lines taken away, in the selection or in the whole text.
