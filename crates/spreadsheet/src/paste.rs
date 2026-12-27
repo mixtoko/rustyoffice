@@ -422,7 +422,11 @@ impl Editor {
             done.push((f, c, new, style));
         }
         // What the cells that were merged there would hide is seen, unless only the look is pasted.
-        let over = if self.is_csv() || p.what == Paste::Formats { vec![] } else { Self::may_hide(&l.sheets[i], dest, ((dest.f1 - dest.f0 + 1) / al, (dest.c1 - dest.c0 + 1) / an) == (1, 1)) };
+        let over = if self.is_csv() || p.what == Paste::Formats { vec![] } else { Self::may_hide(&l.sheets[i], dest, (al, an) != (1, 1) || (dest.f1, dest.c1) == (dest.f0, dest.c0)) };
+        if p.what != Paste::Formats && !self.is_csv() {
+            let below = Self::below_one(&l.sheets[i], dest, (al, an));
+            done.iter_mut().filter(|x| below.contains(&(x.0, x.1))).for_each(|x| x.2 = Some(Content::empty()));
+        }
         if over.is_empty() {
             self.change(l, i, done, dest)?;
         } else {
@@ -495,6 +499,28 @@ mod tests {
             assert_eq!(l.sheets[0].merged.is_empty(), gone, "{what:?} {transpose}");
             e.undo(&mut l, false);
             assert!(l.sheets[0].merged == [m] && show(&l, "D1").is_empty() && show(&l, "E1").is_empty(), "{what:?}");
+        }
+    }
+
+    /// One cell over merged ones is there once: the others are not seen, and would be added up.
+    #[test]
+    fn one_cell_over_merged_ones_is_pasted_once() {
+        for special in [false, true] {
+            for to in ["D1:E1", "D1:E2"] {
+                let (mut l, mut e) = workbook();
+                e.write(&mut l, 0, vec![(0, 0, "1".into()), (4, 0, "=SUM(D1:E2)".into())]).unwrap();
+                let m = Range::read("D1:E1").unwrap();
+                e.merge(&mut l, 0, m).unwrap();
+                let c = Editor::copy(&l, 0, Range::single(0, 0), String::new(), false);
+                let to = Range::read(to).unwrap();
+                if special {
+                    e.paste_special(&mut l, 0, to, &c, Special { what: Paste::Values, ..Default::default() }).unwrap();
+                } else {
+                    e.paste(&mut l, 0, to, &c, false).unwrap();
+                }
+                assert_eq!(l.sheets[0].merged, [m]);
+                assert_eq!((show(&l, "D1"), show(&l, "E1"), show(&l, "A5")), ("1".into(), "".into(), if to.f1 == 0 { "1" } else { "3" }.into()), "{special}");
+            }
         }
     }
 

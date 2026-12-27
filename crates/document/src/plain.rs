@@ -127,6 +127,9 @@ struct Letters {
     size: Option<f32>,
     /// Not bold in a heading or in the header of a table, that are bold by themselves.
     light: bool,
+    /// Only of what the rules of a page say.
+    bold: bool,
+    italic: bool,
 }
 impl Letters {
     /// What those that say nothing are seen with, once the page is open: as in `STYLES`.
@@ -135,7 +138,7 @@ impl Letters {
             Kind::Heading(n) => ((*n > 4).then_some(QUIET), [18., 15., 13.].get(*n as usize - 1).copied().unwrap_or(11.)),
             _ => (quote.then_some(QUIET), 11.),
         };
-        Letters { color, fill: None, font: Some("Calibri".into()), size: Some(size), light: false }
+        Letters { color, fill: None, font: Some("Calibri".into()), size: Some(size), ..Default::default() }
     }
 }
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -773,6 +776,7 @@ impl Reader<'_> {
             font: (usual.font.as_deref() != Some(&*c.font) && !code).then(|| c.font.to_string()),
             size: usual.size.is_none_or(|s| (c.size - s).abs() > 0.05).then_some(c.size),
             light: !c.bold && matches!(kind, Kind::Heading(_)),
+            ..Default::default()
         }
     }
     fn runs(&mut self, p: &Paragraph, kind: &Kind, quote: bool) -> Vec<Run> {

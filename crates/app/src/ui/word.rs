@@ -329,7 +329,7 @@ impl App {
                 if let Some(old) = replaces {
                     return self.replace_picture(old, p);
                 }
-                self.edit_word(|e, s| e.insert_picture(s, p.bytes, p.svg, p.ext, p.size.0, p.size.1));
+                self.edit_word(|e, s| e.paste_in_gap(s, |e| e.insert_picture(s, p.bytes, p.svg, p.ext, p.size.0, p.size.1)));
                 self.choose_written();
                 if let Some(n) = p.note {
                     self.notify(n);

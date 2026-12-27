@@ -598,3 +598,60 @@ fn writing_goes_on_after_a_word_and_its_space() {
         }
     }
 }
+/// What goes on being typed after adding a comment is not in it.
+#[test]
+fn what_is_typed_after_a_comment_is_out_of_it() {
+    let (mut e, _) = from("<uno dos>");
+    let end = TextPos { i: 7, ..e.start() };
+    let mut at = e.set_comment((end, end), "nota").unwrap();
+    for c in [".", " ", "Y"] {
+        at = e.write(at, c, &[]).unwrap();
+    }
+    assert_eq!(first(&e), "uno dos. Y");
+    let (mut on, mut said) = (false, String::new());
+    e.place(at.1.p).unwrap().2.walk(&mut |h| match h.local() {
+        "commentRangeStart" => on = true,
+        "commentRangeEnd" => on = false,
+        "t" if on => said += &h.text(),
+        _ => {}
+    });
+    assert_eq!(said, "dos");
+}
+/// Going back over a space that was typed is undone alone.
+#[test]
+fn a_space_taken_back_is_undone_alone() {
+    let (mut e, s) = from("Uno <dos >tres");
+    let mut at = s;
+    for c in ["a", "b", " "] {
+        at = e.write_on_words(at, c, &[]).unwrap();
+    }
+    assert_eq!(first(&e), "Uno ab tres");
+    let at = e.delete_forward(at.1, -1, false).unwrap();
+    assert_eq!((first(&e).as_str(), at.1.i), ("Uno ab tres", 6));
+    assert_eq!(e.undo(false).unwrap().1.i, 7);
+    assert_eq!(first(&e), "Uno ab tres");
+    e.undo(false).unwrap();
+    assert_eq!(first(&e), "Uno dos tres");
+}
+/// The words written over a link with its space are all in it.
+#[test]
+fn a_link_and_its_space_written_over() {
+    for back in [false, true] {
+        let (mut e, s) = from("Uno <web> fin");
+        let s = e.set_link(s, "http://a.es", "web").unwrap();
+        let p = s.1.p;
+        let mut at = (TextPos { p, i: 4 }, TextPos { p, i: 8 });
+        for c in "tienda ".chars() {
+            at = e.write_on_words(at, &c.to_string(), &[]).unwrap();
+        }
+        if back {
+            at = e.delete_forward(at.1, -1, false).unwrap();
+        }
+        for c in if back { " mas".chars() } else { "mas".chars() } {
+            at = e.write_on_words(at, &c.to_string(), &[]).unwrap();
+        }
+        let mut linked = String::new();
+        e.place(p).unwrap().2.walk(&mut |h| if h.is("hyperlink") { h.walk(&mut |t| if t.is("t") { linked += &t.text() }) });
+        assert_eq!((first(&e).as_str(), linked.as_str()), ("Uno tienda mas fin", "tienda mas"), "{back}");
+    }
+}

@@ -1801,7 +1801,9 @@ impl Editor {
     pub fn write(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, s: &str, format: &[TextFormat]) -> R<(u32, BodyPos)> {
         let few = !s.contains('\n') && s.chars().count() <= 2;
         if self.erasing() {
+            let over = self.over_link;
             self.close_group();
+            self.over_link = over;
         }
         let mark = self.next;
         let key = self.d(i).map(|d| (d.sid as u64, body));
@@ -1831,11 +1833,20 @@ impl Editor {
     pub fn delete_text(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos) -> R<(u32, BodyPos)> {
         // A word, or what was being typed: undoing it brings back only that.
         let letter = from.p == until.p && until.i.abs_diff(from.i) <= char::MAX.len_utf8();
+        let over = letter && self.over_link.is_some_and(|l| (l.0, l.1) == (body, until));
         if !letter || !self.erasing() {
             self.close_group();
         }
         let mark = self.next;
-        let r = self.text(i, shape, body, letter, |a, t, p| text_edit::delete(a, t, from, until, p));
+        let r = self.text(i, shape, body, letter, |a, t, p| {
+            let end = text_edit::delete(a, t, from, until, p);
+            (end, over && text_edit::ends_link(t, end))
+        });
+        let r = r.map(|(b, (end, in_it))| {
+            // What is typed next goes on in the link that was being written over.
+            self.over_link = in_it.then_some((b, end, true));
+            (b, end)
+        });
         if let Some(u) = self.done.last_mut().filter(|u| u.id >= mark) {
             u.erased = letter;
         }

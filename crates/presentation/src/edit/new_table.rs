@@ -49,8 +49,18 @@ fn widths(cells: &[Vec<NewCell>], cols: usize, mut room: f32, most: f32) -> Vec<
     if need.iter().sum::<f32>() > room {
         need = least(false);
         let more = need.iter().sum::<f32>().clamp(room, most.max(room));
-        v.iter_mut().for_each(|w| *w *= more / room);
-        room = more;
+        if need.iter().sum::<f32>() <= more {
+            // What some lack is taken from the room there is beside the table, before than from the others.
+            let lack: f32 = v.iter().zip(&need).map(|(w, n)| (n - w).max(0.)).sum();
+            let extra = (most - room).clamp(0., lack);
+            if lack > 0. {
+                v.iter_mut().zip(&need).for_each(|(w, n)| *w += (n - *w).max(0.) * extra / lack);
+            }
+            room += extra;
+        } else {
+            v.iter_mut().for_each(|w| *w *= more / room);
+            room = more;
+        }
     }
     if need.iter().sum::<f32>() > room {
         // The longest ones, in no more than three lines, if the others are whole with that. Those that ask for
@@ -256,6 +266,10 @@ mod tests {
         let months: Vec<_> = months.iter().map(|r| row(r)).collect();
         let w = widths(&months, 13, 768., 883.);
         assert!((w.iter().sum::<f32>() - 883.).abs() < 0.1 && w[1..].iter().all(|x| (x - w[1]).abs() < 12.), "{w:?}");
+        // An account beside many that are nearly as long as each other is in two lines, and not in six.
+        let eight = vec![row(&["Código", "Cliente", "IBAN", "Fecha", "Vence", "Importe", "IVA", "Total"]), row(&["F-2026-001", "Talleres Martínez e Hijos", "ES91 2100 0418 4502 0005 1332", "05/01/2026", "12 de marzo de 2026", "1.234,50 €", "259,25 €", "1.493,75 €"])];
+        let w = widths(&eight, 8, 768., 883.);
+        assert!(w[2] - MARGINS > unbroken("ES9121000418450", false, false) && (w.iter().sum::<f32>() - 883.).abs() < 0.1, "{w:?}");
         // In no more room than it needs, nor out of a place that is given.
         let w = widths(&many, 8, 673., 5000.);
         assert!((0..8).all(|k| (w[k] - need(&many, k, false)).abs() < 0.1), "{w:?}");

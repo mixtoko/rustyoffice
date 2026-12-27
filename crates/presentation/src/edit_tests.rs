@@ -257,6 +257,11 @@ fn a_link_written_over_goes_on_being_it() {
     }
     let link = |e: &mut Editor| e.link_range(0, c, at(6)).map(|x| (x.1, x.2));
     assert_eq!(link(&mut e), Some((at(4), at(9))));
+    // Going back does not end it.
+    let (c, until) = e.delete_text(0, f, c, at(8), until).unwrap();
+    let (c, until) = e.write(0, f, c, until, until, "w", &[]).unwrap();
+    assert_eq!(link(&mut e), Some((at(4), at(9))));
+    assert!(e.undo(false) && e.undo(false));
     e.close_group();
     e.write(0, f, c, until, until, "z", &[]).unwrap();
     assert_eq!(link(&mut e), Some((at(4), at(9))));

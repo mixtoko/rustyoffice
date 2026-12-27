@@ -616,3 +616,33 @@ fn the_widths_of_other_columns_go() {
     let o = String::from_utf8(from_document(&d, Format::Html, Some(h.as_bytes()), "t").0).unwrap();
     assert!(!o.contains("<col") && o.contains("<tr><td>a</td></tr>"), "{o}");
 }
+/// The figures of Excel are to the right though the rule of its cells says something that is not an alignment.
+#[test]
+fn figures_of_excel_are_to_the_right() {
+    let o = html("<style>td{text-align:general}</style><table border=1><tr><td align=right>7</td></tr></table><p>x</p>");
+    assert!(o.contains("<td style=\"text-align:right\">7</td>"), "{o}");
+}
+/// Lines around a table, or under some of its cells, are not a grid.
+#[test]
+fn some_lines_are_not_a_grid() {
+    let h = "<html><head><style>td{border:none}</style></head>\n<body>\n<table border=\"1\">\n<tr><td>a</td><td>b</td></tr>\n</table>\n<p>x</p>\n</body></html>\n";
+    assert_eq!(html(h), h);
+    let some = html("<table border=0><tr><td>a</td><td>b</td><td style='border-bottom:1px solid'>c</td></tr></table><p>x</p>");
+    assert!(some.contains("<table border=\"0\">"), "{some}");
+    let all = html("<table><tr><td style='border:1px solid'>a</td></tr></table><p>x</p>");
+    assert!(all.contains("<table border=\"1\""), "{all}");
+}
+/// The bold of a rule is taken off.
+#[test]
+fn the_bold_of_a_rule_is_taken_off() {
+    let h = "<html><head><style>p{font-weight:bold;font-style:italic}</style></head>\n<body>\n<p>uno</p>\n</body></html>\n";
+    let mut d = document(&to_docx(h.as_bytes(), Format::Html).unwrap().0);
+    for b in &mut d.sections[0].blocks {
+        if let crate::Block::Paragraph(p) = b {
+            p.chunks.iter_mut().for_each(|c| c.prop = std::sync::Arc::new(crate::PropC { bold: false, italic: false, ..(*c.prop).clone() }));
+        }
+    }
+    let o = String::from_utf8(from_document(&d, Format::Html, Some(h.as_bytes()), "t").0).unwrap();
+    assert!(o.contains("<span style=\"font-weight:normal;font-style:normal\">uno</span>"), "{o}");
+    assert_eq!(html(&o), o);
+}
