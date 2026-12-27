@@ -166,7 +166,7 @@ WriterLayout(UpdateAll)	actualizar campo; actualizar campos; actualizar índice
 Ribbon(Part(Paper))	tamaño da páxina; tamaño do papel
 PageMenu	deseño de páxina; configurar páxina
 WriterLayout(Divide)	dividir celas; partir cela
-Herr(SpecialChars)	guión opcional; espazo duro
+Herr(SpecialChars)	guión opcional; espazo duro; emoji; emojis
 WriterLayout(Tool(WordCount))	reconto de palabras; contar palabras
 Lists(Menu)	lista multinivel
 RemoveTable	quitar táboa

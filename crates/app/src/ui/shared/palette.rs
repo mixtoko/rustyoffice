@@ -160,6 +160,12 @@ impl App {
             v.push((name, String::new(), a));
         }
         v.extend(self.table_orders().into_iter().map(|(n, a)| (n, String::new(), a)));
+        // In no bar: they are in the menu of a link and of an object.
+        if matches!(self.view(), Some(View::Word(w)) if w.is_editing()) {
+            let of = |s: &str, a: Action| (crate::lang::tr(s).to_string(), String::new(), a);
+            v.push(of("Quitar hipervínculo", Action::Writer(crate::ui::writer::Extra::RemoveLink)));
+            v.push(of("Duplicar", Action::WriterLayout(crate::ui::writer_layout::Am::Duplicate)));
+        }
         (self.menu_pos, self.menu) = (pos, menu);
         if let Some(p) = self.tabs.get_mut(self.current) {
             p.note = note;

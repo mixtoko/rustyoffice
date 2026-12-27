@@ -921,7 +921,13 @@ impl App {
             }
             return;
         }
-        let Some(ov) = self.refreshed_selection() else { return };
+        let Some(ov) = self.refreshed_selection() else {
+            // Looked for by its name, with nothing chosen.
+            if a == Am::Duplicate {
+                self.notify("Elige antes un objeto");
+            }
+            return;
+        };
         let id = ov.id;
         let Some(i) = self.vw_layout().and_then(|v| v.with_editor(|e| e.object_info(id))).flatten() else { return };
         match a {

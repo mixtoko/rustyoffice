@@ -166,7 +166,7 @@ WriterLayout(UpdateAll)	aktualizuj pole; aktualizuj pola; aktualizuj spis treśc
 Ribbon(Part(Paper))	rozmiar strony; rozmiar papieru
 PageMenu	układ strony; ustawienia strony
 WriterLayout(Divide)	podziel komórki; rozdziel komórkę
-Herr(SpecialChars)	łącznik opcjonalny; spacja nierozdzielająca; twarda spacja
+Herr(SpecialChars)	łącznik opcjonalny; spacja nierozdzielająca; twarda spacja; emoji; emotikony
 WriterLayout(Tool(WordCount))	liczba słów; statystyka wyrazów
 Lists(Menu)	lista wielopoziomowa
 RemoveTable	skasuj tabelę

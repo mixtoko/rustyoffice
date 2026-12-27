@@ -166,7 +166,7 @@ WriterLayout(UpdateAll)	veld bijwerken; velden bijwerken; inhoudsopgave bijwerke
 Ribbon(Part(Paper))	paginaformaat; papierformaat
 PageMenu	pagina-indeling; pagina-instelling
 WriterLayout(Divide)	cellen splitsen; cel opdelen
-Herr(SpecialChars)	tijdelijk afbreekstreepje; vaste spatie
+Herr(SpecialChars)	tijdelijk afbreekstreepje; vaste spatie; emoji; emoji's
 WriterLayout(Tool(WordCount))	woorden tellen; aantal woorden
 Lists(Menu)	lijst met meerdere niveaus
 RemoveTable	tabel weghalen
