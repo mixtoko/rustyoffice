@@ -121,3 +121,59 @@ fn split_in_several_that_write_over_nothing() {
         assert!(b.app.dialog.take().unwrap().note.is_some() && b.app.show_command().is_none(), "{bad}");
     }
 }
+/// Hidden pages are chosen like the others, alone too.
+#[test]
+fn hidden_pages_come_out_if_chosen() {
+    let dir = testdir::TempDir::new("page-files-hidden");
+    let mut b = pages(4);
+    b.app.with_slides(|v, _| v.editor.as_mut().unwrap().hide(1, true));
+    let base = b.app.tabs[0].title.clone();
+    for (range, want) in [("1-3", vec!["Leaf1", "Leaf2", "Leaf3"]), ("2", vec!["Leaf2"])] {
+        b.app.make(deck(DeckCmd::Extract));
+        b.app.dialog.as_mut().unwrap().fields.insert(RANGE, crate::text_field::TextField::new(range));
+        b.app.make(Action::Dialog(Act::Accept));
+        let Some(WindowCommand::SaveAs { id, .. }) = b.app.show_command() else { panic!("no chooser") };
+        let f = dir.join("some.pdf");
+        b.app.handle_event(Event::Save(id, Some(f.clone())));
+        b.wait_for(|e| matches!(e, Event::Pdf(..)));
+        assert_eq!(leaves(&f), want);
+        std::fs::remove_file(f).unwrap();
+    }
+    let id = b.app.tabs[0].id;
+    b.app.slides().unwrap().extra.pages_out = Some(PagesOut::Asked(vec![vec![0], vec![1], vec![2, 3]]));
+    b.app.write_parts(id, dir.to_path_buf());
+    b.wait_for(|e| matches!(e, Event::Parts(..)));
+    assert_eq!(leaves(&dir.join(format!("{base} 2.pdf"))), ["Leaf2"]);
+    assert_eq!(leaves(&dir.join(format!("{base} 3-4.pdf"))), ["Leaf3", "Leaf4"]);
+}
+/// A file that takes the name while the PDF is made stays, and what fails says how far it went.
+#[test]
+fn what_appears_meanwhile_is_not_written_over() {
+    let dir = testdir::TempDir::new("page-files-race");
+    let mut b = pages(2);
+    let job = |b: &mut Bench, v: Vec<usize>| {
+        let mut t = b.app.job_of_all().unwrap();
+        t.choice = Choice::List(v);
+        t
+    };
+    let stop = AtomicBool::new(false);
+    std::fs::write(dir.join("x.pdf"), "mine").unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(dir.join("nowhere"), dir.join("x (2).pdf")).unwrap();
+    let t = job(&mut b, vec![0]);
+    let f = write_part(t, "x", &dir, "x", &stop).unwrap();
+    assert_eq!(leaves(&f), ["Leaf1"]);
+    assert_eq!(std::fs::read(dir.join("x.pdf")).unwrap(), b"mine");
+    assert!(!dir.join("nowhere").exists());
+    // One that fails leaves nothing.
+    let before = std::fs::read_dir(&*dir).unwrap().count();
+    let t = job(&mut b, vec![77]);
+    assert!(write_part(t, "x", &dir, "y", &stop).is_err());
+    assert_eq!(std::fs::read_dir(&*dir).unwrap().count(), before);
+    let id = b.app.tabs[0].id;
+    b.app.slides().unwrap().extra.pages_out = Some(PagesOut::Asked(vec![vec![0], vec![77], vec![1]]));
+    b.app.write_parts(id, dir.to_path_buf());
+    b.wait_for(|e| matches!(e, Event::Parts(..)));
+    let note = b.app.tabs[0].note.clone().unwrap();
+    assert!(note.contains("Guardados: 1 de 3"), "{note}");
+}

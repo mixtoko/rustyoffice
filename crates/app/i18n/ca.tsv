@@ -6343,9 +6343,11 @@ Por cada grupo de páginas	Per cada grup de pàgines
 Páginas en cada uno	Pàgines a cadascun
 Sale 1 archivo	En surt 1 fitxer
 Salen {} archivos	En surten {} fitxers
-Hay zonas marcadas para censurar: exporta antes un PDF censurado, y divide ese	Hi ha zones marcades per censurar: exporteu abans un PDF censurat i dividiu aquest
 Grupos	Grups
 de {}	de {}
 Van a	Destinació
 Un PDF nuevo	Un PDF nou
 Otro dibujo	Un altre dibuix
+Hay zonas marcadas para censurar: exporta antes un PDF censurado, y saca las páginas de ese	Hi ha zones marcades per censurar: exporteu abans un PDF censurat i traieu les pàgines d'aquest
+Alguna página no se puede pasar a PDF: no se ha hecho nada	Alguna pàgina no es pot passar a PDF: no s'ha fet res
+PDF: {}. Guardados: {} de {}, en {}	PDF: {}. Desats: {} de {}, a {}

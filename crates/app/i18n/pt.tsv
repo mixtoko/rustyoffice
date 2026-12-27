@@ -6343,9 +6343,11 @@ Por cada grupo de páginas	Por cada grupo de páginas
 Páginas en cada uno	Páginas em cada um
 Sale 1 archivo	Sai 1 ficheiro
 Salen {} archivos	Saem {} ficheiros
-Hay zonas marcadas para censurar: exporta antes un PDF censurado, y divide ese	Há zonas marcadas para censurar: exporte primeiro um PDF censurado e divida esse
 Grupos	Grupos
 de {}	de {}
 Van a	Destino
 Un PDF nuevo	Um novo PDF
 Otro dibujo	Outro desenho
+Hay zonas marcadas para censurar: exporta antes un PDF censurado, y saca las páginas de ese	Há zonas marcadas para censurar: exporte primeiro um PDF censurado e tire as páginas desse
+Alguna página no se puede pasar a PDF: no se ha hecho nada	Alguma página não pode passar a PDF: não se fez nada
+PDF: {}. Guardados: {} de {}, en {}	PDF: {}. Guardados: {} de {}, em {}

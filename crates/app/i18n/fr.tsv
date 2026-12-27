@@ -6343,9 +6343,11 @@ Por cada grupo de páginas	Pour chaque groupe de pages
 Páginas en cada uno	Pages dans chacun
 Sale 1 archivo	Cela donne 1 fichier
 Salen {} archivos	Cela donne {} fichiers
-Hay zonas marcadas para censurar: exporta antes un PDF censurado, y divide ese	Des zones sont marquées pour la censure : exportez d'abord un PDF censuré, et divisez-le
 Grupos	Groupes
 de {}	sur {}
 Van a	Destination
 Un PDF nuevo	Un nouveau PDF
 Otro dibujo	Un autre dessin
+Hay zonas marcadas para censurar: exporta antes un PDF censurado, y saca las páginas de ese	Des zones sont marquées pour la censure : exportez d'abord un PDF censuré, et prenez les pages de celui-ci
+Alguna página no se puede pasar a PDF: no se ha hecho nada	Une page ne peut pas être convertie en PDF : rien n'a été fait
+PDF: {}. Guardados: {} de {}, en {}	PDF : {}. Enregistrés : {} sur {}, dans {}

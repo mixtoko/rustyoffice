@@ -6345,9 +6345,11 @@ Por cada grupo de páginas	For each group of pages
 Páginas en cada uno	Pages in each one
 Sale 1 archivo	This makes 1 file
 Salen {} archivos	This makes {} files
-Hay zonas marcadas para censurar: exporta antes un PDF censurado, y divide ese	Some areas are marked for redaction: export a redacted PDF first, and split that one
 Grupos	Groups
 de {}	of {}
 Van a	Send to
 Un PDF nuevo	A new PDF
 Otro dibujo	Another drawing
+Hay zonas marcadas para censurar: exporta antes un PDF censurado, y saca las páginas de ese	Some areas are marked for redaction: export a redacted PDF first, and take the pages from that one
+Alguna página no se puede pasar a PDF: no se ha hecho nada	Some page cannot be turned into PDF: nothing has been done
+PDF: {}. Guardados: {} de {}, en {}	PDF: {}. Saved: {} of {}, in {}

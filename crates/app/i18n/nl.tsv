@@ -6279,9 +6279,11 @@ Por cada grupo de páginas	Per groep pagina's
 Páginas en cada uno	Pagina's in elk
 Sale 1 archivo	Dit levert 1 bestand op
 Salen {} archivos	Dit levert {} bestanden op
-Hay zonas marcadas para censurar: exporta antes un PDF censurado, y divide ese	Er zijn gebieden gemarkeerd om te censureren: exporteer eerst een gecensureerde pdf en splits die
 Grupos	Groepen
 de {}	van {}
 Van a	Naar
 Un PDF nuevo	Een nieuwe pdf
 Otro dibujo	Een andere tekening
+Hay zonas marcadas para censurar: exporta antes un PDF censurado, y saca las páginas de ese	Er zijn gebieden gemarkeerd om te censureren: exporteer eerst een gecensureerde pdf en neem de pagina's daaruit
+Alguna página no se puede pasar a PDF: no se ha hecho nada	Een pagina kan niet naar pdf worden omgezet: er is niets gedaan
+PDF: {}. Guardados: {} de {}, en {}	Pdf: {}. Opgeslagen: {} van {}, in {}
