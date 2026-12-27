@@ -4,6 +4,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 ### Changed
+- **RustyImpress: the right button on the mark of a comment gives Reply, Edit, Resolve and Delete.** It was the menu of the slide.
+- RustyDraw: the name offered when extracting pages says which ones they are: "report 1,3-5" and not "report 1-5".
 - **RustyCalc: a formula with a function that does not exist is accepted and gives #NAME?**, as in Excel and LibreOffice, and the bar says which one it is. It could not leave the cell until it was right.
 - **RustyCalc: a formula that depends on its own cell is explained in a dialog the first time**, with what to do and the way to the calculation options. It was only said in the bar.
 - RustyCalc: an error that is wider than its column is read from its beginning.
@@ -37,6 +39,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 
 ### Fixed
+- **OpenDocument files keep what other programs put in them.** A file in the package that this program does not know was gone when saving, without a word. They are neither opened nor used, signatures are not carried over, and they go, saying so, when personal data has to be taken out.
+- A screen reader says that a zoom is one, and the names of other objects written in two ways. It called them "Shape".
+- `--convert` and `--pdf` to a folder that does not exist say so before starting.
 - **RustyImpress: a video goes in with its real proportions**, also when its pixels are not square, and when the system cannot read it, by what the file itself says. Another picture for its poster no longer changes its shape.
 - **RustyImpress: the summary zoom of an ODP does not cover its title.**
 - **The lists of the small bar that comes up by the selected text open under their button.** Those of the highlight opened in the corner of the window.
