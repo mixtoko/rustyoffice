@@ -2,6 +2,8 @@
 //! because it is what takes most of the time of opening a file: it is built for speed while the
 //! crates that use it are built for size, and it has no generic code, so it is there only once.
 use memchr::{memchr, memmem};
+#[cfg(target_arch = "x86_64")]
+use std::arch::x86_64::*;
 use std::borrow::Cow;
 use std::fmt;
 use std::io::Read;
@@ -174,12 +176,76 @@ const KIND: [u8; 256] = {
     t[b':' as usize] = COLON;
     t
 };
-/// Where it is, looking first at the bytes that are near: most values and texts are a few long, and
-/// what searches in long ones takes a while to begin.
+/// The first byte from `from` on that is one of some: `many` tells them among sixteen, and `one` alone.
+/// Sixteen at a time where every processor can (x86-64): one by one, most of the time of reading XML went in this.
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn first(b: &[u8], from: usize, many: impl Fn(__m128i) -> __m128i, one: impl Fn(u8) -> bool) -> Option<usize> {
+    let mut i = from;
+    while let Some(x) = b.get(i..).and_then(|b| b.first_chunk::<16>()) {
+        // SAFETY: SSE2 is part of x86-64, and the sixteen bytes read are those of `x`.
+        let found = unsafe { _mm_movemask_epi8(many(_mm_loadu_si128(x.as_ptr().cast()))) };
+        if found != 0 {
+            return Some(i + found.trailing_zeros() as usize);
+        }
+        i += 16;
+    }
+    Some(i + b.get(i..)?.iter().position(|c| one(*c))?)
+}
+/// Which of sixteen bytes are `c`.
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn are(x: __m128i, c: u8) -> __m128i {
+    // SAFETY: as above.
+    unsafe { _mm_cmpeq_epi8(x, _mm_set1_epi8(c as i8)) }
+}
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn or(a: __m128i, b: __m128i) -> __m128i {
+    // SAFETY: as above.
+    unsafe { _mm_or_si128(a, b) }
+}
+/// Where it is, if it is here.
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn byte(c: u8, b: &[u8], from: usize) -> Option<usize> {
+    first(b, from, |x| are(x, c), |x| x == c)
+}
+#[cfg(not(target_arch = "x86_64"))]
+#[inline(always)]
+fn byte(c: u8, b: &[u8], from: usize) -> Option<usize> {
+    Some(from + b.get(from..)?.iter().position(|x| *x == c)?)
+}
+/// The first quote or `>`.
+#[inline(always)]
+fn quote_or_end(b: &[u8], from: usize) -> Option<usize> {
+    let one = |c| KIND[c as usize] & (QUOTE | END) != 0;
+    #[cfg(target_arch = "x86_64")]
+    {
+        first(b, from, |x| or(or(are(x, b'"'), are(x, b'\'')), are(x, b'>')), one)
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    Some(from + b.get(from..)?.iter().position(|c| one(*c))?)
+}
+/// What may end a name or its prefix: a space or anything below it, `:`, `>` or a quote.
+#[inline(always)]
+fn name_stop(b: &[u8], from: usize) -> Option<usize> {
+    let one = |c| c <= b' ' || KIND[c as usize] != 0;
+    #[cfg(target_arch = "x86_64")]
+    {
+        // SAFETY: SSE2 is part of x86-64. The least of a byte and a space is the byte itself.
+        let low = |x| unsafe { _mm_cmpeq_epi8(_mm_min_epu8(x, _mm_set1_epi8(b' ' as i8)), x) };
+        first(b, from, |x| or(or(or(are(x, b':'), are(x, b'>')), or(are(x, b'"'), are(x, b'\''))), low(x)), one)
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    Some(from + b.get(from..)?.iter().position(|c| one(*c))?)
+}
+/// The same as `byte`: most values and texts are a few letters long, and what searches in long ones takes a while
+/// to begin.
 #[inline]
 fn soon(c: u8, b: &[u8]) -> Option<usize> {
-    let near = b.len().min(16);
-    match b[..near].iter().position(|x| *x == c) {
+    let near = b.len().min(32);
+    match byte(c, &b[..near], 0) {
         Some(i) => Some(i),
         None => memchr(c, &b[near..]).map(|i| near + i),
     }
@@ -188,30 +254,39 @@ fn soon(c: u8, b: &[u8]) -> Option<usize> {
 /// `None` for the odd ones too, which are read the slow way.
 #[inline]
 fn whole_tag(b: &[u8]) -> Option<(usize, usize, usize)> {
-    let mut i = if b.get(1) == Some(&b'/') { 2 } else { 1 };
-    let begin = i;
-    let mut name = begin;
+    let begin = if b.get(1) == Some(&b'/') { 2 } else { 1 };
+    let (mut i, mut name) = (begin, begin);
     let name_end = loop {
-        match KIND[*b.get(i)? as usize] {
-            0 => {}
-            SPACE => break i,
-            END => return Some((name, i, i)),
-            COLON => {
-                if name == begin {
-                    name = i + 1;
-                }
+        let mut c = *b.get(i)?;
+        if KIND[c as usize] == 0 {
+            // Many are a letter or two.
+            if i < begin + 2 {
+                i += 1;
+                continue;
             }
-            _ => return None,
+            i = name_stop(b, i)?;
+            c = b[i];
+        }
+        if c == b'>' {
+            return Some((name, i, i));
+        }
+        let kind = KIND[c as usize];
+        if kind == SPACE {
+            break i;
+        }
+        if kind == QUOTE {
+            return None;
+        }
+        if kind == COLON && name == begin {
+            name = i + 1;
         }
         i += 1;
     };
     loop {
-        let c = *b.get(i)?;
-        i += 1;
-        match KIND[c as usize] {
-            QUOTE => i += soon(c, &b[i..])? + 1,
-            END => return Some((name, name_end, i - 1)),
-            _ => {}
+        i = quote_or_end(b, i)?;
+        match b[i] {
+            b'>' => return Some((name, name_end, i)),
+            c => i += soon(c, &b[i + 1..])? + 2,
         }
     }
 }
@@ -546,7 +621,8 @@ impl<'a> Reader<'a> {
     }
 
     pub fn attributes(&self) -> Attrs<'_> {
-        Attrs(&self.buf[self.data.clone()])
+        let Range { start, end } = self.data;
+        Attrs { b: &self.buf[start..self.buf.len().min(end + 16)], at: 0, end: end - start }
     }
 
     /// Unescaped raw value; for numbers and references.
@@ -832,21 +908,32 @@ pub fn escape(s: &str) -> String {
     o
 }
 
-pub struct Attrs<'a>(&'a [u8]);
+pub struct Attrs<'a> {
+    /// Some of what comes after them too, to look at it sixteen bytes at a time.
+    b: &'a [u8],
+    at: usize,
+    end: usize,
+}
 
 impl<'a> Iterator for Attrs<'a> {
     type Item = (&'a [u8], &'a [u8]);
     fn next(&mut self) -> Option<Self::Item> {
-        let b = self.0;
-        let begin = b.iter().position(|c| KIND[*c as usize] != SPACE)?;
-        let b = &b[begin..];
-        // Names and most values are a few bytes long: looking at them one by one is faster than
-        // the searches made for long texts.
-        let ig = b.iter().position(|c| *c == b'=')?;
-        let q = ig + 1 + b[ig + 1..].iter().position(|c| KIND[*c as usize] == QUOTE)?;
-        let end = q + 1 + soon(b[q], &b[q + 1..])?;
-        self.0 = &b[end + 1..];
-        Some((b[..ig].trim_ascii_end(), &b[q + 1..end]))
+        let (b, end) = (self.b, self.end);
+        let mut name = self.at;
+        while name < end && KIND[b[name] as usize] == SPACE {
+            name += 1;
+        }
+        let equal = byte(b'=', b, name).filter(|i| *i < end)?;
+        let mut from = equal + 1;
+        while from < end && KIND[b[from] as usize] != QUOTE {
+            from += 1;
+        }
+        let to = from + 1 + soon(*b.get(from)?, &b[from + 1..])?;
+        if to >= end {
+            return None;
+        }
+        self.at = to + 1;
+        Some((b[name..equal].trim_ascii_end(), &b[from + 1..to]))
     }
 }
 
@@ -1132,6 +1219,60 @@ mod tests {
             assert_eq!(o, format!(">{text}").as_bytes());
             assert_eq!(l.text(), text);
         }
+    }
+    /// Looked at sixteen bytes at a time, tags and attributes are the same as byte by byte.
+    #[test]
+    fn tags_as_byte_by_byte() {
+        fn tag(b: &[u8]) -> Option<(usize, usize, usize)> {
+            let begin = if b.get(1) == Some(&b'/') { 2 } else { 1 };
+            let end = begin + b[begin..].iter().position(|c| c.is_ascii_whitespace() || b"\"'>".contains(c))?;
+            if b[end] == b'"' || b[end] == b'\'' {
+                return None;
+            }
+            let name = b[begin..end].iter().position(|c| *c == b':').map_or(begin, |i| begin + i + 1);
+            let (mut i, mut quote) = (end, None);
+            loop {
+                match (quote, *b.get(i)?) {
+                    (None, b'>') => return Some((name, end, i)),
+                    (None, c @ (b'"' | b'\'')) => quote = Some(c),
+                    (Some(q), c) if c == q => quote = None,
+                    _ => {}
+                }
+                i += 1;
+            }
+        }
+        fn attributes(mut b: &[u8]) -> Vec<(Vec<u8>, Vec<u8>)> {
+            let mut v = vec![];
+            while let Some((k, rest)) = b.iter().position(|c| *c == b'=').map(|i| (&b[..i], &b[i + 1..])) {
+                let Some(q) = rest.iter().position(|c| *c == b'"' || *c == b'\'') else { break };
+                let Some(n) = rest[q + 1..].iter().position(|c| *c == rest[q]) else { break };
+                v.push((k.trim_ascii().to_vec(), rest[q + 1..q + 1 + n].to_vec()));
+                b = &rest[q + n + 2..];
+            }
+            v
+        }
+        let mut n = 7u64;
+        let mut next = |m: usize| {
+            n = n.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+            (n >> 33) as usize % m
+        };
+        let (mut whole, mut with) = (0, 0);
+        for k in 0..60_000 {
+            let few: &[&str] = if k % 2 == 0 { &["a", "b", "c", "d", ":", "=", "\"", "'", " ", ">", "/", "\t", "\x01", "\x0b", "\u{f1}"] } else { &["a", "office:value-type", "=\"", "\" ", "\" b=\"", " ", "='"] };
+            let mut b = b"<".to_vec();
+            (0..next(30)).for_each(|_| b.extend(few[next(few.len())].bytes()));
+            b.extend((next(3) > 0).then_some(b'>'));
+            (0..next(9)).for_each(|_| b.extend(few[next(few.len())].bytes()));
+            let t = whole_tag(&b);
+            assert_eq!(t, tag(&b), "{:?}", String::from_utf8_lossy(&b));
+            let Some((_, end, close)) = t else { continue };
+            whole += 1;
+            let l = Reader { data: end..close, ..Reader::of(&b).unwrap() };
+            let v: Vec<_> = l.attributes().map(|(k, v)| (k.to_vec(), v.to_vec())).collect();
+            with += usize::from(v.len() > 1);
+            assert_eq!(v, attributes(&b[end..close]), "{:?}", String::from_utf8_lossy(&b));
+        }
+        assert!(whole > 10_000 && with > 500, "{whole} {with}");
     }
     /// Only what is written as usual, whole and with nothing to unescape is read in one go.
     #[test]
