@@ -268,6 +268,14 @@ impl Writing {
         });
         self.anchor = anchor;
     }
+    /// The one it has now.
+    pub fn stands(&self) -> u8 {
+        match self.tree.root.child("bodyPr").and_then(|b| b.attr("anchor")).as_deref() {
+            Some("ctr") => 1,
+            Some("b") => 2,
+            _ => 0,
+        }
+    }
     pub fn undo(&mut self, again: bool) {
         let (from, to) = if again { (&mut self.after, &mut self.before) } else { (&mut self.before, &mut self.after) };
         let Some((e, at)) = from.pop() else { return };
