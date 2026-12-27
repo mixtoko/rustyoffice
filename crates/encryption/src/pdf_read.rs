@@ -52,6 +52,8 @@ pub struct Decryptor {
     pub owner: bool,
     /// The permissions let whoever opened it fill in its form.
     fills: bool,
+    /// A signature field may be added to it.
+    signs: bool,
     /// The version, the revision and the methods go together.
     known: bool,
 }
@@ -191,7 +193,14 @@ impl Handler {
     /// Whether filling in the form is allowed without the owner's password: bit 6 of `/P`, or 9
     /// from revision 3 on. The encrypted copy counts too: the other one can be changed by anyone.
     fn fills(&self, key: &[u8]) -> bool {
-        let bits = if self.r == 2 { 1 << 5 } else { 1 << 5 | 1 << 8 };
+        self.permissions(key) & if self.r == 2 { 1 << 5 } else { 1 << 5 | 1 << 8 } != 0
+    }
+    /// Whether adding a signature field to its form is: bits 4 and 6, both.
+    fn signs(&self, key: &[u8]) -> bool {
+        const BITS: i32 = 1 << 3 | 1 << 5;
+        self.permissions(key) & BITS == BITS
+    }
+    fn permissions(&self, key: &[u8]) -> i32 {
         let mut p = self.p;
         if let (5.., Some(b), Ok(a)) = (self.r, self.perms.get(..16), Aes::new(key)) {
             let mut b = b.to_vec();
@@ -200,7 +209,7 @@ impl Handler {
                 p &= i32::from_le_bytes([b[0], b[1], b[2], b[3]]);
             }
         }
-        p & bits != 0
+        p
     }
     /// Whether it is one of the ways of encrypting there are, and not a mixture that is read as
     /// well as can be.
@@ -275,7 +284,7 @@ impl Decryptor {
             h.user_r4(&p).map(|k| (k, false)).or_else(|| h.owner_r4(&p).map(|k| (k, true)))
         };
         let (key, owner) = found.ok_or(Error::WrongPassword)?;
-        Ok(Decryptor { fills: owner || h.fills(&key), known: h.known(), key, strings: h.strings, streams: h.streams, owner })
+        Ok(Decryptor { fills: owner || h.fills(&key), signs: owner || h.signs(&key), known: h.known(), key, strings: h.strings, streams: h.streams, owner })
     }
     /// Algorithm 1: the key of one object.
     fn object_key(&self, num: u32, generation: u16, aes: bool) -> Secret {
@@ -290,6 +299,10 @@ impl Decryptor {
     /// permissions say so.
     pub fn may_fill(&self) -> bool {
         self.fills
+    }
+    /// Whether a signature field may be added to the file.
+    pub fn may_sign(&self) -> bool {
+        self.signs
     }
     /// The AES key of an object.
     fn aes_key(&self, m: Method, num: u32, generation: u16) -> Secret {

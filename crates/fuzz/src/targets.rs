@@ -1118,8 +1118,18 @@ fn signatures(b: &[u8]) -> bool {
         let start = std::time::Instant::now();
         let r = signatures::verify(b, Some(&seeds::signature_roots()), now);
         // What is asked before signing it, and the update that is to be signed.
-        let _ = pdf_import::signed::unseen(b);
-        let _ = pdf_import::signed::prepare(b, &pdf_import::signed::New { reserve: 64, ..Default::default() });
+        let _ = signatures::pades::unseen(b, None, now);
+        let new = || pdf_import::signed::New { reserve: 64, ..Default::default() };
+        let _ = pdf_import::signed::prepare(b, None, &new(), None);
+        let draw = |w: f64, h: f64| Some(pdf_import::signed::Drawing { content: format!("0 0 {w} {h} re f"), picture: None });
+        let look = pdf_import::signed::Look { page: 0, place: [0.1, 0.1, 0.4, 0.2], draw: &draw };
+        if let Ok(p) = pdf_import::signed::prepare(b, None, &new(), Some(&look)) {
+            let out = p.finish(&[0x30, 0]).expect("room for a signature");
+            assert!(out.starts_with(b), "signing a PDF changes what it was");
+            if let Err(e) = pdf_import::check_signed(b, &out, None) {
+                panic!("signing a PDF: {e}");
+            }
+        }
         assert!(start.elapsed().as_secs() < 10, "the signatures of a PDF take too long");
         return r.signatures.iter().any(|s| s.status == signatures::Status::Valid);
     }
@@ -2053,7 +2063,7 @@ fn fill_form(b: &[u8], password: Option<&str>) {
             if let Err(e) = pdf_import::check_kept(b, &out, password) {
                 panic!("filling in a form: {e}");
             }
-            let _ = pdf_import::signed::unseen(&out);
+            let _ = pdf_import::signed::unseen(&out, None);
         }
         // What was filled in can be filled in again.
         assert!(forms::fill(&out, password, &changes, &shapes).is_ok(), "a form that was filled in cannot be again");

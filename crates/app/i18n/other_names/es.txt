@@ -119,7 +119,7 @@ Data(Tool(Menu(Sparklines)))	minigráfico; gráfico en una celda
 Dialog(Open(Columns))	separar texto; dividir texto en columnas; dividir columna; separar columnas; dividir texto; separar nombres y apellidos
 Dialog(Calc(Changes(Record)))	control de cambios; resaltar cambios
 Data(Group(true))	contraer filas; esquema; agrupar; !agrupar
-BordersMenu	líneas de las celdas; bordes de celda; dibujar borde
+BordersMenu	líneas de las celdas; bordes de celda; dibujar borde; dibujar borde de celda
 Dialog(Calc(More(Show(Gridlines))))	quitar líneas de cuadrícula; ocultar cuadrícula; ocultar líneas de cuadrícula
 PasteValues	pegado especial
 Decimals(1)	aumentar decimales; añadir decimales; añadir decimal; añadir posición decimal
@@ -162,6 +162,11 @@ PageMenu	estilos de página
 Data(CsvOutput)	exportar como csv; guardar como csv
 Data(DDesign)	opciones de tabla dinámica
 ObjectsPane(Toggle)	panel de selección; navegador; ocultar objeto; panel de navegación; seleccionar objetos
+~Cambiar de ventana	cambiar ventanas; ventanas abiertas
+~Elegir todas las hojas	agrupar hojas; seleccionar todas las hojas
+~Fecha de hoy	insertar fecha actual; insertar fecha; fecha actual
+~Desplegar la lista de la celda	lista de selección; elegir de la lista desplegable
+~Cuadro de nombre	seleccionar rango; ir a la celda
 =writer
 Shared(Pencil(Hold(Pencil)))	firmar; firma a mano; tinta; dibujar con el lápiz; forma libre
 Shared(Pencil(Hold(Marker)))	resaltar; subrayador; rotulador
@@ -278,6 +283,10 @@ ObjectsPane(Toggle)	panel de selección; navegador; ocultar objeto; panel de nav
 MailMerge(Find)	encontrar destinatario; buscar registro; buscar en la lista de destinatarios
 MailMerge(Shade)	resaltar campos de combinación; sombreado de campos
 Shared(Object(Picture))	pegado especial; pegar como mapa de bits; copiar como imagen
+~Ir al principio del documento	inicio del documento; primera página
+~Ir al final del documento	última página
+~Cambiar de ventana	cambiar ventanas; ventanas abiertas
+~Línea vertical	raya vertical
 =impress
 Impress(Tone(Grey))	ver en grises; tonos de gris
 Impress(Tone(BlackWhite))	blanco y negro puro; ver en blanco y negro
@@ -295,7 +304,7 @@ Impress(Extra(Obj(Object(Properties))))	formato de forma; efectos de forma; somb
 Impress(Extra(Obj(Object(Style))))	estilos de forma; estilos rápidos; galería de estilos
 Shared(Recolor)	color transparente; definir color transparente; efectos artísticos; correcciones
 Shared(File(Lighter))	comprimir imágenes; reducir tamaño; minimizar presentación
-Impress(Extra(Obj(Deck(Import))))	volver a utilizar diapositivas; reutilizar diapositivas; insertar diapositivas de un archivo; combinar presentaciones
+Impress(Extra(Obj(Deck(Import))))	volver a utilizar diapositivas; reutilizar diapositivas; insertar diapositivas de un archivo; combinar presentaciones; diapositivas desde esquema; diapositivas del esquema
 Impress(Extra(Obj(ClickAction)))	botones de acción; interacción; enlace a otra diapositiva; ir a diapositiva; abrir un programa
 Impress(Extra(InsertMedia))	insertar vídeo; insertar música; sonido; película; vídeo; insertar audio; audio; poner música; añadir música; música de fondo
 Impress(Extra(Rehearse))	ensayar intervalos; cronometraje; ensayar con coach; cronómetro; cronometrar; medir el tiempo
@@ -381,6 +390,7 @@ SaveAs	guardar como presentación con diapositivas
 Letters(Brush)	copiar formato de objeto
 Shared(UsualShape)	definir como forma predeterminada
 Ribbon(Part(Slides(Stays)))	tiempo por diapositiva
+~Cambiar de ventana	cambiar ventanas; ventanas abiertas
 =draw
 Impress(Tone(Grey))	ver en grises; tonos de gris
 Impress(Tone(BlackWhite))	blanco y negro puro; ver en blanco y negro

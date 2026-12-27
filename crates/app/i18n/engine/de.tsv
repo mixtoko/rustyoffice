@@ -872,6 +872,7 @@ la tabla de referencias cruzadas está rota	die Querverweistabelle ist beschädi
 no hay tabla de referencias cruzadas	es gibt keine Querverweistabelle
 un PDF cifrado no se puede firmar todavía	ein verschlüsseltes PDF kann noch nicht signiert werden
 firmarlo cambiaría lo que cubren las firmas anteriores	das Signieren würde ändern, was die früheren Signaturen abdecken
+el recuadro, junto con los de las otras firmas, taparía más de un cuarto de una página ya firmada: hazlo más pequeño, ponlo en otra página o firma sin él	das Feld würde zusammen mit denen der anderen Signaturen mehr als ein Viertel einer bereits signierten Seite verdecken: verkleinern Sie es, setzen Sie es auf eine andere Seite oder signieren Sie ohne
 # Calc tables
 Es la cabecera de una tabla: escribe un nombre de columna	Das ist die Kopfzeile einer Tabelle: Geben Sie einen Spaltennamen ein
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Ein Tabellenname beginnt mit einem Buchstaben oder „_“ und enthält nur Buchstaben, Ziffern, „_“ und Punkte
@@ -1452,6 +1453,7 @@ esas notas tienen algo que no se puede llevar	diese Noten enthalten etwas, das n
 no hay notas al final	es gibt keine Endnoten
 no hay notas al pie	es gibt keine Fußnoten
 Elige una celda de los datos, debajo de su título	Wählen Sie eine Zelle der Daten unter ihrer Überschrift
+los permisos del PDF no dejan firmarlo	die Berechtigungen der PDF erlauben das Signieren nicht
 Los vínculos de los gráficos con su libro se guardan, pero otros programas no los ven: solo el gráfico con los datos que tiene.	Die Verknüpfungen der Diagramme mit ihrer Arbeitsmappe werden gespeichert, aber andere Programme sehen sie nicht: nur das Diagramm mit den Daten, die es hat.
 Selecciona las líneas que quieres unir	Wählen Sie die Zeilen aus, die zusammengefügt werden sollen
 Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreOffice los enseña.	Ausgeblendete Bilder und Textfelder werden so in ODT gespeichert, aber LibreOffice zeigt sie an.

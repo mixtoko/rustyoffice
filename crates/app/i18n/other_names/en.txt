@@ -119,7 +119,7 @@ Data(Tool(Menu(Sparklines)))	sparkline; in-cell chart
 Dialog(Open(Columns))	split text; split column; convert text to columns; separate columns; split text into columns; split first and last names
 Dialog(Calc(Changes(Record)))	track changes; highlight changes
 Data(Group(true))	collapse rows; outline; group data; !group
-BordersMenu	cell borders; lines around cells; draw border
+BordersMenu	cell borders; lines around cells; draw border; draw cell border
 Dialog(Calc(More(Show(Gridlines))))	remove gridlines; hide gridlines; gridlines; turn off gridlines
 PasteValues	paste special
 Decimals(1)	increase decimal; add decimal place
@@ -162,6 +162,11 @@ PageMenu	page style; page styles
 Data(CsvOutput)	export as csv; save as csv
 Data(DDesign)	pivottable options
 ObjectsPane(Toggle)	selection pane; navigator; hide object; navigation pane; select objects
+~Cambiar de ventana	open windows
+~Elegir todas las hojas	group sheets
+~Fecha de hoy	insert current date; insert date; current date
+~Desplegar la lista de la celda	selection list; pick from drop-down list
+~Cuadro de nombre	select range; go to cell
 =writer
 Shared(Pencil(Hold(Pencil)))	sign; handwritten signature; ink; draw with pen; freehand; freeform line
 Shared(Pencil(Hold(Marker)))	highlighter; highlight by hand
@@ -276,6 +281,9 @@ ObjectsPane(Toggle)	selection pane; navigator; hide object; navigation pane; sel
 MailMerge(Find)	find entry; search recipients; find record
 MailMerge(Shade)	highlight merge fields; field shadings
 Shared(Object(Picture))	paste special; paste as bitmap; copy as picture
+~Ir al principio del documento	beginning of document; first page
+~Ir al final del documento	last page
+~Cambiar de ventana	open windows
 =impress
 Impress(Tone(Grey))	grayscale view; view in grays; greyscale
 Impress(Tone(BlackWhite))	black and white view; pure black and white
@@ -293,7 +301,7 @@ Impress(Extra(Obj(Object(Properties))))	format shape; shape effects; shadow; ref
 Impress(Extra(Obj(Object(Style))))	shape styles; quick styles; style gallery
 Shared(Recolor)	set transparent color; artistic effects; corrections
 Shared(File(Lighter))	compress pictures; reduce file size; minimize presentation
-Impress(Extra(Obj(Deck(Import))))	reuse slides; insert slides from file; merge presentations
+Impress(Extra(Obj(Deck(Import))))	reuse slides; insert slides from file; merge presentations; slides from outline
 Impress(Extra(Obj(ClickAction)))	action buttons; interaction; link to a slide; run a program
 Impress(Extra(InsertMedia))	insert video; insert music; sound; movie; video; audio; insert audio; add music; background music
 Impress(Extra(Rehearse))	rehearse timings; rehearse with coach; timer; stopwatch; time the presentation
@@ -375,6 +383,7 @@ Impress(Master(Film))	animated gif; create an animated gif
 SaveAs	save as powerpoint show
 Shared(UsualShape)	set as default shape
 Ribbon(Part(Slides(Stays)))	slide timing; advance after
+~Cambiar de ventana	open windows
 =draw
 Impress(Tone(Grey))	grayscale view; view in grays; greyscale
 Impress(Tone(BlackWhite))	black and white view; pure black and white

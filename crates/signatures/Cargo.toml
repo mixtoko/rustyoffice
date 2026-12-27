@@ -30,3 +30,4 @@ zeroize={version="1",default-features=false,features=["alloc"]}
 [dev-dependencies]
 testdir.workspace=true
 odf.workspace=true
+encryption.workspace=true

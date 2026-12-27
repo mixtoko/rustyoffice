@@ -17,8 +17,9 @@ pub type Parts = HashMap<String, Node>;
 /// What is read when it is not a whole document.
 pub(crate) enum Among<'a> {
     None,
-    /// Some paragraphs alone, with the comments that they are inside of.
-    Alone(Spans, ooxml::vml::Types),
+    /// Some paragraphs alone, with the comments that they are inside of, and which one of those of
+    /// the document each of the ones they name is.
+    Alone(Spans, ooxml::vml::Types, HashMap<String, usize>),
     /// A document inside of another one.
     Within(&'a mut Within),
 }
@@ -1940,11 +1941,11 @@ impl Document {
         Self::read_inside(q, part, n, images, extra, Among::None)
     }
     pub(crate) fn read_inside(q: &mut Package, part: &str, n: &Node, images: &mut Images, extra: &Parts, among: Among) -> Result<Document, Error> {
-        let (mut spans, mut vml_types, mut within) = (None, Default::default(), None);
+        let (mut spans, mut vml_types, mut named, mut within) = (None, Default::default(), None, None);
         let outer = matches!(among, Among::None);
         match among {
             Among::None => {}
-            Among::Alone(s, t) => (spans, vml_types) = (Some(s), t),
+            Among::Alone(s, t, c) => (spans, vml_types, named) = (Some(s), t, Some(c)),
             Among::Within(w) => within = Some(w),
         }
         let body = n.child("body").filter(|_| n.is("document")).ok_or_else(|| Error::Corrupt("no es un documento de Word".into()))?;
@@ -1986,7 +1987,7 @@ impl Document {
             }
         }
         let xml_of = |q: &mut Package, t: &str| de(t).and_then(|p| extra.get(&p).cloned().or_else(|| q.xml(&p).ok()));
-        let (comments, list) = if within.is_some() { Default::default() } else { read_comments(xml_of(q, "comments"), xml_of(q, "commentsExtended")) };
+        let (comments, list) = if let Some(c) = named { (c, vec![]) } else if within.is_some() { Default::default() } else { read_comments(xml_of(q, "comments"), xml_of(q, "commentsExtended")) };
         if q.names().any(|n| n.ends_with("vbaproject.bin")) {
             warnings.insert("las macros no se ejecutan; se conservan al guardar en este formato".into());
         }
