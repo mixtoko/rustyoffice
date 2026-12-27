@@ -11,6 +11,9 @@ use crate::{Document, Error};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
+#[path = "dates.rs"]
+mod dates;
+pub use dates::dated;
 #[path = "agreed.rs"]
 mod agreed;
 pub(crate) use agreed::agreed;
@@ -61,6 +64,8 @@ pub struct Field {
     pub value: Value,
     pub required: bool,
     pub read_only: bool,
+    /// It takes a date, written like this (`dd/mm/yyyy`: see `dated`).
+    pub date: Option<String>,
     /// The page of its first box, from 0.
     pub page: usize,
 }
@@ -269,11 +274,18 @@ impl Read {
             }
             let shown = |w: &Rc<Node>| get(f, w.dict(), b"F").and_then(|x| x.as_i64()).unwrap_or(0) & HIDDEN == 0;
             let Some(at) = widgets.iter().filter(|w| shown(w)).filter_map(|w| places.get(&w.num)).min().copied() else { continue };
+            let mut date = None;
             if let Some(aa) = n.look(f, b"AA") {
-                out.form.scripts |= aa.get().as_dict().is_some_and(|d| [&b"K"[..], b"F", b"V", b"C"].iter().any(|k| d.get(k).is_some()));
+                let scripts: Vec<&Obj> = aa.get().as_dict().map(|d| [&b"K"[..], b"F", b"V", b"C"].iter().filter_map(|k| d.get(k)).collect()).unwrap_or_default();
+                date = scripts.first().and_then(|a| picture(f, a));
+                // Two that say another thing are not known.
+                if scripts.iter().any(|a| date.is_none() || picture(f, a) != date) {
+                    (date, out.form.scripts) = (None, true);
+                }
             }
             match found(f, n, widgets, at.0, &mut text_left) {
-                Ok(Some(x)) => {
+                Ok(Some(mut x)) => {
+                    x.field.date = date.filter(|_| matches!(x.field.kind, Kind::Text { .. }));
                     order.push(at);
                     out.found.push(x);
                 }
@@ -291,6 +303,15 @@ impl Read {
         }
         out
     }
+}
+
+/// The picture of the date that an action asks for or writes, if that is all that it does.
+fn picture(f: &File, action: &Obj) -> Option<String> {
+    let a = f.resolve(action);
+    let a = a.as_dict().filter(|d| d.get(b"S").and_then(Obj::as_name) == Some(b"JavaScript") && d.get(b"Next").is_none())?;
+    let s = f.resolve(a.get(b"JS")?);
+    let s = s.as_str().filter(|s| s.len() < 500)?;
+    dates::picture(&text(s, 500))
 }
 
 /// A field with what it takes and what it has. `Err`: it cannot be filled in here.
@@ -416,7 +437,7 @@ fn found(f: &File, n: Rc<Node>, widgets: Vec<Rc<Node>>, page: usize, left: &mut 
         }
         _ => return Err(()),
     };
-    let field = Field { id: n.num, label: label(f, &n), kind, value, required: bit(1), read_only: bit(0), page };
+    let field = Field { id: n.num, label: label(f, &n), kind, value, required: bit(1), read_only: bit(0), date: None, page };
     Ok(Some(Found { node: n, widgets, states, groups, exports, field }))
 }
 

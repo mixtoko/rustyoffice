@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **The password to modify of an old `.ppt` is asked for**, as that of a `.doc` or an `.xls`: until it is typed, the presentation can only be read. The ones PowerPoint encrypted only for having that password open without asking for another.
+- **PDF forms have dates, and can be PDF/A**: a date field of RustyWriter keeps its format in the PDF, the viewers that know it check what is typed, and RustyDraw does too when it fills in the form. Forms are no longer left out of PDF/A files: their fonts go inside.
+- **EPUB books carry their fonts, and equations are mathematics**: the fonts the document is seen with go inside, if their owner lets them and they are not too large (it says which ones are left out), and equations are MathML, which the reader draws and reads aloud, instead of plain text.
 - **A file that does not open says what happens and what to do**, instead of "damaged or not valid": empty, cut, damaged, too large, without permission, moved, a folder, or of a program that RustyOffice does not read (Pages, Numbers, Keynote, OneNote, Publisher, Access, WordPerfect, Visio…), with how to get it in a format that opens. Below, buttons to open another one, its folder, or see it with LibreOffice, also with the keyboard and for screen readers.
 - **Recover What Can Be Read**, for a DOCX, XLSX, PPTX or OpenDocument damaged in the middle. It is offered only if there is something, and the original is never written over.
 - **A file whose name says one kind and has another inside opens as what it is**, and says so: a workbook, a PDF, a web page or a picture called `.docx`. Saving asks for another name.

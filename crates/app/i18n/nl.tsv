@@ -3820,10 +3820,12 @@ ya existe {}	{} bestaat al
 Marcar	Selecteren
 No se puede rellenar: {}	Kan niet worden ingevuld: {}
 Quien firmó el PDF no permite cambiarlo	Degene die de PDF heeft ondertekend, staat geen wijzigingen toe
+Fuentes que no van en el libro, porque no lo permiten o por su tamaño: {}	Lettertypen die niet in het boek zitten, omdat ze dat niet toestaan of te groot zijn: {}
 Rellenar «{}»	“{}” invullen
 Los permisos del PDF no dejan rellenar el formulario	De machtigingen van de PDF staan het invullen van het formulier niet toe
 el archivo ha cambiado mientras se rellenaba	het bestand is gewijzigd tijdens het invullen
 «{}» admite {} caracteres como mucho	“{}” staat maximaal {} tekens toe
+«{}» es una fecha: escríbela como {}	„{}” is een datum: schrijf die als {}
 * Hay que rellenarlo	* Verplicht
 Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Dit formulier berekent of controleert sommige velden met scripts, die RustyOffice niet uitvoert: controleer die waarden zelf.
 Tiene campos que no se pueden rellenar aquí: se quedan como están.	Er zijn velden die hier niet kunnen worden ingevuld: die blijven zoals ze zijn.

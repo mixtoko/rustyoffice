@@ -2510,6 +2510,8 @@ La presentación no tiene notas	A apresentação não tem anotações
 Unir en un solo párrafo	Unir em um só parágrafo
 Arreglar las líneas	Arrumar as linhas
 Se quedan las que tienen encima una imagen, un comentario o celdas combinadas: {}	Ficam as que têm por cima uma imagem, um comentário ou células mescladas: {}
+«{}» es una fecha: escríbela como {}	“{}” é uma data: escreva-a como {}
+Fuentes que no van en el libro, porque no lo permiten o por su tamaño: {}	Fontes que não vão no livro, porque não permitem ou pelo tamanho: {}
 Lo copiado es demasiado largo para una imagen: copia menos	O que foi copiado é longo demais para uma imagem: copie menos
 Escribe qué quieres buscar	Digite o que você quer localizar
 Ningún registro tiene «{}»	Nenhum registro tem “{}”

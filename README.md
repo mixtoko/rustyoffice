@@ -252,15 +252,14 @@ RustyOffice is an alpha: it handles everyday documents, but expect rough edges. 
 
 **What there is not**
 - Macros never run. They are kept when saving in the same family of formats, except those of `.xlsb` and the old binary formats.
-- The "password to modify" of old `.ppt` files is not read: they can be changed without it.
 - No databases, no connections to them, and no writing several people at once.
 - In RustyCalc, no chart sheets, no picture behind the cells and no calculated items in pivot tables (calculated fields, yes). Charts on maps and 3D models are not made.
 - [What to do in each case](docs/coming-from-office.md#what-there-is-not).
 
 **PDF and e-books**
 - Opening a PDF draws the text with the fonts embedded in it, which usually carry only the letters the document uses: other letters typed into it are drawn with the installed font of that name, or a similar one. Type 3 fonts that say which letters they draw, and those of right-to-left and Indic scripts, are replaced by installed ones. Mesh and function shadings, and patterns repeated hundreds of times, become plain colours; and soft masks of whole groups are ignored.
-- Tagged PDFs only claim PDF/UA when every picture has alternative text, and have not been checked with a PDF/UA validator; slides are tagged as paragraphs in drawing order. PDF forms are left out of PDF/A files (their fonts are not embedded) and dates are plain text fields.
-- EPUB books have no embedded fonts, no charts (only their alternative text), and equations as plain text.
+- Tagged PDFs only claim PDF/UA when every picture has alternative text, and have not been checked with a PDF/UA validator; slides are tagged as paragraphs in drawing order. In PDF forms, a date with the month in words, in a language other than English, is a plain text field.
+- EPUB books have no charts, only their alternative text.
 
 **Digital signatures**
 - Revocation is not checked (no OCSP or CRL: nothing goes to the network), signatures carry no timestamp (XAdES-T, PAdES-T), and macro signatures are not read.

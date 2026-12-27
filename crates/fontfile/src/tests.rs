@@ -200,3 +200,41 @@ fn fonts_that_ask_for_more_than_they_are() {
     let _ = rebuild(samples::same_glyph(40_000, 32_000, false), "X", false, false, &mut work);
     assert_eq!(rebuild(f, "X", false, false, &mut work), None);
 }
+
+/// A font of a collection on its own, and what is broken or repeats what it has.
+#[test]
+fn a_font_of_a_collection_goes_alone() {
+    let f = samples::same_glyph(5, 20, true);
+    let n = u16::from_be_bytes([f[4], f[5]]) as usize;
+    let begin = 40;
+    let mut c = [&b"ttcf\0\x01\0\0\0\0\0\x02"[..], &(begin as u32).to_be_bytes(), &(begin as u32).to_be_bytes(), &[0; 20], &f].concat();
+    for i in 0..n {
+        let at = begin + 12 + 16 * i + 8;
+        let old = u32::from_be_bytes(c[at..at + 4].try_into().unwrap());
+        c[at..at + 4].copy_from_slice(&(old + begin as u32).to_be_bytes());
+    }
+    let one = alone(&c, begin).unwrap();
+    let chars = |b: &[u8]| truetype::Tables::parse(b.to_vec()).unwrap().chars(&mut MAX_WORK.clone());
+    assert!(!chars(&f).is_empty() && chars(&one) == chars(&f));
+    assert_eq!(alone(&f, 0).as_deref(), Some(&f[..]));
+    // Every table is all the file.
+    let mut all = c.clone();
+    for i in 0..n {
+        let at = begin + 12 + 16 * i + 8;
+        all[at..at + 4].fill(0);
+        let len = all.len() as u32;
+        all[at + 4..at + 8].copy_from_slice(&len.to_be_bytes());
+    }
+    assert_eq!(alone(&all, begin), None);
+    for k in 0..c.len() {
+        let _ = alone(&c[..k], begin);
+    }
+    for k in begin..begin + 12 + 16 * n {
+        for v in [0, 0x7F, 0xFF] {
+            let mut b = c.clone();
+            b[k] = v;
+            assert!(alone(&b, begin).is_none_or(|x| x.len() <= b.len() + 4));
+        }
+    }
+    assert!(alone(&c, usize::MAX).is_none() && alone(&c, 0).is_none_or(|b| b.len() <= c.len() + 4));
+}

@@ -11,6 +11,7 @@ typing=[]
 [dependencies]
 accessibility.workspace=true
 ooxml.workspace=true
+fontfile.workspace=true
 render.workspace=true
 document.workspace=true
 spreadsheet.workspace=true

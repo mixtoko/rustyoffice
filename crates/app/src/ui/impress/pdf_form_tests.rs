@@ -412,3 +412,37 @@ fn a_protected_form_is_filled_in_if_it_may_be() {
     assert_eq!(read(&path, &key).unwrap().fields[0].value, Value::Text("Grace".into()));
     assert!(read(&path, &None).is_err());
 }
+
+/// A PDF made here with a date, normal and as an archive: what is typed is written as it says.
+#[test]
+fn dates_are_written_as_the_form_says() {
+    let ns = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
+    let body = "<w:p><w:sdt><w:sdtPr><w:alias w:val=\"Alta\"/><w:date><w:dateFormat w:val=\"dd/MM/yyyy\"/><w:lid w:val=\"es-ES\"/></w:date></w:sdtPr><w:sdtContent><w:r><w:t>05/03/2026</w:t></w:r></w:sdtContent></w:sdt></w:p>";
+    let mut q = document::blank::template();
+    q.set("word/document.xml", format!("<w:document {ns}><w:body>{body}<w:sectPr/></w:body></w:document>").into_bytes());
+    let e = document::edit::Editor::from_package(q).unwrap();
+    let pages = layout::layout(&e.doc, &mut render::Fonts::default());
+    let op = |archive| pdf::Options { forms: std::sync::Arc::new(pdf::forms::from_fields(&e.all_forms(), &pages)), archive, ..Default::default() };
+    let made = |archive| pdf::create_with(&pages, &op(archive), &Default::default()).unwrap();
+    let archive = forms::read(&made(true), None).unwrap();
+    assert!(!archive.scripts && archive.fields[0].date.is_none() && archive.fields[0].value == Value::Text("05/03/2026".into()));
+    let d = testdir::TempDir::new("pdf-form-date");
+    let p = d.path().join("form.pdf");
+    std::fs::write(&p, made(false)).unwrap();
+    let form = read(&p, &None).unwrap();
+    assert!(!form.scripts && form.fields[0].date.as_deref() == Some("dd/mm/yyyy"), "{form:?}");
+    assert_eq!(form.fields[0].label, "Alta (dd/mm/yyyy)");
+    let mut b = Bench::new();
+    b.app.open(p.clone());
+    b.wait();
+    ask(&mut b);
+    b.app.dialog.as_mut().unwrap().set(FIRST, "31/2/2026");
+    b.app.make(Action::Dialog(Act::Button(HERE)));
+    let note = b.app.dialog.as_ref().and_then(|d| d.note.clone());
+    assert!(note.as_deref().is_some_and(|n| n.contains("31/12/2026")), "{note:?}");
+    b.app.dialog.as_mut().unwrap().set(FIRST, "1-4-27");
+    b.app.make(Action::Dialog(Act::Button(HERE)));
+    b.wait_for(|e| matches!(e, Event::PdfForm(..)));
+    b.wait();
+    assert_eq!(read(&p, &None).unwrap().fields[0].value, Value::Text("01/04/2027".into()));
+}

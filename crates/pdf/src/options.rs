@@ -71,7 +71,7 @@ pub struct Options {
     pub lock: Option<Arc<crate::lock::Keys>>,
     /// Tagged PDF, with this structure (`tags::from_document` or `Structure::plain`).
     pub tags: Option<Arc<crate::Structure>>,
-    /// Fillable fields (`forms::from_fields`); left out of an archive.
+    /// Fillable fields (`forms::from_fields`).
     pub forms: Arc<Vec<crate::FormField>>,
     /// Nothing that is not seen on the pages: no fonts as they were, nor the colours of pixels
     /// that are not seen. For a redacted file.

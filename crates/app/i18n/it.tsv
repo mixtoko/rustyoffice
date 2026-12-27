@@ -3884,10 +3884,12 @@ ya existe {}	{} esiste già
 Marcar	Seleziona
 No se puede rellenar: {}	Impossibile compilare: {}
 Quien firmó el PDF no permite cambiarlo	Chi ha firmato il PDF non permette di modificarlo
+Fuentes que no van en el libro, porque no lo permiten o por su tamaño: {}	Tipi di carattere esclusi dal libro, perché non lo consentono o per le dimensioni: {}
 Rellenar «{}»	Compila «{}»
 Los permisos del PDF no dejan rellenar el formulario	Le autorizzazioni del PDF non permettono di compilare il modulo
 el archivo ha cambiado mientras se rellenaba	il file è cambiato durante la compilazione
 «{}» admite {} caracteres como mucho	«{}» accetta al massimo {} caratteri
+«{}» es una fecha: escríbela como {}	«{}» è una data: scrivila come {}
 * Hay que rellenarlo	* Obbligatorio
 Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Questo modulo calcola o controlla alcuni campi con script, che RustyOffice non esegue: controlla tu quei valori.
 Tiene campos que no se pueden rellenar aquí: se quedan como están.	Ha campi che non si possono compilare qui: restano come sono.
