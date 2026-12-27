@@ -299,26 +299,32 @@ fn symbolic(s: &str) -> bool {
     s.chars().count() <= 1 || !s.chars().any(char::is_alphabetic) && !s.chars().all(|c| c.is_ascii_digit())
 }
 /// The text left of a control on its row, or just above it: what names it.
-fn label_for(notes: &Notes, texts: &[usize], r: Rect) -> Option<usize> {
-    let left = texts.iter().copied().filter(|&t| {
+/// The options of a list next to it are not.
+fn label_for(notes: &Notes, texts: &[usize], areas: &[(Rect, Action)], r: Rect) -> Option<usize> {
+    let options: Vec<Rect> = areas.iter().filter(|z| matches!(z.1, Action::Dialog(dialog::Act::Choose(..)))).map(|z| z.0).collect();
+    let label = |t: &usize| {
+        let (x, y) = centre(notes.texts[*t].rect);
+        !options.iter().any(|z| crate::inside(*z, x, y))
+    };
+    let left = texts.iter().copied().filter(label).filter(|&t| {
         let d = notes.texts[t].rect;
         let y = d[1] + d[3] / 2.;
         y >= r[1] && y <= r[1] + r[3] && d[0] + d[2] <= r[0] + 2. && d[0] + d[2] > r[0] - 260.
     }).max_by(|p, q| (notes.texts[*p].rect[0]).total_cmp(&notes.texts[*q].rect[0]));
-    left.or_else(|| texts.iter().copied().filter(|&t| {
+    left.or_else(|| texts.iter().copied().filter(label).filter(|&t| {
         let d = notes.texts[t].rect;
         d[1] + d[3] <= r[1] + 2. && d[1] + d[3] > r[1] - 30. && d[0] < r[0] + r[2] && d[0] + d[2] > r[0]
     }).last())
 }
 /// What a button without any text is called: one that is a picture, a colour or a box to drop things in.
-fn shown_only(a: Action, r: Rect, notes: &Notes, texts: &[usize]) -> String {
+fn shown_only(a: Action, r: Rect, notes: &Notes, texts: &[usize], areas: &[(Rect, Action)]) -> String {
     let said = match a {
         Action::Herr(tools::Hr::Character(c)) => return c.to_string(),
         Action::EquationPiece(i) => return equation::piece(i).into(),
         Action::Common(common::Op::Builtin(i)) => crate::templates::BUILTIN.get(i as usize).map_or("", |p| p.name),
         Action::Dialog(dialog::Act::Open(dialog::Open::FunctionWizard)) => "Asistente de funciones",
         Action::Dialog(dialog::Act::Board) => "Vista previa",
-        Action::Dialog(dialog::Act::Palette(_) | dialog::Act::Combo(..)) | Action::Data(_) => match label_for(notes, texts, r) {
+        Action::Dialog(dialog::Act::Palette(_) | dialog::Act::Combo(..)) | Action::Data(_) => match label_for(notes, texts, areas, r) {
             Some(t) => return plain(&notes.texts[t].s),
             None if matches!(a, Action::Dialog(dialog::Act::Combo(_, picker::Kind::Font))) => "Fuente",
             None => "",
@@ -559,7 +565,7 @@ impl App {
                     (dialog::Ctl::Combo | dialog::Ctl::Color, _) => {
                         n.set_role(if c.kind == dialog::Ctl::Combo { Role::ComboBox } else { Role::Button });
                         n.set_has_popup(if c.kind == dialog::Ctl::Combo { HasPopup::Listbox } else { HasPopup::Dialog });
-                        if let Some(t) = label_for(notes, &l.texts, r) {
+                        if let Some(t) = label_for(notes, &l.texts, &self.areas, r) {
                             let current = n.label().unwrap_or_default().to_string();
                             n.set_label(if current.is_empty() || current == plain(&notes.texts[t].s) { plain(&notes.texts[t].s) } else { format!("{}: {current}", plain(&notes.texts[t].s)) });
                         }
@@ -606,6 +612,13 @@ impl App {
             let r = rects.iter().fold(rects.first().copied().unwrap_or_default(), |a, r| union(a, *r));
             n.set_bounds(bounds(r));
             n.set_children(v);
+            if n.role() == Role::ListBox {
+                let own = self.dialog.as_ref().map_or("", |d| d.access_list(c));
+                let name = if own.is_empty() { label_for(notes, &l.texts, &self.areas, r).map(|t| plain(&notes.texts[t].s)) } else { Some(crate::lang::tr(own).to_string()) };
+                if let Some(s) = name.filter(|s| !s.is_empty()) {
+                    n.set_label(s);
+                }
+            }
             let id = b.id(("list", k, c));
             items.push((r, b.add(id, n)));
         }
@@ -762,7 +775,7 @@ impl App {
             Action::Ribbon(ribbon::Op::Style(i)) if name.is_empty() => self.ribbon_style(i as usize),
             _ => name,
         };
-        let name = if name.is_empty() { shown_only(a, r, notes, texts) } else { name };
+        let name = if name.is_empty() { shown_only(a, r, notes, texts, &self.areas) } else { name };
         if name.is_empty() {
             return None;
         }
@@ -819,7 +832,7 @@ impl App {
             dialog::Ctl::Combo | dialog::Ctl::Color => {
                 n.set_role(if c.kind == dialog::Ctl::Combo { Role::ComboBox } else { Role::Button });
                 n.set_has_popup(if c.kind == dialog::Ctl::Combo { HasPopup::Listbox } else { HasPopup::Dialog });
-                if let Some(t) = label_for(notes, texts, r) {
+                if let Some(t) = label_for(notes, texts, &self.areas, r) {
                     let (name, now) = (plain(&notes.texts[t].s), n.label().unwrap_or_default().to_string());
                     n.set_label(if now.is_empty() { name } else { format!("{name}: {now}") });
                 }
@@ -867,7 +880,7 @@ impl App {
             FieldId::Equation => "Ecuación",
             _ => "",
         };
-        let near = || label_for(notes, texts, r).map(|t| plain(&notes.texts[t].s)).filter(|s| !s.is_empty());
+        let near = || label_for(notes, texts, &self.areas, r).map(|t| plain(&notes.texts[t].s)).filter(|s| !s.is_empty());
         let name = if fixed.is_empty() { near().unwrap_or_else(|| crate::lang::tr("Campo de texto").to_string()) } else { crate::lang::tr(fixed).to_string() };
         let role = if password {
             Role::PasswordInput

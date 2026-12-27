@@ -383,3 +383,32 @@ fn a_backdrop_is_not_a_control() {
     let long: Vec<String> = all.iter().filter(|n| matches!(n.role(), Role::RadioButton | Role::CheckBox | Role::Button)).map(label).filter(|l| l.contains("Escritura") && l.contains("Aceptar")).collect();
     assert!(long.is_empty(), "{long:?}");
 }
+
+/// Every control of the cell format has the name that is seen next to it, and not that of a list
+/// at its side.
+#[test]
+fn controls_of_the_cell_format_have_their_names() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.app.make(Action::Dialog(dialog::Act::Open(dialog::Open::Format)));
+    let names = |b: &mut Bench| {
+        let t = tree(b);
+        let mut v = vec![];
+        let s = t.state();
+        every(find(s.root(), &|n| n.role() == Role::Dialog).expect("dialog"), &mut v);
+        v.iter().filter(|n| matches!(n.role(), Role::TextInput | Role::ComboBox | Role::ListBox | Role::CheckBox)).map(|n| format!("{:?} {}", n.role(), label(n))).collect::<Vec<_>>()
+    };
+    for category in 0..11u16 {
+        b.app.make(Action::Dialog(dialog::Act::Choose(10, category)));
+        let v = names(&mut b);
+        assert_eq!(v[0], "ListBox Categoría", "{category}");
+        let first = ["", "TextInput Decimales", "TextInput Decimales", "TextInput Decimales", "ListBox Tipo", "ListBox Tipo", "TextInput Decimales", "ListBox Tipo", "TextInput Decimales", "", "TextInput Código"][category as usize];
+        assert_eq!(v.get(1).map_or("", String::as_str), first, "{category}");
+        assert!(category != 10 || v[2] == "ListBox Los que usa el libro y los más usados", "{v:?}");
+    }
+    for (tab, some) in [(1u16, "TextInput Girar (grados, de -90 a 90)"), (2, "TextInput Tamaño"), (3, "ComboBox Línea: Fino"), (4, "ComboBox Relleno: Un solo color"), (5, "CheckBox Ocultar la fórmula")] {
+        b.app.make(Action::Dialog(dialog::Act::Choose(0, tab)));
+        let v = names(&mut b);
+        assert!(v.iter().any(|x| x == some) && v.iter().all(|x| x.contains(' ') && !x.ends_with(' ')), "{v:?}");
+    }
+}

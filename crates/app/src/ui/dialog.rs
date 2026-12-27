@@ -313,6 +313,10 @@ enum Kind {
 
 /// What is specific to each dialog.
 pub(super) trait Content {
+    /// What a list without a text next to it is called, for a screen reader.
+    fn list_name(&self, _id: u8) -> &'static str {
+        ""
+    }
     fn title(&self) -> String;
     /// Whether what it colours can follow the theme of the document. If not, it takes the colours of
     /// the theme as any other.
