@@ -507,7 +507,7 @@ impl<'a> Ctx<'a> {
                 }
             }
             "FORMULATEXT" => {
-                let (h, r) = self.range(&a[0]).ok_or(VALUE)??;
+                let (h, r) = self.ranged(&a[0])?;
                 match h.formula(r.f0, r.c0) {
                     Some(t) if h.cell(r.f0, r.c0).is_some_and(|c| c.formula) => self.text(format!("={}", self.workbook.books.local(&t))),
                     _ => return Err(ND),
@@ -516,7 +516,7 @@ impl<'a> Ctx<'a> {
             "AREAS" if matches!(&a[0], Expr::F(n, _) if n == ",") => {
                 let Expr::F(_, l) = &a[0] else { return Err(VALUE) };
                 for e in l {
-                    self.range(e).ok_or(VALUE)??;
+                    self.ranged(e)?;
                 }
                 Num(l.len() as f64)
             }
@@ -700,8 +700,8 @@ impl<'a> Ctx<'a> {
 
     /// BDSUMA and company: rows of the database that match some row of criteria.
     fn database(&self, n: &str, a: &[Expr]) -> R {
-        let (h, db) = self.range(&a[0]).ok_or(VALUE)??;
-        let (hc, cr) = self.range(&a[2]).ok_or(VALUE)??;
+        let (h, db) = self.ranged(&a[0])?;
+        let (hc, cr) = self.ranged(&a[2])?;
         let name = |h: &Sheet, f: u32, c: u32| cell_value(self.workbook, h, f, c).txt().trim().to_lowercase();
         let header: Vec<String> = (db.c0..=db.c1.min(db.c0 + 1000)).map(|c| name(h, db.f0, c)).collect();
         let field = match self.eval(&a[1]) {

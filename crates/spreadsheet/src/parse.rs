@@ -402,7 +402,8 @@ fn valid(e: &Expr, matrix: bool) -> bool {
                         'e' => false,
                         d => i < d.to_digit(10).unwrap_or(0) as usize,
                     };
-                    let is_ref = matches!(x, Expr::R(_) | Expr::Name(_)) || da_ref(x);
+                    // One whose cells were removed gives its error.
+                    let is_ref = matches!(x, Expr::R(_) | Expr::Name(_) | Expr::V(Value::Error(crate::eval::REF))) || da_ref(x);
                     if (only_ref && i == 0 || even_pages && i == 0) && !is_ref {
                         return false;
                     }

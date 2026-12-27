@@ -482,6 +482,10 @@ impl<'a> Ctx<'a> {
         }
         r
     }
+    /// Where only a range will do. One that was removed says so, and anything else is not one.
+    pub(crate) fn ranged(&self, e: &Expr) -> Result<(&'a Sheet, Range), u8> {
+        self.range(e).unwrap_or(Err(if matches!(e, Expr::V(Error(REF))) { REF } else { VALUE }))
+    }
     /// With little to spend, the cells of a range are counted before anything goes through them.
     fn can_read(&self, h: &Sheet, g: &Range) -> bool {
         let used = |a: u32, b: u32, n: u32| (b + 1).min(n).saturating_sub(a) as u64;
@@ -623,6 +627,9 @@ impl<'a> Ctx<'a> {
             e => e,
         };
         let one_area = std::ptr::eq(first, &a[0]);
+        if n != "INDEX" && matches!(first, Expr::V(Error(REF))) {
+            return Some(Err(REF));
+        }
         let (h, g) = ok!(self.range(first)?);
         if n == "ANCHORARRAY" {
             // `A1#`: the cells of the array that starts there.
@@ -1092,7 +1099,7 @@ impl<'a> Ctx<'a> {
         let mut pairs = vec![];
         for p in even_pages.chunks(2) {
             let [r, c] = p else { return Err(VALUE) };
-            let (h, g) = self.range(r).ok_or(VALUE)??;
+            let (h, g) = self.ranged(r)?;
             let c = self.criterion(&self.eval(c))?;
             let t = (g.f1 - g.f0, g.c1 - g.c0);
             if *shape.get_or_insert(t) != t {
@@ -1150,7 +1157,7 @@ impl<'a> Ctx<'a> {
         if n == "COUNT" {
             // Counting empty cells in a whole column does not need to walk through it.
             if let [r, c] = even_pages {
-                let (h, g) = self.range(r).ok_or(VALUE)??;
+                let (h, g) = self.ranged(r)?;
                 let c = self.criterion(&self.eval(c))?;
                 if let Some(x) = self.fast_conditional("COUNT", None, r, &c) {
                     return x;
@@ -1180,12 +1187,12 @@ impl<'a> Ctx<'a> {
                 return x;
             }
             if let Some(cache) = self.cache.filter(|_| !c.matches(&Empty)) {
-                let place = self.range(r).ok_or(VALUE)??;
-                let t = self.conditional_total(cache, place, &c, self.range(what.unwrap_or(r)).ok_or(VALUE)??)?;
+                let place = self.ranged(r)?;
+                let t = self.conditional_total(cache, place, &c, self.ranged(what.unwrap_or(r))?)?;
                 return t.error.map_or_else(|| t.result(n), Err);
             }
         }
-        let (h, g) = self.range(what.unwrap_or(&even_pages[0])).ok_or(VALUE)??;
+        let (h, g) = self.ranged(what.unwrap_or(&even_pages[0]))?;
         let mut v = vec![];
         for (f, c) in self.matching(even_pages)? {
             match cell_value(self.workbook, h, g.f0.saturating_add(f), g.c0.saturating_add(c)) {
@@ -1482,7 +1489,7 @@ impl<'a> Ctx<'a> {
                     let p = match a.first() {
                         None => self.cell,
                         Some(e) => {
-                            let r = self.range(e).ok_or(VALUE)??.1;
+                            let r = self.ranged(e)?.1;
                             (r.f0, r.c0)
                         }
                     };
@@ -1491,7 +1498,7 @@ impl<'a> Ctx<'a> {
                 "ROWS" => size(&a[0], true)?,
                 "COLUMNS" => size(&a[0], false)?,
                 "ISFORMULA" => {
-                    let (h, r) = self.range(&a[0]).ok_or(VALUE)??;
+                    let (h, r) = self.ranged(&a[0])?;
                     Log(h.cell(r.f0, r.c0).is_some_and(|c| c.formula))
                 }
                 "SUM" | "AVERAGE" | "MAX" | "MIN" | "COUNT" | "COUNTA" if self.cache.is_some() && a.len() == 1 => {
@@ -1510,7 +1517,7 @@ impl<'a> Ctx<'a> {
                 }
                 "SUM" | "MAX" | "MIN" | "AVERAGE" | "COUNT" | "COUNTA" => return self.plain_total(n, a),
                 "COUNTBLANK" => {
-                    let (h, r) = self.range(&a[0]).ok_or(VALUE)??;
+                    let (h, r) = self.ranged(&a[0])?;
                     let filled = h.in_range(r).filter(|(_, c)| value(self.workbook, h, c) != Empty && value(self.workbook, h, c) != Txt(String::new())).count();
                     Num((r.f1 - r.f0 + 1) as f64 * (r.c1 - r.c0 + 1) as f64 - filled as f64)
                 }
@@ -1595,7 +1602,7 @@ impl<'a> Ctx<'a> {
                     if a.len() % 2 == 0 {
                         return Err(VALUE);
                     }
-                    let t = |e: &Expr| self.range(e).ok_or(VALUE)?.map(|r| (r.1.f1 - r.1.f0, r.1.c1 - r.1.c0));
+                    let t = |e: &Expr| self.ranged(e).map(|r| (r.1.f1 - r.1.f0, r.1.c1 - r.1.c0));
                     if t(&a[0])? != t(&a[1])? {
                         return Err(VALUE);
                     }
@@ -1633,7 +1640,7 @@ impl<'a> Ctx<'a> {
                     }
                     let (mut v, mut n) = (vec![], 0);
                     for e in &a[1..] {
-                        let (h, r) = self.range(e).ok_or(VALUE)??;
+                        let (h, r) = self.ranged(e)?;
                         for (y, c) in h.in_range(r) {
                             if !self.spend(1) {
                                 return Err(VALUE);
