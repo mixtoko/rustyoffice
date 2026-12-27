@@ -1627,6 +1627,7 @@ impl DocReader<'_> {
             space: ["above", "below"].map(|k| twips(tp, k).unwrap_or(0.).clamp(0., 1000.)),
             // Before Word 2013 the place is that of the letters of the first cell.
             float: crate::typography::table_float(tp, if self.indent_of_text { margin[3] } else { 0. }).map(Box::new),
+            web: tp.attr("html").map(Into::into),
         })
     }
 
@@ -1933,6 +1934,7 @@ impl Document {
     }
     pub(crate) fn read_inside(q: &mut Package, part: &str, n: &Node, images: &mut Images, extra: &Parts, among: Among) -> Result<Document, Error> {
         let (mut spans, mut vml_types, mut within) = (None, Default::default(), None);
+        let outer = matches!(among, Among::None);
         match among {
             Among::None => {}
             Among::Alone(s, t) => (spans, vml_types) = (Some(s), t),
@@ -1981,6 +1983,7 @@ impl Document {
         if q.names().any(|n| n.ends_with("vbaproject.bin")) {
             warnings.insert("las macros no se ejecutan; se conservan al guardar en este formato".into());
         }
+        let of_page = est.as_ref().is_some_and(|x| x.children.iter().any(|s| s.attr("styleId") == Some("SourceMarkup")));
         let e = Styles::read(est.as_deref(), theme);
         let mut num = num.map(|n| Numbering::read(&n)).unwrap_or_default();
         num.link(&|s| e.num_of(s));
@@ -2148,6 +2151,7 @@ impl Document {
             }
         }));
         d.shows_headings = of_headings;
+        d.of_page = of_page;
         if alive {
             let p = ooxml::properties::read(l.q);
             let custom = if own { crate::fields::Custom::read(l.q, part) } else { Default::default() };
@@ -2158,6 +2162,8 @@ impl Document {
         d.opening = crate::Opening {
             editable: aj.as_deref().and_then(crate::edit::protection_of).is_none_or(|p| matches!(p.allows, ooxml::protection::Allows::Tracked | ooxml::protection::Allows::Forms)),
             style: d.sections.iter_mut().find(|s| !s.blocks.is_empty()).and_then(|s| crate::first_paragraph(&mut s.blocks)).map(|p| crate::edit::shown_style(est.as_deref(), &p.prop.style)).unwrap_or_default(),
+            // Not again for what is read inside of an open document.
+            styles: if outer { crate::edit::first_styles(est.as_deref(), &mut l.e, 8) } else { vec![] },
         };
         d.warnings = l.warnings.into_iter().collect();
         if l.q.cut {

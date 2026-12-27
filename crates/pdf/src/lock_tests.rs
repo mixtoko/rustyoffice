@@ -29,7 +29,7 @@ fn rich() -> (Vec<Page>, Options) {
         keywords: "uno, dos".into(),
         created: Some(1_000_000_000),
         bookmarks: vec![Bookmark { title: "Secreto".into(), level: 1, page: 1, y: 10. }],
-        notes: vec![Note { page: 0, bbox: [10., 10., 50., 20.], text: "Nota".into() }],
+        notes: vec![Note { page: 0, bbox: [10., 10., 50., 20.], author: String::new(), text: "Nota".into() }],
         ..Default::default()
     };
     (v, op)

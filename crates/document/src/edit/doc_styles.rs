@@ -106,6 +106,23 @@ pub(crate) fn shown_style(styles: Option<&Node>, id: &str) -> (String, bool) {
     }
 }
 
+/// The first `n` styles that `Editor::style_names` lists, which are always of the usual ones, and their letters.
+pub(crate) fn first_styles(styles: Option<&Node>, e: &mut Styles, n: usize) -> Vec<(&'static str, PropC)> {
+    let mut ids: Vec<(&str, &str)> = vec![];
+    for s in styles.into_iter().flat_map(|x| x.all_items("style")).filter(|s| s.attr("type") == Some("paragraph")) {
+        ids.extend(s.child("name").and_then(|x| x.attr("val")).zip(s.attr("styleId")));
+    }
+    let default = e.default_para.clone().unwrap_or_default();
+    let one = |s: &(&'static str, &'static str, &'static str, &'static str)| {
+        let letters = match ids.iter().find(|x| x.0.eq_ignore_ascii_case(s.0)) {
+            Some(x) => e.paragraph(Some(x.1), &[]).1,
+            None if s.2.is_empty() => return None,
+            None => usual(e, &default, s.2, s.3)?.1,
+        };
+        Some((s.1, letters))
+    };
+    super::STYLES.iter().filter_map(one).take(n).collect()
+}
 pub(super) fn is_own(s: &Node) -> bool {
     matches!(s.attr("customStyle"), Some("1" | "true"))
 }

@@ -53,7 +53,7 @@ impl Mix {
 impl Prints {
     /// Nothing if it is not known which text each cell has.
     fn of(doc: &Document, t: &Table) -> Option<Prints> {
-        let Table { grid, rows: _, align, indent, width, fixed_layout, space, float: None } = t else { return None };
+        let Table { grid, rows: _, align, indent, width, fixed_layout, space, float: None, web: _ } = t else { return None };
         let mut m = Mix(1);
         m.put(grid.len() as u64);
         grid.iter().chain(space).chain([indent]).for_each(|x| {

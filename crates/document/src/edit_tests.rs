@@ -1075,6 +1075,57 @@ fn merged_cells_and_breaks_from_a_web_page() {
     let Some(Block::Table(t)) = e.doc.sections[0].blocks.iter().find(|b| matches!(b, Block::Table(_))) else { panic!() };
     assert_eq!(t.rows.len(), 2);
 }
+/// A date has its room in a column that was as wide as it, also in a table that fills the page.
+#[test]
+fn what_is_pasted_from_a_sheet_is_not_broken() {
+    let page = |widths: &[u32], first: &str| {
+        let cells = |t: &str| widths.iter().map(|_| format!("<td>{t}</td>")).collect::<String>();
+        format!("<meta name=ProgId content=Excel.Sheet><style>td{{font-size:11pt;font-family:Calibri}}</style><table>{}<tr>{}</tr><tr>{}</tr></table>", widths.iter().map(|w| format!("<col style='width:{w}pt'>")).collect::<String>(), cells(first), cells("x"))
+    };
+    let table = |html: &str| {
+        let mut e = editor_with(&p("x"));
+        let room = e.text_width(e.start().p);
+        e.paste_html((e.start(), e.start()), html).unwrap();
+        let Some(Block::Table(t)) = e.doc.sections[0].blocks.iter().find(|b| matches!(b, Block::Table(_))) else { panic!() };
+        (t.grid.clone(), t.rows[0].cells[0].margin, room)
+    };
+    let (v, m, room) = table(&page(&[56, 150], "03/02/2026"));
+    assert!((v[0] - 70.2).abs() < 0.2 && (v[1] - 160.8).abs() < 0.2 && m[1] == 5.4 && v.iter().sum::<f32>() < room, "{v:?} {m:?} {room}");
+    // Narrower than its text in the font of the document.
+    let (v, ..) = table(&page(&[40, 150], "03/02/2026"));
+    assert!(v[0] > 62., "{v:?}");
+    // One that fills the page: less room at the sides, and those with more than they need give it.
+    let k = (room / 57.) as usize;
+    let (v, m, _) = table(&page(&vec![56; k], "03/02/2026"));
+    assert!(v.iter().sum::<f32>() <= room + 0.1 && m[1] < 5.4 && m[3] < 5.4 && v.iter().all(|w| w - m[1] - m[3] > 53.), "{v:?} {m:?} {room}");
+    let mut wide = vec![56; 3];
+    wide.push(1000);
+    let (v, m, _) = table(&page(&wide, "03/02/2026"));
+    assert!(v.iter().sum::<f32>() <= room + 0.1 && v[0] - m[1] - m[3] > 49. && v[3] > v[0], "{v:?} {m:?}");
+    // Past what there is, they are all smaller, and none is nothing.
+    let (v, ..) = table(&page(&[56; 40], "03/02/2026"));
+    assert!(v.iter().sum::<f32>() <= room + 0.1 && v.iter().all(|w| *w >= 3.), "{v:?}");
+}
+/// What a page says behind a paragraph and around it, and the lines of the cells of a table by its class.
+#[test]
+fn a_page_with_all_its_look_has_its_frames() {
+    let page = "<style>.note{background:#fff2cc;border:1px solid #d6b656} table.t td{border:1px solid #999;background:#eee} table.t th{background:#0b5394;color:#fff}</style><p class=note>a</p><div style='background:white'><p>b</p></div><div class=note><p>c</p><p>d</p></div><table class=t><tr><th>e</th></tr><tr><td>f</td></tr></table>";
+    let paste = |keep: bool| {
+        let mut e = editor_with(&p("x"));
+        e.paste_html_as((e.start(), e.start()), page, keep).unwrap();
+        testdir::package::check("pasted", &e.bytes().unwrap());
+        let v: Vec<_> = e.doc.sections[0].blocks.iter().filter_map(|b| if let Block::Paragraph(p) = b { Some((p.text(), p.prop.background, p.prop.borders.iter().flatten().count())) } else { None }).collect();
+        let Some(Block::Table(t)) = e.doc.sections[0].blocks.iter().find(|b| matches!(b, Block::Table(_))) else { panic!() };
+        (v, t.rows.iter().map(|r| (r.cells[0].background, r.cells[0].borders.iter().flatten().count())).collect::<Vec<_>>())
+    };
+    let (v, t) = paste(true);
+    let is = |k: usize| (v[k].0.as_str(), v[k].1, v[k].2);
+    assert_eq!([is(0), is(1), is(2), is(3)], [("a", Some(0xFFF2CC), 4), ("b", None, 0), ("c", Some(0xFFF2CC), 4), ("d", Some(0xFFF2CC), 4)]);
+    assert_eq!(t, [(Some(0x0B5394), 0), (Some(0xEEEEEE), 4)]);
+    let (v, t) = paste(false);
+    assert!(v.iter().all(|x| x.1.is_none() && x.2 == 0), "{v:?}");
+    assert_eq!(t[1], (Some(0xEEEEEE), 4));
+}
 #[test]
 fn a_pasted_table_has_its_lines_and_its_widths() {
     let page = "<meta name=ProgId content=Excel.Sheet><style>.a{border:.5pt solid windowtext;font-size:14pt;font-family:Arial;background:yellow}.b{border-left:none}</style><table><col width=80><col width=160><tr><td class=a>1</td><td class=b>2</td></tr><tr><td rowspan=2 class=a>3</td><td>4</td></tr><tr><td>5</td></tr></table>";
@@ -1082,7 +1133,8 @@ fn a_pasted_table_has_its_lines_and_its_widths() {
     e.paste_html((e.start(), e.start()), page).unwrap();
     let x = xml(&mut e);
     let grid = |x: &str| x.split("<w:gridCol w:w=\"").skip(1).map(|t| t.split('"').next().unwrap().parse().unwrap()).collect::<Vec<i32>>();
-    assert_eq!(grid(&x), [1200, 2400], "{x}");
+    // What it says is for the text: the room at its sides goes besides.
+    assert_eq!(grid(&x), [1416, 2616], "{x}");
     assert!(!x.contains("w:tblBorders") && x.contains("<w:sz w:val=\"28\"/>") && x.contains("w:ascii=\"Arial\""), "{x}");
     let Some(Block::Table(t)) = e.doc.sections[0].blocks.iter().find(|b| matches!(b, Block::Table(_))) else { panic!() };
     let has = |r: usize, c: usize| t.rows[r].cells[c].borders.each_ref().map(Option::is_some);

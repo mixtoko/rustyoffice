@@ -35,9 +35,12 @@ pub const MAX_SECTION_COLUMNS: usize = 12;
 pub(super) fn ends_section(x: &Elem) -> bool {
     x.child("pPr").is_some_and(|q| q.child("sectPr").is_some())
 }
+/// What an ODT said of the first page of a section, that is apart from the others, and of its headers.
+const OF_FIRST: [&str; 3] = ["first", "first-page", "borrowed"];
 /// What only the first part of a section cut in several keeps: the headers are inherited by the others.
 pub(super) fn goes_on(s: &mut Elem) {
     s.remove("titlePg");
+    OF_FIRST.iter().for_each(|k| s.remove_attr(k));
     s.children.retain(|h| !matches!(h, Child::E(y) if y.is("headerReference") || y.is("footerReference")));
     if let Some(n) = s.child_mut("pgNumType") {
         n.remove_attr("start");
@@ -81,6 +84,14 @@ impl Editor {
         }
         if let (None, Some(t)) = (s.child("titlePg"), first.child("titlePg")) {
             insert(s, self.tree.copy(t), SECTPR_ORDER);
+            if first.attr("xmlns:ro").is_some_and(|_| OF_FIRST.iter().any(|k| first.attr(k).is_some())) {
+                s.set_attr("xmlns:ro", ooxml::chart::ODF_URI);
+            }
+            for k in OF_FIRST {
+                if let Some(v) = first.attr(k) {
+                    s.set_attr(&format!("ro:{k}"), &v);
+                }
+            }
         }
         if let Some(n) = first.child("pgNumType").and_then(|n| n.attr("start")) {
             if s.child("pgNumType").is_none() {

@@ -63,5 +63,5 @@ fn a_shortcut_with_a_menu_open() {
     b.key(Key::Char('a'), true);
     assert!(b.app.menu.is_none());
     let Some(View::Word(v)) = b.app.view() else { panic!() };
-    assert_eq!(v.selection_excerpt().is_some_and(|x| x.html().contains("Hola")), true);
+    assert_eq!(v.selection_excerpt(false).is_some_and(|x| x.html().contains("Hola")), true);
 }

@@ -24,21 +24,30 @@ fn error(app: &App) -> String {
     app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default()
 }
 
+type Sizes = Vec<(&'static str, f32, f32)>;
+/// Those of the slides or, in a drawing, those of the paper, as in its page dialog.
+fn sizes_of(drawing: bool) -> Sizes {
+    match drawing {
+        true => stroke::draw_page::SIZES.iter().map(|s| (s.0, s.2 * PT_CM / 10., s.1 * PT_CM / 10.)).collect(),
+        false => SIZES.to_vec(),
+    }
+}
 /// Which of those offered it is, or how many there are.
-fn offered((w, h): (f32, f32)) -> usize {
+fn offered(sizes: &Sizes, drawing: bool, (w, h): (f32, f32)) -> usize {
     let (a, b) = (w.max(h), w.min(h));
     // The same screen comes in several sizes: PowerPoint also has a smaller 16:9.
-    SIZES.iter().position(|s| if s.0.starts_with("Pantalla") { (a / b - s.1 / s.2).abs() < 0.005 } else { (s.1 - a).abs() < 2. && (s.2 - b).abs() < 2. }).unwrap_or(SIZES.len())
+    sizes.iter().position(|s| if !drawing && s.0.starts_with("Pantalla") { (a / b - s.1 / s.2).abs() < 0.005 } else { (s.1 - a).abs() < 2. && (s.2 - b).abs() < 2. }).unwrap_or(sizes.len())
 }
 
 impl App {
     /// The size the slides have, by its place among those offered, and the names of these.
     pub(in crate::ui) fn slide_sizes(&self) -> (usize, Vec<&'static str>) {
-        let now = match self.view() {
-            Some(View::Slides(v)) => offered(v.sizes()),
-            _ => SIZES.len(),
+        let (drawing, now) = match self.view() {
+            Some(View::Slides(v)) => (v.is_drawing(), Some(v.sizes())),
+            _ => (false, None),
         };
-        (now, SIZES.iter().map(|s| s.0).collect())
+        let sizes = sizes_of(drawing);
+        (now.map_or(sizes.len(), |s| offered(&sizes, drawing, s)), sizes.iter().map(|s| s.0).collect())
     }
     /// One of those, with what the slides have fitted to it.
     pub(in crate::ui) fn put_slide_size(&mut self, k: usize) {
@@ -61,11 +70,13 @@ impl App {
         let picked = v.picked();
         let i = v.current;
         let (w, h) = v.sizes();
+        let drawing = v.is_drawing();
+        let sizes = sizes_of(drawing);
         let Some(e) = v.editor.as_mut() else { return };
-        let size = offered((w, h));
+        let size = offered(&sizes, drawing, (w, h));
         let name = e.nombre_pagina(i).unwrap_or_default();
         let on = e.shows_master(i);
-        let d = Properties { before: (w, h), size, landscape: w >= h, was: (size, w >= h), fit: true, master: (on, on), i, picked };
+        let d = Properties { sizes, drawing, before: (w, h), size, landscape: w >= h, was: (size, w >= h), fit: true, master: (on, on), i, picked };
         let first = e.first_number().to_string();
         self.open_dialog(Box::new(d), vec![(NAME, name), (WIDTH, cm(w)), (HEIGHT, cm(h)), (FIRST, first)], NAME);
     }
@@ -77,8 +88,10 @@ impl App {
 }
 
 struct Properties {
+    sizes: Sizes,
+    drawing: bool,
     before: (f32, f32),
-    /// Index in `SIZES`, or its length for a custom size.
+    /// Index in `sizes`, or its length for a custom size.
     size: usize,
     landscape: bool,
     /// The two before as the dialog opened.
@@ -91,14 +104,14 @@ struct Properties {
 }
 impl Properties {
     fn size(&self, d: &Dialog) -> Result<(f32, f32), String> {
-        let Some(s) = SIZES.get(self.size) else {
+        let Some(s) = self.sizes.get(self.size) else {
             let n = |id, was, what| measures::kept(d.text(id), was).ok_or_else(|| trf!("{}: escribe un número", crate::lang::tr(what)));
             return Ok((n(WIDTH, self.before.0, "Ancho")?, n(HEIGHT, self.before.1, "Alto")?));
         };
         Ok(if self.landscape { (s.1, s.2) } else { (s.2, s.1) })
     }
     fn new_size(&self, d: &Dialog) -> Result<Option<(f32, f32)>, String> {
-        if self.size < SIZES.len() && self.was == (self.size, self.landscape) {
+        if self.size < self.sizes.len() && self.was == (self.size, self.landscape) {
             return Ok(None);
         }
         let s = self.size(d)?;
@@ -122,10 +135,10 @@ impl Content for Properties {
         narrow_rows(v)
     }
     fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
-        let mut sizes: Vec<String> = SIZES.iter().map(|s| s.0.to_string()).collect();
+        let mut sizes: Vec<String> = self.sizes.iter().map(|s| s.0.to_string()).collect();
         sizes.push("Personalizado".into());
         let mut v = vec![vec![Control::Label("Nombre".into()), Control::TextField { id: NAME, width: 300. }], vec![Control::Checkbox { id: MASTER_SHAPES, text: "Mostrar los objetos del patrón".into(), on: self.master.1 }], vec![Control::Label("Tamaño".into()), Control::Dropdown { id: SIZE, width: 180., options: sizes, selected: self.size }]];
-        v.push(if self.size < SIZES.len() {
+        v.push(if self.size < self.sizes.len() {
             vec![Control::Label("Orientación".into()), Control::Dropdown { id: ORIENTATION, width: 180., options: vec!["Vertical".into(), "Horizontal".into()], selected: self.landscape as usize }]
         } else {
             vec![Control::Label(units::label("Ancho (cm)")), Control::TextField { id: WIDTH, width: 80. }, Control::Label(units::label("Alto (cm)")), Control::TextField { id: HEIGHT, width: 80. }]
@@ -139,7 +152,7 @@ impl Content for Properties {
     }
     fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
         match a {
-            Act::Choose(SIZE, k) => self.size = (k as usize).min(SIZES.len()),
+            Act::Choose(SIZE, k) => self.size = (k as usize).min(self.sizes.len()),
             Act::Choose(ORIENTATION, k) => self.landscape = k == 1,
             Act::Toggle(FIT) => self.fit = !self.fit,
             Act::Toggle(MASTER_SHAPES) => self.master.1 = !self.master.1,
@@ -150,7 +163,7 @@ impl Content for Properties {
         let size = self.new_size(d)?;
         let first = d.text(FIRST).trim().parse::<i64>().map_err(|_| "el número va de 0 a 9999".to_string())?;
         let name = d.text(NAME).to_string();
-        let (i, fit, (before, master)) = (self.i, self.fit, self.master);
+        let (i, fit, drawing, (before, master)) = (self.i, self.fit, self.drawing, self.master);
         let picked = std::mem::take(&mut self.picked);
         let r = app.with_slides(|v, _| {
             v.leave_text();
@@ -161,7 +174,12 @@ impl Content for Properties {
                     picked.iter().try_for_each(|k| e.show_master(*k, master))?;
                 }
                 e.set_first_number(first)?;
-                size.map_or(Ok(()), |(w, h)| e.set_slide_size(w, h, fit))
+                match size {
+                    // Each page of a drawing has its size, and what it has stays where it is.
+                    Some((w, h)) if drawing && e.num() > 1 => e.set_page_size(&[i], w, h),
+                    Some((w, h)) => e.set_slide_size(w, h, fit && !drawing),
+                    None => Ok(()),
+                }
             })
         });
         if r.is_none() {

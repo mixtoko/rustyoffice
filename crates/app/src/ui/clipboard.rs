@@ -128,7 +128,7 @@ impl App {
                 if let Err(e) = self.prepare_word() {
                     return self.notify(e);
                 }
-                self.edit_word(|e, s| e.insert_image(s, b, ext, w, h));
+                self.edit_word(|e, s| e.paste_in_gap(s, |e| e.insert_image(s, b, ext, w, h)));
             }
             Some(View::Sheet(_)) => {
                 if !self.can_edit() {

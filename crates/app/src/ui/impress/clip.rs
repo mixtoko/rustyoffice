@@ -6,6 +6,11 @@ use crate::clip::{self, Both, Ready, Render};
 use crate::ui::clip_io::Picture;
 use presentation::edit::ClippedChart;
 
+/// Whether a text of the clipboard is the one that goes with shapes that have none: `[2 shapes]`, in any language.
+pub(in crate::ui) fn only_shapes(s: &str) -> bool {
+    let of = |s: &str| s.trim().strip_prefix('[')?.strip_suffix(']')?.split_once(' ').map(|(n, w)| n.parse::<u32>().is_ok() && w.len() < 40);
+    of(s) == Some(true)
+}
 /// Box around a shape turned `deg` degrees about its centre.
 fn turned(b: [f32; 4], deg: f32) -> [f32; 4] {
     if deg % 360. == 0. {
@@ -132,11 +137,8 @@ impl App {
             }
             return done;
         }
-        let i = v.current;
-        let Some(e) = v.editor.as_mut() else { return false };
-        match crate::clip::guarded(|| Some(e.paste_bytes(i, b))).unwrap_or_else(|| Err("no se ha podido hacer".into())) {
-            Ok(ids) => {
-                v.sel = ids;
+        match v.paste_in_place(&mut self.fonts, |e, i| crate::clip::guarded(|| Some(e.paste_bytes(i, b))).unwrap_or_else(|| Err("no se ha podido hacer".into()))) {
+            Ok(()) => {
                 v.touched();
                 self.tabs[self.current].note = None;
                 true

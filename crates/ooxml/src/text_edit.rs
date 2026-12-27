@@ -312,15 +312,61 @@ fn isolate(a: &mut Tree, p: &mut Elem, i: usize) -> usize {
     end_of(p)
 }
 
+/// The look of what goes next to a link, but not in it.
+fn unlink(rpr: &mut Elem) {
+    let linked = rpr.child("hlinkClick").is_some();
+    rpr.remove("hlinkClick");
+    rpr.remove("hlinkMouseOver");
+    // Some programs also write how a link is seen: that is not of the text after it.
+    let its = |c: &Elem| match (c.local(), c.attr("val")) {
+        ("schemeClr", Some(v)) => matches!(v.as_str(), "hlink" | "folHlink"),
+        ("srgbClr", Some(v)) => matches!(v.to_uppercase().as_str(), "0563C1" | "0000FF" | "000080" | "467886"),
+        _ => false,
+    };
+    if linked && rpr.child("solidFill").is_some_and(|f| f.elems().any(its)) {
+        rpr.remove("solidFill");
+        rpr.remove_attr("u");
+    }
+}
+/// Whether what is put at a place, between two letters or at an end of the paragraph, is in a link: in
+/// the middle of one it is, and next to it, as after its last letter, it is not.
+fn in_link(p: &Elem, i: usize) -> bool {
+    let to = |(k, ..): (usize, usize, usize)| elem(p, k)?.child("rPr")?.child("hlinkClick").map(|h| (h.attr("id"), h.attr("action")));
+    let v = runs(p);
+    let left = v.iter().rev().find(|(_, s, e)| *s < i && i <= *e);
+    let right = v.iter().find(|(_, s, e)| *s <= i && i < *e);
+    match (left, right) {
+        (Some(l), Some(r)) => to(*l).is_some_and(|l| to(*r) == Some(l)),
+        _ => false,
+    }
+}
+
+/// Whether a link ends at a place.
+pub fn ends_link(tx: &Elem, pos: BodyPos) -> bool {
+    let Some(p) = para(tx, pos.p) else { return false };
+    let left = runs(p).into_iter().rev().find(|(_, s, e)| *s < pos.i && pos.i <= *e);
+    left.and_then(|(k, ..)| elem(p, k)?.child("rPr")?.child("hlinkClick")).is_some() && !in_link(p, pos.i)
+}
+/// Goes on with a link that is being written over: `s` goes in it, with its last letter.
+pub fn write_in_link(a: &mut Tree, tx: &mut Elem, pos: BodyPos, s: &str, pre: &str) -> BodyPos {
+    let last = para(tx, pos.p).and_then(|p| logical(p).get(..pos.i)?.chars().next_back());
+    match last {
+        Some(c) => replace(a, tx, BodyPos { i: pos.i - c.len_utf8(), ..pos }, pos, &format!("{c}{s}"), &[], pre),
+        None => write(a, tx, pos, s, &[], pre),
+    }
+}
 fn insert_at(a: &mut Tree, p: &mut Elem, i: usize, s: &str, format: &[TextFormat], pre: &str) {
     if s.is_empty() {
         return;
     }
     let ts = runs(p);
+    let linked = in_link(p, i);
     if format.is_empty() {
-        // Typing goes into the run that ends here or, failing that, the one that starts here.
-        let before = ts.iter().find(|(k, a0, e)| *a0 < i && i <= *e && elem(p, *k).is_some_and(|x| x.is("r")));
-        let after = ts.iter().find(|(k, a0, _)| *a0 == i && elem(p, *k).is_some_and(|x| x.is("r")));
+        // Typing goes into the run that ends here or, failing that, the one that starts here; but not into
+        // a link that does.
+        let takes = |k: usize| elem(p, k).is_some_and(|x| x.is("r") && (linked || x.child("rPr").is_none_or(|r| r.child("hlinkClick").is_none())));
+        let before = ts.iter().find(|(k, a0, e)| *a0 < i && i <= *e && takes(*k));
+        let after = ts.iter().find(|(k, a0, _)| *a0 == i && takes(*k));
         if let Some(&(k, a0, _)) = before.or(after) {
             let r = elem_mut(p, k).expect("trozo");
             let mut t = r.child("t").map_or(String::new(), |t| t.text());
@@ -340,6 +386,9 @@ fn insert_at(a: &mut Tree, p: &mut Elem, i: usize, s: &str, format: &[TextFormat
         Some(r) => a.copy(r),
         None => end_rpr_of(a, p, pre),
     };
+    if !linked {
+        unlink(&mut rpr);
+    }
     for f in format {
         apply(a, &mut rpr, f, pre);
     }
@@ -352,6 +401,7 @@ fn insert_at(a: &mut Tree, p: &mut Elem, i: usize, s: &str, format: &[TextFormat
 pub fn write_field(a: &mut Tree, tx: &mut Elem, at: BodyPos, s: &str, (kind, id): (&str, &str), format: &[TextFormat], pre: &str) -> BodyPos {
     let Some(p) = para_mut(tx, at.p) else { return at };
     let i = whole(&logical(p), at.i);
+    let linked = in_link(p, i);
     let k = isolate(a, p, i);
     let neighbor = p.children[..k].iter().rev().chain(&p.children[k..]).find_map(|h| match h {
         Child::E(e) if e.is("r") || e.is("fld") => e.child("rPr"),
@@ -361,6 +411,9 @@ pub fn write_field(a: &mut Tree, tx: &mut Elem, at: BodyPos, s: &str, (kind, id)
         Some(r) => a.copy(r),
         None => end_rpr_of(a, p, pre),
     };
+    if !linked {
+        unlink(&mut rpr);
+    }
     for f in format {
         apply(a, &mut rpr, f, pre);
     }
@@ -376,15 +429,19 @@ pub fn write_field(a: &mut Tree, tx: &mut Elem, at: BodyPos, s: &str, (kind, id)
 pub fn write_object(a: &mut Tree, tx: &mut Elem, at: BodyPos, pre: &str, make: impl FnOnce(&mut Tree, Elem) -> Elem) -> BodyPos {
     let Some(p) = para_mut(tx, at.p) else { return at };
     let i = whole(&logical(p), at.i);
+    let linked = in_link(p, i);
     let k = isolate(a, p, i);
     let near = p.children[..k].iter().rev().chain(&p.children[k..]).find_map(|h| match h {
         Child::E(e) if e.is("r") || e.is("fld") => e.child("rPr"),
         _ => None,
     });
-    let look = match near {
+    let mut look = match near {
         Some(r) => a.copy(r),
         None => end_rpr_of(a, p, pre),
     };
+    if !linked {
+        unlink(&mut look);
+    }
     let e = make(a, look);
     let n = child_len(&e);
     p.children.insert(k, Child::E(e));
@@ -427,6 +484,7 @@ fn delete_in(ar: &mut Tree, p: &mut Elem, a: usize, b: usize, pre: &str) {
             p.remove("endParaRPr");
             let mut c = ar.copy(&r);
             c.name = name(pre, "endParaRPr").into();
+            unlink(&mut c);
             let k = p.children.iter().position(|h| matches!(h, Child::E(e) if e.is("extLst"))).unwrap_or(p.children.len());
             p.children.insert(k, Child::E(c));
         }
@@ -944,10 +1002,13 @@ pub fn line_break(a: &mut Tree, tx: &mut Elem, pos: BodyPos, pre: &str) -> BodyP
     let i = pos.i.min(p.elems().map(child_len).sum());
     let before = runs(p).iter().rev().find(|(k, a0, _)| *a0 < i && elem(p, *k).is_some_and(|x| x.is("r"))).and_then(|(k, ..)| elem(p, *k)?.child("rPr").cloned());
     let mut b = a.new(&name(pre, "br"));
-    let rpr = match before {
+    let mut rpr = match before {
         Some(r) => a.copy(&r),
         None => end_rpr_of(a, p, pre),
     };
+    if !in_link(p, i) {
+        unlink(&mut rpr);
+    }
     b.children.push(Child::E(rpr));
     let k = isolate(a, p, i);
     p.children.insert(k, Child::E(b));
@@ -976,8 +1037,7 @@ pub fn split(a: &mut Tree, tx: &mut Elem, pos: BodyPos, pre: &str) -> BodyPos {
             let mut c = a.copy(&r);
             c.name = name(pre, "endParaRPr").into();
             // A link ends with its text.
-            c.remove("hlinkClick");
-            c.remove("hlinkMouseOver");
+            unlink(&mut c);
             Some(c)
         }
         (_, Some(e)) => Some(a.copy(e)),
@@ -990,6 +1050,7 @@ pub fn split(a: &mut Tree, tx: &mut Elem, pos: BodyPos, pre: &str) -> BodyPos {
         if let Some(r) = new.elems().find(|e| e.is("r")).and_then(|r| r.child("rPr")).cloned() {
             let mut c = a.copy(&r);
             c.name = name(pre, "endParaRPr").into();
+            unlink(&mut c);
             let f = end_of(&p);
             p.children.insert(f, Child::E(c));
         }
@@ -1090,6 +1151,14 @@ pub fn letters_at(tx: &Elem, pos: BodyPos) -> Option<&Elem> {
     let v = runs(p);
     let k = v.iter().find(|(_, a, b)| *a < pos.i && pos.i <= *b).or_else(|| v.iter().find(|(_, a, b)| a < b));
     k.and_then(|x| elem(p, x.0)?.child("rPr")).or_else(|| p.child("endParaRPr"))
+}
+/// The look of what is written at a place: that of the letter before it, but for its link if that ends there.
+pub fn look_of_new(tx: &Elem, pos: BodyPos) -> Option<Elem> {
+    let mut look = letters_at(tx, pos)?.clone();
+    if !para(tx, pos.p).is_some_and(|p| in_link(p, pos.i)) {
+        unlink(&mut look);
+    }
+    Some(look)
 }
 /// The same with any change of the run properties.
 pub fn format_with(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, pre: &str, f: &mut dyn FnMut(&mut Tree, &mut Elem)) {
@@ -1494,6 +1563,75 @@ mod tests {
         });
         let x = xml(&a);
         assert_eq!((x.matches("<a:r>").count(), x.matches("b=\"1\"").count()), (3, 7), "{x}");
+    }
+    /// What is next to a link is not in it, and what is in the middle is.
+    #[test]
+    fn a_link_ends_with_its_letters() {
+        const L: &str = "<a:p><a:r><a:rPr b='1'><a:hlinkClick id='rId1'/></a:rPr><a:t>web</a:t></a:r></a:p>";
+        let linked = |x: &str| -> String {
+            // The text in links, and between brackets, that out of them.
+            x.split("<a:r>").skip(1).map(|r| {
+                let t = &r[r.find("<a:t>").unwrap() + 5..r.find("</a:t>").unwrap()];
+                assert!(r.contains("b='1'") || r.contains("b=\"1\""), "{r}");
+                if r.contains("hlinkClick") { t.to_string() } else { format!("[{t}]") }
+            }).collect()
+        };
+        let at = |p: usize, i: usize| BodyPos { p, i };
+        for (i, text, then) in [(3, " y", "web[ y]"), (0, "la ", "[la ]web"), (2, "x", "wexb")] {
+            for look in [vec![], vec![TextFormat::Italic(true)]] {
+                let mut a = body(L);
+                let end = in_body(&mut a, |a, t, p| write(a, t, at(0, i), text, &look, p));
+                let now = xml(&a);
+                assert_eq!(linked(&now), if look.is_empty() || i != 2 { then.to_string() } else { "wexb".into() }, "{now}");
+                // And so is what goes on.
+                in_body(&mut a, |a, t, p| write(a, t, end, "z", &[], p));
+                assert_eq!(linked(&xml(&a)).matches('[').count(), (i != 2) as usize, "{}", xml(&a));
+            }
+        }
+        // A new line and a new paragraph at its end, and one before it.
+        let mut a = body(L);
+        in_body(&mut a, |a, t, p| {
+            let at = line_break(a, t, at(0, 3), p);
+            let at = write(a, t, at, "one", &[], p);
+            let at = split(a, t, at, p);
+            write(a, t, at, "two", &[], p)
+        });
+        assert_eq!(linked(&xml(&a)), "web[one][two]", "{}", xml(&a));
+        assert_eq!(xml(&a).matches("hlinkClick").count(), 1, "{}", xml(&a));
+        let mut a = body(L);
+        in_body(&mut a, |a, t, p| {
+            split(a, t, at(0, 0), p);
+            write(a, t, at(0, 0), "up", &[], p)
+        });
+        assert_eq!(linked(&xml(&a)), "[up]web", "{}", xml(&a));
+        // A field and an object after it; two links together are two.
+        let mut a = body(L);
+        in_body(&mut a, |a, t, p| write_field(a, t, at(0, 3), "7", ("slidenum", "{X}"), &[], p));
+        assert_eq!(xml(&a).matches("hlinkClick").count(), 1, "{}", xml(&a));
+        let two = L.replace("</a:p>", "<a:r><a:rPr b='1'><a:hlinkClick id='rId2'/></a:rPr><a:t>otra</a:t></a:r></a:p>");
+        let mut a = body(&two);
+        in_body(&mut a, |a, t, p| write(a, t, at(0, 3), " y ", &[], p));
+        assert_eq!(linked(&xml(&a)), "web[ y ]otra");
+        // In pieces of one link it is in it. What is written over one, or over its beginning, is of it.
+        let mut a = body(&two.replace("rId2", "rId1"));
+        in_body(&mut a, |a, t, p| write(a, t, at(0, 3), "-", &[], p));
+        assert_eq!(linked(&xml(&a)), "web-otra");
+        for (from, until, then) in [(0, 3, "x"), (0, 2, "xb"), (1, 3, "wx")] {
+            let mut a = body(L);
+            in_body(&mut a, |a, t, p| replace(a, t, at(0, from), at(0, until), "x", &[], p));
+            assert_eq!(linked(&xml(&a)), then);
+        }
+        // Once all of it is deleted, it is no more.
+        let mut a = body(L);
+        in_body(&mut a, |a, t, p| {
+            let at = delete(a, t, at(0, 0), at(0, 3), p);
+            write(a, t, at, "new", &[], p)
+        });
+        assert_eq!(linked(&xml(&a)), "[new]");
+        // As others write them, with the look of a link.
+        let mut a = body(&L.replace("<a:hlinkClick", "<a:solidFill><a:schemeClr val='hlink'/></a:solidFill><a:hlinkClick").replace("b='1'", "b='1' u='sng'"));
+        in_body(&mut a, |a, t, p| write(a, t, at(0, 3), " y", &[], p));
+        assert_eq!((xml(&a).matches("sng").count(), xml(&a).matches("schemeClr").count()), (1, 1), "{}", xml(&a));
     }
     #[test]
     fn types_and_deletes() {

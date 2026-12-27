@@ -125,6 +125,18 @@ struct Letters {
     font: Option<String>,
     /// In points.
     size: Option<f32>,
+    /// Not bold in a heading or in the header of a table, that are bold by themselves.
+    light: bool,
+}
+impl Letters {
+    /// What those that say nothing are seen with, once the page is open: as in `STYLES`.
+    fn usual(kind: &Kind, quote: bool) -> Letters {
+        let (color, size) = match kind {
+            Kind::Heading(n) => ((*n > 4).then_some(QUIET), [18., 15., 13.].get(*n as usize - 1).copied().unwrap_or(11.)),
+            _ => (quote.then_some(QUIET), 11.),
+        };
+        Letters { color, fill: None, font: Some("Calibri".into()), size: Some(size), light: false }
+    }
 }
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Run {
@@ -171,7 +183,10 @@ enum Kind {
     Code(String),
     /// A line of source kept as it is.
     Raw,
-    Rule,
+    /// With what its tag says of its look.
+    Rule(String),
+    /// The title of the table that goes after it or, with `true`, before it.
+    Caption(bool),
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Item {
@@ -206,7 +221,40 @@ enum Node {
     Para(Para),
     /// Rows of cells and the depth of the quotes around it.
     /// With its place, if the text goes round it.
-    Table(Vec<Vec<Cell>>, u8, Option<crate::html::HtmlFloat>),
+    Table(Vec<Vec<Cell>>, u8, Option<crate::html::HtmlFloat>, Lines),
+}
+/// The lines of a table of a document.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Lines {
+    drawn: bool,
+    /// They are not those that it was opened with.
+    other: bool,
+    /// What the page it came from said (`Told`).
+    web: Option<std::sync::Arc<str>>,
+}
+/// What the tag of a table says of its lines, and what goes in it before its first row. It goes with the table, and
+/// back to the page: another one that looks like it does not take it.
+pub(crate) struct Told<'a> {
+    /// It was opened with lines.
+    pub drawn: bool,
+    /// How many columns it had: with others, what is said of them goes with the wrong ones.
+    columns: usize,
+    /// The attributes, as they are written.
+    lines: &'a str,
+    head: &'a str,
+}
+impl Told<'_> {
+    pub fn of(s: &str) -> Told<'_> {
+        let (drawn, s) = s.strip_prefix('-').map_or((true, s), |s| (false, s));
+        let digits = s.bytes().take_while(u8::is_ascii_digit).count();
+        let (columns, s) = s.split_at(digits);
+        // There is none inside of an attribute that is written here.
+        let (lines, head) = s.split_once('>').unwrap_or((s, ""));
+        Told { drawn, columns: columns.parse().unwrap_or(0), lines, head }
+    }
+    fn write(&self) -> String {
+        format!("{}{}{}>{}", if self.drawn { "" } else { "-" }, self.columns, self.lines, self.head)
+    }
 }
 
 // ---------- To DOCX ----------
@@ -222,6 +270,8 @@ const STYLES: &str = concat!(
     r#"<w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:pBdr><w:left w:val="single" w:sz="18" w:space="8" w:color="BFBFBF"/></w:pBdr></w:pPr><w:rPr><w:color w:val="595959"/></w:rPr></w:style>"#,
     r#"<w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:after="40"/></w:pPr></w:style>"#,
     r#"<w:style w:type="paragraph" w:styleId="HorizontalRule"><w:name w:val="Horizontal Rule"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="A6A6A6"/></w:pBdr><w:spacing w:before="120" w:after="240"/></w:pPr></w:style>"#,
+    r#"<w:style w:type="paragraph" w:styleId="TableCaption"><w:name w:val="Table Caption"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:after="60"/><w:jc w:val="center"/></w:pPr></w:style>"#,
+    r#"<w:style w:type="paragraph" w:styleId="TableCaptionBelow"><w:name w:val="Table Caption Below"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:spacing w:before="60"/><w:jc w:val="center"/></w:pPr></w:style>"#,
     r#"<w:style w:type="paragraph" w:styleId="SourceCode"><w:name w:val="Source Code"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr><w:rFonts w:ascii="Liberation Mono" w:hAnsi="Liberation Mono" w:cs="Liberation Mono"/><w:noProof/><w:sz w:val="19"/></w:rPr></w:style>"#,
     r#"<w:style w:type="paragraph" w:styleId="SourceMarkup"><w:name w:val="Source Markup"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr><w:rFonts w:ascii="Liberation Mono" w:hAnsi="Liberation Mono" w:cs="Liberation Mono"/><w:noProof/><w:color w:val="7A7A7B"/><w:sz w:val="18"/></w:rPr></w:style>"#,
     r#"<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/></w:rPr></w:style>"#,
@@ -275,12 +325,16 @@ const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relatio
 const DML: &str = "http://schemas.openxmlformats.org/drawingml/2006";
 const WML: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
+/// Looks of the lines across that go with them.
+const MAX_RULES: usize = 500;
 #[derive(Default)]
 struct Docx {
     body: String,
     links: Vec<String>,
     /// Languages of the code, each with its style.
     languages: Vec<String>,
+    /// What the tags of the lines across say of their look, each with its style.
+    rules: Vec<String>,
     /// Lists seen: id → (ordered, first number) of each level.
     lists: BTreeMap<u32, [(bool, u32); 9]>,
     pictures: Vec<Picture>,
@@ -299,8 +353,8 @@ impl Docx {
         let (w, h, n, alt) = (emu(p.size.0), emu(p.size.1), i + 1, escape(&p.alt));
         let _ = write!(self.body, "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{w}\" cy=\"{h}\"/><wp:docPr id=\"{n}\" name=\"Image {n}\" descr=\"{alt}\"/><a:graphic xmlns:a=\"{DML}/main\"><a:graphicData uri=\"{DML}/picture\"><pic:pic xmlns:pic=\"{DML}/picture\"><pic:nvPicPr><pic:cNvPr id=\"{n}\" name=\"Image {n}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rIdP{n}\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{w}\" cy=\"{h}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>");
     }
-    /// `size` is that of the text, in points.
-    fn runs(&mut self, v: &[Run], bold: bool, size: f32) {
+    /// `usual` is what the text is seen with if nothing else is said.
+    fn runs(&mut self, v: &[Run], bold: bool, usual: &Letters) {
         let mut last: Option<&crate::ruby::HtmlRuby> = None;
         let mut ends = "";
         for r in v {
@@ -326,7 +380,7 @@ impl Docx {
             }
             if let Some(r) = over.filter(|_| !goes_on) {
                 self.body.push_str("<w:r>");
-                self.body.push_str(&r.word(size).0);
+                self.body.push_str(&r.word(usual.size.unwrap_or(11.)).0);
                 // It goes in its link.
                 ends = if link.is_some() { "</w:rubyBase></w:ruby></w:r></w:hyperlink>" } else { "</w:rubyBase></w:ruby></w:r>" };
             }
@@ -339,20 +393,20 @@ impl Docx {
             }
             if r.code || r.raw {
                 let _ = write!(p, "<w:rFonts w:ascii=\"{MONO}\" w:hAnsi=\"{MONO}\" w:cs=\"{MONO}\"/>");
-            } else if let Some(f) = r.look.font.as_deref().map(escape) {
+            } else if let Some(f) = r.look.font.as_deref().filter(|f| usual.font.as_deref() != Some(f)).map(escape) {
                 let _ = write!(p, "<w:rFonts w:ascii=\"{f}\" w:hAnsi=\"{f}\" w:cs=\"{f}\"/>");
             }
-            for (on, x) in [(r.bold || bold, "<w:b/>"), (r.italic, "<w:i/>"), (r.strike, "<w:strike/>"), (r.code || r.raw, "<w:noProof/>")] {
+            for (on, x) in [((r.bold || bold) && !r.look.light, "<w:b/>"), (r.look.light, "<w:b w:val=\"0\"/>"), (r.italic, "<w:i/>"), (r.strike, "<w:strike/>"), (r.code || r.raw, "<w:noProof/>")] {
                 if on {
                     p.push_str(x);
                 }
             }
             if r.raw {
                 let _ = write!(p, "<w:color w:val=\"{RAW:06X}\"/>");
-            } else if let Some(c) = r.look.color {
+            } else if let Some(c) = r.look.color.filter(|c| *c != usual.color.unwrap_or(0)) {
                 let _ = write!(p, "<w:color w:val=\"{c:06X}\"/>");
             }
-            if let Some(s) = r.look.size {
+            if let Some(s) = r.look.size.filter(|s| usual.size != Some(*s)) {
                 let _ = write!(p, "<w:sz w:val=\"{}\"/>", (s * 2.).round() as i32);
             }
             if r.underline {
@@ -394,7 +448,15 @@ impl Docx {
                 format!("SourceCode-{}", escape(l))
             }
             Kind::Raw => "SourceMarkup".into(),
-            Kind::Rule => "HorizontalRule".into(),
+            // A page with so many different ones is not of a person.
+            Kind::Rule(l) if l.is_empty() || self.rules.len() >= MAX_RULES && !self.rules.contains(l) => "HorizontalRule".into(),
+            Kind::Rule(l) => {
+                if !self.rules.contains(l) {
+                    self.rules.push(l.clone());
+                }
+                format!("HorizontalRule-{}", escape(l))
+            }
+            Kind::Caption(below) => if *below { "TableCaptionBelow" } else { "TableCaption" }.into(),
             Kind::Normal if p.item.is_some() || p.inside > 0 => "ListParagraph".into(),
             Kind::Normal if p.quote > 0 => "Quote".into(),
             Kind::Normal => String::new(),
@@ -416,17 +478,19 @@ impl Docx {
             let left = if p.item.is_some() { String::new() } else { format!(" w:left=\"{}\"", inside.max(quote)) };
             let _ = write!(x, "<w:ind{left} w:right=\"{quote}\"/>");
         }
-        if let Some(a) = jc(p.align) {
+        // Those of a title are in the middle by their style.
+        let title = matches!(p.kind, Kind::Caption(_));
+        if let Some(a) = jc(p.align).or(title.then_some("left")).filter(|a| !title || *a != "center") {
             let _ = write!(x, "<w:jc w:val=\"{a}\"/>");
         }
         self.body.push_str("<w:p>");
         if !x.is_empty() {
             let _ = write!(self.body, "<w:pPr>{x}</w:pPr>");
         }
-        self.runs(&p.runs, false, match p.kind { Kind::Heading(1) => 18., Kind::Heading(2) => 15., Kind::Heading(3) => 13., _ => 11. });
+        self.runs(&p.runs, false, &Letters::usual(&p.kind, style == "Quote"));
         self.body.push_str("</w:p>");
     }
-    fn table(&mut self, rows: &[Vec<Cell>], quote: u8, float: Option<crate::html::HtmlFloat>) {
+    fn table(&mut self, rows: &[Vec<Cell>], quote: u8, float: Option<crate::html::HtmlFloat>, web: Option<&str>) {
         // Cells that go on from the row above: column → rows left and columns it takes.
         let mut open: BTreeMap<usize, (usize, usize)> = BTreeMap::new();
         // First, where each one starts, to know how many columns there are.
@@ -470,7 +534,13 @@ impl Docx {
         let total = grid.iter().filter_map(|l| l.last()).map(|c| c.0 + c.2).max().unwrap_or(0).max(1);
         let columns = total.min(MAX_COLS * 4);
         let mut width = 9000 / columns;
-        self.body.push_str("<w:tbl><w:tblPr>");
+        let told = web.map_or(String::new(), |w| {
+            let mut o = String::new();
+            xml(&mut o, w);
+            let o = o.replace('"', "&quot;").replace('\t', "&#9;").replace('\n', "&#10;").replace('\r', "&#13;");
+            format!(" xmlns:ro=\"{}\" ro:html=\"{o}\"", ooxml::chart::ODF_URI)
+        });
+        let _ = write!(self.body, "<w:tbl><w:tblPr{told}>");
         if let Some(f) = float {
             let mut longest = vec![0; columns];
             for (k, c, _) in grid.iter().flatten().filter(|c| c.2 == 1) {
@@ -479,14 +549,18 @@ impl Docx {
                 }
             }
             width = ((f.wide(480., longest.into_iter()) * 20.) as usize / columns).max(1);
-            let _ = write!(self.body, "{}<w:tblW w:w=\"{}\" w:type=\"dxa\"/><w:tblBorders>", f.place(), width * columns);
+            let _ = write!(self.body, "{}<w:tblW w:w=\"{}\" w:type=\"dxa\"/>", f.place(), width * columns);
         } else {
-            self.body.push_str("<w:tblW w:w=\"5000\" w:type=\"pct\"/><w:tblBorders>");
+            self.body.push_str("<w:tblW w:w=\"5000\" w:type=\"pct\"/>");
         }
-        for s in ["top", "left", "bottom", "right", "insideH", "insideV"] {
-            let _ = write!(self.body, "<w:{s} w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"A6A6A6\"/>");
+        if web.is_none_or(|w| Told::of(w).drawn) {
+            self.body.push_str("<w:tblBorders>");
+            for s in ["top", "left", "bottom", "right", "insideH", "insideV"] {
+                let _ = write!(self.body, "<w:{s} w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"A6A6A6\"/>");
+            }
+            self.body.push_str("</w:tblBorders>");
         }
-        self.body.push_str("</w:tblBorders></w:tblPr><w:tblGrid>");
+        self.body.push_str("</w:tblPr><w:tblGrid>");
         for _ in 0..total {
             let _ = write!(self.body, "<w:gridCol w:w=\"{width}\"/>");
         }
@@ -519,7 +593,7 @@ impl Docx {
                 }
                 self.body.push_str("</w:pPr>");
                 if let Some(c) = c {
-                    self.runs(&c.runs, c.header, 11.);
+                    self.runs(&c.runs, c.header, &Letters::usual(&Kind::Normal, false));
                 }
                 self.body.push_str("</w:p></w:tc>");
             }
@@ -549,6 +623,9 @@ fn package(d: Docx, defaults: &str) -> Result<Vec<u8>, String> {
     for l in &d.languages {
         let l = escape(l);
         let _ = write!(styles, "<w:style w:type=\"paragraph\" w:customStyle=\"1\" w:styleId=\"SourceCode-{l}\"><w:name w:val=\"Source Code {l}\"/><w:basedOn w:val=\"SourceCode\"/></w:style>");
+    }
+    for (i, l) in d.rules.iter().enumerate() {
+        let _ = write!(styles, "<w:style w:type=\"paragraph\" w:customStyle=\"1\" w:styleId=\"HorizontalRule-{}\"><w:name w:val=\"Horizontal Rule {}\"/><w:basedOn w:val=\"HorizontalRule\"/></w:style>", escape(l), i + 1);
     }
     styles.push_str("</w:styles>");
     let mut rels = format!("{X}<Relationships xmlns=\"{P}/relationships\"><Relationship Id=\"rId1\" Type=\"{REL}/styles\" Target=\"styles.xml\"/><Relationship Id=\"rId2\" Type=\"{REL}/numbering\" Target=\"numbering.xml\"/><Relationship Id=\"rId3\" Type=\"{REL}/settings\" Target=\"settings.xml\"/>");
@@ -650,7 +727,7 @@ pub fn to_docx(b: &[u8], f: Format) -> Result<(Vec<u8>, Vec<String>), String> {
             for n in &nodes {
                 match n {
                     Node::Para(p) => d.para(p),
-                    Node::Table(t, quote, float) => d.table(t, *quote, *float),
+                    Node::Table(t, quote, float, lines) => d.table(t, *quote, *float, lines.web.as_deref()),
                 }
             }
             defaults("Calibri", 22, "<w:spacing w:after=\"160\" w:line=\"259\" w:lineRule=\"auto\"/>")
@@ -679,31 +756,28 @@ struct Reader<'a> {
     /// The text of the boxes and shapes of the paragraph, that goes after it.
     after: Vec<Node>,
     depth: usize,
-    /// It goes back to a page that was opened as such: the styles it has are ours.
-    page: bool,
+    /// Tables around what is being read.
+    cells: usize,
 }
 impl Reader<'_> {
-    /// What the letters of a paragraph have that their style does not give.
-    fn letters(&self, p: &Paragraph, c: &crate::PropC, kind: &Kind) -> Letters {
+    /// What some letters have that is not what they are usually seen with.
+    fn letters(&self, c: &crate::PropC, kind: &Kind, usual: &Letters) -> Letters {
         if self.f != Format::Html {
             return Letters::default();
         }
-        let (color, size, font) = match kind {
-            _ if !self.page => (p.end.color, p.end.size, &*p.end.font),
-            Kind::Heading(n) => ((*n > 4).then_some(QUIET), [18., 15., 13.].get(*n as usize - 1).copied().unwrap_or(11.), "Calibri"),
-            _ => ((p.prop.style == "Quote").then_some(QUIET), 11., "Calibri"),
-        };
         let code = c.font.contains("Mono") || c.font.starts_with("Courier") || c.font.starts_with("Consolas");
         Letters {
             // The black that is said where it is already so says nothing.
-            color: c.color.filter(|x| *x != 0).or(color.is_some().then_some(0)).filter(|x| Some(*x) != color && c.link.is_none()),
+            color: c.color.filter(|x| *x != 0).or(usual.color.is_some().then_some(0)).filter(|x| Some(*x) != usual.color && c.link.is_none()),
             fill: c.background,
-            font: (*c.font != *font && !code).then(|| c.font.to_string()),
-            size: ((c.size - size).abs() > 0.05).then_some(c.size),
+            font: (usual.font.as_deref() != Some(&*c.font) && !code).then(|| c.font.to_string()),
+            size: usual.size.is_none_or(|s| (c.size - s).abs() > 0.05).then_some(c.size),
+            light: !c.bold && matches!(kind, Kind::Heading(_)),
         }
     }
-    fn runs(&mut self, p: &Paragraph, kind: &Kind) -> Vec<Run> {
+    fn runs(&mut self, p: &Paragraph, kind: &Kind, quote: bool) -> Vec<Run> {
         let mut v = vec![];
+        let usual = Letters::usual(kind, quote);
         let whole = matches!(kind, Kind::Code(_) | Kind::Raw);
         // The colour of the paragraph (that of its style) is not a format of its own.
         let own = p.end.color;
@@ -739,13 +813,14 @@ impl Reader<'_> {
                     continue;
                 }
                 RunContent::Gone(_) => continue,
-                RunContent::PageNum | RunContent::PageCount | RunContent::Field(_) => {
+                RunContent::Field(x) => crate::export::field(x, t, &self.d.field_data),
+                RunContent::PageNum | RunContent::PageCount => {
                     self.lost.layout = true;
                     continue;
                 }
             };
             let heading = matches!(kind, Kind::Heading(_));
-            self.lost.format |= c.ruby.is_some() && self.f == Format::Markdown || c.overline.is_some() || c.caps || c.small_caps || c.fx != Default::default() || c.hidden || self.f != Format::Html && (c.background.is_some() || c.color != own && c.link.is_none() && !raw);
+            self.lost.format |= self.f != Format::Html && (c.ruby.is_some() && self.f == Format::Markdown || c.overline.is_some() || c.caps || c.small_caps || c.fx != Default::default() || c.hidden || c.background.is_some() || c.color != own && c.link.is_none() && !raw);
             push(
                 &mut v,
                 Run {
@@ -761,7 +836,7 @@ impl Reader<'_> {
                     // Its size is said when it is not half of the text.
                     ruby: c.ruby.as_ref().map(|r| crate::ruby::HtmlRuby { size: Some(r.prop.size).filter(|s| (s - c.size / 2.).abs() > 0.3), ..(&**r).into() }.into()),
                     picture: 0,
-                    look: if raw || whole { Letters::default() } else { self.letters(p, c, kind) },
+                    look: if raw || whole { Letters::default() } else { self.letters(c, kind, &usual) },
                 },
             );
         }
@@ -809,7 +884,8 @@ impl Reader<'_> {
         let kind = match p.prop.outline {
             _ if lang.is_some() && mono(&p.end) => Kind::Code(lang.and_then(|l| l.strip_prefix('-')).unwrap_or("").into()),
             _ if p.prop.style == "SourceMarkup" => Kind::Raw,
-            _ if p.prop.style == "HorizontalRule" && p.chunks.is_empty() => Kind::Rule,
+            _ if p.prop.style.starts_with("HorizontalRule") && p.chunks.is_empty() || crate::unsaid::is_rule(p) => Kind::Rule(p.prop.style.strip_prefix("HorizontalRule-").unwrap_or("").into()),
+            None if p.prop.style.starts_with("TableCaption") && self.f == Format::Html => Kind::Caption(p.prop.style == "TableCaptionBelow"),
             Some(n) if n < 6 => Kind::Heading(n + 1),
             _ => Kind::Normal,
         };
@@ -822,9 +898,11 @@ impl Reader<'_> {
             Item { list: list.unsigned_abs() as u32, ordered, level: level.min(8) as u8, number: digits.parse().unwrap_or(1) }
         });
         let inside = if item.is_some() || p.prop.right > 0. && p.prop.left <= p.prop.right { 0 } else { steps(p.prop.left, 36.) };
-        self.lost.format |= p.prop.background.is_some() && !matches!(kind, Kind::Code(_));
-        let runs = self.runs(p, &kind);
-        Para { kind, quote: steps(p.prop.right, 18.), inside, item, align: p.prop.align, runs }
+        self.lost.format |= self.f != Format::Html && p.prop.background.is_some() && !matches!(kind, Kind::Code(_));
+        let quote = steps(p.prop.right, 18.);
+        // What a quote is seen with is that of its style, that lists, headings and cells do not have.
+        let runs = self.runs(p, &kind, quote > 0 && inside == 0 && item.is_none() && self.cells == 0);
+        Para { kind, quote, inside, item, align: p.prop.align, runs }
     }
     fn blocks(&mut self, b: &[Block], o: &mut Vec<Node>) {
         for b in b.iter().filter(|b| !b.is_deleted()) {
@@ -877,7 +955,9 @@ impl Reader<'_> {
                 let span = if c.union == UnionV::Start { 1 + (r + 1..rows.len()).take_while(|k| goes_on(*k, starts[r][i])).count() } else { 1 };
                 let mut x = Cell { cols: c.columns.max(1), rows: if covered { 0 } else { span }, ..Default::default() };
                 let mut inner = vec![];
+                self.cells += 1;
                 self.blocks(&c.blocks, &mut inner);
+                self.cells -= 1;
                 self.lost.format |= c.background.is_some() && self.f != Format::Html;
                 x.fill = c.background;
                 for (k, n) in inner.into_iter().enumerate() {
@@ -902,14 +982,16 @@ impl Reader<'_> {
                 }
                 x.header = row.header;
                 if row.header {
-                    x.runs.iter_mut().for_each(|r| r.bold = false);
+                    x.runs.iter_mut().for_each(|r| {
+                        r.look.light = !std::mem::take(&mut r.bold) && self.f == Format::Html && !r.raw;
+                    });
                 }
                 line.push(x);
             }
             out.push(line);
         }
         self.lost.format |= t.float.is_some() && self.f != Format::Html;
-        Node::Table(out, quote, t.float.as_ref().and_then(|f| f.side(t.grid.iter().sum())))
+        Node::Table(out, quote, t.float.as_ref().and_then(|f| f.side(t.grid.iter().sum())), Lines { drawn: crate::unsaid::has_lines(t), other: self.d.of_page && crate::unsaid::has_other_lines(t), web: t.web.clone().filter(|_| self.f == Format::Html) })
     }
 }
 
@@ -918,7 +1000,7 @@ impl Reader<'_> {
 pub fn from_document(d: &Document, f: Format, before: Option<&[u8]>, title: &str) -> (Vec<u8>, Vec<String>) {
     let joined = crate::typography::without_drop_caps(d);
     let d = joined.as_ref().unwrap_or(d);
-    let mut r = Reader { f, lost: Lost::default(), d, room: Default::default(), maps: 0, after: vec![], depth: 0, page: f == Format::Html && before.is_some() };
+    let mut r = Reader { f, lost: Lost::default(), d, room: Default::default(), maps: 0, after: vec![], depth: 0, cells: 0 };
     let before = before.filter(|b| b.len() <= MAX);
     let (enc, old) = match before {
         // A page in an old encoding goes to UTF-8, and its head says so.
@@ -936,7 +1018,7 @@ pub fn from_document(d: &Document, f: Format, before: Option<&[u8]>, title: &str
     }
     r.lost.notes |= !d.comments.is_empty();
     if !d.notes.is_empty() {
-        nodes.push(Node::Para(Para { kind: if f == Format::Text { Kind::Normal } else { Kind::Rule }, ..Default::default() }));
+        nodes.push(Node::Para(Para { kind: if f == Format::Text { Kind::Normal } else { Kind::Rule(String::new()) }, ..Default::default() }));
         for n in &d.notes {
             let at = nodes.len();
             r.blocks(&n.blocks, &mut nodes);
@@ -946,10 +1028,15 @@ pub fn from_document(d: &Document, f: Format, before: Option<&[u8]>, title: &str
         }
     }
     let mut lost = r.lost;
+    lost.looks = f == Format::Html && crate::unsaid::by_a_page(d, before.is_some());
     let s = match f {
         Format::Text => text(&nodes, &mut lost),
         Format::Markdown => markdown::write(&nodes, &mut lost),
-        Format::Html => web::write(&nodes, &old, title),
+        Format::Html => {
+            let (s, lines) = web::write(&nodes, &old, title, crate::unsaid::grid(d));
+            lost.looks |= lines;
+            s
+        }
     };
     let mut warnings = lost.warnings(f == Format::Text, d.has_hidden_sections());
     // The last line ends as it did.

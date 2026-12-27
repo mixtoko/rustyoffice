@@ -1270,9 +1270,9 @@ Diagrama de lista	Diagramme en liste
 Diagrama de pirámide	Diagramme en pyramide
 Diagrama de proceso	Diagramme de processus
 Organigrama	Organigramme
-cada texto tiene como mucho 500 letras	chaque texte a au plus 500 lettres
-escribe al menos un texto	écrivez au moins un texte
-un diagrama tiene como mucho 60 textos	un diagramme a au plus 60 textes
+Cada texto tiene como mucho 500 letras	Chaque texte a au plus 500 lettres
+Escribe al menos un texto	Écrivez au moins un texte
+Un diagrama tiene como mucho 60 textos	Un diagramme a au plus 60 textes
 esa forma ya no está	cette forme n’est plus là
 La hoja tiene demasiadas fórmulas	La feuille a trop de formules
 No hay fórmulas que resuman las filas o columnas de al lado	Aucune formule ne résume les lignes ou colonnes voisines
@@ -1443,3 +1443,4 @@ elige en cuántas columnas o filas se divide	choisissez en combien de colonnes o
 esa celda no se puede dividir en más filas de las que tiene combinadas	cette cellule ne peut pas être scindée en plus de lignes qu'elle n'en a de fusionnées
 esa celda es demasiado estrecha para tantas columnas	cette cellule est trop étroite pour autant de colonnes
 la página tiene más de lo que cabe en la hoja: falta una parte	la page contient plus que ce que la feuille peut accueillir : il en manque une partie
+algunos formatos de los párrafos, las tablas y las letras no se guardan: sangrías, espacios, bordes, medidas o efectos	certaines mises en forme des paragraphes, des tableaux et des caractères ne sont pas enregistrées : retraits, espacements, bordures, dimensions ou effets

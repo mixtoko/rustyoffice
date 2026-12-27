@@ -69,6 +69,9 @@ pub enum HtmlBlock {
         list: Option<HtmlList>,
         /// Only of a page of an office program.
         align: Option<crate::Align>,
+        /// What is behind it and its lines, top, right, bottom and left: as `align`, and if all of its look is asked for.
+        fill: Option<u32>,
+        lines: Option<[Option<Edge>; 4]>,
         chunks: Vec<HtmlRun>,
     },
     /// Rows of cells, one for each column, and its place if the text goes round it.
@@ -145,6 +148,10 @@ struct Style {
     size: Option<f32>,
     /// That of the paragraph.
     align: Option<crate::Align>,
+    fill: Option<u32>,
+    lines: Option<[Option<Edge>; 4]>,
+    /// What it is inside of, for the rules that ask for it.
+    around: css::Around,
 }
 impl Style {
     fn run(&self, text: String) -> HtmlRun {
@@ -338,6 +345,7 @@ pub fn read_as(html: &str, keep: bool) -> Vec<HtmlBlock> {
     let mut root = Style::default();
     if keep {
         let s = css.said("body", "", "");
+        root.around = css.inside(0, "body", "");
         (root.color, root.size) = (s.get("color").and_then(color), s.get("font-size").and_then(css::points));
         root.font = s.get("font-family").and_then(css::family);
     }
@@ -517,7 +525,16 @@ type Mark = (bool, usize, usize, usize);
 impl Reader {
     fn said(&self, n: &str, tag: &str) -> Said {
         let class = if self.css.is_empty() { None } else { attribute(tag, "class") };
-        self.css.said(n, class.as_deref().unwrap_or(""), &attribute(tag, "style").unwrap_or_default())
+        self.css.said_in(self.around(), n, class.as_deref().unwrap_or(""), &attribute(tag, "style").unwrap_or_default())
+    }
+    /// What the open elements are, for the rules.
+    fn around(&self) -> css::Around {
+        self.stack.last().map_or(0, |x| x.1.around)
+    }
+    /// The same with one more.
+    fn within(&self, n: &str, tag: &str) -> css::Around {
+        let class = if self.css.is_empty() { None } else { attribute(tag, "class") };
+        self.css.inside(self.around(), n, class.as_deref().unwrap_or(""))
     }
     fn style(&self) -> Style {
         self.stack.last().map(|x| x.1.clone()).unwrap_or_default()
@@ -563,9 +580,13 @@ impl Reader {
             e.dress_font(&s);
         }
         e.align = if n == "center" { Some(crate::Align::Center) } else { side(tag, &s).or(e.align) };
+        e.around = self.within(n, tag);
+        // White is that of the paper.
+        e.fill = s.get("background-color").and_then(color).map_or(e.fill, |c| Some(c).filter(|c| *c != 0xFF_FFFF));
+        e.lines = s.borders().filter(|b| b.iter().any(Option::is_some)).or(e.lines);
         if n == "table" {
-            // Its place is not that of its text.
-            e.align = None;
+            // Its place, its background and its frame are not those of its text.
+            (e.align, e.fill, e.lines) = (None, None, None);
         }
         self.push(Some(n), e);
     }
@@ -667,7 +688,8 @@ impl Reader {
         }
         let chunks = std::mem::take(&mut self.current);
         let list = self.lists.last().filter(|_| self.title.is_none()).map(|n| HtmlList { numbered: n.0, level: (self.lists.len() - 1).min(8) as u8, index: self.count, start: self.lists[0].1 });
-        self.v.push(HtmlBlock::Paragraph { title: self.title, list, align: self.stack.last().and_then(|x| x.1.align), chunks });
+        let (align, fill, lines) = self.stack.last().map_or((None, None, None), |x| (x.1.align, x.1.fill, x.1.lines));
+        self.v.push(HtmlBlock::Paragraph { title: self.title, list, align, fill, lines, chunks });
     }
     /// Whether the table may have a row of that width, or one row more.
     fn fits(&self, width: usize, more: bool) -> bool {
@@ -869,6 +891,7 @@ impl Reader {
                     self.look = HtmlCell { fill: background(tag, &s).or(self.row_fill), align, borders, width: width(tag, &s), ..Default::default() };
                     let mut e = self.style();
                     e.align = None;
+                    e.around = self.within(n, tag);
                     e.bold |= n == "th";
                     e.dress(&s);
                     e.dress_font(&s);
@@ -907,6 +930,7 @@ impl Reader {
             "a" => e.link = attribute(tag, "href").filter(|h| crate::edit::is_valid_target(h).is_some()),
             _ => {}
         }
+        e.around = self.within(n, tag);
         if n == "font" {
             e.color = attribute(tag, "color").and_then(|c| color(&c)).or(e.color);
             e.font = attribute(tag, "face").and_then(|f| css::family(&f)).or(e.font);

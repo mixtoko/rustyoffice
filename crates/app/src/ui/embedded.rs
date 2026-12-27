@@ -461,7 +461,7 @@ impl App {
         self.prompt = Some(Prompt {
             de: Some(l.tab).filter(|t| self.tabs.iter().any(|p| p.id == *t)),
             text: "No se ha podido poner en el documento lo que has guardado del objeto".into(),
-            detail: crate::lang::message(&l.why).into_owned(),
+            detail: crate::lang::sentence(&l.why),
             buttons: vec![("Guardar una copia…", Action::Shared(shared::Cmd::ObjectLost)), ("Cerrar", Action::Cancelled)],
         });
     }

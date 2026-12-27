@@ -55,7 +55,7 @@ pub use changes::now;
 pub use change_list::{ChangeKind, ChangeOf, ListedChange, MAX_LISTED};
 mod outline;
 mod doc_styles;
-pub(crate) use doc_styles::shown_style;
+pub(crate) use doc_styles::{first_styles, shown_style};
 mod ranges;
 mod redact_marks;
 pub use redact_marks::MAX_PLACES as MAX_REDACTIONS;
@@ -99,6 +99,8 @@ pub use theme_edit::ColorsAndFonts;
 mod alpha_index;
 mod guard;
 mod open_zones;
+#[cfg(test)]
+mod word_tests;
 #[cfg(test)]
 mod open_zones_tests;
 #[cfg(test)]
@@ -275,6 +277,8 @@ struct Step {
     weight: usize,
     /// What nothing before it had touched.
     touched: Vec<u32>,
+    /// It took away some words and a space beside them, that comes back if something is written there next.
+    gap: Option<Box<move_text::Gap>>,
 }
 /// What is no longer as it was in the file.
 #[derive(Default)]
@@ -354,6 +358,8 @@ pub struct Editor {
     pub author: String,
     /// The last paragraph written in, until its cell is left: see `cell_numbers`.
     typed_in: Option<u32>,
+    /// Where a link that was chosen is being written over: what is typed there next is still in it.
+    over_link: Option<(TextPos, bool)>,
     /// Find and replace options.
     pub search: Search,
     /// Replaces only where the text has this format.
@@ -1410,6 +1416,7 @@ impl Editor {
             next_rev: 0,
             unrecorded: false,
             typed_in: None,
+            over_link: None,
             first_words: 0,
             pre,
             images: Default::default(),
@@ -2479,6 +2486,7 @@ impl Editor {
         self.saved = u64::MAX;
     }
     pub fn close_group(&mut self) {
+        self.over_link = None;
         if let Some(p) = self.done.last_mut() {
             p.opened = false;
         }
@@ -2617,6 +2625,8 @@ impl Editor {
             return Err(why.into());
         }
         self.checking = zones.as_ref().map(Self::zone_numbers);
+        // Where a word was: it goes on being so if only the look of the paragraph changes.
+        let gap = self.last_gap(sel).map(|g| (g, self.logical(sel.0.p)));
         let told = std::mem::take(&mut self.unrecorded);
         let sections = self.doc.sections.len();
         self.refused = None;
@@ -2652,9 +2662,10 @@ impl Editor {
                 let touched = std::mem::take(&mut self.touched.fresh);
                 self.undone.clear();
                 // Consecutive letters are undone together.
-                if let Some(u) = self.done.last_mut().filter(|u| typed && u.opened && u.after == sel && changes.len() == 1 && (u.changes.len() == 1 || u.id == self.first_words)) {
+                if let Some(u) = self.done.last_mut().filter(|u| typed && u.opened && u.after == sel && (u.changes.len() == 1 || u.id == self.first_words)) {
                     let last = &u.changes[u.changes.len() - 1];
-                    if (last.parent, last.i, last.n) == (changes[0].parent, changes[0].i, changes[0].n) {
+                    // A letter and the space beside it are two changes of the same paragraph.
+                    if changes.iter().all(|c| (last.parent, last.i, last.n) == (c.parent, c.i, c.n)) {
                         if self.first_words == u.id {
                             self.first_words = self.next;
                         }
@@ -2665,9 +2676,10 @@ impl Editor {
                         return Ok(d);
                     }
                 }
+                let gap = gap.filter(|(_, t)| d == sel && self.exists(d.0) && *t == self.logical(d.0.p)).map(|g| g.0);
                 // Undoing it brings back what was selected, though the operation is about something else.
                 let sel = self.came_from.filter(|c| self.steps_since(c.1) == 0).map_or(sel, |c| c.0);
-                self.done.push(Step { id: self.next, weight: weight(&changes), changes, before: sel, after: d, opened: typed, erased: false, within, touched });
+                self.done.push(Step { id: self.next, weight: weight(&changes), changes, before: sel, after: d, opened: typed, erased: false, within, touched, gap });
                 self.next += 1;
                 self.forget_old_steps(MAX_WEIGHT);
                 Ok(d)
@@ -3195,7 +3207,13 @@ impl Editor {
         if !self.doc.track_changes || self.ranges_of(s).is_some() || self.typing_form(s.1, true).is_some() {
             return self.delete(s);
         }
-        self.step(s, false, |e| e.delete_tracked(s).map(|x| (x.1, x.1)))
+        self.step(s, false, |e| e.strike_words(s).map(|x| (x.1, x.1)))
+    }
+    /// One of several of a paragraph, from the last one to the first.
+    fn delete_piece(&mut self, r: Selection) -> R<TextPos> {
+        let at = self.delete_sel(r)?;
+        self.reread()?;
+        Ok(at)
     }
     pub fn delete(&mut self, s: Selection) -> R<Selection> {
         if let Some(r) = self.type_in_form(s, "") {
@@ -3203,6 +3221,9 @@ impl Editor {
         }
         if let Some(s) = self.emptied(s)? {
             return Ok(s);
+        }
+        if let Some(v) = self.around_floats(s) {
+            return self.step(s, false, |e| v.iter().rev().try_fold(s.0, |_, r| e.delete_piece(*r)).map(|x| (x, x)));
         }
         self.step(s, false, |e| e.delete_sel(s).map(|x| (x, x)))
     }
@@ -3247,9 +3268,18 @@ impl Editor {
             // Forwards, the cursor passes the mark that stays there struck out.
             return self.step((s, s), false, |e| if d > 0 && e.doc.track_changes { e.delete_tracked(r).map(|x| (x.1, x.1)) } else { e.delete_sel(r).map(|x| (x, x)) });
         }
-        let n = skip(&t, i, d, word) as u32;
+        let mut n = skip(&t, i, d, word) as u32;
+        // Going back over some spaces, a note or a drawing before them is not a word that goes with them.
+        if word && d < 0 && t[n as usize..i].strip_prefix('\u{1}').is_some_and(|r| !r.is_empty()) {
+            n += 1;
+        }
         let other = TextPos { p: s.p, i: n };
-        let (a, b) = if d < 0 { (other, s) } else { (s, other) };
+        let back = if d < 0 { self.gap_going_back(s, other) } else { None };
+        let (a, b) = match &back {
+            Some((x, _)) => *x,
+            None if d < 0 => (other, s),
+            None => (s, other),
+        };
         if runs(&self.fonts(s.p)).any(|(x, f)| f.id == 0 && x < b.i && x + f.len > a.i) {
             return Err("ese campo no se puede borrar aquí".into());
         }
@@ -3266,6 +3296,9 @@ impl Editor {
         let r = self.step((s, s), !word, |e| e.delete_sel((a, b)).map(|x| (x, x)))?;
         if let Some(u) = self.done.last_mut().filter(|u| u.id >= mark) {
             u.erased = !word;
+        }
+        if let Some((_, g)) = back {
+            return Ok(self.gap_left(g));
         }
         if self.doc.track_changes && d > 0 && self.len(s.p) == before {
             return Ok((b, b));
@@ -3311,14 +3344,35 @@ impl Editor {
         if self.ranges_of(sel).is_some() {
             return self.as_one(|e| e.emptied(sel)?.map_or(Ok(sel), |d| e.write(d, s, format)));
         }
+        let gap = self.gap_at(sel).filter(|_| !s.is_empty());
+        // The space that has come back after what is being written: a typed one takes its place.
+        let back = self.gap_back(sel).filter(|_| !s.is_empty());
+        let space = back.as_ref().and_then(|g| self.space_over(g, s));
+        let over = over && gap.is_none() && back.is_none();
+        if let Some((first, rest)) = self.around_floats(sel).as_deref().and_then(<[Selection]>::split_first) {
+            return self.as_one(|e| {
+                for r in rest.iter().rev() {
+                    e.delete(*r)?;
+                }
+                e.write(*first, s, format)
+            });
+        }
         // A break is an order of the menus: undoing it does not take what was typed before.
         let typed = sel.0 == sel.1 && format.is_empty() && !s.contains(['\u{c}', '\u{b}']);
         if self.erasing() {
             self.close_step();
         }
+        // A link that was chosen and is being written over goes on being it.
+        let last = Some(sel.0).filter(|at| typed && !over && gap.is_none() && !s.contains(['\n', '\t']) && self.over_link.is_some_and(|(p, fixed)| p == *at && self.done.last().is_some_and(|u| (u.opened || fixed) && u.after == sel)));
+        let last = last.and_then(|at| self.logical(at.p).get(..at.i as usize)?.chars().next_back());
         let mark = self.step_mark();
         let r = self.step(sel, typed, |e| {
             let (mut a, mut b) = e.reach(sel);
+            // With the format it had, that is that of what is written after it.
+            if let Some(g) = gap.as_ref().filter(|g| g.returns_before(s)) {
+                a.i = e.put_gap(a, g)? + 1;
+                b = a;
+            }
             if over {
                 (a.i, b.i) = e.covered(a, s);
             }
@@ -3328,7 +3382,12 @@ impl Editor {
                 // With the changes tracked only what the author had just written is really gone.
                 let tracks = e.doc.track_changes;
                 let before = if tracks { anchors::empty_anchors(&x) } else { anchors::emptied_by(&x, &f, a.i, b.i) };
-                let (_, at) = e.replace_in(&mut x, &f, a.i, b.i, s);
+                let at = match (gap.as_ref().and_then(|g| g.look_at(a.i)), last) {
+                    (Some(look), _) => e.insert_as(&mut x, &f, a.i, s, Some(look)),
+                    // With its last letter, that is in it.
+                    (_, Some(c)) => e.replace_in(&mut x, &f, a.i - c.len_utf8() as u32, a.i, &format!("{c}{s}")).1 + c.len_utf8() as u32,
+                    _ => e.replace_in(&mut x, &f, a.i, b.i, s).1,
+                };
                 if tracks { anchors::drop_emptied(&mut x, &before) } else { anchors::drop_anchors(&mut x, &before) }
                 e.set_paragraph(pp, i, x);
                 a.i = at;
@@ -3346,9 +3405,28 @@ impl Editor {
                 e.reread()?;
                 e.apply_format((a, d), format)?;
             }
+            if let Some(g) = gap.as_ref().filter(|g| g.returns_after(s)) {
+                e.reread()?;
+                e.put_gap(d, g)?;
+            }
+            if space.is_some() {
+                e.reread()?;
+                e.delete_sel((d, TextPos { i: d.i + 1, ..d }))?;
+            }
             Ok((d, d))
         })?;
         self.typed_in = Some(r.1.p);
+        if let Some(g) = gap {
+            self.gap_filled(*g, s, mark, r.1, typed);
+        } else if let Some(g) = back {
+            if r.1.p == sel.1.p {
+                self.gap_goes_on(*g, r.1, space.is_none());
+            }
+            if let Some(u) = self.done.last_mut().filter(|u| space.is_some() && u.id >= mark) {
+                // The next letters are undone with it.
+                self.first_words = u.id;
+            }
+        }
         // The letter that takes the place of what was selected is undone with those after it.
         if sel.0 != sel.1 && format.is_empty() && s.chars().count() <= 2 && !s.contains(['\n', '\u{c}', '\u{b}']) {
             if let Some(u) = self.done.last_mut().filter(|u| u.id >= mark) {
@@ -3356,6 +3434,9 @@ impl Editor {
                 self.first_words = u.id;
             }
         }
+        let goes_on = last.is_some() || sel.0 != sel.1 && format.is_empty() && s.chars().count() <= 2;
+        let ends = goes_on && self.place(r.1.p).is_ok_and(|(_, _, p)| leaves_link(&p, &self.fonts(r.1.p), r.1.i));
+        self.over_link = ends.then_some((r.1, false));
         Ok(r)
     }
     /// Pastes text: each line is a paragraph.
@@ -4089,11 +4170,8 @@ impl Editor {
         self.load_part(&format!("{dir}/{name}{n}.xml"));
         let first = self.doc.sections.get(self.section_of(sel.1.p)).is_some_and(|s| (if footer { &s.footers } else { &s.headers }).iter().all(Option::is_none));
         self.in_section(sel, |e, s| {
-            // LibreOffice writes a distance of zero if there is none: the new one would be at the
-            // very edge of the paper, where printers do not reach.
-            if let Some(m) = s.child_mut("pgMar").filter(|m| first && m.attr(kind).as_deref() == Some("0")) {
-                let margin = m.attr(if footer { "bottom" } else { "top" }).and_then(|v| v.parse::<i32>().ok()).unwrap_or(0).abs();
-                m.set_attr(&format!("{}:{kind}", e.pre), &(margin / 2).min(708).to_string());
+            if first {
+                e.off_the_edge(s, footer);
             }
             let which = format!("{kind}Reference");
             s.children.retain(|h| !matches!(h, Child::E(x) if x.is(&which) && pages.are(x.attr("type").as_deref())));
@@ -4101,6 +4179,15 @@ impl Editor {
             s.children.insert(0, Child::E(x));
             Ok(())
         })
+    }
+    /// LibreOffice writes a distance of zero if there is no header or footer: a new one would be at the very
+    /// edge of the paper, where printers do not reach.
+    fn off_the_edge(&self, s: &mut Elem, footer: bool) {
+        let kind = if footer { "footer" } else { "header" };
+        if let Some(m) = s.child_mut("pgMar").filter(|m| m.attr(kind).as_deref() == Some("0")) {
+            let margin = m.attr(if footer { "bottom" } else { "top" }).and_then(|v| v.parse::<i32>().ok()).unwrap_or(0).abs();
+            m.set_attr(&format!("{}:{kind}", self.pre), &(margin / 2).min(708).to_string());
+        }
     }
     /// The section at the cursor takes its header or footer for a kind of page from the one before.
     pub(super) fn inherit_header(&mut self, sel: Selection, footer: bool, pages: header_text::Pages) -> R<Selection> {
@@ -4699,6 +4786,7 @@ impl Editor {
             last: _,
             wide: _,
             typed_in: _,
+            over_link: _,
         } = self;
         Some(Held { q: q.fork()?, part: part.clone(), charts: charts.clone(), arts_made: arts_made.clone(), embedded: embedded.clone(), comments: doc.comments.clone(), texts })
     }
@@ -4819,50 +4907,32 @@ pub fn system_author() -> String {
 
 /// Position after moving forwards or backwards one character or one word.
 pub fn skip(t: &str, i: usize, d: i32, word: bool) -> usize {
-    let letter = |c: char| c.is_alphanumeric() || c == '_';
-    // A picture, a note or a field is a word on its own.
-    if word && (d < 0 && t[..i].ends_with('\u{1}') || d > 0 && t[i..].starts_with('\u{1}')) {
-        return if d < 0 { i - 1 } else { i + 1 };
+    if word {
+        return ooxml::word_ends::next_word(t, i, d);
     }
     // Stray accents and joiners go with their letter.
     let is_joiner = |c: char| matches!(c as u32, 0x300..=0x36F | 0x200D | 0xFE00..=0xFE0F | 0x1F3FB..=0x1F3FF | 0x20D0..=0x20FF);
     if d < 0 {
         let mut end = i;
-        let mut inside = false;
         for (k, c) in t[..i].char_indices().rev() {
-            if word {
-                if inside && !letter(c) || c == '\u{1}' {
-                    break;
-                }
-                inside |= letter(c);
-                end = k;
-            } else {
-                end = k;
-                let joins = t[..k].ends_with('\u{200d}');
-                if !is_joiner(c) && !joins {
-                    break;
-                }
+            end = k;
+            let joins = t[..k].ends_with('\u{200d}');
+            if !is_joiner(c) && !joins {
+                break;
             }
         }
         return end;
     }
-    let mut outside = false;
     let mut v = t[i..].char_indices();
     let mut joins = false;
-    let Some((_, c)) = v.next() else { return t.len() };
-    outside |= !letter(c);
+    if v.next().is_none() {
+        return t.len();
+    }
     for (k, c) in v {
-        if word {
-            if outside && letter(c) || c == '\u{1}' {
-                return i + k;
-            }
-            outside |= !letter(c);
-        } else {
-            if !is_joiner(c) && !joins {
-                return i + k;
-            }
-            joins = c == '\u{200d}';
+        if !is_joiner(c) && !joins {
+            return i + k;
         }
+        joins = c == '\u{200d}';
     }
     t.len()
 }

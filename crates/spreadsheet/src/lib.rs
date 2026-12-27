@@ -168,7 +168,7 @@ mod own_styles;
 pub mod pivot_look;
 pub mod slicer_styles;
 pub mod timelines;
-pub use tables_edit::Settings as TableSettings;
+pub use tables_edit::{first_totals, Settings as TableSettings};
 pub use tables_ods::{for_ods, for_ods_and};
 pub use slicers_edit::Of;
 pub mod quick;
@@ -1403,6 +1403,9 @@ impl Workbook {
                         (false, _, false) => "h:mm".into(),
                         (false, _, true) => "h:mm:ss".into(),
                     };
+                    // Where its format has them, the parts of a second too.
+                    let parts = time && fm.code().contains("ss.0") && (v * 86_400_000.).round() as i64 % 1000 != 0;
+                    let k = if parts { format!("{}:ss.000", k.trim_end_matches(":ss")) } else { k };
                     Format::parse(&k).number(v, self.f1904).text
                 } else if fm.is_percent() {
                     format!("{}%", general(v * 100., 15))

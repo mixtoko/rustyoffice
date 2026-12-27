@@ -262,7 +262,6 @@ impl App {
         let Some(x) = para.get(..t.cur.i).and_then(|before| self.correction(written, before, true)) else { return };
         use presentation::edit::BodyPos;
         let format = format_of(&x);
-        let d = x.text.len() as i64 - (x.until - x.from) as i64;
         let (a, b) = (BodyPos { p: t.cur.p, i: x.from }, BodyPos { p: t.cur.p, i: x.until });
         if let Some(to) = &x.link {
             let there = self.slides().and_then(|v| v.editor.as_mut()?.link_range(i, t.body, BodyPos { i: x.from + 1, ..a }));
@@ -278,10 +277,7 @@ impl App {
         }
         self.in_text(|e, i, t| {
             // Its own undo step, apart from the typing around it.
-            e.close_group();
-            let (body, _) = e.write(i, t.shape, t.body, a, b, &x.text, &format)?;
-            e.close_group();
-            Ok((body, BodyPos { p: t.cur.p, i: (t.cur.i as i64 + d).max(0) as usize }))
+            e.correct(i, t.shape, t.body, (a, b), &x.text, &format, t.cur)
         });
     }
 

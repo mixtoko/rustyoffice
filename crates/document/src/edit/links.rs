@@ -558,11 +558,21 @@ impl Editor {
         self.close_step();
         Ok(s)
     }
+    /// Whether a link is being written over, up to a place.
+    pub fn is_over_link(&self, at: TextPos) -> bool {
+        self.over_link.is_some_and(|l| l.0 == at)
+    }
+    /// It goes on up to another place, after what was written has been corrected.
+    pub fn goes_on_over_link(&mut self, at: TextPos) {
+        let ends = self.place(at.p).is_ok_and(|(_, _, p)| leaves_link(&p, &self.fonts(at.p), at.i));
+        self.over_link = ends.then_some((at, true));
+    }
     /// Where the cursor goes when the step made since the mark is undone and when it is done again,
     /// instead of over what it changed.
     pub fn step_leaves_cursor(&mut self, mark: u64, undone: Selection, done: Selection) {
+        let gap = self.done.iter().rev().find(|u| u.id < mark).and_then(|u| u.gap.as_ref()?.moved(undone.1, done.1));
         if let Some(u) = self.done.last_mut().filter(|u| u.id >= mark) {
-            (u.before, u.after) = (undone, done);
+            (u.before, u.after, u.gap) = (undone, done, gap);
         }
     }
     /// What is typed next is not undone together with what came before.

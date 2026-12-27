@@ -319,6 +319,6 @@ impl App {
         if self.prepare_word().is_ok() {
             App::tell_word(&mut self.tabs[self.current], &mut self.fonts);
         }
-        self.edit_word(|e, s| e.insert_field_of_kind(s, k, page, pages));
+        self.edit_word(|e, s| e.paste_in_gap(s, |e| e.insert_field_of_kind(s, k, page, pages)));
     }
 }

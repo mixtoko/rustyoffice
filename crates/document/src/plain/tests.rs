@@ -204,3 +204,415 @@ fn the_look_that_the_rules_of_a_page_give() {
     let (b, _) = from_document(&document(&e.bytes().unwrap()), Format::Html, Some(s.as_bytes()), "");
     assert!(String::from_utf8(b).unwrap().contains("<h1><span style=\"color:#000000\">T</span></h1>"));
 }
+
+/// What a table says of its columns and the marks of the clipboard are not letters of the page, and the
+/// columns go back to their table.
+#[test]
+fn the_columns_of_a_table_are_not_seen() {
+    let cols = "<!--[if x]>y<![endif]--><colgroup span=2><col class=xl65 width=93 style='mso-width-source:userset;width:70pt'><col width=20></colgroup>";
+    let page = format!("<html><body><!--StartFragment--><p>one</p><table><tr><td>first</td><td>x</td></tr></table><table border=0>{cols}<tr><td>a</td><td>b</td></tr></table><!--EndFragment--></body></html>");
+    let (docx, _) = to_docx(page.as_bytes(), Format::Html).unwrap();
+    let mut d = Document::from_package(&mut Package::from_bytes(docx).unwrap()).unwrap();
+    let said = |d: &Document| crate::export::text(d).0;
+    assert!(!said(&d).contains('<') && !said(&d).contains("if x"), "{}", said(&d));
+    let saved = |d: &Document| String::from_utf8(from_document(d, Format::Html, Some(page.as_bytes()), "t").0).unwrap();
+    let o = saved(&d);
+    assert!(o.contains(&format!("<table border=\"0\">\n{cols}\n<tr><td>a</td>")) && o.matches("<colgroup").count() == 1, "{o}");
+    // Without the other table they are still of this one.
+    let blocks = &mut d.sections[0].blocks;
+    let k = blocks.iter().position(|b| matches!(b, crate::Block::Table(_))).unwrap();
+    blocks.remove(k);
+    assert!(saved(&d).contains(&format!("{cols}\n<tr><td>a</td>")));
+}
+
+fn new_page(e: &mut Editor) -> (String, Vec<String>) {
+    let (b, w) = from_document(&document(&e.bytes().unwrap()), Format::Html, None, "t");
+    (String::from_utf8(b).unwrap(), w)
+}
+fn letters_of(page: &str) -> Vec<(String, Option<u32>, f32, String, bool)> {
+    let d = document(&to_docx(page.as_bytes(), Format::Html).unwrap().0);
+    let mut v = vec![];
+    crate::all_paragraphs(&d, &mut |p| p.chunks.iter().for_each(|r| if let crate::RunContent::Text(t) = &r.content { v.push((t.clone(), r.prop.color, r.prop.size, r.prop.font.to_string(), r.prop.bold)) }));
+    v
+}
+/// Of a new document, what all of a paragraph has is said too, and it comes back.
+#[test]
+fn a_new_page_says_its_letters() {
+    use crate::edit::CharFormat;
+    let mut e = Editor::from_package(crate::blank::template()).unwrap();
+    let a = e.start();
+    let next = e.write((a, a), "Rojo y grande\nnormal\notro", &[]).unwrap();
+    let end = |p: crate::edit::TextPos, i: u32| crate::edit::TextPos { i, ..p };
+    // With the mark of the paragraph, as when all of it is chosen.
+    e.format_value((a, end(a, 13)), &[CharFormat::Color(Some(0xFF0000)), CharFormat::Size(24.), CharFormat::Font("Georgia".into())]).unwrap();
+    let (h, w) = new_page(&mut e);
+    assert!(w.is_empty(), "{w:?}\n{h}");
+    let v = letters_of(&h);
+    assert_eq!(v[0], ("Rojo y grande".into(), Some(0xFF0000), 24., "Georgia".into(), false), "{h}");
+    assert_eq!((v[1].1, v[1].2, v[1].3.as_str()), (None, 11., "Calibri"), "{h}");
+    // All of it: its rules say it, and no letter has to.
+    e.format_value((a, next.1), &[CharFormat::Color(Some(0xC0)), CharFormat::Size(14.), CharFormat::Font("Arial".into())]).unwrap();
+    let (h, w) = new_page(&mut e);
+    assert!(w.is_empty() && h.contains("p{font-family:'Arial';font-size:14pt;color:#0000c0}") && !h.contains("<span"), "{w:?}\n{h}");
+    assert!(letters_of(&h).iter().all(|x| (x.1, x.2, x.3.as_str()) == (Some(0xC0), 14., "Arial")), "{h}");
+    // Saved again it is the same.
+    assert_eq!(html(&h), h);
+    // The usual letters are not a format of their own once it is open.
+    let (docx, _) = to_docx(new_page(&mut Editor::from_package(crate::blank::template()).unwrap()).0.as_bytes(), Format::Html).unwrap();
+    assert!(!String::from_utf8(Package::from_bytes(docx).unwrap().part("word/document.xml").unwrap()).unwrap().contains("w:rFonts"));
+}
+/// What it does not say is told before it is lost, once.
+#[test]
+fn a_new_page_tells_what_it_does_not_say() {
+    let page = |body: &str, styles: &str| {
+        let mut q = crate::blank::template();
+        let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+        q.set("word/document.xml", x.replace("<w:p/>", body).into_bytes());
+        let s = String::from_utf8(q.part("word/styles.xml").unwrap()).unwrap();
+        q.set("word/styles.xml", s.replace("</w:styles>", &format!("{styles}</w:styles>")).into_bytes());
+        let d = document(&q.write().unwrap());
+        let (b, w) = from_document(&d, Format::Html, None, "t");
+        (String::from_utf8(b).unwrap(), w.len(), crate::export::page(&d, "t"))
+    };
+    let p = |ppr: &str, rpr: &str| format!("<w:p><w:r><w:t>a</w:t></w:r></w:p><w:p><w:pPr>{ppr}</w:pPr><w:r><w:rPr>{rpr}</w:rPr><w:t>b</w:t></w:r></w:p>");
+    for (ppr, rpr, saved, exported) in [
+        ("<w:jc w:val=\"center\"/>", "<w:b/><w:color w:val=\"FF0000\"/><w:shd w:val=\"clear\" w:fill=\"FFFF00\"/><w:u w:val=\"single\"/>", 0, 0),
+        ("<w:ind w:firstLine=\"400\"/>", "", 1, 1),
+        ("<w:ind w:left=\"800\"/>", "", 1, 1),
+        ("<w:spacing w:before=\"400\"/>", "", 1, 1),
+        ("<w:pBdr><w:top w:val=\"single\" w:sz=\"8\" w:color=\"FF0000\"/></w:pBdr>", "", 1, 1),
+        ("<w:shd w:val=\"clear\" w:fill=\"FFFF00\"/>", "", 1, 0),
+        ("", "<w:caps/>", 1, 0),
+        ("", "<w:u w:val=\"wave\"/>", 1, 1),
+        ("", "<w:spacing w:val=\"60\"/>", 1, 1),
+    ] {
+        let (h, n, (x, w)) = page(&p(ppr, rpr), "");
+        assert_eq!((n, w.len()), (saved, exported), "{ppr}{rpr}\n{h}\n{x}\n{w:?}");
+    }
+    // The lines of a table that are the same all over are said, and others are not.
+    let table = |edge: &str, first: &str, grid: [u32; 2]| format!("<w:tbl><w:tblPr><w:tblBorders>{}</w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w=\"{}\"/><w:gridCol w:w=\"{}\"/></w:tblGrid><w:tr><w:tc><w:tcPr>{first}</w:tcPr><w:p/></w:tc><w:tc><w:p/></w:tc></w:tr></w:tbl><w:p/>", ["top", "left", "bottom", "right", "insideH", "insideV"].map(|s| format!("<w:{s} w:val=\"{edge}\" w:sz=\"8\" w:color=\"0000FF\"/>")).concat(), grid[0], grid[1]);
+    let (h, n, _) = page(&table("single", "", [2000, 2000]), "");
+    assert!(n == 0 && h.contains("td,th{border:1pt solid #0000ff;padding:0 5pt}"), "{h}");
+    let (h, n, _) = page(&table("none", "", [2000, 2000]), "");
+    assert!(n == 0 && !h.contains("border:"), "{h}");
+    for t in [table("single", "<w:tcBorders><w:top w:val=\"nil\"/></w:tcBorders>", [2000, 2000]), table("dashed", "", [2000, 2000]), table("single", "<w:vAlign w:val=\"center\"/>", [2000, 2000]), table("single", "", [1000, 3000])] {
+        assert_eq!(page(&t, "").1, 1, "{t}");
+    }
+    // A heading that is not bold, of another colour and font.
+    let style = "<w:style w:type=\"paragraph\" w:styleId=\"H1\"><w:name w:val=\"heading 1\"/><w:pPr><w:outlineLvl w:val=\"0\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Arial\" w:hAnsi=\"Arial\"/><w:color w:val=\"2F5496\"/><w:sz w:val=\"40\"/></w:rPr></w:style>";
+    let (h, n, (x, _)) = page("<w:p><w:pPr><w:pStyle w:val=\"H1\"/></w:pPr><w:r><w:t>T</w:t></w:r><w:r><w:rPr><w:b/><w:color w:val=\"FF0000\"/></w:rPr><w:t>x</w:t></w:r></w:p><w:p><w:r><w:t>one two</w:t></w:r></w:p>", style);
+    assert_eq!(n, 0);
+    for h in [&h, &x] {
+        let v = letters_of(h);
+        assert_eq!(v[..2], [("T".into(), Some(0x2F5496), 20., "Arial".into(), false), ("x".into(), Some(0xFF0000), 20., "Arial".into(), true)], "{h}");
+        assert_eq!((v[2].1, v[2].2, v[2].3.as_str()), (None, 11., "Calibri"), "{h}");
+    }
+    assert_eq!(html(&h), h);
+}
+/// A cell goes to the side that its paragraph says, as the pages that are exported write it.
+#[test]
+fn a_cell_goes_as_its_paragraph() {
+    let h = html("<table><tr><td><p style=\"text-align:right\">1</p></td><td><p>2</p><p align=center>3</p></td><td align=center><div>4</div></td></tr></table>");
+    assert!(h.contains("<td style=\"text-align:right\">1</td>") && h.contains("<td>2<br>3</td>") && h.contains("<td style=\"text-align:center\">4</td>"), "{h}");
+}
+/// The rules for the cells of a table with a class are read, and those of another are not.
+#[test]
+fn the_rules_of_a_table_with_a_class() {
+    let s = "<html><head><style>table.t td{color:#cc0000;background:#eeeeee} table.t th{font-weight:normal;background:navy;color:white}</style></head><body><table class=t><tr><th>a</th></tr><tr><td>b</td></tr></table><table><tr><td>c</td></tr></table></body></html>";
+    let v = letters_of(s);
+    assert_eq!(v.iter().map(|x| (x.0.as_str(), x.1, x.4)).collect::<Vec<_>>(), [("a", Some(0xFF_FFFF), false), ("b", Some(0xCC_0000), false), ("c", None, false)]);
+    let h = html(s);
+    assert_eq!(letters_of(&h), v, "{h}");
+}
+/// The lines of a table are those that its tag says, also when it has another column or another heading; a new one
+/// has some.
+#[test]
+fn the_lines_of_a_table_go_back_to_it() {
+    const TAG: &str = "<table border=\"1\" cellspacing=\"0\" cellpadding=\"4\" style=\"border-collapse:collapse\">";
+    let ours = |body: &str| format!("<!DOCTYPE html>\n<html>\n<head>\n<title>t</title>\n</head>\n<body>\n{body}<p>end</p>\n</body>\n</html>\n");
+    let row = "<tr><td>a</td><td>b</td></tr>\n</table>\n";
+    let h = ours(&format!("{TAG}\n{row}"));
+    assert_eq!((html(&h), trip(h.as_bytes(), Format::Html).1), (h.clone(), vec![]));
+    let change = |h: &str, f: &dyn Fn(&mut Editor, crate::edit::Selection)| {
+        let mut e = Editor::new(to_docx(h.as_bytes(), Format::Html).unwrap().0).unwrap();
+        let s = e.start();
+        f(&mut e, (s, s));
+        let (b, w) = from_document(&e.doc, Format::Html, Some(h.as_bytes()), "t");
+        (String::from_utf8(b).unwrap(), w)
+    };
+    let (o, w) = change(&h, &|e, s| {
+        let s = e.write(s, "x", &[]).unwrap();
+        e.insert_column(s.1, true).unwrap();
+    });
+    assert!(o.contains(TAG) && o.contains("<td>xa</td>") && o.matches("<td>").count() == 3 && w.is_empty(), "{w:?}{o}");
+    // Another one, there and in a page whose rules give lines to the cells.
+    let new = |e: &mut Editor, s| {
+        e.insert_table(s, 2, 2).unwrap();
+    };
+    let p = ours("<p>one</p>\n");
+    let (o, w) = change(&p, &new);
+    assert!(o.contains(TAG) && w.is_empty(), "{w:?}{o}");
+    let (o, w) = change(&p.replace("</head>", "<style>td{border:1pt solid red}</style></head>"), &new);
+    assert!(o.contains("<table>") && w.is_empty(), "{w:?}{o}");
+    // Of somebody else, with what else the tag says left out.
+    let h = ours(&format!("<table class=x BORDER=2 style='width:9pt; border-color: red;border-image:url(a;b)' rules=\"all\" onclick=\"a()\">{row}<table>{row}"));
+    let (o, w) = trip(h.as_bytes(), Format::Html);
+    let o = String::from_utf8(o).unwrap();
+    assert!(o.contains("<table border=\"2\" style=\"border-color: red\" rules=\"all\">") && o.contains("<table>") && w.is_empty(), "{w:?}{o}");
+    // And at a side.
+    let h = ours(&format!("<table align=right border=1 style=\"border-collapse:collapse\">{row}"));
+    let o = String::from_utf8(trip(h.as_bytes(), Format::Html).0).unwrap();
+    assert!(o.contains("<table border=\"1\" style=\"float:right;") && o.contains(";border-collapse:collapse\">"), "{o}");
+    assert_eq!(html(&o), o);
+}
+/// What the program itself gives to what it opens is not something that is lost, and a line has its tag.
+#[test]
+fn a_page_that_loses_nothing_says_nothing() {
+    let parts = [
+        "<hr>\n",
+        "<blockquote>\n<p>quoted</p>\n</blockquote>\n",
+        "<pre><code>let a = 1;</code></pre>\n",
+        "<!-- a comment -->\n",
+        "<form action=\"x\"><input name=\"a\"></form>\n",
+        "<h1>One</h1>\n",
+        "<h5>Five</h5>\n",
+        "<ul>\n<li>a\n<ul>\n<li>b</li>\n</ul>\n</li>\n</ul>\n",
+        "<table>\n<tr><th>a</th><th>b</th></tr>\n</table>\n",
+        "<p style=\"text-align:center\"><a href=\"https://example.com/\">link</a></p>\n",
+    ];
+    for x in parts.iter().map(|x| x.to_string()).chain([parts.concat()]) {
+        let h = format!("<html><head></head>\n<body>\n<p>before</p>\n{x}<p>after</p>\n</body></html>\n");
+        let (o, w) = trip(h.as_bytes(), Format::Html);
+        assert_eq!((String::from_utf8(o).unwrap(), w), (h, vec![]));
+    }
+    // A new one, and saved again before it is closed.
+    let mut e = Editor::from_package(crate::blank::template()).unwrap();
+    let s = e.start();
+    let s = e.write((s, s), "one", &[]).unwrap();
+    let s = e.insert_line(s).unwrap();
+    let s = e.write(s, "two", &[]).unwrap();
+    e.insert_table(s, 2, 2).unwrap();
+    let (h, w) = crate::export::page(&e.doc, "t");
+    assert!(w.is_empty() && h.contains("<hr>") && h.contains("<table border"), "{w:?}\n{h}");
+    let (o, w) = from_document(&e.doc, Format::Html, Some(h.as_bytes()), "t");
+    let o = String::from_utf8(o).unwrap();
+    assert!(w.is_empty() && o.contains("<hr>") && o.contains("<table border"), "{w:?}\n{o}");
+    assert!(new_page(&mut e).1.is_empty());
+    assert!(String::from_utf8(from_document(&e.doc, Format::Markdown, None, "t").0).unwrap().contains("\n---\n"));
+    // Neither does opening it, also with the look of its letters and cells; what does not go back does.
+    let told = |x: &str| to_docx(x.as_bytes(), Format::Html).unwrap().1;
+    assert!(told(&h).is_empty() && told(&o).is_empty(), "{:?}", told(&h));
+    let kept = "<p style=\"text-align:center\">a <span style=\"color:#ff0000;background-color:#ffff00;font-family:'Lato';font-size:14pt\">b</span></p>\n<table border=\"1\" style=\"border-collapse:collapse\">\n<tr><th>x</th><th style=\"background-color:#00ff00\">y</th></tr>\n</table>\n";
+    let page = |x: &str| format!("<html><head></head>\n<body>\n{x}<p>end</p>\n</body></html>\n");
+    assert_eq!((told(&page(kept)), String::from_utf8(trip(page(kept).as_bytes(), Format::Html).0).unwrap()), (vec![], page(kept)));
+    for x in ["<p style=\"margin:3pt\">a</p>", "<p style=\"background-color:#ff0000\">a</p>", "<table style=\"width:50%\"><tr><td>a</td></tr></table>", "<p class=\"x\">a</p>", "<p><span style=\"color:#f00;letter-spacing:2pt\">a</span></p>"] {
+        assert_eq!(told(&page(x)).len(), 1, "{x}");
+    }
+    // What is really lost is still said.
+    let mut e = Editor::new(to_docx(o.as_bytes(), Format::Html).unwrap().0).unwrap();
+    let s = e.start();
+    e.paragraphs_with((s, s), &crate::edit::ParaFormat::Level(1)).unwrap();
+    assert_eq!(from_document(&e.doc, Format::Html, Some(o.as_bytes()), "t").1.len(), 1);
+}
+/// The title of a table is a paragraph beside it, and its title again when it is saved.
+#[test]
+fn a_table_has_its_title() {
+    let page = |head: &str, x: &str| format!("<html><head>{head}</head>\n<body>\n<p>one</p>\n{x}<p>end</p>\n</body></html>\n");
+    let texts = |s: &str| {
+        let mut v = vec![];
+        crate::all_paragraphs(&document(&to_docx(s.as_bytes(), Format::Html).unwrap().0), &mut |p| v.push(p.text()));
+        v
+    };
+    let row = "<tr><td>a</td></tr>\n</table>\n";
+    let above = ["one", "The title", "a", "end"];
+    let below = ["one", "a", "The title", "end"];
+    let bottom = "<style>caption{caption-side:bottom;text-align:left}</style>";
+    for (head, x, seen) in [
+        ("", format!("<table border=\"1\">\n<caption>The <b>title</b></caption>\n<colgroup><col width=\"9\"></colgroup>\n{row}"), above),
+        ("", format!("<table>\n<caption style=\"text-align:right;caption-side:bottom\">The title</caption>\n{row}"), below),
+        (bottom, format!("<table>\n<caption>The title</caption>\n{row}"), below),
+        (bottom, format!("<table>\n<caption style=\"caption-side:top\">The title</caption>\n{row}"), above),
+        ("<style>table{caption-side:bottom}</style>", format!("<table>\n<caption>The title</caption>\n{row}"), below),
+        ("", format!("<blockquote>\n<table>\n<caption>The title</caption>\n{row}</blockquote>\n"), above),
+    ] {
+        let h = page(head, &x);
+        assert_eq!(texts(&h), seen, "{x}");
+        let (o, w) = trip(h.as_bytes(), Format::Html);
+        assert_eq!((String::from_utf8(o).unwrap(), w), (h.clone(), vec![]));
+        assert!(to_docx(h.as_bytes(), Format::Html).unwrap().1.is_empty(), "{x}");
+    }
+    // Written in some other way, and what is between the rows or before a cell.
+    for (x, seen) in [
+        ("<table><caption align=bottom><p>The title</caption><tr><td>a</table>", &below[..]),
+        ("<table><caption>The title<tr><td>a</table>", &above),
+        ("<table><caption>The title<tbody><tr><td>a</table>", &above),
+        ("<table><tr>The title<td>a</td></tr> \n&nbsp;</table>", &above),
+        ("<table><caption> </caption><tr><td>a</table>", &["one", "a", "end"]),
+        ("<table><caption>The title</caption></table>", &["one", "The title", "end"]),
+        ("<table><tr><td>a<caption>b</caption></td></tr></table>", &["one", "a", "end"]),
+    ] {
+        let t = texts(&page("", x));
+        assert_eq!(t.iter().map(|t| t.split('\n').next().unwrap()).collect::<Vec<_>>(), seen, "{x}");
+        let o = html(&page("", x));
+        assert_eq!((texts(&o), html(&o)), (t, o.clone()), "{x}");
+    }
+    // Without its table it is a paragraph.
+    let (docx, _) = to_docx(page("", &format!("<table>\n<caption>The title</caption>\n{row}")).as_bytes(), Format::Html).unwrap();
+    let mut d = document(&docx);
+    d.sections[0].blocks.retain(|b| !matches!(b, crate::Block::Table(_)));
+    let o = String::from_utf8(from_document(&d, Format::Html, None, "t").0).unwrap();
+    assert!(o.contains("<p style=\"text-align:center\">The title</p>") && !o.contains("<caption"), "{o}");
+}
+/// Each table has its own lines, whatever happens to the others, also after saving more than once.
+#[test]
+fn a_table_does_not_take_the_lines_of_another() {
+    let table = |tag: &str, cells: usize| format!("<table{tag}>\n<tr>{}</tr>\n</table>\n", "<td>a</td>".repeat(cells));
+    let (one, red, five) = (" border=\"1\"", " border=\"1\" bordercolor=\"red\"", " border=\"5\"");
+    let h = format!("<html><head></head>\n<body>\n<p>first</p>\n{}<p>middle</p>\n{}<p>end</p>\n{}<p>last</p>\n</body></html>\n", table(one, 2), table(red, 3), table(five, 3));
+    let tags = |o: &str| o.split("<table").skip(1).map(|t| t.split('>').next().unwrap().to_string()).collect::<Vec<_>>();
+    let open = || Editor::new(to_docx(h.as_bytes(), Format::Html).unwrap().0).unwrap();
+    let place = |e: &Editor, k: usize| {
+        let crate::Block::Table(t) = e.doc.sections[0].blocks.iter().filter(|b| matches!(b, crate::Block::Table(_))).nth(k).unwrap() else { panic!() };
+        let crate::Block::Paragraph(p) = &t.rows[0].cells[0].blocks[0] else { panic!() };
+        crate::edit::TextPos { p: p.id, i: 0 }
+    };
+    let saved = |e: &mut Editor, old: &str| {
+        let (b, w) = from_document(&document(&e.bytes().unwrap()), Format::Html, Some(old.as_bytes()), "t");
+        assert!(w.is_empty(), "{w:?}");
+        String::from_utf8(b).unwrap()
+    };
+    // With as many columns as the next one.
+    let mut e = open();
+    e.insert_column(place(&e, 0), true).unwrap();
+    let o = saved(&mut e, &h);
+    assert_eq!(tags(&o), [one, red, five]);
+    assert_eq!(saved(&mut e, &o), o);
+    // Without the first one, with one more, and with a copy of the last one.
+    e.remove_table(place(&e, 0)).unwrap();
+    let o = saved(&mut e, &o);
+    assert_eq!(tags(&o), [red, five]);
+    let s = e.start();
+    e.insert_table((s, s), 1, 3).unwrap();
+    let o = saved(&mut e, &o);
+    assert_eq!(tags(&o), [LINES_NEW, red, five]);
+    assert_eq!(saved(&mut e, &o), o);
+}
+const LINES_NEW: &str = " border=\"1\" cellspacing=\"0\" cellpadding=\"4\" style=\"border-collapse:collapse\"";
+/// A table left without lines has none when the page is opened again, and those that are drawn are there.
+#[test]
+fn a_table_without_lines_stays_without_them() {
+    use crate::edit::{CellLine, LineKind, Sides};
+    let edges = |e: &Editor| crate::unsaid::has_lines(e.doc.sections[0].blocks.iter().find_map(|b| if let crate::Block::Table(t) = b { Some(t) } else { None }).unwrap());
+    for (head, tag, drawn) in [("", " border=\"1\" cellpadding=\"3\" rules=\"all\"", true), ("", "", true), ("", " border=\"0\" cellpadding=\"3\"", false), ("<style>td{border:1pt solid red}</style>", "", true), ("<style>td{border:1pt solid red}</style>", " border=\"0\"", true)] {
+        let h = format!("<html><head>{head}</head>\n<body>\n<table{tag}>\n<tr><td>a</td><td>b</td></tr>\n</table>\n<p>end</p>\n</body></html>\n");
+        let mut e = Editor::new(to_docx(h.as_bytes(), Format::Html).unwrap().0).unwrap();
+        assert_eq!(edges(&e), drawn, "{tag}");
+        assert_eq!(html(&h), h);
+        let mut old = h.clone();
+        for on in [!drawn, drawn, !drawn] {
+            let a = e.start();
+            let all = (a, crate::edit::TextPos { p: e.neighbor(a.p, 1).unwrap(), i: 1 });
+            let line = on.then_some(CellLine { kind: LineKind::Single, width: 0.5, color: 0xA6_A6A6 });
+            e.cell_borders(all, Sides { top: true, bottom: true, left: true, right: true, rows: true, columns: true }, line).unwrap();
+            assert_eq!(edges(&e), on, "{tag}");
+            let (b, w) = from_document(&document(&e.bytes().unwrap()), Format::Html, Some(old.as_bytes()), "t");
+            let o = String::from_utf8(b).unwrap();
+            assert!(w.is_empty(), "{tag} {on}: {w:?}\n{o}");
+            if on == drawn {
+                assert_eq!(o, h);
+            }
+            let (docx, told) = to_docx(o.as_bytes(), Format::Html).unwrap();
+            assert!(told.is_empty(), "{told:?}{o}");
+            assert_eq!((edges(&Editor::new(docx).unwrap()), html(&o)), (on, o.clone()), "{tag} {on}: {o}");
+            old = o;
+        }
+    }
+    // With lines of its cells, it has them.
+    let h = "<table border=0><tr><td style=\"border:1px solid red\">a</td></tr></table>";
+    assert!(edges(&Editor::new(to_docx(h.as_bytes(), Format::Html).unwrap().0).unwrap()));
+}
+/// The look of a line across goes back to it, or it is said that it does not.
+#[test]
+fn a_line_across_has_its_look() {
+    let page = |x: &str| format!("<html><head></head>\n<body>\n<p>one</p>\n{x}\n<p>end</p>\n</body></html>\n");
+    for x in ["<hr style=\"border:none;border-top:3px solid red\">", "<hr width=\"50%\" size=\"4\">", "<hr noshade=\"\">\n<hr>\n<hr style=\"color:#f00\">\n<hr style=\"color:#f00\">"] {
+        let (o, w) = trip(page(x).as_bytes(), Format::Html);
+        assert_eq!((String::from_utf8(o).unwrap(), w), (page(x), vec![]));
+        assert!(to_docx(page(x).as_bytes(), Format::Html).unwrap().1.is_empty());
+    }
+    assert!(html(&page("<HR SIZE=2 STYLE='margin:0;\n  color: red' onclick=\"x()\"/>")).contains("<hr size=\"2\" style=\"margin:0; color: red\">"));
+    for x in ["<hr class=\"x\">".to_string(), format!("<hr style=\"color:{}\">", "x".repeat(300))] {
+        assert_eq!((html(&page(&x)), to_docx(page(&x).as_bytes(), Format::Html).unwrap().1.len()), (page("<hr>"), 1), "{x}");
+    }
+}
+/// What a document of others says of its tables and its lines writes nothing else in the page.
+#[test]
+fn what_goes_with_a_table_is_not_trusted() {
+    let h = "<html><head></head>\n<body>\n<table border=\"1\">\n<colgroup><!-- mine --><col width=\"9\"></colgroup>\n<tr><td>a</td></tr>\n</table>\n<hr width=\"9\">\n<p>end</p>\n</body></html>\n";
+    let d = document(&to_docx(h.as_bytes(), Format::Html).unwrap().0);
+    let write = |web: &str, look: &str, old: &str| {
+        let mut d = d.clone();
+        for b in &mut d.sections[0].blocks {
+            match b {
+                crate::Block::Table(t) => t.web = Some(web.into()),
+                crate::Block::Paragraph(p) if p.prop.style.starts_with("HorizontalRule-") => p.prop.style = format!("HorizontalRule-{look}").into(),
+                _ => {}
+            }
+        }
+        String::from_utf8(from_document(&d, Format::Html, Some(old.as_bytes()), "t").0).unwrap()
+    };
+    for bad in ["<script>x()</script>", "<col onclick=\"x()\">", "<col><img src=x onerror=x()>", "<col a=\"", "x()"] {
+        for web in [format!("1 border=\"1\">{bad}"), format!(" border=\"1\" onclick=\"x()\"{bad}"), format!("{bad}>{bad}")] {
+            let o = write(&web, &format!(" width=\"9\" onclick=\"x()\">{bad}"), "<p></p>");
+            assert!(!o.contains("x()") && !o.contains("script") && !o.contains("a=\""), "{web}: {o}");
+        }
+    }
+    assert_eq!(html(h), h);
+    assert!(write("1 border=\"1\"><colgroup><col width=\"5\"></colgroup>", " width=\"9\"", "").contains("<table border=\"1\">\n<colgroup><col width=\"5\"></colgroup>"));
+}
+/// Thousands of different ones take no longer.
+#[test]
+fn many_different_tables_and_lines_across() {
+    let one = |k: usize| format!("<table><col data-x=\"{k}\"><tr><td>a</td></tr></table><hr width=\"{k}\">\n");
+    let h = format!("<html><head></head>\n<body>\n{}</body></html>\n", (0..40_000).map(one).collect::<String>());
+    let time = testdir::CpuTimer::start();
+    let o = html(&h);
+    assert!(o.contains("data-x=\"39999\"") && o.contains("<hr width=\"9\">"));
+    assert!(time.elapsed().as_secs_f32() < 20., "{:?}", time.elapsed());
+}
+/// A rule that says that something is not bold, when it would not be anyway, says nothing of its letters.
+#[test]
+fn what_is_not_bold_does_not_become_it() {
+    for w in ["400", "300", "normal"] {
+        for tag in ["p", "td", "li", "caption", "p,td,h1,th"] {
+            let h = format!("<html><head><style>{tag}{{font-weight:{w}}}</style></head>\n<body>\n<h1>T</h1>\n<p>one</p>\n<ul>\n<li>item</li>\n</ul>\n<table border=\"1\">\n<caption>cap</caption>\n<tr><th>h</th></tr>\n<tr><td>a</td></tr>\n</table>\n<p>end</p>\n</body></html>\n");
+            assert_eq!(html(&h), h, "{tag} {w}");
+        }
+    }
+}
+/// The lines that a table of Excel gives to its cells with classes, that go, are said in its tag.
+#[test]
+fn lines_of_classes_are_kept() {
+    for (rule, tag) in [(".x{border:.5pt solid windowtext}", "<table border=0 cellpadding=0 cellspacing=0>"), ("td{border:none}.x{border:.5pt solid windowtext}", "<table border=0>"), ("", "<table border=0>")] {
+        let cell = if rule.is_empty() { "<td style='border:1px solid black'>" } else { "<td class=x>" };
+        let h = format!("<html><head><style>{rule}</style></head>\n<body>\n{tag}<tr>{cell}a</td>{cell}b</td></tr></table>\n</body></html>\n");
+        let o = html(&h);
+        assert!(o.contains("<table border=\"1\"") && o.contains("<td style=\"border:.5pt solid\">a") == rule.contains("none"), "{o}");
+        assert_eq!(html(&o), o);
+    }
+}
+/// With another column, what was said of each one is not that of those that are there.
+#[test]
+fn the_widths_of_other_columns_go() {
+    let h = "<html><head></head>\n<body>\n<table border=\"1\">\n<colgroup><col width=\"9\"><col width=\"5\"></colgroup>\n<tr><td>a</td><td>b</td></tr>\n</table>\n<p>end</p>\n</body></html>\n";
+    assert_eq!(html(h), h);
+    let mut d = document(&to_docx(h.as_bytes(), Format::Html).unwrap().0);
+    for b in &mut d.sections[0].blocks {
+        if let crate::Block::Table(t) = b {
+            t.grid.truncate(1);
+            t.rows.iter_mut().for_each(|r| r.cells.truncate(1));
+        }
+    }
+    let o = String::from_utf8(from_document(&d, Format::Html, Some(h.as_bytes()), "t").0).unwrap();
+    assert!(!o.contains("<col") && o.contains("<tr><td>a</td></tr>"), "{o}");
+}

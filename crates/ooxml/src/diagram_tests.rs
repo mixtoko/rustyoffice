@@ -174,3 +174,12 @@ fn too_much() {
     }
     assert!(clock.elapsed().as_millis() < 500, "{:?}", clock.elapsed());
 }
+/// They are said alone, in a dialog.
+#[test]
+fn why_not_is_a_sentence() {
+    let item = |n: usize| Item { text: "a".repeat(n), ..Default::default() };
+    for items in [vec![], vec![item(1); MAX_ITEMS + 1], vec![item(MAX_TEXT + 1)]] {
+        let why = Diagram { items, ..Default::default() }.check().unwrap_err();
+        assert!(why.starts_with(char::is_uppercase), "{why}");
+    }
+}

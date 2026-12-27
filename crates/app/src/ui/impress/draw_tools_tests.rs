@@ -403,6 +403,29 @@ fn layers_are_renamed_removed_and_drawn_on() {
     let View::Slides(v) = &mut app.tabs[0].view else { panic!() };
     let (seen, printed) = (v.page(0, &mut app.fonts).unwrap().commands.len(), v.every(false, &mut app.fonts)[0].commands.len());
     assert!(printed < seen, "{printed} {seen}");
+    // Moved to another: the dialog stays, says so, and it is done when accepted. The shape is still chosen.
+    b.key(Key::Esc, false);
+    vd(&mut b).sel = vec![r];
+    for (accept, now) in [(false, "Tres"), (true, "Uno")] {
+        open(&mut b);
+        b.app.dialog_action(Act::Button(20 + 3));
+        assert!(b.app.dialog.is_some());
+        b.paint();
+        b.app.dialog_action(if accept { Act::Accept } else { Act::Cancel });
+        assert!(b.app.dialog.is_none());
+        assert_eq!((of(&mut b).as_deref(), vd(&mut b).sel.clone()), (Some(now), vec![r]));
+    }
+    b.key(Key::Char('z'), true);
+    assert_eq!(of(&mut b).as_deref(), Some("Tres"));
+    // To a locked one it can no longer be chosen; both things are one step.
+    vd(&mut b).sel = vec![r];
+    open(&mut b);
+    b.app.dialog_action(Act::Toggle(20 + 2));
+    b.app.dialog_action(Act::Button(20 + 3));
+    b.app.dialog_action(Act::Accept);
+    assert!(vd(&mut b).sel.is_empty() && of(&mut b).as_deref() == Some("Uno"));
+    b.key(Key::Char('z'), true);
+    assert!(of(&mut b).as_deref() == Some("Tres") && !vd(&mut b).editor.as_mut().unwrap().layers()[0].locked);
     // Taken away: the shape stays, on the default one. One step.
     open(&mut b);
     b.app.dialog_action(Act::Choose(14, 1));
@@ -729,4 +752,33 @@ fn a_tooltip_says_its_shortcut_once() {
     b.app.new_presentation();
     b.paint();
     assert_eq!((crate::ui::access::tooltip(Action::Impress(super::Op::NewSlideMenu)), b.app.keys_of(Action::Impress(super::Op::NewSlideMenu))), ("Diapositiva nueva", "Ctrl+M"));
+}
+
+/// The panel offers the sizes of the Page dialog, for the page in view and leaving its shapes as they are.
+#[test]
+fn the_panel_knows_the_paper() {
+    use crate::ui::dialog::Act;
+    let mut b = drawing();
+    let r = draw_stroke(&mut b, 5, (100., 100.), (200., 200.));
+    b.app.with_slides(|v, _| {
+        let e = v.editor.as_mut().unwrap();
+        e.duplicate_slides(&[0])?;
+        e.set_page_size(&[0], 594. * 72. / 25.4, 841. * 72. / 25.4)
+    }).unwrap();
+    vd(&mut b).go_to(0).unwrap();
+    let was = vd(&mut b).editor.as_mut().unwrap().size_of(1);
+    let boxed = |b: &mut Bench| { b.paint(); vd(b).shape(r).unwrap().bbox };
+    let place = boxed(&mut b);
+    let (at, names) = b.app.slide_sizes();
+    assert_eq!(names.get(at), Some(&"A1"));
+    b.app.open_slide_properties();
+    let a3 = names.iter().position(|n| *n == "A3").unwrap() as u16;
+    b.app.dialog_action(Act::Choose(11, a3));
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.is_none());
+    let e = vd(&mut b).editor.as_mut().unwrap();
+    let (w, h) = e.size_of(0);
+    assert!((w - 841.9).abs() < 1. && (h - 1190.6).abs() < 1., "{w} {h}");
+    assert_eq!(e.size_of(1), was, "the other page keeps its own");
+    assert_eq!(boxed(&mut b), place);
 }

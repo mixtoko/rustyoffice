@@ -152,7 +152,23 @@ fn time(t: &str) -> Option<(f64, Class)> {
         Some("pm") => (t[..t.len() - 2].trim_end(), Some(true)),
         _ => (t, None),
     };
-    let p: Vec<&str> = t.split(':').collect();
+    let mut p: Vec<&str> = t.split(':').collect();
+    // «10:30:15.123», as many programs write the time in what they export.
+    let part = match p[..] {
+        [_, _, s] => s.split_once(['.', ',']),
+        _ => None,
+    };
+    if let Some((s, d)) = part {
+        if s.is_empty() || d.len() > 9 {
+            return None;
+        }
+        p[2] = s;
+    }
+    let part: f64 = match part {
+        Some((_, d)) if d.is_empty() || !d.bytes().all(|b| b.is_ascii_digit()) => return None,
+        Some((_, d)) => format!("0.{d}").parse().ok()?,
+        None => 0.,
+    };
     if !(2..=3).contains(&p.len()) || p.iter().any(|x| x.is_empty() || x.len() > 4 || !x.bytes().all(|b| b.is_ascii_digit())) {
         return None;
     }
@@ -165,7 +181,7 @@ fn time(t: &str) -> Option<(f64, Class)> {
         Some(pm) => n[0] % 12. + if pm { 12. } else { 0. },
         None => n[0],
     };
-    Some(((h * 3600. + n[1] * 60. + n.get(2).unwrap_or(&0.)) / 86400., if late.is_some() { Class::Hour12(n.len() == 3) } else { Class::Hour(n.len() == 3) }))
+    Some(((h * 3600. + n[1] * 60. + n.get(2).unwrap_or(&0.) + part) / 86400., if late.is_some() { Class::Hour12(n.len() == 3) } else { Class::Hour(n.len() == 3) }))
 }
 
 /// A whole number and a fraction, as in «3 1/4» or «0 1/2» («1/2» alone is a date): its value, and
@@ -194,6 +210,21 @@ pub(crate) fn currency_code(t: &str, any_case: bool) -> Option<(&str, &'static s
     let (c, r) = (is(t.get(..3)?)?, t.get(3..)?.trim_start());
     figure(r).then_some((r, c, true))
 }
+/// Whether taking it as a number would lose some of its figures, as those of an account: a spreadsheet keeps 15.
+/// Only those before the decimals count: of the others, the last ones are not worth making it a text.
+pub fn loses_digits(t: &str) -> bool {
+    let t = t.trim();
+    // A date with its time is not one.
+    if t.len() < 16 || t.len() > 60 || t.contains(':') {
+        return false;
+    }
+    let whole = t.split(current().decimal).next().unwrap_or(t);
+    if whole.contains(['e', 'E']) && whole.bytes().filter(u8::is_ascii_alphabetic).count() == 1 {
+        return false;
+    }
+    let digits: Vec<u8> = whole.bytes().filter(u8::is_ascii_digit).collect();
+    digits.len() > 15 && (digits[0] == b'0' || digits[15..].iter().any(|b| *b != b'0'))
+}
 /// [`number`], and also what only a cell takes as one: «12,50 EUR».
 pub fn typed(t: &str, today: f64, f1904: bool) -> Option<(f64, Class)> {
     let t = t.trim();
@@ -202,6 +233,41 @@ pub fn typed(t: &str, today: f64, f1904: bool) -> Option<(f64, Class)> {
         let (v, _, d) = decimal(r, current())?;
         Some((v, Class::Code(if d > 0 { 2 } else { 0 }, code, before)))
     })
+}
+
+/// Whether a date or a time that is a number has parts of a second.
+pub(crate) fn has_parts_of_second(t: &str) -> bool {
+    t.rsplit_once(':').is_some_and(|x| x.1.contains(['.', ',']) && x.0.contains(':'))
+}
+/// What pages and other programs write of a figure as a person types it: with a hyphen for its minus sign, and its
+/// thousands as here when a space parts them. `None` if there is nothing to change, or if it is not surely a figure:
+/// «912 345 678» may be a telephone. `any_space` is for where all the spaces come as the usual one.
+pub(crate) fn plain_figure(t: &str, any_space: bool) -> Option<String> {
+    let t = t.trim();
+    if t.len() > 60 || !t.bytes().any(|b| b.is_ascii_digit()) || !t.contains(|c| c == '\u{2212}' || is_space(c) && (any_space || c != ' ')) {
+        return None;
+    }
+    let cv = current();
+    let minus = t.contains('\u{2212}');
+    let t = if minus { t.replacen('\u{2212}', "-", 1) } else { t.to_string() };
+    let c: Vec<char> = t.chars().collect();
+    let digit = |k: Option<usize>| k.and_then(|k| c.get(k)).is_some_and(char::is_ascii_digit);
+    let parts = |k: usize| is_space(c[k]) && digit(k.checked_sub(1)) && digit(Some(k + 1));
+    let spaced = (0..c.len()).any(parts);
+    if spaced && !cv.thousands.is_whitespace() && t.contains(cv.thousands) || !spaced && !minus {
+        return None;
+    }
+    let o: String = (0..c.len()).map(|k| if parts(k) { cv.thousands } else { c[k] }).collect();
+    let (_, k) = typed(&o, 0., false)?;
+    let sure = match k {
+        Class::Currency(..) | Class::Code(..) | Class::Percent(_) => true,
+        Class::Number | Class::Thousands(_) => minus || o.contains(cv.decimal) || cv.thousands.is_whitespace(),
+        _ => false,
+    };
+    sure.then_some(o)
+}
+fn is_space(c: char) -> bool {
+    matches!(c, ' ' | '\u{a0}' | '\u{202f}' | '\u{2009}')
 }
 
 /// Number that the text represents, and how to show it, according to the locale.
@@ -262,6 +328,15 @@ pub fn number_with(t: &str, today: f64, f1904: bool, cv: &Conventions) -> Option
 mod tests {
     use super::*;
     #[test]
+    fn figures_that_a_number_has_no_room_for() {
+        for t in ["00812345670123456789", "1234567890123456", "0000000000001234", "-1.234.567.890.123.456,50", " 12345678901234567 "] {
+            assert!(loses_digits(t), "{t}");
+        }
+        for t in ["08001", "123456789012345", "1234567890123450", "3,14159265358979323846", "1000000000000000000", "1,5E+200", "0,00000000000000000001", "2026-01-05 10:30:15.123", ""] {
+            assert!(!loses_digits(t), "{t}");
+        }
+    }
+    #[test]
     fn lakhs_and_crores() {
         use ooxml::regional::{with_regional, Regional};
         let n = |t: &str| number(t, 46000., false);
@@ -279,6 +354,35 @@ mod tests {
         assert_eq!((fraction("0 1/2"), fraction("-3 1/4"), fraction("2 3/16")), (Some((0.5, "# ?/?")), Some((-3.25, "# ?/?")), Some((2.1875, "# ??/??"))));
         for t in ["1/2", "1 2/0", "1 a/2", "1 2/", "a 1/2", "1 1/2/2026", " 1/2"] {
             assert_eq!(fraction(t), None, "{t}");
+        }
+    }
+    #[test]
+    fn figures_as_pages_write_them() {
+        use ooxml::regional::{with_regional, Regional};
+        let hard = |t: &str| plain_figure(&t.replace('_', "\u{a0}"), false);
+        for (t, is) in [("1_234,50_€", "1.234,50\u{a0}€"), ("−12,5", "-12,5"), ("12_345_678,9", "12.345.678,9"), ("−1_234", "-1.234"), ("1\u{202f}234\u{2009}€", "1.234\u{2009}€"), ("€ −5", "€ -5")] {
+            assert_eq!(hard(t).as_deref(), Some(is), "{t}");
+        }
+        // Telephones, codes, dates, spans and figures that are fine as they are.
+        for t in ["912_345_678", "28_013", "12,5_€", "10−20", "5−3", "1_23,5", "1.234_567,8", "1 234,50 €", "a_−5", "−", "−x", "2026−01−05", "", "12,5", "3_1/4"] {
+            assert_eq!(hard(t), None, "{t}");
+        }
+        assert_eq!(plain_figure("1 234,50 €", true).as_deref(), Some("1.234,50 €"));
+        assert_eq!(plain_figure("912 345 678", true), None);
+        with_regional(Regional::EnUs, || assert_eq!((hard("1_234.50").as_deref(), hard("1_234,50")), (Some("1,234.50"), None)));
+        assert_eq!(plain_figure(&"−1\u{a0}".repeat(5000), true), None);
+    }
+    #[test]
+    fn parts_of_a_second() {
+        let n = |t: &str| number(t, 46000., false);
+        let near = |t: &str, v: f64, k: Class| assert!(n(t).is_some_and(|x| (x.0 - v).abs() < 1e-10 && x.1 == k), "{t}: {:?}", n(t));
+        let time = (10. * 3600. + 30. * 60. + 15.123) / 86400.;
+        near("10:30:15.123", time, Class::Hour(true));
+        near("10:30:15,123", time, Class::Hour(true));
+        near("2026-01-05 10:30:15.123", 46027. + time, Class::DateTime);
+        near("5/1/2026 10:30:15.123", 46027. + time, Class::DateTime);
+        for t in ["10:30.5", "10:30:15.", "10:30:.5", "10:30:15.1.2", "10:30:15.1a", "10:30:75.1", "10.5:30:15", "10:30:15.1234567890"] {
+            assert_eq!(n(t), None, "{t}");
         }
     }
     #[test]

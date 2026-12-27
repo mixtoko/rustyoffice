@@ -169,6 +169,17 @@ impl App {
             self.notify("Este cambio no queda registrado: no se podrá rechazar");
         }
     }
+    /// The same with a break: if the text goes on in another page, that page is seen.
+    pub(super) fn break_page(&mut self, op: impl FnOnce(&mut Editor, Selection) -> Result<Selection, String>) {
+        let page = |a: &Self| if let Some(View::Word(v)) = a.view() { v.cursor_page() } else { 0 };
+        let was = page(self);
+        self.edit_word(op);
+        if page(self) != was {
+            if let Some(v) = self.text_view() {
+                v.reveal_page();
+            }
+        }
+    }
     /// What an order asks of the text, seen how the selected one is.
     pub(super) fn format_of(&mut self, a: Action) -> Option<Format> {
         let Some(View::Word(v)) = self.view() else { return None };
@@ -207,13 +218,19 @@ impl App {
             }
             // Just opened, only its pages are known: not its tables nor its format.
             let _ = self.load_word();
-            let id = self.tabs.get(self.current)?.id;
+            let (id, apart) = (self.tabs.get(self.current)?.id, self.word_spaces());
             let Some(View::Word(v)) = self.view() else { return None };
             let mut s = v.copy();
-            let r = v.crop();
+            let several = v.has_ranges();
+            // Whole words go without the space after them: where they are pasted they get those they need.
+            let words = v.current_selection().filter(|_| apart && !several).zip(v.editor()).and_then(|(s, e)| e.words_of(s));
+            let r = match words {
+                Some(w) => v.editor().and_then(|e| if a == Action::Cut { e.copy_to_cut(w) } else { e.copy(w) }),
+                None => v.crop(a == Action::Cut),
+            };
             // An equation is not among the letters of the page: alone, it is what it says.
             if s.trim().is_empty() {
-                s = v.selection_excerpt().and_then(|x| x.only_equations()).unwrap_or(s);
+                s = v.selection_excerpt(false).and_then(|x| x.only_equations()).unwrap_or(s);
             }
             if s.is_empty() {
                 // Nor is a picture: alone, it goes as when it is chosen.
@@ -226,15 +243,15 @@ impl App {
                 }
             }
             let pictures = r.as_ref().filter(|_| s.is_empty()).map(document::edit::Editor::only_drawings).unwrap_or_default();
-            self.copy_html();
+            self.copy_html(a == Action::Cut);
             self.offer_pictures(&pictures);
             let r = r.map(Arc::new);
             // Not cut if it could not be pasted.
-            let whole = r.as_ref().is_none_or(|r| self.copy_whole_text(r));
+            let words = words.is_some();
+            let whole = r.as_ref().is_none_or(|r| self.copy_whole_text(r, words));
             if let Some(r) = &r {
                 self.writer_editor(|e| e.keep_for(r));
             }
-            let words = self.auto_rules(true).is_some_and(|r| r.word_spaces) && matches!(self.view(), Some(View::Word(v)) if v.current_selection().zip(v.editor()).is_some_and(|(s, e)| e.whole_words(s)));
             self.copy = r.map(|r| CopiedDoc { tab: id, text: s.clone(), clip: r, words });
             if a == Action::Cut && whole {
                 self.edit_word(|e, s| if words { e.cut_words(s) } else { e.cut(s) });
@@ -278,9 +295,9 @@ impl App {
                 });
                 self.refresh_styles_panel();
             }
-            Action::Backspace => self.edit_word(|e, s| if s.0 == s.1 { e.delete_forward(s.1, 1, false) } else { e.delete_onwards(s) }),
+            Action::Backspace => self.erase(1, false),
             Action::Page(q) => self.edit_word(|e, s| e.page(s, q)),
-            Action::PageBreak => self.edit_word(|e, s| e.page_break(s)),
+            Action::PageBreak => self.break_page(|e, s| e.page_break(s)),
             Action::Table(f, c) => self.edit_word(|e, s| e.insert_table(s, f as usize, c as usize)),
             Action::TableCells(column, removes) => self.edit_word(|e, s| e.table(s.1, column, removes)),
             Action::RemoveTable => self.edit_word(|e, s| e.remove_table(s.1)),
@@ -417,9 +434,9 @@ impl App {
                     return true;
                 }
                 let d = if k == Key::Backspace { -1 } else { 1 };
-                self.edit_word(|e, s| if s.0 == s.1 { e.delete_forward(s.1, d, m.ctrl) } else if d < 0 { e.delete(s) } else { e.delete_onwards(s) });
+                self.erase(d, m.ctrl);
             }
-            Key::Enter if m.ctrl => self.edit_word(|e, s| e.page_break(s)),
+            Key::Enter if m.ctrl => self.break_page(|e, s| e.page_break(s)),
             Key::Enter if m.shift => self.edit_word(|e, s| e.write(s, "\n", &[])),
             Key::Enter => {
                 let look = v.next_letters();
@@ -454,8 +471,12 @@ impl App {
                 }
                 self.note_typing(&s);
                 self.direction_of_typed(&s);
-                let over = self.habits.overtype;
-                self.in_word(|v, f| if over { v.write_over(f, &s) } else { v.write(f, &s) });
+                let (over, apart) = (self.habits.overtype, self.word_spaces());
+                self.in_word(|v, f| match v.current_selection().is_some_and(|s| s.0 == s.1) {
+                    true if over => v.write_over(f, &s),
+                    false if apart => v.write_on_words(f, &s),
+                    _ => v.write(f, &s),
+                });
                 if !self.auto_list(&s) {
                     self.autocorrect(&s);
                 }
@@ -468,18 +489,42 @@ impl App {
     pub(super) fn paste_word(&mut self, s: &str, values: bool) {
         let id = self.tabs.get(self.current).map(|p| p.id);
         // What is copied right here keeps its format.
-        let custom = self.copy.as_ref().filter(|c| !values && Some(c.tab) == id && c.text.trim_end() == s.replace("\r\n", "\n").trim_end()).map(|c| (c.clip.clone(), c.words));
+        let same = self.copy.as_ref().filter(|c| c.text.trim_end() == s.replace("\r\n", "\n").trim_end());
+        let words = same.is_some_and(|c| c.words) && self.word_spaces();
+        let custom = same.filter(|c| !values && Some(c.tab) == id).map(|c| c.clip.clone());
         if custom.is_some() {
             self.pasting.took = Some(super::paste_look::Took::Own);
         }
         let html = self.writer.html.take().filter(|_| !values && custom.is_none());
-        let keep = self.keeps_look();
-        self.edit_word(|e, sel| match (custom, html) {
-            (Some((r, true)), _) => e.paste_words(sel, &r),
-            (Some((r, _)), _) => e.paste(sel, &r),
-            // With format if possible; otherwise, as text.
-            (None, Some(h)) => e.paste_html_as(sel, &h, keep).or_else(|_| e.paste_text(sel, s)),
-            (None, None) => e.paste_text(sel, s),
+        let (keep, apart) = (self.keeps_look(), self.word_spaces() && !words);
+        self.edit_word(|e, sel| {
+            let sel = if apart { e.words_under(sel, s) } else { sel };
+            let paste = |e: &mut Editor| match (custom, html) {
+                (Some(r), _) => e.paste(sel, &r),
+                // With format if possible; otherwise, as text.
+                (None, Some(h)) => e.paste_html_as(sel, &h, keep).or_else(|_| e.paste_text(sel, s)),
+                (None, None) => e.paste_text(sel, if words { s.trim_end_matches(' ') } else { s }),
+            };
+            if words { e.put_words(sel, paste) } else { e.paste_in_gap(sel, paste) }
+        });
+    }
+    /// Whether the spaces around whole words are put right when they are cut, deleted, moved or pasted.
+    pub(super) fn word_spaces(&self) -> bool {
+        self.auto_rules(true).is_some_and(|r| r.word_spaces)
+    }
+    /// What is chosen, or what is beside the cursor, with Delete or Backspace.
+    fn erase(&mut self, d: i32, word: bool) {
+        let words = self.word_spaces();
+        self.edit_word(|e, s| {
+            if s.0 == s.1 {
+                e.delete_forward(s.1, d, word)
+            } else if words && e.words_of(s).is_some() {
+                e.delete_words(s, d < 0)
+            } else if d < 0 {
+                e.delete(s)
+            } else {
+                e.delete_onwards(s)
+            }
         });
     }
     pub(super) fn word_replace(&mut self, a: &str, all: bool) {

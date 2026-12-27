@@ -33,6 +33,14 @@ fn cut(p: &Paragraph, from: usize, until: usize) -> Paragraph {
 }
 
 impl Editor {
+    /// The same of what is cut: see [`Editor::copy_to_cut`].
+    pub fn excerpt_to_cut(&self, sel: Selection) -> Excerpt {
+        let mut x = self.excerpt(sel);
+        if let (Some(_), [Block::Paragraph(p)]) = (self.around_floats(sel), x.0.as_mut_slice()) {
+            p.chunks.retain(|c| !matches!(&c.content, RunContent::Object(o) if o.anchor.is_some()));
+        }
+        x
+    }
     /// The selection as blocks to copy.
     pub fn excerpt(&self, sel: Selection) -> Excerpt {
         let (a, b) = self.reach(sel);

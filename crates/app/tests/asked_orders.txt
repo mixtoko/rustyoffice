@@ -1,7 +1,16 @@
 # What people that come from Office or LibreOffice look for in Find a Command, and the order that has to be
 # the first one, by its name in order_names.txt (or as it is in the code, for those that are not there);
-# `-` for what there is not. Checked by ui/shared/palette.rs, which writes what comes out with ASKED=1.
+# `-` for what there is not. Those under `all` have to find something in the four programs, whatever it is. Checked by
+# ui/shared/palette.rs, which writes what comes out with ASKED=1.
 =es writer
+insertar fecha	Writer(TextField(2))
+tachar	Strike
+hacer índice	WriterLayout(Contents)
+doble columna	Writer(ColumnsMenu)
+modo lectura	Shared(Reading(Toggle))
+quitar hipervínculo	Writer(RemoveLink)
+quitar enlace	Writer(RemoveLink)
+duplicar	WriterLayout(Duplicate)
 pegado especial	PasteValues
 pegar especial	PasteValues
 pegar sin formato	PasteValues
@@ -128,7 +137,31 @@ ordenar	WriterLayout(Sort)
 alinear al centro	WriterLayout(Cells(1, 1))
 centrar	HAlign(1)
 justificar	HAlign(3)
+guardar en pdf	ExportPdf
+quitar tabla	RemoveTable
+fusionar celdas	WriterLayout(Merge)
+fila nueva	TableCells(false, false)
+sin bordes	WriterLayout(TableBorders)
+quitar bordes	WriterLayout(TableBorders)
+cambiar idioma	Spell(LangMenu)
+hoja apaisada	Ribbon(Part(Turned))
+borrar página	-
+faltas	Spell(Check)
+emoji	Herr(SpecialChars)
+raíz cuadrada	Equation
+recortar foto	WriterLayout(Crop)
+poner número a las páginas	Ribbon(Part(PageNumber(true)))
+header	OpenHeaderFooter(false)
+ajuste automático	WriterLayout(Tool(FitColumns))
+corregir	Spell(Check)
+sumar	WriterLayout(TableFormula)
+partir celda	WriterLayout(Divide)
+color de celda	WriterLayout(ShadeMenu)
 =es calc
+separar nombres y apellidos	Dialog(Open(Columns))
+solo lectura	Dialog(Open(Protect(Some(0))))
+checkbox	Dialog(Calc(More(Checkboxes(true))))
+cambiar mayúsculas	Dialog(Calc(More(Case(Upper))))
 fijar filas y columnas	Freeze
 inmovilizar paneles	Freeze
 aumentar decimales	Decimals(1)
@@ -236,6 +269,36 @@ formas	Data(Tool(Menu(Shapes)))
 líneas de cuadrícula	Dialog(Calc(More(Show(Gridlines))))
 traducir	-
 opciones	Common(Preferences)
+autoajustar columnas	Dialog(Calc(Cells(Optimal(false))))
+ancho automático	Dialog(Calc(Cells(Optimal(false))))
+ocultar líneas de cuadrícula	Dialog(Calc(More(Show(Gridlines))))
+bloquear fila de arriba	Dialog(Calc(Cells(FreezeFirst(true))))
+eliminar repetidos	Dialog(Open(Duplicates))
+gráfico de tarta	Chart(4)
+tarta	Chart(4)
+gráfico circular	Chart(4)
+sumar si	Dialog(Open(FunctionWizard))
+buscarv	Dialog(Open(FunctionWizard))
+redondear	Dialog(Open(FunctionWizard))
+concatenar	Dialog(Open(FunctionWizard))
+símbolo del euro	FormatMenu
+poner contraseña	Password(SaveAs)
+texto vertical	Dialog(Calc(More(Quick(Turn(255)))))
+girar texto	>Formato/Orientación del texto
+resaltar duplicados	Ribbon(Part(Rules))
+semáforos	Ribbon(Part(Rules))
+colores según el valor	Ribbon(Part(Rules))
+tabla pivote	Data(Pivot)
+pasar a pdf	ExportPdf
+imprimir en una hoja	Ribbon(Part(Fit))
+encajar en una página	Ribbon(Part(Fit))
+insertar fecha	-
+convertir en tabla	Data(Tool(Table(0)))
+vincular celdas	Habit(PasteOnly(5))
+media	Ribbon(Part(Total(1)))
+borrar fila	Rows(-1)
+separar columnas	Dialog(Open(Columns))
+alfabético	Sort(false)
 =es impress
 cuadrícula	Impress(Extra(Obj(Snap(Menu))))
 puntero láser	Present
@@ -346,6 +409,52 @@ presentación personalizada	Impress(Extra(CustomShows))
 zoom	Shared(Zoom(Menu))
 panel de selección	Impress(Extra(Obj(Object(Pane))))
 texto alternativo	Impress(Extra(Obj(Object(Properties))))
+modo presentador	Ribbon(Part(Slides(Show(0))))
+copiar diapositiva	Impress(Duplicate)
+cambiar fondo	Impress(Master(BackgroundMenu))
+pasar diapositivas	Impress(TransitionMenu)
+cronómetro	Impress(Extra(Rehearse))
+cronometrar	Impress(Extra(Rehearse))
+maestra	Impress(Mode(2))
+formato 16:9	Ribbon(Part(SlideSizes))
+slide sorter	Impress(Mode(1))
+número de página	Impress(Master(Footer))
+poner número a las diapositivas	Impress(Master(Footer))
+ancho de columna	Ribbon(Part(Slides(LineSize(false))))
+alto de fila	Ribbon(Part(Slides(LineSize(true))))
+autoajustar columnas	Impress(Extra(Obj(FitColumns)))
+insertar fila	Impress(Table(1))
+insertar columna	Impress(Table(4))
+eliminar fila	Impress(Table(2))
+borrar fila	Impress(Table(2))
+eliminar columna	Impress(Table(5))
+eliminar tabla	Impress(DeleteShapes)
+combinar celdas	Impress(Extra(Obj(Merge)))
+unir celdas	Impress(Extra(Obj(Merge)))
+dividir celdas	Impress(Extra(Obj(SplitDialog)))
+color de celda	Impress(Extra(Obj(TableDialog(1))))
+bordes	Ribbon(Part(Slides(Lines)))
+alinear objetos	Impress(Drawing(AlignMenu))
+cambiar plantilla	Impress(Master(Designs))
+poner música	Impress(Extra(InsertMedia))
+reproducir en bucle	Ribbon(Part(Slides(Show(3))))
+fundido	Impress(Transition(2))
+morph	Impress(Transition(1))
+quitar animaciones	Impress(Extra(AnimationPane))
+animar	Impress(AnimationMenu)
+iconos	Impress(Extra(Obj(Deck(Gallery))))
+imprimir folletos	Print
+pasar a pdf	ExportPdf
+poner contraseña	Password(SaveAs)
+estrella	Impress(Extra(Obj(Deck(Shapes))))
+círculo	Impress(Extra(Place(2)))
+redondear esquinas	Impress(Extra(Place(1)))
+espejo	Impress(Drawing(Flip(true)))
+emoji	Herr(SpecialChars)
+nota al pie	-
+zoom de diapositiva	-
+marca de agua	ExportPdf
+comprimir pdf	ExportPdf
 =es draw
 insertar imagen	Image
 imagen	Image
@@ -441,7 +550,59 @@ propiedades	Herr(Properties)
 buscar	Find
 reemplazar	Keys(Replace)
 ortografía	Spell(Check)
+girar página	Impress(Drawing(Tool(PageDialog)))
+escala	Impress(Drawing(Tool(PageDialog)))
+tamaño a3	Impress(Drawing(Tool(PageDialog)))
+apaisado	Impress(Drawing(Tool(PageDialog)))
+unir pdf	Impress(Extra(Obj(Deck(Pages))))
+dividir pdf	ExportPdf
+extraer páginas	ExportPdf
+pasar a pdf	ExportPdf
+firmar pdf	Signing(ExportSigned)
+unir formas	Impress(Extra(Obj(Curve(Combine(0)))))
+fusionar formas	Impress(Extra(Obj(Curve(Combine(0)))))
+restar formas	Impress(Extra(Obj(Curve(Combine(1)))))
+medir	Impress(Drawing(Tool(MeasureTool)))
+redondear esquinas	Impress(Drawing(ShapesMenu))
+estrella	Impress(Drawing(ShapesMenu))
+triángulo	Impress(Drawing(ShapesMenu))
+círculo	Impress(Drawing(Herr(6)))
+borrar página	Impress(DeleteSlide)
+alinear objetos	Impress(Drawing(AlignMenu))
+nota	Impress(Extra(Obj(NewComment)))
+opacidad	Impress(Drawing(Tool(AreaDialog)))
+línea discontinua	Impress(Drawing(DashMenu))
+dibujo a mano alzada	Impress(Drawing(Herr(4)))
+ocultar capa	Impress(Drawing(Tool(LayersDialog)))
+bloquear capa	Impress(Drawing(Tool(LayersDialog)))
+bloquear	Impress(Extra(Obj(Protect)))
+exportar jpg	>Archivo/Exportar como imagen
+espejo	Impress(Drawing(Flip(true)))
+girar 90 grados	Impress(Rotate(90))
+poner contraseña	Password(SaveAs)
+ancho de columna	Ribbon(Part(Slides(LineSize(false))))
+alto de fila	Ribbon(Part(Slides(LineSize(true))))
+autoajustar columnas	Impress(Extra(Obj(FitColumns)))
+insertar fila	Impress(Table(1))
+insertar columna	Impress(Table(4))
+eliminar fila	Impress(Table(2))
+borrar fila	Impress(Table(2))
+eliminar columna	Impress(Table(5))
+eliminar tabla	Impress(DeleteShapes)
+combinar celdas	Impress(Extra(Obj(Merge)))
+unir celdas	Impress(Extra(Obj(Merge)))
+dividir celdas	Impress(Extra(Obj(SplitDialog)))
+color de celda	Impress(Extra(Obj(TableDialog(1))))
+bordes	Ribbon(Part(Slides(Lines)))
+marca de agua	ExportPdf
+comprimir pdf	ExportPdf
+numerar páginas	Impress(Master(Footer))
 =en writer
+insert date	Writer(TextField(2))
+double column	Writer(ColumnsMenu)
+remove hyperlink	Writer(RemoveLink)
+emoji	Herr(SpecialChars)
+duplicate	WriterLayout(Duplicate)
 paste special	PasteValues
 clear formatting	ClearFormat
 clear direct formatting	ClearFormat
@@ -519,6 +680,19 @@ merge cells	WriterLayout(Merge)
 insert row	WriterLayout(TableBefore(false))
 delete row	TableCells(false, true)
 sort	WriterLayout(Sort)
+double space	LineSpacingMenu
+shrink font	Size(-1)
+grow font	Size(1)
+remove table	RemoveTable
+join cells	WriterLayout(Merge)
+new row	TableCells(false, false)
+no borders	WriterLayout(TableBorders)
+change language	Spell(LangMenu)
+typos	Spell(Check)
+square root	Equation
+autofit	WriterLayout(Tool(FitColumns))
+sum	WriterLayout(TableFormula)
+cell color	WriterLayout(ShadeMenu)
 =en calc
 decrease decimal	Decimals(-1)
 increase decimal	Decimals(1)
@@ -577,6 +751,21 @@ cell styles	StylesMenu
 clear formatting	ClearFormat
 macros	-
 gridlines	Dialog(Calc(More(Show(Gridlines))))
+auto width	Dialog(Calc(Cells(Optimal(false))))
+pie chart	Chart(4)
+sum if	Dialog(Open(FunctionWizard))
+vlookup	Dialog(Open(FunctionWizard))
+round	Dialog(Open(FunctionWizard))
+vertical text	Dialog(Calc(More(Quick(Turn(255)))))
+rotate text	>Formato/Orientación del texto
+highlight duplicates	Ribbon(Part(Rules))
+traffic lights	Ribbon(Part(Rules))
+mean	Ribbon(Part(Total(1)))
+fit on one page	Ribbon(Part(Fit))
+convert to table	Data(Tool(Table(0)))
+delete row	Rows(-1)
+lock top row	Dialog(Calc(Cells(FreezeFirst(true))))
+set password	Password(SaveAs)
 =en impress
 themes	Impress(Master(Designs))
 grid	Impress(Extra(Obj(Snap(Menu))))
@@ -624,6 +813,29 @@ selection pane	Impress(Extra(Obj(Object(Pane))))
 alt text	Impress(Extra(Obj(Object(Properties))))
 macros	-
 screen recording	-
+presenter mode	Ribbon(Part(Slides(Show(0))))
+copy slide	Impress(Duplicate)
+change background	Impress(Master(BackgroundMenu))
+stopwatch	Impress(Extra(Rehearse))
+page number	Impress(Master(Footer))
+align objects	Impress(Drawing(AlignMenu))
+change template	Impress(Master(Designs))
+add music	Impress(Extra(InsertMedia))
+morph	Impress(Transition(1))
+icons	Impress(Extra(Obj(Deck(Gallery))))
+print handouts	Print
+circle	Impress(Extra(Place(2)))
+rounded corners	Impress(Extra(Place(1)))
+column width	Ribbon(Part(Slides(LineSize(false))))
+row height	Ribbon(Part(Slides(LineSize(true))))
+autofit columns	Impress(Extra(Obj(FitColumns)))
+insert row	Impress(Table(1))
+delete column	Impress(Table(5))
+delete table	Impress(DeleteShapes)
+merge cells	Impress(Extra(Obj(Merge)))
+split cells	Impress(Extra(Obj(SplitDialog)))
+watermark	ExportPdf
+compress pdf	ExportPdf
 =en draw
 rectangle	Impress(Drawing(Herr(5)))
 ellipse	Impress(Drawing(Herr(6)))
@@ -659,3 +871,50 @@ dimension line	Impress(Drawing(Tool(MeasureTool)))
 redact	>Herramientas/Censurar
 hyperlink	Herr(Link)
 paste special	Impress(Extra(Obj(Deck(PasteSpecial))))
+rotate page	Impress(Drawing(Tool(PageDialog)))
+scale	Impress(Drawing(Tool(PageDialog)))
+landscape	Impress(Drawing(Tool(PageDialog)))
+merge pdf	Impress(Extra(Obj(Deck(Pages))))
+split pdf	ExportPdf
+sign pdf	Signing(ExportSigned)
+merge shapes	Impress(Extra(Obj(Curve(Combine(0)))))
+subtract shapes	Impress(Extra(Obj(Curve(Combine(1)))))
+measure	Impress(Drawing(Tool(MeasureTool)))
+rounded corners	Impress(Drawing(ShapesMenu))
+star	Impress(Drawing(ShapesMenu))
+circle	Impress(Drawing(Herr(6)))
+delete pages	Impress(DeleteSlide)
+page number	Impress(Extra(Obj(Deck(FieldMenu))))
+align objects	Impress(Drawing(AlignMenu))
+dashed line	Impress(Drawing(DashMenu))
+freehand	Impress(Drawing(Herr(4)))
+column width	Ribbon(Part(Slides(LineSize(false))))
+row height	Ribbon(Part(Slides(LineSize(true))))
+autofit columns	Impress(Extra(Obj(FitColumns)))
+insert row	Impress(Table(1))
+delete column	Impress(Table(5))
+delete table	Impress(DeleteShapes)
+merge cells	Impress(Extra(Obj(Merge)))
+split cells	Impress(Extra(Obj(SplitDialog)))
+watermark	ExportPdf
+compress pdf	ExportPdf
+number pages	Impress(Master(Footer))
+=es all
+número de página
+ancho de columna
+alto de fila
+insertar fila
+insertar columna
+eliminar fila
+eliminar columna
+combinar celdas
+dividir celdas
+bordes
+=en all
+page number
+column width
+row height
+insert row
+delete column
+merge cells
+borders

@@ -1270,9 +1270,9 @@ Diagrama de lista	Diagrama de llista
 Diagrama de pirámide	Diagrama de piràmide
 Diagrama de proceso	Diagrama de procés
 Organigrama	Organigrama
-cada texto tiene como mucho 500 letras	cada text té com a molt 500 lletres
-escribe al menos un texto	escriu com a mínim un text
-un diagrama tiene como mucho 60 textos	un diagrama té com a molt 60 textos
+Cada texto tiene como mucho 500 letras	Cada text té com a molt 500 lletres
+Escribe al menos un texto	Escriu com a mínim un text
+Un diagrama tiene como mucho 60 textos	Un diagrama té com a molt 60 textos
 esa forma ya no está	aquesta forma ja no hi és
 La hoja tiene demasiadas fórmulas	El full té massa fórmules
 No hay fórmulas que resuman las filas o columnas de al lado	No hi ha fórmules que resumeixin les files o columnes del costat
@@ -1443,3 +1443,4 @@ elige en cuántas columnas o filas se divide	tria en quantes columnes o files es
 esa celda no se puede dividir en más filas de las que tiene combinadas	aquesta cel·la no es pot dividir en més files de les que té combinades
 esa celda es demasiado estrecha para tantas columnas	aquesta cel·la és massa estreta per a tantes columnes
 la página tiene más de lo que cabe en la hoja: falta una parte	la pàgina té més del que cap al full: en falta una part
+algunos formatos de los párrafos, las tablas y las letras no se guardan: sangrías, espacios, bordes, medidas o efectos	alguns formats dels paràgrafs, les taules i les lletres no es desen: sagnats, espais, vores, mides o efectes

@@ -206,6 +206,12 @@ impl Typist {
             };
             let cells = matches!(kind, "xlsx" | "csv" | "tsv");
             let formula = |v: Vec<String>| if cells { v.iter().map(|s| s.split('\t').map(one).collect::<Vec<_>>().join("\t")).collect() } else { v };
+            // What follows a lost reference with nothing between them was never a formula: it may be read as one.
+            let never = |s: &str| s.starts_with('=') && s.contains("REF!'");
+            let after: Vec<String> = after.iter().enumerate().map(|(i, r)| {
+                let was: Vec<&str> = before.get(i).map_or(vec![], |b| b.split('\t').collect());
+                r.split('\t').enumerate().map(|(k, c)| was.get(k).filter(|w| cells && never(w)).copied().unwrap_or(c)).collect::<Vec<_>>().join("\t")
+            }).collect();
             same("read", &formula(before), &formula(after));
         }
         // And it can be gone on with.

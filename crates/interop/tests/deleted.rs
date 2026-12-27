@@ -443,7 +443,7 @@ mod slides {
         e.insert_media(0, [&wav()[..], WORD.as_bytes()].concat(), "wav", "audio/wav", &format!("{WORD}.wav"), picture(), (90., 40.)).map(drop)
     }
     fn put_table(e: &mut Editor) -> R {
-        let c = NewCell { text: WORD.into(), bold: false, italic: false, color: None, fill: None, align: "l" };
+        let c = NewCell { text: WORD.into(), bold: false, italic: false, color: None, fill: None, align: "l", ..Default::default() };
         e.insert_cells(0, &[vec![c]]).map(drop)
     }
     const CASES: &[Case<Editor>] = &[

@@ -362,6 +362,35 @@ fn what_an_rtf_would_lose_is_said_before_writing_over_it() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
+/// A page is not asked for again and again: only if it loses something, and once.
+#[test]
+fn a_page_that_loses_nothing_is_just_saved() {
+    let d = folder("html-pierde");
+    let page = |s: &str| format!("<!DOCTYPE html><html><body><p>Texto</p>{s}</body></html>");
+    for s in ["<hr>", "<blockquote><p>cita</p></blockquote>", "<pre><code>x = 1</code></pre>", "<!-- nota -->", "<form><input type=\"text\"></form>", "<table border=\"1\"><tr><td>a</td><td>b</td></tr></table><p>fin</p>"] {
+        let (mut b, p) = open(&d, "nota.html", page(s).as_bytes());
+        for _ in 0..2 {
+            typed(&mut b, "x");
+            assert_eq!(b.action(Action::Save), None);
+            assert!(b.app.prompt.is_none(), "{s}: {}", b.app.prompt.as_ref().unwrap().detail);
+            assert!(!b.app.tabs[0].is_modified());
+        }
+        let now = std::fs::read_to_string(&p).unwrap();
+        assert!(now.contains("xxTexto") && (!s.contains("<table") || now.contains("border=\"1\"")), "{now}");
+        // And opened again.
+        let (mut b, _) = open(&d, "nota.html", now.as_bytes());
+        typed(&mut b, "x");
+        b.action(Action::Save);
+        assert!(b.app.prompt.is_none(), "{s}, again");
+    }
+    // What is lost is still said.
+    let (mut b, _) = open(&d, "nota.html", page("").as_bytes());
+    b.app.edit_word(|e, s| e.paragraph_format(s, &document::edit::ParaChange { background: Some(Some(0x00FF00)), ..Default::default() }, None).map(|_| s));
+    b.action(Action::Save);
+    assert!(b.app.prompt.is_some());
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
 /// That it was saved here says nothing of what another program has written in it since.
 #[test]
 fn an_rtf_read_again_is_somebody_elses() {

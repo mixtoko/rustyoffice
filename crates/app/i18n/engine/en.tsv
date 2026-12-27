@@ -1271,9 +1271,9 @@ Diagrama de lista	List Diagram
 Diagrama de pirámide	Pyramid Diagram
 Diagrama de proceso	Process Diagram
 Organigrama	Org Chart
-cada texto tiene como mucho 500 letras	each text has at most 500 letters
-escribe al menos un texto	write at least one text
-un diagrama tiene como mucho 60 textos	a diagram has at most 60 texts
+Cada texto tiene como mucho 500 letras	Each text has at most 500 letters
+Escribe al menos un texto	Write at least one text
+Un diagrama tiene como mucho 60 textos	A diagram has at most 60 texts
 esa forma ya no está	that shape is no longer there
 La hoja tiene demasiadas fórmulas	The sheet has too many formulas
 No hay fórmulas que resuman las filas o columnas de al lado	There are no formulas that summarize the rows or columns next to them
@@ -1444,3 +1444,4 @@ elige en cuántas columnas o filas se divide	choose how many columns or rows to 
 esa celda no se puede dividir en más filas de las que tiene combinadas	that cell cannot be split into more rows than were merged in it
 esa celda es demasiado estrecha para tantas columnas	that cell is too narrow for so many columns
 la página tiene más de lo que cabe en la hoja: falta una parte	the page has more than fits in the sheet: a part is missing
+algunos formatos de los párrafos, las tablas y las letras no se guardan: sangrías, espacios, bordes, medidas o efectos	some formatting of the paragraphs, tables and letters is not saved: indents, spacing, borders, sizes or effects

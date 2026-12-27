@@ -201,16 +201,27 @@ impl Editor {
         self.add_to_part(k, c);
         para
     }
-    /// Comment on the selection; with nothing selected, on the word at the cursor.
+    /// Comment on the selection; with nothing selected, on the word at the cursor, that stays where it was: what is typed
+    /// next does not go over the word.
     pub fn set_comment(&mut self, sel: Selection, text: &str) -> R<Selection> {
         let (mut a, mut b) = self.normalized(sel);
-        if a == b {
+        let nothing = a == b;
+        if nothing {
             let t = self.logical(a.p);
             let i = a.i as usize;
-            a.i = skip(&t, i + t.get(i..).and_then(|s| s.chars().next()).map_or(0, char::len_utf8), -1, true) as u32;
-            b.i = skip(&t, a.i as usize, 1, true) as u32;
-            while b.i > a.i && t[..b.i as usize].ends_with(' ') {
-                b.i -= 1;
+            let has_letters = |w: &(usize, usize)| t[w.0..w.1].contains(char::is_alphanumeric);
+            let mut word = ooxml::word_ends::word_at(&t, i);
+            // After a space or a sign, on the word before.
+            let mut k = i;
+            while k > 0 && !has_letters(&word) {
+                k = ooxml::word_ends::next_word(&t, k, -1);
+                let w = ooxml::word_ends::word_at(&t, k);
+                if has_letters(&w) && w.0 < i {
+                    word = w;
+                }
+            }
+            if !t[word.0..word.1].trim().is_empty() {
+                (a.i, b.i) = (word.0 as u32, word.1 as u32);
             }
         }
         if a == b {
@@ -240,7 +251,7 @@ impl Editor {
                 e.set_paragraph(pa, ia, y);
             }
             e.new_comment(k, &id, text);
-            Ok((a, b))
+            Ok(if nothing { sel } else { (a, b) })
         })
     }
     /// Elements of the documents that carry a comment identifier.

@@ -1250,9 +1250,9 @@ Diagrama de lista	Lijstdiagram
 Diagrama de pirámide	Piramidediagram
 Diagrama de proceso	Procesdiagram
 Organigrama	Organigram
-cada texto tiene como mucho 500 letras	elke tekst heeft hoogstens 500 letters
-escribe al menos un texto	schrijf minstens één tekst
-un diagrama tiene como mucho 60 textos	een diagram heeft hoogstens 60 teksten
+Cada texto tiene como mucho 500 letras	Elke tekst heeft hoogstens 500 letters
+Escribe al menos un texto	Schrijf minstens één tekst
+Un diagrama tiene como mucho 60 textos	Een diagram heeft hoogstens 60 teksten
 esa forma ya no está	die vorm is er niet meer
 La hoja tiene demasiadas fórmulas	Het blad heeft te veel formules
 No hay fórmulas que resuman las filas o columnas de al lado	Er zijn geen formules die de rijen of kolommen ernaast samenvatten
@@ -1423,3 +1423,4 @@ elige en cuántas columnas o filas se divide	kies in hoeveel kolommen of rijen d
 esa celda no se puede dividir en más filas de las que tiene combinadas	die cel kan niet in meer rijen worden gesplitst dan er zijn samengevoegd
 esa celda es demasiado estrecha para tantas columnas	die cel is te smal voor zoveel kolommen
 la página tiene más de lo que cabe en la hoja: falta una parte	de pagina bevat meer dan er op het blad past: een deel ontbreekt
+algunos formatos de los párrafos, las tablas y las letras no se guardan: sangrías, espacios, bordes, medidas o efectos	sommige opmaak van alinea's, tabellen en letters wordt niet opgeslagen: inspringingen, afstanden, randen, maten of effecten

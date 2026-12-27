@@ -399,6 +399,11 @@ pub fn target_kind(target: &Path, own: &Path) -> Option<odf::Kind> {
     }
 }
 
+/// What a document loses when it is saved as a text or a page again in its file, `own`.
+pub fn plain_losses(d: &document::Document, f: document::plain::Format, own: &Path) -> Vec<String> {
+    let before = std::fs::read(own).ok().filter(|_| f == document::plain::Format::Html);
+    document::plain::from_document(d, f, before.as_deref(), "").1
+}
 /// What has to be written to `target` from the tab's OOXML, and what is lost.
 pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>, Vec<String>), String> {
     let macros = if target_kind(target, own).is_some() && odf(own).is_none() { crate::said_kind::macros_in_odf(&ooxml) } else { vec![] };

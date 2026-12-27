@@ -146,7 +146,8 @@ struct DocxWriter<'a> {
     /// The tracked change of its end.
     end: String,
     parts: Vec<(String, String, Rels)>,
-    headers: Vec<(Vec<Block>, String)>,
+    /// Written already, with the pages that each is for and its name.
+    headers: Vec<(Vec<Block>, u8, String)>,
     even_pages: bool,
     /// Relationships of the footnotes and endnotes (their images and links).
     notes_rels: Rels,
@@ -1734,8 +1735,10 @@ impl DocxWriter<'_> {
 
     // ---------- Sections ----------
 
-    fn header(&mut self, b: &[Block], footer: bool) -> String {
-        if let Some((_, n)) = self.headers.iter().find(|(x, n)| x == b && n.starts_with(if footer { "footer" } else { "header" })) {
+    /// `pages`: those of the first page or the even ones with something of their own are not a file with the others,
+    /// though they say the same: what is written in one would be seen in both.
+    fn header(&mut self, b: &[Block], footer: bool, pages: u8) -> String {
+        if let Some((.., n)) = self.headers.iter().find(|(x, k, n)| x == b && *k == pages && n.starts_with(if footer { "footer" } else { "header" })) {
             return n.clone();
         }
         let n = format!("{}{}.xml", if footer { "footer" } else { "header" }, self.parts.len() + 1);
@@ -1752,7 +1755,7 @@ impl DocxWriter<'_> {
         let e = if footer { "ftr" } else { "hdr" };
         let xml = format!("{X}<w:{e} {NAMESPACES}>{x}</w:{e}>");
         self.parts.push((n.clone(), xml, r));
-        self.headers.push((b.to_vec(), n.clone()));
+        self.headers.push((b.to_vec(), pages, n.clone()));
         n
     }
 
@@ -1784,17 +1787,17 @@ impl DocxWriter<'_> {
             let tag = if footer { "footerReference" } else { "headerReference" };
             let empty: Vec<Block> = vec![];
             let normal = c.normal.as_deref().unwrap_or(&empty);
-            let mut refs = vec![("default", normal)];
+            let mut refs = vec![("default", normal, 0)];
             if self.even_pages {
-                refs.push(("even", c.even_pages.as_deref().unwrap_or(normal)));
+                refs.push(("even", c.even_pages.as_deref().unwrap_or(normal), c.even_pages.is_some() as u8));
             }
             if let Some(x) = &c.first_line {
-                refs.push(("first", x));
+                refs.push(("first", x, 2));
             } else if p.header.first_line.is_some() || p.footer.first_line.is_some() {
-                refs.push(("first", normal));
+                refs.push(("first", normal, 0));
             }
-            for (kind, b) in refs {
-                let part = self.header(b, footer);
+            for (kind, b, pages) in refs {
+                let part = self.header(b, footer, pages);
                 let id = rels.set(if footer { "footer" } else { "header" }, &part, false);
                 let _ = write!(o, "<w:{tag} w:type=\"{kind}\" r:id=\"{id}\"/>");
             }

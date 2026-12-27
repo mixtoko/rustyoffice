@@ -58,6 +58,8 @@ pub(crate) struct Field {
     pub text: String,
     /// The exact value, when the page says it apart from the text.
     pub number: Option<f64>,
+    /// The page says that it is a text.
+    pub literal: bool,
 }
 /// The cells of what was chosen.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -268,7 +270,7 @@ fn table(s: &str, which: &Which) -> Option<Brought> {
             let (t, end) = clip_table::table_from(html, &lower, k);
             let cut = end >= html.len() && html.len() < s.len();
             let Pasted { rows, cut: more, .. } = t?;
-            let rows = rows.into_iter().map(|r| r.into_iter().map(|x| x.map(|x| Field { text: x.text, number: x.number })).collect()).collect();
+            let rows = rows.into_iter().map(|r| r.into_iter().map(|x| x.map(|x| Field { literal: x.literal != clip_table::Literal::No, text: x.text, number: x.number })).collect()).collect();
             return Some(Brought { rows, cut: cut || more, xml: false });
         }
         at = html[k..].find('>').map_or(html.len(), |e| k + e + 1);
@@ -524,7 +526,7 @@ impl<'a> Elements<'a> {
                 let above = c.iter().enumerate().filter(|(_, c)| !inside(c.0)).map(|(i, c)| (c.0, c.1, i)).collect();
                 let at = c.iter().enumerate().map(|(i, c)| ((c.0, c.1), i)).collect();
                 let most = (MAX_CELLS as usize / c.len().max(1)).saturating_sub(1).min(rows);
-                let head = c.into_iter().map(|c| Some(Field { text: c.2, number: None })).collect();
+                let head = c.into_iter().map(|c| Some(Field { text: c.2, ..Default::default() })).collect();
                 Table { place: *p, at, now: None, above, left: most, r: Brought { rows: vec![head], cut, xml: true } }
             })
             .collect();

@@ -1270,9 +1270,9 @@ Diagrama de lista	Listendiagramm
 Diagrama de pirámide	Pyramidendiagramm
 Diagrama de proceso	Prozessdiagramm
 Organigrama	Organigramm
-cada texto tiene como mucho 500 letras	jeder Text hat höchstens 500 Zeichen
-escribe al menos un texto	schreiben Sie mindestens einen Text
-un diagrama tiene como mucho 60 textos	ein Schaubild hat höchstens 60 Texte
+Cada texto tiene como mucho 500 letras	Jeder Text hat höchstens 500 Zeichen
+Escribe al menos un texto	Schreiben Sie mindestens einen Text
+Un diagrama tiene como mucho 60 textos	Ein Schaubild hat höchstens 60 Texte
 esa forma ya no está	diese Form ist nicht mehr da
 La hoja tiene demasiadas fórmulas	Das Blatt hat zu viele Formeln
 No hay fórmulas que resuman las filas o columnas de al lado	Keine Formel fasst die benachbarten Zeilen oder Spalten zusammen
@@ -1443,3 +1443,4 @@ elige en cuántas columnas o filas se divide	Wählen Sie, in wie viele Spalten o
 esa celda no se puede dividir en más filas de las que tiene combinadas	diese Zelle kann nicht in mehr Zeilen geteilt werden, als in ihr verbunden sind
 esa celda es demasiado estrecha para tantas columnas	diese Zelle ist zu schmal für so viele Spalten
 la página tiene más de lo que cabe en la hoja: falta una parte	die Seite enthält mehr, als in das Tabellenblatt passt: ein Teil fehlt
+algunos formatos de los párrafos, las tablas y las letras no se guardan: sangrías, espacios, bordes, medidas o efectos	einige Formatierungen der Absätze, Tabellen und Zeichen werden nicht gespeichert: Einzüge, Abstände, Rahmen, Maße oder Effekte

@@ -106,3 +106,20 @@ fn texts_and_dates() {
         assert_eq!(date(bad), "", "{bad:?}");
     }
 }
+
+#[test]
+fn a_note_is_a_comment_at_the_corner_that_is_seen() {
+    // Icons of several sizes, one with its own drawing; and a page that is turned, where the icon stays upright.
+    let notes = [
+        "<</Subtype/Text/Rect[100 684 116 700]/Contents(one)>>",
+        "<</Subtype/Text/F 4/Rect[100 676 124 700]/Contents(two)/AP<</N 6 0 R>>>>",
+        "<</Subtype/Square/Rect[100 600 200 700]/Contents(three)>>",
+    ];
+    for (turn, seen) in [(0, ["100pt 100pt"; 3]), (90, ["700pt 100pt", "700pt 100pt", "600pt 100pt"]), (180, ["500pt 700pt", "500pt 700pt", "400pt 600pt"]), (270, ["100pt 500pt", "100pt 500pt", "100pt 400pt"])] {
+        let (x, _) = read(page("", &format!("/Rotate {turn}"), &notes, &[form("/BBox[0 0 24 24]", "1 0 0 rg 0 0 24 24 re f")]));
+        let at: Vec<String> = x.split("<office:annotation svg:x=\"").skip(1).map(|s| s[..s.find("\">").unwrap()].replace("\" svg:y=\"", " ")).collect();
+        assert_eq!(at, seen, "{turn}");
+        // Its icon is not left on the page as a drawing.
+        assert!(!x.contains("#ff0000"), "{x}");
+    }
+}

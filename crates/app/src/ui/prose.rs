@@ -3,7 +3,7 @@
 //! gives, and what is pasted takes from the place whatever the page does not say.
 use super::*;
 use crate::clip::{self, Source};
-use document::html::{from_office, read, HtmlBlock, HtmlList, HtmlRun, PARAGRAPH};
+use document::html::{from_office, read, read_as, HtmlBlock, HtmlCell, HtmlList, HtmlRun, PARAGRAPH};
 use document::Align;
 use ooxml::text_edit::{BodyPos, NewParagraph, OwnLook, ParaFormat, TextFormat};
 use ooxml::tree::escape;
@@ -140,7 +140,7 @@ fn formats(r: &HtmlRun) -> Vec<TextFormat> {
 
 /// Whether the paragraphs of a page are what the text says. The signs and numbers of a list are
 /// letters in the text, with a tab, and not in the page.
-fn same_text(v: &[Paragraph], text: &str) -> bool {
+fn same_text(v: &[Paragraph], text: &str, tabs: usize) -> bool {
     const SIGN: usize = 12;
     let bare = |s: &str| s.chars().filter(|c| !c.is_whitespace()).collect::<String>();
     let all = bare(text);
@@ -172,13 +172,13 @@ fn same_text(v: &[Paragraph], text: &str) -> bool {
         let Some(r) = near.filter(|_| x.list.is_some()) else { return false };
         (rest, signs) = (r, signs + 1);
     }
-    // A tab of the text itself is not in the page.
-    rest.len() <= free && text.trim_end().matches('\t').count() <= signs
+    // A tab of the text itself is not in the page. Some programs write one after the last cell of each row.
+    rest.len() <= free && text.lines().map(|l| l.trim_end().matches('\t').count()).sum::<usize>() <= signs + tabs
 }
 
 /// The cells of a column of a spreadsheet, as paragraphs. Their background stays there, and with it the
 /// letters that are only seen over it.
-fn column(rows: Vec<Vec<document::html::HtmlCell>>, v: &mut Vec<Paragraph>) -> Option<()> {
+fn column(rows: Vec<Vec<HtmlCell>>, v: &mut Vec<Paragraph>) -> Option<()> {
     for row in rows {
         let [cell] = <[_; 1]>::try_from(row).ok()?;
         let mut p = Paragraph { list: None, align: None, chunks: vec![] };
@@ -188,7 +188,7 @@ fn column(rows: Vec<Vec<document::html::HtmlCell>>, v: &mut Vec<Paragraph>) -> O
                     v.push(std::mem::replace(&mut p, Paragraph { list: None, align: None, chunks: vec![] }));
                 }
                 if !s.is_empty() {
-                    let color = r.color.filter(|c| *c != 0 && (cell.fill.is_none() || [16, 8, 0].iter().any(|k| c >> k & 255 <= 200)));
+                    let color = shown(r.color, cell.fill);
                     p.chunks.push(HtmlRun { text: s.into(), color, ..r.clone() });
                 }
             }
@@ -198,25 +198,60 @@ fn column(rows: Vec<Vec<document::html::HtmlCell>>, v: &mut Vec<Paragraph>) -> O
     Some(())
 }
 
-/// What the clipboard has, with its look. Nothing if it is only text, if it is too much or if the page and
+/// The rows of a table among other text: a line for each, with tabs. How many of them.
+fn lines(rows: Vec<Vec<HtmlCell>>, v: &mut Vec<Paragraph>) -> usize {
+    let mut tabs = 0;
+    for row in rows {
+        let mut p = Paragraph { list: None, align: None, chunks: vec![] };
+        for (k, cell) in row.into_iter().enumerate() {
+            if k > 0 {
+                p.chunks.push(HtmlRun { text: "\t".into(), ..Default::default() });
+                tabs += 1;
+            }
+            for mut r in cell.chunks {
+                r.text = r.text.replace(PARAGRAPH, " ");
+                r.color = shown(r.color, cell.fill);
+                p.chunks.push(r);
+            }
+        }
+        v.push(p);
+    }
+    tabs
+}
+/// The colour of letters of a cell that is seen without its background.
+fn shown(color: Option<u32>, fill: Option<u32>) -> Option<u32> {
+    color.filter(|c| *c != 0 && (fill.is_none() || [16, 8, 0].iter().any(|k| c >> k & 255 <= 200)))
+}
+
+/// What the clipboard has, with its look; `keep`: with all of the look it had. Nothing if it is only text, if it is too much or if the page and
 /// the text do not say the same: then the text is what goes.
-pub(super) fn read_prose(text: &str, c: &mut dyn Source) -> Option<Vec<Paragraph>> {
+pub(super) fn read_prose(text: &str, c: &mut dyn Source, keep: bool) -> Option<Vec<Paragraph>> {
     if text.trim().is_empty() || text.matches('\t').take(MAX_PARAGRAPHS + 1).count() > MAX_PARAGRAPHS || !c.has(clip::HTML) {
         return None;
     }
     let html = c.html()?;
-    let blocks = clip::guarded(|| Some(read(&html)))?;
-    let mut v = vec![];
+    let blocks = clip::guarded(|| Some(read_as(&html, keep)))?;
+    let (mut v, mut tabs) = (vec![], 0);
+    // A table alone is for the cells there are where it goes.
+    let among = blocks.iter().any(|b| matches!(b, HtmlBlock::Paragraph { chunks, .. } if chunks.iter().any(|r| !r.text.trim().is_empty())));
     for b in blocks {
         match b {
-            HtmlBlock::Paragraph { list, align, chunks, .. } => v.push(Paragraph { list, align, chunks }),
-            HtmlBlock::Table(rows, _) if from_office(&html) => column(rows, &mut v)?,
-            HtmlBlock::Table(..) => return None,
+            HtmlBlock::Paragraph { title, list, align, mut chunks, .. } => {
+                // The text of a shape has no styles: a heading is seen in its letters.
+                chunks.iter_mut().for_each(|r| r.bold |= title.is_some());
+                v.push(Paragraph { list, align, chunks });
+            }
+            HtmlBlock::Table(rows, _) if from_office(&html) && rows.iter().all(|r| r.len() == 1) => column(rows, &mut v)?,
+            HtmlBlock::Table(..) if !among => return None,
+            HtmlBlock::Table(rows, _) => tabs += lines(rows, &mut v),
         }
     }
     let plain = v.iter().all(|p| p.list.is_none() && p.align.is_none() && p.chunks.iter().all(|r| r.link.is_none() && !r.text.contains('\n') && r.equation.is_none() && formats(r).is_empty()));
     let fits = v.len() <= MAX_PARAGRAPHS && v.iter().map(|p| p.chunks.len()).sum::<usize>() <= MAX_RUNS;
-    (!plain && fits && same_text(&v, text)).then_some(v)
+    // What it had there may be more than what goes here, to choose it afterwards.
+    let more = |v: &[HtmlBlock]| v.iter().any(|b| matches!(b, HtmlBlock::Paragraph { align, chunks, .. } if align.is_some() || chunks.iter().any(|r| !formats(r).is_empty())));
+    let worth = !plain || !keep && clip::guarded(|| Some(read_as(&html, true))).is_some_and(|b| more(&b));
+    (fits && worth && same_text(&v, text, tabs)).then_some(v)
 }
 /// The equations that were copied with nothing else in one of our programs. None if there are too many.
 pub(super) fn only_equations(c: &mut dyn Source) -> Option<Vec<document::equations::Row>> {
@@ -272,11 +307,11 @@ pub(super) fn equations(v: &[Paragraph], from: BodyPos) -> Vec<(BodyPos, usize, 
 impl App {
     /// The same into the text of a shape over the cells that is being written.
     pub(super) fn paste_in_shape_with_look(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
-        if self.values_only || self.takes_look_here() || !self.writes_in_shape() || !self.nothing_over() || self.focus.is_some() {
+        if self.values_only || !self.writes_in_shape() || !self.nothing_over() || self.focus.is_some() {
             return false;
         }
         // What was copied here has more than its letters.
-        let Some(v) = text.filter(|s| self.own_text_copy(s).is_none()).and_then(|t| read_prose(t, c)) else { return false };
+        let Some(v) = text.filter(|s| self.own_text_copy(s).is_none()).and_then(|t| read_prose(t, c, self.keeps_look())) else { return false };
         self.on_writing(|w| {
             let here = w.lists().first().copied().unwrap_or((0, 0));
             let whole = w.range().0.i == 0;
@@ -346,6 +381,16 @@ mod tests {
         let again = copied(&mut b).html().unwrap();
         assert!(again.contains("Plan <span style=\"font-family:'Liberation Serif';font-size:30pt;color:#C00000;\">rojo</span>"), "{again}");
     }
+    /// Chrome ends each row with a tab in the text it copies: a page with a table keeps its letters.
+    #[test]
+    fn a_page_with_text_and_a_table_goes_into_a_slide() {
+        let mut c = offered("Tarifas\nPrecios sin IVA\nPlan\tPrecio\t\nTotal\t25 €\t\nFin", "<h2>Tarifas</h2><p>Precios <b style='color:#c00000'>sin IVA</b></p><table><tr><th>Plan</th><th>Precio</th></tr><tr><td>Total</td><td>25 €</td></tr></table><p>Fin</p>");
+        let mut b = slides();
+        b.app.paste_from(&mut c);
+        let t = seen(&mut b);
+        assert_eq!(with(&t, |g| g.color, 0xC00000), "sin IVA");
+        assert_eq!(with(&t, |g| g.bold, true).replace(['\t', ' '], ""), "TarifassinIVAPlanPrecio");
+    }
     #[test]
     fn line_breaks_are_not_spaces() {
         let mut b = slides();
@@ -389,6 +434,32 @@ mod tests {
         assert_eq!(t.paragraphs.len(), 2);
         assert!(t.checkpoints.iter().all(|h| h.letter.color == 0xC00000 && h.letter.size == 20.), "{:?}", c.html());
     }
+    /// The columns of a sheet, copied here, have in a text the margins of the cells besides their width.
+    #[test]
+    fn dates_of_a_sheet_are_whole_in_a_text() {
+        let mut b = Bench::new();
+        b.app.new_workbook();
+        b.wait();
+        b.paint();
+        for t in ["03/02/2026", "14/02/2026"] {
+            types(&mut b, t);
+            b.key(Key::Right, false);
+            types(&mut b, "12");
+            b.key(Key::Enter, false);
+            b.key(Key::Home, false);
+        }
+        let mut c = copied(&mut b);
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        b.app.paste_from(&mut c);
+        b.paint();
+        let Some(View::Word(v)) = b.app.view() else { panic!() };
+        let (grid, dates) = v.with_editor(|e| {
+            let t = e.doc.sections[0].blocks.iter().find_map(|b| if let document::Block::Table(t) = b { Some(t) } else { None }).unwrap();
+            (t.grid.clone(), t.rows.len())
+        }).unwrap();
+        assert!(dates == 2 && grid.len() == 2 && grid[0] - 10.8 > 58., "{grid:?} {:?}", c.html());
+    }
     #[test]
     fn lists_and_sides_go_into_a_shape_of_a_sheet() {
         let mut b = sheet(&[""]);
@@ -405,5 +476,46 @@ mod tests {
         // One step.
         b.app.make(Action::Undo);
         assert_eq!(b.app.sheet_view().unwrap().writing.as_ref().unwrap().says(0), "");
+    }
+    /// Text of a web page in a slide: its emphasis, or all of the look it had if it is asked for.
+    #[test]
+    fn a_page_as_here_or_as_it_was() {
+        use crate::ui::paste_look::Look;
+        let html = "<style>.lead{font-family:Georgia;font-size:20pt;color:#333333;text-align:center} td{color:#0000c0}</style><h2>Title</h2><p class=lead>Some <b>bold</b> and <a href='https://example.org/'>link</a></p><ul><li>item</li></ul><table><tr><th>A</th><td>B</td></tr><tr><td>x</td><td>3</td></tr></table>";
+        let text = "Title\nSome bold and link\nitem\nA\tB\nx\t3";
+        for new in [App::new_presentation as fn(&mut App), App::new_drawing] {
+            let mut b = Bench::new();
+            new(&mut b.app);
+            b.app.prepare_slides().unwrap();
+            b.app.paste_from(&mut offered(text, html));
+            let t = seen(&mut b);
+            let own = t.checkpoints.iter().find(|h| h.log.contains("item")).map(|h| (h.letter.font.clone(), h.letter.size, h.letter.color)).unwrap();
+            assert_eq!(t.paragraphs.iter().map(|p| (p.bullet, p.align)).collect::<Vec<_>>(), [(0, 0), (0, 0), (1, 0), (0, 0), (0, 0)]);
+            assert_eq!(with(&t, |g| g.bold, true), "TitleboldA");
+            assert!(!with(&t, |g| g.font.clone(), own.0.clone()).is_empty() && with(&t, |g| g.font.clone(), "Georgia".into()).is_empty() && with(&t, |g| g.size, own.1).contains("Some"));
+            // Chosen afterwards, instead of what was pasted.
+            assert!(b.app.paste_again(Look::Source).is_some());
+            b.app.paste_from(&mut offered(text, html));
+            let t = seen(&mut b);
+            assert!(with(&t, |g| g.font.clone(), "Georgia".into()).contains("Some") && with(&t, |g| g.size, 20.).contains("bold"));
+            assert_eq!((with(&t, |g| g.color, 0x333333).contains("Some"), t.paragraphs[1].align, t.paragraphs.len()), (true, 1, 5));
+            // Asked for before pasting.
+            b.app.make(Action::Undo);
+            b.app.pasting.how = Some(Look::Source);
+            b.app.paste_from(&mut offered(text, html));
+            assert!(with(&seen(&mut b), |g| g.size, 20.).contains("bold"));
+        }
+    }
+    /// Nothing of it goes as it is, but it had a look: it can still be asked for.
+    #[test]
+    fn a_page_that_only_had_its_letters() {
+        use crate::ui::paste_look::Look;
+        let mut b = slides();
+        let html = "<p style='font-family:Georgia;font-size:20pt'>plain</p>";
+        b.app.paste_from(&mut offered("plain", html));
+        assert!(with(&seen(&mut b), |g| g.size, 20.).is_empty());
+        assert!(b.app.paste_again(Look::Source).is_some());
+        b.app.paste_from(&mut offered("plain", html));
+        assert_eq!(with(&seen(&mut b), |g| g.size, 20.), "plain");
     }
 }

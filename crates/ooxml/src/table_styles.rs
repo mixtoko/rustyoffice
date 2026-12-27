@@ -62,6 +62,11 @@ pub fn of(id: &str) -> Option<(Family, usize)> {
 pub fn is_own(id: &str) -> bool {
     matches!(of(id), Some((Family::Light | Family::Grid | Family::Dark, _)))
 }
+/// Whether a file that uses it says what it is like: also the medium ones, which other programs know but not
+/// that some of their parts are bold.
+pub fn is_told(id: &str) -> bool {
+    is_own(id) || matches!(of(id), Some((Family::Medium, _)))
+}
 /// The style as a node, with everything it says.
 pub fn known(id: &str) -> Option<Node> {
     Node::read(definition(id)?.as_bytes()).ok()

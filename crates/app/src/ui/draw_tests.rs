@@ -218,8 +218,10 @@ fn layers_dialog_hides_locks_and_moves_shapes() {
     b.app.dialog.as_mut().unwrap().set(10, "Bocetos");
     b.app.dialog_action(Act::Button(11));
     assert!(b.app.dialog.as_ref().unwrap().note.is_some(), "no two layers with one name");
-    // Move the first box to the new layer: one step, and the dialog closes.
+    // Move the first box to the new layer: one step, once accepted.
     b.app.dialog_action(Act::Button(23));
+    b.app.dialog.as_mut().unwrap().set(10, "");
+    b.app.dialog_action(Act::Accept);
     assert!(b.app.dialog.is_none());
     assert!(slide(&mut b).contains("layer=\"Bocetos\""), "{}", slide(&mut b));
     b.paint();

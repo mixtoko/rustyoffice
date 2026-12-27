@@ -32,6 +32,10 @@ fn sort(f: &Format) -> Sort {
         Sort::Figure
     }
 }
+/// Whether it shows days, and not only hours.
+pub(crate) fn is_day_format(f: &Format) -> bool {
+    sort(f) == Sort::Date
+}
 
 /// A formula of a cell with the references to tables as those of cells, if it has any.
 pub(crate) fn without_tables(l: &Workbook, i: usize, at: (u32, u32), formula: &str) -> Option<String> {
@@ -78,6 +82,10 @@ fn is_payment(e: &Expr) -> bool {
         Expr::Neg(e) => is_payment(e),
         _ => false,
     }
+}
+/// The code for what cells with that one add up to.
+pub(crate) fn sum_code(code: &str) -> String {
+    if sort(&Format::parse(code)) == Sort::Time { beyond_a_day(code) } else { code.into() }
 }
 fn is_total(e: &Expr) -> bool {
     match e {

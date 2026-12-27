@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- The warnings of what a presentation or the shapes of a text lose are in the language of the interface; some were in Spanish.
+- RustyCalc: a turned picture or shape over hidden columns keeps its size when an XLSX is saved as ODS. It was left as a line.
+- RustyWriter: the layout tab of the tables aligns the text of the cells: left, center and right, and top, middle and bottom.
+- RustyImpress and RustyDraw do the same with the text of a web page, also when there is a table among it, whose rows become lines with tabs.
+  Such a page was pasted without any format, and there was nothing to choose.
 - RustyWriter: "-->", "==>", "<--" and "<==" become arrows as they are typed. Undo gives them back, and it can be turned off in AutoCorrect.
 - RustyWriter: the spaces are put right around a word that is cut, pasted or dragged, with its option in AutoCorrect.
 - **RustyWriter: a picture is cropped with the mouse**, as in RustyImpress: its handles hide the sides and dragging inside moves the picture behind its frame. Crop by % asks for the numbers.
@@ -84,6 +89,78 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in a table, Formula proposes to add up what is on its left when there is nothing above, as Word does.
 
 ### Fixed
+- RustyWriter: a comment added right after typing, with the cursor after a space or a full stop, goes on the word before.
+- RustyWriter: what is typed after adding a comment with nothing selected no longer goes over the word that has it.
+- RustyWriter: a table of a web page of Excel, or with lines from a class, is saved with them.
+- RustyWriter: the title of a table of a web page (its caption) is no longer lost: it is a paragraph above the table, or below it, and the title again when the page is saved.
+- RustyWriter: a horizontal line of a web page keeps its thickness, its width and its colour when it is saved.
+- RustyWriter: a document with page breaks, columns or notes saved as a web page says the first time that they are not kept, and not the second; and a date in it is not left out from the second time on.
+- RustyCalc: nothing that is pasted stays hidden under a merged cell that was there: it comes apart if it covers something of what arrives, also with Paste Special.
+- RustyImpress and RustyDraw: a picture or a shape pasted while writing in a text goes in the slide. It was written as "[1 shape]".
+- RustyCalc: "1 234,50 €" with a hard space, "−12,5" with the minus sign of printers and dates with parts of a second are pasted as numbers and dates, and not as texts. A time can be typed with parts of a second too.
+- RustyCalc: the total of a column of hours in a table goes beyond a day: 28:30 and not 4:30.
+- **RustyImpress: a picture copied and pasted in a slide whose content is still empty takes its place**, as an inserted one. It was put over "Click to add text".
+- RustyCalc: columns of an ODS saved by an earlier version also widen for the date or the amount that is typed, if nobody had resized them.
+- RustyWriter, RustyImpress and RustyDraw: typing over a link that is selected keeps the whole new text in the link, and not only its first letter, also when autocorrect changes something of it.
+- RustyWriter: typing or pasting right after deleting or cutting a word puts back the space that went with it, so "one two three" with another word instead of "two" is no longer "onenew three". A word with its full stop has its spaces too.
+  So it is if the space was selected with the word, as Ctrl+Shift+Right does, or if what comes there is a date, a note or an equation. Typing a space after the new word leaves one and not two, and so does deleting it
+  letter by letter.
+- RustyWriter: a word with a text box anchored in it is cut and pasted without a second box.
+- RustyWriter: Ctrl+Backspace after a footnote takes the word before it and not the note.
+- RustyWriter: a web page only warns of what it loses if it loses something: not for a horizontal line, a quote, code, a comment or a form, nor each time that the same file is saved.
+- RustyWriter: a web page that is saved again keeps the lines of its tables. Each one has its own, also after adding or deleting a table or a column, and one left with no lines has none when it is opened again.
+- RustyWriter: in an ODT whose cover has its own page style, a new header or footer in the other pages is not on the cover, as in a DOCX. Nor does a new section leave the header and the footer of its first page empty.
+- RustyWriter: Find a Command knows "insert date", "double column", "read mode", "remove link", "duplicate" and other names.
+- **RustyCalc: a postcode or an account that is a text in Excel is pasted as a text**: 08001 lost its zero, and an account of 20 figures its last ones. So it is with what LibreOffice and Google Sheets say of their
+  cells. A pasted number of more than 15 figures that nobody says what it is stays as a text, with all of them.
+- **RustyCalc: a column grows to show a whole number of up to 11 figures**, typed or pasted, if nobody has chosen its width: a phone number was read as 6.12E+08.
+- **RustyCalc: the merged cells of a table of a web page or of Excel are still merged when it is pasted.**
+- RustyCalc: "Fill Series…" with times and decimals goes on exactly, as the fill handle does, and does not write again the cells that were filled in: the second one changed a little and was no longer equal to its time.
+  Several columns with a different number of cells written go on each with its own.
+- **RustyCalc: accepting what "Fill Series…" proposes changes no cell with something in it**, be it a number, a time or a text: with two texts, the second became the first. It stops at the next one written.
+- RustyCalc: what is filled in with decimals has no tail: 9.29999999999999 is now 9.3.
+- **RustyCalc: ticking "Total row" in Table Design adds up the last column**, as its button in the ribbon does; it was left empty. Accepting the dialog no longer takes "Total" away from its row.
+- RustyCalc: hundreds of thousands of rows pasted from another workbook arrive whole. Only a part of them did, with a notice.
+- RustyCalc: the standard deviation and the sum of a column of dates are numbers in the totals row, not days of 1900.
+- RustyCalc: Find a Command knows "checkbox", "change case", "read only", "remove table" and "split first and last names", in the twelve languages.
+- **RustyDraw: the comments of a PDF stay where they are when it is saved again**, however many times. They went down a little each time; those of other programs too, and those of turned pages.
+- **What is typed after a link of a slide, a drawing or a shape of a spreadsheet is no longer in the link**, nor the paragraph begun with Enter at the end of it. In the middle it still is.
+- **RustyImpress: a title or a content pasted in a slide where its own is still empty fills it**, as PowerPoint does. It was put over it, and the empty one was left behind.
+- RustyImpress and RustyDraw: an object pasted where it was copied from is seen beside it the first time as well; it covered the other one exactly.
+- **RustyImpress and RustyDraw: a pasted table does not break words in two if there is room for them**, and keeps its merged cells.
+  When there is not, it takes more of the page and breaks as few columns as it can, the longest ones: not every date and amount to spare an account number.
+- RustyImpress and RustyDraw: a link put on a chosen object, and not on its text, begins with its address; it began with "None". One without an address, but with a text for it, is no longer closed without a word.
+- RustyImpress: the header of a new table is bold in LibreOffice too.
+- RustyImpress and RustyDraw: Find a Command finds "watermark" and "compress PDF", which are in Export to PDF, and "number pages".
+- RustyWriter: a word with a text box or a shape anchored in the middle is not marked as misspelled, neither when it is placed nor when the document is opened again, and writing over the word leaves the box.
+- A double click, and Ctrl+Shift with the arrows, choose the word alone, without the comma or the bracket next to it, in the texts, the slides, the shapes and the boxes to type in.
+- RustyWriter: deleting a whole word takes the space that is left over, as cutting it does.
+- RustyWriter: the first footer or header made in a later section is linked to the one before, as in Word. Unlinked, the number of the page goes from that section on and not to the cover.
+- RustyWriter: a page or section break shows the page that begins, and not only its edge.
+- RustyWriter: the line under a misspelled word is next to its letters with any line spacing.
+- RustyWriter: the gallery of styles shows how they look as soon as a document is opened, and not after the first change.
+- What the bar says begins with a capital, such as "The document is protected".
+- RustyImpress and RustyDraw: Find a Command knows more everyday names, as "page number", "column width", "presenter mode", "16:9" or "join shapes", in the 12 languages.
+- RustyImpress and RustyDraw: fitting a column to its text no longer breaks words in a table with a split cell.
+- RustyDraw: a comment in a PDF keeps its author apart from its text, and the list of comments has no colon before those without one.
+- RustyDraw: the properties panel has all the paper sizes of the Page dialog; an A1 was called Custom there. A size chosen in it is for the page in view, whose shapes stay as they are.
+- RustyDraw: Move Here, in Layers, no longer closes the dialog and drops the selection: the shapes move when it is accepted, with the rest of the changes.
+- RustyImpress: the copy of a title or of a text placeholder on the same slide keeps its letters, its bullets and its margins, which it lost with Duplicate and with paste.
+- Charts: a click on the cell that is already chosen in the data, and a number typed, replaces what it says; it was added to it. A double click is for writing in the middle.
+- RustyImpress and RustyDraw: the hyperlink dialog starts at the address, as in RustyWriter, and says so when there is a text and no address; it closed without a link.
+- RustyImpress and RustyDraw: a hyperlink taken away from the text of an ODP or an ODG leaves it neither blue nor underlined.
+- A web page made by Excel shows no code above its tables when it is opened, and the widths of its columns are still in the file when it is saved.
+- **RustyWriter: a text saved as a web page keeps the color, the size and the font of its letters**, and one that has more than a page can say (indents, spacing, borders, effects…) is told so before saving, and when a DOCX is exported. They were lost without a word.
+- **RustyWriter: the dates of a table pasted from Excel or RustyCalc are no longer split in two lines.** The columns have the margins of the cells besides their width, without going past that of the page.
+- RustyWriter: "Keep source formatting" brings the background and the borders of the paragraphs, and what a style sheet says of what is inside something else, such as `table.t td`.
+- RustyImpress and RustyDraw: a page copied in Chrome with text and a table keeps its letters; and red letters in a table of Excel, or of another strong color, stay when it is pasted in a slide.
+- RustyWriter: a cell aligned to the right by its paragraph, as in the web pages that RustyWriter exports, is opened so.
+- An SVG that gives the font of its texts in one go (`font: bold 36px Georgia`) has them with their size, font and bold.
+- **RustyWriter: Find a Command in a table takes what is typed.** It opened a panel of colors that took it.
+- RustyWriter: Find a Command knows more names, in the twelve languages: "save to PDF", "remove table", "join cells", "no borders", "autofit", "sum", "square root", "double space"…
+- RustyCalc: "Grand Total" of Subtotals, and the names of its groups, are read whole beside their totals.
+- **RustyCalc: "Fill Series…" proposes the increment that the first cells have**, also between dates or if each is so many times the one before: with 3 and 5 it goes on with 7. It proposed 1 and changed the 5.
+- RustyCalc: Find a Command knows more common names, in the twelve languages: "pie chart", "traffic lights", "vertical text", "VLOOKUP", "print on one page"…
 - Preferences: choosing the language of the interface shows at once the units that come with it, if nobody chose others.
 - RustyWriter: a text box drawn higher than its text keeps its height when the DOCX is opened in LibreOffice, which shrank it.
 - RustyWriter: More Borders, in the list of the borders, opens the dialog in its page.
@@ -119,13 +196,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   Ctrl+Shift+- in RustyCalc takes the borders off instead of deleting cells, and Ctrl+Q no longer leaves the program.
 - Alt+Q opens Find a Command with the ribbon or with the shortcuts of Office. What was typed next went into the document.
 - **What is copied from Excel or from a web page whose look is in the rules of a style sheet comes with it** in the four programs: bold, colors, fills, borders, alignment, fonts and widths.
-  A web page is opened with it too, and it is saved with it.
+  A web page is opened with its letters, alignment and fills too. Saving it as a web page again leaves out its classes, borders and measures, and says so.
 - RustyWriter: a hanging indent on a paragraph without indent went out of the margin. As in Word, it is counted from where the first line starts.
 - RustyWriter: "Link to Previous Section" closed the footer if the section before had none, and what was put next went to the text. The button is now seen pressed while it is linked.
 - **RustyCalc: a column widens for what the program writes in it**: today's date, the totals of Subtotals, the computed column of a table… They were seen as `########`. A width given by hand stays as it is, as in Excel, and is known when
   the file is opened again, in XLSX and ODS.
 - RustyCalc: the buttons of a pivot chart can be read with the dark theme.
-- RustyCalc: the total of a table has the number format of its column.
+- RustyCalc: the total of a table has the number format of its column, with its decimals: a last amount without cents took them from the total. The column widens if the total does not fit, and so it does
+  after anything else that leaves amounts, such as the rows that an advanced filter copies.
 - RustyCalc: Fill Series goes on with the months and the days of the week, and month by month with a date that shows no day. "Fill Series…" and "Arrange" are no longer inside the Comment and More Tools buttons.
 - RustyCalc: the colors of a number format are shown in the language of the rest of the code: `[Rojo]` in Spanish.
 - RustyCalc: with the shortcuts of Microsoft Office, Ctrl+R fills to the right in Spanish too.
@@ -180,7 +258,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: a section break leaves the header in the section where it was**, and the new one goes on with it. It went to the last section, and the first one was left without any.
   Deleting a section break no longer loses the header of the text before it.
 - RustyWriter: a double click on the header of a page edits that of its section, not that of the section of the cursor; and "Different First Page" is about the section in sight.
-- RustyWriter: a text box or a shape anchored in the middle of a word no longer cuts it in two at the end of a line, nor marks it as misspelled.
+- RustyWriter: a text box or a shape anchored in the middle of a word no longer cuts it in two at the end of a line.
 - RustyWriter: in a protected form that has just been opened, Tab goes to the first field and what is typed is written in it. It asked for a click first.
 - RustyWriter: in a low window, the mail merge panel no longer goes over the status bar.
 

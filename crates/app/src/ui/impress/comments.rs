@@ -24,6 +24,13 @@ struct Comments {
     all: Vec<(usize, usize, String)>,
     selected: usize,
 }
+/// How it is said in the list of all of them.
+fn said(i: usize, c: &Comment) -> String {
+    let text: String = c.text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(120).collect();
+    // Some files do not say whose it is, as many PDF.
+    let author = if c.author.trim().is_empty() { String::new() } else { format!("{}: ", c.author) };
+    format!("{} · {}{author}{text}", i + 1, if c.reply { "↳ " } else { "" })
+}
 /// `2026-12-21T10:30:00.000` as a day and an hour.
 fn when(d: &str) -> String {
     let (day, hour) = d.split_once('T').unwrap_or((d, ""));
@@ -76,8 +83,7 @@ impl SlidesView {
         let mut all = vec![];
         for i in 0..self.num() {
             for (k, c) in self.comments_of(i).iter().enumerate() {
-                let text: String = c.text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(120).collect();
-                all.push((i, k, format!("{} · {}{}: {text}", i + 1, if c.reply { "↳ " } else { "" }, c.author)));
+                all.push((i, k, said(i, c)));
             }
         }
         all
@@ -197,7 +203,10 @@ impl Content for Note {
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let mut v = vec![];
         if self.k.is_some() {
-            v.push(vec![Control::Muted(format!("{} · {}", self.comment.author, when(&self.comment.date)))]);
+            let said = [self.comment.author.trim().to_string(), when(&self.comment.date)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+            if !said.is_empty() {
+                v.push(vec![Control::Muted(said)]);
+            }
         }
         v.push(vec![Control::Lines { id: TEXT, width: 400., rows: 6 }]);
         let mut b = vec![];
@@ -393,6 +402,15 @@ mod tests {
         b.app.dialog_action(Act::Choose(LIST, 0));
         b.app.dialog_action(Act::Button(DELETE));
         assert!(b.app.slides().unwrap().comments_of(0).is_empty());
+    }
+    #[test]
+    fn one_without_an_author_has_no_colon_before() {
+        let c = |author: &str, reply: bool| {
+            let mut c = Comment::default();
+            (c.author, c.text, c.reply) = (author.into(), "Look\nhere".into(), reply);
+            c
+        };
+        assert_eq!([said(0, &c("", false)), said(0, &c("Ana", false)), said(1, &c(" ", true))], ["1 · Look here", "1 · Ana: Look here", "2 · ↳ Look here"]);
     }
     #[test]
     fn dates() {

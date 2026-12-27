@@ -550,6 +550,16 @@ impl WordView {
         }
     }
 
+    /// The page of the cursor has just begun: it is seen with the end of the one before, and not only its edge.
+    pub(crate) fn reveal_page(&mut self) {
+        let Some((_, b)) = self.sel.filter(|_| self.area[3] > 0.) else { return };
+        let top = self.top(b.page_idx) - self.area[3] as f64 / 3.;
+        if self.y < top {
+            self.scroll_to(true, top);
+        }
+        self.reveal_cursor();
+    }
+
     // ---------- Changes ----------
 
     /// Makes a change and lays out the pages again.
@@ -734,6 +744,11 @@ impl WordView {
         let v = self.editing.as_mut().map(|e| std::mem::take(&mut e.pending)).unwrap_or_default();
         self.edit(f, |e, sel| e.write(sel, s, &v))
     }
+    /// The same, and the space after some words that was chosen with them stays.
+    pub fn write_on_words(&mut self, f: &mut Fonts, s: &str) -> Result<(), String> {
+        let v = self.editing.as_mut().map(|e| std::mem::take(&mut e.pending)).unwrap_or_default();
+        self.edit(f, |e, sel| e.write_on_words(sel, s, &v))
+    }
     /// The same over what comes next.
     pub fn write_over(&mut self, f: &mut Fonts, s: &str) -> Result<(), String> {
         let v = self.editing.as_mut().map(|e| std::mem::take(&mut e.pending)).unwrap_or_default();
@@ -805,12 +820,12 @@ impl WordView {
             e.styles = e.ed.style_names();
         }
     }
-    pub fn crop(&self) -> Option<Clip> {
+    pub fn crop(&self, cut: bool) -> Option<Clip> {
         let (e, s) = (self.editing.as_ref()?, self.selection().ok()?);
         if self.has_ranges() {
             return e.ed.copy_ranges(&[self.more_texts(), vec![s]].concat());
         }
-        e.ed.copy(s)
+        if cut { e.ed.copy_to_cut(s) } else { e.ed.copy(s) }
     }
     /// Replaces the current match or all of them. Returns how many.
     pub fn replace(&mut self, f: &mut Fonts, de: &str, a: &str, look: &search::Format, all: bool) -> Result<usize, String> {
@@ -1177,7 +1192,7 @@ impl WordView {
         self.sel = Some((if extend { a } else { p }, p));
         if let Some(e) = &mut self.editing {
             (e.column, e.pending) = (new_col, vec![]);
-            e.ed.close_group();
+            e.ed.cursor_left();
         }
         self.reveal_cursor();
         true
@@ -1186,7 +1201,7 @@ impl WordView {
     pub(super) fn cursor_moved(&mut self) {
         if let Some(e) = &mut self.editing {
             (e.column, e.pending, e.hollow) = (None, vec![], None);
-            e.ed.close_group();
+            e.ed.cursor_left();
         }
     }
 }

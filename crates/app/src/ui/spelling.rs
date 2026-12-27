@@ -1264,6 +1264,24 @@ mod tests {
         assert_eq!(text(&mut b), "HOla. que ");
     }
 
+    /// A link that is written over goes on being it after a correction, that is undone alone.
+    #[test]
+    fn autocorrect_over_a_link() {
+        for (then, after) in [("tienda nueva de ", "Tienda nueva de "), ("HOla que tal ", "Hola que tal "), ("Ve -- qeu bien ", "Ve – que bien ")] {
+            let mut b = bench();
+            typed(&mut b, "web");
+            b.app.edit_word(|e, s| e.set_link((document::edit::TextPos { i: 0, ..s.0 }, s.1), "https://example.org/", ""));
+            b.app.spell_cmd(Oo::Autocorrect);
+            b.key(Key::Char('a'), true);
+            typed(&mut b, then);
+            assert_eq!(text(&mut b), after);
+            b.app.edit_word(|e, s| {
+                assert!((0..after.trim_end().len()).filter(|i| after.is_char_boundary(*i)).all(|i| e.link_at(document::edit::TextPos { i: i as u32, ..s.0 }).is_some()), "{then}");
+                Ok(s)
+            });
+        }
+    }
+
     /// The letters that were there stay, struck out: the cursor does not lose its place.
     #[test]
     fn autocorrect_with_the_changes_tracked() {

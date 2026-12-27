@@ -3,7 +3,8 @@
 use super::super::apart::size;
 use super::*;
 use ::spreadsheet::cells::Side;
-use ::spreadsheet::data::{ColumnKind, Columns, Split, Series, Unit};
+use ::spreadsheet::fill::{self, Begun};
+use ::spreadsheet::data::{ColumnKind, Columns, Split, Series, Start, Unit};
 use ::spreadsheet::{letters, Sheet, Range, Workbook, Kind as CellKind, MAX_COLS, MAX_ROWS};
 
 const KINDS: [&str; 4] = ["Lineal", "Geométrica", "Fecha", "Autorrelleno"];
@@ -178,8 +179,13 @@ impl App {
                 // «ene-26» goes on with the next month, and a text with what the handle would put.
                 let month = date && first.is_some_and(|x| l.styles.format(x.style).is_month());
                 let text = first.is_some_and(|x| matches!(x.kind, CellKind::SharedStr | CellKind::Inline));
-                let d = FillSeries { sheet, range: r, way: in_rows as usize, kind: if text { 3 } else if date { 2 } else { 0 }, unit: if month { 2 } else { 0 }, f1904: l.f1904 };
-                (Box::new(d), vec![(1, "1".into()), (2, String::new()), (3, String::new())], if text { 11 } else { 1 })
+                let mut d = FillSeries { sheet, range: r, way: in_rows as usize, kind: if text { 3 } else if date { 2 } else { 0 }, unit: if month { 2 } else { 0 }, f1904: l.f1904, step: "1".into(), begun: None, chosen: false };
+                if !text {
+                    d.propose(l, &h, false);
+                }
+                let step = d.step.clone();
+                let first = if d.kind == 3 { 11 } else { 1 };
+                (Box::new(d), vec![(1, step), (2, String::new()), (3, String::new())], first)
             }
             Open::Sort => {
                 let r = data_range(&h, r, cell);
@@ -251,6 +257,34 @@ struct FillSeries {
     kind: usize,
     unit: usize,
     f1904: bool,
+    /// The increment it proposes, as it is written.
+    step: String,
+    /// With all its digits, if the first cells begin it: they are not written again.
+    begun: Option<f64>,
+    /// Whether somebody chose the kind or the unit: then it may write over what there is, as in Excel.
+    chosen: bool,
+}
+impl FillSeries {
+    /// What the first cells begin: going on with it leaves them as they are. `kept`: the kind was chosen.
+    fn propose(&mut self, l: &Workbook, h: &Sheet, kept: bool) {
+        let begun = fill::begun(l, h, self.range, WAYS[self.way].1, kept && self.kind == 1);
+        let (kind, unit, step) = match begun {
+            Some(Begun::Step(d)) => (0, self.unit, d),
+            Some(Begun::Times(q)) => (1, self.unit, q),
+            Some(Begun::Days(d)) => (2, 0, d as f64),
+            Some(Begun::Months(m)) if m % 12 == 0 => (2, 3, (m / 12) as f64),
+            Some(Begun::Months(m)) => (2, 2, m as f64),
+            Some(Begun::Other) => (3, self.unit, 1.),
+            None => (self.kind, self.unit, 1.),
+        };
+        self.begun = None;
+        if kept && kind != self.kind {
+            self.step = "1".into();
+            return;
+        }
+        self.begun = begun.filter(|x| *x != Begun::Other).map(|_| step);
+        (self.kind, self.unit, self.step) = (kind, unit, ooxml::format::general(step, 12));
+    }
 }
 impl Content for FillSeries {
     fn title(&self) -> String {
@@ -280,30 +314,49 @@ impl Content for FillSeries {
         f.push(vec![Control::Muted("Sin límite, llena lo elegido.".into())]);
         f
     }
-    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
+    fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
         match a {
             Act::Choose(10, i) => self.way = i as usize % WAYS.len(),
-            Act::Choose(11, i) => self.kind = i as usize % KINDS.len(),
-            Act::Choose(12, i) => self.unit = i as usize % UNITS.len(),
-            _ => {}
+            Act::Choose(11, i) => (self.kind, self.chosen) = (i as usize % KINDS.len(), true),
+            Act::Choose(12, i) => {
+                self.unit = i as usize % UNITS.len();
+                (self.begun, self.chosen) = (None, true);
+                return;
+            }
+            _ => return,
+        }
+        // One that somebody wrote stays.
+        if self.kind == 3 || d.text(1) != self.step {
+            return;
+        }
+        if let Some((l, h)) = app.sheet_view().and_then(|v| Some((&v.workbook, v.workbook.sheets.get(self.sheet)?))) {
+            self.propose(l, h, true);
+            d.fields.insert(1, TextField::new(&self.step));
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let (sheet, side) = (self.sheet, WAYS[self.way].1);
         if self.kind == 3 {
-            let r = self.range;
-            return app.dialog_apart(size(&r), move |e, l| e.auto_fill(l, sheet, r, side), |app, done| {
+            let (r, keep) = (self.range, !self.chosen);
+            let vertical = matches!(side, Side::Down | Side::Up);
+            if vertical && r.f0 == r.f1 || !vertical && r.c0 == r.c1 {
+                return Err("Elige hasta dónde llenar o pon un límite".into());
+            }
+            return app.dialog_apart(size(&r), move |e, l| e.auto_fill(l, sheet, r, side, keep), |app, done| {
                 if let Some(v) = app.sheet_view() {
                     v.choose(done);
                 }
             }).map(drop);
         }
         let value = |t: &str| ::spreadsheet::input::number(t, ::spreadsheet::eval::today(self.f1904), self.f1904).map(|x| x.0);
+        // The one proposed may have more digits than those that are seen.
+        let begun = self.begun.filter(|_| d.text(1) == self.step);
         let start = match d.text(3).trim() {
-            "" => None,
-            t => Some(value(t).ok_or("El valor inicial tiene que ser un número o una fecha")?),
+            "" if begun.is_some() || !self.chosen && d.text(1) == self.step => Start::Begun,
+            "" => Start::First,
+            t => Start::Is(value(t).ok_or("El valor inicial tiene que ser un número o una fecha")?),
         };
-        let step = quantity(d.text(1), None).ok_or("El incremento tiene que ser un número")?;
+        let step = begun.or_else(|| quantity(d.text(1), None)).ok_or("El incremento tiene que ser un número")?;
         let lim = d.text(2).trim();
         let limit = match lim {
             "" => None,
