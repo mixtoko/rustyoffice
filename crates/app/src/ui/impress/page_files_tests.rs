@@ -139,6 +139,11 @@ fn hidden_pages_come_out_if_chosen() {
         assert_eq!(leaves(&f), want);
         std::fs::remove_file(f).unwrap();
     }
+    // In another drawing it is still hidden, and still there.
+    b.app.pages_in_a_drawing(&[1, 2]).unwrap();
+    let e = b.app.slides().unwrap().editor.as_mut().unwrap();
+    assert_eq!((e.num(), e.hidden(0), e.hidden(1)), (2, true, false));
+    b.app.choose(0);
     let id = b.app.tabs[0].id;
     b.app.slides().unwrap().extra.pages_out = Some(PagesOut::Asked(vec![vec![0], vec![1], vec![2, 3]]));
     b.app.write_parts(id, dir.to_path_buf());

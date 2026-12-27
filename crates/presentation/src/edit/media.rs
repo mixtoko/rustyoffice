@@ -232,6 +232,18 @@ fn write_cut(a: &mut Tree, shape: u32, was: &MediaCut, c: &MediaCut, rel: Option
     if done { Ok(()) } else { Err("no se puede".into()) }
 }
 
+/// `cNvPr` ids of the clips among some shapes, also inside groups.
+pub(super) fn clip_ids(t: &Elem, shapes: &[u32]) -> std::collections::BTreeSet<String> {
+    let of = |f: &Elem| {
+        let nv = f.child("nvPicPr")?;
+        nv.child("nvPr")?.elems().any(|e| matches!(e.local(), "videoFile" | "audioFile" | "quickTimeFile")).then_some(())?;
+        nv.child("cNvPr")?.attr("id")
+    };
+    let mut o = std::collections::BTreeSet::new();
+    t.elems().filter(|f| shapes.contains(&f.id)).for_each(|f| f.walk(&mut |e| o.extend(e.is("pic").then(|| of(e)).flatten())));
+    o
+}
+
 /// The pictures of a slide and where each one is seen, also those inside groups.
 fn pictures(t: &Elem) -> Vec<(&Elem, Xf)> {
     fn go<'a>(t: &'a Elem, groups: &mut Vec<Within>, v: &mut Vec<(&'a Elem, Xf)>) {
@@ -656,6 +668,33 @@ mod tests {
             let (seen, turn) = boxes(&mut e, film);
             assert!(c.len() == 1 && c[0].shape == film, "{step}");
             assert!(c[0].bbox.iter().zip(seen).all(|(a, b)| (a - b).abs() < 0.1) && (c[0].turn - turn).abs() < 0.1, "{step}: {:?} {seen:?} {turn}", c[0]);
+        }
+    }
+    /// It starts when it did, as loud and as many times: only the other effects of what is grouped go.
+    #[test]
+    fn a_clip_plays_the_same_once_grouped() {
+        for start in [MediaStart::Auto, MediaStart::Effect(crate::animation::Start::Click), MediaStart::OnIt] {
+            let mut e = Editor::blank();
+            let film = e.insert_media(0, b"\0\0\0\x18ftypmp42".to_vec(), "mp4", "video/mp4", "a.mp4", b"\x89PNG\r\n\x1a\n".to_vec(), (160., 90.)).unwrap();
+            let s = e.insert_shape(0, 0, [10., 10., 50., 50.]).unwrap();
+            e.set_effect(0, &[film], Some((crate::animation::Effect::Fade, false))).unwrap();
+            e.set_effect(0, &[s], Some((crate::animation::Effect::Appear, false))).unwrap();
+            let how = MediaPlay { start, looping: true, hide: true, ..Default::default() };
+            e.set_media_play(0, film, &how).unwrap();
+            e.touch(0).unwrap().0.root.walk_mut(&mut |x| if x.is("cMediaNode") { x.set_attr("vol", "40000") });
+            let (sound, orders) = (e.media_sound(0, film), e.effects(0).concat().into_iter().filter(|a| matches!(a.effect, crate::animation::Effect::Media(_))).count());
+            let g = e.group_shapes(0, &[(s, [10., 10., 50., 50.]), (film, [300., 100., 160., 90.])]).unwrap();
+            let b = e.bytes().unwrap();
+            testdir::package::check("a clip in a group", &b);
+            let mut again = Editor::new(b).unwrap();
+            for e in [&mut e, &mut again] {
+                let c = e.media(0).remove(0).shape;
+                assert_eq!((e.media_play(0, c), e.media_sound(0, c)), (how, sound), "{start:?}");
+                let left = e.effects(0).concat();
+                assert!(left.len() == orders && left.iter().all(|a| a.id == c), "{start:?} {left:?}");
+            }
+            e.ungroup(0, g).unwrap();
+            assert_eq!((e.media_play(0, film), e.media_sound(0, film)), (how, sound), "{start:?}");
         }
     }
     #[test]

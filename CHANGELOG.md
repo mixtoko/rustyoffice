@@ -39,6 +39,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 
 ### Fixed
+- **RustyImpress: a video or a sound that is grouped still plays as it did**: when it starts, how loud and how many times. Grouping it left it waiting for a click.
+- RustyImpress: changing the size of the slides changes the pictures of a summary zoom with it, also for PowerPoint.
 - RustyWriter: what is typed over a part of a text that is struck out goes in its order. The first letter was left after the others, and Backspace did not take it away.
 - **RustyImpress on macOS: a presentation with sound is exported as a video to its end.** The export could wait for ever. And if the encoder of the system stops, it says so.
 - RustyWriter: a damaged document with an endless font name no longer takes gigabytes of memory when it is saved as a web page.
