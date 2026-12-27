@@ -275,7 +275,6 @@ impl Editor {
             _ => vec![],
         }
     }
-    /// The same with every option: whole words, regular expressions.
     /// The shapes with text of a slide and the bodies of these, in the order in which they are searched.
     pub fn bodies_in_order(&mut self, slide: usize) -> Vec<(u32, u32)> {
         let mut v = vec![];
@@ -284,6 +283,7 @@ impl Editor {
         }
         v.iter().map(|b| (b.0, b.1.id)).collect()
     }
+    /// The same with every option: whole words, regular expressions.
     pub fn find_pattern(&mut self, pattern: &search::Pattern) -> Vec<Match> {
         let mut v = vec![];
         if pattern.no_text() {
