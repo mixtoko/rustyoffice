@@ -109,7 +109,7 @@ Data(Tool(Menu(Sparklines)))	sparkline; in-cell chart
 Dialog(Open(Columns))	split text; split column; convert text to columns; separate columns; split text into columns; split first and last names
 Dialog(Calc(Changes(Record)))	track changes; highlight changes
 Data(Group(true))	collapse rows; outline; group data; !group
-BordersMenu	cell borders; lines around cells; draw border
+BordersMenu	cell borders; lines around cells; draw border; draw cell border
 Dialog(Calc(More(Show(Gridlines))))	remove gridlines; hide gridlines; gridlines; turn off gridlines
 PasteValues	paste special
 Decimals(1)	increase decimal; add decimal place
@@ -151,6 +151,11 @@ Dialog(Calc(Cells(Fill(Down))))	copy from cell above
 PageMenu	page style; page styles
 Data(CsvOutput)	export as csv; save as csv
 Data(DDesign)	pivottable options
+~Cambiar de ventana	open windows
+~Elegir todas las hojas	group sheets
+~Fecha de hoy	insert current date; insert date; current date
+~Desplegar la lista de la celda	selection list; pick from drop-down list
+~Cuadro de nombre	select range; go to cell
 =writer
 WriterLayout(Blank)	hide whitespace; show white space
 ~Quitar hipervínculo	remove link; delete hyperlink; unlink
@@ -257,6 +262,9 @@ Lists(Chapters)	outline numbering; chapter numbering
 Lists(Custom)	define new number format; define new multilevel list
 Shared(File(Reload))	undo all
 Spell(Check)	editor
+~Ir al principio del documento	beginning of document; first page
+~Ir al final del documento	last page
+~Cambiar de ventana	open windows
 =impress
 Ribbon(Part(Slides(Show(0))))	presenter view; use presenter view; two screens; presenter mode
 Print	handouts; print handouts; print notes; slides per page; several slides on a sheet
@@ -270,7 +278,7 @@ Impress(Extra(Obj(Object(Properties))))	format shape; shape effects; shadow; ref
 Impress(Extra(Obj(Object(Style))))	shape styles; quick styles; style gallery
 Shared(Recolor)	remove background; set transparent color; transparent background; artistic effects; corrections
 Shared(File(Lighter))	compress pictures; reduce file size; minimize presentation
-Impress(Extra(Obj(Deck(Import))))	reuse slides; insert slides from file; merge presentations
+Impress(Extra(Obj(Deck(Import))))	reuse slides; insert slides from file; merge presentations; slides from outline
 Impress(Extra(Obj(ClickAction)))	action buttons; interaction; link to a slide; run a program
 Impress(Extra(InsertMedia))	insert video; insert music; sound; movie; video; audio; insert audio; add music; background music
 Impress(Extra(Rehearse))	rehearse timings; rehearse with coach; timer; stopwatch; time the presentation
@@ -352,6 +360,7 @@ Impress(Master(Film))	animated gif; create an animated gif
 SaveAs	save as powerpoint show
 Shared(UsualShape)	set as default shape
 Ribbon(Part(Slides(Stays)))	slide timing; advance after
+~Cambiar de ventana	open windows
 =draw
 Shared(ToDiagram)	convert to smartart
 Impress(Master(BackgroundMenu))	format background; background styles; background color; background picture; change background; slide background

@@ -166,6 +166,8 @@ impl App {
             v.push(of("Quitar hipervínculo", Action::Writer(crate::ui::writer::Extra::RemoveLink)));
             v.push(of("Duplicar", Action::WriterLayout(crate::ui::writer_layout::Am::Duplicate)));
         }
+        let loose = self.loose_orders();
+        v.extend(loose.iter().map(|x| (crate::lang::tr(x.0).to_string(), String::new(), x.2)));
         (self.menu_pos, self.menu) = (pos, menu);
         if let Some(p) = self.tabs.get_mut(self.current) {
             p.note = note;
@@ -183,7 +185,7 @@ impl App {
                 continue;
             }
             seen.push(order);
-            let keys = crate::lang::shortcut(self.keys_of(order)).into_owned();
+            let keys = crate::lang::shortcut(loose.iter().find(|x| x.2 == order).map_or(self.keys_of(order), |x| x.1)).into_owned();
             let shown = if from.is_empty() { name.clone() } else { format!("{name}   ({from})") };
             out.push(Item { text: format!("{shown}\t{keys}"), all: folded(&format!("{from} {name}")), name: folded(&name), others: vec![], order });
         }

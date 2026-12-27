@@ -797,7 +797,12 @@ impl Editor {
     /// Inserts a floating shape or text box next to the cursor.
     pub fn insert_shape(&mut self, sel: Selection, f: &NewShape) -> R<Selection> {
         let n = self.max_docpr() + 1;
-        let (w, h) = (f.width.clamp(4., 2000.), if f.kind == ShapeKind::Line { f.height.abs().min(2000.) } else { f.height.clamp(4., 2000.) });
+        let (w, h) = match f.kind {
+            // Flat or upright, but not a point.
+            ShapeKind::Line if f.height.abs() >= 4. => (f.width.clamp(0., 2000.), f.height.abs().min(2000.)),
+            ShapeKind::Line => (f.width.clamp(4., 2000.), f.height.abs()),
+            _ => (f.width.clamp(4., 2000.), f.height.clamp(4., 2000.)),
+        };
         let flip = if f.kind == ShapeKind::Line && f.height < 0. { " flipV=\"1\"" } else { "" };
         let geo = match f.kind {
             ShapeKind::Rectangle | ShapeKind::TextBox => "rect",

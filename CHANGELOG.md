@@ -4,6 +4,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 ### Changed
+- **RustyWriter: a document with thousands of notes answers at once**: typing in an endnote, and adding, deleting or undoing a note, only work out the page that is touched and the numbers after it. With 20,000 of them each letter of an endnote took a second. So do letters in documents with thousands of comments or of pictures beside the text, and Enter in a paragraph that has any of them.
+- **Find a Command also has what was only in a key, a tab or a box**: the start and the end of a document, a vertical line, the open windows, all the sheets, the date of today, the list of a cell and the Name Box. "Slides from outline" finds the order that brings them.
 - Converting a document to PDF or to another format from the command line no longer does what is only for the window: a small DOCX to PDF takes 2.4% less work.
 - **RustyImpress: the right button on the mark of a comment gives Reply, Edit, Resolve and Delete.** It was the menu of the slide.
 - RustyDraw: the name offered when extracting pages says which ones they are: "report 1,3-5" and not "report 1-5".
@@ -40,6 +42,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 
 ### Fixed
+- RustyWriter: a line drawn straight down is upright. It ended a little to the right.
 - **RustyCalc: the password of a sheet or of the workbook structure protected in Excel is not lost when saving to ODS**: RustyOffice still asks for it, also after going back to XLSX. ODF has no place for it, and the notice says that in other programs the sheet stays protected but can be unprotected without it.
 - RustyCalc: resting the pointer on a cell whose `HYPERLINK` has to look through more than 20,000 cells shows where it leads. It was only known with the click.
 - **RustyWriter: with changes tracked, accepting everything gives what would have been written without tracking** in more long jobs: typing over a table that somebody else added no longer joins the line after it, paragraphs joined by a struck out end move as one and are not joined to the last of the document, and a new table does not cut them.
