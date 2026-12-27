@@ -120,7 +120,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
             if let Some(c) = l.part(&d) {
                 let v = super::comments::from_pptx(&c.node, &who);
                 if v.iter().any(|c| c.answer) {
-                    l.p.warnings.insert("las respuestas a los comentarios se guardan como comentarios sueltos, uno detrás de otro".into());
+                    l.p.warnings.insert("otros programas verán las respuestas a los comentarios como comentarios sueltos, uno detrás de otro".into());
                 }
                 lam.comments.extend(v);
             }

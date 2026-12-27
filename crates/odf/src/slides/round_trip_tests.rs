@@ -623,3 +623,36 @@ fn the_lists_of_a_comparison_are_not_as_their_headings() {
     };
     assert_eq!([style("Text1<"), style("Text2<"), style("Text3<"), style("Text4<")], [(false, false), (true, true), (false, false), (true, true)], "{c}");
 }
+
+/// An answer is still one in an ODP and in an ODG, also in the wrong order and when it was of a newer program.
+#[test]
+fn answers_to_comments_are_still_answers() {
+    use presentation::edit::Editor;
+    let of = |e: &mut Editor| e.comments(0).iter().map(|c| (c.text.clone(), c.reply, c.author.clone())).collect::<Vec<_>>();
+    let mut e = Editor::blank();
+    for (who, text) in [("Ana", "One"), ("Luis", "Two")] {
+        e.add_comment(0, who, text, (72., 36.)).unwrap();
+    }
+    e.reply_comment(0, 0, "Luis", "To one").unwrap();
+    e.reply_comment(0, 1, "Ana", "To one again").unwrap();
+    e.reply_comment(0, 3, "Ana", "To two").unwrap();
+    let was = of(&mut e);
+    assert_eq!(was.iter().map(|c| c.1).collect::<Vec<_>>(), [false, true, true, false, true]);
+    let mut b = e.bytes().unwrap();
+    for drawing in [false, true, false] {
+        let out = if drawing { super::from_pptx_drawing(&b) } else { super::from_pptx(&b) }.unwrap();
+        if let Some(d) = std::env::var_os("ODF_VOLCAR") {
+            std::fs::write(std::path::Path::new(&d).join("answers.pptx"), &b).unwrap();
+            std::fs::write(std::path::Path::new(&d).join("answers.odp"), &out.bytes).unwrap();
+        }
+        assert_eq!(part(&out.bytes, "content.xml").matches(" ro:answer=\"true\"").count(), 3);
+        b = super::to_pptx(&out.bytes).unwrap().bytes;
+        testdir::package::check("answers", &b);
+        let mut e = Editor::new(b).unwrap();
+        assert_eq!(of(&mut e), was);
+        // One more is written with the others.
+        e.reply_comment(0, 0, "Eva", "Late").unwrap();
+        e.delete_comment(0, 3).unwrap();
+        b = e.bytes().unwrap();
+    }
+}

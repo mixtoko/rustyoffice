@@ -39,6 +39,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 
 ### Fixed
+- **RustyImpress and RustyDraw: a reply to a comment is still a reply in ODP and ODG**. It came back as a comment on its own. OpenDocument has no way to say it: LibreOffice shows them one after another, and drops it if it saves the file. Comments of drawings can be answered too.
 - **RustyDraw: tables and charts turn with their page**, with their text, and can still be written in. They stayed upright. In ODG, LibreOffice shows the charts turned and the tables upright, in the same place.
 - **RustyImpress: a video or a sound that is grouped still plays as it did**: when it starts, how loud and how many times. Grouping it left it waiting for a click.
 - RustyImpress: changing the size of the slides changes the pictures of a summary zoom with it, also for PowerPoint.

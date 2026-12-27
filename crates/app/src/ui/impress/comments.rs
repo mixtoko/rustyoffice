@@ -28,8 +28,6 @@ struct Note {
     k: Option<usize>,
     comment: Comment,
     count: usize,
-    /// Whether it can be answered: in a drawing, the file could not say it.
-    answers: bool,
 }
 struct Comments {
     /// Slide, place in it and what is shown.
@@ -156,8 +154,8 @@ impl App {
                 c
             }
         };
-        let (text, answers) = (comment.text.clone(), !v.is_drawing());
-        self.open_dialog(Box::new(Note { slide: i, k, comment, count: list.len(), answers }), vec![(TEXT, text)], TEXT);
+        let text = comment.text.clone();
+        self.open_dialog(Box::new(Note { slide: i, k, comment, count: list.len() }), vec![(TEXT, text)], TEXT);
         // The cursor goes after what is written, not over it.
         if let Some(c) = self.dialog.as_mut().and_then(|d| d.fields.get_mut(&TEXT)) {
             c.set(c.text.len(), false);
@@ -256,7 +254,7 @@ impl Content for Note {
         }
         v.push(vec![Control::Lines { id: TEXT, width: 400., rows: 6 }]);
         let mut b = vec![];
-        if self.k.is_some() && self.answers {
+        if self.k.is_some() {
             b.push(Control::Button { id: REPLY, text: "Responder…".into() });
         }
         if self.k.is_some() {
