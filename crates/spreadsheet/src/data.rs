@@ -4,7 +4,7 @@ use ooxml::light_sort::LightSort as _;
 use crate::cells::Side;
 use crate::edit::{Content, Editor, R, MAX_CELLS};
 use crate::eval::{cell_value, Value};
-use crate::{functions, Range, Sheet, Workbook};
+use crate::{fill, functions, Kind, Range, Sheet, Workbook};
 use ooxml::format::{date, series};
 use std::collections::HashSet;
 
@@ -203,15 +203,24 @@ fn dated(t: &str, order: &str) -> Option<String> {
     fine.then(|| format!("{y:04}-{m:02}-{d:02}{}", rest.replacen('T', " ", 1)))
 }
 
+/// Where a series starts.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Start {
+    /// In what the first cells have.
+    First,
+    /// The same, and it goes on after them, up to the next cell with something: nothing written changes.
+    Begun,
+    /// There, and it is written in the first cells.
+    Is(f64),
+}
 impl Editor {
     /// Fills the range with a series that starts in its first row (or column).
     pub fn fill_series(&mut self, l: &mut Workbook, i: usize, r: Range, in_rows: bool, kind: Series, step: f64, limit: Option<f64>) -> R<Range> {
-        self.series(l, i, r, if in_rows { Side::Right } else { Side::Down }, kind, step, limit, None)
+        self.series(l, i, r, if in_rows { Side::Right } else { Side::Down }, kind, step, limit, Start::First)
     }
-    /// Fills the range with a series towards a side. `start` is written in the first cells;
-    /// without it, what they have is where the series starts.
+    /// Fills the range with a series towards a side.
     #[allow(clippy::too_many_arguments)]
-    pub fn series(&mut self, l: &mut Workbook, i: usize, r: Range, side: Side, kind: Series, step: f64, limit: Option<f64>, start: Option<f64>) -> R<Range> {
+    pub fn series(&mut self, l: &mut Workbook, i: usize, r: Range, side: Side, kind: Series, step: f64, limit: Option<f64>, start: Start) -> R<Range> {
         if !step.is_finite() || step == 0. && kind != Series::Linear {
             return Err("El incremento no vale".into());
         }
@@ -227,6 +236,8 @@ impl Editor {
         let down = if kind == Series::Geometric { step.abs() < 1. } else { step < 0. };
         let mut v = vec![];
         let mut until = r;
+        // How far it gets, and whether there is where to go on from, even if nothing is left to write.
+        let (mut far, mut kept) = (0, false);
         for k in 0..lines {
             let place = |n: u32| match side {
                 Side::Down => (r.f0 + n, r.c0 + k),
@@ -236,18 +247,41 @@ impl Editor {
             };
             let (f0, c0) = place(0);
             let x0 = match (start, cell_value(l, h, f0, c0)) {
-                (Some(x), _) | (None, Value::Num(x)) => x,
+                (Start::Is(x), _) | (_, Value::Num(x)) => x,
                 _ => continue,
             };
             let style = h.style(f0, c0);
-            if start.is_some() {
+            let days = l.styles.format(style).is_date();
+            let written = |n: u32| match place(n) {
+                _ if start != Start::Begun => None,
+                (f, c) => h.cell(f, c).filter(|x| x.kind == Kind::Num).and_then(|x| l.number(x)),
+            };
+            let mut begun = true;
+            kept |= start == Start::Begun;
+            // Where the next cell with something is, once it leaves the first ones.
+            let mut next = u32::MAX;
+            if matches!(start, Start::Is(_)) {
                 v.push((f0, c0, Some(Content::from_value(Value::Num(x0))), Some(style)));
             }
             let mut x = x0;
             for n in 1..len {
+                begun &= start == Start::Begun;
+                if let Some(y) = Some(n).filter(|_| begun).and_then(written) {
+                    (x, far) = (y, far.max(n));
+                    continue;
+                }
+                if std::mem::take(&mut begun) {
+                    let ((f0, c0), (f1, c1)) = (place(n), place(len - 1));
+                    let rest = Range { f0: f0.min(f1), c0: c0.min(c1), f1: f0.max(f1), c1: c0.max(c1) };
+                    let there = h.in_range(rest).filter(|x| x.1.is_written());
+                    next = there.map(|(f, c)| f.abs_diff(place(0).0) + (c.col as u32).abs_diff(place(0).1)).min().unwrap_or(u32::MAX);
+                }
+                if n >= next {
+                    break;
+                }
                 x = match kind {
                     // From the first one, so that the error does not add up.
-                    Series::Linear => x0 + step * n as f64,
+                    Series::Linear => fill::along(x0, step, n as f64, days),
                     Series::Geometric => x * step,
                     Series::Date(u) => match add_to_date(x0, u, step * n as f64, f1904) {
                         Some(d) => d,
@@ -258,23 +292,26 @@ impl Editor {
                     break;
                 }
                 let (f, c) = place(n);
+                far = far.max(n);
                 v.push((f, c, Some(Content::from_value(Value::Num(x))), Some(style)));
                 if v.len() as u64 > MAX_CELLS {
                     return Err("Son demasiadas celdas de una vez".into());
                 }
             }
         }
-        if v.is_empty() {
+        if v.is_empty() && !kept {
             return Err("La primera celda tiene que ser un número o una fecha".into());
         }
         if limit.is_some() {
-            let far = v.iter().map(|x| if in_rows { x.1 } else { x.0 });
             match side {
-                Side::Down => until.f1 = far.max().unwrap_or(r.f0),
-                Side::Right => until.c1 = far.max().unwrap_or(r.c0),
-                Side::Up => until.f0 = far.min().unwrap_or(r.f1),
-                Side::Left => until.c0 = far.min().unwrap_or(r.c1),
+                Side::Down => until.f1 = r.f0 + far,
+                Side::Right => until.c1 = r.c0 + far,
+                Side::Up => until.f0 = r.f1 - far,
+                Side::Left => until.c0 = r.c1 - far,
             }
+        }
+        if v.is_empty() {
+            return Ok(until);
         }
         if !in_rows && self.in_bulk(l, i, until, true) {
             v.sort_unstable_by_key(|x| (x.0, x.1));

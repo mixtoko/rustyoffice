@@ -598,3 +598,18 @@ fn new_columns_do_not_share_a_name() {
     assert_eq!(l.sheets[0].tables[0].columns[4], "12,40 €");
     assert!(matches!(crate::eval::cell_value(&l, &l.sheets[0], 0, 4), Value::Txt(t) if t == "12,40 €"));
 }
+
+/// Days added up, or how far apart they are, are not a day of 1900; the last of them is a day.
+#[test]
+fn the_totals_of_some_days() {
+    use crate::tables::Function::*;
+    let mut q = crate::blank::template("Uno");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    e.write(&mut l, 0, ["Alta", "01/01/2026", "03/01/2026"].iter().enumerate().map(|(f, t)| (f as u32, 0, t.to_string())).collect()).unwrap();
+    e.create_table(&mut l, 0, Range::read("A1:A3").unwrap(), true, None).unwrap();
+    for (x, t) in [(StdDev, "1,414213562"), (Max, "03/01/2026"), (StdDev, "1,414213562"), (Average, "02/01/2026"), (Sum, "92048")] {
+        e.set_total(&mut l, 0, 0, 0, Total::Function(x)).unwrap();
+        assert_eq!(l.visible(&l.sheets[0], 3, 0), t, "{x:?}");
+    }
+}

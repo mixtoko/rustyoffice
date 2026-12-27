@@ -676,12 +676,7 @@ impl Editor {
         n.totals = true;
         n.range.f1 = below;
         if n.totals_row.iter().all(|x| *x == Total::None) {
-            let last = n.columns.len() - 1;
-            let numbers = l.sheets[i].in_range(Range { f0: r.f0 + t.header as u32, c0: r.c1, ..r }).any(|(_, c)| c.kind == Kind::Num);
-            n.totals_row[last] = Total::Function(if numbers { tables::Function::Sum } else { tables::Function::Count });
-            if last > 0 {
-                n.totals_row[0] = Total::Label(label("Total").to_string());
-            }
+            n.totals_row = first_totals(&l.sheets[i], &t);
         }
         let n = n.clone();
         self.swap_tables(l, i, v);
@@ -697,8 +692,10 @@ impl Editor {
         let Total::Function(x) = t.totals_row[j] else { return Ok(()) };
         let own = l.styles.format(l.sheets[i].style(f, c));
         let Some(column) = column_format(l, i, t, c) else { return Ok(()) };
+        // What some days are apart, or add up to, is a number and not a day of 1900.
+        let days = matches!(x, StdDev | Sum) && crate::inherit::is_day_format(&ooxml::format::Format::parse(&column));
         // How many there are are not euros: what a sum left there goes.
-        let code = match matches!(x, Sum | Average | Max | Min | StdDev) {
+        let code = match matches!(x, Sum | Average | Max | Min | StdDev) && !days {
             true if own.is_general() => column,
             false if own.code() == column => "General".into(),
             _ => return Ok(()),
@@ -1140,6 +1137,20 @@ fn grow(l: &Workbook, h: &Sheet, v: &[(u32, u32, String)]) -> Option<(Vec<Table>
     changed.then_some((out, extra, names))
 }
 
+/// What the totals row of a table shows when it has never had one: how much its last column adds up to, or how
+/// many there are in it.
+pub fn first_totals(h: &Sheet, t: &Table) -> Vec<Total> {
+    let mut v = vec![Total::None; t.columns.len()];
+    let r = t.range;
+    let numbers = h.in_range(Range { f0: r.f0 + t.header as u32, c0: r.c1, ..r }).any(|(_, c)| c.kind == Kind::Num);
+    if let Some(x) = v.first_mut().filter(|_| t.columns.len() > 1) {
+        *x = Total::Label(label("Total").to_string());
+    }
+    if let Some(x) = v.last_mut() {
+        *x = Total::Function(if numbers { tables::Function::Sum } else { tables::Function::Count });
+    }
+    v
+}
 /// The number format of a column of a table: that of its last number with one, with as many decimals as the one
 /// that shows the most of those that are otherwise the same. «97000 €» may be under «95.000,50 €».
 fn column_format(l: &Workbook, i: usize, t: &Table, c: u32) -> Option<String> {

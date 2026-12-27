@@ -97,12 +97,15 @@ Dialog(Calc(Cells(Calculation)))	càlcul manual; càlcul iteratiu; referència c
 Dialog(Calc(More(Special)))	vés a especial; cel·les en blanc; cel·les visibles
 Dialog(Calc(More(Clear)))	esborra-ho tot; esborra els formats; esborra els comentaris; suprimeix el contingut
 Dialog(Calc(Cells(Series)))	emplena una sèrie; emplenament automàtic; numera les files
-Dialog(Open(Protect(Some(0))))	protegeix el full; bloca les cel·les
+Dialog(Open(Protect(Some(0))))	protegeix el full; bloca les cel·les; només de lectura
+Dialog(Calc(More(Checkboxes(true))))	checkbox; casella de selecció
+Data(Tool(Table(2)))	treu la taula
+Dialog(Calc(More(Case(Upper))))	canvia majúscules i minúscules
 OpenHeaderFooter(false)	capçalera i peu de pàgina; número de pàgina
 NewSheet	full nou; insereix un full
 Data(Tool(Slicers))	segmentació de dades; segmentador
 Data(Tool(Menu(Sparklines)))	minigràfic; gràfic en una cel·la
-Dialog(Open(Columns))	text en columnes; separa el text; divideix la columna; separa columnes
+Dialog(Open(Columns))	text en columnes; separa el text; divideix la columna; separa columnes; separa noms i cognoms
 Dialog(Calc(Changes(Record)))	control de canvis; ressalta els canvis
 Data(Group(true))	agrupa les files; esquema; agrupa
 BordersMenu	vores de les cel·les; línies de les cel·les

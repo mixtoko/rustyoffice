@@ -136,7 +136,7 @@ pub(crate) struct Step {
     after: u64,
     pub(crate) what: What,
     /// Sheet and cells to show.
-    focus: (usize, Range),
+    pub(crate) focus: (usize, Range),
     pub(crate) weight: usize,
     /// The recorded changes it added.
     grown: Option<Grown>,
@@ -1584,7 +1584,11 @@ impl Editor {
         let mut v = vec![];
         for (f, row) in rows.into_iter().enumerate() {
             for (c, t) in row.into_iter().enumerate() {
-                v.push((en.0.saturating_add(f as u32), en.1.saturating_add(c as u32), if t.starts_with('=') && self.read(l, i, en.0.saturating_add(f as u32), en.1.saturating_add(c as u32), &t).is_err() { format!("'{t}") } else { t }));
+                let (f, c) = (en.0.saturating_add(f as u32), en.1.saturating_add(c as u32));
+                let broken = t.starts_with('=') && self.read(l, i, f, c, &t).is_err();
+                // An account is not a number: it would lose its last figures.
+                let long = self.csv.is_none() && input::loses_digits(&t) && !l.styles.format(l.sheets[i].style(f, c)).is_text() && input::typed(&t, 0., false).is_some();
+                v.push((f, c, if broken || long { format!("'{t}") } else { t }));
             }
         }
         let r = bbox(v.iter().map(|x| (x.0, x.1))).unwrap_or(Range::single(en.0, en.1));

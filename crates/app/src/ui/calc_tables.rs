@@ -5,7 +5,7 @@ use crate::ui::dialog::{Act, Content, Control, Dialog};
 use crate::ui::pointing::Points;
 use ::spreadsheet::table_styles::{self, Options};
 use ::spreadsheet::tables::{Total, FUNCTIONS};
-use ::spreadsheet::{Range, TableSettings};
+use ::spreadsheet::{first_totals, Range, TableSettings};
 
 const RANGE: u8 = 1;
 const HEADER: u8 = 2;
@@ -120,6 +120,18 @@ impl Content for NewTable {
     }
 }
 
+impl Design {
+    /// The totals row just ticked shows what it is going to have, unless another total was chosen.
+    fn propose(&mut self, app: &mut App) {
+        let Some(c) = self.column.as_mut().filter(|c| self.settings.totals && c.2 == self.total) else { return };
+        let Some(h) = app.sheet_view().and_then(|v| v.workbook.sheets.get(self.sheet)) else { return };
+        let Some(t) = h.tables.get(self.table).filter(|t| t.totals_row.iter().all(|x| *x == Total::None)) else { return };
+        if let Some(x) = first_totals(h, t).get(c.0) {
+            self.total = total_place(x);
+            c.2 = self.total;
+        }
+    }
+}
 /// Table Design: the name, style and options of the table under the cursor.
 struct Design {
     sheet: usize,
@@ -128,6 +140,8 @@ struct Design {
     style: usize,
     /// Column of the cursor, and the total chosen for it.
     column: Option<(usize, String, usize)>,
+    /// The one it has, or that a new totals row would give it.
+    total: usize,
     range: Range,
 }
 impl Content for Design {
@@ -181,7 +195,10 @@ impl Content for Design {
                 // The buttons are in the header: they go and come back with it.
                 s.filter_buttons = s.header;
             }
-            Act::Toggle(TOTALS) => s.totals = !s.totals,
+            Act::Toggle(TOTALS) => {
+                s.totals = !s.totals;
+                self.propose(app);
+            }
             Act::Toggle(BANDED_ROWS) => s.banded_rows = !s.banded_rows,
             Act::Toggle(BANDED_COLUMNS) => s.banded_columns = !s.banded_columns,
             Act::Toggle(FIRST) => s.first_column = !s.first_column,
@@ -191,6 +208,8 @@ impl Content for Design {
             Act::Choose(TOTAL, i) => {
                 if let Some(c) = &mut self.column {
                     c.2 = (i as usize).min(TOTAL_NAMES.len() - 1);
+                    // To be seen it needs its row.
+                    s.totals |= c.2 > 0;
                 }
             }
             Act::Button(TO_RANGE) => {
@@ -210,7 +229,7 @@ impl Content for Design {
         if j != self.sheet {
             return Err("La tabla no puede pasar a otra hoja".into());
         }
-        let total = self.column.as_ref().map(|(c, _, k)| (*c, if *k == 0 { Total::None } else { Total::Function(FUNCTIONS[*k - 1].0) }));
+        let total = self.column.as_ref().filter(|c| c.2 != self.total).map(|(c, _, k)| (*c, if *k == 0 { Total::None } else { Total::Function(FUNCTIONS[*k - 1].0) }));
         let range = (r != self.range).then_some(r);
         let (i, k) = (self.sheet, self.table);
         app.dialog_edit(|e, v| e.change_table(&mut v.workbook, i, k, &s, total, range))
@@ -248,8 +267,9 @@ impl App {
             return self.notify("Pon el cursor dentro de una tabla");
         };
         let j = (c - t.range.c0) as usize;
-        let column = Some((j, t.columns[j].clone(), total_place(&t.totals_row[j])));
-        let d = Design { sheet: i, table: k, settings: TableSettings::of(t), style: style_place(t.style.as_deref()), column, range: t.range };
+        let total = total_place(&t.totals_row[j]);
+        let column = Some((j, t.columns[j].clone(), total));
+        let d = Design { sheet: i, table: k, settings: TableSettings::of(t), style: style_place(t.style.as_deref()), column, total, range: t.range };
         let fields = vec![(NAME, t.name.clone()), (RANGE, ::spreadsheet::r1c1::cells(t.range))];
         self.open_dialog(Box::new(d), fields, NAME);
     }

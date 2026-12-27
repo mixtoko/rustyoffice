@@ -97,12 +97,15 @@ Dialog(Calc(Cells(Calculation)))	cálculo manual; cálculo iterativo; referênci
 Dialog(Calc(More(Special)))	ir para especial; células em branco; células visíveis
 Dialog(Calc(More(Clear)))	limpar tudo; limpar formatos; limpar comentários; excluir conteúdo
 Dialog(Calc(Cells(Series)))	preencher série; autopreenchimento; numerar linhas
-Dialog(Open(Protect(Some(0))))	proteger planilha; bloquear células
+Dialog(Open(Protect(Some(0))))	proteger planilha; bloquear células; somente leitura
+Dialog(Calc(More(Checkboxes(true))))	caixa de seleção
+Data(Tool(Table(2)))	remover tabela
+Dialog(Calc(More(Case(Upper))))	mudar maiúsculas e minúsculas
 OpenHeaderFooter(false)	cabeçalho e rodapé; número da página
 NewSheet	nova planilha; inserir planilha
 Data(Tool(Slicers))	segmentação de dados; inserir segmentação
 Data(Tool(Menu(Sparklines)))	minigráfico; gráfico em uma célula
-Dialog(Open(Columns))	texto para colunas; dividir texto; dividir coluna; separar colunas
+Dialog(Open(Columns))	texto para colunas; dividir texto; dividir coluna; separar colunas; separar nomes e sobrenomes
 Dialog(Calc(Changes(Record)))	controlar alterações; realçar alterações
 Data(Group(true))	agrupar linhas; estrutura de tópicos; agrupar
 BordersMenu	bordas da célula; linhas das células

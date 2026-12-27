@@ -115,6 +115,17 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: Find a Command knows more names, in the twelve languages: "save to PDF", "remove table", "join cells", "no borders", "autofit", "sum", "square root", "double space"…
 - RustyCalc: "Grand Total" of Subtotals, and the names of its groups, are read whole beside their totals.
 - **RustyCalc: "Fill Series…" proposes the increment that the first cells have**, also between dates or if each is so many times the one before: with 3 and 5 it goes on with 7. It proposed 1 and changed the 5.
+- **RustyCalc: a postcode or an account that is a text in Excel is pasted as a text**: 08001 lost its zero, and an account of 20 figures its last ones. So it is with what LibreOffice and Google Sheets say of their
+  cells. A pasted number of more than 15 figures that nobody says what it is stays as a text, with all of them.
+- **RustyCalc: a column grows to show a whole number of up to 11 figures**, typed or pasted, if nobody has chosen its width: a phone number was read as 6.12E+08.
+- **RustyCalc: the merged cells of a table of a web page or of Excel are still merged when it is pasted.**
+- RustyCalc: "Fill Series…" with times and decimals goes on exactly, as the fill handle does, and does not write again the cells that were filled in: the second one changed a little and was no longer equal to its time.
+  Several columns with a different number of cells written go on each with its own.
+- **RustyCalc: accepting what "Fill Series…" proposes changes no cell with something in it**, be it a number, a time or a text: with two texts, the second became the first. It stops at the next one written.
+- RustyCalc: what is filled in with decimals has no tail: 9.29999999999999 is now 9.3.
+- **RustyCalc: ticking "Total row" in Table Design adds up the last column**, as its button in the ribbon does; it was left empty. Accepting the dialog no longer takes "Total" away from its row.
+- RustyCalc: the standard deviation and the sum of a column of dates are numbers in the totals row, not days of 1900.
+- RustyCalc: Find a Command knows "checkbox", "change case", "read only", "remove table" and "split first and last names", in the twelve languages.
 - RustyCalc: Find a Command knows more common names, in the twelve languages: "pie chart", "traffic lights", "vertical text", "VLOOKUP", "print on one page"…
 - Preferences: choosing the language of the interface shows at once the units that come with it, if nobody chose others.
 - RustyWriter: a text box drawn higher than its text keeps its height when the DOCX is opened in LibreOffice, which shrank it.

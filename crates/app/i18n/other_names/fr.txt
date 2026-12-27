@@ -97,12 +97,15 @@ Dialog(Calc(Cells(Calculation)))	calcul manuel; calcul itératif; référence ci
 Dialog(Calc(More(Special)))	sélectionner les cellules; atteindre; cellules vides; cellules visibles
 Dialog(Calc(More(Clear)))	effacer tout; effacer les formats; effacer les commentaires; supprimer du contenu
 Dialog(Calc(Cells(Series)))	remplissage; série; recopie incrémentée; incrémenter
-Dialog(Open(Protect(Some(0))))	protéger la feuille; verrouiller les cellules
+Dialog(Open(Protect(Some(0))))	protéger la feuille; verrouiller les cellules; lecture seule
+Dialog(Calc(More(Checkboxes(true))))	case à cocher
+Data(Tool(Table(2)))	supprimer le tableau
+Dialog(Calc(More(Case(Upper))))	modifier la casse
 OpenHeaderFooter(false)	en-tête et pied de page; numéro de page
 NewSheet	nouvelle feuille; insérer une feuille
 Data(Tool(Slicers))	segment; segments; insérer un segment
 Data(Tool(Menu(Sparklines)))	sparkline; graphique dans une cellule
-Dialog(Open(Columns))	convertir; fractionner le texte; données en colonnes; séparer les colonnes
+Dialog(Open(Columns))	convertir; fractionner le texte; données en colonnes; séparer les colonnes; séparer les noms et prénoms
 Dialog(Calc(Changes(Record)))	suivi des modifications; afficher les modifications
 Data(Group(true))	grouper les lignes; plan; grouper
 BordersMenu	bordures de cellule; quadrillage des cellules

@@ -26,8 +26,10 @@ const PARTS: usize = 6;
 const WORK: usize = 256 << 20;
 
 /// What is understood of an element. Those not here are not kept.
-const KNOWN: [&str; 14] =
-    ["color", "background-color", "font-weight", "font-style", "font-size", "font-family", "text-align", "text-decoration", "vertical-align", "width", "border-top", "border-right", "border-bottom", "border-left"];
+const KNOWN: [&str; 15] =
+    [NUMBER_FORMAT, "color", "background-color", "font-weight", "font-style", "font-size", "font-family", "text-align", "text-decoration", "vertical-align", "width", "border-top", "border-right", "border-bottom", "border-left"];
+/// The number format of a cell of Excel: `mso-number-format:"\@"`.
+const NUMBER_FORMAT: &str = "mso-number-format";
 /// The sides, in the order of CSS.
 pub const SIDES: [&str; 4] = ["border-top", "border-right", "border-bottom", "border-left"];
 
@@ -67,6 +69,10 @@ impl Said {
     }
     pub fn italic(&self) -> Option<bool> {
         self.get("font-style").map(is_italic)
+    }
+    /// Whether what a cell of Excel has is a text, though it looks like a number.
+    pub fn is_text(&self) -> bool {
+        self.get(NUMBER_FORMAT).is_some_and(|v| v.chars().filter(|c| !matches!(c, '"' | '\'' | '\\' | ' ')).eq(['@']))
     }
     /// The four sides, if it says something of any of them.
     pub fn borders(&self) -> Option<[Option<Edge>; 4]> {

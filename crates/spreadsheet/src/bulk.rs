@@ -646,7 +646,7 @@ mod tests {
                         8 => e.style_many(l, 0, &[r, Range { f0: r.f0 + 5, c0: r.c0 + 1, f1: r.f1 + 9, c1: r.c1 + 1 }], &|k, _, _| vec![if k == 0 { Restyle::Bold(true) } else { Restyle::Italic(true) }]),
                         9 => {
                             let (side, limit) = (if text.len() == 1 { Side::Up } else { Side::Down }, text.ends_with('7').then_some(45.));
-                            e.series(l, 0, r, side, crate::data::Series::Linear, 1.5, limit, text.ends_with('2').then_some(4.)).map(drop)
+                            e.series(l, 0, r, side, crate::data::Series::Linear, 1.5, limit, if text.ends_with('2') { crate::data::Start::Is(4.) } else { crate::data::Start::First }).map(drop)
                         }
                         _ => e.write(l, 0, vec![(r.f0, r.c0, text.clone())]),
                     };

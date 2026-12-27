@@ -10,6 +10,10 @@ pub(crate) fn mark(error: u64, vm: u32) -> u64 {
     error & 255 | (vm as u64) << 8
 }
 impl Cell {
+    /// Whether it has something, and not only its looks.
+    pub(crate) fn is_written(&self) -> bool {
+        self.kind != crate::Kind::Blank || self.formula
+    }
     /// The number of its error, if it is one.
     pub(crate) fn fault(&self) -> usize {
         (self.datum & 255) as usize

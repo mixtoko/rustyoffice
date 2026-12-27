@@ -98,12 +98,15 @@ Dialog(Calc(Cells(Calculation)))	manual calculation; iterative calculation; circ
 Dialog(Calc(More(Special)))	go to special; select blank cells; blanks; visible cells only
 Dialog(Calc(More(Clear)))	clear all; clear formats; clear comments; delete contents
 Dialog(Calc(Cells(Series)))	autofill; fill handle; number the rows
-Dialog(Open(Protect(Some(0))))	lock cells; protect cells; lock sheet
+Dialog(Open(Protect(Some(0))))	lock cells; protect cells; lock sheet; read only
+Dialog(Calc(More(Checkboxes(true))))	checkbox; check box
+Data(Tool(Table(2)))	remove table; remove table format
+Dialog(Calc(More(Case(Upper))))	change case
 OpenHeaderFooter(false)	header and footer; page number
 NewSheet	new sheet; add sheet; insert worksheet
 Data(Tool(Slicers))	slicers; visual filter
 Data(Tool(Menu(Sparklines)))	sparkline; in-cell chart
-Dialog(Open(Columns))	split text; split column; convert text to columns; separate columns; split text into columns
+Dialog(Open(Columns))	split text; split column; convert text to columns; separate columns; split text into columns; split first and last names
 Dialog(Calc(Changes(Record)))	track changes; highlight changes
 Data(Group(true))	collapse rows; outline; group data; !group
 BordersMenu	cell borders; lines around cells

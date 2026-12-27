@@ -150,6 +150,10 @@ sumar	WriterLayout(TableFormula)
 partir celda	WriterLayout(Divide)
 color de celda	WriterLayout(ShadeMenu)
 =es calc
+separar nombres y apellidos	Dialog(Open(Columns))
+solo lectura	Dialog(Open(Protect(Some(0))))
+checkbox	Dialog(Calc(More(Checkboxes(true))))
+cambiar mayúsculas	Dialog(Calc(More(Case(Upper))))
 fijar filas y columnas	Freeze
 inmovilizar paneles	Freeze
 aumentar decimales	Decimals(1)
