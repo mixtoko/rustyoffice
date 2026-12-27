@@ -178,6 +178,32 @@ impl App {
     pub(super) fn default_style(&mut self) -> Option<String> {
         self.vw_layout()?.with_editor_mut(|e| e.list_styles().into_iter().find(|s| s.default && !s.character).map(|s| s.id)).flatten()
     }
+    /// What the right button offers on a style of the ribbon.
+    pub(in crate::ui) fn shown_style_options(i: u16) -> [bar::Choice; 3] {
+        [
+            op("Modificar el estilo…", "", Action::WriterLayout(Am::ShownStyle(i, false))),
+            op("Actualizar el estilo con la selección", "", Action::WriterLayout(Am::ShownStyle(i, true))),
+            op("Todos los estilos", "", Action::WriterLayout(Am::Styles)),
+        ]
+    }
+    pub(super) fn shown_style(&mut self, i: usize, update: bool) {
+        if let Err(e) = self.prepare_word() {
+            return self.notify(e);
+        }
+        let Some((id, list)) = self.vw_layout().and_then(|v| Some((v.style(i)?, v.with_editor_mut(|e| e.list_styles())?))) else { return };
+        if update {
+            if self.edit_in_background(|e, s| e.update_style(s, &id)) {
+                if let Some(v) = self.vw_layout() {
+                    v.refresh_styles();
+                }
+                self.refresh_styles_panel();
+            }
+            return;
+        }
+        let Some(e) = list.iter().find(|x| x.id == id) else { return };
+        let others = list.iter().filter(|o| !o.character && o.id != e.id && !o.id.starts_with('+')).map(|o| (o.id.clone(), shown(o))).collect();
+        self.open_style_form(e, others);
+    }
     /// Its base and its next style are chosen among the others of the same kind.
     fn style_dialog(&mut self, e: &StyleInfo) {
         let others = self.writer_layout.styles.iter().flat_map(|p| &p.list).filter(|o| o.character == e.character && o.id != e.id && !o.id.starts_with('+')).map(|o| (o.id.clone(), shown(o))).collect();

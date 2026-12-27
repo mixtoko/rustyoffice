@@ -136,11 +136,21 @@ pub(crate) struct Step {
     after: u64,
     pub(crate) what: What,
     /// Sheet and cells to show.
-    focus: (usize, Range),
+    pub(crate) focus: (usize, Range),
     pub(crate) weight: usize,
     /// The recorded changes it added.
     grown: Option<Grown>,
     pub(crate) moved: Vec<crate::watch::Moved>,
+    /// Of a whole change, which only has how it all was: the cells it wrote or gave a format to.
+    wrote: Wrote,
+}
+/// Rows from the first to the last one, by sheet and column.
+type Wrote = HashMap<(usize, u32), (u32, u32)>;
+fn note_written(o: &mut Wrote, v: &[Snapshot]) {
+    for (i, f, c) in v.iter().map(|x| x.pos) {
+        let r = o.entry((i, c)).or_insert((f, f));
+        *r = (r.0.min(f), r.1.max(f));
+    }
 }
 
 impl Step {
@@ -186,6 +196,8 @@ pub struct Editor {
     pub(crate) undone: Vec<Step>,
     /// Whole changes being made, one inside another.
     pub(crate) within: usize,
+    /// What the one that is being made has written so far.
+    wrote: Wrote,
     id: u64,
     next: u64,
     saved: u64,
@@ -389,7 +401,7 @@ impl Editor {
     fn from_parts(mut package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
         package.watch_media();
-        Editor { package, drawn: 0, csv: None, from_csv: None, fresh: false, unselected: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, #[cfg(test)] one_by_one: false, pending_graph: None, done: vec![], undone: vec![], within: 0, id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, were: None, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, watching: vec![], moved: vec![], serial: 0, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), equations: Default::default(), shots: Default::default(), cameras: false, lost_cameras: vec![], rules_left: false, author: "".into(), untracked: false, grown: None }
+        Editor { package, drawn: 0, csv: None, from_csv: None, fresh: false, unselected: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, #[cfg(test)] one_by_one: false, pending_graph: None, done: vec![], undone: vec![], within: 0, wrote: Default::default(), id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, were: None, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, watching: vec![], moved: vec![], serial: 0, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), equations: Default::default(), shots: Default::default(), cameras: false, lost_cameras: vec![], rules_left: false, author: "".into(), untracked: false, grown: None }
     }
     /// The pictures outside of the workbook that it names.
     pub fn linked_names(&mut self) -> Vec<String> {
@@ -491,7 +503,7 @@ impl Editor {
         let grown = self.grown.take().filter(|_| !matches!(what, What::All(_))).map(|from| Grown { from, ..Default::default() });
         let moved = std::mem::take(&mut self.moved);
         let weight = weight + moved.iter().map(|m| m.weight()).sum::<usize>();
-        self.done.push(Step { before: self.id, after: self.next, what, focus, weight, grown, moved });
+        self.done.push(Step { before: self.id, after: self.next, what, focus, weight, grown, moved, wrote: Default::default() });
         self.watch_sheets();
         self.undone.clear();
         self.id = self.next;
@@ -562,6 +574,9 @@ impl Editor {
         self.late.moved();
         let (i, drawn) = (focus.0, self.drawn);
         let (watching, moved) = (self.watching.clone(), self.moved.len());
+        if self.within == 0 {
+            self.wrote.clear();
+        }
         self.within += 1;
         let done = f(self, l).and_then(|_| match before.workbook.sheets.get(i) {
             Some(old) if drawn == self.drawn && l.sheets.get(i).is_some_and(|h| !Arc::ptr_eq(h, old)) => self.follow_cells(l, i, old),
@@ -575,6 +590,11 @@ impl Editor {
             Ok(()) => {
                 self.moves += 1;
                 self.record(What::All(Box::new(before)), focus);
+                if self.within == 0 {
+                    if let Some(p) = self.done.last_mut() {
+                        p.wrote = std::mem::take(&mut self.wrote);
+                    }
+                }
                 Ok(())
             }
             Err(e) => {
@@ -642,7 +662,7 @@ impl Editor {
         self.undone.clear();
         let (after, weight) = (self.id, steps.iter().map(|p| p.weight).sum());
         let focus = steps.first().map_or((0, Range::single(0, 0)), |p| p.focus);
-        self.done.push(if steps.len() == 1 { steps.remove(0) } else { Step { before, after, what: What::Several(steps), focus, weight, grown: None, moved: vec![] } });
+        self.done.push(if steps.len() == 1 { steps.remove(0) } else { Step { before, after, what: What::Several(steps), focus, weight, grown: None, moved: vec![], wrote: Default::default() } });
         if !self.gathering {
             self.forget_old_steps(MAX_WEIGHT);
         }
@@ -653,7 +673,28 @@ impl Editor {
         let Some(at) = self.done.iter().rposition(|p| p.before == before).filter(|at| at + 1 < self.done.len()) else { return };
         let steps = self.done.split_off(at);
         let (focus, weight) = (steps[0].focus, steps.iter().map(|p| p.weight).sum());
-        self.done.push(Step { before, after: self.id, what: What::Several(steps), focus, weight, grown: None, moved: vec![] });
+        self.done.push(Step { before, after: self.id, what: What::Several(steps), focus, weight, grown: None, moved: vec![], wrote: Default::default() });
+    }
+    /// The cells that the steps since a version wrote or gave a format to, one range for each column.
+    pub fn written_since(&self, version: u64) -> Vec<(usize, Range)> {
+        fn walk(p: &Step, o: &mut Wrote) {
+            for (k, (a, b)) in &p.wrote {
+                let r = o.entry(*k).or_insert((*a, *b));
+                *r = (r.0.min(*a), r.1.max(*b));
+            }
+            match &p.what {
+                What::Cells(v) | What::Tables(v, ..) => note_written(o, v),
+                What::Several(v) => v.iter().for_each(|p| walk(p, o)),
+                _ => {}
+            }
+        }
+        let mut o = Wrote::new();
+        if let Some(at) = self.done.iter().rposition(|p| p.before == version) {
+            self.done[at..].iter().for_each(|p| walk(p, &mut o));
+        }
+        let mut v: Vec<(usize, Range)> = o.into_iter().map(|((i, c), (f0, f1))| (i, Range { f0, c0: c, f1, c1: c })).collect();
+        v.light_sort_by_key(|x| (x.0, x.1.c0));
+        v
     }
     /// Undoes or redoes. Returns where to look.
     pub fn undo(&mut self, l: &mut Workbook, redo: bool) -> Option<(usize, Range)> {
@@ -755,12 +796,12 @@ impl Editor {
     /// What followed from the last step is part of it.
     fn follows(&mut self, what: What, weight: usize) {
         let Some(last) = self.done.last_mut() else { return };
-        let step = Step { before: last.after, after: last.after, what, focus: last.focus, weight, grown: None, moved: vec![] };
+        let step = Step { before: last.after, after: last.after, what, focus: last.focus, weight, grown: None, moved: vec![], wrote: Default::default() };
         last.weight += step.weight;
         if let What::Several(v) = &mut last.what {
             return v.push(step);
         }
-        let first = Step { before: last.before, after: last.after, what: std::mem::replace(&mut last.what, What::Several(vec![])), focus: last.focus, weight: last.weight, grown: last.grown.take(), moved: std::mem::take(&mut last.moved) };
+        let first = Step { before: last.before, after: last.after, what: std::mem::replace(&mut last.what, What::Several(vec![])), focus: last.focus, weight: last.weight, grown: last.grown.take(), moved: std::mem::take(&mut last.moved), wrote: std::mem::take(&mut last.wrote) };
         last.what = What::Several(vec![first, step]);
     }
     fn restore(&mut self, l: &mut Workbook, v: Vec<Snapshot>) {
@@ -970,6 +1011,9 @@ impl Editor {
         if let Some(t) = tracked {
             self.track_after(l, t)?;
         }
+        if self.within > 0 {
+            note_written(&mut self.wrote, &photos);
+        }
         Ok(photos)
     }
     /// Computes and records for saving whatever changes.
@@ -1053,8 +1097,12 @@ impl Editor {
 
     /// Understands what the user typed. Also returns the format that suits it.
     pub(crate) fn read(&self, l: &Workbook, i: usize, f: u32, c: u32, t: &str) -> R<(Content, Option<std::borrow::Cow<'static, str>>)> {
+        self.read_as(l, i, (f, c), l.sheets[i].style(f, c), t)
+    }
+    /// The same if the cell had that style.
+    pub(crate) fn read_as(&self, l: &Workbook, i: usize, (f, c): (u32, u32), style: u16, t: &str) -> R<(Content, Option<std::borrow::Cow<'static, str>>)> {
         // An apostrophe that only says that it is a text is not one of them.
-        let is_mark = t.starts_with('\'') && self.csv.is_none() && !l.styles.format(l.sheets[i].style(f, c)).is_text();
+        let is_mark = t.starts_with('\'') && self.csv.is_none() && !l.styles.format(style).is_text();
         if t.chars().take(32_769).count() > 32_767 + is_mark as usize {
             return Err("Una celda admite como mucho 32.767 caracteres".into());
         }
@@ -1065,7 +1113,7 @@ impl Editor {
         if self.csv.is_some() {
             return txt(t);
         }
-        let fmt = l.styles.format(l.sheets[i].style(f, c));
+        let fmt = l.styles.format(style);
         if fmt.is_text() {
             return txt(t);
         }
@@ -1079,7 +1127,9 @@ impl Editor {
             if crate::tables_edit::no_table(l, &x) {
                 return Err("La fórmula lee una tabla que no existe".into());
             }
-            let suits = (fmt.is_general() && !crate::inherit::is_days(l, i, &x)).then(|| functions::returns_date(&x).map(Into::into).or_else(|| crate::inherit::code(l, i, &x).map(Into::into))).flatten();
+            let plain = crate::inherit::without_tables(l, i, (f, c), &x);
+            let y = plain.as_deref().unwrap_or(&x);
+            let suits = (fmt.is_general() && !crate::inherit::is_days(l, i, y)).then(|| functions::returns_date(&x).map(Into::into).or_else(|| crate::inherit::code(l, i, y).map(Into::into))).flatten();
             return Ok((Self::typed_formula(l, i, f, c, x), suits));
         }
         let s = t.trim();
@@ -1096,7 +1146,7 @@ impl Editor {
             return Ok((Content::from_value(Value::Num(v)), fmt.is_general().then_some(code.into())));
         }
         // In a percentage cell, «5» is 5 %.
-        if let Some((v, k)) = input::number(s, crate::eval::today(l.f1904), l.f1904) {
+        if let Some((v, k)) = input::typed(s, crate::eval::today(l.f1904), l.f1904) {
             use input::Class::*;
             let code: std::borrow::Cow<'static, str> = match k {
                 Number if s.contains(['e', 'E']) => "0.00E+00".into(),
@@ -1107,6 +1157,10 @@ impl Editor {
                 Currency(d, x, before) => {
                     let n = if d > 0 { "#,##0.00" } else { "#,##0" };
                     if before { format!("\"{x}\"{n}").into() } else { format!("{n}\\ \"{x}\"").into() }
+                }
+                Code(d, x, before) => {
+                    let n = if d > 0 { "#,##0.00" } else { "#,##0" };
+                    if before { format!("\"{x}\"\\ {n}").into() } else { format!("{n}\\ \"{x}\"").into() }
                 }
                 Thousands(0) => "#,##0".into(),
                 Thousands(_) => "#,##0.00".into(),
@@ -1123,6 +1177,13 @@ impl Editor {
                 Hour12(true) => "h:mm:ss AM/PM".into(),
                 DateTime => "dd/mm/yyyy h:mm".into(),
             };
+            let code = match k {
+                Hour(_) | Hour12(_) | DateTime if input::has_parts_of_second(s) => match k {
+                    DateTime => format!("{} h:mm:ss.000", cv.short_date).into(),
+                    _ => code.replace("ss", "ss.000").into(),
+                },
+                _ => code,
+            };
             let v = if k == Number && fmt.is_percent() { v / 100. } else { v };
             return Ok((Content::from_value(Value::Num(v)), (!code.is_empty() && fmt.is_general()).then_some(code)));
         }
@@ -1132,7 +1193,7 @@ impl Editor {
     /// number, a date, a telephone with its spaces or a word after a dash are not.
     pub fn is_signed_formula(l: &Workbook, i: usize, (f, c): (u32, u32), t: &str) -> bool {
         let t = t.trim();
-        if !t.starts_with(['+', '-']) || l.csv || l.styles.format(l.sheets[i].style(f, c)).is_text() || input::number(t, crate::eval::today(l.f1904), l.f1904).is_some() || input::fraction(t).is_some() {
+        if !t.starts_with(['+', '-']) || l.csv || l.styles.format(l.sheets[i].style(f, c)).is_text() || input::typed(t, crate::eval::today(l.f1904), l.f1904).is_some() || input::fraction(t).is_some() {
             return false;
         }
         let near = l.typed(t, &mut |_| Err(String::new())).ok().flatten();
@@ -1343,7 +1404,8 @@ impl Editor {
         let (vf, vc) = (times(en.f0, en.f1, al, whole.0), times(en.c0, en.c1, an, whole.1));
         // It takes the place of all that the row had there.
         let used = l.sheets[i].used;
-        let plain = self.plain_source(what).filter(|_| area(&Range { f1: o.f0 + al - 1, c1: o.c0 + an - 1, ..o }).max(area(&en)) >= crate::bulk::MANY);
+        let to_merged = (al, an) == (1, 1) && l.sheets[i].merged.iter().any(|m| crate::areas::inside(*m, en));
+        let plain = self.plain_source(what).filter(|_| !to_merged && area(&Range { f1: o.f0 + al - 1, c1: o.c0 + an - 1, ..o }).max(area(&en)) >= crate::bulk::MANY);
         let cells = if plain.is_some() { Default::default() } else { what.all_cells() };
         // The empty cells with a look of their own, below what is written, go too if they fit.
         let own = match plain {
@@ -1400,7 +1462,13 @@ impl Editor {
             let notes = !values && !self.is_csv() && !what.notes.is_empty();
             let rules = if values { Default::default() } else { self.pasted_rules(l, i, what, dest, false) };
             let linked = !values && self.links_change(l, i, dest, !what.links.is_empty());
-            if plain.is_none() && brings.is_empty() && !notes && !linked && rules.is_empty() {
+            // One cell repeated in all of a merged one is written once in it.
+            let below = Self::below_one(&l.sheets[i], dest, (al, an));
+            v.iter_mut().filter(|x| below.contains(&(x.0, x.1))).for_each(|x| x.2 = Some(Content::empty()));
+            let mut over = if self.is_csv() { vec![] } else { Self::may_hide(&l.sheets[i], dest, (al, an) != (1, 1) || (vf, vc) == (1, 1)) };
+            over.retain(|m| !brings.contains(m));
+            let as_it_comes = plain.is_some() || !brings.is_empty() || notes || linked || !rules.is_empty();
+            if !as_it_comes && over.is_empty() {
                 self.change(l, i, v, dest)?;
             } else {
                 self.whole(l, (i, dest), |s, l| {
@@ -1408,7 +1476,10 @@ impl Editor {
                         Some(h) => s.lay_pasted(l, i, dest, h, what, (al, an), values)?,
                         None => drop(s.change_unrecorded(l, vec![(i, v)])?),
                     }
-                    s.merge_pasted(l, i, dest, brings)?;
+                    s.unmerge_hiding(l, i, dest, &over);
+                    if as_it_comes {
+                        s.merge_pasted(l, i, dest, brings)?;
+                    }
                     if notes {
                         s.bring(l, i, dest, what, false, (true, false))?;
                     }
@@ -1530,12 +1601,46 @@ impl Editor {
         let mut v = vec![];
         for (f, row) in rows.into_iter().enumerate() {
             for (c, t) in row.into_iter().enumerate() {
-                v.push((en.0.saturating_add(f as u32), en.1.saturating_add(c as u32), if t.starts_with('=') && self.read(l, i, en.0.saturating_add(f as u32), en.1.saturating_add(c as u32), &t).is_err() { format!("'{t}") } else { t }));
+                let (f, c) = (en.0.saturating_add(f as u32), en.1.saturating_add(c as u32));
+                let figure = if self.csv.is_none() && !l.styles.format(l.sheets[i].style(f, c)).is_text() && !input::loses_digits(&t) { input::plain_figure(&t, false) } else { None };
+                let t = figure.unwrap_or(t);
+                let broken = t.starts_with('=') && self.read(l, i, f, c, &t).is_err();
+                // An account is not a number: it would lose its last figures.
+                let long = self.csv.is_none() && input::loses_digits(&t) && !l.styles.format(l.sheets[i].style(f, c)).is_text() && input::typed(&t, 0., false).is_some();
+                v.push((f, c, if broken || long { format!("'{t}") } else { t }));
             }
         }
         let r = bbox(v.iter().map(|x| (x.0, x.1))).unwrap_or(Range::single(en.0, en.1));
-        self.write(l, i, v)?;
-        Ok(r)
+        let over = Self::may_hide(&l.sheets[i], r, true);
+        if over.is_empty() {
+            self.write(l, i, v)?;
+            return Ok(r);
+        }
+        self.whole(l, (i, r), |s, l| {
+            s.unrecorded(|s| s.write(l, i, v))?;
+            s.unmerge_hiding(l, i, r, &over);
+            Ok(r)
+        })
+    }
+    /// Merged cells with more in a range than their first one, which is the only one that is seen: with `inside`,
+    /// also those that are whole in it.
+    pub(crate) fn may_hide(h: &Sheet, r: Range, inside: bool) -> Vec<Range> {
+        h.merged.iter().filter(|m| crate::areas::intersect(**m, r).is_some_and(|x| (x.f1, x.c1) != (m.f0, m.c0)) && (inside || !crate::areas::inside(**m, r))).copied().collect()
+    }
+    /// Where a single cell is pasted, those that are not seen of the merged cells that are whole there.
+    pub(crate) fn below_one(h: &Sheet, r: Range, size: (u32, u32)) -> std::collections::HashSet<(u32, u32)> {
+        let all = h.merged.iter().filter(|m| size == (1, 1) && crate::areas::inside(**m, r));
+        all.flat_map(|m| (m.f0..=m.f1).flat_map(move |f| (m.c0..=m.c1).map(move |c| (f, c))).filter(move |x| *x != (m.f0, m.c0))).collect()
+    }
+    /// Takes apart those of them that hide something of what has been written in the range.
+    pub(crate) fn unmerge_hiding(&mut self, l: &mut Workbook, i: usize, r: Range, v: &[Range]) {
+        let h = &l.sheets[i];
+        let hides = |m: &Range| crate::areas::intersect(*m, r).is_some_and(|x| h.in_range(x).any(|(f, c)| (f, c.col as u32) != (m.f0, m.c0) && (c.kind != crate::Kind::Blank || c.formula)));
+        let gone: std::collections::HashSet<(u32, u32)> = v.iter().filter(|m| hides(m)).map(|m| (m.f0, m.c0)).collect();
+        if !gone.is_empty() {
+            Arc::make_mut(&mut l.sheets[i]).merged.retain(|m| !gone.contains(&(m.f0, m.c0)));
+            self.k[i].merged = true;
+        }
     }
     /// Extends a block up to `until`, which contains it and grows in a single direction.
     pub fn fill_in(&mut self, l: &mut Workbook, i: usize, de: Range, until: Range) -> R<()> {
@@ -1794,17 +1899,21 @@ impl Editor {
             Ok(())
         })
     }
-    /// Column width, in pixels. Zero hides them.
+    /// Column width, in pixels, that the program gives. Zero hides them.
     pub fn width(&mut self, l: &mut Workbook, i: usize, c0: u32, c1: u32, w: f32) -> R<()> {
         let r = Range { f0: 0, c0, f1: MAX_ROWS - 1, c1 };
         let w = w.clamp(0., 1790.);
         if self.csv.is_some() {
-            Arc::make_mut(&mut l.sheets[i]).width.set(c0, c1, w);
+            let h = Arc::make_mut(&mut l.sheets[i]);
+            h.width.set(c0, c1, w);
+            h.hold_widths(c0, c1, false);
             return Ok(());
         }
         crate::protection::allowed(&l.sheets[i], crate::protection::Permission::FormatColumns)?;
         self.whole(l, (i, r), |s, l| {
-            Arc::make_mut(&mut l.sheets[i]).width.set(c0, c1, w);
+            let h = Arc::make_mut(&mut l.sheets[i]);
+            h.width.set(c0, c1, w);
+            h.hold_widths(c0, c1, false);
             s.k[i].column((c0, c1, Some(w), None));
             Ok(())
         })
@@ -1897,21 +2006,33 @@ impl Editor {
         }
         self.joined(l, |s, l| s.merge_or_not(l, i, r, any))
     }
-    fn merge_or_not(&mut self, l: &mut Workbook, i: usize, r: Range, any: bool) -> R<()> {
-        let inside = |m: &Range| m.f0 >= r.f0 && m.f1 <= r.f1 && m.c0 >= r.c0 && m.c1 <= r.c1;
+    /// What is merged inside `r` is now `v`, that does not overlap; nothing else is changed.
+    pub(crate) fn put_merged(&mut self, l: &mut Workbook, i: usize, r: Range, v: Vec<Range>) -> R<()> {
         self.whole(l, (i, r), |s, l| {
             let h = Arc::make_mut(&mut l.sheets[i]);
-            h.merged.retain(|m| !inside(m));
-            if !any {
-                if h.merged.iter().any(|m| m.f0 <= r.f1 && m.f1 >= r.f0 && m.c0 <= r.c1 && m.c1 >= r.c0) {
-                    return Err("La selección corta otras celdas combinadas".into());
-                }
-                h.merged.push(r);
+            h.merged.retain(|m| !crate::areas::inside(*m, r));
+            if !v.is_empty() && h.merged.iter().any(|m| crate::areas::intersect(*m, r).is_some()) {
+                return Err("La selección corta otras celdas combinadas".into());
             }
+            h.merged.extend(v);
             s.k[i].merged = true;
             s.unblock(l, i, r);
             Ok(())
-        })?;
+        })
+    }
+    /// Whether what `r` has lets its cells be merged, whatever is written in them.
+    pub(crate) fn may_merge(&mut self, h: &Sheet, r: Range) -> R<()> {
+        self.table_styles()?;
+        if h.tables.iter().any(|t| crate::areas::intersect(t.range, r).is_some()) {
+            return Err("Las celdas de una tabla no se pueden combinar".into());
+        }
+        if h.arrays.wide().any(|a| crate::areas::intersect(a.range, r).is_some()) {
+            return Err("Las fórmulas matriciales no pueden ocupar celdas combinadas".into());
+        }
+        Ok(())
+    }
+    fn merge_or_not(&mut self, l: &mut Workbook, i: usize, r: Range, any: bool) -> R<()> {
+        self.put_merged(l, i, r, if any { vec![] } else { vec![r] })?;
         if !any {
             self.style(l, i, Range::single(r.f0, r.c0), &|_, _| vec![Restyle::HAlign(crate::styles::HAlign::Center)])?;
         }
@@ -2142,6 +2263,7 @@ impl Editor {
             done: vec![],
             undone: vec![],
             within: 0,
+            wrote: Default::default(),
             moving: false,
             in_tables: false,
             were: None,

@@ -28,7 +28,7 @@ pub(super) struct Waiting {
 struct Change {
     waiting: Rc<Waiting>,
     own: List,
-    libre: bool,
+    set: Set,
     app: usize,
     /// The orders of `app`, and what they are looked for by.
     items: Vec<(Item, String)>,
@@ -52,7 +52,7 @@ impl App {
         let waiting = Rc::new(Waiting::default());
         *self.own_keys.dialog.borrow_mut() = Rc::downgrade(&waiting);
         let own = List::clone(&self.own_keys());
-        let mut c = Change { waiting, own, libre: self.libreoffice_keys(), app: 0, items: vec![], found: Default::default(), at: Cell::new(0), key: 0 };
+        let mut c = Change { waiting, own, set: self.key_set(), app: 0, items: vec![], found: Default::default(), at: Cell::new(0), key: 0 };
         c.of(APPS.iter().position(|a| a.0 == kind).unwrap_or(0));
         let at = order.and_then(|(_, a)| c.items.iter().position(|i| i.0.order == Some(a)));
         c.at.set(at.unwrap_or(0));
@@ -87,7 +87,7 @@ impl App {
 impl Change {
     fn of(&mut self, app: usize) {
         self.app = app.min(APPS.len() - 1);
-        self.items = items(APPS[self.app].0, self.libre)
+        self.items = items(APPS[self.app].0, self.set)
             .into_iter()
             .map(|i| {
                 let s = folded(&format!("{} {}", name(i.menu), name(i.name)));
@@ -113,7 +113,7 @@ impl Change {
         Some(self.items[i].0)
     }
     fn keys(&self, i: &Item) -> Vec<&'static str> {
-        self.own.keys(i, self.libre)
+        self.own.keys(i, self.set)
     }
     /// The combination that was pressed, or why it is not one.
     fn pressed(&self) -> Option<Result<&'static str, &'static str>> {
@@ -127,7 +127,7 @@ impl Change {
     fn taken(&self, i: &Item, keys: &str) -> Vec<String> {
         let mut v: Vec<String> = vec![];
         for p in PLACES.into_iter().filter(|p| i.places().any(|x| x == *p)) {
-            if let Some(e) = self.own.given(p, keys, self.libre).filter(|e| !i.has(e)) {
+            if let Some(e) = self.own.given(p, keys, self.set).filter(|e| !i.has(e)) {
                 let s = name(e.3);
                 if !v.contains(&s) {
                     v.push(s);
@@ -216,7 +216,7 @@ impl Content for Change {
                         d.note = Some("No caben más atajos propios".into());
                         return;
                     }
-                    self.own.give(&i, k, self.libre);
+                    self.own.give(&i, k, self.set);
                     self.key = self.keys(&i).iter().position(|x| *x == k).unwrap_or(0);
                     self.waiting.got.set(None);
                     d.focus = PRESS;
@@ -229,11 +229,11 @@ impl Content for Change {
                     d.note = Some("Ese atajo no se puede quitar".into());
                     return;
                 }
-                self.own.take(&i, k, self.libre);
+                self.own.take(&i, k, self.set);
                 self.key = 0;
             }
             (Act::Button(RESTORE), Some(i)) => {
-                self.own.restore(&i, self.libre);
+                self.own.restore(&i, self.set);
                 self.key = 0;
             }
             (Act::Button(ALL_BACK), _) => {

@@ -601,7 +601,7 @@ impl State<'_> {
                 let node = t.element(Role::Annot, 0);
                 let id = self.w.reserve();
                 let sp = t.annotation(&mut self.w, id, num, node);
-                let d = options::note(c.bbox, &c.text, h, drawn);
+                let d = options::note(c, h, drawn);
                 self.w.set(id, &format!("{}/StructParent {sp}>>", d.strip_suffix(">>").unwrap_or(&d)));
                 let _ = write!(links, "{id} 0 R ");
             }
@@ -612,7 +612,7 @@ impl State<'_> {
                 let _ = write!(links, "<</Type/Annot/Subtype/Link/Border[0 0 0]{print}{place}{action}>>");
             }
             for c in self.op.notes.iter().filter(|c| c.page == num).take(500) {
-                links += &options::note(c.bbox, &c.text, h, drawn);
+                links += &options::note(c, h, drawn);
             }
         }
         // Form fields; not in an archive, whose fonts must all be embedded.

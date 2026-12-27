@@ -178,12 +178,20 @@ pub fn kind(p: &Path) -> Option<odf::Kind> {
     if pdf(p) {
         return Some(odf::Kind::Drawing);
     }
-    if extension(p) == "xlsb" {
+    if extension(p) == "xlsb" || page_workbook(p) {
         return Some(odf::Kind::Sheet);
     }
     odf(p).or_else(|| plain(p).map(|_| odf::Kind::Text))
 }
 
+/// Whether a file with the extension of a workbook is a page: many programs give their tables like that.
+fn page_workbook(p: &Path) -> bool {
+    let mut begin = vec![];
+    named_workbook(p) && std::fs::File::open(p).and_then(|f| f.take(1024).read_to_end(&mut begin)).is_ok() && spreadsheet::brought::is_page_inside(&begin)
+}
+fn named_workbook(p: &Path) -> bool {
+    matches!(extension(p).as_str(), "xls" | "xlt")
+}
 /// An .xlsb as XLSX; any other file, as it is.
 fn xlsb(p: &Path, b: Vec<u8>, mut warnings: Vec<String>) -> Result<(Vec<u8>, Vec<String>), String> {
     if extension(p) != "xlsb" || !binary::xlsb::is_xlsb(&b) {
@@ -205,10 +213,22 @@ pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
 fn read_unpainted(p: &Path, once: bool) -> Result<(Vec<u8>, Vec<String>), String> {
     interpret(p, std::fs::read(p).map_err(|e| e.to_string())?, once)
 }
+/// The warning of a file that is not whole. It is not written over, in case somebody can get more from it.
+pub const CUT: &str = "el archivo está cortado: falta el final, y aquí está lo que se ha podido leer. El original no se cambia: guárdalo con otro nombre";
+/// What can be read of a DOCX, XLSX, PPTX, ODT, ODS or ODP without its end; `None` if it is whole or there is nothing.
+fn cut(b: &[u8]) -> Option<Vec<u8>> {
+    let broken = b.starts_with(b"PK\x03\x04") && ooxml::archive(b).is_err();
+    broken.then(|| ooxml::salvage::salvage(b)).flatten()
+}
 /// What the file `p` has, as OOXML. It may not be there any more: only its name and its folder count.
 /// A presentation without slides comes with a blank one.
 fn interpret(p: &Path, b: Vec<u8>, once: bool) -> Result<(Vec<u8>, Vec<String>), String> {
-    let (b, warnings) = as_it_is(p, b, once)?;
+    let left = cut(&b);
+    let is_cut = left.is_some();
+    let (b, mut warnings) = as_it_is(p, left.unwrap_or(b), once)?;
+    if is_cut {
+        warnings.push(CUT.into());
+    }
     let b = std::sync::Arc::new(b);
     let filled = Package::from_shared(b.clone()).ok().and_then(|mut q| presentation::edit::empty::with_a_slide(&mut q));
     Ok((filled.unwrap_or_else(|| std::sync::Arc::unwrap_or_clone(b)), warnings))
@@ -250,6 +270,7 @@ fn as_it_is(p: &Path, b: Vec<u8>, once: bool) -> Result<(Vec<u8>, Vec<String>), 
     match odf_in(p, &b[..b.len().min(512)], || Package::from_bytes(b.clone()).ok()) {
         None => match plain_in(p, &b) {
             Some(f) => document::plain::to_docx(&b, f),
+            None if named_workbook(p) && spreadsheet::brought::is_page_inside(&b) => spreadsheet::brought::page_to_xlsx(&b, &p.file_stem().unwrap_or_default().to_string_lossy()),
             None => xlsb(p, b, vec![]),
         },
         Some(t) => {
@@ -283,11 +304,19 @@ pub fn package_to_show(p: &Path, tab: crate::embedded::Shown) -> Result<(Package
 }
 fn package_for(p: &Path, shown: Option<crate::embedded::Shown>) -> Result<(Package, Vec<String>), String> {
     if !translated(p) {
-        let mut q = Package::open(p).map_err(|e| e.to_string())?;
+        let mut warnings = vec![];
+        let mut q = match Package::open(p) {
+            Err(e) => {
+                let x = std::fs::read(p).ok().and_then(|b| cut(&b)).ok_or_else(|| e.to_string())?;
+                warnings.push(CUT.into());
+                Package::from_bytes(x).map_err(|e| e.to_string())?
+            }
+            Ok(q) => q,
+        };
         if let Some(b) = presentation::edit::empty::with_a_slide(&mut q) {
             q = Package::from_bytes(b).map_err(|e| e.to_string())?;
         }
-        return Ok((noted(q, p), vec![]));
+        return Ok((noted(q, p), warnings));
     }
     let (before, start) = (crate::kept::stamp(p), std::time::Instant::now());
     let (b, warnings) = if shown.is_some() { read_unpainted(p, true) } else { read(p) }?;
@@ -354,7 +383,7 @@ fn noted(mut q: Package, p: &Path) -> Package {
 
 /// Whether what the tab holds is a translation and not the file itself.
 pub fn translated(p: &Path) -> bool {
-    extension(p) == "xlsb" || empty(p).is_some() || is_compound_file(p) || is_rtf(p) || odf(p).is_some() || plain(p).is_some() || pdf(p)
+    extension(p) == "xlsb" || empty(p).is_some() || is_compound_file(p) || is_rtf(p) || odf(p).is_some() || plain(p).is_some() || pdf(p) || page_workbook(p)
 }
 
 /// Whether writing to `target` means writing OpenDocument: by the extension or, if it is the tab's
@@ -370,6 +399,11 @@ pub fn target_kind(target: &Path, own: &Path) -> Option<odf::Kind> {
     }
 }
 
+/// What a document loses when it is saved as a text or a page again in its file, `own`.
+pub fn plain_losses(d: &document::Document, f: document::plain::Format, own: &Path) -> Vec<String> {
+    let before = std::fs::read(own).ok().filter(|_| f == document::plain::Format::Html);
+    document::plain::from_document(d, f, before.as_deref(), "").1
+}
 /// What has to be written to `target` from the tab's OOXML, and what is lost.
 pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>, Vec<String>), String> {
     let macros = if target_kind(target, own).is_some() && odf(own).is_none() { crate::said_kind::macros_in_odf(&ooxml) } else { vec![] };

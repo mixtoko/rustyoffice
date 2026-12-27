@@ -464,7 +464,10 @@ impl Content for AreaDialog {
         }
         if let (true, Some((fill, _))) = (self.page.is_some(), self.look(d)?) {
             if fill != self.first {
-                app.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_background(v.current, presentation::edit::Background::Fill(fill)));
+                app.with_slides(|v, _| {
+                    let slides = v.picked();
+                    v.editor.as_mut().ok_or("no se puede editar")?.set_backgrounds(&slides, presentation::edit::Background::Fill(fill))
+                });
             }
             return Ok(());
         }

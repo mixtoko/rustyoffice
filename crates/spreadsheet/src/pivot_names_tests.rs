@@ -416,3 +416,36 @@ fn levels_of_the_points_of_a_chart() {
     e.undo(&mut l, false);
     assert_eq!(l.drawn_chart(l.sheets[0].chart(o).unwrap(), 0).series().count(), 8);
 }
+
+/// In an ODS nothing says which rows are subtotals: a chart does not draw them either once it is read.
+#[test]
+fn a_chart_in_an_ods_draws_only_the_data() {
+    let points = |l: &Workbook| {
+        let g = l.drawn_chart(l.sheets[0].charts().next().unwrap().1, 0);
+        g.series().map(|s| (s.name.clone(), s.categories.clone(), s.levels.clone(), s.values.clone())).collect::<Vec<_>>()
+    };
+    for shape in Shape::ALL {
+        for k in 0..32 {
+            let (mut l, mut e) = workbook(SALES);
+            let mut d = def(&[0, 1], &[]);
+            d.values.truncate(1);
+            d.form = Form { shape, subtotal: k & 1 > 0, top: k & 2 > 0, repeat: k & 4 > 0, blank: k & 8 > 0 };
+            if k & 16 > 0 {
+                d.collapsed.insert(0, ["norte".to_string()].into());
+            }
+            let (j, _) = e.create_pivot(&mut l, &d, Target::Cell(0, 0, 6)).unwrap();
+            e.insert_pivot_chart(&mut l, 0, j, 0).unwrap();
+            let was = points(&l);
+            assert!(was[0].3.iter().all(Option::is_some));
+            let ods = odf::sheets::from_xlsx(&e.bytes(&l).unwrap()).unwrap().bytes;
+            let xlsx = odf::sheets::to_xlsx(&ods).unwrap().bytes;
+            let mut m = Workbook::from_package(&mut ooxml::Package::from_bytes(xlsx.clone()).unwrap(), &mut |_| {}).unwrap();
+            assert_eq!(points(&m), was, "{:?} {k}", d.form);
+            // It is still of its table, and follows it.
+            let mut e = Editor::new(xlsx, false).unwrap();
+            e.refresh_pivot(&mut m, 0, 0).unwrap();
+            assert_eq!(points(&m), was, "{:?} {k}", d.form);
+            assert!(!part(&mut e).contains(" lines=\""));
+        }
+    }
+}

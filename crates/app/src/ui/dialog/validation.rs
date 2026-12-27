@@ -515,7 +515,7 @@ impl App {
         let list = list.unwrap_or_else(|| ::spreadsheet::autoinput::ColumnIndex::build(&v.workbook, sheet, c, f).texts().map(String::from).collect());
         let Some(s) = list.into_iter().nth(k as usize) else { return };
         // As literal text: «1/2» from a list must not turn into a date.
-        let s = if ::spreadsheet::input::number(&s, 0., false).is_some() && s.parse::<f64>().is_err() && !s.contains(',') { format!("'{s}") } else { s };
+        let s = if ::spreadsheet::input::typed(&s, 0., false).is_some() && s.parse::<f64>().is_err() && !s.contains(',') { format!("'{s}") } else { s };
         self.edit(|e, w| e.write(&mut w.workbook, sheet, vec![(f, c, s)]));
     }
 }

@@ -52,7 +52,7 @@ impl App {
                 return Err("Indica las celdas con los criterios".into());
             }
             let cells = app.cells_in(&[data.1]);
-            app.dialog_apart(cells, move |e, l| e.advanced_filter(l, data.0, data.1, criteria, to, unique), |app, n| app.notify(trf!("{} filas cumplen los criterios", n))).map(drop)
+            app.dialog_apart(cells, move |e, l| e.advanced_filter(l, data.0, data.1, criteria, to, unique), |app, n| app.notify(if n == 1 { "1 fila cumple los criterios".into() } else { trf!("{} filas cumplen los criterios", n) })).map(drop)
         };
         let mut f = Form::new("Filtro avanzado", items, Box::new(apply));
         f.labels = 190.;

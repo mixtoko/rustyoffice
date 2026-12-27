@@ -347,6 +347,26 @@ fn the_guide_is_read() {
     crate::a11y::set_on(false);
 }
 
+/// The strip that offers the ribbon the first time, and the one of the donations.
+#[test]
+fn the_strips_are_read() {
+    for offer in [true, false] {
+        let mut b = Bench::new();
+        b.action(Action::NewDocument);
+        b.app.offer = offer.then_some(false);
+        (b.app.warning, b.app.donate) = (true, crate::support::link(crate::support::DONATE_URL));
+        let band = if offer { &crate::ui::offer::BAND } else { &crate::support::DONATIONS };
+        let t = tree(&mut b);
+        let mut v = vec![];
+        every(t.state().root(), &mut v);
+        for s in [band.main, band.link, "Cerrar"] {
+            assert!(v.iter().any(|n| n.role() == Role::Button && label(n) == s), "{s}");
+        }
+        assert!(v.iter().any(|n| n.value().is_some_and(|s| s.starts_with(band.lines[0]))));
+    }
+    crate::a11y::set_on(false);
+}
+
 /// What covers the window under a dialog is not told as one more control of it.
 #[test]
 fn a_backdrop_is_not_a_control() {

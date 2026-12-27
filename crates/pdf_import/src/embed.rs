@@ -426,6 +426,12 @@ impl Own {
                         text = c.into();
                         e.place(self, Key::Char(c), outline, advance, &[])
                     }
+                    // Its letters, which are what is read, looked for and corrected, with an installed font: the drawing
+                    // alone would be a word with a hole (`objetivos` where no other `i` was used).
+                    _ if text.len() <= 16 && text.chars().all(char::is_alphabetic) => {
+                        g.text = text.into();
+                        return;
+                    }
                     _ => e.place(self, Key::Private, outline, advance, &[]),
                 }
             }

@@ -289,7 +289,7 @@ impl Editor {
         })
     }
     /// Gives `to` the background of `from`, with the pictures it has.
-    fn copy_background(&mut self, from: usize, to: usize) -> R<()> {
+    pub(super) fn copy_background(&mut self, from: usize, to: usize) -> R<()> {
         let rels = self.rels(from)?;
         let root = &self.xml(from)?.0.root;
         let Some(bg) = root.child("cSld").and_then(|c| c.child("bg")).cloned() else { return self.set_background(to, Background::Inherited) };

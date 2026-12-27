@@ -35,13 +35,96 @@ pub const MAX_SECTION_COLUMNS: usize = 12;
 pub(super) fn ends_section(x: &Elem) -> bool {
     x.child("pPr").is_some_and(|q| q.child("sectPr").is_some())
 }
+/// What an ODT said of the first page of a section, that is apart from the others, and of its headers.
+const OF_FIRST: [&str; 3] = ["first", "first-page", "borrowed"];
 /// What only the first part of a section cut in several keeps: the headers are inherited by the others.
 pub(super) fn goes_on(s: &mut Elem) {
     s.remove("titlePg");
+    OF_FIRST.iter().for_each(|k| s.remove_attr(k));
     s.children.retain(|h| !matches!(h, Child::E(y) if y.is("headerReference") || y.is("footerReference")));
     if let Some(n) = s.child_mut("pgNumType") {
         n.remove_attr("start");
     }
+}
+impl Editor {
+    /// The end of a section has just been taken away in this step, and its text is now of the next
+    /// one: it starts as the one that went, and shows the headers that it had been taking from it.
+    pub(super) fn keep_joined_section(&mut self) -> bool {
+        let mut gone: Vec<Elem> = vec![];
+        let mut from = usize::MAX;
+        let Some(body) = self.tree.root.child("body") else { return false };
+        for c in &self.in_progress {
+            let mut any = false;
+            for h in &c.new_ones {
+                let Child::E(e) = h else { continue };
+                e.walk(&mut |x| {
+                    if x.is("sectPr") && !gone.iter().any(|g| g.id == x.id) && body.find(x.id).is_none() {
+                        gone.push(x.clone());
+                        any = true;
+                    }
+                });
+            }
+            if any {
+                let i = if c.parent == body.id { c.i } else { self.tree.root.path(c.parent).and_then(|p| p.get(1).copied()).unwrap_or(0) };
+                from = from.min(i);
+            }
+        }
+        let next = body.children.iter().enumerate().skip(from).find_map(|(i, h)| match h {
+            Child::E(x) if x.is("sectPr") || ends_section(x) => Some((i, x.clone())),
+            _ => None,
+        });
+        let (Some(first), Some((i, mut x)), body) = (gone.first(), next, body.id) else { return false };
+        let s = if x.is("sectPr") { Some(&mut x) } else { x.child_mut("pPr").and_then(|q| q.child_mut("sectPr")) };
+        let Some(s) = s else { return false };
+        let pre = self.pre.clone();
+        let before = s.clone();
+        s.remove("type");
+        if let Some(t) = first.child("type") {
+            insert(s, self.tree.copy(t), SECTPR_ORDER);
+        }
+        if let (None, Some(t)) = (s.child("titlePg"), first.child("titlePg")) {
+            insert(s, self.tree.copy(t), SECTPR_ORDER);
+            if first.attr("xmlns:ro").is_some_and(|_| OF_FIRST.iter().any(|k| first.attr(k).is_some())) {
+                s.set_attr("xmlns:ro", ooxml::chart::ODF_URI);
+            }
+            for k in OF_FIRST {
+                if let Some(v) = first.attr(k) {
+                    s.set_attr(&format!("ro:{k}"), &v);
+                }
+            }
+        }
+        if let Some(n) = first.child("pgNumType").and_then(|n| n.attr("start")) {
+            if s.child("pgNumType").is_none() {
+                let t = self.e("pgNumType", &[]);
+                insert(s, t, SECTPR_ORDER);
+            }
+            if let Some(t) = s.child_mut("pgNumType").filter(|t| t.attr("start").is_none()) {
+                t.set_attr(&format!("{pre}:start"), &n);
+            }
+        }
+        // The last one that says it is the one that was seen.
+        for g in gone.iter().rev() {
+            for r in g.elems().filter(|r| r.is("headerReference") || r.is("footerReference")) {
+                let kind = |x: &Elem| x.attr("type").unwrap_or_else(|| "default".into());
+                if !s.elems().any(|y| y.local() == r.local() && kind(y) == kind(r)) {
+                    s.children.insert(0, Child::E(self.tree.copy(r)));
+                }
+            }
+        }
+        if written_same(&before, s) {
+            return false;
+        }
+        self.subst(body, i, 1, vec![Child::E(x)]);
+        true
+    }
+}
+fn written_same(a: &Elem, b: &Elem) -> bool {
+    let w = |e: &Elem| {
+        let mut o = String::new();
+        e.write(&mut o);
+        o
+    };
+    w(a) == w(b)
 }
 fn turn(e: &mut Editor, s: &mut Elem) {
     let z = s.child("pgSz");

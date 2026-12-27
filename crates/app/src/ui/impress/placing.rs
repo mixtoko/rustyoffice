@@ -25,6 +25,7 @@ pub(super) fn asks_for(kind: &str) -> Option<Action> {
         "pic" | "clipArt" => Action::Image,
         "chart" => Action::Dialog(crate::ui::dialog::Act::Open(crate::ui::dialog::Open::NewChart)),
         "tbl" => Action::TableMenu,
+        "dgm" => Action::Shared(crate::ui::shared::Cmd::Diagram),
         "media" => Action::Impress(Op::Extra(OpX::InsertMedia)),
         _ => return None,
     })
@@ -33,13 +34,14 @@ pub(super) fn asks_for(kind: &str) -> Option<Action> {
 fn is_empty(f: &ShapeView) -> bool {
     f.placeholder.is_some() && !f.track.is_empty()
 }
-/// Those of the date, the footer and the slide number are not filled in by hand.
+/// Those of the date, the footer and the slide number are not filled in by hand, and the empty one of
+/// a picture or a chart waits for it.
 fn is_text(f: &ShapeView) -> bool {
-    f.text.is_some() && f.placeholder.as_deref().is_some_and(|k| !matches!(k, "dt" | "ftr" | "sldNum" | "hdr"))
+    f.text.is_some() && f.placeholder.as_deref().is_some_and(|k| !matches!(k, "dt" | "ftr" | "sldNum" | "hdr") && !(is_empty(f) && asks_for(k).is_some()))
 }
 
 /// One that takes an object.
-fn takes(f: &ShapeView) -> bool {
+pub(super) fn takes(f: &ShapeView) -> bool {
     let kind = f.placeholder.as_deref().unwrap_or_default();
     // A `body` can be a line under a picture: only when it is large.
     is_empty(f) && f.rotation == 0. && (matches!(kind, "obj" | "pic" | "tbl" | "chart" | "media" | "clipArt" | "dgm") || kind == "body" && f.bbox[3] > 150.)
@@ -73,7 +75,11 @@ impl SlidesView {
         if let Some((x, y)) = at {
             return v.iter().rev().filter(|f| takes(f)).find(|f| inside(f.bbox, x, y)).map(|f| (f.id, f.bbox));
         }
-        v.iter().filter(|f| takes(f)).find(|f| self.sel.contains(&f.id)).or_else(|| v.iter().find(|f| takes(f))).map(|f| (f.id, f.bbox))
+        v.iter().filter(|f| takes(f)).find(|f| self.sel.contains(&f.id)).or_else(|| {
+            // One made for objects before the text next to it.
+            let mut all = v.iter().filter(|f| takes(f));
+            all.clone().find(|f| f.placeholder.as_deref() != Some("body")).or_else(|| all.next())
+        }).map(|f| (f.id, f.bbox))
     }
     /// Inserts what `put` makes, in an empty placeholder if there is one, as one step to undo, and selects it.
     pub(in crate::ui) fn insert_object(&mut self, f: &mut Fonts, fit: Fit, put: impl FnOnce(&mut Editor, usize, &mut Fonts) -> Result<u32, String>) -> Result<u32, String> {
@@ -89,6 +95,30 @@ impl SlidesView {
         let id = put_in_place(e, f, (i, page), place, (fit, at), put)?;
         self.sel = vec![id];
         Ok(id)
+    }
+    /// Pastes shapes and chooses them. A picture alone takes the place of an empty placeholder, as an inserted one.
+    pub(in crate::ui) fn paste_in_place(&mut self, f: &mut Fonts, paste: impl FnOnce(&mut Editor, usize) -> Result<Vec<u32>, String>) -> Result<(), String> {
+        self.leave_text();
+        self.ensure(f);
+        let (place, i) = (self.object_place(None), self.current);
+        let e = self.editor.as_mut().ok_or("no se puede editar")?;
+        self.sel = e.group(|e| {
+            let ids = paste(e, i)?;
+            if let (Some((old, [x, y, w, h])), &[id]) = (place, &ids[..]) {
+                let shown = if e.loose_picture(i, id) { e.draw(i, f)?.1.into_iter().find(|s| s.id == id) } else { None };
+                if let Some(s) = shown {
+                    let ([_, _, a, b], (sin, cos)) = (s.bbox, s.rotation.to_radians().sin_cos());
+                    let (sin, cos) = (sin.abs(), cos.abs());
+                    let k = (w / (a * cos + b * sin).max(0.01)).min(h / (a * sin + b * cos).max(0.01)).min(1.);
+                    // One that is not to be moved stays over it.
+                    if e.set_boxes(i, &[(id, [x + (w - a * k) / 2., y + (h - b * k) / 2., a * k, b * k])]).is_ok() {
+                        e.take_out(i, &[old])?;
+                    }
+                }
+            }
+            Ok(ids)
+        })?;
+        Ok(())
     }
     /// Inserts what `put` makes in slide `i` while the user goes on with something else, there or in another
     /// one: what is chosen and the text being typed stay as they are.
@@ -236,6 +266,23 @@ mod tests {
         assert!(matches!(b.app.press(c.0, c.1, Mods::default(), 1), Some(WindowCommand::Image(_))));
         assert!(v(&mut b).text.is_none() && v(&mut b).sel == [f.id], "it is not written in");
     }
+    /// Ctrl+Enter writes in the text beside a picture, and the picture goes to its own place.
+    #[test]
+    fn the_place_of_a_picture_is_not_written_in() {
+        let mut b = deck();
+        let k = v(&mut b).editor.as_ref().unwrap().layouts().iter().position(|n| n.contains("Imagen con texto")).unwrap();
+        b.app.impress_op(Op::New(k as u8));
+        b.paint();
+        let pic = v(&mut b).shapes().iter().find(|f| f.placeholder.as_deref() == Some("pic")).unwrap().id;
+        assert_eq!(v(&mut b).object_place(None).map(|p| p.0), Some(pic));
+        key(&mut b, Key::Enter, true, false);
+        key(&mut b, Key::Enter, true, false);
+        let w = v(&mut b).text.as_ref().unwrap().shape;
+        assert_eq!(v(&mut b).shape(w).unwrap().placeholder.as_deref(), Some("body"));
+        let slides = v(&mut b).editor.as_ref().unwrap().num();
+        key(&mut b, Key::Enter, true, false);
+        assert_eq!(v(&mut b).editor.as_ref().unwrap().num(), slides + 1);
+    }
     #[test]
     fn objects_take_the_empty_placeholder() {
         let mut b = deck();
@@ -274,6 +321,88 @@ mod tests {
         key(&mut b, Key::Char('z'), true, false);
         assert_eq!(v(&mut b).shapes()[1].bbox, place);
         assert_eq!(v(&mut b).shapes().len(), 2);
+    }
+    #[test]
+    fn a_pasted_picture_takes_the_empty_placeholder() {
+        let picture = |c: u8| render::image_write::fast_png(&[c; 40 * 20 * 4], 40, 20).unwrap();
+        let copy = |b: &mut Bench| {
+            let Some(WindowCommand::Copy(s)) = b.app.make(Action::Copy) else { panic!("nothing copied") };
+            crate::clip::Offer::new(s, b.app.take_extra())
+        };
+        let new_slide = |b: &mut Bench| {
+            b.app.impress_op(Op::New(1));
+            b.paint();
+        };
+        let boxes = |b: &mut Bench| v(b).shapes().iter().map(|s| (s.placeholder.clone(), s.bbox)).collect::<Vec<_>>();
+        let middle = |c: [f32; 4]| (c[0] + c[2] / 2., c[1] + c[3] / 2.);
+        let near = |a: [f32; 4], b: [f32; 4]| (middle(a).0 - middle(b).0).abs() < 0.1 && (middle(a).1 - middle(b).1).abs() < 0.1;
+        let mut b = deck();
+        new_slide(&mut b);
+        b.app.with_slides(|v, f| v.insert_object(f, Fit::pixels(400, 200), |e, i, _| e.insert_image(i, picture(9), "png", 400, 200))).unwrap();
+        b.paint();
+        let inserted = boxes(&mut b);
+        let o = copy(&mut b);
+        let paste = |b: &mut Bench, o: &std::sync::Arc<crate::clip::Offer>| {
+            let text = o.text.clone();
+            if !b.app.paste_shapes_from(Some(&text), &mut crate::clip::Memory(Some(o.clone()))) {
+                b.app.paste(&text);
+            }
+            b.paint();
+        };
+        // From this presentation and from another one, the same as inserted.
+        for own in [true, false] {
+            new_slide(&mut b);
+            if !own {
+                v(&mut b).clip = None;
+            }
+            let was = boxes(&mut b);
+            paste(&mut b, &o);
+            assert_eq!(boxes(&mut b), inserted, "own: {own}");
+            let w = v(&mut b);
+            assert_eq!(w.sel, [w.shapes()[1].id]);
+            // With nothing empty left it goes aside, where it is seen.
+            paste(&mut b, &o);
+            let now = boxes(&mut b);
+            assert!(now.len() == 3 && now[1] == inserted[1] && now[2].1 != now[1].1, "{now:?}");
+            for _ in 0..2 {
+                key(&mut b, Key::Char('z'), true, false);
+            }
+            assert_eq!(boxes(&mut b), was, "a step each");
+            // The same while writing in the empty one.
+            let shape = v(&mut b).shapes()[1].id;
+            let at = presentation::edit::BodyPos::default();
+            v(&mut b).text = Some(InText { shape, body: 0, cur: at, anchor: at, pending: vec![], x: None });
+            paste(&mut b, &o);
+            assert_eq!(boxes(&mut b), inserted, "written, own: {own}");
+            key(&mut b, Key::Char('z'), true, false);
+        }
+        assert!(["[1 forma]", "[12 shapes]"].iter().all(|s| super::super::clip::only_shapes(s)));
+        assert!(["[1]", "[forma 1]", "1 forma", "[1 forma] y más", ""].iter().all(|s| !super::super::clip::only_shapes(s)));
+        // Turned a quarter, it still fits; with something else, everything stays as it was copied.
+        new_slide(&mut b);
+        let place = boxes(&mut b)[1].1;
+        let mut from = Editor::blank();
+        let id = from.insert_image(0, picture(5), "png", 1600, 400).unwrap();
+        from.rotate_shapes(0, &[(id, [0.; 4], 90.)]).unwrap();
+        let other = from.insert_shape(0, 0, [5., 5., 20., 20.]).unwrap();
+        let bbox = |e: &mut Editor, id| e.draw(0, &mut Fonts::default()).unwrap().1.iter().find(|s| s.id == id).unwrap().bbox;
+        let (pb, ob) = (bbox(&mut from, id), bbox(&mut from, other));
+        let both = from.copy(0, &[(id, pb), (other, ob)]).unwrap();
+        b.app.with_slides(|v, f| v.paste_in_place(f, |e, i| e.paste(i, &both)));
+        b.paint();
+        assert_eq!(boxes(&mut b).len(), 4);
+        key(&mut b, Key::Char('z'), true, false);
+        let alone = from.copy(0, &[(id, pb)]).unwrap();
+        b.app.with_slides(|v, f| v.paste_in_place(f, |e, i| e.paste(i, &alone)));
+        b.paint();
+        let now = boxes(&mut b);
+        assert!(now.len() == 2 && near(now[1].1, place) && now[1].1[2] <= place[3] + 0.1 && now[1].1[2] > now[1].1[3] * 3.9, "{now:?} {place:?}");
+        // A loose shape does not take it.
+        new_slide(&mut b);
+        let shape = from.copy(0, &[(other, ob)]).unwrap();
+        b.app.with_slides(|v, f| v.paste_in_place(f, |e, i| e.paste(i, &shape)));
+        b.paint();
+        assert_eq!(boxes(&mut b).len(), 3);
     }
     #[test]
     fn a_chart_does_not_cover_the_title() {

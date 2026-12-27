@@ -48,11 +48,24 @@ pub fn quick(n: &Node) -> Option<Vec<(&'static str, f64)>> {
         _ => vec![(">=", limit("val")?), ("<", limit("maxVal")?)],
     })
 }
-/// What is said of a filter that does not come back the same.
-pub fn warning(a: &Node) -> Option<&'static str> {
+/// What is said of a filter that other programs do not see the same; `kept`: it comes back as it was.
+pub fn warning(a: &Node, kept: bool) -> Option<&'static str> {
+    if a.all_items("filterColumn").any(|c| c.child("iconFilter").is_some()) {
+        return Some(match kept {
+            true => "Los filtros por icono se guardan, pero otros programas no los enseñan: las filas siguen ocultas.",
+            false => "Los filtros por icono no se guardan en ODS: las filas siguen ocultas.",
+        });
+    }
     let mut v = a.all_items("filterColumn").filter_map(|c| c.child("dynamicFilter")).peekable();
     v.peek()?;
-    Some(match v.any(|n| quick(n).is_none()) {
+    let lost = v.any(|n| quick(n).is_none());
+    if kept {
+        return Some(match lost {
+            true => "Los filtros por un mes o un trimestre de cualquier año se guardan, pero otros programas no los enseñan: las filas siguen ocultas.",
+            false => "Los filtros como «este mes» o «por encima de la media» se guardan, pero otros programas los enseñan con las fechas o la media de ahora.",
+        });
+    }
+    Some(match lost {
         true => "Los filtros por un mes o un trimestre de cualquier año no se guardan en ODS: las filas siguen ocultas.",
         false => "Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.",
     })

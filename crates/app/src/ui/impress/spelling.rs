@@ -25,9 +25,9 @@ impl SlidesView {
         Some((q, p.i - h.begin))
     }
     /// Shape, text body and paragraph positions of a page position.
-    fn in_shape(&self, page_idx: &Page, q: usize, byte: usize) -> Option<(u32, u32, BodyPos)> {
+    fn in_shape(shapes: &[ShapeView], page_idx: &Page, q: usize, byte: usize) -> Option<(u32, u32, BodyPos)> {
         let t = page_idx.texts.get(q)?;
-        for (f, tv) in self.shapes().iter().flat_map(|f| bodies(f).map(move |t| (f, t))) {
+        for (f, tv) in shapes.iter().flat_map(|f| bodies(f).map(move |t| (f, t))) {
             if let Some(h) = tv.checkpoints.iter().find(|h| Arc::ptr_eq(&h.shape, &t.shape)) {
                 if h.log.len() != h.shape.text.len() {
                     return None;
@@ -42,12 +42,30 @@ impl SlidesView {
         self.ensure(f);
         self.sheet.as_ref().filter(|h| h.i == self.current).map(|h| h.page.clone())
     }
-    /// Shape, text body and range of a misspelled word on the current slide.
+    /// Shape, text body and range of a misspelled word on the current slide. If it is in a group, or
+    /// out of the one being edited, that is where the editing goes.
     pub(in crate::ui) fn locate(&mut self, e: &Misspelling, f: &mut Fonts) -> Option<(u32, u32, BodyPos, BodyPos)> {
+        fn range(shapes: &[ShapeView], page_idx: &Page, e: &Misspelling) -> Option<(u32, u32, BodyPos, BodyPos)> {
+            let (ida, body, a) = SlidesView::in_shape(shapes, page_idx, e.a.0, e.a.1)?;
+            let (idb, other, b) = SlidesView::in_shape(shapes, page_idx, e.b.0, e.b.1)?;
+            ((ida, body, a.p) == (idb, other, b.p)).then_some((ida, body, a, b))
+        }
         let page_idx = self.edited_page(f)?;
-        let (ida, body, a) = self.in_shape(&page_idx, e.a.0, e.a.1)?;
-        let (idb, _, b) = self.in_shape(&page_idx, e.b.0, e.b.1)?;
-        (ida == idb && a.p == b.p).then_some((ida, body, a, b))
+        if let Some(r) = range(self.shapes(), &page_idx, e) {
+            return Some(r);
+        }
+        let i = self.current;
+        let (page_idx, shapes) = self.editor.as_mut()?.draw_every(i, f).ok()?;
+        let r = range(&shapes, &page_idx, e)?;
+        self.reach_shape(r.0, f).ok()?;
+        Some(r)
+    }
+    /// Enters the groups that hold a shape of the current slide, and goes out of any other.
+    pub(in crate::ui) fn reach_shape(&mut self, id: u32, f: &mut Fonts) -> Result<(), String> {
+        let i = self.current;
+        self.editor.as_mut().ok_or("no se puede editar")?.reach(i, id)?;
+        self.ensure(f);
+        Ok(())
     }
     /// Misspelled word under a point of the screen, on the current slide.
     pub(in crate::ui) fn misspelling_at(&mut self, x: f32, y: f32, f: &mut Fonts) -> Option<Misspelling> {

@@ -359,8 +359,10 @@ impl Engine<'_> {
                 break;
             }
             let deleted = t.prop.change.as_ref().is_some_and(|c| c.kind == RevisionKind::Deleted);
+            // What floats is not in the text: `PageText::floats`.
+            let floats = matches!(&t.content, RunContent::Object(o) if o.anchor.is_some());
             // What is deleted is not spell checked, nor what nobody wrote.
-            let lang = if deleted || t.prop.computed { lang::NO_PROOFING } else { t.prop.lang };
+            let lang = if deleted || floats || t.prop.computed { lang::NO_PROOFING } else { t.prop.lang };
             let source = SourcePos { p: p.id, begin: pos, fixed: !matches!(t.content, RunContent::Text(_)), brk: matches!(t.content, RunContent::PageBreak | RunContent::ColumnBreak), more: 0, lang };
             if let (Some((from, Some(until))), RunContent::Text(s)) = (place, &t.content) {
                 self.varies = true;
@@ -454,7 +456,9 @@ impl Engine<'_> {
                 RunContent::Object(o) => {
                     let c = face(self);
                     let o = &self.grown(o);
-                    let mut a = loose(Kind::Object(o.clone()), &t.prop, c, true);
+                    // What floats takes no room in the line: anchored inside a word, it does not break it.
+                    let cut = o.anchor.is_none() || v.last().is_none_or(|u| u.cut);
+                    let mut a = loose(Kind::Object(o.clone()), &t.prop, c, cut);
                     if o.anchor.is_none() {
                         let [_, right, _, left] = o.room();
                         a.width = o.width + left + right;

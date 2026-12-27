@@ -252,7 +252,7 @@ impl Standard {
             };
             g.is_some_and(|g| !g.any.is_empty())
         });
-        let mut said = trf!("{} filas cumplen las condiciones", n);
+        let mut said = if n == 1 { crate::lang::tr("1 fila cumple las condiciones").to_string() } else { trf!("{} filas cumplen las condiciones", n) };
         if excel && any && !copy {
             said = format!("{said}. {}", crate::lang::tr("Excel verá estas filas, pero no las condiciones: no sabe unir así varias columnas"));
         }
@@ -267,6 +267,10 @@ impl App {
     /// Opens the standard filter on column `col` (with its table, as `calc_tables::tag`), or on the
     /// one of the cursor with `u32::MAX`.
     pub(in super::super) fn open_standard_filter(&mut self, col: u32) {
+        self.open_standard_filter_with(col, None);
+    }
+    /// The same with the condition of that column already chosen.
+    pub(in super::super) fn open_standard_filter_with(&mut self, col: u32, asked: Option<usize>) {
         if !self.can_edit() || !self.confirm_cell(0, 0) {
             return;
         }
@@ -320,6 +324,9 @@ impl App {
         let line = now.iter().position(|x| x.col == col).unwrap_or(now.len().min(MAX_LINES - 1));
         if line >= now.len() {
             lines[line].col = place(col).max(1);
+        }
+        if let Some(k) = asked.filter(|k| *k < CONDITIONS.len() + BEST.len()) {
+            lines[line].op = k;
         }
         fields.extend((now.len()..MAX_LINES).map(|k| (VALUE + k as u8, String::new())));
         let e = Standard { sheet, whose, columns, lines, kept, too_much, copy: false, unique: false };

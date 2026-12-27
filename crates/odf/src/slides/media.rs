@@ -395,6 +395,10 @@ pub fn sound_path(k: usize, name: &str) -> String {
     format!("Media/{k}/{}{ext}", if name.is_empty() { "sound" } else { name })
 }
 /// The address of a sound inside the file.
+/// Whether a part of the file may be a sound.
+pub fn is_sound_path(n: &str) -> bool {
+    mime(n.rsplit('.').next().unwrap_or("").to_ascii_lowercase().as_str()).is_some_and(|m| m.starts_with("audio/"))
+}
 pub fn href(path: &str) -> String {
     format!("vnd.sun.star.Package:{path}")
 }

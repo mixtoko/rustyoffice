@@ -198,6 +198,13 @@ fn pivot_chart_with_its_buttons_and_in_ods() {
     assert_eq!(kind(&mut b), 2);
     let buttons = b.app.areas.iter().filter(|z| matches!(z.1, Action::Data(data::DataAction::Tool(data_tools::Tool::PivotField(0, _))))).count();
     assert_eq!(buttons, 2, "value and axis fields");
+    // Read on the white of the sheet, whatever the theme.
+    b.app.dark = true;
+    let mut o = vec![];
+    b.app.paint_pivot_charts(&mut o);
+    let letters: Vec<u32> = o.iter().filter_map(|c| if let render::Command::Text { color, .. } = c { Some(*color) } else { None }).collect();
+    assert!(!letters.is_empty() && letters.iter().all(|c| c & 0xFF < 0x60), "{letters:x?}");
+    b.app.dark = false;
     // The button of the axis filters it: without the first item, one row less.
     let rows = |b: &mut Bench| sheet(b).pivots()[0].f1;
     let before = rows(&mut b);

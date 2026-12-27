@@ -307,6 +307,7 @@ impl SlidesView {
             }
             _ => {}
         }
+        self.table_line_mark(o, t);
         self.warp_marks(o);
         self.together_marks(o, d, t);
         self.slant_marks(o, t);
@@ -427,9 +428,8 @@ impl App {
             return self.master_bar(o, t);
         }
         let n = v.position.notes;
-        if n[3] < 10. {
-            return;
-        }
+        self.paint_holder_icons(o, t);
+        let Some(v) = self.slides().filter(|_| n[3] >= 10.) else { return };
         let i = v.current;
         v.sync_notes();
         let field = v.notes_field.clone();

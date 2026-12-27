@@ -1104,6 +1104,60 @@ fn inserted_image_survives_ods() {
     assert!(inside(c[0], &h.width, 2) && inside(c[1], &h.height, 3) && (c[2] - 100.).abs() < 2., "{c:?}");
 }
 
+/// Which widths are by hand is known after saving, and goes with the columns that move.
+#[test]
+fn widths_by_hand_round_trip() {
+    use spreadsheet::edit::{Axis2, Editor};
+    let x = to_xlsx(&ods(AUTO, BODY, "", "")).unwrap();
+    let mut l = workbook(&x.bytes);
+    let mut e = Editor::new(x.bytes, false).unwrap();
+    e.widths_of(&mut l, 0, &[(5, 6, 90.)]).unwrap();
+    e.fitted_widths(&mut l, 0, &[(8, 8, 120.)]).unwrap();
+    let held = |l: &spreadsheet::Workbook| (4..11).filter(|c| l.sheets[0].holds_width(*c)).collect::<Vec<u32>>();
+    assert_eq!(held(&l), [5, 6]);
+    e.insert(&mut l, 0, Axis2::Columns, 5, 1).unwrap();
+    assert_eq!(held(&l), [6, 7]);
+    let saved = e.bytes(&l).unwrap();
+    assert_eq!(held(&workbook(&saved)), [6, 7]);
+    let b = to_xlsx(&from_xlsx(&saved).unwrap().bytes).unwrap();
+    let back = workbook(&b.bytes);
+    assert_eq!(held(&back), [6, 7]);
+    assert!((back.sheets[0].width.size(9) - 120.).abs() < 1.5);
+}
+
+/// LibreOffice says the same of a width given by hand and of one that it fitted to the text: `customWidth`, and
+/// nothing in ODS. Both stay, as in Excel, which only widens those with `bestFit`.
+#[test]
+fn widths_of_libreoffice_stay() {
+    let col = |n: u32, custom: &str, more: &str| format!("<col collapsed=\"false\" customWidth=\"{custom}\" hidden=\"false\" outlineLevel=\"0\" max=\"{n}\" min=\"{n}\" style=\"0\" width=\"12.5\"{more}/>");
+    let mut q = Package::from_bytes(xlsx()).unwrap();
+    let sheet = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+    let (before, rest) = sheet.split_once("<cols>").unwrap();
+    let after = rest.split_once("</cols>").unwrap().1;
+    let cols = col(1, "true", "") + &col(2, "false", "") + &col(3, "true", " bestFit=\"true\"");
+    q.set("xl/worksheets/sheet1.xml", format!("{before}<cols>{cols}</cols>{after}").into_bytes());
+    let x = q.write().unwrap();
+    let held = |b: &[u8]| (0..3).map(|c| workbook(b).sheets[0].holds_width(c)).collect::<Vec<_>>();
+    assert_eq!(held(&x), [true, false, false]);
+    let o = from_xlsx(&x).unwrap().bytes;
+    assert_eq!(held(&to_xlsx(&o).unwrap().bytes), [true, false, false]);
+}
+
+/// The usual width of a sheet that was saved without saying that it is, as RustyCalc did, was not given by hand.
+#[test]
+fn the_usual_width_is_not_by_hand() {
+    for (cm, by_hand) in [("1.6933cm", false), ("2.258cm", false), ("0.6665in", false), ("3cm", true), ("1.2cm", true)] {
+        let auto = format!("<style:style style:name=\"co1\" style:family=\"table-column\"><style:table-column-properties style:column-width=\"{cm}\"/></style:style>");
+        let body = "<table:table table:name=\"H\"><table:table-column table:style-name=\"co1\" table:number-columns-repeated=\"3\"/><table:table-row><table:table-cell office:value-type=\"string\"><text:p>a</text:p></table:table-cell></table:table-row></table:table>";
+        let l = workbook(&to_xlsx(&ods(&auto, body, "", "")).unwrap().bytes);
+        assert_eq!(l.sheets[0].holds_width(1), by_hand, "{cm}");
+        // One that was fitted to its text when a CSV was opened, neither.
+        let mut q = Package::from_bytes(ods(&auto, body, "", "")).unwrap();
+        q.set("meta.xml", b"<office:document-meta><meta:generator>RustyOffice/0.11.0</meta:generator></office:document-meta>".to_vec());
+        assert!(!workbook(&to_xlsx(&q.write().unwrap()).unwrap().bytes).sheets[0].holds_width(1), "{cm}");
+    }
+}
+
 /// Cells inserted, moved, resized, hidden and filled are the same after going through ODS.
 #[test]
 fn edited_cells_round_trip() {

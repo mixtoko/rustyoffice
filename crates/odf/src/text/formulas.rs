@@ -3,7 +3,7 @@
 //! ODF keeps each formula as MathML in an embedded object (`Object N/content.xml`, or inline in a
 //! `.fodt`); Word keeps it as OMML inside the paragraph.
 use super::dom::{xml_escape, E, H};
-use super::model::Ins;
+use super::model::{Align, Ins, Paragraph, PropP};
 use equations::{mathml, omml, Equation};
 use ooxml::xml::Node;
 use std::fmt::Write;
@@ -76,6 +76,30 @@ pub(super) fn from_frame(f: &E, q: Option<&mut ooxml::Package>) -> Option<Ins> {
 /// OMML for a DOCX paragraph.
 pub(super) fn to_omml(e: &Equation) -> String {
     omml::write(e)
+}
+/// One in a line of its own has its side, whatever its paragraph says; in ODF it is the one of the
+/// paragraph.
+pub(super) fn align(x: &E, p: &mut Paragraph) {
+    let Some(m) = x.child("m:oMathPara") else { return };
+    if !p.ins.iter().any(|i| matches!(i, Ins::Formula(_))) || p.ins.iter().any(|i| !matches!(i, Ins::Formula(_) | Ins::BookmarkStart(_) | Ins::BookmarkEnd(_))) {
+        return;
+    }
+    p.pp.align = Some(match m.path(&["m:oMathParaPr", "m:jc"]).and_then(|j| j.attr("m:val")) {
+        Some("left") => Align::Left,
+        Some("right") => Align::Right,
+        _ => Align::Center,
+    });
+}
+/// The same, on the way back.
+pub(super) fn aligned(x: String, p: &PropP) -> String {
+    let side = match p.align {
+        Some(Align::Left | Align::Just | Align::JustAll | Align::JustThai) => "left",
+        Some(Align::Right) => "right",
+        _ => return x,
+    };
+    let Some(end) = x.starts_with("<m:oMathPara").then(|| x.find('>')).flatten() else { return x };
+    let (a, b) = x.split_at(end + 1);
+    format!("{a}<m:oMathParaPr><m:jc m:val=\"{side}\"/></m:oMathParaPr>{b}")
 }
 
 /// The `draw:frame` of the `n`-th formula and the MathML of its `Object n/content.xml`.

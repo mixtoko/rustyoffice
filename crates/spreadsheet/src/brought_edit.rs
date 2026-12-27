@@ -215,6 +215,8 @@ impl Editor {
                 let told = if b.xml { of_xml(&x.text) } else { None };
                 let (mut content, mut format) = if csv || x.text.starts_with(['=', '\'']) {
                     (if x.text.is_empty() { Content::empty() } else { plain() }, None)
+                } else if x.literal && !x.text.is_empty() || x.number.is_none() && crate::input::loses_digits(&x.text) {
+                    (plain(), None)
                 } else if let Some(Told::Logical(on)) = told {
                     (Content::from_value(Value::Log(on)), None)
                 } else {

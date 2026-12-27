@@ -1204,7 +1204,9 @@ impl DocReader<'_> {
         };
         let anchor = anchored.then(|| {
             let pos = |k: &str, d: RelativeTo| {
-                let Some(p) = a.child(k) else { return (d, Place::Offset(0.)) };
+                // One in parts of the page has beside it the distance.
+                let beside = || a.children.iter().filter(|c| c.is("AlternateContent")).find_map(|c| c.child("Fallback")?.child(k));
+                let Some(p) = a.child(k).filter(|p| !p.children.is_empty()).or_else(beside) else { return (d, Place::Offset(0.)) };
                 let r = RelativeTo::of_word(p.attr("relativeFrom").unwrap_or(""));
                 let x = if let Some(al) = p.child("align") {
                     Place::Aligned(match al.text.trim() {
@@ -1625,6 +1627,7 @@ impl DocReader<'_> {
             space: ["above", "below"].map(|k| twips(tp, k).unwrap_or(0.).clamp(0., 1000.)),
             // Before Word 2013 the place is that of the letters of the first cell.
             float: crate::typography::table_float(tp, if self.indent_of_text { margin[3] } else { 0. }).map(Box::new),
+            web: tp.attr("html").map(Into::into),
         })
     }
 
@@ -1636,7 +1639,7 @@ impl DocReader<'_> {
         }
         s.start = match n.child("type").and_then(|t| t.attr("val")) {
             Some("continuous") => Start::Continuous,
-            Some("evenPage") => Start::ParaProps,
+            Some("evenPage") => Start::EvenPage,
             Some("oddPage") => Start::OddPage,
             _ => Start::Page,
         };
@@ -1931,6 +1934,7 @@ impl Document {
     }
     pub(crate) fn read_inside(q: &mut Package, part: &str, n: &Node, images: &mut Images, extra: &Parts, among: Among) -> Result<Document, Error> {
         let (mut spans, mut vml_types, mut within) = (None, Default::default(), None);
+        let outer = matches!(among, Among::None);
         match among {
             Among::None => {}
             Among::Alone(s, t) => (spans, vml_types) = (Some(s), t),
@@ -1979,6 +1983,7 @@ impl Document {
         if q.names().any(|n| n.ends_with("vbaproject.bin")) {
             warnings.insert("las macros no se ejecutan; se conservan al guardar en este formato".into());
         }
+        let of_page = est.as_ref().is_some_and(|x| x.children.iter().any(|s| s.attr("styleId") == Some("SourceMarkup")));
         let e = Styles::read(est.as_deref(), theme);
         let mut num = num.map(|n| Numbering::read(&n)).unwrap_or_default();
         num.link(&|s| e.num_of(s));
@@ -2146,6 +2151,7 @@ impl Document {
             }
         }));
         d.shows_headings = of_headings;
+        d.of_page = of_page;
         if alive {
             let p = ooxml::properties::read(l.q);
             let custom = if own { crate::fields::Custom::read(l.q, part) } else { Default::default() };
@@ -2154,8 +2160,10 @@ impl Document {
         d.linked_boxes = l.linked_boxes;
         d.fonts = l.q.font_table(&l.rels);
         d.opening = crate::Opening {
-            editable: aj.as_deref().and_then(crate::edit::protection_of).is_none_or(|p| p.allows == ooxml::protection::Allows::Tracked),
+            editable: aj.as_deref().and_then(crate::edit::protection_of).is_none_or(|p| matches!(p.allows, ooxml::protection::Allows::Tracked | ooxml::protection::Allows::Forms)),
             style: d.sections.iter_mut().find(|s| !s.blocks.is_empty()).and_then(|s| crate::first_paragraph(&mut s.blocks)).map(|p| crate::edit::shown_style(est.as_deref(), &p.prop.style)).unwrap_or_default(),
+            // Not again for what is read inside of an open document.
+            styles: if outer { crate::edit::first_styles(est.as_deref(), &mut l.e, 8) } else { vec![] },
         };
         d.warnings = l.warnings.into_iter().collect();
         if l.q.cut {
@@ -2170,7 +2178,7 @@ impl Document {
 
 /// Whether a box is as high as its text asks for.
 fn fits_text(body: Option<&Node>) -> bool {
-    body.is_some_and(|b| b.child("spAutoFit").is_some())
+    body.is_some_and(|b| b.child("spAutoFit").is_some() || b.child("extLst").is_some_and(|l| l.all_items("ext").any(|e| e.attr("uri") == Some(ooxml::GROWS))))
 }
 /// Vertical alignment of the text inside a shape.
 fn box_vertical(body: Option<&Node>) -> Vertical {

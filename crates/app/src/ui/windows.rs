@@ -159,7 +159,7 @@ impl App {
     /// Another window changed the preferences: what is kept of them here is read again.
     pub fn settings_changed(&mut self) {
         self.reread_spell_settings();
-        self.libre_keys.set(None);
+        self.key_set.set(None);
         self.own_keys.forget();
         self.bars_changed();
         self.calc.forget_settings();

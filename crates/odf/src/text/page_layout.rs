@@ -97,7 +97,7 @@ impl First {
 pub fn key(d: &Doc, p: &Page) -> Page {
     if let Some(l) = p.layout.as_ref().filter(|l| p.first.is_none() && l.holds(d, p)) {
         let layout = Some(Arc::new(Layout { seen: String::new(), backs: [None; 2], ..Layout::clone(l) }));
-        return Page { style_name: p.style_name.clone(), header: p.header.clone(), footer: p.footer.clone(), side: p.side, background: p.background.clone(), layout, ..Default::default() };
+        return Page { style_name: p.style_name.clone(), header: p.header.clone(), footer: p.footer.clone(), side: p.side, background: p.background.clone(), layout, word: p.word.clone(), ..Default::default() };
     }
     Page { page_num_start: None, ..p.clone() }
 }
@@ -196,6 +196,9 @@ fn stamp(d: &Doc, p: &Page) -> String {
     if p.grid > 0. {
         let _ = write!(o, " g {:.2}pt", p.grid);
     }
+    if !p.word.is_empty() {
+        let _ = write!(o, " w {}", p.word.xml().replace(' ', ","));
+    }
     let _ = write!(o, "; {:.2}pt", d.note_gap.unwrap_or(13.4));
     if let Some(l) = d.note_line {
         let _ = write!(o, " {:.1}% {:.2}pt {:x} {}", l.width * 100., l.thickness, l.color, l.side);
@@ -240,7 +243,8 @@ pub fn give_back(said: &str, k: &str, c: &mut HeaderSet) {
             "e" if c.even_pages == c.normal => c.even_pages = None,
             "1" if c.first_line == c.normal => c.first_line = None,
             "n" if empty(&c.normal) => c.normal = None,
-            "0" if empty(&c.first_line) => c.first_line = Some(vec![]),
+            // Without a first page of its own there is none to leave empty.
+            "0" if c.first_line.is_some() && empty(&c.first_line) => c.first_line = Some(vec![]),
             _ => {}
         }
     }

@@ -177,7 +177,7 @@ mod tests {
     fn many_frames_and_styles() {
         let n = 8000;
         let size = |i: usize| Some(if i == n - 1 { 20. } else { 5. });
-        let styles: Vec<Style> = (0..n).map(|i| Style { id: format!("S{i}"), kind: StyleKind::Paragraph, pc: PropC { size: size(i), ..Default::default() }, name: String::new(), parent: None, next: None, pp: PropP::default(), list: None }).collect();
+        let styles: Vec<Style> = (0..n).map(|i| Style { id: format!("S{i}"), kind: StyleKind::Paragraph, pc: PropC { size: size(i), ..Default::default() }, name: String::new(), parent: None, next: None, linked: None, pp: PropP::default(), list: None, word: Default::default() }).collect();
         let frame = |x: f32| read(&super::super::dom::read(format!("<w:framePr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" w:x=\"{x}\"/>").as_bytes()).unwrap()).unwrap();
         let two = [frame(0.), frame(20.)];
         let text = || vec![Ins::Text { t: "abcdefghij".into(), style: None, pc: PropC::default() }];

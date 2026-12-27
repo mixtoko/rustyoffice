@@ -21,7 +21,8 @@ impl Editor {
     /// The position of a floating object; `None` if it is in line with the text.
     pub fn frame_position(&self, id: u32) -> Option<FramePosition> {
         let d = self.root(id).find(id).filter(|e| e.is("drawing"))?;
-        let m = frame(d).filter(|m| m.is("anchor"))?;
+        let distances = super::relative::seen(d);
+        let m = frame(distances.as_ref().unwrap_or(d)).filter(|m| m.is("anchor"))?;
         let axis = |k: &str| {
             let p = m.child(k);
             let off = p.and_then(|p| p.child("posOffset")).and_then(|o| o.text().trim().parse::<f32>().ok()).filter(|v| v.is_finite()).map_or(0., |v| v / 12700.);

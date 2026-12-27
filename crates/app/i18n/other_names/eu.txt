@@ -1,0 +1,318 @@
+# What other programs call our orders, to find them in Find a Command: each order by its name in
+# crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
+# nor accents matter. What is under =all is for the four programs.
+=all
+Letters(Brush)	formatu-pintzela; klonatu formatua
+PasteValues	itsatsi balioak; irauli; itsatsi formaturik gabe
+Print	inprimatzeko aurrebista; inprimagailua; inprimatu hautapena; inprimatu bi aldeetan
+ExportPdf	gorde pdf gisa; sortu pdfa; bihurtu pdf; gorde pdf-n
+Password(SaveAs)	enkriptatu pasahitzarekin; babestu pasahitzarekin
+Common(Preferences)	aukerak; ezarpenak; interfazearen hizkuntza; erabiltzaile-izena; gordetze automatikoa; letra-tipo lehenetsia; neurri-unitateak
+MyBars(Open(Quick))	pertsonalizatu zinta; sarbide bizkorreko barra; tresna-barrak
+Herr(SpecialChars)	txertatu ikurra; ikurrak
+Shared(Diagram)	smartart; organigrama
+Shared(Fontwork)	wordart; testu-efektuak
+Shared(File(Versions))	bertsioen historia; aurreko bertsioak
+Herr(Properties)	dokumentuaren informazioa; egilea; metadatuak
+SaveAs	aldatu izena; aldatu fitxategi mota; gorde beste formatu batean; esportatu
+Shared(File(SaveCopy))	gorde kopia bat; bikoiztu fitxategia
+Shared(File(Lighter))	konprimitu irudiak; txikitu fitxategiaren tamaina
+Shared(File(Reload))	leheneratu; baztertu aldaketak
+Shared(Mail)	partekatu; bidali eranskin gisa; posta elektronikoa
+RecentMenu(false)	azken fitxategiak; ireki azkenak
+Common(Templates)	berria txantiloitik; txantiloi-kudeatzailea
+Keys(Change)	pertsonalizatu teklatua; pertsonalizatu lasterbideak
+Keys(Help)	laster-teklak; teklatuko lasterbideak
+Spell(Check)	ortografia eta gramatika; zuzentzaile ortografikoa; zuzendu; akatsak
+Spell(AutocorrectOptions)	autozuzenketa; komatxo tipografikoak; formatu automatikoa
+Spell(LangMenu)	zuzenketa-hizkuntza; ezarri hizkuntza; aldatu hizkuntza
+Spell(Dictionaries)	instalatu hiztegia
+Find	bilatu testua
+Keys(Replace)	bilatu eta ordeztu
+Shared(Repeat)	errepikatu azken ekintza
+Windows(New)	ikusi alboz albo; bi leiho
+Theme	modu iluna; modu argia; gai beltza
+Shared(FullScreen)	ezkutatu barrak; ezkutatu zinta
+Ribbon(Use(true))	fitxadun interfazea; erakutsi zinta
+Help(Guide)	eskuliburua; erabiltzailearen gida; tutoriala
+Help(About)	bertsioa; produktuaren informazioa
+Image	txertatu irudia; irudia fitxategitik; irudiak
+Signing(ExportSigned)	sinadura digitala; sinatu dokumentua; ziurtagiria
+~Quitar formato	garbitu formatua; garbitu formatu zuzena
+~Tamaño de la letra	letra-tamaina
+~Color de la letra	letra-kolorea
+Size(-1)	txikitu letra
+Size(1)	handitu letra
+=calc
+Dialog(Calc(More(Quick(Merge { rows: true }))))	batu horizontalki; batu errenkadaka
+Habit(PasteOnly(0))	itsatsi balioak; itsatsi formularik gabe
+Indent(1)	handitu koska; koska
+Indent(-1)	txikitu koska; gutxitu koska
+Dialog(Calc(More(Quick(Turn(45)))))	goranzko angelua; testu diagonala
+Data(Tool(AllRows))	garbitu iragazkia; erakutsi dena; kendu iragazkia
+Freeze	izoztu panelak; finkatu errenkadak; finkatu errenkadak eta zutabeak
+Dialog(Calc(Cells(FreezeFirst(true))))	izoztu goiko errenkada; finkatu goiburuak; blokeatu lehen errenkada
+Merge	konbinatu eta zentratu; batu gelaxkak; zatitu gelaxkak
+WrapText	doitu testua; lerro-jauzi automatikoa
+Dialog(Calc(Cells(Optimal(false))))	doitu zutabe-zabalera automatikoki; zabalera optimoa; doitu zutabeak; zabalera automatikoa
+Dialog(Calc(Cells(Optimal(true))))	doitu errenkada-altuera automatikoki; altuera optimoa
+Hide(true, false)	erakutsi ezkutuko errenkadak
+Hide(false, false)	erakutsi ezkutuko zutabeak
+Dialog(Open(ShowSheets))	erakutsi orria
+Dialog(Open(SheetPrint))	inprimatu tituluak; errepikatu errenkadak
+Dialog(DoSheet(Area(true)))	ezarri inprimatze-area; inprimatu hautapena
+Ribbon(Part(Fit))	doitu orri batera; zutabe guztiak orri batean; inprimatu orri batean
+Ribbon(Part(Turned))	horizontala; bertikala; orriaren orientazioa
+Data(Tool(BreakView))	orri-jauzien aurrebista
+Dialog(Open(Format))	koska; handitu koska; testuaren orientazioa; biratu testua; formatu pertsonalizatua; milakoen bereizlea
+FormatMenu	moneta-formatua; data-formatua; testu-formatua; euro ikurra; euro
+Dialog(Open(Conditional))	kudeatu arauak; baldintzapeko formatuaren arauak
+Ribbon(Part(Rules))	nabarmendu gelaxkak; datu-barrak; kolore-eskalak; ikono-multzoak; balio bikoiztuak; nabarmendu bikoiztuak; semaforoak; koloreak balioaren arabera
+Data(Tool(Table(0)))	sortu taula; eman taula-formatua; txertatu taula; datu-basearen area; bihurtu taula
+Filter	iragazki automatikoa; gehitu iragazkia; kendu iragazkia
+Data(Tool(Menu(Filter)))	garbitu iragazkia; aplikatu berriro iragazkia; iragazki aurreratua; berrezarri iragazkia
+Dialog(Open(Sort))	ordena pertsonalizatua; ordenatu hainbat zutaberen arabera; ordenatu kolorearen arabera
+Sort(false)	ordenatu a-tik z-ra; gorantz ordenatu; ordena alfabetikoa; alfabetikoa
+Sort(true)	ordenatu z-tik a-ra; beherantz ordenatu
+Dialog(Open(Validation))	datu-balidazioa; goitibeherako zerrenda; baliotasuna
+Dialog(Open(Duplicates))	kendu bikoiztuak; ezabatu errepikatuak; kendu errepikatuak
+Data(ImportCsv)	lortu datuak; testutik edo csvtik; kanpoko datuak
+Data(FromFile)	webetik; html taula; kanpoko datuen esteka
+Data(GoalSeek)	helburu-bilaketa; hipotesi-analisia
+Data(Tool(Menu(Compute)))	solver; agertokien kudeatzailea; bateratu
+~Tabla de datos (operaciones múltiples)…	!datu-taula; !hainbat eragiketa
+Data(Tool(Menu(Trace)))	formulen ikuskaritza; erroreen egiaztapena; ebaluatu formula; detektibea
+Dialog(Open(Names))	izen-kudeatzailea; definitu izena; izendun areak
+Dialog(Calc(More(Titles)))	sortu hautapenetik
+Dialog(Open(FunctionWizard))	txertatu funtzioa; formulak; funtzioen zerrenda; batu baldin; biribildu; kateatu
+Data(Advised)	txertatu diagrama; sektore-diagrama; barra-diagrama; lerro-diagrama; histograma
+Ribbon(Chart(Elements))	joera-lerroa; datu-etiketak; diagramaren titulua; legenda; errore-barrak
+Ribbon(Chart(Page(3)))	bigarren ardatza; ardatzaren eskala
+Data(Pivot)	taula dinamikoa; txertatu taula dinamikoa; taula gurutzatua; pibote-taula
+Data(Refresh)	freskatu taula dinamikoa
+Sum	batura automatikoa; guztira
+Dialog(Calc(Cells(Formulas)))	ikusi formulak; erakutsi formulak
+Dialog(Calc(Cells(Recalculate)))	kalkulatu orain; birkalkulatu
+Dialog(Calc(Cells(Calculation)))	eskuzko kalkulua; kalkulu iteratiboa; erreferentzia zirkularra; iterazioak
+Dialog(Calc(More(Special)))	joan berezira; gelaxka hutsak; gelaxka ikusgaiak
+Dialog(Calc(More(Clear)))	garbitu dena; garbitu formatuak; garbitu iruzkinak; ezabatu edukia
+Dialog(Calc(Cells(Series)))	bete seriea; betetze automatikoa; zenbakitu errenkadak
+Dialog(Open(Protect(Some(0))))	babestu orria; blokeatu gelaxkak; irakurtzeko soilik
+Dialog(Calc(More(Checkboxes(true))))	kontrol-laukia
+Data(Tool(Table(2)))	kendu taula
+Dialog(Calc(More(Case(Upper))))	aldatu maiuskulak eta minuskulak
+OpenHeaderFooter(false)	goiburua eta oina; orrialde-zenbakia
+NewSheet	orri berria; txertatu orria
+Data(Tool(Slicers))	datuen segmentazioa; txertatu datu-zatitzailea
+Data(Tool(Menu(Sparklines)))	sparkline; diagrama gelaxka batean
+Dialog(Open(Columns))	testua zutabeetan; zatitu testua; zatitu zutabea; bereizi zutabeak; bereizi izen-abizenak
+Dialog(Calc(Changes(Record)))	aldaketen kontrola; nabarmendu aldaketak
+Data(Group(true))	taldekatu errenkadak; eskema; taldekatu
+BordersMenu	gelaxken ertzak; gelaxken marrak
+Dialog(Calc(More(Show(Gridlines))))	ezkutatu sareta; sareta-marrak; kendu sareta-marrak
+Decimals(1)	gehitu dezimala
+Decimals(-1)	kendu dezimala
+MenuColor(true)	betetze-kolorea
+RenameSheet(0)	aldatu orriaren izena
+Data(Tool(Menu(Breaks)))	txertatu orri-jauzia; orri-jauzia
+StylesMenu	gelaxka-estiloak
+Dialog(Calc(More(Quick(Turn(255)))))	testu bertikala
+>Formato/Orientación del texto	!biratu testua
+Ribbon(Part(Total(1)))	batezbestekoa; batez besteko aritmetikoa
+~Circular	!sektore-diagrama; tarta-grafikoa
+Rows(-1)	ezabatu errenkada
+Columns(-1)	ezabatu zutabea
+ExportPdf	bihurtu pdf
+Password(SaveAs)	jarri pasahitza
+Habit(PasteOnly(5))	estekatu gelaxkak
+=writer
+MenuColor(true)	nabarmendu; nabarmentzeko kolorea
+Writer(Paragraph)	koska; lehen lerroaren koska; tartea; lerroarteko aukerak
+LineSpacingMenu	lerroarte bikoitza; lerroen arteko tartea
+WriterLayout(Navigator)	nabigazio-panela; dokumentuaren eskema
+WriterLayout(Tool(Colors))	gaia; gaiak; estilo multzoa; gaiaren letra-tipoak
+WriterLayout(Contents)	aurkibidea; edukien taula
+WriterLayout(FiguresIndex)	irudien aurkibidea; ilustrazioen taula
+WriterLayout(Reference)	erreferentzia gurutzatua
+WriterLayout(Citation)	bibliografia; apa; iturriak
+WriterLayout(Legend)	epigrafea; irudi-oina
+Writer(Note(false))	oin-oharra
+Writer(Track)	aldaketen kontrola; berrikuspena
+Writer(Compare(Combine))	berrikuspenak konbinatu; dokumentuak bateratu
+WriterLayout(Protect)	mugatu edizioa; irakurtzeko soilik
+MailMerge(Open)	gutun-konbinazioa; gutunak
+WriterLayout(PageFormat)	orriaren konfigurazioa; orri-estiloa
+WriterLayout(PageNumbers)	zenbakitzea beste orri batean hasi; zenbaki erromatarrak
+Ribbon(Part(Turned))	horizontala; bertikala; orriaren orientazioa; orri horizontala
+WriterLayout(TurnPage)	orri horizontal bakarra
+Writer(DifferentFirst)	lehen orri desberdina
+Ribbon(Part(PageNumber(true)))	orri-zenbakiak; orriak zenbakitu; jarri zenbakia orriei
+Writer(SectionBreak)	atal berria; eskuzko jauzia
+WriterLayout(AutoText)	testu automatikoa; pieza azkarrak
+WriterLayout(Thesaurus)	sinonimoak; thesaurusa
+Shared(Aloud(Read))	irakurri ozen
+WriterLayout(TabStops)	tabulazioak; tabuladoreak
+Letters(Dialog)	letra-tipoa; karaktere-formatua
+Shared(Form(Menu))	eduki-kontrolak; kontrol-laukia; inprimakia
+WriterLayout(Marks)	inprimatzen ez diren karaktereak; paragrafo-markak
+WriterLayout(PageColorMenu)	orriaren atzeko planoa
+WriterLayout(Fill)	itzaldura; betegarria
+Ribbon(Part(Borders))	ertzak eta itzaldura; laukia
+TableMenu	sareta; taula berria; !taula
+WriterLayout(TextToTable)	bihurtu testua taula
+WriterLayout(WrapMenu)	doitu testua; testuaren aurrean; testuaren atzean
+StylesMenu	estiloen galeria; 1. izenburua
+Letters(Caps)	aldatu maiuskulak eta minuskulak
+PasteValues	itsatsi berezia
+Dialog(Open(Envelope))	gutun-azalak
+WriterLayout(UpdateAll)	eguneratu eremua; eguneratu eremuak
+Ribbon(Part(Paper))	orriaren tamaina; paperaren tamaina
+PageMenu	orriaren diseinua; orriaren konfigurazioa
+WriterLayout(Divide)	zatitu gelaxkak; banatu gelaxka
+Herr(SpecialChars)	aukerako marratxoa; emoji; emojiak
+WriterLayout(Tool(WordCount))	hitz kopurua; zenbatu hitzak
+Lists(Menu)	maila anitzeko zerrenda
+RemoveTable	kendu taula
+WriterLayout(Merge)	batu gelaxkak
+TableCells(false, false)	errenkada berria
+WriterLayout(TableBorders)	ertzik gabe; kendu ertzak
+Equation	erro karratua
+WriterLayout(Crop)	moztu argazkia
+WriterLayout(Tool(FitColumns))	doitze automatikoa
+WriterLayout(TableFormula)	batura; batu
+WriterLayout(ShadeMenu)	gelaxkaren kolorea
+=impress
+Ribbon(Part(Slides(Show(0))))	aurkezlearen ikuspegia; bi pantaila; aurkezle modua
+Print	esku-orriak; inprimatu oharrak; diapositibak orriko; inprimatu esku-orriak
+Shared(ToDiagram)	bihurtu smartart
+Impress(Master(BackgroundMenu))	atzeko planoaren formatua; atzeko planoaren kolorea; atzeko planoko irudia; aldatu atzeko planoa
+Ribbon(Part(SlideSizes))	panoramikoa; 16:9; 4:3; diapositibaren formatua; 16:9 formatua
+Impress(Master(Designs))	gaiak; gaia; diseinu-txantiloiak; aldatu txantiloia; aldatu gaia
+Impress(Master(Colors))	aldaerak; gaiaren koloreak; gaiaren letra-tipoak
+Impress(Extra(Obj(Object(Pane))))	hautapen-panela; nabigatzailea; ezkutatu objektua
+Impress(Extra(Obj(Object(Properties))))	formaren formatua; formaren efektuak; itzala; isla; distira; ordezko testua; altuera eta zabalera
+Impress(Extra(Obj(Object(Style))))	forma-estiloak; estilo bizkorrak
+Shared(Recolor)	kendu atzeko planoa; ezarri kolore gardena
+Shared(File(Lighter))	konprimatu irudiak; txikitu fitxategia
+Impress(Extra(Obj(Deck(Import))))	berrerabili diapositibak; txertatu diapositibak fitxategitik; batu aurkezpenak
+Impress(Extra(Obj(ClickAction)))	ekintza-botoiak; interakzioa; diapositiba baterako esteka
+Impress(Extra(InsertMedia))	txertatu bideoa; txertatu musika; soinua; filma; jarri musika; atzeko musika
+Impress(Extra(Rehearse))	entseatu denborak; kronometratu; kronometroa
+Impress(Master(Video))	sortu bideoa; gorde bideo gisa; mp4
+Impress(ExportPng)	gorde irudi gisa; gorde jpg gisa
+Impress(Master(Footer))	diapositibaren zenbakia; goiburukoa eta orri-oina; data eta ordua; orrialde zenbakia; orri oina; orri-zenbakiak; orriak zenbakitu
+Ribbon(Part(Slides(Anchors)))	lerrokatu testua; testuaren aingura
+Impress(Extra(Obj(Crop)))	moztu formara; aspektu-erlazioa
+Impress(Extra(AnimationPane))	animazio-panela; animazio pertsonalizatua; kendu animazioa; kendu animazioak
+Impress(TransitionMenu)	diapositiba-trantsizioa; diapositiben arteko efektua; diapositiben trantsizioa
+Impress(Extra(ShowSettings))	konfiguratu aurkezpena; begiztan errepikatu; kioskoa
+Present	hasieratik; hasi aurkezpena; laser erakuslea
+Impress(Mode(3))	eskema-ikuspegia
+LineSpacingMenu	lerroartea; paragrafoen arteko tartea
+Ribbon(Part(Slides(Pen(1))))	nabarmentzailea; azpimarratzailea; idatzoharrak
+Ribbon(Part(Slides(Pen(0))))	boligrafoa; tinta; marraztu; idatzoharrak
+Ribbon(Part(Slides(Looks(false))))	estilo azkarrak; estiloen galeria
+Ribbon(Part(Slides(Looks(true))))	irudiaren markoa; irudi-efektuak
+Ribbon(Part(Slides(SwapFont)))	ordeztu letra-tipoak; aldatu letra-tipo guztiak
+Notes	hizlariaren oharrak; oharrak
+Impress(DeleteSlide)	ezabatu diapositiba; ezabatu orrialdea; kendu orrialdea
+Impress(Drawing(Tool(AreaDialog)))	betegarria; gardentasuna; opakutasuna
+Impress(OutlineMenu)	eskema; lerroaren kolorea
+Impress(Extra(Obj(Step(true))))	ekarri aurrera
+Impress(Extra(Obj(Step(false))))	eraman atzera
+Impress(Extra(Obj(Snap(Menu))))	sareta; atxiki saretari
+Impress(Duplicate)	kopiatu diapositiba
+Impress(Mode(2))	maisua; diapositiba maisua
+Impress(Mode(1))	ordenatu diapositibak
+Ribbon(Part(Slides(Show(3))))	begizta; errepikatu aurkezpena
+Impress(LayoutMenu)	aldatu diseinua
+Impress(AnimationMenu)	animatu; sarrera efektua
+~Desvanecer	lausotu
+~Transformación	metamorfosia
+Impress(Extra(Obj(Deck(Shapes))))	izarra; bihotza; bunbuiloa
+Impress(Extra(Place(1)))	izkina biribilduak
+Impress(Extra(Place(2)))	!zirkulua
+Impress(Extra(Obj(Curve(Combine(1)))))	kendu formak
+Signing(ExportSigned)	sinatu pdf
+ExportPdf	pdf bihurtu; zatitu pdf; atera orrialdeak; ur-marka; konprimatu pdf
+Ribbon(Part(Slides(LineSize(false))))	zutabe zabalera; zutabearen zabalera
+Ribbon(Part(Slides(LineSize(true))))	errenkada altuera; errenkadaren altuera
+Impress(Extra(Obj(FitColumns)))	doitu zutabeak; doitze automatikoa
+Impress(Table(1))	txertatu errenkada; gehitu errenkada
+Impress(Table(4))	txertatu zutabea; gehitu zutabea
+Impress(Table(2))	ezabatu errenkada; kendu errenkada
+Impress(Table(5))	ezabatu zutabea; kendu zutabea
+Impress(DeleteShapes)	ezabatu taula; ezabatu objektua
+Impress(Extra(Obj(Merge)))	elkartu gelaxkak; batu gelaxkak
+Impress(Extra(Obj(SplitDialog)))	zatitu gelaxkak
+Impress(Extra(Obj(TableDialog(1))))	gelaxkaren kolorea; itzaldura
+Impress(Drawing(AlignMenu))	lerrokatu objektuak; lerrokatu formak
+Impress(Extra(Obj(Deck(Gallery))))	ikonoak; piktogramak
+Password(SaveAs)	jarri pasahitza; pasahitza
+Herr(SpecialChars)	emoji; emojiak
+Impress(Drawing(Flip(true)))	ispilua; ispilu efektua
+Impress(Rotate(90))	biratu 90 gradu
+Impress(Extra(Obj(Protect)))	blokeatu; finkatu kokalekua
+=draw
+Shared(ToDiagram)	bihurtu smartart
+Impress(Master(BackgroundMenu))	atzeko planoaren formatua; atzeko planoaren kolorea; atzeko planoko irudia; aldatu atzeko planoa
+Impress(Master(Colors))	aldaerak; gaiaren koloreak; gaiaren letra-tipoak
+Impress(Extra(Obj(Object(Pane))))	hautapen-panela; nabigatzailea; ezkutatu objektua
+Impress(Extra(Obj(Object(Properties))))	formaren formatua; formaren efektuak; itzala; isla; distira; ordezko testua; altuera eta zabalera
+Impress(Extra(Obj(Object(Style))))	forma-estiloak; estilo bizkorrak
+Shared(Recolor)	kendu atzeko planoa; ezarri kolore gardena
+Shared(File(Lighter))	konprimatu irudiak; txikitu fitxategia
+Impress(Extra(Obj(ClickAction)))	ekintza-botoiak; interakzioa; diapositiba baterako esteka
+Impress(Extra(InsertMedia))	txertatu bideoa; txertatu musika; soinua; filma; jarri musika; atzeko musika
+Ribbon(Part(Slides(Anchors)))	lerrokatu testua; testuaren aingura
+Impress(Extra(Obj(Crop)))	moztu formara; aspektu-erlazioa
+LineSpacingMenu	lerroartea; paragrafoen arteko tartea
+>Insertar/Conector	konektoreak; formen arteko lerroa; fluxu-diagrama
+Impress(Drawing(Tool(PageDialog)))	orriaren tamaina; paper-tamaina; orientazioa; marjinak; kartela; a3; biratu orrialdea; eskala; a3 tamaina; a4; horizontala
+WriterLayout(Redact(Drag))	estali datuak; ezkutatu datuak
+Ribbon(Part(Slides(Pen(1))))	nabarmentzailea; azpimarratzailea; idatzoharrak
+Ribbon(Part(Slides(Pen(0))))	boligrafoa; tinta; marraztu; idatzoharrak
+Ribbon(Part(Slides(Looks(false))))	estilo azkarrak; estiloen galeria
+Ribbon(Part(Slides(Looks(true))))	irudiaren markoa; irudi-efektuak
+Ribbon(Part(Slides(SwapFont)))	ordeztu letra-tipoak; aldatu letra-tipo guztiak
+Impress(Extra(Obj(Snap(Menu))))	sareta; atxiki saretari
+Impress(Extra(Obj(Step(true))))	ekarri aurrera
+Impress(Extra(Obj(Step(false))))	eraman atzera
+Impress(Extra(Obj(Deck(Pages))))	elkartu pdf; batu pdf; txertatu pdf
+ExportPdf	pdf bihurtu; zatitu pdf; atera orrialdeak; ur-marka; konprimatu pdf
+Impress(Master(Footer))	orri-zenbakiak; orriak zenbakitu
+Signing(ExportSigned)	sinatu pdf
+Impress(Extra(Obj(Curve(Combine(0)))))	elkartu formak; batu formak
+Impress(Extra(Obj(Curve(Combine(1)))))	kendu formak
+Impress(Drawing(Tool(MeasureTool)))	neurtu; neurria
+Impress(Drawing(ShapesMenu))	izkina biribilduak; izarra; bihotza; bunbuiloa
+Impress(DeleteSlide)	ezabatu orrialdea; kendu orrialdea
+Impress(Extra(Obj(NewComment)))	oharra; gehitu oharra
+Impress(Drawing(Tool(AreaDialog)))	opakutasuna
+Impress(Drawing(DashMenu))	marra etena; puntu marra
+Impress(Drawing(Herr(4)))	esku hutsez; esku hutsezko marrazkia
+Impress(Drawing(Herr(6)))	!zirkulua
+Impress(Drawing(Tool(LayersDialog)))	ezkutatu geruza; blokeatu geruza
+>Archivo/Exportar como imagen	esportatu jpg gisa
+Impress(Mode(2))	maisua; diapositiba maisua
+Impress(Duplicate)	kopiatu diapositiba
+Print	inprimatu esku-orriak
+~Diseños de diapositiva	aldatu txantiloia; aldatu gaia
+Ribbon(Part(Slides(LineSize(false))))	zutabe zabalera; zutabearen zabalera
+Ribbon(Part(Slides(LineSize(true))))	errenkada altuera; errenkadaren altuera
+Impress(Extra(Obj(FitColumns)))	doitu zutabeak; doitze automatikoa
+Impress(Table(1))	txertatu errenkada; gehitu errenkada
+Impress(Table(4))	txertatu zutabea; gehitu zutabea
+Impress(Table(2))	ezabatu errenkada; kendu errenkada
+Impress(Table(5))	ezabatu zutabea; kendu zutabea
+Impress(DeleteShapes)	ezabatu taula; ezabatu objektua
+Impress(Extra(Obj(Merge)))	elkartu gelaxkak; batu gelaxkak
+Impress(Extra(Obj(SplitDialog)))	zatitu gelaxkak
+Impress(Extra(Obj(TableDialog(1))))	gelaxkaren kolorea; itzaldura
+Impress(Drawing(AlignMenu))	lerrokatu objektuak; lerrokatu formak
+Impress(Extra(Obj(Deck(Gallery))))	ikonoak; piktogramak
+Password(SaveAs)	jarri pasahitza; pasahitza
+Herr(SpecialChars)	emoji; emojiak
+Impress(Drawing(Flip(true)))	ispilua; ispilu efektua
+Impress(Rotate(90))	biratu 90 gradu
+Impress(Extra(Obj(Protect)))	blokeatu; finkatu kokalekua

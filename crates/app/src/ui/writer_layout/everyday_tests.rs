@@ -808,3 +808,37 @@ fn paragraphs_sorted_by_their_parts() {
     b.app.make(Action::Dialog(Act::Accept));
     assert_eq!(texts(&mut b), ["c;1", "b;2", "a;2"].map(|s| s.to_string()));
 }
+
+/// The numbers of the pages, by themselves: a paper that counts from the page it is at.
+#[test]
+fn page_numbers_start_where_they_are_told() {
+    let mut b = bench("uno");
+    b.app.writer_layout_cmd(Am::PageNumbers);
+    set(&mut b, 1, "5");
+    accept(&mut b);
+    assert_eq!(vw(&mut b).document().unwrap().sections[0].page_num_start, Some(5));
+    // Empty, it goes on from the one before.
+    b.app.writer_layout_cmd(Am::PageNumbers);
+    set(&mut b, 1, "");
+    accept(&mut b);
+    assert_eq!(vw(&mut b).document().unwrap().sections[0].page_num_start, None);
+}
+
+/// A picture put in a cell stays chosen, and Tab goes to the next cell, not to another object.
+#[test]
+fn tab_from_a_picture_goes_to_the_next_cell() {
+    let d = testdir::TempDir::new("cell-picture");
+    let p = d.join("one.png");
+    image::RgbImage::from_pixel(40, 20, image::Rgb([0, 0, 255])).save(&p).unwrap();
+    let mut b = bench("");
+    b.app.make(Action::Table(1, 2));
+    let tab = b.app.tabs[0].id;
+    b.app.set_image(tab, p.clone());
+    b.paint();
+    assert!(b.app.object_selected());
+    b.app.key(Key::Tab, Mods::default(), None);
+    write(&mut b, "x");
+    assert!(!b.app.object_selected());
+    let t = texts(&mut b);
+    assert!(t.iter().any(|t| t == "x"), "{t:?}");
+}

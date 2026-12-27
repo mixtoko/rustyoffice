@@ -50,10 +50,37 @@ impl App {
             return;
         }
         let Some(tab) = self.tabs.get(self.current).map(|p| p.id) else { return };
-        match self.pick_brush() {
-            Some(format) => self.brush = Some(Brush { tab, locked: false, format }),
-            None if self.is_presentation() => self.notify("Elige antes un objeto"),
-            None => self.notify("Pon el cursor en el texto cuyo formato quieres copiar"),
+        if let Some(format) = self.picked() {
+            self.copied_look = Some((tab, format.clone()));
+            self.brush = Some(Brush { tab, locked: false, format });
+        }
+    }
+    /// `pick_brush`, or says why not.
+    fn picked(&mut self) -> Option<std::rc::Rc<dyn Paint>> {
+        let format = self.pick_brush();
+        if format.is_none() {
+            self.notify(if self.is_presentation() { "Elige antes un objeto" } else { "Pon el cursor en el texto cuyo formato quieres copiar" });
+        }
+        format
+    }
+    /// Keeps the format, as the brush, but nothing is painted until it is pasted.
+    pub(super) fn keep_look(&mut self) {
+        self.brush = None;
+        let Some(tab) = self.tabs.get(self.current).map(|p| p.id) else { return };
+        if let Some(format) = self.picked() {
+            self.copied_look = Some((tab, format));
+        }
+    }
+    /// The format that was copied here.
+    pub(super) fn look_to_paste(&self) -> Option<std::rc::Rc<dyn Paint>> {
+        let tab = self.tabs.get(self.current)?.id;
+        self.copied_look.as_ref().filter(|l| l.0 == tab).map(|l| l.1.clone())
+    }
+    pub(super) fn give_look(&mut self) {
+        self.brush = None;
+        match self.look_to_paste() {
+            Some(f) => f.paint(self),
+            None => self.notify("Copia antes un formato"),
         }
     }
     /// Second click on the button: to paint several times.

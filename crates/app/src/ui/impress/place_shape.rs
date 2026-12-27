@@ -56,12 +56,13 @@ impl App {
             return None;
         }
         let v = self.slides()?;
-        if v.extra.mode != Mode::Normal {
+        if !matches!(v.extra.mode, Mode::Normal | Mode::Master) {
             self.put_centred(k);
             return None;
         }
         v.leave_text();
         v.sel.clear();
+        v.extra.pens.marker = None;
         v.extra.place = Some(k);
         self.notify("Arrastra en la diapositiva para dibujarla, o pulsa Intro para ponerla en el centro");
         None
@@ -190,6 +191,18 @@ mod tests {
         assert!((c[0] - 400.).abs() < 6. && c[2] == 100., "{c:?}");
     }
 
+    /// The band of a company goes where it is drawn in its master too.
+    #[test]
+    fn in_a_master_it_is_drawn_too() {
+        let mut b = deck();
+        b.app.make(Action::Impress(Op::Mode(2)));
+        b.paint();
+        assert!(b.app.slides().unwrap().in_master());
+        b.app.make(draw(3));
+        drag(&mut b, (0., 300.), (400., 320.));
+        let c = chosen(&mut b);
+        assert!(c[0].abs() < 6. && (c[1] - 300.).abs() < 6. && (c[2] - 400.).abs() < 9., "{c:?}");
+    }
     #[test]
     fn enter_centres_it_and_esc_drops_it() {
         let mut b = deck();

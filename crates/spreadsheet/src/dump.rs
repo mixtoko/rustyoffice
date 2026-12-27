@@ -484,6 +484,19 @@ pub(crate) fn columns(a: &mut Tree, pre: &str, changes: &[Columns]) {
         c.children = children;
     }
 }
+/// Columns that got a width say whether it was the program: it may give them another.
+fn best_fit(a: &mut Tree, h: &Sheet, changes: &[Columns]) {
+    let changed: Vec<(u32, u32)> = changes.iter().filter(|c| c.2.is_some_and(|w| w > 0.)).map(|c| (c.0, c.1)).collect();
+    let Some(cols) = a.root.child_mut("cols").filter(|_| !changed.is_empty()) else { return };
+    for c in &mut cols.children {
+        let Child::E(e) = c else { continue };
+        let n = |k| e.attr(k).and_then(|x| x.parse::<u32>().ok()).unwrap_or(0).saturating_sub(1);
+        let (x, y) = (n("min"), n("max"));
+        if e.attr("customWidth").is_some() && !h.holds_width(x) && changed.iter().any(|c| c.0 <= y && c.1 >= x) {
+            e.set_attr("bestFit", "1");
+        }
+    }
+}
 fn change_columns(a: &mut Tree, pre: &str, v: &mut Vec<(u32, u32, Elem)>, (c0, c1, width, style): Columns) {
     let change = |e: &mut Elem| {
         if let Some(w) = width {
@@ -738,6 +751,7 @@ fn sheet_with(s: &str, place: Option<crate::place::Place>, h: &Sheet, k: &Change
                 d.set_attr("ref", &format!("A1:{}{f}", letters(c - 1)));
             }
             columns(a, pre, &k.cols);
+            best_fit(a, h, &k.cols);
             if k.merged {
                 a.root.remove("mergeCells");
                 if !h.merged.is_empty() {

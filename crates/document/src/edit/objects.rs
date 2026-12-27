@@ -102,6 +102,16 @@ pub(super) fn figure_mut(m: &mut Elem) -> Option<&mut Elem> {
 pub(super) fn sppr_mut(f: &mut Elem) -> Option<&mut Elem> {
     f.elems_mut().find(|x| x.is("spPr") || x.is("grpSpPr"))
 }
+/// Whether the body of a box says that it grows with its text and never gets lower than it was drawn.
+fn marked_growing(b: &Elem) -> bool {
+    b.child("extLst").is_some_and(|l| l.elems().any(|x| x.attr("uri").as_deref() == Some(ooxml::GROWS)))
+}
+fn put_fit(e: &mut Editor, b: &mut Elem, fit: &str) {
+    b.children.retain(|c| !matches!(c, Child::E(x) if ["noAutofit", "normAutofit", "spAutoFit"].iter().any(|k| x.is(k))));
+    let at = b.children.iter().position(|c| matches!(c, Child::E(x) if x.is("prstTxWarp"))).map_or(0, |k| k + 1);
+    let fit = e.xml(&format!("<a:{fit} xmlns:a=\"{A}\"/>"));
+    b.children.insert(at, Child::E(fit));
+}
 /// Whether the height of a shape may follow its text: a level box with a text of its own.
 fn can_grow(f: &Elem) -> bool {
     let sp = f.child("spPr");
@@ -252,7 +262,7 @@ impl Editor {
             look: f.and_then(|f| f.child("blipFill")).and_then(|b| b.child("blip")).map(ooxml::picture::Look::of_elem).unwrap_or_default(),
             name: m.child("docPr").and_then(|d| d.attr("name")).unwrap_or_default(),
             alt_text: m.child("docPr").and_then(|d| d.attr("descr")).unwrap_or_default(),
-            grows: f.filter(|f| can_grow(f)).map(|f| f.child("bodyPr").is_some_and(|b| b.child("spAutoFit").is_some())),
+            grows: f.filter(|f| can_grow(f)).map(|f| f.child("bodyPr").is_some_and(|b| b.child("spAutoFit").is_some() || marked_growing(b))),
         })
     }
     /// Makes a text box as high as its text asks for, or as high as it says and no more.
@@ -260,15 +270,34 @@ impl Editor {
         self.with_drawing(sel, id, |e, d| {
             let f = frame_mut(d).and_then(figure_mut).filter(|f| can_grow(f)).ok_or("ese objeto no se puede cambiar aquí")?;
             let b = f.child_mut("bodyPr").ok_or("ese objeto no se puede cambiar aquí")?;
-            if b.child("spAutoFit").is_some() == grows {
+            if (b.child("spAutoFit").is_some() || marked_growing(b)) == grows {
                 return Ok(());
             }
-            b.children.retain(|c| !matches!(c, Child::E(x) if ["noAutofit", "normAutofit", "spAutoFit"].iter().any(|k| x.is(k))));
-            let at = b.children.iter().position(|c| matches!(c, Child::E(x) if x.is("prstTxWarp"))).map_or(0, |k| k + 1);
-            let fit = e.xml(&format!("<a:{} xmlns:a=\"{A}\"/>", if grows { "spAutoFit" } else { "noAutofit" }));
-            b.children.insert(at, Child::E(fit));
+            if let Some(l) = b.child_mut("extLst") {
+                l.children.retain(|c| !matches!(c, Child::E(x) if x.attr("uri").as_deref() == Some(ooxml::GROWS)));
+                if l.elems().next().is_none() {
+                    b.remove("extLst");
+                }
+            }
+            put_fit(e, b, if grows { "spAutoFit" } else { "noAutofit" });
             Ok(())
         })
+    }
+    /// How the boxes that were drawn here with a height look now, before saving: `full` those that their
+    /// text fills. The others are written with a fixed height, or other programs would shrink them. It
+    /// changes nothing of what is seen here, and it is not a step.
+    pub fn settle_boxes(&mut self, boxes: &[(u32, bool)]) {
+        for (id, full) in boxes {
+            let body = |d: &Elem| Some(d.elems().find(|x| x.is("inline") || x.is("anchor")).and_then(figure)?.child("bodyPr")?.clone());
+            let Some(mut b) = self.root(*id).find(*id).filter(|d| d.is("drawing")).and_then(body) else { continue };
+            if !marked_growing(&b) || b.child("spAutoFit").is_some() == *full {
+                continue;
+            }
+            put_fit(self, &mut b, if *full { "spAutoFit" } else { "noAutofit" });
+            if let Some(x) = self.elem_mut(*id).and_then(frame_mut).and_then(figure_mut).and_then(|f| f.child_mut("bodyPr")) {
+                *x = b;
+            }
+        }
     }
 
     /// Changes a drawing inside its paragraph, as one undoable step.
@@ -300,7 +329,9 @@ impl Editor {
     pub(super) fn change_drawing(&mut self, d: &mut Elem, f: impl FnOnce(&mut Editor, &mut Elem) -> R<()>) -> R<()> {
         if d.is("drawing") {
             let was = turned_box(d);
+            let said = super::relative::plain(d);
             f(self, d)?;
+            super::relative::back(d, said);
             if turned_box(d) != was {
                 keep_effect(&mut self.tree, d, was);
             }
@@ -676,7 +707,7 @@ impl Editor {
         let was = self.object_info(id).map_or([0.; 4], |i| i.clip);
         // A side may have more, or some room added: it stays if it is not changed.
         let r: [f32; 4] = std::array::from_fn(|k| if r[k] == was[k] { r[k] } else if r[k].is_finite() { r[k].clamp(0., 0.9) } else { 0. });
-        if r[0] + r[2] > 0.95 || r[1] + r[3] > 0.95 {
+        if r[0] + r[2] > 0.9501 || r[1] + r[3] > 0.9501 {
             return Err("no puede quedar sin nada que ver".into());
         }
         let before = self.object_info(id).ok_or("ese objeto no se puede cambiar aquí")?;
@@ -791,7 +822,7 @@ impl Editor {
             let v: Vec<String> = t.split('\n').map(|l| format!("<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/>{}</w:pPr>{}</w:p>", if f.kind == ShapeKind::TextBox { "" } else { "<w:jc w:val=\"center\"/>" }, if l.is_empty() { String::new() } else { format!("<w:r><w:rPr><w:color w:val=\"000000\"/></w:rPr><w:t xml:space=\"preserve\">{}</w:t></w:r>", ooxml::tree::escape(l)) })).collect();
             format!("<wps:txbx><w:txbxContent>{}</w:txbxContent></wps:txbx>", v.join(""))
         };
-        let body = format!("<wps:bodyPr rot=\"0\" vert=\"horz\" wrap=\"square\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" bIns=\"45720\" anchor=\"{}\" anchorCtr=\"0\"><a:{}/></wps:bodyPr>", if f.kind == ShapeKind::TextBox { "t" } else { "ctr" }, if f.kind == ShapeKind::TextBox { "spAutoFit" } else { "noAutofit" });
+        let body = format!("<wps:bodyPr rot=\"0\" vert=\"horz\" wrap=\"square\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" bIns=\"45720\" anchor=\"{}\" anchorCtr=\"0\">{}</wps:bodyPr>", if f.kind == ShapeKind::TextBox { "t" } else { "ctr" }, if f.kind == ShapeKind::TextBox { format!("<a:spAutoFit/>{}", ooxml::grows_mark()) } else { "<a:noAutofit/>".into() });
         let (fitting, behind) = if f.kind == ShapeKind::TextBox { ("<wp:wrapSquare wrapText=\"bothSides\"/>", 0) } else { ("<wp:wrapNone/>", 0) };
         let name = match f.kind {
             ShapeKind::TextBox => ooxml::word("Cuadro de texto"),

@@ -250,7 +250,7 @@ pub fn output(font: &dyn PageList, notes: &[Notes], page: &NotesPage, selected: 
         Content::Pages | Content::Outline => {}
     }
     if let Content::Booklet(_) = c {
-        p.commands.extend(edges(page, i as i64 + 1, f));
+        p.commands.extend(edges(&page.of_handouts(), i as i64 + 1, f));
     }
     Some(p)
 }

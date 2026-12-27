@@ -40,7 +40,7 @@ const SPACES: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:offic
 fn letter() -> Vec<u8> {
     let t = |x: &str| format!("<text:p text:style-name=\"P1\">{x} <text:span text:style-name=\"T1\">girado</text:span> <text:page-count style:num-format=\"I\">II</text:page-count></text:p>");
     format!(
-        "<?xml version=\"1.0\"?><office:document {SPACES} office:version=\"1.3\" office:mimetype=\"application/vnd.oasis.opendocument.text\"><office:styles><style:style style:name=\"Propio\" style:family=\"paragraph\"><style:text-properties style:text-blinking=\"true\"/></style:style></office:styles>\
+        "<?xml version=\"1.0\"?><office:document {SPACES} office:version=\"1.3\" office:mimetype=\"application/vnd.oasis.opendocument.text\"><office:styles><style:style style:name=\"Propio\" style:family=\"paragraph\"><style:text-properties style:text-blinking=\"true\" fo:font-weight=\"300\"/></style:style></office:styles>\
          <office:automatic-styles><style:style style:name=\"P1\" style:family=\"paragraph\" style:parent-style-name=\"Propio\"><style:paragraph-properties fo:border=\"2pt dash-dot #112233\" loext:word-spacing=\"120%\"/></style:style>\
          <style:style style:name=\"T1\" style:family=\"text\"><style:text-properties style:text-blinking=\"true\" fo:font-weight=\"300\"/></style:style>\
          <text:list-style style:name=\"L1\"><text:list-level-style-number text:level=\"1\" style:num-suffix=\".\" style:num-format=\"1\"><style:text-properties style:text-emphasize=\"disc below\"/></text:list-level-style-number></text:list-style>\

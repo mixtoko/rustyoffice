@@ -84,7 +84,7 @@ impl App {
             Cmd::DeleteNote => self.edit(|e, v| e.set_comment(&mut v.workbook, sheet, p, None)),
             Cmd::ShowNote(on) => self.edit(|e, v| e.show_comment(&mut v.workbook, sheet, p, on)),
             Cmd::Resolve => return self.resolve_talk(Place::Cell(sheet, p)),
-            Cmd::RemoveLink => self.edit(|e, v| e.link(&mut v.workbook, sheet, p, None, None)),
+            Cmd::RemoveLink => return self.quick(super::super::calc_quick::Quick::ClearLinks),
         };
     }
     /// The comment of the cell with its answers. A note is a note, and where there is nothing it is a new one.
@@ -258,7 +258,7 @@ impl Content for Hyperlink {
         }
         if a == Act::Button(20) {
             let (sheet, p) = (self.sheet, self.cell);
-            if app.edit(|e, w| e.link(&mut w.workbook, sheet, p, None, None)).is_some() {
+            if app.edit(|e, w| e.clear_links(&mut w.workbook, sheet, &[Range::single(p.0, p.1)])).is_some() {
                 d.close = true;
             } else {
                 d.note = Some(conditional::note(app));

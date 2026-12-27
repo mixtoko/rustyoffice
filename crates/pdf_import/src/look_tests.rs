@@ -232,3 +232,15 @@ fn the_styles_of_a_family_with_one_name_are_apart() {
     let (_, x, _) = read(embedded_font(&bold, "FontFile2", "", b"BT /F 20 Tf 50 700 Td (abc) Tj ET"));
     assert!(x.contains("fo:font-weight=\"bold\"") && x.contains("Squares (PDF)"), "{x}");
 }
+
+/// Two letters drawn as one, when the file has not the drawing of each: they are read all the same.
+#[test]
+fn joined_letters_the_font_lacks_apart_are_still_letters() {
+    let mut p = embedded_font(&squares(30), "FontFile2", "", b"BT /G 20 Tf 72 700 Td <000100020001> Tj ET");
+    let at = p.windows(8).position(|w| w == b"00660069").unwrap();
+    // `ti`, which has no character of its own as `fi` has.
+    p[at..at + 8].copy_from_slice(b"00740069");
+    let (_, x, _) = read(p);
+    let text: String = x.split("<text:span").skip(1).filter_map(|s| Some(s.split_once('>')?.1.split_once('<')?.0)).collect();
+    assert_eq!(text, "AtiA", "{x}");
+}

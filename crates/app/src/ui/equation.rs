@@ -26,6 +26,10 @@ const PIECES: [(&str, &str); 18] = [
     ("<=", "<= "),
     ("+-", "+- "),
 ];
+/// What a button of the palette writes, as it is written.
+pub(super) fn piece(i: u8) -> &'static str {
+    PIECES.get(i as usize).map_or("", |p| p.0)
+}
 /// Not a palette button: the backdrop, which does nothing.
 const BACKGROUND: u8 = u8::MAX;
 
@@ -110,7 +114,7 @@ impl App {
         }
         match p.of {
             Of::Text(id) => self.edit_word(|e, s| e.change_equation(s, id, &row)),
-            Of::New if !row.is_empty() => self.edit_word(|e, s| e.insert_equation(s, &row)),
+            Of::New if !row.is_empty() => self.edit_word(|e, s| e.paste_in_gap(s, |e| e.insert_equation(s, &row))),
             _ => {}
         }
     }

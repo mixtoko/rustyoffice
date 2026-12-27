@@ -131,6 +131,8 @@ const KNOWN: &[(&str, &str, &str)] = &[
     // LibreOffice does not read these from an RTF; Word does.
     ("line-grid", "rtf", "style:layout-grid-mode=\"line\""),
     ("line-grid", "rtf", "style:snap-to-layout-grid=\"false\""),
+    // The one with round corners is a text box there, that does not shrink to its text.
+    ("shapes", "rtf", "<draw:custom-shape "),
     ("drop-cap", "rtf", "<style:drop-cap"),
     ("picture-looks", "rtf", "<svg:title>Un gato</svg:title>|<svg:desc>Un gato</svg:desc>"),
 ];

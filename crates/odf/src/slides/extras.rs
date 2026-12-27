@@ -13,6 +13,8 @@ pub const URI: &str = "urn:rustyoffice:odf";
 /// line (`draw:measure`); its own glue points and the ones a connector uses (`glue`); what a shape
 /// of LibreOffice was made of (`native`).
 pub const KEYS: [&str; 30] = [EVEN, STYLE, super::equations::KEY, FIGURES, ROUNDED, CURVED, WARPED, TEMPLATE, LEANS, MEASURED, CAPTION, TIPS, FRAME, TINT, TILE, RIM, "layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
+/// What only PowerPoint says of a shape (`ppt_kept`): not one of `KEYS`, in a PPTX it goes in its place.
+pub(super) const OWN: &str = "ppt";
 /// The name of its style (`object_styles`).
 pub(super) const STYLE: &str = "style";
 /// A curved connector that LibreOffice draws as PowerPoint does, and not in its own way.
@@ -69,9 +71,9 @@ pub(super) const SPACINGS: [&str; 4] = ["draw:start-line-spacing-horizontal", "d
 /// How a gradient runs in ODF, when OOXML has nothing like it: `style angle cx cy border|` and how it was
 /// written there, to know if it is still the same.
 pub(super) const RUNS: &str = "gradient";
-/// The layers every ODF drawing has; shapes on `layout` say nothing.
 /// A shape of a text that is a picture cut to it (`ro:picture`).
 pub const PICTURE: &str = "picture";
+/// The layers every ODF drawing has; shapes on `layout` say nothing.
 pub const STANDARD_LAYERS: [&str; 5] = ["layout", "background", "backgroundobjects", "controls", "measurelines"];
 /// Most layers kept (a drawing with more is hostile).
 const MAX_LAYERS: usize = 256;

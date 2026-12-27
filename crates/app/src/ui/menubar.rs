@@ -24,7 +24,7 @@ pub enum Item {
 }
 /// What the bar depends on: the language, the set of shortcuts, those of the user and the kind of
 /// document.
-pub type Stamp = (u8, bool, u32, u8);
+pub type Stamp = (u8, u8, u32, u8);
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Role {
     Plain,
@@ -229,7 +229,7 @@ impl App {
     /// Changes when the bar has to be made again: another language, another set
     /// of shortcuts or another kind of document.
     pub(crate) fn menubar_stamp(&self) -> Stamp {
-        (crate::lang::lang() as u8, self.libreoffice_keys(), self.own_keys.version(), self.menus_kind() as u8)
+        (crate::lang::lang() as u8, self.key_set() as u8, self.own_keys.version(), self.menus_kind() as u8)
     }
     pub(crate) fn menubar_order(&mut self, o: Order) -> Option<WindowCommand> {
         if let Some(i) = o.0.checked_sub(FIRST).map(usize::from).filter(|i| *i < KEYED.len()) {
@@ -288,7 +288,7 @@ mod tests {
         assert_eq!(find(&b.app.menubar(), "New").1, Some(('n', COMMAND)));
         set_global(Lang::Es);
         let before = b.app.menubar_stamp();
-        b.app.libre_keys.set(Some(true));
+        b.app.key_set.set(Some(keys::Set::LibreOffice));
         assert_ne!(before, b.app.menubar_stamp());
         assert_eq!(find(&b.app.menubar(), "Seleccionar todo").1, Some(('e', COMMAND)));
         // No combination twice, nor one of the system's.

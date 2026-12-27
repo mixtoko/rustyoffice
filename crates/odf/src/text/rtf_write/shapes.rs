@@ -178,7 +178,7 @@ impl RtfWriter<'_> {
     }
 
     pub(super) fn text_box(&mut self, b: &TextBox) {
-        let text = self.story(|w| w.blocks(&b.blocks, End::Nothing));
+        let text = self.story(|w| w.blocks(&b.blocks, End::Par));
         let mut p = property("shapeType", 202);
         if let Some(s) = &b.fill {
             p += &self.fill(s.fill.as_ref());
@@ -222,7 +222,15 @@ impl RtfWriter<'_> {
             return self.cropped(*middle, clip, s);
         }
         let size = (s.bbox.w as f32 / 12_700., s.bbox.h as f32 / 12_700.);
-        let more = self.what(s, &f.texts);
+        let mut more = self.what(s, &f.texts);
+        // LibreOffice makes a shape with text that is not a box as small or as long as its text, and cuts it.
+        // It takes the first `shapeType` that is said, and Word the last one: those that are almost a box
+        // are one there. The others would no longer be told from it.
+        let box_like = |p: &str| p.starts_with("round") || p.starts_with("snip") || matches!(p, "foldedCorner" | "flowChartProcess" | "flowChartAlternateProcess" | "bevel" | "plaque");
+        let says = |b: &Block| !matches!(b, Block::P(p) if p.ins.is_empty());
+        if matches!(&s.kind, Kind::Geom { prst, .. } if box_like(prst)) && s.id.and_then(|i| f.texts.iter().find(|t| t.0 == i)).is_some_and(|t| t.1.iter().any(says)) {
+            more.insert_str(0, &property("shapeType", 202));
+        }
         let x = self.placed(f.anchor.as_ref(), size, on_its_side(s.bbox.rot), &s.name, s.description.as_deref().unwrap_or(""), &more);
         let changed = self.changed();
         let _ = match &s.kind {
@@ -266,7 +274,8 @@ impl RtfWriter<'_> {
     }
     fn text_of(&mut self, s: &Shape, texts: &[(u32, Vec<Block>)]) -> String {
         let Some((_, b)) = s.id.and_then(|i| texts.iter().find(|t| t.0 == i)) else { return String::new() };
-        let t = self.story(|w| w.blocks(b, End::Nothing));
+        // Without its end LibreOffice forgets how the last paragraph is, and that of the paragraph outside.
+        let t = self.story(|w| w.blocks(b, End::Par));
         format!("{{\\shptxt {t}}}")
     }
 

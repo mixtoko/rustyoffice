@@ -14,6 +14,7 @@ pub mod parts;
 pub mod format;
 pub mod format_local;
 pub mod cell_pictures;
+pub mod css;
 pub mod chart;
 pub mod shade;
 pub mod shapes;
@@ -34,6 +35,7 @@ pub mod properties;
 pub mod protection;
 pub mod regional;
 pub mod word_art;
+pub mod toc_entry;
 pub mod word_fields;
 pub mod bibliography;
 pub mod condition;
@@ -54,6 +56,7 @@ pub mod text_edit;
 mod text_language;
 pub mod remarks;
 pub mod when;
+pub mod word_ends;
 mod words;
 pub mod diagram;
 pub mod dos;
@@ -67,6 +70,7 @@ pub mod math_run;
 pub mod private;
 pub mod recent;
 pub mod ruby;
+pub mod salvage;
 pub mod untyped;
 pub use text_language::{in_text_language, set_text_language, text_language};
 pub use words::{body_levels, numbered, set_words, title_line, word};
@@ -796,6 +800,15 @@ fn normal(n: &str) -> String {
 /// The extension of an `autoFilter` with the conditions that are joined by OR across columns, which
 /// Excel has no words for. The conversions from and to ODS use it too.
 pub const FILTER_ANY: &str = "urn:rustyoffice:filter";
+
+/// The extension of the body of a text box that says that it grows with its text and is never lower than
+/// it was drawn. Word and LibreOffice only have boxes as high as their text (`spAutoFit`), that shrink to
+/// it, or of a fixed height (`noAutofit`): one or the other is written, as it looks when it is saved.
+pub const GROWS: &str = "urn:rustyoffice:grows";
+/// The body properties, after their fit, that say so. An extension has to have an element inside.
+pub fn grows_mark() -> String {
+    format!("<a:extLst><a:ext uri=\"{GROWS}\"><ro:grows xmlns:ro=\"{GROWS}\"/></a:ext></a:extLst>")
+}
 
 pub fn resolve(dir: &str, target: &str) -> String {
     let d = target.split('#').next().unwrap_or("").replace('\\', "/");

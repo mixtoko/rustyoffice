@@ -64,6 +64,7 @@ mod inside_shapes_tests;
 mod groups_tests;
 #[cfg(test)]
 mod carried_tests;
+mod unsaid;
 #[cfg(test)]
 mod mailings_tests;
 
@@ -640,6 +641,8 @@ pub struct Table {
     pub space: [f32; 2],
     /// It has its own place, and the text goes round it.
     pub float: Option<Box<typography::TableFloat>>,
+    /// What the page it was opened from says of its lines and of its columns: see `plain::Told`.
+    pub web: Option<std::sync::Arc<str>>,
 }
 impl Table {
     /// Width of each column of the grid where there is `disp` for the text.
@@ -990,7 +993,7 @@ pub struct Note {
 pub enum Start {
     Continuous,
     Page,
-    ParaProps,
+    EvenPage,
     OddPage,
 }
 pub type Story = Option<Arc<Vec<Block>>>;
@@ -1143,6 +1146,8 @@ pub struct Document {
     pub linked_boxes: bool,
     /// Where the cursor is when the document is opened.
     pub opening: Opening,
+    /// It was opened from a page, a Markdown or a text: it has the styles that `plain` gives them.
+    pub of_page: bool,
     /// While it is edited, the paragraph with the cursor in a turned shape, which is then seen
     /// straight; 0, none.
     pub straight: u32,
@@ -1218,10 +1223,12 @@ impl UsualLetters {
 /// What is known of the start of a document without an editor.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Opening {
-    /// The document does not say that it cannot be changed.
+    /// The document does not say that it cannot be changed, or it is a form to fill in.
     pub editable: bool,
     /// Name of the style of the first paragraph, as `edit::StyleName` has it, and whether it is the document's own.
     pub style: (String, bool),
+    /// The first styles that `edit::Editor::style_names` lists, with their letters.
+    pub styles: Vec<(&'static str, PropC)>,
 }
 /// The first paragraph of the text, also if it is in a table.
 pub fn first_paragraph(b: &mut [Block]) -> Option<&mut Paragraph> {

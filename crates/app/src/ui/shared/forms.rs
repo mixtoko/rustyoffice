@@ -142,6 +142,17 @@ impl App {
             _ => false,
         }
     }
+    /// The first key of a form that has just been opened goes to its first field. Whether that was all.
+    pub(in crate::ui) fn begin_form(&mut self, k: Key, m: Mods) -> bool {
+        if !self.forms_only() {
+            return false;
+        }
+        match self.form_here() {
+            Some(f) => self.select_form(&f),
+            None => self.next_form(false),
+        }
+        matches!(k, Key::Tab | Key::Enter) || self.form_key(k, m)
+    }
     /// Under the cursor, for a menu opened with the keyboard.
     fn form_place(&self) -> (f32, f32) {
         match self.view() {
@@ -359,6 +370,26 @@ mod tests {
         b.key(Key::End, false);
         write(&mut b, " Sí");
         assert_eq!(text(&b), "N: Eva  ☐ Sí");
+    }
+    /// A form that has just been opened: the first Tab goes to its first field.
+    #[test]
+    fn the_first_key_of_a_protected_form() {
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        write(&mut b, "N: ");
+        new(&mut b, New::Text);
+        b.app.edit_word(|e, s| e.protect(s, ooxml::protection::Allows::Forms, ""));
+        let bytes = b.app.tabs[0].bytes().unwrap();
+        let dir = testdir::TempDir::new("protected-form");
+        std::fs::create_dir_all(&*dir).unwrap();
+        let f = dir.join("f.docx");
+        std::fs::write(&f, bytes).unwrap();
+        let mut b = Bench::new();
+        b.app.open(f);
+        b.wait();
+        b.key(Key::Tab, false);
+        write(&mut b, "Ana");
+        assert!(text(&b).starts_with("N: Ana"), "{}", text(&b));
     }
     #[test]
     fn lists_and_dates() {

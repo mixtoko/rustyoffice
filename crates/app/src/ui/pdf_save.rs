@@ -111,6 +111,7 @@ mod tests {
         assert_eq!(name, "carta.odg");
         b.app.handle_event(Event::Save(b.app.tabs[0].id, None));
         // As a PDF: another one, and the tab counts as saved.
+        b.app.slides().unwrap().editor.as_mut().unwrap().add_comment(0, "Ana", "Falta la fecha", (50., 60.)).unwrap();
         b.app.make(Action::Save);
         let Some(WindowCommand::SaveAs { id, name, pdf: true, purpose, .. }) = b.app.reply(Action::SaveSheetAs("pdf")) else { panic!("asks where") };
         assert_ne!(name, "carta.pdf");
@@ -120,6 +121,12 @@ mod tests {
         assert!(std::fs::read(&to).unwrap().starts_with(b"%PDF-"));
         assert!(!b.app.tabs[0].is_modified() && std::fs::read(&p).unwrap() == original);
         assert!(b.app.pdf_saves.is_none());
+        // What was noted on it is there, and is read again.
+        let mut c = Bench::new();
+        c.app.open(to);
+        c.wait();
+        let read = c.app.slides().unwrap().comments_of(0);
+        assert!(read.len() == 1 && read[0].text.contains("Falta la fecha"), "{:?}", read.iter().map(|c| &c.text).collect::<Vec<_>>());
     }
 
     #[test]

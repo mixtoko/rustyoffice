@@ -1,0 +1,318 @@
+# What other programs call our orders, to find them in Find a Command: each order by its name in
+# crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
+# nor accents matter. What is under =all is for the four programs.
+=all
+Letters(Brush)	opmaak kopiëren; kwast; opmaak klonen
+PasteValues	waarden plakken; transponeren; plakopties
+Print	afdrukvoorbeeld; printer; selectie afdrukken; dubbelzijdig afdrukken
+ExportPdf	opslaan als pdf; pdf maken; converteren naar pdf; opslaan in pdf
+Password(SaveAs)	versleutelen met wachtwoord; beveiligen met wachtwoord
+Common(Preferences)	opties; instellingen; taal van de interface; gebruikersnaam; automatisch opslaan; standaardlettertype; maateenheden
+MyBars(Open(Quick))	lint aanpassen; werkbalk snelle toegang; werkbalken
+Herr(SpecialChars)	symbool invoegen; symbolen
+Shared(Diagram)	smartart; organigram
+Shared(Fontwork)	wordart; teksteffecten
+Shared(File(Versions))	versiegeschiedenis; vorige versies
+Herr(Properties)	documentgegevens; auteur; metagegevens
+SaveAs	naam wijzigen; bestandstype wijzigen; opslaan in een andere indeling; exporteren
+Shared(File(SaveCopy))	kopie opslaan; bestand dupliceren
+Shared(File(Lighter))	afbeeldingen comprimeren; bestandsgrootte verkleinen
+Shared(File(Reload))	terugzetten; wijzigingen verwerpen; herstellen
+Shared(Mail)	delen; als bijlage verzenden; e-mail
+RecentMenu(false)	recente bestanden; recent openen
+Common(Templates)	nieuw van sjabloon; sjabloonbeheer
+Keys(Change)	toetsenbord aanpassen; sneltoetsen aanpassen
+Keys(Help)	sneltoetsen; toetscombinaties
+Spell(Check)	spelling en grammatica; spellingcontrole; controle; corrigeren; fouten
+Spell(AutocorrectOptions)	autocorrectie; typografische aanhalingstekens; automatische opmaak
+Spell(LangMenu)	controletaal; taal instellen; taal wijzigen
+Spell(Dictionaries)	woordenboek installeren
+Find	tekst zoeken
+Keys(Replace)	zoeken en vervangen
+Shared(Repeat)	laatste actie herhalen
+Windows(New)	naast elkaar weergeven; twee vensters
+Theme	donkere modus; lichte modus; zwart thema
+Shared(FullScreen)	werkbalken verbergen; lint verbergen
+Ribbon(Use(true))	interface met tabbladen; lint weergeven
+Help(Guide)	handleiding; gebruikershandleiding; zelfstudie
+Help(About)	versie; productinformatie
+Image	afbeelding invoegen; afbeelding uit bestand; afbeeldingen
+Signing(ExportSigned)	digitale handtekening; document ondertekenen; certificaat
+~Quitar formato	opmaak wissen; directe opmaak wissen; alle opmaak wissen
+~Tamaño de la letra	tekengrootte; lettergrootte
+~Color de la letra	tekstkleur; letterkleur
+Size(-1)	lettertype verkleinen
+Size(1)	lettertype vergroten
+=calc
+Dialog(Calc(More(Quick(Merge { rows: true }))))	samenvoegen per rij; cellen horizontaal samenvoegen
+Habit(PasteOnly(0))	waarden plakken; plakken zonder formules
+Indent(1)	inspringing vergroten; inspringen
+Indent(-1)	inspringing verkleinen; minder inspringen
+Dialog(Calc(More(Quick(Turn(45)))))	linksom draaien; diagonale tekst
+Data(Tool(AllRows))	filter wissen; alles weergeven; filter verwijderen
+Freeze	titels blokkeren; deelvensters blokkeren; rijen vastzetten; rijen en kolommen vastzetten
+Dialog(Calc(Cells(FreezeFirst(true))))	bovenste rij blokkeren; koppen vastzetten; eerste rij blokkeren
+Merge	samenvoegen en centreren; cellen samenvoegen; celsamenvoeging opheffen; cellen splitsen
+WrapText	terugloop; tekstterugloop; meerdere regels in een cel
+Dialog(Calc(Cells(Optimal(false))))	kolombreedte autoaanpassen; optimale kolombreedte; kolommen aanpassen; automatische breedte
+Dialog(Calc(Cells(Optimal(true))))	rijhoogte autoaanpassen; optimale rijhoogte
+Hide(true, false)	verborgen rijen zichtbaar maken; rijen zichtbaar maken
+Hide(false, false)	verborgen kolommen zichtbaar maken; kolommen zichtbaar maken
+Dialog(Open(ShowSheets))	blad zichtbaar maken; werkblad weergeven
+Dialog(Open(SheetPrint))	titels afdrukken; rijen bovenaan op elke pagina; rijen herhalen; schaal
+Dialog(DoSheet(Area(true)))	afdrukbereik bepalen; afdrukbereik instellen; selectie afdrukken
+Ribbon(Part(Fit))	aanpassen aan pagina; alle kolommen op één pagina; op één pagina afdrukken
+Ribbon(Part(Turned))	liggend; staand; afdrukstand
+Data(Tool(BreakView))	pagina-eindevoorbeeld
+Dialog(Open(Format))	inspringing; inspringing vergroten; afdrukstand van tekst; tekst draaien; aangepaste getalnotatie; duizendtalnotatie
+FormatMenu	valutanotatie; datumnotatie; tekstnotatie; financiële notatie; euroteken; euro
+Dialog(Open(Conditional))	regels beheren; regels voor voorwaardelijke opmaak beheren
+Ribbon(Part(Rules))	markeringsregels voor cellen; gegevensbalken; kleurenschalen; pictogramseries; dubbele waarden; dubbele markeren; verkeerslichten; kleuren op waarde
+Data(Tool(Table(0)))	tabel maken; opmaken als tabel; tabel invoegen; databasebereik; omzetten in tabel
+Filter	automatisch filter; filter toevoegen; filter wissen
+Data(Tool(Menu(Filter)))	filter wissen; filter opnieuw toepassen; geavanceerd filter; speciaal filter; filter herstellen
+Dialog(Open(Sort))	aangepast sorteren; sorteren op meerdere kolommen; sorteren op kleur
+Sort(false)	sorteren van a naar z; oplopend sorteren; alfabetisch sorteren; alfabetisch
+Sort(true)	sorteren van z naar a; aflopend sorteren
+Dialog(Open(Validation))	gegevensvalidatie; vervolgkeuzelijst; keuzelijst; geldigheid
+Dialog(Open(Duplicates))	duplicaten verwijderen; dubbele waarden verwijderen; dubbele verwijderen
+Data(ImportCsv)	gegevens ophalen; uit tekst of csv; externe gegevens
+Data(FromFile)	van internet; html-tabel; koppeling naar externe gegevens
+Data(GoalSeek)	doelzoeken; wat-als-analyse
+Data(Tool(Menu(Compute)))	oplosser; scenariobeheer; samenvoegen van gegevens
+~Tabla de datos (operaciones múltiples)…	!gegevenstabel; !meerdere bewerkingen
+Data(Tool(Menu(Trace)))	formules controleren; foutcontrole; controlevenster; formule evalueren; detective
+Dialog(Open(Names))	namen beheren; naam definiëren; benoemde bereiken
+Dialog(Calc(More(Titles)))	maken o.b.v. selectie; maken van selectie
+Dialog(Open(FunctionWizard))	functie invoegen; formules; lijst met functies; som als; verticaal zoeken; afronden; tekst samenvoegen
+Data(Advised)	grafiek invoegen; aanbevolen grafieken; cirkeldiagram; staafdiagram; lijndiagram; histogram
+Ribbon(Chart(Elements))	trendlijn; gegevenslabels; grafiektitel; legenda; foutbalken
+Ribbon(Chart(Page(3)))	secundaire as; asschaal; opties voor as
+Data(Pivot)	draaitabel; draaitabel invoegen; kruistabel; pivottabel
+Data(Refresh)	draaitabel vernieuwen; vernieuwen
+Sum	autosom; automatische som; totaal
+Dialog(Calc(Cells(Formulas)))	formules weergeven; formules tonen
+Dialog(Calc(Cells(Recalculate)))	nu berekenen; opnieuw berekenen
+Dialog(Calc(Cells(Calculation)))	handmatig berekenen; iteratieve berekening; kringverwijzing; iteraties
+Dialog(Calc(More(Special)))	speciaal selecteren; lege cellen; zichtbare cellen
+Dialog(Calc(More(Clear)))	alles wissen; opmaak wissen; opmerkingen wissen; inhoud verwijderen
+Dialog(Calc(Cells(Series)))	reeks doorvoeren; automatisch doorvoeren; rijen nummeren
+Dialog(Open(Protect(Some(0))))	blad beveiligen; cellen vergrendelen; alleen-lezen
+Dialog(Calc(More(Checkboxes(true))))	selectievakje
+Data(Tool(Table(2)))	tabel verwijderen
+Dialog(Calc(More(Case(Upper))))	hoofdletters wijzigen
+OpenHeaderFooter(false)	koptekst en voettekst; paginanummer
+NewSheet	nieuw blad; werkblad invoegen
+Data(Tool(Slicers))	slicer; slicer invoegen
+Data(Tool(Menu(Sparklines)))	sparkline; grafiek in een cel
+Dialog(Open(Columns))	tekst naar kolommen; tekst splitsen; kolom splitsen; kolommen scheiden; voor- en achternamen splitsen
+Dialog(Calc(Changes(Record)))	wijzigingen bijhouden; wijzigingen markeren
+Data(Group(true))	rijen groeperen; overzicht; groeperen
+BordersMenu	celranden; lijnen rond cellen
+Dialog(Calc(More(Show(Gridlines))))	rasterlijnen verbergen; rasterlijnen; rasterlijnen uitzetten
+Decimals(1)	meer decimalen; decimaal toevoegen
+Decimals(-1)	minder decimalen; decimaal verwijderen
+MenuColor(true)	opvulkleur
+RenameSheet(0)	naam van blad wijzigen; werkblad hernoemen
+Data(Tool(Menu(Breaks)))	pagina-einde invoegen; pagina-einde
+StylesMenu	celstijlen
+Dialog(Calc(More(Quick(Turn(255)))))	verticale tekst
+>Formato/Orientación del texto	!tekst draaien
+Ribbon(Part(Total(1)))	gemiddelde
+~Circular	!cirkeldiagram; taartdiagram
+Rows(-1)	rij verwijderen
+Columns(-1)	kolom verwijderen
+ExportPdf	omzetten naar pdf
+Password(SaveAs)	wachtwoord instellen
+Habit(PasteOnly(5))	cellen koppelen
+=writer
+MenuColor(true)	markeren; markeringsstift; tekstmarkeringskleur
+Writer(Paragraph)	inspringing; verkeerd-om inspringen; eerste regel inspringen; afstand; bij volgende alinea houden
+LineSpacingMenu	dubbele regelafstand; regel- en alinea-afstand; enkele regelafstand
+WriterLayout(Navigator)	navigatiedeelvenster; documentoverzicht; documentstructuur
+WriterLayout(Tool(Colors))	thema; thema's; stijlset; documentopmaak; themalettertypen
+WriterLayout(Contents)	inhoudsopgave; index
+WriterLayout(FiguresIndex)	lijst met afbeeldingen; lijst met tabellen
+WriterLayout(Reference)	kruisverwijzing
+WriterLayout(Citation)	bibliografie; apa; bronnen; citaat invoegen
+WriterLayout(Legend)	bijschrift; bijschrift invoegen
+Writer(Note(false))	voetnoot
+Writer(Track)	wijzigingen bijhouden; revisies
+Writer(Compare(Combine))	documenten samenvoegen; revisies combineren
+WriterLayout(Protect)	bewerken beperken; alleen-lezen
+MailMerge(Open)	afdruk samenvoegen; standaardbrieven; verzendlijsten
+WriterLayout(PageFormat)	pagina-instelling; pagina-opmaakprofiel; papierformaat
+WriterLayout(PageNumbers)	nummering beginnen bij; Romeinse cijfers
+Ribbon(Part(Turned))	liggend; staand; afdrukstand; liggende pagina
+WriterLayout(TurnPage)	één liggende pagina
+Writer(DifferentFirst)	eerste pagina afwijkend
+Ribbon(Part(PageNumber(true)))	paginanummers; pagina's nummeren; paginanummer toevoegen
+Writer(SectionBreak)	nieuwe sectie; handmatig einde
+WriterLayout(AutoText)	autotekst; snelonderdelen; bouwstenen
+WriterLayout(Thesaurus)	synoniemen; synoniemenlijst
+Shared(Aloud(Read))	hardop voorlezen
+WriterLayout(TabStops)	tabs; tabstops; opvulteken
+Letters(Dialog)	lettertype; tekenopmaak; tekenafstand; verborgen tekst
+Shared(Form(Menu))	inhoudsbesturingselementen; ontwikkelaars; selectievakje; formulier
+WriterLayout(Marks)	niet-afdrukbare tekens; alles weergeven; alineamarkeringen
+WriterLayout(PageColorMenu)	pagina-achtergrond
+WriterLayout(Fill)	arcering; opvulling
+Ribbon(Part(Borders))	randen en arcering; kader
+TableMenu	raster; nieuwe tabel; !tabel
+WriterLayout(TextToTable)	tekst naar tabel converteren
+WriterLayout(WrapMenu)	tekstterugloop; voor tekst; achter tekst; in tekstregel
+StylesMenu	stijlengalerie; kop 1
+Letters(Caps)	hoofdlettergebruik; hoofdletters
+PasteValues	plakken speciaal
+Dialog(Open(Envelope))	enveloppen
+WriterLayout(UpdateAll)	veld bijwerken; velden bijwerken; inhoudsopgave bijwerken
+Ribbon(Part(Paper))	paginaformaat; papierformaat
+PageMenu	pagina-indeling; pagina-instelling
+WriterLayout(Divide)	cellen splitsen; cel opdelen
+Herr(SpecialChars)	tijdelijk afbreekstreepje; vaste spatie; emoji; emoji's
+WriterLayout(Tool(WordCount))	woorden tellen; aantal woorden
+Lists(Menu)	lijst met meerdere niveaus
+RemoveTable	tabel weghalen
+WriterLayout(Merge)	cellen verenigen
+TableCells(false, false)	nieuwe rij; rij toevoegen
+WriterLayout(TableBorders)	geen randen; randen verwijderen
+Equation	vierkantswortel
+WriterLayout(Crop)	foto bijsnijden
+WriterLayout(Tool(FitColumns))	automatisch aanpassen
+WriterLayout(TableFormula)	som; optellen
+WriterLayout(ShadeMenu)	celkleur
+=impress
+Ribbon(Part(Slides(Show(0))))	presentatorweergave; twee schermen; presentatormodus
+Print	hand-outs; notities afdrukken; dia's per pagina; hand-outs afdrukken; meerdere dia's per pagina
+Shared(ToDiagram)	converteren naar smartart
+Impress(Master(BackgroundMenu))	achtergrond opmaken; achtergrondstijlen; achtergrondkleur; achtergrondafbeelding; achtergrond wijzigen
+Ribbon(Part(SlideSizes))	breedbeeld; 16:9; 4:3; dia-indeling; pagina-instelling; formaat 16:9; diaformaat wijzigen
+Impress(Master(Designs))	thema's; thema; ontwerpsjablonen; modellen; sjabloon wijzigen; thema wijzigen
+Impress(Master(Colors))	varianten; themakleuren; themalettertypen
+Impress(Extra(Obj(Object(Pane))))	selectiedeelvenster; navigator; object verbergen
+Impress(Extra(Obj(Object(Properties))))	vorm opmaken; vormeffecten; schaduw; weerspiegeling; gloed; alternatieve tekst; hoogte en breedte
+Impress(Extra(Obj(Object(Style))))	vormstijlen; snelle stijlen
+Shared(Recolor)	achtergrond verwijderen; doorzichtige kleur instellen
+Shared(File(Lighter))	afbeeldingen comprimeren; bestandsgrootte verkleinen
+Impress(Extra(Obj(Deck(Import))))	dia's opnieuw gebruiken; dia's uit bestand invoegen; presentaties samenvoegen
+Impress(Extra(Obj(ClickAction)))	actieknoppen; interactie; koppeling naar een dia
+Impress(Extra(InsertMedia))	video invoegen; muziek invoegen; geluid; film; muziek toevoegen; achtergrondmuziek
+Impress(Extra(Rehearse))	tijdsinstellingen voor try-out; proefpresentatie; stopwatch; tijd meten
+Impress(Master(Video))	een video maken; opslaan als video; mp4
+Impress(ExportPng)	opslaan als afbeelding; opslaan als jpg
+Impress(Master(Footer))	dianummer; koptekst en voettekst; datum en tijd; paginanummer; voettekst; paginanummers; pagina's nummeren
+Ribbon(Part(Slides(Anchors)))	tekst uitlijnen; tekstverankering
+Impress(Extra(Obj(Crop)))	bijsnijden naar vorm; hoogte-breedteverhouding
+Impress(Extra(AnimationPane))	animatiedeelvenster; aangepaste animatie; animatie verwijderen; animaties verwijderen
+Impress(TransitionMenu)	diaovergang; effect tussen dia's
+Impress(Extra(ShowSettings))	diavoorstelling instellen; doorlopende lus; kiosk
+Present	vanaf begin; diavoorstelling starten; laserpointer; laseraanwijzer
+Impress(Mode(3))	overzichtsweergave
+LineSpacingMenu	regelafstand; ruimte tussen alinea's
+Ribbon(Part(Slides(Pen(1))))	markeerstift; pdf markeren; annoteren
+Ribbon(Part(Slides(Pen(0))))	pen; inkt; krabbel; tekenen; annoteren
+Ribbon(Part(Slides(Looks(false))))	snelle stijlen; stijlengalerie
+Ribbon(Part(Slides(Looks(true))))	afbeeldingskader; afbeeldingseffecten
+Ribbon(Part(Slides(SwapFont)))	lettertypen vervangen; alle lettertypen wijzigen
+Notes	notities; notities voor de spreker
+Impress(DeleteSlide)	dia verwijderen; pagina verwijderen; pagina wissen
+Impress(Drawing(Tool(AreaDialog)))	opvulling; opvullen van vorm; transparantie; dekking
+Impress(OutlineMenu)	omtrek van vorm; omtrek; lijnkleur
+Impress(Extra(Obj(Step(true))))	naar voren halen
+Impress(Extra(Obj(Step(false))))	naar achteren sturen
+Impress(Extra(Obj(Snap(Menu))))	raster; rasterlijnen; aan raster uitlijnen
+Impress(Duplicate)	dia kopiëren
+Impress(Mode(2))	model; diamodel
+Impress(Mode(1))	dia's sorteren
+Ribbon(Part(Slides(Show(3))))	herhalen; doorlopend afspelen
+Impress(LayoutMenu)	indeling wijzigen
+Impress(AnimationMenu)	animeren; ingangseffect
+~Desvanecer	vervagen
+~Transformación	morph
+Impress(Extra(Obj(Deck(Shapes))))	ster; hart; tekstballon
+Impress(Extra(Place(1)))	afgeronde hoeken; hoeken afronden
+Impress(Extra(Place(2)))	!cirkel
+Impress(Extra(Obj(Curve(Combine(1)))))	vormen aftrekken; aftrekken
+Signing(ExportSigned)	pdf ondertekenen
+ExportPdf	naar pdf; pdf splitsen; pagina's extraheren; watermerk; pdf comprimeren
+Ribbon(Part(Slides(LineSize(false))))	kolombreedte
+Ribbon(Part(Slides(LineSize(true))))	rijhoogte
+Impress(Extra(Obj(FitColumns)))	kolommen automatisch aanpassen; autoaanpassen
+Impress(Table(1))	rij invoegen; rij toevoegen
+Impress(Table(4))	kolom invoegen; kolom toevoegen
+Impress(Table(2))	rij verwijderen; rij wissen
+Impress(Table(5))	kolom verwijderen; kolom wissen
+Impress(DeleteShapes)	tabel verwijderen; object verwijderen
+Impress(Extra(Obj(Merge)))	cellen samenvoegen
+Impress(Extra(Obj(SplitDialog)))	cellen splitsen; cel verdelen
+Impress(Extra(Obj(TableDialog(1))))	celkleur; arcering
+Impress(Drawing(AlignMenu))	objecten uitlijnen; vormen uitlijnen
+Impress(Extra(Obj(Deck(Gallery))))	pictogrammen; iconen
+Password(SaveAs)	wachtwoord instellen; wachtwoord
+Herr(SpecialChars)	emoji; emoji's
+Impress(Drawing(Flip(true)))	spiegelen; spiegelbeeld
+Impress(Rotate(90))	90 graden draaien
+Impress(Extra(Obj(Protect)))	vergrendelen; positie vastzetten
+=draw
+Shared(ToDiagram)	converteren naar smartart
+Impress(Master(BackgroundMenu))	achtergrond opmaken; achtergrondstijlen; achtergrondkleur; achtergrondafbeelding; achtergrond wijzigen
+Impress(Master(Colors))	varianten; themakleuren; themalettertypen
+Impress(Extra(Obj(Object(Pane))))	selectiedeelvenster; navigator; object verbergen
+Impress(Extra(Obj(Object(Properties))))	vorm opmaken; vormeffecten; schaduw; weerspiegeling; gloed; alternatieve tekst; hoogte en breedte
+Impress(Extra(Obj(Object(Style))))	vormstijlen; snelle stijlen
+Shared(Recolor)	achtergrond verwijderen; doorzichtige kleur instellen
+Shared(File(Lighter))	afbeeldingen comprimeren; bestandsgrootte verkleinen
+Impress(Extra(Obj(ClickAction)))	actieknoppen; interactie; koppeling naar een dia
+Impress(Extra(InsertMedia))	video invoegen; muziek invoegen; geluid; film; muziek toevoegen; achtergrondmuziek
+Ribbon(Part(Slides(Anchors)))	tekst uitlijnen; tekstverankering
+Impress(Extra(Obj(Crop)))	bijsnijden naar vorm; hoogte-breedteverhouding
+LineSpacingMenu	regelafstand; ruimte tussen alinea's
+>Insertar/Conector	verbindingslijnen; stroomdiagram
+Impress(Drawing(Tool(PageDialog)))	paginaformaat; papierformaat; afdrukstand; marges; poster; a3; pagina draaien; schaal; formaat a3; a4; liggend
+WriterLayout(Redact(Drag))	zwart maken; gegevens onleesbaar maken
+Ribbon(Part(Slides(Pen(1))))	markeerstift; pdf markeren; annoteren
+Ribbon(Part(Slides(Pen(0))))	pen; inkt; krabbel; tekenen; annoteren
+Ribbon(Part(Slides(Looks(false))))	snelle stijlen; stijlengalerie
+Ribbon(Part(Slides(Looks(true))))	afbeeldingskader; afbeeldingseffecten
+Ribbon(Part(Slides(SwapFont)))	lettertypen vervangen; alle lettertypen wijzigen
+Impress(Extra(Obj(Snap(Menu))))	raster; aan raster uitlijnen
+Impress(Extra(Obj(Step(true))))	naar voren halen
+Impress(Extra(Obj(Step(false))))	naar achteren sturen
+Impress(Extra(Obj(Deck(Pages))))	pdf samenvoegen; pdf combineren; pdf invoegen
+ExportPdf	naar pdf; pdf splitsen; pagina's extraheren; watermerk; pdf comprimeren
+Impress(Master(Footer))	paginanummers; pagina's nummeren
+Signing(ExportSigned)	pdf ondertekenen
+Impress(Extra(Obj(Curve(Combine(0)))))	vormen samenvoegen; vormen verenigen
+Impress(Extra(Obj(Curve(Combine(1)))))	vormen aftrekken; aftrekken
+Impress(Drawing(Tool(MeasureTool)))	meten; maatlijn; afstand meten
+Impress(Drawing(ShapesMenu))	afgeronde hoeken; hoeken afronden; ster; hart; tekstballon
+Impress(DeleteSlide)	pagina verwijderen; pagina wissen
+Impress(Extra(Obj(NewComment)))	notitie; notitie toevoegen
+Impress(Drawing(Tool(AreaDialog)))	dekking
+Impress(Drawing(DashMenu))	stippellijn; streepjeslijn
+Impress(Drawing(Herr(4)))	vrije hand; uit de vrije hand tekenen
+Impress(Drawing(Herr(6)))	!cirkel
+Impress(Drawing(Tool(LayersDialog)))	laag verbergen; laag vergrendelen
+>Archivo/Exportar como imagen	exporteren als jpg
+Impress(Mode(2))	model; diamodel
+Impress(Duplicate)	dia kopiëren
+Print	hand-outs afdrukken; meerdere dia's per pagina
+~Diseños de diapositiva	sjabloon wijzigen; thema wijzigen
+Ribbon(Part(Slides(LineSize(false))))	kolombreedte
+Ribbon(Part(Slides(LineSize(true))))	rijhoogte
+Impress(Extra(Obj(FitColumns)))	kolommen automatisch aanpassen; autoaanpassen
+Impress(Table(1))	rij invoegen; rij toevoegen
+Impress(Table(4))	kolom invoegen; kolom toevoegen
+Impress(Table(2))	rij verwijderen; rij wissen
+Impress(Table(5))	kolom verwijderen; kolom wissen
+Impress(DeleteShapes)	tabel verwijderen; object verwijderen
+Impress(Extra(Obj(Merge)))	cellen samenvoegen
+Impress(Extra(Obj(SplitDialog)))	cellen splitsen; cel verdelen
+Impress(Extra(Obj(TableDialog(1))))	celkleur; arcering
+Impress(Drawing(AlignMenu))	objecten uitlijnen; vormen uitlijnen
+Impress(Extra(Obj(Deck(Gallery))))	pictogrammen; iconen
+Password(SaveAs)	wachtwoord instellen; wachtwoord
+Herr(SpecialChars)	emoji; emoji's
+Impress(Drawing(Flip(true)))	spiegelen; spiegelbeeld
+Impress(Rotate(90))	90 graden draaien
+Impress(Extra(Obj(Protect)))	vergrendelen; positie vastzetten

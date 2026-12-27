@@ -100,10 +100,12 @@ pub(in crate::ui) struct Side {
     folded: Option<Vec<Section>>,
     seen: Option<Seen>,
     /// They have to be made again, even if it is the same.
-    stale: bool,
+    pub(super) stale: bool,
     shapes: Vec<Shape>,
     /// In the order they are shown; those that are folded have nothing.
     parts: Vec<(Section, Option<Dialog>)>,
+    /// The last file asked for to be edited.
+    pub(super) asked: Option<super::early_editor::Asked>,
     /// Why nothing can be changed.
     why: Option<String>,
     heads: Vec<(Section, Rect, Rect)>,
@@ -284,6 +286,9 @@ impl App {
         let version = v.editor.as_ref().map(|e| e.version(slide));
         let group = v.editor.as_ref().and_then(|e| e.inside_of()).map(|x| x.1.to_vec()).unwrap_or_default();
         let now = Seen { tab, slide, version: version.unwrap_or(u64::MAX), chosen: v.sel.clone(), text: v.text.as_ref().map(|t| (t.shape, t.body, t.anchor, t.cur)), cells: v.chosen_cells(), mode: v.extra.mode, group };
+        if version.is_none() {
+            self.read_to_edit();
+        }
         if self.side.seen.as_ref() == Some(&now) && !self.side.stale {
             return;
         }
@@ -297,7 +302,7 @@ impl App {
         if !same {
             self.side.last = None;
         }
-        // Until something is changed the file is not read again to be edited, nor is it for this.
+        // Until the file is read again to be edited nothing is known.
         self.side.why = version.and_then(|_| self.check_lock().err());
         let ready = version.is_some() && self.side.why.is_none();
         let folded = self.side.folded().clone();

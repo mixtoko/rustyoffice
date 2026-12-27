@@ -93,7 +93,7 @@ fn fits(at: At, place: At) -> bool {
     at == All || at == place || at == Letters && place != Sheet
 }
 /// The orders of a kind of document, each once: those of its menus and those of the tables.
-pub(super) fn items(k: menus::Kind, libre: bool) -> Vec<Item> {
+pub(super) fn items(k: menus::Kind, set: Set) -> Vec<Item> {
     use menus::Kind;
     let place = place_of(k);
     let same = |a: Action| SAME.iter().find(|x| x.2 == a && fits(x.0, place)).and_then(|x| COMMON.iter().position(|e| (e.0, e.1) == (x.0, x.1))).map(|i| i as u16);
@@ -111,7 +111,7 @@ pub(super) fn items(k: menus::Kind, libre: bool) -> Vec<Item> {
             v.push(Item { name, menu, order: Some(a), same: same(a), at: place });
         }
     }
-    for e in tables(libre).filter(|e| fits(e.0, place)) {
+    for e in tables(set).filter(|e| fits(e.0, place)) {
         if e.2 == ELSEWHERE {
             let Some(i) = COMMON.iter().position(|x| (x.0, x.1) == (e.0, e.1)) else { continue };
             if !SAME.iter().any(|x| (x.0, x.1) == (e.0, e.1) && v.iter().any(|v| v.order == Some(x.2))) {
@@ -180,9 +180,9 @@ impl List {
         // The orders by how they are written. Only made when there is something to look for.
         let mut known: Vec<(String, Action, &'static str)> = vec![];
         for k in [menus::Kind::Writer, menus::Kind::Calc, menus::Kind::Impress, menus::Kind::Draw] {
-            known.extend(items(k, false).into_iter().filter_map(|i| Some((format!("{:?}", i.order?), i.order?, i.name))));
+            known.extend(items(k, Set::Usual).into_iter().filter_map(|i| Some((format!("{:?}", i.order?), i.order?, i.name))));
         }
-        let every = [SPANISH, SPANISH_LIBREOFFICE, FRENCH, GERMAN, ENGLISH, LIBREOFFICE, COMMON, TABLES];
+        let every = [SPANISH, SPANISH_LIBREOFFICE, FRENCH, GERMAN, ENGLISH, LIBREOFFICE, COMMON, TABLES, MICROSOFT, MICROSOFT_ENGLISH, SPANISH_MICROSOFT];
         known.extend(every.into_iter().flatten().filter(|e| e.2 != ELSEWHERE).map(|e| (format!("{:?}", e.2), e.2, e.3)));
         for line in lines {
             match one(line, &known) {
@@ -219,42 +219,42 @@ impl List {
         self.list.push(Mine { entry: e, key });
         self.list.light_sort_by_key(|x| x.entry.0 == All);
     }
-    fn factory(place: At, keys: &str, libre: bool) -> Option<Entry> {
-        tables(libre).find(|e| e.1 == keys && fits(e.0, place)).copied()
+    fn factory(place: At, keys: &str, set: Set) -> Option<Entry> {
+        tables(set).find(|e| e.1 == keys && fits(e.0, place)).copied()
     }
     /// What a combination does in a kind of document.
-    pub fn given(&self, place: At, keys: &str, libre: bool) -> Option<Entry> {
-        self.list.iter().map(|x| x.entry).find(|e| e.1 == keys && fits(e.0, place)).or_else(|| List::factory(place, keys, libre)).filter(|e| e.2 != Action::Keys(Do::Nothing))
+    pub fn given(&self, place: At, keys: &str, set: Set) -> Option<Entry> {
+        self.list.iter().map(|x| x.entry).find(|e| e.1 == keys && fits(e.0, place)).or_else(|| List::factory(place, keys, set)).filter(|e| e.2 != Action::Keys(Do::Nothing))
     }
     /// The combinations of an order, the user's first.
-    pub fn keys(&self, item: &Item, libre: bool) -> Vec<&'static str> {
+    pub fn keys(&self, item: &Item, set: Set) -> Vec<&'static str> {
         let mut v: Vec<&'static str> = vec![];
-        for e in self.list.iter().map(|x| x.entry).chain(tables(libre).copied()) {
-            if item.has(&e) && !v.contains(&e.1) && item.places().any(|p| fits(e.0, p) && self.given(p, e.1, libre).is_some_and(|x| item.has(&x))) {
+        for e in self.list.iter().map(|x| x.entry).chain(tables(set).copied()) {
+            if item.has(&e) && !v.contains(&e.1) && item.places().any(|p| fits(e.0, p) && self.given(p, e.1, set).is_some_and(|x| item.has(&x))) {
                 v.push(e.1);
             }
         }
         v
     }
     /// Gives a combination to an order; whoever had it loses it.
-    pub fn give(&mut self, item: &Item, keys: &'static str, libre: bool) {
+    pub fn give(&mut self, item: &Item, keys: &'static str, set: Set) {
         self.list.retain(|x| x.entry.1 != keys || x.entry.0 != item.at && item.at != All);
-        if !item.places().all(|p| self.given(p, keys, libre).is_some_and(|e| item.has(&e))) {
+        if !item.places().all(|p| self.given(p, keys, set).is_some_and(|e| item.has(&e))) {
             self.put(Entry(item.at, keys, item.what(), item.name));
         }
     }
     /// Takes a combination from an order.
-    pub fn take(&mut self, item: &Item, keys: &'static str, libre: bool) {
+    pub fn take(&mut self, item: &Item, keys: &'static str, set: Set) {
         self.list.retain(|x| x.entry.1 != keys || !item.has(&x.entry));
         for p in item.places() {
-            if self.given(p, keys, libre).is_some_and(|e| item.has(&e)) {
+            if self.given(p, keys, set).is_some_and(|e| item.has(&e)) {
                 self.put(Entry(p, keys, Action::Keys(Do::Nothing), ""));
             }
         }
     }
     /// An order has again the combinations of the tables, and only those.
-    pub fn restore(&mut self, item: &Item, libre: bool) {
-        self.list.retain(|x| !item.has(&x.entry) && !item.places().any(|p| fits(x.entry.0, p) && List::factory(p, x.entry.1, libre).is_some_and(|e| item.has(&e))));
+    pub fn restore(&mut self, item: &Item, set: Set) {
+        self.list.retain(|x| !item.has(&x.entry) && !item.places().any(|p| fits(x.entry.0, p) && List::factory(p, x.entry.1, set).is_some_and(|e| item.has(&e))));
     }
 }
 /// A line of the settings.
@@ -326,7 +326,7 @@ impl App {
     }
     /// Whether an order can have a shortcut.
     pub(in crate::ui) fn has_keys_of(&self, k: menus::Kind, a: Action) -> bool {
-        items(k, false).iter().any(|i| i.order == Some(a))
+        items(k, Set::Usual).iter().any(|i| i.order == Some(a))
     }
     pub(super) fn set_own_keys(&mut self, l: List) {
         if let Err(e) = crate::settings::change(|s| l.write(s)) {

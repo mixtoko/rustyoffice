@@ -676,17 +676,34 @@ impl Editor {
         n.totals = true;
         n.range.f1 = below;
         if n.totals_row.iter().all(|x| *x == Total::None) {
-            let last = n.columns.len() - 1;
-            let numbers = l.sheets[i].in_range(Range { f0: r.f0 + t.header as u32, c0: r.c1, ..r }).any(|(_, c)| c.kind == Kind::Num);
-            n.totals_row[last] = Total::Function(if numbers { tables::Function::Sum } else { tables::Function::Count });
-            if last > 0 {
-                n.totals_row[0] = Total::Label(label("Total").to_string());
-            }
+            n.totals_row = first_totals(&l.sheets[i], &t);
         }
         let n = n.clone();
         self.swap_tables(l, i, v);
         let cells = (0..n.columns.len()).filter_map(|j| self.total_cell(l, i, &n, j)).collect();
-        self.put(l, i, cells)
+        self.put(l, i, cells)?;
+        (0..n.columns.len()).try_for_each(|j| self.total_format(l, i, &n, j))
+    }
+    /// A total that is as its column, and not how many there are, has the number format of its numbers, if it
+    /// has none of its own.
+    fn total_format(&mut self, l: &mut Workbook, i: usize, t: &Table, j: usize) -> R<()> {
+        use tables::Function::{Average, Max, Min, StdDev, Sum};
+        let (f, c) = (t.range.f1, t.range.c0 + j as u32);
+        let Total::Function(x) = t.totals_row[j] else { return Ok(()) };
+        let own = l.styles.format(l.sheets[i].style(f, c));
+        let Some(column) = column_format(l, i, t, c) else { return Ok(()) };
+        // What some days are apart, or add up to, is a number and not a day of 1900.
+        let days = matches!(x, StdDev | Sum) && crate::inherit::is_day_format(&ooxml::format::Format::parse(&column));
+        // Hours add up to more than a day.
+        let sum = crate::inherit::sum_code(&column);
+        // How many there are are not euros: what a sum left there goes.
+        let code = match matches!(x, Sum | Average | Max | Min | StdDev) && !days {
+            true if x == Sum && (own.is_general() || own.code() == column && column != sum) => sum,
+            true if own.is_general() => column,
+            false if own.code() == column || own.code() == sum => "General".into(),
+            _ => return Ok(()),
+        };
+        self.unrecorded(|s| s.style(l, i, Range::single(f, c), &|_, _| vec![crate::stylize::Restyle::Format(code.clone())]))
     }
     /// What goes into the totals row under column `j`.
     fn total_cell(&self, l: &Workbook, i: usize, t: &Table, j: usize) -> Option<(u32, u32, Content)> {
@@ -712,7 +729,8 @@ impl Editor {
             let n = v[k].clone();
             s.swap_tables(l, i, v);
             let cell = s.total_cell(l, i, &n, j).into_iter().collect();
-            s.put(l, i, cell)
+            s.put(l, i, cell)?;
+            s.total_format(l, i, &n, j)
         })
     }
 
@@ -1120,6 +1138,58 @@ fn grow(l: &Workbook, h: &Sheet, v: &[(u32, u32, String)]) -> Option<(Vec<Table>
     }
     // The name typed into the new header is replaced by the one it gets.
     changed.then_some((out, extra, names))
+}
+
+/// What the totals row of a table shows when it has never had one: how much its last column adds up to, or how
+/// many there are in it.
+pub fn first_totals(h: &Sheet, t: &Table) -> Vec<Total> {
+    let mut v = vec![Total::None; t.columns.len()];
+    let r = t.range;
+    let numbers = h.in_range(Range { f0: r.f0 + t.header as u32, c0: r.c1, ..r }).any(|(_, c)| c.kind == Kind::Num);
+    if let Some(x) = v.first_mut().filter(|_| t.columns.len() > 1) {
+        *x = Total::Label(label("Total").to_string());
+    }
+    if let Some(x) = v.last_mut() {
+        *x = Total::Function(if numbers { tables::Function::Sum } else { tables::Function::Count });
+    }
+    v
+}
+/// The number format of a column of a table: that of its last number with one, with as many decimals as the one
+/// that shows the most of those that are otherwise the same. «97000 €» may be under «95.000,50 €».
+fn column_format(l: &Workbook, i: usize, t: &Table, c: u32) -> Option<String> {
+    let h = &l.sheets[i];
+    let last = t.range.f1.saturating_sub(1);
+    let mut rows: HashMap<u16, u32> = HashMap::new();
+    for (f, x) in h.in_range(Range { f0: t.range.f0 + t.header as u32, c0: c, f1: last, c1: c }).filter(|x| x.1.kind == Kind::Num) {
+        rows.insert(x.style, f);
+    }
+    // By where each was last.
+    let mut styles: Vec<u16> = rows.keys().copied().collect();
+    styles.light_sort_by_key(|s| rows[s]);
+    let of = |s: u16| Some(l.styles.format(s)).filter(|f| !f.is_general() && !f.is_text());
+    let Some(base) = styles.iter().rev().find_map(|s| of(*s)) else { return of(h.style(last, c)).map(|f| f.code().to_string()) };
+    let whole = |code: &str| {
+        let (mut code, mut n) = (code.to_string(), 0);
+        loop {
+            let less = crate::stylize::with_decimals(&code, -1);
+            if less == code || n == 30 {
+                return (code, n);
+            }
+            (code, n) = (less, n + 1);
+        }
+    };
+    let (alike, n) = whole(base.code());
+    let mut best = (n, base.code());
+    if !base.is_date() {
+        // A column has a few; a file made on purpose, thousands.
+        for f in styles.iter().rev().filter_map(|s| of(*s)).take(64) {
+            let (other, n) = whole(f.code());
+            if other == alike && n > best.0 {
+                best = (n, f.code());
+            }
+        }
+    }
+    Some(best.1.to_string())
 }
 
 #[cfg(test)]

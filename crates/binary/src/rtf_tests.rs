@@ -400,3 +400,11 @@ fn the_protection_of_the_document() {
     }
     assert!(!settings("\\readprot\\enforceprot0").contains("documentProtection"));
 }
+
+/// The colour of a bullet, said again in a group with the end of the paragraph for LibreOffice.
+#[test]
+fn a_colour_said_twice_is_of_the_level_only() {
+    let list = |end: &str| format!(r"{{\rtf1\ansi{{\colortbl;\red217\green98\blue43;\red0\green0\blue255;}}{{\*\listtable{{\list{{\listlevel\levelnfc23\levelstartat1{{\leveltext\'01\u8226 ?;}}{{\levelnumbers;}}\cf1\li720\fi-360}}\listid7}}}}{{\*\listoverridetable{{\listoverride\listid7\ls1}}}}\pard\plain\ls1 one{end}}}");
+    assert!(!xml(&list(r"{\cf1\par}")).contains("<w:color"), "{}", xml(&list(r"{\cf1\par}")));
+    assert!(xml(&list(r"{\cf2\par}")).contains(r#"<w:color w:val="0000FF"/>"#));
+}

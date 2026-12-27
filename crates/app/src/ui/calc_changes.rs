@@ -349,7 +349,8 @@ impl App {
         let back = !accept && self.track().is_some_and(|t| ids.iter().any(|id| t.get(*id).is_some_and(|c| matches!(c.what, What::Delete(_)))));
         let Some(Decided { left, why, .. }) = self.edit(|e, v| if all { e.decide_all(&mut v.workbook, accept) } else { e.decide(&mut v.workbook, ids, accept) }) else { return };
         if left > 0 {
-            self.notify(trf!("{} cambios siguen sin rechazar: {}", left, crate::lang::message(&why.unwrap_or_default())));
+            let why = crate::lang::message(&why.unwrap_or_default()).to_string();
+            self.notify(if left == 1 { trf!("1 cambio sigue sin rechazar: {}", why) } else { trf!("{} cambios siguen sin rechazar: {}", left, why) });
         } else if back {
             self.notify("Vuelven las celdas eliminadas, con sus formatos y fórmulas; los objetos, comentarios, validaciones y formatos condicionales que tuvieran no están en el registro");
         } else if ids.is_empty() {

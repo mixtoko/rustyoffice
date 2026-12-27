@@ -237,7 +237,8 @@ impl App {
             Err(_) if stopped => "Exportación cancelada".into(),
             Err(e) => trf!("No se ha exportado: {}", crate::lang::message(&e)),
             Ok((0, name)) => trf!("Exportado el vídeo {}", name),
-            Ok((n, name)) if [".mp4", ".webm"].iter().any(|e| name.to_lowercase().ends_with(e)) => trf!("Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer", name, n),
+            Ok((n, name)) if [".mp4", ".webm"].iter().any(|e| name.to_lowercase().ends_with(e)) => if n == 1 { trf!("Exportado el vídeo {}, sin la voz de 1 diapositiva: no se ha podido leer", name) } else { trf!("Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer", name, n) },
+            Ok((1, name)) => trf!("Exportada la imagen {}", name),
             Ok((_, name)) if name.to_lowercase().ends_with(".gif") => trf!("Exportada la imagen {}", name),
             Ok((n, name)) => trf!("Exportadas {} imágenes junto a {}", n, name),
         });

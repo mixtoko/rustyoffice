@@ -269,6 +269,62 @@ fn notes_are_where_they_were_left() {
     assert!((5.5..6.6).contains(&y), "{a}");
 }
 
+/// A turned picture over hidden columns, or rows, is as large as it was: in ODS its end is not in a cell.
+#[test]
+fn a_turned_picture_over_hidden_columns() {
+    const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    const M: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    const D: &str = "http://schemas.openxmlformats.org/drawingml/2006";
+    let point = |tag: &str, col: u32, row: u32| format!("<xdr:{tag}><xdr:col>{col}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>{row}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:{tag}>");
+    let png = render::image_write::fast_png(&[200; 6 * 4 * 4], 6, 4).unwrap();
+    let sized = |turn: i32, what: &str, columns: bool, rows: bool| {
+        let shape = if what == "pic" {
+            "<xdr:nvPicPr><xdr:cNvPr id=\"2\" name=\"P\"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed=\"i\"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>"
+        } else {
+            "<xdr:nvSpPr><xdr:cNvPr id=\"2\" name=\"P\"/><xdr:cNvSpPr/></xdr:nvSpPr>"
+        };
+        let drawing = format!(
+            "<xdr:wsDr xmlns:xdr=\"{D}/spreadsheetDrawing\" xmlns:a=\"{D}/main\" xmlns:r=\"{R}\"><xdr:twoCellAnchor>{}{}<xdr:{what}>{shape}<xdr:spPr><a:xfrm rot=\"{}\"><a:off x=\"609600\" y=\"381000\"/><a:ext cx=\"914400\" cy=\"609600\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:{what}><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>",
+            point("from", 1, 2), point("to", 3, 6), turn * 60_000
+        );
+        let hidden = |on: bool| if on { " hidden=\"1\"" } else { "" };
+        let data: String = (1..12).map(|r| format!("<row r=\"{r}\"{}><c r=\"A{r}\"><v>1</v></c></row>", hidden(rows && (2..9).contains(&r)))).collect();
+        let mut q = Package::new(&[
+            ("_rels/.rels", &format!("<Relationships><Relationship Id=\"r\" Type=\"{R}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>")),
+            ("xl/workbook.xml", &format!("<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"><sheets><sheet name=\"H\" sheetId=\"1\" r:id=\"r\"/></sheets></workbook>")),
+            ("xl/_rels/workbook.xml.rels", &format!("<Relationships><Relationship Id=\"r\" Type=\"{R}/worksheet\" Target=\"worksheets/s.xml\"/></Relationships>")),
+            ("xl/worksheets/s.xml", &format!("<worksheet xmlns=\"{M}\" xmlns:r=\"{R}\"><sheetFormatPr defaultRowHeight=\"15\"/><cols><col min=\"2\" max=\"4\" width=\"10\"{} customWidth=\"1\"/></cols><sheetData>{data}</sheetData><drawing r:id=\"d\"/></worksheet>", hidden(columns))),
+            ("xl/worksheets/_rels/s.xml.rels", &format!("<Relationships><Relationship Id=\"d\" Type=\"{R}/drawing\" Target=\"../drawings/d.xml\"/></Relationships>")),
+            ("xl/drawings/d.xml", &drawing),
+            ("xl/drawings/_rels/d.xml.rels", &format!("<Relationships><Relationship Id=\"i\" Type=\"{R}/image\" Target=\"../media/i.png\"/></Relationships>")),
+        ]);
+        q.set("xl/media/i.png", png.clone());
+        let c = part(&from_xlsx(&q.write().unwrap()).unwrap().bytes, "content.xml");
+        let tag = c.split(if what == "pic" { "<draw:frame " } else { "<draw:custom-shape " }).nth(1).unwrap().split('>').next().unwrap().to_string();
+        let of = |k: &str| tag.split(&format!("svg:{k}=\"")).nth(1).unwrap().split("cm").next().unwrap().parse::<f64>().unwrap();
+        (of("width"), of("height"))
+    };
+    let near = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() < 0.01 && (a.1 - b.1).abs() < 0.01;
+    // 2.54 x 1.69 cm of its own; what is seen is what its cells say.
+    let tall = 15. * 4. * 2.54 / 72.;
+    for what in ["pic", "sp"] {
+        for turn in [30, -45] {
+            let s = sized(turn, what, true, false);
+            assert!(near(s, (2.54, tall)), "{what} {turn}: {s:?}");
+        }
+        // On its side, its cells are those of a quarter of a turn: the columns are its height.
+        let s = sized(90, what, true, false);
+        assert!(near(s, (tall, 609_600. / 360_000.)), "{what}: {s:?}");
+        let s = sized(30, what, true, true);
+        assert!(near(s, (2.54, 609_600. / 360_000.)), "{what}: {s:?}");
+        // With its cells seen, and without turning it, as always.
+        let s = sized(30, what, false, false);
+        assert!(s.0 > 2.6 && (s.1 - tall).abs() < 0.01, "{what}: {s:?}");
+        let s = sized(0, what, true, false);
+        assert!(s.0 < 0.05 && (s.1 - tall).abs() < 0.01, "{what}: {s:?}");
+    }
+}
+
 /// Something that begins inside a hidden row or column has nothing to go down there: in ODS it was that
 /// much lower, and on coming back it began in another row.
 #[test]

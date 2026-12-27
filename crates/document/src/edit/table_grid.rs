@@ -276,7 +276,7 @@ impl Editor {
             e.near(cur, target)
         })
     }
-    fn set_span(&mut self, c: &mut Elem, n: usize) {
+    pub(super) fn set_span(&mut self, c: &mut Elem, n: usize) {
         let pr = self.tcpr_mut(c);
         if n > 1 {
             self.set_in(pr, "gridSpan", &[("val", &n.to_string())], TCPR_ORDER);
@@ -292,7 +292,7 @@ impl Editor {
         }
         f.child_mut("trPr").expect("recién puesto")
     }
-    fn set_skipped(&mut self, f: &mut Elem, what: &str, n: usize) {
+    pub(super) fn set_skipped(&mut self, f: &mut Elem, what: &str, n: usize) {
         let pr = self.trpr_of(f);
         // The width that goes with it is worked out from the grid.
         pr.remove(if what == "gridBefore" { "wBefore" } else { "wAfter" });

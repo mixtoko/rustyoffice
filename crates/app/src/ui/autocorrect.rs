@@ -69,7 +69,7 @@ fn in_field(c: &mut TextField, x: &Change, base: usize) {
 }
 /// A separator or a quote was typed: the only keys that can correct anything.
 fn fires(written: &str) -> bool {
-    written.chars().next_back().is_some_and(|c| ac::separator(c) || c == '"' || c == '\'')
+    written.chars().next_back().is_some_and(|c| ac::separator(c) || c == '"' || c == '\'' || c == '>')
 }
 
 pub(super) fn format_of(x: &ac::Change) -> Vec<ooxml::text_edit::TextFormat> {
@@ -103,7 +103,7 @@ impl App {
             Some(View::Word(v)) => v.misspellings.lang.clone(),
             _ => None,
         };
-        selected.unwrap_or_else(|| crate::word_view::spelling::default_lang().to_string())
+        selected.unwrap_or_else(|| self.usual_lang().to_string())
     }
     pub(super) fn auto_rules(&self, text: bool) -> Option<Options> {
         if !self.spell.autocorrect {
@@ -262,7 +262,6 @@ impl App {
         let Some(x) = para.get(..t.cur.i).and_then(|before| self.correction(written, before, true)) else { return };
         use presentation::edit::BodyPos;
         let format = format_of(&x);
-        let d = x.text.len() as i64 - (x.until - x.from) as i64;
         let (a, b) = (BodyPos { p: t.cur.p, i: x.from }, BodyPos { p: t.cur.p, i: x.until });
         if let Some(to) = &x.link {
             let there = self.slides().and_then(|v| v.editor.as_mut()?.link_range(i, t.body, BodyPos { i: x.from + 1, ..a }));
@@ -278,10 +277,7 @@ impl App {
         }
         self.in_text(|e, i, t| {
             // Its own undo step, apart from the typing around it.
-            e.close_group();
-            let (body, _) = e.write(i, t.shape, t.body, a, b, &x.text, &format)?;
-            e.close_group();
-            Ok((body, BodyPos { p: t.cur.p, i: (t.cur.i as i64 + d).max(0) as usize }))
+            e.correct(i, t.shape, t.body, (a, b), &x.text, &format, t.cur)
         });
     }
 

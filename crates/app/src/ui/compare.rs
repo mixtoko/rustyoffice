@@ -184,6 +184,10 @@ impl App {
     }
 }
 
+/// The answer to a request without its dialog.
+pub(crate) fn chosen(id: u64, task: Task, f: PathBuf) -> Event {
+    Event::Compare(Message::Chosen(id, task, f))
+}
 /// The dialog to choose the other version, on its own thread.
 pub(crate) fn dialog(id: u64, task: Task, folder: Option<PathBuf>, em: EventSender) {
     std::thread::spawn(move || {

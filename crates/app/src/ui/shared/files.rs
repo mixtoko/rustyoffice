@@ -10,6 +10,11 @@ pub(in crate::ui) enum Op {
     SaveLighter,
     SaveAll,
     CloseAll,
+    /// All the tabs but the one in view.
+    CloseOthers,
+    /// The folder of the document in the file manager, and its path to the clipboard.
+    Folder,
+    CopyPath,
     /// Saves over a file that another program has open, already asked.
     SaveOver,
     /// Saves a new document as a text file, already told what that does not keep.
@@ -68,6 +73,8 @@ pub(in crate::ui) struct State {
     pub without_log: Option<(u64, PathBuf)>,
     /// Tabs whose RTF was written from here: there is nothing in it that is not in them.
     pub own_rtf: Vec<u64>,
+    /// The tab that stays while all the others close.
+    pub staying: Option<u64>,
     /// Tab in view when saving all of them began.
     back: Option<u64>,
 }
@@ -120,7 +127,16 @@ impl App {
             Op::SaveObject => return self.ask_object_file(),
             Op::Versions => self.open_versions(),
             Op::ChangeVersions => return self.save(After::Nothing),
-            Op::CloseAll => return self.close_all(),
+            Op::CloseAll => {
+                self.shared.files.staying = None;
+                return self.close_all();
+            }
+            Op::CloseOthers => {
+                self.shared.files.staying = self.tabs.get(self.current).map(|p| p.id);
+                return self.close_all();
+            }
+            Op::Folder => return self.document_path().and_then(|p| Some(WindowCommand::OpenExternal(p.parent()?.to_string_lossy().into_owned()))),
+            Op::CopyPath => return self.document_path().map(|p| WindowCommand::Copy(p.to_string_lossy().into_owned())),
             Op::Reload => self.ask_reload(),
             Op::Revert => self.revert(),
             Op::Recent => self.open_recent(),
@@ -170,10 +186,33 @@ impl App {
         self.notify("Todo guardado");
         None
     }
-    /// Closes every tab, asking about those with changes.
+    /// Where the document in view is, if it has a file.
+    fn document_path(&self) -> Option<&Path> {
+        self.tabs.get(self.current).map(|p| p.path.as_path()).filter(|p| !p.as_os_str().is_empty())
+    }
+    /// The menu of a tab, which is the one in view.
+    pub(in crate::ui) fn tab_options(&self) -> Vec<bar::Choice> {
+        let own = |o| Action::Shared(Cmd::File(o));
+        let (file, several) = (self.document_path().is_some(), self.tabs.len() > 1);
+        vec![
+            op("Guardar", "Ctrl+S", Action::Save),
+            op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs),
+            rule(),
+            op("Abrir la carpeta que lo contiene", "", own(Op::Folder)).only_if(file),
+            op("Copiar la ruta", "", own(Op::CopyPath)).only_if(file),
+            self.move_choice("Mover a otra ventana"),
+            rule(),
+            op("Cerrar", "Ctrl+W", Action::Close(self.current)),
+            op("Cerrar las demás", "", own(Op::CloseOthers)).only_if(several),
+            op("Cerrar todo", "", own(Op::CloseAll)).only_if(several),
+        ]
+    }
+    /// Closes every tab, or all but one (`State::staying`), asking about those with changes.
     pub(in crate::ui) fn close_all(&mut self) -> Option<WindowCommand> {
         self.keep_recorded();
-        while let Some(i) = self.tabs.iter().position(|p| p.is_open()) {
+        let stays = self.shared.files.staying;
+        let goes = move |p: &Tab| Some(p.id) != stays;
+        while let Some(i) = self.tabs.iter().position(|p| goes(p) && p.is_open()) {
             self.choose(i);
             if !self.confirm_cell(0, 0) {
                 return None;
@@ -182,13 +221,13 @@ impl App {
         if self.ask_printing(None, After::CloseAll) {
             return None;
         }
-        if let Some(i) = self.tabs.iter().position(|p| p.is_modified()) {
+        if let Some(i) = self.tabs.iter().position(|p| goes(p) && p.is_modified()) {
             self.choose(i);
             self.ask_save(Action::DontSave(After::CloseAll), Action::SaveThen(After::CloseAll));
             return None;
         }
-        while !self.tabs.is_empty() {
-            self.close(self.tabs.len() - 1);
+        while let Some(i) = self.tabs.iter().rposition(goes) {
+            self.close(i);
         }
         None
     }

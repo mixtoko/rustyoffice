@@ -309,6 +309,49 @@ fn set_line(a: &mut Tree, pr: &mut Elem, pa: &str, k: &str, b: Border) {
     insert(pr, e, TCPR_ORDER);
 }
 
+/// The narrowest column and the lowest row that can be asked for, and the largest, in points.
+pub const LEAST_LINE: f32 = 7.2;
+pub const MOST_LINE: f32 = 4000.;
+/// How much the columns of a table grow to fill its frame, when they do not add up to it.
+fn frame_ratio(sum: f32, frame: f32) -> f32 {
+    if frame > 1. && sum > 0. && (sum - frame).abs() > frame * 0.02 { frame / sum } else { 1. }
+}
+/// How wide the box of a text has to be for its longest line, as it is broken now.
+fn natural_width(t: &crate::TextView) -> f32 {
+    let [left, _, right, _] = t.frame.insets;
+    let mut lines: HashMap<(usize, usize), (f32, f32)> = HashMap::new();
+    for h in &t.checkpoints {
+        let l = lines.entry((h.para, h.line)).or_insert((f32::MAX, f32::MIN));
+        (l.0, l.1) = (l.0.min(h.x), l.1.max(h.x + h.shape.width * h.size));
+    }
+    let wide = lines.iter().map(|((p, _), (a, b))| {
+        // At the left, with its bullet and its indent.
+        let level = t.paragraphs.get(*p).is_none_or(|p| p.align == 0 && !p.rtl);
+        b - if level { t.bbox[0] + left } else { *a }
+    });
+    // A hair more, so that rounding does not break it.
+    wide.fold(0., f32::max) + left + right + 0.5
+}
+/// How wide it has to be so that no word is broken.
+fn widest_word(t: &crate::TextView) -> f32 {
+    let [left, _, right, _] = t.frame.insets;
+    let (mut widest, mut word, mut at) = (0f32, 0f32, None);
+    for h in &t.checkpoints {
+        if at.replace((h.para, h.line)) != Some((h.para, h.line)) {
+            word = 0.;
+        }
+        let mut from = 0;
+        for (b, c) in h.shape.text.char_indices().filter(|x| x.1.is_whitespace()).chain([(h.shape.text.len(), '-')]) {
+            word += (h.shape.x_of(b) - h.shape.x_of(from)).abs() * h.size;
+            widest = widest.max(word);
+            if c.is_whitespace() {
+                (word, from) = (0., b + c.len_utf8());
+            }
+        }
+    }
+    widest + left + right + 0.5
+}
+
 impl Editor {
     /// Takes the table apart, lets `f` change it and puts it back, with its frame as large as it.
     fn with_grid<T>(&mut self, i: usize, id: u32, f: impl FnOnce(&mut Tree, &mut Grid, &str) -> R<T>) -> R<T> {
@@ -324,9 +367,11 @@ impl Editor {
             let now = size(&g);
             g.write(&mut x.0, tbl);
             if let Some(xf) = s.child_mut("xfrm").and_then(|x| x.child_mut("ext")) {
-                for (k, d) in [("cx", now.0 - was.0), ("cy", now.1 - was.1)] {
+                for (k, d, was, now) in [("cx", now.0 - was.0, was.0, now.0), ("cy", now.1 - was.1, was.1, now.1)] {
                     if d.abs() > 0.01 {
-                        let v = num(Some(xf), k) + d;
+                        let v = num(Some(xf), k);
+                        // Columns that do not add up to the frame are drawn as wide as it.
+                        let v = if k == "cx" && frame_ratio(was, v) != 1. { v * now / was } else { v + d };
                         xf.set_attr(k, &emu(v.max(1.)));
                     }
                 }
@@ -341,8 +386,14 @@ impl Editor {
         self.table_lines(i, id, rows, (n, n), action)
     }
     /// The same with several: adds as many as there are from `n.0` to `n.1`, or removes those.
+    /// New columns do not take a table out of the slide: all of them get narrower.
     pub fn table_lines(&mut self, i: usize, id: u32, rows: bool, n: (usize, usize), action: Table) -> R<()> {
+        let slide = self.size_of(i).0;
+        let left = self.xml(i)?.0.root.find(id).and_then(|s| s.child("xfrm")?.child("off")).map_or(0., |o| num(Some(o), "x")).max(0.);
+        let room = slide - left - left.min(slide * 0.07);
         self.with_grid(i, id, |a, g, _| {
+            let width = |g: &Grid| g.cols.iter().map(|c| num(Some(c), "w")).sum::<f32>();
+            let was = width(g);
             let total = g.count(rows);
             let (from, until) = (n.0.min(n.1), n.0.max(n.1));
             if until >= total {
@@ -362,6 +413,10 @@ impl Editor {
                     }
                     for _ in 0..count {
                         if action == Table::Before { g.add(a, rows, from, from) } else { g.add(a, rows, until + 1, until) }
+                    }
+                    let (now, most) = (width(g), room.max(was));
+                    if !rows && now > most + 0.1 {
+                        g.cols.iter_mut().for_each(|c| c.set_attr("w", &emu(num(Some(c), "w") * most / now)));
                     }
                 }
             }
@@ -444,11 +499,68 @@ impl Editor {
     pub fn even_lines(&mut self, i: usize, id: u32, rows: bool, n: (usize, usize)) -> R<()> {
         self.with_grid(i, id, |_, g, _| {
             let (v, k) = if rows { (&mut g.rows, "h") } else { (&mut g.cols, "w") };
-            let (from, until) = (n.0.min(n.1), n.0.max(n.1).min(v.len() - 1));
+            let (from, until) = (n.0.min(n.1), n.0.max(n.1).min(v.len().saturating_sub(1)));
             let v = v.get_mut(from..=until).ok_or("no existe esa celda")?;
             let size = v.iter().map(|e| num(Some(e), k)).sum::<f32>() / v.len() as f32;
             v.iter_mut().for_each(|e| e.set_attr(k, &emu(size)));
             Ok(())
+        })
+    }
+    /// The width of some columns, or the height of some rows, as they are seen. The others stay as they
+    /// are, one after another, and the table grows or shrinks with it. A row is never lower than its text.
+    pub fn size_lines(&mut self, i: usize, id: u32, rows: bool, n: (usize, usize), size: f32) -> R<()> {
+        let frame = self.xml(i)?.0.root.find(id).and_then(|s| s.child("xfrm")?.child("ext")).map_or(0., |o| num(Some(o), "cx"));
+        self.with_grid(i, id, |_, g, _| {
+            let ratio = if rows { 1. } else { frame_ratio(g.cols.iter().map(|c| num(Some(c), "w")).sum(), frame) };
+            let (v, k) = if rows { (&mut g.rows, "h") } else { (&mut g.cols, "w") };
+            let (from, until) = (n.0.min(n.1), n.0.max(n.1).min(v.len().saturating_sub(1)));
+            let v = v.get_mut(from..=until).ok_or("no existe esa celda")?;
+            v.iter_mut().for_each(|e| e.set_attr(k, &emu(size.clamp(LEAST_LINE, MOST_LINE) / ratio)));
+            Ok(())
+        })
+    }
+    /// A column as wide as the longest line of its cells, without breaking any, or a row as high as its text.
+    pub fn fit_line(&mut self, i: usize, id: u32, rows: bool, k: usize, f: &mut Fonts) -> R<()> {
+        if !rows {
+            return self.fit_column(i, id, k, f);
+        }
+        self.make(None, |e| {
+            e.size_lines(i, id, true, (k, k), LEAST_LINE)?;
+            let (_, t) = e.draw_shape(i, id, f)?;
+            let size = t.cells.iter().find(|c| c.row + c.rows == k + 1).map(|c| c.bbox[1] + c.bbox[3]).zip(t.cells.iter().find(|c| c.row == k).map(|c| c.bbox[1])).map_or(LEAST_LINE, |(b, a)| b - a);
+            e.size_lines(i, id, true, (k, k), size)
+        })
+    }
+    /// The column that ends in the line after `k`. Where one of its cells is split, the others go over
+    /// several of the grid: they are the column that is seen, and all of those of the grid are fitted.
+    fn fit_column(&mut self, i: usize, id: u32, k: usize, f: &mut Fonts) -> R<()> {
+        self.make(None, |e| {
+            let frame = e.xml(i)?.0.root.find(id).and_then(|s| s.child("xfrm")?.child("ext")).map_or(0., |o| num(Some(o), "cx"));
+            let mut widths = e.with_grid(i, id, |_, g, _| {
+                let v: Vec<f32> = g.cols.iter().map(|c| num(Some(c), "w")).collect();
+                let ratio = frame_ratio(v.iter().sum(), frame);
+                Ok(v.into_iter().map(|w| w * ratio).collect::<Vec<f32>>())
+            })?;
+            let all = widths.len();
+            let (_, t) = e.draw_shape(i, id, f)?;
+            // A title over all of the table is not of any column.
+            let over = |c: &crate::CellView| c.cols > 1 && c.cols < all;
+            let ending = || t.cells.iter().filter(|c| c.col + c.cols.max(1) == k + 1);
+            let (one, several) = ending().fold((0, 0), |n, c| if c.cols <= 1 { (n.0 + c.rows.max(1), n.1) } else { (n.0, n.1 + if over(c) { c.rows.max(1) } else { 0 }) });
+            let from = if several >= one { ending().filter(|c| over(c)).map(|c| c.col).max().unwrap_or(k) } else { k };
+            e.size_lines(i, id, false, (from, k), MOST_LINE)?;
+            let (_, t) = e.draw_shape(i, id, f)?;
+            for j in from..=k {
+                let own = t.cells.iter().filter(|c| c.col == j && c.cols <= 1).map(|c| natural_width(&c.text)).fold(LEAST_LINE, f32::max);
+                *widths.get_mut(j).ok_or("no existe esa celda")? = own;
+            }
+            // What the cells over several still need goes to the last one.
+            let needed = t.cells.iter().filter(|c| c.cols > 1 && (c.col..c.col + c.cols).contains(&k)).map(|c| {
+                let others: f32 = (c.col..c.col + c.cols).filter(|j| *j != k).filter_map(|j| widths.get(j)).sum();
+                (if over(c) { natural_width(&c.text) } else { widest_word(&c.text) }) - others
+            });
+            widths[k] = needed.fold(widths[k], f32::max);
+            (from..=k).try_for_each(|j| e.size_lines(i, id, false, (j, j), widths[j]))
         })
     }
     /// Fill, borders, margins and anchor of the cells of a range.
@@ -561,7 +673,7 @@ impl Editor {
             Ok(())
         })
     }
-    /// On saving: the styles of our own that the slides use are written for other programs.
+    /// On saving: what the styles that the slides use are like is written for other programs.
     pub(super) fn write_table_styles(&mut self, pres_rels: &mut Tree, new_ct: &mut Vec<(String, String)>, written: &mut Vec<String>) -> R<()> {
         let mut used = BTreeSet::new();
         for d in self.state.slides.iter().filter(|d| d.changed || d.fresh) {
@@ -569,7 +681,7 @@ impl Editor {
                 x.0.root.walk(&mut |e| {
                     if e.is("tableStyleId") {
                         let i = e.text().trim().to_string();
-                        if table_styles::is_own(&i) {
+                        if table_styles::is_told(&i) {
                             used.insert(i);
                         }
                     }
@@ -631,6 +743,23 @@ mod tests {
     }
 
     #[test]
+    fn a_new_column_does_not_leave_the_slide() {
+        let mut e = Editor::blank();
+        let id = e.insert_table(0, 2, 2).unwrap();
+        let bbox = |e: &mut Editor| e.draw(0, &mut Fonts::default()).unwrap().1.into_iter().find(|s| s.id == id).unwrap().bbox;
+        let (was, slide) = (bbox(&mut e), e.size_of(0).0);
+        for _ in 0..4 {
+            e.table(0, id, false, 1, Table::Behind).unwrap();
+        }
+        let now = bbox(&mut e);
+        assert!(now[2] >= was[2] - 0.5 && now[0] + now[2] < slide, "{was:?} {now:?}");
+        // A narrow one grows while there is room.
+        e.set_boxes(0, &[(id, [was[0], was[1], 200., was[3]])]).unwrap();
+        e.table(0, id, false, 1, Table::Behind).unwrap();
+        assert!(bbox(&mut e)[2] > 220.);
+    }
+
+    #[test]
     fn merge_split_and_lines_across() {
         let mut e = Editor::blank();
         let id = e.insert_table(0, 3, 3).unwrap();
@@ -672,6 +801,98 @@ mod tests {
         assert_eq!(area, 3 * 4, "{p:?}");
     }
     #[test]
+    fn a_line_changes_and_the_others_move() {
+        let mut e = Editor::blank();
+        let id = e.insert_table(0, 3, 3).unwrap();
+        let w = |e: &mut Editor| cells(e, id).iter().filter(|c| c.row == 0).map(|c| c.bbox[2].round()).collect::<Vec<_>>();
+        let was = w(&mut e);
+        let left = cells(&mut e, id)[0].bbox[0];
+        e.size_lines(0, id, false, (1, 1), 60.).unwrap();
+        assert_eq!(w(&mut e), [was[0], 60., was[2]]);
+        assert_eq!(cells(&mut e, id)[0].bbox[0], left);
+        let (_, f) = e.draw_shape(0, id, &mut Fonts::default()).unwrap();
+        assert!((f.bbox[2] - (was[0] + 60. + was[2])).abs() < 1.5, "the frame goes with it: {:?}", f.bbox);
+        // Never lower than its text, nor narrower than can be held.
+        type_in(&mut e, id, 1, 0, "one");
+        e.size_lines(0, id, true, (1, 1), 1.).unwrap();
+        e.size_lines(0, id, false, (2, 2), 0.).unwrap();
+        let c = cells(&mut e, id);
+        assert!(c[3].bbox[3] > 20. && c[3].bbox[3] < 60. && (c[2].bbox[2] - LEAST_LINE).abs() < 0.1, "{:?} {:?}", c[3].bbox, c[2].bbox);
+        e.size_lines(0, id, true, (0, 2), 80.).unwrap();
+        assert!(cells(&mut e, id).iter().all(|c| (c.bbox[3] - 80.).abs() < 0.1));
+        assert!(e.size_lines(0, id, true, (9, 9), 80.).is_err());
+        // One step each.
+        e.undo(false);
+        assert!((cells(&mut e, id)[3].bbox[3] - c[3].bbox[3]).abs() < 0.1);
+    }
+    #[test]
+    fn a_line_fits_what_it_has() {
+        let mut e = Editor::blank();
+        let id = e.insert_table(0, 2, 3).unwrap();
+        for (c, s) in [(0, "a"), (1, "a rather long text that takes several lines of its cell"), (2, "b")] {
+            type_in(&mut e, id, 0, c, s);
+        }
+        let mut f = Fonts::default();
+        let high = cells(&mut e, id)[1].bbox[3];
+        e.fit_line(0, id, false, 1, &mut f).unwrap();
+        let c = cells(&mut e, id);
+        let lines = c[1].text.checkpoints.iter().map(|h| h.line).max().unwrap();
+        assert!(lines == 0 && c[1].bbox[2] > 200. && c[1].bbox[2] < 900., "{lines} {:?}", c[1].bbox);
+        e.undo(false);
+        assert!((cells(&mut e, id)[1].bbox[3] - high).abs() < 0.1, "one step");
+        e.size_lines(0, id, true, (0, 0), 200.).unwrap();
+        e.fit_line(0, id, true, 0, &mut f).unwrap();
+        assert!((cells(&mut e, id)[0].bbox[3] - high).abs() < 40. && cells(&mut e, id)[0].bbox[3] < 190.);
+    }
+    /// Neither those of a split cell, nor those over it, nor a title over all of the table.
+    #[test]
+    fn a_column_with_a_split_cell_breaks_no_word() {
+        let mut f = Fonts::default();
+        let lines = |e: &mut Editor, id: u32, s: &str| cells(e, id).iter().find(|c| c.text.checkpoints.iter().map(|h| &*h.log).collect::<String>().starts_with(s)).map(|c| c.text.checkpoints.iter().map(|h| h.line).max().unwrap()).expect(s);
+        // By the line after the column, and by the one that is only in the split cell.
+        for k in [2, 1] {
+            let mut e = Editor::blank();
+            let id = e.insert_table(0, 5, 3).unwrap();
+            e.merge_cells(0, id, CellRange::new((0, 0), (0, 2))).unwrap();
+            for (r, c, s) in [(0, 0, "Mountains"), (1, 1, "Examples"), (2, 1, "Mauna Loa"), (3, 1, "Teide"), (4, 1, "Santorini"), (1, 2, "Height")] {
+                type_in(&mut e, id, r, c, s);
+            }
+            e.split_cell(0, id, (3, 1), 1, 2).unwrap();
+            let last = cells(&mut e, id).iter().find(|c| (c.row, c.col) == (1, 3)).unwrap().bbox[2];
+            e.fit_line(0, id, false, k, &mut f).unwrap();
+            for s in ["Mountains", "Examples", "Mauna", "Santorini"] {
+                assert_eq!(lines(&mut e, id, s), 0, "{s} by {k}");
+            }
+            let c = cells(&mut e, id);
+            if k == 2 {
+                assert_eq!(lines(&mut e, id, "Teide"), 0);
+                let w = c.iter().find(|c| (c.row, c.col) == (4, 1)).unwrap().bbox[2];
+                assert!(w < 130., "no wider than its text: {w}");
+            }
+            assert!((c.iter().find(|c| (c.row, c.col) == (1, 3)).unwrap().bbox[2] - last).abs() < 1., "the others stay");
+        }
+        // The title takes two lines rather than the last column being as wide as it.
+        let mut e = Editor::blank();
+        let id = e.insert_table(0, 3, 2).unwrap();
+        e.merge_cells(0, id, CellRange::new((0, 0), (0, 1))).unwrap();
+        type_in(&mut e, id, 0, 0, "A long title that is over all of the columns of the table and in more than one line of it");
+        type_in(&mut e, id, 1, 1, "Height");
+        e.fit_line(0, id, false, 1, &mut f).unwrap();
+        assert!(cells(&mut e, id).iter().find(|c| (c.row, c.col) == (1, 1)).unwrap().bbox[2] < 100.);
+    }
+    #[test]
+    fn a_table_wider_than_its_columns_keeps_the_others() {
+        let mut e = Editor::blank();
+        let id = e.insert_table(0, 1, 3).unwrap();
+        let ext = e.touch(0).unwrap().0.root.find(id).unwrap().child("xfrm").unwrap().child("ext").unwrap().id;
+        let x = e.touch(0).unwrap();
+        x.0.root.walk_mut(&mut |n| if n.id == ext { n.set_attr("cx", &emu(300.)) });
+        let w = |e: &mut Editor| cells(e, id).iter().map(|c| c.bbox[2].round()).collect::<Vec<_>>();
+        assert_eq!(w(&mut e), [100.; 3]);
+        e.size_lines(0, id, false, (0, 0), 150.).unwrap();
+        assert_eq!(w(&mut e), [150., 100., 100.]);
+    }
+    #[test]
     fn fill_borders_and_margins() {
         let mut e = Editor::blank();
         let id = e.insert_table(0, 3, 3).unwrap();
@@ -685,6 +906,26 @@ mod tests {
         e.set_cells(0, id, CellRange::new((0, 0), (2, 2)), CellChange { inside: [Some(None); 2], ..Default::default() }).unwrap();
         let s = String::from_utf8(e.xml(0).unwrap().0.write()).unwrap();
         assert!(!s.contains("FF0000"));
+    }
+    /// Some programs know the colours of the usual one by its identifier, but not its bold header.
+    #[test]
+    fn the_usual_style_is_told_in_the_file() {
+        let mut e = Editor::blank();
+        e.insert_table(0, 2, 2).unwrap();
+        let told = |e: &mut Editor| {
+            let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+            let n = ooxml::xml::Node::read(&q.part("ppt/tableStyles.xml").unwrap()).unwrap();
+            let v: Vec<_> = n.all_items("tblStyle").map(|s| (s.attr("styleId").unwrap().to_string(), s.path(&["firstRow", "tcTxStyle"]).and_then(|t| t.attr("b")) == Some("on"))).collect();
+            v
+        };
+        let once = vec![(table_styles::id(table_styles::Family::Medium, 0), true)];
+        assert_eq!(told(&mut e), once);
+        let mut again = Editor::new(e.bytes().unwrap()).unwrap();
+        again.insert_table(0, 1, 2).unwrap();
+        assert_eq!(told(&mut again), once);
+        assert!(again.own_table_styles().is_empty());
+        // What says nothing is not told, nor anything in a file without tables.
+        assert!(told(&mut Editor::blank()).is_empty());
     }
     #[test]
     fn styles_are_written_in_the_file() {

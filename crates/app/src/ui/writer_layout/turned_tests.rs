@@ -153,3 +153,43 @@ fn found_and_printed() {
     let paper::Origin::Pages(pages, _) = &job.origin else { panic!() };
     assert_eq!(format!("{:?}", pages.ready().unwrap()), turned);
 }
+/// A box that was drawn higher than its text is written with that height, or other programs shrink it to the
+/// text; once the text fills it, it is one that grows. Here it always is.
+#[test]
+fn a_drawn_box_is_saved_as_high_as_it_is_seen() {
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.app.prepare_word().unwrap();
+    let f = NewShape { kind: ShapeKind::TextBox, fill: None, shape_outline: None, text: "uno".into(), width: 120., height: 60., x: Some(0.), y: 0. };
+    b.app.edit_word(|e, s| e.insert_shape(s, &f));
+    b.paint();
+    let xml = |b: &mut Bench| String::from_utf8(vw(b).document_bytes()).unwrap();
+    let fit = |x: &str| (x.contains("<a:noAutofit"), x.contains("<a:spAutoFit"));
+    let x = xml(&mut b);
+    assert!(fit(&x) == (true, false), "{x}");
+    // The mark is not an empty extension, that Word does not take as valid.
+    assert!(x.contains(&format!("<a:ext uri=\"{0}\"><ro:grows xmlns:ro=\"{0}\"/></a:ext>", ooxml::GROWS)), "{x}");
+    let grows = |b: &mut Bench| {
+        let v = vw(b);
+        let e = v.editor().unwrap();
+        let o = v.pages[0].objects[0].source;
+        e.object_info(e.object_at(TextPos { p: o.p, i: o.begin }).unwrap()).unwrap().grows
+    };
+    assert_eq!(grows(&mut b), Some(true));
+    // Opened again it goes on growing.
+    let file = vw(&mut b).bytes().unwrap();
+    let mut b = Bench::new();
+    b.open("box.docx", &file);
+    b.app.prepare_word().unwrap();
+    b.paint();
+    assert_eq!(grows(&mut b), Some(true));
+    let p = vw(&mut b).pages[0].texts.iter().find(|t| &*t.shape.text == "uno").unwrap().source.p;
+    b.app.edit_word(|e, _| {
+        let s = TextPos { p, i: 0 };
+        e.write((s, s), "uno\ndos\ntres\ncuatro\ncinco\nseis\n", &[])
+    });
+    b.paint();
+    assert!(vw(&mut b).pages[0].objects[0].bbox[3] > 70.);
+    let x = xml(&mut b);
+    assert!(fit(&x) == (false, true), "{x}");
+}

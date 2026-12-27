@@ -326,7 +326,8 @@ impl<'a> Reader<'a> {
             let margin = |k: &str| styles.iter().find_map(|s| s.child("style:graphic-properties")?.attr(k)).and_then(length);
             room = ["top", "right", "bottom", "left"].map(|k| margin(&format!("fo:margin-{k}")).or_else(|| margin("fo:margin")).unwrap_or(0.).clamp(0., 500.));
         }
-        Some(Ins::Figure(Box::new(Figure { shape, charts, texts, anchor, room, kept: Default::default() })))
+        let kept = crate::text::kept::FrameKept { word: super::word_kept::frame_from_odf(&said_of(e), &self.frame_says(e)), ..Default::default() };
+        Some(Ins::Figure(Box::new(Figure { shape, charts, texts, anchor, room, kept })))
     }
 
     /// Once all is read, what the lines are glued to.

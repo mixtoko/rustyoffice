@@ -63,6 +63,32 @@ fn doc_chart(b: &mut Bench) -> Option<(Chart, Option<Vec<u8>>)> {
     }
 }
 
+/// What is typed goes to what the dialog was opened for.
+#[test]
+fn a_title_is_written_at_once() {
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.paint();
+    b.app.paste("mes\ta\tb\nene\t1\t5\nfeb\t2\t6\n");
+    b.paint();
+    b.app.make(Action::Chart(0));
+    b.paint();
+    for (order, text) in [(OfChart::Page(2), "Ventas"), (OfChart::Page(2), "Otra"), (OfChart::AxisTitles, "Meses")] {
+        b.app.of_chart(order);
+        b.paint();
+        types(&mut b, text);
+        b.key(Key::Enter, false);
+        assert!(b.app.dialog.is_none());
+        let g = drawings(&mut b).pop().unwrap();
+        assert_eq!(if order == OfChart::AxisTitles { g.x.title } else { g.title }.as_deref(), Some(text));
+    }
+    b.app.of_chart(OfChart::Page(1));
+    b.paint();
+    types(&mut b, "A1:B3");
+    b.key(Key::Enter, false);
+    assert_eq!(drawings(&mut b)[0].series().count(), 1);
+}
+
 #[test]
 fn every_page_of_every_kind() {
     let mut b = Bench::new();
@@ -903,5 +929,63 @@ fn changed_from_the_ribbon() {
         b.app.of_chart(o);
         let Some(bar::List::Options(v)) = b.app.menu.take().map(|m| m.what) else { panic!("{o:?}") };
         assert!(v.iter().any(|c| c.text.starts_with("✓ ")), "{o:?}");
+    }
+}
+
+/// The cell that is chosen when the data are shown is clicked, and a number typed: it is that number, not
+/// it after the one there was. A double click is for writing in the middle.
+#[test]
+fn a_click_on_the_chosen_cell_does_not_open_it() {
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.app.dialog_action(Act::Open(Open::NewChart));
+    act(&mut b, Act::Choose(TAB, 1));
+    b.app.dialog_action(Act::Grid(CELLS, GridOp::At(1, 1)));
+    b.paint();
+    let f = Action::TextField(FieldId::Dialog(CELLS));
+    let q = b.app.areas.iter().find(|a| a.1 == f).unwrap().0;
+    let (x, y) = (q[0] + q[2] - 4., q[1] + q[3] / 2.);
+    let typed = |b: &mut Bench, t: &str| {
+        for c in t.chars() {
+            b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+        }
+        b.paint();
+        b.app.dialog.as_ref().unwrap().text(CELLS).to_string()
+    };
+    b.app.press(x, y, Mods::default(), 1);
+    b.app.release(x, y);
+    assert_eq!(typed(&mut b, "33"), "33");
+    // Now it is being written in, and the cursor goes where it is clicked.
+    b.app.press(q[0] + 1., y, Mods::default(), 1);
+    b.app.release(q[0] + 1., y);
+    assert_eq!(typed(&mut b, "1"), "133");
+    b.app.dialog_action(Act::Grid(CELLS, GridOp::At(1, 1)));
+    b.paint();
+    for n in 1..=2 {
+        b.app.press(x, y, Mods::default(), n);
+        b.app.release(x, y);
+    }
+    assert_eq!(typed(&mut b, "7"), "1337");
+}
+
+/// A table copied from a sheet, pasted where the cursor is on opening, is the data of a new chart: nothing
+/// of the sample stays, neither rows nor series. Numbers alone go where they are pasted.
+#[test]
+fn a_pasted_table_is_the_data_of_a_new_chart() {
+    for (t, want) in [
+        ("Mes\tVentas\tGasto\nEne\t1200,5\t300\nFeb\t10\t20\n", vec![("Ventas", 2, Some(1200.5)), ("Gasto", 2, Some(300.))]),
+        ("7\t8\n9\t10\n", vec![("Serie 1", 4, Some(7.)), ("Serie 2", 4, Some(8.)), ("Serie 3", 4, Some(2.))]),
+    ] {
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        b.app.dialog_action(Act::Open(Open::NewChart));
+        act(&mut b, Act::Choose(TAB, 1));
+        b.app.dialog_action(Act::Grid(CELLS, GridOp::At(1, 1)));
+        b.app.paste_dialog(t);
+        b.paint();
+        act(&mut b, Act::Accept);
+        let g = doc_chart(&mut b).unwrap().0;
+        let got: Vec<_> = g.series().map(|s| (s.name.as_str(), s.values.len(), s.values[0])).collect();
+        assert_eq!(got, want);
     }
 }

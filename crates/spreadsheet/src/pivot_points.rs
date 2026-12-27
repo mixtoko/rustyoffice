@@ -34,6 +34,24 @@ pub(crate) struct Points {
     heads: u32,
 }
 
+/// What each row is in a table that comes from an ODS, whose cells say it: its levels, those of the row
+/// before, and `t` if it is a subtotal, `b` if it is empty or `g` if it is the total.
+pub(crate) fn told_lines(t: &Node) -> Vec<(u8, u8, Option<char>)> {
+    let own = t.child("extLst").into_iter().flat_map(|e| e.all_items("ext")).find_map(|e| e.child("odf")?.attr("lines"));
+    let mut v = vec![];
+    for run in own.unwrap_or("").split_whitespace() {
+        let (line, times) = run.split_once('*').unwrap_or((run, "1"));
+        let kind = line.chars().last().filter(|c| matches!(c, 't' | 'b' | 'g'));
+        let line = line.trim_end_matches(|c: char| c.is_ascii_alphabetic()).split_once('.').and_then(|(a, b)| Some((a.parse::<u8>().ok()?.min(64), b.parse::<u8>().ok()?)));
+        let (Some((levels, same)), Ok(times)) = (line, times.parse::<usize>()) else { return vec![] };
+        if times > crate::pivot::MAX_LINES - v.len() {
+            return vec![];
+        }
+        v.resize(v.len() + times, (levels, same.min(levels), kind));
+    }
+    v
+}
+
 impl Points {
     /// Nothing if the table does not say of each row what it is.
     pub(crate) fn read(t: &Node, range: Range) -> Option<Points> {
@@ -60,6 +78,9 @@ impl Points {
             .take(crate::pivot::MAX_LINES)
             .map(|l| Row { levels: count(l), same: l.num::<u8>("r").unwrap_or(0), data: l.attr("t").is_none_or(|t| t == "data") })
             .collect();
+        if rows.is_empty() {
+            rows = told_lines(t).into_iter().map(|(levels, same, kind)| Row { levels, same, data: kind.is_none() }).collect();
+        }
         if rows.len() as u64 + data.0 as u64 != range.f1 as u64 + 1 || places.iter().any(|c| *c >= data.1) {
             return None;
         }

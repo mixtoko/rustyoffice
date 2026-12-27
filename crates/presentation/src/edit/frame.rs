@@ -270,6 +270,38 @@ mod tests {
         assert_eq!(bases.len(), 5);
         assert!(tops.iter().zip(&bases).all(|(a, b)| (a - b).abs() < 0.1), "{tops:?} {bases:?}");
     }
+    /// All the columns count: the letters get smaller only when what is left over does not fit in the last one.
+    #[test]
+    fn columns_are_filled_before_the_letters_shrink() {
+        let (mut e, mut f) = (Editor::blank(), Fonts::default());
+        let id = e.insert_text_box(0, [100., 100., 400., 100.]).unwrap();
+        let body = text(&mut e, &mut f, id).body;
+        let was = text(&mut e, &mut f, id).frame;
+        e.set_text_frame(0, &[id], FrameChange::between(&was, &TextFrame { fit: Fit::Shrink, columns: 2, gap: 20., ..was })).unwrap();
+        let lines = |n: usize| (0..n).map(|k| format!("line {k}")).collect::<Vec<_>>().join("\n");
+        e.write(0, id, body, BodyPos::default(), BodyPos::default(), &lines(8), &[]).unwrap();
+        e.refit(0, id, &mut f).unwrap();
+        let t = text(&mut e, &mut f, id);
+        assert_eq!(t.scale, 1.);
+        let in_second = |t: &crate::TextView| {
+            let v: std::collections::BTreeSet<usize> = t.checkpoints.iter().filter(|h| h.x > 300.).map(|h| h.para).collect();
+            v.len()
+        };
+        assert_eq!(in_second(&t), 4);
+        // More than both can hold: smaller, and the second one still in use.
+        let end = e.text_end(0, body);
+        e.write(0, id, body, end, end, &format!("\n{}", lines(5)), &[]).unwrap();
+        e.refit(0, id, &mut f).unwrap();
+        let t = text(&mut e, &mut f, id);
+        assert!(t.scale < 1. && t.scale > 0.6 && in_second(&t) >= 5, "{} {}", t.scale, in_second(&t));
+        assert!(t.checkpoints.iter().all(|h| h.y + h.h < 201.));
+        // A box that grows is as high as its columns, and no more.
+        let was = t.frame;
+        e.set_text_frame(0, &[id], FrameChange::between(&was, &TextFrame { fit: Fit::Grow, ..was })).unwrap();
+        e.refit(0, id, &mut f).unwrap();
+        let t = text(&mut e, &mut f, id);
+        assert!(t.height < 7. * 18. * 1.3 + 7.2 && in_second(&t) == 6, "{} {}", t.height, in_second(&t));
+    }
     #[test]
     fn grows_and_shrinks_with_its_text() {
         let (mut e, mut f) = (Editor::blank(), Fonts::default());

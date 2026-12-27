@@ -49,8 +49,7 @@ fn a_page_has_its_pictures_and_gives_them_back() {
     assert!(export::html(&e.doc, "t").contains("<p>[a &quot;red&quot; dot]a+bfirst</p>"));
     let (o, w) = from_document(&e.doc, Format::Html, None, "t");
     assert!(String::from_utf8_lossy(&o).contains(&body), "{}", String::from_utf8_lossy(&o));
-    // The letters of the shape are white.
-    assert_eq!(w.len(), 3, "{w:?}");
+    assert_eq!(w.len(), 2, "{w:?}");
     let (docx, w) = to_docx(&o, Format::Html).unwrap();
     assert!(w.is_empty(), "{w:?}");
     let d = Document::from_package(&mut Package::from_bytes(docx.clone()).unwrap()).unwrap();
@@ -148,4 +147,26 @@ fn a_page_has_the_map_of_a_picture() {
     let map = "usemap=\"#map1\"><map name=\"map1\"><area shape=\"rect\" coords=\"10,10,30,15\" href=\"https://example.org/?a&amp;b\" alt=\"https://example.org/?a&amp;b\"><area shape=\"rect\" coords=\"10,10,30,15\" alt=\"javascript:x()\"></map>";
     let (page, plain) = (export::page(&e.doc, "t").0, String::from_utf8(from_document(&e.doc, Format::Html, None, "t").0).unwrap());
     assert!(page.contains(map) && plain.contains(map), "{page}");
+}
+/// The first time that a document is saved as a page it says the same as the next ones: what is left on the way does not
+/// come up later.
+#[test]
+fn a_page_says_the_first_time_all_that_it_loses() {
+    let r = |x: &str| format!("<w:p><w:r><w:t>a</w:t></w:r><w:r>{x}</w:r></w:p>");
+    let cell = |x: &str| format!("<w:tbl><w:tblGrid><w:gridCol w:w=\"900\"/></w:tblGrid><w:tr><w:tc>{}</w:tc></w:tr></w:tbl>{}", r(x), p("end"));
+    let page = r#"<w:br w:type="page"/>"#;
+    for (x, n) in [(p("a"), 0), (r(page), 1), (r(r#"<w:br w:type="column"/>"#), 1), (cell(page), 1), (r("<w:br/>"), 0)] {
+        let mut e = editor_with(&x);
+        let (html, first) = export::page(&e.doc, "t");
+        let said = |w: &[String]| w.iter().filter(|w| w.contains("salto")).count();
+        assert_eq!(said(&first), n, "{x}: {first:?}");
+        let _ = e.bytes().unwrap();
+        let (_, next) = crate::plain::from_document(&e.doc, crate::plain::Format::Html, Some(html.as_bytes()), "t");
+        assert!(next.iter().all(|w| first.contains(w)), "{x}: {next:?} {first:?}");
+    }
+    // The notes stay as numbers.
+    let mut e = editor_with(&p("a"));
+    let s = start(&e);
+    e.insert_note((s, s), false).unwrap();
+    assert_eq!(export::page(&e.doc, "t").1.len(), 1);
 }

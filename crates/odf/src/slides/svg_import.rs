@@ -1,11 +1,11 @@
 //! SVG import for RustyDraw: the shapes of an SVG file (paths, rectangles, circles, ellipses,
 //! lines, polylines and polygons, in groups with transforms) become editable ODG paths with
-//! their fill and stroke. The result is a one-page ODG that `to_pptx` reads like any other, so
-//! the editor pastes its shapes. The file is read by `render::svg`. Text and
-//! pictures are left out (`skipped` counts them).
+//! their fill and stroke, and its texts, text boxes. The result is a one-page ODG that `to_pptx` reads like any other, so
+//! the editor pastes its shapes. The file is read by `render::svg`. Pictures are left out
+//! (`skipped` counts them).
 use render::figure::{color_at, GradientStop, Paint};
-use render::svg::{fill_of, read, Drawing, Item, Sec, Shape};
-use render::{LineCap, LineJoin};
+use render::svg::{fill_of, read, Drawing, Item, Line, Sec, Shape};
+use render::{Fonts, LineCap, LineJoin};
 use std::fmt::Write;
 use std::io::Write as _;
 
@@ -17,20 +17,118 @@ pub struct Imported {
     /// A one-page ODG with the shapes, at their size.
     pub odg: Vec<u8>,
     pub shapes: usize,
-    /// Elements left out (text, images...).
+    /// Elements left out (images...).
     pub skipped: usize,
 }
 
-/// Reads an SVG file.
-pub fn import(svg: &[u8]) -> Result<Imported, String> {
+/// Reads an SVG file. What is larger than `most`, in CSS pixels, is shrunk to it, with its lines and its letters.
+pub fn import(svg: &[u8], fonts: &mut Fonts, most: Option<(f64, f64)>) -> Result<Imported, String> {
     let d = read(svg)?;
-    let shapes: Vec<&Shape> = d.shapes().collect();
-    if shapes.is_empty() {
+    let mut parts = vec![];
+    for i in &d.items {
+        match i {
+            Item::Shape(s) => parts.push(Part::Shape(s)),
+            Item::Text { lines, m } => boxes(&d, lines, m, fonts, &mut parts),
+            _ => {}
+        }
+    }
+    if parts.is_empty() {
         return Err("el SVG no tiene formas que se puedan importar".into());
     }
-    let others = d.items.iter().filter(|i| matches!(i, Item::Text { .. } | Item::Image { .. })).count();
-    Ok(Imported { odg: odg(&d, &shapes), shapes: shapes.len(), skipped: d.skipped + others })
+    let others = d.items.iter().filter(|i| matches!(i, Item::Image { .. })).count();
+    Ok(Imported { odg: odg(&d, &parts, most), shapes: parts.len(), skipped: d.skipped + others })
 }
+
+enum Part<'a> {
+    Shape(&'a Shape),
+    Text(TextBox),
+}
+/// A text with its corner, its size and its turn in radians, clockwise, in CSS pixels.
+struct TextBox {
+    corner: (f64, f64),
+    size: (f64, f64),
+    turn: f64,
+    /// The height of its lines, if there are several.
+    step: Option<f64>,
+    align: &'static str,
+    /// The stretches of each line, with the attributes of their look except the size, and it.
+    lines: Vec<Vec<(String, String, f64)>>,
+}
+impl TextBox {
+    fn corners(&self) -> [(f64, f64); 4] {
+        let (s, c) = self.turn.sin_cos();
+        [(0., 0.), (1., 0.), (1., 1.), (0., 1.)].map(|(x, y)| (x * self.size.0, y * self.size.1)).map(|(x, y)| (self.corner.0 + x * c - y * s, self.corner.1 + x * s + y * c))
+    }
+}
+/// The boxes of a text: one if its lines go one under another as those of a paragraph do.
+fn boxes(d: &Drawing, lines: &[Line], m: &[f64; 6], fonts: &mut Fonts, out: &mut Vec<Part>) {
+    let k = (m[0] * m[3] - m[1] * m[2]).abs().sqrt();
+    let turn = m[1].atan2(m[0]);
+    let mut from = 0;
+    while from < lines.len() {
+        let first = &lines[from];
+        let largest = |l: &Line| l.runs.iter().map(|r| r.1.font.size).fold(0., f64::max);
+        let step = lines.get(from + 1).map_or(0., |l| l.at.1 - first.at.1);
+        let mut to = from + 1;
+        while let Some(l) = lines.get(to) {
+            let own = l.at.1 - lines[to - 1].at.1;
+            let same = (l.at.0 - first.at.0).abs() < 0.05 * largest(first) && l.anchor == first.anchor && (own - step).abs() <= 0.02 * step;
+            if !(same && step > 0.8 * largest(l) && step > 0.8 * largest(first) && step < 3. * largest(first)) {
+                break;
+            }
+            to += 1;
+        }
+        let group = &lines[from..to];
+        from = to;
+        let (mut width, mut up, mut down) = (0f64, 0f64, 0f64);
+        let mut written = vec![];
+        for (n, l) in group.iter().enumerate() {
+            let mut own = 0.;
+            let mut runs = vec![];
+            for (t, s) in &l.runs {
+                let face = fonts.find(&s.font.family, s.font.bold, s.font.italic);
+                own += fonts.shape_text(&face, t).width as f64 * s.font.size;
+                if n == 0 {
+                    up = up.max(face.ascent as f64 * s.font.size);
+                }
+                down = down.max(face.descent as f64 * s.font.size);
+                let mut look = format!("fo:font-family=\"{}\"", ooxml::xml::escape(&s.font.family));
+                let alpha = (s.opacity * if s.fill.is_some() { s.fill_opacity } else { s.stroke_opacity }).clamp(0., 1.);
+                let color = d.letters_of(s);
+                let _ = write!(look, " fo:color=\"#{:06x}\"", color.unwrap_or(0) & 0xFF_FFFF);
+                let alpha = if color.is_none() { 0. } else { alpha };
+                if alpha < 1. {
+                    let _ = write!(look, " loext:opacity=\"{:.0}%\"", alpha * 100.);
+                }
+                for (on, a) in [(s.font.bold, " fo:font-weight=\"bold\""), (s.font.italic, " fo:font-style=\"italic\""), (s.font.underline, " style:text-underline-style=\"solid\""), (s.font.strike, " style:text-line-through-style=\"solid\"")] {
+                    if on {
+                        look.push_str(a);
+                    }
+                }
+                runs.push((t.clone(), look, s.font.size * k));
+            }
+            width = width.max(own);
+            written.push(runs);
+        }
+        let several = group.len() > 1;
+        let up = if several { step - down } else { up };
+        let height = if several { step * group.len() as f64 } else { up + down };
+        // From its corner to where it is, in its own units.
+        let (x, y) = (first.at.0 - first.anchor as f64 * width, first.at.1 - up);
+        let corner = {
+            let at = (m[0] * first.at.0 + m[2] * first.at.1 + m[4], m[1] * first.at.0 + m[3] * first.at.1 + m[5]);
+            let (dx, dy) = ((x - first.at.0) * k, (y - first.at.1) * k);
+            let (s, c) = turn.sin_cos();
+            (at.0 + dx * c - dy * s, at.1 + dx * s + dy * c)
+        };
+        let b = TextBox { corner, size: (width * k, height * k), turn, step: several.then_some(step * k), align: ["start", "center", "end"][(first.anchor * 2.) as usize % 3], lines: written };
+        if b.size.0 > 0. && b.size.1 > 0. && b.corners().iter().all(|p| p.0.abs() < FARTHEST && p.1.abs() < FARTHEST) {
+            out.push(Part::Text(b));
+        }
+    }
+}
+/// Beyond this a text is not on any page.
+const FARTHEST: f64 = 1e7;
 
 /// Points of a path that its box has to hold: where it bends the most, not what pulls at it.
 fn edges(segs: &[Sec]) -> Vec<(f64, f64)> {
@@ -132,16 +230,43 @@ impl Way {
     }
 }
 
-/// The ODG with each shape as a `draw:path`, on a page as large as the drawing.
-fn odg(drawing: &Drawing, shapes: &[&Shape]) -> Vec<u8> {
+/// The ODG with each shape as a `draw:path` and each text in its box, on a page as large as the drawing.
+fn odg(drawing: &Drawing, parts: &[Part], most: Option<(f64, f64)>) -> Vec<u8> {
     let pts = |s: &Shape| edges(&s.segs);
     let bbox = |v: &[(f64, f64)]| v.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, p| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)]);
-    let all = bbox(&shapes.iter().flat_map(|s| pts(s)).collect::<Vec<_>>());
+    let all = bbox(&parts.iter().flat_map(|p| match p {
+        Part::Shape(s) => pts(s),
+        Part::Text(t) => t.corners().to_vec(),
+    }).collect::<Vec<_>>());
     let (ox, oy) = (all[0], all[1]);
-    let cm = |px: f64| format!("{:.4}cm", px * PX_CM);
+    let scale = most.map_or(1., |(w, h)| (w / (all[2] - all[0]).max(1.)).min(h / (all[3] - all[1]).max(1.))).min(1.);
+    let scale = if scale > 0. { scale } else { 1. };
+    let cm = |px: f64| format!("{:.4}cm", px * scale * PX_CM);
     let hex = |c: u32| format!("#{:06x}", c & 0xFF_FFFF);
     let (mut auto, mut page, mut named) = (String::new(), String::new(), String::new());
-    for (k, s) in shapes.iter().enumerate() {
+    for (k, s) in parts.iter().enumerate() {
+        let s = match s {
+            Part::Shape(s) => s,
+            Part::Text(t) => {
+                let grows = if t.step.is_none() { " fo:wrap-option=\"no-wrap\"" } else { "" };
+                let line = t.step.map_or(String::new(), |h| format!(" fo:line-height=\"{}\"", cm(h)));
+                let _ = write!(auto, "<style:style style:name=\"s{k}\" style:family=\"graphic\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\" fo:padding=\"0cm\" draw:auto-grow-height=\"true\" draw:auto-grow-width=\"true\"{grows} draw:textarea-vertical-align=\"top\" fo:min-height=\"0cm\"/></style:style><style:style style:name=\"p{k}\" style:family=\"paragraph\"><style:paragraph-properties fo:text-align=\"{}\"{line} fo:margin-top=\"0cm\" fo:margin-bottom=\"0cm\"/></style:style>", t.align);
+                let (x, y) = (t.corner.0 - ox, t.corner.1 - oy);
+                let place = if t.turn.abs() < 1e-3 { format!("svg:x=\"{}\" svg:y=\"{}\"", cm(x), cm(y)) } else { format!("draw:transform=\"rotate({:.6}) translate({} {})\"", -t.turn, cm(x), cm(y)) };
+                let _ = write!(page, "<draw:frame draw:style-name=\"s{k}\" {place} svg:width=\"{}\" svg:height=\"{}\"><draw:text-box>", cm(t.size.0), cm(t.size.1));
+                for (n, l) in t.lines.iter().enumerate() {
+                    let _ = write!(page, "<text:p text:style-name=\"p{k}\">");
+                    for (j, (text, look, size)) in l.iter().enumerate() {
+                        let _ = write!(auto, "<style:style style:name=\"t{k}-{n}-{j}\" style:family=\"text\"><style:text-properties {look} fo:font-size=\"{:.2}pt\"/></style:style>", (size * scale * 0.75).clamp(0.5, 4000.));
+                        // Several spaces are one in ODF.
+                        let _ = write!(page, "<text:span text:style-name=\"t{k}-{n}-{j}\">{}</text:span>", ooxml::xml::escape(text).replace("  ", " <text:s/>").replacen(' ', "<text:s/>", text.starts_with(' ') as usize));
+                    }
+                    page.push_str("</text:p>");
+                }
+                page.push_str("</draw:text-box></draw:frame>");
+                continue;
+            }
+        };
         let b = bbox(&pts(s));
         let (w, h) = ((b[2] - b[0]).max(0.01), (b[3] - b[1]).max(0.01));
         let st = &s.style;
@@ -211,6 +336,10 @@ fn odg(drawing: &Drawing, shapes: &[&Shape]) -> Vec<u8> {
 mod tests {
     use super::*;
 
+    fn of(svg: &[u8]) -> Result<Imported, String> {
+        import(svg, &mut Fonts::default(), None)
+    }
+
     #[test]
     fn shapes_styles_and_transforms() {
         let svg = br##"<?xml version="1.0"?>
@@ -223,9 +352,9 @@ mod tests {
     <path d="M0 100 a50 50 0 0 1 100 0 Q150 150 200 100 T300 100 s10 10 20 0 z" fill-opacity=".5" fill="rgb(0,0,255)"/>
   </g>
   <polygon points="0,200 50,150 100,200" opacity="0.5"/>
-  <text x="0" y="0">ignored</text>
+  <image width="9" height="9"/>
 </svg>"##;
-        let r = import(svg).unwrap();
+        let r = of(svg).unwrap();
         assert_eq!((r.shapes, r.skipped), (4, 1));
         let c = super::super::draw_tests::part(&r.odg, "content.xml");
         assert_eq!(c.matches("<draw:path ").count(), 4);
@@ -240,7 +369,7 @@ mod tests {
 
     #[test]
     fn ends_and_corners_of_the_lines() {
-        let i = import(b"<svg xmlns='http://www.w3.org/2000/svg'><path d='M0 0L50 50L90 0' fill='none' stroke='red' stroke-width='9' stroke-linecap='round' stroke-linejoin='bevel'/><path d='M0 60L50 90L90 60' fill='none' stroke='red'/></svg>").unwrap();
+        let i = of(b"<svg xmlns='http://www.w3.org/2000/svg'><path d='M0 0L50 50L90 0' fill='none' stroke='red' stroke-width='9' stroke-linecap='round' stroke-linejoin='bevel'/><path d='M0 60L50 90L90 60' fill='none' stroke='red'/></svg>").unwrap();
         let x = super::super::draw_tests::part(&super::super::to_pptx(&i.odg).unwrap().bytes, "ppt/slides/slide1.xml");
         assert!(x.contains("cap=\"rnd\"") && x.contains("<a:bevel/>") && x.contains("<a:miter"), "{x}");
     }
@@ -261,7 +390,7 @@ mod tests {
 <linearGradient id="b" gradientUnits="userSpaceOnUse" x1="0" y1="25" x2="0" y2="75"><stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#0000ff" stop-opacity="0"/></linearGradient>
 <radialGradient id="c"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#000000"/></radialGradient></defs>
 <rect width="100" height="100" fill="url(#a)"/><rect width="100" height="100" fill="url(#b)"/><rect width="100" height="100" fill="url(#c)"/></svg>"##;
-        let r = import(svg).unwrap();
+        let r = of(svg).unwrap();
         let s = super::super::draw_tests::part(&r.odg, "styles.xml");
         let of = |n: &str| s.split(&format!("draw:name=\"{n}\"")).nth(1).unwrap().split("</draw:").next().unwrap().to_string();
         assert!(of("g0").contains("draw:angle=\"90.0deg\"") && of("g0").contains("draw:start-color=\"#ff0000\" draw:end-color=\"#0000ff\""), "{s}");
@@ -274,10 +403,46 @@ mod tests {
         assert!(p.warnings.is_empty(), "{:?}", p.warnings);
     }
     #[test]
+    fn texts_are_text_boxes() {
+        let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400"><rect width="800" height="400" fill="#eee"/>
+<text x="400" y="100" text-anchor="middle" font-family="Liberation Serif" font-size="40" fill="#336699" font-weight="bold">Solar &amp; <tspan font-style="italic" fill="red">wind</tspan></text>
+<text x="50" y="200" font-size="20">One<tspan x="50" dy="1.5em">two</tspan><tspan x="50" dy="1.5em">three</tspan></text>
+<text transform="translate(600 300) rotate(-90)" font-size="16" fill-opacity=".5">Up</text></svg>"##;
+        let r = of(svg).unwrap();
+        assert_eq!((r.shapes, r.skipped), (4, 0));
+        let p = super::super::to_pptx(&r.odg).unwrap();
+        assert!(p.warnings.is_empty(), "{:?}", p.warnings);
+        let x = super::super::draw_tests::part(&p.bytes, "ppt/slides/slide1.xml");
+        assert!(x.contains(">Solar &amp; </a:t>") && x.contains("sz=\"3000\"") && x.contains("i=\"1\"") && x.contains("algn=\"ctr\"") && x.contains("336699") && x.contains("Liberation Serif"), "{x}");
+        // Drawn where the file says, each line.
+        let mut f = Fonts::default();
+        let mut e = presentation::edit::Editor::new(p.bytes).unwrap();
+        let pages = e.draw(0, &mut f).unwrap().0;
+        let mut at = vec![];
+        for c in &pages.commands {
+            if let render::Command::Text { x, y, shape, rotation, .. } = c {
+                at.push((shape.text.trim().to_string(), x / 0.75, y / 0.75, *rotation));
+            }
+        }
+        let want = render::metafile::read(svg, &mut f, 800., 400.).unwrap();
+        let mut n = 0;
+        for c in &want {
+            if let render::Command::Text { x, y, shape, rotation, .. } = c {
+                n += 1;
+                let t = shape.text.trim();
+                assert!(at.iter().any(|a| a.0 == t && (a.1 - x).abs() < 0.3 && (a.2 - y).abs() < 0.3 && (a.3 - rotation).abs() < 0.1), "{t} {x} {y} {rotation}: {at:?}");
+            }
+        }
+        assert_eq!(n, 6);
+        // Half as large, with its letters.
+        let r = import(svg, &mut f, Some((400., 400.))).unwrap();
+        assert!(super::super::draw_tests::part(&r.odg, "content.xml").contains("fo:font-size=\"15.00pt\""));
+    }
+    #[test]
     fn hostile_or_empty_files() {
-        assert!(import(b"<html/>").is_err());
-        assert!(import(b"<svg xmlns='http://www.w3.org/2000/svg'><text>a</text></svg>").is_err());
-        assert!(import(br#"<!DOCTYPE svg [<!ENTITY a "aaaa">]><svg/>"#).is_err());
-        assert!(import(b"<svg><path d='M0 0 L 1e400 5 a 1 1 0 0 0'/></svg>").is_err());
+        assert!(of(b"<html/>").is_err());
+        assert!(of(b"<svg xmlns='http://www.w3.org/2000/svg'><text> </text></svg>").is_err());
+        assert!(of(br#"<!DOCTYPE svg [<!ENTITY a "aaaa">]><svg/>"#).is_err());
+        assert!(of(b"<svg><path d='M0 0 L 1e400 5 a 1 1 0 0 0'/></svg>").is_err());
     }
 }

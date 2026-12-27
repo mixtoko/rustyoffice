@@ -7,45 +7,15 @@ use presentation::{Checkpoint, GlyphInfo, TextView};
 /// Neighbouring letter in a text, or the start or end of the word. Always between two letters,
 /// also from inside one.
 fn neighbor(t: &str, i: usize, d: i32, word: bool) -> usize {
-    let letter = |c: char| c.is_alphanumeric() || c == '_';
-    let i = whole(t, i);
-    if d < 0 {
-        let mut v = t[..i].char_indices().rev().peekable();
-        let Some((mut p, _)) = v.next() else { return 0 };
-        if word {
-            let mut inside = t[p..].starts_with(letter);
-            for (q, c) in v {
-                if inside && !letter(c) {
-                    break;
-                }
-                inside |= letter(c);
-                p = q;
-            }
-        }
-        p
-    } else {
-        let mut v = t[i..].char_indices().map(|(p, c)| (p + i, c));
-        let Some((p, c)) = v.next() else { return t.len() };
-        if !word {
-            return p + c.len_utf8();
-        }
-        let mut outside = !letter(c);
-        for (q, c) in v {
-            if outside && letter(c) {
-                return q;
-            }
-            outside |= !letter(c);
-        }
-        t.len()
+    if word {
+        return ooxml::word_ends::next_word(t, i, d);
     }
+    let i = whole(t, i);
+    if d < 0 { t[..i].char_indices().next_back().map_or(0, |x| x.0) } else { t[i..].chars().next().map_or(t.len(), |c| i + c.len_utf8()) }
 }
 /// The word at a place of a text.
 pub(crate) fn word_at(s: &str, i: usize) -> (usize, usize) {
-    let i = whole(s, i);
-    let next = s.get(i..).and_then(|r| r.chars().next()).map_or(0, |c| c.len_utf8());
-    let a = neighbor(s, (i + next).min(s.len()), -1, true);
-    let b = neighbor(s, i, 1, true);
-    (a, s[..b].trim_end().len().max(a))
+    ooxml::word_ends::word_at(s, i)
 }
 /// Where the cursor goes: x, top and height.
 pub(crate) fn cursor_pos(tv: &TextView, pos: BodyPos) -> Option<(f32, f32, f32)> {

@@ -304,7 +304,7 @@ impl Content for AddEffect {
     fn accept(&mut self, app: &mut App, _: &mut Dialog) -> Result<(), String> {
         let Some(e) = animation_pane::effects_of(self.class).get(self.k).map(|e| e.1) else { return Ok(()) };
         let output = self.class == animation_pane::EXIT;
-        app.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_effect(v.current, &self.ids, Some((e, output))));
+        app.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.animate(v.current, &self.ids, Some((e, output))));
         Ok(())
     }
 }

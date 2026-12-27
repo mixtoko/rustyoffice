@@ -22,6 +22,24 @@ pub fn x14(c: &Node, id: &str, sqref: &str) -> String {
             _ => "automatic",
         }
     );
+    let of = |k: &str| c.attr(k).and_then(color_hex).map(|v| format!("FF{v}"));
+    let (border, negative_border) = (of("ro:border"), of("ro:negative-border"));
+    let mut own = String::new();
+    if let Some(d) = c.attr("ro:direction").filter(|d| matches!(*d, "leftToRight" | "rightToLeft")) {
+        let _ = write!(own, " direction=\"{d}\"");
+    }
+    if c.attr("ro:same-color") == Some("true") {
+        own.push_str(" negativeBarColorSameAsPositive=\"1\"");
+    }
+    if border.is_some() {
+        own.push_str(" border=\"1\"");
+        own.push_str(if negative_border.is_some() { " negativeBarBorderColorSameAsPositive=\"0\"" } else { "" });
+    }
+    if !own.is_empty() {
+        o.truncate(o.len() - 1);
+        o.push_str(&own);
+        o.push('>');
+    }
     for e in c.all_items("formatting-entry").take(2) {
         let kind = match e.attr("type").unwrap_or("") {
             "auto-minimum" => "autoMin",
@@ -38,11 +56,21 @@ pub fn x14(c: &Node, id: &str, sqref: &str) -> String {
             _ => write!(o, "<x14:cfvo type=\"{kind}\"><xm:f>{}</xm:f></x14:cfvo>", escaped(v)),
         };
     }
-    for (k, tag, other) in [("negative-color", "negativeFillColor", "FF0000"), ("axis-color", "axisColor", "000000")] {
-        let _ = write!(o, "<x14:{tag} rgb=\"FF{}\"/>", c.attr(k).and_then(color_hex).unwrap_or_else(|| other.into()));
+    if let Some(v) = &border {
+        let _ = write!(o, "<x14:borderColor rgb=\"{v}\"/>");
     }
+    let _ = write!(o, "<x14:negativeFillColor rgb=\"{}\"/>", of("negative-color").unwrap_or_else(|| "FFFF0000".into()));
+    if let (Some(_), Some(v)) = (&border, &negative_border) {
+        let _ = write!(o, "<x14:negativeBorderColor rgb=\"{v}\"/>");
+    }
+    let _ = write!(o, "<x14:axisColor rgb=\"{}\"/>", of("axis-color").unwrap_or_else(|| "FF000000".into()));
     let _ = write!(o, "</x14:dataBar></x14:cfRule><xm:sqref>{sqref}</xm:sqref></x14:conditionalFormatting>");
     o
+}
+/// The icon that was chosen for one of the steps: its set and which one it is there.
+pub fn icon(e: &Node) -> Option<(&str, u8)> {
+    let (set, k) = e.attr("ro:icon")?.split_once(' ')?;
+    Some((set, k.parse().ok()?)).filter(|x| !x.0.is_empty() && x.0.len() < 20 && x.1 < 5 && x.0.bytes().all(|b| b.is_ascii_alphanumeric()))
 }
 /// A rule with the icons that only the extension of the sheet can have. `at`: its number and priority.
 pub fn x14_icons(c: &Node, set: &str, more: &str, at: (usize, usize), sqref: &str) -> String {
@@ -58,6 +86,12 @@ pub fn x14_icons(c: &Node, set: &str, more: &str, at: (usize, usize), sqref: &st
         };
         let v = if kind == "formula" { formulas::to_excel(&format!("of:={v}")).unwrap_or_else(|_| "0".into()) } else { v.to_string() };
         let _ = write!(o, "<x14:cfvo type=\"{kind}\"{}><xm:f>{}</xm:f></x14:cfvo>", if e.attr("gte") == Some("false") { " gte=\"0\"" } else { "" }, escaped(&v));
+    }
+    if more.contains(" custom=") {
+        for e in c.all_items("formatting-entry").take(5) {
+            let (set, k) = icon(e).unwrap_or(("NoIcons", 0));
+            let _ = write!(o, "<x14:cfIcon iconSet=\"{set}\" iconId=\"{k}\"/>");
+        }
     }
     let _ = write!(o, "</x14:iconSet></x14:cfRule><xm:sqref>{sqref}</xm:sqref></x14:conditionalFormatting>");
     o
@@ -107,6 +141,24 @@ pub fn odf(rule: &Node, bar: &Node, ext: Option<&Node>, color: &dyn Fn(&Node) ->
     }
     if bar.attr("showValue").is_some_and(|v| v == "0" || v == "false") {
         o.push_str(" calcext:show-value=\"false\"");
+    }
+    // What ODF has no word for.
+    if let Some(c) = bar.child("color").and_then(super::excel_kept::theme_color) {
+        let _ = write!(o, " ro:color=\"{c}\"");
+    }
+    if on("border") {
+        if let Some(c) = e.child("borderColor").and_then(color) {
+            let _ = write!(o, " ro:border=\"{}\"", hex(c));
+        }
+        if let Some(c) = e.child("negativeBorderColor").and_then(color).filter(|_| e.attr("negativeBarBorderColorSameAsPositive").is_some_and(|v| v == "0" || v == "false")) {
+            let _ = write!(o, " ro:negative-border=\"{}\"", hex(c));
+        }
+    }
+    if let Some(d) = e.attr("direction").filter(|d| matches!(*d, "leftToRight" | "rightToLeft")) {
+        let _ = write!(o, " ro:direction=\"{d}\"");
+    }
+    if on("negativeBarColorSameAsPositive") {
+        o.push_str(" ro:same-color=\"true\"");
     }
     o.push('>');
     for v in e.all_items("cfvo").take(2) {

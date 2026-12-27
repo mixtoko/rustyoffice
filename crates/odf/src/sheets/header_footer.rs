@@ -95,6 +95,10 @@ pub struct Look {
     /// 1 superscript, 2 subscript.
     position: u8,
     color: Option<u32>,
+    /// The code of one of the theme, as Excel writes it.
+    theme: Option<String>,
+    outline: bool,
+    shadow: bool,
 }
 /// Excel does not take longer headers than 255 letters: no file needs more than these.
 const MAX_LOOKS: usize = 2000;
@@ -139,6 +143,9 @@ impl Look {
                 _ => 0,
             },
             color: get("color").and_then(super::color_hex).and_then(|c| u32::from_str_radix(&c, 16).ok()).filter(|c| *c != 0),
+            theme: get("ro:color").filter(|t| of_theme(t)).map(String::from),
+            outline: is("text-outline", "true"),
+            shadow: get("text-shadow").is_some_and(|s| s != "none"),
         }
     }
     fn odf(&self) -> String {
@@ -157,11 +164,16 @@ impl Look {
             (self.underline > 1, " style:text-underline-type=\"double\""),
             (self.position == 1, " style:text-position=\"super 58%\""),
             (self.position == 2, " style:text-position=\"sub 58%\""),
+            (self.outline, " style:text-outline=\"true\""),
+            (self.shadow, " fo:text-shadow=\"1pt 1pt\""),
         ] {
             o.push_str(if on { k } else { "" });
         }
         if let Some(c) = self.color {
             let _ = write!(o, " fo:color=\"#{c:06x}\"");
+        }
+        if let Some(t) = &self.theme {
+            let _ = write!(o, " ro:color=\"{t}\"");
         }
         o
     }
@@ -181,7 +193,7 @@ impl Look {
             o.push_str(if self.italic != to.italic { "&I" } else { "" });
         }
         // Each code turns its own on and off.
-        for (a, b, one, two) in [(self.underline, to.underline, "&U", "&E"), (self.position, to.position, "&X", "&Y"), (self.strike as u8, to.strike as u8, "&S", "")] {
+        for (a, b, one, two) in [(self.underline, to.underline, "&U", "&E"), (self.position, to.position, "&X", "&Y"), (self.strike as u8, to.strike as u8, "&S", ""), (self.outline as u8, to.outline as u8, "&O", ""), (self.shadow as u8, to.shadow as u8, "&H", "")] {
             if a != b {
                 for k in [a, b] {
                     o.push_str(["", one, two][k.min(2) as usize]);
@@ -192,8 +204,11 @@ impl Look {
             let _ = write!(o, "&{}", to.size.unwrap_or(10));
         }
         // After the size, a figure of the text would be taken as part of it.
-        if self.color != to.color || self.size != to.size {
-            let _ = write!(o, "&K{:06X}", to.color.unwrap_or(0));
+        if self.color != to.color || self.theme != to.theme || self.size != to.size {
+            let _ = match &to.theme {
+                Some(t) => write!(o, "&K{t}"),
+                None => write!(o, "&K{:06X}", to.color.unwrap_or(0)),
+            };
         }
     }
 }
@@ -202,8 +217,13 @@ pub fn styles(looks: &Looks) -> String {
     looks.list.iter().enumerate().map(|(i, l)| format!("<style:style style:name=\"HF{}\" style:family=\"text\"><style:text-properties{}/></style:style>", i + 1, l.odf())).collect()
 }
 
+/// `04+040`: the number of a colour of the theme and how much lighter or darker, in hundredths.
+fn of_theme(t: &str) -> bool {
+    let b = t.as_bytes();
+    b.len() == 6 && matches!(b[2], b'+' | b'-') && b[..2].iter().chain(&b[3..]).all(u8::is_ascii_digit) && b[0] == b'0'
+}
 /// Excel header or footer (`&L…&C…&R…`) to ODF regions. Its looks go to `looks`.
-pub fn regions(s: &str, looks: &mut Looks) -> String {
+pub fn regions(s: &str, theme: &ooxml::theme::Theme, looks: &mut Looks) -> String {
     /// A region: its paragraphs, the last one open, and the look of what is open in it.
     #[derive(Default)]
     struct Region {
@@ -288,6 +308,11 @@ pub fn regions(s: &str, looks: &mut Looks) -> String {
             'K' => {
                 let t: String = it.by_ref().take(6).collect();
                 look.color = u32::from_str_radix(&t, 16).ok().filter(|c| *c != 0);
+                look.theme = None;
+                if of_theme(&t) {
+                    look.color = theme.by_index(t[..2].parse().unwrap_or(0), t[2..].parse::<f64>().unwrap_or(0.) / 100.).map(|c| c & 0xFF_FFFF).filter(|c| *c != 0);
+                    look.theme = Some(t);
+                }
                 continue;
             }
             _ => {
@@ -295,6 +320,8 @@ pub fn regions(s: &str, looks: &mut Looks) -> String {
                 match k {
                     'B' => look.bold = !look.bold,
                     'I' => look.italic = !look.italic,
+                    'O' => look.outline = !look.outline,
+                    'H' => look.shadow = !look.shadow,
                     'S' => look.strike = !look.strike,
                     'U' => turn(&mut look.underline, 1),
                     'E' => turn(&mut look.underline, 2),

@@ -168,9 +168,10 @@ mod own_styles;
 pub mod pivot_look;
 pub mod slicer_styles;
 pub mod timelines;
-pub use tables_edit::Settings as TableSettings;
+pub use tables_edit::{first_totals, Settings as TableSettings};
 pub use tables_ods::{for_ods, for_ods_and};
 pub use slicers_edit::Of;
+pub mod quick;
 pub mod trace;
 pub mod views;
 mod rest;
@@ -179,6 +180,7 @@ pub mod blank;
 pub mod cameras;
 pub mod cells;
 pub mod allowed_ranges;
+mod text_numbers;
 pub mod cell_pictures;
 mod cell_pictures_put;
 mod checkboxes;
@@ -375,6 +377,40 @@ impl Axis {
             }
         }
         a.min(max.saturating_sub(1))
+    }
+}
+
+impl Sheet {
+    /// Whether somebody gave its width to a column.
+    pub fn holds_width(&self, c: u32) -> bool {
+        self.held_widths.get(self.held_widths.partition_point(|x| x.1 < c)).is_some_and(|x| x.0 <= c)
+    }
+    /// From `a` to `b`, both included, the width is by hand, or no longer.
+    pub(crate) fn hold_widths(&mut self, a: u32, b: u32, held: bool) {
+        let mut v: Vec<(u32, u32)> = vec![];
+        for (x, y) in std::mem::take(&mut self.held_widths) {
+            if y < a || x > b {
+                v.push((x, y));
+                continue;
+            }
+            if x < a {
+                v.push((x, a - 1));
+            }
+            if y > b {
+                v.push((b + 1, y));
+            }
+        }
+        if held {
+            v.push((a, b));
+        }
+        v.light_sort();
+        // Those side by side are one.
+        for x in v {
+            match self.held_widths.last_mut() {
+                Some(u) if u.1 + 1 == x.0 => u.1 = x.1,
+                _ => self.held_widths.push(x),
+            }
+        }
     }
 }
 
@@ -643,6 +679,8 @@ pub struct Sheet {
     pub(crate) previous_heights: std::collections::BTreeMap<u32, f32>,
     /// The list, with its titles, whose rows an advanced filter hides.
     pub(crate) advanced: Option<Range>,
+    /// Columns, both ends included, whose width was given by hand: the program does not change it.
+    pub(crate) held_widths: Vec<(u32, u32)>,
     /// Width the hidden columns had.
     pub(crate) previous_widths: std::collections::BTreeMap<u32, f32>,
     /// Rows and columns with something to show.
@@ -655,6 +693,8 @@ pub struct Sheet {
     pub(crate) open_ranges: Vec<Range>,
     /// All of those ranges, also the ones that ask for a password.
     pub allowed_ranges: Arc<[allowed_ranges::Allowed]>,
+    /// Where a number kept as a text is meant.
+    pub(crate) meant_texts: Arc<[Range]>,
     /// Those the file keeps in the list of watched ones, as it was read.
     pub(crate) watches: Vec<(u32, u32)>,
     pub print: Print,
@@ -726,12 +766,14 @@ impl Default for Sheet {
             filter: None,
             previous_heights: Default::default(),
             advanced: None,
+            held_widths: vec![],
             previous_widths: Default::default(),
             used: (0, 0),
             protected: false,
             permissions: Default::default(),
             open_ranges: vec![],
             allowed_ranges: Default::default(),
+            meant_texts: Default::default(),
             watches: vec![],
             keys: Default::default(),
             print: Print::default(),
@@ -1278,6 +1320,11 @@ impl Workbook {
         let parts = tables::parse_body(body, ooxml::regional::Language::En)?;
         Some(if parts.contains(&tables::Part::Special(tables::THIS_ROW)) { eval::VALUE } else { eval::REF })
     }
+    /// What is written in its cells, or in the first ones if they are very many.
+    pub fn written(&self) -> impl Iterator<Item = &str> {
+        let text = |c: &&Cell| matches!(c.kind, Kind::SharedStr | Kind::Inline);
+        self.sheets.iter().flat_map(move |h| h.cells.iter().take(1_000_000).filter(text).map(|c| self.raw(h, c))).take(20_000)
+    }
     pub fn raw<'a>(&'a self, h: &'a Sheet, c: &Cell) -> &'a str {
         match c.kind {
             Kind::SharedStr => self.texts.get(c.datum as usize),
@@ -1356,6 +1403,9 @@ impl Workbook {
                         (false, _, false) => "h:mm".into(),
                         (false, _, true) => "h:mm:ss".into(),
                     };
+                    // Where its format has them, the parts of a second too.
+                    let parts = time && fm.code().contains("ss.0") && (v * 86_400_000.).round() as i64 % 1000 != 0;
+                    let k = if parts { format!("{}:ss.000", k.trim_end_matches(":ss")) } else { k };
                     Format::parse(&k).number(v, self.f1904).text
                 } else if fm.is_percent() {
                     format!("{}%", general(v * 100., 15))
@@ -1371,7 +1421,7 @@ impl Workbook {
                     || s.eq_ignore_ascii_case(cv.true_word)
                     || s.eq_ignore_ascii_case(cv.fake)
                     || error_index(s).is_some()
-                    || input::number(s, 45_000., self.f1904).is_some();
+                    || input::typed(s, 45_000., self.f1904).is_some();
                 if looks_like && !fm.is_text() && !self.csv { format!("'{t}") } else { t.to_string() }
             }
             _ => self.text(h, x).formatted.text,

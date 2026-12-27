@@ -41,7 +41,8 @@ impl App {
             return false;
         }
         if let Some(to) = to {
-            self.edit_word(|e, s| e.move_text(s, to, copies));
+            let words = self.word_spaces();
+            self.edit_word(|e, s| if words && e.words_of(s).is_some() { e.move_words(s, to, copies) } else { e.move_text(s, to, copies) });
         }
         true
     }

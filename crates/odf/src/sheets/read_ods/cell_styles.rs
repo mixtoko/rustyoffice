@@ -1,6 +1,7 @@
 //! Common ODF `table-cell` styles ("Good", "Heading 1"…) as named cell styles of the XLSX:
 //! `cellStyleXfs`, `cellStyles` and the `xfId` of the cell styles based on them.
 use ooxml::light_sort::LightSort as _;
+use super::super::PARTS;
 use super::{escaped, Ods};
 
 /// No workbook needs more; the rest are read as plain formatting.
@@ -134,8 +135,41 @@ impl Ods {
         self.named.parents.push(on);
         // Its own cell style already says `xfId="k"`: the style xf is the same without it.
         let j = self.xf(&n) as usize;
-        self.named.xfs[k as usize - 1] = self.x.xfs.get(j).map(|s| s.replace(&format!(" xfId=\"{k}\""), "")).unwrap_or_default();
+        let mut xf = self.x.xfs.get(j).map(|s| s.replace(&format!(" xfId=\"{k}\""), "")).unwrap_or_default();
+        // What it does not say, it does not change in the cells it is applied to.
+        let end = xf.find(" quotePrefix=").into_iter().chain(xf.find("/>")).chain(xf.find('>')).min();
+        if let Some(at) = end {
+            let no: String = PARTS.iter().zip(self.said_parts(&n)).filter(|(p, on)| !on && !xf[..at].contains(p.0)).map(|(p, _)| format!(" {}=\"0\"", p.0)).collect();
+            xf.insert_str(at, &no);
+        }
+        self.named.xfs[k as usize - 1] = xf;
         k
+    }
+    /// Which parts of the format of a cell a common style says, by itself or by those it is based on.
+    fn said_parts(&self, name: &str) -> [bool; 6] {
+        let mut on = [false; 6];
+        let mut next = Some(name);
+        for _ in 0..20 {
+            let Some(s) = next.filter(|n| *n != "Default").and_then(|n| self.common.get(&format!("table-cell/{n}"))) else { break };
+            if let Some(told) = s.attr("ro:parts") {
+                let told: Vec<&str> = told.split_whitespace().collect();
+                PARTS.iter().zip(&mut on).for_each(|(p, on)| *on |= told.contains(&p.1));
+                break;
+            }
+            on[0] |= s.attr("data-style-name").is_some();
+            for p in &s.children {
+                for (k, _) in p.attributes() {
+                    let k = k.rsplit(':').next().unwrap_or(k);
+                    on[1] |= p.is("text-properties");
+                    on[2] |= k.starts_with("background");
+                    on[3] |= k.starts_with("border") || k.starts_with("diagonal");
+                    on[4] |= p.is("paragraph-properties") || ["vertical-align", "wrap-option", "rotation-angle", "shrink-to-fit", "direction", "text-align-source"].contains(&k);
+                    on[5] |= k == "cell-protect";
+                }
+            }
+            next = s.attr("parent-style-name");
+        }
+        on
     }
     /// Also the named styles no cell uses, so that they are not lost.
     pub(super) fn import_named_styles(&mut self) {

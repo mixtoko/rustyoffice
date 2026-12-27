@@ -116,13 +116,13 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 ### Print on one page
 
-1. **Format > Sheet Printing…**
+1. **Format > Print Titles and Gridlines…**
 2. Choose “Fit to pages” and type 1 in “Pages wide”.
 3. Leave “Pages tall” empty if the list is long.
 
 ### Repeat the headings when printing
 
-1. **Format > Sheet Printing…**
+1. **Format > Print Titles and Gridlines…**
 2. In “Rows to repeat” type 1:1.
 
 ### Print only a part

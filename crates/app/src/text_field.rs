@@ -100,36 +100,10 @@ impl TextField {
     }
     fn neighbor(&self, i: usize, d: i32, word: bool) -> usize {
         let t = &self.text;
-        let letter = |c: char| c.is_alphanumeric() || c == '_';
-        if d < 0 {
-            let mut v = t[..i].char_indices().rev().peekable();
-            let Some((mut p, _)) = v.next() else { return 0 };
-            if word {
-                let mut inside = t[p..].starts_with(letter);
-                for (q, c) in v {
-                    if inside && !letter(c) {
-                        break;
-                    }
-                    inside |= letter(c);
-                    p = q;
-                }
-            }
-            p
-        } else {
-            let mut v = t[i..].char_indices().map(|(p, c)| (p + i, c));
-            let Some((p, c)) = v.next() else { return t.len() };
-            if !word {
-                return p + c.len_utf8();
-            }
-            let mut outside = !letter(c);
-            for (q, c) in v {
-                if outside && letter(c) {
-                    return q;
-                }
-                outside |= !letter(c);
-            }
-            t.len()
+        if word {
+            return ooxml::word_ends::next_word(t, i, d);
         }
+        if d < 0 { t[..i].char_indices().next_back().map_or(0, |x| x.0) } else { t[i..].chars().next().map_or(t.len(), |c| i + c.len_utf8()) }
     }
     fn line(&self, i: usize) -> (usize, usize) {
         let a = self.text[..i].rfind('\n').map_or(0, |k| k + 1);

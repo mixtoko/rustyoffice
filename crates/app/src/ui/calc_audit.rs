@@ -62,7 +62,7 @@ impl App {
             None => {}
             Some(Flash::Done(1, 0)) => self.notify("1 celda rellena. Con Ctrl+Z se quita"),
             Some(Flash::Done(n, 0)) => self.notify(trf!("{} celdas rellenas. Con Ctrl+Z se quitan", n)),
-            Some(Flash::Done(n, m)) => self.notify(trf!("{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos", n, m)),
+            Some(Flash::Done(n, m)) => self.notify(trf!("Celdas rellenas: {}. Se quedan vacías porque les falta lo que piden los ejemplos: {}", n, m)),
             Some(Flash::Doubt(f, c)) => {
                 if let Some(v) = self.sheet_view() {
                     v.go_to_cell(f, c);

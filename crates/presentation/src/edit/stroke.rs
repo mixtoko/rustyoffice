@@ -69,32 +69,27 @@ pub(super) fn set_xf(a: &mut Tree, s: &mut Elem, g: Xf, pa: &str) {
 pub(super) fn cnv(e: &Elem) -> Option<u32> {
     e.elems().find(|h| h.local().starts_with("nv"))?.child("cNvPr")?.attr("id")?.parse().ok()
 }
-/// Absolute place of every shape with a `cNvPr id`, inside groups too (group rotation is not
-/// followed: a connector to a shape inside a rotated group ends at its unrotated site).
+/// Absolute place of every shape with a `cNvPr id`, also of those inside groups, as their groups show them:
+/// moved, sized, turned and flipped.
 fn boxes_by_cnv(t: &Elem) -> HashMap<u32, Xf> {
-    fn go_to(t: &Elem, m: &mut HashMap<u32, Xf>, step: [f32; 6], depth: usize) {
-        if depth > 20 {
+    fn go_to(t: &Elem, m: &mut HashMap<u32, Xf>, around: &mut Vec<Within>) {
+        if around.len() > 20 {
             return;
         }
         for s in t.elems() {
             let Some(g) = xf_of(s) else { continue };
-            let [ox, oy, cx, cy, sx, sy] = step;
-            let g2 = Xf { x: (g.x - cx) * sx + ox, y: (g.y - cy) * sy + oy, w: g.w * sx, h: g.h * sy, ..g };
             if let Some(id) = cnv(s) {
-                m.insert(id, g2);
+                m.insert(id, around.iter().rev().fold(g, |g, w| w.shows(g)));
             }
             if s.is("grpSp") {
-                let x = xfrm_of(s);
-                let (co, ce) = (x.and_then(|x| x.child("chOff")), x.and_then(|x| x.child("chExt")));
-                let (chx, chy) = (num(co, "x") / EMU, num(co, "y") / EMU);
-                let (chw, chh) = (num(ce, "cx") / EMU, num(ce, "cy") / EMU);
-                let k = |a: f32, b: f32| if b > 0. { (a / b).min(1e4) } else { 1. };
-                go_to(s, m, [g2.x, g2.y, chx, chy, k(g2.w, chw), k(g2.h, chh)], depth + 1);
+                around.push(Within::of(s));
+                go_to(s, m, around);
+                around.pop();
             }
         }
     }
     let mut m = HashMap::new();
-    go_to(t, &mut m, [0., 0., 0., 0., 1., 1.], 0);
+    go_to(t, &mut m, &mut vec![]);
     m
 }
 /// Glued ends of a connector: (`stCxn`, `endCxn`) as (`cNvPr id`, site).
@@ -215,7 +210,7 @@ impl Within {
         let xf = xfrm_of(group);
         let (co, ce) = (xf.and_then(|x| x.child("chOff")), xf.and_then(|x| x.child("chExt")));
         let (w, h) = (num(ce, "cx") / EMU, num(ce, "cy") / EMU);
-        Within { g, from: (num(co, "x") / EMU, num(co, "y") / EMU), scale: (if w > 0. { g.w / w } else { 1. }, if h > 0. { g.h / h } else { 1. }) }
+        Within { g, from: (num(co, "x") / EMU, num(co, "y") / EMU), scale: (if w > 0. { (g.w / w).min(1e4) } else { 1. }, if h > 0. { (g.h / h).min(1e4) } else { 1. }) }
     }
     /// Where something of the group is seen, from where it says it is.
     pub(super) fn shows(&self, c: Xf) -> Xf {

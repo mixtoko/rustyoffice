@@ -14,12 +14,14 @@ mod dialog;
 mod file;
 mod format;
 mod orders;
+pub(super) mod other_names;
 mod own;
 mod quick;
 #[cfg(test)]
 mod tests;
 use file::All;
-use orders::{by_key, by_order, catalog, Known};
+pub(super) use orders::catalog;
+use orders::{by_key, by_order, Known};
 pub(super) use format::{out, Slot};
 pub(super) use own::tabs;
 pub(super) use quick::FACTORY as QUICK_FACTORY;

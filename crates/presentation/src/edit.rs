@@ -4,7 +4,7 @@ use ooxml::theme::next::Kind;
 use crate::text_edit::{self, with_body};
 pub use crate::text::number_sample;
 pub use crate::text_edit::{number_kind, whole, NewParagraph, ParaFormat, TextFormat, BodyPos, MAX_STOPS, NUMBERS, SIGNS};
-use crate::template::{self, CT_SLIDE, CT_NOTES, CT_NOTES_MASTER, CT_THEME, NS, REL};
+use crate::template::{self, CT_SLIDE, CT_NOTES, CT_HANDOUT_MASTER, CT_NOTES_MASTER, CT_THEME, NS, REL};
 use crate::transition::{self, Transition};
 use crate::{ShapeView, Reader};
 use render::{Fonts, Command};
@@ -49,6 +49,8 @@ mod embedded;
 pub mod sounds;
 mod label;
 mod sorter;
+mod several;
+pub mod quick_looks;
 mod versions;
 pub use versions::{Changes, Comparison, Difference};
 pub(crate) mod sections;
@@ -58,6 +60,7 @@ pub use outline::{OutlineSlide, MAX_LEVEL as MAX_OUTLINE_LEVEL};
 mod footer;
 mod stroke;
 mod curves;
+mod typefaces;
 mod usual;
 mod designs;
 mod holders;
@@ -115,13 +118,14 @@ pub use arrange::{Look, Series};
 mod pane;
 pub use pane::{Object, ObjectKind};
 mod links;
+mod refill;
 mod text_clip;
 pub use text_clip::TextClip;
 pub(crate) mod comments;
 mod conversations;
 pub use comments::{now, Comment, MAX_COMMENTS, MAX_COMMENT_TEXT};
 mod cells;
-pub use cells::{Border, CellChange, CellRange, TableLook};
+pub use cells::{Border, CellChange, CellRange, TableLook, LEAST_LINE, MOST_LINE};
 pub use page::{Layer, MEASURE_AWAY};
 pub use master::{Class as MasterKind, Background, MasterInfo, MASTER, THEMES};
 pub(crate) use footer::civil;
@@ -187,6 +191,7 @@ struct State {
     show: Option<Arc<show::Stored>>,
     /// The notes master, once changed.
     notes_master: Option<Arc<Tree>>,
+    handout_master: Option<Arc<Tree>>,
     /// The embedded fonts brought with slides of other files (`carry_fonts`).
     fonts: Arc<Vec<Arc<carry_fonts::Family>>>,
 }
@@ -230,6 +235,7 @@ impl State {
             && kept(&self.doc, &o.doc)
             && kept(&self.show, &o.show)
             && kept(&self.notes_master, &o.notes_master)
+            && kept(&self.handout_master, &o.handout_master)
             && Arc::ptr_eq(&self.infos, &o.infos)
             && Arc::ptr_eq(&self.fonts, &o.fonts)
             && all(&self.masters, &o.masters)
@@ -280,7 +286,7 @@ pub struct Editor {
     /// The same of the SmartArts.
     art_said: std::collections::HashMap<String, Arc<Vec<ooxml::smartart::Text>>>,
     /// What the notes master says, and the one it was read from.
-    notes_look: Option<(Option<Arc<Tree>>, NotesPage)>,
+    notes_look: Option<([Option<Arc<Tree>>; 2], NotesPage)>,
     reader: Reader,
     /// Layer the new shapes of a drawing go to; `None` is the default one.
     pub active_layer: Option<String>,
@@ -296,6 +302,8 @@ pub struct Editor {
     kinds: Tree,
     state: State,
     done: Vec<Step>,
+    /// Where a link that was chosen is being written over, and in which text: what is typed there next is still in it.
+    over_link: Option<(u32, BodyPos, bool)>,
     /// Inside operations made of several steps, one inside another.
     gathering: usize,
     /// Number of the first step of the group being gathered: those after it are not kept.
@@ -596,6 +604,7 @@ impl Editor {
             kinds,
             state: State { slides, ..Default::default() },
             done: vec![],
+            over_link: None,
             gathering: 0,
             group_from: None,
             whole: false,
@@ -1048,7 +1057,19 @@ impl Editor {
         let Some(last) = self.done.drain(k + 1..).next_back() else { return };
         (self.done[k].id, self.done[k].to, self.done[k].opened) = (last.id, last.to, None);
     }
+    /// Corrects what has just been written before the cursor, in a step of its own. A link that was being written over
+    /// goes on being it. Where the cursor is then.
+    pub fn correct(&mut self, i: usize, shape: u32, body: u32, (from, until): (BodyPos, BodyPos), s: &str, format: &[TextFormat], cur: BodyPos) -> R<(u32, BodyPos)> {
+        let over = self.over_link.is_some_and(|l| (l.0, l.1) == (body, cur));
+        self.close_group();
+        let (body, _) = self.write(i, shape, body, from, until, s, format)?;
+        self.close_group();
+        let at = BodyPos { i: (cur.i + s.len()).saturating_sub(until.i - from.i), ..cur };
+        self.over_link = over.then_some((body, at, true));
+        Ok((body, at))
+    }
     pub fn close_group(&mut self) {
+        self.over_link = None;
         if let Some(p) = self.done.last_mut() {
             p.opened = None;
         }
@@ -1522,8 +1543,20 @@ impl Editor {
         self.keep_for(&c);
         Ok(c)
     }
-    /// Pastes copied shapes. Returns the new ones.
+    /// Pastes copied shapes. Returns the new ones. A title or a content goes in the placeholder for it that
+    /// the slide has empty.
     pub fn paste(&mut self, i: usize, r: &Clip) -> R<Vec<u32>> {
+        self.load(i)?;
+        let inside = i >= MASTER || self.inside_of().is_some();
+        let places = if inside { vec![] } else { refill::places(&self.xml(i)?.0.root, &r.shapes) };
+        self.paste_in(i, r, places)
+    }
+    /// The same, but nothing goes in what is empty.
+    fn paste_apart(&mut self, i: usize, r: &Clip) -> R<Vec<u32>> {
+        self.paste_in(i, r, vec![])
+    }
+    /// `places`: which child of the slide each one takes the place of, if any.
+    fn paste_in(&mut self, i: usize, r: &Clip, places: Vec<Option<usize>>) -> R<Vec<u32>> {
         let part = self.d(i).ok_or("no existe esa diapositiva")?.part.clone();
         self.load(i)?;
         // What is not shared between slides is copied first, if these shapes use it: the slide may
@@ -1547,18 +1580,28 @@ impl Editor {
                 }
             }
         }
+        let busy: Vec<(String, Option<String>)> = tree_of(&self.xml(i)?.0.root).into_iter().flat_map(|t| t.elems()).filter_map(placeholder_of).collect();
+        // A repeated placeholder stops being one.
+        let repeated = |f: &Elem| placeholder_of(f).is_some_and(|m| busy.contains(&m));
+        let place = |k: usize| places.get(k).copied().flatten();
+        let mut freed: Vec<Elem> = r.shapes.iter().enumerate().filter(|(k, f)| i < MASTER && place(*k).is_none() && repeated(f)).map(|x| x.1.clone()).collect();
+        self.on_their_own(i, &mut freed);
+        let mut freed = freed.into_iter();
+        let inherited = self.inherited_places(i);
         self.make(None, |e| {
             let x = e.touch(i)?;
             let rp = prefix(&mut x.0.root, RNS, "r");
             let mut next = next_cnv(&x.0.root);
-            let busy: Vec<(String, Option<String>)> = tree_of(&x.0.root).into_iter().flat_map(|t| t.elems()).filter_map(placeholder_of).collect();
-            let mut new_ones = vec![];
+            let (mut new_ones, mut filled_ones) = (vec![], vec![]);
             let mut numbers: Vec<(String, String)> = vec![];
             let mut rels = ManyRels::of(&x.1, dir_of(&part));
             let t = scoped(&x.0).ok_or("diapositiva sin formas")?;
             let end = t.children.iter().position(|h| matches!(h, Child::E(f) if f.is("extLst"))).unwrap_or(t.children.len());
-            for (at, f) in (end..).zip(&r.shapes) {
-                let mut c = x.0.copy(f);
+            let mut at = end;
+            for (k, f) in r.shapes.iter().enumerate() {
+                let filled = place(k);
+                let freed = if filled.is_none() && repeated(f) { freed.next() } else { None };
+                let mut c = x.0.copy(freed.as_ref().unwrap_or(f));
                 let mut pending_items = vec![];
                 let prefixes = reference_prefixes(&c, &rp);
                 c.walk_mut(&mut |el| {
@@ -1577,9 +1620,22 @@ impl Editor {
                         el.set_attr(&n, &nid);
                     }
                 }
-                // A repeated placeholder stops being one.
-                if let Some(m) = placeholder_of(&c).filter(|m| busy.contains(m)) {
-                    let _ = m;
+                if let Some(k) = filled {
+                    let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
+                    let Some(Child::E(empty)) = t.children.get_mut(k) else { return Err("diapositiva sin formas".into()) };
+                    let was = c.elems().find_map(|h| h.child("cNvPr")).and_then(|n| n.attr("id"));
+                    refill::settle(&mut c, empty);
+                    let is = c.elems().find_map(|h| h.child("cNvPr")).and_then(|n| n.attr("id"));
+                    // The number it was given is not that of the placeholder, which it has now.
+                    if let (Some(was), Some(is)) = (was, is) {
+                        numbers.iter_mut().filter(|n| n.1 == was).for_each(|n| n.1.clone_from(&is));
+                    }
+                    filled_ones.push(c.id);
+                    new_ones.push(c.id);
+                    *empty = c;
+                    continue;
+                }
+                if repeated(&c) {
                     c.walk_mut(&mut |el| {
                         if el.is("nvPr") {
                             el.remove("ph");
@@ -1593,8 +1649,10 @@ impl Editor {
                 new_ones.push(c.id);
                 let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
                 t.children.insert(at.min(t.children.len()), Child::E(c));
+                at += 1;
             }
-            arrange::step_aside(&mut x.0, &new_ones);
+            let loose: Vec<u32> = new_ones.iter().filter(|n| !filled_ones.contains(n)).copied().collect();
+            arrange::step_aside(&mut x.0, &loose, &inherited);
             // Connectors copied with what they join, join the copies. What was not copied may not be here, or
             // be something else with its number.
             let mut renamed = std::collections::HashMap::new();
@@ -1743,16 +1801,26 @@ impl Editor {
     pub fn write(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, s: &str, format: &[TextFormat]) -> R<(u32, BodyPos)> {
         let few = !s.contains('\n') && s.chars().count() <= 2;
         if self.erasing() {
+            let over = self.over_link;
             self.close_group();
+            self.over_link = over;
         }
         let mark = self.next;
-        let r = self.text(i, shape, body, few && from == until, |a, t, p| {
-            if from != until {
+        let key = self.d(i).map(|d| (d.sid as u64, body));
+        // A link that was chosen and is being written over goes on being it.
+        let over_link = few && from == until && format.is_empty() && self.over_link.is_some_and(|(b, at, fixed)| (b, at) == (body, from) && (fixed || self.done.last().is_some_and(|u| u.opened.is_some() && u.opened == key)));
+        let (body, (end, in_it)) = self.text(i, shape, body, few && from == until, |a, t, p| {
+            let end = if over_link {
+                text_edit::write_in_link(a, t, from, s, p)
+            } else if from != until {
                 text_edit::replace(a, t, from, until, s, format, p)
             } else {
                 text_edit::write(a, t, from, s, format, p)
-            }
+            };
+            (end, (over_link || few && from != until) && text_edit::ends_link(t, end))
         })?;
+        let r = (body, end);
+        self.over_link = in_it.then_some((r.0, r.1, false));
         // The letter that takes the place of what was selected is undone with those after it.
         if few && from != until && self.gathering == 0 {
             let key = self.d(i).map(|d| (d.sid as u64, r.0));
@@ -1765,11 +1833,20 @@ impl Editor {
     pub fn delete_text(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos) -> R<(u32, BodyPos)> {
         // A word, or what was being typed: undoing it brings back only that.
         let letter = from.p == until.p && until.i.abs_diff(from.i) <= char::MAX.len_utf8();
+        let over = letter && self.over_link.is_some_and(|l| (l.0, l.1) == (body, until));
         if !letter || !self.erasing() {
             self.close_group();
         }
         let mark = self.next;
-        let r = self.text(i, shape, body, letter, |a, t, p| text_edit::delete(a, t, from, until, p));
+        let r = self.text(i, shape, body, letter, |a, t, p| {
+            let end = text_edit::delete(a, t, from, until, p);
+            (end, over && text_edit::ends_link(t, end))
+        });
+        let r = r.map(|(b, (end, in_it))| {
+            // What is typed next goes on in the link that was being written over.
+            self.over_link = in_it.then_some((b, end, true));
+            (b, end)
+        });
         if let Some(u) = self.done.last_mut().filter(|u| u.id >= mark) {
             u.erased = letter;
         }
@@ -1886,6 +1963,7 @@ impl Editor {
             kinds: self.kinds.clone(),
             state: self.state.clone(),
             done: vec![],
+            over_link: None,
             gathering: 0,
             group_from: None,
             whole: self.whole,
@@ -2015,6 +2093,21 @@ impl Editor {
         }
         if let (Some(t), Some(p)) = (&self.state.notes_master, &notes_master) {
             put(&mut self.q, &mut written, p, t.write());
+        }
+        if let Some(t) = self.state.handout_master.clone() {
+            let part = rels_p.values().find(|r| r.kind == "handoutMaster").map(|r| r.target.clone()).unwrap_or_else(|| {
+                let pn = self.saved_part("", "ppt/handoutMasters", "handoutMaster", "xml");
+                let tn = self.saved_part("", "ppt/theme", "theme", "xml");
+                put(&mut self.q, &mut written, &tn, template::notes_theme().into_bytes());
+                put(&mut self.q, &mut written, &rels_path(&pn), template::rels(&[("rId1", "theme", &relative(dir_of(&pn), &tn))]).into_bytes());
+                new_ct.push((pn.clone(), CT_HANDOUT_MASTER.into()));
+                new_ct.push((tn, CT_THEME.into()));
+                let rid = add_rel(&mut pres_rels, &pdir, "handoutMaster", &pn, false);
+                let l = pres.from_text(&format!("<{pp}:handoutMasterIdLst><{pp}:handoutMasterId {rp}:id=\"{rid}\"/></{pp}:handoutMasterIdLst>"));
+                insert(&mut pres.root, l, &["sldMasterIdLst", "notesMasterIdLst", "handoutMasterIdLst", "sldIdLst", "sldSz", "notesSz", "smartTags", "embeddedFontLst", "custShowLst", "photoAlbum", "custDataLst", "kinsoku", "defaultTextStyle", "modifyVerifier", "extLst"]);
+                pn
+            });
+            put(&mut self.q, &mut written, &part, t.write());
         }
         // The list of slides, in order.
         let mut list = pres.new(&format!("{pp}:sldIdLst"));

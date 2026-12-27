@@ -72,6 +72,7 @@ impl DocxWriter<'_> {
         self.own_number = s.id.and_then(|i| self.glued_number(i));
         self.map = s.map.clone();
         self.kept = f.kept.word();
+        self.framed = f.kept.word.clone();
         let mut anchor = f.anchor.clone();
         if let Some(c) = anchor.as_mut().and_then(|a| a.contour.as_mut()).filter(|c| c.is_whole()) {
             if let Some(found) = outline(&g, f.size(), &mut self.outlined).and_then(|p| Contour::new(p, c.through, false)) {

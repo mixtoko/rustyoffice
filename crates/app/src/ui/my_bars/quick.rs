@@ -269,6 +269,9 @@ impl App {
             });
             v.extend(i.into_iter().flat_map(|i| [self.quick_entry(i), self.keys_entry(k, i)]));
         } else if let Some(a) = self.ribbon_order_at(x, y) {
+            if let Some(Action::Style(i)) = a.filter(|_| k == Kind::Writer) {
+                v.extend(App::shown_style_options(i as u16));
+            }
             v.extend(a.and_then(|a| by_order(k, a)).into_iter().flat_map(|i| [self.quick_entry(i), self.keys_entry(k, i)]));
         } else {
             return false;

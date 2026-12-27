@@ -1564,7 +1564,7 @@ impl<'a> Engine<'a> {
                     let header = if header < rows.len() { header } else { 0 };
                     let group = together > 0 && together < MAX_TOGETHER;
                     let above = if self.doc.add_spacing { t.space[0] } else { (t.space[0] - current.prop.after).max(0.) };
-                    let t = Table { rows, grid: t.grid.clone(), float: None, ..*t };
+                    let t = Table { rows, grid: t.grid.clone(), float: None, web: None, ..*t };
                     let t = self.measure_table(&t, w);
                     let first = t.rows.first().map_or(0., |f| f.height.min(60.));
                     let group = if group { self.rows_together(&t, 0, &rest[k..]) } else { 0. };
@@ -1986,7 +1986,7 @@ impl<'a> Engine<'a> {
             }
             self.new_page();
             let n = self.page_idx().num;
-            if s.page_num_start.is_none() && self.page_list.len() > 1 && (s.start == Start::ParaProps && n % 2 != 0 || s.start == Start::OddPage && n % 2 == 0) {
+            if s.page_num_start.is_none() && self.page_list.len() > 1 && (s.start == Start::EvenPage && n % 2 != 0 || s.start == Start::OddPage && n % 2 == 0) {
                 self.new_page();
                 self.page_idx().first_line = true;
             }

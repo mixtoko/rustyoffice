@@ -162,4 +162,37 @@ mod tests {
         b.paint();
         assert!(b.app.help_box.is_some_and(|c| c[2] > WIDEST));
     }
+    #[test]
+    fn the_menu_of_a_tab() {
+        use super::super::shared::{files::Op, Cmd};
+        let own = |o| Action::Shared(Cmd::File(o));
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        let on = |b: &Bench, o: Op| b.app.tab_options().iter().any(|c| c.order == Some(own(o)) && !c.off);
+        // Without a file, nor others beside it.
+        assert!(!on(&b, Op::Folder) && !on(&b, Op::CopyPath) && !on(&b, Op::CloseOthers));
+        for _ in 0..3 {
+            b.app.make(Action::NewDocument);
+        }
+        let d = testdir::shared_file("tab-menu");
+        b.app.make(Action::Tab(1));
+        b.app.tabs[1].path = d.join("a.docx");
+        assert!(on(&b, Op::Folder) && on(&b, Op::CopyPath) && on(&b, Op::CloseOthers));
+        assert_eq!(b.app.make(own(Op::Folder)), Some(WindowCommand::OpenExternal(d.to_string_lossy().into_owned())));
+        assert_eq!(b.app.make(own(Op::CopyPath)), Some(WindowCommand::Copy(d.join("a.docx").to_string_lossy().into_owned())));
+        // The one with changes is asked about, the rest close, and the one in view stays although it has some too.
+        let id = b.app.tabs[1].id;
+        for i in [1, 2] {
+            b.app.make(Action::Tab(i));
+            b.paint();
+            b.key(Key::Char('a'), false);
+        }
+        b.app.make(Action::Tab(1));
+        assert!(b.app.tabs[1].is_modified() && b.app.tabs[2].is_modified());
+        b.app.make(own(Op::CloseOthers));
+        assert!(b.app.prompt.is_some() && b.app.current == 2 && b.app.tabs.len() == 4);
+        b.app.reply(Action::DontSave(super::super::file::After::CloseAll));
+        assert_eq!(b.app.tabs.iter().map(|p| p.id).collect::<Vec<_>>(), [id]);
+        assert!(b.app.prompt.is_none() && b.app.tabs[0].is_modified());
+    }
 }

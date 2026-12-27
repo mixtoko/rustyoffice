@@ -56,6 +56,13 @@ impl App {
         }
         self.chart_place()
     }
+    /// The series that is chosen inside the chart, or that of what is chosen.
+    pub(super) fn chosen_series(&mut self) -> Option<usize> {
+        match self.part_now()?.1 {
+            Part::Series(s) | Part::Point(s, _) | Part::Labels(s) | Part::Label(s, _) | Part::Trend(s) | Part::Errors(s) => Some(s),
+            _ => None,
+        }
+    }
     /// The part that is chosen, if its chart still is.
     fn part_now(&mut self) -> Option<(ChartPlace, Part)> {
         let (tab, place, part) = self.chart_part.as_ref().map(|p| (p.tab, p.place, p.part))?;

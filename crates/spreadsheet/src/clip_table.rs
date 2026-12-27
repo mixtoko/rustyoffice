@@ -6,9 +6,10 @@ use crate::cell_pictures::CellPicture;
 use crate::edit::{Content, Editor, R, MAX_CELLS};
 use crate::eval::Value;
 use crate::rich::{only_partial, Piece, Rich};
-use crate::styles::HAlign;
-use crate::stylize::Restyle;
+use crate::styles::{HAlign, Stroke};
+use crate::stylize::{BorderSide, Restyle};
 use crate::{Range, Sheet, Workbook, MAX_COLS, MAX_ROWS};
+use ooxml::css::{self, color, Css, Edge, Said};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -24,6 +25,8 @@ pub struct Look {
     pub align: Option<HAlign>,
     pub font: Option<String>,
     pub size: Option<f32>,
+    /// Top, right, bottom and left.
+    pub borders: [Option<Edge>; 4],
 }
 impl Look {
     fn css(&self) -> String {
@@ -63,7 +66,7 @@ impl Look {
         }
         s
     }
-    /// Changes that make a cell look like this; the font and size are left to the sheet.
+    /// Changes that make a cell look like this.
     fn restyles(&self) -> Vec<Restyle> {
         let mut v = vec![];
         if self.bold {
@@ -86,6 +89,23 @@ impl Look {
         }
         if let Some(a) = self.align.filter(|a| *a != HAlign::General) {
             v.push(Restyle::HAlign(a));
+        }
+        v.extend(self.font.clone().map(Restyle::Font));
+        v.extend(self.size.map(Restyle::Size));
+        for (side, e) in [BorderSide::Up, BorderSide::Right, BorderSide::Down, BorderSide::Left].into_iter().zip(self.borders) {
+            if let Some(e) = e {
+                let line = match e.line {
+                    css::Line::Double => Stroke::Double,
+                    css::Line::Dotted if e.width < 0.5 => Stroke::Hair,
+                    css::Line::Dotted => Stroke::Points,
+                    css::Line::Dashed if e.width > 1. => Stroke::MediumDashed,
+                    css::Line::Dashed => Stroke::Dashed,
+                    css::Line::Solid if e.width > 1.8 => Stroke::Thick,
+                    css::Line::Solid if e.width > 0.9 => Stroke::Medium,
+                    css::Line::Solid => Stroke::Thin,
+                };
+                v.push(Restyle::Border(side, Some((line, e.color))));
+            }
         }
         v
     }
@@ -126,6 +146,12 @@ pub struct Table {
 }
 
 const MAX_TEXT: usize = 64 << 20;
+/// With more cells than these, full or not, the empty ones at the end of each row are not written: one lost in
+/// the corner of a sheet would make gigabytes of them.
+const MAX_AREA: u64 = 16 << 20;
+fn is_wide(rows: usize, cols: u32) -> bool {
+    rows as u64 * cols as u64 > MAX_AREA
+}
 /// What the page says when some of its cells are pictures that do not go in it.
 const LOST: &str = "<!--cell-pictures-->";
 /// The pictures of a page, all together: with what they take there, it has to be less than what is read of one.
@@ -149,7 +175,7 @@ impl Table {
         let t = Self::by_rows(l, h, r, &mut |cols, row| push_row(&mut s, &row, cols));
         if t.single { t.tsv() } else { s }
     }
-    /// Gives each row to `each`, with how many columns there are. One cell alone goes in what it returns.
+    /// Gives each row to `each`, with how many columns are written of it at least. One cell alone goes in what it returns.
     fn by_rows(l: &Workbook, h: &Sheet, r: Range, each: &mut dyn FnMut(u32, Vec<CopiedCell>)) -> Table {
         let mut t = Table::default();
         let mut ids: HashMap<(u16, Option<u32>, bool), u16> = HashMap::new();
@@ -172,6 +198,7 @@ impl Table {
                     },
                     font: (f.name != base.name && !f.name.is_empty()).then(|| f.name.clone()),
                     size: (f.size != base.size && f.size > 0.).then_some(f.size),
+                    borders: Default::default(),
                 });
                 (t.looks.len() - 1) as u16
             })
@@ -197,6 +224,7 @@ impl Table {
         t.widths = (r.c0..=c1.max(r.c0)).map(|c| h.width.size(c) as f32).collect();
         let merges: Vec<Range> = h.merged.iter().filter(|m| m.f0 >= r.f0 && m.c0 >= r.c0 && m.f0 <= f1 && m.c0 <= c1).copied().collect();
         let mut size = 0;
+        let wide = is_wide((f1.max(r.f0) - r.f0 + 1) as usize, t.cols);
         for f in r.f0..=f1.max(r.f0) {
             if f > f1 || size > MAX_TEXT {
                 break;
@@ -225,7 +253,9 @@ impl Table {
                 let k = row.partition_point(|x| x.col < m.c0 - r.c0);
                 row.insert(k, CopiedCell { col: m.c0 - r.c0, span: Some((m.f1.min(f1) - m.f0 + 1, m.c1.min(c1) - m.c0 + 1)), ..Default::default() });
             }
-            each(t.cols, row);
+            // The gaps before a cell are written too.
+            size += if wide { row.last().map_or(0, |x| x.col as usize) } else { 0 };
+            each(if wide { 0 } else { t.cols }, row);
         }
         t
     }
@@ -279,7 +309,8 @@ impl Table {
             return self.rows.first().and_then(|r| r.first()).map(|c| c.text.clone()).unwrap_or_default();
         }
         let mut s = String::new();
-        self.rows.iter().for_each(|row| push_row(&mut s, row, self.cols));
+        let cols = if is_wide(self.rows.len(), self.cols) { 0 } else { self.cols };
+        self.rows.iter().for_each(|row| push_row(&mut s, row, cols));
         s
     }
 
@@ -296,6 +327,8 @@ impl Table {
         o += "</colgroup>\n";
         // Cells a merge covers above, per column: until which row.
         let mut covered: HashMap<u32, (usize, u32)> = HashMap::new();
+        let wide = is_wide(self.rows.len(), self.cols);
+        let today = crate::eval::today(false);
         for (fi, row) in self.rows.iter().enumerate() {
             o += "<tr>";
             let mut c = 0;
@@ -324,11 +357,19 @@ impl Table {
                             // LibreOffice and Excel read the exact value back from these.
                             o += &format!(" sdval=\"{v}\" x:num=\"{v}\"");
                         }
-                        let css = match self.looks.get(x.look as usize) {
+                        // A postcode that is a text would lose its zeros there.
+                        let digits = x.number.is_none() && x.picture.is_none() && crate::input::typed(&x.text, today, false).is_some();
+                        if digits {
+                            o += " sdnum=\"1033;0;@\"";
+                        }
+                        let mut css = match self.looks.get(x.look as usize) {
                             // Each part says how its letters are.
                             Some(k) if x.rich.is_some() => Look { fill: k.fill, align: k.align, ..Default::default() }.css(),
                             k => k.map(Look::css).unwrap_or_default(),
                         };
+                        if digits {
+                            css += "mso-number-format:&quot;\\@&quot;;";
+                        }
                         if !css.is_empty() {
                             o += &format!(" style=\"{css}\"");
                         }
@@ -340,6 +381,17 @@ impl Table {
                         }
                         o += "</td>";
                         c += x.span.map_or(1, |s| s.1.max(1));
+                    }
+                    // Up to the next one, in one cell; of a row without any there is one too.
+                    next if wide => {
+                        let Some(to) = next.map(|x| x.col).filter(|to| *to > c) else {
+                            o += if c == 0 { "<td></td>" } else { "" };
+                            break;
+                        };
+                        // Browsers do not take wider ones.
+                        let n = (to - c).min(1000);
+                        o += &format!("<td colspan=\"{n}\"></td>");
+                        c += n;
                     }
                     _ => {
                         o += "<td></td>";
@@ -416,11 +468,23 @@ pub struct PastedCell {
     pub text: String,
     /// The exact value, when the program wrote it apart from the text shown.
     pub number: Option<f64>,
+    /// Whether the program said that it is a text, though it looks like a number.
+    pub literal: Literal,
     pub look: Look,
     /// Where the letters change, and what is said of them; empty if they are all the same.
     pub runs: Vec<(usize, Piece)>,
     /// The picture that it is, copied in RustyCalc.
     pub picture: Option<Arc<CellPicture>>,
+}
+/// What a program says of a cell that is a text.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Literal {
+    #[default]
+    No,
+    /// It has a text.
+    Text,
+    /// So does its format: whatever is typed in it.
+    Format,
 }
 /// Cells by row and column, after spreading the merged ones.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -430,10 +494,17 @@ pub struct Pasted {
     pub cut: bool,
     /// Some of its cells were pictures in RustyCalc, and here they are not.
     pub pictures: bool,
+    /// Those that are merged, from the first cell of all, up to [`MOST_MERGED`]. Only the first one of each has something.
+    pub merged: Vec<Range>,
+    /// How wide its columns are, in points, if the first table says it.
+    pub widths: Vec<Option<f32>>,
 }
 
-const MAX_HTML: usize = 16 << 20;
+/// As much as the clipboard gives. The cells have their own limit.
+const MAX_HTML: usize = 64 << 20;
 const MAX_SPAN: u32 = 1000;
+/// Merged cells that are kept of a page: they are looked at one by one.
+const MOST_MERGED: usize = 5_000;
 
 fn entity(s: &str) -> Option<char> {
     Some(match s {
@@ -443,6 +514,8 @@ fn entity(s: &str) -> Option<char> {
         "quot" => '"',
         "apos" => '\'',
         "nbsp" => ' ',
+        "minus" => '\u{2212}',
+        "thinsp" => '\u{2009}',
         "euro" => '€',
         "ndash" => '–',
         "mdash" => '—',
@@ -535,103 +608,45 @@ fn attr<'a>(v: &'a [(String, String)], k: &str) -> Option<&'a str> {
     v.iter().find(|x| x.0 == k).map(|x| x.1.as_str())
 }
 
-const NAMED: [(&str, u32); 20] = [
-    ("black", 0x000000), ("white", 0xFFFFFF), ("red", 0xFF0000), ("green", 0x008000), ("blue", 0x0000FF), ("yellow", 0xFFFF00), ("gray", 0x808080),
-    ("grey", 0x808080), ("silver", 0xC0C0C0), ("maroon", 0x800000), ("navy", 0x000080), ("purple", 0x800080), ("teal", 0x008080), ("olive", 0x808000),
-    ("lime", 0x00FF00), ("aqua", 0x00FFFF), ("cyan", 0x00FFFF), ("fuchsia", 0xFF00FF), ("magenta", 0xFF00FF), ("orange", 0xFFA500),
-];
-/// A CSS or HTML colour: `#rgb`, `#rrggbb`, `rgb(…)`, `rgba(…)` not transparent, or a basic name.
-fn color(s: &str) -> Option<u32> {
-    let s = s.trim().trim_end_matches("!important").trim().to_ascii_lowercase();
-    if let Some(h) = s.strip_prefix('#') {
-        let h: String = h.chars().take_while(char::is_ascii_hexdigit).collect();
-        return match h.len() {
-            3 => u32::from_str_radix(&h.chars().flat_map(|c| [c, c]).collect::<String>(), 16).ok(),
-            6 | 8 => u32::from_str_radix(&h[..6], 16).ok(),
-            _ => None,
-        };
-    }
-    if let Some(r) = s.strip_prefix("rgba(").or_else(|| s.strip_prefix("rgb(")) {
-        let v: Vec<f32> = r.trim_end_matches(')').split([',', ' ', '/']).filter(|x| !x.is_empty()).filter_map(|x| x.trim_end_matches('%').parse().ok()).collect();
-        if v.len() < 3 || v.get(3).is_some_and(|a| *a == 0.) {
-            return None;
-        }
-        let c = |x: f32| x.clamp(0., 255.) as u32;
-        return Some(c(v[0]) << 16 | c(v[1]) << 8 | c(v[2]));
-    }
-    NAMED.iter().find(|n| n.0 == s).map(|n| n.1)
-}
-/// Applies CSS declarations (`a:b;c:d`) to a look.
-fn apply_css(l: &mut Look, css: &str) {
-    for d in css.split(';') {
-        let Some((k, v)) = d.split_once(':') else { continue };
-        let (k, v) = (k.trim().to_ascii_lowercase(), v.trim().to_ascii_lowercase());
-        match k.as_str() {
-            "font-weight" => l.bold = v.starts_with("bold") || v.parse::<u32>().is_ok_and(|n| n >= 600),
-            "font-style" => l.italic = v.starts_with("italic") || v.starts_with("oblique"),
-            "text-decoration" | "text-decoration-line" => {
+/// Puts what is said of an element on a look.
+fn apply_css(l: &mut Look, s: &Said) {
+    for (k, v) in s.iter() {
+        match k {
+            "font-weight" => l.bold = css::is_bold(v),
+            "font-style" => l.italic = css::is_italic(v),
+            "text-decoration" => {
                 l.underline |= v.contains("underline");
                 l.strike |= v.contains("line-through");
             }
-            "color" => l.color = color(&v).or(l.color),
-            "background" | "background-color" => {
-                // The first colour in the shorthand (Excel adds `mso-pattern` and the like).
-                if let Some(c) = v.split_whitespace().find_map(color).or_else(|| color(&v)) {
-                    l.fill = Some(c);
-                } else if v.contains("transparent") || v == "none" {
-                    l.fill = None;
-                }
-            }
-            "text-align" => {
-                l.align = match v.as_str() {
-                    "left" | "start" => Some(HAlign::Left),
-                    "center" => Some(HAlign::Center),
-                    "right" | "end" => Some(HAlign::Right),
-                    "justify" => Some(HAlign::Justify),
-                    _ => l.align,
-                }
-            }
+            "color" => l.color = color(v).or(l.color),
+            "background-color" => l.fill = color(v),
+            "font-family" => l.font = css::family(v).or(l.font.take()),
+            "font-size" => l.size = css::points(v).or(l.size),
+            "text-align" => l.align = side(v).or(l.align),
             _ => {}
         }
     }
-}
-/// Most CSS kept for one class, and for all of them: Excel's rules are a few hundred bytes.
-const MAX_CLASS_CSS: usize = 4 << 10;
-const MAX_RULES_CSS: usize = 1 << 20;
-/// Classes of one element that are looked at.
-const MAX_CLASSES: usize = 8;
-/// Simple class rules of a `<style>` block (`.xl65 {…}`, `td.x {…}`), as Excel writes them.
-fn class_rules(css: &str, rules: &mut HashMap<String, String>, total: &mut usize) {
-    let mut r = css;
-    while let Some(a) = r.find('{') {
-        let Some(b) = r[a..].find('}').map(|b| a + b) else { break };
-        let decls = &r[a + 1..b];
-        let mut seen: Vec<&str> = vec![];
-        for sel in r[..a].split(',') {
-            let sel = sel.trim();
-            let Some((_, class)) = sel.rsplit_once('.') else { continue };
-            // `.a,.a,.a` is one rule, not three copies of it.
-            if class.is_empty() || !class.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_') || seen.contains(&class) || seen.len() >= 64 {
-                continue;
-            }
-            seen.push(class);
-            if rules.len() >= 10_000 && !rules.contains_key(class) {
-                continue;
-            }
-            let e = rules.entry(class.to_string()).or_default();
-            if e.len() + decls.len() < MAX_CLASS_CSS && *total + decls.len() < MAX_RULES_CSS {
-                e.push(';');
-                e.push_str(decls);
-                *total += decls.len() + 1;
-            }
+    if let Some(b) = s.borders() {
+        for (k, e) in b.into_iter().enumerate().filter(|(k, _)| s.get(css::SIDES[*k]).is_some()) {
+            l.borders[k] = e;
         }
-        r = &r[b + 1..];
     }
 }
-/// Where the first table starts, past comments, scripts and style blocks (whose rules are
-/// collected): a `<table` inside them is not one.
-fn first_table(html: &str, lower: &str, rules: &mut HashMap<String, String>) -> Option<usize> {
-    let mut total = 0;
+fn side(v: &str) -> Option<HAlign> {
+    match v {
+        "left" | "start" => Some(HAlign::Left),
+        "center" => Some(HAlign::Center),
+        "right" | "end" => Some(HAlign::Right),
+        "justify" => Some(HAlign::Justify),
+        _ => None,
+    }
+}
+/// What the rules of a page and an element itself say of it.
+fn said(rules: &Css, tag: &str, a: &[(String, String)]) -> Said {
+    rules.said(tag, attr(a, "class").unwrap_or(""), attr(a, "style").unwrap_or(""))
+}
+/// Where the first table starts, past comments, scripts and style blocks: a `<table` inside them is not one.
+fn first_table(lower: &str) -> Option<usize> {
     let mut p = 0;
     while let Some(k) = lower[p..].find('<').map(|k| p + k) {
         let r = &lower[k..];
@@ -642,35 +657,29 @@ fn first_table(html: &str, lower: &str, rules: &mut HashMap<String, String>) -> 
             k + r.find("-->")? + 3
         } else if r.starts_with("<style") || r.starts_with("<script") {
             let close = if r.starts_with("<style") { "</style" } else { "</script" };
-            let end = k + r.find(close)?;
-            if r.starts_with("<style") {
-                if let Some(g) = lower[k..end].find('>') {
-                    class_rules(&html[k + g + 1..end], rules, &mut total);
-                }
-            }
-            end + close.len()
+            k + r.find(close)? + close.len()
         } else {
             k + 1
         };
     }
     None
 }
-/// What the classes of an element give, worked out once per `class` value.
-fn classes_look(cache: &mut HashMap<(String, bool), Look>, rules: &HashMap<String, String>, classes: &str, th: bool) -> Look {
-    let key = (classes.chars().take(512).collect::<String>(), th);
-    if let Some(l) = cache.get(&key) {
-        return l.clone();
+/// The letters that a page gives to all the cells: those of the sheet are as good. Only what an office
+/// program says of the letters of a cell was chosen by somebody.
+struct Usual {
+    office: bool,
+    font: Option<String>,
+    size: Option<f32>,
+}
+impl Usual {
+    fn of(html: &str, rules: &Css) -> Usual {
+        let s = rules.said("td", "", "");
+        Usual { office: css::from_office(html), font: s.get("font-family").and_then(css::family), size: s.get("font-size").and_then(css::points) }
     }
-    let mut l = Look { bold: th, ..Default::default() };
-    for class in key.0.split_whitespace().take(MAX_CLASSES) {
-        if let Some(r) = rules.get(class) {
-            apply_css(&mut l, r);
-        }
+    fn sift(&self, l: &mut Look) {
+        l.font = l.font.take().filter(|f| self.office && self.font.as_ref() != Some(f));
+        l.size = l.size.filter(|s| self.office && self.size != Some(*s));
     }
-    if cache.len() < 10_000 {
-        cache.insert(key, l.clone());
-    }
-    l
 }
 /// Ends the cell's line (`<br>`, a block), within the length a cell holds.
 fn new_line(t: &mut String) {
@@ -703,10 +712,27 @@ fn exact_number(a: &[(String, String)], text: &str) -> Option<f64> {
     None
 }
 
+/// Whether a cell is a text: the number format of its class or its own, `x:str` (Excel), the end of `sdnum`
+/// (LibreOffice) and `data-sheets-value` (Google Sheets). A number that has one written is not.
+fn literal(a: &[(String, String)], s: &Said) -> Literal {
+    if attr(a, "x:num").is_some() || attr(a, "sdval").is_some() {
+        return Literal::No;
+    }
+    let sheets = || attr(a, "data-sheets-value").is_some_and(|v| v.split_whitespace().collect::<String>().starts_with("{\"1\":2,"));
+    if s.is_text() || attr(a, "sdnum").is_some_and(|v| v.trim_end().ends_with(";@")) {
+        Literal::Format
+    } else if attr(a, "x:str").is_some() || sheets() {
+        Literal::Text
+    } else {
+        Literal::No
+    }
+}
+
 struct Building {
     text: String,
     look: Look,
     number: Option<f64>,
+    literal: Literal,
     span: (u32, u32),
     /// Characters shown, and how many with each inline format.
     shown: usize,
@@ -716,34 +742,23 @@ struct Building {
     picture: Option<Arc<CellPicture>>,
 }
 /// Letters of an element inside a cell, over those of the ones around it.
-fn piece_css(p: &mut Piece, css: &str) {
-    for d in css.split(';') {
-        let Some((k, v)) = d.split_once(':') else { continue };
-        let (k, v) = (k.trim().to_ascii_lowercase(), v.trim());
-        let low = v.to_ascii_lowercase();
-        match k.as_str() {
-            "font-weight" => p.marks[0] = Some(low.starts_with("bold") || low.parse::<u32>().is_ok_and(|n| n >= 600)),
-            "font-style" => p.marks[1] = Some(low.starts_with("italic") || low.starts_with("oblique")),
-            "text-decoration" | "text-decoration-line" => {
-                if low.contains("underline") {
+fn piece_css(p: &mut Piece, s: &Said) {
+    for (k, v) in s.iter() {
+        match k {
+            "font-weight" => p.marks[0] = Some(css::is_bold(v)),
+            "font-style" => p.marks[1] = Some(css::is_italic(v)),
+            "text-decoration" => {
+                if v.contains("underline") {
                     p.marks[2] = Some(true);
                 }
-                if low.contains("line-through") {
+                if v.contains("line-through") {
                     p.marks[3] = Some(true);
                 }
             }
-            "color" => p.color = color(&low).or(p.color),
-            "font-family" => {
-                let n = v.split(',').next().unwrap_or("").trim().trim_matches(['\'', '"']);
-                if !n.is_empty() && n.len() < 100 && !n.starts_with('-') && !matches!(n, "inherit" | "serif" | "sans-serif" | "monospace") {
-                    p.font = Some(n.into());
-                }
-            }
-            "font-size" => {
-                let n = |u: &str| low.strip_suffix(u).and_then(|n| n.trim().parse::<f32>().ok());
-                p.size = n("pt").or_else(|| n("px").map(|x| x * 0.75)).map(|s| (s * 10.).round() / 10.).filter(|s| (1. ..=409.).contains(s)).or(p.size);
-            }
-            "vertical-align" => match low.as_str() {
+            "color" => p.color = color(v).or(p.color),
+            "font-family" => p.font = css::family(v).map(Into::into).or(p.font.take()),
+            "font-size" => p.size = css::points(v).or(p.size),
+            "vertical-align" => match v {
                 "super" => p.position = Some(1),
                 "sub" => p.position = Some(-1),
                 "baseline" => p.position = Some(0),
@@ -770,7 +785,7 @@ pub fn read_fragment(html: &str) -> Option<(String, Vec<(usize, Piece)>)> {
     let b = html.find("<!--EndFragment-->").filter(|b| *b >= a).unwrap_or(html.len());
     let body = html.get(a..b)?;
     let lower = body.to_ascii_lowercase();
-    if body.len() > MAX_HTML / 2 || ["<table", "<td", "<th", "</td", "</t"].iter().any(|t| lower.contains(t)) {
+    if body.len() > 8 << 20 || ["<table", "<td", "<th", "</td", "</t"].iter().any(|t| lower.contains(t)) {
         return None;
     }
     let c = read_html(&format!("<table><tr><td>{EDGE}{body}{EDGE}</td></tr></table>"))?.rows.into_iter().next()?.into_iter().next()?;
@@ -826,9 +841,8 @@ fn read(html: &str, page: bool) -> Option<Pasted> {
     let cut = html.len() > MAX_HTML;
     let html = within(html);
     let lower = html.to_ascii_lowercase();
-    // Styles before the table (Excel puts its classes in the head).
-    let mut rules = HashMap::new();
-    let start = first_table(html, &lower, &mut rules)?;
+    let start = first_table(&lower)?;
+    let rules = Css::of(html);
     let p = read_from(html, &lower, &rules, start, page).map(|x| x.0).filter(|p| !p.rows.is_empty())?;
     Some(Pasted { cut: p.cut || cut, pictures: p.pictures || html[..start].contains(LOST), ..p })
 }
@@ -838,10 +852,10 @@ pub(crate) fn within(html: &str) -> &str {
     &html[..(0..=n).rev().find(|i| html.is_char_boundary(*i)).unwrap_or(0)]
 }
 /// Where the next table starts, from `from` on.
-pub(crate) fn next_table(html: &str, lower: &str, from: usize) -> Option<usize> {
+pub(crate) fn next_table(lower: &str, from: usize) -> Option<usize> {
     let mut from = from;
     loop {
-        let k = from + first_table(&html[from..], &lower[from..], &mut HashMap::new())?;
+        let k = from + first_table(&lower[from..])?;
         // `<tablet>` is not one.
         if !lower.as_bytes().get(k + 6).is_some_and(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b':')) {
             return Some(k);
@@ -851,7 +865,7 @@ pub(crate) fn next_table(html: &str, lower: &str, from: usize) -> Option<usize> 
 }
 /// The table that starts at `start`, without its colours, and where it ends.
 pub(crate) fn table_from(html: &str, lower: &str, start: usize) -> (Option<Pasted>, usize) {
-    read_from(html, lower, &HashMap::new(), start, false).map_or((None, html.len()), |(p, e)| ((!p.rows.is_empty()).then_some(p), e))
+    read_from(html, lower, &Css::default(), start, false).map_or((None, html.len()), |(p, e)| ((!p.rows.is_empty()).then_some(p), e))
 }
 /// Bytes of a title that are looked at, with its tags: in a file it may never end.
 const MAX_TITLE: usize = 4096;
@@ -880,11 +894,40 @@ pub(crate) fn table_title(html: &str, lower: &str, end: usize) -> (Option<String
     let title = unescape(&o).split_whitespace().collect::<Vec<_>>().join(" ");
     (Some(title).filter(|s| !s.is_empty()), stop - end)
 }
+/// How wide an element says that it is, in points.
+fn width(rules: &Css, tag: &str, a: &[(String, String)]) -> Option<f32> {
+    said(rules, tag, a).get("width").and_then(css::length).or_else(|| css::length(attr(a, "width")?.trim())).filter(|w| *w > 0.)
+}
+/// The merged cells of a table that has been read, within its rows and its columns: a title over «100 columns»
+/// is over those that the other rows have.
+fn settle(merged: &mut Vec<Range>, grid: &[Vec<Option<PastedCell>>], (first, from): (usize, usize), widths: &[Option<f32>]) {
+    if merged.len() == from {
+        return;
+    }
+    let several = |r: &&Vec<Option<PastedCell>>| r.iter().flatten().nth(1).is_some();
+    let rows = &grid[first..];
+    let cols = rows.iter().filter(several).map(Vec::len).max().map_or(MAX_SPAN as usize, |n| n.max(widths.len())) as u32;
+    let mut k = 0;
+    merged.retain_mut(|m| {
+        k += 1;
+        if k > from {
+            (m.f1, m.c1) = (m.f1.min((grid.len() as u32).max(1) - 1), m.c1.min(cols.max(1) - 1).max(m.c0));
+        }
+        m.f1 >= m.f0 && (m.f1 > m.f0 || m.c1 > m.c0)
+    });
+}
 /// What there is from there on, and where it ends: a table or, with `page`, everything.
-fn read_from(html: &str, lower: &str, rules: &HashMap<String, String>, start: usize, page: bool) -> Option<(Pasted, usize)> {
+fn read_from(html: &str, lower: &str, rules: &Css, start: usize, page: bool) -> Option<(Pasted, usize)> {
     let cut = std::cell::Cell::new(false);
-    let mut looks_of_classes = HashMap::new();
+    let usual = Usual::of(html, rules);
+    // What its row says of a cell.
+    let mut row_look = Look::default();
+    let mut widths: Vec<Option<f32>> = vec![];
+    let mut tables = 0;
     let mut grid: Vec<Vec<Option<PastedCell>>> = vec![];
+    let mut merged: Vec<Range> = vec![];
+    // Where the table being read begins, in rows and in `merged`.
+    let mut begins = (0, 0);
     // For each column, the first row not covered by a span from above.
     let mut busy: Vec<usize> = vec![];
     // Places in the grid so far, spans included: a few bytes of HTML must not become a huge grid.
@@ -903,8 +946,9 @@ fn read_from(html: &str, lower: &str, rules: &HashMap<String, String>, start: us
     let mut caption = false;
     let mut i = if page { 0 } else { start };
     let b = html.as_bytes();
-    let finish = |c: Building, grid: &mut Vec<Vec<Option<PastedCell>>>, busy: &mut Vec<usize>, area: &mut u64, f: usize| -> bool {
+    let finish = |c: Building, grid: &mut Vec<Vec<Option<PastedCell>>>, busy: &mut Vec<usize>, area: &mut u64, merged: &mut Vec<Range>, f: usize| -> bool {
         let mut look = c.look;
+        usual.sift(&mut look);
         let n = c.shown.max(1);
         // Inline formatting counts when it covers the whole text.
         look.bold |= c.marks[0] >= n;
@@ -935,7 +979,12 @@ fn read_from(html: &str, lower: &str, rules: &HashMap<String, String>, start: us
         if row.len() < col + cs {
             row.resize(col + cs, None);
         }
-        row[col] = Some(PastedCell { text, number: c.number, look, runs, picture: c.picture });
+        row[col] = Some(PastedCell { text, number: c.number, literal: c.literal, look, runs, picture: c.picture });
+        // Two of them are never over each other: this one stops where one from above goes on.
+        let free = (1..cs).find(|k| busy.get(col + k).is_some_and(|b| *b > f)).unwrap_or(cs);
+        if (rs > 1 || free > 1) && merged.len() < MOST_MERGED {
+            merged.push(Range { f0: f as u32, c0: col as u32, f1: (f + rs - 1) as u32, c1: (col + free - 1) as u32 });
+        }
         if rs > 1 {
             if busy.len() < col + cs {
                 busy.resize(col + cs, 0);
@@ -961,7 +1010,7 @@ fn read_from(html: &str, lower: &str, rules: &HashMap<String, String>, start: us
                 grid.push(vec![]);
                 row = Some(grid.len() - 1);
                 inline.clear();
-                cell = Some(Building { text: String::new(), look: Look::default(), number: None, span: (1, 1), shown: 0, marks: [0; 4], colors: HashMap::new(), pieces: vec![], picture: None });
+                cell = Some(Building { text: String::new(), look: Look::default(), number: None, literal: Literal::No, span: (1, 1), shown: 0, marks: [0; 4], colors: HashMap::new(), pieces: vec![], picture: None });
             }
             if let (Some(c), 0) = (cell.as_mut(), skip) {
                 let raw = &html[i..e];
@@ -1024,7 +1073,7 @@ fn read_from(html: &str, lower: &str, rules: &HashMap<String, String>, start: us
         }
         if page && (depth == 0 || caption) && (is_block(&name) || name == "table") {
             if let (Some(c), Some(f)) = (cell.take(), row) {
-                if !finish(c, &mut grid, &mut busy, &mut area, f) {
+                if !finish(c, &mut grid, &mut busy, &mut area, &mut merged, f) {
                     return None;
                 }
             }
@@ -1050,12 +1099,13 @@ fn read_from(html: &str, lower: &str, rules: &HashMap<String, String>, start: us
                 if depth > 64 {
                     return None;
                 }
+                tables += (depth == 1) as usize;
             }
             ("table", true) => {
                 depth = depth.saturating_sub(1);
                 if depth == 0 {
                     if let (Some(c), Some(f)) = (cell.take(), row) {
-                        if !finish(c, &mut grid, &mut busy, &mut area, f) {
+                        if !finish(c, &mut grid, &mut busy, &mut area, &mut merged, f) {
                         return None;
                     }
                     }
@@ -1063,13 +1113,15 @@ fn read_from(html: &str, lower: &str, rules: &HashMap<String, String>, start: us
                         break;
                     }
                     row = None;
+                    settle(&mut merged, &grid, begins, &widths);
+                    begins = (grid.len(), merged.len());
                     busy.clear();
                     caption = false;
                 }
             }
             ("tr", false) if depth == 1 => {
                 if let (Some(c), Some(f)) = (cell.take(), row) {
-                    if !finish(c, &mut grid, &mut busy, &mut area, f) {
+                    if !finish(c, &mut grid, &mut busy, &mut area, &mut merged, f) {
                         return None;
                     }
                 }
@@ -1080,6 +1132,17 @@ fn read_from(html: &str, lower: &str, rules: &HashMap<String, String>, start: us
                 grid.push(vec![]);
                 row = Some(grid.len() - 1);
                 inline.clear();
+                let a = attributes(tag);
+                row_look = Look { fill: attr(&a, "bgcolor").and_then(color), ..Default::default() };
+                row_look.align = attr(&a, "align").and_then(|v| side(&v.to_ascii_lowercase()));
+                apply_css(&mut row_look, &said(rules, "tr", &a));
+                row_look.borders = Default::default();
+            }
+            ("col", false) if depth == 1 && tables == 1 => {
+                let a = attributes(tag);
+                let n = attr(&a, "span").and_then(|v| v.trim().parse::<usize>().ok()).unwrap_or(1).clamp(1, 1000);
+                let n = n.min((MAX_COLS as usize).saturating_sub(widths.len()));
+                widths.extend(std::iter::repeat_n(width(rules, "col", &a), n));
             }
             ("td" | "th", false) if depth == 1 => {
                 if row.is_none() {
@@ -1087,7 +1150,7 @@ fn read_from(html: &str, lower: &str, rules: &HashMap<String, String>, start: us
                     row = Some(grid.len() - 1);
                 }
                 if let (Some(c), Some(f)) = (cell.take(), row) {
-                    if !finish(c, &mut grid, &mut busy, &mut area, f) {
+                    if !finish(c, &mut grid, &mut busy, &mut area, &mut merged, f) {
                         return None;
                     }
                 }
@@ -1097,27 +1160,23 @@ fn read_from(html: &str, lower: &str, rules: &HashMap<String, String>, start: us
                 }
                 inline.clear();
                 let a = attributes(tag);
-                let mut look = classes_look(&mut looks_of_classes, rules, attr(&a, "class").unwrap_or(""), name == "th");
-                if let Some(c) = attr(&a, "bgcolor").and_then(color) {
-                    look.fill = Some(c);
-                }
-                if let Some(al) = attr(&a, "align") {
-                    apply_css(&mut look, &format!("text-align:{al}"));
-                }
-                if let Some(s) = attr(&a, "style") {
-                    apply_css(&mut look, s);
-                }
+                let mut look = row_look.clone();
+                look.bold |= name == "th";
+                look.fill = attr(&a, "bgcolor").and_then(color).or(look.fill);
+                look.align = attr(&a, "align").and_then(|v| side(&v.to_ascii_lowercase())).or(look.align);
+                let says = said(rules, &name, &a);
+                apply_css(&mut look, &says);
                 let span = |k: &str| attr(&a, k).and_then(|v| v.trim().parse::<u32>().ok()).unwrap_or(1);
                 let number = exact_number(&a, "");
                 // Right is where numbers go anyway: not kept as a choice of the cell.
                 if number.is_some() && look.align == Some(HAlign::Right) {
                     look.align = None;
                 }
-                cell = Some(Building { text: String::new(), look, number, span: (span("rowspan"), span("colspan")), shown: 0, marks: [0; 4], colors: HashMap::new(), pieces: vec![], picture: None });
+                cell = Some(Building { text: String::new(), look, number, literal: literal(&a, &says), span: (span("rowspan"), span("colspan")), shown: 0, marks: [0; 4], colors: HashMap::new(), pieces: vec![], picture: None });
             }
             ("td" | "th", true) if depth == 1 => {
                 if let (Some(c), Some(f)) = (cell.take(), row) {
-                    if !finish(c, &mut grid, &mut busy, &mut area, f) {
+                    if !finish(c, &mut grid, &mut busy, &mut area, &mut merged, f) {
                         return None;
                     }
                 }
@@ -1147,14 +1206,7 @@ fn read_from(html: &str, lower: &str, rules: &HashMap<String, String>, start: us
                 // Word processors align the paragraph, and not the cell.
                 if let Some(c) = cell.as_mut().filter(|c| c.look.align.is_none() && c.number.is_none() && c.text.trim().is_empty()) {
                     let a = attributes(tag);
-                    let mut l = Look::default();
-                    if let Some(al) = attr(&a, "align") {
-                        apply_css(&mut l, &format!("text-align:{al}"));
-                    }
-                    if let Some(s) = attr(&a, "style") {
-                        apply_css(&mut l, s);
-                    }
-                    c.look.align = l.align;
+                    c.look.align = said(rules, &name, &a).get("text-align").and_then(side).or_else(|| side(&attr(&a, "align")?.to_ascii_lowercase()));
                 }
             }
             ("td" | "th", false) => {
@@ -1164,42 +1216,24 @@ fn read_from(html: &str, lower: &str, rules: &HashMap<String, String>, start: us
             }
             (n, false) if cell.is_some() && !tag.ends_with('/') && inline.len() < 256 => {
                 let a = attributes(tag);
-                // Classes first: the element's own style wins over them, as in CSS.
-                let mut l = classes_look(&mut looks_of_classes, rules, attr(&a, "class").unwrap_or(""), false);
-                match n {
-                    "b" | "strong" => l.bold = true,
-                    "i" | "em" => l.italic = true,
-                    "u" | "ins" => l.underline = true,
-                    "s" | "strike" | "del" => l.strike = true,
-                    _ => {}
-                }
-                if let Some(c) = attr(&a, "color").and_then(color) {
-                    l.color = Some(c);
-                }
-                if let Some(s) = attr(&a, "style") {
-                    apply_css(&mut l, s);
-                }
+                let mut l = Look::default();
                 // What it says goes on top of what those around it do.
                 let mut p = inline.last().map(|x| x.3.clone()).unwrap_or_default();
-                if let Some(c) = attr(&a, "class") {
-                    c.split_whitespace().take(MAX_CLASSES).filter_map(|c| rules.get(c)).for_each(|r| piece_css(&mut p, r));
-                }
                 match n {
-                    "b" | "strong" => p.marks[0] = Some(true),
-                    "i" | "em" => p.marks[1] = Some(true),
-                    "u" | "ins" => p.marks[2] = Some(true),
-                    "s" | "strike" | "del" => p.marks[3] = Some(true),
+                    "b" | "strong" => (l.bold, p.marks[0]) = (true, Some(true)),
+                    "i" | "em" => (l.italic, p.marks[1]) = (true, Some(true)),
+                    "u" | "ins" => (l.underline, p.marks[2]) = (true, Some(true)),
+                    "s" | "strike" | "del" => (l.strike, p.marks[3]) = (true, Some(true)),
                     "sup" => p.position = Some(1),
                     "sub" => p.position = Some(-1),
                     _ => {}
                 }
-                if let Some(f) = attr(&a, "face") {
-                    piece_css(&mut p, &format!("font-family:{}", f.replace(';', "")));
-                }
-                p.color = attr(&a, "color").and_then(color).or(p.color);
-                if let Some(s) = attr(&a, "style") {
-                    piece_css(&mut p, s);
-                }
+                l.color = attr(&a, "color").and_then(color);
+                p.color = l.color.or(p.color);
+                p.font = attr(&a, "face").and_then(css::family).map(Into::into).or(p.font.take());
+                let s = said(rules, n, &a);
+                apply_css(&mut l, &s);
+                piece_css(&mut p, &s);
                 inline.push((n.to_string(), [l.bold, l.italic, l.underline, l.strike], l.color, p));
             }
             (n, true) if cell.is_some() => {
@@ -1211,7 +1245,7 @@ fn read_from(html: &str, lower: &str, rules: &HashMap<String, String>, start: us
         }
     }
     if let (Some(c), Some(f)) = (cell.take(), row) {
-        if !finish(c, &mut grid, &mut busy, &mut area, f) {
+        if !finish(c, &mut grid, &mut busy, &mut area, &mut merged, f) {
                         return None;
                     }
     }
@@ -1219,7 +1253,9 @@ fn read_from(html: &str, lower: &str, rules: &HashMap<String, String>, start: us
     while grid.last().is_some_and(|r| r.iter().all(Option::is_none)) {
         grid.pop();
     }
-    Some((Pasted { rows: grid, cut: cut.get(), pictures: lost }, i.min(b.len())))
+    begins.0 = begins.0.min(grid.len());
+    settle(&mut merged, &grid, begins, &widths);
+    Some((Pasted { rows: grid, merged, cut: cut.get(), pictures: lost, widths }, i.min(b.len())))
 }
 
 impl Pasted {
@@ -1241,6 +1277,15 @@ impl Pasted {
 }
 
 impl Editor {
+    /// The merged cells that arrive with a table, but for those that would cut a table, a matrix or another merged
+    /// one. `None` if there are neither these nor others there that would hide what arrives.
+    fn merged_there(&self, h: &Sheet, to: Range, t: &Pasted) -> Option<Vec<Range>> {
+        let over = |a: &Range, b: &Range| crate::areas::intersect(*a, *b).is_some();
+        let cut: Vec<&Range> = h.merged.iter().filter(|m| over(m, &to) && !crate::areas::inside(**m, to)).collect();
+        let free = |m: &Range| !cut.iter().any(|x| over(x, m)) && !h.tables.iter().any(|x| over(&x.range, m)) && !h.arrays.wide().any(|x| over(&x.range, m));
+        let v: Vec<Range> = t.merged.iter().map(|m| Range { f0: m.f0 + to.f0, f1: m.f1 + to.f0, c0: m.c0 + to.c0, c1: m.c1 + to.c0 }).filter(free).collect();
+        (!v.is_empty() || h.merged.iter().any(|m| crate::areas::inside(*m, to))).then_some(v)
+    }
     /// Pastes a table from another program at `at`: values as if typed (numbers, dates and
     /// percentages in the language set), the exact number where the program wrote one, and bold,
     /// italic, underline, colours and alignment. One step to undo. Returns the cells written.
@@ -1250,10 +1295,15 @@ impl Editor {
         if let Some(why) = t.misfit(at) {
             return Err(why.into());
         }
-        // A picture changes more than the cells.
+        let focus = Range { f0: at.0, c0: at.1, f1: at.0 + rows.max(1) as u32 - 1, c1: at.1 + cols.max(1) as u32 - 1 };
+        let merged = if formats && !self.is_csv() { self.merged_there(&l.sheets[i], focus, t) } else { None };
+        let over = if self.is_csv() { vec![] } else { Self::may_hide(&l.sheets[i], focus, merged.is_none()) };
+        // A picture, or merged cells, change more than the cells.
+        if (merged.is_some() || !over.is_empty()) && self.within == 0 {
+            return self.whole(l, (i, focus), |s, l| s.unrecorded(|s| s.paste_table(l, i, at, t, formats)));
+        }
         let mut pictures = Default::default();
         if !self.is_csv() && t.rows.iter().flatten().flatten().any(|x| x.picture.is_some()) {
-            let focus = Range { f0: at.0, c0: at.1, f1: at.0 + rows.max(1) as u32 - 1, c1: at.1 + cols.max(1) as u32 - 1 };
             if self.within == 0 {
                 return self.whole(l, (i, focus), |s, l| s.unrecorded(|s| s.paste_table(l, i, at, t, formats)));
             }
@@ -1276,7 +1326,17 @@ impl Editor {
                     continue;
                 };
                 // Another program's `=…` is text: a web page must not write formulas here.
-                let (mut content, mut fmt) = if x.text.starts_with('=') { (Content::from_value(Value::Txt(x.text.clone())), None) } else { self.read(l, i, f, c, &x.text)? };
+                let as_text = x.text.starts_with('=') || !x.text.is_empty() && x.literal != Literal::No || x.number.is_none() && crate::input::loses_digits(&x.text);
+                let (mut content, mut fmt) = if as_text {
+                    let text = Content::from_value(Value::Txt(x.text.chars().take(MAX_CELL_TEXT).collect()));
+                    (text, (formats && !csv && x.literal == Literal::Format).then(|| "@".into()))
+                } else {
+                    let figure = crate::input::plain_figure(&x.text, true).map(|t| self.read(l, i, f, c, &t)).transpose()?;
+                    match figure.filter(|r| matches!(r.0.value, Value::Num(_))) {
+                        Some(r) => r,
+                        None => self.read(l, i, f, c, &x.text)?,
+                    }
+                };
                 // Where the text read means something else than the value the program wrote
                 // (another language, fewer decimals shown), the value wins.
                 if let Some(n) = x.number {
@@ -1329,8 +1389,29 @@ impl Editor {
                 v.push((f, c, Some(content), style.filter(|s| *s != base)));
             }
         }
-        let r = Range { f0: at.0, c0: at.1, f1: at.0 + rows.max(1) as u32 - 1, c1: at.1 + cols.max(1) as u32 - 1 };
+        let r = focus;
+        if let Some(m) = merged.as_ref().filter(|m| !m.is_empty()) {
+            // All of a merged cell looks like its first one: its borders are those of the ones at the edges.
+            let mut firsts: HashMap<(u32, u32), Option<u16>> = m.iter().map(|m| ((m.f0, m.c0), None)).collect();
+            for (f, c, _, style) in &v {
+                if let Some(x) = firsts.get_mut(&(*f, *c)) {
+                    *x = *style;
+                }
+            }
+            let mut covered: HashMap<(u32, u32), Option<u16>> = HashMap::new();
+            for m in m {
+                let style = firsts.get(&(m.f0, m.c0)).copied().flatten();
+                covered.extend((m.f0..=m.f1).flat_map(|f| (m.c0..=m.c1).map(move |c| (f, c))).skip(1).map(|p| (p, style)));
+            }
+            v.retain(|x| !covered.contains_key(&(x.0, x.1)));
+            v.extend(covered.into_iter().map(|((f, c), style)| (f, c, Some(Content::empty()), style)));
+            v.sort_unstable_by_key(|x| (x.0, x.1));
+        }
         self.change(l, i, v, r)?;
+        self.unmerge_hiding(l, i, r, &over);
+        if let Some(m) = merged {
+            self.merge_pasted(l, i, r, m)?;
+        }
         self.heights(l, i, (r.f0..=r.f1).collect());
         Ok(r)
     }

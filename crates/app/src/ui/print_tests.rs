@@ -85,7 +85,9 @@ fn prints_with_chosen_options() {
     };
     assert_eq!(total, 2);
     assert!(b.key(Key::Char('p'), true).is_none());
-    // Both preview sheets: on a busy machine the second one may come later.
+    // The first sheet is seen large. With both in sight, on a busy machine the second one may come later.
+    until(&mut b, |a| a.imp.dialog.as_ref().is_some_and(|d| d.finished.len() == 1));
+    press(&mut b, Action::PrintDialog(Press::Many));
     until(&mut b, |a| a.imp.dialog.as_ref().is_some_and(|d| d.printers.is_some() && d.finished.len() >= 2));
     // The default printer comes first, and the preview has one sheet per page.
     assert_eq!(dialog(&b).printers.as_ref().unwrap().list[0].name, "Laser");
@@ -209,6 +211,12 @@ fn workbook_sheets_as_bookmarks_and_selection() {
     };
     assert_eq!(names.len(), 3);
     assert!(names.iter().all(|n| t.contains(&hex(n))), "{names:?}");
+    // A sheet that says what is printed of it goes out alone.
+    b.app.edit(|e, v| e.set_print_area(&mut v.workbook, 0, ::spreadsheet::Range::read("A1:B9")));
+    b.app.make(Action::ExportPdf);
+    assert_eq!(dialog(&b).what, 0);
+    key(&mut b, Key::Esc, false, None);
+    b.app.sheet_undo(false);
     // Printing a selection: the preview has fewer pages than the whole sheet.
     let (cups, prog) = fake_programs("abaco-lp", "Laser\\n", "Laser");
     b.app.imp.programs = prog;
@@ -238,7 +246,7 @@ fn slides_with_notes_and_handouts() {
         p.commands.push(Command::Rect { x: 0., y: 0., w: 720., h: 405., color: i });
         p
     };
-    let p = presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: (0..7).map(page_idx).collect(), hidden_items: vec![false; 7], notes: (0..7).map(|i| format!("Nota {i}").as_str().into()).collect(), notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
+    let p = presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: (0..7).map(page_idx).collect(), hidden_items: vec![false; 7], notes: (0..7).map(|i| format!("Nota {i}").as_str().into()).collect(), notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![], unfilled: vec![] };
     b.app.handle_event(Event::Slides(id, p));
     b.paint();
     let (cups, prog) = fake_programs("laminas-lp", "Laser\\n", "Laser");
@@ -330,6 +338,44 @@ fn the_timings_of_a_file_just_opened_are_exported() {
     let _ = std::fs::remove_dir_all(d);
 }
 
+/// A PDF that is opened and saved again and again has its comments where they were.
+#[test]
+fn the_comments_of_a_pdf_stay_where_they_are() {
+    let d = dir("pdf-notes");
+    let mut b = Bench::new();
+    b.app.new_presentation();
+    b.app.prepare_slides().unwrap();
+    let e = b.app.slides().unwrap().editor.as_mut().unwrap();
+    e.add_comment(0, "Ana", "Arriba", (0., 0.)).unwrap();
+    e.add_comment(0, "Ana", "Falta la fuente", (50.3, 60.7)).unwrap();
+    b.paint();
+    let save = |b: &mut Bench, k: usize| {
+        let out = d.join(format!("{k}.pdf"));
+        b.app.make(Action::ExportPdf);
+        b.app.imp.dialog.as_mut().unwrap().comments = Comments::Notes;
+        let Some(WindowCommand::SaveAs { id, pdf: true, .. }) = key(b, Key::Enter, false, None) else { panic!("pide el archivo") };
+        b.app.handle_event(Event::Save(id, Some(out.clone())));
+        until(b, |a| a.tabs[a.current].conversion.is_none());
+        let t = String::from_utf8_lossy(&std::fs::read(&out).unwrap()).into_owned();
+        let at: Vec<[f32; 2]> = t.split("/Subtype/Text").skip(1).map(|s| {
+            let r = s.split("/Rect[").nth(1).unwrap().split(']').next().unwrap();
+            let v: Vec<f32> = r.split(' ').map(|x| x.parse().unwrap()).collect();
+            [v[0], v[3]]
+        }).collect();
+        (out, at)
+    };
+    let (mut last, first) = save(&mut b, 0);
+    assert!(first.len() == 2 && first[0][0] == 0. && (first[1][0] - 50.3).abs() < 0.2, "{first:?}");
+    for k in 1..5 {
+        open(&mut b, &last);
+        b.app.prepare_slides().unwrap();
+        let (out, at) = save(&mut b, k);
+        last = out;
+        assert!(at.len() == 2 && at.iter().flatten().zip(first.iter().flatten()).all(|(a, b)| (a - b).abs() < 0.2), "{k}: {at:?} {first:?}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
 /// The comments of the slides as notes, a watermark, and how the PDF opens.
 #[test]
 fn slides_with_comments_and_a_first_view() {
@@ -369,7 +415,7 @@ fn slides_with_comments_and_a_first_view() {
     until(&mut b, |a| a.tabs[0].conversion.is_none());
     assert!(crate::outside::ASKED.load(Relaxed) > asked && b.app.imp.show_it == [u64::MAX]);
     let t = String::from_utf8_lossy(&std::fs::read(&out).unwrap()).into_owned();
-    assert!(t.contains(&hex("Ana: Falta la fuente")) && t.contains(&hex("Saludar antes")) && t.contains("/HideToolbar true") && !t.contains("/HideMenubar") && t.contains("/V25<<") && t.contains("/Fit]"));
+    assert!(t.contains(&format!("/T <FEFF{}>", hex("Ana"))) && t.contains(&hex("Falta la fuente")) && t.contains(&hex("Saludar antes")) && t.contains("/HideToolbar true") && !t.contains("/HideMenubar") && t.contains("/V25<<") && t.contains("/Fit]"));
     // What the view was is remembered; the page and the watermark are of each document.
     b.app.make(Action::ExportPdf);
     let d2 = dialog(&b);
@@ -390,7 +436,7 @@ fn hidden_slides_are_left_out_of_the_pdf() {
         p
     };
     let hidden = vec![false, true, false, false, true];
-    let p = presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: (0..5).map(page).collect(), hidden_items: hidden, notes: (0..5).map(|i| format!("Nota {i}").as_str().into()).collect(), notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
+    let p = presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: (0..5).map(page).collect(), hidden_items: hidden, notes: (0..5).map(|i| format!("Nota {i}").as_str().into()).collect(), notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![], unfilled: vec![] };
     b.app.handle_event(Event::Slides(id, p));
     b.paint();
     let out = d.join("a.pdf");
@@ -491,7 +537,7 @@ fn the_paper_is_laid_out_here_and_the_preview_shows_it() {
         p.commands.push(Command::Rect { x: 0., y: 0., w: 720., h: 405., color: 0xFF0000 + i });
         p
     };
-    let p = presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: (0..7).map(page).collect(), hidden_items: vec![false; 7], notes: vec![Default::default(); 7], notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
+    let p = presentation::Presentation { scale: Default::default(), margins: Default::default(), pages: (0..7).map(page).collect(), hidden_items: vec![false; 7], notes: vec![Default::default(); 7], notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![], advances: vec![], unfilled: vec![] };
     b.app.handle_event(Event::Slides(id, p));
     b.paint();
     let (cups, prog) = fake_programs("folleto-lp", "Laser\\n", "Laser");
@@ -530,6 +576,7 @@ fn the_paper_is_laid_out_here_and_the_preview_shows_it() {
     press(&mut b, Action::PrintDialog(Press::Choice(grey, 1)));
     let plan = dialog(&b).plan.clone().unwrap();
     assert_eq!(plan.sheets.papers(plan.sides.len()), 2);
+    press(&mut b, Action::PrintDialog(Press::Many));
     until(&mut b, |a| a.imp.dialog.as_ref().is_some_and(|d| d.finished.len() >= 2));
     key(&mut b, Key::Enter, false, None);
     until(&mut b, |a| a.tabs[0].conversion.is_none());
@@ -956,4 +1003,83 @@ fn a_page_at_a_scale() {
         assert_eq!(d.per_sheet, if sheet { 2 } else { 1 });
         let _ = std::fs::remove_dir_all(cups);
     }
+}
+
+/// Going fast through the sheets, the thread does not paint those that nobody sees any more.
+#[test]
+fn the_sheets_gone_by_are_not_painted() {
+    let seen = Seen::default();
+    seen.set(4, 9);
+    assert_eq!((0..12).filter(|i| seen.has(*i)).collect::<Vec<_>>(), [4, 5, 6, 7, 8, 9]);
+    let d = dir("gone-by");
+    let r = d.join("t.docx");
+    std::fs::write(&r, super::super::outline::tests::docx()).unwrap();
+    let (_, prog) = fake_programs("gone-by-lp", "Laser\\n", "Laser");
+    let mut b = Bench::new();
+    b.app.imp.programs = prog;
+    open(&mut b, &r);
+    b.app.make(Action::Print);
+    until(&mut b, |a| a.imp.dialog.as_ref().is_some_and(|d| d.finished.len() == 1));
+    // What was asked for and is not in view is forgotten, to ask for it again when it is.
+    let d = b.app.imp.dialog.as_mut().unwrap();
+    d.requested.insert((40, (10, 10)));
+    d.show(0, 0);
+    assert!(d.requested.iter().all(|x| x.0 == 0));
+}
+
+#[test]
+fn the_preview_can_be_read_and_every_option_reached() {
+    let d = dir("reading");
+    let r = d.join("t.docx");
+    std::fs::write(&r, super::super::outline::tests::docx()).unwrap();
+    let (cups, prog) = fake_programs("reading-lp", "Laser\\n", "Laser");
+    let mut b = Bench::new();
+    b.app.imp.programs = prog;
+    open(&mut b, &r);
+    b.app.make(Action::Print);
+    until(&mut b, |a| a.imp.dialog.as_ref().is_some_and(|d| d.printers.is_some() && d.finished.len() == 1));
+    // One sheet, larger than the small ones, and the others with the keyboard, the wheel or the buttons.
+    let [x, y, w, h] = dialog(&b).seen;
+    assert!(h > SIDE * 2., "{h}");
+    key(&mut b, Key::PageDown, false, None);
+    key(&mut b, Key::PageDown, false, None);
+    assert_eq!(dialog(&b).sheet, 1, "there are two");
+    b.app.move_to(x + w / 2., y + h / 2.);
+    b.app.wheel(0., -100., Mods::default());
+    assert_eq!(dialog(&b).sheet, 0);
+    b.paint();
+    // From near, around the point that was clicked, and whole again.
+    b.app.move_to(x + w * 0.25, y + h * 0.75);
+    press(&mut b, Action::PrintDialog(Press::Nearer));
+    b.paint();
+    let near = dialog(&b).near.unwrap();
+    assert!((near.0 - 0.25).abs() < 0.05 && (near.1 - 0.75).abs() < 0.05, "{near:?}");
+    assert!(dialog(&b).seen[3] > h * 1.4);
+    press(&mut b, Action::PrintDialog(Press::Nearer));
+    b.paint();
+    assert_eq!(dialog(&b).seen[3], h);
+    // From the small ones to one.
+    press(&mut b, Action::PrintDialog(Press::Many));
+    b.paint();
+    press(&mut b, Action::PrintDialog(Press::Sheet(1)));
+    assert_eq!((dialog(&b).many, dialog(&b).sheet), (false, 1));
+    // Not all the options fit in a low window: the wheel brings the last one, and the keyboard its own.
+    let low = |b: &mut Bench| b.app.paint(&mut vec![0; 900 * 420], 900, 420, 1.);
+    low(&mut b);
+    let there = |b: &Bench, f: Row| {
+        let i = dialog(b).rows.iter().position(|x| *x == f).unwrap() as u8;
+        b.app.areas.iter().any(|z| matches!(z.1, Action::PrintDialog(Press::Choice(k, _) | Press::Toggle(k) | Press::Step(k, _)) if k == i))
+    };
+    assert!(there(&b, Row::Copies) && !there(&b, Row::Grey));
+    b.app.move_to(80., 200.);
+    for _ in 0..20 {
+        b.app.wheel(0., 50., Mods::default());
+    }
+    low(&mut b);
+    assert!(!there(&b, Row::Copies) && there(&b, Row::Grey));
+    go_to(&mut b, Row::Copies);
+    low(&mut b);
+    assert!(there(&b, Row::Copies));
+    let _ = std::fs::remove_dir_all(cups);
+    let _ = std::fs::remove_dir_all(d);
 }

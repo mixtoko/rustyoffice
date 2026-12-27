@@ -26,6 +26,8 @@ mod function_wizard;
 mod cell_styles;
 pub(in crate::ui) use cell_styles::style_label;
 mod chart;
+#[cfg(test)]
+pub(in crate::ui) use chart::quick::Extra;
 pub(in crate::ui) use chart::quick::OfChart;
 pub(super) use chart::{edit_chart, has_trends, new_chart, Place as ChartPlace};
 mod grid;
@@ -65,6 +67,8 @@ mod protect;
 mod validation;
 #[cfg(test)]
 mod untouched_tests;
+#[cfg(test)]
+mod focus_tests;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Act {
@@ -520,6 +524,17 @@ impl Dialog {
             c.all();
         }
         d
+    }
+    #[cfg(test)]
+    pub fn title_text(&self) -> String {
+        self.what.title()
+    }
+    /// The keyboard goes to that control; in a field, what is typed replaces what it says.
+    pub fn focus_on(&mut self, id: u8) {
+        self.focus = id;
+        if let Some(c) = self.fields.get_mut(&id) {
+            c.all();
+        }
     }
     /// Another dialog on top of this one, from the same tab.
     pub fn over(&mut self, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) {
@@ -1243,7 +1258,7 @@ impl App {
     pub(super) fn dialog_box(&mut self, o: &mut Vec<Command>, d: &mut Dialog, mut rows: Vec<Vec<Control>>, aw: f32, ah: f32, t: &Theme) {
         let w = self.fit_rows(&mut rows, d.what.width(), aw - 8.);
         let body: f32 = rows.iter().map(Self::row_height).sum();
-        let note = d.note.as_ref().map(|n| crate::lang::message(n).into_owned()).map_or(vec![], |n| self.lines(&n, w - 32., SIZE, 3));
+        let note = d.note.as_ref().map(|n| crate::lang::sentence(n)).map_or(vec![], |n| self.lines(&n, w - 32., SIZE, 3));
         let around = 46. + if note.is_empty() { 0. } else { 6. + 18. * note.len() as f32 } + 50.;
         let h = (around + body).min((ah - 8.).max(around + 60.));
         // Fixed top: it does not jump when the page changes.

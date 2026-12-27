@@ -169,7 +169,7 @@ const BOTH: &[Feature] = &[
         e.set_crop(i, id, [0.1, 0.1, 0.2, 0.], [100., 100., 200., 150.])
     }),
     ("table", &[("<table:table>|<table:table ", 1), ("celda", 3), ("table:number-columns-spanned=\"2\"", 1)], &["celda"], |e, i| {
-        let c = |t: &str| NewCell { text: t.into(), bold: true, italic: false, color: Some(0xAA0000), fill: Some(0xFFFFCC), align: "ctr" };
+        let c = |t: &str| NewCell { text: t.into(), bold: true, italic: false, color: Some(0xAA0000), fill: Some(0xFFFFCC), align: "ctr", ..Default::default() };
         let id = e.insert_cells(i, &[vec![c("celda <1>"), c("celda & 2")], vec![c("celda 3"), c("")], vec![c("x"), c("y")]])?;
         e.merge_cells(i, id, CellRange { row: 2, col: 0, last_row: 2, last_col: 1 })?;
         let b: Border = Some((2., 0x0000AA, 0));

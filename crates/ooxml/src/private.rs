@@ -575,7 +575,7 @@ fn what(root: Root, up: &[&str], name: &str, attrs: &[Attr], text: &str, held: b
         Root::App if up.len() == 1 && matches!(n, "Manager" | "Company" | "TotalTime") => return Do::Drop,
         Root::App if up.len() == 1 && n == "Template" => return file_name(leaf(text)).map_or(Do::Nothing, |f| Do::Text(f.into())),
         Root::Custom if n == "property" && value("name").is_some_and(of_office) => return Do::Drop,
-        Root::Meta if n == "user-defined" && value("name").is_some_and(of_office) => return Do::Drop,
+        Root::Meta if n == "user-defined" && value("name").is_some_and(|v| of_office(v) || matches!(v, "Company" | "Manager")) => return Do::Drop,
         Root::Meta if parent == "meta" && matches!(n, "initial-creator" | "creator" | "printed-by" | "print-date" | "editing-duration" | "template") => {
             if matches!(n, "initial-creator" | "creator" | "printed-by") {
                 who.goes(leaf(text));

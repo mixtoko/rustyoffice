@@ -98,6 +98,8 @@ pub enum Message {
     Lighter(u64, Box<lighter::Outcome>),
     /// A master document made from the text of a tab, and how many chapters it has.
     Master(u64, master::Made),
+    /// The slides of a tab, read to be edited.
+    Slides(super::impress::early_editor::Asked, Box<presentation::edit::Editor>),
 }
 
 #[derive(Default)]
@@ -217,6 +219,7 @@ impl App {
             Message::Mail(id, f, r) => self.mail_done(id, f, r),
             Message::Lighter(n, r) => self.lighter_done(n, r),
             Message::Master(id, r) => self.master_done(id, r),
+            Message::Slides(asked, e) => self.read_to_edit_done(asked, *e),
         }
     }
     /// Keys for our panels, which take them all.

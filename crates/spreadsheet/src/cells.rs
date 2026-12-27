@@ -568,12 +568,23 @@ impl Editor {
         }
         t
     }
-    /// Width, in pixels, of several columns: first, last and width of each span.
+    /// Width by hand, in pixels, of several columns: first, last and width of each span.
     pub fn widths_of(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, f32)]) -> R<()> {
+        self.widths_held(l, i, v, true)
+    }
+    /// The width that what is in the columns needs: they go on growing with it.
+    pub fn fitted_widths(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, f32)]) -> R<()> {
+        self.widths_held(l, i, v, false)
+    }
+    fn widths_held(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, f32)], held: bool) -> R<()> {
         let (Some(first), Some(end)) = (v.first(), v.last()) else { return Ok(()) };
         crate::protection::allowed(&l.sheets[i], crate::protection::Permission::FormatColumns)?;
         if self.is_csv() {
-            v.iter().for_each(|x| Arc::make_mut(&mut l.sheets[i]).width.set(x.0, x.1, x.2.clamp(0., 1790.)));
+            let h = Arc::make_mut(&mut l.sheets[i]);
+            for x in v {
+                h.width.set(x.0, x.1, x.2.clamp(0., 1790.));
+                h.hold_widths(x.0, x.1, held);
+            }
             return Ok(());
         }
         self.whole(l, (i, Range { f0: 0, c0: first.0, f1: MAX_ROWS - 1, c1: end.1 }), |s, l| {
@@ -581,6 +592,7 @@ impl Editor {
             for (a, b, w) in v {
                 let w = w.clamp(0., 1790.);
                 h.width.set(*a, *b, w);
+                h.hold_widths(*a, *b, held);
                 s.k[i].column((*a, *b, Some(w), None));
             }
             Ok(())
@@ -730,36 +742,98 @@ impl Editor {
         self.change_with_rules(l, i, o, focus, rules)
     }
     /// Continues what the first cells of the range start, as the fill handle does, towards that side.
-    pub fn auto_fill(&mut self, l: &mut Workbook, i: usize, r: Range, side: Side) -> R<Range> {
+    /// `keep`: only up to the next cell with something; else, it is written over.
+    pub fn auto_fill(&mut self, l: &mut Workbook, i: usize, r: Range, side: Side, keep: bool) -> R<Range> {
         let r = if is_column(r) || is_row(r) { l.sheets[i].in_use(r) } else { r };
         let h = &l.sheets[i];
         let vertical = matches!(side, Side::Down | Side::Up);
         let len = if vertical { r.f1 - r.f0 + 1 } else { r.c1 - r.c0 + 1 };
-        // The leading lines with something in all their cells.
-        let line = |k: u32| match side {
-            Side::Down => Range { f0: r.f0, f1: r.f0 + k, ..r },
-            Side::Up => Range { f0: r.f1 - k, f1: r.f1, ..r },
-            Side::Right => Range { c0: r.c0, c1: r.c0 + k, ..r },
-            Side::Left => Range { c0: r.c1 - k, c1: r.c1, ..r },
+        let full = |(f, c): (u32, u32)| h.cell(f, c).is_some_and(crate::Cell::is_written);
+        // The first cells of each column, or row, with something in all of them: each goes on with its own.
+        let begun = |x: u32| {
+            let written = |k: &u32| match side {
+                Side::Down => full((r.f0 + k, x)),
+                Side::Up => full((r.f1 - k, x)),
+                Side::Right => full((x, r.c0 + k)),
+                Side::Left => full((x, r.c1 - k)),
+            };
+            (0..len.min(1000)).take_while(written).count() as u32
         };
-        let any = |k: u32| h.in_range(line(k)).filter(|x| x.1.kind != Kind::Blank).count();
-        let mut n = 0;
-        let mut had = 0;
-        while n < len.min(1000) {
-            let now = any(n);
-            if now == had {
-                break;
+        let lines = if vertical { (r.c0, r.c1) } else { (r.f0, r.f1) };
+        let mut v: Vec<(u32, u32, u32)> = vec![];
+        for x in lines.0..=lines.1 {
+            match (begun(x), v.last_mut()) {
+                (n, Some(u)) if u.2 == n => u.1 = x,
+                (n, _) => v.push((x, x, n)),
             }
-            (had, n) = (now, n + 1);
         }
-        if n == 0 {
+        if v.iter().all(|x| x.2 == 0) {
             return Err("La primera celda está vacía: no hay nada que continuar".into());
         }
-        if n == len {
+        if !keep && v.iter().all(|x| x.2 == 0 || x.2 == len) {
             // All full: only the first line starts it.
-            n = 1;
+            v.iter_mut().for_each(|x| x.2 = x.2.min(1));
         }
-        self.fill_in(l, i, line(n - 1), r)?;
+        // Those with nothing go with the ones before, for their looks; one that begins with a gap stays as it is.
+        let most = v.iter().map(|x| x.2).filter(|n| (1..len).contains(n)).max().unwrap_or(1);
+        let mut used: Vec<u32> = vec![];
+        if v.iter().any(|x| x.2 == 0) {
+            used = h.in_range(r).filter(|x| x.1.is_written()).map(|(f, x)| if vertical { x.col as u32 } else { f }).collect::<std::collections::HashSet<_>>().into_iter().collect();
+            used.light_sort();
+        }
+        // How far each gets: to the next cell with something, if it is to stay.
+        let mut ends: std::collections::HashMap<u32, u32> = Default::default();
+        if keep {
+            for (f, x) in h.in_range(r).filter(|x| x.1.is_written()) {
+                let c = x.col as u32;
+                let (k, n) = match side {
+                    Side::Down => (c, f - r.f0),
+                    Side::Up => (c, r.f1 - f),
+                    Side::Right => (f, c - r.c0),
+                    Side::Left => (f, r.c1 - c),
+                };
+                if v.get(v.partition_point(|x| x.1 < k)).is_some_and(|x| n >= x.2) {
+                    ends.entry(k).and_modify(|e| *e = n.min(*e)).or_insert(n);
+                }
+            }
+        }
+        let mut parts: Vec<(u32, u32, u32, u32)> = vec![];
+        for x in v.into_iter().flat_map(|x| if x.2 == 0 { (x.0..=x.1).filter(|k| used.binary_search(k).is_err()).map(|k| (k, k, most)).collect() } else { vec![x] }).filter(|x| x.2 < len) {
+            for k in x.0..=x.1 {
+                let end = ends.get(&k).copied().unwrap_or(len);
+                if end <= x.2 {
+                    continue;
+                }
+                match parts.last_mut() {
+                    Some(u) if (u.2, u.3) == (x.2, end) && u.1 + 1 == k => u.1 = k,
+                    _ => parts.push((k, k, x.2, end)),
+                }
+            }
+        }
+        let before = self.version();
+        self.joined(l, |s, l| {
+            for (a, b, n, end) in parts {
+                let to = match side {
+                    Side::Down => Range { c0: a, c1: b, f1: r.f0 + end - 1, ..r },
+                    Side::Up => Range { c0: a, c1: b, f0: r.f1 + 1 - end, ..r },
+                    Side::Right => Range { f0: a, f1: b, c1: r.c0 + end - 1, ..r },
+                    Side::Left => Range { f0: a, f1: b, c0: r.c1 + 1 - end, ..r },
+                };
+                let from = match side {
+                    Side::Down => Range { f1: r.f0 + n - 1, ..to },
+                    Side::Up => Range { f0: r.f1 - (n - 1), ..to },
+                    Side::Right => Range { c1: r.c0 + n - 1, ..to },
+                    Side::Left => Range { c0: r.c1 - (n - 1), ..to },
+                };
+                s.fill_in(l, i, from, to)?;
+            }
+            Ok(())
+        })?;
+        // Undone, all of it is chosen.
+        let changed = before != self.version();
+        if let Some(p) = self.done.last_mut().filter(|_| changed) {
+            p.focus = (i, r);
+        }
         Ok(r)
     }
 }
@@ -768,6 +842,9 @@ pub(crate) type Change = (u32, u32, Option<Content>, Option<u16>);
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::data::{Series, Start};
+    use crate::eval::{cell_value, Value};
+    use crate::fill::{begun, Begun};
     use crate::validation::{Class, Validation};
     use ooxml::Package;
 
@@ -792,6 +869,112 @@ mod tests {
     fn reread(e: &mut Editor, l: &Workbook) -> Workbook {
         let b = e.bytes(l).unwrap();
         Workbook::from_package(&mut ooxml::Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap()
+    }
+    fn num(l: &Workbook, a: &str) -> f64 {
+        match cell_value(l, &l.sheets[0], r(a).f0, r(a).c0) {
+            Value::Num(x) => x,
+            x => panic!("{a}: {x:?}"),
+        }
+    }
+    /// Going on with some hours or decimals gives those that would be typed, as the handle does.
+    #[test]
+    fn what_begins_a_series_stays_and_goes_on_exact() {
+        for (a, b, format, typed) in [
+            ("8:00", "8:10", true, vec![(2, "8:20"), (12, "10:00"), (90, "23:00")]),
+            ("0:20", "0:40", true, vec![(2, "1:00"), (50, "17:00")]),
+            ("8:00:01", "8:00:02", true, vec![(59, "8:01:00")]),
+            ("8,1", "8,4", false, vec![(4, "9,3"), (40, "20,1")]),
+            ("9,1", "9,2", false, vec![(2, "9,3"), (59, "15"), (90, "18,1")]),
+            ("0,1", "0,2", false, vec![(2, "0,3"), (69, "7")]),
+            ("1000000,01", "1000000,02", false, vec![(50, "1000000,51")]),
+        ] {
+            let (mut l, mut e) = workbook(&[("A1", a), ("A2", b), ("C1", a), ("C2", b)], "");
+            let was = (num(&l, "A1"), num(&l, "A2"));
+            let h = l.sheets[0].clone();
+            let Some(Begun::Step(d)) = begun(&l, &h, r("A1:A100"), Side::Down, false) else { panic!("{a}") };
+            e.series(&mut l, 0, r("A1:A100"), Side::Down, Series::Linear, d, None, Start::Begun).unwrap();
+            e.fill_in(&mut l, 0, r("C1:C2"), r("C1:C100")).unwrap();
+            assert_eq!((num(&l, "A1"), num(&l, "A2")), was, "{a}");
+            for (n, t) in typed {
+                e.write(&mut l, 0, vec![(0, 4, t.into())]).unwrap();
+                let far = |c: &str| num(&l, &format!("{c}{}", n + 1));
+                assert_eq!((far("A"), far("C")), (num(&l, "E1"), num(&l, "E1")), "{a} {t}");
+            }
+            if format {
+                e.write(&mut l, 0, vec![(0, 5, "=A2=NSHORA(HORA(A2);MINUTO(A2);SEGUNDO(A2))".into())]).unwrap();
+                assert_eq!(show(&l, "F1"), "VERDADERO");
+            }
+        }
+        // A third is not written with twelve digits.
+        assert_eq!(crate::fill::along(0., 1. / 3., 3., false), 1.);
+        // What was a formula still is, and undoing takes only the new ones.
+        let (mut l, mut e) = workbook(&[("A1", "1"), ("A2", "=A1+2")], "");
+        e.series(&mut l, 0, r("A1:A4"), Side::Down, Series::Linear, 2., None, Start::Begun).unwrap();
+        assert_eq!((formula(&l, "A2"), show(&l, "A4")), ("A1+2".into(), "7".into()));
+        e.undo(&mut l, false);
+        assert_eq!((show(&l, "A2"), show(&l, "A3")), ("3".into(), "".into()));
+        // All of it was already there up to the limit.
+        assert_eq!(e.series(&mut l, 0, r("A1:A9"), Side::Down, Series::Linear, 2., Some(3.), Start::Begun).unwrap(), r("A1:A2"));
+    }
+    /// Neither does a text, nor what comes after a gap.
+    #[test]
+    fn a_series_stops_at_what_is_written() {
+        let cells = [("A1", "Name"), ("A2", "n0"), ("B1", "q"), ("B2", "v"), ("D1", "lunes"), ("D4", "fin"), ("E1", "x1"), ("E2", "x2"), ("F1", "1"), ("F4", "=2+2"), ("G1", "3"), ("G2", "dos")];
+        let (mut l, mut e) = workbook(&cells, "");
+        let was = |l: &Workbook| cells.iter().map(|x| show(l, x.0)).collect::<Vec<_>>();
+        let before = was(&l);
+        for (range, side) in [("A1:A2", Side::Down), ("A1:B1", Side::Right), ("A1:B2", Side::Up), ("D1:E6", Side::Down)] {
+            e.auto_fill(&mut l, 0, r(range), side, true).unwrap();
+            assert_eq!(was(&l), before, "{range}");
+        }
+        assert_eq!((show(&l, "D3"), show(&l, "D5"), show(&l, "E6")), ("miércoles".into(), "".into(), "x6".into()));
+        e.series(&mut l, 0, r("F1:G6"), Side::Down, Series::Linear, 1., None, Start::Begun).unwrap();
+        assert_eq!(was(&l), before);
+        assert_eq!((show(&l, "F3"), show(&l, "F5"), show(&l, "G3")), ("3".into(), "".into(), "".into()));
+        e.undo(&mut l, false);
+        e.undo(&mut l, false);
+        assert_eq!((show(&l, "F3"), show(&l, "D3"), was(&l)), ("".into(), "".into(), before));
+        // Backwards too.
+        e.write(&mut l, 0, vec![(9, 7, "a".into()), (9, 10, "k9".into())]).unwrap();
+        e.auto_fill(&mut l, 0, r("G10:K10"), Side::Left, true).unwrap();
+        assert_eq!((show(&l, "H10"), show(&l, "I10"), show(&l, "G10")), ("a".into(), "k7".into(), "".into()));
+    }
+    /// Some columns are full and another one is empty: there is nothing to go on with, nor to change.
+    #[test]
+    fn an_empty_column_next_to_full_ones() {
+        for (first, range, side) in [(1, "A1:C3", Side::Down), (5, "A5:C7", Side::Down), (5, "A5:C7", Side::Up)] {
+            let v: Vec<(String, String)> = (0..3).flat_map(|k| [(format!("A{}", first + k), format!("n{}", k * k)), (format!("B{}", first + k), format!("{}", 7 - k * k))]).collect();
+            let cells: Vec<(&str, &str)> = v.iter().map(|x| (x.0.as_str(), x.1.as_str())).collect();
+            for keep in [true, false] {
+                let (mut l, mut e) = workbook(&cells, "");
+                e.auto_fill(&mut l, 0, r(range), side, keep).unwrap();
+                assert!(!keep || cells.iter().all(|x| show(&l, x.0) == x.1), "{range}");
+                assert!((first..first + 3).all(|k| show(&l, &format!("C{k}")).is_empty()), "{range}");
+            }
+        }
+        // And a row.
+        let (mut l, mut e) = workbook(&[("A1", "1"), ("B1", "7"), ("A3", "2"), ("B3", "9")], "");
+        e.auto_fill(&mut l, 0, r("A1:B3"), Side::Right, true).unwrap();
+        assert_eq!((show(&l, "B3"), show(&l, "A2")), ("9".into(), "".into()));
+    }
+    /// Columns with more cells written than others: each one goes on with its own.
+    #[test]
+    fn each_column_goes_on_with_what_it_has() {
+        let cells = [("A1", "0,1"), ("A2", "0,2"), ("B1", "10"), ("B2", "8"), ("C1", "2"), ("C2", "4"), ("C3", "6"), ("D1", "lunes"), ("F3", "x")];
+        let (mut l, mut e) = workbook(&cells, "");
+        let before = all(&l);
+        e.auto_fill(&mut l, 0, r("A1:F6"), Side::Down, false).unwrap();
+        for (a, t) in cells.into_iter().chain([("A3", "0,3"), ("A6", "0,6"), ("B6", "0"), ("C6", "12"), ("D3", "miércoles"), ("E6", ""), ("F1", ""), ("F4", "")]) {
+            assert_eq!(show(&l, a), t, "{a}");
+        }
+        assert_eq!(e.undo(&mut l, false), Some((0, r("A1:F6"))));
+        assert_eq!(all(&l), before);
+        assert_eq!(e.undo(&mut l, true), Some((0, r("A1:F6"))));
+        assert_eq!(show(&l, "C6"), "12");
+        // To a side, and backwards.
+        let (mut l, mut e) = workbook(&[("F1", "1"), ("E1", "2"), ("F2", "5"), ("E2", "10"), ("D2", "15")], "");
+        e.auto_fill(&mut l, 0, r("A1:F2"), Side::Left, false).unwrap();
+        assert_eq!((show(&l, "A1"), show(&l, "D2"), show(&l, "A2")), ("6".into(), "15".into(), "30".into()));
     }
     /// What a sheet has, to compare before and after.
     fn all(l: &Workbook) -> String {
@@ -1036,12 +1219,12 @@ mod tests {
         e.fill_side(&mut l, 0, r("A5:B5"), Side::Left).unwrap();
         assert_eq!(["B1", "D5", "A5"].map(|a| show(&l, a)), ["5", "lunes", "lunes"]);
         // AutoFill goes on with what there is.
-        e.auto_fill(&mut l, 0, r("E2:E6"), Side::Down).unwrap();
+        e.auto_fill(&mut l, 0, r("E2:E6"), Side::Down, false).unwrap();
         assert_eq!((show(&l, "E4"), show(&l, "E6")), ("5".into(), "9".into()));
-        e.auto_fill(&mut l, 0, r("F5:H5"), Side::Right).unwrap_err();
-        e.series(&mut l, 0, r("G1:G4"), Side::Up, crate::data::Series::Linear, 2., None, Some(1.)).unwrap();
+        e.auto_fill(&mut l, 0, r("F5:H5"), Side::Right, false).unwrap_err();
+        e.series(&mut l, 0, r("G1:G4"), Side::Up, crate::data::Series::Linear, 2., None, crate::data::Start::Is(1.)).unwrap();
         assert_eq!(["G4", "G3", "G1"].map(|a| show(&l, a)), ["1", "3", "7"]);
-        e.series(&mut l, 0, r("G8:J8"), Side::Left, crate::data::Series::Geometric, 0.5, Some(2.), Some(8.)).unwrap();
+        e.series(&mut l, 0, r("G8:J8"), Side::Left, crate::data::Series::Geometric, 0.5, Some(2.), crate::data::Start::Is(8.)).unwrap();
         assert_eq!(["J8", "H8", "G8"].map(|a| show(&l, a)), ["8", "2", ""]);
     }
 
@@ -1082,7 +1265,7 @@ mod tests {
         e.undo(&mut l, false);
         time("fill down", || e.fill_side(&mut l, 0, Range { c0: 2, c1: 2, ..far }, Side::Down)).unwrap();
         e.undo(&mut l, false);
-        time("series", || e.series(&mut l, 0, Range { c0: 5, c1: 5, ..far }, Side::Down, crate::data::Series::Linear, 1., None, Some(1.))).unwrap();
+        time("series", || e.series(&mut l, 0, Range { c0: 5, c1: 5, ..far }, Side::Down, crate::data::Series::Linear, 1., None, crate::data::Start::Is(1.))).unwrap();
         e.undo(&mut l, false);
         time("height of all", || e.heights_of(&mut l, 0, &[(0, MAX_ROWS - 1)], Size::Pixels(30.))).unwrap();
         time("optimal height of all", || e.heights_of(&mut l, 0, &[(0, MAX_ROWS - 1)], Size::Optimal)).unwrap();

@@ -1,7 +1,7 @@
 //! Pictures that fill a shape again and again, and those used as bullets.
 use ooxml::light_sort::LightSort as _;
 use super::dom::{xml_escape, El};
-use super::model::{Bullet, BulletSize, Emu, Kind, Paragraph, Pres, Rect, Run, Shape, Tile};
+use super::model::{Bullet, BulletSize, Emu, Fill, Kind, Paragraph, Pres, Rect, Run, Shape, Tile};
 use ooxml::xml::Node;
 use std::fmt::Write as _;
 
@@ -254,4 +254,28 @@ pub(super) fn name_bullets(n: &mut Node, target: &dyn Fn(&str) -> Option<String>
         return;
     }
     n.children.iter_mut().for_each(|h| name_bullets(h, target));
+}
+
+/// Whether some picture cut to an outline will be a rectangle in other programs.
+pub(super) fn some_rectangle(p: &Pres) -> bool {
+    super::write_odp::every(p).any(|f| f.look.outline.as_ref().is_some_and(|o| o.0 != "rect") && cut_to_shape(f).is_none())
+}
+/// A picture cut to an outline, as ODF can say it: the shape, filled with the picture. A frame is always a
+/// rectangle there. Not when something would be lost: what is cropped or recoloured, mirrored, turned (LibreOffice
+/// does not turn what fills a shape), or more than a picture.
+pub(super) fn cut_to_shape(f: &Shape) -> Option<Shape> {
+    let Kind::Image { middle, clip } = &f.kind else { return None };
+    let (prst, aj) = f.look.outline.as_ref().filter(|o| o.0 != "rect")?;
+    let plain = ooxml::picture::Look { alpha: 1., ..f.look.seen.clone() }.is_plain() && *clip == [0.; 4] && !f.bbox.fh && !f.bbox.fv && f.bbox.rot == 0.;
+    let only = f.clip.is_none() && f.object.is_none() && f.map.is_none() && f.fill.is_none() && f.placeholder.is_none();
+    let told = [super::extras::TINT, super::extras::LEANS].iter().any(|k| super::extras::get(&f.extras, k).is_some());
+    if !plain || !only || told {
+        return None;
+    }
+    let mut cut = f.clone();
+    cut.fill = Some(Fill::Image { middle: *middle, tile: None, alpha: f.look.seen.alpha });
+    cut.kind = Kind::Geom { prst: prst.clone(), aj: aj.clone() };
+    cut.look.outline = None;
+    cut.look.seen = Default::default();
+    Some(cut)
 }

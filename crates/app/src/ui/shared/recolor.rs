@@ -31,7 +31,7 @@ impl App {
         let board = Rc::new(RefCell::new(Board::to_pick(points.data.clone(), points.clip, points.size)));
         self.shared.board = Some(board.clone());
         let fields = (0..MOST as u8).map(|k| (TOLERANCE + k, USUAL.to_string())).collect();
-        self.open_dialog(Box::new(Recolor { points, rows: [(None, Some(0xFFFFFF)); MOST], board, shown: vec![] }), fields, TOLERANCE);
+        self.open_dialog(Box::new(Recolor { points, rows: [(None, None); MOST], board, shown: vec![] }), fields, TOLERANCE);
     }
 }
 
@@ -157,7 +157,7 @@ mod tests {
         b.app.press(x, y, Mods::default(), 1);
         b.app.release(x, y);
         b.paint();
-        b.app.dialog_action(Act::Color(TO, None));
+        // One click takes a background away.
         let seen = |d: &[u8]| {
             let im = render::image_read::decode(d).unwrap().into_rgba8();
             (im.get_pixel(im.width() / 4, 50).0, im.get_pixel(im.width() * 3 / 4, 50).0)

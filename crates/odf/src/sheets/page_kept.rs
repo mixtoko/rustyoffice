@@ -101,8 +101,10 @@ const SETTINGS: [(&str, &str, &str); 7] = [
 ];
 /// Those of an ODS, as an attribute of `calcPr`.
 pub(super) fn settings_xlsx(n: &Node) -> String {
-    let v: Vec<String> = SETTINGS.iter().map(|s| (s, n.attr(s.0).unwrap_or(s.1))).filter(|(s, x)| *x != s.2 && good(s.0, x)).map(|(s, x)| format!("{}={x}", s.0)).collect();
-    if v.is_empty() { String::new() } else { format!(" ro:settings=\"{}\"", v.join(";")) }
+    // Excel says this one too, with another name.
+    let shown = if n.attr("precision-as-shown") == Some("true") { " fullPrecision=\"0\"" } else { "" };
+    let v: Vec<String> = SETTINGS.iter().map(|s| (s, n.attr(s.0).unwrap_or(s.1))).filter(|(s, x)| *x != s.2 && good(s.0, x) && s.0 != "precision-as-shown").map(|(s, x)| format!("{}={x}", s.0)).collect();
+    shown.to_string() + &if v.is_empty() { String::new() } else { format!(" ro:settings=\"{}\"", v.join(";")) }
 }
 fn good(k: &str, x: &str) -> bool {
     if k == "null-year" { x.len() <= 5 && x.bytes().all(|b| b.is_ascii_digit()) } else { matches!(x, "true" | "false") }
@@ -110,6 +112,7 @@ fn good(k: &str, x: &str) -> bool {
 /// The attributes of `table:calculation-settings`.
 pub(super) fn settings_odf(calc: Option<&Node>) -> String {
     let kept = calc.and_then(|c| c.plain_attr("ro:settings")).unwrap_or("");
-    let of = |k: &str| kept.split(';').take(20).filter_map(|x| x.split_once('=')).find(|x| x.0 == k && good(k, x.1)).map(|x| x.1);
+    let shown = calc.is_some_and(|c| matches!(c.attr("fullPrecision"), Some("0" | "false")));
+    let of = |k: &str| if k == "precision-as-shown" && shown { Some("true") } else { None }.or_else(|| kept.split(';').take(20).filter_map(|x| x.split_once('=')).find(|x| x.0 == k && good(k, x.1)).map(|x| x.1));
     SETTINGS.iter().map(|s| (s, of(s.0).unwrap_or(s.2))).filter(|(s, x)| *x != s.1).map(|(s, x)| format!(" table:{}=\"{x}\"", s.0)).collect()
 }

@@ -944,7 +944,8 @@ pub(crate) fn compute_with(l: &Workbook, d: &Definition, ask: Option<(u32, u32)>
         }
         (i.value(), Mark { format: matches!(i, Item::Num(_)).then(|| d.column(field)), ..NORMAL })
     };
-    let item_text = |field: usize, rk: u32| d.item_text(field, item_of(field, rk));
+    let dated: Vec<_> = row_levels.iter().chain(&col_levels).flatten().filter_map(|f| Some((*f, d.dated(l, *f)?))).collect();
+    let item_text = |field: usize, rk: u32| d.item_shown(dated.iter().find(|x| x.0 == field).map(|x| &x.1), field, item_of(field, rk));
     // The title of the subtotal of an item.
     let subtotal = |item: &str, by: Option<Function>, value: Option<usize>| match (by, value) {
         (None, None) => format!("{item} Total"),

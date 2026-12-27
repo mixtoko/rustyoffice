@@ -356,6 +356,17 @@ pub fn message(s: &str) -> Cow<'_, str> {
         l => message_in(l, s, 0),
     }
 }
+/// The same where it stands alone: with its capital, which those that go inside others do not have.
+/// The name of a file at the beginning stays as it is.
+pub fn sentence(s: &str) -> String {
+    let s = message(s);
+    let word = s.split_whitespace().next().unwrap_or("").trim_end_matches([',', '.', ':', ';']);
+    if word.contains(|c: char| !c.is_alphabetic() && c != '-') {
+        return s.into_owned();
+    }
+    let mut c = s.chars();
+    c.next().map(|x| x.to_uppercase().chain(c).collect()).unwrap_or_default()
+}
 fn message_in(l: Lang, s: &str, depth: u8) -> Cow<'_, str> {
     // The Spanish messages with data inside, a zero after each one.
     static TEMPLATES: OnceLock<String> = OnceLock::new();
@@ -364,6 +375,10 @@ fn message_in(l: Lang, s: &str, depth: u8) -> Cow<'_, str> {
     }
     if depth > 3 || s.len() > 2000 {
         return Cow::Borrowed(s);
+    }
+    let inner = unfinished(s);
+    if let Some(v) = inner.as_deref().and_then(|i| table(l).get(&[i])) {
+        return Cow::Owned(finished(v));
     }
     let mut found: Option<(&str, Vec<&str>)> = None;
     let all = TEMPLATES.get_or_init(|| inflate(include_bytes!(concat!(env!("OUT_DIR"), "/i18n_templates.z"))).unwrap_or_default());
@@ -380,6 +395,12 @@ fn message_in(l: Lang, s: &str, depth: u8) -> Cow<'_, str> {
         let args: Vec<&dyn Display> = v.iter().map(|x| x as &dyn Display).collect();
         return Cow::Owned(format_value(translate(l, t), &args));
     }
+    if let Some(i) = &inner {
+        let v = message_in(l, i, depth + 1);
+        if v != **i {
+            return Cow::Owned(finished(&v));
+        }
+    }
     // «Hoja1: warning», or an interface text already translated with an error after it.
     // Only at the outside and a few times, so that text full of colons costs nothing.
     for (i, _) in s.match_indices(": ").take(if depth == 0 { 6 } else { 0 }) {
@@ -390,6 +411,17 @@ fn message_in(l: Lang, s: &str, depth: u8) -> Cow<'_, str> {
         }
     }
     Cow::Borrowed(s)
+}
+
+/// A warning that was made a sentence, with its capital and its full stop, as it was before: so it is in the table.
+fn unfinished(s: &str) -> Option<String> {
+    let mut c = s.strip_suffix('.')?.chars();
+    let first = c.next().filter(|c| c.is_uppercase())?;
+    Some(first.to_lowercase().chain(c).collect())
+}
+fn finished(s: &str) -> String {
+    let mut c = s.chars();
+    c.next().into_iter().flat_map(char::to_uppercase).chain(c).chain(['.']).collect()
 }
 
 /// What each `{}` of a template stands for in `s`, if `s` was made with it.
@@ -512,6 +544,7 @@ thread_local! {
 #[cfg(test)]
 pub fn drawn(s: &str) {
     assert!(!s.contains(OWN), "the mark of a name is drawn: {s:?}");
+    assert!(!s.contains("::") || !tests::has_context(s), "the context of a text is drawn: {s:?}");
     DRAWN.with(|d| d.borrow_mut().push(s.to_string()));
 }
 #[cfg(test)]
@@ -529,6 +562,12 @@ mod tests {
     fn unescape(s: &str) -> String {
         s.replace("\\\\", "\0").replace("\\n", "\n").replace("\\t", "\t").replace('\0', "\\")
     }
+    /// Whether a text still has in front what says where its translation goes (`papel::Vertical`).
+    pub(super) fn has_context(s: &str) -> bool {
+        static CONTEXTS: OnceLock<std::collections::HashSet<&str>> = OnceLock::new();
+        let known = CONTEXTS.get_or_init(|| entries(EN_SOURCE).filter_map(|e| Some(e.0.split_once("::")?.0)).filter(|c| c.chars().all(char::is_alphabetic)).chain(["propio"]).collect());
+        s.match_indices("::").any(|(i, _)| known.contains(s[..i].rsplit(|c: char| !c.is_alphabetic()).next().unwrap_or("")))
+    }
     /// Lines of a table: `(Spanish, translation, line number)`, without comments or blanks.
     fn entries(s: &str) -> impl Iterator<Item = (&str, &str, usize)> {
         s.lines().enumerate().filter(|(_, l)| !l.is_empty() && !l.starts_with('#')).map(|(i, l)| {
@@ -537,6 +576,48 @@ mod tests {
         })
     }
 
+    /// In Spanish a text is drawn as it is in the code, so one with its context in front (`papel::Vertical`)
+    /// has to go through `menus::named`: the tables of the menus and of the ribbon do.
+    #[test]
+    fn a_context_is_never_seen() {
+        fn sources(d: &std::path::Path, v: &mut Vec<std::path::PathBuf>) {
+            for e in std::fs::read_dir(d).unwrap().map(|e| e.unwrap().path()) {
+                if e.is_dir() {
+                    sources(&e, v);
+                } else if e.extension().is_some_and(|x| x == "rs") {
+                    v.push(e);
+                }
+            }
+        }
+        let mut files = vec![];
+        let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        ["app", "spreadsheet", "ooxml", "presentation", "document", "odf"].iter().for_each(|c| sources(&crates.join(c).join("src"), &mut files));
+        assert!(files.len() > 500);
+        for f in files {
+            let name = f.to_string_lossy().replace('\\', "/");
+            if ["/menus/table.rs", "/menus/table/ribbon.rs", "/app/src/lang.rs", "/ui/guide.rs", "/my_bars/own.rs"].iter().any(|t| name.ends_with(t)) || name.contains("tests") {
+                continue;
+            }
+            for l in std::fs::read_to_string(&f).unwrap().lines() {
+                // Where a list has them, what draws it names them.
+                if l.starts_with("const NAMES") && name.ends_with("shared/diagram.rs") {
+                    continue;
+                }
+                for (i, _) in l.match_indices('"') {
+                    let rest = &l[i + 1..];
+                    let text = &rest[..rest.find('"').unwrap_or(0)];
+                    let key = text.find("::").is_some_and(|k| has_context(&text[..k + 2]) && text[..k].chars().all(char::is_alphabetic));
+                    assert!(!key || l[..i].ends_with("named("), "{name}: {text}");
+                }
+            }
+        }
+        for l in Lang::ALL {
+            for (es, _, _) in entries(EN_SOURCE).filter(|e| has_context(e.0)) {
+                assert!(!in_language(l, es).contains("::") || l == Lang::Es, "{} {es}", l.code());
+            }
+        }
+        assert!(has_context("Tipo: papel::Vertical") && !has_context("std::fmt") && !has_context("a :: b"));
+    }
     #[test]
     fn spanish_returns_same() {
         set_global(Lang::Es);
@@ -587,6 +668,25 @@ mod tests {
             assert_eq!(es.matches("{}").count(), tr.matches("{}").count(), "engine/en.tsv line {n}");
             assert!(!tr.is_empty(), "engine/en.tsv line {n}");
         }
+    }
+
+    /// The converters make a sentence of what they lost: it is the same message, with a capital and a full stop.
+    #[test]
+    fn messages_made_a_sentence() {
+        let mut n = 0;
+        for l in Lang::ALL.into_iter().filter(|l| *l != Lang::Es) {
+            for (es, _, _) in entries(EN_ENGINE).filter(|e| !e.0.ends_with('.') && e.0.starts_with(char::is_lowercase)) {
+                let es = unescape(es).replace("{}", "7");
+                let said = message_in(l, &finished(&es), 0).into_owned();
+                assert_eq!(said, finished(&message_in(l, &es, 0)), "{}: {es}", l.code());
+                n += 1;
+            }
+        }
+        assert!(n > 5000, "{n}");
+        let en = |s: &str| message_in(Lang::En, s, 0).into_owned();
+        assert_eq!(en("Algunas animaciones se cambian por la más parecida."), "Some animations are replaced with the closest one.");
+        assert_eq!(en("Hoja1: Algunas animaciones se cambian por la más parecida."), "Hoja1: Some animations are replaced with the closest one.");
+        assert_eq!(en("Texto de un usuario."), "Texto de un usuario.");
     }
 
     /// The engine messages in French and German, with data inside, and every language table

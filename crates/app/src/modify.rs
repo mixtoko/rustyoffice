@@ -16,9 +16,10 @@ pub fn watch<T>(f: impl FnOnce() -> T) -> (T, Modify) {
     (r, SEEN.with(|s| s.borrow_mut().take()).unwrap_or_default())
 }
 
-/// What the file being read says. Only looked at when a tab is being read.
+/// What the file being read says. Only looked at when a tab is being read. The file comes first: its
+/// translation, after it, may say that it is recommended and not that there is a password.
 pub fn note(f: impl FnOnce() -> Modify) {
-    if !SEEN.with(|s| s.borrow().is_some()) {
+    if !SEEN.with(|s| s.borrow().as_ref().is_some_and(|m| !m.any())) {
         return;
     }
     let m = f();
@@ -38,6 +39,7 @@ pub fn strip(b: Vec<u8>) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use encryption::modify::Verifier;
 
     #[test]
     fn only_notes_while_watched() {
@@ -47,6 +49,8 @@ mod tests {
             note(yes);
             // The translation of the same file says nothing.
             note(Modify::default);
+            // Or less than it.
+            note(|| Modify { recommended: true, verifier: Some(Verifier::Unknown) });
             7
         });
         assert_eq!((r, m), (7, yes()));

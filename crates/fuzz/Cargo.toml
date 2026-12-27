@@ -17,6 +17,7 @@ typing=["dep:app"]
 [dependencies]
 app={path="../app",features=["typing"],optional=true}
 ooxml.workspace=true
+spellcheck.workspace=true
 odf.workspace=true
 binary.workspace=true
 encryption.workspace=true

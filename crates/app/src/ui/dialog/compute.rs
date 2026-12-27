@@ -221,7 +221,7 @@ impl App {
             let (row, col) = (input(2)?, input(3)?);
             app.dialog_edit(|e, w| e.insert_data_table(&mut w.workbook, t.0, t.1, row, col))
         };
-        let mut f = Form::new("Operaciones múltiples", items, Box::new(apply));
+        let mut f = Form::new("Tabla de datos", items, Box::new(apply));
         f.labels = 220.;
         f.cells = &[(1, Points::Range), (2, Points::Cell), (3, Points::Cell)];
         f.width = 520.;

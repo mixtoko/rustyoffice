@@ -215,6 +215,7 @@ impl App {
             Ok(())
         });
         x.note = Some(match r {
+            Ok(()) if list.len() == 1 => crate::lang::tr("Tiempos guardados en 1 diapositiva").to_string(),
             Ok(()) => trf!("Tiempos guardados en {} diapositivas", list.len()),
             Err(e) => e,
         });

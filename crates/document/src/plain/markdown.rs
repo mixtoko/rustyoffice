@@ -285,7 +285,7 @@ impl Reader {
                 continue;
             }
             if rule(l) {
-                self.para(quote, Kind::Rule, vec![]);
+                self.para(quote, Kind::Rule(String::new()), vec![]);
                 i += 1;
                 continue;
             }
@@ -352,7 +352,7 @@ impl Reader {
                         rows.push(self.table_row(&c, &a, false));
                         i += 1;
                     }
-                    self.out.push(Node::Table(rows, quote, None));
+                    self.out.push(Node::Table(rows, quote, None, Default::default()));
                     continue;
                 }
             }
@@ -448,7 +448,7 @@ impl Reader {
     }
 
     fn table_row(&self, cells: &[String], a: &[Align], header: bool) -> Vec<Cell> {
-        a.iter().enumerate().map(|(i, a)| Cell { runs: cells.get(i).map(|c| self.inline(c, 0)).unwrap_or_default(), header, align: *a, cols: 1, rows: 1 }).collect()
+        a.iter().enumerate().map(|(i, a)| Cell { runs: cells.get(i).map(|c| self.inline(c, 0)).unwrap_or_default(), header, align: *a, cols: 1, rows: 1, fill: None }).collect()
     }
 
     // ---------- Inside a paragraph ----------
@@ -928,7 +928,7 @@ pub(super) fn write(v: &[Node], lost: &mut Lost) -> String {
     while i < v.len() {
         let p = match &v[i] {
             Node::Para(p) => p,
-            Node::Table(t, quote, _) => {
+            Node::Table(t, quote, ..) => {
                 separate(&mut o, *quote, 0);
                 table(&mut o, t, &"> ".repeat(*quote as usize), lost);
                 before = None;
@@ -970,7 +970,7 @@ pub(super) fn write(v: &[Node], lost: &mut Lost) -> String {
                 before = None;
                 continue;
             }
-            Kind::Rule => {
+            Kind::Rule(_) => {
                 separate(&mut o, p.quote, p.inside);
                 // At the start of the file `---` would be the front matter.
                 let mark = if o.is_empty() { "***" } else { "---" };

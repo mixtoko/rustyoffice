@@ -107,7 +107,7 @@ pub(super) struct EditState {
     /// What all the selection is, of this version of the document.
     every: std::cell::Cell<Option<(u64, Selection, Every)>>,
     /// Page of the cursor, to start looking there for the text that has it now.
-    near: usize,
+    pub(super) near: usize,
     /// For which paragraph, object chosen and version it was last looked at whether a shape is seen straight.
     looked: (u32, u32, u64),
     /// The shape has turned under the mouse since it was pressed.
@@ -294,15 +294,32 @@ impl WordView {
     pub fn mend(&mut self) -> bool {
         self.editing.as_mut().is_some_and(|e| e.ed.mend())
     }
+    /// The boxes that grow with their text, written as they are seen now (`Editor::settle_boxes`).
+    fn settle_boxes(&mut self) {
+        let Some(e) = self.editing.as_ref().map(|e| &e.ed) else { return };
+        let mut v = vec![];
+        for o in self.pages.iter().flat_map(|p| &p.objects) {
+            let Some(c) = e.paragraph(o.source.p).and_then(|p| object_in(p, o.source.begin)).filter(|c| matches!(c.drawing, document::Drawing::Grows(_))) else { continue };
+            if let Some(id) = e.object_at(TextPos { p: o.source.p, i: o.source.begin }) {
+                v.push((id, o.bbox[3] > c.height + 0.2));
+            }
+        }
+        if let Some(e) = self.editing.as_mut().filter(|_| !v.is_empty()) {
+            e.ed.settle_boxes(&v);
+        }
+    }
     pub fn bytes(&mut self) -> Result<Vec<u8>, String> {
+        self.settle_boxes();
         self.editing.as_mut().ok_or("sin cambios")?.ed.bytes()
     }
     /// See `Editor::held`.
     pub fn held(&mut self) -> Option<document::edit::Held> {
+        self.settle_boxes();
         self.editing.as_mut()?.ed.held()
     }
     /// See `Editor::held_bytes`.
     pub fn held_bytes(&mut self) -> Result<Vec<u8>, String> {
+        self.settle_boxes();
         self.editing.as_mut().ok_or("sin cambios")?.ed.held_bytes()
     }
     /// The first paragraph styles to choose, without making a list of all.
@@ -415,7 +432,10 @@ impl WordView {
             for (txt, t) in g.texts.iter().enumerate().filter(|x| x.1.source.p == s.p) {
                 let (a, b) = (t.source.begin, t.until());
                 if a <= s.i && (s.i < b || a == b && a == s.i) {
-                    return Some(Pos { page_idx, txt, byte: t.byte_of(s.i) });
+                    // A place that is remembered may be in the middle of a letter written since then.
+                    let byte = t.byte_of(s.i);
+                    let byte = if t.source.fixed { byte } else { t.shape.text.floor_char_boundary(byte) };
+                    return Some(Pos { page_idx, txt, byte });
                 }
                 // Otherwise, the end of the last thing before it.
                 if b <= s.i && best.is_none_or(|m| m.0 <= b) {
@@ -528,6 +548,16 @@ impl WordView {
                 f.1 = y;
             }
         }
+    }
+
+    /// The page of the cursor has just begun: it is seen with the end of the one before, and not only its edge.
+    pub(crate) fn reveal_page(&mut self) {
+        let Some((_, b)) = self.sel.filter(|_| self.area[3] > 0.) else { return };
+        let top = self.top(b.page_idx) - self.area[3] as f64 / 3.;
+        if self.y < top {
+            self.scroll_to(true, top);
+        }
+        self.reveal_cursor();
     }
 
     // ---------- Changes ----------
@@ -714,6 +744,11 @@ impl WordView {
         let v = self.editing.as_mut().map(|e| std::mem::take(&mut e.pending)).unwrap_or_default();
         self.edit(f, |e, sel| e.write(sel, s, &v))
     }
+    /// The same, and the space after some words that was chosen with them stays.
+    pub fn write_on_words(&mut self, f: &mut Fonts, s: &str) -> Result<(), String> {
+        let v = self.editing.as_mut().map(|e| std::mem::take(&mut e.pending)).unwrap_or_default();
+        self.edit(f, |e, sel| e.write_on_words(sel, s, &v))
+    }
     /// The same over what comes next.
     pub fn write_over(&mut self, f: &mut Fonts, s: &str) -> Result<(), String> {
         let v = self.editing.as_mut().map(|e| std::mem::take(&mut e.pending)).unwrap_or_default();
@@ -785,12 +820,12 @@ impl WordView {
             e.styles = e.ed.style_names();
         }
     }
-    pub fn crop(&self) -> Option<Clip> {
+    pub fn crop(&self, cut: bool) -> Option<Clip> {
         let (e, s) = (self.editing.as_ref()?, self.selection().ok()?);
         if self.has_ranges() {
             return e.ed.copy_ranges(&[self.more_texts(), vec![s]].concat());
         }
-        e.ed.copy(s)
+        if cut { e.ed.copy_to_cut(s) } else { e.ed.copy(s) }
     }
     /// Replaces the current match or all of them. Returns how many.
     pub fn replace(&mut self, f: &mut Fonts, de: &str, a: &str, look: &search::Format, all: bool) -> Result<usize, String> {
@@ -1157,7 +1192,7 @@ impl WordView {
         self.sel = Some((if extend { a } else { p }, p));
         if let Some(e) = &mut self.editing {
             (e.column, e.pending) = (new_col, vec![]);
-            e.ed.close_group();
+            e.ed.cursor_left();
         }
         self.reveal_cursor();
         true
@@ -1166,7 +1201,7 @@ impl WordView {
     pub(super) fn cursor_moved(&mut self) {
         if let Some(e) = &mut self.editing {
             (e.column, e.pending, e.hollow) = (None, vec![], None);
-            e.ed.close_group();
+            e.ed.cursor_left();
         }
     }
 }
@@ -1222,4 +1257,17 @@ mod tests {
         v.write(&mut f, "y").unwrap();
         assert_eq!(v.sel.unwrap().1.page_idx, 0);
     }
+}
+
+/// The object at a place of a paragraph.
+pub(super) fn object_in(p: &document::Paragraph, at: u32) -> Option<&document::Object> {
+    let mut i = 0;
+    for c in &p.chunks {
+        match &c.content {
+            RunContent::Object(o) if i == at => return Some(o),
+            _ if i > at => return None,
+            x => i += x.len() as u32,
+        }
+    }
+    None
 }

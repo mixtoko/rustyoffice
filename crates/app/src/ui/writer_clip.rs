@@ -38,6 +38,8 @@ struct Out {
     key: Name,
     /// It stops inside its last paragraph.
     partial: bool,
+    /// They are whole words of a paragraph.
+    words: bool,
     /// `None` if they do not fit: it can only be pasted in this window.
     parts: Option<Parts>,
     /// What there is for those that do not understand this.
@@ -56,12 +58,13 @@ impl Render for Out {
         let inner = if self.others.formats().contains(&mime) { self.others.render(mime).unwrap_or_default() } else { vec![] };
         // Only now, if anybody asks. Empty, it says that they are missing.
         let data = self.parts.as_ref().and_then(|p| p.lock().ok()?.whole().ok()?.write().ok()).filter(|b| b.len() <= MAX_COPY).unwrap_or_default();
-        Some([MARK, &self.key, &[self.partial as u8], &(inner.len() as u32).to_le_bytes(), &inner, &data].concat())
+        Some([MARK, &self.key, &[self.partial as u8 | (self.words as u8) << 1], &(inner.len() as u32).to_le_bytes(), &inner, &data].concat())
     }
 }
 struct Read<'a> {
     key: Name,
     partial: bool,
+    words: bool,
     inner: &'a [u8],
     data: &'a [u8],
 }
@@ -71,7 +74,7 @@ fn read(b: &[u8]) -> Option<Read<'_>> {
     let (&[partial], b) = b.split_first_chunk::<1>()?;
     let (n, b) = b.split_first_chunk::<4>()?;
     let (inner, data) = b.split_at_checked(u32::from_le_bytes(*n) as usize)?;
-    Some(Read { key: *key, partial: partial != 0, inner, data })
+    Some(Read { key: *key, partial: partial & 1 != 0, words: partial & 2 != 0, inner, data })
 }
 /// What a copy of a document has for the sheets and the slides, that only take some of it. Any other
 /// is as it was.
@@ -135,7 +138,7 @@ impl App {
                     Some(b) => Arc::new(clip::Both(Arc::new(clip::Ready(clip::SHAPES, Arc::new(b))), others)) as Arc<dyn Render>,
                     None => others,
                 };
-                self.keep_copy(clip, named, w, true, others);
+                self.keep_copy(clip, named, w, (true, false), others);
             }
             Err(e) if cut || known.is_none() => {
                 self.notify(trf!("No se ha copiado: {}", crate::lang::message(&e)));
@@ -180,13 +183,13 @@ impl App {
             presentation::edit::shapes_of_a_text(&s.xml, &s.pictures, &s.links, &s.charts, s.theme.as_deref())
         })
     }
-    fn keep_copy(&mut self, clip: Arc<Clip>, named: Vec<(String, u64)>, w: Carried, partial: bool, others: Arc<dyn Render>) {
+    fn keep_copy(&mut self, clip: Arc<Clip>, named: Vec<(String, u64)>, w: Carried, (partial, words): (bool, bool), others: Arc<dyn Render>) {
         let Some(tab) = self.tabs.get(self.current).map(|p| p.id) else { return };
         self.writer_editor(|e| e.keep_for(&clip));
         let key = new_key();
         let parts = w.parts.map(|q| Arc::new(Mutex::new(q)));
         self.writer_copy = Some(Copied { tab, key, clip, parts: parts.clone(), named });
-        self.outgoing = Some(Arc::new(Out { key, partial, parts: parts.filter(|_| w.size <= MAX_COPY), others }));
+        self.outgoing = Some(Arc::new(Out { key, partial, words, parts: parts.filter(|_| w.size <= MAX_COPY), others }));
     }
     /// How they look together, for the programs that only take pictures.
     fn drawn_together(&mut self, d: &document::Document, chosen: &[(u32, [f32; 4])]) -> Option<Picture> {
@@ -200,11 +203,11 @@ impl App {
     /// After copying text: it is also offered whole, with its drawings and all that the web pages do not
     /// say of its paragraphs. `false` if it has drawings, or tables with
     /// a place of their own, and that cannot be.
-    pub(super) fn copy_whole_text(&mut self, clip: &Arc<Clip>) -> bool {
+    pub(super) fn copy_whole_text(&mut self, clip: &Arc<Clip>, words: bool) -> bool {
         let Some(others) = self.outgoing.clone() else { return true };
         match self.writer_editor(|e| Ok::<_, String>((e.carry(clip, &[])?, e.named_in(clip)))) {
             Some(Ok((w, named))) => {
-                self.keep_copy(clip.clone(), named, w, clip.is_partial(), others);
+                self.keep_copy(clip.clone(), named, w, (clip.is_partial(), words), others);
                 true
             }
             Some(Err(e)) if Editor::only_whole(clip) => {
@@ -236,21 +239,25 @@ impl App {
         }
         let (data, partial, keep) = (r.data.to_vec(), r.partial, self.keeps_look());
         self.pasting.took = Some(if here { super::paste_look::Took::Own } else { super::paste_look::Took::Themed });
+        let words = r.words && self.word_spaces();
         self.edit_word(|e, s| {
-            let (s, ids) = match &own {
-                Some(c) if here => e.paste_objects(s, &c.clip)?,
-                _ => {
-                    let q = match parts {
-                        Some(q) => q,
-                        None => Package::from_bytes(data).map_err(|_| "lo copiado no se puede leer")?,
-                    };
-                    let (s, ids, l) = clip::guarded(|| Some(e.paste_carried(s, q, partial, keep))).ok_or("no se ha podido hacer")??;
-                    lost = l;
-                    (s, ids)
-                }
+            let put = |e: &mut Editor| {
+                let (s, ids) = match &own {
+                    Some(c) if here => e.paste_objects(s, &c.clip)?,
+                    _ => {
+                        let q = match parts {
+                            Some(q) => q,
+                            None => Package::from_bytes(data).map_err(|_| "lo copiado no se puede leer")?,
+                        };
+                        let (s, ids, l) = clip::guarded(|| Some(e.paste_carried(s, q, partial, keep))).ok_or("no se ha podido hacer")??;
+                        lost = l;
+                        (s, ids)
+                    }
+                };
+                (new, done) = (ids, true);
+                Ok(s)
             };
-            (new, done) = (ids, true);
-            Ok(s)
+            if words { e.put_words(s, put) } else { e.paste_in_gap(s, put) }
         });
         if own.is_some() {
             self.writer_copy = own;

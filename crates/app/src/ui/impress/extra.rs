@@ -36,13 +36,17 @@ pub(in crate::ui) enum OpX {
     Place(u8),
     /// Orders on objects (`objects`).
     Obj(super::objects::OpO),
+    /// A button of an empty placeholder: its shape, and which one (`holder_icons`).
+    Holder(u32, u8),
 }
 pub(super) fn help(o: OpX) -> &'static str {
     match o {
         OpX::AnimationPane => "Efectos de la diapositiva en orden",
         OpX::SeeEffects => "Ver los efectos de la forma elegida, o todos los de la diapositiva, sin presentarla",
+        OpX::TransitionOptions => "Opciones de la transición",
         OpX::MenuShow => "Presentar, ensayar los tiempos y configurar la presentación",
         OpX::Obj(o) => super::objects::help(o),
+        OpX::Holder(_, k) => super::holder_icons::help(k),
         _ => "",
     }
 }
@@ -130,6 +134,7 @@ impl App {
             OpX::ClearRecorded(all) => self.clear_recording(all),
             OpX::InWindow => return self.present_in_window(),
             OpX::Obj(o) => return self.object_op(o),
+            OpX::Holder(id, k) => return self.fill_holder(id, k),
             OpX::Place(k) => return self.start_placing(place_shape::Shape::Basic(k)),
             OpX::InsertMedia => {
                 self.slides()?.extra.sound = None;

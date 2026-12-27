@@ -1,0 +1,318 @@
+# What other programs call our orders, to find them in Find a Command: each order by its name in
+# crates/app/tests/order_names.txt, a tab, and its other names with ; between them. Neither capitals
+# nor accents matter. What is under =all is for the four programs.
+=all
+Letters(Brush)	copia el format; pinzell; clona la formatació
+PasteValues	enganxa els valors; transposa; opcions d'enganxament
+Print	previsualització de la impressió; impressora; imprimeix la selecció; imprimeix a doble cara
+ExportPdf	desa com a pdf; crea un pdf; converteix a pdf; desa en pdf
+Password(SaveAs)	xifra amb contrasenya; protegeix amb contrasenya
+Common(Preferences)	opcions; configuració; idioma de la interfície; nom d'usuari; desament automàtic; tipus de lletra per defecte; unitats de mesura
+MyBars(Open(Quick))	personalitza la cinta; barra d'accés ràpid; barres d'eines
+Herr(SpecialChars)	insereix un símbol; símbols
+Shared(Diagram)	smartart; organigrama
+Shared(Fontwork)	wordart; efectes de text
+Shared(File(Versions))	historial de versions; versions anteriors
+Herr(Properties)	informació del document; autor; metadades
+SaveAs	canvia el nom; canvia el tipus de fitxer; desa en un altre format; exporta
+Shared(File(SaveCopy))	desa una còpia; duplica el fitxer
+Shared(File(Lighter))	comprimeix les imatges; redueix la mida del fitxer
+Shared(File(Reload))	reverteix; descarta els canvis; restaura
+Shared(Mail)	comparteix; envia com a adjunt; correu electrònic
+RecentMenu(false)	fitxers recents; obre recents
+Common(Templates)	nou des de plantilla; gestor de plantilles
+Keys(Change)	personalitza el teclat; personalitza les dreceres
+Keys(Help)	dreceres de teclat; tecles de drecera
+Spell(Check)	ortografia i gramàtica; corrector ortogràfic; revisió; corregeix; faltes
+Spell(AutocorrectOptions)	correcció automàtica; cometes tipogràfiques; format automàtic
+Spell(LangMenu)	llengua de correcció; defineix la llengua; canvia la llengua
+Spell(Dictionaries)	instal·la un diccionari
+Find	cerca text; subfinestra de navegació
+Keys(Replace)	cerca i reemplaça
+Shared(Repeat)	repeteix l'última acció
+Windows(New)	mostra en paral·lel; dues finestres
+Theme	mode fosc; mode clar; tema negre
+Shared(FullScreen)	amaga les barres; amaga la cinta
+Ribbon(Use(true))	interfície en pestanyes; mostra la cinta
+Help(Guide)	manual; guia de l'usuari; tutorial
+Help(About)	versió; informació del producte
+Image	insereix una imatge; imatge des d'un fitxer; imatges
+Signing(ExportSigned)	signatura digital; signa el document; certificat
+~Quitar formato	esborra el format; neteja el format directe; esborra tot el format
+~Tamaño de la letra	mida de la lletra; mida del tipus de lletra
+~Color de la letra	color de la lletra; color del tipus de lletra
+Size(-1)	redueix la lletra
+Size(1)	augmenta la lletra
+=calc
+Dialog(Calc(More(Quick(Merge { rows: true }))))	combina horitzontalment; uneix per files
+Habit(PasteOnly(0))	enganxa valors; enganxa sense fórmules
+Indent(1)	augmenta el sagnat; sagnat
+Indent(-1)	redueix el sagnat; disminueix el sagnat
+Dialog(Calc(More(Quick(Turn(45)))))	angle ascendent; text en diagonal
+Data(Tool(AllRows))	esborra el filtre; mostra-ho tot; treu el filtre
+Freeze	immobilitza les subfinestres; congela; fixa les files; fixa files i columnes
+Dialog(Calc(Cells(FreezeFirst(true))))	immobilitza la fila superior; fixa els encapçalaments; bloca la primera fila
+Merge	combina i centra; combina les cel·les; fusiona; divideix les cel·les
+WrapText	ajusta el text automàticament; salt de línia
+Dialog(Calc(Cells(Optimal(false))))	ajusta automàticament l'amplada de la columna; amplada òptima; ajusta les columnes; amplada automàtica
+Dialog(Calc(Cells(Optimal(true))))	ajusta automàticament l'alçada de la fila; alçada òptima
+Hide(true, false)	mostra les files amagades
+Hide(false, false)	mostra les columnes amagades
+Dialog(Open(ShowSheets))	mostra el full
+Dialog(Open(SheetPrint))	imprimeix els títols; files que es repeteixen a dalt; repeteix les files
+Dialog(DoSheet(Area(true)))	estableix l'àrea d'impressió; imprimeix la selecció
+Ribbon(Part(Fit))	ajusta a una pàgina; totes les columnes en una pàgina; encaixa en una pàgina; imprimeix en un full
+Ribbon(Part(Turned))	horitzontal; vertical; apaïsat; orientació de la pàgina
+Data(Tool(BreakView))	previsualització dels salts de pàgina
+Dialog(Open(Format))	sagnat; augmenta el sagnat; orientació del text; gira el text; format personalitzat; separador de milers
+FormatMenu	format de moneda; format de data; format de text; format de comptabilitat; símbol de l'euro; euro
+Dialog(Open(Conditional))	gestiona les regles; administrador de regles de format condicional
+Ribbon(Part(Rules))	regles de ressaltat de cel·les; barres de dades; escales de color; conjunts d'icones; valors duplicats; ressalta els duplicats; semàfors; colors segons el valor
+Data(Tool(Table(0)))	crea una taula; dona format com a taula; insereix una taula; interval de base de dades; converteix en taula
+Filter	filtre automàtic; afegeix un filtre; treu el filtre
+Data(Tool(Menu(Filter)))	esborra el filtre; torna a aplicar el filtre; filtre avançat; reinicialitza el filtre
+Dialog(Open(Sort))	ordre personalitzat; ordena per diverses columnes; ordena per color
+Sort(false)	ordena de la a a la z; ordre ascendent; ordre alfabètic; alfabètic
+Sort(true)	ordena de la z a la a; ordre descendent
+Dialog(Open(Validation))	validació de dades; llista desplegable; validesa
+Dialog(Open(Duplicates))	suprimeix els duplicats; elimina els repetits; treu els repetits
+Data(ImportCsv)	obtén dades; des de text o csv; dades externes
+Data(FromFile)	des del web; taula html; enllaç a dades externes
+Data(GoalSeek)	cerca de l'objectiu; anàlisi de hipòtesis
+Data(Tool(Menu(Compute)))	solver; gestor d'escenaris; consolida
+~Tabla de datos (operaciones múltiples)…	!taula de dades; !operacions múltiples
+Data(Tool(Menu(Trace)))	auditoria de fórmules; comprovació d'errors; finestra d'inspecció; avalua la fórmula; detectiu
+Dialog(Open(Names))	administrador de noms; defineix un nom; intervals amb nom
+Dialog(Calc(More(Titles)))	crea a partir de la selecció
+Dialog(Open(FunctionWizard))	insereix una funció; fórmules; llista de funcions; suma si; cercav; arrodoneix; concatena
+Data(Advised)	insereix un gràfic; gràfic circular; gràfic de barres; gràfic de línies; histograma
+Ribbon(Chart(Elements))	línia de tendència; etiquetes de dades; títol del gràfic; llegenda; barres d'error
+Ribbon(Chart(Page(3)))	eix secundari; escala de l'eix; opcions de l'eix
+Data(Pivot)	taula dinàmica; insereix una taula dinàmica; taula creuada; taula pivot
+Data(Refresh)	actualitza la taula dinàmica
+Sum	suma automàtica; total
+Dialog(Calc(Cells(Formulas)))	mostra les fórmules; veure fórmules
+Dialog(Calc(Cells(Recalculate)))	calcula ara; recalcula
+Dialog(Calc(Cells(Calculation)))	càlcul manual; càlcul iteratiu; referència circular; iteracions
+Dialog(Calc(More(Special)))	vés a especial; cel·les en blanc; cel·les visibles
+Dialog(Calc(More(Clear)))	esborra-ho tot; esborra els formats; esborra els comentaris; suprimeix el contingut
+Dialog(Calc(Cells(Series)))	emplena una sèrie; emplenament automàtic; numera les files
+Dialog(Open(Protect(Some(0))))	protegeix el full; bloca les cel·les; només de lectura
+Dialog(Calc(More(Checkboxes(true))))	checkbox; casella de selecció
+Data(Tool(Table(2)))	treu la taula
+Dialog(Calc(More(Case(Upper))))	canvia majúscules i minúscules
+OpenHeaderFooter(false)	capçalera i peu de pàgina; número de pàgina
+NewSheet	full nou; insereix un full
+Data(Tool(Slicers))	segmentació de dades; segmentador
+Data(Tool(Menu(Sparklines)))	minigràfic; gràfic en una cel·la
+Dialog(Open(Columns))	text en columnes; separa el text; divideix la columna; separa columnes; separa noms i cognoms
+Dialog(Calc(Changes(Record)))	control de canvis; ressalta els canvis
+Data(Group(true))	agrupa les files; esquema; agrupa
+BordersMenu	vores de les cel·les; línies de les cel·les
+Dialog(Calc(More(Show(Gridlines))))	amaga les línies de graella; línies de la graella; treu les línies de graella
+Decimals(1)	augmenta els decimals; afegeix un decimal
+Decimals(-1)	redueix els decimals; suprimeix un decimal
+MenuColor(true)	color d'emplenament
+RenameSheet(0)	canvia el nom del full
+Data(Tool(Menu(Breaks)))	insereix un salt de pàgina; salt de pàgina
+StylesMenu	estils de cel·la
+Dialog(Calc(More(Quick(Turn(255)))))	text vertical
+>Formato/Orientación del texto	!gira el text
+Ribbon(Part(Total(1)))	mitjana; mitjana aritmètica
+~Circular	!gràfic circular; gràfic de sectors; pastís
+Rows(-1)	suprimeix la fila; esborra la fila
+Columns(-1)	esborra la columna
+ExportPdf	passa a pdf
+Password(SaveAs)	posa una contrasenya
+Habit(PasteOnly(5))	enllaça les cel·les
+=writer
+MenuColor(true)	ressaltar; ressaltat; retolador fluorescent
+Writer(Paragraph)	sagnia; sagnia francesa; sagnia de primera línia; espaiat; conservar amb el següent
+LineSpacingMenu	doble espai; espai i mig; espaiat entre línies
+WriterLayout(Navigator)	tauleta de navegació; esquema del document; mapa del document
+WriterLayout(Tool(Colors))	tema; temes; conjunt d'estils; format del document
+WriterLayout(Contents)	índex; taula de contingut; índex de continguts; sumari
+WriterLayout(FiguresIndex)	taula d'il·lustracions; índex de figures
+WriterLayout(Reference)	referència encreuada
+WriterLayout(Citation)	bibliografia; apa; fonts bibliogràfiques
+WriterLayout(Legend)	llegenda; títol d'imatge; peu de foto
+Writer(Note(false))	nota a peu de pàgina
+Writer(Track)	control de canvis; revisió; seguiment de canvis
+Writer(Compare(Combine))	combinar revisions; fusionar documents
+WriterLayout(Protect)	restringir l'edició; només lectura
+MailMerge(Open)	combinació de correspondència; cartes; carta model
+WriterLayout(PageFormat)	configuració de pàgina; estil de pàgina
+WriterLayout(PageNumbers)	començar la numeració en una altra pàgina; números romans
+Ribbon(Part(Turned))	horitzontal; apaïsat; vertical; full apaïsat; pàgina apaïsada
+WriterLayout(TurnPage)	una pàgina horitzontal
+Writer(DifferentFirst)	primera pàgina diferent
+Ribbon(Part(PageNumber(true)))	numerar pàgines; numeració de pàgines; posa número a les pàgines
+Writer(SectionBreak)	secció nova; salt manual
+WriterLayout(AutoText)	text automàtic; elements ràpids
+WriterLayout(Thesaurus)	sinònims; tesaurus
+Shared(Aloud(Read))	llegir en veu alta
+WriterLayout(TabStops)	tabulador; tabuladors; punts de farciment
+Letters(Dialog)	tipus de lletra; format de caràcter; espaiat entre caràcters
+Shared(Form(Menu))	controls de contingut; casella de selecció; formulari
+WriterLayout(Marks)	caràcters no imprimibles; mostrar-ho tot; marques de paràgraf
+WriterLayout(PageColorMenu)	fons de pàgina
+WriterLayout(Fill)	ombrejat; farciment
+Ribbon(Part(Borders))	vores i ombrejat; requadre
+TableMenu	graella; taula nova; !taula
+WriterLayout(TextToTable)	convertir text en taula
+WriterLayout(WrapMenu)	ajustar text; davant del text; darrere del text; en línia amb el text
+StylesMenu	galeria d'estils; títol 1
+Letters(Caps)	canviar majúscules i minúscules
+PasteValues	enganxament especial; enganxa especial
+Dialog(Open(Envelope))	sobres
+WriterLayout(UpdateAll)	actualitza el camp; actualitza els camps; actualitza l'índex
+Ribbon(Part(Paper))	mida de la pàgina; mida del paper
+PageMenu	disposició de pàgina; configuració de pàgina
+WriterLayout(Divide)	divideix les cel·les; parteix la cel·la
+Herr(SpecialChars)	guionet opcional; espai sense salt; emoji; emojis
+WriterLayout(Tool(WordCount))	recompte de paraules; compta paraules
+Lists(Menu)	llista de diversos nivells
+RemoveTable	treu la taula
+WriterLayout(Merge)	fusiona les cel·les; uneix les cel·les
+TableCells(false, false)	fila nova; afegeix una fila
+WriterLayout(TableBorders)	sense vores; treu les vores
+Equation	arrel quadrada
+WriterLayout(Crop)	retalla la foto
+WriterLayout(Tool(FitColumns))	ajust automàtic
+WriterLayout(TableFormula)	suma; sumar
+WriterLayout(ShadeMenu)	color de la cel·la
+=impress
+Ribbon(Part(Slides(Show(0))))	visualització del moderador; dues pantalles; mode presentador
+Print	documents; prospectes; imprimir les notes; diapositives per pàgina; imprimir els prospectes
+Shared(ToDiagram)	convertir en smartart
+Impress(Master(BackgroundMenu))	format del fons; estils de fons; color de fons; imatge de fons; canviar el fons
+Ribbon(Part(SlideSizes))	panoràmica; 16:9; 4:3; format de diapositiva; configurar pàgina; format 16:9
+Impress(Master(Designs))	temes; tema; plantilles de disseny; patrons; canviar la plantilla; canviar el tema
+Impress(Master(Colors))	variants; colors del tema; lletres del tema
+Impress(Extra(Obj(Object(Pane))))	subfinestra de selecció; navegador; amagar un objecte
+Impress(Extra(Obj(Object(Properties))))	format de la forma; efectes de forma; ombra; reflex; resplendor; text alternatiu; alçada i amplada
+Impress(Extra(Obj(Object(Style))))	estils de forma; estils ràpids
+Shared(Recolor)	suprimir el fons; definir un color transparent
+Shared(File(Lighter))	comprimir les imatges; reduir la mida del fitxer
+Impress(Extra(Obj(Deck(Import))))	reutilitzar diapositives; inserir diapositives d'un fitxer; combinar presentacions
+Impress(Extra(Obj(ClickAction)))	botons d'acció; interacció; enllaç a una diapositiva
+Impress(Extra(InsertMedia))	inserir un vídeo; inserir música; so; pel·lícula; posar música; música de fons
+Impress(Extra(Rehearse))	assajar els intervals; cronometrar; cronòmetre
+Impress(Master(Video))	crear un vídeo; desar com a vídeo; mp4
+Impress(ExportPng)	desar com a imatge; desar com a jpg
+Impress(Master(Footer))	número de diapositiva; capçalera i peu de pàgina; data i hora; número de pàgina; peu de pàgina; numerar pàgines
+Ribbon(Part(Slides(Anchors)))	alinear text; ancoratge del text
+Impress(Extra(Obj(Crop)))	escapçar a la forma; relació d'aspecte
+Impress(Extra(AnimationPane))	subfinestra d'animació; animació personalitzada; treure una animació; treure les animacions; suprimir una animació
+Impress(TransitionMenu)	transició de diapositives; efecte entre diapositives; pas de diapositives
+Impress(Extra(ShowSettings))	configurar la presentació; repetir en bucle; quiosc
+Present	des del principi; iniciar la presentació; punter làser
+Impress(Mode(3))	visualització d'esquema
+LineSpacingMenu	interlineat; espai entre paràgrafs
+Ribbon(Part(Slides(Pen(1))))	ressaltador; subratllador; anotar
+Ribbon(Part(Slides(Pen(0))))	bolígraf; tinta; gargot; dibuixar; anotar
+Ribbon(Part(Slides(Looks(false))))	estils ràpids; galeria d'estils
+Ribbon(Part(Slides(Looks(true))))	marc de la imatge; efectes d'imatge
+Ribbon(Part(Slides(SwapFont)))	substitueix les fonts; canviar totes les fonts
+Notes	notes de l'orador; notes
+Impress(DeleteSlide)	suprimeix la diapositiva; esborrar la pàgina; suprimir la pàgina
+Impress(Drawing(Tool(AreaDialog)))	emplenament; transparència; opacitat
+Impress(OutlineMenu)	contorn; color de la línia
+Impress(Extra(Obj(Step(true))))	porta endavant
+Impress(Extra(Obj(Step(false))))	envia endarrere
+Impress(Extra(Obj(Snap(Menu))))	graella; quadrícula; ajusta a la graella
+Impress(Duplicate)	copiar la diapositiva
+Impress(Mode(2))	mestra; diapositiva mestra
+Impress(Mode(1))	ordenar les diapositives
+Ribbon(Part(Slides(Show(3))))	reproduir en bucle; bucle
+Impress(LayoutMenu)	canviar el disseny
+Impress(AnimationMenu)	animar; efecte d'entrada
+~Desvanecer	fosa
+~Transformación	metamorfosi
+Impress(Extra(Obj(Deck(Shapes))))	estrella; cor; globus
+Impress(Extra(Place(1)))	arrodonir les cantonades
+Impress(Extra(Place(2)))	!cercle
+Impress(Extra(Obj(Curve(Combine(1)))))	restar formes; sostreure
+Signing(ExportSigned)	signar pdf
+ExportPdf	passar a pdf; dividir pdf; extreure pàgines; marca d'aigua; filigrana; comprimir pdf
+Ribbon(Part(Slides(LineSize(false))))	amplada de columna; amplada de la columna
+Ribbon(Part(Slides(LineSize(true))))	alçada de fila; alçada de la fila
+Impress(Extra(Obj(FitColumns)))	ajustament automàtic; ajustar les columnes
+Impress(Table(1))	inserir una fila; afegir una fila
+Impress(Table(4))	inserir una columna; afegir una columna
+Impress(Table(2))	suprimir la fila; esborrar la fila
+Impress(Table(5))	suprimir la columna; esborrar la columna
+Impress(DeleteShapes)	suprimir la taula; esborrar la taula
+Impress(Extra(Obj(Merge)))	unir cel·les; fusionar cel·les
+Impress(Extra(Obj(SplitDialog)))	dividir cel·les; partir una cel·la
+Impress(Extra(Obj(TableDialog(1))))	color de cel·la; ombrejat
+Impress(Drawing(AlignMenu))	alinear objectes; alinear formes
+Impress(Extra(Obj(Deck(Gallery))))	icones; pictogrames
+Password(SaveAs)	posar una contrasenya; contrasenya
+Herr(SpecialChars)	emoji; emojis
+Impress(Drawing(Flip(true)))	mirall; efecte mirall
+Impress(Rotate(90))	girar 90 graus
+Impress(Extra(Obj(Protect)))	bloquejar; blocar la posició
+=draw
+Shared(ToDiagram)	convertir en smartart
+Impress(Master(BackgroundMenu))	format del fons; estils de fons; color de fons; imatge de fons; canviar el fons
+Impress(Master(Colors))	variants; colors del tema; lletres del tema
+Impress(Extra(Obj(Object(Pane))))	subfinestra de selecció; navegador; amagar un objecte
+Impress(Extra(Obj(Object(Properties))))	format de la forma; efectes de forma; ombra; reflex; resplendor; text alternatiu; alçada i amplada
+Impress(Extra(Obj(Object(Style))))	estils de forma; estils ràpids
+Shared(Recolor)	suprimir el fons; definir un color transparent
+Shared(File(Lighter))	comprimir les imatges; reduir la mida del fitxer
+Impress(Extra(Obj(ClickAction)))	botons d'acció; interacció; enllaç a una diapositiva
+Impress(Extra(InsertMedia))	inserir un vídeo; inserir música; so; pel·lícula; posar música; música de fons
+Ribbon(Part(Slides(Anchors)))	alinear text; ancoratge del text
+Impress(Extra(Obj(Crop)))	escapçar a la forma; relació d'aspecte
+LineSpacingMenu	interlineat; espai entre paràgrafs
+>Insertar/Conector	connectors; línia entre formes; diagrama de flux
+Impress(Drawing(Tool(PageDialog)))	mida de la pàgina; mida del paper; orientació; marges; cartell; a3; girar la pàgina; escala; mida a3; a4; apaïsat
+WriterLayout(Redact(Drag))	tapar dades; amagar dades
+Ribbon(Part(Slides(Pen(1))))	ressaltador; subratllador; anotar
+Ribbon(Part(Slides(Pen(0))))	bolígraf; tinta; gargot; dibuixar; anotar
+Ribbon(Part(Slides(Looks(false))))	estils ràpids; galeria d'estils
+Ribbon(Part(Slides(Looks(true))))	marc de la imatge; efectes d'imatge
+Ribbon(Part(Slides(SwapFont)))	substitueix les fonts; canviar totes les fonts
+Impress(Extra(Obj(Snap(Menu))))	graella; quadrícula; ajusta a la graella
+Impress(Extra(Obj(Step(true))))	porta endavant
+Impress(Extra(Obj(Step(false))))	envia endarrere
+Impress(Extra(Obj(Deck(Pages))))	unir pdf; combinar pdf; inserir pdf
+ExportPdf	passar a pdf; dividir pdf; extreure pàgines; marca d'aigua; filigrana; comprimir pdf
+Impress(Master(Footer))	numerar pàgines; numeració de pàgines
+Signing(ExportSigned)	signar pdf
+Impress(Extra(Obj(Curve(Combine(0)))))	unir formes; fusionar formes
+Impress(Extra(Obj(Curve(Combine(1)))))	restar formes; sostreure
+Impress(Drawing(Tool(MeasureTool)))	mesurar; mesura
+Impress(Drawing(ShapesMenu))	arrodonir les cantonades; estrella; cor; globus
+Impress(DeleteSlide)	esborrar la pàgina; suprimir la pàgina
+Impress(Extra(Obj(NewComment)))	nota; afegir una nota
+Impress(Drawing(Tool(AreaDialog)))	opacitat
+Impress(Drawing(DashMenu))	línia discontínua; línia de punts
+Impress(Drawing(Herr(4)))	dibuix a mà alçada; mà alçada
+Impress(Drawing(Herr(6)))	!cercle
+Impress(Drawing(Tool(LayersDialog)))	amagar la capa; blocar la capa
+>Archivo/Exportar como imagen	exportar a jpg
+Impress(Mode(2))	mestra; diapositiva mestra
+Impress(Duplicate)	copiar la diapositiva
+Print	imprimir els prospectes
+~Diseños de diapositiva	canviar la plantilla; canviar el tema
+Ribbon(Part(Slides(LineSize(false))))	amplada de columna; amplada de la columna
+Ribbon(Part(Slides(LineSize(true))))	alçada de fila; alçada de la fila
+Impress(Extra(Obj(FitColumns)))	ajustament automàtic; ajustar les columnes
+Impress(Table(1))	inserir una fila; afegir una fila
+Impress(Table(4))	inserir una columna; afegir una columna
+Impress(Table(2))	suprimir la fila; esborrar la fila
+Impress(Table(5))	suprimir la columna; esborrar la columna
+Impress(DeleteShapes)	suprimir la taula; esborrar la taula
+Impress(Extra(Obj(Merge)))	unir cel·les; fusionar cel·les
+Impress(Extra(Obj(SplitDialog)))	dividir cel·les; partir una cel·la
+Impress(Extra(Obj(TableDialog(1))))	color de cel·la; ombrejat
+Impress(Drawing(AlignMenu))	alinear objectes; alinear formes
+Impress(Extra(Obj(Deck(Gallery))))	icones; pictogrames
+Password(SaveAs)	posar una contrasenya; contrasenya
+Herr(SpecialChars)	emoji; emojis
+Impress(Drawing(Flip(true)))	mirall; efecte mirall
+Impress(Rotate(90))	girar 90 graus
+Impress(Extra(Obj(Protect)))	bloquejar; blocar la posició

@@ -229,6 +229,38 @@ fn every_effect_of_the_catalogue_plays_and_ends_at_rest() {
     }
 }
 
+/// Those of the letters: thicker, underlined or in another colour, in two pictures made once.
+#[test]
+fn the_look_of_the_letters_changes() {
+    let play = |x: Effect| {
+        let mut b = show(|e, red, _| e.set_effect(0, &[red], Some((x, false))).unwrap());
+        let start = frame(&mut b);
+        next(&mut b);
+        (b, start)
+    };
+    // What is not red nor blue nor the paper is letters.
+    let ink = |px: &[u32]| px.iter().filter(|p| !matches!(**p & 0xFFFFFF, 0xFF0000 | 0x0000FF | 0xFFFFFF | 0)).count();
+    // Bold for a moment, and as it was.
+    let (b, start) = play(Effect::Emphasis(10, 0));
+    let s = scene(&b);
+    let was = at(s, 0.);
+    assert!([500., 1500., 1e9].iter().all(|ms| at(s, *ms) == was));
+    assert!(ink(&at(s, 1100.)) > ink(&was));
+    drop(start);
+    // Letter by letter, 25 ms or more apart, and it stays.
+    for x in [Effect::Emphasis(15, 0), Effect::Emphasis(18, 0), Effect::Color(16, 0x00FF00)] {
+        let (mut b, start) = play(x);
+        let s = scene(&b);
+        let was = at(s, 0.);
+        let differ = |ms: f32| at(s, ms).iter().zip(&was).filter(|(a, b)| a != b).count();
+        let (some, all) = (differ(30.), differ(1e9));
+        assert!(some < all, "{x:?}: {some} {all}");
+        assert_eq!(count(&at(s, 1e9), false), count(&was, false), "{x:?}: only the letters");
+        b.app.show.as_mut().unwrap().step = None;
+        assert_ne!(frame(&mut b), start, "{x:?} stays");
+    }
+}
+
 /// The red shape and the blue one in a group, with another red one between them that is animated.
 fn grouped(prepare: impl FnOnce(&mut Editor, u32, u32)) -> Bench {
     show(|e, red, blue| {

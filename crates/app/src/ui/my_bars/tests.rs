@@ -148,6 +148,19 @@ fn the_right_button_on_the_ribbon() {
     right_on(&mut a, [300., TAB_HEIGHT + 4., 4., 4.]);
     assert_eq!(menu(&a).first().map(|x| x.1), Some(Some(bars(Op::Open(Which::Ribbon)))));
 }
+/// On a style of the ribbon, what is done with it goes first.
+#[test]
+fn the_right_button_on_a_style() {
+    put(All::default());
+    let mut a = app(Component::Writer, true);
+    let c = a.areas.iter().find(|z| matches!(z.1, Action::Style(1))).unwrap().0;
+    right_on(&mut a, c);
+    let m = menu(&a);
+    assert_eq!([0, 1].map(|i| m[i].1), [false, true].map(|u| Some(Action::WriterLayout(crate::ui::writer_layout::Am::ShownStyle(1, u)))));
+    a.menu = None;
+    a.make(m[0].1.unwrap());
+    assert!(a.dialog.is_some());
+}
 /// A menu opens under the button that was pressed, although the same order is in another place.
 #[test]
 fn the_menu_goes_with_its_button() {

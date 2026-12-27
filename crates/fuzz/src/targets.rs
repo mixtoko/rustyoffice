@@ -24,7 +24,7 @@ pub enum Target {
     Metafile,
     /// Photos and other pictures as they are put in a document: EXIF orientation, turned upright.
     Picture,
-    /// Shapes and charts copied in another window.
+    /// Shapes and charts copied in another window, and pages with the rules of their look.
     Clipboard,
     /// The charts of ODS, ODT and ODP and of their Office counterparts, converted there and back.
     Odf,
@@ -381,6 +381,7 @@ impl Target {
                 "c:pt", "c:ptCount", "c:numCache", "c:strCache", "c:f", "c:ser", "c:barChart", "c:pieChart", "c:scatterChart", "c:bubbleChart", "c:surfaceChart", "c:valAx", "c:crossAx", "c:externalData", "c:userShapes",
                 "c:dTable", "c:dispUnits", "c:custUnit val=\"0\"", "c:upDownBars", "c:dropLines", "c:hiLowLines", "c:multiLvlStrRef", "c:multiLvlStrCache", "c:lvl", "a:fld", "CELLRANGE", "c15:datalabelsRange", "c15:dlblRangeCache",
                 "c:pivotSource", "c:extLst", "mc:AlternateContent", "Sheet1!$A$1:$XFD$1048576", "[1]Hoja!$A$1", "NaN", "INF", "r:id", "r:embed", "rId1",
+                "<style>", "</style>", "<td class=xl65>", "<col width=64 span=2>", ".xl65{", "td,.b{", "border:.5pt solid windowtext;", "font:bold 1e9pt x;", "width:1e308cm", "!important", "/*", "}",
             ],
             Target::Binary | Target::Metafile | Target::Picture => &[],
             Target::Redact => &[],
@@ -467,6 +468,7 @@ impl Target {
                 let t = r.pick(self.dict()).as_bytes();
                 b.splice(at..cut, t.iter().copied());
             }
+            Target::Clipboard if b.starts_with(b"<") && k < 7 => mutate::xml(r, b, self.dict()),
             Target::Clipboard if b.starts_with(mutate::CLIPPED) => mutate::clipped(r, b, other, self.dict()),
             _ if zip => mutate::zip_package(r, b, other, self.dict()),
             _ if cfb => mutate::compound(r, b, other, self.dict()),
@@ -638,13 +640,49 @@ fn plain(b: &[u8]) -> bool {
     pasted_in_cells(&String::from_utf8_lossy(b));
     table(b);
     brought(b);
+    let _ = spellcheck::guess::guess(String::from_utf8_lossy(b).lines());
     ok
 }
 /// A web page pasted in a document.
 fn pasted(html: &str) {
-    let mut e = document::edit::Editor::blank();
-    let s = e.start();
-    let _ = e.paste_html((s, s), html);
+    for keep in [false, true] {
+        let mut e = document::edit::Editor::blank();
+        let s = e.start();
+        let _ = e.paste_html_as((s, s), html, keep);
+    }
+}
+/// A page whose rules say how it looks, in a document, in the cells of a sheet and as a workbook.
+fn page_copied(b: &[u8]) -> bool {
+    let html = String::from_utf8_lossy(b);
+    for keep in [false, true] {
+        let mut e = document::edit::Editor::blank();
+        let s = e.start();
+        if e.paste_html_as((s, s), &html, keep).is_ok() {
+            whole("a page pasted", None, &e.bytes().expect("what was pasted is saved"));
+        }
+    }
+    pasted_in_cells(&html);
+    let _ = document::plain::to_docx(b, document::plain::Format::Html).map(|(b, _)| whole("a page opened", None, &b));
+    spreadsheet::brought::page_to_xlsx(b, "a").is_ok_and(|(b, _)| {
+        whole("a page as a workbook", None, &b);
+        true
+    })
+}
+/// A file that did not come whole, cut where its own bytes say: what is made of it is a package,
+/// and reading it does no harm.
+fn cut_short(b: &[u8]) {
+    let at = b.iter().fold(b.len(), |h, c| h.wrapping_mul(31).wrapping_add(*c as usize)) % (b.len() + 1);
+    let Some(x) = ooxml::salvage::salvage(&b[..at]) else { return };
+    let open = || Package::from_bytes(x.clone()).expect("what is left of a cut file is not a package");
+    if open().exists("word/document.xml") {
+        let _ = document::Document::from_package(&mut open());
+    }
+    if open().exists("xl/workbook.xml") {
+        let _ = spreadsheet::Workbook::from_package(&mut open(), &mut |_| {});
+    }
+    if open().exists("content.xml") {
+        let _ = (odf::text::to_docx(&x), odf::sheets::to_xlsx(&x), odf::slides::to_pptx(&x));
+    }
 }
 /// The same page pasted in a sheet: its tables, and the text around them.
 fn pasted_in_cells(html: &str) {
@@ -735,6 +773,7 @@ impl Runner {
         let _ = document::alt_chunk::RTF.set(|b| binary::rtf::to_docx(b).ok().map(|c| c.bytes));
         if matches!(t, Target::Slides | Target::Sheets | Target::Docx | Target::Odf) {
             nobody(b);
+            cut_short(b);
         }
         match t {
             Target::Svg => self.svg(b),
@@ -759,8 +798,11 @@ impl Runner {
         }
     }
 
-    /// Shapes and charts copied by another program: on a slide, in a sheet and as a drawing.
+    /// Shapes and charts copied by another program: on a slide, in a sheet and as a drawing. And pages.
     fn clipboard(&mut self, b: &[u8]) -> bool {
+        if b.starts_with(b"<") {
+            return page_copied(b);
+        }
         let as_there = presentation::edit::with_its_look(b);
         if as_there != b {
             self.pasted(&as_there);
@@ -796,7 +838,7 @@ impl Runner {
     fn svg(&mut self, b: &[u8]) -> bool {
         // As a picture of a document.
         self.metafile(b);
-        let Ok(im) = odf::slides::svg_import::import(b) else { return false };
+        let Ok(im) = odf::slides::svg_import::import(b, &mut self.fonts, Some((900., 700.))) else { return false };
         // What Insert > Image does with it: the ODG as a presentation, its first page drawn.
         let Ok(pptx) = odf::slides::to_pptx(&im.odg) else { return false };
         whole("SVG to PPTX", None, &pptx.bytes);
@@ -849,6 +891,13 @@ impl Runner {
         if let Ok(mut e) = presentation::edit::Editor::new(pptx.clone()) {
             taken_to_another(&mut e, testdir::package::problems(&pptx).is_empty());
             morph(&mut e, &mut self.fonts, b.len());
+            // The masters of the notes and of the handouts, with one more thing in each.
+            let mut page = e.notes_page();
+            page.footer.push('ñ');
+            let mut own = page.of_handouts().edges();
+            own.header.push('&');
+            page.handout = Some(Box::new(own));
+            let _ = e.set_notes_page(&page);
             for i in 0..e.num().min(MAX_EACH) {
                 let _ = e.effects(i);
                 // Its comments answered, changed and resolved.
@@ -957,6 +1006,19 @@ impl Runner {
                 let mut e = document::edit::Editor::new(saved).expect("a protected document is read again");
                 assert_eq!(e.open_zones().len(), n, "they are saved");
             }
+        }
+        if let Some(mut e) = document::edit::Editor::new(b.to_vec()).ok().filter(|e| e.toc_count() > 0) {
+            // Its tables of contents, made again with what they say of their entries.
+            for k in 0..e.toc_count().min(5) {
+                let at = (e.start(), e.start());
+                if let Some(o) = e.toc_options_of(k) {
+                    let _ = e.put_toc_of(at, Some(k), &o, &|p| Some(p as usize % 9));
+                }
+            }
+            let _ = layout::layout_editable(&e.doc, &mut self.fonts);
+            let saved = e.bytes().expect("a document with its indexes made again is saved");
+            whole("a DOCX with its indexes made again", Some(b), &saved);
+            document::edit::Editor::new(saved).expect("and it is read again");
         }
         if !d.named_sections.is_empty() {
             if let Ok(mut e) = document::edit::Editor::new(b.to_vec()) {

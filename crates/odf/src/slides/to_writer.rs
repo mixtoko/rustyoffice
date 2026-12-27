@@ -24,6 +24,8 @@ pub struct Picture {
     pub ext: String,
     pub kind: &'static str,
 }
+/// Each one is put in the document by itself, which has to be read and written for it.
+const MOST_CHARTS: usize = 200;
 /// Name of the relationships of the pictures and the charts, until they have their own.
 pub const NAME: &str = "rustyPicture";
 
@@ -43,7 +45,7 @@ pub fn for_writer(ooxml: &[u8], width: Emu, height: Emu) -> Result<ForWriter, St
     }
     let charts = charts(ooxml, &p).ok_or_else(lost)?;
     let modern = |b: &[u8]| ooxml::xml::Node::read(b).map_or(true, |n| ooxml::chart::modern::is_modern(&n));
-    if charts.iter().any(|c| modern(&c.0)) {
+    if charts.len() > MOST_CHARTS || charts.iter().any(|c| modern(&c.0)) {
         return Err(lost());
     }
     let mut shape = if v.len() == 1 {

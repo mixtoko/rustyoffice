@@ -2,7 +2,7 @@
 use super::super::dialog::{number, Act, Content, Control, Dialog};
 use super::*;
 use presentation::edit::FooterDate;
-use presentation::NotesPage;
+use presentation::{Edges, NotesPage};
 
 const FONT: u8 = 10;
 const LETTERS: u8 = 11;
@@ -11,6 +11,7 @@ const HEADER: u8 = 13;
 const FOOTER: u8 = 14;
 const DATE: u8 = 15;
 const NUMBER: u8 = 16;
+const SAME: u8 = 17;
 
 /// Width of the slide over that of the page, for each choice.
 const SIZES: [(&str, f32); 4] = [("Pequeña", 0.45), ("Mediana", 0.63), ("Grande", 0.8), ("A todo el ancho", 0.92)];
@@ -35,6 +36,58 @@ impl App {
         let page = v.notes_page();
         let fields = vec![(FONT, page.font.clone().unwrap_or_default()), (LETTERS, page.letters.to_string()), (HEADER, page.header.clone()), (FOOTER, page.footer.clone())];
         self.open_dialog(Box::new(NotesMaster { page, slide, size: 0 }), fields, FONT);
+    }
+    pub(super) fn open_handout_master(&mut self) {
+        if let Err(e) = self.prepare_slides() {
+            return self.notify(e);
+        }
+        let Some(v) = self.slides() else { return };
+        let page = v.notes_page();
+        let own = page.of_handouts().edges();
+        let fields = vec![(HEADER, own.header.clone()), (FOOTER, own.footer.clone())];
+        self.open_dialog(Box::new(HandoutMaster { same: page.handout.is_none(), own, page }), fields, SAME);
+    }
+}
+
+/// How several slides in a page are printed: with what the notes have, or with their own.
+struct HandoutMaster {
+    page: NotesPage,
+    same: bool,
+    own: Edges,
+}
+impl Content for HandoutMaster {
+    fn title(&self) -> String {
+        "Patrón de documentos".into()
+    }
+    fn width(&self) -> f32 {
+        500.
+    }
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let mut v = vec![vec![Control::Checkbox { id: SAME, text: "Lo mismo que en las páginas de notas".into(), on: self.same }]];
+        if !self.same {
+            v.extend([
+                vec![Control::Label("Encabezado".into()), Control::TextField { id: HEADER, width: 330. }],
+                vec![Control::Label("Pie de página".into()), Control::TextField { id: FOOTER, width: 330. }],
+                vec![Control::Checkbox { id: DATE, text: "Fecha".into(), on: self.own.date.is_some() }, Control::Checkbox { id: NUMBER, text: "Número de página".into(), on: self.own.number }],
+            ]);
+        }
+        v.push(vec![Control::Muted("Se ve al imprimir varias diapositivas en cada hoja.".into())]);
+        v
+    }
+    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
+        match a {
+            Act::Toggle(SAME) => self.same = !self.same,
+            Act::Toggle(DATE) => self.own.date = if self.own.date.is_some() { None } else { Some(FooterDate::Auto(1)) },
+            Act::Toggle(NUMBER) => self.own.number = !self.own.number,
+            _ => {}
+        }
+    }
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let line = |id| d.text(id).trim().chars().take(1000).collect::<String>();
+        let own = Edges { header: line(HEADER), footer: line(FOOTER), ..self.own.clone() };
+        let handout = (!self.same && own != self.page.edges()).then(|| Box::new(own));
+        let x = NotesPage { handout, ..self.page.clone() };
+        app.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_notes_page(&x)).ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())
     }
 }
 
@@ -108,5 +161,24 @@ mod tests {
         assert!((p.slide[2] - p.size.0 * 0.45).abs() < 0.5 && p.body[1] > p.slide[1] + p.slide[3]);
         b.app.make(Action::Undo);
         assert_eq!(b.app.slides().unwrap().notes_page().header, "");
+    }
+
+    #[test]
+    fn the_handouts_have_their_own() {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.app.open_handout_master();
+        b.paint();
+        b.app.dialog_action(Act::Toggle(SAME));
+        b.app.dialog.as_mut().unwrap().set(HEADER, "For you");
+        b.app.dialog_action(Act::Toggle(NUMBER));
+        b.paint();
+        b.app.key(Key::Enter, Mods::default(), None);
+        let p = b.app.slides().unwrap().notes_page();
+        assert_eq!((p.header.as_str(), p.of_handouts().header.as_str(), p.of_handouts().number, p.number), ("", "For you", true, false));
+        b.app.open_handout_master();
+        b.app.dialog_action(Act::Toggle(SAME));
+        b.app.key(Key::Enter, Mods::default(), None);
+        assert!(b.app.slides().unwrap().notes_page().handout.is_none());
     }
 }

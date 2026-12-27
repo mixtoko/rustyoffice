@@ -4,6 +4,7 @@
 //! personal dictionary and installs dictionaries from LibreOffice's repository.
 pub mod autocorrect;
 pub mod dictionaries;
+pub mod guess;
 pub mod hyphen;
 pub mod install;
 pub mod system;

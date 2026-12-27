@@ -77,3 +77,31 @@ fn new_transitions_survive_odp() {
         }
     }
 }
+
+#[test]
+fn what_only_libreoffice_asks_of_a_show() {
+    use super::super::draw_tests::{part, saved_by};
+    let odp = from_pptx(&Editor::blank().bytes().unwrap()).unwrap().bytes;
+    let usual = " presentation:mouse-visible=\"false\"";
+    let all = " presentation:animations=\"disabled\" presentation:stay-on-top=\"true\" presentation:mouse-as-pen=\"true\" presentation:start-with-navigator=\"true\"";
+    let odp = if part(&odp, "content.xml").contains(usual) { odp } else {
+        let mut e = Editor::blank();
+        e.set_show_settings(&ShowSettings { pointer: Pointer::Never, ..Default::default() }).unwrap();
+        from_pptx(&e.bytes().unwrap()).unwrap().bytes
+    };
+    let x = to_pptx(&saved_by(&odp, "RustyOffice/0.11.0", usual, &format!("{usual}{all}"))).unwrap().bytes;
+    assert!(part(&x, "ppt/presProps.xml").contains(" showAnimation=\"0\""));
+    assert!(part(&from_pptx(&x).unwrap().bytes, "content.xml").contains(all));
+}
+
+#[test]
+fn when_all_the_slides_go_on_is_kept() {
+    let mut e = Editor::blank();
+    e.new_slide(Some(0), 1).unwrap();
+    e.new_slide(Some(1), 1).unwrap();
+    e.set_advance(&[0], Some(3000)).unwrap();
+    e.set_by_click(&[0], false).unwrap();
+    e.transition_to_all(0).unwrap();
+    let mut f = Editor::new(to_pptx(&from_pptx(&e.bytes().unwrap()).unwrap().bytes).unwrap().bytes).unwrap();
+    assert_eq!([0, 1, 2].map(|i| (f.advance(i), f.by_click(i))), [(Some(3000), false); 3]);
+}

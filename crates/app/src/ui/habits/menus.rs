@@ -7,7 +7,9 @@ use crate::ui::impress::{DeckCmd, Op as Im, OpD, OpO, OpX, SnapCmd};
 use ::spreadsheet::paste::{Paste, Special};
 
 /// What is pasted without asking anything else, and whether it is turned.
-const PASTES: [(&str, Paste, bool); 5] = [("Solo valores", Paste::Values, false), ("Valores y formatos", Paste::ValuesFormats, false), ("Fórmulas, sin formatos", Paste::Formulas, false), ("Solo formatos", Paste::Formats, false), ("Trasponer", Paste::All, true)];
+const PASTES: [(&str, Paste, bool); 6] = [("Solo valores", Paste::Values, false), ("Valores y formatos", Paste::ValuesFormats, false), ("Fórmulas, sin formatos", Paste::Formulas, false), ("Solo formatos", Paste::Formats, false), ("Trasponer", Paste::All, true), ("Pegar vínculo", Paste::All, false)];
+/// The one that leaves formulas to what was copied.
+const LINK: usize = 5;
 
 fn object(o: OpO) -> Action {
     Action::Impress(Im::Extra(OpX::Obj(o)))
@@ -57,13 +59,13 @@ impl App {
         self.open_menu(self.menu_pos.0, self.menu_pos.1, v);
     }
     pub(super) fn paste_only(&mut self, i: u8) {
-        let Some(c) = self.copied_cells().cloned() else { return };
+        let Some(c) = self.copied_cells().cloned() else { return self.notify("Copia antes unas celdas de este libro") };
         let Some((_, what, transpose)) = PASTES.get(i as usize).copied() else { return };
         if self.several() {
             return self.notify("Esto no se puede hacer con varios rangos a la vez");
         }
         let Some((sheet, r, _)) = self.active() else { return };
-        let p = Special { what, operation: ::spreadsheet::paste::Operation::Nothing, transpose, skip_blanks: false, link: false, shift: None };
+        let p = Special { what, operation: ::spreadsheet::paste::Operation::Nothing, transpose, skip_blanks: false, link: i as usize == LINK, shift: None };
         self.edit_apart(c.num_cells().saturating_mul(5), move |e, l| e.paste_special(l, sheet, r, &c, p), |app, r| {
             if let Some(v) = app.sheet_view() {
                 v.choose_pasted(r);

@@ -6,12 +6,16 @@ use ooxml::xml::Node;
 use std::fmt::Write;
 
 /// Custom shows and slides per show kept, at most.
-const MAX_SHOWS: usize = 200;
+pub(super) const MAX_SHOWS: usize = 200;
 const MAX_SLIDES: usize = 5000;
 /// The longest pause between repetitions, in seconds.
 const MAX_PAUSE: u32 = 3600;
 /// What a kiosk waits if it does not say it, in milliseconds.
 const RESTART: u32 = 300_000;
+
+/// What only LibreOffice asks of a show: its attribute and how it is called in a PPTX.
+const OF_ODF: [(&str, &str); 4] =
+    [("presentation:stay-on-top", "top"), ("presentation:mouse-as-pen", "pen"), ("presentation:start-with-navigator", "navigator"), ("presentation:show-logo", "logo")];
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Show {
@@ -34,6 +38,10 @@ pub struct Show {
     pub silent: bool,
     /// First slide shown (from 0), when it is not the first one.
     pub start: Option<usize>,
+    /// Nothing is animated.
+    pub still: bool,
+    /// Which of `OF_ODF` it says.
+    pub aside: [bool; OF_ODF.len()],
     /// Custom shows: name and slides (from 0), in their order.
     pub custom: Vec<(String, Vec<usize>)>,
     /// The custom show that is presented, if any.
@@ -62,6 +70,9 @@ pub fn from_pptx(pres: &Node, rids: &[String], props: Option<&Node>) -> Show {
     s.silent = !matches!(pr.attr("showNarration"), Some("1" | "true"));
     let ext = pr.child("extLst").and_then(|l| l.all_items("ext").find(|e| e.attr("uri") == Some(super::extras::URI))).and_then(|e| e.child("odf"));
     s.pause = ext.and_then(|e| e.num::<u32>("pause")).unwrap_or(0).min(MAX_PAUSE);
+    s.still = matches!(pr.attr("showAnimation"), Some("0" | "false"));
+    let asked = ext.and_then(|e| e.attr("asked")).unwrap_or("");
+    s.aside = OF_ODF.map(|(_, n)| asked.split(' ').take(OF_ODF.len()).any(|x| x == n));
     s.no_click = ext.is_some_and(|e| e.attr("click") == Some("0"));
     s.pointer = ext.and_then(|e| e.attr("pointer")).and_then(pointer);
     if let Some(r) = pr.child("sldRg") {
@@ -91,7 +102,7 @@ pub fn pptx_custom_shows(s: &Show, rids: &[String]) -> String {
 
 /// `p:showPr` for `presProps.xml` (empty if everything is as by default).
 pub fn pptx_show_pr(s: &Show, n: usize) -> String {
-    if !s.looping && s.pause == 0 && !s.manual && !s.silent && !s.no_click && !s.window && s.pointer.is_none() && s.start.is_none() && s.current.is_none() {
+    if !s.looping && s.pause == 0 && !s.manual && !s.silent && !s.no_click && !s.window && s.pointer.is_none() && !s.still && s.aside == Show::default().aside && s.start.is_none() && s.current.is_none() {
         return String::new();
     }
     let range = match (s.current.filter(|c| *c < s.custom.len()), s.start) {
@@ -103,6 +114,10 @@ pub fn pptx_show_pr(s: &Show, n: usize) -> String {
     if s.pause > 0 {
         let _ = write!(own, " pause=\"{}\"", s.pause);
     }
+    let asked: Vec<&str> = OF_ODF.iter().zip(s.aside).filter(|x| x.1).map(|x| x.0 .1).collect();
+    if !asked.is_empty() {
+        let _ = write!(own, " asked=\"{}\"", asked.join(" "));
+    }
     if s.no_click {
         own += " click=\"0\"";
     }
@@ -110,7 +125,7 @@ pub fn pptx_show_pr(s: &Show, n: usize) -> String {
         let _ = write!(own, " pointer=\"{p}\"");
     }
     let ext = if own.is_empty() { own } else { super::extras::ext(&own) };
-    format!("<p:showPr{}{}{}>{}{range}{ext}</p:showPr>", if s.looping { " loop=\"1\"" } else { "" }, if s.manual { " useTimings=\"0\"" } else { "" }, if s.silent { "" } else { " showNarration=\"1\"" }, s.kiosk.map_or(if s.window { "<p:browse/>" } else { "<p:present/>" }.into(), |ms| format!("<p:kiosk restart=\"{ms}\"/>")))
+    format!("<p:showPr{}{}{}{}>{}{range}{ext}</p:showPr>", if s.looping { " loop=\"1\"" } else { "" }, if s.manual { " useTimings=\"0\"" } else { "" }, if s.silent { "" } else { " showNarration=\"1\"" }, if s.still { " showAnimation=\"0\"" } else { "" }, s.kiosk.map_or(if s.window { "<p:browse/>" } else { "<p:present/>" }.into(), |ms| format!("<p:kiosk restart=\"{ms}\"/>")))
 }
 
 /// From `office:presentation`, whose pages are named `names` in order. `ours`: saved by RustyOffice.
@@ -124,6 +139,8 @@ pub fn from_odp(pres: &El, names: &[Option<&str>], ours: bool) -> Show {
     s.pause = c.attr("presentation:pause").and_then(super::read_odp::duration_ms).map_or(0, |ms| ms.div_ceil(1000).min(MAX_PAUSE));
     s.manual = c.attr("presentation:force-manual") == Some("true");
     s.silent = c.attr("ro:narration") == Some("false");
+    s.still = c.attr("presentation:animations") == Some("disabled");
+    s.aside = OF_ODF.map(|(a, _)| c.attr(a) == Some("true"));
     s.no_click = c.attr("presentation:transition-on-click") == Some("disabled");
     // LibreOffice says `false`, as it does by default, of one that hides when it is still. Ours
     // said `true` of that same one before there was a choice.
@@ -146,6 +163,12 @@ pub fn to_odp(s: &Show, name: &dyn Fn(usize) -> Option<String>) -> String {
     }
     if s.no_click {
         a += " presentation:transition-on-click=\"disabled\"";
+    }
+    if s.still {
+        a += " presentation:animations=\"disabled\"";
+    }
+    for ((n, _), _) in OF_ODF.iter().zip(s.aside).filter(|x| x.1) {
+        let _ = write!(a, " {n}=\"true\"");
     }
     if s.silent {
         a += " ro:narration=\"false\"";

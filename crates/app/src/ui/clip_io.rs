@@ -166,7 +166,11 @@ impl App {
         if let Some(s) = self.shared.special.take() {
             return self.paste_special(s, c);
         }
-        let text = c.text();
+        let mut text = c.text();
+        // Only a page, without its text beside it. A sheet takes it as it is, and with a picture that is what was copied.
+        if text.is_none() && !matches!(self.view(), Some(View::Sheet(_))) && ![clip::SHAPES].iter().chain(&clip::IMAGES).any(|m| c.has(m)) {
+            text = c.html_as_text();
+        }
         if self.pastes_on_document() {
             // The slide behind the outline is not seen: what is copied goes to the lines.
             if let Some(s) = text.as_deref().filter(|s| !s.trim().is_empty() && self.in_outline()) {
@@ -189,10 +193,8 @@ impl App {
         match text {
             Some(s) => {
                 let h = if self.wants_html() { c.html().or_else(|| c.rtf_as_html()) } else { None };
-                // As here, its letters alone; but a table goes on being one.
-                let h = h.filter(|h| !self.takes_look_here() || h.contains("<table"));
                 if h.is_some() {
-                    self.pasting.took = Some(Took::Fixed);
+                    self.pasting.took = Some(Took::Page);
                 }
                 self.paste_with(&s, h);
             }
@@ -317,7 +319,8 @@ impl App {
     /// becomes a picture on the slide.
     pub(super) fn paste_shapes_from(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
         let Some(v) = self.slides() else { return false };
-        if v.notes_field.is_some() || v.text.is_some() {
+        // Shapes with nothing to say in a text go in the slide.
+        if v.notes_field.is_some() || v.text.is_some() && !text.is_some_and(super::impress::clip::only_shapes) {
             return false;
         }
         if let (Some(t), Some(r)) = (text, v.copied_text()) {
@@ -354,8 +357,9 @@ impl App {
         if !c.has(clip::HTML) || !self.can_edit() {
             return false;
         }
-        let Some(t) = c.html().and_then(|h| clip::guarded(|| ::spreadsheet::clip_table::read_html(&h))) else { return false };
-        let cells: Vec<Vec<NewCell>> = t
+        let Some(html) = c.html() else { return false };
+        let Some(t) = clip::guarded(|| ::spreadsheet::clip_table::read_html(&html)) else { return false };
+        let mut cells: Vec<Vec<NewCell>> = t
             .rows
             .into_iter()
             .map(|r| {
@@ -370,7 +374,7 @@ impl App {
                             _ if c.number.is_some() => "r",
                             _ => "l",
                         };
-                        NewCell { text: c.text, bold: c.look.bold, italic: c.look.italic, color: c.look.color, fill: c.look.fill, align }
+                        NewCell { text: c.text, bold: c.look.bold, italic: c.look.italic, color: c.look.color, fill: c.look.fill, align, span: (1, 1) }
                     })
                     .collect()
             })
@@ -380,8 +384,15 @@ impl App {
         if cells.len() > MAX_TABLE.0 || cells.iter().any(|r| r.len() > MAX_TABLE.1) || all != bare(text) {
             return false;
         }
+        merge_as_in(&html, &mut cells);
         let high = ROW_HEIGHT * cells.len() as f32;
-        self.with_slides(|v, l| v.insert_object(l, super::impress::placing::Fit::Width(high), |e, i, _| e.insert_cells(i, &cells))).is_some()
+        self.with_slides(|v, l| {
+            v.leave_text();
+            v.ensure(l);
+            // As wide as the place where it goes, so that its columns are right for it.
+            let width = v.object_place(None).map(|p| p.1[2]);
+            v.insert_object(l, super::impress::placing::Fit::Width(high), |e, i, _| e.insert_cells_in(i, &cells, width))
+        }).is_some()
     }
 
     /// Ctrl+C on a chart or picture of a sheet: the picture as it is, or the chart drawn.
@@ -414,6 +425,26 @@ impl App {
             self.sheet_cmd(Action::RemoveObject);
         }
         Some(Some(WindowCommand::Copy(String::new())))
+    }
+}
+
+/// Merges the cells of a table as the page that it comes from says.
+fn merge_as_in(html: &str, cells: &mut [Vec<presentation::edit::NewCell>]) {
+    use document::html::{HtmlBlock, Merge};
+    let Some(v) = clip::guarded(|| Some(document::html::read(html))) else { return };
+    let Some(rows) = v.into_iter().find_map(|b| if let HtmlBlock::Table(rows, _) = b { Some(rows) } else { None }) else { return };
+    let merge = |r: usize, c: usize| rows.get(r).and_then(|r| r.get(c)).map_or(Merge::Alone, |c| c.merge);
+    for r in 0..cells.len() {
+        for c in 0..cells[r].len() {
+            let Merge::First(wide, below) = merge(r, c) else { continue };
+            let high = if below { 1 + (r + 1..cells.len()).take_while(|k| merge(*k, c) == Merge::Up(wide)).count() } else { 1 };
+            let wide = wide.min(presentation::edit::MAX_TABLE.1 as u16);
+            // Never over something that says something.
+            let covered = (r..r + high).flat_map(|i| (c..c + wide as usize).map(move |j| (i, j))).filter(|p| *p != (r, c));
+            if covered.into_iter().all(|(i, j)| cells.get(i).and_then(|r| r.get(j)).is_none_or(|x| x.text.is_empty())) {
+                cells[r][c].span = (high, wide as usize);
+            }
+        }
     }
 }
 
@@ -453,6 +484,29 @@ mod tests {
         clip::encode_png(&image::RgbaImage::from_pixel(4, 3, image::Rgba([1, 2, 3, 255]))).unwrap()
     }
 
+    #[test]
+    fn a_table_of_a_page_keeps_its_merged_cells_on_a_slide() {
+        let html = "<table><tr><th colspan=\"2\">Quarter</th><th rowspan=\"2\">Total</th></tr><tr><td>Jan</td><td>Feb</td></tr><tr><td>1</td><td>2</td><td>3</td></tr></table>";
+        let paste = |html: &str, text: &str| {
+            let mut b = Bench::new();
+            b.app.new_presentation();
+            b.app.prepare_slides().unwrap();
+            b.paint();
+            b.app.paste_from(&mut Memory(Some(Offer::new(text.into(), Some(Arc::new(Ready(clip::HTML, Arc::new(html.as_bytes().to_vec()))))))));
+            b.paint();
+            let v = b.app.slides().unwrap();
+            let t = v.shapes().into_iter().find(|f| !f.cells.is_empty()).expect("a table");
+            let seen = t.cells.iter().map(|c| (c.row, c.col, c.rows, c.cols)).collect::<Vec<_>>();
+            b.app.make(Action::Undo);
+            b.paint();
+            assert!(b.app.slides().unwrap().shapes().iter().all(|f| f.cells.is_empty()), "one step");
+            seen
+        };
+        assert_eq!(paste(html, "Quarter\t\tTotal\nJan\tFeb\t\n1\t2\t3\n"), [(0, 0, 1, 2), (0, 2, 2, 1), (1, 0, 1, 1), (1, 1, 1, 1), (2, 0, 1, 1), (2, 1, 1, 1), (2, 2, 1, 1)]);
+        // What a page says that it takes, and is not there.
+        let v = paste("<table><tr><td rowspan=60000 colspan=30>a</td></tr><tr><td>b</td></tr></table>", "a\tb\n");
+        assert!(v.iter().map(|c| c.2 * c.3).sum::<usize>() <= 4000, "{v:?}");
+    }
     #[test]
     fn cells_are_a_table_on_a_slide() {
         let mut b = sheet();
@@ -509,6 +563,29 @@ mod tests {
         b.app.paste_from(&mut t);
     }
 
+    /// Nothing was pasted, and nothing was said.
+    #[test]
+    fn a_page_without_its_text_beside_it() {
+        let page = || Memory(Some(Offer::new(String::new(), Some(Arc::new(Ready(clip::HTML, Arc::new(b"<p>and <b>bold</b></p>".to_vec())))))));
+        let mut b = Bench::new();
+        b.app.new_document();
+        b.paint();
+        b.app.paste_from(&mut page());
+        b.paint();
+        let k = b.app.current;
+        let Some(View::Word(v)) = b.app.tabs.get_mut(k).map(|p| &mut p.view) else { panic!() };
+        let saved = v.editor_mut().unwrap().bytes().unwrap();
+        let x = String::from_utf8(ooxml::Package::from_bytes(saved).unwrap().part("word/document.xml").unwrap()).unwrap();
+        assert!(x.contains("and ") && x.contains("<w:b "), "{x}");
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.app.prepare_slides().unwrap();
+        b.paint();
+        b.app.paste_from(&mut page());
+        b.paint();
+        let t = b.app.slides().unwrap().current_text_view().unwrap().clone();
+        assert_eq!(t.checkpoints.iter().filter(|h| h.letter.bold).map(|h| h.log.clone()).collect::<String>(), "bold");
+    }
     #[test]
     fn a_chart_is_copied_as_a_picture() {
         let mut b = sheet();

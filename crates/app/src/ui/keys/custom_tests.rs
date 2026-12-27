@@ -23,7 +23,7 @@ fn typed(b: &mut Bench, s: &str) {
     b.paint();
 }
 fn item(k: menus::Kind, a: Action) -> Item {
-    items(k, false).into_iter().find(|i| i.order == Some(a)).unwrap_or_else(|| panic!("{a:?}"))
+    items(k, Set::Usual).into_iter().find(|i| i.order == Some(a)).unwrap_or_else(|| panic!("{a:?}"))
 }
 fn press(b: &mut Bench, k: Key, m: Mods) -> Option<WindowCommand> {
     let r = b.app.key(k, m, None);
@@ -44,7 +44,7 @@ fn again(l: &List) -> List {
 fn every_order_can_be_told_from_the_others() {
     let mut seen: Vec<(String, Action)> = vec![];
     for k in [menus::Kind::Writer, menus::Kind::Calc, menus::Kind::Impress, menus::Kind::Draw] {
-        let v = items(k, false);
+        let v = items(k, Set::Usual);
         assert!(v.len() > 100, "{k:?} {}", v.len());
         for i in v {
             assert!(!i.name.is_empty() && i.order.is_some() != (i.same.is_some() && i.order.is_none()), "{i:?}");
@@ -78,12 +78,12 @@ fn another_key_for_bold_and_none_for_the_old_one() {
     let mut b = texts();
     let mut l = List::default();
     let i = item(menus::Kind::Writer, Action::Bold);
-    assert_eq!((i.at, l.keys(&i, false)), (All, vec!["Ctrl+N", "Ctrl+B"]));
-    l.give(&i, "Ctrl+Mayús+Alt+X", false);
-    l.take(&i, "Ctrl+N", false);
-    assert_eq!(l.keys(&i, false), ["Ctrl+Mayús+Alt+X", "Ctrl+B"]);
+    assert_eq!((i.at, l.keys(&i, Set::Usual)), (All, vec!["Ctrl+N", "Ctrl+B"]));
+    l.give(&i, "Ctrl+Mayús+Alt+X", Set::Usual);
+    l.take(&i, "Ctrl+N", Set::Usual);
+    assert_eq!(l.keys(&i, Set::Usual), ["Ctrl+Mayús+Alt+X", "Ctrl+B"]);
     let l = again(&l);
-    assert_eq!(l.keys(&i, false), ["Ctrl+Mayús+Alt+X", "Ctrl+B"]);
+    assert_eq!(l.keys(&i, Set::Usual), ["Ctrl+Mayús+Alt+X", "Ctrl+B"]);
     b.app.set_own_keys(l.clone());
     b.app.make(Action::All);
     press(&mut b, Key::Char('n'), CTRL);
@@ -99,7 +99,7 @@ fn another_key_for_bold_and_none_for_the_old_one() {
     assert!(bold(&mut c));
     // Back to the usual ones.
     let mut l = l;
-    l.restore(&i, false);
+    l.restore(&i, Set::Usual);
     assert!(l.list.is_empty());
     b.app.set_own_keys(l);
     press(&mut b, Key::Char('n'), CTRL);
@@ -111,32 +111,32 @@ fn a_taken_combination_changes_hands_only_where_it_should() {
     let quote = item(menus::Kind::Writer, Action::ClearFormat);
     let undo = item(menus::Kind::Writer, Action::Undo);
     // «Ctrl+D» fills down in sheets and duplicates in slides.
-    l.give(&quote, "Ctrl+D", false);
-    assert_eq!(l.given(Writer, "Ctrl+D", false).map(|e| e.2), Some(Action::ClearFormat));
-    assert_eq!(l.given(Sheet, "Ctrl+D", false).map(|e| e.2), Some(calc_cells::order(CellsOp::Fill(Side::Down))));
+    l.give(&quote, "Ctrl+D", Set::Usual);
+    assert_eq!(l.given(Writer, "Ctrl+D", Set::Usual).map(|e| e.2), Some(Action::ClearFormat));
+    assert_eq!(l.given(Sheet, "Ctrl+D", Set::Usual).map(|e| e.2), Some(calc_cells::order(CellsOp::Fill(Side::Down))));
     // One for all takes it everywhere.
-    l.give(&undo, "Ctrl+D", false);
-    assert!(PLACES.iter().all(|p| l.given(*p, "Ctrl+D", false).is_some_and(|e| e.2 == Action::Undo)));
+    l.give(&undo, "Ctrl+D", Set::Usual);
+    assert!(PLACES.iter().all(|p| l.given(*p, "Ctrl+D", Set::Usual).is_some_and(|e| e.2 == Action::Undo)));
     assert_eq!(l.list.len(), 1);
-    assert_eq!(l.keys(&quote, false), ["Ctrl+M", "Ctrl+Mayús+M", "Ctrl+Espacio"]);
+    assert_eq!(l.keys(&quote, Set::Usual), ["Ctrl+M", "Ctrl+Mayús+M", "Ctrl+Espacio"]);
     // Giving it back leaves nothing written.
     let double = item(menus::Kind::Writer, DOUBLE);
-    l.restore(&double, false);
-    assert!(l.list.is_empty() && l.keys(&undo, false) == ["Ctrl+Z"]);
+    l.restore(&double, Set::Usual);
+    assert!(l.list.is_empty() && l.keys(&undo, Set::Usual) == ["Ctrl+Z"]);
     // The one it has already is not written again.
-    l.give(&undo, "Ctrl+Z", false);
+    l.give(&undo, "Ctrl+Z", Set::Usual);
     assert!(l.list.is_empty());
 }
 #[test]
 fn keys_that_other_parts_see_to() {
     let mut b = new(Action::New);
-    let i = items(menus::Kind::Calc, false).into_iter().find(|i| i.name == "Fecha de hoy").unwrap();
+    let i = items(menus::Kind::Calc, Set::Usual).into_iter().find(|i| i.name == "Fecha de hoy").unwrap();
     let mut l = List::default();
-    l.give(&i, "Ctrl+Mayús+Alt+F", false);
+    l.give(&i, "Ctrl+Mayús+Alt+F", Set::Usual);
     let sheet = item(menus::Kind::Calc, Action::NewSheet);
-    assert_eq!(l.keys(&sheet, false), ["Mayús+F11"]);
-    l.take(&sheet, "Mayús+F11", false);
-    l.give(&sheet, "F8", false);
+    assert_eq!(l.keys(&sheet, Set::Usual), ["Mayús+F11"]);
+    l.take(&sheet, "Mayús+F11", Set::Usual);
+    l.give(&sheet, "F8", Set::Usual);
     let l = again(&l);
     assert_eq!(l.list.len(), 3);
     b.app.set_own_keys(l);
@@ -158,10 +158,10 @@ fn keys_that_other_parts_see_to() {
 fn an_order_without_keys_gets_them() {
     let mut b = texts();
     let break_ = item(menus::Kind::Writer, Action::Writer(Extra::Track));
-    let count = items(menus::Kind::Writer, false).into_iter().find(|i| i.name == "Contar palabras…").unwrap();
+    let count = items(menus::Kind::Writer, Set::Usual).into_iter().find(|i| i.name == "Contar palabras…").unwrap();
     assert_eq!((count.at, break_.at), (Writer, Writer));
     let mut l = List::default();
-    l.give(&count, "F2", false);
+    l.give(&count, "F2", Set::Usual);
     b.app.set_own_keys(again(&l));
     press(&mut b, Key::F2, Mods::default());
     assert!(b.app.dialog.is_some() || b.app.writer.dialog.is_some());
@@ -170,8 +170,8 @@ fn an_order_without_keys_gets_them() {
 fn text_fields_keep_their_keys() {
     let mut b = texts();
     let mut l = List::default();
-    l.give(&item(menus::Kind::Writer, Action::Bold), "Ctrl+V", false);
-    l.give(&item(menus::Kind::Writer, Action::Undo), "Ctrl+P", false);
+    l.give(&item(menus::Kind::Writer, Action::Bold), "Ctrl+V", Set::Usual);
+    l.give(&item(menus::Kind::Writer, Action::Undo), "Ctrl+P", Set::Usual);
     b.app.set_own_keys(l);
     b.app.make(Action::Find);
     typed(&mut b, "a");

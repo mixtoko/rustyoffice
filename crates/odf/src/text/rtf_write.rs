@@ -461,6 +461,7 @@ impl<'a> RtfWriter<'a> {
             BorderStyle::Double => "\\brdrdb",
             BorderStyle::Points => "\\brdrdot",
             BorderStyle::Dashed => "\\brdrdash",
+            BorderStyle::Other(n) => super::borders::rtf(n),
         };
         let _ = write!(o, "{kind}\\brdrw{}", tw(b.width).clamp(2, 255));
         if b.space > 0. {
@@ -828,6 +829,13 @@ impl<'a> RtfWriter<'a> {
             let _ = writeln!(self.o, "{{{c}{word}}}");
             return;
         }
+        // LibreOffice gives the number the colour of the end of its paragraph, over that of the level.
+        let color = list.and_then(|(n, l)| self.d.lists[self.nums[n - 1].list].levels[l as usize].pc.color.clone()).filter(|c| matches!(end, End::Par) && !p.ins.is_empty() && mark.color.as_ref() != Some(c));
+        if let Some(c) = color {
+            let k = self.color(&c);
+            let _ = writeln!(self.o, "{{\\cf{k}\\par}}");
+            return;
+        }
         self.o.push_str(match end {
             End::Par => "\\par\n",
             // An empty one would not be there without its end.
@@ -944,6 +952,11 @@ impl<'a> RtfWriter<'a> {
                     let c = self.changed();
                     // Outside, on rejecting it LibreOffice takes all that comes next.
                     let _ = write!(self.o, "{{\\xe{{{c}\\v {t}}}}}");
+                }
+                Ins::Field { text, pc, .. } if super::forms::whole_field(ins, at) => {
+                    let mut t = String::new();
+                    escape(text, &mut t);
+                    self.run(base, None, pc, &t);
                 }
                 Ins::Field { field, text, pc } => {
                     let instr = instruction(field);
@@ -1092,6 +1105,11 @@ impl<'a> RtfWriter<'a> {
 
     /// The beginning of a form field, whose result goes on: `shown` is its text and `change` who inserted or deleted it.
     fn form(&mut self, f: &Form, shown: &str, change: &str) -> String {
+        if let FormKind::Field(i) = &f.kind {
+            let mut t = String::new();
+            escape(i, &mut t);
+            return format!("{{\\field{{\\*\\fldinst{{{change} {t} }}}}{{\\fldrslt ");
+        }
         if !f.old {
             self.warn("Los controles de contenido se guardan en RTF como campos de formulario.");
         }

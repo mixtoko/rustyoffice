@@ -675,7 +675,7 @@ impl ReadState<'_> {
                         if !matches!(
                             &name[..],
                             b"sheetPr" | b"sheetProtection" | b"protectedRanges" | b"sheetViews" | b"sheetFormatPr" | b"cols" | b"mergeCells" | b"scenarios" | b"hyperlinks"
-                                | b"conditionalFormatting" | b"dataValidations" | b"autoFilter" | b"drawing" | b"legacyDrawing" | b"legacyDrawingHF" | b"tableParts" | b"cellWatches"
+                                | b"conditionalFormatting" | b"dataValidations" | b"autoFilter" | b"drawing" | b"legacyDrawing" | b"legacyDrawingHF" | b"tableParts" | b"cellWatches" | b"ignoredErrors"
                                 | b"pageMargins" | b"pageSetup" | b"printOptions" | b"headerFooter" | b"rowBreaks" | b"colBreaks"
                                 | b"extLst" | b"oleObjects" | b"controls" | b"dimension" | b"AlternateContent"
                         ) {
@@ -737,6 +737,7 @@ impl ReadState<'_> {
                                 h.keys = crate::protection::read_keys(&attr, false);
                             }
                             b"cellWatches" => h.watches = n.all_items("cellWatch").filter_map(|w| Range::read(w.attr("r")?)).map(|r| (r.f0, r.c0)).take(1000).collect(),
+                            b"ignoredErrors" => h.meant_texts = crate::text_numbers::read(&n),
                             b"protectedRanges" => {
                                 h.allowed_ranges = crate::allowed_ranges::read(&n);
                                 h.close_ranges();
@@ -802,6 +803,15 @@ impl ReadState<'_> {
                                     let w = c.num::<f32>("width").filter(|w| w.is_finite()).map_or(default_width as f32, |w| (w * 7.).round());
                                     if hidden && w > 0. {
                                         h.previous_widths.extend((a - 1..b).take(1000).map(|c| (c, w.clamp(8., 1790.))));
+                                    }
+                                    // «Best fit» is what the program chose, though it is not the usual one.
+                                    let says = |k| c.attr(k).is_some_and(|x| x == "1" || x == "true");
+                                    if says("customWidth") && !says("bestFit") {
+                                        // They come in order.
+                                        match h.held_widths.last_mut() {
+                                            Some(u) if u.1 + 1 == a - 1 => u.1 = b - 1,
+                                            _ => h.held_widths.push((a - 1, b - 1)),
+                                        }
                                     }
                                     v.push((a - 1, b, if hidden { 0. } else { w.clamp(0., 1790.) }));
                                     if let Some(s) = c.num::<u16>("style").filter(|s| *s > 0) {

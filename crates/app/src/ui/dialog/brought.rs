@@ -232,7 +232,7 @@ impl Content for Choose {
         };
         let mut v = vec![
             vec![Control::List { id: LIST, width: 280., rows: 11, options: self.names.clone(), selected: self.at }, Control::Cells(now.sample.clone(), SAMPLE)],
-            vec![Control::Muted(trf!("{}: {} filas y {} columnas", name, now.rows, now.columns))],
+            vec![Control::Muted(format!("{name}: {}", crate::ui::rows_and_columns(now.rows as usize, now.columns as usize)))],
         ];
         if self.c.cut {
             v.push(vec![Control::Muted("El archivo es muy grande: solo se ve una parte.".into())]);

@@ -558,11 +558,27 @@ impl Editor {
         self.close_step();
         Ok(s)
     }
+    /// Whether the letter after a place is in a link.
+    pub(super) fn in_link_at(&self, at: TextPos) -> bool {
+        let f = self.fonts(at.p);
+        let x = runs(&f).find(|(a, x)| at.i >= *a && at.i < a + x.len).map(|x| x.1.id);
+        x.is_some_and(|id| id != 0 && self.place(at.p).is_ok_and(|(_, _, p)| in_link(&p, id)))
+    }
+    /// Whether a link is being written over, up to a place.
+    pub fn is_over_link(&self, at: TextPos) -> bool {
+        self.over_link.is_some_and(|l| l.0 == at)
+    }
+    /// It goes on up to another place, after what was written has been corrected.
+    pub fn goes_on_over_link(&mut self, at: TextPos) {
+        let ends = self.place(at.p).is_ok_and(|(_, _, p)| leaves_link(&p, &self.fonts(at.p), at.i));
+        self.over_link = ends.then_some((at, true));
+    }
     /// Where the cursor goes when the step made since the mark is undone and when it is done again,
     /// instead of over what it changed.
     pub fn step_leaves_cursor(&mut self, mark: u64, undone: Selection, done: Selection) {
+        let gap = self.done.iter().rev().find(|u| u.id < mark).and_then(|u| u.gap.as_ref()?.moved(undone.1, done.1));
         if let Some(u) = self.done.last_mut().filter(|u| u.id >= mark) {
-            (u.before, u.after) = (undone, done);
+            (u.before, u.after, u.gap) = (undone, done, gap);
         }
     }
     /// What is typed next is not undone together with what came before.
@@ -600,16 +616,17 @@ impl Editor {
         Ok((s, s))
     }
     /// Cross-reference to a bookmark: its text, or the page where it is.
-    pub fn insert_reference(&mut self, sel: Selection, name: &str, page: Option<usize>) -> R<Selection> {
+    pub fn insert_reference(&mut self, sel: Selection, name: &str, page: Option<usize>, link: bool) -> R<Selection> {
         let s = self.go_to_bookmark(name).ok_or("ese marcador ya no está")?;
+        let link = if link { " \\h" } else { "" };
         match page {
-            Some(n) => self.insert_field_xml(sel, &format!("PAGEREF {name} \\h"), &self.page_label(n)),
+            Some(n) => self.insert_field_xml(sel, &format!("PAGEREF {name}{link}"), &self.page_label(n)),
             None => {
                 // What is marked; if only a place is, its paragraph.
                 let marked = self.bookmark_text(name);
                 let t = marked.unwrap_or_else(|| self.paragraph(s.p).map(|p| p.text()).unwrap_or_default().trim().chars().take(200).collect());
                 let t = if t.is_empty() { name.to_string() } else { t };
-                self.insert_field_xml(sel, &format!("REF {name} \\h"), &t)
+                self.insert_field_xml(sel, &format!("REF {name}{link}"), &t)
             }
         }
     }

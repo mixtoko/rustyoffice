@@ -31,6 +31,8 @@ struct LayersDialog {
     ids: Vec<u32>,
     /// The layer they are in, 0 for the default one, if all are in the same.
     here: Option<usize>,
+    /// Whether they are to be moved to it, once accepted.
+    moved: bool,
 }
 
 impl App {
@@ -47,7 +49,7 @@ impl App {
         let active = e.active_layer.as_ref().and_then(|a| layers.iter().position(|l| l.name == *a));
         let before = layers.iter().map(|l| Some(l.name.clone())).collect();
         let name = layers.first().map(|l| l.name.clone()).unwrap_or_default();
-        self.open_dialog(Box::new(LayersDialog { layers, before, removed: vec![], active, which: 0, ids, here }), vec![(NEW, String::new()), (NAME, name)], NEW);
+        self.open_dialog(Box::new(LayersDialog { layers, before, removed: vec![], active, which: 0, ids, here, moved: false }), vec![(NEW, String::new()), (NAME, name)], NEW);
     }
     /// A drawing is printed with the layers for the paper, and only the editor knows them.
     pub(in crate::ui) fn load_drawing(&mut self) {
@@ -94,33 +96,31 @@ impl LayersDialog {
         }
         Ok(())
     }
-    /// Puts the layer list in the drawing (one undo step) if it changed.
+    /// Puts the layer list in the drawing if it changed, and the shapes in theirs, in one undo step.
     fn apply(&self, app: &mut App) -> Result<(), String> {
         let layers = self.layers.clone();
         let mut moves: Vec<(String, Option<String>)> = self.removed.iter().map(|n| (n.clone(), None)).collect();
         moves.extend(self.before.iter().zip(&layers).filter_map(|(b, l)| b.clone().filter(|b| *b != l.name).map(|b| (b, Some(l.name.clone())))));
         let active = self.active.and_then(|k| layers.get(k)).map(|l| l.name.clone());
-        app.with_slides(|v, _| {
-            let e = v.editor.as_mut().ok_or("no se puede editar")?;
-            if e.layers() != layers {
-                e.change_layers(layers, &moves)?;
-            }
-            e.active_layer = active;
-            Ok(())
-        })
-        .ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())
-    }
-    fn move_to(&self, app: &mut App, layer: Option<String>) -> Result<(), String> {
-        if self.ids.is_empty() {
-            return Err("Elige antes las formas que quieres mover".into());
-        }
-        self.apply(app)?;
+        let to = self.here.filter(|_| self.moved).map(|h| h.checked_sub(1).and_then(|k| layers.get(k)).cloned());
         let ids = self.ids.clone();
         app.with_slides(|v, _| {
             let i = v.current;
-            v.editor.as_mut().ok_or("no se puede editar")?.poner_capa(i, &ids, layer.as_deref())?;
+            let e = v.editor.as_mut().ok_or("no se puede editar")?;
+            e.group(|e| {
+                if e.layers() != layers {
+                    e.change_layers(layers, &moves)?;
+                }
+                match &to {
+                    Some(l) => e.poner_capa(i, &ids, l.as_ref().map(|l| l.name.as_str())),
+                    None => Ok(()),
+                }
+            })?;
+            e.active_layer = active;
             // A shape moved to a hidden or locked layer can no longer be chosen.
-            v.sel.clear();
+            if to.flatten().is_some_and(|l| !l.visible || l.locked) {
+                v.sel.clear();
+            }
             Ok(())
         })
         .ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())
@@ -180,12 +180,15 @@ impl Content for LayersDialog {
             v.push(vec![Control::Dropdown { id: WHICH, width: 170., options: names, selected: self.which }, Control::TextField { id: NAME, width: 170. }, Control::Button { id: RENAME, text: "Cambiar nombre".into() }, Control::Button { id: REMOVE, text: "Eliminar".into() }]);
             v.push(vec![Control::Muted("Las formas de una capa eliminada pasan a la capa por defecto".into())]);
         }
+        if !self.layers.is_empty() {
+            v.push(vec![Control::Muted("Una capa oculta no se imprime ni sale en el PDF".into())]);
+        }
         if !move_to {
             v.push(vec![Control::Muted("Para mover formas a una capa, elígelas antes de abrir esto".into())]);
         }
         v
     }
-    fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
+    fn touch(&mut self, _: &mut App, d: &mut Dialog, a: Act) {
         let r = match a {
             Act::Button(ADD) => {
                 // Ready for the next one, or to put this one right.
@@ -212,7 +215,10 @@ impl Content for LayersDialog {
                 d.set(NAME, self.layers.first().map_or("", |l| &l.name));
                 Ok(())
             }
-            Act::Button(TO_DEFAULT) => self.move_to(app, None).map(|_| d.close = true),
+            Act::Button(TO_DEFAULT) => {
+                (self.here, self.moved) = (Some(0), true);
+                Ok(())
+            }
             Act::Toggle(id) | Act::Button(id) if id >= FIRST => {
                 let (k, c) = (((id - FIRST) / 4) as usize, (id - FIRST) % 4);
                 let Some(l) = self.layers.get_mut(k) else { return };
@@ -220,13 +226,7 @@ impl Content for LayersDialog {
                     (Act::Toggle(_), 0) => l.visible = !l.visible,
                     (Act::Toggle(_), 1) => l.printable = !l.printable,
                     (Act::Toggle(_), 2) => l.locked = !l.locked,
-                    (Act::Button(_), 3) => {
-                        let name = l.name.clone();
-                        return match self.move_to(app, Some(name)) {
-                            Ok(()) => d.close = true,
-                            Err(e) => d.note = Some(e),
-                        };
-                    }
+                    (Act::Button(_), 3) => (self.here, self.moved) = (Some(k + 1), true),
                     _ => {}
                 }
                 Ok(())

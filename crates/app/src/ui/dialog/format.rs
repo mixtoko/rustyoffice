@@ -154,7 +154,7 @@ pub(in super::super) struct Format {
     /// Cell value for the preview.
     value: Option<f64>,
     text: String,
-    /// The codes that the book already has.
+    /// The codes that the book already has, and the usual ones.
     used: Vec<String>,
     f1904: bool,
 }
@@ -175,6 +175,8 @@ fn whole_part(leading: usize, thousands: bool) -> String {
     }
     s
 }
+/// Codes that are always there to start from, after those of the book.
+const USUAL: [&str; 21] = ["General", "0", "0.00", "#,##0", "#,##0.00", "#,##0;[Red]-#,##0", "#,##0.00;[Red]-#,##0.00", "0%", "0.00%", "0.00E+00", "# ?/?", "00000", "dd/mm/yyyy", "d-mmm-yy", "mmm-yy", "dddd", "dd/mm/yyyy hh:mm", "hh:mm", "[h]:mm", "mm:ss", "@"];
 /// A code as the language writes it: `dd/mm/aaaa`.
 fn local(code: &str) -> String {
     ooxml::format_local::to_local(code, ooxml::regional::current())
@@ -360,8 +362,8 @@ impl Format {
                         right.push(vec![Control::TextField { id: CODE, width: 300. }]);
                         if !self.used.is_empty() {
                             let now = c.get(&CODE).and_then(|t| self.used.iter().position(|x| local(x) == t.text));
-                            right.push(vec![rot("Los que ya usa el libro")]);
-                            right.push(vec![Control::List { id: 17, width: 300., rows: 4, options: self.used.iter().map(|x| local(x)).collect(), selected: now.unwrap_or(0) }]);
+                            right.push(vec![rot("Los que usa el libro y los más usados")]);
+                            right.push(vec![Control::List { id: 17, width: 300., rows: 7, options: self.used.iter().map(|x| local(x)).collect(), selected: now.unwrap_or(0) }]);
                         }
                     }
                     _ => {}
@@ -491,7 +493,9 @@ impl App {
             v.sides[6] = b.bottom;
             v.sides[7] = b.right;
         }
-        let used = l.styles.codes();
+        let mut used = l.styles.codes();
+        let more: Vec<String> = USUAL.iter().filter(|c| !used.iter().any(|x| local(x) == local(c))).map(|c| c.to_string()).collect();
+        used.extend(more);
         let mut dec = 2;
         match recognise(&code0, &v) {
             Some((x, d)) => {

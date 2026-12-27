@@ -131,6 +131,8 @@ pub struct SheetView {
     pub partial: bool,
     /// Ranges marked with a dashed outline: what was copied and the reference being typed.
     pub marks: Vec<(Range, u32)>,
+    /// The cells that the formula being typed names, each in its colour.
+    pub named: Vec<(Range, u32)>,
     /// How far the fill would reach while dragging.
     pub fill: Option<Range>,
     /// Charts keep their data separately: after an edit they are rebuilt from the cells' data.
@@ -285,7 +287,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { writing: None, workbook, idx, group: vec![], est, matches: vec![], in_shapes: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), turn: 0, letters: Default::default(), cameras: Default::default(), marking: false, slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), places: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], under_field: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { writing: None, workbook, idx, group: vec![], est, matches: vec![], in_shapes: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), turn: 0, letters: Default::default(), cameras: Default::default(), marking: false, slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], named: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), places: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], under_field: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -342,6 +344,7 @@ impl SheetView {
         self.edited = false;
         self.selected = None;
         self.marks.clear();
+        self.named.clear();
         self.forget_effects();
         for (i, a) in before.into_iter().enumerate() {
             if !a {
@@ -1073,6 +1076,22 @@ impl SheetView {
             o.push(Command::Overlay { x, y, w, h: hh, color: t.accent, alpha: 0.12 });
             o.extend(frame(x, y, w, hh, 1.5, t.accent));
         }
+        // The numbers kept as texts, in green and at the other end.
+        for (fi, top, tall) in vf {
+            let v = h.row(*fi);
+            let v = &v[v.partition_point(|x| (x.col as u32) < vis.c0)..];
+            for x in v.iter().take_while(|x| x.col as u32 <= vis.c1).filter(|x| l.number_as_text(h, *fi, x)) {
+                let c = x.col as u32;
+                let b = match (in_merge(*fi, c), vc.binary_search_by_key(&c, |v| v.0)) {
+                    (None, Ok(i)) => [xd(vc[i].1), yd(*top), vc[i].2 as f32 * z, *tall as f32 * z],
+                    (m, _) => bbox(&m.unwrap_or(Range::single(*fi, c))),
+                };
+                let (x, y, k) = (b[0], b[1], (6. * z).min(b[2]).min(b[3]));
+                // By lines: there may be one in each row, and a polygon costs far more to draw.
+                let n = (k / px).round() as usize;
+                o.extend((0..n).map(|i| Command::Rect { x, y: y + i as f32 * px, w: (n - i) as f32 * px, h: px, color: 0x1E8E3E }));
+            }
+        }
         for (p, _) in h.comments.range((vis.f0, 0)..=(vis.f1, u32::MAX)).filter(|x| x.0.1 >= vis.c0 && x.0.1 <= vis.c1) {
             let b = bbox(&in_merge(p.0, p.1).unwrap_or(Range::single(p.0, p.1)));
             let (x, y, k) = (b[0] + b[2] - px, b[1], (7. * z).min(b[2]).min(b[3]));
@@ -1123,6 +1142,11 @@ impl SheetView {
         if let Some(r) = h.array(s.cur.0, s.cur.1).map(|a| a.range).filter(|r| !r.is_single() && r.f0 <= vis.f1 && r.f1 >= vis.f0 && r.c0 <= vis.c1 && r.c1 >= vis.c0) {
             let b = bbox(&r);
             o.extend(frame(b[0] - px, b[1] - px, b[2] + px, b[3] + px, px.max(1.), t.accent));
+        }
+        for (r, color) in self.named.iter().copied().filter(|(r, _)| r.f0 <= vis.f1 && r.f1 >= vis.f0 && r.c0 <= vis.c1 && r.c1 >= vis.c0) {
+            let b = bbox(&r);
+            o.push(Command::Overlay { x: b[0], y: b[1], w: b[2], h: b[3], color, alpha: 0.08 });
+            o.extend(frame(b[0], b[1], b[2] - px, b[3] - px, 1.5, color));
         }
         for (r, color) in self.marks.iter().copied().chain(self.fill.map(|r| (r, t.accent))) {
             if r.f0 <= vis.f1 && r.f1 >= vis.f0 && r.c0 <= vis.c1 && r.c1 >= vis.c0 {
@@ -1260,7 +1284,7 @@ impl SheetView {
             lim = (b[0], b[0] + b[2]);
         }
         let wraps = tc.number.is_none() && (est.wrap_text || align == HAlign::Justify);
-        let marks = (est.rotation == 0 && !self.paper && !c.formula && matches!(c.kind, Kind::SharedStr | Kind::Inline)).then(|| self.spell.marks(l.raw(h, c))).flatten();
+        let marks = (est.rotation == 0 && !self.paper && !c.formula && matches!(c.kind, Kind::SharedStr | Kind::Inline) && !h.pivots().iter().any(|r| r.contains(fi, c.col as u32))).then(|| self.spell.marks(l.raw(h, c))).flatten();
         // Nearly every cell of a sheet: one line of one run with nothing else, drawn as the general way
         // below would, without making the lines and runs that it needs.
         let simple = est.rotation == 0 && b[2] == whole[2] && !h.rtl && !wraps && !est.shrink && align != HAlign::CenterContinuous && marks.is_none()

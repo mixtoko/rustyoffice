@@ -90,6 +90,24 @@ fn shapes_survive_both_formats() {
     assert_eq!(place(&x), place(&y));
 }
 
+/// A shape in the text of another one says its gradient where all the document finds it.
+#[test]
+fn shapes_inside_shapes_keep_their_gradients() {
+    let rect = |style: &str, inside: &str| format!(r#"<draw:rect text:anchor-type="paragraph" draw:style-name="{style}" svg:x="1cm" svg:y="1cm" svg:width="3cm" svg:height="3cm"><text:p>{inside}</text:p></draw:rect>"#);
+    let styles = STYLES.to_string() + &STYLES[..STYLES.find("<draw:marker").unwrap()].replace("G1", "G2").replace("ff0000", "0000ff");
+    let autos = AUTOS.to_string() + r#"<style:style style:name="g4" style:family="graphic"><style:graphic-properties draw:fill="gradient" draw:fill-gradient-name="G2"/></style:style>"#;
+    let b = odt(&styles, &autos, &format!("<text:p>{}</text:p>", rect("g4", &(rect("g2", "") + &rect("g4", "")))), "");
+    let mut d = odt_read::read(&b).unwrap();
+    // It is written with what it has inside.
+    let all = figures(&d);
+    assert_eq!(all.len(), 3);
+    let colours = |d: &model::Doc| figures(d).iter().map(|f| format!("{:?}", f.shape.fill)).collect::<Vec<_>>();
+    let before = colours(&d);
+    d = odt_read::read(&odt_write::write(&d).unwrap()).unwrap();
+    assert_eq!(colours(&d), before);
+    assert!(before[0] != before[1] && before[0] == before[2]);
+}
+
 #[test]
 fn the_view_draws_them() {
     let d = to_docx(&odt(STYLES, AUTOS, BODY, "")).unwrap();
@@ -426,4 +444,37 @@ fn rich_fills_and_effects_go_and_come_back() {
             assert_eq!(back.contains("within"), boxed);
         }
     }
+}
+
+/// What LibreOffice needs to be told so that it shows a shape with text, and the bullets, as they are.
+#[test]
+fn shapes_and_bullets_as_libreoffice_wants_them() {
+    let shape = "<w:p><w:r><w:drawing><wp:inline><wp:extent cx=\"1800000\" cy=\"720000\"/><wp:docPr id=\"1\" name=\"S\"/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"1800000\" cy=\"720000\"/></a:xfrm><a:prstGeom prst=\"roundRect\"><a:avLst/></a:prstGeom></wps:spPr><wps:txbx><w:txbxContent><w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:r><w:t>a long text inside</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>";
+    let item = |mark: &str| format!("<w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr>{mark}</w:pPr><w:r><w:t>x</w:t></w:r></w:p>");
+    let list = "<w:abstractNum w:abstractNumId=\"0\"><w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"bullet\"/><w:lvlText w:val=\"●\"/><w:pPr><w:ind w:left=\"720\" w:hanging=\"360\"/></w:pPr><w:rPr><w:color w:val=\"D9622B\"/></w:rPr></w:lvl></w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num>";
+    let from = super::tests_roundtrip::docx(&(shape.to_string() + &item("") + &item("<w:rPr><w:color w:val=\"D9622B\"/></w:rPr>") + "<w:p><w:r><w:t>end</w:t></w:r></w:p>"), "", "", list, "");
+    let odt = from_docx(&from).unwrap().bytes;
+    let part = |b: &[u8], n: &str| String::from_utf8(ooxml::Package::from_bytes(b.to_vec()).unwrap().part(n).unwrap().to_vec()).unwrap();
+    let c = part(&odt, "content.xml");
+    assert_eq!(c.matches("fo:wrap-option=\"wrap\"").count(), 1, "{c}");
+    let default = part(&odt, "styles.xml");
+    let default = default.split("<style:default-style style:family=\"paragraph\">").nth(1).unwrap().split("</style:default-style>").next().unwrap();
+    assert!(default.contains("style:use-window-font-color=\"true\""), "{default}");
+    // And it is nobody's colour when it comes back.
+    let d = odt_read::read(&odt).unwrap();
+    assert_eq!(d.default_rp.color, None);
+    let bullet = (c.clone() + &part(&odt, "styles.xml")).split("<text:list-level-style-bullet text:level=\"1\"").nth(1).unwrap().split('>').next().unwrap().to_string();
+    let name = bullet.split("text:style-name=\"").nth(1).unwrap_or_else(|| panic!("{bullet}")).split('"').next().unwrap();
+    let all = c + &part(&odt, "styles.xml");
+    let style = all.split(&format!("<style:style style:name=\"{name}\"")).nth(1).unwrap().split("</style:style>").next().unwrap();
+    assert!(style.contains("fo:color=\"#d9622b\"") || style.contains("fo:color=\"#D9622B\""), "{style}");
+
+    let rtf = String::from_utf8(to_rtf(&from, &mut |_, _| None).unwrap().bytes).unwrap();
+    // LibreOffice takes the first type and Word the last.
+    let types: Vec<&str> = rtf.split("{\\sn shapeType}{\\sv ").skip(1).map(|s| s.split('}').next().unwrap()).collect();
+    assert_eq!(types, ["202", "2"], "{rtf}");
+    let inside = rtf.split("{\\shptxt ").nth(1).unwrap().split("}}").next().unwrap();
+    assert!(inside.trim_end().ends_with("\\par"), "{inside}");
+    let painted = rtf.split("{\\cf").skip(1).filter(|s| s.split('}').next().unwrap().ends_with("\\par")).count();
+    assert_eq!(painted, 1, "only where the end of the paragraph does not have it already: {rtf}");
 }

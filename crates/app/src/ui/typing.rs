@@ -167,7 +167,14 @@ impl Typist {
             // The room that the format of an amount leaves before it is not read back: ` 7.00 €`.
             let amount = |s: &str| s.contains(|c: char| c.is_ascii_digit()) && s.contains(['€', '$', '£', '¥']) && s.chars().all(|c| c.is_ascii_digit() || " \u{a0}\u{202f}.,'-()€$£¥".contains(c));
             let text = |s: &str| if amount(s) { s.trim() } else { s.trim_end() }.to_string();
-            let round = |s: &str| s.trim().parse::<f64>().ok().filter(|x| x.is_finite()).map_or_else(|| text(s), |x| format!("{x:.8e}"));
+            // `4218 1/2` is read as 4218.5, and shown so.
+            let fraction = |s: &str| {
+                let (whole, part) = s.trim().rsplit_once(' ').unwrap_or(("0", s.trim()));
+                let (n, d) = part.split_once('/')?;
+                let (w, n, d) = (whole.trim().parse::<f64>().ok()?, n.parse::<u32>().ok()?, d.parse::<u32>().ok().filter(|d| *d > 0)?);
+                Some(w + n as f64 / d as f64 * if whole.trim_start().starts_with('-') { -1. } else { 1. })
+            };
+            let round = |s: &str| s.trim().parse::<f64>().ok().or_else(|| fraction(s)).filter(|x| x.is_finite()).map_or_else(|| text(s), |x| format!("{x:.8e}"));
             let plain = |v: Vec<String>| v.iter().map(|s| s.replace(',', ".").split('\t').map(round).collect::<Vec<_>>().join("\t")).collect::<Vec<_>>();
             // The cell shows as many figures as fit in it: `0.00041132` for 10/12/2026 divided.
             let shown = |a: &str, b: &str| {
@@ -199,6 +206,12 @@ impl Typist {
             };
             let cells = matches!(kind, "xlsx" | "csv" | "tsv");
             let formula = |v: Vec<String>| if cells { v.iter().map(|s| s.split('\t').map(one).collect::<Vec<_>>().join("\t")).collect() } else { v };
+            // What follows a lost reference with nothing between them was never a formula: it may be read as one.
+            let never = |s: &str| s.starts_with('=') && s.contains("REF!'");
+            let after: Vec<String> = after.iter().enumerate().map(|(i, r)| {
+                let was: Vec<&str> = before.get(i).map_or(vec![], |b| b.split('\t').collect());
+                r.split('\t').enumerate().map(|(k, c)| was.get(k).filter(|w| cells && never(w)).copied().unwrap_or(c)).collect::<Vec<_>>().join("\t")
+            }).collect();
             same("read", &formula(before), &formula(after));
         }
         // And it can be gone on with.

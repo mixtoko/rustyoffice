@@ -22,14 +22,18 @@ pub struct Options {
     pub lists: bool,
     /// In French, no-break spaces inside « » and before `: ; ! ?` (only in text documents).
     pub french_spaces: bool,
+    /// «-->» and «==>» become arrows as they are typed, and «<--» and «<==» when they end.
+    pub arrows: bool,
+    /// The spaces around a word that is cut, pasted or dragged (only in text documents).
+    pub word_spaces: bool,
 }
 impl Default for Options {
     fn default() -> Self {
-        Options { sentence_case: true, two_initial_caps: true, replace: true, double_quotes: true, single_quotes: true, dashes: true, bold_underline: true, links: true, complete: false, lists: true, french_spaces: true }
+        Options { sentence_case: true, two_initial_caps: true, replace: true, double_quotes: true, single_quotes: true, dashes: true, bold_underline: true, links: true, complete: false, lists: true, french_spaces: true, arrows: true, word_spaces: true }
     }
 }
 /// Settings keys, in the order the options dialog lists them, with their labels.
-pub const KEYS: [(&str, &str); 11] = [
+pub const KEYS: [(&str, &str); 13] = [
     ("mayuscula_frase", "Poner en mayúscula la primera letra de cada frase"),
     ("dos_mayusculas", "Corregir DOs MAyúsculas iniciales"),
     ("reemplazar", "Usar la tabla de reemplazo"),
@@ -41,6 +45,8 @@ pub const KEYS: [(&str, &str); 11] = [
     ("completar", "Completar palabras"),
     ("listas", "Empezar una lista con «- » o «1. », y trazar una línea con «---»"),
     ("espacios_frances", "En francés, espacios de no separación ante : ; ! ? y en « »"),
+    ("flechas", "Cambiar --> , ==> , <-- y <== por flechas"),
+    ("espacios_palabras", "Ajustar los espacios al cortar, pegar o arrastrar palabras"),
 ];
 /// Written with two capitals on purpose: units, protocols and German taxes.
 const TWO_CAPS: [&str; 14] = ["MHz", "GHz", "THz", "KHz", "MWh", "GWh", "TWh", "IPv", "USt", "ESt", "KSt", "GSt", "VSt", "LSt"];
@@ -58,6 +64,8 @@ impl Options {
             "completar" => &mut self.complete,
             "listas" => &mut self.lists,
             "espacios_frances" => &mut self.french_spaces,
+            "flechas" => &mut self.arrows,
+            "espacios_palabras" => &mut self.word_spaces,
             _ => return None,
         })
     }
@@ -482,6 +490,11 @@ pub fn on_type(s: &str, op: &Options, table: &Table, lang: &str, place: Place, s
     }
     let change = |from, until, text: String| Some(Change { from, until, text, style: None, link: None });
     let before = s[..s.len() - last_ch.len_utf8()].chars().next_back();
+    if op.arrows {
+        if let Some(c) = arrow(s, last_ch) {
+            return Some(c);
+        }
+    }
     // Quotes change as they are typed.
     if (last_ch == '"' && op.double_quotes) || (last_ch == '\'' && op.single_quotes) {
         let [ad, cd, single_open, cs] = quotes(lang);
@@ -653,6 +666,22 @@ pub fn on_type(s: &str, op: &Options, table: &Table, lang: &str, place: Place, s
     let (vr, nr) = (&old[pre..], &new[pre..]);
     let suf = vr.chars().rev().zip(nr.chars().rev()).take_while(|(a, b)| a == b).map(|(a, _)| a.len_utf8()).sum::<usize>();
     change(begin + pre, begin + old.len() - suf, new[pre..new.len() - suf].to_string())
+}
+
+/// The arrow made of dashes that has just been typed, or that has just ended.
+fn arrow(s: &str, last_ch: char) -> Option<Change> {
+    const RIGHT: [(&str, &str); 4] = [("<-->", "↔"), ("<==>", "⇔"), ("-->", "→"), ("==>", "⇒")];
+    const LEFT: [(&str, &str); 2] = [("<--", "←"), ("<==", "⇐")];
+    let (list, until) = match last_ch {
+        '>' => (&RIGHT[..], s.len()),
+        c if separator(c) => (&LEFT[..], s.len() - c.len_utf8()),
+        _ => return None,
+    };
+    let (sign, to) = list.iter().find(|x| s[..until].ends_with(x.0))?;
+    let from = until - sign.len();
+    // A longer line, or the marks of a comment, are something else.
+    let alone = !s[..from].ends_with(['-', '=', '<', '!']);
+    alone.then(|| Change { from, until, text: to.to_string(), style: None, link: None })
 }
 
 /// Whether the spaces of French are put: not in Switzerland, where they are not written, nor in Canada.
@@ -831,6 +860,16 @@ mod tests {
         let o = only("guiones");
         let f = |s| type_chars(s, &o, "es", Place::Text).0;
         assert_eq!(f("uno - dos y tres -- cuatro, a--b, x-y -5 - "), "uno – dos y tres – cuatro, a—b, x-y -5 - ");
+    }
+
+    #[test]
+    fn arrows() {
+        let f = |s, o: &Options| type_chars(s, o, "es", Place::Text).0;
+        let o = only("flechas");
+        assert_eq!(f("a --> b==>c <-- d <== e <--> f <==> g", &o), "a → b⇒c ← d ⇐ e ↔ f ⇔ g");
+        assert_eq!(f("a ---> b <!-- c <--d ", &o), "a ---> b <!-- c <--d ");
+        assert_eq!(f("a --> b", &only("guiones")), "a --> b");
+        assert_eq!(f("a --> b, <-- ", &Options::default()), "A → b, ← ");
     }
 
     #[test]

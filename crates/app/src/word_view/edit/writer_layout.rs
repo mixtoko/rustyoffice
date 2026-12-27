@@ -246,6 +246,23 @@ impl WordView {
     pub fn object_places(&self) -> Vec<Rect> {
         self.pages.iter().enumerate().flat_map(|(i, g)| g.objects.iter().map(move |o| self.to_screen(i, o.bbox))).collect()
     }
+    /// The picture that an object is, to paint it whole.
+    pub fn picture_of(&self, ov: &ObjectView) -> Option<(Arc<Vec<u8>>, render::look::Filter, (bool, bool))> {
+        use document::Drawing as D;
+        let o = super::object_in(self.editor()?.paragraph(ov.position.p)?, ov.position.i)?;
+        let (mut d, mut mirrored) = (&o.drawing, (false, false));
+        loop {
+            d = match d {
+                D::Image { data, look, .. } => return Some((data.clone(), render::look::Filter::of(data, look), mirrored)),
+                D::Placed(d, _, flip) => {
+                    mirrored = *flip;
+                    d
+                }
+                D::Figure { inside: Some(d), .. } | D::Washout(d) => d,
+                _ => return None,
+            };
+        }
+    }
     /// Box of the window for a box of a page.
     pub fn to_screen(&self, page_idx: usize, c: [f32; 4]) -> Rect {
         if page_idx >= self.pages.len() {

@@ -4,6 +4,7 @@
 use super::*;
 use crate::ui::dialog::{Act, Open};
 use crate::ui::mail_merge::{Oc, What};
+use crate::ui::impress::at_hand::{self, AtHand};
 use crate::ui::measures;
 use crate::ui::writer_layout::Am;
 use document::edit::ParaChange;
@@ -30,12 +31,22 @@ pub(in crate::ui) enum Part {
     Preview,
     Finish,
     Generate(What),
+    /// The address and the greeting of a letter, and all of them to the printer.
+    Address,
+    Greeting,
+    PrintMerge,
     /// One of the designs of a presentation, by its place.
     Design(u8),
     /// To the header of the page or, with `true`, to its footer: they are written in their place.
     Edge(bool),
     /// The number of the page, there.
     PageNumber(bool),
+    /// The number of the page at the foot or, if the header or the footer is being written, at the cursor.
+    PageNumberHere,
+    /// The rows of the cursor are seen again at the top of each page of the table.
+    HeaderRows,
+    /// The page of the lines in the dialog of the paragraph.
+    MoreBorders,
     /// The lines around the paragraph: the list, and one of `LINES`.
     Borders,
     Border(u8),
@@ -54,6 +65,8 @@ pub(in crate::ui) enum Part {
     /// The usual sizes of a slide, and one of them.
     SlideSizes,
     SlideSize(u8),
+    /// What a transition, an effect and the slide show have, with its value in view.
+    Slides(AtHand),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(in crate::ui) enum Side {
@@ -110,7 +123,7 @@ impl Side {
             _ => [0., 0.5, 1., 1.25, 1.5, 2., 2.5, 3., 4., 5.].map(|v| v * 72. / 2.54).into(),
         }
     }
-    fn shown(self, v: f32) -> String {
+    pub(in crate::ui) fn shown(self, v: f32) -> String {
         match self {
             Side::Before | Side::After => crate::regional::decimal(format!("{} pt", (v * 10.).round() / 10.)),
             _ => format!("{} {}", measures::show(v), measures::unit().symbol()),
@@ -161,7 +174,8 @@ impl App {
                 let v = Some(v as f32 / 20.);
                 let mut c = ParaChange::default();
                 match s {
-                    Side::Left => c.left = v,
+                    // Counted from the first line, if it hangs.
+                    Side::Left => c.left = v.map(|v| v + self.hangs_now()),
                     Side::Right => c.right = v,
                     Side::Before => c.before = v,
                     Side::After => c.after = v,
@@ -181,19 +195,22 @@ impl App {
                 let v = self.merge_names().into_iter().take(200).enumerate().map(|(i, s)| op(s, "", Action::MailMerge(Oc::Insert(i as u16)))).collect();
                 self.open_menu(x, y, v);
             }
-            Part::Preview | Part::Record(_) | Part::Generate(_) => {
+            Part::Preview | Part::Record(_) | Part::Generate(_) | Part::Address | Part::Greeting | Part::PrintMerge => {
                 if self.merge_origin().is_none() {
                     return self.merge_cmd(Oc::Open);
                 }
                 return self.merge_cmd(match p {
                     Part::Record(d) => Oc::Record(d),
                     Part::Generate(q) => Oc::Generate(q),
+                    Part::Address => Oc::Address,
+                    Part::Greeting => Oc::Greeting,
+                    Part::PrintMerge => Oc::Print,
                     _ => Oc::Preview,
                 });
             }
             Part::Finish => {
                 let v = [("Documento", What::Document), ("PDF…", What::Pdf), ("PDF por registro…", What::Folder), ("Borradores de correo…", What::Mail)];
-                self.open_menu(x, y, v.into_iter().map(|(s, q)| op(s, "", part(Part::Generate(q)))).collect());
+                self.open_menu(x, y, v.into_iter().map(|(s, q)| op(s, "", part(Part::Generate(q)))).chain([op("Imprimir…", "", part(Part::PrintMerge))]).collect());
             }
             Part::Design(i) => self.use_design(i as usize),
             Part::SlideSizes => {
@@ -203,6 +220,10 @@ impl App {
                 self.open_menu(x, y, v);
             }
             Part::Edge(footer) => _ = self.to_edge(footer),
+            Part::PageNumberHere => {
+                let there = matches!(self.view(), Some(View::Word(v)) if v.editing_story());
+                return self.make(if there { Action::Writer(writer::Extra::TextField(0)) } else { part(Part::PageNumber(true)) });
+            }
             Part::PageNumber(footer) => {
                 if self.to_edge(footer) {
                     // Alone in the middle; with something else, where the cursor is.
@@ -225,8 +246,13 @@ impl App {
                 }
                 let row = |a| menus::row_of(Kind::Writer, a).and_then(|f| f.row.name()).map_or("", menus::named);
                 let line = Action::WriterLayout(Am::Tool(crate::ui::writer_layout::tools::Tool::Line));
-                v.extend([rule(), op(format!("{}{}", bar::NO_MARK, row(line)), "", line), op(format!("{}{}", bar::NO_MARK, crate::lang::tr("Más bordes…")), "", Action::Writer(writer::Extra::Paragraph))]);
+                v.extend([rule(), op(format!("{}{}", bar::NO_MARK, row(line)), "", line), op(format!("{}{}", bar::NO_MARK, crate::lang::tr("Más bordes…")), "", part(Part::MoreBorders))]);
                 self.open_menu(x, y, v);
+            }
+            Part::MoreBorders => self.open_para_form(3),
+            Part::HeaderRows => {
+                let on = self.part_on(p) == Some(true);
+                return self.make(Action::WriterLayout(Am::Cells(3, !on as u8)));
             }
             Part::Border(i) => {
                 let (Some((_, l)), now) = (LINES.get(i as usize), self.lines_now().unwrap_or_default()) else { return None };
@@ -272,6 +298,7 @@ impl App {
             Part::NoRules(all) => self.remove_rules(all),
             Part::Total(k) => self.sheet_total(TOTALS.get(k as usize)?),
             Part::SlideSize(i) => self.put_slide_size(i as usize),
+            Part::Slides(a) => self.at_hand_op(a),
         }
         None
     }
@@ -302,6 +329,7 @@ impl App {
         match p {
             Part::Preview => Some(v.preview_row().is_some()),
             Part::PrintView => Some(!v.is_web()),
+            Part::HeaderRows => Some(v.with_editor(|e| v.cursor_pos().and_then(|s| e.table_row(s.p))).flatten().is_some_and(|r| r.0)),
             Part::Borders => Some(self.lines_now().is_some_and(|l| l.contains(&true))),
             _ => None,
         }
@@ -309,14 +337,24 @@ impl App {
     fn measure_now(&self, s: Side) -> Option<f32> {
         let Some(View::Word(v)) = self.view() else { return None };
         let at = v.current_selection()?.1.p;
-        v.with_editor(|e| e.paragraph(at).map(|p| [p.prop.left, p.prop.right, p.prop.before, p.prop.after][s as usize])).flatten()
+        v.with_editor(|e| e.paragraph(at).map(|p| [p.prop.left + p.prop.first_line.min(0.), p.prop.right, p.prop.before, p.prop.after][s as usize])).flatten()
+    }
+    /// How far the lines after the first of the paragraph hang.
+    fn hangs_now(&self) -> f32 {
+        let Some(View::Word(v)) = self.view() else { return 0. };
+        let at = v.current_selection().map_or(0, |s| s.1.p);
+        v.with_editor(|e| e.paragraph(at).map(|p| -p.prop.first_line.min(0.))).flatten().unwrap_or(0.)
     }
     /// What the box of a measure says.
-    pub(super) fn measure_text(&self, s: Side) -> String {
+    pub(in crate::ui) fn measure_text(&self, s: Side) -> String {
         self.measure_now(s).map_or(String::new(), |v| s.shown(v))
     }
 }
 /// It opens a list under it.
 pub(super) fn drops(p: Part) -> bool {
-    matches!(p, Part::Margins | Part::Turned | Part::Paper | Part::Columns | Part::Fit | Part::Measure(_) | Part::Fields | Part::Finish | Part::SlideSizes | Part::Borders | Part::Rules)
+    matches!(p, Part::Margins | Part::Turned | Part::Paper | Part::Columns | Part::Fit | Part::Measure(_) | Part::Fields | Part::Finish | Part::SlideSizes | Part::Borders | Part::Rules) || matches!(p, Part::Slides(a) if at_hand::drops(a))
+}
+/// It says whether it is on with a box, as in a dialog.
+pub(super) fn ticks(p: Part) -> bool {
+    matches!(p, Part::TablePart(_)) || matches!(p, Part::Slides(a) if at_hand::ticks(a))
 }

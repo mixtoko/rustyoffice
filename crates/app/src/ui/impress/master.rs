@@ -44,8 +44,8 @@ pub(in crate::ui) enum OpP {
 pub(super) const TAIL_MENUS: [(&str, Op); 6] = [("Organizar", Op::ArrangeMenu), ("Diseño", Op::LayoutMenu), ("Animación", Op::AnimationMenu), ("Transición", Op::TransitionMenu), ("Presentación", Op::Extra(super::OpX::MenuShow)), ("Ver", Op::ViewMenu)];
 pub(super) fn help(o: OpP) -> &'static str {
     match o {
-        OpP::BackgroundMenu => "Fondo de la diapositiva",
-        OpP::Colors => "Colores y fuentes de toda la presentación",
+        OpP::BackgroundMenu => "Fondo",
+        OpP::Colors => "Colores y fuentes",
         OpP::Designs => "Diseño de toda la presentación, con sus colores, fuentes y patrón",
         _ => "",
     }
@@ -325,9 +325,9 @@ impl App {
             }
             OpP::Background(c) => {
                 self.with_slides(|v, _| {
-                    let i = v.current;
+                    let slides = v.picked();
                     let f = c.map_or(Background::Inherited, Background::Color);
-                    v.editor.as_mut().ok_or("no se puede editar")?.set_background(i, f)
+                    v.editor.as_mut().ok_or("no se puede editar")?.set_backgrounds(&slides, f)
                 });
             }
             OpP::BackgroundDialog => self.open_background_dialog(),
@@ -354,11 +354,11 @@ impl App {
             OpP::Progress(s) => {
                 let ms = (s > 0).then_some(s as u32 * 1000);
                 self.with_slides(|v, _| {
-                    let i = v.current;
+                    let slides = v.picked();
                     v.editor.as_mut().ok_or("no se puede editar")?.group(|e| {
-                        e.set_advance(&[i], ms)?;
+                        e.set_advance(&slides, ms)?;
                         // «Al hacer clic» is what it says.
-                        if ms.is_none() { e.set_by_click(&[i], true) } else { Ok(()) }
+                        if ms.is_none() { e.set_by_click(&slides, true) } else { Ok(()) }
                     })
                 });
             }
@@ -398,8 +398,8 @@ impl App {
         match crate::ui::pictures::from_file(path, &mut self.fonts).map(|p| (p.bytes, p.ext)) {
             Ok((b, ext)) => {
                 self.with_slides(|v, _| {
-                    let i = v.current;
-                    v.editor.as_mut().ok_or("no se puede editar")?.set_background(i, Background::Image(b, ext.into()))
+                    let slides = v.picked();
+                    v.editor.as_mut().ok_or("no se puede editar")?.set_backgrounds(&slides, Background::Image(b, ext.into()))
                 });
             }
             Err(e) => self.notify(trf!("No se ha puesto el fondo: {}", e)),

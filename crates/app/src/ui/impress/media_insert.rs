@@ -281,9 +281,7 @@ mod tests {
         b.paint();
         let id = b.app.tabs[b.app.current].id;
         let wait = |b: &mut Bench| {
-            let r = b.rx.recv_timeout(std::time::Duration::from_secs(60)).unwrap();
-            assert!(matches!(r, Event::Clip(..)));
-            b.app.handle_event(r);
+            b.wait_for(|e| matches!(e, Event::Clip(..)));
         };
         assert_eq!(b.app.slides().unwrap().current, 1);
         b.app.slides_media(id, video);
@@ -329,9 +327,8 @@ mod tests {
 
     /// Waits for the clip that is being read.
     fn arrives(b: &mut Bench) {
-        let r = b.rx.recv_timeout(std::time::Duration::from_secs(60)).unwrap();
-        assert!(matches!(r, Event::Clip(..)));
-        b.app.handle_event(r);
+        // Other threads may have something to say before.
+        b.wait_for(|e| matches!(e, Event::Clip(..)));
         b.paint();
     }
     #[test]

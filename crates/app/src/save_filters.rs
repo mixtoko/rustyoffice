@@ -49,6 +49,15 @@ pub fn of(ext: &str) -> Vec<Filter> {
     v
 }
 
+/// The same with PDF among them, for a file that is saved with another name: that exports it.
+pub fn with_pdf(ext: &str) -> Vec<Filter> {
+    let mut v = of(ext);
+    if [TEXT, SHEETS, SLIDES].iter().any(|l| v.iter().any(|f| l.contains(f))) {
+        v.insert(v.len().min(2), ("PDF", &["pdf"]));
+    }
+    v
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -58,6 +67,13 @@ mod tests {
         for e in ["docx", "odt", "ott", "md", "xlsx", "ods", "csv", "tab", "xltx", "pptx", "odp", "ppsx", "odg", "otg", "pdf", "epub", "odm", "png", "jpg", "svg"] {
             assert!(of(e)[0].1.contains(&e), "{e}");
         }
+        // PDF is offered to save with another name, once and not the first.
+        for e in ["docx", "ods", "ppsx", "xlsm", "odg", "odt"] {
+            let v = with_pdf(e);
+            assert_eq!(v.iter().filter(|f| f.1 == ["pdf"]).count(), 1, "{e}");
+            assert!(v[0].1 != ["pdf"]);
+        }
+        assert!(with_pdf("png").iter().all(|f| f.1 != ["pdf"]));
         // With macros there is no filter for it, and the others are offered after it.
         assert!(of("xlsm").len() == SHEETS.len() && of("zip").is_empty());
         // What is offered can be saved.

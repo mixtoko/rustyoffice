@@ -133,6 +133,9 @@ pub const DARK: Theme = Theme {
 pub static IN_DESKTOP_SESSION: AtomicBool = AtomicBool::new(false);
 
 fn theme_setting_path() -> Option<PathBuf> {
+    #[cfg(test)]
+    return settings::HERE.with_borrow(|d| d.as_ref().map(|d| d.join("tema")));
+    #[cfg(not(test))]
     platform::base_config().map(|d| component::folder(&d).join("tema"))
 }
 fn save_theme(dark: bool) {
@@ -380,6 +383,7 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
                     Some(WindowCommand::Files(id, what)) => ui::Event::Files(id, what, v.split(';').map(Into::into).collect()),
                     Some(WindowCommand::Certificate { id, .. }) => ui::Event::Signatures(id, ui::signing::Message::Certificate(f)),
                     Some(WindowCommand::Merge(r)) => ui::merge_file(r, f),
+                    Some(WindowCommand::Compare { id, task, .. }) => ui::compare_file(id, task, f),
                     _ => ui::Event::Open(vec![f]),
                 })
             }

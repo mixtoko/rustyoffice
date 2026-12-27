@@ -837,7 +837,9 @@ impl Slide<'_, '_> {
                     total += before + al;
                 }
             }
-            if !search || total <= a * cols as f32 + 0.5 {
+            // In columns, what counts is how high the columns have to be.
+            let total = if cols > 1 { column_height(&rows, cols, total) } else { total };
+            if !search || total <= a + 0.5 {
                 break (ps, rows, total);
             }
             let Some(next) = sizes.next() else { break (ps, rows, total) };
@@ -913,6 +915,34 @@ impl Slide<'_, '_> {
         o.put(d);
         total + mt + mb
     }
+}
+/// The least height with which some lines fit in columns: for each one, its paragraph, its place in it,
+/// what goes before and its height. A column is filled before going on to the next one.
+fn column_height(rows: &[(usize, usize, f32, f32)], cols: usize, total: f32) -> f32 {
+    let fits = |high: f32| {
+        let (mut col, mut y) = (0, 0.);
+        rows.iter().all(|(.., before, al)| {
+            y += before;
+            if col + 1 < cols && y + al > high + 0.5 {
+                (col, y) = (col + 1, 0.);
+            }
+            y += al;
+            y <= high + 0.5
+        })
+    };
+    let (mut short, mut enough) = (total / cols as f32 * 0.9, total);
+    if !enough.is_finite() {
+        return total;
+    }
+    // Of something huge, the halves may stop getting closer.
+    for _ in 0..40 {
+        if enough - short <= 0.25 {
+            break;
+        }
+        let k = (short + enough) / 2.;
+        if fits(k) { enough = k } else { short = k }
+    }
+    enough
 }
 /// Where LibreOffice puts the whole of a text that does not wrap, which goes along with its shape as it was in ODF
 /// (`odf::slides::frame`): the alignment of its paragraphs is then inside the width of the longest line.
@@ -1364,5 +1394,18 @@ mod tests {
         let n = |k| [0, 1, 10, 11, 20, 21, 35, 36, 50, 51].map(|n| numeral(n, k)).concat();
         assert_eq!(n("circleNumDbPlain"), "0①⑩⑪⑳㉑㉟㊱㊿51");
         assert_eq!(n("circleNumWdBlackPlain"), "0❶❿⓫⓴㉑㉟㊱㊿51");
+    }
+}
+
+#[cfg(test)]
+mod column_tests {
+    use super::column_height;
+
+    #[test]
+    fn huge_lines_end_too() {
+        let rows: Vec<(usize, usize, f32, f32)> = (0..90).map(|k| (k, 0, 0., 3e7)).collect();
+        let high = column_height(&rows, 3, 90. * 3e7);
+        assert!((high / (30. * 3e7) - 1.).abs() < 0.05, "{high}");
+        assert!(column_height(&rows, 3, f32::INFINITY).is_infinite());
     }
 }

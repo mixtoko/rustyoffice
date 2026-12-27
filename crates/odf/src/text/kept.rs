@@ -375,6 +375,8 @@ pub fn take(o: &mut String, n: &str) -> Option<String> {
 pub struct FrameKept {
     pub look: Kept,
     pub frame: Kept,
+    /// What a DOCX says of it and is not in the others.
+    pub word: super::word_kept::WordKept,
 }
 impl FrameKept {
     pub fn word(&self) -> String {
@@ -382,7 +384,7 @@ impl FrameKept {
     }
     pub fn from_word(pr: Option<&E>) -> FrameKept {
         let of = |t, n| pr.and_then(|p| p.attr(n)).map(|v| Kept::from_word(t, v)).unwrap_or_default();
-        FrameKept { look: of(GRAPHIC, "ro:look"), frame: of(FRAME, "ro:frame") }
+        FrameKept { look: of(GRAPHIC, "ro:look"), frame: of(FRAME, "ro:frame"), word: Default::default() }
     }
 }
 

@@ -41,7 +41,7 @@ pub use figure::{Figure, LineCap, LineJoin, Paint, Stroke};
 /// Windows and macOS: on Linux fontconfig has its own cache.
 #[cfg(not(all(unix, not(target_os = "macos"))))]
 pub use catalog::remember_in as remember_fonts_in;
-pub use fonts::{families, let_go_of_installed, Face, Shape, Fonts};
+pub use fonts::{families, let_go_of_installed, Face, Glyph, Shape, Fonts};
 pub use canvas::{image_size, Painter};
 pub use pixels::{blur, film, red, Canvas, Dash};
 pub use ooxml::theme::Color;

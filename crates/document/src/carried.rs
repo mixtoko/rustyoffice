@@ -197,6 +197,8 @@ pub(crate) struct Lost {
     pub shapes: bool,
     pub equations: bool,
     pub format: bool,
+    /// Of what a page does not say: see `unsaid`.
+    pub looks: bool,
     pub layout: bool,
     pub notes: bool,
     pub merged: bool,
@@ -210,6 +212,7 @@ impl Lost {
             (self.shapes, "las formas, los cuadros y los gráficos no se dibujan: solo queda su texto"),
             (self.equations, "las ecuaciones quedan escritas como texto"),
             (self.format, if only_text { "un archivo de texto solo guarda el texto, sin formato ni tablas" } else { "los colores y otros formatos del texto no se guardan" }),
+            (self.looks, "algunos formatos de los párrafos, las tablas y las letras no se guardan: sangrías, espacios, bordes, medidas o efectos"),
             (self.layout, "los encabezados, los pies y los saltos de página no se guardan"),
             (self.notes, "las notas quedan como texto al final y los comentarios no se guardan"),
             (self.merged, "las celdas combinadas y las tablas dentro de otras quedan separadas"),

@@ -59,6 +59,8 @@ pub(super) fn format_label(i: usize) -> String {
         5 => 0.125,
         6 | 7 => 46373.,
         8 => 14.5 / 24.,
+        10 => 1234.5,
+        11 => 0.5,
         _ => return crate::lang::tr(name).to_string(),
     };
     let m = ::ooxml::format::format_value(sample, quick_format(i), false).text;

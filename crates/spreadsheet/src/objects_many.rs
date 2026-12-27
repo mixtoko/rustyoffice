@@ -491,14 +491,18 @@ impl Editor {
 }
 /// Takes the anchors at those places out of a drawing, and what they were out of the sheet.
 pub(crate) fn take_out(t: &mut Tree, h: &mut Sheet, n: &[usize]) {
+    // Two objects may share an anchor: it goes only once.
+    let mut n = n.to_vec();
+    n.sort_unstable();
+    n.dedup();
     let mut at = 0;
     t.root.children.retain(|c| {
         let Child::E(_) = c else { return true };
         at += 1;
-        !n.contains(&(at - 1))
+        n.binary_search(&(at - 1)).is_err()
     });
-    h.objects.retain(|o| !n.contains(&o.n));
-    h.objects.iter_mut().for_each(|o| o.n -= n.iter().filter(|x| **x < o.n).count());
+    h.objects.retain(|o| n.binary_search(&o.n).is_err());
+    h.objects.iter_mut().for_each(|o| o.n -= n.partition_point(|x| *x < o.n));
 }
 
 #[cfg(test)]

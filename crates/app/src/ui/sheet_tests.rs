@@ -768,6 +768,78 @@ fn sum_finds_what_to_add() {
     assert_eq!(["B4", "D2", "D3"].map(|c| b.value(c)), ["", "22", ""]);
 }
 
+/// Blank cells beside the numbers: each row adds its own, as each column does under them.
+#[test]
+fn sum_fills_a_blank_column() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    for t in ["Item\tJan\tFeb\tMar", "Rent\t1\t2\t3", "Food\t\t5\t6", "\t\t\t", "Fuel\t7\t8\t9"] {
+        for x in t.split('\t') {
+            b.write(x);
+            b.key(Key::Tab, false);
+        }
+        b.key(Key::Enter, false);
+    }
+    let sum = |b: &mut Bench, r: &str| {
+        b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read(r).unwrap());
+        b.action(Action::Sum);
+        assert!(b.app.tabs[0].cell.is_none());
+        let h = b.sheet().sheet().unwrap();
+        let v: Vec<_> = h.in_range(::spreadsheet::Range::read("A1:I30").unwrap()).filter_map(|(f, x)| Some((format!("{}{}", ::spreadsheet::letters(x.col as u32), f + 1), h.formula(f, x.col as u32)?.to_string()))).collect();
+        let v = v.iter().map(|x| format!("{}={}", x.0, x.1)).collect::<Vec<_>>().join(" ");
+        if !v.is_empty() {
+            b.key(Key::Char('z'), true);
+        }
+        v
+    };
+    // The one that begins with a blank adds the same columns.
+    let rows = "E2=SUM(B2:D2) E3=SUM(B3:D3)";
+    assert_eq!(sum(&mut b, "E2:E3"), rows);
+    assert_eq!(sum(&mut b, "E1:E5"), format!("{rows} E5=SUM(B5:D5)"));
+    // Several blank columns: only the first one. Under the numbers, the first row.
+    assert_eq!(sum(&mut b, "E2:F3"), rows);
+    assert_eq!(sum(&mut b, "B7:D8"), "B7=SUM(B5:B6) C7=SUM(C5:C6) D7=SUM(D5:D6)");
+    assert_eq!(sum(&mut b, "E2:F2"), "E2=SUM(B2:D2)");
+    // A blank column with nothing beside it adds what is over it.
+    b.go_to("H10");
+    b.enter("4");
+    assert_eq!(sum(&mut b, "H11:H12"), "H11=SUM(H10)");
+    // With nothing to add, it says so.
+    b.app.tabs[0].note = None;
+    assert_eq!(sum(&mut b, "J20:K22"), "");
+    assert!(b.app.tabs[0].note.is_some());
+}
+
+/// A second block adds only what is its own, and what goes right under a subtotal adds the subtotals.
+#[test]
+fn sum_does_not_add_twice_what_a_subtotal_has() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    for t in ["Ventas", "10", "20", "=SUM(A2:A3)", "1", "2"] {
+        b.enter(t);
+    }
+    let sum = |b: &mut Bench, c: &str| {
+        b.go_to(c);
+        b.action(Action::Sum);
+        b.key(Key::Enter, false);
+        b.value(c)
+    };
+    assert_eq!(sum(&mut b, "A7"), "3");
+    assert_eq!(sum(&mut b, "A8"), "33");
+    // A total of its row is one more number of its column.
+    b.go_to("C1");
+    for t in ["1", "2", "=SUM(C1:D1)"] {
+        b.write(t);
+        b.key(Key::Tab, false);
+    }
+    b.go_to("C2");
+    for t in ["4", "5", "=SUM(C2:D2)"] {
+        b.write(t);
+        b.key(Key::Tab, false);
+    }
+    assert_eq!((sum(&mut b, "E3"), sum(&mut b, "F1")), ("12".into(), "3".into()));
+}
+
 #[test]
 fn merging_asks_what_stays() {
     let mut b = Bench::new();

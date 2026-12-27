@@ -17,6 +17,8 @@ pub(super) struct Panel {
     /// The quick filters are seen instead of the values, and the one there is now.
     pub(super) quick: bool,
     pub(super) now: Option<::spreadsheet::filter_dates::Dynamic>,
+    /// The title of the column, if it is filtered: what there is can be taken away.
+    filtered: Option<String>,
     /// Backgrounds and letter colours of the column, if there is something to choose from.
     colors: [Vec<Option<u32>>; 2],
     /// First visible line.
@@ -39,6 +41,7 @@ impl Panel {
             folded: Default::default(),
             quick: false,
             now: None,
+            filtered: None,
             colors: [vec![], vec![]],
             from: 0,
             table: None,
@@ -55,6 +58,9 @@ impl Panel {
             (_, (_, true)) => Of::Numbers,
             _ => Of::Texts,
         };
+        if g.criteria.contains_key(&self.col) {
+            self.filtered = Some(l.visible(h, g.range.f0, self.col).replace('\n', " "));
+        }
         if let Some(Criterion::Dynamic { kind, .. }) = g.criteria.get(&self.col) {
             self.now = Some(*kind);
         }
@@ -67,7 +73,40 @@ impl Panel {
     }
 }
 
+/// What sorting says of a column with that in it.
+fn sort_words(of: Of, descending: bool) -> &'static str {
+    match (of, descending) {
+        (Of::Texts, false) => "Ordenar de A a Z",
+        (Of::Texts, true) => "Ordenar de Z a A",
+        (Of::Dates, false) => "Ordenar de más antiguo a más reciente",
+        (Of::Dates, true) => "Ordenar de más reciente a más antiguo",
+        (Of::Numbers, false) => "Ordenar de menor a mayor",
+        (Of::Numbers, true) => "Ordenar de mayor a menor",
+    }
+}
+
 impl App {
+    /// What there is where the cursor is, or under it if that is a title: what sorting goes by.
+    fn sorted_here(&self) -> Of {
+        let Some(View::Sheet(v)) = self.view() else { return Of::Numbers };
+        let Some(h) = v.sheet() else { return Of::Numbers };
+        let Some((_, (f, c))) = v.selection() else { return Of::Numbers };
+        let mut texts = false;
+        for x in (f..f.saturating_add(50)).map_while(|f| h.cell(f, c).filter(|x| x.kind != ::spreadsheet::Kind::Blank)) {
+            if x.kind == ::spreadsheet::Kind::Num {
+                return if v.workbook.styles.format(x.style).is_date() { Of::Dates } else { Of::Numbers };
+            }
+            texts = true;
+        }
+        if texts { Of::Texts } else { Of::Numbers }
+    }
+    pub(super) fn sort_name(&self, descending: bool) -> &'static str {
+        sort_words(self.sorted_here(), descending)
+    }
+    /// The same where there is little room; nothing if it is as always.
+    pub(super) fn sort_name_short(&self, descending: bool) -> Option<&'static str> {
+        (self.sorted_here() == Of::Texts).then_some(if descending { "De Z a A" } else { "De A a Z" })
+    }
     /// Whether the filter key takes one away: that of the table where the cursor is, or that of the sheet.
     pub(super) fn filtered_here(&mut self) -> bool {
         let Some((_, _, (f, c))) = self.active() else { return false };
@@ -257,9 +296,10 @@ impl App {
         let standard = Action::Dialog(dialog::Act::Open(dialog::Open::Standard(p.table.map_or(p.col, |k| calc_tables::tag(k, p.col)))));
         let (table, pivot) = (p.table.is_some(), p.pivot.is_some());
         let lines: Vec<_> = v.drain(..fixed).collect::<Vec<_>>().into_iter().chain(v.into_iter().skip(from).take(rows)).collect();
-        let quick = (p.of != Of::Texts && !pivot).then_some((p.quick, p.of, p.now.is_some()));
+        let clears = p.filtered.clone();
+        let quick = (!pivot).then_some((p.quick, p.of, p.now.is_some()));
         let (colors, col) = (p.colors.clone(), p.table.map_or(p.col, |k| calc_tables::tag(k, p.col)));
-        let height = colors.iter().filter(|c| !c.is_empty()).count() as f32 * 28. + 8. + if pivot { 0. } else if table { 2. } else { 3. } * 26. + if quick.is_some() { 26. } else { 0. } + 8. + 34. + (ROWS + 1) as f32 * 22. + if missing { 22. } else { 0. } + 40.;
+        let height = colors.iter().filter(|c| !c.is_empty()).count() as f32 * 28. + 8. + if pivot { 0. } else if table { 2. } else { 3. } * 26. + if quick.is_some() { 26. } else { 0. } + if clears.is_some() { 26. } else { 0. } + 8. + 34. + (ROWS + 1) as f32 * 22. + if missing { 22. } else { 0. } + 40.;
         let (x, mut y) = (p.position.0.min(aw - WIDTH - 4.).max(2.), p.position.1.min(ah - height - 4.).max(2.));
         self.areas.push(([0., 0., aw, ah], Action::FilterClose));
         o.push(Command::Overlay { x: x + 2., y: y + 3., w: WIDTH, h: height, color: 0, alpha: 0.18 });
@@ -267,19 +307,29 @@ impl App {
         o.extend(render::frame(x, y, WIDTH, height, 1., t.line));
         self.areas.push(([x, y, WIDTH, height], Action::TextField(FieldId::Filter)));
         y += 4.;
-        let sorts = if quick.is_some_and(|q| q.1 == Of::Dates) { ["Ordenar de más antiguo a más reciente", "Ordenar de más reciente a más antiguo"] } else { ["Ordenar de menor a mayor", "Ordenar de mayor a menor"] };
-        for (s, d) in sorts.into_iter().zip([false, true]).into_iter().filter(|_| !pivot) {
-            self.button(o, s, x + 4., y, 26., Action::FilterSort(d), t);
+        for d in [false, true].into_iter().filter(|_| !pivot) {
+            self.button(o, sort_words(quick.map_or(Of::Numbers, |q| q.1), d), x + 4., y, 26., Action::FilterSort(d), t);
             y += 26.;
         }
         if !table && !pivot {
             self.button(o, "Filtro estándar…", x + 4., y, 26., standard, t);
             y += 26.;
         }
+        if let Some(title) = clears {
+            let s = if title.trim().is_empty() { crate::lang::tr("Borrar el filtro de esta columna").to_string() } else { trf!("Borrar el filtro de «{}»", title) };
+            let c = [x + 4., y, WIDTH - 8., 26.];
+            if inside(c, self.mouse.0, self.mouse.1) {
+                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
+            }
+            self.raw_clipped(o, &s, x + 14., y + 13., WIDTH - 28., SIZE, t.text);
+            self.areas.push((c, Action::FilterDates(super::filter_tree::DateOp::Clear)));
+            y += 26.;
+        }
         if let Some((open, of, on)) = quick {
             let s = match (open, of) {
                 (true, _) => "Volver a los valores",
                 (_, Of::Dates) => "Filtros de fecha",
+                (_, Of::Texts) => "Filtros de texto",
                 _ => "Filtros de número",
             };
             let s = format!("{}{}{}", if on && !open { "✓ " } else { "" }, crate::lang::tr(s), if open { "" } else { " ▸" });

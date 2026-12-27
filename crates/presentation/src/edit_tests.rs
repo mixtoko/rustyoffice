@@ -241,6 +241,59 @@ fn copied_text_goes_with_its_format() {
     }
 }
 
+/// What is typed over a link that was chosen is all in it, and what comes after moving is not.
+#[test]
+fn a_link_written_over_goes_on_being_it() {
+    let mut e = Editor::blank();
+    let (f, c) = title(&mut e, 0);
+    let (c, _) = e.write(0, f, c, P0, P0, "Ver la web", &[]).unwrap();
+    let at = |i: usize| BodyPos { p: 0, i };
+    let mut c = e.link(0, f, c, at(4), at(10), Some(&crate::ClickAction::Web("https://example.org/a".into()))).unwrap();
+    let mut from = at(4);
+    let mut until = at(10);
+    for l in ["ñ", "u", " ", "v"] {
+        (c, until) = e.write(0, f, c, from, until, l, &[]).unwrap();
+        from = until;
+    }
+    let link = |e: &mut Editor| e.link_range(0, c, at(6)).map(|x| (x.1, x.2));
+    assert_eq!(link(&mut e), Some((at(4), at(9))));
+    // Going back does not end it.
+    let (c, until) = e.delete_text(0, f, c, at(8), until).unwrap();
+    let (c, until) = e.write(0, f, c, until, until, "w", &[]).unwrap();
+    assert_eq!(link(&mut e), Some((at(4), at(9))));
+    assert!(e.undo(false) && e.undo(false));
+    e.close_group();
+    e.write(0, f, c, until, until, "z", &[]).unwrap();
+    assert_eq!(link(&mut e), Some((at(4), at(9))));
+    // The letters are undone together.
+    assert!(e.undo(false) && e.undo(false));
+    assert_eq!(link(&mut e), Some((at(4), at(10))));
+}
+/// Correcting what is written does not end it, and is undone alone.
+#[test]
+fn a_link_written_over_is_corrected() {
+    let mut e = Editor::blank();
+    let (f, c) = title(&mut e, 0);
+    let (c, _) = e.write(0, f, c, P0, P0, "la web", &[]).unwrap();
+    let at = |i: usize| BodyPos { p: 0, i };
+    let mut c = e.link(0, f, c, P0, at(6), Some(&crate::ClickAction::Web("https://example.org/a".into()))).unwrap();
+    let (mut from, mut until) = (P0, at(6));
+    for l in ["q", "e", "u", " "] {
+        (c, until) = e.write(0, f, c, from, until, l, &[]).unwrap();
+        from = until;
+    }
+    let (c, d) = e.correct(0, f, c, (P0, at(3)), "Aquel", &[], until).unwrap();
+    assert_eq!(d, at(6));
+    let (c, _) = e.write(0, f, c, d, d, "x", &[]).unwrap();
+    assert_eq!((e.logical(0, c, 0), e.link_range(0, c, at(2)).map(|x| (x.1, x.2))), ("Aquel x".into(), Some((P0, at(7)))));
+    assert!(e.undo(false) && e.undo(false));
+    assert_eq!(e.logical(0, c, 0), "qeu ");
+    // Of a text with no link none comes.
+    let (c, d) = e.write(0, f, c, at(4), at(4), "\ny", &[]).unwrap();
+    let (c, d) = e.correct(0, f, c, (BodyPos { p: 1, i: 0 }, d), "Y", &[], d).unwrap();
+    e.write(0, f, c, d, d, "z", &[]).unwrap();
+    assert!(e.link_range(0, c, BodyPos { p: 1, i: 1 }).is_none());
+}
 #[test]
 fn links_set_read_and_removed() {
     let mut e = Editor::blank();

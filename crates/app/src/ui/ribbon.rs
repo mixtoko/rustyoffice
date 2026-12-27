@@ -15,6 +15,7 @@ mod chart_looks;
 pub(super) use chart_looks::Dress;
 mod kept;
 pub(super) mod table_looks;
+pub(super) mod quick_looks;
 mod tips;
 pub(super) mod parts;
 pub mod offer;
@@ -103,6 +104,8 @@ pub(super) enum Item {
     Gallery(Action, u8),
     /// The styles of a table, and the dialog with all of them.
     Tables(Action),
+    /// The looks of the shapes or, with `true`, those of the pictures.
+    Quick(bool),
 }
 #[derive(Clone, Copy)]
 pub(super) enum Mini {
@@ -115,7 +118,13 @@ pub(super) enum Mini {
     Combo(f32, Action),
     /// The same for a measure, with its icon.
     Measure(Icon, parts::Side),
+    /// The same for something that says what it is: how wide, its name and what it changes.
+    Value(f32, &'static str, Action),
     List(Icon, &'static str, &'static [Entry]),
+    /// Does something, and its arrow has more of the same.
+    Both(Icon, Action, &'static [Entry]),
+    /// Left out when there is little room; without an icon, its sign.
+    Spare(Icon, Action),
     Gap,
 }
 /// What a list has.
@@ -213,6 +222,8 @@ pub(super) fn write(a: &mut crate::settings::Settings, ribbon: bool) {
 /// How a button looks.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Look {
+    /// A look for a shape or a picture (`quick_looks`).
+    Quick(u16),
     Big,
     /// The lower half of a big one, with its text.
     BigList,
@@ -298,6 +309,7 @@ pub(super) struct State {
     /// The styles of the table of the cursor, and a count that grows when they may look different.
     tables: table_looks::Shelf,
     tables_at: u32,
+    quick: quick_looks::Colors,
     /// The version of the document in the last frame.
     version: Option<u64>,
     /// The tab that came by itself with what was inserted, and the one there was before.
@@ -345,6 +357,10 @@ fn drops(a: Action) -> bool {
     menus::opens_menu(a) || matches!(a, Action::MenuColor(_) | Action::TableMenu | Action::Ribbon(Op::ListMenu(..) | Op::Chart(dialog::OfChart::Kinds | dialog::OfChart::Elements | dialog::OfChart::Styles | dialog::OfChart::Palettes | dialog::OfChart::Parts))) || matches!(a, Action::Ribbon(Op::Part(p)) if parts::drops(p))
 }
 
+/// Whether the gallery of styles is seen as soon as a document is opened.
+pub(super) fn shows_looks() -> bool {
+    on() && how() & 4 == 0
+}
 impl App {
     /// Whether the ribbon is in the place of the bars.
     pub(super) fn has_ribbon(&self) -> bool {
@@ -638,7 +654,7 @@ impl App {
         let list = match item {
             Item::BigList(_, _, v) | Item::SmallList(_, _, v) | Item::Both(_, _, _, v) | Item::SmallBoth(_, _, _, v) => v,
             Item::Two(a, b) => match a.iter().chain(*b).nth(s as usize) {
-                Some(Mini::List(_, _, v)) => v,
+                Some(Mini::List(_, _, v) | Mini::Both(_, _, v)) => v,
                 _ => return vec![],
             },
             _ => return vec![],
@@ -659,6 +675,13 @@ impl App {
             }
         }
         self.ribbon_rows(k, &rows)
+    }
+    /// What the ribbon shows of a menu because it has no other place.
+    #[cfg(test)]
+    pub(super) fn rest_of(&mut self, menu: &'static str) -> Vec<String> {
+        let k = self.menus_kind();
+        let rows: Vec<Line> = menus::rows_of(k, menu).filter(|f| matches!(f.row, Row::Rest)).map(Line::Row).collect();
+        self.ribbon_rows(k, &rows).into_iter().map(|c| c.text.to_string()).collect()
     }
     /// The menu of the chosen object, as with the right button on its middle.
     fn whole_object_menu(&mut self) {
@@ -750,6 +773,11 @@ impl App {
                 Item::Tables(a) => {
                     x = self.lay_pile(&mut v, &mut pile, x, level);
                     x = lay_tables(&mut v, x, [table_looks::MOST as u16, 5, 3][level as usize], a, crate::lang::tr("Estilos de tabla"));
+                    continue;
+                }
+                Item::Quick(pictures) => {
+                    x = self.lay_pile(&mut v, &mut pile, x, level);
+                    x = quick_looks::lay(&mut v, x, [quick_looks::MOST as u16, 5, 3][level as usize], pictures);
                     continue;
                 }
                 Item::Gallery(a, n) => {
@@ -866,12 +894,15 @@ impl App {
             Mini::Gap => {
                 return x + 6.;
             }
+            Mini::Spare(..) if level == 2 => return x,
             Mini::Measure(icon, s) => Button { look: Look::Combo, icon, ..plain(parts::part(parts::Part::Measure(s)), s.name()) },
+            Mini::Value(_, name, a) => Button { look: Look::Combo, ..plain(a, menus::named(name)) },
             Mini::List(icon, name, _) => Button { look: Look::Icon, icon, ..plain(list, menus::named(name)) },
-            Mini::Icon(_, a) | Mini::Named(_, _, a) | Mini::Letter(a) | Mini::Combo(_, a) => {
+            Mini::Icon(_, a) | Mini::Named(_, _, a) | Mini::Letter(a) | Mini::Combo(_, a) | Mini::Both(_, a, _) | Mini::Spare(_, a) => {
                 let (name, row) = self.ribbon_order(k, if let Mini::Named(_, s, _) = m { s } else { "" }, a);
                 let (look, icon) = match *m {
-                    Mini::Icon(icon, _) | Mini::Named(icon, ..) => (Look::Icon, icon),
+                    Mini::Icon(icon, _) | Mini::Named(icon, ..) | Mini::Both(icon, ..) => (Look::Icon, icon),
+                    Mini::Spare(icon, _) if !icon.is_empty() => (Look::Icon, icon),
                     Mini::Combo(..) => (Look::Combo, ""),
                     _ => (Look::Letter, ""),
                 };
@@ -881,6 +912,10 @@ impl App {
         let w = match (*m, b.look) {
             (Mini::Measure(..), _) => {
                 let w = [94., 88., 82.][level as usize];
+                b.arrow = Some((x + w - 9., y + H / 2.));
+                w
+            }
+            (Mini::Value(w, ..), _) => {
                 b.arrow = Some((x + w - 9., y + H / 2.));
                 w
             }
@@ -902,7 +937,12 @@ impl App {
             _ => 27.,
         };
         b.c = [x, y, w, H];
+        let name = b.name;
         v.push(b);
+        if let Mini::Both(..) = m {
+            v.push(Button { c: [x + w, y, 13., H], look: Look::Arrow, arrow: Some((x + w + 6., y + H / 2.)), ..plain(list, name) });
+            return x + w + 14.;
+        }
         x + w + 1.
     }
     /// The row of groups for a width: those that matter least get smaller first.
@@ -996,10 +1036,24 @@ impl App {
         let e = now.as_ref();
         let has = |f: fn(&Appearance) -> bool| (Some(e.is_some_and(f)), true);
         match a {
+            Action::Ribbon(Op::Part(parts::Part::Slides(a))) => return self.at_hand_state(a),
             Action::Ribbon(Op::Part(p)) => return (self.part_on(p), true),
             Action::Ribbon(_) => return (None, true),
             Action::Strike => return has(|e| e.strike),
             Action::Merge => return has(|e| e.merged_at),
+            Action::Writer(writer::Extra::LinkPrevious) => {
+                let linked = if let Some(View::Word(v)) = self.view() { v.edge_here().and_then(|e| e.follows(v)) } else { None };
+                return (Some(linked == Some(true)), linked.is_some());
+            }
+            Action::Writer(writer::Extra::DifferentFirst) => {
+                let Some(View::Word(v)) = self.view() else { return (None, false) };
+                let s = match v.edge_here() {
+                    Some(e) => v.document().and_then(|d| d.sections.get(e.section)),
+                    None => v.section(),
+                };
+                return (Some(s.is_some_and(|s| s.title_page)), true);
+            }
+            Action::WriterLayout(writer_layout::Am::EvenOdd) => return (Some(matches!(self.view(), Some(View::Word(v)) if v.document().is_some_and(|d| d.even_and_odd_headers))), true),
             Action::Letters(letters::Op::Position(p)) => return (Some(e.is_some_and(|e| e.position == p)), true),
             Action::WriterLayout(writer_layout::Am::Direction(left)) => return (Some(e.is_some_and(|e| e.rtl == Some(left))), true),
             Action::Impress(impress::Op::Drawing(d)) => {
@@ -1060,6 +1114,13 @@ impl App {
         for (a, f) in rows {
             // Not worth getting a long document ready for this.
             if f.from.iter().any(|s| matches!(s, Source::Menu(a) if self.slow_menu(*a))) {
+                // What is recorded is known without it.
+                let on = match (a, self.view()) {
+                    (Action::Writer(writer::Extra::Track), Some(View::Word(v))) => v.tracks(),
+                    (Action::Writer(writer::Extra::ShowChanges), _) => true,
+                    _ => continue,
+                };
+                states.push((*a, (Some(on), true)));
                 continue;
             }
             let i = pools.iter().position(|p| p.0 == f.from).unwrap_or_else(|| {
@@ -1169,7 +1230,7 @@ impl App {
         x += 12.;
         let room = (end - x - 14.).max(0.);
         if !self.paint_busy(o, x, y + 4., end - 8., h - 8., t) {
-            if let Some(s) = self.tabs.get(self.current).and_then(|p| p.note.as_ref()).map(|s| crate::lang::message(s).into_owned()) {
+            if let Some(s) = self.tabs.get(self.current).and_then(|p| p.note.as_ref()).map(|s| crate::lang::sentence(s)) {
                 self.paint_note(o, &s, [x, y + 4., room, h - 8.], t);
             }
         }
@@ -1194,6 +1255,7 @@ impl App {
         self.lay_ribbon(aw);
         let Some(l) = self.ribbon.laid.take() else { return };
         self.ask_tables(&l);
+        self.ask_look_colors(&l);
         self.ask_states(&l);
         self.paint_laid(o, &l, 0., TAB_HEIGHT + BAR_HEIGHT, aw, t);
         self.ribbon.laid = Some(l);
@@ -1249,10 +1311,13 @@ impl App {
             let Some(now) = self.paint_table_look(o, i as usize, c, t) else { return };
             on = Some(now);
         }
+        if let (Look::Quick(_), Action::Ribbon(Op::Part(parts::Part::Slides(impress::at_hand::AtHand::Look(k))))) = (b.look, b.a) {
+            self.paint_look_sample(o, k, c, t);
+        }
         // These say what they are with a box, as in a dialog.
-        let ticked = matches!(b.a, Action::Ribbon(Op::Part(parts::Part::TablePart(_)))).then_some(on == Some(true));
+        let ticked = matches!(b.a, Action::Ribbon(Op::Part(p)) if parts::ticks(p)).then_some(on == Some(true));
         let over = inside(c, self.mouse.0, self.mouse.1);
-        let lit = if matches!(b.look, Look::Table(_)) {
+        let lit = if matches!(b.look, Look::Table(_) | Look::Quick(_)) {
             None
         } else if on == Some(true) && ticked.is_none() { Some(t.active_header) } else { (over && can).then_some(t.over) };
         if let Some(color) = lit {
@@ -1294,6 +1359,7 @@ impl App {
                     (Action::FontsMenu, Some(e)) => e.font.clone(),
                     (Action::MenuSize, Some(e)) if e.size > 0. => crate::regional::decimal(format!("{}", (e.size * 10.).round() / 10.)),
                     (Action::Ribbon(Op::Part(parts::Part::Measure(s))), _) => self.measure_text(s),
+                    (Action::Ribbon(Op::Part(parts::Part::Slides(a))), _) => self.at_hand_text(a),
                     (Action::FormatMenu, Some(e)) => crate::lang::tr(&e.format).to_string(),
                     _ => String::new(),
                 };
@@ -1302,13 +1368,13 @@ impl App {
                 }
                 self.raw_clipped(o, &s, c[0] + 6. + icon, middle, c[2] - 20. - icon, SIZE, color);
             }
-            Look::Style(_) | Look::Pick(_) | Look::Design(_) | Look::ChartStyle(_) | Look::ChartColors(_) | Look::Table(_) => {
+            Look::Style(_) | Look::Pick(_) | Look::Design(_) | Look::ChartStyle(_) | Look::ChartColors(_) | Look::Table(_) | Look::Quick(_) => {
                 let current = on == Some(true);
                 if let Look::Design(i) = b.look {
                     self.paint_design_slide(o, i as usize, c);
                 }
                 self.paint_chart_look(o, b.look, c);
-                let edge = if current || over && matches!(b.look, Look::Design(_) | Look::ChartStyle(_) | Look::ChartColors(_) | Look::Table(_)) { t.accent } else { t.line };
+                let edge = if current || over && matches!(b.look, Look::Design(_) | Look::ChartStyle(_) | Look::ChartColors(_) | Look::Table(_) | Look::Quick(_)) { t.accent } else { t.line };
                 o.extend(render::frame(c[0], c[1], c[2], c[3], if current { 1.5 } else { 1. / self.e }, edge));
                 if let (Look::Style(i), Some(s)) = (b.look, style) {
                     self.paint_style(o, s, i as usize, c, t);
@@ -1321,7 +1387,8 @@ impl App {
         }
         for (i, (s, x)) in b.text.iter().enumerate().filter(|_| b.look != Look::Letter).filter_map(|(i, x)| Some((i, x.as_ref()?))) {
             let y = if b.look == Look::Small { middle } else { oy + TOP + 48. + i as f32 * 14. };
-            self.raw_label(o, s, ox + x, y, LABEL, color, false);
+            let sorts = if let Action::Sort(descending) = b.a { self.sort_name_short(descending) } else { None };
+            self.raw_label(o, sorts.map_or(s, |s| crate::lang::tr(s)), ox + x, y, LABEL, color, false);
         }
         if let Some((x, y)) = b.arrow {
             let (x, y) = (x + ox, y + oy);
@@ -1378,6 +1445,10 @@ impl App {
             self.raw_clipped(o, &s, c[0] + (c[2] - w) / 2., first + i as f32 * 14., c[2] - 4. + 0.1, SMALL, if p.off { off } else { t.text });
         }
     }
+    /// The styles have just been read.
+    pub(super) fn forget_looks(&mut self) {
+        self.ribbon.looks = None;
+    }
     /// How the styles of the row look, if it is not known.
     fn ask_looks(&mut self, names: &[String]) {
         let id = self.tabs.get(self.current).map_or(0, |p| p.id);
@@ -1385,11 +1456,12 @@ impl App {
             return;
         }
         let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
+        let known = if v.is_editing() { v.style_letters(names.len()) } else { v.first_looks.iter().map(|l| Some(l.1.clone())).collect() };
         // They are not known yet, and later their names may be the same.
-        if !v.is_editing() {
+        if known.is_empty() {
             return self.ribbon.looks = None;
         }
-        let looks = v.style_letters(names.len()).into_iter().map(|c| c.map(|c| Letters { font: c.font, size: c.size, bold: c.bold, italic: c.italic, color: c.color })).collect();
+        let looks = known.into_iter().map(|c| c.map(|c| Letters { font: c.font, size: c.size, bold: c.bold, italic: c.italic, color: c.color })).collect();
         self.ribbon.looks = Some((id, names.to_vec(), looks));
     }
     /// The same order for the sheet in view.
@@ -1409,6 +1481,9 @@ impl App {
     fn style_names_here(&self) -> Vec<String> {
         const USUAL: [&str; 8] = ["Normal", "Título 1", "Título 2", "Título 3", "Título 4", "Título 5", "Título 6", "Título"];
         let Some(View::Word(v)) = self.view() else { return vec![] };
+        if !v.is_editing() && !v.first_looks.is_empty() {
+            return v.first_looks.iter().map(|l| crate::lang::style_name(l.0, false)).collect();
+        }
         if !v.is_editing() {
             return USUAL.map(|s| crate::lang::style_name(s, false)).into();
         }
@@ -1590,6 +1665,7 @@ pub(super) fn sign(a: Action) -> &'static str {
         Action::Italic => bar::format_letter("K", a),
         Action::Underline => bar::format_letter("S", a),
         Action::Format(3) => ::ooxml::regional::current().currency,
+        Action::Format(1) => "000",
         Action::Format(_) => "%",
         Action::Decimals(-1) => if comma { ",0−" } else { ".0−" },
         Action::Decimals(_) => if comma { ",0+" } else { ".0+" },
@@ -1631,14 +1707,19 @@ fn without_place(k: Kind) -> Vec<(u8, u8)> {
                 Item::Two(a, b) => {
                     for m in a.iter().chain(b) {
                         match *m {
-                            Mini::Icon(_, a) | Mini::Named(_, _, a) | Mini::Letter(a) | Mini::Combo(_, a) => orders.push(a),
+                            Mini::Icon(_, a) | Mini::Named(_, _, a) | Mini::Letter(a) | Mini::Combo(_, a) | Mini::Spare(_, a) => orders.push(a),
                             Mini::List(_, _, v) => list(v, &mut orders),
-                            Mini::Gap | Mini::Measure(..) => {}
+                            Mini::Both(_, a, v) => {
+                                orders.push(a);
+                                list(v, &mut orders);
+                            }
+                            Mini::Gap | Mini::Measure(..) | Mini::Value(..) => {}
                         }
                     }
                 }
                 Item::Styles => orders.push(Action::StylesMenu),
                 Item::Gallery(a, _) | Item::Tables(a) => orders.push(a),
+                Item::Quick(_) => {}
             }
         }
     }

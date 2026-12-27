@@ -58,6 +58,8 @@ pub struct Misspellings {
     paragraphs: Paragraphs,
     /// Language chosen for the whole document, instead of each text's own.
     pub lang: Option<String>,
+    /// The one that the text that says none seems to be in, if it is not the usual one.
+    pub guess: Option<Arc<str>>,
     /// Says also the words written twice in a row.
     pub repeats: bool,
     /// The application's checker; without it nothing is checked.
@@ -413,7 +415,7 @@ pub fn twice(w: &str) -> String {
 
 /// Finds the unknown words of a page. Also returns whether it is complete
 /// (false if it was waiting for some dictionary).
-pub fn check_page(g: &Page, r: &mut SpellService, selected: Option<&str>, memo: &mut Paragraphs) -> (Vec<Misspelling>, bool) {
+pub fn check_page(g: &Page, r: &mut SpellService, selected: Option<&str>, usual: &Arc<str>, memo: &mut Paragraphs) -> (Vec<Misspelling>, bool) {
     use std::hash::{Hash, Hasher};
     let mut v = vec![];
     let mut full = true;
@@ -443,7 +445,7 @@ pub fn check_page(g: &Page, r: &mut SpellService, selected: Option<&str>, memo: 
             None => {
                 let mut w: Vec<(usize, usize, Arc<str>, bool)> = vec![];
                 let mut whole = true;
-                let mut code_of = |n: u16| names.entry(n).or_insert_with(|| selected.map(Arc::from).or(lang::name(n)).unwrap_or_else(default_lang)).clone();
+                let mut code_of = |n: u16| names.entry(n).or_insert_with(|| selected.map(Arc::from).or(lang::name(n)).unwrap_or_else(|| usual.clone())).clone();
                 for (a, b) in ::spellcheck::words_of(strip, r.extra) {
                     let n = lang_of(place(a));
                     if n == lang::NO_PROOFING || cut && a == 0 {
@@ -486,14 +488,14 @@ pub fn check_page(g: &Page, r: &mut SpellService, selected: Option<&str>, memo: 
         chunks.clear();
     };
     for (q, t) in g.texts.iter().enumerate() {
-        // Fields, objects and marks split words.
-        if t.source.fixed {
+        // Fields, objects and marks split words, but what floats is not in the line.
+        if t.source.fixed && !t.floats() {
             release(&mut strip, &mut chunks, cut);
             cut = false;
             continue;
         }
         // The words around a deleted piece are read as they will be without it.
-        if t.source.lang != lang::NO_PROOFING {
+        if t.source.lang != lang::NO_PROOFING && !t.source.fixed {
             chunks.push((strip.len(), q));
             strip.push_str(&t.shape.text);
         }
@@ -506,7 +508,25 @@ pub fn check_page(g: &Page, r: &mut SpellService, selected: Option<&str>, memo: 
     (v, full)
 }
 
+/// The language to check texts with if they say none and what they say is not in the usual one. For
+/// whoever reads the file: it looks at all of it, and at the dictionaries that there are.
+pub fn guessed<'a>(texts: impl Iterator<Item = &'a str>) -> Option<Arc<str>> {
+    let g = ::spellcheck::guess::guess(texts)?;
+    ::spellcheck::guess::other_than(g, &default_lang(), &::spellcheck::available()).map(Arc::from)
+}
+
 impl Misspellings {
+    /// Language of the texts that do not say theirs.
+    pub fn usual(&self) -> Arc<str> {
+        self.guess.clone().unwrap_or_else(default_lang)
+    }
+    /// The one that they seem to be in.
+    pub fn suppose(&mut self, guess: &Option<Arc<str>>) {
+        if self.guess != *guess {
+            self.guess.clone_from(guess);
+            self.forget();
+        }
+    }
     /// What was found on a page, checking it if needed.
     pub fn from_page(&mut self, i: usize, g: &Page) -> Option<&[Misspelling]> {
         let t = Instant::now();
@@ -517,6 +537,7 @@ impl Misspellings {
     }
     fn scan_page(&mut self, i: usize, g: &Page) -> Option<()> {
         let rev = self.rev.clone()?;
+        let usual = self.usual();
         let mut r = rev.lock().ok()?;
         if !r.active {
             return None;
@@ -533,7 +554,7 @@ impl Misspellings {
         r.repeats = self.repeats;
         let h = fingerprint(g);
         if self.pages[i].as_ref().is_none_or(|x| x.0 != h) {
-            let (v, full) = check_page(g, &mut r, self.lang.as_deref(), &mut self.paragraphs);
+            let (v, full) = check_page(g, &mut r, self.lang.as_deref(), &usual, &mut self.paragraphs);
             // Half loaded, it is not stored: it is checked again when the dictionary arrives.
             self.pages[i] = Some((if full { h } else { h ^ 1 }, v));
         }
@@ -584,10 +605,21 @@ pub fn paint_in(er: &mut Misspellings, i: usize, g: &Page, skip: &dyn Fn(&Misspe
         }
         for (q, x0, x1) in misspelling_spans(g, x) {
             let t = &g.texts[q];
-            // Below the baseline, which sits a quarter of the font size above the bottom edge.
-            put(q, t.over(wavy(x0, x1, t.y + t.h - t.size * 0.1, 1. / k)));
+            put(q, t.over(wavy(x0, x1, under_letters(g, t), 1. / k)));
         }
     }
+}
+/// Where the line under a word goes. Below the baseline, which sits a quarter of the font size above the bottom
+/// edge if the line is only as high as its letters; with more line spacing, or other letters in it, that of the letters.
+fn under_letters(g: &Page, t: &layout::PageText) -> f32 {
+    let own = t.shape.faces.first().map_or(f32::MAX, |f| f.height() * t.size);
+    let drawn = |c: &Command| match c {
+        Command::Text { x, y, shape, .. } if Arc::ptr_eq(shape, &t.shape) && (x - t.x).abs() < 0.1 && (t.y..=t.y + t.h).contains(y) => Some(y + t.size * 0.15),
+        _ => None,
+    };
+    let higher = (t.h - own).abs() > t.size * 0.05;
+    let base = if higher { g.commands.iter().find_map(drawn) } else { None };
+    base.unwrap_or(t.y + t.h - t.size * 0.1)
 }
 /// Pieces of a misspelled word on its page: text, and where it starts and ends.
 pub fn misspelling_spans(g: &Page, x: &Misspelling) -> Vec<(usize, f32, f32)> {
@@ -689,6 +721,9 @@ impl WordView {
                 chunks.push((s.len(), q));
                 continue;
             }
+            if x.floats() {
+                continue;
+            }
             if x.source.fixed {
                 s.push('\u{1}');
                 continue;
@@ -704,7 +739,7 @@ impl WordView {
         }
         let start = first && !chunks.is_empty();
         let n = t.source.lang;
-        let lang = self.misspellings.lang.clone().or_else(|| (n != lang::NO_PROOFING).then(|| lang::name(n)).flatten().map(|x| x.to_string())).unwrap_or_else(|| default_lang().to_string());
+        let lang = self.misspellings.lang.clone().or_else(|| (n != lang::NO_PROOFING).then(|| lang::name(n)).flatten().map(|x| x.to_string())).unwrap_or_else(|| self.misspellings.usual().to_string());
         // After «Sehr geehrte Frau Müller,» the letter goes on in lower case in these languages.
         let greeting = ["de", "it", "pl"].contains(&lang.split(['-', '_']).next().unwrap_or("")) && g.texts[..begin].iter().rev().map(|x| x.shape.text.trim_end()).find(|x| !x.is_empty()).is_some_and(|x| x.ends_with(','));
         Some(Before { text: s, start: start && !greeting, lang, page_idx: b.page_idx, chunks })
@@ -732,6 +767,7 @@ impl WordView {
         };
         let (text, link) = (c.text.clone(), c.link.clone());
         self.edit(f, |ed, s| {
+            let over_link = ed.is_over_link(s.1);
             ed.close_group();
             let mark = ed.step_mark();
             let before = ed.len(s.1.p) as i64;
@@ -749,6 +785,9 @@ impl WordView {
             let c = document::edit::TextPos { p: s.1.p, i: (s.1.i as i64 + ed.len(s.1.p) as i64 - before).max(0) as u32 };
             // Taken back, writing goes on after it too: what was corrected is not left chosen.
             ed.step_leaves_cursor(mark, (s.1, s.1), (c, c));
+            if over_link {
+                ed.goes_on_over_link(c);
+            }
             Ok((c, c))
         })?;
         Ok(true)
@@ -951,9 +990,9 @@ pub mod tests {
         let mut g = page(&[("H", After::Paragraph, 0), ("ola mundoo", After::Paragraph, 0), ("ola", After::Paragraph, 0)]);
         g.texts[2].y = 60.;
         let mut memo = Paragraphs::default();
-        assert_eq!(words(&check_page(&g, &mut r, None, &mut memo).0), ["ola", "mundoo", "ola"]);
+        assert_eq!(words(&check_page(&g, &mut r, None, &default_lang(), &mut memo).0), ["ola", "mundoo", "ola"]);
         g.texts[0].h = 36.;
-        assert_eq!(words(&check_page(&g, &mut r, None, &mut memo).0), ["mundoo", "ola"]);
+        assert_eq!(words(&check_page(&g, &mut r, None, &default_lang(), &mut memo).0), ["mundoo", "ola"]);
     }
 
     #[test]
@@ -976,20 +1015,20 @@ pub mod tests {
             ("cas", After::Nothing, lang::NO_PROOFING),
             ("casas", After::Paragraph, 0),
         ]);
-        let (v, full) = check_page(&g, &mut r, None, &mut Paragraphs::default());
+        let (v, full) = check_page(&g, &mut r, None, &default_lang(), &mut Paragraphs::default());
         assert!(full);
         assert_eq!(words(&v), ["camion", "camionn"]);
         // The word split across two texts goes from one to the other.
         assert_eq!((v[1].a, v[1].b), ((1, 0), (2, 4)));
         assert_eq!(v[0].lang, "es-ES");
         // With a language chosen for everything, English is also checked with it.
-        let (v, _) = check_page(&g, &mut r, Some("es-ES"), &mut Paragraphs::default());
+        let (v, _) = check_page(&g, &mut r, Some("es-ES"), &default_lang(), &mut Paragraphs::default());
         assert_eq!(words(&v), ["camion", "camionn", "this", "is", "wrongg"]);
         // Without a dictionary for the chosen one, nothing.
-        let (v, _) = check_page(&g, &mut r, Some("zz-ZZ"), &mut Paragraphs::default());
+        let (v, _) = check_page(&g, &mut r, Some("zz-ZZ"), &default_lang(), &mut Paragraphs::default());
         assert!(v.is_empty());
         r.active = false;
-        assert!(check_page(&g, &mut r, None, &mut Paragraphs::default()).0.is_empty());
+        assert!(check_page(&g, &mut r, None, &default_lang(), &mut Paragraphs::default()).0.is_empty());
     }
 
     #[test]

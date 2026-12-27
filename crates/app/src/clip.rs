@@ -129,6 +129,20 @@ pub trait Source {
         }
         decode_text(&self.read(HTML)?)
     }
+    /// What a page says, from a program that offers it without its text.
+    fn html_as_text(&mut self) -> Option<String> {
+        let h = self.html()?;
+        guarded(|| {
+            use document::plain::{from_document, to_docx, Format};
+            let mut q = ooxml::Package::from_bytes(to_docx(h.as_bytes(), Format::Html).ok()?.0).ok()?;
+            let part = q.primary().ok()?;
+            let n = q.xml(&part).ok()?;
+            let d = document::Document::read(&mut q, &part, &n, &mut Default::default()).ok()?;
+            let t = String::from_utf8(from_document(&d, Format::Text, None, "").0).ok()?;
+            let t = t.trim_start_matches('\u{feff}').trim_end().to_string();
+            (!t.is_empty()).then_some(t)
+        })
+    }
     /// RTF from a program that offers no HTML (WordPad, TextEdit), as HTML.
     fn rtf_as_html(&mut self) -> Option<String> {
         if !self.has(RTF) {

@@ -137,9 +137,9 @@ impl Spelling {
 
 /// `$XDG_CONFIG_HOME/rustyoffice/ortografia`, next to the theme. In tests, none.
 fn settings() -> Option<PathBuf> {
-    if cfg!(test) {
-        return None;
-    }
+    #[cfg(test)]
+    return crate::settings::HERE.with_borrow(|d| d.as_ref().map(|d| d.join("ortografia")));
+    #[cfg(not(test))]
     ::spellcheck::Personal::default_path().map(|p| p.with_file_name("ortografia"))
 }
 /// Check while typing, autocorrection and its rules; all on unless they were turned off.
@@ -148,7 +148,7 @@ fn read_settings() -> (bool, bool, ::spellcheck::autocorrect::Options) {
     let t = settings().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
     let mut rules = ::spellcheck::autocorrect::Options::default();
     rules.read(&t);
-    (!t.lines().any(|l| l.trim() == "revisar=no"), !cfg!(test) && !t.lines().any(|l| l.trim() == "autocorreccion=no"), rules)
+    (!t.lines().any(|l| l.trim() == "revisar=no"), (!cfg!(test) || settings().is_some()) && !t.lines().any(|l| l.trim() == "autocorreccion=no"), rules)
 }
 
 /// What is checked besides the usual: nothing unless it was asked for.
@@ -259,15 +259,18 @@ impl App {
     pub(super) fn hook_spelling(&mut self) {
         self.spell.seen.clear();
         let r = self.spell.rev.clone();
-        match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            Some(View::Word(v)) if v.slides.is_none() => {
+        match self.tabs.get_mut(self.current).map(|p| (&mut p.view, &p.guess)) {
+            Some((View::Word(v), guess)) if v.slides.is_none() => {
+                v.misspellings.suppose(guess);
                 v.misspellings.repeats = true;
                 v.misspellings.rev.get_or_insert(r);
             }
-            Some(View::Sheet(v)) => {
+            Some((View::Sheet(v), guess)) => {
+                v.spell.suppose(guess);
                 v.spell.rev.get_or_insert(r);
             }
-            Some(View::Slides(v)) => {
+            Some((View::Slides(v), guess)) => {
+                v.misspellings.suppose(guess);
                 v.misspellings.rev.get_or_insert(r);
             }
             _ => {}
@@ -413,6 +416,10 @@ impl App {
         self.spell.autocorrect = auto;
         self.save_spell_settings();
     }
+    /// The language of what does not say one in the tab in view.
+    pub(super) fn usual_lang(&self) -> Arc<str> {
+        self.tabs.get(self.current).and_then(|p| p.guess.clone()).unwrap_or_else(crate::word_view::spelling::default_lang)
+    }
     /// Language chosen for the whole document, if any.
     fn chosen_lang(&mut self) -> Option<Option<String>> {
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
@@ -466,7 +473,7 @@ impl App {
                 self.spell.langs = ::spellcheck::available();
                 let current = self.chosen_lang().unwrap_or_default();
                 let mark = |on: bool, s: String| format!("{}{}", if on { "✓ " } else { "     " }, crate::lang::tr(&s));
-                let first = if matches!(self.view(), Some(View::Word(_))) { "El de cada texto".to_string() } else { trf!("El predeterminado ({})", lang_name(&crate::word_view::spelling::default_lang())) };
+                let first = if matches!(self.view(), Some(View::Word(_))) { "El de cada texto".to_string() } else { trf!("El predeterminado ({})", lang_name(&self.usual_lang())) };
                 let mut v = vec![op(mark(current.is_none(), first), "", Action::Spell(Oo::Lang(0)))];
                 if !self.spell.langs.is_empty() {
                     v.push(rule());
@@ -607,6 +614,7 @@ impl App {
             _ => Ok(0),
         });
         match r {
+            Ok(1) => self.notify("1 palabra cambiada"),
             Ok(n) => self.notify(trf!("{} palabras cambiadas", n)),
             Err(e) => self.notify(e),
         }
@@ -690,7 +698,7 @@ impl App {
             }
         }
         if langs.is_empty() {
-            langs.push(crate::word_view::spelling::default_lang().to_string());
+            langs.push(self.usual_lang().to_string());
         }
         let r = self.rev();
         langs.into_iter().find(|l| r.lacks(l))
@@ -1198,6 +1206,31 @@ mod tests {
         assert_eq!((lang_name("sv-SE"), lang_name("ar_EG")), ("Sueco".into(), "Árabe".into()));
     }
 
+    /// A text file says no language: it is checked in the one it is in, and it is not changed for that.
+    #[test]
+    fn the_language_of_a_text_that_does_not_say_it() {
+        let dir = testdir::TempDir::new("spelling-guess");
+        let en = "The committee met on Tuesday to discuss the plans for the new school, and the members agreed that it would be better to wait.";
+        for (name, text, lang) in [("a.txt", en.to_string(), "en"), ("b.csv", format!("School,\"{en}\"\n"), "en"), ("c.txt", "El comité se reunió el martes para hablar de los planes de la escuela.".into(), "es")] {
+            let p = dir.path().join(name);
+            std::fs::write(&p, &text).unwrap();
+            let mut b = bench();
+            b.app.open(p.clone());
+            b.wait();
+            b.paint();
+            assert!(b.app.usual_lang().starts_with(lang), "{name}: {}", b.app.usual_lang());
+            match b.app.view() {
+                Some(View::Word(v)) => assert!(v.misspellings.usual().starts_with(lang)),
+                Some(View::Sheet(v)) => assert!(v.spell.code().starts_with(lang)),
+                _ => panic!("{name}"),
+            }
+            assert!(!b.app.tabs[b.app.current].is_modified(), "{name}");
+            // Whoever chooses one is right.
+            b.app.choose_lang(Some("fr-FR".into()));
+            assert_eq!(b.app.chosen_lang().flatten().unwrap(), "fr-FR");
+        }
+    }
+
     #[test]
     fn document_lang() {
         let mut b = bench();
@@ -1229,6 +1262,24 @@ mod tests {
         let mut b = bench();
         typed(&mut b, "HOla. que ");
         assert_eq!(text(&mut b), "HOla. que ");
+    }
+
+    /// A link that is written over goes on being it after a correction, that is undone alone.
+    #[test]
+    fn autocorrect_over_a_link() {
+        for (then, after) in [("tienda nueva de ", "Tienda nueva de "), ("HOla que tal ", "Hola que tal "), ("Ve -- qeu bien ", "Ve – que bien ")] {
+            let mut b = bench();
+            typed(&mut b, "web");
+            b.app.edit_word(|e, s| e.set_link((document::edit::TextPos { i: 0, ..s.0 }, s.1), "https://example.org/", ""));
+            b.app.spell_cmd(Oo::Autocorrect);
+            b.key(Key::Char('a'), true);
+            typed(&mut b, then);
+            assert_eq!(text(&mut b), after);
+            b.app.edit_word(|e, s| {
+                assert!((0..after.trim_end().len()).filter(|i| after.is_char_boundary(*i)).all(|i| e.link_at(document::edit::TextPos { i: i as u32, ..s.0 }).is_some()), "{then}");
+                Ok(s)
+            });
+        }
     }
 
     /// The letters that were there stay, struck out: the cursor does not lose its place.

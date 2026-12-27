@@ -503,6 +503,12 @@ run("menu bar and sizes") {
     AXUIElementSetAttributeValue(window0, "AXFullScreen" as CFString, kCFBooleanFalse)
     pause(3)
     shot("back from full screen")
+    // With the pointer over the green button, macOS 15 opens a menu of its own, and until a menu
+    // closes no program is told of the files to open.
+    CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: bounds.midX, y: bounds.midY), mouseButton: .left)?.post(tap: .cghidEventTap)
+    press(escape)
+    pause(1)
+    shot("before minimising")
     AXUIElementSetAttributeValue(window0, kAXMinimizedAttribute as CFString, kCFBooleanTrue)
     check(wait(5) { windows("sizes.xlsx").isEmpty }, "minimised")
     // Opening another file brings it back, in the same window.

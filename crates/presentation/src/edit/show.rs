@@ -142,6 +142,16 @@ impl Editor {
             },
         }
     }
+    /// Of the settings of the show, whether it goes with its timings, with its narration and in a loop, without looking for the slides
+    /// of the custom shows.
+    pub fn show_ticks(&mut self) -> [bool; 3] {
+        let of = |s: &Stored| [s.use_timings, !s.silent, s.looping];
+        match (&self.state.show, &self.show_file) {
+            (Some(s), _) => of(s),
+            (None, Some(s)) => of(s),
+            _ => of(&self.stored()),
+        }
+    }
     pub fn show_settings(&mut self) -> ShowSettings {
         let s = self.stored();
         let pos = |sid: &u32| self.state.slides.iter().position(|d| d.sid == *sid);

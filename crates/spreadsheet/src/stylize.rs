@@ -48,7 +48,7 @@ pub enum Restyle {
     Locked(bool),
     HideFormula(bool),
     Clear,
-    /// The named style at that position of `cellStyleXfs`, instead of the whole format.
+    /// The named style at that position of `cellStyleXfs`, with the parts of a format that it has.
     NamedStyle(u16),
 }
 impl Restyle {
@@ -375,7 +375,7 @@ impl Sheets {
         use Restyle::*;
         match what {
             Clear => return Ok(0),
-            NamedStyle(k) => return self.named_xf(*k).map(|i| i as u16),
+            NamedStyle(k) => return self.named_xf(base, *k).map(|i| i as u16),
             Bold(_) | Italic(_) | Underline(_) | Underlined { .. } | Strike(_) | Size(_) | Font(_) | Color(_) | Position(_) => {
                 let mut f = self.elem("fonts", num(&x, "fontId")).or_else(|| self.elem("fonts", 0)).ok_or("estilos dañados")?;
                 let mut mark = |n: &str, on: bool, v: Vec<(&str, String)>| {

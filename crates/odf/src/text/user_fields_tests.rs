@@ -76,7 +76,7 @@ fn a_property_called_category_is_not_the_category() {
         let of = |n: &str| parts.iter().find(|p| p.0 == n).map(|p| p.3.as_bytes());
         let (core, custom) = (of("docProps/core.xml"), of("docProps/custom.xml"));
         assert_eq!(core.is_some_and(|c| String::from_utf8_lossy(c).contains("<cp:category>Actas<")), n == 2);
-        let back = Data::of_parts(core, custom).odf();
+        let back = Data::of_parts(core, None, custom).odf();
         assert!(back.contains(own) && back.matches("\"Category\"").count() == n, "{back}");
     }
 }
@@ -242,9 +242,10 @@ fn hostile_user_fields_of_word() {
     let long = format!("{}{}{inside}{}{}<w:r><w:t>visto</w:t></w:r>{}", c("begin"), i(" IF \""), i("\" = \"\" \"sí\" \"no\" "), c("separate"), c("end"));
     let x = part(&from_docx(&docx(&format!("<w:p>{long}</w:p>"), "")).unwrap().bytes, "content.xml");
     assert!(x.contains("visto") && !x.contains("conditional-text"), "{x}");
-    // Word's picture is not something OpenDocument has: it stays as it is seen.
+    // Word's picture is not something OpenDocument has: it goes around.
     let b = docx("<w:p><w:fldSimple w:instr=\"DOCVARIABLE Total \\# &quot;#.##0,00 €&quot;\"><w:r><w:t>1.234,50 €</w:t></w:r></w:fldSimple></w:p>", "<w:docVar w:name=\"Total\" w:val=\"1234.5\"/>");
     assert_eq!(shown(&Editor::new(b.clone()).unwrap())[0], "1.234,50 €");
     let c = from_docx(&b).unwrap();
-    assert_eq!((shown(&open(&c.bytes))[0].as_str(), c.warnings.len()), ("1.234,50 €", 1));
+    assert_eq!((shown(&open(&c.bytes))[0].as_str(), c.warnings.len()), ("1.234,50 €", 0));
+    assert!(part(&to_docx(&c.bytes).unwrap().bytes, "word/document.xml").contains("#.##0,00 €"));
 }

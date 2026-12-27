@@ -663,11 +663,38 @@ impl Ods {
             }
             o.push_str("</dataFields>");
         }
-        o += &super::super::tables_kept::pivot_style(n);
+        o += &super::super::tables_kept::pivot_style(n, &self.own_tables.names);
         if !tops.is_empty() {
             let _ = write!(o, "<filters count=\"{}\">{}</filters>", tops.len(), tops.concat());
         }
         let mut own = String::new();
+        // What each row is, for the charts not to draw the subtotals; without the last ones, that are totals.
+        if (1..=super::pivot_lines::MAX_LEVELS).contains(&rows.len()) {
+            let from = top + (first + cols.len()) as u32;
+            let mut places = vec![];
+            let mut at = tr.1;
+            for i in &rows {
+                places.push(at);
+                at += !above(i) as u32;
+            }
+            let ends = if matches!(grand, "row" | "none") || rows == [usize::MAX] { 0 } else if rows.contains(&usize::MAX) { values.len() } else { 1 };
+            let mut labels: Vec<Vec<(u32, Val)>> = vec![vec![]; (tr.2 + 1).saturating_sub(from).min(super::pivot_lines::MAX_LINES) as usize];
+            cells(&self.sheets[target_sheet], (from, tr.1, tr.2, at.saturating_sub(1).max(tr.1)), texts, &mut |f, c, v, _| {
+                if let Some(l) = labels.get_mut((f - from) as usize) {
+                    l.push((c, v));
+                }
+            });
+            let is = |level: usize, v: &Val| match (rows[level], v) {
+                (usize::MAX, Val::Txt(t)) => values.iter().any(|x| x.1.attr("display-name") == Some(t)),
+                (usize::MAX, _) => false,
+                (i, Val::Txt(t)) => fields[i].position(t, f1904).is_some(),
+                (i, v) => fields[i].position(&v.key().1, f1904).is_some(),
+            };
+            let lines = super::pivot_lines::lines(&labels, &places, ends, &is);
+            if from + lines.len() as u32 == tr.2 + 1 {
+                let _ = write!(own, " lines=\"{}\"", super::pivot_lines::told(&lines));
+            }
+        }
         if button {
             own.push_str(" filterButton=\"1\"");
         }

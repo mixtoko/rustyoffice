@@ -301,7 +301,11 @@ fn a_transition_sound_that_goes_on_goes_both_ways() {
     assert!(!odp.warnings.iter().any(|a| a.contains("sonidos")), "{:?}", odp.warnings);
     let mut f = Editor::new(to_pptx(&odp.bytes).unwrap().bytes).unwrap();
     assert_eq!([0, 1].map(|i| (f.transition_sound(i).is_some(), f.transition_sound_loops(i))), [(true, true), (true, false)]);
-    // The sound of a click is lost, and it is said.
+    // The sound of a click too.
     e.set_click_sound(0, &[id], Some((wav, "a.wav".into()))).unwrap();
-    assert!(from_pptx(&e.bytes().unwrap()).unwrap().warnings.iter().any(|a| a.contains("sonidos")));
+    let odp = from_pptx(&e.bytes().unwrap()).unwrap();
+    assert!(odp.warnings.is_empty(), "{:?}", odp.warnings);
+    let back = to_pptx(&odp.bytes).unwrap().bytes;
+    let slide = String::from_utf8(ooxml::Package::from_bytes(back).unwrap().part("ppt/slides/slide1.xml").unwrap()).unwrap();
+    assert!(slide.contains(" action=\"ppaction://noaction\"><a:snd r:embed=\"") && slide.contains(" name=\"a.wav\"/></a:hlinkClick>"), "{slide}");
 }

@@ -706,3 +706,14 @@ fn what_does_not_follow_the_cells_keeps_its_box_when_rows_come() {
         assert!(says != "absolute" || d.contains("<xdr:pos x=\"5000000\""), "{d}");
     }
 }
+
+/// In a damaged file two objects may be of the same anchor.
+#[test]
+fn two_that_share_an_anchor_go_once() {
+    let (mut l, mut e) = three();
+    Arc::make_mut(&mut l.sheets[0]).objects[1].n = 0;
+    e.remove_items(&mut l, 0, &[Item::Object(0), Item::Object(1)]).unwrap();
+    assert_eq!(names(&l), "C");
+    // The anchor of the second one is still there, before that of the third.
+    assert_eq!(l.sheets[0].objects[0].n, 1);
+}

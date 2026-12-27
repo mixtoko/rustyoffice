@@ -23,6 +23,9 @@ pub(super) enum Op {
     Case(Option<LetterCase>),
     /// Copies the format, to paint with it.
     Brush,
+    /// Keeps the format, and gives the one kept to what is selected.
+    CopyLook,
+    PasteLook,
 }
 
 /// How some letters are.
@@ -252,6 +255,8 @@ impl App {
         }
         match a {
             Op::Brush => return self.take_brush(),
+            Op::CopyLook => return self.keep_look(),
+            Op::PasteLook => return self.give_look(),
             Op::Case(c) => return self.change_case(c),
             _ if self.sheet_letters_op(a) => return,
             Op::Menu => return self.letters_menu(),

@@ -135,6 +135,8 @@ fn label(o: &mut Vec<Command>, f: &mut Fonts, s: &str, x: f32, y: f32, size: f32
         shape = f.shape_text(&c, &format!("{}…", s[..b].trim_end()));
     }
     let w = shape.width * size;
+    // Under any menu or dialog: before the first button.
+    crate::ui::access::text(&shape.text, x, y, w, size, 0);
     o.push(Command::Text { x, y: y + c.x_height * size * 0.62, size, color, shape, rotation: 0. });
     w
 }

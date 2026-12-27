@@ -201,7 +201,7 @@ impl App {
         let picture = (shapes.len() == 1).then(|| shapes[0].look.crop.map(|c| (c, shapes[0].bbox))).flatten();
         let mut own = None;
         if let Some((c, b)) = picture {
-            let full = super::crop::full_size(b, c);
+            let full = crate::ui::crop::full_size(b, c);
             // As when it is put.
             let data = v.editor.as_mut().and_then(|e| e.image_data(v.current, shapes[0].id));
             own = data.and_then(|(b, _)| crate::clip::own_points(&b)).filter(|s| s.0 > 0. && s.1 > 0.);
@@ -643,7 +643,7 @@ impl Content for ObjectFormat {
                 }
                 if let (Some(f), true) = (shapes.first(), crop.iter().any(|c| c.is_some())) {
                     let old = f.look.crop.unwrap_or_default();
-                    let full = super::crop::full_size(f.bbox, old);
+                    let full = crate::ui::crop::full_size(f.bbox, old);
                     let c = std::array::from_fn(|k| crop[k].map_or(old[k], |v| v / if k % 2 == 0 { full.0 } else { full.1 }.max(0.01)));
                     let c = presentation::edit::fit_crop(c);
                     let b = super::crop::cropped_box(f, c);

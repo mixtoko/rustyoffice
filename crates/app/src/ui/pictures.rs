@@ -57,7 +57,10 @@ fn from_svg(b: Vec<u8>, f: &mut Fonts) -> Result<Picture, String> {
     // It has more pixels than the SVG measures, and says so.
     let ppi = render::image_size(&bytes).map_or(96., |s| s.0 as f32 * 96. / w.max(1.));
     let bytes = crate::clip::with_resolution(bytes, ppi);
-    let note = (d.skipped > 0).then(|| trf!("Insertado; aquí no se ven {} elementos del SVG (textos, imágenes…), que se conservan en el archivo", d.skipped));
+    let note = (d.skipped > 0).then(|| match d.skipped {
+        1 => crate::lang::tr("Insertado; aquí no se ve 1 elemento del SVG (textos, imágenes…), que se conserva en el archivo").to_string(),
+        n => trf!("Insertado; aquí no se ven {} elementos del SVG (textos, imágenes…), que se conservan en el archivo", n),
+    });
     Ok(Picture { bytes, svg: Some(b), ext: "png", size: (side(w), side(h)), note })
 }
 

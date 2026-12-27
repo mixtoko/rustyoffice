@@ -67,6 +67,16 @@ fn names_of(l: &::spreadsheet::Workbook, def: &Definition) -> (Vec<String>, Vec<
     let numbers = (0..names.len()).map(|i| i < def.width() && h.cell(def.origin.f0 + 1, def.origin.c0 + i as u32).is_some_and(|x| x.kind == ::spreadsheet::Kind::Num && !l.styles.format(x.style).is_date())).collect();
     (names, numbers)
 }
+/// How the dates between two go together if nobody says it: the years and the months only tell
+/// something if there are several.
+fn usual_units(min: f64, max: f64, f1904: bool) -> std::collections::BTreeSet<Unit> {
+    let [a, b] = [min, max].map(|x| ooxml::format::date(x as i64, f1904));
+    match (a.0 == b.0, a.1 == b.1) {
+        (true, true) => [].into(),
+        (true, false) => [Unit::Months].into(),
+        _ => [Unit::Months, Unit::Years].into(),
+    }
+}
 
 impl PivotPanel {
     fn len(&self) -> usize {
@@ -189,7 +199,7 @@ impl PivotPanel {
         }
     }
     /// The name of a field in the table.
-    fn name(&self, c: usize) -> &str {
+    pub(super) fn name(&self, c: usize) -> &str {
         self.def.names.get(&c).or(self.names.get(c)).map_or("", |n| n)
     }
     fn remove(&mut self, k: u8, i: usize) {
@@ -515,6 +525,32 @@ impl App {
         }
         Ok(())
     }
+    /// Runs something that may put a field in the rows or the columns: a column of dates goes there by
+    /// months, and by years if there are several, as nobody wants one row for each day.
+    pub(super) fn placing<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
+        let placed = |s: &Self| match &s.data.panel {
+            Some(Panel::Pivot(p)) => Some([&p.def.rows[..], &p.def.columns].concat()),
+            _ => None,
+        };
+        let before = placed(self);
+        let r = f(self);
+        let Some((before, now)) = before.zip(placed(self)) else { return r };
+        let new = now.into_iter().find(|c| !before.contains(c));
+        let def = match &self.data.panel {
+            Some(Panel::Pivot(p)) => new.map(|c| (c, p.def.clone())),
+            _ => None,
+        };
+        if let Some(((c, mut d), v)) = def.zip(self.sheet_view()) {
+            if c < d.width() && !d.in_groups(c) {
+                if let Some(units) = d.groupable(&v.workbook, c).and_then(|(dates, min, max)| dates.then(|| usual_units(min, max, v.workbook.f1904))) {
+                    if !units.is_empty() && d.group_dates(&v.workbook, c, &units, None, None, 1.).is_ok() {
+                        let _ = self.set_pivot(d);
+                    }
+                }
+            }
+        }
+        r
+    }
     pub(super) fn pivot_groups(&mut self, on: bool) {
         let Some((mut d, field)) = self.chosen_field() else { return };
         let Some(v) = self.sheet_view() else { return };
@@ -542,9 +578,8 @@ impl App {
         if dates {
             let mut now = d.units(column);
             if now.is_empty() {
-                // The years only tell something if there are several.
-                let year = |x: f64| ooxml::format::date(x as i64, f1904).0;
-                now = if year(min) == year(max) { [Unit::Months].into() } else { [Unit::Months, Unit::Years].into() };
+                now = usual_units(min, max, f1904);
+                now.insert(Unit::Months);
             }
             items.extend(UNITS.iter().rev().enumerate().map(|(i, u)| Row::Check(10 + i as u8, unit_label(u.0), now.contains(&u.0))));
         }
@@ -751,6 +786,11 @@ impl App {
         }
     }
     pub(super) fn paint_pivot(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
+        let of = match &self.data.panel {
+            Some(Panel::Pivot(PivotPanel { items: Some((c, _)), def, .. })) => Some((*c, def.clone())),
+            _ => None,
+        };
+        let dated = of.zip(self.sheet_view()).and_then(|((c, d), v)| d.dated(&v.workbook, c));
         let Some(Panel::Pivot(p)) = &mut self.data.panel else { return };
         // In a low window the lists are shorter.
         let width = WIDTH.min(aw - 4.);
@@ -801,7 +841,7 @@ impl App {
                 Some((_, v)) => {
                     let (it, on) = &v[i];
                     self.paint_check(o, [lx + 4., yy + 4., 14., 14.], *on, t);
-                    self.raw_clipped(o, &def.item_text(items.as_ref().map_or(0, |x| x.0), it), lx + 24., yy + 11., lw - 28., SIZE, t.text);
+                    self.raw_clipped(o, &def.item_shown(dated.as_ref(), items.as_ref().map_or(0, |x| x.0), it), lx + 24., yy + 11., lw - 28., SIZE, t.text);
                 }
                 None => {
                     let in_use = def.on_any(i);

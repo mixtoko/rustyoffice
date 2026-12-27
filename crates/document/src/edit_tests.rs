@@ -144,6 +144,9 @@ fn lists_styles_and_new_tables() {
     let s = e.paragraphs_with(s, &ParaFormat::Level(1)).unwrap();
     assert_eq!(e.paragraph(s.1.p).unwrap().mark.as_ref().unwrap().text, "a.");
     let s = e.split(s).unwrap();
+    // Out of the inside of the list, and then out of it.
+    let s = e.split(s).unwrap();
+    assert_eq!(e.paragraph(s.1.p).unwrap().mark.as_ref().unwrap().text, "2.");
     let s = e.split(s).unwrap();
     assert!(e.paragraph(s.1.p).unwrap().mark.is_none());
     let s = e.paragraphs_with(s, &ParaFormat::Align(Align::Center)).unwrap();
@@ -1034,9 +1037,9 @@ fn links_bookmarks_and_references() {
     e.set_bookmark((pos_at(&e, 0, 0), pos_at(&e, 0, 3)), "inicio del texto").unwrap();
     assert_eq!(e.bookmarks().iter().map(|m| m.0.as_str()).collect::<Vec<_>>(), ["inicio_del_texto"]);
     assert!(e.set_bookmark((pos_at(&e, 0, 0), pos_at(&e, 0, 0)), "inicio del texto").is_err());
-    e.insert_reference((pos_at(&e, 1, 0), pos_at(&e, 1, 0)), "inicio_del_texto", None).unwrap();
+    e.insert_reference((pos_at(&e, 1, 0), pos_at(&e, 1, 0)), "inicio_del_texto", None, true).unwrap();
     assert!(texts(&e)[1].starts_with("VerAquí"), "{:?}", texts(&e));
-    e.insert_reference((pos_at(&e, 1, 0), pos_at(&e, 1, 0)), "inicio_del_texto", Some(7)).unwrap();
+    e.insert_reference((pos_at(&e, 1, 0), pos_at(&e, 1, 0)), "inicio_del_texto", Some(7), true).unwrap();
     assert!(texts(&e)[1].starts_with("7Ver"));
     let x = xml(&mut e);
     assert!(x.contains("PAGEREF inicio_del_texto") && x.contains("REF inicio_del_texto"));
@@ -1071,6 +1074,88 @@ fn merged_cells_and_breaks_from_a_web_page() {
     assert!(x.contains("w:gridSpan w:val=\"2\"") && x.matches("<w:tc>").count() == 5, "{x}");
     let Some(Block::Table(t)) = e.doc.sections[0].blocks.iter().find(|b| matches!(b, Block::Table(_))) else { panic!() };
     assert_eq!(t.rows.len(), 2);
+}
+/// A date has its room in a column that was as wide as it, also in a table that fills the page.
+#[test]
+fn what_is_pasted_from_a_sheet_is_not_broken() {
+    let page = |widths: &[u32], first: &str| {
+        let cells = |t: &str| widths.iter().map(|_| format!("<td>{t}</td>")).collect::<String>();
+        format!("<meta name=ProgId content=Excel.Sheet><style>td{{font-size:11pt;font-family:Calibri}}</style><table>{}<tr>{}</tr><tr>{}</tr></table>", widths.iter().map(|w| format!("<col style='width:{w}pt'>")).collect::<String>(), cells(first), cells("x"))
+    };
+    let table = |html: &str| {
+        let mut e = editor_with(&p("x"));
+        let room = e.text_width(e.start().p);
+        e.paste_html((e.start(), e.start()), html).unwrap();
+        let Some(Block::Table(t)) = e.doc.sections[0].blocks.iter().find(|b| matches!(b, Block::Table(_))) else { panic!() };
+        (t.grid.clone(), t.rows[0].cells[0].margin, room)
+    };
+    let (v, m, room) = table(&page(&[56, 150], "03/02/2026"));
+    assert!((v[0] - 70.2).abs() < 0.2 && (v[1] - 160.8).abs() < 0.2 && m[1] == 5.4 && v.iter().sum::<f32>() < room, "{v:?} {m:?} {room}");
+    // Narrower than its text in the font of the document.
+    let (v, ..) = table(&page(&[40, 150], "03/02/2026"));
+    assert!(v[0] > 62., "{v:?}");
+    // One that fills the page: less room at the sides, and those with more than they need give it.
+    let k = (room / 57.) as usize;
+    let (v, m, _) = table(&page(&vec![56; k], "03/02/2026"));
+    assert!(v.iter().sum::<f32>() <= room + 0.1 && m[1] < 5.4 && m[3] < 5.4 && v.iter().all(|w| w - m[1] - m[3] > 53.), "{v:?} {m:?} {room}");
+    let mut wide = vec![56; 3];
+    wide.push(1000);
+    let (v, m, _) = table(&page(&wide, "03/02/2026"));
+    assert!(v.iter().sum::<f32>() <= room + 0.1 && v[0] - m[1] - m[3] > 49. && v[3] > v[0], "{v:?} {m:?}");
+    // Past what there is, they are all smaller, and none is nothing.
+    let (v, ..) = table(&page(&[56; 40], "03/02/2026"));
+    assert!(v.iter().sum::<f32>() <= room + 0.1 && v.iter().all(|w| *w >= 3.), "{v:?}");
+}
+/// What a page says behind a paragraph and around it, and the lines of the cells of a table by its class.
+#[test]
+fn a_page_with_all_its_look_has_its_frames() {
+    let page = "<style>.note{background:#fff2cc;border:1px solid #d6b656} table.t td{border:1px solid #999;background:#eee} table.t th{background:#0b5394;color:#fff}</style><p class=note>a</p><div style='background:white'><p>b</p></div><div class=note><p>c</p><p>d</p></div><table class=t><tr><th>e</th></tr><tr><td>f</td></tr></table>";
+    let paste = |keep: bool| {
+        let mut e = editor_with(&p("x"));
+        e.paste_html_as((e.start(), e.start()), page, keep).unwrap();
+        testdir::package::check("pasted", &e.bytes().unwrap());
+        let v: Vec<_> = e.doc.sections[0].blocks.iter().filter_map(|b| if let Block::Paragraph(p) = b { Some((p.text(), p.prop.background, p.prop.borders.iter().flatten().count())) } else { None }).collect();
+        let Some(Block::Table(t)) = e.doc.sections[0].blocks.iter().find(|b| matches!(b, Block::Table(_))) else { panic!() };
+        (v, t.rows.iter().map(|r| (r.cells[0].background, r.cells[0].borders.iter().flatten().count())).collect::<Vec<_>>())
+    };
+    let (v, t) = paste(true);
+    let is = |k: usize| (v[k].0.as_str(), v[k].1, v[k].2);
+    assert_eq!([is(0), is(1), is(2), is(3)], [("a", Some(0xFFF2CC), 4), ("b", None, 0), ("c", Some(0xFFF2CC), 4), ("d", Some(0xFFF2CC), 4)]);
+    assert_eq!(t, [(Some(0x0B5394), 0), (Some(0xEEEEEE), 4)]);
+    let (v, t) = paste(false);
+    assert!(v.iter().all(|x| x.1.is_none() && x.2 == 0), "{v:?}");
+    assert_eq!(t[1], (Some(0xEEEEEE), 4));
+}
+#[test]
+fn a_pasted_table_has_its_lines_and_its_widths() {
+    let page = "<meta name=ProgId content=Excel.Sheet><style>.a{border:.5pt solid windowtext;font-size:14pt;font-family:Arial;background:yellow}.b{border-left:none}</style><table><col width=80><col width=160><tr><td class=a>1</td><td class=b>2</td></tr><tr><td rowspan=2 class=a>3</td><td>4</td></tr><tr><td>5</td></tr></table>";
+    let mut e = editor_with(&p("x"));
+    e.paste_html((e.start(), e.start()), page).unwrap();
+    let x = xml(&mut e);
+    let grid = |x: &str| x.split("<w:gridCol w:w=\"").skip(1).map(|t| t.split('"').next().unwrap().parse().unwrap()).collect::<Vec<i32>>();
+    // What it says is for the text: the room at its sides goes besides.
+    assert_eq!(grid(&x), [1416, 2616], "{x}");
+    assert!(!x.contains("w:tblBorders") && x.contains("<w:sz w:val=\"28\"/>") && x.contains("w:ascii=\"Arial\""), "{x}");
+    let Some(Block::Table(t)) = e.doc.sections[0].blocks.iter().find(|b| matches!(b, Block::Table(_))) else { panic!() };
+    let has = |r: usize, c: usize| t.rows[r].cells[c].borders.each_ref().map(Option::is_some);
+    assert_eq!((has(0, 0), has(0, 1), has(1, 0), has(2, 0), has(2, 1)), ([true; 4], [false; 4], [true; 4], [true; 4], [false; 4]));
+    // Wider than the page, it is made to fit; and with one that says nothing, they are all alike.
+    let wide = |w: &str| {
+        let mut e = editor_with(&p("x"));
+        e.paste_html((e.start(), e.start()), &format!("<table><tr><td width=3000>1</td><td {w}>2</td></tr></table>")).unwrap();
+        let x = xml(&mut e);
+        assert!(x.contains("w:tblBorders"));
+        grid(&x)
+    };
+    let v = wide("width=1000");
+    assert!(v[0] > v[1] * 2 && v.iter().sum::<i32>() < 12_000, "{v:?}");
+    let v = wide("");
+    assert_eq!(v[0], v[1]);
+    // As it was seen there: without lines if it had none.
+    let mut e = editor_with(&p("x"));
+    e.paste_html_as((e.start(), e.start()), "<p style='text-align:center;font-size:18pt;font-family:Georgia'>a</p><table><tr><td>1</td></tr></table>", true).unwrap();
+    let x = xml(&mut e);
+    assert!(!x.contains("Borders") && x.contains("<w:jc w:val=\"center\"/>") && x.contains("Georgia") && x.contains("<w:sz w:val=\"36\"/>"), "{x}");
 }
 #[test]
 fn toc_with_headings() {
@@ -1628,6 +1713,17 @@ fn a_page_break_starts_a_paragraph() {
     e.page_break((at, at)).unwrap();
     let x = xml(&mut e);
     assert!(x.find("w:br ").unwrap() < x.find("Heading1").unwrap() && x.matches("Heading1").count() == 1, "{x}");
+    // That of a section, neither: numbered headings go on as they were. In the middle of one, both parts are.
+    for (i, headings) in [(0, 1), (2, 2)] {
+        let mut e = editor_with("<w:p><w:pPr><w:pStyle w:val=\"Heading1\"/><w:outlineLvl w:val=\"0\"/></w:pPr><w:r><w:t>uno</w:t></w:r></w:p>");
+        let was = xml(&mut e);
+        let at = pos_at(&e, 0, i);
+        e.section_break((at, at)).unwrap();
+        let x = xml(&mut e);
+        assert!(x.matches("Heading1").count() == headings && x.matches("<w:sectPr").count() == 2, "{x}");
+        e.undo(false).unwrap();
+        assert_eq!(xml(&mut e), was);
+    }
 }
 
 /// The last paragraph of a section carries its settings, and typing in it is still local.
@@ -2109,4 +2205,49 @@ fn typing_over_with_the_changes_tracked() {
     let of = |kind| changes(&e).into_iter().filter(|c| c.1 == kind).map(|c| c.0).collect::<String>();
     assert_eq!((of(RevisionKind::Inserted), of(RevisionKind::Deleted)), ("pero".to_string(), "casa".to_string()));
     assert_eq!(e.paragraph(s.1.p).unwrap().logical().len(), 14);
+}
+
+/// Words cut, pasted or dragged do not leave two spaces, nor get stuck to those beside.
+#[test]
+fn words_with_their_spaces() {
+    let with = |t: &str| {
+        let mut e = Editor::blank();
+        let s = e.start();
+        e.write((s, s), t, &[]).unwrap();
+        e
+    };
+    // The one between bars goes where the `|` is.
+    let moved = |t: &str, copies: bool| {
+        let (a, b) = (t.find('<').unwrap(), t.find('>').unwrap());
+        let plain = t.replace(['<', '>', '|'], "");
+        let less = |i: usize| t[..i].matches(['<', '>', '|']).count();
+        let mut e = with(&plain);
+        let p = e.start().p;
+        let at = |i: usize| TextPos { p, i: (i - less(i)) as u32 };
+        let s = (at(a), at(b));
+        assert!(e.whole_words(s), "{t}");
+        let r = e.move_words(s, at(t.find('|').unwrap()), copies).unwrap();
+        let word = &e.logical(p)[r.0.i as usize..r.1.i as usize];
+        assert_eq!(word, &t[a + 1..b], "{t}");
+        let now = e.logical(p);
+        e.undo(false).unwrap();
+        assert_eq!(e.logical(p), plain, "in one step: {t}");
+        now
+    };
+    assert_eq!(moved("<uno> dos tres|", false), "dos tres uno");
+    assert_eq!(moved("<uno> dos| tres", false), "dos uno tres");
+    assert_eq!(moved("|uno <dos> tres", false), "dos uno tres");
+    assert_eq!(moved("|uno dos <tres>", true), "tres uno dos tres");
+    assert_eq!(moved("a |uno <dos>, tres", false), "a dos uno, tres");
+    assert_eq!(moved("uno (<dos> tres) x|", false), "uno (tres) x dos");
+    assert_eq!(moved("<uno> do|s", true), "uno dounos");
+    let mut e = with("uno dos tres, pan");
+    let p = e.start().p;
+    let s = |a, b| (TextPos { p, i: a }, TextPos { p, i: b });
+    assert!(!e.whole_words(s(0, 2)) && !e.whole_words(s(0, 4)) && !e.whole_words(s(3, 7)));
+    let c = e.copy(s(8, 12)).unwrap();
+    e.cut_words(s(8, 12)).unwrap();
+    assert_eq!(e.logical(p), "uno dos, pan");
+    let r = e.paste_words(s(0, 0), &c).unwrap();
+    assert_eq!((e.logical(p).as_str(), r.1.i), ("tres uno dos, pan", 4));
 }

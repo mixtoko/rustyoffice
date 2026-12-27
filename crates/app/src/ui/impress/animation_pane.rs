@@ -31,7 +31,7 @@ const DRAW: u8 = 27;
 const SEE: u8 = 28;
 
 /// How a text can come in: as one object, or paragraph by paragraph down to a level.
-const BUILDS: [(&str, Option<u8>); 4] = [("Como un objeto", None), ("Por párrafos de 1.er nivel", Some(1)), ("Por párrafos de 2.º nivel", Some(2)), ("Por párrafos de 3.er nivel", Some(3))];
+pub(super) const BUILDS: [(&str, Option<u8>); 4] = [("Como un objeto", None), ("Por párrafos de 1.er nivel", Some(1)), ("Por párrafos de 2.º nivel", Some(2)), ("Por párrafos de 3.er nivel", Some(3))];
 /// Shapes offered as triggers, at most.
 const MAX_TRIGGERS: usize = 60;
 
@@ -39,7 +39,7 @@ const MAX_TRIGGERS: usize = 60;
 pub(super) const CLASSES: [&str; 4] = ["Entrada", "Salida", "Énfasis", "Trayectoria"];
 pub(super) const EXIT: usize = 1;
 const PATH: usize = 3;
-const STARTS: [(&str, Start); 3] = [("Al hacer clic", Start::Click), ("Con la anterior", Start::WithPrevious), ("Después de la anterior", Start::AfterPrevious)];
+pub(super) const STARTS: [(&str, Start); 3] = [("Al hacer clic", Start::Click), ("Con la anterior", Start::WithPrevious), ("Después de la anterior", Start::AfterPrevious)];
 
 /// The effects of a class, with their names.
 pub(super) fn effects_of(class: usize) -> Vec<(&'static str, Effect)> {
@@ -50,7 +50,7 @@ pub(super) fn effects_of(class: usize) -> Vec<(&'static str, Effect)> {
     }
 }
 /// The same effect, whatever its options are.
-fn same(a: Effect, b: Effect) -> bool {
+pub(super) fn same(a: Effect, b: Effect) -> bool {
     match (a, b) {
         (Effect::Color(a, _), Effect::Color(b, _)) => a == b,
         (Effect::MotionPath(..), Effect::MotionPath(..)) => presets::name(a, false) == presets::name(b, false),

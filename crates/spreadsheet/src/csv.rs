@@ -729,6 +729,7 @@ pub(crate) fn dmy_date(t: &str, order: u8) -> Option<String> {
 /// A field that has to be a number, as the locale types it.
 fn forced_number(t: &str, point: bool) -> Option<String> {
     let mut s = t.trim();
+    s = crate::input::currency_code(s, true).map_or(s, |x| x.0);
     let mut minus = false;
     // Between brackets, as accountants write what is owed.
     if let Some(x) = s.strip_prefix('(').and_then(|x| x.strip_suffix(')')) {
@@ -1070,10 +1071,15 @@ pub fn open_reading(p: &Path) -> Result<(Workbook, Reading), Error> {
         return Err(Error::Large);
     }
     let n = p.file_stem().map_or("Datos".into(), |n| n.to_string_lossy().into_owned());
-    let (s, code, mixed) = decoded(std::fs::read(p).map_err(io)?);
+    let b = std::fs::read(p).map_err(io)?;
+    let wide = b.starts_with(&[0xFF, 0xFE]) || b.starts_with(&[0xFE, 0xFF]);
+    let (s, code, mixed) = decoded(b);
     let named = s.starts_with("sep=");
     let (l, sep, mark, looks) = read_noting(s, n, prefers_tabs(p));
-    let r = Reading::of(&l, (sep, mark, named), &looks, code, mixed);
+    let mut r = Reading::of(&l, (sep, mark, named), &looks, code, mixed);
+    if wide {
+        r.encoding = "UTF-16";
+    }
     Ok((l, r))
 }
 

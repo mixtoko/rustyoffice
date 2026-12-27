@@ -2,11 +2,15 @@
 //! LibreOffice (`loext:content-control` and `field:fieldmark`).
 use std::borrow::Cow;
 use super::dom::E;
-use super::model::{Form, FormKind};
+use super::model::{Form, FormKind, Ins};
 use super::dom::xml_escape;
+use super::word_kept::{put_from, WordKept, CONTROL};
 use std::fmt::Write as _;
 
 const MAX_ITEMS: usize = 2000;
+/// Any other field, and where LibreOffice has its instruction.
+const OTHER: &str = "UNHANDLED";
+const CODE: &str = "vnd.oasis.opendocument.field.code";
 const TYPE: &str = "vnd.oasis.opendocument.field.";
 
 fn on(e: Option<&E>, k: &str) -> bool {
@@ -24,7 +28,7 @@ fn list<'a>(v: impl Iterator<Item = (Option<&'a str>, Option<&'a str>)>) -> Vec<
 /// The field in a `w:sdt`, unless it is one that Word fills in by itself (an index, a picture).
 pub fn from_sdt(x: &E) -> Option<Form> {
     let p = x.child("w:sdtPr")?;
-    if p.elems().any(|h| matches!(h.n.as_str(), "w:docPartObj" | "w:docPartList" | "w:picture" | "w:group" | "w:equation" | "w:citation" | "w:bibliography" | "w15:repeatingSection" | "w15:repeatingSectionItem")) {
+    if p.elems().any(|h| matches!(h.n.as_str(), "w:docPartObj" | "w:docPartList" | "w:picture" | "w:equation" | "w:citation" | "w:bibliography" | "w15:repeatingSection" | "w15:repeatingSectionItem")) {
         return None;
     }
     let items = |l: &E| list(l.children("w:listItem").map(|i| (i.attr("w:displayText"), i.attr("w:value"))));
@@ -41,7 +45,14 @@ pub fn from_sdt(x: &E) -> Option<Form> {
     } else {
         FormKind::Rich
     };
-    Some(Form { name: val(p, "w:alias").unwrap_or("").into(), tag: val(p, "w:tag").unwrap_or("").into(), lock: val(p, "w:lock").unwrap_or("").into(), hint: on(p.child("w:showingPlcHdr"), "w:val"), kind, ..Default::default() })
+    Some(Form { name: val(p, "w:alias").unwrap_or("").into(), tag: val(p, "w:tag").unwrap_or("").into(), lock: val(p, "w:lock").unwrap_or("").into(), hint: on(p.child("w:showingPlcHdr"), "w:val"), kind, word: WordKept::from_word(&CONTROL, p), ..Default::default() })
+}
+/// The field in `ins[i]` becomes one of those that ODF does not have, with what it shows.
+pub fn as_other(ins: &mut Vec<Ins>, i: usize, instr: String) {
+    let Some(Ins::Field { text, pc, .. }) = ins.get(i) else { return };
+    let shown = Ins::Text { t: text.as_str().into(), style: None, pc: pc.clone() };
+    let form = Form { kind: FormKind::Field(instr), old: true, ..Default::default() };
+    ins.splice(i..=i, [Ins::FormStart(Box::new(form)), shown, Ins::FormEnd]);
 }
 /// The field in the `w:ffData` of an old one.
 pub fn from_ffdata(x: &E) -> Option<Form> {
@@ -61,8 +72,22 @@ pub fn from_ffdata(x: &E) -> Option<Form> {
     };
     Some(Form { name, kind, old: true, first, max, format, help: val(x, "w:helpText").unwrap_or("").into(), ..Default::default() })
 }
+/// A field that ODF does not have, with its instruction.
+pub fn other(instr: &str) -> Option<Form> {
+    let i = instr.trim();
+    let fits = !i.is_empty() && i.len() < ooxml::condition::MAX_INSTRUCTION && ooxml::condition::unmarked(i) == i;
+    fits.then(|| Form { kind: FormKind::Field(i.into()), old: true, ..Default::default() })
+}
+/// If the field in `ins[at]` is all that there is in one of those, which says more than it.
+pub fn whole_field(ins: &[Ins], at: usize) -> bool {
+    at > 0 && matches!(&ins[at - 1], Ins::FormStart(f) if matches!(f.kind, FormKind::Field(_))) && matches!(ins.get(at + 1), Some(Ins::FormEnd))
+}
 /// What goes before the content, and after it.
 pub fn docx(f: &Form) -> (String, &'static str) {
+    if let FormKind::Field(i) = &f.kind {
+        let begin = format!("<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> {} </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>", xml_escape(i));
+        return (begin, "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>");
+    }
     if f.old {
         let (data, instr) = match &f.kind {
             FormKind::Check(b) => (format!("<w:checkBox><w:sizeAuto/><w:default w:val=\"0\"/><w:checked w:val=\"{}\"/></w:checkBox>", *b as u8), "FORMCHECKBOX"),
@@ -93,6 +118,7 @@ pub fn docx(f: &Form) -> (String, &'static str) {
         return (begin + if text { "<w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>" } else { "" }, "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>");
     }
     let mut o = String::from("<w:sdt><w:sdtPr>");
+    let start = o.len();
     for (n, v) in [("alias", &f.name), ("tag", &f.tag), ("lock", &f.lock)] {
         if !v.is_empty() {
             let _ = write!(o, "<w:{n} w:val=\"{}\"/>", xml_escape(v));
@@ -102,7 +128,7 @@ pub fn docx(f: &Form) -> (String, &'static str) {
         o.push_str("<w:showingPlcHdr/>");
     }
     match &f.kind {
-        FormKind::Rich => {}
+        FormKind::Rich | FormKind::Field(_) => {}
         FormKind::Text => o.push_str("<w:text/>"),
         FormKind::Check(b) => {
             let _ = write!(o, "<w14:checkbox><w14:checked w14:val=\"{}\"/><w14:checkedState w14:val=\"2612\" w14:font=\"MS Gothic\"/><w14:uncheckedState w14:val=\"2610\" w14:font=\"MS Gothic\"/></w14:checkbox>", *b as u8);
@@ -129,6 +155,7 @@ pub fn docx(f: &Form) -> (String, &'static str) {
             o.push_str("<w:storeMappedDataAs w:val=\"dateTime\"/><w:calendar w:val=\"gregorian\"/></w:date>");
         }
     }
+    put_from(&f.word, &CONTROL, start, &mut o);
     (o + "</w:sdtPr><w:sdtContent>", "</w:sdtContent></w:sdt>")
 }
 
@@ -152,13 +179,14 @@ pub fn from_control(x: &E) -> Option<Form> {
     } else {
         FormKind::Rich
     };
-    Some(Form { name: a("loext:alias"), tag: a("loext:tag"), lock: a("loext:lock"), hint: is("loext:showing-place-holder"), kind, ..Default::default() })
+    Some(Form { name: a("loext:alias"), tag: a("loext:tag"), lock: a("loext:lock"), hint: is("loext:showing-place-holder"), kind, word: super::word_kept::control_from_odf(x), ..Default::default() })
 }
 /// The field in a `field:fieldmark` or in where one starts.
 pub fn from_mark(x: &E) -> Option<Form> {
     let params = || x.children("field:param").filter_map(|p| Some((p.attr("field:name")?, p.attr("field:value").unwrap_or(""))));
     let one = |k: &str| params().find(|p| p.0 == k).map(|p| p.1);
     let kind = match x.attr("field:type")?.strip_prefix(TYPE)? {
+        OTHER => return other(one(CODE)?),
         "FORMTEXT" => FormKind::Text,
         "FORMCHECKBOX" => FormKind::Check(one("Checkbox_Checked") == Some("true")),
         "FORMDROPDOWN" => FormKind::List {
@@ -201,6 +229,7 @@ pub fn odt(f: &Form) -> (String, &'static str) {
                 v.extend(&more);
                 mark("FORMDROPDOWN", &v)
             }
+            FormKind::Field(i) => (format!("<field:fieldmark-start text:name=\"{name}\" field:type=\"{TYPE}{OTHER}\"><field:param field:name=\"{CODE}\" field:value=\"{}\"/></field:fieldmark-start><field:fieldmark-separator/>", xml_escape(i)), "<field:fieldmark-end/>"),
             _ => {
                 let p: String = more.iter().map(|(n, v)| format!("<field:param field:name=\"{n}\" field:value=\"{}\"/>", xml_escape(v))).collect();
                 (format!("<field:fieldmark-start text:name=\"{name}\" field:type=\"{TYPE}FORMTEXT\">{p}</field:fieldmark-start><field:fieldmark-separator/>"), "<field:fieldmark-end/>")
@@ -218,7 +247,7 @@ pub fn odt(f: &Form) -> (String, &'static str) {
     }
     let mut inside = String::new();
     match &f.kind {
-        FormKind::Rich => {}
+        FormKind::Rich | FormKind::Field(_) => {}
         FormKind::Text => attr("plain-text", "true"),
         FormKind::Check(b) => {
             attr("checkbox", "true");
@@ -242,6 +271,7 @@ pub fn odt(f: &Form) -> (String, &'static str) {
     attr("alias", &f.name);
     attr("tag", &f.tag);
     attr("lock", &f.lock);
+    super::word_kept::control_to_odf(&f.word, &mut o);
     (format!("{o}>{inside}"), "</loext:content-control>")
 }
 

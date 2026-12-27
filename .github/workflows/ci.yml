@@ -64,12 +64,13 @@ jobs:
   x11:
     name: X11 and Wayland clipboard (Xvfb, headless weston)
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: System libraries and Xvfb
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwayland-dev libxkbcommon-dev libfontconfig1-dev pkg-config xvfb weston wl-clipboard
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwayland-dev libxkbcommon-dev libfontconfig1-dev pkg-config xvfb weston wl-clipboard openbox xdotool xclip unzip libreoffice-writer python3-gi gir1.2-gtk-3.0 libxkbcommon-x11-0 libx11-xcb1 libxcursor1 libxi6 libxrandr2
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: stable
@@ -88,3 +89,12 @@ jobs:
       - name: Wayland clipboard against a weston of its own
         shell: bash
         run: tools/wayland_clipboard_tests.sh --locked
+      # Files opened and dragged from outside, two windows, mail, and LibreOffice beside it.
+      - name: The real window against an Xvfb of its own
+        if: ${{ !cancelled() }}
+        timeout-minutes: 30
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo build --locked -p rustyoffice
+          tools/window/linux.sh target/debug/rustyoffice

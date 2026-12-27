@@ -212,7 +212,7 @@ mod tests {
         b.action(Action::MailMerge(Oc::Insert(0)));
         b.paint();
         for how in 0..4 {
-            assert_eq!(b.action(Action::MailMerge(Oc::Generate(What::Mail))), None);
+            assert_eq!(b.app.make(Action::MailMerge(Oc::Generate(What::Mail))), None);
             b.paint();
             // It says that nothing is sent, and guesses the column.
             {
