@@ -3427,7 +3427,6 @@ Para firmarlo: Archivo > Firmar digitalmente…	Zum Signieren: Datei > Digital s
 RustyOffice no sabe leer ese certificado	RustyOffice kann dieses Zertifikat nicht lesen
 RustyOffice no sabe firmar este documento	RustyOffice kann dieses Dokument nicht signieren
 Sin firmar: {}	Nicht signiert: {}
-Un documento con contraseña no se puede firmar todavía	Ein kennwortgeschütztes Dokument kann noch nicht signiert werden
 Y {} firmas más	Und {} weitere Signaturen
 Ya se está firmando un documento	Es wird bereits ein Dokument signiert
 alguien sin nombre	jemand ohne Namen
@@ -3448,7 +3447,6 @@ Firmar PDF existente…	Vorhandenes PDF signieren…
 La contraseña no se guarda. El PDF se firma al exportarlo.	Das Passwort wird nicht gespeichert. Das PDF wird beim Exportieren signiert.
 Para firmarlo tal como está: Firmar PDF existente…	Um es so zu signieren, wie es ist: Vorhandenes PDF signieren…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Dies sind die Signaturen der ursprünglichen PDF-Datei: Was hier geändert wird, wird als Zeichnung gespeichert, ohne sie.
-Un PDF con contraseña no se puede firmar todavía	Ein passwortgeschütztes PDF kann noch nicht signiert werden
 Acciones o JavaScript que se ejecutan al abrirlo	Aktionen oder JavaScript, die beim Öffnen ausgeführt werden
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Verborgene Objekte, die andere Programme anzeigen würden, wenn der Index der Datei beschädigt würde
 Anotaciones que otros programas dibujan sobre las páginas	Anmerkungen, die andere Programme über die Seiten zeichnen
@@ -6432,6 +6430,20 @@ Como imagen	Als Bild
 Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Umgewandelte Noten: {}. Unverändert geblieben, weil etwas nicht übernommen werden kann: {}
 Ocultar el blanco entre páginas	Leerraum zwischen den Seiten ausblenden
 Se oculta cuando las páginas se ven una debajo de otra	Er wird ausgeblendet, wenn die Seiten untereinander angezeigt werden
+Después se añadieron otras firmas, con un recuadro dibujado sobre las páginas	Später wurden weitere Signaturen hinzugefügt, mit einem Feld auf den Seiten
+No hay ninguna página con ese número	Es gibt keine Seite mit dieser Nummer
+{}; después se añadió otra firma con un recuadro a la vista	{}; später wurde eine weitere Signatur mit sichtbarem Feld hinzugefügt
+Arrastra sobre la página para dibujar el recuadro, o muévelo.	Ziehen Sie auf der Seite, um das Feld zu zeichnen, oder verschieben Sie es.
+Añadir una imagen…	Bild hinzufügen…
+El recuadro de la firma no tiene nada: elige qué se ve en él	Das Feld der Signatur ist leer: Wählen Sie, was darin zu sehen ist
+Esa página no se puede mostrar	Diese Seite kann nicht angezeigt werden
+Espera a que se vea la página	Warten Sie, bis die Seite zu sehen ist
+Fecha: {}	Datum: {}
+Mostrar la firma en una página	Signatur auf einer Seite anzeigen
+Motivo: {}	Grund: {}
+Preparando la página…	Seite wird vorbereitet…
+Quitar la imagen	Bild entfernen
+RustyOffice no sabe leer esa imagen: usa una PNG o JPEG	RustyOffice kann dieses Bild nicht lesen: Verwenden Sie PNG oder JPEG
 Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Ändern Sie sie dort und aktualisieren Sie die Verknüpfung. Um sie hier einzugeben, lösen Sie sie zuerst: Rechtsklick auf das Diagramm.
 Los datos están en otro libro: «{}»	Die Daten sind in einer anderen Arbeitsmappe: „{}“
 Gráfico con una copia de sus datos	Diagramm mit einer Kopie seiner Daten

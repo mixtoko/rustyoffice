@@ -3427,7 +3427,6 @@ Para firmarlo: Archivo > Firmar digitalmente…	To sign it: File > Sign Digitall
 RustyOffice no sabe leer ese certificado	RustyOffice cannot read that certificate
 RustyOffice no sabe firmar este documento	RustyOffice cannot sign this document
 Sin firmar: {}	Not signed: {}
-Un documento con contraseña no se puede firmar todavía	A password-protected document cannot be signed yet
 Y {} firmas más	And {} more signatures
 Ya se está firmando un documento	A document is already being signed
 alguien sin nombre	someone without a name
@@ -3448,7 +3447,6 @@ Firmar PDF existente…	Sign Existing PDF…
 La contraseña no se guarda. El PDF se firma al exportarlo.	The password is not saved. The PDF is signed when it is exported.
 Para firmarlo tal como está: Firmar PDF existente…	To sign it as it is: Sign Existing PDF…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	These are the signatures of the original PDF file: whatever is changed here is saved as a drawing, without them.
-Un PDF con contraseña no se puede firmar todavía	A password-protected PDF cannot be signed yet
 Acciones o JavaScript que se ejecutan al abrirlo	Actions or JavaScript run when it opens
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Hidden objects, which other programs would show if the index of the file were damaged
 Anotaciones que otros programas dibujan sobre las páginas	Annotations other programs draw over the pages
@@ -6434,6 +6432,20 @@ Como imagen	As Picture
 Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Notes converted: {}. Left as they were, because of something that cannot be carried over: {}
 Ocultar el blanco entre páginas	Hide White Space
 Se oculta cuando las páginas se ven una debajo de otra	It is hidden when the pages are seen one below another
+Después se añadieron otras firmas, con un recuadro dibujado sobre las páginas	Other signatures were added later, with a box drawn over the pages
+No hay ninguna página con ese número	There is no page with that number
+{}; después se añadió otra firma con un recuadro a la vista	{}; another signature with a visible box was added later
+Arrastra sobre la página para dibujar el recuadro, o muévelo.	Drag over the page to draw the box, or move it.
+Añadir una imagen…	Add a Picture…
+El recuadro de la firma no tiene nada: elige qué se ve en él	The box of the signature is empty: choose what is seen in it
+Esa página no se puede mostrar	That page cannot be shown
+Espera a que se vea la página	Wait until the page is shown
+Fecha: {}	Date: {}
+Mostrar la firma en una página	Show the signature on a page
+Motivo: {}	Reason: {}
+Preparando la página…	Preparing the page…
+Quitar la imagen	Remove the Picture
+RustyOffice no sabe leer esa imagen: usa una PNG o JPEG	RustyOffice cannot read that picture: use a PNG or JPEG
 Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Change it there and update the link. To type it here, break the link first: right-click the chart.
 Los datos están en otro libro: «{}»	The data is in another workbook: “{}”
 Gráfico con una copia de sus datos	Chart with a copy of its data

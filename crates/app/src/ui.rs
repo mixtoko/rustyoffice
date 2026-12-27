@@ -114,6 +114,7 @@ mod pdf_save;
 mod modify;
 mod password;
 pub(crate) mod signing;
+mod signing_box;
 pub use password::SavePurpose;
 mod impress;
 pub(crate) use impress::clip_files::wait_for_the_last;
@@ -1566,6 +1567,7 @@ impl App {
                 }
             }
             Event::SaveFor(id, purpose, r) => return self.password_answer(id, purpose, r),
+            Event::Image(id, r) if self.signing_picture(id, &r) => {}
             Event::Image(id, r) if self.tabs.iter().any(|p| p.id == id && matches!(p.view, View::Slides(_))) => self.slides_image(id, r),
             Event::Image(id, r) if self.tabs.iter().any(|p| p.id == id && matches!(p.view, View::Sheet(_))) => self.set_sheet_image(id, r),
             Event::Image(id, r) => self.set_image(id, r),

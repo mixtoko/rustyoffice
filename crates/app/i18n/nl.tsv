@@ -3365,7 +3365,6 @@ Para firmarlo: Archivo > Firmar digitalmente…	Om te ondertekenen: Bestand > Di
 RustyOffice no sabe leer ese certificado	RustyOffice kan dat certificaat niet lezen
 RustyOffice no sabe firmar este documento	RustyOffice kan dit document niet ondertekenen
 Sin firmar: {}	Niet ondertekend: {}
-Un documento con contraseña no se puede firmar todavía	Een document met een wachtwoord kan nog niet worden ondertekend
 Y {} firmas más	En nog {} handtekeningen
 Ya se está firmando un documento	Er wordt al een document ondertekend
 alguien sin nombre	iemand zonder naam
@@ -3385,7 +3384,6 @@ Firmar PDF existente…	Bestaande PDF ondertekenen…
 La contraseña no se guarda. El PDF se firma al exportarlo.	Het wachtwoord wordt niet bewaard. De PDF wordt bij het exporteren ondertekend.
 Para firmarlo tal como está: Firmar PDF existente…	Om te ondertekenen zoals het is: Bestaande PDF ondertekenen…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Dit zijn de handtekeningen van het oorspronkelijke PDF-bestand: wat u hier wijzigt, wordt als tekening opgeslagen, zonder handtekeningen.
-Un PDF con contraseña no se puede firmar todavía	Een PDF met een wachtwoord kan nog niet worden ondertekend
 Acciones o JavaScript que se ejecutan al abrirlo	Acties of JavaScript die bij het openen worden uitgevoerd
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Verborgen objecten, die andere programma's zouden tonen als de index van het bestand beschadigd raakt
 Anotaciones que otros programas dibujan sobre las páginas	Aantekeningen die andere programma's over de pagina's tekenen
@@ -6368,6 +6366,20 @@ Como imagen	Als afbeelding
 Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Noten omgezet: {}. Gebleven zoals ze waren, door iets dat niet kan worden meegenomen: {}
 Ocultar el blanco entre páginas	Witruimte tussen pagina's verbergen
 Se oculta cuando las páginas se ven una debajo de otra	Die wordt verborgen als de pagina's onder elkaar staan
+Después se añadieron otras firmas, con un recuadro dibujado sobre las páginas	Later zijn andere handtekeningen toegevoegd, met een kader op de pagina's
+No hay ninguna página con ese número	Er is geen pagina met dat nummer
+{}; después se añadió otra firma con un recuadro a la vista	{}; later is een andere handtekening met een zichtbaar kader toegevoegd
+Arrastra sobre la página para dibujar el recuadro, o muévelo.	Sleep over de pagina om het kader te tekenen, of verplaats het.
+Añadir una imagen…	Afbeelding toevoegen…
+El recuadro de la firma no tiene nada: elige qué se ve en él	Het kader van de handtekening is leeg: kies wat erin te zien is
+Esa página no se puede mostrar	Die pagina kan niet worden getoond
+Espera a que se vea la página	Wacht tot de pagina te zien is
+Fecha: {}	Datum: {}
+Mostrar la firma en una página	Handtekening op een pagina tonen
+Motivo: {}	Reden: {}
+Preparando la página…	Pagina voorbereiden…
+Quitar la imagen	Afbeelding verwijderen
+RustyOffice no sabe leer esa imagen: usa una PNG o JPEG	RustyOffice kan die afbeelding niet lezen: gebruik een PNG of JPEG
 Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Wijzig ze daar en werk de koppeling bij. Om ze hier te typen, verbreekt u die eerst: rechtsklik op de grafiek.
 Los datos están en otro libro: «{}»	De gegevens staan in een andere werkmap: “{}”
 Gráfico con una copia de sus datos	Grafiek met een kopie van de gegevens

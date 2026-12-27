@@ -872,6 +872,7 @@ la tabla de referencias cruzadas está rota	a tabela de referências cruzadas es
 no hay tabla de referencias cruzadas	não há tabela de referências cruzadas
 un PDF cifrado no se puede firmar todavía	um PDF cifrado ainda não pode ser assinado
 firmarlo cambiaría lo que cubren las firmas anteriores	assiná-lo alteraria o que as assinaturas anteriores cobrem
+el recuadro, junto con los de las otras firmas, taparía más de un cuarto de una página ya firmada: hazlo más pequeño, ponlo en otra página o firma sin él	a caixa, com as das outras assinaturas, taparia mais de um quarto de uma página já assinada: faça-a mais pequena, ponha-a noutra página ou assine sem ela
 # Calc tables
 Es la cabecera de una tabla: escribe un nombre de columna	É o cabeçalho de uma tabela: escreva um nome de coluna
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	O nome de uma tabela começa por uma letra ou «_» e só tem letras, números, «_» e pontos
@@ -1452,6 +1453,7 @@ esas notas tienen algo que no se puede llevar	essas notas têm algo que não se 
 no hay notas al final	não há notas finais
 no hay notas al pie	não há notas de rodapé
 Elige una celda de los datos, debajo de su título	Escolha uma célula dos dados, abaixo do título
+los permisos del PDF no dejan firmarlo	as permissões do PDF não deixam assiná-lo
 Los vínculos de los gráficos con su libro se guardan, pero otros programas no los ven: solo el gráfico con los datos que tiene.	As ligações dos gráficos ao seu livro são guardadas, mas outros programas não as veem: só o gráfico com os dados que tem.
 Selecciona las líneas que quieres unir	Selecione as linhas que quer unir
 Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreOffice los enseña.	As imagens e caixas de texto ocultas são guardadas assim em ODT, mas o LibreOffice mostra-as.

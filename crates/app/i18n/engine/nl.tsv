@@ -853,6 +853,7 @@ la tabla de referencias cruzadas está rota	de kruisverwijzingstabel is beschadi
 no hay tabla de referencias cruzadas	er is geen kruisverwijzingstabel
 un PDF cifrado no se puede firmar todavía	een versleutelde PDF kan nog niet worden ondertekend
 firmarlo cambiaría lo que cubren las firmas anteriores	ondertekenen zou wijzigen wat de eerdere handtekeningen dekken
+el recuadro, junto con los de las otras firmas, taparía más de un cuarto de una página ya firmada: hazlo más pequeño, ponlo en otra página o firma sin él	het vak zou samen met die van de andere handtekeningen meer dan een kwart van een al ondertekende pagina bedekken: maak het kleiner, zet het op een andere pagina of onderteken zonder vak
 Es la cabecera de una tabla: escribe un nombre de columna	Dit is de kop van een tabel: voer een kolomnaam in
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Een tabelnaam begint met een letter of “_” en bevat alleen letters, cijfers, “_” en punten
 El nuevo rango tiene que tocar la tabla	Het nieuwe bereik moet de tabel overlappen
@@ -1432,6 +1433,7 @@ esas notas tienen algo que no se puede llevar	die noten bevatten iets dat niet k
 no hay notas al final	er zijn geen eindnoten
 no hay notas al pie	er zijn geen voetnoten
 Elige una celda de los datos, debajo de su título	Kies een cel van de gegevens, onder de titel
+los permisos del PDF no dejan firmarlo	de machtigingen van de PDF staan ondertekenen niet toe
 Los vínculos de los gráficos con su libro se guardan, pero otros programas no los ven: solo el gráfico con los datos que tiene.	De koppelingen van de grafieken met hun werkmap worden bewaard, maar andere programma’s zien ze niet: alleen de grafiek met de gegevens die hij heeft.
 Selecciona las líneas que quieres unir	Selecteer de regels die u wilt samenvoegen
 Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreOffice los enseña.	Verborgen afbeeldingen en tekstvakken worden zo in ODT opgeslagen, maar LibreOffice toont ze.

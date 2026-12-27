@@ -873,6 +873,7 @@ la tabla de referencias cruzadas está rota	the cross-reference table is broken
 no hay tabla de referencias cruzadas	there is no cross-reference table
 un PDF cifrado no se puede firmar todavía	an encrypted PDF cannot be signed yet
 firmarlo cambiaría lo que cubren las firmas anteriores	signing it would change what the earlier signatures cover
+el recuadro, junto con los de las otras firmas, taparía más de un cuarto de una página ya firmada: hazlo más pequeño, ponlo en otra página o firma sin él	the box, with those of the other signatures, would cover more than a quarter of a page that is already signed: make it smaller, put it on another page or sign without it
 # Calc tables
 Es la cabecera de una tabla: escribe un nombre de columna	It is the header of a table: type a column name
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	A table name starts with a letter or “_” and only has letters, numbers, “_” and dots
@@ -1453,6 +1454,7 @@ esas notas tienen algo que no se puede llevar	those notes have something that ca
 no hay notas al final	there are no endnotes
 no hay notas al pie	there are no footnotes
 Elige una celda de los datos, debajo de su título	Choose a cell of the data, below its title
+los permisos del PDF no dejan firmarlo	the permissions of the PDF do not allow signing it
 Los vínculos de los gráficos con su libro se guardan, pero otros programas no los ven: solo el gráfico con los datos que tiene.	The links of the charts to their workbook are kept, but other programs do not see them: only the chart with the data it has.
 Selecciona las líneas que quieres unir	Select the lines to join
 Las imágenes y los cuadros de texto ocultos se guardan así en ODT, pero LibreOffice los enseña.	Hidden pictures and text boxes are saved as hidden in ODT, but LibreOffice shows them.

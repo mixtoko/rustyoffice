@@ -3365,7 +3365,6 @@ Para firmarlo: Archivo > Firmar digitalmente…	Sinatzeko: Fitxategia > Sinatu d
 RustyOffice no sabe leer ese certificado	RustyOffice-k ez daki ziurtagiri hori irakurtzen
 RustyOffice no sabe firmar este documento	RustyOffice-k ez daki dokumentu hau sinatzen
 Sin firmar: {}	Sinatu gabe: {}
-Un documento con contraseña no se puede firmar todavía	Pasahitza duen dokumentu bat ezin da oraindik sinatu
 Y {} firmas más	Eta beste {} sinadura
 Ya se está firmando un documento	Dagoeneko dokumentu bat sinatzen ari da
 alguien sin nombre	izenik gabeko norbait
@@ -3385,7 +3384,6 @@ Firmar PDF existente…	Sinatu lehendik dagoen PDFa…
 La contraseña no se guarda. El PDF se firma al exportarlo.	Pasahitza ez da gordetzen. PDFa esportatzean sinatzen da.
 Para firmarlo tal como está: Firmar PDF existente…	Dagoen bezala sinatzeko: Sinatu lehendik dagoen PDFa…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Jatorrizko PDF fitxategiaren sinadurak dira: hemen aldatzen dena marrazki gisa gordetzen da, sinadurarik gabe.
-Un PDF con contraseña no se puede firmar todavía	Pasahitza duen PDF bat ezin da oraindik sinatu
 Acciones o JavaScript que se ejecutan al abrirlo	Irekitzean exekutatzen diren ekintzak edo JavaScript kodea
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Ezkutuko objektuak, fitxategiaren aurkibidea hondatuko balitz beste programa batzuek erakutsiko lituzketenak
 Anotaciones que otros programas dibujan sobre las páginas	Beste programa batzuek orrien gainean marrazten dituzten oharpenak
@@ -6368,6 +6366,20 @@ Como imagen	Irudi gisa
 Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Bihurtutako oharrak: {}. Zeuden bezala geratu dira, eraman ezin den zerbaitengatik: {}
 Ocultar el blanco entre páginas	Ezkutatu orrien arteko zuriunea
 Se oculta cuando las páginas se ven una debajo de otra	Orriak bata bestearen azpian ikusten direnean ezkutatzen da
+Después se añadieron otras firmas, con un recuadro dibujado sobre las páginas	Geroago beste sinadura batzuk gehitu ziren, orrien gainean marraztutako lauki batekin
+No hay ninguna página con ese número	Ez dago zenbaki hori duen orririk
+{}; después se añadió otra firma con un recuadro a la vista	{}; geroago lauki ikusgai bat duen beste sinadura bat gehitu zen
+Arrastra sobre la página para dibujar el recuadro, o muévelo.	Arrastatu orriaren gainean laukia marrazteko, edo mugitu.
+Añadir una imagen…	Gehitu irudi bat…
+El recuadro de la firma no tiene nada: elige qué se ve en él	Sinaduraren laukia hutsik dago: aukeratu zer ikusten den bertan
+Esa página no se puede mostrar	Orri hori ezin da erakutsi
+Espera a que se vea la página	Itxaron orria ikusi arte
+Fecha: {}	Data: {}
+Mostrar la firma en una página	Erakutsi sinadura orri batean
+Motivo: {}	Arrazoia: {}
+Preparando la página…	Orria prestatzen…
+Quitar la imagen	Kendu irudia
+RustyOffice no sabe leer esa imagen: usa una PNG o JPEG	RustyOfficek ezin du irudi hori irakurri: erabili PNG edo JPEG bat
 Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Aldatu han eta eguneratu esteka. Hemen idazteko, hautsi lehenago: eskuineko botoia diagraman.
 Los datos están en otro libro: «{}»	Datuak beste liburu batean daude: «{}»
 Gráfico con una copia de sus datos	Diagrama, bere datuen kopiarekin

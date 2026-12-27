@@ -3427,7 +3427,6 @@ Para firmarlo: Archivo > Firmar digitalmente…	Para o assinar: Ficheiro > Assin
 RustyOffice no sabe leer ese certificado	O RustyOffice não sabe ler esse certificado
 RustyOffice no sabe firmar este documento	O RustyOffice não sabe assinar este documento
 Sin firmar: {}	Não assinado: {}
-Un documento con contraseña no se puede firmar todavía	Um documento com palavra-passe ainda não pode ser assinado
 Y {} firmas más	E mais {} assinaturas
 Ya se está firmando un documento	Já se está a assinar um documento
 alguien sin nombre	alguém sem nome
@@ -3448,7 +3447,6 @@ Firmar PDF existente…	Assinar PDF existente…
 La contraseña no se guarda. El PDF se firma al exportarlo.	A palavra-passe não é guardada. O PDF é assinado ao exportá-lo.
 Para firmarlo tal como está: Firmar PDF existente…	Para o assinar tal como está: Assinar PDF existente…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	São as assinaturas do ficheiro PDF original: o que for alterado aqui é guardado como desenho, sem elas.
-Un PDF con contraseña no se puede firmar todavía	Um PDF com palavra-passe ainda não pode ser assinado
 Acciones o JavaScript que se ejecutan al abrirlo	Ações ou JavaScript executados ao abri-lo
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Objetos ocultos, que outros programas mostrariam se o índice do ficheiro se danificasse
 Anotaciones que otros programas dibujan sobre las páginas	Anotações que outros programas desenham sobre as páginas
@@ -6432,6 +6430,20 @@ Como imagen	Como imagem
 Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Notas convertidas: {}. Ficam como estavam, por algo que não se pode levar: {}
 Ocultar el blanco entre páginas	Ocultar o espaço em branco entre páginas
 Se oculta cuando las páginas se ven una debajo de otra	Oculta-se quando as páginas são vistas uma por baixo da outra
+Después se añadieron otras firmas, con un recuadro dibujado sobre las páginas	Depois foram acrescentadas outras assinaturas, com uma caixa desenhada sobre as páginas
+No hay ninguna página con ese número	Não há nenhuma página com esse número
+{}; después se añadió otra firma con un recuadro a la vista	{}; depois foi acrescentada outra assinatura com uma caixa visível
+Arrastra sobre la página para dibujar el recuadro, o muévelo.	Arraste sobre a página para desenhar a caixa, ou mova-a.
+Añadir una imagen…	Adicionar uma imagem…
+El recuadro de la firma no tiene nada: elige qué se ve en él	A caixa da assinatura está vazia: escolha o que se vê nela
+Esa página no se puede mostrar	Não é possível mostrar essa página
+Espera a que se vea la página	Aguarde até a página aparecer
+Fecha: {}	Data: {}
+Mostrar la firma en una página	Mostrar a assinatura numa página
+Motivo: {}	Motivo: {}
+Preparando la página…	A preparar a página…
+Quitar la imagen	Remover a imagem
+RustyOffice no sabe leer esa imagen: usa una PNG o JPEG	O RustyOffice não consegue ler essa imagem: use uma PNG ou JPEG
 Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Altere-os lá e atualize a ligação. Para os escrever aqui, quebre-a antes: botão direito no gráfico.
 Los datos están en otro libro: «{}»	Os dados estão noutro livro: «{}»
 Gráfico con una copia de sus datos	Gráfico com uma cópia dos seus dados

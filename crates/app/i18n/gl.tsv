@@ -3365,7 +3365,6 @@ Para firmarlo: Archivo > Firmar digitalmente…	Para asinalo: Ficheiro > Asinar 
 RustyOffice no sabe leer ese certificado	RustyOffice non sabe ler ese certificado
 RustyOffice no sabe firmar este documento	RustyOffice non sabe asinar este documento
 Sin firmar: {}	Sen asinar: {}
-Un documento con contraseña no se puede firmar todavía	Un documento con contrasinal aínda non se pode asinar
 Y {} firmas más	E {} sinaturas máis
 Ya se está firmando un documento	Xa se está a asinar un documento
 alguien sin nombre	alguén sen nome
@@ -3385,7 +3384,6 @@ Firmar PDF existente…	Asinar un PDF existente…
 La contraseña no se guarda. El PDF se firma al exportarlo.	O contrasinal non se garda. O PDF asínase ao exportalo.
 Para firmarlo tal como está: Firmar PDF existente…	Para asinalo tal como está: Asinar un PDF existente…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Son as sinaturas do ficheiro PDF orixinal: o que se cambie aquí gárdase como debuxo, sen elas.
-Un PDF con contraseña no se puede firmar todavía	Un PDF con contrasinal aínda non se pode asinar
 Acciones o JavaScript que se ejecutan al abrirlo	Accións ou JavaScript que se executan ao abrilo
 Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Obxectos agochados, que outros programas mostrarían se o índice do ficheiro se danase
 Anotaciones que otros programas dibujan sobre las páginas	Anotacións que outros programas debuxan sobre as páxinas
@@ -6368,6 +6366,20 @@ Como imagen	Como imaxe
 Notas convertidas: {}. Se quedan como estaban, por algo que no se puede llevar: {}	Notas convertidas: {}. Quedan como estaban, por algo que non se pode levar: {}
 Ocultar el blanco entre páginas	Agochar o branco entre páxinas
 Se oculta cuando las páginas se ven una debajo de otra	Agóchase cando as páxinas se ven unha debaixo doutra
+Después se añadieron otras firmas, con un recuadro dibujado sobre las páginas	Despois engadíronse outras sinaturas, cun recadro debuxado sobre as páxinas
+No hay ninguna página con ese número	Non hai ningunha páxina con ese número
+{}; después se añadió otra firma con un recuadro a la vista	{}; despois engadiuse outra sinatura cun recadro á vista
+Arrastra sobre la página para dibujar el recuadro, o muévelo.	Arrastra sobre a páxina para debuxar o recadro, ou móveo.
+Añadir una imagen…	Engadir unha imaxe…
+El recuadro de la firma no tiene nada: elige qué se ve en él	O recadro da sinatura non ten nada: escolle que se ve nel
+Esa página no se puede mostrar	Esa páxina non se pode mostrar
+Espera a que se vea la página	Agarda a que se vexa a páxina
+Fecha: {}	Data: {}
+Mostrar la firma en una página	Mostrar a sinatura nunha páxina
+Motivo: {}	Motivo: {}
+Preparando la página…	Preparando a páxina…
+Quitar la imagen	Quitar a imaxe
+RustyOffice no sabe leer esa imagen: usa una PNG o JPEG	RustyOffice non sabe ler esa imaxe: usa unha PNG ou JPEG
 Cámbialos allí y actualiza el vínculo. Para escribirlos aquí, rómpelo antes: botón derecho en el gráfico.	Cámbiaos alí e actualiza a ligazón. Para escribilos aquí, rómpea antes: botón dereito na gráfica.
 Los datos están en otro libro: «{}»	Os datos están noutro libro: «{}»
 Gráfico con una copia de sus datos	Gráfica cunha copia dos seus datos

@@ -265,7 +265,6 @@ RustyOffice es una alfa: sirve para los documentos de cada día, pero aún tiene
 - Los libros EPUB no llevan fuentes incrustadas ni gráficos (solo su texto alternativo), y las ecuaciones van como texto.
 
 **Firmas digitales**
-- Los documentos con contraseña aún no se pueden firmar, y las firmas que se añaden a un PDF son invisibles (sin recuadro de firma en la página).
 - No se comprueba la revocación (ni OCSP ni CRL: nada sale a la red), las firmas no llevan sello de tiempo (XAdES-T, PAdES-T) y las firmas de macros no se leen.
 - En Windows los certificados salen como no comprobados, porque no se leen las raíces del sistema.
 - Las firmas con SHA-1 o claves RSA de menos de 2048 bits salen como válidas con un algoritmo débil, y los certificados que no son para firmar documentos (como los de servidores web) como no válidos.

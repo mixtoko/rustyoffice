@@ -48,6 +48,8 @@ pub struct Keys {
     aes: Aes,
     dictionary: String,
     asks: bool,
+    /// As the format wants it.
+    owner: Password,
 }
 
 /// Password as the format wants it. Of SASLprep, the part that does not need Unicode tables:
@@ -116,6 +118,10 @@ impl Keys {
     pub fn asks(&self) -> bool {
         self.asks
     }
+    /// The password that opens the file with every right.
+    pub fn owner(&self) -> &str {
+        self.owner.as_str()
+    }
     /// `open` is asked to open the file; `owner` lifts the restrictions. Without `open` anyone
     /// opens it. Without `owner` a random one is used, so opening it never gives full rights
     /// by accident.
@@ -152,7 +158,8 @@ impl Keys {
             hex(&oe),
             hex(&perms)
         );
-        Ok(Keys { file, aes, dictionary, asks: !open.is_empty() })
+        let mut owner = String::from_utf8_lossy(&owner).into_owned();
+        Ok(Keys { file, aes, dictionary, asks: !open.is_empty(), owner: Password::take(&mut owner) })
     }
     /// The `/Encrypt` dictionary, which is written as it is.
     pub fn dictionary(&self) -> &str {
