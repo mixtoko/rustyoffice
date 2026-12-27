@@ -532,3 +532,6 @@ canAddOutput:
 no key
 setAlwaysCopiesSampleData:
 setTimeRange:
+dña
+núm
+pág

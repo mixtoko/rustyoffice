@@ -1371,6 +1371,7 @@ impl App {
             }
             Action::Backspace => return self.impress_op(Op::DeleteShapes),
             Action::HAlign(_) | Action::Indent(_) | Action::ListText(_) | Action::LineRule(_) => self.paragraph_formats(|now| paragraph::paragraph_asked(a, now).into_iter().collect()),
+            Action::Size(d) if self.grow_slide_letters(d) => {}
             _ => {
                 let x = self.slides().map(|v| v.appearance())?;
                 let f = match a {

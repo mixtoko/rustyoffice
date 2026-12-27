@@ -206,6 +206,8 @@ pub enum CharFormat {
     Underline(bool),
     Strike(bool),
     Size(f32),
+    /// The next size or, with a negative one, the one before: each letter from its own.
+    Grow(i32),
     Font(String),
     Color(Option<u32>),
     Background(Option<u32>),
@@ -4053,6 +4055,8 @@ impl Editor {
                     set(&["bdr"], &[("val", kind), ("sz", &thickness), ("space", &space), ("color", &format!("{:06X}", l.color))]);
                 }
                 CharFormat::Emphasis(k) => set(&["em"], &[("val", k.name())]),
+                // `apply_format` has already said which size it is.
+                CharFormat::Grow(_) => {}
                 CharFormat::Size(t) => set(&["sz", "szCs"], &[("val", &((t * 2.).round().clamp(2., 3276.) as i32).to_string())]),
                 CharFormat::Font(f) => {
                     let f = self.font_with_features(r, f);
@@ -4105,10 +4109,28 @@ impl Editor {
         }
     }
     fn apply_format(&mut self, s: Selection, v: &[CharFormat]) -> R<()> {
-        self.each_format(s, &mut |e, k| e.character(k, v))
+        if !v.iter().any(|f| matches!(f, CharFormat::Grow(_))) {
+            return self.each_format(s, &mut |e, k, _| e.character(k, v));
+        }
+        // How far each size of the paragraph goes, and that of its mark.
+        let mut sizes: (u32, Vec<(u32, f32)>, f32) = (0, vec![], 11.);
+        self.each_format(s, &mut |e, k, (p, at)| {
+            if sizes.0 != p {
+                let Some(x) = e.paragraph(p) else { return };
+                let ends = x.chunks.iter().scan(0, |end, c| {
+                    *end += c.content.len() as u32;
+                    Some((*end, c.prop.size))
+                });
+                sizes = (p, ends.collect(), x.end.size);
+            }
+            let now = at.and_then(|at| sizes.1.get(sizes.1.partition_point(|c| c.0 <= at))).map_or(sizes.2, |c| c.1);
+            let own: Vec<CharFormat> = v.iter().map(|f| if let CharFormat::Grow(d) = f { CharFormat::Size(ooxml::letter_sizes::step(now, *d)) } else { f.clone() }).collect();
+            e.character(k, &own);
+        })
     }
-    /// Goes over the character properties (`rPr`) of a selection, creating those missing.
-    fn each_format(&mut self, s: Selection, change: &mut dyn FnMut(&mut Self, &mut Elem)) -> R<()> {
+    /// Goes over the character properties (`rPr`) of a selection, creating those missing. `change` is told
+    /// the paragraph and the place in it, or none for its mark.
+    fn each_format(&mut self, s: Selection, change: &mut dyn FnMut(&mut Self, &mut Elem, (u32, Option<u32>))) -> R<()> {
         for (p, parts) in self.pieces(s) {
             let mut f = self.fonts(p);
             let (pp, i, mut e) = self.place(p)?;
@@ -4135,7 +4157,7 @@ impl Editor {
                         s.rpr(r, &[]);
                         let old = r.child("rPr").filter(|_| records.contains(&r.id)).cloned();
                         if let Some(k) = r.child_mut("rPr") {
-                            change(s, k);
+                            change(s, k, (p, Some(begin + at)));
                             if let Some(old) = old {
                                 s.note_format(k, old);
                             }
@@ -4152,7 +4174,7 @@ impl Editor {
                 if let Some(q) = e.child_mut("pPr") {
                     self.rpr(q, PPR_ORDER);
                     if let Some(k) = q.child_mut("rPr") {
-                        change(self, k);
+                        change(self, k, (p, None));
                     }
                 }
             }

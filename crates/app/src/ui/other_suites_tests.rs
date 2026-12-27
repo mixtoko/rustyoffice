@@ -177,6 +177,25 @@ fn a_formula_offers_the_names_of_the_workbook() {
     let Some(View::Sheet(v)) = b.app.view() else { panic!() };
     assert_eq!(v.workbook.visible(&v.sheet().unwrap(), 1, 0), "10");
 }
+/// A name written whole is not the function that begins the same, nor a longer name.
+#[test]
+fn a_whole_name_is_not_a_function() {
+    let mut b = new(Action::New, "5\n");
+    for (n, a) in [("pago", "$A$1"), ("pago_extra", "$B$1")] {
+        b.app.edit(|e, v| e.define_name(&mut v.workbook, None, n, None, a)).unwrap();
+    }
+    b.type_text("=2*Pago");
+    assert!(b.app.suggested().len() > 1, "{:?}", b.app.suggested());
+    key(&mut b, Key::Enter, NONE);
+    assert!(!b.app.is_editing());
+    let Some(View::Sheet(v)) = b.app.view() else { panic!() };
+    assert_eq!(v.workbook.visible(&v.sheet().unwrap(), 1, 0), "10");
+    // The arrows choose one of the list all the same.
+    b.type_text("=2*pago");
+    key(&mut b, Key::Down, NONE);
+    key(&mut b, Key::Enter, NONE);
+    assert_eq!(b.app.tabs[0].cell.as_ref().unwrap().field.text, "=2*pago_extra");
+}
 #[test]
 fn enter_and_backspace_at_a_table() {
     let mut b = new(Action::NewDocument, "");
@@ -314,6 +333,13 @@ fn a_percentage_has_the_decimals_it_needs() {
         let c = h.in_range(::spreadsheet::Range::read("A1").unwrap()).next().unwrap().1;
         assert_eq!(v.workbook.text(&h, c).formatted.text.replace(['\u{a0}', ' '], ""), seen, "{n}");
     }
+    // Without any number, what is typed is seen as it is typed.
+    let mut b = new(Action::New, "");
+    b.action(Action::Format(5));
+    b.type_text("12");
+    key(&mut b, Key::Enter, NONE);
+    let v = b.app.sheet_view().unwrap();
+    assert_eq!(v.workbook.visible(&v.sheet().unwrap(), 0, 0), "12%");
     // The one of the list says two.
     let mut b = new(Action::New, "0,5\n");
     b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read("A1").unwrap());

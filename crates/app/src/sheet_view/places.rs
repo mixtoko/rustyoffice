@@ -36,6 +36,13 @@ impl SheetView {
     pub fn sheet_of_place(&self, version: u64) -> Option<usize> {
         self.places.0.get(&version).map(|p| p.idx)
     }
+    /// Several ranges were chosen then, and `r` is one of them or goes from the first to the last.
+    pub fn one_of_several(&self, version: u64, sheet: usize, r: Range) -> bool {
+        let Some(p) = self.places.0.get(&version).filter(|p| p.idx == sheet && !p.others.is_empty()) else { return false };
+        let last = Range { f0: p.anchor.0.min(p.cur.0), c0: p.anchor.1.min(p.cur.1), f1: p.anchor.0.max(p.cur.0), c1: p.anchor.1.max(p.cur.1) };
+        let all = p.others.iter().fold(last, |a, b| Range { f0: a.f0.min(b.f0), c0: a.c0.min(b.c0), f1: a.f1.max(b.f1), c1: a.c1.max(b.c1) });
+        r == all || r == last || p.others.contains(&r)
+    }
     /// The workbook is again as it was in that version. Returns whether it is known where to go.
     pub fn go_back_to(&mut self, version: u64) -> bool {
         let Some(p) = self.places.0.get(&version).cloned() else { return false };

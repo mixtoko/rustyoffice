@@ -219,7 +219,7 @@ impl Shape {
         let turned = |k: &str| f.and_then(|f| f.attr(k)).is_some_and(|v| v == "1" || v == "true");
         let head = |k: &str| ln.and_then(|l| l.child(k)).and_then(|h| h.attr("type")).is_some_and(|t| t != "none");
         // A gradient or a picture is shown with its first colour.
-        let other = sp.and_then(|s| s.path(&["gradFill", "gsLst", "gs"]).or(s.path(&["pattFill", "fgClr"]))).and_then(|f| theme.color_dml(f)).map(|c| (c, 1.));
+        let other = sp.and_then(|s| s.path(&["gradFill", "gsLst", "gs"]).or(s.path(&["pattFill", "fgClr"]))).and_then(|f| theme.color_alpha(f, None)).map(|(c, a)| (c, a as f32));
         let fill = if none(sp) || line { None } else { solid(sp).or(other).or_else(|| of_style("fillRef")) };
         let border = if none(ln) { None } else { solid(ln).or_else(|| of_style("lnRef")).or((ln.is_some() || line).then_some((0, 1.))) };
         let opacity = (fill.map_or(1., |f| f.1), border.map_or(1., |b| b.1));
@@ -379,15 +379,30 @@ impl Shape {
 fn alpha(seen: f32) -> String {
     if seen >= 1. { String::new() } else { format!("<a:alpha val=\"{}\"/>", (seen.max(0.) * 100_000.).round() as i64) }
 }
-/// Another opacity for the colour of a `solidFill`, that stays as it was said. Whether there was one.
+/// Another opacity for the colours of a fill, a gradient or a pattern, that stay as they were said. Whether there was any.
 fn see_through(a: &mut Tree, of: Option<&mut Elem>, seen: f32) -> bool {
-    let Some(c) = of.and_then(|f| f.child_mut("solidFill")).and_then(|f| f.children.iter_mut().find_map(|c| if let Child::E(e) = c { Some(e) } else { None })) else { return false };
-    c.children.retain(|c| !matches!(c, Child::E(e) if matches!(e.local(), "alpha" | "alphaMod" | "alphaOff")));
-    if seen < 1. {
-        let e = a.from_text(&alpha(seen).replace("<a:alpha", &format!("<a:alpha xmlns:a=\"{DML}/main\"")));
-        c.children.push(Child::E(e));
+    let first = |e: &mut Elem| e.children.iter_mut().position(|c| matches!(c, Child::E(_)));
+    let mut set = |f: &mut Elem| {
+        let Some(k) = first(f) else { return false };
+        let Child::E(c) = &mut f.children[k] else { return false };
+        c.children.retain(|c| !matches!(c, Child::E(e) if matches!(e.local(), "alpha" | "alphaMod" | "alphaOff")));
+        if seen < 1. {
+            let e = a.from_text(&alpha(seen).replace("<a:alpha", &format!("<a:alpha xmlns:a=\"{DML}/main\"")));
+            c.children.push(Child::E(e));
+        }
+        true
+    };
+    let Some(of) = of else { return false };
+    for x in &mut of.children {
+        let Child::E(x) = x else { continue };
+        match x.local() {
+            "solidFill" => return set(x),
+            "gradFill" => return x.child_mut("gsLst").is_some_and(|l| l.children.iter_mut().fold(false, |done, g| if let Child::E(g) = g { set(g) || done } else { done })),
+            "pattFill" => return ["fgClr", "bgClr"].iter().fold(false, |done, k| x.child_mut(k).is_some_and(&mut set) || done),
+            _ => {}
+        }
     }
-    true
+    false
 }
 /// Changes in an `a:ln` what is another in the shape: the rest of what it says stays.
 fn put_line(a: &mut Tree, ln: &mut Elem, old: &Shape, new: &Shape) {

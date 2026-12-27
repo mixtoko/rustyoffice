@@ -385,7 +385,8 @@ impl App {
             Action::VAlign(x) => self.on_writing(|w| w.stand(x as usize)),
             _ => {
                 let Some(f) = format_asked(a, &now) else { return false };
-                self.on_writing(|w| w.format(&f));
+                let d = if let Action::Size(d) = a { Some(d) } else { None };
+                self.on_writing(|w| if !d.is_some_and(|d| w.grow(d)) { w.format(&f) });
             }
         }
         true

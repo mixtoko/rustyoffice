@@ -249,6 +249,17 @@ impl Writing {
             self.anchor = anchor;
         }
     }
+    /// Makes what is chosen larger or smaller, each letter from its own size. False if nothing is.
+    pub fn grow(&mut self, d: i32) -> bool {
+        let ((a, b), cur, anchor) = (self.range(), self.cur, self.anchor);
+        let Some(v) = self.laid.as_ref().filter(|_| a != b).map(|l| text_moves::steps(&l.1.view, a, b, d)) else { return false };
+        self.act(false, |t, x, p| {
+            text::format_pieces(t, x, &v, p);
+            cur
+        });
+        self.anchor = anchor;
+        true
+    }
     /// The level and the list of the paragraphs that are chosen.
     pub fn lists(&self) -> Vec<(usize, u8)> {
         let (a, b) = self.range();

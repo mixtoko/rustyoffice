@@ -323,6 +323,14 @@ impl Editor {
         crate::paragraphs(b, &mut |p| if id == 0 { id = p.id });
         (id != 0).then_some(TextPos { p: id, i: 0 })
     }
+    /// All the paragraphs of the header or footer that a section shows.
+    pub fn story_paragraphs(&self, k: usize, footer: bool, pages: Pages) -> Vec<u32> {
+        let mut v = vec![];
+        if let Some(b) = self.doc.sections.get(k).and_then(|s| (if footer { &s.footers } else { &s.headers })[pages as usize].as_ref()) {
+            crate::paragraphs(b, &mut |p| v.push(p.id));
+        }
+        v
+    }
     /// Whether all the sections, of which there are several, show the same header or footer.
     pub fn same_header_everywhere(&self, footer: bool, pages: Pages) -> Option<bool> {
         let v: Vec<HeaderText> = self.section_starts().iter().map(|p| self.header_text_of(*p, footer, pages)).collect();

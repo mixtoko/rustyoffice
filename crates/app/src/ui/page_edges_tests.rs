@@ -60,6 +60,35 @@ fn a_header_for_each_section() {
     assert_eq!(heads(&mut b), ["Parte A"; 2]);
 }
 
+/// Taking it from the one before, or not any more, leaves the cursor where it was in it.
+#[test]
+fn the_cursor_stays_in_the_header() {
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    write(&mut b, "uno");
+    b.app.make(Action::Writer(Extra::SectionBreak));
+    write(&mut b, "dos");
+    b.app.enter_edge(false, true);
+    write(&mut b, "Cabecera");
+    let here = vw(&mut b).edge_here();
+    b.app.make(Action::Writer(Extra::LinkPrevious));
+    assert_eq!(vw(&mut b).edge_here(), here);
+    write(&mut b, " X");
+    assert_eq!(heads(&mut b), ["Cabecera", "Cabecera X"]);
+    // In the middle, and of one that is longer than the other.
+    b.key(Key::Left, false);
+    b.app.make(Action::Writer(Extra::LinkPrevious));
+    write(&mut b, "ñ");
+    assert_eq!(heads(&mut b), ["Cabecerañ"; 2]);
+    b.key(Key::Left, false);
+    b.app.make(Action::Writer(Extra::LinkPrevious));
+    write(&mut b, "s");
+    assert_eq!(heads(&mut b), ["Cabecerañ", "Cabecerasñ"]);
+    b.app.make(Action::Undo);
+    b.app.make(Action::Undo);
+    assert_eq!(heads(&mut b), ["Cabecerañ"; 2]);
+}
+
 /// Asked from the header, what is written next goes to the one that the page shows from then on.
 #[test]
 fn a_different_first_page_from_its_header() {
