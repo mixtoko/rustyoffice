@@ -110,3 +110,65 @@ fn a_damaged_size_is_ignored() {
         assert_eq!(read(bad), None, "{bad}");
     }
 }
+
+/// Every pixel of a page.
+fn seen(e: &mut Editor, i: usize, f: &mut Fonts) -> (usize, usize, Vec<u32>) {
+    let p = e.draw(i, f).unwrap().0;
+    let (w, h) = (p.width.round() as usize, p.height.round() as usize);
+    let mut px = vec![0xFFFFFF; w * h];
+    render::canvas::Painter::default().paint(&mut render::canvas::Canvas::new(&mut px, w, h), &p.commands, 1., 0., 0.);
+    (w, h, px)
+}
+#[test]
+fn a_page_turns_with_all_that_is_in_it() {
+    let mut f = Fonts::default();
+    let mut e = Editor::blank_drawing();
+    e.set_page_size(&[0], 400., 200.).unwrap();
+    let a = e.insert_shape(0, 0, [20., 20., 100., 40.]).unwrap();
+    let b = e.insert_shape(0, 1, [200., 100., 60., 80.]).unwrap();
+    let c = e.insert_shape(0, 2, [300., 30., 50., 50.]).unwrap();
+    e.set_color(0, &[a], false, Some(0xFF0000)).unwrap();
+    e.rotate_shapes(0, &[(b, [200., 100., 60., 80.], 30.)]).unwrap();
+    e.group_shapes(0, &[(b, [200., 100., 60., 80.]), (c, [300., 30., 50., 50.])]).unwrap();
+    e.add_comment(0, "A", "x", (10., 50.)).unwrap();
+    let before = seen(&mut e, 0, &mut f);
+    let steps = e.current_version();
+    assert!(!e.turn_pages(&[0], true, &mut f).unwrap());
+    assert_eq!(e.size_of(0), (200., 400.));
+    let at = e.comments(0)[0].at;
+    assert!((at.0 - 150.).abs() < 0.1 && (at.1 - 10.).abs() < 0.1, "{at:?}");
+    let after = seen(&mut e, 0, &mut f);
+    // The same picture, turned: the edges may be smoothed another way.
+    let same = |after: &(usize, usize, Vec<u32>)| {
+        let (w, h, _) = before;
+        let far = |a: u32, b: u32| (0..3).any(|k| ((a >> (8 * k)) & 255).abs_diff((b >> (8 * k)) & 255) > 90);
+        (0..w * h).filter(|p| far(before.2[*p], after.2[(p % w) * h + (h - 1 - p / w)])).count()
+    };
+    assert_eq!((after.0, after.1), (200, 400));
+    assert!(same(&after) < 40, "{}", same(&after));
+    // One step to undo; and three more turns leave it as it was.
+    e.undo(false);
+    assert!(e.current_version() == steps && e.size_of(0) == (400., 200.));
+    for _ in 0..4 {
+        e.turn_pages(&[0], true, &mut f).unwrap();
+    }
+    e.turn_pages(&[0], false, &mut f).unwrap();
+    e.turn_pages(&[0], true, &mut f).unwrap();
+    let last = seen(&mut e, 0, &mut f);
+    assert_eq!((last.0, last.1), (400, 200));
+    let changed = before.2.iter().zip(&last.2).filter(|(a, b)| (0..3).any(|k| ((*a >> (8 * k)) & 255).abs_diff((*b >> (8 * k)) & 255) > 8)).count();
+    assert!(changed < 4, "{changed}");
+}
+#[test]
+fn what_cannot_be_turned_goes_upright_to_its_place() {
+    let mut f = Fonts::default();
+    let mut e = Editor::blank_drawing();
+    e.set_page_size(&[0], 400., 200.).unwrap();
+    let t = e.insert_table(0, 2, 2).unwrap();
+    e.set_boxes(0, &[(t, [40., 20., 100., 40.])]).unwrap();
+    assert!(e.turn_pages(&[0, 7], true, &mut f).unwrap());
+    let s = e.draw(0, &mut f).unwrap().1;
+    let b = s.iter().find(|s| s.id == t).unwrap().bbox;
+    // Its centre was at 90, 40.
+    assert!((b[0] + b[2] / 2. - 160.).abs() < 6. && (b[1] + b[3] / 2. - 90.).abs() < 20., "{b:?}");
+}

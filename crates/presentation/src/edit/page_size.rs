@@ -48,6 +48,61 @@ impl Editor {
             Ok(())
         })
     }
+    /// Turns some pages a quarter, with all that is in them, also what is protected or hidden.
+    /// Tables and charts have no angle in PPTX: they go to their new place, upright. Returns
+    /// whether there was some.
+    pub fn turn_pages(&mut self, pages: &[usize], right: bool, f: &mut Fonts) -> R<bool> {
+        let v: Vec<usize> = pages.iter().copied().filter(|i| *i < self.num()).collect();
+        self.group(|e| {
+            let mut upright = false;
+            for i in v {
+                upright |= e.turn_page(i, right, f)?;
+            }
+            Ok(upright)
+        })
+    }
+    fn turn_page(&mut self, i: usize, right: bool, f: &mut Fonts) -> R<bool> {
+        let (w, h) = self.size_of(i);
+        // Where a point goes.
+        let at = |x: f64, y: f64| if right { (h as f64 - y, x) } else { (y, w as f64 - x) };
+        // Placeholders may have the place of their layout.
+        let bare = tree_of(&self.xml(i)?.0.root).is_some_and(|t| t.elems().any(|s| matches!(s.local(), "sp" | "pic") && xfrm_of(s).is_none()));
+        let inherited: Vec<(u32, [f32; 4])> = if bare { self.draw(i, f)?.1.iter().map(|s| (s.id, s.bbox)).collect() } else { vec![] };
+        let notes: Vec<(f32, f32)> = self.comments(i).iter().map(|c| c.at).collect();
+        self.set_page_size(&[i], h, w)?;
+        let mut upright = false;
+        self.make(None, |e| {
+            let x = e.touch(i)?;
+            let pa = prefix(&mut x.0.root, A, "a");
+            let ids: Vec<u32> = tree_of(&x.0.root).ok_or("diapositiva sin formas")?.elems().map(|s| s.id).collect();
+            for id in ids {
+                let Some(mut s) = tree_of(&x.0.root).and_then(|t| t.elems().find(|s| s.id == id)).cloned() else { continue };
+                for s in sites_mut(&mut s) {
+                    if xfrm_of(s).is_none() {
+                        let Some(b) = inherited.iter().find(|b| b.0 == id) else { continue };
+                        set_xfrm(&mut x.0, s, b.1, &pa);
+                    }
+                    let frame = s.is("graphicFrame");
+                    if let Some(xf) = turned_xfrm(s) {
+                        upright |= frame;
+                        turn_xfrm(xf, at, if frame { 0 } else if right { 5_400_000 } else { -5_400_000 });
+                    }
+                    if !frame {
+                        fills_turn(s);
+                    }
+                }
+                if let Some(t) = tree_mut(&mut x.0.root).and_then(|t| t.elems_mut().find(|s| s.id == id)) {
+                    *t = s;
+                }
+            }
+            Ok(())
+        })?;
+        for (k, (x, y)) in notes.into_iter().enumerate() {
+            let (x, y) = at(x as f64, y as f64);
+            self.move_comment(i, k, (x as f32, y as f32))?;
+        }
+        Ok(upright)
+    }
     /// The page about to be drawn is of its size.
     pub(super) fn draw_size(&mut self, i: usize) {
         self.reader.page = Some(self.size_of(i));
@@ -61,6 +116,42 @@ impl Editor {
         let uri = page::ODF_URI;
         format!("<{pp}:extLst><{pp}:ext uri=\"{uri}\"><ro:page xmlns:ro=\"{uri}\" cx=\"{}\" cy=\"{}\"/></{pp}:ext></{pp}:extLst>", emu(w), emu(h))
     }
+}
+
+fn turned_xfrm(s: &mut Elem) -> Option<&mut Elem> {
+    match s.local() {
+        "graphicFrame" => s.child_mut("xfrm"),
+        "grpSp" => s.child_mut("grpSpPr")?.child_mut("xfrm"),
+        "sp" | "cxnSp" | "pic" => s.child_mut("spPr")?.child_mut("xfrm"),
+        _ => None,
+    }
+}
+/// The centre of a box goes where `at` says, in points, and its angle grows.
+fn turn_xfrm(xf: &mut Elem, at: impl Fn(f64, f64) -> (f64, f64), by: i64) {
+    let read = |e: Option<&Elem>, k: &str| e.and_then(|e| e.attr(k)).and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite()).unwrap_or(0.);
+    let (off, ext) = (xf.child("off"), xf.child("ext"));
+    let (x, y, w, h) = (read(off, "x"), read(off, "y"), read(ext, "cx"), read(ext, "cy"));
+    let k = EMU as f64;
+    let (cx, cy) = at((x + w / 2.) / k, (y + h / 2.) / k);
+    if let Some(o) = xf.child_mut("off") {
+        for (n, v) in [("x", cx * k - w / 2.), ("y", cy * k - h / 2.)] {
+            o.set_attr(n, &(v.round().clamp(-2e12, 2e12) as i64).to_string());
+        }
+    }
+    if by != 0 {
+        let now = xf.attr("rot").and_then(|r| r.parse::<i64>().ok()).unwrap_or(0) % 21_600_000;
+        match (now + by).rem_euclid(21_600_000) {
+            0 => xf.remove_attr("rot"),
+            r => xf.set_attr("rot", &r.to_string()),
+        }
+    }
+}
+/// Its gradients, pictures and shadows go round with it from now on.
+fn fills_turn(e: &mut Elem) {
+    if matches!(e.local(), "gradFill" | "blipFill" | "outerShdw" | "reflection") && e.attr("rotWithShape").as_deref() == Some("0") {
+        e.set_attr("rotWithShape", "1");
+    }
+    e.elems_mut().for_each(fills_turn);
 }
 
 /// The size a `p:sldId` says its page has.
