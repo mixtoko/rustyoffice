@@ -319,7 +319,8 @@ impl App {
     /// becomes a picture on the slide.
     pub(super) fn paste_shapes_from(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
         let Some(v) = self.slides() else { return false };
-        if v.notes_field.is_some() || v.text.is_some() {
+        // Shapes with nothing to say in a text go in the slide.
+        if v.notes_field.is_some() || v.text.is_some() && !text.is_some_and(super::impress::clip::only_shapes) {
             return false;
         }
         if let (Some(t), Some(r)) = (text, v.copied_text()) {

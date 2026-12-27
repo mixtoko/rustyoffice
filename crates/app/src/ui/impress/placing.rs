@@ -368,7 +368,16 @@ mod tests {
                 key(&mut b, Key::Char('z'), true, false);
             }
             assert_eq!(boxes(&mut b), was, "a step each");
+            // The same while writing in the empty one.
+            let shape = v(&mut b).shapes()[1].id;
+            let at = presentation::edit::BodyPos::default();
+            v(&mut b).text = Some(InText { shape, body: 0, cur: at, anchor: at, pending: vec![], x: None });
+            paste(&mut b, &o);
+            assert_eq!(boxes(&mut b), inserted, "written, own: {own}");
+            key(&mut b, Key::Char('z'), true, false);
         }
+        assert!(["[1 forma]", "[12 shapes]"].iter().all(|s| super::super::clip::only_shapes(s)));
+        assert!(["[1]", "[forma 1]", "1 forma", "[1 forma] y más", ""].iter().all(|s| !super::super::clip::only_shapes(s)));
         // Turned a quarter, it still fits; with something else, everything stays as it was copied.
         new_slide(&mut b);
         let place = boxes(&mut b)[1].1;

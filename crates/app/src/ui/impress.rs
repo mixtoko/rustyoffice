@@ -61,7 +61,7 @@ mod mouse;
 mod svg;
 mod stroke;
 mod swap_font;
-mod clip;
+pub(super) mod clip;
 pub(super) mod paste_special;
 pub(super) mod objects;
 mod object_format;
@@ -1498,7 +1498,9 @@ impl App {
             self.pasting.took = Some(super::paste_look::Took::Themed);
         }
         let Some(v) = self.slides() else { return };
-        if v.text.is_some() {
+        // Shapes that say nothing go in the slide also from inside a text.
+        let shapes = v.clip.as_ref().is_some_and(|r| r.text.trim_end() == s.trim_end() && clip::only_shapes(&s));
+        if v.text.is_some() && !shapes {
             if let Some(c) = own {
                 self.in_text(|e, i, t| {
                     let (a, b) = t.range();
