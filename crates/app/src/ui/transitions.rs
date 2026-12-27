@@ -107,6 +107,21 @@ pub(in crate::ui) fn frame(l: &mut Canvas, m0: &Map, m1: &Map, t: &Transition, k
     }
 }
 
+/// The new slide grows from a place of the old one, given in parts of the slide; or the old one goes `back` into it.
+pub(super) fn from_spot(l: &mut Canvas, m0: &Map, m1: &Map, spot: [f32; 4], back: bool, k: f32) {
+    let k = k.clamp(0., 1.);
+    // Slower at both ends.
+    let k = k * k * (3. - 2. * k);
+    let (behind, front, k) = if back { (m1, m0, 1. - k) } else { (m0, m1, k) };
+    l.dump(0, 0, behind.w, behind.h, &behind.px);
+    let (w, h) = (front.w as f32, front.h as f32);
+    let s = spot.map(|v| if v.is_finite() { v.clamp(0., 1.) } else { 0. });
+    let on = |from: f32, to: f32| from + (to - from) * k;
+    let (zw, zh) = ((on(s[2], 1.) * w).round().min(w) as usize, (on(s[3], 1.) * h).round().min(h) as usize);
+    if zw > 0 && zh > 0 {
+        l.dump((on(s[0], 0.) * w).round() as i32, (on(s[1], 0.) * h).round() as i32, zw, zh, &scale_cmd(front, zw, zh));
+    }
+}
 /// The image at another size, by its nearest pixels.
 fn scale_cmd(m: &Map, w: usize, h: usize) -> Vec<u32> {
     let mut out = Vec::with_capacity(w * h);

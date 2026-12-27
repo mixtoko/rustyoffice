@@ -732,7 +732,11 @@ impl App {
         self.prepare_slides().ok()?;
         let n = self.show.as_ref()?.order.len();
         match self.show_view()?.editor.as_mut()?.action_at(&target)? {
-            presentation::ClickAction::Slide(k) => self.go_to_slide_shown(k),
+            presentation::ClickAction::Slide(k) => {
+                if !self.zoom_into(x, y, k) {
+                    self.go_to_slide_shown(k);
+                }
+            }
             presentation::ClickAction::Web(_) => {}
             presentation::ClickAction::File(f) => self.ask_in_show(&f),
             presentation::ClickAction::Jump(j) => match presentation::JUMPS.get(j)?.0 {

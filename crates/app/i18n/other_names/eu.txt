@@ -254,6 +254,7 @@ Impress(Drawing(Flip(true)))	ispilua; ispilu efektua
 Impress(Rotate(90))	biratu 90 gradu
 Impress(Extra(Obj(Protect)))	blokeatu; finkatu kokalekua
 Impress(Extra(Obj(Object(Dropper(Fill)))))	kolorea hartu; kolorea kopiatu; kolore-hautatzailea
+Impress(Extra(Obj(Deck(Zoom))))	zooma; laburpen-zooma; diapositibaren miniatura
 =draw
 Shared(ToDiagram)	bihurtu smartart
 Impress(Master(BackgroundMenu))	atzeko planoaren formatua; atzeko planoaren kolorea; atzeko planoko irudia; aldatu atzeko planoa

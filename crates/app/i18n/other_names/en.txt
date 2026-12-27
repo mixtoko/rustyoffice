@@ -282,6 +282,7 @@ Impress(Drawing(Flip(true)))	mirror; mirror image
 Impress(Rotate(90))	rotate 90 degrees
 Impress(Extra(Obj(Protect)))	lock; lock position
 Impress(Extra(Obj(Object(Dropper(Fill)))))	color picker; pick color; pick up color; match color; sample color
+Impress(Extra(Obj(Deck(Zoom))))	zoom; summary zoom; slide thumbnail; link to slide with picture
 =draw
 Shared(ToDiagram)	convert to smartart
 Impress(Master(BackgroundMenu))	format background; background styles; background color; background picture; change background; slide background

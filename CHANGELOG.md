@@ -6,8 +6,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Added
 - **RustyImpress and RustyDraw: an eyedropper** (Format > Eyedropper, and in every list of colours) takes a colour of the slide for the letters, the area, the outline or a field of a dialog. The colour it would take is seen beside the mouse.
+- **RustyImpress: PowerPoint's zooms of a slide, of a section and of a summary work.** They are seen with their picture and kept when saving; in the show, a click comes near the slide, and after the last one it goes back.
+  Insert > Slide Zoom… puts them, and Update Zoom Pictures makes their pictures again. An ODP keeps them as pictures with a link, and says so.
 - **RustyDraw: a page is turned with all it has** (Page > Rotate Page Right, and Left), also a page of a PDF. Tables and charts go to their new place, but stay upright.
-- **RustyDraw: Extract Pages and Split into Several PDFs** (Page menu): the pages you choose go to a PDF or to another drawing, and all of them to several PDFs, every so many pages or by groups such as 1-3, 4, 5-8. No file is written over.
+- **RustyDraw: Extract Pages and Split into Several PDFs** (Page menu): the pages you choose go to a PDF or to another drawing, and all of them to several PDFs, every so many pages or by groups such as 1-3, 4, 5-8. No file is written over, and hidden pages come out too if they are chosen.
 
 ### Fixed
 - **RustyImpress and RustyDraw: Replace Font also changes the letters of charts and notes.** They kept the old one.

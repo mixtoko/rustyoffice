@@ -254,6 +254,7 @@ Impress(Drawing(Flip(true)))	miroir; effet miroir
 Impress(Rotate(90))	pivoter de 90 degrés
 Impress(Extra(Obj(Protect)))	verrouiller; bloquer la position
 Impress(Extra(Obj(Object(Dropper(Fill)))))	prélever une couleur; copier la couleur; sélecteur de couleur
+Impress(Extra(Obj(Deck(Zoom))))	zoom; zoom de résumé; miniature de diapositive
 =draw
 Shared(ToDiagram)	convertir en smartart
 Impress(Master(BackgroundMenu))	mise en forme de l'arrière-plan; styles d'arrière-plan; couleur de fond; image de fond; changer l'arrière-plan; changer le fond

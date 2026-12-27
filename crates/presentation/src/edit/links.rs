@@ -25,6 +25,12 @@ impl Editor {
         if let Some(j) = link::jump(target) {
             return Some(ClickAction::Jump(j));
         }
+        if let Some(id) = target.strip_prefix(link::SLIDE_ID) {
+            return self.slide_of_id(id).map(ClickAction::Slide);
+        }
+        if let Some(id) = target.strip_prefix(link::SECTION) {
+            return self.section_of_id(id).map(|v| ClickAction::Slide(v.start));
+        }
         if ooxml::is_safe_link(target) {
             return Some(ClickAction::Web(target.into()));
         }

@@ -19,6 +19,7 @@ mod layers;
 pub mod redact;
 mod measure;
 mod link;
+mod zoom;
 pub mod loose;
 pub mod morph;
 use ooxml::light_sort::LightSort as _;
@@ -1044,8 +1045,17 @@ impl Slide<'_, '_> {
                     };
                     // One with an equation that can be read, and not its picture.
                     let known = |c: &&Node| modern(c) || c.attr("Requires") == Some("a14") && ooxml::math_run::inside_node(c);
+                    let zoom = s.child("Choice").and_then(zoom::frame);
+                    let links = o.links.len();
                     if let Some(c) = s.child("Choice").filter(known).or(s.child("Fallback").filter(valid)).or(s.child("Choice")) {
                         self.tree(c, rels, step, bookmarks, depth + 1, o);
+                    }
+                    // The picture of another slide leads to it, also if only what is for PowerPoint says it.
+                    if let Some(f) = zoom.filter(|_| o.links.len() == links) {
+                        if let (Some(target), Some(g)) = (zoom::target(f), f.child("xfrm").and_then(position)) {
+                            let g = step.carries(g);
+                            o.links.push(PageLink { turn: 0., bbox: [g.x, g.y, g.w, g.h], target: target.into() });
+                        }
                     }
                 }
                 "contentPart" => {
@@ -1480,6 +1490,9 @@ impl Slide<'_, '_> {
             if let (Some(x), Some(place)) = (p.children.iter_mut().find(|c| c.is("spPr")).and_then(|c| c.children.iter_mut().find(|c| c.is("xfrm"))), place) {
                 x.children = place.children;
             }
+            return self.shape(&p, rels, step, o);
+        }
+        if let Some(p) = zoom::picture(s) {
             return self.shape(&p, rels, step, o);
         }
         if d.find("oleObj").is_none() {
