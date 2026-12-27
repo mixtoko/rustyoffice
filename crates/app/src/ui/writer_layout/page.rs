@@ -122,10 +122,7 @@ impl App {
                 let on = matches!(self.view(), Some(View::Word(v)) if v.section().is_some_and(|s| s.column_line));
                 self.edit_word(|e, s| e.column_line(s, !on));
             }
-            Am::EvenOdd => {
-                let on = matches!(self.view(), Some(View::Word(v)) if v.document().is_some_and(|d| d.even_and_odd_headers));
-                self.edit_in_background(|e, s| e.even_and_odd_headers(s, !on));
-            }
+            Am::EvenOdd => self.even_and_odd(),
             Am::PageXOfY => self.page_x_of_y(),
             Am::PageNumbers => self.numbers_dialog(),
             Am::PageFormat => self.page_dialog(),

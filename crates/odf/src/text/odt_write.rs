@@ -342,15 +342,33 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         }
         p
     };
+    // The page of each section. LibreOffice only sees a first page where the style changes: for two in
+    // a row with a different one (each letter of a mail merge) there is a second style like the first.
+    let mut names: Vec<String> = vec![];
+    let mut twin: HashMap<String, String> = HashMap::new();
     for i in 0..d.sections.len() {
-        e.master_page_of(&page_of(i), &mut pages, &mut master_pages);
+        let p = page_of(i);
+        let mut m = e.master_page_of(&p, &mut pages, &mut master_pages);
+        let own_first = p.header.first_line.is_some() || p.footer.first_line.is_some();
+        if i > 0 && !d.sections[i].continuous && own_first && p.side.is_none() && p.first.is_none() && names.last() == Some(&m) {
+            m = match twin.get(&m) {
+                Some(t) => t.clone(),
+                None => {
+                    let t = e.new_master_page(super::page_layout::key(d, &p), &p, None, &mut pages, &mut master_pages);
+                    twin.insert(m, t.clone());
+                    t
+                }
+            };
+        } else if i > 0 && d.sections[i].continuous {
+            m = names.last().cloned().unwrap_or(m);
+        }
+        names.push(m);
     }
     let mut body = String::with_capacity(1 << 16);
     let mut open: Vec<ooxml::named_section::NamedSection> = vec![];
     for (i, s) in d.sections.iter().enumerate() {
         if i == 0 || !s.continuous {
-            let m = e.master_page_of(&page_of(i), &mut pages, &mut master_pages);
-            e.master_page = Some((m, s.page.page_num_start));
+            e.master_page = Some((names[i].clone(), s.page.page_num_start));
         }
         let columns = part_of_page(i);
         // With columns it is a section of its own: a named one that crosses it is cut in two.

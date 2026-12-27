@@ -520,3 +520,5 @@ Eye(
 Object(Pane)
 Object(Properties)
 no decoder for the sound
+Ribbon(Part(PageOf))
+WriterLayout(PageXOfY)

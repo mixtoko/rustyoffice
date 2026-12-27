@@ -117,6 +117,24 @@ pub struct WordView {
     margin: Option<margin::Chosen>,
 }
 
+/// A stretch of a line without what the stretch before it already covers.
+fn beside(last: Option<[f32; 4]>, b: [f32; 4]) -> [f32; 4] {
+    let [x, y, w, h] = b;
+    match last {
+        Some([lx, ly, lw, lh]) if y + h / 2. > ly && y + h / 2. < ly + lh => {
+            if x >= lx && x < lx + lw {
+                [lx + lw, y, (x + w - lx - lw).max(0.), h]
+            } else if x < lx && x + w > lx && x + w <= lx + lw {
+                // Right to left.
+                [x, y, lx - x, h]
+            } else {
+                b
+            }
+        }
+        _ => b,
+    }
+}
+
 impl WordView {
     pub fn fresh(p: Vec<Page>) -> Self {
         let mut v = WordView { zoom: 1., ..Default::default() };
@@ -314,6 +332,8 @@ impl WordView {
                     mark(&g.texts[*q], (*a, *b), least, color, 0.45);
                 }
             }
+            // Two texts of a line may share a point: it would be painted twice.
+            let mut last: Option<[f32; 4]> = None;
             for (a, b) in self.ordered_sel().filter(|_| cells.is_none()).into_iter().chain(self.more().iter().copied()) {
                 if a.page_idx <= i && b.page_idx >= i {
                     let ours = self.between((a, b));
@@ -323,7 +343,11 @@ impl WordView {
                         let t2 = &g.texts[q];
                         let begin = if a.page_idx == i && q == a.txt { a.byte } else { 0 };
                         let end = if b.page_idx == i && q == b.txt { b.byte } else { usize::MAX };
-                        mark(t2, (begin, end), 0., t.accent, 0.3);
+                        let angle = t2.angle.degrees();
+                        let bbox = t2.part(edit::x_of(t2, begin), edit::x_of(t2, end));
+                        let bbox = if angle == 0. && t2.turn == 0 { beside(last, bbox) } else { bbox };
+                        last = Some(bbox);
+                        overlays.push(layout::turned_box(bbox, angle, t.accent, 0.3));
                     }
                 }
             }

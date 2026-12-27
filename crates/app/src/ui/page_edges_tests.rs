@@ -60,6 +60,36 @@ fn a_header_for_each_section() {
     assert_eq!(heads(&mut b), ["Parte A"; 2]);
 }
 
+/// Asked from the header, what is written next goes to the one that the page shows from then on.
+#[test]
+fn a_different_first_page_from_its_header() {
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.app.enter_edge(false, true);
+    write(&mut b, "Usual");
+    b.app.make(Action::Writer(Extra::DifferentFirst));
+    assert_eq!(vw(&mut b).edge_here(), Some(Edge { section: 0, footer: false, pages: Pages::First }));
+    write(&mut b, "Letterhead");
+    let stops = vw(&mut b).editor().map(|e| e.paragraph(e.story_start(0, false, Pages::First).unwrap().p).unwrap().prop.tabs.len());
+    assert_eq!(stops, Some(2), "the tab key goes to the middle and to the right");
+    let text = |b: &mut Bench, p| {
+        let e = vw(b).editor().unwrap();
+        e.story_start(0, false, p).map_or(String::new(), |p| e.logical(p.p))
+    };
+    assert_eq!((text(&mut b, Pages::Usual).as_str(), text(&mut b, Pages::First).as_str()), ("Usual", "Letterhead"));
+    b.app.make(Action::Writer(Extra::DifferentFirst));
+    assert_eq!(vw(&mut b).edge_here(), Some(Edge { section: 0, footer: false, pages: Pages::Usual }));
+    write(&mut b, "The ");
+    assert_eq!(text(&mut b, Pages::Usual), "The Usual");
+    // On the second page, that of the even ones; the footer stays the footer.
+    b.app.make(Action::Writer(Extra::ExitHeaderFooter));
+    b.app.make(Action::PageBreak);
+    b.app.enter_edge(true, true);
+    write(&mut b, "odd");
+    b.app.make(Action::WriterLayout(super::super::writer_layout::Am::EvenOdd));
+    assert_eq!(vw(&mut b).edge_here(), Some(Edge { section: 0, footer: true, pages: Pages::Even }));
+}
+
 #[test]
 fn each_section_break_is_its_own() {
     for (k, (name, start)) in BREAKS.iter().enumerate() {

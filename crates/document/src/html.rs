@@ -6,6 +6,7 @@
 mod looks;
 pub mod maths;
 use crate::ruby::HtmlRuby;
+use std::collections::HashMap;
 use ooxml::css::{self, color, Css, Edge, Said};
 pub use looks::from_office;
 
@@ -356,7 +357,7 @@ pub fn read_as(html: &str, keep: bool) -> Vec<HtmlBlock> {
         (Some(a), Some(b)) if a < b => &html[a + 20..b],
         _ => html,
     };
-    let mut l = Reader { v: vec![], current: vec![], stack: vec![(None, root)], base: 1, title: None, lists: vec![], count: 0, table: None, float: None, wide: 1, cells: MAX_CELLS, down: vec![], span: (1, 1), look: HtmlCell::default(), row_fill: None, columns: vec![], frame: None, cell: None, nested: 0, next_paragraph: false, pre: false, hidden: None, drawn: None, drawn_over: None, ruby: Default::default(), css, keep };
+    let mut l = Reader { v: vec![], current: vec![], stack: vec![(None, root)], base: 1, title: None, lists: vec![], count: 0, table: None, float: None, wide: 1, cells: MAX_CELLS, down: vec![], span: (1, 1), look: HtmlCell::default(), row_fill: None, columns: vec![], frame: None, cell: None, nested: 0, next_paragraph: false, pre: false, hidden: None, drawn: None, drawn_over: None, ruby: Default::default(), css, keep, office: Office::default(), office_lists: OfficeLists::default() };
     if let Some((tag, _)) = around {
         l.on_tag("table", tag, false);
         columns.into_iter().for_each(|t| l.on_tag(if t.get(3..4) == Some("g") { "colgroup" } else { "col" }, t, false));
@@ -468,6 +469,47 @@ fn trim_end(v: &mut Vec<HtmlRun>) {
     v.retain(|t| !t.text.is_empty());
 }
 
+/// A list item as Word and PowerPoint write them: a paragraph whose first letters are its mark.
+#[derive(Default)]
+struct Office {
+    /// The list of Word, and its level.
+    said: Option<(String, u8)>,
+    /// How far from the edge it is, which is all that PowerPoint says of its level.
+    left: f32,
+    mark: String,
+    /// The mark is being read, and once it has been.
+    open: bool,
+    any: bool,
+}
+impl Office {
+    fn of(tag: &str) -> Office {
+        let Some(s) = attribute(tag, "style").filter(|s| s.len() < 4000).map(|s| s.to_ascii_lowercase()) else { return Office::default() };
+        let of = |k: &str| s.split(';').filter_map(|x| x.split_once(':')).find(|x| x.0.trim() == k).map(|x| x.1.trim());
+        let said = of("mso-list").and_then(|l| {
+            let mut w = l.split_whitespace();
+            let (list, level) = (w.next()?, w.next()?.strip_prefix("level")?.parse::<u8>().ok()?);
+            Some((format!("{list} {}", w.next().unwrap_or_default()), level.clamp(1, 9) - 1))
+        });
+        Office { said, left: of("margin-left").and_then(css::length).unwrap_or(0.), ..Office::default() }
+    }
+    /// Whether the letters of a mark are a number, and which.
+    fn number(&self) -> Option<u16> {
+        let m = self.mark.trim();
+        let word = m.trim_matches(['(', ')', '.', '-', ' ']);
+        // An «o» alone is the round bullet of the second level.
+        let numbered = word.chars().any(|c| c.is_ascii_digit()) || word.chars().all(|c| c.is_alphabetic()) && !word.is_empty() && word.len() < m.len();
+        numbered.then(|| word.rsplit('.').next().and_then(|n| n.parse().ok()).filter(|n| *n <= 32_767).unwrap_or(1))
+    }
+}
+/// The lists of Word and PowerPoint read so far.
+#[derive(Default)]
+struct OfficeLists {
+    /// Which list of the page each one of Word is.
+    known: HashMap<String, (u16, u16)>,
+    /// The one of the paragraph before, if it was an item, and the edges of its levels.
+    last: Option<(u16, u16)>,
+    edges: Vec<f32>,
+}
 struct Reader {
     v: Vec<HtmlBlock>,
     current: Vec<HtmlRun>,
@@ -511,6 +553,8 @@ struct Reader {
     ruby: crate::ruby::HtmlReader,
     css: Css,
     keep: bool,
+    office: Office,
+    office_lists: OfficeLists,
 }
 /// Those that have a paragraph of their own.
 const BLOCKS: [&str; 20] = ["p", "div", "li", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "section", "article", "header", "footer", "ul", "ol", "table", "tr", "center"];
@@ -625,6 +669,9 @@ impl Reader {
         target.push(HtmlRun { equation: Some(Box::new(e)), ..style.run(said) });
     }
     fn text(&mut self, s: &str) {
+        if self.office.open && self.office.mark.len() < 40 {
+            self.office.mark.push_str(&unescape(s).replace('\u{a0}', " "));
+        }
         if s.is_empty() || self.hidden.is_some() || self.ruby.takes(s) {
             return;
         }
@@ -687,9 +734,43 @@ impl Reader {
             return;
         }
         let chunks = std::mem::take(&mut self.current);
-        let list = self.lists.last().filter(|_| self.title.is_none()).map(|n| HtmlList { numbered: n.0, level: (self.lists.len() - 1).min(8) as u8, index: self.count, start: self.lists[0].1 });
+        let list = self.lists.last().filter(|_| self.title.is_none()).map(|n| HtmlList { numbered: n.0, level: (self.lists.len() - 1).min(8) as u8, index: self.count, start: self.lists[0].1 }).or_else(|| self.office_item());
         let (align, fill, lines) = self.stack.last().map_or((None, None, None), |x| (x.1.align, x.1.fill, x.1.lines));
         self.v.push(HtmlBlock::Paragraph { title: self.title, list, align, fill, lines, chunks });
+    }
+    /// The list of the paragraph that ends, if Word or PowerPoint said that it is an item.
+    fn office_item(&mut self) -> Option<HtmlList> {
+        if !self.office.any || self.title.is_some() {
+            self.office_lists.last = None;
+            return None;
+        }
+        let (o, l) = (&self.office, &mut self.office_lists);
+        let number = o.number();
+        let known = o.said.as_ref().and_then(|s| l.known.get(&s.0).copied()).or(l.last.filter(|_| o.said.is_none()));
+        let (index, start) = known.unwrap_or_else(|| {
+            self.count = self.count.saturating_add(1);
+            l.edges.clear();
+            (self.count, number.unwrap_or(1))
+        });
+        l.last = Some((index, start));
+        let level = match &o.said {
+            Some((list, level)) => {
+                if l.known.len() < 1000 {
+                    l.known.insert(list.clone(), (index, start));
+                }
+                *level
+            }
+            None => {
+                while l.edges.last().is_some_and(|e| *e > o.left + 1.) {
+                    l.edges.pop();
+                }
+                if l.edges.last().is_none_or(|e| *e < o.left - 1.) {
+                    l.edges.push(o.left);
+                }
+                (l.edges.len() - 1).min(8) as u8
+            }
+        };
+        Some(HtmlList { numbered: number.is_some(), level, index, start })
     }
     /// Whether the table may have a row of that width, or one row more.
     fn fits(&self, width: usize, more: bool) -> bool {
@@ -725,9 +806,18 @@ impl Reader {
                 *open = if closes { *open - 1 } else { *open + 1 };
                 if *open == 0 {
                     self.hidden = None;
+                    self.office.open = false;
                 }
             }
             return;
+        }
+        if !closes && n == "span" && self.cell.is_none() && self.lists.is_empty() && !self.office.any && self.current.iter().all(|r| r.text.trim().is_empty()) {
+            let style = attribute(tag, "style").map(|s| s.to_ascii_lowercase().replace(' ', "")).unwrap_or_default();
+            if style.contains("mso-list:ignore") || style.contains("mso-special-format:bullet") || style.contains("mso-special-format:numbullet") || style.contains("mso-special-format:\"numbullet") {
+                self.hidden = Some((n.into(), 1));
+                (self.office.open, self.office.any) = (true, true);
+                return;
+            }
         }
         if !closes && !matches!(n, "br" | "img" | "hr" | "meta" | "link" | "input" | "col" | "wbr" | "li" | "td" | "th" | "tr") && attribute(tag, "style").is_some_and(|s| s.to_lowercase().replace(' ', "").contains("display:none")) && !tag.contains("mwe-math") {
             self.hidden = Some((n.into(), 1));
@@ -762,6 +852,9 @@ impl Reader {
             self.look.align = side(tag, &self.said(n, tag));
         }
         if let Some(b) = known {
+            if self.cell.is_none() {
+                self.office = if closes { Office::default() } else { Office::of(tag) };
+            }
             self.on_block(b, tag, closes);
         }
         // Tables inside tables: their text goes to the cell.
@@ -1011,6 +1104,25 @@ mod tests {
         let v = read("<table><tr><td><p>a <b>b</b></p><p>c<br>d<br></p></td></tr></table>");
         let HtmlBlock::Table(t, _) = &v[0] else { panic!("{v:?}") };
         assert_eq!(t[0][0].chunks.iter().map(|r| r.text.as_str()).collect::<String>(), "a b\u{2029}c\nd");
+    }
+    /// Word and PowerPoint write the mark of each item as text.
+    #[test]
+    fn lists_of_word_and_powerpoint() {
+        let item = |l: &str, mark: &str, t: &str| format!("<p class=MsoListParagraph style='margin-left:36.0pt;text-indent:-18.0pt;mso-list:{l} lfo1'><![if !supportLists]><span style='font-family:Symbol'><span style='mso-list:Ignore'>{mark}<span style='font:7.0pt \"Times New Roman\"'>&nbsp;&nbsp; </span></span></span><![endif]>{t}<o:p></o:p></p>");
+        let v = read(&["<p>x</p>".into(), item("l0 level1", "\u{b7}", "a"), item("l0 level2", "o", "b"), item("l1 level1", "3.", "c"), "<p>y</p>".into(), item("l1 level1", "4.", "d"), item("l1 level2", "a)", "e")].concat());
+        let items = |v: &[HtmlBlock]| -> Vec<_> {
+            v.iter().map(|b| if let HtmlBlock::Paragraph { list, chunks, .. } = b { (chunks.iter().map(|c| c.text.trim()).collect::<String>(), list.map(|l| (l.numbered, l.level, l.index, l.start))) } else { panic!() }).collect()
+        };
+        let want = [("x", None), ("a", Some((false, 0, 1, 1))), ("b", Some((false, 1, 1, 1))), ("c", Some((true, 0, 2, 3))), ("y", None), ("d", Some((true, 0, 2, 3))), ("e", Some((true, 1, 2, 3)))];
+        assert_eq!(items(&v), want.map(|(t, l)| (t.to_string(), l)));
+        let point = |left: &str, mark: &str, t: &str| format!("<div style='margin-left:{left};text-indent:-.25in'><span style='font-size:28pt'><span style='mso-special-format:{mark};font-family:Arial'>•</span></span><span>{t}</span></div>");
+        let v = read(&[point(".25in", "bullet", "a"), point(".75in", "bullet", "b"), point("1.25in", "bullet", "c"), point(".25in", "bullet", "d"), "<div>x</div>".into(), point(".25in", "bullet", "e")].concat());
+        let want = [("a", Some((false, 0, 1, 1))), ("b", Some((false, 1, 1, 1))), ("c", Some((false, 2, 1, 1))), ("d", Some((false, 0, 1, 1))), ("x", None), ("e", Some((false, 0, 2, 1)))];
+        assert_eq!(items(&v), want.map(|(t, l)| (t.to_string(), l)));
+        // Marks that do not end, and levels that are not.
+        for h in ["<p style='mso-list:l0 level99 lfo1'><span style='mso-list:Ignore'>1.", "<p style='mso-list:l0 levelx'><span style='mso-list:Ignore'></span>a</p>", "<p style='mso-list:'>a</p>"] {
+            read(h);
+        }
     }
     #[test]
     fn cells_keep_their_look() {

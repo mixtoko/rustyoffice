@@ -615,7 +615,7 @@ impl App {
         self.focus.is_none() && !m.alt && (plain || near || edge || m.ctrl && matches!(k, Key::Char('z' | 'y' | 's' | 'b' | 'i' | 'u')))
     }
     /// A change that may touch the whole document: the visible pages at once, the rest after.
-    fn edit_in_background(&mut self, op: impl FnOnce(&mut Editor, Selection) -> Result<Selection, String>) -> bool {
+    pub(in crate::ui) fn edit_in_background(&mut self, op: impl FnOnce(&mut Editor, Selection) -> Result<Selection, String>) -> bool {
         if let Err(e) = self.prepare_word() {
             self.notify(e);
             return false;

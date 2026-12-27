@@ -138,7 +138,9 @@ impl App {
     /// The first page of the section that is seen has its own header and footer, or stops having them.
     pub(super) fn different_first(&mut self) {
         let Some(View::Word(v)) = self.view() else { return };
-        let section = v.edge_here().map(|e| e.section);
+        let here = v.edge_here();
+        let page = v.cursor_page().saturating_sub(1);
+        let section = here.map(|e| e.section);
         let on = match section {
             Some(k) => v.document().and_then(|d| d.sections.get(k)).is_some_and(|s| s.title_page),
             None => v.section().is_some_and(|s| s.title_page),
@@ -150,6 +152,29 @@ impl App {
             };
             e.title_page(at, !on).map(|_| s)
         });
+        if let Some(e) = here {
+            self.stay_in_edge(page, e.footer);
+        }
+    }
+    /// The even pages have their own headers and footers, or stop having them.
+    pub(super) fn even_and_odd(&mut self) {
+        let Some(View::Word(v)) = self.view() else { return };
+        let on = v.document().is_some_and(|d| d.even_and_odd_headers);
+        match (v.edge_here(), v.cursor_page().saturating_sub(1)) {
+            (Some(here), page) => {
+                self.edit_word(|e, s| e.even_and_odd_headers(s, !on));
+                self.stay_in_edge(page, here.footer);
+            }
+            _ => _ = self.edit_in_background(|e, s| e.even_and_odd_headers(s, !on)),
+        }
+    }
+    /// What is written goes on in the header or footer that the page shows now: the one that the
+    /// cursor was in may be that of other pages.
+    fn stay_in_edge(&mut self, page: usize, footer: bool) {
+        let shown = matches!(self.view(), Some(View::Word(v)) if v.edge_here().is_some_and(|e| Some(e) == v.edge_of(page, footer) && v.editor().zip(v.current_selection()).is_some_and(|(d, s)| d.story_start(e.section, footer, e.pages).is_some_and(|p| d.same_text(p.p, s.1.p)))));
+        if !shown {
+            self.enter_edge_of(Some(page), footer, true);
+        }
     }
 }
 

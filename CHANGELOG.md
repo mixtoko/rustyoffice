@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- RustyWriter: with the people of a mail merge already chosen, labels and envelopes come with their address, and an envelope in an empty document is the whole document, without a blank page after each one.
+- RustyWriter: protecting a document that has form fields offers first to allow only filling them in.
 - **RustyWriter and RustyImpress: replacing keeps the capitals of what was found**, as Word does: "house" for "home" makes "House" of "Home" and "HOUSE" of "HOME". With "Match case" or a regular expression it is written as it is.
 - **RustyCalc: the % button shows the decimals that are needed**, up to two: 0.5 is 50% and 0.125 is 12.5%, and never 13%. "12.50%" in the list still gives two.
 - RustyWriter: the first letter of each cell of a table is made a capital when leaving it with Tab, as that of a sentence. It is one of the options of AutoCorrect.
@@ -27,6 +29,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 
 ### Fixed
+- **RustyWriter: a table of contents updated in a long document has the right pages.** Those after the first ones were the pages from before, or a question mark.
+- **RustyWriter: the numbers of the captions and the references to them follow** when a figure comes, goes or changes its place, without having to update.
+- **RustyWriter: a list copied from Word or PowerPoint is pasted as a list**, not as lines with a dot in front.
+- **RustyWriter: Home > Borders acts on the chosen cells of a table.** It drew the borders of the paragraphs inside them.
+- **RustyWriter: the first-page header is kept in ODT for every section**, also in LibreOffice: a merged letter had its letterhead only in the first copy.
+- RustyWriter: "Different First Page" from a header leaves the cursor in that of the first page, which has the same tab stops.
+- RustyWriter: "Page X of Y" goes to the footer, and a page number put again replaces the one there was.
+- RustyWriter: in a protected form, what is typed at the end of the line of a field goes into the field.
+- RustyWriter: "Continue Previous Numbering" works from any item of the list, and takes the whole list.
 - RustyImpress: what leads to another slide, zooms included, leads to its page in the PDF. It did nothing.
 - RustyImpress: "Use Destination Theme" pastes slides with the design of the one before them. After pasting some with their own design, it took that one.
 - RustyImpress: slides pasted go after all those chosen, and not after the first of them.

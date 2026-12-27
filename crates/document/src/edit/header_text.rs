@@ -217,7 +217,7 @@ impl Editor {
             } else {
                 let k = used.iter().position(|u| *u).unwrap_or(0);
                 // The tab key goes to the middle and to the right, as in Word and LibreOffice.
-                if k == 0 && style.is_empty() && stops.is_empty() {
+                if k == 0 && style.is_empty() && (stops.is_empty() || !had) {
                     prop += &format!("<w:tabs><w:tab w:val=\"center\" w:pos=\"{}\"/><w:tab w:val=\"right\" w:pos=\"{}\"/></w:tabs>", twips(width / 2.), twips(width));
                 }
                 prop += &format!("{spacing}<w:jc w:val=\"{}\"/>", ["left", "center", "right"][k]);

@@ -199,6 +199,12 @@ fn address_greeting_and_print() {
     let id = b.app.tabs[0].id;
     b.app.handle_event(Event::Merge(Message::Selected(id, What::Data, data)));
     b.wait();
+    // Labels and envelopes are offered with the same address.
+    b.app.make(Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Labels)));
+    b.paint();
+    let shown = b.app.dialog.as_ref().unwrap().fields.values().any(|f| f.text == "«Nombre» «Apellidos»\n«Calle»\n«CP» «Ciudad»");
+    assert!(shown);
+    b.key(Key::Esc, false);
     b.app.make(c(Oc::Address));
     b.key(Key::Enter, false);
     b.app.make(c(Oc::Greeting));

@@ -420,6 +420,8 @@ pub struct Editor {
     names_moved: Option<HashSet<String>>,
     /// It put or took away some linked text box.
     links_touched: bool,
+    /// A paragraph with a caption has come or gone in the step under way.
+    captions_touched: bool,
     /// The file has a theme, or has been given one.
     with_theme: bool,
     done: Vec<Step>,
@@ -1470,6 +1472,7 @@ impl Editor {
             refused: None,
             in_progress: vec![],
             links_touched: false,
+            captions_touched: false,
             with_theme: false,
             moved_marks: false,
             names_moved: None,
@@ -2566,8 +2569,11 @@ impl Editor {
     fn subst(&mut self, parent: u32, i: usize, n: usize, new_ones: Vec<Child>) {
         self.guard_sections(parent, i, n, &new_ones);
         self.links_touched |= self.doc.linked_boxes && linked::any(&new_ones);
+        // Also a paragraph in the place of itself: its caption may have been deleted.
+        let news = (!self.captions_touched).then(|| legends::captions_in(&new_ones));
         let Some(c) = self.apply(Subst { parent, i, n, new_ones }) else { return };
         self.links_touched |= self.doc.linked_boxes && linked::any(&c.new_ones);
+        self.captions_touched |= news.is_some_and(|v| v != legends::captions_in(&c.new_ones));
         let more = if self.linked { self.unlink_controls(&c) } else { vec![] };
         self.in_progress.push(c);
         for (sdt, k, pr) in more {
@@ -2664,6 +2670,7 @@ impl Editor {
         let sections = self.doc.sections.len();
         self.refused = None;
         self.links_touched = !self.doc.linked_boxes;
+        self.captions_touched = false;
         let revived = self.struck_rows_at(sel);
         let r = f(self);
         let r = if revived.is_empty() { r } else { r.and_then(|d| self.revive_rows(revived).map(|_| d)) };
@@ -2677,6 +2684,10 @@ impl Editor {
                 self.reread()?;
             }
             if self.links_touched && self.doc.linked_boxes && self.mend_links()? {
+                self.reread()?;
+            }
+            if std::mem::take(&mut self.captions_touched) && self.checking.is_none() && self.shut().is_none() {
+                self.follow_captions()?;
                 self.reread()?;
             }
             Ok(d)
@@ -4838,6 +4849,7 @@ impl Editor {
             moved_marks: _,
             names_moved: _,
             links_touched: _,
+            captions_touched: _,
             with_theme: _,
             done: _,
             gathering: _,

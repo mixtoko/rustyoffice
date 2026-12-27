@@ -595,6 +595,17 @@ impl Editor {
         if self.forms_only && a == b && !s.is_empty() && self.len(a.p) == 0 {
             return Some(self.type_in_empty(a, s));
         }
+        // A click at the end of the line goes after the space that a field leaves behind it.
+        if self.forms_only && a == b && !s.is_empty() && self.typing_form(a, true).is_none() {
+            let near = self.paragraph(a.p).and_then(|p| {
+                let text = p.logical();
+                let end = Self::form_spans(p).into_iter().map(|x| x.2).filter(|e| *e <= a.i).max()?;
+                text.get(end as usize..a.i as usize)?.trim().is_empty().then_some(TextPos { p: a.p, i: end })
+            });
+            if let Some(f) = near.and_then(|n| self.typing_form(n, true)).filter(|f| f.kind.typed() && !f.locked) {
+                return self.type_in_form((f.end, f.end), s);
+            }
+        }
         let f = self.typing_form(a, a == b).filter(|f| a.p == b.p && a.i >= f.start.i && b.i <= f.end.i);
         // At the beginning, what is typed goes before the field, unless it is the only place for it.
         let Some(f) = f.filter(|f| self.forms_only || a != b || a.i > f.start.i || f.hint || a.i == 0 && !f.kind.typed()) else {
