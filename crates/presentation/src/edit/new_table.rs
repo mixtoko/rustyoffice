@@ -241,6 +241,11 @@ mod tests {
         assert!((w.iter().sum::<f32>() - 774.).abs() < 0.1, "{w:?}");
         assert!([0, 1, 2, 4, 5, 7].iter().all(|k| w[*k] > need(&many, *k, false) - 0.1), "{w:?}");
         assert!([3, 6].iter().all(|k| (need(&many, *k, false) - MARGINS) / (w[*k] - MARGINS) < 2.8), "{w:?}");
+        // A date is not broken to give more to those that are broken anyway.
+        let few = vec![row(&["Date", "IBAN", "Number"]), row(&["05/01/2026", "ES9121000418450200051332", "12345678901234567890"])];
+        let date = need(&few, 0, false);
+        let w = widths(&few, 3, date * 2.9, date * 2.9);
+        assert!(w[0] > date - 0.1 && w[1] > w[2] && (w.iter().sum::<f32>() - date * 2.9).abs() < 0.1, "{w:?} {date}");
         // In no more room than it needs, nor out of a place that is given.
         let w = widths(&many, 8, 673., 5000.);
         assert!((0..8).all(|k| (w[k] - need(&many, k, false)).abs() < 0.1), "{w:?}");
