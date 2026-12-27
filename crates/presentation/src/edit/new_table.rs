@@ -53,11 +53,16 @@ fn widths(cells: &[Vec<NewCell>], cols: usize, mut room: f32, most: f32) -> Vec<
         room = more;
     }
     if need.iter().sum::<f32>() > room {
-        // The longest ones, in no more than three lines, if the others are whole with that.
+        // The longest ones, in no more than three lines, if the others are whole with that. Those that ask for
+        // nearly the same are broken together or not at all: twelve months are twelve equal columns.
         let mut by_length: Vec<usize> = (0..cols).collect();
         by_length.sort_by(|a, b| need[*b].total_cmp(&need[*a]));
         for broken in 1..cols {
             let (long, others) = by_length.split_at(broken);
+            let letters = |k: usize| need[k] - MARGINS;
+            if letters(long[broken - 1]) < letters(others[0]) * 1.5 {
+                continue;
+            }
             let left = room - others.iter().map(|k| need[*k]).sum::<f32>() - MARGINS * broken as f32;
             let part = left / long.iter().map(|k| need[*k] - MARGINS).sum::<f32>();
             if part >= 0.36 {
@@ -246,6 +251,11 @@ mod tests {
         let date = need(&few, 0, false);
         let w = widths(&few, 3, date * 2.9, date * 2.9);
         assert!(w[0] > date - 0.1 && w[1] > w[2] && (w.iter().sum::<f32>() - date * 2.9).abs() < 0.1, "{w:?} {date}");
+        // Columns that are alike are not told apart.
+        let months = vec![(0..13).map(|k| if k == 0 { "Concept" } else { "February" }).collect::<Vec<_>>(), (0..13).map(|k| ["Rent", "1.120,35 €", "980,00 €", "12.045,10 €"][if k == 0 { 0 } else { k % 3 + 1 }]).collect()];
+        let months: Vec<_> = months.iter().map(|r| row(r)).collect();
+        let w = widths(&months, 13, 768., 883.);
+        assert!((w.iter().sum::<f32>() - 883.).abs() < 0.1 && w[1..].iter().all(|x| (x - w[1]).abs() < 12.), "{w:?}");
         // In no more room than it needs, nor out of a place that is given.
         let w = widths(&many, 8, 673., 5000.);
         assert!((0..8).all(|k| (w[k] - need(&many, k, false)).abs() < 0.1), "{w:?}");
