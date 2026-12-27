@@ -5,8 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
-- **RustyCalc: big workbooks open sooner**: a third fewer instructions for a big XLSX, and a fifth fewer for a big ODS. A big CSV no longer costs more than in 0.11.0.
+- **RustyCalc: big workbooks open sooner**: a third fewer instructions for a big XLSX, and a quarter fewer for a big ODS, which is also saved with a quarter fewer. A big CSV no longer costs more than in 0.11.0.
 - **RustyImpress: going through slides with photos is faster**: a photo is brought to its size on the screen in two thirds of the time.
+- Every application takes 3 to 6 MB less memory when it starts: the code that runs then is together again.
 
 ## [0.12.0-alpha] - 2026-12-27
 
