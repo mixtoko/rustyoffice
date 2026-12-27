@@ -103,11 +103,31 @@ pub fn local(n: &[u8]) -> &[u8] {
     }
 }
 
+/// The text, if all of it is ASCII and there is no `&`: nearly all the attributes, which are short. Eight
+/// bytes at a time, the last ones seen twice if need be.
+#[inline]
+fn as_is(b: &[u8]) -> Option<&str> {
+    const ONE: u64 = 0x0101_0101_0101_0101;
+    // The high bit of some byte, if any of them has it or is `&`.
+    let other = |v: u64| {
+        let amp = v ^ ONE * b'&' as u64;
+        (v | amp.wrapping_sub(ONE) & !amp) & ONE << 7
+    };
+    let other = if let (Some(first), Some(last)) = (b.first_chunk(), b.last_chunk()) {
+        b.chunks_exact(8).skip(1).fold(other(u64::from_le_bytes(*first)) | other(u64::from_le_bytes(*last)), |o, c| o | other(u64::from_le_bytes(c.try_into().unwrap_or_default())))
+    } else if let (Some(first), Some(last)) = (b.first_chunk(), b.last_chunk()) {
+        other(u32::from_le_bytes(*first) as u64 | (u32::from_le_bytes(*last) as u64) << 32)
+    } else {
+        b.iter().fold(0, |o, c| o | other(*c as u64))
+    };
+    // SAFETY: ASCII is UTF-8.
+    (other == 0).then(|| unsafe { std::str::from_utf8_unchecked(b) })
+}
 /// The same, added to `o`: what has nothing to change goes straight in.
 pub fn unescape_into(o: &mut String, b: &[u8]) {
-    match std::str::from_utf8(b) {
-        Ok(s) if !b.contains(&b'&') => o.push_str(s),
-        _ => o.push_str(&unescape(b)),
+    match as_is(b) {
+        Some(s) => o.push_str(s),
+        None => o.push_str(&unescape(b)),
     }
 }
 
@@ -120,6 +140,9 @@ pub fn loose_amps_seen() -> bool {
     LOOSE.take()
 }
 pub fn unescape(b: &[u8]) -> Cow<'_, str> {
+    if let Some(s) = as_is(b) {
+        return Cow::Borrowed(s);
+    }
     // Nearly always it is right: finding out where it is not takes longer.
     let s = std::str::from_utf8(b).map_or_else(|_| String::from_utf8_lossy(b), Cow::Borrowed);
     if memchr(b'&', b).is_none() {
@@ -1218,6 +1241,18 @@ mod tests {
             l.text_into(&mut o);
             assert_eq!(o, format!(">{text}").as_bytes());
             assert_eq!(l.text(), text);
+        }
+    }
+    #[test]
+    fn text_as_is() {
+        for len in 0..40 {
+            for at in 0..len.max(1) {
+                for c in 0..=255u8 {
+                    let mut b = vec![b'a'; len];
+                    b.iter_mut().skip(at).take(1).for_each(|x| *x = c);
+                    assert_eq!(as_is(&b).map(str::as_bytes), (b.is_ascii() && !b.contains(&b'&')).then_some(&b[..]), "{b:?}");
+                }
+            }
         }
     }
     /// Looked at sixteen bytes at a time, tags and attributes are the same as byte by byte.
