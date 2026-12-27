@@ -850,7 +850,7 @@ const DIAGRAM_CALC: &[Set] = &[EDIT_DIAGRAM, SAID_CALC, PLACED_CALC, EVERYTHING]
 
 // ---------- Impress ----------
 
-const LINKS_IMPRESS: Set = set("Vínculos", ic::LINK, 5, &[Big(ic::LINK, "", Action::Herr(Hr::Link)), Big(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction)), BigList(ic::ZOOM, "Zoom", &[on(deck(DeckCmd::Zoom)), on(deck(DeckCmd::RenewZooms))])]);
+const LINKS_IMPRESS: Set = set("Vínculos", ic::LINK, 5, &[Big(ic::LINK, "", Action::Herr(Hr::Link)), Big(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction)), BigList(ic::ZOOM, "Zoom", &[on(deck(DeckCmd::SummaryZoom)), on(deck(DeckCmd::SectionZoom)), on(deck(DeckCmd::Zoom)), Bar, on(deck(DeckCmd::RenewZooms))])]);
 const LINKS_SLIDES: Set = set("Vínculos", ic::LINK, 5, &[Big(ic::LINK, "", Action::Herr(Hr::Link)), Big(ic::HAND, "Acción al hacer clic", obj(OpO::ClickAction))]);
 const COMMENTS_SLIDES: Set = set("Comentarios", ic::COMMENT, 4, &[Big(ic::COMMENT, "Nuevo comentario", obj(OpO::NewComment)), Big(ic::COMMENTS, "Comentarios", obj(OpO::Comments))]);
 const TEXT_SLIDES_REST: [Item; 4] = [Small(ic::HEADER, "Encabezado y pie", master(OpP::Footer)), ART, OBJECT_LIST, Small(ic::FIELD, "", deck(DeckCmd::FieldMenu))];

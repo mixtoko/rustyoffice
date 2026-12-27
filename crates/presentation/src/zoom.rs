@@ -22,6 +22,13 @@ pub(crate) fn target(f: &Node) -> Option<String> {
         _ => None,
     }
 }
+/// Where each picture of a section zoom or a summary goes, in their order: what other programs follow leads to
+/// the slide the section began with when it was saved.
+pub(crate) fn sections(f: &Node) -> Vec<String> {
+    let all = data(f).filter(|d| !d.is("sldZm")).into_iter().flat_map(|d| d.children.iter());
+    let all = all.filter(|o| matches!(&*o.name, "sectionZmObj" | "summaryZmObj")).take(MOST);
+    all.map(|o| format!("{}{}", crate::link::SECTION, o.attr("sectionId").unwrap_or("").chars().take(64).collect::<String>())).collect()
+}
 fn new(name: &str, children: Vec<Node>) -> Node {
     Node::from_parts(name.as_bytes(), vec![], children, String::new(), 0)
 }

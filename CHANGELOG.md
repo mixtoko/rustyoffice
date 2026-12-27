@@ -19,6 +19,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 
 ### Fixed
+- **RustyImpress: a slide duplicated in a presentation of another program keeps its pictures.** When its slides are not in the folder where PowerPoint puts them, the copy lost them, and its layout, and was saved without them.
+- RustyImpress: in the dialogs that choose slides, the arrows and Page Down no longer mark one and take away the numbers that were typed.
+- Insert > Table with the keyboard alone opens the grid under its button, or beside its menu, with the first cell chosen. It could open in the corner of the window.
 - **Windows: the shortcuts with Ctrl+Alt do something.** Those of a letter that writes nothing with AltGr, which are most of them, were not heard: a comment (Ctrl+Alt+C), a footnote (Ctrl+Alt+F), a link (Ctrl+Alt+K).
 - RustyImpress and RustyDraw: in a turned shape, the red line of a word goes under it, and so does the right button on it. A link in one is clicked where it is seen, in the show and in the PDF.
 - **What is not saved is kept when the session closes.** Told to end (the session closes, the computer goes off, the terminal it was started from is closed) or left without its window server, the program ended at once and what had been written since the last recovery copy was lost. Now it leaves a copy of everything first, also of what is half written in a cell, a header or a comment, and offers it the next time.
@@ -45,7 +48,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Added
 - **RustyImpress: PowerPoint's zooms of a slide, of a section and of a summary work.** They are seen with their picture and kept when saving; in the show, a click comes near the slide, and after the last one it goes back.
-  Insert > Slide Zoom… puts them, and Update Zoom Pictures makes their pictures again. An ODP keeps them as pictures with a link, and says so.
+  Insert > Zoom puts them, and makes their pictures again: a summary is a slide with a picture of each part, that become sections. An ODP keeps them as pictures with a link, and says so.
 - **A document whose name is almost as long as a disk takes can be saved.** The temporary file beside it had a longer one, and it failed; so did the copy of the previous version.
 - Saving through a symbolic link whose file is not there yet makes the file and leaves the link. It was replaced by the document.
 - Saving keeps the group, the access lists and the tags (`user.*`) of a file, and nobody else can read the new one while it is written.

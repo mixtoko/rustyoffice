@@ -77,6 +77,9 @@ pub(in crate::ui) enum DeckCmd {
     Split,
     /// Pictures of other slides that lead to them, and those there are made again.
     Zoom,
+    /// The same of the sections of the slides, and a summary of all, in a slide of its own.
+    SectionZoom,
+    SummaryZoom,
     RenewZooms,
 }
 pub(in crate::ui) fn deck(c: DeckCmd) -> Action {
@@ -274,7 +277,9 @@ impl App {
             }
             DeckCmd::GoTo => self.open_go_to_slide(),
             DeckCmd::Section(c) => self.section_cmd(c),
-            DeckCmd::Zoom => self.open_zoom_dialog(),
+            DeckCmd::Zoom => self.open_zoom_dialog(super::zoom_dialog::What::Slides),
+            DeckCmd::SectionZoom => self.open_zoom_dialog(super::zoom_dialog::What::Sections),
+            DeckCmd::SummaryZoom => self.open_zoom_dialog(super::zoom_dialog::What::Summary),
             DeckCmd::RenewZooms => self.renew_zooms(),
             DeckCmd::TurnPage(right) => self.turn_pages(right),
             DeckCmd::Extract | DeckCmd::Split => self.open_page_files(c == DeckCmd::Split),

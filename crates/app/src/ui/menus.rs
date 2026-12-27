@@ -674,6 +674,8 @@ impl App {
     pub(super) fn first_entry(&mut self) {
         if let Some(Open { what: List::Options(v), which, .. }) = &mut self.menu {
             *which = v.iter().position(|o| o.order.is_some() && !o.off);
+        } else if let Some(Open { what: List::Grid, which: which @ None, .. }) = &mut self.menu {
+            *which = Some(0);
         }
     }
     /// Runs an entry of `from`, the menu it was chosen in. If it opens another, `from` stays

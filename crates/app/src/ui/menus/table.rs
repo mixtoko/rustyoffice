@@ -432,6 +432,7 @@ const INSERT_CALC: &[Row] = &[
 const PENS: [Row; 3] = [Always("Curva", "", curve(CurveCmd::Pen(0))), Always("Polígono", "", curve(CurveCmd::Pen(1))), Always("Polilínea", "", curve(CurveCmd::Pen(2)))];
 const MORE_SHAPES: Row = Always("Más formas…", "", deck(DeckCmd::Shapes));
 const BY_HAND: Row = Sub("Dibujar a mano", &[Always("Lápiz", "", at_hand(AtHand::Pen(0))), Always("Marcador", "", at_hand(AtHand::Pen(1))), Line, Always("Color del lápiz", "", at_hand(AtHand::PenColors))], &[]);
+const ZOOMS: Row = Sub("Zoom", &[Always("Zoom de resumen…", "", deck(DeckCmd::SummaryZoom)), Always("Zoom de sección…", "", deck(DeckCmd::SectionZoom)), Always("Zoom de diapositiva…", "", deck(DeckCmd::Zoom)), Line, Always("Actualizar las imágenes de los zooms", "", deck(DeckCmd::RenewZooms))], &[]);
 const INSERT_IMPRESS: &[Row] = &[
     Do("Imagen…", Action::Image), GALLERY, Do("Audio o vídeo…", show(OpX::InsertMedia)), Do("Gráfico…", opens(Open::NewChart)), Do("Tabla…", Action::TableMenu), Do("Cuadro de texto", show(OpX::Place(crate::ui::impress::TEXT_BOX))), EQUATION, DIAGRAM, FONTWORK, QR, OBJECT, Line,
     Sub("Forma", &[
@@ -440,7 +441,7 @@ const INSERT_IMPRESS: &[Row] = &[
         PENS[0], PENS[1], PENS[2], Line,
         Rest, MORE_SHAPES,
     ], &[Menu(im(Im::InsertMenu))]), BY_HAND, Line,
-    Do("Comentario nuevo…", obj(OpO::NewComment)), Do("Comentarios…", obj(OpO::Comments)), Always("Hipervínculo…", "Ctrl+K", Action::Herr(Hr::Link)), Always("Zoom de diapositiva…", "", deck(DeckCmd::Zoom)), Always("Actualizar las imágenes de los zooms", "", deck(DeckCmd::RenewZooms)), CHARACTERS, Line,
+    Do("Comentario nuevo…", obj(OpO::NewComment)), Do("Comentarios…", obj(OpO::Comments)), Always("Hipervínculo…", "Ctrl+K", Action::Herr(Hr::Link)), ZOOMS, CHARACTERS, Line,
     Do("Campo…", deck(DeckCmd::FieldMenu)), Do("Encabezado y pie de página…", master(OpP::Footer)),
 ];
 const INSERT_DRAW: &[Row] = &[

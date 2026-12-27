@@ -162,7 +162,7 @@ impl Editor {
         self.layout_with(&["title", "obj"])
     }
     /// Writes lines in the first placeholder of one of those kinds.
-    fn fill_placeholder(&mut self, i: usize, kinds: &[&str], lines: &[String]) -> R<()> {
+    pub(super) fn fill_placeholder(&mut self, i: usize, kinds: &[&str], lines: &[String]) -> R<()> {
         let lang = crate::text_language();
         self.make(None, |e| {
             let x = e.touch(i)?;

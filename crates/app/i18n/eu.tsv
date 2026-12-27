@@ -6297,3 +6297,11 @@ Zooms actualizados: {}	Eguneratutako zoomak: {}
 Volver aquí después de cada una	Itzuli hona bakoitzaren ondoren
 Elige otra: el zoom va en esta diapositiva	Aukeratu beste bat: zooma diapositiba honetan doa
 Son demasiadas: como mucho, {}	Gehiegi dira: gehienez {}
+No hay ninguna sección: haz una con Diapositiva > Sección, o pon un zoom de resumen, que las hace	Ez dago atalik: egin bat Diapositiba > Atala erabiliz, edo jarri laburpen-zoom bat, atalak egiten dituena
+Se hace una diapositiva con ellas. Cada una empieza una sección	Diapositiba bat egiten da haiekin. Bakoitzak atal bat hasten du
+Sección de resumen	Laburpen-atala
+Sección {}	{}. atala
+Zoom de resumen	Laburpen-zooma
+Zoom de sección	Atal-zooma
+Zoom de resumen…	Laburpen-zooma…
+Zoom de sección…	Atal-zooma…

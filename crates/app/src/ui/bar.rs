@@ -507,7 +507,9 @@ impl App {
         let Some(c) = self.areas.iter().find(|z| z.1 == a).map(|z| z.0).or(continues.then_some([0.; 4])) else { return };
         // The chart button of the toolbar has its own place.
         let button = c[3] > 0. && a == Action::ChartMenu && c[1] < TAB_HEIGHT + BAR_HEIGHT + FORMAT_BAR_HEIGHT && (inside(c, self.mouse.0, self.mouse.1) || self.menu_pos == (0., 0.));
-        let (x, y) = if continues && !button { self.menu_pos } else { (c[0], c[1] + c[3] + 1.) };
+        // Asked for without the mouse and out of no menu: under its button or, if it is not in view, over the document.
+        let alone = a == Action::TableMenu && self.by_key;
+        let (x, y) = if alone && c[3] <= 0. { (self.content[0] + 12., self.content[1] + 12.) } else if continues && !button && !alone { self.menu_pos } else { (c[0], c[1] + c[3] + 1.) };
         self.menu_pos = (x, y);
         let any = matches!(self.view(), Some(View::Sheet(_) | View::Word(_)));
         // The styles of a text just opened are not known until it is prepared to be changed.
