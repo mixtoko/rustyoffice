@@ -155,3 +155,16 @@ fn a_total_below_counts_the_new_number() {
     put(&mut l, &mut e, "A4", "x");
     assert_eq!(formula(&l, "A5"), "SUM(A1:A3)");
 }
+/// The total of units and that of amounts are of the same rows.
+#[test]
+fn the_totals_side_by_side_count_the_same_rows() {
+    let rows: &[&[&str]] = &[&["1", "2", "=A1*B1"], &["2", "2", "=A2*B2"], &["3", "2", "=A3*B3"], &[], &["=SUM(A1:A3)", "", "=SUM(C1:C3)"]];
+    let (mut l, mut e) = book(rows);
+    put(&mut l, &mut e, "A4", "4");
+    // Its amount is not known yet.
+    assert_eq!((shown(&l, "A5"), formula(&l, "C5")), ("10".into(), "SUM(C1:C3)".into()));
+    put(&mut l, &mut e, "B4", "2");
+    assert_eq!((shown(&l, "C4"), formula(&l, "C5"), shown(&l, "C5")), ("8".into(), "SUM(C1:C4)".into(), "20".into()));
+    e.undo(&mut l, false).unwrap();
+    assert_eq!((shown(&l, "C4"), formula(&l, "C5"), shown(&l, "C5")), ("".into(), "SUM(C1:C3)".into(), "12".into()));
+}

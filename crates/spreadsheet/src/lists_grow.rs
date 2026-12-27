@@ -90,11 +90,9 @@ fn formulas(l: &Workbook, i: usize, (f, typed): (u32, u32)) -> Vec<(u32, String,
     o
 }
 /// The total of the column that ends just above `f`, a few empty cells below, with this row in it.
-/// Excel does it when a number is typed and the total is of three cells or more.
+/// Excel does it when a number is typed and the total is of three cells or more. Those of the columns
+/// whose formula is put here go with it: of two totals side by side, one would leave the row out.
 fn total(h: &Sheet, f: u32, c: u32) -> Option<(u32, String)> {
-    if !h.cell(f, c).is_some_and(|x| x.kind == Kind::Num && !x.formula) {
-        return None;
-    }
     let g = (f + 1..=(f + 1 + GAP).min(MAX_ROWS - 1)).find(|g| full(h, *g, c))?;
     let x = h.formula(g, c).filter(|_| h.array(g, c).is_none())?;
     let Expr::F(name, v) = parse(&x)? else { return None };
@@ -131,7 +129,9 @@ impl Editor {
                 return Ok(());
             }
             let mut v: Vec<_> = formulas(l, i, (f, c)).into_iter().map(|(c, x, look)| (f, c, Some(Self::formula_at(l, i, f, c, &x)), look)).collect();
-            v.extend(total(h, f, c).map(|(g, x)| (g, c, Some(Self::formula_at(l, i, g, c, &x)), None)));
+            let number = h.cell(f, c).is_some_and(|x| x.kind == Kind::Num && !x.formula);
+            let grown: Vec<u32> = v.iter().map(|x| x.1).chain(number.then_some(c)).collect();
+            v.extend(grown.into_iter().filter_map(|c| total(h, f, c).map(|(g, x)| (g, c, Some(Self::formula_at(l, i, g, c, &x)), None))));
             if let Some(focus) = crate::edit::bbox(v.iter().map(|x| (x.0, x.1))) {
                 // What was typed stays even if the rest cannot be.
                 let _ = s.joined(l, |s, l| {
