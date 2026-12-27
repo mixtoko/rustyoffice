@@ -471,6 +471,7 @@ impl App {
             FilesFor::Design => self.design_from(&files[0]),
             FilesFor::Album => {
                 let mut pictures = files;
+                pictures.sort_by_cached_key(|p| in_order(&p.to_string_lossy()));
                 pictures.truncate(MAX_PICTURES);
                 self.open_dialog(Box::new(Album { pictures, per_slide: 1, names: false }), vec![], PER_SLIDE);
             }
@@ -515,7 +516,7 @@ impl App {
         match read {
             Ok((mut from, warnings)) if from.num() > 0 => {
                 let titles = (0..from.num()).map(|i| from.title(i)).collect();
-                let at = self.slides().map_or(0, |v| if v.in_master() { v.num() } else { v.current + 1 });
+                let at = self.slides().map_or(0, |v| v.after_picked());
                 let all = write_range(&(0..from.num()).collect::<Vec<_>>());
                 let from = Rc::new(Previews::new(from, self.sender.clone()));
                 self.open_dialog(Box::new(Import { from, name, titles, at, design: true, last: 0, pages, warnings }), vec![(RANGE, all)], RANGE);
@@ -575,7 +576,7 @@ impl App {
         let design = !std::mem::take(&mut self.values_only) && !self.takes_look_here();
         self.pasting.took = Some(crate::ui::paste_look::Took::Slides);
         let r = self.with_slides(|v, _| {
-            let at = if v.in_master() { v.num() } else { v.current + 1 };
+            let at = v.after_picked();
             let e = v.editor_for_import().ok_or("no se puede editar")?;
             let made = catch_unwind(AssertUnwindSafe(|| {
                 let mut from = Editor::new(b.to_vec())?;
@@ -599,6 +600,10 @@ impl App {
 /// What is said of the fonts that may not go from one presentation to another.
 pub(super) const FONTS_LEFT: &str = "Alguna fuente de esas diapositivas no permite ir incrustada en otro documento: no se ha traído";
 impl SlidesView {
+    /// Where what comes from elsewhere goes: after the last of those picked.
+    fn after_picked(&self) -> usize {
+        if self.in_master() { self.num() } else { self.picked().last().map_or(0, |i| i + 1) }
+    }
     /// Goes to slides just made, and picks them.
     pub(super) fn show_new(&mut self, made: Vec<usize>) {
         self.exit_master();
@@ -607,6 +612,19 @@ impl SlidesView {
         self.extra.anchor = self.current;
         self.extra.picked = if made.len() > 1 { made } else { vec![] };
     }
+}
+/// To put names in the order a person would: "photo 2" goes before "photo 10".
+fn in_order(name: &str) -> Vec<(String, usize, String)> {
+    let mut v = vec![];
+    let mut rest = name;
+    while !rest.is_empty() {
+        let (text, more) = rest.split_at(rest.find(|c: char| c.is_ascii_digit()).unwrap_or(rest.len()));
+        let (number, more) = more.split_at(more.find(|c: char| !c.is_ascii_digit()).unwrap_or(more.len()));
+        let digits = number.trim_start_matches('0');
+        v.push((text.to_lowercase(), digits.len(), digits.to_string()));
+        rest = more;
+    }
+    v
 }
 fn read_picture(path: &Path, f: &mut Fonts) -> Result<AlbumPicture, String> {
     let p = crate::ui::pictures::from_file(path, f)?;

@@ -54,6 +54,8 @@ pub(super) struct Tools {
     pub failure: Option<RegexError>,
     pub list: Option<List>,
     pub special_chars: Option<special_chars::Panel>,
+    /// What is being typed to go along an open list.
+    spelled: super::dialog::Spelled,
     /// Special characters used lately (read from the settings when first needed).
     pub recent: Option<Vec<char>>,
 }

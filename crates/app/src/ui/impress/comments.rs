@@ -10,6 +10,7 @@ const DELETE: u8 = 11;
 const PREVIOUS: u8 = 12;
 const NEXT: u8 = 13;
 const LIST: u8 = 14;
+const REPLY: u8 = 15;
 const MARK: (f32, f32) = (26., 17.);
 
 struct Note {
@@ -18,6 +19,8 @@ struct Note {
     k: Option<usize>,
     comment: Comment,
     count: usize,
+    /// Whether it can be answered: in a drawing, the file could not say it.
+    answers: bool,
 }
 struct Comments {
     /// Slide, place in it and what is shown.
@@ -124,7 +127,7 @@ impl App {
         let comment = match k {
             Some(k) => match list.get(k) {
                 // One of a conversation, with all that is said in it.
-                Some(c) if c.newer => {
+                Some(c) if c.newer || c.reply || list.get(k + 1).is_some_and(|c| c.reply) => {
                     let first = (0..=k).rev().find(|j| !list[*j].reply).unwrap_or(0);
                     return self.open_talk_on(Place::Slide(i, first), k - first);
                 }
@@ -144,8 +147,8 @@ impl App {
                 c
             }
         };
-        let text = comment.text.clone();
-        self.open_dialog(Box::new(Note { slide: i, k, comment, count: list.len() }), vec![(TEXT, text)], TEXT);
+        let (text, answers) = (comment.text.clone(), !v.is_drawing());
+        self.open_dialog(Box::new(Note { slide: i, k, comment, count: list.len(), answers }), vec![(TEXT, text)], TEXT);
         // The cursor goes after what is written, not over it.
         if let Some(c) = self.dialog.as_mut().and_then(|d| d.fields.get_mut(&TEXT)) {
             c.set(c.text.len(), false);
@@ -210,6 +213,9 @@ impl Content for Note {
         }
         v.push(vec![Control::Lines { id: TEXT, width: 400., rows: 6 }]);
         let mut b = vec![];
+        if self.k.is_some() && self.answers {
+            b.push(Control::Button { id: REPLY, text: "Responder…".into() });
+        }
         if self.k.is_some() {
             b.push(Control::Button { id: DELETE, text: "Eliminar".into() });
         }
@@ -229,6 +235,12 @@ impl Content for Note {
                 app.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.delete_comment(i, k));
                 d.close = true;
             }
+            Act::Button(REPLY) => {
+                self.save(app, d);
+                self.comment.text = d.text(TEXT).trim().to_string();
+                app.open_reply(Place::Slide(self.slide, k));
+                d.next = app.dialog.take().map(Box::new);
+            }
             Act::Button(b @ (PREVIOUS | NEXT)) => {
                 self.save(app, d);
                 let k = (k + if b == NEXT { 1 } else { self.count - 1 }) % self.count.max(1);
@@ -239,6 +251,10 @@ impl Content for Note {
             }
             _ => {}
         }
+    }
+    /// It was answered: now it is a conversation, that its mark opens.
+    fn receive(&mut self, _: &mut App, d: &mut Dialog, _: Box<dyn std::any::Any>) {
+        d.close = true;
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         self.save(app, d);
@@ -356,6 +372,28 @@ mod tests {
         b.app.dialog_action(Act::Accept);
         assert_eq!(b.app.slides().unwrap().current, 0);
         assert_eq!(b.app.dialog.as_ref().unwrap().text(TEXT), "Otro");
+    }
+    #[test]
+    fn one_written_here_is_answered() {
+        use crate::ui::shared::threads::TEXT as SAID;
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.app.prepare_slides().unwrap();
+        b.paint();
+        b.app.make(obj(OpO::NewComment));
+        b.app.dialog.as_mut().unwrap().set(TEXT, "One");
+        b.app.dialog_action(Act::Accept);
+        b.app.open_comment(Some(0));
+        b.app.dialog_action(Act::Button(REPLY));
+        b.app.dialog.as_mut().unwrap().set(SAID, "Two");
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.is_none());
+        let c = b.app.slides().unwrap().comments_of(0);
+        assert_eq!(c.iter().map(|c| (c.text.as_str(), c.reply)).collect::<Vec<_>>(), [("One", false), ("Two", true)]);
+        // Now it is all in one mark, that opens the conversation.
+        assert_eq!(b.app.slides().unwrap().comment_marks().len(), 1);
+        b.app.open_comment(Some(0));
+        assert_eq!(b.app.dialog.as_ref().unwrap().text(SAID), "One");
     }
     #[test]
     fn a_conversation_of_a_slide() {

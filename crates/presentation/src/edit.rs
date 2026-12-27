@@ -264,6 +264,8 @@ pub struct Layout {
     pub name: String,
     /// Name of its master, or its place among them.
     master: String,
+    /// What it is for, if it says it: `title`, `obj`, `secHead`…
+    kind: String,
     bookmarks: Vec<(String, Option<String>)>,
 }
 /// Copied shapes, with the relationships they use.
@@ -668,7 +670,8 @@ impl Editor {
                     .map(|p| (p.attr("type").unwrap_or("obj").to_string(), p.attr("idx").map(String::from)))
                     .filter(|m| !matches!(m.0.as_str(), "dt" | "ftr" | "sldNum" | "hdr"))
                     .collect();
-                v.push(Layout { part: l.target.clone(), name, master: master.clone(), bookmarks });
+                let kind = d.attr("type").unwrap_or_default().to_string();
+                v.push(Layout { part: l.target.clone(), name, master: master.clone(), kind, bookmarks });
             }
         }
         v

@@ -19,6 +19,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 
 ### Fixed
+- RustyImpress: "Use Destination Theme" pastes slides with the design of the one before them. After pasting some with their own design, it took that one.
+- RustyImpress: slides pasted go after all those chosen, and not after the first of them.
+- RustyImpress: a design applied to a presentation gives each slide the layout that serves the same purpose. A title with text could get that of the heading of a section.
+- RustyImpress: the columns and rows of a table change with it when its slide goes to a presentation with another size.
+- RustyImpress: cells without a fill are not blue in LibreOffice when saved as ODP.
+- RustyImpress: a photo album goes in the order of its numbers: "photo 2" before "photo 10".
+- Several letters typed in an open list choose the entry that begins with all of them: "A1" went to A5.
 - **RustyImpress: a slide duplicated in a presentation of another program keeps its pictures.** When its slides are not in the folder where PowerPoint puts them, the copy lost them, and its layout, and was saved without them.
 - RustyImpress: in the dialogs that choose slides, the arrows and Page Down no longer mark one and take away the numbers that were typed.
 - Insert > Table with the keyboard alone opens the grid under its button, or beside its menu, with the first cell chosen. It could open in the corner of the window.
@@ -47,6 +54,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: automatic hyphenation splits a text that does not say its language by the language it is in, not by the one in the preferences.
 
 ### Added
+- **RustyImpress: any comment of a slide can be answered**, and not only those of the newest PowerPoint. The answers are kept in the file as PowerPoint 2013 and later read them.
 - **RustyImpress: PowerPoint's zooms of a slide, of a section and of a summary work.** They are seen with their picture and kept when saving; in the show, a click comes near the slide, and after the last one it goes back.
   Insert > Zoom puts them, and makes their pictures again: a summary is a slide with a picture of each part, that become sections. An ODP keeps them as pictures with a link, and says so.
 - **A document whose name is almost as long as a disk takes can be saved.** The temporary file beside it had a longer one, and it failed; so did the copy of the previous version.
