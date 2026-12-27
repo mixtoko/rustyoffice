@@ -19,8 +19,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 
 ### Fixed
+- **Windows: the shortcuts with Ctrl+Alt do something.** Those of a letter that writes nothing with AltGr, which are most of them, were not heard: a comment (Ctrl+Alt+C), a footnote (Ctrl+Alt+F), a link (Ctrl+Alt+K).
 - RustyImpress and RustyDraw: in a turned shape, the red line of a word goes under it, and so does the right button on it. A link in one is clicked where it is seen, in the show and in the PDF.
-- **What is not saved is kept when the session closes.** Told to end (the session closes, the computer goes off, the terminal it was started from is closed) or left without its window server, the program ended at once and what had been written since the last recovery copy was lost. Now it leaves a copy of everything first, also of what is half written in a cell, a header or a comment, and offers it the next time. Not on Windows yet.
+- **What is not saved is kept when the session closes.** Told to end (the session closes, the computer goes off, the terminal it was started from is closed) or left without its window server, the program ended at once and what had been written since the last recovery copy was lost. Now it leaves a copy of everything first, also of what is half written in a cell, a header or a comment, and offers it the next time.
 - **RustyCalc: Remove Duplicates with only some columns of a list selected takes whole rows away.** It took the cells of those columns alone, and what was left no longer matched the rest. The dialog says so, and it can be turned off.
 - RustyWriter: Enter at the start of a table that begins the document makes room over it; there was no way to write there.
 - **RustyCalc: shapes over the cells are drawn as they are**: what is behind a half-transparent one is seen, and so are gradients, patterns, dashes and shadows. They were of one solid colour, and an ODS lost them. Changing

@@ -36,6 +36,9 @@ mod print_win;
 #[path = "platform/shell_win.rs"]
 mod shell_win;
 #[cfg(any(windows, clip_check))]
+#[path = "platform/end_win.rs"]
+mod end_win;
+#[cfg(any(windows, clip_check))]
 #[path = "platform/typed_win.rs"]
 mod typed_win;
 #[cfg(any(windows, clip_check, test))]

@@ -1084,10 +1084,10 @@ impl<P: Screen> Frame<P> {
                         },
                     },
                     WinitKey::Character(s) => match s.chars().next() {
-                        Some(c) => Key::Char(typed::shortcut(typed::plain(c, &event, self.mods).to_lowercase().next().unwrap_or(c), &event.physical_key, self.mods.ctrl)),
+                        Some(c) => Key::Char(typed::shortcut(typed::bare(&event, self.mods).unwrap_or(c).to_lowercase().next().unwrap_or(c), &event.physical_key, self.mods.ctrl)),
                         None => return,
                     },
-                    _ => match typed::from_text(event.text.as_deref(), self.mods.ctrl) {
+                    _ => match typed::bare(&event, self.mods).map(|c| Key::Char(typed::shortcut(c, &event.physical_key, true))).or_else(|| typed::from_text(event.text.as_deref(), self.mods.ctrl)) {
                         Some(k) => k,
                         None => return,
                     },

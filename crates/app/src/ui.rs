@@ -252,7 +252,6 @@ pub enum Event {
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     Quit,
     /// The program is told to end (the session closes, the computer goes off): nobody will answer anything.
-    #[cfg_attr(not(unix), allow(dead_code))]
     End,
     /// Text that no key says: from the emoji panel, dictation or another program (Windows, macOS).
     #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]

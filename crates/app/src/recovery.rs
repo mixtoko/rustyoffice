@@ -405,6 +405,7 @@ impl Store {
         // After what is in the queue: removing the last copy takes the session away.
         self.send(Box::new(move || {
             let _ = tx.send((|| {
+                let _alone = alone(&dir);
                 // While it can still be left as it was.
                 let b = std::fs::read(&copy)?;
                 std::fs::create_dir_all(&dir)?;
@@ -435,6 +436,7 @@ impl Store {
         std::fs::read(&h.copy).map_err(|e| taken(&e))
     }
     pub fn discard(&self, h: &Orphan) {
+        let _alone = alone(&self.dir);
         let _ = std::fs::remove_file(h.token());
         let _ = std::fs::remove_file(&h.copy);
         self.clean_session(h.key);
@@ -459,6 +461,28 @@ impl Store {
     }
 }
 
+/// While it is kept nobody else takes or discards a copy. Windows renames and deletes what was opened, even if
+/// it has another name by then: two that take the same one at once would both have it, and whoever discards it
+/// would delete it from under the other. The system removes the file when it is closed, whatever way that is.
+/// If it cannot be had soon, it goes on without it.
+#[cfg(windows)]
+fn alone(dir: &Path) -> Option<std::fs::File> {
+    use std::os::windows::fs::OpenOptionsExt;
+    const DELETE_ON_CLOSE: u32 = 0x0400_0000;
+    let mut o = std::fs::File::options();
+    o.write(true).create(true).truncate(false).share_mode(0).custom_flags(DELETE_ON_CLOSE);
+    for _ in 0..400 {
+        match o.open(dir.join("recuperando")) {
+            Ok(f) => return Some(f),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return None,
+            Err(_) => std::thread::sleep(Duration::from_millis(5)),
+        }
+    }
+    None
+}
+/// The others go by the name: whoever comes second does not find it.
+#[cfg(not(windows))]
+fn alone(_: &Path) {}
 /// What another window has recovered is not there any more.
 fn taken(e: &std::io::Error) -> String {
     if e.kind() == std::io::ErrorKind::NotFound { "otra ventana ya la ha recuperado".into() } else { e.to_string() }
@@ -624,7 +648,8 @@ mod tests {
         a.wait(Duration::from_secs(9));
         let b = Store::new(d.clone());
         assert_eq!((b.life(a.key), b.orphans().len()), (Life::Alive, 0));
-        std::fs::copy(d.join(format!("sesion-{}", a.key)), d.join("sesion-18000000000000000000")).unwrap();
+        // As that one, which cannot be read on Windows while it is locked.
+        put("sesion-18000000000000000000".into(), &format!("pid={}\ninicio={}\nlugar={}\n", a.pid, a.start, crate::file_lock::place()));
         assert_eq!(b.life(18_000_000_000_000_000_000), Life::Dead);
         a.finalize();
         let _ = std::fs::remove_dir_all(d);
