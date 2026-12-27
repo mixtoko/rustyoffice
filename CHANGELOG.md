@@ -20,7 +20,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   and, in Spanish, Ctrl+Alt+O and Ctrl+Alt+L put a footnote and an endnote.
 
 ### Added
-- **A small bar with the font, the size, bold, colors and lists comes up beside a text chosen with the mouse**, in RustyWriter, in slides and in a cell being written. It is faint until the mouse goes to it, leaves with the keyboard or by going away, and can be turned off in Preferences > Writing. It does not come up with a screen reader.
+- **A small bar with the font, the size, bold, colors and lists comes up beside a text chosen with the mouse**, in RustyWriter, in slides and in a cell being written. It is faint until the mouse goes to it, leaves with the keyboard or by going away, and can be turned off in Preferences > Writing. Screen readers do not hear of it.
 - RustyCalc: the names of the workbook and of its tables are offered while a formula is typed, with the functions.
 - **RustyWriter: a click over a column of a table chooses it, and one beside a row, the row**; two clicks on the edge of a column make it as wide as its text needs. Chosen cells are painted whole, also the empty ones, and not only their text.
 - RustyCalc: "Values Only" is in the menu of the cells, without opening Paste Only.

@@ -177,8 +177,6 @@ pub trait Screen {
     fn access_tree(&mut self) -> accesskit::TreeUpdate {
         crate::ui::access::window_only(&self.title())
     }
-    /// Something reads the screen, or no longer does.
-    fn reader(&mut self, _on: bool) {}
     /// Text being composed with an input method, and the part it marks.
     fn compose(&mut self, _text: String, _mark: Option<(usize, usize)>) {}
     /// Where the text cursor is.
@@ -390,9 +388,6 @@ impl Screen for App {
     }
     fn access_tree(&mut self) -> accesskit::TreeUpdate {
         App::access_tree(self)
-    }
-    fn reader(&mut self, on: bool) {
-        App::reader(self, on)
     }
     fn compose(&mut self, text: String, mark: Option<(usize, usize)>) {
         App::compose(self, text, mark)

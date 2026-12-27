@@ -52,11 +52,19 @@ fn faint(c: u32, paper: u32) -> u32 {
 }
 
 impl App {
+    /// Which of the areas are its buttons. A screen reader does not hear of them.
+    pub(in crate::ui) fn mini_bar_areas(&self) -> std::ops::Range<usize> {
+        self.ribbon.mini.areas.0..self.ribbon.mini.areas.1
+    }
+    /// The areas are being made again.
+    pub(in crate::ui) fn mini_bar_new_frame(&mut self) {
+        self.ribbon.mini.areas = (0, 0);
+    }
+    /// Outside of painting: what was under it can be pressed at once.
     pub(in crate::ui) fn hide_mini_bar(&mut self) {
         self.ribbon.mini.by = None;
         if self.ribbon.mini.at.take().is_some() {
             let (a, b) = self.ribbon.mini.areas;
-            // What is under it can be pressed at once.
             self.areas.iter_mut().take(b).skip(a).for_each(|z| z.0 = [0.; 4]);
         }
     }
@@ -82,7 +90,7 @@ impl App {
     }
     /// The button of the mouse was let go: the bar comes up if there is a text chosen with it.
     pub(in crate::ui) fn mini_bar_release(&mut self, (x, y): (f32, f32), selecting: bool) {
-        if !std::mem::take(&mut self.ribbon.mini.on_text) || !selecting || !wanted() || self.screen_reader() || self.modal() || self.is_reading() || !self.has_text_selection() {
+        if !std::mem::take(&mut self.ribbon.mini.on_text) || !selecting || !wanted() || self.modal() || self.is_reading() || !self.has_text_selection() {
             return;
         }
         let up = y < self.pressed.1;
@@ -125,7 +133,9 @@ impl App {
     pub(in crate::ui) fn paint_mini_bar(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
         let Some((tab, by)) = self.ribbon.mini.by else { return };
         if self.tabs.get(self.current).map(|p| p.id) != Some(tab) || self.covered() || !self.mini_bar_waits() && !self.has_text_selection() {
-            return self.hide_mini_bar();
+            // The areas are already those of this frame: there is none of its own among them.
+            (self.ribbon.mini.by, self.ribbon.mini.at) = (None, None);
+            return;
         }
         let k = self.menus_kind();
         let mut v = vec![];
@@ -169,9 +179,11 @@ impl App {
         self.areas.push((c, Action::MenuOff));
         let mut now = self.appearance();
         let help = self.help.take();
-        for b in &v {
-            self.paint_button(o, b, (c[0], c[1]), &mut now, &[], t);
-        }
+        access::unsaid(|| {
+            for b in &v {
+                self.paint_button(o, b, (c[0], c[1]), &mut now, &[], t);
+            }
+        });
         self.ribbon.mini.areas.1 = self.areas.len();
         // Under it, and not where that of the ribbon goes.
         self.help = self.help.take().map(|h| (h.0, h.1, c[1] + c[3] + 4.)).or(help);
@@ -251,13 +263,41 @@ mod tests {
         assert!((p[0] - at.0).abs() < 60. && (p[1] - at.1).abs() < 30., "{p:?} {at:?}");
     }
     #[test]
-    fn not_with_a_screen_reader() {
+    fn a_screen_reader_does_not_hear_of_it() {
+        crate::a11y::set_on(true);
         let mut b = written(Action::NewDocument, "uno dos tres");
         let l = first_line(&b);
         let y = l[1] + l[3] / 2.;
-        b.app.reader(true);
+        let said = |b: &mut Bench| {
+            let t = b.app.access_tree();
+            let v: Vec<_> = t.nodes.iter().filter_map(|n| Some((n.1.role(), n.1.label()?.to_string(), n.1.bounds()?))).collect();
+            (v, t.focus)
+        };
         drag(&mut b, (l[0] + 1., y), (l[0] + l[2] - 1., y));
-        assert!(b.app.has_text_selection() && b.app.ribbon.mini.at.is_none());
+        assert!(b.app.ribbon.mini.at.is_some());
+        let with = said(&mut b);
+        // The same selection without it.
+        b.app.hide_mini_bar();
+        b.paint();
+        assert!(b.app.ribbon.mini.at.is_none() && b.app.has_text_selection());
+        let without = said(&mut b);
+        crate::a11y::set_on(false);
+        assert_eq!(with, without);
+    }
+    #[test]
+    fn leaving_while_painting_kills_no_button() {
+        let mut b = written(Action::NewDocument, "uno dos tres");
+        let l = first_line(&b);
+        let y = l[1] + l[3] / 2.;
+        drag(&mut b, (l[0] + 1., y), (l[0] + l[2] - 1., y));
+        assert!(b.app.ribbon.mini.at.is_some());
+        // Another document, with other buttons: it goes when painting.
+        b.app.make(Action::New);
+        b.app.ribbon.mini.by = b.app.ribbon.mini.by.or(Some((u64::MAX, By { x: 0., top: 0., bottom: 0., under: false })));
+        b.app.ribbon.mini.at = Some([0., 0., 10., 10.]);
+        b.paint();
+        assert!(b.app.ribbon.mini.at.is_none() && b.app.ribbon.mini.by.is_none());
+        assert!(b.app.areas.len() > 20 && b.app.areas.iter().all(|z| z.0 != [0.; 4]));
     }
     #[test]
     fn in_a_cell_and_in_a_slide() {
