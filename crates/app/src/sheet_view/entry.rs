@@ -132,6 +132,12 @@ fn digits(n: f64) -> Option<u32> {
     let whole = n.fract() == 0. && n.abs() < 1e11;
     whole.then(|| (n.abs() as u64).checked_ilog10().unwrap_or(0) + 1 + (n < 0.) as u32)
 }
+/// Whether a text is a number that is not to be calculated with, such as an account or a card: one that is cut looks
+/// like another.
+fn is_code(s: &str) -> bool {
+    let digits = s.bytes().filter(u8::is_ascii_digit).count();
+    s.len() <= 40 && digits >= 6 && 2 * digits >= s.len() && s.bytes().all(|b| b.is_ascii_digit() || b.is_ascii_uppercase() || matches!(b, b' ' | b'-' | b'.' | b'/'))
+}
 impl SheetView {
     /// Widths for the columns whose numbers would be shown as `###`, or as 6,1E+08, in these ranges. Only for
     /// columns with the default width: the ones set by a person stay as they are.
@@ -142,9 +148,17 @@ impl SheetView {
         let mut first = vec![];
         let mut whole: HashMap<(u16, u16), (u32, u32, spreadsheet::Cell)> = HashMap::new();
         let mut ends: HashMap<(u16, u16), [(f64, u32, spreadsheet::Cell); 2]> = HashMap::new();
+        // Accounts and codes that are kept as texts.
+        let (mut codes, mut looked) = (vec![], 0);
         for r in ranges {
             for (fi, x) in h.in_range(*r) {
                 if x.kind != Kind::Num {
+                    if looked < MAX_MEASURED && matches!(x.kind, Kind::SharedStr | Kind::Inline) {
+                        looked += 1;
+                        if is_code(l.raw(&h, x)) {
+                            codes.push((fi, x.col as u32));
+                        }
+                    }
                     continue;
                 }
                 if l.styles.format(x.style).is_general() {
@@ -196,6 +210,12 @@ impl SheetView {
             match v.iter_mut().find(|x| x.0 == c) {
                 Some(x) => x.2 = x.2.max(w),
                 None => v.push((c, c, w)),
+            }
+        }
+        for x in self.grow_texts(i, &codes, f) {
+            match v.iter_mut().find(|y| y.0 == x.0) {
+                Some(y) => y.2 = y.2.max(x.2),
+                None => v.push(x),
             }
         }
         self.grown.extend(v.iter().map(|x| (i, x.0)));
