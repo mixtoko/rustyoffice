@@ -677,6 +677,10 @@ impl WordView {
         }
         self.after_change(c);
         self.set_sel(s);
+        // In a note that has just come, on a page far from the one where its number is.
+        if self.sel.is_none() && self.look_beside(f, s.1) {
+            self.set_sel(s);
+        }
         // Not on the pages laid out until now.
         if self.sel.is_none() && self.finish_layout() {
             self.set_sel(s);

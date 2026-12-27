@@ -460,6 +460,15 @@ impl WordView {
             self.blank_again();
         }
     }
+    /// With pages still being made, those where a place has to be, by the note next to it.
+    pub(super) fn look_beside(&mut self, f: &mut Fonts, s: TextPos) -> bool {
+        let Some(e) = self.editing.as_ref().filter(|e| e.checkpoints.stale().is_some()) else { return false };
+        let Some(p) = e.ed.note_beside(s.p) else { return false };
+        let Some(i) = self.pos_of(TextPos { p, i: 0 }).map(|p| p.page_idx) else { return false };
+        let n = self.pages_seen() + 2;
+        self.approximate(f, i.saturating_sub(1), n);
+        self.pos_of(s).is_some()
+    }
     /// Before going to an end of the text (`edge`) with pages still being made: what will be seen
     /// there is laid out from the closest milestone, and the rest goes on in the other thread.
     /// Waits for it if that place cannot be shown yet.

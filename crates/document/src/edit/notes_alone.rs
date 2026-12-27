@@ -93,6 +93,15 @@ fn listed(b: &[Block]) -> bool {
 }
 
 impl Editor {
+    /// The first paragraph of the note of the same kind that goes before or after the one of a paragraph.
+    pub fn note_beside(&self, p: u32) -> Option<u32> {
+        let i = (*self.groups.get(&p)? as usize).checked_sub(1)?;
+        let kind = self.doc.notes.get(i)?.final_;
+        let near = self.doc.notes[..i].iter().rev().find(|n| n.final_ == kind).or_else(|| self.doc.notes[i + 1..].iter().find(|n| n.final_ == kind))?;
+        let mut v = vec![];
+        ids_of(near, &mut v);
+        v.first().copied()
+    }
     /// Reads again a paragraph of the body that has not the notes it had. `parts`: the ones that came
     /// to their part or left it. Returns its section and block.
     pub(super) fn reread_marks(&mut self, old: &Elem, new: &Elem, parts: &[(bool, String)]) -> Option<(usize, usize)> {
@@ -298,20 +307,20 @@ mod tests {
         let mut e = noted(20);
         let marks = |e: &Editor| e.doc.notes.iter().filter(|n| !n.final_).map(|n| n.mark.clone()).collect::<Vec<_>>();
         let s = at(&e, 10, 4);
-        assert_eq!(alone(&mut e, |e| drop(e.insert_note(s, false).unwrap())), (Change::Notes(0, 10), 11));
+        assert_eq!(alone(&mut e, |e| _ = e.insert_note(s, false).unwrap()), (Change::Notes(0, 10), 11));
         assert_eq!(marks(&e), (1..22).map(|n| n.to_string()).collect::<Vec<_>>());
-        assert_eq!(alone(&mut e, |e| drop(e.undo(false))), (Change::Notes(0, 10), 10));
-        assert_eq!(alone(&mut e, |e| drop(e.undo(true))), (Change::Notes(0, 10), 11));
+        assert_eq!(alone(&mut e, |e| _ = e.undo(false)), (Change::Notes(0, 10), 10));
+        assert_eq!(alone(&mut e, |e| _ = e.undo(true)), (Change::Notes(0, 10), 11));
         // Another before it, and both deleted with the letters that they are in.
         let s = at(&e, 10, 2);
-        assert_eq!(alone(&mut e, |e| drop(e.insert_note(s, true).unwrap())), (Change::Notes(0, 10), 11));
+        assert_eq!(alone(&mut e, |e| _ = e.insert_note(s, true).unwrap()), (Change::Notes(0, 10), 11));
         let (a, b) = (at(&e, 10, 1).0, at(&e, 10, 8).0);
-        assert_eq!(alone(&mut e, |e| drop(e.delete((a, b)).unwrap())), (Change::Notes(0, 10), 20));
+        assert_eq!(alone(&mut e, |e| _ = e.delete((a, b)).unwrap()), (Change::Notes(0, 10), 20));
         assert_eq!(e.doc.notes.len(), 40);
-        assert_eq!(alone(&mut e, |e| drop(e.undo(false))), (Change::Notes(0, 10), 22));
+        assert_eq!(alone(&mut e, |e| _ = e.undo(false)), (Change::Notes(0, 10), 22));
         // The letters after it do not touch them.
         let s = at(&e, 10, 0);
-        assert_eq!(alone(&mut e, |e| drop(e.write(s, "x", &[]).unwrap())), (Change::Paragraph(0, 10), 0));
+        assert_eq!(alone(&mut e, |e| _ = e.write(s, "x", &[]).unwrap()), (Change::Paragraph(0, 10), 0));
         let f = Editor::new(e.bytes().unwrap()).unwrap();
         assert_eq!(marks(&f), marks(&e));
     }
@@ -321,9 +330,9 @@ mod tests {
         let k = e.doc.notes.iter().enumerate().filter(|n| n.1.final_).nth(6).unwrap().0;
         let id = block_id(&e.doc.notes[k].blocks[0]);
         let c = TextPos { p: id, i: e.len(id) };
-        assert_eq!(alone(&mut e, |e| drop(e.write((c, c), "word", &[]).unwrap())).0, Change::End { at: (0, 6), block: 6, more: 0 });
+        assert_eq!(alone(&mut e, |e| _ = e.write((c, c), "word", &[]).unwrap()).0, Change::End { at: (0, 6), block: 6, more: 0 });
         let c = TextPos { p: id, i: e.len(id) - 1 };
-        assert_eq!(alone(&mut e, |e| drop(e.split((c, c)).unwrap())).0, Change::End { at: (0, 6), block: 6, more: 1 });
+        assert_eq!(alone(&mut e, |e| _ = e.split((c, c)).unwrap()).0, Change::End { at: (0, 6), block: 6, more: 1 });
         e.undo(false);
         assert!(e.reread_alone);
         // The footnotes too, once they go there.
@@ -341,8 +350,8 @@ mod tests {
         for i in [0, 1, 7, 12, 17] {
             let s = at(&e, 3, i);
             e.take_change();
-            assert_eq!(alone(&mut e, |e| drop(e.split(s).unwrap())).0, Change::Split(0, 3), "{i}");
-            assert_eq!(alone(&mut e, |e| drop(e.undo(false))).0, Change::Join(0, 3), "{i}");
+            assert_eq!(alone(&mut e, |e| _ = e.split(s).unwrap()).0, Change::Split(0, 3), "{i}");
+            assert_eq!(alone(&mut e, |e| _ = e.undo(false)).0, Change::Join(0, 3), "{i}");
         }
     }
 }
