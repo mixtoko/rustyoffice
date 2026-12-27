@@ -7,6 +7,8 @@ use ooxml::format::Format;
 /// Rows looked at to find the first number of a range, below its title.
 const ROWS: u32 = 8;
 const DEPTH: usize = 32;
+/// What finding a value of a pivot table can cost, to take its format.
+const PIVOT_COST: u64 = 50_000;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Sort {
@@ -218,6 +220,11 @@ fn of<'a>(l: &'a Workbook, i: usize, e: &Expr, depth: usize) -> Option<&'a Forma
             "SUMIF" | "AVERAGEIF" => go(v.get(2).or(v.first())?),
             "IF" => go(v.get(1)?).or_else(|| go(v.get(2)?)),
             "SUMPRODUCT" => v.iter().map(go).reduce(product)?,
+            "GETPIVOTDATA" => {
+                // Only when the formula is written, and not at any price.
+                let (h, f, c) = crate::eval::Ctx::limited(l, l.sheets.get(i)?, (0, 0), PIVOT_COST).pivot_cell(v).ok()?;
+                Some(l.styles.format(h.style(f, c))).filter(|f| !f.is_general() && !f.is_text())
+            }
             "XLOOKUP" => match v.get(2)? {
                 Expr::R(r) => cells(l, i, r, None, true),
                 _ => None,

@@ -3316,7 +3316,7 @@ impl App {
         }
         let d = match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Sheet(v)) if self.ctrl_pressed => {
-                let d = v.link_at(x, y)?;
+                let d = v.link_pressed_at(x, y)?;
                 if d.starts_with('#') {
                     v.go_to_reference(&d);
                     return None;

@@ -600,7 +600,6 @@ impl Editor {
     }
     /// Widths that follow from the last change: undone with it, without a step of their own.
     pub fn grow_widths(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, f32)]) -> R<()> {
-        crate::protection::allowed(&l.sheets[i], crate::protection::Permission::FormatColumns)?;
         let v: Vec<(u32, u32, f32)> = v.iter().map(|(a, b, w)| (*a, *b, w.clamp(0., 1790.))).collect();
         self.widths_after(l, i, &v);
         Ok(())

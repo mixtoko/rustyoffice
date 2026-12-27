@@ -1709,7 +1709,7 @@ fn the_looks_of_shapes_go_to_ods() {
         assert_eq!(stops(3), of(&[(0, "FFFFFF", half), (100_000, "0000FF", half)]));
         assert_eq!(g(3).child("path").unwrap().attr("path"), Some("circle"));
         let p = s[4].look.as_ref().unwrap().child("pattFill").unwrap();
-        assert_eq!((p.attr("prst"), p.child("fgClr").unwrap().children[0].attr("val"), p.child("bgClr").unwrap().children[0].attr("val")), (Some("upDiag"), Some("CC0000"), Some("FFFF00")));
+        assert_eq!((p.attr("prst"), p.child("fgClr").unwrap().children[0].attr("val"), p.child("bgClr").unwrap().children[0].attr("val")), (Some("wdUpDiag"), Some("CC0000"), Some("FFFF00")));
         let d = s[5].look.as_ref().unwrap().path(&["effectLst", "outerShdw"]).unwrap();
         assert!((d.num::<i64>("dist").unwrap() - 63_500).abs() < 100 && (d.num::<i64>("dir").unwrap() - 2_700_000).abs() < 9_000 && (d.num::<i64>("blurRad").unwrap() - 50_800).abs() < 400);
         assert_eq!((d.children[0].attr("val"), d.children[0].child("alpha").unwrap().attr("val")), (Some("102030"), Some("40000")));

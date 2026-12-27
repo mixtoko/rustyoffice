@@ -1,7 +1,7 @@
 //! Fills and effects of the shapes over the cells of a sheet: `xdr:sp` and `draw:custom-shape` say them with
 //! the same words as those of a slide.
 use super::dom::{self, El, Xml};
-use super::model::{Color, Gradient, Rect};
+use super::model::{Color, Gradient, Hatch, Rect};
 use super::{hatch, look, read_odp, read_pptx, write_odp, write_pptx};
 use ooxml::theme::Theme;
 use ooxml::xml::Node;
@@ -18,6 +18,45 @@ fn place(named: &mut BTreeMap<String, String>, kind: &str, inside: &str) -> Stri
     let name = format!("{}_{:016x}", if kind == "opacity" { "Transparencia" } else { "Fondo" }, ooxml::fingerprint(inside.as_bytes()));
     named.entry(name.clone()).or_insert_with(|| format!("<draw:{kind} draw:name=\"{name}\" {inside}</draw:{kind}>"));
     name
+}
+/// The lines that stand for a pattern of dots, bricks or checks, as LibreOffice chooses them.
+fn dotted(prst: &str) -> (f32, i64, u8) {
+    let (angle, hundredths, lines) = match prst {
+        "pct5" => (45., 25, 1),
+        "pct10" | "divot" => (45., 20, 1),
+        "pct20" => (45., 25, 2),
+        "pct25" | "openDmnd" => (45., 20, 2),
+        "pct30" => (45., 18, 2),
+        "pct40" | "weave" | "lgConfetti" => (45., 15, 2),
+        "pct60" => (45., 13, 3),
+        "pct70" => (45., 11, 3),
+        "pct75" => (45., 10, 3),
+        "pct80" => (45., 7, 3),
+        "pct90" => (45., 5, 3),
+        "horzBrick" => (0., 30, 2),
+        "diagBrick" | "dotDmnd" => (45., 30, 2),
+        "smCheck" => (45., 5, 2),
+        "lgCheck" | "solidDmnd" => (45., 10, 2),
+        "dotGrid" => (0., 40, 2),
+        "sphere" => (0., 10, 3),
+        "plaid" => (0., 15, 3),
+        "trellis" | "smConfetti" => (45., 8, 2),
+        "zigZag" => (0., 8, 1),
+        "wave" => (0., 10, 1),
+        "shingle" => (135., 15, 1),
+        _ => (45., 13, 2),
+    };
+    (angle, hundredths * 3600, lines)
+}
+/// The name of the lines of a pattern: it says which one it is, and what the lines were, to know it again.
+fn pattern_name(prst: &str, h: &Hatch) -> String {
+    let prst: String = prst.chars().filter(char::is_ascii_alphanumeric).take(20).collect();
+    format!("Trama_{prst}_{:016x}", ooxml::fingerprint(hatch::odf_def("", h).as_bytes()))
+}
+/// The pattern that some lines stand for, if nobody has changed them.
+fn pattern_of<'a>(name: &'a str, h: &Hatch) -> Option<&'a str> {
+    let prst = name.strip_prefix("Trama_")?.split_once('_')?.0;
+    (!prst.is_empty() && pattern_name(prst, h) == name).then_some(prst)
 }
 /// The attributes of the fill of an `spPr` that has a gradient or a pattern; those of one colour are not for this.
 pub(crate) fn to_odf(sp: &Node, theme: &Theme, b: &Rect, named: &mut BTreeMap<String, String>) -> Option<String> {
@@ -39,13 +78,11 @@ pub(crate) fn to_odf(sp: &Node, theme: &Theme, b: &Rect, named: &mut BTreeMap<St
     let of = |k: &str| f.child(k).and_then(|x| read_pptx::color(theme, x, None));
     let (fg, bg) = (of("fgClr").unwrap_or(Color::from_rgb(0)), of("bgClr").filter(|c| c.alpha > 0.));
     let prst = f.attr("prst").unwrap_or("");
-    let Some(h) = hatch::from_pattern(prst, fg, bg, None) else {
-        // Dots and bricks are the colour that they look like from afar.
-        let part = prst.strip_prefix("pct").and_then(|p| p.parse::<f64>().ok()).filter(|p| (0. ..=100.).contains(p)).unwrap_or(50.) / 100.;
-        let c = bg.map_or(fg.rgb & 0xFF_FFFF, |b| ooxml::theme::mix(b.rgb & 0xFF_FFFF, fg.rgb & 0xFF_FFFF, part));
-        return Some(format!(" draw:fill=\"solid\" draw:fill-color=\"{}\"", write_odp::hex(c)));
-    };
-    let name = format!("Trama_{:016x}", ooxml::fingerprint(hatch::odf_def("", &h).as_bytes()));
+    let h = hatch::from_pattern(prst, fg, bg, None).unwrap_or_else(|| {
+        let (angle, distance, lines) = dotted(prst);
+        Hatch { color: fg, background: bg, angle, distance, lines }
+    });
+    let name = pattern_name(prst, &h);
     named.entry(name.clone()).or_insert_with(|| hatch::odf_def(&name, &h));
     let under = bg.map_or("false".into(), |c| format!("true\" draw:fill-color=\"{}", write_odp::hex(c.rgb)));
     let see = bg.filter(|c| c.alpha < 0.999).map_or(String::new(), |c| format!(" draw:opacity=\"{}%\"", (c.alpha * 100.).round()));
@@ -94,7 +131,8 @@ pub(crate) fn from_odf(prop: &Prop, named: &Named, b: &Rect) -> Option<String> {
     match prop("fill").as_deref() {
         Some("hatch") => {
             let under = (prop("fill-hatch-solid").as_deref() == Some("true")).then(|| Color { rgb: color(), alpha, auto: false });
-            write_pptx::pattern(&mut x, &hatch::from_odf(&of("fill-hatch-name", "hatch")?, under));
+            let (h, name) = (hatch::from_odf(&of("fill-hatch-name", "hatch")?, under), prop("fill-hatch-name")?);
+            write_pptx::pattern(&mut x, &h, pattern_of(&name, &h));
         }
         fill => {
             let veil = prop("opacity-name").filter(|n| !n.is_empty()).and_then(|_| of("opacity-name", "opacity"));
@@ -115,4 +153,28 @@ pub(crate) fn from_odf(prop: &Prop, named: &Named, b: &Rect) -> Option<String> {
         }
     }
     Some(x.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Dots and bricks are lines in ODF, as LibreOffice writes them, and themselves again on the way back.
+    #[test]
+    fn patterns_there_and_back() {
+        let theme = Theme::default();
+        let b = Rect { w: 900_000, h: 600_000, ..Default::default() };
+        for prst in ["pct5", "pct50", "pct90", "horzBrick", "diagBrick", "smCheck", "weave", "wave", "wdUpDiag", "dkHorz", "diagCross"] {
+            let x = format!("<spPr><pattFill prst=\"{prst}\"><fgClr><srgbClr val=\"C00000\"/></fgClr><bgClr><srgbClr val=\"FFFF99\"/></bgClr></pattFill></spPr>");
+            let mut named = BTreeMap::new();
+            let said = to_odf(&Node::read(x.as_bytes()).unwrap(), &theme, &b, &mut named).unwrap();
+            let (name, d) = named.into_iter().next().unwrap();
+            assert!(said.contains("draw:fill=\"hatch\"") && said.contains(&name) && said.contains("#ffff99"), "{said}");
+            let back = |d: &str| from_odf(&|k| Some(match k { "fill" => "hatch", "fill-hatch-solid" => "true", "fill-color" => "#ffff99", "fill-hatch-name" => &name, _ => return None }.into()), &|_, _| Some(d.replace("<draw:hatch", "<draw:hatch xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\"")), &b).unwrap();
+            assert!(back(&d).contains(&format!("prst=\"{prst}\"")) && back(&d).contains("C00000"), "{}", back(&d));
+            // With other lines it is no longer that one.
+            let other = back(&d.replace("#c00000", "#00c000"));
+            assert!(!other.contains(prst) || hatch::of_preset(prst).is_some(), "{other}");
+        }
+    }
 }

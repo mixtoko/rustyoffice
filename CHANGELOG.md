@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- RustyCalc: the message typed for a cell in *Data Validation* is shown when it is chosen, as in Excel. A box had to be ticked too.
+- RustyCalc: the results of a data table have the format of their formula, and the scenario summary closes its dialog.
 - **RustyImpress: going through slides with photos is faster**: a photo is brought to its size on the screen in two thirds of the time.
 - Every application takes 3 to 6 MB less memory when it starts: the code that runs then is together again.
 - **A format asked for with the cursor inside a word is for the whole word**, without selecting it, in RustyWriter and RustyImpress, as in Word, PowerPoint and LibreOffice. It was only for what was typed next.
@@ -21,6 +23,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: F4 (*Repeat*) after deleting deletes again, and after pasting or cutting does it again; a letter corrected while typing is no longer in what is typed again.
 
 ### Fixed
+- **RustyCalc: putting the filter buttons, or taking them away, leaves the rows hidden by hand or by the outline as they are.** It showed them all.
+- **RustyCalc: a total with decimals makes its column grow** instead of being seen as 1.17E+09, and a date typed in a protected sheet too, instead of #####.
+- RustyCalc: dotted and brick patterns are kept in an ODS, as the closest hatch in LibreOffice and exactly when opened again here.
+- RustyCalc: GETPIVOTDATA has the format of the table, and INDIRECT follows a sheet whose name changes.
+- RustyCalc: a screen reader says the name of each field of a dialog. *Code* was read as *Date*, and others as an option of the list beside them.
 - **Windows: the shortcuts with Ctrl+Alt do something.** Those of a letter that writes nothing with AltGr, which are most of them, were not heard: a comment (Ctrl+Alt+C), a footnote (Ctrl+Alt+F), a link (Ctrl+Alt+K).
 - RustyImpress and RustyDraw: in a turned shape, the red line of a word goes under it, and so does the right button on it. A link in one is clicked where it is seen, in the show and in the PDF.
 - **What is not saved is kept when the session closes.** Told to end (the session closes, the computer goes off, the terminal it was started from is closed) or left without its window server, the program ended at once and what had been written since the last recovery copy was lost. Now it leaves a copy of everything first, also of what is half written in a cell, a header or a comment, and offers it the next time.
@@ -46,6 +53,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: automatic hyphenation splits a text that does not say its language by the language it is in, not by the one in the preferences.
 
 ### Added
+- RustyCalc: VSTACK, HSTACK, TOCOL and TOROW take the same cells of several sheets, `=VSTACK(Jan:Dec!A2:D7)`, as in Excel.
+- RustyCalc: a cell with HYPERLINK is a link that can be followed with Ctrl+click, and one to a sheet can be typed without its `#`: `Sheet2!B3`.
 - **RustyImpress: PowerPoint's zooms of a slide, of a section and of a summary work.** They are seen with their picture and kept when saving; in the show, a click comes near the slide, and after the last one it goes back.
   Insert > Slide Zoom… puts them, and Update Zoom Pictures makes their pictures again. An ODP keeps them as pictures with a link, and says so.
 - **A document whose name is almost as long as a disk takes can be saved.** The temporary file beside it had a longer one, and it failed; so did the copy of the previous version.

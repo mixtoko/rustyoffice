@@ -159,11 +159,11 @@ impl Editor {
         self.record_cells(r?, (i, Range::single(p.0, p.1)));
         Ok(())
     }
-    /// Sheets have come, gone or changed places: what sums from one to another changes.
+    /// Sheets have come, gone or changed places: what sums from one to another changes, and what finds them by their name.
     pub(crate) fn recompute_spans(&mut self, l: &mut Workbook) {
         let mut what: Vec<Pos> = vec![];
         for (i, h) in l.sheets.iter().enumerate() {
-            what.extend(h.formulas.iter().filter(|(f, c, _)| h.formula(*f, *c as u32).is_some_and(|t| has_span(&t))).map(|(f, c, _)| (i, *f, *c as u32)));
+            what.extend(h.formulas.iter().filter(|(f, c, _)| h.formula(*f, *c as u32).is_some_and(|t| has_span(&t) || t.contains("INDIRECT("))).map(|(f, c, _)| (i, *f, *c as u32)));
         }
         if what.is_empty() {
             return;
@@ -258,6 +258,40 @@ mod tests {
         // With a sheet that is not there it is not known, and what the file says stays.
         write(&mut l, &mut e, 3, "C1", "=SUMAPRODUCTO(Jan:Dec!A1:A2)");
         assert!(l.sheets[3].no_value.contains(&(0, 2)));
+    }
+    /// A sheet named by INDIRECT is no longer there with another name, and it is once it has that one.
+    #[test]
+    fn a_name_made_up_by_a_formula() {
+        let (mut l, mut e) = year();
+        write(&mut l, &mut e, 3, "C1", "Jan");
+        write(&mut l, &mut e, 3, "D1", "=INDIRECTO(C1&\"!A1\")*2");
+        let was = see(&l, 3, "D1");
+        assert_ne!(was, "#¡REF!");
+        e.rename(&mut l, 0, "Jan 26").unwrap();
+        assert_eq!(see(&l, 3, "D1"), "#¡REF!");
+        e.rename(&mut l, 0, "Jan").unwrap();
+        assert_eq!(see(&l, 3, "D1"), was);
+        e.undo(&mut l, false);
+        assert_eq!(see(&l, 3, "D1"), "#¡REF!");
+    }
+    /// The tables of the months one under another, as in Excel, and they follow what changes in any.
+    #[test]
+    fn stacked_sheets() {
+        let (mut l, mut e) = year();
+        for (f, r) in [
+            ("FILAS(APILARV(Jan:Mar!A1:B2))", "6"),
+            ("COLUMNAS(APILARH(Jan:Mar!A1:B2))", "6"),
+            ("FILAS(ENCOL(Jan:Mar!A1:B2))", "12"),
+            ("SUMA(APILARV(Jan:Mar!A1:A2))-SUMA(Jan:Mar!A1:A2)", "0"),
+            ("INDICE(APILARV(Jan:Mar!A1:B2);5;1)-Mar!A1", "0"),
+            ("INDICE(ENCOL(Jan:Mar!A1:B2;0;VERDADERO);9)-Mar!A1", "0"),
+        ] {
+            write(&mut l, &mut e, 3, "C1", &format!("={f}"));
+            assert_eq!(see(&l, 3, "C1"), r, "{f}");
+        }
+        write(&mut l, &mut e, 3, "F1", "=APILARV(Jan:Mar!A1:A2)");
+        write(&mut l, &mut e, 2, "A1", "4321");
+        assert_eq!(see(&l, 3, "F5"), "4321");
     }
     /// What comes or goes in all of them takes along what adds them up.
     #[test]
